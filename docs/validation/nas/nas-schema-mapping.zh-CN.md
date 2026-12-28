@@ -696,6 +696,57 @@ Options 合同将 `bit_width` 定义为字段的线上宽度，同时单独说�
 
 上述修订均为待单独评审的 Schema 建议。本轮不据此直接修改固定输入或通用语法。
 
+### 4.1.16 35 个 Choice Group 的协议语义审计台账
+
+本节将结构闭包与协议语义核对分开。**成员引用完整不等于 Selector 值、分支长度和接收端未知值策略已经通过协议审计。** 当前固定输入包含 35 个 Choice Group、154 个成员。以下矩阵为逐组审计台账，不把未核对项标成 PASS。
+
+| # | Choice Group | Selector 来源 / 选择机制 | 当前协议审计状态 |
+|---:|---|---|---|
+| 1 | `SuciImsiContent.scheme_output` | 兄弟字段 `protection_scheme_id` | 仅结构闭包；需核对保护方案值、输出长度及空/未知方案 |
+| 2 | `PartialTrackingAreaIdentityList.content` | 兄弟字段 `type_of_list` | 仅结构闭包；需逐项核对列表类型、元素计数及终止边界 |
+| 3 | `CiotSmallDataContainer.contents` | 共享 Octet 的 `data_type` | 仅结构闭包；需核对 Selector 位区、共享 Octet 所有权及各载荷长度 |
+| 4 | `OperatorDefinedAccessCategoryCriteriaComponent.criteria_value` | 兄弟字段 `criteria_type` | 仅结构闭包；需核对 Criterion 类型值和每种值的载荷编码 |
+| 5 | `ServiceAreaListPartialList.content` | 兄弟字段 `type_of_list` | 仅结构闭包；需核对列表类型、PLMN/TAC 组合及元素边界 |
+| 6 | `SorTransparentContainer.bit4_flag` | 兄弟字段 `sor_data_type` | 仅结构闭包；需核对数据类型与该位的条件关系 |
+| 7 | `SorTransparentContainer.bit3_flag` | 兄弟字段 `sor_data_type` | 仅结构闭包；需核对数据类型与该位的条件关系 |
+| 8 | `SorTransparentContainer.bit2_flag` | 兄弟字段 `sor_data_type` | 仅结构闭包；需核对数据类型与该位的条件关系 |
+| 9 | `SorTransparentContainer.payload` | 兄弟字段 `sor_data_type` | 仅结构闭包；需核对 payload 类型、顺序及容器边界 |
+| 10 | `SorCmciRule.criterion_value` | 兄弟字段 `criterion_type` | 仅结构闭包；需核对 Criterion 取值、组合约束及长度 |
+| 11 | `UeParametersUpdateTransparentContainer.bit2_flag` | 兄弟字段 `upu_data_type` | 仅结构闭包；需核对数据类型与该位的条件关系 |
+| 12 | `UeParametersUpdateTransparentContainer.payload` | 兄弟字段 `upu_data_type` | 仅结构闭包；需核对 payload 类型、顺序及容器边界 |
+| 13 | `UeParametersUpdateDataSet.data_set` | 兄弟字段 `data_set_type` | 仅结构闭包；需核对 Data Set 类型及各分支边界 |
+| 14 | `PeipsAssistanceInformationTypeParameter.information_value` | 兄弟字段 `type_of_information` | 仅结构闭包；需核对信息类型值和分支载荷 |
+| 15 | `RelayKeyRequestParameters.ue_id` | 兄弟字段 `ue_id_type` | 仅结构闭包；需核对 UE ID 类型及不同身份格式的选择规则 |
+| 16 | `N3iwfIdentifier.identifier_entry` | 兄弟字段 `n3iwf_identifier_type` | 仅结构闭包；需核对 IPv4/IPv6/IPv4v6/FQDN 的长度与委托边界 |
+| 17 | `Type6IeContainerEntry.value` | Embedded IEI `iei` | 仅结构闭包；已确认 Unknown 分支由 NOT-IN 条件选择且 Entry Length 有界；仍需核对全部已知 IEI 对应关系 |
+| 18 | `LpWuspsAssistanceInformationType.value` | 兄弟字段 `type_of_information` | 仅结构闭包；需核对信息类型值及载荷边界 |
+| 19 | `AdditionalParameter.value` | 兄弟字段 `container_identifier` | 仅结构闭包；需核对 EPCO Identifier、Length Width 和 Unknown 消费边界 |
+| 20 | `PacketFilterComponent.component` | Wire Type Octet | 部分核对；已确认未知 Component 无独立长度，必须 Fail Closed；已知类型的全部值/长度仍待逐项核对 |
+| 21 | `QosFlowParameter.value` | 兄弟字段 `identifier` | 部分核对；EPS Bearer Identity 0x07 的方向约束已识别作用域风险；其他 Identifier/长度仍待核对 |
+| 22 | `MulticastMbsSessionInformation.multicast_mbs_session_id` | 兄弟字段 `type_of_multicast_mbs_session_id` | 仅结构闭包；需核对 1/2/3 类型值、地址长度及空分支行为 |
+| 23 | `ServiceLevelAaParameter.value` | 兄弟字段 `parameter_type`，部分分支共享 Type Octet | 仅结构闭包；需核对 Type-1/Type-4、零宽度分支、Length Width 与共享 Octet |
+| 24 | `Non3gppDevice.connection_information` | 祖先字段 `Non3gppDeviceInformation.pdu_session_type` | 仅结构闭包；需核对祖先上下文、PDU 类型和连接信息分支 |
+| 25 | `Ipv6ConnectionInformation.ipv6_address_or_prefix` | 兄弟字段 `ipv6_prefix_present` | 仅结构闭包；需核对标志极性、地址/前缀长度和精确消费量 |
+| 26 | `Ipv4v6ConnectionInformation.ipv6_address_or_prefix` | 兄弟字段 `ipv6_address_or_prefix_presence` | 仅结构闭包；需核对标志极性、地址/前缀长度和精确消费量 |
+| 27 | `RemoteUeId.remote_ue_id` | 祖先字段 `remote_ue_id_type` + `remote_ue_id_format` | 部分核对；CP-PRUK + 64-bit-string 组合无定义分支，必须拒绝；其他组合仍待核对 |
+| 28 | `EcsAddress.ecs_address` | 兄弟字段 `type_of_ecs_address` | 仅结构闭包；需核对 ECS 类型值、FQDN 委托及各分支长度 |
+| 29 | `N3qaiParameter.contents` | 兄弟字段 `identifier` | 仅结构闭包；需核对 Identifier、参数长度和未知参数边界 |
+| 30 | `QosRule.packet_filter_list` | 兄弟字段 `rule_operation_code` | 部分核对；操作 1–6 的列表选择已映射；尾字段条件误拒 8 种组合已确认，列表各分支仍需执行验证 |
+| 31 | `RemoteUeProtocolAndAddressInformation.address_information` | 复合兄弟字段 `protocol_used` + UDP/TCP 标志 | 仅结构闭包；需核对六种 IPv4/IPv6/Ethernet 分支与无地址分支 |
+| 32 | `FiveGsMobileIdentity.identity` | 兄弟字段 `type_of_identity` | 仅结构闭包；需核对七种身份类型、首 Octet 位复用及空 No-Identity 分支 |
+| 33 | `SuciIdentity.suci_content` | 祖先字段 `FiveGsMobileIdentity.supi_format` | 仅结构闭包；需核对 IMSI/NAI/GCI/GLI 的选择、祖先实例绑定及长度 |
+| 34 | `ServiceLevelAaServerAddress.address` | 兄弟字段 `address_type` | 部分核对；1/2/3/4 的分支含义及 Spare=ignore 已确认；精确宽度和 Codec 行为仍待验证 |
+| 35 | `PduAddress.pdu_address_information` | 兄弟字段 `pdu_session_type_value` | 部分核对；1/2/3 的类型、Reserved 策略、SI6LLA 方向和 16-Octet 尾段已核对；精确长度/运行时行为仍待验证 |
+
+#### 当前审计结论
+
+- **35/35** Choice Group 已纳入台账；154 个成员的结构引用闭包已有前序统计。
+- **6/35** Group 已有部分协议语义核对记录：QoS Rule、PDU Address、Service-level-AA Server Address、QosFlowParameter、PacketFilterComponent、RemoteUeId。这里的“部分”不代表整个 Group 已通过。
+- **29/35** Group 尚未完成逐值规范核对。结构绑定成功不能代替规范值表核对。
+- 本台账没有将任何未完成项标为 PASS，也没有推导出新增 CoreSyntax 构造器的理由。
+- 下一步按协议条款逐组核对：先核对 Selector 取值表，再核对每个分支的线缆长度/顺序，最后核对 Unknown/Reserved/Spare 的接收行为和外层边界。每组均需正向、缺失、非法 Selector、短长度、长长度及 Encode/Decode 对照向量。
+- 当前工作仍是审计和设计，不授权修改固定 Schema、Runtime 或 Rust 实现。
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。
