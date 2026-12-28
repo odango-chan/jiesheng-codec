@@ -98,6 +98,162 @@ Evaluate PyO3's stable ABI (`abi3`) to reduce the number of Python-version-speci
 
 The release gate must install built wheels in clean environments and run public-API smoke tests. Source-tree tests alone do not prove that the wheel contains the extension and package metadata correctly.
 
+### 3.3 Public API contract
+
+The public API is Python-first. The following is the V1 conceptual contract, not a frozen implementation signature:
+
+```python
+def load(descriptor_set: ReadableBuffer, *, profile: ProfileSelector,
+         limits: LoadLimits | None = None) -> Codec: ...
+
+class Codec:
+    def decode(self, data: ReadableBuffer, *,
+               context: DecodeContext | None = None,
+               message: MessageSelector | None = None,
+               limits: DecodeLimits | None = None) -> DecodedMessage: ...
+    def encode(self, value: MessageValue, *,
+               context: EncodeContext | None = None,
+               limits: EncodeLimits | None = None) -> bytes: ...
+```
+
+Contract:
+
+1. `load` is the only public loading operation. It consumes caller-supplied serialized DescriptorSet bytes and a typed profile selector. It returns a `Codec` owning one complete immutable ProfilePlan. It never returns CoreSyntax IR or a partially loaded object.
+2. Decode uses the ProfilePlan DispatchTable when the wire and supplied context identify exactly one message. `message` is an explicit out-of-band selector only when the selected profile requires it. If selection is missing or ambiguous, Decode raises a typed error; it never guesses.
+3. Encode receives a `MessageValue` carrying its stable message identity. It returns complete immutable bytes only after successful execution. Partial output is never success.
+4. `DecodedMessage` contains the `MessageValue`, exact consumed `BitCount`, and contractually retained information. Octet-aligned profiles derive consumed octets without rounding. Trailing input is not silently discarded; the consumed boundary remains observable.
+5. `MessageValue` is an immutable protocol-neutral value tree. Message/field identities are stable keys, not display names. It preserves Absent versus Present(default), Choice/OneOf branch, repeated order, and opaque/unknown data where required by the profile.
+6. `DecodeContext` and `EncodeContext` are typed fact containers, not arbitrary string-to-object maps. They may be omitted only if all required facts are available from the plan and current message. Missing caller facts produce a typed error before use.
+7. Limit objects are typed and dimensioned. Their units and enforcement stages follow the normative ResourceSpec. Exact defaults and final Python class layout remain open until the generic type/value/resource contracts are accepted.
+
+The abstract type/value vocabulary belongs to [the generic type and encoding-rule design](../generic-codec/type-system-and-encoding-rules.md) when accepted. Presence, identity, ProfilePlan, and execution observations belong to [semantic contracts](../generic-codec/semantic-contracts.md). This document defines only the Python boundary and must not create a second value algebra.
+
+### 3.4 Python values and conversion
+
+A plain nested `dict[str, object]` is not the normative value model: names can collide across scopes, and ordinary dictionaries cannot express all identity, presence, branch, and retained-data distinctions.
+
+| Boundary object | Python form | Rust Core form | Required conversion |
+|---|---|---|---|
+| Message identity | immutable `MessageKey` | typed `MessageId` / entry key | Preserve source/profile identity; never resolve by display name alone |
+| Field identity | immutable `FieldKey` | typed `FieldId` | Preserve declaring message, field number, provenance |
+| Scalar | validated scalar or immutable wrapper | closed `Value` variant | Check signedness, width, enum domain and constraints; no narrowing |
+| Presence | explicit `Absent` / `Present(value)` | `Presence<Value>` | Never infer absence from zero, false, empty bytes or default |
+| Choice | explicit branch and value | typed branch identity and value | Preserve branch even when alternatives share a value type |
+| Repetition | ordered immutable sequence | ordered `Vec<Value>` | Preserve order and occurrence identity |
+| Bytes/opaque | immutable `bytes` | owned byte buffer | Preserve exact bytes and retention policy |
+| Context fact | typed key/value/knowledge | typed fact key and `Knowledge<Value>` | Preserve Known, KnownAbsent, NotYetAvailable, ExternalInputMissing, Contradictory |
+| Decode observation | `DecodedMessage` | result + consumed boundary + retained map | Preserve exact bit boundary and retained data |
+| Limits | typed limit object | typed ResourceSpec limits | Validate units and ranges before execution |
+
+Final Python class names and the use of built-in scalar leaves versus immutable wrappers are not frozen here. The accepted abstract type/value design must decide them once. Conversion must be bijective over the supported public value domain: no identity, presence, branch, order, integer range, or retained bytes may be lost.
+
+Python objects are converted while holding the GIL. Rust worker code must not access Python objects after GIL release. The Core receives owned values/buffers for execution and never stores borrowed Python references in ProfilePlan or CallState.
+
+### 3.5 Codec ownership and lifetime
+
+- The Python `Codec` wrapper owns a Rust handle to immutable `Arc<ProfilePlan>`.
+- ProfilePlan owns normalized nodes, dispatch/message tables, field/rule metadata, provenance, and any raw unknown-option data required by the accepted SourceContract.
+- ProfilePlan never stores a borrowed pointer into the caller's DescriptorSet. It may retain the digest and minimal owned source fragments needed for audit/diagnostics.
+- Each Decode/Encode pins or clones the plan handle and creates a fresh Rust `CallState`. Cursor, facts, repeat index, output, temporary values, and budget usage are call-local.
+- No mutable state lives on Codec or ProfilePlan. One call cannot change another call's behavior.
+- Releasing the last Python Codec reference releases its handle. An in-flight native call keeps its own handle, so the plan is dropped only after the last call completes.
+- V1 has no process-global ProfilePlan cache. Repeated calls on one Codec reuse its plan. Loading the same DescriptorSet twice may create independent plans. Cross-instance deduplication is deferred.
+
+A future shared cache requires a complete key: DescriptorSet digest, SourceContract version, profile identity/version, registry/options, and semantic/runtime compatibility. Entries are immutable; eviction cannot invalidate live Codec objects; concurrent initialization/failure publication must be deterministic. File name, protocol name, or partial digest is not a valid key.
+
+### 3.6 Buffers, copies, and resource limits
+
+V1 accepts:
+- `bytes`: immutable storage may be borrowed during a native call while a strong Python reference pins its lifetime.
+- `bytearray`: accepted, but copied to Rust-owned memory before releasing the GIL.
+- `memoryview`: accepted only if one-dimensional, byte-sized and C-contiguous; copied before GIL release. Reject non-contiguous, multi-dimensional or non-byte views.
+- Other buffer exporters: deferred pending a separate lifetime/interoperability review.
+
+| Operation | V1 behavior |
+|---|---|
+| Load from `bytes` | May borrow during parsing; plan owns all retained data |
+| Load from mutable input | Copy before native execution |
+| Decode from `bytes` | Borrow for the call; never retain the borrow |
+| Decode from `bytearray` / `memoryview` | Copy before GIL release to prevent mutation races |
+| Python value → Rust value | Convert to Rust-owned typed values; copy byte leaves |
+| Rust Decode result → Python | Build Python-owned immutable values; copy retained byte leaves |
+| Rust Encode output → Python `bytes` | One final copy/ownership conversion; no partial output escapes |
+
+This is not a zero-copy API promise. Any later zero-copy path must specify pinning, mutability, aliasing, lifetime, alignment and thread-safety before implementation.
+
+Load/Decode/Encode limits must cover at least descriptor/input/output bytes or bits, descriptor graph/message/field counts, normalized plan-node count, nesting depth, retained unknown/payload bytes, repeated-item count, and ResourceSpec-defined work/allocation budgets. Units and checked arithmetic are mandatory. Numeric defaults, maxima and error precedence belong to ResourceSpec and are not invented here. Reject over-limit work before unbounded allocation/traversal.
+
+### 3.7 Stable Python errors
+
+Rust module paths, debug strings and internal node identifiers are not public API.
+
+| Python exception | Meaning |
+|---|---|
+| `CodecError` | Base class for contract-visible failures |
+| `LoadError` | Load cannot produce a valid ProfilePlan |
+| `InvalidDescriptorError` | Malformed/contradictory Descriptor or SourceContract |
+| `UnsupportedFeatureError` | Required construct/metadata outside supported profile |
+| `IncompatibleProfileError` | Profile/version/registry incompatibility |
+| `DecodeError` | Receive-side execution failure |
+| `TruncatedInputError` | Required data missing within active boundary |
+| `InvalidWireValueError` | Input violates selected profile's wire rules |
+| `InvalidLengthError` | Invalid length/count or boundary overrun |
+| `InvalidDiscriminatorError` | No unique permitted branch/message |
+| `EncodeError` | Send-side execution failure |
+| `InvalidValueError` | Value outside send-admissible domain |
+| `MissingContextError` | Required typed caller fact unavailable |
+| `ResourceLimitError` | Declared resource ceiling reached |
+| `InternalCodecError` | Unexpected internal failure contained at FFI boundary |
+
+The final inheritance tree may share subclasses, but stage and semantic category remain queryable. Where applicable, stable attributes include stage, category, message key, field/instance path, source location, bit offset, limit name, observed amount and permitted amount. Unknown attributes are omitted, not fabricated.
+
+Python argument-shape/type errors use `TypeError`; caller-supplied invalid scalar/limit arguments detected before Codec execution may use `ValueError`. Once a well-shaped request enters Codec semantics, use the Codec hierarchy. Rust panics must never unwind across FFI. Do not expose Rust backtraces, pointers, internal addresses or unstable module paths by default.
+
+### 3.8 Concurrency and GIL
+
+- One Codec instance is safe for concurrent Decode, concurrent Encode, and mixed Decode/Encode calls with independent inputs, contexts and values. ProfilePlan is immutable and shared; CallState is never shared.
+- Separate Codec instances share no mutable message state, cursor, context, output buffer or call budget.
+- Validate/convert Python objects with the GIL held. Release the GIL only around pure Rust Load/Decode/Encode execution. Reacquire it before creating Python results/exceptions.
+- Never invoke Python callbacks, logging hooks, custom converters or user methods while the GIL is released.
+- Copy mutable input before GIL release. Borrow immutable `bytes` only while its owning Python reference is pinned for the whole native call.
+- Rust objects shared across threads must satisfy `Send + Sync`. Interior mutability must be call-local or separately synchronized, with evidence that it does not change semantic observations.
+- V1 does not promise cancellation. Resource budgets and bounded operations define termination; interruption must not leave shared state partially mutated.
+- This policy allows independent native work without GIL serialization; it does not promise parallel Python bytecode execution.
+
+### 3.9 Load / Decode / Encode data flow
+
+The binding is an adapter, not a second engine. The three operations share one immutable plan and create isolated per-call state:
+
+```mermaid
+sequenceDiagram
+    participant App as Python application
+    participant API as Python facade
+    participant FFI as Private PyO3 binding
+    participant Core as Rust generic Core
+    App->>API: load(DescriptorSet bytes, profile, limits)
+    API->>FFI: validate Python arguments
+    FFI->>FFI: pin immutable bytes or copy mutable buffer
+    FFI->>Core: load(source bytes, typed contract, limits)
+    Core->>Core: parse; validate; lower; instantiate ProfilePlan
+    Core-->>FFI: Arc<ProfilePlan> or LoadError
+    FFI-->>API: Codec handle or mapped exception
+    Note over API,Core: Codec owns immutable ProfilePlan
+    App->>API: codec.decode(input, context, selector)
+    API->>FFI: convert context; validate/copy buffer
+    FFI->>Core: decode(plan, input, context, limits)
+    Core->>Core: fresh CallState; execute DecSpec
+    Core-->>FFI: MessageValue + consumed BitCount + retained data
+    FFI-->>API: DecodedMessage or mapped exception
+    App->>API: codec.encode(MessageValue, context)
+    API->>FFI: convert typed value/context
+    FFI->>Core: encode(plan, value, context, limits)
+    Core->>Core: fresh CallState; execute EncSpec
+    Core-->>FFI: complete output or EncodeError
+    FFI-->>API: immutable Python bytes or mapped exception
+```
+
+The application never sees ProfilePlan, CallState, Rust lifetimes, PyO3 handles or internal node IDs. Decode/Encode semantics remain owned by the generic design, not this conversion diagram.
+
 ## 4. Rust workspace and binding boundary
 
 Use a Cargo workspace at the repository root, with production crates below `rust/crates/`.
