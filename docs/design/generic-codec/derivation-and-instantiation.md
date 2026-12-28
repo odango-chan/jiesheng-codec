@@ -158,13 +158,13 @@ Review these questions separately:
 
 Every wire-relevant fact must be represented as typed, traceable metadata or explicitly rejected at Load. Coverage includes:
 
-- field identity, type, value domain, and explicit Presence;
+- field identity, carrier type/representability, direction-specific Encode/Decode value domains, conditional guards, and explicit Presence;
 - declaration order and structural relationships;
 - wire width, bit/byte order, identifiers, and formats;
 - length, count, prefix/trailer, and measured region;
 - condition expression, direction, dependencies, and fact-availability time;
 - Choice/oneof/selector;
-- Repeat, termination, and progress;
+- Repeat termination, direction-specific element cardinality, operational iteration limits, and progress;
 - Placement, anchors, bit masks, and ownership;
 - Nested, Scope, and references;
 - unknown/opaque retention and Delegate contract;
