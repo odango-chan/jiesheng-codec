@@ -2136,3 +2136,618 @@ theorem resolve_instance_not_sibling
     (h : resolveInstanceType messageType activePath = some frame)
     (hnot : frame ∉ activePath) : False
 ```
+
+### 7.4 Modules formal/lean/InstanceTreeFallbackProof.lean through formal/lean/LengthWidthProof.lean
+
+### formal/lean/InstanceTreeFallbackProof.lean
+
+- Blob: `14f04b25b1e18b20be1a3aeada767b9cab2ea4c5`
+- Namespace: `PlacementProof`
+- Imports: import InstanceTreeResolutionProof
+- Theorem declarations: 1
+
+**PlacementProof.tree_paths_resolution_tail_of_head_mismatch** — in explicit axiom allowlist
+
+```lean
+theorem tree_paths_resolution_tail_of_head_mismatch
+    (tree : InstanceTree) (path : List InstanceFrame)
+    (name : Nat) (frame : InstanceFrame)
+    (hpath : path ∈ treePaths tree)
+    (hhead : tree.frame.messageType ≠ name)
+    (hres : resolveInstanceType name path = some frame) :
+    ∃ rest, path = tree.frame :: rest ∧ resolveInstanceType name rest = some frame
+```
+
+### formal/lean/InstanceTreeHeadMatchProof.lean
+
+- Blob: `8335c8ac9092e5092ce3d4f19c513c6f763cb654`
+- Namespace: `PlacementProof`
+- Imports: import InstanceTreeResolutionProof
+- Theorem declarations: 1
+
+**PlacementProof.tree_paths_resolution_root_of_head_match** — in explicit axiom allowlist
+
+```lean
+theorem tree_paths_resolution_root_of_head_match
+    (tree : InstanceTree) (path : List InstanceFrame) (name : Nat)
+    (hpath : path ∈ treePaths tree)
+    (hmatch : tree.frame.messageType = name) :
+    resolveInstanceType name path = some tree.frame
+```
+
+### formal/lean/InstanceTreeProof.lean
+
+- Blob: `a1b8777d91288f133dcb1865d7a1393542297104`
+- Namespace: `PlacementProof`
+- Imports: import RegistryCheckerProof
+- Theorem declarations: 5
+
+**PlacementProof.tree_paths_root_mem** — in explicit axiom allowlist
+
+```lean
+theorem tree_paths_root_mem (tree : InstanceTree) :
+    [tree.frame] ∈ treePaths tree
+```
+
+**PlacementProof.tree_paths_nil_not_mem** — in explicit axiom allowlist
+
+```lean
+theorem tree_paths_nil_not_mem (tree : InstanceTree) :
+    [] ∉ treePaths tree
+```
+
+**PlacementProof.tree_paths_nonempty** — in explicit axiom allowlist
+
+```lean
+theorem tree_paths_nonempty
+    (tree : InstanceTree) (path : List InstanceFrame)
+    (h : path ∈ treePaths tree) :
+    path ≠ []
+```
+
+**PlacementProof.tree_paths_head** — in explicit axiom allowlist
+
+```lean
+theorem tree_paths_head
+    (tree : InstanceTree) (path : List InstanceFrame)
+    (h : path ∈ treePaths tree) :
+    path.head? = some tree.frame
+```
+
+**PlacementProof.tree_paths_child** — in explicit axiom allowlist
+
+```lean
+theorem tree_paths_child
+    (tree : InstanceTree) (child : InstanceTree)
+    (path : List InstanceFrame)
+    (hchild : child ∈ tree.children)
+    (hpath : path ∈ treePaths child) :
+    tree.frame :: path ∈ treePaths tree
+```
+
+### formal/lean/InstanceTreeResolutionCasesProof.lean
+
+- Blob: `4a1b5800a3be6ee08500fe84c980030b99dec2f6`
+- Namespace: `PlacementProof`
+- Imports: import InstanceTreeHeadMatchProof, import InstanceTreeFallbackProof
+- Theorem declarations: 1
+
+**PlacementProof.tree_paths_resolution_cases** — in explicit axiom allowlist
+
+```lean
+theorem tree_paths_resolution_cases
+    (tree : InstanceTree) (path : List InstanceFrame) (name : Nat)
+    (hpath : path ∈ treePaths tree) :
+    (tree.frame.messageType = name ∧
+        resolveInstanceType name path = some tree.frame) ∨
+      (tree.frame.messageType ≠ name ∧
+        ∃ rest, path = tree.frame :: rest ∧
+          resolveInstanceType name path = resolveInstanceType name rest)
+```
+
+### formal/lean/InstanceTreeResolutionProof.lean
+
+- Blob: `e693fb8dc7ade4b24185fa12bea9983b846b3f9f`
+- Namespace: `PlacementProof`
+- Imports: import InstanceTreeProof, import InstanceScopeProof
+- Theorem declarations: 1
+
+**PlacementProof.tree_paths_resolution_head_and_member** — in explicit axiom allowlist
+
+```lean
+theorem tree_paths_resolution_head_and_member
+    (tree : InstanceTree) (path : List InstanceFrame)
+    (name : Nat) (frame : InstanceFrame)
+    (hpath : path ∈ treePaths tree)
+    (hres : resolveInstanceType name path = some frame) :
+    path.head? = some tree.frame ∧ frame ∈ path
+```
+
+### formal/lean/InstanceTreeResolutionTypeProof.lean
+
+- Blob: `fc8c5a4f2910896e4415d96ebb4068d6d8e98040`
+- Namespace: `PlacementProof`
+- Imports: import InstanceTreeResolutionProof
+- Theorem declarations: 1
+
+**PlacementProof.tree_paths_resolution_matches** — in explicit axiom allowlist
+
+```lean
+theorem tree_paths_resolution_matches
+    (tree : InstanceTree) (path : List InstanceFrame)
+    (name : Nat) (frame : InstanceFrame)
+    (hpath : path ∈ treePaths tree)
+    (hres : resolveInstanceType name path = some frame) :
+    path.head? = some tree.frame ∧ frame ∈ path ∧ frame.messageType = name
+```
+
+### formal/lean/LengthBoundaryProof.lean
+
+- Blob: `4c284066e7db34c27f036ce61a567b0f5fa26599`
+- Namespace: `PlacementProof`
+- Imports: import PlacementProof
+- Theorem declarations: 12
+
+**PlacementProof.decode_octets_lt** — in explicit axiom allowlist
+
+```lean
+theorem decode_octets_lt
+    (octets : List Nat)
+    (hvalid : ∀ octet, octet ∈ octets → octet < 256) :
+    decodeOctets octets < 256 ^ octets.length
+```
+
+**PlacementProof.decode_big_endian_octets_lt** — in explicit axiom allowlist
+
+```lean
+theorem decode_big_endian_octets_lt
+    (octets : List Nat)
+    (hvalid : ∀ octet, octet ∈ octets → octet < 256) :
+    decodeBigEndianOctets octets < 256 ^ octets.length
+```
+
+**PlacementProof.read_length_at_value_lt** — in explicit axiom allowlist
+
+```lean
+theorem read_length_at_value_lt
+    (data : List Nat) (cursor width value cursorAfter : Nat)
+    (hbytes : ∀ octet, octet ∈ data → octet < 256)
+    (hread : readLengthAt data cursor width = some (value, cursorAfter)) :
+    value < 256 ^ width
+```
+
+**PlacementProof.read_length_at_truncated** — in explicit axiom allowlist
+
+```lean
+theorem read_length_at_truncated
+    (data : List Nat) (cursor width : Nat)
+    (htruncated : data.length < cursor + width) :
+    readLengthAt data cursor width = none
+```
+
+**PlacementProof.read_length_at_encoded** — in explicit axiom allowlist
+
+```lean
+theorem read_length_at_encoded
+    (pre suf : List Nat) (width value : Nat)
+    (hvalue : value < 256 ^ width) :
+    readLengthAt (pre ++ encodeBigEndianOctets width value ++ suf)
+        pre.length width =
+      some (value, pre.length + width)
+```
+
+**PlacementProof.following_octets_end_sound** — in explicit axiom allowlist
+
+```lean
+theorem following_octets_end_sound
+    (cursorAfter declared limit stop : Nat)
+    (h : followingOctetsEnd cursorAfter declared limit = some stop) :
+    stop = cursorAfter + declared ∧ stop ≤ limit ∧
+      stop - cursorAfter = declared
+```
+
+**PlacementProof.following_octets_end_rejects** — in explicit axiom allowlist
+
+```lean
+theorem following_octets_end_rejects
+    (cursorAfter declared limit : Nat)
+    (hover : limit < cursorAfter + declared) :
+    followingOctetsEnd cursorAfter declared limit = none
+```
+
+**PlacementProof.inclusive_octets_end_sound** — in explicit axiom allowlist
+
+```lean
+theorem inclusive_octets_end_sound
+    (start width declared limit stop : Nat)
+    (h : inclusiveOctetsEnd start width declared limit = some stop) :
+    stop = start + declared ∧ width ≤ declared ∧ stop ≤ limit ∧
+      stop - (start + width) = declared - width
+```
+
+**PlacementProof.inclusive_octets_end_rejects_short** — in explicit axiom allowlist
+
+```lean
+theorem inclusive_octets_end_rejects_short
+    (start width declared limit : Nat) (hshort : declared < width) :
+    inclusiveOctetsEnd start width declared limit = none
+```
+
+**PlacementProof.inclusive_octets_end_rejects_beyond** — in explicit axiom allowlist
+
+```lean
+theorem inclusive_octets_end_rejects_beyond
+    (start width declared limit : Nat) (hover : limit < start + declared) :
+    inclusiveOctetsEnd start width declared limit = none
+```
+
+**PlacementProof.read_length_at_encoded_following_boundary** — in explicit axiom allowlist
+
+```lean
+theorem read_length_at_encoded_following_boundary
+    (pre suf : List Nat) (width value limit : Nat)
+    (hvalue : value < 256 ^ width)
+    (hlimit : pre.length + width + value ≤ limit) :
+    readLengthAt (pre ++ encodeBigEndianOctets width value ++ suf)
+        pre.length width =
+        some (value, pre.length + width) ∧
+      followingOctetsEnd (pre.length + width) value limit =
+        some (pre.length + width + value)
+```
+
+**PlacementProof.read_length_at_encoded_inclusive_boundary** — in explicit axiom allowlist
+
+```lean
+theorem read_length_at_encoded_inclusive_boundary
+    (pre suf : List Nat) (width value limit : Nat)
+    (hvalue : value < 256 ^ width)
+    (hwidth : width ≤ value)
+    (hlimit : pre.length + value ≤ limit) :
+    readLengthAt (pre ++ encodeBigEndianOctets width value ++ suf)
+        pre.length width =
+        some (value, pre.length + width) ∧
+      inclusiveOctetsEnd pre.length width value limit =
+        some (pre.length + value)
+```
+
+### formal/lean/LengthCountProof.lean
+
+- Blob: `421635bca4eb0e9313ed7f5a2731e0c5164ad0fa`
+- Namespace: `PlacementProof`
+- Imports: import BranchSelectionProof
+- Theorem declarations: 6
+
+**PlacementProof.count_from_bits_zero_width** — in explicit axiom allowlist
+
+```lean
+theorem count_from_bits_zero_width (total header : Nat) :
+    countFromBits total header 0 = 0
+```
+
+**PlacementProof.count_from_bits_nonzero** — in explicit axiom allowlist
+
+```lean
+theorem count_from_bits_nonzero
+    (total header elementBits : Nat) (h : elementBits ≠ 0) :
+    countFromBits total header elementBits = (total - header) / elementBits
+```
+
+**PlacementProof.count_times_element_le** — in explicit axiom allowlist
+
+```lean
+theorem count_times_element_le
+    (total header elementBits : Nat) (h : elementBits ≠ 0) :
+    countFromBits total header elementBits * elementBits ≤ total - header
+```
+
+**PlacementProof.count_derived_le_total** — in explicit axiom allowlist
+
+```lean
+theorem count_derived_le_total
+    (total header elementBits : Nat) (hheader : header ≤ total)
+    (h : elementBits ≠ 0) :
+    derivedLength header (countFromBits total header elementBits) elementBits ≤ total
+```
+
+**PlacementProof.count_remainder_lt** — in explicit axiom allowlist
+
+```lean
+theorem count_remainder_lt
+    (total header elementBits : Nat) (hheader : header ≤ total)
+    (h : elementBits ≠ 0) :
+    total - derivedLength header (countFromBits total header elementBits) elementBits <
+      elementBits
+```
+
+**PlacementProof.count_zero_when_total_lt_header** — in explicit axiom allowlist
+
+```lean
+theorem count_zero_when_total_lt_header
+    (total header elementBits : Nat) (h : total < header) :
+    countFromBits total header elementBits = 0
+```
+
+### formal/lean/LengthExactProof.lean
+
+- Blob: `568f4dd8f5e545d832dd27a8cdac15e8a371ba73`
+- Namespace: `PlacementProof`
+- Imports: import FuelTraversalProof
+- Theorem declarations: 2
+
+**PlacementProof.count_exact_iff** — in explicit axiom allowlist
+
+```lean
+theorem count_exact_iff
+    (total header elementBits : Nat)
+    (hheader : header ≤ total) (h : elementBits ≠ 0) :
+    derivedLength header (countFromBits total header elementBits) elementBits = total ↔
+      (total - header) % elementBits = 0
+```
+
+**PlacementProof.count_remainder_eq_zero_iff** — in explicit axiom allowlist
+
+```lean
+theorem count_remainder_eq_zero_iff
+    (total header elementBits : Nat)
+    (hheader : header ≤ total) (h : elementBits ≠ 0) :
+    total - derivedLength header (countFromBits total header elementBits) elementBits = 0 ↔
+      (total - header) % elementBits = 0
+```
+
+### formal/lean/LengthMeasureProof.lean
+
+- Blob: `228b90e997e0252d73e5108ad3a26dd82b81840a`
+- Namespace: `PlacementProof`
+- Imports: import LengthBoundaryProof
+- Theorem declarations: 15
+
+**PlacementProof.read_length_at_go_success_width** — in explicit axiom allowlist
+
+```lean
+theorem read_length_at_go_success_width
+    (data : List Nat) (cursor width value cursorAfter : Nat)
+    (hread : readLengthAtGo data cursor width = some (value, cursorAfter)) :
+    width = 1 ∨ width = 2
+```
+
+**PlacementProof.read_length_at_go_value_lt** — in explicit axiom allowlist
+
+```lean
+theorem read_length_at_go_value_lt
+    (data : List Nat) (cursor width value cursorAfter : Nat)
+    (hbytes : ∀ octet, octet ∈ data → octet < 256)
+    (hread : readLengthAtGo data cursor width = some (value, cursorAfter)) :
+    value < 65536
+```
+
+**PlacementProof.read_length_at_go_encoded** — in explicit axiom allowlist
+
+```lean
+theorem read_length_at_go_encoded
+    (pre suf : List Nat) (width value : Nat)
+    (hwidth : width = 1 ∨ width = 2)
+    (hvalue : value < 256 ^ width) :
+    readLengthAtGo (pre ++ encodeBigEndianOctets width value ++ suf)
+        pre.length width =
+      some (value, pre.length + width)
+```
+
+**PlacementProof.read_length_at_go_truncated** — in explicit axiom allowlist
+
+```lean
+theorem read_length_at_go_truncated
+    (data : List Nat) (cursor width : Nat)
+    (htruncated : data.length < cursor + width) :
+    readLengthAtGo data cursor width = none
+```
+
+**PlacementProof.constant_exclusive_end_sound** — in explicit axiom allowlist
+
+```lean
+theorem constant_exclusive_end_sound
+    (start width constant limit stop : Nat)
+    (h : constantExclusiveEnd start width constant limit = some stop) :
+    stop = start + width + constant ∧ stop ≤ limit ∧
+      stop - (start + width) = constant
+```
+
+**PlacementProof.constant_exclusive_end_rejects** — in explicit axiom allowlist
+
+```lean
+theorem constant_exclusive_end_rejects
+    (start width constant limit : Nat)
+    (hover : limit < start + width + constant) :
+    constantExclusiveEnd start width constant limit = none
+```
+
+**PlacementProof.constant_inclusive_end_sound** — in explicit axiom allowlist
+
+```lean
+theorem constant_inclusive_end_sound
+    (start width constant limit stop : Nat)
+    (h : constantInclusiveEnd start width constant limit = some stop) :
+    stop = start + constant ∧ width ≤ constant ∧ stop ≤ limit ∧
+      stop - (start + width) = constant - width
+```
+
+**PlacementProof.constant_inclusive_end_rejects_short** — in explicit axiom allowlist
+
+```lean
+theorem constant_inclusive_end_rejects_short
+    (start width constant limit : Nat) (hshort : constant < width) :
+    constantInclusiveEnd start width constant limit = none
+```
+
+**PlacementProof.constant_inclusive_end_rejects_beyond** — in explicit axiom allowlist
+
+```lean
+theorem constant_inclusive_end_rejects_beyond
+    (start width constant limit : Nat) (hover : limit < start + constant) :
+    constantInclusiveEnd start width constant limit = none
+```
+
+**PlacementProof.named_length_boundary_sound** — in explicit axiom allowlist
+
+```lean
+theorem named_length_boundary_sound
+    (cursorAfter declared expected limit stop : Nat)
+    (h : namedLengthBoundary cursorAfter declared expected limit = some stop) :
+    stop = cursorAfter + declared ∧ declared = expected ∧ stop ≤ limit ∧
+      stop - cursorAfter = declared
+```
+
+**PlacementProof.named_length_boundary_rejects_mismatch** — in explicit axiom allowlist
+
+```lean
+theorem named_length_boundary_rejects_mismatch
+    (cursorAfter declared expected limit : Nat) (hmismatch : declared ≠ expected) :
+    namedLengthBoundary cursorAfter declared expected limit = none
+```
+
+**PlacementProof.named_length_boundary_rejects_beyond** — in explicit axiom allowlist
+
+```lean
+theorem named_length_boundary_rejects_beyond
+    (cursorAfter declared expected limit : Nat)
+    (hover : limit < cursorAfter + declared) :
+    namedLengthBoundary cursorAfter declared expected limit = none
+```
+
+**PlacementProof.named_length_value_exclusive** — in explicit axiom allowlist
+
+```lean
+theorem named_length_value_exclusive (declared width : Nat) :
+    namedLengthValue declared width false = some declared
+```
+
+**PlacementProof.named_length_value_inclusive** — in explicit axiom allowlist
+
+```lean
+theorem named_length_value_inclusive
+    (declared width : Nat) (hfit : width ≤ declared) :
+    namedLengthValue declared width true = some (declared - width)
+```
+
+**PlacementProof.named_length_value_rejects_short** — in explicit axiom allowlist
+
+```lean
+theorem named_length_value_rejects_short
+    (declared width : Nat) (hshort : declared < width) :
+    namedLengthValue declared width true = none
+```
+
+### formal/lean/LengthReadNoneIffProof.lean
+
+- Blob: `05840138c73cf70e4cee82e74be5a6d024334565`
+- Namespace: `PlacementProof`
+- Imports: import LengthBoundaryProof
+- Theorem declarations: 1
+
+**PlacementProof.read_length_at_none_iff** — in explicit axiom allowlist
+
+```lean
+theorem read_length_at_none_iff
+    (data : List Nat) (cursor width : Nat) :
+    readLengthAt data cursor width = none ↔
+      data.length < cursor + width
+```
+
+### formal/lean/LengthReadSomeIffProof.lean
+
+- Blob: `414a1a8addd0d7235ba0c8390aba9569685479bc`
+- Namespace: `PlacementProof`
+- Imports: import LengthReadNoneIffProof
+- Theorem declarations: 1
+
+**PlacementProof.read_length_at_some_iff** — in explicit axiom allowlist
+
+```lean
+theorem read_length_at_some_iff
+    (data : List Nat) (cursor width value after : Nat) :
+    readLengthAt data cursor width = some (value, after) ↔
+      cursor + width ≤ data.length ∧
+        after = cursor + width ∧
+        value = decodeBigEndianOctets ((data.drop cursor).take width)
+```
+
+### formal/lean/LengthWidthNoneIffProof.lean
+
+- Blob: `3eb0041e32d3512ae6282ec815111c59a65a0be7`
+- Namespace: `PlacementProof`
+- Imports: import LengthWidthProof
+- Theorem declarations: 1
+
+**PlacementProof.select_length_width_none_iff** — in explicit axiom allowlist
+
+```lean
+theorem select_length_width_none_iff
+    (defaultWidth : Nat) (cases : List LengthWidthCase)
+    (value : Nat) (direction : Option Nat) :
+    selectLengthWidth defaultWidth cases value direction = none ↔
+      lengthWidthHasDirectionError cases value direction = true ∨
+        ∃ w₁ w₂, w₁ ∈ lengthWidthCandidates cases value direction ∧
+          w₂ ∈ lengthWidthCandidates cases value direction ∧ w₁ ≠ w₂
+```
+
+### formal/lean/LengthWidthProof.lean
+
+- Blob: `7e56f8172b5963057e53c388205b72110a3a5422`
+- Namespace: `PlacementProof`
+- Imports: import LengthMeasureProof
+- Theorem declarations: 5
+
+**PlacementProof.select_length_width_direction_error** — in explicit axiom allowlist
+
+```lean
+theorem select_length_width_direction_error
+    (defaultWidth : Nat) (cases : List LengthWidthCase) (value : Nat)
+    (h : lengthWidthHasDirectionError cases value none = true) :
+    selectLengthWidth defaultWidth cases value none = none
+```
+
+**PlacementProof.select_length_width_no_candidates** — in explicit axiom allowlist
+
+```lean
+theorem select_length_width_no_candidates
+    (defaultWidth : Nat) (cases : List LengthWidthCase) (value : Nat)
+    (direction : Option Nat)
+    (herr : lengthWidthHasDirectionError cases value direction = false)
+    (hempty : lengthWidthCandidates cases value direction = []) :
+    selectLengthWidth defaultWidth cases value direction = some defaultWidth
+```
+
+**PlacementProof.select_length_width_unique** — in explicit axiom allowlist
+
+```lean
+theorem select_length_width_unique
+    (defaultWidth : Nat) (cases : List LengthWidthCase) (value : Nat)
+    (direction : Option Nat) (w : Nat) (rest : List Nat)
+    (herr : lengthWidthHasDirectionError cases value direction = false)
+    (hcands : lengthWidthCandidates cases value direction = w :: rest)
+    (hall : rest.all (fun x => x = w) = true) :
+    selectLengthWidth defaultWidth cases value direction = some w
+```
+
+**PlacementProof.select_length_width_conflict** — in explicit axiom allowlist
+
+```lean
+theorem select_length_width_conflict
+    (defaultWidth : Nat) (cases : List LengthWidthCase) (value : Nat)
+    (direction : Option Nat) (w₁ w₂ : Nat)
+    (herr : lengthWidthHasDirectionError cases value direction = false)
+    (h₁ : w₁ ∈ lengthWidthCandidates cases value direction)
+    (h₂ : w₂ ∈ lengthWidthCandidates cases value direction)
+    (hne : w₁ ≠ w₂) :
+    selectLengthWidth defaultWidth cases value direction = none
+```
+
+**PlacementProof.select_length_width_ok_all_candidates** — in explicit axiom allowlist
+
+```lean
+theorem select_length_width_ok_all_candidates
+    (defaultWidth : Nat) (cases : List LengthWidthCase) (value : Nat)
+    (direction : Option Nat) (w : Nat)
+    (h : selectLengthWidth defaultWidth cases value direction = some w) :
+    lengthWidthHasDirectionError cases value direction = false ∧
+      ∀ x, x ∈ lengthWidthCandidates cases value direction → x = w
+```
