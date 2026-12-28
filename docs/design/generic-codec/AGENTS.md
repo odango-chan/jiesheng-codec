@@ -44,7 +44,8 @@ Before editing, read:
 2. `docs/AGENTS.md`.
 3. This directory's `README.md`.
 4. `architecture.md`.
-5. `derivation-and-instantiation.md`.
+5. `type-system-and-encoding-rules.md` and its Chinese counterpart.
+6. `derivation-and-instantiation.md`.
 6. `schema-contract.md`.
 7. `grammar-coverage.md`.
 8. `semantic-contracts.md`.
