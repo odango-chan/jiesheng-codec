@@ -40,9 +40,11 @@
 | python/（未来） | Python 包责任方（未来） | 对外发布的 jiesheng_codec Python 包 | 生产源码 | 通过架构和实施门禁后创建 | 是，公共包 |
 | rust/crates/jiesheng-core/（未来） | Rust Core / 绑定责任方（未来） | 协议无关的 Rust 执行引擎 | 生产源码 | 通过门禁后创建 | 是 |
 | rust/crates/jiesheng-python/（未来） | Rust Core / 绑定责任方（未来） | 私有 PyO3 绑定 | 生产源码 | 通过门禁后创建 | 编入 Python 包，不是公共 Rust API |
-| tests/python/（未来） | 一致性测试责任方（未来） | 公共 Python API 和包边界测试 | 测试源码 | 跟踪人工维护测试 | 仅测试 |
-| tests/vectors/（未来） | 一致性测试责任方（未来） | 带独立预期结果的跨语言 Golden Vector | 测试输入/证据 | 跟踪评审后的向量和来源 | 仅测试；运行时不得加载 |
-| Crate 内 tests/（未来） | 仓库维护者 | Rust Crate 集成测试 | 测试源码 | 跟踪人工维护测试 | 仅测试 |
+| tests/python/（未来） | Python 测试责任方（未来） | 公共 Python API、打包/绑定边界和 Python 专属行为测试；可包含 Python 专属测试框架夹具 | 测试源码/本地夹具 | 跟踪人工维护测试和最小化语言专属夹具；必须消费共享向量，不得复制 | 仅测试 |
+| tests/python/fixtures/（未来） | Python 测试责任方（未来） | Python 专属测试框架初始化数据；不是独立协议 Oracle | 测试夹具 | 仅跟踪小型、稳定且无法推导的数据；生成数据放在 target/ | 仅测试 |
+| tests/vectors/（未来） | 跨语言一致性责任方（未来） | Rust 和 Python 测试共同使用的规范跨语言 Wire Vector 及独立评审的预期结果 | 测试输入/证据 | 跟踪经过评审的用例、来源、精确字节和按方向区分的预期结果；不得从被测实现自动重新生成 | 仅测试；运行时不得加载 |
+| Crate 内 tests/（未来） | Rust Crate 维护者（未来） | Rust Crate 单元/集成测试及 Rust 专属测试框架夹具 | 测试源码/本地夹具 | 跟踪人工维护测试和最小化 Rust 专属夹具；按引用消费共享向量，不得复制 | 仅测试 |
+| Crate 内 tests/fixtures/（未来） | Rust Crate 维护者（未来） | Rust 专属测试框架初始化数据；不是独立协议 Oracle | 测试夹具 | 仅跟踪小型、稳定且无法推导的数据；生成数据放在 target/ | 仅测试 |
 | benches/（未来） | 性能工程责任方（未来） | 生产引擎性能基准 | 基准源码 | 跟踪代码/方法，不跟踪临时输出 | 仅基准测试 |
 | experiments/poc/rust/、experiments/poc/go/ | POC 维护者 | 独立可行性实现 | 实验源码 | 跟踪 POC 源码和依赖清单 | 禁止 |
 | experiments/poc/fixtures/ | POC 夹具责任方 | POC 专用源夹具，例如 demo.proto | 实验输入 | 跟踪源文件；忽略生成的 DescriptorSet | 禁止 |
@@ -96,10 +98,17 @@
 
 ### 3.3 Golden Vector 和测试夹具
 
-- 每条向量记录来源、精确输入字节、预期解码字段身份/存在性/值、消费边界、预期 Encode 行为和适用的预期错误。
-- 预期结果必须依据协议/合同独立推导，不能从被测实现复制。
-- 可复用跨语言向量放在 tests/vectors/；POC 专用输入放在 experiments/poc/fixtures/。
-- 生产包不得在运行时加载仓库测试向量。
+**一套规范 Oracle，多个测试消费者。** Rust 和 Python 必须消费同一套跨语言向量，不得分别维护协议 Wire 输入或协议预期结果的副本。
+
+- 规范跨语言向量放在 `tests/vectors/<protocol>/<message>/<case-id>/`。该路径仅为未来规划；向量格式和独立评审责任获批前，不得创建。
+- 每条向量必须标识协议/消息、稳定 Case ID、标准条款或经过独立评审的合同来源、适用的 Schema 快照标识/哈希，以及相关生成来源信息。原始 Wire 字节必须精确保留且不可随意修改。
+- Decode 和 Encode 必须分别建立独立预期。Decode 用例提供 Wire 输入，以及独立编写的预期字段身份、存在性、类型化值和消费边界（或明确预期错误）。Encode 用例提供语义输入，以及独立编写的预期 Wire 字节（或明确预期错误）。Decode→Encode 往返测试只能作为补充，不能替代任一方向的 Oracle。
+- 预期结果必须依据规范协议/合同证据推导，并经过独立评审。不得运行被测实现、历史 Go 基线或往返测试来生成或刷新预期结果。修改向量必须同时提供依据和评审记录。
+- 物理 Manifest/序列化格式必须复用通用 Codec 已批准的跨语言值模型。不得在仓库架构文档中另造一套语义类型系统。创建 `tests/vectors/` 前，必须通过单独的小型设计决策定义并版本化向量文件格式。
+- Python 专属夹具放在 `tests/python/fixtures/`；Rust 专属夹具放在所属 Crate 的 `tests/fixtures/`。这些数据只用于测试框架初始化，不得复制共享协议向量，也不得充当独立协议 Oracle。
+- 两种语言的测试套件都只读消费 `tests/vectors/` 中的共享向量，不得复制或修改。测试运行器可以将临时派生文件写入被忽略的 `target/`。
+- POC 专用输入继续放在 `experiments/poc/fixtures/`。将 POC 输入提升为生产一致性向量，必须经过单独评审的变更，补充规范来源和独立编写的预期结果；不得通过符号链接或静默复用 POC 工件。
+- 生产包不得在运行时加载仓库测试向量或测试夹具。
 
 ### 3.4 项目证据与外部参考资料
 
