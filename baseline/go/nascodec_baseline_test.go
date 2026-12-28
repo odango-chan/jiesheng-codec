@@ -97,7 +97,7 @@ func BenchmarkProductionNasSchemaLoad(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		schema, err := nascodec.Load(data, nascodec.LoadOptions{})
+		schema, err := nascodec.Load(data)
 		if err != nil { b.Fatal(err) }
 		if schema == nil { b.Fatal("loaded schema is nil") }
 	}
