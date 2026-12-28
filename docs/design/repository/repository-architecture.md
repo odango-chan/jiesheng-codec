@@ -170,7 +170,7 @@ Keep tool configuration discoverable at the repository root and avoid multiple c
 | Protobuf | pinned `protoc` and generation scripts | generated drift/provenance check |
 | Unified entry points | `noxfile.py` (run with Nox) | `nox -s fmt lint test package ci` |
 
-Use one version source per tool. Apply the CI reproducibility tiers defined in the ownership policy: production and decision-grade workflows pin Actions to full commit SHAs and pin exact toolchain/container versions; an exploratory P0 workflow may remain floating only when its non-hermetic status and evidence limits are explicit. Use `noxfile.py` as the cross-platform task entry point rather than requiring GNU Make on every developer platform. Pin Python development tools with `uv.lock`. Avoid adding every available checker at once; each tool must have a clear failure class and a documented local command.
+Apply the CI reproducibility tiers and controls in [Directory Ownership and Artifact Governance](directory-ownership.md), section 3.6. Use `noxfile.py` as the cross-platform task entry point rather than requiring GNU Make on every developer platform. Pin Python development tools with `uv.lock`. Avoid adding every available checker at once; each tool must have a clear failure class and a documented local command.
 
 ## 7. CI design
 
@@ -184,7 +184,7 @@ Separate the workflows by responsibility:
 6. **poc.yml** — feasibility experiments only; path-filtered to `experiments/poc/**` and manual dispatch.
 7. **release.yml** — tag/release process after Owner approval.
 
-The current `poc.yml` is a P0 exploratory exception, not a hermetic workflow. Its recorded tool versions are descriptive only. Do not use its results as decision-grade performance evidence. Before POC results are promoted into an implementation decision or public performance claim, a separate change must harden it to P1 as specified in the directory-ownership policy. This governance PR does not change the POC workflow.
+The current POC workflow's reproducibility tier and evidence limits are recorded in [Directory Ownership and Artifact Governance](directory-ownership.md), section 3.6. This architecture document does not upgrade that evidence or authorize POC workflow changes.
 
 The default PR gate should run the relevant deterministic checks without running the POC benchmark on documentation-only changes. Wheel builds should run on supported platforms before a release is considered.
 
