@@ -11,6 +11,10 @@ fn median(mut samples: Vec<Duration>) -> Duration {
     samples[samples.len() / 2]
 }
 
+fn check_nas_option(pool: &DescriptorPool) {
+    check_nas_option(&pool);
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let path = arg_value(&args, "--descriptor", "fixtures/nas_schema.descriptor.pb");
@@ -37,7 +41,16 @@ fn main() {
         assert!(loaded.get_message_by_name("ca.protocol.nas.v1.AuthenticationRequest").is_some());
         timings.push(start.elapsed());
     }
+    let mut option_timings = Vec::with_capacity(samples);
+    for _ in 0..samples {
+        let start = Instant::now();
+        let loaded = load_descriptor_set(&bytes).expect("load NAS DescriptorSet and custom options");
+        check_nas_option(&loaded);
+        option_timings.push(start.elapsed());
+    }
     println!("nas_descriptor_load: bytes={} files={} samples={} median_ns_op={} sha256_expected={}",
         bytes.len(), file_count, samples, median(timings).as_nanos(), expected_sha);
+    println!("nas_descriptor_load_and_option: samples={} median_ns_op={}",
+        samples, median(option_timings).as_nanos());
     println!("nas_custom_option: extension=nascodec.v1.nas message=AuthenticationRequest field=authentication_parameter_rand iei=33 PASS");
 }
