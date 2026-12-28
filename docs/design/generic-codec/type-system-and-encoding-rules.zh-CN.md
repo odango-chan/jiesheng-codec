@@ -350,9 +350,9 @@ P/C 位属于 Identifier。类型条款决定哪些形式合法。
 | InternationalizedResourceIdentifier / RelativeIRI | 8.21 / 8.22 | 专属 OID-IRI 和 Relative OID-IRI Contents 规则；不能视为 OBJECT IDENTIFIER 别名。 |
 | Restricted CharacterString 类型 | 8.23 | 专属字符集和 Contents 规则；不能作为任意字节不校验处理。 |
 | Unrestricted CharacterString | 8.24 | 与受限字符字符串不同的独立 Contents 规则。 |
-| Useful Types（包括 ObjectDescriptor） | 8.25 | 按 X.690 对应类型逐项映射；不能遗漏旧类型/Useful Types。 |
+| Useful Types（GeneralizedTime、UTCTime、ObjectDescriptor） | 8.25 | 按对应 X.680 定义编码；不能把第 11 条 DER 专属限制引入 BER。 |
 | TIME 和 Useful Time Types | 8.26 | TIME、DATE、TIME-OF-DAY、DATE-TIME 和 DURATION 有各自 Contents 规则。 |
-| UTCTime / GeneralizedTime | 11.8 / 11.7 | 旧时间类型的词法和 Contents 规则。 |
+| DER 时间限制 | 11.7 / 11.8 | 这两条是 DER 对 GeneralizedTime/UTCTime 的限制，不是 BER 类型编码条款。 |
 
 这只是条款映射，不代表每一行已有完整结绳合同。完整标准矩阵还必须覆盖 ObjectDescriptor、EXTERNAL、EMBEDDED PDV、CHARACTER STRING、全部字符集、OID-IRI 形式以及源定义的 Tagged/Open Type。每一行都需要精确子条款、合法/非法示例、发送端替代形式、Decode 接受规则和资源行为。
 
