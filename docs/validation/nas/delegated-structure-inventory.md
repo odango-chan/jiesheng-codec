@@ -36,7 +36,7 @@ The current source therefore has **113 DELEGATED + 2 INCOMPLETE**, not 114 + 1. 
 
 The separate `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT` is an `ELEMENT_LAYOUT` rule, not a `DELEGATED_STRUCTURE` rule.
 
-The SOR shape rule now has a deterministic TS 23.032 V19.0.0 length mapping identified (see [incomplete-rule-impact-audit.md](incomplete-rule-impact-audit.md)). The pinned Registry still marks it INCOMPLETE until the authoritative source and tests are updated.
+The SOR shape rule now has a deterministic TS 23.032 V19.0.0 length mapping identified (see [incomplete-rule-impact-audit.md](incomplete-rule-impact-audit.md)). Upstream tracking is [ca-schemas Issue #58](https://github.com/odango-chan/ca-schemas/issues/58). The pinned Registry still marks it INCOMPLETE until the authoritative source and tests are updated.
 
 ## 3. What the counts mean
 
