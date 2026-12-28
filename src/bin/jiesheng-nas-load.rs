@@ -1,4 +1,4 @@
-use prost_reflect::{DescriptorPool, Value};
+use prost_reflect::{DescriptorPool, ReflectMessage, Value};
 use std::{env, fs, hint::black_box, time::{Duration, Instant}};
 use jiesheng_codec_poc::load_descriptor_set;
 
