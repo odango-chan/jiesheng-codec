@@ -267,6 +267,40 @@ The three rules were traced from the registry into the pinned message/IE source 
 The next audit action is to identify the exact enclosing IE/message paths for these fields and determine whether each rule blocks the whole enclosing IE, only the affected branch, or only forward continuation after an unknown element. This scope must be grounded in the relevant parent layout and normative clauses before a support claim is made.
 
 
+### 4.1.8 ELEMENT_LAYOUT rule and step-kind census
+
+A structured pass over all 205 ELEMENT_LAYOUT rule blocks counted nested step occurrences and repetition termination declarations. This is a source census, not a runtime execution result.
+
+| Layout step kind | Declared in options contract | Occurrences in 205 rules | Audit note |
+|---|---:|---:|---|
+| FIELD | Yes | 447 | Most common value/field emission step |
+| REPEATED_ELEMENT | Yes | 80 | Every occurrence declares a termination mode |
+| END | Yes | 205 | One terminal step per layout rule in this registry |
+| LENGTH_FIELD | Yes | 79 | Must be reconciled with the 82 LENGTH_DERIVATION rules; these are different inventories |
+| ONE_OF_VARIANT | Yes | 29 | Choice-like branch emission; discriminator source must be traced separately |
+| CONDITIONAL_BLOCK | Yes | 64 | Presence/condition composition |
+| DISCRIMINATOR_OCTET | Yes | 1 | Explicit wire discriminator step is rare; most selectors are carried by field metadata/oneof declarations |
+| FIXED_OCTETS | Yes | 0 | Declared step kind but unused in current Registry v8 layouts; fixed/reserved bit regions are represented elsewhere |
+| DELEGATED_PAYLOAD | Yes | 0 | Declared step kind but unused in current Registry v8 layouts; delegation is currently represented through field/rule metadata |
+
+The 80 repeated-element steps partition exactly by termination declaration:
+
+| Termination | Occurrences | Consequence |
+|---|---:|---|
+| ELEMENT_COUNT | 26 | Count must be resolved and checked against the bounded parent region |
+| CONTAINER_END | 53 | The current parent end is the termination boundary; the element plan must guarantee progress |
+| NEXT_MARKER | 1 | The marker is a grammar-level boundary; lookahead width, marker ownership and collision behavior must be explicit |
+
+The only NEXT_MARKER occurrence is `R-EPCO-CONTAINER-LAYOUT`. It separates the protocol-options list from the additional-parameters list using a two-octet container identifier. This is not equivalent to a BER EOC marker: it is a NAS-specific semantic discriminator whose values are defined by the NAS rule.
+
+Two important reconciliation points follow:
+
+1. The 79 LENGTH_FIELD steps and 82 LENGTH_DERIVATION rules are not expected to have equal counts. A single derivation may be referenced by multiple layouts, and some derivations are attached to field metadata outside an ElementLayout step. The audit must join by stable rule ID, not compare totals.
+2. The zero occurrences of FIXED_OCTETS and DELEGATED_PAYLOAD do not prove that fixed regions or delegated data are absent. The source contract also carries fixed_bit_regions, value-source/delegation metadata and DELEGATED_STRUCTURE rules. Their ownership and execution path must be traced through those other declarations before any step kind is removed or declared redundant.
+
+The next detailed pass should classify each of the 205 layout rules by: root element message, ordered nested step tree, referenced condition/count/length/delegation rules, selector source, termination, exact parent boundary, and Encode/Decode behavior. The aggregate counts above are only a navigation index.
+
+
 ## 5. NAS-to-CoreSyntax mapping deliverable
 
 Create a machine-readable mapping matrix and a human-readable design report.
