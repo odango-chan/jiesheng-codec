@@ -150,3 +150,10 @@ This is a review proposal, not frozen Lean semantics. The reconciled legacy proo
 - [REVIEW-2026-12-28.md](../formal-verification/REVIEW-2026-12-28.md) records the second-pass findings on byte-domain soundness, generic/protocol dependency direction, descriptor-to-Load evidence, CoreSyntax closure, generic no-per-message theorem scope, Rust refinement method and audit coverage.
 
 The review is author-side, not an independent third-party review. The CoreSyntax design remains CHANGES REQUIRED.
+
+
+## 15. Detailed mathematical semantic contracts
+
+[formal-verification/SEMANTIC-CONTRACTS.md](../formal-verification/SEMANTIC-CONTRACTS.md) now contains the detailed mathematical proposal: bounded wire and typed value domains; coordinate frames; SourceContract and Load soundness/completeness/rejection; candidate CoreSyntax grammar; operational rules for every constructor; independent EncSpec/DecSpec; must-accept/must-reject domains; error precedence and atomicity; resource composition and termination; frame/composition invariants; generic no-per-message theorem; T0–T8 dependencies; and explicit unresolved decisions.
+
+This is a design amendment, not Lean implementation or proof evidence. The definitions remain subject to mathematical review and must not be treated as frozen. The author-side review must check quantifier scope, consistency between constructors, hidden assumptions, and whether each proposed relation is sufficiently independent and non-vacuous.
