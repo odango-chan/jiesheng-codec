@@ -202,7 +202,7 @@ func buildAuthenticationFailure(t testing.TB, schema *nascodec.Schema) *dynamicp
 	cause := dynamicpb.NewMessage(causeField.Message())
 	causeValue := cause.Descriptor().Fields().ByName("cause_value")
 	if causeValue == nil { t.Fatal("cause_value missing") }
-	cause.Set(causeValue, protoreflect.ValueOfEnum(20))
+	cause.Set(causeValue, protoreflect.ValueOfEnum(protoreflect.EnumNumber(20)))
 	msg.Set(causeField, protoreflect.ValueOfMessage(cause))
 	return msg
 }
