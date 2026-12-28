@@ -1285,3 +1285,854 @@ theorem traverse_bounded_step_some_of_mem
     (value : α) (hmem : value ∈ values) :
     ∃ result, step value = some result
 ```
+
+### 7.3 Modules formal/lean/GenericCoreSemanticsProof.lean through formal/lean/InstanceScopeProof.lean
+
+### formal/lean/GenericCoreSemanticsProof.lean
+
+- Blob: `8a77098a01fd27ead1eb6f032080f9d633a039e9`
+- Namespace: `PlacementProof`
+- Imports: import CiotContainerSemanticsProof
+- Theorem declarations: 20
+
+**PlacementProof.decodeCore_some_iff** — in explicit axiom allowlist
+
+```lean
+theorem decodeCore_some_iff
+    (desc : CoreDesc) (wire : List Nat) (values : List (List Nat)) :
+    decodeCore desc wire = some values ↔
+      decodeCoreSteps desc wire = some (values, [])
+```
+
+**PlacementProof.decodeCoreStep_encodeCoreStep** — in explicit axiom allowlist
+
+```lean
+theorem decodeCoreStep_encodeCoreStep
+    (step : CoreStep) (value : List Nat) (h : step.accepts value)
+    (tail : List Nat) :
+    ∃ pre, encodeCoreStep step value = some pre ∧
+      decodeCoreStep step (pre ++ tail) = some (value, tail)
+```
+
+**PlacementProof.decodeCoreStep_some_eq** — in explicit axiom allowlist
+
+```lean
+theorem decodeCoreStep_some_eq
+    (step : CoreStep) (data value tail : List Nat)
+    (h : decodeCoreStep step data = some (value, tail)) :
+    ∃ pre, encodeCoreStep step value = some pre ∧ data = pre ++ tail
+```
+
+**PlacementProof.decodeCore_encodeCore** — in explicit axiom allowlist
+
+```lean
+theorem decodeCore_encodeCore
+    (desc : CoreDesc) (values : List (List Nat))
+    (h : LegalCoreValues desc values) :
+    ∃ wire, encodeCore desc values = some wire ∧ decodeCore desc wire = some values
+```
+
+**PlacementProof.encodeCore_decodeCore** — in explicit axiom allowlist
+
+```lean
+theorem encodeCore_decodeCore
+    (desc : CoreDesc) (wire : List Nat) (values : List (List Nat))
+    (h : decodeCore desc wire = some values) :
+    encodeCore desc values = some wire
+```
+
+**PlacementProof.encodeCoreStep_bytes1_eq_encodeBigEndianOctets** — in explicit axiom allowlist
+
+```lean
+theorem encodeCoreStep_bytes1_eq_encodeBigEndianOctets
+    (value : List Nat) (h : value.length < 256) :
+    encodeCoreStep .bytes1 value =
+      some (encodeBigEndianOctets 1 value.length ++ value)
+```
+
+**PlacementProof.encodeCoreStep_bytes2_eq_encodeBigEndianOctets** — in explicit axiom allowlist
+
+```lean
+theorem encodeCoreStep_bytes2_eq_encodeBigEndianOctets
+    (value : List Nat) (h : value.length < 65536) :
+    encodeCoreStep .bytes2 value =
+      some (encodeBigEndianOctets 2 value.length ++ value)
+```
+
+**PlacementProof.encodeCoreStep_bytes1Min_eq_encodeBigEndianOctets** — in explicit axiom allowlist
+
+```lean
+theorem encodeCoreStep_bytes1Min_eq_encodeBigEndianOctets
+    (minLen : Nat) (value : List Nat)
+    (h : minLen ≤ value.length ∧ value.length < 256) :
+    encodeCoreStep (.bytes1Min minLen) value =
+      some (encodeBigEndianOctets 1 value.length ++ value)
+```
+
+**PlacementProof.encodeCoreStep_bytes2Min_eq_encodeBigEndianOctets** — in explicit axiom allowlist
+
+```lean
+theorem encodeCoreStep_bytes2Min_eq_encodeBigEndianOctets
+    (minLen : Nat) (value : List Nat)
+    (h : minLen ≤ value.length ∧ value.length < 65536) :
+    encodeCoreStep (.bytes2Min minLen) value =
+      some (encodeBigEndianOctets 2 value.length ++ value)
+```
+
+**PlacementProof.readLengthAt_encodeBigEndianOctets_one** — in explicit axiom allowlist
+
+```lean
+theorem readLengthAt_encodeBigEndianOctets_one
+    (value : List Nat) (tail : List Nat) (h : value.length < 256) :
+    readLengthAt (encodeBigEndianOctets 1 value.length ++ tail) 0 1 =
+      some (value.length, 1)
+```
+
+**PlacementProof.readLengthAt_encodeBigEndianOctets_two** — in explicit axiom allowlist
+
+```lean
+theorem readLengthAt_encodeBigEndianOctets_two
+    (value : List Nat) (tail : List Nat) (h : value.length < 65536) :
+    readLengthAt (encodeBigEndianOctets 2 value.length ++ tail) 0 2 =
+      some (value.length, 2)
+```
+
+**PlacementProof.decodeCoreStep_bytes1_readLengthAt** — in explicit axiom allowlist
+
+```lean
+theorem decodeCoreStep_bytes1_readLengthAt
+    (data value tail : List Nat)
+    (h : decodeCoreStep .bytes1 data = some (value, tail)) :
+    ∃ len, readLengthAt data 0 1 = some (len, 1) ∧
+      len < 256 ∧ value = (data.drop 1).take len ∧
+      tail = (data.drop 1).drop len
+```
+
+**PlacementProof.decodeCoreStep_bytes2_readLengthAt** — in explicit axiom allowlist
+
+```lean
+theorem decodeCoreStep_bytes2_readLengthAt
+    (data value tail : List Nat)
+    (h : decodeCoreStep .bytes2 data = some (value, tail)) :
+    ∃ len, readLengthAt data 0 2 = some (len, 2) ∧
+      len < 65536 ∧ value = (data.drop 2).take len ∧
+      tail = (data.drop 2).drop len
+```
+
+**PlacementProof.decodeCoreStep_bytes1Min_readLengthAt** — in explicit axiom allowlist
+
+```lean
+theorem decodeCoreStep_bytes1Min_readLengthAt
+    (minLen : Nat) (data value tail : List Nat)
+    (h : decodeCoreStep (.bytes1Min minLen) data = some (value, tail)) :
+    ∃ len, readLengthAt data 0 1 = some (len, 1) ∧
+      minLen ≤ len ∧ len < 256 ∧ value = (data.drop 1).take len ∧
+      tail = (data.drop 1).drop len
+```
+
+**PlacementProof.decodeCoreStep_bytes2Min_readLengthAt** — in explicit axiom allowlist
+
+```lean
+theorem decodeCoreStep_bytes2Min_readLengthAt
+    (minLen : Nat) (data value tail : List Nat)
+    (h : decodeCoreStep (.bytes2Min minLen) data = some (value, tail)) :
+    ∃ len, readLengthAt data 0 2 = some (len, 2) ∧
+      minLen ≤ len ∧ len < 65536 ∧ value = (data.drop 2).take len ∧
+      tail = (data.drop 2).drop len
+```
+
+**PlacementProof.decodeCoreSteps_append** — in explicit axiom allowlist
+
+```lean
+theorem decodeCoreSteps_append
+    (d1 d2 : CoreDesc) (wire : List Nat) :
+    decodeCoreSteps (d1 ++ d2) wire =
+      match decodeCoreSteps d1 wire with
+      | none => none
+      | some (values, rest) =>
+          match decodeCoreSteps d2 rest with
+          | none => none
+          | some (values2, rest2) => some (values ++ values2, rest2)
+```
+
+**PlacementProof.decodeCoreStep_append_tail** — in explicit axiom allowlist
+
+```lean
+theorem decodeCoreStep_append_tail
+    (step : CoreStep) (wire tail value rest : List Nat)
+    (h : decodeCoreStep step wire = some (value, rest)) :
+    decodeCoreStep step (wire ++ tail) = some (value, rest ++ tail)
+```
+
+**PlacementProof.decodeCoreSteps_append_wire_of_some** — in explicit axiom allowlist
+
+```lean
+theorem decodeCoreSteps_append_wire_of_some
+    (desc : CoreDesc) (wire tail : List Nat) (values : List (List Nat)) (rest : List Nat) :
+    decodeCoreSteps desc wire = some (values, rest) ->
+    decodeCoreSteps desc (wire ++ tail) = some (values, rest ++ tail)
+```
+
+**PlacementProof.decodeCore_append** — in explicit axiom allowlist
+
+```lean
+theorem decodeCore_append
+    (d1 d2 : CoreDesc) (w1 w2 : List Nat)
+    (values1 values2 : List (List Nat))
+    (h1 : decodeCore d1 w1 = some values1)
+    (h2 : decodeCore d2 w2 = some values2) :
+    decodeCore (d1 ++ d2) (w1 ++ w2) = some (values1 ++ values2)
+```
+
+**PlacementProof.encodeCore_append** — in explicit axiom allowlist
+
+```lean
+theorem encodeCore_append
+    (d1 d2 : CoreDesc) (values1 values2 : List (List Nat))
+    (w1 w2 : List Nat)
+    (h1 : encodeCore d1 values1 = some w1)
+    (h2 : encodeCore d2 values2 = some w2) :
+    encodeCore (d1 ++ d2) (values1 ++ values2) = some (w1 ++ w2)
+```
+
+### formal/lean/GenericVariantSemanticsProof.lean
+
+- Blob: `e7f4071da4a1349ba445df9ca2f69a9b5341283e`
+- Namespace: `PlacementProof`
+- Imports: import GenericCoreSemanticsProof
+- Theorem declarations: 7
+
+**PlacementProof.decodeVariant_encodeVariant** — in explicit axiom allowlist
+
+```lean
+theorem decodeVariant_encodeVariant
+    (desc : VariantDesc) (tag : Nat) (values : List (List Nat))
+    (branch : VariantBranch)
+    (hfind : findVariantBranch desc tag = some branch)
+    (hlegal : LegalCoreValues branch.body values) :
+    ∃ wire, encodeVariant desc (tag, values) = some wire ∧
+      decodeVariant desc wire = some (tag, values)
+```
+
+**PlacementProof.encodeVariant_decodeVariant** — in explicit axiom allowlist
+
+```lean
+theorem encodeVariant_decodeVariant
+    (desc : VariantDesc) (wire : List Nat) (value : Nat × List (List Nat))
+    (h : decodeVariant desc wire = some value) :
+    encodeVariant desc value = some wire
+```
+
+**PlacementProof.findVariantBranch_some_of_mem_nodup** — in explicit axiom allowlist
+
+```lean
+theorem findVariantBranch_some_of_mem_nodup
+    (desc : VariantDesc) (tag : Nat) (branch : VariantBranch)
+    (hnd : (desc.map (fun b => b.tag)).Nodup)
+    (hmem : branch ∈ desc) (htag : branch.tag = tag) :
+    findVariantBranch desc tag = some branch
+```
+
+**PlacementProof.findVariantBranch_some_of_mem_wellFormed** — in explicit axiom allowlist
+
+```lean
+theorem findVariantBranch_some_of_mem_wellFormed
+    (desc : VariantDesc) (tag : Nat) (branch : VariantBranch)
+    (hwf : desc.WellFormed) (hmem : branch ∈ desc) (htag : branch.tag = tag) :
+    findVariantBranch desc tag = some branch
+```
+
+**PlacementProof.decodeVariant_encodeVariant_of_wellFormed** — in explicit axiom allowlist
+
+```lean
+theorem decodeVariant_encodeVariant_of_wellFormed
+    (desc : VariantDesc) (tag : Nat) (values : List (List Nat))
+    (branch : VariantBranch) (hwf : desc.WellFormed)
+    (hmem : branch ∈ desc) (htag : branch.tag = tag)
+    (hlegal : LegalCoreValues branch.body values) :
+    ∃ wire, encodeVariant desc (tag, values) = some wire ∧
+      decodeVariant desc wire = some (tag, values)
+```
+
+**PlacementProof.decodeVariant_eq_some_iff** — in explicit axiom allowlist
+
+```lean
+theorem decodeVariant_eq_some_iff
+    (desc : VariantDesc) (wire : List Nat) (value : Nat × List (List Nat)) :
+    decodeVariant desc wire = some value ↔
+      ∃ tag rest branch values,
+        wire = tag :: rest ∧
+        findVariantBranch desc tag = some branch ∧
+        decodeCore branch.body rest = some values ∧
+        value = (tag, values)
+```
+
+**PlacementProof.decodeVariant_eq_none_iff** — in explicit axiom allowlist
+
+```lean
+theorem decodeVariant_eq_none_iff
+    (desc : VariantDesc) (wire : List Nat) :
+    decodeVariant desc wire = none ↔
+      match wire with
+      | [] => True
+      | tag :: rest =>
+          findVariantBranch desc tag = none ∨
+            ∃ branch, findVariantBranch desc tag = some branch ∧
+              decodeCore branch.body rest = none
+```
+
+### formal/lean/GoBitLoopProof.lean
+
+- Blob: `49006ea62caf35a7f2b4a5bbfb1b12301bd728e9`
+- Namespace: `PlacementProof`
+- Imports: import PlacementProof
+- Theorem declarations: 7
+
+**PlacementProof.set_stream_bit_preserves_length** — not individually in explicit axiom allowlist
+
+```lean
+theorem set_stream_bit_preserves_length
+    (bits : List Bool) (index : Nat) (value : Bool) :
+    (setStreamBit bits index value).length = bits.length
+```
+
+**PlacementProof.get_stream_bit_after_set_same** — not individually in explicit axiom allowlist
+
+```lean
+theorem get_stream_bit_after_set_same
+    (bits : List Bool) (index : Nat) (value : Bool)
+    (hfit : index < bits.length) :
+    getStreamBit (setStreamBit bits index value) index = value
+```
+
+**PlacementProof.get_stream_bit_after_set_other** — not individually in explicit axiom allowlist
+
+```lean
+theorem get_stream_bit_after_set_other
+    (bits : List Bool) (written read : Nat) (value : Bool)
+    (hne : written ≠ read) :
+    getStreamBit (setStreamBit bits written value) read =
+      getStreamBit bits read
+```
+
+**PlacementProof.write_bits_loop_preserves_before** — not individually in explicit axiom allowlist
+
+```lean
+theorem write_bits_loop_preserves_before
+    (bits : List Bool) (start width value index : Nat)
+    (hbefore : index < start) :
+    getStreamBit (writeBitsLoop bits start width value) index =
+      getStreamBit bits index
+```
+
+**PlacementProof.write_bits_loop_preserves_after** — not individually in explicit axiom allowlist
+
+```lean
+theorem write_bits_loop_preserves_after
+    (bits : List Bool) (start width value index : Nat)
+    (hafter : start + width ≤ index) :
+    getStreamBit (writeBitsLoop bits start width value) index =
+      getStreamBit bits index
+```
+
+**PlacementProof.read_after_write_bits_loop** — in explicit axiom allowlist
+
+```lean
+theorem read_after_write_bits_loop
+    (bits : List Bool) (start width value : Nat)
+    (hfit : start + width ≤ bits.length) :
+    readBitsLoop (writeBitsLoop bits start width value) start width =
+      valueBitsMSB width value
+```
+
+**PlacementProof.write_bits_loop_preserves_outside** — in explicit axiom allowlist
+
+```lean
+theorem write_bits_loop_preserves_outside
+    (bits : List Bool) (start width value index : Nat)
+    (houtside : index < start ∨ start + width ≤ index) :
+    getStreamBit (writeBitsLoop bits start width value) index =
+      getStreamBit bits index
+```
+
+### formal/lean/GoByteIndexProof.lean
+
+- Blob: `36b60073bae9719250347e3513dc18288988b37b`
+- Namespace: `PlacementProof`
+- Imports: import GoByteMaskProof
+- Theorem declarations: 8
+
+**PlacementProof.go_byte_coordinate_reconstruct** — in explicit axiom allowlist
+
+```lean
+theorem go_byte_coordinate_reconstruct (i : Nat) :
+    i = 8 * goOctetIndex i + goBitFromMSB i
+```
+
+**PlacementProof.go_byte_coordinate_in_range** — in explicit axiom allowlist
+
+```lean
+theorem go_byte_coordinate_in_range (i : Nat) :
+    goBitFromMSB i < 8
+```
+
+**PlacementProof.go_byte_coordinate_octet_in_range** — in explicit axiom allowlist
+
+```lean
+theorem go_byte_coordinate_octet_in_range
+    (i octetCount : Nat) (hfit : i < octetCount * 8) :
+    goOctetIndex i < octetCount
+```
+
+**PlacementProof.get_stream_bit_append_left** — not individually in explicit axiom allowlist
+
+```lean
+theorem get_stream_bit_append_left
+    (xs ys : List Bool) (index : Nat) (hfit : index < xs.length) :
+    getStreamBit (xs ++ ys) index = getStreamBit xs index
+```
+
+**PlacementProof.get_stream_bit_append_singleton** — not individually in explicit axiom allowlist
+
+```lean
+theorem get_stream_bit_append_singleton
+    (xs : List Bool) (value : Bool) :
+    getStreamBit (xs ++ [value]) xs.length = value
+```
+
+**PlacementProof.get_stream_bit_map_range** — in explicit axiom allowlist
+
+```lean
+theorem get_stream_bit_map_range
+    (f : Nat → Bool) (count index : Nat) (hfit : index < count) :
+    getStreamBit ((List.range count).map f) index = f index
+```
+
+**PlacementProof.go_byte_array_stream_bit** — in explicit axiom allowlist
+
+```lean
+theorem go_byte_array_stream_bit
+    (octets : List (BitVec 8)) (index : Nat)
+    (hfit : index < octets.length * 8) :
+    getStreamBit (goByteArrayBits octets) index =
+      (octets.getD (goOctetIndex index) 0#8).getLsbD
+        (7 - goBitFromMSB index)
+```
+
+**PlacementProof.go_uint64_mask_extracts_source_bit** — in explicit axiom allowlist
+
+```lean
+theorem go_uint64_mask_extracts_source_bit
+    (value : BitVec 64) (shift : Fin 64) :
+    goUint64SourceBit value shift = value.getLsbD shift.val
+```
+
+### formal/lean/GoByteLoopProof.lean
+
+- Blob: `8a953c93a1bde88826e005e3c2762eb3b782e178`
+- Namespace: `PlacementProof`
+- Imports: import GoByteUpdateProof
+- Theorem declarations: 11
+
+**PlacementProof.getStreamBit_eq_getD** — not individually in explicit axiom allowlist
+
+```lean
+theorem getStreamBit_eq_getD (bits : List Bool) (i : Nat) :
+    getStreamBit bits i = bits.getD i false
+```
+
+**PlacementProof.getStreamBit_eq_getElem** — not individually in explicit axiom allowlist
+
+```lean
+theorem getStreamBit_eq_getElem (bits : List Bool) (i : Nat)
+    (h : i < bits.length) :
+    getStreamBit bits i = bits[i]
+```
+
+**PlacementProof.go_byte_array_bits_update_octet** — in explicit axiom allowlist
+
+```lean
+theorem go_byte_array_bits_update_octet
+    (bs : List (BitVec 8)) (index : Nat) (pos : Fin 8) (value : Bool)
+    (hindex : index < bs.length) :
+    goByteArrayBits (goUpdateOctet bs index pos value) =
+      setStreamBit (goByteArrayBits bs) (8 * index + pos.val) value
+```
+
+**PlacementProof.go_write_bits_octets_length** — in explicit axiom allowlist
+
+```lean
+theorem go_write_bits_octets_length
+    (octets : List (BitVec 8)) (start width value : Nat) :
+    (goWriteBitsOctets octets start width value).length = octets.length
+```
+
+**PlacementProof.go_write_bits_octets_stream** — in explicit axiom allowlist
+
+```lean
+theorem go_write_bits_octets_stream
+    (octets : List (BitVec 8)) (start width value : Nat)
+    (hfit : start + width ≤ octets.length * 8) :
+    goByteArrayBits (goWriteBitsOctets octets start width value) =
+      writeBitsLoop (goByteArrayBits octets) start width value
+```
+
+**PlacementProof.go_read_after_write_bits_octets_stream** — in explicit axiom allowlist
+
+```lean
+theorem go_read_after_write_bits_octets_stream
+    (octets : List (BitVec 8)) (start width value : Nat)
+    (hfit : start + width ≤ octets.length * 8) :
+    readBitsLoop
+        (goByteArrayBits (goWriteBitsOctets octets start width value)) start width =
+      valueBitsMSB width value
+```
+
+**PlacementProof.go_write_bits_octets_preserves_outside** — in explicit axiom allowlist
+
+```lean
+theorem go_write_bits_octets_preserves_outside
+    (octets : List (BitVec 8)) (start width value index : Nat)
+    (hfit : start + width ≤ octets.length * 8)
+    (houtside : index < start ∨ start + width ≤ index) :
+    getStreamBit
+        (goByteArrayBits (goWriteBitsOctets octets start width value)) index =
+      getStreamBit (goByteArrayBits octets) index
+```
+
+**PlacementProof.go_read_bit_at_octets_eq_stream** — in explicit axiom allowlist
+
+```lean
+theorem go_read_bit_at_octets_eq_stream
+    (octets : List (BitVec 8)) (i : Nat)
+    (hfit : i < octets.length * 8) :
+    goReadBitAtOctets octets i = getStreamBit (goByteArrayBits octets) i
+```
+
+**PlacementProof.go_read_bits_octets_eq_readBitsLoop** — in explicit axiom allowlist
+
+```lean
+theorem go_read_bits_octets_eq_readBitsLoop
+    (octets : List (BitVec 8)) (start width : Nat)
+    (hfit : start + width ≤ octets.length * 8) :
+    goReadBitsOctets octets start width =
+      readBitsLoop (goByteArrayBits octets) start width
+```
+
+**PlacementProof.go_read_after_write_bits_octets** — in explicit axiom allowlist
+
+```lean
+theorem go_read_after_write_bits_octets
+    (octets : List (BitVec 8)) (start width value : Nat)
+    (hfit : start + width ≤ octets.length * 8) :
+    goReadBitsOctets (goWriteBitsOctets octets start width value) start width =
+      valueBitsMSB width value
+```
+
+**PlacementProof.go_read_bit_at_octets_outside_after_write** — in explicit axiom allowlist
+
+```lean
+theorem go_read_bit_at_octets_outside_after_write
+    (octets : List (BitVec 8)) (start width value index : Nat)
+    (hfit : start + width ≤ octets.length * 8)
+    (hindex : index < octets.length * 8)
+    (houtside : index < start ∨ start + width ≤ index) :
+    goReadBitAtOctets (goWriteBitsOctets octets start width value) index =
+      goReadBitAtOctets octets index
+```
+
+### formal/lean/GoByteMaskProof.lean
+
+- Blob: `88ca5a964dbc62ff280ac1a688cf4da3a0c1672c`
+- Namespace: `PlacementProof`
+- Imports: import GoBitLoopProof
+- Theorem declarations: 2
+
+**PlacementProof.go_byte_mask_sets_selected_bit** — in explicit axiom allowlist
+
+```lean
+theorem go_byte_mask_sets_selected_bit
+    (octet : BitVec 8) (bitFromMSB : Fin 8) (value : Bool) :
+    (goByteWriteBit octet bitFromMSB value).getLsbD
+        (7 - bitFromMSB.val) = value
+```
+
+**PlacementProof.go_byte_mask_preserves_other_bits** — in explicit axiom allowlist
+
+```lean
+theorem go_byte_mask_preserves_other_bits
+    (octet : BitVec 8) (bitFromMSB otherFromMSB : Fin 8)
+    (value : Bool) (hne : bitFromMSB ≠ otherFromMSB) :
+    (goByteWriteBit octet bitFromMSB value).getLsbD
+        (7 - otherFromMSB.val) =
+      octet.getLsbD (7 - otherFromMSB.val)
+```
+
+### formal/lean/GoByteUpdateProof.lean
+
+- Blob: `b7aab0fb313594488d77feb521a003a0358eac7c`
+- Namespace: `PlacementProof`
+- Imports: import GoUInt8BridgeProof
+- Theorem declarations: 5
+
+**PlacementProof.go_update_octet_length** — in explicit axiom allowlist
+
+```lean
+theorem go_update_octet_length (bs : List (BitVec 8)) (index : Nat)
+    (pos : Fin 8) (value : Bool) :
+    (goUpdateOctet bs index pos value).length = bs.length
+```
+
+**PlacementProof.go_update_octet_selected** — in explicit axiom allowlist
+
+```lean
+theorem go_update_octet_selected (bs : List (BitVec 8)) (index : Nat)
+    (pos : Fin 8) (value : Bool) (h : index < bs.length) :
+    (goUpdateOctet bs index pos value).getD index 0#8 =
+      goByteWriteBit (bs.getD index 0#8) pos value
+```
+
+**PlacementProof.go_update_octet_other** — in explicit axiom allowlist
+
+```lean
+theorem go_update_octet_other (bs : List (BitVec 8)) (index read : Nat)
+    (pos : Fin 8) (value : Bool) (hne : index ≠ read) :
+    (goUpdateOctet bs index pos value).getD read 0#8 =
+      bs.getD read 0#8
+```
+
+**PlacementProof.go_update_octet_selected_bit** — in explicit axiom allowlist
+
+```lean
+theorem go_update_octet_selected_bit (bs : List (BitVec 8)) (index : Nat)
+    (pos : Fin 8) (value : Bool) (h : index < bs.length) :
+    ((goUpdateOctet bs index pos value).getD index 0#8).getLsbD
+      (7 - pos.val) = value
+```
+
+**PlacementProof.go_update_octet_other_bit** — in explicit axiom allowlist
+
+```lean
+theorem go_update_octet_other_bit (bs : List (BitVec 8)) (index : Nat)
+    (pos other : Fin 8) (value : Bool) (h : index < bs.length)
+    (hne : pos ≠ other) :
+    ((goUpdateOctet bs index pos value).getD index 0#8).getLsbD
+      (7 - other.val) = (bs.getD index 0#8).getLsbD (7 - other.val)
+```
+
+### formal/lean/GoUInt8BridgeProof.lean
+
+- Blob: `0b5c25679b2fce0c2bd42de3dcd43e3de69d2f39`
+- Namespace: `PlacementProof`
+- Imports: import GoByteIndexProof
+- Theorem declarations: 4
+
+**PlacementProof.go_uint8_view_roundtrip** — in explicit axiom allowlist
+
+```lean
+theorem go_uint8_view_roundtrip (b : UInt8) :
+    UInt8.ofBitVec (goByteView b) = b
+```
+
+**PlacementProof.go_uint8_view_reverse** — in explicit axiom allowlist
+
+```lean
+theorem go_uint8_view_reverse (b : BitVec 8) :
+    goByteView (UInt8.ofBitVec b) = b
+```
+
+**PlacementProof.go_uint8_slice_length** — in explicit axiom allowlist
+
+```lean
+theorem go_uint8_slice_length (bs : List UInt8) :
+    (goUInt8SliceView bs).length = bs.length
+```
+
+**PlacementProof.go_uint8_slice_roundtrip** — in explicit axiom allowlist
+
+```lean
+theorem go_uint8_slice_roundtrip (bs : List UInt8) :
+    (goUInt8SliceView bs).map UInt8.ofBitVec = bs
+```
+
+### formal/lean/HeaderSelectorProof.lean
+
+- Blob: `66d9eaab719b9d36dba93e9f1dc7642b34017f1c`
+- Namespace: `PlacementProof`
+- Imports: import DispatchOffsetProof
+- Theorem declarations: 4
+
+**PlacementProof.read_selector_at_some** — in explicit axiom allowlist
+
+```lean
+theorem read_selector_at_some
+    (data : List Nat) (offset : Nat)
+    (hfit : offset < data.length) :
+    readSelectorAt data offset = some (data.getD offset 0)
+```
+
+**PlacementProof.read_selector_at_none** — in explicit axiom allowlist
+
+```lean
+theorem read_selector_at_none
+    (data : List Nat) (offset : Nat)
+    (htruncated : data.length ≤ offset) :
+    readSelectorAt data offset = none
+```
+
+**PlacementProof.read_selector_at_byte_bound** — in explicit axiom allowlist
+
+```lean
+theorem read_selector_at_byte_bound
+    (data : List Nat) (offset selector : Nat)
+    (hbytes : ∀ octet, octet ∈ data → octet < 256)
+    (hread : readSelectorAt data offset = some selector) :
+    selector < 256
+```
+
+**PlacementProof.dispatch_found_selector_matches_wire** — in explicit axiom allowlist
+
+```lean
+theorem dispatch_found_selector_matches_wire
+    (data : List Nat) (epd offset selector message : Nat)
+    (entries : List DispatchEntry)
+    (hoff : groupSelectorOffset epd entries = some offset)
+    (hfound : dispatchMessage epd selector entries = DispatchResult.found message)
+    (_hwire : readSelectorAt data offset = some selector) :
+    ∃ (entry : DispatchEntry),
+      entry.selectorOffset = offset ∧ entry.messageType = selector ∧
+        entry.message = message
+```
+
+### formal/lean/InstanceResolutionExistenceProof.lean
+
+- Blob: `89ef20e3769850bac24d41f4468805cb9248dffd`
+- Namespace: `PlacementProof`
+- Imports: import InstanceResolutionSoundnessProof
+- Theorem declarations: 1
+
+**PlacementProof.resolve_instance_some_of_member** — in explicit axiom allowlist
+
+```lean
+theorem resolve_instance_some_of_member
+    (messageType : Nat) (stack : InstanceStack) (frame : InstanceFrame)
+    (hmem : frame ∈ stack) (htype : frame.messageType = messageType) :
+    ∃ result, resolveInstanceType messageType stack = some result
+```
+
+### formal/lean/InstanceResolutionIffProof.lean
+
+- Blob: `a9194bbc5c222b12e5f4ea22bb474dfd52884f01`
+- Namespace: `PlacementProof`
+- Imports: import InstanceResolutionExistenceProof
+- Theorem declarations: 1
+
+**PlacementProof.resolve_instance_some_iff_exists_member** — in explicit axiom allowlist
+
+```lean
+theorem resolve_instance_some_iff_exists_member
+    (messageType : Nat) (stack : InstanceStack) :
+    (∃ frame, resolveInstanceType messageType stack = some frame) ↔
+      ∃ frame, frame ∈ stack ∧ frame.messageType = messageType
+```
+
+### formal/lean/InstanceResolutionNoneIffProof.lean
+
+- Blob: `3835d64b7cf4c9e6700aeab2fb0ddeaeef1fd41f`
+- Namespace: `PlacementProof`
+- Imports: import InstanceResolutionIffProof
+- Theorem declarations: 1
+
+**PlacementProof.resolve_instance_none_iff_no_matching_member** — in explicit axiom allowlist
+
+```lean
+theorem resolve_instance_none_iff_no_matching_member
+    (messageType : Nat) (stack : InstanceStack) :
+    resolveInstanceType messageType stack = none ↔
+      ∀ frame, frame ∈ stack → frame.messageType ≠ messageType
+```
+
+### formal/lean/InstanceResolutionSoundnessProof.lean
+
+- Blob: `9fe74437db8919955f10c6f1903d6b2c532555c9`
+- Namespace: `PlacementProof`
+- Imports: import InstanceScopeProof
+- Theorem declarations: 1
+
+**PlacementProof.resolve_instance_member_and_type** — in explicit axiom allowlist
+
+```lean
+theorem resolve_instance_member_and_type
+    (messageType : Nat) (stack : InstanceStack) (frame : InstanceFrame)
+    (h : resolveInstanceType messageType stack = some frame) :
+    frame ∈ stack ∧ frame.messageType = messageType
+```
+
+### formal/lean/InstanceScopeProof.lean
+
+- Blob: `ce03bb878aa9b5cd5c6743906a1207eb924b2b26`
+- Namespace: `PlacementProof`
+- Imports: import PlacementValidationProof
+- Theorem declarations: 7
+
+**PlacementProof.resolve_instance_empty** — in explicit axiom allowlist
+
+```lean
+theorem resolve_instance_empty (messageType : Nat) :
+    resolveInstanceType messageType [] = none
+```
+
+**PlacementProof.resolve_instance_nearest** — in explicit axiom allowlist
+
+```lean
+theorem resolve_instance_nearest
+    (messageType : Nat) (frame : InstanceFrame) (outer : InstanceStack)
+    (h : frame.messageType = messageType) :
+    resolveInstanceType messageType (frame :: outer) = some frame
+```
+
+**PlacementProof.resolve_instance_fallback** — in explicit axiom allowlist
+
+```lean
+theorem resolve_instance_fallback
+    (messageType : Nat) (frame : InstanceFrame) (outer : InstanceStack)
+    (h : frame.messageType ≠ messageType) :
+    resolveInstanceType messageType (frame :: outer) =
+      resolveInstanceType messageType outer
+```
+
+**PlacementProof.resolve_instance_shadows_outer** — in explicit axiom allowlist
+
+```lean
+theorem resolve_instance_shadows_outer
+    (messageType : Nat) (frame : InstanceFrame) (outer : InstanceStack)
+    (h : frame.messageType = messageType) :
+    resolveInstanceType messageType (frame :: outer) = some frame
+```
+
+**PlacementProof.resolve_instance_member** — in explicit axiom allowlist
+
+```lean
+theorem resolve_instance_member
+    (messageType : Nat) (stack : InstanceStack) (frame : InstanceFrame)
+    (h : resolveInstanceType messageType stack = some frame) :
+    frame ∈ stack
+```
+
+**PlacementProof.resolve_instance_type_matches** — in explicit axiom allowlist
+
+```lean
+theorem resolve_instance_type_matches
+    (messageType : Nat) (stack : InstanceStack) (frame : InstanceFrame)
+    (h : resolveInstanceType messageType stack = some frame) :
+    frame.messageType = messageType
+```
+
+**PlacementProof.resolve_instance_not_sibling** — in explicit axiom allowlist
+
+```lean
+theorem resolve_instance_not_sibling
+    (messageType : Nat) (activePath : InstanceStack) (frame : InstanceFrame)
+    (h : resolveInstanceType messageType activePath = some frame)
+    (hnot : frame ∉ activePath) : False
+```
