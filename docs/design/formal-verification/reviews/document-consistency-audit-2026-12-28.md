@@ -101,3 +101,16 @@ The English and Chinese design index registers now link each pair. Agent instruc
 The Chinese files preserve the source document's technical sections, formulas, constructor names, acceptance examples, statuses, and open decisions. They are separate sibling files; they do not mix languages in one document.
 
 A focused side-by-side terminology and equation audit remains necessary after the next semantic-design revision. These translations do not change the design status or close any technical review finding.
+
+
+## 9. Third-pass consistency update — 2026-12-28
+
+- The derivation owner now distinguishes CoreSyntax Grammar, CoreSyntax IR, and ProfilePlan. The semantic owner defines ProfilePlan and per-call CallState; architecture and Schema contract now use the same Load output.
+- The Schema Language's own versioned contract boundary is stated in both language files.
+- Requirement extraction now has an explicit standards-first procedure and separate sender/receiver interpretations.
+- Source correctness and handling disposition are orthogonal; the old mutually exclusive classification is superseded.
+- NEWNAS is explicitly a separate Schema-instance/lowering validation target, with the pinned v6 contract kept isolated from NAS v8.
+- Bidirectional completeness checks are part of the derivation traceability contract.
+- These are document-level reconciliations. Actual NAS/NEWNAS ledgers, descriptor parser fidelity, and PFCP evidence remain outstanding.
+
+Chinese/English parity has been updated for the changed owner documents. A final link/heading/term audit is still required; no CI, protoc build, runtime test, or proof is claimed by this documentation pass.
