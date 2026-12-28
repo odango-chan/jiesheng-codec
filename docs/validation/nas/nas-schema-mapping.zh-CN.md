@@ -339,6 +339,18 @@ NAS Layout 语言目前定义了以下步骤：
 
 14 条仅被父 Layout 引用的规则是合法的子布局，不能误判为孤立定义。100 条仅被直接引用的规则是入口布局，没有被其他 ElementLayout 作为子项引用。其余 91 条同时承担两种角色。全部 205 条都有可追踪的入口或父级引用。
 
+
+此外，还对 905 个 Step 中的非 Layout 规则引用进行了类型化核对：
+
+| 引用类型 | 次数 | 解析结果 |
+|---|---:|---|
+| `element_layout_rule_id` | 145 | 全部指向现有 ELEMENT_LAYOUT 规则 |
+| `length_derivation_rule_id` | 84 | 全部指向现有 LENGTH_DERIVATION 规则 |
+| `count_rule_id` | 31 | 全部指向现有 COUNT 规则 |
+| `condition_rule_id` | 64 | 全部指向现有 CONDITIONAL 规则 |
+
+另外，48 个引用嵌套布局的 FIELD Step，其字段名全部存在于对应的 `element_message` 中。27 个 `length_from_field` 引用（24 个位于 FIELD，3 个位于 CONDITIONAL_BLOCK）也全部解析到同一消息中的兄弟字段。在本轮检查的这些引用边中，没有发现无法解析的类型化引用。
+
 这证明当前本地 Registry 的引用关系已经闭合，但不能证明规范正确性，也不能证明 Runtime 已支持。
 
 ### 4.1.10 具体 Lowering 合同与两个尚未解决的源合同问题
