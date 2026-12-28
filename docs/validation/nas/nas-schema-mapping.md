@@ -157,6 +157,8 @@ The counts above are source-registry counts, not unique generic constructors and
 - `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT`
 - `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION`
 
+Their exact message/field paths and conditional impact are now mapped in [the INCOMPLETE rule impact audit](incomplete-rule-impact-audit.md). None is a blanket failure for an entire NAS message.
+
 The pinned registry contains 258 SEMANTIC_ONLY condition rules. Each has one binding and at least one external context flag. They describe higher-level protocol applicability, not wire framing. The base structural Codec preserves their typed metadata and does not evaluate them. The exact counts, scope/relation distribution, context-key inventory and wire-layout cross-check are recorded in [semantic-only-condition-audit.md](semantic-only-condition-audit.md) and its CSV extract.
 
 ### 4.1.2 Wire framing is already richer than BER TLV
@@ -234,7 +236,7 @@ The first pass identifies the following design questions. They are not automatic
 
 This pass is a source-inventory and semantic-family audit. It does **not** yet enumerate every one of the 833 rules against its concrete message/field path, nor every one of the 669 rows against an independently re-derived normative clause. The following remain open:
 
-1. Resolve the three INCOMPLETE rules to exact affected message/field paths and their blocking scope.
+1. The three INCOMPLETE rules have been mapped to exact affected message/field paths and their conditional blocking scope. See [incomplete-rule-impact-audit.md](incomplete-rule-impact-audit.md).
 2. The 258 SEMANTIC_ONLY rules have now been enumerated and their base-Codec boundary audited. Their protocol-procedure semantics may be analyzed by a future higher-level conformance project; this is not a blocker for stateless wire Decode/Encode.
 3. Reconcile all 114 DELEGATED rules with their exact byte boundary and delegate owner.
 4. Map all 205 ELEMENT_LAYOUT rules to the nine declared step kinds and classify termination modes.
