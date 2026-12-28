@@ -29,7 +29,7 @@ For every artifact, define its canonical path, owner, classification, Git policy
 | docs/ other documentation | Human-facing project records and guides without a narrower owner | Documentation source | Track and index under nearest owner | No |
 | Root AGENTS.md and docs/**/AGENTS.md | Operational instructions and routing rules; English-only | Agent instruction | Track; update only with cross-scope review | No |
 | docs/design/repository/README.md and .zh-CN.md | Repository-architecture document register | Documentation index | Track paired indexes; navigation only | No |
-| references/ and references/README.md | Imported historical evidence, audits, traceability records, external snapshots, and archive index | Historical/reference evidence | Track with provenance and retention purpose; index is navigation only | No |
+| references/ (transitional) and references/README.md | Temporary holding area during migration; after migration, only externally authored original materials that cannot be represented by a citation remain here | External-source archive | No new project-authored analysis or evidence may be added. Preserve provenance, license, source version, and integrity metadata. Remove only after migration and link audit are accepted | No |
 | examples/README.md | Canonical provenance, version, isolation, and refresh register for vendored Schema snapshots | Source-provenance index | Track; update atomically with any snapshot refresh | No runtime import |
 | examples/NAS/, examples/NEWNAS/ and their README.md files | Pinned protocol Schema snapshots and local navigation to the canonical provenance register | Vendored Schema source inputs | Track exact source, notices, provenance, refresh record; child READMEs must not duplicate provenance | May feed an explicit Descriptor-generation/Load-input pipeline; not a source-code dependency |
 | examples/ other subdirectories | Small self-contained examples and pinned input fixtures | Example source/input | Track reproducible examples with protocol/version | Tests/demos unless promoted |
@@ -82,12 +82,30 @@ For every artifact, define its canonical path, owner, classification, Git policy
 - Reusable language-neutral conformance vectors belong under tests/vectors/. POC-only inputs belong under experiments/poc/fixtures/.
 - Production packages must not load repository test vectors at runtime.
 
-### 3.4 References and historical evidence
+### 3.4 Project evidence versus external references
 
-- references/ is not a second normative design tree.
-- Imported material retains source, commit/version/date, and a short retention rationale.
-- Historical reports remain historical snapshots. New conclusions belong in the current canonical owner document and link to the evidence.
-- Do not silently rewrite imported evidence or treat it as current approval.
+- Project-authored analysis, extracted inventories, theorem matrices, Lean inventories, traceability tables, audit reports, review reports, and design-history records are project documentation/evidence. Their canonical home is under docs/, owned by the relevant verification, validation, or design area.
+- references/ is reserved for externally authored original material that must be retained as a file (for example, a licensed source document or an immutable upstream artifact). Ordinary external standards and web pages should be cited by stable identifier/URL; do not copy them into the repository without a concrete licensing and retention rationale.
+- A project-authored report does not become an external reference merely because it is historical, generated from another source, or used as proof input.
+- Historical project evidence remains immutable in meaning: relocation must preserve bytes/content and provenance. Corrections or new conclusions are recorded as a new revision/report, with the original retained in version history or a clearly linked archive.
+- During migration, references/ is transitional. Do not add new project-authored material there. Do not delete evidence; move it with Git history where possible and update every inbound link.
+
+### 3.5 Migration plan for the current references tree
+
+The migration is a separate, reviewable change after this ownership policy is accepted. It is not authorized by this design-only PR.
+
+| Current path | Canonical destination | Reason / handling |
+|---|---|---|
+| references/formal-verification/nas-inventory/ | docs/validation/nas/inventory/ | Protocol-specific extracted inventory and schema-field analysis; preserve all numbered records and source traceability |
+| references/formal-verification/nas-grammar/ | docs/validation/nas/grammar/ | NAS grammar/rule mapping inputs; preserve the current options/refs/rules/steps split |
+| references/formal-verification/LEAN-THEOREM-INVENTORY.md | docs/verification/formal/inventories/ | Formal theorem-assistant inventory |
+| references/formal-verification/THEOREM-ASSUMPTION-MATRIX.md | docs/verification/formal/inventories/ | Formal assumptions and theorem coverage evidence |
+| references/formal-verification/THEOREM-FAMILY-RECONCILIATION.md | docs/verification/formal/inventories/ | Theorem-family reconciliation evidence |
+| references/formal-verification/TRACEABILITY.md | docs/verification/formal/traceability/ | Formal proof/evidence traceability |
+| references/formal-verification/AUDIT-*.md and REVIEW-*.md | docs/verification/formal/reviews/ | Dated formal-design audit/review records; retain date and reviewed baseline |
+| references/formal-verification/design-history/ | docs/verification/formal/history/ | Superseded formal-model design records; label status as historical/superseded |
+
+Before migration, inventory all inbound links and external consumers. Use Git moves/renames where possible. Update all links and owner indexes in the same change. Verify file counts, content hashes (or exact Git rename/content identity), link resolution, and source provenance. Keep the migration PR separate from this design-policy PR.
 
 ### 3.5 POC boundary
 
