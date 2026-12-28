@@ -382,6 +382,8 @@ BER Profile 必须独立建模组件身份与线上观察顺序。ASN.1 SET 不�
 
 #### E. BER、DER 和 CER 是独立 Profile
 
+不能把 DER 专属规则误用于 BER。例如，X.690 §11.6 为 DER 规定 SET OF 组件编码排序；§§11.7–11.8 为 GeneralizedTime 和 UTCTime 规定规范化时间字符串限制。这些不是 BER 的接受限制。BER Useful Types 编码见 §8.25；较新的 TIME 类型族编码见 §8.26。必须在各 Profile 独立的 Encode/Decode 合同中体现这一差异。
+
 BER 允许发送端选择多种合法形式，包括 Constructed 值的确定/不定长形式，以及类型允许的字符串 Primitive/Constructed 形式。DER 和 CER 增加规范化限制。它们是独立 Profile，不是更严格的 Decoder 开关。
 
 本设计中，BER 是第一套且当前唯一设计的 Profile。DER/CER 不在范围内。BER Encode 可以选择一种有文档说明的合法表示。BER Decode 必须在支持的类型子集和资源限制内接受所有合法替代形式。未来 DER/CER 必须有独立合同和一致性测试。
