@@ -941,7 +941,7 @@ The fields are relations, not executable callbacks. They are derived from the no
 
 Define PlanEnc(P,D,C,X,B), PlanDec(P,D,C,B,X,K,R), PlanReject(P,D,C,input,error), and PlanResource(P,D,C,input,usage) by structural denotation of the normalized constructors in §3–§4.
 
-MeaningPlan(P,D) contains the four execution relations plus the preserved typed semantic-only metadata. Its execution relations are defined recursively over the finite wire-plan syntax and wire-executable condition semantics. Semantic-only metadata is preserved by a separate lossless mapping; it is not converted into an executable plan node. MeaningPlan is not defined by invoking the Rust interpreter, Go implementation, or the operational Exec relations.
+MeaningPlan(P,D) contains the wire send/receive, load/send/receive rejection, and resource relations, plus the preserved typed semantic-only metadata. Its execution relations are defined recursively over the finite wire-plan syntax and wire-executable condition semantics. Semantic-only metadata is preserved by a separate lossless mapping; it is not converted into an executable plan node. MeaningPlan is not defined by invoking the Rust interpreter, Go implementation, or the operational Exec relations.
 
 This is a crucial separation:
 - MeaningSource states what the protocol/source contract permits.
