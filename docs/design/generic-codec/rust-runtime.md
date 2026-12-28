@@ -1,4 +1,4 @@
-> **Scope:** Rust-facing API, ownership, error, resource, and refinement mapping only. The normative wire and constructor semantics are owned by [semantic-contracts.md](semantic-contracts.md). This document maps those accepted contracts to Rust; it must not invent or redefine protocol behavior.
+> **Scope:** Rust-facing API, ownership, error, resource, and refinement mapping only. The normative wire and constructor semantics are owned by [semantic-contracts.md](semantic-contracts.md). This document maps the proposed engineering contracts to Rust; it must not invent or redefine protocol behavior.
 
 # Rust Runtime Design
 
@@ -10,9 +10,9 @@
 Rust is the target implementation language. Go is a reference baseline, not a blueprint. The runtime derives from the normalized Schema contract and formal model.
 
 Semantic lifecycle:
-- load(DescriptorSet, contract metadata, profile, limits) -> immutable Plan or LoadError;
-- decode(Plan, bounded input, context, budget) -> Decoded or DecodeError;
-- encode(Plan, value, context, budget) -> Encoded or EncodeError.
+- load(DescriptorSet, contract metadata, profile, limits) -> immutable ProfilePlan or LoadError;
+- decode(ProfilePlan, bounded input, context, budget) -> Decoded or DecodeError;
+- encode(ProfilePlan, value, context, budget) -> Encoded or EncodeError.
 
 Load normalizes, resolves static references, compiles plans, and fails closed. Decode/Encode perform direction-specific dynamic evaluation. No independent public Validate or Parse stage.
 
@@ -38,7 +38,7 @@ Initially these can be modules in one crate. Split into workspace crates only wh
 
 ## 3. Ownership and execution state
 
-A loaded Plan is immutable and shareable (for example via Arc). Each Decode/Encode call owns its cursor, scope, budget, and output state; concurrent calls share no implicit mutable state.
+A loaded ProfilePlan is immutable and shareable (for example via Arc). Each Decode/Encode call owns its cursor, scope, budget, and output state; concurrent calls share no implicit mutable state.
 
 Cursor operations are checked and bounded by the current parent region. Nested execution receives a child region and explicit scope; returning restores parent state. Repeated instances have explicit identity/index. Conditions read only declared, available dependencies. Failed Encode does not return a successful partial wire message.
 
@@ -58,7 +58,7 @@ Dynamic reflection may be used at Load boundaries. Hot Decode/Encode paths may u
 
 ## 6. Concurrency and performance
 
-An immutable Plan may be shared concurrently; call state is isolated. No hidden session state is kept. Shared caches require semantic-preservation arguments and concurrency tests.
+An immutable ProfilePlan may be shared concurrently; call state is isolated. No hidden session state is kept. Shared caches require semantic-preservation arguments and concurrency tests.
 
 Optimize after correctness boundaries are explicit: benchmark checked wire primitives; descriptor load and plan compilation separately; warm Decode and Encode separately; measure allocations/peak memory; profile representative NAS; compare equivalent Go workloads on controlled runners.
 
@@ -104,7 +104,7 @@ The following are proposed representations; names may change during implementati
 | InstancePath | small owned path or stack-local path | Repeated instances remain distinguishable |
 | Presence | `Absent \| Present(T)` | Present(default) differs from Absent |
 | Knowledge | explicit enum | Unknown/missing/contradictory are not coerced to false |
-| Plan | immutable owned graph, shared by `Arc<Plan>` if useful | No per-call mutable cursor/context stored in Plan |
+| ProfilePlan | immutable owned graph, shared by `Arc<ProfilePlan>` if useful | No per-call mutable cursor/context stored in ProfilePlan |
 | CallState | per-invocation context, cursor, budget and scratch values | Concurrent calls are isolated |
 | Write ownership | bit mask/interval ownership metadata | Active fields cannot silently overlap |
 | Budget | typed limits and usage counters | Checked, monotonic, and dimensionally explicit |
@@ -121,17 +121,17 @@ pub fn load(
     contract: &SchemaContract,
     profile: &Profile,
     limits: LoadLimits,
-) -> Result<Arc<Plan>, LoadError>;
+) -> Result<Arc<ProfilePlan>, LoadError>;
 
 pub fn decode(
-    plan: &Plan,
+    plan: &ProfilePlan,
     input: &[u8],
     context: &DecodeContext,
     limits: DecodeLimits,
 ) -> Result<DecodedMessage, DecodeError>;
 
 pub fn encode(
-    plan: &Plan,
+    plan: &ProfilePlan,
     value: &MessageValue,
     context: &EncodeContext,
     limits: EncodeLimits,
@@ -194,7 +194,7 @@ A checkpoint/rollback mechanism may be used internally, but the public API must 
 - Never index a slice until the corresponding checked region has been validated.
 - Avoid converting arbitrary `u64` lengths to `usize` without `try_from`.
 - Avoid allocating from an untrusted count before validating both its maximum and budget.
-- Keep immutable Plan data separate from per-call mutable state.
+- Keep immutable ProfilePlan data separate from per-call mutable state.
 - Do not use string-based field lookup in the hot path after Load has compiled stable field handles.
 - Keep bit-order and scalar-endian operations separately named and independently tested.
 - Make Encode output transactional: return the completed `Vec<u8>` only after all nodes and final coverage checks succeed.
@@ -206,7 +206,7 @@ The following is a dependency order for completing the Runtime design. It is not
 
 1. **Wire primitives:** checked Octet/BitPos/Region/Cursor, fixed-width read/write, MSB-first bit access, explicit scalar byte order.
 2. **Worked semantic examples:** shared-octet fields, unaligned fields, lower/upper values, truncation, parent-boundary crossing, neighboring-bit preservation.
-3. **Transactional execution contract:** a small immutable Plan with Sequence of Primitive nodes; Encode and Decode the same fixture and independently assert each field and consumed boundary.
+3. **Transactional execution contract:** a small immutable ProfilePlan with Sequence of Primitive nodes; Encode and Decode the same fixture and independently assert each field and consumed boundary.
 4. **Descriptor-to-plan mapping:** load one actual DescriptorSet and show exactly how its fields/options compile into that plan.
 5. **Variable region:** add one length-prefixed bounded child with overflow and truncation tests.
 6. **Presence/Choice:** only after a real Schema example closes condition availability and selector semantics.
