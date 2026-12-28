@@ -1,6 +1,6 @@
 > **职责范围：** 本文只负责源 Descriptor、自定义选项、来源信息及 Load 输入边界。构造器执行和 Runtime 语义由 [semantic-contracts.md](semantic-contracts.md) 唯一负责。本文不重复定义这些语义。
 
-# Schema 合同与规范化执行计划
+# Schema Language、Descriptor 与 Load 输入合同
 
 [English](schema-contract.md) · [简体中文](schema-contract.zh-CN.md)
 
@@ -21,9 +21,9 @@
 
 如果 Descriptor API 无法无损读取必要的自定义选项，Load 必须失败，或扩展前端能力。不得静默忽略。
 
-## 2. 规范化 CoreSyntax
+## 2. 转换为 CoreSyntax 的 Schema 语义概念
 
-规范化计划使用一组规模有限、类型明确的通用构造器。该清单描述语义，不预先限定 Rust Enum 的具体布局。
+源描述会被 Lowering 为 CoreSyntax IR。下表列出 Schema 必须表达的线缆语义概念，并非另一份构造器清单。候选 CoreSyntax 构造器及其规范语义由 [semantic-contracts.md](semantic-contracts.zh-CN.md) 唯一负责。
 
 | 构造器族 | 必须表达的概念 |
 |---|---|
@@ -76,7 +76,7 @@ Load 必须建立唯一锚点/边界、完整分支映射、恰好一次的执�
 
 ## 8. Load 结果
 
-Load 返回不可变计划（包含支持构造器清单和源来源信息），或返回类型化错误（指出源位置和失败合同）。
+Load 返回不可变 ProfilePlan（包含支持构造器清单和源来源信息），或返回类型化错误（指出源位置和失败合同）。
 
 静态矛盾及不支持的必要构造器必须在 Load 阶段拒绝。动态事实在 Decode/Encode 阶段检查，并确保检查发生在使用之前。
 
