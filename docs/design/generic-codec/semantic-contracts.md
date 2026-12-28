@@ -174,14 +174,22 @@ A descriptor field number is not a wire offset or protocol IE identifier unless 
 
 ### 2.2 Independent source meaning
 
-MeaningSource(P,S) is an independently defined interpretation of normative protocol clauses and the reviewed source contract. It denotes:
-- admissible structured values for Encode;
-- permitted wire representations for those values;
+MeaningSource(P,S) is an independently defined interpretation of normative protocol clauses and the reviewed source contract. It separates two different contracts:
+
+**Wire meaning**, which is the domain of the base structural Codec:
+- wire-encodable structured values and their permitted wire representations;
 - admissible received wire values;
 - decoded typed values and field/occurrence identities;
 - consumed boundaries and retained/skipped information;
-- mandatory rejection cases and observable error categories;
+- mandatory wire-level rejection cases and observable error categories;
 - structural/resource limits that belong to the profile contract.
+
+**Protocol-applicability metadata**, which is retained but not evaluated by the base Codec:
+- typed SEMANTIC_ONLY condition expressions;
+- their stable rule/field identities, scope, presence relation, and normative references;
+- the external procedure/applicability facts named by those expressions.
+
+A higher-level protocol-conformance component may interpret this metadata against its own procedure-state model. That component and its state are outside the generic Codec API and outside the base Codec's Encode/Decode correctness relation. Do not conflate wire-decodability with full protocol-semantic validity.
 
 MeaningSource must not call Load, Rust, Go, or test fixtures to decide protocol meaning. Fixtures are witnesses to the independently stated relation.
 
@@ -196,7 +204,8 @@ Define SourceWF as a conjunction of separately defined static predicates:
       ∧ ReferenceWF(S)
       ∧ ScopeWF(S)
       ∧ LayoutWF(P,S)
-      ∧ ConditionWF(P,S)
+      ∧ WireConditionWF(P,S)
+      ∧ SemanticMetadataWF(S)
       ∧ LengthCountWF(P,S)
       ∧ DispatchWF(P,S)
       ∧ ProvenanceWF(S)
@@ -207,7 +216,8 @@ Each conjunct must have a constructive definition and negative examples. In part
 - every wire-affecting option is understood or causes rejection;
 - every required source construct belongs to the supported profile;
 - lengths, counts, units, offsets, and boundaries are non-contradictory;
-- condition dependencies are typed and have a defined availability strategy;
+- every wire-executable condition dependency is typed and has an internal availability/derivation strategy;
+- SEMANTIC_ONLY metadata is well-typed, uniquely referenced, and preserved without execution; it must not be referenced by a wire-layout execution step;
 - branch selection is deterministic or declares a deterministic priority policy;
 - the source graph is finite and recursive/repeated execution has a well-founded bound.
 
@@ -440,30 +450,32 @@ Encode selects the branch from the typed OneOf value or declared selector and ve
 
 Required theorems: deterministic selection, selector/OneOf consistency, no branch ambiguity, unknown selector rejection, and branch-local boundary preservation.
 
-### 4.6 Presence and conditional fields
+### 4.6 Presence, wire conditions, and semantic-only applicability
 
-PresenceSpec contains separate send and receive predicates:
+The base Codec executes only a **WirePresenceSpec**. It contains separate send and receive predicates derived from the source contract and the current value/message:
 
-    SendPresent(C,X,scope) : Decision
-    RecvPresent(C,B,Env,scope) : Decision
+    SendWirePresent(C,X,scope) : Decision
+    RecvWirePresent(C,B,Env,scope) : Decision
 
-Decision is Yes, No, or Unknown(reason). A condition evaluator is a typed partial interpretation over Knowledge values.
+Decision is Yes, No, or Unknown(reason). A wire-condition evaluator is a typed partial interpretation over engine-derived Knowledge values. It must not read caller-supplied procedure state.
 
 Encode:
-- Yes requires Present value and encodes the child;
-- No requires Absent and emits no child bits;
+- Yes requires the field value to be Present and encodes the child;
+- No requires the field value to be Absent and emits no child bits;
 - Unknown fails with InvalidConditionState/UnavailableDependency;
-- contradictory value/predicate combinations fail.
+- contradictory value/wire-predicate combinations fail.
 
 Decode:
-- Yes requires the child to be present and decodable within its boundary;
-- No returns Absent and consumes no child bits;
-- Unknown fails unless declared pre-read/deferred-check semantics resolves it;
+- actual IEI/tag/selector and framing determine whether an optional wire field is present;
+- a wire-executable condition may further constrain a declared layout/conditional block using internally derived facts;
+- an absent optional field returns Absent and consumes no child bits;
 - a field is not present merely because bytes remain.
 
-A Protobuf-optional field is not automatically optional on the wire. Direction-specific protocol rules determine presence.
+A Protobuf-optional field is not automatically optional on the wire. Wire presence is determined by the declared wire format, dispatch, and wire-executable conditions.
 
-Every wire-executable receive-side dependency identifies an internal derivation source: an earlier decoded field, bounded pre-read field, enclosing boundary/count/terminator, or deferred validation resolved before commit. There is no explicit invocation-context source. A wire dependency without an internal derivation is rejected by Load; it must not be deferred to the caller. SEMANTIC_ONLY metadata is preserved but is not a receive-side execution dependency. Forward references in wire execution are permitted only if safe pre-read, shadow-value acquisition, or deferred validation before commit is declared with exact region/ownership/cursor effects. Otherwise Load rejects the plan.
+A source condition marked SEMANTIC_ONLY is **not** a WirePresenceSpec. Preserve it as typed ProtocolApplicabilityMetadata, including its expression, scope, presence relation, field identity, and rule identity. The base Codec does not evaluate it. Its scope may say encode or both; this is metadata for a higher-level protocol validator, not a request for public Decode/Encode Context. In particular, the NAS presence-relation truth table is protocol-semantic metadata and is not applied by the base structural Codec.
+
+Every wire-executable receive-side dependency identifies an internal derivation source: an earlier decoded field, bounded pre-read field, enclosing boundary/count/terminator, or deferred validation resolved before commit. There is no explicit invocation-context source. A wire dependency without an internal derivation is rejected by Load; it must not be deferred to the caller. A SEMANTIC_ONLY condition may contain external procedure facts, but it is retained and not evaluated. Forward references in wire execution are permitted only if safe pre-read, shadow-value acquisition, or deferred validation before commit is declared with exact region/ownership/cursor effects. Otherwise Load rejects the plan.
 
 ### 4.7 Repeat
 
@@ -526,12 +538,12 @@ Dispatch may normalize to Choice only if selector read, errors, boundaries, and 
 ### 5.1 Encode specification
 
 EncSpec(P,S,C,X,B) holds iff:
-1. X is well-typed for S and satisfies protocol send-side value constraints;
-2. required/forbidden field and oneof conditions hold;
+1. X is well-typed for S and satisfies wire-level send-side value constraints;
+2. required/forbidden field and oneof conditions required by the wire contract hold;
 3. every scalar, enum, length, count and discriminator value is permitted;
 4. B has protocol-defined field order, bit/byte interpretation, reserved bits and boundaries;
 5. derived lengths/counts agree with encoded content;
-6. encoding is permitted by normative source meaning;
+6. B is permitted by the normative wire meaning of the source contract;
 7. canonicalization rules are satisfied if the profile requires canonical output.
 
 EncSpec is a relation, not necessarily a function: a protocol may permit multiple byte encodings. If implementation chooses one canonical encoding, CanonEnc(P,S,C,X,B) is a separately specified subrelation of EncSpec.
@@ -540,14 +552,14 @@ EncSpec is a relation, not necessarily a function: a protocol may permit multipl
 
 DecSpec(P,S,C,B,X,K,R) holds iff:
 1. B is a bounded wire sequence and the relevant input region is declared;
-2. wire structure is admissible under receive-side protocol rules;
+2. wire structure is admissible under receive-side wire rules, including dispatch and wire-executable layout conditions;
 3. X preserves field types, FieldIds, oneof selection, repeated order and InstancePaths;
 4. absent, present-zero, unknown and retained data are distinguished;
 5. K is the exact consumed end in the declared unit;
 6. R contains exactly the information the contract requires to retain or report;
 7. trailing bytes are accepted only under the enclosing boundary policy.
 
-Decode admissibility is not defined as the image of Encode. Receive-side protocol rules may accept representations that the sender would not generate, or reject values that are structurally encodable.
+Decode admissibility is not defined as the image of Encode. Receive-side wire rules may accept representations that the sender would not generate, or reject values that are structurally encodable. SEMANTIC_ONLY protocol-applicability conditions are not part of this base Decode relation.
 
 ### 5.3 Engine execution and correctness
 
@@ -565,7 +577,7 @@ Soundness:
 
 Completeness, relative to explicit admissible domains and sufficient budgets:
 
-    ValueAdmissible(P,S,C,X) ∧ BudgetSufficientEnc(...)
+    WireValueAdmissible(P,S,C,X) ∧ BudgetSufficientEnc(...)
       → ∃B,Qused. ExecEnc(...) ∧ EncSpec(...)
 
     WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
@@ -990,8 +1002,8 @@ The inequality direction and units must be fixed. Resource claims cannot be omit
 
 Define:
 
-    ValueAdmissible(P,S,C,X) := ∃B. SourceEnc(P,S,C,X,B)
-    WireAdmissible(P,S,C,B) := ∃X,K,R. SourceDec(P,S,C,B,X,K,R)
+    WireValueAdmissible(P,S,C,X) := ∃B. SourceWireEnc(P,S,C,X,B)
+    WireAdmissible(P,S,C,B) := ∃X,K,R. SourceWireDec(P,S,C,B,X,K,R)
 
 Define MustRejectEnc(P,S,C,X,e) and MustRejectDec(P,S,C,B,e) independently from the successful relations. They identify values/wires that the normative contract requires the Codec to reject with class e or a permitted refinement of e.
 
