@@ -161,3 +161,14 @@ These are theorem contracts for review, not accepted/frozen Lean declarations. N
 
 
 The T5/T6 contracts also include explicit must-reject obligations: malformed/truncated/out-of-region/ambiguous Decode inputs and prohibited/ill-typed/out-of-range Encode values must return the specified error category and stage, with no successful partial value/output and with declared error precedence.
+
+
+## 7. Detailed semantic-contract design baseline — 2026-12-28
+
+- Jiesheng design PR #1 remains Draft/Open and unmerged.
+- Current detailed semantic proposal: [formal-verification/SEMANTIC-CONTRACTS.md](SEMANTIC-CONTRACTS.md).
+- Exact branch: `design/rust-generic-codec-20261228`.
+- Exact PR head at this ledger update: `8ae5f45892c4a1ae763004071f05a52d393a20e3`.
+- The proposal defines bounded wire/value domains, typed identities and presence, coordinate frames, SourceContract/Load relations, candidate CoreSyntax, constructor-level Encode/Decode semantics, independent protocol denotations, operational execution relations, rejection, resource/progress, composition, no-per-message theorem, and counterexample classifications.
+- This is design evidence only. No Lean semantic implementation, Rust implementation, or refinement proof is claimed.
+- Remaining design gate: independently review the quantified relations and constructor rules; close the profile-specific open decisions; bind actual DescriptorSet extraction and Load output; select the Rust verification method/TCB. See §§14, 17–19 of the semantic-contract proposal.
