@@ -146,7 +146,7 @@ The execution fact environment is a typed finite map keyed by (namespace, FactId
 
 Scope resolution follows only the declared internal scope chain: current instance and the specified nearest parent/ancestor. Sibling scopes are not visible unless the source contract explicitly declares an internal export/import relation. No lookup falls back to caller-provided or hidden session state.
 
-A condition may read only facts in its statically declared dependency set. Each dependency has a type, internal namespace, scope rule, direction, and availability point. The engine must derive every required fact from the source contract, current message/value, or prior execution. A fact with no such derivation is a SourceWF/PlanWF defect and Load rejects it.
+A condition may read only facts in its statically declared dependency set. Each dependency has a type, internal namespace, scope rule, direction, and availability point. A dependency that affects wire layout, field boundaries, repetition, or branch selection must be derivable from the source contract and current message/value; otherwise Load rejects the affected plan. A condition that depends on cross-message/session state but affects only higher-level semantic admissibility must not be used to guess or block the generic wire parse. It is classified as a protocol-conformance check outside the stateless Codec core. Such a check may be performed by a separate protocol layer, but V1 does not pass its state into the generic Codec.
 
 ## 2. Source contract and Load semantics
 
