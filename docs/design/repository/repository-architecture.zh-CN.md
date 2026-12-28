@@ -126,7 +126,7 @@ class Codec:
 6. `DecodeContext` 和 `EncodeContext` 是类型化事实容器，不是任意字符串到对象的 Map。仅当计划和当前消息已提供全部必需事实时，才允许省略 Context。调用方事实缺失时，必须在使用前产生类型化错误。
 7. Limits 对象必须类型化并明确计量维度。单位和检查阶段遵循规范 ResourceSpec。精确默认值及最终 Python 类布局，须等待通用类型/值/资源合同被接受后确定。
 
-抽象类型/值词汇由[通用类型模型与编码规则设计](../generic-codec/type-system-and-encoding-rules.zh-CN.md)负责（该提案被接受后生效）。存在性、身份、ProfilePlan 和执行观察由[语义合同](../generic-codec/semantic-contracts.zh-CN.md)负责。本文只定义 Python 边界，不得另建一套值代数。
+抽象类型/值词汇由[PR #18 中提出的通用类型模型与编码规则设计](https://github.com/odango-chan/jiesheng-codec/pull/18)负责（该提案被接受后生效）。存在性、身份、ProfilePlan 和执行观察由[语义合同](../generic-codec/semantic-contracts.zh-CN.md)负责。本文只定义 Python 边界，不得另建一套值代数。
 
 ### 3.4 Python 值与转换
 
@@ -358,9 +358,12 @@ CI 可复现等级和控制措施统一遵循[目录归属与工件治理](direc
 1. 最低 Python 版本和支持的 OS/架构矩阵。
 2. Maturin/PyO3 打包细节，以及是否适合使用 `abi3`。
 3. Rust Protobuf/Descriptor 实现及未知 Option 保留保证。
-4. Python 侧值模型和错误映射。
+4. Python 精确类名和标量包装方式，等待 PR #18 的抽象类型/值模型被接受。
 5. 首个生产纵向切片后，一个 Rust Core Crate 是否仍足够。
 6. 静态工具版本和 CI Job 划分。
 7. Wheel 兼容性与发布策略。
+8. V1 是否将 `memoryview` 限定为一维、字节大小且 C 连续的视图。
+9. 公共 Profile/Message 选择器的表示，以及 `MessageValue` / Context 的精确 Python 类布局。
+10. 数值资源默认预算和最终共享异常继承树，由通用 ResourceSpec 负责。
 
 不能仅因为目录方案存在就开始生产实现。通用 Codec 语义设计和仓库/包架构必须分别通过评审门禁。
