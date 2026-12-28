@@ -35,7 +35,8 @@ Keep these objects distinct:
 | Protocol requirement model | Structured requirements, constraints, direction, scope, and provenance extracted from standards | How are requirements recorded completely and unambiguously? |
 | Schema language | Protobuf Descriptors, typed Custom Options, Registry, and related machine-readable description mechanisms | How can requirements be represented? |
 | Protocol Schema instance | Concrete messages, IEs, fields, and rules described using the Schema language, such as NAS | What does this protocol Schema actually say? |
-| CoreSyntax Grammar | Constructor set, typed parameters, well-formedness, and composition rules | Which generic expressions are permitted? |\n| CoreSyntax IR | Protocol-neutral intermediate representation after lossless Schema lowering | How is the source description normalized? |
+| CoreSyntax Grammar | Constructor set, typed parameters, well-formedness, and composition rules | Which generic expressions are permitted? |
+| CoreSyntax IR | Protocol-neutral intermediate representation after lossless Schema lowering | How is the source description normalized? |
 | Plan | Immutable compiled and instantiated execution plan for concrete messages/values, with resolved references and parameters | What is the execution structure for this concrete message? |
 | Execution semantics | Independent Load, Encode, Decode, Reject, and Resource contracts | How must a Plan behave? |
 | Runtime | Rust engine that executes the contracts | Does the implementation refine the independent contracts? |
