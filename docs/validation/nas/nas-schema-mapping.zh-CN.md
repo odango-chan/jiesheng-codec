@@ -988,6 +988,98 @@ TS 24.501 表 9.11.4.36.1 规定：QFI 0 Reserved；1..63 为 QFI；其他值为
 - **N3QAI QFI 64..255 Spare 值可能被当前 min/max 元数据提前拒绝**；需确认元数据的 Runtime 消费位置。
 - 本轮仅更新审计文档；未修改固定 Schema、Registry、Runtime 或 Rust。没有执行 Codec，不宣称运行时缺陷已复现。
 
+### 4.1.19 Remote UE Context List 协议逐项核对（TS 24.501 §9.11.4.29）
+
+本轮审计 Remote UE Context List IE、单个 Remote UE Context、Remote UE ID 变体，以及协议/地址信息块。规范基线为 TS 24.501 V19.6.2。外部引用包括 TS 23.003（NAI）、TS 33.503（PRUK ID）、TS 24.554 §11.3.33（HPLMN ID）和 TS 24.007（IE 长度格式）。这些引用在当前 TS 24.501 基线中未全部固定版本，因此只对 NAS 明确给出的边界和编码作确定性结论。
+
+#### 1. IE 外层结构与最小长度
+
+规范定义为 Type 6 IE，完整 IE 长度最小 16 Octets、最大 65538 Octets。Type 6 外层由 IEI、2-Octet Length 和 Value 组成，因此 Value 最小 13 Octets。当前 Schema 的 `value_min_octets: 13` 正确。
+
+Value 结构为：
+1. Number of Remote UE Contexts：1 Octet；
+2. 按该 Count 携带 Remote UE Context；
+3. 每个 Context 以 1-Octet Context Length 开始。
+
+当前 `R-REMOTE-UE-CONTEXT-LIST-LAYOUT`、`R-COUNT-REMOTE-UE-CONTEXTS` 与 `R-REMOTE-UE-CONTEXT-LAYOUT` 已覆盖这一级结构。Count 约束为 1..255，与 IE 最小长度要求至少存在一个最小 Context 一致。
+
+Context Length 按“长度字段之后的 Octets 数”解释。TS 24.501 图表给出了长度字段，但未明确说明长度是否包含自身。当前 Schema 采用后续 Octets 计数，并已记录该解释假设。该约定与同一规范中其他自定界条目的实现方式一致，但仍应保留为显式假设，不应伪装成规范逐字规定。
+
+#### 2. Remote UE ID 类型与格式
+
+| ID Type | ID Format | 当前 Schema 变体 | 核对 |
+|---|---|---|---|
+| UP-PRUK ID | NAI | UTF-8 NAI 字符串 | NAS 类型/格式组合一致；NAI 内容委托 TS 23.003 |
+| CP-PRUK ID | NAI | UTF-8 NAI 字符串 | 一致；NAI 内容委托 TS 23.003 |
+| UP-PRUK ID | 64-bit string | 8-Octet 二进制值 | 一致 |
+| CP-PRUK ID | 64-bit string | 未选择任何 oneof 分支 | TS 24.501 未定义该组合；保持未决，不猜测其格式 |
+| IMEI | Format bit 不参与选择 | 5GS Mobile Identity Value Part | 当前分支按 ID Type 选择，内容委托 §9.11.3.4 |
+| IMEISV | Format bit 不参与选择 | 5GS Mobile Identity Value Part | 同上 |
+
+Remote UE ID Length 是 1-Octet，按 ID 原始内容的 Octet 数派生。IMEI 的 Value Part 为 8 Octets，IMEISV 为 9 Octets；64-bit string 为 8 Octets；NAI 按 UTF-8 字节长度计算。当前 `R-LENGTH-REMOTE-UE-ID` 记录了这些长度来源。
+
+**待核对的交叉条件：** `R-REMOTE-UE-ID-VARIANT` 将 CP-PRUK + 64-bit string 留作未定义组合；但 `R-REMOTE-UE-HPLMN-ID-PRESENCE` 将 UP-PRUK 和 CP-PRUK 两种类型都纳入“PRUK ID + 64-bit string 时出现 HPLMN ID”的条件。规范表格的 HPLMN 描述使用泛称“PRUK ID”，而前面的 ID 内容描述只明确给出了 UP-PRUK 的 64-bit string 编码。当前规则在 CP-PRUK + 64-bit string 情况下可能要求 HPLMN ID，却没有可选的 Remote UE ID 内容变体。不能擅自将其解释为合法或非法；需要基于 TS 33.503 / TS 24.554 的适用定义或规范澄清，统一这两个条件。该项登记为 **规范解释待决 / 条件一致性风险**。
+
+#### 3. Remote UE ID Type Octet
+
+第二个 Context Octet 的 bit 4 是 ID Format，bits 3..1 是 ID Type，bits 8..5 是 Spare。当前 Schema 的位宽与固定零区域一致。
+
+ID Type 定义：
+- 001：UP-PRUK ID；
+- 010：CP-PRUK ID；
+- 011：IMEI；
+- 100：IMEISV；
+- 其他编码 Reserved。
+
+当前 enum 将 000 与 101..111 标记为 Reserved。该字段保留完整 3-bit 线缆空间；不要把 Reserved 编码误当作未知长度格式。对 Reserved ID Type 的接收策略仍应由协议层合同决定，通用 Parser 只负责读取位字段和维持 Context Length 边界。
+
+#### 4. Protocol Octet：已记录的规范文本冲突
+
+Protocol Octet 位于 Remote UE ID 之后：
+- bits 3..1：Protocol Used；
+- bit 4：TPRI4I；
+- bit 5：UPRI4I；
+- bits 8..6：Spare。
+
+当前 Schema 按图 9.11.4.29.2 和表中 UPRI4I/TPRI4I 的逐项定义实现：UPRI4I 在 bit 5，TPRI4I 在 bit 4，Protocol 在 bits 3..1，bits 8..6 为 Spare。
+
+但表 9.11.4.29.2 另有一句文字称 bits 4..8 为 Spare，与同表的 bit 4/bit 5 指示字段以及图示相矛盾。现有 `C-REMOTE-UE-CONTEXT-PROTOCOL-SPARE-BITS` 已记录冲突，并设置 `DO_NOT_ENFORCE_PENDING_REVIEW`。本轮核对公开规范文本后，确认该冲突仍存在；没有足够依据删除冲突记录或改变当前图示映射。
+
+Protocol Used 的编码为 000 No IP info、001 IPv4、010 IPv6、100 Unstructured、101 Ethernet；其余值 Reserved。当前枚举映射一致。
+
+#### 5. Address Information 变体
+
+| Protocol / Indicator | Address Information | 当前 Schema |
+|---|---|---|
+| IPv4，UDP=0、TCP=0 | IPv4 Address（4 Octets） | `ipv4_address_information` |
+| IPv4，UDP=1、TCP=0 | IPv4 + UDP Port Range（8 Octets） | `ipv4_udp_port_range_information` |
+| IPv4，UDP=0、TCP=1 | IPv4 + TCP Port Range（8 Octets） | `ipv4_tcp_port_range_information` |
+| IPv4，UDP=1、TCP=1 | IPv4 + UDP Range + TCP Range（12 Octets） | `ipv4_udp_tcp_port_range_information` |
+| IPv6 | /64 Prefix（8 Octets） | `ipv6_address_information` |
+| Ethernet | MAC Address（6 Octets） | `ethernet_address_information` |
+| Unstructured / No IP info | 不携带 Address Information | 无地址 oneof 分支 |
+
+双端口范围同时存在时，规范顺序为 IPv4 Address、UDP Port Range、TCP Port Range。每个 Port Range 为 Lowest Port(2) + Highest Port(2)。当前 Schema 的字段顺序和固定长度一致。
+
+当前 `R-REMOTE-UE-ADDRESS-INFORMATION-VARIANT` 用 Protocol Used 和 IPv4 两个指示位选择 oneof 变体。对于 IPv6、Ethernet、Unstructured 和 No IP info，指示位的语义不应被擅自扩展为 IPv4 端口字段；规范没有明确要求对非 IPv4 协议把这两个 bit 强制归零。本轮不新增该限制。Reserved Protocol Used 编码的业务处理仍属于协议层，不应通过猜测地址长度来继续解析。
+
+#### 6. HPLMN ID
+
+HPLMN ID 为可选的固定 3-Octet 字段，编码为 TS 24.554 §11.3.33 PLMN ID IE 的 Value Part，从其第二 Octet 开始。当前 Schema 的固定长度和 Delegated Rule 正确区分了“NAS 边界已知”和“外部值域委托”。
+
+TS 24.501 对 TS 24.554 的引用未固定具体版本，因此 PLMN 内容语义仍是 Delegated，不应声称已完成独立证明。其出现条件与第 2 节指出的 CP-PRUK + 64-bit string 交叉问题一起保留。
+
+#### 7. 本轮裁决
+
+- Remote UE Context List 的 Value 最小长度 13 Octets 正确，对应完整 Type 6 IE 最小长度 16 Octets。
+- Context Count、单 Context Length、Remote UE ID Length 均有对应结构/派生规则；Context Length 的包含约定属于显式设计假设。
+- Remote UE ID 的 NAI、UP-PRUK 64-bit、IMEI、IMEISV 变体与 NAS 明确规定的组合一致；CP-PRUK + 64-bit string 仍未定义。
+- Protocol Octet 的 bit 映射按图和字段逐项定义实现。表格中的 Spare 位句子冲突已被现有 Conflict 记录覆盖，继续保持不强制执行。
+- IPv4 四种地址/端口组合、IPv6 /64、Ethernet MAC 及无地址协议的结构表达一致。
+- HPLMN ID 固定 3 Octets，内容委托 TS 24.554；版本未固定。
+- **新登记：CP-PRUK + 64-bit string 的 ID 变体规则与 HPLMN ID Presence Rule 之间存在交叉条件不一致风险。** 需补充规范依据后裁决。
+- 本轮仅更新审计文档；未修改固定 Schema、Registry、Runtime 或 Rust。未执行 Codec，不宣称运行时缺陷已复现。
+
 ## 7. 完成标准
 
 满足以下条件时，映射工作才算完成：
