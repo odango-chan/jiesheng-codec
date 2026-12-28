@@ -72,10 +72,24 @@
 
 ### 3.2 生成的 DescriptorSet 和代码
 
-- 生成产物必须能够由受跟踪源文件和固定版本生成器复现。
-- 记录生成命令、Include Roots、工具版本和输入哈希。
-- 默认忽略生成的 DescriptorSet。提交前必须说明消费者/复现需求并获得责任方批准。
-- 需要检查漂移时，CI 重新生成并比较输出。
+必须区分四种工件和阶段：
+
+1. **Schema 源文件：** 放在 `examples/<protocol>/` 下的受跟踪 `.proto` 文件，并固定到精确的上游 Commit。
+2. **生成阶段：** 独立的准备步骤。单独版本化并固定的 `protoc` 工具链（包括插件和 Include Roots）将源文件转换为序列化的 `FileDescriptorSet`。生产 Codec 库不调用 `protoc`，也不在 `Load` 期间生成 DescriptorSet。
+3. **生成产物：** 本地和 CI 的生成输出均为临时文件，写入仓库根目录下被忽略的 `target/schema/<snapshot-id>/`。这里不是事实源。CI 可以将其作为本次运行的 Artifact 上传以便诊断；必须同时记录 Commit、源快照标识、生成器版本、命令、Include Roots 和 SHA-256。默认不得提交生成输出。
+4. **运行时输入：** 调用方将序列化 DescriptorSet 字节提供给 Python 公共 API。Python 层把字节传给 Rust Core。Rust Core 在内存中解析和校验字节。Core 不解析路径、不读文件、不调用外部工具，也不获取 Schema。未来若批准提供读取文件的 Python 便捷函数，它也只是 I/O 适配层，必须把读取后的字节交给同一个 Load 合同。
+
+因此，初始生产边界为：
+
+`固定版本 .proto 源文件 → 固定版本外部生成 → 调用方持有的 DescriptorSet 字节 → Python Load Facade → Rust Core Load`。
+
+库不会把 Schema 目录隐式视为事实源，也不会在 DescriptorSet 缺失时静默重新生成。调用方可以使用自己的构建流水线准备字节，并自行决定存储和分发方式。
+
+- DescriptorSet 是运行时输入，不是编译进包内的协议专用代码工件。该流水线不得生成 NAS/PFCP 专用 Rust 或 Python 模型代码并放入包中。用于实现 Protobuf Descriptor 格式的内部生成代码属于独立实现依赖，不是由协议快照生成的代码。
+- 在生成清单或 CI 报告中记录生成命令、Include Roots、生成器/插件版本、源 Commit 和输入哈希。
+- 默认忽略生成的 DescriptorSet 和生成代码。提交前必须说明具体消费者/复现需求、获得责任方批准，并记录更新/漂移策略。
+- 对每个修改了 `examples/**`、生成器锁定/配置或生成脚本的 Pull Request，`schema-check` 工作流都必须运行。它验证源文件固定版本及来源，向 `target/schema/<snapshot-id>/` 生成 DescriptorSet，验证生成成功和确定性输出元数据，并在有诊断价值时发布本次运行专属 Artifact。除非存在经过批准的已提交基线，否则不得声称进行了与仓库内 DescriptorSet 的逐字节漂移比较。
+- 如果未来引入经过批准的 DescriptorSet 基线，CI 必须在其源文件、生成器或生成配置发生变化时重新生成并比较字节或哈希。
 - 不得手工编辑生成文件，应修改源文件或生成器。
 - POC DescriptorSet 只属于对应 POC 夹具，不得作为生产 Schema 工件复用。
 
