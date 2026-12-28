@@ -8,6 +8,7 @@
 - [NAS 外框事实](nas-framing.zh-CN.md)：外框类别、字节/位消费规则和来源样例。
 - [SEMANTIC_ONLY 条件审计](semantic-only-condition-audit.zh-CN.md)：Registry v8 分类、无 Context 边界和 258 条规则的机器可读清单。
 - [INCOMPLETE 规则影响审计](incomplete-rule-impact-audit.zh-CN.md)：Registry v8 三条不完整规则的准确嵌套消息/字段路径及条件覆盖范围。
+- [Delegated Structure 清单](delegated-structure-inventory.zh-CN.md)：Registry v8 就绪状态/边界计数，以及 115 条 Delegated Structure 规则的 123 个字段级引用。
 
 ## 证据索引
 
