@@ -1,5 +1,7 @@
 # Protocol Roadmap — NAS First, PFCP Second
 
+[English](protocol-roadmap.md) · [简体中文](protocol-roadmap.zh-CN.md)
+
 **Status:** design baseline, pending review  
 **Date:** 2026-12-28
 
