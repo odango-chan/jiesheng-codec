@@ -757,3 +757,154 @@ For every item, record the Schema field definition, message occurrence path, bou
 - One item has a genuine child-structure boundary uncertainty: Unknown Packet Filter Component. An unknown type may not provide enough information to derive its value length; the Codec must support stopping child parsing rather than guessing.
 - This batch distinguishes two different claims about preserving unknown values: **unknown semantics with known framing** can be retained within a bounded slice; **unknown framing itself** does not justify continued parsing or a byte-exact round-trip claim.
 - Codec Runtime validation has not been executed. Version/clause completeness for external semantic references such as TS 24.301, TS 24.526, and RFC 7542 remains to be checked.
+
+
+## 2.15 Seventh-batch results (items 59–69)
+
+| Rule / field | Structure | Boundary source | Preliminary conclusion |
+|---|---|---|---|
+| `R-DELEGATED-ATSSS-CONTAINER` | `AtsssContainer.value` | Outer Type 6 TLV-E two-octet length | Outer-IE-length-delimited; TS 24.193 defines inner container semantics |
+| `R-DELEGATED-REMOTE-UE-HPLMN-ID` | `RemoteUeContext.hplmn_id` | Remote UE Context entry length; field fixed at 3 octets | Parent-entry boundary + fixed width; PLMN ID content starts at its second octet |
+| `R-DELEGATED-REMOTE-UE-ID-NAI` | `RemoteUeIdNai.nai` | Same context's `length_of_remote_ue_id` | Locally length-delimited; TS 23.003 defines NAI semantics |
+| `R-DELEGATED-REMOTE-UE-ID-MOBILE-IDENTITY` | `RemoteUeIdMobileIdentity.mobile_identity` | Same `length_of_remote_ue_id` | Locally length-delimited; reuses TS 24.501 5GS Mobile Identity value-part structure |
+| `R-DELEGATED-MBS-START-TIME` | `ReceivedMbsInformation.mbs_start_time` | Presence flag controls occurrence; fixed 6 octets | Conditional presence + fixed width; TS 24.008 defines time-value semantics |
+| `R-DELEGATED-MBS-BACK-OFF-TIMER` | `ReceivedMbsInformation.mbs_backoff_timer` | Presence flag controls occurrence; fixed 1 octet | Conditional presence + fixed width; TS 24.008 defines timer-value semantics |
+| `R-DELEGATED-MBS-TAI-LIST` | `MbsTaiList.tai_list_contents` | Same structure's one-octet `length_of_mbs_tai_list_contents` | Locally length-delimited; inner TAI-list semantics are defined by TS 24.501 9.11.3.9 |
+| `R-DELEGATED-ECS-FQDN` | `EcsFqdnAddress.fqdn_value` | Same structure's one-octet `length_of_fqdn_value` | Locally length-delimited; TS 23.003 defines FQDN encoding |
+| `R-DELEGATED-ECS-UPPER-LAYER-INFORMATION` | `EcsUnspecifiedAddressInformation.upper_layer_information` | Outer ECS IE end; this branch consumes the remaining value octets | Parent-remainder-delimited; must be a terminal branch with no later sibling parsed from the same value |
+| `R-DELEGATED-ECS-GEOGRAPHICAL-SERVICE-AREA` | `EcsGeographicalValidityContents.geographical_service_area` | Same structure's two-octet `length_of_spatial_validity_condition_contents` | Locally length-delimited; TS 23.032 defines geographical-description semantics |
+| `R-DELEGATED-N3QAI-TS24502-PARAMETER-CONTENTS` | `N3qaiDelegatedParameterContents.parameter_contents` | Same `N3qaiParameter` one-octet length | Locally length-delimited; identifier selects TS 24.502 content format |
+
+### 2.15.1 ATSSS Container
+
+- ATSSS Container is a Type 6 IE in TS 24.501.
+- Message occurrences explicitly use a two-octet length field, with a value range of 0..65535 octets.
+- Container contents are defined by TS 24.193, but TS 24.501 does not cite a specific TS 24.193 clause; the exact Release 19 version is also not pinned.
+- Decode must first establish the value slice using the outer TLV-E length, then pass that slice to the ATSSS upper-layer parser.
+- The upper-layer parser must not read the next NAS IE. If the upper-layer syntax is not recognized, the raw value can still be preserved within the outer boundary.
+- Encode must generate the complete ATSSS value first, then write the two-octet NAS length.
+
+**Boundary conclusion:** Outer-IE-length-delimited. TS 24.193 owns inner semantics, not the NAS IE consumption range.
+
+### 2.15.2 Remote UE HPLMN ID
+
+- Remote UE Context is contained in a Remote UE Context List.
+- The list first carries a context count. Each context is then bounded by its own one-octet entry length.
+- HPLMN ID is present only when the Remote UE ID type is PRUK ID and the format is a 64-bit string.
+- The Schema fixes this field at 3 octets and encodes it as the value part of a PLMN ID information element, starting from the second octet.
+- Decode must enforce conditional presence, the fixed 3-octet width, and the current Remote UE Context entry end.
+- Encode must emit exactly 3 octets when the condition holds. It must not treat this as an independent NAS IE or cross the current context boundary.
+
+**Boundary conclusion:** Parent-entry boundary + fixed width. TS 24.554 owns PLMN ID representation semantics; the outer context length bounds consumption. The TS 24.554 edition remains to be pinned.
+
+### 2.15.3 Remote UE ID NAI
+
+- The Remote UE ID in Remote UE Context is preceded by `length_of_remote_ue_id`.
+- Remote UE ID type selects the NAI, 64-bit string, or 5GS Mobile Identity branch.
+- The NAI branch follows TS 23.003 format; the TS 23.003 edition is not pinned by the TS 24.501 reference.
+- Decode must first slice exactly `length_of_remote_ue_id` octets, then perform NAI / UTF-8 semantic parsing.
+- Encode must generate NAI contents first, then derive the Remote UE ID length.
+- The NAI parser must not read subsequent protocol/address information or optional HPLMN ID.
+
+**Boundary conclusion:** Locally length-delimited. The external specification defines NAI semantics, not offsets of later Remote UE Context fields.
+
+### 2.15.4 Remote UE ID Mobile Identity
+
+- The Mobile Identity branch is also contained within `length_of_remote_ue_id`.
+- The Schema defines it as the 5GS Mobile Identity value part from TS 24.501 clause 9.11.3.4, starting at the fourth octet for IMEI / IMEISV.
+- This delegates to another NAS value-part structure already defined in the NAS Schema; it is not arbitrary opaque bytes.
+- Decode should reuse the 5GS Mobile Identity parsing semantics, but its input must be restricted to the Remote UE ID length slice.
+- Encode should reuse the corresponding value-part encoder and verify that the generated length matches `length_of_remote_ue_id`.
+- Internal IMEI / IMEISV structure validation and the outer Remote UE Context entry length are contracts at different levels.
+
+**Boundary conclusion:** Locally length-delimited + structure reuse. Prefer Schema type reuse rather than degrading a known NAS structure to opaque bytes.
+
+### 2.15.5 MBS Start Time
+
+- Received MBS Information uses MTI to indicate whether MBS start time is included.
+- When the flag indicates inclusion, the field is fixed at 6 octets.
+- The Schema delegates its value semantics to octets 2..7 of TS 24.008 clause 10.5.3.9.
+- The field has no independent length. Its boundary comes from the presence condition and fixed width.
+- Decode must evaluate MTI first, consume exactly 6 octets, and ensure the read remains within the parent IE end.
+- Encode must generate 6 octets according to TS 24.008. It must not absorb subsequent timer or security-container bytes into the start time.
+
+**Boundary conclusion:** Conditional presence + fixed width. The external specification owns time-value semantics; NAS Schema conditions and fixed width determine framing.
+
+### 2.15.6 MBS Back-off Timer
+
+- Received MBS Information uses MTI to indicate whether the MBS back-off timer is included.
+- When present, it is fixed at 1 octet and uses the octet 3 coding described by TS 24.008 clause 10.5.7.4a.
+- It shares the timer-presence rule with MBS Start Time, but the two fields have different widths.
+- Decode must consume exactly 1 octet when the corresponding presence flag is set, bounded by the parent IE end.
+- Encode must generate 1 octet according to TS 24.008 timer coding.
+- The existence of multiple timer types in the external specification does not make this field arbitrarily long.
+
+**Boundary conclusion:** Conditional presence + fixed width. No independent length field is needed.
+
+### 2.15.7 MBS TAI List
+
+- MBS TAI List uses the 5GS Tracking Area Identity List value-part encoding from TS 24.501 clause 9.11.3.9.
+- Its internal structure starts with a one-octet contents length, followed by that number of contents octets.
+- Contents may contain one or more partial tracking area identity lists.
+- Decode must read the one-octet length first, then parse the TAI list within that slice. The parser must not cross the slice boundary.
+- Encode must generate the TAI list contents first, then derive the one-octet length.
+- The structure is nested in Received MBS Information; the outer IE end remains the final limit.
+
+**Boundary conclusion:** Locally length-delimited. Reuse the already-defined NAS TAI-list semantics; do not reduce it to an external opaque payload.
+
+### 2.15.8 ECS FQDN
+
+- ECS FQDN address contains a one-octet FQDN length followed by the FQDN value.
+- FQDN encoding semantics are delegated to TS 23.003 clause 19.4.2.
+- Decode must slice exactly `length_of_fqdn_value` octets, then parse FQDN label encoding.
+- Encode must generate the FQDN value according to TS 23.003, then derive the one-octet length.
+- The outer ECS IE end must also be checked to prevent an inner-length overrun.
+
+**Boundary conclusion:** Locally length-delimited. TS 23.003 owns only FQDN value semantics.
+
+### 2.15.9 ECS Unspecified Address Information
+
+- When ECS address type is unspecified, TS 24.501 table 9.11.4.34.1 passes the remaining fields of that address IE to upper layers.
+- The Schema stores the remaining octets in `upper_layer_information` and defines no additional inner length.
+- Its boundary is therefore not a field-local length; it is the end of the current ECS address / outer IE.
+- Decode must pass all remaining value octets after this branch begins as one opaque slice to the upper layer.
+- This branch must be terminal within the current ECS address value. If the same parent layout still needs to parse sibling fields, consume-rest cannot be used directly; an additional protocol-defined boundary must first be established.
+- Encode must write the opaque slice back unchanged, without inventing an inner length or attempting to split it.
+
+**Boundary conclusion:** Parent-remainder-delimited (consume-rest). This is a valid delegation pattern, but it must be explicitly marked terminal in the Schema / Runtime so that it cannot cross siblings or absorb unrelated data.
+
+### 2.15.10 ECS Geographical Service Area
+
+- Geographical validity contents consist of a two-octet length followed by the geographical service area.
+- Geographical-description format is delegated to TS 23.032; the referenced edition is not pinned.
+- Decode must slice by the two-octet length, then parse the geographical description within that slice.
+- Encode must generate the geographical description first, then derive the two-octet length.
+- The TS 23.032 parser must not cross the slice; the outer ECS IE end remains the final limit.
+
+**Boundary conclusion:** Locally length-delimited. The external specification defines geographical-description semantics; the NAS-local length controls consumption.
+
+### 2.15.11 N3QAI Delegated Parameter Contents
+
+- An N3QAI Parameter consists of an identifier, a one-octet length, and contents.
+- For known parameters such as 07H..0DH, the identifier selects the corresponding content format in TS 24.502 table 9.3.1.1-2.
+- Unknown identifiers remain bounded by the same one-octet length; the Schema also has an UnknownN3qaiParameterContents branch.
+- Decode must first slice by the one-octet length, then select the TS 24.502 parser by identifier. Unknown parameters can be retained within that slice.
+- Encode must derive the length from the actual parameter contents.
+- The exact TS 24.502 edition is not pinned. Specific identifier semantics and value constraints still require clause-level review, but this does not change ownership of NAS parameter framing.
+
+**Boundary conclusion:** Locally length-delimited. TS 24.502 owns specific parameter-content semantics; the NAS parameter length owns the byte range.
+
+## 2.16 Seventh-batch summary
+
+- Seventh batch: 11/78 completed at the Schema source-contract level; cumulative 69/78, with 9 remaining.
+- Six items are explicitly locally length-delimited: Remote UE ID NAI, Remote UE ID Mobile Identity, MBS TAI List, ECS FQDN, ECS Geographical Service Area, and N3QAI parameter contents.
+- One item is delimited by the outer Type 6 TLV-E length: ATSSS Container.
+- One item is delimited by the parent Remote UE Context entry length plus a fixed 3-octet width: HPLMN ID.
+- Two items are delimited by conditional presence plus fixed width: MBS Start Time (6 octets) and MBS Back-off Timer (1 octet).
+- One item is delimited by the remaining range of its parent ECS IE: ECS Unspecified Address Information. It must be a terminal branch and uses consume-rest semantics; no later sibling may be parsed from the same value.
+- This batch adds an important generic semantic: **ConsumeRest / ParentRemainder**. Unlike explicit Length, Count, or FixedWidth, it explicitly means that the current branch consumes the remaining parent range. Static layout validation must ensure that no later sibling requires parsing after this branch.
+- For structure reuse, Remote UE ID Mobile Identity and MBS TAI List both refer to NAS structures already defined. They should not be degraded to opaque bytes merely because the registry labels them delegated.
+- GPRS Timer 1/2/3 field notes all say “variable-length”, while each IE metadata definition fixes the value at 1 octet. Together with the Serving PLMN Rate Control mismatch, these are Schema text-consistency issues. Time Duration currently lacks value bounds; all its use sites must be checked to confirm that parent IE framing always supplies a boundary.
+- External specification editions still require verification: TS 24.193, TS 24.554, TS 23.003, TS 24.008, TS 23.032, TS 24.502, and the non-specific Release 19 reference to TS 24.301.
+- Codec Runtime validation has not been executed in this batch.
+
