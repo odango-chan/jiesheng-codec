@@ -134,4 +134,3 @@ fn main() {
     failure.set_field(&cause_field, Value::Message(cause));
     benchmark_case("AuthenticationFailure", &failure, &[0x7e, 0x00, 0x59, 0x14]);
 }
-}
