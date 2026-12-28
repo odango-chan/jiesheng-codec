@@ -24,7 +24,8 @@ Lean formalization is optional future assurance. It is not a prerequisite for en
 1. This file: repository-wide invariants and phase gate.
 2. `docs/AGENTS.md`: all human-facing documentation and document governance.
 3. `docs/design/generic-codec/AGENTS.md`: specialist generic Codec engineering design and semantic contracts.
-4. `docs/verification/formal/AGENTS.md`: specialist formal proof design and proof obligations.
+4. `docs/design/repository/AGENTS.md`: specialist repository/package/workspace/tooling architecture.
+5. `docs/verification/formal/AGENTS.md`: specialist formal proof design and proof obligations.
 
 Read all applicable levels. A narrower instruction adds constraints; it does not silently override a higher-level invariant. The latest explicit Owner instruction takes precedence.
 
