@@ -11,9 +11,11 @@ Rust 是目标实现语言。Go 是参考基线，不是蓝图。Runtime 依据 
 
 语义生命周期：
 
-- `load(DescriptorSet, contract metadata, profile, limits) -> immutable ProfilePlan or LoadError`
-- `decode(ProfilePlan, bounded input, context, budget) -> Decoded or DecodeError`
-- `encode(ProfilePlan, value, context, budget) -> Encoded or EncodeError`
+- `load(DescriptorSet, contract metadata, limits) -> immutable ProfilePlan or LoadError`
+- `decode(ProfilePlan, bounded input, budget) -> Decoded or DecodeError`
+- `encode(ProfilePlan, value, budget) -> Encoded or EncodeError`
+
+SourceContract 标识协议和编码规则族。Load 根据源声明和 Runtime 内置能力集合解析兼容的 Runtime Profile。V1 不设置由调用方单独传入的 `profile` 参数。公共 Decode/Encode 不接收调用方提供的协议 Context。所有字段事实和条件依赖都从已加载 Plan、当前输入/值及单次执行进度中派生。无法内部推导的带外依赖由 Load 拒绝，或交由独立协议/安全层处理，不传入通用引擎。
 
 Load 负责规范化、解析静态引用、编译 ProfilePlan，并采用 fail-closed。Decode/Encode 执行方向相关的动态求值。不设置独立的公共 Validate 或 Parse 阶段。
 
@@ -50,7 +52,7 @@ Cursor 操作必须检查并受当前父 Region 限制。嵌套执行接收子 R
 至少区分：
 - Descriptor 畸形/矛盾；
 - 必需构造不支持；
-- 调用上下文缺失；
+- 无法解析已声明依赖；
 - 输入截断；
 - 长度/计数无效；
 - Discriminator 无效/未知必需分支；
@@ -121,9 +123,9 @@ Load 边界可以使用动态反射。热 Decode/Encode 路径可以使用编译
 | FieldId | 稳定的源/消息/字段身份 | 不与运行时重复索引混淆 |
 | InstancePath | 小型拥有型路径或栈局部路径 | 区分重复实例 |
 | Presence | `Absent | Present(T)` | Present(default) 与 Absent 不同 |
-| Knowledge | 显式 enum | Unknown/缺失/矛盾不能转成 false |
-| ProfilePlan | 不可变拥有型图，必要时由 `Arc<ProfilePlan>` 共享 | 不存每次调用的可变 Cursor/Context |
-| CallState | 每次调用的 Context、Cursor、Budget 和临时值 | 并发调用隔离 |
+| Knowledge | CallState 内部显式 enum | NotYetAvailable/矛盾不能转成 false；不存在调用方缺失状态 |
+| ProfilePlan | 不可变拥有型图，必要时由 `Arc<ProfilePlan>` 共享 | 不存每次调用的可变 Cursor/事实环境 |
+| CallState | 每次调用派生的事实环境、Cursor、Budget 和临时值 | 并发调用隔离；不接收调用方协议 Context |
 | Write ownership | Bit mask/区间所有权元数据 | 活动字段不能静默重叠 |
 | Budget | 类型化限制和用量计数器 | 带检查、单调、维度明确 |
 
@@ -137,26 +139,23 @@ Load 边界可以使用动态反射。热 Decode/Encode 路径可以使用编译
 pub fn load(
     descriptors: &[u8],
     contract: &SchemaContract,
-    profile: &Profile,
     limits: LoadLimits,
 ) -> Result<Arc<ProfilePlan>, LoadError>;
 
 pub fn decode(
     plan: &ProfilePlan,
     input: &[u8],
-    context: &DecodeContext,
     limits: DecodeLimits,
 ) -> Result<DecodedMessage, DecodeError>;
 
 pub fn encode(
     plan: &ProfilePlan,
     value: &MessageValue,
-    context: &EncodeContext,
     limits: EncodeLimits,
 ) -> Result<Vec<u8>, EncodeError>;
 ```
 
-公共接口应尽量保持小。Context 尽可能借用；Limits 必须区分配置上限和实际用量。若外层合同需要，Decode 必须返回消耗长度/Bit 位置和保留信息。支持部分消息或拼接流的精确公共结果类型，必须在实现这些用例前确定。
+公共接口应尽量保持小。V1 不设置调用方提供的 DecodeContext/EncodeContext；执行事实环境由 CallState 拥有，并从 Plan 和当前操作派生。Limits 必须区分配置上限和实际用量。Decode 必须返回封装合同要求的消费长度/Bit 位置和保留信息。支持部分消息或拼接流的精确公共结果类型，必须在实现这些用例前确定。
 
 ### 9.3 内部执行模式
 
@@ -166,14 +165,14 @@ pub fn encode(
 struct DecodeState<'a> {
     input: &'a [u8],
     cursor: Cursor,
-    context: &'a DecodeContext,
+    facts: FactEnv,
     values: ValueEnv,
     retained: RetainedData,
     budget: BudgetState,
 }
 
 struct EncodeState<'a> {
-    context: &'a EncodeContext,
+    facts: FactEnv,
     values: &'a MessageValue,
     writer: BitWriter,
     budget: BudgetState,
@@ -181,7 +180,7 @@ struct EncodeState<'a> {
 ```
 
 构造器实现遵循同一顺序：
-1. 使用前校验必需输入/事实；
+1. 使用前校验 Plan，并从当前输入/值推导必需事实；
 2. 用 checked arithmetic 派生有界子 Region；
 3. 在相应读取/写入/分配/迭代前扣减预算；
 4. 在隔离子状态或 checkpoint 中执行子节点；
