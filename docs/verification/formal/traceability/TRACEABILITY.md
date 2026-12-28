@@ -148,7 +148,7 @@ The manual source-level boundary analysis is recorded in [THEOREM-FAMILY-RECONCI
 
 ### 8.1 Exact CI axiom-output limitation
 
-Inspection of the exact NAS workflow source, its run log, and the six affected Lean source modules confirms the 18 omissions are not individually printed by the current `#print axioms` path. The Lean action's built-in axiom audit is disabled; the custom Python allowlist checks 357 explicitly printed theorem names. All modules build and the logs contain no `sorryAx`, but the 18 omitted declarations' axiom dependencies remain UNKNOWN. See [THEOREM-ASSUMPTION-MATRIX.md §6](THEOREM-ASSUMPTION-MATRIX.md).
+Inspection of the exact NAS workflow source, its run log, and the six affected Lean source modules confirms the 18 omissions are not individually printed by the current `#print axioms` path. The Lean action's built-in axiom audit is disabled; the custom Python allowlist checks 357 explicitly printed theorem names. All modules build and the logs contain no `sorryAx`, but the 18 omitted declarations' axiom dependencies remain UNKNOWN. See [THEOREM-ASSUMPTION-MATRIX.md §6](../inventories/THEOREM-ASSUMPTION-MATRIX.md).
 
 
 ## 9. Quantified theorem contracts and no-per-message proof rule
@@ -166,7 +166,7 @@ The T5/T6 contracts also include explicit must-reject obligations: malformed/tru
 ## 7. Detailed semantic-contract design baseline — 2026-12-28
 
 - Jiesheng design PR #1 remains Draft/Open and unmerged.
-- Current detailed semantic proposal: [docs/design/generic-codec/semantic-contracts.md](SEMANTIC-CONTRACTS.md).
+- Current detailed semantic proposal: [docs/design/generic-codec/semantic-contracts.md](../../../design/generic-codec/semantic-contracts.md).
 - Exact branch: `design/rust-generic-codec-20261228`.
 - Exact PR head at this ledger update: `8ae5f45892c4a1ae763004071f05a52d393a20e3`.
 - The proposal defines bounded wire/value domains, typed identities and presence, coordinate frames, SourceContract/Load relations, candidate CoreSyntax, constructor-level Encode/Decode semantics, independent protocol denotations, operational execution relations, rejection, resource/progress, composition, no-per-message theorem, and counterexample classifications.
@@ -204,7 +204,7 @@ The user's acceptance target is initial logical correctness and implementation g
 
 ## 11. Generic engineering design review — 2026-12-28
 
-- Added [GENERIC-DESIGN-REVIEW-2026-12-28.md](../docs/design/generic-codec/reviews/generic-design-review-2026-12-28.md).
+- Added [GENERIC-DESIGN-REVIEW-2026-12-28.md](../../../design/generic-codec/reviews/generic-design-review-2026-12-28.md).
 - Overall decision: architecture direction accepted as a working baseline; CoreSyntax and complete generic semantics remain CHANGES REQUIRED / NOT FROZEN.
 - Findings GDR-001..GDR-012 cover Primitive/Sequence addressing, BoundedRegion parent cursor, Choice selector ownership, Presence fact availability, Repeat malformed remainder/terminator ownership, Placement activation/gaps, WriteMap ownership, resource accounting, plan cycles, unknown DescriptorSet option retention, output coverage/API mismatch, and Primitive/Rust-slice reconciliation.
 - Updated SEMANTIC-CONTRACTS.md to remove Primitive's independent wire address, make the parent supply Sequence cursor or Placement region, define BoundedRegion's parent cursor result, specify selector source modes, identify Presence fact sources, tighten Repeat remainder rules, split Limits/Usage/HighWater, and require a finite acyclic Plan DAG in v1.
@@ -233,10 +233,10 @@ The user's acceptance target is initial logical correctness and implementation g
 
 ## 2026-12-28 — NAS framing inventory
 
-[Workbook v1.11](../../../validation/nas/inventory/README.zh-CN.md) preserves 54 historical tabs. [Field evidence](../../../validation/nas/inventory/framing.md) covers 669 declarations at ca-schemas 73b5a7c. [Proposed conversion](../docs/validation/nas/nas-framing.md) identifies one wrapper boundary and four disputed maxima. Cite sheet 30 for current proof numbering. Sheet 15 uses different IDs. This is source evidence only. No proof, implementation or conformance status is promoted.
+[Workbook v1.11](../../../validation/nas/inventory/README.zh-CN.md) preserves 54 historical tabs. [Field evidence](../../../validation/nas/inventory/framing.md) covers 669 declarations at ca-schemas 73b5a7c. [Proposed conversion](../../../validation/nas/nas-framing.md) identifies one wrapper boundary and four disputed maxima. Cite sheet 30 for current proof numbering. Sheet 15 uses different IDs. This is source evidence only. No proof, implementation or conformance status is promoted.
 
 ## 2026-12-28 — Grammar audit
 
-[Contract](../../../validation/nas/grammar/options.md) · [833 rules](../../../validation/nas/grammar/rules.md) · [905 steps](../../../validation/nas/grammar/steps.md) · [1,323 references](../../../validation/nas/grammar/refs.md) · [Design](../docs/design/generic-codec/grammar-coverage.md)
+[Contract](../../../validation/nas/grammar/options.md) · [833 rules](../../../validation/nas/grammar/rules.md) · [905 steps](../../../validation/nas/grammar/steps.md) · [1,323 references](../../../validation/nas/grammar/refs.md) · [Design](../../../design/generic-codec/grammar-coverage.md)
 
 Correction to the preceding snapshot. The wrapper already carries TO_ENVELOPE_END. The four disputed maxima remain separate. The rule-reference graph closes over 833 IDs. This does not close field dependencies or establish the proposed C2 and C6 extension contracts.
