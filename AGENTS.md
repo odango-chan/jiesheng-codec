@@ -7,6 +7,7 @@ This file is the main agent entry point for Jiesheng Codec. Keep it concise. It 
 Jiesheng Codec is a protocol-neutral, Schema-driven binary Codec engine implemented in Rust.
 
 - Protocol order: NAS first, PFCP second.
+- A full NAS Protobuf Schema already exists in odango-chan/ca-schemas. Use it as the first real design/conformance input. Do not rebuild NAS Schema.
 - The existing Go implementation in `odango-chan/nas-codec` is reference evidence and a differential baseline. It is not the specification.
 - Protobuf DescriptorSets describe structured values. They do not define NAS/PFCP wire encoding.
 - The public lifecycle is Load / Decode / Encode. Do not introduce separate public Parse or Validate APIs without an explicit design decision.
@@ -21,7 +22,8 @@ The design must cover:
 - the full protocol-neutral constructor inventory and typed parameters;
 - the semantics of each constructor in Load, Encode, Decode, rejection, and resource handling;
 - constructor composition, nesting, scope, boundaries, cursor effects, and progress;
-- source DescriptorSet/custom-option mapping into normalized CoreSyntax;
+- source DescriptorSet/custom-option mapping into normalized CoreSyntax, starting from the pinned existing NAS Schema;
+- a complete mapping and gap audit of the existing NAS Schema, with a strict minimal-change policy;
 - the complete Rust-facing contract and error/resource behavior;
 - NAS coverage as the first protocol instance and PFCP reuse/gap analysis;
 - examples, counterexamples, acceptance criteria, and unresolved decisions.
@@ -49,6 +51,7 @@ When instructions overlap, follow all applicable rules. The more specific file a
 - New messages using already-designed constructors require descriptor conformance evidence, not a new engine implementation or a fresh proof of the engine.
 - A genuinely new generic construct or changed semantic contract must be designed and reviewed before implementation.
 - Do not change `nas-codec` or `ca-schemas` unless explicitly authorized.
+- Preserve the existing NAS Schema. Do not alter it to accommodate an incomplete CoreSyntax proposal or a preferred Rust representation. Require a documented standards-based gap and the smallest justified correction.
 
 ## Change and evidence discipline
 
