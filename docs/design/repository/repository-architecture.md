@@ -107,6 +107,7 @@ def load(descriptor_set: ReadableBuffer, *, profile: ProfileSelector,
          limits: LoadLimits | None = None) -> Codec: ...
 
 class Codec:
+    def close(self) -> None: ...
     def decode(self, data: ReadableBuffer, *,
                context: DecodeContext | None = None,
                message: MessageSelector | None = None,
@@ -190,6 +191,7 @@ Rust module paths, debug strings and internal node identifiers are not public AP
 | Python exception | Meaning |
 |---|---|
 | `CodecError` | Base class for contract-visible failures |
+| `ClosedCodecError` | Method called after the Codec has been closed |
 | `LoadError` | Load cannot produce a valid ProfilePlan |
 | `InvalidDescriptorError` | Malformed/contradictory Descriptor or SourceContract |
 | `UnsupportedFeatureError` | Required construct/metadata outside supported profile |
