@@ -1,6 +1,6 @@
 # 833 条规则与目标语义
 
-[语法设计](../../docs/design/formal-verification/grammar-coverage.zh-CN.md) · [字段与枚举](options.md) · [规则](rules.md) · [步骤](steps.md) · [引用](refs.md)
+[语法设计](../../../design/generic-codec/grammar-coverage.zh-CN.md) · [字段与枚举](options.md) · [规则](rules.md) · [步骤](steps.md) · [引用](refs.md)
 
 序号为 nas_file.rules 的零基下标，跨版本请使用 ID。直接引用与规则间引用按出现次数统计。出边按引用顺序指向目标下标。Readiness 沿用原合同。
 
