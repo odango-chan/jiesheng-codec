@@ -1080,6 +1080,116 @@ TS 24.501 对 TS 24.554 的引用未固定具体版本，因此 PLMN 内容语�
 - **新登记：CP-PRUK + 64-bit string 的 ID 变体规则与 HPLMN ID Presence Rule 之间存在交叉条件不一致风险。** 需补充规范依据后裁决。
 - 本轮仅更新审计文档；未修改固定 Schema、Registry、Runtime 或 Rust。未执行 Codec，不宣称运行时缺陷已复现。
 
+### 4.1.20 Protocol Description IE 协议逐项核对（TS 24.501 §9.11.4.39）
+
+本轮核对 Protocol Description IE、Protocol Description Entry、RTP Header Extension Information、RTP Payload Information List 及其 Payload Type 列表。规范基线为 TS 24.501 V19.6.2 §9.11.4.39。该 IE 用于向 UE 提供 UL PDU Set based handling 的协议描述。
+
+#### 1. IE 外层边界
+
+Protocol Description 是 Type 6 IE，规范给出的完整 IE 最小长度为 6 Octets。Type 6 IE 的 IEI + 2-Octet Length 占 3 Octets，因此 Value 最小长度为 3 Octets。当前 Schema 的 `value_min_octets: 3` 正确；`value_max_octets: 65535` 与 2-Octet Length 的 Value 上限一致。
+
+Value 是 Protocol Description Entry 的串接，不带外层 Count。每个 Entry 自带 2-Octet Length，因此以 IE Value 结束作为列表终止条件是正确的。当前 `R-PROTOCOL-DESCRIPTION-LAYOUT` 与 `R-PROTOCOL-DESCRIPTION-ENTRY-LAYOUT` 对应这一结构。
+
+#### 2. Protocol Description Entry 与删除语义
+
+每个 Entry 的结构为：
+
+1. Length：2 Octets；
+2. QoS Rule Identifier（QRI）：1 Octet；
+3. 当 Length > 1 时，Flag Octet：1 Octet；
+4. HEIPI=1 时，RTP Header Extension Type + ID：2 Octets；
+5. PILPI=1 时，RTP Payload Information List：包含 2-Octet Length 及其内容。
+
+Length 统计 Length 字段之后的 Octets。规范 NOTE 1 明确：
+- Length = 1：Entry 仅含 QRI，表示删除该 QoS Rule 对应的 Protocol Description；
+- Length > 1：表示添加或替换对应 Entry。
+
+当前 `R-LENGTH-PROTOCOL-DESCRIPTION`、`R-PROTOCOL-DESCRIPTION-FLAGS-OCTET` 与 Entry Layout 对该行为的映射一致。Length 最小值为 1，QRI 允许 0..255；Schema 注释区分了 0（未分配 QoS Rule Identifier）与 1..255（标识 QoS Rule）。
+
+#### 3. Flag Octet 与条件块
+
+Flag Octet 位定义：
+
+| 位 | 字段 | 含义 |
+|---|---|---|
+| 8..7 | Spare | 编码为 0 |
+| 6 | PILPI | RTP Payload Information List 存在指示 |
+| 5 | HEIPI | RTP Header Extension Information 存在指示 |
+| 4..1 | Transport Protocol | RTP / SRTP |
+
+当前 Schema 位偏移、宽度、Spare 固定零区域与 Layout 顺序一致。
+
+`R-PROTOCOL-DESCRIPTION-FLAGS-OCTET` 以 Entry Length != 1 选择 Flag Octet；HEIPI/PILPI 分别通过 `R-PROTOCOL-DESCRIPTION-HEADER-EXTENSION-PRESENCE` 和 `R-PROTOCOL-DESCRIPTION-PAYLOAD-INFORMATION-LIST-PRESENCE` 控制对应块是否出现。两个条件均要求 Flags 已存在，表达正确。
+
+RTP Header Extension 块在 Flag Octet 之后；Payload Information List 在 Header Extension 块之后，若 Header Extension 不存在则紧随 Flag Octet。当前 Placement Rule `R-PROTOCOL-DESCRIPTION-PAYLOAD-INFORMATION-LIST-PLACEMENT` 已表达这一可变位置关系。
+
+#### 4. Transport Protocol 与 Spare 值处理
+
+Transport Protocol 位于 Flag Octet bits 4..1：
+- 0001：RTP；
+- 0010：SRTP；
+- 其他值：Spare；对应 Protocol Description Entry 应被忽略。
+
+当前枚举保留 0、1、2 和 3..15 的编码空间，结构表示没有丢失 Reserved 值。Spare 值的“忽略整个 Entry”属于协议语义，不应被误做成基础 Codec 的结构解析失败。当前规则/注释已记录忽略语义，但没有把它变成独立的可执行条件；基础 Codec 保留原始值，协议处理层负责忽略 Entry，是合理分层。
+
+#### 5. RTP Header Extension Information
+
+该块固定 2 Octets：
+- RTP Header Extension Type：1 Octet；
+- RTP Header Extension ID：1 Octet。
+
+当前 Schema 的固定长度和字段顺序正确。Type 00000001 表示 RTP Header Extension for PDU Set Marking；其他值为 Spare，对应 Entry 忽略。
+
+**条件值域风险：** 规范对 ID 的 1..255 约束写在“Header Extension Type 不是 Spare”的条件下。当前 Schema 在 ID 字段上直接设置 `value_min: 1`、`value_max: 255`，没有对应的 Type 条件。若通用 Schema/Codec 将该范围作为无条件的可执行值约束，则 Type 为 Spare 且 ID 为 0 的报文可能被错误拒绝，而规范要求忽略该 Entry。建议后续将 ID 的有效值域表达为依赖 Type 非 Spare 的条件约束；基础 Parser 仍应按 1 Octet 读取并保留原始值。
+
+#### 6. RTP Payload Information List
+
+该 List 结构为：
+1. List Length：2 Octets；
+2. RTP Payload Information Entry；
+3. 以 List Length 界定内容结束。
+
+每个 RTP Payload Information Entry 的结构为：
+1. RTP Payload Format：1 Octet；
+2. Number of RTP Payload Types：1 Octet；
+3. 该数量个 RTP Payload Type Octets。
+
+当前 `R-LENGTH-RTP-PAYLOAD-INFORMATION-LIST`、`R-RTP-PAYLOAD-INFORMATION-LIST-LAYOUT`、`R-RTP-PAYLOAD-INFORMATION-LAYOUT` 与 `R-COUNT-RTP-PAYLOAD-TYPES` 覆盖了嵌套长度、Entry 结构和 Payload Type Count。
+
+**明确的 Schema 约束缺口：** TS 24.501 V19.6.2 表 9.11.4.39.1 NOTE 2 规定，本 Release 的 RTP Payload Information List **shall contain only one RTP Payload Information entry**。当前 Schema 将 `rtp_payload_information` 建模为 repeated，并以 Container End 终止，没有 Count Rule 或 min/max 限制来保证恰好一个 Entry。字段注释虽然记录“only one”，但注释不是机器可执行约束。这是本轮确认的规则覆盖缺口。
+
+建议新增专用 Count Rule，绑定 `RtpPayloadInformationList.rtp_payload_information`，约束 `min_count = 1`、`max_count = 1`，并在 List Layout 的 repeated step 上引用该规则。不要将字段改为单值后丢失通用重复结构能力；保留 repeated + 明确 Count Rule 更适合机器可读规范表达。
+
+#### 7. Payload Format 与 Payload Type 的 Spare 语义
+
+RTP Payload Format：
+- 00000001：H.264/AVC；
+- 00000010：H.265/HEVC；
+- 其他值：Spare；对应 RTP Payload Information Entry 应被忽略。
+
+当前枚举保留了完整 8-bit 空间，并标明 Spare 语义，结构覆盖一致。
+
+RTP Payload Type 的线缆字段是 1 Octet。规范有效值为 0..127；128..255 是 Spare，UE 应忽略该值。
+
+**线缆值域与语义值域混用风险：** 当前 Schema 将字段定义为 8-bit，但同时设置 `value_max: 127`。若 `value_max` 会在 Decode/Parse 阶段被当作硬约束，则 128..255 将在到达“UE 忽略 Spare 值”的协议语义处理前被拒绝。这与“按线缆结构解析并保留值、由上层执行忽略语义”的分层目标不一致。应先确认 Registry/Runtime 对 `value_max` 的消费语义；若其为硬校验，应将线缆范围保留为 0..255，并将 128..255 的忽略行为放入独立协议语义规则。若它仅用于 Encode 侧合法值校验，也应明确区分 Decode 可接受的线缆空间与可发送值域。
+
+#### 8. IE 在 NAS 消息中的适用性
+
+Protocol Description IE 出现在 PDU SESSION ESTABLISHMENT ACCEPT 与 PDU SESSION MODIFICATION COMMAND。其是否由网络提供，取决于过程/网络决策，而不是由 IE 内部字段推导。
+
+当前两处消息级规则均为 `SEMANTIC_ONLY`，依赖调用方提供的外部过程状态。这与本项目已确定的分层一致：基础 Codec 不需要 Context；它解析 IE 的线缆结构。消息/过程符合性由独立协议语义层处理。
+
+#### 9. 本轮裁决
+
+- Type 6 IE 最小完整长度 6 Octets，对应 Value 最小 3 Octets；当前 Schema 正确。
+- Entry Length、QRI、删除/新增/替换语义、Flag Octet 和 HEIPI/PILPI 条件块均有对应规则。
+- Transport Protocol、Header Extension Type、Payload Format 的 Spare 值及忽略范围已被记录；基础 Codec 不应把“忽略”变成结构解析失败。
+- Header Extension ID 的 1..255 是依赖 Type 非 Spare 的条件值域；当前字段元数据未显式表达该条件，需核查硬约束消费路径。
+- **确认缺口：** 当前 RTP Payload Information List 没有机器可执行的“恰好一个 Entry”约束。建议新增 Count Rule（1..1）。
+- **待确认风险：** RTP Payload Type 当前 `value_max: 127` 可能把语义有效范围误当成线缆可解析范围；需核查 Runtime/Registry 对范围元数据的执行方式。
+- 消息级 IE 适用性保持 SEMANTIC_ONLY；基础 Codec 无需引入外部 Context。
+- 本轮仅更新审计文档；未修改 Schema、Registry、Runtime 或 Rust，也未执行 Codec。以上缺口是静态 Schema 审计发现，不代表已复现运行时失败。
+
 ## 7. 完成标准
 
 满足以下条件时，映射工作才算完成：
