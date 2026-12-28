@@ -12,18 +12,18 @@ The engine is not NAS-shaped. Generic constructs are defined from reusable wire 
 ## 2. NAS phase
 
 Inputs:
-- NAS Protobuf DescriptorSet and versioned custom options/registry metadata from ca-schemas;
+- the existing full NAS Protobuf DescriptorSet and versioned custom options/registry metadata from ca-schemas, pinned to commit 73b5a7cba27c92217933cec87d414cf408812888 for the current design baseline;
 - applicable 3GPP NAS and lower-layer framing clauses;
 - real and synthetic golden vectors with provenance/licensing;
 - existing Go implementation and corpus in nas-codec as reference evidence.
 
-Inventory message dispatch/headers, bit fields/shared octets, V/LV/TV/TLV/TLV-E and applicable extensions, fixed/variable values, optional/conditional presence, oneof/discriminator, length/count derivation, repeated/nested structures, Placement/anchors/trailers, security/delegated payload boundaries, direction-specific rules, and unknown/reserved/unsupported values.
+Start from the existing Schema. Do not rebuild the NAS model. Audit its 58 message definitions, 177 IE definitions, 833 rule registry entries, typed custom options, DescriptorSet, and existing conformance/readiness evidence. Map the existing metadata into generic CoreSyntax before proposing changes. Inventory message dispatch/headers, bit fields/shared octets, V/LV/TV/TLV/TLV-E and applicable extensions, fixed/variable values, optional/conditional presence, oneof/discriminator, length/count derivation, repeated/nested structures, Placement/anchors/trailers, security/delegated payload boundaries, direction-specific rules, and unknown/reserved/unsupported values.
 
-For every construct report source expressibility, Load, Decode, Encode, formal status, Rust implementation, and tests. A message is not fully supported if any reachable required path is unsupported or tested in only one direction.
+For every existing Schema option and rule kind, report source expressibility, normalization, Load, Decode, Encode, rejection/resource semantics, design status, and evidence. Keep Schema changes out of scope unless the mapping audit proves a concrete defect or expressiveness gap. Prefer the smallest additive, backward-compatible correction. Do not change ca-schemas merely to fit a preferred Rust model. A message is not fully supported if any reachable required path is unsupported or tested in only one direction.
 
-### Representative vertical slice
+### Representative design examples
 
-Choose the slice from the real DescriptorSet after inventory, not by hard-coding a message into the core. It must include:
+Choose examples from the existing real DescriptorSet after inventory. Use them to validate the complete design. These examples do not authorize implementation before the whole-design gate. It must include:
 - standards-derived field expectations independent of Go;
 - field-by-field Decode assertions, not only Decode→Encode;
 - Encode byte assertions;
@@ -59,10 +59,18 @@ NGAP, GTP, SBI, and other protocols are not delivery targets in this phase. They
 |---|---|---|
 | R0 | Generic architecture/contract | Reviewed boundaries and non-goals |
 | R1 | CoreSyntax and WF model | Typed grammar, independent semantics, rejection matrix |
-| R2 | Lean proof dependency graph | T0–T8 mapped to constructs and theorem assets |
-| R3 | Rust core vertical slice | Compositional path with tests/refinement evidence |
-| R4 | NAS representative slice | Real DescriptorSet, independent field/byte checks, differential replay |
-| R5 | NAS declared support scope | Required construct/message conformance and explicit unsupported list |
-| R6 | PFCP adapter | Independent PFCP mapping and reuse report |
+| R2 | Existing NAS Schema mapping | Complete option/rule-to-CoreSyntax inventory, lossless normalization decisions, gaps and explicit unsupported set |
+| R3 | Whole generic design | Complete constructors, composition, independent semantics, Rust contracts, NAS mapping, PFCP reuse analysis, and independent overall review; Owner acceptance and design freeze |
+| R4 | Rust generic engine | Implement the frozen protocol-neutral design with tests and refinement evidence |
+| R5 | NAS conformance | Existing full NAS DescriptorSet, independent field/byte assertions, Decode/Encode coverage, and explicit unsupported set |
+| R6 | PFCP adapter/conformance | Independent PFCP mapping, reuse report, and any justified generic-design amendments |
 
 Each milestone closes with a reviewable artifact, exact commit, tests, known limitations, and a decision to proceed, revise, or block. Code compilation alone does not close a milestone.
+
+## 6. NAS Schema change-control rule
+
+The full NAS Schema already exists. The NAS roadmap is therefore a Schema-to-engine mapping and conformance task, not a new Schema authoring task.
+
+The design baseline is ca-schemas commit 73b5a7cba27c92217933cec87d414cf408812888, Schema 2.4.0, registry v8. Its DescriptorSet identity and current limitations are recorded in the Jiesheng Architecture and Schema Contract documents.
+
+Do not modify the source Schema while the generic design is being completed. First produce the complete mapping and gap report. If a Schema correction is necessary, isolate it in ca-schemas, justify the smallest possible change, and review it separately. A generic-engine design gap must not be disguised as a Schema gap.
