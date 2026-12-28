@@ -544,7 +544,8 @@ impl NasMessagePlan {
         let mut optional_fields = Vec::new();
         let mut ordered = Vec::new();
         for field in descriptor.fields() {
-            let option = field.options().get_extension(nas_extension);
+            let options = field.options();
+            let option = options.get_extension(nas_extension);
             let metadata = match option.as_ref() {
                 Value::Message(metadata) => metadata,
                 _ => return Err(format!("{message_name}.{} has no NAS field metadata", field.name())),
@@ -562,9 +563,10 @@ impl NasMessagePlan {
         }
         ordered.sort_by_key(|item| item.0);
         for (_, field, metadata) in ordered {
-            if !matches!(field.kind(), Kind::Message(_)) {
-                return Err(format!("{message_name}.{} must be a message-typed mandatory V field in this POC slice", field.name()));
-            }
+            let value_message = match field.kind() {
+                Kind::Message(descriptor) => descriptor,
+                _ => return Err(format!("{message_name}.{} must be a message-typed mandatory V field in this POC slice", field.name())),
+            };
             let min_octets = metadata_u32(&metadata, "value_min_octets")
                 .ok_or_else(|| format!("{message_name}.{} has no value_min_octets", field.name()))? as usize;
             let max_octets = metadata_u32(&metadata, "value_max_octets").unwrap_or(min_octets as u32) as usize;
