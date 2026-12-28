@@ -506,6 +506,27 @@ Options 合同将 `bit_width` 定义为字段的线上宽度，同时单独说�
 下一轮 oneof 审计需要将全部 35 个 Group 追踪到准确的 Selector 来源、分支 Condition、消息作用域、分支边界、未知 Selector 行为，以及独立的 Encode/Decode 合同。尤其需要先检查四个没有 ElementLayout 的 Group 和两个 FIELD Step Group，再宣称 oneof 到 Choice 的 Lowering 已闭合。
 
 
+#### 首批 Selector 追踪：六个代表性 oneof Group
+
+目前已将以下六个 Group 追踪到足以确认 Selector 和 Choice 组合方式的程度。这只是部分追踪，不代表 35 个 Group 已全部完成。
+
+| Group | Selector 来源 | 分支 / 条件 | 通用组合与待决事项 |
+|---|---|---|---|
+| `QosRule.packet_filter_list` | 兄弟字段 `rule_operation_code` | Modify-and-delete 选择 Packet Filter Identifier；Create/Add/Replace 选择完整 Packet Filter。Delete-existing 和 Modify-without-modifying 不携带列表。 | Presence(condition) 包裹双分支 Choice。无列表操作不能随意表示成一个已选中的空分支，除非 Value 合同明确如此规定。 |
+| `RemoteUeProtocolAndAddressInformation.address_information` | 复合兄弟事实：`protocol_used`、`udp_port_range_for_ipv4_indicator`、`tcp_port_range_for_ipv4_indicator` | 六个分支覆盖 IPv4 无端口范围、UDP、TCP、UDP+TCP，IPv6 和 Ethernet。Unstructured 和 No-IP-info 不携带 Address Information 分支。 | Presence + Choice，Selector 是复合表达式。仅使用 `protocol_used` 无法区分四种 IPv4 分支。 |
+| `FiveGsMobileIdentity.identity` | 兄弟字段 `type_of_identity` | 七种变体：5G-GUTI、IMEI/IMEISV、SUCI、5G-S-TMSI、MAC、EUI-64 和 No Identity。 | Choice 包含空的 No-Identity 分支。Value Octet 1 中与类型相关的位字段独立于后续 Identity Payload，不能合并到 Payload 中。 |
+| `SuciIdentity.suci_content` | 祖先字段 `FiveGsMobileIdentity.supi_format` | IMSI Format 选择 SUCI-IMSI；NAI/GCI/GLI Format 选择 SUCI-NAI。 | Choice 需要祖先作用域解析。这是跨消息类型化字段引用和 Scope 的具体验证案例，不是普通兄弟字段 Selector。 |
+| `ServiceLevelAaServerAddress.address` | 兄弟字段 `address_type` | 取值 1–4 分别选择 IPv4、IPv6、IPv4v6 和 FQDN。FQDN 分支委托 TS 23.003 定义其编码。 | Choice + Delegate。源定义说明其他 Address Type 值属于 Spare 并忽略，但没有显式 Unknown oneof 分支。这些取值下 Decoder 如何消费/保留字节，仍需规范裁决。 |
+| `PduAddress.pdu_address_information` | 兄弟字段 `pdu_session_type_value` | IPv4 选择 4 个 Octet，IPv6 选择 8 个 Octet，IPv4v6 选择 12 个 Octet。 | Choice + Placement。当前源映射没有为 Reserved Selector 值定义分支；必须明确 Decode 策略，不能任意落入某个分支。 |
+
+由此得到两个结论：
+
+1. Choice Selector 不一定是单个标量字段。Remote UE 案例需要协议类型和指示位组成的元组；SUCI 案例需要祖先作用域字段；Service-level-AA 案例使用兄弟字段携带的 Discriminator Value。它们必须共享一个类型化 Selector 模型，同时保留不同的来源和作用域。
+2. oneof 在线上可以是可选的。QoS Rule 和 Remote UE 都存在协议规定不携带任何分支的状态。通用 Grammar 必须允许 Presence 包裹 Choice，不能要求每个内存 oneof 在每条消息中都必须选择分支。
+
+其余 29 个具有显式 ONE_OF_VARIANT Step 的 Group 仍需完成相同的 Selector、分支边界和未知值审计。两个 FIELD Step Group 和四个没有 ElementLayout 的 Group，仍是验证通用 Normalizer 的最高优先级反例。
+
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。
