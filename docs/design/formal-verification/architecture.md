@@ -97,7 +97,7 @@ A child layout cannot cross its parent boundary. Returning from a child restores
 
 ## 8. Go reference boundary
 
-The Go implementation in odango-chan/nas-codec is used to inspect existing behavior, discover edge cases, reuse regression vectors, run differential tests, and compare equivalent performance workloads.
+The historical Go baseline may be consulted for edge cases, regression vectors, differential tests, and equivalent performance workloads. It is optional reference evidence. It is not normative truth or a prerequisite for understanding the local design and Schema snapshots.
 
 It is not used to define EncSpec/DecSpec, decide protocol meaning against standards, justify Go-specific abstractions, or turn matching outputs into proof.
 

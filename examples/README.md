@@ -35,6 +35,7 @@ NAS and NEWNAS are separate snapshots. Do not mix their `nas_options.proto`, com
 3. Record old/new file hashes, schema version, registry generation, and compatibility impact.
 4. Do not change copied protocol semantics to accommodate a Codec implementation.
 5. These examples establish source availability and provenance. They do not establish complete runtime support or Codec correctness.
+6. The upstream rights/licensing status recorded by the source project remains subject to its own review. Vendoring these snapshots does not grant additional rights or change that status; preserve the original notices and resolve rights before external redistribution.
 
 ## Include roots
 
