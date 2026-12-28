@@ -179,3 +179,15 @@ The T5/T6 contracts also include explicit must-reject obligations: malformed/tru
 - Added docs/wire-primitives-design.md as the concrete contract for NAS source bit-coordinate conversion, internal BitPos, bounded read/write, numeric width, shared-octet ownership, Sequence cursor semantics, Rust API, and WIRE-001..WIRE-020.
 - Added explicit root output coverage policies, field-vs-plan responsibility, failure atomicity, error stage/state guarantees, and a DescriptorSet-to-plan mapping checkpoint.
 - This is design-only. Rust implementation has not been started by this update; the slice requires review before implementation.
+
+
+## 9. Rust primitive POC correction — 2026-12-28
+
+- Updated src/lib.rs in commit 9d1aceb1db25adfb5f3258831d6369e67e92a357.
+- Added BitRegion and bounded read_bits_in_region/write_bits_in_region helpers.
+- Rejects width 0 and widths >64.
+- Rejects unsigned values that do not fit the requested width before mutation.
+- Uses checked byte-length-to-bit-capacity multiplication and checked offset addition.
+- Added tests for shared-octet 0xB2 decode/encode, reverse disjoint write order, neighbor preservation (0xFF -> 0xBF), region bounds, zero/oversized width, value overflow with unchanged output, offset overflow, and capacity overflow.
+- The exact-head Actions lookup for this commit returned no workflow run. The latest successful run visible in the repository was for an earlier commit and had only the original four tests; it must not be counted as validation of this update.
+- Status: source change committed; exact-head CI pending; no claim of tested/pass until the new test suite runs.
