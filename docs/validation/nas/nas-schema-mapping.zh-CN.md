@@ -696,6 +696,111 @@ Options 合同将 `bit_width` 定义为字段的线上宽度，同时单独说�
 
 上述修订均为待单独评审的 Schema 建议。本轮不据此直接修改固定输入或通用语法。
 
+### 4.1.17 PacketFilterComponent 协议逐项核对（TS 24.501 §9.11.4.13）
+
+本轮按 TS 24.501 V19.6.2 §9.11.4.13 表 9.11.4.13.1、图 9.11.4.13.5–9.11.4.13.8，对固定 Schema 的 25 个已知 Component Type、对应 Value 结构和未知类型边界进行静态核对。规范明确：除 (S)RTP 类型外，Component Value 均为固定长度；其他 Type Identifier 值均为 Reserved。下表中的长度只计算 Component Value，不含前置的 1-Octet Type Identifier。
+
+| Type | Component | Value 长度 | Schema 表达 | 静态核对 |
+|---:|---|---:|---|---|
+| `01` | Match-all | 0 | `MatchAllComponent`，`value_octets=0` | 一致；仍需验证方向限制及单独出现约束 |
+| `10` | IPv4 remote address | 8 | IPv4 4 + mask 4 | 一致 |
+| `11` | IPv4 local address | 8 | IPv4 4 + mask 4 | 一致 |
+| `21` | IPv6 remote address/prefix | 17 | IPv6 16 + prefix 1 | 一致 |
+| `23` | IPv6 local address/prefix | 17 | IPv6 16 + prefix 1 | 一致 |
+| `30` | Protocol identifier/Next header | 1 | 8-bit | 一致 |
+| `40` | Single local port | 2 | 16-bit | 一致 |
+| `41` | Local port range | 4 | 两个 16-bit | 一致 |
+| `50` | Single remote port | 2 | 16-bit | 一致 |
+| `51` | Remote port range | 4 | 两个 16-bit | 一致 |
+| `60` | Security parameter index | 4 | 32-bit | 一致 |
+| `70` | Type of service/Traffic class | 2 | 两个 8-bit | 一致 |
+| `80` | Flow label | 3 | 20-bit + 4 spare bits | 宽度/保留位有表达 |
+| `81` | Destination MAC address | 6 | 48-bit | 一致 |
+| `82` | Source MAC address | 6 | 48-bit | 一致 |
+| `83` | 802.1Q C-TAG VID | 2 | 12-bit + 4 spare bits | 宽度/保留位有表达 |
+| `84` | 802.1Q S-TAG VID | 2 | 12-bit + 4 spare bits | 宽度/保留位有表达 |
+| `85` | 802.1Q C-TAG PCP/DEI | 1 | PCP 3-bit + DEI 1-bit + 4 spare bits | 宽度/保留位有表达 |
+| `8A` | Extended 802.1Q C-TAG PCP/DEI | 1 | 两个 Presence bit、可选 PCP/DEI、2 spare bits | 单 Octet 结构已表达；需执行 Presence 组合测试 |
+| `86` | 802.1Q S-TAG PCP/DEI | 1 | PCP 3-bit + DEI 1-bit + 4 spare bits | 宽度/保留位有表达 |
+| `8B` | Extended 802.1Q S-TAG PCP/DEI | 1 | 两个 Presence bit、可选 PCP/DEI、2 spare bits | 单 Octet 结构已表达；需执行 Presence 组合测试 |
+| `87` | Ethertype | 2 | 16-bit | 宽度一致；值与其他 Component 的组合约束尚未表达 |
+| `88` | Destination MAC address range | 12 | 两个 48-bit 地址 | 顺序和宽度一致 |
+| `89` | Source MAC address range | 12 | 两个 48-bit 地址 | 顺序和宽度一致 |
+| `91` | (S)RTP multiplexed media identification information | Variable | Entry Count + Entry Length + Presence Octet + 条件字段 | 有长度/计数/字段顺序规则；至少一个 Presence bit 置 1 的约束尚未找到 |
+
+#### 1. 固定长度分支
+
+已核对的固定长度字段与规范的 Value 长度相符。Flow Label、VID、PCP/DEI 和 Extended PCP/DEI 的首 Octet 保留位由 `fixed_bit_regions` 表达；Flow Label 和 VID 也声明了数值范围。该结果是 Descriptor/规则静态核对，不是实际 Codec 的字节级测试。
+
+建议测试每个固定分支的长度为 N-1、N、N+1 Octet：仅 N 应通过结构解码；不足应截断失败，超出应由外层 Packet Filter Contents 边界和下一个 Component 解析规则共同处理，不得吞掉后续 Component。Match-all 的 N=0 需要单独测试：线上仍必须有 Type Octet，不能把整个 Component 当成零长度。
+
+#### 2. (S)RTP 变长分支
+
+固定 Schema 已包含：
+- `number_of_entries` 和 `R-COUNT-RTP-MMII-ENTRIES`；
+- 每个 Entry 的 `length_of_value_part`；
+- Entry Presence Octet；
+- SSRC、Payload Type、MID、SDES Header Extension ID、RTCP Packet Type 的条件字段；
+- MID 自身的长度前缀；
+- 固定 spare bits。
+
+`R-RTP-MMII-ENTRY-FIELD-ORDER` 负责 Presence 与字段出现的双向绑定；`R-LENGTH-RTP-MMII-ENTRY` 和 `R-LENGTH-RTP-MMII-MID-TAG` 负责长度推导。
+
+但 TS 24.501 NOTE 4 另要求每个 Entry 的 SSRCPI、PTPI、MITPI、RSHEMPI、RPTPI 至少一个为 1。当前检索到的规则包含五个字段各自的 Presence 条件，未找到“至少一个置 1”的组合约束。应增加一个协议条件审计项，不能把五条独立 Presence 规则误认为已覆盖该约束。
+
+#### 3. Choice 成员以外的 Packet Filter 组合约束
+
+规范还定义了同一个 Packet Filter 内多个 Component 的合法组合。对照当前 `nas_rules.proto`，本轮检索确认以下协议条件尚未找到对应 Conditional Rule：
+
+- 每种 Component Type 在一个 Packet Filter 中不得重复出现；
+- IPv4 remote 与 IPv6 remote 二选一；
+- IPv4 local 与 IPv6 local 二选一；
+- Single local port 与 Local port range 二选一；
+- Single remote port 与 Remote port range 二选一；
+- Destination MAC address 与 Destination MAC address range 二选一；
+- Source MAC address 与 Source MAC address range 二选一；
+- Match-all 存在时不得有其他 Component，且 Packet Filter Contents Length 必须为 1；
+- Match-all 不得与 Downlink-only Packet Filter Direction 同时出现；
+- Ethertype 不为 `0800` 或 `86DD` 时，不得出现任何 IP Packet Filter Component；
+- (S)RTP Component 不得在没有 IP Packet Filter Component 的 Packet Filter 中出现。
+
+这些是 Packet Filter 内的跨成员/跨字段约束，不是增加 Choice 分支的理由。应先判断现有 Condition Rule 能否表达；如果可以，补充 NAS 规则及作用域，不扩展 CoreSyntax。协议还将 Component Type 与有效组合定义关联到 TS 23.501；实施这些组合约束前，应把对应 TS 23.501 版本和条款固定到证据清单。
+
+#### 4. Reserved Type 与 Unknown 分支
+
+TS 24.501 表 9.11.4.13.1 明确将其他所有 Component Type Identifier 标为 Reserved。它没有规定接收端应像 Service-level-AA Spare Type 那样忽略未知值。
+
+因此：
+- 严格 Decode 不得将 Reserved Type 映射为任一已知分支；
+- 由于 Reserved Type 没有通用 Value 长度，不能安全推导下一个 Component 的起点；
+- 即使 Packet Filter Contents 总长度已知，也只能确定整个 Contents 的终点，不能确定未知 Component 的内部终点；
+- 遇到 Reserved Type 时，严格 Decoder 必须 Fail Closed，不能继续解析该 Packet Filter 中后续 Component；
+- Encode 不得把 Reserved Type 当作合法的任意扩展类型输出。未来新增类型必须先通过更新后的协议/Schema Descriptor 注册其类型和边界。
+
+当前 `UnknownPacketFilterComponent` 的 Delegate 已标记 INCOMPLETE、`boundary_known=false`，这与严格 Decode 停止的策略一致。但它是一个向前兼容的保留结构，不代表 TS 24.501 允许发送 Reserved Type。
+
+#### 5. Selector Octet 所有权仍需明确验证
+
+`R-PACKET-FILTER-COMPONENT-ELEMENT` 先执行 1-Octet `DISCRIMINATOR_OCTET`，再执行 `ONE_OF_VARIANT`。已知成员的 discriminator 元数据来自成员字段。Unknown 成员没有 discriminator，而 `UnknownPacketFilterComponent.type_identifier` 又声明为 wire 字段。
+
+规则注释称 Unknown 分支携带自己的 `type_identifier` 作为 Type Octet，但布局已经有一个独立 Type Octet Step。仅凭 Schema 静态文本，尚不能证明 Load/Normalizer/Runtime 会将 Unknown 分支的 `type_identifier` 绑定到已消费的 Selector，而不是再次消费或编码一个 Octet。**这不是已确认的 Codec 缺陷，而是必须通过映射合同和字节级测试关闭的所有权问题。**
+
+至少需要以下向量：
+- 已知 Match-all：`01`，总长 1 Octet；
+- 已知 IPv4 remote：`10` + 8-Octet Value，总长 9 Octet；
+- 已知 RTP：`91` + 变长 Value，验证 Entry Count、Entry Length 和各 Presence 字段；
+- Reserved Type：只提供 Type Octet，Decode 应在该 Packet Filter Contents 内停止，不能把下一个字节当作已知 Value；
+- Encode Unknown：应拒绝 Reserved Type，除非未来协议版本和 Descriptor 明确注册其长度及分支。
+
+#### 当前裁决
+
+- 25/25 已知 Type Identifier 的数值映射与当前 Protobuf Choice 成员一致；固定长度 Value 的静态宽度与规范表述一致。
+- (S)RTP 的长度/计数结构已有对应规则，但“至少一个 Presence bit”尚未找到规则。
+- 多项跨 Component 组合约束尚未找到对应规则，应列为 Schema/Rule 语义缺口候选，待核对完整 Descriptor 和 TS 23.501 引用后确认。
+- Reserved Type 必须 Fail Closed；当前 Unknown 分支只能视为未完成的前向兼容占位，不能当作规范许可的任意扩展。
+- Selector Octet 与 Unknown `type_identifier` 的所有权需要验证，不能仅凭注释判定正确。
+- 本轮没有修改固定 Schema、没有执行 Codec，也没有提出新增 CoreSyntax 构造器。
+
 ### 4.1.16 35 个 Choice Group 的协议语义审计台账
 
 本节将结构闭包与协议语义核对分开。**成员引用完整不等于 Selector 值、分支长度和接收端未知值策略已经通过协议审计。** 当前固定输入包含 35 个 Choice Group、154 个成员。以下矩阵为逐组审计台账，不把未核对项标成 PASS。
