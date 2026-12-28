@@ -78,7 +78,7 @@ Each step needs independent semantic examples, positive/negative/boundary tests,
 
 ## 7. Design and proof synchronization
 
-Every Rust module and externally observable behavior must map to an accepted engineering design requirement and source Schema construct. Before implementing a semantic path, identify its source Schema option, design section, state/error/boundary contract, Rust type/function, and acceptance tests. Record the exact Rust module/type/function and commit in the shared traceability ledger. An optional Lean model may be linked when available, but it is not a prerequisite for a bounded implementation slice.
+Every Rust module and externally observable behavior must map to an accepted engineering design requirement and source Schema construct. Before implementing a semantic path, identify its source Schema option, design section, state/error/boundary contract, Rust type/function, and acceptance tests. Record the exact Rust module/type/function and commit in the shared traceability ledger. An optional Lean model may be linked when available, but it is not a prerequisite for completing the whole engineering design.
 
 If code reveals that a design is incomplete, do not silently invent behavior. Stop at the boundary, document the missing decision, and obtain an explicit contract update before treating the behavior as supported. An authorized prototype must be isolated and labeled PROTOTYPE — NOT CONTRACT. After implementation, review the Schema/Rust/test diff together and record exact-head CI and compatibility impact. If Lean artifacts exist for the changed semantics, check them for drift as additional evidence. See [Formal Verification Agent instructions](Agent.md) §12.
 
@@ -198,14 +198,14 @@ A checkpoint/rollback mechanism may be used internally, but the public API must 
 - Make Encode output transactional: return the completed `Vec<u8>` only after all nodes and final coverage checks succeed.
 - Benchmark only after equivalent semantics and corpus are fixed; compare warm Decode/Encode separately and report allocations as well as throughput.
 
-## 9. Rust vertical-slice sequence
+## 9. Runtime design dependency order (design only)
 
-Do not implement the entire grammar in one pass. Start with the smallest useful end-to-end path:
+The following is a dependency order for completing the Runtime design. It is not an implementation authorization. Complete and review all generic design contracts before writing Rust production code:
 
 1. **Wire primitives:** checked Octet/BitPos/Region/Cursor, fixed-width read/write, MSB-first bit access, explicit scalar byte order.
-2. **Worked proof by examples:** shared-octet fields, unaligned fields, lower/upper values, truncation, parent-boundary crossing, neighboring-bit preservation.
-3. **Transactional message path:** a small immutable Plan with Sequence of Primitive nodes; Encode and Decode the same fixture and independently assert each field and consumed boundary.
-4. **Descriptor bridge:** load one actual DescriptorSet and show exactly how its fields/options compile into that plan.
+2. **Worked semantic examples:** shared-octet fields, unaligned fields, lower/upper values, truncation, parent-boundary crossing, neighboring-bit preservation.
+3. **Transactional execution contract:** a small immutable Plan with Sequence of Primitive nodes; Encode and Decode the same fixture and independently assert each field and consumed boundary.
+4. **Descriptor-to-plan mapping:** load one actual DescriptorSet and show exactly how its fields/options compile into that plan.
 5. **Variable region:** add one length-prefixed bounded child with overflow and truncation tests.
 6. **Presence/Choice:** only after a real Schema example closes condition availability and selector semantics.
 7. **Repeat/Nested:** add finite bounds and scope tests.
@@ -213,11 +213,11 @@ Do not implement the entire grammar in one pass. Start with the smallest useful 
 9. **NAS adapter:** replay real NAS samples with independent expected field values, not only Decode→Encode equality.
 10. **PFCP:** reuse the generic engine after the NAS vertical slice exposes stable semantics; do not fork a second engine.
 
-At every step, publish the exact supported subset. A working fixed-width prototype is evidence for that subset only, not proof that all CoreSyntax constructs are correct.
+For every design item, record the exact supported and unsupported semantics. A working fixed-width prototype is evidence for that subset only. It does not close the complete generic design.
 
-## 10. Engineering design acceptance (not Lean acceptance)
+## 10. Whole-design engineering acceptance (not Lean acceptance)
 
-A Rust slice is ready to implement when:
+A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:
 - its input/output types and units are unambiguous;
 - its state transitions and ownership rules are explicit;
 - success, failure, boundary, and composition examples are worked;
@@ -226,14 +226,21 @@ A Rust slice is ready to implement when:
 - the corresponding Rust API/module boundary is clear;
 - tests can distinguish a correct implementation from plausible incorrect implementations.
 
-Lean encoding and universal theorems are optional future strengthening. They are not prerequisites for this engineering acceptance gate.
+Lean encoding and universal theorems are optional future strengthening. They are not prerequisites for the whole-design engineering acceptance gate. Owner acceptance and explicit authorization are still required.
 
 
-## 11. First slice design reference
+## 11. First detailed wire-design reference
 
-The detailed contract for the first vertical slice is [Wire Primitives, Primitive Fields, and Sequence](wire-primitives-design.md). Implement against that contract rather than copying Go functions line-for-line. The WIRE-001..WIRE-020 cases are the initial Rust acceptance matrix. The first code should cover only this slice and must publish its supported subset; it must not imply that the full NAS/PFCP grammar is implemented.
+The detailed contract for the initial low-level design example is [Wire Primitives, Primitive Fields, and Sequence](wire-primitives-design.md). Use it to validate the consistency of the generic definitions. The WIRE-001..WIRE-020 cases are design acceptance examples. They do not authorize implementing this slice before the complete generic design is accepted.
 
 
 ## 12. Primitive POC status
 
 The POC now has a BitRegion-bounded read/write path, explicit rejection of zero/oversized widths and out-of-range values, checked bit-capacity arithmetic, and negative tests for failed-write atomicity. This remains a microbenchmark/semantic POC, not the production generic Codec. Do not treat it as validated until an Actions run for the exact source commit executes the expanded tests.
+
+
+## 13. Existing NAS Schema is the starting point
+
+The runtime design must be checked against the existing full NAS Schema in ca-schemas, pinned by the Jiesheng Architecture and Schema Contract documents. Do not design a replacement NAS model. Define how the existing DescriptorSet and typed options are loaded, normalized, represented in CoreSyntax, and either supported or rejected.
+
+Do not add Schema-specific runtime branches. Do not ask the Schema to change merely because a proposed Rust API is inconvenient. Record a genuine source expressiveness gap separately and resolve it through the minimal-change process before implementation is authorized.
