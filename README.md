@@ -40,7 +40,7 @@ The complete protocol-neutral engineering design is maintained in [docs/design/f
 - [Rust runtime design](docs/design/formal-verification/rust-runtime.md)
 - [Wire, Primitive, and Sequence design](docs/design/formal-verification/wire-primitives-design.md)
 - [Generic design review](docs/design/formal-verification/reviews/generic-design-review-2026-12-28.md)
-- [Design Agent instructions](docs/design/formal-verification/Agent.md)
+- [Repository Agent instructions](AGENTS.md) · [Documentation Agent instructions](docs/AGENTS.md) · [Formal design Agent instructions](docs/design/formal-verification/AGENTS.md)
 
 Chinese index: [README.zh-CN.md](docs/design/formal-verification/README.zh-CN.md). Each design document will have a separate, technically equivalent `.zh-CN.md` counterpart. The English file is the default canonical filename.
 
@@ -60,7 +60,7 @@ Historical audits, theorem inventories, Lean artifacts, and the traceability led
 
 **Status:** design baseline pending review. It does not claim that the Rust engine or its formal proof is complete.
 
-- [Detailed mathematical semantic contracts](formal-verification/SEMANTIC-CONTRACTS.md) — proposed constructor semantics, Load preservation, independent Encode/Decode, rejection, resource, composition, and T0–T8 contracts.
+- [Detailed mathematical semantic contracts](docs/design/formal-verification/semantic-contracts.md) — proposed constructor semantics, Load preservation, independent Encode/Decode, rejection, resource, composition, and T0–T8 contracts.
 
 - [Wire Primitives, Primitive Fields, and Sequence](docs/design/formal-verification/wire-primitives-design.md) — first concrete engineering slice, with bit-coordinate mapping, worked shared-octet example, Rust contract, and acceptance tests.
-- [Generic design review](docs/GENERIC-DESIGN-REVIEW-2026-12-28.md) — current logical-consistency findings, unresolved decisions, and engineering acceptance gates.
+- [Generic design review](docs/design/formal-verification/reviews/generic-design-review-2026-12-28.md) — current logical-consistency findings, unresolved decisions, and engineering acceptance gates.
