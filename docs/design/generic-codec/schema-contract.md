@@ -1,6 +1,6 @@
 > **Scope:** Source Descriptor/options/provenance contract and Load input boundary. Constructor execution and runtime semantics are owned by [semantic-contracts.md](semantic-contracts.md); do not duplicate or redefine them here.
 
-# Schema Contract and Normalized Execution Plan
+# Schema Language, Descriptor, and Load Input Contract
 
 [English](schema-contract.md) · [简体中文](schema-contract.zh-CN.md)
 
@@ -21,9 +21,9 @@ The frontend must preserve field identity/path, scalar/message/enum type, numeri
 
 If the descriptor API cannot expose a required custom option without loss, Load fails or the frontend is extended. It must not silently ignore the option.
 
-## 2. Normalized CoreSyntax
+## 2. Schema concepts lowered to CoreSyntax
 
-The normalized plan uses a small typed set of generic constructors. This is a semantic inventory, not a commitment to a specific Rust enum layout.
+The source description is lowered into CoreSyntax IR using a small typed set of generic constructs. The families below identify wire-semantic concepts that the Schema must express; they are not a second constructor inventory. The candidate CoreSyntax constructors and their normative semantics are owned by [semantic-contracts.md](semantic-contracts.md).
 
 | Family | Required concepts |
 |---|---|
