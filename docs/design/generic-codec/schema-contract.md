@@ -60,6 +60,68 @@ The source contract must also express Primitive value constraints separately for
 
 A nested region receives an explicit bounded region. It cannot read/write beyond its parent. Count- and marker-driven repetition require a strict progress argument. A repeated step that can succeed without consuming input or reducing a finite count must be rejected or otherwise bounded by a proved rule. Semantic cardinality bounds and operational iteration/resource limits are separate and both must be checked.
 
+
+### 4.1 Candidate source shape — repeated cardinality
+
+The source representation must bind cardinality metadata to the identity of one repeated field. A protocol-neutral conceptual shape is:
+
+```
+RepeatedCardinality {
+  encode: CardinalityBounds
+  decode: CardinalityBounds
+}
+
+CardinalityBounds {
+  min_elements: Nat
+  max_elements: Option<Nat>
+}
+```
+
+This is a logical contract sketch, not a frozen Protobuf message or field-number assignment. The source may encode it as a typed field option or a typed Registry record, provided Load resolves it unambiguously to exactly one repeated field and preserves provenance.
+
+Rules:
+- Encode and Decode bounds are independently optional and independently validated.
+- Omitted bounds mean no additional protocol cardinality restriction in that direction.
+- The finite iteration/resource limit remains mandatory and is not inferred from max_elements.
+- Bounds count logical repeated values, not octets, nested subfields, or Count-field bytes.
+- A bound of [1,1] means exactly one value. It is valid even when the list is delimited only by a Length and has no wire Count.
+- A CountRule may imply a cardinality bound only when its semantics prove that the Count equals the repeated element count. Load must record that derivation explicitly.
+
+### 4.2 Candidate source shape — primitive value domains
+
+A primitive value constraint must carry:
+
+- direction: ENCODE or DECODE;
+- optional typed guard over declared in-message facts;
+- allowed set, represented as a typed numeric range/set or enum-value set;
+- normative source reference and stable source identity.
+
+The constraint set for a field is the conjunction of all applicable constraints for that direction. Load rejects empty intersections, malformed guards, unresolved references, or guards without a valid availability strategy. The allowed set must be a subset of the field's carrier domain.
+
+Examples of the intended distinction:
+
+| Field case | Encode domain | Decode domain |
+|---|---:|---:|
+| RTP Payload Type | 0..127 | 0..255 |
+| Header Extension ID when Type is non-Spare | 1..255 | 1..255 |
+| Header Extension ID when Type is Spare | no emitted Entry under the upper semantic policy | preserve the raw octet; upper layer ignores the Entry |
+
+The final row is not an unconditional scalar range. It is a conditional protocol behavior. The base Codec preserves structurally readable values; the protocol layer decides whether to ignore the Entry.
+
+### 4.3 Legacy unqualified ranges and migration
+
+Existing source fields such as `value_min/value_max` do not identify Encode or Decode direction. They must not be silently reinterpreted as Encode-only or Decode-only.
+
+For a future Schema contract version:
+1. Introduce typed direction-specific value constraints and repeated cardinality metadata.
+2. Classify each legacy range against its normative clause and receiver behavior.
+3. Migrate it to ENCODE, DECODE, or an explicit BOTH constraint only when the standards analysis justifies that choice.
+4. Preserve unresolved legacy ranges as non-executable audit metadata or reject a Load profile that requires their semantics. Do not guess.
+5. Deprecate the unqualified range only after all supported instances have a reviewed migration.
+
+NAS and NEWNAS remain separate SourceContracts. Their options and registries must be migrated independently, even though both lower to the same generic Primitive and Repeat semantics. Do not copy NAS-specific field numbers, option names, or registry payloads into NEWNAS by assumption.
+
+
 ## 5. Placement
 
 Placement relates a logical anchor to ordered wire segments; it is not permission to scan remaining bytes for a plausible trailer.
