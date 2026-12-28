@@ -9,6 +9,8 @@
 
 ## 1. 源输入
 
+规范抽象类型/值词汇和编码 Profile 边界由 [type-system-and-encoding-rules.zh-CN.md](type-system-and-encoding-rules.zh-CN.md) 负责。本文负责规定源 Descriptor 和类型化元数据如何保留并转换该模型所需的信息。不能假定 Protobuf DescriptorSet 能表达完整 ASN.1 类型体系。
+
 初始源格式包括：
 - 用于结构化消息和值定义的 Protobuf FileDescriptorSet；
 - 用于线缆元数据的版本化类型化自定义选项；
@@ -20,6 +22,8 @@
 前端必须保留字段身份/路径、标量/消息/枚举类型、数值约束、显式存在性、可选性、重复基数、oneof 成员关系、有意义的声明/布局顺序、自定义选项和来源信息（源文件、消息、字段、规则 ID、合同版本、协议条款）。
 
 如果 Descriptor API 无法无损读取必要的自定义选项，Load 必须失败，或扩展前端能力。不得静默忽略。
+
+未来任何 ASN.1/PER 源输入路径，都必须保留 Protobuf Descriptor 缺失的类型约束、Tagging 模式/默认值、可扩展性标记和新增项、OpenType 选择器关系、字符串/时间类型身份，以及其他影响编码的信息。每项都必须是类型化、有版本、有 Provenance 的元数据，并标明它影响抽象值语义还是仅影响所选编码 Profile。不能从表面相似的 Protobuf 字段推断这些事实。
 
 ## 2. 转换为 CoreSyntax 的 Schema 语义概念
 
