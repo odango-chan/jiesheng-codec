@@ -27,9 +27,9 @@ Before analysis or changes, read in this order:
 2. `architecture.md`;
 3. `schema-contract.md`;
 4. `formal-verification.md`;
-5. `rust-runtime.md` and `docs/protocol-roadmap.md`;
+5. `rust-runtime.md` and `../../protocol-roadmap.md`;
 6. this directory's latest audit report;
-7. `formal-verification/TRACEABILITY.md` and the current `core-model-design.md` proposal;
+7. `../../../../../../formal-verification/TRACEABILITY.md` and the current `core-model-design.md` proposal;
 8. the exact Lean proof branch/commit and its `formal/lean/README.md`, `CONSOLIDATION.md`, modules, workflow, and theorem audit;
 9. the linked GitHub Issues/PRs for current status and provenance.
 
@@ -96,7 +96,7 @@ Do not promote one class to another. In particular:
 
 ## 7. Required theorem ledger
 
-Maintain formal-verification/TRACEABILITY.md as the single cross-artifact ledger (do not create a competing tracker). Extend the existing theorem ledger with design, Schema, Rust, test, compatibility, and audit mappings. Its initial audited baseline is not an acceptance record. Each row must include at least:
+Maintain ../../../formal-verification/TRACEABILITY.md as the single cross-artifact ledger (do not create a competing tracker). Extend the existing theorem ledger with design, Schema, Rust, test, compatibility, and audit mappings. Its initial audited baseline is not an acceptance record. Each row must include at least:
 
 | Field | Required content |
 |---|---|
@@ -275,9 +275,9 @@ Any change to wire-visible semantics, custom options, CoreSyntax meaning, presen
 - schema-contract.md: source DescriptorSet/custom options, CoreSyntax, normalization, and preservation rules.
 - formal-verification.md: independent semantics, T0–T8, theorem dependencies, trust boundary, and proof acceptance.
 - rust-runtime.md: Rust API, modules, state/ownership, errors, budgets, and exact model-to-code mapping.
-- docs/protocol-roadmap.md: protocol scope, standards inventory, adapter conformance, and acceptance sequence.
+- ../../protocol-roadmap.md: protocol scope, standards inventory, adapter conformance, and acceptance sequence.
 - Agent.md: mandatory workflow and review rules.
-- formal-verification/AUDIT-*.md: dated audit findings, evidence baseline, and decisions; historical reports are immutable snapshots unless a clearly dated addendum is added.
+- ../../../formal-verification/AUDIT-*.md: dated audit findings, evidence baseline, and decisions; historical reports are immutable snapshots unless a clearly dated addendum is added.
 
 Update every document affected by a decision; do not dump all design details into the formal document alone.
 
@@ -285,8 +285,8 @@ Update every document affected by a decision; do not dump all design details int
 ## 13. Current design artifacts
 
 - `core-model-design.md` is the current typed-domain and independent-semantics proposal. It is pending independent review and must not be treated as a frozen contract.
-- `formal-verification/TRACEABILITY.md` is the single cross-layer ledger. Its §6 is the reconciled T0–T8 ↔ F01–F08 crosswalk; provisional mappings elsewhere are superseded by that section.
-- `formal-verification/AUDIT-2026-12-28.md` is the original dated audit. Follow-up resolutions belong in a dated addendum, preserving the original findings and evidence snapshot.
+- `../../../../../../formal-verification/TRACEABILITY.md` is the single cross-layer ledger. Its §6 is the reconciled T0–T8 ↔ F01–F08 crosswalk; provisional mappings elsewhere are superseded by that section.
+- `../../../formal-verification/AUDIT-2026-12-28.md` is the original dated audit. Follow-up resolutions belong in a dated addendum, preserving the original findings and evidence snapshot.
 
 
 ## 14. Current engineering design review gate
