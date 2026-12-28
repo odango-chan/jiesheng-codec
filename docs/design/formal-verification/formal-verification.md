@@ -1,3 +1,5 @@
+> **Scope:** Proof plan only. The normative mathematical meanings of CoreSyntax, constructors, state transitions, composition, rejection, resources, EncSpec and DecSpec are owned by [semantic-contracts.md](semantic-contracts.md). This document defines proof goals, assumptions, dependencies, evidence requirements, and acceptance criteria. Its summaries do not create a second semantic definition.
+
 # Formal Model and Proof Obligations
 
 **Status:** design baseline, pending review  
@@ -137,7 +139,7 @@ The required PR checklist, authority order, compatibility rules, and artifact ow
 The initial cross-artifact ledger is maintained in [formal-verification/TRACEABILITY.md](../../../formal-verification/TRACEABILITY.md). It records the T0–T8 baseline, provisional F01–F08 crosswalk, existing abstract proof evidence, explicit NOT_IMPLEMENTED Rust mappings, and audit-finding closure conditions. The F-unit mapping is provisional and must not be presented as proof completion.
 
 
-## 13. Core model design proposal
+## 13. Historical Core model proposal (superseded)
 
 The typed-domain and independent-semantics design is specified in [core-model-design.md](core-model-design.md). It defines the proposed source/plan/model dependency chain, typed wire/value/presence domains, Load preservation, independent Encode/Decode relations, rejection, resource and termination semantics, and the Rust refinement boundary.
 
@@ -152,7 +154,7 @@ This is a review proposal, not frozen Lean semantics. The reconciled legacy proo
 The review is author-side, not an independent third-party review. The CoreSyntax design remains CHANGES REQUIRED.
 
 
-## 15. Detailed mathematical semantic contracts
+## 15. Link to the normative mathematical semantic contracts
 
 [semantic-contracts.md](semantic-contracts.md) now contains the detailed mathematical proposal: bounded wire and typed value domains; coordinate frames; SourceContract and Load soundness/completeness/rejection; candidate CoreSyntax grammar; operational rules for every constructor; independent EncSpec/DecSpec; must-accept/must-reject domains; error precedence and atomicity; resource composition and termination; frame/composition invariants; generic no-per-message theorem; T0–T8 dependencies; and explicit unresolved decisions.
 

@@ -1,3 +1,5 @@
+> **Normative owner:** This is the single source of truth for typed semantic domains, CoreSyntax meaning, constructor execution, composition, rejection, resources, and independent Encode/Decode relations. Other documents may summarize or apply these contracts, but must not redefine them. Where another design document conflicts, this document owns the semantics and the conflicting document must be reconciled.
+
 # Generic Codec Semantic Contracts — Detailed Mathematical Definition
 
 **Status:** detailed design amendment; proposed, not frozen  

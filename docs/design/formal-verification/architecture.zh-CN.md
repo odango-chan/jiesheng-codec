@@ -148,7 +148,7 @@ Encode 和 Decode 独立定义。只有在假设成立的范围内，才能推�
 
 ## 14. 现有 NAS Schema 基线与最小修改原则
 
-NAS 并不是一个尚待建立的 Schema 目标。odango-chan/ca-schemas 已经存在完整的 5GS NAS Protobuf Schema。当前设计基线固定为提交 73b5a7cba27c92217933cec87d414cf408812888。Schema 版本为 2.4.0，自定义选项位于 contracts/nascodec/v1/nas_options.proto，规则注册表为 v8，共 833 条规则。DescriptorSet 位于 packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb，SHA-256 为 858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca。
+NAS 并不是一个尚待建立的 Schema 目标。完整 5GS NAS Protobuf Schema 已复制到本仓库 `examples/NAS/`。它采用 Schema 2.4.0、自定义选项合同和 Registry v8（833 条规则）。来源提交、文件清单和快照身份见 [examples/README.md](../../../examples/README.md)。设计和验证应使用仓库内固定副本，不依赖外部仓库。
 
 该包描述 58 个消息（37 个 5GMM、1 个安全保护封装、20 个 5GSM）、177 个结构完整的 IE 定义、669 行消息内容和 427 个 IE 出现项。针对固定版本 TS 24.501 V19.6.2 的完整 Schema 结构验证结果为 PASS=10017、FAIL=0、SKIP=73、PARTIAL=0。这些结果只代表 Schema 验证，不代表 Codec Runtime 正确。
 
@@ -156,10 +156,10 @@ NAS 并不是一个尚待建立的 Schema 目标。odango-chan/ca-schemas 已经
 
 将现有 NAS Schema 作为第一个真实协议实例。不得从头重做 NAS。不得创建平行 NAS Schema、重复元数据目录或消息专属 Codec 模型。首先将现有 .proto 源文件、自定义选项合同、嵌入式规则注册表、DescriptorSet 身份和就绪状态证据映射到通用 CoreSyntax。每个选项/规则都要分类为直接表达、无损规范化、需要通用构造器、已知边界委托、不支持/不完整，或 Schema 缺陷。
 
-Schema First 要求先从协议确定线上语义，再检查现有描述。错误、歧义、相互冲突的定义和缺失的执行边界都应提出源修订。即使 Load 能绕过，仍要记录缺陷和迁移影响。不得为了适配偏好的 Rust 类型或不完整的 CoreSyntax 方案而修改 Schema。每项修改必须说明协议条款、受影响元数据、规范化能否保留完整合同、必要修订、兼容性影响和证据更新。Schema 修改必须留在 ca-schemas 仓库单独评审，并取得明确授权。
+Schema First 要求先从协议确定线上语义，再检查现有描述。错误、歧义、相互冲突的定义和缺失的执行边界都应提出源修订。即使 Load 能绕过，仍要记录缺陷和迁移影响。不得为了适配偏好的 Rust 类型或不完整的 CoreSyntax 方案而修改 Schema。每项修改必须说明协议条款、受影响元数据、规范化能否保留完整合同、必要修订、兼容性影响和证据更新。固定副本保持不变。任何源修正和本地快照刷新都必须单独评审，并明确记录来源及兼容性影响。
 
 NAS Schema 是符合性测试输入，不是通用语言本身。PFCP 必须独立盘点。只有语义假设一致时才复用通用构造器。
 
-参考：[固定版本 NAS Schema](https://github.com/odango-chan/ca-schemas/tree/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1)。
+参考：[本地 NAS Schema 副本](../../../examples/NAS/README.md)及[来源登记表](../../../examples/README.md)。
 
 英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。

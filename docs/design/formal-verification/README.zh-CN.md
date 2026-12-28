@@ -1,50 +1,62 @@
 # 结绳 Codec — 设计文档索引
 
-**目录用途：** 当前工程设计的人类可读权威文档。  
-**整体状态：** 进行中 · 尚未整体接受 · 尚未冻结。  
-目录名称表示用途，不代表设计已经完成。
+**状态：** 进行中 · 尚未整体接受 · 尚未冻结。  
+本索引是权威文档归属登记表。每个主题只有一份规范性权威文档。
 
-## 使用原则
+## 建议阅读顺序
 
-每个技术主题只有一份权威定义文档。技术合同以其归属文档为准。评审报告记录问题，不替代合同定义。协议映射用于检查源覆盖，不等于通用引擎正确性证明。
+1. [总体架构](architecture.zh-CN.md)
+2. [Schema 与 Descriptor 合同](schema-contract.zh-CN.md)
+3. [通用语义合同](semantic-contracts.md)（目前仅英文）
+4. [语法覆盖](grammar-coverage.zh-CN.md)与 [NAS 映射](nas-schema-mapping.zh-CN.md)
+5. [独立证明方案](formal-verification.md)（目前仅英文）
+6. [Rust 精化合同](rust-runtime.md)（目前仅英文）
+7. [Wire/Primitive 工程设计](wire-primitives-design.md)（目前仅英文）
+8. [协议路线图](../../protocol-roadmap.zh-CN.md)
 
-## 文档登记表
+## 规范性文档登记表
 
 | 主题 | 唯一权威文档 | 状态 | 中文版本 | 依赖 |
 |---|---|---|---|---|
-| 总体架构与生命周期 | [architecture.md](architecture.md) | SPECIFIED / 待整体评审 | [architecture.zh-CN.md](architecture.zh-CN.md) 已有 | Schema 合同、语义合同 |
-| 源 Schema 与 Descriptor 合同 | [schema-contract.md](schema-contract.md) | SPECIFIED / 待整体评审 | [schema-contract.zh-CN.md](schema-contract.zh-CN.md) 已有 | 架构 |
-| CoreSyntax 与规范化计划 | [core-model-design.md](core-model-design.md) | PROPOSED / 待统一 | 缺失 | Schema 合同、语义合同 |
-| 构造语义与组合 | [semantic-contracts.md](semantic-contracts.md) | PROPOSED / 待统一 | 缺失 | Core 模型、Schema 合同 |
-| 语法清单与源转换 | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / 缺口未关闭 | [grammar-coverage.zh-CN.md](grammar-coverage.zh-CN.md) 已有 | 语义合同、NAS 映射 |
-| 独立正确性与证明方案 | [formal-verification.md](formal-verification.md) | PROPOSED / 待统一 | 缺失 | 语义合同 |
-| Rust Runtime 合同 | [rust-runtime.md](rust-runtime.md) | PROPOSED / 待统一 | 缺失 | 架构、语义合同 |
-| Wire/Primitive/Sequence 具体设计 | [wire-primitives-design.md](wire-primitives-design.md) | SPECIFIED / 评审问题未关闭 | 缺失 | 语义合同 |
-| NAS 源映射 | [nas-schema-mapping.md](nas-schema-mapping.md) | SPECIFIED / 覆盖缺口未关闭 | [nas-schema-mapping.zh-CN.md](nas-schema-mapping.zh-CN.md) 已有 | Schema 合同、语法 |
-| NAS 外框 | [nas-framing.md](nas-framing.md) | PROPOSED / 待统一 | [nas-framing.zh-CN.md](nas-framing.zh-CN.md) 已有 | 架构、NAS 映射 |
-| 协议路线图 | [../../protocol-roadmap.md](../../protocol-roadmap.md) | PROPOSED | [../../protocol-roadmap.zh-CN.md](../../protocol-roadmap.zh-CN.md) 已有 | 架构、协议映射 |
-| 整体设计评审 | [reviews/generic-design-review-2026-12-28.md](reviews/generic-design-review-2026-12-28.md) | REVIEWED · 要求修改 | 缺失 | 全部设计权威文档 |
+| 目标、生命周期、架构、阶段门禁 | [architecture.md](architecture.md) | SPECIFIED / 等待整体评审 | [architecture.zh-CN.md](architecture.zh-CN.md) | Schema、语义 |
+| DescriptorSet、选项、来源、Load 输入 | [schema-contract.md](schema-contract.md) | PROPOSED / 需结合本地示例统一 | [schema-contract.zh-CN.md](schema-contract.zh-CN.md) | 架构 |
+| 类型域、CoreSyntax、构造行为、组合、拒绝、资源、EncSpec/DecSpec | [semantic-contracts.md](semantic-contracts.md) | PROPOSED / 待评审 | 缺失 | Schema 合同 |
+| 源清单、转换映射、覆盖统计 | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / 缺口未关闭 | [grammar-coverage.zh-CN.md](grammar-coverage.zh-CN.md) | 语义、NAS 映射 |
+| NAS 映射与就绪状态 | [nas-schema-mapping.md](nas-schema-mapping.md) | SPECIFIED / 缺口未关闭 | [nas-schema-mapping.zh-CN.md](nas-schema-mapping.zh-CN.md) | Schema、语法 |
+| NAS 外框事实与示例 | [nas-framing.md](nas-framing.md) | PROPOSED / 待核对源文件 | [nas-framing.zh-CN.md](nas-framing.zh-CN.md) | 语义、本地 NAS |
+| T0–T8 证明目标和验收 | [formal-verification.md](formal-verification.md) | PROPOSED / 不代表已有证明 | 缺失 | 语义 |
+| Rust API、所有权、错误/资源、精化映射 | [rust-runtime.md](rust-runtime.md) | PROPOSED / 不代表获准实施 | 缺失 | 架构、语义 |
+| Wire/Primitive/Sequence 工程示例 | [wire-primitives-design.md](wire-primitives-design.md) | 工程示例 / 从属于语义合同 | 缺失 | 语义 |
+| NAS 优先、PFCP 后续路线 | [../../protocol-roadmap.md](../../protocol-roadmap.md) | PROPOSED | [../../protocol-roadmap.zh-CN.md](../../protocol-roadmap.zh-CN.md) | 架构、映射 |
+| 独立设计评审 | [reviews/generic-design-review-2026-12-28.md](reviews/generic-design-review-2026-12-28.md) | REVIEWED · 要求修改 | 缺失 | 全部权威文档 |
+| 文档一致性审查 | [reviews/document-consistency-audit-2026-12-28.md](reviews/document-consistency-audit-2026-12-28.md) | 部分通过 · 尚有开放项 | 缺失 | 全部文档 |
+| POC/基准测试证据 | [../../poc-plan.md](../../poc-plan.md)、[../../benchmark-methodology.md](../../benchmark-methodology.md)、[../../benchmark-results-2026-12-28.md](../../benchmark-results-2026-12-28.md) | 仅作为证据 | 无需翻译 | 无 |
 
 ## 文档职责边界
 
-- 架构文档负责项目目标、生命周期、组件边界和阶段门禁。
-- Schema 合同负责 DescriptorSet、自定义选项及 Load 输入边界。
-- Core 模型负责 CoreSyntax 语法和规范化计划数据模型。
-- 语义合同负责构造行为、状态转换、组合、拒绝、资源及抽象正确性关系。
-- 语法覆盖文档负责有限语法清单、源到构造的映射和覆盖统计，不重复定义构造语义。
-- 形式化验证文档负责证明目标、假设、定理依赖和证明验收标准，不重新定义运行时语义。
-- Rust Runtime 文档负责 Rust API 和实现精化合同，不引入新的线上语义。
-- NAS 映射和外框文档只负责协议实例事实。
-- 评审文档负责记录问题与裁决，不复制规范合同。
+- 架构文档负责目标、生命周期、组件边界和阶段门禁。
+- Schema 合同负责源 Descriptor、选项、来源及 Load 输入边界。
+- 语义合同是类型域、CoreSyntax 含义、构造执行、组合、拒绝、资源及独立编解码关系的唯一规范性定义。
+- 语法覆盖只负责统计和映射，不重新定义语义。
+- NAS 映射和外框只记录协议实例事实。
+- 形式化验证根据语义合同提出证明义务，不复制出另一套定义。
+- Rust Runtime 只负责将合同映射到 Rust API 和精化义务。
+- Wire/Primitive/Sequence 是工程示例；若与语义合同冲突，以语义合同为准。
+- 评审报告记录问题和处置，不替代规范合同。
 
-## 证据与本地示例
+## 历史与辅助资料
 
-- NAS 和 NEWNAS 固定 Schema 副本：[examples/README.md](../../../examples/README.md)。
-- 历史审计、定理清单、Lean 工件和追踪台账：[references/formal-verification/](../../../references/formal-verification/)。
-- 源版本和提交记录保存在仓库内的 examples 来源登记表中。
+- 早期存在重叠的 [Core Model 方案](../../../references/formal-verification/design-history/core-model-design-2026-12-28.md)仅作为历史记录，不再是第二套语义定义。
+- 历史审计、定理清单、Lean 工件和追踪台账位于 [references/formal-verification/](../../../references/formal-verification/)。
+- POC 和基准报告属于实验依据，不定义协议语义，也不能证明通用引擎正确。
+
+## 本地示例
+
+- NAS 和 NEWNAS 固定 Schema：[examples/README.md](../../../examples/README.md)。
+- 设计和构建使用本地副本。外部提交仅用于记录不可变来源。
 
 ## 整体验收门禁
 
-只有全部权威文档完成统一、所有阻断/高优先级评审问题得到解决或有明确排除依据、完整 NAS 映射已对照本地固定 Schema 核验、PFCP 复用与差异分析完成，并通过独立整体评审后，才能提交 Owner 验收。
+Owner 接受设计前，必须完成全部权威文档统一、处理阻断/高优先级评审问题、核对本地 NAS 映射、独立分析 PFCP 复用与差异、补齐或明确豁免缺失的中文版本，并通过独立整体评审。
 
 未经 Owner 明确批准，不得开始 Rust 实现。

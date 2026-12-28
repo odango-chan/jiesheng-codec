@@ -10,9 +10,9 @@ Jiesheng Codec is a protocol-neutral binary Codec engine implemented in Rust. NA
 
 The design must establish a reusable engine. Adding a new message that uses existing generic constructs should require a Schema/Descriptor instance and conformance evidence. It should not require a message-specific engine branch or a new proof of the entire engine.
 
-A full NAS Schema already exists in odango-chan/ca-schemas. Use it as the first real source instance. The current design baseline is commit 73b5a7cba27c92217933cec87d414cf408812888, Schema 2.4.0, registry v8, 833 rules, and the pinned DescriptorSet identity recorded in architecture.md. Do not rebuild the NAS Schema.
+The first NAS source instance is vendored under `examples/NAS/`. Its source commit, Schema 2.4.0 identity, Registry v8 (833 rules), and copied file list are recorded in `examples/README.md`. NEWNAS is separately vendored under `examples/NEWNAS/` with its own options contract and Registry v6. Use these local snapshots as the design inputs. Do not require another repository to read or validate them.
 
-The existing Go Codec is a reference implementation. It helps identify behavior, edge cases, and regression vectors. It does not define protocol truth or the generic semantics.
+The historical Go Codec may be consulted for behavior, edge cases, regression vectors, differential testing, and performance comparisons. It is optional reference evidence, not normative truth and not a prerequisite for reading the local design or Schema snapshots.
 
 The current task is to complete the engineering design. It is not to implement Rust code. It is not necessary to complete Lean proofs before the design can be reviewed.
 

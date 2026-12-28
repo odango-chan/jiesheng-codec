@@ -1,0 +1,77 @@
+# Documentation Consistency Audit — 2026-12-28
+
+**Scope:** repository documentation, ownership, duplication, local Schema references, and relative links.  
+**Audit status:** PARTIAL PASS · design acceptance remains blocked.  
+**No implementation or proof work was started.**
+
+## 1. Changes made in this audit
+
+1. Re-established `semantic-contracts.md` as the sole normative owner for typed domains, CoreSyntax, constructor behavior, composition, rejection, resources, and independent Encode/Decode relations.
+2. Restricted `formal-verification.md` to proof goals, assumptions, T0–T8 dependencies, evidence requirements, and proof acceptance. Its semantic summaries are not a second definition.
+3. Restricted `wire-primitives-design.md` to a worked engineering slice. It is subordinate to the semantic owner.
+4. Restricted `schema-contract.md` to source Descriptor/options/provenance and the Load input boundary.
+5. Restricted `rust-runtime.md` to Rust API, ownership, error/resource, and refinement mapping.
+6. Corrected stale NAS source references in the Chinese architecture, Schema contract, and NAS framing documents to use the vendored local snapshot.
+7. Updated the specialist Agent instructions to use local NAS/NEWNAS examples and treat the Go implementation as optional, non-normative evidence.
+8. Added an explicit English/Chinese document register and acceptance gate to the design index.
+9. Preserved the earlier overlapping Core Model proposal as historical material under `references/formal-verification/design-history/`; it is no longer a normative design document.
+
+## 2. Canonical ownership after cleanup
+
+| Subject | Sole owner | Supporting material |
+|---|---|---|
+| Architecture/lifecycle/stage gates | `architecture.md` | `architecture.zh-CN.md` |
+| Source Descriptor/options/Load input | `schema-contract.md` | local `examples/NAS` and `examples/NEWNAS` |
+| CoreSyntax and all generic operational semantics | `semantic-contracts.md` | grammar inventory, worked slice |
+| Source inventory and lowering coverage | `grammar-coverage.md` | historical extraction tables |
+| NAS instance mapping | `nas-schema-mapping.md` | local NAS snapshot |
+| NAS framing examples | `nas-framing.md` | local NAS snapshot and standard references |
+| Proof goals and theorem dependency | `formal-verification.md` | Lean/history evidence under references |
+| Rust refinement/API mapping | `rust-runtime.md` | no implementation until Owner gate |
+| Wire/Primitive/Sequence worked example | `wire-primitives-design.md` | subordinate to semantic contracts |
+| Independent review findings | `reviews/generic-design-review-2026-12-28.md` | dispositions link to owner documents |
+
+## 3. Duplicate-content disposition
+
+### Resolved by ownership clarification/archive
+
+- The former `core-model-design.md` repeated typed domains, SourceContract/Load, CoreSyntax, independent operation relations, rejection/resource rules, and T0–T8 contracts already represented in the larger semantic/proof design set. It is retained as historical proposal material, not deleted and not treated as a second authority.
+- `formal-verification.md` keeps the T0–T8 proof plan, but points semantic meaning to `semantic-contracts.md`.
+- `wire-primitives-design.md` keeps concrete worked traces and test cases, but cannot override the semantic owner.
+- `schema-contract.md` no longer claims ownership of constructor runtime semantics.
+
+### Still requires detailed editorial reconciliation
+
+- The review report, grammar coverage, NAS mapping, and framing documents contain some explanatory restatements. These are acceptable only as summaries or instance-specific evidence. Any formula or normative rule that differs from `semantic-contracts.md` must be removed or corrected.
+- `formal-verification.md` still contains historical model amendments. They must remain explicitly historical/proof-planning context and must not be cited as a second semantic definition.
+- The English and Chinese Schema contract files are not yet fully equivalent. The English file contains a detailed Load/normalization contract section that is not fully mirrored in the Chinese file. This remains open.
+
+## 4. Local Schema and dependency policy
+
+- NAS and NEWNAS source files are pinned copies under `examples/`.
+- Their options contracts, common types, and rule registries are isolated.
+- Design documents should link to local files for Schema-specific claims.
+- External links are retained only for normative standards, source provenance, and repository history.
+- Static import closure was checked. The only non-vendored imports are the standard Protobuf descriptor definition (`google/protobuf/descriptor.proto`).
+- A complete `protoc` descriptor build has not yet been run in this audit. Static import closure is not a compile-pass claim.
+- Vendoring does not resolve the source package's separate rights-review status.
+
+## 5. Open consistency items
+
+1. Add Chinese counterparts for `semantic-contracts.md`, `formal-verification.md`, `rust-runtime.md`, `wire-primitives-design.md`, and the overall review report, or obtain an explicit Owner decision to keep them English-only.
+2. Bring `schema-contract.zh-CN.md` into technical parity with the English owner, including the detailed Load/normalization contract and corrected local source metadata.
+3. Finish checking every formula and constructor statement in the review report and NAS-specific documents against `semantic-contracts.md`.
+4. Validate every relative Markdown link across `docs/`, `references/`, and `examples/`.
+5. Compile NAS and NEWNAS independently with `protoc` when the toolchain is available; never combine their overlapping package/options namespaces in one invocation.
+6. Reconcile the exact local Schema file set and provenance against the source snapshots before declaring the examples build-ready.
+
+## 6. Validation boundary
+
+This audit is a document-structure and consistency pass. It is not:
+- acceptance or freeze of the generic design;
+- proof of C1–C11 sufficiency or composition;
+- a Lean proof;
+- a successful protoc build;
+- authorization to begin Rust implementation.
+
+**Overall result:** ownership and directory duplication have been materially reduced. The remaining open items above prevent declaring the documentation set fully consistent or ready for Owner acceptance.

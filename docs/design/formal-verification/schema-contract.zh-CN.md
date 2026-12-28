@@ -1,3 +1,5 @@
+> **职责范围：** 本文只负责源 Descriptor、自定义选项、来源信息及 Load 输入边界。构造器执行和 Runtime 语义由 [semantic-contracts.md](semantic-contracts.md) 唯一负责。本文不重复定义这些语义。
+
 # Schema 合同与规范化执行计划
 
 [English](schema-contract.md) · [简体中文](schema-contract.zh-CN.md)
@@ -122,22 +124,22 @@ Lean 定义和 T0–T8 定理证明属于可选的后续增强，不是完成或
 
 ### 13.1 基线
 
-第一个真实源实例已经存在于 odango-chan/ca-schemas。当前设计基线为提交 73b5a7cba27c92217933cec87d414cf408812888。
+第一个真实源实例已复制到本仓库 `examples/NAS/`。来源提交、Schema 身份和文件清单见 [examples/README.md](../../../examples/README.md)。
 
 | 项目 | 固定值 |
 |---|---|
-| Schema 路径 | packages/ca/protocol/nas/v1/ |
+| 本地副本路径 | examples/NAS/schema/ |
 | Schema 版本 | 2.4.0 |
-| 自定义选项 | contracts/nascodec/v1/nas_options.proto |
+| 本地自定义选项 | examples/NAS/nascodec/v1/nas_options.proto |
 | 规则注册表 | v8 / 833 条规则 |
 | 消息 | 58 个（37 个 5GMM + 1 个安全封装 + 20 个 5GSM） |
 | IE 定义 | 177 个，结构完整 |
 | 内容行 / IE 出现项 | 669 / 427 |
-| DescriptorSet | evidence/nas_schema.descriptor.pb |
-| Descriptor SHA-256 | 858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca |
+| DescriptorSet | 当前 vendored examples 不包含此派生二进制工件 |
+| Descriptor SHA-256 | 不适用于当前仅复制 .proto 源文件的 examples 快照 |
 | 结构验证 | PASS 10017 / FAIL 0 / SKIP 73 / PARTIAL 0 |
 
-这是一份结构完整度较高的 Schema，不代表 Codec Runtime 已完成。该包记录 3 条 INCOMPLETE 规则和 258 条 SEMANTIC_ONLY 外部上下文存在条件。完整 NAS 二进制 Decode/Encode 尚未实现。rights_status 仍为 review-required。参见[固定版本 NAS Schema](https://github.com/odango-chan/ca-schemas/tree/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1)、包 README 和 docs/full-schema-20261215.md。
+这是一份结构完整度较高的 Schema，不代表 Codec Runtime 已完成。该包记录 3 条 INCOMPLETE 规则和 258 条 SEMANTIC_ONLY 外部上下文存在条件。完整 NAS 二进制 Decode/Encode 尚未实现。rights_status 仍为 review-required。参见本地 [NAS Schema 副本](../../../examples/NAS/README.md)和[来源登记表](../../../examples/README.md)。原始结构审计数据保留在 references/formal-verification 中。
 
 ### 13.2 修改前先做映射
 
@@ -157,9 +159,9 @@ Lean 定义和 T0–T8 定理证明属于可选的后续增强，不是完成或
 
 Schema First 要求先从协议确定线上语义，再检查现有描述。错误、歧义、相互冲突的定义和缺失的执行边界都应提出源修订。即使 Load 能绕过，仍要记录缺陷和迁移影响。不得为了适配首版 CoreSyntax 或偏好的 Rust 表示而重做 Schema。不得创建平行 NAS Schema、重复规则目录或消息专属 Codec 描述。
 
-只有映射审计证明存在规范要求缺失、语义差异无法表达、无法通过无损规范化解决的歧义/矛盾，或已验证的 Schema 正确性/来源缺陷时，才修改 ca-schemas。
+只有映射审计证明存在规范要求缺失、语义差异无法表达、无法通过无损规范化解决的歧义/矛盾，或已验证的 Schema 正确性/来源缺陷时，才提出修订。固定副本不得静默修改。
 
-提出修改前，必须记录协议条款、准确的 Descriptor/规则、当前表示、规范化能否保留完整合同、必要修订、兼容性影响及所需证据更新。兼容性以修订后语义正确为前提。Schema 修改必须在 ca-schemas 单独评审。未经明确授权，不得将其作为 Jiesheng 设计任务的一部分。
+提出修改前，必须记录协议条款、准确的 Descriptor/规则、当前表示、规范化能否保留完整合同、必要修订、兼容性影响及所需证据更新。兼容性以修订后语义正确为前提。源修订和本地快照刷新必须单独评审。未经明确授权，不得修改固定示例。
 
 ### 13.4 Schema 是符合性实例，不是通用语言
 

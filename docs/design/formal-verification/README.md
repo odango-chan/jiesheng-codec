@@ -1,50 +1,62 @@
 # Jiesheng Codec — Design Index
 
-**Directory purpose:** authoritative human-facing engineering design.  
-**Overall status:** IN PROGRESS · NOT ACCEPTED · NOT FROZEN.  
-This title describes the directory's purpose. It does not claim the design is complete.
+**Status:** IN PROGRESS · NOT ACCEPTED · NOT FROZEN.  
+This is the authoritative document ownership register. Each topic has one normative owner.
 
-## How to use this directory
+## Reading order
 
-Each topic has one owner document. Read the owner for its normative contract. Review reports record findings; they do not silently replace contracts. Protocol mapping demonstrates source coverage; it does not prove the generic engine.
+1. [Architecture](architecture.md)
+2. [Schema and Descriptor contract](schema-contract.md)
+3. [Generic semantic contracts](semantic-contracts.md)
+4. [Grammar coverage](grammar-coverage.md) and [NAS mapping](nas-schema-mapping.md)
+5. [Independent proof plan](formal-verification.md)
+6. [Rust refinement contract](rust-runtime.md)
+7. [Wire/Primitive worked design](wire-primitives-design.md)
+8. [Protocol roadmap](../../protocol-roadmap.md)
 
-## Document register
+## Normative register
 
-| Topic | Canonical owner | Status | Chinese counterpart | Depends on |
+| Topic | Sole owner | Status | Chinese counterpart | Depends on |
 |---|---|---|---|---|
-| Architecture and lifecycle | [architecture.md](architecture.md) | SPECIFIED / review pending | [architecture.zh-CN.md](architecture.zh-CN.md) present | Schema contract, semantic contracts |
-| Source Schema and Descriptor contract | [schema-contract.md](schema-contract.md) | SPECIFIED / review pending | [schema-contract.zh-CN.md](schema-contract.zh-CN.md) present | Architecture |
-| CoreSyntax and normalized plan | [core-model-design.md](core-model-design.md) | PROPOSED / reconcile | Missing | Schema contract, semantic contracts |
-| Constructor semantics and composition | [semantic-contracts.md](semantic-contracts.md) | PROPOSED / reconcile | Missing | Core model, Schema contract |
-| Grammar inventory and source lowering | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / gaps open | [grammar-coverage.zh-CN.md](grammar-coverage.zh-CN.md) present | Semantic contracts, NAS mapping |
-| Independent correctness/proof plan | [formal-verification.md](formal-verification.md) | PROPOSED / reconcile | Missing | Semantic contracts |
-| Rust runtime contract | [rust-runtime.md](rust-runtime.md) | PROPOSED / reconcile | Missing | Architecture, semantic contracts |
-| Wire/Primitive/Sequence worked design | [wire-primitives-design.md](wire-primitives-design.md) | SPECIFIED / review findings open | Missing | Semantic contracts |
-| NAS source mapping | [nas-schema-mapping.md](nas-schema-mapping.md) | SPECIFIED / coverage gaps open | [nas-schema-mapping.zh-CN.md](nas-schema-mapping.zh-CN.md) present | Schema contract, grammar |
-| NAS framing | [nas-framing.md](nas-framing.md) | PROPOSED / reconcile | [nas-framing.zh-CN.md](nas-framing.zh-CN.md) present | Architecture, NAS mapping |
-| Protocol roadmap | [../../protocol-roadmap.md](../../protocol-roadmap.md) | PROPOSED | [../../protocol-roadmap.zh-CN.md](../../protocol-roadmap.zh-CN.md) present | Architecture, protocol mappings |
-| Overall design review | [reviews/generic-design-review-2026-12-28.md](reviews/generic-design-review-2026-12-28.md) | REVIEWED · CHANGES REQUIRED | Missing | All design owners |
+| Goals, lifecycle, architecture, stage gates | [architecture.md](architecture.md) | SPECIFIED / overall review pending | [architecture.zh-CN.md](architecture.zh-CN.md) | Schema and semantics |
+| DescriptorSet, options, provenance, Load input | [schema-contract.md](schema-contract.md) | PROPOSED / reconcile with local examples | [schema-contract.zh-CN.md](schema-contract.zh-CN.md) | Architecture |
+| Typed domains, CoreSyntax, constructor behavior, composition, rejection, resources, EncSpec/DecSpec | [semantic-contracts.md](semantic-contracts.md) | PROPOSED / review required | Missing | Schema contract |
+| Source inventory, lowering map, coverage accounting | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / gaps open | [grammar-coverage.zh-CN.md](grammar-coverage.zh-CN.md) | Semantics, NAS mapping |
+| NAS mapping/readiness | [nas-schema-mapping.md](nas-schema-mapping.md) | SPECIFIED / gaps open | [nas-schema-mapping.zh-CN.md](nas-schema-mapping.zh-CN.md) | Schema, grammar |
+| NAS framing facts/examples | [nas-framing.md](nas-framing.md) | PROPOSED / source reconciliation pending | [nas-framing.zh-CN.md](nas-framing.zh-CN.md) | Semantics, local NAS |
+| T0–T8 proof goals and acceptance | [formal-verification.md](formal-verification.md) | PROPOSED / no proof claim | Missing | Semantics |
+| Rust API, ownership, error/resource, refinement mapping | [rust-runtime.md](rust-runtime.md) | PROPOSED / no implementation authorization | Missing | Architecture, semantics |
+| Wire/Primitive/Sequence worked slice | [wire-primitives-design.md](wire-primitives-design.md) | WORKED DESIGN / subordinate to semantics | Missing | Semantics |
+| NAS-first/PFCP-second sequencing | [../../protocol-roadmap.md](../../protocol-roadmap.md) | PROPOSED | [../../protocol-roadmap.zh-CN.md](../../protocol-roadmap.zh-CN.md) | Architecture, mappings |
+| Independent design review | [reviews/generic-design-review-2026-12-28.md](reviews/generic-design-review-2026-12-28.md) | REVIEWED · CHANGES REQUIRED | Missing | All owners |
+| Documentation consistency audit | [reviews/document-consistency-audit-2026-12-28.md](reviews/document-consistency-audit-2026-12-28.md) | PARTIAL PASS · open items | Missing | All docs |
+| POC/benchmark evidence | [../../poc-plan.md](../../poc-plan.md), [../../benchmark-methodology.md](../../benchmark-methodology.md), [../../benchmark-results-2026-12-28.md](../../benchmark-results-2026-12-28.md) | EVIDENCE ONLY | Not required | None |
 
 ## Ownership boundaries
 
-- Architecture owns project goals, lifecycle, component boundaries, and stage gates.
-- Schema contract owns the source DescriptorSet/custom-option contract and Load input boundary.
-- Core model owns the CoreSyntax grammar and normalized plan data model.
-- Semantic contracts own constructor behavior, state transitions, composition, rejection, resources, and abstract correctness relations.
-- Grammar coverage owns the finite inventory, source-to-constructor mapping, and coverage accounting. It must not redefine constructor semantics.
-- Formal verification owns proof goals, assumptions, theorem dependency, and proof acceptance criteria. It must not redefine runtime semantics.
-- Rust runtime owns the Rust-facing refinement/API contract. It must not introduce new wire semantics.
-- NAS mapping/framing own only protocol-instance facts and mappings.
-- Review documents own findings and dispositions, not duplicate normative definitions.
+- Architecture owns goals, lifecycle, component boundaries, and stage gates.
+- Schema contract owns source Descriptor/options/provenance and the Load input boundary.
+- Semantic contracts are the sole normative owner for typed domains, CoreSyntax meaning, constructor execution, composition, rejection, resources, and independent Encode/Decode relations.
+- Grammar coverage counts and maps source constructs. It does not redefine semantics.
+- NAS mapping/framing contain protocol-instance facts only.
+- Formal verification states proof obligations against the semantic contracts. It must not restate them as a competing model.
+- Rust runtime maps accepted contracts to Rust APIs and refinement obligations. It must not add wire semantics.
+- Wire/Primitive/Sequence is a worked engineering slice. If it conflicts with semantic contracts, the latter owns the meaning.
+- Review reports record findings and dispositions, not normative definitions.
 
-## Evidence and local examples
+## Historical and supporting material
 
-- Pinned NAS and NEWNAS Schema inputs: [examples/README.md](../../../examples/README.md).
-- Historical audits, theorem inventories, Lean artifacts, and traceability: [references/formal-verification/](../../../references/formal-verification/).
-- Source snapshots are copied into this repository. The external source commits are recorded in the examples provenance register.
+- The earlier overlapping [Core Model proposal](../../../references/formal-verification/design-history/core-model-design-2026-12-28.md) is retained for provenance only. It is not a second semantic authority.
+- Historical audits, theorem inventories, Lean artifacts, and traceability live under [references/formal-verification/](../../../references/formal-verification/).
+- POC and benchmark reports are evidence, not protocol semantics or correctness proofs.
+
+## Local examples
+
+- Pinned NAS and NEWNAS inputs: [examples/README.md](../../../examples/README.md).
+- Use local copies for design/build work. External source commits are recorded only for immutable provenance.
 
 ## Acceptance gate
 
-The design is ready for Owner acceptance only after every owner document is reconciled, all blocking/high review findings are resolved or explicitly excluded with justification, the complete NAS mapping is checked against the pinned local snapshot, PFCP reuse/gaps are documented, and an independent overall review accepts the complete document set.
+Owner acceptance requires all normative owners to be reconciled; blocking/high review findings resolved or justified; NAS mapped against the pinned local snapshot; PFCP reuse/gaps documented independently; missing Chinese counterparts completed or explicitly excluded; and an independent overall review accepted.
 
 No Rust implementation is authorized before explicit Owner approval.

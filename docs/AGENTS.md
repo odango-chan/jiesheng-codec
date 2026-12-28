@@ -10,6 +10,7 @@ Applies to every file under `docs/**`. This file supplements the repository root
 - `README.md` files are indexes. They summarize navigation and status; they do not duplicate technical contracts.
 - `references/` is outside `docs/` by design. It contains imported evidence and historical material, not current normative documentation.
 - Do not create parallel copies, compatibility stubs, or moved notices unless an external link migration explicitly requires one. Update internal links instead.
+- Prefer repository-local copies for project schemas, examples, and historical artifacts. External project repositories may be cited for immutable provenance only; they must not be runtime, build, or reading dependencies when the source can be vendored. Normative standards remain external references.
 
 ## Mandatory change protocol
 

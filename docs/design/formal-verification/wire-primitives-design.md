@@ -1,3 +1,5 @@
+> **Scope:** Worked engineering design for the Wire/Primitive/Sequence slice. Normative semantics are owned by [semantic-contracts.md](semantic-contracts.md). This document supplies concrete representations, worked traces, Rust-oriented mapping, and test cases. It must not introduce a conflicting definition; reconcile any discrepancy against the semantic owner.
+
 # Wire Primitives, Primitive Fields, and Sequence — Engineering Design
 
 **Status:** engineering design proposal; ready for focused review, not frozen  

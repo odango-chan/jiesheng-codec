@@ -1,3 +1,5 @@
+> **Scope:** Source Descriptor/options/provenance contract and Load input boundary. Constructor execution and runtime semantics are owned by [semantic-contracts.md](semantic-contracts.md); do not duplicate or redefine them here.
+
 # Schema Contract and Normalized Execution Plan
 
 [English](schema-contract.md) · [简体中文](schema-contract.zh-CN.md)
@@ -89,7 +91,7 @@ Before freezing the source contract:
 
 A protocol descriptor is an instance of the generic language. If NAS and PFCP need different meanings for a construct, split it or parameterize its semantics explicitly; do not hide the difference in profile-specific runtime branches.
 
-## 8. Schema, design, and runtime synchronization
+## 10. Schema, design, and runtime synchronization
 
 The versioned DescriptorSet and typed custom options are the source representation of the accepted Schema contract; generated artifacts are derived and must be reproducible. For each wire-affecting option, maintain a stable requirement/construct ID and map it to:
 - the protocol clause and contract version;
@@ -103,21 +105,21 @@ The versioned DescriptorSet and typed custom options are the source representati
 A Schema change that alters wire meaning requires a design and formal-model review before runtime implementation. A Rust branch that interprets an option not documented here is a contract defect, not an implicit extension. Unknown wire-affecting options must fail closed until explicitly specified. Update this mapping whenever the descriptor format, option names/types, defaults, or normalization rules change.
 
 
-## 10. Detailed mathematical contract
+## 11. Detailed Load and normalization contract
 
 The constructor grammar and its complete direction-specific mathematical semantics are specified in [semantic-contracts.md](semantic-contracts.md) §§1–4. That document defines typed identities and values, explicit presence/knowledge states, coordinate frames, bounded regions, Load preservation, and per-constructor Encode/Decode/rejection/resource behavior.
 
 The Schema contract remains the authority for what source metadata must be represented. The semantic companion explains how accepted source constructs are interpreted by the generic model. Neither document permits an implementation branch to introduce undocumented wire semantics. Both remain proposals pending independent review.
 
 
-## 11. First detailed design slice: Wire and contiguous layout
+## 12. Worked example: Wire and contiguous layout
 
 The first concrete low-level design contract is [Wire Primitives, Primitive Fields, and Sequence](wire-primitives-design.md). It defines the NAS source bit-coordinate conversion, canonical internal BitPos, bounded reads/writes, the initial 1..=64-bit numeric field profile, shared-octet ownership, cursor transitions, Sequence tail behavior, Rust API shape, and WIRE-001..WIRE-020 acceptance cases.
 
 The NAS source coordinate and internal coordinate are deliberately different types. Schema coordinates are one-based octet plus LSB-numbered bit 1..8; the normalized plan uses zero-based absolute MSB-first BitPos. Convert once during Load and retain provenance. Do not let Rust runtime code reinterpret source coordinates on every access.
 
 
-## 12. Whole-design acceptance versus optional formalization
+## 13. Whole-design acceptance versus optional formalization
 
 A locally complete constructor is not an implementation gate. Rust implementation starts only after the complete generic design is coherent, cross-document consistent, independently reviewed, and accepted by the Owner.
 
@@ -126,7 +128,7 @@ Lean definitions and T0–T8 theorem proofs are optional future assurance. They 
 A new NAS/PFCP message that uses already-supported constructs requires Schema conformance evidence. It does not require a new hand-written proof of the entire engine.
 
 
-## 13. Existing NAS Schema baseline and change minimization
+## 14. Existing NAS Schema baseline and change minimization
 
 ### 13.1 Baseline
 
