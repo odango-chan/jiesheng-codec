@@ -1077,6 +1077,116 @@ The TS 24.554 reference in TS 24.501 does not pin an exact edition. PLMN content
 - **New finding: the CP-PRUK + 64-bit string ID-variant rule and HPLMN ID Presence Rule have a cross-condition consistency risk.** Resolve with normative evidence before deciding.
 - This round updates audit documentation only. No pinned Schema, Registry, Runtime or Rust code was changed. No Codec was executed; no runtime defect is claimed as reproduced.
 
+### 4.1.20 Protocol Description IE protocol review (TS 24.501 §9.11.4.39)
+
+This round reviews the Protocol Description IE, Protocol Description Entry, RTP Header Extension Information, RTP Payload Information List, and its Payload Type list. The normative baseline is TS 24.501 V19.6.2 §9.11.4.39. The IE provides the UE with protocol description for UL PDU Set based handling.
+
+#### 1. Outer IE boundary
+
+Protocol Description is a Type 6 IE. Its normative minimum complete IE length is 6 octets. The IEI plus the two-octet Length occupy 3 octets, so the minimum Value is 3 octets. Current Schema `value_min_octets: 3` is correct; `value_max_octets: 65535` matches the two-octet Length Value limit.
+
+The Value is a concatenation of Protocol Description Entries, with no outer Count. Each Entry has its own two-octet Length. Using the end of the IE Value as the list terminator is therefore correct. Current `R-PROTOCOL-DESCRIPTION-LAYOUT` and `R-PROTOCOL-DESCRIPTION-ENTRY-LAYOUT` represent this structure.
+
+#### 2. Protocol Description Entry and deletion semantics
+
+Each Entry is structured as follows:
+
+1. Length: 2 octets;
+2. QoS Rule Identifier (QRI): 1 octet;
+3. Flag Octet when Length > 1: 1 octet;
+4. RTP Header Extension Type + ID when HEIPI=1: 2 octets;
+5. RTP Payload Information List when PILPI=1: a two-octet Length followed by its contents.
+
+Length counts the octets after the Length field. TS 24.501 NOTE 1 explicitly states:
+- Length = 1: the Entry contains only QRI and deletes the Protocol Description associated with that QoS Rule;
+- Length > 1: adds or replaces the corresponding Entry.
+
+Current `R-LENGTH-PROTOCOL-DESCRIPTION`, `R-PROTOCOL-DESCRIPTION-FLAGS-OCTET`, and Entry Layout match this behavior. Length has a minimum of 1. QRI permits 0..255; the Schema note distinguishes 0 (no QoS Rule Identifier assigned) from 1..255 (identifies a QoS Rule).
+
+#### 3. Flag Octet and conditional blocks
+
+Flag Octet bit assignments:
+
+| Bits | Field | Meaning |
+|---|---|---|
+| 8..7 | Spare | Coded as 0 |
+| 6 | PILPI | RTP Payload Information List presence indicator |
+| 5 | HEIPI | RTP Header Extension Information presence indicator |
+| 4..1 | Transport Protocol | RTP / SRTP |
+
+Current Schema bit offsets, widths, fixed-zero Spare region, and Layout order match.
+
+`R-PROTOCOL-DESCRIPTION-FLAGS-OCTET` selects the Flag Octet when Entry Length != 1. HEIPI and PILPI independently control their corresponding blocks through `R-PROTOCOL-DESCRIPTION-HEADER-EXTENSION-PRESENCE` and `R-PROTOCOL-DESCRIPTION-PAYLOAD-INFORMATION-LIST-PRESENCE`. Both conditions require Flags to be present and are correctly expressed.
+
+The RTP Header Extension block follows the Flag Octet. The Payload Information List follows the Header Extension block, or directly follows the Flag Octet when the Header Extension is absent. Current Placement Rule `R-PROTOCOL-DESCRIPTION-PAYLOAD-INFORMATION-LIST-PLACEMENT` expresses this variable position.
+
+#### 4. Transport Protocol and Spare handling
+
+Transport Protocol is in Flag Octet bits 4..1:
+- 0001: RTP;
+- 0010: SRTP;
+- Other values: Spare; the corresponding Protocol Description Entry shall be ignored.
+
+The current enum preserves the 0, 1, 2 and 3..15 code space. The wire representation does not lose Reserved values. Ignoring an Entry with a Spare value is protocol semantics; it must not be turned into a structural parse failure in the base Codec. Current enum notes retain the ignore semantics without turning them into an executable condition. Preserving the raw value in the base Codec and ignoring the Entry in the protocol-processing layer is the correct layering.
+
+#### 5. RTP Header Extension Information
+
+This block is fixed at 2 octets:
+- RTP Header Extension Type: 1 octet;
+- RTP Header Extension ID: 1 octet.
+
+Current Schema fixed length and field order are correct. Type 00000001 means RTP Header Extension for PDU Set Marking; other values are Spare and the corresponding Entry is ignored.
+
+**Conditional value-domain risk:** The specification states the ID range 1..255 only when the Header Extension Type is not Spare. Current Schema directly sets `value_min: 1` and `value_max: 255` on the ID field, without expressing the Type condition. If the generic Schema/Codec treats this range as an unconditional executable value constraint, a message with a Spare Type and ID 0 may be rejected even though the specification says to ignore the Entry. The ID's valid value domain should be expressed as conditional on a non-Spare Type. The base Parser should still read and preserve the raw one-octet value.
+
+#### 6. RTP Payload Information List
+
+The List is structured as:
+1. List Length: 2 octets;
+2. RTP Payload Information Entry;
+3. End of content determined by List Length.
+
+Each RTP Payload Information Entry is structured as:
+1. RTP Payload Format: 1 octet;
+2. Number of RTP Payload Types: 1 octet;
+3. That many RTP Payload Type octets.
+
+Current `R-LENGTH-RTP-PAYLOAD-INFORMATION-LIST`, `R-RTP-PAYLOAD-INFORMATION-LIST-LAYOUT`, `R-RTP-PAYLOAD-INFORMATION-LAYOUT`, and `R-COUNT-RTP-PAYLOAD-TYPES` cover nested length, Entry structure, and Payload Type Count.
+
+**Confirmed Schema constraint gap:** TS 24.501 V19.6.2 table 9.11.4.39.1 NOTE 2 states that the RTP Payload Information List **shall contain only one RTP Payload Information entry** in this Release. Current Schema models `rtp_payload_information` as repeated and terminates at Container End. It has no Count Rule or min/max constraint to enforce exactly one Entry. The field note records “only one”, but a note is not a machine-executable constraint. This is a confirmed rule-coverage gap.
+
+Recommend adding a dedicated Count Rule bound to `RtpPayloadInformationList.rtp_payload_information`, with `min_count = 1` and `max_count = 1`, and referencing it from the repeated step in List Layout. Do not change the field to singular and thereby lose the generic repeated-element structure. Keeping repeated + an explicit Count Rule is a better machine-readable representation of the normative constraint.
+
+#### 7. Payload Format and Payload Type Spare semantics
+
+RTP Payload Format:
+- 00000001: H.264/AVC;
+- 00000010: H.265/HEVC;
+- Other values: Spare; the corresponding RTP Payload Information Entry shall be ignored.
+
+Current enum preserves the full 8-bit code space and records Spare semantics. Structural coverage is consistent.
+
+RTP Payload Type is a one-octet wire field. The normative usable values are 0..127; 128..255 are Spare and the UE shall ignore a Spare value.
+
+**Potential conflation of wire and semantic value domains:** Current Schema defines the field as 8-bit but also sets `value_max: 127`. If `value_max` is enforced as a hard constraint during Decode/Parse, values 128..255 will be rejected before the protocol layer can apply the “UE shall ignore a Spare value” behavior. This conflicts with the intended layering of parsing the wire structure, preserving the value, and applying ignore semantics above the base Codec. First verify how Registry/Runtime consumes `value_max`. If it is a hard constraint, retain the full wire range 0..255 and express ignoring 128..255 in a separate protocol semantic rule. Even if it is only an Encode-side legality check, explicitly distinguish the wire range accepted by Decode from the sendable value domain.
+
+#### 8. Applicability of the IE in NAS messages
+
+Protocol Description IE appears in PDU SESSION ESTABLISHMENT ACCEPT and PDU SESSION MODIFICATION COMMAND. Whether the network provides it depends on procedure/network decisions, not on fields inside the IE.
+
+The current message-level rules at both locations are `SEMANTIC_ONLY` and depend on external procedure state supplied by the caller. This matches the project's layering decision: the base Codec needs no Context; it parses the IE wire structure. Message/procedure conformance belongs to a separate protocol semantic layer.
+
+#### 9. Current disposition
+
+- Type 6 IE minimum complete length is 6 octets, corresponding to a 3-octet minimum Value; current Schema is correct.
+- Entry Length, QRI, delete/add/replace semantics, Flag Octet, and HEIPI/PILPI conditional blocks have corresponding rules.
+- Spare values for Transport Protocol, Header Extension Type, and Payload Format are recorded with their ignore scope; the base Codec must not turn “ignore” into structural parse failure.
+- Header Extension ID range 1..255 is conditional on Type being non-Spare; current field metadata does not express that condition. Verify the hard-constraint consumer path.
+- **Confirmed gap:** The current RTP Payload Information List has no machine-executable constraint for “exactly one Entry”. Recommend a Count Rule (1..1).
+- **Risk to verify:** Current RTP Payload Type `value_max: 127` may conflate semantic usable values with the wire range accepted by parsing. Verify Runtime/Registry enforcement semantics.
+- Message-level IE applicability remains SEMANTIC_ONLY; the base Codec does not need external Context.
+- This round updates audit documentation only. No Schema, Registry, Runtime or Rust changes were made, and no Codec was executed. These are static Schema audit findings, not reproduced runtime failures.
+
 ## 7. Completion criteria
 
 This mapping is complete when:
