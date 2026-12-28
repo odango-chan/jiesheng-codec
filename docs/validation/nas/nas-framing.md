@@ -2,7 +2,7 @@
 
 [Grammar, lowering and proof design](../../design/generic-codec/grammar-coverage.md)
 
-PROPOSED · Sources include the [v1.11 inventory](../../../references/formal-verification/nas-inventory/README.md), [Google Docs tables](../../../references/formal-verification/nas-inventory/docs.md) and [669 recomputed rows](../../../references/formal-verification/nas-inventory/framing.md).
+PROPOSED · Sources include the [v1.11 inventory](inventory/README.md), [Google Docs tables](inventory/docs.md) and [669 recomputed rows](inventory/framing.md).
 
 ## 1. Counting formats
 
@@ -23,7 +23,7 @@ TLV-4 | 201 | `[t,u8(n),V(n)]` | match t then LV, consume 2+n | `10 01 00`
 LV-E-6 | 18 | `[u16be(n),V(n)]` | read a,b, n=256a+b, consume 2+n | `00 04 01 00 01 40`
 TLV-E-6 | 108 | `[t,u16be(n),V(n)]` | match t then LV-E, consume 3+n | `7A 00 04 01 00 01 40`
 
-Examples check framing only. T uses a synthetic description. The LV-E and TLV-E examples share a QoS rule. Inner 00 01 measures only 40. Outer 00 04 measures the whole rule. Changing the inner length cannot extend the outer region. Lists, opcodes and trailers belong to the value plan in [sheet 44](../../../references/formal-verification/nas-inventory/44.md).
+Examples check framing only. T uses a synthetic description. The LV-E and TLV-E examples share a QoS rule. Inner 00 01 measures only 40. Outer 00 04 measures the whole rule. Changing the inner length cannot extend the outer region. Lists, opcodes and trailers belong to the value plan in [sheet 44](inventory/44.md).
 
 ## 2. Conversion and composition
 
@@ -54,4 +54,4 @@ Keep transcribed bounds in provenance. Bind the resolved width, domain and bound
 
 ## 4. Reusable obligations
 
-Use [sheet 30](../../../references/formal-verification/nas-inventory/30.md) numbering. [Sheet 15](../../../references/formal-verification/nas-inventory/15.md) differs. T0/T1 cover mapping and static validity. T2 covers bit operations and endianness. T3 preserves cursor and parent invariants under composition. T4 covers presence. T5/T6 check reception and transmission independently using bytes and structured values. T7 derives round trips only on compatible domains. T8 concerns Go refinement and termination, with no transfer to Rust. Recheck protocol, options and composition assumptions per new field.
+Use [sheet 30](inventory/30.md) numbering. [Sheet 15](inventory/15.md) differs. T0/T1 cover mapping and static validity. T2 covers bit operations and endianness. T3 preserves cursor and parent invariants under composition. T4 covers presence. T5/T6 check reception and transmission independently using bytes and structured values. T7 derives round trips only on compatible domains. T8 concerns Go refinement and termination, with no transfer to Rust. Recheck protocol, options and composition assumptions per new field.
