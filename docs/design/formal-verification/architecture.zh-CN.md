@@ -31,7 +31,7 @@ Jiesheng 是由协议描述驱动的通用二进制编解码引擎。它加载�
 
 输入：Protobuf DescriptorSet，以及所选协议 Profile 所需的版本化类型化自定义选项和注册表元数据。
 
-输出：不可变的已验证执行计划，或类型化 Load 错误。
+输出：一个 Profile 对应的不可变 ProfilePlan，或类型化 Load 错误。
 
 Load 必须保留字段身份、类型、存在性、顺序和影响线缆格式的元数据。它解析静态引用和作用域，编译布局、条件、长度/计数规则、分发和 Placement 计划。它拒绝矛盾、歧义、不完整和不受支持的必要构造器，并记录 Profile 和合同版本。不得静默丢弃可能影响线缆语义的未知元数据。
 
@@ -60,7 +60,7 @@ Encode 独立检查发送方向的可接受性。它只写入授权区域，正�
 | Descriptor 前端 | 无语义损失地读取 Protobuf Descriptor 和自定义选项 |
 | 合同规范化器 | 将源元数据转换为协议无关的 CoreSyntax |
 | Load 检查器 | 检查良构性、支持范围、引用、歧义和静态边界 |
-| Plan 编译器 | 生成不可变计划及预计算的 Dispatch/Placement 信息 |
+| Plan 编译器 | 将 CoreSyntax IR 实例化为 ProfilePlan，生成 MessageEntry 及预计算的 Dispatch/Placement 信息 |
 | Wire Primitives | 提供有检查的位/字节访问、偏移、长度和有界 Cursor |
 | Layout 解释器 | 执行 Sequence、固定/变长字段、Choice、重复和嵌套区域 |
 | Rule 引擎 | 处理条件、存在性、计数、长度推导和作用域引用 |
@@ -72,12 +72,12 @@ Encode 独立检查发送方向的可接受性。它只写入授权区域，正�
 
 ## 5. 源描述与执行计划
 
-令 S 表示源 DescriptorSet 和自定义合同元数据。令 D 表示规范化执行计划。编译器必须提供可追溯关系：
+令 S 表示源 DescriptorSet 和自定义合同元数据。令 I 表示 CoreSyntax IR，D 表示最终 ProfilePlan。Load 内部先产生 I，再将其实例化为 D。编译器必须提供可追溯关系：
 
 - 每个影响线缆格式的源字段都映射到稳定字段身份；
 - 每个影响线缆格式的选项都进入 D，否则 Load 必须失败；
 - 保留源顺序、存在性、oneof 成员关系和嵌套所有权；
-- 每个计划节点都携带源位置和来源信息；
+- 每个 IR/Plan 节点都携带源位置和来源信息；
 - 不得静默弱化不受支持的规则。
 
 默认不引入第二套自由文本 DSL。首先判断 Protobuf Descriptor 和类型化自定义选项能否无歧义地表达所需构造器。只有记录了真实语义缺口和替代方案后，才能增加语法。
@@ -163,3 +163,11 @@ NAS Schema 是符合性测试输入，不是通用语言本身。PFCP 必须独�
 参考：[本地 NAS Schema 副本](../../../examples/NAS/README.md)及[来源登记表](../../../examples/README.md)。
 
 英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。
+
+
+
+### 3.1 Load 内部编译阶段与输出粒度
+
+Load 是唯一公共加载操作。内部依次完成：Descriptor 前端保真解析 → SourceContract 校验 → Schema 到 CoreSyntax IR 的无损 Lowering → IR 到 ProfilePlan 的实例化和静态检查。对外只返回 Loaded(ProfilePlan) 或类型化 LoadError。CoreSyntax IR 是内部中间表示，不是独立公共 API。
+
+V1 的 ProfilePlan 覆盖一个完整协议 Profile，包含 DispatchTable、多个 MessageEntry、共享不可变 NodeTable 和来源元数据。消息入口可以引用共享嵌套子计划，不为每个消息重复编译同一结构。每次 Decode/Encode 创建独立 CallState；不得将 Cursor、事实环境、重复索引或资源记账写入共享 Plan。对象定义以 [语义合同 §2.4](semantic-contracts.zh-CN.md) 为准。
