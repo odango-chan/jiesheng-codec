@@ -382,6 +382,8 @@ The BER profile must model component identity independently of observed wire ord
 
 #### E. BER, DER, and CER are separate profiles
 
+Do not accidentally apply DER-only rules to BER. For example, X.690 §11.6 orders SET OF component encodings for DER, and §§11.7–11.8 impose canonical time-string restrictions for GeneralizedTime and UTCTime. Those are not BER acceptance restrictions. BER useful-type encoding is specified in §8.25; newer TIME-family encoding is specified in §8.26. This distinction must be represented in profile-specific Encode/Decode contracts.
+
 BER permits sender alternatives, including definite/indefinite lengths for constructed values and primitive/constructed string forms where allowed. DER and CER add canonical restrictions. They are separate profiles, not a stricter decoder switch.
 
 For this design, BER is the only first profile. DER/CER are out of scope. BER Encode may choose one documented legal representation. BER Decode must accept all legal alternatives in the supported type subset and within configured resource limits. Future DER/CER support requires separate contracts and conformance tests.
