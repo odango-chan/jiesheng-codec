@@ -199,6 +199,39 @@ This inventory demonstrates why “ASN.1-inspired” must describe the abstract 
 
 “Choice-like” is a relationship at the abstract value level. It does not mean that NAS uses ASN.1 CHOICE tagging. A NAS discriminator may be a wire octet, a sibling field, an ancestor field, or an embedded IEI. Those are different wire plans for the same broad selected-alternative semantics.
 
+### 4.1.3.1 Mapping the NAS inventory into the two-plane model
+
+The previous table identifies broad source families. This overlay makes the separation explicit. It is a category-level mapping agenda, not a completed 833-rule or 669-row field ledger.
+
+| NAS source evidence | Candidate TypeExpr | Component / Constraint | WirePlan | Evidence status / caveat |
+|---|---|---|---|---|
+| Protobuf scalar field used as a numeric code/value | Integer or Enumerated | Stable FieldId; carrier and directional value domains; enum code map | PrimitiveEncoding with explicit width, signedness, byte/bit order and position binding | Protobuf storage type is not enough to choose Integer vs Enumerated or infer wire width |
+| Protobuf field representing a bit vector/flags | BitString only when bit identity/length are abstractly significant; otherwise Integer/Enumerated may be correct | FieldId; SIZE in bits where applicable; reserved-bit policy kept separate | PrimitiveEncoding plus explicit bit-coordinate/ownership binding | Requires protocol-clause review; wire width alone does not prove BitString |
+| Protobuf bytes field | OctetString | FieldId; SIZE in octets; retention/interpretation policy | Primitive octet operation, Region, OpaqueBytes, or Delegate according to semantics | Bytes storage alone does not establish opacity or delegation |
+| Protobuf message field | Sequence, Choice, SequenceOf, or TypeRef according to its declared abstract structure | Child Components, identities, constraints and lexical scope | SequenceLayout / ChoiceLayout / SequenceOfLayout / bounded child Region | Do not assume every message is a Sequence; inspect oneof, repeated fields and reusable definitions |
+| Protobuf repeated field | SequenceOf when the protocol value is an ordered collection | Repeated Component identity; independent Encode/Decode cardinality; duplicate/order contract | SequenceOfLayout with explicit termination, progress and resource limit | Protobuf repetition alone does not establish wire termination or protocol cardinality |
+| Protobuf oneof + NAS discriminator metadata | Choice | Alternative identity, branch constraints and selector mapping | ChoiceLayout with AtCursor / AvailableFact / Positioned selector source | The selector can be outside the oneof payload; preserve source-specific ownership and boundary |
+| IE presence/category metadata | Existing value TypeExpr unchanged | Component.PresenceSpec: Required / Optional / Conditional; Defaulted only if source semantics support it | Parent layout include/skip decision; no independent byte-consuming Presence node | M/O/C mapping is semantic; Encode and Decode rules remain separate |
+| CONDITIONAL rules | Existing field TypeExpr unchanged | Typed Condition, direction, fact identity/scope, and source classification | Conditional child inclusion only when facts determine framing; otherwise semantic metadata remains outside base WirePlan | SEMANTIC_ONLY external applicability is not a wire predicate |
+| IE format / IEI / alternate IEI | No new abstract type | IE identity, selector domain, alias relation and profile scope | Identifier extraction, length framing and ProfilePlan.DispatchTable / ChoiceLayout as appropriate | NAS T/V/TV/LV/TLV formats are not BER TLV |
+| LENGTH_WIDTH / LENGTH_DERIVATION / COUNT | Child TypeExpr unchanged | Typed determinant reference, unit, value range, cardinality implication only when justified | Region boundary / SequenceOfLayout termination | Length, Count and SIZE/Cardinality are distinct; no implicit conversion |
+| PLACEMENT / shared octet / trailer | Existing Component types | Segment-to-FieldId bindings, active-path conditions, shared-bit ownership | Placement with anchor, coordinate frame, regions and masks | Requires per-rule anchor/overlap/gap review |
+| DELEGATED_STRUCTURE | Declared delegated TypeExpr if known; otherwise bounded OctetString value | Interface identity, supported directions, retention and provenance | OpaqueBytes only if no inner codec runs; Delegate if another codec is invoked | DELEGATED readiness does not prove inner payload semantics |
+| Unknown optional IE | Profile-defined unknown value representation; possibly retained OctetString | Unknown identifier identity, order, duplicate and retention policy | Bounded unknown-IE capture under the enclosing IE framing | Accept/preserve behavior must be justified per Profile; do not infer from ASN.1 extension terminology |
+
+#### Classification rules for the field-level ledger
+
+1. Determine the abstract value from the normative protocol definition first. Use Protobuf type only as a storage/descriptor clue.
+2. Record Component identity, Presence, constraints, and provenance independently from the TypeExpr.
+3. Record every wire fact separately: selector/identifier, width, unit, byte/bit order, boundary origin, inclusion, placement, and tail policy.
+4. Distinguish a numeric code from a bit vector. A small width does not make a numeric field a BitString.
+5. Distinguish a bounded OctetString from OpaqueBytes. Opacity is a policy about interpretation and retention.
+6. Distinguish repeated-value order/cardinality from wire termination. A list may be bounded by a parent Length without a Count field.
+7. Distinguish message dispatch from in-message Choice. Only normalize them when their complete observations and errors are equivalent.
+8. Attach one of Verified / Defective / Unresolved to source correctness and one of Direct / Normalize / Delegate / Generic gap / Unsupported to handling. These dimensions remain independent.
+
+The next field-level ledger must retain the source path and normative clause for every row. Rows without a clause or exact source path remain Unresolved; they must not be promoted to Verified merely because the descriptor parses.
+
 ### 4.1.4 What the NAS source contract already provides
 
 The pinned `nascodec.v1` options contract explicitly declares:
