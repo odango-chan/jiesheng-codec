@@ -52,7 +52,7 @@ Encode and Decode presence are specified independently and may differ where prot
 
 ## 4. Lengths, counts, and boundaries
 
-Every length/count rule defines unit, width/range, origin, prefix/header/trailer inclusion, enclosing boundary, overflow behavior, zero/max behavior, and whether terminal omission is allowed. A wire Count is a framing/termination fact; it is not a general minimum/maximum cardinality declaration.
+Every length/count rule defines unit, width/range, origin, prefix/header/trailer inclusion, enclosing boundary, overflow behavior, zero/max behavior, and whether terminal omission is allowed. A wire Count is a framing/termination fact. Where the source contract proves that it equals the repeated element count, its bounds may imply a corresponding cardinality bound. This implication must be explicit and direction-correct. A Count rule is not a substitute for independent cardinality metadata when no wire Count exists.
 
 A repeated field's source contract must be able to declare independent Encode and Decode element-cardinality bounds, each with a minimum and optional maximum. These bounds attach to the repeated field/list identity. They must not require inventing a wire Count field and must not overload a Count rule whose purpose is to read an explicit Count from the wire. If no direction-specific bound is declared, the semantic default is no additional protocol cardinality restriction; finite execution/resource limits still apply.
 
