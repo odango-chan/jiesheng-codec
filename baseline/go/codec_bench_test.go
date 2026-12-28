@@ -7,6 +7,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protodesc"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/descriptorpb"
 	"google.golang.org/protobuf/types/dynamicpb"
 )
@@ -70,7 +71,7 @@ func rotateLeft(v uint64, n uint) uint64 {
 	return (v << n) | (v >> (64 - n))
 }
 
-func descriptorBytes(b *testing.B) []byte {
+func descriptorBytes(b testing.TB) []byte {
 	b.Helper()
 	path := os.Getenv("JIESHENG_DESCRIPTOR")
 	if path == "" {
@@ -83,7 +84,7 @@ func descriptorBytes(b *testing.B) []byte {
 	return data
 }
 
-func loadFiles(data []byte) (*protoregistryFiles, error) {
+func loadFiles(data []byte) (*protoregistry.Files, error) {
 	var set descriptorpb.FileDescriptorSet
 	if err := proto.Unmarshal(data, &set); err != nil {
 		return nil, err
@@ -92,22 +93,16 @@ func loadFiles(data []byte) (*protoregistryFiles, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &protoregistryFiles{files: files}, nil
+	return files, nil
 }
 
-type protoregistryFiles struct {
-	files interface {
-		FindDescriptorByName(protoreflect.FullName) (protoreflect.Descriptor, error)
-	}
-}
-
-func sampleDescriptor(b *testing.B, data []byte) protoreflect.MessageDescriptor {
+func sampleDescriptor(b testing.TB, data []byte) protoreflect.MessageDescriptor {
 	b.Helper()
 	files, err := loadFiles(data)
 	if err != nil {
 		b.Fatal(err)
 	}
-	desc, err := files.files.FindDescriptorByName("jiesheng.poc.Sample")
+	desc, err := files.FindDescriptorByName("jiesheng.poc.Sample")
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -130,7 +125,8 @@ func BenchmarkDescriptorLoad(b *testing.B) {
 		if err != nil {
 			b.Fatal(err)
 		}
-		checksum ^= uint64(files.files != nil)
+		if files == nil { b.Fatal("descriptor pool is nil") }
+		checksum ^= uint64(i + 1)
 	}
 	bitSink = checksum
 }
