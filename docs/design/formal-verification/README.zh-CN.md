@@ -11,7 +11,7 @@
 
 ## 设计文档
 
-英文规范文件已集中到本目录，中文版将逐份完整翻译，并使用同名 `.zh-CN.md` 后缀文件。翻译完成前，不创建摘要版或不完整的替代文件。
+英文规范设计文件已集中到本目录，中文版将逐份完整翻译，并使用同名 `.zh-CN.md` 后缀文件。Agent 指令文件仅使用英文，不创建双语副本。翻译完成前，不创建摘要版或不完整的替代文件。
 
 - [总体架构](architecture.md)
 - [Schema 合同与规范化执行计划](schema-contract.md)
@@ -21,7 +21,7 @@
 - [Rust Runtime 设计](rust-runtime.md)
 - [Wire、Primitive 与 Sequence 设计](wire-primitives-design.md)
 - [通用设计审查](reviews/generic-design-review-2026-12-28.md)
-- [设计 Agent 指南](Agent.md)
+- [形式化设计 Agent 指南（仅英文）](AGENTS.md)
 
 ## 证据工作区
 
