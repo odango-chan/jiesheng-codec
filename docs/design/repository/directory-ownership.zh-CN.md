@@ -146,7 +146,8 @@
 ## 5. 依赖边界
 
 允许的数据/构建流（不是源码导入关系）：
-- 固定版本 .proto Schema 源文件 → 固定版本 Descriptor 生成工具链 → DescriptorSet 输入 → Load/Descriptor 处理 → ProfilePlan/生产 Codec。
+- 固定版本 .proto Schema 源文件 → 单独固定版本的外部 Descriptor 生成工具链 → 调用方提供的序列化 DescriptorSet 字节 → Python Load Facade → Rust Core 内存 Load/Descriptor 处理 → ProfilePlan/生产 Codec。
+- 本地/CI 生成产物是写入被忽略的 `target/schema/<snapshot-id>/` 的临时文件；默认不作为生产源码依赖或已提交运行时资源。
 
 允许的源码依赖方向：
 - Python 公共包 → 私有绑定 → Rust Core。
