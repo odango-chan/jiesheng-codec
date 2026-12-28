@@ -800,7 +800,7 @@ T0-Sound 和 T0-Complete 即 §2.5 的定理。T0-Reject 证明未知必需选�
 
 ### T6 — Encode
 
-证明 Encode 健全性、在 ValueAdmissible 上的完备性、字段/Bit 所有权、派生长度/计数一致性和必须拒绝行为。
+证明 Encode 健全性、在 WireValueAdmissible 上的完备性、字段/Bit 所有权、派生长度/计数一致性和线缆级必须拒绝行为。
 
 依赖：T0–T4、独立 EncSpec 和 RejectSpec。
 
@@ -1032,7 +1032,7 @@ PlanDec(P,D,C,B,X,K,R) ∧ BudgetSufficientDec(P,D,C,Q,B)
 
 **Semantic-only 元数据保留：** S 中每条 SEMANTIC_ONLY 规则及 Binding 都必须在 D 中保留相同的稳定规则/字段身份、类型化表达式、Scope、Presence Relation 和规范引用。保留不代表执行该条件，也不代表已经完成协议符合性校验。
 
-**拒绝等价：** 对每种源级和操作级非法类别，源关系与 Plan 关系必须在强制拒绝类别、阶段以及合同可观察的位置/消耗行为上保持一致。若协议未规定精确错误标签，Profile 可以定义抽象错误类别，但映射必须稳定并有文档记录。
+**拒绝等价：** 对每种线缆级源/操作非法类别，源关系与 Plan 关系必须在强制拒绝类别、阶段以及合同可观察的位置/消耗行为上保持一致。更高层 SEMANTIC_ONLY 适用性失败不属于该拒绝等价关系。若协议未规定精确错误标签，Profile 可以定义抽象错误类别，但映射必须稳定并有文档记录。
 
 **资源等价：** Plan 可以使用保守实现预算，但不得削弱协议/Profile 的硬限制。若源层无法定义精确资源等价，T0 必须明确改为精化不等式：
 
