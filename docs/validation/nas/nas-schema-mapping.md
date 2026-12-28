@@ -1137,7 +1137,7 @@ This block is fixed at 2 octets:
 
 Current Schema fixed length and field order are correct. Type 00000001 means RTP Header Extension for PDU Set Marking; other values are Spare and the corresponding Entry is ignored.
 
-**Conditional value-domain risk:** The specification states the ID range 1..255 only when the Header Extension Type is not Spare. Current Schema directly sets `value_min: 1` and `value_max: 255` on the ID field, without expressing the Type condition. If the generic Schema/Codec treats this range as an unconditional executable value constraint, a message with a Spare Type and ID 0 may be rejected even though the specification says to ignore the Entry. The ID's valid value domain should be expressed as conditional on a non-Spare Type. The base Parser should still read and preserve the raw one-octet value.
+**Conditional value-domain risk:** The specification applies the ID range 1..255 only when the Header Extension Type is non-Spare. Current Schema sets `value_min: 1` and `value_max: 255` unconditionally on the ID field. If Decode enforces this range unconditionally, a wire value with a Spare Type and ID 0 may be rejected, although the specification says to ignore the corresponding Protocol Description Entry. The base Codec should first read and preserve both raw octets. The conditional value domain and the action of ignoring the Entry belong to upper-layer protocol semantics.
 
 #### 6. RTP Payload Information List
 
@@ -1155,7 +1155,11 @@ Current `R-LENGTH-RTP-PAYLOAD-INFORMATION-LIST`, `R-RTP-PAYLOAD-INFORMATION-LIST
 
 **Confirmed Schema constraint gap:** TS 24.501 V19.6.2 table 9.11.4.39.1 NOTE 2 states that the RTP Payload Information List **shall contain only one RTP Payload Information entry** in this Release. Current Schema models `rtp_payload_information` as repeated and terminates at Container End. It has no Count Rule or min/max constraint to enforce exactly one Entry. The field note records “only one”, but a note is not a machine-executable constraint. This is a confirmed rule-coverage gap.
 
-Recommend adding a dedicated Count Rule bound to `RtpPayloadInformationList.rtp_payload_information`, with `min_count = 1` and `max_count = 1`, and referencing it from the repeated step in List Layout. Do not change the field to singular and thereby lose the generic repeated-element structure. Keeping repeated + an explicit Count Rule is a better machine-readable representation of the normative constraint.
+**Correction to the previous recommendation: the existing `NasCountRule` cannot directly express this constraint.** Its `count_field` is required. The rule binds an explicitly encoded wire Count field to the repeated list it counts. The Protocol Description List has no separate Count field; its boundary is determined by the two-octet Length. Do not invent a Count field, and do not misuse `R-COUNT-RTP-PAYLOAD-TYPES` for the number of List Entries.
+
+Likewise, `NasLayoutStep.count_rule_id` means count-driven repetition, not a general collection-cardinality constraint. Field-level `repetition` offers only NOT_REPEATED / REPEATED_OPTIONAL / REPEATED_REQUIRED and cannot express exactly one.
+
+The correct conclusion is: **the Schema rule vocabulary has a capability gap**. The generic Schema contract needs a repeated-element cardinality constraint independent of a wire Count (for example, `min_elements` / `max_elements` bound to the list field, or a separate Cardinality Rule). The generic Repeat constructor must define this constraint for both Encode and Decode. The NAS instance can then declare exactly one element. The representation should first be reviewed in the generic design; do not add a NAS-only rule as a local workaround. Retaining the Protobuf repeated field is reasonable.
 
 #### 7. Payload Format and Payload Type Spare semantics
 
@@ -1168,7 +1172,7 @@ Current enum preserves the full 8-bit code space and records Spare semantics. St
 
 RTP Payload Type is a one-octet wire field. The normative usable values are 0..127; 128..255 are Spare and the UE shall ignore a Spare value.
 
-**Potential conflation of wire and semantic value domains:** Current Schema defines the field as 8-bit but also sets `value_max: 127`. If `value_max` is enforced as a hard constraint during Decode/Parse, values 128..255 will be rejected before the protocol layer can apply the “UE shall ignore a Spare value” behavior. This conflicts with the intended layering of parsing the wire structure, preserving the value, and applying ignore semantics above the base Codec. First verify how Registry/Runtime consumes `value_max`. If it is a hard constraint, retain the full wire range 0..255 and express ignoring 128..255 in a separate protocol semantic rule. Even if it is only an Encode-side legality check, explicitly distinguish the wire range accepted by Decode from the sendable value domain.
+**Direction semantics are not yet specified clearly:** Current Schema defines the field as 8-bit and also sets `value_max: 127`. NAS says 128..255 are Spare and the UE shall ignore the value; it does not require the base structural decoder to reject the whole message. The NAS options comment defines `value_min/value_max` as the field's valid value domain, but provides no Encode/Decode direction marker or conditional expression. The generic design distinguishes `ValueAdmissible` from `WireAdmissible` and includes range constraints in PrimitiveSpec, but it does not yet state how one range declaration is consumed direction by direction. We therefore cannot claim that Runtime rejects the value, nor claim that the range affects Encode only. The direction contract must be explicit: Encode's sendable domain is 0..127; Decode's wire carrier domain is 0..255, preserving 128..255 in the decoded value so the protocol semantic layer can ignore the Spare value as required.
 
 #### 8. Applicability of the IE in NAS messages
 
@@ -1182,10 +1186,23 @@ The current message-level rules at both locations are `SEMANTIC_ONLY` and depend
 - Entry Length, QRI, delete/add/replace semantics, Flag Octet, and HEIPI/PILPI conditional blocks have corresponding rules.
 - Spare values for Transport Protocol, Header Extension Type, and Payload Format are recorded with their ignore scope; the base Codec must not turn “ignore” into structural parse failure.
 - Header Extension ID range 1..255 is conditional on Type being non-Spare; current field metadata does not express that condition. Verify the hard-constraint consumer path.
-- **Confirmed gap:** The current RTP Payload Information List has no machine-executable constraint for “exactly one Entry”. Recommend a Count Rule (1..1).
-- **Risk to verify:** Current RTP Payload Type `value_max: 127` may conflate semantic usable values with the wire range accepted by parsing. Verify Runtime/Registry enforcement semantics.
+- **Confirmed gap:** The current Schema vocabulary cannot machine-express the RTP Payload Information List cardinality of “exactly one Entry”. The existing Count Rule cannot be reused because the List has no wire Count field.
+- **Generic contract gap:** Encode/Decode direction semantics for `value_min/value_max` are not defined. RTP Payload Type should allow Decode to preserve the full 8-bit wire value while limiting Encode's sendable domain to 0..127.
 - Message-level IE applicability remains SEMANTIC_ONLY; the base Codec does not need external Context.
 - This round updates audit documentation only. No Schema, Registry, Runtime or Rust changes were made, and no Codec was executed. These are static Schema audit findings, not reproduced runtime failures.
+
+
+#### 10. Generic metadata contract review and evidence boundary
+
+This round inspected the pinned local `examples/NAS/nascodec/v1/nas_options.proto`, the NAS Registry, generic `semantic-contracts.md`, `rust-runtime.md`, and the repository phase gate.
+
+- The repository has no production Rust Runtime. The Runtime validation directory explicitly remains blocked by the project phase gate. There is therefore no production `value_min/value_max` execution path to inspect. The risks above must not be described as reproduced runtime defects.
+- The comments for `NasFieldMetadata.value_min/value_max` define a field's valid value domain, but provide no Encode/Decode direction marker or conditional expression.
+- `NasCountRule.count_field` is required, and `count_rule_id` is attached to an explicit Count field. It cannot express a list-cardinality bound when no wire Count exists.
+- `NasLayoutStep.count_rule_id` also drives repeated-element consumption from an explicit Count. `NasIeRepetition` cannot express exact cardinality.
+- Generic PrimitiveSpec already lists range/enum constraints, and the generic correctness model distinguishes Encode's ValueAdmissible from Decode's WireAdmissible. However, directional range consumption, Spare-value preservation, and upper-layer ignore behavior still need explicit generic contracts.
+
+The conclusion is therefore refined from “Runtime may reject” to “**the Schema metadata vocabulary and directional semantics contract are not yet closed**.” The next step is to complete generic Repeat cardinality and Primitive value-domain direction semantics before returning to the NAS Schema instance. No Schema options, Registry, Runtime, or Rust code were changed.
 
 ## 7. Completion criteria
 
