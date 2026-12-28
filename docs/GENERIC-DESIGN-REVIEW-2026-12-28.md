@@ -269,3 +269,34 @@ The generic design may be called engineering-ready for the declared scope only w
 A fixed-width POC passing does not close the generic design. A new NAS message using already-closed constructors should require Schema conformance and vectors, not engine redesign or a per-message theorem.
 
 **Current decision: CHANGES REQUIRED. Architecture direction ACCEPTED AS A WORKING BASELINE; CoreSyntax and complete generic semantics NOT FROZEN.**
+
+
+## 8. Follow-up disposition after semantic-contract amendment
+
+The following recommendations have now been incorporated into formal-verification/SEMANTIC-CONTRACTS.md. They are **specified in the proposal, not independently accepted or runtime-verified**:
+
+| Finding | Follow-up | Remaining evidence |
+|---|---|---|
+| GDR-001 / GDR-012 | Primitive no longer owns an address; parent supplies Sequence cursor or Placement region | Worked mixed Sequence/Placement plan and API review |
+| GDR-002 | BoundedRegion now distinguishes prefixEnd, childStart/End, childConsumedEnd and containerEnd; parent returns containerEnd under declared policies | Worked fixtures for each TailPolicy and Encode prefix derivation |
+| GDR-003 | SelectorSource now has AtCursor, AvailableFact, and Positioned modes | Concrete selector/branch example, selector ownership and cursor tests |
+| GDR-004 | Receive-side dependencies must identify a fact source and exact pre-read/deferred effects | Actual NAS condition examples mapped to source fields/context |
+| GDR-005 | Repeat now declares minimum element consumption, terminator ownership, and tail policy | Worked fixed-count, region-exhaustion, short-remainder, and terminator examples |
+| GDR-007 | WriteMap now has one physical PrimaryWriterId; logical aliases observe/derive rather than writing the same bit | Shared discriminator/alias example and Encode ownership tests |
+| GDR-008 | Limits, cumulative Usage, peak HighWater, and input/output extents are separated | Per-stage charge table and concrete budget examples |
+| GDR-009 | Version 1 Plan is a finite acyclic DAG; arbitrary cycles are rejected | Load validation rule and decision on recursive descriptor schemas |
+| GDR-010 | SourceContract now requires raw unknown-option bytes and provenance | Parser/library spike proving unknown extension retention |
+| GDR-011 | Output extent is distinguished from framing remainder; base-wire preservation is excluded unless API accepts a compatible base image | Final public Encode API and root coverage test |
+
+The document-level Lean-gate contradiction is also corrected. This does not close the semantic findings by itself: each still requires the evidence in the final column, and GDR-006 Placement remains an open blocker.
+
+## 9. Current engineering decision
+
+- **Architecture direction:** accepted as a working baseline.
+- **Wire coordinate convention:** independently checked against NAS Go wire.go comments and conversion formula.
+- **Wire/Primitive/Sequence slice:** logically close to implementation-ready, pending a concrete parent-addressing API reconciliation, Sequence worked examples, and exact-head CI for the POC.
+- **BoundedRegion:** specification amended, not yet worked through against actual NAS length-prefix layouts.
+- **Choice/Presence/Repeat:** semantics tightened, but not yet validated against real NAS descriptors and conditions.
+- **Placement and Load:** remain the main generic design blockers because they depend on real Schema option inventory, branch activation, unknown-option retention, and complete ownership/boundary policies.
+
+Do not report the generic design as complete or the Rust POC as CI-passing until these gates are met.
