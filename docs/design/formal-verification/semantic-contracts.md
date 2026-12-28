@@ -234,7 +234,7 @@ The plan contains no unresolved source references, untyped offsets, duplicate id
 PlanWF(P,D) is the corresponding normalized invariant and must make every execution judgment well-defined.
 
 
-### 2.1.1 Three distinct objects: Grammar, IR, and Plan
+### 2.4.1 Three distinct objects: Grammar, IR, and Plan
 
 To avoid conflating a language definition, a syntax tree, and an executable plan, use these three distinct objects. They are artifacts of different stages, not three public APIs:
 
