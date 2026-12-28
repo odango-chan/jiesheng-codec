@@ -366,3 +366,52 @@ This design is ready for independent review when:
 - an independent reviewer accepts the full dependency chain.
 
 **No proof-completion claim is made by this document.** It is a design proposal that must be reviewed before its definitions are translated into Lean source.
+
+
+## 13. Second-pass review amendments — 2026-12-28
+
+The author-side technical cross-check is recorded in [REVIEW-2026-12-28.md](REVIEW-2026-12-28.md). It is not an independent third-party review. The current proposal remains **CHANGES REQUIRED** and is not frozen.
+
+The amendments below are mandatory constraints for the next revision:
+
+### 13.1 Normative semantics and generic theorem scope
+
+The normative protocol clauses are the semantic authority. The DescriptorSet is a machine-readable representation of those rules; Load translates it into a normalized Plan. Neither Go nor Rust behavior may define protocol validity.
+
+The central correctness theorems must quantify over all finite, well-formed source contracts/plans whose constructs are within the frozen supported profile. A new message using existing constructors must not require a new hand-authored Lean theorem. Its Schema is checked by the generic Load/profile theorem's preconditions and generated conformance checks. A genuinely new semantic construct requires a new constructor semantics and proof. Protocol-standard interpretation remains evidence-backed, but it is not a bespoke engine proof per message.
+
+### 13.2 Bounded wire domain and coordinates
+
+The canonical wire domain is a sequence of bounded octets (for example `Fin 256`), not `List Nat`. Existing `List Nat` results remain arithmetic/model evidence until a range-preserving bridge is proved for both Encode and Decode.
+
+The formal coordinate model must define:
+- a canonical absolute bit coordinate;
+- explicit octet-relative, segment-relative and placement-local coordinate frames;
+- conversion functions and inverse/bounds theorems;
+- bit order within an octet independently from byte order across octets.
+
+A bare `Nat` must not silently represent coordinates in different frames.
+
+### 13.3 Load and protocol adapter direction
+
+The neutral generic core must not import CIoT/NAS/PFCP-specific modules. Protocol-specific extraction, DescriptorSet fixtures and instance conformance modules depend on the neutral core, never the reverse.
+
+A hand-authored descriptor snapshot proves only properties of the snapshot. T0 requires a source-artifact-to-formal-SourceContract-to-actual-Load-output relation and a generic preservation theorem. The selected CIoT vertical slice is a validation witness, not the theorem's quantifier.
+
+### 13.4 CoreSyntax constructor closure
+
+Before freezing the constructor set, define each constructor's Encode, Decode, reject, cursor/region, resource and composition semantics. Resolve whether bitfield placement and absolute placement are one constructor with typed coordinate frames or distinct operations; likewise distinguish opaque preservation from delegated decoding by their observable contracts. The grammar must be the smallest closed language required by the Schema contract, not a transcription of current implementation branches.
+
+### 13.5 Rust refinement method
+
+T8 is not implementation-ready until the proof method and trusted computing base are specified. The design must name the supported Rust subset/edition/toolchain, unsafe policy, overflow/panic semantics, slice/index/aliasing/allocation model, contract mapping to the Lean execution relation, verifier assumptions and exact-source binding. Tests and bounded checks are supporting evidence, not a general source-refinement theorem.
+
+### 13.6 Context uniqueness
+
+The current association-list context representation can contain duplicate fact IDs while lookup returns the first. The final model must use a finite map or prove unique keys at construction, and must separate protocol, lexical, Load-time and caller-supplied fact namespaces.
+
+### 13.7 Theorem inventory and audit coverage
+
+At NAS consolidated commit `e87ce8adf53550152b2f3858e69aecd599a373fd`, 88 Lean modules contain 375 theorem declarations. The current workflow explicitly axiom-audits 357; 18 declarations are not individually included. See [LEAN-THEOREM-INVENTORY.md](LEAN-THEOREM-INVENTORY.md). This is an audit-coverage gap, not evidence of false results. The next CI improvement should generate the full theorem list and audit all declarations automatically.
+
+**Freeze gate:** do not translate the complete CoreSyntax into Lean or claim T0–T8 closure until the above amendments are incorporated, all theorem signatures and assumptions are inventoried, and an independent reviewer accepts the revised design.
