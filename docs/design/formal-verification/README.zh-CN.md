@@ -20,7 +20,7 @@
 | 主题 | 唯一权威文档 | 状态 | 中文版本 | 依赖 |
 |---|---|---|---|---|
 | 目标、生命周期、架构、阶段门禁 | [architecture.md](architecture.md) | SPECIFIED / 等待整体评审 | [architecture.zh-CN.md](architecture.zh-CN.md) | Schema、语义 |
-| 从协议需求经 Schema/CoreSyntax 到 Plan 实例化的整体推导 | [derivation-and-instantiation.md](derivation-and-instantiation.md) | PROPOSED / 尚未整体评审 | [derivation-and-instantiation.zh-CN.md](derivation-and-instantiation.zh-CN.md) | 架构、Schema、语法、NAS 映射、语义 |\n| Schema Language 版本、DescriptorSet、选项、Registry、来源和 Load 输入 | [schema-contract.md](schema-contract.md) | PROPOSED / 需结合本地示例统一 | [schema-contract.zh-CN.md](schema-contract.zh-CN.md) | 架构、整体推导 |
+| 协议需求提取、整体推导、分类和双向追踪 | [derivation-and-instantiation.md](derivation-and-instantiation.md) | PROPOSED / 首轮重大修订已完成，待整体评审 | [derivation-and-instantiation.zh-CN.md](derivation-and-instantiation.zh-CN.md) | 架构、Schema、语法、NAS 映射、语义 || Schema Language 版本、DescriptorSet、选项、Registry、来源和 Load 输入 | [schema-contract.md](schema-contract.md) | PROPOSED / 需结合本地示例统一 | [schema-contract.zh-CN.md](schema-contract.zh-CN.md) | 架构、整体推导 |
 | CoreSyntax Grammar/IR、Plan、类型域、构造行为、组合、拒绝、资源、EncSpec/DecSpec | [semantic-contracts.md](semantic-contracts.md) | PROPOSED / 待评审 | [semantic-contracts.zh-CN.md](semantic-contracts.zh-CN.md) | Schema 合同 |
 | 源清单、转换映射、覆盖统计 | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / 缺口未关闭 | [grammar-coverage.zh-CN.md](grammar-coverage.zh-CN.md) | 语义、NAS 映射 |
 | NAS 映射与就绪状态 | [nas-schema-mapping.md](nas-schema-mapping.md) | SPECIFIED / 缺口未关闭 | [nas-schema-mapping.zh-CN.md](nas-schema-mapping.zh-CN.md) | Schema、语法 |
@@ -36,9 +36,9 @@
 ## 文档职责边界
 
 - 架构文档负责目标、生命周期、组件边界和阶段门禁。
-- 整体推导文档负责从协议需求到 Schema、CoreSyntax 和具体 Plan 的端到端推理路径，不重新定义各层详细合同。\n- Schema 合同负责源 Descriptor、选项、来源及 Load 输入边界。
+- 整体推导文档负责协议需求提取、端到端推理路径、分类台账和双向追踪，不重新定义各层详细合同。- Schema 合同负责源 Descriptor、选项、来源及 Load 输入边界。
 - 语义合同是 CoreSyntax Grammar/IR、ProfilePlan、类型域、构造执行、组合、拒绝、资源及独立编解码关系的唯一规范性定义。
-- 语法覆盖只负责统计和映射，不重新定义语义。\n- NAS 映射只记录固定 NAS Schema 的逐项事实和处置，不负责跨层推导流程。
+- 语法覆盖只负责统计和映射，不重新定义语义。- NAS 映射只记录固定 NAS Schema 的逐项事实和处置，不负责跨层推导流程。
 - NAS 映射和外框只记录协议实例事实。
 - 形式化验证根据语义合同提出证明义务，不复制出另一套定义。
 - Rust Runtime 只负责将合同映射到 Rust API 和精化义务。
