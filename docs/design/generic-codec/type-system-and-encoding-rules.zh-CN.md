@@ -120,6 +120,46 @@ ASN.1 不等于 BER。BER 不是 TLV 的通用同义词。Protobuf Descriptor �
 
 每一行最终必须标记为 SUPPORTED、SUPPORTED_WITH_RESTRICTIONS、DEFERRED 或 UNSUPPORTED。不支持的输入必须带 Provenance 由 Load 失败；或者在安全时按明确合同保留为不透明元数据。影响线上语义的信息绝不能静默丢弃。
 
+### 4.5 ASN.1 内建类型完整清单（X.680:2021）
+
+此前按类型族列出的范围并不完整。以下清单依据 ITU-T X.680 (02/2021) 第 17.2 条的 BuiltinType 分支。它是源语言盘点，不是支持承诺。每一项都必须先具备抽象值合同、BER 映射、源元数据路径和测试，才能确定支持状态。
+
+| X.680 内建记法 | 规范语义族 | 必须保留的区别 | 结绳初步处置 |
+|---|---|---|---|
+| BIT STRING | BitString | bit 长度、末尾未使用 bit、声明的命名 bit | 需要定义模型；需要 BER 映射 |
+| BOOLEAN | Boolean | 抽象真值；BER Contents 有效性 | 需要定义模型；需要 BER 映射 |
+| CHARACTER STRING | CharacterString(kind, repertoire) | 受限/非受限字符集、字符编码、SIZE 约束 | 子类型尚未评估 |
+| CHOICE | Choice | 分支身份、根/扩展分支、选中值 | 需要定义模型 |
+| DATE | Date(kind) | 日历表示和子类型身份 | 暂缓，等待值模型 |
+| DATE-TIME | DateTime(kind) | 日期/时间组成、时区/精度语义 | 暂缓，等待值模型 |
+| DURATION | Duration(kind) | 组成部分/范围语义和词法形式 | 暂缓，等待值模型 |
+| EMBEDDED PDV | EmbeddedPdv | 标识信息、数据值描述符、Octet 负载 | 暂缓；需要 X.680/X.690 映射 |
+| ENUMERATED | Enumerated | 符号身份和分配整数；可扩展性 | 需要定义模型 |
+| EXTERNAL | External | direct-reference、indirect-reference、数据值描述符、编码选择 | 暂缓；需要结构化模型 |
+| INSTANCE OF | InstanceOf(object class/set) | 信息对象类和控制对象集 | 暂缓；需要分析 X.681 附录 C |
+| INTEGER | Integer | 任意精度有符号整数和子类型约束 | 需要定义模型 |
+| OID-IRI / RELATIVE-OID-IRI（IRType / RelativeIRType） | InternationalizedResourceIdentifier / RelativeIRI | Unicode/IRI arc 语义；不能与 OID arc 混同 | 暂缓，等待值模型 |
+| NULL | Null | 唯一抽象值 | 需要定义模型 |
+| OBJECT CLASS FIELD TYPE | ObjectClassFieldType | 字段控制类型和对象集解析 | 暂缓；需要分析 X.681 第 14.1 条 |
+| OBJECT IDENTIFIER | ObjectIdentifier | arc 序列、根 arc 约束 | 需要定义模型 |
+| OCTET STRING | OctetString | byte 长度和内容 | 需要定义模型 |
+| REAL | Real | ASN.1 实数域、特殊值、十进制/二进制形式 | 暂缓，等待数值模型 |
+| RELATIVE-OID | RelativeObjectIdentifier | 相对 arc 序列 | 暂缓，等待值模型 |
+| SEQUENCE | Sequence | 组件身份/顺序、扩展区域、组件属性 | 需要定义模型 |
+| SEQUENCE OF | SequenceOf | 有序集合及元素类型 | 需要定义模型 |
+| SET | Set | 组件身份、抽象组件无序性、BER 组件排序规则 | 需要定义模型 |
+| SET OF | SetOf | 无序集合语义；BER 编码顺序与 DER 规范顺序不同 | 需要定义模型 |
+| PREFIXED TYPE（带 Tag 的类型记法） | TaggedType | Tag Class/编号、Explicit/Implicit 模式、Tagging 环境/默认值 | 需要定义模型；需要精确转换 |
+| TIME | Time(kind) | 允许的词法形式、时区和精度 | 暂缓，等待值模型 |
+| TIME-OF-DAY | TimeOfDay | 时间组成、时区/精度语义 | 暂缓，等待值模型 |
+
+在逐条款评审时，必须对照固定版本的 X.680 核对精确拼写和语法产生式。特别注意：X.680 语法使用 PrefixedType 表示带 Tag 的前缀类型；TaggedType 是结绳的规范包装名称，不代表 ASN.1 BuiltinType 产生式本身叫作 TaggedType。
+
+还必须盘点虽非内建类型、但语义重要的语法特性：引用类型和值、受约束类型、COMPONENTS OF、扩展新增项分组、信息对象类/对象集、参数化和递归定义。不能将这些全部压平为普通标量类型。
+
+当前没有任何一行被声明为 SUPPORTED。“需要定义模型”表示必须设计其语义域，不代表 BER 编解码器已经实现或验收。
+
+
 ### 4.2 抽象值必须保留编码相关区别
 
 值模型不能抹掉编码规则可能需要的区别。至少需要表达：
