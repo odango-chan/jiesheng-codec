@@ -126,7 +126,7 @@ Contract:
 6. `DecodeContext` and `EncodeContext` are typed fact containers, not arbitrary string-to-object maps. They may be omitted only if all required facts are available from the plan and current message. Missing caller facts produce a typed error before use.
 7. Limit objects are typed and dimensioned. Their units and enforcement stages follow the normative ResourceSpec. Exact defaults and final Python class layout remain open until the generic type/value/resource contracts are accepted.
 
-The abstract type/value vocabulary belongs to [the generic type and encoding-rule design](../generic-codec/type-system-and-encoding-rules.md) when accepted. Presence, identity, ProfilePlan, and execution observations belong to [semantic contracts](../generic-codec/semantic-contracts.md). This document defines only the Python boundary and must not create a second value algebra.
+The abstract type/value vocabulary belongs to [the proposed generic type and encoding-rule design in PR #18](https://github.com/odango-chan/jiesheng-codec/pull/18) when accepted. Presence, identity, ProfilePlan, and execution observations belong to [semantic contracts](../generic-codec/semantic-contracts.md). This document defines only the Python boundary and must not create a second value algebra.
 
 ### 3.4 Python values and conversion
 
@@ -358,9 +358,12 @@ The default PR gate should run the relevant deterministic checks without running
 1. Minimum Python version and supported OS/architecture matrix.
 2. Maturin/PyO3 packaging details and whether `abi3` is suitable.
 3. Rust Protobuf/Descriptor implementation and unknown-option preservation guarantees.
-4. Python-facing value model and error mapping.
+4. Exact Python class names and scalar wrappers, pending acceptance of the abstract type/value model in PR #18.
 5. Whether one Rust core crate remains sufficient after the first production vertical slice.
 6. Static tool versions and exact CI job split.
 7. Wheel compatibility and release policy.
+8. Whether `memoryview` remains limited to contiguous one-dimensional byte views in V1.
+9. Public profile/message selector representation and the exact Python class layout for `MessageValue` / Context.
+10. Numeric default resource budgets and the final shared error inheritance tree, owned by the generic ResourceSpec.
 
 No production implementation should begin solely because this directory proposal exists. The generic Codec semantic design and the repository/package architecture must both pass their respective review gates.
