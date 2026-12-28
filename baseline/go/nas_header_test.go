@@ -48,7 +48,7 @@ func TestGenericNasAuthenticationRejectFixedHeader(t *testing.T) {
 		"extended_protocol_discriminator": 126,
 		"security_header_type": 0,
 		"spare_half_octet": 0,
-		"message_type": 91,
+		"message_type": 88,
 	} {
 		fd := plan.desc.Fields().ByName(protoreflect.Name(name))
 		var got uint64
