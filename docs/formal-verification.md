@@ -2,7 +2,7 @@
 
 **Status:** design baseline, pending review  
 **Date:** 2026-12-28  
-**Proof assistant:** Lean 4  
+**Optional future proof assistant:** Lean 4 (not a current engineering gate)  
 **Implementation target:** Rust
 
 ## 1. Objective
@@ -105,7 +105,7 @@ A new message using existing constructors does not require reproving the engine.
 
 Useful local Lean proofs exist, but the generic top-level model, complete constructor semantics, source-to-plan theorem, and Rust refinement are not closed. PR #152 is a consolidation Draft and explicitly marks CodecModel.lean as a skeleton.
 
-Next review: complete typed CoreSyntax; independent EncSpec/DecSpec; WF and Supported domains; result/error/resource contracts; constructor dependency graph; trusted computing boundary; first Rust refinement slice.
+Next engineering review: close typed CoreSyntax, independent Encode/Decode behavior, source-to-plan mapping, failure/resource contracts, constructor composition, and the first Rust vertical slice. Lean formalization and Rust refinement proofs may follow as optional assurance work.
 
 No Rust implementation is formally verified until T8 is discharged for the declared supported scope.
 
@@ -127,7 +127,7 @@ No proof source or runtime implementation is changed by this audit.
 
 Formal correctness depends on all artifacts describing the same contract. For each stable requirement/constructor ID, maintain one traceability row linking protocol clause/version, source DescriptorSet option, design-document section, CoreSyntax constructor, independent Load/Enc/Dec/Reject/Resource semantics, Lean theorem and assumptions, Rust module/function, and test IDs.
 
-Semantic changes follow a design-first sequence: proposal and compatibility decision → design/Schema contract → independent Lean model and obligations → Rust implementation → tests and refinement evidence → cross-artifact review and ledger update. An explicitly authorized experiment may precede the design only when clearly marked PROTOTYPE — NOT CONTRACT; experimental behavior must not become an accepted semantic oracle.
+Semantic changes follow a design-first sequence: proposal and compatibility decision → engineering design/Schema contract → Rust implementation → tests and exact-head CI → cross-artifact review and ledger update. If/when Lean is used, update its independent model and obligations without making unrelated Lean work a prerequisite for the Rust slice. An explicitly authorized experiment may precede the design only when clearly marked PROTOTYPE — NOT CONTRACT; experimental behavior must not become an accepted semantic oracle.
 
 A successful test or Rust/Go match cannot resolve a disagreement in the specification. If docs, Schema, Lean, Rust, or tests disagree, stop and classify the drift; resolve it against the protocol standard and accepted Schema contract, then update every affected artifact. Code-only refactors must show that observable behavior is unchanged.
 
