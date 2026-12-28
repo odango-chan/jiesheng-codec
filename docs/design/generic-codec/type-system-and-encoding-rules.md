@@ -1,0 +1,411 @@
+# ASN.1-Aligned Type Model and Encoding-Rule Architecture
+
+**Status:** PROPOSED · architecture review required · not accepted · not frozen  
+**Owner:** abstract type/value model and encoding-rule separation  
+**Current target:** BER profile design first; no production implementation authorized  
+**Future objective:** add PER without redesigning the abstract type/value model or common runtime lifecycle
+
+[English](type-system-and-encoding-rules.md) · [简体中文](type-system-and-encoding-rules.zh-CN.md)
+
+## 1. Purpose and ownership
+
+Jiesheng needs one stable semantic model for structured values and multiple independent ways to represent those values on the wire.
+
+ASN.1 provides a mature abstract type system. BER and PER are encoding rules over ASN.1 values. They are not competing type systems. This separation is the reference architecture for Jiesheng.
+
+The proposed direction is:
+
+1. Use an ASN.1-aligned abstract type and value vocabulary.
+2. Specify BER as the first encoding-rules profile.
+3. Preserve type, constraint, presence, extension, and open-type information needed by a future PER profile.
+4. Keep NAS and PFCP as protocol-specific wire dialects. They are not BER and must not be relabelled as BER.
+5. Map every source description and wire dialect into a canonical semantic model through explicit, loss-preserving mappings.
+6. Share runtime lifecycle and infrastructure. Keep profile-specific wire semantics and execution plans independent where required.
+
+This document owns the abstract type/value model, encoding-rule separation, BER semantic inventory, and future-PER information requirements. It does not redefine CoreSyntax constructor execution. That remains owned by [Generic Semantic Contracts](semantic-contracts.md). Descriptor and metadata requirements remain owned by [Schema Contract](schema-contract.md). Exact NAS/PFCP facts remain owned by protocol validation documents.
+
+This is a proposal. A candidate mapping does not establish support or correctness.
+
+## 2. Objects that must remain distinct
+
+| Object | Meaning | Example |
+|---|---|---|
+| Abstract type | Shape and domain of values | INTEGER, SEQUENCE, CHOICE |
+| Abstract value | Value inhabiting a type, including observable presence/extension information | integer 12; selected CHOICE alternative |
+| Component property | Modifies a component of a constructed type | OPTIONAL, DEFAULT |
+| Type constraint | Restricts values or sizes | INTEGER (0..255), SIZE (1..16) |
+| Tagging | Associates an ASN.1 tag with a type/component | context-specific tag |
+| Encoding rules | Map abstract values to/from wire bits or octets | BER, PER |
+| Protocol wire dialect | Defines protocol-specific framing/layout | NAS T/LV/TLV-E |
+| CoreSyntax | Protocol-neutral language for executable wire behavior | SequenceLayout, BoundedRegion |
+| ProfilePlan | Immutable compiled plan for one profile | BER or NAS message plan |
+| CallState | Mutable state for one Encode/Decode call | bit cursor, region stack |
+
+ASN.1 is not BER. BER is not a generic synonym for TLV. Protobuf Descriptor is neither ASN.1 nor an encoding rule.
+
+A Protobuf-described NAS field does not become a BER value merely because the internal model uses ASN.1-aligned names. Its NAS wire representation must remain intact.
+
+## 3. Canonical naming policy
+
+Use ASN.1 names when abstract semantics match. Use qualified names when an internal object is related but semantically different.
+
+### 3.1 Abstract type vocabulary
+
+| ASN.1 term | Canonical type name | Decision |
+|---|---|---|
+| INTEGER | Integer | Preserve |
+| BOOLEAN | Boolean | Preserve |
+| NULL | Null | Preserve |
+| REAL | Real | Preserve |
+| ENUMERATED | Enumerated | Preserve |
+| BIT STRING | BitString | Preserve |
+| OCTET STRING | OctetString | Preserve |
+| OBJECT IDENTIFIER | ObjectIdentifier | Preserve |
+| Character String types | CharacterString with a specific string-kind parameter | Preserve repertoire distinctions |
+| SEQUENCE | Sequence | Preserve |
+| SET | Set | Preserve |
+| CHOICE | Choice | Preserve |
+| SEQUENCE OF | SequenceOf | Preserve |
+| SET OF | SetOf | Preserve |
+| Referenced type | TypeReference | Preserve reference identity |
+| Open type | OpenType | Preserve selector/object-set relationship |
+| Tagged type | TaggedType | Preserve tag class, number, and tagging mode |
+
+Do not use Primitive as the public abstract type name for all scalar types. Primitive is an encoding/implementation classification in some contexts, not a replacement for ASN.1 type identity.
+
+### 3.2 Component properties and semantic nodes
+
+| ASN.1 concept | Canonical semantic name | Reason |
+|---|---|---|
+| Required component | RequiredComponent | Component property |
+| OPTIONAL | OptionalComponent | Component property |
+| DEFAULT | DefaultComponent(value) | Component property with default |
+| Constraints | TypeConstraint / ComponentConstraint | Restriction attached to type/component |
+| Extension marker | Extensibility | Type evolution property |
+| Extension additions | ExtensionAddition | Component/alternative metadata |
+| BER identifier | BERIdentifier | BER wire object |
+| BER length | BERLength | BER wire object |
+| BER contents | BERContents | BER wire object |
+| BER end-of-contents | BEREndOfContents | BER wire terminator |
+| Sequence wire execution | SequenceLayout | Execution plan, not abstract Sequence |
+| Choice wire selection | ChoiceSelection | Profile-specific selection behavior |
+| Bit placement | BitFieldPlacement | Layout behavior, not ASN.1 type |
+| Bounded child | BoundedRegion | Wire boundary behavior |
+| Retained opaque payload | OpaquePayload | Preservation behavior, not automatically OctetString |
+| External handoff | DelegatedValue / DelegateCall | Runtime boundary |
+| Message selection | MessageDispatch | Profile entry selection |
+
+Names should expose the nearest ASN.1 concept without falsely asserting equivalence. The crosswalk in §8 records the relationship.
+
+## 4. Abstract type and value model
+
+### 4.1 Required inventory
+
+The following is the minimum ASN.1 inventory to review. It is not a claim that all ASN.1 is supported in the first release.
+
+| Family | Constructs | Initial disposition |
+|---|---|---|
+| Basic scalar | BOOLEAN, INTEGER, NULL, REAL, ENUMERATED | Define model; select numeric domains explicitly |
+| String-like | BIT STRING, OCTET STRING | Define bit/byte lengths and contents |
+| Identifiers | OBJECT IDENTIFIER, RELATIVE-OID | Define or explicitly defer |
+| Character/time | ASN.1 character string families and time types | Preserve kind/repertoire; support subset or reject |
+| Constructed | SEQUENCE, SET, CHOICE | Core abstract constructors |
+| Collections | SEQUENCE OF, SET OF | Preserve ordered/unordered distinction |
+| Components | named components, OPTIONAL, DEFAULT, COMPONENTS OF | Separate component identity and property |
+| Tagging | universal/application/context/private; explicit/implicit; tagging defaults | Preserve complete source semantics |
+| Constraints | value, SIZE, alphabet, range, union/intersection, extensible constraints | Typed constraint model; profile-specific lowering |
+| References | type references, recursive references, parameterized types | Explicitly decide recursion/parameterization |
+| Extensibility | extension marker, root/extension components | Preserve known and unknown extension state |
+| Open types | information-object/object-set relationships | Preserve selector and payload relationship |
+
+Every row must ultimately be classified as SUPPORTED, SUPPORTED_WITH_RESTRICTIONS, DEFERRED, or UNSUPPORTED. Unsupported input must fail Load with provenance, or be preserved as explicitly opaque metadata when safe. Wire-affecting information must never be silently discarded.
+
+### 4.2 Abstract values preserve encoding-relevant distinctions
+
+The value model must not flatten distinctions that a profile may need. At minimum, it must represent:
+
+- absent component;
+- present component equal to DEFAULT;
+- present component with a non-default value;
+- unknown value because a required external fact is unavailable;
+- known extension addition;
+- unknown extension addition and retained encoded payload, where supported;
+- selected CHOICE root alternative;
+- selected CHOICE extension alternative;
+- ordered SequenceOf values;
+- SetOf values with set semantics rather than accidental declaration order;
+- open-type selector and associated payload.
+
+Whether explicitly supplied DEFAULT must differ from omitted DEFAULT depends on the source/value API and encoding-rule contract. State the observable contract; do not assume equivalence.
+
+Absence, defaulting, unknown, malformed, and unsupported are separate states. A boolean presence flag is insufficient wherever it loses required information.
+
+### 4.3 Constraints are semantic inputs, not post-decode checks only
+
+A constraint defines the admissible abstract value domain. An encoding-rules profile may also use it to choose a wire representation.
+
+For INTEGER (0..255), the abstract range applies under every encoding rule. PER may use the finite range to determine a constrained whole-number representation. BER encodes the integer using BER integer contents; it does not use that same constrained bit-width rule.
+
+For SIZE (1..16), the constraint restricts a string/collection domain. PER may use the bound to select a length representation. BER uses BER length encoding for the contents.
+
+Therefore:
+- constraints belong to the canonical type/component model;
+- constraint evaluation is shared semantic infrastructure where possible;
+- the effect of constraints on wire bits/octets belongs to the selected profile.
+
+The selected constraint model must cover value ranges, SIZE, permitted alphabet, unions, intersections, exclusions, and extensibility. Arbitrary prose predicates are not typed constraints.
+
+### 4.4 Extensibility and open types
+
+The canonical model must retain extension markers and distinguish root from extension components/alternatives. It must not erase unknown additions because the current Schema does not know their types.
+
+An OpenType needs at least:
+- governing selector/value;
+- relationship between selector and type/object set;
+- payload boundary;
+- decode/opaque-retain/reject policy;
+- provenance and resolution rule.
+
+A raw byte slice without its selector and boundary is not a complete OpenType representation.
+
+## 5. Encoding-rules profile architecture
+
+An encoding-rules profile is a versioned semantic contract defining how a canonical abstract value is encoded and decoded.
+
+A profile owns supported types/constraints, wire representation, tag/selector rules, length/count representation, bit/octet order, alignment, extension handling, Encode admissibility, Decode acceptance, errors, boundaries, resources, lowering, and executable-plan requirements.
+
+The same abstract type may lower to different execution plans under different profiles. Share plan infrastructure where possible; do not require one universal wire plan.
+
+### 5.1 BER is the first profile
+
+BER is a first-class profile, not the universal internal wire model.
+
+For the supported BER subset, specify:
+
+| BER element | Required semantics |
+|---|---|
+| Identifier octets | Tag class, primitive/constructed bit, tag number, low/high-tag-number forms |
+| Length octets | Short, long, indefinite forms; length-of-length limits and malformed forms |
+| Contents | Exact content octets and type-specific interpretation |
+| Primitive encoding | Type-specific primitive contents and validity constraints |
+| Constructed encoding | Nested encodings and constructed string forms where BER permits |
+| Indefinite length | Constructed-only use, matching end-of-contents, bounded termination |
+| End-of-contents | Exact 00 00 terminator semantics; not ordinary payload |
+| Tagging | Universal/application/context-specific/private classes; explicit/implicit tagging |
+| Nested values | Parent/child boundaries, exact consumption, malformed/truncated handling |
+| SET / SET OF | BER ordering kept distinct from DER canonical ordering |
+| Unknown tags | Profile-defined retention/rejection with exact boundary/type knowledge |
+
+Specify BER against ITU-T X.690 / ISO/IEC 8825-1. DER and CER are not included merely because they share the standard family. They require separate profiles and their own canonicalization/validation rules.
+
+Do not define one generic Tag or Length node and let every profile reinterpret it. Use profile-qualified wire concepts such as BERIdentifier and BERLength. Use neutral abstractions only where semantic contracts genuinely coincide.
+
+### 5.2 PER is a future independent profile
+
+PER is specified by ITU-T X.691 / ISO/IEC 8825-2. It is not a BER variant and does not use BER Identifier/Length/Contents framing.
+
+The architecture must preserve information needed by a future PER profile, including:
+
+- aligned PER and unaligned PER as distinct variants;
+- bit-oriented input/output and explicit bit-order conventions;
+- constrained, semi-constrained, and unconstrained whole-number handling;
+- constrained and unconstrained lengths;
+- length determinants and fragmentation;
+- OPTIONAL/DEFAULT presence maps;
+- CHOICE root alternatives and extension alternatives;
+- SEQUENCE extension markers, extension presence bitmaps, and extension additions;
+- SIZE and permitted-alphabet constraints;
+- alignment rules and normally-small forms;
+- open types and unknown extension payload retention.
+
+These belong to PER profile semantics. They must not be placed in BER primitives or added as unconditional generic constructors. PER is not implemented in this phase. The design must show that the canonical model and source metadata retain all information a later PER profile needs.
+
+## 6. Shared runtime boundary
+
+Share lifecycle and infrastructure, not incompatible wire semantics.
+
+| Shared infrastructure | Profile-specific semantics |
+|---|---|
+| Load orchestration and provenance | BER/PER/NAS/PFCP source lowering |
+| Immutable plan ownership/cache | Profile-specific executable plan nodes |
+| Per-call lifecycle | BER octet operations vs PER bit operations |
+| Resource budget framework | Profile-specific cost units/accounting |
+| Error envelope and diagnostics | Profile-specific malformed-wire errors |
+| Abstract value bridge | Profile-specific value representation |
+| Dispatch framework | BER tag, PER alternative, NAS message/IE selection |
+
+The cursor design must support a canonical bit position and checked octet-aligned operations. A byte-only cursor is insufficient for PER. A generic bit cursor alone is also insufficient: bit order, alignment, fragmentation, extension handling, and constrained-number semantics remain explicit profile rules.
+
+Keep the canonical type graph, abstract value, source contract/provenance, profile-specific plan, and per-call state distinct.
+
+## 7. Source representation and Protobuf boundary
+
+Protobuf DescriptorSet is a source representation for structured values. It is not a complete ASN.1 type system and does not define BER/PER wire behavior.
+
+| Protobuf representation | Candidate canonical meaning | Limitation |
+|---|---|---|
+| bool | Boolean | Usually direct value-domain correspondence |
+| signed/unsigned integer scalar | Integer | Exact ASN.1 range and encoding constraints need metadata |
+| enum | Enumerated | Numeric assignments, extensibility, unknown-value policy |
+| bytes | OctetString | Does not represent BIT STRING |
+| message | Sequence-like structured value | Does not imply ASN.1 SET, tagging, or BER constructed encoding |
+| oneof | Choice-like selection | Preserve selector and presence semantics |
+| repeated field | SequenceOf candidate | Not SetOf without explicit set semantics |
+| optional/presence | Component presence candidate | Distinguish proto2/proto3 presence/default behavior |
+| custom options | Typed metadata | Versioning, validation, provenance required |
+
+Protobuf does not directly encode all ASN.1 information: SET-vs-SEQUENCE intent, tagging defaults, explicit/implicit tagging, subtype constraints, extension markers/additions, object-set/open-type relationships, many string/time distinctions, and ASN.1 parameterization.
+
+Where required, SourceContract must carry typed, versioned metadata with provenance. Each item needs source, normative meaning, canonical destination, profile use, validation, and missing/unknown/conflict behavior.
+
+Do not infer ASN.1 semantics from superficially similar Protobuf constructs. Mark a mapping DIRECT only when semantics match. Otherwise use PARAMETERIZED, EXPANSION, EXTENSION_REQUIRED, DEFERRED, or UNSUPPORTED.
+
+## 8. Crosswalk: ASN.1, BER, CoreSyntax, and historical C1–C11
+
+This is a reconciliation proposal, not constructor approval.
+
+| ASN.1 concept | BER concept | Canonical abstract/encoding name | Historical C node | Relationship |
+|---|---|---|---|---|
+| INTEGER / BOOLEAN / ENUMERATED | Primitive TLV | Integer / Boolean / Enumerated; BERPrimitiveContents | C1 Primitive | Related; C1 is a generic wire operation, not the type |
+| SEQUENCE | Constructed encoding | Sequence; SequenceLayout | C2 Sequence | Abstract type and execution order related, not identical |
+| Bounded child contents | Length-delimited contents | BoundedRegion; BERLength | C3 BoundedRegion | No ASN.1 type counterpart |
+| CHOICE | Selected alternative | Choice; ChoiceSelection | C4 Choice | Abstract branch structure shared; wire selection is profile-specific |
+| OPTIONAL / DEFAULT | Presence/omission encoding | OptionalComponent; DefaultComponent | C5 Presence | Related; Presence alone does not express DEFAULT |
+| SEQUENCE OF / SET OF | Repeated element encodings | SequenceOf / SetOf; Repetition | C6 Repeat | Related; generic repetition is broader |
+| Component layout | BER tag/content placement | TaggedType; BERIdentifier | C7 Placement | Not equivalent; layout operation |
+| Nested constructed type | Nested TLVs | Nested Sequence / Set / type reference | C8 Nested | Type composition, not independent abstract type |
+| OCTET STRING | BER octet contents | OctetString; OpaquePayload only when deliberately uninterpreted | C9 OpaqueBytes | Related but not equivalent |
+| Open Type / external type | Profile-dependent encapsulated/opaque contents | OpenType; DelegatedValue | C10 Delegate | Related only with typed selector/boundary contract |
+| Message/profile entry | Tag-driven selection where applicable | MessageDispatch | C11 Dispatch | Runtime routing, not ASN.1 type |
+
+Historical C1–C11 IDs may remain in audit records. They are not the canonical type vocabulary and are not eleven peer ASN.1 constructors.
+
+### 8.1 Historical CoreSyntax candidate reconciliation
+
+| Historical candidate | Canonical treatment |
+|---|---|
+| Sequence | Abstract Sequence plus SequenceLayout for wire execution |
+| BoundedContainer | BoundedRegion encoding semantic |
+| VariantChoice | Abstract Choice plus ChoiceSelection |
+| Optional / Presence | OptionalComponent / DefaultComponent; profile-specific presence encoding |
+| Repetition | SequenceOf / SetOf where collection semantics apply; otherwise Repetition |
+| BitfieldPlacement | BitFieldPlacement encoding semantic |
+| SharedBitmaskRegion | Shared bit ownership/layout constraint; not an ASN.1 type |
+| AbsolutePlacement | Coordinate/placement semantic; not an ASN.1 type |
+| OpaquePreserve | OpaquePayload retention policy |
+| DelegatedValueDomain | OpenType only with selector/type relation; otherwise DelegatedValue |
+
+No one-to-one mapping is presumed. One old node may split into several concepts. Several nodes may compose. Some concepts have no ASN.1 counterpart.
+
+## 9. Protocol dialects are separate from BER
+
+NAS and PFCP map their own normative wire semantics into the canonical value model and profile execution abstractions. They are not BER instances.
+
+### 9.1 NAS mapping agenda
+
+These are mapping targets, not claims of BER equivalence.
+
+| NAS form | Candidate canonical mapping | Required evidence |
+|---|---|---|
+| T | IE presence/selector and protocol-specific tag semantics | IEI width, presence, consumption |
+| V | Fixed-width value region | Width, bit order, field ownership |
+| TV | Protocol IEI plus fixed value region | Selector match and shared-octet behavior |
+| LV | Protocol length prefix plus bounded value region | Width, unit, origin, inclusion, child boundary |
+| TLV | Protocol IEI plus length prefix and bounded region | IEI match and independent length semantics |
+| LV-E | Extended protocol length prefix plus bounded region | Prefix width, byte order, maximum |
+| TLV-E | Extended protocol IEI plus length prefix and bounded region | IEI width, length width, exact boundary |
+| Shared/spare octet | BitFieldPlacement and explicit bit ownership | Disjoint/conditional ownership and neighbor preservation |
+| Conditional field | OptionalComponent plus typed condition/fact availability | Direction, dependency timing, absent-vs-unknown |
+| Count/repetition | SequenceOf where value semantics match, plus profile Repetition | Count source, order, termination, progress |
+| Delegated/opaque payload | OpenType or OpaquePayload/DelegatedValue | Boundary, selector, retention, trust contract |
+
+Exact NAS mappings remain owned by [NAS framing and conversion](../../validation/nas/nas-framing.md) and [Existing NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md). Protocol clauses and actual source metadata decide the mapping. Similar names do not prove equivalence.
+
+### 9.2 PFCP mapping agenda
+
+PFCP is an independent reuse test. Its mapping must inspect:
+- IE type identifier and length field;
+- whether length includes or excludes header fields;
+- grouped IE framing and nested boundaries;
+- repeated/grouped child ordering;
+- conditional and optional fields;
+- enterprise/vendor-specific identifiers;
+- unknown IE retention and ordering;
+- message header and body boundaries.
+
+Do not assume NAS and PFCP length/count rules share the same origin, inclusion, unit, or boundary. Exact PFCP mapping remains open until normative analysis is complete.
+
+## 10. Mapping matrix contract
+
+Every source-to-canonical mapping row must include:
+
+1. source standard/Descriptor item and version;
+2. source representation and provenance;
+3. ASN.1 abstract type or protocol-dialect construct, if applicable;
+4. canonical type/value/component semantic;
+5. BER lowering, or NOT_APPLICABLE;
+6. future PER information dependency, not a PER implementation;
+7. CoreSyntax/IR and ProfilePlan mapping;
+8. runtime responsibility;
+9. independent Encode obligation;
+10. independent Decode obligation and consumed boundary;
+11. information-preservation result;
+12. status: DIRECT, PARAMETERIZED, EXPANSION, EXTENSION_REQUIRED, DEFERRED, or UNSUPPORTED;
+13. missing/unknown/conflict behavior;
+14. source clause and evidence reference.
+
+Every supported source construct must preserve all information needed by the canonical model and selected profile. Otherwise Load rejects it or explicitly retains it as opaque metadata under a defined contract.
+
+Round-trip tests alone do not establish mapping correctness. Expected values, field identity, presence, constraints, extension behavior, and wire boundaries require independent evidence.
+
+## 11. Future PER-readiness gate
+
+The architecture may claim PER-READY only when an independent reviewer can trace representative ASN.1 definitions containing all of the following through the source representation and canonical model:
+
+- constrained INTEGER and unconstrained integer;
+- SIZE-constrained string and collection;
+- OPTIONAL and DEFAULT components;
+- extensible SEQUENCE and CHOICE;
+- extension additions and unknown additions;
+- open type with a governing selector;
+- ordered and unordered collection semantics.
+
+The reviewer must show that all required type, value, constraint, presence, extension, and selector information survives Load. The reviewer must also show that a future PER profile can own bit alignment, length determinants, fragmentation, presence maps, and extension encoding without redesigning the canonical type/value model or common runtime lifecycle.
+
+The following do not prove PER readiness by themselves:
+- a BitCursor type;
+- a PER enum variant;
+- arbitrary untyped byte retention;
+- BER round-trip tests;
+- ASN.1 names in an API without preserved semantics.
+
+PER implementation and proof are outside this design task.
+
+## 12. Open decisions and next work
+
+The following remain open and must not be guessed:
+
+1. Exact ASN.1 subset supported by the first Jiesheng release.
+2. Canonical abstract value representation and observable default/presence distinctions.
+3. Constraint expression grammar and supported forms.
+4. Extensibility and unknown-extension retention contract.
+5. Open-type/object-set subset and selector resolution.
+6. BER subset, including constructed strings, indefinite lengths, unknown tags, and malformed encodings.
+7. Whether recursive/parameterized ASN.1 types are supported or rejected in V1.
+8. Exact Protobuf metadata contract needed to preserve non-Protobuf ASN.1 semantics.
+9. Complete mapping of current C1–C11 and historical CoreSyntax candidates.
+10. Full NAS mapping and independent PFCP mapping.
+11. Profile-specific plan shape and shared runtime boundary.
+
+### Required sequence
+
+1. Review the type/value/profile boundary and agree the canonical vocabulary.
+2. Complete the ASN.1 type/constraint/presence/extension inventory.
+3. Complete the BER semantic contract against X.690.
+4. Audit C1–C11 and historical CoreSyntax against the canonical vocabulary.
+5. Complete NAS and PFCP dialect mappings from their own normative sources.
+6. Update Schema Contract, Semantic Contracts, Architecture, and Rust Runtime to remove conflicting assumptions.
+7. Run an independent cross-document review.
+8. Obtain Owner acceptance before implementation.
+
+**Current decision: PROPOSED. The type model, encoding profiles, constructor inventory, and implementation are not frozen.**
