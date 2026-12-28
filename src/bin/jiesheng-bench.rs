@@ -1,4 +1,4 @@
-use prost_reflect::{DescriptorPool, DynamicMessage};
+use prost_reflect::{prost::Message, DescriptorPool, DynamicMessage, Value};
 use std::{env, fs, hint::black_box, time::{Duration, Instant}};
 
 use jiesheng_codec_poc::{load_descriptor_set, run_bit_workload};
@@ -41,6 +41,11 @@ fn main() {
     for _ in 0..7 {
         let start = Instant::now();
         let pool = black_box(load_descriptor_set(black_box(&descriptor)).expect("load descriptor set"));
+        let extension = pool.get_extension_by_name("jiesheng.poc.wire_hint").expect("custom extension preserved");
+        let sample = pool.get_message_by_name("jiesheng.poc.Sample").expect("Sample descriptor");
+        let field = sample.get_field_by_name("id").expect("id field");
+        let option_value = field.options().get_extension(&extension);
+        assert_eq!(option_value.as_ref(), &Value::String("unsigned".to_string()));
         load_checksum ^= pool.files().count() as u64;
         load_samples.push(start.elapsed());
     }
@@ -48,6 +53,8 @@ fn main() {
 
     let pool: DescriptorPool = load_descriptor_set(&descriptor).expect("load descriptor set");
     let message_desc = pool.get_message_by_name("jiesheng.poc.Sample").expect("Sample descriptor");
+    let check = DynamicMessage::decode(message_desc.clone(), SAMPLE_WIRE).expect("sample protobuf decodes");
+    assert_eq!(check.encode_to_vec(), SAMPLE_WIRE, "dynamic Protobuf round trip preserves bytes");
     let mut dynamic_samples = Vec::new();
     let mut dynamic_checksum = 0u64;
     let dynamic_iterations = iterations.min(1_000_000);
