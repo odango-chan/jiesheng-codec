@@ -196,7 +196,7 @@ Next, add only the smallest generic dispatch step and one payload-bearing NAS ve
 
 ## Metadata dispatch + mandatory V workload — 2026-12-28
 
-- GitHub Actions [run #83](https://github.com/odango-chan/jiesheng-codec/actions/runs/52241729834), SUCCESS.
+- GitHub Actions [run #106](https://github.com/odango-chan/jiesheng-codec/actions/runs/52241729834), SUCCESS.
 - Tested code commit: `8fdd412ad3f95925eb9931276e176470493ea6f5` (the follow-up adds an explicit AuthenticationReject dispatch-control assertion).
 - Schema: `ca-schemas@73b5a7cba27c92217933cec87d414cf408812888`; DescriptorSet SHA-256 `858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca`.
 - Go production baseline: `nas-codec@3cadb1057beb3359c482086eae0d3fa986ab2e21`.
