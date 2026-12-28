@@ -1,0 +1,362 @@
+# NAS-First Generic Codec Boundary Model and Runtime Contracts
+
+**Status: DESIGN DRAFT / REVIEW REQUIRED**  
+**Tracking:** Issue #23; NAS delegated-boundary audit PR #22  
+**Scope:** Generic boundary model, Schema mapping, Decode/Encode contracts, static validation, and proof obligations  
+**Non-goals:** No Schema, Registry, Rust Runtime, or Lean changes in this phase; no PFCP/GTP mapping.
+
+## 1. Problem and design goals
+
+The previous pass completed a Schema source-contract inventory for 78 delegated field references in Registry v8. The inventory shows that the absence of a fixed `bit_width` does not imply that a parser should consume the remainder of its parent. Actual boundaries may come from fixed width, IE length, internal length, count plus element layout, conditional presence, or an explicit parent-termination rule.
+
+The objective is not to add 78 Runtime branches for 78 fields. It is to define a small set of composable and verifiable generic boundary primitives. NAS IE framing remains NAS-specific. The generic engine executes only explicit boundary contracts.
+
+Goals:
+
+1. A child parser cannot read outside the range granted by its caller.
+2. Every successful parse reports its actual consumed length.
+3. A parent explicitly chooses complete consumption or prefix consumption under a defined sequence layout.
+4. Unknown semantics may be preserved when the byte boundary is known.
+5. Unknown boundaries fail closed. The parser must not scan, guess, or absorb later fields.
+6. Encode validates independently. Decode success and round-trip equality are not substitutes for Encode correctness.
+7. Protobuf is a structured Schema/data carrier, not the NAS wire format. ASN.1 type and constraint concepts may inform the design, but NAS must not be modeled as BER.
+
+## 2. Terminology and boundary ownership
+
+### 2.1 Keep three responsibilities separate
+
+| Layer | Responsibility | Examples |
+|---|---|---|
+| Wire Framing | Locate the start and end of an on-wire IE / field | NAS LV, TV, TLV, TLV-E |
+| Structural Layout | Arrange child fields within an already bounded parent range | ordered fields, conditional fields, count + element layout, choice |
+| Semantic Decoder | Interpret the meaning of an already sliced value | EAP, DNN/APN, Timer, LCS application value |
+
+One layer must not invent information for another. A semantic parser does not search for the next NAS IEI. A discriminator does not provide a length. A count does not provide the boundary of a variable-length element.
+
+### 2.2 Every parser owns exactly one input range
+
+Let the parent grant the child the half-open range:
+
+`S = [start, end)`
+
+The child may access only S. Its successful result must contain:
+
+`DecodeResult<T> = (value: T, consumed: usize)`
+
+with:
+
+`0 <= consumed <= |S|`
+
+A child must never report a consumed length beyond S. A parent must not give the entire message buffer to a parser that is only authorized to process one IE value.
+
+### 2.3 Boundary categories are not a single enum
+
+The eight categories from the audit are contract labels across different dimensions, not mutually exclusive wire-format variants:
+
+- FixedWidth
+- LengthDelimited
+- CountDelimited
+- ParentRemainder / ConsumeRest
+- ConditionalFixedWidth
+- DiscriminatorSelected
+- UnknownButBounded
+- UnknownBoundary / NotEstablished
+
+They compose. Examples:
+
+- Conditional + FixedWidth: a fixed two-octet field present only when a condition holds.
+- DiscriminatorSelected + FixedWidth: a choice selects one branch, each with a fixed width.
+- CountDelimited + ElementLayout: count determines the number of elements; element layout determines each element's byte consumption.
+- LengthDelimited + DiscriminatorSelected: the parent first slices a bounded value, then a child discriminator selects its internal structure.
+- UnknownButBounded + LengthDelimited: semantics are unknown, but the outer length gives a safe slice to preserve.
+
+Therefore, the Runtime core should use composable boundary expressions / layout nodes, not a `BoundaryKind` enum with eight exclusive variants.
+
+## 3. Unified boundary model
+
+### 3.1 Boundary expressions
+
+The following conceptual model is recommended. These are design semantics, not a demand to copy these names directly into Rust enums or Protobuf messages.
+
+| Concept | Meaning | Required contract |
+|---|---|---|
+| Fixed(n) | Consume exactly n octets | n > 0 unless zero width is explicitly allowed; check remaining input |
+| LengthOf(field, unit, bias) | Child range is derived from a previously parsed length field | Parse the length first; declare unit, bias, and included range |
+| CountOf(field) + Element(layout) | Parse the declared number of elements | Bound count; each element must have an independently determinable boundary |
+| ParentEnd | Consume the remaining range of the current parent | Only a statically provable terminal node may use it |
+| Choice(discriminator, branches) | Select a branch from a discriminator | Every branch must define its own complete boundary contract |
+| Conditional(condition, node) | Condition determines whether the node exists | Condition source and evaluation point are explicit |
+| OpaqueWithin(parent-bound) | Do not interpret inner semantics; preserve the current bounded slice | Never cross the parent slice; do not claim inner structure was validated |
+
+LengthOf must further state whether the length includes itself, the IEI, only the value, or another region; whether its unit is octets or bits; and whether a fixed bias applies. A vague `length_field` reference is insufficient.
+
+CountOf answers only “how many”. It does not answer “how long is each element”. If Element(layout) is variable length, each element needs its own length, fixed layout, provable termination rule, or an explicit parent segmentation rule. Without one, the layout is incomplete.
+
+### 3.2 Parent and child ranges
+
+The parent first establishes a bounded slice through framing, then passes only that slice to the child:
+
+1. Read the minimum header required for framing.
+2. Verify the complete length field is available.
+3. Check minimum/maximum length, integer overflow, and parent remaining capacity.
+4. Calculate the child range.
+5. Pass only that range to the child parser.
+6. Validate the actual consumed length against the selected consumption policy.
+
+Nested lengths must narrow the range at every level. A child cannot reread the original message buffer to bypass its parent's boundary.
+
+### 3.3 Strict conditions for ConsumeRest
+
+`ParentEnd` / `ConsumeRest` is not the default for “no bit_width”. It is allowed only when all conditions hold:
+
+- The current parent's end was established by trusted framing.
+- The node is terminal in that parent's layout.
+- No later sibling requires independent parsing.
+- The terminal rule comes from the protocol or explicit Schema layout, not sample-based inference.
+- Encode can generate the node under the same parent-boundary contract.
+
+Static validation must reject a layout with a parseable sibling after ConsumeRest. ConsumeRest cannot establish a parent boundary that does not already exist.
+
+## 4. Decode contract
+
+### 4.1 Interface semantics
+
+The Runtime should distinguish two consumption modes:
+
+- `decode_prefix(input, context) -> (value, consumed)`: parse a prefix and return the actual consumed length. Use only where the parent layout defines what follows.
+- `decode_exact(input, context) -> value`: require the child to consume the entire granted slice. Trailing bytes produce an explicit error.
+
+Both may share an internal parser, but callers must not depend on implicit “consume the rest” behavior.
+
+### 4.2 Success invariants
+
+For an input slice of N bytes, a successful result must satisfy:
+
+`0 <= consumed <= N`
+
+Additionally:
+
+- Every read stays within the slice.
+- All length arithmetic uses checked operations.
+- An incomplete length field fails.
+- A declared length beyond the parent remainder fails.
+- An excessive count fails before allocation or iteration.
+- Reported consumed length equals the actual cursor delta.
+- Exact mode requires consumed = N.
+
+### 4.3 The only legitimate source of prefix consumption
+
+Prefix mode must be explicitly selected by the parent layout. For example, a parent may parse two adjacent fields in a fixed sequence, where the first has a fixed width and the second is defined by the parent's remainder. A child parser's incidental success does not implicitly authorize trailing bytes.
+
+### 4.4 Handling unknown content
+
+There are three cases:
+
+1. **UnknownButBounded**: the current value range is established by a NAS IE length or another trusted boundary. Raw bytes may be preserved with an unknown/uninterpreted semantic status.
+2. **UnknownBranchButBounded**: the outer range is known, but the discriminator is unsupported. Preserve the complete bounded branch if protocol policy allows, or return an unsupported-discriminator error. Do not guess the inner structure.
+3. **UnknownBoundary**: the length of unknown content cannot be determined and no provable termination rule exists. Fail closed. Do not scan for a later byte that resembles an IEI.
+
+“Bytes preserved” does not mean “semantics validated”, nor does it prove that the message is safe to forward. Forwarding policy belongs to a separate upper layer.
+
+## 5. Encode contract
+
+Encode is an independent correctness obligation from Decode.
+
+Recommended sequence:
+
+1. Validate required fields, conditional presence, and discriminator/branch consistency.
+2. Calculate or validate each child value length.
+3. Recompute on-wire LengthOf fields; do not trust caller-supplied derived lengths.
+4. Check protocol minima/maxima, length-field width, and integer overflow.
+5. Check that Count matches the actual element count.
+6. Check that ConsumeRest is terminal in the layout.
+7. Emit bytes only after preflight checks succeed, so a failure cannot leave partial output that looks complete.
+
+For nested structures, determine the inner encoded length first, then calculate outer framing lengths from the resulting region. The inclusion rule for each length must come from the concrete protocol wire plan.
+
+Encode must not silently pad, truncate, or reorder fields merely to make output decodable, unless the protocol and Schema explicitly require that normalization.
+
+## 6. Mapping NAS wire plans and Protobuf Schema
+
+### 6.1 Core principle
+
+Protobuf field numbers, message nesting, and optional presence are Schema data-model constructs. They are not NAS IEIs, NAS on-wire field order, or NAS length fields.
+
+The NAS wire plan must explicitly carry the on-wire contract, including:
+
+- NAS IE format: TV, LV, TLV, TLV-E, fixed header fields, etc.;
+- IEI and IEI bit width;
+- length-indicator position, width, unit, and included range;
+- value minimum/maximum length;
+- field presence conditions;
+- wire ordering / repetition;
+- inner layout, count, discriminator, and parent boundary;
+- external semantic reference and version status.
+
+Protobuf carries message structure and option metadata. Runtime maps Protobuf values to a NAS wire plan through explicit NAS metadata. It must not infer wire order or IEI from Protobuf field numbers.
+
+### 6.2 Recommended mapping
+
+| NAS source contract | Generic model | Protobuf / NAS metadata responsibility |
+|---|---|---|
+| Type 3 TV fixed value | Fixed(1) + NAS TV framing | IEI/format and fixed value width |
+| Type 4 TLV | LengthOf(IE length) | IEI, length indicator, value bounds |
+| Type 6 TLV-E | LengthOf(16-bit IE length) | Two-octet length and inclusion rule |
+| Mandatory LV | LengthOf(prefix) | Value length and range constraints |
+| Count + repeated element | CountOf + Element(layout) | Count source, maximum, element layout |
+| Choice / discriminator | Choice | Complete discriminator-to-branch mapping |
+| Conditional IE | Conditional + framing node | Condition rule and dependencies |
+| Terminal field | ParentEnd | Explicit terminal marker and static validation |
+| Unknown but bounded value | OpaqueWithin | Raw bytes and unknown semantic status |
+| Unknown and unbounded value | NotEstablished | Schema error/blocker; no executable consumption path |
+
+An existing `DELEGATED_STRUCTURE` rule must not be interpreted directly as `ConsumeRest`. It means that the field's internal structure is handled by a delegated structure rule; that delegated structure still requires a bounded input contract.
+
+### 6.3 Relationship to ASN.1
+
+ASN.1 concepts such as abstract types, CHOICE, constraints, sequences, and repeated structures can inform a common vocabulary for data semantics and constraints. This does not make NAS an ASN.1 BER protocol, nor does it make BER TLV the universal wire framing.
+
+NAS is the current priority. Future PER or other wire encodings should add their own wire-plan / codec backend and reuse abstract structure, constraints, and boundary validation contracts. NAS wire details must not be embedded into the generic type system.
+
+## 7. Representative NAS examples
+
+### 7.1 LV
+
+LV framing reads a one-octet length L and establishes a value slice of length L. The value parser sees only that slice. Decode checks the minimum/maximum and parent remaining length. This is not ParentEnd.
+
+### 7.2 TV
+
+TV has no separate length field. If the IE value is fixed at one octet, framing is IEI + Fixed(1). The parser must not treat the rest of the message as the value.
+
+### 7.3 TLV and TLV-E
+
+TLV and TLV-E each read their own NAS framing length and establish a bounded value slice. Their length-field widths differ; neither is BER TLV. The value parser must not consume the outer IEI or length again.
+
+### 7.4 Fixed-width timer
+
+GPRS Timer / Timer 2 / Timer 3 values are exactly one octet. A Type 3 TV occurrence has no value-length field; a Type 4 TLV occurrence has an IE length, but the value must still be exactly one octet. Outer length framing does not turn a fixed-width value into a variable-length value.
+
+### 7.5 Count + Element Layout
+
+If count = 3, Runtime must parse three elements. Each element layout must independently determine its consumption. If an element is variable length but has no internal length, fixed width, or termination condition, count alone is insufficient.
+
+### 7.6 Discriminator-selected branch
+
+Parse the discriminator, then select exactly one branch. Every branch must define a boundary contract. An unknown discriminator must not trigger trial parsing of every branch until one happens to succeed.
+
+### 7.7 EAP dual length
+
+NAS Type 6 framing first slices the EAP value. The EAP parser then checks EAP's own Packet Length. The EAP parser may access only the NAS slice; the EAP internal Length cannot replace the NAS IE Length. Handling bytes beyond the EAP Length must follow the specific carrying rules; do not automatically classify them as padding.
+
+### 7.8 Unknown bounded and unknown boundary
+
+An unknown IE value fully bounded by a TLV length may be preserved as opaque bytes. An unknown Packet Filter Component may have no determinable width from its component type. Even if the Packet Filter parent is bounded, the inner component boundary cannot be inferred; parsing must stop at that layer.
+
+### 7.9 Known incomplete paths
+
+- Non-3GPP Delay Budget: PFPI-selected entries lack per-entry count/length, so the end of each entry cannot be derived.
+- Unknown Packet Filter Component: the unknown component type has no width contract, so the next component cannot be located.
+- SOR GAD: the shape-type-to-width mapping and specification edition are not pinned; this path cannot currently be marked complete.
+- Time Duration: no actual occurrence was found in the current NAS 5GMM / 5GSM message files, and the IE definition has no value bounds. Its use-site contract remains unestablished.
+
+Keep these as explicit NOT ESTABLISHED / BLOCKED items. Do not make the inventory green by defaulting them to ParentEnd.
+
+## 8. Static Schema / Descriptor validation
+
+Before any Runtime execution, static validation should reject at least:
+
+1. LengthOf references a missing, unreadable-at-that-point, or incompatible length field.
+2. A length rule omits unit, inclusion range, or bias.
+3. A declared maximum cannot be represented by the length-field width.
+4. A repeated Count node lacks an Element Layout.
+5. A variable-length element has no internal boundary or provable termination condition.
+6. A Choice has no branches or conflicting discriminator values.
+7. A Conditional depends on a missing field or invalid evaluation order.
+8. A parseable sibling follows ConsumeRest.
+9. A child maximum consumption exceeds the parent-authorized range.
+10. An unknown boundary is declared as an executable delegated decoder.
+11. Encode and Decode derive length from inconsistent sources.
+12. A fixed width conflicts with value min/max bounds.
+
+Static validation should report rule ID, message/field path, failed contract, and source specification reference. A generic “unsupported” result is insufficient.
+
+## 9. Runtime error taxonomy
+
+The following error semantics should be distinguished. Final Rust type names remain an implementation-design decision.
+
+| Error category | Trigger |
+|---|---|
+| TruncatedInput | Insufficient input while reading a header or value |
+| LengthOutOfBounds | Declared length exceeds parent remainder |
+| LengthConstraintViolation | Length below/above protocol bounds |
+| ArithmeticOverflow | Length, offset, or count arithmetic overflows |
+| CountLimitExceeded | Element count exceeds static/runtime maximum |
+| InvalidDiscriminator | Unknown or disallowed discriminator |
+| MissingConditionalField | A required-by-condition field is absent |
+| UnexpectedTrailingBytes | Exact mode did not consume the full slice |
+| BoundaryNotEstablished | Schema cannot establish the consumption range |
+| UnsupportedSemanticValue | Framing is known but inner semantics are unsupported |
+| EncodeConstraintViolation | Structure, length, or branch violates Encode contract |
+
+Errors must preserve actionable context, but must not scan beyond the authorized range to recover.
+
+## 10. Validation obligations and test matrix
+
+Boundary behavior requires separate Decode, Encode, and static-validation evidence. Decode→Encode byte equality must not be the sole proof.
+
+| Capability | Decode positive | Decode negative | Encode check | Static validation |
+|---|---|---|---|---|
+| FixedWidth | Exactly N bytes | Fewer than N | Output exactly N | Width/bounds consistent |
+| LengthDelimited | Valid length slice | Truncation, overrun, overflow | Recompute length and enforce max | Valid length source |
+| Count + Layout | N valid elements | Excessive count, truncated element | Count equals element count | Every element boundary closes |
+| Conditional | True/false paths | Missing field/conflicting presence | Presence matches condition | Dependencies/order valid |
+| Choice | Every valid branch | Unknown discriminator | Encode selected branch only | Unambiguous branch mapping |
+| ConsumeRest | Complete parent remainder | Later sibling / unknown parent | Emit only as terminal node | Termination provable |
+| Opaque bounded | Preserve exact slice | Outer length overrun | Preserve raw bytes if policy requires | Bounded source exists |
+| Unknown boundary | Explicit failure | No guessed recovery | No fabricated encoding | Executable path rejected |
+
+Cross-layer properties include:
+
+- A child parser never consumes beyond its input slice.
+- No nested layer consumes beyond its parent's authorized range.
+- Length arithmetic cannot wrap at integer boundaries.
+- Invalid input cannot cause panic, out-of-bounds access, or unbounded allocation.
+- Derived Encode length equals the actual emitted byte count.
+- Exact Decode success implies consumed equals the input slice length.
+- Opaque-value preservation proves byte retention only, not semantic correctness.
+- Differential / corpus tests are supporting evidence, not substitutes for protocol-contract checks.
+
+## 11. Implementation sequence and gates
+
+After design review, split implementation into the following steps:
+
+1. **G1 — Boundary Model Freeze**: freeze boundary expressions, parent/child slices, consumption modes, and error semantics.
+2. **G2 — Descriptor Mapping**: define mapping from Protobuf / NAS metadata to the abstract boundary model and implement static rejection rules.
+3. **G3 — Minimal Runtime Primitives**: implement bounded reader, checked length/count, consumed result, and exact/prefix contracts.
+4. **G4 — NAS Framing Integration**: integrate NAS LV, TV, TLV, TLV-E, and fixed-header framing.
+5. **G5 — Delegated Structure Integration**: integrate only delegated layouts with established boundaries; unresolved paths remain blocked.
+6. **G6 — Proof-oriented Tests**: add positive/negative boundary cases, overrun, truncation, overflow, unknown-branch, and corpus regression tests.
+7. **G7 — NAS Review Gate**: independently review protocol mapping, Schema contracts, and Runtime evidence before considering other protocols.
+
+Each gate should have its own Issue, acceptance criteria, and evidence. Passing a design document does not imply Runtime acceptance.
+
+## 12. Current disposition
+
+- 78/78 means the Schema source-contract inventory was reviewed. It does not mean all 78 protocol semantics or Runtime paths were verified.
+- The eight boundary categories are composable contract labels, not eight mutually exclusive Runtime variants.
+- The generic Runtime safety foundation is bounded slice + consumed length + exact/prefix policy.
+- NAS framing, generic structural layout, and delegated semantic decoding must remain separate.
+- UnknownButBounded may be preserved within its boundary; UnknownBoundary must fail closed.
+- NAS remains the first priority. PFCP/GTP are outside this phase.
+- This document is a design draft. The model is not frozen, implementation is unchanged, and no Runtime validation is claimed.
+
+## 13. References
+
+- NAS delegated parent-boundary audit: PR #22 (Chinese and English reports)
+- NAS generic mapping / incomplete-rule audit: Issue #20
+- 3GPP TS 24.501: NAS message and IE framing / semantics
+- RFC 3748 §4: EAP packet format and packet length
+- 3GPP TS 23.003 §9.1: APN / DNN label structure
+- 3GPP TS 24.008: GPRS Timer encodings
+
+Use the editions pinned by the relevant focused audits for external specifications. This design does not treat unpinned references as protocol evidence.
