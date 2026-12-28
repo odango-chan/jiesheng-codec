@@ -415,3 +415,178 @@ The current association-list context representation can contain duplicate fact I
 At NAS consolidated commit `e87ce8adf53550152b2f3858e69aecd599a373fd`, 88 Lean modules contain 375 theorem declarations. The current workflow explicitly axiom-audits 357; 18 declarations are not individually included. See [LEAN-THEOREM-INVENTORY.md](LEAN-THEOREM-INVENTORY.md). This is an audit-coverage gap, not evidence of false results. The next CI improvement should generate the full theorem list and audit all declarations automatically.
 
 **Freeze gate:** do not translate the complete CoreSyntax into Lean or claim T0–T8 closure until the above amendments are incorporated, all theorem signatures and assumptions are inventoried, and an independent reviewer accepts the revised design.
+
+
+## 14. Quantified theorem contracts — the no-per-message proof boundary
+
+This section turns the project objective into explicit theorem contracts. It is a **design-level contract**, not Lean implementation and not a freeze of the current CoreSyntax. Names below are obligation names, not committed Lean identifiers.
+
+### 14.1 Domains and relations
+
+Let:
+- (P) be a versioned protocol profile with a finite supported CoreSyntax constructor set;
+- (S) be a SourceContract containing a DescriptorSet, typed custom options, registry metadata and normative provenance;
+- (D) be a normalized immutable Plan;
+- (C) be an explicitly typed invocation context;
+- (X) be a typed structured value;
+- (B) be a bounded Wire (sequence of Octets in 0..255);
+- (K) be the consumed end in the declared coordinate unit;
+- (R) be contractually retained information;
+- (Q) be a multi-dimensional resource budget.
+
+The semantic relations are independent:
+- (mathrm{MeaningSource}(P,S)) is derived from normative protocol clauses and the reviewed source contract;
+- (mathrm{MeaningPlan}(P,D)) is defined by the formal CoreSyntax semantics;
+- (mathrm{EncSpec}(P,S,C,X,B)) defines permitted Encode behavior;
+- (mathrm{DecSpec}(P,S,C,B,X,K,R)) defines permitted Decode behavior;
+- (mathrm{RejectSpec}) defines mandatory rejection classes, stages and observations;
+- (mathrm{ResourceSpec}) defines per-constructor charges, budget composition and progress.
+
+No relation above may be defined by calling Go or Rust implementation code.
+
+### 14.2 T0 — generic Load soundness and completeness
+
+Define (mathrm{SourceWF}(P,S)) to mean: source identity/provenance is valid; all wire-affecting metadata is represented; all required constructs belong to the supported profile; references, scopes, lengths, regions, conditions and dispatch rules satisfy the static contract; and no unknown required wire-affecting option is silently discarded.
+
+Define (mathrm{PlanWF}(P,D)) as the corresponding normalized-plan well-formedness relation.
+
+**T0-Sound (universal):**
+
+[
+orall P,S,D,;
+mathrm{ProfileOK}(P) land mathrm{SourceWF}(P,S)
+land mathrm{Load}(P,S)=mathrm{ok}(D)
+Rightarrow
+mathrm{PlanWF}(P,D) land
+mathrm{ObsEq}(mathrm{MeaningSource}(P,S),mathrm{MeaningPlan}(P,D)).
+]
+
+**T0-Complete (universal):**
+
+[
+orall P,S,;
+mathrm{ProfileOK}(P) land mathrm{SourceWF}(P,S)
+Rightarrow
+exists D,;
+mathrm{Load}(P,S)=mathrm{ok}(D) land
+mathrm{ObsEq}(mathrm{MeaningSource}(P,S),mathrm{MeaningPlan}(P,D)).
+]
+
+**T0-Reject:** if a required source construct is unsupported, a wire-affecting option is unknown, or source metadata is contradictory, Load returns the specified error and does not produce a weakened Plan.
+
+(mathrm{ObsEq}) must compare Encode domain/output, Decode domain/value/consumed end/retained data, rejection classes/stages and source-constrained resource bounds. Structural equality of descriptor fields is insufficient.
+
+### 14.3 T1 — well-formedness, support and fail-closed behavior
+
+**T1-WF:** every successful Load result satisfies (mathrm{PlanWF}).
+
+**T1-Support:** every Plan node is in the declared profile and has a complete constructor contract; no required node is downgraded to opaque or ignored without explicit source semantics.
+
+**T1-Reject:** every source-level contradiction or unsupported required construct is rejected at the earliest specified stage. Conversely, a well-formed supported source is not rejected merely because it is unfamiliar to the implementation.
+
+These must include nonempty accepted and rejected witnesses. “Always reject” cannot satisfy completeness; “always accept” cannot satisfy soundness.
+
+### 14.4 T2–T4 — generic constructor and composition theorems
+
+For every constructor (c) in the frozen profile, prove its local Encode, Decode, reject, cursor/region, progress and resource contracts under its explicit well-formedness premises.
+
+- **T2-Primitive:** bounded Octet/Wire operations, bit and byte order, typed coordinate conversions, range checks, cursor transitions, and preservation of unowned neighboring bits.
+- **T3-Composition:** if child plans satisfy their contracts and their declared regions/ownership conditions compose, the composed sequence/region/placement plan satisfies the corresponding contract. Include nested and repeated constructors only with explicit parent bounds and a well-founded progress measure.
+- **T4-Rules:** condition/presence, length/count and scoped-reference evaluation is deterministic under typed, available dependencies; unknown facts remain unknown; invalid or ambiguous references reject as specified.
+
+A proof for one fixed field layout is a lemma instance, not the universal constructor theorem.
+
+### 14.5 T5 and T6 — independent whole-plan Decode and Encode
+
+**T5-Decode-Sound:**
+
+[
+orall P,S,D,C,Q,B,X,K,R,;
+mathrm{Loaded}(P,S,D) land mathrm{ContextWF}(P,D,C)
+land mathrm{BudgetOK}(Q,B)
+land mathrm{ExecDecode}(D,C,Q,B)=mathrm{success}(X,K,R)
+Rightarrow mathrm{DecSpec}(P,S,C,B,X,K,R).
+]
+
+**T5-Decode-Complete:**
+
+[
+orall P,S,D,C,Q,B,X,K,R,;
+mathrm{Loaded}(P,S,D) land mathrm{ContextWF}(P,D,C)
+land mathrm{BudgetSufficient}(Q,B)
+land mathrm{DecSpec}(P,S,C,B,X,K,R)
+Rightarrow
+mathrm{ExecDecode}(D,C,Q,B)=mathrm{success}(X,K,R)
+]
+
+where completeness is relative to the declared supported profile and budget, and where the contract explicitly decides whether multiple valid DecSpec results are permitted.
+
+**T6-Encode-Sound:**
+
+[
+orall P,S,D,C,Q,X,B,;
+mathrm{Loaded}(P,S,D) land mathrm{ContextWF}(P,D,C)
+land mathrm{ValueAdmissible}(P,S,C,X)
+land mathrm{ExecEncode}(D,C,Q,X)=mathrm{success}(B)
+Rightarrow mathrm{EncSpec}(P,S,C,X,B).
+]
+
+**T6-Encode-Complete:** for every value in the declared Encode domain, with a sufficient budget, execution produces at least one wire representation permitted by EncSpec.
+
+T5 and T6 are independent. Neither may be defined by the inverse of the other. Each needs positive, negative, truncated/boundary and unsupported witnesses.
+
+### 14.6 T7 — conditional round-trip and canonicalization
+
+Round-trip theorems are derived corollaries, not the primary correctness definition.
+
+- **Value round-trip:** for (X) in the Encode-admissible domain, Decode(Encode(X)) returns the contractually normalized value, with the specified consumed end and retained data.
+- **Wire round-trip:** for (B) in the Decode-admissible canonical-wire domain, Encode(Decode(B)) returns (B), only when the protocol contract requires a unique canonical representation.
+- Where the protocol permits multiple representations, prove semantic equivalence rather than byte identity.
+
+The theorem premises must explicitly state the compatible Encode/Decode domains, context, profile, budget and normalization relation. Do not claim unconditional (Decode(Encode(X))=X) or (Encode(Decode(B))=B).
+
+### 14.7 T8 — Rust source refinement
+
+For a pinned Rust source revision (r), define representation relations (mathrm{Rep}_{r}) between formal and concrete inputs, plans, values, contexts, budgets and outcomes.
+
+**T8-Encode/Decode-Refinement:** for every public entry point and every reachable constructor path, concrete Rust execution simulates the abstract execution relation and therefore satisfies the independent EncSpec/DecSpec/RejectSpec.
+
+**T8-Safety:** on declared inputs, no out-of-bounds access, integer overflow, invalid memory access, data race or panic is possible except where the API contract explicitly exposes a recoverable error.
+
+**T8-Resource:** concrete resource counters respect ResourceSpec and the supplied budget; recursion/repetition terminates under the proved progress measure.
+
+The theorem must be bound to the exact source commit, compiler/toolchain, target, feature flags and verifier configuration. The trusted computing base must be documented. Unit tests, fuzzing, Kani bounded checks and Go differential tests are supplementary evidence, not substitutes for this refinement relation.
+
+### 14.8 The no-per-message theorem
+
+The core correctness theorem is universally quantified over (S) and (D), not specialized to a message name:
+
+[
+orall P,S,D,;
+mathrm{ProfileOK}(P) land mathrm{SourceWF}(P,S)
+land mathrm{Load}(P,S)=mathrm{ok}(D)
+Rightarrow
+mathrm{GenericPlanCorrect}(P,S,D).
+]
+
+Here (mathrm{GenericPlanCorrect}) is the conjunction of T0–T7 under the constructor contracts of the supported profile, and T8 is added only after Rust refinement is established.
+
+**Adding a message that uses existing constructors therefore requires:**
+1. a new SourceContract/DescriptorSet instance and normative traceability;
+2. generated or executable checks that the instance satisfies (mathrm{SourceWF}) and the supported-profile preconditions;
+3. positive/negative/boundary conformance vectors and independent field-level expectations;
+4. recorded Load and runtime results.
+
+It does **not** require a new hand-authored Lean theorem about that message. The universal generic theorem already quantifies over it. A new proof obligation is created only when the source requires a constructor or semantic rule outside the frozen profile, or when a protocol-specific claim is not reducible to the already-verified source contract.
+
+### 14.9 Non-vacuity and evidence gates
+
+Every theorem family must demonstrate:
+- at least one nonempty accepted case;
+- at least one required rejected case;
+- boundary cases at lower/upper limits and parent-region edges;
+- an explicit budget-sufficient case and budget-exhausted case where resources apply;
+- a counterexample test for every excluded assumption;
+- no placeholder predicate equal to `True`, zero-cost implementation, or always-rejecting operation standing in for semantics.
+
+The theorem contracts above are ready for mathematical review, not proof implementation. Their definitions, constructor set, assumptions and source-to-plan relation still require independent acceptance.
