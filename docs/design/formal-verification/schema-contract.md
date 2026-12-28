@@ -168,3 +168,21 @@ Before proposing a change, document the protocol clause, exact affected descript
 ### 13.4 Schema is a conformance fixture, not the generic language
 
 NAS is the first real-world conformance fixture. It helps discover missing generic semantics. It does not define the names or internal structure of the generic engine. The generic model must preserve valid NAS semantics without NAS-specific branches. PFCP must be inventoried independently to test whether the same constructs remain protocol-neutral.
+
+
+
+## 15. Schema Language contract boundary
+
+The Schema Language is a versioned source-description contract. It consists of the accepted Protobuf Descriptor subset, typed Custom Options, Registry schemas and reference rules, Profile declarations, provenance metadata, and compatibility rules. It is not identical to any one protocol Schema instance and is not the CoreSyntax grammar.
+
+The contract must specify:
+- accepted Protobuf field types, cardinalities, explicit-presence forms, oneof and nesting rules;
+- each Custom Option's stable identity, type, legal attachment points, required/optional status, default semantics, and version;
+- Registry key uniqueness, payload typing, reference resolution, ordering, and version compatibility;
+- Profile selection and the exact association among DescriptorSet, Options, Registry, and protocol baseline;
+- unknown extension preservation and fail-closed classification;
+- static validation and reproducible generated-artifact identity.
+
+Classify changes correctly. A new message/field expressed by existing description capabilities changes a Schema Instance. A reusable Option or Registry semantic changes the Schema Language/Contract and requires versioning and review. A new CoreSyntax constructor changes the generic engine language and requires a separate generic-sufficiency argument. These are not interchangeable changes.
+
+NAS and NEWNAS must be loaded as separate SourceContracts. The pinned NEWNAS snapshot is Schema 2.2.0 / Registry v6 for NewNAS 6G UL/DL Cooperation Protocol v0.5; the pinned NAS snapshot is Schema 2.4.0 / Registry v8 for 3GPP TS 24.501 V19.6.2. Their Options, common types, and Registries must never be mixed. See examples/README.md for exact provenance and include roots.
