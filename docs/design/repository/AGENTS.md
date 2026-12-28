@@ -15,7 +15,7 @@ Define repository ownership, package distribution, Python/Rust boundaries, build
 4. `repository-architecture.md`.
 5. `directory-ownership.md`.
 6. `docs/design/generic-codec/README.md` and `semantic-contracts.md`.
-6. `docs/experiments/poc/README.md` and the POC evidence it links to.
+7. `docs/experiments/poc/README.md` and the POC evidence it links to.
 
 ## Rules
 
