@@ -440,7 +440,7 @@ This check is independent of output bounds. Both must pass before any mutation.
 
 ### 15.2 Required corrections to the existing Rust POC before it can serve as a reference test harness
 
-These are not production Codec changes and are not made by this documentation update. Before treating the current POC as a trustworthy primitive reference, add tests and fixes for:
+These are POC-level corrections, not production Codec implementation. They have now been applied in src/lib.rs at commit 9d1aceb. The implementation adds BitRegion-bounded read/write helpers and tests for:
 1. width zero rejection on read and write;
 2. value-too-wide rejection on write;
 3. checked byte-length-to-bit-length multiplication;
@@ -454,4 +454,4 @@ The POC's current round-trip tests mask values to fit the selected width, so the
 
 The logical model is coherent enough to proceed to a small Rust implementation after the above decisions are accepted. It is not yet evidence that the existing POC is correct. The highest-value next action is to fix and test the primitive contract itself, then add a tiny Sequence executor using only those checked operations.
 
-The next slice should be variable-length bounded regions, but it should not begin until WIRE-001..WIRE-020 pass and the fixed-width implementation has an independently reviewed API.
+The next slice is variable-length bounded regions. Before treating this POC change as verified, obtain an Actions run for exact head 9d1aceb and confirm the new tests execute; the previous successful Actions run predates this source change and is not evidence for it.
