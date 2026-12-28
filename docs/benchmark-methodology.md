@@ -30,14 +30,16 @@ Compare the existing Go NAS Codec with the minimum Rust implementation needed fo
 The existing POC includes:
 - DescriptorSet cold-load comparison.
 - Warm prepared metadata read.
-- A three-octet AuthenticationReject prepared fixed-header plan benchmark, plus a production Go Decode/Encode baseline for the same complete message.
+- Fixed-header component measurements.
+- A selected-message Rust dispatch plan for AuthenticationReject and AuthenticationFailure, including one fixed-width nested mandatory V value.
+- Production Go public API Decode/Encode baselines for the same NAS vectors.
 - Generic bit primitive and Dynamic Protobuf microbenchmarks.
 
-The production Go measurements exercise the public nas-codec API. The Rust measurement currently exercises a prepared message plan selected by the caller; it does not yet include EPD/message-type dispatch or general mandatory/optional payload parsing. The Go/Rust plan comparison is a component microbenchmark, not an end-to-end production Codec comparison. Do not claim an end-to-end Rust speedup from it.
+The Rust dispatch workload includes EPD/message-type selection and mandatory-V value parsing, but only for the explicitly registered messages and flat scalar nested value layouts. It does not support optional IE payloads, LV/LV-E, conditions, Placement, or security envelopes. The Go numbers exercise the complete public production API. These same-vector results are useful, but they are not an apples-to-apples full-feature Codec comparison and must not be reported as an end-to-end Rust speedup. Rust allocation metrics are also not yet measured.
 
 ## Next comparison
 
-First run the fixed-header smoke test reliably in both languages. Then use the production Go Codec API as the Go baseline and port only the minimum corresponding behavior into Rust for one real NAS vector. Add further vectors only when they add a materially different workload. Do not redesign Placement or add a full runtime solely to increase benchmark coverage.
+Next add one LV workload, preferably AuthenticationRequest. Implement only the value-layout support its mandatory NG-KSI and ABBA fields require. Compare it against the production Go public API on the same bytes and message fields. Do not add optional IE payload handling, condition evaluation, Placement, or a full runtime solely to increase benchmark coverage.
 
 ## Reporting
 
