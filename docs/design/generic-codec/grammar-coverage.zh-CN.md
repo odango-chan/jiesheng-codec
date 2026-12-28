@@ -12,7 +12,7 @@ PROPOSED · 2026-12-28
 | [外框](../../validation/nas/nas-framing.zh-CN.md) | 7 | 5 种类别，9 种合法组合，669 个出现位置 |
 | [规则](../../../references/formal-verification/nas-grammar/rules.md) | 9 | R1–R9，833 个定义 |
 | [布局步骤](../../../references/formal-verification/nas-grammar/steps.md) | 9 | S1–S9，205 个布局内递归计 905 步，实用 7 类 |
-| [目标语法](semantic-contracts.md) | 11 | C1–C11，按第 3 节 PlanNode 计。长度、计数、条件与引用是类型化参数。 |
+| [历史候选语法](semantic-contracts.zh-CN.md) | 11 | C1–C11 是暂定执行节点清单，不是已接受的抽象类型体系或最终语法。必须依据 [ASN.1 对齐的类型模型与编码规则](type-system-and-encoding-rules.zh-CN.md) 重新协调。 |
 
 ## 2. 从源描述到计划
 
