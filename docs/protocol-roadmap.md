@@ -1,0 +1,68 @@
+# Protocol Roadmap — NAS First, PFCP Second
+
+**Status:** design baseline, pending review  
+**Date:** 2026-12-28
+
+## 1. Why this order
+
+NAS is first because existing Schema, Go Codec, corpus, regression vectors, and formal-analysis work provide a substantial reference set. PFCP is second because it tests whether the generic engine supports a materially different protocol without NAS assumptions.
+
+The engine is not NAS-shaped. Generic constructs are defined from reusable wire semantics; each protocol mapping is independently derived from its standards.
+
+## 2. NAS phase
+
+Inputs:
+- NAS Protobuf DescriptorSet and versioned custom options/registry metadata from ca-schemas;
+- applicable 3GPP NAS and lower-layer framing clauses;
+- real and synthetic golden vectors with provenance/licensing;
+- existing Go implementation and corpus in nas-codec as reference evidence.
+
+Inventory message dispatch/headers, bit fields/shared octets, V/LV/TV/TLV/TLV-E and applicable extensions, fixed/variable values, optional/conditional presence, oneof/discriminator, length/count derivation, repeated/nested structures, Placement/anchors/trailers, security/delegated payload boundaries, direction-specific rules, and unknown/reserved/unsupported values.
+
+For every construct report source expressibility, Load, Decode, Encode, formal status, Rust implementation, and tests. A message is not fully supported if any reachable required path is unsupported or tested in only one direction.
+
+### Representative vertical slice
+
+Choose the slice from the real DescriptorSet after inventory, not by hard-coding a message into the core. It must include:
+- standards-derived field expectations independent of Go;
+- field-by-field Decode assertions, not only Decode→Encode;
+- Encode byte assertions;
+- round-trip where justified;
+- malformed/truncated/boundary cases;
+- exact consumed-end and parent-boundary checks;
+- Lean construct/lemma mapping;
+- Rust/Go differential replay as supplementary evidence.
+
+### NAS acceptance
+
+Accept the declared scope only when required constructs are expressible; Load accepts valid descriptors and rejects invalid/unsupported ones; Decode and Encode independently meet specifications; declared message paths have execution coverage; clauses and field metadata are independently reviewed; formal claims are limited to proved constructs and refined Rust paths; corpus and synthetic tests have no unexplained differences.
+
+A full inventory of 58 messages is adapter conformance, not 58 separate proofs of the generic engine.
+
+## 3. PFCP phase
+
+Start PFCP only after the NAS generic vertical slice and source/plan/runtime boundaries are stable.
+
+Independently identify PFCP version and normative clauses; inventory message headers/types, IE type/length framing, grouped/repeated/conditional IEs and vendor extensions; map fields to Protobuf values/custom metadata; identify reusable CoreSyntax constructs and genuine gaps; create PFCP golden vectors and independent field assertions.
+
+Reuse generic bit/byte, bounded-region, sequence, repetition, nested-scope, choice, and engine theorems only where assumptions match. Do not reuse NAS field constraints, dispatch tables, condition/presence facts, descriptor conformance, or NAS-specific external-context assumptions.
+
+If PFCP needs a new generic construct, define and prove it before using it in the adapter.
+
+## 4. Scope exclusions
+
+NGAP, GTP, SBI, and other protocols are not delivery targets in this phase. They must not expand committed scope before NAS and PFCP establish the architecture.
+
+## 5. Milestones
+
+| Milestone | Deliverable | Exit condition |
+|---|---|---|
+| R0 | Generic architecture/contract | Reviewed boundaries and non-goals |
+| R1 | CoreSyntax and WF model | Typed grammar, independent semantics, rejection matrix |
+| R2 | Lean proof dependency graph | T0–T8 mapped to constructs and theorem assets |
+| R3 | Rust core vertical slice | Compositional path with tests/refinement evidence |
+| R4 | NAS representative slice | Real DescriptorSet, independent field/byte checks, differential replay |
+| R5 | NAS declared support scope | Required construct/message conformance and explicit unsupported list |
+| R6 | PFCP adapter | Independent PFCP mapping and reuse report |
+
+Each milestone closes with a reviewable artifact, exact commit, tests, known limitations, and a decision to proceed, revise, or block. Code compilation alone does not close a milestone.
