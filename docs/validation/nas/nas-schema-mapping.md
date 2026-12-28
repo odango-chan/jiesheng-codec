@@ -693,6 +693,57 @@ Types 1/2/3 still need exact branch-width checks (4/16/20 octets, each tested sh
 
 All corrections are proposals for separate Schema review. No changes to the pinned inputs or generic grammar follow automatically.
 
+### 4.1.16 Protocol-semantic audit ledger for all 35 Choice groups
+
+This section separates structural closure from protocol-semantic verification. **Complete member references do not prove that selector values, branch lengths, or receiver behavior for unknown values have passed protocol review.** The pinned inputs contain 35 Choice groups and 154 members. This ledger tracks each group without marking unreviewed items as PASS.
+
+| # | Choice group | Selector source / selection mechanism | Current protocol-audit status |
+|---:|---|---|---|
+| 1 | `SuciImsiContent.scheme_output` | Sibling `protection_scheme_id` | Structural closure only; verify scheme values, output lengths, and empty/unknown schemes |
+| 2 | `PartialTrackingAreaIdentityList.content` | Sibling `type_of_list` | Structural closure only; verify list types, element counts, and termination boundary |
+| 3 | `CiotSmallDataContainer.contents` | `data_type` in a shared octet | Structural closure only; verify selector bit ranges, shared-octet ownership, and payload lengths |
+| 4 | `OperatorDefinedAccessCategoryCriteriaComponent.criteria_value` | Sibling `criteria_type` | Structural closure only; verify Criterion values and each selected payload encoding |
+| 5 | `ServiceAreaListPartialList.content` | Sibling `type_of_list` | Structural closure only; verify list types, PLMN/TAC combinations, and element boundaries |
+| 6 | `SorTransparentContainer.bit4_flag` | Sibling `sor_data_type` | Structural closure only; verify the data-type/flag condition |
+| 7 | `SorTransparentContainer.bit3_flag` | Sibling `sor_data_type` | Structural closure only; verify the data-type/flag condition |
+| 8 | `SorTransparentContainer.bit2_flag` | Sibling `sor_data_type` | Structural closure only; verify the data-type/flag condition |
+| 9 | `SorTransparentContainer.payload` | Sibling `sor_data_type` | Structural closure only; verify payload type, ordering, and container boundary |
+| 10 | `SorCmciRule.criterion_value` | Sibling `criterion_type` | Structural closure only; verify Criterion values, combination constraints, and lengths |
+| 11 | `UeParametersUpdateTransparentContainer.bit2_flag` | Sibling `upu_data_type` | Structural closure only; verify the data-type/flag condition |
+| 12 | `UeParametersUpdateTransparentContainer.payload` | Sibling `upu_data_type` | Structural closure only; verify payload type, ordering, and container boundary |
+| 13 | `UeParametersUpdateDataSet.data_set` | Sibling `data_set_type` | Structural closure only; verify Data Set type values and branch boundaries |
+| 14 | `PeipsAssistanceInformationTypeParameter.information_value` | Sibling `type_of_information` | Structural closure only; verify information-type values and branch payloads |
+| 15 | `RelayKeyRequestParameters.ue_id` | Sibling `ue_id_type` | Structural closure only; verify UE ID types and identity-format selection |
+| 16 | `N3iwfIdentifier.identifier_entry` | Sibling `n3iwf_identifier_type` | Structural closure only; verify IPv4/IPv6/IPv4v6/FQDN lengths and delegation boundary |
+| 17 | `Type6IeContainerEntry.value` | Embedded IEI `iei` | Structural closure only; Unknown is selected by NOT-IN and Entry Length is bounded; verify all known IEI mappings |
+| 18 | `LpWuspsAssistanceInformationType.value` | Sibling `type_of_information` | Structural closure only; verify information-type values and payload boundaries |
+| 19 | `AdditionalParameter.value` | Sibling `container_identifier` | Structural closure only; verify EPCO identifiers, Length Width, and Unknown consumption boundary |
+| 20 | `PacketFilterComponent.component` | Wire Type Octet | Partial review; unknown Component has no independent length and must fail closed; verify every known type/value/length |
+| 21 | `QosFlowParameter.value` | Sibling `identifier` | Partial review; scope risk for EPS Bearer Identity 0x07 direction rule identified; other identifiers/lengths remain |
+| 22 | `MulticastMbsSessionInformation.multicast_mbs_session_id` | Sibling `type_of_multicast_mbs_session_id` | Structural closure only; verify type values 1/2/3, address lengths, and empty-branch behavior |
+| 23 | `ServiceLevelAaParameter.value` | Sibling `parameter_type`; some branches share the Type Octet | Structural closure only; verify Type-1/Type-4, zero-width branch, Length Width, and shared-octet behavior |
+| 24 | `Non3gppDevice.connection_information` | Ancestor `Non3gppDeviceInformation.pdu_session_type` | Structural closure only; verify ancestor context, PDU type, and connection-information branch |
+| 25 | `Ipv6ConnectionInformation.ipv6_address_or_prefix` | Sibling `ipv6_prefix_present` | Structural closure only; verify flag polarity, address/prefix lengths, and exact consumption |
+| 26 | `Ipv4v6ConnectionInformation.ipv6_address_or_prefix` | Sibling `ipv6_address_or_prefix_presence` | Structural closure only; verify flag polarity, address/prefix lengths, and exact consumption |
+| 27 | `RemoteUeId.remote_ue_id` | Ancestor `remote_ue_id_type` + `remote_ue_id_format` | Partial review; CP-PRUK + 64-bit-string has no defined branch and must be rejected; verify other combinations |
+| 28 | `EcsAddress.ecs_address` | Sibling `type_of_ecs_address` | Structural closure only; verify ECS type values, FQDN delegation, and branch lengths |
+| 29 | `N3qaiParameter.contents` | Sibling `identifier` | Structural closure only; verify identifiers, parameter lengths, and unknown-parameter boundary |
+| 30 | `QosRule.packet_filter_list` | Sibling `rule_operation_code` | Partial review; operation 1–6 list selection mapped; eight false trailer rejections identified; list branches still need execution tests |
+| 31 | `RemoteUeProtocolAndAddressInformation.address_information` | Composite sibling facts `protocol_used` + UDP/TCP flags | Structural closure only; verify six IPv4/IPv6/Ethernet branches and no-address cases |
+| 32 | `FiveGsMobileIdentity.identity` | Sibling `type_of_identity` | Structural closure only; verify seven identity types, first-octet bit reuse, and empty No-Identity branch |
+| 33 | `SuciIdentity.suci_content` | Ancestor `FiveGsMobileIdentity.supi_format` | Structural closure only; verify IMSI/NAI/GCI/GLI selection, ancestor-instance binding, and lengths |
+| 34 | `ServiceLevelAaServerAddress.address` | Sibling `address_type` | Partial review; meanings of 1/2/3/4 and Spare=ignore verified; exact widths and Codec behavior remain |
+| 35 | `PduAddress.pdu_address_information` | Sibling `pdu_session_type_value` | Partial review; types 1/2/3, Reserved handling, SI6LLA direction, and 16-octet trailer reviewed; exact lengths/runtime behavior remain |
+
+#### Current audit disposition
+
+- **35/35** Choice groups are listed; the prior structural inventory reports closure for all 154 members.
+- **6/35** groups have partial protocol-semantic review records: QoS Rule, PDU Address, Service-level-AA Server Address, QosFlowParameter, PacketFilterComponent, and RemoteUeId. “Partial” does not mean the whole group passed.
+- **29/35** groups have not completed value-by-value normative review. Closed structural bindings do not replace selector-table verification.
+- No unfinished item is marked PASS. This ledger does not justify a new CoreSyntax constructor.
+- Continue group by group: verify selector values from the normative table, then each branch's wire length/order, then receiver behavior for Unknown/Reserved/Spare and the enclosing boundary. Each group needs positive, absent, invalid-selector, short, long, and Encode/Decode comparison vectors.
+- This remains audit/design work. It does not authorize changes to the pinned Schema, Runtime, or Rust implementation.
+
 ## 5. NAS-to-CoreSyntax mapping deliverable
 
 Create a machine-readable mapping matrix and a human-readable design report.
