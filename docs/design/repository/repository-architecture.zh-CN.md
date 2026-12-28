@@ -182,9 +182,11 @@ Rust Protobuf 技术栈仍需决策。例如 `prost` + `prost-reflect`，或其�
 2. **rust-check.yml**：格式、Clippy、Rust 单元/集成测试、依赖策略。
 3. **python-check.yml**：Ruff、Pyright、pytest、包元数据检查。
 4. **wheel-build.yml**：多平台 Wheel 矩阵、安装 Wheel、运行 Python API 冒烟测试。
-5. **schema-check.yml**：在 `examples/**`、生成器锁定/配置或生成脚本变化时运行；验证固定版本来源，向 `target/schema/<snapshot-id>/` 生成 DescriptorSet，检查生成成功和确定性元数据，并可上传本次运行专属 Artifact。只有存在经过批准的已提交基线时，才要求逐字节漂移比较。
+5. **schema-check.yml**：在 `examples/**`、生成器锁定/配置或生成脚本变化时运行；验证固定版本来源，向 `target/schema/<snapshot-id>/` 生成 DescriptorSet，检查生成成功，在干净输出目录中重复生成两次并比较 SHA-256，并可上传本次运行专属 Artifact。只有存在经过批准的已提交基线时，才要求逐字节漂移比较。
 6. **poc.yml**：只运行可行性实验；仅对 `experiments/poc/**` 路径变化触发，也支持手动启动。
 7. **release.yml**：Owner 批准后的 Tag/Release 流程。
+
+当前 `poc.yml` 属于 P0 探索性例外，不是 Hermetic Workflow。其记录的工具版本仅用于描述实际运行环境，不代表版本已固定。不得将其结果作为决策级性能证据。在把 POC 结果用于实现选型或公开性能结论前，必须通过独立变更按目录归属政策将其加固到 P1。本治理 PR 不修改 POC Workflow。
 
 默认 PR 门禁应运行相关的确定性检查。仅修改文档时不应运行 POC 性能测试。发布前必须完成支持平台上的 Wheel 构建。
 
