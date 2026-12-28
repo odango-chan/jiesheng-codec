@@ -654,6 +654,43 @@ Five groups supply 20 member references to five rules. All 20 bindings are BOTH 
 
 These are unexecuted design vectors. At Load, report unresolved widths and condition scope before admitting the affected paths. On a failed branch, stay inside the enclosing limit and publish no partial value or output. No additional generic constructor follows from this inventory.
 
+### 4.1.15 Protocol review of four choice contracts
+
+This review compares the pinned Schema with TS 24.501 V19.6.2. Links below lead to a version-labelled reproduction of the clauses. The comparison covers local wire structure. Procedure state and the validity of a requested session change are outside its scope. The findings below update the open questions in §4.1.14.
+
+#### QoS rule trailers
+
+[Figure 9.11.4.13.2, table 9.11.4.13.1 and NOTE 1](https://www.itecspec.com/3gpp/24.501/s/9.11.4.13) distinguish creation, deletion and modification. Let P mean the precedence octet is present. Let Q mean the shared segregation/QFI octet is present. A pair lists P then Q. A one means present. The table mandates both for creation and excludes both for deletion. It does not impose the creation requirement on modifications. The diagram marks both octets conditional. Q requires P. The modification rows below are the resulting structural interpretation.
+
+| Operation | Filter count | Wire pairs | Pinned pairs |
+|---|---:|---|---|
+| 1 create | 0–15 | 11 | 11 |
+| 2 delete rule | 0 | 00 | 00 |
+| 3 add filters | 1–15 | 00, 10, 11 | 11 |
+| 4 replace filters | 0–15 | 00, 10, 11 | 11 |
+| 5 delete filters | 1–15 | 00, 10, 11 | 11 |
+| 6 leave filters unchanged | 0 | 00, 10, 11 | 11 |
+
+**Finding — overly restrictive presence rules.** A truth-table check extracted operation sets from the three biconditional bindings in `R-QOSRULE-PRECEDENCE` and `R-QOSRULE-QFI-OCTET`. All three sets are {1,3,4,5,6}. Both Q bindings also require P. Across six operations and four pairs, both models accept 6 and reject 10. The pinned bindings alone reject the other 8 (four modifications × two omissions). This check evaluated predicates only. No Codec ran.
+
+Proposed correction: require both on creation, forbid both on rule deletion and enforce Q implies P for modifications. Keep the two Q fields together. Encode preserves absence even when a present value could be zero. Decode finishes the counted list first. Within the declared rule length, 0/1/2 remaining octets map to 00/10/11. Reject other lengths and operation conflicts. A lone octet is precedence. Q alone is an invalid Encode input. For operation 6, `C0`, `C0 01` and `C0 01 01` distinguish these three lengths. The list-end anchor remains unchanged.
+
+#### PDU address
+
+[Figure and table 9.11.4.10.1](https://www.itecspec.com/3gpp/24.501/s/9.11.4.10) fix the trailer at 16 octets and require SI6LLA = 0 from UE to network. For types 1/2/3 the value lengths excluding IEI and length are 5/9/13 with the flag clear and 21/25/29 with it set, subject to the enclosing message.
+
+[5GSM occurrences](../../../examples/NAS/schema/nas_5gsm.proto) expose two distinct gaps. The Accept range 5–29 admits a 28-octet type 3 value with the flag set at the range check alone. The Request field `suggested_interface_identifier` fixes the length at 9. A first byte of `0A` followed by eight identifier octets meets that bound. The present direction predicate allows the trailer to be absent in this uplink case despite the illegal flag. Specify a typed 128-bit trailer width and check the flag independently of field presence. Keep the external sender condition separate.
+
+#### EPS bearer identity
+
+[Table 9.11.4.12.1 and parameter coding](https://www.itecspec.com/3gpp/24.501/s/9.11.4.12) prohibit UE transmission of parameter 0x07. Downlink does not require 0x07 in every parameter. The same description type occurs in Modification Request, Establishment Accept and Modification Command. Preserve identifier selection. Express the direction restriction as a necessary condition on 0x07. A downlink 0x01 selects 5QI without requiring EPS bearer identity. Uplink 0x07 violates the sender rule. A global biconditional fails the first case. Selected-branch evaluation avoids that conflict, but the scope needs explicit specification. This finding does not establish a runtime failure or a receiver discard policy.
+
+#### Service-level-AA server address
+
+[Table 9.11.2.12.1](https://www.itecspec.com/3gpp/24.501/s/9.11.2.12) fixes the address payload at 4/16/20 octets for types 1/2/3. Including the type gives 5/17/21. For each, test one short, exact and one long. The IE range 2–255 cannot distinguish these cases. Add typed 32/128-bit widths for the two standalone branches. Keep the existing IPv4 then IPv6 order for type 3 and bounded delegation for type 4. A spare type is ignored on reception. Consume only its bounded region and expose no known address. An open enum alone cannot specify this behavior. A missing outer boundary still precludes a safe skip.
+
+All corrections are proposals for separate Schema review. No changes to the pinned inputs or generic grammar follow automatically.
+
 ## 5. NAS-to-CoreSyntax mapping deliverable
 
 Create a machine-readable mapping matrix and a human-readable design report.
