@@ -2,6 +2,8 @@
 
 # Rust Runtime 设计
 
+> **术语迁移：** 与 ASN.1 对齐的 TypeExpr/Component/Presence/WirePlan 目标模型见 [semantic-contracts.zh-CN.md](semantic-contracts.zh-CN.md) 第 2.7 节，目前仍是提案。本文 Rust 类型名和模块映射仍对应现有执行语法；提案接受前不得据此改名或实现。
+
 **状态：** 设计基线，待评审  
 **日期：** 2026-12-28
 
