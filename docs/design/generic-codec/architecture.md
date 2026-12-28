@@ -14,7 +14,13 @@ The core must not know NAS/PFCP message names or protocol-specific field identit
 
 The success criterion is that adding a message which uses only already-supported constructs requires a correct Schema/Descriptor instance and conformance evidence—not a new engine implementation or a fresh proof of the engine.
 
-## 2. Design principles
+## 2. Type and encoding-rule architecture
+
+The generic engine separates the ASN.1-aligned abstract type/value model from wire encoding rules. The canonical vocabulary and BER-first profile boundary are owned by [type-system-and-encoding-rules.md](type-system-and-encoding-rules.md). BER is the first encoding-rules profile; it is not the universal internal wire model. Future PER is a separate profile and must not require redesigning the canonical type/value model or common runtime lifecycle.
+
+NAS and PFCP are protocol-specific wire dialects. They are not BER. Their own normative field framing, bit layout, length/count semantics, and boundaries must be mapped independently into the canonical model and CoreSyntax. Protobuf DescriptorSet is a source representation, not an ASN.1 type system or a wire encoding rule.
+
+## 3. Design principles
 
 1. Protocol-neutral core; no message-specific branches.
 2. Standards and independently reviewed Schema contracts define correctness; neither Go nor Rust output does.
@@ -25,7 +31,7 @@ The success criterion is that adding a message which uses only already-supported
 7. Prove generic constructs and composition once; validate protocol descriptors against those contracts.
 8. Microbenchmarks are feasibility signals; only equivalent real protocol workloads support end-to-end comparisons.
 
-## 3. Public lifecycle
+## 4. Public lifecycle
 
 ### Load
 
@@ -37,7 +43,7 @@ Load preserves field identity, type, presence, ordering, and wire-affecting meta
 
 
 
-### 3.1 Internal Load stages and output granularity
+### 4.1 Internal Load stages and output granularity
 
 Load is the only public loading operation. Internally it performs loss-preserving Descriptor parsing → SourceContract validation → lossless Schema-to-CoreSyntax-IR lowering → IR-to-ProfilePlan instantiation and static checks. Public Load returns only Loaded(ProfilePlan) or a typed LoadError. CoreSyntax IR is an internal intermediate representation, not a separate public API.
 
