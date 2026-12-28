@@ -960,11 +960,12 @@ Kani、属性测试或模糊测试可以提供有界或经验性证据，但不�
 
 ```
 SourceMeaning(P,S) = {
-  send : C × X × B → Prop,
-  receive : C × B × X × K × R → Prop,
+  sendWire : C × X × B → Prop,
+  receiveWire : C × B × X × K × R → Prop,
+  semanticMetadata : TypedSemanticOnlyMetadata(S),
   rejectLoad : S × LoadErrorClass → Prop,
-  rejectSend : C × X × EncodeErrorClass → Prop,
-  rejectReceive : C × B × DecodeErrorClass → Prop,
+  rejectWireSend : C × X × EncodeErrorClass → Prop,
+  rejectWireReceive : C × B × DecodeErrorClass → Prop,
   resourceBound : C × InputShape × ResourceBound → Prop
 }
 ```
@@ -981,7 +982,7 @@ ResourceBound 是 §7.1 七个资源维度的上限元组。它必须记录单�
 - PlanReject(P,D,C,input,error)
 - PlanResource(P,D,C,input,usage)
 
-MeaningPlan(P,D) 是恰好包含上述四个关系的记录。其定义递归于有限 Plan 语法和显式表达式/条件语义。它不能通过调用 Rust Interpreter、Go 实现或操作性 Exec 关系来定义。
+MeaningPlan(P,D) 包含四个执行关系，以及保真保留的类型化 semantic-only 元数据。执行关系递归定义于有限 Wire Plan 语法和 wire-executable 条件语义。Semantic-only 元数据通过独立的无损映射保留，不会转换为可执行 Plan 节点。MeaningPlan 不能通过调用 Rust Interpreter、Go 实现或操作性 Exec 关系来定义。
 
 必须区分：
 - MeaningSource：协议/源合同允许什么；
@@ -1019,15 +1020,17 @@ PlanDec(P,D,C,B,X,K,R) ∧ BudgetSufficientDec(P,D,C,Q,B)
 
 ### 16.4 精确可观察等价
 
-`ObsEq(MeaningSource(P,S), MeaningPlan(P,D))` 表示在相同 Profile 和合同版本下，以下各项全部成立。
+`ObsEq(MeaningSource(P,S), MeaningPlan(P,D))` 表示在相同 Profile 和合同版本下，以下各项全部成立。Encode/Decode 等价只针对线上格式语义；基础 Codec 不执行协议适用性条件。
 
 **Encode 等价：**
 
-`∀C,X,B. SourceEnc(P,S,C,X,B) ↔ PlanEnc(P,D,C,X,B)`
+`∀C,X,B. SourceWireEnc(P,S,C,X,B) ↔ PlanEnc(P,D,C,X,B)`
 
 **Decode 等价：**
 
-`∀C,B,X,K,R. SourceDec(P,S,C,B,X,K,R) ↔ PlanDec(P,D,C,B,X,K,R)`
+`∀C,B,X,K,R. SourceWireDec(P,S,C,B,X,K,R) ↔ PlanDec(P,D,C,B,X,K,R)`
+
+**Semantic-only 元数据保留：** S 中每条 SEMANTIC_ONLY 规则及 Binding 都必须在 D 中保留相同的稳定规则/字段身份、类型化表达式、Scope、Presence Relation 和规范引用。保留不代表执行该条件，也不代表已经完成协议符合性校验。
 
 **拒绝等价：** 对每种源级和操作级非法类别，源关系与 Plan 关系必须在强制拒绝类别、阶段以及合同可观察的位置/消耗行为上保持一致。若协议未规定精确错误标签，Profile 可以定义抽象错误类别，但映射必须稳定并有文档记录。
 
@@ -1051,7 +1054,7 @@ WireAdmissible(P,S,C,B) := ∃X,K,R. SourceWireDec(P,S,C,B,X,K,R)
 必须满足：
 
 ```
-ValueAdmissible(P,S,C,X) → ¬∃e. MustRejectEnc(P,S,C,X,e)
+WireValueAdmissible(P,S,C,X) → ¬∃e. MustRejectEnc(P,S,C,X,e)
 WireAdmissible(P,S,C,B) → ¬∃e. MustRejectDec(P,S,C,B,e)
 ```
 
