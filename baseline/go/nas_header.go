@@ -69,6 +69,7 @@ func compileFixedHeaderPlan(files *protoregistry.Files, messageName string) (*fi
 		desc protoreflect.FieldDescriptor
 		order uint32
 		role int32
+		format int32
 		bitOctet, bitMSB, bitWidth uint64
 		hasOctet, hasMSB, hasWidth bool
 		minOctets, maxOctets uint64
@@ -83,6 +84,7 @@ func compileFixedHeaderPlan(files *protoregistry.Files, messageName string) (*fi
 		if err != nil { return nil, fmt.Errorf("%s.%s metadata: %w", messageName, fd.Name(), err) }
 		if !ok { continue }
 		role, _ := optionEnum(meta, "wire_role")
+		format, _ := optionEnum(meta, "format")
 		orderValue, hasOrder := optionUint(meta, "encoding_order")
 		if !hasOrder || orderValue == 0 { return nil, fmt.Errorf("%s.%s has no encoding_order", messageName, fd.Name()) }
 		order := uint32(orderValue)
@@ -93,7 +95,7 @@ func compileFixedHeaderPlan(files *protoregistry.Files, messageName string) (*fi
 		width, hasWidth := optionUint(meta, "bit_width")
 		minOctets, hasMin := optionUint(meta, "value_min_octets")
 		maxOctets, hasMax := optionUint(meta, "value_max_octets")
-		field := rawField{desc:fd, order:order, role:role, bitOctet:octet, bitMSB:msb, bitWidth:width,
+		field := rawField{desc:fd, order:order, role:role, format:format, bitOctet:octet, bitMSB:msb, bitWidth:width,
 			hasOctet:hasOctet, hasMSB:hasMSB, hasWidth:hasWidth, minOctets:minOctets, maxOctets:maxOctets,
 			hasMinOctets:hasMin, hasMaxOctets:hasMax}
 		if value, ok := optionUint(meta, "value_min"); ok { field.minValue = &value }
@@ -103,7 +105,7 @@ func compileFixedHeaderPlan(files *protoregistry.Files, messageName string) (*fi
 	sort.Slice(rawFields, func(i, j int) bool { return rawFields[i].order < rawFields[j].order })
 	headerFields := rawFields[:0]
 	for _, field := range rawFields {
-		if field.role != 1 && field.role != 2 { break }
+		if field.role != 1 && field.role != 2 && !(field.role == 3 && field.format == 1) { break }
 		headerFields = append(headerFields, field)
 	}
 	rawFields = headerFields
