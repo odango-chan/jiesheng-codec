@@ -222,6 +222,67 @@ BER is a first-class profile, not the universal internal wire model.
 
 For the supported BER subset, specify:
 
+### 5.1.1 Universal tag assignment inventory
+
+The following universal tag assignments are taken from X.680:2021, Table 1. They are part of the ASN.1 type/tag baseline. BER identifier encoding is specified by X.690 §8.1.2. A tag number alone is not a complete identifier: class and primitive/constructed form also matter.
+
+| Universal tag | ASN.1 type or assignment | Canonical semantic family | Review note |
+|---:|---|---|---|
+| 0 | Reserved for encoding rules | BEREndOfContents | EOC is an encoding-rule terminator, not an ordinary ASN.1 value type |
+| 1 | BOOLEAN | Boolean | Primitive BER contents |
+| 2 | INTEGER | Integer | Arbitrary precision abstract integer |
+| 3 | BIT STRING | BitString | Contents include unused-bit count |
+| 4 | OCTET STRING | OctetString | Primitive and constructed BER forms require separate review |
+| 5 | NULL | Null | Empty contents |
+| 6 | OBJECT IDENTIFIER | ObjectIdentifier | Arc encoding and validity |
+| 7 | ObjectDescriptor | ObjectDescriptor / CharacterString subtype | Do not omit from the tag inventory merely because it is legacy |
+| 8 | EXTERNAL and INSTANCE OF | External / InstanceOf | Same universal tag; abstract type identity comes from the ASN.1 source |
+| 9 | REAL | Real | Special values and binary/decimal forms |
+| 10 | ENUMERATED | Enumerated | Integer-like contents, distinct abstract type |
+| 11 | EMBEDDED PDV | EmbeddedPdv | Structured identification plus data value |
+| 12 | UTF8String | CharacterString(UTF8String) | Character repertoire/encoding is type-specific |
+| 13 | RELATIVE-OID | RelativeObjectIdentifier | Relative arc sequence |
+| 14 | TIME | Time | TIME useful subtypes share this tag where specified |
+| 15 | Reserved for future editions | Reserved | Must not be assigned by this implementation |
+| 16 | SEQUENCE and SEQUENCE OF | Sequence / SequenceOf | Constructed encoding |
+| 17 | SET and SET OF | Set / SetOf | Constructed encoding; abstract set semantics remain distinct |
+| 18 | NumericString | CharacterString(NumericString) | Repertoire-specific validation |
+| 19 | PrintableString | CharacterString(PrintableString) | Repertoire-specific validation |
+| 20 | TeletexString (T61String) | CharacterString(TeletexString) | Legacy repertoire; explicit support decision |
+| 21 | VideotexString | CharacterString(VideotexString) | Explicit support decision |
+| 22 | IA5String | CharacterString(IA5String) | Repertoire-specific validation |
+| 23 | UTCTime | Time(UTCTime) | Legacy time type; X.690 §11.8 rules |
+| 24 | GeneralizedTime | Time(GeneralizedTime) | X.690 §11.7 rules |
+| 25 | GraphicString | CharacterString(GraphicString) | Repertoire-specific validation |
+| 26 | VisibleString (ISO646String) | CharacterString(VisibleString) | Repertoire-specific validation |
+| 27 | GeneralString | CharacterString(GeneralString) | Explicit support decision |
+| 28 | UniversalString | CharacterString(UniversalString) | Character repertoire and code point validation |
+| 29 | CHARACTER STRING | CharacterString | Constructed/contents semantics require dedicated review |
+| 30 | BMPString | CharacterString(BMPString) | BMP repertoire and code point validation |
+| 31 | DATE | Date | X.690 §8.26 |
+| 32 | TIME-OF-DAY | TimeOfDay | X.690 §8.26 |
+| 33 | DATE-TIME | DateTime | X.690 §8.26 |
+| 34 | DURATION | Duration | X.690 §8.26 |
+| 35 | OID-IRI | InternationalizedResourceIdentifier | Not ObjectIdentifier |
+| 36 | RELATIVE-OID-IRI | RelativeIRI | Not RelativeObjectIdentifier |
+
+The table is an inventory, not a claim that every row is supported. It also prevents a common error: universal tag 8 is shared by EXTERNAL and INSTANCE OF, and tags 16/17 are shared by SEQUENCE/SEQUENCE OF and SET/SET OF respectively. The source type definition is needed to recover abstract type identity.
+
+### 5.1.2 BER does not use ASN.1 constraints to choose encodings
+
+X.690:2021 explicitly states that constraint notation is ignored when determining BER encodings. It also states that extensibility markers in CHOICE, SEQUENCE, and SET are ignored for BER encoding, with extension additions treated as if they were in the extension root.
+
+This has a direct architectural consequence:
+
+- Constraints remain part of the canonical abstract type and value-validity model.
+- BER must not use PER-style constrained whole-number widths, constrained length determinants, or extension bitmaps.
+- The BER wire encoder uses the type's BER encoding rules and tag/length/content structure.
+- Constraint validation is a separate semantic obligation. The design must decide whether it belongs to the generic value-construction boundary, Load-time constant checking, Encode precondition, Decode postcondition, or an explicitly separate validation operation. Do not silently imply that X.690 performs subtype constraint checking.
+- The abstract distinction between root and extension additions must remain in the type model even though BER's encoding choice does not use PER extension bitmaps.
+
+The BER profile contract must explicitly distinguish (a) whether a value belongs to the ASN.1 constrained abstract domain, (b) whether its octets are a valid BER representation, and (c) whether the decoded value is accepted by the Jiesheng source contract. These are three separate predicates.
+
+
 | BER element | Required semantics |
 |---|---|
 | Identifier octets | Tag class, primitive/constructed bit, tag number, low/high-tag-number forms |
