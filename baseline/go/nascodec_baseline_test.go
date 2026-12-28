@@ -130,55 +130,52 @@ func BenchmarkProductionNasAuthenticationRequestEncode(b *testing.B) {
 }
 
 
-func buildIdentityRequest(t testing.TB, schema *nascodec.Schema) *dynamicpb.Message {
+func buildAuthenticationReject(t testing.TB, schema *nascodec.Schema) *dynamicpb.Message {
 	t.Helper()
-	mt, ok := schema.MessageByFullName("ca.protocol.nas.v1.IdentityRequest")
-	if !ok { t.Fatal("IdentityRequest not found in loaded production NAS schema") }
+	mt, ok := schema.MessageByFullName("ca.protocol.nas.v1.AuthenticationReject")
+	if !ok { t.Fatal("AuthenticationReject not found in loaded production NAS schema") }
 	msg := dynamicpb.NewMessage(mt.Desc)
 	setAuthEnum(t, msg, "extended_protocol_discriminator", 126)
 	setAuthEnum(t, msg, "security_header_type", 0)
-	setAuthEnum(t, msg, "message_type", 91)
-	setAuthEnum(t, msg, "identity_type", 1) // SUCI
-	for _, name := range []string{"spare_half_octet", "spare_half_octet_2"} {
-		fd := mt.Desc.Fields().ByName(protoreflect.Name(name))
-		if fd == nil { t.Fatalf("%s missing", name) }
-		msg.Set(fd, protoreflect.ValueOfUint32(0))
-	}
+	setAuthEnum(t, msg, "message_type", 88)
+	spare := mt.Desc.Fields().ByName("spare_half_octet")
+	if spare == nil { t.Fatal("spare_half_octet missing") }
+	msg.Set(spare, protoreflect.ValueOfUint32(0))
 	return msg
 }
 
-func TestProductionNasCodecIdentityRequest(t *testing.T) {
+func TestProductionNasCodecAuthenticationReject(t *testing.T) {
 	schema, _ := loadProductionNasSchema(t)
-	message := buildIdentityRequest(t, schema)
-	want := []byte{0x7e, 0x00, 0x5b, 0x01}
+	message := buildAuthenticationReject(t, schema)
+	want := []byte{0x7e, 0x00, 0x58}
 	encoded, err := schema.Encode(message, nascodec.EncodeOptions{})
-	if err != nil { t.Fatalf("production IdentityRequest Encode: %v", err) }
-	if !bytes.Equal(encoded, want) { t.Fatalf("IdentityRequest Encode = %x, want %x", encoded, want) }
+	if err != nil { t.Fatalf("production AuthenticationReject Encode: %v", err) }
+	if !bytes.Equal(encoded, want) { t.Fatalf("AuthenticationReject Encode = %x, want %x", encoded, want) }
 	decoded, err := schema.Decode(want, nascodec.DecodeOptions{})
-	if err != nil { t.Fatalf("production IdentityRequest Decode: %v", err) }
-	if decoded.MessageType.Desc.FullName() != "ca.protocol.nas.v1.IdentityRequest" {
+	if err != nil { t.Fatalf("production AuthenticationReject Decode: %v", err) }
+	if decoded.MessageType.Desc.FullName() != "ca.protocol.nas.v1.AuthenticationReject" {
 		t.Fatalf("decoded message type = %s", decoded.MessageType.Desc.FullName())
 	}
 	reencoded, err := schema.Encode(decoded.Message, nascodec.EncodeOptions{})
-	if err != nil { t.Fatalf("IdentityRequest re-Encode: %v", err) }
-	if !bytes.Equal(reencoded, want) { t.Fatalf("IdentityRequest re-Encode = %x, want %x", reencoded, want) }
+	if err != nil { t.Fatalf("AuthenticationReject re-Encode: %v", err) }
+	if !bytes.Equal(reencoded, want) { t.Fatalf("AuthenticationReject re-Encode = %x, want %x", reencoded, want) }
 }
 
-func BenchmarkProductionNasIdentityRequestDecode(b *testing.B) {
+func BenchmarkProductionNasAuthenticationRejectDecode(b *testing.B) {
 	schema, _ := loadProductionNasSchema(b)
-	wire := []byte{0x7e, 0x00, 0x5b, 0x01}
+	wire := []byte{0x7e, 0x00, 0x58}
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		decoded, err := schema.Decode(wire, nascodec.DecodeOptions{})
 		if err != nil { b.Fatal(err) }
-		if decoded.MessageType.Desc.FullName() != "ca.protocol.nas.v1.IdentityRequest" { b.Fatal("unexpected decoded message type") }
+		if decoded.MessageType.Desc.FullName() != "ca.protocol.nas.v1.AuthenticationReject" { b.Fatal("unexpected decoded message type") }
 	}
 }
 
-func BenchmarkProductionNasIdentityRequestEncode(b *testing.B) {
+func BenchmarkProductionNasAuthenticationRejectEncode(b *testing.B) {
 	schema, _ := loadProductionNasSchema(b)
-	message := buildIdentityRequest(b, schema)
+	message := buildAuthenticationReject(b, schema)
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
