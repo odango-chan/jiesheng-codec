@@ -20,7 +20,7 @@
 - [语义合同](semantic-contracts.md)
 - [Rust Runtime 设计](rust-runtime.md)
 - [Wire、Primitive 与 Sequence 设计](wire-primitives-design.md)
-- [现有 NAS Schema 映射方案](nas-schema-mapping.zh-CN.md) · [English](nas-schema-mapping.md)
+- [现有 NAS Schema 映射方案](nas-schema-mapping.zh-CN.md) · [English](nas-schema-mapping.md) · [外框与转换规则](nas-framing.zh-CN.md) · [形式化验证中间盘点表](../../../formal-verification/nas-inventory/README.md)
 - [协议路线图](../../protocol-roadmap.zh-CN.md) · [English](../../protocol-roadmap.md)
 - [通用设计审查](reviews/generic-design-review-2026-12-28.md)
 - [形式化设计 Agent 指南（仅英文）](AGENTS.md)
@@ -37,3 +37,5 @@
 ## 中文版本同步状态
 
 目前已提供 architecture.md、schema-contract.md、nas-schema-mapping.md 和协议路线图的完整中文版本。formal-verification.md、core-model-design.md、semantic-contracts.md、rust-runtime.md、wire-primitives-design.md 和通用设计审查的中文版本仍待完成。完成翻译并逐项核对前，不得宣称整套设计文档已完成双语同步。
+
+英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。

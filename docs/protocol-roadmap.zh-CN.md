@@ -25,7 +25,7 @@ PFCP 排在第二位。它用于检验通用引擎能否在不依赖 NAS 假设�
 
 盘点消息分发/头部、位字段/共享八位组、V/LV/TV/TLV/TLV-E 及适用扩展、固定/变长值、可选/条件存在、oneof/Discriminator、长度/计数推导、重复/嵌套结构、Placement/锚点/尾部、安全/委托负载边界、方向规则，以及未知/保留/不支持值。
 
-对每种现有 Schema 选项和规则类型，记录源表达能力、规范化、Load、Decode、Encode、拒绝/资源语义、设计状态和证据。除非映射审计证明存在具体缺陷或表达能力缺口，否则不修改 Schema。优先采用最小、增量、向后兼容的修改。不得仅为适配偏好的 Rust 模型而修改 ca-schemas。
+对每种现有 Schema 选项和规则类型，记录源表达能力、规范化、Load、Decode、Encode、拒绝/资源语义、设计状态和证据。Schema First 要求先从协议确定线上语义，再检查现有描述。错误、歧义、相互冲突的定义和缺失的执行边界都应提出源修订。即使 Load 能绕过，仍要记录缺陷和迁移影响。兼容性以修订后语义正确为前提。不得仅为适配偏好的 Rust 模型而修改 ca-schemas。
 
 如果任何可达的必需路径不受支持，或只测试了一个方向，则该消息不能认定为完整支持。
 
@@ -84,3 +84,5 @@ NGAP、GTP、SBI 和其他协议不属于当前交付目标。在 NAS 和 PFCP �
 设计基线为 ca-schemas 提交 73b5a7cba27c92217933cec87d414cf408812888，Schema 2.4.0，规则注册表 v8。DescriptorSet 身份和当前限制记录在 Jiesheng Architecture 与 Schema Contract 文档中。
 
 通用设计完成期间，不修改源 Schema。先形成完整映射和缺口报告。如果确实需要修正 Schema，应在 ca-schemas 中隔离处理，说明最小修改理由，并单独评审。不能把通用引擎的设计缺口伪装成 Schema 缺陷。
+
+英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。

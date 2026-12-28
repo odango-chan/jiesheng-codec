@@ -4,6 +4,8 @@
 **基线：** odango-chan/ca-schemas @ 73b5a7cba27c92217933cec87d414cf408812888  
 **目的：** 在尽量减少源 Schema 修改的前提下，使用现有 NAS Schema 验证通用 Codec 设计。
 
+[外框与转换规则](nas-framing.zh-CN.md) · [形式化验证中间盘点表](../../../formal-verification/nas-inventory/README.md)
+
 ## 1. 背景与范围
 
 Jiesheng Codec 不需要重新设计一套 NAS Schema。ca-schemas 仓库已经存在完整的 5GS NAS Protobuf Schema。
@@ -153,7 +155,7 @@ NAS Layout 语言目前定义了以下步骤：
 
 ## 6. 最小修改决策流程
 
-默认决策是保持 ca-schemas 不变。
+Schema First 要求先从协议确定线上语义，再检查现有描述。错误、歧义、相互冲突的定义和缺失的执行边界都应提出源修订。即使 Load 能绕过，仍要记录缺陷和迁移影响。
 
 提出 Schema 修改前，必须回答：
 1. 哪条具体规范要求尚未表达？
@@ -161,7 +163,7 @@ NAS Layout 语言目前定义了以下步骤：
 3. Load 能否对当前源定义进行确定性、无语义损失的规范化？
 4. 现有通用构造器能否通过组合表达该行为？
 5. 问题究竟是通用构造器缺失，还是 Jiesheng 设计尚不完整？
-6. 最小的、类型化的、向后兼容的源定义修改是什么？
+6. 哪种类型化修改可以消除缺陷，需要如何迁移？
 7. 哪些 Descriptor、Registry、Generator、Consumer 和证据版本需要变化？
 
 只有经过验证的源 Schema 缺陷或确定的表达能力缺口，才能成为修改理由。不能因为偏好的 Rust 类型、Runtime 实现便利或 CoreSyntax 设计不完整而修改 Schema。
@@ -180,3 +182,5 @@ NAS Layout 语言目前定义了以下步骤：
 - 映射结果与 architecture.md、schema-contract.md、semantic-contracts.md 和 protocol-roadmap.md 保持一致。
 
 这是设计交付物，不授权启动 Rust 实现。
+
+英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。

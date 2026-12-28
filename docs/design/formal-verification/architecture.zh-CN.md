@@ -156,8 +156,10 @@ NAS 并不是一个尚待建立的 Schema 目标。odango-chan/ca-schemas 已经
 
 将现有 NAS Schema 作为第一个真实协议实例。不得从头重做 NAS。不得创建平行 NAS Schema、重复元数据目录或消息专属 Codec 模型。首先将现有 .proto 源文件、自定义选项合同、嵌入式规则注册表、DescriptorSet 身份和就绪状态证据映射到通用 CoreSyntax。每个选项/规则都要分类为直接表达、无损规范化、需要通用构造器、已知边界委托、不支持/不完整，或 Schema 缺陷。
 
-默认保留现有 Schema。只有映射审计证明存在规范要求缺失、语义差异无法表达、无法通过无损规范化解决的歧义，或已验证的 Schema 正确性/来源缺陷时，才修改 ca-schemas。不得为了适配偏好的 Rust 类型或不完整的 CoreSyntax 方案而修改 Schema。每项修改必须说明协议条款、受影响元数据、现有规范化/组合为何不足、最小增量修改、兼容性影响和证据更新。Schema 修改必须留在 ca-schemas 仓库单独评审，并取得明确授权。
+Schema First 要求先从协议确定线上语义，再检查现有描述。错误、歧义、相互冲突的定义和缺失的执行边界都应提出源修订。即使 Load 能绕过，仍要记录缺陷和迁移影响。不得为了适配偏好的 Rust 类型或不完整的 CoreSyntax 方案而修改 Schema。每项修改必须说明协议条款、受影响元数据、规范化能否保留完整合同、必要修订、兼容性影响和证据更新。Schema 修改必须留在 ca-schemas 仓库单独评审，并取得明确授权。
 
 NAS Schema 是符合性测试输入，不是通用语言本身。PFCP 必须独立盘点。只有语义假设一致时才复用通用构造器。
 
 参考：[固定版本 NAS Schema](https://github.com/odango-chan/ca-schemas/tree/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1)。
+
+英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。
