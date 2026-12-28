@@ -15,7 +15,7 @@ Rust 是目标实现语言。Go 是参考基线，不是蓝图。Runtime 依据 
 - `decode(ProfilePlan, bounded input, budget) -> Decoded or DecodeError`
 - `encode(ProfilePlan, value, budget) -> Encoded or EncodeError`
 
-SourceContract 标识协议和编码规则族。Load 根据源声明和 Runtime 内置能力集合解析兼容的 Runtime Profile。V1 不设置由调用方单独传入的 `profile` 参数。公共 Decode/Encode 不接收调用方提供的协议 Context。所有字段事实和条件依赖都从已加载 Plan、当前输入/值及单次执行进度中派生。无法内部推导的带外依赖由 Load 拒绝，或交由独立协议/安全层处理，不传入通用引擎。
+SourceContract 标识协议和编码规则族。Load 根据源声明和 Runtime 内置能力集合解析兼容的 Runtime Profile。V1 不设置由调用方单独传入的 `profile` 参数。公共 Decode/Encode 不接收调用方提供的协议 Context。Wire-executable 事实和依赖都从已加载 Plan、当前输入/值及单次执行进度中派生。类型化的 `SEMANTIC_ONLY` 条件元数据予以保留，但基础结构 Codec 不执行；过程状态求值属于范围独立的协议符合性层。Wire 执行所必需但无法内部推导的依赖由 Load 拒绝，不传入通用引擎。
 
 Load 负责规范化、解析静态引用、编译 ProfilePlan，并采用 fail-closed。Decode/Encode 执行方向相关的动态求值。不设置独立的公共 Validate 或 Parse 阶段。
 
@@ -30,7 +30,7 @@ Load 负责规范化、解析静态引用、编译 ProfilePlan，并采用 fail-
 | plan | 不可变编译后 ProfilePlan |
 | wire | 带检查的 Bit/Byte 访问、字节序操作、有界 Cursor |
 | layout | Sequence、Choice、Repeat、Nested、有界 Region |
-| rules | Condition、Presence、Length/Count、带 Scope 的引用 |
+| rules | Wire-executable Condition、Presence/布局规则、Length/Count、带 Scope 的引用；保留但不执行 semantic-only 条件元数据 |
 | placement | 编译后的 Anchor/Segment ProfilePlan 和静态唯一性检查 |
 | value | 动态 Protobuf/Value 映射和 Presence 保持 |
 | error | 类型化错误类别和源/运行时位置 |
