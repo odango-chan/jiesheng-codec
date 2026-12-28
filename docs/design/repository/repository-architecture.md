@@ -86,7 +86,17 @@ python/jiesheng_codec/
 └── py.typed
 ```
 
-The public API should expose the Codec lifecycle and stable typed inputs/results. V1 loading accepts the DescriptorSet/source contract and optional resource limits; it does not require a separate caller-supplied protocol Profile. `codec.decode(binary)` and `codec.encode(value)` do not accept caller-supplied protocol Context. The engine derives protocol facts from the loaded plan and current operation. It should not leak Rust ownership types, lifetimes, internal node identifiers, or PyO3 implementation details. The exact Python value model must be reconciled with the accepted generic semantic contracts before implementation.
+The public API should expose the Codec lifecycle and stable typed inputs/results. V1 loading accepts a self-describing `SchemaSource` (DescriptorSet plus its versioned custom-option/registry contract) and optional resource limits; it does not require a separate caller-supplied protocol Profile. The source identifies `protocolId`, `encodingRuleId`, and the required semantic-contract version. `codec.decode(binary)` and `codec.encode(value)` do not accept caller-supplied protocol Context. The engine derives protocol facts from the loaded plan and current operation. The caller supplies the bounded message bytes, not decoded protocol facts. It should not leak Rust ownership types, lifetimes, internal node identifiers, or PyO3 implementation details. The exact Python value model must be reconciled with the accepted generic semantic contracts before implementation.
+
+Conceptual Python surface:
+
+```python
+codec = jiesheng_codec.load(schema_source, limits=None)
+decoded = codec.decode(message_bytes, limits=None)
+encoded = codec.encode(message_value, limits=None)
+```
+
+The exact argument classes remain subject to the SourceContract and resource design. There is no `profile=` or `context=` argument in the V1 public API.
 
 ### 3.2 Build backend and wheel strategy
 
