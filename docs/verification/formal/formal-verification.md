@@ -1,4 +1,4 @@
-> **Scope:** Proof plan only. The normative mathematical meanings of CoreSyntax, constructors, state transitions, composition, rejection, resources, EncSpec and DecSpec are owned by [semantic-contracts.md](semantic-contracts.md). This document defines proof goals, assumptions, dependencies, evidence requirements, and acceptance criteria. Its summaries do not create a second semantic definition.
+> **Scope:** Proof plan only. The normative mathematical meanings of CoreSyntax, constructors, state transitions, composition, rejection, resources, EncSpec and DecSpec are owned by [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). This document defines proof goals, assumptions, dependencies, evidence requirements, and acceptance criteria. Its summaries do not create a second semantic definition.
 
 # Formal Model and Proof Obligations
 
@@ -115,7 +115,7 @@ No Rust implementation is formally verified until T8 is discharged for the decla
 
 The project-local formal-verification workspace is maintained under `formal-verification/`:
 
-- [AGENTS.md](AGENTS.md) defines the source-of-truth order, permission boundaries, proof/evidence classifications, theorem-ledger contract, and audit gates.
+- [AGENTS.md](../../design/generic-codec/AGENTS.md) defines the source-of-truth order, permission boundaries, proof/evidence classifications, theorem-ledger contract, and audit gates.
 - [AUDIT-2026-12-28.md](../../../references/formal-verification/AUDIT-2026-12-28.md) records the dedicated review of the current design and NAS proof baseline.
 
 The 2026-12-28 audit decision is **NOT READY FOR FORMAL-DESIGN FREEZE — MAJOR CHANGES REQUIRED**. The key blocker is that the consolidated `CodecModel.lean` remains a type/contract skeleton: important semantics, support predicates, costs, and Rust refinement relations are placeholders. Existing kernel-checked Lean theorems remain valid evidence for their stated abstract models, but they do not close the whole Codec proof.
@@ -133,7 +133,7 @@ Semantic changes follow a design-first sequence: proposal and compatibility deci
 
 A successful test or Rust/Go match cannot resolve a disagreement in the specification. If docs, Schema, Lean, Rust, or tests disagree, stop and classify the drift; resolve it against the protocol standard and accepted Schema contract, then update every affected artifact. Code-only refactors must show that observable behavior is unchanged.
 
-The required PR checklist, authority order, compatibility rules, and artifact ownership map are defined in [AGENTS.md](AGENTS.md) §12. The traceability ledger is an extension of the theorem ledger, not a second tracker.
+The required PR checklist, authority order, compatibility rules, and artifact ownership map are defined in [AGENTS.md](../../design/generic-codec/AGENTS.md) §12. The traceability ledger is an extension of the theorem ledger, not a second tracker.
 
 
 The initial cross-artifact ledger is maintained in [formal-verification/TRACEABILITY.md](../../../references/formal-verification/TRACEABILITY.md). It records the T0–T8 baseline, provisional F01–F08 crosswalk, existing abstract proof evidence, explicit NOT_IMPLEMENTED Rust mappings, and audit-finding closure conditions. The F-unit mapping is provisional and must not be presented as proof completion.
@@ -141,7 +141,7 @@ The initial cross-artifact ledger is maintained in [formal-verification/TRACEABI
 
 ## 13. Historical Core model proposal (superseded)
 
-The archived [Core Model proposal](../../../references/formal-verification/design-history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.
+The archived [Core Model proposal](../../../references/formal-verification/design-history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.
 
 This is a review proposal, not frozen Lean semantics. The reconciled legacy proof crosswalk is maintained in [formal-verification/TRACEABILITY.md](../../../references/formal-verification/TRACEABILITY.md); the F01–F08 assets are reusable only within their explicitly proved abstract domains.
 
@@ -156,7 +156,7 @@ The review is author-side, not an independent third-party review. The CoreSyntax
 
 ## 15. Link to the normative mathematical semantic contracts
 
-[semantic-contracts.md](semantic-contracts.md) now contains the detailed mathematical proposal: bounded wire and typed value domains; coordinate frames; SourceContract and Load soundness/completeness/rejection; candidate CoreSyntax grammar; operational rules for every constructor; independent EncSpec/DecSpec; must-accept/must-reject domains; error precedence and atomicity; resource composition and termination; frame/composition invariants; generic no-per-message theorem; T0–T8 dependencies; and explicit unresolved decisions.
+[semantic-contracts.md](../../design/generic-codec/semantic-contracts.md) now contains the detailed mathematical proposal: bounded wire and typed value domains; coordinate frames; SourceContract and Load soundness/completeness/rejection; candidate CoreSyntax grammar; operational rules for every constructor; independent EncSpec/DecSpec; must-accept/must-reject domains; error precedence and atomicity; resource composition and termination; frame/composition invariants; generic no-per-message theorem; T0–T8 dependencies; and explicit unresolved decisions.
 
 This is a design amendment, not Lean implementation or proof evidence. The definitions remain subject to mathematical review and must not be treated as frozen. The author-side review must check quantifier scope, consistency between constructors, hidden assumptions, and whether each proposed relation is sufficiently independent and non-vacuous.
 

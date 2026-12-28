@@ -9,7 +9,7 @@ PROPOSED · 2026-12-28
 | 层次 | 类型数 | 固定基线的实例 |
 |---|---:|---|
 | [合同入口](../../../references/formal-verification/nas-grammar/options.md) | 6 | 32 个消息类型、226 个字段、25 族枚举、130 个枚举值 |
-| [外框](nas-framing.zh-CN.md) | 7 | 5 种类别，9 种合法组合，669 个出现位置 |
+| [外框](../../validation/nas/nas-framing.zh-CN.md) | 7 | 5 种类别，9 种合法组合，669 个出现位置 |
 | [规则](../../../references/formal-verification/nas-grammar/rules.md) | 9 | R1–R9，833 个定义 |
 | [布局步骤](../../../references/formal-verification/nas-grammar/steps.md) | 9 | S1–S9，205 个布局内递归计 905 步，实用 7 类 |
 | [目标语法](semantic-contracts.md) | 11 | C1–C11，按第 3 节 PlanNode 计。长度、计数、条件与引用是类型化参数。 |
@@ -123,7 +123,7 @@ R8 的跨字段关系无法由仅控制字节消费的 C5 完整表达。提议�
 
 ## 8. 这次实际验证了什么
 
-从 [固定基线](nas-schema-mapping.zh-CN.md) 读取 DescriptorSet 并核对 SHA-256。按导入顺序注册文件，再用含自定义扩展的动态类型重读原始字节。递归遍历存在的字段，重复项按元素计数。观察到 215/226 个合同字段、92/130 个枚举值。隐式零不会单独出现。四个常量计数分支都取 0，即使 constant 的观测数为零。
+从 [固定基线](../../validation/nas/nas-schema-mapping.zh-CN.md) 读取 DescriptorSet 并核对 SHA-256。按导入顺序注册文件，再用含自定义扩展的动态类型重读原始字节。递归遍历存在的字段，重复项按元素计数。观察到 215/226 个合同字段、92/130 个枚举值。隐式零不会单独出现。四个常量计数分支都取 0，即使 constant 的观测数为零。
 
 | 已执行的结构核对 | 结果 | 不能推出的结论 |
 |---|---|---|

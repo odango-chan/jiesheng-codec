@@ -23,13 +23,17 @@ Lean formalization is optional future assurance. It is not a prerequisite for en
 
 1. This file: repository-wide invariants and phase gate.
 2. `docs/AGENTS.md`: all human-facing documentation and document governance.
-3. `docs/design/formal-verification/AGENTS.md`: specialist design, semantics, proof obligations, and review workflow.
+3. `docs/design/generic-codec/AGENTS.md`: specialist generic Codec engineering design and semantic contracts.
+4. `docs/verification/formal/AGENTS.md`: specialist formal proof design and proof obligations.
 
 Read all applicable levels. A narrower instruction adds constraints; it does not silently override a higher-level invariant. The latest explicit Owner instruction takes precedence.
 
 ## Directory ownership
 
-- `docs/`: all human-facing documentation and design contracts.
+- `docs/design/generic-codec/`: protocol-neutral engineering design and normative Codec semantics.
+- `docs/verification/formal/`: mathematical models, correctness properties, proof obligations, and proof strategy.
+- `docs/validation/`: protocol-instance and runtime validation plans, matrices, reports, and results.
+- `docs/`: all other human-facing documentation and project records.
 - `references/`: imported historical evidence, audits, theorem inventories, traceability records, and reference snapshots. Never use it as a competing normative design location.
 - `examples/`: pinned, local, protocol Schema inputs and small executable examples.
 - `src/`: Rust implementation, only after the phase gate is explicitly opened.

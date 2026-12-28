@@ -8,14 +8,14 @@ Protocol-neutral, Schema-driven binary Codec engine in Rust.
 
 ## Start here
 
-- [Design index](docs/design/formal-verification/README.zh-CN.md) · [English](docs/design/formal-verification/README.md)
+- [Design index](docs/design/generic-codec/README.zh-CN.md) · [English](docs/design/generic-codec/README.md)
 - [Document governance](docs/AGENTS.md)
 - [Repository agent instructions](AGENTS.md)
 - [Pinned Schema examples](examples/README.md)
 
 ## Design
 
-All human-facing project documentation lives under `docs/`. The authoritative generic design is under `docs/design/formal-verification/`. Each technical topic has one canonical owner document. The index records its status and dependencies.
+All human-facing project documentation lives under `docs/`. The generic engineering design is under `docs/design/generic-codec/`. Formal proof methods are under `docs/verification/formal/`. Protocol and runtime validation are under `docs/validation/`. Each area has a canonical index and explicit ownership boundaries.
 
 ## References and evidence
 

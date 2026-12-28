@@ -1,6 +1,6 @@
 # NAS 消息字段的外框与转换
 
-[通用语法、转换与证明方案](grammar-coverage.zh-CN.md)
+[通用语法、转换与证明方案](../../design/generic-codec/grammar-coverage.zh-CN.md)
 
 PROPOSED · 英文同批源提交见本文末尾。以本仓库固定的 [NAS Schema 示例](../../../examples/NAS/README.md)及历史 [669 行复算资料](../../../references/formal-verification/nas-inventory/framing.md) 为依据。
 

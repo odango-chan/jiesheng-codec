@@ -1,0 +1,18 @@
+# NAS Validation
+
+**Status:** mapping baseline exists · clause-level reconciliation and complete conformance remain open.
+
+## Canonical documents
+
+- [NAS Schema mapping](nas-schema-mapping.md): source inventory, readiness, per-item mapping requirements, and minimal-change procedure.
+- [NAS framing facts](nas-framing.md): frame categories, byte/bit consumption, and source-derived examples.
+
+## Inputs
+
+Use the pinned local Schema snapshot at [examples/NAS](../../../examples/NAS/README.md), with provenance recorded in [examples/README.md](../../../examples/README.md). Do not use a floating external branch as an input dependency.
+
+## Evidence boundary
+
+The recorded Descriptor/Schema structural verification results are Schema evidence only. They do not establish complete NAS binary Decode/Encode correctness or prove the generic engine. Preserve INCOMPLETE, SEMANTIC_ONLY, DELEGATED, and rights-status caveats in every readiness report.
+
+The generic constructors and their semantics are owned by [Generic Codec Design](../../design/generic-codec/README.md). The proof obligations are owned by [Formal Verification](../../verification/formal/README.md).

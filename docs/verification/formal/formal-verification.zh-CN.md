@@ -1,4 +1,4 @@
-> **职责范围：** 本文仅定义证明目标、假设、依赖、证据要求和验收标准。CoreSyntax、构造器、状态转换、组合、拒绝、资源以及 EncSpec/DecSpec 的规范数学含义由 [semantic-contracts.md](semantic-contracts.md) 唯一负责。本文中的摘要不构成第二套语义定义。
+> **职责范围：** 本文仅定义证明目标、假设、依赖、证据要求和验收标准。CoreSyntax、构造器、状态转换、组合、拒绝、资源以及 EncSpec/DecSpec 的规范数学含义由 [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md) 唯一负责。本文中的摘要不构成第二套语义定义。
 
 # 形式化模型与证明义务
 
@@ -151,7 +151,7 @@ T0 建立源到 Plan 的保持性。T2–T7 建立通用模型性质。T8 建立
 
 ## 13. 历史 Core Model 方案（已被取代）
 
-早期 [Core Model 方案](../../../references/formal-verification/design-history/core-model-design-2026-12-28.md)仅作为历史资料保留。当前类型域和独立语义的规范性设计是 [semantic-contracts.md](semantic-contracts.md)。本文必须与当前权威文档对齐，不得回到历史方案。
+早期 [Core Model 方案](../../../references/formal-verification/design-history/core-model-design-2026-12-28.md)仅作为历史资料保留。当前类型域和独立语义的规范性设计是 [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md)。本文必须与当前权威文档对齐，不得回到历史方案。
 
 本文是评审提案，不是已冻结的 Lean 语义。旧证明对照由追踪台账维护；F01–F08 资产只能在其明确证明过的抽象定义域内复用。
 
@@ -164,7 +164,7 @@ T0 建立源到 Plan 的保持性。T2–T7 建立通用模型性质。T8 建立
 
 ## 15. 指向规范数学语义合同
 
-[semantic-contracts.md](semantic-contracts.md)包含详细数学提案：有界 Wire 和类型化值域、坐标系、SourceContract、Load 健全性/完备性/拒绝、候选 CoreSyntax 语法、所有构造器的操作规则、独立 EncSpec/DecSpec、必须接受/拒绝域、错误优先级和原子性、资源组合与终止、Frame/组合不变量、通用无逐消息定理、T0–T8 依赖，以及明确的未决决策。
+[semantic-contracts.md](../../design/generic-codec/semantic-contracts.md)包含详细数学提案：有界 Wire 和类型化值域、坐标系、SourceContract、Load 健全性/完备性/拒绝、候选 CoreSyntax 语法、所有构造器的操作规则、独立 EncSpec/DecSpec、必须接受/拒绝域、错误优先级和原子性、资源组合与终止、Frame/组合不变量、通用无逐消息定理、T0–T8 依赖，以及明确的未决决策。
 
 这是设计修订，不是 Lean 实现或证明证据。定义仍需数学评审，不得视为冻结。作者侧评审必须检查量词范围、构造器之间的一致性、隐藏假设，以及每个关系是否足够独立且非空泛。
 

@@ -1,6 +1,6 @@
 # Formal Verification Design Agent Instructions
 
-**Applies to:** `docs/design/formal-verification/**`  
+**Applies to:** `docs/design/generic-codec/**`  
 **Artifact type:** English-only agent instructions. Human-facing design documents follow the bilingual policy in `../../AGENTS.md`.  
 **Status:** working instructions for the design phase. This file does not declare the design accepted or frozen.
 
@@ -27,7 +27,7 @@ Rust implementation may begin only after all of the following are true:
 1. Every required generic constructor has a complete contract.
 2. Constructor composition and interactions are specified.
 3. Load, Encode, Decode, rejection, and resource behavior are coherent across the whole design.
-4. The source Schema/Descriptor-to-CoreSyntax mapping is complete.
+4. The source Schema/Descriptor-to-CoreSyntax IR and ProfilePlan mapping is complete.
 5. Rust API, ownership, errors, boundaries, and resource contracts are implementable from the design.
 6. NAS-first coverage and PFCP reuse/gap analysis are documented.
 7. Cross-document terminology, equations, assumptions, and references are reconciled.
@@ -44,16 +44,17 @@ Before editing, read:
 2. `docs/AGENTS.md`.
 3. This directory's `README.md`.
 4. `architecture.md`.
-5. `schema-contract.md`.
-6. `core-model-design.md`.
-7. `semantic-contracts.md`.
-8. `formal-verification.md`.
+5. `derivation-and-instantiation.md`.
+6. `schema-contract.md`.
+7. `grammar-coverage.md`.
+8. `semantic-contracts.md`.
 9. `rust-runtime.md`.
 10. `wire-primitives-design.md`.
 11. `reviews/generic-design-review-2026-12-28.md`.
-12. `nas-schema-mapping.md` and `nas-schema-mapping.zh-CN.md`.
-13. `../../protocol-roadmap.md`.
-14. The current proof evidence and traceability files under `references/formal-verification/`.
+12. `../../validation/nas/nas-schema-mapping.md` and its Chinese counterpart.
+13. `../../verification/formal/README.md` for proof-boundary alignment.
+14. `../../protocol-roadmap.md`.
+15. The pinned local Schema and provenance under `examples/`.
 
 Also inspect the exact current branch, HEAD, PR, and relevant Issue/CI evidence. Do not rely on old conversation summaries as current repository state.
 
@@ -213,7 +214,7 @@ Resolve disagreements using standards, independently reviewed Schema metadata, a
 
 ## 11. Document organization and language
 
-The complete design belongs in this directory. Keep the repository-root `formal-verification/` directory for evidence and working records.
+The complete protocol-neutral engineering design belongs in `docs/design/generic-codec/`. Protocol-specific validation plans and results belong in `docs/validation/`. Formal proof goals, mathematical models, and proof strategies belong in `docs/verification/formal/`. Historical evidence and machine-generated inventories remain under `references/formal-verification/`.
 
 Human-facing design files use paired files:
 - English canonical file: default filename, no `.en` suffix.
@@ -316,7 +317,10 @@ Never create a new design document merely to avoid editing an existing owner. Ne
 
 ## 17. Directory boundaries
 
-- Human-facing documentation and all current design contracts belong under `docs/`.
+- Protocol-neutral engineering design and semantic contracts belong under `docs/design/generic-codec/`.
+- Formal proof methods and obligations belong under `docs/verification/formal/`.
+- Protocol-instance and runtime validation belong under `docs/validation/`.
+- All human-facing documentation belongs under `docs/`.
 - Historical audits, imported reference material, theorem inventories, Lean artifacts, and traceability evidence belong under `references/`.
 - Pinned protocol Schema source examples belong under `examples/`.
 - Do not place current normative design contracts under `references/`.

@@ -1,0 +1,18 @@
+# NAS 验证
+
+**状态：** 已有映射基线 · 条款级复核和完整符合性验证仍未完成。
+
+## 权威文档
+
+- [NAS Schema 映射](nas-schema-mapping.zh-CN.md)：源清单、规则就绪状态、逐项映射要求和最小修改流程。
+- [NAS 外框事实](nas-framing.zh-CN.md)：外框类别、字节/位消费规则和来源样例。
+
+## 输入
+
+使用本地固定版本 [examples/NAS](../../../examples/NAS/README.md)，来源记录见 [examples/README.md](../../../examples/README.md)。不得依赖外部浮动分支作为输入。
+
+## 证据边界
+
+已有 Descriptor/Schema 结构验证结果只属于 Schema 证据，不能证明完整 NAS 二进制 Decode/Encode 正确，也不能证明通用引擎正确。所有就绪报告都必须保留 INCOMPLETE、SEMANTIC_ONLY、DELEGATED 和权利状态方面的限制。
+
+通用构造器及其语义由[通用 Codec 总体设计](../../design/generic-codec/README.zh-CN.md)负责。证明义务由[形式化验证框架](../../verification/formal/README.zh-CN.md)负责。

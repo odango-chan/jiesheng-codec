@@ -1,6 +1,6 @@
 # NAS field framing and conversion
 
-[Grammar, lowering and proof design](grammar-coverage.md)
+[Grammar, lowering and proof design](../../design/generic-codec/grammar-coverage.md)
 
 PROPOSED · Sources include the [v1.11 inventory](../../../references/formal-verification/nas-inventory/README.md), [Google Docs tables](../../../references/formal-verification/nas-inventory/docs.md) and [669 recomputed rows](../../../references/formal-verification/nas-inventory/framing.md).
 

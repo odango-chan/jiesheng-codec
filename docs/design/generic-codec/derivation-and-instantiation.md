@@ -363,7 +363,7 @@ Preserve the known limitations:
 - A complete NAS binary Decode/Encode Runtime has not been implemented.
 - rights_status remains review-required.
 
-Detailed counts, references, and rule/step mappings are owned by [Grammar Coverage](grammar-coverage.md). Per-item disposition and readiness for the pinned NAS instance are owned by [NAS Schema Mapping](nas-schema-mapping.md). This document does not duplicate those details.
+Detailed counts, references, and rule/step mappings are owned by [Grammar Coverage](grammar-coverage.md). Per-item disposition and readiness for the pinned NAS instance are owned by [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md). This document does not duplicate those details.
 
 ## 11. How to read the current NAS mapping
 
@@ -452,10 +452,10 @@ This document is the sole owner of the end-to-end derivation workflow from proto
 | [Architecture](architecture.md) | Goals, lifecycle, components, and phase gates | Supplies system boundaries |
 | [Schema Contract](schema-contract.md) | Descriptor, options, provenance, Load inputs, normalization constraints | Defines Schema input contract |
 | [Grammar Coverage](grammar-coverage.md) | Source counts, rule/step inventories, lowering coverage | Supplies detailed inventory |
-| [NAS Schema Mapping](nas-schema-mapping.md) | Per-item mapping, disposition, and readiness for pinned NAS source | Supplies protocol-instance evidence |
+| [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md) | Per-item mapping, disposition, and readiness for pinned NAS source | Supplies protocol-instance evidence |
 | [Semantic Contracts](semantic-contracts.md) | CoreSyntax types, constructor semantics, composition, independent relations | Defines exact target syntax meaning |
-| [NAS Framing](nas-framing.md) | NAS framing facts, boundaries, and examples | Supplies outer-frame facts |
-| [Formal Verification](formal-verification.md) | Proof obligations derived from accepted contracts | Defines later proof plan |
+| [NAS Framing](../../validation/nas/nas-framing.md) | NAS framing facts, boundaries, and examples | Supplies outer-frame facts |
+| [Formal Verification](../../verification/formal/formal-verification.md) | Proof obligations derived from accepted contracts | Defines later proof plan |
 | [Rust Runtime](rust-runtime.md) | Mapping accepted contracts to Rust APIs/state | Defines implementation refinement |
 | [PFCP Roadmap](../../protocol-roadmap.md) | PFCP sequencing and scope after NAS | Defines cross-validation order |
 

@@ -38,7 +38,7 @@ Jiesheng Codec 不需要重新设计一套 NAS Schema。本仓库 `examples/NAS/
 → 后续 Rust 设计职责
 → 验收示例和证据。
 
-每个源项目必须且只能归入以下一种状态：
+每个源项目必须分别记录两个正交维度：源描述正确性（Verified / Defective / Unresolved）和处理方式（Direct / Normalize / Delegate / Generic gap / Unsupported）。同一项可以既是 Defective，也需要 Generic gap。不得将两个维度合并成互斥分类。\n\n处理方式定义如下：
 
 1. Direct：由现有通用构造器直接表达。
 2. Normalize：通过确定性、无损的 Load 规范化转换。
@@ -149,7 +149,7 @@ NAS Layout 语言目前定义了以下步骤：
 - Decode 语义和消费边界；
 - 错误及资源行为；
 - 组合依赖；
-- 处理状态（Direct / Normalize / Generic gap / Delegate / Unsupported / Schema defect）；
+- 源描述正确性（Verified / Defective / Unresolved）；处理方式（Direct / Normalize / Delegate / Generic gap / Unsupported）；
 - 正向、反向、畸形和边界示例；
 - 关联设计章节和验收 ID。
 

@@ -364,7 +364,7 @@ Decode 不能从“还剩字节”推断可选字段存在。Encode 不能仅凭
 - 完整 NAS 二进制 Decode/Encode Runtime 尚未实现；
 - rights_status 仍为 review-required。
 
-详细数量、引用关系和规则/步骤映射由 [Grammar Coverage](grammar-coverage.md) 及其源清单负责；NAS 每条源定义的处置和就绪状态由 [NAS Schema Mapping](nas-schema-mapping.md) 负责。本文不复制其逐条明细。
+详细数量、引用关系和规则/步骤映射由 [Grammar Coverage](grammar-coverage.md) 及其源清单负责；NAS 每条源定义的处置和就绪状态由 [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md) 负责。本文不复制其逐条明细。
 
 ## 11. 现有 NAS 映射表应如何阅读
 
@@ -453,10 +453,10 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 | [Architecture](architecture.md) | 目标、生命周期、组件和阶段门禁 | 提供系统边界 |
 | [Schema Contract](schema-contract.md) | Descriptor、选项、来源、Load 输入和规范化约束 | 定义 Schema 输入合同 |
 | [Grammar Coverage](grammar-coverage.md) | 源分类数量、规则/步骤清单和 Lowering 统计 | 提供完整分类明细 |
-| [NAS Schema Mapping](nas-schema-mapping.md) | 固定 NAS 源实例的逐项映射、处置和就绪状态 | 提供协议实例证据 |
+| [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md) | 固定 NAS 源实例的逐项映射、处置和就绪状态 | 提供协议实例证据 |
 | [Semantic Contracts](semantic-contracts.md) | CoreSyntax 类型、构造器语义、组合及独立关系 | 定义目标语法的精确含义 |
-| [NAS Framing](nas-framing.md) | NAS 外框、边界和具体示例 | 提供外框事实 |
-| [Formal Verification](formal-verification.md) | 从已接受合同导出证明义务 | 定义后续证明计划 |
+| [NAS Framing](../../validation/nas/nas-framing.md) | NAS 外框、边界和具体示例 | 提供外框事实 |
+| [Formal Verification](../../verification/formal/formal-verification.md) | 从已接受合同导出证明义务 | 定义后续证明计划 |
 | [Rust Runtime](rust-runtime.md) | 接受后的合同如何映射到 Rust API/状态 | 定义实现精化 |
 | [PFCP Roadmap](../../protocol-roadmap.md) | NAS 后的 PFCP 顺序和范围 | 规定交叉验证次序 |
 

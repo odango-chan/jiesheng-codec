@@ -1,0 +1,27 @@
+# Formal Verification Framework
+
+**Status:** PROPOSED · NOT A PROOF RESULT.
+
+This directory owns the method for proving properties of the generic Codec design. It does not redefine the Codec's constructors or runtime semantics.
+
+## Reading order
+
+1. [Formal model and proof obligations](formal-verification.md)
+2. [Generic Codec semantic contracts](../../design/generic-codec/semantic-contracts.md)
+3. [Generic grammar and source lowering](../../design/generic-codec/grammar-coverage.md)
+4. [Protocol-instance validation](../../validation/README.md)
+
+## Scope
+
+- Define independent mathematical specifications for Load, Encode, Decode, rejection, and resource behavior.
+- Define correctness properties and proof obligations, including T0–T8.
+- Establish constructor-level proof strategies and composition/induction requirements.
+- Define source-to-IR-to-Plan and Rust-refinement proof boundaries.
+- Distinguish generic engine theorems from per-Profile conformance obligations.
+- Record assumptions, exclusions, counterexamples, and evidence requirements.
+
+## Ownership boundary
+
+The generic design's [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md) is the only normative owner of CoreSyntax and ProfilePlan meaning. This directory states what must be proved about those definitions. It must not create a competing semantic definition.
+
+Lean is an optional future proof assistant. Formal proof completion is not a prerequisite for engineering-design acceptance unless the Owner changes that decision.

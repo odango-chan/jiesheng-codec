@@ -36,7 +36,7 @@ Protocol clause and profile
 → future Rust design responsibility
 → acceptance examples and evidence.
 
-Every item must have exactly one disposition:
+Record two independent dimensions for every source item: source correctness (Verified / Defective / Unresolved) and handling (Direct / Normalize / Delegate / Generic gap / Unsupported). A source item may be defective and still require a generic capability gap. Do not combine these dimensions into one mutually exclusive list.\n\nHandling is classified as follows:
 1. Direct: represented directly by an existing generic construct.
 2. Normalize: converted by deterministic, lossless Load normalization.
 3. Generic gap: requires a new protocol-neutral construct or a precise extension.
@@ -146,7 +146,7 @@ Each row must include:
 - Decode semantics and consumed boundary;
 - error and resource behavior;
 - composition dependencies;
-- disposition (Direct / Normalize / Generic gap / Delegate / Unsupported / Schema defect);
+- source correctness (Verified / Defective / Unresolved); handling (Direct / Normalize / Delegate / Generic gap / Unsupported);
 - positive, negative, malformed, and boundary examples;
 - linked design section and acceptance IDs.
 

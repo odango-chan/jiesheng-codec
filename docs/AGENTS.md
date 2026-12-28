@@ -5,8 +5,8 @@ Applies to every file under `docs/**`. This file supplements the repository root
 ## Ownership and location
 
 - All human-facing documentation belongs under `docs/`.
-- The formal Codec design is owned by `docs/design/formal-verification/`.
-- Every technical topic has exactly one canonical owner document. The document register in that directory's README is authoritative.
+- The generic Codec engineering design is owned by `docs/design/generic-codec/`. Formal proof methods are owned by `docs/verification/formal/`. Protocol-instance and runtime validation are owned by `docs/validation/`.
+- Every technical topic has exactly one canonical owner document. The document registers in `docs/design/generic-codec/README.md`, `docs/verification/formal/README.md`, and `docs/validation/README.md` are authoritative for their respective scopes.
 - `README.md` files are indexes. They summarize navigation and status; they do not duplicate technical contracts.
 - `references/` is outside `docs/` by design. It contains imported evidence and historical material, not current normative documentation.
 - Do not create parallel copies, compatibility stubs, or moved notices unless an external link migration explicitly requires one. Update internal links instead.
@@ -46,4 +46,4 @@ Do not create Chinese copies of `AGENTS.md` or other operational instruction fil
 
 ## Review gate
 
-No design section being locally complete authorizes implementation. Follow the repository-wide phase gate and the specialist design gate.
+No design section being locally complete authorizes implementation. Follow the repository-wide phase gate, `docs/design/generic-codec/AGENTS.md`, and `docs/verification/formal/AGENTS.md` as applicable.
