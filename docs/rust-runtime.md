@@ -81,3 +81,149 @@ Each step needs independent semantic examples, positive/negative/boundary tests,
 Every Rust module and externally observable behavior must map to an accepted design requirement and formal construct. Before implementing a semantic path, identify its source Schema option, design section, independent Lean semantics/theorem obligation, error and boundary contract, and acceptance tests. Record the exact Rust module/type/function and commit in the shared traceability ledger.
 
 If code reveals that a design is incomplete, do not silently invent behavior. Stop at the boundary, document the missing decision, and obtain an explicit contract update before treating the behavior as supported. An authorized prototype must be isolated and labeled PROTOTYPE — NOT CONTRACT. After implementation, review the docs/Schema/Lean/Rust/test diff together and record exact-head CI and compatibility impact. See [Formal Verification Agent instructions](../formal-verification/AGENT.md) §12.
+
+
+## 8. Implementation-oriented semantic mapping
+
+The mathematical contract is a design aid. Rust implementation must be driven by explicit state and ownership contracts, not by translating notation mechanically or copying Go control flow.
+
+### 8.1 Core Rust representations
+
+The following are proposed representations; names may change during implementation, but their invariants must remain.
+
+| Semantic concept | Rust representation | Required invariant |
+|---|---|---|
+| Octet | \`u8\` newtype or validated byte boundary | Values are always 0..=255 by Rust type |
+| Wire | borrowed \`&[u8]\` for Decode; owned \`Vec<u8>\` for completed Encode | No unbounded read; output is not exposed on failure |
+| BitPos | \`BitPos(usize)\` | Unit is bits; checked arithmetic only |
+| Region | \`Region { start: BitPos, end: BitPos }\` | Half-open; start <= end <= parent/wire bound |
+| Cursor | \`Cursor { pos, region }\` | Every read checks region before advancing |
+| FieldId | stable source/message/field identity | Never confused with runtime repeated index |
+| InstancePath | small owned path or stack-local path | Repeated instances remain distinguishable |
+| Presence | \`Absent | Present(T)\` | Present(default) differs from Absent |
+| Knowledge | explicit enum | Unknown/missing/contradictory are not coerced to false |
+| Plan | immutable owned graph, shared by \`Arc<Plan>\` if useful | No per-call mutable cursor/context stored in Plan |
+| CallState | per-invocation context, cursor, budget and scratch values | Concurrent calls are isolated |
+| Write ownership | bit mask/interval ownership metadata | Active fields cannot silently overlap |
+| Budget | typed limits and usage counters | Checked, monotonic, and dimensionally explicit |
+
+Use \`usize\` only at the memory/slice boundary. Keep semantic units explicit and use \`checked_add\`, \`checked_mul\`, and checked conversions before indexing or allocation. Do not use \`wrapping_*\` or unchecked casts for wire lengths and offsets.
+
+### 8.2 Proposed API shape
+
+The public surface should remain small:
+
+\`\`\`rust
+pub fn load(
+    descriptors: &[u8],
+    contract: &SchemaContract,
+    profile: &Profile,
+    limits: LoadLimits,
+) -> Result<Arc<Plan>, LoadError>;
+
+pub fn decode(
+    plan: &Plan,
+    input: &[u8],
+    context: &DecodeContext,
+    limits: DecodeLimits,
+) -> Result<DecodedMessage, DecodeError>;
+
+pub fn encode(
+    plan: &Plan,
+    value: &MessageValue,
+    context: &EncodeContext,
+    limits: EncodeLimits,
+) -> Result<Vec<u8>, EncodeError>;
+\`\`\`
+
+These signatures are illustrative, not frozen. In particular, context should be borrowed where possible, and limits should distinguish configured ceilings from actual usage. Decode must return consumed length/bit position and retained information when the enclosing contract needs them; the exact public result type must be chosen before implementing partial-message or concatenated-stream use cases.
+
+### 8.3 Internal execution pattern
+
+Use an explicit per-call state, for example:
+
+\`\`\`rust
+struct DecodeState<'a> {
+    input: &'a [u8],
+    cursor: Cursor,
+    context: &'a DecodeContext,
+    values: ValueEnv,
+    retained: RetainedData,
+    budget: BudgetState,
+}
+
+struct EncodeState<'a> {
+    context: &'a EncodeContext,
+    values: &'a MessageValue,
+    writer: BitWriter,
+    budget: BudgetState,
+}
+\`\`\`
+
+A constructor implementation should follow the same sequence:
+1. validate required inputs/facts before use;
+2. derive its bounded child region with checked arithmetic;
+3. charge budget before the corresponding read/write/allocation/iteration;
+4. execute the child in an isolated sub-state or checkpoint;
+5. verify exact consumption and ownership;
+6. commit child values/cursor/output only after success.
+
+A checkpoint/rollback mechanism may be used internally, but the public API must not expose a partial successful result after failure. Do not clone the entire output buffer on every node merely to obtain atomicity; choose a stack-scoped writer checkpoint or staged region buffer and benchmark it.
+
+### 8.4 Mapping constructors to modules
+
+| CoreSyntax | Main Rust module | Key implementation responsibility |
+|---|---|---|
+| Primitive | wire/value | checked scalar and bit-field access |
+| Sequence | layout | ordered child execution and cursor threading |
+| BoundedRegion | layout/wire | checked prefix, child region and tail policy |
+| Choice | layout/rules | deterministic selector and branch execution |
+| Presence | rules/value | direction-specific condition and Absent/Present |
+| Repeat | layout/budget | finite termination and per-instance identity |
+| Placement | placement/wire | anchor resolution, segment ownership and exact coverage |
+| Nested | layout/value | child scope, message identity and parent restoration |
+| OpaqueBytes | layout/value | exact bounded raw-byte preservation |
+| Delegate | adapter | bounded interface and error/budget reconciliation |
+| Dispatch | profile/load/layout | registry validation and message-plan selection |
+
+### 8.5 Rust-specific safety and performance rules
+
+- Prefer safe Rust in the generic core; require a measured performance case and separate review before any \`unsafe\`.
+- Never index a slice until the corresponding checked region has been validated.
+- Avoid converting arbitrary \`u64\` lengths to \`usize\` without \`try_from\`.
+- Avoid allocating from an untrusted count before validating both its maximum and budget.
+- Keep immutable Plan data separate from per-call mutable state.
+- Do not use string-based field lookup in the hot path after Load has compiled stable field handles.
+- Keep bit-order and scalar-endian operations separately named and independently tested.
+- Make Encode output transactional: return the completed \`Vec<u8>\` only after all nodes and final coverage checks succeed.
+- Benchmark only after equivalent semantics and corpus are fixed; compare warm Decode/Encode separately and report allocations as well as throughput.
+
+## 9. Rust vertical-slice sequence
+
+Do not implement the entire grammar in one pass. Start with the smallest useful end-to-end path:
+
+1. **Wire primitives:** checked Octet/BitPos/Region/Cursor, fixed-width read/write, MSB-first bit access, explicit scalar byte order.
+2. **Worked proof by examples:** shared-octet fields, unaligned fields, lower/upper values, truncation, parent-boundary crossing, neighboring-bit preservation.
+3. **Transactional message path:** a small immutable Plan with Sequence of Primitive nodes; Encode and Decode the same fixture and independently assert each field and consumed boundary.
+4. **Descriptor bridge:** load one actual DescriptorSet and show exactly how its fields/options compile into that plan.
+5. **Variable region:** add one length-prefixed bounded child with overflow and truncation tests.
+6. **Presence/Choice:** only after a real Schema example closes condition availability and selector semantics.
+7. **Repeat/Nested:** add finite bounds and scope tests.
+8. **Placement:** implement only after anchor, overlap, gap, and conditional ownership policies have concrete accepted/rejected examples.
+9. **NAS adapter:** replay real NAS samples with independent expected field values, not only Decode→Encode equality.
+10. **PFCP:** reuse the generic engine after the NAS vertical slice exposes stable semantics; do not fork a second engine.
+
+At every step, publish the exact supported subset. A working fixed-width prototype is evidence for that subset only, not proof that all CoreSyntax constructs are correct.
+
+## 10. Engineering design acceptance (not Lean acceptance)
+
+A Rust slice is ready to implement when:
+- its input/output types and units are unambiguous;
+- its state transitions and ownership rules are explicit;
+- success, failure, boundary, and composition examples are worked;
+- the design does not contradict adjacent constructor rules;
+- error and atomicity behavior are defined;
+- the corresponding Rust API/module boundary is clear;
+- tests can distinguish a correct implementation from plausible incorrect implementations.
+
+Lean encoding and universal theorems are optional future strengthening. They are not prerequisites for this engineering acceptance gate.
