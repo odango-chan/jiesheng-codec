@@ -11,6 +11,13 @@ This directory owns the method for proving properties of the generic Codec desig
 3. [Generic grammar and source lowering](../../design/generic-codec/grammar-coverage.md)
 4. [Protocol-instance validation](../../validation/README.md)
 
+## Evidence indexes
+
+- [Theorem inventories](inventories/LEAN-THEOREM-INVENTORY.md): theorem declarations, assumption matrix, and theorem-family reconciliation.
+- [Traceability ledger](traceability/TRACEABILITY.md): the canonical T0–T8 / F01–F08 cross-artifact ledger.
+- [Reviews and audits](reviews/): dated review records and their reviewed baselines.
+- [Design history](history/): superseded proposals retained for historical comparison only.
+
 ## Scope
 
 - Define independent mathematical specifications for Load, Encode, Decode, rejection, and resource behavior.
