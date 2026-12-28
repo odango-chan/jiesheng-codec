@@ -47,7 +47,7 @@ with:
 
 `0 <= consumed_bits <= |S|_bits`
 
-An octet-aligned parser may expose a convenience consumed-octets view, but it must retain the bit offset for half-octet IEs. A child must never report a consumption position beyond S. A parent must not give the entire message buffer to a parser that is only authorized to process one IE value.
+Design decision: a bit cursor should be the generic core's underlying position representation, with an efficient octet-aligned fast path. Only layouts that explicitly declare PackedFields / FixedBits need bit-level operations; ordinary byte-oriented protocols should not pay a per-field bit-operation cost. This covers NAS Type 1 TV and provides a foundation for future bit-oriented wire backends such as PER. An octet-aligned parser may expose a convenience consumed-octets view, but it must retain the bit offset for half-octet IEs. A child must never report a consumption position beyond S. A parent must not give the entire message buffer to a parser that is only authorized to process one IE value.
 
 ### 2.3 Boundary categories are not a single enum
 
@@ -276,7 +276,7 @@ An unknown IE value fully bounded by a TLV length may be preserved as opaque byt
 
 Keep these as explicit NOT ESTABLISHED / BLOCKED items. Do not make the inventory green by defaulting them to ParentEnd.
 
-### 7.10 Coverage cross-check against the 78 audited entries
+### 7.10 Representative coverage cross-check against the 78-entry audit
 
 The following are not 78 new Runtime special cases. They map observed structures from the audit to the same composable model contracts. Each occurrence must still retain its own IEI, length/count source, and parent range.
 
@@ -296,7 +296,7 @@ The following are not 78 new Runtime special cases. They map observed structures
 | Dual lengths | EAP Message, DNN/APN labels | Outer NAS LengthOf + inner protocol length parser; neither substitutes for the other |
 | Conditional presence + fixed width | MBS Start Time, MBS Back-off Timer, Slice Deregistration Inactivity Timer | Conditional + FixedWidth; message/entry condition controls presence |
 
-The cross-check confirms that the model needs bit-level packing, octet framing, nested lengths, count/layout, choice, conditional presence, parent-local termination, opaque bounded values, and unresolved boundaries. Adding bit-level packing is necessary to cover the Type 1 TV and 4-bit value layouts found in the audit. This table is a design coverage map, not evidence that these occurrences have passed Runtime tests.
+The representative cross-check confirms that the model needs bit-level packing, octet framing, nested lengths, count/layout, choice, conditional presence, parent-local termination, opaque bounded values, and unresolved boundaries. Adding bit-level packing is necessary to cover the Type 1 TV and 4-bit value layouts found in the audit. This table selects representatives by model category; it is not a 78-row occurrence traceability matrix. The detailed per-entry source evidence remains in the delegated-boundary audit. This table is not evidence that these occurrences have passed Runtime tests.
 
 ## 8. Static Schema / Descriptor validation
 
