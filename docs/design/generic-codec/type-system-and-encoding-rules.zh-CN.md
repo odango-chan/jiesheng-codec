@@ -341,11 +341,18 @@ P/C 位属于 Identifier。类型条款决定哪些形式合法。
 | SET OF | 8.12 | Constructed；Encode/Decode 不保证保留元素顺序。 |
 | CHOICE | 8.13 | 按选中分支编码；Identifier Tag 是所选类型的 Tag。 |
 | Tagged / prefixed type | 8.14 | 有效 Tag 以及 Explicit/Implicit 行为遵循 ASN.1 Tagged Type 定义。不能盲目给每个值再套一层 TLV。 |
-| ObjectIdentifier | 8.19 | Primitive；base-128 子标识符编码和 OID Arc 约束。 |
-| RelativeObjectIdentifier | 8.20 | Primitive；base-128 相对子标识符编码。 |
-| CharacterString 类型族 | 8.21–8.25 | 专属字符集和 Contents 规则；不能作为任意字节不校验处理。 |
-| UTCTime / GeneralizedTime | 11.8 / 11.7 | 专属时间词法和 Contents 规则。 |
-| DATE / TIME-OF-DAY / DATE-TIME / DURATION | 8.26 | 专属 Contents 规则；是独立抽象值，不是 GeneralizedTime 别名。 |
+| OpenType | 8.15 | 编码所选控制 ASN.1 类型的完整编码；解释负载前必须解析选择器/对象集关系。 |
+| InstanceOf | 8.16 | 使用规定的 UNIVERSAL 8 IMPLICIT SEQUENCE 结构，包含 type-id 和 EXPLICIT 标记的 value。 |
+| EmbeddedPdv | 8.17 | 按 X.680 EMBEDDED PDV 结构编码；data-value Octets 使用指定传输语法。 |
+| External | 8.18 | 使用规定的 UNIVERSAL 8 IMPLICIT SEQUENCE，包含可选引用/描述符及 encoding CHOICE。 |
+| ObjectIdentifier | 8.19 | Primitive；有序 base-128 子标识符编码，前两个 Arc 合并，子标识符使用最短 Octet 表示。 |
+| RelativeObjectIdentifier | 8.20 | Primitive；有序 base-128 相对子标识符编码。 |
+| InternationalizedResourceIdentifier / RelativeIRI | 8.21 / 8.22 | 专属 OID-IRI 和 Relative OID-IRI Contents 规则；不能视为 OBJECT IDENTIFIER 别名。 |
+| Restricted CharacterString 类型 | 8.23 | 专属字符集和 Contents 规则；不能作为任意字节不校验处理。 |
+| Unrestricted CharacterString | 8.24 | 与受限字符字符串不同的独立 Contents 规则。 |
+| Useful Types（包括 ObjectDescriptor） | 8.25 | 按 X.690 对应类型逐项映射；不能遗漏旧类型/Useful Types。 |
+| TIME 和 Useful Time Types | 8.26 | TIME、DATE、TIME-OF-DAY、DATE-TIME 和 DURATION 有各自 Contents 规则。 |
+| UTCTime / GeneralizedTime | 11.8 / 11.7 | 旧时间类型的词法和 Contents 规则。 |
 
 这只是条款映射，不代表每一行已有完整结绳合同。完整标准矩阵还必须覆盖 ObjectDescriptor、EXTERNAL、EMBEDDED PDV、CHARACTER STRING、全部字符集、OID-IRI 形式以及源定义的 Tagged/Open Type。每一行都需要精确子条款、合法/非法示例、发送端替代形式、Decode 接受规则和资源行为。
 
