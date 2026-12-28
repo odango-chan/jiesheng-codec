@@ -134,30 +134,22 @@ Rust Core 不得依赖 Python。Python 绑定不得包含 NAS/PFCP 专用逻辑�
 
 Rust Protobuf 技术栈仍需决策。例如 `prost` + `prost-reflect`，或其他能够保留 Descriptor 信息的实现。选择时必须验证自定义 Option、未知字段/Option、源位置、确定性加载和 Python 值互操作要求。POC 使用的依赖不自动成为生产选型。
 
-生成和运行时边界在仓库架构层面明确如下：
+面向运行时的 Descriptor 合同如下：
 
-- DescriptorSet 生成是外部准备/构建步骤。它使用固定版本的 Schema 快照和单独固定版本的生成器工具链。Codec 库不打包也不调用 `protoc`。
-- 调用方将序列化 DescriptorSet 字节提供给 Python `Load` Facade。Python Facade 将字节传给 Rust Core；Core 在内存中解析和校验。Rust Core 的核心合同不接收文件系统路径，也不执行文件 I/O 或生成操作。
-- 本地/CI 生成产物写入被忽略的 `target/schema/<snapshot-id>/`，并作为临时产物。CI 可以在带来源元数据的情况下保留本次运行专属 Artifact。默认不将其提交到源码树。
-- 不从 NAS/PFCP Schema 快照生成协议专用 Rust/Python 模型代码并编译进包。DescriptorSet 是通用引擎消费的数据，不是生成的应用代码。
-- 未来若提供 Python 文件读取便捷 API，它也只是外层 I/O 适配器。必须读取字节后委托给同一个基于字节的 Load 合同。该便捷 API 不属于首期必需合同。
+- Python `Load` Facade 接收调用方提供的序列化 DescriptorSet 字节，并将其传给 Rust Core。
+- Rust Core 在内存中解析和校验这些字节。Core 合同不接收文件系统路径，也不执行文件 I/O 或调用生成器。
+- 文件获取、Schema 生成、生成产物位置、来源追溯和保留策略，统一由[目录归属与工件治理](directory-ownership.zh-CN.md)第 3.2 节规定。
+- DescriptorSet 是通用引擎消费的结构化 Schema 数据，不是 NAS/PFCP 专用生成应用代码。任何生成实现代码的例外均由目录归属政策管理，并需要单独批准。
 
-## 5. 测试、向量与性能基准归属
+## 5. 测试与性能基准布局
 
-- Rust 单元测试和集成测试跟随所属 Rust Crate。Crate 内的 `tests/fixtures/` 只能放 Rust 测试框架初始化数据。
-- 公共 Python API、打包和绑定边界测试放在 `tests/python/`。Python 专属测试框架初始化数据可放在 `tests/python/fixtures/`。测试已安装或 editable 的公共包边界，不得从 Python 测试直接导入 Rust 内部模块。
-- `tests/vectors/<protocol>/<message>/<case-id>/` 是唯一规范的、跨语言一致性向量库。Rust 和 Python 测试套件只读消费。不得把相同 Wire 字节或协议预期结果复制到语言专属夹具目录。
-- Decode 和 Encode 必须分别使用独立 Oracle：Decode 向量根据精确 Wire 字节检查独立预期的字段身份/存在性/类型化值和消费边界；Encode 向量根据独立指定的语义输入检查精确预期 Wire 字节。往返测试只能作为补充，不能替代任一方向的 Oracle。
-- 每条向量必须携带规范/合同来源、稳定标识、适用的 Schema 快照标识/哈希、精确字节和独立评审记录。不得从被测实现或历史 Go 基线生成预期结果。任何修改都必须经过基于证据的评审。
-- 向量的磁盘 Manifest 必须复用通用 Codec 已批准的跨语言值模型。具体序列化方式和带版本的文件格式属于独立设计决策，必须在未来创建 `tests/vectors/` 目录前完成。
-- POC 专用夹具继续放在 `experiments/poc/fixtures/`。只有通过独立评审的提升流程，补齐规范来源和独立编写的预期结果后，POC 夹具才能进入规范向量库。POC 结果本身不构成一致性证据。
-- 生产包绝不能在运行时加载仓库测试向量或测试夹具。
-- 固定版本协议 Schema 快照留在 `examples/`，不属于生成输出。
-- DescriptorSet 生成输出写入被忽略的 `target/schema/<snapshot-id>/`，并作为临时产物。生产库接收调用方提供的序列化 DescriptorSet 字节；Rust Core 不调用生成器，也不读取文件路径。
-- 生产性能基准放在 `benches/`，分别测量 Load 和热路径 Decode/Encode。
-- 历史可行性 POC 只能放在 `experiments/poc/`。生产 Crate 不得依赖 POC；POC 结果不构成一致性证据。
+- Rust 单元测试和集成测试跟随所属 Rust Crate。
+- `tests/python/` 下的 Python 测试验证已安装或 editable 的公共包、打包和绑定边界。不得直接导入 Rust 内部模块。
+- 跨语言规范向量库、语言专属测试框架夹具、来源追溯、独立 Decode/Encode Oracle、POC 夹具提升流程和测试数据 Git 策略，统一由[目录归属与工件治理](directory-ownership.zh-CN.md)第 3.3 节规定。向量文件格式仍是独立的前置设计决策；本文不定义该格式。
+- 生产性能基准在公共 API 边界和基准方法获批后放在 `benches/`。Load 与热路径 Decode/Encode 应分别测量。
+- POC 测量仅属于可行性证据，不是生产性能基准或一致性证据。
 
-生成的 DescriptorSet、Wheel、构建输出、性能临时结果和测试缓存默认不提交。只有明确的可复现性要求才能例外。固定版本 Schema 源和来源记录应提交。
+生成的 DescriptorSet、Wheel、构建输出、性能临时结果和测试夹具是否跟踪或忽略，以目录归属文档为唯一依据。本文不重复这些 Git 策略。
 
 ## 6. 静态工具与配置
 
