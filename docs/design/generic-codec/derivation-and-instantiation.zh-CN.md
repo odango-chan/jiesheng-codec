@@ -274,7 +274,9 @@ Load 不得通过猜测、丢弃未知字段、静默采用默认值或放宽条
 
 CoreSyntax 定义通用构造的种类、参数类型和组合规则。它可以包含可复用的子计划或模板。
 
-ProfilePlan 是这些构造针对具体协议定义的实例化结果，至少绑定：
+ProfilePlan 的规范结构、生命周期和不变量由 [semantic-contracts.md](semantic-contracts.zh-CN.md) §2.4 唯一负责。以下清单只总结实例化流程必须完成的绑定，不构成第二份 ProfilePlan 合同。
+
+针对一个具体协议 Profile，实例化至少绑定：
 
 - 具体消息/IE/字段身份；
 - 具体字段类型和值域；
