@@ -1187,11 +1187,10 @@ Lean 翻译、T0–T8 定理完成、选择通用源码级 Rust 验证器和编�
 
 仓库处于设计/协调阶段时，不得启动任何 Rust 实现切片。单个构造器局部完成或 POC 已经运行，不构成例外。必须先完成完整构造器及组合合同、独立 Load/Encode/Decode/Reject/Resource 语义、Schema 到 CoreSyntax IR/Plan 映射、NAS 和 NEWNAS 实例验证、PFCP 复用/差异分析、Rust API/所有权/错误/资源合同、中英文一致性和独立整体评审。随后还必须由 Owner 明确接受完整设计并授权实施。
 
-## 21. 与首个 Rust 实现切片的关系
+## 21. 与 Wire/Primitive 工程示例的关系
 
-首个实现切片由 [wire-primitives-design.md](wire-primitives-design.md) 规定。本文描述更广泛的语言；切片文档则是 Wire、Primitive 和连续 Sequence 的具体工程合同。如果本文某条宽泛陈述不如切片合同精确，则该实现使用切片合同，并在下一轮同步评审中更新通用模型。
+Wire/Primitive 文档保留为设计示例和证据工件。它不构成实现授权，也不能覆盖 §20.3 的整体项目门禁或仓库 Agent 指南。该文档中任何面向实现的表述都只能理解为拟议映射，不是编写或扩展 Rust 代码的许可。其合同必须先与完整通用设计统一，之后 Owner 才能授权实施。
 
-当前阶段依据逻辑一致性和实现就绪度验收，不依据 Lean 覆盖率。未来 Lean 模型可以编码选定的稳定合同，但 Rust 切片不应等待这项工作。
 
 ## 22. 工程评审裁决——2026-12-28
 
@@ -1199,7 +1198,7 @@ Lean 翻译、T0–T8 定理完成、选择通用源码级 Rust 验证器和编�
 
 尤其不得因为公式带有全称量词，就把它们视为充分。评审必须解决 Primitive 与 Sequence 的 Cursor/地址一致性、BoundedRegion/Choice/Repeat 的精确父 Cursor 行为、Selector 和 Presence 事实获取、畸形 remainder 下的终止、Placement 分支/Gap/所有权语义、Root 输出覆盖、资源单位/记账，以及真实 DescriptorSet 到 Plan 的映射。
 
-本阶段按逻辑一致性和实现就绪度验收。Lean 翻译、T0–T8 证明完成，以及选择通用 Rust 验证器/TCB，都不是当前工程评审或有界 Rust 实现切片的门禁。
+当前语义提案仍为 PROPOSED，尚未达到实现条件。Lean 翻译、T0–T8 证明完成，以及选择通用 Rust 验证器/TCB，不是工程设计评审的前置条件；但完整通用设计和 Owner 的明确授权，是任何 Rust 实现的必要条件。
 
 
 ### 20.4 项目整体实现门禁
