@@ -154,3 +154,39 @@ Go reports 3 B/op and 1 alloc/op for header Encode, and 448 B/op and 4 allocs/op
 ### Next gate
 
 Implement only the minimum generic mandatory-V and LV handling required to run the same AuthenticationRequest vector through Rust. Do not add Placement, conditional IE handling, or a general-purpose full runtime for this first end-to-end comparison. If the minimal message needs a feature outside this slice, record that as a scope gap and choose a simpler representative message rather than expanding architecture.
+
+
+---
+
+## AuthenticationReject end-to-end smoke workload — 2026-12-28
+
+- GitHub Actions [run #79](https://github.com/odango-chan/jiesheng-codec/actions/runs/52238462274), SUCCESS.
+- POC commit: `77b6a6ee72c8d92772cb143433c7b365d0e90b3e`.
+- Vector: `7e 00 58` — plain 5GMM Authentication Reject, EAP optional IE absent.
+- This message has no mandatory payload after its fixed header. It is therefore a complete, minimal NAS message for testing dispatch/header semantics, but it does not exercise mandatory V/LV or optional IE payload parsing.
+
+### Existing production Go Codec
+
+| Operation | Median ns/op | Allocations | Bytes/op |
+|---|---:|---:|---:|
+| AuthenticationReject Decode | 1,380 | 12 | 728 |
+| AuthenticationReject Encode | 960.2 | 4 | 99 |
+
+Seven samples per operation. Correctness test confirms the production Go Codec encodes the independent vector, decodes it to AuthenticationReject, and re-encodes the same bytes.
+
+### Prepared fixed-header plan, Go versus Rust
+
+Both plans are compiled before timing from the same DescriptorSet and perform the same 3-octet field Encode/Decode. The timed path does not include DescriptorSet loading, plan compilation, or message dispatch.
+
+| Operation | Go median | Rust median | Rust latency reduction |
+|---|---:|---:|---:|
+| Fixed-header Encode | 148.5 ns/op | 119 ns/op | 19.9% |
+| Fixed-header Decode | 442.8 ns/op | 225 ns/op | 49.2% |
+
+Go reports 3 B/op and 1 alloc/op for Encode, and 448 B/op and 4 allocs/op for Decode. Rust allocation counts are not yet measured.
+
+### Interpretation
+
+This is a useful first result: the Rust prepared-plan implementation is faster in this narrow component workload. It does **not** establish that a Rust Codec will be 20–49% faster end-to-end. The Rust POC currently decodes a caller-selected message plan and does not yet perform the production Go Codec's EPD/message-type dispatch or general mandatory/optional payload handling.
+
+Next, add only the smallest generic dispatch step and one payload-bearing NAS vector. Do not add Placement, condition evaluation, or a full runtime to this benchmark phase. Compare full public Decode/Encode against the production Go baseline before making a migration decision.
