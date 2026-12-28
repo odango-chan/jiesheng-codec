@@ -108,20 +108,59 @@ The constructor grammar and its complete direction-specific mathematical semanti
 The Schema contract remains the authority for what source metadata must be represented. The semantic companion explains how accepted source constructs are interpreted by the generic model. Neither document permits an implementation branch to introduce undocumented wire semantics. Both remain proposals pending independent review.
 
 
-## 11. First implementation slice: Wire and contiguous layout
+## 11. First detailed design slice: Wire and contiguous layout
 
-The first concrete engineering contract is [Wire Primitives, Primitive Fields, and Sequence](wire-primitives-design.md). It defines the NAS source bit-coordinate conversion, canonical internal BitPos, bounded reads/writes, the initial 1..=64-bit numeric field profile, shared-octet ownership, cursor transitions, Sequence tail behavior, Rust API shape, and WIRE-001..WIRE-020 acceptance cases.
+The first concrete low-level design contract is [Wire Primitives, Primitive Fields, and Sequence](wire-primitives-design.md). It defines the NAS source bit-coordinate conversion, canonical internal BitPos, bounded reads/writes, the initial 1..=64-bit numeric field profile, shared-octet ownership, cursor transitions, Sequence tail behavior, Rust API shape, and WIRE-001..WIRE-020 acceptance cases.
 
 The NAS source coordinate and internal coordinate are deliberately different types. Schema coordinates are one-based octet plus LSB-numbered bit 1..8; the normalized plan uses zero-based absolute MSB-first BitPos. Convert once during Load and retain provenance. Do not let Rust runtime code reinterpret source coordinates on every access.
 
 
-## 12. Engineering acceptance versus optional formalization
+## 12. Whole-design acceptance versus optional formalization
 
-The current design gate is engineering-first. A construct is ready for Rust implementation when its source representation, normalized plan, state transitions, success/failure/boundary behavior, composition rules, Rust mapping, and executable tests are unambiguous and mutually consistent.
+A locally complete constructor is not an implementation gate. Rust implementation starts only after the complete generic design is coherent, cross-document consistent, independently reviewed, and accepted by the Owner.
 
-Lean definitions and T0–T8 theorem proofs are optional later assurance. They are not prerequisites for:
-- reviewing the logic of a design;
-- implementing a bounded, explicitly supported Rust vertical slice;
-- running property tests, fuzzing, corpus replay, or Go differential tests.
+Lean definitions and T0–T8 theorem proofs are optional future assurance. They are not prerequisites for completing or reviewing the engineering design. The source-to-plan mapping remains mandatory: every wire-affecting option must have a typed meaning or fail closed.
 
-The source-to-plan mapping remains mandatory even without Lean: every wire-affecting option must have a typed meaning or fail closed. A new NAS/PFCP message using already-supported constructors should require Schema conformance evidence, not a new hand-written engine proof.
+A new NAS/PFCP message that uses already-supported constructs requires Schema conformance evidence. It does not require a new hand-written proof of the entire engine.
+
+
+## 13. Existing NAS Schema baseline and change minimization
+
+### 13.1 Baseline
+
+The first real source instance already exists in odango-chan/ca-schemas. The design baseline is commit 73b5a7cba27c92217933cec87d414cf408812888.
+
+| Item | Pinned value |
+|---|---|
+| Schema path | packages/ca/protocol/nas/v1/ |
+| Schema version | 2.4.0 |
+| Custom options | contracts/nascodec/v1/nas_options.proto |
+| Rule registry | v8 / 833 rules |
+| Messages | 58 (37 5GMM + 1 security wrapper + 20 5GSM) |
+| IE definitions | 177 structurally complete |
+| Content rows / IE occurrences | 669 / 427 |
+| DescriptorSet | evidence/nas_schema.descriptor.pb |
+| Descriptor SHA-256 | 858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca |
+| Structural verification | PASS 10017 / FAIL 0 / SKIP 73 / PARTIAL 0 |
+
+This is a structurally comprehensive Schema, not a completed Codec runtime. The package records three INCOMPLETE rules and 258 external-context presence conditions marked SEMANTIC_ONLY. Full NAS binary Decode/Encode is not implemented there. Its rights status remains review-required. See the [pinned NAS Schema](https://github.com/odango-chan/ca-schemas/tree/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1), its package README, and docs/full-schema-20261215.md.
+
+### 13.2 Mapping before modification
+
+The generic design must be tested against the existing Schema before changing that Schema. Create a source-to-CoreSyntax mapping for every wire-affecting custom option, message/field metadata item, and rule payload in the 833-rule registry. Include conditions, external-context dependencies, layout steps, length/count derivation, Placement, delegation, consistency, fixed/spare/shared bit regions, discriminators, and direction-specific rules.
+
+Classify each item as: (1) directly represented; (2) represented after deterministic, lossless Load normalization; (3) requiring a new generic construct or precise extension; (4) intentionally delegated with known boundary; (5) explicitly unsupported/incomplete and rejected fail-closed; or (6) a verified Schema defect.
+
+Do not infer support from the existence of an option field or successful Load. A rule kind is supported only when its Load, Decode, Encode, rejection, resource, and composition semantics are defined.
+
+### 13.3 Minimal-change policy
+
+The default decision is preserve the existing NAS Schema. Do not redesign it to fit the first CoreSyntax proposal or a preferred Rust representation. Do not create a parallel NAS schema, duplicate rule catalogue, or message-specific Codec description.
+
+Change ca-schemas only when the mapping audit proves a missing normative requirement, an unrepresentable semantic distinction, ambiguity/contradiction that cannot be resolved by lossless normalization, or a verified Schema correctness/provenance defect.
+
+Before proposing a change, document the protocol clause, exact affected descriptor/rule, current representation, why existing constructs and normalization are insufficient, smallest additive correction, compatibility impact, and required evidence updates. Prefer additive and backward-compatible changes. Keep Schema changes in ca-schemas with a separate review. Do not modify that repository as part of Jiesheng design work without explicit authorization.
+
+### 13.4 Schema is a conformance fixture, not the generic language
+
+NAS is the first real-world conformance fixture. It helps discover missing generic semantics. It does not define the names or internal structure of the generic engine. The generic model must preserve valid NAS semantics without NAS-specific branches. PFCP must be inventoried independently to test whether the same constructs remain protocol-neutral.
