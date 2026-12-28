@@ -7,6 +7,8 @@
 
 ## 1. Role and lifecycle
 
+The Rust runtime implements the canonical abstract value bridge and profile-specific plans defined by the generic design. It must not conflate the abstract type model with BER wire nodes. The cursor foundation must support checked bit positions and octet-aligned operations; BER may use octet-oriented operations, while a future PER profile requires bit-oriented operations and its own alignment/constraint/fragmentation semantics. A BitCursor alone does not establish PER support. Profile-specific execution must remain separate where wire semantics differ.
+
 Rust is the target implementation language. Go is a reference baseline, not a blueprint. The runtime derives from the Schema source contract and the normative generic semantic contracts.
 
 Semantic lifecycle:
@@ -25,7 +27,7 @@ Load normalizes, resolves static references, compiles plans, and fails closed. D
 | core | Protocol-neutral CoreSyntax and stable field identities |
 | load | WF/support checks and source-to-plan compilation |
 | plan | Immutable compiled plan |
-| wire | Checked bit/byte access, endian operations, bounded cursor |
+| wire | Checked bit/byte access, endian operations, bounded cursor and alignment primitives |
 | layout | Sequence, choice, repeated, nested, bounded regions |
 | rules | Conditions, presence, length/count, scoped references |
 | placement | Compiled anchor/segment plans and static uniqueness checks |
