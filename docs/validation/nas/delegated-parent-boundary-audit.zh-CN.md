@@ -182,7 +182,7 @@
 ### 2.5.8 Extended Emergency Number List
 
 - IE 类型值长范围为 4..65535 octets。
-- Configuration Update Command 出现项使用 TLV-E、IEI 122、两字节长度指示器。
+- Registration Accept 出现项使用 TLV-E、IEI 122、两字节长度指示器。
 - Decode 读取 L，验证 4≤L≤65535，并消费恰好 L octets。
 - Encode 按 payload 精确长度生成两字节长度前缀。
 
@@ -200,7 +200,7 @@
 ### 2.5.10 IMEISV Request
 
 - IE 类型的 Schema 值字段是 `bytes value`，IE 类型声明值长度为 1 octet。
-- Security Mode Complete 出现项使用 Type 1 TV，IEI 宽度 4 bits，且出现项声明 `value_bits=4`。
+- Security Mode Command 出现项使用 Type 1 TV，IEI 宽度 4 bits，且出现项声明 `value_bits=4`。
 - 因此线上结构是 IEI 与值共用一个 octet；值只占其中 4 bits。
 - Decode 必须按 Type 1 半字节规则提取值；Encode 必须只写对应 4-bit 值并保留/校验另一半的规定编码。
 - 不得将 Schema 中的 `bytes` 容器长度 1 解释为该字段独占一个完整 octet，也不得把它当作普通 8-bit TV。
