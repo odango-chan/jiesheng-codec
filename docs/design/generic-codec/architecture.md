@@ -49,13 +49,15 @@ Input: immutable ProfilePlan, bounded wire input, and resource budget. No caller
 
 Output: structured value plus contractually observable consumption/retention information, or typed error.
 
-Decode reads only within the current parent boundary; distinguishes absent, zero, unknown, and malformed; applies receive-side conditions; preserves repeated ordering; rejects ambiguous framing and truncated required content; and never infers optional presence merely from remaining bytes.
+Decode reads only within the current parent boundary; distinguishes absent, zero, unknown, and malformed; executes only wire-executable receive-side conditions; preserves SEMANTIC_ONLY protocol-applicability metadata without evaluating it; preserves repeated ordering; rejects ambiguous framing and truncated required content; and never infers optional presence merely from remaining bytes.
 
 ### Encode
 
 Input: immutable plan, structured value, and resource budget. No caller-supplied protocol Context is accepted in V1.
 
 Output: protocol wire bytes or typed error.
+
+Encode emits fields present in the supplied structured value and executes only wire-executable conditions. It does not infer procedure intent or evaluate SEMANTIC_ONLY applicability metadata. Such metadata remains available to a separately scoped protocol-conformance layer.
 
 Encode independently enforces send-side admissibility; writes only authorized regions; calculates lengths/counts consistently; preserves required order/reserved bits/canonicalization; and never returns partial output as a successful message.
 
