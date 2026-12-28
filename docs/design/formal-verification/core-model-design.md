@@ -361,13 +361,14 @@ This design is ready for independent review when:
 - EncSpec and DecSpec are independent and non-vacuous;
 - RejectSpec specifies must-accept/must-reject behavior and error observations;
 - ResourceSpec defines actual charges, budget outcomes and progress;
-- every theorem has explicit assumptions and observable conclusions;
-- a concrete nonempty valid case and invalid case exist for each direction;
-- the T0–T8 ↔ F01–F08 crosswalk is reflected in the single ledger;
-- the exact existing Go proof assets are classified only within their proven abstract domains;
-- an independent reviewer accepts the full dependency chain.
+- every constructor and required composition has concrete valid, invalid, and boundary examples;
+- the existing NAS DescriptorSet and its wire-affecting options/rules are mapped to CoreSyntax, with all gaps classified;
+- PFCP has an independent preliminary inventory and reuse/gap analysis;
+- the future Rust API and runtime responsibilities are derivable without inventing semantics;
+- all cross-document definitions and references are consistent;
+- an independent reviewer accepts the complete engineering design.
 
-**No proof-completion claim is made by this document.** It is a design proposal that must be reviewed before its definitions are translated into Lean source.
+**No theorem-prover completion claim is made by this document.** Its purpose is to validate the logical structure of the engineering design. Lean translation is optional future assurance. It is not a prerequisite for design review or acceptance.
 
 
 ## 13. Second-pass review amendments — 2026-12-28
