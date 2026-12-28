@@ -470,7 +470,7 @@ For every item, record the Schema field definition, message occurrence path, bou
 
 | Rule / field | Structure | Boundary source | Preliminary conclusion |
 |---|---|---|---|
-| `R-5GMM-RELAYKEY-REQUEST-CP-PRUK-ID-DELEGATED` | `RelayKeyRequestParameters.cp_pruk_id` | Outer Relay Key Request LV-E value end; UIT selects CP-PRUK branch, which consumes the remaining value octets | Parent-bounded remainder; CP-PRUK semantics are defined by TS 33.503 |
+| `R-5GMM-RELAYKEY-REQUEST-CP-PRUK-ID-DELEGATED` | `RelayKeyRequestParameters.cp_pruk_id` | Outer Relay Key Request LV value end; UIT selects CP-PRUK branch, which consumes the remaining value octets | Parent-bounded remainder; CP-PRUK semantics are defined by TS 33.503 |
 | `R-5GMM-RELAYKEY-RESPONSE-CP-PRUK-ID-DELEGATED` | `RelayKeyResponseParameters.cp_pruk_id` | Outer Relay Key Response LV-E value end; remainder after fixed 32-octet Key + 16-octet Nonce | Parent-bounded remainder; cannot cross IE value end |
 | `R-5GMM-N3IWF-FQDN-DELEGATED` | `N3iwfIdentifier.fqdn` | Outer N3IWF Identifier IE value end; identifier type=FQDN selects the branch | Type-selected trailing field; TS 23.003 defines FQDN semantics, outer IE length supplies the hard boundary |
 | `R-5GMM-TNAN-SSID-DELEGATED` | `TnanInformation.ssid` | Same structure's one-octet `ssid_length`, range 0..32 | Locally length-delimited; IEEE 802.11 defines SSID semantics |
@@ -487,9 +487,9 @@ For every item, record the Schema field definition, message occurrence path, bou
 - The `RelayKeyRequestParameters` value part contains Relay Service Code, Nonce_1, UIT, and UE ID.
 - UIT is in the fixed header and selects SUCI or CP-PRUK ID.
 - CP-PRUK ID starts after the UIT octet and occupies the remaining octets of the current Relay Key Request value.
-- The outer Relay Key Request occurrence uses LV-E. Its two-octet length therefore establishes the parent value end.
-- Decode must establish the LV-E value end before selecting the branch by UIT. The CP-PRUK delegate may receive only the remaining slice within this IE.
-- Encode must generate CP-PRUK ID first, then calculate the complete LV-E value length.
+- The current Schema declares the outer Relay Key Request occurrence as LV with a one-octet length indicator, so that declaration determines how the value end is currently modelled. However, the same occurrence declares value_max_octets=65536, which conflicts with the representable range of a one-octet length indicator. Preserve this as an unresolved Schema/normative inconsistency; this audit must not silently change it to LV-E or infer a corrected maximum.
+- Decode must establish the LV value end according to the current Schema before selecting the branch by UIT; do not treat this as a freezeable contract until the length-width/maximum conflict is resolved. The CP-PRUK delegate may receive only the remaining slice within this IE.
+- Encode must generate CP-PRUK ID first, then emit the outer length using the finally confirmed protocol format.
 
 **Boundary conclusion:** Parent-bounded remainder. TS 33.503 defines CP-PRUK ID semantics, while the NAS LV-E determines its maximum consumable byte range. The current TS 24.501 reference does not identify a specific TS 33.503 subclause or version; reference completeness remains to be checked separately.
 
