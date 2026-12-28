@@ -36,16 +36,18 @@ fn main() {
     }
     report("bit_write_read", iterations, bit_samples, bit_checksum);
 
+    let validation_pool = load_descriptor_set(&descriptor).expect("load descriptor set");
+    let extension = validation_pool.get_extension_by_name("jiesheng.poc.wire_hint").expect("custom extension preserved");
+    let sample = validation_pool.get_message_by_name("jiesheng.poc.Sample").expect("Sample descriptor");
+    let field = sample.get_field_by_name("id").expect("id field");
+    let option_value = field.options().get_extension(&extension);
+    assert_eq!(option_value.as_ref(), &Value::String("unsigned".to_string()));
+
     let mut load_samples = Vec::new();
     let mut load_checksum = 0u64;
     for _ in 0..7 {
         let start = Instant::now();
         let pool = black_box(load_descriptor_set(black_box(&descriptor)).expect("load descriptor set"));
-        let extension = pool.get_extension_by_name("jiesheng.poc.wire_hint").expect("custom extension preserved");
-        let sample = pool.get_message_by_name("jiesheng.poc.Sample").expect("Sample descriptor");
-        let field = sample.get_field_by_name("id").expect("id field");
-        let option_value = field.options().get_extension(&extension);
-        assert_eq!(option_value.as_ref(), &Value::String("unsigned".to_string()));
         load_checksum ^= pool.files().count() as u64;
         load_samples.push(start.elapsed());
     }
