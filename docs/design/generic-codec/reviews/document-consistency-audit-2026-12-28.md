@@ -126,3 +126,36 @@ Chinese/English parity has been updated for the changed owner documents. A final
 - Relative Markdown targets in the 12 changed owner/index/review files resolve against the current branch tree. This check validates file/directory targets, not every heading anchor.
 
 The audit is still partial: full NAS/NEWNAS requirement ledgers, parser unknown-option retention, PFCP reuse/gap analysis, protoc compilation, and independent technical review remain open.
+
+
+## 11. Phase 1 reconciliation — 2026-12-28
+
+The current Phase 1 pass reconciled the document ownership and terminology issues found after the fourth pass.
+
+### Resolved in this pass
+
+1. Removed the stale `CORE-MODEL-DESIGN.md` dependency from the semantic-contract owner. The archived Core Model proposal is historical evidence only. The semantic owner now links to the current Schema/derivation inputs and the separate formal proof plan.
+2. Renamed the Schema Contract to **Schema Language, Descriptor, and Load Input Contract** (Chinese counterpart updated). Its section 2 now describes Schema concepts lowered into CoreSyntax IR and explicitly states that its table is not a competing constructor inventory.
+3. Reconciled the object names across Architecture, Derivation, Schema Contract, Semantic Contracts, Rust Runtime, and Formal Plan: **CoreSyntax Grammar → CoreSyntax IR → ProfilePlan**. Public Load returns ProfilePlan; CallState remains per invocation.
+4. Removed duplicated ProfilePlan definitions from the derivation workflow. It now summarizes the instantiation bindings and links normative object structure/invariants to `semantic-contracts.md`.
+5. Corrected Rust Runtime wording that implied the semantic contract was already accepted. It now treats the semantic definitions as proposed engineering contracts and identifies the correct generic-design and formal-proof Agent instructions.
+6. Corrected the formal-plan workspace description. Current proof planning is under `docs/verification/formal/`; historical audits and theorem inventories remain under `references/formal-verification/`. The formal plan no longer repeats the engineering-design task sequence or design acceptance checklist.
+7. Reconciled the architecture status in both design indexes: it is a design baseline pending overall review, not an accepted/specification-complete state.
+8. Updated the English and Chinese counterparts together for all technical changes.
+
+### Validation performed
+
+- Re-read the root, documentation, generic-design, and formal-proof Agent instructions before editing.
+- Checked the English/Chinese heading counts for the affected pairs: design index 6/6; Architecture 19/19; Derivation 40/40; Schema Contract 20/20; Semantic Contracts 87/87; Rust Runtime 20/20; Formal index 4/4; Formal plan 17/17.
+- Checked relative Markdown file/directory targets in those affected paired documents. No missing local targets were found. The Schema Contract's link to `examples/NAS/schema/` resolves to a repository directory.
+- Checked the affected documents for the stale `CORE-MODEL-DESIGN.md` dependency, obsolete `docs/design/formal-verification/` path, stale `formal-verification/` workspace wording, and misleading accepted-contract wording. No such stale statements remain in the checked files.
+- Exact current branch HEAD for this pass: `c84c73e3b67a83cbb76debfe29087adfafcb234b` at the time of this audit entry. Later commits may advance the branch.
+- No CI, protoc compilation, Rust tests, Lean proofs, or runtime tests were run. These are not claimed.
+
+### Remaining before Phase 1 closure
+
+1. Complete the final cross-document formula/term audit for the overall review report and NAS-specific validation documents against the semantic owner. This is an editorial consistency check only; it must not expand into NAS requirement remapping (Phase 3).
+2. Check embedded Markdown heading anchors, not only file/directory targets, across the affected documentation links.
+3. Keep the existing Schema provenance and `protoc` compilation checks explicitly separate; neither was executed in this pass.
+
+**Phase 1 status: IN PROGRESS.** Ownership and terminology conflicts found in the core design set have been corrected. Issue #5 remains open until the remaining checks are completed and the exact-head audit is revalidated.
