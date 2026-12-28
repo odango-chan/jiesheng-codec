@@ -4103,3 +4103,240 @@ theorem registry_well_formed_dispatch_offset
     ∃ (offset : Nat) (entry : DispatchEntry), groupSelectorOffset epd entries = some offset ∧
       entry.selectorOffset = offset ∧ entry.message = message
 ```
+
+### 7.7 Modules formal/lean/ScopeResolutionProof.lean through formal/lean/lakefile.lean
+
+### formal/lean/ScopeResolutionProof.lean
+
+- Blob: `d8e09af0792541ddbbc8a016f1dcf4d110174d66`
+- Namespace: `PlacementProof`
+- Imports: import ConditionPresenceProof
+- Theorem declarations: 11
+
+**PlacementProof.lookup_scope_missing** — in explicit axiom allowlist
+
+```lean
+theorem lookup_scope_missing
+    (name : Nat) (scope : Scope)
+    (h : scopeMatches name scope = []) :
+    lookupInScope name scope = Resolution.missing
+```
+
+**PlacementProof.lookup_scope_unique** — in explicit axiom allowlist
+
+```lean
+theorem lookup_scope_unique
+    (name : Nat) (scope : Scope) (binding : Binding)
+    (h : scopeMatches name scope = [binding]) :
+    lookupInScope name scope = Resolution.found binding.value
+```
+
+**PlacementProof.lookup_scope_ambiguous** — in explicit axiom allowlist
+
+```lean
+theorem lookup_scope_ambiguous
+    (name : Nat) (scope : Scope)
+    (first second : Binding) (rest : List Binding)
+    (h : scopeMatches name scope = first :: second :: rest) :
+    lookupInScope name scope = Resolution.ambiguous
+```
+
+**PlacementProof.resolve_nearest_empty** — in explicit axiom allowlist
+
+```lean
+theorem resolve_nearest_empty (name : Nat) :
+    resolveNearest name [] = Resolution.missing
+```
+
+**PlacementProof.resolve_nearest_first_found** — in explicit axiom allowlist
+
+```lean
+theorem resolve_nearest_first_found
+    (name : Nat) (inner : Scope) (outer : ScopeStack) (value : Nat)
+    (h : lookupInScope name inner = Resolution.found value) :
+    resolveNearest name (inner :: outer) = Resolution.found value
+```
+
+**PlacementProof.resolve_nearest_first_ambiguous** — in explicit axiom allowlist
+
+```lean
+theorem resolve_nearest_first_ambiguous
+    (name : Nat) (inner : Scope) (outer : ScopeStack)
+    (h : lookupInScope name inner = Resolution.ambiguous) :
+    resolveNearest name (inner :: outer) = Resolution.ambiguous
+```
+
+**PlacementProof.resolve_nearest_first_missing** — in explicit axiom allowlist
+
+```lean
+theorem resolve_nearest_first_missing
+    (name : Nat) (inner : Scope) (outer : ScopeStack)
+    (h : lookupInScope name inner = Resolution.missing) :
+    resolveNearest name (inner :: outer) = resolveNearest name outer
+```
+
+**PlacementProof.resolve_nearest_shadows_outer** — in explicit axiom allowlist
+
+```lean
+theorem resolve_nearest_shadows_outer
+    (name : Nat) (inner : Scope) (outer : ScopeStack) (value : Nat)
+    (h : lookupInScope name inner = Resolution.found value) :
+    resolveNearest name (inner :: outer) = Resolution.found value
+```
+
+**PlacementProof.resolve_nearest_outer_fallback** — in explicit axiom allowlist
+
+```lean
+theorem resolve_nearest_outer_fallback
+    (name : Nat) (inner : Scope) (outer : ScopeStack) (value : Nat)
+    (hmissing : lookupInScope name inner = Resolution.missing)
+    (houter : resolveNearest name outer = Resolution.found value) :
+    resolveNearest name (inner :: outer) = Resolution.found value
+```
+
+**PlacementProof.resolve_nearest_ambiguous_blocks_outer** — in explicit axiom allowlist
+
+```lean
+theorem resolve_nearest_ambiguous_blocks_outer
+    (name : Nat) (inner : Scope) (outer : ScopeStack) (value : Nat)
+    (hambiguous : lookupInScope name inner = Resolution.ambiguous)
+    (_houter : resolveNearest name outer = Resolution.found value) :
+    resolveNearest name (inner :: outer) = Resolution.ambiguous
+```
+
+**PlacementProof.resolve_nearest_missing_of_all_missing** — in explicit axiom allowlist
+
+```lean
+theorem resolve_nearest_missing_of_all_missing
+    (name : Nat) (stack : ScopeStack)
+    (h : ∀ scope, scope ∈ stack → lookupInScope name scope = Resolution.missing) :
+    resolveNearest name stack = Resolution.missing
+```
+
+### formal/lean/SharedBufferProof.lean
+
+- Blob: `21b18b7b492b96779175e0a2e893719a3060d7b1`
+- Namespace: `PlacementProof`
+- Imports: import PlacementProof
+- Theorem declarations: 4
+
+**PlacementProof.byte_array_composed_segment_round_trip** — in explicit axiom allowlist
+
+```lean
+theorem byte_array_composed_segment_round_trip
+    (octetCount : Nat) (fields : List PlacedField)
+    (hfit : encodePlacedFields fields < 256 ^ octetCount) :
+    decodePlacedFieldsByteArray octetCount
+      (encodePlacedFieldsByteArray octetCount fields) =
+      some (encodePlacedFields fields)
+```
+
+**PlacementProof.encode_placed_fields_split** — in explicit axiom allowlist
+
+```lean
+theorem encode_placed_fields_split
+    (higher lower : List PlacedField) (offset width value : Nat) :
+    encodePlacedFields
+      (higher ++ ({ offset
+```
+
+**PlacementProof.byte_array_composed_field_round_trip** — in explicit axiom allowlist
+
+```lean
+theorem byte_array_composed_field_round_trip
+    (octetCount : Nat) (higher lower : List PlacedField)
+    (offset width value : Nat)
+    (hvalue : value < 2 ^ width)
+    (hlower : PackedBelow lower offset)
+    (hhigher : FieldsAbove higher (offset + width))
+    (hfieldFits : offset + width ≤ octetCount * 8)
+    (hwireFits :
+      encodePlacedFields higher + encodeAtOffset offset value +
+        encodePlacedFields lower < 256 ^ octetCount) :
+    decodePlacedFieldByteArray octetCount offset width
+      (encodePlacedFieldsByteArray octetCount
+        (higher ++ ({ offset
+```
+
+**PlacementProof.descriptor_lsb_offset_fits** — in explicit axiom allowlist
+
+```lean
+theorem descriptor_lsb_offset_fits
+    (octetCount octet msb width : Nat)
+    (hfit : descriptorBitOffset octet msb + width ≤ octetCount * 8) :
+    descriptorLsbOffset octetCount octet msb width + width ≤
+      octetCount * 8
+```
+
+### formal/lean/SliceWithinIffProof.lean
+
+- Blob: `093de1f80794c6949ecc1a09318e03ee1b720c44`
+- Namespace: `PlacementProof`
+- Imports: import ErrorBoundaryProof
+- Theorem declarations: 2
+
+**PlacementProof.slice_within_some_iff** — in explicit axiom allowlist
+
+```lean
+theorem slice_within_some_iff
+    (data : List Nat) (offset length : Nat) (result : List Nat) :
+    sliceWithin data offset length = some result ↔
+      offset + length ≤ data.length ∧
+        result = (data.drop offset).take length
+```
+
+**PlacementProof.slice_within_none_iff** — in explicit axiom allowlist
+
+```lean
+theorem slice_within_none_iff
+    (data : List Nat) (offset length : Nat) :
+    sliceWithin data offset length = none ↔
+      data.length < offset + length
+```
+
+### formal/lean/TwoFieldRoundTripProof.lean
+
+- Blob: `5282899710b7b5320f97786264bb24605b0e07f7`
+- Namespace: `PlacementProof`
+- Imports: import PlacementCompositionProof
+- Theorem declarations: 3
+
+**PlacementProof.decode_encode_two_field** — in explicit axiom allowlist
+
+```lean
+theorem decode_encode_two_field
+    (message : TwoFieldMessage)
+    (hheader : message.header < 256)
+    (hfirst : message.first < 256)
+    (hsecond : message.second < 256) :
+    decodeTwoField (encodeTwoField message) = some message
+```
+
+**PlacementProof.encode_decode_two_field** — in explicit axiom allowlist
+
+```lean
+theorem encode_decode_two_field
+    (data : List Nat) (message : TwoFieldMessage)
+    (hbytes : ∀ octet, octet ∈ data → octet < 256)
+    (h : decodeTwoField data = some message) :
+    encodeTwoField message = data
+```
+
+**PlacementProof.encode_two_field_length** — in explicit axiom allowlist
+
+```lean
+theorem encode_two_field_length
+    (message : TwoFieldMessage)
+    (hheader : message.header < 256)
+    (hfirst : message.first < 256)
+    (hsecond : message.second < 256) :
+    (encodeTwoField message).length = 3
+```
+
+### formal/lean/lakefile.lean
+
+- Blob: `a85a15b4217f401c55974d20b95a179443c76f06`
+- Namespace: `root`
+- Imports: import Lake
+- Theorem declarations: 0
+
