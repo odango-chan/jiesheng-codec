@@ -252,7 +252,7 @@ Rules are not scattered in free-form text. They are registered under stable IDs 
 5. Compile the Protobuf message tree, field options, and structured rules into an internal Compiled Wire Plan.
 6. Run static boundary validation on the Compiled Wire Plan. Enable Encode/Decode only after all required checks pass.
 
-The Compiled Wire Plan is the Runtime's read-only execution object. The Loader may build indexes and precompute offsets, but it must not change the wire semantics declared by the descriptor. Identical descriptor bytes, Engine contract version, and LoadOptions must produce equivalent Compiled Wire Plans.
+The Compiled Wire Plan is the Runtime's read-only execution object. It is an in-memory execution plan deterministically compiled from the descriptor, not a second authoritative Schema, persisted IR, or manually maintained sidecar file. The Loader may build indexes and precompute offsets, but it must not change the wire semantics declared by the descriptor. Identical descriptor bytes, Engine contract version, and LoadOptions must produce equivalent Compiled Wire Plans.
 
 ### 6.5 Mapping Protobuf metadata to the generic boundary model
 
@@ -260,7 +260,7 @@ The Compiled Wire Plan is the Runtime's read-only execution object. The Loader m
 |---|---|---|
 | format, category, iei, iei_width_bits, length_indicator | NAS-specific Wire Framing node | Interpreted only by the NAS backend; never generalized into a universal BER/TLV assumption |
 | value_min_octets, value_max_octets | Value Bounds | Checked separately from IEI/length indicator; bounds describe the value part, excluding outer IEI/LI |
-| bit_octet, bit_msb, bit_width, value_bits | BitRange / FixedBits | Converted to internal bit offsets according to the contract's bit-numbering rules; bit_octet is value-part-relative by default, but field-relative when variable_position=true; do not reverse bit order independently |
+| bit_octet, bit_msb, bit_width, value_bits | BitRange / FixedBits | bit_octet is 1-based; bit_msb is 1-based with 1 as the least significant bit and 8 as the most significant bit, defaulting to 8. A field consumes from bit_msb down to bit 1 in the first octet, then from bit 8 down to bit 1 in each following octet. bit_octet is value-part-relative by default, but field-relative when variable_position=true; do not reverse bit order independently |
 | NasFixedBitRegion in (nas_wire) | FixedBits(value) | Explicit Encode/Decode checks for unmodelled spare/reserved bits |
 | encoding_order | Ordered Layout | Used only as explicitly declared wire order; never replaced by Proto field number or descriptor declaration order |
 | presence, condition_rule_id, NasConditionRule | Conditional(PresenceRelation, Predicate) | Preserve necessary/sufficient/biconditional relations; SEMANTIC_ONLY is retained for higher-level procedure validation and is not evaluated by the base structural Codec |
