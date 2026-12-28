@@ -86,7 +86,7 @@ python/jiesheng_codec/
 └── py.typed
 ```
 
-公共 API 应暴露 Codec 生命周期和稳定的类型化输入/结果。不得泄漏 Rust 所有权类型、生命周期、内部节点 ID 或 PyO3 实现细节。具体 Python 值模型必须在实现前与已接受的通用语义合同核对。
+公共 API 应暴露 Codec 生命周期和稳定的类型化输入/结果。V1 Load 接收 DescriptorSet/SourceContract 和可选资源限制，不要求调用方单独提供协议 Profile。`codec.decode(binary)` 与 `codec.encode(value)` 不接收调用方提供的协议 Context。引擎从已加载 Plan 和当前操作中派生协议事实。不得泄漏 Rust 所有权类型、生命周期、内部节点 ID 或 PyO3 实现细节。具体 Python 值模型必须在实现前与已接受的通用语义合同核对。
 
 ### 3.2 构建后端与 Wheel 策略
 
