@@ -315,22 +315,22 @@ ProfilePlan immutability and per-call state isolation are normatively specified 
 
 ### 8.2 Instantiation procedure
 
-For a message definition, the conceptual procedure is:
+For a message definition, use the following conceptual procedure. It deliberately classifies abstract values before choosing wire execution nodes:
 
-1. Select the Dispatch entry using message type, direction, and wire selector.
-2. Resolve message fields and structural definitions.
-3. Organize mandatory ordered regions as Sequence.
-4. Bind Primitive for fixed values, bit fields, and byte fields.
-5. Build BoundedRegion for length prefixes and measured content.
-6. Bind Choice and Selector sources for branches/oneofs.
-7. Bind Presence and fact dependencies for conditional fields.
-8. Bind Repeat, Count, termination, and order policy for lists/repeated IEs.
-9. Build Nested structures and isolated Scopes.
-10. Build Placement for positioned fields, shared octets, and segments.
-11. Represent unknown/uninterpreted payloads using OpaqueBytes or bounded Delegate.
-12. Run static checks and emit an immutable ProfilePlan with provenance.
+1. Select the applicable protocol message definition and its standard-backed requirements. Keep the top-level message selector as a ProfilePlan routing concern; do not yet lower it to a value-level Choice.
+2. Resolve source fields, reusable definitions, stable FieldIds, and declared type identities.
+3. Classify each abstract value as Boolean, Integer, Enumerated, BitString, OctetString, Null, Sequence, Choice, SequenceOf, or a declared TypeRef. Record why that type is correct from protocol semantics.
+4. Build Component records and attach direction-specific PresenceSpec, value/structural constraints, provenance, and cross-field relations.
+5. Resolve facts and dependency availability for Conditional presence and guarded constraints. Declare pre-read or deferred-check behavior where needed; reject unresolved framing dependencies.
+6. Derive wire bindings independently: primitive width/order, identifier/selector extraction, length/count determinants, region origins, inclusion rules, and exact boundaries.
+7. Build WirePlan composition: SequenceLayout for cursor-driven contiguous order; ChoiceLayout for in-message alternatives; SequenceOfLayout for repeated values; Region for bounded content; Placement for positioned/shared-bit segments.
+8. Bind TypeRef/shared subplans and lexical InstancePath rules for nested values. Keep any outer length/tag/identifier wrapper separate from the referenced type.
+9. Select OpaqueBytes only when the inner value is intentionally uninterpreted. Select Delegate only when another codec is actually invoked under an explicit interface contract.
+10. Build and validate the ProfilePlan.DispatchTable, including unique keys, aliases, unknown-selector policy, and MessageId-to-selector Encode mapping.
+11. Run Load-time checks for type/reference well-formedness, component identity, condition availability, region bounds, bit ownership, cardinality, progress, and resource limits.
+12. Emit an immutable ProfilePlan with full source provenance and separate TypeExpr, Component/Constraint, WirePlan, and dispatch representations.
 
-This is the conceptual lowering order. It does not require the in-memory ProfilePlan to use the same tree shape. Dependency graphs, pre-reads, and branch layouts must be defined by the semantic contracts.
+This is a conceptual derivation order, not a required in-memory tree shape or execution order. Selector pre-reads, fact dependencies, and positioned segments may require a dependency graph. The semantic contracts must define those dependencies without conflating TypeExpr with WirePlan.
 
 ### 8.3 ProfilePlan-instance acceptance evidence
 
