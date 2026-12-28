@@ -196,8 +196,8 @@ Next, add only the smallest generic dispatch step and one payload-bearing NAS ve
 
 ## Metadata dispatch + mandatory V workload — 2026-12-28
 
-- GitHub Actions [run #106](https://github.com/odango-chan/jiesheng-codec/actions/runs/52241729834), SUCCESS.
-- Tested code commit: `8fdd412ad3f95925eb9931276e176470493ea6f5` (the follow-up adds an explicit AuthenticationReject dispatch-control assertion).
+- GitHub Actions [run #106](https://github.com/odango-chan/jiesheng-codec/actions/runs/52241729834) and [run #109](https://github.com/odango-chan/jiesheng-codec/actions/runs/52242399708), both SUCCESS.
+- Latest tested commit: `c3e40b1339831139fdcebb0a078c661ec1f45b43`; run #109 adds an explicit AuthenticationReject dispatch-control assertion.
 - Schema: `ca-schemas@73b5a7cba27c92217933cec87d414cf408812888`; DescriptorSet SHA-256 `858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca`.
 - Go production baseline: `nas-codec@3cadb1057beb3359c482086eae0d3fa986ab2e21`.
 - Rust: `rustc 1.101.0`; Go: `go1.26.12 linux/amd64`; same Ubuntu Actions runner, Go then Rust sequentially.
@@ -215,12 +215,14 @@ This slice supports only the explicitly registered messages and flat scalar nest
 
 ### Performance
 
-Seven independent samples per operation. Go uses `-benchtime=200ms`; Rust uses seven samples of one million iterations after warm-up. Values are medians of the seven samples.
+Seven independent samples per operation in each run. Go uses `-benchtime=200ms`; Rust uses seven samples of one million iterations after warm-up. Values below are per-run medians.
 
-| Operation | Go production Codec | Rust POC subset | Rust allocation data |
-|---|---:|---:|---|
-| AuthenticationFailure Decode | 3,318 ns/op; 1,304 B; 22 allocs | 352 ns/op | not measured |
-| AuthenticationFailure Encode | 2,588 ns/op; 240 B; 11 allocs | 189 ns/op | not measured |
+| Operation | Run #106: Go | Run #106: Rust | Run #109: Go | Run #109: Rust |
+|---|---:|---:|---:|---:|
+| AuthenticationFailure Decode | 3,318 ns/op; 1,304 B; 22 allocs | 352 ns/op | 3,359 ns/op; 1,304 B; 22 allocs | 380 ns/op |
+| AuthenticationFailure Encode | 2,588 ns/op; 240 B; 11 allocs | 189 ns/op | 2,599 ns/op; 240 B; 11 allocs | 193 ns/op |
+
+Rust allocation data has not yet been measured.
 
 ### Interpretation — do not overclaim
 
