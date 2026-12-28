@@ -124,8 +124,8 @@ T0 建立源到 Plan 的保持性。T2–T7 建立通用模型性质。T8 建立
 证明计划和证明专项指令位于当前目录；历史定理清单和导入审计资料保留在 `references/formal-verification/`：
 - [形式化证明 Agent 指令](AGENTS.md)：定义本目录的职责和证据规则。
 - [通用设计 Agent 指令](../../design/generic-codec/AGENTS.md)：定义工程语义权威关系和项目级实施门禁。
-- [审计资料](../../../references/formal-verification/AUDIT-2026-12-28.md)：当前设计与 NAS 证明基线专项评审。
-- [追踪台账](../../../references/formal-verification/TRACEABILITY.md)：T0–T8 基线、临时 F01–F08 对照、已有抽象证明证据、尚未实现的 Rust 映射及审计问题关闭条件。
+- [审计资料](reviews/AUDIT-2026-12-28.md)：当前设计与 NAS 证明基线专项评审。
+- [追踪台账](traceability/TRACEABILITY.md)：T0–T8 基线、临时 F01–F08 对照、已有抽象证明证据、尚未实现的 Rust 映射及审计问题关闭条件。
 
 2026-12-28 审计裁决为 **NOT READY FOR FORMAL-DESIGN FREEZE — MAJOR CHANGES REQUIRED**。主要阻断是整合后的 `CodecModel.lean` 仍是类型/合同骨架：重要语义、支持谓词、成本和 Rust 精化关系仍为占位内容。
 
@@ -153,14 +153,14 @@ T0 建立源到 Plan 的保持性。T2–T7 建立通用模型性质。T8 建立
 
 ## 13. 历史 Core Model 方案（已被取代）
 
-早期 [Core Model 方案](../../../references/formal-verification/design-history/core-model-design-2026-12-28.md)仅作为历史资料保留。当前类型域和独立语义的规范性设计是 [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md)。本文必须与当前权威文档对齐，不得回到历史方案。
+早期 [Core Model 方案](history/core-model-design-2026-12-28.md)仅作为历史资料保留。当前类型域和独立语义的规范性设计是 [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md)。本文必须与当前权威文档对齐，不得回到历史方案。
 
 本文是评审提案，不是已冻结的 Lean 语义。旧证明对照由追踪台账维护；F01–F08 资产只能在其明确证明过的抽象定义域内复用。
 
 ## 14. 精确 Lean 清单与第二轮评审
 
-- [Lean 定理清单](../../../references/formal-verification/LEAN-THEOREM-INVENTORY.md)记录 NAS 整合提交中 88 个模块的全部 375 条定理声明，对比 357 项显式公理审计清单，并识别出 18 项遗漏。
-- [第二轮评审](../../../references/formal-verification/REVIEW-2026-12-28.md)记录对 Byte 域健全性、通用/协议依赖方向、Descriptor-to-Load 证据、CoreSyntax 闭合、通用无逐消息定理范围、Rust 精化方法和审计覆盖的复核发现。
+- [Lean 定理清单](inventories/LEAN-THEOREM-INVENTORY.md)记录 NAS 整合提交中 88 个模块的全部 375 条定理声明，对比 357 项显式公理审计清单，并识别出 18 项遗漏。
+- [第二轮评审](reviews/REVIEW-2026-12-28.md)记录对 Byte 域健全性、通用/协议依赖方向、Descriptor-to-Load 证据、CoreSyntax 闭合、通用无逐消息定理范围、Rust 精化方法和审计覆盖的复核发现。
 
 该评审是作者侧评审，不是第三方独立评审。CoreSyntax 设计仍为 CHANGES REQUIRED。
 
