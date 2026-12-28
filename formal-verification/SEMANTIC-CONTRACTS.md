@@ -5,7 +5,7 @@
 **Scope:** protocol-neutral Codec semantics; NAS first, PFCP second  
 **Depends on:** CORE-MODEL-DESIGN.md, docs/schema-contract.md, docs/formal-verification.md
 
-This document replaces semantic sketches with explicit mathematical domains, judgments, constructor rules, invariants, and theorem obligations suitable for independent mathematical review. It does not claim that the definitions have been implemented or proved in Lean.
+This document replaces semantic sketches with explicit domains, constructor rules, invariants, state transitions, and correctness arguments. Its primary purpose is an engineering-level logical consistency review and a reliable design input for detailed Schema work and Rust implementation. It is not written to require Lean, and it does not claim that the definitions have been implemented or machine-proved.
 
 ## 0. Decision boundary and notation
 
@@ -1060,3 +1060,61 @@ This pass finds the proposed model structurally capable of classifying the liste
 No counterexample in this table is a theorem or CI result. The next independent review must either derive each accepted case from the constructor rules or show that the relevant SourceWF/PlanWF predicate rejects it. A prose assertion without a derivation is insufficient.
 
 **Status remains PROPOSED — NOT FROZEN.**
+
+
+## 20. Intended use: engineering logic review before implementation
+
+The acceptance target for this phase is **a coherent, implementable semantic design**, not a Lean development.
+
+A reviewer should be able to take any supported construct and answer, without consulting the current Go implementation:
+
+1. What input data and context does it consume?
+2. What exact value or wire bits does it produce?
+3. What cursor, region, scope, and presence state changes?
+4. Which preconditions must hold before execution?
+5. What malformed or contradictory cases must be rejected, and at which stage?
+6. What state is committed on success, and what remains unchanged on failure?
+7. How does it compose with its parent and siblings?
+8. What Rust data structure and function should implement it?
+9. Which examples and tests would expose a wrong implementation?
+
+A construct is logically ready when its normal path, boundary cases, failure path, and composition behavior are all unambiguous and mutually consistent. It does not need a Lean theorem at this stage. Lightweight mathematical notation is used to remove ambiguity, not to force a theorem-prover encoding.
+
+### 20.1 Evidence expected at this phase
+
+For each constructor and cross-cutting rule, maintain:
+- a plain-language semantic contract;
+- a state-transition description or pseudocode;
+- at least one successful worked example with before/after state;
+- negative and boundary examples with expected error/stage;
+- parent/child composition examples;
+- Rust type/function mapping;
+- test cases that can be implemented and run;
+- unresolved decisions explicitly marked with owner/evidence needed.
+
+The worked examples must include actual bit/byte layouts where relevant. A statement such as “preserves neighboring bits” must be demonstrated on a concrete octet with masks and expected output.
+
+### 20.2 What is not a gate now
+
+The following are explicitly not required to begin a carefully scoped Rust prototype:
+- translating all definitions into Lean;
+- proving T0–T8 in a theorem prover;
+- selecting a universal source-level Rust verifier;
+- proving compiler correctness.
+
+Those may become valuable later, but must not block validation of the design's logic or a prototype of already-closed constructs. The prototype must remain honest about which contracts are implemented and which are still open.
+
+### 20.3 Minimum design gate for a Rust vertical slice
+
+Before coding a vertical slice, close only the semantics that slice uses. For example, a fixed-width bit-field slice needs:
+- Octet/Wire and bit-order conventions;
+- checked region/cursor semantics;
+- scalar range and byte/bit order;
+- bit ownership and neighboring-bit preservation;
+- typed error and atomicity behavior;
+- a concrete Encode and Decode example;
+- Rust API and test mapping.
+
+It does not need Placement, Delegate, PFCP, full Presence semantics, or a Lean proof if those are outside the slice.
+
+After that slice passes, extend the design and implementation constructor by constructor. Do not pretend the entire Codec is supported merely because one vertical slice works.
