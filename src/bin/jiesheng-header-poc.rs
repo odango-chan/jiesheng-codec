@@ -1,5 +1,5 @@
 use jiesheng_codec_poc::{load_descriptor_set, FixedHeaderPlan};
-use prost_reflect::{DynamicMessage, Value};
+use prost_reflect::{DynamicMessage, ReflectMessage, Value};
 use std::{env, fs, hint::black_box, time::Instant};
 
 fn set_enum(message: &mut DynamicMessage, name: &str, value: i32) {
@@ -57,8 +57,10 @@ fn main() {
     let start = Instant::now();
     for _ in 0..iterations {
         let out = plan.decode(black_box(&expected)).expect("warm decode");
-        checksum = checksum.wrapping_add(out.get_field(&desc.get_field_by_name("message_type").unwrap()).as_ref()
-            .to_string().len() as u64);
+        match out.get_field(&desc.get_field_by_name("message_type").unwrap()).as_ref() {
+            Value::EnumNumber(value) => checksum = checksum.wrapping_add(*value as u64),
+            other => panic!("unexpected message type value: {other:?}"),
+        }
         black_box(out);
     }
     let decode_ns = start.elapsed().as_nanos() / iterations as u128;
