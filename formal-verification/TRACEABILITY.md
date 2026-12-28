@@ -2,7 +2,7 @@
 
 **Status:** initial audit baseline; not an acceptance record  
 **Last reconciled:** 2026-12-28  
-**Authority:** this is the single cross-artifact requirement/theorem ledger required by formal-verification/AGENT.md. Extend this file; do not create parallel T0–T8/F01–F08 trackers.
+**Authority:** this is the single cross-artifact requirement/theorem ledger required by docs/design/formal-verification/Agent.md. Extend this file; do not create parallel T0–T8/F01–F08 trackers.
 
 ## 1. Evidence baseline
 
@@ -17,15 +17,15 @@
 
 | ID | Obligation / intended claim | Design source | Legacy mapping (provisional) | Existing Lean evidence | Rust target | Current status |
 |---|---|---|---|---|---|---|
-| T0 | Load fidelity and completeness: accepted DescriptorSet/custom options preserve meaning in immutable normalized plan | docs/schema-contract.md §§1–8; docs/formal-verification.md §§2, 3 | F06 candidate; confirm against theorem inventory | No source DescriptorSet model, Load relation, or source-to-plan preservation theorem identified in audited CodecModel | descriptor / contract / load — NOT_IMPLEMENTED | BLOCKED — semantic bridge absent |
-| T1 | Well-formedness, support classification, and fail-closed rejection | docs/schema-contract.md §§2–8; docs/formal-verification.md §§3–5 | F06 candidate; confirm exact mapping | CodecModel WF/support predicates are placeholders; existing registry/validation lemmas are abstract and not yet cross-mapped | load / error — NOT_IMPLEMENTED | BLOCKED — no non-vacuous unified contract |
-| T2 | Primitive reads/writes, bit/byte order, bounds, cursor and neighboring-bit preservation | docs/formal-verification.md §5; docs/rust-runtime.md §§2–4 | F01 candidate | Abstract bit/byte, field, ByteArray, and Go-like byte-loop theorems exist in NAS Lean chain; exact theorem inventory and assumptions still need crosswalk | wire — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only; no Rust refinement |
-| T3 | Layout composition, regions, sequence, choice, repeated/nested layout and Placement | docs/schema-contract.md §§2, 4–6; docs/formal-verification.md §§3, 5 | F03/F05/F06 candidates | Abstract append, field-list, Placement, scope, and selected CIoT lemmas exist; complete constructor composition not established | layout / placement — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only |
-| T4 | Conditions, presence, references, lengths/counts and scope interpretation | docs/schema-contract.md §§3–4; docs/formal-verification.md §§3, 5 | F02/F04/F05 candidates | Abstract condition/presence, length/count, readiness and scope lemmas exist; unified semantics and all assumptions not reconciled | rules / value — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only |
-| T5 | Decode soundness/completeness and required rejection behavior | docs/formal-verification.md §§2–4 | F02/F04/F06/F07/F08 candidates | CodecModel DecSpec is True; ModelDecode is an always-rejecting stub; no non-vacuous top-level Decode contract | decode — NOT_IMPLEMENTED | BLOCKED — no semantic model theorem |
-| T6 | Encode soundness/completeness and prohibited-value rejection | docs/formal-verification.md §§2–4 | F02/F04/F06/F07/F08 candidates | CodecModel EncSpec is True; ModelEncode is an always-rejecting stub; no non-vacuous top-level Encode contract | encode — NOT_IMPLEMENTED | BLOCKED — no semantic model theorem |
-| T7 | Conditional round-trip and canonicalization only on justified compatible domains | docs/formal-verification.md §§3–4 | F07 candidate | Selected abstract round-trip lemmas exist; no whole-plan theorem tied to independent EncSpec/DecSpec and normalization | encode / decode — NOT_IMPLEMENTED | BLOCKED — top-level domain and normalization absent |
-| T8 | Rust refinement, safety, error mapping, resource bounds and termination | docs/rust-runtime.md §§1–6; docs/formal-verification.md §§4, 7–8 | F01/F02/F08 candidates | CodecModel refinement/error/resource predicates are placeholders; NAS proof assets model Go-oriented paths, not Rust | all runtime modules — NOT_IMPLEMENTED | NOT_STARTED / BLOCKED — Rust runtime and refinement absent |
+| T0 | Load fidelity and completeness: accepted DescriptorSet/custom options preserve meaning in immutable normalized plan | docs/design/formal-verification/schema-contract.md §§1–8; docs/design/formal-verification/formal-verification.md §§2, 3 | F06 candidate; confirm against theorem inventory | No source DescriptorSet model, Load relation, or source-to-plan preservation theorem identified in audited CodecModel | descriptor / contract / load — NOT_IMPLEMENTED | BLOCKED — semantic bridge absent |
+| T1 | Well-formedness, support classification, and fail-closed rejection | docs/design/formal-verification/schema-contract.md §§2–8; docs/design/formal-verification/formal-verification.md §§3–5 | F06 candidate; confirm exact mapping | CodecModel WF/support predicates are placeholders; existing registry/validation lemmas are abstract and not yet cross-mapped | load / error — NOT_IMPLEMENTED | BLOCKED — no non-vacuous unified contract |
+| T2 | Primitive reads/writes, bit/byte order, bounds, cursor and neighboring-bit preservation | docs/design/formal-verification/formal-verification.md §5; docs/design/formal-verification/rust-runtime.md §§2–4 | F01 candidate | Abstract bit/byte, field, ByteArray, and Go-like byte-loop theorems exist in NAS Lean chain; exact theorem inventory and assumptions still need crosswalk | wire — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only; no Rust refinement |
+| T3 | Layout composition, regions, sequence, choice, repeated/nested layout and Placement | docs/design/formal-verification/schema-contract.md §§2, 4–6; docs/design/formal-verification/formal-verification.md §§3, 5 | F03/F05/F06 candidates | Abstract append, field-list, Placement, scope, and selected CIoT lemmas exist; complete constructor composition not established | layout / placement — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only |
+| T4 | Conditions, presence, references, lengths/counts and scope interpretation | docs/design/formal-verification/schema-contract.md §§3–4; docs/design/formal-verification/formal-verification.md §§3, 5 | F02/F04/F05 candidates | Abstract condition/presence, length/count, readiness and scope lemmas exist; unified semantics and all assumptions not reconciled | rules / value — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only |
+| T5 | Decode soundness/completeness and required rejection behavior | docs/design/formal-verification/formal-verification.md §§2–4 | F02/F04/F06/F07/F08 candidates | CodecModel DecSpec is True; ModelDecode is an always-rejecting stub; no non-vacuous top-level Decode contract | decode — NOT_IMPLEMENTED | BLOCKED — no semantic model theorem |
+| T6 | Encode soundness/completeness and prohibited-value rejection | docs/design/formal-verification/formal-verification.md §§2–4 | F02/F04/F06/F07/F08 candidates | CodecModel EncSpec is True; ModelEncode is an always-rejecting stub; no non-vacuous top-level Encode contract | encode — NOT_IMPLEMENTED | BLOCKED — no semantic model theorem |
+| T7 | Conditional round-trip and canonicalization only on justified compatible domains | docs/design/formal-verification/formal-verification.md §§3–4 | F07 candidate | Selected abstract round-trip lemmas exist; no whole-plan theorem tied to independent EncSpec/DecSpec and normalization | encode / decode — NOT_IMPLEMENTED | BLOCKED — top-level domain and normalization absent |
+| T8 | Rust refinement, safety, error mapping, resource bounds and termination | docs/design/formal-verification/rust-runtime.md §§1–6; docs/design/formal-verification/formal-verification.md §§4, 7–8 | F01/F02/F08 candidates | CodecModel refinement/error/resource predicates are placeholders; NAS proof assets model Go-oriented paths, not Rust | all runtime modules — NOT_IMPLEMENTED | NOT_STARTED / BLOCKED — Rust runtime and refinement absent |
 
 **Important:** the F01–F08 mapping above is provisional. It is a navigation hypothesis, not a reconciled mapping or proof-completion status. Do not use it to claim any F-unit is closed.
 
@@ -166,7 +166,7 @@ The T5/T6 contracts also include explicit must-reject obligations: malformed/tru
 ## 7. Detailed semantic-contract design baseline — 2026-12-28
 
 - Jiesheng design PR #1 remains Draft/Open and unmerged.
-- Current detailed semantic proposal: [formal-verification/SEMANTIC-CONTRACTS.md](SEMANTIC-CONTRACTS.md).
+- Current detailed semantic proposal: [docs/design/formal-verification/semantic-contracts.md](SEMANTIC-CONTRACTS.md).
 - Exact branch: `design/rust-generic-codec-20261228`.
 - Exact PR head at this ledger update: `8ae5f45892c4a1ae763004071f05a52d393a20e3`.
 - The proposal defines bounded wire/value domains, typed identities and presence, coordinate frames, SourceContract/Load relations, candidate CoreSyntax, constructor-level Encode/Decode semantics, independent protocol denotations, operational execution relations, rejection, resource/progress, composition, no-per-message theorem, and counterexample classifications.
@@ -176,7 +176,7 @@ The T5/T6 contracts also include explicit must-reject obligations: malformed/tru
 
 ## 8. First engineering implementation slice — 2026-12-28
 
-- Added docs/wire-primitives-design.md as the concrete contract for NAS source bit-coordinate conversion, internal BitPos, bounded read/write, numeric width, shared-octet ownership, Sequence cursor semantics, Rust API, and WIRE-001..WIRE-020.
+- Added docs/design/formal-verification/wire-primitives-design.md as the concrete contract for NAS source bit-coordinate conversion, internal BitPos, bounded read/write, numeric width, shared-octet ownership, Sequence cursor semantics, Rust API, and WIRE-001..WIRE-020.
 - Added explicit root output coverage policies, field-vs-plan responsibility, failure atomicity, error stage/state guarantees, and a DescriptorSet-to-plan mapping checkpoint.
 - This is design-only. Rust implementation has not been started by this update; the slice requires review before implementation.
 
@@ -198,13 +198,13 @@ The T5/T6 contracts also include explicit must-reject obligations: malformed/tru
 The user's acceptance target is initial logical correctness and implementation guidance, not Lean readiness. Accordingly:
 - Lean theorem inventory, T0–T8, and T8/TCB are future assurance work, not blockers for a bounded Rust slice.
 - The mandatory current crosswalk is protocol clause/source Schema option → CoreSyntax/design contract → Rust module/API → executable acceptance tests.
-- The detailed open engineering findings are in docs/GENERIC-DESIGN-REVIEW-2026-12-28.md.
+- The detailed open engineering findings are in docs/design/formal-verification/reviews/generic-design-review-2026-12-28.md.
 - The first Wire/Primitive/Sequence slice remains limited scope. It does not imply that Choice, Presence, Repeat, BoundedRegion, Placement, Delegate, Dispatch, or the complete NAS adapter are closed.
 
 
 ## 11. Generic engineering design review — 2026-12-28
 
-- Added [GENERIC-DESIGN-REVIEW-2026-12-28.md](../docs/GENERIC-DESIGN-REVIEW-2026-12-28.md).
+- Added [GENERIC-DESIGN-REVIEW-2026-12-28.md](../docs/design/formal-verification/reviews/generic-design-review-2026-12-28.md).
 - Overall decision: architecture direction accepted as a working baseline; CoreSyntax and complete generic semantics remain CHANGES REQUIRED / NOT FROZEN.
 - Findings GDR-001..GDR-012 cover Primitive/Sequence addressing, BoundedRegion parent cursor, Choice selector ownership, Presence fact availability, Repeat malformed remainder/terminator ownership, Placement activation/gaps, WriteMap ownership, resource accounting, plan cycles, unknown DescriptorSet option retention, output coverage/API mismatch, and Primitive/Rust-slice reconciliation.
 - Updated SEMANTIC-CONTRACTS.md to remove Primitive's independent wire address, make the parent supply Sequence cursor or Placement region, define BoundedRegion's parent cursor result, specify selector source modes, identify Presence fact sources, tighten Repeat remainder rules, split Limits/Usage/HighWater, and require a finite acyclic Plan DAG in v1.
@@ -215,6 +215,6 @@ The user's acceptance target is initial logical correctness and implementation g
 
 ## 12. Sequence contract detail — 2026-12-28
 
-- Added docs/wire-primitives-design.md §18 with worked cursor transitions, absent child behavior, atomic failure, terminal policies, Rust interface sketch, and SEQ-001..SEQ-010.
+- Added docs/design/formal-verification/wire-primitives-design.md §18 with worked cursor transitions, absent child behavior, atomic failure, terminal policies, Rust interface sketch, and SEQ-001..SEQ-010.
 - Updated SEMANTIC-CONTRACTS.md CoreSyntax grammar to Sequence(NonEmptyList PlanNode, SequenceTailPolicy) and defined ExactEnd / ReturnRemainder / ExplicitRemainder.
 - This closes a documentation ambiguity for the first slice; it does not mean a Sequence runtime exists or has passed CI.
