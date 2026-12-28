@@ -766,7 +766,7 @@ Dependencies: T0–T4, independent DecSpec and RejectSpec.
 
 ### T6 — Encode
 
-Prove Encode soundness, completeness over ValueAdmissible, field/bit ownership, derived length/count consistency, and must-reject behavior.
+Prove Encode soundness, completeness over WireValueAdmissible, field/bit ownership, derived length/count consistency, and wire-level must-reject behavior.
 
 Dependencies: T0–T4, independent EncSpec and RejectSpec.
 
@@ -989,7 +989,7 @@ ObsEq(MeaningSource(P,S), MeaningPlan(P,D)) means all of the following, with the
 
 **Rejection equivalence**
 
-For each source-level and operation-level invalid class, the source and plan relations agree on mandatory rejection class, stage, and contract-visible location/consumption behavior. If the protocol does not prescribe an exact error label, the profile may define an abstract error class, but the mapping must be stable and documented.
+For each wire-level source and operation invalid class, the source and plan relations agree on mandatory rejection class, stage, and contract-visible location/consumption behavior. Higher-level SEMANTIC_ONLY applicability failures are outside this rejection equivalence. If the protocol does not prescribe an exact error label, the profile may define an abstract error class, but the mapping must be stable and documented.
 
 **Semantic metadata preservation**
 
