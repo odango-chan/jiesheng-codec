@@ -35,6 +35,14 @@ Jiesheng 是由协议描述驱动的通用二进制编解码引擎。它加载�
 
 Load 必须保留字段身份、类型、存在性、顺序和影响线缆格式的元数据。它解析静态引用和作用域，编译布局、条件、长度/计数规则、分发和 Placement 计划。它拒绝矛盾、歧义、不完整和不受支持的必要构造器，并记录 Profile 和合同版本。不得静默丢弃可能影响线缆语义的未知元数据。
 
+
+
+### 3.1 Load 内部编译阶段与输出粒度
+
+Load 是唯一公共加载操作。内部依次完成：Descriptor 前端保真解析 → SourceContract 校验 → Schema 到 CoreSyntax IR 的无损 Lowering → IR 到 ProfilePlan 的实例化和静态检查。对外只返回 Loaded(ProfilePlan) 或类型化 LoadError。CoreSyntax IR 是内部中间表示，不是独立公共 API。
+
+V1 的 ProfilePlan 覆盖一个完整协议 Profile，包含 DispatchTable、多个 MessageEntry、共享不可变 NodeTable 和来源元数据。消息入口可以引用共享嵌套子计划，不为每个消息重复编译同一结构。每次 Decode/Encode 创建独立 CallState；不得将 Cursor、事实环境、重复索引或资源记账写入共享 Plan。对象定义以 [语义合同 §2.4](semantic-contracts.zh-CN.md) 为准。
+
 ### Decode
 
 输入：不可变计划、有界线缆输入、合同要求的显式调用上下文，以及资源预算。
@@ -164,10 +172,3 @@ NAS Schema 是符合性测试输入，不是通用语言本身。PFCP 必须独�
 
 英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。
 
-
-
-### 3.1 Load 内部编译阶段与输出粒度
-
-Load 是唯一公共加载操作。内部依次完成：Descriptor 前端保真解析 → SourceContract 校验 → Schema 到 CoreSyntax IR 的无损 Lowering → IR 到 ProfilePlan 的实例化和静态检查。对外只返回 Loaded(ProfilePlan) 或类型化 LoadError。CoreSyntax IR 是内部中间表示，不是独立公共 API。
-
-V1 的 ProfilePlan 覆盖一个完整协议 Profile，包含 DispatchTable、多个 MessageEntry、共享不可变 NodeTable 和来源元数据。消息入口可以引用共享嵌套子计划，不为每个消息重复编译同一结构。每次 Decode/Encode 创建独立 CallState；不得将 Cursor、事实环境、重复索引或资源记账写入共享 Plan。对象定义以 [语义合同 §2.4](semantic-contracts.zh-CN.md) 为准。
