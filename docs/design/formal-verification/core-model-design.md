@@ -3,7 +3,7 @@
 **Status:** design proposal for review; not an accepted/frozen specification  
 **Date:** 2026-12-28  
 **Target:** protocol-neutral Jiesheng Codec in Rust; NAS first, PFCP second  
-**Related:** `formal-verification.md`, `schema-contract.md`, `Agent.md`, `formal-verification/TRACEABILITY.md`, `formal-verification/AUDIT-2026-12-28.md`
+**Related:** `formal-verification.md`, `schema-contract.md`, `Agent.md`, `../../../formal-verification/TRACEABILITY.md`, `../../../formal-verification/AUDIT-2026-12-28.md`
 
 ## 1. Purpose and decision boundary
 
