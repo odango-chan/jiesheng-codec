@@ -1,4 +1,4 @@
-> **Normative owner:** This is the single source of truth for typed semantic domains, CoreSyntax meaning, constructor execution, composition, rejection, resources, and independent Encode/Decode relations. Other documents may summarize or apply these contracts, but must not redefine them. Where another design document conflicts, this document owns the semantics and the conflicting document must be reconciled.
+ > **Normative owner:** This is the single source of truth for CoreSyntax operational domains, constructor meaning/execution, composition, rejection, resources, and independent Encode/Decode relations. The ASN.1-aligned abstract type/value model and encoding-rule profile semantics are owned by [type-system-and-encoding-rules.md](type-system-and-encoding-rules.md). This document consumes that model; it must not redefine abstract type identities, component properties, constraints, or BER/PER semantics. Where operational contracts conflict, this document owns CoreSyntax execution semantics.
 
 # Generic Codec Semantic Contracts — Detailed Mathematical Definition
 
@@ -11,6 +11,8 @@
 This document replaces semantic sketches with explicit domains, constructor rules, invariants, state transitions, and correctness arguments. Its primary purpose is an engineering-level logical consistency review and a reliable design input for detailed Schema work and Rust implementation. It is not written to require Lean, and it does not claim that the definitions have been implemented or machine-proved.
 
 ## 0. Decision boundary and notation
+
+The canonical abstract type/value vocabulary and encoding-profile boundary are defined in [ASN.1-Aligned Type Model and Encoding-Rule Architecture](type-system-and-encoding-rules.md). The domains below describe execution-level values, wire positions, regions, and observations. They do not make the current C1–C11 inventory an accepted ASN.1 type system. Profile-specific wire semantics must be supplied by the selected profile contract.
 
 A profile P is a versioned declaration of the supported constructors, option interpretations, value types, context facts, resource limits, and protocol adapter interfaces. The profile is finite. The generic correctness claim is quantified over every finite source contract and normalized plan satisfying that profile, not over a list of known message names.
 
