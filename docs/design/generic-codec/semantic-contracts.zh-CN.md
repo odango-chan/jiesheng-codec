@@ -319,17 +319,17 @@ Load 完备性以 SourceWF 和有限支持 Profile 为前提，不要求接受�
 
 手工编写的 Lean 快照只能证明该快照的性质，不能作为 Load 证据。提取/解析必须保留自定义选项和来源信息，并能从固定源工件重复生成。
 
-## 3. Core vocabulary 与 ASN.1 对齐的类型模型
+### 2.7 Core vocabulary 与 ASN.1 对齐的类型模型
 
 **状态：重新设计提案，尚未接受或冻结。** 本节定义目标术语和语义分层，不授权实现或 Schema 迁移。现有第 4 节构造器合同仍是详细执行语义基线，直到新分层完成全面对齐。
 
-### 3.1 标准依据与范围
+#### 2.7.1 标准依据与范围
 
 以 ASN.1 作为抽象类型名称、Component 组合和约束体系的主要参考。以 3GPP 标准作为协议 IE、M/O/C、标识符和线缆布局需求的来源。BER、DER、PER 是编码规则家族，不是 NAS、GTP、PFCP 必须采用的线上格式。
 
 参考标准：ITU-T X.680（基本记法/类型）、X.681（信息对象类/对象集）、X.682（约束）、X.683（参数化）、X.690（BER/CER/DER）、X.691（PER）、3GPP TS 24.501（5GS NAS）和 TS 29.244（PFCP）。这是与 ASN.1 对齐的子集，不表示 V1 实现完整 ASN.1 语言或完整 BER/PER。
 
-### 3.2 必须区分的五个概念
+#### 2.7.2 必须区分的五个概念
 
 | 概念 | 回答的问题 | 语义归属 |
 |---|---|---|
@@ -341,7 +341,7 @@ Load 完备性以 SourceWF 和有限支持 Profile 为前提，不要求接受�
 
 3GPP Information Element（IE）是协议层 Component/描述项，不是新的抽象数据类型。IE 可以承载 INTEGER、BIT STRING、OCTET STRING、SEQUENCE、CHOICE 或重复结构。IE 的协议身份和出现元数据不会重新定义值类型。
 
-### 3.3 与 ASN.1 对齐的 TypeExpr 词汇
+#### 2.7.3 与 ASN.1 对齐的 TypeExpr 词汇
 
 | ASN.1 术语 | Jiesheng TypeExpr | 抽象含义 | 独立的线缆/约束事实 |
 |---|---|---|---|
@@ -362,7 +362,7 @@ V1 建议使用 SequenceOf，因为 NAS 重复值的顺序可观察。SET 和 SE
 
 REAL、OBJECT IDENTIFIER、字符字符串家族及其他 ASN.1 类型不属于初始二进制子集，除非协议证据证明需要。类型模型必须保持可扩展。
 
-### 3.4 Component、Presence 与 Condition
+#### 2.7.4 Component、Presence 与 Condition
 
 Component 是包含类型中的一个命名类型化出现项：
 
@@ -393,7 +393,7 @@ Required 表示适用方向必须出现。Optional 表示无需协议条件也�
 
 Condition 是基于声明事实的类型化 Boolean 表达式，可包含相等、成员判断、存在性、取反、合取和析取。每个引用必须明确字段/实例 Scope、方向和可用策略。Unknown 不等于 False。外部过程/会话适用性元数据不得静默提升为线上 Condition。
 
-### 3.5 Constraint 词汇
+#### 2.7.5 Constraint 词汇
 
 | 约束 | 适用对象 | 含义 |
 |---|---|---|
@@ -408,7 +408,7 @@ SIZE 不是线缆 Length Determinant。SIZE 约束抽象值；Length Determinant
 
 CarrierDomain、EncodeDomain、DecodeDomain 仍然相互独立。接收侧可以保留可表示的 Spare/Reserved 码点，即使 Encode 不允许发送。
 
-### 3.6 Wire 词汇：BER 与 3GPP
+#### 2.7.6 Wire 词汇：BER 与 3GPP
 
 | Wire 术语 | 通用角色 | 重要区别 |
 |---|---|---|
@@ -426,7 +426,7 @@ BER Tag 和 3GPP IEI 都可能标识内容，但结构和语义不同。只有�
 
 NAS Type 1/2/3/4/6 IE 格式以及 GTP/PFCP TV/TLV 变体属于源级 Wire 模式。应组合 Lowering 为基础值、Selector、Length/Count Determinant、Region 和 Placement，而不是独立抽象类型或协议专用 Runtime 构造器。
 
-### 3.7 Extension、Unknown、Opaque 与 Delegate
+#### 2.7.7 Extension、Unknown、Opaque 与 Delegate
 
 以下情况必须区分：
 - ASN.1 extensibility：类型/候选项集合根据扩展合同允许未来成员；
@@ -438,7 +438,7 @@ NAS Type 1/2/3/4/6 IE 格式以及 GTP/PFCP TV/TLV 变体属于源级 Wire 模�
 
 Open type 不等同于 OpaqueBytes 或 Delegate。在 NAS/PFCP 映射证明需要之前，不假设它是 V1 构造器。不得从 Spare 处理方式推断未知扩展保留行为。
 
-### 3.8 当前 11 个构造器的重新归类
+#### 2.7.8 当前 11 个构造器的重新归类
 
 | 当前构造器 | 建议层次/名称 | 建议处理 |
 |---|---|---|
@@ -456,7 +456,7 @@ Open type 不等同于 OpaqueBytes 或 Delegate。在 NAS/PFCP 映射证明需�
 
 该表是目标分类，不是已批准的删除/改名清单。所有依赖章节和映射完成对齐前，现有合同仍然有效。本提案不修改 Schema 字段、Option 编号、Registry 条目或 Rust 符号。
 
-### 3.9 目标双平面模型
+#### 2.7.9 目标双平面模型
 
 ```
 TypeExpr
@@ -486,7 +486,7 @@ ProfilePlan
 
 这是概念目标，不是已冻结语法。TypeExpr 本身不决定位位置、字节序、Tag/IEI 表示或 Length 定界。这些事实由 WirePlan 提供，且不得改变抽象类型。
 
-### 3.10 采用顺序与非目标
+#### 2.7.10 采用顺序与非目标
 
 替换当前执行语法之前，必须：
 1. 按标准优先原则，将固定版本 NAS Schema 映射为 TypeExpr、Component、约束和 WirePlan。
