@@ -18,7 +18,7 @@ For every artifact, define its canonical path, owner, classification, Git policy
 ## 2. Directory ownership matrix
 
 | Canonical path | Accountable owner | Purpose | Classification | Git policy | Production dependency |
-|---|---|---|---|---|
+|---|---|---|---|---|---|
 | docs/ | Documentation Area owner | Human-facing design, verification, validation, roadmap, and POC documentation; specialized child paths below define narrower ownership | Documentation source tree | Track canonical documents and indexes; no duplicate contracts | No |
 | docs/design/generic-codec/ | Generic Codec Design owner | Generic Codec engineering design and semantic contracts | Normative design source | Track reviewed docs and evidence indexes | No runtime import; implementation conforms to it |
 | docs/design/repository/ | Repository Architecture owner | Repository, package, workspace, build, and tooling architecture | Normative repository design | Track English/Chinese docs and indexes | No |
