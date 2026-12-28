@@ -16,7 +16,7 @@ The direction is sound enough to continue:
 - Rust uses immutable ProfilePlans and per-call state;
 - new messages using existing constructs should not require new engine logic or a bespoke proof.
 
-However, the generic design is **not yet closed**. The current documents name the right concepts, but several constructor interactions and source-to-plan details are not precise enough for an independent Rust engineer to implement without guessing. The first Wire/Primitive slice is much more concrete, but even that slice is not yet fully reconciled with the generic Primitive/Sequence definitions, and its expanded POC tests have not been verified by exact-head CI.
+However, the generic design is **not yet closed**. The current documents name the right concepts, but several constructor interactions and source-to-ProfilePlan details are not precise enough for an independent Rust engineer to implement without guessing. The first Wire/Primitive slice is much more concrete, but even that slice is not yet fully reconciled with the generic Primitive/Sequence definitions, and its expanded POC tests have not been verified by exact-head CI.
 
 This review is an engineering design review, not a Lean-readiness review. It does not require theorem-prover encodings, a universal Rust verifier, or a TCB decision. However, the complete generic design must be accepted as a whole before any Rust implementation begins.
 
@@ -239,7 +239,7 @@ The earlier column wording about whether a local slice “can start Rust” is s
 | Presence / Condition | Not closed | No | GDR-004 and dependency availability |
 | Repeat / Count | Not closed | No | GDR-005 and malformed remainder semantics |
 | Placement | Not closed | No | GDR-006/007 and actual NAS examples |
-| Nested / Scope | Partial | Only after bounded region/scope rules | Recursive plan and identity resolution |
+| Nested / Scope | Partial | Only after bounded region/scope rules | Recursive ProfilePlan and identity resolution |
 | OpaqueBytes | Partial | Small bounded byte slice later | retention and byte-alignment contract |
 | Delegate | Not closed | No | trust, error and budget interface |
 | Load / Descriptor bridge | Not closed | Parser spike only | GDR-010 and real DescriptorSet mapping |
@@ -280,7 +280,7 @@ The following recommendations have now been incorporated into semantic-contracts
 
 | Finding | Follow-up | Remaining evidence |
 |---|---|---|
-| GDR-001 / GDR-012 | Primitive no longer owns an address; parent supplies Sequence cursor or Placement region | Worked mixed Sequence/Placement plan and API review |
+| GDR-001 / GDR-012 | Primitive no longer owns an address; parent supplies Sequence cursor or Placement region | Worked mixed Sequence/Placement ProfilePlan and API review |
 | GDR-002 | BoundedRegion now distinguishes prefixEnd, childStart/End, childConsumedEnd and containerEnd; parent returns containerEnd under declared policies | Worked fixtures for each TailPolicy and Encode prefix derivation |
 | GDR-003 | SelectorSource now has AtCursor, AvailableFact, and Positioned modes | Concrete selector/branch example, selector ownership and cursor tests |
 | GDR-004 | Receive-side dependencies must identify a fact source and exact pre-read/deferred effects | Actual NAS condition examples mapped to source fields/context |
