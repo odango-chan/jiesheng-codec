@@ -1,0 +1,43 @@
+use prost_reflect::{DescriptorPool, Value};
+use std::{env, fs, time::{Duration, Instant}};
+use jiesheng_codec_poc::load_descriptor_set;
+
+fn arg_value(args: &[String], key: &str, default: &str) -> String {
+    args.iter().position(|a| a == key).and_then(|i| args.get(i + 1)).cloned().unwrap_or_else(|| default.to_string())
+}
+
+fn median(mut samples: Vec<Duration>) -> Duration {
+    samples.sort();
+    samples[samples.len() / 2]
+}
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    let path = arg_value(&args, "--descriptor", "fixtures/nas_schema.descriptor.pb");
+    let samples: usize = arg_value(&args, "--samples", "7").parse().expect("valid --samples");
+    let bytes = fs::read(&path).expect("read real NAS DescriptorSet");
+    let expected_sha = "858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca";
+    // SHA is checked in CI before this program runs; this executable reports the exact byte count.
+    let pool = load_descriptor_set(&bytes).expect("real NAS DescriptorSet loads");
+    let extension = pool.get_extension_by_name("nascodec.v1.nas").expect("NAS field extension exists");
+    let message = pool.get_message_by_name("ca.protocol.nas.v1.AuthenticationRequest").expect("AuthenticationRequest exists");
+    let field = message.get_field_by_name("authentication_parameter_rand").expect("authentication_parameter_rand exists");
+    let options = field.options();
+    match options.get_extension(&extension) {
+        Value::Message(metadata) => {
+            assert_eq!(metadata.get_field_by_name("iei"), Some(Value::U32(33)), "NAS custom option IEI");
+        }
+        other => panic!("NAS field option was not decoded as a message: {other:?}"),
+    }
+    let file_count = pool.files().count();
+    let mut timings = Vec::with_capacity(samples);
+    for _ in 0..samples {
+        let start = Instant::now();
+        let loaded: DescriptorPool = load_descriptor_set(&bytes).expect("load real NAS DescriptorSet");
+        assert!(loaded.get_message_by_name("ca.protocol.nas.v1.AuthenticationRequest").is_some());
+        timings.push(start.elapsed());
+    }
+    println!("nas_descriptor_load: bytes={} files={} samples={} median_ns_op={} sha256_expected={}",
+        bytes.len(), file_count, samples, median(timings).as_nanos(), expected_sha);
+    println!("nas_custom_option: extension=nascodec.v1.nas message=AuthenticationRequest field=authentication_parameter_rand iei=33 PASS");
+}
