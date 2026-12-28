@@ -397,7 +397,7 @@ Each gate should have its own Issue, acceptance criteria, and evidence. Passing 
 - NAS delegated parent-boundary audit: PR #22 (Chinese and English reports)
 - NAS generic mapping / incomplete-rule audit: Issue #20
 - 3GPP TS 24.501: NAS message and IE framing / semantics
-- 3GPP TS 24.007 §11.2.1: Type 1 / 3 / 4 / 6 IE categories and V/TV/LV/TLV/LV-E/TLV-E framing
+- 3GPP TS 24.007 V19.3.0 Release 19 §11.2.1: Type 1 / 3 / 4 / 6 IE categories and V/TV/LV/TLV/LV-E/TLV-E framing
 - RFC 3748 §4: EAP packet format and packet length
 - 3GPP TS 23.003 §9.1: APN / DNN label structure
 - 3GPP TS 24.008: GPRS Timer encodings
