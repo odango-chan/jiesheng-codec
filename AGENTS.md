@@ -4,7 +4,7 @@ This is the top-level instruction entry point for Jiesheng Codec.
 
 ## Project invariants
 
-- Jiesheng is a protocol-neutral, Schema-driven binary Codec engine in Rust.
+- Jiesheng is delivered as a cross-platform Python library. Its protocol-neutral, Schema-driven execution engine is implemented in Rust; Python is the stable public API.
 - Protocol order is NAS first, PFCP second.
 - The public lifecycle is Load / Decode / Encode. Do not add public Parse or Validate APIs without an explicit Owner decision.
 - Protobuf DescriptorSets describe structured values. They do not define protocol wire encoding.
@@ -36,7 +36,19 @@ Read all applicable levels. A narrower instruction adds constraints; it does not
 - `docs/`: all other human-facing documentation and project records.
 - `references/`: imported historical evidence, audits, theorem inventories, traceability records, and reference snapshots. Never use it as a competing normative design location.
 - `examples/`: pinned, local, protocol Schema inputs and small executable examples.
-- `src/`: Rust implementation, only after the phase gate is explicitly opened.
+- `python/`: public Python package, only after the package/API design is accepted.
+- `rust/`: production Rust workspace and crates, only after the phase gate is explicitly opened.
+- `experiments/poc/`: isolated feasibility-only POC source. It is not production source and must not be imported by production crates.
+- `docs/design/repository/`: canonical repository layout, Python packaging, Rust workspace, binding, tooling, and CI architecture.
+
+## Branch workflow
+
+- `main` is the reviewed stable baseline and eventual release source.
+- `dev` is the long-lived integration branch for design and approved implementation work.
+- Short-lived feature branches start from `dev` and target `dev` with PRs.
+- Only reviewed release/acceptance PRs move `dev` into `main`.
+- Keep `design/rust-generic-codec-20261228` for Draft PR #1; do not delete it while PR #1 references it. The `dev` branch was created from its exact reviewed HEAD so work can continue without breaking that PR.
+- POC PRs #2 and #4 remain isolated until separately dispositioned.
 
 ## Change discipline
 
