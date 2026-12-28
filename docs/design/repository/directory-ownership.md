@@ -33,7 +33,8 @@ For every artifact, define its canonical path, owner, classification, Git policy
 | examples/README.md | Canonical provenance, version, isolation, and refresh register for vendored Schema snapshots | Source-provenance index | Track; update atomically with any snapshot refresh | No runtime import |
 | examples/NAS/, examples/NEWNAS/ and their README.md files | Pinned protocol Schema snapshots and local navigation to the canonical provenance register | Vendored Schema source inputs | Track exact source, notices, provenance, refresh record; child READMEs must not duplicate provenance | May feed an explicit Descriptor-generation/Load-input pipeline; not a source-code dependency |
 | examples/ other subdirectories | Small self-contained examples and pinned input fixtures | Example source/input | Track reproducible examples with protocol/version | Tests/demos unless promoted |
-| experiments/poc/ | Isolated Go/Rust feasibility source and POC-only fixtures | Experimental source/input | Track source and small fixtures; ignore generated outputs by default | Prohibited |
+| experiments/ | POC maintainers — isolated feasibility experiments and their source, fixtures, and reproducibility material | Experimental workspace | Track source and small fixtures; keep generated/run outputs separate; no production dependency | Prohibited |
+| experiments/poc/ | POC maintainers — isolated Go/Rust feasibility source and POC-only fixtures | Experimental source/input | Track source and small fixtures; ignore generated outputs by default | Prohibited |
 | python/ (future) | Public jiesheng_codec Python package | Production source | Create only after architecture and implementation gates | Yes; public package |
 | rust/crates/jiesheng-core/ (future) | Protocol-neutral Rust execution engine | Production source | Create only after gates | Yes |
 | rust/crates/jiesheng-python/ (future) | Private PyO3 binding | Production source | Create only after gates | Built into Python package; not public Rust API |
@@ -45,7 +46,8 @@ For every artifact, define its canonical path, owner, classification, Git policy
 | experiments/poc/fixtures/ | POC-only source fixtures such as demo.proto | Experimental input | Track source; ignore generated DescriptorSet | Prohibited |
 | tools/ (future) | Maintainer validation, audit, generation utilities | Developer tooling source | Track source and pinned dependencies | No runtime dependency |
 | scripts/ (future) | Reproducible developer/CI entry points | Developer tooling source | Track scripts and document side effects | No runtime dependency |
-| .github/workflows/ | CI, validation, packaging, release automation | Automation source | Track workflows; pin actions | CI/release only |
+| .github/ | Release/CI maintainers — repository automation, issue/PR templates, security and contribution configuration | Repository automation/configuration | Track reviewed configuration; scope each child directory by function | No runtime dependency |
+| .github/workflows/ | Release/CI maintainers — CI, validation, packaging, release automation | Automation source | Track workflows; pin actions and toolchains according to the applicable reproducibility tier | CI/release only |
 | .cargo/ (future) | Shared Cargo configuration | Build configuration | Track reviewed configuration | Build-time only |
 | Root Cargo.toml, rust-toolchain.toml, rustfmt.toml, deny.toml (future) | Rust workspace/toolchain policy | Build/tool configuration | Track pinned or governed configuration | Build-time only |
 | Root pyproject.toml, uv.lock, noxfile.py (future) | Python package/build metadata and developer task environment | Build/tool configuration | Track metadata and lockfile | Build/test-time only |
