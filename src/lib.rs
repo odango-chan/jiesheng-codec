@@ -170,6 +170,7 @@ impl FixedHeaderPlan {
 
         struct RawField {
             order: u32,
+            role: i32,
             descriptor: FieldDescriptor,
             bit_octet: Option<u32>,
             bit_msb: Option<u32>,
@@ -189,9 +190,6 @@ impl FixedHeaderPlan {
                 _ => continue,
             };
             let role = metadata_enum(metadata, "wire_role").unwrap_or(0);
-            if role != 1 && role != 2 {
-                continue;
-            }
             let order = metadata_u32(metadata, "encoding_order")
                 .ok_or_else(|| format!("{}.{} has no encoding_order", message_name, field.name()))?;
             if !orders.insert(order) {
@@ -199,6 +197,7 @@ impl FixedHeaderPlan {
             }
             raw_fields.push(RawField {
                 order,
+                role,
                 descriptor: field,
                 bit_octet: metadata_u32(metadata, "bit_octet"),
                 bit_msb: metadata_u32(metadata, "bit_msb"),
@@ -210,8 +209,11 @@ impl FixedHeaderPlan {
             });
         }
         raw_fields.sort_by_key(|field| field.order);
+        let raw_fields: Vec<_> = raw_fields.into_iter()
+            .take_while(|field| field.role == 1 || field.role == 2)
+            .collect();
         if raw_fields.is_empty() {
-            return Err(format!("message {message_name} has no fixed-header fields"));
+            return Err(format!("message {message_name} has no leading fixed-header fields"));
         }
 
         let mut fields = Vec::with_capacity(raw_fields.len());
