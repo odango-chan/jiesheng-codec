@@ -89,7 +89,7 @@
 - DescriptorSet 是运行时输入，不是编译进包内的协议专用代码工件。该流水线不得生成 NAS/PFCP 专用 Rust 或 Python 模型代码并放入包中。用于实现 Protobuf Descriptor 格式的内部生成代码属于独立实现依赖，不是由协议快照生成的代码。
 - 在生成清单或 CI 报告中记录生成命令、Include Roots、生成器/插件版本、源 Commit 和输入哈希。
 - 默认忽略生成的 DescriptorSet 和生成代码。提交前必须说明具体消费者/复现需求、获得责任方批准，并记录更新/漂移策略。
-- 对每个修改了 `examples/**`、生成器锁定/配置或生成脚本的 Pull Request，`schema-check` 工作流都必须运行。它验证源文件固定版本及来源，向 `target/schema/<snapshot-id>/` 生成 DescriptorSet，验证生成成功和确定性输出元数据，并在有诊断价值时发布本次运行专属 Artifact。除非存在经过批准的已提交基线，否则不得声称进行了与仓库内 DescriptorSet 的逐字节漂移比较。
+- 对每个修改了 `examples/**`、生成器锁定/配置或生成脚本的 Pull Request，`schema-check` 工作流都必须运行。它验证源文件固定版本及来源，向 `target/schema/<snapshot-id>/` 生成 DescriptorSet，验证生成成功，在干净的输出目录中重复生成两次并比较 SHA-256，以证明固定输入/工具链下的输出具有确定性；有诊断价值时发布本次运行专属 Artifact。除非存在经过批准的已提交基线，否则不得声称进行了与仓库内 DescriptorSet 的逐字节漂移比较。
 - 如果未来引入经过批准的 DescriptorSet 基线，CI 必须在其源文件、生成器或生成配置发生变化时重新生成并比较字节或哈希。
 - 不得手工编辑生成文件，应修改源文件或生成器。
 - POC DescriptorSet 只属于对应 POC 夹具，不得作为生产 Schema 工件复用。
