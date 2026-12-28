@@ -10,6 +10,8 @@ Jiesheng Codec is a protocol-neutral binary Codec engine implemented in Rust. NA
 
 The design must establish a reusable engine. Adding a new message that uses existing generic constructs should require a Schema/Descriptor instance and conformance evidence. It should not require a message-specific engine branch or a new proof of the entire engine.
 
+A full NAS Schema already exists in odango-chan/ca-schemas. Use it as the first real source instance. The current design baseline is commit 73b5a7cba27c92217933cec87d414cf408812888, Schema 2.4.0, registry v8, 833 rules, and the pinned DescriptorSet identity recorded in architecture.md. Do not rebuild the NAS Schema.
+
 The existing Go Codec is a reference implementation. It helps identify behavior, edge cases, and regression vectors. It does not define protocol truth or the generic semantics.
 
 The current task is to complete the engineering design. It is not to implement Rust code. It is not necessary to complete Lean proofs before the design can be reviewed.
@@ -224,10 +226,11 @@ Work through the design in this order:
 4. Complete source Schema to CoreSyntax mapping.
 5. Complete independent Load/Encode/Decode/rejection/resource semantics.
 6. Complete Rust API and runtime mapping.
-7. Reconcile NAS evidence and PFCP reuse/gap analysis.
-8. Run cross-document consistency review.
-9. Run an independent overall design review.
-10. Resolve findings and repeat the overall review.
+7. Map the existing full NAS Schema to CoreSyntax and classify every option/rule kind and known limitation.
+8. Reconcile NAS evidence and PFCP reuse/gap analysis.
+9. Run cross-document consistency review.
+10. Run an independent overall design review.
+11. Resolve findings and repeat the overall review.
 
 The design is not ready for implementation until every required item is either fully specified or explicitly excluded with a justified boundary, all blocking/high findings are resolved, the complete document set is consistent, and the Owner accepts the overall design.
 
@@ -247,3 +250,22 @@ Use these states precisely:
 - `PROVED`: a stated theorem was checked under recorded assumptions.
 
 Do not use one state to imply another.
+
+
+## 15. Existing NAS Schema and minimal-change discipline
+
+The NAS source model is already present. Do not treat this project as a request to author NAS Schema again.
+
+Use the pinned ca-schemas baseline documented in architecture.md. Inspect the actual .proto files, nas_options.proto, embedded 833-rule registry, DescriptorSet, identity sidecar, and readiness/conformance artifacts.
+
+Before suggesting a Schema change:
+1. Map the existing option/rule to a generic construct.
+2. Check whether deterministic, lossless Load normalization is sufficient.
+3. Check whether composition of existing generic constructs is sufficient.
+4. Identify the exact normative protocol requirement that remains unrepresented.
+5. Propose the smallest additive, backward-compatible correction.
+6. Record the compatibility, descriptor, registry, generation, and evidence impact.
+
+Do not change ca-schemas as a shortcut for an incomplete generic design. Do not change NAS field numbering, option meanings, defaults, or rule payloads to match a preferred Rust implementation. Keep any justified Schema change separate from Jiesheng Codec design work and obtain explicit authorization.
+
+The existing Schema's structural coverage must not be confused with runtime completeness. Preserve its recorded INCOMPLETE rules, SEMANTIC_ONLY external-context conditions, delegated boundaries, and rights-status caveats in the conformance matrix. A successful DescriptorSet Load is not proof of Decode/Encode correctness.
