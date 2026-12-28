@@ -51,7 +51,7 @@ When instructions overlap, follow all applicable rules. The more specific file a
 - New messages using already-designed constructors require descriptor conformance evidence, not a new engine implementation or a fresh proof of the engine.
 - A genuinely new generic construct or changed semantic contract must be designed and reviewed before implementation.
 - Do not change `nas-codec` or `ca-schemas` unless explicitly authorized.
-- Preserve the existing NAS Schema. Do not alter it to accommodate an incomplete CoreSyntax proposal or a preferred Rust representation. Require a documented standards-based gap and the smallest justified correction.
+- Audit the existing NAS Schema against wire requirements. Propose corrections for misleading or competing definitions even if Load can work around them. Do not alter it to accommodate an incomplete CoreSyntax proposal or a preferred Rust representation. Require a documented standards-based gap and the smallest justified correction.
 
 ## Change and evidence discipline
 

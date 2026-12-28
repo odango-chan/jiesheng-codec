@@ -264,7 +264,7 @@ Before suggesting a Schema change:
 2. Check whether deterministic, lossless Load normalization is sufficient.
 3. Check whether composition of existing generic constructs is sufficient.
 4. Identify the exact normative protocol requirement that remains unrepresented.
-5. Propose the smallest additive, backward-compatible correction.
+5. Propose the narrowest sound correction. If normalization masks a source defect, record the defect and its migration impact. Preserve compatibility only when correct.
 6. Record the compatibility, descriptor, registry, generation, and evidence impact.
 
 Do not change ca-schemas as a shortcut for an incomplete generic design. Do not change NAS field numbering, option meanings, defaults, or rule payloads to match a preferred Rust implementation. Keep any justified Schema change separate from Jiesheng Codec design work and obtain explicit authorization.

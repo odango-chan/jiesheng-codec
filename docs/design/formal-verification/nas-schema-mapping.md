@@ -4,6 +4,8 @@
 **Baseline:** odango-chan/ca-schemas @ 73b5a7cba27c92217933cec87d414cf408812888  
 **Purpose:** validate the generic Codec design against the existing NAS Schema while minimizing source changes.
 
+[Framing and conversion](nas-framing.md) · [Verification inventory](../../../formal-verification/nas-inventory/README.md)
+
 ## 1. Background and scope
 
 Jiesheng Codec does not need a new NAS Schema. A full 5GS NAS Protobuf Schema already exists in ca-schemas.
@@ -150,7 +152,7 @@ The first pass inventories all option/rule kinds. The second pass maps every con
 
 ## 6. Minimal-change decision procedure
 
-The default is to preserve ca-schemas unchanged.
+Schema First starts with wire semantics and checks the source against them. Propose source corrections for errors, ambiguity, competing definitions and missing executable boundaries. Record the defect and migration impact even when Load can work around it.
 
 Before proposing a source Schema change, answer all questions:
 1. What exact normative requirement is not represented?
@@ -158,7 +160,7 @@ Before proposing a source Schema change, answer all questions:
 3. Can Load normalize the current source deterministically and without semantic loss?
 4. Can existing generic constructs express the behavior compositionally?
 5. Is the issue instead a missing generic construct or an incomplete Jiesheng design?
-6. What is the smallest additive, typed, backward-compatible source change?
+6. Which typed correction resolves the defect, and what migration is required?
 7. What descriptor, registry, generator, consumer, and evidence versions would change?
 
 Only a verified source-schema defect or proven expressiveness gap can justify a change. A preferred Rust type, runtime convenience, or incomplete CoreSyntax proposal cannot.

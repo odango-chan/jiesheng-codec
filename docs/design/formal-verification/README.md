@@ -17,7 +17,7 @@ This directory contains the complete protocol-neutral engineering design for Jie
 5. [Semantic contracts](semantic-contracts.md)
 6. [Rust runtime design](rust-runtime.md)
 7. [Wire, Primitive, and Sequence design](wire-primitives-design.md)
-8. [Existing NAS Schema mapping](nas-schema-mapping.md) · [中文](nas-schema-mapping.zh-CN.md)
+8. [Existing NAS Schema mapping](nas-schema-mapping.md) · [中文](nas-schema-mapping.zh-CN.md) · [Framing and conversion](nas-framing.md) · [Verification inventory](../../../formal-verification/nas-inventory/README.md)
 9. [Protocol roadmap](../../protocol-roadmap.md) · [中文](../../protocol-roadmap.zh-CN.md)
 10. [Generic design review](reviews/generic-design-review-2026-12-28.md)
 11. [Formal design Agent instructions](AGENTS.md)

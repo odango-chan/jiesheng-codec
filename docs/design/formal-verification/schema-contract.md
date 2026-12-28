@@ -157,11 +157,11 @@ Do not infer support from the existence of an option field or successful Load. A
 
 ### 13.3 Minimal-change policy
 
-The default decision is preserve the existing NAS Schema. Do not redesign it to fit the first CoreSyntax proposal or a preferred Rust representation. Do not create a parallel NAS schema, duplicate rule catalogue, or message-specific Codec description.
+Schema First starts with wire semantics and checks the source against them. Propose source corrections for errors, ambiguity, competing definitions and missing executable boundaries. Record the defect and migration impact even when Load can work around it. Do not redesign it to fit the first CoreSyntax proposal or a preferred Rust representation. Do not create a parallel NAS schema, duplicate rule catalogue, or message-specific Codec description.
 
 Change ca-schemas only when the mapping audit proves a missing normative requirement, an unrepresentable semantic distinction, ambiguity/contradiction that cannot be resolved by lossless normalization, or a verified Schema correctness/provenance defect.
 
-Before proposing a change, document the protocol clause, exact affected descriptor/rule, current representation, why existing constructs and normalization are insufficient, smallest additive correction, compatibility impact, and required evidence updates. Prefer additive and backward-compatible changes. Keep Schema changes in ca-schemas with a separate review. Do not modify that repository as part of Jiesheng design work without explicit authorization.
+Before proposing a change, document the protocol clause, exact affected descriptor/rule, current representation, whether normalization preserves the contract, narrowest sound correction, compatibility impact, and required evidence updates. Preserve compatibility only if the corrected semantics permit it. Keep Schema changes in ca-schemas with a separate review. Do not modify that repository as part of Jiesheng design work without explicit authorization.
 
 ### 13.4 Schema is a conformance fixture, not the generic language
 

@@ -230,3 +230,7 @@ The user's acceptance target is initial logical correctness and implementation g
 - Updated Architecture, Schema Contract, Protocol Roadmap, root Agent, and formal-design Agent to require Schema-first mapping and minimal changes. No source change was made to ca-schemas or nas-codec.
 - Whole generic design acceptance is required before Rust implementation. A locally complete constructor or vertical slice is not an implementation gate. Lean remains optional future assurance.
 - Chinese counterparts are complete for Architecture, Schema Contract, NAS Schema Mapping, and Protocol Roadmap. Other listed design translations remain pending, as recorded in the design index.
+
+## 2026-12-28 — NAS framing inventory
+
+[Workbook v1.11](nas-inventory/README.md) preserves 54 historical tabs. [Field evidence](nas-inventory/framing.md) covers 669 declarations at ca-schemas 73b5a7c. [Proposed conversion](../docs/design/formal-verification/nas-framing.md) identifies one wrapper boundary and four disputed maxima. Cite sheet 30 for current proof numbering. Sheet 15 uses different IDs. This is source evidence only. No proof, implementation or conformance status is promoted.
