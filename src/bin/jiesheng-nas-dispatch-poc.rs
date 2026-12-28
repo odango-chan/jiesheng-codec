@@ -46,7 +46,7 @@ fn main() {
     let mut cause = DynamicMessage::new(cause_descriptor);
     let cause_value = cause.descriptor().get_field_by_name("cause_value").expect("cause value exists");
     cause.set_field(&cause_value, Value::EnumNumber(20));
-    message.set_field(&cause_field, Value::Message(Box::new(cause)));
+    message.set_field(&cause_field, Value::Message(cause));
 
     let expected = [0x7e, 0x00, 0x59, 0x14];
     let encoded = dispatch.encode(&message).expect("encode AuthenticationFailure");
