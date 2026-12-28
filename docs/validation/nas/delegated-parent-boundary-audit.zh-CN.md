@@ -908,3 +908,163 @@
 - 外部规范版本仍待核验：TS 24.193、TS 24.554、TS 23.003、TS 24.008、TS 23.032、TS 24.502，以及 TS 24.301 的非特定 Release 19 引用。
 - 本批仍未执行 Codec Runtime 验证。
 
+
+
+## 2.17 第八批核验结果（第 70–78 项，最后一批）
+
+| Rule / 字段 | 所属结构 | NAS 边界来源 | 初步结论 |
+|---|---|---|---|
+| `R-DELEGATED-ADDITIONAL-INFORMATION` | `AdditionalInformation.value` | Type 4 IE 一字节长度 | 外层长度定界；内容依赖 LCS application，TS 24.501 未引用具体外部编码规范 |
+| `R-DELEGATED-DNN` | `Dnn.value` | Type 4 IE 一字节长度 | 外层长度定界；内部 APN label 编码由 TS 23.003 §9.1 定义 |
+| `R-DELEGATED-EAP-MESSAGE` | `EapMessage.value` | Type 6 IE 两字节长度 | 外层长度定界；EAP 自身还有两字节 Packet Length，需独立核对 |
+| `R-DELEGATED-GPRS_TIMER` | `GprsTimer.value` | IE value 固定 1 octet；Type 3 无长度字段，Type 4 occurrence 有一字节 IE length | 固定宽度；TS 24.008 定义单字节 timer 编码 |
+| `R-DELEGATED-GPRS_TIMER2` | `GprsTimer2.value` | IE value 固定 1 octet | 固定宽度；TS 24.008 定义单字节 timer 编码 |
+| `R-DELEGATED-GPRS_TIMER3` | `GprsTimer3.value` | IE value 固定 1 octet | 固定宽度；TS 24.008 定义单字节 timer 编码 |
+| `R-DELEGATED-TIME_DURATION` | `TimeDuration.value` | 当前 NAS 5GMM / 5GSM 消息文件未发现实际 occurrence；IE 自身没有声明 value bounds | 边界尚不能由当前 occurrence 证据闭合；不得仅凭 delegated 标记推断可安全消费任意长度 |
+| `R-DELEGATED-UNAVAILABILITY_INFORMATION` | `UnavailabilityInformation.value` | Type 4 IE 一字节长度；value 1..7 octets | 外层长度定界；内部语义委托 TS 24.301 §9.9.3.69 |
+| `R-DELEGATED-UNAVAILABILITY_CONFIGURATION` | `UnavailabilityConfiguration.value` | Type 4 IE 一字节长度；value 1..4 octets | 外层长度定界；内部语义委托 TS 24.301 §9.9.3.70 |
+
+### 2.17.1 Additional Information
+
+- TS 24.501 §9.11.2.1 定义 Additional Information 为 Type 4 IE。
+- Schema 的 IE 元数据规定 value 长度为 1..255 octets。
+- 其编码依赖 LCS application。TS 24.501 此处没有引用具体外部编码规范或子条款。
+- Decode 必须先按 Type 4 length 建立 value slice，再将该 slice 交给 LCS application 消费者。
+- 通用 Codec 负责 IE framing 和字节保真，不应臆造 application 内部结构。
+- Encode 必须在 application value 已生成后计算一字节长度，并检查 1..255 范围。
+
+**边界结论：** 外层 Type 4 长度定界。内部语义由 LCS application 拥有；当前规范引用不足以建立通用内部解析合同。
+
+### 2.17.2 DNN
+
+- TS 24.501 §9.11.2.1B 定义 DNN 为 Type 4 IE，value 长度为 1..100 octets。
+- DNN 的 APN 结构由 TS 23.003 V19.8.0 §9.1 定义。
+- NAS Type 4 length 决定整个 DNN value 的消费范围；APN label 内部长度字节属于 APN 编码本身，不替代 NAS IE length。
+- Decode 必须先切出 NAS DNN value，再在该 slice 内解释 APN label 编码。
+- Encode 必须先生成 APN value，再计算 NAS 一字节 IE length。
+- APN 解析器不得越过 DNN slice。
+
+**边界结论：** 外层 Type 4 长度定界 + 内部 APN 结构解析。DNN 不是任意 opaque bytes；但 NAS framing 与 APN label 语义必须分层。
+
+### 2.17.3 EAP Message
+
+- TS 24.501 §9.11.2.2 将 EAP Message 定义为 Type 6 IE，NAS 使用两字节长度。
+- RFC 3748 §4 规定 EAP packet 自身包含 Code、Identifier、两字节 Length 和 Data。EAP Length 计入 EAP packet 自身的全部 octets。
+- 因此存在两个不同层级的长度合同：
+  1. NAS TLV-E length：界定 EAP value 在 NAS 消息中的范围。
+  2. EAP packet Length：界定 EAP packet 自身的长度。
+- Decode 必须先按 NAS length 切片。EAP 消费者只能读取该 slice，并单独检查 EAP 内部 Length 不大于实际可用 octets；不能使用 EAP Length 替代 NAS IE length。
+- RFC 3748 允许 EAP Length 范围以外的链路层 padding 被忽略，但 NAS IE 的剩余 octets 不能未经协议依据就直接等同于链路层 padding。此处必须以 NAS value slice 和具体承载规则为准。
+- Schema 当前保留 EAP occurrence 的长度差异：一般 TLV-E occurrence 为 4..1500；Relay Authentication Request 的 LV-E 表格行对应 5..1501。共享 `EapMessage` 元数据记录了 occurrence union 4..1501，并保留待裁决冲突。此次边界审计不重新裁决该冲突，也不把 1501 当作所有 EAP occurrence 的统一上限。
+
+**边界结论：** NAS 外层长度定界 + EAP 内部长度一致性检查。两层长度不可合并或互相替代。
+
+### 2.17.4 GPRS Timer / GPRS Timer 2 / GPRS Timer 3
+
+- TS 24.501 §9.11.2.3、§9.11.2.4、§9.11.2.5 分别引用 TS 24.008 的 GPRS Timer、GPRS Timer 2、GPRS Timer 3 编码。
+- 三种 timer 的 value 均为一个 octet。NAS Schema 的 IE 元数据均明确规定 `value_min_octets=1`、`value_max_octets=1`。
+- 实际 occurrence 也与此一致：
+  - Type 3 TV occurrence 不另带长度字段，IE value 固定一个 octet。
+  - Type 4 TLV occurrence 的 IE length 为一个 octet，value 长度仍固定为一个 octet。
+- 三个公共结构中字段 notes 写成 “variable-length octet string value part”，与其固定一字节合同矛盾。
+- 这属于 Schema 文本一致性缺陷，不是 wire boundary 不确定。不得把字段 notes 的 “variable-length” 当作 Runtime 长度依据。
+- 通用 Codec 应按 NAS occurrence framing 取得一个 octet；timer 的位域/计时单位语义由对应 TS 24.008 定义。
+
+**边界结论：** 固定 1 octet。建议后续修正三处误导性 notes；本轮不直接改 Schema。
+
+### 2.17.5 Time Duration
+
+- TS 24.501 §9.11.2.19 引用 TS 24.301 §9.9.3.68。
+- 当前 `TimeDuration` IE 定义没有 `value_min_octets` 或 `value_max_octets`。
+- 对当前仓库的 `nas_5gmm.proto` 和 `nas_5gsm.proto` 逐项检索，没有发现 `TimeDuration` 的实际消息 occurrence。
+- 因而现有材料只证明了该 IE 类型定义和外部语义引用，不能证明其具体 NAS 使用位置、IE format、长度来源或 value 长度范围。
+- 不得仅凭外部规范引用或 delegated 标记，推断 Runtime 可以在任意父级范围内消费剩余字节。
+- 在找到真实 occurrence 并核对其 IE format / length source 前，应将此项保持为 **使用位置未闭合（NOT ESTABLISHED）**，而不是宣称边界已通过。
+- 后续如新增 occurrence，必须由该 occurrence 的 NAS framing 明确提供长度；若为固定长度，也必须在 NAS occurrence 或被引用规范中找到可追溯依据。
+
+**边界结论：** 当前 Schema occurrence 证据不足。此项是 78 项中唯一不能仅凭已检索到的消息 occurrence 完成边界闭合的项目；需要补齐使用位置证据后才能升级结论。
+
+### 2.17.6 Unavailability Information
+
+- TS 24.501 §9.11.2.20 定义为 Type 4 IE。
+- Schema 的 IE 元数据规定 value 长度为 1..7 octets。
+- 内部值语义引用 TS 24.301 §9.9.3.69；TS 24.501 的引用使用非特定 Release 19 参考，具体 TS 24.301 版本尚未固定。
+- Decode 必须按 NAS Type 4 length 建立有界 slice，再由对应语义消费者解析。
+- 外部语义解析不得越过当前 IE value slice。
+- Encode 必须先生成 value，再检查 1..7 octets 并写入 NAS IE length。
+
+**边界结论：** 外层 Type 4 长度定界。NAS framing 已明确；TS 24.301 版本和内部语义仍需单独核验。
+
+### 2.17.7 Unavailability Configuration
+
+- TS 24.501 §9.11.2.21 定义为 Type 4 IE。
+- Schema 的 IE 元数据规定 value 长度为 1..4 octets。
+- 内部值语义引用 TS 24.301 §9.9.3.70；具体 TS 24.301 版本尚未固定。
+- Decode 必须按 NAS Type 4 length 建立有界 slice，再由对应语义消费者解析。
+- 外部语义解析不得越过当前 IE value slice。
+- Encode 必须先生成 value，再检查 1..4 octets 并写入 NAS IE length。
+
+**边界结论：** 外层 Type 4 长度定界。NAS framing 已明确；TS 24.301 版本和内部语义仍需单独核验。
+
+## 2.18 全量 78 项边界审计总结
+
+第八批完成最后 9 项的源合同追踪。累计 78/78 已逐项检查 Schema 字段定义、所属消息结构及可见的父级边界来源。但“78/78 完成”仅代表完成本次 Schema 源合同盘点，不等于 78 项外部协议语义全部验证通过，也不等于 Codec Runtime 已验证。
+
+### 2.18.1 边界类别归纳
+
+本次 78 项不应被理解为 78 种 Codec 功能。按边界所有权归纳，实际落在以下通用类别：
+
+1. **FixedWidth**：字段宽度由协议或 Schema 明确固定。包括单字节 GPRS Timer、MBS 时间字段、固定宽度 HPLMN ID 等。
+2. **LengthDelimited**：由当前字段或其父级长度字段限定。包括 NAS TLV/TLV-E、嵌套长度、EAP/DNN 等。
+3. **CountDelimited**：由元素数量和元素布局共同限定。数量本身不能替代每个元素的长度合同。
+4. **ParentRemainder / ConsumeRest**：消费当前父级剩余区间。必须证明该字段是终止分支，不能再解析后续 sibling。
+5. **ConditionalFixedWidth**：先由条件决定字段是否存在，再由固定宽度决定消费长度。
+6. **DiscriminatorSelected**：由 discriminator 选择不同子结构。每个分支仍必须有独立且可证明的长度/终止条件。
+7. **UnknownButBounded**：语义未知但父级或局部长度已知。可在有界 slice 内保留；是否交给上层丢弃由协议语义层决定。
+8. **UnknownBoundary / NotEstablished**：无法从当前 Schema 或规范证据确定消费范围。必须停止当前子结构解释，不得猜测长度或吞并后续字段。
+
+这些类别可组合。例如，一个 discriminator-selected 分支可以同时是 length-delimited；一个 conditional 字段也可以是 fixed-width。它们不是互斥的 IE 格式枚举。
+
+### 2.18.2 通用 Codec 必须保证的合同
+
+- 每个解析器只可消费调用方授予的 bounded slice。
+- 子结构解析成功时，必须明确报告实际消费长度；父级决定是否要求完整消费。
+- 内部 length/count 必须在读取和分配前检查边界、整数溢出及最大值。
+- Count 与 Element Layout 必须组合使用，不能只凭 count 推断变长元素的边界。
+- Discriminator 只负责选择结构，不自动提供长度。
+- ConsumeRest 必须作为终止布局操作，并由静态检查禁止其后出现待解析 sibling。
+- 未知语义但边界已知时，允许在有界范围内保留原始字节。
+- 未知边界时必须 fail-closed，不能猜测、扫描下一个看似合法的 IEI 或声称字节级 round-trip。
+- Decode 和 Encode 必须分别检查各自合同。Decode 能读出数据不自动证明 Encode 正确；往返相等也不能代替协议字段语义核对。
+- 外部协议解析器不得取得超出 NAS 已建立 slice 的访问权限。
+
+### 2.18.3 NAS Schema 必须提供的合同
+
+- IE occurrence 的格式、IEI、长度指示器和 value bounds。
+- 局部 length/count 字段与被限定内容之间的显式关联。
+- 固定宽度、条件 presence、discriminator 和布局顺序。
+- 父级边界及子结构的消费范围。
+- Unknown / reserved / spare / ignore / discard 等语义与 wire framing 的分离。
+- 外部规范名称、版本、条款及尚未固定的引用状态。
+- 对无法确定的边界明确标记 NOT ESTABLISHED，而不是用 `bytes` 掩盖缺失合同。
+
+### 2.18.4 仍未闭合的事项
+
+1. **Time Duration occurrence 缺失**：当前 5GMM / 5GSM 消息文件未找到使用位置，且 IE 定义无 value bounds。需确认是否属于未使用定义、遗漏 occurrence 或其他 Schema 文件中的使用。
+2. **外部规范版本/条款核验**：TS 24.301 的非特定 Release 19 引用，以及 TS 24.193、TS 24.554、TS 23.003、TS 24.008、TS 23.032、TS 24.502 等引用，仍需按各自协议语义范围固定版本并核验。
+3. **Schema 文本一致性**：GPRS Timer 1/2/3 的 variable-length notes 与固定一字节元数据矛盾；Serving PLMN Rate Control 也有相似问题。
+4. **已知 NAS 结构复用**：Remote UE ID Mobile Identity、MBS TAI List 等已知结构应核对能否直接引用已有 NAS 类型，避免不必要的 opaque bytes。
+5. **EAP 双层长度**：NAS IE length 与 RFC 3748 EAP packet length 必须由不同层处理；现有 EAP occurrence 4..1500 / 5..1501 差异仍待 owner 裁决。
+6. **Unknown Packet Filter Component**：未知 component type 不一定有可推导长度。不得把“父级有界”误写成“子组件可继续解析”；当前 fail-closed 结论保留。
+7. **Runtime 能力尚未验证**：本次没有执行 Rust Codec Decode/Encode、边界越界测试、ConsumeRest 静态布局检查或原始语料回归。
+
+### 2.18.5 最终审计裁决
+
+**Schema source-contract inventory：78/78 reviewed。**
+
+**Generic Codec boundary design：可以进入独立的设计收敛阶段，但不代表当前实现已经满足全部合同。**
+
+**Implementation gate：NOT PASSED。** 在完成 Time Duration 使用位置核查、外部规范引用核验、Schema 不一致项裁决，并建立各类边界的正反向 Runtime 测试之前，不得宣称通用 Codec 的 delegated handling 已完整实现。
+
+本次仅完成审计文档。未修改 NAS Schema、Registry、Rust Runtime 或 Lean 模型；未执行 Codec Runtime 验证；未合并到 `main`。
+
