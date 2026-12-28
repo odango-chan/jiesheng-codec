@@ -10,9 +10,11 @@
 Rust is the target implementation language. Go is a reference baseline, not a blueprint. The runtime derives from the Schema source contract and the normative generic semantic contracts.
 
 Semantic lifecycle:
-- load(DescriptorSet, contract metadata, profile, limits) -> immutable ProfilePlan or LoadError;
-- decode(ProfilePlan, bounded input, context, budget) -> Decoded or DecodeError;
-- encode(ProfilePlan, value, context, budget) -> Encoded or EncodeError.
+- load(DescriptorSet, contract metadata, limits) -> immutable ProfilePlan or LoadError;
+- decode(ProfilePlan, bounded input, budget) -> Decoded or DecodeError;
+- encode(ProfilePlan, value, budget) -> Encoded or EncodeError.
+
+The source contract identifies its protocol and encoding-rule family. Load resolves the compatible Runtime Profile from that source declaration and the runtime's built-in capability set. There is no separate caller-supplied `profile` argument in V1. Public Decode/Encode have no caller-supplied protocol Context. All field facts and condition dependencies are derived from the loaded plan, current input/value, and per-call execution progress. An unresolved out-of-band dependency is rejected by Load or delegated to a separate protocol/security layer; it is not passed into the generic engine.
 
 Load normalizes, resolves static references, compiles plans, and fails closed. Decode/Encode perform direction-specific dynamic evaluation. No independent public Validate or Parse stage.
 
@@ -46,7 +48,7 @@ Avoid unsafe Rust in the core unless a measured need is demonstrated and a separ
 
 ## 4. Errors and support behavior
 
-At minimum distinguish malformed/contradictory descriptor, unsupported required construct, missing call context, truncated input, invalid length/count, invalid discriminator/unknown required branch, bounds/overflow, value not encodable, resource budget exceeded, and delegated operation failure.
+At minimum distinguish malformed/contradictory descriptor, unsupported required construct, unresolvable declared dependency, truncated input, invalid length/count, invalid discriminator/unknown required branch, bounds/overflow, value not encodable, resource budget exceeded, and delegated operation failure.
 
 Error precedence and externally visible offsets are specified independently. Unknown or unsupported required metadata fails closed. An enum variant does not establish support.
 
@@ -103,9 +105,9 @@ The following are proposed representations; names may change during implementati
 | FieldId | stable source/message/field identity | Never confused with runtime repeated index |
 | InstancePath | small owned path or stack-local path | Repeated instances remain distinguishable |
 | Presence | `Absent \| Present(T)` | Present(default) differs from Absent |
-| Knowledge | explicit enum | Unknown/missing/contradictory are not coerced to false |
-| ProfilePlan | immutable owned graph, shared by `Arc<ProfilePlan>` if useful | No per-call mutable cursor/context stored in ProfilePlan |
-| CallState | per-invocation context, cursor, budget and scratch values | Concurrent calls are isolated |
+| Knowledge | explicit enum inside CallState | NotYetAvailable/contradictory are not coerced to false; no caller-missing state |
+| ProfilePlan | immutable owned graph, shared by `Arc<ProfilePlan>` if useful | No per-call mutable cursor/facts stored in ProfilePlan |
+| CallState | per-invocation derived fact environment, cursor, budget and scratch values | Concurrent calls are isolated; no caller-supplied protocol Context |
 | Write ownership | bit mask/interval ownership metadata | Active fields cannot silently overlap |
 | Budget | typed limits and usage counters | Checked, monotonic, and dimensionally explicit |
 
@@ -119,26 +121,23 @@ The public surface should remain small:
 pub fn load(
     descriptors: &[u8],
     contract: &SchemaContract,
-    profile: &Profile,
     limits: LoadLimits,
 ) -> Result<Arc<ProfilePlan>, LoadError>;
 
 pub fn decode(
     plan: &ProfilePlan,
     input: &[u8],
-    context: &DecodeContext,
     limits: DecodeLimits,
 ) -> Result<DecodedMessage, DecodeError>;
 
 pub fn encode(
     plan: &ProfilePlan,
     value: &MessageValue,
-    context: &EncodeContext,
     limits: EncodeLimits,
 ) -> Result<Vec<u8>, EncodeError>;
 ```
 
-These signatures are illustrative, not frozen. In particular, context should be borrowed where possible, and limits should distinguish configured ceilings from actual usage. Decode must return consumed length/bit position and retained information when the enclosing contract needs them; the exact public result type must be chosen before implementing partial-message or concatenated-stream use cases.
+These signatures are illustrative, not frozen. No caller-supplied DecodeContext or EncodeContext is part of the V1 API. The execution fact environment is owned by CallState and derived from the plan and current operation. Limits distinguish configured ceilings from actual usage. Decode returns consumed length/bit position and retained information required by the framing contract; the exact public result type must be chosen before implementing partial-message or concatenated-stream use cases.
 
 ### 8.3 Internal execution pattern
 
@@ -148,14 +147,14 @@ Use an explicit per-call state, for example:
 struct DecodeState<'a> {
     input: &'a [u8],
     cursor: Cursor,
-    context: &'a DecodeContext,
+    facts: FactEnv,
     values: ValueEnv,
     retained: RetainedData,
     budget: BudgetState,
 }
 
 struct EncodeState<'a> {
-    context: &'a EncodeContext,
+    facts: FactEnv,
     values: &'a MessageValue,
     writer: BitWriter,
     budget: BudgetState,
@@ -163,7 +162,7 @@ struct EncodeState<'a> {
 ```
 
 A constructor implementation should follow the same sequence:
-1. validate required inputs/facts before use;
+1. validate the plan and derive required facts from the current input/value before use;
 2. derive its bounded child region with checked arithmetic;
 3. charge budget before the corresponding read/write/allocation/iteration;
 4. execute the child in an isolated sub-state or checkpoint;
