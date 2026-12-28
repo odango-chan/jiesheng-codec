@@ -103,7 +103,7 @@ A Schema change that alters wire meaning requires a design and formal-model revi
 
 ## 10. Detailed mathematical contract
 
-The constructor grammar and its complete direction-specific mathematical semantics are specified in [semantic-contracts.md](../semantic-contracts.md) §§1–4. That document defines typed identities and values, explicit presence/knowledge states, coordinate frames, bounded regions, Load preservation, and per-constructor Encode/Decode/rejection/resource behavior.
+The constructor grammar and its complete direction-specific mathematical semantics are specified in [semantic-contracts.md](semantic-contracts.md) §§1–4. That document defines typed identities and values, explicit presence/knowledge states, coordinate frames, bounded regions, Load preservation, and per-constructor Encode/Decode/rejection/resource behavior.
 
 The Schema contract remains the authority for what source metadata must be represented. The semantic companion explains how accepted source constructs are interpreted by the generic model. Neither document permits an implementation branch to introduce undocumented wire semantics. Both remain proposals pending independent review.
 
@@ -143,7 +143,7 @@ The first real source instance already exists in odango-chan/ca-schemas. The des
 | Descriptor SHA-256 | 858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca |
 | Structural verification | PASS 10017 / FAIL 0 / SKIP 73 / PARTIAL 0 |
 
-This is a structurally comprehensive Schema, not a completed Codec runtime. The package records three INCOMPLETE rules and 258 external-context presence conditions marked SEMANTIC_ONLY. Full NAS binary Decode/Encode is not implemented there. Its rights status remains review-required. See the [pinned NAS Schema](https://github.com/odango-chan/ca-schemas/tree/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1), its package README, and docs/full-schema-20261215.md.
+This is a structurally comprehensive Schema, not a completed Codec runtime. The package records three INCOMPLETE rules and 258 external-context presence conditions marked SEMANTIC_ONLY. Full NAS binary Decode/Encode is not implemented there. Its rights status remains review-required. See the [pinned NAS Schema](https://github.com/odango-chan/ca-schemas/tree/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1), its package README, and the [full-schema report](https://github.com/odango-chan/ca-schemas/blob/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1/docs/full-schema-20261215.md).
 
 ### 13.2 Mapping before modification
 
