@@ -201,3 +201,53 @@ func TestBitWorkloadChecksumMatchesRust(t *testing.T) {
         t.Fatalf("workload checksum got %016x want %016x", got, want)
     }
 }
+
+func nasDescriptorBytes(b testing.TB) []byte {
+    b.Helper()
+    path := os.Getenv("JIESHENG_NAS_DESCRIPTOR")
+    if path == "" {
+        b.Skip("JIESHENG_NAS_DESCRIPTOR is not set")
+    }
+    data, err := os.ReadFile(path)
+    if err != nil { b.Fatalf("read NAS DescriptorSet %q: %v", path, err) }
+    return data
+}
+
+func validateNasDescriptor(t testing.TB, data []byte) {
+    t.Helper()
+    files, err := loadFiles(data)
+    if err != nil { t.Fatalf("load NAS DescriptorSet: %v", err) }
+    extDesc, err := files.FindDescriptorByName("nascodec.v1.nas")
+    if err != nil { t.Fatalf("find nas field option extension: %v", err) }
+    extType := dynamicpb.NewExtensionType(extDesc.(protoreflect.ExtensionDescriptor))
+    messageDesc, err := files.FindDescriptorByName("ca.protocol.nas.v1.AuthenticationRequest")
+    if err != nil { t.Fatalf("find AuthenticationRequest: %v", err) }
+    field := messageDesc.(protoreflect.MessageDescriptor).Fields().ByName("authentication_parameter_rand")
+    if field == nil { t.Fatal("AuthenticationRequest.authentication_parameter_rand missing") }
+    raw := proto.GetExtension(field.Options(), extType)
+    metadata, ok := raw.(proto.Message)
+    if !ok { t.Fatalf("nas option is not a message: %T", raw) }
+    ieiField := metadata.ProtoReflect().Descriptor().Fields().ByName("iei")
+    if ieiField == nil { t.Fatal("NasFieldMetadata.iei missing") }
+    if got := metadata.ProtoReflect().Get(ieiField).Uint(); got != 33 {
+        t.Fatalf("authentication_parameter_rand IEI = %d, want 33", got)
+    }
+}
+
+func TestRealNasDescriptorLoadsAndReadsOptions(t *testing.T) {
+    data := nasDescriptorBytes(t)
+    validateNasDescriptor(t, data)
+}
+
+func BenchmarkNasDescriptorLoad(b *testing.B) {
+    data := nasDescriptorBytes(b)
+    b.ReportAllocs()
+    b.ResetTimer()
+    for i := 0; i < b.N; i++ {
+        files, err := loadFiles(data)
+        if err != nil { b.Fatal(err) }
+        if _, err := files.FindDescriptorByName("ca.protocol.nas.v1.AuthenticationRequest"); err != nil {
+            b.Fatal(err)
+        }
+    }
+}
