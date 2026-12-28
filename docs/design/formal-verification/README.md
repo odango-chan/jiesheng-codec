@@ -1,36 +1,50 @@
-# Jiesheng Codec — Complete Design
+# Jiesheng Codec — Design Index
 
-This directory contains the complete protocol-neutral engineering design for Jiesheng Codec. It is the design source of truth for the current review cycle.
+**Directory purpose:** authoritative human-facing engineering design.  
+**Overall status:** IN PROGRESS · NOT ACCEPTED · NOT FROZEN.  
+This title describes the directory's purpose. It does not claim the design is complete.
 
-- English is the default canonical file. It has no language suffix.
-- Chinese is maintained as a separate, technically equivalent `.zh-CN.md` file.
-- Each semantic change must update both language files in the same change set.
-- Keep sentences short. Put background, assumptions, and definitions before rules and conclusions.
-- Do not begin Rust implementation until the complete generic design is reviewed and accepted as a whole.
+## How to use this directory
 
-## Design documents
+Each topic has one owner document. Read the owner for its normative contract. Review reports record findings; they do not silently replace contracts. Protocol mapping demonstrates source coverage; it does not prove the generic engine.
 
-1. [Architecture](architecture.md) · [中文](architecture.zh-CN.md) · [Grammar, lowering and proof design](grammar-coverage.md)
-2. [Schema contract and normalized plan](schema-contract.md) · [中文](schema-contract.zh-CN.md)
-3. [Independent semantics and proof context](formal-verification.md)
-4. [Core model design](core-model-design.md)
-5. [Semantic contracts](semantic-contracts.md)
-6. [Rust runtime design](rust-runtime.md)
-7. [Wire, Primitive, and Sequence design](wire-primitives-design.md)
-8. [Existing NAS Schema mapping](nas-schema-mapping.md) · [中文](nas-schema-mapping.zh-CN.md) · [Framing and conversion](nas-framing.md) · [Verification inventory](../../../formal-verification/nas-inventory/README.md)
-9. [Protocol roadmap](../../protocol-roadmap.md) · [中文](../../protocol-roadmap.zh-CN.md)
-10. [Generic design review](reviews/generic-design-review-2026-12-28.md)
-11. [Formal design Agent instructions](AGENTS.md)
+## Document register
 
-## Evidence workspace
+| Topic | Canonical owner | Status | Chinese counterpart | Depends on |
+|---|---|---|---|---|
+| Architecture and lifecycle | [architecture.md](architecture.md) | SPECIFIED / review pending | [architecture.zh-CN.md](architecture.zh-CN.md) present | Schema contract, semantic contracts |
+| Source Schema and Descriptor contract | [schema-contract.md](schema-contract.md) | SPECIFIED / review pending | [schema-contract.zh-CN.md](schema-contract.zh-CN.md) present | Architecture |
+| CoreSyntax and normalized plan | [core-model-design.md](core-model-design.md) | PROPOSED / reconcile | Missing | Schema contract, semantic contracts |
+| Constructor semantics and composition | [semantic-contracts.md](semantic-contracts.md) | PROPOSED / reconcile | Missing | Core model, Schema contract |
+| Grammar inventory and source lowering | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / gaps open | [grammar-coverage.zh-CN.md](grammar-coverage.zh-CN.md) present | Semantic contracts, NAS mapping |
+| Independent correctness/proof plan | [formal-verification.md](formal-verification.md) | PROPOSED / reconcile | Missing | Semantic contracts |
+| Rust runtime contract | [rust-runtime.md](rust-runtime.md) | PROPOSED / reconcile | Missing | Architecture, semantic contracts |
+| Wire/Primitive/Sequence worked design | [wire-primitives-design.md](wire-primitives-design.md) | SPECIFIED / review findings open | Missing | Semantic contracts |
+| NAS source mapping | [nas-schema-mapping.md](nas-schema-mapping.md) | SPECIFIED / coverage gaps open | [nas-schema-mapping.zh-CN.md](nas-schema-mapping.zh-CN.md) present | Schema contract, grammar |
+| NAS framing | [nas-framing.md](nas-framing.md) | PROPOSED / reconcile | [nas-framing.zh-CN.md](nas-framing.zh-CN.md) present | Architecture, NAS mapping |
+| Protocol roadmap | [../../protocol-roadmap.md](../../protocol-roadmap.md) | PROPOSED | [../../protocol-roadmap.zh-CN.md](../../protocol-roadmap.zh-CN.md) present | Architecture, protocol mappings |
+| Overall design review | [reviews/generic-design-review-2026-12-28.md](reviews/generic-design-review-2026-12-28.md) | REVIEWED · CHANGES REQUIRED | Missing | All design owners |
 
-Historical audits, theorem inventories, Lean artifacts, and the cross-layer evidence ledger remain under `/formal-verification`. They are evidence and working records. They do not replace the design documents in this directory.
+## Ownership boundaries
 
-## Current gate
+- Architecture owns project goals, lifecycle, component boundaries, and stage gates.
+- Schema contract owns the source DescriptorSet/custom-option contract and Load input boundary.
+- Core model owns the CoreSyntax grammar and normalized plan data model.
+- Semantic contracts own constructor behavior, state transitions, composition, rejection, resources, and abstract correctness relations.
+- Grammar coverage owns the finite inventory, source-to-constructor mapping, and coverage accounting. It must not redefine constructor semantics.
+- Formal verification owns proof goals, assumptions, theorem dependency, and proof acceptance criteria. It must not redefine runtime semantics.
+- Rust runtime owns the Rust-facing refinement/API contract. It must not introduce new wire semantics.
+- NAS mapping/framing own only protocol-instance facts and mappings.
+- Review documents own findings and dispositions, not duplicate normative definitions.
 
-**Design only. Not frozen. No Rust implementation is authorized by the presence of a locally complete section.** The whole generic design must be completed, reconciled, and reviewed before implementation begins.
+## Evidence and local examples
 
+- Pinned NAS and NEWNAS Schema inputs: [examples/README.md](../../../examples/README.md).
+- Historical audits, theorem inventories, Lean artifacts, and traceability: [references/formal-verification/](../../../references/formal-verification/).
+- Source snapshots are copied into this repository. The external source commits are recorded in the examples provenance register.
 
-## Chinese translation status
+## Acceptance gate
 
-Complete Chinese counterparts are currently available for architecture.md, schema-contract.md, nas-schema-mapping.md, and the protocol roadmap. Chinese counterparts for formal-verification.md, core-model-design.md, semantic-contracts.md, rust-runtime.md, wire-primitives-design.md, and the generic design review remain pending. Do not treat the bilingual documentation set as complete until these are translated and cross-checked.
+The design is ready for Owner acceptance only after every owner document is reconciled, all blocking/high review findings are resolved or explicitly excluded with justification, the complete NAS mapping is checked against the pinned local snapshot, PFCP reuse/gaps are documented, and an independent overall review accepts the complete document set.
+
+No Rust implementation is authorized before explicit Owner approval.

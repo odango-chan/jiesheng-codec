@@ -1,55 +1,48 @@
 # Documentation Agent Instructions
 
-These rules apply to all content under `docs/**`. They supplement the repository root `AGENTS.md`.
+Applies to every file under `docs/**`. This file supplements the repository root `AGENTS.md`.
 
-## Documentation ownership
+## Ownership and location
 
-- `docs/design/formal-verification/` is the canonical location for the complete generic Codec engineering design.
-- The repository-root `formal-verification/` directory is for proof evidence and working records, including dated audits, theorem inventories, Lean artifacts, and the cross-layer traceability ledger.
-- `README.md` is an entry point. It links to canonical documents; it does not duplicate their detailed contracts.
-- Do not create parallel copies of a design document in another directory. Historical paths may contain a short compatibility notice pointing to the canonical file.
+- All human-facing documentation belongs under `docs/`.
+- The formal Codec design is owned by `docs/design/formal-verification/`.
+- Every technical topic has exactly one canonical owner document. The document register in that directory's README is authoritative.
+- `README.md` files are indexes. They summarize navigation and status; they do not duplicate technical contracts.
+- `references/` is outside `docs/` by design. It contains imported evidence and historical material, not current normative documentation.
+- Do not create parallel copies, compatibility stubs, or moved notices unless an external link migration explicitly requires one. Update internal links instead.
+
+## Mandatory change protocol
+
+Before editing:
+1. Read root `AGENTS.md`, this file, and the specialist `AGENTS.md` when applicable.
+2. Find the topic in the document register.
+3. Name its canonical owner and list dependent documents that may be affected.
+4. If no owner exists or ownership conflicts, stop and resolve the register first. Do not create a new file as a workaround.
+
+After editing:
+1. Update every affected dependent document in the same change.
+2. Synchronize the Chinese counterpart when technical meaning changes. Agent instructions remain English-only.
+3. Check definitions, symbols, units, constructor names, status labels, source baselines, examples, cross-references, and relative links.
+4. Report changed files, owner document, dependents checked, counterpart status, unresolved conflicts, and validations actually run.
+5. Do not claim consistency merely because the checklist was completed; record any unresolved item.
 
 ## Language policy
 
-The language policy depends on the artifact type.
+Human-facing design documents use separate English and Chinese files. English uses the default filename. Chinese uses the sibling `.zh-CN.md` suffix. They must be technically equivalent, not one a summary of the other.
 
-### Agent instruction files
-
-Agent instruction files are operational instructions for agents. They are **English-only**.
-
-- Do not create `.zh-CN.md` translations for `AGENTS.md` files.
-- Keep instructions concise, imperative, and directly actionable.
-- Put global routing in the root `AGENTS.md`. Put documentation-wide rules here. Put specialist workflow in the specialist directory's `AGENTS.md`.
-
-### Human-facing engineering design documents
-
-Formal design documents are maintained as two separate files:
-
-- English is the canonical default filename, with no `.en` suffix.
-- Chinese uses the sibling `.zh-CN.md` suffix.
-- Do not mix languages in one file.
-- The Chinese version must be a complete technical counterpart, not a summary.
-- Keep definitions, equations, assumptions, examples, constraints, and acceptance criteria equivalent.
-- Update both language files in the same change set when semantics change. Record the English source commit in the Chinese file.
-
-Do not apply the design-document bilingual rule to Agent instruction files, generated code, schemas, or machine-readable artifacts.
+Do not create Chinese copies of `AGENTS.md` or other operational instruction files.
 
 ## Writing rules
 
-- Use short, direct sentences. Split compound sentences that express multiple rules.
-- Put background, purpose, scope, assumptions, and term definitions before detailed rules.
-- Define every symbol before using it in a derivation.
-- State preconditions, postconditions, boundaries, failure behavior, and observable effects explicitly.
-- Use examples and counterexamples for non-trivial rules.
-- Distinguish accepted decisions, proposals, unresolved questions, and historical evidence.
-- Avoid generic filler and claims that are not backed by a concrete contract or evidence.
+- State purpose, scope, assumptions, and definitions before rules and conclusions.
+- Use short, direct sentences.
+- Define every symbol before use.
+- Specify preconditions, postconditions, boundaries, cursor/state effects, failure behavior, and resource behavior.
+- Use concrete examples and counterexamples for non-trivial rules.
+- Mark decisions as proposed, reviewed, accepted, or unresolved.
+- Do not repeat a definition owned by another document. Link to it.
+- Preserve detailed derivations and evidence. Simplify duplication, not substance.
 
-## Change procedure
+## Review gate
 
-1. Read the applicable local `AGENTS.md` and the current canonical document.
-2. Identify all documents and language counterparts affected by the change.
-3. Update the canonical English document and its Chinese counterpart together when the change is semantic.
-4. Check links, section references, terminology, equations, and cross-document consistency.
-5. Re-read the final files. Do not claim synchronization until both versions have been checked.
-
-Do not start implementation because one document or one section is complete. Follow the project-wide design gate in the root `AGENTS.md`.
+No design section being locally complete authorizes implementation. Follow the repository-wide phase gate and the specialist design gate.

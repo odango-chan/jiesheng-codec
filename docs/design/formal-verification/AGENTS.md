@@ -53,7 +53,7 @@ Before editing, read:
 11. `reviews/generic-design-review-2026-12-28.md`.
 12. `nas-schema-mapping.md` and `nas-schema-mapping.zh-CN.md`.
 13. `../../protocol-roadmap.md`.
-14. The current proof evidence and traceability files under repository-root `formal-verification/`.
+14. The current proof evidence and traceability files under `references/formal-verification/`.
 
 Also inspect the exact current branch, HEAD, PR, and relevant Issue/CI evidence. Do not rely on old conversation summaries as current repository state.
 
@@ -270,3 +270,46 @@ Before suggesting a Schema change:
 Do not change ca-schemas as a shortcut for an incomplete generic design. Do not change NAS field numbering, option meanings, defaults, or rule payloads to match a preferred Rust implementation. Keep any justified Schema change separate from Jiesheng Codec design work and obtain explicit authorization.
 
 The existing Schema's structural coverage must not be confused with runtime completeness. Preserve its recorded INCOMPLETE rules, SEMANTIC_ONLY external-context conditions, delegated boundaries, and rights-status caveats in the conformance matrix. A successful DescriptorSet Load is not proof of Decode/Encode correctness.
+
+
+## 16. Mandatory document ownership protocol
+
+Before any documentation change:
+1. Read the repository root `AGENTS.md` and `docs/AGENTS.md`.
+2. Read this file and the document register in `README.md`.
+3. Identify the single canonical owner document for the topic.
+4. List all dependent documents and language counterparts that may be affected.
+5. If the topic has no owner, or two documents claim ownership, stop. Update the register and obtain an explicit ownership decision before drafting.
+
+After any documentation change:
+1. Update the canonical owner first.
+2. Update affected dependents and the Chinese counterpart in the same change when meaning changes.
+3. Check for duplicate definitions, conflicting symbols, stale counts, stale source commits, inconsistent status labels, and broken relative links.
+4. Re-read the final versions. Do not claim synchronization unless both language versions were compared.
+5. Report: owner document, changed files, dependents checked, counterpart status, unresolved conflicts, and validations actually run.
+
+Never create a new design document merely to avoid editing an existing owner. Never copy a technical contract into a review, index, mapping, or evidence file. Those files may summarize it briefly and link to the owner.
+
+## 17. Directory boundaries
+
+- Human-facing documentation and all current design contracts belong under `docs/`.
+- Historical audits, imported reference material, theorem inventories, Lean artifacts, and traceability evidence belong under `references/`.
+- Pinned protocol Schema source examples belong under `examples/`.
+- Do not place current normative design contracts under `references/`.
+- Do not require another repository to read, build, or validate the pinned NAS and NEWNAS example inputs.
+
+## 18. Document consistency gate
+
+Before declaring a documentation task complete, check:
+- every technical topic has one owner in the document register;
+- no duplicate or obsolete moved-notice documents remain;
+- status words match the actual maturity of the content;
+- constructor names and typed parameters match the CoreSyntax owner;
+- symbols, units, bit/octet coordinates, and boundary conventions agree;
+- Load, Encode, Decode, rejection, and resource semantics agree;
+- Schema baseline commit, schema version, and registry generation are explicit;
+- local links resolve within this repository;
+- external links are used only for provenance or standards that cannot be copied;
+- English and Chinese counterparts carry equivalent technical content, or the missing counterpart is explicitly marked.
+
+This checklist is a required gate. Passing the checklist does not itself mean the design is accepted or frozen.
