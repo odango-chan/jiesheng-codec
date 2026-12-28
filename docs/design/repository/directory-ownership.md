@@ -1,0 +1,151 @@
+# Directory Ownership and Artifact Governance
+
+**Status:** Proposed repository-governance contract; review required.  
+**Scope:** Directory ownership, artifact classification, Git tracking, provenance, generated outputs, and dependency boundaries.  
+**Semantic authority:** Generic Codec semantics remain owned by docs/design/generic-codec/. This document does not redefine them.
+
+## 1. Governing rules
+
+For every artifact, define its canonical path, owner, classification, Git policy, provenance, and whether production code may depend on it.
+
+- Each technical topic and artifact class has one canonical owner. Indexes link to owners; they do not duplicate contracts.
+- Source inputs, generated outputs, test evidence, historical references, and build products remain distinguishable.
+- Production code may depend only on approved production source and pinned runtime inputs. It must not import POC code, historical evidence, benchmark output, or developer tooling.
+- Generated artifacts are reproducible outputs, not authoritative source. Record their generator, inputs, and tool versions.
+- Vendored Schema snapshots are source inputs with immutable provenance. They are not generated DescriptorSets.
+- Do not create future production directories before the repository-wide design/implementation gate is explicitly opened.
+
+## 2. Directory ownership matrix
+
+| Canonical path | Owner / purpose | Classification | Git policy | Production dependency |
+|---|---|---|---|---|
+| docs/design/generic-codec/ | Generic Codec engineering design and semantic contracts | Normative design source | Track reviewed docs and evidence indexes | No runtime import; implementation conforms to it |
+| docs/design/repository/ | Repository, package, workspace, build, and tooling architecture | Normative repository design | Track English/Chinese docs and indexes | No |
+| docs/verification/formal/ | Formal models, properties, proof obligations, proof strategy | Formal-design source | Track plans and reports; distinguish executed proof artifacts | No |
+| docs/validation/ | Protocol-instance/runtime validation plans, matrices, reports | Validation source/evidence | Track plans and reviewable reports; identify raw-data location | Test/validation only |
+| docs/experiments/poc/ | Human-facing POC reports and reproduction guidance | POC documentation | Track reports/methods with exact baseline | No |
+| docs/ other documentation | Project records and guides without a narrower owner | Documentation source | Track and index under nearest owner | No |
+| references/ | Imported historical evidence, audits, traceability records, external snapshots | Historical/reference evidence | Track only with provenance and retention purpose | No |
+| examples/NAS/, examples/NEWNAS/ | Pinned protocol Schema snapshots and source dependencies | Vendored source/runtime inputs | Track exact source, notices, provenance, refresh record | Only as explicit pinned Schema inputs |
+| examples/ other subdirectories | Small self-contained examples and pinned input fixtures | Example source/input | Track reproducible examples with protocol/version | Tests/demos unless promoted |
+| experiments/poc/ | Isolated Go/Rust feasibility source and POC-only fixtures | Experimental source/input | Track source and small fixtures; ignore generated outputs by default | Prohibited |
+| python/ (future) | Public jiesheng_codec Python package | Production source | Create only after architecture and implementation gates | Yes; public package |
+| rust/crates/jiesheng-core/ (future) | Protocol-neutral Rust execution engine | Production source | Create only after gates | Yes |
+| rust/crates/jiesheng-python/ (future) | Private PyO3 binding | Production source | Create only after gates | Built into Python package; not public Rust API |
+| tests/python/ (future) | Public Python API/package-boundary tests | Test source | Track authored tests | Test-only |
+| tests/vectors/ (future) | Language-neutral golden vectors with independent expected outcomes | Test input/evidence | Track reviewed vectors and provenance | Test-only; not loaded at runtime |
+| Crate-local tests/ (future) | Rust crate integration tests | Test source | Track authored tests | Test-only |
+| benches/ (future) | Production-engine benchmarks | Benchmark source | Track code/methodology; not transient output | Benchmark-only |
+| experiments/poc/rust/, experiments/poc/go/ | Standalone feasibility implementations | Experimental source | Track POC source/manifests | Prohibited |
+| experiments/poc/fixtures/ | POC-only source fixtures such as demo.proto | Experimental input | Track source; ignore generated DescriptorSet | Prohibited |
+| tools/ (future) | Maintainer validation, audit, generation utilities | Developer tooling source | Track source and pinned dependencies | No runtime dependency |
+| scripts/ (future) | Reproducible developer/CI entry points | Developer tooling source | Track scripts and document side effects | No runtime dependency |
+| .github/workflows/ | CI, validation, packaging, release automation | Automation source | Track workflows; pin actions | CI/release only |
+| .cargo/ (future) | Shared Cargo configuration | Build configuration | Track reviewed configuration | Build-time only |
+| Root Cargo.toml, rust-toolchain.toml, rustfmt.toml, deny.toml (future) | Rust workspace/toolchain policy | Build/tool configuration | Track pinned or governed configuration | Build-time only |
+| Root pyproject.toml, uv.lock, noxfile.py (future) | Python package/build metadata and developer task environment | Build/tool configuration | Track metadata and lockfile | Build/test-time only |
+| target/, .venv/, dist/, build/, caches | Compiler, environment, packaging scratch output | Build artifact/cache | Ignore; regenerate | No |
+| results/, benchmark output, temporary profiles | Run-specific measurement output | Transient evidence | Do not commit by default; publish CI artifacts with run/commit/environment metadata | No |
+| Generated DescriptorSets and generated code | Output of pinned source and pinned generator | Generated artifact | Ignore by default; commit only with documented need and approval | Only approved production generated code may compile |
+| Wheel and sdist files | Python distribution outputs | Release/build artifact | Do not commit to source tree; publish versioned artifacts | Installed by consumers |
+| Root README.md, AGENTS.md, .gitignore | Navigation, operational routing, ignore policy | Governance source | Track and align with canonical owner docs | No |
+
+## 3. Source, generated, reference, and evidence rules
+
+### 3.1 Pinned Schema source
+
+- examples/NAS/ and examples/NEWNAS/ contain repository-local source snapshots.
+- Each snapshot records upstream repository, exact commit, source path, Schema/protocol version, registry generation, included dependencies, and relevant notices.
+- Refresh only from an exact source commit. Record old/new hashes and compatibility impact in the same change.
+- Never refresh from a moving branch or silently alter protocol semantics to accommodate the engine.
+- Schema source snapshots are distinct from DescriptorSet binaries generated from them.
+
+### 3.2 Generated DescriptorSets and code
+
+- Generated output must be reproducible from tracked source and a pinned generator/toolchain.
+- Record generation command, include roots, tool version, and input hashes.
+- Generated DescriptorSets are ignored by default. Tracking one requires a documented consumer/reproducibility justification and owner approval.
+- CI regenerates and compares outputs when drift checking is required.
+- Never hand-edit generated files. Fix the source or generator.
+- A POC DescriptorSet belongs only to its POC fixtures and cannot be reused as a production Schema artifact.
+
+### 3.3 Golden vectors and test fixtures
+
+- Each vector records provenance, exact input bytes, expected decoded field identity/presence/value, consumed boundary, expected Encode behavior, and expected errors where relevant.
+- Expected outcomes are independently derived from protocol/contract evidence, not copied from the implementation under test.
+- Reusable language-neutral conformance vectors belong under tests/vectors/. POC-only inputs belong under experiments/poc/fixtures/.
+- Production packages must not load repository test vectors at runtime.
+
+### 3.4 References and historical evidence
+
+- references/ is not a second normative design tree.
+- Imported material retains source, commit/version/date, and a short retention rationale.
+- Historical reports remain historical snapshots. New conclusions belong in the current canonical owner document and link to the evidence.
+- Do not silently rewrite imported evidence or treat it as current approval.
+
+### 3.5 POC boundary
+
+- POC source, fixtures, and run outputs stay under experiments/poc/ or as explicitly identified CI artifacts.
+- Production crates and Python packages must not depend on POC modules, manifests, generated outputs, or fixtures.
+- POC CI is path-scoped to POC inputs/workflows or manual dispatch. Documentation-only changes do not trigger benchmarks.
+- POC results may motivate a production decision, but must be re-evaluated against production requirements and recorded in the relevant design issue.
+
+## 4. Git tracking policy
+
+Track authored source, tests, small stable fixtures, documentation, provenance records, lockfiles, reviewed build configuration, pinned Schema snapshots/notices, and independently reviewed golden vectors.
+
+Ignore by default compiler output, target/, virtual environments, caches, temporary profiles, generated DescriptorSets, wheel/sdist build output, benchmark scratch files, and run-specific results/ directories.
+
+A generated-artifact exception requires: a concrete consumer and reason regeneration is insufficient; generator/tool versions and source inputs; an owner and update policy; CI drift validation where feasible; and review approval.
+
+## 5. Dependency boundary
+
+Allowed ownership direction:
+- Pinned Schema inputs → Load/Descriptor processing → Production Codec.
+- Python public package → Private binding → Rust Core.
+- Tests → Public package/Rust crate APIs.
+- Benchmarks → Production APIs.
+- Developer tools → Source, tests, and pinned inputs.
+- POC → POC-only fixtures and dependencies.
+
+Prohibited:
+- Production code importing from experiments/, references/, docs/, tests/, benches/, tools/, or scripts/.
+- Production runtime depending on developer-local paths, floating external branches, CI artifacts, or generated POC files.
+- Promoting POC source to production dependency without a separately reviewed design and migration decision.
+
+This expresses repository ownership, not a new Codec semantic contract. Runtime loading semantics remain owned by the generic Codec design.
+
+## 6. Creation gates for future directories
+
+These are proposals, not instructions to create empty trees:
+
+- python/ and rust/: require acceptance of generic Codec design and repository/package architecture, followed by explicit Owner implementation authorization.
+- tests/vectors/: may be created after the vector format and independent-oracle ownership are defined; this does not authorize Runtime implementation.
+- benches/: may be created after production API boundaries exist and benchmark methodology is approved. POC benchmarks remain under experiments/poc/.
+- tools/ and scripts/: create only when a reproducible maintainer/CI task needs a tracked entry point.
+- .cargo/ and root build configuration: create with the first authorized Rust workspace change, not as empty scaffolding.
+
+## 7. Current repository inventory
+
+At reviewed baseline dev HEAD 15b28be068dee3da6913c2a201cb842faa65d7ea, the top-level structure is organized around .github/, docs/, examples/, experiments/, and references/, with root governance files AGENTS.md, README.md, and .gitignore. Production python/, rust/, tests/, benches/, tools/, and scripts/ trees are absent and must remain absent until their gates open.
+
+The existing experiments/poc/fixtures/demo.proto is tracked source. Its generated demo.descriptor.pb is ignored. POC run output under results/ is ignored and may be uploaded as a CI artifact.
+
+This is a baseline snapshot. Update it when the repository layout changes. Do not infer that an absent future directory should be created.
+
+## 8. Change protocol
+
+Before adding or moving an artifact:
+1. Identify its classification and canonical owner.
+2. Check whether a canonical owner document already exists.
+3. Record provenance and dependency direction.
+4. Check whether the destination directory creation gate is open.
+5. Update the owner index and dependent docs in the same change.
+
+After the change:
+1. Check local links and references.
+2. Check English/Chinese technical parity.
+3. Check that no prohibited dependency was introduced.
+4. Record exact branch/HEAD, changed paths, commands, results, and NOT RUN items.
+
+This document owns repository artifact placement and tracking policy. It does not own generic Codec semantics, protocol requirements, or formal proof obligations.
