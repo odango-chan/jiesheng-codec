@@ -91,6 +91,11 @@ mod tests {
     }
 
     #[test]
+    fn bit_workload_matches_shared_go_checksum() {
+        assert_eq!(run_bit_workload(200_000).unwrap(), 0x456f_b17a_54ed_4a32);
+    }
+
+    #[test]
     fn descriptor_set_preserves_custom_field_options() {
         let bytes = std::fs::read("fixtures/demo.descriptor.pb")
             .expect("CI generates the shared descriptor fixture with protoc");
