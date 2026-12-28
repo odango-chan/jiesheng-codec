@@ -11,15 +11,17 @@
 
 ## 设计文档
 
-1. [总体架构](architecture.zh-CN.md)
-2. [Schema 合同与规范化执行计划](schema-contract.zh-CN.md)
-3. [独立语义与形式化验证背景](formal-verification.zh-CN.md)
-4. [核心模型设计](core-model-design.zh-CN.md)
-5. [语义合同](semantic-contracts.zh-CN.md)
-6. [Rust Runtime 设计](rust-runtime.zh-CN.md)
-7. [Wire、Primitive 与 Sequence 设计](wire-primitives-design.zh-CN.md)
-8. [通用设计审查](reviews/generic-design-review-2026-12-28.zh-CN.md)
-9. [设计 Agent 指南](Agent.zh-CN.md)
+英文规范文件已集中到本目录，中文版将逐份完整翻译，并使用同名 `.zh-CN.md` 后缀文件。翻译完成前，不创建摘要版或不完整的替代文件。
+
+- [总体架构](architecture.md)
+- [Schema 合同与规范化执行计划](schema-contract.md)
+- [独立语义与形式化验证背景](formal-verification.md)
+- [核心模型设计](core-model-design.md)
+- [语义合同](semantic-contracts.md)
+- [Rust Runtime 设计](rust-runtime.md)
+- [Wire、Primitive 与 Sequence 设计](wire-primitives-design.md)
+- [通用设计审查](reviews/generic-design-review-2026-12-28.md)
+- [设计 Agent 指南](Agent.md)
 
 ## 证据工作区
 
