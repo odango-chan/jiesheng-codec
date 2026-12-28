@@ -126,7 +126,7 @@ Value :=
 | OneOf(OneOfId, BranchId, Value)
 ```
 
-FieldMap 是以 FieldId 为键的有限映射，重复键在构造上不可能出现。每个值必须满足字段声明的类型和值域。
+FieldMap 是以 FieldId 为键的有限映射，重复键在构造上不可能出现。每个值必须满足字段声明的承载类型和可表示性约束。协议值是否可接受取决于方向，由 §3.3 的 PrimitiveSpec 定义；它不是 Value 代数的无条件属性。
 
 字段存在性定义为 `Presence(A) := Absent | Present(A)`。Present(0)、Present(false)、Present(empty bytes) 均与 Absent 不同。不得根据标量默认值推断字段缺失。
 
@@ -356,9 +356,23 @@ PlanNode :=
 
 ### 3.3 Primitive 规格
 
-PrimitiveSpec 包含 FieldId、声明值类型、宽度/长度表达式及单位、有无符号、标量字节序、Octet 内位序、范围/枚举约束、保留位策略和源来源。Primitive 本身不拥有线上地址：起始位置由父节点提供。Sequence 提供当前 Cursor；Placement 提供经过验证的定位 Region。这样可以防止 Primitive 内嵌绝对偏移绕过 Sequence 的 Cursor 顺序。
+PrimitiveSpec 包含 FieldId、声明承载类型、宽度/长度表达式及单位、有无符号、标量字节序、Octet 内位序、方向相关值域约束、保留位策略和源来源。Primitive 本身不拥有线上地址：起始位置由父节点提供。Sequence 提供当前 Cursor；Placement 提供经过验证的定位 Region。这样可以防止 Primitive 内嵌绝对偏移绕过 Sequence 的 Cursor 顺序。
 
-Primitive 字段没有隐式默认宽度、字节序、Presence 或 Padding 规则。Presence 必须由外层 Presence 节点或显式的方向包装器表达。
+必须区分可表示性和协议可接受性：
+
+- `CarrierDomain(T,w)` 是声明类型和线上位宽可以表示的值集合。无符号 w 位字段为 `{n | 0 ≤ n < 2^w}`。
+- `EncodeDomain` 是协议允许发送方写入线缆的值集合。
+- `DecodeDomain` 是接收侧字段合同允许 Codec 返回为解码字段值的承载值集合。
+
+两个域独立定义。不能从一个推导另一个；DecodeDomain 也不是 EncodeDomain 的像。因此字段的 DecodeDomain 可以宽于 EncodeDomain。例如，接收方可能需要保留可表示的 Spare 编码值，而发送方不得发出该值。
+
+值域约束采用类型化结构 `(direction, guard, allowedSet, provenance)`。Direction 为 Encode 或 Decode。Guard 要么无条件，要么是基于声明的消息内事实的类型化谓词；它不是隐式调用方 Context。AllowedSet 必须是 CarrierDomain 的子集。多个适用约束按合取处理。相互矛盾的约束在 Load 阶段拒绝。如果 Guard 依赖尚不可用的事实，计划必须声明有界预读，或声明在提交前完成的延迟检查；否则 Load 拒绝。Unknown 绝不能视为 false。
+
+Encode 在写入该字段任何位之前，先检查结构化值是否属于 EncodeDomain。Decode 先在有界 Region 内读取承载值，再检查 DecodeDomain，然后才能提交解码字段。Decode 值域检查失败时，按合同返回 InvalidStructuredValue/InvalidConditionState，不提交部分字段或父级结果。
+
+协议码点若被定义为 Spare 且要求忽略，不会自动落在 DecodeDomain 之外。如果基础 Codec 能够结构解码并保留该值，则由上层协议语义层执行忽略动作。保留位策略仍然独立：它约束固定 Bit Region，不能与标量值范围混为一谈。合同必须说明 Reserved 值是拒绝、保留，还是交由上层解释。
+
+Primitive 字段没有隐式默认宽度、字节序、Presence、Padding 或值域。若未声明 Encode/Decode 边界，则除 CarrierDomain 外没有额外协议范围限制；但这不取消有限的执行/资源限制。Presence 必须由外层 Presence 节点或显式的方向包装器表达。
 
 ## 4. 独立构造器语义
 
@@ -492,19 +506,38 @@ Protobuf optional 字段不自动等于线上 optional。字段是否存在由�
 
 ### 4.7 Repeat
 
-RepeatSpec 必须且只能声明一种有限终止依据：
-- FixedCount(n)；
-- ContextCount(expr, maximum)；
-- RegionExhaustion(boundary, positiveProgress)；
-- ExplicitTerminator(terminator, maximum, terminatorOwnership)。
+RepeatSpec 将三个独立问题分开：终止条件、语义基数和执行安全限制。它声明：
 
-同时声明 elementMinimumConsumption 和尾部策略。RegionExhaustion 只在精确到达声明边界时成功；若剩余非空数据不足以构成下一个最小元素，应报 TruncatedInput/InvalidRemainder，不能视为正常结束。FixedCount/ContextCount 精确执行 n 个元素并将最终 Cursor 返回父节点，由父节点尾部策略决定 remainder。ExplicitTerminator 必须声明 Repeat 是消费终止符还是把终止符起点返回父节点，不能重复消费。
+1. 且只能声明一种有限终止依据：
+   - FixedCount(n)；
+   - ContextCount(expr)；
+   - RegionExhaustion(boundary, positiveProgress)；
+   - ExplicitTerminator(terminator, terminatorOwnership)。
+2. 方向相关的基数边界：
+   - `EncodeCardinality = [encodeMin, encodeMax]`；
+   - `DecodeCardinality = [decodeMin, decodeMax]`。
+   每个最小值均为 Nat。最大值可以是 Nat，也可以不设上界。边界约束的是 repeated value 的元素数量，不是列表字节宽度，也不是独立的线缆 Count 字段。
+3. 有限的 `iterationLimit` 和资源预算。它们是执行安全限制，不是协议基数声明。
+4. `elementMinimumConsumption` 和尾部策略。
 
-每轮迭代必须推进 Cursor、消耗一个有限计数，或严格减少其他显式良基度量。Marker 循环不能在无进展情况下成功。除非有限计数持续减少，否则拒绝空元素。
+终止依据决定何时停止迭代。基数决定该方向下最终元素数量是否符合协议。iterationLimit/资源预算防止执行工作量过大。三者不能相互替代。
 
-Decode 返回有序值列表和唯一 InstancePath 索引。Encode 要求值数量符合声明的计数/长度规则。分配或迭代前必须检查最大计数和资源预算。
+Encode 在修改输出或按列表大小分配内存前，检查 repeated value list 是否满足 EncodeCardinality 和 iterationLimit。列表不满足 EncodeCardinality 时返回 InvalidCount。超过 operational iterationLimit 或资源预算时返回 ResourceExhausted。
 
-必须证明：对剩余计数/Region 度量归纳可得终止和父边界保持；成功迭代数等于生成/解码的实例数；实例身份无重复。
+Decode 每成功解码一个元素，就增加已观察到的元素数量。如果已知 Count 超过 DecodeCardinality.max，必须在分配或遍历 repeated body 前以 InvalidCount 拒绝。如果事先不知道数量（RegionExhaustion 或 ExplicitTerminator），则在进入下一轮迭代前检查最大值。终止时，在向父节点提交列表前检查 DecodeCardinality.min 和 max。超过 iterationLimit/资源预算属于 ResourceExhausted，不是 InvalidCount。Decode 不得通过截断列表来满足基数边界。
+
+对于 FixedCount(n) 和 ContextCount(expr)，解析出的 Count 决定终止位置，并且必须与实际列表长度一致。它本身不是基数策略。Count 在结构上可读取，但其值仍可能超出 DecodeCardinality。对于 RegionExhaustion，仍必须精确到达声明边界；若剩余非空数据不足以构成下一个最小元素，应报 TruncatedInput/InvalidRemainder，不能视为正常结束。ExplicitTerminator 必须声明 Repeat 是消费终止符，还是把终止符起点返回父节点；不能重复消费。
+
+每轮迭代必须推进 Cursor、消耗一个有限计数，或严格减少其他显式良基度量。Marker 循环不能在无进展情况下成功。除非有限计数持续减少且协议基数/终止合同允许，否则拒绝空元素。
+
+Decode 返回有序值列表和唯一 InstancePath 索引。Encode 保留输入列表顺序。最大基数与执行 iterationLimit/资源预算必须分别检查。
+
+必须证明：
+- Encode 只对满足 EncodeCardinality 的列表成功；
+- Decode 只对满足 DecodeCardinality 和声明终止/边界合同的列表成功；
+- 每次成功执行的实例数量等于生成/解码列表长度；
+- 即使协议最大值不设上界，iterationLimit 和资源预算仍能限制执行；
+- 对剩余计数/Region 度量归纳可得终止和父边界保持，且实例身份无重复。
 
 ### 4.8 Placement
 
@@ -599,6 +632,8 @@ ValueAdmissible(P,S,C,X) ∧ BudgetSufficientEnc(...)
 WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
  → ∃X,K,R,Qused. ExecDec(...) ∧ DecSpec(...)
 ```
+
+每个 repeated 字段的可接受域都必须包含 RepeatSpec 声明的方向相关基数合同。每个 Primitive 字段的可接受域都必须包含 PrimitiveSpec 声明的方向相关值域。这些是独立约束：满足线缆 Count/终止规则不代表满足基数要求；符合承载位宽也不代表符合协议值域。
 
 Profile、Context 和资源范围之外不主张完备性。
 
