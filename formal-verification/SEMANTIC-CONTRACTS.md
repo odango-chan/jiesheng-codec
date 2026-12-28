@@ -849,10 +849,12 @@ The design is not ready to freeze until a reviewer can answer yes to all:
 - [ ] Resource usage distinguishes additive, peak, and input/output dimensions.
 - [ ] Every recursive/repeated path has a well-founded progress measure.
 - [ ] Generic theorem quantifiers cover new messages without per-message Lean proofs.
-- [ ] T0–T8 dependencies and legacy F01–F08 reuse boundaries are exact.
+- [ ] Every construct has concrete worked success, failure, boundary, and composition examples sufficient to guide Rust implementation.
+- [ ] Rust types, APIs, module responsibilities, and executable acceptance tests are specified for the current implementation slice.
+- [ ] T0–T8 dependencies and legacy F01–F08 reuse boundaries are recorded as optional future formalization, not an engineering prerequisite.
 - [ ] Rust refinement method, source binding, and TCB are specified.
 - [ ] Every theorem declaration is included in exact-head axiom audit.
-- [ ] A non-author reviewer accepts definitions and assumptions before Lean implementation begins.
+- [ ] A non-author reviewer accepts the logical consistency and implementation detail before the supported Rust slice is treated as ready.
 
 **Disposition:** detailed mathematical proposal for review. No CoreSyntax freeze, no production Rust implementation, no proof-completion claim.
 
@@ -1118,3 +1120,10 @@ Before coding a vertical slice, close only the semantics that slice uses. For ex
 It does not need Placement, Delegate, PFCP, full Presence semantics, or a Lean proof if those are outside the slice.
 
 After that slice passes, extend the design and implementation constructor by constructor. Do not pretend the entire Codec is supported merely because one vertical slice works.
+
+
+## 21. Relationship to the first Rust implementation slice
+
+The first implementation slice is specified in ../docs/wire-primitives-design.md. The generic semantic document describes the wider language; the slice document is the more concrete engineering contract for Wire, Primitive, and contiguous Sequence. If a broad statement in this document is less precise than the slice contract, use the slice contract for that implementation and update the generic model during the next synchronization review.
+
+The present phase is accepted by logical consistency and implementation readiness, not by Lean coverage. A future Lean model may encode selected stable contracts, but the Rust slice must not wait for that work.
