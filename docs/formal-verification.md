@@ -157,3 +157,17 @@ The review is author-side, not an independent third-party review. The CoreSyntax
 [formal-verification/SEMANTIC-CONTRACTS.md](../formal-verification/SEMANTIC-CONTRACTS.md) now contains the detailed mathematical proposal: bounded wire and typed value domains; coordinate frames; SourceContract and Load soundness/completeness/rejection; candidate CoreSyntax grammar; operational rules for every constructor; independent EncSpec/DecSpec; must-accept/must-reject domains; error precedence and atomicity; resource composition and termination; frame/composition invariants; generic no-per-message theorem; T0–T8 dependencies; and explicit unresolved decisions.
 
 This is a design amendment, not Lean implementation or proof evidence. The definitions remain subject to mathematical review and must not be treated as frozen. The author-side review must check quantifier scope, consistency between constructors, hidden assumptions, and whether each proposed relation is sufficiently independent and non-vacuous.
+
+
+## 16. Purpose of the current phase
+
+The immediate objective is **initial logical validation of the generic Codec design and a reliable basis for detailed Schema work and Rust implementation**. It is not to make Lean support the primary acceptance criterion.
+
+The current documents use mathematical notation where it clarifies types, domains, state transitions, invariants, and failure behavior. A definition is useful only if an engineer can derive concrete implementation behavior and tests from it. The design review should therefore prioritize:
+- internal consistency and absence of contradictory rules;
+- complete success/failure/boundary behavior for the supported slice;
+- composition between constructors and preservation of parent/sibling state;
+- actual DescriptorSet/custom-option mapping;
+- concrete Rust types, APIs, ownership, module responsibilities, and incremental implementation sequence.
+
+Lean definitions, T0–T8 theorem development, and a universal Rust verification method are possible later assurance techniques. They are not prerequisites for starting a bounded Rust vertical slice once that slice's own semantics are closed. Do not block engineering progress on formalizing unrelated constructs.
