@@ -301,6 +301,87 @@ Two important reconciliation points follow:
 The next detailed pass should classify each of the 205 layout rules by: root element message, ordered nested step tree, referenced condition/count/length/delegation rules, selector source, termination, exact parent boundary, and Encode/Decode behavior. The aggregate counts above are only a navigation index.
 
 
+### 4.1.9 Recursive ElementLayout census and reference closure
+
+The full recursive tree was counted, not just the outer step list. The 205 rules contain **905 step occurrences**. The maximum nesting depth is two. The 82 nested steps all occur inside CONDITIONAL_BLOCK steps.
+
+| Step kind | Total | Outer level | Nested in a block | Generic lowering candidate |
+|---|---:|---:|---:|---|
+| FIELD | 447 | 378 | 69 | Primitive, Nested, or a field-backed bounded value; inspect field metadata before choosing |
+| REPEATED_ELEMENT | 80 | 74 | 6 | Repeat + element subplan; count, container-end, or marker termination |
+| END | 205 | 205 | 0 | Terminal assertion against the element's already-established boundary |
+| LENGTH_FIELD | 79 | 74 | 5 | Length primitive + BoundedRegion; derivation and width are separate inputs |
+| ONE_OF_VARIANT | 29 | 27 | 2 | Choice branch selected through Protobuf oneof plus NAS discriminator metadata |
+| CONDITIONAL_BLOCK | 64 | 64 | 0 | Presence wrapping an ordered child Sequence |
+| DISCRIMINATOR_OCTET | 1 | 1 | 0 | Choice selector read/write at the declared wire position |
+| FIXED_OCTETS | 0 | 0 | 0 | Declared but not used as an ElementLayout step in Registry v8 |
+| DELEGATED_PAYLOAD | 0 | 0 | 0 | Declared but delegated boundaries are currently carried by field/rule metadata |
+
+The 82 nested steps comprise 69 FIELD, 6 REPEATED_ELEMENT, 5 LENGTH_FIELD and 2 ONE_OF_VARIANT steps. They are not a third or separate grammar. They are child operations inside a conditional block. Therefore lowering a CONDITIONAL_BLOCK to a bare boolean guard is insufficient: it must lower to Presence(condition, Sequence(children)) and preserve the child sequence's cursor and region contract.
+
+#### Layout graph and source references
+
+| Check | Result |
+|---|---:|
+| Unique ElementLayout rules | 205 |
+| Unique `element_message` values | 205 |
+| Direct source references from the seven NAS message/IE files | 245 occurrences / 191 unique rules |
+| Nested `element_layout_rule_id` references inside the registry | 145 occurrences / 105 unique rules |
+| Rules covered by the union of direct and nested references | 205 / 205 |
+| Rules referenced only by a parent layout | 14 |
+| Rules referenced directly by a message/field, but not as a nested child | 100 |
+| Unreferenced layout rules | 0 |
+| Unresolved nested layout references | 0 |
+| Cycles in the ElementLayout reference graph | 0 |
+
+The 14 nested-only rules are legitimate child layouts. They must not be mistaken for orphan definitions. The 100 direct-only rules are entry layouts that are not referenced as children by another ElementLayout. The remaining 91 rules participate in both roles. All 205 have a traceable entry point or parent edge.
+
+This establishes reference closure for the current local registry. It does not establish normative correctness or Runtime support.
+
+### 4.1.10 Concrete lowering obligations and two unresolved source contracts
+
+The step census exposes several composition requirements that a generic lowering pass must preserve.
+
+1. **FIELD is not synonymous with Primitive.** Of 447 FIELD steps, 48 carry an `element_layout_rule_id`, and 24 carry `length_from_field`. The lowering decision must inspect the field's value type, nested layout, length source, and region. A blanket FIELD → Primitive translation loses nested framing and sibling-derived lengths.
+
+2. **Repeat is structurally complete in the source.** All 80 REPEATED_ELEMENT steps have an element-layout reference and an explicit termination. The 26 ELEMENT_COUNT steps all have a count-rule reference. The other 53 use CONTAINER_END. The single NEXT_MARKER step is `R-EPCO-CONTAINER-LAYOUT`; it has a two-octet marker and eight declared marker values. The marker is not consumed by that repeated list. Load must resolve the marker set and prove a positive progress/boundary rule for the repeated child.
+
+3. **Conditional layout blocks are structurally executable.** All 64 CONDITIONAL_BLOCK steps have a condition-rule reference, and all 64 references resolve to EXECUTABLE rules. None refers to SEMANTIC_ONLY. This is distinct from the 258 SEMANTIC_ONLY field-applicability conditions in the registry. The base structural Codec must not expand its evaluation scope to those external procedure conditions.
+
+4. **Choice selection is distributed across source metadata.** The 29 ONE_OF_VARIANT steps name the selected oneof field. The member discriminator value, discriminator kind, and discriminator source are carried by the member's field metadata. Two steps set `shares_discriminator_octet`. Lowering must join the oneof declaration, branch metadata, and selector source; the step alone is not a complete Choice specification.
+
+5. **Length width is not always a property of the step.** All 79 LENGTH_FIELD steps reference a length-derivation rule. 53 also state an explicit step width (38 one-octet and 15 two-octet). The remaining 26 obtain width from the length field metadata and/or a linked LENGTH_WIDTH rule: 24 have a field `bit_width` declaration, while two use a discriminator/direction-dependent width rule. This split is not itself a defect, but the precedence among these sources must be explicit in lowering.
+
+#### Unresolved width precedence: AdditionalParameter.length
+
+The local source contains a concrete unresolved declaration:
+
+- Layout: `R-EPCO-ADDITIONAL-PARAMETER-LAYOUT`
+- Field: `AdditionalParameter.length`
+- Field metadata: `bit_width: 8` and `length_width_rule_id: R-EPCO-CONTAINER-LENGTH-WIDTH`
+- Width rule: selects one or two octets according to `container_identifier` and message direction; for MS-to-network, container identifiers 0041H, 0051H and 0056H select two octets.
+
+The options contract describes `bit_width` as the field's wire width and separately says the referenced length-width rule governs the field. It does not state an explicit precedence rule between these two declarations. The layout step itself does not provide a width. Therefore this must remain **UNRESOLVED** until the source contract states whether the width rule overrides the field's `bit_width`, whether the latter is erroneous, or whether the two fields have different intended meanings. Do not silently choose eight bits or silently override it.
+
+#### Required dynamic-width composition: ServiceLevelAaParameter.length
+
+`R-SERVICE-LEVEL-AA-PARAMETER-LAYOUT` is a second concrete composition case. The embedded parameter type selects a length width of NONE, one octet, or two octets. For type 0AH, there is no length field and the selected value shares the parameter-type octet; other listed types carry a one- or two-octet length. The source marks the oneof value with `shares_discriminator_octet: true`.
+
+The generic plan must represent this as one selector-dependent composition. It must not unconditionally emit/read a length prefix. The NONE case must also preserve exact bit ownership and cursor consumption of the shared octet.
+
+#### END does not create a boundary
+
+Every layout has one END step, but END carries no width or boundary source. Its source comment says it marks the end of the element. The normalized plan must treat END as a terminal assertion against a boundary established by the enclosing message, length, count, fixed-width field, marker, or parent region. END must not itself consume the parent's remaining bytes or invent an element length. If the enclosing source does not establish a unique end, Load must reject the affected plan as incomplete/ambiguous.
+
+#### Current disposition
+
+- The 905-step tree and all 205 layout references are structurally closed in the pinned source.
+- Most step families have direct candidates in the existing C1–C11 grammar, but this is not proof that every composition is already fully specified.
+- The width precedence for `AdditionalParameter.length` and the exact END-to-parent-boundary lowering remain open design/source-contract decisions.
+- The ServiceLevel AA NONE/one/two-octet case is a mandatory composition witness for Choice, LengthWidth, BoundedRegion and shared-octet ownership.
+- No new constructor is justified by this census alone. Resolve the source contract and composition rules first.
+
+
 ## 5. NAS-to-CoreSyntax mapping deliverable
 
 Create a machine-readable mapping matrix and a human-readable design report.
