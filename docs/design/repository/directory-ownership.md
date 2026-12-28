@@ -135,14 +135,14 @@ The migration is a separate, reviewable change after this ownership policy is ac
 
 Before migration, inventory all inbound links and external consumers. Use Git moves/renames where possible. Update all links and owner indexes in the same change. Verify file counts, content hashes (or exact Git rename/content identity), link resolution, and source provenance. Keep the migration PR separate from this design-policy PR.
 
-### 3.5 POC boundary
+### 3.6 POC boundary
 
 - POC source, fixtures, and run outputs stay under experiments/poc/ or as explicitly identified CI artifacts.
 - Production crates and Python packages must not depend on POC modules, manifests, generated outputs, or fixtures.
 - POC CI is path-scoped to POC inputs/workflows or manual dispatch. Documentation-only changes do not trigger benchmarks.
 - POC results may motivate a production decision, but must be re-evaluated against production requirements and recorded in the relevant design issue.
 
-### 3.6 CI reproducibility tiers
+### 3.7 CI reproducibility tiers
 
 Classify each workflow by the strength of evidence it is allowed to produce. Recording a version after installation is not pinning it.
 
