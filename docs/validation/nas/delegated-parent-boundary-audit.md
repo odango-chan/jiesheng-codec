@@ -464,3 +464,146 @@ For every item, record the Schema field definition, message occurrence path, bou
 - SOR secured packet is the second confirmed parent-bounded remainder example, with the outer TLV-E end as its hard boundary.
 - SOR shape description cannot be bounded using a NAS-level bit_width or length field alone. It requires parsing the TS 23.032 grammar selected by type_of_shape. Normative per-shape review was not completed in this pass; status remains OPEN.
 - Codec Runtime validation has not been executed.
+
+
+## 2.11 Fifth-batch results (items 37–47)
+
+| Rule / field | Structure | Boundary source | Preliminary conclusion |
+|---|---|---|---|
+| `R-5GMM-RELAYKEY-REQUEST-CP-PRUK-ID-DELEGATED` | `RelayKeyRequestParameters.cp_pruk_id` | Outer Relay Key Request LV-E value end; UIT selects CP-PRUK branch, which consumes the remaining value octets | Parent-bounded remainder; CP-PRUK semantics are defined by TS 33.503 |
+| `R-5GMM-RELAYKEY-RESPONSE-CP-PRUK-ID-DELEGATED` | `RelayKeyResponseParameters.cp_pruk_id` | Outer Relay Key Response LV-E value end; remainder after fixed 32-octet Key + 16-octet Nonce | Parent-bounded remainder; cannot cross IE value end |
+| `R-5GMM-N3IWF-FQDN-DELEGATED` | `N3iwfIdentifier.fqdn` | Outer N3IWF Identifier IE value end; identifier type=FQDN selects the branch | Type-selected trailing field; TS 23.003 defines FQDN semantics, outer IE length supplies the hard boundary |
+| `R-5GMM-TNAN-SSID-DELEGATED` | `TnanInformation.ssid` | Same structure's one-octet `ssid_length`, range 0..32 | Locally length-delimited; IEEE 802.11 defines SSID semantics |
+| `R-DELEGATED-UNKNOWN-TYPE-6-IE` | `UnknownType6Ie.contents` | Two-octet `length` of the Type 6 entry | Locally length-delimited; unknown IE value is ignored per protocol, but its boundary must still be consumed exactly |
+| `R-DELEGATED-AUN3-DEVICE-SECURITY-KEY-CONTENT` | `Aun3DeviceSecurityKey.key_content` | Same IE's one-octet `length_of_key_content` | Locally length-delimited; TS 33.501 defines key-content semantics |
+| `R-DELEGATED-SLICE-DEREGISTRATION-INACTIVITY-TIMER` | `OnDemandNssaiInformation.slice_deregistration_inactivity_timer` | Parent entry length; present when exactly 3 octets remain, with fixed 3-octet width | Parent-local boundary plus fixed width; external specification owns only the value domain |
+| `R-DELEGATED-ACCESS_TECHNOLOGY_UTILIZATION_CONTROL` | `AccessTechnologyUtilizationControl.value` | Current IE value end; value length 0..3 octets | Outer-IE-bounded delegated value; TS 24.301 defines inner semantics |
+| `R-DELEGATED-IPHC-CONTAINER` | `IpHeaderCompressionConfiguration.additional_context_parameters_container` | IPHC Configuration IE value end; field is the final optional field | Parent-IE-bounded remainder; ROHC profile defines inner structure |
+| `R-DELEGATED-PORT-MGMT-CONTAINER` | `PortManagementInformationContainer.port_management_information_container` | Outer length field of the Type 6 IE | Outer-length-delimited; content is a TS 24.539 message and should not be interpreted by the NAS Codec |
+| `R-DELEGATED-PCO-UNIT-CONTENTS` | `ProtocolConfigurationOption.contents` | Same protocol option's one-octet `length` | Locally length-delimited; protocol identifier selects PPP or other inner protocol semantics |
+
+### 2.11.1 Relay Key Request CP-PRUK ID
+
+- The `RelayKeyRequestParameters` value part contains Relay Service Code, Nonce_1, UIT, and UE ID.
+- UIT is in the fixed header and selects SUCI or CP-PRUK ID.
+- CP-PRUK ID starts after the UIT octet and occupies the remaining octets of the current Relay Key Request value.
+- The outer Relay Key Request occurrence uses LV-E. Its two-octet length therefore establishes the parent value end.
+- Decode must establish the LV-E value end before selecting the branch by UIT. The CP-PRUK delegate may receive only the remaining slice within this IE.
+- Encode must generate CP-PRUK ID first, then calculate the complete LV-E value length.
+
+**Boundary conclusion:** Parent-bounded remainder. TS 33.503 defines CP-PRUK ID semantics, while the NAS LV-E determines its maximum consumable byte range. The current TS 24.501 reference does not identify a specific TS 33.503 subclause or version; reference completeness remains to be checked separately.
+
+### 2.11.2 Relay Key Response CP-PRUK ID
+
+- The Relay Key Response value part contains a 32-octet Key KNR_ProSe, a 16-octet Nonce_2, and CP-PRUK ID.
+- The Schema places CP-PRUK ID at value octets 49 through the end.
+- The outer Relay Key Response uses LV-E, with value length 49..65535.
+- Decode must establish the outer value end, consume the 32 + 16 octets of fixed header, then pass only the remaining bounded slice to the CP-PRUK delegate.
+- Encode must validate the fixed header length and generate the outer LV-E length from the actual CP-PRUK ID length.
+- The Schema records a textual conflict between TS 24.501 table 9.11.3.90.1 and figure 9.11.3.90.1 over the starting octet of the Key. This audit does not re-adjudicate that conflict; it records its impact on the fixed-header boundary.
+
+**Boundary conclusion:** Parent-bounded remainder. CP-PRUK ID is not the NAS message remainder; it owns only the remaining value octets of the current Relay Key Response IE.
+
+### 2.11.3 N3IWF FQDN
+
+- `N3iwfIdentifier` reads a one-octet identifier type, then selects IPv4, IPv6, IPv4v6, or FQDN.
+- FQDN is the trailing branch of this structure. The Schema assigns its content semantics to TS 23.003 clauses 28.3.2.2.2, .3, .8, and .9.
+- The entire N3IWF Identifier value is bounded by the outer NAS IE length. The FQDN branch may consume only the remaining octets after the type octet within that value.
+- Decode must process FQDN semantics within the outer IE value slice and must not read the next NAS IE.
+- Encode must generate the FQDN value first, then calculate the complete N3IWF Identifier length.
+
+**Boundary conclusion:** Type-selected trailing field with an explicit outer IE end. The external specification defines content semantics; the NAS IE length defines the consumption limit.
+
+### 2.11.4 TNAN SSID
+
+- The TNAN Information flags octet determines whether TNGF ID and SSID are present.
+- When the SSID indicator is 1, a one-octet `ssid_length` precedes the SSID octet string.
+- The Schema constrains the length to 0..32.
+- Decode must require the SSID byte count to equal `ssid_length`, while also respecting the outer TNAN IE end.
+- Encode must derive the length field from the actual SSID byte count.
+- IEEE 802.11 defines SSID semantics, but the NAS-local length already determines the byte boundary.
+
+**Boundary conclusion:** Locally length-delimited, not a parent-remainder field. Delegating value semantics to IEEE 802.11 does not delegate length control.
+
+### 2.11.5 Unknown Type 6 IE
+
+- Each Type 6 IE Container entry contains an embedded IEI, a two-octet `length`, and the embedded IE value.
+- An unknown embedded IEI selects the `UnknownType6Ie` branch.
+- TS 24.501 clause 7.6.4.1 requires the receiver to ignore an unknown Type 6 IE. The Schema preserves its bounded octets.
+- Decode must consume exactly the value specified by the entry length. Ignoring semantics does not mean ignoring length, nor may decoding skip into the next entry.
+- If an unknown value is preserved for encoding, the entry length must be generated from its actual size.
+
+**Boundary conclusion:** Locally delimited by a two-octet length. Unknown-type handling and byte-boundary handling are separate concerns.
+
+### 2.11.6 AUN3 Device Security Key Content
+
+- The AUN3 Device Security Key value part contains flags, a one-octet `length_of_key_content`, and key content.
+- The Schema constrains key content to 32..253 octets and explicitly states that the length field counts the following key-content octets.
+- Decode must consume exactly that length and also respect the outer IE maximum value length.
+- Encode must generate the one-octet length from the actual key-content size.
+- TS 33.501 defines Master Session Key / KWAGF Key semantics. The NAS length field determines the consumption range.
+
+**Boundary conclusion:** Locally length-delimited. The external key specification does not own subsequent NAS fields or IEs.
+
+### 2.11.7 Slice Deregistration Inactivity Timer
+
+- An On-demand NSSAI Information entry uses a one-octet `length_of_information` to bound its contents.
+- The entry contains an embedded S-NSSAI and may then contain a 3-octet timer.
+- The Schema explicitly states that the timer is present only when the entry length minus the actual embedded S-NSSAI length leaves exactly 3 octets.
+- The timer itself has a fixed width of 3 octets. TS 24.301 clause 9.9.3.68 defines its value-domain semantics.
+- Decode must establish the entry end first, decode S-NSSAI, and calculate the remainder: 0 means no timer, 3 means timer present, any other value fails.
+- Encode must apply the same presence rule and backfill the entry length.
+
+**Boundary conclusion:** Parent-local length determines presence and maximum extent; the field itself is fixed at 3 octets. The external specification does not determine timer presence.
+
+### 2.11.8 Access Technology Utilization Control
+
+- The IE type declares a value length of 0..3 octets.
+- The Schema explicitly says that TS 24.501 models only NAS framing and delegates the inner structure to TS 24.301 clause 9.9.3.3A.
+- Decode must first slice a bounded 0..3-octet value using the outer NAS IE length, then pass that slice to the matching TS 24.301 semantic parser.
+- The current reference is a non-specific Release 19 citation; the exact TS 24.301 version has not been established.
+- Until the version and inner structure are verified, the delegate's full semantics cannot be claimed as validated. The NAS byte-consumption boundary is nevertheless explicit.
+
+**Boundary conclusion:** Outer-IE-bounded delegated value. The missing version affects semantic validation, not the outer NAS length boundary.
+
+### 2.11.9 IP Header Compression Additional Context Parameters Container
+
+- The IPHC Configuration value may contain a profile-specific container after the additional context parameters type.
+- The Schema explicitly makes this container the final field of the IE value. Its internal structure is defined by the ROHC profile.
+- Decode must use the IPHC Configuration IE value end as a hard boundary and pass only the remaining slice to the parser selected by the profile type.
+- Encode must generate the container using the profile parser, then calculate the complete IE value length.
+- The ROHC profile parser must not read the next NAS IE or consume the entire PDU remainder.
+
+**Boundary conclusion:** Parent-IE-bounded remainder. Profile-specific semantics remain separate from NAS IE framing.
+
+### 2.11.10 Port Management Information Container
+
+- The IE value is a Port Management Service message defined by TS 24.539 clause 8.
+- The Schema explicitly states that this content is not a 5GSM IE structure; the NAS Schema stores it as typed octets only.
+- The outer Port Management Information Container uses the Type 6 IE length to determine the value end.
+- Decode must consume exactly that length. If inner interpretation is required, it belongs to an independent TS 24.539 Codec.
+- Encode must generate the payload using the independent protocol encoder, then let NAS framing write the length.
+
+**Boundary conclusion:** A complete nested-protocol container delimited by the outer length. The NAS Codec should not inline TS 24.539 structures as NAS field rules.
+
+### 2.11.11 PCO Protocol Unit Contents
+
+- Each Protocol Configuration Option contains a two-octet protocol identifier, a one-octet `length`, and protocol-specific contents.
+- The exact length of `contents` is determined by the `length` field in the same option.
+- The protocol identifier selects inner semantics such as PPP LCP, PAP, CHAP, or IPCP.
+- Decode must first slice contents by the exact length, then dispatch by protocol identifier. Unknown protocol identifiers must also retain their bounded raw contents.
+- Encode must generate protocol contents first, then write the one-octet length from the actual size; the length must fit its representable range.
+- The outer PCO list is additionally bounded by the complete PCO IE value end.
+
+**Boundary conclusion:** Locally delimited by a one-octet length. The protocol identifier selects content semantics, not byte-consumption extent.
+
+## 2.12 Fifth-batch summary
+
+- Fifth batch: 11/78 completed at the Schema source-contract level; cumulative 47/78.
+- Four items are parent-bounded remainders / trailing fields: Relay Key Request CP-PRUK ID, Relay Key Response CP-PRUK ID, N3IWF FQDN, and IPHC additional context container.
+- Four items are delimited by local explicit lengths: TNAN SSID, Unknown Type 6 IE, AUN3 key content, and PCO protocol contents.
+- One item has presence determined by a parent entry length and a fixed 3-octet width: Slice Deregistration Inactivity Timer.
+- One item is bounded by the outer IE length and delegates inner semantics to TS 24.539: Port Management Information Container.
+- One item is bounded by the outer IE length and delegates inner semantics to TS 24.301: Access Technology Utilization Control.
+- This batch again shows that an external protocol owns value semantics, not automatically the outer NAS byte boundary. The NAS outer length or local length field remains the consumption limit.
+- Codec Runtime validation has not been executed. Version/clause completeness for TS 33.503, TS 23.003, IEEE 802.11, TS 24.301, TS 24.539, and ROHC profiles still requires risk-based review.
