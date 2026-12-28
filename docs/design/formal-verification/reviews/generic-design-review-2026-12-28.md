@@ -2,7 +2,7 @@
 
 **Status:** CHANGES REQUIRED — not frozen  
 **Review target:** architecture, Schema contract, CoreSyntax/semantic contracts, Rust runtime plan, and first Wire/Primitive/Sequence slice  
-**Acceptance objective:** initial logical consistency and sufficient detail to guide Schema refinement and Rust implementation. Lean completion is not a gate.
+**Acceptance objective:** assess whether the complete protocol-neutral design is internally consistent, maps to the existing NAS Schema with minimal changes, and is sufficiently precise to guide later Rust implementation. This review does not authorize implementation. Lean completion is not a gate.
 
 ## 1. Executive conclusion
 
@@ -17,7 +17,7 @@ The direction is sound enough to continue:
 
 However, the generic design is **not yet closed**. The current documents name the right concepts, but several constructor interactions and source-to-plan details are not precise enough for an independent Rust engineer to implement without guessing. The first Wire/Primitive slice is much more concrete, but even that slice is not yet fully reconciled with the generic Primitive/Sequence definitions, and its expanded POC tests have not been verified by exact-head CI.
 
-This review is an engineering review, not a Lean-readiness review. It does not require theorem-prover encodings, a universal Rust verifier, or a TCB decision before a bounded Rust slice can proceed.
+This review is an engineering design review, not a Lean-readiness review. It does not require theorem-prover encodings, a universal Rust verifier, or a TCB decision. However, the complete generic design must be accepted as a whole before any Rust implementation begins.
 
 ## 2. What is sufficiently established
 
@@ -319,3 +319,18 @@ Added Section 18 to wire-primitives-design.md with:
 - SEQ-001..SEQ-010 acceptance cases.
 
 The generic CoreSyntax grammar and semantic rule are synchronized: Sequence now carries an explicit SequenceTailPolicy. This is still a design contract; no Sequence executor has been implemented.
+
+
+## 10. Existing NAS Schema baseline and change minimization
+
+The review baseline must now explicitly include the existing full NAS Schema in ca-schemas, commit 73b5a7cba27c92217933cec87d414cf408812888 (Schema 2.4.0, registry v8, 833 rules, 58 messages, 177 structurally complete IE definitions, DescriptorSet SHA-256 858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca).
+
+The design task is not to redesign or recreate NAS Schema. It is to map the existing descriptor and every wire-affecting option/rule to generic CoreSyntax. First test whether the current source can be represented directly or through deterministic, lossless Load normalization. Only then classify a genuine generic construct gap, a delegated/unsupported rule, or a verified Schema defect.
+
+The current Schema's structural verification result (PASS=10017, FAIL=0, SKIP=73, PARTIAL=0) must not be reported as NAS Codec runtime correctness. The package records three INCOMPLETE rules, 258 external-context conditions as SEMANTIC_ONLY, no full NAS Decode/Encode runtime, and rights_status=review-required. These limitations must remain explicit in the mapping and conformance evidence.
+
+Schema changes are out of scope by default. Any proposed change must identify a normative protocol requirement and the exact affected metadata. It must explain why existing constructs and lossless normalization cannot represent that requirement. Prefer the smallest additive, backward-compatible change. Keep any justified change in ca-schemas under a separate review and explicit authorization.
+
+## 11. Updated overall design gate
+
+The earlier review text about a bounded Rust slice proceeding after its local contract is closed is superseded. The current project gate is whole-design acceptance. No Rust implementation starts until the full constructor inventory, composition rules, Schema mapping, independent semantics, Rust-facing contracts, NAS/PFCP analysis, bilingual documentation, and independent overall review are complete and accepted by the Owner.
