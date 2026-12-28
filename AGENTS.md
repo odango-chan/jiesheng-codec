@@ -37,7 +37,7 @@ Read the narrowest applicable instructions before acting:
 | Any repository task | This file |
 | Any documentation task under `docs/**` | `docs/AGENTS.md` |
 | Formal-verification design, mathematical semantics, constructor contracts, or design review | `docs/design/formal-verification/AGENTS.md` |
-| Historical proof evidence, theorem inventory, or traceability ledger | `formal-verification/AGENT.md` |
+| Historical proof evidence, theorem inventory, or traceability ledger | `docs/design/formal-verification/AGENTS.md` plus the relevant evidence file |
 
 When instructions overlap, follow all applicable rules. The more specific file adds constraints; it does not silently override repository-wide invariants. The user's latest explicit instruction takes precedence.
 
