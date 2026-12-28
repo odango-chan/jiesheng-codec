@@ -194,3 +194,10 @@ func TestDynamicProtobufRoundTrip(t *testing.T) {
         t.Fatalf("round trip changed bytes: got %x want %x", encoded, sampleWire)
     }
 }
+
+func TestBitWorkloadChecksumMatchesRust(t *testing.T) {
+    const want uint64 = 0x456fb17a54ed4a32
+    if got := runBitWorkload(200000); got != want {
+        t.Fatalf("workload checksum got %016x want %016x", got, want)
+    }
+}
