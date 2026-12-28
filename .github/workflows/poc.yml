@@ -77,6 +77,7 @@ jobs:
           cargo run --release --bin jiesheng-nas-load -- --descriptor fixtures/nas_schema.descriptor.pb --samples 7 --warm-iterations 50000000 | tee results/rust-nas-bench.txt
           cargo run --release --bin jiesheng-header-poc -- --descriptor fixtures/nas_schema.descriptor.pb --iterations 1000000 --samples 7 | tee results/rust-header-bench.txt
           cargo run --release --bin jiesheng-nas-dispatch-poc -- --descriptor fixtures/nas_schema.descriptor.pb --iterations 1000000 --samples 7 | tee results/rust-nas-dispatch-bench.txt
+          cargo run --release --bin jiesheng-nas-alloc-poc -- --descriptor fixtures/nas_schema.descriptor.pb --iterations 1000000 | tee results/rust-nas-allocation.txt
 
       - name: Record runner
         run: |
