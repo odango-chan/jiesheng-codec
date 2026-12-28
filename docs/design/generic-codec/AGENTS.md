@@ -46,15 +46,15 @@ Before editing, read:
 4. `architecture.md`.
 5. `type-system-and-encoding-rules.md` and its Chinese counterpart.
 6. `derivation-and-instantiation.md`.
-6. `schema-contract.md`.
-7. `grammar-coverage.md`.
-8. `semantic-contracts.md`.
-9. `rust-runtime.md`.
-10. `wire-primitives-design.md`.
-11. `reviews/generic-design-review-2026-12-28.md`.
-12. `../../validation/nas/nas-schema-mapping.md` and its Chinese counterpart.
-13. `../../verification/formal/README.md` for proof-boundary alignment.
-14. `../../protocol-roadmap.md`.
+7. `schema-contract.md`.
+8. `grammar-coverage.md`.
+9. `semantic-contracts.md`.
+10. `rust-runtime.md`.
+11. `wire-primitives-design.md`.
+12. `reviews/generic-design-review-2026-12-28.md`.
+13. `../../validation/nas/nas-schema-mapping.md` and its Chinese counterpart.
+14. `../../verification/formal/README.md` for proof-boundary alignment.
+15. `../../protocol-roadmap.md`.
 15. The pinned local Schema and provenance under `examples/`.
 
 Also inspect the exact current branch, HEAD, PR, and relevant Issue/CI evidence. Do not rely on old conversation summaries as current repository state.
