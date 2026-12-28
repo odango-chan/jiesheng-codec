@@ -116,7 +116,7 @@ For Polygon, the low nibble of the first octet carries the number of points (3â€
 
 The containing `SorSnpnInfo` length bounds the whole info record, but the parser still needs this per-shape length to locate the next description and subsequent optional fields. The length is now statically derivable from the current message's first octet; it is not caller Context and does not require a session-state input.
 
-**Disposition:** the technical resolution is identified: replace the unresolved delegate with a version-pinned typed length mapping based on TS 23.032 V19.0.0. Until the mapping is added to the authoritative `ca-schemas` Registry and tested, the vendored source rule remains `INCOMPLETE` and the selected GAD path must fail closed. Other SOR branches, including the acknowledgement form, remain unaffected.
+**Disposition:** the technical resolution is identified: replace the unresolved delegate with a version-pinned typed length mapping based on TS 23.032 V19.0.0. Upstream tracking: [ca-schemas Issue #58](https://github.com/odango-chan/ca-schemas/issues/58). Until the mapping is added to the authoritative Registry and tested, the vendored source rule remains `INCOMPLETE` and the selected GAD path must fail closed. Other SOR branches, including the acknowledgement form, remain unaffected.
 
 ## 4. Message coverage conclusion
 
