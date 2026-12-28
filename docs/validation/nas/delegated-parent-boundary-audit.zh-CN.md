@@ -214,3 +214,130 @@
 - IMEISV Request 是共享 octet 的 4-bit Type 1 TV，不能按普通 bytes/8-bit 值处理。
 - 本批未发现需要将父消息 remainder 无界交给 Delegate 的情况。
 - 以上仍是 Schema 源合同审查，不代表 Codec Runtime 已正确实现这些消费合同。
+
+
+## 2.7 第三批核验结果（第 15–25 项）
+
+| Rule / 字段 | 出现位置 | 边界来源 | 初步结论 |
+|---|---|---|---|
+| `R-DELEGATED-MOBILE_STATION_CLASSMARK2` | `RegistrationRequest.mobile_station_classmark_2`，TLV，IEI 65 | 一字节长度前缀；固定 3 octets | TLV 长度定界且必须为 3 |
+| `R-DELEGATED-NAS-MESSAGE-CONTAINER` | Registration Request、Deregistration Request、Service Request、Security Mode Complete、Control Plane Service Request | TLV-E，IEI 113，两字节长度 | 每个出现项都由外层 TLV-E 长度界定 |
+| `R-DELEGATED-NETWORK_NAME` | `ConfigurationUpdateCommand.full_name_for_network` / `short_name_for_network`，TLV，IEI 67 / 69 | 一字节长度前缀；值长 1..255 | 两个出现项均显式定界 |
+| `R-DELEGATED-NON3GPP_NW_PROVIDED_POLICIES` | `RegistrationAccept.non_3gpp_nw_policies`，Type 1 TV | IEI 4 bits 与值 4 bits 共用一个 octet | 4-bit 半字节边界，不是独占字节值 |
+| `R-5GMM-ODACD-OS-APP-ID-VALUE` | `OperatorDefinedOsAppId.os_app_id_value` | 同一结构中的 `os_app_id_length`，一字节长度 | 局部长度字段定界；重复项数量由上层 count 字段控制 |
+| `R-5GMM-PAYLOAD-CONTAINER-DELEGATED-CONTENT` | `PayloadContainer.payload_content`；Registration Request / UL NAS Transport / DL NAS Transport / Control Plane Service Request | 外层 Payload Container 的 TLV-E 或 LV-E 长度 | 整个容器值区域有界；容器类型决定内部语义 |
+| `R-5GMM-PAYLOAD-CONTAINER-ENTRY-CONTENTS` | `PayloadContainerEntry.payload_container_entry_contents` | `length_of_entry` 两字节字段；扣除已消费的头部和 optional IE 后的 entry remainder | 真正的父级有界 remainder；不得越过当前 entry end |
+| `R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-VALUE` | `PayloadContainerOptionalIe.ie_value` | 同一结构中的 `length_of_optional_ie`，一字节长度 | 局部长度字段定界 |
+| `R-DELEGATED-PLMN_LIST` | `RegistrationAccept.equivalent_plmns`，TLV，IEI 74 | 一字节长度前缀；值长 3..45 | TLV 长度定界 |
+| `R-DELEGATED-RELEASE_ASSISTANCE_INDICATION` | UL NAS Transport / Control Plane Service Request，Type 1 TV | IEI 4 bits 与值 4 bits 共用一个 octet | 4-bit 半字节边界 |
+| `R-DELEGATED-S1_UE_NETWORK_CAPABILITY` | `RegistrationRequest.s1_ue_network_capability`，TLV，IEI 23 | 一字节长度前缀；值长 2..13 | TLV 长度定界 |
+
+### 2.7.1 Mobile Station Classmark 2
+
+- IE 类型固定为 3 octets。
+- Registration Request 出现项使用 TLV、IEI 65、一字节长度指示器。
+- Decode 要求 L=3 并消费恰好 3 octets；Encode 写入长度 3 和三个值 octets。
+
+**边界结论：** TLV 长度明确界定值区域，固定宽度合同要求 L=3。
+
+### 2.7.2 NAS Message Container
+
+- IE 类型值长范围为 1..65535 octets，承载 5GS NAS 消息或相关非明文内容。
+- 当前 Schema 出现于 Registration Request、Deregistration Request UE Originating、Service Request、Security Mode Complete 和 Control Plane Service Request；均使用 TLV-E、IEI 113、两字节长度指示器。
+- Decode 必须按每个出现项的两字节长度严格切出容器 payload，再在该切片内执行内层 NAS 处理。
+- Encode 必须以容器 payload 的实际长度生成两字节长度字段。
+- 内层 NAS 解码器不能读取外层 IE 之后的数据，也不能自行改变外层已确定的消费边界。
+
+**边界结论：** 五个消息出现项均有显式 TLV-E 边界。它们共享一个 IE 类型，但出现项路径必须分别覆盖。
+
+### 2.7.3 Network Name
+
+- IE 类型值长范围为 1..255 octets。
+- Configuration Update Command 有两个出现项：Full name 使用 IEI 67，Short name 使用 IEI 69；两者均为 TLV 和一字节长度指示器。
+- Decode 对两个出现项分别读取 L，验证 1≤L≤255，并消费恰好 L octets。
+- Encode 按各自值长度生成长度前缀。
+
+**边界结论：** 两个出现项的边界均由 TLV 长度提供。不能只验证其中一个名称字段。
+
+### 2.7.4 Non-3GPP NW Provided Policies
+
+- IE 类型值固定为 1 octet。
+- Registration Accept 出现项使用 Type 1 TV，IEI 宽度为 4 bits，并声明 `value_bits=4`。
+- IEI 与值共用一个 octet；值只占 4 bits。
+- Decode/Encode 必须遵守 Type 1 半字节布局，不得把它当作普通 8-bit TV。
+
+**边界结论：** 共享 octet 的 4-bit 值。与前批 IMEISV Request 一样，需要按半字节而非独占字节验证。
+
+### 2.7.5 Operator-defined OS App ID Value
+
+- `OperatorDefinedOsAppId` 是 `OperatorDefinedOsAppCriteria.app_ids` 的重复元素；其重复次数由 `number_of_app_ids` 提供。
+- 每个元素先有 16-octet OS ID，再有一字节 `os_app_id_length`，最后是 `os_app_id_value`。
+- `os_app_id_value` 的精确字节数由同一元素内的 `os_app_id_length` 决定。
+- Decode 必须在当前元素范围内读取该长度，并消费恰好 L octets；Encode 必须根据 value 长度生成该字段。
+- 外层 Operator-defined Access Category Definitions 还有 definition / criteria 长度边界；这些外层边界不得被内层 OS App ID 长度取代。
+
+**边界结论：** 由同一元素中的显式长度字段定界，不依赖父级 remainder。其上层重复计数和外层长度是额外的嵌套约束。
+
+### 2.7.6 Payload Container Delegated Content
+
+- `PayloadContainer` 的值区域是 Payload Container contents；不同 container type 可能由本 Schema 解析，也可能由其他协议/规范定义。
+- `payload_content` 仅用于由外部规范拥有内容的类型；其 Schema 注释明确指出，value-part length bounds this payload。
+- Registration Request 和 Control Plane Service Request 使用 TLV-E、IEI 123、两字节长度；UL NAS Transport 和 DL NAS Transport 使用 LV-E、两字节长度。
+- Decode 必须把完整的外层 IE 值切片作为该容器内容的上限。内层应用协议只可在此切片内解析。
+- Encode 必须按 delegated payload 的精确长度生成外层 TLV-E/LV-E 长度。
+
+**边界结论：** 外层 IE 长度提供有界 payload 区域。它是 parent-bounded payload，但不是无界读取父消息 remainder；真正的上限是外层 IE end。
+
+### 2.7.7 Payload Container Entry Contents
+
+- `PayloadContainerEntry` 以两字节 `length_of_entry` 开始。该长度统计长度字段之后的 entry octets。
+- Entry 内先有 optional IE 数量和 payload container type 的共享 octet，再有指定数量的 optional IEs，最后是 `payload_container_entry_contents`。
+- Schema 明确规定最后字段由“entry length minus octets already consumed”限定。
+- Decode 必须先计算当前 entry 的 end offset；按 count 解码 optional IEs；剩余且仍位于 entry end 以内的 octets 才属于 delegated contents。
+- Encode 必须先生成 entry 内各字段，再根据 entry 总长度回填 `length_of_entry`。
+- 若 optional IE 解析已越过 entry end，或剩余长度为负，必须失败；不得继续读取下一个 entry 的字节。
+
+**边界结论：** 这是目前已确认的真正 parent-bounded remainder 依赖之一。它依赖的是显式 `length_of_entry` 所建立的局部父级边界，而不是整个 NAS 消息末尾。
+
+### 2.7.8 Payload Container Optional IE Value
+
+- Optional IE 结构先有一字节 IEI，再有一字节 `length_of_optional_ie`，随后才是 `ie_value`。
+- `ie_value` 精确长度由 `length_of_optional_ie` 决定。
+- 对 Request Type、Release Assistance Indication、MA PDU Session Information 等 4-bit 值，Schema 注释要求值占一个 octet 的 bits 1..4，bits 5..8 为零。
+- Decode 必须先按长度切出 value，再依据 IEI 选择该 IE 的值语义；对 4-bit 值还需验证 spare bits。
+- Encode 必须写入正确的一字节长度和值表示。
+
+**边界结论：** 字节边界由局部长度字段提供；具体值语义由 IEI discriminator 选择。不能把未知 IEI 的值交给已知 IE 专用解析器。
+
+### 2.7.9 PLMN List
+
+- IE 类型值长范围为 3..45 octets。
+- Registration Accept 出现项使用 TLV、IEI 74、一字节长度指示器。
+- Decode 要求 3≤L≤45 并消费恰好 L octets；Encode 按实际列表长度生成前缀。
+
+**边界结论：** TLV 长度明确界定列表值；列表内部元素解析不能越过该边界。
+
+### 2.7.10 Release Assistance Indication
+
+- IE 类型固定为 1 octet。
+- UL NAS Transport 与 Control Plane Service Request 均使用 Type 1 TV、IEI 宽度 4 bits、`value_bits=4`。
+- IEI 和值共享一个 octet；值占 4 bits。
+- Decode/Encode 必须分别验证两个消息出现项的半字节布局。
+
+**边界结论：** 共享 octet 的 4-bit Type 1 值，不是独占 8-bit TV。
+
+### 2.7.11 S1 UE Network Capability
+
+- IE 类型值长范围为 2..13 octets。
+- Registration Request 出现项使用 TLV、IEI 23、一字节长度指示器。
+- Decode 要求 2≤L≤13 并消费恰好 L octets；Encode 根据值长度生成 TLV 前缀。
+
+**边界结论：** TLV 长度明确界定值区域；Delegate 只拥有该有界值。
+
+## 2.8 第三批小结
+
+- 第三批：11/78 完成 Schema 源合同追踪；累计 25/78。
+- 其中 6 项由外层或局部显式长度字段直接定界；2 项为 Type 1 共享 octet 的 4-bit 值；1 项为固定 3-octet TLV；1 项为父级 entry 长度限定的 remainder；1 项为外层 TLV-E/LV-E 长度限定的 delegated payload。
+- 本批首次明确确认了 `PayloadContainerEntry.payload_container_entry_contents` 是真正的父级有界 remainder 消费点。
+- `PayloadContainer.payload_content` 也由父 IE 长度限定，但其边界是完整外层 IE 值切片，不是无界消息 remainder。
+- 仍未执行 Runtime 验证或逐条完成规范正文复核。
