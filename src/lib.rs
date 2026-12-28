@@ -916,7 +916,8 @@ mod nas_dispatch_tests {
         let decoded = dispatch.decode(&expected).unwrap();
         assert_eq!(decoded.descriptor().full_name(), "ca.protocol.nas.v1.AuthenticationRequest");
 
-        let decoded_ng = match decoded.get_field(&ng_field).as_ref() {
+        let decoded_ng_value = decoded.get_field(&ng_field);
+        let decoded_ng = match decoded_ng_value.as_ref() {
             Value::Message(value) => value,
             other => panic!("unexpected decoded NG-KSI {other:?}"),
         };
@@ -925,7 +926,8 @@ mod nas_dispatch_tests {
         let decoded_spare = descriptor.get_field_by_name("spare_half_octet_2").unwrap();
         assert_eq!(decoded.get_field(&decoded_spare).as_ref(), &Value::U32(0));
 
-        let decoded_abba = match decoded.get_field(&abba_field).as_ref() {
+        let decoded_abba_value = decoded.get_field(&abba_field);
+        let decoded_abba = match decoded_abba_value.as_ref() {
             Value::Message(value) => value,
             other => panic!("unexpected decoded ABBA {other:?}"),
         };
