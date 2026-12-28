@@ -341,3 +341,126 @@
 - 本批首次明确确认了 `PayloadContainerEntry.payload_container_entry_contents` 是真正的父级有界 remainder 消费点。
 - `PayloadContainer.payload_content` 也由父 IE 长度限定，但其边界是完整外层 IE 值切片，不是无界消息 remainder。
 - 仍未执行 Runtime 验证或逐条完成规范正文复核。
+
+
+## 2.9 第四批核验结果（第 26–36 项）
+
+| Rule / 字段 | 出现位置 | 边界来源 | 初步结论 |
+|---|---|---|---|
+| `R-DELEGATED-S1_UE_SECURITY_CAPABILITY` | `SecurityModeCommand.replayed_s1_ue_security_capabilities`，TLV，IEI 25 | 一字节长度；值长 2..5 | TLV 长度定界 |
+| `R-5GMM-SOR-SECURED-PACKET` | `SorTransparentContainer.update_data.secured_packet`；Registration Accept / Registration Complete | SOR 容器外层 TLV-E 长度；secured packet 是选定 payload 分支的剩余值 | 外层 IE end 限定的父级 remainder |
+| `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION` | `SorGeographicalAreaDescription.shape_description` | `type_of_shape` 选择 TS 23.032 的 shape grammar；NAS 层没有独立 length/count | 类型驱动的外部语法；必须确认每种 shape 的精确消费合同 |
+| `R-DELEGATED-SUPPORTED_CODEC_LIST` | `RegistrationRequest.supported_codecs`，TLV，IEI 66 | 一字节长度；值长 3..255 | TLV 长度定界 |
+| `R-DELEGATED-TIME_ZONE` | `ConfigurationUpdateCommand.local_time_zone`，TV，IEI 70 | 固定 1 octet | 固定宽度 TV |
+| `R-DELEGATED-TIME_ZONE_AND_TIME` | `ConfigurationUpdateCommand.universal_time_and_local_time_zone`，TV，IEI 71 | 固定 7 octets | 固定宽度 TV |
+| `R-5GMM-UPU-SECURED-PACKET` | `UeParametersUpdateDataSet.secured_packet` | 同一 data set 的两字节 `length_of_data_set` | 局部长度字段定界 |
+| `R-DELEGATED-UE-RADIO-CAPABILITY-ID` | Registration Request / Registration Accept / Configuration Update Command | TLV，IEI 103，一字节长度；值长 1..255 | 所有出现项均显式定界 |
+| `R-DELEGATED-WUS_ASSISTANCE_INFORMATION` | Registration Request / Registration Accept，TLV，IEI 26 / 28 | 一字节长度；固定 1 octet | TLV 长度与固定值宽度一致 |
+| `R-DELEGATED-UE_REQUEST_TYPE` | Registration Request / Service Request / Control Plane Service Request，TLV，IEI 41 | 一字节长度；固定 1 octet | 所有出现项均显式定界 |
+| `R-DELEGATED-NID` | Registration Request / Registration Accept，TLV，IEI 50 | 一字节长度；固定 6 octets | TLV 长度定界且必须为 6 |
+
+### 2.9.1 S1 UE Security Capability
+
+- IE 类型值长范围为 2..5 octets。
+- Security Mode Command 出现项使用 TLV、IEI 25、一字节长度指示器。
+- Decode 要求 2≤L≤5 并消费恰好 L octets；Encode 按实际值长度生成前缀。
+
+**边界结论：** TLV 长度明确界定值区域。
+
+### 2.9.2 SOR Secured Packet
+
+- `SorTransparentContainer` 出现在 Registration Accept 和 Registration Complete；两处均使用 TLV-E、IEI 115、两字节长度指示器。
+- `SorTransparentContainer` 根据 SOR data type 选择 `SorUpdateData` 或 acknowledgement 分支。
+- 在 `SorUpdateData` 中，SOR-MAC-IAUSF 和 CounterSOR 先占用固定字段；list type 0 时，`secured_packet` 是该容器余下的 octets。
+- 因此其边界不是 NAS 消息末尾，而是外层 SOR TLV-E 的 value end。
+- Decode 必须先建立外层 IE 的 end offset，解析固定头字段后，把当前容器内的剩余有界切片交给 secured-packet Delegate。
+- Encode 必须先生成 secured packet，再由外层 TLV-E 计算完整容器长度。
+
+**边界结论：** 外层 IE end 限定的父级 remainder。它是明确有界的，不允许 Delegate 越过 SOR TLV-E。
+
+### 2.9.3 SOR Geographical Area Description Shape
+
+- `SorGeographicalAreaDescriptions` 先给出一个 octet 的 description count，再按 count 读取 `SorGeographicalAreaDescription`。
+- 每个 description 先有一个 octet 的 `type_of_shape`，随后是 `shape_description`。
+- Schema 明确说明 shape 的编码与宽度由 TS 23.032 Table 2a 和 clause 7.3 决定；至少一种 shape 的宽度是可变的。NAS 层没有给每个 shape_description 单独增加 length 字段。
+- 因此不能把 `shape_description` 当作固定宽度 bytes，也不能简单地把整个父级 remainder 分配给第一个 description。
+- Decode 必须依据 type_of_shape 选择对应的 TS 23.032 语法，并由该语法精确确定当前 shape 的消费长度，随后才能解析下一个 counted description。
+- 若某个 type 的语法无法在当前有界 SOR payload 内确定唯一消费长度，必须 fail closed；不得猜测长度或吞掉后续 description。
+- 外层 SOR TLV-E 仍是最终硬上限。
+
+**边界结论：** 类型驱动的外部语法边界，受外层 SOR IE end 限制。当前仓库 Schema 说明了 discriminator 和外层上限，但尚未在本轮独立证明 TS 23.032 每种 shape 的逐项长度规则。此项保持 OPEN，不标记为已证明。
+
+### 2.9.4 Supported Codec List
+
+- IE 类型值长范围为 3..255 octets。
+- Registration Request 出现项使用 TLV、IEI 66、一字节长度指示器。
+- Decode 要求 3≤L≤255 并消费恰好 L octets；Encode 按实际列表长度生成前缀。
+
+**边界结论：** TLV 长度明确界定列表值。
+
+### 2.9.5 Time Zone
+
+- IE 类型固定为 1 octet。
+- Configuration Update Command 出现项使用 TV、IEI 70，无长度字段。
+- Decode 在识别 IEI 后消费固定 1-octet 值；Encode 发出 IEI 和一个值 octet。
+
+**边界结论：** 固定宽度 TV。
+
+### 2.9.6 Time Zone and Time
+
+- IE 类型固定为 7 octets。
+- Configuration Update Command 出现项使用 TV、IEI 71，无长度字段。
+- Decode 在识别 IEI 后消费固定 7-octet 值；Encode 发出 IEI 和七个值 octets。
+
+**边界结论：** 固定宽度 TV，不依赖父级 remainder。
+
+### 2.9.7 UPU Secured Packet
+
+- `UeParametersUpdateDataSet` 先包含 data-set type，再包含两字节 `length_of_data_set`。
+- `secured_packet` 是 oneof 中由 data-set type 选择的分支；Schema 明确说明 data-set length bounds it。
+- Decode 必须将 secured packet 限制在 `length_of_data_set` 所定义的 data-set value 范围内。
+- Encode 必须根据所选分支的实际长度生成两字节 length。
+- 外层 UPU transparent container 还有自己的 value/layout 边界；两层边界都必须遵守。
+
+**边界结论：** 由局部两字节长度字段明确界定。data-set type 选择语义，不代替长度字段。
+
+### 2.9.8 UE Radio Capability ID
+
+- IE 类型值长范围为 1..255 octets；值结构由 TS 23.003 29.2 定义。
+- 当前出现项包括 Registration Request、Registration Accept 和 Configuration Update Command；均使用 TLV、IEI 103、一字节长度指示器。
+- Decode 对每个出现项要求 1≤L≤255，消费恰好 L octets，再在该切片内按 TS 23.003 语义解释。
+- Encode 根据实际 ID 值生成一字节长度前缀。
+
+**边界结论：** 三处消息出现项均由 TLV 长度定界。外部 ID 语义不得改变 NAS 消费边界。
+
+### 2.9.9 WUS Assistance Information
+
+- IE 类型固定为 1 octet。
+- Registration Request 与 Registration Accept 分别使用 TLV、IEI 26 / 28、一字节长度指示器。
+- Decode 两处均要求 L=1；Encode 两处均发出长度 1。
+
+**边界结论：** TLV 长度和固定宽度一致；两处出现项均需覆盖。
+
+### 2.9.10 UE Request Type
+
+- IE 类型固定为 1 octet。
+- Registration Request、Service Request 和 Control Plane Service Request 均使用 TLV、IEI 41、一字节长度指示器。
+- Decode 三处均要求 L=1；Encode 三处均发出长度 1。
+
+**边界结论：** 三处出现项均由 TLV 长度定界，并受固定 1-octet 合同约束。
+
+### 2.9.11 NID
+
+- IE 类型固定为 6 octets。
+- Registration Request 和 Registration Accept 均使用 TLV、IEI 50、一字节长度指示器。
+- Decode 两处均要求 L=6；Encode 两处均发出长度 6。
+
+**边界结论：** 两处出现项均由 TLV 长度定界，并受固定 6-octet 合同约束。
+
+## 2.10 第四批小结
+
+- 第四批：11/78 完成 Schema 源合同追踪；累计 36/78。
+- 其中 6 项由 TLV 长度定界；2 项由固定 TV 宽度定界；1 项由局部两字节长度定界；1 项由外层 SOR TLV-E 限定父级 remainder；1 项依赖 TS 23.032 的 type-directed shape grammar。
+- SOR secured packet 是第二个明确的 parent-bounded remainder 示例，但其硬边界是外层 TLV-E end。
+- SOR shape description 不能仅靠 NAS 层的 bit_width 或 length 字段确定。必须按 type_of_shape 执行 TS 23.032 语法；本轮未完成规范正文逐类型核验，状态保持 OPEN。
+- 仍未执行 Codec Runtime 验证。
