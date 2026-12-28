@@ -24,6 +24,10 @@
 | 字段级 `delegation_rule_id` 引用 | 123 |
 | 被引用的唯一 Rule ID | 115 |
 | 扫描的 Vendored NAS Protobuf 文件 | 8 |
+| 字段类型 | 106 bytes、16 uint32、1 uint64 |
+| 字段 value_source | 89 delegated、34 wire |
+| 字段本地固定宽度元数据 | 45 个引用显式声明 bit_width |
+| 父级边界 | 78 个引用没有字段本地 Length/Count/Bit Width，依赖外层布局/边界合同 |
 
 因此，当前源数据实际是 **113 条 DELEGATED + 2 条 INCOMPLETE**，不是 114 + 1。两条不完整的 Delegated 规则是：
 
@@ -56,7 +60,7 @@ SOR Shape 规则现在已经找到确定性的 TS 23.032 V19.0.0 长度映射（
 | `R-DELEGATED-SNSSAI-SST` | 2 |
 | `R-DELEGATED-SNSSAI-SD` | 2 |
 
-机器可读 CSV 包含每条规则的 Readiness、Boundary 声明、委托规范/条款、Boundary 引用，以及所有发现的字段引用（含源文件和行号）。
+机器可读 CSV 每个字段级引用一行（共 123 行）。它包含规则 Readiness/Boundary 声明、Message 和 Field 身份、Protobuf 字段类型、value_source、字段本地 bit_width/Length/Count 元数据、源文件/行号、委托规范/条款及 Boundary 引用。78 个依赖父级边界的引用是下一轮边界复核的优先对象。
 
 ## 5. Delegated Owner 清单
 
@@ -88,4 +92,4 @@ SOR Shape 规则现在已经找到确定性的 TS 23.032 V19.0.0 长度映射（
 
 ## 7. 机器可读清单
 
-[delegated-structure-registry-v8.csv](delegated-structure-registry-v8.csv) 包含全部 115 条 Delegated Structure 规则，以及 8 个 Vendored NAS Protobuf 文件中发现的 123 个字段级引用。它是固定版本的审计摘录，不是第二份事实源。
+[delegated-structure-registry-v8.csv](delegated-structure-registry-v8.csv) 包含 123 个字段级引用行，覆盖 8 个 Vendored NAS Protobuf 文件中的全部 115 个 Delegated Structure Rule ID。它是固定版本的审计摘录，不是第二份事实源。
