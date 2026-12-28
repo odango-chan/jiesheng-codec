@@ -288,7 +288,7 @@ The candidate closed grammar is:
 
     PlanNode :=
       Primitive(PrimitiveSpec)
-    | Sequence(List PlanNode)
+    | Sequence(NonEmptyList PlanNode, SequenceTailPolicy)
     | BoundedRegion(BoundarySpec, PlanNode, TailPolicy)
     | Choice(SelectorSpec, NonEmptyList Branch)
     | Presence(PresenceSpec, PlanNode)
@@ -364,15 +364,19 @@ For signed primitives, define a specific two's-complement or protocol-specified 
 
 ### 4.3 Ordered Sequence
 
-For Sequence([n1,...,nk]), children execute in declared semantic order. If child i starts at cursor ci and consumes di bits:
+For Sequence([n1,...,nk], tail), children execute in declared semantic order. If child i starts at cursor ci and consumes di bits:
 
     c1 = parent.start
     c(i+1) = ci + di
     ck+1 ≤ parent.end
 
-Encode composition unions child WriteMaps only if owned regions are disjoint or an explicit shared-bit rule applies. At the root, every output bit in the declared output extent must be owned exactly once or covered by an explicit reserved-bit/default/preserved-bit policy; holes are not silently zero-filled. Decode composition threads the exact cursor and ValueEnv; later children see only values the contract says are available.
+Each child receives exactly the previous child's returned cursor. An absent Presence child returns the same cursor. A child may not override this cursor with a hidden absolute offset. Decode composition threads the exact cursor and ValueEnv; later children see only values the contract says are available.
 
-Sequence is the constructor for contiguous cursor-driven composition. A layout whose children occupy non-contiguous or anchor-relative positions must use Placement rather than pretending to be a sequential cursor layout. Sequence succeeds iff every child succeeds and the declared terminal policy holds. A failure commits neither a successful partial value nor a successful partial wire result. The parent sees one atomic success or one typed failure.
+SequenceTailPolicy is one of: ExactEnd (require final cursor = parent.end); ReturnRemainder (return [finalCursor,parent.end) to the parent, which must explicitly consume or retain it); or ExplicitRemainder(child) (execute a declared child over the exact remainder and require it to finish at parent.end). At the root, ReturnRemainder is accepted only if the public framing contract explicitly exposes or handles the remainder.
+
+Encode composition unions child WriteMaps only when each physical bit has one PrimaryWriterId. At the root, every bit inside the declared message output extent must be field-owned, a declared reserved constant, or supplied by an explicitly supported preservation policy; holes are not silently zero-filled. A remainder outside the message extent is governed by the parent framing contract, not treated as an output-bit owner.
+
+Sequence is the constructor for contiguous cursor-driven composition. A layout whose children occupy non-contiguous or anchor-relative positions must use Placement rather than pretending to be a sequential cursor layout. Sequence succeeds iff every child and the tail policy succeed. A failure commits neither a successful partial value nor a successful partial wire result. The parent sees one atomic success or one typed failure.
 
 Composition theorem: if every child satisfies its local contract, each child starts at the predecessor's exact end, all child regions are within the parent, and write ownership is compatible, then Sequence satisfies the aggregate contract and ends at the sum of child consumption widths.
 
