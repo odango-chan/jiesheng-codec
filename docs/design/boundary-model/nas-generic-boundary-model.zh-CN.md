@@ -250,7 +250,7 @@ Protobuf 用来承载消息结构和选项元数据。Runtime 通过显式 NAS m
 5. 将 Protobuf message tree、field options、structured rules 合成为内部 Compiled Wire Plan。
 6. 对 Compiled Wire Plan 执行静态边界验证；全部通过后才允许 Encode/Decode。
 
-Compiled Wire Plan 是 Runtime 的只读执行对象。它可以在加载时建立索引和预计算偏移，但不得改变 Descriptor 声明的线上语义。相同 Descriptor bytes、相同 Engine contract version 和相同 LoadOptions 必须得到等价的 Compiled Wire Plan。
+Compiled Wire Plan 是 Runtime 的只读执行对象。它是从 Descriptor 确定性编译得到的内存态执行计划，不是第二份权威 Schema、持久化 IR 或需要人工维护的旁路文件。它可以在加载时建立索引和预计算偏移，但不得改变 Descriptor 声明的线上语义。相同 Descriptor bytes、相同 Engine contract version 和相同 LoadOptions 必须得到等价的 Compiled Wire Plan。
 
 ### 6.5 Protobuf metadata 到通用边界模型的映射
 
@@ -258,7 +258,7 @@ Compiled Wire Plan 是 Runtime 的只读执行对象。它可以在加载时建�
 |---|---|---|
 | format, category, iei, iei_width_bits, length_indicator | NAS-specific Wire Framing node | 只能由 NAS backend 解释；不得推广为通用 BER/TLV 假设 |
 | value_min_octets, value_max_octets | Value Bounds | 与 IEI/length indicator 分开检查；bounds 指 value part，不包含外层 IEI/LI |
-| bit_octet, bit_msb, bit_width, value_bits | BitRange / FixedBits | 依照 contract 定义的 bit numbering 规则转换为内部 bit offset；bit_octet 默认相对 value part，variable_position=true 时相对字段自身起点；不得自行反转 bit order |
+| bit_octet, bit_msb, bit_width, value_bits | BitRange / FixedBits | bit_octet 为 1-based；bit_msb 为 1-based 且 1 表示最低位、8 表示最高位，缺省为 8；字段从首 octet 的 bit_msb 向 bit 1 消费，再从后续 octet 的 bit 8 向 bit 1 消费。bit_octet 默认相对 value part，variable_position=true 时相对字段自身起点；不得自行反转 bit order |
 | NasFixedBitRegion in (nas_wire) | FixedBits(value) | 对未建模 spare/reserved bits 做显式 Encode/Decode 检查 |
 | encoding_order | Ordered Layout | 只作为明确声明的线上顺序；不使用 Proto field number 或 descriptor declaration order 代替 |
 | presence, condition_rule_id, NasConditionRule | Conditional(PresenceRelation, Predicate) | 必须保留必要/充分/双向关系；SEMANTIC_ONLY 仅保留给上层流程验证，基础结构 Codec 不擅自求值 |
