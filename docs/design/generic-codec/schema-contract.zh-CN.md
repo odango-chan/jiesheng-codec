@@ -116,7 +116,7 @@ Load 返回不可变 ProfilePlan（包含支持构造器清单和源来源信息
 
 首个具体底层设计合同见 [Wire Primitives、Primitive Fields 和 Sequence](wire-primitives-design.md)。它定义 NAS 源位坐标转换、规范内部 BitPos、有界读写、初始 1..=64 位数值字段范围、共享八位组所有权、Cursor 转换、Sequence 尾部行为、Rust API 形态，以及 WIRE-001..WIRE-020 验收案例。
 
-NAS 源坐标和内部坐标必须使用不同类型。Schema 坐标是从 1 开始的八位组编号，加上 1..8 的 LSB 位编号。规范化计划使用从 0 开始的绝对 MSB-first BitPos。只在 Load 时转换一次，并保留来源信息。Rust Runtime 不得在每次访问时重新解释源坐标。
+NAS 源坐标和内部坐标必须使用不同类型。Schema 坐标是从 1 开始的八位组编号，加上 1..8 的 LSB 位编号。规范化 ProfilePlan 使用从 0 开始的绝对 MSB-first BitPos。只在 Load 时转换一次，并保留来源信息。Rust Runtime 不得在每次访问时重新解释源坐标。
 
 ## 13. 整体设计验收与可选形式化
 
