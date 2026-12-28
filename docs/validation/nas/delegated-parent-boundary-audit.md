@@ -908,3 +908,163 @@ For every item, record the Schema field definition, message occurrence path, bou
 - External specification editions still require verification: TS 24.193, TS 24.554, TS 23.003, TS 24.008, TS 23.032, TS 24.502, and the non-specific Release 19 reference to TS 24.301.
 - Codec Runtime validation has not been executed in this batch.
 
+
+
+## 2.17 Eighth-batch results (items 70–78, final batch)
+
+| Rule / field | Structure | NAS boundary source | Preliminary conclusion |
+|---|---|---|---|
+| `R-DELEGATED-ADDITIONAL-INFORMATION` | `AdditionalInformation.value` | Type 4 IE one-octet length | Outer-length-delimited; content depends on the LCS application, with no specific external coding specification cited by TS 24.501 |
+| `R-DELEGATED-DNN` | `Dnn.value` | Type 4 IE one-octet length | Outer-length-delimited; inner APN label encoding is defined by TS 23.003 §9.1 |
+| `R-DELEGATED-EAP-MESSAGE` | `EapMessage.value` | Type 6 IE two-octet length | Outer-length-delimited; EAP also has its own two-octet Packet Length, which must be checked independently |
+| `R-DELEGATED-GPRS_TIMER` | `GprsTimer.value` | IE value fixed at 1 octet; Type 3 has no length field, while Type 4 occurrences have a one-octet IE length | Fixed-width; TS 24.008 defines the single-octet timer encoding |
+| `R-DELEGATED-GPRS_TIMER2` | `GprsTimer2.value` | IE value fixed at 1 octet | Fixed-width; TS 24.008 defines the single-octet timer encoding |
+| `R-DELEGATED-GPRS_TIMER3` | `GprsTimer3.value` | IE value fixed at 1 octet | Fixed-width; TS 24.008 defines the single-octet timer encoding |
+| `R-DELEGATED-TIME_DURATION` | `TimeDuration.value` | No actual occurrence found in the current NAS 5GMM / 5GSM message files; the IE definition has no value bounds | Boundary is not closed by current occurrence evidence; do not infer arbitrary consume-rest behavior from the delegated marker |
+| `R-DELEGATED-UNAVAILABILITY_INFORMATION` | `UnavailabilityInformation.value` | Type 4 IE one-octet length; value 1..7 octets | Outer-length-delimited; inner semantics delegated to TS 24.301 §9.9.3.69 |
+| `R-DELEGATED-UNAVAILABILITY_CONFIGURATION` | `UnavailabilityConfiguration.value` | Type 4 IE one-octet length; value 1..4 octets | Outer-length-delimited; inner semantics delegated to TS 24.301 §9.9.3.70 |
+
+### 2.17.1 Additional Information
+
+- TS 24.501 §9.11.2.1 defines Additional Information as a Type 4 IE.
+- The Schema IE metadata sets the value length to 1..255 octets.
+- Its coding depends on the LCS application. TS 24.501 does not cite a specific external coding specification or subclause here.
+- Decode must first establish a value slice using the Type 4 length, then pass that slice to the LCS application consumer.
+- The generic Codec owns IE framing and byte preservation. It must not invent an application-internal structure.
+- Encode must generate the application value first, derive the one-octet length, and enforce the 1..255 range.
+
+**Boundary conclusion:** Outer Type 4 length-delimited. The LCS application owns inner semantics; the current specification reference does not establish a generic inner parsing contract.
+
+### 2.17.2 DNN
+
+- TS 24.501 §9.11.2.1B defines DNN as a Type 4 IE with a value length of 1..100 octets.
+- The APN structure of DNN is defined by TS 23.003 V19.8.0 §9.1.
+- The NAS Type 4 length determines the consumption range of the complete DNN value. Length octets inside APN labels belong to APN encoding and do not replace the NAS IE length.
+- Decode must first slice the NAS DNN value, then interpret APN label encoding within that slice.
+- Encode must generate the APN value first, then derive the one-octet NAS IE length.
+- The APN parser must not cross the DNN slice.
+
+**Boundary conclusion:** Outer Type 4 length-delimited + inner APN structure parsing. DNN is not arbitrary opaque bytes, but NAS framing and APN label semantics must remain separate.
+
+### 2.17.3 EAP Message
+
+- TS 24.501 §9.11.2.2 defines EAP Message as a Type 6 IE with a two-octet NAS length.
+- RFC 3748 §4 specifies that an EAP packet itself contains Code, Identifier, a two-octet Length, and Data. The EAP Length counts all octets of the EAP packet itself.
+- There are therefore two distinct length contracts:
+  1. NAS TLV-E length: bounds the EAP value within the NAS message.
+  2. EAP packet Length: bounds the EAP packet itself.
+- Decode must first slice by the NAS length. The EAP consumer may read only within that slice and must independently check that the EAP internal Length does not exceed the available octets. The EAP Length cannot replace the NAS IE length.
+- RFC 3748 allows link-layer padding outside the EAP Length to be ignored, but NAS IE trailing octets cannot be equated with link-layer padding without protocol evidence. The NAS value slice and its carrying rules remain authoritative.
+- The Schema retains the current occurrence-length difference: ordinary TLV-E occurrences use 4..1500; the Relay Authentication Request LV-E table row implies 5..1501. Shared `EapMessage` metadata records the occurrence union 4..1501 and retains the conflict for owner review. This boundary audit does not re-adjudicate that conflict and does not treat 1501 as a universal maximum for every EAP occurrence.
+
+**Boundary conclusion:** NAS outer length-delimited + EAP internal-length consistency check. The two length layers must not be merged or substituted for one another.
+
+### 2.17.4 GPRS Timer / GPRS Timer 2 / GPRS Timer 3
+
+- TS 24.501 §§9.11.2.3, 9.11.2.4, and 9.11.2.5 respectively reference the GPRS Timer, GPRS Timer 2, and GPRS Timer 3 encodings in TS 24.008.
+- Each timer value is exactly one octet. NAS Schema IE metadata explicitly sets `value_min_octets=1` and `value_max_octets=1` for all three.
+- Actual occurrences are consistent:
+  - Type 3 TV occurrences carry no separate length field; the IE value is fixed at one octet.
+  - Type 4 TLV occurrences carry a one-octet IE length; the value remains fixed at one octet.
+- The field notes in all three common structures say “variable-length octet string value part”, which contradicts the fixed one-octet contract.
+- This is a Schema text-consistency defect, not an uncertain wire boundary. Runtime must not use the misleading “variable-length” field notes as a length source.
+- The generic Codec should obtain one octet according to NAS occurrence framing. Timer bit-field and timer-unit semantics belong to the corresponding TS 24.008 definitions.
+
+**Boundary conclusion:** Fixed 1 octet. The three misleading notes should be corrected in a later Schema change; this audit does not modify the Schema.
+
+### 2.17.5 Time Duration
+
+- TS 24.501 §9.11.2.19 references TS 24.301 §9.9.3.68.
+- The current `TimeDuration` IE definition has neither `value_min_octets` nor `value_max_octets`.
+- A search of the current repository files `nas_5gmm.proto` and `nas_5gsm.proto` found no actual message occurrence of `TimeDuration`.
+- The available evidence therefore establishes only the IE type definition and external semantic reference. It does not establish an actual NAS use site, IE format, length source, or value-length range.
+- Do not infer that Runtime may consume arbitrary parent remainder solely from the external reference or delegated marker.
+- Until an actual occurrence is found and its IE format / length source is checked, this item remains **use-site contract not established (NOT ESTABLISHED)** rather than being declared boundary-complete.
+- Any future occurrence must obtain its length from explicit NAS framing. A fixed width also requires traceable evidence in the NAS occurrence or referenced specification.
+
+**Boundary conclusion:** Current Schema occurrence evidence is insufficient. This is the only item among the 78 for which the boundary cannot be closed from the message occurrences inspected so far. Use-site evidence is required before upgrading the conclusion.
+
+### 2.17.6 Unavailability Information
+
+- TS 24.501 §9.11.2.20 defines this as a Type 4 IE.
+- Schema IE metadata sets the value length to 1..7 octets.
+- Inner value semantics reference TS 24.301 §9.9.3.69. The TS 24.501 reference uses a non-specific Release 19 reference, so the exact TS 24.301 edition remains unpinned.
+- Decode must establish a bounded slice using the NAS Type 4 length, then pass it to the corresponding semantic consumer.
+- The external semantic parser must not cross the current IE value slice.
+- Encode must generate the value first, enforce 1..7 octets, and write the NAS IE length.
+
+**Boundary conclusion:** Outer Type 4 length-delimited. NAS framing is explicit; TS 24.301 edition and inner semantics require separate verification.
+
+### 2.17.7 Unavailability Configuration
+
+- TS 24.501 §9.11.2.21 defines this as a Type 4 IE.
+- Schema IE metadata sets the value length to 1..4 octets.
+- Inner value semantics reference TS 24.301 §9.9.3.70; the exact TS 24.301 edition remains unpinned.
+- Decode must establish a bounded slice using the NAS Type 4 length, then pass it to the corresponding semantic consumer.
+- The external semantic parser must not cross the current IE value slice.
+- Encode must generate the value first, enforce 1..4 octets, and write the NAS IE length.
+
+**Boundary conclusion:** Outer Type 4 length-delimited. NAS framing is explicit; TS 24.301 edition and inner semantics require separate verification.
+
+## 2.18 Overall audit summary for all 78 entries
+
+The eighth batch completes source-contract tracing for the final 9 entries. A total of 78/78 entries have now been inspected against Schema field definitions, containing message structures, and visible parent-boundary sources. However, “78/78 complete” means only that this Schema source-contract inventory has been performed. It does not mean that all external protocol semantics for all 78 entries have been verified, nor that Codec Runtime has been validated.
+
+### 2.18.1 Boundary categories
+
+The 78 entries do not represent 78 different Codec features. Grouped by boundary ownership, they reduce to the following generic categories:
+
+1. **FixedWidth**: field width is explicitly fixed by the protocol or Schema. Examples include one-octet GPRS timers, fixed-width MBS time fields, and fixed-width HPLMN ID.
+2. **LengthDelimited**: consumption is bounded by a local or parent length field. Examples include NAS TLV/TLV-E, nested lengths, EAP, and DNN.
+3. **CountDelimited**: consumption is bounded by an element count together with the element layout. A count alone does not establish boundaries for variable-length elements.
+4. **ParentRemainder / ConsumeRest**: consume the remaining range of the current parent. The field must be proven terminal; no later sibling may be parsed.
+5. **ConditionalFixedWidth**: a condition determines whether the field exists, then a fixed width determines its consumption.
+6. **DiscriminatorSelected**: a discriminator selects a child structure. Each branch still requires its own provable length or termination condition.
+7. **UnknownButBounded**: semantics are unknown, but a parent or local length is known. Raw bytes may be preserved within the bounded slice; protocol semantics determine whether the upper layer discards them.
+8. **UnknownBoundary / NotEstablished**: the consumption range cannot be established from current Schema or specification evidence. Child interpretation must stop; the parser must not guess a length or absorb later fields.
+
+These categories can be composed. For example, a discriminator-selected branch can also be length-delimited, and a conditional field can also be fixed-width. They are not mutually exclusive IE-format enums.
+
+### 2.18.2 Contracts required of the generic Codec
+
+- Every parser may consume only the bounded slice granted by its caller.
+- On success, a child parser must report its actual consumed length. The parent decides whether complete consumption is required.
+- Internal lengths and counts must be checked against boundaries, integer overflow, and configured maxima before reading or allocating.
+- Count and Element Layout must be used together; count alone cannot infer boundaries for variable-length elements.
+- A discriminator selects a structure but does not provide its length.
+- ConsumeRest must be a terminal layout operation. Static checks must reject later siblings that still require parsing.
+- Unknown semantics with a known boundary may be preserved as raw bytes within the bounded slice.
+- Unknown boundaries must fail closed. The parser must not guess, scan for a byte that resembles a later IEI, or claim byte-exact round-trip.
+- Decode and Encode require separate checks. Successful Decode does not prove Encode correctness; round-trip equality does not replace protocol field-semantic review.
+- External protocol parsers must not receive access beyond the slice established by NAS.
+
+### 2.18.3 Contracts required from NAS Schema
+
+- IE occurrence format, IEI, length indicator, and value bounds.
+- Explicit association between local length/count fields and the content they bound.
+- Fixed widths, conditional presence, discriminators, and layout order.
+- Parent boundaries and child consumption ranges.
+- Separation of unknown / reserved / spare / ignore / discard semantics from wire framing.
+- External specification name, edition, clause, and any unpinned-reference status.
+- Explicit NOT ESTABLISHED marking where a boundary cannot be determined, rather than hiding a missing contract behind `bytes`.
+
+### 2.18.4 Remaining open items
+
+1. **Time Duration occurrence missing**: no use site was found in the current 5GMM / 5GSM message files, and the IE definition has no value bounds. Confirm whether this is an unused definition, a missing occurrence, or a use in another Schema file.
+2. **External specification edition/clause verification**: non-specific Release 19 references to TS 24.301, plus references to TS 24.193, TS 24.554, TS 23.003, TS 24.008, TS 23.032, and TS 24.502, still require edition pinning and verification within their respective semantic scopes.
+3. **Schema text consistency**: GPRS Timer 1/2/3 variable-length notes conflict with the fixed one-octet metadata; Serving PLMN Rate Control has a similar issue.
+4. **Reuse of known NAS structures**: verify whether known structures such as Remote UE ID Mobile Identity and MBS TAI List can directly reuse existing NAS types, avoiding unnecessary opaque bytes.
+5. **EAP dual lengths**: NAS IE length and RFC 3748 EAP packet length must be handled at separate layers; the existing 4..1500 / 5..1501 EAP occurrence difference still requires owner adjudication.
+6. **Unknown Packet Filter Component**: an unknown component type does not necessarily have an inferable length. Do not confuse “parent is bounded” with “child component can continue to be parsed”; retain the current fail-closed conclusion.
+7. **Runtime capability remains unverified**: this audit did not execute Rust Codec Decode/Encode, boundary-overrun tests, ConsumeRest static-layout checks, or raw-corpus regression.
+
+### 2.18.5 Final audit disposition
+
+**Schema source-contract inventory: 78/78 reviewed.**
+
+**Generic Codec boundary design: ready for a separate design-convergence phase, but this does not establish that the current implementation satisfies all contracts.**
+
+**Implementation gate: NOT PASSED.** Do not claim delegated handling is fully implemented in the generic Codec until the Time Duration use-site question, external specification references, Schema inconsistencies, and positive/negative Runtime tests for each boundary category have been resolved.
+
+This batch changes audit documentation only. NAS Schema, Registry, Rust Runtime, and Lean models were not modified. Codec Runtime validation was not executed. Nothing was merged to `main`.
+
