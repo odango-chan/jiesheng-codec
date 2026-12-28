@@ -287,7 +287,7 @@ For one concrete protocol Profile, instantiation binds at least:
 - unknown/opaque-data policies;
 - source provenance and Profile/Schema/Registry versions.
 
-A ProfilePlan is immutable after Load. Per-call Cursor, repeat index, decoded facts, output buffer, and resource counters belong to the Encode/Decode call state and must not mutate the shared ProfilePlan.
+ProfilePlan immutability and per-call state isolation are normatively specified in [semantic-contracts.md](semantic-contracts.md) §2.4.
 
 ### 8.2 Instantiation procedure
 
@@ -465,8 +465,6 @@ This document does not copy the complete definitions or inventories owned by the
 
 
 ## 15.1 Unified decision on design objects and Load stages
-
-This section constrains the preceding workflow. The normative object definitions belong to [Semantic Contracts §2.4](semantic-contracts.md); this document defines only the end-to-end derivation.
 
 ### Three distinct objects
 
