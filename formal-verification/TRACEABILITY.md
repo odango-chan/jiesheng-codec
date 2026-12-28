@@ -211,3 +211,10 @@ The user's acceptance target is initial logical correctness and implementation g
 - Updated the Schema Contract, Rust Runtime, Formal Verification overview, and Agent gate so Lean is optional future assurance rather than a prerequisite for engineering review or a bounded Rust slice.
 - The existing Rust POC source still contains the bounded bit primitive correction and 10 unit tests. No exact-head Actions run was found for the source correction; no CI pass is claimed.
 - Current PR #1 remains Draft/Open/unmerged. Current design is not frozen and no production NAS/PFCP implementation is claimed.
+
+
+## 12. Sequence contract detail — 2026-12-28
+
+- Added docs/wire-primitives-design.md §18 with worked cursor transitions, absent child behavior, atomic failure, terminal policies, Rust interface sketch, and SEQ-001..SEQ-010.
+- Updated SEMANTIC-CONTRACTS.md CoreSyntax grammar to Sequence(NonEmptyList PlanNode, SequenceTailPolicy) and defined ExactEnd / ReturnRemainder / ExplicitRemainder.
+- This closes a documentation ambiguity for the first slice; it does not mean a Sequence runtime exists or has passed CI.
