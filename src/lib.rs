@@ -678,11 +678,13 @@ impl NasMessagePlan {
             if !message.has_field(&field.descriptor) {
                 return Err(format!("{}.{} mandatory LV field is absent", self.header.message.full_name(), field.descriptor.name()));
             }
-            let nested = match message.get_field(&field.descriptor).as_ref() {
+            let nested_value = message.get_field(&field.descriptor);
+            let nested = match nested_value.as_ref() {
                 Value::Message(value) => value,
                 other => return Err(format!("{}.{} has incompatible LV value {:?}", self.header.message.full_name(), field.descriptor.name(), other)),
             };
-            let value = match nested.get_field(&field.value_field).as_ref() {
+            let payload_value = nested.get_field(&field.value_field);
+            let value = match payload_value.as_ref() {
                 Value::Bytes(value) => value,
                 other => return Err(format!("{}.{} LV payload is not bytes: {:?}", self.header.message.full_name(), field.descriptor.name(), other)),
             };
@@ -724,7 +726,7 @@ impl NasMessagePlan {
                 return Err(format!("{}.{} LV payload is truncated: declared {length}, remaining {}", self.header.message.full_name(), field.descriptor.name(), bytes.len() - cursor));
             }
             let mut value_message = DynamicMessage::new(field.value_message.clone());
-            value_message.set_field(&field.value_field, Value::Bytes(bytes[cursor..end].to_vec()));
+            value_message.set_field(&field.value_field, Value::Bytes(bytes[cursor..end].to_vec().into()));
             message.set_field(&field.descriptor, Value::Message(value_message));
             cursor = end;
         }
