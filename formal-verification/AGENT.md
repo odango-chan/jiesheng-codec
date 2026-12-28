@@ -95,7 +95,7 @@ Do not promote one class to another. In particular:
 
 ## 7. Required theorem ledger
 
-Maintain a single ledger (do not create a competing tracker) with at least:
+Maintain formal-verification/TRACEABILITY.md as the single cross-artifact ledger (do not create a competing tracker). Extend the existing theorem ledger with design, Schema, Rust, test, compatibility, and audit mappings. Its initial audited baseline is not an acceptance record. Each row must include at least:
 
 | Field | Required content |
 |---|---|
