@@ -330,24 +330,26 @@ For each public Rust entry point and reachable constructor path, prove or explic
 
 A Go theorem or Go/Rust differential test may guide the proof but does not discharge this relation.
 
-## 11. Proof order and smallest meaningful vertical slice
+## 11. Design closure order (implementation is out of scope)
 
-Do not start by proving every NAS message. Prove the reusable engine.
+The model is intended to guide the complete generic Codec design. It is not a plan to implement or prove one constructor at a time.
 
-Recommended sequence:
+Complete the design in this order:
 
-1. **Base domains:** bounded octets, typed identities, typed values, presence/knowledge states, unique contexts, positions and regions.
-2. **One primitive:** a fixed-width field with explicit MSB-first coordinates, checked value range, exact cursor movement, and independent Encode/Decode relations.
-3. **Sequence composition:** prove that two adjacent bounded operations compose without changing each other's region or values.
-4. **Bounded length:** a length-prefixed child region with truncation, overflow, exact consumption and resource behavior.
-5. **Presence/choice:** three-valued conditions and deterministic branch selection.
-6. **Repeated/nested:** explicit instance identity, parent region and a decreasing progress measure.
-7. **Placement/dispatch/delegation:** add only after their constructor contracts and composition are closed.
-8. **Load vertical slice:** one real DescriptorSet construct maps to the proved plan constructors with a preservation theorem.
-9. **Rust vertical slice:** implement exactly that slice and prove representation/refinement for its reachable paths.
-10. **NAS conformance:** expand descriptor coverage by reusing proved constructs; PFCP only after NAS generic boundaries are stable.
+1. **Source baseline:** inspect the existing full NAS DescriptorSet, typed options, rule registry, identity, and readiness evidence.
+2. **Base domains:** define bounded octets, typed identities, typed values, presence/knowledge states, unique contexts, positions, regions, and budgets.
+3. **Complete constructor inventory:** specify Primitive, Sequence, BoundedRegion, Length, Count, Choice, Presence, Condition, Scope, Repeat, Placement, Nested, OpaqueBytes, Delegation, Dispatch, and Load.
+4. **Constructor contracts:** define typed parameters, Load checks, independent Encode/Decode behavior, errors, boundaries, ownership, resource use, and progress.
+5. **Composition:** specify all required pairwise and nested interactions. Include shared discriminators, conditional fields, repeated scopes, trailers, delegated payloads, and failure propagation.
+6. **Schema mapping:** map every existing NAS wire-affecting option and rule payload to CoreSyntax. Classify lossless normalization, generic gaps, delegation, unsupported rules, and actual Schema defects.
+7. **Protocol-neutrality check:** inventory PFCP independently. Identify reusable semantics and genuine gaps without importing NAS assumptions.
+8. **Rust contract:** define public APIs, plan representation, per-call state, ownership, errors, budgets, concurrency, and module responsibilities. Do not write Rust production code.
+9. **Whole-design review:** check mathematical consistency, examples/counterexamples, cross-document references, and implementation completeness. Resolve findings before design freeze.
 
-Choose the first real NAS vertical slice from the current Descriptor inventory and the smallest constructor set that exercises a meaningful end-to-end path. Do not choose a message solely because it is easy to hard-code.
+Lean theorem development and Rust refinement proofs are later assurance activities. They are not the current design task and do not authorize an early implementation slice.
+
+The existing NAS DescriptorSet is a real conformance fixture. A selected NAS message may be used as a worked design example. It is not a reason to hard-code that message or to start implementing it before the whole-design gate.
+
 
 ## 12. Exit criteria for this design
 
@@ -596,13 +598,22 @@ These theorem contracts are ready for mathematical review, not proof implementat
 
 ## 15. Detailed semantic contracts
 
-The constructor-by-constructor mathematical definitions, operational judgments, coordinate and region laws, Load preservation, independent Encode/Decode relations, rejection/error semantics, resource accounting, progress measures, generic composition theorem, T0–T8 contracts, and explicit open decisions are now specified in [SEMANTIC-CONTRACTS.md](SEMANTIC-CONTRACTS.md).
+The constructor-by-constructor mathematical definitions, operational judgments, coordinate and region laws, Load preservation, independent Encode/Decode relations, rejection/error semantics, resource accounting, progress measures, generic composition theorem, T0–T8 contracts, and explicit open decisions are now specified in [semantic-contracts.md](semantic-contracts.md).
 
 That document is the detailed semantic companion to this design proposal. It supersedes informal summaries where it gives a more precise contract, but it remains **PROPOSED — NOT FROZEN**. In particular, the supported Protobuf subset, placement coverage policy, exact error precedence, numerical cost model, delegated-codec trust boundary, and Rust verification method still require decisions and independent review. Do not translate the whole grammar into Lean or begin production Rust implementation on the strength of this proposal alone.
 
 
-## 16. Engineering slice 1 — Wire, Primitive, Sequence
+## 16. Detailed design example — Wire, Primitive, Sequence
 
-The implementation-oriented contract is [wire-primitives-design.md](../wire-primitives-design.md). This is the first vertical slice to validate before expanding the rest of CoreSyntax. It explicitly distinguishes NAS descriptor coordinates (one-based octet, LSB-numbered bit) from internal zero-based MSB-first BitPos, defines bounded operations and the 64-bit numeric scope of the initial slice, and separates contiguous Sequence from positioned Placement.
+The detailed low-level contract is [wire-primitives-design.md](wire-primitives-design.md). Use it as one worked example when checking the consistency of the complete CoreSyntax. It does not define an implementation sequence or authorize Rust work. It explicitly distinguishes NAS descriptor coordinates (one-based octet, LSB-numbered bit) from internal zero-based MSB-first BitPos, defines bounded operations and the 64-bit numeric scope of the initial slice, and separates contiguous Sequence from positioned Placement.
 
-Review this slice for logical consistency and concrete examples. Do not require Lean translation before a Rust prototype of this closed subset.
+Review this design example for logical consistency and concrete examples. Do not start a Rust prototype until the complete generic design is accepted.
+
+
+## 17. Existing NAS Schema and model preservation
+
+The model must be evaluated against the existing NAS Schema baseline in ca-schemas, not against a newly invented NAS description. See architecture.md §14 and schema-contract.md §13 for the pinned commit, DescriptorSet identity, current coverage, and limitations.
+
+The source-to-model relation must account for every wire-affecting custom option and rule payload. A source item may be represented directly or normalized losslessly. It may be explicitly delegated or rejected when unsupported. It must never be silently discarded or weakened.
+
+A missing generic semantic construct is a generic design issue. It is not automatically a Schema defect. A Schema change is proposed only after proving that the protocol requirement cannot be represented by the existing metadata plus lossless normalization and composition. Preserve the current NAS Schema by default.
