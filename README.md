@@ -18,7 +18,7 @@ The first demo compares **equivalent micro-workloads**, not the complete NAS Cod
 - Dynamic Protobuf message decode+encode using the same descriptor and wire bytes.
 - Identical MSB-first bit-field write/read workload, ported with the same bounds and field layout.
 
-Results must be reported per workload (ns/op, ops/s, allocation where available). Do not combine them into one speedup number. In particular, the bit-field benchmark is a primitive-level comparison and does not establish end-to-end NAS Codec performance.
+Results must be reported per workload (ns/op, ops/s, allocation where available). Do not combine them into one speedup number. DescriptorSet load is a cold, one-time initialization cost; warm operation benchmarks must reuse a prepared immutable schema view and must not reload descriptors per message. In particular, the bit-field benchmark is a primitive-level comparison and does not establish end-to-end NAS Codec performance.
 
 The CI workflow runs both implementations on the same runner, in Release mode, sequentially, and uploads raw logs plus the generated descriptor fixture. Compare only runs with the same runner class, toolchain, commit, and iteration count.
 
