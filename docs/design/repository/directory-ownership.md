@@ -40,9 +40,11 @@ For every artifact, define its canonical path, owner, classification, Git policy
 | python/ (future) | Python Package owner (future) | Public jiesheng_codec Python package | Production source | Create only after architecture and implementation gates | Yes; public package |
 | rust/crates/jiesheng-core/ (future) | Rust Core / Binding owner (future) | Protocol-neutral Rust execution engine | Production source | Create only after gates | Yes |
 | rust/crates/jiesheng-python/ (future) | Rust Core / Binding owner (future) | Private PyO3 binding | Production source | Create only after gates | Built into Python package; not public Rust API |
-| tests/python/ (future) | Conformance Test owner (future) | Public Python API/package-boundary tests | Test source | Track authored tests | Test-only |
-| tests/vectors/ (future) | Conformance Test owner (future) | Language-neutral golden vectors with independent expected outcomes | Test input/evidence | Track reviewed vectors and provenance | Test-only; not loaded at runtime |
-| Crate-local tests/ (future) | Rust Crate Maintainer (future) | Rust crate integration tests | Test source | Track authored tests | Test-only |
+| tests/python/ (future) | Python Test owner (future) | Public Python API, packaging/binding boundary, Python-specific behavior tests; may contain Python-only harness fixtures | Test source / local fixture | Track authored tests and minimal language-specific fixtures; must consume shared vectors rather than copy them | Test-only |
+| tests/python/fixtures/ (future) | Python Test owner (future) | Python-only harness setup data; not an independent protocol oracle | Test fixture | Track only when small, stable, and not derivable; generated data stays under target/ | Test-only |
+| tests/vectors/ (future) | Cross-language Conformance owner (future) | Canonical language-neutral wire vectors and independently reviewed expected outcomes shared by Rust and Python tests | Test input/evidence | Track reviewed cases, provenance, exact bytes, and direction-specific expected outcomes; never auto-regenerate expected results from the implementation | Test-only; not loaded at runtime |
+| Crate-local tests/ (future) | Rust Crate Maintainer (future) | Rust crate unit/integration tests and Rust-only harness fixtures | Test source / local fixture | Track authored tests and minimal Rust-only fixtures; consume shared vectors by reference, do not copy them | Test-only |
+| Crate-local tests/fixtures/ (future) | Rust Crate Maintainer (future) | Rust-only harness setup data; not an independent protocol oracle | Test fixture | Track only when small, stable, and not derivable; generated data stays under target/ | Test-only |
 | benches/ (future) | Performance Engineering owner (future) | Production-engine benchmarks | Benchmark source | Track code/methodology; not transient output | Benchmark-only |
 | experiments/poc/rust/, experiments/poc/go/ | POC Maintainers | Standalone feasibility implementations | Experimental source | Track POC source/manifests | Prohibited |
 | experiments/poc/fixtures/ | POC Fixture owner | POC-only source fixtures such as demo.proto | Experimental input | Track source; ignore generated DescriptorSet | Prohibited |
@@ -96,10 +98,17 @@ The library does not accept a schema directory as an implicit source of truth, a
 
 ### 3.3 Golden vectors and test fixtures
 
-- Each vector records provenance, exact input bytes, expected decoded field identity/presence/value, consumed boundary, expected Encode behavior, and expected errors where relevant.
-- Expected outcomes are independently derived from protocol/contract evidence, not copied from the implementation under test.
-- Reusable language-neutral conformance vectors belong under tests/vectors/. POC-only inputs belong under experiments/poc/fixtures/.
-- Production packages must not load repository test vectors at runtime.
+**One canonical oracle, multiple test consumers.** Rust and Python must consume the same language-neutral vector corpus. They must not maintain separate copies of protocol wire inputs or expected protocol outcomes.
+
+- Canonical cross-language vectors belong under `tests/vectors/<protocol>/<message>/<case-id>/`. This path is future-only; do not create it until the vector format and independent review ownership are approved.
+- A vector case must identify its protocol/message, stable case ID, source standard clause or independently reviewed contract, exact Schema snapshot identity/hash where applicable, and relevant generation provenance. Keep raw wire bytes exact and immutable.
+- Keep Decode and Encode assertions directionally independent. A Decode case supplies wire input and independently authored expected field identity, presence, typed value, and consumed boundary (or an explicitly expected error). An Encode case supplies a semantic input and independently authored expected wire bytes (or an explicitly expected error). A Decode→Encode round trip is supplementary only; it is not a substitute for either directional oracle.
+- Expected outcomes must be derived from normative protocol/contract evidence and independently reviewed. Never generate or refresh expected outcomes by running the implementation under test, the historical Go baseline, or a round-trip test. A vector change requires its evidence and review record.
+- The physical manifest/serialization format must reuse the generic Codec's approved language-neutral value model. Do not invent a second semantic type system in the repository-architecture document. Define and version the vector file format in a separate small design decision before creating `tests/vectors/`.
+- Python-specific fixtures belong under `tests/python/fixtures/`; Rust-only fixtures belong under the owning crate's `tests/fixtures/`. These are harness/setup data only. They must not duplicate shared protocol vectors or serve as an independent protocol oracle.
+- Both language test suites read shared vectors from `tests/vectors/` without copying or mutating them. Test runners may materialize temporary derived files under ignored `target/`.
+- POC-only inputs remain under `experiments/poc/fixtures/`. Promoting a POC input requires a separate reviewed change that establishes normative provenance and independently authored expected outcomes; do not symlink or silently reuse POC artifacts as production conformance vectors.
+- Production packages must not load repository test vectors or test fixtures at runtime.
 
 ### 3.4 Project evidence versus external references
 
