@@ -334,3 +334,23 @@ Schema changes are out of scope by default. Any proposed change must identify a 
 ## 11. Updated overall design gate
 
 The earlier review text about a bounded Rust slice proceeding after its local contract is closed is superseded. The current project gate is whole-design acceptance. No Rust implementation starts until the full constructor inventory, composition rules, Schema mapping, independent semantics, Rust-facing contracts, NAS/PFCP analysis, bilingual documentation, and independent overall review are complete and accepted by the Owner.
+
+
+
+## 12. Focused review of the end-to-end derivation — 2026-12-28
+
+An independent review of derivation-and-instantiation found and revised seven classes of issue. These edits close documentation-model conflicts only. They do not establish protocol coverage, semantic sufficiency, or implementation evidence.
+
+| Finding | Documentation disposition | Remaining validation |
+|---|---|---|
+| DRI-001: Grammar, IR, and Plan were conflated | Separate CoreSyntax Grammar, CoreSyntax IR, and ProfilePlan; semantic contract defines D as ProfilePlan | Build real NAS/NEWNAS SourceContract-to-IR/Plan witnesses and reconcile denotation |
+| DRI-002: Load output stage was ambiguous | IR is the lowering output; ProfilePlan is the final Load output; Load remains the only public entry point | Real DescriptorSet parsing/lowering/instantiation evidence, including failures |
+| DRI-003: Requirement extraction lacked a reviewable method | Added pinned standards, atomic requirements, send/receive separation, conflict adjudication, and independent review steps | Produce a NAS Requirement Ledger with clause citations and independent sampling review |
+| DRI-004: Schema Language lacked its own contract | Schema Contract now covers Options, Registry, Profile, versioning, unknown extensions, and static validation boundaries | Validate both real NAS and NEWNAS description contracts item by item |
+| DRI-005: Source defect and handling were incorrectly mutually exclusive | Replaced with orthogonal Source Correctness and Handling dimensions | Migrate the NAS item-level mapping ledger and check legacy classifications |
+| DRI-006: Plan granularity was unclear | V1 uses ProfilePlan + MessageEntry + shared subplans + CallState | Demonstrate real multi-message shared structures and concurrent call-state isolation |
+| DRI-007: NEWNAS instance cross-validation was absent | NEWNAS is an independent Schema-contract/lowering check; PFCP remains the cross-protocol validation | Complete isolated NEWNAS Descriptor/Registry loading and item-level mapping |
+
+Bidirectional completeness checks were also added. They cover not only Requirement→Schema→IR→Plan, but also orphan source items, orphan IR nodes, uncovered requirements, and unsupported derivations.
+
+**Disposition:** DRI-001 through DRI-007 are specified at the documentation level and await technical validation. The overall design remains CHANGES REQUIRED, not accepted, and not frozen. C1–C11 sufficiency, complete NAS/NEWNAS mapping, PFCP reuse, unknown-option fidelity, and constructor composition remain open. This review does not authorize Rust implementation.
