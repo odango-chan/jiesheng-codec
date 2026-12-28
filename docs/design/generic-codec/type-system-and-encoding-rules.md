@@ -386,6 +386,48 @@ BER permits sender alternatives, including definite/indefinite lengths for const
 
 For this design, BER is the only first profile. DER/CER are out of scope. BER Encode may choose one documented legal representation. BER Decode must accept all legal alternatives in the supported type subset and within configured resource limits. Future DER/CER support requires separate contracts and conformance tests.
 
+### 5.1.4 Initial BER worked vectors and rejection cases
+
+These vectors make the clause map executable and expose the difference between BER acceptance and a single preferred encoder representation. They are design fixtures; they are not yet a committed test suite.
+
+| Case | Bytes (hex) | Expected abstract result / decision | Basis |
+|---|---|---|---|
+| BOOLEAN FALSE | 01 01 00 | Decode FALSE | X.690 8.2 |
+| BOOLEAN TRUE, encoder-preferred example | 01 01 FF | Decode TRUE | X.690 8.2 |
+| BOOLEAN TRUE, alternate legal contents | 01 01 01 | Decode TRUE; a BER decoder must not require FF | X.690 7.3, 8.2.2 |
+| INTEGER 0 | 02 01 00 | Decode integer zero | X.690 8.3 |
+| INTEGER 127 | 02 01 7F | Decode 127 | X.690 8.3 |
+| INTEGER 128 | 02 02 00 80 | Decode 128; leading 00 is required to keep the value positive | X.690 8.3 |
+| INTEGER -128 | 02 01 80 | Decode -128 | X.690 8.3 |
+| NULL | 05 00 | Decode NULL | X.690 8.8 |
+| SEQUENCE { INTEGER 1, INTEGER 2 } | 30 06 02 01 01 02 01 02 | Decode ordered components 1 then 2 | X.690 8.9 |
+| Same SEQUENCE, indefinite length | 30 80 02 01 01 02 01 02 00 00 | Decode same value; EOC closes this constructed value | X.690 8.1.3.6, 8.1.5, 8.9 |
+| Constructed OCTET STRING containing segments AB and empty | 24 06 04 02 41 42 04 00 | Decode one OCTET STRING value AB; segment boundary is not abstract data | X.690 8.7 |
+| BIT STRING with five data bits 10100 | 03 02 03 A0 | Decode a five-bit value; unused-bit count is 3 | X.690 8.6 |
+| SET with BOOLEAN TRUE and INTEGER 2, sender-selected order | 31 06 02 01 02 01 01 01 | Decode a SET value independent of component transfer order | X.690 8.11 |
+| CHOICE selects INTEGER 5 | 02 01 05 | Decode the selected INTEGER alternative; no CHOICE wrapper | X.690 8.13 |
+| EXPLICIT context tag [0] around INTEGER 5 | A0 03 02 01 05 | Decode context-specific constructed wrapper then inner INTEGER | X.690 8.14; X.680 tagging contract |
+| IMPLICIT context tag [0] replacing INTEGER tag | 80 01 05 | Decode context-specific primitive tag as INTEGER under the source type | X.690 8.14; X.680 tagging contract |
+
+The following are must-reject fixtures for a BER decoder, subject to the exact input context:
+
+| Malformed input | Expected decision | Reason |
+|---|---|---|
+| 01 00 | Reject | BOOLEAN contents must contain exactly one octet |
+| 01 02 00 00 | Reject | BOOLEAN contents length is not one |
+| 02 02 00 7F | Reject | INTEGER has redundant positive sign octet |
+| 02 02 FF 80 | Reject | INTEGER has redundant negative sign octet |
+| 04 80 41 00 00 | Reject | Primitive OCTET STRING cannot use indefinite length |
+| 04 82 01 | Reject | Truncated long-form Length |
+| 00 00 as a top-level data value | Reject | EOC is not an ordinary value encoding |
+| Definite parent whose child crosses its declared end | Reject | Child extent exceeds parent boundary |
+| Indefinite parent with no matching EOC before input end | Reject | Unterminated constructed value |
+
+The SET vector deliberately demonstrates that BER does not impose DER's tag-sorted SET ordering. The BOOLEAN TRUE alternate vector demonstrates that a receiver must accept permitted non-zero TRUE octets, not only the encoder's preferred FF. The indefinite SEQUENCE demonstrates that EOC is scoped to the active indefinite constructed value.
+
+For every vector, the eventual test record must include: source ASN.1 definition, expected typed value, exact consumed byte count, final cursor, error category (if rejected), and the profile/resource budget used. A successful Decode followed by Encode equality is not the sole oracle: the decoded field identities and abstract values must be checked independently.
+
+
 ### 5.2 PER is a future independent profile
 
 PER is specified by ITU-T X.691 / ISO/IEC 8825-2. It is not a BER variant and does not use BER Identifier/Length/Contents framing.
