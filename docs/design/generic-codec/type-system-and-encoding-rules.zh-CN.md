@@ -452,13 +452,27 @@ PER 实现和证明不属于当前设计任务。
 
 **当前决策：PROPOSED。类型模型、编码规则 Profile、构造器清单和实现均未冻结。**
 
-## 13. 规范性参考
+## 13. 固定的规范基线与参考标准
 
-- ITU-T X.680 / ISO/IEC 8824-1：ASN.1 基本记法规范。定义基础抽象记法和类型。
-- ITU-T X.681 / ISO/IEC 8824-2：信息对象规范。与开放类型使用的对象类和对象集关系有关。
-- ITU-T X.682 / ISO/IEC 8824-3：约束规范。与子类型和约束语义有关。
-- ITU-T X.683 / ISO/IEC 8824-4：ASN.1 规范的参数化。
-- ITU-T X.690 / ISO/IEC 8825-1：BER、CER 和 DER 编码规则。本设计第一阶段仅定义 BER Profile。
-- ITU-T X.691 / ISO/IEC 8825-2：PER 编码规则。仅用于未来架构就绪性分析；当前不实现 PER。
+本提案采用 2021 版 ASN.1 标准族作为设计基线。第一轮逐条款审计使用以下版本：
 
-设计接受前，必须在最终标准追踪矩阵中固定适用版本和修订件。本文件不隐式选择标准版本，也不声称已经完成逐条款符合性分析。
+| 标准 | 固定版本 | 在本设计中的作用 |
+|---|---|---|
+| ITU-T X.680 / ISO/IEC 8824-1 | 02/2021 | 基本记法、内建类型、值、Tagging 记法、可扩展语法 |
+| ITU-T X.681 / ISO/IEC 8824-2 | 02/2021 | 信息对象类、对象、对象集和开放类型控制关系 |
+| ITU-T X.682 / ISO/IEC 8824-3 | 02/2021 | 约束记法和语义 |
+| ITU-T X.683 / ISO/IEC 8824-4 | 02/2021 | ASN.1 参数化 |
+| ITU-T X.690 / ISO/IEC 8825-1 | 02/2021，加 Erratum 1 (09/2021) | 第一套 BER Profile；CER/DER 是独立 Profile，不能默认纳入 |
+| ITU-T X.691 / ISO/IEC 8825-2 | 02/2021 | 仅用于未来 PER 就绪性分析；本阶段不实现 |
+
+§4.5 以 2021 版 X.680 第 17.2 条 BuiltinType 清单为依据。X.690 Profile 必须对照 2021 版及其已发布的 Erratum 1 编写。不能混用已废止版本的条款，除非记录明确的兼容原因。
+
+以下属于相邻编码规则族，不在本阶段范围内：X.692 Encoding Control Notation、X.693 XML Encoding Rules 和 X.696 Octet Encoding Rules。它们进一步说明：编码规则是抽象值上的 Profile 选择，不是抽象类型体系本身。
+
+官方参考：
+- ITU-T X.680 (02/2021)：https://www.itu.int/rec/T-REC-X.680-202102-I/en
+- ITU-T X.681 (02/2021)：https://www.itu.int/rec/T-REC-X.681-202102-I/en
+- ITU-T X.690 (02/2021)：https://www.itu.int/rec/T-REC-X.690-202102-I/en
+- ITU-T X.690 (2021) Erratum 1 (09/2021)：https://www.itu.int/itu-t/recommendations/rec.aspx?lang=en&rec=14779
+
+固定标准版本只是设计基线，不代表已经逐条证明符合标准。接受设计前，仍必须建立标准追踪矩阵，包含精确条款、适用限制、Encode 行为、Decode 接受域、拒绝行为和测试向量。
