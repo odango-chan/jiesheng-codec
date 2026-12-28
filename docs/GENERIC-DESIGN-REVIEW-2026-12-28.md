@@ -300,3 +300,8 @@ The document-level Lean-gate contradiction is also corrected. This does not clos
 - **Placement and Load:** remain the main generic design blockers because they depend on real Schema option inventory, branch activation, unknown-option retention, and complete ownership/boundary policies.
 
 Do not report the generic design as complete or the Rust POC as CI-passing until these gates are met.
+
+
+### 9.1 Exact CI evidence clarification
+
+The latest visible POC workflow run is [52228903081](https://github.com/odango-chan/jiesheng-codec/actions/runs/52228903081), whose workflow head was 9eb54af1395c8f3f14950ab18a6c7656a62ce8a3. It completed SUCCESS and ran the earlier four-test Rust suite. The bounded Region/value-range correction in src/lib.rs is commit 9d1aceb1db25adfb5f3258831d6369e67e92a357 and has no check runs; the current PR head is newer still. Therefore the visible SUCCESS does not validate the 10-test source currently in the branch.
