@@ -116,7 +116,7 @@ No Rust implementation is formally verified until T8 is discharged for the decla
 The project-local formal-verification workspace is maintained under `formal-verification/`:
 
 - [AGENTS.md](AGENTS.md) defines the source-of-truth order, permission boundaries, proof/evidence classifications, theorem-ledger contract, and audit gates.
-- [AUDIT-2026-12-28.md](../../../formal-verification/AUDIT-2026-12-28.md) records the dedicated review of the current design and NAS proof baseline.
+- [AUDIT-2026-12-28.md](../../../references/formal-verification/AUDIT-2026-12-28.md) records the dedicated review of the current design and NAS proof baseline.
 
 The 2026-12-28 audit decision is **NOT READY FOR FORMAL-DESIGN FREEZE — MAJOR CHANGES REQUIRED**. The key blocker is that the consolidated `CodecModel.lean` remains a type/contract skeleton: important semantics, support predicates, costs, and Rust refinement relations are placeholders. Existing kernel-checked Lean theorems remain valid evidence for their stated abstract models, but they do not close the whole Codec proof.
 
@@ -136,20 +136,20 @@ A successful test or Rust/Go match cannot resolve a disagreement in the specific
 The required PR checklist, authority order, compatibility rules, and artifact ownership map are defined in [Agent.md](AGENTS.md) §12. The traceability ledger is an extension of the theorem ledger, not a second tracker.
 
 
-The initial cross-artifact ledger is maintained in [formal-verification/TRACEABILITY.md](../../../formal-verification/TRACEABILITY.md). It records the T0–T8 baseline, provisional F01–F08 crosswalk, existing abstract proof evidence, explicit NOT_IMPLEMENTED Rust mappings, and audit-finding closure conditions. The F-unit mapping is provisional and must not be presented as proof completion.
+The initial cross-artifact ledger is maintained in [formal-verification/TRACEABILITY.md](../../../references/formal-verification/TRACEABILITY.md). It records the T0–T8 baseline, provisional F01–F08 crosswalk, existing abstract proof evidence, explicit NOT_IMPLEMENTED Rust mappings, and audit-finding closure conditions. The F-unit mapping is provisional and must not be presented as proof completion.
 
 
 ## 13. Historical Core model proposal (superseded)
 
-The typed-domain and independent-semantics design is specified in [core-model-design.md](core-model-design.md). It defines the proposed source/plan/model dependency chain, typed wire/value/presence domains, Load preservation, independent Encode/Decode relations, rejection, resource and termination semantics, and the Rust refinement boundary.
+The typed-domain and independent-semantics design is specified in [core-model-design.md](../../../references/formal-verification/design-history/core-model-design-2026-12-28.md). It defines the proposed source/plan/model dependency chain, typed wire/value/presence domains, Load preservation, independent Encode/Decode relations, rejection, resource and termination semantics, and the Rust refinement boundary.
 
-This is a review proposal, not frozen Lean semantics. The reconciled legacy proof crosswalk is maintained in [formal-verification/TRACEABILITY.md](../../../formal-verification/TRACEABILITY.md); the F01–F08 assets are reusable only within their explicitly proved abstract domains.
+This is a review proposal, not frozen Lean semantics. The reconciled legacy proof crosswalk is maintained in [formal-verification/TRACEABILITY.md](../../../references/formal-verification/TRACEABILITY.md); the F01–F08 assets are reusable only within their explicitly proved abstract domains.
 
 
 ## 14. Exact Lean inventory and second-pass review
 
-- [LEAN-THEOREM-INVENTORY.md](../../../formal-verification/LEAN-THEOREM-INVENTORY.md) records all 375 theorem declarations in 88 modules at the exact NAS consolidated commit, compares them with the 357-entry explicit axiom-audit list, and identifies the 18 omissions.
-- [REVIEW-2026-12-28.md](../../../formal-verification/REVIEW-2026-12-28.md) records the second-pass findings on byte-domain soundness, generic/protocol dependency direction, descriptor-to-Load evidence, CoreSyntax closure, generic no-per-message theorem scope, Rust refinement method and audit coverage.
+- [LEAN-THEOREM-INVENTORY.md](../../../references/formal-verification/LEAN-THEOREM-INVENTORY.md) records all 375 theorem declarations in 88 modules at the exact NAS consolidated commit, compares them with the 357-entry explicit axiom-audit list, and identifies the 18 omissions.
+- [REVIEW-2026-12-28.md](../../../references/formal-verification/REVIEW-2026-12-28.md) records the second-pass findings on byte-domain soundness, generic/protocol dependency direction, descriptor-to-Load evidence, CoreSyntax closure, generic no-per-message theorem scope, Rust refinement method and audit coverage.
 
 The review is author-side, not an independent third-party review. The CoreSyntax design remains CHANGES REQUIRED.
 

@@ -82,7 +82,7 @@ Each step needs independent semantic examples, positive/negative/boundary tests,
 
 Every Rust module and externally observable behavior must map to an accepted engineering design requirement and source Schema construct. Before implementing a semantic path, identify its source Schema option, design section, state/error/boundary contract, Rust type/function, and acceptance tests. Record the exact Rust module/type/function and commit in the shared traceability ledger. An optional Lean model may be linked when available, but it is not a prerequisite for completing the whole engineering design.
 
-If code reveals that a design is incomplete, do not silently invent behavior. Stop at the boundary, document the missing decision, and obtain an explicit contract update before treating the behavior as supported. An authorized prototype must be isolated and labeled PROTOTYPE — NOT CONTRACT. After implementation, review the Schema/Rust/test diff together and record exact-head CI and compatibility impact. If Lean artifacts exist for the changed semantics, check them for drift as additional evidence. See [Formal Verification Agent instructions](Agent.md) §12.
+If code reveals that a design is incomplete, do not silently invent behavior. Stop at the boundary, document the missing decision, and obtain an explicit contract update before treating the behavior as supported. An authorized prototype must be isolated and labeled PROTOTYPE — NOT CONTRACT. After implementation, review the Schema/Rust/test diff together and record exact-head CI and compatibility impact. If Lean artifacts exist for the changed semantics, check them for drift as additional evidence. See [Formal Verification Agent instructions](AGENTS.md) §12.
 
 
 ## 9. Implementation-oriented semantic mapping
