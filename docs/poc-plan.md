@@ -1,40 +1,49 @@
-# POC Plan
+# POC and Design Plan
 
 ## Goal
 
-Establish an evidence-based Rust-vs-Go comparison before deciding whether Jiesheng should adopt Rust as its generic runtime. This is a measurement POC only; it does not replace the existing Go NAS implementation.
+Use a fair Rust-vs-Go POC to establish foundational feasibility, then design a protocol-neutral Rust Codec before implementing NAS and PFCP adapters. The POC is not the production architecture and does not justify an end-to-end performance claim.
 
-## Project constraints
+## Project decisions
 
-- Jiesheng is a simple, general-purpose, Schema-driven Codec module.
-- Public conceptual flow remains Load / Decode / Encode.
-- Protobuf DescriptorSet is the runtime message model and input.
-- Protocol-specific wire semantics are supplied as structured metadata/adapters; no message-specific parser.
-- No governance platform, independent registry service, schema language, or intermediate representation is introduced.
-- NAS is the first real protocol target. PFCP can later test whether the abstraction is genuinely protocol-independent.
-- Existing `nas-codec` remains unchanged and serves as the current Go reference.
+- Project: 结绳 · Jiesheng Codec.
+- Runtime direction: Rust, subject to correctness, compatibility, maintainability, and representative performance gates.
+- Scope: generic Schema-driven binary Codec; NAS first, PFCP second.
+- Value model: Protobuf DescriptorSet plus structured custom options/registry metadata. Protobuf is not the protocol wire format.
+- Lifecycle: Load / Decode / Encode.
+- Reference: odango-chan/nas-codec remains the Go reference and differential baseline; it is not normative.
+- Work in this repository does not imply changes to nas-codec or ca-schemas.
 
-## Demo scope
+## Completed first POC
 
-The first executable demo compares the same three workloads in Go and Rust:
+Three equivalent micro-workloads were compared: MSB-first bit-field write/read, loading the same Protobuf FileDescriptorSet, and dynamic Protobuf decode+encode over identical bytes.
 
-1. **Bit-field primitive**: identical MSB-first field positions, widths, deterministic values, write/read order, fixed-size stack buffer, and checksum.
-2. **Descriptor loading**: same generated `FileDescriptorSet`; Go uses `proto.Unmarshal + protodesc.NewFiles`; Rust uses `prost_reflect::DescriptorPool::decode`.
-3. **Dynamic Protobuf round trip**: same descriptor and input wire bytes; decode a dynamic `jiesheng.poc.Sample` message and encode it again.
+The CI run passed on 2026-12-28. Observed medians:
 
-The Rust loader must also demonstrate that the custom `FieldOptions` extension is present and that its value can be read. This is a compatibility smoke test, not yet a full audit of every NAS custom option.
+| Workload | Go | Rust | Relative result |
+|---|---:|---:|---:|
+| Bit-field write/read | 1,997 ns/op | 1,484.25 ns/op | 1.35x |
+| DescriptorSet load | 211,302 ns/op | 191,762 ns/op | 1.10x |
+| Dynamic Protobuf decode+encode | 1,738 ns/op | 706.93 ns/op | 2.46x |
 
-## Phases
+These are single-runner micro-workload results. Rust allocation counts were not measured. They do not represent full NAS wire Decode/Encode or prove that Rust should replace Go in production. See benchmark-results-2026-12-28.md.
 
-- P0: create repository, CI, benchmark harness and methodology.
-- P1: get both implementations compiling and tests passing on the same CI runner.
-- P2: collect repeated measurements and compare medians, variance and allocations.
-- P3: only if the small POC is promising, add the actual NAS DescriptorSet compatibility suite and port the generic wire interpreter incrementally.
+## Revised phases
+
+- **P0 — Feasibility POC: complete.** Equivalent primitive, descriptor, and dynamic Protobuf workloads with reproducible CI evidence.
+- **P1 — Architecture and semantic contract: next.** Define the protocol-neutral engine, Schema source contract, normalized plan, independent Encode/Decode semantics, error/resource model, and proof boundaries.
+- **P2 — Generic construct inventory.** Map every required NAS construct to source contract, normalized plan, formal semantics, Rust execution path, and tests. Unsupported forms remain explicit.
+- **P3 — Rust core vertical slice.** Begin only after P1/P2 design review; start with checked wire primitives and a small compositional layout subset.
+- **P4 — NAS representative vertical slice.** Load the real NAS DescriptorSet and metadata; implement a path spanning framing, shared bits, lengths, conditions, nested/repeated structures, and Placement.
+- **P5 — NAS coverage and acceptance.** Expand to the declared NAS support scope using standards-derived expectations, golden vectors, corpus replay, independent field assertions, and Go differential tests.
+- **P6 — PFCP adapter.** Independently map PFCP standards into the same generic constructs. Reuse generic theorems only where construct semantics and assumptions match; never reuse NAS-specific field constraints as PFCP evidence.
+
+## Next benchmark gate
+
+After a representative generic NAS path exists, compare Go and Rust on identical real DescriptorSets and golden vectors. Measure descriptor load separately from warm Decode and Encode; include small, typical, and large messages; compare decoded field identity/presence/value, consumption boundary, exact bytes where canonical, and semantic equivalence otherwise. Measure latency distributions, throughput, allocations, peak memory, and startup/load cost. Use repeated controlled runs and at least two runner classes where possible.
+
+Do not extrapolate end-to-end performance from the first microbenchmarks.
 
 ## Exit criteria
 
-- Both implementations use the same descriptor artifact and dynamic message wire bytes.
-- Bit-field algorithm and workload are equivalent; cross-language test vectors agree.
-- CI records compiler/runtime versions, runner class, commit, iteration count and raw outputs.
-- Performance claims are limited to measured workloads; no extrapolation to end-to-end NAS Codec.
-- No change to `nas-codec` or `ca-schemas`.
+The POC phase is complete. Production implementation does not begin until architecture, Schema contract, and proof obligations have been reviewed together. No production-readiness or formal-correctness claim is made by this plan alone.
