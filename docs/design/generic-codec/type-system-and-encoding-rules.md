@@ -450,13 +450,27 @@ The following remain open and must not be guessed:
 
 **Current decision: PROPOSED. The type model, encoding profiles, constructor inventory, and implementation are not frozen.**
 
-## 13. Normative references
+## 13. Pinned normative baseline and references
 
-- ITU-T X.680 / ISO/IEC 8824-1: ASN.1 specification of basic notation. Defines the base abstract notation and types.
-- ITU-T X.681 / ISO/IEC 8824-2: information object specification. Relevant to object classes and object-set relationships used by open types.
-- ITU-T X.682 / ISO/IEC 8824-3: constraint specification. Relevant to subtype and constraint semantics.
-- ITU-T X.683 / ISO/IEC 8824-4: parameterization of ASN.1 specifications.
-- ITU-T X.690 / ISO/IEC 8825-1: BER, CER, and DER encoding rules. This design scopes the first profile to BER only.
-- ITU-T X.691 / ISO/IEC 8825-2: PER encoding rules. Referenced for future architecture readiness only; no PER implementation is in scope.
+The design baseline for this proposal is the 2021 ASN.1 family. Use the following editions for the first clause-level audit:
 
-The applicable editions and amendments must be pinned in the final standards traceability matrix before the design is accepted. This document does not silently select an edition or claim clause-level conformance.
+| Standard | Pinned edition | Role in this design |
+|---|---|---|
+| ITU-T X.680 / ISO/IEC 8824-1 | 02/2021 | Basic notation, built-in types, values, tagging notation, extensibility grammar |
+| ITU-T X.681 / ISO/IEC 8824-2 | 02/2021 | Information object classes, objects, object sets, open-type governing relationships |
+| ITU-T X.682 / ISO/IEC 8824-3 | 02/2021 | Constraint notation and semantics |
+| ITU-T X.683 / ISO/IEC 8824-4 | 02/2021 | ASN.1 parameterization |
+| ITU-T X.690 / ISO/IEC 8825-1 | 02/2021 plus Erratum 1 (09/2021) | BER first profile; CER/DER are separate profiles and are not included by implication |
+| ITU-T X.691 / ISO/IEC 8825-2 | 02/2021 | Future PER readiness only; not implemented in this phase |
+
+The 2021 X.680 clause 17.2 BuiltinType inventory is the basis of §4.5. The X.690 profile must be specified against the 2021 edition and its published Erratum 1. Do not mix clauses from superseded editions without recording a compatibility reason.
+
+The following are adjacent encoding-rule families, not in scope for this phase: X.692 Encoding Control Notation, X.693 XML Encoding Rules, and X.696 Octet Encoding Rules. Their existence reinforces that an encoding-rule family is a profile choice over abstract values; it is not the abstract type system itself.
+
+Official references:
+- ITU-T X.680 (02/2021): https://www.itu.int/rec/T-REC-X.680-202102-I/en
+- ITU-T X.681 (02/2021): https://www.itu.int/rec/T-REC-X.681-202102-I/en
+- ITU-T X.690 (02/2021): https://www.itu.int/rec/T-REC-X.690-202102-I/en
+- ITU-T X.690 (2021) Erratum 1 (09/2021): https://www.itu.int/itu-t/recommendations/rec.aspx?lang=en&rec=14779
+
+This edition pin is a design baseline, not a clause-by-clause conformance claim. Acceptance still requires a standards traceability matrix containing exact clause references, applicable restrictions, Encode behavior, Decode acceptance, rejection behavior, and test vectors.
