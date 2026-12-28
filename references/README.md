@@ -1,4 +1,8 @@
-# External Reference Archive (Transitional)
+# External Reference Archive
+
+**Migration status: complete.** The project-authored formal-verification material formerly under `references/formal-verification/` was moved to its canonical `docs/` owners in the history-preserving migration tracked by Issue #19 and PR #20.
+
+This directory now contains only this policy/index file. Do not recreate the migrated project-authored subtree.
 
 This directory is transitional and is being reviewed for consolidation.
 
@@ -12,8 +16,8 @@ Ordinary external standards, specifications, and web pages should be cited by st
 
 Project-authored analysis, extracted NAS inventories, grammar/rule mappings, theorem inventories, Lean records, traceability tables, audits, reviews, and design-history documents belong under their canonical `docs/` owner even when historical or used as proof inputs.
 
-## Migration status
+## Retention policy
 
-Existing project-authored material is not deleted. It will be moved in a separate, reviewable, history-preserving migration after the repository ownership policy is accepted. See `docs/design/repository/directory-ownership.md`, section 3.5, for the proposed destination map.
+Only externally authored original files may be retained here, and only when a concrete licensing, audit, or reproducibility reason requires an in-repository copy. Record source, exact version/commit/date, license or redistribution basis, integrity hash, and retention rationale.
 
-Do not add new project-authored material here while migration is pending.
+Ordinary external standards, specifications, and web pages should be cited by stable identifier and URL. Do not copy them into this repository without a specific reason and permission.
