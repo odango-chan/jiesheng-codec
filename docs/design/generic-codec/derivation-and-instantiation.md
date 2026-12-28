@@ -457,8 +457,8 @@ This document is the sole owner of the end-to-end derivation workflow from proto
 | [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md) | Per-item mapping, disposition, and readiness for pinned NAS source | Supplies protocol-instance evidence |
 | [Semantic Contracts](semantic-contracts.md) | CoreSyntax types, constructor semantics, composition, independent relations | Defines exact target syntax meaning |
 | [NAS Framing](../../validation/nas/nas-framing.md) | NAS framing facts, boundaries, and examples | Supplies outer-frame facts |
-| [Formal Verification](../../verification/formal/formal-verification.md) | Proof obligations derived from accepted contracts | Defines later proof plan |
-| [Rust Runtime](rust-runtime.md) | Mapping accepted contracts to Rust APIs/state | Defines implementation refinement |
+| [Formal Verification](../../verification/formal/formal-verification.md) | Proof obligations derived from the normative semantic definitions | Defines later proof plan |
+| [Rust Runtime](rust-runtime.md) | Mapping engineering contracts to Rust APIs/state | Defines implementation refinement |
 | [PFCP Roadmap](../../protocol-roadmap.md) | PFCP sequencing and scope after NAS | Defines cross-validation order |
 
 This document does not copy the complete definitions or inventories owned by these documents. If its summary conflicts with an owner document, revise the owner first and then synchronize this document.
