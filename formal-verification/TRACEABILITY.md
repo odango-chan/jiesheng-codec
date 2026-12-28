@@ -113,3 +113,12 @@ All eight legacy Issues remain OPEN in the retrieved GitHub state. Their recorde
 ### 6.4 Updated audit disposition
 
 FV-AUD-008 is **PARTIALLY RESOLVED as a documentation/traceability gap**: the canonical crosswalk is now explicit and linked to the existing theorem assets. It remains **OPEN as a proof-reconciliation task** until every theorem in the consolidated source is inventoried with fully qualified name, module, exact source commit, assumptions, axiom audit, and the exact legacy F-unit mapping. No T0–T8 obligation is marked complete by this update.
+
+
+## 7. Exact Lean source inventory and review status (2026-12-28)
+
+The source theorem inventory at NAS consolidated commit `e87ce8adf53550152b2f3858e69aecd599a373fd` is recorded in [LEAN-THEOREM-INVENTORY.md](LEAN-THEOREM-INVENTORY.md). It enumerates 375 declarations in 88 modules; the explicit workflow axiom allowlist covers 357 and omits 18 declarations. Full theorem signatures/assumption normalization is still open.
+
+The second-pass findings are recorded in [REVIEW-2026-12-28.md](REVIEW-2026-12-28.md). In particular, existing generic-core and CIoT proofs use unbounded `List Nat` wire elements, generic-core imports the CIoT-specific module, and the CIoT descriptor snapshots are not connected to actual DescriptorSet loading. These results remain local mathematical/model evidence; they do not discharge generic Load, byte-domain Decode soundness, or Rust refinement.
+
+The no-per-message-proof requirement is explicit: generic Load/Plan/Runtime theorems must quantify over all well-formed descriptors and plans within the supported CoreSyntax profile. Adding a message using existing constructors requires Schema plus automated profile/conformance validation, not a bespoke Lean theorem.
