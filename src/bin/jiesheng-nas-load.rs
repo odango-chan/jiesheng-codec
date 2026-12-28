@@ -36,13 +36,14 @@ fn main() {
     let extension = pool.get_extension_by_name("nascodec.v1.nas").expect("NAS field extension exists");
     let message = pool.get_message_by_name("ca.protocol.nas.v1.AuthenticationRequest").expect("AuthenticationRequest exists");
     let field = message.get_field_by_name("authentication_parameter_rand").expect("authentication_parameter_rand exists");
+    let metadata = match field.options().get_extension(&extension).as_ref() {
+        Value::Message(metadata) => metadata.clone(),
+        other => panic!("NAS custom option was not decoded as a message: {other:?}"),
+    };
     let read_iei = || -> u32 {
-        match field.options().get_extension(&extension).as_ref() {
-            Value::Message(metadata) => match metadata.get_field_by_name("iei").as_deref() {
-                Some(Value::U32(value)) => *value,
-                other => panic!("NAS IEI metadata has unexpected value: {other:?}"),
-            },
-            other => panic!("NAS custom option was not decoded as a message: {other:?}"),
+        match metadata.get_field_by_name("iei").as_deref() {
+            Some(Value::U32(value)) => *value,
+            other => panic!("NAS IEI metadata has unexpected value: {other:?}"),
         }
     };
     assert_eq!(read_iei(), 33, "NAS custom option IEI");
