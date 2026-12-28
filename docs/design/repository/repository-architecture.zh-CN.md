@@ -48,15 +48,16 @@ Python Facade 必须成为稳定兼容边界。即使 Rust 内部模块调整，
 │   └── jiesheng_codec/             # 公共 Python 包
 ├── rust/
 │   └── crates/
-│       ├── jiesheng-core/          # 协议无关 Codec 引擎
+│       ├── jiesheng-core/          # 协议无关 Codec 引擎；tests/fixtures/ 仅放 Rust 专属数据
 │       └── jiesheng-python/        # 私有 PyO3 扩展
 ├── tests/
-│   ├── python/                     # 公共 Python API/包测试
-│   └── vectors/                    # 跨语言 Golden Vector
+│   ├── python/                     # Python API/绑定测试
+│   │   └── fixtures/               # Python 专属测试框架数据；不作为协议 Oracle
+│   └── vectors/                    # 所有语言共同使用的一套规范跨语言向量
 ├── benches/                        # 生产引擎性能基准
 ├── tools/                          # 仓库维护和验证工具
 ├── scripts/                        # 可复现的开发/CI 入口
-├── references/                     # 历史材料和导入证据
+├── references/                     # 过渡目录；迁移后仅保留外部原始材料
 ├── Cargo.toml                      # Rust Workspace 根清单
 ├── pyproject.toml                  # Python 构建元数据和 Python 工具配置
 ├── rust-toolchain.toml             # Rust 工具链/组件
@@ -133,16 +134,22 @@ Rust Core 不得依赖 Python。Python 绑定不得包含 NAS/PFCP 专用逻辑�
 
 Rust Protobuf 技术栈仍需决策。例如 `prost` + `prost-reflect`，或其他能够保留 Descriptor 信息的实现。选择时必须验证自定义 Option、未知字段/Option、源位置、确定性加载和 Python 值互操作要求。POC 使用的依赖不自动成为生产选型。
 
-## 5. 测试、向量与性能基准归属
+面向运行时的 Descriptor 合同如下：
 
-- Rust 单元测试跟随所属 Crate；Rust 集成测试放在该 Crate 的 `tests/`。
-- 公共 Python 行为放在 `tests/python/`，测试已安装或 editable 的包边界，不直接导入 Rust 内部模块。
-- 跨语言 Golden Vector 放在 `tests/vectors/`。每条向量记录来源、输入字节、预期字段身份/存在性/值、消费边界、Encode 预期和错误。预期结果必须独立推导。
-- 固定版本协议 Schema 快照留在 `examples/`，不属于生成输出。
-- 生产性能基准放在 `benches/`，分别测量 Load 和热路径 Decode/Encode。
-- 历史可行性 POC 只能放在 `experiments/poc/`。生产 Crate 不得依赖 POC；POC 结果不构成一致性证据。
+- Python `Load` Facade 接收调用方提供的序列化 DescriptorSet 字节，并将其传给 Rust Core。
+- Rust Core 在内存中解析和校验这些字节。Core 合同不接收文件系统路径，也不执行文件 I/O 或调用生成器。
+- 文件获取、Schema 生成、生成产物位置、来源追溯和保留策略，统一由[目录归属与工件治理](directory-ownership.zh-CN.md)第 3.2 节规定。
+- DescriptorSet 是通用引擎消费的结构化 Schema 数据，不是 NAS/PFCP 专用生成应用代码。任何生成实现代码的例外均由目录归属政策管理，并需要单独批准。
 
-生成的 DescriptorSet、Wheel、构建输出、性能临时结果和测试缓存默认不提交。只有明确的可复现性要求才能例外。固定版本 Schema 源和来源记录应提交。
+## 5. 测试与性能基准布局
+
+- Rust 单元测试和集成测试跟随所属 Rust Crate。
+- `tests/python/` 下的 Python 测试验证已安装或 editable 的公共包、打包和绑定边界。不得直接导入 Rust 内部模块。
+- 跨语言规范向量库、语言专属测试框架夹具、来源追溯、独立 Decode/Encode Oracle、POC 夹具提升流程和测试数据 Git 策略，统一由[目录归属与工件治理](directory-ownership.zh-CN.md)第 3.3 节规定。向量文件格式仍是独立的前置设计决策；本文不定义该格式。
+- 生产性能基准在公共 API 边界和基准方法获批后放在 `benches/`。Load 与热路径 Decode/Encode 应分别测量。
+- POC 测量仅属于可行性证据，不是生产性能基准或一致性证据。
+
+生成的 DescriptorSet、Wheel、构建输出、性能临时结果和测试夹具是否跟踪或忽略，以目录归属文档为唯一依据。本文不重复这些 Git 策略。
 
 ## 6. 静态工具与配置
 
@@ -163,7 +170,7 @@ Rust Protobuf 技术栈仍需决策。例如 `prost` + `prost-reflect`，或其�
 | Protobuf | 固定版本 `protoc` 和生成脚本 | 生成漂移/来源检查 |
 | 统一入口 | `noxfile.py`（通过 Nox 执行） | `nox -s fmt lint test package ci` |
 
-每种工具只保留一个版本来源。Action 和工具链版本需要固定。使用 `noxfile.py` 作为跨平台任务入口，避免要求所有开发平台都安装 GNU Make。使用 `uv.lock` 固定 Python 开发工具环境。不要一次性引入所有检查器；每个工具都必须有明确的失败类型和本地执行命令。
+CI 可复现等级和控制措施统一遵循[目录归属与工件治理](directory-ownership.zh-CN.md)第 3.7 节。使用 `noxfile.py` 作为跨平台任务入口，避免要求所有开发平台都安装 GNU Make。使用 `uv.lock` 固定 Python 开发工具环境。不要一次性引入所有检查器；每个工具都必须有明确的失败类型和本地执行命令。
 
 ## 7. CI 设计
 
@@ -173,9 +180,11 @@ Rust Protobuf 技术栈仍需决策。例如 `prost` + `prost-reflect`，或其�
 2. **rust-check.yml**：格式、Clippy、Rust 单元/集成测试、依赖策略。
 3. **python-check.yml**：Ruff、Pyright、pytest、包元数据检查。
 4. **wheel-build.yml**：多平台 Wheel 矩阵、安装 Wheel、运行 Python API 冒烟测试。
-5. **schema-check.yml**：固定 Schema 来源、DescriptorSet 生成、生成漂移检查。
+5. **schema-check.yml**：在 `examples/**`、生成器锁定/配置或生成脚本变化时运行；按照[目录归属与工件治理](directory-ownership.zh-CN.md)第 3.2 节规定的工件生命周期和确定性生成要求，验证 Schema 来源与生成过程。
 6. **poc.yml**：只运行可行性实验；仅对 `experiments/poc/**` 路径变化触发，也支持手动启动。
 7. **release.yml**：Owner 批准后的 Tag/Release 流程。
+
+当前 POC Workflow 的可复现等级和证据限制统一记录在[目录归属与工件治理](directory-ownership.zh-CN.md)第 3.7 节。本文不提升其证据等级，也不授权修改 POC Workflow。
 
 默认 PR 门禁应运行相关的确定性检查。仅修改文档时不应运行 POC 性能测试。发布前必须完成支持平台上的 Wheel 构建。
 

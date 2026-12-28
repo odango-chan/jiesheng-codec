@@ -48,15 +48,16 @@ The Python facade must remain usable as the stable compatibility boundary if the
 │   └── jiesheng_codec/             # Public Python package
 ├── rust/
 │   └── crates/
-│       ├── jiesheng-core/          # Protocol-neutral Codec engine
+│       ├── jiesheng-core/          # Protocol-neutral Codec engine; tests/fixtures/ is Rust-only
 │       └── jiesheng-python/        # Private PyO3 extension
 ├── tests/
-│   ├── python/                     # Public Python API/package tests
-│   └── vectors/                    # Language-neutral golden vectors
+│   ├── python/                     # Python API/binding tests
+│   │   └── fixtures/               # Python-only harness data; no protocol oracle
+│   └── vectors/                    # One canonical language-neutral corpus for all languages
 ├── benches/                        # Production-engine benchmarks
 ├── tools/                          # Maintainer validation/generation tools
 ├── scripts/                        # Reproducible developer/CI entry points
-├── references/                     # Historical material and imported evidence
+├── references/                     # Transitional; external original materials only after migration
 ├── Cargo.toml                      # Rust workspace root
 ├── pyproject.toml                  # Python build metadata and Python tool config
 ├── rust-toolchain.toml             # Rust toolchain/channel/components
@@ -133,16 +134,22 @@ The repository uses Protobuf as the Schema/model representation. It is not the N
 
 The exact Rust Protobuf stack (for example, `prost` plus `prost-reflect`, or another Descriptor-preserving implementation) remains a design decision. It must be selected using the requirements for custom options, unknown fields/options, source locations, deterministic loading, and Python value interoperability. The feasibility POC's dependency choice is not automatically the production choice.
 
-## 5. Test, vector and benchmark ownership
+The runtime-facing Descriptor contract is:
 
-- Rust unit tests live with the owning Rust crate; Rust integration tests live in that crate's `tests/` directory.
-- Public Python behavior is tested under `tests/python/`, against an installed/editable package boundary rather than importing Rust internals.
-- Cross-language golden vectors live under `tests/vectors/`. Each vector records provenance, input bytes, expected decoded field identity/presence/value, consumed boundary, expected Encode behavior, and expected errors. Expected results must be independently derived.
-- Pinned protocol Schema snapshots remain under `examples/`; they are not generated output.
-- Production benchmarks live under `benches/` and measure Load separately from warm Decode and Encode.
-- Historical feasibility POCs live only under `experiments/poc/`. They are not imported by production crates and are not conformance evidence.
+- The Python `Load` facade accepts caller-supplied serialized DescriptorSet bytes and passes them to Rust Core.
+- Rust Core parses and validates those bytes in memory. Its core contract does not accept filesystem paths and does not perform file I/O or invoke a generator.
+- File acquisition, Schema generation, generated-output placement, provenance, and retention are governed exclusively by [Directory Ownership and Artifact Governance](directory-ownership.md), section 3.2.
+- DescriptorSet is structured Schema data consumed by the generic engine. It is not NAS/PFCP-specific generated application code. Any generated implementation-code exception is governed by the ownership policy and requires separate approval.
 
-Generated DescriptorSets, wheel files, build output, benchmark scratch output, and test caches are not committed unless a specific reproducibility requirement justifies a checked-in artifact. Pinned source Schema and provenance records are committed.
+## 5. Test and benchmark layout
+
+- Rust unit and integration tests are colocated with the owning Rust crate.
+- Python tests under `tests/python/` validate the installed/editable public package, packaging, and binding boundary. They must not import Rust internals directly.
+- The canonical cross-language vector corpus, language-local harness fixtures, provenance, independent Decode/Encode oracles, POC-fixture promotion, and test-data Git policy are governed exclusively by [Directory Ownership and Artifact Governance](directory-ownership.md), section 3.3. The vector file format remains a separate prerequisite decision; this document does not define it.
+- Production benchmarks belong under `benches/` after the production API boundary and benchmark method are approved. Measure Load separately from warm Decode and Encode.
+- POC measurements remain feasibility evidence only. They are not production benchmarks or conformance evidence.
+
+The directory-ownership document is the sole authority for whether generated DescriptorSets, wheels, build output, benchmark scratch output, and test fixtures are tracked or ignored. This architecture document does not restate those Git policies.
 
 ## 6. Static tooling and configuration
 
@@ -163,7 +170,7 @@ Keep tool configuration discoverable at the repository root and avoid multiple c
 | Protobuf | pinned `protoc` and generation scripts | generated drift/provenance check |
 | Unified entry points | `noxfile.py` (run with Nox) | `nox -s fmt lint test package ci` |
 
-Use one version source per tool. Pin action versions and toolchain versions. Use `noxfile.py` as the cross-platform task entry point rather than requiring GNU Make on every developer platform. Pin Python development tools with `uv.lock`. Avoid adding every available checker at once; each tool must have a clear failure class and a documented local command.
+Apply the CI reproducibility tiers and controls in [Directory Ownership and Artifact Governance](directory-ownership.md), section 3.7. Use `noxfile.py` as the cross-platform task entry point rather than requiring GNU Make on every developer platform. Pin Python development tools with `uv.lock`. Avoid adding every available checker at once; each tool must have a clear failure class and a documented local command.
 
 ## 7. CI design
 
@@ -173,9 +180,11 @@ Separate the workflows by responsibility:
 2. **rust-check.yml** — formatting, Clippy, Rust unit/integration tests, dependency policy.
 3. **python-check.yml** — Ruff, Pyright, pytest, package metadata checks.
 4. **wheel-build.yml** — platform wheel matrix, install built wheel, run Python API smoke tests.
-5. **schema-check.yml** — pinned Schema provenance, DescriptorSet generation, generated drift checks.
+5. **schema-check.yml** — runs on changes to `examples/**`, generator lock/configuration, or generation scripts; validates Schema provenance and generation according to the artifact lifecycle and deterministic-generation requirements in [Directory Ownership and Artifact Governance](directory-ownership.md), section 3.2.
 6. **poc.yml** — feasibility experiments only; path-filtered to `experiments/poc/**` and manual dispatch.
 7. **release.yml** — tag/release process after Owner approval.
+
+The current POC workflow's reproducibility tier and evidence limits are recorded in [Directory Ownership and Artifact Governance](directory-ownership.md), section 3.7. This architecture document does not upgrade that evidence or authorize POC workflow changes.
 
 The default PR gate should run the relevant deterministic checks without running the POC benchmark on documentation-only changes. Wheel builds should run on supported platforms before a release is considered.
 
