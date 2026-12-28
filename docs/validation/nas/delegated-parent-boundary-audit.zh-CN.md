@@ -757,3 +757,154 @@
 - 1 项存在真正的子结构边界不确定性：Unknown Packet Filter Component。未知 type 不一定能推导 value 长度；Codec 必须支持停止子结构解析，而不是猜测边界。
 - 本批把“未知值可保留”拆成两个不同命题：**未知语义但 framing 已知**时，可以有界保留；**framing 本身未知**时，不能声称可以继续解析或字节级往返。
 - 尚未执行 Codec Runtime 验证；TS 24.301、TS 24.526、RFC 7542 等外部语义引用的版本/条款完整性仍需核验。
+
+
+## 2.15 第七批核验结果（第 59–69 项）
+
+| Rule / 字段 | 所属结构 | 边界来源 | 初步结论 |
+|---|---|---|---|
+| `R-DELEGATED-ATSSS-CONTAINER` | `AtsssContainer.value` | 外层 Type 6 TLV-E 两字节长度 | 外层 IE 长度定界；TS 24.193 定义容器内部语义 |
+| `R-DELEGATED-REMOTE-UE-HPLMN-ID` | `RemoteUeContext.hplmn_id` | Remote UE Context entry length；字段固定 3 octets | 父级 entry 定界 + 固定宽度；PLMN ID 内容从第二 octet 开始 |
+| `R-DELEGATED-REMOTE-UE-ID-NAI` | `RemoteUeIdNai.nai` | 同一 context 的 `length_of_remote_ue_id` | 局部长度定界；TS 23.003 定义 NAI 语义 |
+| `R-DELEGATED-REMOTE-UE-ID-MOBILE-IDENTITY` | `RemoteUeIdMobileIdentity.mobile_identity` | 同一 `length_of_remote_ue_id` | 局部长度定界；复用 TS 24.501 5GS Mobile Identity value-part 结构 |
+| `R-DELEGATED-MBS-START-TIME` | `ReceivedMbsInformation.mbs_start_time` | presence flag 决定出现；固定 6 octets | 条件出现 + 固定宽度；TS 24.008 定义时间值语义 |
+| `R-DELEGATED-MBS-BACK-OFF-TIMER` | `ReceivedMbsInformation.mbs_backoff_timer` | presence flag 决定出现；固定 1 octet | 条件出现 + 固定宽度；TS 24.008 定义 timer 值语义 |
+| `R-DELEGATED-MBS-TAI-LIST` | `MbsTaiList.tai_list_contents` | 同一结构的一字节 `length_of_mbs_tai_list_contents` | 局部长度定界；内部 TAI list 语义由 TS 24.501 9.11.3.9 定义 |
+| `R-DELEGATED-ECS-FQDN` | `EcsFqdnAddress.fqdn_value` | 同一结构的一字节 `length_of_fqdn_value` | 局部长度定界；TS 23.003 定义 FQDN 编码 |
+| `R-DELEGATED-ECS-UPPER-LAYER-INFORMATION` | `EcsUnspecifiedAddressInformation.upper_layer_information` | 外层 ECS IE end；该分支消费剩余 value octets | 父级剩余区间定界；必须是终止分支，不得再从同一 value 解析后续 sibling |
+| `R-DELEGATED-ECS-GEOGRAPHICAL-SERVICE-AREA` | `EcsGeographicalValidityContents.geographical_service_area` | 同一结构的两字节 `length_of_spatial_validity_condition_contents` | 局部长度定界；TS 23.032 定义地理描述语义 |
+| `R-DELEGATED-N3QAI-TS24502-PARAMETER-CONTENTS` | `N3qaiDelegatedParameterContents.parameter_contents` | 同一 `N3qaiParameter` 的一字节 length | 局部长度定界；identifier 选择 TS 24.502 内容格式 |
+
+### 2.15.1 ATSSS Container
+
+- ATSSS Container 在 TS 24.501 中是 Type 6 IE。
+- 消息出现项明确使用两字节长度字段，value 范围为 0..65535 octets。
+- 容器内容由 TS 24.193 定义，但 TS 24.501 的引用没有给出 TS 24.193 的具体条款；Release 19 的精确版本也未固定。
+- Decode 必须先按外层 TLV-E length 建立 value slice，再将该 slice 交给 ATSSS 上层解析器。
+- 上层解析器不得读取下一个 NAS IE。若上层语法无法识别，也仍可在外层边界内保留原始 value。
+- Encode 必须先生成完整 ATSSS value，再写入两字节 NAS length。
+
+**边界结论：** 外层 IE 长度定界。TS 24.193 拥有内部语义，不拥有 NAS IE 的消费范围。
+
+### 2.15.2 Remote UE HPLMN ID
+
+- Remote UE Context 位于 Remote UE Context List 中。
+- List 先给出 context count；每个 context 再以一字节 entry length 定界。
+- HPLMN ID 仅在 Remote UE ID type 为 PRUK ID 且 format 为 64-bit string 时出现。
+- Schema 规定该字段固定 3 octets，并按 PLMN ID information element 的 value part 编码，从第二 octet 开始。
+- Decode 必须同时满足条件 presence、3-octet 固定宽度和当前 Remote UE Context entry end。
+- Encode 必须在满足条件时写入恰好 3 octets。不能将它当成独立 NAS IE，也不能越过当前 context。
+
+**边界结论：** 父级 entry 定界 + 固定宽度。TS 24.554 定义 PLMN ID 表示语义；外层 context length 决定其可消费范围。TS 24.554 版本仍待固定。
+
+### 2.15.3 Remote UE ID NAI
+
+- Remote UE Context 中的 Remote UE ID 前有 `length_of_remote_ue_id`。
+- Remote UE ID type 选择 NAI、64-bit string 或 5GS Mobile Identity 分支。
+- NAI 分支由 TS 23.003 定义格式；TS 24.501 的引用未固定 TS 23.003 版本。
+- Decode 必须先按 `length_of_remote_ue_id` 精确切片，再执行 NAI / UTF-8 语义解析。
+- Encode 必须先生成 NAI 内容，再计算 Remote UE ID length。
+- NAI 解析器不得读取后续 protocol/address information 或可选 HPLMN ID。
+
+**边界结论：** 局部长度定界。外部规范定义 NAI 语义，不定义 Remote UE Context 后续字段的偏移。
+
+### 2.15.4 Remote UE ID Mobile Identity
+
+- Mobile Identity 分支同样位于 `length_of_remote_ue_id` 的范围内。
+- Schema 将其定义为 TS 24.501 clause 9.11.3.4 的 5GS Mobile Identity value part，按 IMEI / IMEISV 类型从第四 octet 开始。
+- 这里委托的是已在 NAS Schema 中定义的另一种 NAS value-part 结构，不是任意 opaque 字节。
+- Decode 应复用 5GS Mobile Identity 对应的解析语义，但输入必须限制在 Remote UE ID length slice 内。
+- Encode 应复用对应 value-part 编码规则，并验证生成长度与 `length_of_remote_ue_id` 一致。
+- IMEI / IMEISV 的内部结构验证与 Remote UE Context 的外层 entry length 是两个不同层级的合同。
+
+**边界结论：** 局部长度定界 + 结构复用。此项应优先考虑 Schema 类型复用，而不是把已知 NAS 结构降级为 opaque bytes。
+
+### 2.15.5 MBS Start Time
+
+- Received MBS Information 通过 MTI 指示是否包含 MBS start time。
+- 当该标志指示包含时，字段固定为 6 octets。
+- Schema 将其委托给 TS 24.008 clause 10.5.3.9 的 octets 2..7。
+- 该字段没有独立长度字段；其边界来自 presence 条件和固定宽度。
+- Decode 必须先判断 MTI，再消费恰好 6 octets，并检查不超过父级 IE end。
+- Encode 必须按 TS 24.008 的时间编码生成 6 octets。不得把后续 timer 或 security container 字节并入 start time。
+
+**边界结论：** 条件出现 + 固定宽度。外部规范拥有时间值语义，NAS Schema 的条件和固定宽度决定 framing。
+
+### 2.15.6 MBS Back-off Timer
+
+- Received MBS Information 通过 MTI 指示是否包含 MBS back-off timer。
+- 出现时固定为 1 octet，采用 TS 24.008 clause 10.5.7.4a 描述的 octet 3 编码。
+- 它与 MBS Start Time 共用 timer presence 规则，但两者各自的宽度不同。
+- Decode 必须按对应 presence flag 消费恰好 1 octet，并受父级 IE end 限制。
+- Encode 必须按 TS 24.008 timer 编码生成 1 octet。
+- 不应因为外部 timer 规范具有多个 timer 类型，就把此处字段建模成任意长度。
+
+**边界结论：** 条件出现 + 固定宽度。此项无需独立 length 字段。
+
+### 2.15.7 MBS TAI List
+
+- MBS TAI List 按 TS 24.501 clause 9.11.3.9 的 5GS Tracking Area Identity List value-part 编码。
+- 其内部先有一字节 contents length，随后是对应数量的 contents octets。
+- contents 可包含一个或多个 partial tracking area identity lists。
+- Decode 必须先读取一字节 length，再在该 slice 内解析 TAI list。解析器不得越过该 slice。
+- Encode 必须先编码 TAI list contents，再生成一字节 length。
+- 该结构嵌在 Received MBS Information 中；外层 IE end 仍是最终上限。
+
+**边界结论：** 局部长度定界。内部语义复用 NAS 已定义的 TAI list 结构；不能只把它当作外部 opaque payload。
+
+### 2.15.8 ECS FQDN
+
+- ECS FQDN address 包含一字节 FQDN length，后接 FQDN value。
+- FQDN 编码语义委托给 TS 23.003 clause 19.4.2。
+- Decode 必须按 `length_of_fqdn_value` 精确切片，再解析 FQDN label encoding。
+- Encode 必须按 TS 23.003 生成 FQDN value，再计算一字节 length。
+- 外层 ECS IE end 仍需检查，防止内部 length 越界。
+
+**边界结论：** 局部长度定界。TS 23.003 只拥有 FQDN value 语义。
+
+### 2.15.9 ECS Unspecified Address Information
+
+- 当 ECS address type 为 unspecified 时，TS 24.501 table 9.11.4.34.1 要求将该地址 IE 的剩余字段交给上层。
+- Schema 将剩余 octets 放入 `upper_layer_information`，没有再定义内部 length。
+- 因此其边界不是字段自身长度，而是当前 ECS address / 外层 IE 的结束位置。
+- Decode 必须把当前分支之后的全部剩余 value octets 作为一个 opaque slice 交给上层。
+- 该分支必须是当前 ECS address value 的终止分支。若同一父级布局还需要解析 sibling 字段，则不能直接使用 consume-rest 语义，必须先证明协议给出了额外边界。
+- Encode 必须原样写回该 opaque slice，不能自行添加内部长度或尝试拆分。
+
+**边界结论：** 父级剩余区间定界（consume-rest）。这是合法的委托模式，但必须在 Schema / Runtime 中明确标记为终止消费，防止 sibling 越界或吞并。
+
+### 2.15.10 ECS Geographical Service Area
+
+- Geographical validity contents 由两字节长度和后续 geographical service area 构成。
+- 地理描述格式委托给 TS 23.032；当前引用没有固定该规范版本。
+- Decode 必须按两字节 length 切片，再在切片内解析地理描述。
+- Encode 必须先生成地理描述内容，再计算两字节 length。
+- TS 23.032 的解析器不得越过该 slice；外层 ECS IE end 仍是最终上限。
+
+**边界结论：** 局部长度定界。外部规范定义地理描述语义，NAS 内部 length 控制消费边界。
+
+### 2.15.11 N3QAI Delegated Parameter Contents
+
+- N3QAI Parameter 由 identifier、一字节 length 和 contents 构成。
+- 对 07H..0DH 等已知参数，identifier 选择 TS 24.502 table 9.3.1.1-2 对应的内容格式。
+- 未知 identifier 仍由同一个一字节 length 定界；Schema 另有 UnknownN3qaiParameterContents 分支。
+- Decode 必须先按一字节 length 切片，再根据 identifier 选择 TS 24.502 解析器。未知参数可以在该切片内保留。
+- Encode 必须根据实际 parameter contents 生成 length。
+- 当前 TS 24.502 版本未固定。不同 identifier 的具体语义和取值约束仍需按条款核验，但不改变 NAS parameter framing 的边界所有权。
+
+**边界结论：** 局部长度定界。TS 24.502 拥有特定参数内容语义，NAS parameter length 拥有字节范围。
+
+## 2.16 第七批小结
+
+- 第七批：11/78 完成 Schema 源合同追踪；累计 69/78，剩余 9 项。
+- 6 项由显式局部长度定界：Remote UE ID NAI、Remote UE ID Mobile Identity、MBS TAI List、ECS FQDN、ECS Geographical Service Area、N3QAI parameter contents。
+- 1 项由外层 Type 6 TLV-E 长度定界：ATSSS Container。
+- 1 项由父级 Remote UE Context entry length + 固定 3 octets 定界：HPLMN ID。
+- 2 项由条件 presence + 固定宽度定界：MBS Start Time（6 octets）和 MBS Back-off Timer（1 octet）。
+- 1 项由父级 ECS IE 的剩余区间定界：ECS Unspecified Address Information。它必须是终止分支，属于 consume-rest，不得继续解释同一 value 中的后续 sibling。
+- 本批新增一项重要通用语义：**ConsumeRest / ParentRemainder**。它与显式 Length、Count、FixedWidth 不同，必须显式表达“当前分支消费父级剩余区间”，并由静态布局检查保证该分支之后没有待解析 sibling。
+- 结构复用方面，Remote UE ID Mobile Identity 和 MBS TAI List 都引用 NAS 已有结构，不应仅因登记为 delegated 就降级成 opaque bytes。
+- GPRS Timer 1/2/3 的字段 notes 均写作 “variable-length”，但各自 IE 元数据均为固定 1 octet；这与 Serving PLMN Rate Control 的类似矛盾一起列入 Schema 文本一致性问题。Time Duration 的 value bounds 目前缺失，需检查所有使用位置的 framing 是否均由父级 IE 明确提供。
+- 外部规范版本仍待核验：TS 24.193、TS 24.554、TS 23.003、TS 24.008、TS 23.032、TS 24.502，以及 TS 24.301 的非特定 Release 19 引用。
+- 本批仍未执行 Codec Runtime 验证。
+
