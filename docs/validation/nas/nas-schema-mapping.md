@@ -336,6 +336,18 @@ The 82 nested steps comprise 69 FIELD, 6 REPEATED_ELEMENT, 5 LENGTH_FIELD and 2 
 
 The 14 nested-only rules are legitimate child layouts. They must not be mistaken for orphan definitions. The 100 direct-only rules are entry layouts that are not referenced as children by another ElementLayout. The remaining 91 rules participate in both roles. All 205 have a traceable entry point or parent edge.
 
+
+A typed-reference check also covered the non-layout rule edges in all 905 steps:
+
+| Reference | Occurrences | Resolution |
+|---|---:|---|
+| `element_layout_rule_id` | 145 | All resolve to an existing ELEMENT_LAYOUT rule |
+| `length_derivation_rule_id` | 84 | All resolve to an existing LENGTH_DERIVATION rule |
+| `count_rule_id` | 31 | All resolve to an existing COUNT rule |
+| `condition_rule_id` | 64 | All resolve to an existing CONDITIONAL rule |
+
+In addition, all 48 FIELD steps that reference a nested layout name a field present in their `element_message`. All 27 `length_from_field` references (24 on FIELD and 3 on CONDITIONAL_BLOCK) resolve to a sibling field in that message. No unresolved typed reference was found in these audited edges.
+
 This establishes reference closure for the current local registry. It does not establish normative correctness or Runtime support.
 
 ### 4.1.10 Concrete lowering obligations and two unresolved source contracts
