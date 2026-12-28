@@ -44,7 +44,7 @@ The evidence unit is the exact theorem proposition plus its definitions, imports
 
 ## 4. Crosswalk decision
 
-The canonical F01–F08 ↔ T0–T8 table remains in [TRACEABILITY.md §6](TRACEABILITY.md). This file adds the semantic boundary behind that mapping. In particular:
+The canonical F01–F08 ↔ T0–T8 table remains in [TRACEABILITY.md §6](../traceability/TRACEABILITY.md). This file adds the semantic boundary behind that mapping. In particular:
 
 - **T0:** no current theorem establishes DescriptorSet → SourceContract → actual Load output preservation.
 - **T1:** registry/selector and local rejection facts are reusable, but the unified support/WF/fail-closed Load contract is absent.

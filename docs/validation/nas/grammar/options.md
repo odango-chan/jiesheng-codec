@@ -1,6 +1,6 @@
 # 选项合同 · 226 个字段与 130 个枚举值
 
-[语法设计](../../docs/design/formal-verification/grammar-coverage.zh-CN.md) · [字段与枚举](options.md) · [规则](rules.md) · [步骤](steps.md) · [引用](refs.md)
+[语法设计](../../../design/generic-codec/grammar-coverage.zh-CN.md) · [字段与枚举](options.md) · [规则](rules.md) · [步骤](steps.md) · [引用](refs.md)
 
 固定 DescriptorSet 858133e3，Schema 2.4.0，Registry 8。统计动态解析后的 ListFields，重复项按元素计。隐式默认零值可能没有独立记录。入口表示审查职责，不代表已经验证。Evidence 只保留来源，不从文字生成执行逻辑。
 

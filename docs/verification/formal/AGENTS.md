@@ -16,7 +16,9 @@ Define how properties of the generic Codec design are stated, decomposed, and ev
 4. `docs/design/generic-codec/semantic-contracts.md`.
 5. `docs/design/generic-codec/grammar-coverage.md`.
 6. This directory's `README.md`.
-7. Existing theorem inventories and evidence under `references/formal-verification/`.
+7. The theorem inventory, assumption matrix, and theorem-family reconciliation under `inventories/`.
+8. The canonical traceability ledger under `traceability/`.
+9. Dated reviews/audits and superseded proposals under `reviews/` and `history/`.
 
 ## Rules
 

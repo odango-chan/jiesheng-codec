@@ -118,11 +118,11 @@
 - 历史项目证据在含义上必须保持原样：迁移时保留文件内容和来源。更正或新结论应形成新的修订/报告，原始版本通过 Git 历史或明确链接的归档保留。
 - 迁移期间 references/ 是过渡目录。不得向其中新增项目自有材料。不得删除证据；应尽可能通过 Git 移动保留历史，并更新所有入站链接。
 
-### 3.5 当前 references 目录迁移方案
+### 3.5 原 references 目录迁移记录
 
-迁移应在本归属政策获批后，通过独立、可评审的变更执行。本设计 PR 只确定规则，不授权实际迁移。
+**状态：2026-12-28 已在 Issue #19 / PR #21 完成。** 原来位于 `references/formal-verification/` 下的 69 个项目自产 Markdown 文件已迁移到各自规范的 `docs/` 归属目录。迁移通过一个 Git Tree Commit 复用原始 Blob 对象。链接修复和归属索引在同一 PR 中更新。没有删除或重写证据。下表记录本次迁移使用的源路径和目标路径。
 
-| 当前路径 | 规范目标路径 | 原因 / 处理方式 |
+| 迁移前源路径 | 规范目标路径 | 原因 / 处理方式 |
 |---|---|---|
 | references/formal-verification/nas-inventory/ | docs/validation/nas/inventory/ | 协议专属提取清单和 Schema 字段分析；保留全部编号记录及来源追踪 |
 | references/formal-verification/nas-grammar/ | docs/validation/nas/grammar/ | NAS 语法/规则映射输入；保留 options/refs/rules/steps 的现有拆分 |
@@ -133,7 +133,7 @@
 | references/formal-verification/AUDIT-*.md 和 REVIEW-*.md | docs/verification/formal/reviews/ | 带日期的形式化设计审计/评审记录；保留日期和评审基线 |
 | references/formal-verification/design-history/ | docs/verification/formal/history/ | 已被替代的形式化模型设计记录；明确标注历史/已替代状态 |
 
-迁移前，先盘点所有入站链接和外部消费者。尽可能使用 Git rename/move。所有链接和对应归属索引应在同一变更中更新。验证文件数量、内容哈希（或精确的 Git 重命名/内容一致性）、链接解析和来源保留。迁移 PR 应与本设计政策 PR 分开。
+迁移 PR 验证源文件/目标文件数量、未修改文件的 Blob 身份、仅修改链接文件的 Git 重命名相似度、本地链接解析、归属索引和来源保留。外部消费者应改用新的规范路径，不保留兼容性占位文件。
 
 ### 3.6 POC 边界
 

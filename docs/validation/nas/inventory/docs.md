@@ -1,6 +1,6 @@
 # NAS 格式与字段核对底稿
 
-[盘点表目录](README.md) · [逐字段转换](framing.md)
+[盘点表目录](README.zh-CN.md) · [逐字段转换](framing.md)
 
 ## 七种格式原表
 

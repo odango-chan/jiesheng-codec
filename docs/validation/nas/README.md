@@ -7,6 +7,11 @@
 - [NAS Schema mapping](nas-schema-mapping.md): source inventory, readiness, per-item mapping requirements, and minimal-change procedure.
 - [NAS framing facts](nas-framing.md): frame categories, byte/bit consumption, and source-derived examples.
 
+## Evidence indexes
+
+- [NAS source inventory](inventory/README.md): 54 numbered workbook sheets, framing detail, and source-workbook provenance.
+- [NAS grammar source records](grammar/README.md): extracted Options, Rule, Layout Step, and reference records.
+
 ## Inputs
 
 Use the pinned local Schema snapshot at [examples/NAS](../../../examples/NAS/README.md), with provenance recorded in [examples/README.md](../../../examples/README.md). Do not use a floating external branch as an input dependency.

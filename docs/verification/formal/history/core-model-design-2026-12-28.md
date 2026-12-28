@@ -3,7 +3,7 @@
 **Status:** design proposal for review; not an accepted/frozen specification  
 **Date:** 2026-12-28  
 **Target:** protocol-neutral Jiesheng Codec in Rust; NAS first, PFCP second  
-**Related:** `formal-verification.md`, `schema-contract.md`, `Agent.md`, `../../../formal-verification/TRACEABILITY.md`, `../../../formal-verification/AUDIT-2026-12-28.md`
+**Related:** `formal-verification.md`, `schema-contract.md`, `Agent.md`, `../traceability/TRACEABILITY.md`, `../reviews/AUDIT-2026-12-28.md`
 
 ## 1. Purpose and decision boundary
 
@@ -373,7 +373,7 @@ This design is ready for independent review when:
 
 ## 13. Second-pass review amendments — 2026-12-28
 
-The author-side technical cross-check is recorded in [REVIEW-2026-12-28.md](REVIEW-2026-12-28.md). It is not an independent third-party review. The current proposal remains **CHANGES REQUIRED** and is not frozen.
+The author-side technical cross-check is recorded in [REVIEW-2026-12-28.md](../reviews/REVIEW-2026-12-28.md). It is not an independent third-party review. The current proposal remains **CHANGES REQUIRED** and is not frozen.
 
 The amendments below are mandatory constraints for the next revision:
 
@@ -415,7 +415,7 @@ The current association-list context representation can contain duplicate fact I
 
 ### 13.7 Theorem inventory and audit coverage
 
-At NAS consolidated commit `e87ce8adf53550152b2f3858e69aecd599a373fd`, 88 Lean modules contain 375 theorem declarations. The current workflow explicitly axiom-audits 357; 18 declarations are not individually included. See [LEAN-THEOREM-INVENTORY.md](LEAN-THEOREM-INVENTORY.md). This is an audit-coverage gap, not evidence of false results. The next CI improvement should generate the full theorem list and audit all declarations automatically.
+At NAS consolidated commit `e87ce8adf53550152b2f3858e69aecd599a373fd`, 88 Lean modules contain 375 theorem declarations. The current workflow explicitly axiom-audits 357; 18 declarations are not individually included. See [LEAN-THEOREM-INVENTORY.md](../inventories/LEAN-THEOREM-INVENTORY.md). This is an audit-coverage gap, not evidence of false results. The next CI improvement should generate the full theorem list and audit all declarations automatically.
 
 **Freeze gate:** do not translate the complete CoreSyntax into Lean or claim T0–T8 closure until the above amendments are incorporated, all theorem signatures and assumptions are inventoried, and an independent reviewer accepts the revised design.
 
@@ -599,14 +599,14 @@ These theorem contracts are ready for mathematical review, not proof implementat
 
 ## 15. Detailed semantic contracts
 
-The constructor-by-constructor mathematical definitions, operational judgments, coordinate and region laws, Load preservation, independent Encode/Decode relations, rejection/error semantics, resource accounting, progress measures, generic composition theorem, T0–T8 contracts, and explicit open decisions are now specified in [semantic-contracts.md](semantic-contracts.md).
+The constructor-by-constructor mathematical definitions, operational judgments, coordinate and region laws, Load preservation, independent Encode/Decode relations, rejection/error semantics, resource accounting, progress measures, generic composition theorem, T0–T8 contracts, and explicit open decisions are now specified in [semantic-contracts.md](../../../design/generic-codec/semantic-contracts.md).
 
 That document is the detailed semantic companion to this design proposal. It supersedes informal summaries where it gives a more precise contract, but it remains **PROPOSED — NOT FROZEN**. In particular, the supported Protobuf subset, placement coverage policy, exact error precedence, numerical cost model, delegated-codec trust boundary, and Rust verification method still require decisions and independent review. Do not translate the whole grammar into Lean or begin production Rust implementation on the strength of this proposal alone.
 
 
 ## 16. Detailed design example — Wire, Primitive, Sequence
 
-The detailed low-level contract is [wire-primitives-design.md](wire-primitives-design.md). Use it as one worked example when checking the consistency of the complete CoreSyntax. It does not define an implementation sequence or authorize Rust work. It explicitly distinguishes NAS descriptor coordinates (one-based octet, LSB-numbered bit) from internal zero-based MSB-first BitPos, defines bounded operations and the 64-bit numeric scope of the initial slice, and separates contiguous Sequence from positioned Placement.
+The detailed low-level contract is [wire-primitives-design.md](../../../design/generic-codec/wire-primitives-design.md). Use it as one worked example when checking the consistency of the complete CoreSyntax. It does not define an implementation sequence or authorize Rust work. It explicitly distinguishes NAS descriptor coordinates (one-based octet, LSB-numbered bit) from internal zero-based MSB-first BitPos, defines bounded operations and the 64-bit numeric scope of the initial slice, and separates contiguous Sequence from positioned Placement.
 
 Review this design example for logical consistency and concrete examples. Do not start a Rust prototype until the complete generic design is accepted.
 

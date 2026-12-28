@@ -7,6 +7,11 @@
 - [NAS Schema 映射](nas-schema-mapping.zh-CN.md)：源清单、规则就绪状态、逐项映射要求和最小修改流程。
 - [NAS 外框事实](nas-framing.zh-CN.md)：外框类别、字节/位消费规则和来源样例。
 
+## 证据索引
+
+- [NAS 源清单](inventory/README.zh-CN.md)：54 张编号工作表、外框明细和源工作簿来源信息。
+- [NAS 语法源记录](grammar/README.zh-CN.md)：Options、Rule、Layout Step 和引用记录。
+
 ## 输入
 
 使用本地固定版本 [examples/NAS](../../../examples/NAS/README.md)，来源记录见 [examples/README.md](../../../examples/README.md)。不得依赖外部浮动分支作为输入。

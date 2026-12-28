@@ -16,6 +16,6 @@
 - 协议输入快照放在 `examples/`。
 - 协议专属验证计划、矩阵、报告和结果放在本目录。
 - 通用构造器语义放在 `docs/design/generic-codec/`。
-- 数学证明目标和证明证据分别放在 `docs/verification/formal/` 与 `references/formal-verification/`。
+- 数学证明目标和项目自产证明证据统一放在 `docs/verification/formal/`，包括定理清单、追溯台账、评审和设计历史。
 
 Schema 结构检查、Runtime 测试和形式化证明是不同类型的证据，不能相互替代。

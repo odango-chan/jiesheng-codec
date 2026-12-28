@@ -6,7 +6,7 @@
 **本地基线：** `examples/NAS/`，复制自来源提交 73b5a7cba27c92217933cec87d414cf408812888  
 **目的：** 在尽量减少源 Schema 修改的前提下，使用现有 NAS Schema 验证通用 Codec 设计。
 
-[外框与转换规则](nas-framing.zh-CN.md) · [形式化验证中间盘点表](../../../references/formal-verification/nas-inventory/README.md)
+[外框与转换规则](nas-framing.zh-CN.md) · [形式化验证中间盘点表](inventory/README.zh-CN.md)
 
 ## 1. 背景与范围
 

@@ -6,7 +6,7 @@
 **Local baseline:** `examples/NAS/`, copied from source commit 73b5a7cba27c92217933cec87d414cf408812888  
 **Purpose:** validate the generic Codec design against the existing NAS Schema while minimizing source changes.
 
-[Framing and conversion](nas-framing.md) · [Verification inventory](../../../references/formal-verification/nas-inventory/README.md)
+[Framing and conversion](nas-framing.md) · [Verification inventory](inventory/README.md)
 
 ## 1. Background and scope
 

@@ -1,6 +1,6 @@
 # 205 个布局的 905 个步骤
 
-[语法设计](../../docs/design/formal-verification/grammar-coverage.zh-CN.md) · [字段与枚举](options.md) · [规则](rules.md) · [步骤](steps.md) · [引用](refs.md)
+[语法设计](../../../design/generic-codec/grammar-coverage.zh-CN.md) · [字段与枚举](options.md) · [规则](rules.md) · [步骤](steps.md) · [引用](refs.md)
 
 规则序号见规则表。路径从 element_layout 开始，含嵌套 steps。共享列仅记录显式为真的 shares_discriminator_octet。字段空白时按步骤自己的参数确定语义。
 
