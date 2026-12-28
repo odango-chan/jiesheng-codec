@@ -607,3 +607,153 @@
 - 1 项由外层 IE length 定界，内部语义委托给 TS 24.301：Access Technology Utilization Control。
 - 本批再次说明：外部协议负责值语义，不自动拥有外层 NAS 字节边界。NAS 外层长度或局部长度字段仍是消费上限。
 - 仍未执行 Codec Runtime 验证；TS 33.503、TS 23.003、IEEE 802.11、TS 24.301、TS 24.539、ROHC profile 等引用的版本/条款完整性尚需按风险分层核验。
+
+
+## 2.13 第六批核验结果（第 48–58 项）
+
+| Rule / 字段 | 所属结构 | 边界来源 | 初步结论 |
+|---|---|---|---|
+| `R-DELEGATED-UNKNOWN-EPCO-CONTAINER` | `UnknownAdditionalParameter.contents` | `AdditionalParameter.length`；长度宽度由 container identifier 和方向规则决定 | 父级局部长度定界；未知容器内容可在长度边界内保留 |
+| `R-DELEGATED-EPS-PARAMETER-CONTENTS` | `EpsParameter.contents` | 同一 EPS parameter 的一字节 `length` | 局部长度定界；identifier 选择 TS 24.301 / TS 24.008 内容语义 |
+| `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT` | `UnknownPacketFilterComponent.value` | 后续组件边界依赖 component type；未知 type 未必能确定长度 | **边界可能不可判定**；不能普遍承诺未知组件可无损继续解析或往返 |
+| `R-DELEGATED-UNKNOWN-QOS-FLOW-PARAM` | `UnknownQosFlowParameter.value` | 同一 `QosFlowParameter.length` | 局部长度定界；未知参数仍可在其长度范围内保留 |
+| `R-DELEGATED-FQDN` | `ServiceLevelAaServerAddress.fqdn` | `ServiceLevelAaParameter.length`，由 parameter type 选择宽度 | 局部参数长度定界；TS 23.003 定义 FQDN 语义 |
+| `R-DELEGATED-SERVICE-LEVEL-AA-PAYLOAD` | `ServiceLevelAaPayload.payload` | parameter type 0x70 对应的两字节 length | 局部参数长度定界；上层 C2/UUAA payload 透明承载 |
+| `R-DELEGATED-UNKNOWN-SERVICE-LEVEL-AA-PARAM` | `UnknownServiceLevelAaParameter.contents` | 外层 `ServiceLevelAaParameter` 的 type/length-width 规则 | 局部参数长度定界；未知类型的长度格式仍由嵌入参数 framing 控制 |
+| `R-DELEGATED-URSP-CC-ID-VALUE` | `ConnectionCapabilityIdentifier.identifier` | 父级 report 的 count 字段；每个 identifier 固定 1 octet | Count 定界 + 固定宽度；TS 24.526 定义标识符值域 |
+| `R-DELEGATED-NON-3GPP-DEVICE-ID` | `Non3gppDeviceInformation.non_3gpp_device_identifier` | 同一结构的 6-bit `length_of_non_3gpp_device_identifier`，并受 entry / IE end 限制 | 局部长度定界；TS 23.003 定义标识符语义 |
+| `R-DELEGATED-SM-PDU-DN-REQUEST-CONTAINER` | `SmPduDnRequestContainer.value` | 外层 Type 4 TLV 的一字节长度 | 外层 IE 长度定界；RFC 7542 定义 NAI 语义 |
+| `R-DELEGATED-SERVING_PLMN_RATE_CONTROL` | `ServingPlmnRateControl.value` | 外层 Type 4 TLV 长度；Schema 将 value 固定为 2 octets | 外层 IE 长度定界；内部语义委托 TS 24.301，但当前 Schema 的固定宽度与字段 notes 中“variable-length”表述不一致 |
+
+### 2.13.1 Unknown ePCO Additional Parameter
+
+- `AdditionalParameter` 包含 2-octet container identifier、长度字段和 container contents。
+- 长度字段宽度不是固定值。Schema 通过 `R-EPCO-CONTAINER-LENGTH-WIDTH` 按 container identifier 和 MS-to-network 方向选择长度宽度。
+- 未建模的 container identifier 选择 `UnknownAdditionalParameter`，其 contents 由父级 `AdditionalParameter.length` 限定。
+- Decode 必须先按 identifier 确定长度字段宽度，再建立 contents 的精确切片。未知 container 的内部语义不需要由 NAS Codec 解释。
+- Encode 若要保留未知 container，必须保留 identifier、长度宽度语义和原始 contents，并据此生成长度。
+- 不能把“未知 container”理解成“没有长度”；未知只影响内部语义，不影响已定义的外层 framing。
+
+**边界结论：** 父级局部长度定界。长度字段宽度依赖 identifier 与方向，是本项必须验证的 framing 规则。
+
+### 2.13.2 EPS Parameter Contents
+
+- Mapped EPS Bearer Contexts 中的 EPS parameter 由 identifier、一字节 length 和 contents 组成。
+- identifier 选择 TS 24.301 或 TS 24.008 定义的参数内容结构。
+- Schema 列出 01H、02H、03H、04H、05H 对应的规范条款；但 TS 24.301 Release 19 的精确版本尚未固定。
+- Decode 必须按一字节 length 精确切出 contents，再根据 identifier 分发给对应参数解析器。
+- 未知 identifier 也必须留在该 length 界限内。不得由某个参数解析器越过当前 parameter 读取下一个 parameter。
+- Encode 必须由参数解析器生成内容，再写入实际长度；外层 Mapped EPS Bearer Contexts 仍提供更大的父级边界。
+
+**边界结论：** 局部长度定界。EPS 参数语义可委托，但 parameter framing 仍由 NAS Schema 控制。
+
+### 2.13.3 Unknown Packet Filter Component
+
+- Packet Filter Component 以 component type octet 开始。
+- 已知 component type 决定后续 value 的结构和宽度。组件之间没有一个统一的通用 length 字段。
+- Schema 对未知 type 的说明已经指出：只有当该 type 的 value 长度可知时，才能安全地继续往返；否则 decoder 必须停止解释 packet filter contents。
+- 因此不能把 `UnknownPacketFilterComponent.value` 视为天然具有边界的 remainder。
+- Decode 遇到未知 type 时，必须先判断是否存在可信的长度定义。若无法确定下一个 component 的起点，应停止当前 packet-filter 内部解析，并将剩余部分作为不透明尾部处理（前提是上层 packet-filter / IE end 已建立）。
+- 不得猜测未知 type 的 value 长度，也不得继续扫描字节来寻找下一个看似合法的 type。
+- Encode 只有在原始边界被可靠保留、或该 type 的长度规则已知时，才能重建组件序列。仅有未知 type 与未定界 value 不足以证明字节级 round-trip。
+
+**边界结论：** 这是本批最重要的边界风险。未知 component type 可能导致内部边界不可判定。通用 Codec 必须允许“在已知父级边界内停止子结构解释”，不能承诺对任意未知 component 都能继续解析。
+
+### 2.13.4 Unknown QoS Flow Parameter
+
+- QoS Flow Parameter 由 parameter identifier、一字节 length 和 value 组成。
+- 未知 identifier 选择 `UnknownQosFlowParameter`。
+- 与 Packet Filter Component 不同，此处每个 parameter 都有显式 length 字段。
+- Decode 可在不理解 value 语义的情况下，精确保留 length 指定的字节。
+- Encode 可使用保留的 value 重新生成 length。
+- 整个 QoS Flow Description 和父级 Requested QoS Flow Descriptions IE 仍提供更外层的边界。
+
+**边界结论：** 局部长度定界。未知参数可以安全保留，因为它的 framing 不依赖未知 identifier 推导。
+
+### 2.13.5 Service-level-AA Server Address FQDN
+
+- `ServiceLevelAaServerAddress` 由 address type 选择 IPv4、IPv6、IPv4v6 或 FQDN。
+- FQDN 是该地址结构的一个分支，其内容语义委托 TS 23.003 V19.8.0 clause 19.4.2.1。
+- 该地址结构作为 `ServiceLevelAaParameter` 的 value。参数长度字段是否存在、采用一字节还是两字节，由 parameter type 的 framing 规则决定。
+- Server Address 对应 parameter type 0x20，当前 Schema 将其列入一字节长度形式。
+- Decode 必须先按 parameter type 读取正确宽度的 length，再在该 value slice 内按 address type 选择分支。FQDN 解析器不得读取下一个 embedded parameter。
+- Encode 必须生成所选地址分支，再按实际 value 长度生成参数长度。
+
+**边界结论：** 局部参数长度定界。address type 选择内容结构，parameter length 决定可消费范围，两者不可混为一谈。
+
+### 2.13.6 Service-level-AA Payload
+
+- Service-level-AA Payload 是透明承载的上层认证/授权 payload。
+- Schema 将其定义为 parameter type 0x70 对应的 `ServiceLevelAaPayload`。
+- 当前 `ServiceLevelAaParameter` framing 规则规定 type 0x70 使用两字节 length。
+- Decode 必须按两字节 length 切出 payload，并将其作为不透明数据交付上层；不得将后续 embedded parameter 并入 payload。
+- Encode 必须先取得完整上层 payload，再生成两字节长度。
+- 此处的“opaque by specification”意味着 NAS Codec 不负责解释 payload 语义，不意味着 payload 没有长度边界。
+
+**边界结论：** 局部两字节长度定界。上层协议或应用拥有 payload 语义，NAS parameter framing 拥有字节范围。
+
+### 2.13.7 Unknown Service-level-AA Parameter
+
+- Service-level-AA Parameter 由 parameter type、条件长度字段和 oneof value 构成。
+- 长度字段是否存在及其宽度由 parameter type 决定；当前 Schema 记录了 0x0A 无长度字段、10H/20H/30H/40H/50H 一字节、70H 两字节等情况。
+- 未知 parameter type 选择 `UnknownServiceLevelAaParameter`，但未知类型本身并不会自动提供长度宽度。
+- Decode 必须先依据协议定义的 type/length framing 规则确定长度字段是否存在及其宽度。只有 framing 可判定时，才能将未知 contents 作为有界值保留。
+- 若出现规范未定义、长度格式也无法判定的 type，不能猜测长度并继续解析；应在外层 Service-level-AA container end 处停止内部解释。
+- 对 0x0A 这种已知无长度字段的类型，应按其专用半字节/共享 octet 规则处理，不能套用未知长度参数的通用路径。
+
+**边界结论：** 条件局部长度定界。未知内容可保留的前提是外层 type/length framing 可判定；未知语义不能替代 framing 证据。
+
+### 2.13.8 URSP Connection Capability Identifier
+
+- URSP Rule Enforcement Report 先给出 `number_of_connection_capability_identifiers`。
+- 后续 identifier 列表中的每个标识符固定占 1 octet。
+- identifier 的值域由 TS 24.526 table 5.2.1 定义；TS 24.501 的 count 字段决定列表元素个数。
+- Decode 必须读取 count 个、每个 1 octet 的 identifier，并验证没有越过当前 report / IE end。
+- Encode 必须根据列表元素个数生成 count。
+- Schema notes 提到 count 至少为 1，值为 0 时接收方忽略；这属于协议语义/接收行为，不能错误地解释成“列表无边界”。
+
+**边界结论：** Count 定界 + 固定宽度。外部规范拥有 identifier 值域，不拥有列表长度。
+
+### 2.13.9 Non-3GPP Device Identifier
+
+- Non-3GPP Device Information 首先包含 entry length，随后包含一个 6-bit `length_of_non_3gpp_device_identifier`。
+- 标识符内容长度由该 6-bit 字段给出；字段的 spare bits 必须按 Schema 固定规则处理。
+- 标识符格式由 TS 23.003 V19.8.0 clause 28.22 定义。
+- Decode 必须同时检查内部 identifier length 与整个 entry / IE end，确保内部长度没有越界或留下不符合结构的字节。
+- Encode 必须根据标识符实际长度生成 6-bit length，并同步生成外层 entry length。
+- 外部规范定义标识符语义，不决定 NAS 后续 connection information 的起始位置；该位置由内部长度字段和父级布局共同决定。
+
+**边界结论：** 局部长度定界，并受父级 entry / IE end 约束。
+
+### 2.13.10 SM PDU DN Request Container
+
+- SM PDU DN Request Container 是 Type 4 TLV IE。
+- 外层 IE 使用一字节长度，Schema 的 value 范围为 1..253 octets。
+- 内容是 DN-specific identity，采用 IETF RFC 7542 定义的 NAI 格式。
+- Decode 必须先按 NAS TLV length 切出 value，再在该切片内执行 NAI / UTF-8 语义检查。
+- Encode 必须先生成 NAI 内容，再计算一字节 NAS IE length。
+- RFC 7542 的内容语义不得读取或消费下一个 NAS IE。
+
+**边界结论：** 外层 IE 长度定界。NAS framing 和 NAI 内容语义应保持分层。
+
+### 2.13.11 Serving PLMN Rate Control
+
+- Serving PLMN Rate Control 的内容语义委托给 TS 24.301 clause 9.9.4.28。
+- 当前 Schema 的 IE 定义明确给出 value_min_octets=2、value_max_octets=2；消息出现项也使用 Type 4 TLV 的一字节长度。
+- 但字段 `value` 的 notes 写着“variable-length octet string value part”。这与 IE 元数据的固定 2-octet 约束不一致。
+- Decode 当前应以已声明的 2-octet value contract 和外层 TLV end 为边界依据；但在完成 TS 24.301 对应版本及条文核对前，不应把该固定长度结论提升为已确认的协议裁决。
+- Encode 必须遵循最终核实后的长度合同，不能仅根据“variable-length”备注任意生成长度。
+- TS 24.301 的版本引用目前仍是非特定 Release 19 引用，精确版本尚未固定。
+
+**边界结论：** 外层 IE 长度定界。当前 Schema 存在固定长度元数据与 variable-length notes 的内部矛盾，必须列为待核对项。
+
+## 2.14 第六批小结
+
+- 第六批：11/78 完成 Schema 源合同追踪；累计 58/78，剩余 20 项。
+- 7 项可由局部长度字段定界：Unknown ePCO container、EPS parameter contents、Unknown QoS Flow Parameter、FQDN、Service-level-AA Payload、Unknown Service-level-AA Parameter（需先判定长度格式）、Non-3GPP Device Identifier。
+- 1 项由 count + 固定宽度定界：URSP Connection Capability Identifier。
+- 1 项由外层 Type 4 TLV 长度定界：SM PDU DN Request Container。
+- 1 项由外层 Type 4 TLV 定界，但 Schema 固定长度与 notes 冲突：Serving PLMN Rate Control。
+- 1 项存在真正的子结构边界不确定性：Unknown Packet Filter Component。未知 type 不一定能推导 value 长度；Codec 必须支持停止子结构解析，而不是猜测边界。
+- 本批把“未知值可保留”拆成两个不同命题：**未知语义但 framing 已知**时，可以有界保留；**framing 本身未知**时，不能声称可以继续解析或字节级往返。
+- 尚未执行 Codec Runtime 验证；TS 24.301、TS 24.526、RFC 7542 等外部语义引用的版本/条款完整性仍需核验。
