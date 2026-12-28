@@ -21,7 +21,7 @@
 
 | 主题 | 唯一权威文档 | 状态 |
 |---|---|---|
-| 目标、生命周期、架构、阶段门禁 | [architecture.md](architecture.md) | 已明确 / 等待整体评审 |
+| 目标、生命周期、架构、阶段门禁 | [architecture.zh-CN.md](architecture.zh-CN.md) | 设计基线 / 等待整体评审 |
 | 需求提取、整体推导和双向追踪 | [derivation-and-instantiation.md](derivation-and-instantiation.md) | 提案 / 等待整体评审 |
 | 版本化 Schema Language、Descriptor、Options、Registry 和来源 | [schema-contract.md](schema-contract.md) | 提案 / 需结合本地示例统一 |
 | CoreSyntax Grammar/IR、源转换和语法覆盖 | [grammar-coverage.md](grammar-coverage.md) | 提案 / 缺口未关闭 |
