@@ -30,7 +30,7 @@ fn main() {
     let pool = load_descriptor_set(&bytes).expect("load real NAS DescriptorSet");
     let plan = FixedHeaderPlan::compile(
         &pool,
-        "ca.protocol.nas.v1.AuthenticationRequest",
+        "ca.protocol.nas.v1.IdentityRequest",
         "nascodec.v1.nas",
     ).expect("compile generic fixed-header plan");
 
@@ -38,9 +38,11 @@ fn main() {
     set_enum(&mut message, "extended_protocol_discriminator", 126);
     set_enum(&mut message, "security_header_type", 0);
     set_u32(&mut message, "spare_half_octet", 0);
-    set_enum(&mut message, "message_type", 86);
+    set_enum(&mut message, "message_type", 91);
+    set_enum(&mut message, "identity_type", 1);
+    set_u32(&mut message, "spare_half_octet_2", 0);
 
-    let expected = [0x7e, 0x00, 0x56];
+    let expected = [0x7e, 0x00, 0x5b, 0x01];
     assert_eq!(plan.octets(), expected.len());
     let encoded = plan.encode(&message).expect("encode generic header");
     assert_eq!(encoded, expected, "metadata-driven header must match independent bytes");
@@ -51,10 +53,14 @@ fn main() {
     let security_field = desc.get_field_by_name("security_header_type").unwrap();
     let spare_field = desc.get_field_by_name("spare_half_octet").unwrap();
     let message_type_field = desc.get_field_by_name("message_type").unwrap();
+    let identity_type_field = desc.get_field_by_name("identity_type").unwrap();
+    let spare2_field = desc.get_field_by_name("spare_half_octet_2").unwrap();
     assert_eq!(decoded.get_field(&epd_field).as_ref(), &Value::EnumNumber(126));
     assert_eq!(decoded.get_field(&security_field).as_ref(), &Value::EnumNumber(0));
     assert_eq!(decoded.get_field(&spare_field).as_ref(), &Value::U32(0));
-    assert_eq!(decoded.get_field(&message_type_field).as_ref(), &Value::EnumNumber(86));
+    assert_eq!(decoded.get_field(&message_type_field).as_ref(), &Value::EnumNumber(91));
+    assert_eq!(decoded.get_field(&identity_type_field).as_ref(), &Value::EnumNumber(1));
+    assert_eq!(decoded.get_field(&spare2_field).as_ref(), &Value::U32(0));
     assert!(plan.decode(&expected[..2]).is_err(), "truncated header must fail");
 
     // Warm up before collecting seven independent samples. Descriptor loading,
@@ -88,7 +94,7 @@ fn main() {
         decode_samples.push(start.elapsed().as_nanos() / iterations as u128);
     }
 
-    println!("nas_fixed_header: message=AuthenticationRequest bytes={:02x?} fields=4 PASS", expected);
+    println!("nas_fixed_header: message=IdentityRequest fixed-V bytes={:02x?} fields=6 PASS", expected);
     println!("nas_fixed_header_encode: samples={} iterations={} median_ns_op={} checksum={}",
         samples, iterations, median(&mut encode_samples), checksum);
     println!("nas_fixed_header_decode: samples={} iterations={} median_ns_op={} checksum={}",
