@@ -614,7 +614,7 @@ WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
 - UnresolvedReference / AmbiguousReference；
 - UnresolvableDeclaredDependency；
 - InvalidStructuredValue / MissingRequiredField；
-- UnknownOrAmbiguousSelector；
+- UnknownWireDiscriminator / AmbiguousWireDispatch；
 - TruncatedInput / OutOfRegion / TrailingInput；
 - InvalidLength / InvalidCount / ArithmeticOverflow；
 - InvalidConditionState；
