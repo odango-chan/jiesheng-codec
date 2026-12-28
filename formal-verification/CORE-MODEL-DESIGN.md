@@ -599,3 +599,10 @@ These theorem contracts are ready for mathematical review, not proof implementat
 The constructor-by-constructor mathematical definitions, operational judgments, coordinate and region laws, Load preservation, independent Encode/Decode relations, rejection/error semantics, resource accounting, progress measures, generic composition theorem, T0–T8 contracts, and explicit open decisions are now specified in [SEMANTIC-CONTRACTS.md](SEMANTIC-CONTRACTS.md).
 
 That document is the detailed semantic companion to this design proposal. It supersedes informal summaries where it gives a more precise contract, but it remains **PROPOSED — NOT FROZEN**. In particular, the supported Protobuf subset, placement coverage policy, exact error precedence, numerical cost model, delegated-codec trust boundary, and Rust verification method still require decisions and independent review. Do not translate the whole grammar into Lean or begin production Rust implementation on the strength of this proposal alone.
+
+
+## 16. Engineering slice 1 — Wire, Primitive, Sequence
+
+The implementation-oriented contract is [docs/wire-primitives-design.md](../docs/wire-primitives-design.md). This is the first vertical slice to validate before expanding the rest of CoreSyntax. It explicitly distinguishes NAS descriptor coordinates (one-based octet, LSB-numbered bit) from internal zero-based MSB-first BitPos, defines bounded operations and the 64-bit numeric scope of the initial slice, and separates contiguous Sequence from positioned Placement.
+
+Review this slice for logical consistency and concrete examples. Do not require Lean translation before a Rust prototype of this closed subset.
