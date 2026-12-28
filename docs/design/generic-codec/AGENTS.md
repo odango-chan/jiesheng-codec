@@ -1,4 +1,4 @@
-# Formal Verification Design Agent Instructions
+# Generic Codec Design Agent Instructions
 
 **Applies to:** `docs/design/generic-codec/**`  
 **Artifact type:** English-only agent instructions. Human-facing design documents follow the bilingual policy in `../../AGENTS.md`.  
