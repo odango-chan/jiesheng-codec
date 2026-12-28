@@ -111,7 +111,7 @@ The repository contains the first measurement POC. Production Rust architecture,
 
 ## 11. Design-to-implementation synchronization
 
-The architecture and Rust implementation are a single traceable contract, not independent descriptions. A semantic change must update the relevant design section and formal obligation before or in the same PR as the Rust implementation. Each requirement/constructor must map to its source Schema option, CoreSyntax semantics, Lean obligation, Rust module/function, and tests in one traceability ledger.
+The architecture and Rust implementation are a single traceable contract, not independent descriptions. A semantic change must update the relevant design section and formal obligation before or in the same PR as the Rust implementation. Each requirement/constructor must map to its source Schema option, CoreSyntax semantics, Rust module/function, and tests in one traceability ledger. A Lean obligation may be linked as optional future assurance.
 
 If the implementation and design disagree, do not assume the implementation is correct. Resolve the conflict against the protocol standard and accepted source contract, update the formal model independently, then align Rust and tests. Code-only changes are acceptable only for demonstrated behavior-preserving refactors. Every PR must state the affected requirement IDs, document sections, exact Rust paths, proof/test evidence, and compatibility decision. See [Formal Design Agent instructions](AGENTS.md) §12.
 
