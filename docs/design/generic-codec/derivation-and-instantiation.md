@@ -1,10 +1,10 @@
-# Generic Codec Design Derivation: From Protocol Requirements to Schema, CoreSyntax, and Plan Instantiation
+# Generic Codec Design Derivation: From Protocol Requirements to Schema, CoreSyntax, and ProfilePlan Instantiation
 
 [English](derivation-and-instantiation.md) · [简体中文](derivation-and-instantiation.zh-CN.md)
 
 **Status: PROPOSED — derivation workflow; not globally reviewed, accepted, or frozen**  
 **Scope:** Jiesheng generic binary Codec. NAS is the first full analysis target. PFCP is an independent cross-protocol validation target.  
-**Ownership:** This document owns the end-to-end derivation workflow: how protocol requirements become Schema descriptions, how those descriptions lower to generic syntax, and how concrete messages instantiate into Plans. It does not redefine Schema, CoreSyntax, or NAS rule semantics.
+**Ownership:** This document owns the end-to-end derivation workflow: how protocol requirements become Schema descriptions, how those descriptions lower to generic syntax, and how concrete messages instantiate into ProfilePlans. It does not redefine Schema, CoreSyntax, or NAS rule semantics.
 
 ---
 
@@ -20,8 +20,8 @@ The reasoning must run in the opposite direction:
 2. Derive the description capabilities needed to express that behavior.
 3. Determine whether the Schema language can express those requirements without loss.
 4. Derive generic constructs and composition rules from the Schema descriptions.
-5. Instantiate concrete message definitions into Plans.
-6. Independently define and validate the Encode/Decode behavior of those Plans.
+5. Instantiate concrete message definitions into ProfilePlans.
+6. Independently define and validate the Encode/Decode behavior of those ProfilePlans.
 
 Until sufficiency is established, C1–C11 are a **candidate constructor set**, not an accepted complete grammar. Completed inventory mapping does not establish grammar sufficiency. Defining each constructor locally does not establish correctness of all compositions.
 
@@ -37,16 +37,16 @@ Keep these objects distinct:
 | Protocol Schema instance | Concrete messages, IEs, fields, and rules described using the Schema language, such as NAS | What does this protocol Schema actually say? |
 | CoreSyntax Grammar | Constructor set, typed parameters, well-formedness, and composition rules | Which generic expressions are permitted? |
 | CoreSyntax IR | Protocol-neutral intermediate representation after lossless Schema lowering | How is the source description normalized? |
-| Plan | Immutable compiled and instantiated execution plan for concrete messages/values, with resolved references and parameters | What is the execution structure for this concrete message? |
-| Execution semantics | Independent Load, Encode, Decode, Reject, and Resource contracts | How must a Plan behave? |
+| ProfilePlan | Immutable compiled and instantiated execution plan for concrete messages/values, with resolved references and parameters | What is the execution structure for this concrete message? |
+| Execution semantics | Independent Load, Encode, Decode, Reject, and Resource contracts | How must a ProfilePlan behave? |
 | Runtime | Rust engine that executes the contracts | Does the implementation refine the independent contracts? |
 
 Important distinctions:
 
 - Protobuf is the basis for Schema description and structured values. It is not the NAS/PFCP wire format.
 - NAS Schema is an instance of the Schema language. It is not CoreSyntax.
-- CoreSyntax is a generic intermediate grammar. It is not a concrete NAS message Plan.
-- A Plan is a compiled result with concrete message identity, parameters, references, boundaries, and provenance. It is not another hand-authored protocol definition.
+- CoreSyntax is a generic intermediate grammar. It is not a concrete NAS message ProfilePlan.
+- A ProfilePlan is a compiled result with concrete message identity, parameters, references, boundaries, and provenance. It is not another hand-authored protocol definition.
 - Encode and Decode have independent contracts. Round-trip success is not a substitute for defining either contract.
 
 ## 3. End-to-end derivation
@@ -73,7 +73,7 @@ E. CoreSyntax
 F. Message/value instantiation
               | concrete parameters, scopes, dispatch, boundaries
               v
-G. Immutable Plan
+G. Immutable ProfilePlan
               |
               +---------------------+
               v                     v
@@ -88,7 +88,7 @@ There are three distinct transformation boundaries:
 
 1. **Standard to requirement model:** protocol analysis and standards review. The output is traceable requirements, not protocol behavior guessed from Protobuf.
 2. **Schema to CoreSyntax:** Load compilation/lowering. The output is normalized protocol-neutral syntax. Wire-relevant semantics must be preserved; otherwise Load rejects the source.
-3. **CoreSyntax plus concrete definition to Plan:** message instantiation. Reusable syntax is bound to concrete message/field identities, references, parameters, and scopes to produce an immutable executable plan.
+3. **CoreSyntax plus concrete definition to ProfilePlan:** message instantiation. Reusable syntax is bound to concrete message/field identities, references, parameters, and scopes to produce an immutable executable plan.
 
 An implementation may perform the latter two steps within one Load operation. The design contracts and acceptance evidence must still distinguish them.
 
@@ -269,7 +269,7 @@ The current NAS inventory contains seven outer-frame formats, nine rule kinds, n
 
 ## 8. Stage F: Instantiate a ProfilePlan from CoreSyntax IR
 
-### 8.1 CoreSyntax versus Plan
+### 8.1 CoreSyntax versus ProfilePlan
 
 CoreSyntax defines generic constructor kinds, parameter types, and composition rules. It may contain reusable subplans or templates.
 
@@ -285,7 +285,7 @@ A ProfilePlan is the instantiated result for one concrete protocol Profile. It b
 - unknown/opaque-data policies;
 - source provenance and Profile/Schema/Registry versions.
 
-A Plan is immutable after Load. Per-call Cursor, repeat index, decoded facts, output buffer, and resource counters belong to the Encode/Decode call state and must not mutate the shared Plan.
+A ProfilePlan is immutable after Load. Per-call Cursor, repeat index, decoded facts, output buffer, and resource counters belong to the Encode/Decode call state and must not mutate the shared ProfilePlan.
 
 ### 8.2 Instantiation procedure
 
@@ -304,29 +304,29 @@ For a message definition, the conceptual procedure is:
 11. Represent unknown/uninterpreted payloads using OpaqueBytes or bounded Delegate.
 12. Run static checks and emit an immutable ProfilePlan with provenance.
 
-This is the conceptual lowering order. It does not require the in-memory Plan to use the same tree shape. Dependency graphs, pre-reads, and branch layouts must be defined by the semantic contracts.
+This is the conceptual lowering order. It does not require the in-memory ProfilePlan to use the same tree shape. Dependency graphs, pre-reads, and branch layouts must be defined by the semantic contracts.
 
-### 8.3 Plan-instance acceptance evidence
+### 8.3 ProfilePlan-instance acceptance evidence
 
 For each representative message, provide:
 
 - original protocol requirements and clauses;
 - source Schema fragment;
 - lowered CoreSyntax;
-- structured Plan representation;
+- structured ProfilePlan representation;
 - key field identities, boundaries, Cursor behavior, fact dependencies, and ownership;
 - Decode trace and result;
 - Encode trace and result;
 - malformed, unknown, absent, duplicate, truncated, and boundary counterexamples;
-- traceability in both directions from source to Plan.
+- traceability in both directions from source to ProfilePlan.
 
 Select at least one fixed ordered message, one message with length/condition/repetition, and one with shared bits/Placement/nesting. Select actual messages from the pinned NAS baseline according to coverage value; do not invent Schema features for a demonstration.
 
-## 9. Stage G: Independent execution contracts for Plans
+## 9. Stage G: Independent execution contracts for ProfilePlans
 
-Only after Plan instantiation is defined should its execution behavior be specified.
+Only after ProfilePlan instantiation is defined should its execution behavior be specified.
 
-- **LoadSpec:** which source descriptions are supported, how Plans are produced, and when Load rejects.
+- **LoadSpec:** which source descriptions are supported, how ProfilePlans are produced, and when Load rejects.
 - **DecSpec:** for bounded wire input and context, which structured values, consumed boundary, and retained information are permitted.
 - **EncSpec:** for structured values and context, which values are send-admissible and which wire outputs are permitted.
 - **RejectSpec:** the stage at which invalid, ambiguous, unsupported, truncated, and contradictory inputs are rejected.
@@ -389,7 +389,7 @@ PFCP is the second protocol sample, not an appendix to the NAS mapping.
 
 Extract PFCP requirements independently from its applicable standards and Schema. Repeat the same traceability path:
 
-`Protocol Requirement → PFCP Schema → CoreSyntax → Plan → EncSpec/DecSpec`
+`Protocol Requirement → PFCP Schema → CoreSyntax → ProfilePlan → EncSpec/DecSpec`
 
 Classify each PFCP capability as:
 
@@ -405,7 +405,7 @@ Do not reuse semantics because names match. Do not add a generic constructor mer
 
 Maintain one traceability relation:
 
-`Requirement ID → Standard Clause → Schema Source → Lowering Rule → CoreSyntax Node → Plan Node → EncSpec/DecSpec → Rust Contract → Tests / Proof`
+`Requirement ID → Standard Clause → Schema Source → Lowering Rule → CoreSyntax Node → ProfilePlan Node → EncSpec/DecSpec → Rust Contract → Tests / Proof`
 
 Each edge requires independent evidence:
 
@@ -414,9 +414,9 @@ Each edge requires independent evidence:
 | Standard → requirement model | Correct clause interpretation, scope, and direction |
 | Requirement → Schema | All wire-relevant requirements are represented without omission, mistranscription, or unjustified defaults |
 | Schema → CoreSyntax | Lossless, deterministic, type-correct lowering; unsupported items explicitly rejected |
-| CoreSyntax → Plan | Correct binding of message identity, parameters, references, Scope, boundaries, and provenance |
+| CoreSyntax → ProfilePlan | Correct binding of message identity, parameters, references, Scope, boundaries, and provenance |
 | CoreSyntax composition | Preservation of boundaries, ownership, fact availability, progress, and resource invariants |
-| Plan → DecSpec/EncSpec | Each direction independently satisfies its protocol contract |
+| ProfilePlan → DecSpec/EncSpec | Each direction independently satisfies its protocol contract |
 | Specification → Rust | Rust state transitions refine the abstract contract |
 | Specification → tests/proofs | Positive, negative, boundary, composition, and required formal obligations cover the declared scope |
 
@@ -435,7 +435,7 @@ The complete design may be submitted for overall acceptance only when all of the
 5. Each source structure has an explicit Schema-to-CoreSyntax lowering contract.
 6. C1–C11 have been re-derived from requirements and composition counterexamples and adjusted where necessary.
 7. Optional IE collections, cross-field consistency, unknown retention, reordering, and repetition have explicit contracts.
-8. Representative messages have complete Schema-to-CoreSyntax-to-Plan instantiations.
+8. Representative messages have complete Schema-to-CoreSyntax-to-ProfilePlan instantiations.
 9. Load, Encode, Decode, Reject, and Resource contracts are coherent.
 10. PFCP requirements and reuse/gap analysis are independently complete.
 11. English/Chinese documents, terminology, equations, counts, and evidence agree.
@@ -445,7 +445,7 @@ Before this list is met, do not claim C1–C11 are sufficient, NAS is fully supp
 
 ## 15. Document ownership and dependencies
 
-This document is the sole owner of the end-to-end derivation workflow from protocol requirements through Schema, CoreSyntax, and Plan instantiation. Other documents retain these boundaries:
+This document is the sole owner of the end-to-end derivation workflow from protocol requirements through Schema, CoreSyntax, and ProfilePlan instantiation. Other documents retain these boundaries:
 
 | Document | Sole responsibility | How this document uses it |
 |---|---|---|
@@ -472,15 +472,15 @@ This section constrains the preceding workflow. The normative object definitions
 |---|---|---:|---:|
 | CoreSyntax Grammar | Constructor set, typed parameters, well-formedness rules, and composition rules | No | No; language definition |
 | CoreSyntax IR | Protocol-neutral normalized structure after deterministic, lossless Schema lowering; retains parameters, dependencies, and provenance | Retains source identity, not runtime message-entry binding | No; intermediate representation |
-| Plan | Immutable structure after IR reference resolution, Profile/message binding, static checks, and precomputation | Yes | Yes |
+| ProfilePlan | Immutable structure after IR reference resolution, Profile/message binding, static checks, and precomputation | Yes | Yes |
 
-Load is the only public loading operation. Its internal stages are Descriptor frontend, Source Contract validation, Schema-to-CoreSyntax-IR lowering, and IR-to-Plan instantiation. Public Load returns only Loaded(ProfilePlan) or a typed LoadError. IR may be exported for diagnostics, audit, and tests, but is not a second public API.
+Load is the only public loading operation. Its internal stages are Descriptor frontend, Source Contract validation, Schema-to-CoreSyntax-IR lowering, and IR-to-ProfilePlan instantiation. Public Load returns only Loaded(ProfilePlan) or a typed LoadError. IR may be exported for diagnostics, audit, and tests, but is not a second public API.
 
-### Plan granularity
+### ProfilePlan granularity
 
-V1 Load returns one ProfilePlan, not a separately duplicated Plan for every message. A ProfilePlan contains Profile identity/version, DispatchTable, multiple MessageEntry values, a shared NodeTable, Field/Rule/Region/Placement metadata, and provenance relations. A MessageEntry is a message entry within the ProfilePlan and may reference a shared NestedValuePlan. The same structure is normalized once within a ProfilePlan.
+V1 Load returns one ProfilePlan, not a separately duplicated ProfilePlan for every message. A ProfilePlan contains Profile identity/version, DispatchTable, multiple MessageEntry values, a shared NodeTable, Field/Rule/Region/Placement metadata, and provenance relations. A MessageEntry is a message entry within the ProfilePlan and may reference a shared NestedValuePlan. The same structure is normalized once within a ProfilePlan.
 
-Each Decode/Encode invocation creates an independent CallState containing Cursor, current MessageEntry, InstancePath, fact environment, repeat index, temporary value/output, and resource accounting. CallState does not mutate the shared ProfilePlan. V1 Plan is a finite DAG with permitted multiple-parent references. Arbitrary cycles and recursive Schema are rejected at Load unless a future explicit recursive-reference contract is separately accepted.
+Each Decode/Encode invocation creates an independent CallState containing Cursor, current MessageEntry, InstancePath, fact environment, repeat index, temporary value/output, and resource accounting. CallState does not mutate the shared ProfilePlan. V1 ProfilePlan is a finite DAG with permitted multiple-parent references. Arbitrary cycles and recursive Schema are rejected at Load unless a future explicit recursive-reference contract is separately accepted.
 
 ### Internal Load-stage contract
 
@@ -492,7 +492,7 @@ Each Decode/Encode invocation creates an independent CallState containing Cursor
 | Instantiation and static checks | IR, Profile, Dispatch/shared structures | ProfilePlan | Message-key collision, unresolved reference, boundary/ownership conflict |
 | Load return | Result above | Loaded(ProfilePlan) or LoadError | Any stage failure returns no partially executable plan |
 
-Therefore Schema-to-CoreSyntax directly produces IR, not Plan. IR-to-Plan is a later internal Load stage. The public lifecycle remains Load/Decode/Encode only.
+Therefore Schema-to-CoreSyntax directly produces IR, not ProfilePlan. IR-to-ProfilePlan is a later internal Load stage. The public lifecycle remains Load/Decode/Encode only.
 
 ## 15.2 Independent method for protocol-requirement extraction
 
@@ -532,7 +532,7 @@ The pinned local input is examples/NEWNAS: source commit b29c833f08218cb7d8f8616
 
 ## 15.6 Bidirectional completeness checks
 
-Traceability must check not only whether each extracted requirement has a Schema/Plan mapping, but also the reverse direction:
+Traceability must check not only whether each extracted requirement has a Schema/ProfilePlan mapping, but also the reverse direction:
 
 | Direction | Required question |
 |---|---|
