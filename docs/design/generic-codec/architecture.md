@@ -29,9 +29,9 @@ The success criterion is that adding a message which uses only already-supported
 
 ### Load
 
-Input: Protobuf DescriptorSet plus versioned typed custom options/registry metadata required by the selected protocol profile.
+Input: Protobuf DescriptorSet plus its versioned typed custom options/registry metadata.
 
-Output: one immutable ProfilePlan for the selected Profile, or a typed Load error.
+Output: one immutable ProfilePlan for the uniquely identified, runtime-supported protocol/encoding-rule profile, or a typed Load error. The caller does not pass a separate Profile selector. If the source does not identify one compatible profile unambiguously, Load fails.
 
 Load preserves field identity, type, presence, ordering, and wire-affecting metadata; resolves static references/scopes; compiles layouts, conditions, length/count rules, dispatch and Placement plans; rejects contradictions, ambiguity, incompleteness, and unsupported required constructs; records profile and contract versions. It must not silently drop unknown metadata that can affect wire semantics.
 
@@ -45,7 +45,7 @@ In V1, ProfilePlan covers one complete protocol Profile. It contains a DispatchT
 
 ### Decode
 
-Input: immutable ProfilePlan, bounded wire input, explicit call context required by contract, and resource budget.
+Input: immutable ProfilePlan, bounded wire input, and resource budget. No caller-supplied protocol Context is accepted in V1.
 
 Output: structured value plus contractually observable consumption/retention information, or typed error.
 
@@ -53,7 +53,7 @@ Decode reads only within the current parent boundary; distinguishes absent, zero
 
 ### Encode
 
-Input: immutable plan, structured value, explicit call context required by contract, and resource budget.
+Input: immutable plan, structured value, and resource budget. No caller-supplied protocol Context is accepted in V1.
 
 Output: protocol wire bytes or typed error.
 
