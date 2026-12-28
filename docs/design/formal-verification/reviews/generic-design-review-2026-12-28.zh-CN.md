@@ -332,3 +332,23 @@ Wire 文档新增第 18 节，包含：
 ## 11. 更新后的整体设计门禁
 
 此前评审中“局部合同闭合后即可推进有界 Rust 切片”的表述已被取代。当前项目门禁是整体设计接受。只有完整构造器清单、组合规则、Schema 映射、独立语义、Rust 侧合同、NAS/PFCP 分析、双语文档和独立整体评审全部完成并由 Owner 接受后，才能开始任何 Rust 实现。
+
+
+
+## 12. 整体推导文档专项复核 — 2026-12-28
+
+本轮针对 derivation-and-instantiation 的独立复核，发现并修订了七类问题。修订只关闭文档模型冲突，不代表对应协议覆盖、语义充分性或实现证据已经完成。
+
+| 发现 | 本轮文档处置 | 剩余验证 |
+|---|---|---|
+| DRI-001：Grammar、IR、Plan 混称 | 区分 CoreSyntax Grammar、CoreSyntax IR、ProfilePlan；语义合同明确 D 为 ProfilePlan | 用真实 NAS/NEWNAS SourceContract 生成 IR/Plan 样例，核对结构与指称语义 |
+| DRI-002：Load 输出阶段含混 | 明确 IR 是 Lowering 输出，ProfilePlan 是 Load 最终输出；Load 仍是唯一公共入口 | 真实 DescriptorSet 解析/Lowering/实例化证据，含失败路径 |
+| DRI-003：需求提取缺少可复核方法 | 增加固定标准、原子需求、发送/接收分离、冲突裁决和独立复核步骤 | 形成带规范条款引用的 NAS Requirement Ledger，并抽样复核 |
+| DRI-004：Schema Language 缺少自身合同 | Schema Contract 增加 Option、Registry、Profile、版本、未知扩展和静态校验边界 | 对 NAS 与 NEWNAS 两套真实合同逐项验证 |
+| DRI-005：源缺陷与处理状态错误地互斥 | 改为 Source Correctness 与 Handling 两个正交维度 | 更新 NAS 逐项映射台账，检查旧分类是否已迁移 |
+| DRI-006：Plan 粒度不明确 | V1 采用 ProfilePlan + MessageEntry + 共享子计划 + CallState | 真实多消息共享结构实例化及并发调用隔离样例 |
+| DRI-007：缺少 NEWNAS 实例交叉验证 | 明确 NEWNAS 是独立 Schema 合同/Lowering 检查，PFCP 仍是跨协议验证 | 完成 NEWNAS 独立 Descriptor/Registry 加载和逐项映射 |
+
+另增加正向与反向完整性检查：不仅检查 Requirement→Schema→IR→Plan，还检查孤立源项、孤立 IR 节点、未覆盖需求和无依据派生项。
+
+**本轮裁决：** DRI-001 至 DRI-007 的文档层定义已补齐，状态为 SPECIFIED / 待技术验证；整体设计仍为 CHANGES REQUIRED，未接受、未冻结。C1–C11 充分性、NAS/NEWNAS 全量映射、PFCP 复用、未知 Option 保真和各构造组合仍未因此关闭。不得据此启动 Rust 实现。
