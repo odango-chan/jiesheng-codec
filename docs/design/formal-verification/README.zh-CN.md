@@ -20,6 +20,7 @@
 - [语义合同](semantic-contracts.md)
 - [Rust Runtime 设计](rust-runtime.md)
 - [Wire、Primitive 与 Sequence 设计](wire-primitives-design.md)
+- [现有 NAS Schema 映射方案](nas-schema-mapping.zh-CN.md)
 - [通用设计审查](reviews/generic-design-review-2026-12-28.md)
 - [形式化设计 Agent 指南（仅英文）](AGENTS.md)
 
