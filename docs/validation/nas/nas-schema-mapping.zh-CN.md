@@ -397,6 +397,80 @@ Options 合同将 `bit_width` 定义为字段的线上宽度，同时单独说�
 - 仅凭本轮统计，不授权增加新构造器。先解决源合同和组合规则。
 
 
+#### EPCO Length Width 的规范交叉核对
+
+方向相关的宽度规则不是从本地 Schema 推测出来的。本轮将固定 Registry 中的 `R-EPCO-CONTAINER-LENGTH-WIDTH` 与 ETSI 正式发布的 3GPP TS 24.008 V19.5.0 进行了核对：
+
+- §10.5.6.3 Figure 10.5.136 NOTE 规定，Network-to-MS 方向下使用双 Octet 长度的 Container Identifier 为 `0023H`、`0024H`、`0030H`、`0031H`、`0032H`、`0041H`、`0051H` 和 `0056H`。
+- MS-to-network 方向下，使用双 Octet 长度的 Identifier 为 `0041H`、`0051H` 和 `0056H`。
+- NOTE 2 规定，包含上述双 Octet 长度 Container 时，应使用 §10.5.6.3A 的 Extended Protocol Configuration Options。
+
+本地 `R-EPCO-CONTAINER-LENGTH-WIDTH` 规则与这些 Identifier 集合及方向完全一致。因此，动态宽度规则有固定规范依据。剩余问题仅在于源 Schema 中 `AdditionalParameter.length` 的 `bit_width: 8` 标注如何与关联的动态宽度规则共同解释。映射必须保留动态的 8/16 位线上宽度，不能把协议规则降格为固定单 Octet 长度。
+
+规范来源：[ETSI TS 124 008 V19.5.0，§10.5.6.3，Figure 10.5.136（PDF 第 658 页）](https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/19.05.00_60/ts_124008v190500p.pdf#page=658)，以及 [NOTE 2 / Extended PCO（PDF 第 675 页）](https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/19.05.00_60/ts_124008v190500p.pdf#page=675)。
+
+### 4.1.11 Placement 规则与 Segment 审计
+
+已将全部十条 PLACEMENT 规则追踪到字段元数据和父消息。
+
+| 属性 | 结果 |
+|---|---:|
+| Placement 规则 | 10 / 10 EXECUTABLE |
+| Placement 类型 | 10 条 TRAILER_AFTER_BLOCK；0 条 ABSOLUTE_OFFSET |
+| 有序 Segment | 24 |
+| Segment 字段引用 | 25 |
+| 不同父消息 | 10 |
+| 在父消息中可解析的 Anchor | 10 / 10 |
+| 普通字段 Anchor | 8 |
+| Protobuf oneof Group Anchor | 2 |
+| Segment 编号从 1 开始连续 | 10 / 10 条规则 |
+| 重复字段引用 | 0 |
+| 标记为 `variable_position=true` 的字段 | 25 / 25 |
+| `shares_octet_with_previous=true` 的 Segment | 0 |
+
+十个父消息分别为：`QosRule`、`CipheringDataSet`、`LadnInformationEntry`、`NssrgValuesForSnssai`、`ExtendedCagInformationListEntry`、`NsagEntry`、`ExtendedLadnEntry`、`OnDemandNssaiInformation`、`PduAddress` 和 `ProtocolDescriptionEntry`。
+
+#### 三个合法的共享 Octet Segment 案例
+
+源定义没有声明 Segment 与前一个 Segment 共享 Octet。但存在三个 Segment，其中多个逻辑字段占用同一个 Octet 的互不重叠位区间：
+
+| Placement 规则 / Segment | 字段 | 位区间 |
+|---|---|---|
+| `R-QOSRULE-TRAILER-OCTETS` / Segment 2 | `segregation`、`qos_flow_identifier` | bit 7；bits 6..1 |
+| `R-5GMM-CIPHERING-DATA-SET-TRAILER` / Segment 1 | E-UTRA Spare Bits、E-UTRA Length | bits 8..5；bits 4..1 |
+| `R-5GMM-CIPHERING-DATA-SET-TRAILER` / Segment 3 | NR Spare Bits、NR Length | bits 8..5；bits 4..1 |
+
+这些是 Segment 内部共享 Octet 的情况。源定义通过一个 Segment 中的多个字段及其位坐标表达。它们不是由 `shares_octet_with_previous` 表达的；后者描述相邻 Segment 之间的关系。通用 Placement/Primitive 所有权规则必须分配互不重叠的位所有权，并拒绝活动字段之间的位重叠写入。
+
+#### Anchor 与 ElementLayout 组合
+
+- 八个 Anchor 是普通字段。两个 Anchor 是 oneof Group：`QosRule.packet_filter_list` 和 `PduAddress.pdu_address_information`。
+- 八个具有 ElementLayout 的简单案例中，Anchor 和 Trailer 字段都按预期顺序出现在 ElementLayout 中。
+- `QosRule` 有 ElementLayout，但 `packet_filter_list` oneof 被表示为两个连续的 FIELD Step：`packet_filter_identifiers` 和 `packet_filters`。Placement Anchor 指向 oneof Group，而不是其中某个成员。Lowering 必须将两个分支识别为一个 Choice Node，并将 Trailer 放在该 Choice 之后。
+- `PduAddress` 在当前 Registry 中没有专门的 ElementLayout 规则。源消息通过 `encoding_order` 1–4 排列 `pdu_session_type_value`、`si6lla`、`pdu_address_information` oneof 和可选的 SMF Link-Local Address。Placement 规则锚定在 oneof 之后。这是另一条 Lowering 路径：通用 Compiler 必须根据 Descriptor 和字段元数据生成有序 Sequence 与 Choice，再将 Placement 关联到 Choice 边界。不能增加 NAS 专属分支。
+
+其余八个具有 ElementLayout 的消息中，Anchor 和有序 Segment 字段均与 ElementLayout 字段顺序一致。全部 25 个 Segment 字段都存在于父消息中，并带有匹配的 Placement Rule ID。
+
+#### NAS 暴露出的 Placement Lowering 合同
+
+源 Placement Rule 提供 Placement 类型、`after_block` 名称、Segment 顺序、字段成员关系和 Segment 间共享 Octet 标记。字段元数据提供 variable-position 状态、适用时的位坐标、Value 宽度/长度/委托信息、Presence 和 Encoding Order。
+
+因此，确定性 Lowering 必须：
+
+1. 将 `after_block` 解析为 Field Node 或完整 Choice Node，不能只保留原始字段名字符串。
+2. 将每个 Segment 的字段解析到同一个父消息，并保留声明顺序。
+3. 根据 Anchor 结束位置和前序 Segment 的长度推导当前 Segment 起点。变长字段必须通过自身 Length、嵌套 Plan 或有界父区域提供唯一结束位置。
+4. 当源合同如此规定时，将 `bit_octet` / `bit_msb` 解释为相对 Segment 起点的坐标。建立位所有权映射，并拒绝活动所有权重叠。
+5. 区分 Segment 内部共享 Octet 的字段，以及 Segment 之间的 `shares_octet_with_previous`。
+6. 在 Load 阶段或相关事实最早可知的阶段，拒绝无法解析的 Anchor、缺失字段引用、边界不确定、不允许的空洞以及 Segment 所有权重叠。
+
+当前 NAS 清单没有覆盖 ABSOLUTE_OFFSET 或 Segment 间共享 Octet。它们的通用合同仍需独立见证，不能声称已经由 NAS 测试。
+
+#### 当前 Placement 判定
+
+十条 NAS Placement 规则在源 Registry 和引用层面完整。它们不构成新增构造器的理由，但暴露出两个必须验证的 Lowering 见证：其一，Placement 锚定在由 oneof 成员 FIELD Step 表示的 Choice 之后（`QosRule`）；其二，Placement 锚定在没有专门 ElementLayout 的消息中的 Choice 之后（`PduAddress`）。共享 Octet 所有权必须使用上面的三个互不重叠位区间案例核对。Placement 在空洞、重叠、非活动分支、Cursor 和资源合同经过独立评审前，仍保持 PROPOSED。
+
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。
