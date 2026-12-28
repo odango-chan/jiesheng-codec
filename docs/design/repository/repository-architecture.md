@@ -256,6 +256,33 @@ sequenceDiagram
 
 The application never sees ProfilePlan, CallState, Rust lifetimes, PyO3 handles or internal node IDs. Decode/Encode semantics remain owned by the generic design, not this conversion diagram.
 
+### 3.10 Public compatibility policy
+
+- The supported import is `jiesheng_codec`; the compiled module name `jiesheng_codec._native` is private. Users must not import or depend on private extension symbols.
+- The Python facade, public value/context/limit types, documented exception classes, and documented result fields form the compatibility surface. Rust crate names, structs, enums, lifetimes, node IDs, and module layout do not.
+- Follow semantic versioning for the Python distribution. Additive optional parameters and new documented result metadata may be minor changes. Removing/renaming public symbols, changing accepted value meaning, changing exception categories, or changing default behavior incompatibly requires a major release and migration notes.
+- Bug fixes must not silently broaden Decode acceptance or alter Encode output where the selected profile contract makes the representation observable. Profile-specific acceptance/versioning is separate from the Python package version.
+- Descriptor/SourceContract/profile versions are validated by Load. A Python package upgrade does not silently rewrite or upgrade caller-supplied DescriptorSet bytes.
+- The minimum Python version, `abi3` decision, and wheel platform matrix remain open packaging decisions in §9; they do not change the boundary rules above.
+
+### 3.11 Contract test requirements
+
+Tests run against the installed wheel (and may additionally run against an editable install). They must not import Rust Core internals from Python tests.
+
+| Test family | Required observations |
+|---|---|
+| Public API | Imports, signatures, typing metadata, documented result fields and exception classes match the public contract |
+| Value conversion | Identity, presence/default, Choice branch, repeated order, integer bounds and retained bytes survive Python↔Rust conversion |
+| Buffer behavior | bytes borrowing lifetime; bytearray/memoryview copying; rejection of unsupported/non-contiguous views; mutation cannot race native Decode |
+| Lifetime | Codec close is idempotent; context-manager exit closes; closed calls fail; in-flight calls retain the plan; dropping the last reference releases it |
+| Concurrency | Same-instance and separate-instance parallel calls; Decode/Encode mix; no CallState leakage; close racing with call start has the specified linearization |
+| GIL | A long native call does not hold the GIL for its full execution; no Python callback runs in released-GIL code |
+| Errors | Rust error categories map to stable Python classes and attributes; no partial Encode output; no panic crosses FFI |
+| Resources | Every configured limit is enforced at its declared stage and unit; over-limit inputs fail before unbounded allocation |
+| Packaging | Clean-environment wheel install, import, native module loading, platform tag and public API smoke tests |
+
+A test may assert performance only when it records a reproducible benchmark setup and measured result. This design makes no throughput, latency, or zero-copy claim.
+
 ## 4. Rust workspace and binding boundary
 
 Use a Cargo workspace at the repository root, with production crates below `rust/crates/`.
