@@ -252,10 +252,10 @@ Compiled Wire Plan 是 Runtime 的只读执行对象。它可以在加载时建�
 |---|---|---|
 | format, category, iei, iei_width_bits, length_indicator | NAS-specific Wire Framing node | 只能由 NAS backend 解释；不得推广为通用 BER/TLV 假设 |
 | value_min_octets, value_max_octets | Value Bounds | 与 IEI/length indicator 分开检查；bounds 指 value part，不包含外层 IEI/LI |
-| bit_octet, bit_msb, bit_width, value_bits | BitRange / FixedBits | 依照 contract 定义的 bit numbering 规则转换为内部 bit offset；不得自行反转 bit order |
+| bit_octet, bit_msb, bit_width, value_bits | BitRange / FixedBits | 依照 contract 定义的 bit numbering 规则转换为内部 bit offset；bit_octet 默认相对 value part，variable_position=true 时相对字段自身起点；不得自行反转 bit order |
 | NasFixedBitRegion in (nas_wire) | FixedBits(value) | 对未建模 spare/reserved bits 做显式 Encode/Decode 检查 |
 | encoding_order | Ordered Layout | 只作为明确声明的线上顺序；不使用 Proto field number 或 descriptor declaration order 代替 |
-| presence, condition_rule_id, NasConditionRule | Conditional(PresenceRelation, Predicate) | 必须保留必要/充分/双向关系；不能简化成普通 optional |
+| presence, condition_rule_id, NasConditionRule | Conditional(PresenceRelation, Predicate) | 必须保留必要/充分/双向关系；SEMANTIC_ONLY 仅保留给上层流程验证，基础结构 Codec 不擅自求值 |
 | repetition, count_rule_id, NasCountRule | Repeat + CountOf | Count 与 element layout 联合验证；count 不自动提供变长 element 的边界 |
 | element_layout_rule_id, NasElementLayoutRule, NasLayoutStep | Ordered Composite Layout | FIELD、LENGTH_FIELD、ONE_OF_VARIANT、REPEATED_ELEMENT、CONDITIONAL_BLOCK、DELEGATED_PAYLOAD、END 各有确定语义 |
 | length_derivation_rule_id, NasLengthDerivationRule | LengthOf(measure, scope, inclusion) | 必须确定长度单位、被测范围、是否包含 length field 自身 |
@@ -265,7 +265,9 @@ Compiled Wire Plan 是 Runtime 的只读执行对象。它可以在加载时建�
 | delegation_rule_id, NasDelegatedRule | Delegated(Boundary, SemanticOwner) | boundary_known=false 或 readiness=INCOMPLETE 时不得生成可执行消费路径 |
 | decoder_only | NonWireField | 仅为解码侧证据，不得进入 Encode wire layout |
 | NasEnvelopeMetadata | Envelope + Bounded Payload | envelope 选择条件和 payload boundary 都必须显式；不得从消息名推断 |
-| NasRuleDefinition.readiness | Rule Execution Gate | INCOMPLETE 必须 fail closed；DELEGATED 仅在边界已知时允许按 opaque bounded payload 处理 |
+| NasRuleDefinition.readiness | Rule Execution Gate | EXECUTABLE / EXECUTABLE_WITH_CONTEXT / DELEGATED / INCOMPLETE / SEMANTIC_ONLY 必须分别处理；INCOMPLETE fail closed，SEMANTIC_ONLY 不由基础结构 Codec 求值 |
+
+当前 NAS contract 的 length measure 以 octets 为单位；通用模型虽支持 bit slice，但不能据此宣称现有 NAS Descriptor 已表达 bit-length prefix。bit cursor 主要解决 bit field、共享 octet 和精确消费位置。若未来协议确实需要 bit-length prefix，再单独扩展对应 wire backend 与 descriptor 合同。
 
 这里的“映射”不是给每个 Protobuf 字段新增一套平行的 Boundary enum。现有 custom options 是 NAS 源合同；Loader 将其编译成通用、协议中立的内部模型。通用模型不反向写回 Protobuf，也不要求 NAS Schema 采用通用 Codec 的内部类型命名。
 
@@ -306,8 +308,19 @@ Loader / Descriptor validator 至少必须检查：
 8. ConsumeRest / ParentEnd 只能绑定已知的局部 parent slice，且在该布局中为终止操作。
 9. Delegated payload 必须声明 boundary；语义委托不能扩大父级授予的 slice。
 10. INCOMPLETE rule、unknown boundary、缺失长度 case 或歧义 selector 均阻止相关 message 的执行。
+11. SEMANTIC_ONLY 条件必须保留其完整表达式和规范引用，但不得要求基础结构 Codec 提供过程状态，也不得把它误当成可执行的结构 presence 条件。
+12. variable_position=true 时，bit_octet 的坐标原点必须按 option contract 解释为字段自身起点；不能按整个 IE value 起点解释。
+13. 当前 NasFixedBitRegion 单条记录只覆盖单个 octet 内的 bit range；跨 octet 的 reserved run 必须逐 octet 声明并验证。
 
 当前已知的 Non-3GPP Delay Budget、Unknown Packet Filter Component、SOR GAD、Time Duration 证据缺口必须继续保留为各自的 NOT ESTABLISHED / INCOMPLETE 状态。Descriptor 有字段、规则 ID 或 delegated 标记，不代表其边界已经闭合。
+
+### 6.8 当前 Descriptor / Runtime 证据边界
+
+当前 ca-schemas NAS package 已有 nascodec.v1 custom-option contract、FileDescriptorSet、833 条规则（Registry v8）及生成检查。Schema 结构覆盖与规则引用检查已有自动化证据。但这不等于通用 Codec Runtime 已完整实现。
+
+现有历史 Codec probe 只验证过 0xC9 PDU Session Modification Request 家族的 Descriptor Load 与有限向量；没有执行全量 5GMM/5GSM Decode/Encode，也没有证明完整 Rule Interpreter。Full-schema README 明确把完整 Descriptor Runtime 标为未实现。因此本设计只定义 Loader/Compiled Wire Plan 应满足的合同，不把现有 Schema CI 或历史 Loader POC 写成 Runtime PASS。
+
+另外，当前规则注册表中存在 SEMANTIC_ONLY 条件。完整表达式保留在 Descriptor 中，但基础结构 Codec 不评估需要 procedure/external context 的条件。结构解析、过程适用性验证和外层业务决策必须保持分层。
 
 **本轮不提出新增 Protobuf option 字段。** 先用现有 nascodec.v1 contract 做映射覆盖验证。如果逐条 Descriptor 检查证明某项边界合同确实无法表达，再提出最小、向后兼容的 option 增量；不得为了让抽象模型看起来完整而预先扩展 Descriptor。
 
