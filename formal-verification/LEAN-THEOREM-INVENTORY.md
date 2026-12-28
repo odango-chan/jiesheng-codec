@@ -623,3 +623,665 @@ theorem ciot_occurrence_snapshot :
     ciotOccurrenceSnapshot =
       { message
 ```
+
+### 7.2 Modules formal/lean/CodecModel.lean through formal/lean/FuelTraversalSuccessProof.lean
+
+### formal/lean/CodecModel.lean
+
+- Blob: `e330f2c2e394fb9273a534ec5a4f392eb8d0beac`
+- Namespace: `CodecModel`
+- Imports: import Lean
+- Theorem declarations: 3
+
+**CodecModel.refined_implies_model** — not individually in explicit axiom allowlist
+
+```lean
+theorem refined_implies_model
+    (profile : Profile) (h : D0_refined profile) : D0_model profile
+```
+
+**CodecModel.budgetVec_refl** — not individually in explicit axiom allowlist
+
+```lean
+theorem budgetVec_refl (budget : BudgetVec) : budget ≤ budget
+```
+
+**CodecModel.budgetVec_trans** — not individually in explicit axiom allowlist
+
+```lean
+theorem budgetVec_trans
+    (a b c : BudgetVec) (hab : a ≤ b) (hbc : b ≤ c) : a ≤ c
+```
+
+### formal/lean/ConditionPresenceProof.lean
+
+- Blob: `8e1527e7ed24d0302e3aee7b30afbf26329b081f`
+- Namespace: `PlacementProof`
+- Imports: import LengthWidthProof
+- Theorem declarations: 17
+
+**PlacementProof.eval_condition_unknown** — in explicit axiom allowlist
+
+```lean
+theorem eval_condition_unknown :
+    evalCondition ConditionExpr.unknown = none
+```
+
+**PlacementProof.eval_condition_deterministic** — in explicit axiom allowlist
+
+```lean
+theorem eval_condition_deterministic
+    (expr : ConditionExpr) (left right : Bool)
+    (hleft : evalCondition expr = some left)
+    (hright : evalCondition expr = some right) :
+    left = right
+```
+
+**PlacementProof.eval_condition_neg_unknown** — in explicit axiom allowlist
+
+```lean
+theorem eval_condition_neg_unknown :
+    evalCondition (ConditionExpr.neg ConditionExpr.unknown) = none
+```
+
+**PlacementProof.eval_condition_conj_false_unknown** — in explicit axiom allowlist
+
+```lean
+theorem eval_condition_conj_false_unknown :
+    evalCondition
+        (ConditionExpr.conj (ConditionExpr.constant false) ConditionExpr.unknown) =
+      some false
+```
+
+**PlacementProof.eval_condition_conj_true_unknown** — in explicit axiom allowlist
+
+```lean
+theorem eval_condition_conj_true_unknown :
+    evalCondition
+        (ConditionExpr.conj (ConditionExpr.constant true) ConditionExpr.unknown) =
+      none
+```
+
+**PlacementProof.eval_condition_conj_unknown_true** — in explicit axiom allowlist
+
+```lean
+theorem eval_condition_conj_unknown_true :
+    evalCondition
+        (ConditionExpr.conj ConditionExpr.unknown (ConditionExpr.constant true)) =
+      none
+```
+
+**PlacementProof.eval_condition_conj_unknown_false** — in explicit axiom allowlist
+
+```lean
+theorem eval_condition_conj_unknown_false :
+    evalCondition
+        (ConditionExpr.conj ConditionExpr.unknown (ConditionExpr.constant false)) =
+      some false
+```
+
+**PlacementProof.eval_condition_disj_true_unknown** — in explicit axiom allowlist
+
+```lean
+theorem eval_condition_disj_true_unknown :
+    evalCondition
+        (ConditionExpr.disj (ConditionExpr.constant true) ConditionExpr.unknown) =
+      some true
+```
+
+**PlacementProof.eval_condition_disj_false_unknown** — in explicit axiom allowlist
+
+```lean
+theorem eval_condition_disj_false_unknown :
+    evalCondition
+        (ConditionExpr.disj (ConditionExpr.constant false) ConditionExpr.unknown) =
+      none
+```
+
+**PlacementProof.eval_condition_disj_unknown_true** — in explicit axiom allowlist
+
+```lean
+theorem eval_condition_disj_unknown_true :
+    evalCondition
+        (ConditionExpr.disj ConditionExpr.unknown (ConditionExpr.constant true)) =
+      some true
+```
+
+**PlacementProof.eval_condition_disj_unknown_false** — in explicit axiom allowlist
+
+```lean
+theorem eval_condition_disj_unknown_false :
+    evalCondition
+        (ConditionExpr.disj ConditionExpr.unknown (ConditionExpr.constant false)) =
+      none
+```
+
+**PlacementProof.check_presence_unknown** — in explicit axiom allowlist
+
+```lean
+theorem check_presence_unknown
+    (relation : PresenceRelation) (present : Bool) :
+    checkPresence relation none present = none
+```
+
+**PlacementProof.check_presence_biconditional_iff** — in explicit axiom allowlist
+
+```lean
+theorem check_presence_biconditional_iff
+    (expr present : Bool) :
+    checkPresence PresenceRelation.biconditional (some expr) present = some true ↔
+      present = expr
+```
+
+**PlacementProof.check_presence_necessary_only_absent** — in explicit axiom allowlist
+
+```lean
+theorem check_presence_necessary_only_absent
+    (expr : Bool) :
+    checkPresence PresenceRelation.necessaryOnly (some expr) false = some true
+```
+
+**PlacementProof.check_presence_necessary_only_present_iff** — in explicit axiom allowlist
+
+```lean
+theorem check_presence_necessary_only_present_iff
+    (expr : Bool) :
+    checkPresence PresenceRelation.necessaryOnly (some expr) true = some true ↔
+      expr = true
+```
+
+**PlacementProof.check_presence_sufficient_only_true_iff** — in explicit axiom allowlist
+
+```lean
+theorem check_presence_sufficient_only_true_iff
+    (present : Bool) :
+    checkPresence PresenceRelation.sufficientOnly (some true) present = some true ↔
+      present = true
+```
+
+**PlacementProof.check_presence_sufficient_only_false_optional** — in explicit axiom allowlist
+
+```lean
+theorem check_presence_sufficient_only_false_optional
+    (present : Bool) :
+    checkPresence PresenceRelation.sufficientOnly (some false) present = some true
+```
+
+### formal/lean/DispatchFoundIffProof.lean
+
+- Blob: `8657fcbd6b59193ac80a3963c214d27616baad00`
+- Namespace: `PlacementProof`
+- Imports: import MessageDispatchProof
+- Theorem declarations: 1
+
+**PlacementProof.dispatch_found_iff_unique_selector** — in explicit axiom allowlist
+
+```lean
+theorem dispatch_found_iff_unique_selector
+    (epd selector message : Nat) (entries : List DispatchEntry) :
+    dispatchMessage epd selector entries = DispatchResult.found message ↔
+      ∃ entry, entriesForSelector epd selector entries = [entry] ∧
+        entry.message = message
+```
+
+### formal/lean/DispatchOffsetProof.lean
+
+- Blob: `e1cf48d1b0cba97948a468f57c6286b908b77222`
+- Namespace: `PlacementProof`
+- Imports: import MessageDispatchProof
+- Theorem declarations: 6
+
+**PlacementProof.group_selector_offset_empty** — in explicit axiom allowlist
+
+```lean
+theorem group_selector_offset_empty
+    (epd : Nat) (entries : List DispatchEntry)
+    (h : entriesForEpd epd entries = []) :
+    groupSelectorOffset epd entries = none
+```
+
+**PlacementProof.group_selector_offset_some** — in explicit axiom allowlist
+
+```lean
+theorem group_selector_offset_some
+    (epd : Nat) (entries : List DispatchEntry) (entry : DispatchEntry)
+    (rest : List DispatchEntry)
+    (hgroup : entriesForEpd epd entries = entry :: rest)
+    (hall : rest.all (fun other => other.selectorOffset = entry.selectorOffset) = true) :
+    groupSelectorOffset epd entries = some entry.selectorOffset
+```
+
+**PlacementProof.group_selector_offset_all_agree** — in explicit axiom allowlist
+
+```lean
+theorem group_selector_offset_all_agree
+    (epd offset : Nat) (entries : List DispatchEntry) (entry : DispatchEntry)
+    (h : groupSelectorOffset epd entries = some offset)
+    (hmem : entry ∈ entriesForEpd epd entries) :
+    entry.selectorOffset = offset
+```
+
+**PlacementProof.group_selector_offset_conflict** — in explicit axiom allowlist
+
+```lean
+theorem group_selector_offset_conflict
+    (epd : Nat) (entries : List DispatchEntry) (left right : DispatchEntry)
+    (hleft : left ∈ entriesForEpd epd entries)
+    (hright : right ∈ entriesForEpd epd entries)
+    (hne : left.selectorOffset ≠ right.selectorOffset) :
+    groupSelectorOffset epd entries = none
+```
+
+**PlacementProof.dispatch_found_entry** — in explicit axiom allowlist
+
+```lean
+theorem dispatch_found_entry
+    (epd selector message : Nat) (entries : List DispatchEntry)
+    (h : dispatchMessage epd selector entries = DispatchResult.found message) :
+    ∃ entry, entriesForSelector epd selector entries = [entry] ∧
+      entry.message = message
+```
+
+**PlacementProof.dispatch_found_selector_offset** — in explicit axiom allowlist
+
+```lean
+theorem dispatch_found_selector_offset
+    (epd selector offset message : Nat) (entries : List DispatchEntry)
+    (hoff : groupSelectorOffset epd entries = some offset)
+    (h : dispatchMessage epd selector entries = DispatchResult.found message) :
+    ∃ (entry : DispatchEntry), entry.selectorOffset = offset ∧ entry.message = message
+```
+
+### formal/lean/ErrorBoundaryProof.lean
+
+- Blob: `b1a9c4554aeb6af89b70dd2ad00bab13b020b104`
+- Namespace: `PlacementProof`
+- Imports: import MessageReverseRoundTripProof
+- Theorem declarations: 9
+
+**PlacementProof.checked_uint64_add_sound** — in explicit axiom allowlist
+
+```lean
+theorem checked_uint64_add_sound
+    (left right result : UInt64)
+    (h : checkedUInt64Add left right = some result) :
+    result.toNat = left.toNat + right.toNat ∧
+      left.toNat + right.toNat < 2 ^ 64
+```
+
+**PlacementProof.checked_uint64_add_rejects** — in explicit axiom allowlist
+
+```lean
+theorem checked_uint64_add_rejects
+    (left right : UInt64)
+    (hoverflow : 2 ^ 64 ≤ left.toNat + right.toNat) :
+    checkedUInt64Add left right = none
+```
+
+**PlacementProof.checked_uint64_add_zero_left** — in explicit axiom allowlist
+
+```lean
+theorem checked_uint64_add_zero_left (value : UInt64) :
+    checkedUInt64Add 0 value = some value
+```
+
+**PlacementProof.slice_within_some** — in explicit axiom allowlist
+
+```lean
+theorem slice_within_some
+    (data : List Nat) (offset length : Nat)
+    (hfit : offset + length ≤ data.length) :
+    sliceWithin data offset length = some ((data.drop offset).take length)
+```
+
+**PlacementProof.slice_within_none** — in explicit axiom allowlist
+
+```lean
+theorem slice_within_none
+    (data : List Nat) (offset length : Nat)
+    (hout : data.length < offset + length) :
+    sliceWithin data offset length = none
+```
+
+**PlacementProof.slice_within_bounds** — in explicit axiom allowlist
+
+```lean
+theorem slice_within_bounds
+    (data : List Nat) (offset length : Nat) (result : List Nat)
+    (h : sliceWithin data offset length = some result) :
+    offset + length ≤ data.length
+```
+
+**PlacementProof.slice_within_length** — in explicit axiom allowlist
+
+```lean
+theorem slice_within_length
+    (data : List Nat) (offset length : Nat) (result : List Nat)
+    (h : sliceWithin data offset length = some result) :
+    result.length = length
+```
+
+**PlacementProof.slice_within_zero** — in explicit axiom allowlist
+
+```lean
+theorem slice_within_zero
+    (data : List Nat) (offset : Nat)
+    (hfit : offset ≤ data.length) :
+    sliceWithin data offset 0 = some []
+```
+
+**PlacementProof.slice_within_take** — in explicit axiom allowlist
+
+```lean
+theorem slice_within_take
+    (data : List Nat) (offset length : Nat)
+    (hfit : offset + length ≤ data.length) :
+    sliceWithin data offset length = some ((data.drop offset).take length)
+```
+
+### formal/lean/ErrorPropagationProof.lean
+
+- Blob: `7979352bac890de6015009460cfbc09d31548aa6`
+- Namespace: `PlacementProof`
+- Imports: import InstanceScopeProof
+- Theorem declarations: 12
+
+**PlacementProof.bind_ok** — in explicit axiom allowlist
+
+```lean
+theorem bind_ok {α β : Type} (value : α) (next : α → ErrorOutcome β) :
+    bind (ok value) next = next value
+```
+
+**PlacementProof.bind_error** — in explicit axiom allowlist
+
+```lean
+theorem bind_error {α β : Type} (code : Nat) (next : α → ErrorOutcome β) :
+    bind (error code) next = error code
+```
+
+**PlacementProof.bind_assoc** — in explicit axiom allowlist
+
+```lean
+theorem bind_assoc {α β γ : Type} (outcome : ErrorOutcome α)
+    (first : α → ErrorOutcome β) (second : β → ErrorOutcome γ) :
+    bind (bind outcome first) second =
+      bind outcome (fun value => bind (first value) second)
+```
+
+**PlacementProof.map_ok** — in explicit axiom allowlist
+
+```lean
+theorem map_ok {α β : Type} (value : α) (f : α → β) :
+    map f (ok value) = ok (f value)
+```
+
+**PlacementProof.map_error** — in explicit axiom allowlist
+
+```lean
+theorem map_error {α β : Type} (code : Nat) (f : α → β) :
+    map f (error code) = error code
+```
+
+**PlacementProof.combine_ok_ok** — in explicit axiom allowlist
+
+```lean
+theorem combine_ok_ok :
+    combine (ok ()) (ok ()) = ok ()
+```
+
+**PlacementProof.combine_error_left** — in explicit axiom allowlist
+
+```lean
+theorem combine_error_left (code : Nat) (second : ErrorOutcome Unit) :
+    combine (error code) second = error code
+```
+
+**PlacementProof.combine_ok_right** — in explicit axiom allowlist
+
+```lean
+theorem combine_ok_right (second : ErrorOutcome Unit) :
+    combine (ok ()) second = second
+```
+
+**PlacementProof.traverse_nil** — in explicit axiom allowlist
+
+```lean
+theorem traverse_nil {α β : Type} (step : α → ErrorOutcome β) :
+    traverse step [] = ok []
+```
+
+**PlacementProof.traverse_cons_error** — in explicit axiom allowlist
+
+```lean
+theorem traverse_cons_error {α β : Type} (step : α → ErrorOutcome β)
+    (value : α) (rest : List α) (code : Nat)
+    (h : step value = error code) :
+    traverse step (value :: rest) = error code
+```
+
+**PlacementProof.traverse_error_origin** — in explicit axiom allowlist
+
+```lean
+theorem traverse_error_origin {α β : Type} (step : α → ErrorOutcome β)
+    (values : List α) (code : Nat)
+    (h : traverse step values = error code) :
+    ∃ value, value ∈ values ∧ step value = error code
+```
+
+**PlacementProof.traverse_ok_length** — in explicit axiom allowlist
+
+```lean
+theorem traverse_ok_length {α β : Type} (step : α → ErrorOutcome β)
+    (values : List α) (results : List β)
+    (h : traverse step values = ok results) :
+    results.length = values.length
+```
+
+### formal/lean/FieldListPackingProof.lean
+
+- Blob: `07f6a8a39ec182a3f80c6f3d3f7e9d80f26a297c`
+- Namespace: `PlacementProof`
+- Imports: import ReadinessAggregationProof
+- Theorem declarations: 4
+
+**PlacementProof.packFieldList_lt_pow** — in explicit axiom allowlist
+
+```lean
+theorem packFieldList_lt_pow
+    (fields : List (Nat × Nat))
+    (hfit : ∀ pair ∈ fields, pair.1 < 2 ^ pair.2) :
+    packFieldList fields < 2 ^ totalFieldWidth fields
+```
+
+**PlacementProof.unpack_pack_field_list** — in explicit axiom allowlist
+
+```lean
+theorem unpack_pack_field_list
+    (fields : List (Nat × Nat))
+    (hfit : ∀ pair ∈ fields, pair.1 < 2 ^ pair.2) :
+    unpackFieldList fields (packFieldList fields) = fields
+```
+
+**PlacementProof.totalFieldWidth_unpackFieldList** — in explicit axiom allowlist
+
+```lean
+theorem totalFieldWidth_unpackFieldList
+    (fields : List (Nat × Nat)) (wire : Nat) :
+    totalFieldWidth (unpackFieldList fields wire) = totalFieldWidth fields
+```
+
+**PlacementProof.pack_unpack_field_list** — in explicit axiom allowlist
+
+```lean
+theorem pack_unpack_field_list
+    (fields : List (Nat × Nat)) (wire : Nat)
+    (hwire : wire < 2 ^ totalFieldWidth fields) :
+    packFieldList (unpackFieldList fields wire) = wire
+```
+
+### formal/lean/FuelTraversalCorrespondenceLengthProof.lean
+
+- Blob: `3d19567a14560816acb125088ccc0d5e4a7dc526`
+- Namespace: `PlacementProof`
+- Imports: import FuelTraversalCorrespondenceProof
+- Theorem declarations: 1
+
+**PlacementProof.stepCorrespondence_length_eq** — in explicit axiom allowlist
+
+```lean
+theorem stepCorrespondence_length_eq
+    {α β : Type} (step : α → Option β)
+    (values : List α) (results : List β)
+    (h : StepCorrespondence step values results) :
+    results.length = values.length
+```
+
+### formal/lean/FuelTraversalCorrespondenceProof.lean
+
+- Blob: `b2e70ded953d7fe9067a4d60b22339a6c18c827d`
+- Namespace: `PlacementProof`
+- Imports: import FuelTraversalSomeIffProof
+- Theorem declarations: 1
+
+**PlacementProof.traverse_bounded_some_correspondence** — in explicit axiom allowlist
+
+```lean
+theorem traverse_bounded_some_correspondence
+    {α β : Type} (fuel : Nat) (step : α → Option β)
+    (values : List α) (results : List β)
+    (h : traverseBounded fuel step values = some results) :
+    StepCorrespondence step values results
+```
+
+### formal/lean/FuelTraversalFailureProof.lean
+
+- Blob: `cb2fe030f08f535c3b6d7de7a172f88181730c5d`
+- Namespace: `PlacementProof`
+- Imports: import ByteFieldListProof
+- Theorem declarations: 1
+
+**PlacementProof.traverse_bounded_none_of_step_none** — in explicit axiom allowlist
+
+```lean
+theorem traverse_bounded_none_of_step_none
+    {α β : Type} (fuel : Nat) (step : α → Option β)
+    (values : List α) (value : α)
+    (hmem : value ∈ values) (hstep : step value = none) :
+    traverseBounded fuel step values = none
+```
+
+### formal/lean/FuelTraversalNoneIffProof.lean
+
+- Blob: `bc1fee08675110044734227718fa2de5224bf116`
+- Namespace: `PlacementProof`
+- Imports: import FuelTraversalFailureProof
+- Theorem declarations: 1
+
+**PlacementProof.traverse_bounded_none_iff** — in explicit axiom allowlist
+
+```lean
+theorem traverse_bounded_none_iff
+    {α β : Type} (fuel : Nat) (step : α → Option β) (values : List α) :
+    traverseBounded fuel step values = none ↔
+      fuel < values.length ∨ ∃ value, value ∈ values ∧ step value = none
+```
+
+### formal/lean/FuelTraversalProof.lean
+
+- Blob: `9b1a56c22c308ae17502f8d4d050c18ab40a0d6b`
+- Namespace: `PlacementProof`
+- Imports: import InstanceTreeProof
+- Theorem declarations: 6
+
+**PlacementProof.traverse_bounded_nil** — in explicit axiom allowlist
+
+```lean
+theorem traverse_bounded_nil {α β : Type} (fuel : Nat)
+    (step : α → Option β) :
+    traverseBounded fuel step [] = some []
+```
+
+**PlacementProof.traverse_bounded_zero_cons** — in explicit axiom allowlist
+
+```lean
+theorem traverse_bounded_zero_cons {α β : Type} (step : α → Option β)
+    (value : α) (rest : List α) :
+    traverseBounded 0 step (value :: rest) = none
+```
+
+**PlacementProof.traverse_bounded_some_length_le_fuel** — in explicit axiom allowlist
+
+```lean
+theorem traverse_bounded_some_length_le_fuel
+    {α β : Type} (fuel : Nat) (step : α → Option β)
+    (values : List α) (results : List β)
+    (h : traverseBounded fuel step values = some results) :
+    results.length ≤ fuel
+```
+
+**PlacementProof.traverse_bounded_some_length_eq** — in explicit axiom allowlist
+
+```lean
+theorem traverse_bounded_some_length_eq
+    {α β : Type} (fuel : Nat) (step : α → Option β)
+    (values : List α) (results : List β)
+    (h : traverseBounded fuel step values = some results) :
+    results.length = values.length
+```
+
+**PlacementProof.traverse_bounded_enough** — in explicit axiom allowlist
+
+```lean
+theorem traverse_bounded_enough
+    {α β : Type} (fuel : Nat) (step : α → Option β)
+    (values : List α)
+    (hlen : values.length ≤ fuel)
+    (hsteps : ∀ value, value ∈ values → ∃ result, step value = some result) :
+    ∃ results, traverseBounded fuel step values = some results
+```
+
+**PlacementProof.traverse_bounded_insufficient** — in explicit axiom allowlist
+
+```lean
+theorem traverse_bounded_insufficient
+    {α β : Type} (fuel : Nat) (step : α → Option β)
+    (values : List α)
+    (hshort : fuel < values.length) :
+    traverseBounded fuel step values = none
+```
+
+### formal/lean/FuelTraversalSomeIffProof.lean
+
+- Blob: `c711c604fad6298052ccd26bd658b04b2080af2a`
+- Namespace: `PlacementProof`
+- Imports: import FuelTraversalSuccessProof, import FuelTraversalNoneIffProof
+- Theorem declarations: 1
+
+**PlacementProof.traverse_bounded_some_iff** — in explicit axiom allowlist
+
+```lean
+theorem traverse_bounded_some_iff
+    {α β : Type} (fuel : Nat) (step : α → Option β) (values : List α) :
+    (∃ results, traverseBounded fuel step values = some results) ↔
+      values.length ≤ fuel ∧
+        ∀ value, value ∈ values → ∃ result, step value = some result
+```
+
+### formal/lean/FuelTraversalSuccessProof.lean
+
+- Blob: `9b1ea43e7f6931fd97c8f94a32c43640addec773`
+- Namespace: `PlacementProof`
+- Imports: import ReadinessAggregationProof
+- Theorem declarations: 1
+
+**PlacementProof.traverse_bounded_step_some_of_mem** — in explicit axiom allowlist
+
+```lean
+theorem traverse_bounded_step_some_of_mem
+    {α β : Type} (fuel : Nat) (step : α → Option β)
+    (values : List α) (results : List β)
+    (h : traverseBounded fuel step values = some results)
+    (value : α) (hmem : value ∈ values) :
+    ∃ result, step value = some result
+```
