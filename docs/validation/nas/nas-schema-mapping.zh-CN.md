@@ -202,6 +202,39 @@ NAS Layout 语言目前定义了以下步骤：
 
 “Choice-like”描述的是抽象值层面的关系，不代表 NAS 使用 ASN.1 CHOICE Tagging。NAS Discriminator 可能来自线上 Octet、兄弟字段、祖先字段或嵌入式 IEI。这些是同一类广义分支选择语义对应的不同 Wire Plan。
 
+### 4.1.3.1 将 NAS 清单映射到双平面模型
+
+上一张表识别了宽泛的源结构类别。本节进一步明确两个平面的职责。这是类别级映射工作清单，并不表示已经完成 833 条规则或 669 条记录的逐项台账。
+
+| NAS 源证据 | 候选 TypeExpr | Component / Constraint | WirePlan | 证据状态与注意事项 |
+|---|---|---|---|---|
+| 用作数值/码点的 Protobuf 标量字段 | Integer 或 Enumerated | 稳定 FieldId；Carrier 和方向值域；枚举码点映射 | PrimitiveEncoding，明确宽度、符号、字节/位序和位置绑定 | 不能仅凭 Protobuf 存储类型选择 Integer/Enumerated，也不能推断线上宽度 |
+| 表示位向量/标志的 Protobuf 字段 | 只有当位身份/位长属于抽象语义时才使用 BitString；否则可能是 Integer/Enumerated | FieldId；适用时以 bit 为单位的 SIZE；Reserved 位策略独立 | PrimitiveEncoding 加显式位坐标/所有权绑定 | 需要规范条款核对；线上宽度本身不能证明应使用 BitString |
+| Protobuf bytes 字段 | OctetString | FieldId；以 octet 为单位的 SIZE；保留/解释策略 | 根据语义选择 Primitive octet 操作、Region、OpaqueBytes 或 Delegate | bytes 存储形式本身不能证明 Opaque 或 Delegate |
+| Protobuf message 字段 | 根据声明的抽象结构选择 Sequence、Choice、SequenceOf 或 TypeRef | 子 Component、身份、约束和词法 Scope | SequenceLayout / ChoiceLayout / SequenceOfLayout / 有界子 Region | 不能假设每个 message 都是 Sequence；必须检查 oneof、repeated 和可复用定义 |
+| Protobuf repeated 字段 | 协议值为有序集合时使用 SequenceOf | Repeated Component 身份；独立 Encode/Decode 基数；重复项/顺序合同 | SequenceOfLayout，明确终止、进展和资源限制 | Protobuf repeated 本身不能证明线上终止方式或协议基数 |
+| Protobuf oneof + NAS Discriminator 元数据 | Choice | Alternative 身份、分支约束和 Selector 映射 | ChoiceLayout，Selector 来源为 AtCursor / AvailableFact / Positioned | Selector 可能位于 oneof 负载之外；必须保留来源特定的所有权和边界 |
+| IE Presence/Category 元数据 | 现有值 TypeExpr 不变 | Component.PresenceSpec：Required / Optional / Conditional；只有源语义支持时才使用 Defaulted | 父布局决定包含/跳过；Presence 本身不消费字节 | M/O/C 是语义映射；Encode 和 Decode 规则仍独立 |
+| CONDITIONAL 规则 | 现有字段 TypeExpr 不变 | 类型化 Condition、方向、事实身份/Scope 和源分类 | 只有事实能决定定界时才影响条件子节点包含；否则保留为基础 WirePlan 之外的语义元数据 | SEMANTIC_ONLY 外部适用性不是线缆谓词 |
+| IE 格式 / IEI / Alternate IEI | 不产生新的抽象类型 | IE 身份、Selector 值域、别名关系和 Profile Scope | Identifier 提取、长度定界，以及按情况使用 ProfilePlan.DispatchTable / ChoiceLayout | NAS T/V/TV/LV/TLV 格式不是 BER TLV |
+| LENGTH_WIDTH / LENGTH_DERIVATION / COUNT | 子 TypeExpr 不变 | 类型化 Determinant 引用、单位、值域；只有有依据时才推导基数 | Region 边界 / SequenceOfLayout 终止 | Length、Count 与 SIZE/Cardinality 不同，不得隐式转换 |
+| PLACEMENT / 共享 Octet / Trailer | 现有 Component 类型 | Segment 到 FieldId 的绑定、活动路径条件、共享位所有权 | 带 Anchor、坐标系、Region 和 Mask 的 Placement | 需要逐条审查 Anchor、重叠和空洞 |
+| DELEGATED_STRUCTURE | 已知时使用声明的委托 TypeExpr；未知时使用有界 OctetString 值 | 接口身份、支持方向、保留策略和来源 | 内部不调用其他 Codec 时使用 OpaqueBytes；实际调用其他 Codec 时使用 Delegate | DELEGATED 就绪状态不代表内部负载语义已验证 |
+| Unknown Optional IE | 由 Profile 定义的未知值表示；可能保留为 OctetString | 未知标识身份、顺序、重复和保留策略 | 在外层 IE 定界下捕获有界未知 IE | 必须按 Profile 证明接受/保留行为；不能从 ASN.1 Extension 术语推断 |
+
+#### 字段级台账的分类规则
+
+1. 首先根据协议规范定义确定抽象值。Protobuf 类型只能作为存储/Descriptor 线索。
+2. 将 Component 身份、Presence、约束和来源追踪独立于 TypeExpr 记录。
+3. 单独记录所有 Wire 事实：Selector/Identifier、宽度、单位、字节/位序、边界起点、包含规则、Placement 和尾部策略。
+4. 区分数值码点和位向量。宽度较小不代表数值字段就是 BitString。
+5. 区分有界 OctetString 和 OpaqueBytes。Opaque 是关于解释和保留的策略。
+6. 区分重复值顺序/基数与线缆终止方式。列表可以由父 Length 定界，而没有 Count 字段。
+7. 区分消息 Dispatch 与消息内部 Choice。只有完整观察和错误行为等价时才允许规范化。
+8. 源正确性使用 Verified / Defective / Unresolved，处理方式使用 Direct / Normalize / Delegate / Generic gap / Unsupported。两个维度保持独立。
+
+下一份字段级台账必须为每一行保留源路径和规范条款。缺少条款或准确源路径的项目保持 Unresolved；不能仅因 Descriptor 能解析就升级为 Verified。
+
 ### 4.1.4 NAS 源合同已经提供的能力
 
 固定版本的 `nascodec.v1` Options 合同明确声明了：
