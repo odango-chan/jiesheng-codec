@@ -146,7 +146,7 @@ NAS Layout 语言目前定义了以下步骤：
 |---|---:|---|---|
 | CONDITIONAL | 380 | Presence + Condition + 类型化事实/依赖查询 | 122 条可执行；258 条作为 SEMANTIC_ONLY 元数据保留，但基础结构 Codec 不执行 |
 | ELEMENT_LAYOUT | 205 | Sequence + 有界区域 + Choice + Repeat + Delegate | 候选为 Normalize；必须明确每个步骤序列和终止模式的 Plan 合同 |
-| DELEGATED_STRUCTURE | 115 | 有界 Delegate / OpaqueBytes | 114 条标记为 DELEGATED，1 条为 INCOMPLETE。边界已知不等于内部内容已验证 |
+| DELEGATED_STRUCTURE | 115 | 有界 Delegate / OpaqueBytes | 113 条标记为 DELEGATED 且 boundary_known=true；2 条为 INCOMPLETE 且 boundary_known=false。边界已知不等于内部内容已验证 |
 | LENGTH_DERIVATION | 82 | Length + 被测量区域 + 起点/包含策略 | 候选为 Normalize；必须明确长度起点、包含字节、单位、宽度和父边界 |
 | COUNT | 28 | Count + Repeat | 候选为 Normalize；必须明确计数来源和列表关联 |
 | PLACEMENT | 10 | Placement + 区域/分段所有权 | 通用能力候选；共享 Octet、分段重叠和空洞语义仍需审查 |
@@ -198,7 +198,7 @@ NAS Layout 语言目前定义了以下步骤：
 | TLV / TLV-E / LV / LV-E | 长度限定字段 | 前缀宽度、大端解释、测量内容和父边界包含关系 | 已有 Framing 示例；通用 Length/BoundedRegion 合同仍为提案 |
 | Alternate IEI | 选择器别名 / Dispatch 规范化 | Decode 接受声明的备用标识；Encode 输出规定的主标识 | Registry 中有 8 条规则；需明确按消息限定的别名行为 |
 | Placement 分段/Trailer | 布局元数据，不是 ASN.1 类型构造器 | Anchor 解析、分段顺序、所有权、空洞、重叠和精确结束位置 | 10 条规则；通用空洞/重叠策略尚待闭合 |
-| Delegated Payload | OpaqueBytes 或有界 Delegate | 精确交接区域、保留策略、委托方是否必须消费全部字节 | 114 条委托规则；不能声称内部语义已验证 |
+| Delegated Payload | OpaqueBytes 或有界 Delegate | 精确交接区域、保留策略、委托方是否必须消费全部字节 | 113 条源声明边界已知规则，2 条不完整规则；不能声称内部语义已验证 |
 | 未知 Optional IE | 未知扩展/不透明字段，前提是协议合同允许 | 按需保留字节、顺序、身份/选择器，否则明确拒绝 | 必须逐消息/Profile 追踪；不能仅靠通用 Unknown 字段推断 |
 | 安全保护 NAS Envelope | Envelope + 有界不透明负载 | 区分外层 Header/Sequence Number/安全字段与负载边界 | 已有源元数据；受保护负载解释属于独立层 |
 
@@ -241,13 +241,13 @@ NAS Layout 语言目前定义了以下步骤：
 
 1. 三条 INCOMPLETE 规则已映射到准确的受影响消息/字段路径和条件范围。SOR Shape 规则也已找到确定性的 TS 23.032 V19.0.0 长度映射；仍待上游 Registry 集成和测试。详见 [incomplete-rule-impact-audit.zh-CN.md](incomplete-rule-impact-audit.zh-CN.md)。
 2. 已枚举全部 258 条 SEMANTIC_ONLY 规则，并审计了它们与基础 Codec 的边界。其协议过程语义可由未来更高层符合性项目分析；这不阻断无状态线缆 Decode/Encode。
-3. 将全部 114 条 DELEGATED 规则与精确字节边界及委托责任方关联。
+3. 第一轮清单已覆盖全部 115 条 DELEGATED_STRUCTURE 规则及其 123 个字段引用。仍需独立核验 113 条源状态为 DELEGATED 的规则的准确字节边界、保留行为和委托责任方；两条 INCOMPLETE 规则单独跟踪。详见 [delegated-structure-inventory.zh-CN.md](delegated-structure-inventory.zh-CN.md)。
 4. 将 205 条 ELEMENT_LAYOUT 规则映射到九种 Layout Step，并分类终止模式。
 5. 审计全部 10 条 PLACEMENT 规则的 Anchor、Segment、共享 Octet 所有权、空洞和重叠。
 6. 将 669 条 Framing 记录关联到稳定 Descriptor 字段路径和具体规范条款。
 7. 为每种映射构造分别定义 Encode/Decode 合同及正向、反向、边界见证。
 
-**NAS 优先门槛：** 在 NAS 映射/缺口审计完成并经过独立评审之前，不启动 PFCP 或 GTP 的详细映射，也不启动 Rust 生产实现。下一工作单元是第 3 项：将 114 条 DELEGATED 规则映射到准确字节边界、保留行为和委托责任方。三条 INCOMPLETE 路径已完成影响范围映射；其源 Registry 状态在上游修正前保持不变。
+**NAS 优先门槛：** 在 NAS 映射/缺口审计完成并经过独立评审之前，不启动 PFCP 或 GTP 的详细映射，也不启动 Rust 生产实现。下一工作单元是第 3 项：独立核验 113 条源状态为 DELEGATED 的规则的准确字节边界、保留行为和委托责任方。三条 INCOMPLETE 路径已完成影响范围映射；其源 Registry 状态在上游修正前保持不变。
 
 
 ## 5. NAS 到 CoreSyntax 的映射交付物
