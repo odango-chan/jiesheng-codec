@@ -194,12 +194,12 @@ struct EncodeState<'a> {
 
 | CoreSyntax | 主要 Rust 模块 | 关键实现职责 |
 |---|---|---|
-| Primitive | wire/value | 带检查的标量和 Bit 字段访问 |
+| Primitive | wire/value/rules | 承载值读写、方向相关 Encode/Decode 值域及条件 Guard 检查 |
 | Sequence | layout | 有序子节点执行和 Cursor 传递 |
 | BoundedRegion | layout/wire | 前缀、子 Region 和尾部策略检查 |
 | Choice | layout/rules | 确定性 Selector 和分支执行 |
 | Presence | rules/value | 方向相关条件和 Absent/Present |
-| Repeat | layout/budget | 有限终止和每实例身份 |
+| Repeat | layout/budget | 终止条件、独立 Encode/Decode 基数检查、有限执行 iteration 限制和实例身份 |
 | Placement | placement/wire | Anchor 解析、Segment 所有权和精确覆盖 |
 | Nested | layout/value | 子 Scope、消息身份和父状态恢复 |
 | OpaqueBytes | layout/value | 精确有界原始字节保留 |
