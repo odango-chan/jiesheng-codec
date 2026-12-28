@@ -471,6 +471,41 @@ Options 合同将 `bit_width` 定义为字段的线上宽度，同时单独说�
 十条 NAS Placement 规则在源 Registry 和引用层面完整。它们不构成新增构造器的理由，但暴露出两个必须验证的 Lowering 见证：其一，Placement 锚定在由 oneof 成员 FIELD Step 表示的 Choice 之后（`QosRule`）；其二，Placement 锚定在没有专门 ElementLayout 的消息中的 Choice 之后（`PduAddress`）。共享 Octet 所有权必须使用上面的三个互不重叠位区间案例核对。Placement 在空洞、重叠、非活动分支、Cursor 和资源合同经过独立评审前，仍保持 PROPOSED。
 
 
+### 4.1.12 Protobuf oneof 到 Choice 的表示清单
+
+七个 NAS 消息/IE 源文件中共有 **35 个 oneof Group，包含 154 个成员字段**。它们并非全部使用相同的 ElementLayout 表示方式。
+
+| 源表示方式 | Group 数量 | 成员字段数 | 映射要求 |
+|---|---:|---:|---|
+| 显式 `ONE_OF_VARIANT` Step，且 `field` 指向 oneof Group | 29 | 130 | 根据 Step 和 Selector 合同将整个 Group Lowering 为一个 Choice |
+| 成员分支分别列为 FIELD Step | 2 | 8 | Lowering 前必须根据 Protobuf oneof 声明将 FIELD Step 分组，不能视为互相独立的 Optional 字段 |
+| oneof 所在消息没有 ElementLayout 规则 | 4 | 16 | 根据 Descriptor oneof 和类型化字段元数据构造 Choice，并从源元数据确定顺序 |
+
+29 个 `ONE_OF_VARIANT` Step 对应 29 个不同的 oneof Group，不是 29 个独立分支。两个采用成员 FIELD Step 的案例是：
+
+- `QosRule.packet_filter_list`：`packet_filter_identifiers` 和 `packet_filters` 以连续 FIELD Step 出现。两个分支均由兄弟字段 `rule_operation_code` 选择。Placement 规则锚定在整个 oneof Group 之后。
+- `RemoteUeProtocolAndAddressInformation.address_information`：六个分支分别以 FIELD Step 出现。它们仍然必须构成一个互斥 Choice，不能视为六个独立 Optional 字段。
+
+没有专门 ElementLayout 规则的四个 Group 是：
+
+- `FiveGsMobileIdentity.identity`
+- `SuciIdentity.suci_content`
+- `ServiceLevelAaServerAddress.address`
+- `PduAddress.pdu_address_information`
+
+它们不能直接判定为不支持。这说明 ElementLayout 并不是线上结构的唯一来源。Descriptor 的 oneof 成员关系、字段 `encoding_order`、Discriminator 来源、Condition 和嵌套消息元数据，可能共同定义 Choice。PDU Address 也是 `R-PDU-ADDRESS-SMF-LINK-LOCAL-PLACEMENT` 使用的 oneof Anchor。
+
+#### 这份清单要求的 Choice 规范化规则
+
+1. Protobuf oneof Group 表示一个值层面的互斥选择。即使 ElementLayout 将成员列为多个 FIELD Step，也不能把它们 Lowering 为互不相关的 Optional 字段。
+2. `ONE_OF_VARIANT.field` 标识 oneof Group。选中分支的线上 Discriminator 可能来自兄弟字段、祖先字段、嵌入 IEI、线上 Type Octet 或显式 Condition。这些来源不能混为一谈。
+3. 如果 oneof 没有 ElementLayout，Normalizer 必须根据被接受的字段元数据建立确定的父级有序 Sequence，并递归 Lowering 各个分支。Selector 或边界缺失/歧义时必须拒绝，不能根据 Protobuf 字段编号推测。
+4. 当协议合同要求必须选择一个分支时，Encode 必须要求恰好一个成员被选中。Decode 必须根据声明的线上 Selector 选择唯一分支，并按照 Profile 的 Unknown Branch 策略拒绝未知或有歧义的取值。
+5. 分支 Value Layout 与 Selector 的物理所有权必须分离。Discriminator 可能是已经由父级消费的兄弟/祖先字段，Choice 分支不能再次输出它。
+
+下一轮 oneof 审计需要将全部 35 个 Group 追踪到准确的 Selector 来源、分支 Condition、消息作用域、分支边界、未知 Selector 行为，以及独立的 Encode/Decode 合同。尤其需要先检查四个没有 ElementLayout 的 Group 和两个 FIELD Step Group，再宣称 oneof 到 Choice 的 Lowering 已闭合。
+
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。
