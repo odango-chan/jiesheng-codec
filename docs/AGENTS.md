@@ -9,7 +9,9 @@ Applies to every file under `docs/**`. This file supplements the repository root
 - Every technical topic has exactly one canonical owner document. The document registers in `docs/design/generic-codec/README.md`, `docs/design/repository/README.md`, `docs/verification/formal/README.md`, and `docs/validation/README.md` are authoritative for their respective scopes.
 - `README.md` files are indexes. They summarize navigation and status; they do not duplicate technical contracts.
 - `docs/experiments/poc/` contains human-facing POC reports. POC source code belongs under `experiments/poc/`, never under `docs/` or production source directories.
-- `references/` is outside `docs/` by design. It contains imported evidence and historical material, not current normative documentation.
+- Project-authored research, inventories, theorem matrices, Lean inventories, traceability records, audits, reviews, and design-history documents belong under the appropriate `docs/verification/`, `docs/validation/`, or `docs/design/` owner. Historical status does not make project-authored material an external reference.
+- `references/` is reserved for externally authored original files that must be retained in-repository for licensing, audit, or reproducibility reasons. Cite ordinary external standards and web sources by stable identifier/URL instead of copying them without a concrete retention rationale.
+- The current top-level `references/` tree is transitional. Do not add new project-authored material there. Existing project-authored records are migrated only through a separately reviewed, history-preserving change after the ownership policy is accepted; do not delete evidence.
 - Do not create parallel copies, compatibility stubs, or moved notices unless an external link migration explicitly requires one. Update internal links instead.
 - Prefer repository-local copies for project schemas, examples, and historical artifacts. External project repositories may be cited for immutable provenance only; they must not be runtime, build, or reading dependencies when the source can be vendored. Normative standards remain external references.
 
