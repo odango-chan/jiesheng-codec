@@ -7,6 +7,7 @@
 - [NAS Schema 映射](nas-schema-mapping.zh-CN.md)：源清单、规则就绪状态、逐项映射要求和最小修改流程。
 - [NAS 外框事实](nas-framing.zh-CN.md)：外框类别、字节/位消费规则和来源样例。
 - [SEMANTIC_ONLY 条件审计](semantic-only-condition-audit.zh-CN.md)：Registry v8 分类、无 Context 边界和 258 条规则的机器可读清单。
+- [INCOMPLETE 规则影响审计](incomplete-rule-impact-audit.zh-CN.md)：Registry v8 三条不完整规则的准确嵌套消息/字段路径及条件覆盖范围。
 
 ## 证据索引
 
