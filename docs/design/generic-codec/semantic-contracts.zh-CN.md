@@ -319,6 +319,185 @@ Load 完备性以 SourceWF 和有限支持 Profile 为前提，不要求接受�
 
 手工编写的 Lean 快照只能证明该快照的性质，不能作为 Load 证据。提取/解析必须保留自定义选项和来源信息，并能从固定源工件重复生成。
 
+## 3. Core vocabulary 与 ASN.1 对齐的类型模型
+
+**状态：重新设计提案，尚未接受或冻结。** 本节定义目标术语和语义分层，不授权实现或 Schema 迁移。现有第 4 节构造器合同仍是详细执行语义基线，直到新分层完成全面对齐。
+
+### 3.1 标准依据与范围
+
+以 ASN.1 作为抽象类型名称、Component 组合和约束体系的主要参考。以 3GPP 标准作为协议 IE、M/O/C、标识符和线缆布局需求的来源。BER、DER、PER 是编码规则家族，不是 NAS、GTP、PFCP 必须采用的线上格式。
+
+参考标准：ITU-T X.680（基本记法/类型）、X.681（信息对象类/对象集）、X.682（约束）、X.683（参数化）、X.690（BER/CER/DER）、X.691（PER）、3GPP TS 24.501（5GS NAS）和 TS 29.244（PFCP）。这是与 ASN.1 对齐的子集，不表示 V1 实现完整 ASN.1 语言或完整 BER/PER。
+
+### 3.2 必须区分的五个概念
+
+| 概念 | 回答的问题 | 语义归属 |
+|---|---|---|
+| Abstract Type | 可以表示什么值？ | TypeExpr |
+| Component | 类型化值在包含结构中的哪个位置出现？ | Component 元数据 |
+| Constraint | 哪些值/结构允许？ | ConstraintSet |
+| Presence | 在指定方向/上下文中是否出现？ | PresenceSpec |
+| Wire Encoding | 使用哪些比特/八位组表示？ | WirePlan / 编码规则 Profile |
+
+3GPP Information Element（IE）是协议层 Component/描述项，不是新的抽象数据类型。IE 可以承载 INTEGER、BIT STRING、OCTET STRING、SEQUENCE、CHOICE 或重复结构。IE 的协议身份和出现元数据不会重新定义值类型。
+
+### 3.3 与 ASN.1 对齐的 TypeExpr 词汇
+
+| ASN.1 术语 | Jiesheng TypeExpr | 抽象含义 | 独立的线缆/约束事实 |
+|---|---|---|---|
+| BOOLEAN | Boolean | 二值逻辑值 | 线上宽度和位位置 |
+| INTEGER | Integer | 数学整数 | 有符号性、宽度、字节/位序、值域 |
+| ENUMERATED | Enumerated | 有名称的整数候选项 | 数值映射和扩展策略 |
+| BIT STRING | BitString | 比特向量 | 位长度和位序 |
+| OCTET STRING | OctetString | 八位组序列 | 八位组长度 |
+| NULL | Null | 空值 | 外层协议封装仍可能存在 |
+| SEQUENCE | Sequence | 有序命名 Component 组合 | 物理布局/Placement |
+| CHOICE | Choice | 恰好选择一个候选项 | Selector 来源和分支定界 |
+| SEQUENCE OF | SequenceOf | 有序值集合 | 终止、基数、执行限制 |
+| 类型引用 | TypeRef(TypeId) | 重用已声明类型 | 共享节点身份和 Scope |
+
+数值或命名码点使用 Integer/Enumerated。抽象值本身是需要保留位身份和位长度的向量时使用 BitString。NAS 的 4-bit 数值字段不会仅仅因为线上占 4 bit 就自动成为 BitString。
+
+V1 建议使用 SequenceOf，因为 NAS 重复值的顺序可观察。SET 和 SET OF 暂缓，直到 NAS/PFCP 需求得到证明，并明确无序值相等性、线缆顺序/规范化和重复项处理。不得将重复 Protobuf 字段静默解释为 SET OF。
+
+REAL、OBJECT IDENTIFIER、字符字符串家族及其他 ASN.1 类型不属于初始二进制子集，除非协议证据证明需要。类型模型必须保持可扩展。
+
+### 3.4 Component、Presence 与 Condition
+
+Component 是包含类型中的一个命名类型化出现项：
+
+```
+Component {
+  field_id
+  type: TypeExpr
+  presence: PresenceSpec
+  constraints: ConstraintSet
+  wire_binding: WireBinding
+  provenance
+}
+```
+
+Presence 是 Component 属性，不是数据类型，也不是独立值构造器：
+
+```
+PresenceSpec :=
+    Required
+  | Optional
+  | Conditional(Condition)
+  | Defaulted(DefaultValue)
+```
+
+Required 表示适用方向必须出现。Optional 表示无需协议条件也允许缺省。Conditional 表示出现与否由类型化谓词和明确的事实可用策略决定。Defaulted 表示缺省代表指定的抽象默认值，并遵循编码规则的省略行为；它不等同于 Optional。
+
+3GPP M/O/C 映射为 Required/Optional/Conditional。这种映射不假设发送侧和接收侧行为完全相同。Encode 和 Decode 的出现谓词仍然独立。Protobuf optionality 不决定线上出现性。
+
+Condition 是基于声明事实的类型化 Boolean 表达式，可包含相等、成员判断、存在性、取反、合取和析取。每个引用必须明确字段/实例 Scope、方向和可用策略。Unknown 不等于 False。外部过程/会话适用性元数据不得静默提升为线上 Condition。
+
+### 3.5 Constraint 词汇
+
+| 约束 | 适用对象 | 含义 |
+|---|---|---|
+| ValueRange / ValueSet | Integer、Enumerated | 允许的抽象值 |
+| SIZE | BitString、OctetString、SequenceOf | 按类型单位表示的抽象长度 |
+| Cardinality | SequenceOf | 方向相关的元素数量边界 |
+| ComponentConstraint | Sequence / Choice | 对命名 Component/候选项的约束 |
+| RelationConstraint | 多个 Component | 类型化跨字段关系 |
+| ExtensionPolicy | 可扩展类型/候选项 | 未知扩展处理 |
+
+SIZE 不是线缆 Length Determinant。SIZE 约束抽象值；Length Determinant 对线缆区域定界。SequenceOf Cardinality 也不会自动成为线缆 Count。只有源合同证明 Count 精确统计这些元素，且推导适用于相应方向时，才允许推出基数边界。
+
+CarrierDomain、EncodeDomain、DecodeDomain 仍然相互独立。接收侧可以保留可表示的 Spare/Reserved 码点，即使 Encode 不允许发送。
+
+### 3.6 Wire 词汇：BER 与 3GPP
+
+| Wire 术语 | 通用角色 | 重要区别 |
+|---|---|---|
+| Tag | 包含 Class、Number、Primitive/Constructed 位的 BER 标识 | 不能与 NAS IEI 互换 |
+| Identifier / IEI | 线上协议选择器或 IE 身份 | NAS/GTP/PFCP 的编码不同 |
+| Length Determinant | 对值/区域定界 | BER Length、PER Length Determinant、协议 Length 字段表示不同 |
+| Count Determinant | 携带重复元素数量 | 不等同于抽象 SIZE/Cardinality |
+| Selector | 选择 CHOICE 分支或 Dispatch 入口 | 可以预读、从当前 Cursor 读取或定位读取 |
+| Region | 显式有界区间 | 通用执行边界 |
+| Placement | 在坐标系中定位字段/分段 | 布局，不是抽象类型 |
+| ByteOrder / BitOrder | 数值和位坐标解释 | Wire 属性 |
+| Terminator | 结束标记终止的区域/列表 | 协议线缆行为 |
+
+BER Tag 和 3GPP IEI 都可能标识内容，但结构和语义不同。只有保留各自线缆合同，才可 Lowering 到共同的 Selector/Identifier 角色。不得强迫所有协议采用统一 TLV 节点。
+
+NAS Type 1/2/3/4/6 IE 格式以及 GTP/PFCP TV/TLV 变体属于源级 Wire 模式。应组合 Lowering 为基础值、Selector、Length/Count Determinant、Region 和 Placement，而不是独立抽象类型或协议专用 Runtime 构造器。
+
+### 3.7 Extension、Unknown、Opaque 与 Delegate
+
+以下情况必须区分：
+- ASN.1 extensibility：类型/候选项集合根据扩展合同允许未来成员；
+- Spare/Reserved：协议定义的码点/比特，具有明确的发送/接收处理；
+- Unknown IE/Identifier：当前 Profile 未映射的标识；
+- OpaqueBytes：内部结构不解释的有界字节，具有明确保留策略；
+- Delegate：根据显式接口/错误合同，将有界区域交给另一个 Codec；
+- Open type：通过信息对象/表关系选择具体抽象类型。
+
+Open type 不等同于 OpaqueBytes 或 Delegate。在 NAS/PFCP 映射证明需要之前，不假设它是 V1 构造器。不得从 Spare 处理方式推断未知扩展保留行为。
+
+### 3.8 当前 11 个构造器的重新归类
+
+| 当前构造器 | 建议层次/名称 | 建议处理 |
+|---|---|---|
+| Primitive | Primitive Type + Primitive WirePlan | 保留基础值执行节点；抽象类型使用 Boolean/Integer/Enumerated/BitString/OctetString/Null，不把所有叶子都改叫 Scalar |
+| Sequence | Sequence Type / 顺序布局 | 保留；抽象 Component 顺序与物理布局分离 |
+| BoundedRegion | Region / Length 定界 | 保留为 WirePlan 边界；Length 是 Determinant/表达式，不是类型 |
+| Choice | Choice Type + Selector WirePlan | 保留；Selector 来源和分支映射属于 Wire 元数据 |
+| Presence | Component.PresenceSpec | 所有依赖合同迁移后，移除独立构造器 |
+| Repeat | SequenceOf Type + Repeat WirePlan | 抽象集合改称 SequenceOf；终止/基数/执行限制仍是独立线缆语义 |
+| Placement | Placement WirePlan | 保留为物理布局，不是抽象值类型 |
+| Nested | TypeRef / 共享子计划引用 | 用类型化引用替代特殊嵌套构造器；保留实例 Scope 和边界 |
+| OpaqueBytes | OctetString + Opaque 保留策略 | 保留有界 Opaque 操作；Opaque 不是 ASN.1 基础类型 |
+| Delegate | Delegate WirePlan | 保留明确的 Codec 交接边界 |
+| Dispatch | ProfilePlan.DispatchTable | 将消息/IE 入口路由移出 TypeExpr 和普通 PlanNode；消息内候选项使用 Choice |
+
+该表是目标分类，不是已批准的删除/改名清单。所有依赖章节和映射完成对齐前，现有合同仍然有效。本提案不修改 Schema 字段、Option 编号、Registry 条目或 Rust 符号。
+
+### 3.9 目标双平面模型
+
+```
+TypeExpr
+  = Boolean | Integer | Enumerated | BitString | OctetString | Null
+  | Sequence(Component*)
+  | Choice(Alternative*)
+  | SequenceOf(TypeExpr)
+  | TypeRef(TypeId)
+
+Component
+  = FieldId × TypeExpr × PresenceSpec × ConstraintSet
+    × WireBinding × Provenance
+
+WirePlan
+  = PrimitiveEncoding(TypeExpr, PrimitiveWireSpec)
+  | SequenceLayout(OrderedBindings)
+  | ChoiceLayout(SelectorSpec, BranchPlans)
+  | SequenceOfLayout(Termination, Cardinality, ElementPlan)
+  | Region(BoundarySpec, ChildPlan, TailPolicy)
+  | Placement(SegmentPlan*)
+  | OpaqueBytes(LengthSpec, RetentionPolicy)
+  | Delegate(InterfaceId, BoundarySpec, InterfaceContract)
+
+ProfilePlan
+  = DispatchTable × MessageEntry* × SharedNodeTable × Provenance
+```
+
+这是概念目标，不是已冻结语法。TypeExpr 本身不决定位位置、字节序、Tag/IEI 表示或 Length 定界。这些事实由 WirePlan 提供，且不得改变抽象类型。
+
+### 3.10 采用顺序与非目标
+
+替换当前执行语法之前，必须：
+1. 按标准优先原则，将固定版本 NAS Schema 映射为 TypeExpr、Component、约束和 WirePlan。
+2. 独立检查 NEWNAS，不得从 NAS 推断其 Options/Registry。
+3. 完成路线图要求的 PFCP 复用/缺口盘点。
+4. 用双平面模型重新核对全部现有构造器合同和组合示例。
+5. 同步更新语法覆盖、Schema 要求、Rust 映射和形式化术语。
+6. 完成独立评审并获得 Owner 明确接受。
+
+本提案不将 Jiesheng 变成通用 ASN.1 编译器；不要求 NAS/GTP/PFCP 使用 BER/PER；不将 Tag 等同于 IEI、SIZE 等同于 Length/Count、OPTIONAL 等同于 3GPP Conditional；也不授权 Schema 迁移、Rust 实现或形式化证明。
+
 ## 3. 最小 CoreSyntax 语法
 
 ### 3.1 语法
