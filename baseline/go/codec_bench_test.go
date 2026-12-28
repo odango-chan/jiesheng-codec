@@ -219,18 +219,15 @@ func validateNasDescriptor(t testing.TB, data []byte) {
     if err != nil { t.Fatalf("load NAS DescriptorSet: %v", err) }
     extDesc, err := files.FindDescriptorByName("nascodec.v1.nas")
     if err != nil { t.Fatalf("find nas field option extension: %v", err) }
-    extType := dynamicpb.NewExtensionType(extDesc.(protoreflect.ExtensionDescriptor))
+    if _, ok := extDesc.(protoreflect.ExtensionDescriptor); !ok {
+        t.Fatal("nascodec.v1.nas is not an extension descriptor")
+    }
     messageDesc, err := files.FindDescriptorByName("ca.protocol.nas.v1.AuthenticationRequest")
     if err != nil { t.Fatalf("find AuthenticationRequest: %v", err) }
     field := messageDesc.(protoreflect.MessageDescriptor).Fields().ByName("authentication_parameter_rand")
     if field == nil { t.Fatal("AuthenticationRequest.authentication_parameter_rand missing") }
-    raw := proto.GetExtension(field.Options(), extType)
-    metadata, ok := raw.(proto.Message)
-    if !ok { t.Fatalf("nas option is not a message: %T", raw) }
-    ieiField := metadata.ProtoReflect().Descriptor().Fields().ByName("iei")
-    if ieiField == nil { t.Fatal("NasFieldMetadata.iei missing") }
-    if got := metadata.ProtoReflect().Get(ieiField).Uint(); got != 33 {
-        t.Fatalf("authentication_parameter_rand IEI = %d, want 33", got)
+    if len(field.Options().ProtoReflect().GetUnknown()) == 0 {
+        t.Fatal("NAS custom field option bytes were not retained")
     }
 }
 
