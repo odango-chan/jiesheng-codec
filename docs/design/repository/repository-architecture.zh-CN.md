@@ -98,6 +98,162 @@ CI 按支持的操作系统和架构构建 Wheel。初始候选为 Linux x86_64/
 
 发布门禁必须在干净环境中安装构建出的 Wheel，并运行公共 API 冒烟测试。仅在源码树中测试，不能证明 Wheel 正确包含扩展和包元数据。
 
+### 3.3 公共 API 合同
+
+公共 API 以 Python 为主。以下是 V1 概念合同，不是已经冻结的实现签名：
+
+```python
+def load(descriptor_set: ReadableBuffer, *, profile: ProfileSelector,
+         limits: LoadLimits | None = None) -> Codec: ...
+
+class Codec:
+    def decode(self, data: ReadableBuffer, *,
+               context: DecodeContext | None = None,
+               message: MessageSelector | None = None,
+               limits: DecodeLimits | None = None) -> DecodedMessage: ...
+    def encode(self, value: MessageValue, *,
+               context: EncodeContext | None = None,
+               limits: EncodeLimits | None = None) -> bytes: ...
+```
+
+合同：
+
+1. `load` 是唯一公共加载操作。它接收调用方提供的序列化 DescriptorSet 字节和类型化 Profile 选择器。返回的 `Codec` 拥有一个完整、不可变的 ProfilePlan。不返回 CoreSyntax IR 或部分加载对象。
+2. 当线上数据和调用上下文能唯一确定消息时，Decode 使用 ProfilePlan 的 DispatchTable。仅当所选 Profile 要求带外消息身份时，才使用显式 `message` 选择器。如果选择器缺失或存在歧义，Decode 必须产生类型化错误，不得猜测。
+3. Encode 接收携带稳定消息身份的 `MessageValue`。只有执行成功后才返回完整、不可变的字节串。部分输出绝不能作为成功结果。
+4. `DecodedMessage` 包含 `MessageValue`、精确的已消费 `BitCount` 和合同要求保留的信息。Octet 对齐的 Profile 可无损推导已消费 Octet 数量，不做取整。不得静默丢弃尾随输入；消费边界必须可观察。
+5. `MessageValue` 是不可变、协议无关的值树。消息/字段身份使用稳定 Key，而不是展示名称。它必须保留 Absent 与 Present(default)、Choice/OneOf 分支、重复项顺序，以及 Profile 要求保留的不透明/未知数据。
+6. `DecodeContext` 和 `EncodeContext` 是类型化事实容器，不是任意字符串到对象的 Map。仅当计划和当前消息已提供全部必需事实时，才允许省略 Context。调用方事实缺失时，必须在使用前产生类型化错误。
+7. Limits 对象必须类型化并明确计量维度。单位和检查阶段遵循规范 ResourceSpec。精确默认值及最终 Python 类布局，须等待通用类型/值/资源合同被接受后确定。
+
+抽象类型/值词汇由[通用类型模型与编码规则设计](../generic-codec/type-system-and-encoding-rules.zh-CN.md)负责（该提案被接受后生效）。存在性、身份、ProfilePlan 和执行观察由[语义合同](../generic-codec/semantic-contracts.zh-CN.md)负责。本文只定义 Python 边界，不得另建一套值代数。
+
+### 3.4 Python 值与转换
+
+普通嵌套 `dict[str, object]` 不能作为规范值模型：字段名可能在不同作用域重复，普通字典也无法表达全部身份、存在性、分支和保留数据差异。
+
+| 边界对象 | Python 形式 | Rust Core 形式 | 转换要求 |
+|---|---|---|---|
+| 消息身份 | 不可变 `MessageKey` | 类型化 `MessageId` / Entry Key | 保留 Source/Profile 身份，不能仅按展示名称解析 |
+| 字段身份 | 不可变 `FieldKey` | 类型化 `FieldId` | 保留声明消息、字段编号和来源 |
+| 标量 | 经过校验的标量或不可变包装类 | 封闭的 `Value` 变体 | 校验有符号性、位宽、枚举域和约束；禁止窄化 |
+| 存在性 | 显式 `Absent` / `Present(value)` | `Presence<Value>` | 不能从 0、false、空字节或默认值推断缺失 |
+| Choice | 显式分支和值 | 类型化分支身份和值 | 即使分支值类型相同，也保留分支身份 |
+| 重复项 | 有序不可变序列 | 有序 `Vec<Value>` | 保留顺序和实例身份 |
+| Bytes/不透明数据 | 不可变 `bytes` | 自有字节缓冲区 | 保留准确字节和保留策略 |
+| Context 事实 | 类型化 Key/Value/Knowledge | 类型化事实 Key 与 `Knowledge<Value>` | 保留 Known、KnownAbsent、NotYetAvailable、ExternalInputMissing、Contradictory |
+| Decode 观察 | `DecodedMessage` | 结果、消费边界和保留 Map | 保留准确 Bit 边界和保留数据 |
+| Limits | 类型化限制对象 | 类型化 ResourceSpec 限制 | 执行前校验单位和范围 |
+
+最终 Python 类名，以及标量叶子使用内置类型还是不可变包装类，暂不冻结。由被接受的抽象类型/值设计统一决定。转换必须在受支持的公共值域内保持双射：不能丢失身份、存在性、分支、顺序、整数范围或保留字节。
+
+Python 对象在持有 GIL 时完成转换。释放 GIL 后，Rust Worker 不得访问 Python 对象。Core 在执行期间接收自有值/缓冲区。ProfilePlan 和 CallState 不得保存 Python 对象的借用引用。
+
+### 3.5 Codec 所有权与生命周期
+
+- Python `Codec` 包装对象拥有指向不可变 `Arc<ProfilePlan>` 的 Rust Handle。
+- ProfilePlan 拥有规范化节点、Dispatch/消息表、字段/规则元数据、Provenance，以及 SourceContract 要求保留的未知 Option 原始数据。
+- ProfilePlan 不保留调用方 DescriptorSet 缓冲区的借用指针。可以保留源摘要和审计/诊断所需的最小自有源片段。
+- 每次 Decode/Encode 固定或克隆 Plan Handle，并创建全新的 Rust `CallState`。Cursor、事实、重复索引、输出、临时值和预算用量只属于本次调用。
+- Codec 和 ProfilePlan 不保存可变调用状态。一次调用不能改变其他调用的行为。
+- Python 最后一个 Codec 引用释放时，释放其 Handle。若 Native 调用仍持有自己的 Handle，Plan 必须继续存活，直到最后一次调用完成。
+- V1 不设置进程级全局 ProfilePlan Cache。同一个 Codec 的多次调用复用其 Plan。重复加载同一 DescriptorSet 可以生成独立 Plan。暂不做跨实例去重。
+
+未来共享 Cache 必须使用完整 Key：DescriptorSet 摘要、SourceContract 版本、Profile 身份/版本、Registry/Options 和语义/Runtime 兼容版本。Entry 不可变；淘汰不能使存活的 Codec 失效；并发初始化/失败发布必须确定。不能只使用文件名、协议名或部分摘要。
+
+### 3.6 Buffer、复制与资源限制
+
+V1 接受：
+- `bytes`：Native 调用期间可借用不可变存储，但必须用强 Python 引用固定生命周期。
+- `bytearray`：接受，但释放 GIL 前复制到 Rust 自有内存。
+- `memoryview`：仅接受一维、字节大小且 C 连续的视图；释放 GIL 前复制。拒绝非连续、多维或非字节视图。
+- 其他 Buffer Exporter：暂不支持，等待单独的生命周期/互操作评审。
+
+| 操作 | V1 行为 |
+|---|---|
+| 从 `bytes` 执行 Load | 解析期间可借用；Plan 自有所有保留数据 |
+| 从可变输入执行 Load | Native 执行前复制 |
+| 从 `bytes` 执行 Decode | 本次调用期间借用；不得在返回后保留借用 |
+| 从 `bytearray` / `memoryview` 执行 Decode | 释放 GIL 前复制，避免并发修改 |
+| Python Value → Rust Value | 转为 Rust 自有类型化值；复制 Bytes 叶子 |
+| Rust Decode 结果 → Python | 构建 Python 自有不可变值；复制保留字节叶子 |
+| Rust Encode 输出 → Python `bytes` | 最后一次复制/所有权转换；不泄漏部分输出 |
+
+这不是零拷贝承诺。任何后续零拷贝路径都必须先明确 Buffer 固定、可变性、别名、生命周期、对齐和线程安全。
+
+Load/Decode/Encode 限制至少覆盖 Descriptor/输入/输出字节或 Bit 长度、Descriptor Graph/消息/字段数量、规范化 Plan 节点数、嵌套深度、保留的未知 Option/负载字节数、重复项数量，以及 ResourceSpec 定义的工作/分配预算。必须明确单位并使用检查算术。默认值、最大值和错误优先级由 ResourceSpec 决定，本文不编造。必须在无界分配/遍历前拒绝超限操作。
+
+### 3.7 稳定 Python 异常
+
+Rust 模块路径、Debug 字符串和内部 Node ID 不是公共 API。
+
+| Python 异常 | 含义 |
+|---|---|
+| `CodecError` | 合同可见错误的基类 |
+| `LoadError` | Load 无法生成有效 ProfilePlan |
+| `InvalidDescriptorError` | Descriptor/SourceContract 格式错误或矛盾 |
+| `UnsupportedFeatureError` | 必需构造/元数据超出支持 Profile |
+| `IncompatibleProfileError` | Profile/版本/Registry 不兼容 |
+| `DecodeError` | 接收方向执行失败 |
+| `TruncatedInputError` | 活动边界内缺少必需数据 |
+| `InvalidWireValueError` | 输入违反所选 Profile 线上规则 |
+| `InvalidLengthError` | 长度/计数无效或越界 |
+| `InvalidDiscriminatorError` | 无法唯一选择允许的分支/消息 |
+| `EncodeError` | 发送方向执行失败 |
+| `InvalidValueError` | 值不属于发送允许域 |
+| `MissingContextError` | 必需的类型化调用方事实不可用 |
+| `ResourceLimitError` | 达到声明的资源上限 |
+| `InternalCodecError` | FFI 边界安全捕获的意外内部故障 |
+
+最终继承树可以共享子类，但必须保留可查询的阶段和语义类别。适用时，稳定属性包括阶段、类别、消息 Key、字段/实例路径、源位置、Bit Offset、限制名称、实际用量和允许用量。未知属性应省略，不能编造。
+
+Python 参数形状/类型错误使用 `TypeError`；进入 Codec 执行前发现的非法标量/限制参数可使用 `ValueError`。类型正确的请求一旦进入 Codec 语义执行，失败必须使用 Codec 异常层次。Rust Panic 绝不能跨越 FFI。默认不得暴露 Rust Backtrace、指针、内部地址或不稳定模块路径。
+
+### 3.8 并发与 GIL
+
+- 同一个 Codec 实例允许并发 Decode、并发 Encode，以及混合调用。每次调用必须使用独立输入、Context 和 Value。ProfilePlan 不可变且可共享；CallState 绝不共享。
+- 不同 Codec 实例不共享可变消息状态、Cursor、Context、输出缓冲区或调用预算。
+- 持有 GIL 时校验/转换 Python 对象。仅在纯 Rust Load/Decode/Encode 执行期间释放 GIL。创建 Python 结果/异常前重新获取 GIL。
+- 释放 GIL 时不得调用 Python Callback、日志 Hook、自定义 Converter 或用户方法。
+- 可变输入必须在释放 GIL 前复制。不可变 `bytes` 只有在整个 Native 调用期间固定所属 Python 引用时才可借用。
+- 跨线程共享的 Rust 对象必须满足 `Send + Sync`。内部可变状态必须局限于调用，或单独同步并证明不改变语义观察。
+- V1 不承诺取消执行。资源预算和有界操作定义终止性；中断不得留下部分修改的共享状态。
+- 该策略允许独立 Native 工作不被 GIL 串行阻塞，但不承诺 Python 字节码并行执行。
+
+### 3.9 Load / Decode / Encode 数据流
+
+绑定层是适配器，不是第二套引擎。三个操作共享不可变 Plan；每次执行创建隔离的调用状态：
+
+```mermaid
+sequenceDiagram
+    participant App as Python 应用
+    participant API as Python Facade
+    participant FFI as 私有 PyO3 绑定
+    participant Core as Rust 通用 Core
+    App->>API: load(DescriptorSet bytes, profile, limits)
+    API->>FFI: 校验 Python 参数
+    FFI->>FFI: 固定不可变 bytes 或复制可变 Buffer
+    FFI->>Core: load(source bytes, typed contract, limits)
+    Core->>Core: 解析；校验；Lowering；实例化 ProfilePlan
+    Core-->>FFI: Arc<ProfilePlan> 或 LoadError
+    FFI-->>API: Codec Handle 或映射异常
+    Note over API,Core: Codec 拥有不可变 ProfilePlan
+    App->>API: codec.decode(input, context, selector)
+    API->>FFI: 转换 Context；校验/复制 Buffer
+    FFI->>Core: decode(plan, input, context, limits)
+    Core->>Core: 新建 CallState；执行 DecSpec
+    Core-->>FFI: MessageValue + consumed BitCount + retained data
+    FFI-->>API: DecodedMessage 或映射异常
+    App->>API: codec.encode(MessageValue, context)
+    API->>FFI: 转换类型化 Value/Context
+    FFI->>Core: encode(plan, value, context, limits)
+    Core->>Core: 新建 CallState；执行 EncSpec
+    Core-->>FFI: 完整输出或 EncodeError
+    FFI-->>API: 不可变 Python bytes 或映射异常
+```
+
+应用程序不直接看到 ProfilePlan、CallState、Rust 生命周期、PyO3 Handle 或内部 Node ID。Decode/Encode 语义仍由通用设计负责，不由本转换图定义。
+
 ## 4. Rust Workspace 与绑定边界
 
 仓库根目录使用 Cargo Workspace，生产 Crate 放在 `rust/crates/` 下。
