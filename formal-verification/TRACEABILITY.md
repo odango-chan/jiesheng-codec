@@ -191,3 +191,12 @@ The T5/T6 contracts also include explicit must-reject obligations: malformed/tru
 - Added tests for shared-octet 0xB2 decode/encode, reverse disjoint write order, neighbor preservation (0xFF -> 0xBF), region bounds, zero/oversized width, value overflow with unchanged output, offset overflow, and capacity overflow.
 - The exact-head Actions lookup for this commit returned no workflow run. The latest successful run visible in the repository was for an earlier commit and had only the original four tests; it must not be counted as validation of this update.
 - Status: source change committed; exact-head CI pending; no claim of tested/pass until the new test suite runs.
+
+
+## 10. Engineering-first review correction — 2026-12-28
+
+The user's acceptance target is initial logical correctness and implementation guidance, not Lean readiness. Accordingly:
+- Lean theorem inventory, T0–T8, and T8/TCB are future assurance work, not blockers for a bounded Rust slice.
+- The mandatory current crosswalk is protocol clause/source Schema option → CoreSyntax/design contract → Rust module/API → executable acceptance tests.
+- The detailed open engineering findings are in docs/GENERIC-DESIGN-REVIEW-2026-12-28.md.
+- The first Wire/Primitive/Sequence slice remains limited scope. It does not imply that Choice, Presence, Repeat, BoundedRegion, Placement, Delegate, Dispatch, or the complete NAS adapter are closed.
