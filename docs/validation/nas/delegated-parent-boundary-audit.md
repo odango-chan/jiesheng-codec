@@ -607,3 +607,153 @@ For every item, record the Schema field definition, message occurrence path, bou
 - One item is bounded by the outer IE length and delegates inner semantics to TS 24.301: Access Technology Utilization Control.
 - This batch again shows that an external protocol owns value semantics, not automatically the outer NAS byte boundary. The NAS outer length or local length field remains the consumption limit.
 - Codec Runtime validation has not been executed. Version/clause completeness for TS 33.503, TS 23.003, IEEE 802.11, TS 24.301, TS 24.539, and ROHC profiles still requires risk-based review.
+
+
+## 2.13 Sixth-batch results (items 48–58)
+
+| Rule / field | Structure | Boundary source | Preliminary conclusion |
+|---|---|---|---|
+| `R-DELEGATED-UNKNOWN-EPCO-CONTAINER` | `UnknownAdditionalParameter.contents` | `AdditionalParameter.length`; width selected by container identifier and direction | Parent-local length boundary; unknown contents can be preserved within the bounded value |
+| `R-DELEGATED-EPS-PARAMETER-CONTENTS` | `EpsParameter.contents` | Same EPS parameter's one-octet `length` | Locally length-delimited; identifier selects TS 24.301 / TS 24.008 semantics |
+| `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT` | `UnknownPacketFilterComponent.value` | Next-component boundary depends on component type; an unknown type may not determine its own length | **Boundary may be indeterminate**; generic continued parsing or lossless round-trip cannot be promised |
+| `R-DELEGATED-UNKNOWN-QOS-FLOW-PARAM` | `UnknownQosFlowParameter.value` | Same `QosFlowParameter.length` | Locally length-delimited; unknown parameter can still be preserved within its length |
+| `R-DELEGATED-FQDN` | `ServiceLevelAaServerAddress.fqdn` | `ServiceLevelAaParameter.length`, with width selected by parameter type | Locally parameter-length-delimited; TS 23.003 defines FQDN semantics |
+| `R-DELEGATED-SERVICE-LEVEL-AA-PAYLOAD` | `ServiceLevelAaPayload.payload` | Two-octet length for parameter type 0x70 | Locally parameter-length-delimited; transparent upper-layer C2/UUAA payload |
+| `R-DELEGATED-UNKNOWN-SERVICE-LEVEL-AA-PARAM` | `UnknownServiceLevelAaParameter.contents` | Outer `ServiceLevelAaParameter` type/length-width rules | Locally parameter-length-delimited; embedded parameter framing controls unknown values |
+| `R-DELEGATED-URSP-CC-ID-VALUE` | `ConnectionCapabilityIdentifier.identifier` | Parent report count; each identifier is fixed at 1 octet | Count-delimited + fixed width; TS 24.526 defines the identifier value domain |
+| `R-DELEGATED-NON-3GPP-DEVICE-ID` | `Non3gppDeviceInformation.non_3gpp_device_identifier` | Same structure's 6-bit `length_of_non_3gpp_device_identifier`, also bounded by entry / IE end | Locally length-delimited; TS 23.003 defines identifier semantics |
+| `R-DELEGATED-SM-PDU-DN-REQUEST-CONTAINER` | `SmPduDnRequestContainer.value` | Outer Type 4 TLV one-octet length | Outer-IE-length-delimited; RFC 7542 defines NAI semantics |
+| `R-DELEGATED-SERVING_PLMN_RATE_CONTROL` | `ServingPlmnRateControl.value` | Outer Type 4 TLV length; Schema fixes value at 2 octets | Outer-IE-length-delimited; inner semantics delegate to TS 24.301, but Schema's fixed width conflicts with the field's “variable-length” note |
+
+### 2.13.1 Unknown ePCO Additional Parameter
+
+- `AdditionalParameter` contains a 2-octet container identifier, a length field, and container contents.
+- The length-field width is not fixed. The Schema selects it by container identifier and MS-to-network direction through `R-EPCO-CONTAINER-LENGTH-WIDTH`.
+- An unmodelled container identifier selects `UnknownAdditionalParameter`; its contents are bounded by the parent `AdditionalParameter.length`.
+- Decode must determine the length-field width from the identifier first, then establish the exact contents slice. The NAS Codec does not need to interpret an unknown container's inner semantics.
+- To preserve an unknown container during encoding, the identifier, length-width semantics, and raw contents must be retained and used to generate the length.
+- “Unknown container” does not mean “no length”. Unknown semantics do not remove the defined outer framing.
+
+**Boundary conclusion:** Parent-local length boundary. Identifier- and direction-dependent length width is the framing rule that must be verified.
+
+### 2.13.2 EPS Parameter Contents
+
+- An EPS parameter in Mapped EPS Bearer Contexts consists of an identifier, a one-octet length, and contents.
+- The identifier selects parameter-content structures defined by TS 24.301 or TS 24.008.
+- The Schema lists normative references for 01H, 02H, 03H, 04H, and 05H. The exact TS 24.301 Release 19 version is not yet pinned.
+- Decode must slice contents by the one-octet length before dispatching to the parameter parser selected by the identifier.
+- An unknown identifier must also remain within that length. A parameter parser must not read into the next parameter.
+- Encode must generate the contents using the parameter parser, then write the actual length. The outer Mapped EPS Bearer Contexts supplies an additional parent boundary.
+
+**Boundary conclusion:** Locally length-delimited. EPS parameter semantics may be delegated, but parameter framing remains controlled by the NAS Schema.
+
+### 2.13.3 Unknown Packet Filter Component
+
+- A Packet Filter Component starts with a component-type octet.
+- Known component types determine the structure and width of the following value. There is no single generic length field for all components.
+- The Schema already states that an unknown type is safely round-trippable only when its value length is known; otherwise the decoder must stop interpreting packet-filter contents.
+- Therefore, `UnknownPacketFilterComponent.value` must not be treated as an inherently bounded remainder.
+- On an unknown type, Decode must first determine whether a trustworthy length definition exists. If the next component's start cannot be determined, the decoder must stop interpreting the packet-filter interior and preserve the remaining bytes as an opaque tail (provided the enclosing packet-filter / IE end is known).
+- It must not guess the unknown type's value length or scan for a byte that merely looks like a valid next type.
+- Encode can reconstruct the component sequence only when the original boundary is reliably retained or the type's length rule is known. An unknown type plus an unbounded value is insufficient evidence for byte-exact round-trip.
+
+**Boundary conclusion:** This is the most important boundary risk in this batch. An unknown component type may make an inner boundary indeterminate. The generic Codec must support stopping interpretation of a child structure within a known parent boundary; it must not promise continued parsing for every unknown component.
+
+### 2.13.4 Unknown QoS Flow Parameter
+
+- A QoS Flow Parameter consists of a parameter identifier, a one-octet length, and a value.
+- An unknown identifier selects `UnknownQosFlowParameter`.
+- Unlike Packet Filter Component, every parameter here has an explicit length field.
+- Decode can preserve the exact length-delimited bytes without understanding their semantics.
+- Encode can regenerate the length from the retained value.
+- The complete QoS Flow Description and its parent Requested QoS Flow Descriptions IE provide additional outer boundaries.
+
+**Boundary conclusion:** Locally length-delimited. Unknown parameters can be safely retained because framing does not depend on deriving a length from the unknown identifier.
+
+### 2.13.5 Service-level-AA Server Address FQDN
+
+- `ServiceLevelAaServerAddress` selects IPv4, IPv6, IPv4v6, or FQDN by address type.
+- FQDN is one branch of this address structure. Its content semantics are delegated to TS 23.003 V19.8.0 clause 19.4.2.1.
+- The address structure is the value of a `ServiceLevelAaParameter`. Whether its length field exists and whether it is one or two octets are determined by the parameter-type framing rules.
+- Server Address corresponds to parameter type 0x20, which the current Schema lists as a one-octet-length form.
+- Decode must read the correct length width from the parameter type first, then select the branch by address type within that value slice. The FQDN parser must not read the next embedded parameter.
+- Encode must generate the selected address branch, then derive the parameter length from the actual value.
+
+**Boundary conclusion:** Locally parameter-length-delimited. Address type selects content structure; parameter length determines the consumable range. They must not be conflated.
+
+### 2.13.6 Service-level-AA Payload
+
+- Service-level-AA Payload transparently carries an upper-layer authentication/authorization payload.
+- The Schema models it as `ServiceLevelAaPayload` selected by parameter type 0x70.
+- The current `ServiceLevelAaParameter` framing rule assigns a two-octet length to type 0x70.
+- Decode must slice the payload using that two-octet length and deliver it as opaque data to the upper layer. It must not absorb the next embedded parameter.
+- Encode must obtain the complete upper-layer payload first, then generate the two-octet length.
+- “Opaque by specification” means the NAS Codec does not interpret payload semantics. It does not mean the payload lacks a length boundary.
+
+**Boundary conclusion:** Locally delimited by a two-octet length. The upper-layer protocol or application owns payload semantics; NAS parameter framing owns the byte range.
+
+### 2.13.7 Unknown Service-level-AA Parameter
+
+- A Service-level-AA Parameter consists of parameter type, a conditional length field, and a oneof value.
+- Length-field presence and width are selected by parameter type. The current Schema records 0x0A with no length field, 10H/20H/30H/40H/50H with one octet, and 70H with two octets.
+- An unknown parameter type selects `UnknownServiceLevelAaParameter`, but the unknown type does not automatically provide a length width.
+- Decode must first determine length-field presence and width from a protocol-defined type/length framing rule. Only when framing is decidable can unknown contents be retained as a bounded value.
+- If a type is not defined and its length format cannot be determined, the decoder must not guess a length and continue. It must stop inner interpretation at the enclosing Service-level-AA container end.
+- A known no-length type such as 0x0A must follow its dedicated half-octet/shared-octet rule; it must not be sent through a generic unknown-length path.
+
+**Boundary conclusion:** Conditionally locally length-delimited. Unknown contents can be retained only when outer type/length framing is decidable; unknown semantics are not a substitute for framing evidence.
+
+### 2.13.8 URSP Connection Capability Identifier
+
+- A URSP Rule Enforcement Report first carries `number_of_connection_capability_identifiers`.
+- Each identifier in the following list occupies exactly 1 octet.
+- TS 24.526 table 5.2.1 defines identifier values; the TS 24.501 count field determines the number of list elements.
+- Decode must read exactly the count number of one-octet identifiers and verify that it does not cross the current report / IE end.
+- Encode must derive the count from the number of list elements.
+- The Schema note says the count should be at least 1 and that a zero value is ignored by the receiver. This is protocol/receiver behavior; it must not be misread as the absence of a list boundary.
+
+**Boundary conclusion:** Count-delimited + fixed width. The external specification owns the identifier value domain, not the list length.
+
+### 2.13.9 Non-3GPP Device Identifier
+
+- Non-3GPP Device Information starts with an entry length, followed by a 6-bit `length_of_non_3gpp_device_identifier`.
+- The identifier contents length is given by that 6-bit field; the spare bits must follow the Schema's fixed-bit rules.
+- Identifier format is defined by TS 23.003 V19.8.0 clause 28.22.
+- Decode must check both the inner identifier length and the complete entry / IE end, ensuring that the inner length neither exceeds the parent nor leaves structurally invalid bytes.
+- Encode must derive the 6-bit length from the actual identifier and generate the outer entry length consistently.
+- The external specification defines identifier semantics. It does not determine where NAS connection information starts; that position is determined by the local length field and parent layout together.
+
+**Boundary conclusion:** Locally length-delimited and additionally bounded by the parent entry / IE end.
+
+### 2.13.10 SM PDU DN Request Container
+
+- SM PDU DN Request Container is a Type 4 TLV IE.
+- The outer IE uses a one-octet length. The Schema constrains the value to 1..253 octets.
+- Its contents are a DN-specific identity in the NAI format defined by IETF RFC 7542.
+- Decode must first slice the value using the NAS TLV length, then perform NAI / UTF-8 semantic checks within that slice.
+- Encode must generate the NAI contents first, then calculate the one-octet NAS IE length.
+- RFC 7542 semantics must not read or consume the next NAS IE.
+
+**Boundary conclusion:** Outer-IE-length-delimited. NAS framing and NAI content semantics remain separate layers.
+
+### 2.13.11 Serving PLMN Rate Control
+
+- Serving PLMN Rate Control content semantics are delegated to TS 24.301 clause 9.9.4.28.
+- The current Schema IE definition explicitly sets value_min_octets=2 and value_max_octets=2. The message occurrence also uses a Type 4 TLV with a one-octet length.
+- However, the `value` field note says “variable-length octet string value part”. This conflicts with the fixed 2-octet constraint in the IE metadata.
+- Decode currently has the declared 2-octet value contract and outer TLV end as its boundary evidence. However, until the corresponding TS 24.301 version and clause are checked, the fixed-width conclusion must not be promoted to a confirmed normative ruling.
+- Encode must follow the finally verified length contract; it must not generate arbitrary lengths based only on the “variable-length” note.
+- The TS 24.301 reference is still a non-specific Release 19 citation; the exact version has not been pinned.
+
+**Boundary conclusion:** Outer-IE-length-delimited. The current Schema contains an internal conflict between fixed-length metadata and the variable-length note, which must be checked.
+
+## 2.14 Sixth-batch summary
+
+- Sixth batch: 11/78 completed at the Schema source-contract level; cumulative 58/78, with 20 remaining.
+- Seven items are locally length-delimited: Unknown ePCO container, EPS parameter contents, Unknown QoS Flow Parameter, FQDN, Service-level-AA Payload, Unknown Service-level-AA Parameter (length format must first be decidable), and Non-3GPP Device Identifier.
+- One item is count-delimited with fixed width: URSP Connection Capability Identifier.
+- One item is delimited by the outer Type 4 TLV length: SM PDU DN Request Container.
+- One item is delimited by the outer Type 4 TLV but has a Schema conflict between fixed-length metadata and notes: Serving PLMN Rate Control.
+- One item has a genuine child-structure boundary uncertainty: Unknown Packet Filter Component. An unknown type may not provide enough information to derive its value length; the Codec must support stopping child parsing rather than guessing.
+- This batch distinguishes two different claims about preserving unknown values: **unknown semantics with known framing** can be retained within a bounded slice; **unknown framing itself** does not justify continued parsing or a byte-exact round-trip claim.
+- Codec Runtime validation has not been executed. Version/clause completeness for external semantic references such as TS 24.301, TS 24.526, and RFC 7542 remains to be checked.
