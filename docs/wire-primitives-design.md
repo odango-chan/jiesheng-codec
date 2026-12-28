@@ -404,3 +404,54 @@ The source-to-runtime mapping for this slice is:
 The final row is important: the DescriptorPool successfully exposing a custom option does not by itself prove that the option is understood. Every recognized option value must map to one typed plan parameter; unknown values fail closed.
 
 The exact custom-option names and coordinate fields must be taken from the pinned NAS DescriptorSet/Schema contract when the loader slice is designed. Do not infer those names from this generic table.
+
+
+## 15. Reference implementation audit: reuse behavior, strengthen contracts
+
+The current NAS Go wire.go and Jiesheng Rust POC were inspected as references. They establish useful behavior, but neither is copied as the complete contract.
+
+| Observation in reference | Assessment | Required Jiesheng contract |
+|---|---|---|
+| Go schema coordinate converts one-based octet + LSB-numbered bit to zero-based MSB-first absolute position | Reuse the mapping | Give source and normalized coordinates different names/types; convert once in Load |
+| Go readBitsAt assembles bits MSB-first | Reuse for the current NAS profile | State this independently and test with 0xB2 |
+| Go writeBitsAt sets/clears individual masks | Reuse the bit-level behavior | Require explicit width/value/bounds checks before mutation |
+| Go readUint reads 1..8 octets big-endian | Reuse only as the current aligned integer behavior | ByteOrder remains explicit; width/range are checked |
+| Go readBitsAt returns zero for width zero | Do not inherit | Zero-width numeric fields are rejected by Load |
+| Go readBitsAt uses uint64 but does not enforce width <=64 in that helper | Do not inherit | The first numeric profile explicitly rejects width >64; future wide values need another representation |
+| Go writeBitsAt assumes caller supplied a sufficiently large buffer and has no error return | Do not expose as the public primitive | Rust write API validates Region and output capacity and returns a typed error |
+| Go bitCapacity and start+width arithmetic are unchecked | Do not inherit | Use checked multiplication/addition before bounds checks |
+| Rust POC already rejects widths >64 and uses checked_add for start+width | Reuse the direction | Also use checked_mul for byte length to bit length and add Region checks |
+| Rust POC computes data.len() * 8 without checked multiplication | Strengthen | Use checked_mul(8) and return ArithmeticOverflow |
+| Rust POC write_bits does not check that value fits width | Correct before relying on it | Width-3 value 8 must return ValueOutOfRange and leave output unchanged |
+| Rust POC accepts width zero as a no-op | Do not inherit | Reject width zero |
+| Rust POC checks the whole slice but not a parent Region | Strengthen | Every operation receives/derives the active Region and cannot cross it |
+
+### 15.1 Important implementation defect to avoid: silent value truncation
+
+For width 3, the only valid unsigned values are 0..=7. If the caller supplies 8 (binary 1000), a loop that writes only the three least-significant source bits emits 000 and silently loses the high bit.
+
+The required behavior is:
+
+    write_bits(output, region, start, width=3, value=8)
+      -> Err(ValueOutOfRange)
+      -> output unchanged
+
+This check is independent of output bounds. Both must pass before any mutation.
+
+### 15.2 Required corrections to the existing Rust POC before it can serve as a reference test harness
+
+These are not production Codec changes and are not made by this documentation update. Before treating the current POC as a trustworthy primitive reference, add tests and fixes for:
+1. width zero rejection on read and write;
+2. value-too-wide rejection on write;
+3. checked byte-length-to-bit-length multiplication;
+4. parent Region boundary enforcement;
+5. failed write leaves the original output unchanged;
+6. disjoint bit writes commute and preserve neighboring bits.
+
+The POC's current round-trip tests mask values to fit the selected width, so they do not detect the value-truncation case. Add a direct negative test rather than relying on randomized masked workloads.
+
+## 16. Review outcome for this slice
+
+The logical model is coherent enough to proceed to a small Rust implementation after the above decisions are accepted. It is not yet evidence that the existing POC is correct. The highest-value next action is to fix and test the primitive contract itself, then add a tiny Sequence executor using only those checked operations.
+
+The next slice should be variable-length bounded regions, but it should not begin until WIRE-001..WIRE-020 pass and the fixed-width implementation has an independently reviewed API.
