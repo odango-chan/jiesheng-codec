@@ -55,28 +55,7 @@ jobs:
           go mod tidy
           JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test ./...
           go test -run=^$ -bench='BenchmarkBitWriteRead|BenchmarkDescriptorLoad|BenchmarkDynamicProtobufDecodeEncode' -benchmem -count=5 | tee ../../results/go-bench.txt
-          JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run=^$ -bench='BenchmarkNasDescriptorLoad$|BenchmarkNasDescriptorLoadAndDecodeOption
-
-      - name: Test and benchmark Rust
-        run: |
-          cargo test --release
-          cargo run --release --bin jiesheng-bench -- --descriptor fixtures/demo.descriptor.pb --iterations 200000 | tee results/rust-bench.txt
-          cargo run --release --bin jiesheng-nas-load -- --descriptor fixtures/nas_schema.descriptor.pb --samples 7 | tee results/rust-nas-bench.txt
-
-      - name: Record runner
-        run: |
-          uname -a | tee results/runner.txt
-          git rev-parse HEAD | tee results/commit.txt
-          protoc --version | tee results/protoc-version.txt
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: jiesheng-poc-benchmark-${{ github.sha }}
-          path: |
-            results/
-            fixtures/demo.descriptor.pb
-          if-no-files-found: error
- -benchmem -count=5 | tee ../../results/go-nas-bench.txt
+          JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run=^$ -bench='BenchmarkNasDescriptorLoad|BenchmarkNasDescriptorLoadAndDecodeOption' -benchmem -count=5 | tee ../../results/go-nas-bench.txt
 
       - name: Test and benchmark Rust
         run: |
