@@ -2751,3 +2751,817 @@ theorem select_length_width_ok_all_candidates
     lengthWidthHasDirectionError cases value direction = false ∧
       ∀ x, x ∈ lengthWidthCandidates cases value direction → x = w
 ```
+
+### 7.5 Modules formal/lean/LengthWidthSomeIffProof.lean through formal/lean/PlacementShiftWithinIffProof.lean
+
+### formal/lean/LengthWidthSomeIffProof.lean
+
+- Blob: `22cbc8908bdab2849bf7c07adb5bd24f1e76d24e`
+- Namespace: `PlacementProof`
+- Imports: import LengthWidthProof
+- Theorem declarations: 1
+
+**PlacementProof.select_length_width_some_iff** — in explicit axiom allowlist
+
+```lean
+theorem select_length_width_some_iff
+    (defaultWidth : Nat) (cases : List LengthWidthCase)
+    (value : Nat) (direction : Option Nat) (w : Nat) :
+    selectLengthWidth defaultWidth cases value direction = some w ↔
+      lengthWidthHasDirectionError cases value direction = false ∧
+        (∀ x, x ∈ lengthWidthCandidates cases value direction → x = w) ∧
+        (w = defaultWidth ∨ w ∈ lengthWidthCandidates cases value direction)
+```
+
+### formal/lean/MessageDispatchProof.lean
+
+- Blob: `67e6a793d4460eb07659fcb91ab5afc713450dd0`
+- Namespace: `PlacementProof`
+- Imports: import ScopeResolutionProof
+- Theorem declarations: 7
+
+**PlacementProof.dispatch_unknown_epd** — in explicit axiom allowlist
+
+```lean
+theorem dispatch_unknown_epd
+    (epd selector : Nat) (entries : List DispatchEntry)
+    (h : entriesForEpd epd entries = []) :
+    dispatchMessage epd selector entries = DispatchResult.unknownEpd
+```
+
+**PlacementProof.dispatch_unknown_message_type** — in explicit axiom allowlist
+
+```lean
+theorem dispatch_unknown_message_type
+    (epd selector : Nat) (entries : List DispatchEntry)
+    (hgroup : entriesForEpd epd entries ≠ [])
+    (hselector : entriesForSelector epd selector entries = []) :
+    dispatchMessage epd selector entries = DispatchResult.unknownMessageType
+```
+
+**PlacementProof.dispatch_unique** — in explicit axiom allowlist
+
+```lean
+theorem dispatch_unique
+    (epd selector : Nat) (entries : List DispatchEntry) (entry : DispatchEntry)
+    (h : entriesForSelector epd selector entries = [entry]) :
+    dispatchMessage epd selector entries = DispatchResult.found entry.message
+```
+
+**PlacementProof.dispatch_ambiguous** — in explicit axiom allowlist
+
+```lean
+theorem dispatch_ambiguous
+    (epd selector : Nat) (entries : List DispatchEntry)
+    (first second : DispatchEntry) (rest : List DispatchEntry)
+    (h : entriesForSelector epd selector entries = first :: second :: rest) :
+    dispatchMessage epd selector entries = DispatchResult.ambiguous
+```
+
+**PlacementProof.dispatch_found_implies_group_nonempty** — in explicit axiom allowlist
+
+```lean
+theorem dispatch_found_implies_group_nonempty
+    (epd selector message : Nat) (entries : List DispatchEntry)
+    (h : dispatchMessage epd selector entries = DispatchResult.found message) :
+    entriesForEpd epd entries ≠ []
+```
+
+**PlacementProof.dispatch_found_selector_nonempty** — in explicit axiom allowlist
+
+```lean
+theorem dispatch_found_selector_nonempty
+    (epd selector message : Nat) (entries : List DispatchEntry)
+    (h : dispatchMessage epd selector entries = DispatchResult.found message) :
+    entriesForSelector epd selector entries ≠ []
+```
+
+**PlacementProof.dispatch_ambiguous_blocks_lookup** — in explicit axiom allowlist
+
+```lean
+theorem dispatch_ambiguous_blocks_lookup
+    (epd selector : Nat) (entries : List DispatchEntry)
+    (first second : DispatchEntry) (rest : List DispatchEntry)
+    (h : entriesForSelector epd selector entries = first :: second :: rest) :
+    dispatchMessage epd selector entries = DispatchResult.ambiguous
+```
+
+### formal/lean/MessageRejectionProof.lean
+
+- Blob: `d831aa04becf6bf5b9084caa4626af6141b2df9a`
+- Namespace: `PlacementProof`
+- Imports: import ErrorBoundaryProof
+- Theorem declarations: 6
+
+**PlacementProof.decode_simple_nil** — in explicit axiom allowlist
+
+```lean
+theorem decode_simple_nil :
+    decodeSimple [] = none
+```
+
+**PlacementProof.decode_simple_header_only** — in explicit axiom allowlist
+
+```lean
+theorem decode_simple_header_only (header : Nat) :
+    decodeSimple [header] = some { header
+```
+
+**PlacementProof.decode_simple_truncated_payload** — in explicit axiom allowlist
+
+```lean
+theorem decode_simple_truncated_payload
+    (header length : Nat) (hpositive : 0 < length) :
+    decodeSimple [header, length] = none
+```
+
+**PlacementProof.decode_simple_trailing_bytes** — in explicit axiom allowlist
+
+```lean
+theorem decode_simple_trailing_bytes
+    (header length : Nat) (payload : List Nat)
+    (hshort : length < payload.length) :
+    decodeSimple (header :: length :: payload) = none
+```
+
+**PlacementProof.decode_simple_excess_length** — in explicit axiom allowlist
+
+```lean
+theorem decode_simple_excess_length
+    (header length : Nat) (payload : List Nat)
+    (hover : payload.length < length) :
+    decodeSimple (header :: length :: payload) = none
+```
+
+**PlacementProof.decode_simple_exact_payload** — in explicit axiom allowlist
+
+```lean
+theorem decode_simple_exact_payload
+    (header length : Nat) (payload : List Nat)
+    (_hbyte : length < 256) (hfit : payload.length = length) :
+    decodeSimple (header :: length :: payload) =
+      some { header
+```
+
+### formal/lean/MessageReverseRoundTripProof.lean
+
+- Blob: `7f34c422d4f58c1602fa761414cbe2a3a2680135`
+- Namespace: `PlacementProof`
+- Imports: import MessageRoundTripProof
+- Theorem declarations: 3
+
+**PlacementProof.read_length_at_cursor** — in explicit axiom allowlist
+
+```lean
+theorem read_length_at_cursor
+    (data : List Nat) (cursor width value next : Nat)
+    (h : readLengthAt data cursor width = some (value, next)) :
+    next = cursor + width
+```
+
+**PlacementProof.read_length_at_zero_one_value** — in explicit axiom allowlist
+
+```lean
+theorem read_length_at_zero_one_value
+    (data : List Nat) (value next : Nat)
+    (h : readLengthAt data 0 1 = some (value, next)) :
+    value = decodeBigEndianOctets (data.take 1)
+```
+
+**PlacementProof.encode_decode_simple** — in explicit axiom allowlist
+
+```lean
+theorem encode_decode_simple
+    (data : List Nat) (m : SimpleMessage)
+    (hbytes : ∀ octet, octet ∈ data → octet < 256)
+    (h : decodeSimple data = some m) :
+    encodeSimple m = data
+```
+
+### formal/lean/MessageRoundTripProof.lean
+
+- Blob: `88c763ff433668c068fb3c06fb74a9d8ebd87f81`
+- Namespace: `PlacementProof`
+- Imports: import MessageDispatchProof
+- Theorem declarations: 2
+
+**PlacementProof.encode_big_endian_one** — in explicit axiom allowlist
+
+```lean
+theorem encode_big_endian_one
+    (value : Nat) (hvalue : value < 256) :
+    encodeBigEndianOctets 1 value = [value]
+```
+
+**PlacementProof.decode_encode_simple** — in explicit axiom allowlist
+
+```lean
+theorem decode_encode_simple
+    (m : SimpleMessage)
+    (hpayload : match m.payload with
+      | none => True
+      | some payload => payload.length < 256) :
+    decodeSimple (encodeSimple m) = some m
+```
+
+### formal/lean/OctetFieldListProof.lean
+
+- Blob: `580b02e80738698aa076ab163d7aa5ef1b4c668b`
+- Namespace: `PlacementProof`
+- Imports: import LengthExactProof
+- Theorem declarations: 3
+
+**PlacementProof.encode_octet_list_eq_self** — in explicit axiom allowlist
+
+```lean
+theorem encode_octet_list_eq_self
+    (values : List Nat) (hbytes : ∀ value, value ∈ values → value < 256) :
+    encodeOctetList values = values
+```
+
+**PlacementProof.decode_encode_octet_fields** — in explicit axiom allowlist
+
+```lean
+theorem decode_encode_octet_fields
+    (message : OctetFieldMessage)
+    (hheader : message.header < 256)
+    (hfields : ∀ value, value ∈ message.fields → value < 256) :
+    decodeOctetFields (encodeOctetFields message) = some message
+```
+
+**PlacementProof.encode_decode_octet_fields** — in explicit axiom allowlist
+
+```lean
+theorem encode_decode_octet_fields
+    (data : List Nat) (message : OctetFieldMessage)
+    (hbytes : ∀ octet, octet ∈ data → octet < 256)
+    (h : decodeOctetFields data = some message) :
+    encodeOctetFields message = data
+```
+
+### formal/lean/OptionalFieldProof.lean
+
+- Blob: `f6e75e008688c9cf42477eab943cc2d66ec9774b`
+- Namespace: `PlacementProof`
+- Imports: import RegistryConstructionProof
+- Theorem declarations: 2
+
+**PlacementProof.decode_encode_optional** — in explicit axiom allowlist
+
+```lean
+theorem decode_encode_optional
+    (message : OptionalFieldMessage)
+    (hheader : message.header < 256)
+    (hvalue : match message.value with
+      | none => True
+      | some value => value < 256) :
+    decodeOptional (encodeOptional message) = some message
+```
+
+**PlacementProof.encode_decode_optional** — in explicit axiom allowlist
+
+```lean
+theorem encode_decode_optional
+    (data : List Nat) (message : OptionalFieldMessage)
+    (hbytes : ∀ octet, octet ∈ data → octet < 256)
+    (h : decodeOptional data = some message) :
+    encodeOptional message = data
+```
+
+### formal/lean/PlacementCompositionProof.lean
+
+- Blob: `fd01868d829eedb9bba2491c80fed679ee2994a0`
+- Namespace: `PlacementProof`
+- Imports: import LengthCountProof
+- Theorem declarations: 4
+
+**PlacementProof.shift_fields_pairwiseDisjoint** — in explicit axiom allowlist
+
+```lean
+theorem shift_fields_pairwiseDisjoint
+    (offset : Nat) (fields : List FieldRange)
+    (hdisjoint : PairwiseDisjoint fields) :
+    PairwiseDisjoint (shiftFields offset fields)
+```
+
+**PlacementProof.covers_append_shift** — in explicit axiom allowlist
+
+```lean
+theorem covers_append_shift
+    (left right : List FieldRange) (leftLength rightLength : Nat)
+    (hleft : Covers left leftLength) (hright : Covers right rightLength) :
+    Covers (left ++ shiftFields leftLength right) (leftLength + rightLength)
+```
+
+**PlacementProof.pairwise_disjoint_append_shift** — in explicit axiom allowlist
+
+```lean
+theorem pairwise_disjoint_append_shift
+    (left right : List FieldRange) (leftLength : Nat)
+    (hdisjointLeft : PairwiseDisjoint left)
+    (hdisjointRight : PairwiseDisjoint right)
+    (hwithinLeft : FieldsWithin left leftLength) :
+    PairwiseDisjoint (left ++ shiftFields leftLength right)
+```
+
+**PlacementProof.composed_layout_unique_owner** — in explicit axiom allowlist
+
+```lean
+theorem composed_layout_unique_owner
+    (left right : List FieldRange) (leftLength rightLength : Nat)
+    (hcoverLeft : Covers left leftLength)
+    (hcoverRight : Covers right rightLength)
+    (hdisjointLeft : PairwiseDisjoint left)
+    (hdisjointRight : PairwiseDisjoint right)
+    (hwithinLeft : FieldsWithin left leftLength) :
+    ∀ bit, bit < leftLength + rightLength →
+      ∃ field, field ∈ left ++ shiftFields leftLength right ∧
+        owns field bit ∧
+        ∀ other, other ∈ left ++ shiftFields leftLength right →
+          owns other bit → other = field
+```
+
+### formal/lean/PlacementProof.lean
+
+- Blob: `f6892724925f829ef4613d0d367542d8f19fdb60`
+- Namespace: `PlacementProof`
+- Imports: import Lean.Elab.Tactic.Omega
+- Theorem declarations: 38
+
+**PlacementProof.segment_has_unique_owner** — in explicit axiom allowlist
+
+```lean
+theorem segment_has_unique_owner
+    (fields : List FieldRange) (length : Nat)
+    (hcover : Covers fields length)
+    (hdisjoint : PairwiseDisjoint fields) :
+    ∀ bit, bit < length →
+      ∃ field, field ∈ fields ∧ owns field bit ∧
+        ∀ other, other ∈ fields → owns other bit → other = field
+```
+
+**PlacementProof.decode_encode_field** — in explicit axiom allowlist
+
+```lean
+theorem decode_encode_field
+    (width value : Nat) (hvalue : value < 2 ^ width) :
+    decodeField (encodeField width value) = value
+```
+
+**PlacementProof.segment_3_2_3_round_trip** — in explicit axiom allowlist
+
+```lean
+theorem segment_3_2_3_round_trip
+    (a b c : Nat)
+    (hb : b < 4) (hc : c < 8) :
+    unpackA (packSegment a b c) = a ∧
+    unpackB (packSegment a b c) = b ∧
+    unpackC (packSegment a b c) = c
+```
+
+**PlacementProof.segment_3_2_3_fits_octet** — in explicit axiom allowlist
+
+```lean
+theorem segment_3_2_3_fits_octet
+    (a b c : Nat)
+    (ha : a < 8) (hb : b < 4) (hc : c < 8) :
+    packSegment a b c < 256
+```
+
+**PlacementProof.checked_field_encode_accepts_valid** — in explicit axiom allowlist
+
+```lean
+theorem checked_field_encode_accepts_valid
+    (width value : Nat) (hvalue : value < 2 ^ width) :
+    encodeFieldChecked width value = some ⟨value, hvalue⟩
+```
+
+**PlacementProof.checked_field_encode_rejects_invalid** — in explicit axiom allowlist
+
+```lean
+theorem checked_field_encode_rejects_invalid
+    (width value : Nat) (hvalue : ¬ value < 2 ^ width) :
+    encodeFieldChecked width value = none
+```
+
+**PlacementProof.checked_field_round_trip** — in explicit axiom allowlist
+
+```lean
+theorem checked_field_round_trip
+    (width value : Nat) (hvalue : value < 2 ^ width) :
+    (encodeFieldChecked width value).map Fin.val = some value
+```
+
+**PlacementProof.encode_octets_byte_bounds** — in explicit axiom allowlist
+
+```lean
+theorem encode_octets_byte_bounds (count value : Nat) :
+    ∀ octet, octet ∈ encodeOctets count value → octet < 256
+```
+
+**PlacementProof.encode_octets_length** — in explicit axiom allowlist
+
+```lean
+theorem encode_octets_length (count value : Nat) :
+    (encodeOctets count value).length = count
+```
+
+**PlacementProof.decode_encode_octets** — in explicit axiom allowlist
+
+```lean
+theorem decode_encode_octets
+    (count value : Nat) (hvalue : value < 256 ^ count) :
+    decodeOctets (encodeOctets count value) = value
+```
+
+**PlacementProof.encode_decode_octets** — in explicit axiom allowlist
+
+```lean
+theorem encode_decode_octets
+    (octets : List Nat)
+    (hvalid : ∀ octet, octet ∈ octets → octet < 256) :
+    encodeOctets octets.length (decodeOctets octets) = octets
+```
+
+**PlacementProof.byte_array_multi_octet_round_trip** — in explicit axiom allowlist
+
+```lean
+theorem byte_array_multi_octet_round_trip
+    (count value : Nat) (hvalue : value < 256 ^ count) :
+    decodeOctetsByteArray count (encodeOctetsByteArray count value) =
+      some value
+```
+
+**PlacementProof.decode_encode_big_endian_octets** — in explicit axiom allowlist
+
+```lean
+theorem decode_encode_big_endian_octets
+    (count value : Nat) (hvalue : value < 256 ^ count) :
+    decodeBigEndianOctets (encodeBigEndianOctets count value) = value
+```
+
+**PlacementProof.encode_decode_big_endian_octets** — in explicit axiom allowlist
+
+```lean
+theorem encode_decode_big_endian_octets
+    (octets : List Nat)
+    (hvalid : ∀ octet, octet ∈ octets → octet < 256) :
+    encodeBigEndianOctets octets.length (decodeBigEndianOctets octets) =
+      octets
+```
+
+**PlacementProof.decode_encode_msb_field_octets** — in explicit axiom allowlist
+
+```lean
+theorem decode_encode_msb_field_octets
+    (width value : Nat) (hvalue : value < 2 ^ width) :
+    decodeMSBFieldOctets width (encodeMSBFieldOctets width value) =
+      some value
+```
+
+**PlacementProof.uint8_octet_list_round_trip** — not individually in explicit axiom allowlist
+
+```lean
+theorem uint8_octet_list_round_trip
+    (octets : List Nat)
+    (hvalid : ∀ octet, octet ∈ octets → octet < 256) :
+    List.map UInt8.toNat (List.map UInt8.ofNat octets) = octets
+```
+
+**PlacementProof.byte_array_msb_field_round_trip** — in explicit axiom allowlist
+
+```lean
+theorem byte_array_msb_field_round_trip
+    (width value : Nat) (hvalue : value < 2 ^ width) :
+    decodeMSBFieldByteArray width (encodeMSBFieldByteArray width value) =
+      some value
+```
+
+**PlacementProof.descriptor_bit_offset_inside_octet** — in explicit axiom allowlist
+
+```lean
+theorem descriptor_bit_offset_inside_octet
+    (octet msb : Nat) (hoctet : 1 ≤ octet)
+    (hmsb : 1 ≤ msb) (hmsb8 : msb ≤ 8) :
+    descriptorBitOffset octet msb < octet * 8
+```
+
+**PlacementProof.decode_encode_msb_field_at_offset** — in explicit axiom allowlist
+
+```lean
+theorem decode_encode_msb_field_at_offset
+    (octetCount start width value : Nat)
+    (hfit : start + width ≤ octetCount * 8)
+    (hvalue : value < 2 ^ width) :
+    decodeMSBFieldAtOffsetOctets octetCount start width
+      (encodeMSBFieldAtOffsetOctets octetCount start width value) =
+      some value
+```
+
+**PlacementProof.byte_array_msb_field_at_offset_round_trip** — in explicit axiom allowlist
+
+```lean
+theorem byte_array_msb_field_at_offset_round_trip
+    (octetCount start width value : Nat)
+    (hfit : start + width ≤ octetCount * 8)
+    (hvalue : value < 2 ^ width) :
+    decodeMSBFieldAtOffsetByteArray octetCount start width
+      (encodeMSBFieldAtOffsetByteArray octetCount start width value) =
+      some value
+```
+
+**PlacementProof.descriptor_coordinate_field_round_trip** — in explicit axiom allowlist
+
+```lean
+theorem descriptor_coordinate_field_round_trip
+    (octetCount octet msb width value : Nat)
+    (hoctet : 1 ≤ octet) (hmsb : 1 ≤ msb) (hmsb8 : msb ≤ 8)
+    (hfit :
+      descriptorBitOffset octet msb + width ≤ octetCount * 8)
+    (hvalue : value < 2 ^ width) :
+    decodeMSBFieldAtOffsetOctets octetCount
+      (descriptorBitOffset octet msb) width
+      (encodeMSBFieldAtOffsetOctets octetCount
+        (descriptorBitOffset octet msb) width value) = some value
+```
+
+**PlacementProof.byte_array_octet_round_trip** — in explicit axiom allowlist
+
+```lean
+theorem byte_array_octet_round_trip (wire : Fin 256) :
+    decodeOctetByteArray (encodeOctetByteArray wire) = some wire.val
+```
+
+**PlacementProof.byte_array_rejects_empty** — in explicit axiom allowlist
+
+```lean
+theorem byte_array_rejects_empty :
+    decodeOctetByteArray (ByteArray.mk #[]) = none
+```
+
+**PlacementProof.decode_encode_at_offset** — in explicit axiom allowlist
+
+```lean
+theorem decode_encode_at_offset
+    (offset width value : Nat)
+    (hvalue : value < 2 ^ width) :
+    decodeAtOffset offset width (encodeAtOffset offset value) = value
+```
+
+**PlacementProof.decode_at_offset_ignores_lower_field** — in explicit axiom allowlist
+
+```lean
+theorem decode_at_offset_ignores_lower_field
+    (offset width lowerOffset lowerWidth value lowerValue : Nat)
+    (hvalue : value < 2 ^ width)
+    (hlower : lowerValue < 2 ^ lowerWidth)
+    (hdisjoint : lowerOffset + lowerWidth <= offset) :
+    decodeAtOffset offset width
+      (encodeAtOffset offset value +
+        encodeAtOffset lowerOffset lowerValue) = value
+```
+
+**PlacementProof.decode_at_offset_ignores_width_multiple** — in explicit axiom allowlist
+
+```lean
+theorem decode_at_offset_ignores_width_multiple
+    (offset width value multiple : Nat)
+    (hvalue : value < 2 ^ width) :
+    decodeAtOffset offset width
+      (encodeAtOffset offset value +
+        encodeAtOffset offset (multiple * 2 ^ width)) = value
+```
+
+**PlacementProof.decode_at_offset_ignores_higher_field** — in explicit axiom allowlist
+
+```lean
+theorem decode_at_offset_ignores_higher_field
+    (offset width value higher : Nat)
+    (hvalue : value < 2 ^ width) :
+    decodeAtOffset offset width
+      (encodeAtOffset offset value +
+        encodeAtOffset (offset + width) higher) = value
+```
+
+**PlacementProof.decode_at_offset_ignores_higher_field_after_gap** — in explicit axiom allowlist
+
+```lean
+theorem decode_at_offset_ignores_higher_field_after_gap
+    (offset width value higherOffset higherValue : Nat)
+    (hvalue : value < 2 ^ width)
+    (hdisjoint : offset + width <= higherOffset) :
+    decodeAtOffset offset width
+      (encodeAtOffset offset value +
+        encodeAtOffset higherOffset higherValue) = value
+```
+
+**PlacementProof.packed_fields_fit_limit** — in explicit axiom allowlist
+
+```lean
+theorem packed_fields_fit_limit
+    (fields : List PlacedField) (limit : Nat)
+    (hpacked : PackedBelow fields limit) :
+    encodePlacedFields fields < 2 ^ limit
+```
+
+**PlacementProof.decode_at_offset_ignores_bounded_lower_and_width_multiple** — in explicit axiom allowlist
+
+```lean
+theorem decode_at_offset_ignores_bounded_lower_and_width_multiple
+    (offset width value lowerWire multiple : Nat)
+    (hvalue : value < 2 ^ width)
+    (hlower : lowerWire < 2 ^ offset) :
+    decodeAtOffset offset width
+      (encodeAtOffset offset value + lowerWire +
+        encodeAtOffset offset (multiple * 2 ^ width)) = value
+```
+
+**PlacementProof.decode_at_offset_ignores_bounded_lower_and_higher_field** — in explicit axiom allowlist
+
+```lean
+theorem decode_at_offset_ignores_bounded_lower_and_higher_field
+    (offset width value lowerWire higherOffset higherValue : Nat)
+    (hvalue : value < 2 ^ width)
+    (hlower : lowerWire < 2 ^ offset)
+    (hdisjoint : offset + width <= higherOffset) :
+    decodeAtOffset offset width
+      (encodeAtOffset offset value + lowerWire +
+        encodeAtOffset higherOffset higherValue) = value
+```
+
+**PlacementProof.fields_above_are_boundary_multiple** — in explicit axiom allowlist
+
+```lean
+theorem fields_above_are_boundary_multiple
+    (fields : List PlacedField) (boundary : Nat)
+    (habove : FieldsAbove fields boundary) :
+    ∃ multiple, encodePlacedFields fields = multiple * 2 ^ boundary
+```
+
+**PlacementProof.decode_field_from_packed_sides** — in explicit axiom allowlist
+
+```lean
+theorem decode_field_from_packed_sides
+    (higher lower : List PlacedField)
+    (offset width value : Nat)
+    (hvalue : value < 2 ^ width)
+    (hlower : PackedBelow lower offset)
+    (hhigher : FieldsAbove higher (offset + width)) :
+    decodeAtOffset offset width
+      (encodePlacedFields higher +
+        encodeAtOffset offset value +
+        encodePlacedFields lower) = value
+```
+
+**PlacementProof.selected_field_value_unique_of_equal_wire** — in explicit axiom allowlist
+
+```lean
+theorem selected_field_value_unique_of_equal_wire
+    (higherA higherB lowerA lowerB : List PlacedField)
+    (offset width valueA valueB : Nat)
+    (hvalueA : valueA < 2 ^ width)
+    (hvalueB : valueB < 2 ^ width)
+    (hlowerA : PackedBelow lowerA offset)
+    (hlowerB : PackedBelow lowerB offset)
+    (hhigherA : FieldsAbove higherA (offset + width))
+    (hhigherB : FieldsAbove higherB (offset + width))
+    (hwire :
+      encodePlacedFields higherA +
+        encodeAtOffset offset valueA +
+        encodePlacedFields lowerA =
+      encodePlacedFields higherB +
+        encodeAtOffset offset valueB +
+        encodePlacedFields lowerB) :
+    valueA = valueB
+```
+
+**PlacementProof.packed_layout_values_unique** — in explicit axiom allowlist
+
+```lean
+theorem packed_layout_values_unique
+    (left right : List PlacedField) (limit : Nat)
+    (hlayout : SameFieldLayout left right)
+    (hleft : PackedBelow left limit)
+    (hright : PackedBelow right limit)
+    (hwire : encodePlacedFields left = encodePlacedFields right) :
+    left.map PlacedField.value = right.map PlacedField.value
+```
+
+**PlacementProof.segment_3_2_3_injective** — in explicit axiom allowlist
+
+```lean
+theorem segment_3_2_3_injective
+    (a₁ b₁ c₁ a₂ b₂ c₂ : Nat)
+    (hb₁ : b₁ < 4) (hc₁ : c₁ < 8)
+    (hb₂ : b₂ < 4) (hc₂ : c₂ < 8)
+    (heq : packSegment a₁ b₁ c₁ = packSegment a₂ b₂ c₂) :
+    a₁ = a₂ ∧ b₁ = b₂ ∧ c₁ = c₂
+```
+
+**PlacementProof.segment_3_2_3_decode_bounds** — in explicit axiom allowlist
+
+```lean
+theorem segment_3_2_3_decode_bounds
+    (wire : Nat) (hwire : wire < 256) :
+    unpackA wire < 8 ∧ unpackB wire < 4 ∧ unpackC wire < 8
+```
+
+**PlacementProof.segment_3_2_3_decode_encode** — in explicit axiom allowlist
+
+```lean
+theorem segment_3_2_3_decode_encode
+    (wire : Nat) :
+    packSegment (unpackA wire) (unpackB wire) (unpackC wire) = wire
+```
+
+### formal/lean/PlacementShiftAlgebraProof.lean
+
+- Blob: `eb6cd4ed04f4155907e90b69270712f31562d123`
+- Namespace: `PlacementProof`
+- Imports: import PlacementCompositionProof
+- Theorem declarations: 2
+
+**PlacementProof.shiftFields_shiftFields** — in explicit axiom allowlist
+
+```lean
+theorem shiftFields_shiftFields (a b : Nat) (fields : List FieldRange) :
+    shiftFields a (shiftFields b fields) = shiftFields (a + b) fields
+```
+
+**PlacementProof.shiftFields_zero** — in explicit axiom allowlist
+
+```lean
+theorem shiftFields_zero (fields : List FieldRange) :
+    shiftFields 0 fields = fields
+```
+
+### formal/lean/PlacementShiftDisjointIffProof.lean
+
+- Blob: `a985651ddd389edb5b6acc98aaaa441a9cf3fef5`
+- Namespace: `PlacementProof`
+- Imports: import PlacementShiftWithinIffProof
+- Theorem declarations: 1
+
+**PlacementProof.shift_fields_pairwiseDisjoint_iff** — in explicit axiom allowlist
+
+```lean
+theorem shift_fields_pairwiseDisjoint_iff
+    (offset : Nat) (fields : List FieldRange) :
+    PairwiseDisjoint (shiftFields offset fields) ↔
+      PairwiseDisjoint fields
+```
+
+### formal/lean/PlacementShiftMembershipProof.lean
+
+- Blob: `5ff2788aad618340c9f3adcde8cd91c53450d209`
+- Namespace: `PlacementProof`
+- Imports: import PlacementShiftStructureProof
+- Theorem declarations: 1
+
+**PlacementProof.shiftFields_mem_iff** — in explicit axiom allowlist
+
+```lean
+theorem shiftFields_mem_iff (offset : Nat) (fields : List FieldRange)
+    (field : FieldRange) :
+    field ∈ shiftFields offset fields ↔
+      ∃ source, source ∈ fields ∧
+        field = ⟨offset + source.start, source.width⟩
+```
+
+### formal/lean/PlacementShiftStructureProof.lean
+
+- Blob: `bbda19fd49f70447d7fdf0f44a01cb1ce4df9c0f`
+- Namespace: `PlacementProof`
+- Imports: import PlacementShiftAlgebraProof
+- Theorem declarations: 2
+
+**PlacementProof.shiftFields_append** — in explicit axiom allowlist
+
+```lean
+theorem shiftFields_append (offset : Nat) (left right : List FieldRange) :
+    shiftFields offset (left ++ right) =
+      shiftFields offset left ++ shiftFields offset right
+```
+
+**PlacementProof.shiftFields_length** — in explicit axiom allowlist
+
+```lean
+theorem shiftFields_length (offset : Nat) (fields : List FieldRange) :
+    (shiftFields offset fields).length = fields.length
+```
+
+### formal/lean/PlacementShiftWithinIffProof.lean
+
+- Blob: `3ead4ac33dfbd46f9abf664ea085483b00f01f1f`
+- Namespace: `PlacementProof`
+- Imports: import PlacementShiftWithinProof
+- Theorem declarations: 1
+
+**PlacementProof.shiftFields_fieldsWithin_iff** — in explicit axiom allowlist
+
+```lean
+theorem shiftFields_fieldsWithin_iff (offset length : Nat)
+    (fields : List FieldRange) :
+    FieldsWithin (shiftFields offset fields) (offset + length) ↔
+      FieldsWithin fields length
+```
