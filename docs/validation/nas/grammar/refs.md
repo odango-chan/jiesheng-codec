@@ -1,6 +1,6 @@
 # 1,323 处规则引用
 
-[语法设计](../../docs/design/formal-verification/grammar-coverage.zh-CN.md) · [字段与枚举](options.md) · [规则](rules.md) · [步骤](steps.md) · [引用](refs.md)
+[语法设计](../../../design/generic-codec/grammar-coverage.zh-CN.md) · [字段与枚举](options.md) · [规则](rules.md) · [步骤](steps.md) · [引用](refs.md)
 
 1,009 处直接绑定与 300 处规则内部引用参与结构可达性检查。14 处冲突关联仅用于追溯。引用序号对应规则表。路径使用零基数组下标。
 
