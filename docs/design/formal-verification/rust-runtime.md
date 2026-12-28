@@ -210,8 +210,8 @@ The following is a dependency order for completing the Runtime design. It is not
 6. **Presence/Choice:** only after a real Schema example closes condition availability and selector semantics.
 7. **Repeat/Nested:** add finite bounds and scope tests.
 8. **Placement:** implement only after anchor, overlap, gap, and conditional ownership policies have concrete accepted/rejected examples.
-9. **NAS adapter:** replay real NAS samples with independent expected field values, not only Decode→Encode equality.
-10. **PFCP:** reuse the generic engine after the NAS vertical slice exposes stable semantics; do not fork a second engine.
+9. **NAS source mapping:** map the existing full NAS DescriptorSet and representative real messages to the complete generic design. Record independent field and byte expectations.
+10. **PFCP source inventory:** independently map PFCP framing and IE semantics. Identify reuse and genuine generic gaps before design freeze. PFCP adapter implementation follows only after the whole-design gate.
 
 For every design item, record the exact supported and unsupported semantics. A working fixed-width prototype is evidence for that subset only. It does not close the complete generic design.
 
