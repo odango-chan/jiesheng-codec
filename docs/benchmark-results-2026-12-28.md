@@ -106,3 +106,51 @@ This is a narrow metadata-access microbenchmark, not a NAS Decode/Encode benchma
 - The warm benchmark has no DescriptorSet load or descriptor-name lookup in its timed loop.
 - The one-time Rust load penalty is acceptable for a long-lived service unless deployment measurements establish a tighter cold-start requirement.
 - Do not optimize cold loading yet. The next performance gate is the actual generic wire runtime: bit fields, fixed/variable layouts, length boundaries, Placement, and conditions.
+
+
+---
+
+## Production Go NAS Codec baseline — 2026-12-28
+
+### Provenance
+
+- GitHub Actions [run #75](https://github.com/odango-chan/jiesheng-codec/actions/runs/52237512863), SUCCESS.
+- Jiesheng POC commit: `deb13ecfd81ec3bc5d6f7bf2c6866c3561b5e098`.
+- Runner: same Ubuntu hosted runner, sequential Go/Rust steps.
+- Go: 1.26.12 linux/amd64. Rust: 1.101.0.
+- DescriptorSet: ca-schemas commit `73b5a7cba27c92217933cec87d414cf408812888`, 1,254,452 bytes, SHA-256 `858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca`, rules registry v8.
+- Production Go baseline: nas-codec commit `3cadb1057beb3359c482086eae0d3fa986ab2e21`, pinned because it implements registry v8.
+
+### Production Go Codec — AuthenticationRequest
+
+The test constructs a protocol-derived minimal Authentication Request with the same DescriptorSet and verifies:
+- message dispatch to `AuthenticationRequest`;
+- Encode output equals `7e 00 56 00 02 00 00`;
+- Decode succeeds and re-Encode reproduces the same bytes.
+
+This is a schema-derived protocol vector, not a captured UE/network trace.
+
+| Operation | Median ns/op | Median throughput | Allocations | Bytes/op |
+|---|---:|---:|---:|---:|
+| Cold `nascodec.Load` | 82,169,863 | 12.2 loads/s | 526,343 | 38,416,669 |
+| Warm AuthenticationRequest Decode | 3,534 | 283,000 msg/s | 32 | 1,880 |
+| Warm AuthenticationRequest Encode | 2,517 | 397,000 msg/s | 13 | 288 |
+
+Cold load numbers are the median of seven benchmark samples, each reporting about 81.6–83.2 ms. Decode and Encode medians are calculated from seven samples. Throughput is the reciprocal of the median latency, rounded.
+
+### Fixed-header component microbenchmark
+
+Same AuthenticationRequest header, three bytes `7e 00 56`, metadata-derived plan, seven samples, one million iterations per Rust sample; Go uses seven 200 ms benchmark samples.
+
+| Operation | Go median | Rust median | Apparent Rust delta |
+|---|---:|---:|---:|
+| Fixed-header Encode | 114.3 ns/op | 95 ns/op | 17% lower latency |
+| Fixed-header Decode | 337.1 ns/op | 176 ns/op | 48% lower latency |
+
+Go reports 3 B/op and 1 alloc/op for header Encode, and 448 B/op and 4 allocs/op for header Decode. Rust allocation counts have not yet been measured.
+
+**Important limitation:** this is only the three-octet fixed-header component. It is not a comparison of full Codec implementations. The Go full NAS Codec numbers above have no equivalent Rust full-message result yet. Do not infer an end-to-end Rust speedup from this table.
+
+### Next gate
+
+Implement only the minimum generic mandatory-V and LV handling required to run the same AuthenticationRequest vector through Rust. Do not add Placement, conditional IE handling, or a general-purpose full runtime for this first end-to-end comparison. If the minimal message needs a feature outside this slice, record that as a scope gap and choose a simpler representative message rather than expanding architecture.
