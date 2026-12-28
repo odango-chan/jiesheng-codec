@@ -52,9 +52,13 @@ Encode and Decode presence are specified independently and may differ where prot
 
 ## 4. Lengths, counts, and boundaries
 
-Every rule defines unit, width/range, origin, prefix/header/trailer inclusion, enclosing boundary, overflow behavior, zero/max behavior, and whether terminal omission is allowed.
+Every length/count rule defines unit, width/range, origin, prefix/header/trailer inclusion, enclosing boundary, overflow behavior, zero/max behavior, and whether terminal omission is allowed. A wire Count is a framing/termination fact; it is not a general minimum/maximum cardinality declaration.
 
-A nested region receives an explicit bounded region. It cannot read/write beyond its parent. Count- and marker-driven repetition require a strict progress argument. A repeated step that can succeed without consuming input or reducing a finite count must be rejected or otherwise bounded by a proved rule.
+A repeated field's source contract must be able to declare independent Encode and Decode element-cardinality bounds, each with a minimum and optional maximum. These bounds attach to the repeated field/list identity. They must not require inventing a wire Count field and must not overload a Count rule whose purpose is to read an explicit Count from the wire. If no direction-specific bound is declared, the semantic default is no additional protocol cardinality restriction; finite execution/resource limits still apply.
+
+The source contract must also express Primitive value constraints separately for Encode and Decode. Each constraint identifies its direction, optional typed guard over declared in-message facts, allowed subset of the carrier type, and normative provenance. It must distinguish carrier representability from sender-admissible values and receiver-admissible values. Spare/Reserved handling must not be inferred from a numeric bound alone; the source contract must state whether such values are rejected, preserved, or handled by an upper semantic layer.
+
+A nested region receives an explicit bounded region. It cannot read/write beyond its parent. Count- and marker-driven repetition require a strict progress argument. A repeated step that can succeed without consuming input or reducing a finite count must be rejected or otherwise bounded by a proved rule. Semantic cardinality bounds and operational iteration/resource limits are separate and both must be checked.
 
 ## 5. Placement
 
