@@ -35,7 +35,7 @@ Keep these objects distinct:
 | Protocol requirement model | Structured requirements, constraints, direction, scope, and provenance extracted from standards | How are requirements recorded completely and unambiguously? |
 | Schema language | Protobuf Descriptors, typed Custom Options, Registry, and related machine-readable description mechanisms | How can requirements be represented? |
 | Protocol Schema instance | Concrete messages, IEs, fields, and rules described using the Schema language, such as NAS | What does this protocol Schema actually say? |
-| CoreSyntax | Protocol-neutral, finite, typed, composable intermediate grammar | Which abstract operations does the generic engine understand? |
+| CoreSyntax Grammar | Constructor set, typed parameters, well-formedness, and composition rules | Which generic expressions are permitted? |\n| CoreSyntax IR | Protocol-neutral intermediate representation after lossless Schema lowering | How is the source description normalized? |
 | Plan | Immutable compiled and instantiated execution plan for concrete messages/values, with resolved references and parameters | What is the execution structure for this concrete message? |
 | Execution semantics | Independent Load, Encode, Decode, Reject, and Resource contracts | How must a Plan behave? |
 | Runtime | Rust engine that executes the contracts | Does the implementation refine the independent contracts? |
@@ -191,11 +191,11 @@ Load compilation must:
 6. Lower source descriptions into normalized CoreSyntax.
 7. Check static constraints for boundaries, ownership, branch exclusivity, repeat progress, and resources.
 8. Preserve source locations, standard clauses, Schema versions, and rule IDs.
-9. Produce a Plan or a typed, source-locatable Load error.
+9. Produce CoreSyntax IR, then instantiate Profile/message entries into a ProfilePlan; any stage failure returns a typed, source-locatable Load error.
 
 Load must not guess, discard unknown fields, silently apply defaults, or weaken conditions merely to succeed.
 
-### 6.2 One primary disposition for every source item
+### 6.2 Source-item handling
 
 Every wire-affecting source item receives one handling classification. Source correctness is recorded independently; see §15.3.
 
@@ -206,7 +206,6 @@ Every wire-affecting source item receives one handling classification. Source co
 | Generic gap | Existing constructs and their composition cannot express it; a generic extension must be justified |
 | Delegate | Content is handled by an external contract with explicit length, boundary, ownership, and error interface |
 | Unsupported | Explicitly rejected at a specified stage; not claimed as supported |
-| Schema defect | Source description is demonstrably missing, conflicting, ambiguous, or incorrect and requires correction |
 
 The existence of an option type, a resolvable rule ID, or successful Load is not sufficient evidence of runtime support.
 
@@ -267,7 +266,7 @@ A requirement without a precise answer must not be marked covered.
 
 The current NAS inventory contains seven outer-frame formats, nine rule kinds, nine declared Layout step kinds, and eleven candidate CoreSyntax constructors. These belong to different abstraction layers. They are not thirty parallel grammar forms, and comparing their counts cannot prove sufficiency.
 
-## 8. Stage F: Instantiate message Plans from CoreSyntax
+## 8. Stage F: Instantiate a ProfilePlan from CoreSyntax IR
 
 ### 8.1 CoreSyntax versus Plan
 
