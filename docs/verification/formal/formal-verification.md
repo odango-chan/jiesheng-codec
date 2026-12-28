@@ -15,7 +15,7 @@ Go is a reference and differential-test target only. It is not the formal specif
 
 ## 2. Independent specifications
 
-Let P be a fixed language/profile version, supported constructor set, value domain, call contract, and resource budget; S a source DescriptorSet plus typed custom options and protocol metadata; D the normalized plan; x a structured value; b wire bytes; c explicit per-call context.
+Let P be a fixed language/Profile version, supported constructor set, value domain, call contract, and resource budget; S a source DescriptorSet plus typed custom options and protocol metadata; I the CoreSyntax IR produced by lossless lowering; D the instantiated ProfilePlan; x a structured value; b wire bytes; c explicit per-call context.
 
 - **EncSpec(P,S,c,x,b):** the protocol description permits sending value x as bytes b.
 - **DecSpec(P,S,c,b,x,k,r):** the protocol description permits receiving bytes b as value x, consuming exactly k units and retaining r as required.
@@ -26,7 +26,7 @@ These relations are defined from the reviewed Schema language and protocol seman
 
 | Obligation | Required conclusion |
 |---|---|
-| T0 — Load fidelity and completeness | Every well-formed supported source description can load; every successful plan preserves source semantics and required metadata. |
+| T0 — Load fidelity and completeness | Every well-formed supported SourceContract lowers to I and instantiates to D; both stages preserve source semantics and required metadata, or reject explicitly. |
 | T1 — Well-formedness and rejection | Invalid references, ambiguous boundaries, contradictory layouts, and unsupported required semantics are rejected at the specified point. |
 | T2 — Primitive reads/writes | Bit/byte operations have correct endian/bit-order interpretation, checked bounds, non-overlapping write preservation, and explicit cursor movement. |
 | T3 — Layout composition | Sequence, choice, shared bits, repeated and nested layouts preserve regions, order, scope, boundaries, and progress. |
@@ -36,7 +36,7 @@ These relations are defined from the reviewed Schema language and protocol seman
 | T7 — Conditional round-trip and canonicalization | Prove only round-trip properties justified by send/receive domain compatibility; define canonicalization independently where byte identity is not guaranteed. |
 | T8 — Rust refinement, safety, and termination | Every Rust entry point and reachable branch corresponds to the model; all paths terminate within the stated resource contract and remain memory/bounds safe. |
 
-These obligations form one dependency graph from source contract to model semantics to Rust execution, not unrelated module checklists.
+The Load proof boundary is explicit: SourceContract(S) is lowered to I, then instantiated as D = ProfilePlan. Prove lowering fidelity and well-formedness separately from Profile/message binding and static-plan validity. EncSpec/DecSpec remain independent semantic relations; the executable plan must preserve the source relation through both Load stages.\n\nThese obligations form one dependency graph from source contract to model semantics to Rust execution, not unrelated module checklists.
 
 ## 4. Correctness is not only round-trip
 
