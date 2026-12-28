@@ -372,9 +372,7 @@ impl ValuePlan {
         let mut raw = Vec::new();
         let mut orders = std::collections::BTreeSet::new();
         for field in message.fields() {
-            if field.is_list() || field.kind() == Kind::Message(field.message().unwrap_or_else(|| {
-                panic!("unreachable message-kind check")
-            })) {
+            if field.is_list() || matches!(field.kind(), Kind::Message(_)) {
                 // Repeated and nested value structures are outside this first
                 // bounded slice. The comparison will add them only when needed.
                 return Err(format!("{}.{} is not a flat scalar value field", message.full_name(), field.name()));
@@ -562,7 +560,7 @@ impl NasMessagePlan {
         }
         ordered.sort_by_key(|item| item.0);
         for (_, field, metadata) in ordered {
-            if field.kind() != Kind::Message(field.message().unwrap()) {
+            if !matches!(field.kind(), Kind::Message(_)) {
                 return Err(format!("{message_name}.{} must be a message-typed mandatory V field in this POC slice", field.name()));
             }
             let min_octets = metadata_u32(&metadata, "value_min_octets")
@@ -733,7 +731,11 @@ mod nas_dispatch_tests {
         message.set_field(&spare, Value::U32(0));
 
         let cause_field = descriptor.get_field_by_name("five_gmm_cause").unwrap();
-        let mut cause = DynamicMessage::new(cause_field.kind().as_message().unwrap().clone());
+        let cause_descriptor = match cause_field.kind() {
+            Kind::Message(descriptor) => descriptor,
+            other => panic!("unexpected cause field kind {other:?}"),
+        };
+        let mut cause = DynamicMessage::new(cause_descriptor);
         let cause_value = cause.descriptor().get_field_by_name("cause_value").unwrap();
         cause.set_field(&cause_value, Value::EnumNumber(20));
         message.set_field(&cause_field, Value::Message(Box::new(cause)));
