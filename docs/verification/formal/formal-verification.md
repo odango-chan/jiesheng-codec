@@ -115,7 +115,7 @@ No Rust implementation is formally verified until T8 is discharged for the decla
 
 ## 11. Dedicated audit and working instructions
 
-Proof planning and proof-specific instructions are maintained under `docs/verification/formal/`. Historical theorem inventories and imported audits are retained under `references/formal-verification/`:
+Proof planning and proof-specific instructions are maintained under `docs/verification/formal/`. The migrated theorem inventories, traceability ledger, reviews, and historical proposals are maintained in this directory's `inventories/`, `traceability/`, `reviews/`, and `history/` subdirectories:
 
 - [Formal proof instructions](AGENTS.md) define the scope and evidence rules for this proof-plan area.
 - [Generic design instructions](../../design/generic-codec/AGENTS.md) define the engineering semantic-owner hierarchy and the project-wide implementation gate.
