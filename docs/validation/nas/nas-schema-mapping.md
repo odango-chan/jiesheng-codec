@@ -524,6 +524,114 @@ Two conclusions follow:
 The remaining 29 groups with explicit ONE_OF_VARIANT steps still need the same selector/branch-boundary/unknown-value review. The two FIELD-step groups and four no-ElementLayout groups remain the highest-priority counterexamples for testing the generic normalizer.
 
 
+### 4.1.13 Full census of the 29 explicit ONE_OF_VARIANT groups
+
+This pass enumerated every Protobuf oneof in the seven NAS message/IE files and joined it to its ElementLayout step. The result is **29 explicit ONE_OF_VARIANT steps covering 29 oneof groups and 130 member fields**. The step identifies the oneof field. It does not itself carry the selector. Selector metadata is attached to the member fields and, where needed, to referenced Condition rules.
+
+| Message.oneof | Selector source | Selection form |
+|---|---|---|
+| `SuciImsiContent.scheme_output` | Sibling `protection_scheme_id` | Condition-selected scheme output |
+| `PartialTrackingAreaIdentityList.content` | Sibling `type_of_list` | Condition-selected list representation |
+| `CiotSmallDataContainer.contents` | Sibling `data_type` | Selector and selected value share one octet |
+| `OperatorDefinedAccessCategoryCriteriaComponent.criteria_value` | Sibling `criteria_type` | Condition-selected criterion |
+| `ServiceAreaListPartialList.content` | Sibling `type_of_list` | Condition-selected list representation |
+| `SorTransparentContainer.bit4_flag` | Sibling `sor_data_type` | Conditional flag alternative |
+| `SorTransparentContainer.bit3_flag` | Sibling `sor_data_type` | Conditional flag alternative |
+| `SorTransparentContainer.bit2_flag` | Sibling `sor_data_type` | Conditional flag alternative |
+| `SorTransparentContainer.payload` | Sibling `sor_data_type` | Conditional payload alternative |
+| `SorCmciRule.criterion_value` | Sibling `criterion_type` | Condition-selected criterion |
+| `UeParametersUpdateTransparentContainer.bit2_flag` | Sibling `upu_data_type` | Conditional flag alternative |
+| `UeParametersUpdateTransparentContainer.payload` | Sibling `upu_data_type` | Conditional payload alternative |
+| `UeParametersUpdateDataSet.data_set` | Sibling `data_set_type` | Condition-selected data set |
+| `PeipsAssistanceInformationTypeParameter.information_value` | Sibling `type_of_information` | Condition-selected information |
+| `RelayKeyRequestParameters.ue_id` | Sibling `ue_id_type` | Condition-selected UE ID |
+| `N3iwfIdentifier.identifier_entry` | Sibling `n3iwf_identifier_type` | Condition-selected identifier |
+| `Type6IeContainerEntry.value` | Embedded IEI field `iei` | IEI-selected value; includes an explicit unknown branch condition |
+| `LpWuspsAssistanceInformationType.value` | Sibling `type_of_information` | Condition-selected value |
+| `AdditionalParameter.value` | Sibling `container_identifier` | Identifier-selected value |
+| `PacketFilterComponent.component` | Wire type octet | Separate DISCRIMINATOR_OCTET step plus Choice |
+| `QosFlowParameter.value` | Sibling `identifier` | Identifier-selected value |
+| `MulticastMbsSessionInformation.multicast_mbs_session_id` | Sibling `type_of_multicast_mbs_session_id` | Explicit discriminator values 1, 2 and 3 |
+| `ServiceLevelAaParameter.value` | Sibling `parameter_type` | Embedded IE type; one branch may share the type octet |
+| `Non3gppDevice.connection_information` | Ancestor `Non3gppDeviceInformation.pdu_session_type` | Ancestor-scoped selector |
+| `Ipv6ConnectionInformation.ipv6_address_or_prefix` | Sibling `ipv6_prefix_present` | Bit-selected address or prefix |
+| `Ipv4v6ConnectionInformation.ipv6_address_or_prefix` | Sibling `ipv6_address_or_prefix_presence` | Bit-selected address or prefix |
+| `RemoteUeId.remote_ue_id` | Ancestor `RemoteUeContext.remote_ue_id_type` and `remote_ue_id_format` | Composite ancestor-scoped selector |
+| `EcsAddress.ecs_address` | Sibling `type_of_ecs_address` | Condition-selected address |
+| `N3qaiParameter.contents` | Sibling `identifier` | Identifier-selected parameter contents |
+
+#### Typed selector and condition closure
+
+| Check | Result |
+|---|---:|
+| Member fields | 130 |
+| `discriminator_source_kind` declarations | 130 / 130 |
+| Sibling-field sources | 92 |
+| Ancestor-field sources | 7 |
+| Embedded-IEI sources | 5 |
+| Wire-type-octet sources | 26 |
+| Sibling source fields resolved in their message | 92 / 92 |
+| Ancestor source fields resolved in the declared ancestor message | 7 / 7 |
+| Embedded IEI source fields resolved | 5 / 5 |
+| Explicit discriminator values | 59 |
+| Duplicate explicit values within the same oneof | 0 |
+| Member `condition_rule_id` references | 77 |
+| Distinct referenced Condition rules | 24 |
+
+All 24 referenced Condition rules resolve to `NAS_RULE_KIND_CONDITIONAL` and have EXECUTABLE readiness. Every oneof member named by a condition is present in that rule's bindings. All checked bindings use `NAS_CONDITION_SCOPE_BOTH` and `NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL`.
+
+The member metadata falls into four combinations:
+
+| Member metadata | Count | Meaning |
+|---|---:|---|
+| Discriminator + Condition | 11 | Both the selector value and the condition must agree |
+| Discriminator only | 48 | The typed discriminator selects the branch |
+| Condition only | 66 | The structured Condition expression selects the branch |
+| Neither | 5 | The member is an implicit unknown/fallback branch |
+
+Nineteen groups have no explicit discriminator values at all. Their branch selection is expressed by the structured Condition rules. This is valid source representation; it does not justify inventing discriminator values from Protobuf field numbers or declaration order.
+
+The five members with neither an explicit discriminator nor a condition are exactly the fallback members `AdditionalParameter.unknown`, `PacketFilterComponent.unknown`, `QosFlowParameter.unknown`, `ServiceLevelAaParameter.unknown`, and `N3qaiParameter.unknown_parameter`. They must be interpreted as catch-all branches only where the source's unknown-value contract establishes that behavior. They are not ordinary default branches.
+
+The six forward-compatibility unknown members in the complete explicit-Choice census are those five plus `Type6IeContainerEntry.unknown`. The Type 6 unknown branch is different: its Condition rule explicitly selects it when the embedded IEI is NOT IN the four typed IEIs.
+
+#### Selector ownership and shared-octet cases
+
+The source exposes four physical selector patterns. The normalized Choice must retain which component owns the selector bytes.
+
+1. **Previously consumed sibling/ancestor selector.** The selector is a field in the same or an enclosing message. The Choice branch must not emit or consume it a second time.
+2. **Embedded IEI.** `Type6IeContainerEntry.iei` is consumed before the length and value. Choice uses that already-read IEI.
+3. **Wire type octet.** `PacketFilterComponent` has a separate `DISCRIMINATOR_OCTET` step before its Choice. Known branch discriminator values are written/read by that selector step, not again by the branch payload.
+4. **Shared selector octet.** `CiotSmallDataContainer.contents` uses the lower five bits of the same octet whose upper three bits carry `data_type`. `ServiceLevelAaParameter.value` shares the parameter-type octet in the type-1 IE case where the selected length width is NONE. These require bit-level ownership and a conditional zero-length-prefix path.
+
+The two `shares_discriminator_octet=true` flags occur on these CIoT and Service-level-AA Choice steps. They are not generic permission to overlap fields. The bit ranges and selected length-width case must establish the exact shared-octet contract.
+
+#### Unknown branch boundaries and fail-closed behavior
+
+| Unknown branch | Boundary source | Disposition |
+|---|---|---|
+| `Type6IeContainerEntry.unknown` | Two-octet entry length | Explicit NOT-IN condition; opaque value remains bounded |
+| `AdditionalParameter.unknown` | Container length and `R-EPCO-CONTAINER-LENGTH-WIDTH` | Opaque value is bounded; width is selected by identifier/direction, with the rule's default for other identifiers |
+| `QosFlowParameter.unknown` | One-octet parameter length | Opaque contents are bounded |
+| `ServiceLevelAaParameter.unknown` | `R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-WIDTH` | Default width is one octet; known type 0AH is the zero-width shared-octet case |
+| `N3qaiParameter.unknown_parameter` | One-octet parameter-contents length | Opaque contents are bounded |
+| `PacketFilterComponent.unknown` | No component-value length is known for an untyped component type | `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT` is INCOMPLETE and has `boundary_known=false`; strict Decode must stop rather than guess where the next component begins |
+
+The enclosing packet-filter-contents length bounds the entire component sequence. It does not establish the boundary of an unknown component inside that sequence. Therefore it cannot justify continuing to parse later components after an unknown component type. This is an intentional fail-closed forward-compatibility limit, not evidence that known packet-filter component alternatives are structurally untyped.
+
+#### Additional selector gaps that must remain explicit
+
+- `RemoteUeId.remote_ue_id` uses both `remote_ue_id_type` and `remote_ue_id_format`. The combination CP-PRUK ID + 64-bit-string format is not specified by the source rule. It has no selected branch and must fail closed. Do not route it to the 64-bit UP-PRUK branch.
+- The Choice step itself contains only the oneof field name. The normalizer must join the Protobuf oneof declaration, each member's discriminator/source metadata, any referenced Condition rule, and the enclosing layout's selector-octet ownership. Treating the step as a self-contained Choice definition is insufficient.
+- The current pass checks source-reference closure and structured binding consistency. It does not independently prove that all selector values and Condition expressions match the normative tables. That remains part of the protocol-to-schema semantic review.
+
+#### Current explicit Choice disposition
+
+The 29 explicit Choice groups are structurally traceable. Their selector-source references and Condition bindings are closed. Their semantics require four distinct selector ownership modes, conditional presence, composite and ancestor-scoped predicates, and bounded versus unbounded unknown alternatives.
+
+No new CoreSyntax constructor is justified by this census. The existing grammar must demonstrate a composition of Choice, Presence, Field/Primitive, BoundedRegion, Delegate, and bit ownership. The unknown packet-filter component remains an explicit fail-closed case. The CP-PRUK/64-bit-string combination remains an explicit unsupported selector combination.
+
+
 ## 5. NAS-to-CoreSyntax mapping deliverable
 
 Create a machine-readable mapping matrix and a human-readable design report.
