@@ -1199,10 +1199,3 @@ Wire/Primitive 文档保留为设计示例和证据工件。它不构成实现�
 尤其不得因为公式带有全称量词，就把它们视为充分。评审必须解决 Primitive 与 Sequence 的 Cursor/地址一致性、BoundedRegion/Choice/Repeat 的精确父 Cursor 行为、Selector 和 Presence 事实获取、畸形 remainder 下的终止、Placement 分支/Gap/所有权语义、Root 输出覆盖、资源单位/记账，以及真实 DescriptorSet 到 Plan 的映射。
 
 当前语义提案仍为 PROPOSED，尚未达到实现条件。Lean 翻译、T0–T8 证明完成，以及选择通用 Rust 验证器/TCB，不是工程设计评审的前置条件；但完整通用设计和 Owner 的明确授权，是任何 Rust 实现的必要条件。
-
-
-### 20.4 项目整体实现门禁
-
-本节中任何关于“有界 Rust 切片可先行实现”的表述均被仓库根目录 AGENTS.md 和专项 AGENTS.md 的整体门禁取代。当前阶段只允许设计、示例、反例、追踪和评审工作。不得创建或扩展 Rust 实现切片。
-
-只有在完整构造器及组合合同、Load/Encode/Decode/Reject/Resource 语义、Schema 到 CoreSyntax IR/Plan 映射、NAS 与 NEWNAS 实例验证、PFCP 独立复用分析、Rust API/所有权/错误/资源合同、中英文文档一致性和独立整体评审全部完成，并由 Owner 明确接受且授权后，才能开始 Rust 实现。Lean 证明仍是可选后续增强，不是该工程设计门禁的前置条件。
