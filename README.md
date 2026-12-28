@@ -60,3 +60,5 @@ The Agent file defines the working protocol for future formal-verification tasks
 **Status:** design baseline pending review. It does not claim that the Rust engine or its formal proof is complete.
 
 - [Detailed mathematical semantic contracts](formal-verification/SEMANTIC-CONTRACTS.md) — proposed constructor semantics, Load preservation, independent Encode/Decode, rejection, resource, composition, and T0–T8 contracts.
+
+- [Wire Primitives, Primitive Fields, and Sequence](docs/wire-primitives-design.md) — first concrete engineering slice, with bit-coordinate mapping, worked shared-octet example, Rust contract, and acceptance tests.
