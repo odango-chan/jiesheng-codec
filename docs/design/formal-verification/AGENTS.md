@@ -1,0 +1,249 @@
+# Formal Verification Design Agent Instructions
+
+**Applies to:** `docs/design/formal-verification/**`  
+**Artifact type:** English-only agent instructions. Human-facing design documents follow the bilingual policy in `../../AGENTS.md`.  
+**Status:** working instructions for the design phase. This file does not declare the design accepted or frozen.
+
+## 1. Mission and project context
+
+Jiesheng Codec is a protocol-neutral binary Codec engine implemented in Rust. NAS is the first protocol target. PFCP is the second.
+
+The design must establish a reusable engine. Adding a new message that uses existing generic constructs should require a Schema/Descriptor instance and conformance evidence. It should not require a message-specific engine branch or a new proof of the entire engine.
+
+The existing Go Codec is a reference implementation. It helps identify behavior, edge cases, and regression vectors. It does not define protocol truth or the generic semantics.
+
+The current task is to complete the engineering design. It is not to implement Rust code. It is not necessary to complete Lean proofs before the design can be reviewed.
+
+## 2. Mandatory stage gate
+
+**Complete the entire generic design before starting Rust implementation.**
+
+This is a project-wide gate. Do not interpret a complete local section or a bounded vertical slice as permission to implement.
+
+Rust implementation may begin only after all of the following are true:
+
+1. Every required generic constructor has a complete contract.
+2. Constructor composition and interactions are specified.
+3. Load, Encode, Decode, rejection, and resource behavior are coherent across the whole design.
+4. The source Schema/Descriptor-to-CoreSyntax mapping is complete.
+5. Rust API, ownership, errors, boundaries, and resource contracts are implementable from the design.
+6. NAS-first coverage and PFCP reuse/gap analysis are documented.
+7. Cross-document terminology, equations, assumptions, and references are reconciled.
+8. An overall independent review accepts the complete design.
+9. The Owner explicitly authorizes the transition to implementation.
+
+Until then, work only on design, examples, counterexamples, traceability, and review. Do not create Rust implementation slices or expand runtime code.
+
+## 3. Required reading
+
+Before editing, read:
+
+1. Repository root `AGENTS.md`.
+2. `docs/AGENTS.md`.
+3. This directory's `README.md`.
+4. `architecture.md`.
+5. `schema-contract.md`.
+6. `core-model-design.md`.
+7. `semantic-contracts.md`.
+8. `formal-verification.md`.
+9. `rust-runtime.md`.
+10. `wire-primitives-design.md`.
+11. `reviews/generic-design-review-2026-12-28.md`.
+12. `../../protocol-roadmap.md`.
+13. The current proof evidence and traceability files under repository-root `formal-verification/`.
+
+Also inspect the exact current branch, HEAD, PR, and relevant Issue/CI evidence. Do not rely on old conversation summaries as current repository state.
+
+## 4. Design scope
+
+The design must cover all generic constructs required by the declared NAS scope and likely PFCP reuse. The inventory is not limited to the first implemented or benchmarked slice.
+
+At minimum, reconcile these families:
+
+- Primitive bit and byte operations;
+- fixed-width and variable-width values;
+- Sequence and ordered layout;
+- Length and Count;
+- bounded regions and nested values;
+- Choice, oneof, and wire discriminators;
+- Presence and conditional fields;
+- condition expressions and dependency availability;
+- Scope and references to current, parent, ancestor, and repeated instances;
+- Repeat and termination/progress rules;
+- Placement, anchors, segments, trailers, and shared-octet ownership;
+- Dispatch and message/IE selection;
+- delegated or opaque payloads;
+- Load-time static checks and immutable execution-plan construction;
+- error precedence, resource budgets, and termination.
+
+This list is a minimum review inventory. Do not assume that naming a construct defines its semantics. A construct is designed only when its parameters, state effects, failure behavior, and composition rules are explicit.
+
+## 5. Contract required for every constructor
+
+For each constructor, document:
+
+1. Background and the wire-semantic problem it solves.
+2. Typed inputs and parameter constraints.
+3. Source Schema representation.
+4. Normalized CoreSyntax representation.
+5. Load-time validation and compilation behavior.
+6. Encode preconditions, output relation, and failure behavior.
+7. Decode preconditions, result relation, consumed boundary, and failure behavior.
+8. Presence/value effects and information preservation.
+9. Cursor, region, scope, and ownership effects.
+10. Length/count calculations and checked arithmetic.
+11. Resource cost and termination/progress argument.
+12. Parent, sibling, nested, repeated, and branch composition.
+13. Unsupported forms and exact rejection stage.
+14. Positive, negative, malformed, and boundary examples.
+15. Acceptance criteria and traceability IDs.
+
+Do not leave a rule as an informal phrase such as “handles nested data” or “uses the remaining bytes.” Define the exact boundary and observable behavior.
+
+## 6. Composition is a first-class design obligation
+
+A collection of individually plausible constructors is not yet a coherent Codec language.
+
+Specify and review interactions, including:
+
+- Sequence with conditional Presence;
+- Choice with shared discriminators and shared octets;
+- Repeat within fixed, length-bounded, and marker-bounded regions;
+- Nested values inside bounded parent regions;
+- Placement with Sequence, Length, trailers, and optional fields;
+- forward and backward condition dependencies;
+- references across repeated instances and lexical scopes;
+- delegated payloads at exact handoff boundaries;
+- nested failures and cursor rollback/commit behavior;
+- resource exhaustion during partial traversal or output construction.
+
+For each interaction, state whether it is supported, rejected at Load, or rejected at Encode/Decode. Explain why. Include a composition matrix and representative counterexamples.
+
+## 7. Independent semantics
+
+Define the following independently from Rust and Go implementation behavior:
+
+- `LoadSpec`: which source descriptions are valid and supported, and which normalized plan they denote;
+- `EncSpec`: which structured values are admissible and which wire outputs are permitted;
+- `DecSpec`: which wire inputs are admissible, the decoded value, consumed boundary, and retained information;
+- `RejectSpec`: invalid and unsupported cases, rejection stage, and observable error contract;
+- `ResourceSpec`: budgets, accounting, progress, and termination behavior.
+
+Encode and Decode are separate specifications. They may be asymmetric.
+
+Distinguish absent, present-with-zero, unknown/not-yet-available, malformed, contradictory, unsupported, and resource-exhausted states. Do not collapse unknown into false or absence.
+
+Round-trip properties are derived only on justified compatible domains. They are not the primary definition of correctness.
+
+## 8. Rust design mapping
+
+The Rust design must be detailed enough to guide implementation without inventing semantics during coding.
+
+Specify:
+
+- public Load/Decode/Encode interfaces;
+- internal plan and constructor representation;
+- immutable versus per-call state;
+- cursor and bounded-region abstractions;
+- value bridge to Protobuf dynamic messages;
+- error categories and precedence;
+- atomic output and failure behavior;
+- resource budget interfaces;
+- concurrency and thread-safety assumptions;
+- source provenance and diagnostics;
+- mapping from each design contract to Rust modules/types/functions, initially marked NOT_IMPLEMENTED where absent.
+
+Do not write Rust production code during this phase.
+
+## 9. NAS and PFCP separation
+
+NAS is the first conformance target. PFCP is the second independent reuse test.
+
+- Derive NAS metadata from applicable standards and reviewed Schema sources.
+- Use NAS examples to expose generic semantics, not to hard-code NAS identities into the core.
+- Inventory PFCP independently. Do not assume NAS-specific conditions, presence, framing, or descriptor facts transfer.
+- Reuse a generic constructor contract only when its assumptions match.
+- Record genuine abstraction gaps. Design a new generic construct only when composition of existing constructs cannot express the protocol behavior cleanly and unambiguously.
+
+A new message using supported constructs requires conformance checks. It does not require a fresh proof of the generic engine.
+
+## 10. Go reference policy
+
+Use Go to:
+- inspect current behavior;
+- identify edge cases and regression cases;
+- compare equivalent Decode/Encode workloads;
+- run differential tests after implementation is authorized.
+
+Do not use Go to:
+- define the protocol standard;
+- define EncSpec or DecSpec;
+- settle ambiguous Schema semantics by majority behavior;
+- justify Go-specific architecture;
+- claim correctness because Rust matches Go.
+
+Resolve disagreements using standards, independently reviewed Schema metadata, and explicit design contracts.
+
+## 11. Document organization and language
+
+The complete design belongs in this directory. Keep the repository-root `formal-verification/` directory for evidence and working records.
+
+Human-facing design files use paired files:
+- English canonical file: default filename, no `.en` suffix.
+- Chinese counterpart: same basename with `.zh-CN.md`.
+
+Agent instruction files are English-only. Do not create a Chinese counterpart for this file.
+
+Use short, direct sentences. Put background, purpose, scope, assumptions, and definitions before detailed rules. Keep equations and examples equivalent across the English and Chinese design documents.
+
+## 12. Cross-document synchronization
+
+A semantic decision may affect several design documents. Update every affected document in the same change set.
+
+At minimum, check:
+- architecture ↔ schema contract;
+- Schema contract ↔ CoreSyntax;
+- CoreSyntax ↔ semantic contracts;
+- semantic contracts ↔ Rust runtime;
+- constructor contracts ↔ composition matrix;
+- generic design ↔ NAS/PFCP roadmap;
+- all canonical English files ↔ their Chinese counterparts;
+- design requirements ↔ the traceability ledger.
+
+Do not duplicate full contracts across documents. Assign each topic one canonical owner document and link to it from other documents.
+
+When the implementation phase is eventually authorized, design changes must precede or accompany code changes. The implementation must refine the accepted contract. Code must not silently redefine it.
+
+## 13. Review process and exit criteria
+
+Work through the design in this order:
+
+1. Confirm the complete construct inventory.
+2. Complete each constructor contract.
+3. Complete constructor composition and interaction matrix.
+4. Complete source Schema to CoreSyntax mapping.
+5. Complete independent Load/Encode/Decode/rejection/resource semantics.
+6. Complete Rust API and runtime mapping.
+7. Reconcile NAS evidence and PFCP reuse/gap analysis.
+8. Run cross-document consistency review.
+9. Run an independent overall design review.
+10. Resolve findings and repeat the overall review.
+
+The design is not ready for implementation until every required item is either fully specified or explicitly excluded with a justified boundary, all blocking/high findings are resolved, the complete document set is consistent, and the Owner accepts the overall design.
+
+Lean theorem completion is not required for this engineering design gate. Do not overfit the design to Lean syntax. Keep the mathematical definitions precise enough to guide implementation and permit later formalization.
+
+## 14. Required status language
+
+Use these states precisely:
+
+- `PROPOSED`: candidate design, not accepted;
+- `SPECIFIED`: contract is written but not yet accepted overall;
+- `REVIEWED`: review has been performed; findings may remain;
+- `ACCEPTED`: Owner accepts the design scope and contract;
+- `FROZEN`: complete design is accepted as the implementation baseline;
+- `IMPLEMENTED`: code exists;
+- `TESTED`: specified tests ran with recorded evidence;
+- `PROVED`: a stated theorem was checked under recorded assumptions.
+
+Do not use one state to imply another.
