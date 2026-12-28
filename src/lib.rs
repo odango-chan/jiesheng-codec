@@ -89,4 +89,19 @@ mod tests {
         assert!(read_bits(&[0; 16], 0, 65).is_err());
         assert!(write_bits(&mut [0u8; 1], 0, 9, 0).is_err());
     }
+
+    #[test]
+    fn descriptor_set_preserves_custom_field_options() {
+        let bytes = std::fs::read("fixtures/demo.descriptor.pb")
+            .expect("CI generates the shared descriptor fixture with protoc");
+        let pool = load_descriptor_set(&bytes).expect("descriptor pool loads");
+        let extension = pool.get_extension_by_name("jiesheng.poc.wire_hint")
+            .expect("custom extension is registered in the pool");
+        let sample = pool.get_message_by_name("jiesheng.poc.Sample").unwrap();
+        let id = sample.get_field_by_name("id").unwrap();
+        assert_eq!(
+            id.options().get_extension(&extension).as_ref(),
+            &prost_reflect::Value::String("unsigned".to_string())
+        );
+    }
 }
