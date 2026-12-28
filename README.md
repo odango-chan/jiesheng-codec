@@ -28,24 +28,25 @@ The repository began with a Rust-vs-Go measurement POC. The first CI demo passed
 
 The next stage is design-first: review and stabilize the generic architecture, Schema contract, formal model, and Rust runtime boundaries before expanding the runtime.
 
-## Design documents
+## Complete design
 
-1. [Architecture](docs/architecture.md)
-2. [Schema contract and normalized plan](docs/schema-contract.md)
-3. [Formal model and proof obligations](docs/formal-verification.md)
-4. [Rust runtime design](docs/rust-runtime.md)
-5. [NAS-first, PFCP-second roadmap](docs/protocol-roadmap.md)
+The complete protocol-neutral engineering design is maintained in [docs/design/formal-verification/](docs/design/formal-verification/README.md).
 
-## Formal verification workspace
+- [Architecture](docs/design/formal-verification/architecture.md)
+- [Schema contract](docs/design/formal-verification/schema-contract.md)
+- [Independent semantics and formal verification](docs/design/formal-verification/formal-verification.md)
+- [Core model design](docs/design/formal-verification/core-model-design.md)
+- [Semantic contracts](docs/design/formal-verification/semantic-contracts.md)
+- [Rust runtime design](docs/design/formal-verification/rust-runtime.md)
+- [Wire, Primitive, and Sequence design](docs/design/formal-verification/wire-primitives-design.md)
+- [Generic design review](docs/design/formal-verification/reviews/generic-design-review-2026-12-28.md)
+- [Design Agent instructions](docs/design/formal-verification/Agent.md)
 
-- [Formal Verification Agent instructions](formal-verification/AGENT.md)
-- [Dedicated audit — 2026-12-28](formal-verification/AUDIT-2026-12-28.md)
-- [Unified T0–T8 ↔ F01–F08 traceability ledger](formal-verification/TRACEABILITY.md)
-- [Core formal model design](formal-verification/CORE-MODEL-DESIGN.md)
-- [Lean theorem inventory](formal-verification/LEAN-THEOREM-INVENTORY.md)
-- [Second-pass formal design review](formal-verification/REVIEW-2026-12-28.md)
+Chinese index: [README.zh-CN.md](docs/design/formal-verification/README.zh-CN.md). Each design document will have a separate, technically equivalent `.zh-CN.md` counterpart. The English file is the default canonical filename.
 
-The Agent file defines the working protocol for future formal-verification tasks. The audit is a dated, read-only assessment; it does not declare the proof design accepted or the engine verified.
+## Formal verification evidence workspace
+
+Historical audits, theorem inventories, Lean artifacts, and the traceability ledger remain under [formal-verification/](formal-verification/). They are evidence and working records. The complete engineering design lives under `docs/design/formal-verification/`.
 
 ## Constraints
 
