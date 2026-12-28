@@ -29,3 +29,8 @@ Historical audits, theorem inventories, Lean artifacts, and the cross-layer evid
 ## Current gate
 
 **Design only. Not frozen. No Rust implementation is authorized by the presence of a locally complete section.** The whole generic design must be completed, reconciled, and reviewed before implementation begins.
+
+
+## Chinese translation status
+
+Complete Chinese counterparts are currently available for architecture.md, schema-contract.md, nas-schema-mapping.md, and the protocol roadmap. Chinese counterparts for formal-verification.md, core-model-design.md, semantic-contracts.md, rust-runtime.md, wire-primitives-design.md, and the generic design review remain pending. Do not treat the bilingual documentation set as complete until these are translated and cross-checked.
