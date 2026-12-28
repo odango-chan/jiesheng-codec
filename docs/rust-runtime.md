@@ -74,13 +74,13 @@ Optimize after correctness boundaries are explicit: benchmark checked wire primi
 10. NAS adapter and real DescriptorSet conformance;
 11. PFCP adapter after NAS generic boundaries stabilize.
 
-Each step needs independent semantic examples, positive/negative/boundary tests, design contract mapping and exact-head CI. Do not implement all constructs in one large port.
+Each step needs independent semantic examples, positive/negative/boundary tests, engineering design contract mapping and exact-head CI. Do not implement all constructs in one large port.
 
 ## 7. Design and proof synchronization
 
-Every Rust module and externally observable behavior must map to an accepted design requirement and formal construct. Before implementing a semantic path, identify its source Schema option, design section, independent Lean semantics/theorem obligation, error and boundary contract, and acceptance tests. Record the exact Rust module/type/function and commit in the shared traceability ledger.
+Every Rust module and externally observable behavior must map to an accepted engineering design requirement and source Schema construct. Before implementing a semantic path, identify its source Schema option, design section, state/error/boundary contract, Rust type/function, and acceptance tests. Record the exact Rust module/type/function and commit in the shared traceability ledger. An optional Lean model may be linked when available, but it is not a prerequisite for a bounded implementation slice.
 
-If code reveals that a design is incomplete, do not silently invent behavior. Stop at the boundary, document the missing decision, and obtain an explicit contract update before treating the behavior as supported. An authorized prototype must be isolated and labeled PROTOTYPE — NOT CONTRACT. After implementation, review the docs/Schema/Lean/Rust/test diff together and record exact-head CI and compatibility impact. See [Formal Verification Agent instructions](../formal-verification/AGENT.md) §12.
+If code reveals that a design is incomplete, do not silently invent behavior. Stop at the boundary, document the missing decision, and obtain an explicit contract update before treating the behavior as supported. An authorized prototype must be isolated and labeled PROTOTYPE — NOT CONTRACT. After implementation, review the docs/Schema/Rust/test diff together and record exact-head CI and compatibility impact. If Lean artifacts exist for the changed semantics, check them for drift as additional evidence. See [Formal Verification Agent instructions](../formal-verification/AGENT.md) §12.
 
 
 ## 8. Implementation-oriented semantic mapping
