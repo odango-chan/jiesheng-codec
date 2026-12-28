@@ -86,7 +86,7 @@ python/jiesheng_codec/
 └── py.typed
 ```
 
-The public API should expose the Codec lifecycle and stable typed inputs/results. It should not leak Rust ownership types, lifetimes, internal node identifiers, or PyO3 implementation details. The exact Python value model must be reconciled with the accepted generic semantic contracts before implementation.
+The public API should expose the Codec lifecycle and stable typed inputs/results. V1 loading accepts the DescriptorSet/source contract and optional resource limits; it does not require a separate caller-supplied protocol Profile. `codec.decode(binary)` and `codec.encode(value)` do not accept caller-supplied protocol Context. The engine derives protocol facts from the loaded plan and current operation. It should not leak Rust ownership types, lifetimes, internal node identifiers, or PyO3 implementation details. The exact Python value model must be reconciled with the accepted generic semantic contracts before implementation.
 
 ### 3.2 Build backend and wheel strategy
 
