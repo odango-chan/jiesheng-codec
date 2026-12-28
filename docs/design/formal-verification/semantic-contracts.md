@@ -233,6 +233,36 @@ The plan contains no unresolved source references, untyped offsets, duplicate id
 
 PlanWF(P,D) is the corresponding normalized invariant and must make every execution judgment well-defined.
 
+
+### 2.1.1 Three distinct objects: Grammar, IR, and Plan
+
+To avoid conflating a language definition, a syntax tree, and an executable plan, use these three distinct objects. They are artifacts of different stages, not three public APIs:
+
+| Object | Definition | Bound to a concrete protocol instance? | Executable? |
+|---|---|---:|---:|
+| CoreSyntax Grammar | Constructor set, typed parameters, well-formedness rules, and composition rules | No | No; it is the language definition |
+| CoreSyntax IR | Protocol-neutral normalized structure produced by deterministic, lossless lowering of Schema; retains typed parameters, dependencies, and provenance | Retains source identity but not runtime message-entry binding | No; it is a compiler intermediate representation |
+| Plan | Immutable executable structure produced after reference resolution, Profile/message binding, static checks, and precomputation | Yes | Yes; Runtime executes it |
+
+Load remains the only public loading operation. Its internal stages are Descriptor frontend, Source Contract validation, Schema-to-CoreSyntax-IR lowering, and IR-to-Plan instantiation. Public Load returns only Loaded(ProfilePlan) or a typed LoadError. CoreSyntax IR may be exported for diagnostics, audit, and tests, but it is not a second public loading API.
+
+The symbol D in §2.4 of semantic-contracts.md and in the architecture denotes a **ProfilePlan**, not CoreSyntax Grammar or CoreSyntax IR. A ProfilePlan may contain shared message entries and reusable subplans.
+
+### 2.1.2 Plan granularity
+
+V1 Load returns one ProfilePlan, not separately compiled and duplicated plans for every message. A ProfilePlan contains at least:
+
+- Profile identity, version, and provenance;
+- DispatchTable: unique mapping from message/IE entry keys to MessageEntry;
+- MessageEntry: concrete message root, boundary contract, and message-level metadata;
+- NodeTable: shared immutable normalized nodes;
+- Field/Rule/Region/Placement metadata tables;
+- subplan references and complete provenance relations.
+
+A MessageEntry may reference a shared NestedValuePlan. A shared structure is normalized once within a ProfilePlan; multiple references must not create semantically divergent copies. Any future cross-Profile cache requires a complete Profile/Schema/Registry/semantic-version cache key and a separately specified lifecycle.
+
+Each Decode/Encode invocation creates its own CallState: Cursor, current MessageEntry, InstancePath, fact environment, repeat index, temporary output/value, and resource accounting. CallState never mutates the shared ProfilePlan. The ProfilePlan is a DAG whose nodes may have multiple parents, but arbitrary cycles are forbidden. Recursive Schema is rejected at Load in V1 unless an explicit recursive-reference contract is separately accepted.
+
 ### 2.5 Load relation and preservation
 
 Use a relation rather than defining source meaning by implementation behavior:
