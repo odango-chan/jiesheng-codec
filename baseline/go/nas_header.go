@@ -65,9 +65,17 @@ func compileFixedHeaderPlan(files *protoregistry.Files, messageName string) (*fi
 	d, err := files.FindDescriptorByName(protoreflect.FullName(messageName))
 	if err != nil { return nil, err }
 	md := d.(protoreflect.MessageDescriptor)
-	plan := &fixedHeaderPlan{desc: md}
+	type rawField struct {
+		desc protoreflect.FieldDescriptor
+		order uint32
+		bitOctet, bitMSB, bitWidth uint64
+		hasOctet, hasMSB, hasWidth bool
+		minOctets, maxOctets uint64
+		hasMinOctets, hasMaxOctets bool
+		minValue, maxValue *uint64
+	}
+	var rawFields []rawField
 	orders := map[uint32]bool{}
-	cursor := 0
 	for i := 0; i < md.Fields().Len(); i++ {
 		fd := md.Fields().Get(i)
 		meta, ok, err := decodeNasFieldMetadata(files, fd)
@@ -80,42 +88,52 @@ func compileFixedHeaderPlan(files *protoregistry.Files, messageName string) (*fi
 		order := uint32(orderValue)
 		if orders[order] { return nil, fmt.Errorf("duplicate fixed-header encoding_order %d", order) }
 		orders[order] = true
-
 		octet, hasOctet := optionUint(meta, "bit_octet")
+		msb, hasMSB := optionUint(meta, "bit_msb")
 		width, hasWidth := optionUint(meta, "bit_width")
-		var start int
-		if hasOctet && hasWidth {
-			msb, ok := optionUint(meta, "bit_msb")
-			if !ok { msb = 8 }
-			if octet == 0 || msb == 0 || msb > 8 || width == 0 || width > 64 {
-				return nil, fmt.Errorf("%s.%s has invalid bit coordinates", messageName, fd.Name())
-			}
-			start = int((octet-1)*8 + (8-msb))
-		} else if !hasOctet && !hasWidth {
-			min, ok := optionUint(meta, "value_min_octets")
-			if !ok { return nil, fmt.Errorf("%s.%s has no fixed width", messageName, fd.Name()) }
-			max, ok := optionUint(meta, "value_max_octets")
-			if !ok { max = min }
-			if min == 0 || min != max || min > 8 { return nil, fmt.Errorf("%s.%s is not a fixed scalar width", messageName, fd.Name()) }
-			start, width = cursor, min*8
-		} else {
-			return nil, fmt.Errorf("%s.%s has incomplete bit coordinates", messageName, fd.Name())
-		}
-		switch fd.Kind() {
-		case protoreflect.EnumKind, protoreflect.Uint32Kind, protoreflect.Uint64Kind:
-		default:
-			return nil, fmt.Errorf("%s.%s has unsupported fixed-header kind %v", messageName, fd.Name(), fd.Kind())
-		}
-		end := start + int(width)
-		if end < start { return nil, fmt.Errorf("%s.%s bit range overflow", messageName, fd.Name()) }
-		if end > cursor { cursor = end }
-		field := fixedHeaderField{desc: fd, bitOffset: start, bitWidth: int(width), order: order}
+		minOctets, hasMin := optionUint(meta, "value_min_octets")
+		maxOctets, hasMax := optionUint(meta, "value_max_octets")
+		field := rawField{desc:fd, order:order, bitOctet:octet, bitMSB:msb, bitWidth:width,
+			hasOctet:hasOctet, hasMSB:hasMSB, hasWidth:hasWidth, minOctets:minOctets, maxOctets:maxOctets,
+			hasMinOctets:hasMin, hasMaxOctets:hasMax}
 		if value, ok := optionUint(meta, "value_min"); ok { field.minValue = &value }
 		if value, ok := optionUint(meta, "value_max"); ok { field.maxValue = &value }
-		plan.fields = append(plan.fields, field)
+		rawFields = append(rawFields, field)
 	}
-	sort.Slice(plan.fields, func(i, j int) bool { return plan.fields[i].order < plan.fields[j].order })
-	if len(plan.fields) == 0 { return nil, fmt.Errorf("message %s has no fixed-header fields", messageName) }
+	sort.Slice(rawFields, func(i, j int) bool { return rawFields[i].order < rawFields[j].order })
+	if len(rawFields) == 0 { return nil, fmt.Errorf("message %s has no fixed-header fields", messageName) }
+
+	plan := &fixedHeaderPlan{desc: md}
+	cursor := 0
+	for _, raw := range rawFields {
+		var start, width int
+		if raw.hasOctet && raw.hasWidth {
+			msb := uint64(8)
+			if raw.hasMSB { msb = raw.bitMSB }
+			if raw.bitOctet == 0 || msb == 0 || msb > 8 || raw.bitWidth == 0 || raw.bitWidth > 64 {
+				return nil, fmt.Errorf("%s.%s has invalid bit coordinates", messageName, raw.desc.Name())
+			}
+			start, width = int((raw.bitOctet-1)*8+(8-msb)), int(raw.bitWidth)
+		} else if !raw.hasOctet && !raw.hasWidth {
+			if !raw.hasMinOctets { return nil, fmt.Errorf("%s.%s has no fixed width", messageName, raw.desc.Name()) }
+			max := raw.minOctets
+			if raw.hasMaxOctets { max = raw.maxOctets }
+			if raw.minOctets == 0 || raw.minOctets != max || raw.minOctets > 8 {
+				return nil, fmt.Errorf("%s.%s is not a fixed scalar width", messageName, raw.desc.Name())
+			}
+			start, width = cursor, int(raw.minOctets*8)
+		} else {
+			return nil, fmt.Errorf("%s.%s has incomplete bit coordinates", messageName, raw.desc.Name())
+		}
+		switch raw.desc.Kind() {
+		case protoreflect.EnumKind, protoreflect.Uint32Kind, protoreflect.Uint64Kind:
+		default: return nil, fmt.Errorf("%s.%s has unsupported fixed-header kind %v", messageName, raw.desc.Name(), raw.desc.Kind())
+		}
+		end := start + width
+		if end < start { return nil, fmt.Errorf("%s.%s bit range overflow", messageName, raw.desc.Name()) }
+		if end > cursor { cursor = end }
+		plan.fields = append(plan.fields, fixedHeaderField{desc:raw.desc, bitOffset:start, bitWidth:width, order:raw.order, minValue:raw.minValue, maxValue:raw.maxValue})
+	}
 	plan.octets = (cursor + 7) / 8
 	occupied := make([]bool, plan.octets*8)
 	for _, field := range plan.fields {
