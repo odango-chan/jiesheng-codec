@@ -85,10 +85,55 @@ func TestProductionNasCodecAuthenticationRequest(t *testing.T) {
 	if decoded.MessageType.Desc.FullName() != "ca.protocol.nas.v1.AuthenticationRequest" {
 		t.Fatalf("decoded message type = %s", decoded.MessageType.Desc.FullName())
 	}
+
+	decodedMessage := decoded.Message.ProtoReflect()
+	ngField := decoded.MessageType.Desc.Fields().ByName("ng_ksi")
+	if ngField == nil { t.Fatal("decoded ng_ksi field missing") }
+	ng := decodedMessage.Get(ngField).Message()
+	keySet := ng.Descriptor().Fields().ByName("nas_key_set_identifier")
+	tsc := ng.Descriptor().Fields().ByName("tsc")
+	if keySet == nil || tsc == nil { t.Fatal("decoded NG-KSI subfields missing") }
+	if got := ng.Get(keySet).Uint(); got != 0 { t.Fatalf("decoded NG-KSI = %d, want 0", got) }
+	if got := ng.Get(tsc).Bool(); got { t.Fatal("decoded TSC = true, want false") }
+
+	spare2 := decoded.MessageType.Desc.Fields().ByName("spare_half_octet_2")
+	if spare2 == nil { t.Fatal("decoded spare_half_octet_2 field missing") }
+	if got := decodedMessage.Get(spare2).Uint(); got != 0 { t.Fatalf("decoded spare half-octet = %d, want 0", got) }
+
+	abbaField := decoded.MessageType.Desc.Fields().ByName("abba")
+	if abbaField == nil { t.Fatal("decoded ABBA field missing") }
+	abba := decodedMessage.Get(abbaField).Message()
+	abbaValue := abba.Descriptor().Fields().ByName("value")
+	if abbaValue == nil { t.Fatal("decoded ABBA value field missing") }
+	if got := abba.Get(abbaValue).Bytes(); !bytes.Equal(got, []byte{0x00, 0x00}) {
+		t.Fatalf("decoded ABBA value = %x, want 0000", got)
+	}
+
 	reencoded, err := schema.Encode(decoded.Message, nascodec.EncodeOptions{})
 	if err != nil { t.Fatalf("production re-Encode: %v", err) }
 	if !bytes.Equal(reencoded, want) {
 		t.Fatalf("production Decode/Encode = %x, want %x", reencoded, want)
+	}
+}
+
+func TestProductionNasCodecAuthenticationRequestRejectsMalformedLength(t *testing.T) {
+	schema, _ := loadProductionNasSchema(t)
+	cases := []struct {
+		name string
+		wire []byte
+	}{
+		{name: "truncated length", wire: []byte{0x7e, 0x00, 0x56, 0x00}},
+		{name: "zero length", wire: []byte{0x7e, 0x00, 0x56, 0x00, 0x00}},
+		{name: "undersized length", wire: []byte{0x7e, 0x00, 0x56, 0x00, 0x01, 0xff}},
+		{name: "declared length exceeds remaining bytes", wire: []byte{0x7e, 0x00, 0x56, 0x00, 0x02, 0xff}},
+		{name: "trailing octet", wire: []byte{0x7e, 0x00, 0x56, 0x00, 0x02, 0x00, 0x00, 0x00}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := schema.Decode(tc.wire, nascodec.DecodeOptions{}); err == nil {
+				t.Fatalf("Decode(%x) unexpectedly succeeded", tc.wire)
+			}
+		})
 	}
 }
 
