@@ -14,14 +14,14 @@ The engine is not NAS-shaped. Generic constructs are defined from reusable wire 
 ## 2. NAS phase
 
 Inputs:
-- the existing full NAS Protobuf DescriptorSet and versioned custom options/registry metadata from ca-schemas, pinned to commit 73b5a7cba27c92217933cec87d414cf408812888 for the current design baseline;
+- the full NAS Protobuf Schema snapshot under `examples/NAS/`, copied from source commit 73b5a7cba27c92217933cec87d414cf408812888;
 - applicable 3GPP NAS and lower-layer framing clauses;
 - real and synthetic golden vectors with provenance/licensing;
-- existing Go implementation and corpus in nas-codec as reference evidence.
+- historical Go behavior and regression evidence, which are not required to read or validate the local Schema examples.
 
 Start from the existing Schema. Do not rebuild the NAS model. Audit its 58 message definitions, 177 IE definitions, 833 rule registry entries, typed custom options, DescriptorSet, and existing conformance/readiness evidence. Map the existing metadata into generic CoreSyntax before proposing changes. Inventory message dispatch/headers, bit fields/shared octets, V/LV/TV/TLV/TLV-E and applicable extensions, fixed/variable values, optional/conditional presence, oneof/discriminator, length/count derivation, repeated/nested structures, Placement/anchors/trailers, security/delegated payload boundaries, direction-specific rules, and unknown/reserved/unsupported values.
 
-For every existing Schema option and rule kind, report source expressibility, normalization, Load, Decode, Encode, rejection/resource semantics, design status, and evidence. Schema First starts with wire semantics and checks the source against them. Propose source corrections for errors, ambiguity, competing definitions and missing executable boundaries. Record the defect and migration impact even when Load can work around it. Preserve compatibility only if the corrected semantics permit it. Do not change ca-schemas merely to fit a preferred Rust model. A message is not fully supported if any reachable required path is unsupported or tested in only one direction.
+For every existing Schema option and rule kind, report source expressibility, normalization, Load, Decode, Encode, rejection/resource semantics, design status, and evidence. Schema First starts with wire semantics and checks the source against them. Propose source corrections for errors, ambiguity, competing definitions and missing executable boundaries. Record the defect and migration impact even when Load can work around it. Preserve compatibility only if the corrected semantics permit it. Do not change the pinned local Schema snapshot merely to fit a preferred Rust model. A message is not fully supported if any reachable required path is unsupported or tested in only one direction.
 
 ### Representative design examples
 
@@ -73,6 +73,6 @@ Each milestone closes with a reviewable artifact, exact commit, tests, known lim
 
 The full NAS Schema already exists. The NAS roadmap is therefore a Schema-to-engine mapping and conformance task, not a new Schema authoring task.
 
-The design baseline is ca-schemas commit 73b5a7cba27c92217933cec87d414cf408812888, Schema 2.4.0, registry v8. Its DescriptorSet identity and current limitations are recorded in the Jiesheng Architecture and Schema Contract documents.
+The local design baseline is `examples/NAS/`, copied from source commit 73b5a7cba27c92217933cec87d414cf408812888, Schema 2.4.0, Registry v8. Provenance and current limitations are recorded in `examples/README.md` and the Schema Contract.
 
-Do not modify the source Schema while the generic design is being completed. First produce the complete mapping and gap report. If a Schema correction is necessary, isolate it in ca-schemas, justify the smallest possible change, and review it separately. A generic-engine design gap must not be disguised as a Schema gap.
+Do not modify the pinned local source snapshot while the generic design is being completed. First produce the complete mapping and gap report. If a Schema correction is necessary, propose it separately, justify the smallest possible change, and review an explicit snapshot refresh. A generic-engine design gap must not be disguised as a Schema gap.

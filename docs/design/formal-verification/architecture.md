@@ -141,7 +141,7 @@ The design is ready for implementation only when the full constructor inventory,
 
 ## 14. Existing NAS Schema baseline and minimal-change policy
 
-NAS is not a hypothetical future Schema exercise. A full 5GS NAS Protobuf Schema already exists in odango-chan/ca-schemas. The current design baseline is commit 73b5a7cba27c92217933cec87d414cf408812888. It is Schema 2.4.0, with custom options in contracts/nascodec/v1/nas_options.proto and registry v8 containing 833 rules. Its DescriptorSet is packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb, SHA-256 858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca.
+NAS is not a hypothetical future Schema exercise. The full 5GS NAS Protobuf Schema is copied into this repository under `examples/NAS/`. It is Schema 2.4.0 with custom options and Registry v8 containing 833 rules. The exact source commit, source paths, and copied files are recorded in [examples/README.md](../../../examples/README.md). The local snapshot is the design input; no external repository is required to read it.
 
 The package describes 58 messages (37 5GMM, one security-protected wrapper, 20 5GSM), 177 structurally complete IE definitions, 669 message-content rows, and 427 IE occurrences. Its full-schema structural verification reports PASS=10017, FAIL=0, SKIP=73, PARTIAL=0 against pinned TS 24.501 V19.6.2 material. These are Schema validation results, not Codec runtime correctness results.
 
@@ -149,8 +149,8 @@ The Schema is structurally comprehensive but not a fully executable NAS Codec. T
 
 Use the existing NAS Schema as the first real protocol instance. Do not redesign NAS from scratch. Do not create a parallel NAS schema, duplicate metadata catalogue, or message-specific Codec model. First map the existing .proto sources, custom-options contract, embedded rule registry, DescriptorSet identity, and readiness evidence into generic CoreSyntax. Classify every option/rule as directly represented, losslessly normalized, requiring a generic construct, delegated with known boundary, unsupported/incomplete, or a Schema defect.
 
-Schema First starts with wire semantics and checks the source against them. Propose source corrections for errors, ambiguity, competing definitions and missing executable boundaries. Record the defect and migration impact even when Load can work around it. Do not change Schema to fit a preferred Rust type or incomplete CoreSyntax proposal. Any proposed change must identify the protocol clause, exact affected metadata, whether normalization preserves the contract, narrowest sound correction, compatibility impact, and evidence updates. Keep Schema changes in ca-schemas with separate review and explicit authorization.
+Schema First starts with wire semantics and checks the source against them. Propose source corrections for errors, ambiguity, competing definitions and missing executable boundaries. Record the defect and migration impact even when Load can work around it. Do not change Schema to fit a preferred Rust type or incomplete CoreSyntax proposal. Any proposed change must identify the protocol clause, exact affected metadata, whether normalization preserves the contract, narrowest sound correction, compatibility impact, and evidence updates. Keep the pinned local Schema snapshot unchanged. Any source correction or snapshot refresh requires a separate, explicit review and a provenance update.
 
 The NAS Schema is a conformance fixture, not the definition of the generic language. PFCP must be inventoried independently. Reuse generic constructs only where semantic assumptions match.
 
-Reference: [pinned NAS Schema package](https://github.com/odango-chan/ca-schemas/tree/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1).
+Reference: [local pinned NAS Schema](../../../examples/NAS/README.md) and [snapshot provenance](../../../examples/README.md).

@@ -130,7 +130,7 @@ A new NAS/PFCP message that uses already-supported constructs requires Schema co
 
 ### 13.1 Baseline
 
-The first real source instance already exists in odango-chan/ca-schemas. The design baseline is commit 73b5a7cba27c92217933cec87d414cf408812888.
+The first real source instance is copied into `examples/NAS/`. Its exact source commit and schema identity are recorded in [examples/README.md](../../../examples/README.md).
 
 | Item | Pinned value |
 |---|---|
@@ -145,7 +145,7 @@ The first real source instance already exists in odango-chan/ca-schemas. The des
 | Descriptor SHA-256 | 858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca |
 | Structural verification | PASS 10017 / FAIL 0 / SKIP 73 / PARTIAL 0 |
 
-This is a structurally comprehensive Schema, not a completed Codec runtime. The package records three INCOMPLETE rules and 258 external-context presence conditions marked SEMANTIC_ONLY. Full NAS binary Decode/Encode is not implemented there. Its rights status remains review-required. See the [pinned NAS Schema](https://github.com/odango-chan/ca-schemas/tree/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1), its package README, and the [full-schema report](https://github.com/odango-chan/ca-schemas/blob/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1/docs/full-schema-20261215.md).
+This is a structurally comprehensive Schema, not a completed Codec runtime. The package records three INCOMPLETE rules and 258 external-context presence conditions marked SEMANTIC_ONLY. Full NAS binary Decode/Encode is not implemented there. Its rights status remains review-required. See the local [NAS Schema snapshot](../../../examples/NAS/README.md), [copied source files](../../../examples/NAS/schema/), and [provenance register](../../../examples/README.md).
 
 ### 13.2 Mapping before modification
 
@@ -159,9 +159,9 @@ Do not infer support from the existence of an option field or successful Load. A
 
 Schema First starts with wire semantics and checks the source against them. Propose source corrections for errors, ambiguity, competing definitions and missing executable boundaries. Record the defect and migration impact even when Load can work around it. Do not redesign it to fit the first CoreSyntax proposal or a preferred Rust representation. Do not create a parallel NAS schema, duplicate rule catalogue, or message-specific Codec description.
 
-Change ca-schemas only when the mapping audit proves a missing normative requirement, an unrepresentable semantic distinction, ambiguity/contradiction that cannot be resolved by lossless normalization, or a verified Schema correctness/provenance defect.
+Change the pinned local Schema snapshot only when the mapping audit proves a missing normative requirement, an unrepresentable semantic distinction, ambiguity/contradiction that cannot be resolved by lossless normalization, or a verified Schema correctness/provenance defect.
 
-Before proposing a change, document the protocol clause, exact affected descriptor/rule, current representation, whether normalization preserves the contract, narrowest sound correction, compatibility impact, and required evidence updates. Preserve compatibility only if the corrected semantics permit it. Keep Schema changes in ca-schemas with a separate review. Do not modify that repository as part of Jiesheng design work without explicit authorization.
+Before proposing a change, document the protocol clause, exact affected descriptor/rule, current representation, whether normalization preserves the contract, narrowest sound correction, compatibility impact, and required evidence updates. Preserve compatibility only if the corrected semantics permit it. Keep source corrections and local snapshot refreshes as separate, explicitly authorized reviews. Do not silently edit the pinned example.
 
 ### 13.4 Schema is a conformance fixture, not the generic language
 
