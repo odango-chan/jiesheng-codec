@@ -24,9 +24,14 @@ For every artifact, define its canonical path, owner, classification, Git policy
 | docs/verification/formal/ | Formal models, properties, proof obligations, proof strategy | Formal-design source | Track plans and reports; distinguish executed proof artifacts | No |
 | docs/validation/ | Protocol-instance/runtime validation plans, matrices, reports | Validation source/evidence | Track plans and reviewable reports; identify raw-data location | Test/validation only |
 | docs/experiments/poc/ | Human-facing POC reports and reproduction guidance | POC documentation | Track reports/methods with exact baseline | No |
-| docs/ other documentation | Project records and guides without a narrower owner | Documentation source | Track and index under nearest owner | No |
-| references/ | Imported historical evidence, audits, traceability records, external snapshots | Historical/reference evidence | Track only with provenance and retention purpose | No |
-| examples/NAS/, examples/NEWNAS/ | Pinned protocol Schema snapshots and source dependencies | Vendored source/runtime inputs | Track exact source, notices, provenance, refresh record | Only as explicit pinned Schema inputs |
+| docs/verification/README.md, docs/validation/README.md, and scoped README.md files | Navigation/status indexes for their owning areas | Documentation index | Track; links to canonical owners and must not duplicate contracts | No |
+| docs/protocol-roadmap.md and .zh-CN.md | Cross-protocol sequencing and scope roadmap | Project roadmap | Track paired documents; link to semantic and validation owners | No |
+| docs/ other documentation | Human-facing project records and guides without a narrower owner | Documentation source | Track and index under nearest owner | No |
+| Root AGENTS.md and docs/**/AGENTS.md | Operational instructions and routing rules; English-only | Agent instruction | Track; update only with cross-scope review | No |
+| docs/design/repository/README.md and .zh-CN.md | Repository-architecture document register | Documentation index | Track paired indexes; navigation only | No |
+| references/ and references/README.md | Imported historical evidence, audits, traceability records, external snapshots, and archive index | Historical/reference evidence | Track with provenance and retention purpose; index is navigation only | No |
+| examples/README.md | Canonical provenance, version, isolation, and refresh register for vendored Schema snapshots | Source-provenance index | Track; update atomically with any snapshot refresh | No runtime import |
+| examples/NAS/, examples/NEWNAS/ and their README.md files | Pinned protocol Schema snapshots and local navigation to the canonical provenance register | Vendored Schema source inputs | Track exact source, notices, provenance, refresh record; child READMEs must not duplicate provenance | May feed an explicit Descriptor-generation/Load-input pipeline; not a source-code dependency |
 | examples/ other subdirectories | Small self-contained examples and pinned input fixtures | Example source/input | Track reproducible examples with protocol/version | Tests/demos unless promoted |
 | experiments/poc/ | Isolated Go/Rust feasibility source and POC-only fixtures | Experimental source/input | Track source and small fixtures; ignore generated outputs by default | Prohibited |
 | python/ (future) | Public jiesheng_codec Python package | Production source | Create only after architecture and implementation gates | Yes; public package |
@@ -48,7 +53,8 @@ For every artifact, define its canonical path, owner, classification, Git policy
 | results/, benchmark output, temporary profiles | Run-specific measurement output | Transient evidence | Do not commit by default; publish CI artifacts with run/commit/environment metadata | No |
 | Generated DescriptorSets and generated code | Output of pinned source and pinned generator | Generated artifact | Ignore by default; commit only with documented need and approval | Only approved production generated code may compile |
 | Wheel and sdist files | Python distribution outputs | Release/build artifact | Do not commit to source tree; publish versioned artifacts | Installed by consumers |
-| Root README.md, AGENTS.md, .gitignore | Navigation, operational routing, ignore policy | Governance source | Track and align with canonical owner docs | No |
+| Root README.md | Repository entry point and navigation | Documentation index | Track; link to canonical indexes and owner documents | No |
+| .gitignore | Ignore rules for generated/build/transient artifacts | Repository configuration | Track; keep aligned with the artifact policy and actual generated paths | No |
 
 ## 3. Source, generated, reference, and evidence rules
 
@@ -96,12 +102,16 @@ Track authored source, tests, small stable fixtures, documentation, provenance r
 
 Ignore by default compiler output, target/, virtual environments, caches, temporary profiles, generated DescriptorSets, wheel/sdist build output, benchmark scratch files, and run-specific results/ directories.
 
+**Current-baseline qualification:** the reviewed .gitignore currently contains only /target/, /experiments/poc/rust/target/, /experiments/poc/fixtures/*.descriptor.pb, and /results/. The broader ignore categories above are policy requirements for the corresponding build/package workflows; they are not a claim that ignore patterns or those directories already exist. Add patterns with the first authorized toolchain/package change, and verify that no required source artifact is accidentally ignored.
+
 A generated-artifact exception requires: a concrete consumer and reason regeneration is insufficient; generator/tool versions and source inputs; an owner and update policy; CI drift validation where feasible; and review approval.
 
 ## 5. Dependency boundary
 
-Allowed ownership direction:
-- Pinned Schema inputs → Load/Descriptor processing → Production Codec.
+Allowed data/build flow (not a source-code import relationship):
+- Pinned .proto Schema sources → pinned Descriptor-generation toolchain → DescriptorSet input → Load/Descriptor processing → ProfilePlan/Production Codec.
+
+Allowed source-code dependency direction:
 - Python public package → Private binding → Rust Core.
 - Tests → Public package/Rust crate APIs.
 - Benchmarks → Production APIs.
@@ -127,7 +137,7 @@ These are proposals, not instructions to create empty trees:
 
 ## 7. Current repository inventory
 
-At reviewed baseline dev HEAD 15b28be068dee3da6913c2a201cb842faa65d7ea, the top-level structure is organized around .github/, docs/, examples/, experiments/, and references/, with root governance files AGENTS.md, README.md, and .gitignore. Production python/, rust/, tests/, benches/, tools/, and scripts/ trees are absent and must remain absent until their gates open.
+At reviewed baseline dev HEAD 15b28be068dee3da6913c2a201cb842faa65d7ea, the top-level structure is organized around .github/, docs/, examples/, experiments/, and references/, with root governance files AGENTS.md, README.md, and .gitignore. The docs tree also contains specialist Agent instruction files; these are operational English-only files, not human-facing bilingual design documents. Area README files are navigation indexes, while examples/README.md is the canonical vendored-Schema provenance register. Production python/, rust/, tests/, benches/, tools/, and scripts/ trees are absent and must remain absent until their gates open.
 
 The existing experiments/poc/fixtures/demo.proto is tracked source. Its generated demo.descriptor.pb is ignored. POC run output under results/ is ignored and may be uploaded as a CI artifact.
 
