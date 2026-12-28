@@ -220,6 +220,12 @@ Protobuf carries message structure and option metadata. Runtime maps Protobuf va
 An existing `DELEGATED_STRUCTURE` rule must not be interpreted directly as `ConsumeRest`. It means that the field's internal structure is handled by a delegated structure rule; that delegated structure still requires a bounded input contract.
 
 
+### 6.3 Relationship to ASN.1
+
+ASN.1 concepts such as abstract types, CHOICE, constraints, sequences, and repeated structures can inform a common vocabulary for data semantics and constraints. This does not make NAS an ASN.1 BER protocol, nor does it make BER TLV the universal wire framing.
+
+NAS is the current priority. Future PER or other wire encodings should add their own wire-plan / codec backend and reuse abstract structure, constraints, and boundary validation contracts. NAS wire details must not be embedded into the generic type system.
+
 ### 6.4 The descriptor is input; the Compiled Wire Plan is the Runtime execution object
 
 The current NAS Protobuf contract already uses custom options to carry wire metadata. This does not encode the NAS wire format into Protobuf itself. It explicitly associates the NAS structure with its wire rules.
@@ -325,12 +331,6 @@ The historical Codec probe exercised Descriptor loading and a limited vector set
 The current rule registry also contains SEMANTIC_ONLY conditions. Their complete expressions are retained in the Descriptor, but the base structural Codec does not evaluate conditions that require procedure or external context. Structural parsing, procedure applicability validation, and higher-level business decisions must remain separate layers.
 
 **This revision does not propose any new Protobuf option fields.** First validate coverage using the existing nascodec.v1 contract. Only if a per-entry Descriptor review proves that a boundary contract cannot be represented should a minimal, backward-compatible option extension be proposed. Do not extend the Descriptor merely to make the abstract model look complete.
-
-### 6.3 Relationship to ASN.1
-
-ASN.1 concepts such as abstract types, CHOICE, constraints, sequences, and repeated structures can inform a common vocabulary for data semantics and constraints. This does not make NAS an ASN.1 BER protocol, nor does it make BER TLV the universal wire framing.
-
-NAS is the current priority. Future PER or other wire encodings should add their own wire-plan / codec backend and reuse abstract structure, constraints, and boundary validation contracts. NAS wire details must not be embedded into the generic type system.
 
 ## 7. Representative NAS examples
 
