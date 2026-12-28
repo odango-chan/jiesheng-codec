@@ -23,7 +23,7 @@ If the descriptor API cannot expose a required custom option without loss, Load 
 
 ## 2. Schema concepts lowered to CoreSyntax
 
-The source description is lowered into CoreSyntax IR using a small typed set of generic constructs. The families below identify wire-semantic concepts that the Schema must express; they are not a second constructor inventory. The candidate CoreSyntax constructors and their normative semantics are owned by [semantic-contracts.md](semantic-contracts.md).
+The source description is lowered into CoreSyntax IR using a small typed set of generic constructs. The families below identify wire-semantic concepts that the Schema must express; they are not a second constructor inventory. The candidate CoreSyntax constructors and their normative semantics are owned by [semantic-contracts.md](semantic-contracts.md). The proposed ASN.1-aligned TypeExpr/Component/Constraint/Presence/WirePlan vocabulary is described in §2.7 of that owner document. It is a target classification only; the current constructor grammar remains the execution baseline until the complete migration is reviewed.
 
 | Family | Required concepts |
 |---|---|
