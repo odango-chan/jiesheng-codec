@@ -130,7 +130,7 @@ A new NAS/PFCP message that uses already-supported constructs requires Schema co
 
 ## 14. Existing NAS Schema baseline and change minimization
 
-### 13.1 Baseline
+### 14.1 Baseline
 
 The first real source instance is copied into `examples/NAS/`. Its exact source commit and schema identity are recorded in [examples/README.md](../../../examples/README.md).
 
@@ -149,7 +149,7 @@ The first real source instance is copied into `examples/NAS/`. Its exact source 
 
 This is a structurally comprehensive Schema, not a completed Codec runtime. The package records three INCOMPLETE rules and 258 external-context presence conditions marked SEMANTIC_ONLY. Full NAS binary Decode/Encode is not implemented there. Its rights status remains review-required. See the local [NAS Schema snapshot](../../../examples/NAS/README.md), [copied source files](../../../examples/NAS/schema/), and [provenance register](../../../examples/README.md).
 
-### 13.2 Mapping before modification
+### 14.2 Mapping before modification
 
 The generic design must be tested against the existing Schema before changing that Schema. Create a source-to-CoreSyntax mapping for every wire-affecting custom option, message/field metadata item, and rule payload in the 833-rule registry. Include conditions, external-context dependencies, layout steps, length/count derivation, Placement, delegation, consistency, fixed/spare/shared bit regions, discriminators, and direction-specific rules.
 
@@ -157,7 +157,7 @@ Classify each item as: (1) directly represented; (2) represented after determini
 
 Do not infer support from the existence of an option field or successful Load. A rule kind is supported only when its Load, Decode, Encode, rejection, resource, and composition semantics are defined.
 
-### 13.3 Minimal-change policy
+### 14.3 Minimal-change policy
 
 Schema First starts with wire semantics and checks the source against them. Propose source corrections for errors, ambiguity, competing definitions and missing executable boundaries. Record the defect and migration impact even when Load can work around it. Do not redesign it to fit the first CoreSyntax proposal or a preferred Rust representation. Do not create a parallel NAS schema, duplicate rule catalogue, or message-specific Codec description.
 
@@ -165,7 +165,7 @@ Change the pinned local Schema snapshot only when the mapping audit proves a mis
 
 Before proposing a change, document the protocol clause, exact affected descriptor/rule, current representation, whether normalization preserves the contract, narrowest sound correction, compatibility impact, and required evidence updates. Preserve compatibility only if the corrected semantics permit it. Keep source corrections and local snapshot refreshes as separate, explicitly authorized reviews. Do not silently edit the pinned example.
 
-### 13.4 Schema is a conformance fixture, not the generic language
+### 14.4 Schema is a conformance fixture, not the generic language
 
 NAS is the first real-world conformance fixture. It helps discover missing generic semantics. It does not define the names or internal structure of the generic engine. The generic model must preserve valid NAS semantics without NAS-specific branches. PFCP must be inventoried independently to test whether the same constructs remain protocol-neutral.
 
