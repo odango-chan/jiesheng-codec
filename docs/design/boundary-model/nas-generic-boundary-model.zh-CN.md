@@ -205,7 +205,6 @@ Protobuf 用来承载消息结构和选项元数据。Runtime 通过显式 NAS m
 |---|---|---|
 | Type 1 TV | FixedBits(4) + packed NAS TV framing | 半 octet IEI 与半 octet value 的 bit offset/order |
 | Type 3 TV 固定 value | NAS TV framing + Fixed(n octets) | 完整 octet IEI 与后续固定宽度 value |
-| Type 4 TV | NAS TV framing + Fixed(n octets) | 完整 octet IEI 与后续固定宽度 value |
 | Type 4 TLV | LengthOf(IE length) | IEI、length indicator、value bounds |
 | Type 6 TLV-E | LengthOf(16-bit IE length) | 两字节长度及其包含规则 |
 | Mandatory LV | LengthOf(prefix) | value length 与范围约束 |
