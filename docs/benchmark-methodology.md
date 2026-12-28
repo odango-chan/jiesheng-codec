@@ -30,10 +30,10 @@ Compare the existing Go NAS Codec with the minimum Rust implementation needed fo
 The existing POC includes:
 - DescriptorSet cold-load comparison.
 - Warm prepared metadata read.
-- A three-octet AuthenticationRequest fixed-header microbenchmark.
+- A three-octet AuthenticationReject prepared fixed-header plan benchmark, plus a production Go Decode/Encode baseline for the same complete message.
 - Generic bit primitive and Dynamic Protobuf microbenchmarks.
 
-These are plumbing and component-level measurements. They are not equivalent to full nas-codec Decode/Encode. In particular, the current Go/Rust fixed-header benchmark is a narrow custom implementation and must not be used to claim that Rust is faster than the production Go Codec.
+The production Go measurements exercise the public nas-codec API. The Rust measurement currently exercises a prepared message plan selected by the caller; it does not yet include EPD/message-type dispatch or general mandatory/optional payload parsing. The Go/Rust plan comparison is a component microbenchmark, not an end-to-end production Codec comparison. Do not claim an end-to-end Rust speedup from it.
 
 ## Next comparison
 
