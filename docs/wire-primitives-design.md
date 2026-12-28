@@ -440,7 +440,7 @@ This check is independent of output bounds. Both must pass before any mutation.
 
 ### 15.2 Required corrections to the existing Rust POC before it can serve as a reference test harness
 
-These are POC-level corrections, not production Codec implementation. They have now been applied in src/lib.rs at commit 9d1aceb. The implementation adds BitRegion-bounded read/write helpers and tests for:
+These POC-level corrections, not production Codec implementation, have been applied in src/lib.rs at commit 9d1aceb. The implementation adds BitRegion-bounded read/write helpers and tests for:
 1. width zero rejection on read and write;
 2. value-too-wide rejection on write;
 3. checked byte-length-to-bit-length multiplication;
@@ -448,10 +448,8 @@ These are POC-level corrections, not production Codec implementation. They have 
 5. failed write leaves the original output unchanged;
 6. disjoint bit writes commute and preserve neighboring bits.
 
-The POC's current round-trip tests mask values to fit the selected width, so they do not detect the value-truncation case. Add a direct negative test rather than relying on randomized masked workloads.
+The existing masked round-trip workload remains useful for throughput, but the new direct negative test is what detects silent value truncation. The expanded tests are committed; exact-head Actions execution is still pending.
 
 ## 16. Review outcome for this slice
 
-The logical model is coherent enough to proceed to a small Rust implementation after the above decisions are accepted. It is not yet evidence that the existing POC is correct. The highest-value next action is to fix and test the primitive contract itself, then add a tiny Sequence executor using only those checked operations.
-
-The next slice is variable-length bounded regions. Before treating this POC change as verified, obtain an Actions run for exact head 9d1aceb and confirm the new tests execute; the previous successful Actions run predates this source change and is not evidence for it.
+The logical model for this slice is coherent enough to guide implementation. The POC source correction is committed, but not yet validated by CI. First obtain an Actions run for the current PR head and confirm the expanded tests execute. Then add a tiny Sequence executor using only the checked Region-bounded primitives. Only after that should the next design slice cover variable-length bounded regions. The previous successful Actions run predates the source correction and is not evidence for it.
