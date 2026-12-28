@@ -142,3 +142,11 @@ The initial cross-artifact ledger is maintained in [formal-verification/TRACEABI
 The typed-domain and independent-semantics design is specified in [formal-verification/CORE-MODEL-DESIGN.md](../formal-verification/CORE-MODEL-DESIGN.md). It defines the proposed source/plan/model dependency chain, typed wire/value/presence domains, Load preservation, independent Encode/Decode relations, rejection, resource and termination semantics, and the Rust refinement boundary.
 
 This is a review proposal, not frozen Lean semantics. The reconciled legacy proof crosswalk is maintained in [formal-verification/TRACEABILITY.md](../formal-verification/TRACEABILITY.md); the F01–F08 assets are reusable only within their explicitly proved abstract domains.
+
+
+## 14. Exact Lean inventory and second-pass review
+
+- [LEAN-THEOREM-INVENTORY.md](../formal-verification/LEAN-THEOREM-INVENTORY.md) records all 375 theorem declarations in 88 modules at the exact NAS consolidated commit, compares them with the 357-entry explicit axiom-audit list, and identifies the 18 omissions.
+- [REVIEW-2026-12-28.md](../formal-verification/REVIEW-2026-12-28.md) records the second-pass findings on byte-domain soundness, generic/protocol dependency direction, descriptor-to-Load evidence, CoreSyntax closure, generic no-per-message theorem scope, Rust refinement method and audit coverage.
+
+The review is author-side, not an independent third-party review. The CoreSyntax design remains CHANGES REQUIRED.
