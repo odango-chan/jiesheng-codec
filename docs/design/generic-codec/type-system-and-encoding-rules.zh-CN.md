@@ -386,6 +386,48 @@ BER 允许发送端选择多种合法形式，包括 Constructed 值的确定/�
 
 本设计中，BER 是第一套且当前唯一设计的 Profile。DER/CER 不在范围内。BER Encode 可以选择一种有文档说明的合法表示。BER Decode 必须在支持的类型子集和资源限制内接受所有合法替代形式。未来 DER/CER 必须有独立合同和一致性测试。
 
+### 5.1.4 第一批 BER 工作向量与拒绝用例
+
+这些向量将条款映射转化为可执行案例，并展示 BER 接受域与 Encoder 单一首选表示之间的区别。它们是设计测试夹具，尚未成为已提交的测试套件。
+
+| 案例 | 字节（Hex） | 预期抽象结果/判定 | 依据 |
+|---|---|---|---|
+| BOOLEAN FALSE | 01 01 00 | Decode 为 FALSE | X.690 8.2 |
+| BOOLEAN TRUE，Encoder 首选示例 | 01 01 FF | Decode 为 TRUE | X.690 8.2 |
+| BOOLEAN TRUE，另一种合法 Contents | 01 01 01 | Decode 为 TRUE；BER Decoder 不能要求必须为 FF | X.690 7.3、8.2.2 |
+| INTEGER 0 | 02 01 00 | Decode 为整数 0 | X.690 8.3 |
+| INTEGER 127 | 02 01 7F | Decode 为 127 | X.690 8.3 |
+| INTEGER 128 | 02 02 00 80 | Decode 为 128；必须有前导 00 以保持正数 | X.690 8.3 |
+| INTEGER -128 | 02 01 80 | Decode 为 -128 | X.690 8.3 |
+| NULL | 05 00 | Decode 为 NULL | X.690 8.8 |
+| SEQUENCE { INTEGER 1, INTEGER 2 } | 30 06 02 01 01 02 01 02 | Decode 为有序组件 1、2 | X.690 8.9 |
+| 同一 SEQUENCE，不定长 | 30 80 02 01 01 02 01 02 00 00 | Decode 为相同值；EOC 关闭当前 Constructed 值 | X.690 8.1.3.6、8.1.5、8.9 |
+| Constructed OCTET STRING，分段为 AB 和空段 | 24 06 04 02 41 42 04 00 | Decode 为一个 OCTET STRING 值 AB；分段边界不属于抽象数据 | X.690 8.7 |
+| 五个数据 bit 为 10100 的 BIT STRING | 03 02 03 A0 | Decode 为五 bit 值；未使用 bit 数为 3 | X.690 8.6 |
+| 包含 BOOLEAN TRUE 和 INTEGER 2 的 SET，发送端选择顺序 | 31 06 02 01 02 01 01 01 | Decode 为 SET 值，不依赖组件传输顺序 | X.690 8.11 |
+| CHOICE 选择 INTEGER 5 | 02 01 05 | Decode 为选中的 INTEGER 分支；没有 CHOICE 包装层 | X.690 8.13 |
+| INTEGER 5 外层带 EXPLICIT context tag [0] | A0 03 02 01 05 | Decode context-specific Constructed 包装层，再 Decode 内层 INTEGER | X.690 8.14；X.680 Tagging 合同 |
+| 用 IMPLICIT context tag [0] 替换 INTEGER Tag | 80 01 05 | 根据源类型，将 context-specific primitive Tag 解码为 INTEGER | X.690 8.14；X.680 Tagging 合同 |
+
+以下是 BER Decoder 必须拒绝的夹具，具体仍需结合输入上下文判断：
+
+| 畸形输入 | 预期判定 | 原因 |
+|---|---|---|
+| 01 00 | 拒绝 | BOOLEAN Contents 必须恰好一个 Octet |
+| 01 02 00 00 | 拒绝 | BOOLEAN Contents 长度不是 1 |
+| 02 02 00 7F | 拒绝 | INTEGER 存在冗余正数符号 Octet |
+| 02 02 FF 80 | 拒绝 | INTEGER 存在冗余负数符号 Octet |
+| 04 80 41 00 00 | 拒绝 | Primitive OCTET STRING 不能使用不定长 |
+| 04 82 01 | 拒绝 | 长格式 Length 被截断 |
+| 顶层数据值为 00 00 | 拒绝 | EOC 不是普通值编码 |
+| 确定长度父值中的子值越过父值声明末尾 | 拒绝 | 子值范围超出父边界 |
+| 不定长父值直到输入结束仍无匹配 EOC | 拒绝 | Constructed 值未终止 |
+
+SET 向量刻意展示 BER 不强制 DER 的 Tag 排序。BOOLEAN TRUE 替代向量展示接收端必须接受允许的非零 TRUE Octet，而不能只接受 Encoder 首选的 FF。不定长 SEQUENCE 展示 EOC 必须限定在当前活动的不定长 Constructed 值中。
+
+每个向量最终都必须记录：源 ASN.1 定义、预期类型化值、准确消费字节数、最终 Cursor、拒绝时的错误类别，以及使用的 Profile/资源预算。Decode 成功后再 Encode 字节相等，不能作为唯一判据；还必须独立检查解码出的字段身份和抽象值。
+
+
 ### 5.2 PER 是未来独立 Profile
 
 PER 由 ITU-T X.691 / ISO/IEC 8825-2 规定。它不是 BER 变体，也不使用 BER Identifier/Length/Contents 封装。
