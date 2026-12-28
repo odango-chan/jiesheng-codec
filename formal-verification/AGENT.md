@@ -289,12 +289,12 @@ Update every document affected by a decision; do not dump all design details int
 - `formal-verification/AUDIT-2026-12-28.md` is the original dated audit. Follow-up resolutions belong in a dated addendum, preserving the original findings and evidence snapshot.
 
 
-## 14. Current review and theorem inventory gate
+## 14. Current engineering design review gate
 
-Before adding Lean semantics or Rust implementation:
-1. Read `formal-verification/REVIEW-2026-12-28.md` and incorporate its mandatory amendments.
-2. Use `formal-verification/LEAN-THEOREM-INVENTORY.md` as the exact source-commit theorem-name baseline. The current scan found 375 declarations in 88 modules and 18 declarations absent from the explicit CI axiom allowlist.
-3. Continue with signature-level extraction for every theorem: full type, assumptions, conclusion, imported model, axiom dependencies, exact commit, and F01–F08/T0–T8 mapping.
-4. Keep the generic theorem quantified over all supported well-formed descriptors/plans. Do not create one hand-written Lean theorem per new NAS message when it uses already-proved constructors.
-5. Keep protocol-specific fixtures and adapters downstream of the protocol-neutral core.
-6. Do not mark the design frozen until an independent reviewer accepts it and the Rust refinement method/trusted base is explicit.
+The immediate project gate is logical consistency and implementation readiness, not Lean completion.
+1. Read `docs/GENERIC-DESIGN-REVIEW-2026-12-28.md` and resolve its blocking/high findings before declaring the generic design stable.
+2. For each supported constructor, require explicit inputs, outputs, state/cursor/region effects, success/failure/boundary behavior, parent/sibling composition, Rust mapping, and executable tests.
+3. Verify the actual DescriptorSet/custom-option source mapping; unsupported or unknown wire-affecting options fail closed.
+4. Keep the generic engine protocol-neutral. NAS and PFCP fixtures/adapters remain downstream; a new message using supported constructs requires conformance evidence, not a bespoke engine proof.
+5. Start Rust implementation incrementally when the specific vertical slice is closed. Do not wait for unrelated constructors or Lean formalization.
+6. Keep the Lean theorem inventory and T0–T8 ledger as optional future assurance evidence. Do not claim proof completion from inventory/build status, and do not use Lean readiness as a blocker for the engineering gate.
