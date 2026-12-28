@@ -1,9 +1,15 @@
-name: Jiesheng Rust vs Go POC
+name: Jiesheng Rust vs Go Feasibility POC
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
+    paths:
+      - 'experiments/poc/**'
+      - '.github/workflows/poc.yml'
   pull_request:
+    paths:
+      - 'experiments/poc/**'
+      - '.github/workflows/poc.yml'
   workflow_dispatch:
 
 permissions:
@@ -29,15 +35,15 @@ jobs:
       - name: Generate shared descriptor set
         run: |
           mkdir -p results
-          protoc -I fixtures -I /usr/include --include_imports \
-            --descriptor_set_out=fixtures/demo.descriptor.pb fixtures/demo.proto
+          protoc -I experiments/poc/fixtures -I /usr/include --include_imports \
+            --descriptor_set_out=experiments/poc/experiments/poc/fixtures/demo.descriptor.pb experiments/poc/fixtures/demo.proto
           sha256sum fixtures/demo.descriptor.pb | tee results/descriptor.sha256
 
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
           go-version: '1.26.x'
-          cache-dependency-path: baseline/go/go.mod
+          cache-dependency-path: experiments/poc/go/go.mod
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -45,7 +51,7 @@ jobs:
         run: rustc --version && cargo --version
 
       - name: Test and benchmark Go baseline
-        working-directory: baseline/go
+        working-directory: experiments/poc/go
         run: |
           go mod tidy
           go version | tee ../../results/go-version.txt
@@ -54,9 +60,9 @@ jobs:
 
       - name: Test and benchmark Rust
         run: |
-          cargo test --release
-          cargo run --release --bin jiesheng-bench -- \
-            --descriptor fixtures/demo.descriptor.pb --iterations 200000 \
+          cargo test --release --manifest-path experiments/poc/rust/Cargo.toml
+          cargo run --release --manifest-path experiments/poc/rust/Cargo.toml --bin jiesheng-bench -- \
+            --descriptor experiments/poc/fixtures/demo.descriptor.pb --iterations 200000 \
             | tee results/rust-bench.txt
 
       - name: Record environment
