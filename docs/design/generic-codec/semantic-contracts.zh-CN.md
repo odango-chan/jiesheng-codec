@@ -5,7 +5,8 @@
 **状态：** 详细设计修订稿；提议中，尚未冻结  
 **日期：** 2026-12-28  
 **范围：** 与协议无关的 Codec 语义；先 NAS，后 PFCP  
-**关联文档：** `schema-contract.md`、`formal-verification.md`
+**设计输入：** [Schema 源描述合同](schema-contract.zh-CN.md)、[端到端推导流程](derivation-and-instantiation.zh-CN.md)。  
+**证明计划：** [形式化模型与证明义务](../../verification/formal/formal-verification.zh-CN.md)。
 
 本文用明确的定义域、构造器规则、不变量、状态转换和正确性论证替代概念性描述。当前用途是开展工程逻辑一致性评审，并为 Schema 细化和 Rust 实现提供可靠输入。本文不要求先使用 Lean，也不声称这些定义已经实现或经过机器证明。
 
