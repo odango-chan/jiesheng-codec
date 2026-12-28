@@ -1,6 +1,7 @@
 # 通用 Codec 工程设计评审——2026-12-28
 
 **状态：** CHANGES REQUIRED — 尚未冻结  
+**记录类型：** 历史评审快照。发现项保留评审当时的描述；当前规范语义由 [semantic-contracts.zh-CN.md](../semantic-contracts.zh-CN.md) 唯一负责，后续权威文档修订优先于历史描述。  
 **评审对象：** 架构、Schema 合同、CoreSyntax/语义合同、Rust Runtime 方案，以及首个 Wire/Primitive/Sequence 切片  
 **验收目标：** 判断完整的协议无关设计是否内部一致、能否以最小修改映射现有 NAS Schema，以及是否足够精确以指导后续 Rust 实现。本评审不授权实施。Lean 完成不是门禁。
 
@@ -9,10 +10,10 @@
 总体方向足以继续：
 - 协议无关引擎，先 NAS、后 PFCP；
 - Protobuf DescriptorSet 加类型化 Wire 选项作为源表示；
-- Load 编译不可变规范化 Plan；
+- Load 编译不可变规范化 ProfilePlan；
 - Encode 和 Decode 具有独立协议合同；
 - Go 是参考/差分证据，不是权威；
-- Rust 使用不可变 Plan 和每次调用独立状态；
+- Rust 使用不可变 ProfilePlan 和每次调用独立状态；
 - 使用已有构造器的新消息不应需要新增引擎逻辑或逐消息专门证明。
 
 但是，通用设计**尚未闭合**。当前文档识别了正确概念，但部分构造器交互和 source-to-plan 细节还不够精确，独立 Rust 工程师仍可能需要猜测。首个 Wire/Primitive 切片具体得多，但它与通用 Primitive/Sequence 定义尚未完全统一，扩展后的 POC 测试也尚未由精确 HEAD CI 验证。
@@ -125,7 +126,7 @@ RecvPresent(C,B,Env,scope) 是决策关系，但合同必须指出决定 Presenc
 
 **建议解决方案：**
 - 每个 Segment 有一个基于已可用类型化事实的激活谓词；
-- Load 在谓词可同时满足时证明两两不相交，或根据声明的条件逻辑证明互斥。无法判定时拒绝歧义 Plan，不得假设互斥；
+- Load 在谓词可同时满足时证明两两不相交，或根据声明的条件逻辑证明互斥。无法判定时拒绝歧义 ProfilePlan，不得假设互斥；
 - 分别定义 Encode 和 Decode Gap 策略；
 - Encode Root 覆盖必须将编码范围内每一位分类为字段所有、固定保留常量、从调用方提供的 base wire 显式保留，或 Opaque 保留；
 - 消息范围之外的允许 remainder 是 framing 规则，不是输出 Bit 的所有者；
@@ -163,13 +164,13 @@ q_in 被描述为输入 Octet“可用/已消耗”，二者不同。q_out 同�
 
 **严重性：** HIGH。
 
-规范 Plan 被称为有限树/图，但通用定理拟对 D 做结构归纳，Nested 又允许递归嵌套。仅有有限性不足以支持对任意有环图做结构归纳。
+规范 ProfilePlan 被称为有限树/图，但通用定理拟对 D 做结构归纳，Nested 又允许递归嵌套。仅有有限性不足以支持对任意有环图做结构归纳。
 
 **建议方案二选一：**
 - 规范 Plan 是有限 DAG，递归消息引用只在有界有限展开策略下展开；或
 - Plan 包含显式递归引用节点，并为每个环提供良基执行度量及证明/校验规则。
 
-不能让内存 Plan 表示任意环。
+不能让内存 ProfilePlan 表示任意环。
 
 ### GDR-010 — 若解析器不保留未知选项，SourceContract 就无法分类未知选项
 
@@ -240,7 +241,7 @@ Lean/T0–T8 是未来可选保证手段。现有 Lean 证据清单保留为背�
 | Presence/Condition | 未闭合 | 不可以 | GDR-004 及依赖可用性 |
 | Repeat/Count | 未闭合 | 不可以 | GDR-005 及畸形 remainder 语义 |
 | Placement | 未闭合 | 不可以 | GDR-006/007 和真实 NAS 示例 |
-| Nested/Scope | 部分 | 有界 Region/Scope 规则后 | 递归 Plan 和身份解析 |
+| Nested/Scope | 部分 | 有界 Region/Scope 规则后 | 递归 ProfilePlan 和身份解析 |
 | OpaqueBytes | 部分 | 未来可做小型有界字节切片 | 保留和字节对齐合同 |
 | Delegate | 未闭合 | 不可以 | 信任、错误和预算接口 |
 | Load/Descriptor 桥接 | 未闭合 | 仅可做 Parser Spike | GDR-010 和真实 DescriptorSet 映射 |
@@ -253,7 +254,7 @@ Lean/T0–T8 是未来可选保证手段。现有 Lean 证据清单保留为背�
 4. 在实现 Choice/Presence 前，明确 Selector 和 Condition 事实获取（GDR-003/004）。
 5. 明确 Repeat 精确终止和 remainder 行为（GDR-005）。
 6. 使用真实 NAS DescriptorSet 工件定义 Placement 和 Load 映射（GDR-006/010）；不得发明选项名，也不得从 Go 分支推断。
-7. 关闭资源记账单位和 Plan 递归表示（GDR-008/009）。
+7. 关闭资源记账单位和 ProfilePlan 递归表示（GDR-008/009）。
 8. 在声明 CoreSyntax 稳定前，统一所有文档并增加可执行示例。
 
 ## 7. 验收标准
@@ -266,13 +267,13 @@ Lean/T0–T8 是未来可选保证手段。现有 Lean 证据清单保留为背�
 - Placement 双向所有权和 Gap 策略确定；
 - 未知源选项不会在 Load 前丢失；
 - 资源限制/用量具有明确单位和记账模式；
-- Plan 不包含无界/未检查的环；
+- ProfilePlan 不包含无界/未检查的环；
 - 实际 Rust 类型/API/测试实现同一合同；
 - NAS 一致性证据独立于 Go 输出。
 
 固定宽度 POC 通过不能关闭通用设计。新 NAS 消息若只使用已闭合构造器，应需要 Schema 一致性和测试向量，不需要重新设计引擎或逐消息定理。
 
-**当前裁决：CHANGES REQUIRED。架构方向作为工作基线 ACCEPTED；CoreSyntax 和完整通用语义 NOT FROZEN。**
+**当前裁决：CHANGES REQUIRED。架构方向保留为工作基线（不代表 Owner 已接受完整设计）；CoreSyntax 和完整通用语义 NOT FROZEN。**
 
 ## 8. 语义合同修订后的后续处置
 
@@ -280,14 +281,14 @@ Lean/T0–T8 是未来可选保证手段。现有 Lean 证据清单保留为背�
 
 | 发现 | 后续修订 | 剩余证据 |
 |---|---|---|
-| GDR-001/012 | Primitive 不再拥有地址；父节点提供 Sequence Cursor 或 Placement Region | 混合 Sequence/Placement Plan 示例和 API 评审 |
+| GDR-001/012 | Primitive 不再拥有地址；父节点提供 Sequence Cursor 或 Placement Region | 混合 Sequence/Placement ProfilePlan 示例和 API 评审 |
 | GDR-002 | BoundedRegion 区分 prefixEnd、childStart/End、childConsumedEnd、containerEnd；按策略返回 containerEnd | 每种 TailPolicy Fixture 和 Encode 前缀派生示例 |
 | GDR-003 | SelectorSource 有 AtCursor、AvailableFact、Positioned 模式 | 具体 Selector/分支示例、Selector 所有权和 Cursor 测试 |
 | GDR-004 | 接收侧依赖必须说明事实来源和精确预读/延迟效果 | 真实 NAS 条件示例映射到源字段/Context |
 | GDR-005 | Repeat 声明最小元素消耗、终止符所有权和 TailPolicy | FixedCount、RegionExhaustion、短 remainder、终止符示例 |
 | GDR-007 | WriteMap 使用单一物理 PrimaryWriterId；逻辑别名观察/派生，不重复写位 | 共享 Discriminator/alias 示例和 Encode 所有权测试 |
 | GDR-008 | 分离 Limits、累计 Usage、峰值 HighWater、输入/输出范围 | 分阶段扣费表和具体预算示例 |
-| GDR-009 | V1 Plan 为有限 DAG；任意环拒绝 | Load 校验规则和递归 Descriptor Schema 决策 |
+| GDR-009 | V1 ProfilePlan 为有限 DAG；任意环拒绝 | Load 校验规则和递归 Descriptor Schema 决策 |
 | GDR-010 | SourceContract 要求保留未知选项原始字节和来源 | Parser/Library Spike 证明未知扩展保留 |
 | GDR-011 | 输出范围与 framing remainder 分开；除非 API 接受兼容 base image，否则排除 base-wire 保留 | 最终公共 Encode API 和 Root 覆盖测试 |
 
@@ -295,7 +296,7 @@ Lean/T0–T8 是未来可选保证手段。现有 Lean 证据清单保留为背�
 
 ## 9. 当前工程决策
 
-- **架构方向：** 接受为工作基线。
+- **架构方向：** 保留为工作基线；这不代表 Owner 已接受完整设计。
 - **Wire 坐标约定：** 已依据 NAS Go wire.go 注释和转换公式独立核对。
 - **Wire/Primitive/Sequence 切片：** 逻辑上接近可实现，但仍需统一具体父级寻址 API、补充 Sequence 工作示例，并对 POC 获取精确 HEAD CI。
 - **BoundedRegion：** 规格已修订，尚未对照真实 NAS 长度前缀布局走通。
@@ -343,14 +344,14 @@ Wire 文档新增第 18 节，包含：
 
 | 发现 | 本轮文档处置 | 剩余验证 |
 |---|---|---|
-| DRI-001：Grammar、IR、Plan 混称 | 区分 CoreSyntax Grammar、CoreSyntax IR、ProfilePlan；语义合同明确 D 为 ProfilePlan | 用真实 NAS/NEWNAS SourceContract 生成 IR/Plan 样例，核对结构与指称语义 |
+| DRI-001：Grammar、IR、Plan 混称 | 区分 CoreSyntax Grammar、CoreSyntax IR、ProfilePlan；语义合同明确 D 为 ProfilePlan | 用真实 NAS/NEWNAS SourceContract 生成 IR/ProfilePlan 样例，核对结构与指称语义 |
 | DRI-002：Load 输出阶段含混 | 明确 IR 是 Lowering 输出，ProfilePlan 是 Load 最终输出；Load 仍是唯一公共入口 | 真实 DescriptorSet 解析/Lowering/实例化证据，含失败路径 |
 | DRI-003：需求提取缺少可复核方法 | 增加固定标准、原子需求、发送/接收分离、冲突裁决和独立复核步骤 | 形成带规范条款引用的 NAS Requirement Ledger，并抽样复核 |
 | DRI-004：Schema Language 缺少自身合同 | Schema Contract 增加 Option、Registry、Profile、版本、未知扩展和静态校验边界 | 对 NAS 与 NEWNAS 两套真实合同逐项验证 |
 | DRI-005：源缺陷与处理状态错误地互斥 | 改为 Source Correctness 与 Handling 两个正交维度 | 更新 NAS 逐项映射台账，检查旧分类是否已迁移 |
-| DRI-006：Plan 粒度不明确 | V1 采用 ProfilePlan + MessageEntry + 共享子计划 + CallState | 真实多消息共享结构实例化及并发调用隔离样例 |
+| DRI-006：ProfilePlan 粒度不明确 | V1 采用 ProfilePlan + MessageEntry + 共享子计划 + CallState | 真实多消息共享结构实例化及并发调用隔离样例 |
 | DRI-007：缺少 NEWNAS 实例交叉验证 | 明确 NEWNAS 是独立 Schema 合同/Lowering 检查，PFCP 仍是跨协议验证 | 完成 NEWNAS 独立 Descriptor/Registry 加载和逐项映射 |
 
-另增加正向与反向完整性检查：不仅检查 Requirement→Schema→IR→Plan，还检查孤立源项、孤立 IR 节点、未覆盖需求和无依据派生项。
+另增加正向与反向完整性检查：不仅检查 Requirement→Schema→IR→ProfilePlan，还检查孤立源项、孤立 IR 节点、未覆盖需求和无依据派生项。
 
 **本轮裁决：** DRI-001 至 DRI-007 的文档层定义已补齐，状态为 SPECIFIED / 待技术验证；整体设计仍为 CHANGES REQUIRED，未接受、未冻结。C1–C11 充分性、NAS/NEWNAS 全量映射、PFCP 复用、未知 Option 保真和各构造组合仍未因此关闭。不得据此启动 Rust 实现。
