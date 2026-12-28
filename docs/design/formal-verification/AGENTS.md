@@ -51,8 +51,9 @@ Before editing, read:
 9. `rust-runtime.md`.
 10. `wire-primitives-design.md`.
 11. `reviews/generic-design-review-2026-12-28.md`.
-12. `../../protocol-roadmap.md`.
-13. The current proof evidence and traceability files under repository-root `formal-verification/`.
+12. `nas-schema-mapping.md` and `nas-schema-mapping.zh-CN.md`.
+13. `../../protocol-roadmap.md`.
+14. The current proof evidence and traceability files under repository-root `formal-verification/`.
 
 Also inspect the exact current branch, HEAD, PR, and relevant Issue/CI evidence. Do not rely on old conversation summaries as current repository state.
 
