@@ -52,7 +52,7 @@ fn main() {
         load_checksum ^= pool.files().count() as u64;
         load_samples.push(start.elapsed());
     }
-    report("descriptor_load", 7, load_samples, load_checksum);
+    report("descriptor_load", 1, load_samples, load_checksum);
 
     let pool: DescriptorPool = load_descriptor_set(&descriptor).expect("load descriptor set");
     let message_desc = pool.get_message_by_name("jiesheng.poc.Sample").expect("Sample descriptor");
