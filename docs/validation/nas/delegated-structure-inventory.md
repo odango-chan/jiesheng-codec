@@ -24,6 +24,10 @@
 | Field-level `delegation_rule_id` references | 123 |
 | Unique rule IDs referenced | 115 |
 | Vendored NAS Protobuf files scanned | 8 |
+| Field types | 106 bytes, 16 uint32, 1 uint64 |
+| Field value source | 89 delegated, 34 wire |
+| Field-local fixed-width metadata | 45 references have explicit bit_width |
+| Parent-scope boundary | 78 references have no field-local length/count/bit-width and rely on the enclosing layout/boundary contract |
 
 The current source therefore has **113 DELEGATED + 2 INCOMPLETE**, not 114 + 1. The two incomplete delegated rules are:
 
@@ -56,7 +60,7 @@ The 123 field-level references cover 115 unique delegated rule IDs. Four rules a
 | `R-DELEGATED-SNSSAI-SST` | 2 |
 | `R-DELEGATED-SNSSAI-SD` | 2 |
 
-The machine-readable CSV contains every rule's readiness, boundary declaration, delegated specification/clause, boundary reference, and all discovered field references with source file and line.
+The machine-readable CSV is one row per field-level reference (123 rows). It includes rule readiness/boundary declaration, message and field identity, Protobuf field type, value_source, field-local bit_width/length/count metadata, source file/line, delegated specification/clause, and boundary reference. The 78 parent-scope references are the priority for the next boundary review.
 
 ## 5. Delegated owner inventory
 
@@ -88,4 +92,4 @@ Do not turn a known boundary into a claim that the delegated value is semantical
 
 ## 7. Machine-readable inventory
 
-[delegated-structure-registry-v8.csv](delegated-structure-registry-v8.csv) contains all 115 delegated-structure rules and the 123 field-level references found in the eight vendored NAS Protobuf files. It is a pinned audit extract, not a second source of truth.
+[delegated-structure-registry-v8.csv](delegated-structure-registry-v8.csv) contains 123 field-level rows covering all 115 delegated-structure rule IDs found in the eight vendored NAS Protobuf files. It is a pinned audit extract, not a second source of truth.
