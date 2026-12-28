@@ -1,6 +1,6 @@
 # 现有 NAS Schema 映射方案
 
-[通用语法、转换与证明方案](grammar-coverage.zh-CN.md)
+[通用语法、转换与证明方案](../../design/generic-codec/grammar-coverage.zh-CN.md)
 
 **状态：** 已核对合同、规则引用和布局清单，逐条协议语义仍待复核  
 **本地基线：** `examples/NAS/`，复制自来源提交 73b5a7cba27c92217933cec87d414cf408812888  
