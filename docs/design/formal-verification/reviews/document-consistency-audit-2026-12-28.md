@@ -114,3 +114,15 @@ A focused side-by-side terminology and equation audit remains necessary after th
 - These are document-level reconciliations. Actual NAS/NEWNAS ledgers, descriptor parser fidelity, and PFCP evidence remain outstanding.
 
 Chinese/English parity has been updated for the changed owner documents. A final link/heading/term audit is still required; no CI, protoc build, runtime test, or proof is claimed by this documentation pass.
+
+
+## 10. Fourth-pass owner reconciliation — 2026-12-28
+
+- README table row boundaries and ownership bullets were repaired after a literal escaped newline was found in the index files.
+- Schema Contract English/Chinese section numbering and the Chinese detailed Load/normalization section are now aligned.
+- The old single-choice source disposition was removed from the derivation table; source correctness is separate from handling.
+- Semantic Contracts no longer authorize a bounded Rust implementation slice. The whole-project gate is explicit and consistent with both Agent instruction levels.
+- Architecture now places the Load internal stages under the public lifecycle section. Load returns ProfilePlan; CoreSyntax IR remains an internal intermediate artifact.
+- Relative Markdown targets in the 12 changed owner/index/review files resolve against the current branch tree. This check validates file/directory targets, not every heading anchor.
+
+The audit is still partial: full NAS/NEWNAS requirement ledgers, parser unknown-option retention, PFCP reuse/gap analysis, protoc compilation, and independent technical review remain open.
