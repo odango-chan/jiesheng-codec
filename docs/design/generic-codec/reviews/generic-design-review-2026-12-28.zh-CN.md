@@ -16,7 +16,7 @@
 - Rust 使用不可变 ProfilePlan 和每次调用独立状态；
 - 使用已有构造器的新消息不应需要新增引擎逻辑或逐消息专门证明。
 
-但是，通用设计**尚未闭合**。当前文档识别了正确概念，但部分构造器交互和 source-to-plan 细节还不够精确，独立 Rust 工程师仍可能需要猜测。首个 Wire/Primitive 切片具体得多，但它与通用 Primitive/Sequence 定义尚未完全统一，扩展后的 POC 测试也尚未由精确 HEAD CI 验证。
+但是，通用设计**尚未闭合**。当前文档识别了正确概念，但部分构造器交互和 source-to-ProfilePlan 细节还不够精确，独立 Rust 工程师仍可能需要猜测。首个 Wire/Primitive 切片具体得多，但它与通用 Primitive/Sequence 定义尚未完全统一，扩展后的 POC 测试也尚未由精确 HEAD CI 验证。
 
 这是工程设计评审，不是 Lean 就绪度评审。不要求定理证明器编码、通用 Rust 验证器或当前就确定 TCB。但完整通用设计必须先作为整体接受，之后才能开始任何 Rust 实现。
 
@@ -160,15 +160,15 @@ q_in 被描述为输入 Octet“可用/已消耗”，二者不同。q_out 同�
 
 现在不冻结数值成本系数。先冻结单位、记账语义和扣费位置。
 
-### GDR-009 — Plan 称为有限树/图，但归纳和环规则假设它是树
+### GDR-009 — ProfilePlan 被称为有限树/图，但归纳和环规则假设它是树
 
 **严重性：** HIGH。
 
 规范 ProfilePlan 被称为有限树/图，但通用定理拟对 D 做结构归纳，Nested 又允许递归嵌套。仅有有限性不足以支持对任意有环图做结构归纳。
 
 **建议方案二选一：**
-- 规范 Plan 是有限 DAG，递归消息引用只在有界有限展开策略下展开；或
-- Plan 包含显式递归引用节点，并为每个环提供良基执行度量及证明/校验规则。
+- 规范 ProfilePlan 是有限 DAG，递归消息引用只在有界有限展开策略下展开；或
+- ProfilePlan 包含显式递归引用节点，并为每个环提供良基执行度量及证明/校验规则。
 
 不能让内存 ProfilePlan 表示任意环。
 
@@ -344,7 +344,7 @@ Wire 文档新增第 18 节，包含：
 
 | 发现 | 本轮文档处置 | 剩余验证 |
 |---|---|---|
-| DRI-001：Grammar、IR、Plan 混称 | 区分 CoreSyntax Grammar、CoreSyntax IR、ProfilePlan；语义合同明确 D 为 ProfilePlan | 用真实 NAS/NEWNAS SourceContract 生成 IR/ProfilePlan 样例，核对结构与指称语义 |
+| DRI-001：Grammar、IR、ProfilePlan 混称 | 区分 CoreSyntax Grammar、CoreSyntax IR、ProfilePlan；语义合同明确 D 为 ProfilePlan | 用真实 NAS/NEWNAS SourceContract 生成 IR/ProfilePlan 样例，核对结构与指称语义 |
 | DRI-002：Load 输出阶段含混 | 明确 IR 是 Lowering 输出，ProfilePlan 是 Load 最终输出；Load 仍是唯一公共入口 | 真实 DescriptorSet 解析/Lowering/实例化证据，含失败路径 |
 | DRI-003：需求提取缺少可复核方法 | 增加固定标准、原子需求、发送/接收分离、冲突裁决和独立复核步骤 | 形成带规范条款引用的 NAS Requirement Ledger，并抽样复核 |
 | DRI-004：Schema Language 缺少自身合同 | Schema Contract 增加 Option、Registry、Profile、版本、未知扩展和静态校验边界 | 对 NAS 与 NEWNAS 两套真实合同逐项验证 |
