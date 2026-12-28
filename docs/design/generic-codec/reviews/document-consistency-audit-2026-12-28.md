@@ -142,20 +142,25 @@ The current Phase 1 pass reconciled the document ownership and terminology issue
 6. Corrected the formal-plan workspace description. Current proof planning is under `docs/verification/formal/`; historical audits and theorem inventories remain under `references/formal-verification/`. The formal plan no longer repeats the engineering-design task sequence or design acceptance checklist.
 7. Reconciled the architecture status in both design indexes: it is a design baseline pending overall review, not an accepted/specification-complete state.
 8. Updated the English and Chinese counterparts together for all technical changes.
+9. Reconciled the overall review report with the current semantic owner. The report is explicitly a historical review snapshot; its finding descriptions are preserved for traceability, while current semantics and statuses defer to the normative owner. Replaced executable-object uses of generic `Plan` with `ProfilePlan` and clarified that the architecture is retained as a working baseline, not Owner acceptance.
+10. Clarified the NAS mapping tables: Length, Count, Condition, and Scope are semantic subfeatures, not extra top-level C1–C11 constructors. Aligned the C10 constructor label to `Delegate` in the Schema and NAS mapping tables.
 
 ### Validation performed
 
 - Re-read the root, documentation, generic-design, and formal-proof Agent instructions before editing.
 - Checked the English/Chinese heading counts for the affected pairs: design index 6/6; Architecture 19/19; Derivation 40/40; Schema Contract 20/20; Semantic Contracts 87/87; Rust Runtime 20/20; Formal index 4/4; Formal plan 17/17.
-- Checked relative Markdown file/directory targets in those affected paired documents. No missing local targets were found. The Schema Contract's link to `examples/NAS/schema/` resolves to a repository directory.
+- Checked relative Markdown file/directory targets across all 47 Markdown files under `docs/`. No broken local file or directory targets were found.
+- Checked all embedded Markdown anchors across the documentation set. The only nonempty local anchors are nine source-line anchors in `nas-framing.md`; each target file and referenced line was fetched successfully. No unresolved heading anchors were found.
+- Checked English/Chinese heading counts for the review report (27/27) and NAS mapping (12/12), in addition to the owner-document pairs listed above.
+- Reviewed the overall design review and NAS mapping terminology against the semantic owner. Historical findings remain clearly historical; the mapping column distinguishes constructors from semantic subfeatures; no competing normative constructor definition was found.
 - Checked the affected documents for the stale `CORE-MODEL-DESIGN.md` dependency, obsolete `docs/design/formal-verification/` path, stale `formal-verification/` workspace wording, and misleading accepted-contract wording. No such stale statements remain in the checked files.
-- Exact current branch HEAD for this pass: `c84c73e3b67a83cbb76debfe29087adfafcb234b` at the time of this audit entry. Later commits may advance the branch.
+- Exact design-content HEAD reviewed for Phase 1 closure: `2997a576abda2d86ed064e5fe97c87fd90ad2ea2`. This audit update is a subsequent documentation commit.
 - No CI, protoc compilation, Rust tests, Lean proofs, or runtime tests were run. These are not claimed.
 
 ### Remaining before Phase 1 closure
 
-1. Complete the final cross-document formula/term audit for the overall review report and NAS-specific validation documents against the semantic owner. This is an editorial consistency check only; it must not expand into NAS requirement remapping (Phase 3).
-2. Check embedded Markdown heading anchors, not only file/directory targets, across the affected documentation links.
-3. Keep the existing Schema provenance and `protoc` compilation checks explicitly separate; neither was executed in this pass.
+No outstanding documentation-ownership, terminology, bilingual-parity, local-link, or anchor-check blocker remains within the scope of Issue #5.
 
-**Phase 1 status: IN PROGRESS.** Ownership and terminology conflicts found in the core design set have been corrected. Issue #5 remains open until the remaining checks are completed and the exact-head audit is revalidated.
+Protobuf compilation, Schema provenance revalidation, NAS/NEWNAS requirement remapping, and technical constructor sufficiency are separate work. They are not claimed as completed here and remain governed by their later validation/design phases.
+
+**Phase 1 status: READY FOR OWNER ACCEPTANCE.** Issue #5 can be closed after the exact-head status and PR state are verified. The overall Codec design remains PROPOSED / CHANGES REQUIRED / not frozen; this Phase 1 closure does not authorize Rust implementation or Lean proof work.
