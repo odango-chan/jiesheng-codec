@@ -722,6 +722,8 @@ mod nas_dispatch_tests {
             "nascodec.v1.nas_message",
         ).expect("compile NAS dispatch plan");
         assert_eq!(dispatch.message_count(), 2);
+        let decoded_reject = dispatch.decode(&[0x7e, 0x00, 0x58]).unwrap();
+        assert_eq!(decoded_reject.descriptor().full_name(), "ca.protocol.nas.v1.AuthenticationReject");
 
         let descriptor = pool.get_message_by_name("ca.protocol.nas.v1.AuthenticationFailure").unwrap();
         let mut message = DynamicMessage::new(descriptor.clone());
