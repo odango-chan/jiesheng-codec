@@ -152,3 +152,32 @@ func BenchmarkDynamicProtobufDecodeEncode(b *testing.B) {
 		bytesSink = encoded
 	}
 }
+
+func TestBitFieldRoundTrip(t *testing.T) {
+    var frame [24]byte
+    for index, field := range bitFields {
+        mask := uint64(1<<uint(field.width)) - 1
+        value := (uint64(0x123456789ABCDEF0) ^ uint64(index)*0xD6E8FEB86659FD93) & mask
+        writeBits(frame[:], field.start, field.width, value)
+        if got := readBits(frame[:], field.start, field.width); got != value {
+            t.Fatalf("field %d: got %x want %x", index, got, value)
+        }
+    }
+}
+
+func TestDynamicProtobufRoundTrip(t *testing.T) {
+    b := &testing.B{}
+    data := descriptorBytes(b)
+    desc := sampleDescriptor(b, data)
+    message := dynamicpb.NewMessage(desc)
+    if err := proto.Unmarshal(sampleWire, message); err != nil {
+        t.Fatal(err)
+    }
+    encoded, err := proto.Marshal(message)
+    if err != nil {
+        t.Fatal(err)
+    }
+    if string(encoded) != string(sampleWire) {
+        t.Fatalf("round trip changed bytes: got %x want %x", encoded, sampleWire)
+    }
+}
