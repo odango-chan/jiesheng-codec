@@ -6,7 +6,7 @@ rust-version = "1.82"
 publish = false
 
 [dependencies]
-prost-reflect = "0.16.5"
+prost-reflect = "=0.16.5"
 
 [profile.release]
 opt-level = 3
