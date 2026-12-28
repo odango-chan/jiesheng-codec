@@ -186,7 +186,7 @@ A Region is a half-open interval [start,end) in absolute BitPos. A valid region 
 
 A Cursor is (pos, active_region_id). It is valid iff region.start <= pos <= region.end.
 
-A successful read of w bits changes pos to pos+w. A failed read does not change pos. A successful write at an explicit placement does not necessarily change the sequential cursor; the caller chooses whether the operation is a cursor-consuming Sequence child or a positioned Placement segment.
+A successful read of w bits changes pos to pos+w. A failed read does not change pos. A successful low-level write at an explicit BitPos does not itself change a semantic cursor. The layout parent supplies the address: Sequence supplies its current cursor; Placement supplies a statically validated positioned region. The Primitive semantic node does not carry an independent absolute offset. This keeps low-level wire addressing separate from layout addressing.
 
 The runtime must distinguish:
 - cursor consumption: the next sequential child starts at the previous child's end;
@@ -207,7 +207,7 @@ Given children c1..cn and initial cursor p0:
 
 An absent conditional child may consume zero bits, but its condition must already be resolved according to the Presence contract. This does not permit an unbounded repetition with zero progress.
 
-Sequence child order is semantic wire order. If the source describes fields at fixed offsets, gaps, or an order that differs from execution order, Load must normalize them to Placement (or another explicitly defined positioned construct), not force them into Sequence.
+Sequence child order is semantic wire order. Each child receives exactly the predecessor's returned cursor. A sequential Primitive starts at that cursor and returns cursor + width. An absent Presence child returns the same cursor. If the source describes fields at independently fixed offsets, gaps, or an order that differs from execution order, Load must normalize them to Placement, not force them into Sequence. The parent cursor after Sequence is the final child cursor, subject to the Sequence tail policy; Exact requires equality with region.end, while any permitted remainder must be represented explicitly.
 
 Failure behavior:
 - a child error stops the sequence;
@@ -347,9 +347,9 @@ Those are separate design slices. Their absence must be reflected in the support
 A bit writer preserving neighboring bits is necessary but not sufficient to define a complete encoded message. The root Encode operation must also define every output bit in its declared output extent.
 
 For each output bit, exactly one of these applies:
-1. **FieldOwned:** a Primitive/child writes the bit;
+1. **FieldOwned:** one Primitive/child is the sole writer of the bit;
 2. **ReservedConstant(value):** the profile declares the required fixed value, commonly zero;
-3. **CopyFromBaseWire:** the caller explicitly supplies a base wire image and the contract permits preserving that bit;
+3. **CopyFromBaseWire:** only in a future API that explicitly accepts a compatible base wire image;
 4. **OpaquePreserved:** a bounded opaque value supplies the exact bit sequence;
 5. **PermittedRemainder:** the enclosing framing contract explicitly permits the bit to remain outside the encoded message extent.
 
@@ -453,3 +453,14 @@ The existing masked round-trip workload remains useful for throughput, but the n
 ## 16. Review outcome for this slice
 
 The logical model for this slice is coherent enough to guide implementation. The POC source correction is committed, but not yet validated by CI. First obtain an Actions run for the current PR head and confirm the expanded tests execute. Then add a tiny Sequence executor using only the checked Region-bounded primitives. Only after that should the next design slice cover variable-length bounded regions. The previous successful Actions run predates the source correction and is not evidence for it.
+
+
+## 17. Primitive addressing reconciliation
+
+The low-level wire API is intentionally position-based: read_bits/write_bits receive an absolute BitPos or bounded region. The semantic Primitive is not independently positioned.
+
+- Under Sequence, the parent passes its current cursor as the Primitive start; the child returns the exact end cursor.
+- Under Placement, the parent passes the segment's validated absolute start and region; the child does not mutate the Sequence cursor merely because it was written/read at that location.
+- The same Primitive value codec can therefore be reused in both contexts without embedding a second, potentially conflicting offset in PrimitiveSpec.
+
+This rule is synchronized with formal-verification/SEMANTIC-CONTRACTS.md §§3.3, 4.2 and 4.3.
