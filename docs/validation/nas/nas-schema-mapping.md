@@ -1,6 +1,6 @@
 # Existing NAS Schema Mapping Plan
 
-[Grammar, lowering and proof design](grammar-coverage.md)
+[Grammar, lowering and proof design](../../design/generic-codec/grammar-coverage.md)
 
 **Status:** contract, rule links and layout inventory checked. Clause-level review pending  
 **Local baseline:** `examples/NAS/`, copied from source commit 73b5a7cba27c92217933cec87d414cf408812888  
