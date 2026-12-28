@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/reflect/protodesc"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
@@ -238,29 +239,37 @@ func validateNasDescriptor(t testing.TB, data []byte) {
 
 func resolveNasOptionReader(t testing.TB, files *protoregistry.Files) func() uint64 {
     t.Helper()
-    extDesc, err := files.FindDescriptorByName("nascodec.v1.nas")
-    if err != nil { t.Fatalf("find nas extension: %v", err) }
-    ext, ok := extDesc.(protoreflect.ExtensionDescriptor)
-    if !ok { t.Fatal("nascodec.v1.nas is not an extension descriptor") }
-    extType := dynamicpb.NewExtensionType(ext)
-
     messageDesc, err := files.FindDescriptorByName("ca.protocol.nas.v1.AuthenticationRequest")
     if err != nil { t.Fatalf("find AuthenticationRequest: %v", err) }
     field := messageDesc.(protoreflect.MessageDescriptor).Fields().ByName("authentication_parameter_rand")
     if field == nil { t.Fatal("AuthenticationRequest.authentication_parameter_rand missing") }
     metadataDesc, err := files.FindDescriptorByName("nascodec.v1.NasFieldMetadata")
     if err != nil { t.Fatalf("find NasFieldMetadata: %v", err) }
+    metadata := dynamicpb.NewMessage(metadataDesc.(protoreflect.MessageDescriptor))
+
+    raw := field.Options().ProtoReflect().GetUnknown()
+    found := false
+    for len(raw) > 0 {
+        number, wireType, n := protowire.ConsumeTag(raw)
+        if n < 0 { t.Fatalf("parse FieldOptions tag: %v", protowire.ParseError(n)) }
+        raw = raw[n:]
+        if number == 52213 {
+            if wireType != protowire.BytesType { t.Fatalf("nas extension wire type = %v, want bytes", wireType) }
+            payload, m := protowire.ConsumeBytes(raw)
+            if m < 0 { t.Fatalf("parse nas extension payload: %v", protowire.ParseError(m)) }
+            if err := proto.Unmarshal(payload, metadata); err != nil { t.Fatalf("decode NasFieldMetadata: %v", err) }
+            found = true
+            break
+        }
+        m := protowire.ConsumeFieldValue(number, wireType, raw)
+        if m < 0 { t.Fatalf("skip unknown FieldOptions field: %v", protowire.ParseError(m)) }
+        raw = raw[m:]
+    }
+    if !found { t.Fatal("nas extension 52213 not present in AuthenticationRequest field options") }
     ieiField := metadataDesc.(protoreflect.MessageDescriptor).Fields().ByName("iei")
     if ieiField == nil { t.Fatal("NasFieldMetadata.iei missing") }
-
-    return func() uint64 {
-        raw := proto.GetExtension(field.Options(), extType)
-        metadata, ok := raw.(proto.Message)
-        if !ok { t.Fatalf("NAS extension did not decode as a message: %T", raw) }
-        reflected := metadata.ProtoReflect()
-        if !reflected.Has(ieiField) { t.Fatal("NasFieldMetadata.iei is absent") }
-        return reflected.Get(ieiField).Uint()
-    }
+    if !metadata.Has(ieiField) { t.Fatal("NasFieldMetadata.iei is absent") }
+    return func() uint64 { return metadata.Get(ieiField).Uint() }
 }
 
 func assertNasFieldOption(t testing.TB, files *protoregistry.Files) {
