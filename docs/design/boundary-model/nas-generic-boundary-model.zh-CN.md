@@ -39,15 +39,15 @@
 
 `S = [start, end)`
 
-子解析器只能访问 S。其成功结果必须包含：
+子解析器只能访问 S。NAS 还存在共享 octet 的半 octet 字段，因此模型必须允许 bit-addressable 范围，而不能假设每个字段都从 octet 边界开始。统一成功结果应报告绝对消费位置或消费 bit 数：
 
-`DecodeResult<T> = (value: T, consumed: usize)`
+`DecodeResult<T> = (value: T, consumed_bits: usize)`
 
 并满足：
 
-`0 <= consumed <= |S|`
+`0 <= consumed_bits <= |S|_bits`
 
-子解析器不得返回超出 S 的消费长度。父级不得把整个消息缓冲区的可访问权交给本应只处理一个 IE value 的子解析器。
+对 octet-aligned parser，可提供便捷的 consumed octets 视图；对半 octet IE，必须保留 bit offset。子解析器不得返回超出 S 的消费位置。父级不得把整个消息缓冲区的可访问权交给本应只处理一个 IE value 的子解析器。
 
 ### 2.3 边界不是单一枚举
 
@@ -88,7 +88,7 @@
 | Conditional(condition, node) | 条件决定节点是否存在 | condition 来源和求值时机明确 |
 | OpaqueWithin(parent-bound) | 不解释内部语义，保留当前有界 slice | 不能越过父级 slice；不声称内部结构已验证 |
 
-LengthOf 必须进一步描述长度字段是否包含自身、是否包含 IEI、是否只包含 value、单位是 octet 还是 bit，以及是否存在固定偏移。不能只存一个模糊的 `length_field` 名称。
+LengthOf 必须进一步描述长度字段是否包含自身、是否包含 IEI、是否只包含 value、单位是 octet 还是 bit，以及是否存在固定偏移。不能只存一个模糊的 `length_field` 名称。对 bit length 与 octet length 的转换必须显式定义对齐和余数处理，不能静默向上取整。
 
 CountOf 只回答“有几个”，不回答“每个元素多长”。若 Element(layout) 是变长结构，必须由元素自身的长度、固定布局、可证明终止规则或父级明确分段规则决定元素边界。否则该布局不完整。
 
@@ -123,8 +123,10 @@ CountOf 只回答“有几个”，不回答“每个元素多长”。若 Eleme
 
 建议 Runtime 对外区分两种消费模式：
 
-- `decode_prefix(input, context) -> (value, consumed)`：解析一个前缀，返回实际消费长度。仅供父级已定义后续布局的场景使用。
-- `decode_exact(input, context) -> value`：要求子解析器消费整个授予 slice。若有尾随字节，返回明确错误。
+- `decode_prefix(input, start_bit, context) -> (value, consumed_bits)`：解析一个前缀，返回实际消费位置。仅供父级已定义后续布局的场景使用。
+- `decode_exact(input, start_bit, bit_length, context) -> value`：要求子解析器消费整个授予 bit slice。若有尾随 bits，返回明确错误。
+
+对 octet-aligned 消费可提供 `consumed_octets` 便利接口，但它不能替代底层 bit cursor。
 
 二者底层可共用解析逻辑，但不能让调用方依赖隐式的“剩余字节自动吞掉”。
 
@@ -141,8 +143,10 @@ CountOf 只回答“有几个”，不回答“每个元素多长”。若 Eleme
 - 长度字段未完整读取时失败；
 - 声明长度超过父级剩余范围时失败；
 - 内部 count 超限时，在分配或循环前失败；
-- 子解析器报告的 consumed 必须与实际游标差一致；
-- exact 模式必须满足 consumed = N。
+- 子解析器报告的 consumed_bits 必须与实际 bit cursor 差一致；
+- exact 模式必须满足 consumed_bits = N；
+- 需要 octet alignment 的 framing 必须检查 bit offset 为 0；
+- 半 octet 字段必须正确处理共享 octet 的前后半字节及协议规定的 bit order。
 
 ### 4.3 前缀消费的唯一合法来源
 
@@ -199,7 +203,9 @@ Protobuf 用来承载消息结构和选项元数据。Runtime 通过显式 NAS m
 
 | NAS 源合同 | 通用模型 | Protobuf / NAS metadata 职责 |
 |---|---|---|
-| Type 3 TV 固定 value | Fixed(1) + NAS TV framing | IEI/format 与固定 value width |
+| Type 1 TV | FixedBits(4) + packed NAS TV framing | 半 octet IEI 与半 octet value 的 bit offset/order |
+| Type 3 TV 固定 value | NAS TV framing + Fixed(n octets) | 完整 octet IEI 与后续固定宽度 value |
+| Type 4 TV | NAS TV framing + Fixed(n octets) | 完整 octet IEI 与后续固定宽度 value |
 | Type 4 TLV | LengthOf(IE length) | IEI、length indicator、value bounds |
 | Type 6 TLV-E | LengthOf(16-bit IE length) | 两字节长度及其包含规则 |
 | Mandatory LV | LengthOf(prefix) | value length 与范围约束 |
@@ -224,9 +230,17 @@ Protobuf 用来承载消息结构和选项元数据。Runtime 通过显式 NAS m
 
 LV framing 先读取一字节长度 L，建立长度为 L 的 value slice。value parser 只能看到该 slice。Decode 必须检查 L 的最小/最大约束及父级剩余长度。它不是 ParentEnd。
 
-### 7.2 TV
+### 7.2 TV：Type 1 与 Type 3 必须区分
 
-TV 没有独立长度字段。若该 IE 的 value 固定为一字节，则 framing 是 IEI + Fixed(1)。解析器不得把消息余量作为 value。
+TV 没有独立长度字段，但不同 IE category 的线上布局并不相同。
+
+#### 7.2.1 Type 1 TV（半 octet）
+
+Type 1 TV 的 IEI 占一个 octet 的半 octet，value 占同一 octet 的另半 octet。两者共享一个 octet。Schema 必须给出 IEI 半字节位置、value 半字节位置和 bit order。Runtime 必须使用 bit cursor；不能把它建模为“一个完整 IEI octet + 一个 value octet”。IMEISV Request、Non-3GPP NW Provided Policies、Release Assistance Indication 等审计项已经出现这种布局。
+
+#### 7.2.2 Type 3 TV（完整 octet IEI）
+
+Type 3 TV 的 IEI 占一个完整 octet，后续 value 至少占一个 octet，具体宽度由 IE type 合同决定。若 value 固定一字节，则 framing 是完整 octet IEI + Fixed(1)。解析器不得把消息余量作为 value。Type 3 TV 与 Type 1 TV 不能共用一个未经区分的“TV = IEI + value”布局。
 
 ### 7.3 TLV 与 TLV-E
 
@@ -234,7 +248,7 @@ TLV 与 TLV-E 都先由各自 NAS framing 读取长度，再建立有界 value s
 
 ### 7.4 Fixed-width timer
 
-GPRS Timer / Timer 2 / Timer 3 的 value 均为固定 1 octet。Type 3 TV occurrence 没有 value length 字段；Type 4 TLV occurrence 虽有 IE length，value 仍必须恰为 1 octet。外层 length 不会把固定宽度值变成变长值。
+当前 NAS Schema source audit 将 GPRS Timer / Timer 2 / Timer 3 的 value metadata 均声明为固定 1 octet，且对应 occurrence 的边界与此一致：Type 3 TV 不带 value length；Type 4 TLV 带外层 IE length，但 value 仍要求恰为 1 octet。审计同时发现三个公共结构的 field notes 错写为 variable-length octet string。该文本冲突已被标记为 Schema 文案缺陷，尚待 Schema 修订；外部 timer 位域和计时单位语义仍应按已固定版本的 TS 24.008 单独核验。
 
 ### 7.5 Count + Element Layout
 
@@ -260,6 +274,28 @@ NAS Type 6 framing 先切出 EAP value slice。EAP parser 再检查 EAP 自身 P
 - Time Duration：当前 NAS 5GMM / 5GSM 消息文件未找到实际 occurrence，IE 定义也没有 value bounds。使用位置合同仍未建立。
 
 这些问题应保持为明确的 NOT ESTABLISHED / BLOCKED，不得为了让全量统计变绿而默认使用 ParentEnd。
+
+### 7.10 对 78 项审计结果的覆盖回查
+
+以下不是新增 78 个 Runtime 特例，而是将实际审计出现项映射到同一组可组合模型合同。每一类仍须保留具体 occurrence 的 IEI、length/count 来源和父级范围。
+
+| 审计中的真实结构 | 代表项 | 模型覆盖点 |
+|---|---|---|
+| Type 1 TV 半 octet | IMEISV Request、Non-3GPP NW Provided Policies、Release Assistance Indication | FixedBits + PackedFields；共享 octet |
+| Type 3 TV 完整 octet IEI | EPS NAS Security Algorithms、Time Zone、Time Zone and Time、GPRS Timer occurrences | NAS TV framing + FixedWidth |
+| Type 4 TLV / Type 6 TLV-E | ABBA、AUTN、NAS Message Container、SOR Secured Packet、ATSSS Container | LengthOf + bounded child slice |
+| 固定字段由父级布局定位 | Ciphering Data Set Validity Start Time | ParentLayoutPosition + FixedWidth；不是 ParentEnd |
+| 嵌套局部长度 | PCO、ePCO、AUN3 key content、Non-3GPP Device Identifier、ECS FQDN | Nested LengthOf；各层 slice 逐级收窄 |
+| Count + 固定元素 | URSP Connection Capability Identifier | CountOf + Fixed(1) element |
+| Count + 变长元素 | Non-3GPP Delay Budget | CountOf 不足；缺少 per-entry boundary，保持 NOT ESTABLISHED |
+| 父级局部 remainder | Payload Container Entry Contents、CP-PRUK ID、IPHC trailing container、ECS Unspecified Address Information | ParentEnd；只消费已界定的局部 parent slice |
+| Discriminator-selected | N3IWF Identifier、Service-level-AA Server Address、SOR shape | Choice + 每分支独立边界合同 |
+| Unknown but bounded | Unknown Type 6 IE、Unknown QoS Flow Parameter、Unknown ePCO Additional Parameter | OpaqueWithin；保留外层长度限定的 bytes |
+| Unknown inner boundary | Unknown Packet Filter Component | UnknownBoundary；停止当前子结构解析 |
+| 双层长度 | EAP Message、DNN/APN labels | 外层 NAS LengthOf + 内层协议 length parser，互不替代 |
+| 条件存在 + 固定宽度 | MBS Start Time、MBS Back-off Timer、Slice Deregistration Inactivity Timer | Conditional + FixedWidth；由 entry/message 条件决定 presence |
+
+覆盖回查确认：模型必须同时具备 bit-level packing、octet framing、nested length、count/layout、choice、conditional、parent-local termination、opaque bounded 和 unresolved boundary。当前草案补入 bit-level packing 后，才覆盖了审计中 Type 1 TV 和 4-bit value 的实际布局。此表是设计覆盖映射，不代表这些 occurrence 已通过 Runtime 测试。
 
 ## 8. 静态 Schema / Descriptor 检查
 
@@ -306,7 +342,8 @@ NAS Type 6 framing 先切出 EAP value slice。EAP parser 再检查 EAP 自身 P
 
 | 能力 | Decode 正例 | Decode 反例 | Encode 检查 | 静态检查 |
 |---|---|---|---|---|
-| FixedWidth | 恰好 N 字节 | 少于 N | 输出恰为 N | width/bounds 一致 |
+| FixedWidth | 恰好 N octets | 少于 N | 输出恰为 N octets | width/bounds 一致 |
+| FixedBits / PackedFields | 正确半 octet/bit offset | 截断、错位、非法 spare bits | 保持 bit layout 与共享 octet | bit position/order/alignment 明确 |
 | LengthDelimited | 合法长度 slice | 截断、越界、溢出 | 重算长度并检查上限 | length source 合法 |
 | Count + Layout | N 个合法元素 | count 超限、元素截断 | count 与元素数一致 | 每个元素边界闭合 |
 | Conditional | 条件真/假两路径 | 缺字段/多字段冲突 | presence 与条件一致 | 依赖与顺序有效 |
@@ -318,7 +355,8 @@ NAS Type 6 framing 先切出 EAP value slice。EAP parser 再检查 EAP 自身 P
 跨层性质至少包括：
 
 - 子解析器不能消费超过其输入 slice；
-- 任意嵌套层的消费长度不超过父级授权范围；
+- 任意嵌套层的消费 bit range 不超过父级授权范围；
+- 半 octet IE 的 IEI/value 不发生位重叠或错误 octet 对齐；
 - 长度运算在整数边界处无 wraparound；
 - 错误输入不会产生 panic、越界访问或无界分配；
 - Encode 的派生长度与实际输出字节数一致；
@@ -355,6 +393,7 @@ NAS Type 6 framing 先切出 EAP value slice。EAP parser 再检查 EAP 自身 P
 - NAS delegated parent-boundary audit：PR #22（中英文报告）
 - NAS generic mapping / incomplete-rule audit：Issue #20
 - 3GPP TS 24.501：NAS message and IE framing / semantics
+- 3GPP TS 24.007 §11.2.1：Type 1 / 3 / 4 / 6 IE categories and V/TV/LV/TLV/LV-E/TLV-E framing
 - RFC 3748 §4：EAP packet format and packet length
 - 3GPP TS 23.003 §9.1：APN / DNN label structure
 - 3GPP TS 24.008：GPRS Timer encodings
