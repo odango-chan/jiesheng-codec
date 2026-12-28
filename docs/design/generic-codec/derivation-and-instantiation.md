@@ -249,6 +249,30 @@ Whether these constructs should be split, merged, parameterized, or extended mus
 
 For example, cross-field consistency may be a zero-consumption assertion at a Sequence scope boundary rather than a new wire-layout constructor. An optional IE collection is not solved merely by naming Repeat and Dispatch: ordering, reordering, duplicates, unknown items, original-order retention, and projection into structured fields must also be specified.
 
+
+
+#### C1–C11 and the proposed two-plane model
+
+C1–C11 remain the names of the current execution candidates. They must not be read as ASN.1 abstract types. The target correspondence is owned by [semantic-contracts.md](semantic-contracts.md) §2.7.11.
+
+| Candidate | Current execution responsibility | Target model interpretation |
+|---|---|---|
+| C1 Primitive | Read/write one typed carrier within a bounded region | TypeExpr leaf plus PrimitiveEncoding WirePlan |
+| C2 Sequence | Ordered cursor/state composition | Sequence(Component*) plus SequenceLayout where the wire layout is contiguous |
+| C3 BoundedRegion | Establish and enforce a child boundary | Region WirePlan; child TypeExpr remains unchanged |
+| C4 Choice | Select and execute one alternative | Choice TypeExpr plus ChoiceLayout selector/branch mapping |
+| C5 Presence | Conditionally execute or omit a child | Component.PresenceSpec plus parent-layout inclusion rule |
+| C6 Repeat | Iterate elements under termination/cardinality/limits | SequenceOf TypeExpr plus SequenceOfLayout |
+| C7 Placement | Position segments and enforce bit ownership | Placement WirePlan over existing Components |
+| C8 Nested | Enter a bounded child and isolate its instance scope | TypeRef or inline composite TypeExpr plus bounded child plan and InstancePath |
+| C9 OpaqueBytes | Preserve uninterpreted bounded bytes | OctetString TypeExpr plus opaque retention/interpretation policy |
+| C10 Delegate | Invoke an external codec on an exact bounded slice | Interface-declared TypeExpr plus Delegate WirePlan |
+| C11 Dispatch | Select a ProfilePlan entry by protocol key | ProfilePlan.DispatchTable; not a value TypeExpr |
+
+This reclassification does not settle whether every old node can be removed from the normalized execution grammar. Presence removal, Choice/Dispatch normalization, and TypeRef/Nested equivalence each require observational-preservation arguments. The migration obligations are explicitly OPEN in semantic-contracts.md §2.7.13.
+
+Update the conceptual instantiation sequence accordingly: classify abstract types and Components first; attach direction-specific constraints and presence; derive wire bindings and boundaries; then build the execution WirePlan and bind the ProfilePlan DispatchTable. Do not begin by assigning a C1–C11 node to every source item.
+
 ### 7.2 Sufficiency questions
 
 For every protocol requirement, answer:
