@@ -394,6 +394,80 @@ Every layout has one END step, but END carries no width or boundary source. Its 
 - No new constructor is justified by this census alone. Resolve the source contract and composition rules first.
 
 
+#### Normative cross-check for EPCO length width
+
+The direction-dependent width rule is not an inference from the local Schema. The pinned Registry rule `R-EPCO-CONTAINER-LENGTH-WIDTH` was compared with the official ETSI publication of 3GPP TS 24.008 V19.5.0:
+
+- In §10.5.6.3, Figure 10.5.136 NOTE, the two-octet container identifiers for network-to-MS are `0023H`, `0024H`, `0030H`, `0031H`, `0032H`, `0041H`, `0051H`, and `0056H`.
+- For MS-to-network, the two-octet identifiers are `0041H`, `0051H`, and `0056H`.
+- NOTE 2 states that when one of these two-octet containers is included, Extended Protocol Configuration Options under §10.5.6.3A shall be used.
+
+The local `R-EPCO-CONTAINER-LENGTH-WIDTH` rule matches these identifier sets and directions exactly. The dynamic width rule is therefore supported by the pinned normative source. The remaining issue is only how the source Schema's `bit_width: 8` annotation on `AdditionalParameter.length` interacts with the linked dynamic width rule. The mapping must preserve the dynamic 8/16-bit wire width; it must not reduce the protocol rule to a fixed one-octet length.
+
+Normative source: [ETSI TS 124 008 V19.5.0, §10.5.6.3, Figure 10.5.136 (PDF p. 658)](https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/19.05.00_60/ts_124008v190500p.pdf#page=658) and [NOTE 2 / Extended PCO (PDF p. 675)](https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/19.05.00_60/ts_124008v190500p.pdf#page=675).
+
+### 4.1.11 Placement rule and segment audit
+
+All ten PLACEMENT rules were traced to their field metadata and parent messages.
+
+| Property | Result |
+|---|---:|
+| Placement rules | 10 / 10 EXECUTABLE |
+| Placement kind | 10 TRAILER_AFTER_BLOCK; 0 ABSOLUTE_OFFSET |
+| Ordered segments | 24 |
+| Segment field references | 25 |
+| Distinct parent messages | 10 |
+| Anchors resolving in the parent message | 10 / 10 |
+| Anchors that are ordinary fields | 8 |
+| Anchors that are Protobuf oneof groups | 2 |
+| Segment numbers contiguous from 1 | 10 / 10 rules |
+| Duplicate field references | 0 |
+| Fields marked `variable_position=true` | 25 / 25 |
+| `shares_octet_with_previous=true` segments | 0 |
+
+The ten parent messages are `QosRule`, `CipheringDataSet`, `LadnInformationEntry`, `NssrgValuesForSnssai`, `ExtendedCagInformationListEntry`, `NsagEntry`, `ExtendedLadnEntry`, `OnDemandNssaiInformation`, `PduAddress`, and `ProtocolDescriptionEntry`.
+
+#### Three legal shared-octet segment examples
+
+The source has no segment-to-previous-segment shared-octet declaration. It does have three segments containing multiple logical fields that occupy disjoint bit ranges of the same octet:
+
+| Placement rule / segment | Fields | Bit ranges |
+|---|---|---|
+| `R-QOSRULE-TRAILER-OCTETS` / segment 2 | `segregation`, `qos_flow_identifier` | bit 7; bits 6..1 |
+| `R-5GMM-CIPHERING-DATA-SET-TRAILER` / segment 1 | E-UTRA spare bits, E-UTRA length | bits 8..5; bits 4..1 |
+| `R-5GMM-CIPHERING-DATA-SET-TRAILER` / segment 3 | NR spare bits, NR length | bits 8..5; bits 4..1 |
+
+These are intra-segment shared-octet cases. They are represented by multiple fields in one segment and their bit coordinates. They are not represented by `shares_octet_with_previous`, which concerns the relationship between adjacent segments. The generic Placement/Primitive ownership rule must assign disjoint bit owners and reject overlapping active writes.
+
+#### Anchor and ElementLayout composition
+
+- Eight anchors are ordinary fields. Two anchors are oneof groups: `QosRule.packet_filter_list` and `PduAddress.pdu_address_information`.
+- Eight layout-backed cases have the anchor and trailer fields in the expected order in their ElementLayout.
+- `QosRule` has an ElementLayout, but the `packet_filter_list` oneof is represented by two consecutive FIELD steps for `packet_filter_identifiers` and `packet_filters`. The Placement anchor names the oneof group, not either member. Lowering must recognize the two alternatives as one Choice node and place the trailer after that Choice.
+- `PduAddress` has no dedicated ElementLayout rule in this Registry. Its source message orders `pdu_session_type_value`, `si6lla`, the `pdu_address_information` oneof, and the optional SMF link-local address through `encoding_order` 1–4. The Placement rule anchors after the oneof. This is a distinct lowering path: the generic compiler must derive the ordered Sequence and Choice from the Descriptor and field metadata, then attach Placement to the Choice boundary. It must not require a NAS-specific branch.
+
+For the other eight layout-backed messages, the anchor and ordered segment fields align with the ElementLayout field sequence. All 25 segment fields resolve in their parent message and carry the matching Placement rule ID.
+
+#### Placement lowering contract exposed by NAS
+
+The source Placement rule provides the placement kind, `after_block` name, segment order, field membership, and inter-segment shared-octet flag. The field metadata provides variable-position status, bit coordinates where applicable, value width/length/delegation, presence, and encoding order.
+
+A deterministic lowering must therefore:
+
+1. Resolve `after_block` to a Field node or a complete Choice node, not merely to a raw field-name string.
+2. Resolve each segment's fields to the same parent message and preserve their declared order.
+3. Derive each segment start from the anchor end and preceding segment extents. A variable-width field must supply a unique end through its own length, nested plan, or bounded parent.
+4. Interpret `bit_octet` / `bit_msb` relative to the segment origin where the source contract says so. Construct a bit-owner map and reject overlapping active owners.
+5. Distinguish intra-segment shared-octet fields from `shares_octet_with_previous` between segments.
+6. Reject unresolved anchors, missing field references, ambiguous extents, gaps not permitted by the profile, and overlapping segment ownership at Load or the earliest stage where the facts become known.
+
+The current NAS inventory does not exercise ABSOLUTE_OFFSET or inter-segment shared-octet placement. Their generic contracts still require independent witnesses; they must not be claimed as NAS-tested.
+
+#### Current Placement disposition
+
+The ten NAS Placement rules are source-complete at the registry/reference level. They do not justify a new constructor. They do expose two mandatory lowering witnesses: a Placement anchored after a Choice represented by oneof member FIELD steps (`QosRule`), and a Placement anchored after a Choice in a message without a dedicated ElementLayout (`PduAddress`). Shared-octet ownership must be checked with the three disjoint-bit examples above. Placement remains PROPOSED until its hole, overlap, inactive-branch, cursor, and resource contracts are independently reviewed.
+
+
 ## 5. NAS-to-CoreSyntax mapping deliverable
 
 Create a machine-readable mapping matrix and a human-readable design report.
