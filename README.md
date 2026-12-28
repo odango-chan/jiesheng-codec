@@ -31,7 +31,7 @@ The Go implementation in `odango-chan/nas-codec` is historical/reference evidenc
 
 ## POC
 
-- [POC source and reproduction guide](experiments/poc/README.md)
+- [POC source and reproduction guide](docs/experiments/poc/README.md)
 - [POC plan](docs/experiments/poc/poc-plan.md)
 - [Benchmark methodology](docs/experiments/poc/benchmark-methodology.md)
 - [Benchmark results](docs/experiments/poc/benchmark-results-2026-12-28.md)
