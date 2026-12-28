@@ -325,6 +325,8 @@ Load 完备性以 SourceWF 和有限支持 Profile 为前提，不要求接受�
 
 ### 3.1 语法
 
+这是历史候选执行语法，描述操作级 PlanNode 形式，不是 [type-system-and-encoding-rules.zh-CN.md](type-system-and-encoding-rules.zh-CN.md) 定义的 ASN.1 对齐抽象类型构造。Sequence、Choice 等名称因结构概念相关而复用，但这不意味着其操作语义与 ASN.1 类型相同。C1–C11 仍是暂定候选，等待交叉映射和源描述映射评审。
+
 候选封闭语法：
 
 ```
