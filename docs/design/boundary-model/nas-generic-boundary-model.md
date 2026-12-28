@@ -254,10 +254,10 @@ The Compiled Wire Plan is the Runtime's read-only execution object. The Loader m
 |---|---|---|
 | format, category, iei, iei_width_bits, length_indicator | NAS-specific Wire Framing node | Interpreted only by the NAS backend; never generalized into a universal BER/TLV assumption |
 | value_min_octets, value_max_octets | Value Bounds | Checked separately from IEI/length indicator; bounds describe the value part, excluding outer IEI/LI |
-| bit_octet, bit_msb, bit_width, value_bits | BitRange / FixedBits | Converted to internal bit offsets according to the contract's bit-numbering rules; do not reverse bit order independently |
+| bit_octet, bit_msb, bit_width, value_bits | BitRange / FixedBits | Converted to internal bit offsets according to the contract's bit-numbering rules; bit_octet is value-part-relative by default, but field-relative when variable_position=true; do not reverse bit order independently |
 | NasFixedBitRegion in (nas_wire) | FixedBits(value) | Explicit Encode/Decode checks for unmodelled spare/reserved bits |
 | encoding_order | Ordered Layout | Used only as explicitly declared wire order; never replaced by Proto field number or descriptor declaration order |
-| presence, condition_rule_id, NasConditionRule | Conditional(PresenceRelation, Predicate) | Preserve necessary/sufficient/biconditional relations; do not reduce them to ordinary optional presence |
+| presence, condition_rule_id, NasConditionRule | Conditional(PresenceRelation, Predicate) | Preserve necessary/sufficient/biconditional relations; SEMANTIC_ONLY is retained for higher-level procedure validation and is not evaluated by the base structural Codec |
 | repetition, count_rule_id, NasCountRule | Repeat + CountOf | Validate count together with element layout; a count does not automatically delimit variable-length elements |
 | element_layout_rule_id, NasElementLayoutRule, NasLayoutStep | Ordered Composite Layout | FIELD, LENGTH_FIELD, ONE_OF_VARIANT, REPEATED_ELEMENT, CONDITIONAL_BLOCK, DELEGATED_PAYLOAD, and END each have defined semantics |
 | length_derivation_rule_id, NasLengthDerivationRule | LengthOf(measure, scope, inclusion) | Establish length unit, measured range, and whether the length field includes itself |
@@ -267,7 +267,9 @@ The Compiled Wire Plan is the Runtime's read-only execution object. The Loader m
 | delegation_rule_id, NasDelegatedRule | Delegated(Boundary, SemanticOwner) | boundary_known=false or readiness=INCOMPLETE must not produce an executable consumption path |
 | decoder_only | NonWireField | Decoder-side evidence only; never included in Encode wire layout |
 | NasEnvelopeMetadata | Envelope + Bounded Payload | Both envelope selector and payload boundary must be explicit; never infer them from message names |
-| NasRuleDefinition.readiness | Rule Execution Gate | INCOMPLETE must fail closed; DELEGATED is allowed only when its boundary is known and can be treated as opaque bounded payload |
+| NasRuleDefinition.readiness | Rule Execution Gate | EXECUTABLE / EXECUTABLE_WITH_CONTEXT / DELEGATED / INCOMPLETE / SEMANTIC_ONLY require distinct handling; INCOMPLETE fails closed and SEMANTIC_ONLY is not evaluated by the base structural Codec |
+
+The current NAS contract's length measures use octets. Although the generic model supports bit slices, this does not mean the current NAS Descriptor expresses bit-length prefixes. The bit cursor primarily handles bit fields, shared octets, and exact consumption positions. If a future protocol requires bit-length prefixes, extend that wire backend and descriptor contract explicitly.
 
 This mapping does not add a parallel Boundary enum to every Protobuf field. Existing custom options are the NAS source contract. The Loader compiles them into a generic, protocol-neutral internal model. The generic model is not written back into Protobuf, and NAS Schema does not need to adopt the generic Codec's internal type names.
 
@@ -308,8 +310,19 @@ The Loader / Descriptor validator must check at least:
 8. ConsumeRest / ParentEnd is bound only to a known local parent slice and is terminal in that layout.
 9. Delegated payload declares its boundary; semantic delegation cannot expand the slice granted by the parent.
 10. INCOMPLETE rules, unknown boundaries, missing length cases, and ambiguous selectors block execution of the affected message.
+11. SEMANTIC_ONLY conditions retain their complete expressions and normative references, but the base structural Codec must not require procedure state or mistake them for executable structural-presence conditions.
+12. When variable_position=true, the bit_octet origin must be interpreted relative to the field's own start, as required by the option contract; it must not be interpreted relative to the whole IE value.
+13. A single current NasFixedBitRegion covers a bit range within one octet. A reserved run spanning octets must be declared and validated one octet at a time.
 
 Known evidence gaps for Non-3GPP Delay Budget, Unknown Packet Filter Component, SOR GAD, and Time Duration must remain NOT ESTABLISHED / INCOMPLETE. A Descriptor field, rule ID, or delegated marker does not prove that its boundary is closed.
+
+### 6.8 Current Descriptor / Runtime evidence boundary
+
+The current ca-schemas NAS package has the nascodec.v1 custom-option contract, a FileDescriptorSet, 833 rules (Registry v8), and generated-artifact drift checks. There is automated evidence for Schema structure coverage and rule-reference checks. This does not mean the generic Codec Runtime is fully implemented.
+
+The historical Codec probe exercised Descriptor loading and a limited vector set only for the 0xC9 PDU Session Modification Request family. It did not execute full 5GMM/5GSM Decode/Encode or prove a complete Rule Interpreter. The full-schema README explicitly lists the full Descriptor Runtime as not implemented. This design therefore specifies the contract that a Loader / Compiled Wire Plan must satisfy; it does not relabel existing Schema CI or the historical Loader POC as Runtime PASS.
+
+The current rule registry also contains SEMANTIC_ONLY conditions. Their complete expressions are retained in the Descriptor, but the base structural Codec does not evaluate conditions that require procedure or external context. Structural parsing, procedure applicability validation, and higher-level business decisions must remain separate layers.
 
 **This revision does not propose any new Protobuf option fields.** First validate coverage using the existing nascodec.v1 contract. Only if a per-entry Descriptor review proves that a boundary contract cannot be represented should a minimal, backward-compatible option extension be proposed. Do not extend the Descriptor merely to make the abstract model look complete.
 
