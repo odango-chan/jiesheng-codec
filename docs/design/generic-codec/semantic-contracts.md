@@ -146,7 +146,7 @@ The execution fact environment is a typed finite map keyed by (namespace, FactId
 
 Scope resolution follows only the declared internal scope chain: current instance and the specified nearest parent/ancestor. Sibling scopes are not visible unless the source contract explicitly declares an internal export/import relation. No lookup falls back to caller-provided or hidden session state.
 
-A condition may read only facts in its statically declared dependency set. Each dependency has a type, internal namespace, scope rule, direction, and availability point. A dependency that affects wire layout, field boundaries, repetition, or branch selection must be derivable from the source contract and current message/value; otherwise Load rejects the affected plan. A condition that depends on cross-message/session state but affects only higher-level semantic admissibility must not be used to guess or block the generic wire parse. It is classified as a protocol-conformance check outside the stateless Codec core. Such a check may be performed by a separate protocol layer, but V1 does not pass its state into the generic Codec.
+A condition may read only facts in its statically declared dependency set. Each dependency has a type, internal namespace, scope rule, direction, and availability point. Only a wire-executable dependency may control wire layout, field boundaries, repetition, consumption, or branch selection. Every such dependency must be derivable from the source contract and current message/value; otherwise Load rejects the affected plan. A source condition explicitly classified as SEMANTIC_ONLY is different: it is retained as typed protocol-applicability metadata and is not evaluated by the base structural Codec. Its external facts do not become Decode/Encode dependencies, even when its declared scope includes Decode. A separate protocol-conformance layer may evaluate that metadata against its own procedure/state model; V1 does not pass that state into the generic Codec.
 
 ## 2. Source contract and Load semantics
 
@@ -463,7 +463,7 @@ Decode:
 
 A Protobuf-optional field is not automatically optional on the wire. Direction-specific protocol rules determine presence.
 
-Every receive-side dependency identifies an internal derivation source: an earlier decoded field, bounded pre-read field, enclosing boundary/count/terminator, or deferred validation resolved before commit. There is no explicit invocation-context source. A dependency without an internal derivation is rejected by Load; it must not be deferred to the caller. Forward references are permitted only if safe pre-read, shadow-value acquisition, or deferred validation before commit is declared with exact region/ownership/cursor effects. Otherwise Load rejects the plan.
+Every wire-executable receive-side dependency identifies an internal derivation source: an earlier decoded field, bounded pre-read field, enclosing boundary/count/terminator, or deferred validation resolved before commit. There is no explicit invocation-context source. A wire dependency without an internal derivation is rejected by Load; it must not be deferred to the caller. SEMANTIC_ONLY metadata is preserved but is not a receive-side execution dependency. Forward references in wire execution are permitted only if safe pre-read, shadow-value acquisition, or deferred validation before commit is declared with exact region/ownership/cursor effects. Otherwise Load rejects the plan.
 
 ### 4.7 Repeat
 
@@ -597,7 +597,7 @@ Each error records stage (Load, Encode, Decode, Delegate), stable source/node id
 For each direction define:
 - A(u): inputs that must succeed;
 - R(u): inputs that must reject;
-- U(u): inputs outside Runtime support or whose required facts cannot be derived from the Schema/current input. Such inputs are explicitly rejected by Load/Decode/Encode; they are not repaired with caller-supplied Context.
+- U(u): inputs outside Runtime support or whose wire-required facts cannot be derived from the Schema/current input. Such wire interpretations are explicitly rejected by Load/Decode/Encode; they are not repaired with caller-supplied Context. SEMANTIC_ONLY applicability metadata is not a missing wire fact and does not by itself make an input unsupported.
 
 A and R are disjoint. U is not silently accepted. The contract states whether U is mandatory rejection or outside the theorem's quantified scope; public API should normally reject unsupported required semantics.
 
