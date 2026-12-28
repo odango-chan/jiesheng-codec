@@ -128,6 +128,7 @@ struct FixedHeaderField {
     max_value: Option<u64>,
 }
 
+#[derive(Clone)]
 pub struct FixedHeaderPlan {
     message: MessageDescriptor,
     fields: Vec<FixedHeaderField>,
@@ -377,7 +378,8 @@ impl ValuePlan {
                 // bounded slice. The comparison will add them only when needed.
                 return Err(format!("{}.{} is not a flat scalar value field", message.full_name(), field.name()));
             }
-            let option = field.options().get_extension(nas_extension);
+            let options = field.options();
+            let option = options.get_extension(nas_extension);
             let metadata = match option.as_ref() {
                 Value::Message(metadata) => metadata,
                 _ => return Err(format!("{}.{} has no NAS field metadata", message.full_name(), field.name())),
@@ -529,7 +531,7 @@ impl NasMessagePlan {
             header.fields.iter().find_map(|field| {
                 if field.role != 1 { return None; }
                 match field.descriptor.kind() {
-                    Kind::Enum(enumeration) if enumeration.values().by_number(prost_reflect::EnumNumber(code as i32)).is_some() =>
+                    Kind::Enum(enumeration) if enumeration.values().any(|value| value.number() == code as i32) =>
                         Some((field.bit_offset, field.bit_width)),
                     _ => None,
                 }
@@ -569,7 +571,7 @@ impl NasMessagePlan {
             if min_octets == 0 || min_octets != max_octets {
                 return Err(format!("{message_name}.{} is not a fixed-width mandatory V value", field.name()));
             }
-            let value_plan = ValuePlan::compile(field.message().unwrap(), nas_extension)?;
+            let value_plan = ValuePlan::compile(value_message, nas_extension)?;
             if value_plan.octets != min_octets {
                 return Err(format!("{message_name}.{} declares {min_octets} octets but its value plan occupies {}", field.name(), value_plan.octets));
             }
@@ -597,7 +599,7 @@ impl NasMessagePlan {
                 return Err(format!("{}.{} mandatory V field is absent", self.header.message.full_name(), field.descriptor.name()));
             }
             let nested = match message.get_field(&field.descriptor).as_ref() {
-                Value::Message(value) => value.as_ref(),
+                Value::Message(value) => value,
                 other => return Err(format!("{}.{} has incompatible nested value {:?}", self.header.message.full_name(), field.descriptor.name(), other)),
             };
             let value = field.value_plan.encode(nested)?;
@@ -621,7 +623,7 @@ impl NasMessagePlan {
             }
             let end = cursor + field.min_octets;
             let value = field.value_plan.decode(&bytes[cursor..end])?;
-            message.set_field(&field.descriptor, Value::Message(Box::new(value)));
+            message.set_field(&field.descriptor, Value::Message(value));
             cursor = end;
         }
         if cursor != bytes.len() {
@@ -738,7 +740,7 @@ mod nas_dispatch_tests {
         let mut cause = DynamicMessage::new(cause_descriptor);
         let cause_value = cause.descriptor().get_field_by_name("cause_value").unwrap();
         cause.set_field(&cause_value, Value::EnumNumber(20));
-        message.set_field(&cause_field, Value::Message(Box::new(cause)));
+        message.set_field(&cause_field, Value::Message(cause));
 
         let expected = [0x7e, 0x00, 0x59, 0x14];
         assert_eq!(dispatch.encode(&message).unwrap(), expected);
