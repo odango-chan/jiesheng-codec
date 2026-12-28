@@ -1,5 +1,5 @@
 use jiesheng_codec_poc::{load_descriptor_set, NasDispatchPlan};
-use prost_reflect::{DynamicMessage, Kind, Value};
+use prost_reflect::{DynamicMessage, Kind, ReflectMessage, Value};
 use std::{alloc::{GlobalAlloc, Layout, System}, env, fs, hint::black_box, sync::atomic::{AtomicBool, AtomicUsize, Ordering}};
 
 struct CountingAllocator;
