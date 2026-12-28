@@ -316,22 +316,22 @@ ProfilePlan 的不可变性和每次调用状态隔离由 [semantic-contracts.md
 
 ### 8.2 实例化流程
 
-对于一个消息定义，概念上按以下步骤完成：
+对于一个消息定义，按以下概念流程推导。先分类抽象值，再决定线缆执行节点：
 
-1. 由消息类型、方向和线上选择键确定 Dispatch 入口；
-2. 解析消息字段和结构定义；
-3. 将必选顺序区域组织成 Sequence；
-4. 为固定值、位字段和字节字段绑定 Primitive；
-5. 为长度前缀和被测量内容建立 BoundedRegion；
-6. 为分支/oneof 绑定 Choice 和 Selector 来源；
-7. 为条件字段绑定 Presence 及其事实依赖；
-8. 为列表和重复 IE 绑定 Repeat、Count、终止规则及顺序策略；
-9. 为嵌套值建立 Nested 和独立 Scope；
-10. 为定位字段、共享字节和分段建立 Placement；
-11. 为未知/不解释负载建立 OpaqueBytes 或有界 Delegate；
-12. 执行静态检查并输出带来源信息的不可变 ProfilePlan。
+1. 选择适用的协议消息定义及其标准依据需求。顶层消息选择键属于 ProfilePlan 路由，不要立即将其 Lowering 为值级 Choice。
+2. 解析源字段、可复用定义、稳定 FieldId 和已声明的类型身份。
+3. 将每个抽象值分类为 Boolean、Integer、Enumerated、BitString、OctetString、Null、Sequence、Choice、SequenceOf 或已声明的 TypeRef。必须依据协议语义说明类型选择理由。
+4. 建立 Component，并附加方向相关 PresenceSpec、值/结构约束、来源追踪和跨字段关系。
+5. 解析 Conditional Presence 和受条件约束字段的事实依赖及可用时机。必要时声明预读或延迟检查；无法解决的线缆定界依赖必须拒绝。
+6. 独立推导 Wire Binding：Primitive 宽度/位序、Identifier/Selector 提取、Length/Count Determinant、Region 起点、计入规则和精确边界。
+7. 构建 WirePlan 组合：连续 Cursor 顺序使用 SequenceLayout；消息内部候选项使用 ChoiceLayout；重复值使用 SequenceOfLayout；有界内容使用 Region；定位/共享位分段使用 Placement。
+8. 为嵌套值绑定 TypeRef/共享子计划和词法 InstancePath 规则。外层 Length/Tag/Identifier 封装必须与被引用类型分开。
+9. 仅当内部值有意不解释时使用 OpaqueBytes。只有真正调用另一个 Codec 且具有显式接口合同，才使用 Delegate。
+10. 构建并校验 ProfilePlan.DispatchTable，包括键唯一性、别名、未知选择器策略，以及 Encode 中 MessageId 到 Selector 的映射。
+11. 执行 Load 静态检查：类型/引用良构性、Component 身份、条件事实可用性、Region 边界、位所有权、Cardinality、进展和资源限制。
+12. 输出不可变 ProfilePlan，完整保留来源，并分别表示 TypeExpr、Component/Constraint、WirePlan 和 Dispatch。
 
-以上是转换步骤的概念顺序，不要求运行时 ProfilePlan 必须以相同树形顺序存储。实际依赖图、预读和分支布局必须在语义合同中定义。
+这是概念推导顺序，不是强制的内存树形或执行顺序。Selector 预读、事实依赖和定位分段可能需要依赖图。语义合同必须定义这些依赖，不能混淆 TypeExpr 和 WirePlan。
 
 ### 8.3 ProfilePlan 实例的验收
 
