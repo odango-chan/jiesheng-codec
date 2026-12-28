@@ -172,7 +172,7 @@ Rust Protobuf 技术栈仍需决策。例如 `prost` + `prost-reflect`，或其�
 | Protobuf | 固定版本 `protoc` 和生成脚本 | 生成漂移/来源检查 |
 | 统一入口 | `noxfile.py`（通过 Nox 执行） | `nox -s fmt lint test package ci` |
 
-每种工具只保留一个版本来源。Action 和工具链版本需要固定。使用 `noxfile.py` 作为跨平台任务入口，避免要求所有开发平台都安装 GNU Make。使用 `uv.lock` 固定 Python 开发工具环境。不要一次性引入所有检查器；每个工具都必须有明确的失败类型和本地执行命令。
+每种工具只保留一个版本来源。CI 按目录归属政策中的可复现等级执行：生产级和决策级 Workflow 将 Action 固定到完整 Commit SHA，并固定精确工具链/容器版本；探索性 P0 Workflow 只有在明确标记非 Hermetic 状态和证据限制时才允许浮动。使用 `noxfile.py` 作为跨平台任务入口，避免要求所有开发平台都安装 GNU Make。使用 `uv.lock` 固定 Python 开发工具环境。不要一次性引入所有检查器；每个工具都必须有明确的失败类型和本地执行命令。
 
 ## 7. CI 设计
 
