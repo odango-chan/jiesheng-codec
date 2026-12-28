@@ -250,6 +250,30 @@ Load 不得通过猜测、丢弃未知字段、静默采用默认值或放宽条
 
 例如，跨字段一致性可能是 Sequence 作用域出口处的零消费断言，不一定是独立的线上布局构造。可选 IE 集合也不能仅凭 Repeat + Dispatch 就认定已解决；还必须明确乱序、重复、未知项、原始顺序保留和结构字段投影。
 
+
+
+#### C1–C11 与双平面模型的关系
+
+C1–C11 仍然是当前执行候选项的名称，不能理解为 ASN.1 抽象类型。目标映射由 [semantic-contracts.zh-CN.md](semantic-contracts.zh-CN.md) 第 2.7.11 节唯一负责。
+
+| 候选 | 当前执行职责 | 目标模型解释 |
+|---|---|---|
+| C1 Primitive | 在有界区域中读写一个类型化载体值 | TypeExpr 叶子类型 + PrimitiveEncoding WirePlan |
+| C2 Sequence | 按顺序传递 Cursor/状态并组合 | Sequence(Component*)；连续线缆布局时使用 SequenceLayout |
+| C3 BoundedRegion | 建立并执行子区域边界 | Region WirePlan；子 TypeExpr 不变 |
+| C4 Choice | 选择并执行一个候选分支 | Choice TypeExpr + ChoiceLayout Selector/分支映射 |
+| C5 Presence | 条件执行或省略子节点 | Component.PresenceSpec + 父布局包含规则 |
+| C6 Repeat | 按终止/基数/限制迭代元素 | SequenceOf TypeExpr + SequenceOfLayout |
+| C7 Placement | 定位分段并执行位所有权检查 | 作用于现有 Component 的 Placement WirePlan |
+| C8 Nested | 进入有界子结构并隔离实例 Scope | TypeRef 或内联组合 TypeExpr + 有界子计划和 InstancePath |
+| C9 OpaqueBytes | 保留不解释的有界字节 | OctetString TypeExpr + Opaque 保留/解释策略 |
+| C10 Delegate | 对精确有界切片调用外部 Codec | 接口声明的 TypeExpr + Delegate WirePlan |
+| C11 Dispatch | 按协议键选择 ProfilePlan 入口 | ProfilePlan.DispatchTable，不是值级 TypeExpr |
+
+该重新归类尚未裁定所有旧节点能否从规范化执行语法中移除。Presence 移除、Choice/Dispatch 规范化以及 TypeRef/Nested 等价性，都需要可观察行为保持性论证。迁移义务在 semantic-contracts.zh-CN.md 第 2.7.13 节明确标记为 OPEN。
+
+概念实例化顺序也应相应调整：先分类抽象类型和 Component；再附加方向相关约束和 Presence；然后推导 Wire Binding 和边界；最后构建执行 WirePlan 并绑定 ProfilePlan DispatchTable。不要从给每个源项目分配一个 C1–C11 节点开始。
+
 ### 7.2 充分性必须回答的问题
 
 对每条协议需求：
