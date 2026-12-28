@@ -313,6 +313,185 @@ For a real protocol instance, the evidence chain is:
 
 A manually authored Lean snapshot proves only facts about that snapshot. It is not Load evidence. Extraction/parsing must preserve custom options and provenance and be reproducible from the pinned source artifact.
 
+## 3. Core vocabulary and ASN.1-aligned type model
+
+**Status: PROPOSED; not accepted or frozen.** This section defines target terminology and semantic layers. It does not authorize implementation or Schema migration. Existing §4 contracts remain the detailed execution baseline until this proposal is reconciled with every dependent section.
+
+### 3.1 Standards basis and scope
+
+Use ASN.1 as the primary reference for abstract type names, component composition, and constraints. Use 3GPP standards as the source of IE, M/O/C, identifier, and wire-layout requirements. Treat BER, DER, and PER as encoding-rule families, not as mandatory wire formats for NAS, GTP, or PFCP.
+
+References: ITU-T X.680 (basic notation/types), X.681 (information object classes/sets), X.682 (constraints), X.683 (parameterization), X.690 (BER/CER/DER), X.691 (PER), 3GPP TS 24.501 (5GS NAS), and TS 29.244 (PFCP). This is an ASN.1-aligned subset, not a commitment to implement the complete ASN.1 language or complete BER/PER in V1.
+
+### 3.2 Five concepts that must remain distinct
+
+| Concept | Question | Semantic owner |
+|---|---|---|
+| Abstract Type | What values can be represented? | TypeExpr |
+| Component | Where does a typed value occur in a containing type? | Component metadata |
+| Constraint | Which values/structures are admissible? | ConstraintSet |
+| Presence | Does a component occur in this direction/context? | PresenceSpec |
+| Wire Encoding | Which bits/octets represent the value? | WirePlan / encoding-rule profile |
+
+A 3GPP Information Element (IE) is a protocol-level component/descriptor, not a new abstract data type. An IE may carry an INTEGER, BIT STRING, OCTET STRING, SEQUENCE, CHOICE, or repeated structure. Its protocol identity and occurrence metadata do not redefine its value type.
+
+### 3.3 ASN.1-aligned TypeExpr vocabulary
+
+| ASN.1 term | Jiesheng TypeExpr | Abstract meaning | Separate wire/constraint facts |
+|---|---|---|---|
+| BOOLEAN | Boolean | Two-valued logical value | Width and bit position |
+| INTEGER | Integer | Mathematical integer | Signedness, width, byte/bit order, value domain |
+| ENUMERATED | Enumerated | Named integer alternatives | Code mapping and extension policy |
+| BIT STRING | BitString | Bit vector | Bit length and bit order |
+| OCTET STRING | OctetString | Octet sequence | Octet length |
+| NULL | Null | Null value | Protocol framing may still exist |
+| SEQUENCE | Sequence | Ordered named components | Physical layout/Placement |
+| CHOICE | Choice | Exactly one selected alternative | Selector source and branch framing |
+| SEQUENCE OF | SequenceOf | Ordered collection of values | Termination, cardinality, execution limits |
+| Type reference | TypeRef(TypeId) | Reuse a declared type | Shared-node identity and scope |
+
+Use Integer/Enumerated for numeric values and named codepoints. Use BitString when bit identity and bit length are part of the abstract value. A four-bit NAS numeric field is not automatically a BitString merely because it occupies four wire bits.
+
+SequenceOf is the V1 collection candidate because order is observable in NAS. Defer SET and SET OF until a NAS/PFCP requirement justifies them and the design defines order-insensitive equality, wire ordering/canonicalization, and duplicate handling. Do not silently interpret a repeated Protobuf field as SET OF.
+
+REAL, OBJECT IDENTIFIER, character-string families, and other ASN.1 types are outside the initial binary subset unless protocol evidence requires them. The type model must remain extensible.
+
+### 3.4 Component, Presence, and Condition
+
+A Component is a named occurrence of a type:
+
+```
+Component {
+  field_id
+  type: TypeExpr
+  presence: PresenceSpec
+  constraints: ConstraintSet
+  wire_binding: WireBinding
+  provenance
+}
+```
+
+Presence is a Component property, not a data type or standalone value constructor:
+
+```
+PresenceSpec :=
+    Required
+  | Optional
+  | Conditional(Condition)
+  | Defaulted(DefaultValue)
+```
+
+Required means the component must occur in the applicable direction. Optional means it may be absent without a protocol condition. Conditional means occurrence follows a typed predicate and an explicit fact-availability strategy. Defaulted means absence denotes a specified abstract value and follows the encoding rule's omission behavior; it is not an alias for Optional.
+
+3GPP M/O/C maps to Required/Optional/Conditional. This mapping does not assume identical sender and receiver behavior. Encode and Decode presence predicates remain independent. Protobuf optionality does not determine wire presence.
+
+Condition is a typed Boolean expression over declared facts (equality, membership, presence, negation, conjunction, disjunction). Each reference identifies field/instance scope, direction, and availability strategy. Unknown is not False. External procedure/session applicability metadata is not silently promoted to a wire-level Condition.
+
+### 3.5 Constraint vocabulary
+
+| Constraint | Applies to | Meaning |
+|---|---|---|
+| ValueRange / ValueSet | Integer, Enumerated | Admissible abstract values |
+| SIZE | BitString, OctetString, SequenceOf | Abstract length in the type's unit |
+| Cardinality | SequenceOf | Direction-specific element-count bounds |
+| ComponentConstraint | Sequence / Choice | Constraints on named components/alternatives |
+| RelationConstraint | Multiple components | Typed cross-field relation |
+| ExtensionPolicy | Extensible types/alternatives | Unknown extension handling |
+
+SIZE is not a wire Length determinant. SIZE constrains an abstract value; a Length determinant frames a wire region. SequenceOf cardinality is not automatically a wire Count. A Count implies cardinality only when the source contract proves it counts exactly those elements and the implication is direction-correct.
+
+CarrierDomain, EncodeDomain, and DecodeDomain remain independent. A receiver may preserve a representable Spare/Reserved codepoint even when Encode must not emit it.
+
+### 3.6 Wire vocabulary: BER and 3GPP
+
+| Wire term | Generic role | Important distinction |
+|---|---|---|
+| Tag | BER identifier: class, number, primitive/constructed bit | Not interchangeable with NAS IEI |
+| Identifier / IEI | Protocol selector or IE identity | NAS/GTP/PFCP encode identifiers differently |
+| Length determinant | Frames a value/region | BER Length, PER length determinant, and protocol Length fields differ |
+| Count determinant | Carries a repeated-element count | Not abstract SIZE/Cardinality |
+| Selector | Selects a CHOICE branch or dispatch entry | May be pre-read, at-cursor, or positioned |
+| Region | Explicit bounded interval | Generic execution boundary |
+| Placement | Positions fields/segments in a coordinate frame | Layout, not abstract type |
+| ByteOrder / BitOrder | Numeric and bit-coordinate interpretation | Wire properties |
+| Terminator | Ends a marker-terminated region/list | Protocol wire behavior |
+
+BER Tag and 3GPP IEI may both identify content, but their structures and semantics differ. They may lower to a shared selector/identifier role only if their distinct wire contracts remain explicit. Do not force all protocols into one universal TLV node.
+
+NAS Type 1/2/3/4/6 IE formats and GTP/PFCP TV/TLV variants are source-level wire patterns. Lower them compositionally into values, selectors, length/count determinants, regions, and placement. They are not abstract types or protocol-specific Runtime constructors.
+
+### 3.7 Extension, unknown values, opaque data, and delegation
+
+Keep distinct:
+- ASN.1 extensibility: future additions permitted by a type's extension contract;
+- Spare/Reserved: protocol-defined codepoints/bits with explicit sender/receiver handling;
+- Unknown IE/identifier: identifier not mapped by the current Profile;
+- OpaqueBytes: bounded bytes whose inner structure is not interpreted, with explicit retention policy;
+- Delegate: bounded handoff to another Codec under an explicit interface/error contract;
+- Open type: abstract type selected through an information-object/table relation.
+
+Open type is not synonymous with OpaqueBytes or Delegate. It is not assumed to be a V1 constructor until a concrete NAS/PFCP mapping requires it. Unknown extension preservation must not be inferred from Spare handling.
+
+### 3.8 Reclassification of the current eleven constructors
+
+| Current constructor | Proposed layer/name | Proposed disposition |
+|---|---|---|
+| Primitive | Primitive Type + primitive WirePlan | Keep a primitive execution node; its abstract type is Boolean/Integer/Enumerated/BitString/OctetString/Null. Do not rename every leaf Scalar. |
+| Sequence | Sequence Type / sequential layout | Keep; abstract component order and physical layout are separate. |
+| BoundedRegion | Region / length framing | Keep as a WirePlan boundary; Length is a determinant/expression, not a type. |
+| Choice | Choice Type + selector WirePlan | Keep; selector source and branch mapping are wire metadata. |
+| Presence | Component.PresenceSpec | Remove as a standalone constructor after all dependent contracts migrate. |
+| Repeat | SequenceOf Type + repeat WirePlan | Abstract collection becomes SequenceOf; termination/cardinality/limits remain separate wire semantics. |
+| Placement | Placement WirePlan | Keep as physical layout, not abstract value type. |
+| Nested | TypeRef / shared subplan reference | Replace special nested constructor; preserve instance Scope and boundaries. |
+| OpaqueBytes | OctetString + opaque retention policy | Keep bounded opaque operation; Opaque is not an ASN.1 primitive type. |
+| Delegate | Delegate WirePlan | Keep explicit Codec handoff boundary. |
+| Dispatch | ProfilePlan.DispatchTable | Move message/IE entry routing outside TypeExpr and ordinary PlanNode; use Choice for in-message alternatives. |
+
+This is a target classification, not an approved deletion/rename list. Existing contracts remain authoritative until dependent sections and mappings are reconciled. This proposal changes no Schema field, option number, Registry entry, or Rust symbol.
+
+### 3.9 Target two-plane model
+
+```
+TypeExpr
+  = Boolean | Integer | Enumerated | BitString | OctetString | Null
+  | Sequence(Component*)
+  | Choice(Alternative*)
+  | SequenceOf(TypeExpr)
+  | TypeRef(TypeId)
+
+Component
+  = FieldId × TypeExpr × PresenceSpec × ConstraintSet
+    × WireBinding × Provenance
+
+WirePlan
+  = PrimitiveEncoding(TypeExpr, PrimitiveWireSpec)
+  | SequenceLayout(OrderedBindings)
+  | ChoiceLayout(SelectorSpec, BranchPlans)
+  | SequenceOfLayout(Termination, Cardinality, ElementPlan)
+  | Region(BoundarySpec, ChildPlan, TailPolicy)
+  | Placement(SegmentPlan*)
+  | OpaqueBytes(LengthSpec, RetentionPolicy)
+  | Delegate(InterfaceId, BoundarySpec, InterfaceContract)
+
+ProfilePlan
+  = DispatchTable × MessageEntry* × SharedNodeTable × Provenance
+```
+
+This is a conceptual target, not frozen grammar. TypeExpr alone does not determine bit positions, byte order, Tag/IEI representation, or Length framing. WirePlan supplies those facts without changing the abstract type.
+
+### 3.10 Adoption sequence and non-goals
+
+Before replacing the current execution grammar:
+1. Map the pinned NAS Schema standards-first into TypeExpr, Component, constraints, and WirePlan.
+2. Check NEWNAS independently; do not infer its options/Registry from NAS.
+3. Complete the PFCP reuse/gap inventory.
+4. Reconcile every current constructor contract and composition example against the two-plane model.
+5. Synchronize grammar coverage, Schema requirements, Rust mapping, and formal vocabulary.
+6. Obtain independent review and explicit Owner acceptance.
+
+This proposal does not turn Jiesheng into a general ASN.1 compiler; require NAS/GTP/PFCP to use BER/PER; equate Tag with IEI, SIZE with Length/Count, or OPTIONAL with 3GPP Conditional; or authorize Schema migration, Rust implementation, or formal proof work.
+
 ## 3. Minimal CoreSyntax grammar
 
 ### 3.1 Grammar
