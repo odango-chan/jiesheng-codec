@@ -154,12 +154,14 @@ A condition may read only facts in its statically declared dependency set. Each 
 
 A SourceContract is the tuple:
 
-    S = (sourceId, profileVersion, descriptorGraph,
-         typedOptions, registry, clauseMap, unknownOptionsRaw)
+    S = (sourceId, protocolId, encodingRuleId, semanticContractVersion,
+         descriptorGraph, typedOptions, registry, clauseMap, unknownOptionsRaw)
 
 unknownOptionsRaw retains every unrecognized option/extension's field number, wire type, raw encoded value, descriptor path, and source artifact provenance. A parser that discards unknown option bytes cannot satisfy this SourceContract.
 
 It contains:
+- protocolId and encodingRuleId, which identify the protocol and its wire encoding rules from the source itself;
+- required semanticContractVersion and applicable Registry identity/version;
 - exact DescriptorSet identity and digest;
 - message/field/enum types, cardinality, explicit presence, oneof membership;
 - meaningful declaration and wire-layout ordering;
@@ -595,7 +597,7 @@ Each error records stage (Load, Encode, Decode, Delegate), stable source/node id
 For each direction define:
 - A(u): inputs that must succeed;
 - R(u): inputs that must reject;
-- U(u): inputs outside the supported profile or missing required external assumptions.
+- U(u): inputs outside Runtime support or whose required facts cannot be derived from the Schema/current input. Such inputs are explicitly rejected by Load/Decode/Encode; they are not repaired with caller-supplied Context.
 
 A and R are disjoint. U is not silently accepted. The contract states whether U is mandatory rejection or outside the theorem's quantified scope; public API should normally reject unsupported required semantics.
 
