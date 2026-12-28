@@ -25,7 +25,7 @@ Jiesheng Codec 不需要重新设计一套 NAS Schema。本仓库 `examples/NAS/
 
 该包报告的结构验证结果为 PASS=10017、FAIL=0、SKIP=73、PARTIAL=0。这些数字只代表 Schema 验证结果，不代表 Codec Runtime 正确性。
 
-该包还记录了 3 条 INCOMPLETE 规则、258 条标记为 SEMANTIC_ONLY 的外部上下文条件。完整 NAS 二进制 Decode/Encode Runtime 尚未实现。rights_status 仍为 review-required。
+该包还记录了 3 条 INCOMPLETE 规则和 258 条 SEMANTIC_ONLY 条件。后者是更高层协议适用性元数据，不是基础结构 Codec 的调用方输入，也不是线缆布局前置条件；详见 [Registry v8 条件审计](semantic-only-condition-audit.zh-CN.md)。完整 NAS 二进制 Decode/Encode Runtime 尚未实现。rights_status 仍为 review-required。
 
 ## 2. 映射目标
 
@@ -144,7 +144,7 @@ NAS Layout 语言目前定义了以下步骤：
 
 | 规则类型 | 数量 | 通用语义候选 | 第一轮判定 |
 |---|---:|---|---|
-| CONDITIONAL | 380 | Presence + Condition + 类型化事实/依赖查询 | 候选为 Normalize；其中 258 条为 SEMANTIC_ONLY，必须排除在基础结构执行之外 |
+| CONDITIONAL | 380 | Presence + Condition + 类型化事实/依赖查询 | 122 条可执行；258 条作为 SEMANTIC_ONLY 元数据保留，但基础结构 Codec 不执行 |
 | ELEMENT_LAYOUT | 205 | Sequence + 有界区域 + Choice + Repeat + Delegate | 候选为 Normalize；必须明确每个步骤序列和终止模式的 Plan 合同 |
 | DELEGATED_STRUCTURE | 115 | 有界 Delegate / OpaqueBytes | 114 条标记为 DELEGATED，1 条为 INCOMPLETE。边界已知不等于内部内容已验证 |
 | LENGTH_DERIVATION | 82 | Length + 被测量区域 + 起点/包含策略 | 候选为 Normalize；必须明确长度起点、包含字节、单位、宽度和父边界 |
@@ -160,7 +160,7 @@ NAS Layout 语言目前定义了以下步骤：
 - `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT`
 - `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION`
 
-固定 Registry 中有 258 条 SEMANTIC_ONLY 条件规则。这些规则描述外部过程/上下文适用性，基础 Codec 不能把它们当作纯结构字段存在性条件执行。
+固定 Registry 中有 258 条 SEMANTIC_ONLY 条件规则。每条规则有一个 Binding，且至少包含一个外部 Context Flag。它们描述更高层协议适用性，不定义线缆封装。基础结构 Codec 保留其类型化元数据，但不执行这些条件。准确数量、Scope/Relation 分布、Context Key 清单和线缆布局交叉检查见 [semantic-only-condition-audit.zh-CN.md](semantic-only-condition-audit.zh-CN.md) 及其 CSV 清单。
 
 ### 4.1.2 NAS 线上封装已经比 BER TLV 更丰富
 
@@ -190,7 +190,7 @@ NAS Layout 语言目前定义了以下步骤：
 | 消息和 IE Value 结构 | 类似 Sequence 的有序记录 | 保留声明顺序元数据和精确父区域 | 候选映射；仍需逐个核实具体结构 |
 | 带 Discriminator 元数据的 Protobuf oneof | 类似 Choice 的选中分支 | 从 Wire、兄弟字段、祖先字段或嵌入 IEI 读取选择器；约束分支边界 | 候选映射；NAS Options 已类型化声明选择器来源 |
 | Optional IE | Optional 字段 | 缺失时消费 0 字节；通过 IE Dispatch 判定存在，不能根据剩余字节猜测 | Framing 合同已有；通用组合审查待完成 |
-| Conditional IE | Optional + PresenceCondition | 仅在声明的事实可用时求值；SEMANTIC_ONLY 保留为高层元数据 | 部分完成；外部上下文规则不由基础 Codec 执行 |
+| Conditional IE | Optional + PresenceCondition | 按线上实际存在性进行 Dispatch/解析；只执行 wire-executable 条件；保留但不执行 SEMANTIC_ONLY 元数据 | 结构映射候选；协议适用性校验属于独立层 |
 | 重复 IE/列表 | 类似 SequenceOf 的重复结构，但不必然等同 ASN.1 SEQUENCE OF | 按 Count、Marker 或父区域结束终止；检查进度并保留顺序 | 候选映射；各终止模式需要独立合同 |
 | V / TV / 共享半字节 | BitString / 定宽标量 | 绝对位坐标、MSB 约定、共享 Octet 所有权 | 已有 Framing 示例；完整 Placement 组合审查待完成 |
 | TLV / TLV-E / LV / LV-E | 长度限定字段 | 前缀宽度、大端解释、测量内容和父边界包含关系 | 已有 Framing 示例；通用 Length/BoundedRegion 合同仍为提案 |
@@ -224,7 +224,7 @@ NAS Layout 语言目前定义了以下步骤：
 |---|---|---|
 | NAS-GAP-01 | 共享 Octet 和半字节字段 | 定义位所有权、共享 Cursor 消费、读改写和重叠规则，不能只依赖字节级 Sequence |
 | NAS-GAP-02 | 多种 Selector 来源 | 定义一个按来源和作用域参数化的通用 Choice/Dispatch 合同，或论证需要独立 Plan 节点；不能增加 NAS 专用 Runtime 分支 |
-| NAS-GAP-03 | 依赖不可用/外部事实的 Condition | 分离结构存在性和过程适用性；定义 KnownAbsent、NotYetAvailable、ExternalInputMissing 行为 |
+| NAS-GAP-03 | Wire-executable 条件与 SEMANTIC_ONLY 适用性元数据 | 定义 Load 校验和无损保留；基础 Codec 不要求调用方 Context；更高层过程校验独立处理 |
 | NAS-GAP-04 | 多种 Length 格式和起点 | 定义测量区域、前缀包含规则、起点、单位、宽度选择、溢出检查和父边界包含关系 |
 | NAS-GAP-05 | Count/Marker/End 重复 | 定义终止模式、进度、空元素策略、计数一致性和尾部处理 |
 | NAS-GAP-06 | Placement 和 Trailer | 定义坐标系、Anchor、Segment 所有权、空洞、互斥重叠和父区域精确消费 |
@@ -238,7 +238,7 @@ NAS Layout 语言目前定义了以下步骤：
 本轮是源清单和语义类别审计。**尚未**逐条将 833 条规则关联到具体消息/字段路径，也没有对 669 条记录逐一重新推导规范条款。以下工作仍未完成：
 
 1. 将三条 INCOMPLETE 规则解析到准确的受影响消息/字段路径，并确定阻断范围。
-2. 枚举全部 258 条 SEMANTIC_ONLY Condition，按外部事实命名空间和协议过程分类。
+2. 已枚举全部 258 条 SEMANTIC_ONLY 规则，并审计了它们与基础 Codec 的边界。其协议过程语义可由未来更高层符合性项目分析；这不阻断无状态线缆 Decode/Encode。
 3. 将全部 114 条 DELEGATED 规则与精确字节边界及委托责任方关联。
 4. 将 205 条 ELEMENT_LAYOUT 规则映射到九种 Layout Step，并分类终止模式。
 5. 审计全部 10 条 PLACEMENT 规则的 Anchor、Segment、共享 Octet 所有权、空洞和重叠。
