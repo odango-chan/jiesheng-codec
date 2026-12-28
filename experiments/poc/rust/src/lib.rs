@@ -232,7 +232,7 @@ mod tests {
 
     #[test]
     fn descriptor_set_preserves_custom_field_options() {
-        let bytes = std::fs::read("fixtures/demo.descriptor.pb")
+        let bytes = std::fs::read("experiments/poc/fixtures/demo.descriptor.pb")
             .expect("CI generates the shared descriptor fixture with protoc");
         let pool = load_descriptor_set(&bytes).expect("descriptor pool loads");
         let extension = pool.get_extension_by_name("jiesheng.poc.wire_hint")
