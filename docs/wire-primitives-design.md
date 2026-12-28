@@ -340,3 +340,67 @@ Not included yet:
 - NAS message end-to-end adapter.
 
 Those are separate design slices. Their absence must be reflected in the supported-construct manifest.
+
+
+## 11. Root output coverage and reserved-bit policy
+
+A bit writer preserving neighboring bits is necessary but not sufficient to define a complete encoded message. The root Encode operation must also define every output bit in its declared output extent.
+
+For each output bit, exactly one of these applies:
+1. **FieldOwned:** a Primitive/child writes the bit;
+2. **ReservedConstant(value):** the profile declares the required fixed value, commonly zero;
+3. **CopyFromBaseWire:** the caller explicitly supplies a base wire image and the contract permits preserving that bit;
+4. **OpaquePreserved:** a bounded opaque value supplies the exact bit sequence;
+5. **PermittedRemainder:** the enclosing framing contract explicitly permits the bit to remain outside the encoded message extent.
+
+No bit may be silently uninitialized, silently zero-filled, or silently copied from unrelated input. For a fresh Encode with no base wire, CopyFromBaseWire is unavailable. The root plan must prove complete coverage by these policies before it can be accepted for Encode.
+
+The low-level write_bits primitive is responsible for bounds, value range, and preserving all bits outside its target interval. The plan executor is responsible for static ownership/conflict checks and root coverage. Do not put plan-level ownership bookkeeping into the hot bit loop unless profiling proves it necessary.
+
+## 12. Failure atomicity and cursor commit
+
+The low-level reader receives the cursor by value and returns a new cursor only on success. It never mutates a shared cursor before all bounds checks pass.
+
+The low-level writer validates width, value range, region bounds, and output capacity before the first bit mutation. After those checks, its loop is infallible with respect to the validated slice range. A failed validation leaves the output unchanged.
+
+At the Sequence level, child state is committed only after the child succeeds. A practical implementation may:
+- use a child-local cursor copied from the parent cursor;
+- stage only the child value/result and commit the returned cursor after success;
+- use an output writer checkpoint (length/bit position) and truncate/restore on failure;
+- or write into a bounded child staging region when overlapping mutable borrows make checkpoints unsafe.
+
+Do not clone the entire accumulated output buffer for every child. For a public Encode call, the whole output buffer is private until the root succeeds, so returning Err drops it and provides whole-message atomicity.
+
+## 13. Error and boundary classification for this slice
+
+| Condition | Stage | Error | State guarantee |
+|---|---|---|---|
+| Source octet < 1 or bit number outside 1..=8 | Load | InvalidDescriptorCoordinate | No Plan emitted |
+| Numeric width = 0 or >64 in this slice | Load | UnsupportedWidth / InvalidFieldWidth | No Plan emitted |
+| Runtime value does not fit width | Encode | ValueOutOfRange | Output unchanged for the attempted field |
+| Cursor outside active Region | Decode/Encode | InvalidCursor | Cursor/output unchanged |
+| Requested field crosses Region end | Decode | OutOfRegion or TruncatedInput | Cursor unchanged |
+| Requested field crosses input extent | Decode | TruncatedInput | Cursor unchanged |
+| Output slice does not cover target Region | Encode | OutputTooSmall | Output unchanged |
+| Checked position/length arithmetic overflows | Load or execution | ArithmeticOverflow | No indexing/allocation/mutation occurs |
+| Two active plan fields own the same bit without an explicit compatible rule | Load | OverlappingOwnership | No Plan emitted |
+| Root output bit has no declared owner or fill/preserve policy | Load | IncompleteOutputCoverage | No encodable Plan emitted |
+
+Load errors concern invalid static layout/profile metadata. Runtime errors concern actual values, input truncation, or supplied output capacity. Do not defer a statically knowable overlap or invalid width until a packet is being processed.
+
+## 14. Concrete NAS descriptor mapping checkpoint
+
+The source-to-runtime mapping for this slice is:
+
+| Source item | Normalized plan | Rust representation |
+|---|---|---|
+| custom option carrying source octet/bit coordinate | checked conversion to absolute BitPos during Load | validated BitPos |
+| numeric Protobuf field with declared width | Primitive(FieldId, Unsigned(width), coordinate, bit order) | u64 value plus width metadata |
+| fixed ordered V fields with adjacent cursor boundaries | Sequence(children, tail policy) | immutable child plan list |
+| fixed fields sharing an octet but having distinct bit intervals | Placement or a positioned fixed-layout plan | prevalidated absolute bit intervals |
+| byte-aligned fixed-width byte field | Primitive(Bytes, fixed octet count) | borrowed/owned byte slice |
+| unknown wire-affecting option | Load rejection | LoadError |
+
+The final row is important: the DescriptorPool successfully exposing a custom option does not by itself prove that the option is understood. Every recognized option value must map to one typed plan parameter; unknown values fail closed.
+
+The exact custom-option names and coordinate fields must be taken from the pinned NAS DescriptorSet/Schema contract when the loader slice is designed. Do not infer those names from this generic table.
