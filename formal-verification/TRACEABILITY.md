@@ -158,3 +158,6 @@ Inspection of the exact NAS workflow source, its run log, and the six affected L
 The no-per-message rule is explicit: the main generic theorem quantifies over every SourceContract and Plan satisfying the frozen profile and Load preconditions. Adding a message that uses existing constructors requires a Schema instance, generated/profile conformance evidence, and independent vectors—not a new hand-authored Lean theorem. A new proof is needed only for a genuinely new semantic constructor/rule or a protocol-specific claim not reducible to the generic contract.
 
 These are theorem contracts for review, not accepted/frozen Lean declarations. No T0–T8 status is upgraded by writing them.
+
+
+The T5/T6 contracts also include explicit must-reject obligations: malformed/truncated/out-of-region/ambiguous Decode inputs and prohibited/ill-typed/out-of-range Encode values must return the specified error category and stage, with no successful partial value/output and with declared error precedence.
