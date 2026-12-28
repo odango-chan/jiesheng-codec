@@ -500,7 +500,7 @@ These are not automatically unsupported. They demonstrate that ElementLayout is 
 4. Encode must require exactly one selected member when the protocol contract requires a choice. Decode must select exactly one branch from the declared wire selector and reject unknown/ambiguous values according to the profile's unknown-branch policy.
 5. The branch's value layout and the selector's physical ownership must be separate. A discriminator may be a sibling/ancestor field already consumed by the parent and must not be emitted a second time by the Choice branch.
 
-The next oneof audit must trace all 35 groups to their exact selector source, branch condition, message scope, branch boundary, unknown-selector behavior, and independent Encode/Decode obligations. In particular, inspect the four no-ElementLayout groups and the two FIELD-step groups before declaring the oneof-to-Choice lowering closed.
+Sections 4.1.13 and 4.1.14 separate selector coverage from boundary and semantic checks.
 
 
 #### First selector traces: six representative oneof groups
@@ -521,7 +521,7 @@ Two conclusions follow:
 1. Choice selector is not necessarily one scalar field. The Remote UE example requires a tuple of protocol and indicator bits. The SUCI example requires an ancestor-scoped field. The Service-level-AA example uses a discriminator value carried by a sibling field. These must share one typed selector model without collapsing their source scopes.
 2. A oneof can be optional at the wire level. QoS Rule and Remote UE have protocol states in which no alternative is present. The generic grammar must represent Presence around Choice, rather than requiring every in-memory oneof to select a branch on every message.
 
-The remaining 29 groups with explicit ONE_OF_VARIANT steps still need the same selector/branch-boundary/unknown-value review. The two FIELD-step groups and four no-ElementLayout groups remain the highest-priority counterexamples for testing the generic normalizer.
+
 
 
 ### 4.1.13 Full census of the 29 explicit ONE_OF_VARIANT groups
@@ -631,6 +631,28 @@ The 29 explicit Choice groups are structurally traceable. Their selector-source 
 
 No new CoreSyntax constructor is justified by this census. The existing grammar must demonstrate a composition of Choice, Presence, Field/Primitive, BoundedRegion, Delegate, and bit ownership. The unknown packet-filter component remains an explicit fail-closed case. The CP-PRUK/64-bit-string combination remains an explicit unsupported selector combination.
 
+### 4.1.14 Six choices without a ONE_OF_VARIANT step
+
+This audit uses the pinned [registry](../../../examples/NAS/schema/nas_rules.proto), [5GMM IEs](../../../examples/NAS/schema/nas_5gmm_ies.proto), [5GSM IEs](../../../examples/NAS/schema/nas_5gsm_ies.proto) and [options contract](../../../examples/NAS/nascodec/v1/nas_options.proto). Counts refer only to oneof members. Conditions on surrounding fields are counted separately from branch selection.
+
+Five groups supply 20 member references to five rules. All 20 bindings are BOTH and BICONDITIONAL. The sixth group supplies four explicit discriminators. Together with §4.1.13 this gives **35 groups, 154 members, 97 condition references to 29 rules, and 63 members with explicit discriminator values**. Eleven members occur in both sets. Five occur in neither. These counts establish coverage of the declarations only.
+
+| Group and source | Encode obligation | Decode boundary and negative case |
+|---|---|---|
+| `QosRule.packet_filter_list` · `R-QOSRULE-PACKET-FILTER-LIST-VARIANT` | Operations 1/3/4 count full filters. Operation 5 counts identifiers. Operations 2/6 select no member and derive zero per `R-COUNT-QOSRULE-PACKET-FILTERS`. | Read exactly the derived count within the rule. An absent list consumes zero octets. Reject a nonzero count for 2/6 before reading any trailer. |
+| `RemoteUeProtocolAndAddressInformation.address_information` · `R-REMOTE-UE-ADDRESS-INFORMATION-VARIANT` | For IPv4, match the UDP and TCP flags to no ranges, UDP, TCP or both. Emit UDP first when both are set. | IPv6 selects a /64 prefix. Ethernet selects a MAC address. Unstructured and No IP info consume no address. A missing second range cannot downgrade the two-range branch. |
+| `FiveGsMobileIdentity.identity` · `R-5GMM-MOBILE-IDENTITY-VARIANT` | Select one of seven members. Preserve present zero values in the upper five bits under `R-5GMM-MOBILE-IDENTITY-OCTET1-BITS`. | Read the low three type bits and the dependent upper bits from one octet. No Identity selects an empty payload. An unset oneof loses this selection. |
+| `SuciIdentity.suci_content` · `R-5GMM-MOBILE-IDENTITY-SUCI-VARIANT` | Resolve `supi_format` from the enclosing FiveGsMobileIdentity instance. IMSI selects the structured branch. NAI/GCI/GLI select the NAI branch. | For IMSI reserve seven fixed octets before scheme output. Reject truncation or missing ancestor context. Never borrow a format from another identity. |
+| `ServiceLevelAaServerAddress.address` · `address_type` | Match 1/2/3/4 to IPv4/IPv6/IPv4v6/FQDN. Type 3 writes 32 then 128 bits. | Bound type 4 before invoking `R-DELEGATED-FQDN`. Types 1/2 use bytes without a local fixed width. A parent limit alone cannot check exact size. |
+| `PduAddress.pdu_address_information` · `R-PDU-ADDRESS-INFORMATION-VARIANT` | Types 1/2/3 write 4/8/12 octets. Type 3 writes the interface identifier before IPv4. | After the first octet, advance once by the selected width. The next zero-based value offset is 5/9/13. Never consume the trailer as address data. |
+
+#### Proposed checks and unresolved contracts
+
+- **QoS rule (§9.11.4.13).** Start just after the length field. Under the pinned `R-QOSRULE-PRECEDENCE` and `R-QOSRULE-QFI-OCTET` biconditionals, operation 6 requires both trailer octets. Operation 2 excludes both. `R-QOSRULE-TRAILER-OCTETS` places them at the list end even when the list consumes nothing. Candidate bodies are `C0 01 01` (length 3, precedence 1, segregation 0, QFI 1) and `40` (length 1). Compare with `C0` and `C0 01`. Both fail the pinned bindings. Whether modification permits omission needs independent review against TS 24.501 V19.6.2.
+- **PDU address (§9.11.4.10).** `R-PDU-ADDRESS-SMF-LINK-LOCAL-PRESENCE` tests SI6LLA = 1 and direction other than MS-to-network. This predicate alone cannot reject an uplink flag of 1 with no trailer. Check flag legality separately. `R-PDU-ADDRESS-SMF-LINK-LOCAL-PLACEMENT` establishes order. The 16-octet size appears in prose. Require typed evidence before enforcing it. For type 3 with the trailer enabled, compare 28/29/30 total value octets against the intended 29.
+- **EPS bearer identity (§9.11.4.12, explicit group).** `QosFlowParameter.value` selects this member at identifier 0x07. `R-QFD-EPS-BEARER-IDENTITY-MO` makes presence equivalent to a non-uplink direction. Applied to all members, a downlink 0x01 would also require the 0x07 member. Check whether evaluation is restricted to the selected branch. Preserve the uplink prohibition. Do not silently weaken the binding.
+
+These are unexecuted design vectors. At Load, report unresolved widths and condition scope before admitting the affected paths. On a failed branch, stay inside the enclosing limit and publish no partial value or output. No additional generic constructor follows from this inventory.
 
 ## 5. NAS-to-CoreSyntax mapping deliverable
 
