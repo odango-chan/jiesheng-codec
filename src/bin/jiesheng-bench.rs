@@ -40,7 +40,8 @@ fn main() {
     let extension = validation_pool.get_extension_by_name("jiesheng.poc.wire_hint").expect("custom extension preserved");
     let sample = validation_pool.get_message_by_name("jiesheng.poc.Sample").expect("Sample descriptor");
     let field = sample.get_field_by_name("id").expect("id field");
-    let option_value = field.options().get_extension(&extension);
+    let options = field.options();
+    let option_value = options.get_extension(&extension);
     assert_eq!(option_value.as_ref(), &Value::String("unsigned".to_string()));
 
     let mut load_samples = Vec::new();
