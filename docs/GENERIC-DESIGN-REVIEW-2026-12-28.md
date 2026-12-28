@@ -305,3 +305,17 @@ Do not report the generic design as complete or the Rust POC as CI-passing until
 ### 9.1 Exact CI evidence clarification
 
 The latest visible POC workflow run is [52228903081](https://github.com/odango-chan/jiesheng-codec/actions/runs/52228903081), whose workflow head was 9eb54af1395c8f3f14950ab18a6c7656a62ce8a3. It completed SUCCESS and ran the earlier four-test Rust suite. The bounded Region/value-range correction in src/lib.rs is commit 9d1aceb1db25adfb5f3258831d6369e67e92a357 and has no check runs; the current PR head is newer still. Therefore the visible SUCCESS does not validate the 10-test source currently in the branch.
+
+
+### 9.2 Sequence contract made concrete
+
+Added Section 18 to docs/wire-primitives-design.md with:
+- exact parent-supplied cursor rule;
+- 3-bit + 5-bit worked decode/encode transitions over 0xB2;
+- absent Presence child consuming zero bits;
+- child-failure behavior and parent commit boundary;
+- ExactEnd / ReturnRemainder / ExplicitRemainder terminal policies;
+- illustrative Rust DecodeOutcome/SequencePlan interfaces;
+- SEQ-001..SEQ-010 acceptance cases.
+
+The generic CoreSyntax grammar and semantic rule are synchronized: Sequence now carries an explicit SequenceTailPolicy. This is still a design contract; no Sequence executor has been implemented.
