@@ -163,3 +163,463 @@ Do not infer missing assumptions from theorem names or README prose. Extract the
 - [Lean source directory at inspected commit](https://github.com/odango-chan/nas-codec/tree/e87ce8adf53550152b2f3858e69aecd599a373fd/formal/lean)
 
 **Disposition:** module/theorem-name inventory complete for the inspected commit; theorem-signature/assumption normalization remains OPEN. No proof is promoted to whole-Codec or Rust-refinement status by this inventory.
+
+## 7. Full declaration types extracted from the exact Lean source
+
+### 7.1 Modules formal/lean/BranchSelectionProof.lean through formal/lean/CiotOccurrenceSnapshotProof.lean
+
+### formal/lean/BranchSelectionProof.lean
+
+- Blob: `33ced38019755863c376991a7ec156cf4e5371c9`
+- Namespace: `PlacementProof`
+- Imports: import RegistryValidationProof
+- Theorem declarations: 7
+
+**PlacementProof.select_branch_nil** — in explicit axiom allowlist
+
+```lean
+theorem select_branch_nil :
+    selectBranch [] = none
+```
+
+**PlacementProof.select_branch_true** — in explicit axiom allowlist
+
+```lean
+theorem select_branch_true
+    (branch : Branch) (rest : List Branch)
+    (h : evalCondition branch.guard = some true) :
+    selectBranch (branch :: rest) = some branch.tag
+```
+
+**PlacementProof.select_branch_false** — in explicit axiom allowlist
+
+```lean
+theorem select_branch_false
+    (branch : Branch) (rest : List Branch)
+    (h : evalCondition branch.guard = some false) :
+    selectBranch (branch :: rest) = selectBranch rest
+```
+
+**PlacementProof.select_branch_unknown** — in explicit axiom allowlist
+
+```lean
+theorem select_branch_unknown
+    (branch : Branch) (rest : List Branch)
+    (h : evalCondition branch.guard = none) :
+    selectBranch (branch :: rest) = none
+```
+
+**PlacementProof.select_branch_some_mem** — in explicit axiom allowlist
+
+```lean
+theorem select_branch_some_mem
+    (branches : List Branch) (tag : Nat)
+    (h : selectBranch branches = some tag) :
+    ∃ branch, branch ∈ branches ∧ branch.tag = tag ∧
+      evalCondition branch.guard = some true
+```
+
+**PlacementProof.select_branch_deterministic** — in explicit axiom allowlist
+
+```lean
+theorem select_branch_deterministic
+    (branches : List Branch) (left right : Nat)
+    (hleft : selectBranch branches = some left)
+    (hright : selectBranch branches = some right) :
+    left = right
+```
+
+**PlacementProof.select_branch_none_of_all_false** — in explicit axiom allowlist
+
+```lean
+theorem select_branch_none_of_all_false
+    (branches : List Branch)
+    (h : ∀ branch, branch ∈ branches →
+      evalCondition branch.guard = some false) :
+    selectBranch branches = none
+```
+
+### formal/lean/ByteFieldListLengthIffProof.lean
+
+- Blob: `b5668eb32559f632c5f688cf4269316c5a50c48f`
+- Namespace: `PlacementProof`
+- Imports: import ByteFieldListLengthProof
+- Theorem declarations: 1
+
+**PlacementProof.encodeFieldListBytes_length_zero_iff** — in explicit axiom allowlist
+
+```lean
+theorem encodeFieldListBytes_length_zero_iff
+    (fields : List (Nat × Nat))
+    (hdiv : 8 * (totalFieldWidth fields / 8) = totalFieldWidth fields) :
+    (encodeFieldListBytes fields).length = 0 ↔
+      totalFieldWidth fields = 0
+```
+
+### formal/lean/ByteFieldListLengthProof.lean
+
+- Blob: `8bcff40deb917f70dc2606ff19b9c597e926105d`
+- Namespace: `PlacementProof`
+- Imports: import ByteFieldListProof
+- Theorem declarations: 1
+
+**PlacementProof.encodeFieldListBytes_length** — in explicit axiom allowlist
+
+```lean
+theorem encodeFieldListBytes_length (fields : List (Nat × Nat)) :
+    (encodeFieldListBytes fields).length = totalFieldWidth fields / 8
+```
+
+### formal/lean/ByteFieldListProof.lean
+
+- Blob: `07e9079b58107e4ae728928d9d155d99e5d13d55`
+- Namespace: `PlacementProof`
+- Imports: import FieldListPackingProof
+- Theorem declarations: 3
+
+**PlacementProof.fieldList_pow_eq_byte_pow** — in explicit axiom allowlist
+
+```lean
+theorem fieldList_pow_eq_byte_pow
+    (fields : List (Nat × Nat))
+    (hdiv : 8 * (totalFieldWidth fields / 8) = totalFieldWidth fields) :
+    2 ^ totalFieldWidth fields = 256 ^ (totalFieldWidth fields / 8)
+```
+
+**PlacementProof.decode_encode_field_list_bytes** — in explicit axiom allowlist
+
+```lean
+theorem decode_encode_field_list_bytes
+    (fields : List (Nat × Nat))
+    (hfit : ∀ pair ∈ fields, pair.1 < 2 ^ pair.2)
+    (hdiv : 8 * (totalFieldWidth fields / 8) = totalFieldWidth fields) :
+    decodeFieldListBytes fields (encodeFieldListBytes fields) = fields
+```
+
+**PlacementProof.encode_decode_field_list_bytes** — in explicit axiom allowlist
+
+```lean
+theorem encode_decode_field_list_bytes
+    (fields : List (Nat × Nat)) (octets : List Nat)
+    (hvalid : ∀ octet, octet ∈ octets → octet < 256)
+    (hdiv : 8 * (totalFieldWidth fields / 8) = totalFieldWidth fields)
+    (hlen : octets.length = totalFieldWidth fields / 8) :
+    encodeFieldListBytes (decodeFieldListBytes fields octets) = octets
+```
+
+### formal/lean/CheckedUInt64NoneIffProof.lean
+
+- Blob: `4c6258ce6bca11ddfd41fb08a01f12b5abed679c`
+- Namespace: `PlacementProof`
+- Imports: import ErrorBoundaryProof
+- Theorem declarations: 1
+
+**PlacementProof.checked_uint64_add_none_iff** — in explicit axiom allowlist
+
+```lean
+theorem checked_uint64_add_none_iff (left right : UInt64) :
+    checkedUInt64Add left right = none ↔
+      2 ^ 64 ≤ left.toNat + right.toNat
+```
+
+### formal/lean/CheckedUInt64SomeIffProof.lean
+
+- Blob: `e8e3d3b6b011b9a807c5886a042990d798390987`
+- Namespace: `PlacementProof`
+- Imports: import CheckedUInt64NoneIffProof
+- Theorem declarations: 1
+
+**PlacementProof.checked_uint64_add_some_iff** — in explicit axiom allowlist
+
+```lean
+theorem checked_uint64_add_some_iff
+    (left right result : UInt64) :
+    checkedUInt64Add left right = some result ↔
+      left.toNat + right.toNat < 2 ^ 64 ∧
+        result.toNat = left.toNat + right.toNat
+```
+
+### formal/lean/CiotContainerCharacterizationProof.lean
+
+- Blob: `9d0160dc9fbed94bfe789ecb1dc55aea6787dc03`
+- Namespace: `PlacementProof`
+- Imports: import CiotContainerValidityProof
+- Theorem declarations: 2
+
+**PlacementProof.decodeCiot_some_iff** — in explicit axiom allowlist
+
+```lean
+theorem decodeCiot_some_iff
+    (w : List Nat) (m : CiotMessage) :
+    decodeCiot w = some m ↔
+      LegalCiot m ∧ encodeCiot m = w
+```
+
+**PlacementProof.decodeCiot_none_iff** — in explicit axiom allowlist
+
+```lean
+theorem decodeCiot_none_iff (w : List Nat) :
+    decodeCiot w = none ↔
+      ∀ m, LegalCiot m → encodeCiot m ≠ w
+```
+
+### formal/lean/CiotContainerSemanticsProof.lean
+
+- Blob: `9973889b9adebdff4d112149d0bc1220adf03e8b`
+- Namespace: `PlacementProof`
+- Imports: import PlacementShiftWithinIffProof
+- Theorem declarations: 7
+
+**PlacementProof.ciot_cp_div** — not individually in explicit axiom allowlist
+
+```lean
+theorem ciot_cp_div (ddx pduSessionIdentity : Nat)
+    (hpsi : pduSessionIdentity < 8) :
+    (ddx * 8 + pduSessionIdentity) / 8 = ddx
+```
+
+**PlacementProof.ciot_cp_mod** — not individually in explicit axiom allowlist
+
+```lean
+theorem ciot_cp_mod (ddx pduSessionIdentity : Nat)
+    (hpsi : pduSessionIdentity < 8) :
+    (ddx * 8 + pduSessionIdentity) % 8 = pduSessionIdentity
+```
+
+**PlacementProof.ciot_cp_lt** — not individually in explicit axiom allowlist
+
+```lean
+theorem ciot_cp_lt (ddx pduSessionIdentity : Nat)
+    (hddx : ddx < 3) (hpsi : pduSessionIdentity < 8) :
+    ddx * 8 + pduSessionIdentity < 32
+```
+
+**PlacementProof.ciot_location_div** — not individually in explicit axiom allowlist
+
+```lean
+theorem ciot_location_div (ddx : Nat) :
+    (64 + ddx * 8 - 64) / 8 = ddx
+```
+
+**PlacementProof.ciot_location_lt** — not individually in explicit axiom allowlist
+
+```lean
+theorem ciot_location_lt (ddx : Nat) (hddx : ddx < 3) :
+    64 ≤ 64 + ddx * 8 ∧ 64 + ddx * 8 < 88 ∧
+      (64 + ddx * 8) % 8 = 0
+```
+
+**PlacementProof.decode_encode_ciot** — in explicit axiom allowlist
+
+```lean
+theorem decode_encode_ciot (m : CiotMessage) (hlegal : LegalCiot m) :
+    decodeCiot (encodeCiot m) = some m
+```
+
+**PlacementProof.encode_decode_ciot** — in explicit axiom allowlist
+
+```lean
+theorem encode_decode_ciot (w : List Nat) (m : CiotMessage)
+    (h : decodeCiot w = some m) : encodeCiot m = w
+```
+
+### formal/lean/CiotContainerValidityProof.lean
+
+- Blob: `1c0f4a64e6bb67b5b046e53cb2f0d8e63779ccea`
+- Namespace: `PlacementProof`
+- Imports: import CiotContainerSemanticsProof
+- Theorem declarations: 2
+
+**PlacementProof.decodeCiot_some_legal** — in explicit axiom allowlist
+
+```lean
+theorem decodeCiot_some_legal
+    (w : List Nat) (m : CiotMessage)
+    (h : decodeCiot w = some m) : LegalCiot m
+```
+
+**PlacementProof.encodeCiot_octets_valid** — in explicit axiom allowlist
+
+```lean
+theorem encodeCiot_octets_valid
+    (m : CiotMessage) (h : LegalCiotBytes m) :
+    ∀ x, x ∈ encodeCiot m → x < 256
+```
+
+### formal/lean/CiotDescriptorInstantiationProof.lean
+
+- Blob: `84e27bcfa074934298c2b2851f38132d2f44577b`
+- Namespace: `PlacementProof`
+- Imports: import CiotContainerSemanticsProof
+- Theorem declarations: 5
+
+**PlacementProof.ciot_descriptor_snapshot_coordinates** — in explicit axiom allowlist
+
+```lean
+theorem ciot_descriptor_snapshot_coordinates :
+    ciotDescriptorSnapshot.dataType = { bitOctet
+```
+
+**PlacementProof.ciot_cp_header_projection** — in explicit axiom allowlist
+
+```lean
+theorem ciot_cp_header_projection
+    (ddx psi : Nat) (hddx : ddx < 3) (hpsi : psi < 8) :
+    ciotDataType (ddx * 8 + psi) = 0 ∧
+    ciotDdx (ddx * 8 + psi) = ddx ∧
+    ciotPduSessionIdentity (ddx * 8 + psi) = psi
+```
+
+**PlacementProof.ciot_sms_header_projection** — in explicit axiom allowlist
+
+```lean
+theorem ciot_sms_header_projection :
+    ciotDataType 32 = 1 ∧ ciotSmsSpareBits 32 = 0
+```
+
+**PlacementProof.ciot_location_header_projection** — in explicit axiom allowlist
+
+```lean
+theorem ciot_location_header_projection
+    (ddx : Nat) (hddx : ddx < 3) :
+    ciotDataType (64 + ddx * 8) = 2 ∧
+    ciotDdx (64 + ddx * 8) = ddx ∧
+    ciotLocationSpareBits (64 + ddx * 8) = 0
+```
+
+**PlacementProof.ciot_encoded_payload_projection** — in explicit axiom allowlist
+
+```lean
+theorem ciot_encoded_payload_projection
+    (ddx psi : Nat) (payload additionalInfo : List Nat) :
+    List.drop 1 (encodeCiot (CiotMessage.controlPlane ddx psi payload)) = payload ∧
+    List.drop 1 (encodeCiot (CiotMessage.sms payload)) = payload ∧
+    List.drop 2 (encodeCiot
+      (CiotMessage.locationServices ddx additionalInfo payload)) = additionalInfo ++ payload ∧
+    List.head? (List.drop 1 (encodeCiot
+      (CiotMessage.locationServices ddx additionalInfo payload))) = some additionalInfo.length
+```
+
+### formal/lean/CiotDescriptorRulesProof.lean
+
+- Blob: `c625389b4252545c114e920b0a84909929acd5d9`
+- Namespace: `PlacementProof`
+- Imports: import CiotDescriptorInstantiationProof
+- Theorem declarations: 3
+
+**PlacementProof.ciot_layout_snapshots** — in explicit axiom allowlist
+
+```lean
+theorem ciot_layout_snapshots :
+    ciotContainerLayout.length = 3 ∧
+    ciotControlPlaneLayout.length = 4 ∧
+    ciotSmsLayout.length = 3 ∧
+    ciotLocationLayout.length = 6 ∧
+    ciotContainerLayout.any (fun s =>
+      s.kind = .oneofVariant ∧ s.sharesDiscriminatorOctet = true) = true ∧
+    ciotLocationLayout.any (fun s =>
+      s.kind = .lengthField ∧ s.lengthWidth = 1 ∧
+      s.lengthDerivationRule = "R-5GMM-CIOT-ADDITIONAL-INFORMATION-LENGTH") = true ∧
+    ciotLocationLayout.any (fun s =>
+      s.field = "additional_information" ∧
+      s.lengthFromField = "length_of_additional_information") = true
+```
+
+**PlacementProof.ciot_condition_bindings_snapshot** — in explicit axiom allowlist
+
+```lean
+theorem ciot_condition_bindings_snapshot :
+    ciotConditionBindings.length = 3 ∧
+    ciotConditionBindings.all (fun b =>
+      b.discriminatorField = "data_type" ∧
+      b.presenceRelation = 3 ∧ b.scope = 3) = true ∧
+    ciotConditionBindings.any (fun b =>
+      b.field = "control_plane_user_data" ∧
+      b.enumValue = "CIOT_DATA_CONTAINER_DATA_TYPE_CONTROL_PLANE_USER_DATA") = true ∧
+    ciotConditionBindings.any (fun b =>
+      b.field = "sms_data" ∧
+      b.enumValue = "CIOT_DATA_CONTAINER_DATA_TYPE_SMS") = true ∧
+    ciotConditionBindings.any (fun b =>
+      b.field = "location_services_message" ∧
+      b.enumValue = "CIOT_DATA_CONTAINER_DATA_TYPE_LOCATION_SERVICES_MESSAGE_CONTAINER") = true
+```
+
+**PlacementProof.ciot_length_derivation_snapshot** — in explicit axiom allowlist
+
+```lean
+theorem ciot_length_derivation_snapshot :
+    ciotAdditionalInfoLength =
+      { lengthField
+```
+
+### formal/lean/CiotFirstOctetProof.lean
+
+- Blob: `62271d3e9beebabaea4ecdd4b99427fb27208683`
+- Namespace: `PlacementProof`
+- Imports: import CiotDescriptorInstantiationProof
+- Theorem declarations: 3
+
+**PlacementProof.ciot_cp_first_octet_range** — in explicit axiom allowlist
+
+```lean
+theorem ciot_cp_first_octet_range (first : Nat) (h : first < 24) :
+    ciotDataType first = 0 ∧ ciotDdx first < 3
+```
+
+**PlacementProof.ciot_invalid_data_type_range** — in explicit axiom allowlist
+
+```lean
+theorem ciot_invalid_data_type_range (first : Nat) (h : 96 ≤ first) :
+    3 ≤ ciotDataType first
+```
+
+**PlacementProof.ciot_first_octet_ranges** — in explicit axiom allowlist
+
+```lean
+theorem ciot_first_octet_ranges :
+    (∀ first, first < 24 → ciotDataType first = 0 ∧ ciotDdx first < 3) ∧
+    (ciotDataType 32 = 1 ∧ ciotSmsSpareBits 32 = 0) ∧
+    (∀ first, 96 ≤ first → 3 ≤ ciotDataType first)
+```
+
+### formal/lean/CiotInstanceSummaryProof.lean
+
+- Blob: `42bd092a2547508544ee2acfeacda12b9173c233`
+- Namespace: `PlacementProof`
+- Imports: import CiotContainerCharacterizationProof, import CiotContainerValidityProof, import CiotDescriptorRulesProof, import CiotFirstOctetProof, import CiotOccurrenceSnapshotProof
+- Theorem declarations: 2
+
+**PlacementProof.ciot_model_correct** — in explicit axiom allowlist
+
+```lean
+theorem ciot_model_correct :
+    (∀ m, LegalCiot m → decodeCiot (encodeCiot m) = some m) ∧
+    (∀ w m, decodeCiot w = some m → encodeCiot m = w) ∧
+    (∀ w m, decodeCiot w = some m → LegalCiot m) ∧
+    (∀ w, decodeCiot w = none ↔ ∀ m, LegalCiot m → encodeCiot m ≠ w) ∧
+    (∀ w m, decodeCiot w = some m ↔ LegalCiot m ∧ encodeCiot m = w) ∧
+    (∀ m, LegalCiotBytes m → ∀ x, x ∈ encodeCiot m → x < 256)
+```
+
+**PlacementProof.ciot_descriptor_snapshot_complete** — in explicit axiom allowlist
+
+```lean
+theorem ciot_descriptor_snapshot_complete :
+    (ciotDescriptorSnapshot =
+      { dataType
+```
+
+### formal/lean/CiotOccurrenceSnapshotProof.lean
+
+- Blob: `f6a8104611373b3c3a7137c236bbc7013883ab58`
+- Namespace: `PlacementProof`
+- Imports: import CiotDescriptorRulesProof
+- Theorem declarations: 1
+
+**PlacementProof.ciot_occurrence_snapshot** — in explicit axiom allowlist
+
+```lean
+theorem ciot_occurrence_snapshot :
+    ciotOccurrenceSnapshot =
+      { message
+```
