@@ -171,14 +171,22 @@ SourceContract 至少包含：
 
 ### 2.2 独立源语义
 
-`MeaningSource(P,S)` 是对规范协议条款和经评审 SourceContract 的独立解释。它定义：
-- Encode 可接受的结构化值；
-- 这些值允许的线上表示；
-- Decode 可接受的接收数据；
+`MeaningSource(P,S)` 是对规范协议条款和经评审 SourceContract 的独立解释。它区分两类不同合同：
+
+**线上格式语义（Wire Meaning）**，属于基础结构 Codec 的职责：
+- 可在线上编码的结构化值及其允许的线缆表示；
+- 可接受的接收数据；
 - 解码后的类型化值及字段/出现位置身份；
 - 消耗边界和保留/跳过的信息；
-- 必须拒绝的情况及可观察错误类别；
+- 必须拒绝的线缆级情况及可观察错误类别；
 - Profile 合同规定的结构和资源限制。
+
+**协议适用性元数据（Protocol Applicability Metadata）**，由基础 Codec 保留但不执行：
+- 类型化 SEMANTIC_ONLY 条件表达式；
+- 稳定的规则/字段身份、Scope、Presence Relation 和规范引用；
+- 表达式引用的外部过程/适用性事实。
+
+更高层协议符合性组件可以使用自己的过程状态模型解释这些元数据。该组件及其状态不属于通用 Codec API，也不属于基础 Codec 的 Encode/Decode 正确性关系。不能混淆线上可解码性与完整协议语义合法性。
 
 MeaningSource 不得调用 Load、Rust、Go 或测试样例来决定协议语义。测试样例只是独立关系的见证。
 
@@ -193,7 +201,8 @@ IdentityWF(S)
 ∧ ReferenceWF(S)
 ∧ ScopeWF(S)
 ∧ LayoutWF(P,S)
-∧ ConditionWF(P,S)
+∧ WireConditionWF(P,S)
+∧ SemanticMetadataWF(S)
 ∧ LengthCountWF(P,S)
 ∧ DispatchWF(P,S)
 ∧ ProvenanceWF(S)
@@ -205,7 +214,8 @@ IdentityWF(S)
 - 每个影响线上语义的选项都被理解，否则拒绝；
 - 每个必需源构造都属于支持 Profile；
 - 长度、计数、单位、偏移和边界互不矛盾；
-- 条件依赖有类型，并定义其可用策略；
+- 每个 wire-executable 条件依赖都有类型，并具有内部可用/推导策略；
+- SEMANTIC_ONLY 元数据类型正确、引用唯一且得到保留，但不执行；线缆布局执行步骤不得引用此类规则；
 - 分支选择确定，或声明确定的优先级策略；
 - 源图有限，递归/重复执行具有良基边界。
 
@@ -465,32 +475,34 @@ Encode 根据类型化 OneOf 值或声明 Selector 选择分支，并验证二�
 
 必须证明：选择确定、Selector/OneOf 一致、无分支歧义、未知 Selector 拒绝、分支边界保持。
 
-### 4.6 Presence 与条件字段
+### 4.6 Presence、Wire Condition 与 Semantic-only 适用性
 
-PresenceSpec 分别包含发送和接收谓词：
+基础 Codec 只执行 **WirePresenceSpec**。它分别包含从源合同和当前值/消息推导的发送与接收谓词：
 
 ```
-SendPresent(C,X,scope) : Decision
-RecvPresent(C,B,Env,scope) : Decision
+SendWirePresent(C,X,scope) : Decision
+RecvWirePresent(C,B,Env,scope) : Decision
 ```
 
-Decision 为 Yes、No 或 Unknown(reason)。条件求值器是对 Knowledge 值的类型化偏解释。
+Decision 为 Yes、No 或 Unknown(reason)。Wire Condition 求值器是对引擎派生 Knowledge 值的类型化偏解释，不得读取调用方提供的过程状态。
 
 Encode：
-- Yes 要求 Present 值并编码子节点；
-- No 要求 Absent，且不输出子节点 Bit；
+- Yes 要求字段值为 Present，并编码子节点；
+- No 要求字段值为 Absent，且不输出子节点 Bit；
 - Unknown 以 InvalidConditionState/UnavailableDependency 失败；
-- 值与谓词矛盾时失败。
+- 字段值与 Wire Predicate 矛盾时失败。
 
 Decode：
-- Yes 要求子节点存在，并在其边界内可解码；
-- No 返回 Absent，不消耗子节点 Bit；
-- Unknown 失败，除非声明的预读/延迟检查语义可以解决；
+- 实际 IEI/Tag/Selector 和封装规则决定可选线上字段是否存在；
+- Wire-executable 条件可以使用内部派生事实，进一步约束声明的布局/Conditional Block；
+- 不存在的可选字段返回 Absent，不消耗子节点 Bit；
 - 不能仅因还有剩余字节就认为字段存在。
 
-Protobuf optional 字段不自动等于线上 optional。字段是否存在由方向相关的协议规则决定。
+Protobuf optional 字段不自动等于线上 optional。Wire Presence 由声明的线上格式、Dispatch 和 wire-executable 条件决定。
 
-每个 wire-executable 接收侧依赖都必须声明内部推导来源：之前已解码字段、有界预读字段、外层边界/计数/终止符，或提交前完成的延迟校验。不允许显式调用上下文作为来源。缺少内部推导来源的 wire 依赖必须由 Load 拒绝，不能留给调用方补充。SEMANTIC_ONLY 元数据予以保留，但不是接收侧执行依赖。Wire 执行中的前向引用，只有在声明安全预读、影子值获取或提交前延迟校验，并精确规定 Region/所有权/Cursor 效果时才允许。否则 Load 必须拒绝 Plan。
+标记为 SEMANTIC_ONLY 的源条件**不是** WirePresenceSpec。必须将其作为类型化 ProtocolApplicabilityMetadata 保留，包括表达式、Scope、Presence Relation、字段身份和规则身份。基础 Codec 不执行它。其 Scope 可以声明 encode 或 both；这只是更高层协议校验器的元数据，不是要求公共 Decode/Encode 提供 Context。尤其是 NAS Presence Relation 真值表属于协议语义元数据，基础结构 Codec 不应用该关系。
+
+每个 wire-executable 接收侧依赖都必须声明内部推导来源：之前已解码字段、有界预读字段、外层边界/计数/终止符，或提交前完成的延迟校验。不允许显式调用上下文作为来源。缺少内部推导来源的 Wire 依赖必须由 Load 拒绝，不能留给调用方补充。SEMANTIC_ONLY 条件可以包含外部过程事实，但只保留、不执行。Wire 执行中的前向引用，只有在声明安全预读、影子值获取或提交前延迟校验，并精确规定 Region/所有权/Cursor 效果时才允许。否则 Load 必须拒绝 Plan。
 
 ### 4.7 Repeat
 
@@ -553,12 +565,12 @@ DispatchSpec 定义 Selector 提取、Selector 值域、唯一注册表映射，
 ### 5.1 Encode 规格
 
 `EncSpec(P,S,C,X,B)` 成立，当且仅当：
-1. X 对 S 类型正确，并满足协议发送侧值约束；
-2. 必需/禁止字段及 oneof 条件成立；
+1. X 对 S 类型正确，并满足线上发送侧值约束；
+2. 线上合同要求的必需/禁止字段及 oneof 条件成立；
 3. 标量、枚举、长度、计数和 Discriminator 值均被允许；
 4. B 满足协议规定的字段顺序、Bit/Byte 解释、保留位和边界；
 5. 派生长度/计数与编码内容一致；
-6. 编码符合规范源语义；
+6. B 符合 SourceContract 的规范线上格式语义；
 7. 若 Profile 要求规范化输出，则满足 Canonicalization 规则。
 
 EncSpec 是关系，不一定是函数：协议可能允许同一值有多种字节编码。若实现选择一种规范编码，则 `CanonEnc(P,S,C,X,B)` 是 EncSpec 的独立子关系。
@@ -567,14 +579,14 @@ EncSpec 是关系，不一定是函数：协议可能允许同一值有多种字
 
 `DecSpec(P,S,C,B,X,K,R)` 成立，当且仅当：
 1. B 是有界线上数据，且声明了相关输入 Region；
-2. 线上结构符合接收侧协议规则；
+2. 线上结构符合接收侧 Wire 规则，包括 Dispatch 和 wire-executable 布局条件；
 3. X 保留字段类型、FieldId、oneof 选择、重复顺序和 InstancePath；
 4. 区分缺失、存在但值为零、未知和保留数据；
 5. K 是声明单位下精确的消耗终点；
 6. R 精确包含合同要求保留或报告的信息；
 7. 只有外层边界策略允许时才接受尾随字节。
 
-Decode 可接受域不能定义为 Encode 的像。接收规则可能接受发送方不会生成的表示，也可能拒绝结构上可编码的值。
+Decode 可接受域不能定义为 Encode 的像。接收侧 Wire 规则可能接受发送方不会生成的表示，也可能拒绝结构上可编码的值。SEMANTIC_ONLY 协议适用性条件不属于基础 Decode 关系。
 
 ### 5.3 引擎执行与正确性
 
@@ -595,7 +607,7 @@ ExecDec(P,D,C,Q,B,X,K,R,Qused)
 在显式可接受域和预算充足条件下的完备性：
 
 ```
-ValueAdmissible(P,S,C,X) ∧ BudgetSufficientEnc(...)
+WireValueAdmissible(P,S,C,X) ∧ BudgetSufficientEnc(...)
  → ∃B,Qused. ExecEnc(...) ∧ EncSpec(...)
 
 WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
@@ -1030,8 +1042,8 @@ PlanDec(P,D,C,B,X,K,R) ∧ BudgetSufficientDec(P,D,C,Q,B)
 定义：
 
 ```
-ValueAdmissible(P,S,C,X) := ∃B. SourceEnc(P,S,C,X,B)
-WireAdmissible(P,S,C,B) := ∃X,K,R. SourceDec(P,S,C,B,X,K,R)
+WireValueAdmissible(P,S,C,X) := ∃B. SourceWireEnc(P,S,C,X,B)
+WireAdmissible(P,S,C,B) := ∃X,K,R. SourceWireDec(P,S,C,B,X,K,R)
 ```
 
 另行独立定义 `MustRejectEnc(P,S,C,X,e)` 和 `MustRejectDec(P,S,C,B,e))，标识规范要求 Codec 以错误类别 e 或其允许的精化类别拒绝的值/线上数据。
