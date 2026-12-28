@@ -77,11 +77,13 @@ func BenchmarkNasFixedHeaderEncode(b *testing.B) {
 func BenchmarkNasFixedHeaderDecode(b *testing.B) {
 	plan := loadAuthenticationRequestHeaderPlan(b)
 	wire := []byte{0x7e, 0x00, 0x56}
+	messageType := plan.desc.Fields().ByName("message_type")
+	if messageType == nil { b.Fatal("message_type field missing") }
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		msg, err := plan.Decode(wire)
 		if err != nil { b.Fatal(err) }
-		bitSink = uint64(msg.Get(plan.desc.Fields().ByName("message_type")).Enum())
+		bitSink = uint64(msg.Get(messageType).Enum())
 	}
 }
