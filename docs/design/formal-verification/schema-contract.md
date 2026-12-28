@@ -83,7 +83,7 @@ Before freezing the source contract:
 4. source-to-plan preservation relation;
 5. positive/negative examples for each constructor;
 6. unsupported forms and rejection points;
-7. Rust representation and executable acceptance tests for the supported implementation scope. An optional Lean representation may be added later; it is not a design-freeze or Rust-start gate.
+7. Rust-facing representation contract and a complete acceptance-test specification for the declared scope. Tests are executed after implementation is authorized. An optional Lean representation may be added later; it is not a design-freeze or Rust-start gate.
 
 A protocol descriptor is an instance of the generic language. If NAS and PFCP need different meanings for a construct, split it or parameterize its semantics explicitly; do not hide the difference in profile-specific runtime branches.
 
