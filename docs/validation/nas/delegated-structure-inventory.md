@@ -80,7 +80,7 @@ A textual scan finds 50 rules whose specification string says that a version/edi
 
 ## 6. Audit limits and next work
 
-This pass verifies counts and joins rule IDs to field references. It does not independently prove every one of the 113 declared boundaries. The next pass must verify, for each DELEGATED rule:
+This pass verifies counts and joins rule IDs to field references. It does not independently prove every one of the 113 declared boundaries. The next pass should start with the **78 field references that have no field-local length/count/bit-width metadata**. For each, trace the enclosing layout until the exact bounded region is established. Then verify the 45 explicit field-local bit widths against their normative tables. For every reference, record:
 
 1. exact start and end within the parent region;
 2. whether the boundary comes from fixed width, a length field, a count, a discriminator, or the end of a bounded parent;
