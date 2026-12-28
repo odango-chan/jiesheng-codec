@@ -3565,3 +3565,541 @@ theorem shiftFields_fieldsWithin_iff (offset length : Nat)
     FieldsWithin (shiftFields offset fields) (offset + length) ↔
       FieldsWithin fields length
 ```
+
+### 7.6 Modules formal/lean/PlacementShiftWithinProof.lean through formal/lean/RegistryValidationProof.lean
+
+### formal/lean/PlacementShiftWithinProof.lean
+
+- Blob: `77c72c070e40ddb8f54a53ce919bf0cf89959548`
+- Namespace: `PlacementProof`
+- Imports: import PlacementShiftMembershipProof
+- Theorem declarations: 1
+
+**PlacementProof.shiftFields_fieldsWithin** — in explicit axiom allowlist
+
+```lean
+theorem shiftFields_fieldsWithin (offset length : Nat) (fields : List FieldRange)
+    (h : FieldsWithin fields length) :
+    FieldsWithin (shiftFields offset fields) (offset + length)
+```
+
+### formal/lean/PlacementValidationProof.lean
+
+- Blob: `909de54a44b8b3c70cd1616cb6e68e03d2e5759d`
+- Namespace: `PlacementProof`
+- Imports: import MessageRejectionProof
+- Theorem declarations: 8
+
+**PlacementProof.check_contiguous_ordered** — in explicit axiom allowlist
+
+```lean
+theorem check_contiguous_ordered
+    (cursor : Nat) (fields : List FieldRange) (length : Nat)
+    (h : checkContiguous cursor fields = some length) :
+    FieldsOrdered cursor fields
+```
+
+**PlacementProof.check_contiguous_length_ge** — in explicit axiom allowlist
+
+```lean
+theorem check_contiguous_length_ge
+    (cursor : Nat) (fields : List FieldRange) (length : Nat)
+    (h : checkContiguous cursor fields = some length) :
+    cursor ≤ length
+```
+
+**PlacementProof.fields_ordered_member_start_ge** — in explicit axiom allowlist
+
+```lean
+theorem fields_ordered_member_start_ge
+    (cursor : Nat) (fields : List FieldRange)
+    (h : FieldsOrdered cursor fields) :
+    ∀ field, field ∈ fields → cursor ≤ field.start
+```
+
+**PlacementProof.fields_ordered_disjoint** — in explicit axiom allowlist
+
+```lean
+theorem fields_ordered_disjoint
+    (cursor : Nat) (fields : List FieldRange)
+    (h : FieldsOrdered cursor fields) :
+    PairwiseDisjoint fields
+```
+
+**PlacementProof.check_contiguous_covers** — in explicit axiom allowlist
+
+```lean
+theorem check_contiguous_covers
+    (cursor : Nat) (fields : List FieldRange) (length : Nat)
+    (h : checkContiguous cursor fields = some length) :
+    CoversInterval fields cursor length
+```
+
+**PlacementProof.check_contiguous_accepts_sound** — in explicit axiom allowlist
+
+```lean
+theorem check_contiguous_accepts_sound
+    (fields : List FieldRange) (length : Nat)
+    (h : checkContiguous 0 fields = some length) :
+    Covers fields length ∧ PairwiseDisjoint fields
+```
+
+**PlacementProof.check_contiguous_unique_owner** — in explicit axiom allowlist
+
+```lean
+theorem check_contiguous_unique_owner
+    (fields : List FieldRange) (length : Nat)
+    (h : checkContiguous 0 fields = some length) :
+    ∀ bit, bit < length →
+      ∃ field, field ∈ fields ∧ owns field bit ∧
+        ∀ other, other ∈ fields → owns other bit → other = field
+```
+
+**PlacementProof.check_contiguous_rejects_gap** — in explicit axiom allowlist
+
+```lean
+theorem check_contiguous_rejects_gap
+    (cursor : Nat) (head : FieldRange) (rest : List FieldRange)
+    (hne : head.start ≠ cursor) :
+    checkContiguous cursor (head :: rest) = none
+```
+
+### formal/lean/ReadinessAggregationProof.lean
+
+- Blob: `c07f6fe316167d253af2232ef8e74ed22bfddbc5`
+- Namespace: `PlacementProof`
+- Imports: import OptionalFieldProof
+- Theorem declarations: 4
+
+**PlacementProof.classify_rules_nil** — in explicit axiom allowlist
+
+```lean
+theorem classify_rules_nil :
+    classifyRules [] = PresenceReadiness.ready
+```
+
+**PlacementProof.classify_rules_not_ready_of_mem** — in explicit axiom allowlist
+
+```lean
+theorem classify_rules_not_ready_of_mem
+    (rules : List PresenceRule) (rule : PresenceRule)
+    (hmem : rule ∈ rules)
+    (hstatus : ruleReadiness rule = PresenceReadiness.notReady) :
+    classifyRules rules = PresenceReadiness.notReady
+```
+
+**PlacementProof.classify_rules_not_ready_origin** — in explicit axiom allowlist
+
+```lean
+theorem classify_rules_not_ready_origin
+    (rules : List PresenceRule)
+    (h : classifyRules rules = PresenceReadiness.notReady) :
+    ∃ rule, rule ∈ rules ∧ ruleReadiness rule = PresenceReadiness.notReady
+```
+
+**PlacementProof.classify_rules_unknown_of_no_not_ready** — in explicit axiom allowlist
+
+```lean
+theorem classify_rules_unknown_of_no_not_ready
+    (rules : List PresenceRule)
+    (hnonot : ∀ rule, rule ∈ rules → ruleReadiness rule ≠ PresenceReadiness.notReady)
+    (hunknown : ∃ rule, rule ∈ rules ∧ ruleReadiness rule = PresenceReadiness.unknown) :
+    classifyRules rules = PresenceReadiness.unknown
+```
+
+### formal/lean/ReadinessClassificationProof.lean
+
+- Blob: `693124f37c6ef14e0b1a38711fb8f661d779033d`
+- Namespace: `PlacementProof`
+- Imports: import TwoFieldRoundTripProof
+- Theorem declarations: 6
+
+**PlacementProof.classify_presence_unknown_of_check_none** — in explicit axiom allowlist
+
+```lean
+theorem classify_presence_unknown_of_check_none
+    (relation : PresenceRelation) (expr : Option Bool) (present : Bool)
+    (h : checkPresence relation expr present = none) :
+    classifyPresence relation expr present = PresenceReadiness.unknown
+```
+
+**PlacementProof.classify_presence_ready_iff** — in explicit axiom allowlist
+
+```lean
+theorem classify_presence_ready_iff
+    (relation : PresenceRelation) (expr : Option Bool) (present : Bool) :
+    classifyPresence relation expr present = PresenceReadiness.ready ↔
+      checkPresence relation expr present = some true
+```
+
+**PlacementProof.classify_presence_not_ready_iff** — in explicit axiom allowlist
+
+```lean
+theorem classify_presence_not_ready_iff
+    (relation : PresenceRelation) (expr : Option Bool) (present : Bool) :
+    classifyPresence relation expr present = PresenceReadiness.notReady ↔
+      checkPresence relation expr present = some false
+```
+
+**PlacementProof.classify_presence_unknown_iff** — in explicit axiom allowlist
+
+```lean
+theorem classify_presence_unknown_iff
+    (relation : PresenceRelation) (expr : Option Bool) (present : Bool) :
+    classifyPresence relation expr present = PresenceReadiness.unknown ↔
+      checkPresence relation expr present = none
+```
+
+**PlacementProof.classify_presence_unknown_condition** — in explicit axiom allowlist
+
+```lean
+theorem classify_presence_unknown_condition
+    (relation : PresenceRelation) (present : Bool) :
+    classifyPresence relation none present = PresenceReadiness.unknown
+```
+
+**PlacementProof.classify_presence_biconditional_ready_iff** — in explicit axiom allowlist
+
+```lean
+theorem classify_presence_biconditional_ready_iff
+    (expr present : Bool) :
+    classifyPresence PresenceRelation.biconditional (some expr) present =
+        PresenceReadiness.ready ↔
+      present = expr
+```
+
+### formal/lean/ReadinessNotReadyProof.lean
+
+- Blob: `e14a3758db658e6b5936f425e06119a9386768e1`
+- Namespace: `PlacementProof`
+- Imports: import ReadinessRelationProof
+- Theorem declarations: 3
+
+**PlacementProof.classify_presence_necessary_only_present_not_ready_iff** — in explicit axiom allowlist
+
+```lean
+theorem classify_presence_necessary_only_present_not_ready_iff
+    (expr : Bool) :
+    classifyPresence PresenceRelation.necessaryOnly (some expr) true =
+        PresenceReadiness.notReady ↔
+      expr = false
+```
+
+**PlacementProof.classify_presence_sufficient_only_true_not_ready_iff** — in explicit axiom allowlist
+
+```lean
+theorem classify_presence_sufficient_only_true_not_ready_iff
+    (present : Bool) :
+    classifyPresence PresenceRelation.sufficientOnly (some true) present =
+        PresenceReadiness.notReady ↔
+      present = false
+```
+
+**PlacementProof.classify_presence_biconditional_not_ready_iff** — in explicit axiom allowlist
+
+```lean
+theorem classify_presence_biconditional_not_ready_iff
+    (expr present : Bool) :
+    classifyPresence PresenceRelation.biconditional (some expr) present =
+        PresenceReadiness.notReady ↔
+      present ≠ expr
+```
+
+### formal/lean/ReadinessOutcomeIffProof.lean
+
+- Blob: `fa44d96738cf84db74959e1144b7867ea4b7ed9c`
+- Namespace: `PlacementProof`
+- Imports: import ReadinessReadyIffProof
+- Theorem declarations: 2
+
+**PlacementProof.classify_rules_not_ready_iff** — in explicit axiom allowlist
+
+```lean
+theorem classify_rules_not_ready_iff (rules : List PresenceRule) :
+    classifyRules rules = PresenceReadiness.notReady ↔
+      ∃ rule, rule ∈ rules ∧ ruleReadiness rule = PresenceReadiness.notReady
+```
+
+**PlacementProof.classify_rules_unknown_iff** — in explicit axiom allowlist
+
+```lean
+theorem classify_rules_unknown_iff (rules : List PresenceRule) :
+    classifyRules rules = PresenceReadiness.unknown ↔
+      (∀ rule, rule ∈ rules → ruleReadiness rule ≠ PresenceReadiness.notReady) ∧
+        ∃ rule, rule ∈ rules ∧ ruleReadiness rule = PresenceReadiness.unknown
+```
+
+### formal/lean/ReadinessReadyIffProof.lean
+
+- Blob: `9d25f547d372f6765854fe7d4c84650bf5437a09`
+- Namespace: `PlacementProof`
+- Imports: import ReadinessAggregationProof
+- Theorem declarations: 1
+
+**PlacementProof.classify_rules_ready_iff** — in explicit axiom allowlist
+
+```lean
+theorem classify_rules_ready_iff
+    (rules : List PresenceRule) :
+    classifyRules rules = PresenceReadiness.ready ↔
+      ∀ rule, rule ∈ rules → ruleReadiness rule = PresenceReadiness.ready
+```
+
+### formal/lean/ReadinessReadyNoUnknownProof.lean
+
+- Blob: `edc43db0db8294c8087e2045fbaeeb9fe1361e15`
+- Namespace: `PlacementProof`
+- Imports: import ReadinessOutcomeIffProof
+- Theorem declarations: 1
+
+**PlacementProof.classify_rules_ready_iff_no_not_ready_no_unknown** — in explicit axiom allowlist
+
+```lean
+theorem classify_rules_ready_iff_no_not_ready_no_unknown
+    (rules : List PresenceRule) :
+    classifyRules rules = PresenceReadiness.ready ↔
+      (∀ rule, rule ∈ rules → ruleReadiness rule ≠ PresenceReadiness.notReady) ∧
+        (∀ rule, rule ∈ rules → ruleReadiness rule ≠ PresenceReadiness.unknown)
+```
+
+### formal/lean/ReadinessRelationProof.lean
+
+- Blob: `9abfba808a6dd222434fa92c4850707a79768ebf`
+- Namespace: `PlacementProof`
+- Imports: import ReadinessClassificationProof
+- Theorem declarations: 4
+
+**PlacementProof.classify_presence_necessary_only_absent** — in explicit axiom allowlist
+
+```lean
+theorem classify_presence_necessary_only_absent
+    (expr : Bool) :
+    classifyPresence PresenceRelation.necessaryOnly (some expr) false =
+      PresenceReadiness.ready
+```
+
+**PlacementProof.classify_presence_necessary_only_present_ready_iff** — in explicit axiom allowlist
+
+```lean
+theorem classify_presence_necessary_only_present_ready_iff
+    (expr : Bool) :
+    classifyPresence PresenceRelation.necessaryOnly (some expr) true =
+        PresenceReadiness.ready ↔
+      expr = true
+```
+
+**PlacementProof.classify_presence_sufficient_only_true_ready_iff** — in explicit axiom allowlist
+
+```lean
+theorem classify_presence_sufficient_only_true_ready_iff
+    (present : Bool) :
+    classifyPresence PresenceRelation.sufficientOnly (some true) present =
+        PresenceReadiness.ready ↔
+      present = true
+```
+
+**PlacementProof.classify_presence_sufficient_only_false_optional** — in explicit axiom allowlist
+
+```lean
+theorem classify_presence_sufficient_only_false_optional
+    (present : Bool) :
+    classifyPresence PresenceRelation.sufficientOnly (some false) present =
+      PresenceReadiness.ready
+```
+
+### formal/lean/RegistryBuildDispatchProof.lean
+
+- Blob: `df1935ceff25153ccf3be38031d62a7844806188`
+- Namespace: `PlacementProof`
+- Imports: import RegistryConstructionProof, import RegistryDispatchProof
+- Theorem declarations: 1
+
+**PlacementProof.build_registry_dispatch_wire_consistent** — in explicit axiom allowlist
+
+```lean
+theorem build_registry_dispatch_wire_consistent
+    (entries built : List DispatchEntry)
+    (hbuilt : buildRegistry entries = some built)
+    (data : List Nat) (epd selector message : Nat)
+    (hfound : dispatchMessage epd selector built = DispatchResult.found message)
+    (hwire : ∀ offset, groupSelectorOffset epd built = some offset →
+      readSelectorAt data offset = some selector) :
+    ∃ (offset : Nat) (entry : DispatchEntry),
+      groupSelectorOffset epd built = some offset ∧
+        readSelectorAt data offset = some selector ∧
+        entry.selectorOffset = offset ∧
+        entry.messageType = selector ∧
+        entry.message = message
+```
+
+### formal/lean/RegistryCheckerProof.lean
+
+- Blob: `1140cb028847dfd2682d7b31324631d71fc78cc6`
+- Namespace: `PlacementProof`
+- Imports: import ReadinessClassificationProof
+- Theorem declarations: 5
+
+**PlacementProof.has_group_offset_iff** — in explicit axiom allowlist
+
+```lean
+theorem has_group_offset_iff
+    (epd : Nat) (entries : List DispatchEntry) :
+    hasGroupOffset epd entries = true ↔ groupSelectorOffset epd entries ≠ none
+```
+
+**PlacementProof.check_registry_sound** — in explicit axiom allowlist
+
+```lean
+theorem check_registry_sound
+    (entries : List DispatchEntry) (h : checkRegistry entries = true) :
+    RegistryWellFormed entries
+```
+
+**PlacementProof.check_registry_complete** — in explicit axiom allowlist
+
+```lean
+theorem check_registry_complete
+    (entries : List DispatchEntry) (hwell : RegistryWellFormed entries) :
+    checkRegistry entries = true
+```
+
+**PlacementProof.check_registry_iff_well_formed** — in explicit axiom allowlist
+
+```lean
+theorem check_registry_iff_well_formed (entries : List DispatchEntry) :
+    checkRegistry entries = true ↔ RegistryWellFormed entries
+```
+
+**PlacementProof.check_registry_empty** — in explicit axiom allowlist
+
+```lean
+theorem check_registry_empty :
+    checkRegistry [] = true
+```
+
+### formal/lean/RegistryConstructionProof.lean
+
+- Blob: `a52db7bd6e0b2fb9127db846763644fdeb0e34c1`
+- Namespace: `PlacementProof`
+- Imports: import OctetFieldListProof
+- Theorem declarations: 4
+
+**PlacementProof.build_registry_sound** — in explicit axiom allowlist
+
+```lean
+theorem build_registry_sound
+    (entries result : List DispatchEntry)
+    (h : buildRegistry entries = some result) :
+    result = entries ∧ RegistryWellFormed entries
+```
+
+**PlacementProof.build_registry_complete** — in explicit axiom allowlist
+
+```lean
+theorem build_registry_complete
+    (entries : List DispatchEntry) (hwell : RegistryWellFormed entries) :
+    buildRegistry entries = some entries
+```
+
+**PlacementProof.build_registry_some_iff** — in explicit axiom allowlist
+
+```lean
+theorem build_registry_some_iff
+    (entries : List DispatchEntry) :
+    buildRegistry entries = some entries ↔ RegistryWellFormed entries
+```
+
+**PlacementProof.build_registry_none_iff** — in explicit axiom allowlist
+
+```lean
+theorem build_registry_none_iff
+    (entries : List DispatchEntry) :
+    buildRegistry entries = none ↔ ¬ RegistryWellFormed entries
+```
+
+### formal/lean/RegistryDispatchProof.lean
+
+- Blob: `0a79f35383859a91f39a1d4494e9f66fb12a4de4`
+- Namespace: `PlacementProof`
+- Imports: import ReadinessAggregationProof
+- Theorem declarations: 1
+
+**PlacementProof.registry_dispatch_wire_consistent** — in explicit axiom allowlist
+
+```lean
+theorem registry_dispatch_wire_consistent
+    (entries : List DispatchEntry) (hwell : RegistryWellFormed entries)
+    (data : List Nat) (epd selector message : Nat)
+    (hfound : dispatchMessage epd selector entries = DispatchResult.found message)
+    (hwire : ∀ offset, groupSelectorOffset epd entries = some offset →
+      readSelectorAt data offset = some selector) :
+    ∃ (offset : Nat) (entry : DispatchEntry),
+      groupSelectorOffset epd entries = some offset ∧
+        readSelectorAt data offset = some selector ∧
+        entry.selectorOffset = offset ∧
+        entry.messageType = selector ∧
+        entry.message = message
+```
+
+### formal/lean/RegistryValidationProof.lean
+
+- Blob: `b687ee1f4fcbd7284920389fd7e720fa2c3d02ac`
+- Namespace: `PlacementProof`
+- Imports: import HeaderSelectorProof, import ErrorPropagationProof
+- Theorem declarations: 6
+
+**PlacementProof.registry_well_formed_empty** — in explicit axiom allowlist
+
+```lean
+theorem registry_well_formed_empty :
+    RegistryWellFormed []
+```
+
+**PlacementProof.registry_well_formed_selector_at_most_one** — in explicit axiom allowlist
+
+```lean
+theorem registry_well_formed_selector_at_most_one
+    (entries : List DispatchEntry) (hwell : RegistryWellFormed entries)
+    (epd selector : Nat) :
+    (entriesForSelector epd selector entries).length ≤ 1
+```
+
+**PlacementProof.registry_well_formed_not_ambiguous** — in explicit axiom allowlist
+
+```lean
+theorem registry_well_formed_not_ambiguous
+    (entries : List DispatchEntry) (hwell : RegistryWellFormed entries)
+    (epd selector : Nat) :
+    dispatchMessage epd selector entries ≠ DispatchResult.ambiguous
+```
+
+**PlacementProof.registry_well_formed_group_offset_exists** — in explicit axiom allowlist
+
+```lean
+theorem registry_well_formed_group_offset_exists
+    (entries : List DispatchEntry) (hwell : RegistryWellFormed entries)
+    (epd : Nat) (hgroup : entriesForEpd epd entries ≠ []) :
+    ∃ offset, groupSelectorOffset epd entries = some offset
+```
+
+**PlacementProof.registry_well_formed_selector_unique** — in explicit axiom allowlist
+
+```lean
+theorem registry_well_formed_selector_unique
+    (entries : List DispatchEntry) (hwell : RegistryWellFormed entries)
+    (epd selector : Nat) (left right : DispatchEntry)
+    (hleft : left ∈ entriesForSelector epd selector entries)
+    (hright : right ∈ entriesForSelector epd selector entries) :
+    left = right
+```
+
+**PlacementProof.registry_well_formed_dispatch_offset** — in explicit axiom allowlist
+
+```lean
+theorem registry_well_formed_dispatch_offset
+    (entries : List DispatchEntry) (hwell : RegistryWellFormed entries)
+    (epd selector message : Nat)
+    (hfound : dispatchMessage epd selector entries = DispatchResult.found message) :
+    ∃ (offset : Nat) (entry : DispatchEntry), groupSelectorOffset epd entries = some offset ∧
+      entry.selectorOffset = offset ∧ entry.message = message
+```
