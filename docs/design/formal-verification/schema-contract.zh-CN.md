@@ -1,5 +1,7 @@
 # Schema 合同与规范化执行计划
 
+[English](schema-contract.md) · [简体中文](schema-contract.zh-CN.md)
+
 **状态：** 设计基线，待评审  
 **日期：** 2026-12-28
 
