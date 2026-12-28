@@ -131,6 +131,120 @@ In particular:
 
 The current package records three INCOMPLETE rules across the full registry and 258 external-context conditions as SEMANTIC_ONLY. The mapping report must identify the exact rule IDs and affected messages/fields. It must not turn the aggregate counts into an assumption about which messages are supported.
 
+## 4.1 NAS-first audit — first evidence pass
+
+**Disposition: PARTIAL INVENTORY / NOT A COMPLETE FIELD-BY-FIELD AUDIT.** This pass reads the pinned local NAS option contract, embedded Registry v8, existing framing inventory, and the mapping plan above. It establishes what the source model already declares and where the generic design must provide semantics. It does not establish that a runtime executes these rules correctly.
+
+### 4.1.1 Reproduced source counts
+
+The Registry v8 embedded in `examples/NAS/schema/nas_rules.proto` contains 833 rule records. Counting the structured `kind` values in that pinned file gives:
+
+| Rule kind | Count | Generic semantic candidate | First-pass disposition |
+|---|---:|---|---|
+| CONDITIONAL | 380 | Presence + Condition + typed fact/dependency lookup | Normalize candidate; 258 rules are SEMANTIC_ONLY and must remain outside base structural execution |
+| ELEMENT_LAYOUT | 205 | Sequence + bounded regions + Choice + Repeat + Delegate | Normalize candidate; each step sequence and termination mode needs an explicit plan contract |
+| DELEGATED_STRUCTURE | 115 | Bounded Delegate / OpaqueBytes | 114 are marked DELEGATED; one is INCOMPLETE. Do not equate a known boundary with validated inner contents |
+| LENGTH_DERIVATION | 82 | Length + measured region + origin/inclusion policy | Normalize candidate; length origin, included bytes, units, width and parent bound must be explicit |
+| COUNT | 28 | Count + Repeat | Normalize candidate; count source and list association must be explicit |
+| PLACEMENT | 10 | Placement + region/segment ownership | Generic capability candidate; shared-octet and segment overlap/gap semantics need review |
+| ALTERNATE_IEI | 8 | Dispatch alias / selector normalization | Normalize candidate; applies to receive selection and must define Encode's primary selector |
+| LENGTH_WIDTH | 3 | Length-width selection | Normalize candidate; selector, direction, default and missing-case behavior must be explicit |
+| CONSISTENCY | 2 | Cross-field relation / value constraint | Unresolved ownership between Load, Encode, Decode and higher-level semantic validation |
+
+The counts above are source-registry counts, not unique generic constructors and not supported-runtime counts. The registry has 833 entries; the kind counts sum to 833. The three exact INCOMPLETE rule IDs are:
+
+- `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT`
+- `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT`
+- `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION`
+
+The pinned registry contains 258 SEMANTIC_ONLY condition rules. These describe external procedure/context applicability and must not be evaluated as if they were purely structural field-presence rules by the base Codec.
+
+### 4.1.2 Wire framing is already richer than BER TLV
+
+The current framing inventory classifies 669 message-content rows into ten observed frame shapes:
+
+| NAS frame shape | Rows | Essential wire behavior | Abstract semantic candidate |
+|---|---:|---|---|
+| T | 0 in current row inventory | Identifier-only occurrence | Dispatch/presence; no value payload |
+| V-1 | 102 | Two fields share one octet; bit ownership selects a nibble | Sequence of bit fields / shared Placement |
+| V-3 | 175 | Fixed-width value, no tag or length | Fixed-width primitive |
+| V-tail | 1 | Value consumes the declared remaining parent region | Bounded remainder / explicit tail policy |
+| TV-1 | 35 | Tag and value share an octet | Tagged selector + bit field |
+| TV-3 | 21 | Full tag followed by fixed-width value | Tagged fixed-width value |
+| LV-4 | 8 | One-octet length followed by value | Length + bounded value |
+| TLV-4 | 201 | One-octet IEI, one-octet length, value | Tagged + Length + bounded value |
+| LV-E-6 | 18 | Two-octet big-endian length followed by value | Length + bounded value |
+| TLV-E-6 | 108 | IEI, two-octet big-endian length, value | Tagged + Length + bounded value |
+
+These counts sum to 669. The framing source is [nas-framing.md](nas-framing.md). T is a defined protocol format but has no row in this particular message-content inventory; do not infer that the format is unsupported.
+
+This inventory demonstrates why “ASN.1-inspired” must describe the abstract type vocabulary only. NAS's T/V/TV/LV/TLV/LV-E/TLV-E framing is not BER Identifier/Length/Contents. Even where both use a tag and a length, their tag domains, length semantics, boundaries, and field placement are independently defined.
+
+### 4.1.3 First-pass mapping from NAS source semantics
+
+| Concrete NAS source feature | Abstract type/semantic relationship | Wire-plan responsibility | Status from this pass |
+|---|---|---|---|
+| Message and IE value structures | Sequence-like ordered record | Preserve declaration/order metadata and exact parent region | Candidate mapping; verify each concrete structure |
+| Protobuf oneof with discriminator metadata | Choice-like selected alternative | Read selector from wire, sibling, ancestor or embedded IEI; enforce branch boundary | Candidate mapping; selector source is typed in NAS options |
+| Optional IE | Optional field | Absence consumes zero bytes; presence is decided by IE dispatch, not by guessing from remaining bytes | Existing framing contract; full generic composition review pending |
+| Conditional IE | Optional + PresenceCondition | Evaluate only when all declared facts are available; preserve SEMANTIC_ONLY as higher-layer metadata | Partial; external-context rules not base Codec execution |
+| Repeated IE/list | SequenceOf-like repetition, not necessarily ASN.1 SEQUENCE OF semantics | Count-, marker-, or parent-end termination; enforce progress and preserve order | Candidate mapping; each termination mode requires separate contract |
+| V / TV / shared half-octet | BitString / fixed-width scalar | Absolute bit coordinates, MSB convention, shared-octet ownership | Framing examples exist; full Placement composition review pending |
+| TLV / TLV-E / LV / LV-E | Length-delimited field | Prefix width, big-endian interpretation, measured contents, parent containment | Framing examples exist; generic Length/BoundedRegion contract remains proposed |
+| Alternate IEI | Selector alias / dispatch normalization | Accept declared alternate selector on Decode; emit prescribed primary selector on Encode | 8 registry rules; exact message-scoped alias behavior required |
+| Placement segments/trailers | Layout metadata, not an ASN.1 type constructor | Anchor resolution, segment order, ownership, holes, overlap and exact end | 10 rules; generic gap/overlap policy still needs closure |
+| Delegated payload | OpaqueBytes or bounded Delegate | Exact handoff region, retention, and whether the delegate must consume all bytes | 114 delegated rules; no claim of inner semantic validation |
+| Unknown optional IE | Unknown extension/opaque field, if protocol contract permits | Preserve bytes, order and identity/selector as required; otherwise reject explicitly | Must be traced per message/profile; not inferable from a generic Unknown field |
+| Security-protected NAS envelope | Envelope + bounded opaque payload | Separate outer header/sequence number/security fields from payload boundary | Existing source metadata; protected-payload interpretation is a separate layer |
+
+“Choice-like” is a relationship at the abstract value level. It does not mean that NAS uses ASN.1 CHOICE tagging. A NAS discriminator may be a wire octet, a sibling field, an ancestor field, or an embedded IEI. Those are different wire plans for the same broad selected-alternative semantics.
+
+### 4.1.4 What the NAS source contract already provides
+
+The pinned `nascodec.v1` options contract explicitly declares:
+- seven IE formats: V, T, TV, LV, TLV, LV-E and TLV-E;
+- IE categories and independent presence values (mandatory, optional, conditional);
+- wire roles (header, spare half-octet, mandatory IE, optional IE);
+- repetition classifications;
+- length indicator widths including NONE, one octet and two octets;
+- discriminator kinds and discriminator sources (wire type octet, sibling field, ancestor field, embedded IEI);
+- nine rule kinds and five rule-readiness states;
+- structured layout steps, placement segments, condition expressions, count/length derivations, consistency rules and delegated boundaries.
+
+This is strong source-model coverage. It is not proof that all option combinations are semantically valid, that all rules are executable, or that the generic engine already implements them.
+
+### 4.1.5 Generic capability gaps and decisions exposed
+
+The first pass identifies the following design questions. They are not automatic authorization to add constructors.
+
+| ID | Question / likely gap | Required design decision |
+|---|---|---|
+| NAS-GAP-01 | Shared octet and half-octet fields | Define bit ownership, shared cursor consumption, read-modify-write and overlap rules independently of byte-level Sequence |
+| NAS-GAP-02 | Selector source diversity | Define one generic Choice/Dispatch contract parameterized by selector source and scope, or justify separate plan nodes; no NAS-specific runtime branch |
+| NAS-GAP-03 | Conditions with unavailable/external facts | Separate structural presence from procedure applicability; specify KnownAbsent, NotYetAvailable and ExternalInputMissing behavior |
+| NAS-GAP-04 | Multiple length forms and origins | Define measured region, prefix inclusion, origin, unit, width selection, checked arithmetic and parent containment |
+| NAS-GAP-05 | Repetition with count/marker/end | Define termination mode, progress, empty-element policy, count agreement and tail handling |
+| NAS-GAP-06 | Placement and trailers | Define coordinate frames, anchors, segment ownership, holes, mutually exclusive overlap and exact parent consumption |
+| NAS-GAP-07 | Unknown/alternate IE handling | Define per-profile receive acceptance, preservation, ordering and Encode selector policy |
+| NAS-GAP-08 | Delegated payloads | Define exact handoff boundary, retention, delegate contract and full-consumption/remainder policy |
+| NAS-GAP-09 | Consistency rules | Decide which relations are static Load checks, structural Encode/Decode checks, or higher-layer protocol validation |
+| NAS-GAP-10 | Incomplete rules | Fail closed for affected message/field; no guessed layout and no claim of full-profile support |
+
+### 4.1.6 Audit boundary and next work unit
+
+This pass is a source-inventory and semantic-family audit. It does **not** yet enumerate every one of the 833 rules against its concrete message/field path, nor every one of the 669 rows against an independently re-derived normative clause. The following remain open:
+
+1. Resolve the three INCOMPLETE rules to exact affected message/field paths and their blocking scope.
+2. Enumerate all 258 SEMANTIC_ONLY condition rules and group them by external fact namespace and protocol procedure.
+3. Reconcile all 114 DELEGATED rules with their exact byte boundary and delegate owner.
+4. Map all 205 ELEMENT_LAYOUT rules to the nine declared step kinds and classify termination modes.
+5. Audit all 10 PLACEMENT rules for anchors, segments, shared-octet ownership, holes and overlap.
+6. Join the 669 framing rows to stable Descriptor field paths and concrete source clause references.
+7. For every mapped construct, specify independent Encode and Decode obligations and positive/negative/boundary witnesses.
+
+**NAS-first gate:** do not begin PFCP or GTP detailed mapping until this NAS mapping/gap audit has been completed and independently reviewed. Do not begin Rust production implementation. The immediate next work unit is item 1 above: resolve the three INCOMPLETE rule IDs and determine their exact impact on NAS message coverage.
+
+
 ## 5. NAS-to-CoreSyntax mapping deliverable
 
 Create a machine-readable mapping matrix and a human-readable design report.
