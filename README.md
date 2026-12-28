@@ -58,3 +58,5 @@ The Agent file defines the working protocol for future formal-verification tasks
 - This design update does not modify nas-codec or ca-schemas.
 
 **Status:** design baseline pending review. It does not claim that the Rust engine or its formal proof is complete.
+
+- [Detailed mathematical semantic contracts](formal-verification/SEMANTIC-CONTRACTS.md) — proposed constructor semantics, Load preservation, independent Encode/Decode, rejection, resource, composition, and T0–T8 contracts.
