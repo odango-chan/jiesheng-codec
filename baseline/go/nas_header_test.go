@@ -51,7 +51,8 @@ func TestGenericNasFixedHeaderPlan(t *testing.T) {
 		"message_type": 86,
 	} {
 		fd := plan.desc.Fields().ByName(protoreflect.Name(name))
-		if got := decoded.Get(fd).Uint(); fd.Kind() == protoreflect.EnumKind {
+		var got uint64
+		if fd.Kind() == protoreflect.EnumKind {
 			got = uint64(decoded.Get(fd).Enum())
 		} else {
 			got = decoded.Get(fd).Uint()
