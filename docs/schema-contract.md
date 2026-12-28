@@ -86,3 +86,16 @@ Before freezing the source contract:
 7. corresponding Lean representation.
 
 A protocol descriptor is an instance of the generic language. If NAS and PFCP need different meanings for a construct, split it or parameterize its semantics explicitly; do not hide the difference in profile-specific runtime branches.
+
+## 8. Schema, design, and runtime synchronization
+
+The versioned DescriptorSet and typed custom options are the source representation of the accepted Schema contract; generated artifacts are derived and must be reproducible. For each wire-affecting option, maintain a stable requirement/construct ID and map it to:
+- the protocol clause and contract version;
+- the source descriptor field/extension/registry entry;
+- the normalized CoreSyntax constructor and its static well-formedness rules;
+- independent Encode/Decode/Reject/Resource semantics;
+- the Lean theorem obligations;
+- the Rust loader/compiler and execution functions;
+- positive, negative, malformed, and boundary test IDs.
+
+A Schema change that alters wire meaning requires a design and formal-model review before runtime implementation. A Rust branch that interprets an option not documented here is a contract defect, not an implicit extension. Unknown wire-affecting options must fail closed until explicitly specified. Update this mapping whenever the descriptor format, option names/types, defaults, or normalization rules change.
