@@ -181,3 +181,101 @@ Until then, state the precise partial scope and limitations.
 - The existing NAS Go implementation and its formal work are not the Rust implementation. Their proofs can be reused only through an explicit semantic and representation bridge.
 
 These facts are a dated starting point, not permanent truth. Re-verify them before each later task.
+
+
+## 12. Design-document ↔ code synchronization (mandatory)
+
+The design documents and implementation must evolve as one traceable contract. Neither documentation nor code may silently become the source of truth for the other's semantics.
+
+### 12.1 Authority and order
+
+For semantic decisions, use this order:
+
+1. the user's latest explicit decision;
+2. applicable protocol standards and an independently reviewed protocol interpretation;
+3. the accepted, versioned source Schema/Descriptor contract;
+4. the accepted Jiesheng architecture and CoreSyntax/formal specification;
+5. the Rust implementation;
+6. tests, benchmarks, Go differential behavior, and historical notes as evidence only.
+
+The Rust code must implement the accepted contract; it must not define the contract by accident. Tests validate the contract but do not replace it. If standards interpretation, Schema, design docs, Lean model, Rust behavior, or tests disagree, stop the affected change, record the discrepancy, and resolve it explicitly. Do not choose whichever result makes CI green.
+
+### 12.2 Required change sequence
+
+For every semantic or externally observable change, follow this sequence:
+
+1. **Change proposal:** identify the affected requirement/construct IDs, motivation, compatibility impact, and evidence.
+2. **Design update first:** update the relevant design document(s) before or in the same PR as implementation. Define the behavior, preconditions, postconditions, errors, boundaries, resource effects, and unsupported cases. If the change is an explicitly authorized experiment, label it PROTOTYPE — NOT CONTRACT and prevent it from being treated as accepted behavior.
+3. **Formal-model update:** update CoreSyntax, independent semantics, theorem statements, assumptions, and obligation mapping. Do not retrofit the specification from implementation output.
+4. **Implementation:** change the Rust code to satisfy the accepted contract. Keep protocol-specific mapping in the adapter; keep generic semantics in the core.
+5. **Evidence:** add or update positive, negative, boundary, malformed, resource-limit, and concurrency tests as applicable; add Lean proofs/refinement evidence for changed semantic paths.
+6. **Cross-artifact review:** inspect the actual diff across design docs, Schema/options, Lean, Rust, tests, generated artifacts, and examples.
+7. **Close the loop:** update the traceability ledger and status; link exact commits, PRs, CI runs, theorem names, and test IDs.
+
+A semantic code change must not be merged with only a retrospective documentation note. A documentation change that alters semantics must identify the required code/proof/test follow-up and must not be marked implemented until those artifacts exist.
+
+### 12.3 Required traceability record
+
+Maintain one authoritative requirement/construct ledger (extend the existing theorem ledger; do not create parallel trackers). For each requirement or constructor, record:
+
+| Mapping | Required reference |
+|---|---|
+| Requirement | Stable ID, intended behavior, acceptance criterion |
+| Protocol basis | Standard clause/version and interpretation record |
+| Source Schema | Descriptor field/custom-option/registry key and version |
+| Design | Exact document path and section |
+| Core model | CoreSyntax constructor and independent Load/Enc/Dec/Reject/Resource semantics |
+| Lean | Theorem/module, assumptions, axiom audit, exact commit |
+| Rust | Crate/module/type/function and exact commit; NOT_IMPLEMENTED if absent |
+| Tests | Stable test IDs, positive/negative/boundary fixtures and exact CI |
+| Compatibility | Schema/API/version impact and migration decision |
+| Status | PROPOSED / SPECIFIED / MODELED / PROVED_ABSTRACT / IMPLEMENTED / REFINED / TESTED / ACCEPTED / BLOCKED |
+
+Do not use one status to imply another. IMPLEMENTED does not imply REFINED; TESTED does not imply PROVED; PROVED_ABSTRACT does not imply Rust implementation correctness.
+
+### 12.4 Required PR synchronization checklist
+
+Every PR that changes design, Schema, Lean, Rust, or tests must state:
+
+- [ ] Which stable requirement/construct IDs change?
+- [ ] Which design documents and sections were updated, or why no semantic document change is needed?
+- [ ] Does the Schema/custom-option contract match the design?
+- [ ] Does the Lean model state the same semantics independently?
+- [ ] Does the Rust code implement the accepted model, with exact function mapping?
+- [ ] Are errors, consumption boundaries, presence, ordering, and resource effects consistent?
+- [ ] Are positive, negative, malformed, and boundary tests updated?
+- [ ] Are generated files reproducible from their declared source?
+- [ ] Are theorem assumptions, axiom audit, and exact-head CI recorded?
+- [ ] Is the traceability ledger current?
+- [ ] Are unsupported or deferred paths explicitly listed?
+
+For a documentation-only design PR, explicitly state implementation: NOT_IMPLEMENTED where applicable and create/link the implementation follow-up only when authorized. For a code-only refactor, provide evidence that externally observable semantics and the design contract are unchanged.
+
+### 12.5 Drift detection and conflict resolution
+
+At each review, compare the same requirement IDs across docs, Schema, Lean, Rust, and tests. Search for undocumented branches, unimplemented documented behavior, stale names/types, mismatched error categories, differing length units/boundaries, presence/default mismatches, and untracked resource behavior.
+
+If drift is found:
+1. classify it as documentation drift, Schema drift, model drift, implementation drift, or test-oracle drift;
+2. identify which artifact is wrong using §12.1 authority;
+3. open a finding with a stable ID and exact evidence;
+4. update all affected artifacts in dependency order;
+5. re-run only the affected evidence plus the required exact-head suite.
+
+Do not silently make docs match code, or code match tests. Do not call a drift resolved until all linked artifacts have been re-read at the resulting commit.
+
+### 12.6 Versioning and compatibility
+
+Any change to wire-visible semantics, custom options, CoreSyntax meaning, presence/condition evaluation, length/boundary rules, error observability, or public API must include an explicit compatibility decision. State whether it is backward-compatible, requires a contract/schema version bump, or is rejected. Generated descriptor code and fixtures must identify their source schema/version. Never change a semantic default implicitly.
+
+### 12.7 Documentation ownership map
+
+- docs/architecture.md: system boundaries, lifecycle, responsibilities, and cross-layer invariants.
+- docs/schema-contract.md: source DescriptorSet/custom options, CoreSyntax, normalization, and preservation rules.
+- docs/formal-verification.md: independent semantics, T0–T8, theorem dependencies, trust boundary, and proof acceptance.
+- docs/rust-runtime.md: Rust API, modules, state/ownership, errors, budgets, and exact model-to-code mapping.
+- docs/protocol-roadmap.md: protocol scope, standards inventory, adapter conformance, and acceptance sequence.
+- formal-verification/AGENT.md: mandatory workflow and review rules.
+- formal-verification/AUDIT-*.md: dated audit findings, evidence baseline, and decisions; historical reports are immutable snapshots unless a clearly dated addendum is added.
+
+Update every document affected by a decision; do not dump all design details into the formal document alone.
