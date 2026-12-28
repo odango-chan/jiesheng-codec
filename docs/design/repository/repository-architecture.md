@@ -134,30 +134,22 @@ The repository uses Protobuf as the Schema/model representation. It is not the N
 
 The exact Rust Protobuf stack (for example, `prost` plus `prost-reflect`, or another Descriptor-preserving implementation) remains a design decision. It must be selected using the requirements for custom options, unknown fields/options, source locations, deterministic loading, and Python value interoperability. The feasibility POC's dependency choice is not automatically the production choice.
 
-The generation and runtime boundary is fixed at the repository-architecture level:
+The runtime-facing Descriptor contract is:
 
-- DescriptorSet generation is an external preparation/build step. It uses the pinned Schema snapshot and a separately pinned generator toolchain. The Codec library does not bundle or invoke `protoc`.
-- The caller supplies serialized DescriptorSet bytes to the Python `Load` facade. The Python facade passes the bytes to Rust Core; Core parses and validates them in memory. Rust Core does not accept filesystem paths as its core contract and does not perform file I/O or generation.
-- Local/CI generated output is transient under the ignored `target/schema/<snapshot-id>/` path. CI may retain it as a run-scoped artifact with provenance metadata. It is not checked into the source tree by default.
-- No protocol-specific generated Rust/Python model code is compiled into the package from NAS/PFCP Schema snapshots. DescriptorSet is data consumed by the generic engine, not generated application code.
-- A future Python file-loading convenience API would be an outer I/O adapter only. It must read the bytes and delegate to the same byte-based Load contract. This convenience API is not part of the initial required contract.
+- The Python `Load` facade accepts caller-supplied serialized DescriptorSet bytes and passes them to Rust Core.
+- Rust Core parses and validates those bytes in memory. Its core contract does not accept filesystem paths and does not perform file I/O or invoke a generator.
+- File acquisition, Schema generation, generated-output placement, provenance, and retention are governed exclusively by [Directory Ownership and Artifact Governance](directory-ownership.md), section 3.2.
+- DescriptorSet is structured Schema data consumed by the generic engine. It is not NAS/PFCP-specific generated application code. Any generated implementation-code exception is governed by the ownership policy and requires separate approval.
 
-## 5. Test, vector and benchmark ownership
+## 5. Test and benchmark layout
 
-- Rust unit and integration tests live with the owning Rust crate. Crate-local `tests/fixtures/` may contain only Rust harness/setup data.
-- Public Python API, packaging, and binding-boundary tests live under `tests/python/`. Python-only harness/setup data may live under `tests/python/fixtures/`. Test the installed/editable public package boundary; do not import Rust internals from Python tests.
-- `tests/vectors/<protocol>/<message>/<case-id>/` is the single canonical, language-neutral conformance corpus. Rust and Python test suites consume it read-only. Do not copy the same wire bytes or expected protocol outcomes into language-specific fixture directories.
-- Keep Decode and Encode oracles independent: Decode vectors assert independently expected field identity/presence/typed value and consumed boundary from exact wire bytes; Encode vectors assert exact expected wire bytes from an independently specified semantic input. Round-trip tests are supplementary and cannot replace either oracle.
-- Every vector must carry normative/contract provenance, stable identity, relevant Schema snapshot identity/hash, exact bytes, and an independent review record. Expected results must not be generated from the implementation under test or the historical Go baseline. Changes require evidence-backed review.
-- The on-disk vector manifest must reuse the generic Codec's approved language-neutral value model. Its exact serialization and versioned file schema are a separate design decision required before the future `tests/vectors/` directory is created.
-- POC-only fixtures remain under `experiments/poc/fixtures/`. A POC fixture can enter the canonical corpus only through a separate reviewed promotion that establishes normative provenance and independently authored expected outcomes. POC results alone are not conformance evidence.
-- Production packages must never load repository test vectors or test fixtures at runtime.
-- Pinned protocol Schema snapshots remain under `examples/`; they are not generated output.
-- DescriptorSet generation output is written to ignored `target/schema/<snapshot-id>/` and is transient. The production library receives caller-supplied serialized DescriptorSet bytes; it does not invoke a generator or read a path in Rust Core.
-- Production benchmarks live under `benches/` and measure Load separately from warm Decode and Encode.
-- Historical feasibility POCs live only under `experiments/poc/`. They are not imported by production crates and are not conformance evidence.
+- Rust unit and integration tests are colocated with the owning Rust crate.
+- Python tests under `tests/python/` validate the installed/editable public package, packaging, and binding boundary. They must not import Rust internals directly.
+- The canonical cross-language vector corpus, language-local harness fixtures, provenance, independent Decode/Encode oracles, POC-fixture promotion, and test-data Git policy are governed exclusively by [Directory Ownership and Artifact Governance](directory-ownership.md), section 3.3. The vector file format remains a separate prerequisite decision; this document does not define it.
+- Production benchmarks belong under `benches/` after the production API boundary and benchmark method are approved. Measure Load separately from warm Decode and Encode.
+- POC measurements remain feasibility evidence only. They are not production benchmarks or conformance evidence.
 
-Generated DescriptorSets, wheel files, build output, benchmark scratch output, and test caches are not committed unless a specific reproducibility requirement justifies a checked-in artifact. Pinned source Schema and provenance records are committed.
+The directory-ownership document is the sole authority for whether generated DescriptorSets, wheels, build output, benchmark scratch output, and test fixtures are tracked or ignored. This architecture document does not restate those Git policies.
 
 ## 6. Static tooling and configuration
 
