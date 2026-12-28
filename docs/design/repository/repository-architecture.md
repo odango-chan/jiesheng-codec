@@ -182,9 +182,11 @@ Separate the workflows by responsibility:
 2. **rust-check.yml** — formatting, Clippy, Rust unit/integration tests, dependency policy.
 3. **python-check.yml** — Ruff, Pyright, pytest, package metadata checks.
 4. **wheel-build.yml** — platform wheel matrix, install built wheel, run Python API smoke tests.
-5. **schema-check.yml** — runs on changes to `examples/**`, generator lock/configuration, or generation scripts; verifies pinned provenance, generates DescriptorSets into `target/schema/<snapshot-id>/`, validates generation and deterministic metadata, and may upload run-scoped artifacts. Byte-for-byte drift comparison is required only if an approved checked-in baseline exists.
+5. **schema-check.yml** — runs on changes to `examples/**`, generator lock/configuration, or generation scripts; verifies pinned provenance, generates DescriptorSets into `target/schema/<snapshot-id>/`, validates generation success by generating twice in clean output directories and comparing SHA-256 hashes, and may upload run-scoped artifacts. Byte-for-byte drift comparison is required only if an approved checked-in baseline exists.
 6. **poc.yml** — feasibility experiments only; path-filtered to `experiments/poc/**` and manual dispatch.
 7. **release.yml** — tag/release process after Owner approval.
+
+The current `poc.yml` is a P0 exploratory exception, not a hermetic workflow. Its recorded tool versions are descriptive only. Do not use its results as decision-grade performance evidence. Before POC results are promoted into an implementation decision or public performance claim, a separate change must harden it to P1 as specified in the directory-ownership policy. This governance PR does not change the POC workflow.
 
 The default PR gate should run the relevant deterministic checks without running the POC benchmark on documentation-only changes. Wheel builds should run on supported platforms before a release is considered.
 
