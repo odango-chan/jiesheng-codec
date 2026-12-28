@@ -270,6 +270,40 @@ NAS Layout 语言目前定义了以下步骤：
 下一步审计需要继续识别这些字段所在的准确外层 IE/消息路径，并判断每条规则究竟阻断整个外层 IE、仅阻断受影响分支，还是只阻断未知元素之后的继续解析。必须结合父级 Layout 和规范条款确定范围，不能提前宣称支持。
 
 
+### 4.1.8 ELEMENT_LAYOUT 规则和 Step Kind 盘点
+
+对全部 205 个 ELEMENT_LAYOUT 规则块进行结构化统计，计算嵌套 Step 出现次数和 Repeat 终止声明。这是源清单统计，不是 Runtime 执行结果。
+
+| Layout Step Kind | Options 合同中已声明 | 205 条规则中的出现次数 | 审计说明 |
+|---|---:|---:|---|
+| FIELD | 是 | 447 | 最常见的字段/值输出步骤 |
+| REPEATED_ELEMENT | 是 | 80 | 每个出现项都声明了终止模式 |
+| END | 是 | 205 | 当前 Registry 中每条 Layout Rule 都有一个结束步骤 |
+| LENGTH_FIELD | 是 | 79 | 需要与 82 条 LENGTH_DERIVATION 规则关联；两者是不同清单 |
+| ONE_OF_VARIANT | 是 | 29 | 类似 Choice 的分支输出；还需单独追踪 Discriminator 来源 |
+| CONDITIONAL_BLOCK | 是 | 64 | Presence/Condition 组合 |
+| DISCRIMINATOR_OCTET | 是 | 1 | 显式线上 Discriminator Step 很少；多数选择器通过字段元数据/oneof 声明 |
+| FIXED_OCTETS | 是 | 0 | 已声明但当前 Registry v8 Layout 未使用；固定/保留位区域在其他位置表达 |
+| DELEGATED_PAYLOAD | 是 | 0 | 已声明但当前 Registry v8 Layout 未使用；当前委托通过字段/规则元数据表达 |
+
+80 个 REPEATED_ELEMENT Step 按终止声明恰好分为：
+
+| 终止模式 | 出现次数 | 语义要求 |
+|---|---:|---|
+| ELEMENT_COUNT | 26 | 必须解析 Count，并检查其与父有界区域的一致性 |
+| CONTAINER_END | 53 | 当前父区域结束位置是终止边界；元素计划必须保证进度 |
+| NEXT_MARKER | 1 | Marker 是语法边界；必须明确 Lookahead 宽度、Marker 所有权和冲突行为 |
+
+唯一的 NEXT_MARKER 出现在 `R-EPCO-CONTAINER-LAYOUT`。它使用两个 Octet 的 Container Identifier 分隔 Protocol Options 列表和 Additional Parameters 列表。这不是 BER 的 EOC Marker，而是由 NAS 规则定义取值的协议专属语义判别符。
+
+由此产生两个重要的对账要求：
+
+1. 79 个 LENGTH_FIELD Step 和 82 条 LENGTH_DERIVATION 规则不应被要求数量相等。一个 Derivation 可能被多个 Layout 引用；部分 Derivation 也可能通过 ElementLayout 之外的字段元数据引用。必须按稳定 Rule ID 关联，不能比较总数。
+2. FIXED_OCTETS 和 DELEGATED_PAYLOAD 出现次数为 0，并不能证明固定区域或委托数据不存在。源合同还定义了 fixed_bit_regions、value-source/delegation 元数据和 DELEGATED_STRUCTURE 规则。删除 Step Kind 或认定其冗余之前，必须先追踪这些声明的所有权和执行路径。
+
+下一轮详细审计应逐条为 205 条 Layout Rule 分类：根 Element Message、有序嵌套 Step 树、引用的 Condition/Count/Length/Delegation 规则、Selector 来源、终止模式、精确父边界，以及独立的 Encode/Decode 行为。以上聚合计数只能用于导航，不能代替逐条映射。
+
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。
