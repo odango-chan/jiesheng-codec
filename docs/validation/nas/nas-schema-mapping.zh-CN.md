@@ -527,6 +527,114 @@ Options 合同将 `bit_width` 定义为字段的线上宽度，同时单独说�
 其余 29 个具有显式 ONE_OF_VARIANT Step 的 Group 仍需完成相同的 Selector、分支边界和未知值审计。两个 FIELD Step Group 和四个没有 ElementLayout 的 Group，仍是验证通用 Normalizer 的最高优先级反例。
 
 
+### 4.1.13 29 个显式 ONE_OF_VARIANT Group 的完整清单
+
+本轮枚举了七个 NAS 消息/IE 源文件中的全部 Protobuf oneof，并将其与 ElementLayout Step 关联。结果为：**29 个显式 ONE_OF_VARIANT Step，覆盖 29 个 oneof Group 和 130 个成员字段**。Step 标识 oneof 字段，但自身不携带 Selector。Selector 元数据位于成员字段上；必要时还需要关联 Condition Rule。
+
+| Message.oneof | Selector 来源 | 选择方式 |
+|---|---|---|
+| `SuciImsiContent.scheme_output` | 兄弟字段 `protection_scheme_id` | Condition 选择 Scheme Output |
+| `PartialTrackingAreaIdentityList.content` | 兄弟字段 `type_of_list` | Condition 选择列表表示 |
+| `CiotSmallDataContainer.contents` | 兄弟字段 `data_type` | Selector 与选中 Value 共用一个 Octet |
+| `OperatorDefinedAccessCategoryCriteriaComponent.criteria_value` | 兄弟字段 `criteria_type` | Condition 选择 Criterion |
+| `ServiceAreaListPartialList.content` | 兄弟字段 `type_of_list` | Condition 选择列表表示 |
+| `SorTransparentContainer.bit4_flag` | 兄弟字段 `sor_data_type` | Condition 选择 Flag 分支 |
+| `SorTransparentContainer.bit3_flag` | 兄弟字段 `sor_data_type` | Condition 选择 Flag 分支 |
+| `SorTransparentContainer.bit2_flag` | 兄弟字段 `sor_data_type` | Condition 选择 Flag 分支 |
+| `SorTransparentContainer.payload` | 兄弟字段 `sor_data_type` | Condition 选择 Payload 分支 |
+| `SorCmciRule.criterion_value` | 兄弟字段 `criterion_type` | Condition 选择 Criterion |
+| `UeParametersUpdateTransparentContainer.bit2_flag` | 兄弟字段 `upu_data_type` | Condition 选择 Flag 分支 |
+| `UeParametersUpdateTransparentContainer.payload` | 兄弟字段 `upu_data_type` | Condition 选择 Payload 分支 |
+| `UeParametersUpdateDataSet.data_set` | 兄弟字段 `data_set_type` | Condition 选择 Data Set |
+| `PeipsAssistanceInformationTypeParameter.information_value` | 兄弟字段 `type_of_information` | Condition 选择 Information |
+| `RelayKeyRequestParameters.ue_id` | 兄弟字段 `ue_id_type` | Condition 选择 UE ID |
+| `N3iwfIdentifier.identifier_entry` | 兄弟字段 `n3iwf_identifier_type` | Condition 选择 Identifier |
+| `Type6IeContainerEntry.value` | Embedded IEI 字段 `iei` | IEI 选择 Value；包含显式 Unknown 分支条件 |
+| `LpWuspsAssistanceInformationType.value` | 兄弟字段 `type_of_information` | Condition 选择 Value |
+| `AdditionalParameter.value` | 兄弟字段 `container_identifier` | Identifier 选择 Value |
+| `PacketFilterComponent.component` | Wire Type Octet | 独立 DISCRIMINATOR_OCTET Step + Choice |
+| `QosFlowParameter.value` | 兄弟字段 `identifier` | Identifier 选择 Value |
+| `MulticastMbsSessionInformation.multicast_mbs_session_id` | 兄弟字段 `type_of_multicast_mbs_session_id` | 显式 Discriminator 值 1、2、3 |
+| `ServiceLevelAaParameter.value` | 兄弟字段 `parameter_type` | Embedded IE Type；一个分支可能与 Type Octet 共用 |
+| `Non3gppDevice.connection_information` | 祖先字段 `Non3gppDeviceInformation.pdu_session_type` | 祖先作用域 Selector |
+| `Ipv6ConnectionInformation.ipv6_address_or_prefix` | 兄弟字段 `ipv6_prefix_present` | 按 Bit 选择 Address 或 Prefix |
+| `Ipv4v6ConnectionInformation.ipv6_address_or_prefix` | 兄弟字段 `ipv6_address_or_prefix_presence` | 按 Bit 选择 Address 或 Prefix |
+| `RemoteUeId.remote_ue_id` | 祖先字段 `RemoteUeContext.remote_ue_id_type` 和 `remote_ue_id_format` | 复合祖先作用域 Selector |
+| `EcsAddress.ecs_address` | 兄弟字段 `type_of_ecs_address` | Condition 选择 Address |
+| `N3qaiParameter.contents` | 兄弟字段 `identifier` | Identifier 选择 Parameter Contents |
+
+#### 类型化 Selector 与 Condition 闭包
+
+| 检查项 | 结果 |
+|---|---:|
+| 成员字段 | 130 |
+| 声明 `discriminator_source_kind` | 130 / 130 |
+| 兄弟字段来源 | 92 |
+| 祖先字段来源 | 7 |
+| Embedded IEI 来源 | 5 |
+| Wire Type Octet 来源 | 26 |
+| 兄弟字段引用在所属消息中解析成功 | 92 / 92 |
+| 祖先字段引用在声明的祖先消息中解析成功 | 7 / 7 |
+| Embedded IEI 字段引用解析成功 | 5 / 5 |
+| 显式 Discriminator 值 | 59 |
+| 同一 oneof 内重复的显式值 | 0 |
+| 成员字段上的 `condition_rule_id` 引用 | 77 |
+| 不同 Condition Rule | 24 |
+
+全部 24 条被引用的 Condition Rule 均解析到 `NAS_RULE_KIND_CONDITIONAL)，且 Readiness 为 EXECUTABLE。每个被 Condition 引用的 oneof 成员都存在于该规则的 Bindings 中。已检查的 Binding 全部使用 `NAS_CONDITION_SCOPE_BOTH` 和 `NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL`。
+
+成员元数据分为四种组合：
+
+| 成员元数据 | 数量 | 含义 |
+|---|---:|---|
+| Discriminator + Condition | 11 | Selector 值与 Condition 必须同时满足 |
+| 仅 Discriminator | 48 | 由类型化 Discriminator 选择分支 |
+| 仅 Condition | 66 | 由结构化 Condition 表达式选择分支 |
+| 两者都没有 | 5 | 隐式 Unknown/Fallback 分支 |
+
+19 个 Group 完全没有显式 Discriminator 值。它们的分支选择完全由结构化 Condition Rule 表达。这是有效的源表示方式。不能据此从 Protobuf 字段编号或声明顺序推造 Discriminator 值。
+
+既没有显式 Discriminator、也没有 Condition 的五个成员，分别是 `AdditionalParameter.unknown`、`PacketFilterComponent.unknown`、`QosFlowParameter.unknown`、`ServiceLevelAaParameter.unknown` 和 `N3qaiParameter.unknown_parameter`。只有在源合同明确规定 Unknown Value 处理时，才能将其解释为 Catch-all 分支。它们不是普通默认分支。
+
+完整显式 Choice 清单中共有六个向前兼容 Unknown 成员。除上述五个外，还有 `Type6IeContainerEntry.unknown`。Type 6 的 Unknown 分支不同：其 Condition Rule 明确规定，当 Embedded IEI 不属于四种已知 IEI 时选择该分支。
+
+#### Selector 所有权与共享 Octet
+
+源定义暴露出四种物理 Selector 模式。Normalized Choice 必须保留 Selector 字节由哪个组件拥有。
+
+1. **已由兄弟/祖先字段消费的 Selector。** Selector 是同一消息或外层消息中的字段。Choice 分支不能再次输出或消费它。
+2. **Embedded IEI。** `Type6IeContainerEntry.iei` 在 Length 和 Value 之前消费。Choice 使用已经读取的 IEI。
+3. **Wire Type Octet。** `PacketFilterComponent` 在 Choice 前有独立的 `DISCRIMINATOR_OCTET` Step。已知分支的 Discriminator 值由该 Selector Step 读写，不能由分支 Payload 再读写一次。
+4. **共享 Selector Octet。** `CiotSmallDataContainer.contents` 使用同一个 Octet 的低五位；该 Octet 的高三位携带 `data_type`。`ServiceLevelAaParameter.value` 在选中的 Length Width 为 NONE 的 Type-1 IE 场景下，与 Parameter Type Octet 共用。两者都需要位级所有权和条件化的零长度前缀路径。
+
+`shares_discriminator_octet=true` 只出现在 CIoT 和 Service-level-AA 这两个 Choice Step 上。它不代表允许任意字段重叠。必须由位区间和选中的 Length Width 分支确定准确的共享 Octet 合同。
+
+#### Unknown 分支边界与 Fail-Closed 行为
+
+| Unknown 分支 | 边界来源 | 判定 |
+|---|---|---|
+| `Type6IeContainerEntry.unknown` | 两 Octet Entry Length | 显式 NOT-IN Condition；Opaque Value 有明确边界 |
+| `AdditionalParameter.unknown` | Container Length 和 `R-EPCO-CONTAINER-LENGTH-WIDTH` | Opaque Value 有边界；宽度由 Identifier/Direction 选择，其他 Identifier 使用规则默认值 |
+| `QosFlowParameter.unknown` | 单 Octet Parameter Length | Opaque Contents 有明确边界 |
+| `ServiceLevelAaParameter.unknown` | `R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-WIDTH` | 默认宽度为一个 Octet；已知 Type 0AH 是零宽度共享 Octet 分支 |
+| `N3qaiParameter.unknown_parameter` | 单 Octet Parameter Contents Length | Opaque Contents 有明确边界 |
+| `PacketFilterComponent.unknown` | 未知 Component Type 不提供 Value 长度 | `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT` 为 INCOMPLETE，且 `boundary_known=false`；严格 Decode 必须停止，不能猜测下一个 Component 的起点 |
+
+外层 Packet Filter Contents Length 只能界定整个 Component 序列，不能确定其中未知 Component 的单独边界。因此，不能据此在遇到未知 Component Type 后继续解析后续 Component。这是有意的 Fail-Closed 向前兼容限制，不代表已知 Packet Filter Component 分支没有结构定义。
+
+#### 必须明确保留的其他 Selector 缺口
+
+- `RemoteUeId.remote_ue_id` 同时使用 `remote_ue_id_type` 和 `remote_ue_id_format`。源规则没有规定 CP-PRUK ID + 64-bit-string format 的组合。该组合没有可选分支，必须 Fail Closed。不能把它送入 64-bit UP-PRUK 分支。
+- Choice Step 自身只有 oneof 字段名。Normalizer 必须关联 Protobuf oneof 声明、每个成员的 Discriminator/Source 元数据、引用的 Condition Rule，以及外层 Layout 的 Selector Octet 所有权。不能把 Step 当作自包含的 Choice 定义。
+- 本轮检查的是源引用闭包和结构化 Binding 一致性。尚未独立证明所有 Selector 值和 Condition 表达式都与规范表格一致。该项仍属于协议到 Schema 的语义审查。
+
+#### 当前显式 Choice 判定
+
+29 个显式 Choice Group 都有可追踪的结构定义。Selector 来源引用和 Condition Binding 已闭合。其语义需要四种不同的 Selector 所有权模式、条件 Presence、复合/祖先作用域谓词，以及有边界和无边界的 Unknown 分支。
+
+本轮清单不支持增加新的 CoreSyntax 构造器。现有 Grammar 必须通过 Choice、Presence、Field/Primitive、BoundedRegion、Delegate 和位所有权的组合表达这些情况。未知 Packet Filter Component 仍是明确的 Fail-Closed 案例。CP-PRUK/64-bit-string 仍是明确的不支持 Selector 组合。
+
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。
