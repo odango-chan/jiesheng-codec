@@ -83,7 +83,7 @@ Before freezing the source contract:
 4. source-to-plan preservation relation;
 5. positive/negative examples for each constructor;
 6. unsupported forms and rejection points;
-7. corresponding Lean representation.
+7. Rust representation and executable acceptance tests for the supported implementation scope. An optional Lean representation may be added later; it is not a design-freeze or Rust-start gate.
 
 A protocol descriptor is an instance of the generic language. If NAS and PFCP need different meanings for a construct, split it or parameterize its semantics explicitly; do not hide the difference in profile-specific runtime branches.
 
@@ -94,7 +94,7 @@ The versioned DescriptorSet and typed custom options are the source representati
 - the source descriptor field/extension/registry entry;
 - the normalized CoreSyntax constructor and its static well-formedness rules;
 - independent Encode/Decode/Reject/Resource semantics;
-- the Lean theorem obligations;
+- the logical invariants and review evidence (optional Lean theorem mapping may be added later);
 - the Rust loader/compiler and execution functions;
 - positive, negative, malformed, and boundary test IDs.
 
@@ -113,3 +113,15 @@ The Schema contract remains the authority for what source metadata must be repre
 The first concrete engineering contract is [Wire Primitives, Primitive Fields, and Sequence](wire-primitives-design.md). It defines the NAS source bit-coordinate conversion, canonical internal BitPos, bounded reads/writes, the initial 1..=64-bit numeric field profile, shared-octet ownership, cursor transitions, Sequence tail behavior, Rust API shape, and WIRE-001..WIRE-020 acceptance cases.
 
 The NAS source coordinate and internal coordinate are deliberately different types. Schema coordinates are one-based octet plus LSB-numbered bit 1..8; the normalized plan uses zero-based absolute MSB-first BitPos. Convert once during Load and retain provenance. Do not let Rust runtime code reinterpret source coordinates on every access.
+
+
+## 12. Engineering acceptance versus optional formalization
+
+The current design gate is engineering-first. A construct is ready for Rust implementation when its source representation, normalized plan, state transitions, success/failure/boundary behavior, composition rules, Rust mapping, and executable tests are unambiguous and mutually consistent.
+
+Lean definitions and T0–T8 theorem proofs are optional later assurance. They are not prerequisites for:
+- reviewing the logic of a design;
+- implementing a bounded, explicitly supported Rust vertical slice;
+- running property tests, fuzzing, corpus replay, or Go differential tests.
+
+The source-to-plan mapping remains mandatory even without Lean: every wire-affecting option must have a typed meaning or fail closed. A new NAS/PFCP message using already-supported constructors should require Schema conformance evidence, not a new hand-written engine proof.
