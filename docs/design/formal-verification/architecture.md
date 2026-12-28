@@ -31,7 +31,7 @@ The success criterion is that adding a message which uses only already-supported
 
 Input: Protobuf DescriptorSet plus versioned typed custom options/registry metadata required by the selected protocol profile.
 
-Output: immutable validated execution plan or typed load error.
+Output: one immutable ProfilePlan for the selected Profile, or a typed Load error.
 
 Load preserves field identity, type, presence, ordering, and wire-affecting metadata; resolves static references/scopes; compiles layouts, conditions, length/count rules, dispatch and Placement plans; rejects contradictions, ambiguity, incompleteness, and unsupported required constructs; records profile and contract versions. It must not silently drop unknown metadata that can affect wire semantics.
 
@@ -60,7 +60,7 @@ There is no separate public Parse or Validate operation. Static checks belong to
 | Descriptor frontend | Read Protobuf descriptors and custom options without semantic loss |
 | Contract normalizer | Convert source metadata into protocol-neutral CoreSyntax |
 | Load checker | Well-formedness, support, references, ambiguity, static bounds |
-| Plan compiler | Immutable plans and precomputed dispatch/Placement information |
+| Plan compiler | Instantiate CoreSyntax IR into a ProfilePlan with MessageEntry values and precomputed dispatch/Placement information |
 | Wire primitives | Checked bit/byte access, offsets, lengths, bounded cursors |
 | Layout interpreter | Sequence, fixed/variable fields, choice, repeated and nested regions |
 | Rule engine | Conditions, presence, counts, length derivation, scoped references |
@@ -72,7 +72,7 @@ These are responsibility boundaries, not a requirement to create one Rust crate 
 
 ## 5. Source description and execution plan
 
-Let S be the source DescriptorSet plus custom contract metadata, and D the normalized execution plan. The compiler must provide traceability:
+Let S be the source DescriptorSet plus custom contract metadata, I the CoreSyntax IR, and D the final ProfilePlan. Load first produces I and then instantiates D. The compiler must provide traceability:
 - every wire-relevant source field maps to a stable field identity;
 - every wire-affecting option is represented in D or causes Load failure;
 - source ordering, presence, oneof membership, and nested ownership are preserved;
@@ -154,3 +154,11 @@ Schema First starts with wire semantics and checks the source against them. Prop
 The NAS Schema is a conformance fixture, not the definition of the generic language. PFCP must be inventoried independently. Reuse generic constructs only where semantic assumptions match.
 
 Reference: [local pinned NAS Schema](../../../examples/NAS/README.md) and [snapshot provenance](../../../examples/README.md).
+
+
+
+### 3.1 Internal Load stages and output granularity
+
+Load is the only public loading operation. Internally it performs loss-preserving Descriptor parsing → SourceContract validation → lossless Schema-to-CoreSyntax-IR lowering → IR-to-ProfilePlan instantiation and static checks. Public Load returns only Loaded(ProfilePlan) or a typed LoadError. CoreSyntax IR is an internal intermediate representation, not a separate public API.
+
+In V1, ProfilePlan covers one complete protocol Profile. It contains a DispatchTable, multiple MessageEntry values, a shared immutable NodeTable, and provenance metadata. Message entries may reference shared nested subplans; the same structure is not compiled repeatedly for each message. Each Decode/Encode invocation creates an independent CallState. Cursor, fact environment, repeat index, and resource accounting must not be written into the shared Plan. The normative object definitions are in [Semantic Contracts §2.4](semantic-contracts.md).
