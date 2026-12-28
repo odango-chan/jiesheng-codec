@@ -112,3 +112,201 @@ mod tests {
         );
     }
 }
+
+
+// Generic fixed-header interpreter POC. It consumes only structured Protobuf
+// FieldOptions; the message name is selected by the caller/test harness.
+use prost_reflect::{DynamicMessage, ExtensionDescriptor, FieldDescriptor, Kind, MessageDescriptor, Value};
+
+#[derive(Clone)]
+struct FixedHeaderField {
+    descriptor: FieldDescriptor,
+    bit_offset: usize,
+    bit_width: u32,
+    min_value: Option<u64>,
+    max_value: Option<u64>,
+}
+
+pub struct FixedHeaderPlan {
+    message: MessageDescriptor,
+    fields: Vec<FixedHeaderField>,
+    octets: usize,
+}
+
+fn metadata_u32(metadata: &DynamicMessage, name: &str) -> Option<u32> {
+    match metadata.get_field_by_name(name).as_deref() {
+        Some(Value::U32(value)) => Some(*value),
+        _ => None,
+    }
+}
+
+fn metadata_u64(metadata: &DynamicMessage, name: &str) -> Option<u64> {
+    match metadata.get_field_by_name(name).as_deref() {
+        Some(Value::U64(value)) => Some(*value),
+        Some(Value::U32(value)) => Some(*value as u64),
+        _ => None,
+    }
+}
+
+fn metadata_enum(metadata: &DynamicMessage, name: &str) -> Option<i32> {
+    match metadata.get_field_by_name(name).as_deref() {
+        Some(Value::EnumNumber(value)) => Some(*value),
+        _ => None,
+    }
+}
+
+impl FixedHeaderPlan {
+    pub fn compile(
+        pool: &DescriptorPool,
+        message_name: &str,
+        extension_name: &str,
+    ) -> Result<Self, String> {
+        let message = pool
+            .get_message_by_name(message_name)
+            .ok_or_else(|| format!("message descriptor {message_name} not found"))?;
+        let extension: ExtensionDescriptor = pool
+            .get_extension_by_name(extension_name)
+            .ok_or_else(|| format!("field option extension {extension_name} not found"))?;
+
+        let mut fields = Vec::new();
+        let mut cursor = 0usize;
+        let mut orders = std::collections::BTreeSet::new();
+
+        for field in message.fields() {
+            let option = field.options().get_extension(&extension);
+            let metadata = match option.as_ref() {
+                Value::Message(metadata) => metadata,
+                _ => continue,
+            };
+            let role = metadata_enum(metadata, "wire_role").unwrap_or(0);
+            if role != 1 && role != 2 {
+                continue;
+            }
+            let order = metadata_u32(metadata, "encoding_order")
+                .ok_or_else(|| format!("{}.{} has no encoding_order", message_name, field.name()))?;
+            if !orders.insert(order) {
+                return Err(format!("duplicate fixed-header encoding_order {order}"));
+            }
+
+            let bit_octet = metadata_u32(metadata, "bit_octet");
+            let bit_width = metadata_u32(metadata, "bit_width");
+            let (bit_offset, width) = match (bit_octet, bit_width) {
+                (Some(octet), Some(width)) => {
+                    let msb = metadata_u32(metadata, "bit_msb").unwrap_or(8);
+                    if octet == 0 || msb == 0 || msb > 8 || width == 0 || width > 64 {
+                        return Err(format!("{}.{} has invalid bit coordinates", message_name, field.name()));
+                    }
+                    (((octet as usize - 1) * 8) + (8 - msb) as usize, width)
+                }
+                (None, None) => {
+                    let min = metadata_u32(metadata, "value_min_octets")
+                        .ok_or_else(|| format!("{}.{} has no fixed width", message_name, field.name()))?;
+                    let max = metadata_u32(metadata, "value_max_octets").unwrap_or(min);
+                    if min == 0 || min != max || min > 8 {
+                        return Err(format!("{}.{} is not a fixed scalar width", message_name, field.name()));
+                    }
+                    (cursor, min * 8)
+                }
+                _ => return Err(format!("{}.{} has incomplete bit coordinates", message_name, field.name())),
+            };
+            if !matches!(field.kind(), Kind::Enum | Kind::Uint32 | Kind::Uint64) {
+                return Err(format!("{}.{} has unsupported fixed-header scalar kind {:?}", message_name, field.name(), field.kind()));
+            }
+            let end = bit_offset.checked_add(width as usize)
+                .ok_or_else(|| format!("{}.{} bit range overflows", message_name, field.name()))?;
+            cursor = cursor.max(end);
+            fields.push(FixedHeaderField {
+                descriptor: field,
+                bit_offset,
+                bit_width: width,
+                min_value: metadata_u64(metadata, "value_min"),
+                max_value: metadata_u64(metadata, "value_max"),
+            });
+        }
+
+        fields.sort_by_key(|field| {
+            let option = field.descriptor.options().get_extension(&extension);
+            match option.as_ref() {
+                Value::Message(metadata) => metadata_u32(metadata, "encoding_order").unwrap_or(u32::MAX),
+                _ => u32::MAX,
+            }
+        });
+        if fields.is_empty() {
+            return Err(format!("message {message_name} has no fixed-header fields"));
+        }
+
+        let octets = (cursor + 7) / 8;
+        let mut occupied = vec![false; octets * 8];
+        for field in &fields {
+            let end = field.bit_offset + field.bit_width as usize;
+            if end > occupied.len() {
+                return Err(format!("{}.{} exceeds compiled header size", message_name, field.descriptor.name()));
+            }
+            for bit in field.bit_offset..end {
+                if occupied[bit] {
+                    return Err(format!("fixed-header bit overlap at bit {bit}"));
+                }
+                occupied[bit] = true;
+            }
+        }
+        if occupied.iter().any(|bit| !bit) {
+            return Err(format!("message {message_name} fixed header contains an unmapped bit"));
+        }
+
+        Ok(Self { message, fields, octets })
+    }
+
+    pub fn message_descriptor(&self) -> &MessageDescriptor {
+        &self.message
+    }
+
+    pub fn octets(&self) -> usize {
+        self.octets
+    }
+
+    pub fn encode(&self, message: &DynamicMessage) -> Result<Vec<u8>, String> {
+        if message.descriptor().full_name() != self.message.full_name() {
+            return Err("message descriptor does not match fixed-header plan".to_string());
+        }
+        let mut out = vec![0u8; self.octets];
+        for field in &self.fields {
+            let value = match (field.descriptor.kind(), message.get_field(&field.descriptor).as_ref()) {
+                (Kind::Enum, Value::EnumNumber(value)) if *value >= 0 => *value as u64,
+                (Kind::Uint32, Value::U32(value)) => *value as u64,
+                (Kind::Uint64, Value::U64(value)) => *value,
+                (_, other) => return Err(format!("{}.{} has incompatible value {:?}", self.message.full_name(), field.descriptor.name(), other)),
+            };
+            if field.bit_width < 64 && value >= (1u64 << field.bit_width) {
+                return Err(format!("{}.{} value does not fit {} bits", self.message.full_name(), field.descriptor.name(), field.bit_width));
+            }
+            if field.min_value.is_some_and(|min| value < min) || field.max_value.is_some_and(|max| value > max) {
+                return Err(format!("{}.{} value is outside declared range", self.message.full_name(), field.descriptor.name()));
+            }
+            write_bits(&mut out, field.bit_offset, field.bit_width, value)
+                .map_err(|error| error.to_string())?;
+        }
+        Ok(out)
+    }
+
+    pub fn decode(&self, bytes: &[u8]) -> Result<DynamicMessage, String> {
+        if bytes.len() != self.octets {
+            return Err(format!("fixed header requires {} octets, got {}", self.octets, bytes.len()));
+        }
+        let mut message = DynamicMessage::new(self.message.clone());
+        for field in &self.fields {
+            let value = read_bits(bytes, field.bit_offset, field.bit_width)
+                .map_err(|error| error.to_string())?;
+            if field.min_value.is_some_and(|min| value < min) || field.max_value.is_some_and(|max| value > max) {
+                return Err(format!("{}.{} decoded value is outside declared range", self.message.full_name(), field.descriptor.name()));
+            }
+            let reflected = match field.descriptor.kind() {
+                Kind::Enum => Value::EnumNumber(value as i32),
+                Kind::Uint32 => Value::U32(value as u32),
+                Kind::Uint64 => Value::U64(value),
+                _ => return Err(format!("unsupported fixed-header scalar kind {:?}", field.descriptor.kind())),
+            };
+            message.set_field(&field.descriptor, reflected);
+        }
+        Ok(message)
+    }
+}
