@@ -1,4 +1,4 @@
-> **职责范围：** 本文只负责 Rust API、所有权、错误、资源和精化映射。线上格式和构造器语义由 [semantic-contracts.md](semantic-contracts.md) 唯一负责。本文将已接受合同映射到 Rust，不得自行创造或重新定义协议行为。
+> **职责范围：** 本文只负责 Rust API、所有权、错误、资源和精化映射。线上格式和构造器语义由 [semantic-contracts.md](semantic-contracts.md) 唯一负责。本文将当前提出的工程合同映射到 Rust，不得自行创造或重新定义协议行为。
 
 # Rust Runtime 设计
 
@@ -11,11 +11,11 @@ Rust 是目标实现语言。Go 是参考基线，不是蓝图。Runtime 从规�
 
 语义生命周期：
 
-- `load(DescriptorSet, contract metadata, profile, limits) -> immutable Plan or LoadError`
-- `decode(Plan, bounded input, context, budget) -> Decoded or DecodeError`
-- `encode(Plan, value, context, budget) -> Encoded or EncodeError`
+- `load(DescriptorSet, contract metadata, profile, limits) -> immutable ProfilePlan or LoadError`
+- `decode(ProfilePlan, bounded input, context, budget) -> Decoded or DecodeError`
+- `encode(ProfilePlan, value, context, budget) -> Encoded or EncodeError`
 
-Load 负责规范化、解析静态引用、编译 Plan，并采用 fail-closed。Decode/Encode 执行方向相关的动态求值。不设置独立的公共 Validate 或 Parse 阶段。
+Load 负责规范化、解析静态引用、编译 ProfilePlan，并采用 fail-closed。Decode/Encode 执行方向相关的动态求值。不设置独立的公共 Validate 或 Parse 阶段。
 
 ## 2. 建议的模块职责
 
@@ -25,11 +25,11 @@ Load 负责规范化、解析静态引用、编译 Plan，并采用 fail-closed�
 | contract | 类型化源合同和版本兼容性 |
 | core | 与协议无关的 CoreSyntax 和稳定字段身份 |
 | load | WF/支持性检查及 source-to-plan 编译 |
-| plan | 不可变编译后 Plan |
+| plan | 不可变编译后 ProfilePlan |
 | wire | 带检查的 Bit/Byte 访问、字节序操作、有界 Cursor |
 | layout | Sequence、Choice、Repeat、Nested、有界 Region |
 | rules | Condition、Presence、Length/Count、带 Scope 的引用 |
-| placement | 编译后的 Anchor/Segment Plan 和静态唯一性检查 |
+| placement | 编译后的 Anchor/Segment ProfilePlan 和静态唯一性检查 |
 | value | 动态 Protobuf/Value 映射和 Presence 保持 |
 | error | 类型化错误类别和源/运行时位置 |
 | budget | 显式限制和单调记账 |
@@ -39,7 +39,7 @@ Load 负责规范化、解析静态引用、编译 Plan，并采用 fail-closed�
 
 ## 3. 所有权与执行状态
 
-已加载 Plan 不可变且可共享（例如通过 Arc）。每次 Decode/Encode 调用独立拥有自己的 Cursor、Scope、Budget 和输出状态；并发调用之间不共享隐式可变状态。
+已加载 ProfilePlan 不可变且可共享（例如通过 Arc）。每次 Decode/Encode 调用独立拥有自己的 Cursor、Scope、Budget 和输出状态；并发调用之间不共享隐式可变状态。
 
 Cursor 操作必须检查并受当前父 Region 限制。嵌套执行接收子 Region 和显式 Scope；返回时恢复父状态。重复实例具有显式身份/索引。条件只能读取已声明且可用的依赖。Encode 失败不能返回成功的部分线上消息。
 
@@ -69,11 +69,11 @@ Load 边界可以使用动态反射。热 Decode/Encode 路径可以使用编译
 
 ## 6. 并发与性能
 
-不可变 Plan 可以并发共享；每次调用的状态隔离。不保留隐藏 Session 状态。共享缓存必须提供语义保持论证和并发测试。
+不可变 ProfilePlan 可以并发共享；每次调用的状态隔离。不保留隐藏 Session 状态。共享缓存必须提供语义保持论证和并发测试。
 
 正确性边界明确后再优化：
 - 基准测试带检查的 Wire Primitive；
-- 分别测量 Descriptor Load 和 Plan 编译；
+- 分别测量 Descriptor Load 和 ProfilePlan 编译；
 - 分别测量热 Decode 和 Encode；
 - 测量分配和峰值内存；
 - 使用代表性 NAS 场景分析；
@@ -122,7 +122,7 @@ Load 边界可以使用动态反射。热 Decode/Encode 路径可以使用编译
 | InstancePath | 小型拥有型路径或栈局部路径 | 区分重复实例 |
 | Presence | `Absent | Present(T)` | Present(default) 与 Absent 不同 |
 | Knowledge | 显式 enum | Unknown/缺失/矛盾不能转成 false |
-| Plan | 不可变拥有型图，必要时由 `Arc<Plan>` 共享 | 不存每次调用的可变 Cursor/Context |
+| ProfilePlan | 不可变拥有型图，必要时由 `Arc<ProfilePlan>` 共享 | 不存每次调用的可变 Cursor/Context |
 | CallState | 每次调用的 Context、Cursor、Budget 和临时值 | 并发调用隔离 |
 | Write ownership | Bit mask/区间所有权元数据 | 活动字段不能静默重叠 |
 | Budget | 类型化限制和用量计数器 | 带检查、单调、维度明确 |
@@ -139,17 +139,17 @@ pub fn load(
     contract: &SchemaContract,
     profile: &Profile,
     limits: LoadLimits,
-) -> Result<Arc<Plan>, LoadError>;
+) -> Result<Arc<ProfilePlan>, LoadError>;
 
 pub fn decode(
-    plan: &Plan,
+    plan: &ProfilePlan,
     input: &[u8],
     context: &DecodeContext,
     limits: DecodeLimits,
 ) -> Result<DecodedMessage, DecodeError>;
 
 pub fn encode(
-    plan: &Plan,
+    plan: &ProfilePlan,
     value: &MessageValue,
     context: &EncodeContext,
     limits: EncodeLimits,
@@ -204,7 +204,7 @@ struct EncodeState<'a> {
 | Nested | layout/value | 子 Scope、消息身份和父状态恢复 |
 | OpaqueBytes | layout/value | 精确有界原始字节保留 |
 | Delegate | adapter | 有界接口及错误/预算对账 |
-| Dispatch | profile/load/layout | 注册表校验和消息 Plan 选择 |
+| Dispatch | profile/load/layout | 注册表校验和消息 ProfilePlan 选择 |
 
 ### 9.5 Rust 特有安全与性能规则
 
@@ -212,7 +212,7 @@ struct EncodeState<'a> {
 - 未验证对应 Region 前不得索引 Slice。
 - 任意 u64 长度转换为 usize 时使用 `try_from`。
 - 校验最大值和预算前，不得按不可信计数分配内存。
-- 不可变 Plan 与每次调用的可变状态分离。
+- 不可变 ProfilePlan 与每次调用的可变状态分离。
 - Load 编译稳定字段句柄后，热路径不得继续按字符串查字段。
 - BitOrder 和标量 ByteOrder 使用不同命名并独立测试。
 - Encode 输出必须事务化：所有节点和最终覆盖检查成功后才返回完整 Vec。
@@ -224,8 +224,8 @@ struct EncodeState<'a> {
 
 1. **Wire Primitive：** checked Octet/BitPos/Region/Cursor、固定宽度读写、MSB-first 位访问、显式标量字节序。
 2. **具体语义示例：** 同 Octet 字段、非对齐字段、值域上下界、截断、越过父边界、相邻位保持。
-3. **事务执行合同：** 小型不可变 Plan，由 Sequence 和 Primitive 组成；对同一 Fixture 做 Encode/Decode，并独立断言字段及消耗边界。
-4. **Descriptor-to-Plan 映射：** 加载一个真实 DescriptorSet，精确说明字段/选项如何编译为 Plan。
+3. **事务执行合同：** 小型不可变 ProfilePlan，由 Sequence 和 Primitive 组成；对同一 Fixture 做 Encode/Decode，并独立断言字段及消耗边界。
+4. **Descriptor-to-ProfilePlan 映射：** 加载一个真实 DescriptorSet，精确说明字段/选项如何编译为 ProfilePlan。
 5. **变长 Region：** 增加一个带长度前缀的有界子节点，并测试溢出和截断。
 6. **Presence/Choice：** 只有真实 Schema 示例关闭了条件可用性和 Selector 语义后才加入。
 7. **Repeat/Nested：** 增加有限边界和 Scope 测试。
