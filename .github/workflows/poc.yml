@@ -32,6 +32,11 @@ jobs:
           protoc -I fixtures -I /usr/include --include_imports \
             --descriptor_set_out=fixtures/demo.descriptor.pb fixtures/demo.proto
           sha256sum fixtures/demo.descriptor.pb | tee results/descriptor.sha256
+          curl -fsSL \
+            https://raw.githubusercontent.com/odango-chan/ca-schemas/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
+            -o fixtures/nas_schema.descriptor.pb
+          echo "858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca  fixtures/nas_schema.descriptor.pb" | sha256sum -c -
+          sha256sum fixtures/nas_schema.descriptor.pb | tee results/nas-descriptor.sha256
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -49,8 +54,61 @@ jobs:
         run: |
           go mod tidy
           go version | tee ../../results/go-version.txt
-          go test ./...
-          go test -run '^$' -bench=. -benchmem -count=5 | tee ../../results/go-bench.txt
+          JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test ./...
+          go test -run '^
+
+      - name: Test and benchmark Rust
+        run: |
+          cargo test --release
+          cargo run --release --bin jiesheng-bench -- \
+            --descriptor fixtures/demo.descriptor.pb --iterations 200000 \
+            | tee results/rust-bench.txt
+          cargo run --release --bin jiesheng-nas-load -- \
+            --descriptor fixtures/nas_schema.descriptor.pb --samples 7 \
+            | tee results/rust-nas-bench.txt
+
+      - name: Record environment
+        run: |
+          uname -a | tee results/runner.txt
+          git rev-parse HEAD | tee results/commit.txt
+          rustc --version | tee results/rust-version.txt
+          go version | tee results/go-version-final.txt
+          protoc --version | tee results/protoc-version.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jiesheng-poc-benchmark-${{ github.sha }}
+          path: |
+            results/
+            fixtures/demo.descriptor.pb
+            results/nas-descriptor.sha256
+          if-no-files-found: error
+ -bench='BenchmarkBitWriteRead|BenchmarkDescriptorLoad|BenchmarkDynamicProtobufDecodeEncode' -benchmem -count=5 | tee ../../results/go-bench.txt
+          JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run '^
+
+      - name: Test and benchmark Rust
+        run: |
+          cargo test --release
+          cargo run --release --bin jiesheng-bench -- \
+            --descriptor fixtures/demo.descriptor.pb --iterations 200000 \
+            | tee results/rust-bench.txt
+
+      - name: Record environment
+        run: |
+          uname -a | tee results/runner.txt
+          git rev-parse HEAD | tee results/commit.txt
+          rustc --version | tee results/rust-version.txt
+          go version | tee results/go-version-final.txt
+          protoc --version | tee results/protoc-version.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jiesheng-poc-benchmark-${{ github.sha }}
+          path: |
+            results/
+            fixtures/demo.descriptor.pb
+          if-no-files-found: error
+ -bench=BenchmarkNasDescriptorLoad -benchmem -count=5 | tee ../../results/go-nas-bench.txt
 
       - name: Test and benchmark Rust
         run: |
