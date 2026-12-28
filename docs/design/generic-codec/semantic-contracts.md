@@ -506,6 +506,16 @@ Each iteration returns a strictly greater cursor position, consumes one remainin
 
 Decode returns an ordered list of values and unique InstancePath indices. Encode preserves the order of the supplied list. A maximum cardinality and the operational iteration/resource limits are checked independently.
 
+Worked example — a length-bounded list with exactly one entry and no wire Count:
+
+- Termination: `RegionExhaustion(listEnd, positiveProgress)`, where `listEnd` comes from the enclosing two-octet Length boundary.
+- Cardinality: Encode `[1,1]`; Decode `[1,1]`.
+- There is no Count field and no CountRule reference.
+- Encode rejects an empty or two-entry structured list with InvalidCount before writing the list.
+- Decode rejects an empty bounded list at termination. If a second entry is encountered, it rejects before entering that next iteration. It never truncates the list to one entry.
+
+This is the intended generic representation for any protocol list whose boundary comes from a Length while its normative element count is independently constrained.
+
 Required theorem obligations:
 - Encode succeeds only for lists within EncodeCardinality.
 - Decode succeeds only for lists within DecodeCardinality and the declared termination/boundary contract.
