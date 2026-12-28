@@ -32,6 +32,8 @@ Read all applicable levels. A narrower instruction adds constraints; it does not
 ## Directory ownership
 
 - `docs/design/generic-codec/`: protocol-neutral engineering design and normative Codec semantics.
+- `docs/design/repository/`: repository/package/workspace/tooling architecture.
+- `docs/experiments/poc/`: human-facing feasibility POC reports; source code remains under `experiments/poc/`.
 - `docs/verification/formal/`: mathematical models, correctness properties, proof obligations, and proof strategy.
 - `docs/validation/`: protocol-instance and runtime validation plans, matrices, reports, and results.
 - `docs/`: all other human-facing documentation and project records.
