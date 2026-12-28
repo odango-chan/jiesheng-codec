@@ -32,3 +32,10 @@
 The bit-field test is deliberately a small primitive-level benchmark, not a full Placement / Element Layout interpreter. Descriptor load and Protobuf dynamic-message round trips are also not NAS Decode/Encode. These measurements identify whether Rust's foundational components are viable; they cannot establish end-to-end Codec speed or correctness.
 
 The next comparison must port the same generic NAS wire workloads and replay the same DescriptorSet and golden vectors against the Go baseline.
+
+
+## Cold initialization versus warm operation
+
+Do not compare DescriptorSet load latency as if it were paid for every message. The benchmark reports cold initialization separately. Warm benchmarks load the DescriptorSet and resolve the message/field/extension before starting the timer, then repeatedly read the same NAS custom option using the prepared references.
+
+For production relevance, report cold startup time and memory independently from warm operation latency, throughput, allocations, and concurrency. Packet/message state must remain request-local even when the prepared schema view is shared.
