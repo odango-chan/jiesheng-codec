@@ -14,7 +14,7 @@ const authRequestVectorHex = "7e005600020000"
 func loadProductionNasSchema(b testing.TB) (*nascodec.Schema, []byte) {
 	b.Helper()
 	data := nasDescriptorBytes(b)
-	schema, err := nascodec.Load(data, nascodec.LoadOptions{})
+	schema, err := nascodec.Load(data)
 	if err != nil {
 		b.Fatalf("production nas-codec Load: %v", err)
 	}
