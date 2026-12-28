@@ -226,6 +226,8 @@ Lean/T0–T8 remains optional future assurance. The existing Lean evidence inven
 
 ## 5. Actual status by constructor
 
+The earlier column wording about whether a local slice “can start Rust” is superseded by the repository-wide gate in AGENTS.md. The status below is design maturity only; **no row authorizes implementation**.
+
 | Construct | Design status | Can start Rust? | Remaining gate |
 |---|---|---|---|
 | Wire bit coordinates | Concrete NAS mapping found in Go source | Yes, bounded POC | Exact-head CI and source-coordinate tests |
