@@ -2,6 +2,7 @@ package baseline
 
 import (
 	"bytes"
+	"fmt"
 	"testing"
 
 	nascodec "github.com/odango-chan/nas-codec"
@@ -294,5 +295,55 @@ func BenchmarkProductionNasAuthenticationFailureEncode(b *testing.B) {
 		wire, err := schema.Encode(message, nascodec.EncodeOptions{})
 		if err != nil { b.Fatal(err) }
 		bytesSink = wire
+	}
+}
+
+
+func setAuthenticationRequestABBA(t testing.TB, schema *nascodec.Schema, payload []byte) *dynamicpb.Message {
+	t.Helper()
+	message := buildAuthenticationRequest(t, schema)
+	abbaField := message.Descriptor().Fields().ByName("abba")
+	abba := message.Mutable(abbaField).Message()
+	valueField := abba.Descriptor().Fields().ByName("value")
+	abba.Set(valueField, protoreflect.ValueOfBytes(payload))
+	return message
+}
+
+func BenchmarkProductionNasAuthenticationRequestDecodePayloadSizes(b *testing.B) {
+	schema, _ := loadProductionNasSchema(b)
+	for _, size := range []int{2, 16, 64, 255} {
+		b.Run(fmt.Sprintf("ABBA_%d", size), func(b *testing.B) {
+			payload := bytes.Repeat([]byte{0xa5}, size)
+			message := setAuthenticationRequestABBA(b, schema, payload)
+			wire, err := schema.Encode(message, nascodec.EncodeOptions{})
+			if err != nil { b.Fatal(err) }
+			b.ReportAllocs()
+			b.SetBytes(int64(len(wire)))
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				decoded, err := schema.Decode(wire, nascodec.DecodeOptions{})
+				if err != nil { b.Fatal(err) }
+				if decoded.MessageType.Desc.FullName() != "ca.protocol.nas.v1.AuthenticationRequest" {
+					b.Fatal("unexpected decoded message type")
+				}
+			}
+		})
+	}
+}
+
+func BenchmarkProductionNasAuthenticationRequestEncodePayloadSizes(b *testing.B) {
+	schema, _ := loadProductionNasSchema(b)
+	for _, size := range []int{2, 16, 64, 255} {
+		b.Run(fmt.Sprintf("ABBA_%d", size), func(b *testing.B) {
+			message := setAuthenticationRequestABBA(b, schema, bytes.Repeat([]byte{0xa5}, size))
+			b.ReportAllocs()
+			b.SetBytes(int64(size + 5))
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				wire, err := schema.Encode(message, nascodec.EncodeOptions{})
+				if err != nil { b.Fatal(err) }
+				bytesSink = wire
+			}
+		})
 	}
 }
