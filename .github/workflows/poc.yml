@@ -36,8 +36,8 @@ jobs:
         run: |
           mkdir -p results
           protoc -I experiments/poc/fixtures -I /usr/include --include_imports \
-            --descriptor_set_out=experiments/poc/experiments/poc/fixtures/demo.descriptor.pb experiments/poc/fixtures/demo.proto
-          sha256sum fixtures/demo.descriptor.pb | tee results/descriptor.sha256
+            --descriptor_set_out=experiments/poc/fixtures/demo.descriptor.pb experiments/poc/fixtures/demo.proto
+          sha256sum experiments/poc/fixtures/demo.descriptor.pb | tee results/descriptor.sha256
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -78,5 +78,5 @@ jobs:
           name: jiesheng-poc-benchmark-${{ github.sha }}
           path: |
             results/
-            fixtures/demo.descriptor.pb
+            experiments/poc/fixtures/demo.descriptor.pb
           if-no-files-found: error
