@@ -122,7 +122,7 @@ Define a closed value algebra derived from the accepted Protobuf subset:
     | Repeated(FieldId, List Value)
     | OneOf(OneOfId, BranchId, Value)
 
-A FieldMap is a finite map keyed by FieldId; duplicate field keys are impossible by construction. Every value satisfies the field's declared type and range.
+A FieldMap is a finite map keyed by FieldId; duplicate field keys are impossible by construction. Every value satisfies the field's declared carrier type and representability constraints. Protocol value admissibility is direction-specific and is defined by PrimitiveSpec in §3.3; it is not an unconditional property of the Value algebra.
 
 Field presence is:
 
@@ -348,9 +348,23 @@ This is a proposed semantic grammar. A constructor is accepted only after its fu
 
 ### 3.3 Primitive specification
 
-PrimitiveSpec contains FieldId, declared value type, width/length expression and unit, signedness, scalar byte order, within-octet bit order, range/enum constraints, reserved-bit policy, and source provenance. It does not own a wire address: its parent supplies the start position. Sequence supplies its current cursor; Placement supplies a validated positioned region. This prevents a Primitive's embedded absolute offset from bypassing Sequence cursor order.
+PrimitiveSpec contains FieldId, declared carrier type, width/length expression and unit, signedness, scalar byte order, within-octet bit order, direction-specific value-domain constraints, reserved-bit policy, and source provenance. It does not own a wire address: its parent supplies the start position. Sequence supplies its current cursor; Placement supplies a validated positioned region. This prevents a Primitive's embedded absolute offset from bypassing Sequence cursor order.
 
-A primitive field has no implicit default width, endian, presence, or padding rule. Presence is represented by an enclosing Presence node or an explicit direction-specific wrapper.
+Separate representability from protocol admissibility:
+
+- `CarrierDomain(T,w)` is the set of values representable by the declared type and wire width. For an unsigned w-bit field it is `{n | 0 ≤ n < 2^w}`.
+- `EncodeDomain` is the subset that the protocol permits the sender to place on the wire.
+- `DecodeDomain` is the subset of carrier values that the receiver-side field contract permits the Codec to return as a decoded field value.
+
+The domains are independent. Neither is inferred from the other, and DecodeDomain is not the image of EncodeDomain. A field may therefore have a wider DecodeDomain than EncodeDomain. For example, a receiver may need to preserve a representable Spare codepoint even though a sender must not emit it.
+
+A value-domain constraint is typed as `(direction, guard, allowedSet, provenance)`. Direction is Encode or Decode. The guard is either unconditional or a typed predicate over declared in-message facts; it is not an implicit caller Context. The allowedSet is a subset of CarrierDomain. Multiple applicable constraints are conjunctive. Contradictory constraints are rejected at Load. If a guard depends on a fact not yet available, the plan must declare a bounded pre-read or a deferred check completed before commit; otherwise Load rejects it. Unknown is never treated as false.
+
+Encode checks the structured value against EncodeDomain before writing any bits for that field. Decode first reads the carrier representation within the bounded region, then checks DecodeDomain before committing the decoded value. A failed Decode-domain check returns InvalidStructuredValue/InvalidConditionState as specified and commits neither a partial field nor its parent result.
+
+A protocol codepoint described as Spare and required to be ignored is not automatically outside DecodeDomain. If the base Codec can structurally decode and preserve it, the upper protocol-semantic layer performs the ignore action. Reserved-bit policy remains separate: it governs fixed bit regions and must not be conflated with a scalar value range. The contract must state whether a reserved value is rejected, retained, or interpreted by an upper layer.
+
+A primitive field has no implicit default width, endian, presence, padding rule, or value domain. An omitted Encode/Decode bound means no additional protocol range restriction beyond CarrierDomain; it does not remove the finite execution/resource limits. Presence is represented by an enclosing Presence node or an explicit direction-specific wrapper.
 
 ## 4. Independent constructor semantics
 
@@ -466,19 +480,38 @@ Every receive-side dependency identifies its fact source: an earlier decoded fie
 
 ### 4.7 Repeat
 
-RepeatSpec has exactly one finite termination basis:
-- FixedCount(n);
-- ContextCount(expr, maximum);
-- RegionExhaustion(boundary, positiveProgress);
-- ExplicitTerminator(terminator, maximum, terminatorOwnership).
+RepeatSpec separates three independent concerns: termination, semantic cardinality, and operational execution limits. It declares:
 
-It also declares elementMinimumConsumption and a tail policy. RegionExhaustion succeeds only at the exact declared boundary; a nonempty remainder shorter than the minimum next element is TruncatedInput/InvalidRemainder, not normal termination. FixedCount/ContextCount executes exactly n elements and returns its resulting cursor to the parent, whose tail policy decides any remainder. ExplicitTerminator declares whether Repeat consumes the terminator or returns its start to the parent; it cannot be consumed twice.
+1. Exactly one finite termination basis:
+   - FixedCount(n);
+   - ContextCount(expr);
+   - RegionExhaustion(boundary, positiveProgress);
+   - ExplicitTerminator(terminator, terminatorOwnership).
+2. Direction-specific cardinality bounds:
+   - `EncodeCardinality = [encodeMin, encodeMax]`;
+   - `DecodeCardinality = [decodeMin, decodeMax]`.
+   Each minimum is a Nat. Each maximum is either a Nat or unbounded. Bounds apply to the number of repeated values, not to the width of the list or to a separate wire Count field.
+3. A finite `iterationLimit` and the resource budget. These are operational safety limits, not protocol cardinality declarations.
+4. `elementMinimumConsumption` and a tail policy.
 
-Each iteration returns a strictly greater cursor position, consumes one remaining finite count, or decreases another explicit well-founded measure. A marker loop cannot succeed without progress. Empty elements are rejected unless a finite count decreases.
+The termination basis determines when iteration stops. Cardinality determines whether the resulting number of elements is protocol-admissible in that direction. The iterationLimit/resource budget prevents excessive work. None substitutes for another.
 
-Decode returns an ordered list of values and unique InstancePath indices. Encode requires the number of values to agree with declared count/length rules. A maximum count and resource budget are checked before allocating or iterating.
+For Encode, the repeated value list is checked against EncodeCardinality and iterationLimit before output mutation or allocation proportional to the list. A list outside EncodeCardinality fails with InvalidCount. Exceeding the operational iterationLimit or resource budget fails with ResourceExhausted.
 
-Required theorem: induction on remaining count/region measure proves termination and parent-boundary preservation; successful iteration count equals produced/decoded instance count; no duplicate instance identity exists.
+For Decode, each decoded element increments the observed element count. A known count that already exceeds DecodeCardinality.max is rejected as InvalidCount before allocating or traversing the repeated body. When the count is not known in advance (RegionExhaustion or ExplicitTerminator), the decoder checks the maximum before entering the next iteration. At termination it checks DecodeCardinality.min and max before committing the list to its parent. Exceeding iterationLimit/resource budget is ResourceExhausted, not InvalidCount. Decode must not truncate a list to satisfy a cardinality bound.
+
+For FixedCount(n) and ContextCount(expr), the resolved count controls termination and must be reconciled with the observed list length. It is not itself the cardinality policy. A count can be structurally readable but semantically outside DecodeCardinality. For RegionExhaustion, success still requires exact arrival at the declared boundary; a nonempty remainder shorter than the minimum next element is TruncatedInput/InvalidRemainder, not normal termination. ExplicitTerminator declares whether Repeat consumes the terminator or returns its start to the parent; it cannot be consumed twice.
+
+Each iteration returns a strictly greater cursor position, consumes one remaining finite count, or decreases another explicit well-founded measure. A marker loop cannot succeed without progress. Empty elements are rejected unless a finite count decreases and the protocol cardinality/termination contract permits them.
+
+Decode returns an ordered list of values and unique InstancePath indices. Encode preserves the order of the supplied list. A maximum cardinality and the operational iteration/resource limits are checked independently.
+
+Required theorem obligations:
+- Encode succeeds only for lists within EncodeCardinality.
+- Decode succeeds only for lists within DecodeCardinality and the declared termination/boundary contract.
+- For every successful execution, the number of instances equals the produced/decoded list length.
+- The iterationLimit and resource budget bound execution even when the protocol maximum is unbounded.
+- Induction on remaining count/region measure proves termination and parent-boundary preservation; no duplicate instance identity exists.
 
 ### 4.8 Placement
 
@@ -569,6 +602,8 @@ Completeness, relative to explicit admissible domains and sufficient budgets:
 
     WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
       → ∃X,K,R,Qused. ExecDec(...) ∧ DecSpec(...)
+
+For every repeated field, these admissible domains include the direction-specific cardinality contract from RepeatSpec. For every primitive field, they include the direction-specific value domain from PrimitiveSpec. These are independent constraints: satisfying a wire Count/termination rule does not imply cardinality admissibility, and fitting a carrier width does not imply protocol value admissibility.
 
 Completeness is not claimed outside the frozen supported profile, explicit context, and resource domain.
 
