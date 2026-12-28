@@ -2,6 +2,8 @@
 
 # Wire Primitives, Primitive Fields, and Sequence — Engineering Design
 
+> **Vocabulary transition:** this worked slice uses the current execution terms. The proposed ASN.1-aligned TypeExpr/Component/Presence/WirePlan model is in [semantic-contracts.md](semantic-contracts.md) §2.7. Primitive here denotes a wire execution operation, not one ASN.1 abstract type.
+
 **Status:** engineering design proposal; ready for focused review, not frozen  
 **Date:** 2026-12-28  
 **Applies to:** generic Codec core; NAS first, PFCP reuse target  
