@@ -62,5 +62,5 @@ Historical audits, theorem inventories, Lean artifacts, and the traceability led
 
 - [Detailed mathematical semantic contracts](formal-verification/SEMANTIC-CONTRACTS.md) — proposed constructor semantics, Load preservation, independent Encode/Decode, rejection, resource, composition, and T0–T8 contracts.
 
-- [Wire Primitives, Primitive Fields, and Sequence](docs/wire-primitives-design.md) — first concrete engineering slice, with bit-coordinate mapping, worked shared-octet example, Rust contract, and acceptance tests.
+- [Wire Primitives, Primitive Fields, and Sequence](docs/design/formal-verification/wire-primitives-design.md) — first concrete engineering slice, with bit-coordinate mapping, worked shared-octet example, Rust contract, and acceptance tests.
 - [Generic design review](docs/GENERIC-DESIGN-REVIEW-2026-12-28.md) — current logical-consistency findings, unresolved decisions, and engineering acceptance gates.
