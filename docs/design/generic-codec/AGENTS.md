@@ -6,7 +6,7 @@
 
 ## 1. Mission and project context
 
-Jiesheng Codec is delivered as a cross-platform Python library. Its protocol-neutral binary Codec execution engine is implemented in Rust. NAS is the first protocol target. PFCP is the second. The Python package and Rust workspace architecture is owned separately by `../repository/repository-architecture.md`. NAS is the first protocol target. PFCP is the second.
+Jiesheng Codec is delivered as a cross-platform Python library. Its protocol-neutral binary Codec execution engine is implemented in Rust. NAS is the first protocol target. PFCP is the second. The Python package and Rust workspace architecture is owned separately by `../repository/repository-architecture.md`.
 
 The design must establish a reusable engine. Adding a new message that uses existing generic constructs should require a Schema/Descriptor instance and conformance evidence. It should not require a message-specific engine branch or a new proof of the entire engine.
 
