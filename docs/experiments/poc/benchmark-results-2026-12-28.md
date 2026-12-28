@@ -39,7 +39,8 @@ Rust allocation counts were not measured in this POC. Do not interpret the Go al
 
 - Both implementations use the same 12-field MSB-first bit layout, offsets, widths, deterministic values, and bounds checks.
 - Both implementations assert the same 200,000-frame workload checksum: `456fb17a54ed4a32`.
-- Both implementations decode and re-encode the same dynamic `jiesheng.poc.Sample` Protobuf bytes without changing the bytes.
+- Dynamic Protobuf round-trip checks compare the decoded message values, not serialized byte order.
+- Both implementations decode, encode, and decode again the same dynamic `jiesheng.poc.Sample` message, then compare semantic message equality. Protobuf serialization field order is not treated as a byte-preservation contract.
 - The descriptor fixture contains a custom `FieldOptions` extension. Rust loads the extension and reads the value `unsigned`; Go confirms the custom option bytes remain present.
 - Go tests, Rust tests, benchmarks, and artifact upload all passed in run #20.
 
