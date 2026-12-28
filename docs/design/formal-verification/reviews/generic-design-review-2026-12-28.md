@@ -228,11 +228,11 @@ Lean/T0–T8 remains optional future assurance. The existing Lean evidence inven
 
 The earlier column wording about whether a local slice “can start Rust” is superseded by the repository-wide gate in AGENTS.md. The status below is design maturity only; **no row authorizes implementation**.
 
-| Construct | Design status | Can start Rust? | Remaining gate |
+| Construct | Design status | Implementation authorized? | Remaining gate |
 |---|---|---|---|
-| Wire bit coordinates | Concrete NAS mapping found in Go source | Yes, bounded POC | Exact-head CI and source-coordinate tests |
+| Wire bit coordinates | Concrete NAS mapping found in Go source | No — whole-design gate | Exact-head CI and source-coordinate tests |
 | Primitive unsigned fixed width | Mostly specified | Yes, local subset | Resolve cursor-vs-position API; value model |
-| Sequence | Partially specified | Small interpreter after GDR-001 | Tail policy, cursor commit and composition examples |
+| Sequence | Partially specified | No — whole-design gate | Tail policy, cursor commit and composition examples |
 | BoundedRegion / Length | Not closed | No | GDR-002 plus prefix/child/remainder examples |
 | Choice / Dispatch | Not closed | No | GDR-003 and selector consumption/ownership |
 | Presence / Condition | Not closed | No | GDR-004 and dependency availability |
