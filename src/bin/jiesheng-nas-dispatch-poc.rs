@@ -20,39 +20,55 @@ fn main() {
     let pool = load_descriptor_set(&bytes).expect("load real NAS DescriptorSet");
     let dispatch = NasDispatchPlan::compile(
         &pool,
-        &["ca.protocol.nas.v1.AuthenticationReject", "ca.protocol.nas.v1.AuthenticationFailure"],
+        &["ca.protocol.nas.v1.AuthenticationReject", "ca.protocol.nas.v1.AuthenticationFailure", "ca.protocol.nas.v1.AuthenticationRequest"],
         "nascodec.v1.nas",
         "nascodec.v1.nas_message",
     ).expect("compile metadata-driven NAS dispatch");
 
-    let descriptor = pool.get_message_by_name("ca.protocol.nas.v1.AuthenticationFailure")
-        .expect("AuthenticationFailure descriptor");
+    let descriptor = pool.get_message_by_name("ca.protocol.nas.v1.AuthenticationRequest")
+        .expect("AuthenticationRequest descriptor");
     let mut message = DynamicMessage::new(descriptor.clone());
     for (name, value) in [
         ("extended_protocol_discriminator", 126),
         ("security_header_type", 0),
-        ("message_type", 89),
+        ("message_type", 86),
     ] {
         let field = descriptor.get_field_by_name(name).expect("header field exists");
         message.set_field(&field, Value::EnumNumber(value));
     }
     let spare = descriptor.get_field_by_name("spare_half_octet").expect("spare field exists");
     message.set_field(&spare, Value::U32(0));
-    let cause_field = descriptor.get_field_by_name("five_gmm_cause").expect("mandatory V field exists");
-    let cause_descriptor = match cause_field.kind() {
-        Kind::Message(descriptor) => descriptor,
-        other => panic!("unexpected cause field kind {other:?}"),
+    for name in ["spare_half_octet_2"] {
+        let field = descriptor.get_field_by_name(name).expect("second spare half-octet exists");
+        message.set_field(&field, Value::U32(0));
+    }
+    let ng_field = descriptor.get_field_by_name("ng_ksi").expect("NG-KSI field exists");
+    let ng_descriptor = match ng_field.kind() {
+        Kind::Message(value) => value,
+        other => panic!("unexpected NG-KSI kind {other:?}"),
     };
-    let mut cause = DynamicMessage::new(cause_descriptor);
-    let cause_value = cause.descriptor().get_field_by_name("cause_value").expect("cause value exists");
-    cause.set_field(&cause_value, Value::EnumNumber(20));
-    message.set_field(&cause_field, Value::Message(cause));
+    let mut ng = DynamicMessage::new(ng_descriptor);
+    let key_set = ng.descriptor().get_field_by_name("nas_key_set_identifier").expect("NG-KSI subfield exists");
+    let tsc = ng.descriptor().get_field_by_name("tsc").expect("TSC subfield exists");
+    ng.set_field(&key_set, Value::U32(0));
+    ng.set_field(&tsc, Value::Bool(false));
+    message.set_field(&ng_field, Value::Message(ng));
 
-    let expected = [0x7e, 0x00, 0x59, 0x14];
-    let encoded = dispatch.encode(&message).expect("encode AuthenticationFailure");
+    let abba_field = descriptor.get_field_by_name("abba").expect("ABBA field exists");
+    let abba_descriptor = match abba_field.kind() {
+        Kind::Message(value) => value,
+        other => panic!("unexpected ABBA kind {other:?}"),
+    };
+    let mut abba = DynamicMessage::new(abba_descriptor);
+    let abba_value = abba.descriptor().get_field_by_name("value").expect("ABBA value exists");
+    abba.set_field(&abba_value, Value::Bytes(vec![0x00, 0x00]));
+    message.set_field(&abba_field, Value::Message(abba));
+
+    let expected = [0x7e, 0x00, 0x56, 0x00, 0x02, 0x00, 0x00];
+    let encoded = dispatch.encode(&message).expect("encode AuthenticationRequest");
     assert_eq!(encoded, expected, "NAS message bytes must match the protocol-derived vector");
-    let decoded = dispatch.decode(&expected).expect("dispatch and decode AuthenticationFailure");
-    assert_eq!(decoded.descriptor().full_name(), "ca.protocol.nas.v1.AuthenticationFailure");
+    let decoded = dispatch.decode(&expected).expect("dispatch and decode AuthenticationRequest");
+    assert_eq!(decoded.descriptor().full_name(), "ca.protocol.nas.v1.AuthenticationRequest");
     assert_eq!(dispatch.encode(&decoded).expect("re-encode decoded message"), expected);
 
     // Compile/load and dynamic-message construction are outside the timed path.
@@ -82,7 +98,7 @@ fn main() {
         decode_samples.push(start.elapsed().as_nanos() / iterations as u128);
     }
 
-    println!("nas_dispatch_mandatory_v: message=AuthenticationFailure bytes={:02x?} registry_messages={} PASS",
+    println!("nas_dispatch_mandatory_v: message=AuthenticationRequest bytes={:02x?} registry_messages={} PASS",
         expected, dispatch.message_count());
     println!("nas_dispatch_encode: samples={} iterations={} median_ns_op={} checksum={}",
         samples, iterations, median(&mut encode_samples), checksum);
