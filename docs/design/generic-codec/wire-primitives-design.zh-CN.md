@@ -2,6 +2,8 @@
 
 # Wire Primitive、Primitive 字段与 Sequence——工程设计
 
+> **术语迁移：** 本工程示例沿用现有执行术语。与 ASN.1 对齐的 TypeExpr/Component/Presence/WirePlan 提案见 [semantic-contracts.zh-CN.md](semantic-contracts.zh-CN.md) 第 2.7 节。本文的 Primitive 表示线缆执行操作，不等于某一种 ASN.1 抽象类型。
+
 **状态：** 工程设计提案；可开展专项评审，尚未冻结  
 **日期：** 2026-12-28  
 **适用范围：** 通用 Codec Core；先 NAS，PFCP 作为复用目标  
