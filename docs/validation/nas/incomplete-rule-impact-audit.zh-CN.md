@@ -116,7 +116,7 @@ Polygon 的首字节低四位携带点数（3–15），每个点占六个八位
 
 外层 `SorSnpnInfo` Length 可以限定整个 Info Record，但解析器仍需要每个 Shape 的长度，才能定位下一个 Description 及后续 Optional Field。现在该长度可由当前消息首字节静态推导；它不是调用方 Context，也不需要会话状态。
 
-**处理结论：** 技术解决方案已经明确：使用 TS 23.032 V19.0.0 的版本化类型长度映射，替换未解析的 Delegate。在该映射进入权威 `ca-schemas` Registry 并完成测试之前，Vendored 源规则仍保持 `INCOMPLETE`，选择 GAD 路径时仍须 fail-closed。其他 SOR 分支（包括确认形式）不受影响。
+**处理结论：** 技术解决方案已经明确：使用 TS 23.032 V19.0.0 的版本化类型长度映射，替换未解析的 Delegate。上游跟踪：[ca-schemas Issue #58](https://github.com/odango-chan/ca-schemas/issues/58)。在该映射进入权威 Registry 并完成测试之前，Vendored 源规则仍保持 `INCOMPLETE`，选择 GAD 路径时仍须 fail-closed。其他 SOR 分支（包括确认形式）不受影响。
 
 ## 4. 消息覆盖结论
 
