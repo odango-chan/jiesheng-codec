@@ -1,6 +1,8 @@
 # 现有 NAS Schema 映射方案
 
-**状态：** 已完成初始源清单；语义映射尚未完成  
+[通用语法、转换与证明方案](grammar-coverage.zh-CN.md)
+
+**状态：** 已核对合同、规则引用和布局清单，逐条协议语义仍待复核  
 **基线：** odango-chan/ca-schemas @ 73b5a7cba27c92217933cec87d414cf408812888  
 **目的：** 在尽量减少源 Schema 修改的前提下，使用现有 NAS Schema 验证通用 Codec 设计。
 
@@ -183,4 +185,4 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 
 这是设计交付物，不授权启动 Rust 实现。
 
-英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。
+英文源提交 [ae2d8f0e](https://github.com/odango-chan/jiesheng-codec/commit/ae2d8f0e73fa926cfa7ed9e9bc2e99e21c59281c)。

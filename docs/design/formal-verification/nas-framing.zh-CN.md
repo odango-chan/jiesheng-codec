@@ -1,5 +1,7 @@
 # NAS 消息字段的外框与转换
 
+[通用语法、转换与证明方案](grammar-coverage.zh-CN.md)
+
 PROPOSED · 英文同批源提交见本文末尾。以 [v1.11 盘点表](../../../formal-verification/nas-inventory/README.md)、[Google Docs 原表](../../../formal-verification/nas-inventory/docs.md) 和 [669 行复算](../../../formal-verification/nas-inventory/framing.md) 为依据。
 
 ## 1. 如何数格式
@@ -33,7 +35,7 @@ TLV-E-6 | 108 | `[t,u16be(n),V(n)]` | 先匹配 t，再按 LV-E，消费 3+n | `
 
 4. Encode 独立测量值输出，检查长度宽度、已裁决的出现项与值域以及预算，再写前缀，核对实写量。Decode 在分配前检查预算和接收规则。失败不提交部分结果。长度为零与字段缺席分别处理。单字节长度拒绝 256，双字节拒绝 65536，TLV-E 总长可达 65538。10 01 缺值，10 00 低于 R09 下限，00 04 后在父域仅余 3 字节时不得借下一字段。
 
-5. [封装末字段](https://github.com/odango-chan/ca-schemas/blob/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1/nas_5gmm.proto#L7391) 声明 V、Type 3、2–65535，缺少固定 k。提议在 Schema 显式标注父域终点，要求唯一末项、边界已知且无尾随兄弟。未确定时 Load 拒绝编译该路径。不得凭 bytes 类型或字段名猜测。
+5. [安全封装](https://github.com/odango-chan/ca-schemas/blob/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1/nas_5gmm.proto#L7293) 的 nas_envelope 已将 opaque_payload 绑定到第 6 个字段，边界为 TO_ENVELOPE_END。封装头共 7 字节，令 e 为封装结束字节偏移（起点为零）。先检查 e ≥ 7，再验证 2 ≤ e−7 ≤ 65535。用 C9 保留 [7,e)。发送时原样写入，不增加长度前缀。无需新增 Schema 字段。
 
 <a id="conflicts"></a>
 
@@ -54,4 +56,4 @@ TLV-E-6 | 108 | `[t,u16be(n),V(n)]` | 先匹配 t，再按 LV-E，消费 3+n | `
 
 使用[表 30](../../../formal-verification/nas-inventory/30.md) 的编号。[表 15](../../../formal-verification/nas-inventory/15.md) 编号含义不同。T0/T1 检查源映射和静态合法性，T2 证明位读写与长度字节序，T3 证明组合后游标和父域不变量，T4 单独检查出现条件。T5/T6 分别用独立字节与结构值验证接收和发送，T7 仅在兼容域推导往返，T8 原指 Go 实现对应及终止性，不能移作 Rust 证明。每个新增字段都需重新核对协议、选项与组合前提。
 
-英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。
+英文源提交 [ae2d8f0e](https://github.com/odango-chan/jiesheng-codec/commit/ae2d8f0e73fa926cfa7ed9e9bc2e99e21c59281c)。

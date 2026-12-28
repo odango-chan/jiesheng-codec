@@ -13,6 +13,7 @@
 
 英文规范设计文件已集中到本目录，中文版将逐份完整翻译，并使用同名 `.zh-CN.md` 后缀文件。Agent 指令文件仅使用英文，不创建双语副本。翻译完成前，不创建摘要版或不完整的替代文件。
 
+- [通用语法、转换与证明方案](grammar-coverage.zh-CN.md)
 - [总体架构](architecture.zh-CN.md) · [English](architecture.md)
 - [Schema 合同与规范化执行计划](schema-contract.zh-CN.md) · [English](schema-contract.md)
 - [独立语义与形式化验证背景](formal-verification.md)
@@ -38,4 +39,4 @@
 
 目前已提供 architecture.md、schema-contract.md、nas-schema-mapping.md 和协议路线图的完整中文版本。formal-verification.md、core-model-design.md、semantic-contracts.md、rust-runtime.md、wire-primitives-design.md 和通用设计审查的中文版本仍待完成。完成翻译并逐项核对前，不得宣称整套设计文档已完成双语同步。
 
-英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。
+英文源提交 [ae2d8f0e](https://github.com/odango-chan/jiesheng-codec/commit/ae2d8f0e73fa926cfa7ed9e9bc2e99e21c59281c)。
