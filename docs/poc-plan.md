@@ -2,61 +2,55 @@
 
 ## Goal
 
-Establish an evidence-based Rust-vs-Go comparison before deciding whether Jiesheng should adopt Rust as its generic runtime. This is a measurement POC only; it does not replace the existing Go NAS implementation.
+Measure whether a Rust implementation can outperform the existing Go NAS Codec enough to justify a migration. This is a performance POC, not a rewrite or a Placement redesign.
 
-## Project constraints
+## Scope and constraints
 
-- Jiesheng is a simple, general-purpose, Schema-driven Codec module.
-- Public conceptual flow remains Load / Decode / Encode.
-- Protobuf DescriptorSet is the runtime message model and input.
-- Protocol-specific wire semantics are supplied as structured metadata/adapters; no message-specific parser.
-- No governance platform, independent registry service, schema language, or intermediate representation is introduced.
-- NAS is the first real protocol target. PFCP can later test whether the abstraction is genuinely protocol-independent.
-- Existing `nas-codec` remains unchanged and serves as the current Go reference.
+- Keep the existing Go nas-codec implementation unchanged; it is the production baseline.
+- Keep the POC in jiesheng-codec.
+- Use the same pinned NAS DescriptorSet, same wire vectors, same message values, and same correctness assertions for both languages.
+- Measure cold schema loading separately from warm per-message Decode/Encode.
+- Do not redesign Go Placement, copy its internals into Rust, or expand the POC into a full generic runtime before the measurements justify it.
+- No new IR, schema language, registry service, governance layer, or protocol-specific parser branches.
+- Implement only the minimum Rust functionality needed to run the selected benchmark workloads.
+- If a selected vector requires a feature not yet implemented in Rust, record it as a scope gap; do not add architectural machinery just to make the sample pass.
 
-## Demo scope
+## Benchmark workload
 
-The first executable demo compares the same three workloads in Go and Rust:
+Use a small, representative set of real NAS messages (target 5–10, starting with simple fixed-header and mandatory-value cases). Include a Placement-heavy case only if an existing real vector is readily available and can be run through the same public Codec behavior without redesign.
 
-1. **Bit-field primitive**: identical MSB-first field positions, widths, deterministic values, write/read order, fixed-size stack buffer, and checksum.
-2. **Descriptor loading**: same generated `FileDescriptorSet`; Go uses `proto.Unmarshal + protodesc.NewFiles`; Rust uses `prost_reflect::DescriptorPool::decode`.
-3. **Dynamic Protobuf round trip**: same descriptor and input wire bytes; decode a dynamic `jiesheng.poc.Sample` message and encode it again.
+For each selected message:
+1. Load the same DescriptorSet once before warm measurements.
+2. Decode the same input octets in Go and Rust.
+3. Assert message identity and selected field values.
+4. Encode the same logical message in Go and Rust.
+5. Assert expected wire bytes or documented canonical equivalence.
+6. Measure Decode and Encode independently.
 
-The Rust loader must also demonstrate that the custom `FieldOptions` extension is present and that its value can be read. This is a compatibility smoke test, not yet a full audit of every NAS custom option.
+The current AuthenticationRequest fixed-header test is a plumbing/smoke test only. It is not an end-to-end NAS Codec benchmark and must not be presented as one.
+
+## Metrics
+
+- Cold Load latency and peak/retained memory, measured once per process start.
+- Warm Decode and Encode latency (ns/op) and throughput (ops/s).
+- Allocations/op and bytes/op for Go; equivalent Rust allocation metrics where practical.
+- Single-thread and modest concurrent throughput.
+- Correctness pass/fail and exact input/vector identity.
+
+Run both implementations sequentially on the same GitHub Actions runner. Use repeated samples and report medians and spread. Preserve raw output and toolchain/runner metadata.
 
 ## Phases
 
-- P0: create repository, CI, benchmark harness and methodology.
-- P1: get both implementations compiling and tests passing on the same CI runner.
-- P2: collect repeated measurements and compare medians, variance and allocations.
-- P3: load the actual NAS DescriptorSet, establish the one-time immutable schema lifecycle, and benchmark cold Load separately from warm prepared-metadata access.
-- P4: freeze the generic Codec correctness contract before porting runtime operators. Implement and verify fixed layout first, then variable length/count, Placement, and conditions. Compare field-level results and consumed boundaries, not only round trips.
-- P5: compose the supported operators into representative real NAS Decode/Encode, then use PFCP as a second protocol-independence check.
+- P0: establish reproducible CI and the same DescriptorSet input.
+- P1: verify schema load and metadata access in both languages.
+- P2: complete one small, identical NAS wire workload and compare Go/Rust.
+- P3: add only a few representative vectors that increase workload coverage without changing architecture.
+- P4: review measured performance and implementation cost; decide whether a broader Rust port is justified.
+
+Formal verification and a complete generic Runtime are separate follow-up work. They are not prerequisites for this performance comparison.
 
 ## Exit criteria
 
-- Both implementations use the same descriptor artifact and dynamic message wire bytes.
-- Bit-field algorithm and workload are equivalent; cross-language test vectors agree.
-- CI records compiler/runtime versions, runner class, commit, iteration count and raw outputs.
-- Performance claims are limited to measured workloads; no extrapolation to end-to-end NAS Codec.
-- No change to `nas-codec` or `ca-schemas`.
+The POC is useful when it produces a defensible, apples-to-apples Go/Rust comparison for real NAS Decode/Encode. Until then, primitive, descriptor-load, metadata-read and fixed-header numbers are explicitly labelled microbenchmarks.
 
-
-## One-time schema initialization and warm runtime
-
-DescriptorSet loading is an initialization cost, not a per-message cost. The intended lifecycle is:
-
-1. Load the pinned DescriptorSet once when the process or schema generation starts.
-2. Build and retain an immutable, shareable descriptor/runtime view.
-3. Resolve stable message, field, extension, and layout references during preparation.
-4. Reuse that prepared view for each Encode/Decode operation; keep packet buffers, cursors, and message values request-local.
-5. Reload only when the schema generation changes, then atomically publish the new immutable view.
-
-Therefore, a slower one-time load is acceptable if startup constraints permit it. It must not be hidden: report cold initialization latency and memory separately from warm per-message latency, throughput, allocations, and concurrency.
-
-The POC now separates:
-- cold NAS DescriptorSet load;
-- cold load plus custom FieldOptions interpretation;
-- warm repeated access to a previously resolved NAS field option, with no DescriptorSet reload or name lookup in the timed loop.
-
-The warm option-read test is only a lifecycle/performance probe. It is not a substitute for the forthcoming generic Placement / Element Layout / Condition execution benchmarks.
+No changes to nas-codec or ca-schemas.
