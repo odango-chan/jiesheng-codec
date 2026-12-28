@@ -924,11 +924,12 @@ The earlier sections name three semantic layers. They must remain distinct; othe
 Define MeaningSource(P,S) as a semantic record:
 
     SourceMeaning(P,S) = {
-      send : C × X × B → Prop,
-      receive : C × B × X × K × R → Prop,
+      sendWire : C × X × B → Prop,
+      receiveWire : C × B × X × K × R → Prop,
+      semanticMetadata : TypedSemanticOnlyMetadata(S),
       rejectLoad : S × LoadErrorClass → Prop,
-      rejectSend : C × X × EncodeErrorClass → Prop,
-      rejectReceive : C × B × DecodeErrorClass → Prop,
+      rejectWireSend : C × X × EncodeErrorClass → Prop,
+      rejectWireReceive : C × B × DecodeErrorClass → Prop,
       resourceBound : C × InputShape × ResourceBound → Prop
     }
 
@@ -940,7 +941,7 @@ The fields are relations, not executable callbacks. They are derived from the no
 
 Define PlanEnc(P,D,C,X,B), PlanDec(P,D,C,B,X,K,R), PlanReject(P,D,C,input,error), and PlanResource(P,D,C,input,usage) by structural denotation of the normalized constructors in §3–§4.
 
-MeaningPlan(P,D) is the record containing exactly those four relations. Its definition is recursive over the finite plan syntax and the explicit expression/condition semantics. It is not defined by invoking the Rust interpreter, Go implementation, or the operational Exec relations.
+MeaningPlan(P,D) contains the four execution relations plus the preserved typed semantic-only metadata. Its execution relations are defined recursively over the finite wire-plan syntax and wire-executable condition semantics. Semantic-only metadata is preserved by a separate lossless mapping; it is not converted into an executable plan node. MeaningPlan is not defined by invoking the Rust interpreter, Go implementation, or the operational Exec relations.
 
 This is a crucial separation:
 - MeaningSource states what the protocol/source contract permits.
@@ -974,21 +975,25 @@ The completeness theorem is relative to the declared supported Runtime Profile, 
 
 ### 16.4 Exact observational equivalence
 
-ObsEq(MeaningSource(P,S), MeaningPlan(P,D)) means all of the following, with the same profile and contract version:
+ObsEq(MeaningSource(P,S), MeaningPlan(P,D)) means all of the following, with the same profile and contract version. Encode/Decode equivalence is wire-level only; protocol-applicability conditions are not evaluated by the base Codec.
 
 **Encode equivalence**
 
     ∀C,X,B.
-      SourceEnc(P,S,C,X,B) ↔ PlanEnc(P,D,C,X,B)
+      SourceWireEnc(P,S,C,X,B) ↔ PlanEnc(P,D,C,X,B)
 
 **Decode equivalence**
 
     ∀C,B,X,K,R.
-      SourceDec(P,S,C,B,X,K,R) ↔ PlanDec(P,D,C,B,X,K,R)
+      SourceWireDec(P,S,C,B,X,K,R) ↔ PlanDec(P,D,C,B,X,K,R)
 
 **Rejection equivalence**
 
 For each source-level and operation-level invalid class, the source and plan relations agree on mandatory rejection class, stage, and contract-visible location/consumption behavior. If the protocol does not prescribe an exact error label, the profile may define an abstract error class, but the mapping must be stable and documented.
+
+**Semantic metadata preservation**
+
+Every SEMANTIC_ONLY rule and binding in S is preserved in D with the same stable rule/field identity, typed expression, scope, presence relation, and normative reference. Preservation does not imply evaluation or protocol-conformance approval.
 
 **Resource equivalence**
 
@@ -1009,7 +1014,7 @@ Define MustRejectEnc(P,S,C,X,e) and MustRejectDec(P,S,C,B,e) independently from 
 
 Required consistency laws:
 
-    ValueAdmissible(P,S,C,X) → ¬∃e. MustRejectEnc(P,S,C,X,e)
+    WireValueAdmissible(P,S,C,X) → ¬∃e. MustRejectEnc(P,S,C,X,e)
     WireAdmissible(P,S,C,B) → ¬∃e. MustRejectDec(P,S,C,B,e)
 
 If the normative protocol intentionally permits overlapping interpretations, the source contract must define a deterministic wire-derived discriminator or an explicit protocol adapter rule that makes the domains disjoint. V1 does not resolve wire ambiguity using caller-supplied context or selectors. If the input cannot determine a unique interpretation under the declared encoding rules, Decode rejects it as ambiguous; the implementation must not guess.
