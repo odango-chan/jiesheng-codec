@@ -287,3 +287,14 @@ Update every document affected by a decision; do not dump all design details int
 - `formal-verification/CORE-MODEL-DESIGN.md` is the current typed-domain and independent-semantics proposal. It is pending independent review and must not be treated as a frozen contract.
 - `formal-verification/TRACEABILITY.md` is the single cross-layer ledger. Its §6 is the reconciled T0–T8 ↔ F01–F08 crosswalk; provisional mappings elsewhere are superseded by that section.
 - `formal-verification/AUDIT-2026-12-28.md` is the original dated audit. Follow-up resolutions belong in a dated addendum, preserving the original findings and evidence snapshot.
+
+
+## 14. Current review and theorem inventory gate
+
+Before adding Lean semantics or Rust implementation:
+1. Read `formal-verification/REVIEW-2026-12-28.md` and incorporate its mandatory amendments.
+2. Use `formal-verification/LEAN-THEOREM-INVENTORY.md` as the exact source-commit theorem-name baseline. The current scan found 375 declarations in 88 modules and 18 declarations absent from the explicit CI axiom allowlist.
+3. Continue with signature-level extraction for every theorem: full type, assumptions, conclusion, imported model, axiom dependencies, exact commit, and F01–F08/T0–T8 mapping.
+4. Keep the generic theorem quantified over all supported well-formed descriptors/plans. Do not create one hand-written Lean theorem per new NAS message when it uses already-proved constructors.
+5. Keep protocol-specific fixtures and adapters downstream of the protocol-neutral core.
+6. Do not mark the design frozen until an independent reviewer accepts it and the Rust refinement method/trusted base is explicit.
