@@ -461,6 +461,92 @@ This document is the sole owner of the end-to-end derivation workflow from proto
 
 This document does not copy the complete definitions or inventories owned by these documents. If its summary conflicts with an owner document, revise the owner first and then synchronize this document.
 
+
+## 15.1 Unified decision on design objects and Load stages
+
+This section constrains the preceding workflow. The normative object definitions belong to [Semantic Contracts §2.4](semantic-contracts.md); this document defines only the end-to-end derivation.
+
+### Three distinct objects
+
+| Object | Definition | Bound to a protocol instance | Executable |
+|---|---|---:|---:|
+| CoreSyntax Grammar | Constructor set, typed parameters, well-formedness rules, and composition rules | No | No; language definition |
+| CoreSyntax IR | Protocol-neutral normalized structure after deterministic, lossless Schema lowering; retains parameters, dependencies, and provenance | Retains source identity, not runtime message-entry binding | No; intermediate representation |
+| Plan | Immutable structure after IR reference resolution, Profile/message binding, static checks, and precomputation | Yes | Yes |
+
+Load is the only public loading operation. Its internal stages are Descriptor frontend, Source Contract validation, Schema-to-CoreSyntax-IR lowering, and IR-to-Plan instantiation. Public Load returns only Loaded(ProfilePlan) or a typed LoadError. IR may be exported for diagnostics, audit, and tests, but is not a second public API.
+
+### Plan granularity
+
+V1 Load returns one ProfilePlan, not a separately duplicated Plan for every message. A ProfilePlan contains Profile identity/version, DispatchTable, multiple MessageEntry values, a shared NodeTable, Field/Rule/Region/Placement metadata, and provenance relations. A MessageEntry is a message entry within the ProfilePlan and may reference a shared NestedValuePlan. The same structure is normalized once within a ProfilePlan.
+
+Each Decode/Encode invocation creates an independent CallState containing Cursor, current MessageEntry, InstancePath, fact environment, repeat index, temporary value/output, and resource accounting. CallState does not mutate the shared ProfilePlan. V1 Plan is a finite DAG with permitted multiple-parent references. Arbitrary cycles and recursive Schema are rejected at Load unless a future explicit recursive-reference contract is separately accepted.
+
+### Internal Load-stage contract
+
+| Stage | Input | Output | Example failure |
+|---|---|---|---|
+| Descriptor frontend | Raw DescriptorSet artifact | Descriptor Graph retaining unknown options and provenance | Unknown extension bytes are lost |
+| Source Contract validation | Descriptor Graph, Options, Registry, Profile | Validated SourceContract | Type, version, provenance, or reference mismatch |
+| Lowering | SourceContract | CoreSyntax IR | Cannot represent semantics losslessly; unknown required option |
+| Instantiation and static checks | IR, Profile, Dispatch/shared structures | ProfilePlan | Message-key collision, unresolved reference, boundary/ownership conflict |
+| Load return | Result above | Loaded(ProfilePlan) or LoadError | Any stage failure returns no partially executable plan |
+
+Therefore Schema-to-CoreSyntax directly produces IR, not Plan. IR-to-Plan is a later internal Load stage. The public lifecycle remains Load/Decode/Encode only.
+
+## 15.2 Independent method for protocol-requirement extraction
+
+The requirement ledger starts from clauses in a pinned standards baseline. It must not infer requirements from Schema, Go behavior, or test fixtures. Each atomic requirement records at least: standard document/version/clause, normative wording and quotation location, applicable Profile/message/direction, preconditions, wire fields/boundaries, sender obligation, receiver admissible domain, mandatory rejection domain, dependencies/conflicts with other clauses, interpretation rationale, review status, and evidence provenance.
+
+The extraction procedure is:
+1. Pin standard versions, corrigenda, applicable Profiles, and normative clause scope.
+2. Decompose compound clauses into independently decidable atomic requirements while preserving clause relations.
+3. Interpret sender obligations and receiver admissible domains separately. “Must send” does not automatically mean “receiver must reject absence.”
+4. Express conditions as typed predicates with fact sources, scope, and availability points.
+5. Specify wire representation, consumed boundary, unknown values, repetition/reordering, and error behavior.
+6. Mark conflicts, version differences, and ambiguous wording Unresolved; do not invent a resolution.
+7. Have an independent reviewer verify the Requirement Ledger against the original clauses before Schema mapping.
+
+Statuses distinguish at least Extracted, Reviewed, Disputed, and Unresolved. Fixtures are witnesses or counterexamples, not normative authority. The existence of a Schema field is not evidence that requirement extraction is correct.
+
+## 15.3 Source correctness and handling are orthogonal
+
+The former single mutually exclusive classification that mixed Schema defect with Direct/Normalize/etc. is retired. Record two dimensions for every source item:
+
+- **Source correctness:** Verified / Defective / Unresolved, judged against reviewed protocol requirements for accuracy, completeness, and lack of ambiguity.
+- **Handling:** Direct / Normalize / Delegate / Generic gap / Unsupported, describing how the current generic description and engine handle the item.
+
+An item may be both Defective and Generic gap, or Verified and Unsupported. A Generic gap does not automatically authorize a constructor extension. Unsupported is a current Profile boundary, not a claim that the protocol requirement is invalid. Both dimensions may be Unresolved.
+
+## 15.4 Scope and versioning of the Schema Language
+
+The Schema Language is a versioned description contract, not merely a collection of Protobuf files. It comprises at least a Protobuf Descriptor subset, typed Custom Options, Registry structure/reference rules, Profile declaration, provenance metadata, and compatibility rules. It must define allowed type/cardinality/oneof usage, Option types and defaults, Registry uniqueness and reference resolution, version compatibility, unknown-extension retention, static validation, and generated-artifact identity.
+
+A new protocol message or field that does not change description capability is a Schema Instance change. A reusable Option/Registry semantic change is a Schema Language/Contract change and must be versioned and reviewed. A new CoreSyntax constructor is a generic engine-language change with a higher acceptance bar. Do not collapse these into “add a Schema field.” Detailed source-input contracts remain owned by [Schema Contract](schema-contract.md).
+
+## 15.5 Independent role of NEWNAS
+
+NEWNAS is a second Schema-instance validation target. It neither replaces NAS nor serves as PFCP. It tests whether a different NAS-family description contract lowers into the same protocol-neutral CoreSyntax without NEWNAS-specific core branches.
+
+The pinned local input is examples/NEWNAS: source commit b29c833f08218cb7d8f8616739a103a0f014f582, Schema 2.2.0, NewNAS 6G UL/DL Cooperation Protocol v0.5, Registry v6 (496 shared registry rules, including eight NEWNAS-specific rules). It must be loaded separately from NAS Schema 2.4.0 / Registry v8. Never mix Options, common types, or registries. The check focuses on Source Contract adaptation and lowering generality. Do not assume semantic equivalence merely because both belong to a NAS family. Snapshot provenance and isolation are owned by examples/README.md.
+
+## 15.6 Bidirectional completeness checks
+
+Traceability must check not only whether each extracted requirement has a Schema/Plan mapping, but also the reverse direction:
+
+| Direction | Required question |
+|---|---|
+| Standard → Requirement | Have all normative requirements in scope been extracted? |
+| Requirement → Schema | Has any wire meaning been omitted, mistranscribed, or added without authority? |
+| Schema → Requirement | Are there wire descriptions without normative support, conflicts, or unjustified defaults? |
+| Schema → CoreSyntax IR | Is lowering deterministic, lossless, and type-correct? |
+| CoreSyntax IR → Schema | Can every behavior-affecting IR node be traced to source metadata or an explicit derivation rule? |
+| IR → ProfilePlan | Are message entries, parameters, scopes, shared subplans, and boundaries bound correctly? |
+| ProfilePlan → execution contracts | Do Decode/Encode separately satisfy protocol admissible domains, output domains, and rejection domains? |
+
+The complete key is: Requirement ID → Standard Clause → Schema Source → Lowering Rule → CoreSyntax IR Node → ProfilePlan/MessageEntry → EncSpec/DecSpec → Rust Contract → Tests/Proof. Reverse checks report orphan source items, orphan IR nodes, uncovered requirements, and unsupported derivations.
+
+
 ---
 
 **Current decision:** This document establishes the end-to-end derivation workflow. Its status remains PROPOSED. It does not change the acceptance status of existing constructors, Schema, or proof contracts. It does not authorize Rust implementation or start Lean proofs.
