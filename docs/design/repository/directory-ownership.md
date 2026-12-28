@@ -133,6 +133,20 @@ Before migration, inventory all inbound links and external consumers. Use Git mo
 - POC CI is path-scoped to POC inputs/workflows or manual dispatch. Documentation-only changes do not trigger benchmarks.
 - POC results may motivate a production decision, but must be re-evaluated against production requirements and recorded in the relevant design issue.
 
+### 3.6 CI reproducibility tiers
+
+Classify each workflow by the strength of evidence it is allowed to produce. Recording a version after installation is not pinning it.
+
+| Tier | Purpose | Required controls | Permitted claim |
+|---|---|---|---|
+| P0 — Exploratory | Fast feasibility checks and early comparisons | May use floating hosted runners and tool channels. Must record the commit, runner image/OS, resolved compiler/tool versions, dependency state, commands, and input/output hashes. Clearly label the run non-hermetic. | Directional findings only. Not a reproducible benchmark baseline, release gate, or conformance evidence. |
+| P1 — Decision-grade | Performance comparisons or evidence used to select an implementation/architecture | Pin Actions to full commit SHAs; pin exact Go/Rust/protoc versions and plugins; commit Go and Cargo dependency lock state; use locked/frozen dependency resolution; pin the runner/container image (prefer an image digest); record CPU/OS/toolchain/input hashes; repeat runs on controlled equivalent hardware and report dispersion. | Reproducible, reviewable comparison within the declared environment. Hardware variability and measurement uncertainty must still be reported. |
+| P2 — Production/release | Required checks and release artifacts | All P1 controls, plus supported-platform matrix, clean build/install verification, artifact provenance and checksums, and release approval. Use immutable action references and immutable toolchain/container identifiers. | Production CI/release evidence for the declared platform matrix. |
+
+**Current POC workflow classification:** `.github/workflows/poc.yml` is explicitly **P0 — Exploratory / non-hermetic**. It currently uses `ubuntu-latest`, apt's current `protobuf-compiler`, Go `1.26.x`, Rust `stable`, and Actions major-version tags (`checkout@v4`, `setup-go@v5`, `upload-artifact@v4`; the Rust toolchain action also uses a moving `stable` channel). The workflow records resolved versions after installation, but that does not make the inputs pinned. The inspected POC tree has no committed `go.sum` or `Cargo.lock`; the Go module pins its direct Protobuf module version and the Rust manifest pins its direct `prost-reflect` version, but transitive resolution is not locked by a committed lockfile.
+
+This is an accepted, bounded exception for exploratory POC runs. Do not describe existing POC results as hermetic or use them as decision-grade performance evidence. Before using a POC result to select the production implementation, publish a cross-language performance claim, or establish a regression baseline, open a separate POC-toolchain hardening change that upgrades the workflow to P1. That change must add and enforce lockfiles, pin exact tools and Actions, pin the execution image, and repeat measurements on controlled equivalent hardware. It must not be folded into this directory-governance PR because Issue #12 explicitly excludes POC behavior changes. Until then, POC runs remain useful for directional feasibility only.
+
 ## 4. Git tracking policy
 
 Track authored source, tests, small stable fixtures, documentation, provenance records, lockfiles, reviewed build configuration, pinned Schema snapshots/notices, and independently reviewed golden vectors.
