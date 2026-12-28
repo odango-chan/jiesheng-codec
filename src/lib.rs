@@ -126,6 +126,7 @@ struct FixedHeaderField {
     bit_width: u32,
     min_value: Option<u64>,
     max_value: Option<u64>,
+    value_plan: Option<ValuePlan>,
 }
 
 #[derive(Clone)]
@@ -185,6 +186,7 @@ impl FixedHeaderPlan {
         struct RawField {
             order: u32,
             role: i32,
+            format: i32,
             descriptor: FieldDescriptor,
             bit_octet: Option<u32>,
             bit_msb: Option<u32>,
@@ -213,6 +215,7 @@ impl FixedHeaderPlan {
             raw_fields.push(RawField {
                 order,
                 role,
+                format: metadata_enum(metadata, "format").unwrap_or(0),
                 descriptor: field,
                 bit_octet: metadata_u32(metadata, "bit_octet"),
                 bit_msb: metadata_u32(metadata, "bit_msb"),
@@ -225,7 +228,7 @@ impl FixedHeaderPlan {
         }
         raw_fields.sort_by_key(|field| field.order);
         let raw_fields: Vec<_> = raw_fields.into_iter()
-            .take_while(|field| field.role == 1 || field.role == 2)
+            .take_while(|field| field.role == 1 || field.role == 2 || (field.role == 3 && field.format == 1 && field.bit_octet.is_some()))
             .collect();
         if raw_fields.is_empty() {
             return Err(format!("message {message_name} has no leading fixed-header fields"));
@@ -259,6 +262,13 @@ impl FixedHeaderPlan {
             let end = bit_offset.checked_add(width as usize)
                 .ok_or_else(|| format!("{}.{} bit range overflows", message_name, raw.descriptor.name()))?;
             cursor = cursor.max(end);
+            let value_plan = match raw.descriptor.kind() {
+                Kind::Message(value_descriptor) => Some(ValuePlan::compile(value_descriptor, &extension)?),
+                _ => None,
+            };
+            if value_plan.as_ref().is_some_and(|plan| plan.bit_width != width) {
+                return Err(format!("{}.{} nested value bit width does not match parent field", message_name, raw.descriptor.name()));
+            }
             fields.push(FixedHeaderField {
                 descriptor: raw.descriptor,
                 role: raw.role,
@@ -266,6 +276,7 @@ impl FixedHeaderPlan {
                 bit_width: width,
                 min_value: raw.min_value,
                 max_value: raw.max_value,
+                value_plan,
             });
         }
 
@@ -305,6 +316,11 @@ impl FixedHeaderPlan {
         let mut out = vec![0u8; self.octets];
         for field in &self.fields {
             let value = match (field.descriptor.kind(), message.get_field(&field.descriptor).as_ref()) {
+                (Kind::Message(_), Value::Message(nested)) => {
+                    let plan = field.value_plan.as_ref().ok_or_else(|| "nested header value has no compiled plan".to_string())?;
+                    let nested_bytes = plan.encode(nested)?;
+                    read_bits(&nested_bytes, plan.bit_start, plan.bit_width).map_err(|e| e.to_string())?
+                }
                 (Kind::Enum(_), Value::EnumNumber(value)) if *value >= 0 => *value as u64,
                 (Kind::Uint32, Value::U32(value)) => *value as u64,
                 (Kind::Uint64, Value::U64(value)) => *value,
@@ -334,6 +350,12 @@ impl FixedHeaderPlan {
                 return Err(format!("{}.{} decoded value is outside declared range", self.message.full_name(), field.descriptor.name()));
             }
             let reflected = match field.descriptor.kind() {
+                Kind::Message(_) => {
+                    let plan = field.value_plan.as_ref().ok_or_else(|| "nested header value has no compiled plan".to_string())?;
+                    let mut nested_bytes = vec![0u8; plan.octets];
+                    write_bits(&mut nested_bytes, plan.bit_start, plan.bit_width, value).map_err(|e| e.to_string())?;
+                    Value::Message(plan.decode(&nested_bytes)?)
+                }
                 Kind::Enum(_) => Value::EnumNumber(value as i32),
                 Kind::Uint32 => Value::U32(value as u32),
                 Kind::Uint64 => Value::U64(value),
@@ -363,6 +385,8 @@ struct ValuePlan {
     message: MessageDescriptor,
     fields: Vec<ValueScalarField>,
     octets: usize,
+    bit_start: usize,
+    bit_width: u32,
 }
 
 impl ValuePlan {
@@ -411,8 +435,10 @@ impl ValuePlan {
             return Err(format!("{} has no scalar value fields", message.full_name()));
         }
         let mut fields = Vec::with_capacity(raw.len());
+        let mut min_bit = usize::MAX;
         let mut max_bit = 0usize;
         for (_, descriptor, bit_offset, bit_width, min_value, max_value) in raw {
+            min_bit = min_bit.min(bit_offset);
             if !matches!(descriptor.kind(), Kind::Enum(_) | Kind::Uint32 | Kind::Uint64 | Kind::Bool) {
                 return Err(format!("{}.{} has unsupported scalar kind {:?}", message.full_name(), descriptor.name(), descriptor.kind()));
             }
@@ -431,10 +457,8 @@ impl ValuePlan {
                 occupied[bit] = true;
             }
         }
-        if occupied.iter().any(|bit| !bit) {
-            return Err(format!("{} value layout contains unmodelled bits or fixed regions", message.full_name()));
-        }
-        Ok(Self { message, fields, octets })
+        let bit_width = (max_bit - min_bit) as u32;
+        Ok(Self { message, fields, octets, bit_start: min_bit, bit_width })
     }
 
     fn encode(&self, message: &DynamicMessage) -> Result<Vec<u8>, String> {
@@ -495,9 +519,19 @@ struct MandatoryVField {
 }
 
 #[derive(Clone)]
+struct MandatoryLvField {
+    descriptor: FieldDescriptor,
+    value_message: MessageDescriptor,
+    value_field: FieldDescriptor,
+    min_octets: usize,
+    max_octets: usize,
+}
+
+#[derive(Clone)]
 struct NasMessagePlan {
     header: FixedHeaderPlan,
     mandatory_v: Vec<MandatoryVField>,
+    mandatory_lv: Vec<MandatoryLvField>,
     optional_fields: Vec<FieldDescriptor>,
     epd: u32,
     message_type: u32,
@@ -542,6 +576,7 @@ impl NasMessagePlan {
         let (message_type_offset, message_type_width) = find_selector(message_type, "message type")?;
 
         let mut mandatory_v = Vec::new();
+        let mut mandatory_lv = Vec::new();
         let mut optional_fields = Vec::new();
         let mut ordered = Vec::new();
         for field in descriptor.fields() {
@@ -558,31 +593,58 @@ impl NasMessagePlan {
             if role == 4 {
                 optional_fields.push(field.clone());
             }
-            if role == 3 && format == 1 {
-                ordered.push((order, field, metadata.clone()));
+            if role == 3 && (format == 1 || format == 4) {
+                ordered.push((order, field, metadata.clone(), format));
             }
         }
         ordered.sort_by_key(|item| item.0);
-        for (_, field, metadata) in ordered {
-            let value_message = match field.kind() {
-                Kind::Message(descriptor) => descriptor,
-                _ => return Err(format!("{message_name}.{} must be a message-typed mandatory V field in this POC slice", field.name())),
-            };
-            let min_octets = metadata_u32(&metadata, "value_min_octets")
-                .ok_or_else(|| format!("{message_name}.{} has no value_min_octets", field.name()))? as usize;
-            let max_octets = metadata_u32(&metadata, "value_max_octets").unwrap_or(min_octets as u32) as usize;
-            if min_octets == 0 || min_octets != max_octets {
-                return Err(format!("{message_name}.{} is not a fixed-width mandatory V value", field.name()));
+        for (_, field, metadata, format) in ordered {
+            if format == 1 {
+                // Bit-addressed mandatory V fields are embedded in the shared header
+                // octet by FixedHeaderPlan. Only sequential V values are appended.
+                if metadata_u32(&metadata, "bit_octet").is_some() { continue; }
+                let value_message = match field.kind() {
+                    Kind::Message(descriptor) => descriptor,
+                    _ => return Err(format!("{message_name}.{} must be a message-typed mandatory V field in this POC slice", field.name())),
+                };
+                let min_octets = metadata_u32(&metadata, "value_min_octets")
+                    .ok_or_else(|| format!("{message_name}.{} has no value_min_octets", field.name()))? as usize;
+                let max_octets = metadata_u32(&metadata, "value_max_octets").unwrap_or(min_octets as u32) as usize;
+                if min_octets == 0 || min_octets != max_octets {
+                    return Err(format!("{message_name}.{} is not a fixed-width mandatory V value", field.name()));
+                }
+                let value_plan = ValuePlan::compile(value_message, nas_extension)?;
+                if value_plan.octets != min_octets {
+                    return Err(format!("{message_name}.{} declares {min_octets} octets but its value plan occupies {}", field.name(), value_plan.octets));
+                }
+                mandatory_v.push(MandatoryVField { descriptor: field, min_octets, max_octets, value_plan });
+            } else {
+                let length_octets = metadata_enum(&metadata, "length_indicator")
+                    .ok_or_else(|| format!("{message_name}.{} has no length_indicator", field.name()))?;
+                if length_octets != 1 {
+                    return Err(format!("{message_name}.{} is not a one-octet LV field", field.name()));
+                }
+                let min_octets = metadata_u32(&metadata, "value_min_octets")
+                    .ok_or_else(|| format!("{message_name}.{} has no value_min_octets", field.name()))? as usize;
+                let max_octets = metadata_u32(&metadata, "value_max_octets")
+                    .ok_or_else(|| format!("{message_name}.{} has no value_max_octets", field.name()))? as usize;
+                if min_octets == 0 || min_octets > max_octets || max_octets > 255 {
+                    return Err(format!("{message_name}.{} has invalid one-octet LV bounds", field.name()));
+                }
+                let value_message = match field.kind() {
+                    Kind::Message(descriptor) => descriptor,
+                    _ => return Err(format!("{message_name}.{} LV field must be a message", field.name())),
+                };
+                let byte_fields: Vec<_> = value_message.fields().filter(|f| matches!(f.kind(), Kind::Bytes) && !f.is_list()).collect();
+                if byte_fields.len() != 1 || value_message.fields().count() != 1 {
+                    return Err(format!("{message_name}.{} LV value must contain exactly one opaque bytes field", field.name()));
+                }
+                mandatory_lv.push(MandatoryLvField { descriptor: field, value_message, value_field: byte_fields[0].clone(), min_octets, max_octets });
             }
-            let value_plan = ValuePlan::compile(value_message, nas_extension)?;
-            if value_plan.octets != min_octets {
-                return Err(format!("{message_name}.{} declares {min_octets} octets but its value plan occupies {}", field.name(), value_plan.octets));
-            }
-            mandatory_v.push(MandatoryVField { descriptor: field, min_octets, max_octets, value_plan });
         }
 
         Ok(Self {
-            header, mandatory_v, optional_fields, epd, message_type,
+            header, mandatory_v, mandatory_lv, optional_fields, epd, message_type,
             epd_offset, epd_width, message_type_offset, message_type_width,
         })
     }
@@ -612,6 +674,24 @@ impl NasMessagePlan {
             }
             out.extend_from_slice(&value);
         }
+        for field in &self.mandatory_lv {
+            if !message.has_field(&field.descriptor) {
+                return Err(format!("{}.{} mandatory LV field is absent", self.header.message.full_name(), field.descriptor.name()));
+            }
+            let nested = match message.get_field(&field.descriptor).as_ref() {
+                Value::Message(value) => value,
+                other => return Err(format!("{}.{} has incompatible LV value {:?}", self.header.message.full_name(), field.descriptor.name(), other)),
+            };
+            let value = match nested.get_field(&field.value_field).as_ref() {
+                Value::Bytes(value) => value,
+                other => return Err(format!("{}.{} LV payload is not bytes: {:?}", self.header.message.full_name(), field.descriptor.name(), other)),
+            };
+            if value.len() < field.min_octets || value.len() > field.max_octets || value.len() > 255 {
+                return Err(format!("{}.{} LV payload length is outside declared bounds", self.header.message.full_name(), field.descriptor.name()));
+            }
+            out.push(value.len() as u8);
+            out.extend_from_slice(value);
+        }
         Ok(out)
     }
 
@@ -628,6 +708,24 @@ impl NasMessagePlan {
             let end = cursor + field.min_octets;
             let value = field.value_plan.decode(&bytes[cursor..end])?;
             message.set_field(&field.descriptor, Value::Message(value));
+            cursor = end;
+        }
+        for field in &self.mandatory_lv {
+            if cursor >= bytes.len() {
+                return Err(format!("{}.{} LV length octet is truncated", self.header.message.full_name(), field.descriptor.name()));
+            }
+            let length = bytes[cursor] as usize;
+            cursor += 1;
+            if length < field.min_octets || length > field.max_octets {
+                return Err(format!("{}.{} LV length {length} is outside {}..={}", self.header.message.full_name(), field.descriptor.name(), field.min_octets, field.max_octets));
+            }
+            let end = cursor.checked_add(length).ok_or_else(|| "LV length overflow".to_string())?;
+            if end > bytes.len() {
+                return Err(format!("{}.{} LV payload is truncated: declared {length}, remaining {}", self.header.message.full_name(), field.descriptor.name(), bytes.len() - cursor));
+            }
+            let mut value_message = DynamicMessage::new(field.value_message.clone());
+            value_message.set_field(&field.value_field, Value::Bytes(bytes[cursor..end].to_vec()));
+            message.set_field(&field.descriptor, Value::Message(value_message));
             cursor = end;
         }
         if cursor != bytes.len() {
