@@ -45,7 +45,7 @@ In V1, ProfilePlan covers one complete protocol Profile. It contains a DispatchT
 
 ### Decode
 
-Input: immutable plan, bounded wire input, explicit call context required by contract, and resource budget.
+Input: immutable ProfilePlan, bounded wire input, explicit call context required by contract, and resource budget.
 
 Output: structured value plus contractually observable consumption/retention information, or typed error.
 
