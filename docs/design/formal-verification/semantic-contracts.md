@@ -1146,11 +1146,9 @@ Lean translation, T0–T8 theorem completion, selection of a universal source-le
 
 No Rust implementation slice is authorized while the repository is in the design/reconciliation phase. A locally complete constructor or a working POC is not an exception. The complete constructor inventory and composition contracts, independent Load/Encode/Decode/Reject/Resource semantics, Schema-to-CoreSyntax-IR/Plan mapping, NAS and NEWNAS instance validation, PFCP reuse/gap analysis, Rust API/ownership/error/resource contracts, bilingual consistency, and independent overall review must all be complete. The Owner must then explicitly accept the whole design and authorize implementation.
 
-## 21. Relationship to the first Rust implementation slice
+## 21. Relationship to the Wire/Primitive worked design
 
-The first implementation slice is specified in ../wire-primitives-design.md. The generic semantic document describes the wider language; the slice document is the more concrete engineering contract for Wire, Primitive, and contiguous Sequence. If a broad statement in this document is less precise than the slice contract, use the slice contract for that implementation and update the generic model during the next synchronization review.
-
-The present phase is accepted by logical consistency and implementation readiness, not by Lean coverage. A future Lean model may encode selected stable contracts, but the Rust slice must not wait for that work.
+The Wire/Primitive document is retained as a design example and evidence artifact. It is not an implementation authorization and does not override the whole-project gate in §20.3 or the repository Agent instructions. Any implementation-oriented wording in that document must be read as a proposed mapping, not permission to write or expand Rust code. Its contracts must be reconciled with the complete generic design before the Owner can authorize implementation.
 
 
 ## 22. Engineering review disposition — 2026-12-28
@@ -1159,7 +1157,7 @@ The current semantic proposal is a useful architecture and vocabulary baseline, 
 
 In particular, do not treat the current equations as sufficient merely because they are quantified. The review must resolve cursor/addressing consistency between Primitive and Sequence, exact parent cursor behavior for BoundedRegion/Choice/Repeat, selector and presence fact acquisition, termination on malformed remainders, Placement branch/gap/ownership semantics, root output coverage, resource units/accounting, and the actual DescriptorSet-to-plan mapping.
 
-This phase is accepted by logical consistency and implementation readiness. Lean translation, T0–T8 proof completion, and selection of a universal Rust verifier/TCB are not gates for the current engineering review or a bounded Rust implementation slice.
+The semantic proposal remains PROPOSED and NOT READY for implementation. Lean translation, T0–T8 proof completion, and selection of a universal Rust verifier/TCB are not prerequisites for the engineering-design review, but the complete generic design and explicit Owner authorization are mandatory before any Rust implementation.
 
 
 ### 20.4 Whole-project implementation gate
