@@ -27,7 +27,7 @@ For each selected message:
 5. Assert expected wire bytes or documented canonical equivalence.
 6. Measure Decode and Encode independently.
 
-The current AuthenticationRequest fixed-header test is a plumbing/smoke test only. It is not an end-to-end NAS Codec benchmark and must not be presented as one.
+The current AuthenticationReject vector is a complete plain NAS message with no mandatory payload and an absent optional EAP IE. It exercises full dispatch plus header Encode/Decode, but not mandatory value parsing or optional IE payload parsing. It is the first end-to-end smoke workload, not representative of all NAS traffic.
 
 ## Metrics
 
