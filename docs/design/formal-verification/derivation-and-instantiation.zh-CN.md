@@ -192,11 +192,11 @@ Load 编译器至少完成：
 6. 将源描述转换为规范化 CoreSyntax；
 7. 对边界、所有权、分支互斥、重复进展和资源静态约束执行检查；
 8. 保留源位置、标准条款、Schema 版本和规则 ID；
-9. 生成 Plan，或返回可定位的类型化 Load 错误。
+9. 生成 CoreSyntax IR，再完成 Profile/消息实例化并生成 ProfilePlan；任一阶段失败均返回可定位的类型化 Load 错误。
 
 Load 不得通过猜测、丢弃未知字段、静默采用默认值或放宽条件来“尽量成功”。
 
-### 6.2 每条源描述的唯一处置类别
+### 6.2 源描述处理方式
 
 对每项影响线上语义的源定义，必须给出且仅给出一个主要处置：
 
@@ -268,7 +268,7 @@ Load 不得通过猜测、丢弃未知字段、静默采用默认值或放宽条
 
 当前 NAS 盘点中的 7 种外框、9 类规则、9 种 Layout 步骤和 11 个候选 CoreSyntax 构造，属于不同抽象层次。它们不是 30 种并列语法，也不能通过数量对比证明充分性。
 
-## 8. 阶段 F：从 CoreSyntax 实例化为消息 Plan
+## 8. 阶段 F：从 CoreSyntax IR 实例化为 ProfilePlan
 
 ### 8.1 CoreSyntax 与 Plan 的区别
 
@@ -303,7 +303,7 @@ Plan 必须在 Load 后不可变。每次 Decode/Encode 的 Cursor、当前重�
 9. 为嵌套值建立 Nested 和独立 Scope；
 10. 为定位字段、共享字节和分段建立 Placement；
 11. 为未知/不解释负载建立 OpaqueBytes 或有界 Delegate；
-12. 执行静态检查并输出带来源信息的不可变 Plan。
+12. 执行静态检查并输出带来源信息的不可变 ProfilePlan。
 
 以上是转换步骤的概念顺序，不要求运行时 Plan 必须以相同树形顺序存储。实际依赖图、预读和分支布局必须在语义合同中定义。
 
@@ -406,7 +406,7 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 
 建立一份统一追踪关系：
 
-`Requirement ID → Standard Clause → Schema Source → Lowering Rule → CoreSyntax Node → Plan Node → EncSpec/DecSpec → Rust Contract → Tests / Proof`
+`Requirement ID → Standard Clause → Schema Source → Lowering Rule → CoreSyntax IR Node → ProfilePlan/MessageEntry → EncSpec/DecSpec → Rust Contract → Tests / Proof`
 
 每一条边都需要独立证据：
 
