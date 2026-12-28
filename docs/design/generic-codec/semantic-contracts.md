@@ -12,7 +12,7 @@ This document replaces semantic sketches with explicit domains, constructor rule
 
 ## 0. Decision boundary and notation
 
-A profile P is a versioned declaration of the supported constructors, option interpretations, value types, context facts, resource limits, and protocol adapter interfaces. The profile is finite. The generic correctness claim is quantified over every finite source contract and normalized plan satisfying that profile, not over a list of known message names.
+A Runtime Profile P is the finite, versioned capability contract implemented by the Codec runtime: supported constructors, option semantics, value algebra, resource dimensions, and protocol encoding-rule adapters. P is an implementation/runtime contract, not a per-call or per-Load user-supplied protocol selector. The SourceContract identifies its protocol and encoding-rule family and declares the required semantic version. Load resolves that declaration against the runtime's supported profiles. If it cannot resolve exactly one compatible profile, or the source omits information needed to do so, Load fails explicitly; the caller must not supply protocol facts to compensate. Generic correctness is quantified over every finite SourceContract and normalized plan accepted by a supported P, not over a list of known message names.
 
 Three kinds of statements are distinct:
 1. Definition: fixes the meaning of an object or relation.
@@ -21,7 +21,7 @@ Three kinds of statements are distinct:
 
 No semantic definition may be weakened to a trivially true predicate, an empty admissible domain, an all-zero cost, or an operation that always rejects. Every major relation must have a successful witness and a rejected witness.
 
-Let S be a source contract, D a normalized plan, C an invocation context, X a typed value, B a wire value, Q a resource budget, and O an observable outcome.
+Let S be a source contract, D a normalized plan, C the per-call internal execution fact environment, X a typed value, B a wire value, Q a resource budget, and O an observable outcome. C is created and populated by the engine from S, D, the current input/value, and execution progress; it is never supplied by the public caller.
 
 ## 1. Primitive mathematical domains
 
@@ -136,18 +136,17 @@ Condition evaluation uses a separate knowledge domain:
       Known(A)
     | KnownAbsent
     | NotYetAvailable
-    | ExternalInputMissing
     | Contradictory(reason)
 
-NotYetAvailable is not false. ExternalInputMissing is not a protocol field omission. Contradictory is not unknown. Unsupported and ResourceExhausted are execution outcomes, not field values.
+NotYetAvailable is not false. It means a declared dependency has not yet been produced by the current execution schedule and may be resolved by an explicitly specified pre-read or deferred check. Contradictory is not unknown. A dependency that can only be satisfied by an out-of-band caller fact is not a runtime Knowledge state: it is outside the V1 Codec contract and must be rejected during Load unless handled by a separate protocol/security layer. Unsupported and ResourceExhausted are execution outcomes, not field values.
 
-### 1.6 Context and scope
+### 1.6 Execution facts and scope
 
-A context is a typed finite map keyed by (namespace, FactId, InstancePath), where namespace is one of StaticLoad, ProtocolMessage, LexicalScope, or CallerInput. The map has unique keys. Lookup returns Knowledge and never silently chooses among duplicates.
+The execution fact environment is a typed finite map keyed by (namespace, FactId, InstancePath). V1 namespaces are StaticLoad, ProtocolMessage, and LexicalScope. There is no CallerInput namespace. StaticLoad facts are fixed by the validated source/plan; ProtocolMessage facts are derived from the current message's wire/value; LexicalScope facts are produced by active parent/child execution. The map has unique keys. Lookup returns Knowledge and never silently chooses among duplicates.
 
-Scope resolution follows the declared lexical chain: current instance, nearest parent/ancestor as specified, then explicitly permitted external namespace. Sibling scopes are not visible unless the source contract explicitly declares an export/import relation.
+Scope resolution follows only the declared internal scope chain: current instance and the specified nearest parent/ancestor. Sibling scopes are not visible unless the source contract explicitly declares an internal export/import relation. No lookup falls back to caller-provided or hidden session state.
 
-A condition may read only facts in its declared dependency set. Each dependency has a type, namespace, scope rule, direction, and availability point.
+A condition may read only facts in its statically declared dependency set. Each dependency has a type, internal namespace, scope rule, direction, and availability point. The engine must derive every required fact from the source contract, current message/value, or prior execution. A fact with no such derivation is a SourceWF/PlanWF defect and Load rejects it.
 
 ## 2. Source contract and Load semantics
 
@@ -451,7 +450,7 @@ Decision is Yes, No, or Unknown(reason). A condition evaluator is a typed partia
 Encode:
 - Yes requires Present value and encodes the child;
 - No requires Absent and emits no child bits;
-- Unknown fails with MissingContext/UnavailableDependency;
+- Unknown fails with InvalidConditionState/UnavailableDependency;
 - contradictory value/predicate combinations fail.
 
 Decode:
@@ -462,7 +461,7 @@ Decode:
 
 A Protobuf-optional field is not automatically optional on the wire. Direction-specific protocol rules determine presence.
 
-Every receive-side dependency identifies its fact source: an earlier decoded field, bounded pre-read field, enclosing boundary/count/terminator, explicit invocation context, or deferred validation resolved before commit. A dependency without a declared source is Unknown. Forward references are permitted only if safe pre-read, shadow-value acquisition, or deferred validation before commit is declared with exact region/ownership/cursor effects. Otherwise Load rejects the plan.
+Every receive-side dependency identifies an internal derivation source: an earlier decoded field, bounded pre-read field, enclosing boundary/count/terminator, or deferred validation resolved before commit. There is no explicit invocation-context source. A dependency without an internal derivation is rejected by Load; it must not be deferred to the caller. Forward references are permitted only if safe pre-read, shadow-value acquisition, or deferred validation before commit is declared with exact region/ownership/cursor effects. Otherwise Load rejects the plan.
 
 ### 4.7 Repeat
 
@@ -570,7 +569,7 @@ Completeness, relative to explicit admissible domains and sufficient budgets:
     WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
       → ∃X,K,R,Qused. ExecDec(...) ∧ DecSpec(...)
 
-Completeness is not claimed outside the frozen supported profile, explicit context, and resource domain.
+Completeness is not claimed outside the frozen supported Runtime Profile, well-formed plan, engine-derived execution environment, and resource domain.
 
 ## 6. Rejection and error semantics
 
@@ -580,7 +579,7 @@ Use a typed error algebra with at least:
 - InvalidSource / ContradictoryOption;
 - UnsupportedRequiredConstruct;
 - UnresolvedReference / AmbiguousReference;
-- MissingInvocationContext;
+- UnresolvableDeclaredDependency;
 - InvalidStructuredValue / MissingRequiredField;
 - UnknownOrAmbiguousSelector;
 - TruncatedInput / OutOfRegion / TrailingInput;
@@ -609,7 +608,7 @@ An implementation that always rejects fails completeness. An implementation that
 
 When multiple faults coexist, define deterministic precedence. Proposed stage order:
 1. static Load contradictions/unsupported required metadata;
-2. missing invocation context required before execution;
+2. statically unresolvable dependencies are rejected at Load; a dependency unexpectedly unavailable at execution is InvalidConditionState;
 3. boundary/length arithmetic failure before child execution;
 4. malformed/truncated child data;
 5. semantic value/condition mismatch;
@@ -704,7 +703,7 @@ This is the central reusable composition lemma for Sequence, BoundedRegion, Nest
 For every finite Plan D whose nodes are in profile P and satisfy PlanWF:
 
     ∀P,D,C,Q,X,B.
-      ProfileOK(P) ∧ PlanWF(P,D) ∧ ContextWF(P,D,C)
+      ProfileOK(P) ∧ PlanWF(P,D) ∧ ExecutionEnvWF(P,D,C)
       ∧ BudgetSufficient(Q,D,C,X,B)
       → ExecEnc/ExecDec satisfies independent specs,
         RejectSpec, ResourceSpec, and frame invariants
@@ -743,7 +742,7 @@ Dependencies: T2, constructor local theorems, region algebra, progress measure.
 
 Prove deterministic typed condition evaluation, availability and scope, direction-specific presence, length/count derivation, reference resolution and fail-closed unknown handling.
 
-Dependencies: typed values/context, T1, expression evaluator.
+Dependencies: typed values and engine-derived execution environment, T1, expression evaluator.
 
 ### T5 — Decode
 
@@ -957,7 +956,7 @@ Interpreter completeness:
     PlanDec(P,D,C,B,X,K,R) ∧ BudgetSufficientDec(P,D,C,Q,B)
       → ∃U. ExecDec(P,D,C,Q,B,X,K,R,U)
 
-The completeness theorem is relative to the declared supported profile, well-formed plan, context, and sufficient budget. It does not say that execution must succeed when the budget is insufficient.
+The completeness theorem is relative to the declared supported Runtime Profile, well-formed plan, engine-derived execution environment, and sufficient budget. It does not say that execution must succeed when the budget is insufficient.
 
 ### 16.4 Exact observational equivalence
 
@@ -999,7 +998,7 @@ Required consistency laws:
     ValueAdmissible(P,S,C,X) → ¬∃e. MustRejectEnc(P,S,C,X,e)
     WireAdmissible(P,S,C,B) → ¬∃e. MustRejectDec(P,S,C,B,e)
 
-If the normative protocol intentionally permits overlapping interpretations or context-dependent classification, the context and selector must be included in the relation so the domains are disjoint after conditioning. Do not hide ambiguity by choosing a branch in the implementation.
+If the normative protocol intentionally permits overlapping interpretations, the source contract must define a deterministic wire-derived discriminator or an explicit protocol adapter rule that makes the domains disjoint. V1 does not resolve wire ambiguity using caller-supplied context or selectors. If the input cannot determine a unique interpretation under the declared encoding rules, Decode rejects it as ambiguous; the implementation must not guess.
 
 For every input outside both the admissible and must-reject domains, the profile must explicitly classify it as unsupported, unspecified, or outside the theorem scope. It cannot be silently treated as admissible.
 
