@@ -121,7 +121,7 @@ T0 建立源到 Plan 的保持性。T2–T7 建立通用模型性质。T8 建立
 
 ## 11. 专项审计与工作说明
 
-证明计划和证明专项指令位于当前目录；历史定理清单和导入审计资料保留在 `references/formal-verification/`：
+证明计划和证明专项指令位于当前目录；迁移后的定理清单、追溯台账、评审记录和历史提案分别位于 `inventories/`、`traceability/`、`reviews/` 和 `history/` 子目录：
 - [形式化证明 Agent 指令](AGENTS.md)：定义本目录的职责和证据规则。
 - [通用设计 Agent 指令](../../design/generic-codec/AGENTS.md)：定义工程语义权威关系和项目级实施门禁。
 - [审计资料](reviews/AUDIT-2026-12-28.md)：当前设计与 NAS 证明基线专项评审。
