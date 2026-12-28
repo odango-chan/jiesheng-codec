@@ -470,7 +470,7 @@
 
 | Rule / 字段 | 所属结构 | 边界来源 | 初步结论 |
 |---|---|---|---|
-| `R-5GMM-RELAYKEY-REQUEST-CP-PRUK-ID-DELEGATED` | `RelayKeyRequestParameters.cp_pruk_id` | Relay Key Request 外层 LV-E value end；UIT 选择 CP-PRUK 分支，分支消费该 value 的剩余部分 | 父级有界 remainder；CP-PRUK 内容语义由 TS 33.503 定义 |
+| `R-5GMM-RELAYKEY-REQUEST-CP-PRUK-ID-DELEGATED` | `RelayKeyRequestParameters.cp_pruk_id` | Relay Key Request 外层 LV value end；UIT 选择 CP-PRUK 分支，分支消费该 value 的剩余部分 | 父级有界 remainder；CP-PRUK 内容语义由 TS 33.503 定义 |
 | `R-5GMM-RELAYKEY-RESPONSE-CP-PRUK-ID-DELEGATED` | `RelayKeyResponseParameters.cp_pruk_id` | Relay Key Response 外层 LV-E value end；固定 Key 32 octets + Nonce 16 octets 后的剩余部分 | 父级有界 remainder；不允许越过 IE value end |
 | `R-5GMM-N3IWF-FQDN-DELEGATED` | `N3iwfIdentifier.fqdn` | 外层 N3IWF Identifier IE value end；identifier type=FQDN 选择该分支 | 类型选择的末尾字段；TS 23.003 定义 FQDN 内容语义，外层 IE 长度给出硬边界 |
 | `R-5GMM-TNAN-SSID-DELEGATED` | `TnanInformation.ssid` | 同一结构中的一字节 `ssid_length`，范围 0..32 | 局部长度字段定界；IEEE 802.11 定义 SSID 语义 |
@@ -487,9 +487,9 @@
 - `RelayKeyRequestParameters` 的 value part 包含 Relay Service Code、Nonce_1、UIT 和 UE ID。
 - UIT 位于固定头部，选择 SUCI 或 CP-PRUK ID。
 - CP-PRUK ID 从 UIT octet 之后开始，占用当前 Relay Key Request value 的剩余 octets。
-- 外层 Relay Key Request occurrence 使用 LV-E；因此父级 value end 可由两字节长度字段确定。
-- Decode 必须先建立 LV-E value end，再按 UIT 选择分支。CP-PRUK Delegate 只能接收当前 IE 内的剩余切片。
-- Encode 必须先生成 CP-PRUK ID，再计算整个 LV-E value 长度。
+- 外层 Relay Key Request occurrence 在当前 Schema 中声明为 LV，长度指示器为一字节，因此应按该声明读取 value end。但同一出现项同时声明 value_max_octets=65536，与一字节长度指示器的可表示范围明显冲突。该矛盾必须作为 Schema/规范核对项保留，不能由本审计擅自改成 LV-E 或推断其正确最大值。
+- Decode 必须先按当前 Schema 声明建立 LV value end，再按 UIT 选择分支；在长度宽度与最大长度冲突解决前，不得将该项视为可冻结合同。CP-PRUK Delegate 只能接收当前 IE 内的剩余切片。
+- Encode 必须先生成 CP-PRUK ID，再按最终确认的协议长度格式生成外层长度。
 
 **边界结论：** 父级有界 remainder。TS 33.503 定义 CP-PRUK ID 的内容语义，但 NAS 层 LV-E 负责确定它可消费的最大字节范围。TS 24.501 当前引用未给出 TS 33.503 的具体子条款和版本；该规范引用完整性仍需单独确认。
 
