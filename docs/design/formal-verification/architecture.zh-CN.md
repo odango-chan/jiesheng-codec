@@ -152,7 +152,7 @@ NAS 并不是一个尚待建立的 Schema 目标。odango-chan/ca-schemas 已经
 
 该包描述 58 个消息（37 个 5GMM、1 个安全保护封装、20 个 5GSM）、177 个结构完整的 IE 定义、669 行消息内容和 427 个 IE 出现项。针对固定版本 TS 24.501 V19.6.2 的完整 Schema 结构验证结果为 PASS=10017、FAIL=0、SKIP=73、PARTIAL=0。这些结果只代表 Schema 验证，不代表 Codec Runtime 正确。
 
-这份 Schema 结构完整度较高，但不等于完整可执行的 NAS Codec。全量注册表中仍有 3 条 INCOMPLETE 规则，另有 258 条外部上下文存在条件标记为 SEMANTIC_ONLY。该仓库尚未实现完整 NAS 二进制 Decode/Encode Runtime。rights_status 仍为 review-required。设计和符合性矩阵必须保留这些限制。
+该包目前属于技术验证阶段，尚未发布或注册为 Codec Runtime。Schema 结构完整度较高，但不等于完整可执行的 NAS Codec。全量注册表中仍有 3 条 INCOMPLETE 规则，另有 258 条外部上下文存在条件标记为 SEMANTIC_ONLY。该仓库尚未实现完整 NAS 二进制 Decode/Encode Runtime。rights_status 仍为 review-required。设计和符合性矩阵必须保留这些限制。
 
 将现有 NAS Schema 作为第一个真实协议实例。不得从头重做 NAS。不得创建平行 NAS Schema、重复元数据目录或消息专属 Codec 模型。首先将现有 .proto 源文件、自定义选项合同、嵌入式规则注册表、DescriptorSet 身份和就绪状态证据映射到通用 CoreSyntax。每个选项/规则都要分类为直接表达、无损规范化、需要通用构造器、已知边界委托、不支持/不完整，或 Schema 缺陷。
 
