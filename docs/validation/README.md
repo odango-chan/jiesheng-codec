@@ -14,8 +14,8 @@ This directory records how concrete protocol instances and runtime behavior are 
 ## Boundary
 
 - Protocol input snapshots belong under `examples/`.
-- Protocol-specific validation plans, matrices, reports, and results belong here.
+- Protocol-specific validation plans, matrices, reports, extracted inventories, and schema/grammar analysis belong here. This includes the planned migration of `references/formal-verification/nas-inventory/` and `nas-grammar/` into this directory.
 - Generic constructor semantics belong under `docs/design/generic-codec/`.
-- Mathematical proof goals and proof evidence belong under `docs/verification/formal/` and `references/formal-verification/`, respectively.
+- Mathematical proof goals and formal proof evidence belong under `docs/verification/formal/`. Protocol-specific NAS inventories and grammar mapping are validation inputs under `docs/validation/nas/`.
 
 A Schema structural check, a runtime test, and a formal proof are different evidence types. Never report one as another.
