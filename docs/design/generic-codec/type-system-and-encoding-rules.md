@@ -409,3 +409,14 @@ The following remain open and must not be guessed:
 8. Obtain Owner acceptance before implementation.
 
 **Current decision: PROPOSED. The type model, encoding profiles, constructor inventory, and implementation are not frozen.**
+
+## 13. Normative references
+
+- ITU-T X.680 / ISO/IEC 8824-1: ASN.1 specification of basic notation. Defines the base abstract notation and types.
+- ITU-T X.681 / ISO/IEC 8824-2: information object specification. Relevant to object classes and object-set relationships used by open types.
+- ITU-T X.682 / ISO/IEC 8824-3: constraint specification. Relevant to subtype and constraint semantics.
+- ITU-T X.683 / ISO/IEC 8824-4: parameterization of ASN.1 specifications.
+- ITU-T X.690 / ISO/IEC 8825-1: BER, CER, and DER encoding rules. This design scopes the first profile to BER only.
+- ITU-T X.691 / ISO/IEC 8825-2: PER encoding rules. Referenced for future architecture readiness only; no PER implementation is in scope.
+
+The applicable editions and amendments must be pinned in the final standards traceability matrix before the design is accepted. This document does not silently select an edition or claim clause-level conformance.
