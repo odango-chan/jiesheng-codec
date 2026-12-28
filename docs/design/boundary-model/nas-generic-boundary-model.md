@@ -219,6 +219,100 @@ Protobuf carries message structure and option metadata. Runtime maps Protobuf va
 
 An existing `DELEGATED_STRUCTURE` rule must not be interpreted directly as `ConsumeRest`. It means that the field's internal structure is handled by a delegated structure rule; that delegated structure still requires a bounded input contract.
 
+
+### 6.4 The descriptor is input; the Compiled Wire Plan is the Runtime execution object
+
+The current NAS Protobuf contract already uses custom options to carry wire metadata. This does not encode the NAS wire format into Protobuf itself. It explicitly associates the NAS structure with its wire rules.
+
+The existing nascodec.v1 contract provides these entry points:
+
+| Descriptor location | Existing option | Responsibility |
+|---|---|---|
+| FileOptions | (nas_file) | Schema identity/version, specification references, complete rule registry |
+| MessageOptions | (nas_message) | Top-level NAS message identity, direction, message type, field-number policy |
+| MessageOptions | (nas_ie) | Normative identity and length contract for one IE value-part message |
+| MessageOptions | (nas_wire) | Fixed bit regions, message value width, layout-rule reference |
+| MessageOptions | (nas_envelope) | Security/transparent envelope role, selector, and payload boundary |
+| FieldOptions | (nas) | IEI, format, category, order, presence, bit coordinates, and length/condition/choice/count/placement/delegation references |
+
+Rules are not scattered in free-form text. They are registered under stable IDs in (nas_file).rules and serialized into the same FileDescriptorSet. Runtime does not need a sidecar JSON rule file. Notes, summaries, and field names are not executable rule sources.
+
+**The Runtime should not interpret the descriptor ad hoc for every field.** The Loader should perform one deterministic compilation:
+
+1. Parse the FileDescriptorSet and register all custom-option extensions.
+2. Read (nas_file); validate schema version, rules-registry version, and rule-ID uniqueness.
+3. Traverse message and field descriptors and build stable fully qualified message/field indexes.
+4. Resolve every rule reference. Check target existence, kind compatibility, reference scope, and executable readiness.
+5. Compile the Protobuf message tree, field options, and structured rules into an internal Compiled Wire Plan.
+6. Run static boundary validation on the Compiled Wire Plan. Enable Encode/Decode only after all required checks pass.
+
+The Compiled Wire Plan is the Runtime's read-only execution object. The Loader may build indexes and precompute offsets, but it must not change the wire semantics declared by the descriptor. Identical descriptor bytes, Engine contract version, and LoadOptions must produce equivalent Compiled Wire Plans.
+
+### 6.5 Mapping Protobuf metadata to the generic boundary model
+
+| Existing NAS option / rule | Compiled generic model | Constraint |
+|---|---|---|
+| format, category, iei, iei_width_bits, length_indicator | NAS-specific Wire Framing node | Interpreted only by the NAS backend; never generalized into a universal BER/TLV assumption |
+| value_min_octets, value_max_octets | Value Bounds | Checked separately from IEI/length indicator; bounds describe the value part, excluding outer IEI/LI |
+| bit_octet, bit_msb, bit_width, value_bits | BitRange / FixedBits | Converted to internal bit offsets according to the contract's bit-numbering rules; do not reverse bit order independently |
+| NasFixedBitRegion in (nas_wire) | FixedBits(value) | Explicit Encode/Decode checks for unmodelled spare/reserved bits |
+| encoding_order | Ordered Layout | Used only as explicitly declared wire order; never replaced by Proto field number or descriptor declaration order |
+| presence, condition_rule_id, NasConditionRule | Conditional(PresenceRelation, Predicate) | Preserve necessary/sufficient/biconditional relations; do not reduce them to ordinary optional presence |
+| repetition, count_rule_id, NasCountRule | Repeat + CountOf | Validate count together with element layout; a count does not automatically delimit variable-length elements |
+| element_layout_rule_id, NasElementLayoutRule, NasLayoutStep | Ordered Composite Layout | FIELD, LENGTH_FIELD, ONE_OF_VARIANT, REPEATED_ELEMENT, CONDITIONAL_BLOCK, DELEGATED_PAYLOAD, and END each have defined semantics |
+| length_derivation_rule_id, NasLengthDerivationRule | LengthOf(measure, scope, inclusion) | Establish length unit, measured range, and whether the length field includes itself |
+| length_width_rule_id, NasLengthWidthRule | Length Prefix Width Selection | Discriminator/direction cases must resolve uniquely; a default must not conceal a missing case |
+| discriminator*, NasDiscriminatorSourceKind | Choice(selector, variants) | Selector source and message scope must resolve; every branch has its own boundary |
+| placement_rule_id, NasPlacementRule, NasPlacementSegment | ParentLayoutPosition / Placement | Variable position must not be mistaken for ParentEnd; shared octets are interpreted with bit coordinates |
+| delegation_rule_id, NasDelegatedRule | Delegated(Boundary, SemanticOwner) | boundary_known=false or readiness=INCOMPLETE must not produce an executable consumption path |
+| decoder_only | NonWireField | Decoder-side evidence only; never included in Encode wire layout |
+| NasEnvelopeMetadata | Envelope + Bounded Payload | Both envelope selector and payload boundary must be explicit; never infer them from message names |
+| NasRuleDefinition.readiness | Rule Execution Gate | INCOMPLETE must fail closed; DELEGATED is allowed only when its boundary is known and can be treated as opaque bounded payload |
+
+This mapping does not add a parallel Boundary enum to every Protobuf field. Existing custom options are the NAS source contract. The Loader compiles them into a generic, protocol-neutral internal model. The generic model is not written back into Protobuf, and NAS Schema does not need to adopt the generic Codec's internal type names.
+
+### 6.6 Three concrete mapping examples
+
+**Example A: Type 1 TV half-octet field**
+
+- format/category declares the NAS Type 1 occurrence.
+- iei plus iei_width_bits=4 declares the half-octet IEI width.
+- value_bits=4 declares the value width in the other half of the same octet.
+- bit_octet/bit_msb/bit_width describe field coordinates inside the value part. If the field is the complete half-octet value, its coordinates must agree with that value-part definition.
+- The compiled result is one packed framing node sharing an octet, not “a full IEI octet followed by a value octet”.
+
+**Example B: Type 4 TLV DNN**
+
+- The occurrence's format/category/iei/length_indicator describe NAS TLV framing.
+- value_min_octets/value_max_octets constrain the complete DNN value part.
+- Inner APN label lengths are interpreted by the DNN semantic parser inside the bounded slice granted by the outer NAS IE.
+- The outer NAS IE length and inner APN label lengths are not merged. No inner read may cross the DNN slice.
+
+**Example C: Count + variable-length elements**
+
+- NasCountRule binds the count field to the repeated list and defines the count source.
+- NasElementLayoutRule defines each element's layout and termination.
+- If the element layout has no per-element length, fixed width, provable terminator, or other computable boundary, the compiler must reject that execution path. A known count does not allow the parent remainder to be divided evenly among elements.
+
+### 6.7 Descriptor static checks and unresolved paths
+
+The Loader / Descriptor validator must check at least:
+
+1. Every top-level NAS message field has an explicit wire role consistent with presence, IEI, format, and order; decoder-only fields are excluded from wire output.
+2. Every IEI width, IE category, IE format, and length-indicator combination is valid. A Type 1 shared-octet layout must not compile into two independent octets.
+3. Every field bit range is inside its parent value range and does not overlap another field unless an explicit sharing/composition rule allows it; all coordinates follow the bit-coordinate contract.
+4. Every rule ID is unique; every reference resolves; rule kinds match; reference targets and scopes are valid.
+5. LengthOf fully identifies the length field, measured region, unit, inclusion rule, and width rule. Length arithmetic uses checked operations.
+6. CountOf binds the count field to the repeated list; the element layout independently determines every element boundary.
+7. Choice has one resolvable discriminator source, non-overlapping cases, and a clear boundary for every branch.
+8. ConsumeRest / ParentEnd is bound only to a known local parent slice and is terminal in that layout.
+9. Delegated payload declares its boundary; semantic delegation cannot expand the slice granted by the parent.
+10. INCOMPLETE rules, unknown boundaries, missing length cases, and ambiguous selectors block execution of the affected message.
+
+Known evidence gaps for Non-3GPP Delay Budget, Unknown Packet Filter Component, SOR GAD, and Time Duration must remain NOT ESTABLISHED / INCOMPLETE. A Descriptor field, rule ID, or delegated marker does not prove that its boundary is closed.
+
+**This revision does not propose any new Protobuf option fields.** First validate coverage using the existing nascodec.v1 contract. Only if a per-entry Descriptor review proves that a boundary contract cannot be represented should a minimal, backward-compatible option extension be proposed. Do not extend the Descriptor merely to make the abstract model look complete.
+
 ### 6.3 Relationship to ASN.1
 
 ASN.1 concepts such as abstract types, CHOICE, constraints, sequences, and repeated structures can inform a common vocabulary for data semantics and constraints. This does not make NAS an ASN.1 BER protocol, nor does it make BER TLV the universal wire framing.
