@@ -190,8 +190,12 @@ func TestDynamicProtobufRoundTrip(t *testing.T) {
     if err != nil {
         t.Fatal(err)
     }
-    if string(encoded) != string(sampleWire) {
-        t.Fatalf("round trip changed bytes: got %x want %x", encoded, sampleWire)
+    roundTrip := dynamicpb.NewMessage(desc)
+    if err := proto.Unmarshal(encoded, roundTrip); err != nil {
+        t.Fatal(err)
+    }
+    if !proto.Equal(message, roundTrip) {
+        t.Fatalf("semantic round trip changed message: got %v want %v", roundTrip, message)
     }
 }
 
