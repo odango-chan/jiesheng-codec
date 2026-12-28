@@ -99,3 +99,10 @@ The versioned DescriptorSet and typed custom options are the source representati
 - positive, negative, malformed, and boundary test IDs.
 
 A Schema change that alters wire meaning requires a design and formal-model review before runtime implementation. A Rust branch that interprets an option not documented here is a contract defect, not an implicit extension. Unknown wire-affecting options must fail closed until explicitly specified. Update this mapping whenever the descriptor format, option names/types, defaults, or normalization rules change.
+
+
+## 10. Detailed mathematical contract
+
+The constructor grammar and its complete direction-specific mathematical semantics are specified in [formal-verification/SEMANTIC-CONTRACTS.md](../formal-verification/SEMANTIC-CONTRACTS.md) §§1–4. That document defines typed identities and values, explicit presence/knowledge states, coordinate frames, bounded regions, Load preservation, and per-constructor Encode/Decode/rejection/resource behavior.
+
+The Schema contract remains the authority for what source metadata must be represented. The semantic companion explains how accepted source constructs are interpreted by the generic model. Neither document permits an implementation branch to introduce undocumented wire semantics. Both remain proposals pending independent review.
