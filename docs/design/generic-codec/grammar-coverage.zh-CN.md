@@ -2,6 +2,10 @@
 
 PROPOSED · 2026-12-28
 
+## 术语体系迁移说明
+
+下文 C1–C11 记录的是现有执行语法。与 ASN.1 对齐的 TypeExpr/Component/Constraint/Presence/WirePlan 分类提案由 [semantic-contracts.zh-CN.md](semantic-contracts.zh-CN.md) 第 2.7 节负责。不得将 C1–C11 理解为最终抽象类型词汇。提案完成评审和采纳前，本文证明清单仍指向现有执行构造器。
+
 ## 1. 语法全集如何界定
 
 证明对象是以下产生式能生成、且通过组合检查的全部描述。NAS 用来检验源覆盖与转换保真。下列数字按层计数，不能相加。
