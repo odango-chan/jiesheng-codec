@@ -132,3 +132,6 @@ Semantic changes follow a design-first sequence: proposal and compatibility deci
 A successful test or Rust/Go match cannot resolve a disagreement in the specification. If docs, Schema, Lean, Rust, or tests disagree, stop and classify the drift; resolve it against the protocol standard and accepted Schema contract, then update every affected artifact. Code-only refactors must show that observable behavior is unchanged.
 
 The required PR checklist, authority order, compatibility rules, and artifact ownership map are defined in [formal-verification/AGENT.md](../formal-verification/AGENT.md) §12. The traceability ledger is an extension of the theorem ledger, not a second tracker.
+
+
+The initial cross-artifact ledger is maintained in [formal-verification/TRACEABILITY.md](../formal-verification/TRACEABILITY.md). It records the T0–T8 baseline, provisional F01–F08 crosswalk, existing abstract proof evidence, explicit NOT_IMPLEMENTED Rust mappings, and audit-finding closure conditions. The F-unit mapping is provisional and must not be presented as proof completion.
