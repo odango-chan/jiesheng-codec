@@ -36,7 +36,7 @@
 
 另一个 `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT` 属于 `ELEMENT_LAYOUT`，不属于 `DELEGATED_STRUCTURE`。
 
-SOR Shape 规则现在已经找到确定性的 TS 23.032 V19.0.0 长度映射（见 [incomplete-rule-impact-audit.zh-CN.md](incomplete-rule-impact-audit.zh-CN.md)）。固定 Registry 仍标记该规则为 INCOMPLETE，直到权威源文件和测试完成更新。
+SOR Shape 规则现在已经找到确定性的 TS 23.032 V19.0.0 长度映射（见 [incomplete-rule-impact-audit.zh-CN.md](incomplete-rule-impact-audit.zh-CN.md)）。上游跟踪为 [ca-schemas Issue #58](https://github.com/odango-chan/ca-schemas/issues/58)。固定 Registry 仍标记该规则为 INCOMPLETE，直到权威源文件和测试完成更新。
 
 ## 3. 这些计数代表什么
 
