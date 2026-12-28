@@ -176,12 +176,12 @@ A checkpoint/rollback mechanism may be used internally, but the public API must 
 
 | CoreSyntax | Main Rust module | Key implementation responsibility |
 |---|---|---|
-| Primitive | wire/value | checked scalar and bit-field access |
+| Primitive | wire/value/rules | checked carrier access plus direction-specific Encode/Decode domain and conditional-guard checks |
 | Sequence | layout | ordered child execution and cursor threading |
 | BoundedRegion | layout/wire | checked prefix, child region and tail policy |
 | Choice | layout/rules | deterministic selector and branch execution |
 | Presence | rules/value | direction-specific condition and Absent/Present |
-| Repeat | layout/budget | finite termination and per-instance identity |
+| Repeat | layout/budget | termination, separate Encode/Decode cardinality checks, finite operational iteration limits, and per-instance identity |
 | Placement | placement/wire | anchor resolution, segment ownership and exact coverage |
 | Nested | layout/value | child scope, message identity and parent restoration |
 | OpaqueBytes | layout/value | exact bounded raw-byte preservation |
