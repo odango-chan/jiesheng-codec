@@ -982,7 +982,7 @@ ResourceBound 是 §7.1 七个资源维度的上限元组。它必须记录单�
 - PlanReject(P,D,C,input,error)
 - PlanResource(P,D,C,input,usage)
 
-MeaningPlan(P,D) 包含四个执行关系，以及保真保留的类型化 semantic-only 元数据。执行关系递归定义于有限 Wire Plan 语法和 wire-executable 条件语义。Semantic-only 元数据通过独立的无损映射保留，不会转换为可执行 Plan 节点。MeaningPlan 不能通过调用 Rust Interpreter、Go 实现或操作性 Exec 关系来定义。
+MeaningPlan(P,D) 包含 Wire Send/Receive、Load/Send/Receive Reject 和 Resource 关系，以及保真保留的类型化 semantic-only 元数据。执行关系递归定义于有限 Wire Plan 语法和 wire-executable 条件语义。Semantic-only 元数据通过独立的无损映射保留，不会转换为可执行 Plan 节点。MeaningPlan 不能通过调用 Rust Interpreter、Go 实现或操作性 Exec 关系来定义。
 
 必须区分：
 - MeaningSource：协议/源合同允许什么；
