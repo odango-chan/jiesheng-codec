@@ -516,7 +516,8 @@ impl NasMessagePlan {
     ) -> Result<Self, String> {
         let descriptor = pool.get_message_by_name(message_name)
             .ok_or_else(|| format!("NAS message {message_name} not found"))?;
-        let message_option = descriptor.options().get_extension(message_extension);
+        let message_options = descriptor.options();
+        let message_option = message_options.get_extension(message_extension);
         let message_metadata = match message_option.as_ref() {
             Value::Message(metadata) => metadata,
             _ => return Err(format!("{message_name} has no nas_message metadata")),
@@ -600,7 +601,8 @@ impl NasMessagePlan {
             if !message.has_field(&field.descriptor) {
                 return Err(format!("{}.{} mandatory V field is absent", self.header.message.full_name(), field.descriptor.name()));
             }
-            let nested = match message.get_field(&field.descriptor).as_ref() {
+            let field_value = message.get_field(&field.descriptor);
+            let nested = match field_value.as_ref() {
                 Value::Message(value) => value,
                 other => return Err(format!("{}.{} has incompatible nested value {:?}", self.header.message.full_name(), field.descriptor.name(), other)),
             };
