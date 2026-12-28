@@ -464,3 +464,122 @@ The low-level wire API is intentionally position-based: read_bits/write_bits rec
 - The same Primitive value codec can therefore be reused in both contexts without embedding a second, potentially conflicting offset in PrimitiveSpec.
 
 This rule is synchronized with formal-verification/SEMANTIC-CONTRACTS.md §§3.3, 4.2 and 4.3.
+
+
+## 18. Sequence worked execution contract
+
+This section makes the Sequence cursor behavior concrete enough to implement without confusing it with Placement.
+
+### 18.1 Minimal plan shape
+
+A sequential plan contains:
+- one parent Region;
+- an ordered list of child plans;
+- a terminal policy;
+- no child-owned absolute start offset.
+
+A child receives the cursor returned by its predecessor. For a fixed-width Primitive of width w, the child start is the incoming cursor and its successful end is incoming cursor + w. A Presence child whose resolved condition is No returns the same cursor. A positioned field is not a direct sequential child; it is executed through Placement with its own validated segment region.
+
+### 18.2 Worked success: two fields in one octet
+
+Input: 0xB2 (10110010). Parent Region: [0,8). Plan:
+
+    Sequence(
+      Primitive(A, Unsigned(3)),
+      Primitive(B, Unsigned(5)),
+      ExactEnd
+    )
+
+Decode transitions:
+
+| Step | Child | Incoming cursor | Read bits | Value | Returned cursor |
+|---|---|---:|---|---:|---:|
+| 0 | Sequence start | 0 | — | — | 0 |
+| 1 | A | 0 | 101 | 5 | 3 |
+| 2 | B | 3 | 10010 | 18 | 8 |
+| 3 | ExactEnd | 8 | — | — | success at 8 |
+
+The result contains A=5 and B=18; the consumed end is exactly 8. No child has a stored start offset. The low-level bit reader is called with the cursor supplied by Sequence.
+
+Encode transitions use the same cursor starts and write ownership:
+- A writes [0,3);
+- B writes [3,8);
+- the ranges are disjoint;
+- final output is 0xB2;
+- ExactEnd succeeds only when the plan's declared message extent is covered.
+
+### 18.3 Worked success: absent child consumes zero
+
+Parent Region: [0,4). Plan:
+
+    Sequence(
+      Primitive(A, Unsigned(3)),
+      Presence(condition = No, child = Primitive(B, Unsigned(5))),
+      Primitive(C, Unsigned(1)),
+      ExactEnd
+    )
+
+If A reads 101, its cursor becomes 3. Presence(No) returns Absent and cursor remains 3. C therefore reads bit position 3 and returns cursor 4. It does not skip five bits merely because the absent child's maximum width is five.
+
+This example is valid only because the condition deciding No is already available from a declared earlier field or invocation fact. If it is Unknown, the Sequence fails at the Presence node; it does not guess No.
+
+### 18.4 Failure and parent commit
+
+Parent Region: [0,7). The same A(3) then B(5) plan:
+- A succeeds locally and returns cursor 3;
+- B requires [3,8), which exceeds the parent Region;
+- B returns OutOfRegion/TruncatedInput;
+- Sequence returns failure and does not return a successful partial value or cursor 3;
+- the parent sees only the failure.
+
+For Encode, the root output buffer is private to the call. If any descendant fails, Encode returns Err and drops the unexposed output. No caller can observe a partial Wire. An internal checkpoint is needed only if the implementation intends to catch a child error and continue, which this Sequence contract does not permit.
+
+### 18.5 Terminal policies
+
+Sequence terminal policy is one of:
+- ExactEnd: final cursor must equal parent.end;
+- ReturnRemainder: return the exact unconsumed region to the parent; legal only when the parent declares how it will consume/retain it;
+- ExplicitRemainder(child): execute the declared remainder child over [finalCursor,parent.end), and require that child to satisfy its own exact boundary contract.
+
+At the root, ReturnRemainder is not silently accepted: the public message/framing API must either expose the remainder explicitly or reject it under the root framing contract.
+
+### 18.6 Rust-facing execution interface
+
+Illustrative internal interfaces:
+
+    struct SequencePlan {
+        children: Vec<PlanNode>,
+        tail: SequenceTailPolicy,
+    }
+
+    struct DecodeOutcome {
+        value: NodeValue,
+        end: BitPos,
+        retained: RetainedData,
+    }
+
+    fn decode_sequence(
+        plan: &SequencePlan,
+        state: &mut DecodeState,
+        parent: Region,
+        start: BitPos,
+    ) -> Result<DecodeOutcome, DecodeError>;
+
+The implementation should execute against a child-local cursor/value environment and publish the returned end/value only on success. If the broader call fails, the entire per-call result is discarded. The corresponding Encode path uses the same parent-supplied addressing rule and a private root writer.
+
+This interface is illustrative; concrete Rust lifetimes and ownership should be chosen during implementation. The semantic contract above is normative for this slice.
+
+### 18.7 Additional Sequence acceptance tests
+
+| ID | Scenario | Expected |
+|---|---|---|
+| SEQ-001 | 3-bit A followed by 5-bit B in [0,8) | starts 0 then 3; ends 8 |
+| SEQ-002 | Presence(No) between A and C | absent child consumes 0; C starts at A's end |
+| SEQ-003 | Presence(Unknown) | fail; do not treat as absent |
+| SEQ-004 | second child crosses parent end | Sequence failure; no successful partial result |
+| SEQ-005 | ExactEnd with final cursor before parent.end | TailPolicy error |
+| SEQ-006 | ReturnRemainder | exact remainder returned to parent, never silently dropped |
+| SEQ-007 | ExplicitRemainder child consumes exact remainder | success at parent.end |
+| SEQ-008 | positioned child appears directly in Sequence | Load rejects or normalizes it under Placement |
+| SEQ-009 | Encode child failure | no public partial output |
+| SEQ-010 | disjoint sibling bit writes | order-independent result and unchanged unowned bits |
