@@ -100,7 +100,7 @@ The release gate must install built wheels in clean environments and run public-
 
 ### 3.3 Public API contract
 
-The public API is Python-first. The following is the V1 conceptual contract, not a frozen implementation signature:
+The public API is Python-first. The following is the V1 conceptual contract, not a frozen implementation signature. `ProfileSelector` identifies one profile and its contract version; `MessageSelector` is a stable `MessageKey` used only when dispatch cannot determine the entry from the wire/context. `ReadableBuffer` is restricted by §3.6.
 
 ```python
 def load(descriptor_set: ReadableBuffer, *, profile: ProfileSelector,
