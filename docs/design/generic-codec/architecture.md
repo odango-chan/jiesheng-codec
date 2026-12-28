@@ -33,7 +33,7 @@ Input: Protobuf DescriptorSet plus its versioned typed custom options/registry m
 
 Output: one immutable ProfilePlan for the uniquely identified, runtime-supported protocol/encoding-rule profile, or a typed Load error. The caller does not pass a separate Profile selector. If the source does not identify one compatible profile unambiguously, Load fails.
 
-Load preserves field identity, type, presence, ordering, and wire-affecting metadata; resolves static references/scopes; compiles layouts, conditions, length/count rules, dispatch and Placement plans; rejects contradictions, ambiguity, incompleteness, and unsupported required constructs; records profile and contract versions. It must not silently drop unknown metadata that can affect wire semantics.
+Load preserves field identity, type, presence, ordering, and wire-affecting metadata; resolves static references/scopes; compiles layouts and only wire-executable conditions, length/count rules, dispatch and Placement plans; preserves SEMANTIC_ONLY conditions as typed non-executable metadata; rejects contradictions, ambiguity, incompleteness, and unsupported required wire constructs; records profile and contract versions. A SEMANTIC_ONLY rule referenced by a wire-layout construct is invalid. Load must not silently drop unknown metadata that can affect wire semantics.
 
 
 
@@ -59,7 +59,7 @@ Output: protocol wire bytes or typed error.
 
 Encode emits fields present in the supplied structured value and executes only wire-executable conditions. It does not infer procedure intent or evaluate SEMANTIC_ONLY applicability metadata. Such metadata remains available to a separately scoped protocol-conformance layer.
 
-Encode independently enforces send-side admissibility; writes only authorized regions; calculates lengths/counts consistently; preserves required order/reserved bits/canonicalization; and never returns partial output as a successful message.
+Encode independently enforces wire-level send-side admissibility; it does not claim higher-level protocol-applicability validation. It writes only authorized regions; calculates lengths/counts consistently; preserves required order/reserved bits/canonicalization; and never returns partial output as a successful message.
 
 There is no separate public Parse or Validate operation. Static checks belong to Load; value/input-dependent checks belong to Decode or Encode.
 
