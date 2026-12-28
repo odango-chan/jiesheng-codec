@@ -39,15 +39,15 @@ Let the parent grant the child the half-open range:
 
 `S = [start, end)`
 
-The child may access only S. Its successful result must contain:
+The child may access only S. NAS also contains half-octet fields that share an octet, so the model must support bit-addressable ranges rather than assuming every field begins on an octet boundary. A successful result should report an absolute consumption position or consumed bit count:
 
-`DecodeResult<T> = (value: T, consumed: usize)`
+`DecodeResult<T> = (value: T, consumed_bits: usize)`
 
 with:
 
-`0 <= consumed <= |S|`
+`0 <= consumed_bits <= |S|_bits`
 
-A child must never report a consumed length beyond S. A parent must not give the entire message buffer to a parser that is only authorized to process one IE value.
+An octet-aligned parser may expose a convenience consumed-octets view, but it must retain the bit offset for half-octet IEs. A child must never report a consumption position beyond S. A parent must not give the entire message buffer to a parser that is only authorized to process one IE value.
 
 ### 2.3 Boundary categories are not a single enum
 
@@ -81,6 +81,8 @@ The following conceptual model is recommended. These are design semantics, not a
 | Concept | Meaning | Required contract |
 |---|---|---|
 | Fixed(n) | Consume exactly n octets | n > 0 unless zero width is explicitly allowed; check remaining input |
+| FixedBits(n) | Consume exactly n bits | Check bit range; declare bit order and shared-octet rules |
+| PackedFields(widths, order) | Multiple fields share one or more octets | Declare each field's bit offset/width; do not silently round each field up to a separate octet |
 | LengthOf(field, unit, bias) | Child range is derived from a previously parsed length field | Parse the length first; declare unit, bias, and included range |
 | CountOf(field) + Element(layout) | Parse the declared number of elements | Bound count; each element must have an independently determinable boundary |
 | ParentEnd | Consume the remaining range of the current parent | Only a statically provable terminal node may use it |
@@ -88,7 +90,7 @@ The following conceptual model is recommended. These are design semantics, not a
 | Conditional(condition, node) | Condition determines whether the node exists | Condition source and evaluation point are explicit |
 | OpaqueWithin(parent-bound) | Do not interpret inner semantics; preserve the current bounded slice | Never cross the parent slice; do not claim inner structure was validated |
 
-LengthOf must further state whether the length includes itself, the IEI, only the value, or another region; whether its unit is octets or bits; and whether a fixed bias applies. A vague `length_field` reference is insufficient.
+LengthOf must further state whether the length includes itself, the IEI, only the value, or another region; whether its unit is octets or bits; and whether a fixed bias applies. A vague `length_field` reference is insufficient. Conversion between bit lengths and octet lengths must explicitly define alignment and remainder handling; it must not silently round up.
 
 CountOf answers only “how many”. It does not answer “how long is each element”. If Element(layout) is variable length, each element needs its own length, fixed layout, provable termination rule, or an explicit parent segmentation rule. Without one, the layout is incomplete.
 
@@ -123,16 +125,18 @@ Static validation must reject a layout with a parseable sibling after ConsumeRes
 
 The Runtime should distinguish two consumption modes:
 
-- `decode_prefix(input, context) -> (value, consumed)`: parse a prefix and return the actual consumed length. Use only where the parent layout defines what follows.
-- `decode_exact(input, context) -> value`: require the child to consume the entire granted slice. Trailing bytes produce an explicit error.
+- `decode_prefix(input, start_bit, context) -> (value, consumed_bits)`: parse a prefix and return the actual consumption position. Use only where the parent layout defines what follows.
+- `decode_exact(input, start_bit, bit_length, context) -> value`: require the child to consume the entire granted bit slice. Trailing bits produce an explicit error.
+
+Octet-aligned parsing may expose a convenience `consumed_octets` interface, but it cannot replace the underlying bit cursor.
 
 Both may share an internal parser, but callers must not depend on implicit “consume the rest” behavior.
 
 ### 4.2 Success invariants
 
-For an input slice of N bytes, a successful result must satisfy:
+For an input slice of N bits, a successful result must satisfy:
 
-`0 <= consumed <= N`
+`0 <= consumed_bits <= N`
 
 Additionally:
 
@@ -141,8 +145,10 @@ Additionally:
 - An incomplete length field fails.
 - A declared length beyond the parent remainder fails.
 - An excessive count fails before allocation or iteration.
-- Reported consumed length equals the actual cursor delta.
-- Exact mode requires consumed = N.
+- Reported consumed_bits equals the actual bit-cursor delta.
+- Exact mode requires consumed_bits = N.
+- Framing that requires octet alignment checks that the bit offset is zero.
+- Half-octet fields correctly handle the shared octet's high/low nibble and the protocol-defined bit order.
 
 ### 4.3 The only legitimate source of prefix consumption
 
@@ -199,7 +205,9 @@ Protobuf carries message structure and option metadata. Runtime maps Protobuf va
 
 | NAS source contract | Generic model | Protobuf / NAS metadata responsibility |
 |---|---|---|
-| Type 3 TV fixed value | Fixed(1) + NAS TV framing | IEI/format and fixed value width |
+| Type 1 TV | FixedBits(4) + packed NAS TV framing | Half-octet IEI and half-octet value bit offset/order |
+| Type 3 TV fixed value | NAS TV framing + Fixed(n octets) | Full-octet IEI and following fixed-width value |
+| Type 4 TV | NAS TV framing + Fixed(n octets) | Full-octet IEI and following fixed-width value |
 | Type 4 TLV | LengthOf(IE length) | IEI, length indicator, value bounds |
 | Type 6 TLV-E | LengthOf(16-bit IE length) | Two-octet length and inclusion rule |
 | Mandatory LV | LengthOf(prefix) | Value length and range constraints |
@@ -224,9 +232,17 @@ NAS is the current priority. Future PER or other wire encodings should add their
 
 LV framing reads a one-octet length L and establishes a value slice of length L. The value parser sees only that slice. Decode checks the minimum/maximum and parent remaining length. This is not ParentEnd.
 
-### 7.2 TV
+### 7.2 TV: Type 1 and Type 3 must be distinguished
 
-TV has no separate length field. If the IE value is fixed at one octet, framing is IEI + Fixed(1). The parser must not treat the rest of the message as the value.
+TV has no separate length field, but the on-wire layouts differ by IE category.
+
+#### 7.2.1 Type 1 TV (half octet)
+
+A Type 1 TV IEI occupies one half octet, and its value occupies the other half of the same octet. They share one octet. Schema must declare the IEI nibble position, value nibble position, and bit order. Runtime must use a bit cursor; it must not model this as “one full IEI octet followed by one value octet”. The audit contains this layout for IMEISV Request, Non-3GPP NW Provided Policies, and Release Assistance Indication.
+
+#### 7.2.2 Type 3 TV (full-octet IEI)
+
+A Type 3 TV IEI occupies one full octet, followed by a value of at least one octet. The exact width comes from the IE type contract. If the value is fixed at one octet, framing is a full-octet IEI plus Fixed(1). The parser must not treat the rest of the message as the value. Type 3 TV and Type 1 TV cannot share an undifferentiated “TV = IEI + value” layout.
 
 ### 7.3 TLV and TLV-E
 
@@ -234,7 +250,7 @@ TLV and TLV-E each read their own NAS framing length and establish a bounded val
 
 ### 7.4 Fixed-width timer
 
-GPRS Timer / Timer 2 / Timer 3 values are exactly one octet. A Type 3 TV occurrence has no value-length field; a Type 4 TLV occurrence has an IE length, but the value must still be exactly one octet. Outer length framing does not turn a fixed-width value into a variable-length value.
+The current NAS Schema source audit declares the value metadata for GPRS Timer / Timer 2 / Timer 3 as exactly one octet, and the corresponding occurrences agree with that boundary: Type 3 TV has no value-length field; Type 4 TLV has an outer IE length, but the value is still required to be exactly one octet. The audit also found that the field notes in the three common structures incorrectly say “variable-length octet string”. This text conflict is recorded as a Schema documentation defect and remains pending a Schema revision. Timer bit-field and time-unit semantics still require separate verification against the pinned TS 24.008 edition.
 
 ### 7.5 Count + Element Layout
 
@@ -261,6 +277,28 @@ An unknown IE value fully bounded by a TLV length may be preserved as opaque byt
 
 Keep these as explicit NOT ESTABLISHED / BLOCKED items. Do not make the inventory green by defaulting them to ParentEnd.
 
+### 7.10 Coverage cross-check against the 78 audited entries
+
+The following are not 78 new Runtime special cases. They map observed structures from the audit to the same composable model contracts. Each occurrence must still retain its own IEI, length/count source, and parent range.
+
+| Audited structure | Representative entries | Model coverage |
+|---|---|---|
+| Type 1 TV half-octet | IMEISV Request, Non-3GPP NW Provided Policies, Release Assistance Indication | FixedBits + PackedFields; shared octet |
+| Type 3 TV full-octet IEI | EPS NAS Security Algorithms, Time Zone, Time Zone and Time, GPRS Timer occurrences | NAS TV framing + FixedWidth |
+| Type 4 TLV / Type 6 TLV-E | ABBA, AUTN, NAS Message Container, SOR Secured Packet, ATSSS Container | LengthOf + bounded child slice |
+| Fixed field positioned by parent layout | Ciphering Data Set Validity Start Time | ParentLayoutPosition + FixedWidth; not ParentEnd |
+| Nested local lengths | PCO, ePCO, AUN3 key content, Non-3GPP Device Identifier, ECS FQDN | Nested LengthOf; each layer narrows its slice |
+| Count + fixed element | URSP Connection Capability Identifier | CountOf + Fixed(1) element |
+| Count + variable element | Non-3GPP Delay Budget | CountOf is insufficient; missing per-entry boundary remains NOT ESTABLISHED |
+| Parent-local remainder | Payload Container Entry Contents, CP-PRUK ID, IPHC trailing container, ECS Unspecified Address Information | ParentEnd; consumes only the already bounded local parent slice |
+| Discriminator-selected | N3IWF Identifier, Service-level-AA Server Address, SOR shape | Choice + independent boundary contract per branch |
+| Unknown but bounded | Unknown Type 6 IE, Unknown QoS Flow Parameter, Unknown ePCO Additional Parameter | OpaqueWithin; preserve bytes bounded by outer length |
+| Unknown inner boundary | Unknown Packet Filter Component | UnknownBoundary; stop parsing the current child structure |
+| Dual lengths | EAP Message, DNN/APN labels | Outer NAS LengthOf + inner protocol length parser; neither substitutes for the other |
+| Conditional presence + fixed width | MBS Start Time, MBS Back-off Timer, Slice Deregistration Inactivity Timer | Conditional + FixedWidth; message/entry condition controls presence |
+
+The cross-check confirms that the model needs bit-level packing, octet framing, nested lengths, count/layout, choice, conditional presence, parent-local termination, opaque bounded values, and unresolved boundaries. Adding bit-level packing is necessary to cover the Type 1 TV and 4-bit value layouts found in the audit. This table is a design coverage map, not evidence that these occurrences have passed Runtime tests.
+
 ## 8. Static Schema / Descriptor validation
 
 Before any Runtime execution, static validation should reject at least:
@@ -277,6 +315,9 @@ Before any Runtime execution, static validation should reject at least:
 10. An unknown boundary is declared as an executable delegated decoder.
 11. Encode and Decode derive length from inconsistent sources.
 12. A fixed width conflicts with value min/max bounds.
+13. A half-octet IE omits the bit positions or bit order of its IEI/value.
+14. Bit-to-octet conversion omits alignment rules or silently drops/pads a remainder.
+15. An octet-aligned child structure is invoked at a non-zero bit offset.
 
 Static validation should report rule ID, message/field path, failed contract, and source specification reference. A generic “unsupported” result is insufficient.
 
@@ -306,7 +347,8 @@ Boundary behavior requires separate Decode, Encode, and static-validation eviden
 
 | Capability | Decode positive | Decode negative | Encode check | Static validation |
 |---|---|---|---|---|
-| FixedWidth | Exactly N bytes | Fewer than N | Output exactly N | Width/bounds consistent |
+| FixedWidth | Exactly N octets | Fewer than N | Output exactly N octets | Width/bounds consistent |
+| FixedBits / PackedFields | Correct nibble/bit offset | Truncation, misalignment, invalid spare bits | Preserve bit layout and shared octet | Bit positions/order/alignment explicit |
 | LengthDelimited | Valid length slice | Truncation, overrun, overflow | Recompute length and enforce max | Valid length source |
 | Count + Layout | N valid elements | Excessive count, truncated element | Count equals element count | Every element boundary closes |
 | Conditional | True/false paths | Missing field/conflicting presence | Presence matches condition | Dependencies/order valid |
@@ -318,7 +360,8 @@ Boundary behavior requires separate Decode, Encode, and static-validation eviden
 Cross-layer properties include:
 
 - A child parser never consumes beyond its input slice.
-- No nested layer consumes beyond its parent's authorized range.
+- No nested layer consumes beyond its parent's authorized bit range.
+- A half-octet IEI/value has no bit overlap or incorrect octet alignment.
 - Length arithmetic cannot wrap at integer boundaries.
 - Invalid input cannot cause panic, out-of-bounds access, or unbounded allocation.
 - Derived Encode length equals the actual emitted byte count.
@@ -355,6 +398,7 @@ Each gate should have its own Issue, acceptance criteria, and evidence. Passing 
 - NAS delegated parent-boundary audit: PR #22 (Chinese and English reports)
 - NAS generic mapping / incomplete-rule audit: Issue #20
 - 3GPP TS 24.501: NAS message and IE framing / semantics
+- 3GPP TS 24.007 §11.2.1: Type 1 / 3 / 4 / 6 IE categories and V/TV/LV/TLV/LV-E/TLV-E framing
 - RFC 3748 §4: EAP packet format and packet length
 - 3GPP TS 23.003 §9.1: APN / DNN label structure
 - 3GPP TS 24.008: GPRS Timer encodings
