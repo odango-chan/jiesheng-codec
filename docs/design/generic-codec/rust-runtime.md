@@ -7,7 +7,7 @@
 
 ## 1. Role and lifecycle
 
-Rust is the target implementation language. Go is a reference baseline, not a blueprint. The runtime derives from the normalized Schema contract and formal model.
+Rust is the target implementation language. Go is a reference baseline, not a blueprint. The runtime derives from the Schema source contract and the normative generic semantic contracts.
 
 Semantic lifecycle:
 - load(DescriptorSet, contract metadata, profile, limits) -> immutable ProfilePlan or LoadError;
