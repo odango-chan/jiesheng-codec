@@ -23,7 +23,7 @@ The pinned baseline is:
 - 669 message-content rows and 427 IE occurrences;
 - DescriptorSet SHA-256 858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca.
 
-The package reports structural verification PASS=10017, FAIL=0, SKIP=73, PARTIAL=0. This is Schema evidence only. The package also records three INCOMPLETE rules, 258 external-context conditions as SEMANTIC_ONLY, no full NAS binary Decode/Encode runtime, and rights_status=review-required.
+The package reports structural verification PASS=10017, FAIL=0, SKIP=73, PARTIAL=0. This is Schema evidence only. The package also records three INCOMPLETE rules and 258 SEMANTIC_ONLY conditions. The latter are higher-level protocol-applicability metadata, not caller inputs or wire-layout prerequisites of the base structural Codec; see [the Registry v8 audit](semantic-only-condition-audit.md). No full NAS binary Decode/Encode runtime exists, and rights_status=review-required.
 
 ## 2. Mapping objective
 
@@ -141,7 +141,7 @@ The Registry v8 embedded in `examples/NAS/schema/nas_rules.proto` contains 833 r
 
 | Rule kind | Count | Generic semantic candidate | First-pass disposition |
 |---|---:|---|---|
-| CONDITIONAL | 380 | Presence + Condition + typed fact/dependency lookup | Normalize candidate; 258 rules are SEMANTIC_ONLY and must remain outside base structural execution |
+| CONDITIONAL | 380 | Presence + Condition + typed fact/dependency lookup | 122 are wire-executable; 258 are SEMANTIC_ONLY metadata retained but not evaluated by the base structural Codec |
 | ELEMENT_LAYOUT | 205 | Sequence + bounded regions + Choice + Repeat + Delegate | Normalize candidate; each step sequence and termination mode needs an explicit plan contract |
 | DELEGATED_STRUCTURE | 115 | Bounded Delegate / OpaqueBytes | 114 are marked DELEGATED; one is INCOMPLETE. Do not equate a known boundary with validated inner contents |
 | LENGTH_DERIVATION | 82 | Length + measured region + origin/inclusion policy | Normalize candidate; length origin, included bytes, units, width and parent bound must be explicit |
@@ -157,7 +157,7 @@ The counts above are source-registry counts, not unique generic constructors and
 - `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT`
 - `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION`
 
-The pinned registry contains 258 SEMANTIC_ONLY condition rules. These describe external procedure/context applicability and must not be evaluated as if they were purely structural field-presence rules by the base Codec.
+The pinned registry contains 258 SEMANTIC_ONLY condition rules. Each has one binding and at least one external context flag. They describe higher-level protocol applicability, not wire framing. The base structural Codec preserves their typed metadata and does not evaluate them. The exact counts, scope/relation distribution, context-key inventory and wire-layout cross-check are recorded in [semantic-only-condition-audit.md](semantic-only-condition-audit.md) and its CSV extract.
 
 ### 4.1.2 Wire framing is already richer than BER TLV
 
@@ -187,7 +187,7 @@ This inventory demonstrates why “ASN.1-inspired” must describe the abstract 
 | Message and IE value structures | Sequence-like ordered record | Preserve declaration/order metadata and exact parent region | Candidate mapping; verify each concrete structure |
 | Protobuf oneof with discriminator metadata | Choice-like selected alternative | Read selector from wire, sibling, ancestor or embedded IEI; enforce branch boundary | Candidate mapping; selector source is typed in NAS options |
 | Optional IE | Optional field | Absence consumes zero bytes; presence is decided by IE dispatch, not by guessing from remaining bytes | Existing framing contract; full generic composition review pending |
-| Conditional IE | Optional + PresenceCondition | Evaluate only when all declared facts are available; preserve SEMANTIC_ONLY as higher-layer metadata | Partial; external-context rules not base Codec execution |
+| Conditional IE | Optional + PresenceCondition | Dispatch/parse actual wire presence; execute only wire-executable conditions; preserve SEMANTIC_ONLY metadata without evaluating it | Structural mapping candidate; protocol-applicability validation remains a separate layer |
 | Repeated IE/list | SequenceOf-like repetition, not necessarily ASN.1 SEQUENCE OF semantics | Count-, marker-, or parent-end termination; enforce progress and preserve order | Candidate mapping; each termination mode requires separate contract |
 | V / TV / shared half-octet | BitString / fixed-width scalar | Absolute bit coordinates, MSB convention, shared-octet ownership | Framing examples exist; full Placement composition review pending |
 | TLV / TLV-E / LV / LV-E | Length-delimited field | Prefix width, big-endian interpretation, measured contents, parent containment | Framing examples exist; generic Length/BoundedRegion contract remains proposed |
@@ -221,7 +221,7 @@ The first pass identifies the following design questions. They are not automatic
 |---|---|---|
 | NAS-GAP-01 | Shared octet and half-octet fields | Define bit ownership, shared cursor consumption, read-modify-write and overlap rules independently of byte-level Sequence |
 | NAS-GAP-02 | Selector source diversity | Define one generic Choice/Dispatch contract parameterized by selector source and scope, or justify separate plan nodes; no NAS-specific runtime branch |
-| NAS-GAP-03 | Conditions with unavailable/external facts | Separate structural presence from procedure applicability; specify KnownAbsent, NotYetAvailable and ExternalInputMissing behavior |
+| NAS-GAP-03 | Wire-executable conditions vs SEMANTIC_ONLY applicability metadata | Define Load validation and lossless retention; never require caller Context for the base Codec; keep higher-level procedure validation separate |
 | NAS-GAP-04 | Multiple length forms and origins | Define measured region, prefix inclusion, origin, unit, width selection, checked arithmetic and parent containment |
 | NAS-GAP-05 | Repetition with count/marker/end | Define termination mode, progress, empty-element policy, count agreement and tail handling |
 | NAS-GAP-06 | Placement and trailers | Define coordinate frames, anchors, segment ownership, holes, mutually exclusive overlap and exact parent consumption |
@@ -235,7 +235,7 @@ The first pass identifies the following design questions. They are not automatic
 This pass is a source-inventory and semantic-family audit. It does **not** yet enumerate every one of the 833 rules against its concrete message/field path, nor every one of the 669 rows against an independently re-derived normative clause. The following remain open:
 
 1. Resolve the three INCOMPLETE rules to exact affected message/field paths and their blocking scope.
-2. Enumerate all 258 SEMANTIC_ONLY condition rules and group them by external fact namespace and protocol procedure.
+2. The 258 SEMANTIC_ONLY rules have now been enumerated and their base-Codec boundary audited. Their protocol-procedure semantics may be analyzed by a future higher-level conformance project; this is not a blocker for stateless wire Decode/Encode.
 3. Reconcile all 114 DELEGATED rules with their exact byte boundary and delegate owner.
 4. Map all 205 ELEMENT_LAYOUT rules to the nine declared step kinds and classify termination modes.
 5. Audit all 10 PLACEMENT rules for anchors, segments, shared-octet ownership, holes and overlap.
