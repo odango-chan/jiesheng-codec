@@ -120,7 +120,7 @@
 
 ### 3.5 原 references 目录迁移记录
 
-**状态：2026-12-28 已在 Issue #19 / PR #TBD 完成。** 原来位于 `references/formal-verification/` 下的 69 个项目自产 Markdown 文件已迁移到各自规范的 `docs/` 归属目录。迁移通过一个 Git Tree Commit 复用原始 Blob 对象。链接修复和归属索引在同一 PR 中更新。没有删除或重写证据。下表记录本次迁移使用的源路径和目标路径。
+**状态：2026-12-28 已在 Issue #19 / PR #21 完成。** 原来位于 `references/formal-verification/` 下的 69 个项目自产 Markdown 文件已迁移到各自规范的 `docs/` 归属目录。迁移通过一个 Git Tree Commit 复用原始 Blob 对象。链接修复和归属索引在同一 PR 中更新。没有删除或重写证据。下表记录本次迁移使用的源路径和目标路径。
 
 | 迁移前源路径 | 规范目标路径 | 原因 / 处理方式 |
 |---|---|---|
