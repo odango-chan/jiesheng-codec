@@ -53,7 +53,7 @@ pub fn run_bit_workload(iterations: u64) -> Result<u64, &'static str> {
                 .wrapping_mul(0x9E37_79B9_7F4A_7C15)
                 .rotate_left((index as u32 * 7) % 64)
                 ^ (index as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93);
-            let mask = if *width == 64 { u64::MAX } else { (1u64 << width) - 1 };
+            let mask = if *width == 64 { u64::MAX } else { (1u64 << *width) - 1 };
             write_bits(&mut frame, *start, *width, raw & mask)?;
         }
         for (index, (start, width)) in BIT_FIELDS.iter().enumerate() {
