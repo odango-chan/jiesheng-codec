@@ -135,3 +135,10 @@ The required PR checklist, authority order, compatibility rules, and artifact ow
 
 
 The initial cross-artifact ledger is maintained in [formal-verification/TRACEABILITY.md](../formal-verification/TRACEABILITY.md). It records the T0–T8 baseline, provisional F01–F08 crosswalk, existing abstract proof evidence, explicit NOT_IMPLEMENTED Rust mappings, and audit-finding closure conditions. The F-unit mapping is provisional and must not be presented as proof completion.
+
+
+## 13. Core model design proposal
+
+The typed-domain and independent-semantics design is specified in [formal-verification/CORE-MODEL-DESIGN.md](../formal-verification/CORE-MODEL-DESIGN.md). It defines the proposed source/plan/model dependency chain, typed wire/value/presence domains, Load preservation, independent Encode/Decode relations, rejection, resource and termination semantics, and the Rust refinement boundary.
+
+This is a review proposal, not frozen Lean semantics. The reconciled legacy proof crosswalk is maintained in [formal-verification/TRACEABILITY.md](../formal-verification/TRACEABILITY.md); the F01–F08 assets are reusable only within their explicitly proved abstract domains.
