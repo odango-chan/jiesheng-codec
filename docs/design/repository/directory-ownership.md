@@ -146,7 +146,8 @@ A generated-artifact exception requires: a concrete consumer and reason regenera
 ## 5. Dependency boundary
 
 Allowed data/build flow (not a source-code import relationship):
-- Pinned .proto Schema sources → pinned Descriptor-generation toolchain → DescriptorSet input → Load/Descriptor processing → ProfilePlan/Production Codec.
+- Pinned .proto Schema sources → separately pinned external Descriptor-generation toolchain → serialized DescriptorSet bytes supplied by the caller → Python Load facade → in-memory Rust Core Load/Descriptor processing → ProfilePlan/Production Codec.
+- Local/CI generation output is transient under ignored `target/schema/<snapshot-id>/`; it is not a production source dependency or a checked-in runtime asset by default.
 
 Allowed source-code dependency direction:
 - Python public package → Private binding → Rust Core.
