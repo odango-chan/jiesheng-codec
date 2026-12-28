@@ -27,7 +27,7 @@ For each selected message:
 5. Assert expected wire bytes or documented canonical equivalence.
 6. Measure Decode and Encode independently.
 
-The current AuthenticationReject vector is a complete plain NAS message with no mandatory payload and an absent optional EAP IE. It exercises full dispatch plus header Encode/Decode, but not mandatory value parsing or optional IE payload parsing. It is the first end-to-end smoke workload, not representative of all NAS traffic.
+The current Rust POC compiles a selected-message registry from NAS message metadata and dispatches by EPD/message type. AuthenticationReject (`7e 00 58`) is the no-payload control; AuthenticationFailure (`7e 00 59 14`) exercises one nested scalar mandatory V value. The POC verifies both dispatches and byte-exact Encode/Decode for the payload-bearing vector. It supports only the explicitly selected messages and flat scalar nested V layouts; optional IE payloads, LV/LV-E, conditions, Placement and security envelopes remain out of scope.
 
 ## Metrics
 
@@ -43,8 +43,8 @@ Run both implementations sequentially on the same GitHub Actions runner. Use rep
 
 - P0: establish reproducible CI and the same DescriptorSet input.
 - P1: verify schema load and metadata access in both languages.
-- P2: complete one small, identical NAS wire workload and compare Go/Rust.
-- P3: add only a few representative vectors that increase workload coverage without changing architecture.
+- P2: selected-message metadata dispatch plus one fixed-width mandatory V value; Go production baseline and Rust subset benchmark now run on the same vector.
+- P3: add one LV workload (preferably AuthenticationRequest), including the NG-KSI fixed-bit value layout and ABBA length/value handling. Add no other runtime features unless that exact vector requires them.
 - P4: review measured performance and implementation cost; decide whether a broader Rust port is justified.
 
 Formal verification and a complete generic Runtime are separate follow-up work. They are not prerequisites for this performance comparison.
