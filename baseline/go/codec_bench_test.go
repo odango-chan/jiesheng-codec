@@ -21,7 +21,10 @@ var sampleWire = []byte{0x08, 0x96, 0x01, 0x12, 0x04, 0x01, 0x02, 0x03, 0x04, 0x
 var bitSink uint64
 var bytesSink []byte
 
-func writeBits(data []byte, start, width int, value uint64) {
+func writeBits(data []byte, start, width int, value uint64) bool {
+	if start < 0 || width < 0 || width > 64 || start > len(data)*8-width {
+		return false
+	}
 	for bit := 0; bit < width; bit++ {
 		absolute := start + bit
 		mask := byte(1 << uint(7-(absolute%8)))
@@ -32,9 +35,13 @@ func writeBits(data []byte, start, width int, value uint64) {
 			data[absolute/8] &^= mask
 		}
 	}
+	return true
 }
 
-func readBits(data []byte, start, width int) uint64 {
+func readBits(data []byte, start, width int) (uint64, bool) {
+	if start < 0 || width < 0 || width > 64 || start > len(data)*8-width {
+		return 0, false
+	}
 	var value uint64
 	for bit := 0; bit < width; bit++ {
 		absolute := start + bit
@@ -42,7 +49,7 @@ func readBits(data []byte, start, width int) uint64 {
 			value |= 1 << uint(width-1-bit)
 		}
 	}
-	return value
+	return value, true
 }
 
 func runBitWorkload(iterations uint64) uint64 {
@@ -54,10 +61,15 @@ func runBitWorkload(iterations uint64) uint64 {
 				uint64(index)*0xD6E8FEB86659FD93
 			mask := uint64(1<<uint(field.width)) - 1
 			value := raw & mask
-			writeBits(frame[:], field.start, field.width, value)
+			if !writeBits(frame[:], field.start, field.width, value) {
+				panic("bit write out of bounds")
+			}
 		}
 		for index, field := range bitFields {
-			value := readBits(frame[:], field.start, field.width)
+			value, ok := readBits(frame[:], field.start, field.width)
+			if !ok {
+				panic("bit read out of bounds")
+			}
 			checksum = rotateLeft(checksum, 5) ^ value ^ uint64(index)
 		}
 	}
