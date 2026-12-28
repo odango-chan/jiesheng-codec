@@ -108,3 +108,16 @@ Useful local Lean proofs exist, but the generic top-level model, complete constr
 Next review: complete typed CoreSyntax; independent EncSpec/DecSpec; WF and Supported domains; result/error/resource contracts; constructor dependency graph; trusted computing boundary; first Rust refinement slice.
 
 No Rust implementation is formally verified until T8 is discharged for the declared supported scope.
+
+## 11. Dedicated audit and working instructions
+
+The project-local formal-verification workspace is maintained under `formal-verification/`:
+
+- [AGENT.md](../formal-verification/AGENT.md) defines the source-of-truth order, permission boundaries, proof/evidence classifications, theorem-ledger contract, and audit gates.
+- [AUDIT-2026-12-28.md](../formal-verification/AUDIT-2026-12-28.md) records the dedicated review of the current design and NAS proof baseline.
+
+The 2026-12-28 audit decision is **NOT READY FOR FORMAL-DESIGN FREEZE — MAJOR CHANGES REQUIRED**. The key blocker is that the consolidated `CodecModel.lean` remains a type/contract skeleton: important semantics, support predicates, costs, and Rust refinement relations are placeholders. Existing kernel-checked Lean theorems remain valid evidence for their stated abstract models, but they do not close the whole Codec proof.
+
+The audit also identifies the missing source DescriptorSet → normalized-plan preservation proof, insufficient value-domain typing, missing rejection/resource contracts, incomplete constructor semantics, and the missing T0–T8 ↔ F01–F08 crosswalk. These are design/proof gaps, not failures of the existing Lean CI.
+
+No proof source or runtime implementation is changed by this audit.
