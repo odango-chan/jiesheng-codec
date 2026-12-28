@@ -26,6 +26,7 @@ This directory owns the protocol-neutral engineering design of the generic Codec
 | Versioned Schema Language, Descriptor, Options, Registry, provenance | [schema-contract.md](schema-contract.md) | PROPOSED / reconcile with local examples |
 | CoreSyntax Grammar/IR, source lowering, grammar coverage | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / gaps open |
 | Typed domains, constructors, composition, rejection, resources, EncSpec/DecSpec | [semantic-contracts.md](semantic-contracts.md) | PROPOSED / review required |
+| ASN.1-aligned Core Vocabulary and TypeExpr/Component/Constraint/Presence/WirePlan separation | [semantic-contracts.md](semantic-contracts.md) §2.7 | PROPOSED / not frozen |
 | Rust API, ownership, errors, resources, refinement mapping | [rust-runtime.md](rust-runtime.md) | PROPOSED / no implementation authorization |
 | Wire/Primitive/Sequence worked design | [wire-primitives-design.md](wire-primitives-design.md) | WORKED DESIGN / subordinate to semantic contracts |
 | Overall design review | [reviews/generic-design-review-2026-12-28.md](reviews/generic-design-review-2026-12-28.md) | REVIEWED / CHANGES REQUIRED |
