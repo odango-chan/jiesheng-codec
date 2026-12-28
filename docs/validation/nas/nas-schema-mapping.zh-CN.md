@@ -304,6 +304,87 @@ NAS Layout 语言目前定义了以下步骤：
 下一轮详细审计应逐条为 205 条 Layout Rule 分类：根 Element Message、有序嵌套 Step 树、引用的 Condition/Count/Length/Delegation 规则、Selector 来源、终止模式、精确父边界，以及独立的 Encode/Decode 行为。以上聚合计数只能用于导航，不能代替逐条映射。
 
 
+### 4.1.9 ElementLayout 递归清单与引用闭包
+
+本轮统计了完整递归树，而不只是最外层 Step。205 条规则共包含 **905 个 Step 出现项**。最大嵌套深度为两层。82 个嵌套 Step 全部位于 CONDITIONAL_BLOCK 内。
+
+| Step 类型 | 总数 | 外层 | 块内嵌套 | 通用 Lowering 候选 |
+|---|---:|---:|---:|---|
+| FIELD | 447 | 378 | 69 | Primitive、Nested 或字段绑定的有界值；必须先检查字段元数据 |
+| REPEATED_ELEMENT | 80 | 74 | 6 | Repeat + 元素子计划；按 Count、Container End 或 Marker 终止 |
+| END | 205 | 205 | 0 | 对已经确定的元素边界执行结束断言 |
+| LENGTH_FIELD | 79 | 74 | 5 | Length Primitive + BoundedRegion；Derivation 和 Width 是独立输入 |
+| ONE_OF_VARIANT | 29 | 27 | 2 | 通过 Protobuf oneof 和 NAS Discriminator 元数据选择 Choice 分支 |
+| CONDITIONAL_BLOCK | 64 | 64 | 0 | Presence 包裹有序子 Sequence |
+| DISCRIMINATOR_OCTET | 1 | 1 | 0 | 在声明的线上位置读写 Choice Selector |
+| FIXED_OCTETS | 0 | 0 | 0 | 已声明，但 Registry v8 的 ElementLayout Step 未使用 |
+| DELEGATED_PAYLOAD | 0 | 0 | 0 | 已声明，但当前通过字段/规则元数据表达委托边界 |
+
+82 个嵌套 Step 包含 69 个 FIELD、6 个 REPEATED_ELEMENT、5 个 LENGTH_FIELD 和 2 个 ONE_OF_VARIANT。它们不是第三种独立语法，而是 Conditional Block 内部的子操作。因此，不能把 CONDITIONAL_BLOCK 仅仅 Lowering 成一个布尔 Guard。它必须表示为 Presence(condition, Sequence(children))，并保留子 Sequence 的 Cursor 和 Region 合同。
+
+#### Layout 图与源引用
+
+| 检查项 | 结果 |
+|---|---:|
+| 唯一 ElementLayout 规则 | 205 |
+| 唯一 `element_message` | 205 |
+| 七个 NAS 消息/IE 源文件中的直接引用 | 245 次 / 191 条唯一规则 |
+| Registry 内部的嵌套 `element_layout_rule_id` 引用 | 145 次 / 105 条唯一规则 |
+| 直接引用和嵌套引用合并覆盖 | 205 / 205 |
+| 仅由父 Layout 引用的规则 | 14 |
+| 直接由消息/字段引用、但不作为嵌套子项的规则 | 100 |
+| 没有引用入口的 Layout 规则 | 0 |
+| 无法解析的嵌套 Layout 引用 | 0 |
+| ElementLayout 引用图中的循环 | 0 |
+
+14 条仅被父 Layout 引用的规则是合法的子布局，不能误判为孤立定义。100 条仅被直接引用的规则是入口布局，没有被其他 ElementLayout 作为子项引用。其余 91 条同时承担两种角色。全部 205 条都有可追踪的入口或父级引用。
+
+这证明当前本地 Registry 的引用关系已经闭合，但不能证明规范正确性，也不能证明 Runtime 已支持。
+
+### 4.1.10 具体 Lowering 合同与两个尚未解决的源合同问题
+
+Step 统计暴露出若干通用 Lowering 必须保留的组合语义。
+
+1. **FIELD 不等于 Primitive。** 447 个 FIELD 中，48 个带有 `element_layout_rule_id`，24 个带有 `length_from_field`。Lowering 必须检查字段值类型、嵌套布局、长度来源和 Region。把所有 FIELD 统一转换为 Primitive，会丢失嵌套封装和兄弟字段派生长度。
+
+2. **Repeat 的源结构完整。** 80 个 REPEATED_ELEMENT 全部有元素布局引用和明确终止方式。26 个 ELEMENT_COUNT 全部带有 Count Rule 引用。其余 53 个使用 CONTAINER_END。唯一的 NEXT_MARKER 位于 `R-EPCO-CONTAINER-LAYOUT`，使用两个 Octet 的 Marker，并声明八个 Marker 值。该 Marker 不由当前重复列表消费。Load 必须解析 Marker 集合，并证明重复子项具有正向进度和明确边界。
+
+3. **Conditional Layout Block 的结构条件可执行。** 64 个 CONDITIONAL_BLOCK 全部具有 Condition Rule 引用，且全部解析到 EXECUTABLE 规则。没有一个引用 SEMANTIC_ONLY。这与 Registry 中 258 条 SEMANTIC_ONLY 字段适用性条件不同。基础结构 Codec 不能因此扩大到执行外部过程状态条件。
+
+4. **Choice 选择信息分散在源元数据中。** 29 个 ONE_OF_VARIANT Step 指定被选中的 oneof 字段。分支的 Discriminator Value、Kind 和 Source 位于 oneof 成员的字段元数据中。两个 Step 设置了 `shares_discriminator_octet`。Lowering 必须关联 oneof 声明、分支元数据和 Selector 来源；Step 本身不是完整的 Choice 规格。
+
+5. **Length Width 不总是 Step 自身的属性。** 79 个 LENGTH_FIELD 全部引用 Length Derivation Rule。其中 53 个还显式声明 Step Width（38 个单 Octet，15 个双 Octet）。其余 26 个从 Length 字段元数据和/或关联的 LENGTH_WIDTH Rule 获取宽度：24 个具有字段 `bit_width` 声明，另有两个使用 Discriminator/Direction 决定宽度。这种分布本身不是缺陷，但 Lowering 必须明确这些来源的优先级。
+
+#### 尚未解决的宽度优先级：AdditionalParameter.length
+
+本地源定义存在一个具体的未决声明：
+
+- Layout：`R-EPCO-ADDITIONAL-PARAMETER-LAYOUT`
+- 字段：`AdditionalParameter.length`
+- 字段元数据：`bit_width: 8` 和 `length_width_rule_id: R-EPCO-CONTAINER-LENGTH-WIDTH`
+- Width Rule：根据 `container_identifier` 和消息方向选择一个或两个 Octet；MS-to-network 方向下，0041H、0051H、0056H 选择两个 Octet。
+
+Options 合同将 `bit_width` 定义为字段的线上宽度，同时单独说明引用的 Length Width Rule 控制该字段。但合同没有明确规定这两个声明之间的优先级。Layout Step 本身也没有提供宽度。因此，在源合同明确以下哪种解释之前，必须保持 **UNRESOLVED**：Width Rule 覆盖字段 `bit_width`、字段 `bit_width` 本身有误，或两个字段具有不同的预期含义。不能静默选择 8 位，也不能静默覆盖它。
+
+#### 必须验证的动态宽度组合：ServiceLevelAaParameter.length
+
+`R-SERVICE-LEVEL-AA-PARAMETER-LAYOUT` 是另一个具体组合案例。嵌入式 Parameter Type 决定 Length Width 为 NONE、一个 Octet 或两个 Octet。对于类型 0AH，不存在 Length 字段，选中的 Value 与 Parameter Type Octet 共享；其他列出的类型携带一个或两个 Octet 的 Length。源定义将 oneof Value 标记为 `shares_discriminator_octet: true`。
+
+通用 Plan 必须将其表达为一个由 Selector 决定的组合，不能无条件写入或读取 Length Prefix。NONE 分支还必须保持共享 Octet 的精确位所有权和 Cursor 消费语义。
+
+#### END 不会创建边界
+
+每条 Layout 都有一个 END Step，但 END 不携带宽度或边界来源。源注释说明它标记元素结束。Normalized Plan 应将 END 作为对已由外层消息、Length、Count、定宽字段、Marker 或父 Region 确定的边界执行的终止断言。END 本身不能消费父区域剩余字节，也不能凭空创建元素长度。如果外层源合同无法确定唯一结束位置，Load 必须将受影响的 Plan 作为不完整或有歧义拒绝。
+
+#### 当前判定
+
+- 固定版本源中的 905 个 Step 和全部 205 条 Layout 引用已经实现结构闭包。
+- 大多数 Step 家族在现有 C1–C11 Grammar 中有直接候选，但这不代表所有组合语义已经完整规定。
+- `AdditionalParameter.length` 的宽度优先级，以及 END 到父边界的 Lowering 规则，仍是开放的设计/源合同决策。
+- ServiceLevel AA 的 NONE/单/双 Octet 案例必须作为 Choice、LengthWidth、BoundedRegion 和共享 Octet 所有权的组合见证。
+- 仅凭本轮统计，不授权增加新构造器。先解决源合同和组合规则。
+
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。
