@@ -170,7 +170,7 @@ Rust Protobuf 技术栈仍需决策。例如 `prost` + `prost-reflect`，或其�
 | Protobuf | 固定版本 `protoc` 和生成脚本 | 生成漂移/来源检查 |
 | 统一入口 | `noxfile.py`（通过 Nox 执行） | `nox -s fmt lint test package ci` |
 
-CI 可复现等级和控制措施统一遵循[目录归属与工件治理](directory-ownership.zh-CN.md)第 3.6 节。使用 `noxfile.py` 作为跨平台任务入口，避免要求所有开发平台都安装 GNU Make。使用 `uv.lock` 固定 Python 开发工具环境。不要一次性引入所有检查器；每个工具都必须有明确的失败类型和本地执行命令。
+CI 可复现等级和控制措施统一遵循[目录归属与工件治理](directory-ownership.zh-CN.md)第 3.7 节。使用 `noxfile.py` 作为跨平台任务入口，避免要求所有开发平台都安装 GNU Make。使用 `uv.lock` 固定 Python 开发工具环境。不要一次性引入所有检查器；每个工具都必须有明确的失败类型和本地执行命令。
 
 ## 7. CI 设计
 
@@ -184,7 +184,7 @@ CI 可复现等级和控制措施统一遵循[目录归属与工件治理](direc
 6. **poc.yml**：只运行可行性实验；仅对 `experiments/poc/**` 路径变化触发，也支持手动启动。
 7. **release.yml**：Owner 批准后的 Tag/Release 流程。
 
-当前 POC Workflow 的可复现等级和证据限制统一记录在[目录归属与工件治理](directory-ownership.zh-CN.md)第 3.6 节。本文不提升其证据等级，也不授权修改 POC Workflow。
+当前 POC Workflow 的可复现等级和证据限制统一记录在[目录归属与工件治理](directory-ownership.zh-CN.md)第 3.7 节。本文不提升其证据等级，也不授权修改 POC Workflow。
 
 默认 PR 门禁应运行相关的确定性检查。仅修改文档时不应运行 POC 性能测试。发布前必须完成支持平台上的 Wheel 构建。
 
