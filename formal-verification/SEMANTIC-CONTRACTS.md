@@ -1,0 +1,857 @@
+# Generic Codec Semantic Contracts — Detailed Mathematical Definition
+
+**Status:** detailed design amendment; proposed, not frozen  
+**Date:** 2026-12-28  
+**Scope:** protocol-neutral Codec semantics; NAS first, PFCP second  
+**Depends on:** CORE-MODEL-DESIGN.md, docs/schema-contract.md, docs/formal-verification.md
+
+This document replaces semantic sketches with explicit mathematical domains, judgments, constructor rules, invariants, and theorem obligations suitable for independent mathematical review. It does not claim that the definitions have been implemented or proved in Lean.
+
+## 0. Decision boundary and notation
+
+A profile P is a versioned declaration of the supported constructors, option interpretations, value types, context facts, resource limits, and protocol adapter interfaces. The profile is finite. The generic correctness claim is quantified over every finite source contract and normalized plan satisfying that profile, not over a list of known message names.
+
+Three kinds of statements are distinct:
+1. Definition: fixes the meaning of an object or relation.
+2. Assumption/precondition: restricts a theorem's quantified domain and must be independently justified.
+3. Theorem obligation: a proposition to be proved; writing it here is not evidence that it has been proved.
+
+No semantic definition may be weakened to a trivially true predicate, an empty admissible domain, an all-zero cost, or an operation that always rejects. Every major relation must have a successful witness and a rejected witness.
+
+Let S be a source contract, D a normalized plan, C an invocation context, X a typed value, B a wire value, Q a resource budget, and O an observable outcome.
+
+## 1. Primitive mathematical domains
+
+### 1.1 Bits, octets, and wire values
+
+Define Bit = {0,1}. Define Octet = { n : Nat | n < 256 }, equivalently Fin 256. A wire value is a finite sequence of octets:
+
+    Wire := List Octet
+
+There is no implicit conversion from Nat to Octet. Conversion from an integer succeeds only with a proof that 0 ≤ n < 256. Overflow is an error, never modular truncation unless a specific protocol constructor explicitly defines modular arithmetic.
+
+Define bit length:
+
+    bitLength(B) := 8 * length(B)
+
+The canonical absolute bit coordinate is zero-based and MSB-first. For absolute bit position p:
+
+    octetIndex(p) := p / 8
+    bitIndexMSB(p) := p mod 8
+    bitAt(B,p) := bit (7 - bitIndexMSB(p)) of B[octetIndex(p)]
+
+bitAt is defined only when p < bitLength(B). Bit numbering within an octet is independent of the byte order used to interpret multi-octet scalar values.
+
+For an unsigned big-endian bit field of width w starting at p:
+
+    readBE(B,p,w) := Σ(i=0..w-1) bitAt(B,p+i) * 2^(w-1-i)
+
+Little-endian or protocol-specific scalar interpretation must be a separately named function with its own inverse theorem. It must not be selected by silently changing bitAt.
+
+### 1.2 Coordinate frames
+
+A bare Nat is not a sufficient coordinate type. Define:
+
+    Coord := { frame : FrameId, offset : Nat }
+
+FrameId identifies one of AbsoluteWire, ParentRegion(regionId), Segment(segmentId), Placement(anchorId), or FieldLocal(fieldId).
+
+Each frame has an explicit origin in absolute BitPos. Conversion to absolute position is:
+
+    toAbs(frame, offset) := origin(frame) + offset
+
+It is defined only if the frame is live and the offset is within its declared extent. The inverse conversion is defined only for positions inside that frame.
+
+Required laws:
+- toAbs/fromAbs are inverse on valid frame members;
+- frame containment is preserved;
+- coordinate addition cannot cross a frame boundary without explicit conversion;
+- bit/octet conversion preserves alignment conditions;
+- descriptor offsets declare their frame and unit.
+
+An octet offset is never silently interpreted as a bit offset.
+
+### 1.3 Regions and cursors
+
+A region is a half-open absolute bit interval:
+
+    Region := { id : RegionId, start : BitPos, end : BitPos }
+    RegionWF(R) := R.start ≤ R.end
+
+Containment is R1 ⊆ R2 iff R2.start ≤ R1.start and R1.end ≤ R2.end. Two regions are disjoint iff R1.end ≤ R2.start or R2.end ≤ R1.start.
+
+Empty regions are permitted only for constructors whose semantics explicitly permit zero-width consumption.
+
+A cursor is:
+
+    Cursor := { pos : BitPos, limit : BitPos, region : RegionId }
+
+CursorWF requires pos ≤ limit and that the active region owns [pos,limit). Every successful primitive returns an exact cursor position. Failed operations do not expose an advanced cursor unless the public contract explicitly makes partial consumption observable; default behavior is atomic failure with no committed cursor/output.
+
+### 1.4 Typed identities
+
+Use disjoint identity types, not interchangeable integers:
+- SourceId: descriptor file, descriptor-set digest, schema version;
+- MessageId: fully qualified message identity within SourceId;
+- FieldId: MessageId plus field number/name and source provenance;
+- RuleId: stable custom-option/rule identity;
+- NodeId: normalized plan node identity;
+- RegionId, SegmentId, AnchorId, BranchId, FactId, InterfaceId.
+
+A runtime occurrence identity is separate:
+
+    InstancePath := List (FieldId × Nat)
+
+The Nat in InstancePath is a repeated-item index, not a schema field identity. Field identity and occurrence identity must survive Decode and remain available to field-level assertions.
+
+### 1.5 Typed values and presence
+
+Define a closed value algebra derived from the accepted Protobuf subset:
+
+    Value :=
+      UInt(width, Nat)
+    | SInt(width, Int)
+    | Bool(Bool)
+    | Enum(EnumId, Int)
+    | Bytes(List Octet)
+    | Text(ValidatedText)
+    | Message(MessageId, FieldMap)
+    | Repeated(FieldId, List Value)
+    | OneOf(OneOfId, BranchId, Value)
+
+A FieldMap is a finite map keyed by FieldId; duplicate field keys are impossible by construction. Every value satisfies the field's declared type and range.
+
+Field presence is:
+
+    Presence(A) := Absent | Present(A)
+
+Present(0), Present(false), and Present(empty bytes) are distinct from Absent. Presence is not inferred from a default scalar value.
+
+Condition evaluation uses a separate knowledge domain:
+
+    Knowledge(A) :=
+      Known(A)
+    | KnownAbsent
+    | NotYetAvailable
+    | ExternalInputMissing
+    | Contradictory(reason)
+
+NotYetAvailable is not false. ExternalInputMissing is not a protocol field omission. Contradictory is not unknown. Unsupported and ResourceExhausted are execution outcomes, not field values.
+
+### 1.6 Context and scope
+
+A context is a typed finite map keyed by (namespace, FactId, InstancePath), where namespace is one of StaticLoad, ProtocolMessage, LexicalScope, or CallerInput. The map has unique keys. Lookup returns Knowledge and never silently chooses among duplicates.
+
+Scope resolution follows the declared lexical chain: current instance, nearest parent/ancestor as specified, then explicitly permitted external namespace. Sibling scopes are not visible unless the source contract explicitly declares an export/import relation.
+
+A condition may read only facts in its declared dependency set. Each dependency has a type, namespace, scope rule, direction, and availability point.
+
+## 2. Source contract and Load semantics
+
+### 2.1 SourceContract
+
+A SourceContract is the tuple:
+
+    S = (sourceId, profileVersion, descriptorGraph,
+         typedOptions, registry, clauseMap, unknownOptions)
+
+It contains:
+- exact DescriptorSet identity and digest;
+- message/field/enum types, cardinality, explicit presence, oneof membership;
+- meaningful declaration and wire-layout ordering;
+- every typed custom option and extension that can affect wire meaning;
+- message dispatch and protocol registry metadata;
+- source provenance and applicable normative clause references;
+- unknown options, with explicit classification of whether they can affect wire meaning.
+
+A descriptor field number is not a wire offset or protocol IE identifier unless an explicit reviewed mapping says so.
+
+### 2.2 Independent source meaning
+
+MeaningSource(P,S) is an independently defined interpretation of normative protocol clauses and the reviewed source contract. It denotes:
+- admissible structured values for Encode;
+- permitted wire representations for those values;
+- admissible received wire values;
+- decoded typed values and field/occurrence identities;
+- consumed boundaries and retained/skipped information;
+- mandatory rejection cases and observable error categories;
+- structural/resource limits that belong to the profile contract.
+
+MeaningSource must not call Load, Rust, Go, or test fixtures to decide protocol meaning. Fixtures are witnesses to the independently stated relation.
+
+### 2.3 Source well-formedness and support
+
+Define SourceWF as a conjunction of separately defined static predicates:
+
+    SourceWF(P,S) :=
+      IdentityWF(S)
+      ∧ DescriptorGraphWF(S)
+      ∧ TypedOptionsWF(P,S)
+      ∧ ReferenceWF(S)
+      ∧ ScopeWF(S)
+      ∧ LayoutWF(P,S)
+      ∧ ConditionWF(P,S)
+      ∧ LengthCountWF(P,S)
+      ∧ DispatchWF(P,S)
+      ∧ ProvenanceWF(S)
+      ∧ UnknownOptionPolicy(P,S)
+
+Each conjunct must have a constructive definition and negative examples. In particular:
+- references resolve uniquely under declared scope rules;
+- every wire-affecting option is understood or causes rejection;
+- every required source construct belongs to the supported profile;
+- lengths, counts, units, offsets, and boundaries are non-contradictory;
+- condition dependencies are typed and have a defined availability strategy;
+- branch selection is deterministic or declares a deterministic priority policy;
+- the source graph is finite and recursive/repeated execution has a well-founded bound.
+
+Do not use a single opaque predicate whose implementation is unconstrained.
+
+### 2.4 Normalized plan
+
+A normalized plan is an immutable finite tree/graph:
+
+    D = (profileId, rootNodes, nodeTable, fieldTable,
+         ruleTable, regionTable, dispatchTable, provenance)
+
+Every plan node has:
+- stable NodeId and source provenance;
+- a typed constructor and typed parameters;
+- explicit child ordering;
+- explicit region/frame ownership;
+- a statically checked dependency set;
+- source-option references;
+- a declared supported-semantics version.
+
+The plan contains no unresolved source references, untyped offsets, duplicate identity keys, unknown required options, or implicit runtime guesses.
+
+PlanWF(P,D) is the corresponding normalized invariant and must make every execution judgment well-defined.
+
+### 2.5 Load relation and preservation
+
+Use a relation rather than defining source meaning by implementation behavior:
+
+    LoadSpec(P,S,D,result)
+
+where result is Loaded(D) or LoadError(error, sourceLocation).
+
+Load soundness:
+
+    ∀P,S,D.
+      ProfileOK(P) ∧ SourceWF(P,S) ∧ LoadSpec(P,S,D,Loaded(D))
+      → PlanWF(P,D) ∧ ObsEq(MeaningSource(P,S), MeaningPlan(P,D))
+
+Load completeness:
+
+    ∀P,S.
+      ProfileOK(P) ∧ SourceWF(P,S)
+      → ∃D. LoadSpec(P,S,D,Loaded(D))
+           ∧ ObsEq(MeaningSource(P,S), MeaningPlan(P,D))
+
+Load rejection:
+
+    ∀P,S.
+      RequiredUnsupported(P,S) ∨ ContradictorySource(S)
+      ∨ UnknownWireAffectingOption(S)
+      → LoadSpec(P,S,_,LoadError(requiredErrorClass,_))
+
+ObsEq is observational equivalence, not descriptor-tree equality. It compares:
+1. Encode admissible domains and permitted wire results;
+2. Decode admissible domains, values, consumed ends, and retained information;
+3. mandatory rejection classes/stages;
+4. contract-visible resource limits and structural bounds.
+
+Load completeness is relative to SourceWF and the finite supported profile. It does not require accepting malformed descriptors.
+
+### 2.6 Actual DescriptorSet bridge
+
+For a real protocol instance, the evidence chain is:
+
+    source DescriptorSet bytes/digest
+      → parsed source representation
+      → formal SourceContract S
+      → actual loader output D_actual
+      → formal normalized plan D
+      → proof/check that D_actual represents D
+
+A manually authored Lean snapshot proves only facts about that snapshot. It is not Load evidence. Extraction/parsing must preserve custom options and provenance and be reproducible from the pinned source artifact.
+
+## 3. Minimal CoreSyntax grammar
+
+### 3.1 Grammar
+
+The candidate closed grammar is:
+
+    PlanNode :=
+      Primitive(PrimitiveSpec)
+    | Sequence(List PlanNode)
+    | BoundedRegion(BoundarySpec, PlanNode, TailPolicy)
+    | Choice(SelectorSpec, NonEmptyList Branch)
+    | Presence(PresenceSpec, PlanNode)
+    | Repeat(RepeatSpec, PlanNode)
+    | Placement(PlacementSpec, List Segment)
+    | Nested(MessageId, PlanNode)
+    | OpaqueBytes(LengthSpec, RetentionPolicy)
+    | Delegate(InterfaceId, LengthSpec, InterfaceContract)
+    | Dispatch(DispatchSpec, Map Selector PlanNode)
+
+This is a proposed semantic grammar. A constructor is accepted only after its full contract in §4 is defined and reviewed.
+
+### 3.2 Constructor minimization decisions
+
+**Placement:** use one Placement constructor with a typed coordinate frame (absolute, parent-relative, anchor-relative, or segment-relative). Do not keep separate bitfieldPlacement and absolutePlacement constructors merely because historical runtime paths differ. A primitive field placed at a frame-relative coordinate is Primitive plus Placement. A distinct constructor requires a counterexample showing an observable semantic difference that cannot be expressed by the common form.
+
+**OpaqueBytes versus Delegate:** retain these as distinct. OpaqueBytes treats the region as uninterpreted bytes and preserves/re-emits them according to policy. Delegate invokes another codec under a declared interface contract and returns a typed delegated result. They differ in value domain, semantics, error propagation, and trust boundary.
+
+**Length and Condition:** these are typed expressions/parameters, not free-standing execution constructors. Their evaluation has independent semantics and is consumed by BoundedRegion, Repeat, Presence, Choice, or Primitive.
+
+**Scope:** scope is an identity/resolution discipline on values and facts, not a wire operation. It is represented in typed references and context lookup.
+
+**Dispatch:** may normalize to Choice if selector read, errors, boundaries, and observations are equivalent. Keep a source-level Dispatch constructor only if it has a distinct registry/unknown-selector contract; normalization must preserve provenance.
+
+### 3.3 Primitive specification
+
+PrimitiveSpec contains FieldId, declared value type, width/length expression and unit, signedness, scalar byte order, within-octet bit order, coordinate frame and start offset, range/enum constraints, reserved-bit policy, direction-specific presence, and source provenance.
+
+A primitive field has no implicit default width, offset, endian, presence, or padding rule.
+
+## 4. Independent constructor semantics
+
+### 4.1 Execution states and outcomes
+
+Define Encode state:
+
+    EState = (D, C, Region, ValueEnv, WriteMap, Q_remaining)
+
+WriteMap is a finite partial map BitPos → (Bit × OwnerId). Each written bit has exactly one owner. A write to an already-owned bit is permitted only when the constructor explicitly declares shared-bit ownership and proves disjoint masks or an identical fixed constant under a reviewed rule.
+
+Define Decode state:
+
+    DState = (D, C, Region, Cursor, ValueEnv, RetainedMap, Q_remaining)
+
+The operational relations are:
+
+    D ; C ; R ; X ; Q ⊢ enc ⇓ Success(W,Q')
+    D ; C ; R ; B ; Q ⊢ dec ⇓ Success(X,K,Ret,Q')
+
+or a typed failure:
+
+    ... ⊢ enc/dec ⇓ Failure(stage,error,observation,Q')
+
+These relations describe the formal engine, not Rust. Independent protocol relations EncSpec and DecSpec are defined in §5.
+
+An execution is valid only when the active region is well-formed and within its parent, all references are typed and in scope, all reads/writes are within the active region, the budget is sufficient before the next charge, and each successful child returns the exact boundary required by its parent.
+
+### 4.2 Primitive fixed-width field
+
+For an unsigned primitive of width w at position p, value n is admissible iff 0 ≤ n < 2^w and [p,p+w) is inside the active region.
+
+Encode writes the independently defined bits_BE(n,w) to [p,p+w). Decode reads those bits and returns (readBE(B,p,w), p+w). The primitive's explicit byte/bit-order parameters select another separately defined read/write pair where required.
+
+Required theorems:
+- read-after-write returns the original value on the field region;
+- write-after-read preserves original bits for admissible fields;
+- neighboring bits outside the owned region are unchanged;
+- no operation succeeds outside the parent region;
+- invalid values and truncated fields reject at the specified stage;
+- returned cursor is exactly p+w.
+
+For signed primitives, define a specific two's-complement or protocol-specified interpretation and prove its inverse only on the declared representable range. Do not infer signedness from a Protobuf storage type alone.
+
+### 4.3 Ordered Sequence
+
+For Sequence([n1,...,nk]), children execute in declared semantic order. If child i starts at cursor ci and consumes di bits:
+
+    c1 = parent.start
+    c(i+1) = ci + di
+    ck+1 ≤ parent.end
+
+Encode composition unions child WriteMaps only if owned regions are disjoint or an explicit shared-bit rule applies. Decode composition threads the exact cursor and ValueEnv; later children see only values the contract says are available.
+
+Sequence succeeds iff every child succeeds and the declared terminal policy holds. A failure commits neither a successful partial value nor a successful partial wire result. The parent sees one atomic success or one typed failure.
+
+Composition theorem: if every child satisfies its local contract, each child starts at the predecessor's exact end, all child regions are within the parent, and write ownership is compatible, then Sequence satisfies the aggregate contract and ends at the sum of child consumption widths.
+
+### 4.4 BoundedRegion and length semantics
+
+BoundarySpec contains source expression, unit (bits or octets), origin (after prefix, at field start, parent start, or another explicit anchor), inclusion policy (prefix/header/trailer), arithmetic width and overflow policy, exactness policy, and maximum permitted length.
+
+Let evalLen(C,Env) return Known(n), Unknown(reason), or Invalid(error). Unknown is never coerced to zero.
+
+For a prefix-derived region, let h be prefix width and n the decoded prefix value. Child region is [childStart, childStart + unitScale*n), after checked multiplication/addition, and must be contained in the parent.
+
+Decode reads the prefix, checks arithmetic and parent bounds, then executes the child under the derived region. Encode independently computes or validates the prefix from the child representation; if derived, caller-supplied disagreement is an Encode error.
+
+For Exact policy, child consumption equals region.end. For AllowTrailingOpaque, remainder is returned as retained bytes. For ExplicitRemainder, remainder is consumed by a declared child. No policy silently ignores trailing bytes.
+
+Required theorems: no overflow, prefix/child boundary agreement, no overread/overwrite, exact end under Exact, and rejection of truncation or inconsistent caller-supplied length.
+
+### 4.5 Choice and discriminator
+
+SelectorSpec defines selector field/fact and type, selector wire location or pre-read rule, branch mapping, unknown selector behavior, unique-vs-priority selection, and branch-specific region contract.
+
+For a unique choice, exactly one branch predicate is true. Zero matches is NoBranch; multiple matches is AmbiguousBranch. For priority choice, priority order is part of the source contract and the first true branch is selected. Unknown dependencies produce UnknownSelection, not false.
+
+Encode selects the branch from the typed OneOf value or declared selector and verifies they agree. Decode reads the selector under a bounded pre-read rule, chooses the corresponding branch, and returns selected BranchId and value. Branch execution cannot reinterpret or overwrite selector bits unless shared ownership is explicit.
+
+Required theorems: deterministic selection, selector/OneOf consistency, no branch ambiguity, unknown selector rejection, and branch-local boundary preservation.
+
+### 4.6 Presence and conditional fields
+
+PresenceSpec contains separate send and receive predicates:
+
+    SendPresent(C,X,scope) : Decision
+    RecvPresent(C,B,Env,scope) : Decision
+
+Decision is Yes, No, or Unknown(reason). A condition evaluator is a typed partial interpretation over Knowledge values.
+
+Encode:
+- Yes requires Present value and encodes the child;
+- No requires Absent and emits no child bits;
+- Unknown fails with MissingContext/UnavailableDependency;
+- contradictory value/predicate combinations fail.
+
+Decode:
+- Yes requires the child to be present and decodable within its boundary;
+- No returns Absent and consumes no child bits;
+- Unknown fails unless declared pre-read/deferred-check semantics resolves it;
+- a field is not present merely because bytes remain.
+
+A Protobuf-optional field is not automatically optional on the wire. Direction-specific protocol rules determine presence.
+
+Forward references are permitted only if safe pre-read, shadow-value acquisition, or deferred validation before commit is declared and proved. Otherwise Load rejects the plan.
+
+### 4.7 Repeat
+
+RepeatSpec has exactly one finite termination basis:
+- FixedCount(n);
+- ContextCount(expr, maximum);
+- RegionExhaustion(boundary, positiveProgress);
+- ExplicitTerminator(terminator, maximum).
+
+Each iteration returns a strictly greater cursor position, consumes one remaining finite count, or decreases another explicit well-founded measure. A marker loop cannot succeed without progress. Empty elements are rejected unless a finite count decreases.
+
+Decode returns an ordered list of values and unique InstancePath indices. Encode requires the number of values to agree with declared count/length rules. A maximum count and resource budget are checked before allocating or iterating.
+
+Required theorem: induction on remaining count/region measure proves termination and parent-boundary preservation; successful iteration count equals produced/decoded instance count; no duplicate instance identity exists.
+
+### 4.8 Placement
+
+PlacementSpec contains one stable AnchorId and its derivation, coordinate frame, ordered SegmentId list, each segment's start/width/boundary/owner set/branch condition, exactly-once execution policy, coverage/gap policy, and shared-bit mask policy.
+
+The anchor must be established by a unique statically justified source or specified pre-read. A runtime scan for a plausible trailer is not a valid anchor rule.
+
+Each active segment converts to an absolute half-open region. Load proves bounds and ownership. For every pair of simultaneously active segments, either regions are disjoint or an explicit shared-bit mask contract proves disjoint bit ownership. Inactive conditional segments do not reserve bytes unless the contract says they do.
+
+Encode writes each owned bit exactly once; Decode reads each segment under the same active-branch and boundary contract. Semantic segment order is explicit and is not inferred from physical offset order. Child results are joined by FieldId and InstancePath, not list position alone.
+
+Required theorems: anchor uniqueness, coordinate conversion correctness, pairwise ownership, exactly-once execution, Encode/Decode boundary correspondence, and preservation of unowned neighboring bits.
+
+### 4.9 Nested message
+
+Nested(MessageId, child) executes child under a subregion contained in the parent and under an extended lexical scope/InstancePath. The child cannot resolve sibling fields or escape to an unrelated parent. On return, parent scope and boundary are restored.
+
+The nested value carries the declared MessageId. Recursive nesting is accepted only if runtime input is finite and the execution measure decreases (for example remaining bounded bytes, explicit depth budget, or finite child count).
+
+Required theorem: child soundness plus region containment and scope extension implies parent-level nested soundness; child failure does not commit a partial nested value.
+
+### 4.10 OpaqueBytes
+
+OpaqueBytes(length, retentionPolicy) reads or writes exactly the declared bounded byte region without interpreting its contents. The value is a typed byte sequence with exact length. Retention policy determines whether bytes are preserved for re-emission, exposed to the caller, or discarded only when the protocol contract permits loss.
+
+OpaqueBytes does not invoke another codec and makes no claim about inner message validity. Its semantics are exact boundary, byte preservation where required, and bounded resource use.
+
+### 4.11 Delegate
+
+Delegate(interfaceId, length, contract) transfers an exactly bounded region to a separately specified codec interface. InterfaceContract defines input/output value types, accepted profile/version, exact input region and consumed boundary, retained raw-byte policy, error mapping and precedence, resource budget allocation/returned usage, and supported directions.
+
+The delegated implementation is outside the generic core proof unless separately verified. The generic engine can prove boundary isolation and contract composition only if interface assumptions are explicit. The delegate cannot consume bytes outside its assigned region or return success with an unaccounted remainder.
+
+Delegation creates an explicit trust boundary; it must not be mislabeled as opaque preservation.
+
+### 4.12 Dispatch
+
+DispatchSpec defines selector extraction, selector domain, unique registry mapping, and unknown/ambiguous behavior. Load proves registry keys unique under the profile. Decode reads only selector region, selects one plan, then decodes the remainder under the selected message boundary. Encode requires the value's MessageId to map to exactly one selector and emits the selector consistently.
+
+Dispatch may normalize to Choice only if selector read, errors, boundaries, and observations are equivalent. Unknown selectors fail closed.
+
+## 5. Independent protocol specifications
+
+### 5.1 Encode specification
+
+EncSpec(P,S,C,X,B) holds iff:
+1. X is well-typed for S and satisfies protocol send-side value constraints;
+2. required/forbidden field and oneof conditions hold;
+3. every scalar, enum, length, count and discriminator value is permitted;
+4. B has protocol-defined field order, bit/byte interpretation, reserved bits and boundaries;
+5. derived lengths/counts agree with encoded content;
+6. encoding is permitted by normative source meaning;
+7. canonicalization rules are satisfied if the profile requires canonical output.
+
+EncSpec is a relation, not necessarily a function: a protocol may permit multiple byte encodings. If implementation chooses one canonical encoding, CanonEnc(P,S,C,X,B) is a separately specified subrelation of EncSpec.
+
+### 5.2 Decode specification
+
+DecSpec(P,S,C,B,X,K,R) holds iff:
+1. B is a bounded wire sequence and the relevant input region is declared;
+2. wire structure is admissible under receive-side protocol rules;
+3. X preserves field types, FieldIds, oneof selection, repeated order and InstancePaths;
+4. absent, present-zero, unknown and retained data are distinguished;
+5. K is the exact consumed end in the declared unit;
+6. R contains exactly the information the contract requires to retain or report;
+7. trailing bytes are accepted only under the enclosing boundary policy.
+
+Decode admissibility is not defined as the image of Encode. Receive-side protocol rules may accept representations that the sender would not generate, or reject values that are structurally encodable.
+
+### 5.3 Engine execution and correctness
+
+Define independent engine relations:
+
+    ExecEnc(P,D,C,Q,X,B,Qused)
+    ExecDec(P,D,C,Q,B,X,K,R,Qused)
+
+They are derived by constructor rules in §4 and do not call implementation code.
+
+Soundness:
+
+    ExecEnc(...) → EncSpec(...)
+    ExecDec(...) → DecSpec(...)
+
+Completeness, relative to explicit admissible domains and sufficient budgets:
+
+    ValueAdmissible(P,S,C,X) ∧ BudgetSufficientEnc(...)
+      → ∃B,Qused. ExecEnc(...) ∧ EncSpec(...)
+
+    WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
+      → ∃X,K,R,Qused. ExecDec(...) ∧ DecSpec(...)
+
+Completeness is not claimed outside the frozen supported profile, explicit context, and resource domain.
+
+## 6. Rejection and error semantics
+
+### 6.1 Error algebra
+
+Use a typed error algebra with at least:
+- InvalidSource / ContradictoryOption;
+- UnsupportedRequiredConstruct;
+- UnresolvedReference / AmbiguousReference;
+- MissingInvocationContext;
+- InvalidStructuredValue / MissingRequiredField;
+- UnknownOrAmbiguousSelector;
+- TruncatedInput / OutOfRegion / TrailingInput;
+- InvalidLength / InvalidCount / ArithmeticOverflow;
+- InvalidConditionState;
+- ResourceExhausted(resourceKind);
+- InternalInvariantViolation.
+
+Each error records stage (Load, Encode, Decode, Delegate), stable source/node identity where available, and optional absolute bit offset. InternalInvariantViolation is unreachable under theorem preconditions and is not a catch-all for malformed input.
+
+### 6.2 Must-accept and must-reject domains
+
+For each direction define:
+- A(u): inputs that must succeed;
+- R(u): inputs that must reject;
+- U(u): inputs outside the supported profile or missing required external assumptions.
+
+A and R are disjoint. U is not silently accepted. The contract states whether U is mandatory rejection or outside the theorem's quantified scope; public API should normally reject unsupported required semantics.
+
+    ∀u. A(u) ∧ BudgetSufficient(u) → Success
+    ∀u. R(u) → Failure(requiredClass, requiredStage)
+
+An implementation that always rejects fails completeness. An implementation that accepts every input fails soundness.
+
+### 6.3 Error precedence and atomicity
+
+When multiple faults coexist, define deterministic precedence. Proposed stage order:
+1. static Load contradictions/unsupported required metadata;
+2. missing invocation context required before execution;
+3. boundary/length arithmetic failure before child execution;
+4. malformed/truncated child data;
+5. semantic value/condition mismatch;
+6. resource exhaustion at the first operation whose pre-charge cannot be satisfied;
+7. internal invariant violation only for violated proved invariants.
+
+The final precedence must be checked against protocol/API requirements and may be refined, but cannot be left to incidental branch order.
+
+Default atomicity:
+- failed Encode exposes no successful partial Wire;
+- failed Decode exposes no successful partial structured value;
+- failed child does not commit parent ValueEnv or cursor;
+- consumed diagnostic budget may be reported, but does not convert failure into success.
+
+## 7. Resource and termination semantics
+
+### 7.1 Budget vector
+
+Define:
+
+    Q = (q_desc, q_in, q_out, q_depth, q_repeat,
+         q_steps, q_alloc)
+
+Dimensions and units:
+- descriptor bytes inspected;
+- input octets available/consumed;
+- output octets produced;
+- maximum active nesting depth;
+- total repeated instances;
+- semantic evaluation steps;
+- allocated bytes.
+
+Distinguish limits from usage. Define Usage with the same dimensions and a relation Usage ≤ Q. One field must not ambiguously mean both configured maximum and cumulative counter.
+
+### 7.2 Composition
+
+For additive usage dimensions (descriptor bytes, total steps, repeated items, cumulative allocation), sequential composition adds child usage with checked arithmetic.
+
+For peak dimensions (maximum depth), composition uses max over siblings and parent depth plus child depth, not sum of sibling depths.
+
+Input/output dimensions are bounded by actual input/output and declared regions. They are not constant zero. A delegated child receives an explicit sub-budget; parent and child accounting reconcile exactly without double counting or omission.
+
+### 7.3 Constructor charges
+
+Every constructor has a fixed entry/dispatch charge, per-field/bit/byte charge where applicable, per-iteration charge for Repeat, child-composition rule, precondition check before exceeding any budget, and defined ResourceExhausted result.
+
+Numerical coefficients are profile/runtime cost-model parameters. Their units and monotonicity are fixed by contract; values must be calibrated and versioned. Formal correctness proves actual usage does not exceed the declared accounting model, not that a machine-time estimate is exact.
+
+### 7.4 Progress and termination
+
+Define a well-founded measure μ over execution configurations, for example:
+
+    μ(config) = (remainingPlanDepth,
+                 remainingFiniteCount,
+                 remainingRegionBits,
+                 remainingWorkFuel)
+
+A recursive transition strictly decreases μ under the relevant lexicographic order, or consumes a finite explicit count. Marker-driven repetition consumes positive bits per successful iteration or decreases another finite measure. A successful zero-consumption loop is forbidden.
+
+Prove every recursive call is on a structurally smaller child or smaller bounded subregion; every repetition has finite bound and strict progress; every condition/length evaluator is structurally recursive or fuel-bounded; budget exhaustion occurs before exceeding a limit. Termination is distinct from bounded resource use.
+
+## 8. Composition invariants and generic theorem
+
+### 8.1 Execution invariant
+
+For a plan node executing in parent region R, maintain:
+
+    Inv(D,C,R,state) :=
+      RegionWF(R)
+      ∧ all active reads ⊆ R
+      ∧ all active writes ⊆ R
+      ∧ all value references are typed and in scope
+      ∧ all fact lookups are unique and namespace-correct
+      ∧ all written bits have valid ownership
+      ∧ all child regions ⊆ R
+      ∧ usage ≤ supplied budget
+      ∧ execution measure is well-founded
+
+This is not one opaque global predicate. Each conjunct has preservation lemmas for each constructor.
+
+### 8.2 Frame property
+
+For a child operation over region Rchild inside Rparent:
+- it reads only Rchild;
+- it writes only bits owned by Rchild;
+- it preserves every unowned bit in Rparent;
+- it does not alter values/facts outside declared lexical scope;
+- it returns to the parent with the declared cursor and scope.
+
+This is the central reusable composition lemma for Sequence, BoundedRegion, Nested, Placement, and Delegate.
+
+### 8.3 Generic plan correctness theorem
+
+For every finite Plan D whose nodes are in profile P and satisfy PlanWF:
+
+    ∀P,D,C,Q,X,B.
+      ProfileOK(P) ∧ PlanWF(P,D) ∧ ContextWF(P,D,C)
+      ∧ BudgetSufficient(Q,D,C,X,B)
+      → ExecEnc/ExecDec satisfies independent specs,
+        RejectSpec, ResourceSpec, and frame invariants
+
+Prove by structural induction over D, using local constructor theorems and composition lemmas. Repeat and Delegate add explicit well-founded/interface premises.
+
+This is the no-per-message theorem. It quantifies over arbitrary finite plans in the supported language, not a list of known message names.
+
+## 9. T0–T8 theorem statements and dependency order
+
+### T0 — Source-to-plan preservation
+
+T0-Sound and T0-Complete are the theorems in §2.5. T0-Reject establishes fail-closed handling of unknown required options and unsupported source constructs.
+
+Dependencies: source model, typed custom options, descriptor extraction bridge, PlanWF, MeaningSource, MeaningPlan.
+
+### T1 — Well-formedness and support
+
+Prove every successful Load result is PlanWF; every accepted plan node is in ProfileOK; every unsupported or contradictory required node is rejected; and no semantic metadata is silently discarded.
+
+Dependencies: T0, static constructor validators, scope/reference/condition well-formedness.
+
+### T2 — Primitive operations
+
+Prove bounded Octet operations, coordinate conversions, bit/byte order, checked read/write, exact cursor movement, overflow safety, and neighboring-bit preservation.
+
+Dependencies: §1 domains and Primitive.
+
+### T3 — Layout composition
+
+Prove Sequence, BoundedRegion, Placement, Nested and Repeat preserve local semantics, frame, boundaries, ownership and progress.
+
+Dependencies: T2, constructor local theorems, region algebra, progress measure.
+
+### T4 — Rule semantics
+
+Prove deterministic typed condition evaluation, availability and scope, direction-specific presence, length/count derivation, reference resolution and fail-closed unknown handling.
+
+Dependencies: typed values/context, T1, expression evaluator.
+
+### T5 — Decode
+
+Prove Decode soundness, completeness over WireAdmissible, exact consumption, retention, and must-reject behavior.
+
+Dependencies: T0–T4, independent DecSpec and RejectSpec.
+
+### T6 — Encode
+
+Prove Encode soundness, completeness over ValueAdmissible, field/bit ownership, derived length/count consistency, and must-reject behavior.
+
+Dependencies: T0–T4, independent EncSpec and RejectSpec.
+
+### T7 — Conditional round-trip/canonicalization
+
+Derive value round-trip over the compatible normalized-value domain and wire round-trip only over canonical wire values. Prove semantic equivalence where multiple wire encodings are permitted.
+
+Dependencies: T5, T6, explicit normalization and canonicalization relation.
+
+### T8 — Rust refinement
+
+For a pinned Rust source revision, prove simulation of abstract Encode/Decode relations, error mapping, safety, budget accounting, and termination for every claimed public path.
+
+Dependencies: T0–T7, Rust representation relations, selected verification method and TCB.
+
+### Dependency graph
+
+    standards + DescriptorSet
+              |
+             T0
+              |
+             T1
+              |
+        +-----+-----+
+        |           |
+       T2          T4
+        |           |
+        +-----+-----+
+              |
+             T3
+              |
+        +-----+-----+
+        |           |
+       T5          T6
+        |           |
+        +-----+-----+
+              |
+             T7
+              |
+             T8
+
+T2 and T4 may be developed in parallel after base domains are fixed. T3 consumes both. T5 and T6 are independent direction-specific results and may be proved in parallel after constructor semantics are stable. T7 is derived only after both are established. T8 is tied to exact Rust paths and cannot be inferred from Lean-only results.
+
+## 10. No-per-message proof rule and conformance workflow
+
+For a new message M that uses only already-proved constructors:
+1. pin its normative protocol clauses and version;
+2. add its DescriptorSet/custom-option instance and provenance;
+3. run generated SourceWF/ProfileOK checks;
+4. run Load and verify the actual normalized plan against the formal plan relation;
+5. run independent positive, negative, malformed, and boundary conformance vectors;
+6. record descriptor instance and evidence in the single traceability ledger.
+
+No new hand-authored Lean theorem about M is required. The generic theorem already quantifies over every well-formed supported source/plan. A new theorem is required only if M exposes a genuinely new semantic constructor, a changed constructor meaning, or a protocol claim not covered by the accepted generic contract.
+
+This does not mean protocol interpretation can be skipped. The normative clause-to-option mapping must still be reviewed. The distinction is between reviewing a new protocol instance and reproving the generic engine.
+
+## 11. Rust refinement design boundary
+
+T8 requires more than a type representation map. Before implementation, select and pin:
+- Rust edition and compiler/toolchain;
+- allowed language subset and feature flags;
+- unsafe-code policy (prefer forbid unsafe in verified core);
+- integer overflow behavior and checked arithmetic policy;
+- indexing/slicing and panic policy;
+- allocation and ownership model;
+- concurrency model if shared mutable state is introduced;
+- source-level verifier or translation method;
+- proof artifact binding to exact source commit;
+- verifier/compiler/toolchain trusted computing base.
+
+The representation relation must cover Octet↔u8, Wire↔slice/buffer, Region/Cursor↔checked cursor, typed values↔Protobuf/dynamic values, budgets↔counters, and formal outcomes↔Rust Result/error enums.
+
+Candidate tools such as Kani or property/fuzz testing may provide bounded or empirical evidence, but they are not automatically a universal source-refinement proof. The selected method must state exactly what is proved, assumed, and trusted. Until selected, T8 is a mathematically stated obligation but not an implementation-ready proof plan.
+
+## 12. Trusted computing base and axiom policy
+
+The proof report must enumerate:
+- Lean kernel and compiler version;
+- imported axioms and classical principles used by each theorem;
+- DescriptorSet parser and custom-option extraction code;
+- generated Protobuf code and schema compiler;
+- any Lean/Rust serialization or proof-certificate bridge;
+- Rust compiler, verifier, linker and target assumptions;
+- external delegated codec implementations;
+- protocol interpretation assumptions.
+
+For each item state whether it is inside the formal proof, verified by another artifact, trusted by explicit assumption, tested/reviewed only, or excluded from the claim. The TCB is not silently empty.
+
+Axiom audit must enumerate every theorem declaration at the exact source commit. A manually maintained allowlist that omits declarations is not complete evidence.
+
+## 13. Required witnesses and counterexamples
+
+Each constructor and theorem family must have:
+- one successful nonempty Encode witness;
+- one successful nonempty Decode witness;
+- one must-reject witness;
+- lower and upper boundary witnesses;
+- one parent-boundary crossing attempt;
+- one unknown/missing-context witness where conditions apply;
+- one budget-sufficient and one budget-exhausted witness;
+- one composition witness with sibling/neighbor preservation assertion;
+- counterexamples for every premise excluded from the theorem.
+
+Witnesses validate non-vacuity and expose mistakes; they do not replace universal proof.
+
+## 14. Open decisions that must not be hidden
+
+These remain unresolved and must be decided with evidence before the design gate:
+1. exact supported Protobuf scalar/message/enum/oneof subset and map semantics;
+2. exact SourceContract serialization and typed custom-option versioning;
+3. whether Dispatch remains primitive or normalizes to Choice;
+4. exact Placement segment coverage/gap and simultaneous-branch ownership rules;
+5. exact text/UTF-8 normalization and malformed-text behavior if Text is supported;
+6. exact error precedence where normative/API constraints do not determine it;
+7. numerical cost coefficients and stable resource-accounting version;
+8. delegated codec trust and proof interface;
+9. Rust verifier/toolchain and TCB;
+10. exact canonicalization relation for each protocol profile.
+
+These are design decisions, not details to guess in Lean. Where a standard or accepted Schema determines an answer, cite that authority and close the decision. Otherwise define the profile policy and compatibility impact.
+
+## 15. Acceptance checklist for independent review
+
+The design is not ready to freeze until a reviewer can answer yes to all:
+- [ ] Every domain has a precise type, unit, identity, and well-formedness condition.
+- [ ] Every coordinate conversion has domain/codomain, inverse/bounds laws, and no implicit frame mixing.
+- [ ] Source meaning is independent of Load and runtime behavior.
+- [ ] Load soundness, completeness, and rejection are separate and non-vacuous.
+- [ ] Actual DescriptorSet extraction and custom-option preservation are in the proof chain.
+- [ ] CoreSyntax is minimal, finite, typed, and constructor semantics are complete.
+- [ ] Every constructor has Encode, Decode, cursor/region, failure, resource, progress, and composition rules.
+- [ ] Encode and Decode specifications are independent over explicit admissible domains.
+- [ ] Must-accept and must-reject domains are disjoint and have witnesses.
+- [ ] Error precedence and atomicity are explicit.
+- [ ] Resource usage distinguishes additive, peak, and input/output dimensions.
+- [ ] Every recursive/repeated path has a well-founded progress measure.
+- [ ] Generic theorem quantifiers cover new messages without per-message Lean proofs.
+- [ ] T0–T8 dependencies and legacy F01–F08 reuse boundaries are exact.
+- [ ] Rust refinement method, source binding, and TCB are specified.
+- [ ] Every theorem declaration is included in exact-head axiom audit.
+- [ ] A non-author reviewer accepts definitions and assumptions before Lean implementation begins.
+
+**Disposition:** detailed mathematical proposal for review. No CoreSyntax freeze, no production Rust implementation, no proof-completion claim.
