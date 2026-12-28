@@ -470,19 +470,19 @@ This section constrains the preceding workflow. The normative object definitions
 
 ### Three distinct objects
 
-| Object | Definition | Bound to a protocol instance | Executable |
-|---|---|---:|---:|
-| CoreSyntax Grammar | Constructor set, typed parameters, well-formedness rules, and composition rules | No | No; language definition |
-| CoreSyntax IR | Protocol-neutral normalized structure after deterministic, lossless Schema lowering; retains parameters, dependencies, and provenance | Retains source identity, not runtime message-entry binding | No; intermediate representation |
-| ProfilePlan | Immutable structure after IR reference resolution, Profile/message binding, static checks, and precomputation | Yes | Yes |
+The object definitions and invariants are owned by [semantic-contracts.md](semantic-contracts.md) §§2.4 and 3. This section uses the objects only to identify the derivation boundaries:
+
+| Object | Role in this workflow | Normative owner |
+|---|---|---|
+| CoreSyntax Grammar | Language accepted by lowering | [Semantic Contracts §3](semantic-contracts.md) |
+| CoreSyntax IR | Output of Schema-to-CoreSyntax lowering | [Semantic Contracts §2.4](semantic-contracts.md) |
+| ProfilePlan | Final Load result after instantiation and static checks | [Semantic Contracts §2.4](semantic-contracts.md) |
 
 Load is the only public loading operation. Its internal stages are Descriptor frontend, Source Contract validation, Schema-to-CoreSyntax-IR lowering, and IR-to-ProfilePlan instantiation. Public Load returns only Loaded(ProfilePlan) or a typed LoadError. IR may be exported for diagnostics, audit, and tests, but is not a second public API.
 
 ### ProfilePlan granularity
 
-V1 Load returns one ProfilePlan, not a separately duplicated ProfilePlan for every message. A ProfilePlan contains Profile identity/version, DispatchTable, multiple MessageEntry values, a shared NodeTable, Field/Rule/Region/Placement metadata, and provenance relations. A MessageEntry is a message entry within the ProfilePlan and may reference a shared NestedValuePlan. The same structure is normalized once within a ProfilePlan.
-
-Each Decode/Encode invocation creates an independent CallState containing Cursor, current MessageEntry, InstancePath, fact environment, repeat index, temporary value/output, and resource accounting. CallState does not mutate the shared ProfilePlan. V1 ProfilePlan is a finite DAG with permitted multiple-parent references. Arbitrary cycles and recursive Schema are rejected at Load unless a future explicit recursive-reference contract is separately accepted.
+V1 loads one ProfilePlan for the selected Profile. The exact contents, shared-subplan rules, CallState isolation, DAG constraint, and recursive-Schema policy are normatively defined in [semantic-contracts.md](semantic-contracts.md) §2.4. The derivation workflow must bind every selected message entry and shared reference before Load succeeds.
 
 ### Internal Load-stage contract
 
