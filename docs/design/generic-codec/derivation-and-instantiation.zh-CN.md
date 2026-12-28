@@ -1,10 +1,10 @@
-# 通用 Codec 整体推导：从协议需求到 Schema、CoreSyntax 与 Plan 实例化
+# 通用 Codec 整体推导：从协议需求到 Schema、CoreSyntax 与 ProfilePlan 实例化
 
 [English](derivation-and-instantiation.md) · [简体中文](derivation-and-instantiation.zh-CN.md)
 
 **状态：PROPOSED · 设计推导路线，尚未整体评审、接受或冻结**  
 **适用范围：** Jiesheng 通用二进制 Codec；NAS 为首个完整分析对象，PFCP 为独立交叉验证对象。  
-**本文职责：** 说明协议要求如何成为 Schema 描述、如何转换为通用语法、如何实例化为具体消息 Plan，以及每一步需要什么证据。本文不重新定义 Schema、CoreSyntax 或 NAS 规则。
+**本文职责：** 说明协议要求如何成为 Schema 描述、如何转换为通用语法、如何实例化为具体消息 ProfilePlan，以及每一步需要什么证据。本文不重新定义 Schema、CoreSyntax 或 NAS 规则。
 
 ---
 
@@ -20,8 +20,8 @@
 2. 归纳这些行为所需的描述能力；
 3. 确认 Schema 能否无损表达这些要求；
 4. 从 Schema 描述规则推导通用构造及其组合；
-5. 将具体消息定义实例化为 Plan；
-6. 独立定义并验证 Plan 的 Encode/Decode 行为。
+5. 将具体消息定义实例化为 ProfilePlan；
+6. 独立定义并验证 ProfilePlan 的 Encode/Decode 行为。
 
 因此，C1–C11 在完成充分性论证前只能称为**候选构造集合**。统计映射完成不等于语法充分，构造器各自有定义也不等于整体组合正确。
 
@@ -37,8 +37,8 @@
 | 协议 Schema 实例（Protocol Schema Instance） | NAS 等协议使用 Schema Language 编写的具体消息、字段和规则 | 当前 NAS Schema 实际描述了什么？ |
 | CoreSyntax Grammar | 构造器、类型化参数、良构与组合规则的语言定义 | 允许哪些通用表达？ |
 | CoreSyntax IR | Schema 无损 Lowering 后的协议无关中间表示 | 源描述如何规范化表达？ |
-| Plan | 将一个或多个具体消息/值定义编译、解析引用和实例化后的不可变执行计划 | 对这个具体消息，执行结构和参数是什么？ |
-| 执行语义（Execution Semantics） | Load、Encode、Decode、Reject、Resource 的独立合同 | Plan 如何被正确执行？ |
+| ProfilePlan | 将一个或多个具体消息/值定义编译、解析引用和实例化后的不可变执行计划 | 对这个具体消息，执行结构和参数是什么？ |
+| 执行语义（Execution Semantics） | Load、Encode、Decode、Reject、Resource 的独立合同 | ProfilePlan 如何被正确执行？ |
 | 实现（Runtime） | 按合同执行的 Rust 引擎 | 实现是否精化独立合同？ |
 
 **特别注意：**
@@ -46,7 +46,7 @@
 - Protobuf 是 Schema 描述和结构化值的基础，不是 NAS/PFCP 线上编码格式。
 - NAS Schema 是 Schema Language 的一个实例，不是 CoreSyntax。
 - CoreSyntax 是通用中间语法，不是某个 NAS 消息的执行计划。
-- Plan 是带有具体消息身份、参数、引用、边界和来源的编译结果，不是新的手写协议定义。
+- ProfilePlan 是带有具体消息身份、参数、引用、边界和来源的编译结果，不是新的手写协议定义。
 - Encode 和 Decode 分别有独立合同，不能用往返成功代替两者的正确性定义。
 
 ## 3. 总体推导链
@@ -73,7 +73,7 @@ E. CoreSyntax
 F. 消息/值实例化
           │ 具体参数、作用域、分派、边界和来源
           ▼
-G. 不可变 Plan
+G. 不可变 ProfilePlan
           │
           ├───────────────┐
           ▼               ▼
@@ -89,7 +89,7 @@ G. 不可变 Plan
 
 1. **协议标准 → 需求模型：** 人工分析和标准核对。输出的是可追踪的协议要求，不是自动从 Protobuf 猜协议。
 2. **Schema → CoreSyntax：** Load 编译/Lowering。输出协议无关的规范化语法，必须保留所有线上相关语义，无法保留时拒绝。
-3. **CoreSyntax + 具体定义 → Plan：** 消息实例化。将可复用的语法模板绑定到具体消息、字段身份、引用、参数和作用域，生成可执行的不可变计划。
+3. **CoreSyntax + 具体定义 → ProfilePlan：** 消息实例化。将可复用的语法模板绑定到具体消息、字段身份、引用、参数和作用域，生成可执行的不可变 ProfilePlan。
 
 具体实现可以在一次 Load 中完成后两步，但设计合同和验收证据必须将两步区分。
 
@@ -270,11 +270,11 @@ Load 不得通过猜测、丢弃未知字段、静默采用默认值或放宽条
 
 ## 8. 阶段 F：从 CoreSyntax IR 实例化为 ProfilePlan
 
-### 8.1 CoreSyntax 与 Plan 的区别
+### 8.1 CoreSyntax 与 ProfilePlan 的区别
 
 CoreSyntax 定义通用构造的种类、参数类型和组合规则。它可以包含可复用的子计划或模板。
 
-Plan 是这些构造针对具体协议定义的实例化结果，至少绑定：
+ProfilePlan 是这些构造针对具体协议定义的实例化结果，至少绑定：
 
 - 具体消息/IE/字段身份；
 - 具体字段类型和值域；
@@ -286,7 +286,7 @@ Plan 是这些构造针对具体协议定义的实例化结果，至少绑定：
 - 未知/不透明数据策略；
 - 来源追踪和 Profile/Schema/Registry 版本。
 
-Plan 必须在 Load 后不可变。每次 Decode/Encode 的 Cursor、当前重复下标、已解码事实、输出缓冲和资源计数属于调用状态，不得写回共享 Plan。
+ProfilePlan 必须在 Load 后不可变。每次 Decode/Encode 的 Cursor、当前重复下标、已解码事实、输出缓冲和资源计数属于调用状态，不得写回共享 ProfilePlan。
 
 ### 8.2 实例化流程
 
@@ -305,29 +305,29 @@ Plan 必须在 Load 后不可变。每次 Decode/Encode 的 Cursor、当前重�
 11. 为未知/不解释负载建立 OpaqueBytes 或有界 Delegate；
 12. 执行静态检查并输出带来源信息的不可变 ProfilePlan。
 
-以上是转换步骤的概念顺序，不要求运行时 Plan 必须以相同树形顺序存储。实际依赖图、预读和分支布局必须在语义合同中定义。
+以上是转换步骤的概念顺序，不要求运行时 ProfilePlan 必须以相同树形顺序存储。实际依赖图、预读和分支布局必须在语义合同中定义。
 
-### 8.3 Plan 实例的验收
+### 8.3 ProfilePlan 实例的验收
 
 每个代表性消息至少提供：
 
 - 原始协议要求及条款；
 - 源 Schema 片段；
 - 转换后的 CoreSyntax；
-- 最终 Plan 的结构化表示；
+- 最终 ProfilePlan 的结构化表示；
 - 关键字段的身份、边界、Cursor、事实依赖和所有权；
 - Decode 跟踪及结果；
 - Encode 跟踪及结果；
 - 非法、未知、缺失、重复、截断和边界反例；
-- 源到 Plan 的双向可追踪关系。
+- 源到 ProfilePlan 的双向可追踪关系。
 
 至少选取固定顺序消息、含长度/条件/重复元素的消息，以及含共享位/Placement/嵌套结构的消息。具体消息选择应从固定 NAS 基线中按覆盖价值决定，不能为了展示而虚构 Schema 特性。
 
-## 9. 阶段 G：Plan 的独立执行合同
+## 9. 阶段 G：ProfilePlan 的独立执行合同
 
-Plan 实例化完成后，才讨论其执行行为。
+ProfilePlan 实例化完成后，才讨论其执行行为。
 
-- **LoadSpec：** 哪些源描述受支持，如何生成 Plan，何时拒绝。
+- **LoadSpec：** 哪些源描述受支持，如何生成 ProfilePlan，何时拒绝。
 - **DecSpec：** 给定有界 Wire 输入和上下文，允许产生什么结构化值、消费终点及保留信息。
 - **EncSpec：** 给定结构化值和上下文，哪些值可发送、允许产生什么 Wire 输出。
 - **RejectSpec：** 非法、歧义、不支持、截断和矛盾输入在哪个阶段拒绝。
@@ -390,7 +390,7 @@ PFCP 是第二个协议样本，不是 NAS 映射的附录。
 
 PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对每项 PFCP 需求，重复相同的追踪流程：
 
-`Protocol Requirement → PFCP Schema → CoreSyntax → Plan → EncSpec/DecSpec`
+`Protocol Requirement → PFCP Schema → CoreSyntax → ProfilePlan → EncSpec/DecSpec`
 
 每项 PFCP 能力归类为：
 
@@ -415,9 +415,9 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 | 标准 → 需求模型 | 标准条款解释正确，范围和方向完整 |
 | 需求 → Schema | Schema 表达了所有线上相关要求，没有误记、漏记或不当默认 |
 | Schema → CoreSyntax | 转换无损、确定、类型正确；不支持项明确拒绝 |
-| CoreSyntax → Plan | 消息身份、参数、引用、Scope、边界和来源绑定正确 |
+| CoreSyntax → ProfilePlan | 消息身份、参数、引用、Scope、边界和来源绑定正确 |
 | CoreSyntax 组合 | 组合保持边界、所有权、事实可用性、进展和资源不变量 |
-| Plan → DecSpec/EncSpec | 两个方向分别满足独立协议合同 |
+| ProfilePlan → DecSpec/EncSpec | 两个方向分别满足独立协议合同 |
 | 规格 → Rust | Rust 状态转换精化抽象合同 |
 | 规格 → 测试/证明 | 正向、负向、边界、组合和必要的形式化义务覆盖声明范围 |
 
@@ -436,7 +436,7 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 5. 每类源结构有明确的 Schema → CoreSyntax 转换合同；
 6. C1–C11 已经由需求和组合反例重新论证，必要时调整；
 7. 可选 IE 集合、跨字段一致性、未知信息保留、乱序和重复等组合问题有明确合同；
-8. 代表性消息完成 Schema → CoreSyntax → Plan 的逐层实例化；
+8. 代表性消息完成 Schema → CoreSyntax → ProfilePlan 的逐层实例化；
 9. Load、Encode、Decode、Reject、Resource 合同彼此一致；
 10. PFCP 独立需求盘点和复用/差异分析完成；
 11. 中英文文档、术语、公式、数量和证据互相一致；
@@ -446,7 +446,7 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 
 ## 15. 文档职责与依赖
 
-本文是“从协议需求到 Schema/CoreSyntax/Plan 的端到端推导流程”的唯一所有者。其他文档按以下边界协作：
+本文是“从协议需求到 Schema/CoreSyntax/ProfilePlan 的端到端推导流程”的唯一所有者。其他文档按以下边界协作：
 
 | 文档 | 唯一职责 | 本文如何使用 |
 |---|---|---|
@@ -473,15 +473,15 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 |---|---|---:|---:|
 | CoreSyntax Grammar | 构造器集合、类型化参数、良构规则和组合规则 | 否 | 否，语言定义 |
 | CoreSyntax IR | Schema 确定性、无损 Lowering 后的协议无关规范化结构，保留参数、依赖和来源 | 保留源身份，不绑定运行时消息入口 | 否，中间表示 |
-| Plan | IR 经引用解析、Profile/消息绑定、静态检查和预计算后的不可变结构 | 是 | 是 |
+| ProfilePlan | IR 经引用解析、Profile/消息绑定、静态检查和预计算后的不可变结构 | 是 | 是 |
 
-### Plan 粒度
+### ProfilePlan 粒度
 
-Load 是唯一公共加载操作。内部阶段依次为 Descriptor 前端、Source Contract 校验、Schema→CoreSyntax IR、IR→Plan。对外只返回 Loaded(ProfilePlan) 或类型化 LoadError。IR 可供诊断、审计和测试导出，但不是第二个公共 API。Schema→CoreSyntax 的直接输出是 IR，不是 Plan；IR→Plan 是 Load 内部后续阶段。
+Load 是唯一公共加载操作。内部阶段依次为 Descriptor 前端、Source Contract 校验、Schema→CoreSyntax IR、IR→ProfilePlan。对外只返回 Loaded(ProfilePlan) 或类型化 LoadError。IR 可供诊断、审计和测试导出，但不是第二个公共 API。Schema→CoreSyntax 的直接输出是 IR，不是 ProfilePlan；IR→ProfilePlan 是 Load 内部后续阶段。
 
-V1 Load 返回一个 ProfilePlan，而不是每个消息各自重复编译的 Plan。ProfilePlan 包含 Profile 身份/版本、DispatchTable、多个 MessageEntry、共享 NodeTable、Field/Rule/Region/Placement 元数据和来源关系。MessageEntry 是 ProfilePlan 内的消息入口，允许引用共享 NestedValuePlan。相同结构在同一 ProfilePlan 中只规范化一次。
+V1 Load 返回一个 ProfilePlan，而不是每个消息各自重复编译的 ProfilePlan。ProfilePlan 包含 Profile 身份/版本、DispatchTable、多个 MessageEntry、共享 NodeTable、Field/Rule/Region/Placement 元数据和来源关系。MessageEntry 是 ProfilePlan 内的消息入口，允许引用共享 NestedValuePlan。相同结构在同一 ProfilePlan 中只规范化一次。
 
-每次 Decode/Encode 创建独立 CallState，包含 Cursor、当前 MessageEntry、InstancePath、事实环境、重复索引、临时值/输出和资源记账。CallState 不修改共享 ProfilePlan。V1 Plan 是允许多父引用的有限 DAG；任意环和递归 Schema 在 Load 阶段拒绝，除非未来显式递归引用合同另行接受。
+每次 Decode/Encode 创建独立 CallState，包含 Cursor、当前 MessageEntry、InstancePath、事实环境、重复索引、临时值/输出和资源记账。CallState 不修改共享 ProfilePlan。V1 ProfilePlan 是允许多父引用的有限 DAG；任意环和递归 Schema 在 Load 阶段拒绝，除非未来显式递归引用合同另行接受。
 
 ### Load 内部阶段合同
 
@@ -522,7 +522,7 @@ NEWNAS 是第二个 Schema 实例验证对象，不替代 NAS，也不等同于 
 
 ## 15.6 双向完整性检查
 
-追踪不只检查“每条已提取需求是否找到 Schema/Plan”，还必须反向检查：标准适用范围内的规范性要求是否全部提取；Schema 是否遗漏、误译或无依据增加线上语义；是否存在没有规范依据的源描述、冲突或多余默认；每个 CoreSyntax IR 节点能否追溯到源描述或明确派生规则；IR 到 ProfilePlan 的消息入口、参数、作用域、共享子结构和边界是否正确绑定；Decode/Encode 是否分别满足协议允许域、输出域和拒绝域。
+追踪不只检查“每条已提取需求是否找到 Schema/ProfilePlan”，还必须反向检查：标准适用范围内的规范性要求是否全部提取；Schema 是否遗漏、误译或无依据增加线上语义；是否存在没有规范依据的源描述、冲突或多余默认；每个 CoreSyntax IR 节点能否追溯到源描述或明确派生规则；IR 到 ProfilePlan 的消息入口、参数、作用域、共享子结构和边界是否正确绑定；Decode/Encode 是否分别满足协议允许域、输出域和拒绝域。
 
 完整追踪键为：Requirement ID → Standard Clause → Schema Source → Lowering Rule → CoreSyntax IR Node → ProfilePlan/MessageEntry → EncSpec/DecSpec → Rust Contract → Tests/Proof。反向检查必须报告孤立源项、孤立 IR 节点、未覆盖需求和无依据派生项。
 
