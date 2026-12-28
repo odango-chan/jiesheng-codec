@@ -281,9 +281,8 @@ Compiled Wire Plan 是 Runtime 的只读执行对象。它可以在加载时建�
 
 **例 A：Type 1 TV 半 octet 字段**
 
-- format/category 声明 NAS Type 1 occurrence。
-- iei + iei_width_bits=4 声明 IEI 的半 octet 宽度。
-- value_bits=4 声明同一 octet 中 value 的宽度。
+- 对 OPTIONAL_IE occurrence，format/category 声明 NAS Type 1 TV；iei + iei_width_bits=4 声明 IEI 的半 octet 宽度；value_bits=4 声明同一 octet 中 value 的宽度。当前 Schema 的 5GSM PDU Session Establishment Request 中 PduSessionType、5GMM UL NAS Transport 中 RequestType 都是这种实际映射。
+- 但 TYPE_1 category 不意味着每个字段都有 IEI。消息头中的半 octet 字段可能是 HEADER，并与 SPARE_HALF_OCTET 字段共享 octet；这种情况没有 IEI，必须按 wire_role 和 bit coordinates 编译，不能伪造 IEI。
 - bit_octet/bit_msb/bit_width 描述 value-part 内部字段坐标；若字段就是整个 half-octet value，坐标必须与该 value part 的定义一致。
 - 编译结果是一个共享 octet 的 packed framing node，而不是“完整 IEI octet + value octet”。
 
@@ -305,7 +304,7 @@ Compiled Wire Plan 是 Runtime 的只读执行对象。它可以在加载时建�
 Loader / Descriptor validator 至少必须检查：
 
 1. 每个顶层 NAS message field 都有明确 wire role，且与 presence、IEI、format、order 一致；decoder-only field 不进入 wire output。
-2. 每个 IEI width、IE category、IE format、length indicator 组合合法；Type 1 shared-octet 布局不能被编译成两个独立 octet。
+2. 每个 IEI width、IE category、IE format、length indicator、wire_role 组合合法；Type 1 OPTIONAL_IE 的 IEI/value 共享 octet，HEADER/SPARE_HALF_OCTET 则按 bit coordinates 组合，二者都不能被编译成两个独立 octet。
 3. 所有 field bit ranges 位于其父级 value range 内，不重叠（除非显式共享/组合规则允许），并遵守 bit coordinate contract。
 4. 所有 rule ID 唯一、引用存在、rule kind 匹配、引用作用域正确。
 5. LengthOf 的 length field、measured region、单位、包含规则和 width rule 完整；长度计算使用 checked arithmetic。
