@@ -8,6 +8,7 @@
 - [NAS framing facts](nas-framing.md): frame categories, byte/bit consumption, and source-derived examples.
 - [SEMANTIC_ONLY condition audit](semantic-only-condition-audit.md): Registry v8 classification, no-Context boundary, and the 258-rule machine-readable inventory.
 - [INCOMPLETE rule impact audit](incomplete-rule-impact-audit.md): exact nested message/field paths and conditional coverage impact for all three Registry v8 incomplete rules.
+- [Delegated Structure inventory](delegated-structure-inventory.md): Registry v8 readiness/boundary counts and the 123 field-level references to 115 delegated-structure rules.
 
 ## Evidence indexes
 
