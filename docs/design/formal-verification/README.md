@@ -18,7 +18,7 @@ This directory contains the complete protocol-neutral engineering design for Jie
 6. [Rust runtime design](rust-runtime.md)
 7. [Wire, Primitive, and Sequence design](wire-primitives-design.md)
 8. [Generic design review](reviews/generic-design-review-2026-12-28.md)
-9. [Design Agent instructions](Agent.md)
+9. [Formal design Agent instructions](AGENTS.md)
 
 ## Evidence workspace
 
