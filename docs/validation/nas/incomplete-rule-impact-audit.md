@@ -16,7 +16,7 @@
 |---|---|---|---|
 | `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT` | Known wire-boundary gap | `PduSessionModificationRequest.non_3gpp_delay_budget.delay_budgets[].packet_filters` | Only the PFPI=1 packet-filter branch is incomplete. The current source rule fails closed for this branch. Other fields in the IE, including the counted QFI list, are not made incomplete by this rule. |
 | `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT` | Forward-compatibility gap, not a known 0xC9 requirement | `QosRule.packet_filters.packet_filters[].components[]` when the component type is unknown; also the Non-3GPP delay-budget packet-filter path above | Known component types remain typed. An unknown type has no type-derived value width. Preserve only as an opaque tail when the enclosing PacketFilter content boundary is known; otherwise stop and fail closed. |
-| `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION` | External type-table / delegated-width gap | `RegistrationAccept.sor_transparent_container.update_data.additional_parameters.sor_snpn_si_ls` → localized SNPN/GIN info list → `SorSnpnInfo.location_assistance_information.geographical_area_descriptions.descriptions[].shape_description` | Only the nested geographical-area-description branch is incomplete, when its presence flags select that path. Other SOR payload branches and Registration Complete's fixed-size acknowledgement form are not affected. |
+| `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION` | Deterministic static length mapping identified; source Registry update pending | `RegistrationAccept.sor_transparent_container.update_data.additional_parameters.sor_snpn_si_ls` → localized SNPN/GIN info list → `SorSnpnInfo.location_assistance_information.geographical_area_descriptions.descriptions[].shape_description` | Only the nested geographical-area-description branch is affected. TS 24.501's non-specific reference resolves TS 23.032 to V19.0.0 in Release 19; its type table yields a deterministic fixed/formula length from the first octet. The vendored Registry still marks the rule INCOMPLETE until this mapping and tests are integrated. |
 
 ## 3. Rule-by-rule findings
 
@@ -94,9 +94,29 @@ RegistrationAccept.sor_transparent_container
 
 The localized SNPN and GIN info lists both reuse `SorSnpnInfo`, so both paths reach the same incomplete shape-description field. The path is selected only when the SOR update-data/additional-parameters flags include SOR-SNPN-SI-LS, the localized info contains location-assistance information, and GADI selects geographical-area descriptions.
 
-The NAS Schema identifies the start of `shape_description` after `type_of_shape`, but not its end. TS 23.032 table 2a determines the width from the shape type, and at least one shape type is variable. TS 24.501 V19.6.2 does not state a synchronized TS 23.032 version in this reference. The containing `SorSnpnInfo` length bounds the whole info record, but does not by itself determine the boundary of this field or the following optional fields.
+The version is not written next to reference [4B] in TS 24.501, but it is nevertheless determinable. TS 24.501 clause 2.2 says a non-specific reference to a 3GPP document means the latest version in the same Release. Reference [4B] is the non-specific reference to TS 23.032. The official ETSI archive lists **TS 23.032 V19.0.0 (Release 19)** for that Release. Therefore V19.0.0 is the applicable shape table for TS 24.501 V19.6.2; this is a normative reference-resolution rule, not a guessed version.
 
-**Disposition:** the missing input is a pinned, typed shape-width definition or a reviewed delegate contract, not per-call caller Context. Until that source is supplied, fail closed when this GAD path is selected. Other SOR branches, including the acknowledgement form, remain outside this specific incomplete rule.
+TS 24.501 figure 9.11.3.51.11C places a one-octet Type of Shape before Shape Description. TS 23.032 V19.0.0 table 2a and clauses 7.3.1–7.3.7 provide the following deterministic lengths. The length below is the number of octets in `shape_description` **after** the one-octet `type_of_shape` field:
+
+| Type code (high nibble) | Shape | Total octets including type octet | `shape_description` octets |
+|---:|---|---:|---:|
+| `0x0` | Ellipsoid Point | 7 | 6 |
+| `0x1` | Ellipsoid Point with uncertainty Circle | 8 | 7 |
+| `0x3` | Ellipsoid Point with uncertainty Ellipse | 11 | 10 |
+| `0x5` | Polygon | `1 + 6n`, `n=3..15` | `6n` (18..90) |
+| `0x8` | Ellipsoid Point with Altitude | 9 | 8 |
+| `0x9` | Ellipsoid Point with Altitude and uncertainty Ellipsoid | 14 | 13 |
+| `0xA` | Ellipsoid Arc | 13 | 12 |
+| `0xB` | High Accuracy Ellipsoid Point with uncertainty Ellipse | 13 | 12 |
+| `0xC` | High Accuracy Ellipsoid Point with Altitude and uncertainty Ellipsoid | 18 | 17 |
+| `0xD` | High Accuracy Ellipsoid Point with scalable uncertainty Ellipse | 13 | 12 |
+| `0xE` | High Accuracy Ellipsoid Point with Altitude and scalable uncertainty Ellipsoid | 18 | 17 |
+
+For Polygon, the low nibble of the first octet carries the number of points (3–15); each point contributes six octets. The full first octet must therefore be retained as `type_of_shape`; do not mask it to only the four-bit type code before deriving the length. For non-Polygon types, the low nibble is the spare portion specified by the relevant shape layout. Type codes `0x2`, `0x4`, `0x6`, `0x7`, and `0xF` are reserved in table 2a and must not be assigned a guessed width.
+
+The containing `SorSnpnInfo` length bounds the whole info record, but the parser still needs this per-shape length to locate the next description and subsequent optional fields. The length is now statically derivable from the current message's first octet; it is not caller Context and does not require a session-state input.
+
+**Disposition:** the technical resolution is identified: replace the unresolved delegate with a version-pinned typed length mapping based on TS 23.032 V19.0.0. Until the mapping is added to the authoritative `ca-schemas` Registry and tested, the vendored source rule remains `INCOMPLETE` and the selected GAD path must fail closed. Other SOR branches, including the acknowledgement form, remain unaffected.
 
 ## 4. Message coverage conclusion
 
@@ -112,7 +132,7 @@ The correct coverage model is therefore **message + field path + selecting condi
 
 1. **Delay budget:** keep the PFPI branch fail-closed unless the normative source supplies a deterministic per-entry boundary. No caller Context can repair a missing wire boundary.
 2. **Unknown packet-filter component:** decide whether the generic value model can preserve a bounded opaque tail and stop component parsing at that point. Keep unknown types unsupported until that contract is accepted and tested.
-3. **SOR shape description:** identify and pin the applicable TS 23.032 release/table data, then model it as static typed schema/registry data or a bounded delegate. Do not ask each caller to provide shape widths.
+3. **SOR shape description:** the applicable source is resolved to TS 23.032 V19.0.0 by TS 24.501 clause 2.2. Add the table/formula above as a static typed length derivation in the authoritative Registry, then test all defined type codes and Polygon point counts. Do not ask each caller to provide shape widths.
 4. After these decisions, map the remaining ELEMENT_LAYOUT, DELEGATED_STRUCTURE, LENGTH_DERIVATION, COUNT, and PLACEMENT rules to generic contracts. Do not start production Rust implementation under the existing whole-design gate.
 
 ## 6. Evidence boundary
