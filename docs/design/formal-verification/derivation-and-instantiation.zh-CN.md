@@ -35,7 +35,7 @@
 | 协议需求模型（Protocol Requirement Model） | 从标准提取并结构化的需求、约束、方向、适用范围和来源 | 如何完整、无歧义地记录要求？ |
 | Schema 描述语言（Schema Language） | Protobuf Descriptor、类型化 Custom Options、Registry 等构成的机器可读描述机制 | 如何表达需求？ |
 | 协议 Schema 实例（Protocol Schema Instance） | NAS 等协议使用 Schema Language 编写的具体消息、字段和规则 | 当前 NAS Schema 实际描述了什么？ |
-| CoreSyntax | 协议无关的有限、类型化、可组合中间语法 | 通用引擎理解哪些抽象操作？ |
+| CoreSyntax Grammar | 构造器、类型化参数、良构与组合规则的语言定义 | 允许哪些通用表达？ |\n| CoreSyntax IR | Schema 无损 Lowering 后的协议无关中间表示 | 源描述如何规范化表达？ |
 | Plan | 将一个或多个具体消息/值定义编译、解析引用和实例化后的不可变执行计划 | 对这个具体消息，执行结构和参数是什么？ |
 | 执行语义（Execution Semantics） | Load、Encode、Decode、Reject、Resource 的独立合同 | Plan 如何被正确执行？ |
 | 实现（Runtime） | 按合同执行的 Rust 引擎 | 实现是否精化独立合同？ |
@@ -207,7 +207,6 @@ Load 不得通过猜测、丢弃未知字段、静默采用默认值或放宽条
 | Generic gap | 现有构造及组合无法表达，需要论证扩展通用语法 |
 | Delegate | 内容交给外部合同处理，但长度、边界、所有权和错误接口明确 |
 | Unsupported | 在指定阶段明确拒绝，不宣称支持 |
-| Schema defect | 源描述确实缺失、冲突、含糊或错误，须提出源修订 |
 
 不能把“option 类型存在”“规则 ID 可解析”“Load 成功”当作运行时支持的充分证据。
 
