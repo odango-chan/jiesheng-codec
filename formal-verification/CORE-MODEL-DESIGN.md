@@ -1,0 +1,368 @@
+# Core Formal Model Design — Typed Domains and Independent Semantics
+
+**Status:** design proposal for review; not an accepted/frozen specification  
+**Date:** 2026-12-28  
+**Target:** protocol-neutral Jiesheng Codec in Rust; NAS first, PFCP second  
+**Related:** `docs/formal-verification.md`, `docs/schema-contract.md`, `formal-verification/AGENT.md`, `formal-verification/TRACEABILITY.md`, `formal-verification/AUDIT-2026-12-28.md`
+
+## 1. Purpose and decision boundary
+
+This document turns the first audit findings into a concrete design for the *shape* of the formal model. It does not implement Lean definitions and does not freeze the final CoreSyntax constructor set. Its immediate purpose is to remove the known modeling ambiguities before anyone writes more theorem modules or ports the Go implementation to Rust.
+
+The formal model must answer five different questions without circularity:
+
+1. **What does the source protocol description mean?** This comes from the versioned Schema contract and independently interpreted protocol clauses.
+2. **What normalized plan does Load produce?** This is a source-to-plan preservation question.
+3. **Which values and byte strings are valid?** Encode and Decode have separate, independent domains and observations.
+4. **What must be rejected, and what resources may be consumed?** Failure, error stage, boundaries, cost and termination are part of the contract.
+5. **Does the concrete Rust program implement that model?** This is a separate refinement theorem over exact source paths.
+
+Go remains a useful behavior reference and differential-test oracle for known cases. It is not the semantic authority, and a Go-oriented Lean theorem is not a Rust refinement theorem.
+
+## 2. Semantic dependency graph
+
+The intended proof dependency is:
+
+```text
+Protocol clauses + versioned DescriptorSet + typed custom options
+                         |
+                         v
+                SourceContract S
+                         |
+             LoadSpec / Load relation
+                         |
+                         v
+                NormalizedPlan D
+                         |
+       independent plan semantics / CoreSyntax
+             /           |             \
+            v            v              v
+        EncSpec        DecSpec       Reject/Resource
+            \            |              /
+             \           v             /
+              generic constructor + composition proofs
+                         |
+                         v
+                Rust refinement relation
+                         |
+                         v
+            NAS adapter conformance (first)
+                         |
+                         v
+            PFCP adapter conformance (second)
+```
+
+Each arrow is a proof obligation. In particular, a theorem about a hand-authored CoreSyntax tree cannot be counted as a Load theorem unless the source descriptor and the actual loader output are connected to that tree.
+
+## 3. Typed domains: eliminate ambiguous representations
+
+The current `CodecModel.lean` uses `List Nat` for wire bytes and `List (Nat × Nat)` for messages. Those are too weak: a byte can be greater than 255, a field has no declared type or stable descriptor identity, and absent/present-zero/unknown are not represented distinctly.
+
+The replacement model should use the following abstract domains. The exact Lean encoding (structures, inductives, `Fin`, `Array`, or finite maps) remains an implementation choice, but the invariants below are mandatory.
+
+### 3.1 Wire and positions
+
+- **Octet:** a value in the closed range 0–255, represented by `Fin 256` or an equivalent type with a proved range invariant.
+- **Wire:** a finite ordered sequence of Octets. There is no implicit modulo conversion from Nat to Octet.
+- **BitPos:** a non-negative bit coordinate into a Wire. The canonical formal coordinate is MSB-first, where bit position 0 is the most-significant bit of octet 0.
+- **OctetPos:** a byte coordinate. Conversion between OctetPos and BitPos is explicit and proved; it is never inferred from an unlabelled Nat.
+- **Region:** a half-open interval `[start, end)` in BitPos, with `start ≤ end ≤ wireBitLength`. A child region must be contained in its parent.
+- **Cursor:** a position plus its active region. Every successful primitive states the exact cursor transition. Failed operations do not silently advance it.
+
+Use bit positions as the canonical internal unit because NAS contains bit-level fields. Public APIs and protocol adapters may expose octet consumption where appropriate, but conversion and alignment conditions must be explicit. The decoded observation must state whether the consumed end is bit-aligned.
+
+### 3.2 Stable field and rule identity
+
+A field cannot be identified only by an arbitrary Nat. Use stable identities tied to the source contract, for example:
+
+- source file / descriptor identity;
+- fully qualified message name;
+- Protobuf field number and name;
+- custom rule/extension identity where a wire rule is not identical to a Protobuf field;
+- contract and Schema version.
+
+A normalized `FieldId` must retain provenance back to this source identity. Repeated runtime instances additionally need an instance path/index; a schema field identity is not a runtime instance identity.
+
+Rule IDs, region IDs, branch IDs and delegation interface IDs must be distinct typed identities, not interchangeable Nats.
+
+### 3.3 Typed values and presence
+
+Use a typed value algebra derived from Protobuf field descriptors (unsigned/signed integer, boolean, enum, bytes, text if supported, nested message, repeated collection, and oneof selection). Do not encode every field as an untyped integer pair.
+
+Presence and evaluation knowledge are separate:
+
+| State | Meaning | Must not be confused with |
+|---|---|---|
+| Absent | The field is not present in this message instance | Present with zero/default |
+| Present(value) | The field is explicitly represented, including zero/default | Absent |
+| Known(value) | A condition dependency has been evaluated and its value is available | Merely declared in the Schema |
+| ExplicitlyAbsent | A condition dependency is known not to be present | Unknown |
+| NotYetAvailable | A dependency exists but cannot be evaluated at this point | False / absent |
+| ExternalInputMissing | A required call-context fact was not supplied | A protocol field omission |
+| Malformed/Contradictory | Supplied data violates the source or runtime contract | A normal value state |
+| Unsupported | The requested source construct is outside the declared engine language | Malformed wire input |
+| ResourceExhausted | A valid operation cannot proceed within the supplied budget | Unsupported semantics |
+
+Malformed, unsupported and resource-exhausted are outcomes/errors, not values in the decoded message.
+
+The condition evaluator must be at least three-valued (true / false / unknown), with the reason for unknown retained. A missing external input must not be converted to false. A malformed contradiction must not be treated as unknown.
+
+### 3.4 Context and maps
+
+The current association-list context permits duplicate keys while lookup silently selects the first. Replace it with a finite map or an association list carrying a proved uniqueness invariant. Each key has a declared type and provenance. Distinguish:
+- protocol-message facts;
+- lexical scope facts;
+- explicit caller-supplied invocation context;
+- loader-time static facts.
+
+These namespaces must not accidentally shadow or satisfy one another.
+
+## 4. SourceContract and Load semantics
+
+### 4.1 SourceContract
+
+The source model must represent at least:
+
+- DescriptorSet identity, version and source provenance;
+- message and field identities, types, cardinality, explicit presence and oneof membership;
+- meaningful declaration/layout order;
+- all typed custom options/extensions that can affect wire meaning;
+- protocol registry/dispatch metadata;
+- protocol clause references and interpretation version;
+- unknown options, including whether they are wire-affecting or required to interpret a declared construct.
+
+Unknown wire-affecting metadata must fail closed. It cannot be discarded during parsing or normalization.
+
+### 4.2 Load relation
+
+Define a relation (or a total function plus a separately specified result relation):
+
+`LoadSpec(S, D, result)`
+
+where `S` is a SourceContract and `D` is an immutable NormalizedPlan.
+
+The successful relation must require:
+1. every source field/rule that affects wire meaning is represented in the plan;
+2. stable identity and provenance are preserved;
+3. types, presence, oneof membership, ordering and custom-option meaning are preserved;
+4. all references resolve according to the declared scope rules;
+5. all regions, offsets, widths, lengths and dispatch selectors are well-formed;
+6. every constructor is in the declared supported language;
+7. unsupported or contradictory required semantics are rejected rather than omitted.
+
+State Load soundness and completeness separately:
+
+- **Load soundness:** if Load succeeds with plan D, D denotes the same wire-relevant meaning as S.
+- **Load completeness:** if S is well-formed and every required construct is supported under profile P, Load can produce a corresponding D.
+
+The proof must not define source meaning by executing the Rust or Go loader. Source and plan interpretations are independent.
+
+### 4.3 Source-to-plan preservation
+
+Define `MeaningSource(S)` and `MeaningPlan(D)` independently. The preservation theorem should establish observational equivalence for the declared protocol semantics, not merely structural similarity between descriptors and syntax trees.
+
+At minimum, compare:
+- accepted Encode values and permitted bytes;
+- accepted Decode bytes and decoded values;
+- consumption boundaries and retained information;
+- rejection classes/stages for unsupported or contradictory source constructs;
+- resource-relevant structural bounds where the source contract constrains them.
+
+A real DescriptorSet vertical slice is required before declaring T0 complete.
+
+## 5. CoreSyntax: a small typed grammar with explicit semantics
+
+The final grammar should be minimal and compositional. The following is a candidate semantic inventory, not a commitment to the current Lean inductive constructors.
+
+| Semantic family | Required meaning | Static obligations |
+|---|---|---|
+| Primitive field | Fixed-width bits/octets, bounded integer, signedness and byte/bit order | Width/range, coordinate and region bounds |
+| Sequence | Ordered composition of child operations | Deterministic order and cursor composition |
+| Bounded region | Child execution within an explicit parent-derived region | Unit, origin, header inclusion, overflow and exact/trailing policy |
+| Choice | Discriminator/oneof/guard-selected branch | Selection uniqueness or explicit priority/equivalence |
+| Presence | Mandatory/optional/conditional with direction-specific rules | Dependency availability and absent-vs-zero semantics |
+| Condition | Typed expression over declared facts | Type correctness, dependency set and unknown behavior |
+| Repetition | Fixed/count/marker/boundary-bounded repetition | Finite bound or strict progress measure |
+| Placement region | Anchor plus ordered segments in a declared coordinate frame | Coverage, disjointness/ownership, widths and bounds |
+| Nested message | Child plan under a parent region and instance identity | Parent containment and scope correctness |
+| Opaque bytes | Preserve uninterpreted bytes without claiming inner semantics | Explicit length and boundary |
+| Delegation | Transfer a bounded payload to a separately specified codec/interface | Interface contract, exact boundary and receipt/result semantics |
+| Dispatch | Select a message plan from explicit selector/header facts | Registry uniqueness and unknown-selector rejection |
+
+Two pairs in the current skeleton require a deliberate decision rather than accidental duplication:
+
+- `bitfieldPlacement` and `absolutePlacement`: unify them if both are one field placed in a coordinate frame; retain distinct constructors only if their operational semantics or proof obligations differ in a way that cannot be represented by a typed coordinate-frame parameter.
+- `opaquePreserve` and `delegatedBoundary`: these are not automatically duplicates. Opaque preservation treats bytes as uninterpreted data; delegation invokes another codec under a contract. Keep them separate unless a formal counterexample shows equivalent observations.
+
+Every constructor must define, independently for Encode and Decode:
+- input/output value relation;
+- region and cursor transition;
+- condition/presence dependencies;
+- failure/rejection behavior;
+- progress and resource charge;
+- composition rule;
+- source custom-option mapping.
+
+A constructor is not specified merely because it appears in an inductive type.
+
+## 6. Independent operation specifications
+
+Define the protocol-level specification independently from the engine's execution relation.
+
+### 6.1 Encode
+
+`EncSpec(P, S, C, X, B)`
+
+means: under profile P, source contract S, invocation context C and structured value X, the protocol permits encoding exactly to wire B.
+
+The relation must define:
+- admissible value types and field identities;
+- required/forbidden fields and direction-specific presence;
+- value ranges and enum/oneof constraints;
+- permitted byte order, bit order and layout;
+- length/count values and all derived fields;
+- whether multiple wire representations are permitted;
+- observable output and any canonical encoding rule.
+
+### 6.2 Decode
+
+`DecSpec(P, S, C, B, X, K, R)`
+
+means: under the same independent protocol contract, bytes B may be decoded as value X, with consumed end K and retained information R.
+
+It must define:
+- admissible wire inputs;
+- exact region/consumption boundary;
+- absent vs present-zero vs unknown semantics;
+- repeated ordering and instance identity;
+- handling of unknown/reserved/unsupported values;
+- retained/skipped information where contractually observable;
+- whether trailing bytes are permitted by the enclosing contract.
+
+Decode must not be defined as “whatever Encode can produce”. Encode and Decode domains may differ.
+
+### 6.3 Engine execution relations
+
+Define separate operational relations over the normalized plan:
+
+- `ExecEncode(D, C, budget, X, outcome)`
+- `ExecDecode(D, C, budget, B, outcome)`
+
+These describe the formal engine semantics, not Rust yet. They must not call the implementation.
+
+Then prove:
+
+- **Encode soundness:** every successful ExecEncode outcome satisfies EncSpec.
+- **Encode completeness:** every value in the explicitly declared admissible Encode domain has at least one permitted encoding and the engine can produce a permitted result within budget.
+- **Decode soundness:** every successful ExecDecode outcome satisfies DecSpec, including exact consumed end and retained information.
+- **Decode completeness:** every wire input in the explicitly declared admissible Decode domain is accepted and decoded according to DecSpec within budget.
+
+Completeness is always relative to a declared profile, supported constructor set, context and budget. Never state “all NAS” without fixing those domains and versions.
+
+## 7. Rejection semantics
+
+Define a separate `RejectSpec` rather than treating any returned error as success.
+
+It must distinguish at least:
+- invalid/contradictory DescriptorSet or custom options (Load stage);
+- unsupported required constructor/option (Load stage);
+- missing required invocation context;
+- malformed/truncated/out-of-bound wire input;
+- invalid structured value for Encode;
+- unknown/ambiguous discriminator or branch;
+- arithmetic overflow;
+- resource budget exhaustion;
+- internal invariant failure (should be unreachable for a well-formed plan and valid call).
+
+For each class, specify:
+- whether rejection is mandatory or permitted;
+- earliest required rejection stage;
+- observable error category;
+- cursor/consumption behavior;
+- whether partial output is observable (default: no successful partial output);
+- error precedence when multiple faults coexist.
+
+The proof must include both must-accept and must-reject witnesses. An always-rejecting engine is not complete; an always-accepting engine is not sound. A model theorem must not be discharged vacuously by an empty supported domain.
+
+## 8. Resource and termination semantics
+
+Keep resource cost and termination separate, but compositional.
+
+The budget dimensions should cover at least descriptor bytes, input octets, output octets, nesting depth, repeated items, evaluation steps and allocated bytes. For each constructor define its charge and how child charges compose.
+
+- Additive dimensions (for example total evaluated steps or allocated bytes) need an explicit cumulative composition rule.
+- Peak dimensions (for example maximum nesting depth) need a max/stack-depth composition rule, not an accidental sum.
+- Input/output size dimensions are constrained by actual input/output and must not be returned as all-zero constants.
+- Budget checking must happen before an operation can exceed the declared limit or expose partial success.
+
+Define a well-founded progress measure for recursive/nested/repeated execution. Each repeated iteration must either consume a finite declared count, consume a strictly positive amount from a bounded region, or decrease another explicit well-founded measure. A marker-driven loop that can succeed without progress is not admissible.
+
+The formal resource model must specify the outcome when a budget is insufficient. It must not claim whole-runtime termination from Lean totality over an unrelated finite-list helper.
+
+## 9. Trace and observable result
+
+A trace is useful only if its observations are defined. Specify which of the following are contract-visible:
+- successful bytes or decoded typed value;
+- exact consumed end and its unit;
+- retained/unknown data;
+- error class and stage;
+- resource usage or budget exhaustion;
+- partial output/side effects (preferably prohibited).
+
+Do not make internal step numbers part of the protocol contract unless required. Trace safety must be a predicate over concrete events, not `True`.
+
+## 10. Rust refinement boundary
+
+After the abstract model and a minimal Rust vertical slice are stable, define representation relations for:
+- Lean Octet ↔ Rust `u8`;
+- Lean Wire ↔ Rust byte slice / owned buffer;
+- BitPos/Region/Cursor ↔ Rust cursor and bounded slice;
+- FieldId/typed values/presence ↔ generated Protobuf and runtime value representation;
+- BudgetVec ↔ Rust budget counters;
+- formal outcomes/errors ↔ Rust result/error enums.
+
+For each public Rust entry point and reachable constructor path, prove or explicitly leave unproved:
+- returned success simulates the formal execution relation;
+- returned error satisfies RejectSpec and error mapping;
+- no out-of-bounds access, integer overflow or panic on declared inputs;
+- no successful partial output on failure;
+- resource charges and termination satisfy the declared contract.
+
+A Go theorem or Go/Rust differential test may guide the proof but does not discharge this relation.
+
+## 11. Proof order and smallest meaningful vertical slice
+
+Do not start by proving every NAS message. Prove the reusable engine.
+
+Recommended sequence:
+
+1. **Base domains:** bounded octets, typed identities, typed values, presence/knowledge states, unique contexts, positions and regions.
+2. **One primitive:** a fixed-width field with explicit MSB-first coordinates, checked value range, exact cursor movement, and independent Encode/Decode relations.
+3. **Sequence composition:** prove that two adjacent bounded operations compose without changing each other's region or values.
+4. **Bounded length:** a length-prefixed child region with truncation, overflow, exact consumption and resource behavior.
+5. **Presence/choice:** three-valued conditions and deterministic branch selection.
+6. **Repeated/nested:** explicit instance identity, parent region and a decreasing progress measure.
+7. **Placement/dispatch/delegation:** add only after their constructor contracts and composition are closed.
+8. **Load vertical slice:** one real DescriptorSet construct maps to the proved plan constructors with a preservation theorem.
+9. **Rust vertical slice:** implement exactly that slice and prove representation/refinement for its reachable paths.
+10. **NAS conformance:** expand descriptor coverage by reusing proved constructs; PFCP only after NAS generic boundaries are stable.
+
+Choose the first real NAS vertical slice from the current Descriptor inventory and the smallest constructor set that exercises a meaningful end-to-end path. Do not choose a message solely because it is easy to hard-code.
+
+## 12. Exit criteria for this design
+
+This design is ready for independent review when:
+
+- all domain types and invariants are specified;
+- SourceContract and Load soundness/completeness are formalized;
+- CoreSyntax constructor inventory is closed and duplicate concepts justified;
+- EncSpec and DecSpec are independent and non-vacuous;
+- RejectSpec specifies must-accept/must-reject behavior and error observations;
+- ResourceSpec defines actual charges, budget outcomes and progress;
+- every theorem has explicit assumptions and observable conclusions;
+- a concrete nonempty valid case and invalid case exist for each direction;
+- the T0–T8 ↔ F01–F08 crosswalk is reflected in the single ledger;
+- the exact existing Go proof assets are classified only within their proven abstract domains;
+- an independent reviewer accepts the full dependency chain.
+
+**No proof-completion claim is made by this document.** It is a design proposal that must be reviewed before its definitions are translated into Lean source.
