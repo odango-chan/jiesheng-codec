@@ -107,6 +107,7 @@ def load(descriptor_set: ReadableBuffer, *, profile: ProfileSelector,
          limits: LoadLimits | None = None) -> Codec: ...
 
 class Codec:
+    def close(self) -> None: ...
     def decode(self, data: ReadableBuffer, *,
                context: DecodeContext | None = None,
                message: MessageSelector | None = None,
@@ -190,6 +191,7 @@ Rust 模块路径、Debug 字符串和内部 Node ID 不是公共 API。
 | Python 异常 | 含义 |
 |---|---|
 | `CodecError` | 合同可见错误的基类 |
+| `ClosedCodecError` | Codec 已关闭后仍调用其方法 |
 | `LoadError` | Load 无法生成有效 ProfilePlan |
 | `InvalidDescriptorError` | Descriptor/SourceContract 格式错误或矛盾 |
 | `UnsupportedFeatureError` | 必需构造/元数据超出支持 Profile |
