@@ -113,9 +113,42 @@ The repository contains the first measurement POC. Production Rust architecture,
 
 The architecture and Rust implementation are a single traceable contract, not independent descriptions. A semantic change must update the relevant design section and formal obligation before or in the same PR as the Rust implementation. Each requirement/constructor must map to its source Schema option, CoreSyntax semantics, Lean obligation, Rust module/function, and tests in one traceability ledger.
 
-If the implementation and design disagree, do not assume the implementation is correct. Resolve the conflict against the protocol standard and accepted source contract, update the formal model independently, then align Rust and tests. Code-only changes are acceptable only for demonstrated behavior-preserving refactors. Every PR must state the affected requirement IDs, document sections, exact Rust paths, proof/test evidence, and compatibility decision. See [Formal Verification Agent instructions](../Agent.md) §12.
+If the implementation and design disagree, do not assume the implementation is correct. Resolve the conflict against the protocol standard and accepted source contract, update the formal model independently, then align Rust and tests. Code-only changes are acceptable only for demonstrated behavior-preserving refactors. Every PR must state the affected requirement IDs, document sections, exact Rust paths, proof/test evidence, and compatibility decision. See [Formal Design Agent instructions](AGENTS.md) §12.
 
 
-## 12. Engineering acceptance clarification
+## 12. Overall design gate
 
-The generic architecture is not considered complete merely because the layers are named. The current acceptance gate is a logically consistent and implementable contract: source Schema mapping, normalized-plan semantics, constructor state transitions, failure/boundary behavior, composition, Rust API mapping, and executable tests. Lean theorem development is optional future assurance, not a prerequisite for the first bounded Rust implementation slices.
+The complete generic design must be finished and accepted before Rust implementation begins. This gate applies to the whole design, not to individual constructors or vertical slices.
+
+The design must cover the complete constructor inventory, all constructor interactions, source Schema mapping, independent Load/Encode/Decode/Reject/Resource semantics, Rust-facing contracts, NAS conformance scope, and PFCP reuse analysis. Cross-document consistency and an independent overall review are mandatory. Lean theorem development is optional future assurance. It is not a prerequisite for design acceptance.
+
+A locally complete Primitive, Sequence, or other constructor does not authorize implementation. The Owner must explicitly accept the complete design and authorize the transition.
+
+
+## 13. Overall design objective and success criteria
+
+Jiesheng Codec is one protocol-neutral, Schema-driven binary Codec engine implemented in Rust. It consumes Protobuf DescriptorSets and typed protocol-specific custom options. Load validates the source description and compiles an immutable execution plan. Decode converts bounded protocol wire input into structured values. Encode converts admissible structured values into protocol wire output.
+
+The engine uses a finite set of generic, composable wire-semantic constructs. Protocol-specific meaning belongs in standards-derived metadata and adapters. The generic core must not contain message-name or field-identity branches for NAS or PFCP.
+
+The primary reuse criterion is: a new message that uses already-supported generic constructs is enabled by adding or updating its Schema/Descriptor metadata and conformance evidence. It does not require a message-specific engine implementation or a new proof of the generic engine. A new generic construct is justified only when a standards-derived wire behavior cannot be represented clearly and safely by composition of existing constructs.
+
+Correctness is established in layers: (1) Source Schema faithfully records protocol requirements; (2) Load preserves all wire-relevant source semantics in the normalized plan or rejects unsupported/ambiguous metadata; (3) independent constructor and composition contracts define Encode and Decode behavior; (4) Rust execution refines those contracts; (5) NAS and PFCP adapters conform to their standards. Encode and Decode are specified independently. Go differential results are supplementary evidence, not the correctness definition.
+
+The design is ready for implementation only when the full constructor inventory, typed contracts, required compositions, Schema-to-CoreSyntax mapping, Rust API/resource/error/ownership contracts, NAS mapping, PFCP reuse analysis, examples/counterexamples, bilingual documents, and independent overall review are complete. The Owner must accept the complete design and explicitly authorize implementation.
+
+## 14. Existing NAS Schema baseline and minimal-change policy
+
+NAS is not a hypothetical future Schema exercise. A full 5GS NAS Protobuf Schema already exists in odango-chan/ca-schemas. The current design baseline is commit 73b5a7cba27c92217933cec87d414cf408812888. It is Schema 2.4.0, with custom options in contracts/nascodec/v1/nas_options.proto and registry v8 containing 833 rules. Its DescriptorSet is packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb, SHA-256 858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca.
+
+The package describes 58 messages (37 5GMM, one security-protected wrapper, 20 5GSM), 177 structurally complete IE definitions, 669 message-content rows, and 427 IE occurrences. Its full-schema structural verification reports PASS=10017, FAIL=0, SKIP=73, PARTIAL=0 against pinned TS 24.501 V19.6.2 material. These are Schema validation results, not Codec runtime correctness results.
+
+The Schema is structurally comprehensive but not a fully executable NAS Codec. The package records three INCOMPLETE rules in the full registry and 258 external-context presence conditions marked SEMANTIC_ONLY. NAS binary Decode/Encode runtime is not implemented there. Its rights status remains review-required. Preserve these limitations in the design and conformance matrix.
+
+Use the existing NAS Schema as the first real protocol instance. Do not redesign NAS from scratch. Do not create a parallel NAS schema, duplicate metadata catalogue, or message-specific Codec model. First map the existing .proto sources, custom-options contract, embedded rule registry, DescriptorSet identity, and readiness evidence into generic CoreSyntax. Classify every option/rule as directly represented, losslessly normalized, requiring a generic construct, delegated with known boundary, unsupported/incomplete, or a Schema defect.
+
+Preserve the existing Schema by default. Change ca-schemas only when the mapping audit proves a missing normative requirement, an unrepresentable semantic distinction, ambiguity that cannot be resolved by lossless normalization, or a verified Schema correctness/provenance defect. Do not change Schema to fit a preferred Rust type or incomplete CoreSyntax proposal. Any proposed change must identify the protocol clause, exact affected metadata, why normalization/composition is insufficient, smallest additive correction, compatibility impact, and evidence updates. Keep Schema changes in ca-schemas with separate review and explicit authorization.
+
+The NAS Schema is a conformance fixture, not the definition of the generic language. PFCP must be inventoried independently. Reuse generic constructs only where semantic assumptions match.
+
+Reference: [pinned NAS Schema package](https://github.com/odango-chan/ca-schemas/tree/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1).
