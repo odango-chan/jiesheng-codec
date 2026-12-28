@@ -1,5 +1,7 @@
 # Jiesheng Codec — Architecture
 
+[English](architecture.md) · [简体中文](architecture.zh-CN.md)
+
 **Status:** design baseline, pending review  
 **Date:** 2026-12-28  
 **Scope:** protocol-neutral Rust Codec; NAS first, PFCP second
