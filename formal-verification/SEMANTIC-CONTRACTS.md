@@ -828,7 +828,7 @@ These remain unresolved and must be decided with evidence before the design gate
 6. exact error precedence where normative/API constraints do not determine it;
 7. numerical cost coefficients and stable resource-accounting version;
 8. delegated codec trust and proof interface;
-9. Rust verifier/toolchain and TCB;
+9. Rust verifier/toolchain and TCB (future assurance decision; not required for current engineering design acceptance);
 10. exact canonicalization relation for each protocol profile.
 
 These are design decisions, not details to guess in Lean. Where a standard or accepted Schema determines an answer, cite that authority and close the decision. Otherwise define the profile policy and compatibility impact.
@@ -1127,3 +1127,12 @@ After that slice passes, extend the design and implementation constructor by con
 The first implementation slice is specified in ../docs/wire-primitives-design.md. The generic semantic document describes the wider language; the slice document is the more concrete engineering contract for Wire, Primitive, and contiguous Sequence. If a broad statement in this document is less precise than the slice contract, use the slice contract for that implementation and update the generic model during the next synchronization review.
 
 The present phase is accepted by logical consistency and implementation readiness, not by Lean coverage. A future Lean model may encode selected stable contracts, but the Rust slice must not wait for that work.
+
+
+## 22. Engineering review disposition — 2026-12-28
+
+The current semantic proposal is a useful architecture and vocabulary baseline, but it is not yet a closed implementation contract. The engineering review findings and required decisions are tracked in [GENERIC-DESIGN-REVIEW-2026-12-28.md](../docs/GENERIC-DESIGN-REVIEW-2026-12-28.md).
+
+In particular, do not treat the current equations as sufficient merely because they are quantified. The review must resolve cursor/addressing consistency between Primitive and Sequence, exact parent cursor behavior for BoundedRegion/Choice/Repeat, selector and presence fact acquisition, termination on malformed remainders, Placement branch/gap/ownership semantics, root output coverage, resource units/accounting, and the actual DescriptorSet-to-plan mapping.
+
+This phase is accepted by logical consistency and implementation readiness. Lean translation, T0–T8 proof completion, and selection of a universal Rust verifier/TCB are not gates for the current engineering review or a bounded Rust implementation slice.
