@@ -172,3 +172,10 @@ The T5/T6 contracts also include explicit must-reject obligations: malformed/tru
 - The proposal defines bounded wire/value domains, typed identities and presence, coordinate frames, SourceContract/Load relations, candidate CoreSyntax, constructor-level Encode/Decode semantics, independent protocol denotations, operational execution relations, rejection, resource/progress, composition, no-per-message theorem, and counterexample classifications.
 - This is design evidence only. No Lean semantic implementation, Rust implementation, or refinement proof is claimed.
 - Remaining design gate: independently review the quantified relations and constructor rules; close the profile-specific open decisions; bind actual DescriptorSet extraction and Load output; select the Rust verification method/TCB. See §§14, 17–19 of the semantic-contract proposal.
+
+
+## 8. First engineering implementation slice — 2026-12-28
+
+- Added docs/wire-primitives-design.md as the concrete contract for NAS source bit-coordinate conversion, internal BitPos, bounded read/write, numeric width, shared-octet ownership, Sequence cursor semantics, Rust API, and WIRE-001..WIRE-020.
+- Added explicit root output coverage policies, field-vs-plan responsibility, failure atomicity, error stage/state guarantees, and a DescriptorSet-to-plan mapping checkpoint.
+- This is design-only. Rust implementation has not been started by this update; the slice requires review before implementation.
