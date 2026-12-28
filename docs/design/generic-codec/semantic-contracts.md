@@ -492,6 +492,104 @@ Before replacing the current execution grammar:
 
 This proposal does not turn Jiesheng into a general ASN.1 compiler; require NAS/GTP/PFCP to use BER/PER; equate Tag with IEI, SIZE with Length/Count, or OPTIONAL with 3GPP Conditional; or authorize Schema migration, Rust implementation, or formal proof work.
 
+### 2.7.11 Constructor-by-constructor lowering contract
+
+This matrix makes the proposed two-plane split operational. The Type plane describes the abstract value. The Wire plane describes its physical representation. One current PlanNode may lower to several target objects. Lowering must preserve observable behavior; it is not a mechanical rename.
+
+| Current node | Type plane | Component / constraint plane | WirePlan plane | Required preservation |
+|---|---|---|---|---|
+| C1 Primitive(PrimitiveSpec) | Boolean, Integer, Enumerated, BitString, OctetString, or Null, selected by abstract value semantics | FieldId; directional Carrier/Encode/Decode domains; enum mapping; reserved policy; provenance | PrimitiveEncoding(type, width, unit, signedness, byte/bit order, bit mapping); parent supplies position | Preserve representable carrier set, independent Encode/Decode domains, bit ownership, width/unit, sign interpretation, and exact consumed extent. Storage type alone never chooses abstract type. |
+| C2 Sequence(children, tail) | Sequence(Component*) when it represents an abstract ordered structure | Component order, FieldId identity, per-component Presence/Constraint | SequenceLayout(ordered bindings, cursor/tail policy); may contain regions or positioned segments | Preserve semantic order, cursor threading, atomic failure, exact tail/remainder behavior, and single-writer ownership. Abstract SEQUENCE does not imply contiguous wire layout. |
+| C3 BoundedRegion(boundary, child, tail) | No new abstract type; child retains its TypeExpr | Length/Count source references and value constraints; provenance | Region(boundary expression, unit, origin, inclusion, child plan, tail policy) | Preserve checked arithmetic, prefix/header inclusion, parent containment, exact child end, and explicit trailing-data handling. Type SIZE cannot replace wire boundary. |
+| C4 Choice(selector, branches) | Choice(Alternative*) | Alternative identities, branch constraints, selector-to-alternative mapping | ChoiceLayout(selector source, extraction/ownership, branch plans, unknown/ambiguity policy) | Preserve exactly-one or declared priority semantics, selector consumption/position, selector/value agreement, unknown handling, branch bounds, and selector bit ownership. |
+| C5 Presence(spec, child) | No new TypeExpr; child type is unchanged | Component.PresenceSpec = Required / Optional / Conditional / Defaulted; independent Encode and Decode predicates/dependencies | No standalone wire operator after normalization; parent layout conditionally includes or skips child WirePlan | Preserve absent vs present-zero vs Unknown; Unknown is not False; absent consumes/writes nothing; present executes child; retain direction asymmetry and fact-availability/pre-read/deferred-check rules. |
+| C6 Repeat(spec, element) | SequenceOf(element TypeExpr) | Repeated Component identity; directional cardinality; element constraints; order/duplicate policy | SequenceOfLayout(termination, optional count binding, element plan, progress, tail policy, iteration/resource limit) | Preserve list order and instance indices; distinguish termination, semantic cardinality, and operational limit; reconcile FieldCount with list length; never truncate; prove positive progress or finite count. |
+| C7 Placement(spec, segments) | Usually no new type; segments bind existing Components/TypeExprs | Segment-to-FieldId bindings, branch predicates, shared-bit alias/ownership declarations | Placement(anchor, coordinate frame, ordered segments, regions, masks, coverage/gap policy) | Preserve anchor uniqueness, coordinate conversion, active-path bounds, pairwise bit ownership, exactly-once execution, semantic order independent of physical offset, and neighboring-bit preservation. |
+| C8 Nested(messageId, child) | TypeRef(TypeId) for a reusable declared type; otherwise inline Sequence/Choice/SequenceOf | Declared type identity, child FieldIds, lexical Scope and InstancePath rules | Shared subplan/reference plus bounded child Region; recursion/depth measure if supported | Preserve parent boundary, child identity, lexical isolation, Scope restoration, finite execution, and atomic nested failure. TypeRef itself implies no wire wrapper. |
+| C9 OpaqueBytes(length, retention) | OctetString; opaque is an interpretation/retention policy, not an ASN.1 type | Exact byte identity, retention/exposure policy, provenance | OpaqueBytes(length boundary, retention policy), or equivalent bounded octet-copy operation | Preserve exact bytes and length where required, including leading zeroes; do not inspect inner structure or claim delegated validation. |
+| C10 Delegate(interface, length, contract) | InterfaceContract-declared input/output TypeExpr; not an untyped escape hatch | Interface/Profile/version identity, direction support, value contract, provenance | Delegate(interface, exact bounded region, error/resource/retention contract) | Preserve exact input slice and consumed extent; prohibit sibling escape; account for remainder, errors, and budget; state external trust/proof assumptions. |
+| C11 Dispatch(spec, registry) | No message-value TypeExpr by itself; selected entry has its own TypeExpr | Profile/message/IE identities, selector domain, aliases, Registry provenance | ProfilePlan.DispatchTable before MessageEntry execution; local Choice only if observationally equivalent | Preserve unique key resolution, selector extraction, alias normalization, unknown/ambiguous rejection, selected boundary, and Encode MessageId-to-key consistency. |
+
+#### Normalization rules
+
+1. TypeExpr is not a PlanNode alias. ASN.1 abstract Sequence and wire SequenceLayout are related but not identical.
+2. Presence is metadata, not a wire value. It may cause a parent layout to skip a child, but consumes no selector or bytes by itself.
+3. SequenceOf is an abstract ordered collection. A RepeatSpec is still needed to define wire termination and collection boundaries.
+4. Region is a boundary, not a type. A bounded OCTET STRING may have both an OctetString TypeExpr and a Region/Length WirePlan.
+5. Placement is orthogonal to abstract structure. A Sequence may be contiguous; Placement can map logical components to non-contiguous or shared-octet regions.
+6. Dispatch belongs to ProfilePlan routing. Do not place top-level message dispatch in the value-level Choice namespace unless selector, errors, boundary, and observations are proven equivalent.
+7. TypeRef reuses a definition; it is not Nested's wire wrapper. Length, Tag, Identifier, and enclosing boundary are separate.
+8. OpaqueBytes and Delegate remain distinct. One copies uninterpreted bytes; the other invokes another codec and returns a typed delegated result.
+9. Length, Count, Condition, Scope, and Selector are typed parameters/relations, not new TypeExpr constructors.
+
+### 2.7.12 Worked abstract lowering patterns
+
+These are schematic patterns, not mappings of particular NAS IEs. Concrete mapping requires a pinned Schema fragment and normative clause.
+
+**A. Fixed-width numeric field**
+
+~~~text
+Component(field_id, Integer, Required, ValueRange, wire_binding)
+  -> PrimitiveEncoding(Integer, width, signedness, byte_order, bit_order)
+~~~
+
+A four-bit numeric code remains Integer or Enumerated according to its abstract meaning. Width belongs to PrimitiveWireSpec. If the abstract value is a four-bit flag vector, BitString is appropriate.
+
+**B. Conditional child in an ordered structure**
+
+~~~text
+Sequence(
+  Component(A, Integer, Required, ...),
+  Component(B, OctetString, Conditional(cond), ...)
+)
+  -> SequenceLayout(
+       A: PrimitiveEncoding(...),
+       B: conditionally included child WirePlan
+     )
+~~~
+
+Resolve condition dependencies and direction before committing the branch. When B is absent, it contributes no wire bits and no fabricated default. Encode and Decode may use different predicates.
+
+**C. Length-delimited repeated values**
+
+~~~text
+Component(items, SequenceOf(ItemType), presence, cardinality, ...)
+  -> Region(length_determinant,
+       SequenceOfLayout(RegionExhaustion, ItemWirePlan, progress, limits))
+~~~
+
+The outer Region defines the exact byte/bit boundary. SequenceOf defines the abstract ordered list. SequenceOfLayout defines termination and progress. Cardinality and resource limits remain independent. Do not invent a Count field if the protocol uses only a length boundary.
+
+**D. In-message CHOICE**
+
+~~~text
+Component(payload, Choice(Alternative*), presence, constraints, ...)
+  -> ChoiceLayout(selector_source, branch_map, branch_wire_plans)
+~~~
+
+The selector may be consumed at the current cursor, read from an available fact, or read from a positioned region. It must not be confused with the top-level ProfilePlan Dispatch key.
+
+### 2.7.13 Migration gate and unresolved design obligations
+
+This matrix is a proposed target mapping. It does not prove that every current constructor can be represented by the proposed grammar. Before replacing C1–C11, close these obligations:
+
+| Obligation | Required evidence | Status |
+|---|---|---|
+| Type identity and recursive references | TypeId allocation, alias/cycle rules, shared-node identity, recursion policy | OPEN |
+| Component identity and repeated instances | Stable FieldId plus InstancePath/index semantics; duplicate/unknown handling | OPEN |
+| Presence normalization | Proof that wrapper removal preserves Encode/Decode predicates, Unknown behavior, cursor, and atomicity | OPEN |
+| Sequence versus Placement | Counterexamples and a disjoint decision rule for cursor order versus positioned layout | OPEN |
+| Choice versus Dispatch | Equivalence conditions and explicit non-equivalent registry behavior | OPEN |
+| Region/Length/Count composition | Unit, origin, prefix inclusion, exactness, Count-to-cardinality implication | OPEN |
+| OpaqueBytes versus OctetString | Exact retention and public-value contract; whether opaque operation can be a WirePlan policy | OPEN |
+| Delegate trust boundary | Versioned interface, errors, budget, consumed extent, external proof assumptions | OPEN |
+| Schema source representation | Lossless mapping from current Protobuf options/Registry; no premature field-number changes | OPEN |
+| NAS-first completeness | Standards-backed mapping of pinned NAS source inventory with unresolved entries explicit | OPEN |
+| PFCP reuse | Independent PFCP requirements and counterexample-based gap analysis | OPEN |
+| Rust representation | TypeExpr/WirePlan Rust types and ownership without collapsing semantic layers | OPEN |
+
+A row in this matrix is not evidence that its obligation is complete. The next artifact must be a source-backed NAS mapping ledger: each relevant NAS source item links its standard requirement, TypeExpr/Component/Constraint, WirePlan, lowering rule, and unresolved decision. Only after this ledger and the PFCP gap review are accepted should the grammar, Rust mapping, and proof inventory be rewritten.
+
 ## 3. Minimal CoreSyntax grammar
 
 ### 3.1 Grammar
