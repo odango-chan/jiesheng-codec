@@ -1,5 +1,7 @@
 # POC and Design Plan
 
+**Status:** Historical feasibility plan. Its engineering-design phase sequence has been superseded by the current design Issues #5–#10. The POC evidence remains valid only within the limitations stated below.
+
 ## Goal
 
 Use a fair Rust-vs-Go POC to establish foundational feasibility, then design a protocol-neutral Rust Codec before implementing NAS and PFCP adapters. The POC is not the production architecture and does not justify an end-to-end performance claim.
