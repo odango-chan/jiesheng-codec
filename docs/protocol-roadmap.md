@@ -23,31 +23,31 @@ For every existing Schema option and rule kind, report source expressibility, no
 
 ### Representative design examples
 
-Choose examples from the existing real DescriptorSet after inventory. Use them to validate the complete design. These examples do not authorize implementation before the whole-design gate. It must include:
+Choose examples from the existing real DescriptorSet after inventory. Use them to validate the complete design. These examples do not authorize implementation before the whole-design gate. They must include:
 - standards-derived field expectations independent of Go;
 - field-by-field Decode assertions, not only Decode→Encode;
 - Encode byte assertions;
 - round-trip where justified;
 - malformed/truncated/boundary cases;
 - exact consumed-end and parent-boundary checks;
-- Lean construct/lemma mapping;
+- optional Lean construct/lemma mapping;
 - Rust/Go differential replay as supplementary evidence.
 
 ### NAS acceptance
 
-Accept the declared scope only when required constructs are expressible; Load accepts valid descriptors and rejects invalid/unsupported ones; Decode and Encode independently meet specifications; declared message paths have execution coverage; clauses and field metadata are independently reviewed; formal claims are limited to proved constructs and refined Rust paths; corpus and synthetic tests have no unexplained differences.
+Accept the declared scope only when required constructs are expressible; Load accepts valid descriptors and rejects invalid/unsupported ones; Decode and Encode independently meet specifications; declared message paths have execution coverage; clauses and field metadata are independently reviewed; correctness claims are limited to the actual independent design and conformance evidence; corpus and synthetic tests have no unexplained differences.
 
 A full inventory of 58 messages is adapter conformance, not 58 separate proofs of the generic engine.
 
 ## 3. PFCP phase
 
-Start PFCP only after the NAS generic vertical slice and source/plan/runtime boundaries are stable.
+Complete the PFCP preliminary inventory and reuse/gap analysis during the whole-design phase. Start PFCP adapter implementation only after the whole generic design is accepted and the NAS generic engine boundaries are stable.
 
 Independently identify PFCP version and normative clauses; inventory message headers/types, IE type/length framing, grouped/repeated/conditional IEs and vendor extensions; map fields to Protobuf values/custom metadata; identify reusable CoreSyntax constructs and genuine gaps; create PFCP golden vectors and independent field assertions.
 
 Reuse generic bit/byte, bounded-region, sequence, repetition, nested-scope, choice, and engine theorems only where assumptions match. Do not reuse NAS field constraints, dispatch tables, condition/presence facts, descriptor conformance, or NAS-specific external-context assumptions.
 
-If PFCP needs a new generic construct, define and prove it before using it in the adapter.
+If PFCP needs a new generic construct, define and review it before implementation. Optional formal proofs may follow.
 
 ## 4. Scope exclusions
 
