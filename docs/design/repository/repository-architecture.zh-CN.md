@@ -51,8 +51,8 @@ Python Facade 必须成为稳定兼容边界。即使 Rust 内部模块调整，
 │       ├── jiesheng-core/          # 协议无关 Codec 引擎
 │       └── jiesheng-python/        # 私有 PyO3 扩展
 ├── tests/
-│   ├── python/                     # 公共 Python API/包测试
-│   └── vectors/                    # 跨语言 Golden Vector
+│   ├── python/                     # Python API/绑定测试；Python 专属夹具留在本地
+│   └── vectors/                    # 所有语言共同使用的一套规范跨语言向量
 ├── benches/                        # 生产引擎性能基准
 ├── tools/                          # 仓库维护和验证工具
 ├── scripts/                        # 可复现的开发/CI 入口
@@ -143,9 +143,14 @@ Rust Protobuf 技术栈仍需决策。例如 `prost` + `prost-reflect`，或其�
 
 ## 5. 测试、向量与性能基准归属
 
-- Rust 单元测试跟随所属 Crate；Rust 集成测试放在该 Crate 的 `tests/`。
-- 公共 Python 行为放在 `tests/python/`，测试已安装或 editable 的包边界，不直接导入 Rust 内部模块。
-- 跨语言 Golden Vector 放在 `tests/vectors/`。每条向量记录来源、输入字节、预期字段身份/存在性/值、消费边界、Encode 预期和错误。预期结果必须独立推导。
+- Rust 单元测试和集成测试跟随所属 Rust Crate。Crate 内的 `tests/fixtures/` 只能放 Rust 测试框架初始化数据。
+- 公共 Python API、打包和绑定边界测试放在 `tests/python/`。Python 专属测试框架初始化数据可放在 `tests/python/fixtures/`。测试已安装或 editable 的公共包边界，不得从 Python 测试直接导入 Rust 内部模块。
+- `tests/vectors/<protocol>/<message>/<case-id>/` 是唯一规范的、跨语言一致性向量库。Rust 和 Python 测试套件只读消费。不得把相同 Wire 字节或协议预期结果复制到语言专属夹具目录。
+- Decode 和 Encode 必须分别使用独立 Oracle：Decode 向量根据精确 Wire 字节检查独立预期的字段身份/存在性/类型化值和消费边界；Encode 向量根据独立指定的语义输入检查精确预期 Wire 字节。往返测试只能作为补充，不能替代任一方向的 Oracle。
+- 每条向量必须携带规范/合同来源、稳定标识、适用的 Schema 快照标识/哈希、精确字节和独立评审记录。不得从被测实现或历史 Go 基线生成预期结果。任何修改都必须经过基于证据的评审。
+- 向量的磁盘 Manifest 必须复用通用 Codec 已批准的跨语言值模型。具体序列化方式和带版本的文件格式属于独立设计决策，必须在未来创建 `tests/vectors/` 目录前完成。
+- POC 专用夹具继续放在 `experiments/poc/fixtures/`。只有通过独立评审的提升流程，补齐规范来源和独立编写的预期结果后，POC 夹具才能进入规范向量库。POC 结果本身不构成一致性证据。
+- 生产包绝不能在运行时加载仓库测试向量或测试夹具。
 - 固定版本协议 Schema 快照留在 `examples/`，不属于生成输出。
 - DescriptorSet 生成输出写入被忽略的 `target/schema/<snapshot-id>/`，并作为临时产物。生产库接收调用方提供的序列化 DescriptorSet 字节；Rust Core 不调用生成器，也不读取文件路径。
 - 生产性能基准放在 `benches/`，分别测量 Load 和热路径 Decode/Encode。
