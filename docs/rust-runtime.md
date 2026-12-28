@@ -74,7 +74,7 @@ Optimize after correctness boundaries are explicit: benchmark checked wire primi
 10. NAS adapter and real DescriptorSet conformance;
 11. PFCP adapter after NAS generic boundaries stabilize.
 
-Each step needs independent semantic examples, positive/negative/boundary tests, Lean lemma mapping, and exact-head CI. Do not implement all constructs in one large port.
+Each step needs independent semantic examples, positive/negative/boundary tests, design contract mapping and exact-head CI. Do not implement all constructs in one large port.
 
 ## 7. Design and proof synchronization
 
@@ -93,27 +93,27 @@ The following are proposed representations; names may change during implementati
 
 | Semantic concept | Rust representation | Required invariant |
 |---|---|---|
-| Octet | \`u8\` newtype or validated byte boundary | Values are always 0..=255 by Rust type |
-| Wire | borrowed \`&[u8]\` for Decode; owned \`Vec<u8>\` for completed Encode | No unbounded read; output is not exposed on failure |
-| BitPos | \`BitPos(usize)\` | Unit is bits; checked arithmetic only |
-| Region | \`Region { start: BitPos, end: BitPos }\` | Half-open; start <= end <= parent/wire bound |
-| Cursor | \`Cursor { pos, region }\` | Every read checks region before advancing |
+| Octet | `u8` newtype or validated byte boundary | Values are always 0..=255 by Rust type |
+| Wire | borrowed `&[u8]` for Decode; owned `Vec<u8>` for completed Encode | No unbounded read; output is not exposed on failure |
+| BitPos | `BitPos(usize)` | Unit is bits; checked arithmetic only |
+| Region | `Region { start: BitPos, end: BitPos }` | Half-open; start <= end <= parent/wire bound |
+| Cursor | `Cursor { pos, region }` | Every read checks region before advancing |
 | FieldId | stable source/message/field identity | Never confused with runtime repeated index |
 | InstancePath | small owned path or stack-local path | Repeated instances remain distinguishable |
-| Presence | \`Absent | Present(T)\` | Present(default) differs from Absent |
+| Presence | `Absent \| Present(T)` | Present(default) differs from Absent |
 | Knowledge | explicit enum | Unknown/missing/contradictory are not coerced to false |
-| Plan | immutable owned graph, shared by \`Arc<Plan>\` if useful | No per-call mutable cursor/context stored in Plan |
+| Plan | immutable owned graph, shared by `Arc<Plan>` if useful | No per-call mutable cursor/context stored in Plan |
 | CallState | per-invocation context, cursor, budget and scratch values | Concurrent calls are isolated |
 | Write ownership | bit mask/interval ownership metadata | Active fields cannot silently overlap |
 | Budget | typed limits and usage counters | Checked, monotonic, and dimensionally explicit |
 
-Use \`usize\` only at the memory/slice boundary. Keep semantic units explicit and use \`checked_add\`, \`checked_mul\`, and checked conversions before indexing or allocation. Do not use \`wrapping_*\` or unchecked casts for wire lengths and offsets.
+Use `usize` only at the memory/slice boundary. Keep semantic units explicit and use `checked_add`, `checked_mul`, and checked conversions before indexing or allocation. Do not use `wrapping_*` or unchecked casts for wire lengths and offsets.
 
 ### 8.2 Proposed API shape
 
 The public surface should remain small:
 
-\`\`\`rust
+```rust
 pub fn load(
     descriptors: &[u8],
     contract: &SchemaContract,
@@ -134,7 +134,7 @@ pub fn encode(
     context: &EncodeContext,
     limits: EncodeLimits,
 ) -> Result<Vec<u8>, EncodeError>;
-\`\`\`
+```
 
 These signatures are illustrative, not frozen. In particular, context should be borrowed where possible, and limits should distinguish configured ceilings from actual usage. Decode must return consumed length/bit position and retained information when the enclosing contract needs them; the exact public result type must be chosen before implementing partial-message or concatenated-stream use cases.
 
@@ -142,7 +142,7 @@ These signatures are illustrative, not frozen. In particular, context should be 
 
 Use an explicit per-call state, for example:
 
-\`\`\`rust
+```rust
 struct DecodeState<'a> {
     input: &'a [u8],
     cursor: Cursor,
@@ -158,7 +158,7 @@ struct EncodeState<'a> {
     writer: BitWriter,
     budget: BudgetState,
 }
-\`\`\`
+```
 
 A constructor implementation should follow the same sequence:
 1. validate required inputs/facts before use;
@@ -188,14 +188,14 @@ A checkpoint/rollback mechanism may be used internally, but the public API must 
 
 ### 8.5 Rust-specific safety and performance rules
 
-- Prefer safe Rust in the generic core; require a measured performance case and separate review before any \`unsafe\`.
+- Prefer safe Rust in the generic core; require a measured performance case and separate review before any `unsafe`.
 - Never index a slice until the corresponding checked region has been validated.
-- Avoid converting arbitrary \`u64\` lengths to \`usize\` without \`try_from\`.
+- Avoid converting arbitrary `u64` lengths to `usize` without `try_from`.
 - Avoid allocating from an untrusted count before validating both its maximum and budget.
 - Keep immutable Plan data separate from per-call mutable state.
 - Do not use string-based field lookup in the hot path after Load has compiled stable field handles.
 - Keep bit-order and scalar-endian operations separately named and independently tested.
-- Make Encode output transactional: return the completed \`Vec<u8>\` only after all nodes and final coverage checks succeed.
+- Make Encode output transactional: return the completed `Vec<u8>` only after all nodes and final coverage checks succeed.
 - Benchmark only after equivalent semantics and corpus are fixed; compare warm Decode/Encode separately and report allocations as well as throughput.
 
 ## 9. Rust vertical-slice sequence
@@ -227,3 +227,8 @@ A Rust slice is ready to implement when:
 - tests can distinguish a correct implementation from plausible incorrect implementations.
 
 Lean encoding and universal theorems are optional future strengthening. They are not prerequisites for this engineering acceptance gate.
+
+
+## 11. First slice design reference
+
+The detailed contract for the first vertical slice is [Wire Primitives, Primitive Fields, and Sequence](wire-primitives-design.md). Implement against that contract rather than copying Go functions line-for-line. The WIRE-001..WIRE-020 cases are the initial Rust acceptance matrix. The first code should cover only this slice and must publish its supported subset; it must not imply that the full NAS/PFCP grammar is implemented.
