@@ -1140,7 +1140,7 @@ Transport Protocol 位于 Flag Octet bits 4..1：
 
 当前 Schema 的固定长度和字段顺序正确。Type 00000001 表示 RTP Header Extension for PDU Set Marking；其他值为 Spare，对应 Entry 忽略。
 
-**条件值域风险：** 规范对 ID 的 1..255 约束写在“Header Extension Type 不是 Spare”的条件下。当前 Schema 在 ID 字段上直接设置 `value_min: 1`、`value_max: 255`，没有对应的 Type 条件。若通用 Schema/Codec 将该范围作为无条件的可执行值约束，则 Type 为 Spare 且 ID 为 0 的报文可能被错误拒绝，而规范要求忽略该 Entry。建议后续将 ID 的有效值域表达为依赖 Type 非 Spare 的条件约束；基础 Parser 仍应按 1 Octet 读取并保留原始值。
+**条件值域风险：** 规范对 ID 的 1..255 约束仅适用于 Header Extension Type 非 Spare 的情况。当前 Schema 在 ID 字段上直接设置 `value_min: 1`、`value_max: 255`，没有表达 Type 条件。若该范围被 Decode 无条件执行，Type 为 Spare 且 ID 为 0 的线缆值可能被错误拒绝；规范要求忽略的是对应 Protocol Description Entry。基础 Codec 应先读取并保留两个原始 Octet。条件有效值域及忽略 Entry 的动作属于上层协议语义。
 
 #### 6. RTP Payload Information List
 
@@ -1158,7 +1158,11 @@ Transport Protocol 位于 Flag Octet bits 4..1：
 
 **明确的 Schema 约束缺口：** TS 24.501 V19.6.2 表 9.11.4.39.1 NOTE 2 规定，本 Release 的 RTP Payload Information List **shall contain only one RTP Payload Information entry**。当前 Schema 将 `rtp_payload_information` 建模为 repeated，并以 Container End 终止，没有 Count Rule 或 min/max 限制来保证恰好一个 Entry。字段注释虽然记录“only one”，但注释不是机器可执行约束。这是本轮确认的规则覆盖缺口。
 
-建议新增专用 Count Rule，绑定 `RtpPayloadInformationList.rtp_payload_information`，约束 `min_count = 1`、`max_count = 1`，并在 List Layout 的 repeated step 上引用该规则。不要将字段改为单值后丢失通用重复结构能力；保留 repeated + 明确 Count Rule 更适合机器可读规范表达。
+**对上一版建议的修正：现有 `NasCountRule` 不能直接承担这个约束。** `NasCountRule` 的 `count_field` 是必填字段，其用途是把线缆中显式编码的 Count 字段绑定到被计数的 repeated list。Protocol Description List 没有独立 Count 字段；它由 2-Octet Length 界定。因此，不能虚构一个 Count 字段，也不能把 `R-COUNT-RTP-PAYLOAD-TYPES` 错用到 List Entry 数量上。
+
+当前 `NasLayoutStep.count_rule_id` 同样表示显式 Count 驱动的重复读取，不是一般的集合基数约束。字段级 `repetition` 只有 NOT_REPEATED / REPEATED_OPTIONAL / REPEATED_REQUIRED，也不能表达恰好一个。
+
+正确结论是：**Schema 规则表达能力存在缺口**。需要在通用 Schema 合同中增加与线缆 Count 无关的重复元素基数约束（例如绑定 list field 的 `min_elements` / `max_elements`，或独立 Cardinality Rule），并在通用 Repeat 构造器中定义 Encode 与 Decode 两个方向的约束。NAS 实例再声明本字段恰好一个。具体表示法应先进入通用设计评审，不能只在 NAS Schema 中临时加一个 NAS 专属规则。保留 Protobuf repeated 结构是合理的。
 
 #### 7. Payload Format 与 Payload Type 的 Spare 语义
 
@@ -1171,7 +1175,7 @@ RTP Payload Format：
 
 RTP Payload Type 的线缆字段是 1 Octet。规范有效值为 0..127；128..255 是 Spare，UE 应忽略该值。
 
-**线缆值域与语义值域混用风险：** 当前 Schema 将字段定义为 8-bit，但同时设置 `value_max: 127`。若 `value_max` 会在 Decode/Parse 阶段被当作硬约束，则 128..255 将在到达“UE 忽略 Spare 值”的协议语义处理前被拒绝。这与“按线缆结构解析并保留值、由上层执行忽略语义”的分层目标不一致。应先确认 Registry/Runtime 对 `value_max` 的消费语义；若其为硬校验，应将线缆范围保留为 0..255，并将 128..255 的忽略行为放入独立协议语义规则。若它仅用于 Encode 侧合法值校验，也应明确区分 Decode 可接受的线缆空间与可发送值域。
+**方向语义尚未定义清楚：** 当前 Schema 将字段定义为 8-bit，同时设置 `value_max: 127`。NAS 规范说 128..255 为 Spare，UE 应忽略该值；并不是要求基础结构解码器拒绝整个报文。Schema options 注释将 `value_min/value_max` 定义为字段有效值域，但没有说明它们分别约束 Encode、Decode，还是两者。通用设计虽区分 `ValueAdmissible` 与 `WireAdmissible`，PrimitiveSpec 也包含 range constraints，但当前文档尚未明确单一 range 在两个方向上的消费规则。因此目前不能断言 Runtime 会拒绝，也不能断言它只影响 Encode。必须先补齐方向合同：Encode 的可发送值域为 0..127；Decode 的线缆承载域为 0..255，解码后保留 128..255，由协议语义层按规范忽略该值。
 
 #### 8. IE 在 NAS 消息中的适用性
 
@@ -1185,10 +1189,23 @@ Protocol Description IE 出现在 PDU SESSION ESTABLISHMENT ACCEPT 与 PDU SESSI
 - Entry Length、QRI、删除/新增/替换语义、Flag Octet 和 HEIPI/PILPI 条件块均有对应规则。
 - Transport Protocol、Header Extension Type、Payload Format 的 Spare 值及忽略范围已被记录；基础 Codec 不应把“忽略”变成结构解析失败。
 - Header Extension ID 的 1..255 是依赖 Type 非 Spare 的条件值域；当前字段元数据未显式表达该条件，需核查硬约束消费路径。
-- **确认缺口：** 当前 RTP Payload Information List 没有机器可执行的“恰好一个 Entry”约束。建议新增 Count Rule（1..1）。
-- **待确认风险：** RTP Payload Type 当前 `value_max: 127` 可能把语义有效范围误当成线缆可解析范围；需核查 Runtime/Registry 对范围元数据的执行方式。
+- **确认缺口：** 当前 Schema 词汇无法机器表达 RTP Payload Information List“恰好一个 Entry”的基数约束；现有 Count Rule 不能复用，因为该 List 没有线缆 Count 字段。
+- **通用合同缺口：** `value_min/value_max` 尚未定义 Encode/Decode 方向语义。RTP Payload Type 应允许 Decode 保留完整 8-bit 线缆值，同时将 Encode 可发送值限制为 0..127。
 - 消息级 IE 适用性保持 SEMANTIC_ONLY；基础 Codec 无需引入外部 Context。
 - 本轮仅更新审计文档；未修改 Schema、Registry、Runtime 或 Rust，也未执行 Codec。以上缺口是静态 Schema 审计发现，不代表已复现运行时失败。
+
+
+#### 10. 通用元数据合同核查与证据边界
+
+本轮检查了本地固定的 `examples/NAS/nascodec/v1/nas_options.proto`、NAS Registry、通用 `semantic-contracts.md`、`rust-runtime.md` 和仓库阶段约束。
+
+- 当前仓库没有生产 Rust Runtime；Runtime 验证目录明确标记为项目阶段门禁阻断。因此目前没有可供核对的实际 `value_min/value_max` 执行代码，不能把上述风险描述成已复现的运行时缺陷。
+- `NasFieldMetadata.value_min/value_max` 的注释仅定义为字段有效值域，没有 Encode/Decode 方向标记或条件表达式。
+- `NasCountRule` 的 `count_field` 是必填字段，且 `count_rule_id` 挂在显式 Count 字段上。它不能表达没有线缆 Count 的列表基数限制。
+- `NasLayoutStep.count_rule_id` 也服务于按显式 Count 读取 repeated elements；`NasIeRepetition` 无法表达精确基数。
+- 通用 PrimitiveSpec 已列出 range/enum constraints，通用正确性定义也区分 Encode 的 ValueAdmissible 与 Decode 的 WireAdmissible；但范围约束的方向消费、Spare 值保留和上层忽略行为仍需在通用合同中明确。
+
+因此本轮结论从“Runtime 可能拒绝”收敛为“**Schema 元数据表达能力和方向语义合同尚未闭合**”。下一步应先在通用设计中补齐 Repeat 基数约束与 Primitive 值域方向语义，再回到 NAS Schema 实例化。没有修改 Schema options、Registry、Runtime 或 Rust。
 
 ## 7. 完成标准
 
