@@ -7,6 +7,7 @@
 - [NAS Schema mapping](nas-schema-mapping.md): source inventory, readiness, per-item mapping requirements, and minimal-change procedure.
 - [NAS framing facts](nas-framing.md): frame categories, byte/bit consumption, and source-derived examples.
 - [SEMANTIC_ONLY condition audit](semantic-only-condition-audit.md): Registry v8 classification, no-Context boundary, and the 258-rule machine-readable inventory.
+- [INCOMPLETE rule impact audit](incomplete-rule-impact-audit.md): exact nested message/field paths and conditional coverage impact for all three Registry v8 incomplete rules.
 
 ## Evidence indexes
 
