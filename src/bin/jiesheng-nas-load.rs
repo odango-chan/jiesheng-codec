@@ -23,9 +23,9 @@ fn main() {
     let message = pool.get_message_by_name("ca.protocol.nas.v1.AuthenticationRequest").expect("AuthenticationRequest exists");
     let field = message.get_field_by_name("authentication_parameter_rand").expect("authentication_parameter_rand exists");
     let options = field.options();
-    match options.get_extension(&extension) {
+    match options.get_extension(&extension).as_ref() {
         Value::Message(metadata) => {
-            assert_eq!(metadata.get_field_by_name("iei"), Some(Value::U32(33)), "NAS custom option IEI");
+            assert_eq!(metadata.get_field_by_name("iei").as_deref(), Some(&Value::U32(33)), "NAS custom option IEI");
         }
         other => panic!("NAS field option was not decoded as a message: {other:?}"),
     }
