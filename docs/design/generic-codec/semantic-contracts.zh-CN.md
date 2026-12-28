@@ -370,7 +370,7 @@ PrimitiveSpec 包含 FieldId、声明承载类型、宽度/长度表达式及单
 
 Encode 在写入该字段任何位之前，先检查结构化值是否属于 EncodeDomain。Decode 先在有界 Region 内读取承载值，再检查 DecodeDomain，然后才能提交解码字段。Decode 值域检查失败时，按合同返回 InvalidStructuredValue/InvalidConditionState，不提交部分字段或父级结果。
 
-协议码点若被定义为 Spare 且要求忽略，不会自动落在 DecodeDomain 之外。如果基础 Codec 能够结构解码并保留该值，则由上层协议语义层执行忽略动作。保留位策略仍然独立：它约束固定 Bit Region，不能与标量值范围混为一谈。合同必须说明 Reserved 值是拒绝、保留，还是交由上层解释。
+协议码点若被定义为 Spare 且要求忽略，不会自动落在 DecodeDomain 之外。如果基础 Codec 能够结构解码并保留该值，则由上层协议语义层执行忽略动作。例如，8-bit RTP Payload Type 的发送值域可以是 0..127，而接收线缆承载域为 0..255；Decode 保留 128..255 供上层处理，Encode 则拒绝这些值。保留位策略仍然独立：它约束固定 Bit Region，不能与标量值范围混为一谈。合同必须说明 Reserved 值是拒绝、保留，还是交由上层解释。
 
 Primitive 字段没有隐式默认宽度、字节序、Presence、Padding 或值域。若未声明 Encode/Decode 边界，则除 CarrierDomain 外没有额外协议范围限制；但这不取消有限的执行/资源限制。Presence 必须由外层 Presence 节点或显式的方向包装器表达。
 
@@ -510,7 +510,7 @@ RepeatSpec 将三个独立问题分开：终止条件、语义基数和执行安
 
 1. 且只能声明一种有限终止依据：
    - FixedCount(n)；
-   - ContextCount(expr)；
+   - FieldCount(countFieldRef)，引用的 Count 必须是声明的消息内字段，并按计划的依赖/Scope 规则可用；
    - RegionExhaustion(boundary, positiveProgress)；
    - ExplicitTerminator(terminator, terminatorOwnership)。
 2. 方向相关的基数边界：
@@ -520,13 +520,13 @@ RepeatSpec 将三个独立问题分开：终止条件、语义基数和执行安
 3. 有限的 `iterationLimit` 和资源预算。它们是执行安全限制，不是协议基数声明。
 4. `elementMinimumConsumption` 和尾部策略。
 
-终止依据决定何时停止迭代。基数决定该方向下最终元素数量是否符合协议。iterationLimit/资源预算防止执行工作量过大。三者不能相互替代。
+终止依据决定何时停止迭代。FieldCount 从当前消息/实例图中读取声明的 Count 值；它不读取调用方提供的会话或过程 Context。基数决定该方向下最终元素数量是否符合协议。iterationLimit/资源预算防止执行工作量过大。三者不能相互替代。
 
 Encode 在修改输出或按列表大小分配内存前，检查 repeated value list 是否满足 EncodeCardinality 和 iterationLimit。列表不满足 EncodeCardinality 时返回 InvalidCount。超过 operational iterationLimit 或资源预算时返回 ResourceExhausted。
 
 Decode 每成功解码一个元素，就增加已观察到的元素数量。如果已知 Count 超过 DecodeCardinality.max，必须在分配或遍历 repeated body 前以 InvalidCount 拒绝。如果事先不知道数量（RegionExhaustion 或 ExplicitTerminator），则在进入下一轮迭代前检查最大值。终止时，在向父节点提交列表前检查 DecodeCardinality.min 和 max。超过 iterationLimit/资源预算属于 ResourceExhausted，不是 InvalidCount。Decode 不得通过截断列表来满足基数边界。
 
-对于 FixedCount(n) 和 ContextCount(expr)，解析出的 Count 决定终止位置，并且必须与实际列表长度一致。它本身不是基数策略。Count 在结构上可读取，但其值仍可能超出 DecodeCardinality。对于 RegionExhaustion，仍必须精确到达声明边界；若剩余非空数据不足以构成下一个最小元素，应报 TruncatedInput/InvalidRemainder，不能视为正常结束。ExplicitTerminator 必须声明 Repeat 是消费终止符，还是把终止符起点返回父节点；不能重复消费。
+对于 FixedCount(n) 和 FieldCount(countFieldRef)，解析出的 Count 决定终止位置，并且必须与实际列表长度一致。FieldCount 只能引用显式声明的线上/消息字段，并且必须有有效的可用性策略。它不是调用方 Context 输入，也不是基数策略。Count 在结构上可读取，但其值仍可能超出 DecodeCardinality。对于 RegionExhaustion，仍必须精确到达声明边界；若剩余非空数据不足以构成下一个最小元素，应报 TruncatedInput/InvalidRemainder，不能视为正常结束。ExplicitTerminator 必须声明 Repeat 是消费终止符，还是把终止符起点返回父节点；不能重复消费。
 
 每轮迭代必须推进 Cursor、消耗一个有限计数，或严格减少其他显式良基度量。Marker 循环不能在无进展情况下成功。除非有限计数持续减少且协议基数/终止合同允许，否则拒绝空元素。
 
