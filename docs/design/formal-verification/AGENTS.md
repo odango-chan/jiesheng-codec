@@ -103,6 +103,30 @@ For each constructor, document:
 
 Do not leave a rule as an informal phrase such as “handles nested data” or “uses the remaining bytes.” Define the exact boundary and observable behavior.
 
+
+
+## 5.1 Canonical compilation objects and terminology
+
+Use these terms consistently in every design change:
+
+- **CoreSyntax Grammar:** the protocol-neutral constructor language, including typed parameters, well-formedness, and composition rules. It is not a tree or executable plan.
+- **CoreSyntax IR:** the internal, protocol-neutral intermediate representation produced by deterministic, lossless Schema lowering. It retains source provenance and typed dependencies. It is not a public Load API and is not executable.
+- **ProfilePlan:** the immutable executable plan returned by the single public Load operation for one Profile. It contains a DispatchTable, MessageEntry values, shared immutable nodes/subplans, metadata tables, and provenance.
+- **MessageEntry:** a concrete message/IE entry inside a ProfilePlan. It is not an independently loaded Plan.
+- **CallState:** per-invocation Decode/Encode state. It must never be stored in or mutate a shared ProfilePlan.
+
+The Load pipeline is Descriptor frontend → SourceContract validation → Schema-to-CoreSyntax-IR lowering → IR-to-ProfilePlan instantiation/static checks → Loaded(ProfilePlan) or typed LoadError. Do not describe the direct output of lowering as a Plan. Do not introduce additional public Parse, Validate, or intermediate-load APIs.
+
+V1 ProfilePlan is a finite DAG. Shared immutable subplans may have multiple parents. Arbitrary cycles and recursive Schema are rejected unless a separate recursive-reference contract is accepted. A message entry may reference a shared nested subplan; do not duplicate the same shared structure per message.
+
+For every source item, record two independent classifications:
+1. Source correctness: Verified / Defective / Unresolved.
+2. Handling: Direct / Normalize / Delegate / Generic gap / Unsupported.
+
+Do not combine Schema defect with the handling states. Generic gap is not automatic authorization to add a constructor. Unsupported describes the current Profile boundary, not protocol invalidity.
+
+The end-to-end derivation document owns the standards-first Requirement Ledger and bidirectional traceability. Requirement extraction must not be inferred from existing Schema, Go behavior, or fixtures. Keep sender obligations separate from receiver admissible domains.
+
 ## 6. Composition is a first-class design obligation
 
 A collection of individually plausible constructors is not yet a coherent Codec language.
@@ -224,7 +248,7 @@ Work through the design in this order:
 1. Confirm the complete construct inventory.
 2. Complete each constructor contract.
 3. Complete constructor composition and interaction matrix.
-4. Complete source Schema to CoreSyntax mapping.
+4. Complete source Schema to CoreSyntax IR and ProfilePlan mapping.
 5. Complete independent Load/Encode/Decode/rejection/resource semantics.
 6. Complete Rust API and runtime mapping.
 7. Map the existing full NAS Schema to CoreSyntax and classify every option/rule kind and known limitation.
