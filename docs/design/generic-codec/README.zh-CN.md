@@ -26,6 +26,7 @@
 | 版本化 Schema Language、Descriptor、Options、Registry 和来源 | [schema-contract.md](schema-contract.md) | 提案 / 需结合本地示例统一 |
 | CoreSyntax Grammar/IR、源转换和语法覆盖 | [grammar-coverage.md](grammar-coverage.md) | 提案 / 缺口未关闭 |
 | 类型域、构造器、组合、拒绝、资源、EncSpec/DecSpec | [semantic-contracts.md](semantic-contracts.md) | 提案 / 待评审 |
+| 与 ASN.1 对齐的 Core Vocabulary，以及 TypeExpr/Component/Constraint/Presence/WirePlan 分层 | [semantic-contracts.zh-CN.md](semantic-contracts.zh-CN.md) §2.7 | 提案 / 未冻结 |
 | Rust API、所有权、错误、资源和精化映射 | [rust-runtime.md](rust-runtime.md) | 提案 / 未授权实施 |
 | Wire/Primitive/Sequence 工程示例 | [wire-primitives-design.md](wire-primitives-design.md) | 工程示例 / 从属于语义合同 |
 | 整体设计评审 | [reviews/generic-design-review-2026-12-28.zh-CN.md](reviews/generic-design-review-2026-12-28.zh-CN.md) | 已评审 / 要求修改 |
