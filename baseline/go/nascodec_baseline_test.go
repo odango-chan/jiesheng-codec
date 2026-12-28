@@ -220,7 +220,7 @@ func TestProductionNasCodecAuthenticationFailure(t *testing.T) {
 		t.Fatalf("decoded message type = %s", decoded.MessageType.Desc.FullName())
 	}
 	causeField := decoded.MessageType.Desc.Fields().ByName("five_gmm_cause")
-	cause := decoded.Message.Mutable(causeField).Message()
+	cause := decoded.Message.ProtoReflect().Mutable(causeField).Message()
 	causeValue := cause.Descriptor().Fields().ByName("cause_value")
 	if got := cause.Get(causeValue).Enum(); got != 20 { t.Fatalf("decoded cause = %d, want 20", got) }
 	reencoded, err := schema.Encode(decoded.Message, nascodec.EncodeOptions{})
