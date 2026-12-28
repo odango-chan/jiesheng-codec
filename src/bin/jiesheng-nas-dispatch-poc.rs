@@ -1,5 +1,5 @@
 use jiesheng_codec_poc::{load_descriptor_set, NasDispatchPlan};
-use prost_reflect::{DynamicMessage, Kind, Value};
+use prost_reflect::{DynamicMessage, Kind, ReflectMessage, Value};
 use std::{env, fs, hint::black_box, time::Instant};
 
 fn median(values: &mut [u128]) -> u128 {
