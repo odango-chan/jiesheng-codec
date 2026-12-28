@@ -17,46 +17,46 @@
 
 ## 2. 目录归属矩阵
 
-| 规范路径 | 归属 / 用途 | 分类 | Git 策略 | 生产依赖 |
+| 规范路径 | 责任归属方 | 用途 | 分类 | Git 策略 | 生产依赖 |
 |---|---|---|---|---|
-| docs/design/generic-codec/ | 通用 Codec 工程设计和语义合同 | 规范设计源 | 跟踪经过评审的文档和证据索引 | 不作为运行时导入；实现必须遵循 |
-| docs/design/repository/ | 仓库、包、Workspace、构建和工具架构 | 规范仓库设计 | 跟踪中英文文档和索引 | 否 |
-| docs/verification/formal/ | 形式化模型、性质、证明义务和证明策略 | 形式化设计源 | 跟踪计划和报告；区分已执行证明产物 | 否 |
-| docs/validation/ | 协议实例/运行时验证计划、矩阵和报告 | 验证源/证据 | 跟踪计划和可评审报告；注明原始数据位置 | 仅测试/验证 |
-| docs/experiments/poc/ | 面向人的 POC 报告和复现指南 | POC 文档 | 跟踪报告/方法并记录精确基线 | 否 |
-| docs/verification/README.md、docs/validation/README.md 及各范围 README.md | 对应领域的导航/状态索引 | 文档索引 | 跟踪；只链接规范归属，不重复合同 | 否 |
-| docs/protocol-roadmap.md 和 .zh-CN.md | 跨协议阶段和范围路线图 | 项目路线图 | 跟踪中英文配对文档；链接语义和验证归属 | 否 |
-| docs/ 其他文档 | 没有更具体归属的面向人的项目记录和指南 | 文档源 | 跟踪并加入最近的规范索引 | 否 |
-| 根 AGENTS.md 和 docs/**/AGENTS.md | 操作指令和路由规则；仅英文 | Agent 指令 | 跟踪；修改前进行跨范围评审 | 否 |
-| docs/design/repository/README.md 和 .zh-CN.md | 仓库架构文档登记索引 | 文档索引 | 跟踪中英文配对索引；只负责导航 | 否 |
-| references/（过渡目录）和 references/README.md | 迁移期间的临时存放区；迁移完成后仅保留必须以文件形式保存的外部原始材料 | 外部资料归档 | 不得新增项目自有分析或证据。保留来源、许可、版本和完整性元数据。迁移和链接审计通过后，才可移除该目录 | 否 |
-| examples/README.md | Vendor Schema 快照的规范来源、版本、隔离和刷新登记 | 来源索引 | 跟踪；刷新快照时必须同步更新 | 不作为运行时导入 |
-| examples/NAS/、examples/NEWNAS/ 及其 README.md | 固定版本的协议 Schema 快照，以及指向规范来源登记的本地导航 | Vendor Schema 源输入 | 跟踪精确源文件、声明、来源和刷新记录；子目录 README 不重复来源信息 | 可进入明确配置的 Descriptor 生成/Load 输入流程；不是源码依赖 |
-| examples/ 其他子目录 | 小型自包含示例和固定版本输入夹具 | 示例源/输入 | 跟踪可复现示例并注明协议/版本 | 仅测试/演示，除非另行批准 |
-| experiments/ | POC 维护者：隔离的可行性实验及其源码、夹具和复现材料 | 实验工作区 | 跟踪源码和小型夹具；生成/运行输出单独管理；不得依赖于生产 | 禁止 |
-| experiments/poc/ | POC 维护者：隔离的 Go/Rust 可行性源码及 POC 夹具 | 实验源码/输入 | 跟踪源码和小型夹具；默认忽略生成产物 | 禁止 |
-| python/（未来） | 对外发布的 jiesheng_codec Python 包 | 生产源码 | 通过架构和实施门禁后创建 | 是，公共包 |
-| rust/crates/jiesheng-core/（未来） | 协议无关的 Rust 执行引擎 | 生产源码 | 通过门禁后创建 | 是 |
-| rust/crates/jiesheng-python/（未来） | 私有 PyO3 绑定 | 生产源码 | 通过门禁后创建 | 编入 Python 包，不是公共 Rust API |
-| tests/python/（未来） | 公共 Python API 和包边界测试 | 测试源码 | 跟踪人工维护测试 | 仅测试 |
-| tests/vectors/（未来） | 带独立预期结果的跨语言 Golden Vector | 测试输入/证据 | 跟踪评审后的向量和来源 | 仅测试；运行时不得加载 |
-| Crate 内 tests/（未来） | Rust Crate 集成测试 | 测试源码 | 跟踪人工维护测试 | 仅测试 |
-| benches/（未来） | 生产引擎性能基准 | 基准源码 | 跟踪代码/方法，不跟踪临时输出 | 仅基准测试 |
-| experiments/poc/rust/、experiments/poc/go/ | 独立可行性实现 | 实验源码 | 跟踪 POC 源码和依赖清单 | 禁止 |
-| experiments/poc/fixtures/ | POC 专用源夹具，例如 demo.proto | 实验输入 | 跟踪源文件；忽略生成的 DescriptorSet | 禁止 |
-| tools/（未来） | 维护者验证、审计和生成工具 | 开发工具源码 | 跟踪源码和固定依赖 | 不得成为运行时依赖 |
-| scripts/（未来） | 可复现的开发/CI 入口 | 开发工具源码 | 跟踪脚本并记录副作用 | 不得成为运行时依赖 |
-| .github/ | CI/发布维护者：仓库自动化、Issue/PR 模板、安全和贡献配置 | 仓库自动化/配置 | 跟踪经过评审的配置；子目录按具体职能细分 | 不得成为运行时依赖 |
-| .github/workflows/ | CI/发布维护者：CI、验证、打包和发布自动化 | 自动化源码 | 跟踪工作流；按对应可复现等级固定 Action 和工具链 | 仅 CI/发布 |
-| .cargo/（未来） | 共享 Cargo 配置 | 构建配置 | 跟踪经过评审的配置 | 仅构建时 |
-| 根目录 Cargo.toml、rust-toolchain.toml、rustfmt.toml、deny.toml（未来） | Rust Workspace 和工具链策略 | 构建/工具配置 | 跟踪固定或受策略管理的配置 | 仅构建时 |
-| 根目录 pyproject.toml、uv.lock、noxfile.py（未来） | Python 包/构建元数据和开发任务环境 | 构建/工具配置 | 跟踪元数据和锁文件 | 仅构建/测试时 |
-| target/、.venv/、dist/、build/、缓存 | 编译器、环境和打包临时产物 | 构建产物/缓存 | 忽略并重新生成 | 否 |
-| results/、性能输出、临时 Profile | 单次运行的测量输出 | 临时证据 | 默认不提交；CI Artifact 记录运行/提交/环境 | 否 |
-| 生成的 DescriptorSet 和生成代码 | 固定源文件和生成器的输出 | 生成产物 | 默认忽略；有明确需求并获批后才提交 | 仅获准的生产生成代码可参与编译 |
-| Wheel 和 sdist | Python 分发包输出 | 发布/构建产物 | 不提交源码树；发布为带版本产物 | 由消费者安装 |
-| 根目录 README.md | 仓库入口和导航 | 文档索引 | 跟踪；链接到规范索引和归属文档 | 否 |
-| .gitignore | 生成/构建/临时工件的忽略规则 | 仓库配置 | 跟踪；与工件策略及实际生成路径一致 | 否 |
+| docs/design/generic-codec/ | 通用 Codec 设计责任方 | 通用 Codec 工程设计和语义合同 | 规范设计源 | 跟踪经过评审的文档和证据索引 | 不作为运行时导入；实现必须遵循 |
+| docs/design/repository/ | 仓库架构责任方 | 仓库、包、Workspace、构建和工具架构 | 规范仓库设计 | 跟踪中英文文档和索引 | 否 |
+| docs/verification/formal/ | 形式化验证责任方 | 形式化模型、性质、证明义务和证明策略 | 形式化设计源 | 跟踪计划和报告；区分已执行证明产物 | 否 |
+| docs/validation/ | 协议验证责任方 | 协议实例/运行时验证计划、矩阵和报告 | 验证源/证据 | 跟踪计划和可评审报告；注明原始数据位置 | 仅测试/验证 |
+| docs/experiments/poc/ | POC 文档责任方 | 面向人的 POC 报告和复现指南 | POC 文档 | 跟踪报告/方法并记录精确基线 | 否 |
+| docs/verification/README.md、docs/validation/README.md 及各范围 README.md | 验证领域责任方 | 对应领域的导航/状态索引 | 文档索引 | 跟踪；只链接规范归属，不重复合同 | 否 |
+| docs/protocol-roadmap.md 和 .zh-CN.md | 架构与规划责任方 | 跨协议阶段和范围路线图 | 项目路线图 | 跟踪中英文配对文档；链接语义和验证归属 | 否 |
+| docs/ 其他文档 | 文档领域责任方 | 没有更具体归属的面向人的项目记录和指南 | 文档源 | 跟踪并加入最近的规范索引 | 否 |
+| 根 AGENTS.md 和 docs/**/AGENTS.md | 仓库维护者 / 领域维护者 | 操作指令和路由规则；仅英文 | Agent 指令 | 跟踪；修改前进行跨范围评审 | 否 |
+| docs/design/repository/README.md 和 .zh-CN.md | 仓库架构责任方 | 仓库架构文档登记索引 | 文档索引 | 跟踪中英文配对索引；只负责导航 | 否 |
+| references/（过渡目录）和 references/README.md | 仓库归档责任方 | 迁移期间的临时存放区；迁移完成后仅保留必须以文件形式保存的外部原始材料 | 外部资料归档 | 不得新增项目自有分析或证据。保留来源、许可、版本和完整性元数据。迁移和链接审计通过后，才可移除该目录 | 否 |
+| examples/README.md | Schema 输入与来源责任方 | Vendor Schema 快照的规范来源、版本、隔离和刷新登记 | 来源索引 | 跟踪；刷新快照时必须同步更新 | 不作为运行时导入 |
+| examples/NAS/、examples/NEWNAS/ 及其 README.md | 协议 Schema 责任方 | 固定版本的协议 Schema 快照，以及指向规范来源登记的本地导航 | Vendor Schema 源输入 | 跟踪精确源文件、声明、来源和刷新记录；子目录 README 不重复来源信息 | 可进入明确配置的 Descriptor 生成/Load 输入流程；不是源码依赖 |
+| examples/ 其他子目录 | 示例与夹具责任方 | 小型自包含示例和固定版本输入夹具 | 示例源/输入 | 跟踪可复现示例并注明协议/版本 | 仅测试/演示，除非另行批准 |
+| experiments/ | POC 维护者 | POC 维护者：隔离的可行性实验及其源码、夹具和复现材料 | 实验工作区 | 跟踪源码和小型夹具；生成/运行输出单独管理；不得依赖于生产 | 禁止 |
+| experiments/poc/ | POC 维护者 | POC 维护者：隔离的 Go/Rust 可行性源码及 POC 夹具 | 实验源码/输入 | 跟踪源码和小型夹具；默认忽略生成产物 | 禁止 |
+| python/（未来） | Python 包责任方（未来） | 对外发布的 jiesheng_codec Python 包 | 生产源码 | 通过架构和实施门禁后创建 | 是，公共包 |
+| rust/crates/jiesheng-core/（未来） | Rust Core / 绑定责任方（未来） | 协议无关的 Rust 执行引擎 | 生产源码 | 通过门禁后创建 | 是 |
+| rust/crates/jiesheng-python/（未来） | Rust Core / 绑定责任方（未来） | 私有 PyO3 绑定 | 生产源码 | 通过门禁后创建 | 编入 Python 包，不是公共 Rust API |
+| tests/python/（未来） | 一致性测试责任方（未来） | 公共 Python API 和包边界测试 | 测试源码 | 跟踪人工维护测试 | 仅测试 |
+| tests/vectors/（未来） | 一致性测试责任方（未来） | 带独立预期结果的跨语言 Golden Vector | 测试输入/证据 | 跟踪评审后的向量和来源 | 仅测试；运行时不得加载 |
+| Crate 内 tests/（未来） | 仓库维护者 | Rust Crate 集成测试 | 测试源码 | 跟踪人工维护测试 | 仅测试 |
+| benches/（未来） | 性能工程责任方（未来） | 生产引擎性能基准 | 基准源码 | 跟踪代码/方法，不跟踪临时输出 | 仅基准测试 |
+| experiments/poc/rust/、experiments/poc/go/ | POC 维护者 | 独立可行性实现 | 实验源码 | 跟踪 POC 源码和依赖清单 | 禁止 |
+| experiments/poc/fixtures/ | POC 夹具责任方 | POC 专用源夹具，例如 demo.proto | 实验输入 | 跟踪源文件；忽略生成的 DescriptorSet | 禁止 |
+| tools/（未来） | 开发工具责任方（未来） | 维护者验证、审计和生成工具 | 开发工具源码 | 跟踪源码和固定依赖 | 不得成为运行时依赖 |
+| scripts/（未来） | 开发工具责任方（未来） | 可复现的开发/CI 入口 | 开发工具源码 | 跟踪脚本并记录副作用 | 不得成为运行时依赖 |
+| .github/ | 发布与 CI 维护者 | CI/发布维护者：仓库自动化、Issue/PR 模板、安全和贡献配置 | 仓库自动化/配置 | 跟踪经过评审的配置；子目录按具体职能细分 | 不得成为运行时依赖 |
+| .github/workflows/ | 发布与 CI 维护者 | CI/发布维护者：CI、验证、打包和发布自动化 | 自动化源码 | 跟踪工作流；按对应可复现等级固定 Action 和工具链 | 仅 CI/发布 |
+| .cargo/（未来） | 构建与工具链责任方（未来） | 共享 Cargo 配置 | 构建配置 | 跟踪经过评审的配置 | 仅构建时 |
+| 根目录 Cargo.toml、rust-toolchain.toml、rustfmt.toml、deny.toml（未来） | 构建与工具链责任方（未来） | Rust Workspace 和工具链策略 | 构建/工具配置 | 跟踪固定或受策略管理的配置 | 仅构建时 |
+| 根目录 pyproject.toml、uv.lock、noxfile.py（未来） | 构建与工具链责任方（未来） | Python 包/构建元数据和开发任务环境 | 构建/工具配置 | 跟踪元数据和锁文件 | 仅构建/测试时 |
+| target/、.venv/、dist/、build/、缓存 | 构建系统责任方 | 编译器、环境和打包临时产物 | 构建产物/缓存 | 忽略并重新生成 | 否 |
+| results/、性能输出、临时 Profile | 测试与基准运行责任方 | 单次运行的测量输出 | 临时证据 | 默认不提交；CI Artifact 记录运行/提交/环境 | 否 |
+| 生成的 DescriptorSet 和生成代码 | Schema 生成责任方 | 固定源文件和生成器的输出 | 生成产物 | 默认忽略；有明确需求并获批后才提交 | 仅获准的生产生成代码可参与编译 |
+| Wheel 和 sdist | 发布工程责任方 | Python 分发包输出 | 发布/构建产物 | 不提交源码树；发布为带版本产物 | 由消费者安装 |
+| 根目录 README.md | 仓库维护者 | 仓库入口和导航 | 文档索引 | 跟踪；链接到规范索引和归属文档 | 否 |
+| .gitignore | 仓库维护者 | 生成/构建/临时工件的忽略规则 | 仓库配置 | 跟踪；与工件策略及实际生成路径一致 | 否 |
 
 ## 3. 源文件、生成产物、参考资料和证据
 
