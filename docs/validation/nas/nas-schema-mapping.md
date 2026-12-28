@@ -244,7 +244,7 @@ This pass is a source-inventory and semantic-family audit. It does **not** yet e
 6. Join the 669 framing rows to stable Descriptor field paths and concrete source clause references.
 7. For every mapped construct, specify independent Encode and Decode obligations and positive/negative/boundary witnesses.
 
-**NAS-first gate:** do not begin PFCP or GTP detailed mapping until this NAS mapping/gap audit has been completed and independently reviewed. Do not begin Rust production implementation. The next work unit is item 3 above: independently verify the 113 source-declared DELEGATED rules against exact byte boundaries, preservation behavior, and delegate ownership. The three INCOMPLETE paths are now impact-mapped; their source Registry statuses remain unchanged pending upstream corrections.
+**NAS-first gate:** do not begin PFCP or GTP detailed mapping until this NAS mapping/gap audit has been completed and independently reviewed. Do not begin Rust production implementation. The next work unit is item 3 above: verify the 78 field references that rely on parent-scope boundaries, then validate the 45 explicit field-local bit widths and delegated owners. The three INCOMPLETE paths are now impact-mapped; their source Registry statuses remain unchanged pending upstream corrections.
 
 
 ## 5. NAS-to-CoreSyntax mapping deliverable
