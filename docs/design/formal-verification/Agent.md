@@ -298,3 +298,22 @@ The immediate project gate is logical consistency and implementation readiness, 
 4. Keep the generic engine protocol-neutral. NAS and PFCP fixtures/adapters remain downstream; a new message using supported constructs requires conformance evidence, not a bespoke engine proof.
 5. Start Rust implementation incrementally when the specific vertical slice is closed. Do not wait for unrelated constructors or Lean formalization.
 6. Keep the Lean theorem inventory and T0–T8 ledger as optional future assurance evidence. Do not claim proof completion from inventory/build status, and do not use Lean readiness as a blocker for the engineering gate.
+
+
+## 15. Bilingual documentation and canonical location
+
+The complete engineering design is maintained under \`docs/design/formal-verification/\`.
+
+- English is the canonical default filename. Do not add an \`.en\` suffix.
+- Chinese is a separate sibling file with the \`.zh-CN.md\` suffix.
+- Never mix Chinese and English paragraphs in one design file.
+- Every design document must have a full Chinese counterpart. A summary or partial translation is not an acceptable counterpart.
+- English and Chinese files must carry equivalent definitions, assumptions, equations, examples, constraints, errors, and acceptance criteria.
+- Any semantic change must update both language files in the same change set. Record the source commit in the Chinese file header.
+- Use short, direct sentences. Split compound sentences when they express multiple rules.
+- Put necessary background, scope, assumptions, and term definitions before detailed rules and conclusions.
+- Do not create a Chinese placeholder and do not claim bilingual completion until the full translation has been reviewed against the English canonical file.
+
+The files under the repository-root \`formal-verification/\` directory are evidence and working records (audit snapshots, theorem inventory, and traceability). They are not the canonical home for the complete engineering design.
+
+**Stage gate:** the whole generic design must be complete and accepted before Rust implementation begins. A locally complete section does not authorize implementation.
