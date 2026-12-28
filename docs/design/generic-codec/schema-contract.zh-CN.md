@@ -23,7 +23,7 @@
 
 ## 2. 转换为 CoreSyntax 的 Schema 语义概念
 
-源描述会被 Lowering 为 CoreSyntax IR。下表列出 Schema 必须表达的线缆语义概念，并非另一份构造器清单。候选 CoreSyntax 构造器及其规范语义由 [semantic-contracts.md](semantic-contracts.zh-CN.md) 唯一负责。
+源描述会被 Lowering 为 CoreSyntax IR。下表列出 Schema 必须表达的线缆语义概念，并非另一份构造器清单。候选 CoreSyntax 构造器及其规范语义由 [semantic-contracts.md](semantic-contracts.zh-CN.md) 唯一负责。 与 ASN.1 对齐的 TypeExpr/Component/Constraint/Presence/WirePlan 术语提案见该权威文档第 2.7 节。目前它只是目标分类；完整迁移评审前，现有构造器语法仍是执行基线。
 
 | 构造器族 | 必须表达的概念 |
 |---|---|
