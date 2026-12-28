@@ -9,6 +9,8 @@
 
 ## 1. Source inputs
 
+The canonical abstract type/value vocabulary and encoding-profile boundary are owned by [type-system-and-encoding-rules.md](type-system-and-encoding-rules.md). This contract owns how source Descriptors and typed metadata preserve and lower the information required by that model. Protobuf DescriptorSet is not assumed to represent the complete ASN.1 type system.
+
 The initial source format is:
 - Protobuf FileDescriptorSet for structured message/value definitions;
 - versioned typed custom options for wire-specific metadata;
@@ -21,7 +23,11 @@ The frontend must preserve field identity/path, scalar/message/enum type, numeri
 
 If the descriptor API cannot expose a required custom option without loss, Load fails or the frontend is extended. It must not silently ignore the option.
 
-## 2. Schema concepts lowered to CoreSyntax
+For any future ASN.1/PER source path, the metadata contract must preserve type constraints, tagging mode/defaults, extensibility markers and additions, open-type selector relationships, string/time type identity, and any other encoding-relevant information absent from Protobuf descriptors. Each item must be typed, versioned, provenance-bearing, and classified by whether it affects abstract value semantics or only a selected encoding profile. Do not infer these facts from similar-looking Protobuf fields.
+
+## 2. Source concepts lowered to CoreSyntax
+
+The following are source-description capability families, not abstract ASN.1 types and not an independent CoreSyntax constructor inventory. Abstract type identity is owned by [type-system-and-encoding-rules.md](type-system-and-encoding-rules.md).
 
 The source description is lowered into CoreSyntax IR using a small typed set of generic constructs. The families below identify wire-semantic concepts that the Schema must express; they are not a second constructor inventory. The candidate CoreSyntax constructors and their normative semantics are owned by [semantic-contracts.md](semantic-contracts.md).
 

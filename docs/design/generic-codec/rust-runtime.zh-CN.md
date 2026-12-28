@@ -7,6 +7,8 @@
 
 ## 1. 角色与生命周期
 
+Rust Runtime 实现通用设计定义的规范抽象值桥接和 Profile 专属计划。不得将抽象类型模型与 BER 线上节点混为一谈。Cursor 基础设施必须支持经过检查的 Bit 位置和 Octet 对齐操作；BER 可以使用 Octet 操作，未来 PER 则需要面向 Bit 的操作，以及独立的对齐/约束/分段语义。仅有 BitCursor 不代表支持 PER。线上语义不同的 Profile 必须保留独立执行逻辑。
+
 Rust 是目标实现语言。Go 是参考基线，不是蓝图。Runtime 依据 Schema 源合同和规范性通用语义合同设计。
 
 语义生命周期：
@@ -26,7 +28,7 @@ Load 负责规范化、解析静态引用、编译 ProfilePlan，并采用 fail-
 | core | 与协议无关的 CoreSyntax 和稳定字段身份 |
 | load | WF/支持性检查及 source-to-plan 编译 |
 | plan | 不可变编译后 ProfilePlan |
-| wire | 带检查的 Bit/Byte 访问、字节序操作、有界 Cursor |
+| wire | 带检查的 Bit/Byte 访问、字节序操作、有界 Cursor 和对齐原语 |
 | layout | Sequence、Choice、Repeat、Nested、有界 Region |
 | rules | Condition、Presence、Length/Count、带 Scope 的引用 |
 | placement | 编译后的 Anchor/Segment ProfilePlan 和静态唯一性检查 |

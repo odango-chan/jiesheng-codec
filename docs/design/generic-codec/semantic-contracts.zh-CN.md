@@ -1,4 +1,4 @@
-> **规范性权威：** 本文是类型化语义域、CoreSyntax 含义、构造器执行、组合、拒绝、资源以及独立 Encode/Decode 关系的唯一规范性定义。其他文档可以摘要或应用这些合同，但不得重新定义。发生冲突时，以本文为准，并修订冲突文档。
+> **规范性权威：** 本文是 CoreSyntax 操作域、构造器含义/执行、组合、拒绝、资源以及独立 Encode/Decode 关系的唯一规范性定义。ASN.1 对齐的抽象类型/值模型和编码规则 Profile 语义由 [type-system-and-encoding-rules.zh-CN.md](type-system-and-encoding-rules.zh-CN.md) 负责。本文使用该模型，不重新定义抽象类型身份、组件属性、约束或 BER/PER 语义。发生操作合同冲突时，以本文的 CoreSyntax 执行语义为准。
 
 # 通用 Codec 语义合同——详细数学定义
 
@@ -11,6 +11,8 @@
 本文用明确的定义域、构造器规则、不变量、状态转换和正确性论证替代概念性描述。当前用途是开展工程逻辑一致性评审，并为 Schema 细化和 Rust 实现提供可靠输入。本文不要求先使用 Lean，也不声称这些定义已经实现或经过机器证明。
 
 ## 0. 决策边界与记号
+
+规范抽象类型/值词汇和编码 Profile 边界由 [ASN.1 对齐的类型模型与编码规则架构](type-system-and-encoding-rules.zh-CN.md) 定义。本文下述定义域描述执行级值、线上位置、区域和可观察结果，不代表当前 C1–C11 清单已经成为获准的 ASN.1 类型体系。Profile 专属线上语义必须由所选 Profile 合同提供。
 
 Profile (P) 是一个有版本的声明，规定支持的构造器、选项解释、值类型、上下文事实、资源限制和协议适配接口。Profile 必须是有限的。通用正确性结论针对所有满足该 Profile 的有限 SourceContract 和规范化 Plan，而不是只针对已知消息名称清单。
 
@@ -322,6 +324,8 @@ Load 完备性以 SourceWF 和有限支持 Profile 为前提，不要求接受�
 ## 3. 最小 CoreSyntax 语法
 
 ### 3.1 语法
+
+这是历史候选执行语法，描述操作级 PlanNode 形式，不是 [type-system-and-encoding-rules.zh-CN.md](type-system-and-encoding-rules.zh-CN.md) 定义的 ASN.1 对齐抽象类型构造。Sequence、Choice 等名称因结构概念相关而复用，但这不意味着其操作语义与 ASN.1 类型相同。C1–C11 仍是暂定候选，等待交叉映射和源描述映射评审。
 
 候选封闭语法：
 
