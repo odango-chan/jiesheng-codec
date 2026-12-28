@@ -319,6 +319,8 @@ A manually authored Lean snapshot proves only facts about that snapshot. It is n
 
 ### 3.1 Grammar
 
+This is the historical candidate execution grammar. It describes operational PlanNode forms, not the ASN.1-aligned abstract type constructors defined in [type-system-and-encoding-rules.md](type-system-and-encoding-rules.md). Names such as Sequence and Choice are reused because their structural ideas are related; their operational semantics are not thereby identical to the ASN.1 types. C1–C11 remain provisional until the crosswalk and source mapping are reviewed.
+
 The candidate closed grammar is:
 
     PlanNode :=
