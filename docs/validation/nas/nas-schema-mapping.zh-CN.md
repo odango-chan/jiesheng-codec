@@ -891,6 +891,103 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 
 任何合理的 Schema 修正都必须单独提出和评审。在明确批准并记录来源之前，保持仓库内固定副本不变。
 
+### 4.1.18 QoS Flow Parameter 与 N3QAI 协议逐项核对（TS 24.501 §9.11.4.12 / §9.11.4.36）
+
+本轮检查 QoS Flow Description 的参数结构，以及 N3QAI 的分组、QFI 列表和参数结构。基线为 TS 24.501 V19.6.2。N3QAI 的 07H–0DH 参数内容还引用 TS 24.502 §9.3.1.1 表 9.3.1.1-2；当前基线没有固定该外部规范的具体版本。
+
+#### 1. QoS Flow Description 的三字节头部
+
+| 字段 | 线缆位置 | 当前 Schema | 核对 |
+|---|---|---|---|
+| QFI | Octet 1，bits 6..1；bits 8..7 spare | 6-bit，范围 1..63 | 一致 |
+| Operation Code | Octet 2，bits 8..6；bits 5..1 spare | 3-bit enum + spare | 一致 |
+| E bit | Octet 3，bit 7；bit 8 spare | 1-bit bool + spare | 位布局一致 |
+| Number of Parameters | Octet 3，bits 6..1 | 6-bit count，0..63 | 一致 |
+
+参数列表由 Count 控制；每个参数是 Identifier(1) + Contents Length(1) + Contents(N)。当前布局和长度推导规则与图 9.11.4.12.3/9.11.4.12.4 一致。
+
+**发现：E bit 与 Count 的联合约束没有独立规则。** 当前 `R-COUNT-QOS-FLOW-PARAMETERS` 只对 Delete 操作强制 Count=0，其他操作按列表长度计数。规范还明确要求：
+- Create：E=0 Reserved；E=1 表示参数列表存在，Count 必须非零。
+- Delete：E=0、Count=0；E=1 Reserved。
+- Modify：E=0 表示扩展，E=1 表示替换；两种情况下 Count 均必须非零。
+- 一般规则：E 表示参数列表不包含时 Count=0；E 表示参数列表包含、扩展或替换时 Count 非零。
+
+因此当前 Count Rule 不能单独证明 E/Count 合法性。需要新增或补齐一个针对 `operation_code`、`e_bit`、`number_of_parameters` 的 Conditional Rule/一致性规则。该规则只表达协议约束，不需要增加 CoreSyntax 构造器。
+
+#### 2. QoS Flow Parameter Identifier 与 Value 长度
+
+| Identifier | 参数 | 规范 Contents 长度 | 当前 Schema 表达 | 核对 |
+|---:|---|---:|---|---|
+| `01` | 5QI | 1 | 8-bit `FiveQi` | 位宽一致；需补充完整值域语义审计 |
+| `02` | GFBR uplink | 3 | 8-bit Unit + 16-bit Value | 一致 |
+| `03` | GFBR downlink | 3 | 8-bit Unit + 16-bit Value | 一致 |
+| `04` | MFBR uplink | 3 | 8-bit Unit + 16-bit Value | 一致 |
+| `05` | MFBR downlink | 3 | 8-bit Unit + 16-bit Value | 一致 |
+| `06` | Averaging window | 2 | 16-bit | 一致 |
+| `07` | EPS bearer identity | 1 | 4-bit EBI + 4 spare bits | 一致 |
+
+GFBR/MFBR 的 Unit=0 具有方向性语义：发送端不得用 0 表示发送值；接收端按 NOTE 2 解释为 1 Kbps。当前 Schema 注释已区分发送和接收含义，未设置会错误拒绝接收值 0 的值域限制。这一点应保留。
+
+5QI 的当前 `value_min=1`、`value_max=255` 只排除了 0，不能表达规范中 Reserved、Spare、Operator-specific 及未定义值的区别。它可作为 8-bit 线缆范围，但不能作为完整 5QI 语义合法性证明。不要将“所有 1..255 都是已定义标准 5QI”写入结论。应保留原始 8-bit 值，再按规范值域和接收端处理规则分类。
+
+对于未知 Parameter Identifier，规范要求接收实体丢弃不支持的参数。当前 Unknown 分支以外层 Length 保留原始 Contents，有利于通用 Codec 做无损 Parse/Encode；协议实体层仍须执行 discard 语义。两者不是冲突：Codec 的字节保真不等于业务层采用未知参数。
+
+#### 3. EPS Bearer Identity 的方向约束
+
+规范规定 UE 不得在任何 Mobile Originated 5GSM Message 中包含 EBI 参数。当前 `R-QFD-EPS-BEARER-IDENTITY-MO` 使用消息方向条件，语义方向是正确的：MS-to-Network 时禁止该分支，Network-to-MS 时不因该条规则禁止。
+
+但当前 Rule Summary 以 PDU SESSION MODIFICATION REQUEST 为例，描述范围偏窄。应核实同一 `QosFlowParameter` 是否被所有相关消息上下文复用，并确保方向由实际消息上下文提供，而不是固定绑定到单个消息名。该点是规则适用范围/上下文完整性检查，不是当前已确认的位布局错误。
+
+#### 4. N3QAI 分组与线缆结构
+
+N3QAI IE Value 是一个或多个 N3QAI Block 的串接。每个 Block 的结构为：
+
+1. Number of QFIs：1 Octet；
+2. QFI List：按 Count 携带对应数量的 QFI Octet；
+3. Number of N3QAI Parameters：1 Octet；
+4. Parameter List：按 Count 携带对应数量的 Parameter。
+
+每个 Parameter 为 Identifier(1) + Contents Length(1) + Contents(N)。当前 `R-N3QAI-LAYOUT`、`R-N3QAI-ENTRY-LAYOUT`、两个 Count Rule、Parameter Layout 和 Length Rule 已覆盖该层级。N3QAI 的 IE Value 最小 6 Octets，对应完整 IE 最小长度 9 Octets；当前 `value_min_octets: 6` 正确，不是长度差错。
+
+#### 5. N3QAI Parameter Identifier 与委托边界
+
+| Identifier | 参数 | 当前表达 | 核对 |
+|---:|---|---|---|
+| `01` | 5QI | 复用 `FiveQi` | 复用方向正确 |
+| `02`–`05` | GFBR/MFBR UL/DL | 复用 `QosFlowBitRate` | 复用方向正确 |
+| `06` | Averaging window | 复用 `AveragingWindow` | 复用方向正确 |
+| `07`–`0D` | Resource type、Priority、PDB、PER、MDBV、DL/UL packet loss rate | Delegated Contents | NAS 长度边界明确；值结构委托 TS 24.502 |
+| `0E` | ARP | 1-Octet，范围 1..15 | 一致 |
+| `0F` | Periodicity | 按外层 Length 读取原始字节 | NAS 边界一致；数值宽度/编码语义仍需协议依据确认 |
+
+TS 24.501 明确说明 07H–0DH 的 Contents 格式遵循 TS 24.502 表 9.3.1.1-2。当前 Delegated Rule 正确标识了 NAS 参数长度可确定，但外部值域仍未完整展开。不能把“边界已知”误写成“内容语义已证明”。
+
+未知/不支持的 N3QAI Parameter Identifier 应由接收实体丢弃。当前长度前缀使 Codec 能跳过未知参数并继续读取同一参数列表中的后续项。建议保留原始字节用于通用 Parse/Encode；在协议消费层执行 discard。
+
+#### 6. N3QAI QFI 的 Spare 值处理风险
+
+TS 24.501 表 9.11.4.36.1 规定：QFI 0 Reserved；1..63 为 QFI；其他值为 Spare，UE 收到 Spare 值时应忽略该值。
+
+当前 `N3qaiQosFlowIdentifier.qos_flow_identifier` 是完整 8-bit 字段，但同时设置 `value_min: 1`、`value_max: 63`。如果这些约束参与 Decode/Parse 拒绝逻辑，就会错误拒绝规范要求忽略的 64..255 Spare 值，并丢失后续 QFI/参数的可解析性。如果它们只用于 Encode/业务约束，则需要明确区分，不得将其作为通用解析的合法输入边界。
+
+因此登记为 **高优先级语义风险，运行时影响待证实**：
+- Parse 必须能够读取并保留完整 8-bit QFI Octet；
+- 协议处理层识别 1..63 为可用 QFI；
+- 64..255 按规范忽略该 QFI 值，不得破坏该 Block 后续字段的边界；
+- 0 按 Reserved 处理，不应与 Spare 的“忽略”语义混为一谈；
+- Encode 仍应按协议要求只输出有效 QFI 值，具体约束应在 Encode 合同与接收语义中分别表达。
+
+#### 7. 本轮裁决
+
+- QoS Flow Description 头部、参数布局和已知参数的固定宽度表达基本一致。
+- **E bit 与 Number of Parameters 的组合约束缺少独立规则**，是已确认的 Schema/Rule 覆盖缺口。
+- 5QI 的 min/max 不是完整的协议值域描述。
+- EBI 的方向限制方向正确，但需核实消息上下文覆盖范围。
+- N3QAI 的分组、双 Count、参数长度边界和已知 Identifier 映射已有规则；IE Value 最小 6 Octets 正确。
+- N3QAI 07H–0DH 的 NAS 边界已知，但 TS 24.502 具体版本和值域尚未闭合。
+- **N3QAI QFI 64..255 Spare 值可能被当前 min/max 元数据提前拒绝**；需确认元数据的 Runtime 消费位置。
+- 本轮仅更新审计文档；未修改固定 Schema、Registry、Runtime 或 Rust。没有执行 Codec，不宣称运行时缺陷已复现。
+
 ## 7. 完成标准
 
 满足以下条件时，映射工作才算完成：
