@@ -37,7 +37,7 @@ The source description is lowered into CoreSyntax IR using a small typed set of 
 | Scope | current instance, parent/ancestor, repeated instance identity |
 | Placement | anchor, ordered segments, coordinate/boundary contract |
 | Nested | child message/value layout with parent boundary |
-| Delegation | bounded payload handoff with explicit contract |
+| Delegate | bounded payload handoff with explicit contract |
 | Dispatch | deterministic message/IE selection |
 
 Do not add a constructor merely because a protocol has a special case. Add one only when it represents a reusable wire-semantic concept not expressible compositionally by existing constructors.
