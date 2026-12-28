@@ -29,8 +29,9 @@ The Go implementation in `odango-chan/nas-codec` is historical/reference evidenc
 
 ## POC
 
-- [POC plan](docs/poc-plan.md)
-- [Benchmark methodology](docs/benchmark-methodology.md)
-- [Benchmark results](docs/benchmark-results-2026-12-28.md)
+- [POC source and reproduction guide](experiments/poc/README.md)
+- [POC plan](docs/experiments/poc/poc-plan.md)
+- [Benchmark methodology](docs/experiments/poc/benchmark-methodology.md)
+- [Benchmark results](docs/experiments/poc/benchmark-results-2026-12-28.md)
 
 Microbenchmarks are feasibility evidence. They are not end-to-end NAS performance results and are not correctness proofs.
