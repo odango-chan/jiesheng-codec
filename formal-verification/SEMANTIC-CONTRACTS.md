@@ -874,6 +874,8 @@ Define MeaningSource(P,S) as a semantic record:
       resourceBound : C × InputShape × ResourceBound → Prop
     }
 
+ResourceBound is a tuple of upper limits in the seven declared resource dimensions in §7.1. It records units and whether each component is cumulative, peak, or an input/output extent. A bound is meaningful only together with its unit and accounting mode.
+
 The fields are relations, not executable callbacks. They are derived from the normative clauses and accepted typed options. The notation C × X × B → Prop is a relation signature, not a total function returning a Boolean computed by the implementation.
 
 ### 16.2 Plan denotation
@@ -949,8 +951,8 @@ Define MustRejectEnc(P,S,C,X,e) and MustRejectDec(P,S,C,B,e) independently from 
 
 Required consistency laws:
 
-    ValueAdmissible(P,S,C,X) → ¬MustRejectEnc(P,S,C,X,_)
-    WireAdmissible(P,S,C,B) → ¬MustRejectDec(P,S,C,B,_)
+    ValueAdmissible(P,S,C,X) → ¬∃e. MustRejectEnc(P,S,C,X,e)
+    WireAdmissible(P,S,C,B) → ¬∃e. MustRejectDec(P,S,C,B,e)
 
 If the normative protocol intentionally permits overlapping interpretations or context-dependent classification, the context and selector must be included in the relation so the domains are disjoint after conditioning. Do not hide ambiguity by choosing a branch in the implementation.
 
