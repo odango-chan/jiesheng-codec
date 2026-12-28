@@ -503,7 +503,7 @@ Options 合同将 `bit_width` 定义为字段的线上宽度，同时单独说�
 4. 当协议合同要求必须选择一个分支时，Encode 必须要求恰好一个成员被选中。Decode 必须根据声明的线上 Selector 选择唯一分支，并按照 Profile 的 Unknown Branch 策略拒绝未知或有歧义的取值。
 5. 分支 Value Layout 与 Selector 的物理所有权必须分离。Discriminator 可能是已经由父级消费的兄弟/祖先字段，Choice 分支不能再次输出它。
 
-下一轮 oneof 审计需要将全部 35 个 Group 追踪到准确的 Selector 来源、分支 Condition、消息作用域、分支边界、未知 Selector 行为，以及独立的 Encode/Decode 合同。尤其需要先检查四个没有 ElementLayout 的 Group 和两个 FIELD Step Group，再宣称 oneof 到 Choice 的 Lowering 已闭合。
+§4.1.13 和 §4.1.14 分别记录选择器覆盖情况与边界、语义检查。
 
 
 #### 首批 Selector 追踪：六个代表性 oneof Group
@@ -524,7 +524,7 @@ Options 合同将 `bit_width` 定义为字段的线上宽度，同时单独说�
 1. Choice Selector 不一定是单个标量字段。Remote UE 案例需要协议类型和指示位组成的元组；SUCI 案例需要祖先作用域字段；Service-level-AA 案例使用兄弟字段携带的 Discriminator Value。它们必须共享一个类型化 Selector 模型，同时保留不同的来源和作用域。
 2. oneof 在线上可以是可选的。QoS Rule 和 Remote UE 都存在协议规定不携带任何分支的状态。通用 Grammar 必须允许 Presence 包裹 Choice，不能要求每个内存 oneof 在每条消息中都必须选择分支。
 
-其余 29 个具有显式 ONE_OF_VARIANT Step 的 Group 仍需完成相同的 Selector、分支边界和未知值审计。两个 FIELD Step Group 和四个没有 ElementLayout 的 Group，仍是验证通用 Normalizer 的最高优先级反例。
+
 
 
 ### 4.1.13 29 个显式 ONE_OF_VARIANT Group 的完整清单
@@ -581,7 +581,7 @@ Options 合同将 `bit_width` 定义为字段的线上宽度，同时单独说�
 | 成员字段上的 `condition_rule_id` 引用 | 77 |
 | 不同 Condition Rule | 24 |
 
-全部 24 条被引用的 Condition Rule 均解析到 `NAS_RULE_KIND_CONDITIONAL)，且 Readiness 为 EXECUTABLE。每个被 Condition 引用的 oneof 成员都存在于该规则的 Bindings 中。已检查的 Binding 全部使用 `NAS_CONDITION_SCOPE_BOTH` 和 `NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL`。
+全部 24 条被引用的 Condition Rule 均解析到 `NAS_RULE_KIND_CONDITIONAL`，且 Readiness 为 EXECUTABLE。每个被 Condition 引用的 oneof 成员都存在于该规则的 Bindings 中。已检查的 Binding 全部使用 `NAS_CONDITION_SCOPE_BOTH` 和 `NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL`。
 
 成员元数据分为四种组合：
 
@@ -634,6 +634,28 @@ Options 合同将 `bit_width` 定义为字段的线上宽度，同时单独说�
 
 本轮清单不支持增加新的 CoreSyntax 构造器。现有 Grammar 必须通过 Choice、Presence、Field/Primitive、BoundedRegion、Delegate 和位所有权的组合表达这些情况。未知 Packet Filter Component 仍是明确的 Fail-Closed 案例。CP-PRUK/64-bit-string 仍是明确的不支持 Selector 组合。
 
+### 4.1.14 未使用 ONE_OF_VARIANT Step 的六组选择
+
+本轮核对固定版本的[规则表](../../../examples/NAS/schema/nas_rules.proto)、[5GMM IE](../../../examples/NAS/schema/nas_5gmm_ies.proto)、[5GSM IE](../../../examples/NAS/schema/nas_5gsm_ies.proto)和[选项合同](../../../examples/NAS/nascodec/v1/nas_options.proto)。统计范围仅含 oneof 成员。外围字段的条件不计入分支选择。
+
+其中五组共有 20 处成员引用，指向五条规则。20 个绑定均为 BOTH 和 BICONDITIONAL。第六组有四个显式判别值。合并 §4.1.13 后，共有 **35 组、154 个成员、97 处条件引用、29 条被引用规则，63 个成员有显式判别值**。11 个成员同时具有两种元数据。5 个成员两者都没有。上述统计仅确认声明覆盖范围。
+
+| 分组与来源 | Encode 要求 | Decode 边界与反例 |
+|---|---|---|
+| `QosRule.packet_filter_list` · `R-QOSRULE-PACKET-FILTER-LIST-VARIANT` | 操作码 1/3/4 统计完整过滤器。操作码 5 统计标识符。操作码 2/6 不选成员，按 `R-COUNT-QOSRULE-PACKET-FILTERS` 推导计数为零。 | 在规则边界内按计数读取。列表缺席时消耗零字节。操作码 2/6 的计数非零时，在读取尾段前拒绝。 |
+| `RemoteUeProtocolAndAddressInformation.address_information` · `R-REMOTE-UE-ADDRESS-INFORMATION-VARIANT` | IPv4 按 UDP 和 TCP 标志选择无端口范围、仅 UDP、仅 TCP 或两者都有。两者都有时先写 UDP。 | IPv6 选择 /64 前缀。Ethernet 选择 MAC 地址。Unstructured 和 No IP info 不消耗地址字节。缺少第二段端口范围时不能降级为单段。 |
+| `FiveGsMobileIdentity.identity` · `R-5GMM-MOBILE-IDENTITY-VARIANT` | 七个成员中选择一个。按 `R-5GMM-MOBILE-IDENTITY-OCTET1-BITS` 保留高五位中已出现但值为零的字段。 | 从同一字节读取低三位类型和依赖该类型的高五位。No Identity 选中空载荷。将 oneof 留空会丢失该选择。 |
+| `SuciIdentity.suci_content` · `R-5GMM-MOBILE-IDENTITY-SUCI-VARIANT` | 从当前外层 FiveGsMobileIdentity 实例解析 `supi_format`。IMSI 选择结构化分支。NAI/GCI/GLI 选择 NAI 分支。 | IMSI 在方案输出前需要七个固定字节。截断或缺少祖先上下文时拒绝。不得借用其他身份实例的格式。 |
+| `ServiceLevelAaServerAddress.address` · `address_type` | 1/2/3/4 依次对应 IPv4、IPv6、IPv4v6、FQDN。类型 3 先写 32 位，再写 128 位。 | 类型 4 在调用 `R-DELEGATED-FQDN` 前先限定边界。类型 1/2 的 bytes 字段本身未声明固定位宽。仅有父级上限无法校验精确长度。 |
+| `PduAddress.pdu_address_information` · `R-PDU-ADDRESS-INFORMATION-VARIANT` | 类型 1/2/3 分别写 4/8/12 字节。类型 3 先写接口标识符，再写 IPv4。 | 首字节之后按所选宽度推进一次。以值区起点为零，下一偏移为 5/9/13。不得把尾段当成地址数据。 |
+
+#### 建议检查与待决合同
+
+- **QoS 规则（§9.11.4.13）。** 从长度字段之后开始计数。按固定版本中 `R-QOSRULE-PRECEDENCE` 和 `R-QOSRULE-QFI-OCTET` 的双向条件，操作码 6 必须携带两个尾字节。操作码 2 两者都不带。即使列表不消耗字节，`R-QOSRULE-TRAILER-OCTETS` 仍以列表结束位置定位尾段。候选规则体为 `C0 01 01`（长度 3、优先级 1、Segregation 0、QFI 1）和 `40`（长度 1）。对照组 `C0` 和 `C0 01` 均不满足当前绑定。修改操作是否允许省略尾字段，仍需独立核对 TS 24.501 V19.6.2。
+- **PDU 地址（§9.11.4.10）。** `R-PDU-ADDRESS-SMF-LINK-LOCAL-PRESENCE` 检查 SI6LLA 等于 1 且方向非终端到网络。仅靠这个谓词无法拒绝上行标志为 1 且无尾段的情况。需单独检查标志合法性。`R-PDU-ADDRESS-SMF-LINK-LOCAL-PLACEMENT` 确定顺序。16 字节长度见于文字说明。执行该约束前需找到类型化依据。类型 3 启用尾段时，比较值区总长 28/29/30 字节，目标长度为 29。
+- **EPS 承载标识（§9.11.4.12，显式分组）。** `QosFlowParameter.value` 在标识符为 0x07 时选择该成员。`R-QFD-EPS-BEARER-IDENTITY-MO` 将该成员出现与非上行方向设为等价。如果对所有成员求值，下行 0x01 也会被要求携带 0x07 成员。需核实求值是否仅限于已选分支。保留上行禁用约束，不得静默弱化绑定。
+
+以上均为尚未执行的设计向量。Load 在准入相关路径前应报告未解决的宽度和条件作用域问题。分支失败时不得越过父级边界，也不得发布部分值或输出。本轮盘点没有给出新增通用构造器的依据。
 
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
@@ -687,4 +709,3 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 
 这是设计交付物，不授权启动 Rust 实现。
 
-英文源提交 [ae2d8f0e](https://github.com/odango-chan/jiesheng-codec/commit/ae2d8f0e73fa926cfa7ed9e9bc2e99e21c59281c)。
