@@ -160,6 +160,8 @@ NAS Layout 语言目前定义了以下步骤：
 - `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT`
 - `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION`
 
+它们的准确消息/字段路径和条件影响范围已记录在 [INCOMPLETE 规则影响审计](incomplete-rule-impact-audit.zh-CN.md)。三条规则都不意味着整条 NAS 消息无条件失败。
+
 固定 Registry 中有 258 条 SEMANTIC_ONLY 条件规则。每条规则有一个 Binding，且至少包含一个外部 Context Flag。它们描述更高层协议适用性，不定义线缆封装。基础结构 Codec 保留其类型化元数据，但不执行这些条件。准确数量、Scope/Relation 分布、Context Key 清单和线缆布局交叉检查见 [semantic-only-condition-audit.zh-CN.md](semantic-only-condition-audit.zh-CN.md) 及其 CSV 清单。
 
 ### 4.1.2 NAS 线上封装已经比 BER TLV 更丰富
@@ -237,7 +239,7 @@ NAS Layout 语言目前定义了以下步骤：
 
 本轮是源清单和语义类别审计。**尚未**逐条将 833 条规则关联到具体消息/字段路径，也没有对 669 条记录逐一重新推导规范条款。以下工作仍未完成：
 
-1. 将三条 INCOMPLETE 规则解析到准确的受影响消息/字段路径，并确定阻断范围。
+1. 三条 INCOMPLETE 规则已映射到准确的受影响消息/字段路径及条件阻断范围，详见 [incomplete-rule-impact-audit.zh-CN.md](incomplete-rule-impact-audit.zh-CN.md)。
 2. 已枚举全部 258 条 SEMANTIC_ONLY 规则，并审计了它们与基础 Codec 的边界。其协议过程语义可由未来更高层符合性项目分析；这不阻断无状态线缆 Decode/Encode。
 3. 将全部 114 条 DELEGATED 规则与精确字节边界及委托责任方关联。
 4. 将 205 条 ELEMENT_LAYOUT 规则映射到九种 Layout Step，并分类终止模式。
