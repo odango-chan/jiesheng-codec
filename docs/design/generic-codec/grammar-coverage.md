@@ -50,7 +50,7 @@ Identify fields by qualified type and field number. Scope selects the instance b
 | S3 LENGTH_FIELD 79 | C1 transfers prefix. R4/R7 bound C3. | Consume prefix once. Reject ambiguous target or conflicting width. |
 | S4 DISCRIMINATOR_OCTET 1 | C1 produces the selector for C4. | Share a view of the octet without advancing twice. |
 | S5 ONE_OF_VARIANT 29 | C4 selects one member. C7 splits masks for two shared first octets. | Execute only selected member. Reject ambiguity or unhandled selector. |
-| S6 REPEATED_ELEMENT 80 | C6 and C8. 53 to end, 26 by count, one by marker. | Leave marker to successor. Reject zero progress in unbounded loops. |
+| S6 REPEATED_ELEMENT 80 | C6 and C8. 53 to end, 26 by count, one by marker. Cardinality is independent of termination. | Leave marker to successor. Reject zero progress; enforce directional cardinality and operational limits separately. |
 | S7 CONDITIONAL_BLOCK 64 | C5 wraps C2. Bind block and field guards separately. | Skips produce no inner facts for unconditional later use. |
 | S8 END 205 | Close C2 and check C3 tail policy. | Zero consumption. Never swallow unowned bytes. |
 | S9 DELEGATED_PAYLOAD 0 | R9 supplies boundary and domain for C9/C10. | Exact handoff length. Zero instances still require synthetic tests. |
@@ -61,12 +61,12 @@ Let p and e be bit cursor and exclusive parent end, W owned bits and F available
 
 | Node | Decode / encode | Proof technique | Mutation |
 |---|---|---|---|
-| C1 Primitive | Extract by bit order / check fit and insert | Width induction, equality inside mask, outside unchanged | Swap nibbles or truncate overflow |
+| C1 Primitive | Decode carrier then check DecodeDomain / check EncodeDomain before write | Width induction plus direction-domain inclusion and conditional-guard availability | Conflate sender range with receiver carrier range |
 | C2 Sequence | Thread p,W,F / concatenate in order | Empty prefix then substitute each postcondition into next precondition | Publish prefix on child failure |
 | C3 BoundedRegion | Bound child by prefix / measure child output | Prove n ≤ e−p then restrict child theorem to [p,p+n), with n in bits | Substitute packet end for parent end |
 | C4 Choice | Select branch / check value and selector agree | Cases over disjoint partition including unknowns | Fail on inactive branch |
 | C5 Presence | Observe occurrence / emit by presence | Cases absent, present zero, present nonzero, then check constraint | Drop explicit zero |
-| C6 Repeat | Parse until stop / emit ordered items | Well-founded induction on count or bits remaining, preserving order and indices | Consume marker or reuse prior facts |
+| C6 Repeat | Parse until termination and check DecodeCardinality / precheck EncodeCardinality then emit ordered items | Well-founded induction plus separate cardinality and operational-limit checks; preserve order and indices | Conflate termination Count with list cardinality or silently truncate |
 | C7 Placement | Project regions / merge masks | Disjoint writes covering declared bits per active path. Reads may overlap | Write sequential and positioned segment twice |
 | C8 Nested | Enter child / return after encoding | Induct on plan height, export only declared facts on pop | Read a sibling instance |
 | C9 OpaqueBytes | Retain slice / emit unchanged | Pointwise equality and equal length | Drop leading zero |
