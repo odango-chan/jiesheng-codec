@@ -197,7 +197,7 @@ Load must not guess, discard unknown fields, silently apply defaults, or weaken 
 
 ### 6.2 One primary disposition for every source item
 
-Every wire-affecting source item receives exactly one primary disposition:
+Every wire-affecting source item receives one handling classification. Source correctness is recorded independently; see §15.3.
 
 | Disposition | Meaning |
 |---|---|
@@ -273,7 +273,7 @@ The current NAS inventory contains seven outer-frame formats, nine rule kinds, n
 
 CoreSyntax defines generic constructor kinds, parameter types, and composition rules. It may contain reusable subplans or templates.
 
-A Plan is the instantiated result for concrete protocol definitions. It binds at least:
+A ProfilePlan is the instantiated result for one concrete protocol Profile. It binds at least:
 
 - concrete message/IE/field identities;
 - concrete field types and value domains;
@@ -302,7 +302,7 @@ For a message definition, the conceptual procedure is:
 9. Build Nested structures and isolated Scopes.
 10. Build Placement for positioned fields, shared octets, and segments.
 11. Represent unknown/uninterpreted payloads using OpaqueBytes or bounded Delegate.
-12. Run static checks and emit an immutable Plan with provenance.
+12. Run static checks and emit an immutable ProfilePlan with provenance.
 
 This is the conceptual lowering order. It does not require the in-memory Plan to use the same tree shape. Dependency graphs, pre-reads, and branch layouts must be defined by the semantic contracts.
 
