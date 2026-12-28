@@ -190,3 +190,42 @@ Go reports 3 B/op and 1 alloc/op for Encode, and 448 B/op and 4 allocs/op for De
 This is a useful first result: the Rust prepared-plan implementation is faster in this narrow component workload. It does **not** establish that a Rust Codec will be 20–49% faster end-to-end. The Rust POC currently decodes a caller-selected message plan and does not yet perform the production Go Codec's EPD/message-type dispatch or general mandatory/optional payload handling.
 
 Next, add only the smallest generic dispatch step and one payload-bearing NAS vector. Do not add Placement, condition evaluation, or a full runtime to this benchmark phase. Compare full public Decode/Encode against the production Go baseline before making a migration decision.
+
+
+---
+
+## Metadata dispatch + mandatory V workload — 2026-12-28
+
+- GitHub Actions [run #106](https://github.com/odango-chan/jiesheng-codec/actions/runs/52241729834) and [run #109](https://github.com/odango-chan/jiesheng-codec/actions/runs/52242399708), both SUCCESS.
+- Latest tested commit: `c3e40b1339831139fdcebb0a078c661ec1f45b43`; run #109 adds an explicit AuthenticationReject dispatch-control assertion.
+- Schema: `ca-schemas@73b5a7cba27c92217933cec87d414cf408812888`; DescriptorSet SHA-256 `858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca`.
+- Go production baseline: `nas-codec@3cadb1057beb3359c482086eae0d3fa986ab2e21`.
+- Rust: `rustc 1.101.0`; Go: `go1.26.12 linux/amd64`; same Ubuntu Actions runner, Go then Rust sequentially.
+
+### Workload and correctness
+
+The Rust POC now compiles a selected-message dispatch table from the DescriptorSet's `nas_message` metadata (EPD + message type), then encodes/decodes a fixed-width mandatory V field whose value is a nested scalar message.
+
+- Dispatch control: AuthenticationReject, bytes `7e 00 58`.
+- Payload-bearing vector: AuthenticationFailure with 5GMM cause MAC failure (20), bytes `7e 00 59 14`.
+- The production Go `nas-codec` public API passes the same AuthenticationFailure Encode → Decode → Encode byte equality test.
+- Rust tests verify both registered message dispatches, mandatory V value recovery, byte-exact re-Encode, truncated mandatory V rejection, unknown message rejection, and fail-closed handling of trailing bytes.
+
+This slice supports only the explicitly registered messages and flat scalar nested mandatory-V value layouts. Optional IE payloads, LV/LV-E, conditional rules, Placement, and security envelopes are not implemented.
+
+### Performance
+
+Seven independent samples per operation in each run. Go uses `-benchtime=200ms`; Rust uses seven samples of one million iterations after warm-up. Values below are per-run medians.
+
+| Operation | Run #106: Go | Run #106: Rust | Run #109: Go | Run #109: Rust |
+|---|---:|---:|---:|---:|
+| AuthenticationFailure Decode | 3,318 ns/op; 1,304 B; 22 allocs | 352 ns/op | 3,359 ns/op; 1,304 B; 22 allocs | 380 ns/op |
+| AuthenticationFailure Encode | 2,588 ns/op; 240 B; 11 allocs | 189 ns/op | 2,599 ns/op; 240 B; 11 allocs | 193 ns/op |
+
+Rust allocation data has not yet been measured.
+
+### Interpretation — do not overclaim
+
+The same wire vector is used, and Rust now includes EPD/message-type dispatch plus mandatory-V value parsing. However, the Go side is the full public production Codec API, while the Rust side is a deliberately narrow subset that supports only selected messages and rejects unimplemented optional/trailing IE data. Therefore the latency gap is **not** a defensible end-to-end speedup or a migration decision. It is evidence that the narrow Rust path is promising enough to justify the next bounded workload.
+
+The Rust path has not yet been measured for allocations. The next gate is one LV workload (preferably AuthenticationRequest), including its NG-KSI value layout and ABBA length/value handling. Do not add optional IE parsing, condition evaluation, Placement, or a full runtime to make that vector pass.

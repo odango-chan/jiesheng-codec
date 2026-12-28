@@ -121,12 +121,14 @@ use prost_reflect::{DynamicMessage, ExtensionDescriptor, FieldDescriptor, Kind, 
 #[derive(Clone)]
 struct FixedHeaderField {
     descriptor: FieldDescriptor,
+    role: i32,
     bit_offset: usize,
     bit_width: u32,
     min_value: Option<u64>,
     max_value: Option<u64>,
 }
 
+#[derive(Clone)]
 pub struct FixedHeaderPlan {
     message: MessageDescriptor,
     fields: Vec<FixedHeaderField>,
@@ -259,6 +261,7 @@ impl FixedHeaderPlan {
             cursor = cursor.max(end);
             fields.push(FixedHeaderField {
                 descriptor: raw.descriptor,
+                role: raw.role,
                 bit_offset,
                 bit_width: width,
                 min_value: raw.min_value,
@@ -339,5 +342,426 @@ impl FixedHeaderPlan {
             message.set_field(&field.descriptor, reflected);
         }
         Ok(message)
+    }
+}
+
+
+// Minimal metadata-driven NAS message path for the POC. It deliberately
+// supports only fixed mandatory V fields whose value part is a flat scalar
+// message. Unsupported layouts fail closed; this is not a production Codec.
+#[derive(Clone)]
+struct ValueScalarField {
+    descriptor: FieldDescriptor,
+    bit_offset: usize,
+    bit_width: u32,
+    min_value: Option<u64>,
+    max_value: Option<u64>,
+}
+
+#[derive(Clone)]
+struct ValuePlan {
+    message: MessageDescriptor,
+    fields: Vec<ValueScalarField>,
+    octets: usize,
+}
+
+impl ValuePlan {
+    fn compile(
+        message: MessageDescriptor,
+        nas_extension: &ExtensionDescriptor,
+    ) -> Result<Self, String> {
+        let mut raw = Vec::new();
+        let mut orders = std::collections::BTreeSet::new();
+        for field in message.fields() {
+            if field.is_list() || matches!(field.kind(), Kind::Message(_)) {
+                // Repeated and nested value structures are outside this first
+                // bounded slice. The comparison will add them only when needed.
+                return Err(format!("{}.{} is not a flat scalar value field", message.full_name(), field.name()));
+            }
+            let options = field.options();
+            let option = options.get_extension(nas_extension);
+            let metadata = match option.as_ref() {
+                Value::Message(metadata) => metadata,
+                _ => return Err(format!("{}.{} has no NAS field metadata", message.full_name(), field.name())),
+            };
+            let order = metadata_u32(metadata, "encoding_order")
+                .ok_or_else(|| format!("{}.{} has no encoding_order", message.full_name(), field.name()))?;
+            if !orders.insert(order) {
+                return Err(format!("{}.{} has duplicate encoding_order {order}", message.full_name(), field.name()));
+            }
+            let octet = metadata_u32(metadata, "bit_octet")
+                .ok_or_else(|| format!("{}.{} has no bit_octet", message.full_name(), field.name()))?;
+            let msb = metadata_u32(metadata, "bit_msb").unwrap_or(8);
+            let width = metadata_u32(metadata, "bit_width")
+                .ok_or_else(|| format!("{}.{} has no bit_width", message.full_name(), field.name()))?;
+            if octet == 0 || msb == 0 || msb > 8 || width == 0 || width > 64 {
+                return Err(format!("{}.{} has invalid bit coordinates", message.full_name(), field.name()));
+            }
+            raw.push((
+                order,
+                field,
+                ((octet as usize - 1) * 8) + (8 - msb) as usize,
+                width,
+                metadata_u64(metadata, "value_min"),
+                metadata_u64(metadata, "value_max"),
+            ));
+        }
+        raw.sort_by_key(|item| item.0);
+        if raw.is_empty() {
+            return Err(format!("{} has no scalar value fields", message.full_name()));
+        }
+        let mut fields = Vec::with_capacity(raw.len());
+        let mut max_bit = 0usize;
+        for (_, descriptor, bit_offset, bit_width, min_value, max_value) in raw {
+            if !matches!(descriptor.kind(), Kind::Enum(_) | Kind::Uint32 | Kind::Uint64 | Kind::Bool) {
+                return Err(format!("{}.{} has unsupported scalar kind {:?}", message.full_name(), descriptor.name(), descriptor.kind()));
+            }
+            let end = bit_offset.checked_add(bit_width as usize)
+                .ok_or_else(|| format!("{}.{} bit range overflow", message.full_name(), descriptor.name()))?;
+            max_bit = max_bit.max(end);
+            fields.push(ValueScalarField { descriptor, bit_offset, bit_width, min_value, max_value });
+        }
+        let octets = (max_bit + 7) / 8;
+        let mut occupied = vec![false; octets * 8];
+        for field in &fields {
+            for bit in field.bit_offset..field.bit_offset + field.bit_width as usize {
+                if occupied[bit] {
+                    return Err(format!("{} value layout overlaps at bit {bit}", message.full_name()));
+                }
+                occupied[bit] = true;
+            }
+        }
+        if occupied.iter().any(|bit| !bit) {
+            return Err(format!("{} value layout contains unmodelled bits or fixed regions", message.full_name()));
+        }
+        Ok(Self { message, fields, octets })
+    }
+
+    fn encode(&self, message: &DynamicMessage) -> Result<Vec<u8>, String> {
+        if message.descriptor().full_name() != self.message.full_name() {
+            return Err("nested value descriptor does not match its plan".to_string());
+        }
+        let mut out = vec![0u8; self.octets];
+        for field in &self.fields {
+            let value = match (field.descriptor.kind(), message.get_field(&field.descriptor).as_ref()) {
+                (Kind::Enum(_), Value::EnumNumber(value)) if *value >= 0 => *value as u64,
+                (Kind::Uint32, Value::U32(value)) => *value as u64,
+                (Kind::Uint64, Value::U64(value)) => *value,
+                (Kind::Bool, Value::Bool(value)) => u64::from(*value),
+                (_, other) => return Err(format!("{}.{} has incompatible value {:?}", self.message.full_name(), field.descriptor.name(), other)),
+            };
+            if field.bit_width < 64 && value >= (1u64 << field.bit_width) {
+                return Err(format!("{}.{} does not fit {} bits", self.message.full_name(), field.descriptor.name(), field.bit_width));
+            }
+            if field.min_value.is_some_and(|min| value < min) || field.max_value.is_some_and(|max| value > max) {
+                return Err(format!("{}.{} is outside its declared range", self.message.full_name(), field.descriptor.name()));
+            }
+            write_bits(&mut out, field.bit_offset, field.bit_width, value)
+                .map_err(|error| error.to_string())?;
+        }
+        Ok(out)
+    }
+
+    fn decode(&self, bytes: &[u8]) -> Result<DynamicMessage, String> {
+        if bytes.len() != self.octets {
+            return Err(format!("{} value requires {} octets, got {}", self.message.full_name(), self.octets, bytes.len()));
+        }
+        let mut message = DynamicMessage::new(self.message.clone());
+        for field in &self.fields {
+            let value = read_bits(bytes, field.bit_offset, field.bit_width)
+                .map_err(|error| error.to_string())?;
+            if field.min_value.is_some_and(|min| value < min) || field.max_value.is_some_and(|max| value > max) {
+                return Err(format!("{}.{} decoded value is outside its declared range", self.message.full_name(), field.descriptor.name()));
+            }
+            let reflected = match field.descriptor.kind() {
+                Kind::Enum(_) => Value::EnumNumber(value as i32),
+                Kind::Uint32 => Value::U32(value as u32),
+                Kind::Uint64 => Value::U64(value),
+                Kind::Bool => Value::Bool(value != 0),
+                kind => return Err(format!("unsupported nested scalar kind {kind:?}")),
+            };
+            message.set_field(&field.descriptor, reflected);
+        }
+        Ok(message)
+    }
+}
+
+#[derive(Clone)]
+struct MandatoryVField {
+    descriptor: FieldDescriptor,
+    min_octets: usize,
+    max_octets: usize,
+    value_plan: ValuePlan,
+}
+
+#[derive(Clone)]
+struct NasMessagePlan {
+    header: FixedHeaderPlan,
+    mandatory_v: Vec<MandatoryVField>,
+    optional_fields: Vec<FieldDescriptor>,
+    epd: u32,
+    message_type: u32,
+    epd_offset: usize,
+    epd_width: u32,
+    message_type_offset: usize,
+    message_type_width: u32,
+}
+
+impl NasMessagePlan {
+    fn compile(
+        pool: &DescriptorPool,
+        message_name: &str,
+        nas_extension: &ExtensionDescriptor,
+        message_extension: &ExtensionDescriptor,
+    ) -> Result<Self, String> {
+        let descriptor = pool.get_message_by_name(message_name)
+            .ok_or_else(|| format!("NAS message {message_name} not found"))?;
+        let message_options = descriptor.options();
+        let message_option = message_options.get_extension(message_extension);
+        let message_metadata = match message_option.as_ref() {
+            Value::Message(metadata) => metadata,
+            _ => return Err(format!("{message_name} has no nas_message metadata")),
+        };
+        let epd = metadata_u32(message_metadata, "extended_protocol_discriminator")
+            .ok_or_else(|| format!("{message_name} has no EPD metadata"))?;
+        let message_type = metadata_u32(message_metadata, "message_type_code")
+            .ok_or_else(|| format!("{message_name} has no message type metadata"))?;
+
+        let header = FixedHeaderPlan::compile(pool, message_name, "nascodec.v1.nas")?;
+        let find_selector = |code: u32, label: &str| -> Result<(usize, u32), String> {
+            header.fields.iter().find_map(|field| {
+                if field.role != 1 { return None; }
+                match field.descriptor.kind() {
+                    Kind::Enum(enumeration) if enumeration.values().any(|value| value.number() == code as i32) =>
+                        Some((field.bit_offset, field.bit_width)),
+                    _ => None,
+                }
+            }).ok_or_else(|| format!("{message_name} has no header enum field for {label} value {code}"))
+        };
+        let (epd_offset, epd_width) = find_selector(epd, "EPD")?;
+        let (message_type_offset, message_type_width) = find_selector(message_type, "message type")?;
+
+        let mut mandatory_v = Vec::new();
+        let mut optional_fields = Vec::new();
+        let mut ordered = Vec::new();
+        for field in descriptor.fields() {
+            let options = field.options();
+            let option = options.get_extension(nas_extension);
+            let metadata = match option.as_ref() {
+                Value::Message(metadata) => metadata,
+                _ => return Err(format!("{message_name}.{} has no NAS field metadata", field.name())),
+            };
+            let role = metadata_enum(metadata, "wire_role").unwrap_or(0);
+            let format = metadata_enum(metadata, "format").unwrap_or(0);
+            let order = metadata_u32(metadata, "encoding_order")
+                .ok_or_else(|| format!("{message_name}.{} has no encoding_order", field.name()))?;
+            if role == 4 {
+                optional_fields.push(field.clone());
+            }
+            if role == 3 && format == 1 {
+                ordered.push((order, field, metadata.clone()));
+            }
+        }
+        ordered.sort_by_key(|item| item.0);
+        for (_, field, metadata) in ordered {
+            let value_message = match field.kind() {
+                Kind::Message(descriptor) => descriptor,
+                _ => return Err(format!("{message_name}.{} must be a message-typed mandatory V field in this POC slice", field.name())),
+            };
+            let min_octets = metadata_u32(&metadata, "value_min_octets")
+                .ok_or_else(|| format!("{message_name}.{} has no value_min_octets", field.name()))? as usize;
+            let max_octets = metadata_u32(&metadata, "value_max_octets").unwrap_or(min_octets as u32) as usize;
+            if min_octets == 0 || min_octets != max_octets {
+                return Err(format!("{message_name}.{} is not a fixed-width mandatory V value", field.name()));
+            }
+            let value_plan = ValuePlan::compile(value_message, nas_extension)?;
+            if value_plan.octets != min_octets {
+                return Err(format!("{message_name}.{} declares {min_octets} octets but its value plan occupies {}", field.name(), value_plan.octets));
+            }
+            mandatory_v.push(MandatoryVField { descriptor: field, min_octets, max_octets, value_plan });
+        }
+
+        Ok(Self {
+            header, mandatory_v, optional_fields, epd, message_type,
+            epd_offset, epd_width, message_type_offset, message_type_width,
+        })
+    }
+
+    fn encode(&self, message: &DynamicMessage) -> Result<Vec<u8>, String> {
+        if message.descriptor().full_name() != self.header.message.full_name() {
+            return Err("message descriptor does not match NAS message plan".to_string());
+        }
+        for field in &self.optional_fields {
+            if message.has_field(field) {
+                return Err(format!("{}.{} optional IE framing is outside this POC slice", self.header.message.full_name(), field.name()));
+            }
+        }
+        let mut out = self.header.encode(message)?;
+        for field in &self.mandatory_v {
+            if !message.has_field(&field.descriptor) {
+                return Err(format!("{}.{} mandatory V field is absent", self.header.message.full_name(), field.descriptor.name()));
+            }
+            let field_value = message.get_field(&field.descriptor);
+            let nested = match field_value.as_ref() {
+                Value::Message(value) => value,
+                other => return Err(format!("{}.{} has incompatible nested value {:?}", self.header.message.full_name(), field.descriptor.name(), other)),
+            };
+            let value = field.value_plan.encode(nested)?;
+            if value.len() < field.min_octets || value.len() > field.max_octets {
+                return Err(format!("{}.{} value length is outside declared bounds", self.header.message.full_name(), field.descriptor.name()));
+            }
+            out.extend_from_slice(&value);
+        }
+        Ok(out)
+    }
+
+    fn decode(&self, bytes: &[u8]) -> Result<DynamicMessage, String> {
+        if bytes.len() < self.header.octets {
+            return Err(format!("NAS message header requires {} octets, got {}", self.header.octets, bytes.len()));
+        }
+        let mut message = self.header.decode(&bytes[..self.header.octets])?;
+        let mut cursor = self.header.octets;
+        for field in &self.mandatory_v {
+            if bytes.len() < cursor + field.min_octets {
+                return Err(format!("{}.{} mandatory V value is truncated", self.header.message.full_name(), field.descriptor.name()));
+            }
+            let end = cursor + field.min_octets;
+            let value = field.value_plan.decode(&bytes[cursor..end])?;
+            message.set_field(&field.descriptor, Value::Message(value));
+            cursor = end;
+        }
+        if cursor != bytes.len() {
+            return Err(format!("{} trailing octets remain; optional IE framing is not implemented in this POC slice", bytes.len() - cursor));
+        }
+        Ok(message)
+    }
+}
+
+pub struct NasDispatchPlan {
+    messages: std::collections::HashMap<(u32, u32), NasMessagePlan>,
+    epd_offset: usize,
+    epd_width: u32,
+    message_type_offset: usize,
+    message_type_width: u32,
+}
+
+impl NasDispatchPlan {
+    pub fn compile(
+        pool: &DescriptorPool,
+        message_names: &[&str],
+        nas_extension_name: &str,
+        message_extension_name: &str,
+    ) -> Result<Self, String> {
+        if message_names.is_empty() {
+            return Err("at least one NAS message name is required".to_string());
+        }
+        let nas_extension = pool.get_extension_by_name(nas_extension_name)
+            .ok_or_else(|| format!("field option extension {nas_extension_name} not found"))?;
+        let message_extension = pool.get_extension_by_name(message_extension_name)
+            .ok_or_else(|| format!("message option extension {message_extension_name} not found"))?;
+        let mut messages = std::collections::HashMap::new();
+        let mut common_offsets: Option<(usize, u32, usize, u32)> = None;
+        for name in message_names {
+            let plan = NasMessagePlan::compile(pool, name, &nas_extension, &message_extension)?;
+            let offsets = (plan.epd_offset, plan.epd_width, plan.message_type_offset, plan.message_type_width);
+            if let Some(expected) = common_offsets {
+                if expected != offsets {
+                    return Err("selected NAS messages do not share a common EPD/message-type selector layout".to_string());
+                }
+            } else {
+                common_offsets = Some(offsets);
+            }
+            let key = (plan.epd, plan.message_type);
+            if messages.insert(key, plan).is_some() {
+                return Err(format!("duplicate NAS dispatch key EPD/message type {key:?}"));
+            }
+        }
+        let (epd_offset, epd_width, message_type_offset, message_type_width) = common_offsets.unwrap();
+        Ok(Self { messages, epd_offset, epd_width, message_type_offset, message_type_width })
+    }
+
+    pub fn decode(&self, bytes: &[u8]) -> Result<DynamicMessage, String> {
+        let epd = read_bits(bytes, self.epd_offset, self.epd_width)
+            .map_err(|error| format!("cannot read NAS EPD: {error}"))? as u32;
+        let message_type = read_bits(bytes, self.message_type_offset, self.message_type_width)
+            .map_err(|error| format!("cannot read NAS message type: {error}"))? as u32;
+        let plan = self.messages.get(&(epd, message_type))
+            .ok_or_else(|| format!("unsupported NAS dispatch key EPD=0x{epd:02X}, message_type=0x{message_type:02X}"))?;
+        plan.decode(bytes)
+    }
+
+    pub fn encode(&self, message: &DynamicMessage) -> Result<Vec<u8>, String> {
+        let plan = self.messages.values().find(|plan| plan.header.message.full_name() == message.descriptor().full_name())
+            .ok_or_else(|| format!("NAS message {} is not registered in this dispatch plan", message.descriptor().full_name()))?;
+        plan.encode(message)
+    }
+
+    pub fn message_count(&self) -> usize {
+        self.messages.len()
+    }
+}
+
+#[cfg(test)]
+mod nas_dispatch_tests {
+    use super::*;
+    use prost_reflect::{DynamicMessage, ReflectMessage, Value};
+
+    fn nas_pool() -> DescriptorPool {
+        let bytes = std::fs::read("fixtures/nas_schema.descriptor.pb")
+            .expect("CI downloads the pinned NAS DescriptorSet before cargo test");
+        load_descriptor_set(&bytes).expect("NAS DescriptorSet loads")
+    }
+
+    #[test]
+    fn metadata_dispatch_and_mandatory_v_round_trip_authentication_failure() {
+        let pool = nas_pool();
+        let dispatch = NasDispatchPlan::compile(
+            &pool,
+            &["ca.protocol.nas.v1.AuthenticationReject", "ca.protocol.nas.v1.AuthenticationFailure"],
+            "nascodec.v1.nas",
+            "nascodec.v1.nas_message",
+        ).expect("compile NAS dispatch plan");
+        assert_eq!(dispatch.message_count(), 2);
+        let decoded_reject = dispatch.decode(&[0x7e, 0x00, 0x58]).unwrap();
+        assert_eq!(decoded_reject.descriptor().full_name(), "ca.protocol.nas.v1.AuthenticationReject");
+
+        let descriptor = pool.get_message_by_name("ca.protocol.nas.v1.AuthenticationFailure").unwrap();
+        let mut message = DynamicMessage::new(descriptor.clone());
+        for (name, value) in [
+            ("extended_protocol_discriminator", 126),
+            ("security_header_type", 0),
+            ("message_type", 89),
+        ] {
+            let field = descriptor.get_field_by_name(name).unwrap();
+            message.set_field(&field, Value::EnumNumber(value));
+        }
+        let spare = descriptor.get_field_by_name("spare_half_octet").unwrap();
+        message.set_field(&spare, Value::U32(0));
+
+        let cause_field = descriptor.get_field_by_name("five_gmm_cause").unwrap();
+        let cause_descriptor = match cause_field.kind() {
+            Kind::Message(descriptor) => descriptor,
+            other => panic!("unexpected cause field kind {other:?}"),
+        };
+        let mut cause = DynamicMessage::new(cause_descriptor);
+        let cause_value = cause.descriptor().get_field_by_name("cause_value").unwrap();
+        cause.set_field(&cause_value, Value::EnumNumber(20));
+        message.set_field(&cause_field, Value::Message(cause));
+
+        let expected = [0x7e, 0x00, 0x59, 0x14];
+        assert_eq!(dispatch.encode(&message).unwrap(), expected);
+        let decoded = dispatch.decode(&expected).unwrap();
+        assert_eq!(decoded.descriptor().full_name(), "ca.protocol.nas.v1.AuthenticationFailure");
+        let decoded_cause = decoded.get_field(&cause_field);
+        let decoded_cause = match decoded_cause.as_ref() {
+            Value::Message(value) => value,
+            other => panic!("unexpected cause value {other:?}"),
+        };
+        assert_eq!(decoded_cause.get_field(&cause_value).as_ref(), &Value::EnumNumber(20));
+        assert_eq!(dispatch.encode(&decoded).unwrap(), expected);
+
+        assert!(dispatch.decode(&expected[..3]).is_err(), "mandatory V truncation must fail");
+        assert!(dispatch.decode(&[0x7e, 0x00, 0x59, 0x14, 0x00]).is_err(), "unimplemented trailing IE data must fail closed");
+        assert!(dispatch.decode(&[0x7e, 0x00, 0x57, 0x14]).is_err(), "unknown message type must fail");
     }
 }

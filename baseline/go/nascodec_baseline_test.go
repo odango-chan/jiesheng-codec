@@ -184,3 +184,70 @@ func BenchmarkProductionNasAuthenticationRejectEncode(b *testing.B) {
 		bytesSink = wire
 	}
 }
+
+
+func buildAuthenticationFailure(t testing.TB, schema *nascodec.Schema) *dynamicpb.Message {
+	t.Helper()
+	mt, ok := schema.MessageByFullName("ca.protocol.nas.v1.AuthenticationFailure")
+	if !ok { t.Fatal("AuthenticationFailure not found in loaded production NAS schema") }
+	msg := dynamicpb.NewMessage(mt.Desc)
+	setAuthEnum(t, msg, "extended_protocol_discriminator", 126)
+	setAuthEnum(t, msg, "security_header_type", 0)
+	setAuthEnum(t, msg, "message_type", 89)
+	spare := mt.Desc.Fields().ByName("spare_half_octet")
+	if spare == nil { t.Fatal("spare_half_octet missing") }
+	msg.Set(spare, protoreflect.ValueOfUint32(0))
+	causeField := mt.Desc.Fields().ByName("five_gmm_cause")
+	if causeField == nil { t.Fatal("five_gmm_cause missing") }
+	cause := dynamicpb.NewMessage(causeField.Message())
+	causeValue := cause.Descriptor().Fields().ByName("cause_value")
+	if causeValue == nil { t.Fatal("cause_value missing") }
+	cause.Set(causeValue, protoreflect.ValueOfEnum(protoreflect.EnumNumber(20)))
+	msg.Set(causeField, protoreflect.ValueOfMessage(cause))
+	return msg
+}
+
+func TestProductionNasCodecAuthenticationFailure(t *testing.T) {
+	schema, _ := loadProductionNasSchema(t)
+	message := buildAuthenticationFailure(t, schema)
+	want := []byte{0x7e, 0x00, 0x59, 0x14}
+	encoded, err := schema.Encode(message, nascodec.EncodeOptions{})
+	if err != nil { t.Fatalf("AuthenticationFailure Encode: %v", err) }
+	if !bytes.Equal(encoded, want) { t.Fatalf("AuthenticationFailure Encode = %x, want %x", encoded, want) }
+	decoded, err := schema.Decode(want, nascodec.DecodeOptions{})
+	if err != nil { t.Fatalf("AuthenticationFailure Decode: %v", err) }
+	if decoded.MessageType.Desc.FullName() != "ca.protocol.nas.v1.AuthenticationFailure" {
+		t.Fatalf("decoded message type = %s", decoded.MessageType.Desc.FullName())
+	}
+	causeField := decoded.MessageType.Desc.Fields().ByName("five_gmm_cause")
+	cause := decoded.Message.ProtoReflect().Mutable(causeField).Message()
+	causeValue := cause.Descriptor().Fields().ByName("cause_value")
+	if got := cause.Get(causeValue).Enum(); got != 20 { t.Fatalf("decoded cause = %d, want 20", got) }
+	reencoded, err := schema.Encode(decoded.Message, nascodec.EncodeOptions{})
+	if err != nil { t.Fatalf("AuthenticationFailure re-Encode: %v", err) }
+	if !bytes.Equal(reencoded, want) { t.Fatalf("AuthenticationFailure re-Encode = %x, want %x", reencoded, want) }
+}
+
+func BenchmarkProductionNasAuthenticationFailureDecode(b *testing.B) {
+	schema, _ := loadProductionNasSchema(b)
+	wire := []byte{0x7e, 0x00, 0x59, 0x14}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		decoded, err := schema.Decode(wire, nascodec.DecodeOptions{})
+		if err != nil { b.Fatal(err) }
+		if decoded.MessageType.Desc.FullName() != "ca.protocol.nas.v1.AuthenticationFailure" { b.Fatal("unexpected decoded message type") }
+	}
+}
+
+func BenchmarkProductionNasAuthenticationFailureEncode(b *testing.B) {
+	schema, _ := loadProductionNasSchema(b)
+	message := buildAuthenticationFailure(b, schema)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		wire, err := schema.Encode(message, nascodec.EncodeOptions{})
+		if err != nil { b.Fatal(err) }
+		bytesSink = wire
+	}
+}
