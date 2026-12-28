@@ -22,7 +22,7 @@ Profile (P) 是一个有版本的声明，规定支持的构造器、选项解�
 
 不得把语义定义弱化为恒真谓词、空的可接受域、全零成本，或永远拒绝的操作。每个主要关系都必须有成功见证和拒绝见证。
 
-记号：(S) 为源合同，(D) 为规范化 Plan，(C) 为调用上下文，(X) 为类型化值，(B) 为线上数据，(Q) 为资源预算，(O) 为可观察结果。
+记号：(S) 为源合同，(D) 为规范化 Plan，(C) 为每次调用的内部执行事实环境，(X) 为类型化值，(B) 为线上数据，(Q) 为资源预算，(O) 为可观察结果。C 由引擎根据 S、D、当前输入/值和执行进度创建并维护，不由公共调用方提供。
 
 ## 1. 基础数学定义域
 
@@ -135,18 +135,18 @@ FieldMap 是以 FieldId 为键的有限映射，重复键在构造上不可能�
 ```
 Knowledge(A) :=
   Known(A) | KnownAbsent | NotYetAvailable
-| ExternalInputMissing | Contradictory(reason)
+| Contradictory(reason)
 ```
 
-NotYetAvailable 不等于 false；ExternalInputMissing 不等于协议字段缺失；Contradictory 不等于 unknown。Unsupported 和 ResourceExhausted 是执行结果，不是字段值。
+NotYetAvailable 不等于 false。它表示当前执行顺序尚未产生某个已声明依赖，但该依赖可以通过明确规定的预读或延迟检查获得。Contradictory 不等于 unknown。只能依靠带外调用方事实才能满足的依赖，不属于 V1 Runtime Knowledge 状态；除非交由独立协议/安全层处理，否则 Load 必须拒绝。Unsupported 和 ResourceExhausted 是执行结果，不是字段值。
 
-### 1.6 Context 与 Scope
+### 1.6 执行事实与 Scope
 
-Context 是以 (namespace, FactId, InstancePath) 为键的类型化有限映射。Namespace 为 StaticLoad、ProtocolMessage、LexicalScope、CallerInput 之一。键必须唯一。查询返回 Knowledge，不能在重复项中静默择一。
+执行事实环境是以 (namespace, FactId, InstancePath) 为键的类型化有限映射。V1 Namespace 仅包括 StaticLoad、ProtocolMessage、LexicalScope，不包含 CallerInput。StaticLoad 事实由经过校验的源描述/Plan 固定；ProtocolMessage 事实从当前消息的线上数据/结构化值派生；LexicalScope 事实由当前父子执行产生。键必须唯一。查询返回 Knowledge，不能在重复项中静默择一。
 
-Scope 按声明的词法链解析：当前实例、按规则指定的最近父级/祖先，再到明确允许的外部命名空间。除非 SourceContract 显式声明导入/导出关系，否则兄弟 Scope 不可见。
+Scope 只沿声明的内部作用域链解析：当前实例，以及明确规定的最近父级/祖先。除非 SourceContract 显式声明内部导入/导出关系，否则兄弟 Scope 不可见。不得回退到调用方输入或隐藏的会话状态。
 
-条件只能读取其声明依赖集合中的事实。每项依赖都必须声明类型、命名空间、Scope 规则、方向和可用时点。
+条件只能读取其静态声明的依赖集合。每项依赖都必须声明类型、内部 Namespace、Scope 规则、方向和可用时点。引擎必须从 SourceContract、当前消息/值或此前执行中推导所有必需事实。无法内部推导的事实属于 SourceWF/PlanWF 缺陷，Load 必须拒绝。
 
 ## 2. SourceContract 与 Load 语义
 
@@ -477,7 +477,7 @@ Decision 为 Yes、No 或 Unknown(reason)。条件求值器是对 Knowledge 值�
 Encode：
 - Yes 要求 Present 值并编码子节点；
 - No 要求 Absent，且不输出子节点 Bit；
-- Unknown 以 MissingContext/UnavailableDependency 失败；
+- Unknown 以 InvalidConditionState/UnavailableDependency 失败；
 - 值与谓词矛盾时失败。
 
 Decode：
@@ -488,7 +488,7 @@ Decode：
 
 Protobuf optional 字段不自动等于线上 optional。字段是否存在由方向相关的协议规则决定。
 
-每个接收侧依赖都必须声明事实来源：之前已解码字段、有界预读字段、外层边界/计数/终止符、显式调用上下文，或提交前完成的延迟校验。没有声明来源的依赖就是 Unknown。只有在声明了安全预读、影子值获取或提交前延迟校验，并精确规定 Region/所有权/Cursor 效果时，才允许前向引用。否则 Load 必须拒绝 Plan。
+每个接收侧依赖都必须声明内部推导来源：之前已解码字段、有界预读字段、外层边界/计数/终止符，或提交前完成的延迟校验。不允许显式调用上下文作为来源。没有内部推导来源的依赖必须由 Load 拒绝，不能留给调用方补充。只有在声明了安全预读、影子值获取或提交前延迟校验，并精确规定 Region/所有权/Cursor 效果时，才允许前向引用。否则 Load 必须拒绝 Plan。
 
 ### 4.7 Repeat
 
@@ -600,7 +600,7 @@ WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
  → ∃X,K,R,Qused. ExecDec(...) ∧ DecSpec(...)
 ```
 
-Profile、Context 和资源范围之外不主张完备性。
+受支持 Runtime Profile、良构 Plan 和资源范围之外不主张完备性。
 
 ## 6. 拒绝与错误语义
 
@@ -610,7 +610,7 @@ Profile、Context 和资源范围之外不主张完备性。
 - InvalidSource / ContradictoryOption；
 - UnsupportedRequiredConstruct；
 - UnresolvedReference / AmbiguousReference；
-- MissingInvocationContext；
+- UnresolvableDeclaredDependency；
 - InvalidStructuredValue / MissingRequiredField；
 - UnknownOrAmbiguousSelector；
 - TruncatedInput / OutOfRegion / TrailingInput；
@@ -626,7 +626,7 @@ Profile、Context 和资源范围之外不主张完备性。
 每个方向定义：
 - A(u)：必须成功的输入；
 - R(u)：必须拒绝的输入；
-- U(u)：超出支持 Profile 或缺少必要外部假设的输入。
+- U(u)：超出 Runtime 支持范围，或无法从 Schema/当前输入推导必要事实的输入。
 
 A 与 R 不相交。U 不得静默接受。合同必须声明 U 属于强制拒绝还是定理范围之外；公共 API 通常应拒绝不支持的必需语义。
 
@@ -641,7 +641,7 @@ A 与 R 不相交。U 不得静默接受。合同必须声明 U 属于强制拒�
 
 多个错误同时存在时，必须定义确定的优先级。候选阶段顺序：
 1. Load 静态矛盾/不支持的必需元数据；
-2. 执行前必须具备的调用上下文缺失；
+2. 静态不可解析依赖必须在 Load 阶段拒绝；执行时意外不可用的依赖属于 InvalidConditionState；
 3. 子节点执行前的边界/长度算术错误；
 4. 子数据格式错误/截断；
 5. 语义值/条件不匹配；
@@ -736,7 +736,7 @@ Inv(D,C,R,state) :=
 
 ```
 ∀P,D,C,Q,X,B.
- ProfileOK(P) ∧ PlanWF(P,D) ∧ ContextWF(P,D,C)
+ ProfileOK(P) ∧ PlanWF(P,D) ∧ ExecutionEnvWF(P,D,C)
  ∧ BudgetSufficient(Q,D,C,X,B)
  → ExecEnc/ExecDec 满足独立规格、
    RejectSpec、ResourceSpec 和 Frame 不变量
@@ -776,7 +776,7 @@ T0-Sound 和 T0-Complete 即 §2.5 的定理。T0-Reject 证明未知必需选�
 
 证明类型化条件求值的确定性、可用性和 Scope、方向相关 Presence、长度/计数派生、引用解析，以及未知输入的 fail-closed 处理。
 
-依赖：类型化值/Context、T1、表达式求值器。
+依赖：类型化值和引擎派生的执行事实环境、T1、表达式求值器。
 
 ### T5 — Decode
 
@@ -1001,7 +1001,7 @@ PlanDec(P,D,C,B,X,K,R) ∧ BudgetSufficientDec(P,D,C,Q,B)
  → ∃U. ExecDec(P,D,C,Q,B,X,K,R,U)
 ```
 
-完备性以声明支持 Profile、良构 Plan、Context 和充足预算为前提；预算不足时不要求执行成功。
+完备性以声明支持 Runtime Profile、良构 Plan、引擎派生的执行事实环境和充足预算为前提；预算不足时不要求执行成功。
 
 ### 16.4 精确可观察等价
 
@@ -1041,7 +1041,7 @@ ValueAdmissible(P,S,C,X) → ¬∃e. MustRejectEnc(P,S,C,X,e)
 WireAdmissible(P,S,C,B) → ¬∃e. MustRejectDec(P,S,C,B,e)
 ```
 
-若规范有意允许重叠解释或依赖上下文分类，必须将 Context 和 Selector 纳入关系，使条件化后的域互斥。不能通过实现自行选择分支来掩盖歧义。
+若规范有意允许重叠解释，SourceContract 必须定义可从线上数据推导的确定性判别字段，或明确的协议适配规则，使解释域互斥。V1 不通过调用方 Context 或 Selector 消解线上歧义。若输入在声明的编码规则下无法唯一确定解释，Decode 必须以歧义错误拒绝，不能由实现自行猜测。
 
 对于既不在可接受域、也不在必须拒绝域的输入，Profile 必须明确标为 unsupported、unspecified 或超出定理范围。不得静默视为可接受。
 
@@ -1154,7 +1154,7 @@ MeaningSource 再独立关联规范协议条款。
 当前阶段的验收目标是**语义设计连贯且可实现**，不是完成 Lean 开发。
 
 评审者应能在不查阅现有 Go 实现的情况下，对每个支持构造回答：
-1. 它消耗哪些输入数据和 Context？
+1. 它消耗哪些线上输入数据？所有条件依赖如何从 Schema、当前消息和执行状态中推导？
 2. 它产生哪些精确值或线上 Bit？
 3. Cursor、Region、Scope 和 Presence 如何变化？
 4. 执行前必须满足哪些条件？
