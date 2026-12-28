@@ -18,21 +18,21 @@ These are repository-local snapshots of protocol Schema inputs. They are not flo
 - Source: `odango-chan/ca-schemas`
 - Exact source commit: `b29c833f08218cb7d8f8616739a103a0f014f582`
 - Source directory: `packages/ca/protocol/nas/v1`
-- Custom options and shared 5GMM types are copied from the same commit.
+- Custom options, shared 5GMM types, and shared rule registry are copied from the same commit.
 - Schema version: `2.2.0`
 - Protocol baseline: NewNAS 6G UL/DL Cooperation Protocol v0.5
-- Registry generation: v6 source generation. This is not NAS Registry v8.
-- Included files: `nas_newnas.proto`, its exact common-type dependency, and matching custom options.
+- Registry generation: v6, 496 rules in the shared registry, including eight NewNAS-specific rules. This is not NAS Registry v8.
+- Included files: `nas_newnas.proto`, its exact common-type dependency, the matching custom options, and the complete v6 rule registry.
 
 ## Isolation
 
-NAS and NEWNAS are separate snapshots. Do not mix their `nas_options.proto` or common definitions. Their package names may overlap, so compile each example with its own include roots and never compile both in one descriptor invocation.
+NAS and NEWNAS are separate snapshots. Do not mix their `nas_options.proto`, common definitions, or rule registries. Their package names overlap, so compile each example with its own include roots and never compile both in one descriptor invocation.
 
 ## Refresh policy
 
 1. Never refresh from a branch name or current default branch.
 2. Any refresh must pin a new source commit and update this file in the same change.
-3. Record the old/new file hashes, schema version, registry generation, and compatibility impact.
+3. Record old/new file hashes, schema version, registry generation, and compatibility impact.
 4. Do not change copied protocol semantics to accommodate a Codec implementation.
 5. These examples establish source availability and provenance. They do not establish complete runtime support or Codec correctness.
 
