@@ -288,7 +288,7 @@ ProfilePlan 的规范结构、生命周期和不变量由 [semantic-contracts.md
 - 未知/不透明数据策略；
 - 来源追踪和 Profile/Schema/Registry 版本。
 
-ProfilePlan 必须在 Load 后不可变。每次 Decode/Encode 的 Cursor、当前重复下标、已解码事实、输出缓冲和资源计数属于调用状态，不得写回共享 ProfilePlan。
+ProfilePlan 的不可变性和每次调用状态隔离由 [semantic-contracts.md](semantic-contracts.zh-CN.md) §2.4 规范性定义。
 
 ### 8.2 实例化流程
 
