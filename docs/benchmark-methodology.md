@@ -39,3 +39,10 @@ The next comparison must port the same generic NAS wire workloads and replay the
 Do not compare DescriptorSet load latency as if it were paid for every message. The benchmark reports cold initialization separately. Warm benchmarks load the DescriptorSet and resolve the message/field/extension before starting the timer, then repeatedly read the same NAS custom option using the prepared references.
 
 For production relevance, report cold startup time and memory independently from warm operation latency, throughput, allocations, and concurrency. Packet/message state must remain request-local even when the prepared schema view is shared.
+
+
+## Warm benchmark fairness
+
+The warm NAS option benchmark resolves the schema, message, field and metadata-field references before timing. The timed operation reads an already-decoded metadata value; it performs no DescriptorSet load and no name lookup.
+
+Go uses seven 150 ms samples. Rust uses seven 50-million-iteration samples to keep each timing window long enough to reduce timer-resolution noise. The workload is intentionally a narrow prepared-metadata read, not a full Codec operation. Do not extrapolate its ratio to Decode/Encode throughput.

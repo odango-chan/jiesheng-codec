@@ -62,3 +62,47 @@ The next meaningful comparison is a representative, generic NAS path:
 - Add Rust allocation / peak-memory measurements and repeat on another runner class.
 
 Only after this gate should we estimate end-to-end NAS Codec speed or decide whether Rust should become the primary runtime.
+
+
+---
+
+## Real NAS DescriptorSet and warm-path results — 2026-12-28
+
+### Test provenance
+
+- GitHub Actions: [run #58](https://github.com/odango-chan/jiesheng-codec/actions/runs/52230314955), SUCCESS.
+- Commit: aac0353e5e571c9fc754deee329d054824d527f8.
+- Runner: AMD EPYC 9V74; Go 1.26.12 linux/amd64; Rust 1.101.0.
+- Input: pinned ca-schemas DescriptorSet, 1,254,452 bytes, 10 files, SHA-256 858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca.
+- Both implementations loaded the same artifact sequentially on the same runner.
+
+### Cold initialization
+
+| Workload | Go median | Rust median | Observation |
+|---|---:|---:|---|
+| DescriptorSet load | 7.811 ms | 20.986 ms | Rust is about 2.69× slower |
+| Load + interpret one NAS FieldOptions value | 7.897 ms | 20.996 ms | Rust is about 2.66× slower |
+
+Go's load benchmark reported about 7.52 MB and 64,360 allocations per load. Load plus option interpretation reported about 7.52 MB and 64,380 allocations. Rust allocation counts were not measured, so memory allocation is not directly comparable.
+
+The absolute additional startup cost observed for Rust is about 13.1 ms for this DescriptorSet. If the process loads the schema once and handles a long-lived stream of messages, this is a one-time cost, not a per-message penalty. It may still matter for short-lived processes, frequent worker recycling, or strict cold-start budgets.
+
+### Warm prepared-metadata access
+
+The benchmark loads the schema and resolves the NAS message, field and metadata-field descriptors before timing. The timed loop reads the already-decoded IEI value; it does not reload the DescriptorSet or perform name lookups.
+
+| Workload | Go median | Rust median | Observation |
+|---|---:|---:|---|
+| Warm read of prepared NAS IEI metadata | 17.00 ns/op | 4 ns/op | Rust is about 4.25× faster in this micro-workload |
+
+Go used seven 150 ms benchmark samples. Rust used seven samples of 50 million iterations each. Both performed the same prepared metadata field read and checked the same IEI value (33). Go reported 0 B/op and 0 allocs/op. Rust allocation counts were not measured.
+
+This is a narrow metadata-access microbenchmark, not a NAS Decode/Encode benchmark. It shows that a prepared, shared schema view can be cheap to reuse; it does not predict whole-message throughput.
+
+### Correctness and decision
+
+- Go tests and Rust tests passed.
+- Both implementations found nascodec.v1.nas and read AuthenticationRequest.authentication_parameter_rand IEI = 33.
+- The warm benchmark has no DescriptorSet load or descriptor-name lookup in its timed loop.
+- The one-time Rust load penalty is acceptable for a long-lived service unless deployment measurements establish a tighter cold-start requirement.
+- Do not optimize cold loading yet. The next performance gate is the actual generic wire runtime: bit fields, fixed/variable layouts, length boundaries, Placement, and conditions.

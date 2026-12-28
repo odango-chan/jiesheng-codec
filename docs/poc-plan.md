@@ -29,7 +29,9 @@ The Rust loader must also demonstrate that the custom `FieldOptions` extension i
 - P0: create repository, CI, benchmark harness and methodology.
 - P1: get both implementations compiling and tests passing on the same CI runner.
 - P2: collect repeated measurements and compare medians, variance and allocations.
-- P3: only if the small POC is promising, add the actual NAS DescriptorSet compatibility suite and port the generic wire interpreter incrementally.
+- P3: load the actual NAS DescriptorSet, establish the one-time immutable schema lifecycle, and benchmark cold Load separately from warm prepared-metadata access.
+- P4: freeze the generic Codec correctness contract before porting runtime operators. Implement and verify fixed layout first, then variable length/count, Placement, and conditions. Compare field-level results and consumed boundaries, not only round trips.
+- P5: compose the supported operators into representative real NAS Decode/Encode, then use PFCP as a second protocol-independence check.
 
 ## Exit criteria
 
