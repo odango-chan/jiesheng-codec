@@ -12,7 +12,7 @@
 
 ## 0. 决策边界与记号
 
-Profile (P) 是一个有版本的声明，规定支持的构造器、选项解释、值类型、上下文事实、资源限制和协议适配接口。Profile 必须是有限的。通用正确性结论针对所有满足该 Profile 的有限 SourceContract 和规范化 Plan，而不是只针对已知消息名称清单。
+Runtime Profile（P）是 Codec Runtime 实际实现的有限、版本化能力合同，规定支持的构造器、选项语义、值代数、资源维度和协议编码规则适配器。P 是实现/Runtime 合同，不是每次调用或 Load 时由用户传入的协议选择器。SourceContract 必须标识协议和编码规则族，并声明所需语义版本。Load 根据该声明解析 Runtime 已支持的 Profile。如果无法唯一解析兼容 Profile，或源描述缺少必要信息，Load 必须明确失败；不得要求调用方补充协议事实。通用正确性结论针对所有被受支持 P 接受的有限 SourceContract 和规范化 Plan，而不是只针对已知消息名称清单。
 
 必须区分三类陈述：
 
@@ -152,11 +152,13 @@ Scope 只沿声明的内部作用域链解析：当前实例，以及明确规�
 
 ### 2.1 SourceContract
 
-`S = (sourceId, profileVersion, descriptorGraph, typedOptions, registry, clauseMap, unknownOptionsRaw)`
+`S = (sourceId, protocolId, encodingRuleId, semanticContractVersion, descriptorGraph, typedOptions, registry, clauseMap, unknownOptionsRaw)`
 
 unknownOptionsRaw 必须保留每个无法识别的 option/extension 的字段编号、wire type、原始编码值、Descriptor 路径和来源工件信息。若解析器丢弃未知选项的原始字节，就不满足该 SourceContract。
 
 SourceContract 至少包含：
+- 明确的 protocolId 和 encodingRuleId，用于从源描述确定协议及线上编码规则；
+- 所需 semanticContractVersion，以及适用的 Registry 身份/版本；
 - 精确 DescriptorSet 身份和摘要；
 - message/field/enum 类型、基数、显式 presence、oneof 归属；
 - 有语义意义的声明顺序和线上布局顺序；
@@ -626,7 +628,7 @@ WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
 每个方向定义：
 - A(u)：必须成功的输入；
 - R(u)：必须拒绝的输入；
-- U(u)：超出 Runtime 支持范围，或无法从 Schema/当前输入推导必要事实的输入。
+- U(u)：超出 Runtime 支持范围，或无法从 Schema/当前输入推导必要事实的输入。此类输入由 Load/Decode/Encode 明确拒绝，不通过调用方 Context 补齐。
 
 A 与 R 不相交。U 不得静默接受。合同必须声明 U 属于强制拒绝还是定理范围之外；公共 API 通常应拒绝不支持的必需语义。
 
