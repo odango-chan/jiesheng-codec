@@ -118,11 +118,11 @@ The library does not accept a schema directory as an implicit source of truth, a
 - Historical project evidence remains immutable in meaning: relocation must preserve bytes/content and provenance. Corrections or new conclusions are recorded as a new revision/report, with the original retained in version history or a clearly linked archive.
 - During migration, references/ is transitional. Do not add new project-authored material there. Do not delete evidence; move it with Git history where possible and update every inbound link.
 
-### 3.5 Migration plan for the current references tree
+### 3.5 Migration record for the former references tree
 
-The migration is a separate, reviewable change after this ownership policy is accepted. It is not authorized by this design-only PR.
+**Status: completed on 2026-12-28 in Issue #19 / PR #TBD.** The 69 project-authored Markdown files formerly under `references/formal-verification/` were relocated to their canonical `docs/` owners in one Git-tree migration commit, reusing the original blob objects. Link repairs and owner indexes were updated in the same PR. No evidence was deleted or rewritten. The table below records the source-to-destination mapping used by the completed migration.
 
-| Current path | Canonical destination | Reason / handling |
+| Source path before migration | Canonical destination | Reason / handling |
 |---|---|---|
 | references/formal-verification/nas-inventory/ | docs/validation/nas/inventory/ | Protocol-specific extracted inventory and schema-field analysis; preserve all numbered records and source traceability |
 | references/formal-verification/nas-grammar/ | docs/validation/nas/grammar/ | NAS grammar/rule mapping inputs; preserve the current options/refs/rules/steps split |
@@ -133,7 +133,7 @@ The migration is a separate, reviewable change after this ownership policy is ac
 | references/formal-verification/AUDIT-*.md and REVIEW-*.md | docs/verification/formal/reviews/ | Dated formal-design audit/review records; retain date and reviewed baseline |
 | references/formal-verification/design-history/ | docs/verification/formal/history/ | Superseded formal-model design records; label status as historical/superseded |
 
-Before migration, inventory all inbound links and external consumers. Use Git moves/renames where possible. Update all links and owner indexes in the same change. Verify file counts, content hashes (or exact Git rename/content identity), link resolution, and source provenance. Keep the migration PR separate from this design-policy PR.
+The migration PR verifies the source/destination file counts, unchanged blob identity for untouched files, Git rename similarity for files with link-only edits, local link resolution, owner indexes, and retained source provenance. External consumers must use the new canonical paths; no compatibility stubs are retained.
 
 ### 3.6 POC boundary
 
