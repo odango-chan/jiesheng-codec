@@ -48,15 +48,16 @@ The Python facade must remain usable as the stable compatibility boundary if the
 │   └── jiesheng_codec/             # Public Python package
 ├── rust/
 │   └── crates/
-│       ├── jiesheng-core/          # Protocol-neutral Codec engine
+│       ├── jiesheng-core/          # Protocol-neutral Codec engine; tests/fixtures/ is Rust-only
 │       └── jiesheng-python/        # Private PyO3 extension
 ├── tests/
-│   ├── python/                     # Python API/binding tests; Python-only fixtures stay local
+│   ├── python/                     # Python API/binding tests
+│   │   └── fixtures/               # Python-only harness data; no protocol oracle
 │   └── vectors/                    # One canonical language-neutral corpus for all languages
 ├── benches/                        # Production-engine benchmarks
 ├── tools/                          # Maintainer validation/generation tools
 ├── scripts/                        # Reproducible developer/CI entry points
-├── references/                     # Historical material and imported evidence
+├── references/                     # Transitional; external original materials only after migration
 ├── Cargo.toml                      # Rust workspace root
 ├── pyproject.toml                  # Python build metadata and Python tool config
 ├── rust-toolchain.toml             # Rust toolchain/channel/components
