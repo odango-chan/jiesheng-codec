@@ -66,7 +66,7 @@ jobs:
           JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run=^$ -bench='BenchmarkNasDescriptorLoad|BenchmarkNasDescriptorLoadAndDecodeOption' -benchmem -count=5 | tee ../../results/go-nas-bench.txt
           JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run=^$ -bench=BenchmarkNasWarmOptionRead -benchmem -benchtime=150ms -count=7 | tee ../../results/go-nas-warm-bench.txt
           JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run=^$ -bench='BenchmarkNasFixedHeaderEncode|BenchmarkNasFixedHeaderDecode' -benchmem -benchtime=200ms -count=7 | tee ../../results/go-header-bench.txt
-          JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run=^$ -bench='BenchmarkProductionNasSchemaLoad|BenchmarkProductionNasAuthenticationRequestDecode|BenchmarkProductionNasAuthenticationRequestEncode|BenchmarkProductionNasAuthenticationRejectDecode|BenchmarkProductionNasAuthenticationRejectEncode|BenchmarkProductionNasAuthenticationFailureDecode|BenchmarkProductionNasAuthenticationFailureEncode' -benchmem -benchtime=200ms -count=7 | tee ../../results/go-production-nas-bench.txt
+          JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run=^$ -bench='BenchmarkProductionNasSchemaLoad|BenchmarkProductionNasAuthenticationRequestDecode|BenchmarkProductionNasAuthenticationRequestEncode|BenchmarkProductionNasAuthenticationRejectDecode|BenchmarkProductionNasAuthenticationRejectEncode|BenchmarkProductionNasAuthenticationFailureDecode|BenchmarkProductionNasAuthenticationFailureEncode|BenchmarkProductionNasAuthenticationRequest(Decode|Encode)PayloadSizes' -benchmem -benchtime=200ms -count=7 | tee ../../results/go-production-nas-bench.txt
 
       - name: Test and benchmark Rust
         shell: bash
@@ -77,6 +77,8 @@ jobs:
           cargo run --release --bin jiesheng-nas-load -- --descriptor fixtures/nas_schema.descriptor.pb --samples 7 --warm-iterations 50000000 | tee results/rust-nas-bench.txt
           cargo run --release --bin jiesheng-header-poc -- --descriptor fixtures/nas_schema.descriptor.pb --iterations 1000000 --samples 7 | tee results/rust-header-bench.txt
           cargo run --release --bin jiesheng-nas-dispatch-poc -- --descriptor fixtures/nas_schema.descriptor.pb --iterations 1000000 --samples 7 | tee results/rust-nas-dispatch-bench.txt
+          cargo run --release --bin jiesheng-nas-payload-bench -- --descriptor fixtures/nas_schema.descriptor.pb --iterations 200000 --samples 7 | tee results/rust-nas-payload-bench.txt
+          cargo run --release --bin jiesheng-nas-alloc-poc -- --descriptor fixtures/nas_schema.descriptor.pb --iterations 1000000 | tee results/rust-nas-allocation.txt
 
       - name: Record runner
         run: |

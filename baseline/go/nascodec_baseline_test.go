@@ -2,6 +2,7 @@ package baseline
 
 import (
 	"bytes"
+	"fmt"
 	"testing"
 
 	nascodec "github.com/odango-chan/nas-codec"
@@ -85,10 +86,55 @@ func TestProductionNasCodecAuthenticationRequest(t *testing.T) {
 	if decoded.MessageType.Desc.FullName() != "ca.protocol.nas.v1.AuthenticationRequest" {
 		t.Fatalf("decoded message type = %s", decoded.MessageType.Desc.FullName())
 	}
+
+	decodedMessage := decoded.Message.ProtoReflect()
+	ngField := decoded.MessageType.Desc.Fields().ByName("ng_ksi")
+	if ngField == nil { t.Fatal("decoded ng_ksi field missing") }
+	ng := decodedMessage.Get(ngField).Message()
+	keySet := ng.Descriptor().Fields().ByName("nas_key_set_identifier")
+	tsc := ng.Descriptor().Fields().ByName("tsc")
+	if keySet == nil || tsc == nil { t.Fatal("decoded NG-KSI subfields missing") }
+	if got := ng.Get(keySet).Uint(); got != 0 { t.Fatalf("decoded NG-KSI = %d, want 0", got) }
+	if got := ng.Get(tsc).Bool(); got { t.Fatal("decoded TSC = true, want false") }
+
+	spare2 := decoded.MessageType.Desc.Fields().ByName("spare_half_octet_2")
+	if spare2 == nil { t.Fatal("decoded spare_half_octet_2 field missing") }
+	if got := decodedMessage.Get(spare2).Uint(); got != 0 { t.Fatalf("decoded spare half-octet = %d, want 0", got) }
+
+	abbaField := decoded.MessageType.Desc.Fields().ByName("abba")
+	if abbaField == nil { t.Fatal("decoded ABBA field missing") }
+	abba := decodedMessage.Get(abbaField).Message()
+	abbaValue := abba.Descriptor().Fields().ByName("value")
+	if abbaValue == nil { t.Fatal("decoded ABBA value field missing") }
+	if got := abba.Get(abbaValue).Bytes(); !bytes.Equal(got, []byte{0x00, 0x00}) {
+		t.Fatalf("decoded ABBA value = %x, want 0000", got)
+	}
+
 	reencoded, err := schema.Encode(decoded.Message, nascodec.EncodeOptions{})
 	if err != nil { t.Fatalf("production re-Encode: %v", err) }
 	if !bytes.Equal(reencoded, want) {
 		t.Fatalf("production Decode/Encode = %x, want %x", reencoded, want)
+	}
+}
+
+func TestProductionNasCodecAuthenticationRequestRejectsMalformedLength(t *testing.T) {
+	schema, _ := loadProductionNasSchema(t)
+	cases := []struct {
+		name string
+		wire []byte
+	}{
+		{name: "truncated length", wire: []byte{0x7e, 0x00, 0x56, 0x00}},
+		{name: "zero length", wire: []byte{0x7e, 0x00, 0x56, 0x00, 0x00}},
+		{name: "undersized length", wire: []byte{0x7e, 0x00, 0x56, 0x00, 0x01, 0xff}},
+		{name: "declared length exceeds remaining bytes", wire: []byte{0x7e, 0x00, 0x56, 0x00, 0x02, 0xff}},
+		{name: "trailing octet", wire: []byte{0x7e, 0x00, 0x56, 0x00, 0x02, 0x00, 0x00, 0x00}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := schema.Decode(tc.wire, nascodec.DecodeOptions{}); err == nil {
+				t.Fatalf("Decode(%x) unexpectedly succeeded", tc.wire)
+			}
+		})
 	}
 }
 
@@ -249,5 +295,55 @@ func BenchmarkProductionNasAuthenticationFailureEncode(b *testing.B) {
 		wire, err := schema.Encode(message, nascodec.EncodeOptions{})
 		if err != nil { b.Fatal(err) }
 		bytesSink = wire
+	}
+}
+
+
+func setAuthenticationRequestABBA(t testing.TB, schema *nascodec.Schema, payload []byte) *dynamicpb.Message {
+	t.Helper()
+	message := buildAuthenticationRequest(t, schema)
+	abbaField := message.Descriptor().Fields().ByName("abba")
+	abba := message.Mutable(abbaField).Message()
+	valueField := abba.Descriptor().Fields().ByName("value")
+	abba.Set(valueField, protoreflect.ValueOfBytes(payload))
+	return message
+}
+
+func BenchmarkProductionNasAuthenticationRequestDecodePayloadSizes(b *testing.B) {
+	schema, _ := loadProductionNasSchema(b)
+	for _, size := range []int{2, 16, 64, 255} {
+		b.Run(fmt.Sprintf("ABBA_%d", size), func(b *testing.B) {
+			payload := bytes.Repeat([]byte{0xa5}, size)
+			message := setAuthenticationRequestABBA(b, schema, payload)
+			wire, err := schema.Encode(message, nascodec.EncodeOptions{})
+			if err != nil { b.Fatal(err) }
+			b.ReportAllocs()
+			b.SetBytes(int64(len(wire)))
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				decoded, err := schema.Decode(wire, nascodec.DecodeOptions{})
+				if err != nil { b.Fatal(err) }
+				if decoded.MessageType.Desc.FullName() != "ca.protocol.nas.v1.AuthenticationRequest" {
+					b.Fatal("unexpected decoded message type")
+				}
+			}
+		})
+	}
+}
+
+func BenchmarkProductionNasAuthenticationRequestEncodePayloadSizes(b *testing.B) {
+	schema, _ := loadProductionNasSchema(b)
+	for _, size := range []int{2, 16, 64, 255} {
+		b.Run(fmt.Sprintf("ABBA_%d", size), func(b *testing.B) {
+			message := setAuthenticationRequestABBA(b, schema, bytes.Repeat([]byte{0xa5}, size))
+			b.ReportAllocs()
+			b.SetBytes(int64(size + 5))
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				wire, err := schema.Encode(message, nascodec.EncodeOptions{})
+				if err != nil { b.Fatal(err) }
+				bytesSink = wire
+			}
+		})
 	}
 }
