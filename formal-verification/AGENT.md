@@ -29,8 +29,9 @@ Before analysis or changes, read in this order:
 4. `docs/formal-verification.md`;
 5. `docs/rust-runtime.md` and `docs/protocol-roadmap.md`;
 6. this directory's latest audit report;
-7. the exact Lean proof branch/commit and its `formal/lean/README.md`, `CONSOLIDATION.md`, modules, workflow, and theorem audit;
-8. the linked GitHub Issues/PRs for current status and provenance.
+7. `formal-verification/TRACEABILITY.md` and the current `formal-verification/CORE-MODEL-DESIGN.md` proposal;
+8. the exact Lean proof branch/commit and its `formal/lean/README.md`, `CONSOLIDATION.md`, modules, workflow, and theorem audit;
+9. the linked GitHub Issues/PRs for current status and provenance.
 
 The Git repository is the engineering artifact authority. GitHub PRs, commits, Actions, and Issues are execution evidence. Notion is shared design context, not a substitute for reading the exact repository state. If a Notion decision or user instruction conflicts with this file, stop the affected work and surface the conflict; the user's latest explicit instruction takes precedence.
 
@@ -279,3 +280,10 @@ Any change to wire-visible semantics, custom options, CoreSyntax meaning, presen
 - formal-verification/AUDIT-*.md: dated audit findings, evidence baseline, and decisions; historical reports are immutable snapshots unless a clearly dated addendum is added.
 
 Update every document affected by a decision; do not dump all design details into the formal document alone.
+
+
+## 13. Current design artifacts
+
+- `formal-verification/CORE-MODEL-DESIGN.md` is the current typed-domain and independent-semantics proposal. It is pending independent review and must not be treated as a frozen contract.
+- `formal-verification/TRACEABILITY.md` is the single cross-layer ledger. Its §6 is the reconciled T0–T8 ↔ F01–F08 crosswalk; provisional mappings elsewhere are superseded by that section.
+- `formal-verification/AUDIT-2026-12-28.md` is the original dated audit. Follow-up resolutions belong in a dated addendum, preserving the original findings and evidence snapshot.
