@@ -1,0 +1,154 @@
+package baseline
+
+import (
+	"os"
+	"testing"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protodesc"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/descriptorpb"
+	"google.golang.org/protobuf/types/dynamicpb"
+)
+
+var bitFields = [...]struct{ start, width int }{
+	{0, 3}, {3, 5}, {8, 6}, {14, 10}, {24, 12}, {36, 16},
+	{52, 24}, {76, 32}, {108, 7}, {115, 9}, {124, 11}, {135, 13},
+}
+
+var sampleWire = []byte{0x08, 0x96, 0x01, 0x12, 0x04, 0x01, 0x02, 0x03, 0x04, 0x1A, 0x03, 0x01, 0x02, 0x03}
+var bitSink uint64
+var bytesSink []byte
+
+func writeBits(data []byte, start, width int, value uint64) {
+	for bit := 0; bit < width; bit++ {
+		absolute := start + bit
+		mask := byte(1 << uint(7-(absolute%8)))
+		sourceBit := (value >> uint(width-1-bit)) & 1
+		if sourceBit == 1 {
+			data[absolute/8] |= mask
+		} else {
+			data[absolute/8] &^= mask
+		}
+	}
+}
+
+func readBits(data []byte, start, width int) uint64 {
+	var value uint64
+	for bit := 0; bit < width; bit++ {
+		absolute := start + bit
+		if data[absolute/8]&(1<<uint(7-(absolute%8))) != 0 {
+			value |= 1 << uint(width-1-bit)
+		}
+	}
+	return value
+}
+
+func runBitWorkload(iterations uint64) uint64 {
+	var checksum uint64
+	for round := uint64(0); round < iterations; round++ {
+		var frame [24]byte
+		for index, field := range bitFields {
+			raw := rotateLeft(round*0x9E3779B97F4A7C15, uint(index*7)%64) ^
+				uint64(index)*0xD6E8FEB86659FD93
+			mask := uint64(1<<uint(field.width)) - 1
+			value := raw & mask
+			writeBits(frame[:], field.start, field.width, value)
+		}
+		for index, field := range bitFields {
+			value := readBits(frame[:], field.start, field.width)
+			checksum = rotateLeft(checksum, 5) ^ value ^ uint64(index)
+		}
+	}
+	return checksum
+}
+
+func rotateLeft(v uint64, n uint) uint64 {
+	if n == 0 {
+		return v
+	}
+	return (v << n) | (v >> (64 - n))
+}
+
+func descriptorBytes(b *testing.B) []byte {
+	b.Helper()
+	path := os.Getenv("JIESHENG_DESCRIPTOR")
+	if path == "" {
+		path = "../../fixtures/demo.descriptor.pb"
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		b.Fatalf("read descriptor set %q (run protoc first): %v", path, err)
+	}
+	return data
+}
+
+func loadFiles(data []byte) (*protoregistryFiles, error) {
+	var set descriptorpb.FileDescriptorSet
+	if err := proto.Unmarshal(data, &set); err != nil {
+		return nil, err
+	}
+	files, err := protodesc.NewFiles(&set)
+	if err != nil {
+		return nil, err
+	}
+	return &protoregistryFiles{files: files}, nil
+}
+
+type protoregistryFiles struct {
+	files interface {
+		FindDescriptorByName(protoreflect.FullName) (protoreflect.Descriptor, error)
+	}
+}
+
+func sampleDescriptor(b *testing.B, data []byte) protoreflect.MessageDescriptor {
+	b.Helper()
+	files, err := loadFiles(data)
+	if err != nil {
+		b.Fatal(err)
+	}
+	desc, err := files.files.FindDescriptorByName("jiesheng.poc.Sample")
+	if err != nil {
+		b.Fatal(err)
+	}
+	return desc.(protoreflect.MessageDescriptor)
+}
+
+func BenchmarkBitWriteRead(b *testing.B) {
+	b.ReportAllocs()
+	b.ResetTimer()
+	bitSink = runBitWorkload(uint64(b.N))
+}
+
+func BenchmarkDescriptorLoad(b *testing.B) {
+	data := descriptorBytes(b)
+	b.ReportAllocs()
+	b.ResetTimer()
+	var checksum uint64
+	for i := 0; i < b.N; i++ {
+		files, err := loadFiles(data)
+		if err != nil {
+			b.Fatal(err)
+		}
+		checksum ^= uint64(files.files != nil)
+	}
+	bitSink = checksum
+}
+
+func BenchmarkDynamicProtobufDecodeEncode(b *testing.B) {
+	data := descriptorBytes(b)
+	desc := sampleDescriptor(b, data)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		message := dynamicpb.NewMessage(desc)
+		if err := proto.Unmarshal(sampleWire, message); err != nil {
+			b.Fatal(err)
+		}
+		encoded, err := proto.Marshal(message)
+		if err != nil {
+			b.Fatal(err)
+		}
+		bytesSink = encoded
+	}
+}
