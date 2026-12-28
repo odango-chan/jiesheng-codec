@@ -121,3 +121,14 @@ The 2026-12-28 audit decision is **NOT READY FOR FORMAL-DESIGN FREEZE — MAJOR 
 The audit also identifies the missing source DescriptorSet → normalized-plan preservation proof, insufficient value-domain typing, missing rejection/resource contracts, incomplete constructor semantics, and the missing T0–T8 ↔ F01–F08 crosswalk. These are design/proof gaps, not failures of the existing Lean CI.
 
 No proof source or runtime implementation is changed by this audit.
+
+
+## 12. Synchronizing design, Schema, proofs, Rust, and tests
+
+Formal correctness depends on all artifacts describing the same contract. For each stable requirement/constructor ID, maintain one traceability row linking protocol clause/version, source DescriptorSet option, design-document section, CoreSyntax constructor, independent Load/Enc/Dec/Reject/Resource semantics, Lean theorem and assumptions, Rust module/function, and test IDs.
+
+Semantic changes follow a design-first sequence: proposal and compatibility decision → design/Schema contract → independent Lean model and obligations → Rust implementation → tests and refinement evidence → cross-artifact review and ledger update. An explicitly authorized experiment may precede the design only when clearly marked PROTOTYPE — NOT CONTRACT; experimental behavior must not become an accepted semantic oracle.
+
+A successful test or Rust/Go match cannot resolve a disagreement in the specification. If docs, Schema, Lean, Rust, or tests disagree, stop and classify the drift; resolve it against the protocol standard and accepted Schema contract, then update every affected artifact. Code-only refactors must show that observable behavior is unchanged.
+
+The required PR checklist, authority order, compatibility rules, and artifact ownership map are defined in [formal-verification/AGENT.md](../formal-verification/AGENT.md) §12. The traceability ledger is an extension of the theorem ledger, not a second tracker.
