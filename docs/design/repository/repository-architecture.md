@@ -180,7 +180,7 @@ Separate the workflows by responsibility:
 2. **rust-check.yml** — formatting, Clippy, Rust unit/integration tests, dependency policy.
 3. **python-check.yml** — Ruff, Pyright, pytest, package metadata checks.
 4. **wheel-build.yml** — platform wheel matrix, install built wheel, run Python API smoke tests.
-5. **schema-check.yml** — runs on changes to `examples/**`, generator lock/configuration, or generation scripts; verifies pinned provenance, generates DescriptorSets into `target/schema/<snapshot-id>/`, validates generation success by generating twice in clean output directories and comparing SHA-256 hashes, and may upload run-scoped artifacts. Byte-for-byte drift comparison is required only if an approved checked-in baseline exists.
+5. **schema-check.yml** — runs on changes to `examples/**`, generator lock/configuration, or generation scripts; validates Schema provenance and generation according to the artifact lifecycle and deterministic-generation requirements in [Directory Ownership and Artifact Governance](directory-ownership.md), section 3.2.
 6. **poc.yml** — feasibility experiments only; path-filtered to `experiments/poc/**` and manual dispatch.
 7. **release.yml** — tag/release process after Owner approval.
 
