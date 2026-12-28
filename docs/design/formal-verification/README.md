@@ -20,7 +20,8 @@ This is the authoritative document ownership register. Each topic has one normat
 | Topic | Sole owner | Status | Chinese counterpart | Depends on |
 |---|---|---|---|---|
 | Goals, lifecycle, architecture, stage gates | [architecture.md](architecture.md) | SPECIFIED / overall review pending | [architecture.zh-CN.md](architecture.zh-CN.md) | Schema and semantics |
-| End-to-end derivation from protocol requirements through Schema/CoreSyntax to Plan instantiation | [derivation-and-instantiation.md](derivation-and-instantiation.md) | PROPOSED / major first-round revisions complete; overall review pending | [derivation-and-instantiation.zh-CN.md](derivation-and-instantiation.zh-CN.md) | Architecture, Schema, grammar, NAS mapping, semantics |\n| Schema Language versioning, DescriptorSet, options, Registry, provenance, Load input | [schema-contract.md](schema-contract.md) | PROPOSED / reconcile with local examples | [schema-contract.zh-CN.md](schema-contract.zh-CN.md) | Architecture, derivation |
+| Requirement extraction, derivation, classification, and bidirectional traceability | [derivation-and-instantiation.md](derivation-and-instantiation.md) | PROPOSED / major first-round revisions complete; overall review pending | [derivation-and-instantiation.zh-CN.md](derivation-and-instantiation.zh-CN.md) | Architecture, Schema, grammar, NAS mapping, semantics |
+| Schema Language versioning, DescriptorSet, options, Registry, provenance, Load input | [schema-contract.md](schema-contract.md) | PROPOSED / reconcile with local examples | [schema-contract.zh-CN.md](schema-contract.zh-CN.md) | Architecture, derivation |
 | Typed domains, CoreSyntax, constructor behavior, composition, rejection, resources, EncSpec/DecSpec | [semantic-contracts.md](semantic-contracts.md) | PROPOSED / review required | [semantic-contracts.zh-CN.md](semantic-contracts.zh-CN.md) | Schema contract |
 | Source inventory, lowering map, coverage accounting | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / gaps open | [grammar-coverage.zh-CN.md](grammar-coverage.zh-CN.md) | Semantics, NAS mapping |
 | NAS mapping/readiness | [nas-schema-mapping.md](nas-schema-mapping.md) | SPECIFIED / gaps open | [nas-schema-mapping.zh-CN.md](nas-schema-mapping.zh-CN.md) | Schema, grammar |
@@ -36,9 +37,11 @@ This is the authoritative document ownership register. Each topic has one normat
 ## Ownership boundaries
 
 - Architecture owns goals, lifecycle, component boundaries, and stage gates.
-- Derivation and instantiation owns the end-to-end reasoning path from protocol requirements through Schema and CoreSyntax to concrete Plan instances. It does not redefine any layer's detailed contract.\n- Schema contract owns source Descriptor/options/provenance and the Load input boundary.
-- Semantic contracts are the sole normative owner for CoreSyntax Grammar/IR, ProfilePlan, typed domains, and constructor meaning, constructor execution, composition, rejection, resources, and independent Encode/Decode relations.
-- Grammar coverage counts and maps source constructs. It does not redefine semantics.\n- NAS mapping records per-item facts and dispositions for the pinned NAS Schema. It does not own the cross-layer derivation workflow.
+- Derivation and instantiation owns protocol-requirement extraction, end-to-end derivation, classification ledgers, and bidirectional traceability. It does not redefine each layer's detailed contract.
+- Schema contract owns source Descriptor/options/provenance and the Load input boundary.
+- Semantic contracts are the sole normative owner for CoreSyntax Grammar/IR, ProfilePlan, typed domains, constructor execution, composition, rejection, resources, and independent Encode/Decode relations.
+- Grammar coverage counts and maps source constructs. It does not redefine semantics.
+- NAS mapping records per-item facts and dispositions for the pinned NAS Schema. It does not own the cross-layer derivation workflow.
 - NAS mapping/framing contain protocol-instance facts only.
 - Formal verification states proof obligations against the semantic contracts. It must not restate them as a competing model.
 - Rust runtime maps accepted contracts to Rust APIs and refinement obligations. It must not add wire semantics.
