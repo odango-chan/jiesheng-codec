@@ -243,6 +243,6 @@ The POC now has a BitRegion-bounded read/write path, explicit rejection of zero/
 
 ## 14. Existing NAS Schema is the starting point
 
-The runtime design must be checked against the existing full NAS Schema in ca-schemas, pinned by the Jiesheng Architecture and Schema Contract documents. Do not design a replacement NAS model. Define how the existing DescriptorSet and typed options are loaded, normalized, represented in CoreSyntax, and either supported or rejected.
+The runtime design must be checked against the pinned local NAS and NEWNAS Schema snapshots under `examples/`. Do not design replacement protocol schemas. Define how the vendored Descriptor inputs and typed options are loaded, normalized, represented in CoreSyntax, and either supported or rejected.
 
 Do not add Schema-specific runtime branches. Do not ask the Schema to change merely because a proposed Rust API is inconvenient. Record a genuine source expressiveness gap separately and resolve it through the minimal-change process before implementation is authorized.

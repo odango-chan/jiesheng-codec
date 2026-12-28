@@ -133,7 +133,7 @@ Semantic changes follow a design-first sequence: proposal and compatibility deci
 
 A successful test or Rust/Go match cannot resolve a disagreement in the specification. If docs, Schema, Lean, Rust, or tests disagree, stop and classify the drift; resolve it against the protocol standard and accepted Schema contract, then update every affected artifact. Code-only refactors must show that observable behavior is unchanged.
 
-The required PR checklist, authority order, compatibility rules, and artifact ownership map are defined in [Agent.md](AGENTS.md) §12. The traceability ledger is an extension of the theorem ledger, not a second tracker.
+The required PR checklist, authority order, compatibility rules, and artifact ownership map are defined in [AGENTS.md](AGENTS.md) §12. The traceability ledger is an extension of the theorem ledger, not a second tracker.
 
 
 The initial cross-artifact ledger is maintained in [formal-verification/TRACEABILITY.md](../../../references/formal-verification/TRACEABILITY.md). It records the T0–T8 baseline, provisional F01–F08 crosswalk, existing abstract proof evidence, explicit NOT_IMPLEMENTED Rust mappings, and audit-finding closure conditions. The F-unit mapping is provisional and must not be presented as proof completion.
@@ -141,7 +141,7 @@ The initial cross-artifact ledger is maintained in [formal-verification/TRACEABI
 
 ## 13. Historical Core model proposal (superseded)
 
-The typed-domain and independent-semantics design is specified in [core-model-design.md](../../../references/formal-verification/design-history/core-model-design-2026-12-28.md). It defines the proposed source/plan/model dependency chain, typed wire/value/presence domains, Load preservation, independent Encode/Decode relations, rejection, resource and termination semantics, and the Rust refinement boundary.
+The archived [Core Model proposal](../../../references/formal-verification/design-history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.
 
 This is a review proposal, not frozen Lean semantics. The reconciled legacy proof crosswalk is maintained in [formal-verification/TRACEABILITY.md](../../../references/formal-verification/TRACEABILITY.md); the F01–F08 assets are reusable only within their explicitly proved abstract domains.
 
