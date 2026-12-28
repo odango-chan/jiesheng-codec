@@ -58,7 +58,7 @@ fn main() {
     let message_desc = pool.get_message_by_name("jiesheng.poc.Sample").expect("Sample descriptor");
     let check = DynamicMessage::decode(message_desc.clone(), SAMPLE_WIRE).expect("sample protobuf decodes");
     let encoded = check.encode_to_vec();
-    let round_trip = DynamicMessage::decode(message_desc.clone(), &encoded)
+    let round_trip = DynamicMessage::decode(message_desc.clone(), encoded.as_slice())
         .expect("encoded dynamic Protobuf message decodes again");
     assert_eq!(check, round_trip, "dynamic Protobuf semantic round trip");
     let mut dynamic_samples = Vec::new();
