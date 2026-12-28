@@ -127,3 +127,20 @@ The no-per-message-proof requirement is explicit: generic Load/Plan/Runtime theo
 ### 7.1 Signature-level inventory update
 
 The exact full Lean declaration types for all 375 theorem declarations are now recorded in [LEAN-THEOREM-INVENTORY.md §7](LEAN-THEOREM-INVENTORY.md), including module blob SHA, namespace, imports and explicit axiom-allowlist status. This closes signature extraction as a retrieval task; it does not yet close assumption normalization or per-theorem F/T mapping. The 18 declarations outside the explicit allowlist remain individually unaudited.
+
+
+## 8. Theorem premise matrix and manual family reconciliation (2026-12-28)
+
+The exact theorem signature extraction is complete for all 375 declarations. The follow-on [THEOREM-ASSUMPTION-MATRIX.md](THEOREM-ASSUMPTION-MATRIX.md) records the syntactically extracted explicit `h*` premises, lexical premise tags, candidate legacy F-unit relevance, candidate T-obligation relevance, evidence-family classification, and axiom-allowlist status.
+
+- 375 declarations classified across 88 theorem-bearing modules.
+- 247 declarations contain at least one extracted explicit binder whose name begins with `h`.
+- 128 declarations have no extracted explicit `h*` binder. This does not mean assumption-free: implicit instances, definition dependencies, imports and transitive axioms still require review.
+- 357 declarations are in the current explicit axiom allowlist; 18 are not individually listed.
+- Three `CodecModel.lean` declarations are contract-skeleton placeholders and are not legacy F-unit proof assets.
+
+The machine-assisted F/T mapping is only a candidate worklist. It does not close any F-unit or T-obligation.
+
+The manual source-level boundary analysis is recorded in [THEOREM-FAMILY-RECONCILIATION.md](THEOREM-FAMILY-RECONCILIATION.md). It distinguishes bit/byte arithmetic, length/boundary arithmetic, conditions/readiness, abstract scopes, registry/dispatch, generic core/variant, selected CIoT instance, local message round trips, bounded error/fuel helpers and the placeholder CodecModel.
+
+**Current semantic conclusion:** the legacy chain contains reusable local mathematical assets, but no current theorem establishes the complete SourceContract → actual Load → NormalizedPlan → independent Encode/Decode specification → Rust refinement chain. No T0–T8 or F01–F08 unit is closed by this inventory.
