@@ -120,6 +120,46 @@ The following is the minimum ASN.1 inventory to review. It is not a claim that a
 
 Every row must ultimately be classified as SUPPORTED, SUPPORTED_WITH_RESTRICTIONS, DEFERRED, or UNSUPPORTED. Unsupported input must fail Load with provenance, or be preserved as explicitly opaque metadata when safe. Wire-affecting information must never be silently discarded.
 
+### 4.5 Complete ASN.1 built-in type inventory (X.680:2021)
+
+The previous family-level list was not exhaustive. The following inventory follows the BuiltinType alternatives in ITU-T X.680 (02/2021), clause 17.2. It is a source-language inventory, not a support promise. The status column is deliberately unassessed until each type has an abstract-value contract, BER mapping, source-metadata path, and tests.
+
+| X.680 built-in notation | Canonical semantic family | Required distinctions | Initial Jiesheng disposition |
+|---|---|---|---|
+| BIT STRING | BitString | bit length, unused trailing bits, named bits where declared | Model required; BER mapping required |
+| BOOLEAN | Boolean | abstract truth value; BER contents validity | Model required; BER mapping required |
+| CHARACTER STRING | CharacterString(kind, repertoire) | restricted/unrestricted repertoire, character encoding, size constraints | Subtypes unassessed |
+| CHOICE | Choice | alternative identity, root/extension alternative, selected value | Model required |
+| DATE | Date(kind) | calendar representation and subtype identity | Deferred pending value model |
+| DATE-TIME | DateTime(kind) | date/time components, timezone/precision semantics | Deferred pending value model |
+| DURATION | Duration(kind) | component/range semantics and lexical form | Deferred pending value model |
+| EMBEDDED PDV | EmbeddedPdv | identification, data-value descriptor, octet payload | Deferred; X.680/X.690 mapping required |
+| ENUMERATED | Enumerated | symbolic identity and assigned integer; extensibility | Model required |
+| EXTERNAL | External | direct-reference, indirect-reference, data-value descriptor, encoding choice | Deferred; structured model required |
+| INSTANCE OF | InstanceOf(object class/set) | information-object class and governing object set | Deferred; X.681 Annex C required |
+| INTEGER | Integer | arbitrary precision signed integer and subtype constraints | Model required |
+| OID-IRI / RELATIVE-OID-IRI (IRType / RelativeIRType) | InternationalizedResourceIdentifier / RelativeIRI | Unicode/IRI arc semantics; do not conflate with OID arcs | Deferred pending value model |
+| NULL | Null | single abstract value | Model required |
+| OBJECT CLASS FIELD TYPE | ObjectClassFieldType | field governor and object-set resolution | Deferred; X.681 §14.1 required |
+| OBJECT IDENTIFIER | ObjectIdentifier | arc sequence, root-arc restrictions | Model required |
+| OCTET STRING | OctetString | byte length and contents | Model required |
+| REAL | Real | ASN.1 real value domain, special values, decimal/binary forms | Deferred pending numeric model |
+| RELATIVE-OID | RelativeObjectIdentifier | relative arc sequence | Deferred pending value model |
+| SEQUENCE | Sequence | component identity/order, extension region, component properties | Model required |
+| SEQUENCE OF | SequenceOf | ordered collection and element type | Model required |
+| SET | Set | component identity, unordered abstract components, BER component ordering rules | Model required |
+| SET OF | SetOf | unordered collection semantics; BER encoding order distinct from DER canonical order | Model required |
+| PREFIXED TYPE (tagged type notation) | TaggedType | tag class/number, explicit/implicit mode, tagging environment/default | Model required; exact lowering required |
+| TIME | Time(kind) | permitted lexical forms, timezone and precision | Deferred pending value model |
+| TIME-OF-DAY | TimeOfDay | time components, timezone/precision semantics | Deferred pending value model |
+
+The exact spellings and grammar productions must be checked against the pinned X.680 text during clause-level review. In particular, X.680 uses PrefixedType for tagged/prefixed types; TaggedType is Jiesheng's canonical wrapper name, not a claim that TaggedType is itself the ASN.1 BuiltinType production.
+
+This inventory must be extended with non-built-in but semantically significant grammar features: referenced types and values, constrained types, COMPONENTS OF, extension addition groups, information object classes/sets, parameterization, and recursive definitions. These are not to be flattened into ordinary scalar types.
+
+No row is currently declared SUPPORTED. Model required means the semantic domain must be designed; it does not mean the BER encoder/decoder is implemented or accepted.
+
+
 ### 4.2 Abstract values preserve encoding-relevant distinctions
 
 The value model must not flatten distinctions that a profile may need. At minimum, it must represent:
