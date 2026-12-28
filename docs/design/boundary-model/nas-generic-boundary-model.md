@@ -207,7 +207,6 @@ Protobuf carries message structure and option metadata. Runtime maps Protobuf va
 |---|---|---|
 | Type 1 TV | FixedBits(4) + packed NAS TV framing | Half-octet IEI and half-octet value bit offset/order |
 | Type 3 TV fixed value | NAS TV framing + Fixed(n octets) | Full-octet IEI and following fixed-width value |
-| Type 4 TV | NAS TV framing + Fixed(n octets) | Full-octet IEI and following fixed-width value |
 | Type 4 TLV | LengthOf(IE length) | IEI, length indicator, value bounds |
 | Type 6 TLV-E | LengthOf(16-bit IE length) | Two-octet length and inclusion rule |
 | Mandatory LV | LengthOf(prefix) | Value length and range constraints |
