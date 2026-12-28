@@ -105,7 +105,7 @@ A new message using existing constructors does not require reproving the engine.
 
 Useful local Lean proofs exist, but the generic top-level model, complete constructor semantics, source-to-plan theorem, and Rust refinement are not closed. PR #152 is a consolidation Draft and explicitly marks CodecModel.lean as a skeleton.
 
-Next engineering review: close typed CoreSyntax, independent Encode/Decode behavior, source-to-plan mapping, failure/resource contracts, constructor composition, and the first Rust vertical slice. Lean formalization and Rust refinement proofs may follow as optional assurance work.
+Next design work: close typed CoreSyntax, independent Encode/Decode behavior, source-to-plan mapping against the existing full NAS Schema, failure/resource contracts, constructor composition, and PFCP reuse/gap analysis. Do not begin a Rust vertical slice at this stage. Lean formalization and Rust refinement proofs may follow as optional assurance work after the engineering design is accepted.
 
 No Rust implementation is formally verified until T8 is discharged for the declared supported scope.
 
@@ -113,7 +113,7 @@ No Rust implementation is formally verified until T8 is discharged for the decla
 
 The project-local formal-verification workspace is maintained under `formal-verification/`:
 
-- [AGENT.md](../Agent.md) defines the source-of-truth order, permission boundaries, proof/evidence classifications, theorem-ledger contract, and audit gates.
+- [AGENTS.md](AGENTS.md) defines the source-of-truth order, permission boundaries, proof/evidence classifications, theorem-ledger contract, and audit gates.
 - [AUDIT-2026-12-28.md](../../../formal-verification/AUDIT-2026-12-28.md) records the dedicated review of the current design and NAS proof baseline.
 
 The 2026-12-28 audit decision is **NOT READY FOR FORMAL-DESIGN FREEZE — MAJOR CHANGES REQUIRED**. The key blocker is that the consolidated `CodecModel.lean` remains a type/contract skeleton: important semantics, support predicates, costs, and Rust refinement relations are placeholders. Existing kernel-checked Lean theorems remain valid evidence for their stated abstract models, but they do not close the whole Codec proof.
@@ -161,13 +161,13 @@ This is a design amendment, not Lean implementation or proof evidence. The defin
 
 ## 16. Purpose of the current phase
 
-The immediate objective is **initial logical validation of the generic Codec design and a reliable basis for detailed Schema work and Rust implementation**. It is not to make Lean support the primary acceptance criterion.
+The immediate objective is **complete, internally consistent engineering design for the generic Codec**, supported by enough mathematical precision to identify contradictions and guide the later Rust implementation. It is not to make Lean support the primary acceptance criterion. The NAS Schema already exists; the task is to map it to the generic design and minimize changes, not to author a replacement Schema.
 
 The current documents use mathematical notation where it clarifies types, domains, state transitions, invariants, and failure behavior. A definition is useful only if an engineer can derive concrete implementation behavior and tests from it. The design review should therefore prioritize:
 - internal consistency and absence of contradictory rules;
-- complete success/failure/boundary behavior for the supported slice;
+- complete success/failure/boundary behavior for every required constructor and its compositions;
 - composition between constructors and preservation of parent/sibling state;
-- actual DescriptorSet/custom-option mapping;
-- concrete Rust types, APIs, ownership, module responsibilities, and incremental implementation sequence.
+- actual existing NAS DescriptorSet/custom-option mapping and PFCP reuse/gap analysis;
+- concrete future Rust types, APIs, ownership, and module responsibilities, without starting implementation;
 
-Lean definitions, T0–T8 theorem development, and a universal Rust verification method are possible later assurance techniques. They are not prerequisites for starting a bounded Rust vertical slice once that slice's own semantics are closed. Do not block engineering progress on formalizing unrelated constructs.
+Lean definitions, T0–T8 theorem development, and a universal Rust verification method are possible later assurance techniques. They are not prerequisites for completing or reviewing the engineering design. Do not use a locally closed slice as permission to implement. Rust implementation begins only after the complete generic design is reconciled, independently reviewed, accepted by the Owner, and explicitly authorized.
