@@ -134,6 +134,120 @@ NAS Layout 语言目前定义了以下步骤：
 
 当前完整 Schema 在全量注册表中记录了 3 条 INCOMPLETE 规则，并有 258 条 SEMANTIC_ONLY 外部上下文条件。映射报告必须列出具体规则 ID 和受影响的消息、字段。不能只根据总数推断哪些消息已支持。
 
+## 4.1 NAS 优先审计——第一轮证据盘点
+
+**结论：部分清单已核实，尚未完成逐字段审计。** 本轮检查了固定版本的 NAS 选项合同、内嵌 Registry v8、现有 Framing 清单和上述映射方案。目标是确认源模型已经声明了什么，以及通用设计需要提供哪些语义。本轮不能证明 Runtime 能正确执行这些规则。
+
+### 4.1.1 已复核的源计数
+
+`examples/NAS/schema/nas_rules.proto` 中的 Registry v8 包含 833 条规则。对固定文件中的结构化 `kind` 字段计数如下：
+
+| 规则类型 | 数量 | 通用语义候选 | 第一轮判定 |
+|---|---:|---|---|
+| CONDITIONAL | 380 | Presence + Condition + 类型化事实/依赖查询 | 候选为 Normalize；其中 258 条为 SEMANTIC_ONLY，必须排除在基础结构执行之外 |
+| ELEMENT_LAYOUT | 205 | Sequence + 有界区域 + Choice + Repeat + Delegate | 候选为 Normalize；必须明确每个步骤序列和终止模式的 Plan 合同 |
+| DELEGATED_STRUCTURE | 115 | 有界 Delegate / OpaqueBytes | 114 条标记为 DELEGATED，1 条为 INCOMPLETE。边界已知不等于内部内容已验证 |
+| LENGTH_DERIVATION | 82 | Length + 被测量区域 + 起点/包含策略 | 候选为 Normalize；必须明确长度起点、包含字节、单位、宽度和父边界 |
+| COUNT | 28 | Count + Repeat | 候选为 Normalize；必须明确计数来源和列表关联 |
+| PLACEMENT | 10 | Placement + 区域/分段所有权 | 通用能力候选；共享 Octet、分段重叠和空洞语义仍需审查 |
+| ALTERNATE_IEI | 8 | Dispatch 别名/选择器规范化 | 候选为 Normalize；必须同时定义接收选择和 Encode 主选择器 |
+| LENGTH_WIDTH | 3 | 长度宽度选择 | 候选为 Normalize；必须明确选择器、方向、默认值和缺失分支行为 |
+| CONSISTENCY | 2 | 跨字段关系/值约束 | 归属尚未确定：Load、Encode、Decode 还是更高层语义校验 |
+
+以上是源 Registry 计数，不是通用构造器数量，也不是 Runtime 支持数量。九类计数之和为 833。三条 INCOMPLETE 规则的准确 ID 是：
+
+- `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT`
+- `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT`
+- `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION`
+
+固定 Registry 中有 258 条 SEMANTIC_ONLY 条件规则。这些规则描述外部过程/上下文适用性，基础 Codec 不能把它们当作纯结构字段存在性条件执行。
+
+### 4.1.2 NAS 线上封装已经比 BER TLV 更丰富
+
+现有 Framing 清单将 669 条消息内容记录划分为十种实际出现的格式：
+
+| NAS 格式 | 记录数 | 核心线上行为 | 抽象语义候选 |
+|---|---:|---|---|
+| T | 当前记录清单中为 0 | 仅标识符出现 | Dispatch/Presence；没有值负载 |
+| V-1 | 102 | 两个字段共享一个 Octet，通过位所有权选择半字节 | Bit Field 序列 / 共享 Placement |
+| V-3 | 175 | 固定宽度值，没有 Tag 或 Length | 定宽 Primitive |
+| V-tail | 1 | 值消费声明的父区域剩余部分 | 有界剩余区域 / 显式尾部策略 |
+| TV-1 | 35 | Tag 和 Value 共享一个 Octet | Tagged Selector + Bit Field |
+| TV-3 | 21 | 完整 Tag 后跟定宽 Value | Tagged 定宽值 |
+| LV-4 | 8 | 一个 Octet 的 Length 后跟 Value | Length + 有界 Value |
+| TLV-4 | 201 | 一个 Octet IEI、一个 Octet Length、Value | Tagged + Length + 有界 Value |
+| LV-E-6 | 18 | 两个 Octet 大端 Length 后跟 Value | Length + 有界 Value |
+| TLV-E-6 | 108 | IEI、两个 Octet 大端 Length、Value | Tagged + Length + 有界 Value |
+
+以上数量之和为 669。来源见 [nas-framing.md](nas-framing.zh-CN.md)。T 是协议定义的格式，但没有出现在这份特定消息内容清单中。不能据此推断 T 不受支持。
+
+这份清单说明，“ASN.1-inspired”只能描述抽象类型词汇。NAS 的 T/V/TV/LV/TLV/LV-E/TLV-E 不是 BER 的 Identifier/Length/Contents。即使都存在 Tag 和 Length，其标识符域、长度语义、边界和字段位置也必须独立定义。
+
+### 4.1.3 NAS 源语义到通用模型的第一轮映射
+
+| NAS 源特征 | 抽象类型/语义关系 | Wire Plan 职责 | 本轮状态 |
+|---|---|---|---|
+| 消息和 IE Value 结构 | 类似 Sequence 的有序记录 | 保留声明顺序元数据和精确父区域 | 候选映射；仍需逐个核实具体结构 |
+| 带 Discriminator 元数据的 Protobuf oneof | 类似 Choice 的选中分支 | 从 Wire、兄弟字段、祖先字段或嵌入 IEI 读取选择器；约束分支边界 | 候选映射；NAS Options 已类型化声明选择器来源 |
+| Optional IE | Optional 字段 | 缺失时消费 0 字节；通过 IE Dispatch 判定存在，不能根据剩余字节猜测 | Framing 合同已有；通用组合审查待完成 |
+| Conditional IE | Optional + PresenceCondition | 仅在声明的事实可用时求值；SEMANTIC_ONLY 保留为高层元数据 | 部分完成；外部上下文规则不由基础 Codec 执行 |
+| 重复 IE/列表 | 类似 SequenceOf 的重复结构，但不必然等同 ASN.1 SEQUENCE OF | 按 Count、Marker 或父区域结束终止；检查进度并保留顺序 | 候选映射；各终止模式需要独立合同 |
+| V / TV / 共享半字节 | BitString / 定宽标量 | 绝对位坐标、MSB 约定、共享 Octet 所有权 | 已有 Framing 示例；完整 Placement 组合审查待完成 |
+| TLV / TLV-E / LV / LV-E | 长度限定字段 | 前缀宽度、大端解释、测量内容和父边界包含关系 | 已有 Framing 示例；通用 Length/BoundedRegion 合同仍为提案 |
+| Alternate IEI | 选择器别名 / Dispatch 规范化 | Decode 接受声明的备用标识；Encode 输出规定的主标识 | Registry 中有 8 条规则；需明确按消息限定的别名行为 |
+| Placement 分段/Trailer | 布局元数据，不是 ASN.1 类型构造器 | Anchor 解析、分段顺序、所有权、空洞、重叠和精确结束位置 | 10 条规则；通用空洞/重叠策略尚待闭合 |
+| Delegated Payload | OpaqueBytes 或有界 Delegate | 精确交接区域、保留策略、委托方是否必须消费全部字节 | 114 条委托规则；不能声称内部语义已验证 |
+| 未知 Optional IE | 未知扩展/不透明字段，前提是协议合同允许 | 按需保留字节、顺序、身份/选择器，否则明确拒绝 | 必须逐消息/Profile 追踪；不能仅靠通用 Unknown 字段推断 |
+| 安全保护 NAS Envelope | Envelope + 有界不透明负载 | 区分外层 Header/Sequence Number/安全字段与负载边界 | 已有源元数据；受保护负载解释属于独立层 |
+
+“Choice-like”描述的是抽象值层面的关系，不代表 NAS 使用 ASN.1 CHOICE Tagging。NAS Discriminator 可能来自线上 Octet、兄弟字段、祖先字段或嵌入式 IEI。这些是同一类广义分支选择语义对应的不同 Wire Plan。
+
+### 4.1.4 NAS 源合同已经提供的能力
+
+固定版本的 `nascodec.v1` Options 合同明确声明了：
+- 七种 IE 格式：V、T、TV、LV、TLV、LV-E、TLV-E；
+- IE Category，以及独立的 Presence 值（Mandatory、Optional、Conditional）；
+- Wire Role（Header、Spare Half-Octet、Mandatory IE、Optional IE）；
+- Repetition 分类；
+- Length Indicator 宽度，包括 NONE、一个 Octet 和两个 Octet；
+- Discriminator 类型和来源（Wire Type Octet、Sibling Field、Ancestor Field、Embedded IEI）；
+- 九种 Rule Kind 和五种 Rule Readiness；
+- 结构化 Layout Step、Placement Segment、Condition Expression、Count/Length Derivation、Consistency Rule 和 Delegated Boundary。
+
+这说明源模型覆盖面较强。但它不能证明所有选项组合在语义上有效，不能证明所有规则都可执行，也不能证明通用引擎已经实现这些能力。
+
+### 4.1.5 暴露出的通用能力缺口与设计决策
+
+第一轮审计暴露出以下问题。它们不是自动新增构造器的授权。
+
+| ID | 问题/潜在缺口 | 必须作出的设计决定 |
+|---|---|---|
+| NAS-GAP-01 | 共享 Octet 和半字节字段 | 定义位所有权、共享 Cursor 消费、读改写和重叠规则，不能只依赖字节级 Sequence |
+| NAS-GAP-02 | 多种 Selector 来源 | 定义一个按来源和作用域参数化的通用 Choice/Dispatch 合同，或论证需要独立 Plan 节点；不能增加 NAS 专用 Runtime 分支 |
+| NAS-GAP-03 | 依赖不可用/外部事实的 Condition | 分离结构存在性和过程适用性；定义 KnownAbsent、NotYetAvailable、ExternalInputMissing 行为 |
+| NAS-GAP-04 | 多种 Length 格式和起点 | 定义测量区域、前缀包含规则、起点、单位、宽度选择、溢出检查和父边界包含关系 |
+| NAS-GAP-05 | Count/Marker/End 重复 | 定义终止模式、进度、空元素策略、计数一致性和尾部处理 |
+| NAS-GAP-06 | Placement 和 Trailer | 定义坐标系、Anchor、Segment 所有权、空洞、互斥重叠和父区域精确消费 |
+| NAS-GAP-07 | 未知/备用 IE 处理 | 定义各 Profile 的接收范围、保留策略、顺序和 Encode 选择器策略 |
+| NAS-GAP-08 | Delegated Payload | 定义精确交接边界、保留策略、委托合同和全量消费/剩余数据策略 |
+| NAS-GAP-09 | Consistency Rule | 决定哪些关系属于 Load 静态检查、Encode/Decode 结构检查或高层协议校验 |
+| NAS-GAP-10 | Incomplete Rule | 对受影响消息/字段 Fail Closed；不能猜测布局，也不能声称完整 Profile 支持 |
+
+### 4.1.6 审计边界与下一工作单元
+
+本轮是源清单和语义类别审计。**尚未**逐条将 833 条规则关联到具体消息/字段路径，也没有对 669 条记录逐一重新推导规范条款。以下工作仍未完成：
+
+1. 将三条 INCOMPLETE 规则解析到准确的受影响消息/字段路径，并确定阻断范围。
+2. 枚举全部 258 条 SEMANTIC_ONLY Condition，按外部事实命名空间和协议过程分类。
+3. 将全部 114 条 DELEGATED 规则与精确字节边界及委托责任方关联。
+4. 将 205 条 ELEMENT_LAYOUT 规则映射到九种 Layout Step，并分类终止模式。
+5. 审计全部 10 条 PLACEMENT 规则的 Anchor、Segment、共享 Octet 所有权、空洞和重叠。
+6. 将 669 条 Framing 记录关联到稳定 Descriptor 字段路径和具体规范条款。
+7. 为每种映射构造分别定义 Encode/Decode 合同及正向、反向、边界见证。
+
+**NAS 优先门槛：** 在 NAS 映射/缺口审计完成并经过独立评审之前，不启动 PFCP 或 GTP 的详细映射，也不启动 Rust 生产实现。下一工作单元是第 1 项：解析三条 INCOMPLETE 规则，确定它们对 NAS 消息覆盖范围的实际影响。
+
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。
