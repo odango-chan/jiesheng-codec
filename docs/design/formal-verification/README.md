@@ -6,20 +6,21 @@ This is the authoritative document ownership register. Each topic has one normat
 ## Reading order
 
 1. [Architecture](architecture.md)
-2. [Schema and Descriptor contract](schema-contract.md)
-3. [Generic semantic contracts](semantic-contracts.md)
+2. [End-to-end derivation and instantiation](derivation-and-instantiation.md)
+3. [Schema and Descriptor contract](schema-contract.md)
 4. [Grammar coverage](grammar-coverage.md) and [NAS mapping](nas-schema-mapping.md)
-5. [Independent proof plan](formal-verification.md)
-6. [Rust refinement contract](rust-runtime.md)
-7. [Wire/Primitive worked design](wire-primitives-design.md)
-8. [Protocol roadmap](../../protocol-roadmap.md)
+5. [Generic semantic contracts](semantic-contracts.md)
+6. [Independent proof plan](formal-verification.md)
+7. [Rust refinement contract](rust-runtime.md)
+8. [Wire/Primitive worked design](wire-primitives-design.md)
+9. [Protocol roadmap](../../protocol-roadmap.md)
 
 ## Normative register
 
 | Topic | Sole owner | Status | Chinese counterpart | Depends on |
 |---|---|---|---|---|
 | Goals, lifecycle, architecture, stage gates | [architecture.md](architecture.md) | SPECIFIED / overall review pending | [architecture.zh-CN.md](architecture.zh-CN.md) | Schema and semantics |
-| DescriptorSet, options, provenance, Load input | [schema-contract.md](schema-contract.md) | PROPOSED / reconcile with local examples | [schema-contract.zh-CN.md](schema-contract.zh-CN.md) | Architecture |
+| End-to-end derivation from protocol requirements through Schema/CoreSyntax to Plan instantiation | [derivation-and-instantiation.md](derivation-and-instantiation.md) | PROPOSED / overall derivation not yet reviewed | [derivation-and-instantiation.zh-CN.md](derivation-and-instantiation.zh-CN.md) | Architecture, Schema, grammar, NAS mapping, semantics |\n| DescriptorSet, options, provenance, Load input | [schema-contract.md](schema-contract.md) | PROPOSED / reconcile with local examples | [schema-contract.zh-CN.md](schema-contract.zh-CN.md) | Architecture, derivation |
 | Typed domains, CoreSyntax, constructor behavior, composition, rejection, resources, EncSpec/DecSpec | [semantic-contracts.md](semantic-contracts.md) | PROPOSED / review required | [semantic-contracts.zh-CN.md](semantic-contracts.zh-CN.md) | Schema contract |
 | Source inventory, lowering map, coverage accounting | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / gaps open | [grammar-coverage.zh-CN.md](grammar-coverage.zh-CN.md) | Semantics, NAS mapping |
 | NAS mapping/readiness | [nas-schema-mapping.md](nas-schema-mapping.md) | SPECIFIED / gaps open | [nas-schema-mapping.zh-CN.md](nas-schema-mapping.zh-CN.md) | Schema, grammar |
@@ -35,9 +36,9 @@ This is the authoritative document ownership register. Each topic has one normat
 ## Ownership boundaries
 
 - Architecture owns goals, lifecycle, component boundaries, and stage gates.
-- Schema contract owns source Descriptor/options/provenance and the Load input boundary.
+- Derivation and instantiation owns the end-to-end reasoning path from protocol requirements through Schema and CoreSyntax to concrete Plan instances. It does not redefine any layer's detailed contract.\n- Schema contract owns source Descriptor/options/provenance and the Load input boundary.
 - Semantic contracts are the sole normative owner for typed domains, CoreSyntax meaning, constructor execution, composition, rejection, resources, and independent Encode/Decode relations.
-- Grammar coverage counts and maps source constructs. It does not redefine semantics.
+- Grammar coverage counts and maps source constructs. It does not redefine semantics.\n- NAS mapping records per-item facts and dispositions for the pinned NAS Schema. It does not own the cross-layer derivation workflow.
 - NAS mapping/framing contain protocol-instance facts only.
 - Formal verification states proof obligations against the semantic contracts. It must not restate them as a competing model.
 - Rust runtime maps accepted contracts to Rust APIs and refinement obligations. It must not add wire semantics.
