@@ -38,3 +38,23 @@ The Rust loader must also demonstrate that the custom `FieldOptions` extension i
 - CI records compiler/runtime versions, runner class, commit, iteration count and raw outputs.
 - Performance claims are limited to measured workloads; no extrapolation to end-to-end NAS Codec.
 - No change to `nas-codec` or `ca-schemas`.
+
+
+## One-time schema initialization and warm runtime
+
+DescriptorSet loading is an initialization cost, not a per-message cost. The intended lifecycle is:
+
+1. Load the pinned DescriptorSet once when the process or schema generation starts.
+2. Build and retain an immutable, shareable descriptor/runtime view.
+3. Resolve stable message, field, extension, and layout references during preparation.
+4. Reuse that prepared view for each Encode/Decode operation; keep packet buffers, cursors, and message values request-local.
+5. Reload only when the schema generation changes, then atomically publish the new immutable view.
+
+Therefore, a slower one-time load is acceptable if startup constraints permit it. It must not be hidden: report cold initialization latency and memory separately from warm per-message latency, throughput, allocations, and concurrency.
+
+The POC now separates:
+- cold NAS DescriptorSet load;
+- cold load plus custom FieldOptions interpretation;
+- warm repeated access to a previously resolved NAS field option, with no DescriptorSet reload or name lookup in the timed loop.
+
+The warm option-read test is only a lifecycle/performance probe. It is not a substitute for the forthcoming generic Placement / Element Layout / Condition execution benchmarks.
