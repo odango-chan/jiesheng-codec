@@ -462,6 +462,57 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 
 本文不复制上述文档的完整定义和明细。如果本文的推导摘要与某一所有者文档冲突，应先修订相应所有者，再同步本文。
 
+
+## 15.1 设计对象与 Load 阶段的统一裁定
+
+本节约束前文。对象的规范性定义归 [语义合同 §2.4](semantic-contracts.zh-CN.md)，本文只说明端到端推导关系。
+
+| 对象 | 定义 | 绑定具体协议实例 | 可执行 |
+|---|---|---:|---:|
+| CoreSyntax Grammar | 构造器集合、类型化参数、良构规则和组合规则 | 否 | 否，语言定义 |
+| CoreSyntax IR | Schema 确定性、无损 Lowering 后的协议无关规范化结构，保留参数、依赖和来源 | 保留源身份，不绑定运行时消息入口 | 否，中间表示 |
+| Plan | IR 经引用解析、Profile/消息绑定、静态检查和预计算后的不可变结构 | 是 | 是 |
+
+Load 是唯一公共加载操作。内部阶段依次为 Descriptor 前端、Source Contract 校验、Schema→CoreSyntax IR、IR→Plan。对外只返回 Loaded(ProfilePlan) 或类型化 LoadError。IR 可供诊断、审计和测试导出，但不是第二个公共 API。Schema→CoreSyntax 的直接输出是 IR，不是 Plan；IR→Plan 是 Load 内部后续阶段。
+
+V1 Load 返回一个 ProfilePlan，而不是每个消息各自重复编译的 Plan。ProfilePlan 包含 Profile 身份/版本、DispatchTable、多个 MessageEntry、共享 NodeTable、Field/Rule/Region/Placement 元数据和来源关系。MessageEntry 是 ProfilePlan 内的消息入口，允许引用共享 NestedValuePlan。相同结构在同一 ProfilePlan 中只规范化一次。
+
+每次 Decode/Encode 创建独立 CallState，包含 Cursor、当前 MessageEntry、InstancePath、事实环境、重复索引、临时值/输出和资源记账。CallState 不修改共享 ProfilePlan。V1 Plan 是允许多父引用的有限 DAG；任意环和递归 Schema 在 Load 阶段拒绝，除非未来显式递归引用合同另行接受。
+
+## 15.2 需求提取的独立方法
+
+需求台账必须从固定版本的规范条款出发，不得从 Schema、Go 行为或测试样本反推。每条原子需求至少记录：规范文档/版本/条款、规范性用词及原文摘录位置、适用 Profile/消息/方向、前置条件、线上字段/边界、发送端义务、接收端允许域、必须拒绝域、与其他条款的依赖/冲突、解释依据、审核状态和证据来源。
+
+提取过程为：固定标准版本/勘误/Profile；将复合条款拆为原子要求并保留条款关系；分别解释发送义务和接收允许域（“必须发送”不自动等于“接收必须拒绝缺失”）；将条件表达为有类型谓词并列出事实来源/作用域/可用时点；明确线上表示、消费边界、未知值、重复/乱序和错误行为；对冲突、版本差异和歧义标为 Unresolved；由独立复核者对照原条款确认台账后再进行 Schema 映射。状态至少区分 Extracted、Reviewed、Disputed、Unresolved。样例只能作为见证或反例，不能成为规范依据。
+
+## 15.3 源描述分类采用两个正交维度
+
+原先将 Schema defect 与 Direct/Normalize 等放在同一互斥分类中的方式废止。每项源描述分别记录：
+
+- **源正确性：** Verified / Defective / Unresolved，判断其相对于已复核协议需求是否准确、完整、无歧义。
+- **处理方式：** Direct / Normalize / Delegate / Generic gap / Unsupported，判断当前通用描述和引擎如何处理。
+
+一项可以同时是 Defective 和 Generic gap，也可以是 Verified 和 Unsupported。Generic gap 不自动授权扩展构造器；Unsupported 只表示当前 Profile 的能力边界。两个维度均允许 Unresolved。
+
+## 15.4 Schema Language 的范围与版本
+
+Schema Language 是有版本的描述合同，不只是 Protobuf 文件集合。它至少由 Protobuf Descriptor 子集、类型化 Custom Options、Registry 结构/引用规则、Profile 声明、来源元数据和兼容性规则组成。其自身必须定义允许的类型/基数/oneof 用法、Option 类型和默认值、Registry 唯一性与引用解析、版本兼容、未知扩展保留策略、静态校验规则及生成工件身份。
+
+新增协议消息或字段且不改变描述能力，属于 Schema Instance 变化；新增可复用 Option/Registry 语义，属于 Schema Language/Contract 变化，必须版本化并评审；新增 CoreSyntax 构造属于通用引擎语言变化，门槛更高。不得把三类变化混为“加一个 Schema 字段”。详细源输入合同由 [Schema Contract](schema-contract.zh-CN.md) 负责。
+
+## 15.5 NEWNAS 的独立作用
+
+NEWNAS 是第二个 Schema 实例验证对象，不替代 NAS，也不等同于 PFCP。它检验不同 NAS 家族描述合同能否进入同一协议无关 CoreSyntax，而不要求核心增加 NEWNAS 专属分支。
+
+固定输入为本地快照 examples/NEWNAS：来源提交 b29c833f08218cb7d8f8616739a103a0f014f582、Schema 2.2.0、NewNAS 6G UL/DL Cooperation Protocol v0.5、Registry v6（共享注册表 496 条，包含 8 条 NEWNAS 专属规则）。必须与 NAS Schema 2.4.0 / Registry v8 隔离加载，不得混用 Options、公共类型或 Registry。验证重点是 Source Contract 适配与 Lowering 通用性；不能因同属 NAS 家族就假设语义相同。来源和隔离规则以 examples/README.md 为准。
+
+## 15.6 双向完整性检查
+
+追踪不只检查“每条已提取需求是否找到 Schema/Plan”，还必须反向检查：标准适用范围内的规范性要求是否全部提取；Schema 是否遗漏、误译或无依据增加线上语义；是否存在没有规范依据的源描述、冲突或多余默认；每个 CoreSyntax IR 节点能否追溯到源描述或明确派生规则；IR 到 ProfilePlan 的消息入口、参数、作用域、共享子结构和边界是否正确绑定；Decode/Encode 是否分别满足协议允许域、输出域和拒绝域。
+
+完整追踪键为：Requirement ID → Standard Clause → Schema Source → Lowering Rule → CoreSyntax IR Node → ProfilePlan/MessageEntry → EncSpec/DecSpec → Rust Contract → Tests/Proof。反向检查必须报告孤立源项、孤立 IR 节点、未覆盖需求和无依据派生项。
+
+
 ---
 
 **当前裁决：** 本文建立的是新的整体推导路线，状态仍为 PROPOSED。它不改变既有构造器、Schema 或证明合同的接受状态，不启动 Rust 实现或 Lean 证明。
