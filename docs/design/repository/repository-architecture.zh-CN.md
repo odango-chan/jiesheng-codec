@@ -256,6 +256,33 @@ sequenceDiagram
 
 应用程序不直接看到 ProfilePlan、CallState、Rust 生命周期、PyO3 Handle 或内部 Node ID。Decode/Encode 语义仍由通用设计负责，不由本转换图定义。
 
+### 3.10 公共兼容性策略
+
+- 支持的导入名为 `jiesheng_codec`；编译模块名 `jiesheng_codec._native` 是私有接口。用户不得导入或依赖私有扩展符号。
+- Python Facade、公共 Value/Context/Limits 类型、文档声明的异常类和结果字段构成兼容性接口。Rust Crate 名称、Struct、Enum、生命周期、Node ID 和模块布局不属于公共接口。
+- Python 分发包遵循语义化版本。新增可选参数和新增文档化结果元数据可以作为 Minor 变更。删除/重命名公共符号、改变值语义、改变异常类别或不兼容改变默认行为，需要 Major 版本和迁移说明。
+- Bug Fix 不得在没有说明的情况下扩大 Decode 接受域，或改变所选 Profile 合同中具有可观察意义的 Encode 输出。Profile 专属接受/版本与 Python 包版本分开管理。
+- Load 校验 Descriptor/SourceContract/Profile 版本。Python 包升级不得静默改写或升级调用方提供的 DescriptorSet 字节。
+- 最低 Python 版本、`abi3` 决策和 Wheel 平台矩阵仍是第 9 节的未决打包事项，不改变上述边界规则。
+
+### 3.11 合同测试要求
+
+测试必须针对已安装 Wheel 运行，也可以额外运行 Editable Install。Python 测试不得直接导入 Rust Core 内部模块。
+
+| 测试类别 | 必须观察的结果 |
+|---|---|
+| 公共 API | 导入、签名、类型信息、文档化结果字段和异常类符合公共合同 |
+| 值转换 | 身份、存在性/默认值、Choice 分支、重复项顺序、整数边界和保留字节在 Python↔Rust 转换后保持不变 |
+| Buffer 行为 | bytes 借用生命周期；bytearray/memoryview 复制；拒绝不支持/非连续视图；修改输入不能与 Native Decode 形成竞争 |
+| 生命周期 | close 幂等；Context Manager 退出关闭；关闭后调用失败；在途调用保留 Plan；最后引用释放后销毁 Plan |
+| 并发 | 同实例/不同实例并行调用；Decode/Encode 混合；无 CallState 泄漏；close 与新调用竞争时符合规定的线性化规则 |
+| GIL | 长时间 Native 调用不会全程持有 GIL；释放 GIL 的代码不调用 Python Callback |
+| 错误 | Rust 错误类别映射到稳定 Python 异常及属性；Encode 不泄漏部分输出；Panic 不跨越 FFI |
+| 资源 | 每项配置限制均在规定阶段和单位下执行；超限输入在无界分配前失败 |
+| 打包 | 干净环境安装 Wheel、导入、加载 Native 模块、平台 Tag 和公共 API 冒烟测试 |
+
+只有记录了可复现基准环境和实测结果的测试才能断言性能。本设计不作吞吐、时延或零拷贝承诺。
+
 ## 4. Rust Workspace 与绑定边界
 
 仓库根目录使用 Cargo Workspace，生产 Crate 放在 `rust/crates/` 下。
