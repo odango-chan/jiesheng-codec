@@ -172,7 +172,7 @@ Keep tool configuration discoverable at the repository root and avoid multiple c
 | Protobuf | pinned `protoc` and generation scripts | generated drift/provenance check |
 | Unified entry points | `noxfile.py` (run with Nox) | `nox -s fmt lint test package ci` |
 
-Use one version source per tool. Pin action versions and toolchain versions. Use `noxfile.py` as the cross-platform task entry point rather than requiring GNU Make on every developer platform. Pin Python development tools with `uv.lock`. Avoid adding every available checker at once; each tool must have a clear failure class and a documented local command.
+Use one version source per tool. Apply the CI reproducibility tiers defined in the ownership policy: production and decision-grade workflows pin Actions to full commit SHAs and pin exact toolchain/container versions; an exploratory P0 workflow may remain floating only when its non-hermetic status and evidence limits are explicit. Use `noxfile.py` as the cross-platform task entry point rather than requiring GNU Make on every developer platform. Pin Python development tools with `uv.lock`. Avoid adding every available checker at once; each tool must have a clear failure class and a documented local command.
 
 ## 7. CI design
 
