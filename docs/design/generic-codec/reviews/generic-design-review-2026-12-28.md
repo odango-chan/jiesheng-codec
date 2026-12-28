@@ -1,7 +1,8 @@
 # Generic Codec Engineering Design Review — 2026-12-28
 
 **Status:** CHANGES REQUIRED — not frozen  
-**Review target:** architecture, Schema contract, CoreSyntax/semantic contracts, Rust runtime plan, and first Wire/Primitive/Sequence slice  
+**Record type:** Historical review snapshot. Finding descriptions preserve the review-time state; current normative meanings are owned by [semantic-contracts.md](../semantic-contracts.md), and later owner revisions supersede earlier descriptive wording.  
+**Review target:** architecture, Schema contract, CoreSyntax/semantic contracts, Rust Runtime design, and first Wire/Primitive/Sequence slice  
 **Acceptance objective:** assess whether the complete protocol-neutral design is internally consistent, maps to the existing NAS Schema with minimal changes, and is sufficiently precise to guide later Rust implementation. This review does not authorize implementation. Lean completion is not a gate.
 
 ## 1. Executive conclusion
@@ -9,10 +10,10 @@
 The direction is sound enough to continue:
 - protocol-neutral engine, NAS first and PFCP second;
 - Protobuf DescriptorSet plus typed wire options as the source representation;
-- Load compiles an immutable normalized plan;
+- Load compiles an immutable normalized ProfilePlan;
 - Encode and Decode have independent protocol contracts;
 - Go is reference/differential evidence, not the authority;
-- Rust uses immutable plans and per-call state;
+- Rust uses immutable ProfilePlans and per-call state;
 - new messages using existing constructs should not require new engine logic or a bespoke proof.
 
 However, the generic design is **not yet closed**. The current documents name the right concepts, but several constructor interactions and source-to-plan details are not precise enough for an independent Rust engineer to implement without guessing. The first Wire/Primitive slice is much more concrete, but even that slice is not yet fully reconciled with the generic Primitive/Sequence definitions, and its expanded POC tests have not been verified by exact-head CI.
@@ -125,7 +126,7 @@ The model requires pairwise non-overlap for simultaneously active segments, but 
 
 **Recommended resolution:**
 - Each segment has an activation predicate over already available typed facts.
-- Load proves pairwise disjointness when predicates are simultaneously satisfiable, or proves mutual exclusion from the declared condition logic. If it cannot decide, reject the ambiguous plan rather than assume exclusivity.
+- Load proves pairwise disjointness when predicates are simultaneously satisfiable, or proves mutual exclusion from the declared condition logic. If it cannot decide, reject the ambiguous ProfilePlan rather than assume exclusivity.
 - Define separate Encode and Decode gap policies.
 - Encode root coverage must classify every bit inside the encoded extent as field-owned, fixed reserved constant, explicitly preserved from a supplied base wire, or opaque-preserved.
 - A permitted remainder outside the message extent is a framing rule, not an owner of an output bit.
@@ -159,17 +160,17 @@ At minimum, define descriptor_bytes_scanned, input_octets_consumed, output_octet
 
 Do not freeze numerical cost coefficients now. Freeze units, accounting semantics, and where charges occur first.
 
-### GDR-009 — Plan is called a finite tree/graph but the induction and cycle rules assume a tree
+### GDR-009 — ProfilePlan is called a finite tree/graph but the induction and cycle rules assume a tree
 
 **Severity:** HIGH.
 
-The normalized plan is described as a finite tree/graph, while the generic theorem proposes structural induction over D and Nested allows recursive nesting. Structural induction over an arbitrary cyclic graph is not justified by finiteness alone.
+The normalized ProfilePlan is described as a finite tree/graph, while the generic theorem proposes structural induction over D and Nested allows recursive nesting. Structural induction over an arbitrary cyclic graph is not justified by finiteness alone.
 
 **Recommended resolution:** choose one:
-- normalized Plan is a finite acyclic DAG, and recursive message references are expanded only under a bounded finite expansion policy; or
-- Plan contains explicit recursive-reference nodes, with a well-founded execution measure and a proof/validation rule for every cycle.
+- normalized ProfilePlan is a finite acyclic DAG, and recursive message references are expanded only under a bounded finite expansion policy; or
+- ProfilePlan contains explicit recursive-reference nodes, with a well-founded execution measure and a proof/validation rule for every cycle.
 
-Do not leave arbitrary cycles representable in the in-memory plan.
+Do not leave arbitrary cycles representable in the in-memory ProfilePlan.
 
 ### GDR-010 — SourceContract cannot classify unknown options unless the parser preserves them
 
@@ -251,7 +252,7 @@ The earlier column wording about whether a local slice “can start Rust” is s
 4. Specify selector and condition fact acquisition (GDR-003/004) before Choice/Presence implementation.
 5. Specify Repeat's exact termination and remainder behavior (GDR-005).
 6. Use real NAS DescriptorSet artifacts to define Placement and Load mappings (GDR-006/010); do not invent option names or infer from Go branches.
-7. Close resource accounting units and plan recursion representation (GDR-008/009).
+7. Close resource accounting units and ProfilePlan recursion representation (GDR-008/009).
 8. Reconcile all documents and add executable examples before declaring CoreSyntax stable.
 
 ## 7. Acceptance standard
@@ -264,13 +265,13 @@ The generic design may be called engineering-ready for the declared scope only w
 - Placement ownership and gaps are deterministic in both directions;
 - unknown source options cannot disappear before Load;
 - resource limits and usage have explicit units and accounting modes;
-- plans cannot contain unbounded/unchecked cycles;
+- ProfilePlans cannot contain unbounded/unchecked cycles;
 - the actual Rust types/APIs and tests implement the same contract;
 - NAS conformance evidence is independent of Go output.
 
 A fixed-width POC passing does not close the generic design. A new NAS message using already-closed constructors should require Schema conformance and vectors, not engine redesign or a per-message theorem.
 
-**Current decision: CHANGES REQUIRED. Architecture direction ACCEPTED AS A WORKING BASELINE; CoreSyntax and complete generic semantics NOT FROZEN.**
+**Current decision: CHANGES REQUIRED. Architecture direction RETAINED AS A WORKING BASELINE (not Owner-accepted); CoreSyntax and complete generic semantics NOT FROZEN.**
 
 
 ## 8. Follow-up disposition after semantic-contract amendment
@@ -286,7 +287,7 @@ The following recommendations have now been incorporated into semantic-contracts
 | GDR-005 | Repeat now declares minimum element consumption, terminator ownership, and tail policy | Worked fixed-count, region-exhaustion, short-remainder, and terminator examples |
 | GDR-007 | WriteMap now has one physical PrimaryWriterId; logical aliases observe/derive rather than writing the same bit | Shared discriminator/alias example and Encode ownership tests |
 | GDR-008 | Limits, cumulative Usage, peak HighWater, and input/output extents are separated | Per-stage charge table and concrete budget examples |
-| GDR-009 | Version 1 Plan is a finite acyclic DAG; arbitrary cycles are rejected | Load validation rule and decision on recursive descriptor schemas |
+| GDR-009 | Version 1 ProfilePlan is a finite acyclic DAG; arbitrary cycles are rejected | Load validation rule and decision on recursive descriptor schemas |
 | GDR-010 | SourceContract now requires raw unknown-option bytes and provenance | Parser/library spike proving unknown extension retention |
 | GDR-011 | Output extent is distinguished from framing remainder; base-wire preservation is excluded unless API accepts a compatible base image | Final public Encode API and root coverage test |
 
@@ -294,7 +295,7 @@ The document-level Lean-gate contradiction is also corrected. This does not clos
 
 ## 9. Current engineering decision
 
-- **Architecture direction:** accepted as a working baseline.
+- **Architecture direction:** retained as a working baseline; this is not Owner acceptance of the complete design.
 - **Wire coordinate convention:** independently checked against NAS Go wire.go comments and conversion formula.
 - **Wire/Primitive/Sequence slice:** logically close to implementation-ready, pending a concrete parent-addressing API reconciliation, Sequence worked examples, and exact-head CI for the POC.
 - **BoundedRegion:** specification amended, not yet worked through against actual NAS length-prefix layouts.
@@ -345,14 +346,14 @@ An independent review of derivation-and-instantiation found and revised seven cl
 
 | Finding | Documentation disposition | Remaining validation |
 |---|---|---|
-| DRI-001: Grammar, IR, and Plan were conflated | Separate CoreSyntax Grammar, CoreSyntax IR, and ProfilePlan; semantic contract defines D as ProfilePlan | Build real NAS/NEWNAS SourceContract-to-IR/Plan witnesses and reconcile denotation |
+| DRI-001: Grammar, IR, and Plan were conflated | Separate CoreSyntax Grammar, CoreSyntax IR, and ProfilePlan; semantic contract defines D as ProfilePlan | Build real NAS/NEWNAS SourceContract-to-IR/ProfilePlan witnesses and reconcile denotation |
 | DRI-002: Load output stage was ambiguous | IR is the lowering output; ProfilePlan is the final Load output; Load remains the only public entry point | Real DescriptorSet parsing/lowering/instantiation evidence, including failures |
 | DRI-003: Requirement extraction lacked a reviewable method | Added pinned standards, atomic requirements, send/receive separation, conflict adjudication, and independent review steps | Produce a NAS Requirement Ledger with clause citations and independent sampling review |
 | DRI-004: Schema Language lacked its own contract | Schema Contract now covers Options, Registry, Profile, versioning, unknown extensions, and static validation boundaries | Validate both real NAS and NEWNAS description contracts item by item |
 | DRI-005: Source defect and handling were incorrectly mutually exclusive | Replaced with orthogonal Source Correctness and Handling dimensions | Migrate the NAS item-level mapping ledger and check legacy classifications |
-| DRI-006: Plan granularity was unclear | V1 uses ProfilePlan + MessageEntry + shared subplans + CallState | Demonstrate real multi-message shared structures and concurrent call-state isolation |
+| DRI-006: ProfilePlan granularity was unclear | V1 uses ProfilePlan + MessageEntry + shared subplans + CallState | Demonstrate real multi-message shared structures and concurrent call-state isolation |
 | DRI-007: NEWNAS instance cross-validation was absent | NEWNAS is an independent Schema-contract/lowering check; PFCP remains the cross-protocol validation | Complete isolated NEWNAS Descriptor/Registry loading and item-level mapping |
 
-Bidirectional completeness checks were also added. They cover not only Requirement→Schema→IR→Plan, but also orphan source items, orphan IR nodes, uncovered requirements, and unsupported derivations.
+Bidirectional completeness checks were also added. They cover not only Requirement→Schema→IR→ProfilePlan, but also orphan source items, orphan IR nodes, uncovered requirements, and unsupported derivations.
 
 **Disposition:** DRI-001 through DRI-007 are specified at the documentation level and await technical validation. The overall design remains CHANGES REQUIRED, not accepted, and not frozen. C1–C11 sufficiency, complete NAS/NEWNAS mapping, PFCP reuse, unknown-option fidelity, and constructor composition remain open. This review does not authorize Rust implementation.
