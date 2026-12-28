@@ -42,6 +42,8 @@ The next stage is design-first: review and stabilize the generic architecture, S
 - [Dedicated audit — 2026-12-28](formal-verification/AUDIT-2026-12-28.md)
 - [Unified T0–T8 ↔ F01–F08 traceability ledger](formal-verification/TRACEABILITY.md)
 - [Core formal model design](formal-verification/CORE-MODEL-DESIGN.md)
+- [Lean theorem inventory](formal-verification/LEAN-THEOREM-INVENTORY.md)
+- [Second-pass formal design review](formal-verification/REVIEW-2026-12-28.md)
 
 The Agent file defines the working protocol for future formal-verification tasks. The audit is a dated, read-only assessment; it does not declare the proof design accepted or the engine verified.
 
