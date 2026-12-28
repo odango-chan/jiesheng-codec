@@ -184,7 +184,8 @@ impl FixedHeaderPlan {
         let mut raw_fields = Vec::new();
         let mut orders = std::collections::BTreeSet::new();
         for field in message.fields() {
-            let option = field.options().get_extension(&extension);
+            let options = field.options();
+            let option = options.get_extension(&extension);
             let metadata = match option.as_ref() {
                 Value::Message(metadata) => metadata,
                 _ => continue,
