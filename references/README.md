@@ -1,6 +1,6 @@
 # External Reference Archive
 
-**Migration status: complete.** The project-authored formal-verification material formerly under `references/formal-verification/` was moved to its canonical `docs/` owners in the history-preserving migration tracked by Issue #19 and PR #20.
+**Migration status: complete.** The project-authored formal-verification material formerly under `references/formal-verification/` was moved to its canonical `docs/` owners in the history-preserving migration tracked by Issue #19 and PR #21.
 
 This directory now contains only this policy/index file. Do not recreate the migrated project-authored subtree.
 
