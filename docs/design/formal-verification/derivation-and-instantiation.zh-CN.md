@@ -464,6 +464,8 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 
 ## 15.1 设计对象与 Load 阶段的统一裁定
 
+### 三层对象
+
 本节约束前文。对象的规范性定义归 [语义合同 §2.4](semantic-contracts.zh-CN.md)，本文只说明端到端推导关系。
 
 | 对象 | 定义 | 绑定具体协议实例 | 可执行 |
@@ -472,11 +474,23 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 | CoreSyntax IR | Schema 确定性、无损 Lowering 后的协议无关规范化结构，保留参数、依赖和来源 | 保留源身份，不绑定运行时消息入口 | 否，中间表示 |
 | Plan | IR 经引用解析、Profile/消息绑定、静态检查和预计算后的不可变结构 | 是 | 是 |
 
+### Plan 粒度
+
 Load 是唯一公共加载操作。内部阶段依次为 Descriptor 前端、Source Contract 校验、Schema→CoreSyntax IR、IR→Plan。对外只返回 Loaded(ProfilePlan) 或类型化 LoadError。IR 可供诊断、审计和测试导出，但不是第二个公共 API。Schema→CoreSyntax 的直接输出是 IR，不是 Plan；IR→Plan 是 Load 内部后续阶段。
 
 V1 Load 返回一个 ProfilePlan，而不是每个消息各自重复编译的 Plan。ProfilePlan 包含 Profile 身份/版本、DispatchTable、多个 MessageEntry、共享 NodeTable、Field/Rule/Region/Placement 元数据和来源关系。MessageEntry 是 ProfilePlan 内的消息入口，允许引用共享 NestedValuePlan。相同结构在同一 ProfilePlan 中只规范化一次。
 
 每次 Decode/Encode 创建独立 CallState，包含 Cursor、当前 MessageEntry、InstancePath、事实环境、重复索引、临时值/输出和资源记账。CallState 不修改共享 ProfilePlan。V1 Plan 是允许多父引用的有限 DAG；任意环和递归 Schema 在 Load 阶段拒绝，除非未来显式递归引用合同另行接受。
+
+### Load 内部阶段合同
+
+| 阶段 | 输入 | 输出 | 失败示例 |
+|---|---|---|---|
+| Descriptor 前端 | DescriptorSet 原始工件 | 保留未知选项与来源的 Descriptor Graph | 未知扩展字节丢失 |
+| Source Contract 校验 | Descriptor Graph、Options、Registry、Profile | 已验证 SourceContract | 类型、版本、来源或引用不一致 |
+| Lowering | SourceContract | CoreSyntax IR | 无法无损表达、未知必要选项 |
+| 实例化与静态检查 | IR、Profile、Dispatch/共享结构 | ProfilePlan | 消息键冲突、引用未解析、边界/所有权冲突 |
+| Load 返回 | 上述结果 | Loaded(ProfilePlan) 或 LoadError | 任一阶段失败均不返回部分可执行计划 |
 
 ## 15.2 需求提取的独立方法
 
