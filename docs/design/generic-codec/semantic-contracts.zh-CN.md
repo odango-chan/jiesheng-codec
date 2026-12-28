@@ -532,6 +532,16 @@ Decode 每成功解码一个元素，就增加已观察到的元素数量。如�
 
 Decode 返回有序值列表和唯一 InstancePath 索引。Encode 保留输入列表顺序。最大基数与执行 iterationLimit/资源预算必须分别检查。
 
+示例——由 Length 定界、恰好包含一个元素且没有线缆 Count 的列表：
+
+- 终止条件：`RegionExhaustion(listEnd, positiveProgress)`，其中 `listEnd` 来自外层 2-Octet Length 边界。
+- 基数：Encode 为 `[1,1]`；Decode 为 `[1,1]`。
+- 不存在 Count 字段，也不引用 CountRule。
+- Encode 在写入列表前，以 InvalidCount 拒绝空列表或包含两个元素的结构化列表。
+- Decode 在终止时拒绝空列表；如果发现第二个元素，则在进入下一轮迭代前拒绝。不得将列表截断为一个元素。
+
+这就是通用表示方式：列表边界由 Length 提供，而规范独立约束元素数量。
+
 必须证明：
 - Encode 只对满足 EncodeCardinality 的列表成功；
 - Decode 只对满足 DecodeCardinality 和声明终止/边界合同的列表成功；
