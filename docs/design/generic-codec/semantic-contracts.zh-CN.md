@@ -352,7 +352,7 @@ PlanNode :=
 
 **Length 与 Condition：** 它们是类型化表达式/参数，不是独立执行构造器。其求值有独立语义，并由 BoundedRegion、Repeat、Presence、Choice 或 Primitive 使用。
 
-**Scope：** Scope 是值和事实的身份/解析规则，不是线上操作；由类型化引用和 Context 查询表示。
+**Scope：** Scope 是值和事实的身份/解析规则，不是线上操作；由类型化引用和执行事实环境查询表示。
 
 **Dispatch：** 若 Selector 读取、错误、边界和观察结果等价，可以规范化为 Choice。只有当 Dispatch 具有独立注册表/未知 Selector 合同，才保留源级 Dispatch 构造器；规范化必须保留来源信息。
 
@@ -496,11 +496,11 @@ Protobuf optional 字段不自动等于线上 optional。字段是否存在由�
 
 RepeatSpec 必须且只能声明一种有限终止依据：
 - FixedCount(n)；
-- ContextCount(expr, maximum)；
+- DerivedCount(expr, maximum)；
 - RegionExhaustion(boundary, positiveProgress)；
 - ExplicitTerminator(terminator, maximum, terminatorOwnership)。
 
-同时声明 elementMinimumConsumption 和尾部策略。RegionExhaustion 只在精确到达声明边界时成功；若剩余非空数据不足以构成下一个最小元素，应报 TruncatedInput/InvalidRemainder，不能视为正常结束。FixedCount/ContextCount 精确执行 n 个元素并将最终 Cursor 返回父节点，由父节点尾部策略决定 remainder。ExplicitTerminator 必须声明 Repeat 是消费终止符还是把终止符起点返回父节点，不能重复消费。
+同时声明 elementMinimumConsumption 和尾部策略。RegionExhaustion 只在精确到达声明边界时成功；若剩余非空数据不足以构成下一个最小元素，应报 TruncatedInput/InvalidRemainder，不能视为正常结束。FixedCount/DerivedCount 精确执行 n 个元素并将最终 Cursor 返回父节点，由父节点尾部策略决定 remainder。ExplicitTerminator 必须声明 Repeat 是消费终止符还是把终止符起点返回父节点，不能重复消费。
 
 每轮迭代必须推进 Cursor、消耗一个有限计数，或严格减少其他显式良基度量。Marker 循环不能在无进展情况下成功。除非有限计数持续减少，否则拒绝空元素。
 
@@ -890,7 +890,7 @@ Kani、属性测试或模糊测试可以提供有界或经验性证据，但不�
 - 一个必须拒绝见证；
 - 下界和上界见证；
 - 一次越过父边界的尝试；
-- 条件适用时的一次未知/上下文缺失见证；
+- 条件适用时的一次无法解析依赖见证；
 - 一次预算充足和一次预算耗尽见证；
 - 一个包含兄弟/邻接保持断言的组合见证；
 - 每个被定理排除的前提都要有反例。
