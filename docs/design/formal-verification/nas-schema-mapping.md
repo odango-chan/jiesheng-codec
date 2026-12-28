@@ -1,6 +1,8 @@
 # Existing NAS Schema Mapping Plan
 
-**Status:** initial source inventory; semantic mapping not yet complete  
+[Grammar, lowering and proof design](grammar-coverage.md)
+
+**Status:** contract, rule links and layout inventory checked. Clause-level review pending  
 **Baseline:** odango-chan/ca-schemas @ 73b5a7cba27c92217933cec87d414cf408812888  
 **Purpose:** validate the generic Codec design against the existing NAS Schema while minimizing source changes.
 

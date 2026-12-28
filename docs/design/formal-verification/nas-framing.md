@@ -1,5 +1,7 @@
 # NAS field framing and conversion
 
+[Grammar, lowering and proof design](grammar-coverage.md)
+
 PROPOSED · Sources include the [v1.11 inventory](../../../formal-verification/nas-inventory/README.md), [Google Docs tables](../../../formal-verification/nas-inventory/docs.md) and [669 recomputed rows](../../../formal-verification/nas-inventory/framing.md).
 
 ## 1. Counting formats
@@ -33,7 +35,7 @@ Examples check framing only. T uses a synthetic description. The LV-E and TLV-E 
 
 4. Encode independently measures the value, checks width, resolved occurrence and value domains and budget, writes the prefix and checks bytes written. Decode checks budget and receive rules before allocation. Failures expose no partial result. Separate empty from absent. Reject 256 for u8 and 65536 for u16be. TLV-E can span 65538 octets. 10 01 is truncated, 10 00 falls below R09’s minimum, and 00 04 with only three bytes left cannot borrow a sibling.
 
-5. The [wrapper tail](https://github.com/odango-chan/ca-schemas/blob/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1/nas_5gmm.proto#L7391) declares V, Type 3, 2–65535, with no fixed k. Propose explicit parent-end metadata requiring a unique final field, known end and no trailing siblings. Refuse to compile an unresolved path at Load. Neither bytes type nor field name determines this policy.
+5. The [wrapper](https://github.com/odango-chan/ca-schemas/blob/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1/nas_5gmm.proto#L7293) already binds opaque_payload to field 6 with TO_ENVELOPE_END in nas_envelope. The header spans seven octets. For exclusive envelope end e relative to zero, check e ≥ 7 before testing 2 ≤ e−7 ≤ 65535. Retain [7,e) as C9. Emit unchanged without a length prefix. No new Schema field is required.
 
 <a id="conflicts"></a>
 

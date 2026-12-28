@@ -234,3 +234,9 @@ The user's acceptance target is initial logical correctness and implementation g
 ## 2026-12-28 — NAS framing inventory
 
 [Workbook v1.11](nas-inventory/README.md) preserves 54 historical tabs. [Field evidence](nas-inventory/framing.md) covers 669 declarations at ca-schemas 73b5a7c. [Proposed conversion](../docs/design/formal-verification/nas-framing.md) identifies one wrapper boundary and four disputed maxima. Cite sheet 30 for current proof numbering. Sheet 15 uses different IDs. This is source evidence only. No proof, implementation or conformance status is promoted.
+
+## 2026-12-28 — Grammar audit
+
+[Contract](nas-grammar/options.md) · [833 rules](nas-grammar/rules.md) · [905 steps](nas-grammar/steps.md) · [1,323 references](nas-grammar/refs.md) · [Design](../docs/design/formal-verification/grammar-coverage.md)
+
+Correction to the preceding snapshot. The wrapper already carries TO_ENVELOPE_END. The four disputed maxima remain separate. The rule-reference graph closes over 833 IDs. This does not close field dependencies or establish the proposed C2 and C6 extension contracts.

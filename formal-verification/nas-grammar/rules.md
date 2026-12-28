@@ -1,0 +1,841 @@
+# 833 条规则与目标语义
+
+[语法设计](../../docs/design/formal-verification/grammar-coverage.zh-CN.md) · [字段与枚举](options.md) · [规则](rules.md) · [步骤](steps.md) · [引用](refs.md)
+
+序号为 nas_file.rules 的零基下标，跨版本请使用 ID。直接引用与规则间引用按出现次数统计。出边按引用顺序指向目标下标。Readiness 沿用原合同。
+
+| 序 | ID | 映射 | 负载 | Readiness | 外部入边 | 内部入边 | 出边 |
+|---|---|---|---|---|---|---|---|
+| 0 | R-EPCO-PROTOCOL-OPTION-LENGTH-WIDTH | R4 | length_width | EXECUTABLE | 1 | 1 | — |
+| 1 | R-EPCO-CONTAINER-LENGTH-WIDTH | R4 | length_width | EXECUTABLE | 1 | 1 | — |
+| 2 | R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-WIDTH | R4 | length_width | EXECUTABLE | 1 | 1 | — |
+| 3 | R-MAPPED-EPS-LEGACY-IEI-7F | R5 | alternate_iei | EXECUTABLE | 1 | 0 | — |
+| 4 | R-EPCO-CONTAINER-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 5, 6 |
+| 5 | R-EPCO-PROTOCOL-OPTION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 62 |
+| 6 | R-EPCO-ADDITIONAL-PARAMETER-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 63 |
+| 7 | R-UNKNOWN-ADDITIONAL-PARAMETER-LAYOUT | R2 | element_layout | DELEGATED | 1 | 0 | — |
+| 8 | R-MAPPED-EPS-CONTEXT-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 60, 9, 49 |
+| 9 | R-MAPPED-EPS-PARAMETER-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 61 |
+| 10 | R-MBS-SESSION-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 11 | R-MBS-TMGI-SESSION-ID-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 12, 13 |
+| 12 | R-LENGTH-TMGI-CONTENTS | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 13 | R-TMGI-MCC-MNC-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 14 | R-QOSRULE-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 57, 827, 17 |
+| 15 | R-PACKET-FILTER-IDENTIFIER-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 16 | R-PACKET-FILTER-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 1 | 58, 18 |
+| 17 | R-PACKET-FILTER-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 2 | 16 |
+| 18 | R-PACKET-FILTER-COMPONENT-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 19 | R-QOS-FLOW-DESCRIPTION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 20, 48 |
+| 20 | R-QOS-FLOW-PARAMETER-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 59 |
+| 21 | R-SERVICE-LEVEL-AA-CONTAINER-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 22 |
+| 22 | R-SERVICE-LEVEL-AA-PARAMETER-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 68 |
+| 23 | R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT | R2 | element_layout | INCOMPLETE | 1 | 0 | 34, 24, 51, 33, 17 |
+| 24 | R-NON-3GPP-DELAY-BUDGET-QFI-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 25 | R-NON-3GPP-DEVICE-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 66 |
+| 26 | R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT | R2 | element_layout | EXECUTABLE | 4 | 4 | — |
+| 27 | R-RTP-MMII-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 64 |
+| 28 | R-RTP-MMII-MID-TAG-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 65 |
+| 29 | R-URSP-CONNECTION-CAPABILITY-IDENTIFIER-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 30 | R-URSP-RULE-ENFORCEMENT-REPORT-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 29, 56 |
+| 31 | R-IPHC-CONFIGURATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 32 |
+| 32 | R-IPHC-ADDITIONAL-PARAMETERS | R1 | condition | EXECUTABLE | 2 | 1 | — |
+| 33 | R-NON-3GPP-DELAY-BUDGET-PACKET-FILTERS | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 34 | R-NON-3GPP-DELAY-BUDGET-QFI-LIST | R1 | condition | EXECUTABLE | 2 | 1 | — |
+| 35 | R-NON-3GPP-DEVICE-ETHERNET-CONNECTION | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 36 | R-NON-3GPP-DEVICE-IPV4-CONNECTION | R1 | condition | EXECUTABLE | 3 | 2 | — |
+| 37 | R-NON-3GPP-DEVICE-IPV6-CONNECTION | R1 | condition | EXECUTABLE | 4 | 2 | — |
+| 38 | R-NON-3GPP-DEVICE-IPV4V6-CONNECTION | R1 | condition | EXECUTABLE | 7 | 4 | — |
+| 39 | R-PACKET-FILTER-EXTENDED-VLAN-PCP-DEI | R1 | condition | EXECUTABLE | 2 | 0 | — |
+| 40 | R-QOSRULE-PACKET-FILTER-LIST-VARIANT | R1 | condition | EXECUTABLE | 2 | 0 | — |
+| 41 | R-QOSRULE-PRECEDENCE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 42 | R-QOSRULE-QFI-OCTET | R1 | condition | EXECUTABLE | 2 | 0 | — |
+| 43 | R-RTP-MMII-ENTRY-FIELD-ORDER | R1 | condition | EXECUTABLE | 5 | 0 | — |
+| 44 | R-QFD-EPS-BEARER-IDENTITY-MO | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 45 | R-QOSRULE-TRAILER-OCTETS | R3 | placement | EXECUTABLE | 3 | 0 | — |
+| 46 | R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING | R8 | consistency | EXECUTABLE | 1 | 0 | — |
+| 47 | R-COUNT-QOSRULE-PACKET-FILTERS | R6 | count | EXECUTABLE | 1 | 0 | — |
+| 48 | R-COUNT-QOS-FLOW-PARAMETERS | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 49 | R-COUNT-MAPPED-EPS-PARAMETERS | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 50 | R-COUNT-RTP-MMII-ENTRIES | R6 | count | EXECUTABLE | 1 | 0 | — |
+| 51 | R-COUNT-DELAY-BUDGET-QFIS | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 52 | R-COUNT-NON-3GPP-IPV4-PORT-RANGES | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 53 | R-COUNT-NON-3GPP-IPV6-PORT-RANGES | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 54 | R-COUNT-NON-3GPP-IPV4V6-IPV4-PORT-RANGES | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 55 | R-COUNT-NON-3GPP-IPV4V6-IPV6-PORT-RANGES | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 56 | R-COUNT-URSP-CC-IDS | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 57 | R-LENGTH-QOSRULE | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 58 | R-LENGTH-PACKET-FILTER-CONTENTS | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 59 | R-LENGTH-QOS-FLOW-PARAMETER-CONTENTS | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 60 | R-LENGTH-MAPPED-EPS-CONTEXT | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 61 | R-LENGTH-EPS-PARAMETER-CONTENTS | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 62 | R-LENGTH-PCO-OPTION-CONTENTS | R7 | length_derivation | EXECUTABLE | 1 | 1 | 0 |
+| 63 | R-LENGTH-EPCO-ADDITIONAL-CONTENTS | R7 | length_derivation | EXECUTABLE | 1 | 1 | 1 |
+| 64 | R-LENGTH-RTP-MMII-ENTRY | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 65 | R-LENGTH-RTP-MMII-MID-TAG | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 66 | R-LENGTH-NON-3GPP-DEVICE | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 67 | R-LENGTH-NON-3GPP-DEVICE-ID | R7 | length_derivation | EXECUTABLE | 1 | 0 | — |
+| 68 | R-LENGTH-SERVICE-LEVEL-AA-PARAMETER | R7 | length_derivation | EXECUTABLE | 1 | 1 | 2 |
+| 69 | R-DELEGATED-PCO-UNIT-CONTENTS | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 70 | R-DELEGATED-EPS-PARAMETER-CONTENTS | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 71 | R-DELEGATED-PORT-MGMT-CONTAINER | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 72 | R-DELEGATED-TMGI | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 73 | R-DELEGATED-TMGI-MCC-MNC | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 74 | R-DELEGATED-NON-3GPP-DEVICE-ID | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 75 | R-DELEGATED-URSP-CC-ID-VALUE | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 76 | R-DELEGATED-FQDN | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 77 | R-DELEGATED-IPHC-CONTAINER | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 78 | R-DELEGATED-SERVICE-LEVEL-AA-PAYLOAD | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 79 | R-DELEGATED-UNKNOWN-EPCO-CONTAINER | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 80 | R-DELEGATED-UNKNOWN-QOS-FLOW-PARAM | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 81 | R-DELEGATED-UNKNOWN-SERVICE-LEVEL-AA-PARAM | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 82 | R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-PRESENCE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 83 | R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT | R9 | delegated | INCOMPLETE | 1 | 0 | — |
+| 84 | R-REGREJ-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B | R5 | alternate_iei | EXECUTABLE | 1 | 0 | — |
+| 85 | R-REGREJ-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C | R5 | alternate_iei | EXECUTABLE | 1 | 0 | — |
+| 86 | R-DEREGREQTERM-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B | R5 | alternate_iei | EXECUTABLE | 1 | 0 | — |
+| 87 | R-DEREGREQTERM-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C | R5 | alternate_iei | EXECUTABLE | 1 | 0 | — |
+| 88 | R-SERVICEREJ-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B | R5 | alternate_iei | EXECUTABLE | 1 | 0 | — |
+| 89 | R-SERVICEREJ-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C | R5 | alternate_iei | EXECUTABLE | 1 | 0 | — |
+| 90 | R-MODCMD-MAPPED-EPS-LEGACY-IEI-7F | R5 | alternate_iei | EXECUTABLE | 1 | 0 | — |
+| 91 | R-DELEGATED-GPRS_TIMER | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 92 | R-DELEGATED-GPRS_TIMER2 | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 93 | R-DELEGATED-GPRS_TIMER3 | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 94 | R-DELEGATED-TIME_DURATION | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 95 | R-DELEGATED-UNAVAILABILITY_INFORMATION | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 96 | R-DELEGATED-UNAVAILABILITY_CONFIGURATION | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 97 | R-DELEGATED-AUTHENTICATION_FAILURE_PARAMETER | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 98 | R-DELEGATED-AUTHENTICATION_PARAMETER_AUTN | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 99 | R-DELEGATED-AUTHENTICATION_PARAMETER_RAND | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 100 | R-DELEGATED-AUTHENTICATION_RESPONSE_PARAMETER | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 101 | R-DELEGATED-DAYLIGHT_SAVING_TIME | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 102 | R-DELEGATED-EMERGENCY_NUMBER_LIST | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 103 | R-DELEGATED-EPS_BEARER_CONTEXT_STATUS | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 104 | R-DELEGATED-EPS_NAS_SECURITY_ALGORITHMS | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 105 | R-DELEGATED-EXTENDED_EMERGENCY_NUMBER_LIST | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 106 | R-DELEGATED-EXTENDED_DRX_PARAMETERS | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 107 | R-DELEGATED-IMEISV_REQUEST | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 108 | R-DELEGATED-MOBILE_STATION_CLASSMARK2 | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 109 | R-DELEGATED-NETWORK_NAME | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 110 | R-DELEGATED-NON3GPP_NW_PROVIDED_POLICIES | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 111 | R-DELEGATED-PLMN_LIST | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 112 | R-DELEGATED-RELEASE_ASSISTANCE_INDICATION | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 113 | R-DELEGATED-S1_UE_NETWORK_CAPABILITY | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 114 | R-DELEGATED-S1_UE_SECURITY_CAPABILITY | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 115 | R-DELEGATED-SUPPORTED_CODEC_LIST | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 116 | R-DELEGATED-TIME_ZONE | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 117 | R-DELEGATED-TIME_ZONE_AND_TIME | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 118 | R-DELEGATED-WUS_ASSISTANCE_INFORMATION | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 119 | R-DELEGATED-UE_REQUEST_TYPE | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 120 | R-DELEGATED-NID | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 121 | R-DELEGATED-ACCESS_TECHNOLOGY_UTILIZATION_CONTROL | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 122 | R-DELEGATED-SERVING_PLMN_RATE_CONTROL | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 123 | R-5GMM-MOBILE-IDENTITY-OCTET1-BITS | R1 | condition | EXECUTABLE | 10 | 0 | — |
+| 124 | R-5GMM-MOBILE-IDENTITY-VARIANT | R1 | condition | EXECUTABLE | 7 | 0 | — |
+| 125 | R-5GMM-MOBILE-IDENTITY-SUCI-VARIANT | R1 | condition | EXECUTABLE | 2 | 0 | — |
+| 126 | R-5GMM-MOBILE-IDENTITY-SCHEME-OUTPUT-VARIANT | R1 | condition | EXECUTABLE | 2 | 0 | — |
+| 127 | R-5GMM-MOBILE-IDENTITY-SUCI-IMSI-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 128 | R-5GMM-TAI-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 129 |
+| 129 | R-5GMM-TAI-LIST-PARTIAL-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | — |
+| 130 | R-5GMM-TAI-LIST-TYPE-VARIANT | R1 | condition | EXECUTABLE | 3 | 0 | — |
+| 131 | R-5GMM-TAI-LIST-NON-CONSECUTIVE-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 134 |
+| 132 | R-5GMM-TAI-LIST-CONSECUTIVE-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 133 | R-5GMM-TAI-LIST-DIFFERENT-PLMN-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 135 |
+| 134 | R-5GMM-TAI-LIST-TAC-ELEMENT | R2 | element_layout | EXECUTABLE | 2 | 1 | — |
+| 135 | R-5GMM-TAI-LIST-TAI-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 136 | R-5GMM-CAG-INFORMATION-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 137 |
+| 137 | R-5GMM-CAG-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 139, 138 |
+| 138 | R-5GMM-CAG-ID-ELEMENT | R2 | element_layout | EXECUTABLE | 2 | 1 | — |
+| 139 | R-5GMM-CAG-ENTRY-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 140 | R-5GMM-CIOT-CONTAINER-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 141 | R-5GMM-CIOT-DATA-TYPE-VARIANT | R1 | condition | EXECUTABLE | 3 | 0 | — |
+| 142 | R-5GMM-CIOT-CONTROL-PLANE-USER-DATA-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 143 | R-5GMM-CIOT-SMS-DATA-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 144 | R-5GMM-CIOT-LOCATION-SERVICES-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 145 |
+| 145 | R-5GMM-CIOT-ADDITIONAL-INFORMATION-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 146 | R-5GMM-CIPHERING-KEY-DATA-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 147 |
+| 147 | R-5GMM-CIPHERING-DATA-SET-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 149, 150 |
+| 148 | R-5GMM-CIPHERING-DATA-SET-TRAILER | R3 | placement | EXECUTABLE | 10 | 0 | — |
+| 149 | R-5GMM-CIPHERING-DATA-SET-TAIS-LIST-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 150 | R-5GMM-CIPHERING-DATA-SET-TAIS-LIST-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 151 | R-5GMM-CIPHERING-DATA-SET-VALIDITY-START-TIME | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 152 | R-5GMM-LADN-INDICATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 153 |
+| 153 | R-5GMM-LADN-DNN-VALUE-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 154 |
+| 154 | R-5GMM-LADN-DNN-VALUE-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 155 | R-5GMM-LADN-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 156 |
+| 156 | R-5GMM-LADN-INFORMATION-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 157, 158 |
+| 157 | R-5GMM-LADN-INFORMATION-DNN-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 158 | R-5GMM-LADN-INFORMATION-TAI-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 159 | R-5GMM-LADN-INFORMATION-TAI-TRAILER | R3 | placement | EXECUTABLE | 2 | 0 | — |
+| 160 | R-5GMM-MAPPED-NSSAI-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 161 |
+| 161 | R-5GMM-MAPPED-NSSAI-CONTENT-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 162, 163 |
+| 162 | R-5GMM-MAPPED-NSSAI-CONTENT-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 163 | R-5GMM-MAPPED-NSSAI-SD-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 164 | R-5GMM-NSSAI-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 165 |
+| 165 | R-5GMM-NSSAI-VALUE-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 166 |
+| 166 | R-5GMM-NSSAI-VALUE-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 167 | R-5GMM-REACTIVATION-ERROR-CAUSE-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 168 |
+| 168 | R-5GMM-REACTIVATION-ERROR-CAUSE-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 169 | R-5GMM-REJECTED-NSSAI-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 170 |
+| 170 | R-5GMM-REJECTED-NSSAI-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 171, 172 |
+| 171 | R-5GMM-REJECTED-NSSAI-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 172 | R-5GMM-REJECTED-NSSAI-SD-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 173 | R-5GMM-PEIPS-VALUE-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 174 |
+| 174 | R-5GMM-PEIPS-PARAMETER-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 175 | R-5GMM-PEIPS-TYPE-VARIANT | R1 | condition | EXECUTABLE | 2 | 0 | — |
+| 176 | R-5GMM-PAGING-RESTRICTION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 177 |
+| 177 | R-5GMM-PAGING-RESTRICTION-MASK-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 178 | R-5GMM-PAGING-RESTRICTION-MASK-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 179 | R-5GMM-EXTENDED-REJECTED-NSSAI-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 180 |
+| 180 | R-5GMM-EXTENDED-REJECTED-NSSAI-PARTIAL-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 183, 181 |
+| 181 | R-5GMM-EXTENDED-REJECTED-NSSAI-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 182, 184, 185, 186 |
+| 182 | R-5GMM-EXTENDED-REJECTED-NSSAI-ENTRY-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 183 | R-5GMM-EXTENDED-REJECTED-NSSAI-BACK-OFF-TIMER-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 184 | R-5GMM-EXTENDED-REJECTED-NSSAI-SD-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 185 | R-5GMM-EXTENDED-REJECTED-NSSAI-MAPPED-SST-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 186 | R-5GMM-EXTENDED-REJECTED-NSSAI-MAPPED-SD-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 187 | R-5GMM-ODACD-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 188 |
+| 188 | R-5GMM-ODACD-DEFINITION-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 189, 190, 192, 191 |
+| 189 | R-5GMM-ODACD-DEFINITION-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 190 | R-5GMM-ODACD-CRITERIA-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 191 | R-5GMM-ODACD-STANDARDIZED-ACCESS-CATEGORY-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 192 | R-5GMM-ODACD-CRITERIA-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 193 |
+| 193 | R-5GMM-ODACD-CRITERIA-COMPONENT-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | — |
+| 194 | R-5GMM-ODACD-CRITERIA-VARIANT | R1 | condition | EXECUTABLE | 3 | 0 | — |
+| 195 | R-5GMM-ODACD-DNN-CRITERIA-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 197, 196 |
+| 196 | R-5GMM-ODACD-DNN-PAIR-COUNT | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 197 | R-5GMM-ODACD-DNN-VALUE-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 198 |
+| 198 | R-5GMM-ODACD-DNN-VALUE-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 199 | R-5GMM-ODACD-OS-APP-CRITERIA-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 201, 200 |
+| 200 | R-5GMM-ODACD-APP-ID-COUNT | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 201 | R-5GMM-ODACD-OS-APP-ID-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 202 |
+| 202 | R-5GMM-ODACD-OS-APP-ID-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 203 | R-5GMM-ODACD-OS-ID-VALUE | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 204 | R-5GMM-ODACD-OS-APP-ID-VALUE | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 205 | R-5GMM-ODACD-SNSSAI-CRITERIA-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 207, 206 |
+| 206 | R-5GMM-ODACD-SNSSAI-PAIR-COUNT | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 207 | R-5GMM-ODACD-SNSSAI-VALUE-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 208, 209 |
+| 208 | R-5GMM-ODACD-SNSSAI-VALUE-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 209 | R-5GMM-ODACD-SNSSAI-SD-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 210 | R-5GMM-ODACD-STANDARDIZED-CATEGORY-OCTET-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 211 | R-5GMM-SERVICE-AREA-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 212 |
+| 212 | R-5GMM-SERVICE-AREA-LIST-PARTIAL-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | — |
+| 213 | R-5GMM-SERVICE-AREA-LIST-TYPE-VARIANT | R1 | condition | EXECUTABLE | 4 | 0 | — |
+| 214 | R-5GMM-SERVICE-AREA-LIST-PLMN-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 6 | — |
+| 215 | R-5GMM-SERVICE-AREA-LIST-TAC-LAYOUT | R2 | element_layout | EXECUTABLE | 3 | 4 | — |
+| 216 | R-5GMM-SERVICE-AREA-LIST-NON-CONSECUTIVE-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 214, 215 |
+| 217 | R-5GMM-SERVICE-AREA-LIST-CONSECUTIVE-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 214, 215 |
+| 218 | R-5GMM-SERVICE-AREA-LIST-TAI-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 214, 215 |
+| 219 | R-5GMM-SERVICE-AREA-LIST-DIFFERENT-PLMNS-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 218 |
+| 220 | R-5GMM-SERVICE-AREA-LIST-ALL-TAIS-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 214 |
+| 221 | R-5GMM-PAYLOAD-CONTAINER-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 222, 222, 222 |
+| 222 | R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT | R1 | condition | EXECUTABLE | 3 | 3 | — |
+| 223 | R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY | R8 | consistency | EXECUTABLE | 3 | 0 | — |
+| 224 | R-5GMM-PAYLOAD-CONTAINER-DELEGATED-CONTENT | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 225 | R-5GMM-PAYLOAD-CONTAINER-EVENT-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 227, 226 |
+| 226 | R-5GMM-PAYLOAD-CONTAINER-EVENT-COUNT | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 227 | R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 228 |
+| 228 | R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 229 | R-5GMM-PAYLOAD-CONTAINER-MULTIPLE-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 231, 230 |
+| 230 | R-5GMM-PAYLOAD-CONTAINER-ENTRY-COUNT | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 231 | R-5GMM-PAYLOAD-CONTAINER-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 232, 234, 233 |
+| 232 | R-5GMM-PAYLOAD-CONTAINER-ENTRY-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 233 | R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-COUNT | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 234 | R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 235 |
+| 235 | R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 236 | R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-VALUE | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 237 | R-5GMM-PAYLOAD-CONTAINER-ENTRY-CONTENTS | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 238 | R-5GMM-UPU-CONTAINER-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 239 | R-5GMM-UPU-REG-PRESENCE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 240 | R-5GMM-UPU-HEADER-BIT2-VARIANT | R1 | condition | EXECUTABLE | 2 | 0 | — |
+| 241 | R-5GMM-UPU-PAYLOAD-VARIANT | R1 | condition | EXECUTABLE | 2 | 0 | — |
+| 242 | R-5GMM-UPU-LIST-DATA-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 247 |
+| 243 | R-5GMM-UPU-MAC-IAUSF | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 244 | R-5GMM-UPU-COUNTER | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 245 | R-5GMM-UPU-ACK-DATA-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 246 | R-5GMM-UPU-MAC-IUE | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 247 | R-5GMM-UPU-DATA-SET-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 248 |
+| 248 | R-5GMM-UPU-DATA-SET-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 249 | R-5GMM-UPU-DATA-SET-VARIANT | R1 | condition | EXECUTABLE | 5 | 0 | — |
+| 250 | R-5GMM-UPU-SECURED-PACKET | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 251 | R-5GMM-SOR-CONTAINER-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 0 | — |
+| 252 | R-5GMM-SOR-AP-PRESENCE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 253 | R-5GMM-SOR-HEADER-BIT4-VARIANT | R1 | condition | EXECUTABLE | 2 | 0 | — |
+| 254 | R-5GMM-SOR-HEADER-BIT3-VARIANT | R1 | condition | EXECUTABLE | 2 | 0 | — |
+| 255 | R-5GMM-SOR-HEADER-BIT2-VARIANT | R1 | condition | EXECUTABLE | 2 | 0 | — |
+| 256 | R-5GMM-SOR-PAYLOAD-VARIANT | R1 | condition | EXECUTABLE | 2 | 0 | — |
+| 257 | R-5GMM-SOR-UPDATE-DATA-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 259, 260, 261 |
+| 258 | R-5GMM-SOR-ACK-DATA-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 259 | R-5GMM-SOR-SECURED-PACKET-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 260 | R-5GMM-SOR-PLMN-LIST-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 261 | R-5GMM-SOR-ADDITIONAL-PARAMETERS-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 262 | R-5GMM-SOR-PLMN-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 264, 263, 265 |
+| 263 | R-5GMM-SOR-PLMN-LIST-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 264 | R-5GMM-SOR-PLMN-LIST-LENGTH-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 265 | R-5GMM-SOR-PLMN-ACCESS-TECH-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | — |
+| 266 | R-5GMM-SOR-ADDITIONAL-PARAMETERS-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 267, 268, 269 |
+| 267 | R-5GMM-SOR-CMCI-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 268 | R-5GMM-SOR-SNPN-SI-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 269 | R-5GMM-SOR-SNPN-SI-LS-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 270 | R-5GMM-SOR-CMCI-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 271, 272 |
+| 271 | R-5GMM-SOR-CMCI-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 272 | R-5GMM-SOR-CMCI-RULE-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 273 |
+| 273 | R-5GMM-SOR-CMCI-RULE-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 274 | R-5GMM-SOR-CMCI-CRITERION-VALUE-VARIANT | R1 | condition | EXECUTABLE | 3 | 0 | — |
+| 275 | R-5GMM-SOR-CMCI-DNN-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 276 |
+| 276 | R-5GMM-SOR-CMCI-DNN-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 277 | R-5GMM-SOR-CMCI-TIMER-VALUE | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 278 | R-5GMM-SOR-SNPN-SI-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 279, 280, 281 |
+| 279 | R-5GMM-SOR-SNPN-SI-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 280 | R-5GMM-SOR-SNPN-LIST-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 281 | R-5GMM-SOR-GIN-LIST-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 282 | R-5GMM-SOR-SNPN-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 283, 286 |
+| 283 | R-5GMM-SOR-SNPN-LIST-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 284 | R-5GMM-SOR-GIN-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 285, 286 |
+| 285 | R-5GMM-SOR-GIN-LIST-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 286 | R-5GMM-SOR-SNPN-IDENTITY-LAYOUT | R2 | element_layout | EXECUTABLE | 3 | 4 | 214 |
+| 287 | R-5GMM-SOR-NID-VALUE | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 288 | R-5GMM-SOR-SNPN-SI-LS-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 289, 290, 291 |
+| 289 | R-5GMM-SOR-SNPN-SI-LS-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 290 | R-5GMM-SOR-SNPN-LIST-LS-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 291 | R-5GMM-SOR-GIN-LIST-LS-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 292 | R-5GMM-SOR-SNPN-INFO-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 293, 296 |
+| 293 | R-5GMM-SOR-SNPN-INFO-LIST-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 294 | R-5GMM-SOR-GIN-INFO-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 295, 296 |
+| 295 | R-5GMM-SOR-GIN-INFO-LIST-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 296 | R-5GMM-SOR-SNPN-INFO-LAYOUT | R2 | element_layout | EXECUTABLE | 3 | 2 | 297, 286, 298, 299, 300 |
+| 297 | R-5GMM-SOR-SNPN-INFO-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 298 | R-5GMM-SOR-TIME-VALIDITY-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 299 | R-5GMM-SOR-LOCATION-ASSISTANCE-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 300 | R-5GMM-SOR-LOCATION-VALIDITY-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 301 | R-5GMM-SOR-TIME-VALIDITY-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 303, 302 |
+| 302 | R-5GMM-SOR-TIME-PERIOD-COUNT | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 303 | R-5GMM-SOR-TIME-PERIOD-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | — |
+| 304 | R-5GMM-SOR-TIME-PERIOD | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 305 | R-5GMM-SOR-LOCATION-ASSISTANCE-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 306, 307, 308 |
+| 306 | R-5GMM-SOR-GAD-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 307 | R-5GMM-SOR-TAI-PLMN-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 308 | R-5GMM-SOR-TAI-SNPN-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 309 | R-5GMM-SOR-GAD-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 311, 310 |
+| 310 | R-5GMM-SOR-GAD-COUNT | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 311 | R-5GMM-SOR-GAD-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | — |
+| 312 | R-5GMM-SOR-GAD-SHAPE-DESCRIPTION | R9 | delegated | INCOMPLETE | 1 | 0 | — |
+| 313 | R-5GMM-SOR-TAI-PLMN-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 315, 314 |
+| 314 | R-5GMM-SOR-TAI-PLMN-COUNT | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 315 | R-5GMM-SOR-TAI-OF-PLMN-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 214, 319 |
+| 316 | R-5GMM-SOR-TAI-SNPN-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 318, 317 |
+| 317 | R-5GMM-SOR-TAI-SNPN-COUNT | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 318 | R-5GMM-SOR-TAI-OF-SNPN-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 286, 319 |
+| 319 | R-5GMM-SOR-TAC-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 2 | 215, 320 |
+| 320 | R-5GMM-SOR-TAC-COUNT | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 321 | R-5GMM-SOR-LOCATION-VALIDITY-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 322 |
+| 322 | R-5GMM-SOR-LOCATION-VALIDITY-TAC-LIST-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 323 | R-5GMM-SOR-MAC-IAUSF | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 324 | R-5GMM-SOR-COUNTER | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 325 | R-5GMM-SOR-MAC-IUE | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 326 | R-5GMM-SOR-SECURED-PACKET | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 327 | R-5GMM-SOR-PLMN-ID | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 328 | R-5GMM-SOR-ACCESS-TECH-ID | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 329 | R-5GMM-NSSRG-VALUES-FOR-SNSSAI-ELEMENT | R2 | element_layout | EXECUTABLE | 2 | 0 | 330, 331, 332 |
+| 330 | R-5GMM-NSSRG-BLOCK-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 331 | R-5GMM-NSSRG-SNSSAI-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 332 | R-5GMM-NSSRG-VALUE-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 333 | R-5GMM-NSSRG-BLOCK-TRAILER | R3 | placement | EXECUTABLE | 1 | 0 | — |
+| 334 | R-5GMM-DISASTER-PLMN-LIST-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 335 | R-5GMM-EXT-CAG-ENTRY-ELEMENT | R2 | element_layout | EXECUTABLE | 2 | 0 | 336, 337, 338, 339, 341, 342, 344 |
+| 336 | R-5GMM-EXT-CAG-ENTRY-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 337 | R-5GMM-EXT-CAG-LCI-LENGTH-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 338 | R-5GMM-EXT-CAG-LCI-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 339 | R-5GMM-EXT-CAG-CAG-ID-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 2 | — |
+| 340 | R-5GMM-EXT-CAG-CAG-ID-DELEGATED | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 341 | R-5GMM-EXT-CAG-ADDITIONAL-INFO-PRESENCE | R1 | condition | EXECUTABLE | 2 | 1 | — |
+| 342 | R-5GMM-EXT-CAG-ADDITIONAL-INFO-LIST-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 343 | R-5GMM-EXT-CAG-ENTRY-TRAILERS | R3 | placement | EXECUTABLE | 2 | 0 | — |
+| 344 | R-5GMM-EXT-CAG-ADDITIONAL-INFO-ELEMENT | R2 | element_layout | EXECUTABLE | 2 | 1 | 345, 339, 346, 347 |
+| 345 | R-5GMM-EXT-CAG-ADDITIONAL-INFO-CONTENTS-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 346 | R-5GMM-EXT-CAG-TIME-VALIDITY-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 347 | R-5GMM-EXT-CAG-TIME-VALIDITY-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 1 | 349, 348 |
+| 348 | R-5GMM-EXT-CAG-COUNT-TIME-PERIODS | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 349 | R-5GMM-EXT-CAG-TIME-PERIOD-ELEMENT | R2 | element_layout | EXECUTABLE | 2 | 1 | — |
+| 350 | R-5GMM-EXT-CAG-TIME-PERIOD-DELEGATED | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 351 | R-5GMM-NSAG-ENTRY-ELEMENT | R2 | element_layout | EXECUTABLE | 2 | 0 | 352, 354, 359 |
+| 352 | R-5GMM-NSAG-ENTRY-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 353 | R-5GMM-NSAG-ENTRY-TRAILERS | R3 | placement | EXECUTABLE | 2 | 0 | — |
+| 354 | R-5GMM-NSAG-SNSSAI-LIST-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 1 | 355, 356 |
+| 355 | R-5GMM-NSAG-SNSSAI-LIST-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 356 | R-5GMM-NSAG-SNSSAI-ELEMENT | R2 | element_layout | EXECUTABLE | 2 | 1 | 357, 358 |
+| 357 | R-5GMM-NSAG-SNSSAI-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 358 | R-5GMM-NSAG-SNSSAI-SD-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 359 | R-5GMM-NSAG-TAI-LIST-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 1 | 360 |
+| 360 | R-5GMM-NSAG-TAI-LIST-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 361 | R-5GMM-RELAYKEY-REQUEST-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 362 | R-5GMM-RELAYKEY-REQUEST-UE-ID-VARIANT | R1 | condition | EXECUTABLE | 2 | 0 | — |
+| 363 | R-5GMM-RELAYKEY-REQUEST-SUCI-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 0 | 364 |
+| 364 | R-5GMM-RELAYKEY-REQUEST-SUCI-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 365 | R-5GMM-RELAYKEY-REQUEST-RELAY-SERVICE-CODE-DELEGATED | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 366 | R-5GMM-RELAYKEY-REQUEST-NONCE-1-DELEGATED | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 367 | R-5GMM-RELAYKEY-REQUEST-CP-PRUK-ID-DELEGATED | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 368 | R-5GMM-RELAYKEY-RESPONSE-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 369 | R-5GMM-RELAYKEY-RESPONSE-KEY-DELEGATED | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 370 | R-5GMM-RELAYKEY-RESPONSE-NONCE-2-DELEGATED | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 371 | R-5GMM-RELAYKEY-RESPONSE-CP-PRUK-ID-DELEGATED | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 372 | R-5GMM-SNPN-LIST-IDENTITY-ELEMENT | R2 | element_layout | EXECUTABLE | 2 | 0 | — |
+| 373 | R-5GMM-SNPN-LIST-NID-DELEGATED | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 374 | R-5GMM-N3IWF-IDENTIFIER-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 375 | R-5GMM-N3IWF-IDENTIFIER-ENTRY-VARIANT | R1 | condition | EXECUTABLE | 4 | 0 | — |
+| 376 | R-5GMM-N3IWF-IPV4V6-ADDRESS-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 377 | R-5GMM-N3IWF-FQDN-DELEGATED | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 378 | R-5GMM-TNAN-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 379, 381, 380, 382 |
+| 379 | R-5GMM-TNAN-TNGF-ID-PRESENCE | R1 | condition | EXECUTABLE | 2 | 1 | — |
+| 380 | R-5GMM-TNAN-SSID-PRESENCE | R1 | condition | EXECUTABLE | 2 | 1 | — |
+| 381 | R-5GMM-TNAN-TNGF-ID-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 382 | R-5GMM-TNAN-SSID-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 383 | R-5GMM-TNAN-SSID-DELEGATED | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 384 | R-5GMM-EXT-LADN-ENTRY-ELEMENT | R2 | element_layout | EXECUTABLE | 2 | 0 | 385, 386, 387 |
+| 385 | R-5GMM-EXT-LADN-DNN-VALUE-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 386 | R-5GMM-EXT-LADN-SNSSAI-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 387 | R-5GMM-EXT-LADN-TAI-LIST-LENGTH | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 388 | R-5GMM-EXT-LADN-ENTRY-TRAILERS | R3 | placement | EXECUTABLE | 4 | 0 | — |
+| 389 | R-EMBEDDED-SNSSAI-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 6 | 390 |
+| 390 | R-LENGTH-EMBEDDED-SNSSAI | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 391 | R-ALTERNATIVE-NSSAI-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 392 |
+| 392 | R-ALTERNATIVE-NSSAI-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 389, 389 |
+| 393 | R-TYPE-6-IE-CONTAINER-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 394 |
+| 394 | R-TYPE-6-IE-CONTAINER-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 395 |
+| 395 | R-LENGTH-TYPE-6-IE-CONTAINER-ENTRY | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 396 | R-TYPE-6-IE-CONTAINER-VARIANT | R1 | condition | EXECUTABLE | 5 | 0 | — |
+| 397 | R-DELEGATED-UNKNOWN-TYPE-6-IE | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 398 | R-SNSSAI-LOCATION-VALIDITY-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 399 |
+| 399 | R-SNSSAI-LOCATION-VALIDITY-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 400, 389, 401 |
+| 400 | R-LENGTH-SNSSAI-LOCATION-VALIDITY-ENTRY | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 401 | R-SNSSAI-LOCATION-VALIDITY-NS-AOS-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 403, 402 |
+| 402 | R-COUNT-SNSSAI-LOCATION-VALIDITY-NR-CGIS | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 403 | R-SNSSAI-LOCATION-VALIDITY-NR-CGI-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | — |
+| 404 | R-SNSSAI-TIME-VALIDITY-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 405 |
+| 405 | R-SNSSAI-TIME-VALIDITY-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 406, 389, 407 |
+| 406 | R-LENGTH-SNSSAI-TIME-VALIDITY-ENTRY | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 407 | R-SNSSAI-TIME-VALIDITY-BLOCK-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 408, 409 |
+| 408 | R-LENGTH-SNSSAI-TIME-VALIDITY-BLOCK | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 409 | R-SNSSAI-TIME-VALIDITY-WINDOW-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 410, 412, 411 |
+| 410 | R-LENGTH-SNSSAI-TIME-VALIDITY-WINDOW | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 411 | R-SNSSAI-TIME-VALIDITY-RECURRENCE-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 412 |
+| 412 | R-SNSSAI-TIME-VALIDITY-RECURRENCE-FIELDS | R1 | condition | EXECUTABLE | 2 | 2 | — |
+| 413 | R-PARTIAL-NSSAI-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 414 |
+| 414 | R-PARTIAL-NSSAI-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 389, 415 |
+| 415 | R-PARTIAL-NSSAI-TAI-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 416 |
+| 416 | R-LENGTH-PARTIAL-NSSAI-TAI-LIST | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 417 | R-FEATURE-AUTHORIZATION-INDICATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | — |
+| 418 | R-AUN3-DEVICE-SECURITY-KEY-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 419 |
+| 419 | R-LENGTH-AUN3-KEY-CONTENT | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 420 | R-DELEGATED-AUN3-DEVICE-SECURITY-KEY-CONTENT | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 421 | R-ON-DEMAND-NSSAI-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 422 |
+| 422 | R-ON-DEMAND-NSSAI-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 2 | 1 | 423, 389, 425 |
+| 423 | R-LENGTH-ON-DEMAND-NSSAI-INFORMATION | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 424 | R-ON-DEMAND-NSSAI-INFORMATION-TRAILER | R3 | placement | EXECUTABLE | 1 | 0 | — |
+| 425 | R-SLICE-DEREGISTRATION-INACTIVITY-TIMER-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 426 | R-DELEGATED-SLICE-DEREGISTRATION-INACTIVITY-TIMER | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 427 | R-LP-WUSPS-ASSISTANCE-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 428 |
+| 428 | R-LP-WUSPS-ASSISTANCE-INFORMATION-TYPE-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 429 | R-LP-WUSPS-ASSISTANCE-INFORMATION-VALUE | R1 | condition | EXECUTABLE | 2 | 0 | — |
+| 430 | R-PDU-ADDRESS-INFORMATION-VARIANT | R1 | condition | EXECUTABLE | 3 | 0 | — |
+| 431 | R-PDU-ADDRESS-SMF-LINK-LOCAL-PRESENCE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 432 | R-PDU-ADDRESS-SMF-LINK-LOCAL-PLACEMENT | R3 | placement | EXECUTABLE | 1 | 0 | — |
+| 433 | R-ECN-MARKING-L4S-INDICATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 434 |
+| 434 | R-ECN-MARKING-L4S-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 435 | R-N3QAI-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 436 |
+| 436 | R-N3QAI-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 437, 440, 438, 441 |
+| 437 | R-N3QAI-QFI-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 438 | R-N3QAI-PARAMETER-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 439 |
+| 439 | R-LENGTH-N3QAI-PARAMETER-CONTENTS | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 440 | R-COUNT-N3QAI-QFIS | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 441 | R-COUNT-N3QAI-PARAMETERS | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 442 | R-N3QAI-PARAMETER-CONTENTS-VARIANT | R1 | condition | EXECUTABLE | 15 | 0 | — |
+| 443 | R-DELEGATED-N3QAI-TS24502-PARAMETER-CONTENTS | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 444 | R-PROTOCOL-DESCRIPTION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 445 |
+| 445 | R-PROTOCOL-DESCRIPTION-ENTRY-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 451, 454, 446, 455, 447, 456, 448 |
+| 446 | R-PROTOCOL-DESCRIPTION-FLAGS-LAYOUT | R2 | element_layout | EXECUTABLE | 0 | 1 | — |
+| 447 | R-RTP-HEADER-EXTENSION-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 0 | 1 | — |
+| 448 | R-RTP-PAYLOAD-INFORMATION-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 0 | 1 | 452, 449 |
+| 449 | R-RTP-PAYLOAD-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 450, 453 |
+| 450 | R-RTP-PAYLOAD-TYPE-ELEMENT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 451 | R-LENGTH-PROTOCOL-DESCRIPTION | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 452 | R-LENGTH-RTP-PAYLOAD-INFORMATION-LIST | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 453 | R-COUNT-RTP-PAYLOAD-TYPES | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 454 | R-PROTOCOL-DESCRIPTION-FLAGS-OCTET | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 455 | R-PROTOCOL-DESCRIPTION-HEADER-EXTENSION-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 456 | R-PROTOCOL-DESCRIPTION-PAYLOAD-INFORMATION-LIST-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 457 | R-PROTOCOL-DESCRIPTION-PAYLOAD-INFORMATION-LIST-PLACEMENT | R3 | placement | EXECUTABLE | 1 | 0 | — |
+| 458 | R-REMOTE-UE-CONTEXT-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 459, 464 |
+| 459 | R-REMOTE-UE-CONTEXT-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 462, 460, 461, 467 |
+| 460 | R-REMOTE-UE-ID-LAYOUT | R2 | element_layout | EXECUTABLE | 0 | 1 | — |
+| 461 | R-REMOTE-UE-PROTOCOL-AND-ADDRESS-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 0 | 1 | — |
+| 462 | R-LENGTH-REMOTE-UE-CONTEXT | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 463 | R-LENGTH-REMOTE-UE-ID | R7 | length_derivation | EXECUTABLE | 1 | 0 | — |
+| 464 | R-COUNT-REMOTE-UE-CONTEXTS | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 465 | R-REMOTE-UE-ID-VARIANT | R1 | condition | EXECUTABLE | 3 | 0 | — |
+| 466 | R-REMOTE-UE-ADDRESS-INFORMATION-VARIANT | R1 | condition | EXECUTABLE | 6 | 0 | — |
+| 467 | R-REMOTE-UE-HPLMN-ID-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 468 | R-DELEGATED-REMOTE-UE-ID-NAI | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 469 | R-DELEGATED-REMOTE-UE-ID-MOBILE-IDENTITY | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 470 | R-DELEGATED-REMOTE-UE-HPLMN-ID | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 471 | R-RECEIVED-MBS-CONTAINER-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 472 |
+| 472 | R-RECEIVED-MBS-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 11, 473, 474, 479, 475, 482, 476, 477, 486 |
+| 473 | R-MBS-IP-ADDRESS-PRESENCE | R1 | condition | EXECUTABLE | 4 | 1 | — |
+| 474 | R-MBS-TAI-LIST-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 475 | R-MBS-NR-CGI-LIST-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 476 | R-MBS-TIMERS-PRESENCE | R1 | condition | EXECUTABLE | 2 | 1 | — |
+| 477 | R-MBS-SECURITY-CONTAINER-PRESENCE | R1 | condition | EXECUTABLE | 1 | 1 | — |
+| 478 | R-MBS-SECURITY-KEYS-SET-MTK-PRESENCE | R1 | condition | EXECUTABLE | 2 | 1 | — |
+| 479 | R-MBS-TAI-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 0 | 1 | 480 |
+| 480 | R-LENGTH-MBS-TAI-LIST | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 481 | R-DELEGATED-MBS-TAI-LIST | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 482 | R-NR-CGI-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 0 | 1 | 483, 484 |
+| 483 | R-LENGTH-NR-CGI-LIST-CONTENTS | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 484 | R-NR-CGI-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 485 | R-DELEGATED-NR-CGI-MCC-MNC | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 486 | R-MBS-SECURITY-CONTAINER-LAYOUT | R2 | element_layout | EXECUTABLE | 0 | 1 | 487, 488 |
+| 487 | R-MBS-SECURITY-KEYS-SET-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 478 |
+| 488 | R-COUNT-MBS-SECURITY-KEYS-SETS | R6 | count | EXECUTABLE | 1 | 1 | — |
+| 489 | R-DELEGATED-MBS-START-TIME | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 490 | R-DELEGATED-MBS-BACK-OFF-TIMER | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 491 | R-ECS-ADDRESS-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 493, 505, 506, 507, 494, 510, 511, 512 |
+| 492 | R-ECS-ADDRESS-VARIANT | R1 | condition | EXECUTABLE | 4 | 0 | — |
+| 493 | R-ECS-SPATIAL-VALIDITY-CONTENTS-VARIANT | R1 | condition | EXECUTABLE | 3 | 1 | — |
+| 494 | R-ECS-OPTIONAL-INFORMATION-PRESENCE | R1 | condition | EXECUTABLE | 3 | 1 | — |
+| 495 | R-LENGTH-ECS-FQDN | R7 | length_derivation | EXECUTABLE | 1 | 0 | — |
+| 496 | R-LENGTH-ECS-GEOGRAPHICAL-VALIDITY | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 497 | R-LENGTH-ECS-TRACKING-AREA-VALIDITY | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 498 | R-LENGTH-ECS-COUNTRY-WIDE-VALIDITY | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 499 | R-LENGTH-ECS-SUPPORTED-PLMNS-LIST | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 500 | R-LENGTH-ECS-SUPPORTED-PLMN-INFORMATION | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 501 | R-LENGTH-ECS-ECSP-IDENTIFIER | R7 | length_derivation | EXECUTABLE | 1 | 1 | — |
+| 502 | R-DELEGATED-ECS-FQDN | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 503 | R-DELEGATED-ECS-UPPER-LAYER-INFORMATION | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 504 | R-DELEGATED-ECS-GEOGRAPHICAL-SERVICE-AREA | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 505 | R-ECS-GEOGRAPHICAL-VALIDITY-CONTENTS-LAYOUT | R2 | element_layout | EXECUTABLE | 0 | 1 | 496 |
+| 506 | R-ECS-TRACKING-AREA-VALIDITY-CONTENTS-LAYOUT | R2 | element_layout | EXECUTABLE | 0 | 1 | 497, 508 |
+| 507 | R-ECS-COUNTRY-WIDE-VALIDITY-CONTENTS-LAYOUT | R2 | element_layout | EXECUTABLE | 0 | 1 | 498, 509 |
+| 508 | R-ECS-TAI-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 509 | R-ECS-MCC-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | — |
+| 510 | R-ECS-INFORMATION-INDICATORS-LAYOUT | R2 | element_layout | EXECUTABLE | 0 | 1 | — |
+| 511 | R-ECS-AUTHENTICATION-METHODS-LAYOUT | R2 | element_layout | EXECUTABLE | 0 | 1 | — |
+| 512 | R-ECS-SUPPORTED-PLMNS-LIST-LAYOUT | R2 | element_layout | EXECUTABLE | 0 | 1 | 499, 513 |
+| 513 | R-ECS-SUPPORTED-PLMN-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 500, 514 |
+| 514 | R-ECS-ECSP-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 501 |
+| 515 | R-DELEGATED-REMOTE-UE-ID-PRUK | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 516 | R-DELEGATED-NR-CELL-ID | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 517 | R-DELEGATED-MBS-KEY-DOMAIN-ID | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 518 | R-DELEGATED-MBS-MSK-ID | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 519 | R-DELEGATED-MBS-MSK | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 520 | R-DELEGATED-MBS-MTK-ID | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 521 | R-DELEGATED-MBS-ENCRYPTED-MTK | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 522 | R-MODREQ-5GSM-CAPABILITY | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 523 | R-MODREQ-MAX-PACKET-FILTERS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 524 | R-MODREQ-ALWAYS-ON-REQUESTED | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 525 | R-MODREQ-INTEGRITY-MAX-DATA-RATE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 526 | R-MODREQ-REQUESTED-QOS-RULES | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 527 | R-MODREQ-REQUESTED-QOS-FLOW-DESCRIPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 528 | R-MODREQ-MAPPED-EPS-BEARER-CONTEXTS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 529 | R-MODREQ-EPCO | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 530 | R-MODREQ-PORT-MGMT-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 531 | R-MODREQ-IP-HEADER-COMPRESSION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 532 | R-MODREQ-ETHERNET-HEADER-COMPRESSION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 533 | R-MODREQ-REQUESTED-MBS-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 534 | R-MODREQ-SERVICE-LEVEL-AA | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 535 | R-MODREQ-NON-3GPP-DELAY-BUDGET | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 536 | R-MODREQ-URSP-REPORTS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 537 | R-MODREQ-NON-3GPP-DEVICE-INFO | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 538 | R-PDUSESSESTREQ-PDU-SESSION-TYPE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 539 | R-PDUSESSESTREQ-SSC-MODE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 540 | R-PDUSESSESTREQ-FIVE-GSM-CAPABILITY | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 541 | R-PDUSESSESTREQ-MAXIMUM-NUMBER-OF-SUPPORTED-PACKET-FILTERS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 542 | R-PDUSESSESTREQ-ALWAYS-ON-PDU-SESSION-REQUESTED | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 543 | R-PDUSESSESTREQ-SM-PDU-DN-REQUEST-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 544 | R-PDUSESSESTREQ-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 545 | R-PDUSESSESTREQ-IP-HEADER-COMPRESSION-CONFIGURATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 546 | R-PDUSESSESTREQ-DS-TT-ETHERNET-PORT-MAC-ADDRESS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 547 | R-PDUSESSESTREQ-UE-DS-TT-RESIDENCE-TIME | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 548 | R-PDUSESSESTREQ-PORT-MANAGEMENT-INFORMATION-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 549 | R-PDUSESSESTREQ-ETHERNET-HEADER-COMPRESSION-CONFIGURATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 550 | R-PDUSESSESTREQ-SUGGESTED-INTERFACE-IDENTIFIER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 551 | R-PDUSESSESTREQ-SERVICE-LEVEL-AA-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 552 | R-PDUSESSESTREQ-REQUESTED-MBS-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 553 | R-PDUSESSESTREQ-PDU-SESSION-PAIR-ID | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 554 | R-PDUSESSESTREQ-RSN | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 555 | R-PDUSESSESTREQ-URSP-RULE-ENFORCEMENT-REPORTS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 556 | R-PDUSESSESTACC-FIVE-GSM-CAUSE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 557 | R-PDUSESSESTACC-PDU-ADDRESS | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 558 | R-PDUSESSESTACC-RQ-TIMER-VALUE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 559 | R-PDUSESSESTACC-S-NSSAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 560 | R-PDUSESSESTACC-ALWAYS-ON-PDU-SESSION-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 561 | R-PDUSESSESTACC-MAPPED-EPS-BEARER-CONTEXTS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 562 | R-PDUSESSESTACC-EAP-MESSAGE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 563 | R-PDUSESSESTACC-AUTHORIZED-QOS-FLOW-DESCRIPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 564 | R-PDUSESSESTACC-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 565 | R-PDUSESSESTACC-DNN | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 566 | R-PDUSESSESTACC-FIVE-GSM-NETWORK-FEATURE-SUPPORT | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 567 | R-PDUSESSESTACC-SERVING-PLMN-RATE-CONTROL | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 568 | R-PDUSESSESTACC-ATSSS-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 569 | R-PDUSESSESTACC-CONTROL-PLANE-ONLY-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 570 | R-PDUSESSESTACC-IP-HEADER-COMPRESSION-CONFIGURATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 571 | R-PDUSESSESTACC-ETHERNET-HEADER-COMPRESSION-CONFIGURATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 572 | R-PDUSESSESTACC-SERVICE-LEVEL-AA-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 573 | R-PDUSESSESTACC-RECEIVED-MBS-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 574 | R-PDUSESSESTACC-N3QAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 575 | R-PDUSESSESTACC-PROTOCOL-DESCRIPTION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 576 | R-PDUSESSESTACC-ECN-MARKING-FOR-L4S-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 577 | R-PDUSESSESTREJ-BACK-OFF-TIMER-VALUE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 578 | R-PDUSESSESTREJ-ALLOWED-SSC-MODE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 579 | R-PDUSESSESTREJ-EAP-MESSAGE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 580 | R-PDUSESSESTREJ-FIVE-GSM-CONGESTION-RE-ATTEMPT-INDICATOR | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 581 | R-PDUSESSESTREJ-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 582 | R-PDUSESSESTREJ-RE-ATTEMPT-INDICATOR | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 583 | R-PDUSESSESTREJ-SERVICE-LEVEL-AA-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 584 | R-PDUSESSESTREJ-ATSSS-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 585 | R-PDUSESSAUTHCMD-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 586 | R-PDUSESSAUTHCOMP-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 587 | R-PDUSESSAUTHRES-EAP-MESSAGE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 588 | R-PDUSESSAUTHRES-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 589 | R-PDUSESSMODREJ-BACK-OFF-TIMER-VALUE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 590 | R-PDUSESSMODREJ-FIVE-GSM-CONGESTION-RE-ATTEMPT-INDICATOR | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 591 | R-PDUSESSMODREJ-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 592 | R-PDUSESSMODREJ-RE-ATTEMPT-INDICATOR | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 593 | R-PDUSESSMODCMD-FIVE-GSM-CAUSE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 594 | R-PDUSESSMODCMD-SESSION-AMBR | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 595 | R-PDUSESSMODCMD-RQ-TIMER-VALUE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 596 | R-PDUSESSMODCMD-ALWAYS-ON-PDU-SESSION-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 597 | R-PDUSESSMODCMD-AUTHORIZED-QOS-RULES | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 598 | R-PDUSESSMODCMD-MAPPED-EPS-BEARER-CONTEXTS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 599 | R-PDUSESSMODCMD-AUTHORIZED-QOS-FLOW-DESCRIPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 600 | R-PDUSESSMODCMD-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 601 | R-PDUSESSMODCMD-ATSSS-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 602 | R-PDUSESSMODCMD-IP-HEADER-COMPRESSION-CONFIGURATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 603 | R-PDUSESSMODCMD-PORT-MANAGEMENT-INFORMATION-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 604 | R-PDUSESSMODCMD-SERVING-PLMN-RATE-CONTROL | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 605 | R-PDUSESSMODCMD-ETHERNET-HEADER-COMPRESSION-CONFIGURATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 606 | R-PDUSESSMODCMD-RECEIVED-MBS-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 607 | R-PDUSESSMODCMD-SERVICE-LEVEL-AA-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 608 | R-PDUSESSMODCMD-ALTERNATIVE-S-NSSAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 609 | R-PDUSESSMODCMD-N3QAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 610 | R-PDUSESSMODCMD-PROTOCOL-DESCRIPTION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 611 | R-PDUSESSMODCMD-ECN-MARKING-FOR-L4S-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 612 | R-PDUSESSMODCOMP-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 613 | R-PDUSESSMODCOMP-PORT-MANAGEMENT-INFORMATION-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 614 | R-PDUSESSMODCMDREJ-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 615 | R-PDUSESSRELREQ-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 616 | R-PDUSESSRELREJ-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 617 | R-PDUSESSRELCMD-EAP-MESSAGE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 618 | R-PDUSESSRELCMD-FIVE-GSM-CONGESTION-RE-ATTEMPT-INDICATOR | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 619 | R-PDUSESSRELCMD-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 620 | R-PDUSESSRELCMD-ACCESS-TYPE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 621 | R-PDUSESSRELCMD-SERVICE-LEVEL-AA-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 622 | R-PDUSESSRELCMD-ALTERNATIVE-S-NSSAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 623 | R-PDUSESSRELCOMP-FIVE-GSM-CAUSE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 624 | R-PDUSESSRELCOMP-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 625 | R-REMOTEUEREPORT-REMOTE-UE-CONTEXT-CONNECTED | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 626 | R-REMOTEUEREPORT-REMOTE-UE-CONTEXT-DISCONNECTED | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 627 | R-AUTHREQ-AUTHENTICATION-PARAMETER-RAND | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 628 | R-AUTHREQ-AUTHENTICATION-PARAMETER-AUTN | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 629 | R-AUTHREQ-EAP-MESSAGE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 630 | R-AUTHRESP-AUTHENTICATION-RESPONSE-PARAMETER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 631 | R-AUTHRESP-EAP-MESSAGE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 632 | R-AUTHRES-ABBA | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 633 | R-AUTHRES-AUN3-DEVICE-SECURITY-KEY | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 634 | R-AUTHFAIL-AUTHENTICATION-FAILURE-PARAMETER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 635 | R-AUTHREJ-EAP-MESSAGE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 636 | R-REGREQ-NON-CURRENT-NATIVE-NAS-KEY-SET-IDENTIFIER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 637 | R-REGREQ-FIVE-GMM-CAPABILITY | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 638 | R-REGREQ-UE-SECURITY-CAPABILITY | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 639 | R-REGREQ-REQUESTED-NSSAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 640 | R-REGREQ-LAST-VISITED-REGISTERED-TAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 641 | R-REGREQ-S1-UE-NETWORK-CAPABILITY | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 642 | R-REGREQ-UPLINK-DATA-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 643 | R-REGREQ-PDU-SESSION-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 644 | R-REGREQ-UE-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 645 | R-REGREQ-ADDITIONAL-GUTI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 646 | R-REGREQ-ALLOWED-PDU-SESSION-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 647 | R-REGREQ-UE-USAGE-SETTING | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 648 | R-REGREQ-REQUESTED-DRX-PARAMETERS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 649 | R-REGREQ-EPS-NAS-MESSAGE-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 650 | R-REGREQ-LADN-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 651 | R-REGREQ-PAYLOAD-CONTAINER-TYPE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 652 | R-REGREQ-PAYLOAD-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 653 | R-REGREQ-NETWORK-SLICING-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 654 | R-REGREQ-FIVE-GS-UPDATE-TYPE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 655 | R-REGREQ-MOBILE-STATION-CLASSMARK-2 | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 656 | R-REGREQ-SUPPORTED-CODECS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 657 | R-REGREQ-NAS-MESSAGE-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 658 | R-REGREQ-EPS-BEARER-CONTEXT-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 659 | R-REGREQ-REQUESTED-EXTENDED-DRX-PARAMETERS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 660 | R-REGREQ-T3324-VALUE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 661 | R-REGREQ-UE-RADIO-CAPABILITY-ID | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 662 | R-REGREQ-REQUESTED-MAPPED-NSSAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 663 | R-REGREQ-ADDITIONAL-INFORMATION-REQUESTED | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 664 | R-REGREQ-REQUESTED-WUS-ASSISTANCE-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 665 | R-REGREQ-N5GC-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 666 | R-REGREQ-REQUESTED-NB-N1-MODE-DRX-PARAMETERS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 667 | R-REGREQ-UE-REQUEST-TYPE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 668 | R-REGREQ-PAGING-RESTRICTION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 669 | R-REGREQ-SERVICE-LEVEL-AA-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 670 | R-REGREQ-NID | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 671 | R-REGREQ-UE-DETERMINED-PLMN-WITH-DISASTER-CONDITION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 672 | R-REGREQ-REQUESTED-PEIPS-ASSISTANCE-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 673 | R-REGREQ-REQUESTED-T3512-VALUE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 674 | R-REGREQ-UNAVAILABILITY-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 675 | R-REGREQ-NON-3GPP-PATH-SWITCHING-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 676 | R-REGREQ-AUN3-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 677 | R-REGREQ-REQUESTED-LP-WUSPS-ASSISTANCE-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 678 | R-REGACC-ALLOWED-NSSAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 679 | R-REGACC-CONFIGURED-NSSAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 680 | R-REGACC-PDU-SESSION-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 681 | R-REGACC-PDU-SESSION-REACTIVATION-RESULT | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 682 | R-REGACC-PDU-SESSION-REACTIVATION-RESULT-ERROR-CAUSE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 683 | R-REGACC-LADN-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 684 | R-REGACC-MICO-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 685 | R-REGACC-NETWORK-SLICING-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 686 | R-REGACC-T3512-VALUE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 687 | R-REGACC-NON-3GPP-DE-REGISTRATION-TIMER-VALUE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 688 | R-REGACC-EAP-MESSAGE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 689 | R-REGACC-NSSAI-INCLUSION-MODE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 690 | R-REGACC-NEGOTIATED-DRX-PARAMETERS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 691 | R-REGACC-NON-3GPP-NW-POLICIES | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 692 | R-REGACC-EPS-BEARER-CONTEXT-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 693 | R-REGACC-NEGOTIATED-EXTENDED-DRX-PARAMETERS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 694 | R-REGACC-T3447-VALUE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 695 | R-REGACC-T3448-VALUE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 696 | R-REGACC-T3324-VALUE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 697 | R-REGACC-UE-RADIO-CAPABILITY-ID | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 698 | R-REGACC-UE-RADIO-CAPABILITY-ID-DELETION-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 699 | R-REGACC-CIPHERING-KEY-DATA | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 700 | R-REGACC-TRUNCATED-FIVE-G-S-TMSI-CONFIGURATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 701 | R-REGACC-NEGOTIATED-WUS-ASSISTANCE-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 702 | R-REGACC-NEGOTIATED-NB-N1-MODE-DRX-PARAMETERS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 703 | R-REGACC-EXTENDED-REJECTED-NSSAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 704 | R-REGACC-SERVICE-LEVEL-AA-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 705 | R-REGACC-NEGOTIATED-PEIPS-ASSISTANCE-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 706 | R-REGACC-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-ROAMING | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 707 | R-REGACC-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-REGIONAL-PROVISION-OF-SERVICE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 708 | R-REGACC-EXTENDED-CAG-INFORMATION-LIST | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 709 | R-REGACC-NSAG-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 710 | R-REGACC-NID | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 711 | R-REGACC-REGISTRATION-ACCEPT-TYPE-6-IE-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 712 | R-REGACC-RAN-TIMING-SYNCHRONIZATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 713 | R-REGACC-S-NSSAI-TIME-VALIDITY-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 714 | R-REGACC-UNAVAILABILITY-CONFIGURATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 715 | R-REGACC-NEGOTIATED-LP-WUSPS-ASSISTANCE-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 716 | R-REGREJ-T3346-VALUE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 717 | R-REGREJ-EAP-MESSAGE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 718 | R-REGREJ-EXTENDED-REJECTED-NSSAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 719 | R-REGREJ-EXTENDED-CAG-INFORMATION-LIST | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 720 | R-REGREJ-LOWER-BOUND-TIMER-VALUE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 721 | R-REGREJ-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-ROAMING | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 722 | R-REGREJ-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-REGIONAL-PROVISION-OF-SERVICE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 723 | R-REGREJ-N3IWF-IDENTIFIER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 724 | R-REGREJ-TNAN-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 725 | R-REGREJ-EXTENDED-FIVE-GMM-CAUSE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 726 | R-ULNASTRANSPORT-PDU-SESSION-ID | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 727 | R-ULNASTRANSPORT-OLD-PDU-SESSION-ID | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 728 | R-ULNASTRANSPORT-REQUEST-TYPE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 729 | R-ULNASTRANSPORT-S-NSSAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 730 | R-ULNASTRANSPORT-DNN | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 731 | R-ULNASTRANSPORT-ADDITIONAL-INFORMATION | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 732 | R-ULNASTRANSPORT-MA-PDU-SESSION-INFORMATION | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 733 | R-ULNASTRANSPORT-NON-3GPP-ACCESS-PATH-SWITCHING-INDICATION | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 734 | R-ULNASTRANSPORT-ALTERNATIVE-S-NSSAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 735 | R-ULNASTRANSPORT-PAYLOAD-CONTAINER-INFORMATION | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 736 | R-DLNASTRANSPORT-PDU-SESSION-ID | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 737 | R-DLNASTRANSPORT-ADDITIONAL-INFORMATION | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 738 | R-DLNASTRANSPORT-FIVE-GMM-CAUSE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 739 | R-DLNASTRANSPORT-BACK-OFF-TIMER-VALUE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 740 | R-DLNASTRANSPORT-LOWER-BOUND-TIMER-VALUE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 741 | R-DEREGREQUEORIG-UNAVAILABILITY-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 742 | R-DEREGREQUEORIG-NAS-MESSAGE-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 743 | R-DEREGREQUETERM-T3346-VALUE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 744 | R-DEREGREQUETERM-EXTENDED-REJECTED-NSSAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 745 | R-DEREGREQUETERM-EXTENDED-CAG-INFORMATION-LIST | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 746 | R-DEREGREQUETERM-LOWER-BOUND-TIMER-VALUE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 747 | R-DEREGREQUETERM-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-ROAMING | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 748 | R-DEREGREQUETERM-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-REGIONAL-PROVISION-OF-SERVICE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 749 | R-SERVICEREQ-UPLINK-DATA-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 750 | R-SERVICEREQ-PDU-SESSION-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 751 | R-SERVICEREQ-ALLOWED-PDU-SESSION-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 752 | R-SERVICEREQ-NAS-MESSAGE-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 753 | R-SERVICEREQ-UE-REQUEST-TYPE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 754 | R-SERVICEREQ-PAGING-RESTRICTION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 755 | R-SERVICEACC-PDU-SESSION-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 756 | R-SERVICEACC-PDU-SESSION-REACTIVATION-RESULT | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 757 | R-SERVICEACC-PDU-SESSION-REACTIVATION-RESULT-ERROR-CAUSE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 758 | R-SERVICEACC-EAP-MESSAGE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 759 | R-SERVICEACC-T3448-VALUE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 760 | R-SERVICEACC-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-ROAMING | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 761 | R-SERVICEACC-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-REGIONAL-PROVISION-OF-SERVICE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 762 | R-SERVICEREJ-PDU-SESSION-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 763 | R-SERVICEREJ-T3346-VALUE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 764 | R-SERVICEREJ-EAP-MESSAGE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 765 | R-SERVICEREJ-T3448-VALUE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 766 | R-SERVICEREJ-EXTENDED-CAG-INFORMATION-LIST | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 767 | R-SERVICEREJ-LOWER-BOUND-TIMER-VALUE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 768 | R-SERVICEREJ-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-ROAMING | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 769 | R-SERVICEREJ-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-REGIONAL-PROVISION-OF-SERVICE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 770 | R-CFGUPDCMD-CONFIGURATION-UPDATE-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 771 | R-CFGUPDCMD-ALLOWED-NSSAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 772 | R-CFGUPDCMD-NETWORK-SLICING-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 773 | R-CFGUPDCMD-CONFIGURED-NSSAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 774 | R-CFGUPDCMD-UE-RADIO-CAPABILITY-ID | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 775 | R-CFGUPDCMD-UE-RADIO-CAPABILITY-ID-DELETION-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 776 | R-CFGUPDCMD-FIVE-GS-REGISTRATION-RESULT | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 777 | R-CFGUPDCMD-TRUNCATED-FIVE-G-S-TMSI-CONFIGURATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 778 | R-CFGUPDCMD-ADDITIONAL-CONFIGURATION-INDICATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 779 | R-CFGUPDCMD-EXTENDED-REJECTED-NSSAI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 780 | R-CFGUPDCMD-SERVICE-LEVEL-AA-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 781 | R-CFGUPDCMD-EXTENDED-CAG-INFORMATION-LIST | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 782 | R-CFGUPDCMD-UPDATED-PEIPS-ASSISTANCE-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 783 | R-CFGUPDCMD-NSAG-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 784 | R-CFGUPDCMD-PRIORITY-INDICATOR | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 785 | R-CFGUPDCMD-RAN-TIMING-SYNCHRONIZATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 786 | R-CFGUPDCMD-UPDATED-LP-WUSPS-ASSISTANCE-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 787 | R-NOTIFICATIONRESP-PDU-SESSION-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 788 | R-SECMODECMD-SELECTED-EPS-NAS-SECURITY-ALGORITHMS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 789 | R-SECMODECMD-ADDITIONAL-FIVE-G-SECURITY-INFORMATION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 790 | R-SECMODECMD-EAP-MESSAGE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 791 | R-SECMODECMD-ABBA | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 792 | R-SECMODECMD-REPLAYED-S1-UE-SECURITY-CAPABILITIES | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 793 | R-SECMODECMD-AUN3-DEVICE-SECURITY-KEY | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 794 | R-SECMODECOMP-IMEISV | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 795 | R-SECMODECOMP-NAS-MESSAGE-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 796 | R-SECMODECOMP-NON-IMEISV-PEI | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 797 | R-CPSERVICEREQ-CIOT-SMALL-DATA-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 798 | R-CPSERVICEREQ-PAYLOAD-CONTAINER-TYPE | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 799 | R-CPSERVICEREQ-PAYLOAD-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 800 | R-CPSERVICEREQ-PDU-SESSION-ID | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 801 | R-CPSERVICEREQ-PDU-SESSION-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 802 | R-CPSERVICEREQ-UPLINK-DATA-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 803 | R-CPSERVICEREQ-NAS-MESSAGE-CONTAINER | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 804 | R-CPSERVICEREQ-ADDITIONAL-INFORMATION | R1 | condition | EXECUTABLE | 1 | 0 | — |
+| 805 | R-CPSERVICEREQ-ALLOWED-PDU-SESSION-STATUS | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 806 | R-CPSERVICEREQ-UE-REQUEST-TYPE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 807 | R-CPSERVICEREQ-PAGING-RESTRICTION | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 808 | R-RELAYKEYACC-EAP-MESSAGE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 809 | R-RELAYKEYREJ-EAP-MESSAGE | R1 | condition | SEMANTIC_ONLY | 1 | 0 | — |
+| 810 | R-DELEGATED-EAP-MESSAGE | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 811 | R-DELEGATED-EPS-NAS-MESSAGE-CONTAINER | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 812 | R-DELEGATED-NAS-MESSAGE-CONTAINER | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 813 | R-DELEGATED-ABBA | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 814 | R-DELEGATED-UE-RADIO-CAPABILITY-ID | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 815 | R-DELEGATED-SM-PDU-DN-REQUEST-CONTAINER | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 816 | R-DELEGATED-ATSSS-CONTAINER | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 817 | R-DELEGATED-DNN | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 818 | R-DELEGATED-ADDITIONAL-INFORMATION | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 819 | R-DELEGATED-SNSSAI-SST | R9 | delegated | DELEGATED | 2 | 0 | — |
+| 820 | R-DELEGATED-SNSSAI-SD | R9 | delegated | DELEGATED | 2 | 0 | — |
+| 821 | R-DELEGATED-REGISTRATION-WAIT-RANGE | R9 | delegated | DELEGATED | 2 | 0 | — |
+| 822 | R-DELEGATED-PLMN-IDENTITY | R9 | delegated | DELEGATED | 6 | 0 | — |
+| 823 | R-DELEGATED-UE-DS-TT-RESIDENCE-TIME | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 824 | R-DELEGATED-VLAN-TAG-ID | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 825 | R-DELEGATED-IPHC-MAX-CID | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 826 | R-DELEGATED-PDU-SESSION-IDENTITY-2 | R9 | delegated | DELEGATED | 1 | 0 | — |
+| 827 | R-PACKET-FILTER-IDENTIFIERS-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 1 | 15 |
+| 828 | R-IPV4-CONNECTION-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 36, 36, 26, 52 |
+| 829 | R-IPV6-CONNECTION-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 37, 37, 26, 53 |
+| 830 | R-IPV4V6-CONNECTION-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 38, 38, 26, 54, 38, 38, 26, 55 |
+| 831 | R-ETHERNET-CONNECTION-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 35 |
+| 832 | R-NON-3GPP-DEVICE-INFORMATION-LAYOUT | R2 | element_layout | EXECUTABLE | 1 | 0 | 25 |

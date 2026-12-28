@@ -10,7 +10,7 @@ This directory contains the complete protocol-neutral engineering design for Jie
 
 ## Design documents
 
-1. [Architecture](architecture.md) · [中文](architecture.zh-CN.md)
+1. [Architecture](architecture.md) · [中文](architecture.zh-CN.md) · [Grammar, lowering and proof design](grammar-coverage.md)
 2. [Schema contract and normalized plan](schema-contract.md) · [中文](schema-contract.zh-CN.md)
 3. [Independent semantics and proof context](formal-verification.md)
 4. [Core model design](core-model-design.md)
