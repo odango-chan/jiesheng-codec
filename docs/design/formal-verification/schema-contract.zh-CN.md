@@ -168,3 +168,21 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 NAS 是第一个真实世界符合性实例。它用于发现通用语义缺口，但不定义通用引擎的名称或内部结构。通用模型必须在不增加 NAS 专属分支的情况下保留有效 NAS 语义。PFCP 必须独立盘点，以检验相同构造器是否仍然协议无关。
 
 英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。
+
+
+
+## 15. Schema Language 合同边界
+
+Schema Language 是有版本的源描述合同。它由受支持的 Protobuf Descriptor 子集、类型化 Custom Options、Registry Schema 与引用规则、Profile 声明、来源元数据和兼容性规则组成。它不等同于某一个协议 Schema 实例，也不等同于 CoreSyntax Grammar。
+
+该合同必须明确：
+- 允许的 Protobuf 字段类型、基数、显式 Presence 形式、oneof 和嵌套规则；
+- 每个 Custom Option 的稳定身份、类型、允许挂载位置、必选/可选状态、默认语义和版本；
+- Registry 键唯一性、负载类型、引用解析、顺序和版本兼容；
+- Profile 选择，以及 DescriptorSet、Options、Registry 和协议基线之间的精确关联；
+- 未知扩展的保留和 fail-closed 分类；
+- 静态校验和可复现生成工件身份。
+
+必须正确区分变化类型：使用现有描述能力新增消息/字段，属于 Schema Instance 变化；新增可复用 Option 或 Registry 语义，属于 Schema Language/Contract 变化，必须版本化并评审；新增 CoreSyntax 构造属于通用引擎语言变化，必须单独论证通用充分性。三者不能混为一谈。
+
+NAS 与 NEWNAS 必须作为不同 SourceContract 隔离加载。固定 NEWNAS 快照为 NewNAS 6G UL/DL Cooperation Protocol v0.5 的 Schema 2.2.0 / Registry v6；固定 NAS 快照为 3GPP TS 24.501 V19.6.2 的 Schema 2.4.0 / Registry v8。不得混用两者的 Options、公共类型或 Registry。精确来源和 include root 见 examples/README.md。
