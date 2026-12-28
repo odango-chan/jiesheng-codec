@@ -1,5 +1,7 @@
 # 协议路线图 — NAS 优先，PFCP 其次
 
+[English](protocol-roadmap.md) · [简体中文](protocol-roadmap.zh-CN.md)
+
 **状态：** 设计基线，待评审  
 **日期：** 2026-12-28
 
