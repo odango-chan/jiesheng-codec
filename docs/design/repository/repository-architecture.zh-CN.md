@@ -62,7 +62,8 @@ Python Facade 必须成为稳定兼容边界。即使 Rust 内部模块调整，
 ├── rust-toolchain.toml             # Rust 工具链/组件
 ├── rustfmt.toml                    # Rust 格式规范
 ├── deny.toml                       # 依赖/许可证/安全策略
-├── Makefile                        # 统一任务入口
+├── noxfile.py                      # 跨平台统一任务入口
+├── uv.lock                         # 固定 Python 开发工具环境
 └── README.md
 ```
 
@@ -160,9 +161,9 @@ Rust Protobuf 技术栈仍需决策。例如 `prost` + `prost-reflect`，或其�
 | 拼写 | typos，配少量项目词典 | CI |
 | Workflow 语法 | actionlint | CI |
 | Protobuf | 固定版本 `protoc` 和生成脚本 | 生成漂移/来源检查 |
-| 统一入口 | `Makefile` | `make fmt`、`make lint`、`make test`、`make package`、`make ci` |
+| 统一入口 | `noxfile.py`（通过 Nox 执行） | `nox -s fmt lint test package ci` |
 
-每种工具只保留一个版本来源。Action 和工具链版本需要固定。不要一次性引入所有检查器；每个工具都必须有明确的失败类型和本地执行命令。
+每种工具只保留一个版本来源。Action 和工具链版本需要固定。使用 `noxfile.py` 作为跨平台任务入口，避免要求所有开发平台都安装 GNU Make。使用 `uv.lock` 固定 Python 开发工具环境。不要一次性引入所有检查器；每个工具都必须有明确的失败类型和本地执行命令。
 
 ## 7. CI 设计
 
