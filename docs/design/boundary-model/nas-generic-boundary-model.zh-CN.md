@@ -218,6 +218,12 @@ Protobuf 用来承载消息结构和选项元数据。Runtime 通过显式 NAS m
 现有 `DELEGATED_STRUCTURE` 不能直接解释成 `ConsumeRest`。它只表示该字段的内部结构由委托结构规则处理；委托结构仍必须有自己的 bounded input contract。
 
 
+### 6.3 与 ASN.1 的关系
+
+可参考 ASN.1 的抽象类型、CHOICE、约束、序列与重复结构概念，统一描述数据语义和约束。但不能因此把 NAS 视为 ASN.1 BER，也不能把 BER TLV 作为通用 wire framing。
+
+当前优先级是 NAS。将来支持 PER 或其他线上编码时，应新增对应 wire plan / codec backend，复用抽象结构、约束和边界验证合同，而不是把 NAS wire 细节塞入通用类型系统。
+
 ### 6.4 Descriptor 是输入，Compiled Wire Plan 才是 Runtime 执行对象
 
 当前 NAS Protobuf contract 已经采用 custom options 承载 wire metadata。它不是把 NAS 线上格式编码进 Protobuf 本身，而是把 NAS 结构与线上规则显式关联。
@@ -323,12 +329,6 @@ Loader / Descriptor validator 至少必须检查：
 另外，当前规则注册表中存在 SEMANTIC_ONLY 条件。完整表达式保留在 Descriptor 中，但基础结构 Codec 不评估需要 procedure/external context 的条件。结构解析、过程适用性验证和外层业务决策必须保持分层。
 
 **本轮不提出新增 Protobuf option 字段。** 先用现有 nascodec.v1 contract 做映射覆盖验证。如果逐条 Descriptor 检查证明某项边界合同确实无法表达，再提出最小、向后兼容的 option 增量；不得为了让抽象模型看起来完整而预先扩展 Descriptor。
-
-### 6.3 与 ASN.1 的关系
-
-可参考 ASN.1 的抽象类型、CHOICE、约束、序列与重复结构概念，统一描述数据语义和约束。但不能因此把 NAS 视为 ASN.1 BER，也不能把 BER TLV 作为通用 wire framing。
-
-当前优先级是 NAS。将来支持 PER 或其他线上编码时，应新增对应 wire plan / codec backend，复用抽象结构、约束和边界验证合同，而不是把 NAS wire 细节塞入通用类型系统。
 
 ## 7. NAS 代表性例子
 
