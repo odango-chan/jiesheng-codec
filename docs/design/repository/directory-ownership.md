@@ -17,46 +17,46 @@ For every artifact, define its canonical path, owner, classification, Git policy
 
 ## 2. Directory ownership matrix
 
-| Canonical path | Owner / purpose | Classification | Git policy | Production dependency |
+| Canonical path | Accountable owner | Purpose | Classification | Git policy | Production dependency |
 |---|---|---|---|---|
-| docs/design/generic-codec/ | Generic Codec engineering design and semantic contracts | Normative design source | Track reviewed docs and evidence indexes | No runtime import; implementation conforms to it |
-| docs/design/repository/ | Repository, package, workspace, build, and tooling architecture | Normative repository design | Track English/Chinese docs and indexes | No |
-| docs/verification/formal/ | Formal models, properties, proof obligations, proof strategy | Formal-design source | Track plans and reports; distinguish executed proof artifacts | No |
-| docs/validation/ | Protocol-instance/runtime validation plans, matrices, reports | Validation source/evidence | Track plans and reviewable reports; identify raw-data location | Test/validation only |
-| docs/experiments/poc/ | Human-facing POC reports and reproduction guidance | POC documentation | Track reports/methods with exact baseline | No |
-| docs/verification/README.md, docs/validation/README.md, and scoped README.md files | Navigation/status indexes for their owning areas | Documentation index | Track; links to canonical owners and must not duplicate contracts | No |
-| docs/protocol-roadmap.md and .zh-CN.md | Cross-protocol sequencing and scope roadmap | Project roadmap | Track paired documents; link to semantic and validation owners | No |
-| docs/ other documentation | Human-facing project records and guides without a narrower owner | Documentation source | Track and index under nearest owner | No |
-| Root AGENTS.md and docs/**/AGENTS.md | Operational instructions and routing rules; English-only | Agent instruction | Track; update only with cross-scope review | No |
-| docs/design/repository/README.md and .zh-CN.md | Repository-architecture document register | Documentation index | Track paired indexes; navigation only | No |
-| references/ (transitional) and references/README.md | Temporary holding area during migration; after migration, only externally authored original materials that cannot be represented by a citation remain here | External-source archive | No new project-authored analysis or evidence may be added. Preserve provenance, license, source version, and integrity metadata. Remove only after migration and link audit are accepted | No |
-| examples/README.md | Canonical provenance, version, isolation, and refresh register for vendored Schema snapshots | Source-provenance index | Track; update atomically with any snapshot refresh | No runtime import |
-| examples/NAS/, examples/NEWNAS/ and their README.md files | Pinned protocol Schema snapshots and local navigation to the canonical provenance register | Vendored Schema source inputs | Track exact source, notices, provenance, refresh record; child READMEs must not duplicate provenance | May feed an explicit Descriptor-generation/Load-input pipeline; not a source-code dependency |
-| examples/ other subdirectories | Small self-contained examples and pinned input fixtures | Example source/input | Track reproducible examples with protocol/version | Tests/demos unless promoted |
-| experiments/ | POC maintainers — isolated feasibility experiments and their source, fixtures, and reproducibility material | Experimental workspace | Track source and small fixtures; keep generated/run outputs separate; no production dependency | Prohibited |
-| experiments/poc/ | POC maintainers — isolated Go/Rust feasibility source and POC-only fixtures | Experimental source/input | Track source and small fixtures; ignore generated outputs by default | Prohibited |
-| python/ (future) | Public jiesheng_codec Python package | Production source | Create only after architecture and implementation gates | Yes; public package |
-| rust/crates/jiesheng-core/ (future) | Protocol-neutral Rust execution engine | Production source | Create only after gates | Yes |
-| rust/crates/jiesheng-python/ (future) | Private PyO3 binding | Production source | Create only after gates | Built into Python package; not public Rust API |
-| tests/python/ (future) | Public Python API/package-boundary tests | Test source | Track authored tests | Test-only |
-| tests/vectors/ (future) | Language-neutral golden vectors with independent expected outcomes | Test input/evidence | Track reviewed vectors and provenance | Test-only; not loaded at runtime |
-| Crate-local tests/ (future) | Rust crate integration tests | Test source | Track authored tests | Test-only |
-| benches/ (future) | Production-engine benchmarks | Benchmark source | Track code/methodology; not transient output | Benchmark-only |
-| experiments/poc/rust/, experiments/poc/go/ | Standalone feasibility implementations | Experimental source | Track POC source/manifests | Prohibited |
-| experiments/poc/fixtures/ | POC-only source fixtures such as demo.proto | Experimental input | Track source; ignore generated DescriptorSet | Prohibited |
-| tools/ (future) | Maintainer validation, audit, generation utilities | Developer tooling source | Track source and pinned dependencies | No runtime dependency |
-| scripts/ (future) | Reproducible developer/CI entry points | Developer tooling source | Track scripts and document side effects | No runtime dependency |
-| .github/ | Release/CI maintainers — repository automation, issue/PR templates, security and contribution configuration | Repository automation/configuration | Track reviewed configuration; scope each child directory by function | No runtime dependency |
-| .github/workflows/ | Release/CI maintainers — CI, validation, packaging, release automation | Automation source | Track workflows; pin actions and toolchains according to the applicable reproducibility tier | CI/release only |
-| .cargo/ (future) | Shared Cargo configuration | Build configuration | Track reviewed configuration | Build-time only |
-| Root Cargo.toml, rust-toolchain.toml, rustfmt.toml, deny.toml (future) | Rust workspace/toolchain policy | Build/tool configuration | Track pinned or governed configuration | Build-time only |
-| Root pyproject.toml, uv.lock, noxfile.py (future) | Python package/build metadata and developer task environment | Build/tool configuration | Track metadata and lockfile | Build/test-time only |
-| target/, .venv/, dist/, build/, caches | Compiler, environment, packaging scratch output | Build artifact/cache | Ignore; regenerate | No |
-| results/, benchmark output, temporary profiles | Run-specific measurement output | Transient evidence | Do not commit by default; publish CI artifacts with run/commit/environment metadata | No |
-| Generated DescriptorSets and generated code | Output of pinned source and pinned generator | Generated artifact | Ignore by default; commit only with documented need and approval | Only approved production generated code may compile |
-| Wheel and sdist files | Python distribution outputs | Release/build artifact | Do not commit to source tree; publish versioned artifacts | Installed by consumers |
-| Root README.md | Repository entry point and navigation | Documentation index | Track; link to canonical indexes and owner documents | No |
-| .gitignore | Ignore rules for generated/build/transient artifacts | Repository configuration | Track; keep aligned with the artifact policy and actual generated paths | No |
+| docs/design/generic-codec/ | Generic Codec Design owner | Generic Codec engineering design and semantic contracts | Normative design source | Track reviewed docs and evidence indexes | No runtime import; implementation conforms to it |
+| docs/design/repository/ | Repository Architecture owner | Repository, package, workspace, build, and tooling architecture | Normative repository design | Track English/Chinese docs and indexes | No |
+| docs/verification/formal/ | Formal Verification owner | Formal models, properties, proof obligations, proof strategy | Formal-design source | Track plans and reports; distinguish executed proof artifacts | No |
+| docs/validation/ | Protocol Validation owner | Protocol-instance/runtime validation plans, matrices, reports | Validation source/evidence | Track plans and reviewable reports; identify raw-data location | Test/validation only |
+| docs/experiments/poc/ | POC Documentation owner | Human-facing POC reports and reproduction guidance | POC documentation | Track reports/methods with exact baseline | No |
+| docs/verification/README.md, docs/validation/README.md, and scoped README.md files | Verification / Validation area owner | Navigation/status indexes for their owning areas | Documentation index | Track; links to canonical owners and must not duplicate contracts | No |
+| docs/protocol-roadmap.md and .zh-CN.md | Architecture / Planning owner | Cross-protocol sequencing and scope roadmap | Project roadmap | Track paired documents; link to semantic and validation owners | No |
+| docs/ other documentation | Documentation area owner | Human-facing project records and guides without a narrower owner | Documentation source | Track and index under nearest owner | No |
+| Root AGENTS.md and docs/**/AGENTS.md | Repository Maintainers / Area Maintainers | Operational instructions and routing rules; English-only | Agent instruction | Track; update only with cross-scope review | No |
+| docs/design/repository/README.md and .zh-CN.md | Repository Architecture owner | Repository-architecture document register | Documentation index | Track paired indexes; navigation only | No |
+| references/ (transitional) and references/README.md | Repository Archive owner | Temporary holding area during migration; after migration, only externally authored original materials that cannot be represented by a citation remain here | External-source archive | No new project-authored analysis or evidence may be added. Preserve provenance, license, source version, and integrity metadata. Remove only after migration and link audit are accepted | No |
+| examples/README.md | Schema Input / Provenance owner | Canonical provenance, version, isolation, and refresh register for vendored Schema snapshots | Source-provenance index | Track; update atomically with any snapshot refresh | No runtime import |
+| examples/NAS/, examples/NEWNAS/ and their README.md files | Protocol Schema owner | Pinned protocol Schema snapshots and local navigation to the canonical provenance register | Vendored Schema source inputs | Track exact source, notices, provenance, refresh record; child READMEs must not duplicate provenance | May feed an explicit Descriptor-generation/Load-input pipeline; not a source-code dependency |
+| examples/ other subdirectories | Example / Fixture owner | Small self-contained examples and pinned input fixtures | Example source/input | Track reproducible examples with protocol/version | Tests/demos unless promoted |
+| experiments/ | POC Maintainers | POC maintainers — isolated feasibility experiments and their source, fixtures, and reproducibility material | Experimental workspace | Track source and small fixtures; keep generated/run outputs separate; no production dependency | Prohibited |
+| experiments/poc/ | POC Maintainers | POC maintainers — isolated Go/Rust feasibility source and POC-only fixtures | Experimental source/input | Track source and small fixtures; ignore generated outputs by default | Prohibited |
+| python/ (future) | Python Package owner (future) | Public jiesheng_codec Python package | Production source | Create only after architecture and implementation gates | Yes; public package |
+| rust/crates/jiesheng-core/ (future) | Rust Core / Binding owner (future) | Protocol-neutral Rust execution engine | Production source | Create only after gates | Yes |
+| rust/crates/jiesheng-python/ (future) | Rust Core / Binding owner (future) | Private PyO3 binding | Production source | Create only after gates | Built into Python package; not public Rust API |
+| tests/python/ (future) | Conformance Test owner (future) | Public Python API/package-boundary tests | Test source | Track authored tests | Test-only |
+| tests/vectors/ (future) | Conformance Test owner (future) | Language-neutral golden vectors with independent expected outcomes | Test input/evidence | Track reviewed vectors and provenance | Test-only; not loaded at runtime |
+| Crate-local tests/ (future) | Rust Crate Maintainer (future) | Rust crate integration tests | Test source | Track authored tests | Test-only |
+| benches/ (future) | Performance Engineering owner (future) | Production-engine benchmarks | Benchmark source | Track code/methodology; not transient output | Benchmark-only |
+| experiments/poc/rust/, experiments/poc/go/ | POC Maintainers | Standalone feasibility implementations | Experimental source | Track POC source/manifests | Prohibited |
+| experiments/poc/fixtures/ | POC Fixture owner | POC-only source fixtures such as demo.proto | Experimental input | Track source; ignore generated DescriptorSet | Prohibited |
+| tools/ (future) | Developer Tooling owner (future) | Maintainer validation, audit, generation utilities | Developer tooling source | Track source and pinned dependencies | No runtime dependency |
+| scripts/ (future) | Developer Tooling owner (future) | Reproducible developer/CI entry points | Developer tooling source | Track scripts and document side effects | No runtime dependency |
+| .github/ | Release / CI Maintainers | Release/CI maintainers — repository automation, issue/PR templates, security and contribution configuration | Repository automation/configuration | Track reviewed configuration; scope each child directory by function | No runtime dependency |
+| .github/workflows/ | Release / CI Maintainers | Release/CI maintainers — CI, validation, packaging, release automation | Automation source | Track workflows; pin actions and toolchains according to the applicable reproducibility tier | CI/release only |
+| .cargo/ (future) | Build / Toolchain owner (future) | Shared Cargo configuration | Build configuration | Track reviewed configuration | Build-time only |
+| Root Cargo.toml, rust-toolchain.toml, rustfmt.toml, deny.toml (future) | Build / Toolchain owner (future) | Rust workspace/toolchain policy | Build/tool configuration | Track pinned or governed configuration | Build-time only |
+| Root pyproject.toml, uv.lock, noxfile.py (future) | Repository Maintainers | Python package/build metadata and developer task environment | Build/tool configuration | Track metadata and lockfile | Build/test-time only |
+| target/, .venv/, dist/, build/, caches | Build System owner | Compiler, environment, packaging scratch output | Build artifact/cache | Ignore; regenerate | No |
+| results/, benchmark output, temporary profiles | Test / Benchmark Run owner | Run-specific measurement output | Transient evidence | Do not commit by default; publish CI artifacts with run/commit/environment metadata | No |
+| Generated DescriptorSets and generated code | Schema Generation owner | Output of pinned source and pinned generator | Generated artifact | Ignore by default; commit only with documented need and approval | Only approved production generated code may compile |
+| Wheel and sdist files | Release Engineering owner | Python distribution outputs | Release/build artifact | Do not commit to source tree; publish versioned artifacts | Installed by consumers |
+| Root README.md | Repository Maintainers | Repository entry point and navigation | Documentation index | Track; link to canonical indexes and owner documents | No |
+| .gitignore | Repository Maintainers | Ignore rules for generated/build/transient artifacts | Repository configuration | Track; keep aligned with the artifact policy and actual generated paths | No |
 
 ## 3. Source, generated, reference, and evidence rules
 
