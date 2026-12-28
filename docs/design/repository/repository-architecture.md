@@ -133,12 +133,21 @@ The repository uses Protobuf as the Schema/model representation. It is not the N
 
 The exact Rust Protobuf stack (for example, `prost` plus `prost-reflect`, or another Descriptor-preserving implementation) remains a design decision. It must be selected using the requirements for custom options, unknown fields/options, source locations, deterministic loading, and Python value interoperability. The feasibility POC's dependency choice is not automatically the production choice.
 
+The generation and runtime boundary is fixed at the repository-architecture level:
+
+- DescriptorSet generation is an external preparation/build step. It uses the pinned Schema snapshot and a separately pinned generator toolchain. The Codec library does not bundle or invoke `protoc`.
+- The caller supplies serialized DescriptorSet bytes to the Python `Load` facade. The Python facade passes the bytes to Rust Core; Core parses and validates them in memory. Rust Core does not accept filesystem paths as its core contract and does not perform file I/O or generation.
+- Local/CI generated output is transient under the ignored `target/schema/<snapshot-id>/` path. CI may retain it as a run-scoped artifact with provenance metadata. It is not checked into the source tree by default.
+- No protocol-specific generated Rust/Python model code is compiled into the package from NAS/PFCP Schema snapshots. DescriptorSet is data consumed by the generic engine, not generated application code.
+- A future Python file-loading convenience API would be an outer I/O adapter only. It must read the bytes and delegate to the same byte-based Load contract. This convenience API is not part of the initial required contract.
+
 ## 5. Test, vector and benchmark ownership
 
 - Rust unit tests live with the owning Rust crate; Rust integration tests live in that crate's `tests/` directory.
 - Public Python behavior is tested under `tests/python/`, against an installed/editable package boundary rather than importing Rust internals.
 - Cross-language golden vectors live under `tests/vectors/`. Each vector records provenance, input bytes, expected decoded field identity/presence/value, consumed boundary, expected Encode behavior, and expected errors. Expected results must be independently derived.
 - Pinned protocol Schema snapshots remain under `examples/`; they are not generated output.
+- DescriptorSet generation output is written to ignored `target/schema/<snapshot-id>/` and is transient. The production library receives caller-supplied serialized DescriptorSet bytes; it does not invoke a generator or read a path in Rust Core.
 - Production benchmarks live under `benches/` and measure Load separately from warm Decode and Encode.
 - Historical feasibility POCs live only under `experiments/poc/`. They are not imported by production crates and are not conformance evidence.
 
@@ -173,7 +182,7 @@ Separate the workflows by responsibility:
 2. **rust-check.yml** — formatting, Clippy, Rust unit/integration tests, dependency policy.
 3. **python-check.yml** — Ruff, Pyright, pytest, package metadata checks.
 4. **wheel-build.yml** — platform wheel matrix, install built wheel, run Python API smoke tests.
-5. **schema-check.yml** — pinned Schema provenance, DescriptorSet generation, generated drift checks.
+5. **schema-check.yml** — runs on changes to `examples/**`, generator lock/configuration, or generation scripts; verifies pinned provenance, generates DescriptorSets into `target/schema/<snapshot-id>/`, validates generation and deterministic metadata, and may upload run-scoped artifacts. Byte-for-byte drift comparison is required only if an approved checked-in baseline exists.
 6. **poc.yml** — feasibility experiments only; path-filtered to `experiments/poc/**` and manual dispatch.
 7. **release.yml** — tag/release process after Owner approval.
 
