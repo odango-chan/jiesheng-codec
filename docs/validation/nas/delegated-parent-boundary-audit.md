@@ -182,7 +182,7 @@ For every item, record the Schema field definition, message occurrence path, bou
 ### 2.5.8 Extended Emergency Number List
 
 - The IE type allows 4..65535 value octets.
-- The Configuration Update Command occurrence uses TLV-E, IEI 122, and a two-octet length indicator.
+- The Registration Accept occurrence uses TLV-E, IEI 122, and a two-octet length indicator.
 - Decode reads L, requires 4≤L≤65535, and consumes exactly L octets.
 - Encode generates the two-octet length prefix from the exact payload length.
 
@@ -200,7 +200,7 @@ For every item, record the Schema field definition, message occurrence path, bou
 ### 2.5.10 IMEISV Request
 
 - The IE type's Schema value field is `bytes value`, and the IE type declares a value length of 1 octet.
-- The Security Mode Complete occurrence uses Type 1 TV, a 4-bit IEI width, and declares `value_bits=4`.
+- The Security Mode Command occurrence uses Type 1 TV, a 4-bit IEI width, and declares `value_bits=4`.
 - Therefore, the on-wire structure shares one octet between the IEI and the value. The value occupies only 4 bits.
 - Decode must extract the value according to the Type 1 half-octet rule. Encode must write only the corresponding 4-bit value and preserve or validate the other half according to its prescribed coding.
 - Do not interpret the Schema `bytes` container length of 1 as an exclusive full-octet value, and do not treat it as ordinary 8-bit TV.
