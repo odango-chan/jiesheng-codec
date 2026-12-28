@@ -109,15 +109,16 @@ A new message using existing constructors does not require reproving the engine.
 
 Useful local Lean proofs exist, but the generic top-level model, complete constructor semantics, source-to-plan theorem, and Rust refinement are not closed. PR #152 is a consolidation Draft and explicitly marks CodecModel.lean as a skeleton.
 
-Next design work: close typed CoreSyntax, independent Encode/Decode behavior, source-to-plan mapping against the existing full NAS Schema, failure/resource contracts, constructor composition, and PFCP reuse/gap analysis. Do not begin a Rust vertical slice at this stage. Lean formalization and Rust refinement proofs may follow as optional assurance work after the engineering design is accepted.
+Engineering-design closure is tracked separately in GitHub Issues #5–#10. This proof-plan document does not own or duplicate that task sequence. Formal proof development is deferred until the Owner accepts the complete engineering design, unless the Owner separately authorizes a bounded assurance experiment. Lean remains optional and is not an engineering-design acceptance gate.
 
 No Rust implementation is formally verified until T8 is discharged for the declared supported scope.
 
 ## 11. Dedicated audit and working instructions
 
-The project-local formal-verification workspace is maintained under `formal-verification/`:
+Proof planning and proof-specific instructions are maintained under `docs/verification/formal/`. Historical theorem inventories and imported audits are retained under `references/formal-verification/`:
 
-- [AGENTS.md](../../design/generic-codec/AGENTS.md) defines the source-of-truth order, permission boundaries, proof/evidence classifications, theorem-ledger contract, and audit gates.
+- [Formal proof instructions](AGENTS.md) define the scope and evidence rules for this proof-plan area.
+- [Generic design instructions](../../design/generic-codec/AGENTS.md) define the engineering semantic-owner hierarchy and the project-wide implementation gate.
 - [AUDIT-2026-12-28.md](../../../references/formal-verification/AUDIT-2026-12-28.md) records the dedicated review of the current design and NAS proof baseline.
 
 The 2026-12-28 audit decision is **NOT READY FOR FORMAL-DESIGN FREEZE — MAJOR CHANGES REQUIRED**. The key blocker is that the consolidated `CodecModel.lean` remains a type/contract skeleton: important semantics, support predicates, costs, and Rust refinement relations are placeholders. Existing kernel-checked Lean theorems remain valid evidence for their stated abstract models, but they do not close the whole Codec proof.
@@ -158,20 +159,13 @@ The review is author-side, not an independent third-party review. The CoreSyntax
 
 ## 15. Link to the normative mathematical semantic contracts
 
-[semantic-contracts.md](../../design/generic-codec/semantic-contracts.md) now contains the detailed mathematical proposal: bounded wire and typed value domains; coordinate frames; SourceContract and Load soundness/completeness/rejection; candidate CoreSyntax grammar; operational rules for every constructor; independent EncSpec/DecSpec; must-accept/must-reject domains; error precedence and atomicity; resource composition and termination; frame/composition invariants; generic no-per-message theorem; T0–T8 dependencies; and explicit unresolved decisions.
-
-This is a design amendment, not Lean implementation or proof evidence. The definitions remain subject to mathematical review and must not be treated as frozen. The author-side review must check quantifier scope, consistency between constructors, hidden assumptions, and whether each proposed relation is sufficiently independent and non-vacuous.
+The normative mathematical definitions are owned by [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). This document derives proof obligations from those definitions; it does not reproduce their domains, constructor rules, or operational semantics. Any semantic change must trigger an explicit impact review of the affected T0–T8 obligations and assumptions.
 
 
-## 16. Purpose of the current phase
+## 16. Proof phase boundary
 
-The immediate objective is **complete, internally consistent engineering design for the generic Codec**, supported by enough mathematical precision to identify contradictions and guide the later Rust implementation. It is not to make Lean support the primary acceptance criterion. The NAS Schema already exists; the task is to map it to the generic design and minimize changes, not to author a replacement Schema.
+This file is a proof plan, not an engineering task list or implementation authorization. Engineering-design completion and acceptance are governed by [the generic design index](../../design/generic-codec/README.md), the repository Agent instructions, and the Owner's explicit decision.
 
-The current documents use mathematical notation where it clarifies types, domains, state transitions, invariants, and failure behavior. A definition is useful only if an engineer can derive concrete implementation behavior and tests from it. The design review should therefore prioritize:
-- internal consistency and absence of contradictory rules;
-- complete success/failure/boundary behavior for every required constructor and its compositions;
-- composition between constructors and preservation of parent/sibling state;
-- actual existing NAS DescriptorSet/custom-option mapping and PFCP reuse/gap analysis;
-- concrete future Rust types, APIs, ownership, and module responsibilities, without starting implementation;
+Formal proof development may begin after the complete engineering design is accepted, or earlier only under a separate, explicit Owner authorization for a bounded assurance experiment. Existing Lean artifacts remain historical or scoped evidence until their assumptions and domains are shown to match the accepted semantic contracts.
 
-Lean definitions, T0–T8 theorem development, and a universal Rust verification method are possible later assurance techniques. They are not prerequisites for completing or reviewing the engineering design. Do not use a locally closed slice as permission to implement. Rust implementation begins only after the complete generic design is reconciled, independently reviewed, accepted by the Owner, and explicitly authorized.
+Lean completion is not required to accept the engineering design. Conversely, design acceptance does not imply that any T0–T8 theorem has been proved or that Rust refines the model.
