@@ -24,9 +24,14 @@
 | docs/verification/formal/ | 形式化模型、性质、证明义务和证明策略 | 形式化设计源 | 跟踪计划和报告；区分已执行证明产物 | 否 |
 | docs/validation/ | 协议实例/运行时验证计划、矩阵和报告 | 验证源/证据 | 跟踪计划和可评审报告；注明原始数据位置 | 仅测试/验证 |
 | docs/experiments/poc/ | 面向人的 POC 报告和复现指南 | POC 文档 | 跟踪报告/方法并记录精确基线 | 否 |
-| docs/ 其他文档 | 没有更具体归属的项目记录和指南 | 文档源 | 跟踪并加入最近的规范索引 | 否 |
-| references/ | 导入的历史证据、审计、追踪记录和外部快照 | 历史/参考证据 | 记录来源和保留目的后跟踪 | 否 |
-| examples/NAS/、examples/NEWNAS/ | 固定版本的协议 Schema 快照及源依赖 | 供应源文件/运行时输入示例 | 跟踪精确源文件、声明、来源和刷新记录 | 仅作为明确固定版本的 Schema 输入 |
+| docs/verification/README.md、docs/validation/README.md 及各范围 README.md | 对应领域的导航/状态索引 | 文档索引 | 跟踪；只链接规范归属，不重复合同 | 否 |
+| docs/protocol-roadmap.md 和 .zh-CN.md | 跨协议阶段和范围路线图 | 项目路线图 | 跟踪中英文配对文档；链接语义和验证归属 | 否 |
+| docs/ 其他文档 | 没有更具体归属的面向人的项目记录和指南 | 文档源 | 跟踪并加入最近的规范索引 | 否 |
+| 根 AGENTS.md 和 docs/**/AGENTS.md | 操作指令和路由规则；仅英文 | Agent 指令 | 跟踪；修改前进行跨范围评审 | 否 |
+| docs/design/repository/README.md 和 .zh-CN.md | 仓库架构文档登记索引 | 文档索引 | 跟踪中英文配对索引；只负责导航 | 否 |
+| references/ 和 references/README.md | 导入的历史证据、审计、追踪记录、外部快照及归档索引 | 历史/参考证据 | 记录来源和保留目的后跟踪；索引只负责导航 | 否 |
+| examples/README.md | Vendor Schema 快照的规范来源、版本、隔离和刷新登记 | 来源索引 | 跟踪；刷新快照时必须同步更新 | 不作为运行时导入 |
+| examples/NAS/、examples/NEWNAS/ 及其 README.md | 固定版本的协议 Schema 快照，以及指向规范来源登记的本地导航 | Vendor Schema 源输入 | 跟踪精确源文件、声明、来源和刷新记录；子目录 README 不重复来源信息 | 可进入明确配置的 Descriptor 生成/Load 输入流程；不是源码依赖 |
 | examples/ 其他子目录 | 小型自包含示例和固定版本输入夹具 | 示例源/输入 | 跟踪可复现示例并注明协议/版本 | 仅测试/演示，除非另行批准 |
 | experiments/poc/ | 隔离的 Go/Rust 可行性源码及 POC 夹具 | 实验源码/输入 | 跟踪源码和小型夹具；默认忽略生成产物 | 禁止 |
 | python/（未来） | 对外发布的 jiesheng_codec Python 包 | 生产源码 | 通过架构和实施门禁后创建 | 是，公共包 |
@@ -48,7 +53,8 @@
 | results/、性能输出、临时 Profile | 单次运行的测量输出 | 临时证据 | 默认不提交；CI Artifact 记录运行/提交/环境 | 否 |
 | 生成的 DescriptorSet 和生成代码 | 固定源文件和生成器的输出 | 生成产物 | 默认忽略；有明确需求并获批后才提交 | 仅获准的生产生成代码可参与编译 |
 | Wheel 和 sdist | Python 分发包输出 | 发布/构建产物 | 不提交源码树；发布为带版本产物 | 由消费者安装 |
-| 根目录 README.md、AGENTS.md、.gitignore | 导航、操作路由和忽略策略 | 治理源 | 跟踪并与规范归属文档一致 | 否 |
+| 根目录 README.md | 仓库入口和导航 | 文档索引 | 跟踪；链接到规范索引和归属文档 | 否 |
+| .gitignore | 生成/构建/临时工件的忽略规则 | 仓库配置 | 跟踪；与工件策略及实际生成路径一致 | 否 |
 
 ## 3. 源文件、生成产物、参考资料和证据
 
@@ -96,12 +102,16 @@
 
 默认忽略：编译器输出、target/、虚拟环境、缓存、临时 Profile、生成的 DescriptorSet、Wheel/sdist 构建输出、性能临时文件和单次运行的 results/。
 
+**当前基线说明：** 本次评审的 .gitignore 实际仅包含 /target/、/experiments/poc/rust/target/、/experiments/poc/fixtures/*.descriptor.pb 和 /results/。上述更广泛的忽略类别属于对应构建/打包工作流启用后的策略要求，并不表示当前已经存在相应忽略规则或目录。应在首次获准的工具链/打包变更中补充规则，并检查没有误忽略必要源文件。
+
 生成产物例外必须说明具体消费者和无法重新生成的原因，记录生成器/工具版本及源输入，指定责任方和更新策略，在可行时增加 CI 漂移检查，并经过评审批准。
 
 ## 5. 依赖边界
 
-允许的归属方向：
-- 固定版本 Schema 输入 → Load/Descriptor 处理 → 生产 Codec。
+允许的数据/构建流（不是源码导入关系）：
+- 固定版本 .proto Schema 源文件 → 固定版本 Descriptor 生成工具链 → DescriptorSet 输入 → Load/Descriptor 处理 → ProfilePlan/生产 Codec。
+
+允许的源码依赖方向：
 - Python 公共包 → 私有绑定 → Rust Core。
 - 测试 → 公共包/Rust Crate API。
 - 基准测试 → 生产 API。
@@ -127,7 +137,7 @@
 
 ## 7. 当前仓库清单
 
-本次评审基线为 dev HEAD 15b28be068dee3da6913c2a201cb842faa65d7ea。顶层结构围绕 .github/、docs/、examples/、experiments/ 和 references/ 组织，根目录另有治理文件 AGENTS.md、README.md 和 .gitignore。生产用 python/、rust/、tests/、benches/、tools/ 和 scripts/ 尚不存在，在相应门禁开放前必须保持不存在。
+本次评审基线为 dev HEAD 15b28be068dee3da6913c2a201cb842faa65d7ea。顶层结构围绕 .github/、docs/、examples/、experiments/ 和 references/ 组织，根目录另有治理文件 AGENTS.md、README.md 和 .gitignore。docs 树中还包含专项 Agent 指令文件。这些文件是仅英文的操作指令，不属于面向人的中英文设计文档。各目录 README 通常是导航索引；examples/README.md 则是 Vendor Schema 来源追溯的规范登记。生产用 python/、rust/、tests/、benches/、tools/ 和 scripts/ 尚不存在，在相应门禁开放前必须保持不存在。
 
 现有 POC 夹具 experiments/poc/fixtures/demo.proto 是受跟踪源文件。生成的 demo.descriptor.pb 被忽略。results/ 下的 POC 运行输出按仓库策略忽略，也可以作为 CI Artifact 上传。
 
