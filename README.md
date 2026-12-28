@@ -1,44 +1,49 @@
 # 结绳 · Jiesheng Codec
 
-Schema-driven protocol codec infrastructure.
+A protocol-neutral, Schema-driven binary Codec engine, designed and implemented in Rust.
 
-This repository starts with a **measurement POC**, not a production rewrite. The existing Go implementation in [`odango-chan/nas-codec`](https://github.com/odango-chan/nas-codec) remains the reference baseline and is not modified.
+**Protocol order:** NAS first, PFCP second.  
+**Formal-methods principle:** define protocol semantics independently, prove the generic engine against them, then establish that Rust refines the model.  
+**Go reference:** [odango-chan/nas-codec](https://github.com/odango-chan/nas-codec) is a reference and differential-testing baseline, not the specification or source of truth.
 
-## POC questions
+## Objective
 
-1. Can Rust load the same Protobuf `FileDescriptorSet` dynamically and retain custom option extensions?
-2. Can Rust implement the same generic bit-field read/write primitive as the Go baseline?
-3. What are the relative costs of descriptor loading, dynamic Protobuf decode/encode, and bit-field operations?
+Build one reusable engine with three lifecycle operations:
 
-## Scope and interpretation
+- **Load:** validate and compile a supported Schema/Descriptor into an immutable execution plan.
+- **Decode:** interpret protocol wire bytes according to independently defined receive semantics.
+- **Encode:** produce protocol wire bytes according to independently defined send semantics.
 
-The first demo compares **equivalent micro-workloads**, not the complete NAS Codec. It measures three separate paths:
+The core is protocol-neutral. NAS is the first complete adapter and acceptance target. PFCP is second and must demonstrate that the abstractions are genuinely reusable. Protocol-specific rules belong in declarative metadata and narrow adapters, not message-name branches in the core.
 
-- DescriptorSet load into Go `protodesc.Files` vs Rust `prost-reflect::DescriptorPool`.
-- Dynamic Protobuf message decode+encode using the same descriptor and wire bytes.
-- Identical MSB-first bit-field write/read workload, ported with the same bounds and field layout.
+The initial value model is Protobuf DescriptorSet plus versioned typed custom options/registry metadata. Protobuf describes structured values; it does not define NAS/PFCP wire encoding.
 
-Results must be reported per workload (ns/op, ops/s, allocation where available). Do not combine them into one speedup number. In particular, the bit-field benchmark is a primitive-level comparison and does not establish end-to-end NAS Codec performance.
+## Current state
 
-The CI workflow runs both implementations on the same runner, in Release mode, sequentially, and uploads raw logs plus the generated descriptor fixture. Compare only runs with the same runner class, toolchain, commit, and iteration count.
+The repository began with a Rust-vs-Go measurement POC. The first CI demo passed on 2026-12-28. Its three micro-workloads are feasibility evidence, not an end-to-end NAS Codec comparison.
 
-## Current boundaries
+- [POC plan](docs/poc-plan.md)
+- [First benchmark results](docs/benchmark-results-2026-12-28.md)
+- [Benchmark methodology](docs/benchmark-methodology.md)
 
-- Generic Codec, not NAS-specific architecture.
-- Protobuf is the message model; DescriptorSet is runtime input.
-- NAS is the first protocol validation target; protocol wire semantics remain metadata-driven.
-- No governance/registry platform, no schema language or intermediate representation, no protocol-specific message parser.
-- No changes to `nas-codec` or `ca-schemas`.
-- This POC does not claim formal correctness or production readiness.
+The next stage is design-first: review and stabilize the generic architecture, Schema contract, formal model, and Rust runtime boundaries before expanding the runtime.
 
-## Run locally
+## Design documents
 
-Requirements: Rust stable, Go 1.26+, and `protoc`.
+1. [Architecture](docs/architecture.md)
+2. [Schema contract and normalized plan](docs/schema-contract.md)
+3. [Formal model and proof obligations](docs/formal-verification.md)
+4. [Rust runtime design](docs/rust-runtime.md)
+5. [NAS-first, PFCP-second roadmap](docs/protocol-roadmap.md)
 
-```sh
-protoc -I fixtures --include_imports --descriptor_set_out=fixtures/demo.descriptor.pb fixtures/demo.proto
-cargo run --release --bin jiesheng-bench -- --descriptor fixtures/demo.descriptor.pb --iterations 200000
-(cd baseline/go && go mod tidy && go test ./... && go test -run=^$ -bench=. -benchmem -count=5)
-```
+## Constraints
 
-See [POC plan](docs/poc-plan.md), [benchmark methodology](docs/benchmark-methodology.md), and [first benchmark results](docs/benchmark-results-2026-12-28.md).
+- Do not port Go line by line or preserve accidental Go abstractions.
+- Do not treat Go output as protocol truth when it conflicts with standards or independently reviewed Schema metadata.
+- Do not add NAS message-specific branches to the generic engine.
+- Do not add a second ad-hoc Schema language before proving that Protobuf descriptors plus typed custom options cannot express a required construct.
+- No separate public Parse or Validate API: static checks belong to Load; dynamic checks belong to Decode or Encode.
+- Round-trip tests, corpus replay, compilation, and benchmarks are not formal proofs.
+- This design update does not modify nas-codec or ca-schemas.
+
+**Status:** design baseline pending review. It does not claim that the Rust engine or its formal proof is complete.
