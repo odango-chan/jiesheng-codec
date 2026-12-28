@@ -33,7 +33,8 @@
 | examples/README.md | Vendor Schema 快照的规范来源、版本、隔离和刷新登记 | 来源索引 | 跟踪；刷新快照时必须同步更新 | 不作为运行时导入 |
 | examples/NAS/、examples/NEWNAS/ 及其 README.md | 固定版本的协议 Schema 快照，以及指向规范来源登记的本地导航 | Vendor Schema 源输入 | 跟踪精确源文件、声明、来源和刷新记录；子目录 README 不重复来源信息 | 可进入明确配置的 Descriptor 生成/Load 输入流程；不是源码依赖 |
 | examples/ 其他子目录 | 小型自包含示例和固定版本输入夹具 | 示例源/输入 | 跟踪可复现示例并注明协议/版本 | 仅测试/演示，除非另行批准 |
-| experiments/poc/ | 隔离的 Go/Rust 可行性源码及 POC 夹具 | 实验源码/输入 | 跟踪源码和小型夹具；默认忽略生成产物 | 禁止 |
+| experiments/ | POC 维护者：隔离的可行性实验及其源码、夹具和复现材料 | 实验工作区 | 跟踪源码和小型夹具；生成/运行输出单独管理；不得依赖于生产 | 禁止 |
+| experiments/poc/ | POC 维护者：隔离的 Go/Rust 可行性源码及 POC 夹具 | 实验源码/输入 | 跟踪源码和小型夹具；默认忽略生成产物 | 禁止 |
 | python/（未来） | 对外发布的 jiesheng_codec Python 包 | 生产源码 | 通过架构和实施门禁后创建 | 是，公共包 |
 | rust/crates/jiesheng-core/（未来） | 协议无关的 Rust 执行引擎 | 生产源码 | 通过门禁后创建 | 是 |
 | rust/crates/jiesheng-python/（未来） | 私有 PyO3 绑定 | 生产源码 | 通过门禁后创建 | 编入 Python 包，不是公共 Rust API |
@@ -45,7 +46,8 @@
 | experiments/poc/fixtures/ | POC 专用源夹具，例如 demo.proto | 实验输入 | 跟踪源文件；忽略生成的 DescriptorSet | 禁止 |
 | tools/（未来） | 维护者验证、审计和生成工具 | 开发工具源码 | 跟踪源码和固定依赖 | 不得成为运行时依赖 |
 | scripts/（未来） | 可复现的开发/CI 入口 | 开发工具源码 | 跟踪脚本并记录副作用 | 不得成为运行时依赖 |
-| .github/workflows/ | CI、验证、打包和发布自动化 | 自动化源码 | 跟踪工作流；固定 Action | 仅 CI/发布 |
+| .github/ | CI/发布维护者：仓库自动化、Issue/PR 模板、安全和贡献配置 | 仓库自动化/配置 | 跟踪经过评审的配置；子目录按具体职能细分 | 不得成为运行时依赖 |
+| .github/workflows/ | CI/发布维护者：CI、验证、打包和发布自动化 | 自动化源码 | 跟踪工作流；按对应可复现等级固定 Action 和工具链 | 仅 CI/发布 |
 | .cargo/（未来） | 共享 Cargo 配置 | 构建配置 | 跟踪经过评审的配置 | 仅构建时 |
 | 根目录 Cargo.toml、rust-toolchain.toml、rustfmt.toml、deny.toml（未来） | Rust Workspace 和工具链策略 | 构建/工具配置 | 跟踪固定或受策略管理的配置 | 仅构建时 |
 | 根目录 pyproject.toml、uv.lock、noxfile.py（未来） | Python 包/构建元数据和开发任务环境 | 构建/工具配置 | 跟踪元数据和锁文件 | 仅构建/测试时 |
