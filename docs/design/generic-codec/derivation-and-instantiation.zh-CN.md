@@ -458,7 +458,7 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 | [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md) | 固定 NAS 源实例的逐项映射、处置和就绪状态 | 提供协议实例证据 |
 | [Semantic Contracts](semantic-contracts.md) | CoreSyntax 类型、构造器语义、组合及独立关系 | 定义目标语法的精确含义 |
 | [NAS Framing](../../validation/nas/nas-framing.md) | NAS 外框、边界和具体示例 | 提供外框事实 |
-| [Formal Verification](../../verification/formal/formal-verification.md) | 从已接受合同导出证明义务 | 定义后续证明计划 |
+| [Formal Verification](../../verification/formal/formal-verification.md) | 从规范语义定义导出证明义务 | 定义后续证明计划 |
 | [Rust Runtime](rust-runtime.md) | 接受后的合同如何映射到 Rust API/状态 | 定义实现精化 |
 | [PFCP Roadmap](../../protocol-roadmap.md) | NAS 后的 PFCP 顺序和范围 | 规定交叉验证次序 |
 
