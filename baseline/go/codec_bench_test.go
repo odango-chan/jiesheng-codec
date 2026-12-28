@@ -162,17 +162,19 @@ func BenchmarkDynamicProtobufDecodeEncode(b *testing.B) {
 }
 
 func TestBitFieldRoundTrip(t *testing.T) {
-    var frame [24]byte
-    for index, field := range bitFields {
-        mask := uint64(1<<uint(field.width)) - 1
-        value := (uint64(0x123456789ABCDEF0) ^ uint64(index)*0xD6E8FEB86659FD93) & mask
-        writeBits(frame[:], field.start, field.width, value)
-        if got := readBits(frame[:], field.start, field.width); got != value {
-            t.Fatalf("field %d: got %x want %x", index, got, value)
-        }
-    }
+	var frame [24]byte
+	for index, field := range bitFields {
+		mask := uint64(1<<uint(field.width)) - 1
+		value := (uint64(0x123456789ABCDEF0) ^ uint64(index)*0xD6E8FEB86659FD93) & mask
+		if !writeBits(frame[:], field.start, field.width, value) {
+			t.Fatalf("field %d: write out of bounds", index)
+		}
+		got, ok := readBits(frame[:], field.start, field.width)
+		if !ok || got != value {
+			t.Fatalf("field %d: got %x want %x", index, got, value)
+		}
+	}
 }
-
 func TestDynamicProtobufRoundTrip(t *testing.T) {
     data := descriptorBytes(t)
     desc := sampleDescriptor(t, data)
