@@ -61,7 +61,7 @@ fn main() {
     };
     let mut abba = DynamicMessage::new(abba_descriptor);
     let abba_value = abba.descriptor().get_field_by_name("value").expect("ABBA value exists");
-    abba.set_field(&abba_value, Value::Bytes(vec![0x00, 0x00]));
+    abba.set_field(&abba_value, Value::Bytes(vec![0x00, 0x00].into()));
     message.set_field(&abba_field, Value::Message(abba));
 
     let expected = [0x7e, 0x00, 0x56, 0x00, 0x02, 0x00, 0x00];
