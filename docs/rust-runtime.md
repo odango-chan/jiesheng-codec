@@ -232,3 +232,8 @@ Lean encoding and universal theorems are optional future strengthening. They are
 ## 11. First slice design reference
 
 The detailed contract for the first vertical slice is [Wire Primitives, Primitive Fields, and Sequence](wire-primitives-design.md). Implement against that contract rather than copying Go functions line-for-line. The WIRE-001..WIRE-020 cases are the initial Rust acceptance matrix. The first code should cover only this slice and must publish its supported subset; it must not imply that the full NAS/PFCP grammar is implemented.
+
+
+## 12. Primitive POC status
+
+The POC now has a BitRegion-bounded read/write path, explicit rejection of zero/oversized widths and out-of-range values, checked bit-capacity arithmetic, and negative tests for failed-write atomicity. This remains a microbenchmark/semantic POC, not the production generic Codec. Do not treat it as validated until an Actions run for the exact source commit executes the expanded tests.
