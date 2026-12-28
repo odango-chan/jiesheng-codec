@@ -341,3 +341,126 @@ For every item, record the Schema field definition, message occurrence path, bou
 - This batch identifies `PayloadContainerEntry.payload_container_entry_contents` as a genuine parent-bounded remainder consumer.
 - `PayloadContainer.payload_content` is also bounded by its parent IE length, but its boundary is the complete outer IE value slice, not an unbounded message remainder.
 - Runtime validation has not been executed, and normative clauses have not yet all been independently re-reviewed.
+
+
+## 2.9 Fourth-batch results (items 26–36)
+
+| Rule / field | Occurrence | Boundary source | Preliminary conclusion |
+|---|---|---|---|
+| `R-DELEGATED-S1_UE_SECURITY_CAPABILITY` | `SecurityModeCommand.replayed_s1_ue_security_capabilities`, TLV, IEI 25 | One-octet length; value length 2..5 | TLV-bounded |
+| `R-5GMM-SOR-SECURED-PACKET` | `SorTransparentContainer.update_data.secured_packet`; Registration Accept / Registration Complete | Outer SOR TLV-E length; secured packet is the remainder of the selected payload branch | Parent remainder bounded by outer IE end |
+| `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION` | `SorGeographicalAreaDescription.shape_description` | `type_of_shape` selects TS 23.032 shape grammar; no independent NAS length/count | Type-directed external grammar; exact consumption contract must be established for every shape |
+| `R-DELEGATED-SUPPORTED_CODEC_LIST` | `RegistrationRequest.supported_codecs`, TLV, IEI 66 | One-octet length; value length 3..255 | TLV-bounded |
+| `R-DELEGATED-TIME_ZONE` | `ConfigurationUpdateCommand.local_time_zone`, TV, IEI 70 | Fixed 1 octet | Fixed-width TV |
+| `R-DELEGATED-TIME_ZONE_AND_TIME` | `ConfigurationUpdateCommand.universal_time_and_local_time_zone`, TV, IEI 71 | Fixed 7 octets | Fixed-width TV |
+| `R-5GMM-UPU-SECURED-PACKET` | `UeParametersUpdateDataSet.secured_packet` | Same data set's two-octet `length_of_data_set` | Locally length-delimited |
+| `R-DELEGATED-UE-RADIO-CAPABILITY-ID` | Registration Request / Registration Accept / Configuration Update Command | TLV, IEI 103, one-octet length; value length 1..255 | All occurrences explicitly bounded |
+| `R-DELEGATED-WUS_ASSISTANCE_INFORMATION` | Registration Request / Registration Accept, TLV, IEI 26 / 28 | One-octet length; fixed 1 octet | TLV length matches fixed value width |
+| `R-DELEGATED-UE_REQUEST_TYPE` | Registration Request / Service Request / Control Plane Service Request, TLV, IEI 41 | One-octet length; fixed 1 octet | All occurrences explicitly bounded |
+| `R-DELEGATED-NID` | Registration Request / Registration Accept, TLV, IEI 50 | One-octet length; fixed 6 octets | TLV-bounded; require length 6 |
+
+### 2.9.1 S1 UE Security Capability
+
+- The IE type allows 2..5 value octets.
+- The Security Mode Command occurrence uses TLV, IEI 25, and a one-octet length indicator.
+- Decode requires 2≤L≤5 and consumes exactly L octets. Encode generates the prefix from the actual value length.
+
+**Boundary conclusion:** TLV length explicitly delimits the value.
+
+### 2.9.2 SOR Secured Packet
+
+- `SorTransparentContainer` occurs in Registration Accept and Registration Complete. Both use TLV-E, IEI 115, and a two-octet length indicator.
+- `SorTransparentContainer` selects either the `SorUpdateData` or acknowledgement branch according to SOR data type.
+- In `SorUpdateData`, SOR-MAC-IAUSF and CounterSOR occupy fixed fields first. For list type 0, `secured_packet` is the remaining octets of that container.
+- Its boundary is therefore not the end of the NAS message. It is the value end of the outer SOR TLV-E.
+- Decode must establish the outer IE end offset first, parse the fixed header fields, then pass only the remaining bounded slice within the current container to the secured-packet delegate.
+- Encode must generate the secured packet first and calculate the complete container length for the outer TLV-E.
+
+**Boundary conclusion:** Parent remainder bounded by the outer IE end. The delegate may not cross the SOR TLV-E boundary.
+
+### 2.9.3 SOR Geographical Area Description Shape
+
+- `SorGeographicalAreaDescriptions` first provides a one-octet description count, then reads that many `SorGeographicalAreaDescription` elements.
+- Each description contains a one-octet `type_of_shape`, followed by `shape_description`.
+- The Schema states that shape coding and width are defined by TS 23.032 Table 2a and clause 7.3. At least one shape has variable width. NAS does not add a separate length field for each shape description.
+- Therefore, `shape_description` cannot be treated as fixed-width bytes, and the entire parent remainder cannot simply be assigned to the first description.
+- Decode must select the corresponding TS 23.032 grammar using `type_of_shape`. That grammar must determine the exact consumption length of the current shape before the next counted description is parsed.
+- If a shape type's grammar cannot determine a unique consumption length within the bounded SOR payload, decoding must fail closed. It must not guess a length or consume subsequent descriptions.
+- The outer SOR TLV-E remains the final hard limit.
+
+**Boundary conclusion:** Type-directed external grammar, bounded by the outer SOR IE end. The current Schema records the discriminator and outer limit, but this pass has not independently proved the per-shape length rules in TS 23.032. Keep this item OPEN; do not mark it proven.
+
+### 2.9.4 Supported Codec List
+
+- The IE type allows 3..255 value octets.
+- The Registration Request occurrence uses TLV, IEI 66, and a one-octet length indicator.
+- Decode requires 3≤L≤255 and consumes exactly L octets. Encode generates the prefix from the actual list length.
+
+**Boundary conclusion:** TLV length explicitly delimits the list value.
+
+### 2.9.5 Time Zone
+
+- The IE type is fixed at 1 octet.
+- The Configuration Update Command occurrence uses TV, IEI 70, with no length field.
+- Decode consumes the fixed one-octet value after recognizing the IEI. Encode emits the IEI and one value octet.
+
+**Boundary conclusion:** Fixed-width TV.
+
+### 2.9.6 Time Zone and Time
+
+- The IE type is fixed at 7 octets.
+- The Configuration Update Command occurrence uses TV, IEI 71, with no length field.
+- Decode consumes the fixed seven-octet value after recognizing the IEI. Encode emits the IEI and seven value octets.
+
+**Boundary conclusion:** Fixed-width TV; no parent remainder dependency.
+
+### 2.9.7 UPU Secured Packet
+
+- `UeParametersUpdateDataSet` contains the data-set type followed by the two-octet `length_of_data_set`.
+- `secured_packet` is a oneof branch selected by data-set type. The Schema explicitly states that the data-set length bounds it.
+- Decode must constrain the secured packet to the data-set value range defined by `length_of_data_set`.
+- Encode must generate the two-octet length from the selected branch's actual length.
+- The outer UPU transparent container has its own value/layout boundary. Both nested boundaries must be respected.
+
+**Boundary conclusion:** Explicitly delimited by a local two-octet length field. The data-set type selects semantics; it does not replace the length field.
+
+### 2.9.8 UE Radio Capability ID
+
+- The IE type allows 1..255 value octets. Its value structure is defined by TS 23.003 clause 29.2.
+- Current occurrences include Registration Request, Registration Accept, and Configuration Update Command. All use TLV, IEI 103, and a one-octet length indicator.
+- Decode requires 1≤L≤255 at each occurrence, consumes exactly L octets, and then interprets the bounded slice according to TS 23.003.
+- Encode generates the one-octet length prefix from the actual ID value.
+
+**Boundary conclusion:** All three message occurrences are TLV-bounded. External ID semantics must not change the NAS consumption boundary.
+
+### 2.9.9 WUS Assistance Information
+
+- The IE type is fixed at 1 octet.
+- Registration Request and Registration Accept use TLV, IEI 26 / 28 respectively, and a one-octet length indicator.
+- Decode requires L=1 at both occurrences. Encode emits length 1 at both occurrences.
+
+**Boundary conclusion:** TLV length matches the fixed value width; both occurrences require coverage.
+
+### 2.9.10 UE Request Type
+
+- The IE type is fixed at 1 octet.
+- Registration Request, Service Request, and Control Plane Service Request use TLV, IEI 41, and a one-octet length indicator.
+- Decode requires L=1 at all three occurrences. Encode emits length 1 at all three occurrences.
+
+**Boundary conclusion:** All three occurrences are TLV-bounded and constrained to exactly 1 octet.
+
+### 2.9.11 NID
+
+- The IE type is fixed at 6 octets.
+- Registration Request and Registration Accept both use TLV, IEI 50, and a one-octet length indicator.
+- Decode requires L=6 at both occurrences. Encode emits length 6 at both occurrences.
+
+**Boundary conclusion:** Both occurrences are TLV-bounded and constrained to exactly 6 octets.
+
+## 2.10 Fourth-batch summary
+
+- Fourth batch: 11/78 completed at the Schema source-contract level; cumulative 36/78.
+- Six items are bounded by TLV length; two by fixed TV width; one by a local two-octet length; one is a parent remainder bounded by the outer SOR TLV-E; and one depends on the type-directed TS 23.032 shape grammar.
+- SOR secured packet is the second confirmed parent-bounded remainder example, with the outer TLV-E end as its hard boundary.
+- SOR shape description cannot be bounded using a NAS-level bit_width or length field alone. It requires parsing the TS 23.032 grammar selected by type_of_shape. Normative per-shape review was not completed in this pass; status remains OPEN.
+- Codec Runtime validation has not been executed.
