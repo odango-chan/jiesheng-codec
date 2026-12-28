@@ -21,7 +21,7 @@ This directory owns the protocol-neutral engineering design of the generic Codec
 
 | Topic | Sole owner | Status |
 |---|---|---|
-| Goals, lifecycle, architecture, stage gates | [architecture.md](architecture.md) | SPECIFIED / overall review pending |
+| Goals, lifecycle, architecture, stage gates | [architecture.md](architecture.md) | DESIGN BASELINE / overall review pending |
 | Requirement extraction, derivation, and bidirectional traceability | [derivation-and-instantiation.md](derivation-and-instantiation.md) | PROPOSED / overall review pending |
 | Versioned Schema Language, Descriptor, Options, Registry, provenance | [schema-contract.md](schema-contract.md) | PROPOSED / reconcile with local examples |
 | CoreSyntax Grammar/IR, source lowering, grammar coverage | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / gaps open |
