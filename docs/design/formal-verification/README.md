@@ -1,0 +1,29 @@
+# Jiesheng Codec — Complete Design
+
+This directory contains the complete protocol-neutral engineering design for Jiesheng Codec. It is the design source of truth for the current review cycle.
+
+- English is the default canonical file. It has no language suffix.
+- Chinese is maintained as a separate, technically equivalent `.zh-CN.md` file.
+- Each semantic change must update both language files in the same change set.
+- Keep sentences short. Put background, assumptions, and definitions before rules and conclusions.
+- Do not begin Rust implementation until the complete generic design is reviewed and accepted as a whole.
+
+## Design documents
+
+1. [Architecture](architecture.md)
+2. [Schema contract and normalized plan](schema-contract.md)
+3. [Independent semantics and proof context](formal-verification.md)
+4. [Core model design](core-model-design.md)
+5. [Semantic contracts](semantic-contracts.md)
+6. [Rust runtime design](rust-runtime.md)
+7. [Wire, Primitive, and Sequence design](wire-primitives-design.md)
+8. [Generic design review](reviews/generic-design-review-2026-12-28.md)
+9. [Design Agent instructions](Agent.md)
+
+## Evidence workspace
+
+Historical audits, theorem inventories, Lean artifacts, and the cross-layer evidence ledger remain under `/formal-verification`. They are evidence and working records. They do not replace the design documents in this directory.
+
+## Current gate
+
+**Design only. Not frozen. No Rust implementation is authorized by the presence of a locally complete section.** The whole generic design must be completed, reconciled, and reviewed before implementation begins.
