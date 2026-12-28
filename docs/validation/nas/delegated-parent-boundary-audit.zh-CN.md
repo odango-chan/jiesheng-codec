@@ -464,3 +464,146 @@
 - SOR secured packet 是第二个明确的 parent-bounded remainder 示例，但其硬边界是外层 TLV-E end。
 - SOR shape description 不能仅靠 NAS 层的 bit_width 或 length 字段确定。必须按 type_of_shape 执行 TS 23.032 语法；本轮未完成规范正文逐类型核验，状态保持 OPEN。
 - 仍未执行 Codec Runtime 验证。
+
+
+## 2.11 第五批核验结果（第 37–47 项）
+
+| Rule / 字段 | 所属结构 | 边界来源 | 初步结论 |
+|---|---|---|---|
+| `R-5GMM-RELAYKEY-REQUEST-CP-PRUK-ID-DELEGATED` | `RelayKeyRequestParameters.cp_pruk_id` | Relay Key Request 外层 LV-E value end；UIT 选择 CP-PRUK 分支，分支消费该 value 的剩余部分 | 父级有界 remainder；CP-PRUK 内容语义由 TS 33.503 定义 |
+| `R-5GMM-RELAYKEY-RESPONSE-CP-PRUK-ID-DELEGATED` | `RelayKeyResponseParameters.cp_pruk_id` | Relay Key Response 外层 LV-E value end；固定 Key 32 octets + Nonce 16 octets 后的剩余部分 | 父级有界 remainder；不允许越过 IE value end |
+| `R-5GMM-N3IWF-FQDN-DELEGATED` | `N3iwfIdentifier.fqdn` | 外层 N3IWF Identifier IE value end；identifier type=FQDN 选择该分支 | 类型选择的末尾字段；TS 23.003 定义 FQDN 内容语义，外层 IE 长度给出硬边界 |
+| `R-5GMM-TNAN-SSID-DELEGATED` | `TnanInformation.ssid` | 同一结构中的一字节 `ssid_length`，范围 0..32 | 局部长度字段定界；IEEE 802.11 定义 SSID 语义 |
+| `R-DELEGATED-UNKNOWN-TYPE-6-IE` | `UnknownType6Ie.contents` | Type 6 entry 的两字节 `length` | 局部长度字段定界；未知 IE 值按协议忽略，但其边界仍须严格消费 |
+| `R-DELEGATED-AUN3-DEVICE-SECURITY-KEY-CONTENT` | `Aun3DeviceSecurityKey.key_content` | 同一 IE 内一字节 `length_of_key_content` | 局部长度字段定界；TS 33.501 定义 key 内容语义 |
+| `R-DELEGATED-SLICE-DEREGISTRATION-INACTIVITY-TIMER` | `OnDemandNssaiInformation.slice_deregistration_inactivity_timer` | 父级 entry length；剩余恰为 3 octets 时出现，字段宽度固定 3 octets | 父级局部边界 + 固定宽度；外部规范只拥有值域语义 |
+| `R-DELEGATED-ACCESS_TECHNOLOGY_UTILIZATION_CONTROL` | `AccessTechnologyUtilizationControl.value` | 当前 IE value end；值长 0..3 octets | 外层 IE 有界的 delegated value；TS 24.301 定义内部语义 |
+| `R-DELEGATED-IPHC-CONTAINER` | `IpHeaderCompressionConfiguration.additional_context_parameters_container` | IPHC Configuration IE value end；该字段为最后一个可选字段 | 父级 IE 有界 remainder；ROHC profile 定义内部结构 |
+| `R-DELEGATED-PORT-MGMT-CONTAINER` | `PortManagementInformationContainer.port_management_information_container` | Type 6 IE 的外层长度字段 | 外层长度定界；内容是 TS 24.539 消息，不应由 NAS Codec 解释 |
+| `R-DELEGATED-PCO-UNIT-CONTENTS` | `ProtocolConfigurationOption.contents` | 同一协议选项中的一字节 `length` | 局部长度字段定界；协议标识选择 PPP 等内部协议语义 |
+
+### 2.11.1 Relay Key Request CP-PRUK ID
+
+- `RelayKeyRequestParameters` 的 value part 包含 Relay Service Code、Nonce_1、UIT 和 UE ID。
+- UIT 位于固定头部，选择 SUCI 或 CP-PRUK ID。
+- CP-PRUK ID 从 UIT octet 之后开始，占用当前 Relay Key Request value 的剩余 octets。
+- 外层 Relay Key Request occurrence 使用 LV-E；因此父级 value end 可由两字节长度字段确定。
+- Decode 必须先建立 LV-E value end，再按 UIT 选择分支。CP-PRUK Delegate 只能接收当前 IE 内的剩余切片。
+- Encode 必须先生成 CP-PRUK ID，再计算整个 LV-E value 长度。
+
+**边界结论：** 父级有界 remainder。TS 33.503 定义 CP-PRUK ID 的内容语义，但 NAS 层 LV-E 负责确定它可消费的最大字节范围。TS 24.501 当前引用未给出 TS 33.503 的具体子条款和版本；该规范引用完整性仍需单独确认。
+
+### 2.11.2 Relay Key Response CP-PRUK ID
+
+- Relay Key Response value part 的最小结构为 32-octet Key KNR_ProSe、16-octet Nonce_2 和 CP-PRUK ID。
+- Schema 将 CP-PRUK ID 放在 value octets 49 至末尾。
+- 外层 Relay Key Response 使用 LV-E，value 长度范围为 49..65535。
+- Decode 必须在外层 value end 内先消费 32 + 16 octets，再将剩余有界切片交给 CP-PRUK Delegate。
+- Encode 必须验证固定头部长度，并以 CP-PRUK ID 的实际长度生成外层 LV-E 长度。
+- Schema 已记录 TS 24.501 table 9.11.3.90.1 与 figure 9.11.3.90.1 对 Key 起始 octet 的文本冲突；本审计不重新裁决该冲突，只记录其对固定头部边界的影响。
+
+**边界结论：** 父级有界 remainder。不能把 CP-PRUK ID 当作 NAS message remainder；它只拥有当前 Relay Key Response IE value 的剩余部分。
+
+### 2.11.3 N3IWF FQDN
+
+- `N3iwfIdentifier` 先读取一字节 identifier type，再由 type 选择 IPv4、IPv6、IPv4v6 或 FQDN。
+- FQDN 是该结构的末尾分支，Schema 标明其内容由 TS 23.003 clauses 28.3.2.2.2、.3、.8、.9 定义。
+- 整个 N3IWF Identifier value 由外层 NAS IE 长度限定；FQDN 分支只能消费该 value 中 type octet 之后的剩余部分。
+- Decode 必须在外层 IE value slice 内执行 TS 23.003 FQDN 语义处理，不得读取下一个 NAS IE。
+- Encode 必须先生成 FQDN value，再计算 N3IWF Identifier 的完整长度。
+
+**边界结论：** 类型选择的末尾字段，具有明确外层 IE end。外部规范定义内容语义，NAS IE 长度定义消费上限。
+
+### 2.11.4 TNAN SSID
+
+- TNAN Information 的 flags octet 决定是否出现 TNGF ID 和 SSID。
+- 当 SSID indicator 为 1 时，先出现一字节 `ssid_length`，随后是 SSID octet string。
+- Schema 将长度范围限制为 0..32。
+- Decode 必须要求 SSID 字节数与 `ssid_length` 完全一致，并同时受外层 TNAN IE end 限制。
+- Encode 必须按 SSID 的实际字节数生成长度字段。
+- IEEE 802.11 定义 SSID 语义，但 NAS 层显式长度已经确定字节边界。
+
+**边界结论：** 这是局部长度字段定界，不是 parent-remainder 字段。不能因为值语义委托给 IEEE 802.11，就把长度控制也委托出去。
+
+### 2.11.5 Unknown Type 6 IE
+
+- Type 6 IE Container 的每个 entry 先有 embedded IEI，再有两字节 `length`，随后是该 embedded IE 的 value。
+- 未知 embedded IEI 选择 `UnknownType6Ie` 分支。
+- TS 24.501 clause 7.6.4.1 要求接收方忽略未知 Type 6 IE；Schema 保留其有界 octets。
+- Decode 必须严格消费 entry length 指定的 value。忽略其语义不等于忽略其长度，也不允许跳过到下一个 entry。
+- Encode 若保留未知值，必须按其实际长度生成 entry length。
+
+**边界结论：** 局部两字节长度定界。未知类型的处理策略与字节边界是两个独立问题。
+
+### 2.11.6 AUN3 Device Security Key Content
+
+- AUN3 Device Security Key value part 包含 flags、一个字节 `length_of_key_content` 和 key content。
+- Schema 将 key content 长度限制为 32..253 octets，并明确长度字段统计后续 key content。
+- Decode 必须消费恰好该长度，且同时遵守外层 IE 最大值长度。
+- Encode 必须根据 key content 长度生成一字节长度字段。
+- TS 33.501 定义 Master Session Key / KWAGF Key 的内容语义；NAS 层长度字段决定消费范围。
+
+**边界结论：** 局部长度字段定界。外部密钥规范不拥有 NAS 后续字段或后续 IE 的字节。
+
+### 2.11.7 Slice Deregistration Inactivity Timer
+
+- On-demand NSSAI Information entry 以一字节 `length_of_information` 限定 entry 内容。
+- Entry 内先有 embedded S-NSSAI，再可能有 3-octet timer。
+- Schema 明确规定：只有当 entry 长度减去 embedded S-NSSAI 的实际长度后恰好剩余 3 octets，timer 才存在。
+- Timer 自身宽度固定为 3 octets；TS 24.301 clause 9.9.3.68 定义其值域语义。
+- Decode 必须先建立 entry end，解码 S-NSSAI 后计算剩余长度：0 表示无 timer，3 表示有 timer，其他值均失败。
+- Encode 必须按该条件决定 timer 是否存在，并回填 entry length。
+
+**边界结论：** 父级局部长度决定 presence 和最大范围，字段本身固定 3 octets。外部规范不决定 timer 是否存在。
+
+### 2.11.8 Access Technology Utilization Control
+
+- IE 类型声明 value 长度为 0..3 octets。
+- Schema 明确说明 TS 24.501 只建模 NAS framing，内部结构委托 TS 24.301 clause 9.9.3.3A。
+- Decode 必须先按外层 NAS IE length 切出 0..3 octets 的有界 value，再把该切片交给对应版本的 TS 24.301 语义解析器。
+- 当前引用为 Release 19 非特定版本引用，精确 TS 24.301 版本尚未确定。
+- 在版本和内容结构未核实前，不能声称该 Delegate 的内部语义已被完整验证；但其 NAS 字节消费边界已经明确。
+
+**边界结论：** 外层 IE 有界 delegated value。协议版本缺口影响语义验证，不影响 NAS 外层长度边界。
+
+### 2.11.9 IP Header Compression Additional Context Parameters Container
+
+- IPHC Configuration value 中，additional context parameters type 后可跟 profile-specific container。
+- Schema 明确该 container 是该 IE value 的最后一个字段，内部结构按 ROHC profile 定义。
+- Decode 必须以 IPHC Configuration IE value end 为硬边界，把 type 对应的剩余切片交给对应 profile 解析器。
+- Encode 必须由 profile 解析器生成 container，再计算整个 IE value 长度。
+- 不能让 ROHC profile parser 读取后续 NAS IE，也不能把整个 PDU remainder 当作容器。
+
+**边界结论：** 父级 IE 有界 remainder。profile-specific 语义与 NAS IE framing 分离。
+
+### 2.11.10 Port Management Information Container
+
+- IE value 是 TS 24.539 clause 8 定义的 Port Management Service message。
+- Schema 明确该内容不属于 5GSM IE 结构，NAS Schema 只保存 typed octets。
+- 外层 Port Management Information Container 使用 Type 6 IE 长度确定 value end。
+- Decode 必须严格消费该长度范围；若需要解释内部消息，应交给独立 TS 24.539 Codec。
+- Encode 必须使用独立协议编码器生成 payload，再由 NAS 外层写入长度。
+
+**边界结论：** 外层长度定界的完整嵌套协议容器。NAS Codec 不应把 TS 24.539 结构内联成 NAS 字段规则。
+
+### 2.11.11 PCO Protocol Unit Contents
+
+- 每个 Protocol Configuration Option 先有两字节 protocol identifier，再有一字节 `length`，随后是 protocol-specific contents。
+- `contents` 精确长度由同一 option 的 `length` 决定。
+- Protocol identifier 选择 PPP LCP、PAP、CHAP、IPCP 等内部协议语义。
+- Decode 必须先切出长度精确的 contents，再按 protocol identifier 分发；未知协议标识也必须保留其有界原始内容。
+- Encode 必须先生成协议内容，再按实际长度写入一字节 length；长度不得超过字段可表示范围。
+- PCO 外层列表还受整个 PCO IE value end 限制。
+
+**边界结论：** 局部一字节长度定界，协议标识只决定内容语义，不决定字节消费范围。
+
+## 2.12 第五批小结
+
+- 第五批：11/78 完成 Schema 源合同追踪；累计 47/78。
+- 其中 4 项是父级有界 remainder / 末尾字段：Relay Key Request CP-PRUK ID、Relay Key Response CP-PRUK ID、N3IWF FQDN、IPHC additional context container。
+- 4 项由局部显式长度字段定界：TNAN SSID、Unknown Type 6 IE、AUN3 key content、PCO protocol contents。
+- 1 项由父级 entry length 决定 presence，字段自身固定 3 octets：Slice Deregistration Inactivity Timer。
+- 1 项由外层 IE length 定界，内部语义委托给 TS 24.539：Port Management Information Container。
+- 1 项由外层 IE length 定界，内部语义委托给 TS 24.301：Access Technology Utilization Control。
+- 本批再次说明：外部协议负责值语义，不自动拥有外层 NAS 字节边界。NAS 外层长度或局部长度字段仍是消费上限。
+- 仍未执行 Codec Runtime 验证；TS 33.503、TS 23.003、IEEE 802.11、TS 24.301、TS 24.539、ROHC profile 等引用的版本/条款完整性尚需按风险分层核验。
