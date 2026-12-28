@@ -20,15 +20,15 @@ This is the authoritative document ownership register. Each topic has one normat
 |---|---|---|---|---|
 | Goals, lifecycle, architecture, stage gates | [architecture.md](architecture.md) | SPECIFIED / overall review pending | [architecture.zh-CN.md](architecture.zh-CN.md) | Schema and semantics |
 | DescriptorSet, options, provenance, Load input | [schema-contract.md](schema-contract.md) | PROPOSED / reconcile with local examples | [schema-contract.zh-CN.md](schema-contract.zh-CN.md) | Architecture |
-| Typed domains, CoreSyntax, constructor behavior, composition, rejection, resources, EncSpec/DecSpec | [semantic-contracts.md](semantic-contracts.md) | PROPOSED / review required | Missing | Schema contract |
+| Typed domains, CoreSyntax, constructor behavior, composition, rejection, resources, EncSpec/DecSpec | [semantic-contracts.md](semantic-contracts.md) | PROPOSED / review required | [semantic-contracts.zh-CN.md](semantic-contracts.zh-CN.md) | Schema contract |
 | Source inventory, lowering map, coverage accounting | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / gaps open | [grammar-coverage.zh-CN.md](grammar-coverage.zh-CN.md) | Semantics, NAS mapping |
 | NAS mapping/readiness | [nas-schema-mapping.md](nas-schema-mapping.md) | SPECIFIED / gaps open | [nas-schema-mapping.zh-CN.md](nas-schema-mapping.zh-CN.md) | Schema, grammar |
 | NAS framing facts/examples | [nas-framing.md](nas-framing.md) | PROPOSED / source reconciliation pending | [nas-framing.zh-CN.md](nas-framing.zh-CN.md) | Semantics, local NAS |
-| T0–T8 proof goals and acceptance | [formal-verification.md](formal-verification.md) | PROPOSED / no proof claim | Missing | Semantics |
-| Rust API, ownership, error/resource, refinement mapping | [rust-runtime.md](rust-runtime.md) | PROPOSED / no implementation authorization | Missing | Architecture, semantics |
-| Wire/Primitive/Sequence worked slice | [wire-primitives-design.md](wire-primitives-design.md) | WORKED DESIGN / subordinate to semantics | Missing | Semantics |
+| T0–T8 proof goals and acceptance | [formal-verification.md](formal-verification.md) | PROPOSED / no proof claim | [formal-verification.zh-CN.md](formal-verification.zh-CN.md) | Semantics |
+| Rust API, ownership, error/resource, refinement mapping | [rust-runtime.md](rust-runtime.md) | PROPOSED / no implementation authorization | [rust-runtime.zh-CN.md](rust-runtime.zh-CN.md) | Architecture, semantics |
+| Wire/Primitive/Sequence worked slice | [wire-primitives-design.md](wire-primitives-design.md) | WORKED DESIGN / subordinate to semantics | [wire-primitives-design.zh-CN.md](wire-primitives-design.zh-CN.md) | Semantics |
 | NAS-first/PFCP-second sequencing | [../../protocol-roadmap.md](../../protocol-roadmap.md) | PROPOSED | [../../protocol-roadmap.zh-CN.md](../../protocol-roadmap.zh-CN.md) | Architecture, mappings |
-| Independent design review | [reviews/generic-design-review-2026-12-28.md](reviews/generic-design-review-2026-12-28.md) | REVIEWED · CHANGES REQUIRED | Missing | All owners |
+| Independent design review | [reviews/generic-design-review-2026-12-28.md](reviews/generic-design-review-2026-12-28.md) | REVIEWED · CHANGES REQUIRED | [reviews/generic-design-review-2026-12-28.zh-CN.md](reviews/generic-design-review-2026-12-28.zh-CN.md) | All owners |
 | Documentation consistency audit | [reviews/document-consistency-audit-2026-12-28.md](reviews/document-consistency-audit-2026-12-28.md) | PARTIAL PASS · open items | Missing | All docs |
 | POC/benchmark evidence | [../../poc-plan.md](../../poc-plan.md), [../../benchmark-methodology.md](../../benchmark-methodology.md), [../../benchmark-results-2026-12-28.md](../../benchmark-results-2026-12-28.md) | EVIDENCE ONLY | Not required | None |
 

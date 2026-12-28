@@ -84,3 +84,20 @@ This audit is a document-structure and consistency pass. It is not:
 - The document register now identifies `semantic-contracts.md` as the sole semantic authority.
 - Relative Markdown file links in `docs/` were checked against the exact branch tree. One broken link to the overall review report was corrected. No missing local file targets remain in the final pass.
 - Protobuf compilation remains unrun. Import closure was checked statically only.
+
+
+## 8. Chinese counterpart completion — 2026-12-28
+
+The following complete human-facing Chinese counterparts have now been added:
+
+- `semantic-contracts.zh-CN.md`
+- `formal-verification.zh-CN.md`
+- `rust-runtime.zh-CN.md`
+- `wire-primitives-design.zh-CN.md`
+- `reviews/generic-design-review-2026-12-28.zh-CN.md`
+
+The English and Chinese design index registers now link each pair. Agent instruction files remain English-only as required.
+
+The Chinese files preserve the source document's technical sections, formulas, constructor names, acceptance examples, statuses, and open decisions. They are separate sibling files; they do not mix languages in one document.
+
+A focused side-by-side terminology and equation audit remains necessary after the next semantic-design revision. These translations do not change the design status or close any technical review finding.
