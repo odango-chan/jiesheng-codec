@@ -3,7 +3,7 @@
 A protocol-neutral, Schema-driven binary Codec engine, designed and implemented in Rust.
 
 **Protocol order:** NAS first, PFCP second.  
-**Formal-methods principle:** define protocol semantics independently, prove the generic engine against them, then establish that Rust refines the model.  
+**Correctness principle:** define protocol semantics independently, review the generic logic and composition, then establish that Rust conforms to the accepted design. Lean proofs are optional future assurance.  
 **Go reference:** [odango-chan/nas-codec](https://github.com/odango-chan/nas-codec) is a reference and differential-testing baseline, not the specification or source of truth.
 
 ## Objective
@@ -14,11 +14,15 @@ Build one reusable engine with three lifecycle operations:
 - **Decode:** interpret protocol wire bytes according to independently defined receive semantics.
 - **Encode:** produce protocol wire bytes according to independently defined send semantics.
 
-The core is protocol-neutral. NAS is the first complete adapter and acceptance target. PFCP is second and must demonstrate that the abstractions are genuinely reusable. Protocol-specific rules belong in declarative metadata and narrow adapters, not message-name branches in the core.
+The core is protocol-neutral. NAS is the first protocol mapping and conformance target. Its full Schema already exists in ca-schemas. PFCP is second and must demonstrate that the abstractions are genuinely reusable. Protocol-specific rules belong in declarative metadata and narrow adapters, not message-name branches in the core.
 
 The initial value model is Protobuf DescriptorSet plus versioned typed custom options/registry metadata. Protobuf describes structured values; it does not define NAS/PFCP wire encoding.
 
 ## Current state
+
+The project is in the complete-design phase. No Rust implementation may begin until the whole generic design is reconciled, independently reviewed, and accepted. A completed local constructor or vertical slice is not an implementation gate.
+
+The existing NAS Schema is pinned at ca-schemas commit 73b5a7cba27c92217933cec87d414cf408812888. The design task is to map that Schema into generic CoreSyntax and minimize changes. Do not rebuild NAS Schema.
 
 The repository began with a Rust-vs-Go measurement POC. The first CI demo passed on 2026-12-28. Its three micro-workloads are feasibility evidence, not an end-to-end NAS Codec comparison.
 
