@@ -47,7 +47,7 @@
 
 `0 <= consumed_bits <= |S|_bits`
 
-对 octet-aligned parser，可提供便捷的 consumed octets 视图；对半 octet IE，必须保留 bit offset。子解析器不得返回超出 S 的消费位置。父级不得把整个消息缓冲区的可访问权交给本应只处理一个 IE value 的子解析器。
+设计裁决：bit cursor 应作为通用核心的基础位置表示，但提供高效的 octet-aligned fast path。只有显式声明 PackedFields / FixedBits 的布局才进入 bit-level 操作；普通 byte-oriented 协议不需要逐字段执行 bit 操作。这样既覆盖 NAS Type 1 TV，也为未来 PER 等 bit-oriented wire backend 留出基础能力。对 octet-aligned parser，可提供便捷的 consumed octets 视图；对半 octet IE，必须保留 bit offset。子解析器不得返回超出 S 的消费位置。父级不得把整个消息缓冲区的可访问权交给本应只处理一个 IE value 的子解析器。
 
 ### 2.3 边界不是单一枚举
 
@@ -274,7 +274,7 @@ NAS Type 6 framing 先切出 EAP value slice。EAP parser 再检查 EAP 自身 P
 
 这些问题应保持为明确的 NOT ESTABLISHED / BLOCKED，不得为了让全量统计变绿而默认使用 ParentEnd。
 
-### 7.10 对 78 项审计结果的覆盖回查
+### 7.10 对 78 项审计结果的代表性覆盖回查
 
 以下不是新增 78 个 Runtime 特例，而是将实际审计出现项映射到同一组可组合模型合同。每一类仍须保留具体 occurrence 的 IEI、length/count 来源和父级范围。
 
@@ -294,7 +294,7 @@ NAS Type 6 framing 先切出 EAP value slice。EAP parser 再检查 EAP 自身 P
 | 双层长度 | EAP Message、DNN/APN labels | 外层 NAS LengthOf + 内层协议 length parser，互不替代 |
 | 条件存在 + 固定宽度 | MBS Start Time、MBS Back-off Timer、Slice Deregistration Inactivity Timer | Conditional + FixedWidth；由 entry/message 条件决定 presence |
 
-覆盖回查确认：模型必须同时具备 bit-level packing、octet framing、nested length、count/layout、choice、conditional、parent-local termination、opaque bounded 和 unresolved boundary。当前草案补入 bit-level packing 后，才覆盖了审计中 Type 1 TV 和 4-bit value 的实际布局。此表是设计覆盖映射，不代表这些 occurrence 已通过 Runtime 测试。
+代表性覆盖回查确认：模型必须同时具备 bit-level packing、octet framing、nested length、count/layout、choice、conditional、parent-local termination、opaque bounded 和 unresolved boundary。当前草案补入 bit-level packing 后，才覆盖了审计中 Type 1 TV 和 4-bit value 的实际布局。此表按模型类别选取代表项，不是逐条 78 行 occurrence traceability matrix；78 项的具体源证据仍以 delegated-boundary audit 为准。此表不代表这些 occurrence 已通过 Runtime 测试。
 
 ## 8. 静态 Schema / Descriptor 检查
 
