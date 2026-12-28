@@ -133,12 +133,21 @@ Rust Core 不得依赖 Python。Python 绑定不得包含 NAS/PFCP 专用逻辑�
 
 Rust Protobuf 技术栈仍需决策。例如 `prost` + `prost-reflect`，或其他能够保留 Descriptor 信息的实现。选择时必须验证自定义 Option、未知字段/Option、源位置、确定性加载和 Python 值互操作要求。POC 使用的依赖不自动成为生产选型。
 
+生成和运行时边界在仓库架构层面明确如下：
+
+- DescriptorSet 生成是外部准备/构建步骤。它使用固定版本的 Schema 快照和单独固定版本的生成器工具链。Codec 库不打包也不调用 `protoc`。
+- 调用方将序列化 DescriptorSet 字节提供给 Python `Load` Facade。Python Facade 将字节传给 Rust Core；Core 在内存中解析和校验。Rust Core 的核心合同不接收文件系统路径，也不执行文件 I/O 或生成操作。
+- 本地/CI 生成产物写入被忽略的 `target/schema/<snapshot-id>/`，并作为临时产物。CI 可以在带来源元数据的情况下保留本次运行专属 Artifact。默认不将其提交到源码树。
+- 不从 NAS/PFCP Schema 快照生成协议专用 Rust/Python 模型代码并编译进包。DescriptorSet 是通用引擎消费的数据，不是生成的应用代码。
+- 未来若提供 Python 文件读取便捷 API，它也只是外层 I/O 适配器。必须读取字节后委托给同一个基于字节的 Load 合同。该便捷 API 不属于首期必需合同。
+
 ## 5. 测试、向量与性能基准归属
 
 - Rust 单元测试跟随所属 Crate；Rust 集成测试放在该 Crate 的 `tests/`。
 - 公共 Python 行为放在 `tests/python/`，测试已安装或 editable 的包边界，不直接导入 Rust 内部模块。
 - 跨语言 Golden Vector 放在 `tests/vectors/`。每条向量记录来源、输入字节、预期字段身份/存在性/值、消费边界、Encode 预期和错误。预期结果必须独立推导。
 - 固定版本协议 Schema 快照留在 `examples/`，不属于生成输出。
+- DescriptorSet 生成输出写入被忽略的 `target/schema/<snapshot-id>/`，并作为临时产物。生产库接收调用方提供的序列化 DescriptorSet 字节；Rust Core 不调用生成器，也不读取文件路径。
 - 生产性能基准放在 `benches/`，分别测量 Load 和热路径 Decode/Encode。
 - 历史可行性 POC 只能放在 `experiments/poc/`。生产 Crate 不得依赖 POC；POC 结果不构成一致性证据。
 
@@ -173,7 +182,7 @@ Rust Protobuf 技术栈仍需决策。例如 `prost` + `prost-reflect`，或其�
 2. **rust-check.yml**：格式、Clippy、Rust 单元/集成测试、依赖策略。
 3. **python-check.yml**：Ruff、Pyright、pytest、包元数据检查。
 4. **wheel-build.yml**：多平台 Wheel 矩阵、安装 Wheel、运行 Python API 冒烟测试。
-5. **schema-check.yml**：固定 Schema 来源、DescriptorSet 生成、生成漂移检查。
+5. **schema-check.yml**：在 `examples/**`、生成器锁定/配置或生成脚本变化时运行；验证固定版本来源，向 `target/schema/<snapshot-id>/` 生成 DescriptorSet，检查生成成功和确定性元数据，并可上传本次运行专属 Artifact。只有存在经过批准的已提交基线时，才要求逐字节漂移比较。
 6. **poc.yml**：只运行可行性实验；仅对 `experiments/poc/**` 路径变化触发，也支持手动启动。
 7. **release.yml**：Owner 批准后的 Tag/Release 流程。
 
