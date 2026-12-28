@@ -248,6 +248,28 @@ NAS Layout 语言目前定义了以下步骤：
 **NAS 优先门槛：** 在 NAS 映射/缺口审计完成并经过独立评审之前，不启动 PFCP 或 GTP 的详细映射，也不启动 Rust 生产实现。下一工作单元是第 1 项：解析三条 INCOMPLETE 规则，确定它们对 NAS 消息覆盖范围的实际影响。
 
 
+### 4.1.7 三条 INCOMPLETE 规则的准确影响
+
+已将三条规则从 Registry 追踪到固定版本的消息/IE 源定义。它们的影响不是“整个三个协议消息都不支持”，而是分别阻断特定结构分支或值路径。
+
+| 规则 ID | 具体源路径 | 边界/结构为何不完整 | 严格行为 | 如何补齐 |
+|---|---|---|---|---|
+| `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT` | `Non3gppDelayBudget.delay_budgets[]` → `Non3gppDelayBudgetEntry.packet_filter_present` → 条件字段 `packet_filters` | 每个 Entry 包含 2 个 Octet 的 Delay Value 和 1 个 Flag Octet。可选 QFI 列表有明确 Count。但可选 Packet Filter List 没有 Count，也没有每个 Entry 独立的 Length。其引用的 PacketFilterList 布局依赖 QoS Rule 的 Operation/Count，而该 IE 不携带这些信息。因此，多个 Delay Budget Entry 连续出现时，无法确定这个分支的边界。 | PFPI 选择 Packet Filter List 分支时 Fail Closed。不能猜测 Count，也不能把剩余全部字节当成当前 Entry 的内容。该规则不自动否定其他字段/分支。 | 需要规范澄清，或经过验证的判别/边界来源，使每个 Entry 的 Packet Filter List 结束位置可推导。通用 Repeat/Choice 构造器不能凭空产生线上缺失的信息。 |
+| `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT` | `PacketFilterComponent.component.unknown` → `UnknownPacketFilterComponent.value` | Component Type Octet 已知，但未知类型的 Value 宽度由该类型自身定义。Schema 不知道该类型的长度规则，因此无法定位下一个 Component。外层 Packet Filter 区域可以限定整体内容，但如果后面还有 Component，仅有外层边界仍不足以确定内部组件边界。 | 只有在独立已知的边界使 Value 唯一确定时，才可保留 Type Octet 和不解释的字节（例如已证明是最后一个剩余区域）。否则必须停止解析该 Packet Filter Contents 区域，或拒绝受影响的 Unknown 分支。不能从猜测的偏移继续解析。 | 补充规范规定的未知 Component Type 到宽度规则，或证明存在能够唯一确定边界的外层语法。当前 Descriptor 明确记录外部类型责任方未知；通用 Decoder 无法自行推断。 |
+| `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION` | `SorGeographicalAreaDescriptions.descriptions[]` → `SorGeographicalAreaDescription.type_of_shape` + `shape_description` | 外层列表有一个 Octet 的显式 Count。每个 Entry 有一个 Octet 的 Shape Type，但后续 Description 的宽度由 TS 23.032 Table 2a / §7.3 定义。NAS 源定义没有固定 TS 23.032 版本，也没有携带完整的 Type-to-Width 映射；至少一种 Shape 是变长的。因此只能确定起点，无法确定每个 Entry 的结束位置。 | 在每种 Shape Type 的宽度/终止规则明确之前，对受影响的地理区域描述序列 Fail Closed。外层 Count 不能单独确定每个 Entry 的字节边界。 | 固定适用的 TS 23.032 版本，并将 Type-to-Width 和变长 Shape 规则转录、验证为明确的类型化映射或 Delegate 合同。启用路径前，必须确认每种 Shape 的精确消费边界。 |
+
+#### 影响范围结论
+
+- 这是**三个局部能力/源边界阻断项**，不代表整个 5GMM 或 5GSM 消息集都不受支持。
+- 第一项阻断 Non-3GPP Delay Budget Entry 中 PFPI 置位的分支；其按 QFI Count 的分支有独立的显式计数。
+- 第二项阻断未知 Packet Filter Component 后的安全继续解析，除非其 Value 边界可以独立确定。
+- 第三项阻断无法根据固定源合同推导 Shape Description 宽度的 Entry 解析。
+- 当前三项均要求 Fail Closed。在源事实解决之前，必须继续保留在 NAS 支持矩阵中。
+- 默认补救措施不是增加通用构造器。这些案例主要暴露协议边界事实缺失或未解决。引擎不能自行编造这些事实。
+
+下一步审计需要继续识别这些字段所在的准确外层 IE/消息路径，并判断每条规则究竟阻断整个外层 IE、仅阻断受影响分支，还是只阻断未知元素之后的继续解析。必须结合父级 Layout 和规范条款确定范围，不能提前宣称支持。
+
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。
