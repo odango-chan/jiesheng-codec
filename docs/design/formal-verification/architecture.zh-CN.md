@@ -1,5 +1,7 @@
 # Jiesheng Codec — 总体架构
 
+[English](architecture.md) · [简体中文](architecture.zh-CN.md)
+
 **状态：** 设计基线，待评审  
 **日期：** 2026-12-28  
 **范围：** 协议无关的 Rust Codec；优先 NAS，其次 PFCP
