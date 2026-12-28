@@ -301,6 +301,84 @@ BER 必须以 ITU-T X.690 / ISO/IEC 8825-1 为依据。不能因为 DER、CER �
 
 不要定义一个通用 Tag 或 Length 节点，再让每种 Profile 自行解释。应使用 BERIdentifier、BERLength 等 Profile 限定名称。只有语义合同确实相同的地方才使用中性抽象。
 
+### 5.1.3 BER 线上结构与类型级合同
+
+本节给出第一版对照 X.690:2021 的工程条款映射，明确发送端选择和接收端义务。它尚未冻结最终支持子集。
+
+#### A. Identifier、Length、Contents 和 EOC
+
+普通 BER 编码依次包含 Identifier、Length 和 Contents Octets。只有不定长编码要求时才出现 End-of-Contents（EOC）。Length 只统计 Contents Octets，不包括 Identifier、Length 自身和 EOC。
+
+| 元素 | X.690:2021 | Encode 合同 | Decode 合同 |
+|---|---|---|---|
+| Identifier | 8.1.2 | 编码 Class、Primitive/Constructed 位和 Tag Number。Tag 0–30 使用低 Tag 形式；更大编号使用 base-128 高 Tag 形式。 | 保留完整 Tag 身份；拒绝截断/畸形高 Tag 形式和非法保留编码。 |
+| 确定短 Length | 8.1.3.3–8.1.3.4 | 一个 Octet 表示 0–127 的内容长度。 | 在父边界内准确消费对应数量的 Contents Octets。 |
+| 确定长 Length | 8.1.3.3、8.1.3.5 | 首 Octet 表示后续长度 Octet 数；后续 Octets 按无符号大端整数表示长度。禁止全 1 的长度长度标记。 | 拒绝截断、禁止的长度长度、算术溢出，以及超出父区域/输入边界的内容范围。 |
+| 不定长 Length | 8.1.3.6 | 编码为 0x80；仅允许用于 Constructed 编码。 | 解析完整嵌套编码，直到当前 Constructed 层级对应的 EOC。 |
+| EOC | 8.1.5 | 00 00 终止不定长 Constructed 值。 | 仅作为当前打开的不定长值的终止符合法。它不是通用子值，不能终止确定长度的父值。 |
+| Contents | 8.1.4 及类型条款 | 按 ASN.1 类型和有效 Tagging 编码。 | 校验类型专属 Contents，并准确消费声明的范围。 |
+
+BER 允许多种合法编码形式。X.690 §7.3 要求符合 BER 的接收端支持 BER 允许的所有替代形式。BER Decoder 不能仅因为发送端选择了另一种合法表示就拒绝输入。资源限制可以拒绝超过配置预算的输入，但必须报告资源限制，而不是 BER 格式错误。
+
+首个 Profile 必须明确最大 Tag Number、Length-of-Length、内容长度、嵌套深度、总分配量和工作量。这些是实现预算，不是对 X.690 的修改。语法有效但超过配置预算的值属于资源受限，不属于格式错误。
+
+#### B. 类型专属 Primitive/Constructed 规则
+
+P/C 位属于 Identifier。类型条款决定哪些形式合法。
+
+| ASN.1 类型 | X.690 条款 | BER 规则 |
+|---|---:|---|
+| BOOLEAN | 8.2 | Primitive；Contents 恰好一个 Octet。FALSE 为零；TRUE 可以是任意非零 Octet。 |
+| INTEGER | 8.3 | Primitive；一个或多个 Octets；有符号二进制补码；禁止冗余符号扩展 Octet。 |
+| ENUMERATED | 8.4 | 按关联 INTEGER 值编码；抽象类型仍然独立。 |
+| REAL | 8.5 | Primitive；正零和负零有规定处理；非零值使用规定的二进制或十进制形式。 |
+| BIT STRING | 8.6 | Primitive 或 Constructed。Primitive Contents 首 Octet 表示未使用 bit 数（0–7），后续为数据 bit。Constructed 形式递归包含有序 BIT STRING 分段。 |
+| OCTET STRING | 8.7 | Primitive 或 Constructed。Primitive Contents 是值的 Octets。Constructed 形式递归包含有序 OCTET STRING 分段。 |
+| NULL | 8.8 | Primitive；Contents 长度为零。 |
+| SEQUENCE | 8.9 | Constructed；组件按声明顺序出现。OPTIONAL/DEFAULT 组件可以缺省。 |
+| SEQUENCE OF | 8.10 | Constructed；元素编码按集合顺序出现。 |
+| SET | 8.11 | Constructed；BER 下组件顺序由发送端选择。OPTIONAL/DEFAULT 组件可以缺省。 |
+| SET OF | 8.12 | Constructed；Encode/Decode 不保证保留元素顺序。 |
+| CHOICE | 8.13 | 按选中分支编码；Identifier Tag 是所选类型的 Tag。 |
+| Tagged / prefixed type | 8.14 | 有效 Tag 以及 Explicit/Implicit 行为遵循 ASN.1 Tagged Type 定义。不能盲目给每个值再套一层 TLV。 |
+| ObjectIdentifier | 8.19 | Primitive；base-128 子标识符编码和 OID Arc 约束。 |
+| RelativeObjectIdentifier | 8.20 | Primitive；base-128 相对子标识符编码。 |
+| CharacterString 类型族 | 8.21–8.25 | 专属字符集和 Contents 规则；不能作为任意字节不校验处理。 |
+| UTCTime / GeneralizedTime | 11.8 / 11.7 | 专属时间词法和 Contents 规则。 |
+| DATE / TIME-OF-DAY / DATE-TIME / DURATION | 8.26 | 专属 Contents 规则；是独立抽象值，不是 GeneralizedTime 别名。 |
+
+这只是条款映射，不代表每一行已有完整结绳合同。完整标准矩阵还必须覆盖 ObjectDescriptor、EXTERNAL、EMBEDDED PDV、CHARACTER STRING、全部字符集、OID-IRI 形式以及源定义的 Tagged/Open Type。每一行都需要精确子条款、合法/非法示例、发送端替代形式、Decode 接受规则和资源行为。
+
+#### C. Constructed String 语义
+
+Constructed BIT STRING 和 OCTET STRING 是同一个抽象字符串的分段表示，不是通用嵌套值容器。
+
+- 分段顺序有意义；分段边界没有抽象语义。
+- 每段使用相同的 Universal String Type 编码。
+- 对 BIT STRING，除最后一段外，每段 bit 长度必须是 8 的倍数。
+- Decode 将各段负载拼接为一个抽象值。
+- Decode 校验分段类型/顺序、未使用 bit 数、Padding 和聚合边界。
+- 类型条款允许 Primitive/Constructed 两种形式时，BER Decode 必须都接受。
+
+抽象值不能把 BER 分段边界暴露成应用层集合元素。分段属于 BER 线上表示和 Decode Trace。
+
+#### D. Constructed 类型与 Tagging
+
+- SEQUENCE 保留声明顺序。Decode 根据源类型和 Tag 解析规则，将子编码映射到组件身份，并处理缺失的 OPTIONAL/DEFAULT 组件。
+- SET 的抽象组件无序。BER 允许发送端选择组件顺序。Decode 根据 Tag 识别组件，并按 ASN.1 类型合同处理歧义或重复赋值。
+- SEQUENCE OF 保留元素顺序。SET OF 不保证顺序保留。
+- CHOICE 本身不增加包装；直接编码所选分支。
+- IMPLICIT Tagging 替换有效 Tag，同时按规定保留底层类型的 Contents 和 Primitive/Constructed 行为。EXPLICIT Tagging 增加 Constructed 包装层，内部包含完整编码。
+- Tag 推导、嵌套 Tagging 和 AUTOMATIC TAGS 必须依据 X.680/X.690 精确规定，不能仅凭 Tag Number 猜测。
+
+BER Profile 必须独立建模组件身份与线上观察顺序。ASN.1 SET 不能继承 NAS SequenceLayout 的语义。
+
+#### E. BER、DER 和 CER 是独立 Profile
+
+BER 允许发送端选择多种合法形式，包括 Constructed 值的确定/不定长形式，以及类型允许的字符串 Primitive/Constructed 形式。DER 和 CER 增加规范化限制。它们是独立 Profile，不是更严格的 Decoder 开关。
+
+本设计中，BER 是第一套且当前唯一设计的 Profile。DER/CER 不在范围内。BER Encode 可以选择一种有文档说明的合法表示。BER Decode 必须在支持的类型子集和资源限制内接受所有合法替代形式。未来 DER/CER 必须有独立合同和一致性测试。
+
 ### 5.2 PER 是未来独立 Profile
 
 PER 由 ITU-T X.691 / ISO/IEC 8825-2 规定。它不是 BER 变体，也不使用 BER Identifier/Length/Contents 封装。
