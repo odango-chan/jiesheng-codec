@@ -5,9 +5,10 @@ Applies to every file under `docs/**`. This file supplements the repository root
 ## Ownership and location
 
 - All human-facing documentation belongs under `docs/`.
-- The generic Codec engineering design is owned by `docs/design/generic-codec/`. Formal proof methods are owned by `docs/verification/formal/`. Protocol-instance and runtime validation are owned by `docs/validation/`.
-- Every technical topic has exactly one canonical owner document. The document registers in `docs/design/generic-codec/README.md`, `docs/verification/formal/README.md`, and `docs/validation/README.md` are authoritative for their respective scopes.
+- The generic Codec engineering design is owned by `docs/design/generic-codec/`. Repository/package/workspace/tooling architecture is owned by `docs/design/repository/`. Formal proof methods are owned by `docs/verification/formal/`. Protocol-instance and runtime validation are owned by `docs/validation/`.
+- Every technical topic has exactly one canonical owner document. The document registers in `docs/design/generic-codec/README.md`, `docs/design/repository/README.md`, `docs/verification/formal/README.md`, and `docs/validation/README.md` are authoritative for their respective scopes.
 - `README.md` files are indexes. They summarize navigation and status; they do not duplicate technical contracts.
+- `docs/experiments/poc/` contains human-facing POC reports. POC source code belongs under `experiments/poc/`, never under `docs/` or production source directories.
 - `references/` is outside `docs/` by design. It contains imported evidence and historical material, not current normative documentation.
 - Do not create parallel copies, compatibility stubs, or moved notices unless an external link migration explicitly requires one. Update internal links instead.
 - Prefer repository-local copies for project schemas, examples, and historical artifacts. External project repositories may be cited for immutable provenance only; they must not be runtime, build, or reading dependencies when the source can be vendored. Normative standards remain external references.
