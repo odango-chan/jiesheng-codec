@@ -37,7 +37,7 @@ func loadIdentityRequestFixedVPlan(b testing.TB) *fixedHeaderPlan {
 	return plan
 }
 
-func TestGenericNasFixedHeaderPlan(t *testing.T) {
+func TestGenericNasFixedVMessagePlan(t *testing.T) {
 	plan := loadIdentityRequestFixedVPlan(t)
 	if plan.octets != 4 { t.Fatalf("fixed V prefix octets = %d, want 4", plan.octets) }
 	message := identityRequestFixedVMessage(t, plan)
@@ -82,7 +82,7 @@ func BenchmarkNasFixedVMessageEncode(b *testing.B) {
 
 func BenchmarkNasFixedVMessageDecode(b *testing.B) {
 	plan := loadIdentityRequestFixedVPlan(b)
-	wire := []byte{0x7e, 0x00, 0x56}
+	wire := []byte{0x7e, 0x00, 0x5b, 0x01}
 	messageType := plan.desc.Fields().ByName("message_type")
 	if messageType == nil { b.Fatal("message_type field missing") }
 	b.ReportAllocs()
