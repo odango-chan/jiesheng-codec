@@ -888,6 +888,103 @@ Only a verified source-schema defect or proven expressiveness gap can justify a 
 
 Any justified Schema correction must be proposed separately. Keep the vendored snapshot unchanged until an explicit, provenance-recorded refresh is approved.
 
+### 4.1.18 QoS Flow Parameter and N3QAI protocol review (TS 24.501 §9.11.4.12 / §9.11.4.36)
+
+This review covers QoS Flow Description parameters and the N3QAI grouping, QFI list and parameter structure. The baseline is TS 24.501 V19.6.2. Contents for N3QAI identifiers 07H–0DH also refer to TS 24.502 §9.3.1.1 table 9.3.1.1-2; the pinned baseline does not identify the exact edition of that external specification.
+
+#### 1. Three-octet QoS Flow Description header
+
+| Field | Wire position | Current Schema | Review |
+|---|---|---|---|
+| QFI | Octet 1, bits 6..1; bits 8..7 spare | 6-bit, range 1..63 | Matches |
+| Operation Code | Octet 2, bits 8..6; bits 5..1 spare | 3-bit enum + spare | Matches |
+| E bit | Octet 3, bit 7; bit 8 spare | 1-bit bool + spare | Bit layout matches |
+| Number of Parameters | Octet 3, bits 6..1 | 6-bit count, 0..63 | Matches |
+
+The parameter list is controlled by the count. Each parameter consists of Identifier(1) + Contents Length(1) + Contents(N). The current layout and length derivation rule match figures 9.11.4.12.3/9.11.4.12.4.
+
+**Finding: the joint E-bit/Count constraint has no independent rule.** Current `R-COUNT-QOS-FLOW-PARAMETERS` enforces Count=0 only for Delete. Other operations derive the count from the list. The specification additionally requires:
+- Create: E=0 is Reserved; E=1 indicates that the parameter list is included and Count must be non-zero.
+- Delete: E=0 and Count=0; E=1 is Reserved.
+- Modify: E=0 means extension; E=1 means replacement. Count must be non-zero in either case.
+- General rule: Count=0 when E indicates that the parameter list is not included. Count must be non-zero when E indicates inclusion, extension or replacement.
+
+The current Count Rule alone cannot prove E/Count validity. Add or complete a Conditional Rule/consistency rule over `operation_code`, `e_bit` and `number_of_parameters`. This expresses a protocol constraint and does not require a new CoreSyntax constructor.
+
+#### 2. QoS Flow Parameter Identifier and Value lengths
+
+| Identifier | Parameter | Normative Contents length | Current Schema representation | Review |
+|---:|---|---:|---|---|
+| `01` | 5QI | 1 | 8-bit `FiveQi` | Width matches; full value-domain semantics need review |
+| `02` | GFBR uplink | 3 | 8-bit Unit + 16-bit Value | Matches |
+| `03` | GFBR downlink | 3 | 8-bit Unit + 16-bit Value | Matches |
+| `04` | MFBR uplink | 3 | 8-bit Unit + 16-bit Value | Matches |
+| `05` | MFBR downlink | 3 | 8-bit Unit + 16-bit Value | Matches |
+| `06` | Averaging window | 2 | 16-bit | Matches |
+| `07` | EPS bearer identity | 1 | 4-bit EBI + 4 spare bits | Matches |
+
+GFBR/MFBR Unit=0 has direction-dependent semantics: a sender must not use 0 to signal a transmitted value; a receiver interprets received 0 as 1 Kbps under NOTE 2. Current Schema comments distinguish send and receive meanings and do not impose a value restriction that would incorrectly reject received 0. Preserve this distinction.
+
+The current 5QI `value_min=1` and `value_max=255` only exclude 0. They do not distinguish Reserved, Spare, Operator-specific and undefined values in the specification. This can describe the 8-bit wire range, but it is not a complete proof of 5QI semantic validity. Do not claim that all values 1..255 are defined standardized 5QIs. Preserve the raw 8-bit value and classify it according to the normative value domain and receiver handling.
+
+For an unsupported Parameter Identifier, the specification requires the receiving entity to discard the corresponding parameter. The current Unknown branch retains raw Contents under the outer Length. This supports lossless generic Codec Parse/Encode; the protocol entity must still implement discard semantics. Byte preservation by the Codec does not mean the application adopts an unknown parameter.
+
+#### 3. EPS Bearer Identity direction constraint
+
+The specification prohibits the UE from including the EBI parameter in any Mobile Originated 5GSM Message. Current `R-QFD-EPS-BEARER-IDENTITY-MO` uses a message-direction condition and has the correct direction: the branch is forbidden for MS-to-Network and is not prohibited by this rule for Network-to-MS.
+
+However, the current Rule Summary uses PDU SESSION MODIFICATION REQUEST as its example, making the stated scope narrower than the normative rule. Verify whether the same `QosFlowParameter` is reused by all relevant message contexts, and ensure direction is supplied by the actual enclosing message context rather than hard-bound to one message name. This is a rule-scope/context completeness check, not a confirmed wire-layout error.
+
+#### 4. N3QAI grouping and wire layout
+
+The N3QAI IE Value is a concatenation of one or more N3QAI Blocks. Each Block contains:
+
+1. Number of QFIs: 1 octet;
+2. QFI List: the corresponding number of QFI octets;
+3. Number of N3QAI Parameters: 1 octet;
+4. Parameter List: the corresponding number of Parameters.
+
+Each Parameter consists of Identifier(1) + Contents Length(1) + Contents(N). Current `R-N3QAI-LAYOUT`, `R-N3QAI-ENTRY-LAYOUT`, both Count Rules, Parameter Layout and Length Rule cover these levels. N3QAI IE Value has a minimum of 6 octets, corresponding to a minimum complete IE length of 9 octets. Current `value_min_octets: 6` is correct, not a length mismatch.
+
+#### 5. N3QAI Parameter Identifiers and delegation boundary
+
+| Identifier | Parameter | Current representation | Review |
+|---:|---|---|---|
+| `01` | 5QI | Reuses `FiveQi` | Correct reuse |
+| `02`–`05` | GFBR/MFBR UL/DL | Reuses `QosFlowBitRate` | Correct reuse |
+| `06` | Averaging window | Reuses `AveragingWindow` | Correct reuse |
+| `07`–`0D` | Resource type, Priority, PDB, PER, MDBV, DL/UL packet loss rate | Delegated Contents | NAS boundary is explicit; value structure delegated to TS 24.502 |
+| `0E` | ARP | 1 octet, range 1..15 | Matches |
+| `0F` | Periodicity | Raw bytes bounded by outer Length | NAS boundary matches; numeric width/encoding semantics need further normative evidence |
+
+TS 24.501 explicitly states that Contents for 07H–0DH follow TS 24.502 table 9.3.1.1-2. The current Delegated Rule correctly marks the NAS parameter boundary as known, while the external value domain remains unresolved. “Boundary known” must not be reported as “contents semantics proven”.
+
+Unsupported N3QAI Parameter Identifiers must be discarded by the receiving entity. The length prefix lets the Codec skip an unknown parameter and continue with subsequent parameters in the same list. Preserve raw bytes for generic Parse/Encode if needed; perform discard at the protocol-consumption layer.
+
+#### 6. N3QAI QFI spare-value handling risk
+
+TS 24.501 table 9.11.4.36.1 states: QFI 0 is Reserved; 1..63 are QFIs; all other values are Spare, and the UE shall ignore a Spare value when received.
+
+Current `N3qaiQosFlowIdentifier.qos_flow_identifier` is a complete 8-bit field but also sets `value_min: 1` and `value_max: 63`. If these constraints participate in Decode/Parse rejection, they would incorrectly reject Spare values 64..255 that the specification says to ignore, potentially preventing subsequent QFIs/parameters from being parsed. If they are only used for Encode/business constraints, that separation must be explicit; they must not be treated as the generic parser's valid input boundary.
+
+Record this as a **high-priority semantic risk; runtime impact unproven**:
+- Parse must be able to read and preserve the complete 8-bit QFI octet.
+- The protocol-consumption layer treats 1..63 as usable QFIs.
+- Values 64..255 are ignored as Spare without disrupting subsequent Block boundaries.
+- Value 0 is Reserved and must not be conflated with Spare's “ignore” semantics.
+- Encode should still emit only valid QFI values under the protocol's sending rules. Express this separately in the Encode contract and receive semantics.
+
+#### 7. Current disposition
+
+- The QoS Flow Description header, parameter layout and fixed widths of known parameters are largely consistent.
+- **The E-bit/Number-of-Parameters joint constraint lacks an independent rule**. This is a confirmed Schema/Rule coverage gap.
+- The 5QI min/max is not a complete normative value-domain description.
+- The EBI direction restriction has the right direction, but its message-context coverage needs verification.
+- N3QAI grouping, dual counts, parameter length boundaries and known Identifier mappings have corresponding rules. The IE Value minimum of 6 octets is correct.
+- N3QAI 07H–0DH have known NAS boundaries, but the exact TS 24.502 edition and value domains remain unresolved.
+- **N3QAI QFI values 64..255 may be rejected prematurely by current min/max metadata**. Confirm where Runtime consumes this metadata.
+- This round updates audit documentation only. No pinned Schema, Registry, Runtime or Rust code was changed. No Codec was executed; no runtime defect is claimed as reproduced.
+
 ## 7. Completion criteria
 
 This mapping is complete when:
