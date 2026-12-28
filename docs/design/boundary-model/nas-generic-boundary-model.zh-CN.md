@@ -132,9 +132,9 @@ CountOf 只回答“有几个”，不回答“每个元素多长”。若 Eleme
 
 ### 4.2 成功不变量
 
-对输入 slice 长度 N，成功结果必须满足：
+对输入 slice 长度 N bits，成功结果必须满足：
 
-`0 <= consumed <= N`
+`0 <= consumed_bits <= N`
 
 并且：
 
@@ -216,6 +216,100 @@ Protobuf 用来承载消息结构和选项元数据。Runtime 通过显式 NAS m
 | 未知且无边界 | NotEstablished | Schema 错误/阻断，不生成可执行消费路径 |
 
 现有 `DELEGATED_STRUCTURE` 不能直接解释成 `ConsumeRest`。它只表示该字段的内部结构由委托结构规则处理；委托结构仍必须有自己的 bounded input contract。
+
+
+### 6.4 Descriptor 是输入，Compiled Wire Plan 才是 Runtime 执行对象
+
+当前 NAS Protobuf contract 已经采用 custom options 承载 wire metadata。它不是把 NAS 线上格式编码进 Protobuf 本身，而是把 NAS 结构与线上规则显式关联。
+
+现有 nascodec.v1 contract 已提供以下入口：
+
+| Descriptor 位置 | 现有 option | 作用 |
+|---|---|---|
+| FileOptions | (nas_file) | Schema 身份、版本、规范引用、完整规则注册表 |
+| MessageOptions | (nas_message) | 顶层 NAS 消息定义、方向、消息类型、字段号策略 |
+| MessageOptions | (nas_ie) | 一个 IE value-part message 的规范身份与长度合同 |
+| MessageOptions | (nas_wire) | 固定 bit 区域、消息 value 宽度、布局规则引用 |
+| MessageOptions | (nas_envelope) | 安全/透明 envelope 角色、选择条件和 payload 边界 |
+| FieldOptions | (nas) | IEI、格式、category、顺序、presence、bit 坐标、长度/条件/Choice/Count/Placement/Delegation 引用 |
+
+规则不散落在自由文本里。它们通过 (nas_file).rules 以稳定 ID 注册，并在同一个 FileDescriptorSet 中序列化。Runtime 不需要再读取一份旁路 JSON 规则文件。Notes、summary 和字段名都不是可执行规则来源。
+
+**设计约束：Descriptor 不应被 Runtime 逐字段临时解释。** Loader 应先完成一次确定性的编译：
+
+1. 从 FileDescriptorSet 解析并注册所有 custom option extension。
+2. 读取 (nas_file)，校验 schema version、rules registry version 和规则 ID 唯一性。
+3. 遍历 message / field descriptor，建立稳定的全限定 message/field 索引。
+4. 解析所有 rule reference，检查目标存在、kind 匹配、readiness 可执行、引用作用域正确。
+5. 将 Protobuf message tree、field options、structured rules 合成为内部 Compiled Wire Plan。
+6. 对 Compiled Wire Plan 执行静态边界验证；全部通过后才允许 Encode/Decode。
+
+Compiled Wire Plan 是 Runtime 的只读执行对象。它可以在加载时建立索引和预计算偏移，但不得改变 Descriptor 声明的线上语义。相同 Descriptor bytes、相同 Engine contract version 和相同 LoadOptions 必须得到等价的 Compiled Wire Plan。
+
+### 6.5 Protobuf metadata 到通用边界模型的映射
+
+| 现有 NAS option / rule | 编译后的通用模型 | 约束 |
+|---|---|---|
+| format, category, iei, iei_width_bits, length_indicator | NAS-specific Wire Framing node | 只能由 NAS backend 解释；不得推广为通用 BER/TLV 假设 |
+| value_min_octets, value_max_octets | Value Bounds | 与 IEI/length indicator 分开检查；bounds 指 value part，不包含外层 IEI/LI |
+| bit_octet, bit_msb, bit_width, value_bits | BitRange / FixedBits | 依照 contract 定义的 bit numbering 规则转换为内部 bit offset；不得自行反转 bit order |
+| NasFixedBitRegion in (nas_wire) | FixedBits(value) | 对未建模 spare/reserved bits 做显式 Encode/Decode 检查 |
+| encoding_order | Ordered Layout | 只作为明确声明的线上顺序；不使用 Proto field number 或 descriptor declaration order 代替 |
+| presence, condition_rule_id, NasConditionRule | Conditional(PresenceRelation, Predicate) | 必须保留必要/充分/双向关系；不能简化成普通 optional |
+| repetition, count_rule_id, NasCountRule | Repeat + CountOf | Count 与 element layout 联合验证；count 不自动提供变长 element 的边界 |
+| element_layout_rule_id, NasElementLayoutRule, NasLayoutStep | Ordered Composite Layout | FIELD、LENGTH_FIELD、ONE_OF_VARIANT、REPEATED_ELEMENT、CONDITIONAL_BLOCK、DELEGATED_PAYLOAD、END 各有确定语义 |
+| length_derivation_rule_id, NasLengthDerivationRule | LengthOf(measure, scope, inclusion) | 必须确定长度单位、被测范围、是否包含 length field 自身 |
+| length_width_rule_id, NasLengthWidthRule | Length Prefix Width Selection | discriminator/direction case 必须唯一命中；不可用默认值掩盖缺失 case |
+| discriminator*, NasDiscriminatorSourceKind | Choice(selector, variants) | selector 来源及其消息作用域必须可解析；每个分支有独立边界 |
+| placement_rule_id, NasPlacementRule, NasPlacementSegment | ParentLayoutPosition / Placement | variable position 不得被误当成 ParentEnd；共享 octet 要结合 bit 坐标处理 |
+| delegation_rule_id, NasDelegatedRule | Delegated(Boundary, SemanticOwner) | boundary_known=false 或 readiness=INCOMPLETE 时不得生成可执行消费路径 |
+| decoder_only | NonWireField | 仅为解码侧证据，不得进入 Encode wire layout |
+| NasEnvelopeMetadata | Envelope + Bounded Payload | envelope 选择条件和 payload boundary 都必须显式；不得从消息名推断 |
+| NasRuleDefinition.readiness | Rule Execution Gate | INCOMPLETE 必须 fail closed；DELEGATED 仅在边界已知时允许按 opaque bounded payload 处理 |
+
+这里的“映射”不是给每个 Protobuf 字段新增一套平行的 Boundary enum。现有 custom options 是 NAS 源合同；Loader 将其编译成通用、协议中立的内部模型。通用模型不反向写回 Protobuf，也不要求 NAS Schema 采用通用 Codec 的内部类型命名。
+
+### 6.6 三个具体映射例子
+
+**例 A：Type 1 TV 半 octet 字段**
+
+- format/category 声明 NAS Type 1 occurrence。
+- iei + iei_width_bits=4 声明 IEI 的半 octet 宽度。
+- value_bits=4 声明同一 octet 中 value 的宽度。
+- bit_octet/bit_msb/bit_width 描述 value-part 内部字段坐标；若字段就是整个 half-octet value，坐标必须与该 value part 的定义一致。
+- 编译结果是一个共享 octet 的 packed framing node，而不是“完整 IEI octet + value octet”。
+
+**例 B：Type 4 TLV 的 DNN**
+
+- occurrence 的 format/category/iei/length_indicator 描述 NAS TLV framing。
+- value_min_octets/value_max_octets 约束完整 DNN value part。
+- DNN 内部 APN label length 由 DNN semantic parser 在外层授予的 bounded slice 内解释。
+- 外层 NAS IE length 与内层 APN label length 不得合并；任何内层读取不得越过 DNN slice。
+
+**例 C：Count + 变长元素**
+
+- NasCountRule 把 count field 绑定到 repeated list，并定义 count 的来源。
+- NasElementLayoutRule 定义每个 element 的布局和终止条件。
+- 若 element layout 没有 per-element length、固定宽度、可证明的终止标记或其他可计算边界，编译器必须拒绝该执行路径。不能因为 count 已知就把父级剩余内容平均分配给元素。
+
+### 6.7 Descriptor 静态检查与未闭合项
+
+Loader / Descriptor validator 至少必须检查：
+
+1. 每个顶层 NAS message field 都有明确 wire role，且与 presence、IEI、format、order 一致；decoder-only field 不进入 wire output。
+2. 每个 IEI width、IE category、IE format、length indicator 组合合法；Type 1 shared-octet 布局不能被编译成两个独立 octet。
+3. 所有 field bit ranges 位于其父级 value range 内，不重叠（除非显式共享/组合规则允许），并遵守 bit coordinate contract。
+4. 所有 rule ID 唯一、引用存在、rule kind 匹配、引用作用域正确。
+5. LengthOf 的 length field、measured region、单位、包含规则和 width rule 完整；长度计算使用 checked arithmetic。
+6. CountOf 的 count field 与 repeated list 一一绑定；element layout 能独立确定每个 element 的边界。
+7. Choice 的 discriminator source 唯一可解析，case 不重叠；每个分支都有明确 boundary。
+8. ConsumeRest / ParentEnd 只能绑定已知的局部 parent slice，且在该布局中为终止操作。
+9. Delegated payload 必须声明 boundary；语义委托不能扩大父级授予的 slice。
+10. INCOMPLETE rule、unknown boundary、缺失长度 case 或歧义 selector 均阻止相关 message 的执行。
+
+当前已知的 Non-3GPP Delay Budget、Unknown Packet Filter Component、SOR GAD、Time Duration 证据缺口必须继续保留为各自的 NOT ESTABLISHED / INCOMPLETE 状态。Descriptor 有字段、规则 ID 或 delegated 标记，不代表其边界已经闭合。
+
+**本轮不提出新增 Protobuf option 字段。** 先用现有 nascodec.v1 contract 做映射覆盖验证。如果逐条 Descriptor 检查证明某项边界合同确实无法表达，再提出最小、向后兼容的 option 增量；不得为了让抽象模型看起来完整而预先扩展 Descriptor。
 
 ### 6.3 与 ASN.1 的关系
 
