@@ -1,0 +1,120 @@
+# NAS INCOMPLETE 规则影响范围审计——Registry v8
+
+**结论：** 已完成固定版本中三条 `INCOMPLETE` 规则的影响路径映射。默认不将任何一条规则扩大为整条消息失败。只有实际遇到受影响的嵌套线缆路径时，才执行 fail-closed。
+
+## 1. 固定基线
+
+- 来源：`odango-chan/ca-schemas` 提交 `73b5a7cba27c92217933cec87d414cf408812888`
+- Vendored Schema：2.4.0
+- Registry：v8，共 833 条规则
+- 本地源文件：`examples/NAS/schema/nas_rules.proto`、`nas_5gsm.proto`、`nas_5gsm_ies.proto`、`nas_5gmm.proto`、`nas_5gmm_ies.proto`
+- 以下三条是 Registry v8 中仅有的 `readiness=INCOMPLETE` 规则。
+
+## 2. 影响范围汇总
+
+| 规则 | 分类 | 准确影响路径 | 实际影响 |
+|---|---|---|---|
+| `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT` | 已知线缆边界缺口 | `PduSessionModificationRequest.non_3gpp_delay_budget.delay_budgets[].packet_filters` | 仅 PFPI=1 的 Packet Filter 分支不完整。当前源规则要求该分支 fail-closed。IE 中其他字段（包括有计数的 QFI 列表）不会因此变成不完整。 |
+| `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT` | 前向兼容缺口，不是已知 0xC9 协议要求 | 当组件类型未知时的 `QosRule.packet_filters.packet_filters[].components[]`；也可能出现在上面的 Non-3GPP Delay Budget 路径 | 已知组件类型仍有类型化定义。未知类型无法从类型表推导 Value 宽度。只有外层 PacketFilter 内容边界明确时，才能将剩余内容作为 Opaque Tail 保留；否则停止解析并 fail-closed。 |
+| `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION` | 外部类型表/委托宽度缺口 | `RegistrationAccept.sor_transparent_container.update_data.additional_parameters.sor_snpn_si_ls` → 本地化 SNPN/GIN Info List → `SorSnpnInfo.location_assistance_information.geographical_area_descriptions.descriptions[].shape_description` | 仅在 Presence Flag 选择该路径时，嵌套 Geographical Area Description 分支不完整。其他 SOR Payload 分支及 Registration Complete 固定长度的确认形式不受影响。 |
+
+## 3. 逐条结论
+
+### 3.1 `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT`
+
+**规范来源：** 3GPP TS 24.501 V19.6.2 §9.11.4.37、表 9.11.4.37.1 和图 9.11.4.37.2。
+
+**消息/IE 出现位置：**
+
+- 消息：`PduSessionModificationRequest`（5GSM Message Type `0xC9`）。
+- 字段：`non_3gpp_delay_budget`，IEI `0x73`，TS 24.501 §8.3.7.16。
+- 嵌套值：`Non3gppDelayBudget.delay_budgets[]`。
+- 不完整字段：`Non3gppDelayBudgetEntry.packet_filters`，由 Packet Filter Present Indicator（PFPI）选择。
+
+每个 Entry 包含固定两字节的 Delay Value 和一个 Flag Octet。QFI 分支有明确的 QFI Count，因此可以独立确定边界。Packet Filter 分支复用 `PacketFilterList`，但该 Wrapper 和每个 Delay Budget Entry 都没有 Packet Filter Count 或 Entry Length。
+
+当多个 Delay Budget Entry 连续编码时，无法区分一个 Entry 中 Packet Filter List 的结束位置和下一个 Entry 的起始位置。源数据将其记录为 `C-NON-3GPP-DELAY-BUDGET-PF-LIST-BOUNDARY`。
+
+**处理结论：** 当 PFPI 分支选择 Packet Filter 时，按照当前 Registry 规则 fail-closed。不能将整个 `PduSessionModificationRequest` 标记为 unsupported。不能猜测该列表一直延伸到外层 IE 末尾。
+
+源侧探测记录包含一个外层长度有效、PFPI=1 的向量。108-rule 0xC9 子集将其拒绝为 `INCOMPLETE_RULE`。这证明了声明的 fail-closed 行为，不代表生产 Codec 已完整实现。
+
+### 3.2 `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT`
+
+**规范来源：** 3GPP TS 24.501 V19.6.2 §9.11.4.13、表 9.11.4.13.1。
+
+**Schema 路径：**
+
+`RequestedQosRules.qos_rules[] → QosRule.packet_filters → PacketFilterList.packet_filters[] → PacketFilter.components[] → PacketFilterComponent.unknown`。
+
+`RequestedQosRules` IE 出现在：
+
+- `PduSessionModificationRequest.requested_qos_rules`（IEI `0x7A`，§8.3.7.7）；
+- `PduSessionEstablishmentAccept.authorized_qos_rules`（必选 LV-E，§8.3.2.1.1）；
+- `PduSessionModificationCommand.authorized_qos_rules`（IEI `0x7A`，§8.3.9.6）。
+
+同一个 `PacketFilterList` 类型也被 `Non3gppDelayBudgetEntry.packet_filters` 引用。
+
+Type Octet 决定组件格式。对于当前 Schema 未建模的组件类型，无法从现有类型化组件表推导其 Value 宽度。源 Registry 将其明确标记为前向兼容边界，而不是已知的 0xC9 协议要求。
+
+**边界区别：**
+
+- 在 QoS Rule 中，外层 `PacketFilter` 有 `length_of_packet_filter_contents`。它能确定整个 Packet Filter Contents 的边界。未来若要保留未知类型，可以将其 Type Octet 和该有界 Contents 的剩余字节作为一个 Opaque Tail 保存，然后停止解析该 PacketFilter 中后续组件。不能假装 Opaque Tail 就是某个具有独立边界的组件 Value。
+- 在 Non-3GPP Delay Budget 分支中，外层 List/Entry 没有每项 Length 或 Count。因此，另一个 `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT` 缺口会阻止安全确定 List 边界。
+
+**处理结论：** 已知组件类型不受影响。未知组件类型仍不支持，除非 Runtime 接受并实现有界 Opaque Tail 保留合同。不能把它扩大成所有 QoS Rules 或所有 PacketFilter List 都失败。
+
+### 3.3 `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION`
+
+**规范来源：** 3GPP TS 24.501 V19.6.2 §9.11.3.51、表 9.11.3.51.5 和图 9.11.3.51.11C；Shape 编码引用 3GPP TS 23.032 §7.3 和表 2a。
+
+**顶层消息/IE 出现位置：**
+
+- 消息：`RegistrationAccept`。
+- 字段：`sor_transparent_container`，IEI `0x73`，§8.2.7.21。
+- `RegistrationComplete` 中也存在同名字段，但该出现位置固定为 17 个 Value Octet，表示确认形式。它不能包含 Update Data/GAD 分支，因此不受本规则影响。
+
+**准确嵌套路径：**
+
+```text
+RegistrationAccept.sor_transparent_container
+  .update_data
+  .additional_parameters
+  .sor_snpn_si_ls
+  .ch_controlled_prioritized_list_of_preferred_snpns_for_localized_services
+     .snpn_infos[]
+  或
+  .ch_controlled_prioritized_list_of_preferred_gins_for_localized_services
+     .gin_infos[]
+  .location_assistance_information
+  .geographical_area_descriptions
+  .descriptions[]
+  .shape_description
+```
+
+本地化 SNPN 和 GIN Info List 都复用 `SorSnpnInfo`，因此两条路径最终都会到达同一个不完整的 Shape Description 字段。只有当 SOR Update Data/Additional Parameters 的 Flag 包含 SOR-SNPN-SI-LS，Localized Info 包含 Location Assistance Information，且 GADI 选择 Geographical Area Descriptions 时，才会进入该路径。
+
+NAS Schema 能确定 `shape_description` 在 `type_of_shape` 之后开始，但不能确定结束位置。TS 23.032 表 2a 根据 Shape Type 决定宽度，且至少一种 Shape Type 是变长的。TS 24.501 V19.6.2 的该引用没有声明同步的 TS 23.032 版本。外层 `SorSnpnInfo` Length 能限定整个 Info Record，但仅凭它无法确定该字段及后续 Optional Field 的边界。
+
+**处理结论：** 缺失的是固定版本、类型化的 Shape Width 定义或经过评审的 Delegate 合同，不是每次调用由用户传入的 Context。在该来源补齐之前，选择 GAD 路径时必须 fail-closed。其他 SOR 分支（包括确认形式）不受这一具体 Incomplete 规则影响。
+
+## 4. 消息覆盖结论
+
+Registry 中的三条 INCOMPLETE 规则不意味着三条完整 NAS 消息都不支持。
+
+- 已知的 0xC9 缺口，是 PDU SESSION MODIFICATION REQUEST 中一个有条件的嵌套分支。
+- Unknown Packet Filter Component 是前向兼容情况，只影响未知组件类型；已知类型化组件不受影响。
+- SOR 缺口，是 Registration Accept 的 SOR Update Data Payload 中一个深层嵌套的 Optional 分支。Registration Complete 的固定确认形式不受影响。
+
+因此，正确的覆盖口径应是 **消息 + 字段路径 + 选择条件**，而不是整条消息的二元 supported/unsupported 标签。
+
+## 5. 剩余决策
+
+1. **Delay Budget：** 除非规范来源给出确定的 Per-entry Boundary，否则 PFPI 分支继续 fail-closed。调用方 Context 无法修复缺失的线上边界。
+2. **Unknown Packet Filter Component：** 决定通用 Value Model 是否支持有界 Opaque Tail 保留，并在该位置停止组件解析。该合同被接受并测试之前，未知类型继续 unsupported。
+3. **SOR Shape Description：** 确定并固定适用的 TS 23.032 Release/类型表数据，再将其建模为静态类型化 Schema/Registry 数据或有界 Delegate。不能要求每个调用方提供 Shape Width。
+4. 完成上述决策后，再将剩余 ELEMENT_LAYOUT、DELEGATED_STRUCTURE、LENGTH_DERIVATION、COUNT 和 PLACEMENT 规则映射到通用合同。现有全局设计门禁未解除前，不启动生产 Rust 实现。
+
+## 6. 证据边界
+
+本报告将 Registry 规则引用映射到具体 Descriptor 消息/字段路径，并记录准确的条件范围。它没有重新推导每一条规范条款，没有确定引用的 TS 23.032 Release，也不声称 Runtime 已支持任何这些路径。固定来源 Registry 中的三条规则仍保持 `INCOMPLETE`。
