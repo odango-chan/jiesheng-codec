@@ -985,6 +985,98 @@ Record this as a **high-priority semantic risk; runtime impact unproven**:
 - **N3QAI QFI values 64..255 may be rejected prematurely by current min/max metadata**. Confirm where Runtime consumes this metadata.
 - This round updates audit documentation only. No pinned Schema, Registry, Runtime or Rust code was changed. No Codec was executed; no runtime defect is claimed as reproduced.
 
+### 4.1.19 Remote UE Context List protocol review (TS 24.501 §9.11.4.29)
+
+This round reviews the Remote UE Context List IE, an individual Remote UE Context, Remote UE ID variants, and the protocol/address information block. The normative baseline is TS 24.501 V19.6.2. External references include TS 23.003 (NAI), TS 33.503 (PRUK ID), TS 24.554 §11.3.33 (HPLMN ID), and TS 24.007 (IE length formats). Not all referenced editions are pinned by the current TS 24.501 baseline. Conclusions are therefore limited to boundaries and encodings explicitly defined by NAS.
+
+#### 1. Outer IE structure and minimum length
+
+The IE is Type 6, with a minimum complete IE length of 16 octets and maximum of 65538 octets. A Type 6 IE consists of IEI, a two-octet Length and Value. Therefore the minimum Value is 13 octets. Current Schema `value_min_octets: 13` is correct.
+
+The Value consists of:
+1. Number of Remote UE Contexts: 1 octet;
+2. That many Remote UE Contexts;
+3. Each Context starts with a 1-octet Context Length.
+
+Current `R-REMOTE-UE-CONTEXT-LIST-LAYOUT`, `R-COUNT-REMOTE-UE-CONTEXTS` and `R-REMOTE-UE-CONTEXT-LAYOUT` cover this structure. The Count range 1..255 is consistent with the IE minimum requiring at least one minimum-size Context.
+
+Context Length is interpreted as the number of octets following the length field. TS 24.501 shows the length field but does not explicitly state whether it includes itself. The current Schema adopts the following-octets convention and records that assumption. This convention is consistent with other self-delimiting entries in the same specification, but it must remain an explicit assumption rather than being presented as a verbatim normative statement.
+
+#### 2. Remote UE ID type and format
+
+| ID Type | ID Format | Current Schema variant | Review |
+|---|---|---|---|
+| UP-PRUK ID | NAI | UTF-8 NAI string | NAS type/format combination matches; NAI contents delegated to TS 23.003 |
+| CP-PRUK ID | NAI | UTF-8 NAI string | Matches; NAI contents delegated to TS 23.003 |
+| UP-PRUK ID | 64-bit string | 8-octet binary value | Matches |
+| CP-PRUK ID | 64-bit string | No oneof branch selected | This combination is not defined by TS 24.501; keep unresolved rather than guessing its format |
+| IMEI | Format bit does not select the variant | 5GS Mobile Identity Value Part | Current branch selected by ID Type; contents delegated to §9.11.3.4 |
+| IMEISV | Format bit does not select the variant | 5GS Mobile Identity Value Part | Same as above |
+
+Remote UE ID Length is one octet and is derived from the octet count of the raw ID contents. The IMEI Value Part is 8 octets, IMEISV is 9 octets, the 64-bit string is 8 octets, and NAI uses its UTF-8 byte length. Current `R-LENGTH-REMOTE-UE-ID` records these length sources.
+
+**Cross-condition requiring review:** `R-REMOTE-UE-ID-VARIANT` leaves CP-PRUK + 64-bit string undefined. However, `R-REMOTE-UE-HPLMN-ID-PRESENCE` includes both UP-PRUK and CP-PRUK in the condition “PRUK ID + 64-bit string implies HPLMN ID present”. The HPLMN description in the table uses the generic term “PRUK ID”, while the preceding ID-content description explicitly defines the 64-bit string encoding only for UP-PRUK. Under the current rules, CP-PRUK + 64-bit string may require an HPLMN ID but has no selected Remote UE ID content variant. Do not assume this combination is either valid or invalid. Reconcile the two conditions using the applicable definitions in TS 33.503 / TS 24.554 or a normative clarification. Record this as an **open specification interpretation / condition-consistency risk**.
+
+#### 3. Remote UE ID type octet
+
+Bit 4 of the second Context octet is ID Format; bits 3..1 are ID Type; bits 8..5 are Spare. Current Schema bit widths and fixed-zero region match.
+
+ID Type codes:
+- 001: UP-PRUK ID;
+- 010: CP-PRUK ID;
+- 011: IMEI;
+- 100: IMEISV;
+- All other codes are Reserved.
+
+Current enum marks 000 and 101..111 as Reserved. The field preserves the complete 3-bit wire space. Reserved codes must not be mistaken for an unknown length format. Receive handling for Reserved ID Types belongs in the protocol-layer contract; the generic Parser only needs to read the bits and preserve the Context Length boundary.
+
+#### 4. Protocol octet: previously recorded normative text conflict
+
+The Protocol Octet follows the Remote UE ID:
+- bits 3..1: Protocol Used;
+- bit 4: TPRI4I;
+- bit 5: UPRI4I;
+- bits 8..6: Spare.
+
+Current Schema follows figure 9.11.4.29.2 and the individual UPRI4I/TPRI4I table entries: UPRI4I is bit 5, TPRI4I is bit 4, Protocol is bits 3..1, and bits 8..6 are Spare.
+
+However, another sentence in table 9.11.4.29.2 says bits 4..8 are Spare, contradicting the bit 4/bit 5 indicator fields in the same table and the figure. Existing `C-REMOTE-UE-CONTEXT-PROTOCOL-SPARE-BITS` records the conflict and sets `DO_NOT_ENFORCE_PENDING_REVIEW`. Review of the published specification text confirms that the conflict remains. There is insufficient evidence to remove the conflict record or change the current figure-based mapping.
+
+Protocol Used codes are 000 No IP info, 001 IPv4, 010 IPv6, 100 Unstructured and 101 Ethernet; other values are Reserved. Current enum mapping matches.
+
+#### 5. Address Information variants
+
+| Protocol / Indicator | Address Information | Current Schema |
+|---|---|---|
+| IPv4, UDP=0, TCP=0 | IPv4 Address (4 octets) | `ipv4_address_information` |
+| IPv4, UDP=1, TCP=0 | IPv4 + UDP Port Range (8 octets) | `ipv4_udp_port_range_information` |
+| IPv4, UDP=0, TCP=1 | IPv4 + TCP Port Range (8 octets) | `ipv4_tcp_port_range_information` |
+| IPv4, UDP=1, TCP=1 | IPv4 + UDP Range + TCP Range (12 octets) | `ipv4_udp_tcp_port_range_information` |
+| IPv6 | /64 Prefix (8 octets) | `ipv6_address_information` |
+| Ethernet | MAC Address (6 octets) | `ethernet_address_information` |
+| Unstructured / No IP info | No Address Information | No address oneof branch |
+
+When both port ranges are present, the normative order is IPv4 Address, UDP Port Range, then TCP Port Range. Each Port Range is Lowest Port(2) + Highest Port(2). Current Schema field order and fixed lengths match.
+
+Current `R-REMOTE-UE-ADDRESS-INFORMATION-VARIANT` selects the oneof using Protocol Used and, for IPv4, the two indicator bits. For IPv6, Ethernet, Unstructured and No IP info, the indicator bits must not be reinterpreted as IPv4 port fields. The specification does not explicitly require these two bits to be forced to zero for non-IPv4 protocols. No such restriction is added in this round. Handling of Reserved Protocol Used codes remains a protocol-layer concern; parsing must not guess an address length to continue.
+
+#### 6. HPLMN ID
+
+HPLMN ID is an optional fixed 3-octet field. It is encoded as the Value Part of the PLMN ID IE in TS 24.554 §11.3.33, starting from its second octet. Current Schema fixed length and Delegated Rule correctly distinguish “NAS boundary known” from “external value domain delegated”.
+
+The TS 24.554 reference in TS 24.501 does not pin an exact edition. PLMN content semantics therefore remain Delegated and must not be reported as independently proven. Its presence condition remains subject to the CP-PRUK + 64-bit string cross-condition issue in section 2.
+
+#### 7. Current disposition
+
+- Remote UE Context List Value minimum of 13 octets is correct, corresponding to a 16-octet minimum complete Type 6 IE.
+- Context Count, individual Context Length and Remote UE ID Length have corresponding structure/derivation rules. The Context Length inclusion convention is an explicit design assumption.
+- NAI, UP-PRUK 64-bit, IMEI and IMEISV variants match combinations explicitly defined by NAS; CP-PRUK + 64-bit string remains undefined.
+- Protocol Octet bit mapping follows the figure and individual table entries. The contradictory Spare-bit sentence is covered by the existing Conflict record; do not enforce it.
+- IPv4's four address/port combinations, IPv6 /64, Ethernet MAC and no-address protocols are represented consistently.
+- HPLMN ID is fixed at 3 octets and its contents are delegated to TS 24.554; the edition is not pinned.
+- **New finding: the CP-PRUK + 64-bit string ID-variant rule and HPLMN ID Presence Rule have a cross-condition consistency risk.** Resolve with normative evidence before deciding.
+- This round updates audit documentation only. No pinned Schema, Registry, Runtime or Rust code was changed. No Codec was executed; no runtime defect is claimed as reproduced.
+
 ## 7. Completion criteria
 
 This mapping is complete when:
