@@ -35,7 +35,8 @@
 | 协议需求模型（Protocol Requirement Model） | 从标准提取并结构化的需求、约束、方向、适用范围和来源 | 如何完整、无歧义地记录要求？ |
 | Schema 描述语言（Schema Language） | Protobuf Descriptor、类型化 Custom Options、Registry 等构成的机器可读描述机制 | 如何表达需求？ |
 | 协议 Schema 实例（Protocol Schema Instance） | NAS 等协议使用 Schema Language 编写的具体消息、字段和规则 | 当前 NAS Schema 实际描述了什么？ |
-| CoreSyntax Grammar | 构造器、类型化参数、良构与组合规则的语言定义 | 允许哪些通用表达？ |\n| CoreSyntax IR | Schema 无损 Lowering 后的协议无关中间表示 | 源描述如何规范化表达？ |
+| CoreSyntax Grammar | 构造器、类型化参数、良构与组合规则的语言定义 | 允许哪些通用表达？ |
+| CoreSyntax IR | Schema 无损 Lowering 后的协议无关中间表示 | 源描述如何规范化表达？ |
 | Plan | 将一个或多个具体消息/值定义编译、解析引用和实例化后的不可变执行计划 | 对这个具体消息，执行结构和参数是什么？ |
 | 执行语义（Execution Semantics） | Load、Encode、Decode、Reject、Resource 的独立合同 | Plan 如何被正确执行？ |
 | 实现（Runtime） | 按合同执行的 Rust 引擎 | 实现是否精化独立合同？ |
