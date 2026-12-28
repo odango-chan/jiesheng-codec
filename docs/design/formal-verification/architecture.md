@@ -35,6 +35,14 @@ Output: one immutable ProfilePlan for the selected Profile, or a typed Load erro
 
 Load preserves field identity, type, presence, ordering, and wire-affecting metadata; resolves static references/scopes; compiles layouts, conditions, length/count rules, dispatch and Placement plans; rejects contradictions, ambiguity, incompleteness, and unsupported required constructs; records profile and contract versions. It must not silently drop unknown metadata that can affect wire semantics.
 
+
+
+### 3.1 Internal Load stages and output granularity
+
+Load is the only public loading operation. Internally it performs loss-preserving Descriptor parsing → SourceContract validation → lossless Schema-to-CoreSyntax-IR lowering → IR-to-ProfilePlan instantiation and static checks. Public Load returns only Loaded(ProfilePlan) or a typed LoadError. CoreSyntax IR is an internal intermediate representation, not a separate public API.
+
+In V1, ProfilePlan covers one complete protocol Profile. It contains a DispatchTable, multiple MessageEntry values, a shared immutable NodeTable, and provenance metadata. Message entries may reference shared nested subplans; the same structure is not compiled repeatedly for each message. Each Decode/Encode invocation creates an independent CallState. Cursor, fact environment, repeat index, and resource accounting must not be written into the shared Plan. The normative object definitions are in [Semantic Contracts §2.4](semantic-contracts.md).
+
 ### Decode
 
 Input: immutable plan, bounded wire input, explicit call context required by contract, and resource budget.
@@ -155,10 +163,3 @@ The NAS Schema is a conformance fixture, not the definition of the generic langu
 
 Reference: [local pinned NAS Schema](../../../examples/NAS/README.md) and [snapshot provenance](../../../examples/README.md).
 
-
-
-### 3.1 Internal Load stages and output granularity
-
-Load is the only public loading operation. Internally it performs loss-preserving Descriptor parsing → SourceContract validation → lossless Schema-to-CoreSyntax-IR lowering → IR-to-ProfilePlan instantiation and static checks. Public Load returns only Loaded(ProfilePlan) or a typed LoadError. CoreSyntax IR is an internal intermediate representation, not a separate public API.
-
-In V1, ProfilePlan covers one complete protocol Profile. It contains a DispatchTable, multiple MessageEntry values, a shared immutable NodeTable, and provenance metadata. Message entries may reference shared nested subplans; the same structure is not compiled repeatedly for each message. Each Decode/Encode invocation creates an independent CallState. Cursor, fact environment, repeat index, and resource accounting must not be written into the shared Plan. The normative object definitions are in [Semantic Contracts §2.4](semantic-contracts.md).
