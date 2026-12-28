@@ -120,7 +120,7 @@ The library does not accept a schema directory as an implicit source of truth, a
 
 ### 3.5 Migration record for the former references tree
 
-**Status: completed on 2026-12-28 in Issue #19 / PR #TBD.** The 69 project-authored Markdown files formerly under `references/formal-verification/` were relocated to their canonical `docs/` owners in one Git-tree migration commit, reusing the original blob objects. Link repairs and owner indexes were updated in the same PR. No evidence was deleted or rewritten. The table below records the source-to-destination mapping used by the completed migration.
+**Status: completed on 2026-12-28 in Issue #19 / PR #21.** The 69 project-authored Markdown files formerly under `references/formal-verification/` were relocated to their canonical `docs/` owners in one Git-tree migration commit, reusing the original blob objects. Link repairs and owner indexes were updated in the same PR. No evidence was deleted or rewritten. The table below records the source-to-destination mapping used by the completed migration.
 
 | Source path before migration | Canonical destination | Reason / handling |
 |---|---|---|
