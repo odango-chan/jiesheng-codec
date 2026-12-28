@@ -424,3 +424,23 @@ For each theorem, independent review must record: exact proposition; direct prem
 ## 5. Disposition
 
 This matrix completes a machine-assisted premise extraction and candidate mapping pass, not semantic reconciliation. It is a review worklist. No F-unit/T-obligation is closed. Design remains CHANGES REQUIRED; do not freeze CoreSyntax or begin production Rust implementation based on this matrix.
+
+
+## 6. CI axiom-print directive cross-check
+
+The exact Formal Placement CI log for NAS commit `e87ce8adf53550152b2f3858e69aecd599a373fd` (run [51928956242](https://github.com/odango-chan/nas-codec/actions/runs/51928956242), job `lean-proof`) was inspected. The corresponding source modules were also checked for their `#print axioms` directives.
+
+The 18 declarations absent from the explicit audit are not just absent from the Python `required` list: the source modules do not issue `#print axioms` for these declarations in the inspected CI path.
+
+| Module | Declarations not printed by the current axiom-audit path |
+|---|---|
+| `CiotContainerSemanticsProof.lean` | `ciot_cp_div`, `ciot_cp_mod`, `ciot_cp_lt`, `ciot_location_div`, `ciot_location_lt` |
+| `GoBitLoopProof.lean` | `set_stream_bit_preserves_length`, `get_stream_bit_after_set_same`, `get_stream_bit_after_set_other`, `write_bits_loop_preserves_before`, `write_bits_loop_preserves_after` |
+| `GoByteIndexProof.lean` | `get_stream_bit_append_left`, `get_stream_bit_append_singleton` |
+| `GoByteLoopProof.lean` | `getStreamBit_eq_getD`, `getStreamBit_eq_getElem` |
+| `PlacementProof.lean` | `uint8_octet_list_round_trip` |
+| `CodecModel.lean` | `CodecModel.refined_implies_model`, `CodecModel.budgetVec_refl`, `CodecModel.budgetVec_trans` |
+
+The log also shows the Lean action's built-in `axiom-audit` option is set to false (its action-level audit step is skipped). The workflow then runs its own explicit `#print axioms`/Python allowlist check. That custom check passes for the listed theorem names and the log contains no `sorryAx` matches, but it does not provide per-declaration axiom output for the 18 entries above.
+
+**Correct interpretation:** 357 explicitly listed declarations have recorded axiom output checked against the reviewed core-axiom set. The remaining 18 have been built as part of their modules, but their individual axiom dependencies are not established by this CI run. Do not infer that they are axiom-free or safe merely because the module builds.
