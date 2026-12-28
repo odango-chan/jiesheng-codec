@@ -75,3 +75,9 @@ Optimize after correctness boundaries are explicit: benchmark checked wire primi
 11. PFCP adapter after NAS generic boundaries stabilize.
 
 Each step needs independent semantic examples, positive/negative/boundary tests, Lean lemma mapping, and exact-head CI. Do not implement all constructs in one large port.
+
+## 7. Design and proof synchronization
+
+Every Rust module and externally observable behavior must map to an accepted design requirement and formal construct. Before implementing a semantic path, identify its source Schema option, design section, independent Lean semantics/theorem obligation, error and boundary contract, and acceptance tests. Record the exact Rust module/type/function and commit in the shared traceability ledger.
+
+If code reveals that a design is incomplete, do not silently invent behavior. Stop at the boundary, document the missing decision, and obtain an explicit contract update before treating the behavior as supported. An authorized prototype must be isolated and labeled PROTOTYPE — NOT CONTRACT. After implementation, review the docs/Schema/Lean/Rust/test diff together and record exact-head CI and compatibility impact. See [Formal Verification Agent instructions](../formal-verification/AGENT.md) §12.
