@@ -180,7 +180,7 @@ Rust Protobuf 技术栈仍需决策。例如 `prost` + `prost-reflect`，或其�
 2. **rust-check.yml**：格式、Clippy、Rust 单元/集成测试、依赖策略。
 3. **python-check.yml**：Ruff、Pyright、pytest、包元数据检查。
 4. **wheel-build.yml**：多平台 Wheel 矩阵、安装 Wheel、运行 Python API 冒烟测试。
-5. **schema-check.yml**：在 `examples/**`、生成器锁定/配置或生成脚本变化时运行；验证固定版本来源，向 `target/schema/<snapshot-id>/` 生成 DescriptorSet，检查生成成功，在干净输出目录中重复生成两次并比较 SHA-256，并可上传本次运行专属 Artifact。只有存在经过批准的已提交基线时，才要求逐字节漂移比较。
+5. **schema-check.yml**：在 `examples/**`、生成器锁定/配置或生成脚本变化时运行；按照[目录归属与工件治理](directory-ownership.zh-CN.md)第 3.2 节规定的工件生命周期和确定性生成要求，验证 Schema 来源与生成过程。
 6. **poc.yml**：只运行可行性实验；仅对 `experiments/poc/**` 路径变化触发，也支持手动启动。
 7. **release.yml**：Owner 批准后的 Tag/Release 流程。
 
