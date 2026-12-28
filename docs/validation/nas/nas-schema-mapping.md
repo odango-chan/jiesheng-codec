@@ -503,6 +503,27 @@ These are not automatically unsupported. They demonstrate that ElementLayout is 
 The next oneof audit must trace all 35 groups to their exact selector source, branch condition, message scope, branch boundary, unknown-selector behavior, and independent Encode/Decode obligations. In particular, inspect the four no-ElementLayout groups and the two FIELD-step groups before declaring the oneof-to-Choice lowering closed.
 
 
+#### First selector traces: six representative oneof groups
+
+The following six groups have now been traced far enough to identify the selector and the required Choice composition. This is a partial trace, not completion of all 35 groups.
+
+| Group | Selector source | Branches / condition | Generic composition and open point |
+|---|---|---|---|
+| `QosRule.packet_filter_list` | Sibling `rule_operation_code` | Modify-and-delete selects packet-filter identifiers; create/add/replace selects full packet filters. Delete-existing and modify-without-modifying carry no list. | Presence(condition) around a two-branch Choice. The zero-list operations must not be represented as an empty selected branch unless the value contract explicitly says so. |
+| `RemoteUeProtocolAndAddressInformation.address_information` | Composite sibling facts: `protocol_used`, `udp_port_range_for_ipv4_indicator`, `tcp_port_range_for_ipv4_indicator` | Six branches cover IPv4 with no/UDP/TCP/both port ranges, IPv6, and Ethernet. Unstructured and No-IP-info protocols carry no address-information branch. | Presence + Choice with a composite selector expression. `protocol_used` alone is insufficient for the four IPv4 alternatives. |
+| `FiveGsMobileIdentity.identity` | Sibling `type_of_identity` | Seven variants: 5G-GUTI, IMEI/IMEISV, SUCI, 5G-S-TMSI, MAC, EUI-64, and No Identity. | Choice with an empty No-Identity branch. The type-dependent bits in the first value octet are separate conditional bit fields and must not be absorbed into the later identity payload. |
+| `SuciIdentity.suci_content` | Ancestor `FiveGsMobileIdentity.supi_format` | IMSI format selects SUCI-IMSI; NAI/GCI/GLI formats select SUCI-NAI. | Choice requires ancestor-scope resolution. This is a concrete test of typed cross-message field references and scope, not a sibling-only selector. |
+| `ServiceLevelAaServerAddress.address` | Sibling `address_type` | Values 1–4 select IPv4, IPv6, IPv4v6, and FQDN. The FQDN branch delegates its coding to TS 23.003. | Choice + Delegate. The source notes that other address-type values are spare and ignored, but has no explicit unknown oneof branch. The decoder's byte-consumption/retention behavior for those values still needs a normative decision. |
+| `PduAddress.pdu_address_information` | Sibling `pdu_session_type_value` | IPv4 selects 4 octets, IPv6 selects 8 octets, IPv4v6 selects 12 octets. | Choice + Placement. Reserved selector values have no branch in the current source mapping; their Decode policy must be explicit and must not fall through to an arbitrary branch. |
+
+Two conclusions follow:
+
+1. Choice selector is not necessarily one scalar field. The Remote UE example requires a tuple of protocol and indicator bits. The SUCI example requires an ancestor-scoped field. The Service-level-AA example uses a discriminator value carried by a sibling field. These must share one typed selector model without collapsing their source scopes.
+2. A oneof can be optional at the wire level. QoS Rule and Remote UE have protocol states in which no alternative is present. The generic grammar must represent Presence around Choice, rather than requiring every in-memory oneof to select a branch on every message.
+
+The remaining 29 groups with explicit ONE_OF_VARIANT steps still need the same selector/branch-boundary/unknown-value review. The two FIELD-step groups and four no-ElementLayout groups remain the highest-priority counterexamples for testing the generic normalizer.
+
+
 ## 5. NAS-to-CoreSyntax mapping deliverable
 
 Create a machine-readable mapping matrix and a human-readable design report.
