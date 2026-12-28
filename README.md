@@ -26,19 +26,21 @@ The repository began with a Rust-vs-Go measurement POC. The first CI demo passed
 - [First benchmark results](docs/benchmark-results-2026-12-28.md)
 - [Benchmark methodology](docs/benchmark-methodology.md)
 
-The next stage is design-first: review and stabilize the generic architecture, Schema contract, formal model, and Rust runtime boundaries before expanding the runtime.
+The next stage is complete-design-first: finish and review the full generic construct and composition model before any Rust implementation. The existing full NAS Schema in ca-schemas is the first real input. The task is to map it into the generic design and preserve it with minimal changes, not to author NAS Schema again.
 
 ## Complete design
 
 The complete protocol-neutral engineering design is maintained in [docs/design/formal-verification/](docs/design/formal-verification/README.md).
 
-- [Architecture](docs/design/formal-verification/architecture.md)
-- [Schema contract](docs/design/formal-verification/schema-contract.md)
+- [Architecture](docs/design/formal-verification/architecture.md) · [中文](docs/design/formal-verification/architecture.zh-CN.md)
+- [Schema contract](docs/design/formal-verification/schema-contract.md) · [中文](docs/design/formal-verification/schema-contract.zh-CN.md)
 - [Independent semantics and formal verification](docs/design/formal-verification/formal-verification.md)
 - [Core model design](docs/design/formal-verification/core-model-design.md)
 - [Semantic contracts](docs/design/formal-verification/semantic-contracts.md)
 - [Rust runtime design](docs/design/formal-verification/rust-runtime.md)
 - [Wire, Primitive, and Sequence design](docs/design/formal-verification/wire-primitives-design.md)
+- [NAS Schema mapping](docs/design/formal-verification/nas-schema-mapping.md) · [中文](docs/design/formal-verification/nas-schema-mapping.zh-CN.md)
+- [Protocol roadmap](docs/protocol-roadmap.md) · [中文](docs/protocol-roadmap.zh-CN.md)
 - [Generic design review](docs/design/formal-verification/reviews/generic-design-review-2026-12-28.md)
 - [Repository Agent instructions](AGENTS.md) · [Documentation Agent instructions](docs/AGENTS.md) · [Formal design Agent instructions](docs/design/formal-verification/AGENTS.md)
 
