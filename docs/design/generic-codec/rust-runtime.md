@@ -2,6 +2,8 @@
 
 # Rust Runtime Design
 
+> **Vocabulary transition:** the target ASN.1-aligned TypeExpr/Component/Presence/WirePlan model is proposed in [semantic-contracts.md](semantic-contracts.md) §2.7. Rust type names and module mappings in this document remain provisional mappings of the current execution grammar; do not rename or implement from the proposal until it is accepted.
+
 **Status:** design baseline, pending review  
 **Date:** 2026-12-28
 
