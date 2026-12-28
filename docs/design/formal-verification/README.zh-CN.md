@@ -32,3 +32,8 @@
 ## 当前阶段门禁
 
 **当前仅处于设计阶段，尚未冻结。不能因为某个局部章节已经完整，就开始 Rust 实现。** 必须先完成全部通用设计，统一定义，并通过整体评审。
+
+
+## 中文版本同步状态
+
+目前已提供 architecture.md、schema-contract.md、nas-schema-mapping.md 和协议路线图的完整中文版本。formal-verification.md、core-model-design.md、semantic-contracts.md、rust-runtime.md、wire-primitives-design.md 和通用设计审查的中文版本仍待完成。完成翻译并逐项核对前，不得宣称整套设计文档已完成双语同步。
