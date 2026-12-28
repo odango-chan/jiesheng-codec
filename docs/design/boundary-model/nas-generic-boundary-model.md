@@ -283,9 +283,8 @@ This mapping does not add a parallel Boundary enum to every Protobuf field. Exis
 
 **Example A: Type 1 TV half-octet field**
 
-- format/category declares the NAS Type 1 occurrence.
-- iei plus iei_width_bits=4 declares the half-octet IEI width.
-- value_bits=4 declares the value width in the other half of the same octet.
+- For an OPTIONAL_IE occurrence, format/category declares NAS Type 1 TV; iei plus iei_width_bits=4 declares the half-octet IEI width; value_bits=4 declares the value width in the other half of the same octet. PduSessionType in the current 5GSM PDU Session Establishment Request and RequestType in 5GMM UL NAS Transport are concrete Schema examples.
+- However, TYPE_1 category does not mean every field has an IEI. A half-octet message-header field may have wire_role HEADER and share an octet with a SPARE_HALF_OCTET field; such a field has no IEI and must be compiled from wire_role and bit coordinates without inventing an IEI.
 - bit_octet/bit_msb/bit_width describe field coordinates inside the value part. If the field is the complete half-octet value, its coordinates must agree with that value-part definition.
 - The compiled result is one packed framing node sharing an octet, not “a full IEI octet followed by a value octet”.
 
@@ -307,7 +306,7 @@ This mapping does not add a parallel Boundary enum to every Protobuf field. Exis
 The Loader / Descriptor validator must check at least:
 
 1. Every top-level NAS message field has an explicit wire role consistent with presence, IEI, format, and order; decoder-only fields are excluded from wire output.
-2. Every IEI width, IE category, IE format, and length-indicator combination is valid. A Type 1 shared-octet layout must not compile into two independent octets.
+2. Every IEI width, IE category, IE format, length-indicator, and wire_role combination is valid. A Type 1 OPTIONAL_IE shares an octet between IEI/value; HEADER/SPARE_HALF_OCTET fields are instead composed by bit coordinates. Neither may compile into two independent octets.
 3. Every field bit range is inside its parent value range and does not overlap another field unless an explicit sharing/composition rule allows it; all coordinates follow the bit-coordinate contract.
 4. Every rule ID is unique; every reference resolves; rule kinds match; reference targets and scopes are valid.
 5. LengthOf fully identifies the length field, measured region, unit, inclusion rule, and width rule. Length arithmetic uses checked operations.
