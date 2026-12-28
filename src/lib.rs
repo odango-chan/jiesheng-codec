@@ -116,7 +116,7 @@ mod tests {
 
 // Generic fixed-header interpreter POC. It consumes only structured Protobuf
 // FieldOptions; the message name is selected by the caller/test harness.
-use prost_reflect::{DynamicMessage, ExtensionDescriptor, FieldDescriptor, Kind, MessageDescriptor, Value};
+use prost_reflect::{DynamicMessage, ExtensionDescriptor, FieldDescriptor, Kind, MessageDescriptor, ReflectMessage, Value};
 
 #[derive(Clone)]
 struct FixedHeaderField {
