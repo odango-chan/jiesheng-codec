@@ -19,7 +19,7 @@ Jiesheng 是由协议描述驱动的通用二进制编解码引擎。它加载�
 1. 核心协议无关，不包含消息专属分支。
 2. 正确性由标准和独立评审的 Schema 合同定义。Go 或 Rust 的输出都不是正确性定义。
 3. Encode 和 Decode 分别定义。两者可以不对称。
-4. Load 检查静态属性并编译不可变计划。每次调用的状态属于 Decode/Encode。
+4. Load 检查静态属性并编译不可变 ProfilePlan。每次调用的状态属于 Decode/Encode。
 5. 边界含糊、必要构造器不受支持、引用无法解析时，必须明确拒绝。
 6. 每个字段、嵌套容器、重复项、委托负载和消息都必须有明确区域及消费规则。
 7. 通用构造器及其组合只需建立一次正确性论证。协议 Descriptor 按这些合同进行符合性验证。
@@ -41,7 +41,7 @@ Load 必须保留字段身份、类型、存在性、顺序和影响线缆格式
 
 Load 是唯一公共加载操作。内部依次完成：Descriptor 前端保真解析 → SourceContract 校验 → Schema 到 CoreSyntax IR 的无损 Lowering → IR 到 ProfilePlan 的实例化和静态检查。对外只返回 Loaded(ProfilePlan) 或类型化 LoadError。CoreSyntax IR 是内部中间表示，不是独立公共 API。
 
-V1 的 ProfilePlan 覆盖一个完整协议 Profile，包含 DispatchTable、多个 MessageEntry、共享不可变 NodeTable 和来源元数据。消息入口可以引用共享嵌套子计划，不为每个消息重复编译同一结构。每次 Decode/Encode 创建独立 CallState；不得将 Cursor、事实环境、重复索引或资源记账写入共享 Plan。对象定义以 [语义合同 §2.4](semantic-contracts.zh-CN.md) 为准。
+V1 的 ProfilePlan 覆盖一个完整协议 Profile，包含 DispatchTable、多个 MessageEntry、共享不可变 NodeTable 和来源元数据。消息入口可以引用共享嵌套子计划，不为每个消息重复编译同一结构。每次 Decode/Encode 创建独立 CallState；不得将 Cursor、事实环境、重复索引或资源记账写入共享 ProfilePlan。对象定义以 [语义合同 §2.4](semantic-contracts.zh-CN.md) 为准。
 
 ### Decode
 
@@ -145,7 +145,7 @@ Jiesheng Codec 是一套协议无关、Schema 驱动的 Rust 二进制编解码�
 正确性分层建立：
 
 1. 源 Schema 忠实记录协议要求。
-2. Load 将所有影响线缆语义的源信息保留到规范化计划中；无法支持或存在歧义时明确拒绝。
+2. Load 将所有影响线缆语义的源信息保留到规范化 ProfilePlan中；无法支持或存在歧义时明确拒绝。
 3. 独立的构造器和组合合同定义 Encode/Decode 行为。
 4. Rust 执行符合这些合同。
 5. NAS 和 PFCP 适配层符合各自协议标准。
