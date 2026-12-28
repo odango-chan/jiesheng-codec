@@ -11,7 +11,7 @@
 
 At the exact source commit above, the consolidated PR changes 88 Lean source modules under `formal/lean` (including `CodecModel.lean`). A source scan found:
 
-- **375 theorem declarations** across those 88 modules.
+- **375 theorem declarations and their full Lean declaration types** across those 88 theorem-bearing modules; the type signatures are transcribed in §7 with source blob SHA and namespace.
 - The CI workflow's explicit `required` axiom-audit allowlist contains **357 theorem names**.
 - **18 theorem declarations are not individually included** in that explicit `#print axioms` allowlist.
 - All 88 modules are included in the workflow's `lake build` target list.
@@ -137,11 +137,11 @@ All legacy proof modules below declare their theorem names in namespace `Placeme
 5. **The round-trip theorems have local domains.** The fixed-width, optional-field, field-list, generic-core, variant and CIoT results are not interchangeable. Their input predicates, byte representations, canonicality and consumption rules differ.
 6. **The current `CodecModel.lean` is not a semantic model.** Its support/specification/refinement predicates are placeholders, cost functions are zero, and model Encode/Decode always reject. Its three helper theorems are not individually axiom-audited by the current workflow.
 
-## 5. Required next inventory pass — signatures and assumptions
+## 5. Remaining inventory pass — normalized assumptions and mapping
 
-This file completes the exact module/theorem-name inventory and compares every declaration name with the explicit CI allowlist. It does **not** yet normalize every theorem's complete type into a structured assumption record.
+Section 7 now captures all **375 full theorem declaration types** from the exact source commit, including explicit and implicit binders and premises. Each module entry includes its blob SHA, namespace, imports, theorem count, and whether the declaration is in the explicit CI axiom allowlist.
 
-The next pass must add one row per fully qualified theorem with:
+The next pass must annotate one row per fully qualified theorem with:
 
 - exact declaration type (all explicit and implicit binders);
 - every premise/hypothesis, including well-formedness, width, bounds, membership, distinctness and legality conditions;
@@ -162,7 +162,7 @@ Do not infer missing assumptions from theorem names or README prose. Extract the
 - [Formal Placement workflow](https://github.com/odango-chan/nas-codec/blob/e87ce8adf53550152b2f3858e69aecd599a373fd/.github/workflows/formal-placement.yml)
 - [Lean source directory at inspected commit](https://github.com/odango-chan/nas-codec/tree/e87ce8adf53550152b2f3858e69aecd599a373fd/formal/lean)
 
-**Disposition:** module/theorem-name inventory complete for the inspected commit; theorem-signature/assumption normalization remains OPEN. No proof is promoted to whole-Codec or Rust-refinement status by this inventory.
+**Disposition:** exact module/theorem-name inventory and full declaration-type extraction complete for the inspected commit; normalized assumption taxonomy, per-theorem F/T mapping, and independent semantic classification remain OPEN. No proof is promoted to whole-Codec or Rust-refinement status by this inventory.
 
 ## 7. Full declaration types extracted from the exact Lean source
 
@@ -4340,3 +4340,12 @@ theorem encode_two_field_length
 - Imports: import Lake
 - Theorem declarations: 0
 
+
+
+## 8. Exact-head CI evidence
+
+The consolidated NAS commit `e87ce8adf53550152b2f3858e69aecd599a373fd` was independently queried through GitHub Actions:
+- Formal Placement Proofs run [51928956242](https://github.com/odango-chan/nas-codec/actions/runs/51928956242): completed SUCCESS; job `lean-proof` SUCCESS.
+- Go run [51928956250](https://github.com/odango-chan/nas-codec/actions/runs/51928956250): completed SUCCESS; job `test` SUCCESS.
+
+These runs validate the exact NAS consolidation commit. They do not validate the separate Jiesheng documentation branch, nor do they upgrade local model theorems to whole-Codec or Rust refinement proofs.
