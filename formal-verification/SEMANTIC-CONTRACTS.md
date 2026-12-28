@@ -153,7 +153,9 @@ A condition may read only facts in its declared dependency set. Each dependency 
 A SourceContract is the tuple:
 
     S = (sourceId, profileVersion, descriptorGraph,
-         typedOptions, registry, clauseMap, unknownOptions)
+         typedOptions, registry, clauseMap, unknownOptionsRaw)
+
+unknownOptionsRaw retains every unrecognized option/extension's field number, wire type, raw encoded value, descriptor path, and source artifact provenance. A parser that discards unknown option bytes cannot satisfy this SourceContract.
 
 It contains:
 - exact DescriptorSet identity and digest;
@@ -213,6 +215,8 @@ A normalized plan is an immutable finite tree/graph:
 
     D = (profileId, rootNodes, nodeTable, fieldTable,
          ruleTable, regionTable, dispatchTable, provenance)
+
+Version 1 Plan is a finite acyclic graph (DAG); arbitrary cycles are rejected during Load. Shared immutable subplans may be referenced by multiple parents. Recursive protocol schemas require an explicit future recursive-reference constructor with a bounded execution contract; they are not represented by unchecked graph cycles.
 
 Every plan node has:
 - stable NodeId and source provenance;
@@ -311,9 +315,9 @@ This is a proposed semantic grammar. A constructor is accepted only after its fu
 
 ### 3.3 Primitive specification
 
-PrimitiveSpec contains FieldId, declared value type, width/length expression and unit, signedness, scalar byte order, within-octet bit order, coordinate frame and start offset, range/enum constraints, reserved-bit policy, direction-specific presence, and source provenance.
+PrimitiveSpec contains FieldId, declared value type, width/length expression and unit, signedness, scalar byte order, within-octet bit order, range/enum constraints, reserved-bit policy, and source provenance. It does not own a wire address: its parent supplies the start position. Sequence supplies its current cursor; Placement supplies a validated positioned region. This prevents a Primitive's embedded absolute offset from bypassing Sequence cursor order.
 
-A primitive field has no implicit default width, offset, endian, presence, or padding rule.
+A primitive field has no implicit default width, endian, presence, or padding rule. Presence is represented by an enclosing Presence node or an explicit direction-specific wrapper.
 
 ## 4. Independent constructor semantics
 
@@ -323,7 +327,7 @@ Define Encode state:
 
     EState = (D, C, Region, ValueEnv, WriteMap, Q_remaining)
 
-WriteMap is a finite partial map BitPos → (Bit × OwnerId). Each written bit has exactly one owner. A write to an already-owned bit is permitted only when the constructor explicitly declares shared-bit ownership and proves disjoint masks or an identical fixed constant under a reviewed rule.
+WriteMap is a finite partial map BitPos → (Bit × PrimaryWriterId). Every physical output bit has exactly one writer. Multiple logical fields may observe or derive from the same bit only through an explicit alias/selector relation; they do not each write that bit. Disjoint fields in the same octet have distinct bit positions and therefore distinct owners. Conflicting writes to one bit are rejected during Load or Encode before mutation.
 
 Define Decode state:
 
@@ -344,9 +348,9 @@ An execution is valid only when the active region is well-formed and within its 
 
 ### 4.2 Primitive fixed-width field
 
-For an unsigned primitive of width w at position p, value n is admissible iff 0 ≤ n < 2^w and [p,p+w) is inside the active region.
+For an unsigned primitive of width w, the parent supplies start position p: Sequence supplies its current cursor; Placement supplies the start of the segment's validated region. Value n is admissible iff 0 ≤ n < 2^w and [p,p+w) is inside the active region.
 
-Encode writes the independently defined bits_BE(n,w) to [p,p+w). Decode reads those bits and returns (readBE(B,p,w), p+w). The primitive's explicit byte/bit-order parameters select another separately defined read/write pair where required.
+Encode writes the independently defined bits_BE(n,w) to [p,p+w). Decode reads those bits and returns the value and consumed end p+w. The primitive's explicit byte/bit-order parameters select another separately defined read/write pair where required. The low-level wire function accepts an explicit absolute BitPos, but this does not make the semantic Primitive independently positioned.
 
 Required theorems:
 - read-after-write returns the original value on the field region;
@@ -380,15 +384,17 @@ Let evalLen(C,Env) return Known(n), Unknown(reason), or Invalid(error). Unknown 
 
 For a prefix-derived region, let h be prefix width and n the decoded prefix value. Child region is [childStart, childStart + unitScale*n), after checked multiplication/addition, and must be contained in the parent.
 
-Decode reads the prefix, checks arithmetic and parent bounds, then executes the child under the derived region. Encode independently computes or validates the prefix from the child representation; if derived, caller-supplied disagreement is an Encode error.
+Decode reads the prefix and defines prefixEnd, childStart, childEnd, and containerEnd as distinct positions. It checks arithmetic and parent containment before executing the child under [childStart,childEnd). Let childConsumedEnd be the child's returned end.
 
-For Exact policy, child consumption equals region.end. For AllowTrailingOpaque, remainder is returned as retained bytes. For ExplicitRemainder, remainder is consumed by a declared child. No policy silently ignores trailing bytes.
+For Exact policy, success requires childConsumedEnd = childEnd. For AllowTrailingOpaque, [childConsumedEnd,childEnd) is returned as retained opaque data. For ExplicitRemainder, a declared remainder child must consume exactly [childConsumedEnd,childEnd). In all three cases, the successful BoundedRegion returns parent cursor containerEnd; no policy silently ignores trailing bits. If partial consumption is not permitted, reject.
+
+Encode independently derives or validates the prefix from the exact child plus remainder representation. If derived, caller-supplied disagreement is an Encode error. Prefix inclusion, child origin, and whether the prefix itself belongs to the enclosing region are explicit BoundarySpec fields.
 
 Required theorems: no overflow, prefix/child boundary agreement, no overread/overwrite, exact end under Exact, and rejection of truncation or inconsistent caller-supplied length.
 
 ### 4.5 Choice and discriminator
 
-SelectorSpec defines selector field/fact and type, selector wire location or pre-read rule, branch mapping, unknown selector behavior, unique-vs-priority selection, and branch-specific region contract.
+SelectorSpec defines selector type, exactly one SelectorSource, branch mapping, unknown selector behavior, unique-vs-priority selection, and branch-specific region contract. SelectorSource is one of: AtCursor(width), which Choice consumes before the branch; AvailableFact(FactId), which was already decoded/derived and consumes no additional bits; or Positioned(PlacementRef), which reads a declared positioned region with explicit ownership and cursor effects.
 
 For a unique choice, exactly one branch predicate is true. Zero matches is NoBranch; multiple matches is AmbiguousBranch. For priority choice, priority order is part of the source contract and the first true branch is selected. Unknown dependencies produce UnknownSelection, not false.
 
@@ -419,7 +425,7 @@ Decode:
 
 A Protobuf-optional field is not automatically optional on the wire. Direction-specific protocol rules determine presence.
 
-Forward references are permitted only if safe pre-read, shadow-value acquisition, or deferred validation before commit is declared and proved. Otherwise Load rejects the plan.
+Every receive-side dependency identifies its fact source: an earlier decoded field, bounded pre-read field, enclosing boundary/count/terminator, explicit invocation context, or deferred validation resolved before commit. A dependency without a declared source is Unknown. Forward references are permitted only if safe pre-read, shadow-value acquisition, or deferred validation before commit is declared with exact region/ownership/cursor effects. Otherwise Load rejects the plan.
 
 ### 4.7 Repeat
 
@@ -427,7 +433,9 @@ RepeatSpec has exactly one finite termination basis:
 - FixedCount(n);
 - ContextCount(expr, maximum);
 - RegionExhaustion(boundary, positiveProgress);
-- ExplicitTerminator(terminator, maximum).
+- ExplicitTerminator(terminator, maximum, terminatorOwnership).
+
+It also declares elementMinimumConsumption and a tail policy. RegionExhaustion succeeds only at the exact declared boundary; a nonempty remainder shorter than the minimum next element is TruncatedInput/InvalidRemainder, not normal termination. FixedCount/ContextCount executes exactly n elements and returns its resulting cursor to the parent, whose tail policy decides any remainder. ExplicitTerminator declares whether Repeat consumes the terminator or returns its start to the parent; it cannot be consumed twice.
 
 Each iteration returns a strictly greater cursor position, consumes one remaining finite count, or decreases another explicit well-founded measure. A marker loop cannot succeed without progress. Empty elements are rejected unless a finite count decreases.
 
@@ -583,29 +591,27 @@ Default atomicity:
 
 ### 7.1 Budget vector
 
-Define:
+Separate configured Limits, actual cumulative Usage, peak HighWater, and caller-supplied input/output extents. Do not mix an extent (input length) with consumption (input octets read), or a configured maximum with actual usage.
 
-    Q = (q_desc, q_in, q_out, q_depth, q_repeat,
-         q_steps, q_alloc)
+The minimum accounting dimensions are:
+- descriptor_bytes_scanned (Load cumulative usage/limit);
+- input_octets_consumed (Decode cumulative usage, bounded by supplied input extent);
+- output_octets_written (Encode cumulative usage, bounded by configured output limit);
+- max_nesting_depth (peak depth);
+- repeat_instances (cumulative count);
+- evaluation_steps (cumulative count);
+- cumulative_allocated_bytes;
+- peak_live_bytes.
 
-Dimensions and units:
-- descriptor bytes inspected;
-- input octets available/consumed;
-- output octets produced;
-- maximum active nesting depth;
-- total repeated instances;
-- semantic evaluation steps;
-- allocated bytes.
-
-Distinguish limits from usage. Define Usage with the same dimensions and a relation Usage ≤ Q. One field must not ambiguously mean both configured maximum and cumulative counter.
+A LoadLimits, DecodeLimits, and EncodeLimits view may expose only relevant dimensions, but the underlying units and aggregation rules must be shared. Actual Usage and HighWater are compared against Limits; input/output extents remain separate caller facts.
 
 ### 7.2 Composition
 
-For additive usage dimensions (descriptor bytes, total steps, repeated items, cumulative allocation), sequential composition adds child usage with checked arithmetic.
+For cumulative dimensions (descriptor bytes scanned, input octets consumed, output octets written, total steps, repeated items, cumulative allocation), sequential composition adds child usage with checked arithmetic.
 
-For peak dimensions (maximum depth), composition uses max over siblings and parent depth plus child depth, not sum of sibling depths.
+For peak dimensions (maximum nesting depth and peak live bytes), composition uses the maximum concurrent live requirement; sequential siblings do not have their peaks summed, while parent plus active child state is accounted together.
 
-Input/output dimensions are bounded by actual input/output and declared regions. They are not constant zero. A delegated child receives an explicit sub-budget; parent and child accounting reconcile exactly without double counting or omission.
+Input/output extents are caller-supplied bounds, not usage counters. A delegated child receives an explicit sub-budget; parent and child accounting reconcile exactly without double counting or omission.
 
 ### 7.3 Constructor charges
 
