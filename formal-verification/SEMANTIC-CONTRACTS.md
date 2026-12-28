@@ -855,3 +855,166 @@ The design is not ready to freeze until a reviewer can answer yes to all:
 - [ ] A non-author reviewer accepts definitions and assumptions before Lean implementation begins.
 
 **Disposition:** detailed mathematical proposal for review. No CoreSyntax freeze, no production Rust implementation, no proof-completion claim.
+
+
+## 16. Relational closure: source meaning, plan meaning, and execution
+
+The earlier sections name three semantic layers. They must remain distinct; otherwise Load preservation and interpreter correctness can collapse into a circular statement.
+
+### 16.1 Source denotation
+
+Define MeaningSource(P,S) as a semantic record:
+
+    SourceMeaning(P,S) = {
+      send : C × X × B → Prop,
+      receive : C × B × X × K × R → Prop,
+      rejectLoad : S × LoadErrorClass → Prop,
+      rejectSend : C × X × EncodeErrorClass → Prop,
+      rejectReceive : C × B × DecodeErrorClass → Prop,
+      resourceBound : C × InputShape × ResourceBound → Prop
+    }
+
+The fields are relations, not executable callbacks. They are derived from the normative clauses and accepted typed options. The notation C × X × B → Prop is a relation signature, not a total function returning a Boolean computed by the implementation.
+
+### 16.2 Plan denotation
+
+Define PlanEnc(P,D,C,X,B), PlanDec(P,D,C,B,X,K,R), PlanReject(P,D,C,input,error), and PlanResource(P,D,C,input,usage) by structural denotation of the normalized constructors in §3–§4.
+
+MeaningPlan(P,D) is the record containing exactly those four relations. Its definition is recursive over the finite plan syntax and the explicit expression/condition semantics. It is not defined by invoking the Rust interpreter, Go implementation, or the operational Exec relations.
+
+This is a crucial separation:
+- MeaningSource states what the protocol/source contract permits.
+- MeaningPlan states what the normalized generic language means.
+- ExecEnc/ExecDec state how the abstract interpreter executes that plan.
+- RustRun states what the concrete Rust program does.
+
+### 16.3 Operational execution relation
+
+Define ExecEnc(P,D,C,Q,X,B,U) and ExecDec(P,D,C,Q,B,X,K,R,U), where U is actual abstract resource usage. These are small-step or big-step operational relations over the execution states in §4.1.
+
+Their successful rules are derived from the constructor judgments. Their failure rules produce a typed stage/error/observation. The operational relation must not be defined as PlanEnc or PlanDec by abbreviation; their equivalence is a theorem.
+
+Interpreter soundness:
+
+    ExecEnc(P,D,C,Q,X,B,U)
+      → PlanEnc(P,D,C,X,B) ∧ UsageOK(U,Q)
+
+    ExecDec(P,D,C,Q,B,X,K,R,U)
+      → PlanDec(P,D,C,B,X,K,R) ∧ UsageOK(U,Q)
+
+Interpreter completeness:
+
+    PlanEnc(P,D,C,X,B) ∧ BudgetSufficientEnc(P,D,C,Q,X,B)
+      → ∃U. ExecEnc(P,D,C,Q,X,B,U)
+
+    PlanDec(P,D,C,B,X,K,R) ∧ BudgetSufficientDec(P,D,C,Q,B)
+      → ∃U. ExecDec(P,D,C,Q,B,X,K,R,U)
+
+The completeness theorem is relative to the declared supported profile, well-formed plan, context, and sufficient budget. It does not say that execution must succeed when the budget is insufficient.
+
+### 16.4 Exact observational equivalence
+
+ObsEq(MeaningSource(P,S), MeaningPlan(P,D)) means all of the following, with the same profile and contract version:
+
+**Encode equivalence**
+
+    ∀C,X,B.
+      SourceEnc(P,S,C,X,B) ↔ PlanEnc(P,D,C,X,B)
+
+**Decode equivalence**
+
+    ∀C,B,X,K,R.
+      SourceDec(P,S,C,B,X,K,R) ↔ PlanDec(P,D,C,B,X,K,R)
+
+**Rejection equivalence**
+
+For each source-level and operation-level invalid class, the source and plan relations agree on mandatory rejection class, stage, and contract-visible location/consumption behavior. If the protocol does not prescribe an exact error label, the profile may define an abstract error class, but the mapping must be stable and documented.
+
+**Resource equivalence**
+
+The plan may have a conservative implementation budget, but it must not weaken any protocol/profile hard bound. If exact resource equivalence is not meaningful at the source level, T0 must state a refinement inequality instead:
+
+    PlanUsageBound(P,D,input) ≤ DeclaredProfileLimit(P,S,input)
+
+The inequality direction and units must be fixed. Resource claims cannot be omitted from ObsEq without an explicit scope exclusion.
+
+### 16.5 Admissible and rejected domains
+
+Define:
+
+    ValueAdmissible(P,S,C,X) := ∃B. SourceEnc(P,S,C,X,B)
+    WireAdmissible(P,S,C,B) := ∃X,K,R. SourceDec(P,S,C,B,X,K,R)
+
+Define MustRejectEnc(P,S,C,X,e) and MustRejectDec(P,S,C,B,e) independently from the successful relations. They identify values/wires that the normative contract requires the Codec to reject with class e or a permitted refinement of e.
+
+Required consistency laws:
+
+    ValueAdmissible(P,S,C,X) → ¬MustRejectEnc(P,S,C,X,_)
+    WireAdmissible(P,S,C,B) → ¬MustRejectDec(P,S,C,B,_)
+
+If the normative protocol intentionally permits overlapping interpretations or context-dependent classification, the context and selector must be included in the relation so the domains are disjoint after conditioning. Do not hide ambiguity by choosing a branch in the implementation.
+
+For every input outside both the admissible and must-reject domains, the profile must explicitly classify it as unsupported, unspecified, or outside the theorem scope. It cannot be silently treated as admissible.
+
+### 16.6 Full proof chain
+
+The mathematical correctness argument is the composition of three independent bridges:
+
+    SourceContract S
+       |  T0: Load + source/plan preservation
+       v
+    Normalized Plan D
+       |  T2–T4: constructor denotation and composition
+       v
+    MeaningPlan(P,D)
+       |  interpreter soundness/completeness
+       v
+    ExecEnc / ExecDec
+       |  T8: Rust simulation/refinement
+       v
+    Rust observations
+
+At the same time, protocol adequacy proves:
+
+    MeaningPlan(P,D) ≈ MeaningSource(P,S)
+
+and MeaningSource is independently related to the normative protocol clauses.
+
+T5/T6 therefore have two explicit subclaims:
+1. Plan adequacy: PlanEnc/PlanDec agree with the independent source/protocol relations for a plan loaded from S.
+2. Interpreter adequacy: ExecEnc/ExecDec implement PlanEnc/PlanDec under sufficient budgets.
+
+This prevents a theorem from being “proved” merely because the executor and its oracle share the same implementation-derived definition.
+
+### 16.7 Required separation of theorem families
+
+The theorem ledger must distinguish at least these families:
+
+| Family | Mathematical statement | Must not be confused with |
+|---|---|---|
+| Source semantics | MeaningSource follows normative clauses and accepted options | Descriptor parser output |
+| Load preservation | Source meaning equals normalized-plan meaning | Structural field-name copying |
+| Constructor denotation | Each CoreSyntax node has a defined PlanEnc/PlanDec meaning | Merely declaring an inductive constructor |
+| Composition | Parent plan denotation is the lawful composition of child denotations | A list append lemma with no plan mapping |
+| Interpreter correctness | Exec simulates the Plan denotation | Rust source refinement |
+| Protocol adequacy | A concrete NAS/PFCP descriptor maps into the supported profile | A bespoke proof of the whole engine per message |
+| Rust refinement | Concrete Rust observations simulate Exec | Differential tests or Kani bounded checks |
+
+## 17. Mathematical self-review of this amendment
+
+This amendment closes several previously implicit distinctions, but it does not yet close the design gate. The following review items remain material:
+
+1. **Denotation definitions need a final Lean encoding.** The relations are now separated at the mathematical level; an independent reviewer must check that their Lean definitions are not aliases of one another or derived from implementation output.
+2. **Source meaning requires clause-level instantiation.** The generic definitions are protocol-neutral. The NAS profile must show how actual normative clauses and typed options instantiate them without adding per-message engine branches.
+3. **Protobuf subset remains open.** The value algebra is a candidate; map fields, groups, extensions, unknown fields, proto2/proto3 presence, enum openness, and floating-point/decimal treatment need an explicit accept/reject decision.
+4. **Placement remains profile-sensitive.** Coverage, holes, inactive segment ownership, and overlapping branch regions need concrete legal and illegal examples from the source contract before the constructor can be frozen.
+5. **Error precedence is proposed, not normative.** The suggested ordering must be reconciled with API and protocol requirements and then turned into a deterministic relation.
+6. **Resource units are specified but coefficients are not.** The formal cost model can prove accounting consistency only after the unit and charge policy are versioned; it cannot prove a wall-clock performance target.
+7. **Delegate is conditionally compositional.** The generic theorem must state the delegated codec's assumptions and must not claim correctness of an unverified delegate.
+8. **Rust refinement remains a separate open design decision.** The source-level verification method, supported subset, exact compiler assumptions, and TCB have not been selected.
+9. **Axiom audit completeness is external to this document.** The 375-declaration NAS inventory and 18 omitted explicit audit entries remain a separate NAS proof-repository remediation; this design PR does not modify that repository.
+10. **The universal quantifier is profile-bounded.** “Any Schema” means any finite, well-formed SourceContract expressible in the accepted profile, not arbitrary protocol syntax or unknown wire-affecting options.
+
+The next review must challenge these definitions with counterexamples, not merely confirm that all headings are present. At minimum, use: a shared-octet field pair; an optional field whose condition depends on a later field; a length prefix with overflow/truncation; a marker repetition that can make zero progress; a Placement with a hole and an overlapping conditional segment; an unknown discriminator; an unknown wire-affecting custom option; and one delegated region. Each example must be classified as accepted with a derivation or rejected with a specified rule and stage.
+
+**Disposition remains PROPOSED — NOT FROZEN.** The document is now detailed enough for a substantive mathematical review, but the open decisions and counterexample review above are mandatory before translating the full grammar into Lean.
