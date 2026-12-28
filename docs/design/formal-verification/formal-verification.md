@@ -131,7 +131,7 @@ Semantic changes follow a design-first sequence: proposal and compatibility deci
 
 A successful test or Rust/Go match cannot resolve a disagreement in the specification. If docs, Schema, Lean, Rust, or tests disagree, stop and classify the drift; resolve it against the protocol standard and accepted Schema contract, then update every affected artifact. Code-only refactors must show that observable behavior is unchanged.
 
-The required PR checklist, authority order, compatibility rules, and artifact ownership map are defined in [Agent.md](../Agent.md) §12. The traceability ledger is an extension of the theorem ledger, not a second tracker.
+The required PR checklist, authority order, compatibility rules, and artifact ownership map are defined in [Agent.md](AGENTS.md) §12. The traceability ledger is an extension of the theorem ledger, not a second tracker.
 
 
 The initial cross-artifact ledger is maintained in [formal-verification/TRACEABILITY.md](../../../formal-verification/TRACEABILITY.md). It records the T0–T8 baseline, provisional F01–F08 crosswalk, existing abstract proof evidence, explicit NOT_IMPLEMENTED Rust mappings, and audit-finding closure conditions. The F-unit mapping is provisional and must not be presented as proof completion.
@@ -139,7 +139,7 @@ The initial cross-artifact ledger is maintained in [formal-verification/TRACEABI
 
 ## 13. Core model design proposal
 
-The typed-domain and independent-semantics design is specified in [core-model-design.md](../core-model-design.md). It defines the proposed source/plan/model dependency chain, typed wire/value/presence domains, Load preservation, independent Encode/Decode relations, rejection, resource and termination semantics, and the Rust refinement boundary.
+The typed-domain and independent-semantics design is specified in [core-model-design.md](core-model-design.md). It defines the proposed source/plan/model dependency chain, typed wire/value/presence domains, Load preservation, independent Encode/Decode relations, rejection, resource and termination semantics, and the Rust refinement boundary.
 
 This is a review proposal, not frozen Lean semantics. The reconciled legacy proof crosswalk is maintained in [formal-verification/TRACEABILITY.md](../../../formal-verification/TRACEABILITY.md); the F01–F08 assets are reusable only within their explicitly proved abstract domains.
 
@@ -154,7 +154,7 @@ The review is author-side, not an independent third-party review. The CoreSyntax
 
 ## 15. Detailed mathematical semantic contracts
 
-[semantic-contracts.md](../semantic-contracts.md) now contains the detailed mathematical proposal: bounded wire and typed value domains; coordinate frames; SourceContract and Load soundness/completeness/rejection; candidate CoreSyntax grammar; operational rules for every constructor; independent EncSpec/DecSpec; must-accept/must-reject domains; error precedence and atomicity; resource composition and termination; frame/composition invariants; generic no-per-message theorem; T0–T8 dependencies; and explicit unresolved decisions.
+[semantic-contracts.md](semantic-contracts.md) now contains the detailed mathematical proposal: bounded wire and typed value domains; coordinate frames; SourceContract and Load soundness/completeness/rejection; candidate CoreSyntax grammar; operational rules for every constructor; independent EncSpec/DecSpec; must-accept/must-reject domains; error precedence and atomicity; resource composition and termination; frame/composition invariants; generic no-per-message theorem; T0–T8 dependencies; and explicit unresolved decisions.
 
 This is a design amendment, not Lean implementation or proof evidence. The definitions remain subject to mathematical review and must not be treated as frozen. The author-side review must check quantifier scope, consistency between constructors, hidden assumptions, and whether each proposed relation is sufficiently independent and non-vacuous.
 
