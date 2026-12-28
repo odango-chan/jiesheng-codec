@@ -535,6 +535,12 @@ forall P S D C Q X,
 
 If multiple permitted encodings exist, the engine chooses one allowed by the declared canonicalization policy. Decode and Encode are independent; neither is defined as the inverse of the other. Each requires positive, negative, truncated/boundary and unsupported witnesses.
 
+**T5-Reject:** for every input classified by RejectSpec as malformed, truncated, out-of-region, ambiguous or unsupported at Decode time, ExecDecode returns the required error class/stage and the specified cursor/consumption observation. It must not return a successful partial value.
+
+**T6-Reject:** for every structured value classified by RejectSpec as prohibited, ill-typed, out-of-range or missing required context at Encode time, ExecEncode returns the required error class/stage and exposes no successful partial wire output.
+
+The must-reject domains must be disjoint from the admissible domains under the explicit contract. Where multiple faults coexist, the contract fixes error precedence; the theorem must not select whichever error is easiest for the implementation.
+
 ### 14.6 T7 — conditional round-trip and canonicalization
 
 Round-trip theorems are derived corollaries, not the primary correctness definition.
