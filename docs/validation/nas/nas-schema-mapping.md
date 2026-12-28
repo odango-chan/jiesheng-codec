@@ -129,7 +129,7 @@ In particular:
 - A known boundary does not imply the delegated payload is semantically validated.
 - Successful Load does not imply Decode/Encode execution support.
 
-The current package records three INCOMPLETE rules across the full registry and 258 external-context conditions as SEMANTIC_ONLY. The mapping report must identify the exact rule IDs and affected messages/fields. It must not turn the aggregate counts into an assumption about which messages are supported.
+The current package records three INCOMPLETE rules across the full registry and 258 SEMANTIC_ONLY protocol-applicability conditions. These are typed higher-layer metadata, not 258 caller-supplied Context values. Their exact scope and non-use by wire layout are audited in [semantic-only-condition-audit.md](semantic-only-condition-audit.md). The three INCOMPLETE rule IDs and affected message/field paths are mapped separately in [incomplete-rule-impact-audit.md](incomplete-rule-impact-audit.md). Aggregate counts must not be used to infer whole-message support.
 
 ## 4.1 NAS-first audit — first evidence pass
 
@@ -236,7 +236,7 @@ The first pass identifies the following design questions. They are not automatic
 
 This pass is a source-inventory and semantic-family audit. It does **not** yet enumerate every one of the 833 rules against its concrete message/field path, nor every one of the 669 rows against an independently re-derived normative clause. The following remain open:
 
-1. The three INCOMPLETE rules have been mapped to exact affected message/field paths and their conditional blocking scope. See [incomplete-rule-impact-audit.md](incomplete-rule-impact-audit.md).
+1. The three INCOMPLETE rules have been mapped to exact affected message/field paths and conditional scope. The SOR shape rule also has a deterministic TS 23.032 V19.0.0 length mapping identified; upstream Registry integration and tests remain pending. See [incomplete-rule-impact-audit.md](incomplete-rule-impact-audit.md).
 2. The 258 SEMANTIC_ONLY rules have now been enumerated and their base-Codec boundary audited. Their protocol-procedure semantics may be analyzed by a future higher-level conformance project; this is not a blocker for stateless wire Decode/Encode.
 3. Reconcile all 114 DELEGATED rules with their exact byte boundary and delegate owner.
 4. Map all 205 ELEMENT_LAYOUT rules to the nine declared step kinds and classify termination modes.
@@ -244,7 +244,7 @@ This pass is a source-inventory and semantic-family audit. It does **not** yet e
 6. Join the 669 framing rows to stable Descriptor field paths and concrete source clause references.
 7. For every mapped construct, specify independent Encode and Decode obligations and positive/negative/boundary witnesses.
 
-**NAS-first gate:** do not begin PFCP or GTP detailed mapping until this NAS mapping/gap audit has been completed and independently reviewed. Do not begin Rust production implementation. The immediate next work unit is item 1 above: resolve the three INCOMPLETE rule IDs and determine their exact impact on NAS message coverage.
+**NAS-first gate:** do not begin PFCP or GTP detailed mapping until this NAS mapping/gap audit has been completed and independently reviewed. Do not begin Rust production implementation. The next work unit is item 3 above: map the 114 DELEGATED rules to exact byte boundaries, preservation behavior, and delegate ownership. The three INCOMPLETE paths are now impact-mapped; their source Registry statuses remain unchanged pending upstream corrections.
 
 
 ## 5. NAS-to-CoreSyntax mapping deliverable
