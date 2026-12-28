@@ -6,6 +6,26 @@ PROPOSED · 2026-12-28
 
 下文 C1–C11 记录的是现有执行语法。与 ASN.1 对齐的 TypeExpr/Component/Constraint/Presence/WirePlan 分类提案由 [semantic-contracts.zh-CN.md](semantic-contracts.zh-CN.md) 第 2.7 节负责。不得将 C1–C11 理解为最终抽象类型词汇。提案完成评审和采纳前，本文证明清单仍指向现有执行构造器。
 
+## Type 平面 / Wire 平面证明边界
+
+C1–C11 是当前执行节点清单，不是提议中的抽象 TypeExpr 类型词汇。逐构造器 Lowering 矩阵见 [semantic-contracts.zh-CN.md](semantic-contracts.zh-CN.md) 第 2.7.11 节。
+
+因此，下文第 5 节的证明清单有两项不同职责：
+- 证明每个现有执行操作符的局部行为（Cursor、边界、所有权、进展、保留、Dispatch）；
+- 独立证明 TypeExpr、Component、PresenceSpec、ConstraintSet 的良构性，以及它们 Lowering 到 WirePlan 的保真性。
+
+证明 C1 Primitive 正确，不代表源字段被正确分类为 Integer 而不是 BitString。证明 C6 Repeat 正确，不代表抽象集合被正确标记为 SequenceOf。证明 C5 Presence 正确，也不能证明源 M/O/C 分类正确。这些属于源语义解释和 Lowering 义务，必须有标准依据。
+
+目标证明链必须区分：
+1. Type 良构性和类型引用解析；
+2. Component 身份、顺序、Presence/Constraint 良构性；
+3. Source 到 TypeExpr/Component 的保持性；
+4. TypeExpr/Component 到 WirePlan 的 Lowering 保持性；
+5. WirePlan 局部执行正确性；
+6. 组合与 ProfilePlan 实例化正确性。
+
+不得将这些义务简化为构造器数量或单一往返测试。
+
 ## 1. 语法全集如何界定
 
 证明对象是以下产生式能生成、且通过组合检查的全部描述。NAS 用来检验源覆盖与转换保真。下列数字按层计数，不能相加。
