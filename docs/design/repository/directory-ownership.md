@@ -72,10 +72,24 @@ For every artifact, define its canonical path, owner, classification, Git policy
 
 ### 3.2 Generated DescriptorSets and code
 
-- Generated output must be reproducible from tracked source and a pinned generator/toolchain.
-- Record generation command, include roots, tool version, and input hashes.
-- Generated DescriptorSets are ignored by default. Tracking one requires a documented consumer/reproducibility justification and owner approval.
-- CI regenerates and compares outputs when drift checking is required.
+Keep four artifacts and stages distinct:
+
+1. **Schema source:** tracked `.proto` files under `examples/<protocol>/`, pinned to an exact upstream commit.
+2. **Generation:** an external preparation step. A separately versioned and pinned `protoc` toolchain (including plugins and include roots) turns the source into a serialized `FileDescriptorSet`. The production Codec library does not invoke `protoc` and does not generate DescriptorSets during `Load`.
+3. **Generated output:** local and CI generation output is transient and is written under the ignored repository-root `target/schema/<snapshot-id>/` directory. It is never a source-of-truth location. CI may upload it as a run-scoped artifact for diagnosis; it must record the commit, source snapshot identity, generator version, command, include roots, and SHA-256. Do not commit this output by default.
+4. **Runtime input:** the caller supplies the serialized DescriptorSet bytes to the Python public API. The Python layer passes those bytes to Rust Core. Rust Core parses and validates the bytes in memory. Core does not resolve paths, read files, invoke external tools, or fetch schemas. A Python convenience function that reads a file, if later approved, remains an I/O adapter and must pass the resulting bytes through the same Load contract.
+
+The initial production boundary is therefore:
+
+`pinned .proto source → pinned external generation → caller-owned DescriptorSet bytes → Python Load facade → Rust Core Load`.
+
+The library does not accept a schema directory as an implicit source of truth, and it does not silently regenerate missing DescriptorSets. Callers may prepare the bytes with their own build pipeline and choose their own storage/distribution mechanism.
+
+- The DescriptorSet is a runtime input, not a compiled-in protocol-specific code artifact. Do not generate NAS/PFCP-specific Rust or Python model code into the package as part of this pipeline. Generated code needed internally to implement the Protobuf Descriptor format is a separate implementation dependency and is not generated from a protocol snapshot.
+- Record generation command, include roots, generator/plugin versions, source commit, and input hashes in the generation manifest or CI report.
+- Generated DescriptorSets and generated code are ignored by default. Tracking one requires a concrete consumer/reproducibility justification, owner approval, and a documented update/drift policy.
+- The `schema-check` workflow runs on every pull request that changes `examples/**`, the generator lock/configuration, or generation scripts. It verifies pinned source provenance, generates into `target/schema/<snapshot-id>/`, validates generation success and deterministic output metadata, and publishes a run-scoped artifact when useful. It does not claim a byte-for-byte drift comparison against a checked-in DescriptorSet unless an approved checked-in baseline exists.
+- If an approved DescriptorSet baseline is introduced later, CI must regenerate it and compare bytes or hashes on every change to its source, generator, or generation configuration.
 - Never hand-edit generated files. Fix the source or generator.
 - A POC DescriptorSet belongs only to its POC fixtures and cannot be reused as a production Schema artifact.
 
