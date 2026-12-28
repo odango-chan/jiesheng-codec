@@ -100,7 +100,7 @@ CI 按支持的操作系统和架构构建 Wheel。初始候选为 Linux x86_64/
 
 ### 3.3 公共 API 合同
 
-公共 API 以 Python 为主。以下是 V1 概念合同，不是已经冻结的实现签名：
+公共 API 以 Python 为主。以下是 V1 概念合同，不是已经冻结的实现签名。`ProfileSelector` 标识一个 Profile 及其合同版本；`MessageSelector` 是稳定的 `MessageKey`，仅在无法从线上数据/上下文确定入口时使用。`ReadableBuffer` 的范围由第 3.6 节限定。
 
 ```python
 def load(descriptor_set: ReadableBuffer, *, profile: ProfileSelector,
@@ -188,24 +188,24 @@ Load/Decode/Encode 限制至少覆盖 Descriptor/输入/输出字节或 Bit 长�
 
 Rust 模块路径、Debug 字符串和内部 Node ID 不是公共 API。
 
-| Python 异常 | 含义 |
-|---|---|
-| `CodecError` | 合同可见错误的基类 |
-| `ClosedCodecError` | Codec 已关闭后仍调用其方法 |
-| `LoadError` | Load 无法生成有效 ProfilePlan |
-| `InvalidDescriptorError` | Descriptor/SourceContract 格式错误或矛盾 |
-| `UnsupportedFeatureError` | 必需构造/元数据超出支持 Profile |
-| `IncompatibleProfileError` | Profile/版本/Registry 不兼容 |
-| `DecodeError` | 接收方向执行失败 |
-| `TruncatedInputError` | 活动边界内缺少必需数据 |
-| `InvalidWireValueError` | 输入违反所选 Profile 线上规则 |
-| `InvalidLengthError` | 长度/计数无效或越界 |
-| `InvalidDiscriminatorError` | 无法唯一选择允许的分支/消息 |
-| `EncodeError` | 发送方向执行失败 |
-| `InvalidValueError` | 值不属于发送允许域 |
-| `MissingContextError` | 必需的类型化调用方事实不可用 |
-| `ResourceLimitError` | 达到声明的资源上限 |
-| `InternalCodecError` | FFI 边界安全捕获的意外内部故障 |
+| Python 异常 | Rust 错误类别（概念名称） | 含义 |
+|---|---|---|
+| `CodecError` | `CodecFailure` | 合同可见错误的基类 |
+| `ClosedCodecError` | `CodecClosed` | Codec 关闭后仍调用方法 |
+| `LoadError` | `LoadFailure` | Load 无法生成有效 ProfilePlan |
+| `InvalidDescriptorError` | `DescriptorMalformed` / `SourceContractInvalid` | Descriptor/SourceContract 格式错误或矛盾 |
+| `UnsupportedFeatureError` | `RequiredConstructUnsupported` | 必需构造/元数据超出支持 Profile |
+| `IncompatibleProfileError` | `ProfileVersionMismatch` / `RegistryMismatch` | Profile/版本/Registry 不兼容 |
+| `DecodeError` | `DecodeFailure` | 接收方向执行失败 |
+| `TruncatedInputError` | `InputTruncated` | 活动边界内缺少必需数据 |
+| `InvalidWireValueError` | `WireValueInvalid` | 输入违反所选 Profile 线上规则 |
+| `InvalidLengthError` | `LengthOrCountInvalid` / `BoundaryExceeded` | 长度/计数无效或越界 |
+| `InvalidDiscriminatorError` | `DispatchUnresolved` / `BranchAmbiguous` | 无法唯一选择允许的分支/消息 |
+| `EncodeError` | `EncodeFailure` | 发送方向执行失败 |
+| `InvalidValueError` | `ValueNotEncodable` | 值不属于发送允许域 |
+| `MissingContextError` | `RequiredFactUnavailable` | 必需的类型化调用方事实不可用 |
+| `ResourceLimitError` | `BudgetExceeded` / `ResourceCeilingReached` | 达到声明的资源上限 |
+| `InternalCodecError` | `InternalFaultContained` | FFI 边界安全捕获的意外内部故障 |
 
 最终继承树可以共享子类，但必须保留可查询的阶段和语义类别。适用时，稳定属性包括阶段、类别、消息 Key、字段/实例路径、源位置、Bit Offset、限制名称、实际用量和允许用量。未知属性应省略，不能编造。
 
