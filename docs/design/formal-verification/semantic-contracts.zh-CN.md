@@ -229,6 +229,36 @@ Plan 不得包含未解析源引用、无类型偏移、重复身份键、未知
 
 `PlanWF(P,D)` 是对应的规范化不变量，必须保证每个执行判断都有明确定义。
 
+
+### 2.1.1 三层对象：Grammar、IR 与 Plan
+
+为避免把“语法定义”“语法树”和“可执行计划”混为一谈，统一采用以下三个对象。它们是不同阶段的产物，不是三个公共 API：
+
+| 对象 | 定义 | 是否绑定具体协议实例 | 是否可执行 |
+|---|---|---:|---:|
+| CoreSyntax Grammar | 构造器集合、类型化参数、良构规则和组合规则 | 否 | 否，是语言定义 |
+| CoreSyntax IR | Schema 经确定性、无损 Lowering 后得到的协议无关规范化结构；仍保留类型化参数、依赖和来源 | 仅保留来源身份，不绑定运行期消息入口 | 否，是编译中间表示 |
+| Plan | CoreSyntax IR 经引用解析、Profile/消息绑定、静态检查和预计算后得到的不可变执行结构 | 是 | 是，由 Runtime 执行 |
+
+本文及架构中的 Load 是唯一公共加载操作。其内部逻辑阶段为 Descriptor 前端、Source Contract 检查、Schema→CoreSyntax IR、IR→Plan。Load 对外只返回 Loaded(ProfilePlan) 或类型化 LoadError。CoreSyntax IR 是内部中间产物，可以在诊断、审计和测试中导出，但不构成第二个公共加载 API。
+
+semantic-contracts.md §2.4 中的 D 统一表示 **ProfilePlan**，不表示 CoreSyntax Grammar 或 CoreSyntax IR。该 Plan 可以包含共享的消息入口和可复用子计划。
+
+### 2.1.2 Plan 的粒度
+
+V1 的 Load 输出是一个 ProfilePlan，而不是每个消息单独重复编译的独立 Plan。ProfilePlan 至少包含：
+
+- Profile 身份、版本和来源；
+- DispatchTable：消息/IE 入口到 MessageEntry 的唯一映射；
+- MessageEntry：具体消息的根节点、边界合同和消息级元数据；
+- NodeTable：共享、不可变的规范化节点；
+- Field/Rule/Region/Placement 元数据表；
+- 子计划引用和完整来源关系。
+
+一个 MessageEntry 可以引用共享 NestedValuePlan。相同的结构定义在同一 ProfilePlan 内只规范化一次；不得因多个消息引用而复制出语义不同的副本。若未来支持跨 Profile 缓存，必须以 Profile/Schema/Registry/语义版本的完整身份作为缓存键，并另行定义缓存生命周期。
+
+Decode/Encode 每次调用创建独立 CallState，包括 Cursor、当前 MessageEntry、InstancePath、事实环境、重复索引、临时输出/值和资源记账。CallState 不得写回共享 ProfilePlan。ProfilePlan 的 DAG 节点允许多父引用，但禁止任意环；V1 递归 Schema 在 Load 阶段拒绝，除非显式递归引用合同另行获批。
+
 ### 2.5 Load 关系与保持性
 
 必须使用独立关系，而不能用实现行为定义源语义：
