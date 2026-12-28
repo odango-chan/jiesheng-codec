@@ -162,9 +162,12 @@ func TestBitFieldRoundTrip(t *testing.T) {
 }
 
 func TestDynamicProtobufRoundTrip(t *testing.T) {
-    b := &testing.B{}
-    data := descriptorBytes(b)
-    desc := sampleDescriptor(b, data)
+    data := descriptorBytes(t)
+    desc := sampleDescriptor(t, data)
+    idField := desc.Fields().ByName("id")
+    if idField == nil || len(idField.Options().ProtoReflect().GetUnknown()) == 0 {
+        t.Fatal("custom FieldOptions extension bytes were not retained")
+    }
     message := dynamicpb.NewMessage(desc)
     if err := proto.Unmarshal(sampleWire, message); err != nil {
         t.Fatal(err)
