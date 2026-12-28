@@ -222,6 +222,67 @@ BER 是一等 Profile，不是通用内部线上模型。
 
 支持的 BER 子集至少需要明确：
 
+### 5.1.1 Universal Tag 分配清单
+
+以下 Universal Tag 分配取自 X.680:2021 表 1。它们属于 ASN.1 类型/Tag 基线。BER Identifier 的编码由 X.690 §8.1.2 规定。Tag Number 本身不是完整 Identifier，还必须考虑 Class 和 Primitive/Constructed 形式。
+
+| Universal Tag | ASN.1 类型或分配 | 规范语义族 | 评审说明 |
+|---:|---|---|---|
+| 0 | 编码规则保留 | BEREndOfContents | EOC 是编码规则终止符，不是普通 ASN.1 值类型 |
+| 1 | BOOLEAN | Boolean | BER Primitive Contents |
+| 2 | INTEGER | Integer | 任意精度抽象整数 |
+| 3 | BIT STRING | BitString | Contents 包含未使用 bit 数 |
+| 4 | OCTET STRING | OctetString | BER Primitive/Constructed 形式需要分别评审 |
+| 5 | NULL | Null | 空 Contents |
+| 6 | OBJECT IDENTIFIER | ObjectIdentifier | Arc 编码和有效性 |
+| 7 | ObjectDescriptor | ObjectDescriptor / CharacterString 子类型 | 即使属于旧类型，也不能从 Tag 清单中遗漏 |
+| 8 | EXTERNAL 和 INSTANCE OF | External / InstanceOf | 共用 Universal Tag；抽象类型身份由 ASN.1 源定义决定 |
+| 9 | REAL | Real | 特殊值、二进制/十进制形式 |
+| 10 | ENUMERATED | Enumerated | Contents 类似整数，但抽象类型不同 |
+| 11 | EMBEDDED PDV | EmbeddedPdv | 结构化标识信息和数据值 |
+| 12 | UTF8String | CharacterString(UTF8String) | 字符集/编码由具体类型决定 |
+| 13 | RELATIVE-OID | RelativeObjectIdentifier | 相对 Arc 序列 |
+| 14 | TIME | Time | 规范定义的 TIME 子类型共用该 Tag |
+| 15 | 为未来版本保留 | Reserved | 本实现不得分配 |
+| 16 | SEQUENCE 和 SEQUENCE OF | Sequence / SequenceOf | Constructed 编码 |
+| 17 | SET 和 SET OF | Set / SetOf | Constructed 编码；抽象集合语义仍不同 |
+| 18 | NumericString | CharacterString(NumericString) | 字符集专属校验 |
+| 19 | PrintableString | CharacterString(PrintableString) | 字符集专属校验 |
+| 20 | TeletexString (T61String) | CharacterString(TeletexString) | 旧字符集；必须明确支持决策 |
+| 21 | VideotexString | CharacterString(VideotexString) | 必须明确支持决策 |
+| 22 | IA5String | CharacterString(IA5String) | 字符集专属校验 |
+| 23 | UTCTime | Time(UTCTime) | 旧时间类型；适用 X.690 §11.8 |
+| 24 | GeneralizedTime | Time(GeneralizedTime) | 适用 X.690 §11.7 |
+| 25 | GraphicString | CharacterString(GraphicString) | 字符集专属校验 |
+| 26 | VisibleString (ISO646String) | CharacterString(VisibleString) | 字符集专属校验 |
+| 27 | GeneralString | CharacterString(GeneralString) | 必须明确支持决策 |
+| 28 | UniversalString | CharacterString(UniversalString) | 字符集和码点校验 |
+| 29 | CHARACTER STRING | CharacterString | Constructed/Contents 语义需要专项评审 |
+| 30 | BMPString | CharacterString(BMPString) | BMP 字符集和码点校验 |
+| 31 | DATE | Date | X.690 §8.26 |
+| 32 | TIME-OF-DAY | TimeOfDay | X.690 §8.26 |
+| 33 | DATE-TIME | DateTime | X.690 §8.26 |
+| 34 | DURATION | Duration | X.690 §8.26 |
+| 35 | OID-IRI | InternationalizedResourceIdentifier | 不等同于 ObjectIdentifier |
+| 36 | RELATIVE-OID-IRI | RelativeIRI | 不等同于 RelativeObjectIdentifier |
+
+该表是完整性盘点，不代表所有行都已支持。它还防止一个常见错误：Universal Tag 8 由 EXTERNAL 和 INSTANCE OF 共用；Tag 16/17 分别由 SEQUENCE/SEQUENCE OF、SET/SET OF 共用。必须读取源类型定义才能恢复抽象类型身份。
+
+### 5.1.2 BER 不使用 ASN.1 约束来选择编码形式
+
+X.690:2021 明确规定：确定 BER 编码时忽略约束记法。它还规定：BER 编码忽略 CHOICE、SEQUENCE 和 SET 的可扩展性标记，并将扩展新增项视为处于扩展根中。
+
+这带来直接的架构要求：
+
+- 约束仍然属于规范抽象类型和值有效性模型。
+- BER 不得使用 PER 风格的受限整数位宽、受限长度决定符或扩展位图。
+- BER 线上编码使用类型对应的 BER 规则和 Tag/Length/Contents 结构。
+- 约束校验是独立语义义务。设计必须决定它属于通用值构造边界、Load 常量检查、Encode 前置条件、Decode 后置条件，还是明确独立的校验操作。不能暗示 X.690 本身执行子类型约束校验。
+- 即使 BER 编码不使用 PER 扩展位图，类型模型仍必须保留扩展根和扩展新增项的抽象区别。
+
+BER Profile 合同必须明确区分三个谓词：(a) 值是否属于 ASN.1 约束后的抽象值域；(b) Octets 是否构成有效 BER 表示；(c) Decode 得到的值是否符合结绳源合同。三者不能混为一谈。
+
+
 | BER 元素 | 必需语义 |
 |---|---|
 | Identifier octets | Tag Class、Primitive/Constructed 位、Tag Number、低编号/高编号形式 |
