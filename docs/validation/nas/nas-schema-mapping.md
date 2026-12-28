@@ -143,7 +143,7 @@ The Registry v8 embedded in `examples/NAS/schema/nas_rules.proto` contains 833 r
 |---|---:|---|---|
 | CONDITIONAL | 380 | Presence + Condition + typed fact/dependency lookup | 122 are wire-executable; 258 are SEMANTIC_ONLY metadata retained but not evaluated by the base structural Codec |
 | ELEMENT_LAYOUT | 205 | Sequence + bounded regions + Choice + Repeat + Delegate | Normalize candidate; each step sequence and termination mode needs an explicit plan contract |
-| DELEGATED_STRUCTURE | 115 | Bounded Delegate / OpaqueBytes | 114 are marked DELEGATED; one is INCOMPLETE. Do not equate a known boundary with validated inner contents |
+| DELEGATED_STRUCTURE | 115 | Bounded Delegate / OpaqueBytes | 113 are marked DELEGATED with boundary_known=true; two are INCOMPLETE with boundary_known=false. Do not equate a known boundary with validated inner contents |
 | LENGTH_DERIVATION | 82 | Length + measured region + origin/inclusion policy | Normalize candidate; length origin, included bytes, units, width and parent bound must be explicit |
 | COUNT | 28 | Count + Repeat | Normalize candidate; count source and list association must be explicit |
 | PLACEMENT | 10 | Placement + region/segment ownership | Generic capability candidate; shared-octet and segment overlap/gap semantics need review |
@@ -195,7 +195,7 @@ This inventory demonstrates why “ASN.1-inspired” must describe the abstract 
 | TLV / TLV-E / LV / LV-E | Length-delimited field | Prefix width, big-endian interpretation, measured contents, parent containment | Framing examples exist; generic Length/BoundedRegion contract remains proposed |
 | Alternate IEI | Selector alias / dispatch normalization | Accept declared alternate selector on Decode; emit prescribed primary selector on Encode | 8 registry rules; exact message-scoped alias behavior required |
 | Placement segments/trailers | Layout metadata, not an ASN.1 type constructor | Anchor resolution, segment order, ownership, holes, overlap and exact end | 10 rules; generic gap/overlap policy still needs closure |
-| Delegated payload | OpaqueBytes or bounded Delegate | Exact handoff region, retention, and whether the delegate must consume all bytes | 114 delegated rules; no claim of inner semantic validation |
+| Delegated payload | OpaqueBytes or bounded Delegate | Exact handoff region, retention, and whether the delegate must consume all bytes | 113 source-declared boundary-known rules; two incomplete rules; no claim of inner semantic validation |
 | Unknown optional IE | Unknown extension/opaque field, if protocol contract permits | Preserve bytes, order and identity/selector as required; otherwise reject explicitly | Must be traced per message/profile; not inferable from a generic Unknown field |
 | Security-protected NAS envelope | Envelope + bounded opaque payload | Separate outer header/sequence number/security fields from payload boundary | Existing source metadata; protected-payload interpretation is a separate layer |
 
@@ -238,13 +238,13 @@ This pass is a source-inventory and semantic-family audit. It does **not** yet e
 
 1. The three INCOMPLETE rules have been mapped to exact affected message/field paths and conditional scope. The SOR shape rule also has a deterministic TS 23.032 V19.0.0 length mapping identified; upstream Registry integration and tests remain pending. See [incomplete-rule-impact-audit.md](incomplete-rule-impact-audit.md).
 2. The 258 SEMANTIC_ONLY rules have now been enumerated and their base-Codec boundary audited. Their protocol-procedure semantics may be analyzed by a future higher-level conformance project; this is not a blocker for stateless wire Decode/Encode.
-3. Reconcile all 114 DELEGATED rules with their exact byte boundary and delegate owner.
+3. A first-pass inventory now covers all 115 DELEGATED_STRUCTURE rules and their 123 field references. Independently verify the exact byte boundary, preservation behavior and delegate owner for the 113 source-declared DELEGATED rules; the two INCOMPLETE cases are tracked separately. See [delegated-structure-inventory.md](delegated-structure-inventory.md).
 4. Map all 205 ELEMENT_LAYOUT rules to the nine declared step kinds and classify termination modes.
 5. Audit all 10 PLACEMENT rules for anchors, segments, shared-octet ownership, holes and overlap.
 6. Join the 669 framing rows to stable Descriptor field paths and concrete source clause references.
 7. For every mapped construct, specify independent Encode and Decode obligations and positive/negative/boundary witnesses.
 
-**NAS-first gate:** do not begin PFCP or GTP detailed mapping until this NAS mapping/gap audit has been completed and independently reviewed. Do not begin Rust production implementation. The next work unit is item 3 above: map the 114 DELEGATED rules to exact byte boundaries, preservation behavior, and delegate ownership. The three INCOMPLETE paths are now impact-mapped; their source Registry statuses remain unchanged pending upstream corrections.
+**NAS-first gate:** do not begin PFCP or GTP detailed mapping until this NAS mapping/gap audit has been completed and independently reviewed. Do not begin Rust production implementation. The next work unit is item 3 above: independently verify the 113 source-declared DELEGATED rules against exact byte boundaries, preservation behavior, and delegate ownership. The three INCOMPLETE paths are now impact-mapped; their source Registry statuses remain unchanged pending upstream corrections.
 
 
 ## 5. NAS-to-CoreSyntax mapping deliverable
