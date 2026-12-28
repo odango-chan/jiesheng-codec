@@ -94,7 +94,7 @@ RegistrationAccept.sor_transparent_container
 
 本地化 SNPN 和 GIN Info List 都复用 `SorSnpnInfo`，因此两条路径最终都会到达同一个不完整的 Shape Description 字段。只有当 SOR Update Data/Additional Parameters 的 Flag 包含 SOR-SNPN-SI-LS，Localized Info 包含 Location Assistance Information，且 GADI 选择 Geographical Area Descriptions 时，才会进入该路径。
 
-TS 24.501 的 [4B] 引用没有在引用旁写明 TS 23.032 版本，但版本仍可确定。TS 24.501 第 2.2 节规定：对 3GPP 文档的非特定引用，指向同一 Release 中的最新版本。[4B] 正是对 TS 23.032 的非特定引用。ETSI 官方归档在 Release 19 下列出的版本为 **TS 23.032 V19.0.0（Release 19）**。因此，TS 24.501 V19.6.2 适用的 Shape Table 是 V19.0.0。这是规范引用解析规则的结果，不是猜测版本。
+TS 24.501 的 [4B] 引用没有在引用旁写明 TS 23.032 版本，但版本仍可确定。TS 24.501 第 2.2 节规定：对 3GPP 文档的非特定引用，指向同一 Release 中的最新版本。[4B] 正是对 TS 23.032 的非特定引用。ETSI [官方归档](https://www.etsi.org/deliver/etsi_ts/123000_123099/123032/)在 Release 19 下列出的版本为 **TS 23.032 V19.0.0（Release 19）**。因此，TS 24.501 V19.6.2 适用的 Shape Table 是 V19.0.0。这是规范引用解析规则的结果，不是猜测版本。可直接核对 [TS 24.501 V19.6.2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf) 第 2.2 节和 [TS 23.032 V19.0.0](https://www.etsi.org/deliver/etsi_ts/123000_123099/123032/19.00.00_60/ts_123032v190000p.pdf) 表 2a、第 7.3 节。
 
 TS 24.501 图 9.11.3.51.11C 将一个八位组的 Type of Shape 放在 Shape Description 之前。TS 23.032 V19.0.0 表 2a 和第 7.3.1–7.3.7 节给出以下确定性长度。下表长度是一个八位组的 `type_of_shape` 字段**之后**的 `shape_description` 长度：
 
