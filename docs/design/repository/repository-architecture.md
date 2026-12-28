@@ -51,8 +51,8 @@ The Python facade must remain usable as the stable compatibility boundary if the
 │       ├── jiesheng-core/          # Protocol-neutral Codec engine
 │       └── jiesheng-python/        # Private PyO3 extension
 ├── tests/
-│   ├── python/                     # Public Python API/package tests
-│   └── vectors/                    # Language-neutral golden vectors
+│   ├── python/                     # Python API/binding tests; Python-only fixtures stay local
+│   └── vectors/                    # One canonical language-neutral corpus for all languages
 ├── benches/                        # Production-engine benchmarks
 ├── tools/                          # Maintainer validation/generation tools
 ├── scripts/                        # Reproducible developer/CI entry points
@@ -143,9 +143,14 @@ The generation and runtime boundary is fixed at the repository-architecture leve
 
 ## 5. Test, vector and benchmark ownership
 
-- Rust unit tests live with the owning Rust crate; Rust integration tests live in that crate's `tests/` directory.
-- Public Python behavior is tested under `tests/python/`, against an installed/editable package boundary rather than importing Rust internals.
-- Cross-language golden vectors live under `tests/vectors/`. Each vector records provenance, input bytes, expected decoded field identity/presence/value, consumed boundary, expected Encode behavior, and expected errors. Expected results must be independently derived.
+- Rust unit and integration tests live with the owning Rust crate. Crate-local `tests/fixtures/` may contain only Rust harness/setup data.
+- Public Python API, packaging, and binding-boundary tests live under `tests/python/`. Python-only harness/setup data may live under `tests/python/fixtures/`. Test the installed/editable public package boundary; do not import Rust internals from Python tests.
+- `tests/vectors/<protocol>/<message>/<case-id>/` is the single canonical, language-neutral conformance corpus. Rust and Python test suites consume it read-only. Do not copy the same wire bytes or expected protocol outcomes into language-specific fixture directories.
+- Keep Decode and Encode oracles independent: Decode vectors assert independently expected field identity/presence/typed value and consumed boundary from exact wire bytes; Encode vectors assert exact expected wire bytes from an independently specified semantic input. Round-trip tests are supplementary and cannot replace either oracle.
+- Every vector must carry normative/contract provenance, stable identity, relevant Schema snapshot identity/hash, exact bytes, and an independent review record. Expected results must not be generated from the implementation under test or the historical Go baseline. Changes require evidence-backed review.
+- The on-disk vector manifest must reuse the generic Codec's approved language-neutral value model. Its exact serialization and versioned file schema are a separate design decision required before the future `tests/vectors/` directory is created.
+- POC-only fixtures remain under `experiments/poc/fixtures/`. A POC fixture can enter the canonical corpus only through a separate reviewed promotion that establishes normative provenance and independently authored expected outcomes. POC results alone are not conformance evidence.
+- Production packages must never load repository test vectors or test fixtures at runtime.
 - Pinned protocol Schema snapshots remain under `examples/`; they are not generated output.
 - DescriptorSet generation output is written to ignored `target/schema/<snapshot-id>/` and is transient. The production library receives caller-supplied serialized DescriptorSet bytes; it does not invoke a generator or read a path in Rust Core.
 - Production benchmarks live under `benches/` and measure Load separately from warm Decode and Encode.
