@@ -61,7 +61,7 @@
 1. Add Chinese counterparts for `semantic-contracts.md`, `formal-verification.md`, `rust-runtime.md`, `wire-primitives-design.md`, and the overall review report, or obtain an explicit Owner decision to keep them English-only.
 2. Bring `schema-contract.zh-CN.md` into technical parity with the English owner, including the detailed Load/normalization contract and corrected local source metadata.
 3. Finish checking every formula and constructor statement in the review report and NAS-specific documents against `semantic-contracts.md`.
-4. Validate every relative Markdown link across `docs/`, `references/`, and `examples/`.
+4. **DONE for `docs/`:** all relative Markdown file links across the documentation set were checked against the repository tree. One broken review-report link and several stale moved-path links were corrected. The final pass found no missing local file targets. Links inside the full historical `references/` corpus and every embedded heading anchor were not exhaustively checked.
 5. Compile NAS and NEWNAS independently with `protoc` when the toolchain is available; never combine their overlapping package/options namespaces in one invocation.
 6. Reconcile the exact local Schema file set and provenance against the source snapshots before declaring the examples build-ready.
 
@@ -75,3 +75,12 @@ This audit is a document-structure and consistency pass. It is not:
 - authorization to begin Rust implementation.
 
 **Overall result:** ownership and directory duplication have been materially reduced. The remaining open items above prevent declaring the documentation set fully consistent or ready for Owner acceptance.
+
+
+## 7. Second-pass validation update
+
+- The remaining cross-project Schema links in the NAS mapping, NAS framing, specialist Agent instructions, and Rust worked-design reference were replaced with local snapshot paths or generic historical-reference wording.
+- The old Core Model document was moved out of the normative design directory. Current documents now point to the archive only as historical provenance.
+- The document register now identifies `semantic-contracts.md` as the sole semantic authority.
+- Relative Markdown file links in `docs/` were checked against the exact branch tree. One broken link to the overall review report was corrected. No missing local file targets remain in the final pass.
+- Protobuf compilation remains unrun. Import closure was checked statically only.
