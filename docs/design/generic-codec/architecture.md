@@ -19,7 +19,7 @@ The success criterion is that adding a message which uses only already-supported
 1. Protocol-neutral core; no message-specific branches.
 2. Standards and independently reviewed Schema contracts define correctness; neither Go nor Rust output does.
 3. Encode and Decode have separate specifications and may be asymmetric.
-4. Load checks static properties and compiles an immutable plan; per-call state belongs to Decode/Encode.
+4. Load checks static properties and compiles an immutable ProfilePlan; per-call state belongs to Decode/Encode.
 5. Ambiguous boundaries, unsupported required constructs, and unresolved references fail closed.
 6. Every field, nested container, repeated item, delegated payload, and message has an explicit region and consumption rule.
 7. Prove generic constructs and composition once; validate protocol descriptors against those contracts.
