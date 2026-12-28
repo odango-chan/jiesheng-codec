@@ -60,6 +60,68 @@ Repeated 字段的源合同必须能够独立声明 Encode 和 Decode 两个方�
 
 嵌套区域必须获得显式有界 Region，不能越过父级读写。计数和标记驱动的重复必须有严格进度论证。如果重复步骤可能在既不消费输入、也不减少有限计数的情况下成功，则必须拒绝，或由其他已论证规则加以约束。语义基数边界与执行 iteration/resource 限制相互独立，必须分别检查。
 
+
+### 4.1 候选源表示——Repeated 基数
+
+源表示必须将基数元数据绑定到一个明确的 repeated 字段身份。协议无关的逻辑结构如下：
+
+```
+RepeatedCardinality {
+  encode: CardinalityBounds
+  decode: CardinalityBounds
+}
+
+CardinalityBounds {
+  min_elements: Nat
+  max_elements: Option<Nat>
+}
+```
+
+这是逻辑合同草案，不是已经冻结的 Protobuf message 或字段编号。源 Schema 可以使用类型化字段 Option 或类型化 Registry 记录，只要 Load 能无歧义地解析到唯一 repeated 字段，并保留来源信息。
+
+规则如下：
+- Encode 和 Decode 的边界分别可选、分别校验。
+- 未声明边界表示该方向没有额外协议基数限制。
+- 有限 iteration/resource 限制仍然必须存在，不能从 max_elements 推断。
+- 基数统计逻辑 repeated value 数量，不统计 Octet、嵌套子字段或 Count 字段自身的字节。
+- [1,1] 表示恰好一个元素。即使列表只由 Length 定界、没有线缆 Count，也可以表达。
+- 只有 CountRule 的语义证明 Count 等于 repeated 元素数量时，它才可能间接推出基数边界。Load 必须显式记录这一推导。
+
+### 4.2 候选源表示——Primitive 值域
+
+Primitive 值域约束必须携带：
+
+- direction：ENCODE 或 DECODE；
+- 可选的、基于声明的消息内事实的类型化 Guard；
+- 允许值集合，使用类型化数值范围/集合或枚举值集合表示；
+- 规范来源引用和稳定源身份。
+
+同一方向下适用的约束按合取处理。Load 必须拒绝空交集、畸形 Guard、无法解析的引用，以及没有有效可用性策略的 Guard。允许值集合必须是字段承载值域的子集。
+
+预期区别示例：
+
+| 字段情况 | Encode 值域 | Decode 值域 |
+|---|---:|---:|
+| RTP Payload Type | 0..127 | 0..255 |
+| Type 非 Spare 时的 Header Extension ID | 1..255 | 1..255 |
+| Type 为 Spare 时的 Header Extension ID | 上层语义策略不发送该 Entry | 保留原始 Octet，由上层忽略 Entry |
+
+最后一行不是无条件标量范围，而是条件协议行为。基础 Codec 保留结构上可读取的值；协议层决定是否忽略整个 Entry。
+
+### 4.3 未区分方向的旧范围与迁移
+
+现有 `value_min/value_max` 等源字段没有标明 Encode 或 Decode 方向。不得静默将其解释为仅 Encode 或仅 Decode。
+
+未来 Schema 合同版本应按以下步骤迁移：
+1. 引入带方向的类型化值域约束和 repeated 基数元数据。
+2. 根据规范条款和接收行为逐项审查旧范围。
+3. 只有标准分析支持时，才迁移为 ENCODE、DECODE 或明确的 BOTH 约束。
+4. 未决旧范围保留为不可执行的审计元数据，或拒绝需要其语义的 Load Profile。不得猜测。
+5. 只有所有受支持实例都完成评审迁移后，才废弃无方向范围。
+
+NAS 和 NEWNAS 仍然是不同的 SourceContract。即使它们最终 Lowering 到相同的通用 Primitive 和 Repeat 语义，两者的 Options 与 Registry 也必须独立迁移。不得假定 NEWNAS 可以直接复制 NAS 的字段编号、Option 名称或 Registry 负载。
+
+
 ## 5. Placement
 
 Placement 将逻辑锚点关联到有序线缆分段。它不允许通过扫描剩余字节猜测尾部字段。
