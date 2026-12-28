@@ -362,7 +362,7 @@ A value-domain constraint is typed as `(direction, guard, allowedSet, provenance
 
 Encode checks the structured value against EncodeDomain before writing any bits for that field. Decode first reads the carrier representation within the bounded region, then checks DecodeDomain before committing the decoded value. A failed Decode-domain check returns InvalidStructuredValue/InvalidConditionState as specified and commits neither a partial field nor its parent result.
 
-A protocol codepoint described as Spare and required to be ignored is not automatically outside DecodeDomain. If the base Codec can structurally decode and preserve it, the upper protocol-semantic layer performs the ignore action. Reserved-bit policy remains separate: it governs fixed bit regions and must not be conflated with a scalar value range. The contract must state whether a reserved value is rejected, retained, or interpreted by an upper layer.
+A protocol codepoint described as Spare and required to be ignored is not automatically outside DecodeDomain. If the base Codec can structurally decode and preserve it, the upper protocol-semantic layer performs the ignore action. Example: for an 8-bit RTP Payload Type whose sender domain is 0..127 and whose receive wire carrier is 0..255, Decode preserves values 128..255 for the upper layer; Encode rejects them. Reserved-bit policy remains separate: it governs fixed bit regions and must not be conflated with a scalar value range. The contract must state whether a reserved value is rejected, retained, or interpreted by an upper layer.
 
 A primitive field has no implicit default width, endian, presence, padding rule, or value domain. An omitted Encode/Decode bound means no additional protocol range restriction beyond CarrierDomain; it does not remove the finite execution/resource limits. Presence is represented by an enclosing Presence node or an explicit direction-specific wrapper.
 
@@ -484,7 +484,7 @@ RepeatSpec separates three independent concerns: termination, semantic cardinali
 
 1. Exactly one finite termination basis:
    - FixedCount(n);
-   - ContextCount(expr);
+   - FieldCount(countFieldRef), where the referenced count is a declared in-message field available under the plan's dependency/Scope rules;
    - RegionExhaustion(boundary, positiveProgress);
    - ExplicitTerminator(terminator, terminatorOwnership).
 2. Direction-specific cardinality bounds:
@@ -494,13 +494,13 @@ RepeatSpec separates three independent concerns: termination, semantic cardinali
 3. A finite `iterationLimit` and the resource budget. These are operational safety limits, not protocol cardinality declarations.
 4. `elementMinimumConsumption` and a tail policy.
 
-The termination basis determines when iteration stops. Cardinality determines whether the resulting number of elements is protocol-admissible in that direction. The iterationLimit/resource budget prevents excessive work. None substitutes for another.
+The termination basis determines when iteration stops. FieldCount reads a declared count value from the current message/instance graph; it does not read caller-supplied session or procedure Context. Cardinality determines whether the resulting number of elements is protocol-admissible in that direction. The iterationLimit/resource budget prevents excessive work. None substitutes for another.
 
 For Encode, the repeated value list is checked against EncodeCardinality and iterationLimit before output mutation or allocation proportional to the list. A list outside EncodeCardinality fails with InvalidCount. Exceeding the operational iterationLimit or resource budget fails with ResourceExhausted.
 
 For Decode, each decoded element increments the observed element count. A known count that already exceeds DecodeCardinality.max is rejected as InvalidCount before allocating or traversing the repeated body. When the count is not known in advance (RegionExhaustion or ExplicitTerminator), the decoder checks the maximum before entering the next iteration. At termination it checks DecodeCardinality.min and max before committing the list to its parent. Exceeding iterationLimit/resource budget is ResourceExhausted, not InvalidCount. Decode must not truncate a list to satisfy a cardinality bound.
 
-For FixedCount(n) and ContextCount(expr), the resolved count controls termination and must be reconciled with the observed list length. It is not itself the cardinality policy. A count can be structurally readable but semantically outside DecodeCardinality. For RegionExhaustion, success still requires exact arrival at the declared boundary; a nonempty remainder shorter than the minimum next element is TruncatedInput/InvalidRemainder, not normal termination. ExplicitTerminator declares whether Repeat consumes the terminator or returns its start to the parent; it cannot be consumed twice.
+For FixedCount(n) and FieldCount(countFieldRef), the resolved count controls termination and must be reconciled with the observed list length. FieldCount may reference only an explicitly declared wire/message field with a valid availability strategy. It is not a caller Context input and is not itself the cardinality policy. A count can be structurally readable but semantically outside DecodeCardinality. For RegionExhaustion, success still requires exact arrival at the declared boundary; a nonempty remainder shorter than the minimum next element is TruncatedInput/InvalidRemainder, not normal termination. ExplicitTerminator declares whether Repeat consumes the terminator or returns its start to the parent; it cannot be consumed twice.
 
 Each iteration returns a strictly greater cursor position, consumes one remaining finite count, or decreases another explicit well-founded measure. A marker loop cannot succeed without progress. Empty elements are rejected unless a finite count decreases and the protocol cardinality/termination contract permits them.
 
