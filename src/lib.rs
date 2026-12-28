@@ -256,8 +256,8 @@ impl FixedHeaderPlan {
                 }
                 _ => return Err(format!("{}.{} has incomplete bit coordinates", message_name, raw.descriptor.name())),
             };
-            if !matches!(raw.descriptor.kind(), Kind::Enum(_) | Kind::Uint32 | Kind::Uint64) {
-                return Err(format!("{}.{} has unsupported fixed-header scalar kind {:?}", message_name, raw.descriptor.name(), raw.descriptor.kind()));
+            if !matches!(raw.descriptor.kind(), Kind::Enum(_) | Kind::Uint32 | Kind::Uint64 | Kind::Message(_)) {
+                return Err(format!("{}.{} has unsupported fixed-header field kind {:?}", message_name, raw.descriptor.name(), raw.descriptor.kind()));
             }
             let end = bit_offset.checked_add(width as usize)
                 .ok_or_else(|| format!("{}.{} bit range overflows", message_name, raw.descriptor.name()))?;
@@ -862,4 +862,84 @@ mod nas_dispatch_tests {
         assert!(dispatch.decode(&[0x7e, 0x00, 0x59, 0x14, 0x00]).is_err(), "unimplemented trailing IE data must fail closed");
         assert!(dispatch.decode(&[0x7e, 0x00, 0x57, 0x14]).is_err(), "unknown message type must fail");
     }
+    #[test]
+    fn metadata_dispatch_and_mandatory_v_lv_round_trip_authentication_request() {
+        let pool = nas_pool();
+        let dispatch = NasDispatchPlan::compile(
+            &pool,
+            &["ca.protocol.nas.v1.AuthenticationRequest"],
+            "nascodec.v1.nas",
+            "nascodec.v1.nas_message",
+        ).expect("compile AuthenticationRequest dispatch");
+
+        let descriptor = pool.get_message_by_name("ca.protocol.nas.v1.AuthenticationRequest").unwrap();
+        let mut message = DynamicMessage::new(descriptor.clone());
+        for (name, value) in [
+            ("extended_protocol_discriminator", 126),
+            ("security_header_type", 0),
+            ("message_type", 86),
+        ] {
+            let field = descriptor.get_field_by_name(name).unwrap();
+            message.set_field(&field, Value::EnumNumber(value));
+        }
+        for name in ["spare_half_octet", "spare_half_octet_2"] {
+            let field = descriptor.get_field_by_name(name).unwrap();
+            message.set_field(&field, Value::U32(0));
+        }
+
+        let ng_field = descriptor.get_field_by_name("ng_ksi").unwrap();
+        let ng_descriptor = match ng_field.kind() {
+            Kind::Message(value) => value,
+            other => panic!("unexpected NG-KSI kind {other:?}"),
+        };
+        let mut ng = DynamicMessage::new(ng_descriptor);
+        let key_set = ng.descriptor().get_field_by_name("nas_key_set_identifier").unwrap();
+        let tsc = ng.descriptor().get_field_by_name("tsc").unwrap();
+        ng.set_field(&key_set, Value::U32(0));
+        ng.set_field(&tsc, Value::Bool(false));
+        message.set_field(&ng_field, Value::Message(ng));
+
+        let abba_field = descriptor.get_field_by_name("abba").unwrap();
+        let abba_descriptor = match abba_field.kind() {
+            Kind::Message(value) => value,
+            other => panic!("unexpected ABBA kind {other:?}"),
+        };
+        let mut abba = DynamicMessage::new(abba_descriptor);
+        let abba_value = abba.descriptor().get_field_by_name("value").unwrap();
+        abba.set_field(&abba_value, Value::Bytes(vec![0x00, 0x00]));
+        message.set_field(&abba_field, Value::Message(abba));
+
+        let expected = [0x7e, 0x00, 0x56, 0x00, 0x02, 0x00, 0x00];
+        assert_eq!(dispatch.encode(&message).unwrap(), expected);
+        let decoded = dispatch.decode(&expected).unwrap();
+        assert_eq!(decoded.descriptor().full_name(), "ca.protocol.nas.v1.AuthenticationRequest");
+
+        let decoded_ng = match decoded.get_field(&ng_field).as_ref() {
+            Value::Message(value) => value,
+            other => panic!("unexpected decoded NG-KSI {other:?}"),
+        };
+        assert_eq!(decoded_ng.get_field(&key_set).as_ref(), &Value::U32(0));
+        assert_eq!(decoded_ng.get_field(&tsc).as_ref(), &Value::Bool(false));
+        let decoded_spare = descriptor.get_field_by_name("spare_half_octet_2").unwrap();
+        assert_eq!(decoded.get_field(&decoded_spare).as_ref(), &Value::U32(0));
+
+        let decoded_abba = match decoded.get_field(&abba_field).as_ref() {
+            Value::Message(value) => value,
+            other => panic!("unexpected decoded ABBA {other:?}"),
+        };
+        assert_eq!(decoded_abba.get_field(&abba_value).as_ref(), &Value::Bytes(vec![0x00, 0x00]));
+        assert_eq!(dispatch.encode(&decoded).unwrap(), expected);
+
+        let malformed: &[&[u8]] = &[
+            &[0x7e, 0x00, 0x56, 0x00],
+            &[0x7e, 0x00, 0x56, 0x00, 0x00],
+            &[0x7e, 0x00, 0x56, 0x00, 0x01, 0xff],
+            &[0x7e, 0x00, 0x56, 0x00, 0x02, 0xff],
+            &[0x7e, 0x00, 0x56, 0x00, 0x02, 0x00, 0x00, 0x00],
+        ];
+        for wire in malformed {
+            assert!(dispatch.decode(wire).is_err(), "malformed vector must fail: {wire:02x?}");
+        }
+    }
+
 }
