@@ -15,6 +15,8 @@ Protocol-neutral, Schema-driven binary Codec engine in Rust.
 
 ## Design
 
+The proposed Python package and Rust workspace structure is documented in [Repository Architecture](docs/design/repository/repository-architecture.zh-CN.md) · [English](docs/design/repository/repository-architecture.md).
+
 All human-facing project documentation lives under `docs/`. The generic engineering design is under `docs/design/generic-codec/`. Formal proof methods are under `docs/verification/formal/`. Protocol and runtime validation are under `docs/validation/`. Each area has a canonical index and explicit ownership boundaries.
 
 ## References and evidence
