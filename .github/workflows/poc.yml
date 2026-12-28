@@ -1,0 +1,72 @@
+name: Jiesheng Rust vs Go POC
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install protoc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler
+          protoc --version
+
+      - name: Generate shared descriptor set
+        run: |
+          mkdir -p results
+          protoc -I fixtures -I /usr/include --include_imports \
+            --descriptor_set_out=fixtures/demo.descriptor.pb fixtures/demo.proto
+          sha256sum fixtures/demo.descriptor.pb | tee results/descriptor.sha256
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: baseline/go/go.mod
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+          # stable toolchain; lockfile will pin resolved crate versions after first successful build
+      - name: Rust toolchain versions
+        run: rustc --version && cargo --version
+
+      - name: Test and benchmark Go baseline
+        working-directory: baseline/go
+        run: |
+          go version | tee ../../results/go-version.txt
+          go test ./...
+          go test -run '^$' -bench=. -benchmem -count=5 | tee ../../results/go-bench.txt
+
+      - name: Test and benchmark Rust
+        run: |
+          cargo test --release
+          cargo run --release --bin jiesheng-bench -- \
+            --descriptor fixtures/demo.descriptor.pb --iterations 200000 \
+            | tee results/rust-bench.txt
+
+      - name: Record environment
+        run: |
+          uname -a | tee results/runner.txt
+          git rev-parse HEAD | tee results/commit.txt
+          rustc --version | tee results/rust-version.txt
+          go version | tee results/go-version-final.txt
+          protoc --version | tee results/protoc-version.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jiesheng-poc-benchmark-${{ github.sha }}
+          path: |
+            results/
+            fixtures/demo.descriptor.pb
+          if-no-files-found: error
