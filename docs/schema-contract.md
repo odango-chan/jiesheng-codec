@@ -106,3 +106,10 @@ A Schema change that alters wire meaning requires a design and formal-model revi
 The constructor grammar and its complete direction-specific mathematical semantics are specified in [formal-verification/SEMANTIC-CONTRACTS.md](../formal-verification/SEMANTIC-CONTRACTS.md) §§1–4. That document defines typed identities and values, explicit presence/knowledge states, coordinate frames, bounded regions, Load preservation, and per-constructor Encode/Decode/rejection/resource behavior.
 
 The Schema contract remains the authority for what source metadata must be represented. The semantic companion explains how accepted source constructs are interpreted by the generic model. Neither document permits an implementation branch to introduce undocumented wire semantics. Both remain proposals pending independent review.
+
+
+## 11. First implementation slice: Wire and contiguous layout
+
+The first concrete engineering contract is [Wire Primitives, Primitive Fields, and Sequence](wire-primitives-design.md). It defines the NAS source bit-coordinate conversion, canonical internal BitPos, bounded reads/writes, the initial 1..=64-bit numeric field profile, shared-octet ownership, cursor transitions, Sequence tail behavior, Rust API shape, and WIRE-001..WIRE-020 acceptance cases.
+
+The NAS source coordinate and internal coordinate are deliberately different types. Schema coordinates are one-based octet plus LSB-numbered bit 1..8; the normalized plan uses zero-based absolute MSB-first BitPos. Convert once during Load and retain provenance. Do not let Rust runtime code reinterpret source coordinates on every access.
