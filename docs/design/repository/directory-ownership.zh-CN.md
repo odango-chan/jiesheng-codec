@@ -29,7 +29,7 @@
 | docs/ 其他文档 | 没有更具体归属的面向人的项目记录和指南 | 文档源 | 跟踪并加入最近的规范索引 | 否 |
 | 根 AGENTS.md 和 docs/**/AGENTS.md | 操作指令和路由规则；仅英文 | Agent 指令 | 跟踪；修改前进行跨范围评审 | 否 |
 | docs/design/repository/README.md 和 .zh-CN.md | 仓库架构文档登记索引 | 文档索引 | 跟踪中英文配对索引；只负责导航 | 否 |
-| references/ 和 references/README.md | 导入的历史证据、审计、追踪记录、外部快照及归档索引 | 历史/参考证据 | 记录来源和保留目的后跟踪；索引只负责导航 | 否 |
+| references/（过渡目录）和 references/README.md | 迁移期间的临时存放区；迁移完成后仅保留必须以文件形式保存的外部原始材料 | 外部资料归档 | 不得新增项目自有分析或证据。保留来源、许可、版本和完整性元数据。迁移和链接审计通过后，才可移除该目录 | 否 |
 | examples/README.md | Vendor Schema 快照的规范来源、版本、隔离和刷新登记 | 来源索引 | 跟踪；刷新快照时必须同步更新 | 不作为运行时导入 |
 | examples/NAS/、examples/NEWNAS/ 及其 README.md | 固定版本的协议 Schema 快照，以及指向规范来源登记的本地导航 | Vendor Schema 源输入 | 跟踪精确源文件、声明、来源和刷新记录；子目录 README 不重复来源信息 | 可进入明确配置的 Descriptor 生成/Load 输入流程；不是源码依赖 |
 | examples/ 其他子目录 | 小型自包含示例和固定版本输入夹具 | 示例源/输入 | 跟踪可复现示例并注明协议/版本 | 仅测试/演示，除非另行批准 |
@@ -82,12 +82,30 @@
 - 可复用跨语言向量放在 tests/vectors/；POC 专用输入放在 experiments/poc/fixtures/。
 - 生产包不得在运行时加载仓库测试向量。
 
-### 3.4 参考资料与历史证据
+### 3.4 项目证据与外部参考资料
 
-- references/ 不是第二套规范设计目录。
-- 导入材料保留来源、Commit/版本/日期和保留原因。
-- 历史报告保持历史快照。新结论写入当前规范归属文档，并链接回证据。
-- 不得静默改写导入证据，也不得将其视为当前批准结论。
+- 项目自有分析、提取的清单、定理矩阵、Lean 清单、追踪表、审计报告、评审报告和设计历史记录，都属于项目文档/证据。它们应放在 docs/ 下，由相应的形式化验证、协议验证或设计领域负责。
+- references/ 仅用于保存必须以文件形式留存的外部原始材料，例如有许可要求的来源文件或不可变的上游工件。普通外部标准和网页应使用稳定标识符/URL 引用；没有明确许可和保留理由时，不要复制进仓库。
+- 项目自有报告不会因为它是历史材料、由其他来源生成或被用作证明输入，就变成外部参考资料。
+- 历史项目证据在含义上必须保持原样：迁移时保留文件内容和来源。更正或新结论应形成新的修订/报告，原始版本通过 Git 历史或明确链接的归档保留。
+- 迁移期间 references/ 是过渡目录。不得向其中新增项目自有材料。不得删除证据；应尽可能通过 Git 移动保留历史，并更新所有入站链接。
+
+### 3.5 当前 references 目录迁移方案
+
+迁移应在本归属政策获批后，通过独立、可评审的变更执行。本设计 PR 只确定规则，不授权实际迁移。
+
+| 当前路径 | 规范目标路径 | 原因 / 处理方式 |
+|---|---|---|
+| references/formal-verification/nas-inventory/ | docs/validation/nas/inventory/ | 协议专属提取清单和 Schema 字段分析；保留全部编号记录及来源追踪 |
+| references/formal-verification/nas-grammar/ | docs/validation/nas/grammar/ | NAS 语法/规则映射输入；保留 options/refs/rules/steps 的现有拆分 |
+| references/formal-verification/LEAN-THEOREM-INVENTORY.md | docs/verification/formal/inventories/ | 形式化定理证明助手清单 |
+| references/formal-verification/THEOREM-ASSUMPTION-MATRIX.md | docs/verification/formal/inventories/ | 形式化假设和定理覆盖证据 |
+| references/formal-verification/THEOREM-FAMILY-RECONCILIATION.md | docs/verification/formal/inventories/ | 定理族对账证据 |
+| references/formal-verification/TRACEABILITY.md | docs/verification/formal/traceability/ | 形式化证明/证据追踪 |
+| references/formal-verification/AUDIT-*.md 和 REVIEW-*.md | docs/verification/formal/reviews/ | 带日期的形式化设计审计/评审记录；保留日期和评审基线 |
+| references/formal-verification/design-history/ | docs/verification/formal/history/ | 已被替代的形式化模型设计记录；明确标注历史/已替代状态 |
+
+迁移前，先盘点所有入站链接和外部消费者。尽可能使用 Git rename/move。所有链接和对应归属索引应在同一变更中更新。验证文件数量、内容哈希（或精确的 Git 重命名/内容一致性）、链接解析和来源保留。迁移 PR 应与本设计政策 PR 分开。
 
 ### 3.5 POC 边界
 
