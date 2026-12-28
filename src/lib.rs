@@ -134,14 +134,22 @@ pub struct FixedHeaderPlan {
 }
 
 fn metadata_u32(metadata: &DynamicMessage, name: &str) -> Option<u32> {
-    match metadata.get_field_by_name(name).as_deref() {
+    let descriptor = metadata.descriptor().get_field_by_name(name)?;
+    if !metadata.has_field(&descriptor) {
+        return None;
+    }
+    match Some(metadata.get_field(&descriptor)).as_deref() {
         Some(Value::U32(value)) => Some(*value),
         _ => None,
     }
 }
 
 fn metadata_u64(metadata: &DynamicMessage, name: &str) -> Option<u64> {
-    match metadata.get_field_by_name(name).as_deref() {
+    let descriptor = metadata.descriptor().get_field_by_name(name)?;
+    if !metadata.has_field(&descriptor) {
+        return None;
+    }
+    match Some(metadata.get_field(&descriptor)).as_deref() {
         Some(Value::U64(value)) => Some(*value),
         Some(Value::U32(value)) => Some(*value as u64),
         _ => None,
@@ -149,7 +157,11 @@ fn metadata_u64(metadata: &DynamicMessage, name: &str) -> Option<u64> {
 }
 
 fn metadata_enum(metadata: &DynamicMessage, name: &str) -> Option<i32> {
-    match metadata.get_field_by_name(name).as_deref() {
+    let descriptor = metadata.descriptor().get_field_by_name(name)?;
+    if !metadata.has_field(&descriptor) {
+        return None;
+    }
+    match Some(metadata.get_field(&descriptor)).as_deref() {
         Some(Value::EnumNumber(value)) => Some(*value),
         _ => None,
     }
