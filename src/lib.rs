@@ -238,7 +238,7 @@ impl FixedHeaderPlan {
                 }
                 _ => return Err(format!("{}.{} has incomplete bit coordinates", message_name, raw.descriptor.name())),
             };
-            if !matches!(raw.descriptor.kind(), Kind::Enum | Kind::Uint32 | Kind::Uint64) {
+            if !matches!(raw.descriptor.kind(), Kind::Enum(_) | Kind::Uint32 | Kind::Uint64) {
                 return Err(format!("{}.{} has unsupported fixed-header scalar kind {:?}", message_name, raw.descriptor.name(), raw.descriptor.kind()));
             }
             let end = bit_offset.checked_add(width as usize)
@@ -289,7 +289,7 @@ impl FixedHeaderPlan {
         let mut out = vec![0u8; self.octets];
         for field in &self.fields {
             let value = match (field.descriptor.kind(), message.get_field(&field.descriptor).as_ref()) {
-                (Kind::Enum, Value::EnumNumber(value)) if *value >= 0 => *value as u64,
+                (Kind::Enum(_), Value::EnumNumber(value)) if *value >= 0 => *value as u64,
                 (Kind::Uint32, Value::U32(value)) => *value as u64,
                 (Kind::Uint64, Value::U64(value)) => *value,
                 (_, other) => return Err(format!("{}.{} has incompatible value {:?}", self.message.full_name(), field.descriptor.name(), other)),
@@ -318,7 +318,7 @@ impl FixedHeaderPlan {
                 return Err(format!("{}.{} decoded value is outside declared range", self.message.full_name(), field.descriptor.name()));
             }
             let reflected = match field.descriptor.kind() {
-                Kind::Enum => Value::EnumNumber(value as i32),
+                Kind::Enum(_) => Value::EnumNumber(value as i32),
                 Kind::Uint32 => Value::U32(value as u32),
                 Kind::Uint64 => Value::U64(value),
                 _ => return Err(format!("unsupported fixed-header scalar kind {:?}", field.descriptor.kind())),
