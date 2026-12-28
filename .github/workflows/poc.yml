@@ -55,13 +55,14 @@ jobs:
           go mod tidy
           JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test ./...
           go test -run=^$ -bench='BenchmarkBitWriteRead|BenchmarkDescriptorLoad|BenchmarkDynamicProtobufDecodeEncode' -benchmem -count=5 | tee ../../results/go-bench.txt
-          JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run=^$ -bench='BenchmarkNasDescriptorLoad|BenchmarkNasDescriptorLoadAndDecodeOption|BenchmarkNasWarmOptionRead' -benchmem -count=5 | tee ../../results/go-nas-bench.txt
+          JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run=^$ -bench='BenchmarkNasDescriptorLoad|BenchmarkNasDescriptorLoadAndDecodeOption' -benchmem -count=5 | tee ../../results/go-nas-bench.txt
+          JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run=^$ -bench=BenchmarkNasWarmOptionRead -benchmem -benchtime=150ms -count=7 | tee ../../results/go-nas-warm-bench.txt
 
       - name: Test and benchmark Rust
         run: |
           cargo test --release
           cargo run --release --bin jiesheng-bench -- --descriptor fixtures/demo.descriptor.pb --iterations 200000 | tee results/rust-bench.txt
-          cargo run --release --bin jiesheng-nas-load -- --descriptor fixtures/nas_schema.descriptor.pb --samples 7 --warm-iterations 200000 | tee results/rust-nas-bench.txt
+          cargo run --release --bin jiesheng-nas-load -- --descriptor fixtures/nas_schema.descriptor.pb --samples 7 --warm-iterations 50000000 | tee results/rust-nas-bench.txt
 
       - name: Record runner
         run: |
