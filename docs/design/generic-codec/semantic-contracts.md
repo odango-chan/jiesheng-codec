@@ -343,7 +343,7 @@ This is a proposed semantic grammar. A constructor is accepted only after its fu
 
 **Length and Condition:** these are typed expressions/parameters, not free-standing execution constructors. Their evaluation has independent semantics and is consumed by BoundedRegion, Repeat, Presence, Choice, or Primitive.
 
-**Scope:** scope is an identity/resolution discipline on values and facts, not a wire operation. It is represented in typed references and context lookup.
+**Scope:** scope is an identity/resolution discipline on values and facts, not a wire operation. It is represented in typed references and execution fact-environment lookup.
 
 **Dispatch:** may normalize to Choice if selector read, errors, boundaries, and observations are equivalent. Keep a source-level Dispatch constructor only if it has a distinct registry/unknown-selector contract; normalization must preserve provenance.
 
@@ -469,11 +469,11 @@ Every receive-side dependency identifies an internal derivation source: an earli
 
 RepeatSpec has exactly one finite termination basis:
 - FixedCount(n);
-- ContextCount(expr, maximum);
+- DerivedCount(expr, maximum);
 - RegionExhaustion(boundary, positiveProgress);
 - ExplicitTerminator(terminator, maximum, terminatorOwnership).
 
-It also declares elementMinimumConsumption and a tail policy. RegionExhaustion succeeds only at the exact declared boundary; a nonempty remainder shorter than the minimum next element is TruncatedInput/InvalidRemainder, not normal termination. FixedCount/ContextCount executes exactly n elements and returns its resulting cursor to the parent, whose tail policy decides any remainder. ExplicitTerminator declares whether Repeat consumes the terminator or returns its start to the parent; it cannot be consumed twice.
+It also declares elementMinimumConsumption and a tail policy. RegionExhaustion succeeds only at the exact declared boundary; a nonempty remainder shorter than the minimum next element is TruncatedInput/InvalidRemainder, not normal termination. FixedCount/DerivedCount executes exactly n elements and returns its resulting cursor to the parent, whose tail policy decides any remainder. ExplicitTerminator declares whether Repeat consumes the terminator or returns its start to the parent; it cannot be consumed twice.
 
 Each iteration returns a strictly greater cursor position, consumes one remaining finite count, or decreases another explicit well-founded measure. A marker loop cannot succeed without progress. Empty elements are rejected unless a finite count decreases.
 
@@ -854,7 +854,7 @@ Each constructor and theorem family must have:
 - one must-reject witness;
 - lower and upper boundary witnesses;
 - one parent-boundary crossing attempt;
-- one unknown/missing-context witness where conditions apply;
+- one unresolved-dependency witness where conditions apply;
 - one budget-sufficient and one budget-exhausted witness;
 - one composition witness with sibling/neighbor preservation assertion;
 - counterexamples for every premise excluded from the theorem.
@@ -1114,7 +1114,7 @@ The acceptance target for this phase is **a coherent, implementable semantic des
 
 A reviewer should be able to take any supported construct and answer, without consulting the current Go implementation:
 
-1. What input data and context does it consume?
+1. What wire input does it consume, and how are all dependencies derived from the source and current execution?
 2. What exact value or wire bits does it produce?
 3. What cursor, region, scope, and presence state changes?
 4. Which preconditions must hold before execution?
