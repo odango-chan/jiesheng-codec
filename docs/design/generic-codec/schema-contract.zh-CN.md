@@ -25,7 +25,9 @@
 
 未来任何 ASN.1/PER 源输入路径，都必须保留 Protobuf Descriptor 缺失的类型约束、Tagging 模式/默认值、可扩展性标记和新增项、OpenType 选择器关系、字符串/时间类型身份，以及其他影响编码的信息。每项都必须是类型化、有版本、有 Provenance 的元数据，并标明它影响抽象值语义还是仅影响所选编码 Profile。不能从表面相似的 Protobuf 字段推断这些事实。
 
-## 2. 转换为 CoreSyntax 的 Schema 语义概念
+## 2. 转换为 CoreSyntax 的源描述能力
+
+下表是源描述需要具备的能力族，不是 ASN.1 抽象类型，也不是独立的 CoreSyntax 构造器清单。抽象类型身份由 [type-system-and-encoding-rules.zh-CN.md](type-system-and-encoding-rules.zh-CN.md) 负责。
 
 源描述会被 Lowering 为 CoreSyntax IR。下表列出 Schema 必须表达的线缆语义概念，并非另一份构造器清单。候选 CoreSyntax 构造器及其规范语义由 [semantic-contracts.md](semantic-contracts.zh-CN.md) 唯一负责。
 
