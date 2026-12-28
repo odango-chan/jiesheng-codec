@@ -14,7 +14,13 @@ Jiesheng 是由协议描述驱动的通用二进制编解码引擎。它加载�
 
 成功标准是：新增一个只使用现有通用构造器的消息时，只需要正确的 Schema/Descriptor 和符合性证据。不需要新增引擎实现，也不需要重新证明整个引擎。
 
-## 2. 设计原则
+## 2. 类型模型与编码规则架构
+
+通用引擎将 ASN.1 对齐的抽象类型/值模型与线上编码规则分开。规范词汇和 BER 优先的 Profile 边界由 [type-system-and-encoding-rules.zh-CN.md](type-system-and-encoding-rules.zh-CN.md) 负责。BER 是第一套编码规则 Profile，不是通用内部线上模型。未来 PER 是独立 Profile，不应要求重新设计规范类型/值模型或公共 Runtime 生命周期。
+
+NAS 和 PFCP 是协议专属线上格式方言，不是 BER。它们自己的规范字段封装、位布局、长度/计数语义和边界，必须独立映射到规范模型和 CoreSyntax。Protobuf DescriptorSet 是源表示，不是 ASN.1 类型体系，也不是线上编码规则。
+
+## 3. 设计原则
 
 1. 核心协议无关，不包含消息专属分支。
 2. 正确性由标准和独立评审的 Schema 合同定义。Go 或 Rust 的输出都不是正确性定义。
@@ -25,7 +31,7 @@ Jiesheng 是由协议描述驱动的通用二进制编解码引擎。它加载�
 7. 通用构造器及其组合只需建立一次正确性论证。协议 Descriptor 按这些合同进行符合性验证。
 8. 微基准只用于可行性判断。端到端性能比较必须使用语义等价的真实协议负载。
 
-## 3. 公共生命周期
+## 4. 公共生命周期
 
 ### Load
 
@@ -37,7 +43,7 @@ Load 必须保留字段身份、类型、存在性、顺序和影响线缆格式
 
 
 
-### 3.1 Load 内部编译阶段与输出粒度
+### 4.1 Load 内部编译阶段与输出粒度
 
 Load 是唯一公共加载操作。内部依次完成：Descriptor 前端保真解析 → SourceContract 校验 → Schema 到 CoreSyntax IR 的无损 Lowering → IR 到 ProfilePlan 的实例化和静态检查。对外只返回 Loaded(ProfilePlan) 或类型化 LoadError。CoreSyntax IR 是内部中间表示，不是独立公共 API。
 
