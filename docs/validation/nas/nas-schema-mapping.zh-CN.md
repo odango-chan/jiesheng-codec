@@ -132,7 +132,7 @@ NAS Layout 语言目前定义了以下步骤：
 - 边界已知不代表委托负载的内部语义已经得到验证。
 - Load 成功不代表 Decode/Encode 已具备执行能力。
 
-当前完整 Schema 在全量注册表中记录了 3 条 INCOMPLETE 规则，并有 258 条 SEMANTIC_ONLY 外部上下文条件。映射报告必须列出具体规则 ID 和受影响的消息、字段。不能只根据总数推断哪些消息已支持。
+当前完整 Schema 在全量注册表中记录了 3 条 INCOMPLETE 规则，以及 258 条 SEMANTIC_ONLY 协议适用性条件。它们是类型化的高层元数据，不是 258 个需要调用方传入的 Context 值。准确范围及其不参与线缆布局的证据见 [semantic-only-condition-audit.zh-CN.md](semantic-only-condition-audit.zh-CN.md)。三条 INCOMPLETE 规则的准确 ID 和受影响消息/字段路径另见 [incomplete-rule-impact-audit.zh-CN.md](incomplete-rule-impact-audit.zh-CN.md)。不能根据汇总数量推断整条消息是否支持。
 
 ## 4.1 NAS 优先审计——第一轮证据盘点
 
@@ -239,7 +239,7 @@ NAS Layout 语言目前定义了以下步骤：
 
 本轮是源清单和语义类别审计。**尚未**逐条将 833 条规则关联到具体消息/字段路径，也没有对 669 条记录逐一重新推导规范条款。以下工作仍未完成：
 
-1. 三条 INCOMPLETE 规则已映射到准确的受影响消息/字段路径及条件阻断范围，详见 [incomplete-rule-impact-audit.zh-CN.md](incomplete-rule-impact-audit.zh-CN.md)。
+1. 三条 INCOMPLETE 规则已映射到准确的受影响消息/字段路径和条件范围。SOR Shape 规则也已找到确定性的 TS 23.032 V19.0.0 长度映射；仍待上游 Registry 集成和测试。详见 [incomplete-rule-impact-audit.zh-CN.md](incomplete-rule-impact-audit.zh-CN.md)。
 2. 已枚举全部 258 条 SEMANTIC_ONLY 规则，并审计了它们与基础 Codec 的边界。其协议过程语义可由未来更高层符合性项目分析；这不阻断无状态线缆 Decode/Encode。
 3. 将全部 114 条 DELEGATED 规则与精确字节边界及委托责任方关联。
 4. 将 205 条 ELEMENT_LAYOUT 规则映射到九种 Layout Step，并分类终止模式。
@@ -247,7 +247,7 @@ NAS Layout 语言目前定义了以下步骤：
 6. 将 669 条 Framing 记录关联到稳定 Descriptor 字段路径和具体规范条款。
 7. 为每种映射构造分别定义 Encode/Decode 合同及正向、反向、边界见证。
 
-**NAS 优先门槛：** 在 NAS 映射/缺口审计完成并经过独立评审之前，不启动 PFCP 或 GTP 的详细映射，也不启动 Rust 生产实现。下一工作单元是第 1 项：解析三条 INCOMPLETE 规则，确定它们对 NAS 消息覆盖范围的实际影响。
+**NAS 优先门槛：** 在 NAS 映射/缺口审计完成并经过独立评审之前，不启动 PFCP 或 GTP 的详细映射，也不启动 Rust 生产实现。下一工作单元是第 3 项：将 114 条 DELEGATED 规则映射到准确字节边界、保留行为和委托责任方。三条 INCOMPLETE 路径已完成影响范围映射；其源 Registry 状态在上游修正前保持不变。
 
 
 ## 5. NAS 到 CoreSyntax 的映射交付物
