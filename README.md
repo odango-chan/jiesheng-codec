@@ -36,6 +36,13 @@ The next stage is design-first: review and stabilize the generic architecture, S
 4. [Rust runtime design](docs/rust-runtime.md)
 5. [NAS-first, PFCP-second roadmap](docs/protocol-roadmap.md)
 
+## Formal verification workspace
+
+- [Formal Verification Agent instructions](formal-verification/AGENT.md)
+- [Dedicated audit — 2026-12-28](formal-verification/AUDIT-2026-12-28.md)
+
+The Agent file defines the working protocol for future formal-verification tasks. The audit is a dated, read-only assessment; it does not declare the proof design accepted or the engine verified.
+
 ## Constraints
 
 - Do not port Go line by line or preserve accidental Go abstractions.
