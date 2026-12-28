@@ -162,7 +162,7 @@ NAS 并不是一个尚待建立的 Schema 目标。完整 5GS NAS Protobuf Schem
 
 该包描述 58 个消息（37 个 5GMM、1 个安全保护封装、20 个 5GSM）、177 个结构完整的 IE 定义、669 行消息内容和 427 个 IE 出现项。针对固定版本 TS 24.501 V19.6.2 的完整 Schema 结构验证结果为 PASS=10017、FAIL=0、SKIP=73、PARTIAL=0。这些结果只代表 Schema 验证，不代表 Codec Runtime 正确。
 
-该包目前属于技术验证阶段，尚未发布或注册为 Codec Runtime。Schema 结构完整度较高，但不等于完整可执行的 NAS Codec。全量注册表中仍有 3 条 INCOMPLETE 规则，另有 258 条存在条件目前标记为 `external-context` 且状态为 SEMANTIC_ONLY。这个标签是源元数据，不代表公共调用方必须提供 Context。必须逐项将这些条件分成三类：(1) 可从当前消息、外层结构或静态加载的 Schema 推导；(2) 依赖跨消息/会话状态，但只影响更高层语义可接受性，应交由独立协议符合性层处理，不能阻断自描述线缆解析；(3) 依赖跨消息/会话状态，且影响线上布局/消费边界/分支选择，当前无状态 V1 Codec 无法执行，在批准确定性的协议适配设计前必须保持 unsupported/incomplete。三类情况都不能通过要求公共调用方传入 Context 来解决。该仓库尚未实现完整 NAS 二进制 Decode/Encode Runtime。rights_status 仍为 review-required。设计和符合性矩阵必须保留这些限制。
+该包目前属于技术验证阶段，尚未发布或注册为 Codec Runtime。Schema 结构完整度较高，但不等于完整可执行的 NAS Codec。固定 Registry v8 中有 3 条 INCOMPLETE 规则，以及 258 条标记为 SEMANTIC_ONLY 的 CONDITIONAL 规则。直接审计确认，这 258 条全部属于更高层协议适用性元数据：172 条 Scope 为 encode，86 条 Scope 为 both，没有仅 decode 的规则。258 条均包含外部 Context Flag，但没有一条被 64 个线缆 CONDITIONAL_BLOCK 布局步骤引用。全部 64 个布局引用都指向 EXECUTABLE 规则；122 条 EXECUTABLE 条件均不包含 Context Flag。因此，这 258 条不是无状态线缆 Decode/Encode 的前置依赖。基础 Codec 必须将它们作为类型化元数据保留，但不执行。独立协议符合性层可以使用自己的状态模型评估这些条件。本审计不证明每条条件的规范正确性，也不证明 Runtime 实现正确。该仓库尚未实现完整 NAS 二进制 Decode/Encode Runtime。rights_status 仍为 review-required。设计和符合性矩阵必须保留这些限制。
 
 将现有 NAS Schema 作为第一个真实协议实例。不得从头重做 NAS。不得创建平行 NAS Schema、重复元数据目录或消息专属 Codec 模型。首先将现有 .proto 源文件、自定义选项合同、嵌入式规则注册表、DescriptorSet 身份和就绪状态证据映射到通用 CoreSyntax。每个选项/规则都要分类为直接表达、无损规范化、需要通用构造器、已知边界委托、不支持/不完整，或 Schema 缺陷。
 
