@@ -36,13 +36,14 @@ Protocol clause and profile
 → future Rust design responsibility
 → acceptance examples and evidence.
 
-Record two independent dimensions for every source item: source correctness (Verified / Defective / Unresolved) and handling (Direct / Normalize / Delegate / Generic gap / Unsupported). A source item may be defective and still require a generic capability gap. Do not combine these dimensions into one mutually exclusive list.\n\nHandling is classified as follows:
+Record two independent dimensions for every source item: source correctness (Verified / Defective / Unresolved) and handling (Direct / Normalize / Delegate / Generic gap / Unsupported). A source item may be defective and still require a generic capability gap. Do not combine these dimensions into one mutually exclusive list.
+
+Handling is classified as follows:
 1. Direct: represented directly by an existing generic construct.
 2. Normalize: converted by deterministic, lossless Load normalization.
 3. Generic gap: requires a new protocol-neutral construct or a precise extension.
 4. Delegate: payload contents are external, but the boundary and byte ownership are explicit.
 5. Unsupported: explicitly rejected at the documented stage.
-6. Schema defect: the source metadata is demonstrably missing, ambiguous, contradictory, or incorrect.
 
 Do not classify a rule as supported merely because its option message exists or Load accepts the DescriptorSet.
 
