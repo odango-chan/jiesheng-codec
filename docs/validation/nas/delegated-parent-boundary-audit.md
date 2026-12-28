@@ -108,13 +108,13 @@ For every item, record the Schema field definition, message occurrence path, bou
 | `R-DELEGATED-AUTHENTICATION_RESPONSE_PARAMETER` | `AuthenticationResponse.authentication_response_parameter`, TLV, IEI 45 | One-octet length prefix; fixed 16 octets | Length prefix bounds the value; require exactly 16 |
 | `R-5GMM-CIPHERING-DATA-SET-VALIDITY-START-TIME` | `CipheringDataSet.validity_start_time` | Dynamic position from parent Ciphering Data Set Layout; field is fixed at 5 octets | Position depends on parent Layout, but length does not depend on parent remainder |
 | `R-DELEGATED-DAYLIGHT_SAVING_TIME` | `ConfigurationUpdateCommand.network_daylight_saving_time`, TLV, IEI 73 | One-octet length prefix; fixed 1 octet | Length prefix bounds the value; require exactly 1 |
-| `R-DELEGATED-EMERGENCY_NUMBER_LIST` | `ConfigurationUpdateCommand.emergency_number_list`, TLV, IEI 52 | One-octet length prefix; value length 3..48 octets | TLV length provides the exact boundary |
+| `R-DELEGATED-EMERGENCY_NUMBER_LIST` | `RegistrationAccept.emergency_number_list`, TLV, IEI 52 | One-octet length prefix; value length 3..48 octets | TLV length provides the exact boundary |
 | `R-DELEGATED-EPS_BEARER_CONTEXT_STATUS` | Registration Request / Registration Accept, TLV, IEI 96 | One-octet length prefix; fixed 2 octets | Both occurrences are length-bounded and require exactly 2 |
 | `R-DELEGATED-EPS-NAS-MESSAGE-CONTAINER` | `RegistrationRequest.eps_nas_message_container`, TLV-E, IEI 112 | Two-octet length prefix; value length 1..65535 octets | TLV-E length bounds the value; inner NAS parsing must not change outer consumption |
 | `R-DELEGATED-EPS_NAS_SECURITY_ALGORITHMS` | `SecurityModeCommand.selected_eps_nas_security_algorithms`, TV, IEI 87 | Fixed 1-octet TV value | Fixed width determines consumption |
-| `R-DELEGATED-EXTENDED_EMERGENCY_NUMBER_LIST` | `ConfigurationUpdateCommand.extended_emergency_number_list`, TLV-E, IEI 122 | Two-octet length prefix; value length 4..65535 octets | TLV-E length bounds the value |
+| `R-DELEGATED-EXTENDED_EMERGENCY_NUMBER_LIST` | `RegistrationAccept.extended_emergency_number_list`, TLV-E, IEI 122 | Two-octet length prefix; value length 4..65535 octets | TLV-E length bounds the value |
 | `R-DELEGATED-EXTENDED_DRX_PARAMETERS` | Registration Request / Registration Accept, TLV, IEI 110 | One-octet length prefix; value length 1..2 octets | Both occurrences are length-bounded |
-| `R-DELEGATED-IMEISV_REQUEST` | `SecurityModeComplete.imeisv_request`, Type 1 TV, 4-bit IEI | IEI and value share one octet; value width is 4 bits | Do not mistake the bytes field's 1-octet container for an exclusive 1-octet value; half-octet layout is required |
+| `R-DELEGATED-IMEISV_REQUEST` | `SecurityModeCommand.imeisv_request`, Type 1 TV, 4-bit IEI | IEI and value share one octet; value width is 4 bits | Do not mistake the bytes field's 1-octet container for an exclusive 1-octet value; half-octet layout is required |
 
 ### 2.5.1 Authentication Response Parameter
 
@@ -210,7 +210,7 @@ For every item, record the Schema field definition, message occurrence path, bou
 ## 2.6 Second-batch summary
 
 - Second batch: 10/78 completed at the Schema source-contract level; cumulative 14/78.
-- Seven items are bounded by TLV/TLV-E length fields; two by fixed TV widths; one (Ciphering Data Set validity start time) is positioned by the parent Layout but has a fixed 5-octet length.
+- Seven items are bounded by TLV/TLV-E length fields; one by a fixed 8-bit TV width; one (IMEISV Request) is a shared-octet 4-bit Type 1 TV; and one (Ciphering Data Set validity start time) is positioned by the parent Layout but has a fixed 5-octet length.
 - IMEISV Request is a shared-octet 4-bit Type 1 TV and must not be treated as an ordinary bytes/8-bit value.
 - No item in this batch was found to require handing the unbounded parent-message remainder to a delegate.
 - These are still Schema source-contract findings. They do not establish that Codec Runtime correctly implements the consumption contracts.
