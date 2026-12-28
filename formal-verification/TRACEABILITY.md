@@ -144,3 +144,8 @@ The machine-assisted F/T mapping is only a candidate worklist. It does not close
 The manual source-level boundary analysis is recorded in [THEOREM-FAMILY-RECONCILIATION.md](THEOREM-FAMILY-RECONCILIATION.md). It distinguishes bit/byte arithmetic, length/boundary arithmetic, conditions/readiness, abstract scopes, registry/dispatch, generic core/variant, selected CIoT instance, local message round trips, bounded error/fuel helpers and the placeholder CodecModel.
 
 **Current semantic conclusion:** the legacy chain contains reusable local mathematical assets, but no current theorem establishes the complete SourceContract → actual Load → NormalizedPlan → independent Encode/Decode specification → Rust refinement chain. No T0–T8 or F01–F08 unit is closed by this inventory.
+
+
+### 8.1 Exact CI axiom-output limitation
+
+Inspection of the exact NAS workflow source, its run log, and the six affected Lean source modules confirms the 18 omissions are not individually printed by the current `#print axioms` path. The Lean action's built-in axiom audit is disabled; the custom Python allowlist checks 357 explicitly printed theorem names. All modules build and the logs contain no `sorryAx`, but the 18 omitted declarations' axiom dependencies remain UNKNOWN. See [THEOREM-ASSUMPTION-MATRIX.md §6](THEOREM-ASSUMPTION-MATRIX.md).
