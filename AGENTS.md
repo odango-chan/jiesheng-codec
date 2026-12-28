@@ -37,7 +37,7 @@ Read all applicable levels. A narrower instruction adds constraints; it does not
 - `docs/verification/formal/`: mathematical models, correctness properties, proof obligations, and proof strategy.
 - `docs/validation/`: protocol-instance and runtime validation plans, matrices, reports, and results.
 - `docs/`: all other human-facing documentation and project records.
-- `references/`: imported historical evidence, audits, theorem inventories, traceability records, and reference snapshots. Never use it as a competing normative design location.
+- `references/`: transitional archive only. After migration, retain only externally authored original files that require in-repository retention for a concrete licensing, audit, or reproducibility reason. Project-authored inventories, theorem/Lean records, traceability, audits, reviews, and design history belong under their canonical `docs/` owner. Do not add new project-authored material to `references/`.
 - `examples/`: pinned, local, protocol Schema inputs and small executable examples.
 - `python/`: public Python package, only after the package/API design is accepted.
 - `rust/`: production Rust workspace and crates, only after the phase gate is explicitly opened.
