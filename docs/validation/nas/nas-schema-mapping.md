@@ -468,6 +468,41 @@ The current NAS inventory does not exercise ABSOLUTE_OFFSET or inter-segment sha
 The ten NAS Placement rules are source-complete at the registry/reference level. They do not justify a new constructor. They do expose two mandatory lowering witnesses: a Placement anchored after a Choice represented by oneof member FIELD steps (`QosRule`), and a Placement anchored after a Choice in a message without a dedicated ElementLayout (`PduAddress`). Shared-octet ownership must be checked with the three disjoint-bit examples above. Placement remains PROPOSED until its hole, overlap, inactive-branch, cursor, and resource contracts are independently reviewed.
 
 
+### 4.1.12 Protobuf oneof-to-Choice representation census
+
+The seven NAS message/IE source files contain **35 oneof groups with 154 member fields**. They do not all use the same ElementLayout representation.
+
+| Source representation | Groups | Member fields | Mapping obligation |
+|---|---:|---:|---|
+| Explicit `ONE_OF_VARIANT` step whose `field` names the oneof group | 29 | 130 | Lower the group to one Choice using the step and its selector contract |
+| Member alternatives listed as separate FIELD steps | 2 | 8 | Group the FIELD steps by the Protobuf oneof declaration before lowering; do not treat them as independent optional fields |
+| No ElementLayout rule for the oneof's message | 4 | 16 | Build the Choice from the Descriptor oneof and typed field metadata; derive order from the source metadata |
+
+The 29 `ONE_OF_VARIANT` steps correspond to 29 distinct oneof groups, not 29 individual alternatives. The two member-step cases are:
+
+- `QosRule.packet_filter_list`: `packet_filter_identifiers` and `packet_filters` appear as consecutive FIELD steps. Both are selected by the sibling `rule_operation_code`. The Placement rule anchors after the oneof group.
+- `RemoteUeProtocolAndAddressInformation.address_information`: its six alternatives appear as FIELD steps. They must still form one exclusive Choice, not six independently optional fields.
+
+The four groups without a dedicated ElementLayout rule are:
+
+- `FiveGsMobileIdentity.identity`
+- `SuciIdentity.suci_content`
+- `ServiceLevelAaServerAddress.address`
+- `PduAddress.pdu_address_information`
+
+These are not automatically unsupported. They demonstrate that ElementLayout is not the only source of wire structure. The Descriptor's oneof membership, field `encoding_order`, discriminator source, condition and nested message metadata may together define the Choice. The PDU Address case is also the oneof anchor used by `R-PDU-ADDRESS-SMF-LINK-LOCAL-PLACEMENT`.
+
+#### Choice normalization rules required by the census
+
+1. A Protobuf oneof group is one value-level exclusive choice. It must not be lowered as a set of unrelated Optional fields merely because the ElementLayout lists member FIELD steps.
+2. `ONE_OF_VARIANT.field` identifies the oneof group. The selected branch's wire discriminator may be supplied by a sibling field, ancestor field, embedded IEI, wire type octet, or an explicit condition. These sources are not interchangeable.
+3. If the oneof has no ElementLayout, the normalizer must establish a deterministic ordered parent Sequence from the accepted field metadata and recursively lower each alternative. It must reject a missing or ambiguous selector/boundary rather than infer one from Protobuf field numbers.
+4. Encode must require exactly one selected member when the protocol contract requires a choice. Decode must select exactly one branch from the declared wire selector and reject unknown/ambiguous values according to the profile's unknown-branch policy.
+5. The branch's value layout and the selector's physical ownership must be separate. A discriminator may be a sibling/ancestor field already consumed by the parent and must not be emitted a second time by the Choice branch.
+
+The next oneof audit must trace all 35 groups to their exact selector source, branch condition, message scope, branch boundary, unknown-selector behavior, and independent Encode/Decode obligations. In particular, inspect the four no-ElementLayout groups and the two FIELD-step groups before declaring the oneof-to-Choice lowering closed.
+
+
 ## 5. NAS-to-CoreSyntax mapping deliverable
 
 Create a machine-readable mapping matrix and a human-readable design report.
