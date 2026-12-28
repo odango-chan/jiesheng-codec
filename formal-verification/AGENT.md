@@ -1,9 +1,7 @@
-# Design Agent instructions — Moved
+# Formal Verification Agent Instructions — Moved
 
-This document has moved to the consolidated design directory.
+The canonical design-phase instructions are now [`docs/design/formal-verification/AGENTS.md`](../docs/design/formal-verification/AGENTS.md).
 
-Canonical location: [docs/design/formal-verification/Agent.md](/docs/design/formal-verification/Agent.md)
+This directory remains the evidence workspace for audits, theorem inventories, Lean artifacts, and traceability records. Follow the repository root [`AGENTS.md`](../AGENTS.md) and [`docs/AGENTS.md`](../docs/AGENTS.md) as applicable.
 
-Chinese counterpart: the separate `.zh-CN.md` file will be maintained beside the canonical English file once its full technical translation is complete.
-
-Do not edit this compatibility notice as a design source. Make all design changes in the canonical file above.
+Do not edit this compatibility notice as the design instructions source.
