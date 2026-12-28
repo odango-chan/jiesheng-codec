@@ -11,6 +11,13 @@
 3. [通用语法与源转换](../../design/generic-codec/grammar-coverage.zh-CN.md)
 4. [协议实例验证](../../validation/README.zh-CN.md)
 
+## 证据索引
+
+- [定理清单](inventories/LEAN-THEOREM-INVENTORY.md)：定理声明、假设矩阵和定理族对账。
+- [追溯台账](traceability/TRACEABILITY.md)：T0–T8 / F01–F08 的唯一跨工件追溯记录。
+- [评审与审计](reviews/)：带日期的评审记录及其评审基线。
+- [设计历史](history/)：仅用于历史比较的已替代提案。
+
 ## 职责范围
 
 - 定义 Load、Encode、Decode、拒绝和资源行为的独立数学规格。
