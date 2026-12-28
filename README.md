@@ -38,7 +38,11 @@ Requirements: Rust stable, Go 1.26+, and `protoc`.
 ```sh
 protoc -I fixtures --include_imports --descriptor_set_out=fixtures/demo.descriptor.pb fixtures/demo.proto
 cargo run --release --bin jiesheng-bench -- --descriptor fixtures/demo.descriptor.pb --iterations 200000
-(cd baseline/go && go test -bench=. -benchmem -count=5)
+(cd baseline/go && go mod tidy && go test ./... && go test -run '^
+```
+
+See [POC plan](docs/poc-plan.md) and [benchmark methodology](docs/benchmark-methodology.md).
+ -bench=. -benchmem -count=5)
 ```
 
 See [POC plan](docs/poc-plan.md) and [benchmark methodology](docs/benchmark-methodology.md).
