@@ -108,13 +108,13 @@
 | `R-DELEGATED-AUTHENTICATION_RESPONSE_PARAMETER` | `AuthenticationResponse.authentication_response_parameter`，TLV，IEI 45 | 一字节长度前缀；固定 16 octets | 长度前缀定界，且必须等于 16 |
 | `R-5GMM-CIPHERING-DATA-SET-VALIDITY-START-TIME` | `CipheringDataSet.validity_start_time` | 父级 Ciphering Data Set Layout 的动态位置；该字段固定 5 octets | 位置依赖父级 Layout，但字段长度不依赖父级 remainder |
 | `R-DELEGATED-DAYLIGHT_SAVING_TIME` | `ConfigurationUpdateCommand.network_daylight_saving_time`，TLV，IEI 73 | 一字节长度前缀；固定 1 octet | 长度前缀定界，且必须等于 1 |
-| `R-DELEGATED-EMERGENCY_NUMBER_LIST` | `ConfigurationUpdateCommand.emergency_number_list`，TLV，IEI 52 | 一字节长度前缀；值长 3..48 octets | TLV 长度提供精确边界 |
+| `R-DELEGATED-EMERGENCY_NUMBER_LIST` | `RegistrationAccept.emergency_number_list`，TLV，IEI 52 | 一字节长度前缀；值长 3..48 octets | TLV 长度提供精确边界 |
 | `R-DELEGATED-EPS_BEARER_CONTEXT_STATUS` | Registration Request / Registration Accept，TLV，IEI 96 | 一字节长度前缀；固定 2 octets | 两个出现项均由 TLV 长度定界，且必须等于 2 |
 | `R-DELEGATED-EPS-NAS-MESSAGE-CONTAINER` | `RegistrationRequest.eps_nas_message_container`，TLV-E，IEI 112 | 两字节长度前缀；值长 1..65535 octets | TLV-E 长度定界；容器内部 NAS 消息解析不得改变外层消费长度 |
 | `R-DELEGATED-EPS_NAS_SECURITY_ALGORITHMS` | `SecurityModeCommand.selected_eps_nas_security_algorithms`，TV，IEI 87 | 固定 1-octet TV 值 | 固定宽度定界 |
-| `R-DELEGATED-EXTENDED_EMERGENCY_NUMBER_LIST` | `ConfigurationUpdateCommand.extended_emergency_number_list`，TLV-E，IEI 122 | 两字节长度前缀；值长 4..65535 octets | TLV-E 长度定界 |
+| `R-DELEGATED-EXTENDED_EMERGENCY_NUMBER_LIST` | `RegistrationAccept.extended_emergency_number_list`，TLV-E，IEI 122 | 两字节长度前缀；值长 4..65535 octets | TLV-E 长度定界 |
 | `R-DELEGATED-EXTENDED_DRX_PARAMETERS` | Registration Request / Registration Accept，TLV，IEI 110 | 一字节长度前缀；值长 1..2 octets | 两个出现项均由 TLV 长度定界 |
-| `R-DELEGATED-IMEISV_REQUEST` | `SecurityModeComplete.imeisv_request`，Type 1 TV，IEI 宽度 4 bits | IEI 与值共享一个 octet；值宽度 4 bits | 不能把 bytes 字段的 1 octet 误判为独占 1-octet 值；必须按半字节布局编码/解码 |
+| `R-DELEGATED-IMEISV_REQUEST` | `SecurityModeCommand.imeisv_request`，Type 1 TV，IEI 宽度 4 bits | IEI 与值共享一个 octet；值宽度 4 bits | 不能把 bytes 字段的 1 octet 误判为独占 1-octet 值；必须按半字节布局编码/解码 |
 
 ### 2.5.1 Authentication Response Parameter
 
@@ -210,7 +210,7 @@
 ## 2.6 第二批小结
 
 - 第二批：10/78 完成 Schema 源合同追踪；累计 14/78。
-- 其中 7 项由 TLV/TLV-E 长度字段定界；2 项由固定 TV 宽度定界；1 项（Ciphering Data Set validity start time）由父级 Layout 定位但自身固定 5 octets。
+- 其中 7 项由 TLV/TLV-E 长度字段定界；1 项由固定 8-bit TV 宽度定界；1 项（IMEISV Request）为共享 octet 的 4-bit Type 1 TV；1 项（Ciphering Data Set validity start time）由父级 Layout 定位但自身固定 5 octets。
 - IMEISV Request 是共享 octet 的 4-bit Type 1 TV，不能按普通 bytes/8-bit 值处理。
 - 本批未发现需要将父消息 remainder 无界交给 Delegate 的情况。
 - 以上仍是 Schema 源合同审查，不代表 Codec Runtime 已正确实现这些消费合同。
