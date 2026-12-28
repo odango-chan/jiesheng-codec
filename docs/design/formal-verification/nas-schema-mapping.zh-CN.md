@@ -3,14 +3,14 @@
 [通用语法、转换与证明方案](grammar-coverage.zh-CN.md)
 
 **状态：** 已核对合同、规则引用和布局清单，逐条协议语义仍待复核  
-**基线：** odango-chan/ca-schemas @ 73b5a7cba27c92217933cec87d414cf408812888  
+**本地基线：** `examples/NAS/`，复制自来源提交 73b5a7cba27c92217933cec87d414cf408812888  
 **目的：** 在尽量减少源 Schema 修改的前提下，使用现有 NAS Schema 验证通用 Codec 设计。
 
 [外框与转换规则](nas-framing.zh-CN.md) · [形式化验证中间盘点表](../../../references/formal-verification/nas-inventory/README.md)
 
 ## 1. 背景与范围
 
-Jiesheng Codec 不需要重新设计一套 NAS Schema。ca-schemas 仓库已经存在完整的 5GS NAS Protobuf Schema。
+Jiesheng Codec 不需要重新设计一套 NAS Schema。本仓库 `examples/NAS/` 已包含完整的 5GS NAS Protobuf Schema 副本。
 
 本文规定如何在通用设计过程中使用这份 Schema。本文不重新定义 NAS 协议语义，也不表示当前 Codec Runtime 已经支持这份 Schema。
 
@@ -170,7 +170,7 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 
 只有经过验证的源 Schema 缺陷或确定的表达能力缺口，才能成为修改理由。不能因为偏好的 Rust 类型、Runtime 实现便利或 CoreSyntax 设计不完整而修改 Schema。
 
-任何合理的 Schema 修改都属于 ca-schemas 仓库，并应单独评审。未经明确授权，不得把修改该仓库作为本设计映射任务的一部分。
+任何合理的 Schema 修正都必须单独提出和评审。在明确批准并记录来源之前，保持仓库内固定副本不变。
 
 ## 7. 完成标准
 

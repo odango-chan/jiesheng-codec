@@ -257,7 +257,7 @@ Do not use one state to imply another.
 
 The NAS source model is already present. Do not treat this project as a request to author NAS Schema again.
 
-Use the pinned ca-schemas baseline documented in architecture.md. Inspect the actual .proto files, nas_options.proto, embedded 833-rule registry, DescriptorSet, identity sidecar, and readiness/conformance artifacts.
+Use the repository-local pinned snapshots under `examples/NAS/` and `examples/NEWNAS/`. Inspect the actual `.proto` files, each matching `nas_options.proto`, embedded rule registries, and locally retained readiness/conformance evidence. Do not require a checkout of the source repository.
 
 Before suggesting a Schema change:
 1. Map the existing option/rule to a generic construct.
@@ -267,7 +267,7 @@ Before suggesting a Schema change:
 5. Propose the narrowest sound correction. If normalization masks a source defect, record the defect and its migration impact. Preserve compatibility only when correct.
 6. Record the compatibility, descriptor, registry, generation, and evidence impact.
 
-Do not change ca-schemas as a shortcut for an incomplete generic design. Do not change NAS field numbering, option meanings, defaults, or rule payloads to match a preferred Rust implementation. Keep any justified Schema change separate from Jiesheng Codec design work and obtain explicit authorization.
+Do not change the vendored Schema snapshots as a shortcut for an incomplete generic design. Do not change field numbering, option meanings, defaults, or rule payloads to match a preferred Rust implementation. Keep any justified source correction and local snapshot refresh separate from Jiesheng Codec design work, record exact provenance, and obtain explicit authorization.
 
 The existing Schema's structural coverage must not be confused with runtime completeness. Preserve its recorded INCOMPLETE rules, SEMANTIC_ONLY external-context conditions, delegated boundaries, and rights-status caveats in the conformance matrix. A successful DescriptorSet Load is not proof of Decode/Encode correctness.
 

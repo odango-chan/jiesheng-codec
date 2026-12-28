@@ -3,14 +3,14 @@
 [Grammar, lowering and proof design](grammar-coverage.md)
 
 **Status:** contract, rule links and layout inventory checked. Clause-level review pending  
-**Baseline:** odango-chan/ca-schemas @ 73b5a7cba27c92217933cec87d414cf408812888  
+**Local baseline:** `examples/NAS/`, copied from source commit 73b5a7cba27c92217933cec87d414cf408812888  
 **Purpose:** validate the generic Codec design against the existing NAS Schema while minimizing source changes.
 
 [Framing and conversion](nas-framing.md) · [Verification inventory](../../../references/formal-verification/nas-inventory/README.md)
 
 ## 1. Background and scope
 
-Jiesheng Codec does not need a new NAS Schema. A full 5GS NAS Protobuf Schema already exists in ca-schemas.
+Jiesheng Codec does not need a new NAS Schema. A full 5GS NAS Protobuf Schema is vendored locally under `examples/NAS/`.
 
 This document defines how to use that Schema during generic design. It does not redefine NAS protocol semantics. It does not claim that the current Codec runtime supports the Schema.
 
@@ -167,7 +167,7 @@ Before proposing a source Schema change, answer all questions:
 
 Only a verified source-schema defect or proven expressiveness gap can justify a change. A preferred Rust type, runtime convenience, or incomplete CoreSyntax proposal cannot.
 
-Any justified Schema change belongs in ca-schemas and receives a separate review. Do not edit that repository as part of this design mapping task without explicit authorization.
+Any justified Schema correction must be proposed separately. Keep the vendored snapshot unchanged until an explicit, provenance-recorded refresh is approved.
 
 ## 7. Completion criteria
 
