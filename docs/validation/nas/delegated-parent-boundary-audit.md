@@ -214,3 +214,130 @@ For every item, record the Schema field definition, message occurrence path, bou
 - IMEISV Request is a shared-octet 4-bit Type 1 TV and must not be treated as an ordinary bytes/8-bit value.
 - No item in this batch was found to require handing the unbounded parent-message remainder to a delegate.
 - These are still Schema source-contract findings. They do not establish that Codec Runtime correctly implements the consumption contracts.
+
+
+## 2.7 Third-batch results (items 15–25)
+
+| Rule / field | Occurrence | Boundary source | Preliminary conclusion |
+|---|---|---|---|
+| `R-DELEGATED-MOBILE_STATION_CLASSMARK2` | `RegistrationRequest.mobile_station_classmark_2`, TLV, IEI 65 | One-octet length prefix; fixed 3 octets | TLV-bounded; require length 3 |
+| `R-DELEGATED-NAS-MESSAGE-CONTAINER` | Registration Request, Deregistration Request, Service Request, Security Mode Complete, Control Plane Service Request | TLV-E, IEI 113, two-octet length | Every occurrence is bounded by its outer TLV-E length |
+| `R-DELEGATED-NETWORK_NAME` | `ConfigurationUpdateCommand.full_name_for_network` / `short_name_for_network`, TLV, IEI 67 / 69 | One-octet length prefix; value length 1..255 | Both occurrences are explicitly bounded |
+| `R-DELEGATED-NON3GPP_NW_PROVIDED_POLICIES` | `RegistrationAccept.non_3gpp_nw_policies`, Type 1 TV | 4-bit IEI and 4-bit value share one octet | 4-bit half-octet boundary, not an exclusive byte value |
+| `R-5GMM-ODACD-OS-APP-ID-VALUE` | `OperatorDefinedOsAppId.os_app_id_value` | Same structure's `os_app_id_length`, one-octet length | Locally length-delimited; repeated element count is controlled by the outer count field |
+| `R-5GMM-PAYLOAD-CONTAINER-DELEGATED-CONTENT` | `PayloadContainer.payload_content`; Registration Request / UL NAS Transport / DL NAS Transport / Control Plane Service Request | Outer Payload Container TLV-E or LV-E length | Entire container value region is bounded; container type selects inner semantics |
+| `R-5GMM-PAYLOAD-CONTAINER-ENTRY-CONTENTS` | `PayloadContainerEntry.payload_container_entry_contents` | Two-octet `length_of_entry`; entry remainder after consumed header and optional IEs | True parent-bounded remainder; must not cross current entry end |
+| `R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-VALUE` | `PayloadContainerOptionalIe.ie_value` | Same structure's `length_of_optional_ie`, one-octet length | Locally length-delimited |
+| `R-DELEGATED-PLMN_LIST` | `RegistrationAccept.equivalent_plmns`, TLV, IEI 74 | One-octet length prefix; value length 3..45 | TLV-bounded |
+| `R-DELEGATED-RELEASE_ASSISTANCE_INDICATION` | UL NAS Transport / Control Plane Service Request, Type 1 TV | 4-bit IEI and 4-bit value share one octet | 4-bit half-octet boundary |
+| `R-DELEGATED-S1_UE_NETWORK_CAPABILITY` | `RegistrationRequest.s1_ue_network_capability`, TLV, IEI 23 | One-octet length prefix; value length 2..13 | TLV-bounded |
+
+### 2.7.1 Mobile Station Classmark 2
+
+- The IE type is fixed at 3 octets.
+- The Registration Request occurrence uses TLV, IEI 65, and a one-octet length indicator.
+- Decode requires L=3 and consumes exactly 3 octets. Encode emits length 3 and three value octets.
+
+**Boundary conclusion:** TLV length explicitly delimits the value; the fixed-width contract requires L=3.
+
+### 2.7.2 NAS Message Container
+
+- The IE type allows 1..65535 value octets and carries a 5GS NAS message or related non-cleartext content.
+- Current Schema occurrences are Registration Request, Deregistration Request UE Originating, Service Request, Security Mode Complete, and Control Plane Service Request. All use TLV-E, IEI 113, and a two-octet length indicator.
+- Decode must slice the container payload strictly by each occurrence's two-octet length, then process the inner NAS content within that slice.
+- Encode must generate the two-octet length from the actual container payload.
+- The inner NAS decoder must not read beyond the outer IE or alter the outer consumption boundary.
+
+**Boundary conclusion:** All five message occurrences have explicit TLV-E boundaries. They share one IE type, but each occurrence path must be covered.
+
+### 2.7.3 Network Name
+
+- The IE type allows 1..255 value octets.
+- Configuration Update Command has two occurrences: Full name uses IEI 67 and Short name uses IEI 69. Both use TLV and a one-octet length indicator.
+- Decode reads L independently at each occurrence, requires 1≤L≤255, and consumes exactly L octets.
+- Encode generates the length prefix from each value's length.
+
+**Boundary conclusion:** Both occurrences are bounded by TLV length. Testing only one name field would be incomplete.
+
+### 2.7.4 Non-3GPP NW Provided Policies
+
+- The IE type is fixed at 1 octet.
+- The Registration Accept occurrence uses Type 1 TV, a 4-bit IEI width, and declares `value_bits=4`.
+- IEI and value share one octet; the value occupies only 4 bits.
+- Decode/Encode must follow the Type 1 half-octet layout. Do not treat it as ordinary 8-bit TV.
+
+**Boundary conclusion:** Shared-octet 4-bit value. As with IMEISV Request in the prior batch, validate the half-octet rather than an exclusive byte.
+
+### 2.7.5 Operator-defined OS App ID Value
+
+- `OperatorDefinedOsAppId` is a repeated element of `OperatorDefinedOsAppCriteria.app_ids`; its repetition count is supplied by `number_of_app_ids`.
+- Each element contains a 16-octet OS ID, then a one-octet `os_app_id_length`, then `os_app_id_value`.
+- The exact byte length of `os_app_id_value` is determined by `os_app_id_length` in the same element.
+- Decode must read that length within the current element and consume exactly L octets. Encode must derive the field from the value length.
+- The enclosing Operator-defined Access Category Definitions also has definition and criteria length boundaries. Those outer boundaries are additional nested constraints and must not be replaced by the inner OS App ID length.
+
+**Boundary conclusion:** Explicitly delimited by a local length field; no parent remainder is needed. The outer repetition count and length bounds are additional nested constraints.
+
+### 2.7.6 Payload Container Delegated Content
+
+- The `PayloadContainer` value region is the Payload Container contents. Depending on the container type, the Schema may parse the content or another protocol/specification may own it.
+- `payload_content` is used only for types whose contents are owned externally. The Schema note explicitly states that the value-part length bounds this payload.
+- Registration Request and Control Plane Service Request use TLV-E, IEI 123, and a two-octet length. UL NAS Transport and DL NAS Transport use LV-E and a two-octet length.
+- Decode must use the complete outer IE value slice as the maximum extent of the container content. An inner application parser may operate only within that slice.
+- Encode must generate the outer TLV-E/LV-E length from the exact delegated payload length.
+
+**Boundary conclusion:** The outer IE length provides a bounded payload region. This is parent-bounded payload, but not an unbounded parent-message remainder; the actual limit is the outer IE end.
+
+### 2.7.7 Payload Container Entry Contents
+
+- `PayloadContainerEntry` begins with a two-octet `length_of_entry`. This length counts the entry octets after the length field.
+- The entry contains a shared octet for the number of optional IEs and payload container type, then the specified number of optional IEs, and finally `payload_container_entry_contents`.
+- The Schema explicitly states that the final field is bounded by “entry length minus the octets already consumed.”
+- Decode must calculate the current entry end first; decode optional IEs according to the count; only the remaining octets still inside the entry end belong to the delegated contents.
+- Encode must generate the entry fields first and then backfill `length_of_entry` from the total entry length.
+- If optional IE parsing crosses the entry end, or the remaining length becomes negative, decoding must fail. It must not continue into the next entry's bytes.
+
+**Boundary conclusion:** This is one of the true parent-bounded remainder consumers identified so far. It depends on the local parent boundary established by explicit `length_of_entry`, not on the end of the entire NAS message.
+
+### 2.7.8 Payload Container Optional IE Value
+
+- An optional IE contains a one-octet IEI, a one-octet `length_of_optional_ie`, and then `ie_value`.
+- The exact length of `ie_value` is determined by `length_of_optional_ie`.
+- For Request Type, Release Assistance Indication, MA PDU Session Information, and other 4-bit values, the Schema note requires the value to occupy bits 1..4 of one octet, with bits 5..8 zero.
+- Decode must first slice the value by its length, then select value semantics by IEI. For 4-bit values it must also validate spare bits.
+- Encode must emit the correct one-octet length and value representation.
+
+**Boundary conclusion:** The byte boundary comes from a local length field; the IEI discriminator selects the value semantics. Unknown IEIs must not be passed to a known-IE-specific parser.
+
+### 2.7.9 PLMN List
+
+- The IE type allows 3..45 value octets.
+- The Registration Accept occurrence uses TLV, IEI 74, and a one-octet length indicator.
+- Decode requires 3≤L≤45 and consumes exactly L octets. Encode generates the prefix from the actual list length.
+
+**Boundary conclusion:** TLV length explicitly delimits the list value. Parsing list elements must not cross that boundary.
+
+### 2.7.10 Release Assistance Indication
+
+- The IE type is fixed at 1 octet.
+- UL NAS Transport and Control Plane Service Request both use Type 1 TV, a 4-bit IEI width, and `value_bits=4`.
+- IEI and value share one octet; the value occupies 4 bits.
+- Decode/Encode must validate the half-octet layout at both message occurrences.
+
+**Boundary conclusion:** Shared-octet 4-bit Type 1 value, not an exclusive 8-bit TV.
+
+### 2.7.11 S1 UE Network Capability
+
+- The IE type allows 2..13 value octets.
+- The Registration Request occurrence uses TLV, IEI 23, and a one-octet length indicator.
+- Decode requires 2≤L≤13 and consumes exactly L octets. Encode generates the TLV prefix from the value length.
+
+**Boundary conclusion:** TLV length explicitly delimits the value. The delegate owns only that bounded value.
+
+## 2.8 Third-batch summary
+
+- Third batch: 11/78 completed at the Schema source-contract level; cumulative 25/78.
+- Six items are directly bounded by outer or local explicit length fields; two are 4-bit Type 1 values in shared octets; one is a fixed 3-octet TLV; one is a remainder bounded by the parent entry length; and one is delegated payload bounded by an outer TLV-E/LV-E length.
+- This batch identifies `PayloadContainerEntry.payload_container_entry_contents` as a genuine parent-bounded remainder consumer.
+- `PayloadContainer.payload_content` is also bounded by its parent IE length, but its boundary is the complete outer IE value slice, not an unbounded message remainder.
+- Runtime validation has not been executed, and normative clauses have not yet all been independently re-reviewed.
