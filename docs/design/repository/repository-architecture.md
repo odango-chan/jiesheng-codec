@@ -62,7 +62,8 @@ The Python facade must remain usable as the stable compatibility boundary if the
 ├── rust-toolchain.toml             # Rust toolchain/channel/components
 ├── rustfmt.toml                    # Rust formatting policy
 ├── deny.toml                       # Dependency/license/advisory policy
-├── Makefile                        # Unified task entry points
+├── noxfile.py                      # Cross-platform unified task entry points
+├── uv.lock                         # Pinned Python development-tool environment
 └── README.md
 ```
 
@@ -160,9 +161,9 @@ Keep tool configuration discoverable at the repository root and avoid multiple c
 | Spelling | typos with a small explicit project dictionary | CI |
 | Workflow syntax | actionlint | CI |
 | Protobuf | pinned `protoc` and generation scripts | generated drift/provenance check |
-| Unified entry points | `Makefile` | `make fmt`, `make lint`, `make test`, `make package`, `make ci` |
+| Unified entry points | `noxfile.py` (run with Nox) | `nox -s fmt lint test package ci` |
 
-Use one version source per tool. Pin action versions and toolchain versions. Avoid adding every available checker at once; each tool must have a clear failure class and a documented local command.
+Use one version source per tool. Pin action versions and toolchain versions. Use `noxfile.py` as the cross-platform task entry point rather than requiring GNU Make on every developer platform. Pin Python development tools with `uv.lock`. Avoid adding every available checker at once; each tool must have a clear failure class and a documented local command.
 
 ## 7. CI design
 
