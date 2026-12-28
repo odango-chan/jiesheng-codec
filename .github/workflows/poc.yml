@@ -63,7 +63,7 @@ jobs:
           JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run=^$ -bench='BenchmarkNasDescriptorLoad|BenchmarkNasDescriptorLoadAndDecodeOption' -benchmem -count=5 | tee ../../results/go-nas-bench.txt
           JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run=^$ -bench=BenchmarkNasWarmOptionRead -benchmem -benchtime=150ms -count=7 | tee ../../results/go-nas-warm-bench.txt
           JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run=^$ -bench='BenchmarkNasFixedHeaderEncode|BenchmarkNasFixedHeaderDecode' -benchmem -benchtime=200ms -count=7 | tee ../../results/go-header-bench.txt
-          JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run=^$ -bench='BenchmarkProductionNasSchemaLoad|BenchmarkProductionNasAuthenticationRequestDecode|BenchmarkProductionNasAuthenticationRequestEncode|BenchmarkProductionNasAuthenticationRejectDecode|BenchmarkProductionNasAuthenticationRejectEncode' -benchmem -benchtime=200ms -count=7 | tee ../../results/go-production-nas-bench.txt
+          JIESHENG_NAS_DESCRIPTOR=../../fixtures/nas_schema.descriptor.pb go test -run=^$ -bench='BenchmarkProductionNasSchemaLoad|BenchmarkProductionNasAuthenticationRequestDecode|BenchmarkProductionNasAuthenticationRequestEncode|BenchmarkProductionNasAuthenticationRejectDecode|BenchmarkProductionNasAuthenticationRejectEncode|BenchmarkProductionNasAuthenticationFailureDecode|BenchmarkProductionNasAuthenticationFailureEncode' -benchmem -benchtime=200ms -count=7 | tee ../../results/go-production-nas-bench.txt
 
       - name: Test and benchmark Rust
         shell: bash
