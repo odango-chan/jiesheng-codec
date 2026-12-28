@@ -1140,29 +1140,11 @@ The worked examples must include actual bit/byte layouts where relevant. A state
 
 ### 20.2 What is not a gate now
 
-The following are explicitly not required to begin a carefully scoped Rust prototype:
-- translating all definitions into Lean;
-- proving T0–T8 in a theorem prover;
-- selecting a universal source-level Rust verifier;
-- proving compiler correctness.
+Lean translation, T0–T8 theorem completion, selection of a universal source-level Rust verifier, and compiler-correctness proofs are not prerequisites for engineering-design acceptance. They remain optional future assurance. This does not waive the whole-project design gate below.
 
-Those may become valuable later, but must not block validation of the design's logic or a prototype of already-closed constructs. The prototype must remain honest about which contracts are implemented and which are still open.
+### 20.3 Implementation authorization
 
-### 20.3 Minimum design gate for a Rust vertical slice
-
-Before coding a vertical slice, close only the semantics that slice uses. For example, a fixed-width bit-field slice needs:
-- Octet/Wire and bit-order conventions;
-- checked region/cursor semantics;
-- scalar range and byte/bit order;
-- bit ownership and neighboring-bit preservation;
-- typed error and atomicity behavior;
-- a concrete Encode and Decode example;
-- Rust API and test mapping.
-
-It does not need Placement, Delegate, PFCP, full Presence semantics, or a Lean proof if those are outside the slice.
-
-After that slice passes, extend the design and implementation constructor by constructor. Do not pretend the entire Codec is supported merely because one vertical slice works.
-
+No Rust implementation slice is authorized while the repository is in the design/reconciliation phase. A locally complete constructor or a working POC is not an exception. The complete constructor inventory and composition contracts, independent Load/Encode/Decode/Reject/Resource semantics, Schema-to-CoreSyntax-IR/Plan mapping, NAS and NEWNAS instance validation, PFCP reuse/gap analysis, Rust API/ownership/error/resource contracts, bilingual consistency, and independent overall review must all be complete. The Owner must then explicitly accept the whole design and authorize implementation.
 
 ## 21. Relationship to the first Rust implementation slice
 
