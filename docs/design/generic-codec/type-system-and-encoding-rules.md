@@ -341,11 +341,18 @@ The P/C bit is part of Identifier. The type clause determines which forms are le
 | SET OF | 8.12 | Constructed; element order need not be preserved by encode/decode. |
 | CHOICE | 8.13 | Encoded as the selected alternative; identifier tag is the selected type's tag. |
 | Tagged / prefixed type | 8.14 | Effective tag and explicit/implicit behavior follow the ASN.1 tagged-type definition. Do not blindly wrap every value in another TLV. |
-| ObjectIdentifier | 8.19 | Primitive; base-128 subidentifier encoding and OID arc constraints. |
-| RelativeObjectIdentifier | 8.20 | Primitive; base-128 relative subidentifier encoding. |
-| CharacterString families | 8.21–8.25 | Type-specific repertoire and contents rules; not arbitrary unchecked bytes. |
-| UTCTime / GeneralizedTime | 11.8 / 11.7 | Type-specific time lexical and contents rules. |
-| DATE / TIME-OF-DAY / DATE-TIME / DURATION | 8.26 | Dedicated contents rules; distinct abstract values, not aliases for GeneralizedTime. |
+| OpenType | 8.15 | Encode the complete encoding of the selected governing ASN.1 type; selector/object-set resolution is required before the payload can be interpreted. |
+| InstanceOf | 8.16 | Encoded using the specified UNIVERSAL 8 implicit SEQUENCE structure with type-id and explicitly tagged value. |
+| EmbeddedPdv | 8.17 | Encoded according to the X.680 EMBEDDED PDV structure; data-value octets use the identified transfer syntax. |
+| External | 8.18 | Encoded using the specified UNIVERSAL 8 implicit SEQUENCE and its optional references/descriptor plus encoding CHOICE. |
+| ObjectIdentifier | 8.19 | Primitive; ordered base-128 subidentifier encoding, with the first two arcs combined and minimal subidentifier octets. |
+| RelativeObjectIdentifier | 8.20 | Primitive; ordered base-128 relative subidentifier encoding. |
+| InternationalizedResourceIdentifier / RelativeIRI | 8.21 / 8.22 | Dedicated OID-IRI and relative OID-IRI contents rules; not OBJECT IDENTIFIER aliases. |
+| Restricted CharacterString types | 8.23 | Type-specific repertoire and contents rules; not arbitrary unchecked bytes. |
+| Unrestricted CharacterString | 8.24 | Separate contents rules from restricted character strings. |
+| Useful Types (including ObjectDescriptor) | 8.25 | Apply the per-type mapping in X.690; do not omit legacy/useful types from the audit. |
+| TIME and useful time types | 8.26 | TIME, DATE, TIME-OF-DAY, DATE-TIME, and DURATION have dedicated contents rules. |
+| UTCTime / GeneralizedTime | 11.8 / 11.7 | Legacy time type lexical and contents rules. |
 
 This is a clause map, not a claim that every row has a complete Jiesheng contract. The full standards matrix must also cover ObjectDescriptor, EXTERNAL, EMBEDDED PDV, CHARACTER STRING, all character repertoires, OID-IRI forms, and source-defined tagged/open types. Every row needs exact subclauses, valid/invalid examples, sender alternatives, Decode acceptance, and resource behavior.
 
