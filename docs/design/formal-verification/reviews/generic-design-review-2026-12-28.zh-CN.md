@@ -232,9 +232,9 @@ Lean/T0–T8 是未来可选保证手段。现有 Lean 证据清单保留为背�
 
 | 构造 | 设计状态 | 能否开始 Rust | 剩余门禁 |
 |---|---|---|---|
-| Wire Bit 坐标 | Go 源码已找到具体 NAS 映射 | 可以做有界 POC | 精确 HEAD CI 和源坐标测试 |
-| Primitive 无符号固定宽度 | 大体明确 | 仅局部子集 | 解决 Cursor/Position API和值模型 |
-| Sequence | 部分明确 | GDR-001 后可做小解释器 | TailPolicy、Cursor 提交和组合示例 |
+| Wire Bit 坐标 | Go 源码已找到具体 NAS 映射 | 否，整体门禁未开 | 精确 HEAD CI 和源坐标测试 |
+| Primitive 无符号固定宽度 | 大体明确 | 否，整体门禁未开 | 解决 Cursor/Position API和值模型 |
+| Sequence | 部分明确 | 否，整体门禁未开 | TailPolicy、Cursor 提交和组合示例 |
 | BoundedRegion/Length | 未闭合 | 不可以 | GDR-002 及前缀/子节点/remainder 示例 |
 | Choice/Dispatch | 未闭合 | 不可以 | GDR-003 及 Selector 消耗/所有权 |
 | Presence/Condition | 未闭合 | 不可以 | GDR-004 及依赖可用性 |
