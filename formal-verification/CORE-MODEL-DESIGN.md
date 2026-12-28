@@ -592,3 +592,10 @@ Every theorem family must demonstrate:
 - no placeholder predicate equal to True, zero-cost implementation, or always-rejecting operation standing in for semantics.
 
 These theorem contracts are ready for mathematical review, not proof implementation. Their definitions, constructor set, assumptions and source-to-plan relation still require independent acceptance.
+
+
+## 15. Detailed semantic contracts
+
+The constructor-by-constructor mathematical definitions, operational judgments, coordinate and region laws, Load preservation, independent Encode/Decode relations, rejection/error semantics, resource accounting, progress measures, generic composition theorem, T0–T8 contracts, and explicit open decisions are now specified in [SEMANTIC-CONTRACTS.md](SEMANTIC-CONTRACTS.md).
+
+That document is the detailed semantic companion to this design proposal. It supersedes informal summaries where it gives a more precise contract, but it remains **PROPOSED — NOT FROZEN**. In particular, the supported Protobuf subset, placement coverage policy, exact error precedence, numerical cost model, delegated-codec trust boundary, and Rust verification method still require decisions and independent review. Do not translate the whole grammar into Lean or begin production Rust implementation on the strength of this proposal alone.
