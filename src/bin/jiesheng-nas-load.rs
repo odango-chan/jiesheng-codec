@@ -40,9 +40,10 @@ fn main() {
         Value::Message(metadata) => metadata.clone(),
         other => panic!("NAS custom option was not decoded as a message: {other:?}"),
     };
+    let iei_field = metadata.descriptor().get_field_by_name("iei").expect("NasFieldMetadata.iei field exists");
     let read_iei = || -> u32 {
-        match metadata.get_field_by_name("iei").as_deref() {
-            Some(Value::U32(value)) => *value,
+        match metadata.get_field(&iei_field).as_ref() {
+            Value::U32(value) => *value,
             other => panic!("NAS IEI metadata has unexpected value: {other:?}"),
         }
     };
