@@ -366,9 +366,9 @@ For Sequence([n1,...,nk]), children execute in declared semantic order. If child
     c(i+1) = ci + di
     ck+1 ≤ parent.end
 
-Encode composition unions child WriteMaps only if owned regions are disjoint or an explicit shared-bit rule applies. Decode composition threads the exact cursor and ValueEnv; later children see only values the contract says are available.
+Encode composition unions child WriteMaps only if owned regions are disjoint or an explicit shared-bit rule applies. At the root, every output bit in the declared output extent must be owned exactly once or covered by an explicit reserved-bit/default/preserved-bit policy; holes are not silently zero-filled. Decode composition threads the exact cursor and ValueEnv; later children see only values the contract says are available.
 
-Sequence succeeds iff every child succeeds and the declared terminal policy holds. A failure commits neither a successful partial value nor a successful partial wire result. The parent sees one atomic success or one typed failure.
+Sequence is the constructor for contiguous cursor-driven composition. A layout whose children occupy non-contiguous or anchor-relative positions must use Placement rather than pretending to be a sequential cursor layout. Sequence succeeds iff every child succeeds and the declared terminal policy holds. A failure commits neither a successful partial value nor a successful partial wire result. The parent sees one atomic success or one typed failure.
 
 Composition theorem: if every child satisfies its local contract, each child starts at the predecessor's exact end, all child regions are within the parent, and write ownership is compatible, then Sequence satisfies the aggregate contract and ends at the sum of child consumption widths.
 
@@ -571,7 +571,7 @@ When multiple faults coexist, define deterministic precedence. Proposed stage or
 6. resource exhaustion at the first operation whose pre-charge cannot be satisfied;
 7. internal invariant violation only for violated proved invariants.
 
-The final precedence must be checked against protocol/API requirements and may be refined, but cannot be left to incidental branch order.
+The final precedence must be checked against protocol/API requirements and may be refined, but cannot be left to incidental branch order. Resource checks are operational preconditions: before an operation performs a read, write, allocation, or iteration, it checks and charges the required budget. If that pre-charge fails, ResourceExhausted is returned before that operation can reveal a later malformed/value error. Errors that can be established statically before entering that operation (for example a checked length arithmetic overflow) are reported before its child budget is charged. Therefore precedence is defined per judgment rule and evaluation phase, not as a vague global ranking of every possible pair of faults.
 
 Default atomicity:
 - failed Encode exposes no successful partial Wire;
@@ -1018,3 +1018,43 @@ This amendment closes several previously implicit distinctions, but it does not 
 The next review must challenge these definitions with counterexamples, not merely confirm that all headings are present. At minimum, use: a shared-octet field pair; an optional field whose condition depends on a later field; a length prefix with overflow/truncation; a marker repetition that can make zero progress; a Placement with a hole and an overlapping conditional segment; an unknown discriminator; an unknown wire-affecting custom option; and one delegated region. Each example must be classified as accepted with a derivation or rejected with a specified rule and stage.
 
 **Disposition remains PROPOSED — NOT FROZEN.** The document is now detailed enough for a substantive mathematical review, but the open decisions and counterexample review above are mandatory before translating the full grammar into Lean.
+
+
+## 18. Counterexample review: concrete classifications
+
+The following cases are mandatory review witnesses. They test whether the proposed rules decide difficult inputs without relying on implementation intuition. The examples are schematic; protocol-specific acceptance still requires a normative clause and source-option mapping.
+
+| Case | Concrete shape | Required classification | Rule that decides it | Required observable result |
+|---|---|---|---|---|
+| Shared octet, disjoint fields | Field A owns bits [0,3); field B owns [3,8) of the same octet | Accept if both ranges use the same declared absolute coordinate frame and their bit ownership is disjoint | Placement/Primitive ownership | Both values recovered; writes to one range preserve the other range |
+| Shared octet, overlapping fields | A owns [0,4); B owns [3,8) and both are active | Reject at Load unless a specific shared-bit contract proves compatible ownership | PlacementWF | ContradictoryLayout/OverlappingOwnership; no plan is emitted |
+| Mutually exclusive overlap | A and B overlap physically but their guards are statically proven mutually exclusive and the branch contract selects exactly one | May accept only if the exclusivity proof and branch ownership are part of the plan contract | Choice + Placement | Exactly one branch executes; no simultaneous write/read ownership |
+| Optional field depends on a later field | Field X presence depends on flag Y, but Y occurs later in wire order | Accept only with a declared bounded pre-read, shadow value, or deferred check before commit; otherwise reject at Load | Presence dependency availability | No speculative optional consumption; missing/unknown dependency is not treated as false |
+| Length multiplication overflow | Prefix n is valid in its own field but n × unitScale exceeds the declared arithmetic range | Reject before child execution | BoundedRegion checked arithmetic | ArithmeticOverflow at Decode/Encode; no child reads/writes |
+| Truncated length region | Prefix declares a child region ending beyond parent.end | Reject at Decode before entering child | BoundedRegion parent containment | TruncatedInput/OutOfRegion; no successful partial child value |
+| Zero-progress marker repetition | Child returns success with the same cursor and marker remains absent | Reject the plan at Load if no other finite decreasing measure exists; if discovered dynamically, fail rather than loop | Repeat progress premise | NonProgress/InvalidCount; bounded termination |
+| Empty fixed-count elements | FixedCount(n) with n finite and child consumes zero bits | Not automatically a termination failure: allowed only if the protocol contract permits empty elements, n is bounded, and each iteration decreases remaining count | Repeat finite-count rule | Exactly n distinct InstancePaths; budget charges n iterations |
+| Placement hole | Declared segments leave a gap in the parent region | Accept only if gap policy explicitly defines reserved constant, preserved input, opaque retention, or permitted unconsumed remainder; otherwise reject | Placement coverage/gap policy + parent TailPolicy | No implicit zero-fill or silent discard |
+| Unknown discriminator | Selector bytes map to no branch | Reject at Decode; never select a default branch unless the source contract explicitly defines one | Choice/Dispatch unknown-selector rule | UnknownOrAmbiguousSelector at selector boundary |
+| Unknown wire-affecting option | Descriptor contains an unrecognized custom option that may alter field layout or presence | Reject at Load | UnknownOptionPolicy | UnsupportedRequiredConstruct/UnknownWireOption with source location |
+| Bounded delegation | Delegate receives [a,b), returns success after consuming only [a,c) where c < b and no remainder policy exists | Reject delegated result | InterfaceContract exact-consumption rule | DelegateBoundaryMismatch; parent does not commit |
+| Opaque preservation | OpaqueBytes receives [a,b) and retention policy is Preserve | Accept bytes as uninterpreted data, without claiming inner validity | OpaqueBytes | Exact bytes and length preserved; no delegated semantic claim |
+
+### 18.1 Consequences of the witnesses
+
+1. **Shared-octet correctness is bit ownership, not byte ownership.** Two fields may share an octet if their bit sets are disjoint. Byte-level disjointness would be too strong; unqualified overlap would be unsound.
+2. **Forward conditions are an availability problem, not a Boolean-expression problem.** The grammar must state when a fact becomes known and how a pre-read/deferred check is bounded and reconciled with ordinary field order.
+3. **Length validity has two separate checks.** The arithmetic result must fit its declared integer domain, and the resulting region must fit its parent. Passing one does not imply the other.
+4. **Termination and zero-width semantics are not identical.** A finite fixed count can terminate even when each element is zero-width, but that may still be prohibited by protocol semantics or resource policy. Marker-driven repetition requires positive progress or another decreasing measure.
+5. **Placement holes are semantic.** They must be classified as reserved, preserved, opaque, or intentionally unconsumed. “The cursor skips it” is not a specification.
+6. **Opaque and delegated bytes remain distinct.** OpaqueBytes preserves uninterpreted data; Delegate transfers a bounded region to another semantic contract.
+
+These witnesses do not close the open profile decisions in §14. They define the questions a reviewer must answer and the consequences of each answer.
+
+## 19. Review disposition after counterexample pass
+
+This pass finds the proposed model structurally capable of classifying the listed cases, but several classifications remain conditional on profile choices: Placement gap policy, mutually exclusive branch proof, empty fixed-count element legality, exact error precedence, and Delegate's interface trust contract.
+
+No counterexample in this table is a theorem or CI result. The next independent review must either derive each accepted case from the constructor rules or show that the relevant SourceWF/PlanWF predicate rejects it. A prose assertion without a derivation is insufficient.
+
+**Status remains PROPOSED — NOT FROZEN.**
