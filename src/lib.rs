@@ -99,8 +99,10 @@ mod tests {
             .expect("custom extension is registered in the pool");
         let sample = pool.get_message_by_name("jiesheng.poc.Sample").unwrap();
         let id = sample.get_field_by_name("id").unwrap();
+        let options = id.options();
+        let option_value = options.get_extension(&extension);
         assert_eq!(
-            id.options().get_extension(&extension).as_ref(),
+            option_value.as_ref(),
             &prost_reflect::Value::String("unsigned".to_string())
         );
     }
