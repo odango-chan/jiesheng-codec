@@ -301,6 +301,84 @@ Specify BER against ITU-T X.690 / ISO/IEC 8825-1. DER and CER are not included m
 
 Do not define one generic Tag or Length node and let every profile reinterpret it. Use profile-qualified wire concepts such as BERIdentifier and BERLength. Use neutral abstractions only where semantic contracts genuinely coincide.
 
+### 5.1.3 BER wire structure and type-level contracts
+
+This is the first engineering clause map against X.690:2021. It records sender choices and receiver obligations. It does not yet freeze the supported subset.
+
+#### A. Identifier, Length, Contents, and EOC
+
+An ordinary BER encoding contains Identifier, Length, and Contents octets in that order. End-of-Contents (EOC) octets appear only when required by an indefinite-length encoding. Length counts Contents octets only. It excludes Identifier, Length, and EOC octets.
+
+| Element | X.690:2021 | Encode contract | Decode contract |
+|---|---|---|---|
+| Identifier | 8.1.2 | Encode class, primitive/constructed bit, and tag number. Tag 0–30 uses low-tag form; larger tags use base-128 high-tag form. | Preserve full tag identity. Reject truncated or malformed high-tag forms and invalid reserved encodings. |
+| Definite short Length | 8.1.3.3–8.1.3.4 | One octet represents content length 0–127. | Consume exactly that many contents octets within the parent boundary. |
+| Definite long Length | 8.1.3.3, 8.1.3.5 | Initial octet gives the number of following length octets; those octets encode an unsigned big-endian length. The all-ones length-of-length marker is prohibited. | Reject truncation, prohibited length-of-length, arithmetic overflow, or a content extent beyond parent/input bounds. |
+| Indefinite Length | 8.1.3.6 | Encoded as 0x80; permitted only for constructed encodings. | Parse complete nested encodings until the EOC belonging to the current constructed level. |
+| EOC | 8.1.5 | 00 00 terminates an indefinite-length constructed value. | Legal only as the terminator of the currently open indefinite value. It is not a general child value and cannot terminate a definite-length parent. |
+| Contents | 8.1.4 and type clauses | Contents follow the ASN.1 type and effective tagging. | Validate type-specific contents and consume exactly the declared extent. |
+
+BER permits alternative encodings. X.690 §7.3 requires a BER-conforming receiver to support all alternatives permitted by BER. A BER decoder must not reject a legal representation merely because the encoder prefers another representation. Resource limits may reject inputs exceeding a configured budget, but must report a resource-limit outcome, not malformed BER.
+
+The first profile must set explicit limits for tag number, length-of-length, content length, nesting depth, total allocation, and work. These are implementation budgets, not changes to X.690. A syntactically valid value beyond a configured budget is resource-limited, not malformed.
+
+#### B. Type-specific primitive/constructed rules
+
+The P/C bit is part of Identifier. The type clause determines which forms are legal.
+
+| ASN.1 type | X.690 clause | BER rule |
+|---|---:|---|
+| BOOLEAN | 8.2 | Primitive; exactly one contents octet. FALSE is zero; TRUE may be any non-zero octet. |
+| INTEGER | 8.3 | Primitive; one or more octets; signed two's-complement; redundant sign octets prohibited. |
+| ENUMERATED | 8.4 | Encoded as its associated INTEGER value; abstract type remains distinct. |
+| REAL | 8.5 | Primitive; zero and negative zero have specified handling; non-zero values use specified binary or decimal form. |
+| BIT STRING | 8.6 | Primitive or constructed. Primitive contents begin with unused-bit count (0–7), followed by data bits. Constructed form recursively contains ordered BIT STRING segments. |
+| OCTET STRING | 8.7 | Primitive or constructed. Primitive contents are value octets. Constructed form recursively contains ordered OCTET STRING segments. |
+| NULL | 8.8 | Primitive; zero contents octets. |
+| SEQUENCE | 8.9 | Constructed; components appear in declaration order. OPTIONAL/DEFAULT components may be absent. |
+| SEQUENCE OF | 8.10 | Constructed; element encodings appear in collection order. |
+| SET | 8.11 | Constructed; BER sender chooses component order. OPTIONAL/DEFAULT components may be absent. |
+| SET OF | 8.12 | Constructed; element order need not be preserved by encode/decode. |
+| CHOICE | 8.13 | Encoded as the selected alternative; identifier tag is the selected type's tag. |
+| Tagged / prefixed type | 8.14 | Effective tag and explicit/implicit behavior follow the ASN.1 tagged-type definition. Do not blindly wrap every value in another TLV. |
+| ObjectIdentifier | 8.19 | Primitive; base-128 subidentifier encoding and OID arc constraints. |
+| RelativeObjectIdentifier | 8.20 | Primitive; base-128 relative subidentifier encoding. |
+| CharacterString families | 8.21–8.25 | Type-specific repertoire and contents rules; not arbitrary unchecked bytes. |
+| UTCTime / GeneralizedTime | 11.8 / 11.7 | Type-specific time lexical and contents rules. |
+| DATE / TIME-OF-DAY / DATE-TIME / DURATION | 8.26 | Dedicated contents rules; distinct abstract values, not aliases for GeneralizedTime. |
+
+This is a clause map, not a claim that every row has a complete Jiesheng contract. The full standards matrix must also cover ObjectDescriptor, EXTERNAL, EMBEDDED PDV, CHARACTER STRING, all character repertoires, OID-IRI forms, and source-defined tagged/open types. Every row needs exact subclauses, valid/invalid examples, sender alternatives, Decode acceptance, and resource behavior.
+
+#### C. Constructed string semantics
+
+Constructed BIT STRING and OCTET STRING are segmentation representations of one abstract string, not generic nested-value containers.
+
+- Segment order is significant; segment boundaries have no abstract significance.
+- Each segment is encoded using the same universal string type.
+- For BIT STRING, every segment except possibly the last has a bit length divisible by eight.
+- Decode concatenates segment payloads into one abstract value.
+- Decode validates segment type/order, unused-bit count, padding, and aggregate boundaries.
+- Where the type clause permits primitive and constructed forms, BER Decode accepts both.
+
+The abstract value must not expose BER segment boundaries as application-level collection elements. Segmentation belongs to the BER wire representation and Decode trace.
+
+#### D. Constructed types and tagging
+
+- SEQUENCE preserves declaration order. Decode maps child encodings to component identities and handles absent OPTIONAL/DEFAULT components using the source type and tag-resolution rules.
+- SET has unordered abstract components. BER permits sender-chosen component order. Decode identifies components by tags and handles ambiguous or duplicate assignments under the ASN.1 type contract.
+- SEQUENCE OF preserves element order. SET OF does not promise order preservation.
+- CHOICE adds no wrapper by itself; the selected alternative is encoded directly.
+- IMPLICIT tagging replaces the effective tag while retaining the underlying type's contents and primitive/constructed behavior as specified. EXPLICIT tagging adds a constructed wrapper containing the complete inner encoding.
+- Tag derivation, nested tagging, and AUTOMATIC TAGS must be specified from X.680/X.690, not guessed from a tag number.
+
+The BER profile must model component identity independently of observed wire order. ASN.1 SET must not inherit NAS SequenceLayout semantics.
+
+#### E. BER, DER, and CER are separate profiles
+
+BER permits sender alternatives, including definite/indefinite lengths for constructed values and primitive/constructed string forms where allowed. DER and CER add canonical restrictions. They are separate profiles, not a stricter decoder switch.
+
+For this design, BER is the only first profile. DER/CER are out of scope. BER Encode may choose one documented legal representation. BER Decode must accept all legal alternatives in the supported type subset and within configured resource limits. Future DER/CER support requires separate contracts and conformance tests.
+
 ### 5.2 PER is a future independent profile
 
 PER is specified by ITU-T X.691 / ISO/IEC 8825-2. It is not a BER variant and does not use BER Identifier/Length/Contents framing.
