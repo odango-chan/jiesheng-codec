@@ -273,7 +273,9 @@ The current NAS inventory contains seven outer-frame formats, nine rule kinds, n
 
 CoreSyntax defines generic constructor kinds, parameter types, and composition rules. It may contain reusable subplans or templates.
 
-A ProfilePlan is the instantiated result for one concrete protocol Profile. It binds at least:
+The normative structure, lifecycle, and invariants of ProfilePlan are defined in [semantic-contracts.md](semantic-contracts.md) §2.4. The following list summarizes the bindings required by the instantiation workflow; it does not define a second ProfilePlan contract.
+
+For one concrete protocol Profile, instantiation binds at least:
 
 - concrete message/IE/field identities;
 - concrete field types and value domains;
