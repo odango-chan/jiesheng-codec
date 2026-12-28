@@ -498,6 +498,104 @@ ProfilePlan
 
 本提案不将 Jiesheng 变成通用 ASN.1 编译器；不要求 NAS/GTP/PFCP 使用 BER/PER；不将 Tag 等同于 IEI、SIZE 等同于 Length/Count、OPTIONAL 等同于 3GPP Conditional；也不授权 Schema 迁移、Rust 实现或形式化证明。
 
+### 2.7.11 逐构造器 Lowering 合同
+
+本表将双平面分层落实为具体设计映射。“Type 平面”描述抽象值；“Wire 平面”描述值在线上的位置和表示。一个现有 PlanNode 可能 Lowering 为多个目标对象。Lowering 必须保持可观察行为，不能只是机械改名。
+
+| 当前节点 | Type 平面 | Component / Constraint 平面 | WirePlan 平面 | 必须保持的语义 |
+|---|---|---|---|---|
+| C1 Primitive(PrimitiveSpec) | 根据抽象值语义选择 Boolean、Integer、Enumerated、BitString、OctetString 或 Null | FieldId；方向相关 Carrier/Encode/Decode 值域；枚举映射；Reserved 策略；来源 | PrimitiveEncoding(type, width, unit, signedness, byte/bit order, bit mapping)；位置由父级提供 | 保留可表示值域、独立 Encode/Decode 值域、位所有权、宽度/单位、符号解释和精确消费范围。不能只凭存储类型决定抽象类型。 |
+| C2 Sequence(children, tail) | 表示抽象有序结构时为 Sequence(Component*) | Component 顺序、FieldId 身份、每个 Component 的 Presence/Constraint | SequenceLayout(ordered bindings, cursor/tail policy)；可包含子 Region 或定位分段 | 保留语义顺序、Cursor 传递、失败原子性、精确尾部/余数行为和单写者所有权。抽象 SEQUENCE 不意味着线上连续布局。 |
+| C3 BoundedRegion(boundary, child, tail) | 不产生新抽象类型；子节点保留自身 TypeExpr | Length/Count 来源引用及其值约束；来源追踪 | Region(boundary expression, unit, origin, inclusion, child plan, tail policy) | 保留安全算术、前缀/头部是否计入、父边界包含关系、子节点精确终点和显式尾部处理。不能用子类型 SIZE 替代线缆边界。 |
+| C4 Choice(selector, branches) | Choice(Alternative*) | Alternative 身份、分支约束、Selector 到候选项映射 | ChoiceLayout(selector source, extraction/ownership, branch plans, unknown/ambiguity policy) | 保留恰好一个或明确优先级语义、Selector 消费/定位、Selector 与值一致性、未知值处理、分支边界和 Selector 位所有权。 |
+| C5 Presence(spec, child) | 不产生新 TypeExpr；子类型不变 | Component.PresenceSpec = Required / Optional / Conditional / Defaulted；Encode/Decode 谓词和依赖独立 | 规范化后不保留独立 Wire 操作；由父布局决定是否包含/跳过子 WirePlan | 区分缺席、出现但为零、Unknown；Unknown 不等于 False；缺席不消费/写入；出现时执行子计划；保留方向差异及事实可用、预读、延迟检查规则。 |
+| C6 Repeat(spec, element) | SequenceOf(element TypeExpr) | Repeated Component 身份；方向相关 Cardinality；元素约束；顺序/重复策略 | SequenceOfLayout(termination, optional count binding, element plan, progress, tail policy, iteration/resource limit) | 保留列表顺序和实例索引；区分终止、语义基数和执行限制；校验 FieldCount 与列表长度；不得截断；证明正向消费或有限计数。 |
+| C7 Placement(spec, segments) | 通常不产生新类型；分段绑定已有 Component/TypeExpr | Segment 到 FieldId 的绑定、分支谓词、共享位别名/所有权声明 | Placement(anchor, coordinate frame, ordered segments, regions, masks, coverage/gap policy) | 保留锚点唯一性、坐标转换、活动路径边界、两两位所有权、恰好执行一次、语义顺序独立于物理偏移，以及相邻位保留。 |
+| C8 Nested(messageId, child) | 可复用声明类型使用 TypeRef(TypeId)；否则使用内联 Sequence/Choice/SequenceOf | 声明类型身份、子 FieldId、词法 Scope 和 InstancePath 规则 | 共享子计划/引用，加有界子 Region；若支持递归则需递归/深度度量 | 保留父边界、子身份、词法隔离、Scope 恢复、有限执行和嵌套失败原子性。TypeRef 本身不隐含线上封装。 |
+| C9 OpaqueBytes(length, retention) | OctetString；opaque 是解释/保留策略，不是 ASN.1 类型 | 精确字节值身份、保留/暴露策略、来源 | OpaqueBytes(length boundary, retention policy)，或等价的有界八位组复制操作 | 必要时精确保留字节和长度，包括前导零；不解释内部结构；不声称执行委托验证。 |
+| C10 Delegate(interface, length, contract) | 使用 InterfaceContract 声明的输入/输出 TypeExpr；不能成为无类型逃生口 | 接口/Profile/版本身份、方向支持、值合同、来源 | Delegate(interface, exact bounded region, error/resource/retention contract) | 保留精确输入切片和消费终点；禁止越界访问兄弟字段；明确余数、错误和预算；声明外部信任/证明假设。 |
+| C11 Dispatch(spec, registry) | 本身不产生消息值 TypeExpr；被选中的入口有自己的 TypeExpr | Profile/消息/IE 身份、Selector 值域、别名、Registry 来源 | MessageEntry 执行前的 ProfilePlan.DispatchTable；仅在可观察等价时允许局部 Choice | 保留唯一键解析、Selector 提取、别名归一、未知/歧义拒绝、选中边界，以及 Encode 中 MessageId 到键的一致性。 |
+
+#### 规范化规则
+
+1. TypeExpr 不等于 PlanNode 的别名。ASN.1 抽象类型 Sequence 与 Wire 执行计划 SequenceLayout 有联系，但两者不相同。
+2. Presence 是元数据，不是线缆值。它可以使父布局跳过子节点，但自身不消费 Selector 或字节。
+3. SequenceOf 是抽象有序集合。RepeatSpec 仍需定义线缆迭代如何终止，以及集合如何受边界约束。
+4. Region 是边界，不是类型。有界 OCTET STRING 可以同时拥有 OctetString TypeExpr 和 Region/Length WirePlan。
+5. Placement 与抽象结构正交。Sequence 可以对应连续布局；Placement 可以将多个逻辑 Component 映射到不连续位置或共享八位组。
+6. Dispatch 属于 ProfilePlan 路由。不得将顶层消息 Dispatch 与值级 Choice 放入同一命名空间，除非证明 Selector、错误、边界和观察等价。
+7. TypeRef 重用类型定义，不是 Nested 的线上封装。Length、Tag、Identifier 和外层边界必须独立表示。
+8. OpaqueBytes 与 Delegate 必须区分。前者复制不解释的字节；后者调用另一个 Codec 并返回类型化委托结果。
+9. Length、Count、Condition、Scope 和 Selector 是类型化参数/关系，不是新的 TypeExpr 构造器。
+
+### 2.7.12 抽象 Lowering 模式示例
+
+以下均为示意模式，不声称映射了某个具体 NAS IE。具体映射必须提供固定版本 Schema 片段和规范条款。
+
+**A. 固定宽度数值字段**
+
+~~~text
+Component(field_id, Integer, Required, ValueRange, wire_binding)
+  -> PrimitiveEncoding(Integer, width, signedness, byte_order, bit_order)
+~~~
+
+4-bit 数值码点仍然是 Integer 或 Enumerated，取决于其抽象含义。宽度属于 PrimitiveWireSpec。如果抽象值是四位标志向量，则应使用 BitString。
+
+**B. 有序结构中的条件子字段**
+
+~~~text
+Sequence(
+  Component(A, Integer, Required, ...),
+  Component(B, OctetString, Conditional(cond), ...)
+)
+  -> SequenceLayout(
+       A: PrimitiveEncoding(...),
+       B: conditionally included child WirePlan
+     )
+~~~
+
+提交分支前必须解析条件依赖和方向。B 缺席时不贡献线缆位，也不得虚构默认值。Encode 和 Decode 可以使用不同谓词。
+
+**C. 长度定界的重复值**
+
+~~~text
+Component(items, SequenceOf(ItemType), presence, cardinality, ...)
+  -> Region(length_determinant,
+       SequenceOfLayout(RegionExhaustion, ItemWirePlan, progress, limits))
+~~~
+
+外层 Region 决定精确字节/位边界。SequenceOf 决定抽象有序列表。SequenceOfLayout 决定终止和进展。Cardinality 与资源限制仍然独立。如果协议仅使用长度边界，则不应虚构 Count 字段。
+
+**D. 消息内部 CHOICE**
+
+~~~text
+Component(payload, Choice(Alternative*), presence, constraints, ...)
+  -> ChoiceLayout(selector_source, branch_map, branch_wire_plans)
+~~~
+
+Selector 可以从当前 Cursor 消费、从已可用事实读取，或从定位区域读取。不能将它与顶层 ProfilePlan Dispatch 键混淆。
+
+### 2.7.13 迁移门禁与未解决设计义务
+
+以上矩阵是目标映射提案，尚不能证明每个现有构造器都能由新语法表示。替换当前 C1–C11 之前，必须关闭以下义务：
+
+| 义务 | 必需证据 | 状态 |
+|---|---|---|
+| Type 身份和递归引用 | TypeId 分配、别名/环规则、共享节点身份、递归策略 | OPEN |
+| Component 身份和重复实例 | 稳定 FieldId、InstancePath/索引语义、重复/未知处理 | OPEN |
+| Presence 规范化 | 证明移除包装后仍保持 Encode/Decode 谓词、Unknown、Cursor 和原子性 | OPEN |
+| Sequence 与 Placement | 反例及 Cursor 顺序和定位布局的互斥判定规则 | OPEN |
+| Choice 与 Dispatch | 等价条件证明，以及非等价 Registry 行为 | OPEN |
+| Region/Length/Count 组合 | 单位、起点、前缀计入规则、精确性、Count 到 Cardinality 的推导 | OPEN |
+| OpaqueBytes 与 OctetString | 精确保留和公共值合同；Opaque 操作能否作为 WirePlan 策略 | OPEN |
+| Delegate 信任边界 | 版本化接口、错误、预算、消费范围和外部证明假设 | OPEN |
+| Schema 源表示 | 当前 Protobuf Options/Registry 的无损映射；不得过早改字段号 | OPEN |
+| NAS 优先完整性 | 固定 NAS 源清单的标准依据映射，未决项显式保留 | OPEN |
+| PFCP 复用 | 独立 PFCP 需求和基于反例的缺口分析 | OPEN |
+| Rust 表示 | TypeExpr/WirePlan 的 Rust 类型和所有权，不得合并语义层 | OPEN |
+
+映射矩阵存在某一行，不代表对应义务已经完成。下一份工件必须是有来源依据的 NAS 映射台账：每个相关 NAS 源项目都关联标准需求、TypeExpr/Component/Constraint、WirePlan、Lowering 规则和未决决策。只有该台账和 PFCP 缺口评审通过后，才能重写语法、Rust 映射和证明清单。
+
 ## 3. 最小 CoreSyntax 语法
 
 ### 3.1 语法
