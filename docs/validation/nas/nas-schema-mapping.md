@@ -693,6 +693,111 @@ Types 1/2/3 still need exact branch-width checks (4/16/20 octets, each tested sh
 
 All corrections are proposals for separate Schema review. No changes to the pinned inputs or generic grammar follow automatically.
 
+### 4.1.17 PacketFilterComponent protocol review (TS 24.501 §9.11.4.13)
+
+This review statically compares the 25 known Component Types, their Value layouts, and the unknown-type boundary in the pinned Schema against TS 24.501 V19.6.2 §9.11.4.13, table 9.11.4.13.1 and figures 9.11.4.13.5–9.11.4.13.8. The specification states that every Component Value has a fixed length except the (S)RTP type. All other Type Identifier values are Reserved. Lengths below count the Component Value only, excluding its preceding one-octet Type Identifier.
+
+| Type | Component | Value length | Schema representation | Static review |
+|---:|---|---:|---|---|
+| `01` | Match-all | 0 | `MatchAllComponent`, `value_octets=0` | Matches; direction and exclusivity constraints still need validation |
+| `10` | IPv4 remote address | 8 | IPv4 4 + mask 4 | Matches |
+| `11` | IPv4 local address | 8 | IPv4 4 + mask 4 | Matches |
+| `21` | IPv6 remote address/prefix | 17 | IPv6 16 + prefix 1 | Matches |
+| `23` | IPv6 local address/prefix | 17 | IPv6 16 + prefix 1 | Matches |
+| `30` | Protocol identifier/Next header | 1 | 8-bit | Matches |
+| `40` | Single local port | 2 | 16-bit | Matches |
+| `41` | Local port range | 4 | two 16-bit values | Matches |
+| `50` | Single remote port | 2 | 16-bit | Matches |
+| `51` | Remote port range | 4 | two 16-bit values | Matches |
+| `60` | Security parameter index | 4 | 32-bit | Matches |
+| `70` | Type of service/Traffic class | 2 | two 8-bit values | Matches |
+| `80` | Flow label | 3 | 20-bit + 4 spare bits | Width and spare bits represented |
+| `81` | Destination MAC address | 6 | 48-bit | Matches |
+| `82` | Source MAC address | 6 | 48-bit | Matches |
+| `83` | 802.1Q C-TAG VID | 2 | 12-bit + 4 spare bits | Width and spare bits represented |
+| `84` | 802.1Q S-TAG VID | 2 | 12-bit + 4 spare bits | Width and spare bits represented |
+| `85` | 802.1Q C-TAG PCP/DEI | 1 | PCP 3-bit + DEI 1-bit + 4 spare bits | Width and spare bits represented |
+| `8A` | Extended 802.1Q C-TAG PCP/DEI | 1 | two presence bits, optional PCP/DEI, 2 spare bits | Single-octet layout represented; test presence combinations |
+| `86` | 802.1Q S-TAG PCP/DEI | 1 | PCP 3-bit + DEI 1-bit + 4 spare bits | Width and spare bits represented |
+| `8B` | Extended 802.1Q S-TAG PCP/DEI | 1 | two presence bits, optional PCP/DEI, 2 spare bits | Single-octet layout represented; test presence combinations |
+| `87` | Ethertype | 2 | 16-bit | Width matches; cross-component value constraints remain |
+| `88` | Destination MAC address range | 12 | two 48-bit addresses | Order and width match |
+| `89` | Source MAC address range | 12 | two 48-bit addresses | Order and width match |
+| `91` | (S)RTP multiplexed media identification information | Variable | Entry Count + Entry Length + Presence Octet + conditional fields | Length/count/field-order rules exist; the at-least-one presence-bit constraint was not found |
+
+#### 1. Fixed-length branches
+
+The fixed-width fields reviewed match the normative Value lengths. The first-octet spare regions for Flow Label, VID, PCP/DEI and Extended PCP/DEI are represented by `fixed_bit_regions`; Flow Label and VID also declare numeric ranges. This is a static Descriptor/rule review, not an executed byte-level Codec test.
+
+Test each fixed branch with lengths N-1, N and N+1 octets. Only N should pass structural decoding. Short values must fail as truncated. Long values must be handled using the enclosing Packet Filter Contents boundary and the next-Component parsing rule; they must not consume bytes belonging to a subsequent Component. Match-all needs a separate N=0 test: the Type Octet is still present on the wire, so the entire Component is not zero-length.
+
+#### 2. Variable-length (S)RTP branch
+
+The pinned Schema already contains:
+- `number_of_entries` and `R-COUNT-RTP-MMII-ENTRIES`;
+- `length_of_value_part` for each Entry;
+- the Entry Presence Octet;
+- conditional SSRC, Payload Type, MID, SDES Header Extension ID and RTCP Packet Type fields;
+- a length prefix for MID itself;
+- fixed spare bits.
+
+`R-RTP-MMII-ENTRY-FIELD-ORDER` binds each field's presence to its indicator. `R-LENGTH-RTP-MMII-ENTRY` and `R-LENGTH-RTP-MMII-MID-TAG` derive the respective lengths.
+
+However, TS 24.501 NOTE 4 additionally requires at least one of SSRCPI, PTPI, MITPI, RSHEMPI and RPTPI to be set in every Entry. The rules found in the current descriptor contain the five individual presence conditions, but no combined “at least one is set” condition. This must be tracked as a protocol constraint; five independent presence rules do not imply it.
+
+#### 3. Packet Filter cross-component constraints outside the Choice
+
+The specification also constrains combinations of Components within one Packet Filter. A review of the current `nas_rules.proto` did not find corresponding Conditional Rules for:
+
+- No Component Type may occur more than once in a Packet Filter.
+- IPv4 remote address and IPv6 remote address/prefix are mutually exclusive.
+- IPv4 local address and IPv6 local address/prefix are mutually exclusive.
+- Single local port and local port range are mutually exclusive.
+- Single remote port and remote port range are mutually exclusive.
+- Destination MAC address and destination MAC address range are mutually exclusive.
+- Source MAC address and source MAC address range are mutually exclusive.
+- If Match-all is present, no other Component may be present and Packet Filter Contents Length must equal one.
+- Match-all must not be used with Downlink-only Packet Filter Direction.
+- If Ethertype is neither `0800` nor `86DD`, no IP Packet Filter Component may be present.
+- (S)RTP Component must not be present in a Packet Filter without an IP Packet Filter Component.
+
+These are cross-member/cross-field Packet Filter constraints, not reasons to add Choice branches. First determine whether existing Condition Rules can express them; if so, add NAS rules with the correct scope rather than extending CoreSyntax. The specification refers valid Component combinations to TS 23.501. Before implementing these constraints, pin the corresponding TS 23.501 version and clauses in the evidence ledger.
+
+#### 4. Reserved Type and Unknown branch
+
+TS 24.501 table 9.11.4.13.1 explicitly marks all other Component Type Identifier values as Reserved. It does not instruct the receiver to ignore them in the same way as the Service-level-AA Spare Type.
+
+Therefore:
+- Strict Decode must not map a Reserved Type to any known branch.
+- A Reserved Type has no generic Value length, so the next Component's start cannot be derived safely.
+- Even when the total Packet Filter Contents length is known, that gives only the end of the complete Contents, not the internal end of the unknown Component.
+- On a Reserved Type, strict Decode must fail closed and stop parsing subsequent Components in that Packet Filter.
+- Encode must not emit a Reserved Type as an arbitrary extension. A future type must first be registered with its type and boundary in an updated protocol/Schema Descriptor.
+
+The current `UnknownPacketFilterComponent` Delegate is INCOMPLETE with `boundary_known=false`, consistent with stopping strict Decode. It is a forward-compatibility placeholder, not permission from TS 24.501 to transmit Reserved Type values.
+
+#### 5. Selector-octet ownership still needs verification
+
+`R-PACKET-FILTER-COMPONENT-ELEMENT` executes a one-octet `DISCRIMINATOR_OCTET` followed by `ONE_OF_VARIANT`. Known members obtain their discriminator from member metadata. The Unknown member has no discriminator, while `UnknownPacketFilterComponent.type_identifier` is itself declared as a wire field.
+
+The rule note says the Unknown branch carries its own `type_identifier` as the Type Octet, although the layout already contains a separate Type Octet step. Static Schema text alone does not prove that Load/Normalizer/Runtime binds this field to the already-consumed selector rather than consuming or encoding another octet. **This is not a confirmed Codec defect; it is an ownership question that must be closed by the mapping contract and byte-level tests.**
+
+Required vectors include:
+- Known Match-all: `01`, total length 1 octet.
+- Known IPv4 remote: `10` + 8-octet Value, total length 9 octets.
+- Known RTP: `91` + variable Value; verify Entry Count, Entry Length and all Presence fields.
+- Reserved Type: Type Octet only; Decode must stop within this Packet Filter Contents and must not treat the next byte as a known Value.
+- Encode Unknown: reject the Reserved Type unless a future protocol version and Descriptor explicitly register its length and branch.
+
+#### Current disposition
+
+- The 25/25 known Type Identifier values match the current Protobuf Choice members. Static fixed-width Value lengths match the normative descriptions.
+- The (S)RTP length/count structure has corresponding rules, but the “at least one Presence bit” rule was not found.
+- Several cross-Component combination constraints have no matching rule in the current rule search. Treat these as candidate Schema/Rule semantic gaps until the complete Descriptor and TS 23.501 references are checked.
+- Reserved Types must fail closed. The current Unknown branch is only an incomplete forward-compatibility placeholder, not a normative arbitrary extension.
+- Ownership between the Selector Octet and Unknown `type_identifier` needs verification; comments alone do not prove correctness.
+- No pinned Schema was changed, no Codec was executed, and no new CoreSyntax constructor was proposed.
+
 ### 4.1.16 Protocol-semantic audit ledger for all 35 Choice groups
 
 This section separates structural closure from protocol-semantic verification. **Complete member references do not prove that selector values, branch lengths, or receiver behavior for unknown values have passed protocol review.** The pinned inputs contain 35 Choice groups and 154 members. This ledger tracks each group without marking unreviewed items as PASS.
