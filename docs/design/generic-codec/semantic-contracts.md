@@ -313,17 +313,17 @@ For a real protocol instance, the evidence chain is:
 
 A manually authored Lean snapshot proves only facts about that snapshot. It is not Load evidence. Extraction/parsing must preserve custom options and provenance and be reproducible from the pinned source artifact.
 
-## 3. Core vocabulary and ASN.1-aligned type model
+### 2.7 Core vocabulary and ASN.1-aligned type model
 
 **Status: PROPOSED; not accepted or frozen.** This section defines target terminology and semantic layers. It does not authorize implementation or Schema migration. Existing §4 contracts remain the detailed execution baseline until this proposal is reconciled with every dependent section.
 
-### 3.1 Standards basis and scope
+#### 2.7.1 Standards basis and scope
 
 Use ASN.1 as the primary reference for abstract type names, component composition, and constraints. Use 3GPP standards as the source of IE, M/O/C, identifier, and wire-layout requirements. Treat BER, DER, and PER as encoding-rule families, not as mandatory wire formats for NAS, GTP, or PFCP.
 
 References: ITU-T X.680 (basic notation/types), X.681 (information object classes/sets), X.682 (constraints), X.683 (parameterization), X.690 (BER/CER/DER), X.691 (PER), 3GPP TS 24.501 (5GS NAS), and TS 29.244 (PFCP). This is an ASN.1-aligned subset, not a commitment to implement the complete ASN.1 language or complete BER/PER in V1.
 
-### 3.2 Five concepts that must remain distinct
+#### 2.7.2 Five concepts that must remain distinct
 
 | Concept | Question | Semantic owner |
 |---|---|---|
@@ -335,7 +335,7 @@ References: ITU-T X.680 (basic notation/types), X.681 (information object classe
 
 A 3GPP Information Element (IE) is a protocol-level component/descriptor, not a new abstract data type. An IE may carry an INTEGER, BIT STRING, OCTET STRING, SEQUENCE, CHOICE, or repeated structure. Its protocol identity and occurrence metadata do not redefine its value type.
 
-### 3.3 ASN.1-aligned TypeExpr vocabulary
+#### 2.7.3 ASN.1-aligned TypeExpr vocabulary
 
 | ASN.1 term | Jiesheng TypeExpr | Abstract meaning | Separate wire/constraint facts |
 |---|---|---|---|
@@ -356,7 +356,7 @@ SequenceOf is the V1 collection candidate because order is observable in NAS. De
 
 REAL, OBJECT IDENTIFIER, character-string families, and other ASN.1 types are outside the initial binary subset unless protocol evidence requires them. The type model must remain extensible.
 
-### 3.4 Component, Presence, and Condition
+#### 2.7.4 Component, Presence, and Condition
 
 A Component is a named occurrence of a type:
 
@@ -387,7 +387,7 @@ Required means the component must occur in the applicable direction. Optional me
 
 Condition is a typed Boolean expression over declared facts (equality, membership, presence, negation, conjunction, disjunction). Each reference identifies field/instance scope, direction, and availability strategy. Unknown is not False. External procedure/session applicability metadata is not silently promoted to a wire-level Condition.
 
-### 3.5 Constraint vocabulary
+#### 2.7.5 Constraint vocabulary
 
 | Constraint | Applies to | Meaning |
 |---|---|---|
@@ -402,7 +402,7 @@ SIZE is not a wire Length determinant. SIZE constrains an abstract value; a Leng
 
 CarrierDomain, EncodeDomain, and DecodeDomain remain independent. A receiver may preserve a representable Spare/Reserved codepoint even when Encode must not emit it.
 
-### 3.6 Wire vocabulary: BER and 3GPP
+#### 2.7.6 Wire vocabulary: BER and 3GPP
 
 | Wire term | Generic role | Important distinction |
 |---|---|---|
@@ -420,7 +420,7 @@ BER Tag and 3GPP IEI may both identify content, but their structures and semanti
 
 NAS Type 1/2/3/4/6 IE formats and GTP/PFCP TV/TLV variants are source-level wire patterns. Lower them compositionally into values, selectors, length/count determinants, regions, and placement. They are not abstract types or protocol-specific Runtime constructors.
 
-### 3.7 Extension, unknown values, opaque data, and delegation
+#### 2.7.7 Extension, unknown values, opaque data, and delegation
 
 Keep distinct:
 - ASN.1 extensibility: future additions permitted by a type's extension contract;
@@ -432,7 +432,7 @@ Keep distinct:
 
 Open type is not synonymous with OpaqueBytes or Delegate. It is not assumed to be a V1 constructor until a concrete NAS/PFCP mapping requires it. Unknown extension preservation must not be inferred from Spare handling.
 
-### 3.8 Reclassification of the current eleven constructors
+#### 2.7.8 Reclassification of the current eleven constructors
 
 | Current constructor | Proposed layer/name | Proposed disposition |
 |---|---|---|
@@ -450,7 +450,7 @@ Open type is not synonymous with OpaqueBytes or Delegate. It is not assumed to b
 
 This is a target classification, not an approved deletion/rename list. Existing contracts remain authoritative until dependent sections and mappings are reconciled. This proposal changes no Schema field, option number, Registry entry, or Rust symbol.
 
-### 3.9 Target two-plane model
+#### 2.7.9 Target two-plane model
 
 ```
 TypeExpr
@@ -480,7 +480,7 @@ ProfilePlan
 
 This is a conceptual target, not frozen grammar. TypeExpr alone does not determine bit positions, byte order, Tag/IEI representation, or Length framing. WirePlan supplies those facts without changing the abstract type.
 
-### 3.10 Adoption sequence and non-goals
+#### 2.7.10 Adoption sequence and non-goals
 
 Before replacing the current execution grammar:
 1. Map the pinned NAS Schema standards-first into TypeExpr, Component, constraints, and WirePlan.
