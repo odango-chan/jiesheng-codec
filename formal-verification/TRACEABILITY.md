@@ -149,3 +149,12 @@ The manual source-level boundary analysis is recorded in [THEOREM-FAMILY-RECONCI
 ### 8.1 Exact CI axiom-output limitation
 
 Inspection of the exact NAS workflow source, its run log, and the six affected Lean source modules confirms the 18 omissions are not individually printed by the current `#print axioms` path. The Lean action's built-in axiom audit is disabled; the custom Python allowlist checks 357 explicitly printed theorem names. All modules build and the logs contain no `sorryAx`, but the 18 omitted declarations' axiom dependencies remain UNKNOWN. See [THEOREM-ASSUMPTION-MATRIX.md §6](THEOREM-ASSUMPTION-MATRIX.md).
+
+
+## 9. Quantified theorem contracts and no-per-message proof rule
+
+[CORE-MODEL-DESIGN.md §14](CORE-MODEL-DESIGN.md) now states the universal theorem contracts for T0–T8: generic Load soundness/completeness/rejection; constructor-local T2–T4 semantics and composition; independent whole-plan Decode and Encode soundness/completeness; conditional round-trip/canonicalization; and exact-source Rust refinement/safety/resource obligations.
+
+The no-per-message rule is explicit: the main generic theorem quantifies over every SourceContract and Plan satisfying the frozen profile and Load preconditions. Adding a message that uses existing constructors requires a Schema instance, generated/profile conformance evidence, and independent vectors—not a new hand-authored Lean theorem. A new proof is needed only for a genuinely new semantic constructor/rule or a protocol-specific claim not reducible to the generic contract.
+
+These are theorem contracts for review, not accepted/frozen Lean declarations. No T0–T8 status is upgraded by writing them.
