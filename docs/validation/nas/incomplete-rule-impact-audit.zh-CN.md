@@ -16,7 +16,7 @@
 |---|---|---|---|
 | `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT` | 已知线缆边界缺口 | `PduSessionModificationRequest.non_3gpp_delay_budget.delay_budgets[].packet_filters` | 仅 PFPI=1 的 Packet Filter 分支不完整。当前源规则要求该分支 fail-closed。IE 中其他字段（包括有计数的 QFI 列表）不会因此变成不完整。 |
 | `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT` | 前向兼容缺口，不是已知 0xC9 协议要求 | 当组件类型未知时的 `QosRule.packet_filters.packet_filters[].components[]`；也可能出现在上面的 Non-3GPP Delay Budget 路径 | 已知组件类型仍有类型化定义。未知类型无法从类型表推导 Value 宽度。只有外层 PacketFilter 内容边界明确时，才能将剩余内容作为 Opaque Tail 保留；否则停止解析并 fail-closed。 |
-| `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION` | 外部类型表/委托宽度缺口 | `RegistrationAccept.sor_transparent_container.update_data.additional_parameters.sor_snpn_si_ls` → 本地化 SNPN/GIN Info List → `SorSnpnInfo.location_assistance_information.geographical_area_descriptions.descriptions[].shape_description` | 仅在 Presence Flag 选择该路径时，嵌套 Geographical Area Description 分支不完整。其他 SOR Payload 分支及 Registration Complete 固定长度的确认形式不受影响。 |
+| `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION` | 已找到确定性的静态长度映射；等待源 Registry 更新 | `RegistrationAccept.sor_transparent_container.update_data.additional_parameters.sor_snpn_si_ls` → 本地化 SNPN/GIN Info List → `SorSnpnInfo.location_assistance_information.geographical_area_descriptions.descriptions[].shape_description` | 仅影响嵌套 Geographical Area Description 分支。TS 24.501 的非特定引用按 Release 19 解析为 TS 23.032 V19.0.0；其类型表可根据首字节确定固定/公式长度。Vendored Registry 在映射和测试合入前仍标记该规则为 INCOMPLETE。 |
 
 ## 3. 逐条结论
 
@@ -94,9 +94,29 @@ RegistrationAccept.sor_transparent_container
 
 本地化 SNPN 和 GIN Info List 都复用 `SorSnpnInfo`，因此两条路径最终都会到达同一个不完整的 Shape Description 字段。只有当 SOR Update Data/Additional Parameters 的 Flag 包含 SOR-SNPN-SI-LS，Localized Info 包含 Location Assistance Information，且 GADI 选择 Geographical Area Descriptions 时，才会进入该路径。
 
-NAS Schema 能确定 `shape_description` 在 `type_of_shape` 之后开始，但不能确定结束位置。TS 23.032 表 2a 根据 Shape Type 决定宽度，且至少一种 Shape Type 是变长的。TS 24.501 V19.6.2 的该引用没有声明同步的 TS 23.032 版本。外层 `SorSnpnInfo` Length 能限定整个 Info Record，但仅凭它无法确定该字段及后续 Optional Field 的边界。
+TS 24.501 的 [4B] 引用没有在引用旁写明 TS 23.032 版本，但版本仍可确定。TS 24.501 第 2.2 节规定：对 3GPP 文档的非特定引用，指向同一 Release 中的最新版本。[4B] 正是对 TS 23.032 的非特定引用。ETSI 官方归档在 Release 19 下列出的版本为 **TS 23.032 V19.0.0（Release 19）**。因此，TS 24.501 V19.6.2 适用的 Shape Table 是 V19.0.0。这是规范引用解析规则的结果，不是猜测版本。
 
-**处理结论：** 缺失的是固定版本、类型化的 Shape Width 定义或经过评审的 Delegate 合同，不是每次调用由用户传入的 Context。在该来源补齐之前，选择 GAD 路径时必须 fail-closed。其他 SOR 分支（包括确认形式）不受这一具体 Incomplete 规则影响。
+TS 24.501 图 9.11.3.51.11C 将一个八位组的 Type of Shape 放在 Shape Description 之前。TS 23.032 V19.0.0 表 2a 和第 7.3.1–7.3.7 节给出以下确定性长度。下表长度是一个八位组的 `type_of_shape` 字段**之后**的 `shape_description` 长度：
+
+| Type Code（高四位） | Shape | 包含 Type Octet 的总长度 | `shape_description` 长度 |
+|---:|---|---:|---:|
+| `0x0` | Ellipsoid Point | 7 | 6 |
+| `0x1` | Ellipsoid Point with uncertainty Circle | 8 | 7 |
+| `0x3` | Ellipsoid Point with uncertainty Ellipse | 11 | 10 |
+| `0x5` | Polygon | `1 + 6n`，`n=3..15` | `6n`（18..90） |
+| `0x8` | Ellipsoid Point with Altitude | 9 | 8 |
+| `0x9` | Ellipsoid Point with Altitude and uncertainty Ellipsoid | 14 | 13 |
+| `0xA` | Ellipsoid Arc | 13 | 12 |
+| `0xB` | High Accuracy Ellipsoid Point with uncertainty Ellipse | 13 | 12 |
+| `0xC` | High Accuracy Ellipsoid Point with Altitude and uncertainty Ellipsoid | 18 | 17 |
+| `0xD` | High Accuracy Ellipsoid Point with scalable uncertainty Ellipse | 13 | 12 |
+| `0xE` | High Accuracy Ellipsoid Point with Altitude and scalable uncertainty Ellipsoid | 18 | 17 |
+
+Polygon 的首字节低四位携带点数（3–15），每个点占六个八位组。因此必须完整保留 `type_of_shape` 首字节；在计算长度前不能将它掩码成仅四位的 Type Code。非 Polygon 类型的低四位是相应 Shape Layout 规定的 Spare。表 2a 中 `0x2`、`0x4`、`0x6`、`0x7` 和 `0xF` 为保留值，不得猜测其宽度。
+
+外层 `SorSnpnInfo` Length 可以限定整个 Info Record，但解析器仍需要每个 Shape 的长度，才能定位下一个 Description 及后续 Optional Field。现在该长度可由当前消息首字节静态推导；它不是调用方 Context，也不需要会话状态。
+
+**处理结论：** 技术解决方案已经明确：使用 TS 23.032 V19.0.0 的版本化类型长度映射，替换未解析的 Delegate。在该映射进入权威 `ca-schemas` Registry 并完成测试之前，Vendored 源规则仍保持 `INCOMPLETE`，选择 GAD 路径时仍须 fail-closed。其他 SOR 分支（包括确认形式）不受影响。
 
 ## 4. 消息覆盖结论
 
@@ -112,7 +132,7 @@ Registry 中的三条 INCOMPLETE 规则不意味着三条完整 NAS 消息都不
 
 1. **Delay Budget：** 除非规范来源给出确定的 Per-entry Boundary，否则 PFPI 分支继续 fail-closed。调用方 Context 无法修复缺失的线上边界。
 2. **Unknown Packet Filter Component：** 决定通用 Value Model 是否支持有界 Opaque Tail 保留，并在该位置停止组件解析。该合同被接受并测试之前，未知类型继续 unsupported。
-3. **SOR Shape Description：** 确定并固定适用的 TS 23.032 Release/类型表数据，再将其建模为静态类型化 Schema/Registry 数据或有界 Delegate。不能要求每个调用方提供 Shape Width。
+3. **SOR Shape Description：** 适用来源已按 TS 24.501 第 2.2 节解析为 TS 23.032 V19.0.0。将上表作为静态类型化长度推导加入权威 Registry，并测试全部定义的 Type Code 和 Polygon 点数。不能要求调用方提供 Shape Width。
 4. 完成上述决策后，再将剩余 ELEMENT_LAYOUT、DELEGATED_STRUCTURE、LENGTH_DERIVATION、COUNT 和 PLACEMENT 规则映射到通用合同。现有全局设计门禁未解除前，不启动生产 Rust 实现。
 
 ## 6. 证据边界
