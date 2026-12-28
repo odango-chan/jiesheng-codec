@@ -168,10 +168,20 @@ impl FixedHeaderPlan {
             .get_extension_by_name(extension_name)
             .ok_or_else(|| format!("field option extension {extension_name} not found"))?;
 
-        let mut fields = Vec::new();
-        let mut cursor = 0usize;
-        let mut orders = std::collections::BTreeSet::new();
+        struct RawField {
+            order: u32,
+            descriptor: FieldDescriptor,
+            bit_octet: Option<u32>,
+            bit_msb: Option<u32>,
+            bit_width: Option<u32>,
+            min_octets: Option<u32>,
+            max_octets: Option<u32>,
+            min_value: Option<u64>,
+            max_value: Option<u64>,
+        }
 
+        let mut raw_fields = Vec::new();
+        let mut orders = std::collections::BTreeSet::new();
         for field in message.fields() {
             let option = field.options().get_extension(&extension);
             let metadata = match option.as_ref() {
@@ -187,52 +197,58 @@ impl FixedHeaderPlan {
             if !orders.insert(order) {
                 return Err(format!("duplicate fixed-header encoding_order {order}"));
             }
-
-            let bit_octet = metadata_u32(metadata, "bit_octet");
-            let bit_width = metadata_u32(metadata, "bit_width");
-            let (bit_offset, width) = match (bit_octet, bit_width) {
-                (Some(octet), Some(width)) => {
-                    let msb = metadata_u32(metadata, "bit_msb").unwrap_or(8);
-                    if octet == 0 || msb == 0 || msb > 8 || width == 0 || width > 64 {
-                        return Err(format!("{}.{} has invalid bit coordinates", message_name, field.name()));
-                    }
-                    (((octet as usize - 1) * 8) + (8 - msb) as usize, width)
-                }
-                (None, None) => {
-                    let min = metadata_u32(metadata, "value_min_octets")
-                        .ok_or_else(|| format!("{}.{} has no fixed width", message_name, field.name()))?;
-                    let max = metadata_u32(metadata, "value_max_octets").unwrap_or(min);
-                    if min == 0 || min != max || min > 8 {
-                        return Err(format!("{}.{} is not a fixed scalar width", message_name, field.name()));
-                    }
-                    (cursor, min * 8)
-                }
-                _ => return Err(format!("{}.{} has incomplete bit coordinates", message_name, field.name())),
-            };
-            if !matches!(field.kind(), Kind::Enum | Kind::Uint32 | Kind::Uint64) {
-                return Err(format!("{}.{} has unsupported fixed-header scalar kind {:?}", message_name, field.name(), field.kind()));
-            }
-            let end = bit_offset.checked_add(width as usize)
-                .ok_or_else(|| format!("{}.{} bit range overflows", message_name, field.name()))?;
-            cursor = cursor.max(end);
-            fields.push(FixedHeaderField {
+            raw_fields.push(RawField {
+                order,
                 descriptor: field,
-                bit_offset,
-                bit_width: width,
+                bit_octet: metadata_u32(metadata, "bit_octet"),
+                bit_msb: metadata_u32(metadata, "bit_msb"),
+                bit_width: metadata_u32(metadata, "bit_width"),
+                min_octets: metadata_u32(metadata, "value_min_octets"),
+                max_octets: metadata_u32(metadata, "value_max_octets"),
                 min_value: metadata_u64(metadata, "value_min"),
                 max_value: metadata_u64(metadata, "value_max"),
             });
         }
-
-        fields.sort_by_key(|field| {
-            let option = field.descriptor.options().get_extension(&extension);
-            match option.as_ref() {
-                Value::Message(metadata) => metadata_u32(metadata, "encoding_order").unwrap_or(u32::MAX),
-                _ => u32::MAX,
-            }
-        });
-        if fields.is_empty() {
+        raw_fields.sort_by_key(|field| field.order);
+        if raw_fields.is_empty() {
             return Err(format!("message {message_name} has no fixed-header fields"));
+        }
+
+        let mut fields = Vec::with_capacity(raw_fields.len());
+        let mut cursor = 0usize;
+        for raw in raw_fields {
+            let (bit_offset, width) = match (raw.bit_octet, raw.bit_width) {
+                (Some(octet), Some(width)) => {
+                    let msb = raw.bit_msb.unwrap_or(8);
+                    if octet == 0 || msb == 0 || msb > 8 || width == 0 || width > 64 {
+                        return Err(format!("{}.{} has invalid bit coordinates", message_name, raw.descriptor.name()));
+                    }
+                    (((octet as usize - 1) * 8) + (8 - msb) as usize, width)
+                }
+                (None, None) => {
+                    let min = raw.min_octets
+                        .ok_or_else(|| format!("{}.{} has no fixed width", message_name, raw.descriptor.name()))?;
+                    let max = raw.max_octets.unwrap_or(min);
+                    if min == 0 || min != max || min > 8 {
+                        return Err(format!("{}.{} is not a fixed scalar width", message_name, raw.descriptor.name()));
+                    }
+                    (cursor, min * 8)
+                }
+                _ => return Err(format!("{}.{} has incomplete bit coordinates", message_name, raw.descriptor.name())),
+            };
+            if !matches!(raw.descriptor.kind(), Kind::Enum | Kind::Uint32 | Kind::Uint64) {
+                return Err(format!("{}.{} has unsupported fixed-header scalar kind {:?}", message_name, raw.descriptor.name(), raw.descriptor.kind()));
+            }
+            let end = bit_offset.checked_add(width as usize)
+                .ok_or_else(|| format!("{}.{} bit range overflows", message_name, raw.descriptor.name()))?;
+            cursor = cursor.max(end);
+            fields.push(FixedHeaderField {
+                descriptor: raw.descriptor,
+                bit_offset,
+                bit_width: width,
+                min_value: raw.min_value,
+                max_value: raw.max_value,
+            });
         }
 
         let octets = (cursor + 7) / 8;
