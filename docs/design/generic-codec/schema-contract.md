@@ -9,6 +9,8 @@
 
 ## 1. Source inputs
 
+The canonical abstract type/value vocabulary and encoding-profile boundary are owned by [type-system-and-encoding-rules.md](type-system-and-encoding-rules.md). This contract owns how source Descriptors and typed metadata preserve and lower the information required by that model. Protobuf DescriptorSet is not assumed to represent the complete ASN.1 type system.
+
 The initial source format is:
 - Protobuf FileDescriptorSet for structured message/value definitions;
 - versioned typed custom options for wire-specific metadata;
@@ -20,6 +22,8 @@ Protobuf field numbers are not protocol bit offsets or IE identifiers unless a p
 The frontend must preserve field identity/path, scalar/message/enum type, numeric constraints, explicit presence, optionality, repeated cardinality, oneof membership, meaningful declaration/layout order, custom options, and provenance (source file, message, field, rule ID, contract version, protocol clause).
 
 If the descriptor API cannot expose a required custom option without loss, Load fails or the frontend is extended. It must not silently ignore the option.
+
+For any future ASN.1/PER source path, the metadata contract must preserve type constraints, tagging mode/defaults, extensibility markers and additions, open-type selector relationships, string/time type identity, and any other encoding-relevant information absent from Protobuf descriptors. Each item must be typed, versioned, provenance-bearing, and classified by whether it affects abstract value semantics or only a selected encoding profile. Do not infer these facts from similar-looking Protobuf fields.
 
 ## 2. Schema concepts lowered to CoreSyntax
 
