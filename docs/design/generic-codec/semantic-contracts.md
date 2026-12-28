@@ -5,7 +5,8 @@
 **Status:** detailed design amendment; proposed, not frozen  
 **Date:** 2026-12-28  
 **Scope:** protocol-neutral Codec semantics; NAS first, PFCP second  
-**Depends on:** CORE-MODEL-DESIGN.md, schema-contract.md, formal-verification.md
+**Related design inputs:** [Schema source contract](schema-contract.md); [end-to-end derivation](derivation-and-instantiation.md).  
+**Proof-plan reference:** [Formal model and proof obligations](../../verification/formal/formal-verification.md).
 
 This document replaces semantic sketches with explicit domains, constructor rules, invariants, state transitions, and correctness arguments. Its primary purpose is an engineering-level logical consistency review and a reliable design input for detailed Schema work and Rust implementation. It is not written to require Lean, and it does not claim that the definitions have been implemented or machine-proved.
 
