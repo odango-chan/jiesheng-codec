@@ -48,15 +48,16 @@ Python Facade 必须成为稳定兼容边界。即使 Rust 内部模块调整，
 │   └── jiesheng_codec/             # 公共 Python 包
 ├── rust/
 │   └── crates/
-│       ├── jiesheng-core/          # 协议无关 Codec 引擎
+│       ├── jiesheng-core/          # 协议无关 Codec 引擎；tests/fixtures/ 仅放 Rust 专属数据
 │       └── jiesheng-python/        # 私有 PyO3 扩展
 ├── tests/
-│   ├── python/                     # Python API/绑定测试；Python 专属夹具留在本地
+│   ├── python/                     # Python API/绑定测试
+│   │   └── fixtures/               # Python 专属测试框架数据；不作为协议 Oracle
 │   └── vectors/                    # 所有语言共同使用的一套规范跨语言向量
 ├── benches/                        # 生产引擎性能基准
 ├── tools/                          # 仓库维护和验证工具
 ├── scripts/                        # 可复现的开发/CI 入口
-├── references/                     # 历史材料和导入证据
+├── references/                     # 过渡目录；迁移后仅保留外部原始材料
 ├── Cargo.toml                      # Rust Workspace 根清单
 ├── pyproject.toml                  # Python 构建元数据和 Python 工具配置
 ├── rust-toolchain.toml             # Rust 工具链/组件
