@@ -583,7 +583,7 @@ Use a typed error algebra with at least:
 - UnresolvedReference / AmbiguousReference;
 - UnresolvableDeclaredDependency;
 - InvalidStructuredValue / MissingRequiredField;
-- UnknownOrAmbiguousSelector;
+- UnknownWireDiscriminator / AmbiguousWireDispatch;
 - TruncatedInput / OutOfRegion / TrailingInput;
 - InvalidLength / InvalidCount / ArithmeticOverflow;
 - InvalidConditionState;
