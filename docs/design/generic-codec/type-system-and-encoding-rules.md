@@ -350,9 +350,9 @@ The P/C bit is part of Identifier. The type clause determines which forms are le
 | InternationalizedResourceIdentifier / RelativeIRI | 8.21 / 8.22 | Dedicated OID-IRI and relative OID-IRI contents rules; not OBJECT IDENTIFIER aliases. |
 | Restricted CharacterString types | 8.23 | Type-specific repertoire and contents rules; not arbitrary unchecked bytes. |
 | Unrestricted CharacterString | 8.24 | Separate contents rules from restricted character strings. |
-| Useful Types (including ObjectDescriptor) | 8.25 | Apply the per-type mapping in X.690; do not omit legacy/useful types from the audit. |
+| Useful Types (GeneralizedTime, UTCTime, ObjectDescriptor) | 8.25 | Encode as the corresponding X.680 definitions; do not import DER-only restrictions from clause 11 into BER. |
 | TIME and useful time types | 8.26 | TIME, DATE, TIME-OF-DAY, DATE-TIME, and DURATION have dedicated contents rules. |
-| UTCTime / GeneralizedTime | 11.8 / 11.7 | Legacy time type lexical and contents rules. |
+| DER time restrictions | 11.7 / 11.8 | These clauses restrict GeneralizedTime/UTCTime under DER; they are not the BER type-encoding clauses. |
 
 This is a clause map, not a claim that every row has a complete Jiesheng contract. The full standards matrix must also cover ObjectDescriptor, EXTERNAL, EMBEDDED PDV, CHARACTER STRING, all character repertoires, OID-IRI forms, and source-defined tagged/open types. Every row needs exact subclauses, valid/invalid examples, sender alternatives, Decode acceptance, and resource behavior.
 
