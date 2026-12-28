@@ -245,6 +245,28 @@ This pass is a source-inventory and semantic-family audit. It does **not** yet e
 **NAS-first gate:** do not begin PFCP or GTP detailed mapping until this NAS mapping/gap audit has been completed and independently reviewed. Do not begin Rust production implementation. The immediate next work unit is item 1 above: resolve the three INCOMPLETE rule IDs and determine their exact impact on NAS message coverage.
 
 
+### 4.1.7 Exact impact of the three INCOMPLETE rules
+
+The three rules were traced from the registry into the pinned message/IE source definitions. Their impact is not “three whole protocol messages are unsupported”; each blocks a specific structural branch or value path.
+
+| Rule ID | Concrete source path | Why the boundary/shape is incomplete | Strict behavior | What would close the gap |
+|---|---|---|---|---|
+| `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT` | `Non3gppDelayBudget.delay_budgets[]` → `Non3gppDelayBudgetEntry.packet_filter_present` → conditional `packet_filters` | Each entry has a 2-octet delay value and a flag octet. The optional QFI list has an explicit count. The optional packet-filter list, however, has neither a count nor a per-entry length. The referenced PacketFilterList framing relies on a QoS-rule operation/count that this IE does not carry. Concatenated delay-budget entries therefore do not provide a determinable boundary for this branch. | Fail closed when PFPI selects the packet-filter-list branch. Do not guess a count or consume the remainder as if it belonged to this entry. Other fields/branches are not automatically invalidated by this one rule. | Normative clarification or a verified discriminator/boundary source that makes the packet-filter list end derivable per entry. A generic Repeat/Choice constructor cannot manufacture missing wire information. |
+| `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT` | `PacketFilterComponent.component.unknown` → `UnknownPacketFilterComponent.value` | The component type octet is known, but the unknown type's value width is defined by that type. The schema does not know the type's length rule, so it cannot locate the next component. The enclosing packet-filter region may bound the overall contents, but that alone does not identify internal component boundaries when further components follow. | Preserve the type octet and uninterpreted bytes only when an independently known boundary makes the value unambiguous (for example, a proven final remainder case). Otherwise stop decoding this packet-filter contents region / reject the affected unknown branch. Do not continue parsing at a guessed offset. | Add the normative type-to-width rule for the unknown component, or a proven enclosing grammar rule that uniquely delimits it. The current descriptor explicitly says the external type owner is unidentified; no generic decoder can infer it. |
+| `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION` | `SorGeographicalAreaDescriptions.descriptions[]` → `SorGeographicalAreaDescription.type_of_shape` + `shape_description` | The outer list has an explicit one-octet count. Each entry has a one-octet shape type, but the following description width is defined by TS 23.032 Table 2a / §7.3. The NAS source does not pin the TS 23.032 version or carry the complete type-to-width mapping; at least one shape is variable-width. Thus the start is known but the end of each item is not. | Fail closed for the affected geographical-area-description sequence until each shape type's width/termination is known. The outer count alone cannot determine the byte boundary of each entry. | Pin the applicable TS 23.032 edition and transcribe/validate its type-to-width and variable-shape rules into an explicit typed mapping or delegate contract. Confirm exact consumption for each shape before enabling the path. |
+
+#### Scope conclusion
+
+- These are **three localized capability/source-boundary blockers**, not evidence that the entire 5GMM or 5GSM message set is unsupported.
+- The first blocks the packet-filter-present branch of Non-3GPP Delay Budget entries; its QFI-counted branch has a separate explicit count.
+- The second blocks safe continuation after an unknown packet-filter component unless its value boundary is independently known.
+- The third blocks parsing entries whose shape-description width cannot be derived from the pinned source contract.
+- All three are currently recorded with fail-closed behavior. They must remain visible in the NAS support matrix until their source facts are resolved.
+- A new generic constructor is not the default remedy. These cases primarily expose missing or unresolved protocol boundary facts. The engine must not invent them.
+
+The next audit action is to identify the exact enclosing IE/message paths for these fields and determine whether each rule blocks the whole enclosing IE, only the affected branch, or only forward continuation after an unknown element. This scope must be grounded in the relevant parent layout and normative clauses before a support claim is made.
+
+
 ## 5. NAS-to-CoreSyntax mapping deliverable
 
 Create a machine-readable mapping matrix and a human-readable design report.
