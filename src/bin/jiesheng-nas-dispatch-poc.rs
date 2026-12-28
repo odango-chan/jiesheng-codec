@@ -38,7 +38,7 @@ fn main() {
     }
     let spare = descriptor.get_field_by_name("spare_half_octet").expect("spare field exists");
     message.set_field(&spare, Value::U32(0));
-    for name in ["spare_half_octet_2"] {
+    for name in ["spare_half_octet", "spare_half_octet_2"] {
         let field = descriptor.get_field_by_name(name).expect("second spare half-octet exists");
         message.set_field(&field, Value::U32(0));
     }
