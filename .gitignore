@@ -1,3 +1,4 @@
 /target/
-/fixtures/*.descriptor.pb
+/experiments/poc/rust/target/
+/experiments/poc/fixtures/*.descriptor.pb
 /results/
