@@ -114,3 +114,8 @@ The repository contains the first measurement POC. Production Rust architecture,
 The architecture and Rust implementation are a single traceable contract, not independent descriptions. A semantic change must update the relevant design section and formal obligation before or in the same PR as the Rust implementation. Each requirement/constructor must map to its source Schema option, CoreSyntax semantics, Lean obligation, Rust module/function, and tests in one traceability ledger.
 
 If the implementation and design disagree, do not assume the implementation is correct. Resolve the conflict against the protocol standard and accepted source contract, update the formal model independently, then align Rust and tests. Code-only changes are acceptable only for demonstrated behavior-preserving refactors. Every PR must state the affected requirement IDs, document sections, exact Rust paths, proof/test evidence, and compatibility decision. See [Formal Verification Agent instructions](../formal-verification/AGENT.md) §12.
+
+
+## 12. Engineering acceptance clarification
+
+The generic architecture is not considered complete merely because the layers are named. The current acceptance gate is a logically consistent and implementable contract: source Schema mapping, normalized-plan semantics, constructor state transitions, failure/boundary behavior, composition, Rust API mapping, and executable tests. Lean theorem development is optional future assurance, not a prerequisite for the first bounded Rust implementation slices.
