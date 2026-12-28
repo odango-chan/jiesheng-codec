@@ -1,5 +1,7 @@
 # Schema Contract and Normalized Execution Plan
 
+[English](schema-contract.md) · [简体中文](schema-contract.zh-CN.md)
+
 **Status:** design baseline, pending review  
 **Date:** 2026-12-28
 
