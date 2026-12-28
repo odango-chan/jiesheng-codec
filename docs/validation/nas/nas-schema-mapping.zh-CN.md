@@ -38,14 +38,15 @@ Jiesheng Codec 不需要重新设计一套 NAS Schema。本仓库 `examples/NAS/
 → 后续 Rust 设计职责
 → 验收示例和证据。
 
-每个源项目必须分别记录两个正交维度：源描述正确性（Verified / Defective / Unresolved）和处理方式（Direct / Normalize / Delegate / Generic gap / Unsupported）。同一项可以既是 Defective，也需要 Generic gap。不得将两个维度合并成互斥分类。\n\n处理方式定义如下：
+每个源项目必须分别记录两个正交维度：源描述正确性（Verified / Defective / Unresolved）和处理方式（Direct / Normalize / Delegate / Generic gap / Unsupported）。同一项可以既是 Defective，也需要 Generic gap。不得将两个维度合并成互斥分类。
+
+处理方式定义如下：
 
 1. Direct：由现有通用构造器直接表达。
 2. Normalize：通过确定性、无损的 Load 规范化转换。
 3. Generic gap：需要新增协议无关构造器，或精确定义现有构造器的扩展。
 4. Delegate：负载内容由外部规范定义，但边界和字节所有权明确。
 5. Unsupported：在文档规定的阶段明确拒绝。
-6. Schema defect：源元数据确实缺失、含糊、矛盾或错误。
 
 不能因为选项消息存在，或者 DescriptorSet 能成功 Load，就将规则认定为已支持。
 
