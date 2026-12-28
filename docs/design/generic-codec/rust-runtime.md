@@ -14,7 +14,7 @@ Semantic lifecycle:
 - decode(ProfilePlan, bounded input, budget) -> Decoded or DecodeError;
 - encode(ProfilePlan, value, budget) -> Encoded or EncodeError.
 
-The source contract identifies its protocol and encoding-rule family. Load resolves the compatible Runtime Profile from that source declaration and the runtime's built-in capability set. There is no separate caller-supplied `profile` argument in V1. Public Decode/Encode have no caller-supplied protocol Context. All field facts and condition dependencies are derived from the loaded plan, current input/value, and per-call execution progress. An unresolved out-of-band dependency is rejected by Load or delegated to a separate protocol/security layer; it is not passed into the generic engine.
+The source contract identifies its protocol and encoding-rule family. Load resolves the compatible Runtime Profile from that source declaration and the runtime's built-in capability set. There is no separate caller-supplied `profile` argument in V1. Public Decode/Encode have no caller-supplied protocol Context. Wire-executable facts and dependencies are derived from the loaded plan, current input/value, and per-call execution progress. Typed `SEMANTIC_ONLY` condition metadata is preserved but not evaluated by the base structural Codec; any procedure-state evaluation belongs to a separately scoped protocol-conformance layer. An unresolved dependency required for wire execution is rejected by Load; it is not passed into the generic engine.
 
 Load normalizes, resolves static references, compiles plans, and fails closed. Decode/Encode perform direction-specific dynamic evaluation. No independent public Validate or Parse stage.
 
@@ -29,7 +29,7 @@ Load normalizes, resolves static references, compiles plans, and fails closed. D
 | plan | Immutable compiled plan |
 | wire | Checked bit/byte access, endian operations, bounded cursor |
 | layout | Sequence, choice, repeated, nested, bounded regions |
-| rules | Conditions, presence, length/count, scoped references |
+| rules | Wire-executable conditions, presence/layout rules, length/count, scoped references; preserve semantic-only condition metadata without execution |
 | placement | Compiled anchor/segment plans and static uniqueness checks |
 | value | Dynamic Protobuf/value mapping and presence preservation |
 | error | Typed error categories and source/runtime locations |
