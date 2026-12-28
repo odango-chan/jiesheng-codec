@@ -1,48 +1,53 @@
 # Benchmark Methodology
 
-## Workload definitions
+## Comparison objective
 
-| Workload | Go baseline | Rust candidate | What it tells us |
-|---|---|---|---|
-| Bit write/read | Go bit loop | Equivalent Rust bit loop | Primitive-level cost only |
-| Descriptor load | `proto.Unmarshal + protodesc.NewFiles` | `DescriptorPool::decode` | Descriptor parsing and pool construction |
-| Dynamic Protobuf round trip | `dynamicpb + proto.Unmarshal/Marshal` | `DynamicMessage::decode/encode_to_vec` | Dynamic message overhead, not NAS wire codec |
+Compare the existing Go NAS Codec with the minimum Rust implementation needed for the same NAS workloads. Do not treat isolated primitive timings as end-to-end Codec performance.
 
-## Fairness rules
+## Required workload controls
 
-- Same GitHub Actions runner image and CPU allocation; run Go and Rust sequentially in one job.
-- Release/optimized builds for both.
-- Same generated descriptor set, message name, and Protobuf wire bytes.
-- Same bit-field offsets, widths, bit order, deterministic input sequence and checksum.
-- Run multiple samples; report median and retain all raw outputs.
-- Descriptor-load benchmark includes construction of the dynamic descriptor pool in both languages.
-- Dynamic-message benchmark excludes descriptor loading in both languages (load once, reuse).
-- Bit-field benchmark excludes process startup and schema loading in both languages.
-- No cross-runner or mixed-toolchain comparisons.
+- Same pinned NAS DescriptorSet bytes and SHA-256.
+- Same wire input bytes and logical message values.
+- Same operation boundaries: Load outside warm timing; Decode and Encode timed separately.
+- Same runner and CPU allocation; run Go and Rust sequentially.
+- Optimized/release builds for both.
+- Resolve descriptors and metadata before the warm operation loop where the production lifecycle does so.
+- Repeated samples; report median and spread, not a single elapsed-time result.
+- Correctness assertions outside or consistently within the timed region; do not benchmark different work.
 
 ## Metrics
 
-- `ns/op` and `ops/s` for each workload.
-- Go `B/op` and `allocs/op`.
-- Rust process-level elapsed time and throughput (allocation profiling is a later step).
-- Compiler/runtime versions, runner label, commit SHA and iteration count.
+| Metric | Report |
+|---|---|
+| Cold Load | elapsed time, memory retained/peak where measurable |
+| Warm Decode | ns/op, ops/s, allocations/op, bytes/op |
+| Warm Encode | ns/op, ops/s, allocations/op, bytes/op |
+| Concurrent throughput | messages/s at fixed concurrency levels |
+| Correctness | message type, selected field values, consumed bytes, encoded bytes |
 
-## Limitations
+## Current measurements and limitations
 
-The bit-field test is deliberately a small primitive-level benchmark, not a full Placement / Element Layout interpreter. Descriptor load and Protobuf dynamic-message round trips are also not NAS Decode/Encode. These measurements identify whether Rust's foundational components are viable; they cannot establish end-to-end Codec speed or correctness.
+The existing POC includes:
+- DescriptorSet cold-load comparison.
+- Warm prepared metadata read.
+- A three-octet AuthenticationRequest fixed-header microbenchmark.
+- Generic bit primitive and Dynamic Protobuf microbenchmarks.
 
-The next comparison must port the same generic NAS wire workloads and replay the same DescriptorSet and golden vectors against the Go baseline.
+These are plumbing and component-level measurements. They are not equivalent to full nas-codec Decode/Encode. In particular, the current Go/Rust fixed-header benchmark is a narrow custom implementation and must not be used to claim that Rust is faster than the production Go Codec.
 
+## Next comparison
 
-## Cold initialization versus warm operation
+First run the fixed-header smoke test reliably in both languages. Then use the production Go Codec API as the Go baseline and port only the minimum corresponding behavior into Rust for one real NAS vector. Add further vectors only when they add a materially different workload. Do not redesign Placement or add a full runtime solely to increase benchmark coverage.
 
-Do not compare DescriptorSet load latency as if it were paid for every message. The benchmark reports cold initialization separately. Warm benchmarks load the DescriptorSet and resolve the message/field/extension before starting the timer, then repeatedly read the same NAS custom option using the prepared references.
+## Reporting
 
-For production relevance, report cold startup time and memory independently from warm operation latency, throughput, allocations, and concurrency. Packet/message state must remain request-local even when the prepared schema view is shared.
-
-
-## Warm benchmark fairness
-
-The warm NAS option benchmark resolves the schema, message, field and metadata-field references before timing. The timed operation reads an already-decoded metadata value; it performs no DescriptorSet load and no name lookup.
-
-Go uses seven 150 ms samples. Rust uses seven 50-million-iteration samples to keep each timing window long enough to reduce timer-resolution noise. The workload is intentionally a narrow prepared-metadata read, not a full Codec operation. Do not extrapolate its ratio to Decode/Encode throughput.
+Each result must include:
+- repository commit SHA;
+- DescriptorSet SHA-256;
+- wire vector ID and input bytes;
+- message name;
+- Go and Rust toolchain versions;
+- runner/CPU;
+- sample count, iterations and warm-up;
+- raw outputs;
+- explicit statement of whether the result is a microbenchmark or an end-to-end Codec measurement.
