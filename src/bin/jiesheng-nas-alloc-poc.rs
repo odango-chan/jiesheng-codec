@@ -39,6 +39,25 @@ fn count_allocations<F: FnMut()>(iterations: usize, mut operation: F) -> (f64, f
      ALLOCATED_BYTES.load(Ordering::Relaxed) as f64 / iterations as f64)
 }
 
+fn measure_case(dispatch: &NasDispatchPlan, name: &str, message: &DynamicMessage, wire: &[u8], iterations: usize) {
+    assert_eq!(dispatch.encode(message).expect("encode"), wire, "exact {name} vector");
+    let decoded = dispatch.decode(wire).expect("decode");
+    assert_eq!(decoded.descriptor().full_name(), message.descriptor().full_name());
+    assert_eq!(dispatch.encode(&decoded).expect("re-encode"), wire);
+    for _ in 0..20_000 {
+        black_box(dispatch.encode(black_box(message)).expect("warm-up encode"));
+        black_box(dispatch.decode(black_box(wire)).expect("warm-up decode"));
+    }
+    let (ea, eb) = count_allocations(iterations, || {
+        black_box(dispatch.encode(black_box(message)).expect("encode"));
+    });
+    let (da, db) = count_allocations(iterations, || {
+        black_box(dispatch.decode(black_box(wire)).expect("decode"));
+    });
+    println!("nas_dispatch_allocation_message: name={} wire_len={} encode_allocs_op={:.3} encode_bytes_op={:.1} decode_allocs_op={:.3} decode_bytes_op={:.1}",
+        name, wire.len(), ea, eb, da, db);
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let path = args.iter().position(|a| a == "--descriptor").and_then(|i| args.get(i + 1))
@@ -91,13 +110,32 @@ fn main() {
         let decoded = dispatch.decode(&expected).expect("decode");
         assert_eq!(dispatch.encode(&decoded).expect("re-encode"),expected);
 
-        for _ in 0..20_000 {
-            black_box(dispatch.encode(black_box(&message)).expect("warm-up encode"));
-            black_box(dispatch.decode(black_box(&expected)).expect("warm-up decode"));
-        }
-        let (ea,eb)=count_allocations(iterations,||{black_box(dispatch.encode(black_box(&message)).expect("encode"));});
-        let (da,db)=count_allocations(iterations,||{black_box(dispatch.decode(black_box(&expected)).expect("decode"));});
-        println!("nas_dispatch_allocation_payload: abba_len={} wire_len={} encode_allocs_op={:.3} encode_bytes_op={:.1} decode_allocs_op={:.3} decode_bytes_op={:.1}",
-            payload_len,expected.len(),ea,eb,da,db);
+        measure_case(&dispatch, &format!("AuthenticationRequest_ABBA_{payload_len}"), &message, &expected, iterations);
     }
+
+    let reject_desc = pool.get_message_by_name("ca.protocol.nas.v1.AuthenticationReject").unwrap();
+    let mut reject = DynamicMessage::new(reject_desc.clone());
+    for (name, value) in [("extended_protocol_discriminator",126),("security_header_type",0),("message_type",88)] {
+        let field = reject_desc.get_field_by_name(name).unwrap();
+        reject.set_field(&field, Value::EnumNumber(value));
+    }
+    let reject_spare = reject_desc.get_field_by_name("spare_half_octet").unwrap();
+    reject.set_field(&reject_spare, Value::U32(0));
+    measure_case(&dispatch, "AuthenticationReject", &reject, &[0x7e,0x00,0x58], iterations);
+
+    let failure_desc = pool.get_message_by_name("ca.protocol.nas.v1.AuthenticationFailure").unwrap();
+    let mut failure = DynamicMessage::new(failure_desc.clone());
+    for (name, value) in [("extended_protocol_discriminator",126),("security_header_type",0),("message_type",89)] {
+        let field = failure_desc.get_field_by_name(name).unwrap();
+        failure.set_field(&field, Value::EnumNumber(value));
+    }
+    let failure_spare = failure_desc.get_field_by_name("spare_half_octet").unwrap();
+    failure.set_field(&failure_spare, Value::U32(0));
+    let cause_field = failure_desc.get_field_by_name("five_gmm_cause").unwrap();
+    let cause_desc = match cause_field.kind() { Kind::Message(value)=>value, other=>panic!("unexpected FiveGmmCause kind {other:?}") };
+    let mut cause = DynamicMessage::new(cause_desc);
+    let cause_value = cause.descriptor().get_field_by_name("cause_value").unwrap();
+    cause.set_field(&cause_value, Value::EnumNumber(20));
+    failure.set_field(&cause_field, Value::Message(cause));
+    measure_case(&dispatch, "AuthenticationFailure", &failure, &[0x7e,0x00,0x59,0x14], iterations);
 }
