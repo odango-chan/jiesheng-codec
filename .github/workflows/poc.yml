@@ -54,9 +54,9 @@ jobs:
         working-directory: experiments/poc/go
         run: |
           go mod tidy
-          go version | tee ../../results/go-version.txt
+          go version | tee ../../../results/go-version.txt
           go test ./...
-          go test -run '^$' -bench=. -benchmem -count=5 | tee ../../results/go-bench.txt
+          go test -run '^$' -bench=. -benchmem -count=5 | tee ../../../results/go-bench.txt
 
       - name: Test and benchmark Rust
         run: |
