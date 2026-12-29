@@ -383,7 +383,7 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 | 所属类型与 TS 24.501 条款 | 已核对依据与待决项 |
 |---|---|
 | `LadnInformationEntry` §9.11.3.30 | 两个长度前缀各一字节。读完 DNN 后读取 TAI 长度，按该长度消费值部分。 |
-| `ExtendedLadnEntry` §9.11.3.96 | 在 TAI 长度前插入长度及 S-NSSAI。图 9.11.3.96.2 将 TAI 段放在 n+1。表中小标题重复使用 m+1，会与 S-NSSAI 重叠。本轮按图比较，保留图表差异待审。 |
+| `ExtendedLadnEntry` §9.11.3.96 | 在 TAI 长度前插入长度及 S-NSSAI。图 9.11.3.96.2 将 TAI 段放在 n+1。表中小标题重复使用 m+1，会与 S-NSSAI 重叠。收发均采用 [n+1 裁决](#placement-scope)。 |
 | `NssrgValuesForSnssai` §9.11.3.82 | 每项八位，止于当前块边界。UE 最多保留 16 项。遇到 17 项时，跳过末项仍要推进到块尾。 |
 | `OnDemandNssaiInformation` §9.11.3.108 | 扣除包含长度的完整内嵌 S-NSSAI。余 0 字节时没有定时器，余 3 字节时能容纳定宽委托的定时器。其他余量无法精确匹配已知布局。Load 需确定该选择规则，Decode 检查实际余量。 |
 | `ProtocolDescriptionEntry` §9.11.4.39 | 长度为 1 时只有规则标识。其他情况下由 PILPI 决定是否带载荷列表。若携带，从含两字节长度前缀的条目起点算，HEIPI 清零时列表长度在偏移 4，置位时在偏移 6。缺失的扩展不占字节。 |
@@ -404,7 +404,7 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 
 | 分组 | [矩阵](placement-vectors.json)中的实例 | 位置判断和剩余工作 |
 |---|---|---|
-| `layout` | P03 LADN、P04 NSSRG、P07 Extended LADN、P10 协议描述 | 已有长度步骤、局部块终点或标志可确定游标。P07 的图表冲突仍待审。P10 的头扩展缺失时取标志字段终点。 |
+| `layout` | P03 LADN、P04 NSSRG、P07 Extended LADN、P10 协议描述 | 已有长度步骤、局部块终点或标志可确定游标。P07 采用图示坐标。P10 的头扩展缺失时取标志字段终点。 |
 | `bound` | P05 Extended CAG、P08 按需 NSSAI | P05 在 LCI 置位时用独立列表长度限制第一段重复。否则 CAILI 必须清零，使用条目边界。P08 在完整子项后需要显式声明余量为 0 或 3 的选择。两处均不能从可选字段猜条件。 |
 | `width` | P01 QoS、P02 加密数据集、P06 NSAG、P09 PDU 地址 | 分别为Precedence、密钥、优先级和 SMF 地址补充或独立推导可核验的字节宽度，依次为 1、16、1、16。P02 只有证明前两个字节和密钥无空洞地占满前缀，才能用第 19 字节的固定起点推导宽度。其他条件见下文。 |
 
@@ -987,7 +987,7 @@ CS-11/14/17/18/20/22 可到达[形状排除域](incomplete-rule-impact-audit.zh-
 | P04 | S-NSSAI 终点至块尾 | UE 保留上限与物理终点分开。 |
 | P05 | LCI 选首个边界，CAILI 选第二个 LV | 排除 01。无 LCI 时跳过前须独立证明最后一个 ID 的终点。 |
 | P06 | S-NSSAI 列表后接一个优先级八位组 | 余量为 0 或 1+L，L 在 7..112。核对列表前缀。 |
-| P07 | DNN、S-NSSAI、TAI 依次排列 | 图 .96.2 给出 n+1，表中重复 m+1。阻断自动迁移。 |
+| P07 | DNN、S-NSSAI、TAI 依次排列 | 采用 n+1，在[审计](#placement-scope)中保留冲突标题。 |
 | P08 | 完整 S-NSSAI 终点 | 仅声明的 0/3 余量选择缺席或定时器。 |
 | P09 | 所选变体终点 | 补顺序、16 字节宽度及独立上行 SI6LLA 检查。 |
 | P10 | 标志终点加 0 或 2 个扩展八位组 | 长度 1 时在标识符后结束。否则 HEIPI 移动游标，PILPI 独立选择列表。 |
@@ -1003,6 +1003,25 @@ CS-11/14/17/18/20/22 可到达[形状排除域](incomplete-rule-impact-audit.zh-
 | [附加子项](../../../examples/NAS/schema/nas_rules.proto#L9418-L9431) | 9.11.3.86.4 | ID、标志及选定有效期。SVII=1 另行丢弃子项。 |
 
 例如普通列表长 4、附加列表长 8，唯一子项内容长 6，两个有效期标志均清零。子项已知部分占 5 个八位组，余 1 个。条目内容长 21 时，列表后又余 1 个。若在子项层一次跳过两者就会越界。见 [PT-P1–P5](../../verification/formal/formal-verification.zh-CN.md#placement-proof)。
+
+<a id="placement-scope"></a>
+### 4.1.21 按操作裁决 Placement 准入 · 提案
+
+[NAS Profile](https://github.com/odango-chan/jiesheng-codec/pull/27) 给出版本裁决。对局部位置和完整所属结构分别应用 [LD-PT](../../design/schema/compilation-design.zh-CN.md#ld-placement)。下表仅记录自动生成资格，尚未确认生产支持或授权删除 v8。
+
+| 源路径 | Encode | Decode | 限制 |
+|---|---|---|---|
+| [P07](../../../examples/NAS/schema/nas_rules.proto#L10433-L10578) | 生成连续三个 LV | 生成受检顺序读取 | Profile 须绑定 n+1。保留子项及聚合检查。 |
+| [P09](../../../examples/NAS/schema/nas_rules.proto#L11701-L11757) | 修正绑定后方可生成 | 同样要求修正，并限定于 TLV 内 | 不认定未修正的 v8 等价。要求已知载体、类型化 16 字节宽度及独立标志约束。 |
+| [P05](../../../examples/NAS/schema/nas_rules.proto#L9088-L9369) 标志 00 | 消去尾段，计量发出的 ID | 消去尾段。所属结构准入仍要求 ID 终点唯一。 | 仅凭 E 无法一般性地划分可忽略余量。 |
+| P05 标志 10/11 | 从发送大小推导首列表终点 | 使用已验普通列表长度，仅 11 继续读附加 LV | 条目内列表精确匹配。条目和子项余量分别处理。 |
+| P05 标志 01 | 拒绝 | 超出支持形态 | 不推断缺失前缀。接收恢复须单独授权。 |
+
+**P07。** 图 9.11.3.96.2 和表 .1 要求 S-NSSAI 和 TAI 分别具有长度和值。复用 m+1 会让两个前缀共址，第二次读取向后回退 1+S 个八位组。即使前缀字节相等也会产生双重归属。D=3、S=1、T=7 时，零基前缀位置为 0、4、6。下一条目从 14 开始。若上界为 13，则最后一个值未读完即失败，不得回退到位置 4。最大外层跨度为 223 个八位组。八个该长度条目加三字节 TLV-E 头共 1,787，与 §9.11.3.96 一致。此算术不证明子项内容合规。
+
+**P09。** 按[两个载体](schema-fields-v8.csv)关联方向与字段号。外层充分条件和内层双向存在关系分开。Request 值首字节为 0x0A 时，类型 2、s=1，后接八个字节且无尾段，旧条件允许缺席。即使 TLV 后还有字节也须拒绝该上行标志。改为 Accept 仍会因值过短失败，该分支的已知大小为 25。缺少上行事实不能推出下行。
+
+**P05。** 标志顺序为 LCI、CAILI。00 时内容中仅前四字节归属固定。表 9.11.3.86.1 注 2 规定无允许 ID 时的发送长度，注 4 允许无前缀普通 ID。二者均未给出接收计数。E=12、剩余字节为 `00 00 00 01 00 00 00 02` 时，即使要求至少一个 ID，[分界关系](../../design/schema/semantic-contracts.zh-CN.md#residual-split)仍允许 (2,0) 和 (1,4)。两者从相同的下一条目继续，导出的值却不同。反例只针对编译器可获得的信息，不认定两种余量解释均为合法发送。见[范围检查](../../verification/formal/formal-verification.zh-CN.md#placement-scope-proof)。
 
 ## 5. NAS 到 CoreSyntax 的映射交付物
 

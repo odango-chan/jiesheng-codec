@@ -15,7 +15,7 @@ Placement is a legacy Schema mechanism for layouts of logically non-contiguous f
 | Conditional trailer | Wire Condition and Presence Requirement |
 | Shared octet | Contiguous bit fields and unique consumption |
 
-The previous audit recorded 10 Placement rules, 24 segments and 27 target fields. Inventory does not establish complete replacement. Map each legacy layout to its candidate layout and retain unresolved QoS trailer and Extended LADN questions.
+The previous audit recorded 10 Placement rules, 24 segments and 27 target fields. Inventory does not establish complete replacement. Map each legacy layout to its candidate layout and retain unresolved QoS trailers and the [scope of the Extended LADN decision](../../validation/nas/nas-schema-mapping.md#placement-scope).
 
 ![Placement replacement structure](../../assets/protocols/nas/placement-replacement.svg)
 
@@ -40,6 +40,11 @@ For each supported legacy layout, compare independent protocol evidence, legacy 
 2. Check a finite relation in both directions. For Decode require a unique action per reachable prefix key, including explicit unsupported outcomes. For Encode require a unique canonical row per admitted value shape. Validate composite keys explicitly. Reject a selector that needs the undecoded suffix to establish its own start.
 3. Apply [LD-LB](#ld-extent) and prove [group coverage](semantic-contracts.md#placement-invariant). Bind the skip owner, reason, budget and continuation separately. If an optional field could equally be excess, reject the ambiguity. A spare mask never authorizes extra octets.
 4. Admit the ordered schedule into ProfilePlan only for supported paths under LD-U. Preserve the first error, observable spans and charges. Distinguish a corrected source relation from equivalence to a defective one. See the [audit](../../validation/nas/nas-schema-mapping.md#placement-audit).
+
+<a id="placement-domain"></a>
+**Scope of LD-PT.** Key each decision by profile version, enclosing path, message direction, operation and selected branch. Bind direction from a trusted carrier independently of Encode or Decode. Generate a local offset only with a unique coordinate source. Record any profile interpretation of conflicting evidence and reject unresolved alternatives. A corrected predicate requires a versioned binding and a negative witness against the old relation.
+
+Eliminating an inactive suffix only removes its reads and writes. Check [residual uniqueness](semantic-contracts.md#residual-split) before admitting the remaining owner. Prove the property across the declared input domain or restrict that domain explicitly under LD-U. A sample with an exact fit cannot restrict the domain. Fail Load for an unsupported required path. On supported paths reject contradictory context, truncation and invalid shapes without switching plans or publishing partial output.
 
 ### 8.2 Review entry
 

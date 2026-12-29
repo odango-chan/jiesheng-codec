@@ -43,7 +43,7 @@
 | 优先级 | 证据归属 | 关闭所需裁决 |
 |---|---|---|
 | 阻断 · GDR-001/002/007/008/009/011/012 | [语义](semantic-contracts.zh-CN.md) §2–7、Rust §10 | 复核非零入口、精确终点、掩码、有界 DAG 执行及多错误下计费和回滚。出现越界轨迹即否决。 |
-| 阻断 · GDR-003/004/005/006 | [NAS 证据](../../validation/nas/README.zh-CN.md) | 裁决 C2/C6 扩展、十项 Placement、QoS 尾部、P07、P09、TV 冲突、条件和委托路径。逐路径明确支持或排除。 |
+| 阻断 · GDR-003/004/005/006 | [NAS 证据](../../validation/nas/README.zh-CN.md) | 裁决 C2/C6 扩展、十项 Placement、QoS 尾部、[P05/P07/P09 分操作准入](../../validation/nas/nas-schema-mapping.zh-CN.md#placement-scope)、TV 冲突、条件和委托路径。逐路径明确支持或排除。 |
 | 阻断 · GDR-010 | [源合同](../generic-codec/schema-contract.zh-CN.md)及 [NEWNAS](../../validation/newnas/README.zh-CN.md) | 用真实描述符证明扩展保留或明确拒绝。对比未知必需选项及其被剥离版本。二者都被接受且计划相同即失败。 |
 | 高 · #8/#9 | [PFCP](../../validation/pfcp/README.zh-CN.md)及[包边界](../repository/repository-architecture.zh-CN.md) | 确认独立映射前提、Python 值保真、诊断限制和跨平台错误一致性。 |
 

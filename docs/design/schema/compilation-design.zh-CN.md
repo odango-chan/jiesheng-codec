@@ -15,7 +15,7 @@ Placement 是旧 Schema 中描述非连续逻辑字段布局的机制，不是�
 | 条件尾字段 | Wire Condition 与 Presence Requirement |
 | 共享八位组 | 连续位字段及唯一消费规则 |
 
-既有阶段审计记录了 10 条 Placement 规则、24 个 Segment、27 个目标字段。该盘点不等于全部替代已证明。必须逐条建立旧布局到新布局的映射，并保留尚未裁决的 QoS 尾字段及 Extended LADN 问题。
+既有阶段审计记录了 10 条 Placement 规则、24 个 Segment、27 个目标字段。该盘点不等于全部替代已证明。必须逐条建立旧布局到新布局的映射，并保留待裁决的 QoS 尾字段以及 [Extended LADN 裁决的适用范围](../../validation/nas/nas-schema-mapping.zh-CN.md#placement-scope)。
 
 ![Placement 替代结构](../../assets/protocols/nas/placement-replacement.zh-CN.svg)
 
@@ -40,6 +40,11 @@ flowchart LR
 2. 双向检查有限关系。Decode 每个可达前缀键须有唯一动作，含显式不支持结果。Encode 每个准入值形态须有唯一规范行。显式校验组合键。若选择器需要尚未解码的尾段才能确定自身起点则拒绝。
 3. 应用 [LD-LB](#ld-extent) 并证明[组覆盖](semantic-contracts.zh-CN.md#placement-invariant)。单独绑定跳过区域、原因、预算和继续位置。若可选字段也能解释为多余字节，则拒绝歧义。备用位掩码不授权额外八位组。
 4. 仅对 LD-U 支持路径将有序调度纳入 ProfilePlan。保持首错、可观察跨度和计费。修正缺陷关系与证明旧关系等价须区分。见[审计](../../validation/nas/nas-schema-mapping.zh-CN.md#placement-audit)。
+
+<a id="placement-domain"></a>
+**LD-PT 适用范围。** 按 Profile 版本、所属路径、消息方向、操作和选定分支分别裁决。方向取自可信载体，与 Encode 或 Decode 独立。坐标依据唯一时才生成局部偏移。记录 Profile 对冲突证据的解释，拒绝未裁决的多种解释。修正谓词要求有版本的绑定以及旧关系反例。
+
+消去未激活尾段仅移除其读写。准入剩余所属结构前检查[余量分界唯一性](semantic-contracts.zh-CN.md#residual-split)。在声明的整个输入域内证明该性质，或按 LD-U 显式限制输入域。单个精确匹配样例不能限定输入域。必需路径不支持时 Load 失败。支持路径遇到上下文冲突、截断或无效形态时拒绝，不切换计划，不发布部分输出。
 
 ### 8.2 评审入口
 

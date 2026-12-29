@@ -380,7 +380,7 @@ Keep three decisions distinct in the candidate source contract.
 | Owner and TS 24.501 clause | Evidence and remaining decision |
 |---|---|
 | `LadnInformationEntry` §9.11.3.30 | Two one-octet length prefixes. After the DNN, read the TAI length and exactly its value. |
-| `ExtendedLadnEntry` §9.11.3.96 | Insert one length and S-NSSAI before the TAI length. Figure 9.11.3.96.2 places the TAI block at n+1. The table heading repeats m+1, overlapping S-NSSAI. Use the figure for this comparison and keep the discrepancy open. |
+| `ExtendedLadnEntry` §9.11.3.96 | Insert one length and S-NSSAI before the TAI length. Figure 9.11.3.96.2 places the TAI block at n+1. The table heading repeats m+1, overlapping S-NSSAI. Use [the n+1 decision](#placement-scope) for both directions. |
 | `NssrgValuesForSnssai` §9.11.3.82 | Each value is eight bits. End at the local block limit. The UE retains at most 16 values. With 17, skipping the last value must still advance to the block end. |
 | `OnDemandNssaiInformation` §9.11.3.108 | Subtract the complete embedded S-NSSAI including its length. A remainder of 0 omits the timer. A remainder of 3 fits the fixed delegated timer. Other sizes cannot select an exact known layout. Load must establish the selection rule. Decode checks the actual remainder. |
 | `ProtocolDescriptionEntry` §9.11.4.39 | Length 1 carries only the rule identifier. Otherwise PILPI selects the payload list. If present, its length starts at entry offset 4 with HEIPI clear or 6 with HEIPI set, including the two-octet entry prefix. An absent extension consumes nothing. |
@@ -401,7 +401,7 @@ Take the cursor immediately after the selected block as the first segment start.
 
 | Group | Cases in [the matrix](placement-vectors.json) | Decision on position and remaining work |
 |---|---|---|
-| `layout` | P03 LADN, P04 NSSRG, P07 Extended LADN, P10 protocol description | Existing length steps, the local block end or flags determine the cursor. Keep the P07 figure/table conflict open. For P10 use the flags end when the extension is absent. |
+| `layout` | P03 LADN, P04 NSSRG, P07 Extended LADN, P10 protocol description | Existing length steps, the local block end or flags determine the cursor. Apply the P07 figure coordinate. For P10 use the flags end when the extension is absent. |
 | `bound` | P05 Extended CAG, P08 on-demand NSSAI | P05 binds the first repetition to its measured list when LCI is set. Otherwise CAILI must be clear and the entry supplies the limit. P08 requires the declared 0/3 remainder choice after the complete child. Neither predicate may be guessed from an optional field. |
 | `width` | P01 QoS, P02 ciphering data, P06 NSAG, P09 PDU address | Supply or independently derive a checked octet width for precedence, key, priority and SMF address respectively (1, 16, 1, 16). P02 can use the fixed origin of octet 19 only after proving the preceding two octets and key fill the prefix without gaps. Resolve the other conditions below. |
 
@@ -984,7 +984,7 @@ Classify the [v8 SD predicate](../../../examples/NAS/schema/nas_rules.proto#L497
 | P04 | S-NSSAI end to block end | UE retention is separate from the physical end. |
 | P05 | LCI selects first bound, CAILI selects second LV | Exclude 01. Without LCI, require independent evidence of the final ID before skipping. |
 | P06 | One priority octet after S-NSSAI list | Remainder 0 or 1+L with L in 7..112. Verify the list prefix. |
-| P07 | DNN, S-NSSAI, TAI in order | Figure .96.2 gives n+1. The table repeats m+1. Block automatic migration. |
+| P07 | DNN, S-NSSAI, TAI in order | Use n+1. Retain the conflicting heading in the [audit](#placement-scope). |
 | P08 | Complete S-NSSAI end | Only the declared 0/3 remainder selects absent/timer. |
 | P09 | Selected variant end | Supply sequence, 16-octet width and independent uplink SI6LLA check. |
 | P10 | Flags end plus 0 or 2 extension octets | Length 1 stops after the identifier. Otherwise HEIPI moves the cursor and PILPI selects the list independently. |
@@ -1000,6 +1000,25 @@ Classify the [v8 SD predicate](../../../examples/NAS/schema/nas_rules.proto#L497
 | [Additional item](../../../examples/NAS/schema/nas_rules.proto#L9418-L9431) | 9.11.3.86.4 | ID, flags and selected validity. SVII=1 discards the item separately. |
 
 For example, with plain length 4 and additional list length 8, a single item of content length 6 with both validity flags clear has one excess octet after its five known octets. Entry content length 21 leaves one more after that list. Consuming both skips at item level crosses a boundary. See [PT-P1–P5](../../verification/formal/formal-verification.md#placement-proof).
+
+<a id="placement-scope"></a>
+### 4.1.21 Placement admission by operation · PROPOSED
+
+The [NAS Profile](https://github.com/odango-chan/jiesheng-codec/pull/27) supplies the release decisions. Apply [LD-PT](../../design/schema/compilation-design.md#ld-placement) separately for local position and complete owner. The table records eligibility for generation, without claiming production support or authorizing removal of v8.
+
+| Source path | Encode | Decode | Limit |
+|---|---|---|---|
+| [P07](../../../examples/NAS/schema/nas_rules.proto#L10433-L10578) | Generate three adjacent LVs | Generate checked sequential reads | Profile must bind n+1. Child and aggregate checks remain. |
+| [P09](../../../examples/NAS/schema/nas_rules.proto#L11701-L11757) | Generate only after corrected binding | Same restriction, with a bounded TLV | Never accept unchanged v8 as equivalent. Require a known carrier, typed 16-octet width and independent flag constraint. |
+| [P05](../../../examples/NAS/schema/nas_rules.proto#L9088-L9369) flags 00 | Suppress suffix, measure emitted IDs | Suppress suffix. Require unique ID end to admit the owner. | No general excess-tolerant split from E alone. |
+| P05 flags 10/11 | Derive end of first list from emitted size | Use validated plain length, then additional LV only for 11 | Exact lists inside the entry. Handle entry and item excess separately. |
+| P05 flags 01 | Reject | Outside supported shapes | No inference of a missing prefix. Receiver recovery needs its own authority. |
+
+**P07.** Figure 9.11.3.96.2 and table .1 require separate S-NSSAI and TAI length/value pairs. Reusing m+1 aliases the two prefixes and moves the second read back by 1+S octets. Even equal prefix bytes would have two owners. For D=3, S=1, T=7 the zero-based prefix positions are 0, 4 and 6. The next entry starts at 14. A limit at 13 fails before the final value completes. No fallback to position 4. The largest envelope is 223 octets. Eight such entries plus a three-octet TLV-E header yield 1,787, matching §9.11.3.96. This arithmetic does not certify any child content.
+
+**P09.** Join direction and field number using [both carriers](schema-fields-v8.csv). Separate the outer sufficient-only condition from the inner biconditional. For the Request value starting with 0x0A, type 2 and s=1, eight following bytes and no tail, the old condition makes absence consistent. Reject that uplink flag even if bytes follow the TLV. Changing the site to Accept does not repair the short value. Its selected known size is 25. Do not infer a downlink context from the absence of an uplink fact.
+
+**P05.** Write flags in LCI, CAILI order. For 00, only the first four content octets have fixed ownership. Table 9.11.3.86.1 note 2 fixes the sent length when there is no allowed ID. Note 4 permits plain IDs without a prefix. Neither supplies the received count. With E=12 and residual bytes `00 00 00 01 00 00 00 02`, the [split relation](../../design/schema/semantic-contracts.md#residual-split) permits (2,0) and (1,4) even if at least one ID is required. Both resume at the same next entry but export different values. This counterexample concerns the information available to the compiler. It does not certify either excess interpretation as a valid transmission. See [scope tests](../../verification/formal/formal-verification.md#placement-scope-proof).
 
 ## 5. NAS-to-CoreSyntax mapping deliverable
 

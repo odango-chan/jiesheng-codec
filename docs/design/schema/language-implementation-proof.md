@@ -43,7 +43,7 @@
 | Priority | Evidence owner | Decision needed for closure |
 |---|---|---|
 | Blocking · GDR-001/002/007/008/009/011/012 | [Semantics](semantic-contracts.md) §§2–7 and Rust §10 | Recheck nonzero entry, exact end, masks, bounded DAG execution, meter and rollback under simultaneous faults. Reject a trace that reaches outside its region. |
-| Blocking · GDR-003/004/005/006 | [NAS evidence](../../validation/nas/README.md) | Disposition of C2/C6 extensions, the ten Placement cases, QoS tails, P07, P09, TV conflicts, conditional and delegated paths. Require path-specific scope or exclusion. |
+| Blocking · GDR-003/004/005/006 | [NAS evidence](../../validation/nas/README.md) | Disposition of C2/C6 extensions, the ten Placement cases, QoS tails, [P05/P07/P09 by operation](../../validation/nas/nas-schema-mapping.md#placement-scope), TV conflicts, conditional and delegated paths. Require path-specific scope or exclusion. |
 | Blocking · GDR-010 | [Source contract](../generic-codec/schema-contract.md) and [NEWNAS](../../validation/newnas/README.md) | Demonstrate extension preservation or explicit rejection on actual descriptor inputs. Compare a required unknown option with its stripped form. An identical accepted plan is a failure. |
 | High · #8/#9 | [PFCP](../../validation/pfcp/README.md) and [package boundary](../repository/repository-architecture.md) | Confirm independent mapping assumptions, Python value fidelity, diagnostic limits and error parity across platforms. |
 

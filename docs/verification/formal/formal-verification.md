@@ -420,6 +420,19 @@ Assume checked extents, trusted profile facts and the [LD-PT](../../design/schem
 
 At starts 0 and 3, vary known width 1..32 octets, declared minus known −1..3, parent minus declared end −1..1 and exact versus local excess. Byte stepping and interval checks agree in 1,920 cases (640 pass). For prefixed CAG lists vary item and entry excess independently over 0..3 with a five-octet known item and four plain ID octets. All 16 span fixtures preserve the following sentinel. These are arithmetic and inventory checks. Independent review, procedure conformance, production tests and machine proofs remain open.
 
+<a id="placement-scope-proof"></a>
+#### 12.13.1 Directional admission witnesses · PROPOSED
+
+Refine PT-P1–P5 using the [operation matrix](../../validation/nas/nas-schema-mapping.md#placement-scope) and [Load domain](../../design/schema/compilation-design.md#placement-domain). Assume validated carrier bounds and checked arithmetic. Compare independent EncSpec and DecSpec outcomes, including retained values, excluded spans, continuation and charges.
+
+| Obligation | Proof target | Finite evidence run |
+|---|---|---|
+| PT-P2/P3/P4 · P07 | Induct over three LVs at arbitrary base. Prove adjacent distinct prefixes, no overlap and the same exclusive end as the sum of emitted widths. A shorter parent cannot borrow the next byte. | Enumerated 100 DNN lengths × 5 S-NSSAI lengths × 106 TAI lengths. All 53,000 opaque envelopes agreed with the offset equations. All 53,000 one-short limits failed with bytes still accessible beyond the bound. |
+| PT-P1/P3/P4 · P09 | Prove the carrier binds direction uniquely. Require the flag law separately from tail presence. Show that the corrected relation rejects the v8 uplink witness. Recover the typed variant and tail without consuming another IE. | Two sites × three directions (including unknown) × eight types × two flags × five tail states (absent or 0/15/16/17 octets) × lengths 0..31. Of 15,360 tuples, seven match the exact structural oracle. With the same size checks the old predicate adds only Request, type 2, flag 1, absent tail, length 9. |
+| PT-P1/P2/P4 · P05 | Prove absence of both targets for 00 independently of list completion. Apply [residual uniqueness](../../design/schema/semantic-contracts.md#residual-split). Compare projections for equal ends. A prefix or independent domain restriction must justify the chosen split. | For all 65,530 sizes E=4..65,533, 16,383 fit exact strides. In the separate relaxed model allowing zero IDs and arbitrary excess, 65,526 sizes have multiple splits. Even with positive counts, 65,522 sizes have at least two. Directly enumerated splits for E−4 up to 64. |
+
+The P05 models overlap. These counts are not frequencies of valid messages. The P09 oracle assumes the IE has already been selected. P07 excludes content validation. PT-P5 still requires fault injection at each boundary, including a contradictory direction before access, a missing final octet and insufficient skip budget. Check first error and rollback without fallback. No mechanized proof, release-wide conformance or runtime result follows.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

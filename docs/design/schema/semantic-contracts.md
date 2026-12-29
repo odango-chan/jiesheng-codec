@@ -578,6 +578,13 @@ Let s₀ be the returned anchor cursor and e the independently checked owner end
 
 Let k be the final cursor. Exact requires k=e. For authorized local excess require successful completion of all selected groups, a unique k and a checked charge for [k,e). Record a nonempty residual once under [the receive relation](#receive-policy), without an occurrence or value. Resume at e. The parent's next field retains its bounds. If k depends on guessing how much excess to skip, the derivation fails. Encode ends at k and measures only the emitted span. Apply the enclosing transaction to any failure.
 
+<a id="residual-split"></a>
+#### 4.4.5 Unprefixed fixed-stride list before excess · PROPOSED
+
+Use one unit throughout. Let R be the checked remaining extent, w a positive stride, m a nonnegative count and x a nonnegative terminal excess. Intersect `w·m+x=R` with the independently authorized count, item and excess constraints. A successful projection requires a unique split. Distinct counts change the exported occurrences and charged spans even if the owner end agrees.
+
+With unrestricted counts and excess there are `floor(R/w)+1` arithmetic splits. Exact completion requires x=0 and divisibility. An independent count fixes x by checked subtraction. An explicit rule `0≤x<w` selects quotient and remainder uniquely. Width alone implies no such rule. An empty solution set fails. Multiple solutions block automatic selection. Generate a constant-space arithmetic check when justified, without scanning alternative parses. Encode starts with a known count and measures the emitted fields independently.
+
 ### 4.5 Choice and discriminator
 
 <a id="choice-key"></a>
