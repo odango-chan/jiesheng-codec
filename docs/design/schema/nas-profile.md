@@ -498,7 +498,7 @@ The new NAS Profile declares ordered fields directly. The ten old Placement rule
 
 The ten cases remain tracked in [placement-vectors.json](../../validation/nas/placement-vectors.json), with source explanations in the [NAS mapping ledger](../../validation/nas/nas-schema-mapping.md). The existing illustration is [placement-replacement.svg](../../assets/protocols/nas/placement-replacement.svg).
 
-Use C1–C6 for layout and the common execution rules for diagnostics, accounting and rollback. See [the joint design](https://github.com/odango-chan/jiesheng-codec/pull/28). No C7 node or hidden offset table. Compare both directions against release clauses, preserving explicit exclusions and independent child contracts.
+Use C1–C4 and C6 for layout and the common execution rules for diagnostics, accounting and rollback. See [the joint design](https://github.com/odango-chan/jiesheng-codec/pull/28). No C7 node or hidden offset table. Compare both directions against release clauses, preserving explicit exclusions and independent child contracts.
 
 The [admission decisions](#placement-scope) distinguish resolved coordinates from remaining source and receive restrictions. QoS modification procedures, other widths and nested delegation still need review. No source rule is deleted or marked replaced by this profile document.
 
@@ -564,14 +564,25 @@ Zero e or n omits that mask on wire. At least one applicable assigned type is re
 For P06 and P08, reject every other remainder in the exact layout. No optional probe at zero, no recovery by treating a short selected child as absent. On send derive lengths from complete selected values and check the same bounds before publication.
 
 <a id="nas-minimal"></a>
-### 10.4 Binding the seven forms · PROPOSED
+### 10.4 Binding the six forms · PROPOSED
 
-Apply the [joint design](https://github.com/odango-chan/jiesheng-codec/pull/28) to new NAS declarations. Keep C1–C6 and C10. C7, C8, C9 and C11 are retired constructor IDs. The wire octet 0xC9 in the prefix table remains a message type.
+Apply the [joint design](https://github.com/odango-chan/jiesheng-codec/pull/28) to new NAS declarations. Keep C1–C4, C6 and C10. C5, C7, C8, C9 and C11 are retired constructor IDs. The wire octet 0xC9 in the prefix table remains a message type.
 
 - Select the entry with C4 using complete evidence. Carry direction and continuation into the scoped IE lookup. Incomplete keys, known exclusions and body failures never trigger a second choice. Emit only an authorized reverse key.
 - Resolve each nested message as a typed edge. Return at the proved end. Index repeated fields by physical occurrence. Abort an enclosing value after a later failure without publishing any child or refunding its work.
 - Authentication Request ABBA can preserve 00 00 under C3 and C1 with its message identity. The envelope payload can use its certified remainder. Both cases establish retention only.
 - Use C10 only when the operation requires a separately contracted result. Check version, direction, exact extent, failure map, limits and rollback safety. Where required evidence is unavailable exclude the case. A legacy delegation label cannot supply that evidence.
+
+<a id="nas-basis"></a>
+### 10.5 Presence, boundaries and exit order · PROPOSED
+
+Apply [the structural audit](https://github.com/odango-chan/jiesheng-codec/pull/28) at each use site. Preserve Presence in structured values. A projected C4 can return Absent without an empty branch. On Encode never confuse a supplied zero with an absent field. Keep semantic-only applicability outside wire selection.
+
+- P01 uses the operation, counted filter end and established rule end on receive. On send use the permitted P/Q pattern from §10.3. No independent presence bit is introduced.
+- P06 and P08 keep C3. Test the exact residual after the required fields. Zero selects absence. A valid nonzero case selects a mandatory complete child. An impossible size or a selected short body is an error. Check the derived total independently on send.
+- P10 counts physical records before discard. Two complete records cannot satisfy a one-record rule by discarding one. For a separate cross-field assertion, specify its projection and owner. Finish the local tail before C2 checks. A later enclosing rejection still retracts the staged value while preserving the failure path and usage.
+
+No legacy Presence node, Schema converter or new procedure input is required.
 
 ## 11. Source → generic plan → Rust design → formal assurance
 
