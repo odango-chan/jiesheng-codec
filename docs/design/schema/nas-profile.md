@@ -760,6 +760,20 @@ Use the [653-rule classification](https://github.com/odango-chan/jiesheng-codec/
 
 Of 278 executable IDs, 82 have a value-level representation, 11 use explicit default choices and 185 still need wire or policy facts. Preserve the separate 114 handoffs, 258 procedure records and 3 unresolved cases. Keep the earlier 11 correction candidates visible during migration. Compare both revisions separately under [SY-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/6b9cfd41475fcf1092c37a0172d828e300ae36ee/docs/verification/formal/formal-verification.md#syntax-proof). No source change or additional support domain is authorized.
 
+<a id="inherit-profile"></a>
+### 10.19 Inheritance, flat headers and explicit exceptions · PROPOSED
+
+Use the [complete occurrence study](https://github.com/odango-chan/jiesheng-codec/blob/81e7583f8ad7ce3009f89f9eb8aacb35f50c8f63/docs/validation/nas/nas-schema-mapping.md#inherit-nas) and [compiled example](https://github.com/odango-chan/jiesheng-codec/blob/81e7583f8ad7ce3009f89f9eb8aacb35f50c8f63/docs/validation/nas/nas-schema-mapping.md#inherit-pb). Select a prefix on the message. MM supplies the first four plain mobility fields. SM supplies the first four session fields. PROTECTED ends at the sequence number. Preserve the MAC and sequence number as ordinary host fields. The protected payload has its own envelope rule. Keep additional spare halves outside the selected prefix local. PduSessionModificationRequest retains four explicit multiplicity suppressions.
+
+Inherit value endpoints only on direct IE references. Keep each carrier and identifier visible. Of 427 occurrences, 378 match the type, 46 narrow the interval and 3 report a larger maximum. ABBA inherits both endpoints across LV and TLV. EAP retains the lower bound 5 on RelayAuthenticationRequest and at the other 21 sites the upper bound 1500. The following declarations belong to separate messages in the compiled trial.
+
+```protobuf
+Abba abba = 7 [(NAS.M) = { form: LV }];
+optional Abba abba = 8 [(NAS.O) = { form: TLV iei: 0x38 }];
+```
+
+A separate carrier check finds four conflicts. PduSessionEstablishmentAccept and both ServiceLevelAuthentication messages report 65536 against the LV-E capacity 65535. RelayKeyRequest matches its type but the LV capacity is 255. Preserve the recorded format dispute and restriction. Do not infer a second length octet or enable a wider sending domain. The compact source preserves existing decisions, including the outstanding condition revisions. Keep [IH-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/81e7583f8ad7ce3009f89f9eb8aacb35f50c8f63/docs/verification/formal/formal-verification.md#inherit-proof) open for the general compiler and runtime.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:

@@ -761,6 +761,20 @@ Encode 先独立测量给定的子项形状，再核对前缀。测量失败不�
 
 278 个可执行标识中，82 个具有值层表示，11 个显式选用默认展开，185 个仍需线缆或策略事实。另保留 114 个交接、258 个过程记录和 3 个未决项。迁移时继续标记此前 11 个修订候选。按 [SY-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/6b9cfd41475fcf1092c37a0172d828e300ae36ee/docs/verification/formal/formal-verification.zh-CN.md#syntax-proof) 分别对照两个版本。本节不授权修改来源或扩大支持域。
 
+<a id="inherit-profile"></a>
+### 10.19 继承、扁平头部及显式例外 · 提案
+
+见[全量位置审计](https://github.com/odango-chan/jiesheng-codec/blob/81e7583f8ad7ce3009f89f9eb8aacb35f50c8f63/docs/validation/nas/nas-schema-mapping.zh-CN.md#inherit-nas)及[编译示例](https://github.com/odango-chan/jiesheng-codec/blob/81e7583f8ad7ce3009f89f9eb8aacb35f50c8f63/docs/validation/nas/nas-schema-mapping.zh-CN.md#inherit-pb)。前缀在消息上选择。MM 提供普通移动性消息的前四个字段参数。SM 提供会话消息的前四个字段参数。PROTECTED 截止序列号。MAC 与序列号保持普通宿主字段。保护载荷另有外框规则。前缀外额外的备用半字节留在本地。PduSessionModificationRequest 保留四处显式取消重复性标注。
+
+仅直接引用 IE 时继承值区端点。显式保留载体与标识。427 个位置中，378 处与类型一致，46 处收紧区间，3 处报告更大上限。ABBA 在 LV 与 TLV 下均继承两端点。EAP 在 RelayAuthenticationRequest 保留下限 5，在其余 21 个位置保留上限 1500。下列声明分别来自编译试验中的不同消息。
+
+```protobuf
+Abba abba = 7 [(NAS.M) = { form: LV }];
+optional Abba abba = 8 [(NAS.O) = { form: TLV iei: 0x38 }];
+```
+
+独立的载体检查发现四处冲突。PduSessionEstablishmentAccept 和两个 ServiceLevelAuthentication 消息声明 65536，LV-E 容量为 65535。RelayKeyRequest 与其类型一致，但 LV 容量为 255。保留原格式争议与限制。不得自行增加第二个长度八位组或扩大允许发送域。精简来源保持原有决定，仍需单独处理此前未决的条件修订。通用编译器及运行时的 [IH-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/81e7583f8ad7ce3009f89f9eb8aacb35f50c8f63/docs/verification/formal/formal-verification.zh-CN.md#inherit-proof) 仍待证明。
+
 ## 11. Source → 通用 Plan → Rust 设计 → 形式化保证
 
 每项 NAS 专属映射都应引用稳定源标识，不另建相互竞争的目录：
