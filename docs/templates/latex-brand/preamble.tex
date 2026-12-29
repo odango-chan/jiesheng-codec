@@ -1,0 +1,116 @@
+% =====================================================================
+% 结绳 Jiesheng 品牌样式（试排模板）
+% 页面背景保持白色（按用户要求）；月白仅用于代码块底色
+% =====================================================================
+\usepackage{xcolor}
+\usepackage{colortbl}
+
+% ---- 品牌核心色 ----
+\definecolor{jscangdai}{HTML}{344F4A}   % 苍黛：标题 / 主标 / 关键结构
+\definecolor{jszhuqing}{HTML}{789581}   % 竹青：次级强调 / 连接 / 细线
+\definecolor{jszheshi}{HTML}{B47A55}    % 赭石：少量暖色强调
+\definecolor{jsyuebai}{HTML}{F3F1E8}    % 月白：代码块底色
+\definecolor{jsmose}{HTML}{292E2B}      % 墨色：正文
+\definecolor{jsqingci}{HTML}{A5B9A5}    % 青瓷
+\definecolor{jszhusha}{HTML}{B94E43}    % 朱砂
+\definecolor{jssuzhi}{HTML}{FAF9F3}     % 素纸
+\definecolor{jsqinghui}{HTML}{D5DCD3}   % 青灰：分隔 / 表格线
+\definecolor{jszhuqingdark}{HTML}{526B58} % 竹青深色文字变体（5.15:1）
+\definecolor{jszheshidark}{HTML}{815538}  % 赭石深色文字变体（5.64:1）
+
+% 兼容原有样式名
+\colorlet{ink}{jsmose}
+\colorlet{accent}{jscangdai}
+\definecolor{muted}{HTML}{627367}
+\definecolor{codebg}{HTML}{F3F1E8}
+\definecolor{shadecolor}{HTML}{F3F1E8}
+
+% ---- 字体：中文 Noto Sans SC / 英文数字 Inter / 代码 JetBrains Mono ----
+\setmainfont{Inter}
+\setsansfont{Inter}
+\setmonofont{JetBrains Mono}[Scale=0.88]
+\setCJKmainfont{Noto Sans CJK SC}
+\setCJKsansfont{Noto Sans CJK SC}
+\setCJKmonofont{Noto Sans Mono CJK SC}
+
+% ---- TikZ 原生图 ----
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\input{diagrams.tex}
+
+\usepackage{etoolbox}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{float}
+
+% ---- 标题层级：以字重、留白和苍黛建立秩序 ----
+\titleformat{\section}{\Large\bfseries\color{jscangdai}}{}{0em}{}[\vspace{3pt}{\color{jszhuqing}\titlerule[0.5pt]}]
+\titleformat{\subsection}{\large\bfseries\color{jscangdai}}{}{0em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{jscangdai}}{}{0em}{}
+\titlespacing*{\section}{0pt}{2.6ex plus .6ex minus .2ex}{1.2ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{2.0ex plus .4ex minus .2ex}{0.8ex plus .2ex}
+\titlespacing*{\subsubsection}{0pt}{1.6ex plus .3ex minus .2ex}{0.6ex plus .2ex}
+
+% 标题与日期统一为苍黛
+\let\brandoldmaketitle\maketitle
+\renewcommand{\maketitle}{{\color{jscangdai}\brandoldmaketitle}}
+
+% ---- 图片 / 图题 ----
+\floatplacement{figure}{H}
+\setkeys{Gin}{width=\linewidth,keepaspectratio}
+\captionsetup{font=small,labelfont={bf,color=jscangdai},textfont={color=ink},labelsep=quad}
+
+% ---- 表格（长表重复表头由 longtable 负责）----
+\arrayrulecolor{jsqinghui}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.16}
+\AtBeginEnvironment{longtable}{\small}
+\setlength{\LTpre}{8pt}
+\setlength{\LTpost}{8pt}
+
+% 避免长行溢出
+\setlength{\emergencystretch}{3em}
+
+% ---- 页眉：官方横向组合字标 + 分隔线 + 文档名 ----
+\setlength{\headheight}{30pt}
+\setlength{\headsep}{9pt}
+\setlength{\footskip}{20pt}
+
+\newcommand{\jsrepo}{\sffamily\fontsize{8pt}{10pt}\selectfont\color{muted}%
+  jiesheng-codec\,\textperiodcentered\,dev}
+\newcommand{\jslogofull}{\raisebox{-0.42\height}{\includegraphics[height=0.86cm]{brand-lockup.pdf}}}
+\newcommand{\jslogomicro}{\raisebox{-0.42\height}{\includegraphics[height=0.38cm]{brand-micro.pdf}}}
+
+\newcommand{\jsheaderleft}[1]{%
+  \jslogofull
+  \hspace{7pt}{\color{jsqinghui}\rule[-0.15em]{0.5pt}{1.3em}}\hspace{7pt}%
+  {\sffamily\bfseries\fontsize{9pt}{11pt}\selectfont\color{jscangdai}#1}%
+}
+\newcommand{\jsfooter}{%
+  \jslogomicro\hspace{4pt}%
+  {\sffamily\fontsize{8pt}{10pt}\selectfont\color{ink}\thepage\,/\,\pageref{LastPage}}%
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\jsheaderleft{Schema 语言设计}}
+\fancyhead[R]{\jsrepo}
+\fancyfoot[C]{\jsfooter}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{{\color{jszhuqing}\hrule height \headrulewidth width \headwidth}}
+
+% 首页：页眉只放品牌字标与仓库标识，避免与居中大标题重复
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyhead[L]{\jslogofull}%
+  \fancyhead[R]{\jsrepo}%
+  \fancyfoot[C]{\jsfooter}%
+  \renewcommand{\headrulewidth}{0.4pt}%
+}
+
+% ---- 代码块：月白底 + 不跨页 ----
+\AtBeginEnvironment{Shaded}{\small}
+\BeforeBeginEnvironment{Shaded}{\par\noindent\begin{minipage}{\linewidth}}
+\AfterEndEnvironment{Shaded}{\end{minipage}\par}

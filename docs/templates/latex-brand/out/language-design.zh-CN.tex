@@ -1,0 +1,818 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\PassOptionsToPackage{dvipsnames,svgnames,x11names}{xcolor}
+\documentclass[
+  chinese,
+  10pt,
+  a4paper,
+  fontset=none]{ctexart}
+\usepackage{xcolor}
+\usepackage[top=2.5cm,bottom=2.2cm,left=2.0cm,right=2.0cm]{geometry}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{color}
+\usepackage{fancyvrb}
+\newcommand{\VerbBar}{|}
+\newcommand{\VERB}{\Verb[commandchars=\\\{\}]}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\}}
+% Add ',fontsize=\small' for more characters per line
+\usepackage{framed}
+\definecolor{shadecolor}{RGB}{243,241,232}
+\newenvironment{Shaded}{\begin{snugshade}}{\end{snugshade}}
+\newcommand{\AlertTok}[1]{\textcolor[rgb]{0.63,0.24,0.21}{#1}}
+\newcommand{\AnnotationTok}[1]{\textcolor[rgb]{0.38,0.45,0.40}{\textbf{\textit{#1}}}}
+\newcommand{\AttributeTok}[1]{\textcolor[rgb]{0.32,0.42,0.35}{#1}}
+\newcommand{\BaseNTok}[1]{\textcolor[rgb]{0.63,0.24,0.21}{#1}}
+\newcommand{\BuiltInTok}[1]{\textcolor[rgb]{0.20,0.31,0.29}{#1}}
+\newcommand{\CharTok}[1]{\textcolor[rgb]{0.51,0.33,0.22}{#1}}
+\newcommand{\CommentTok}[1]{\textcolor[rgb]{0.38,0.45,0.40}{\textit{#1}}}
+\newcommand{\CommentVarTok}[1]{\textcolor[rgb]{0.51,0.33,0.22}{\textbf{\textit{#1}}}}
+\newcommand{\ConstantTok}[1]{\textcolor[rgb]{0.63,0.24,0.21}{#1}}
+\newcommand{\ControlFlowTok}[1]{\textcolor[rgb]{0.13,0.29,0.53}{\textbf{#1}}}
+\newcommand{\DataTypeTok}[1]{\textcolor[rgb]{0.32,0.42,0.35}{#1}}
+\newcommand{\DecValTok}[1]{\textcolor[rgb]{0.63,0.24,0.21}{#1}}
+\newcommand{\DocumentationTok}[1]{\textcolor[rgb]{0.38,0.45,0.40}{\textbf{\textit{#1}}}}
+\newcommand{\ErrorTok}[1]{\textcolor[rgb]{0.63,0.24,0.21}{\textbf{#1}}}
+\newcommand{\ExtensionTok}[1]{\textcolor[rgb]{0.51,0.33,0.22}{#1}}
+\newcommand{\FloatTok}[1]{\textcolor[rgb]{0.63,0.24,0.21}{#1}}
+\newcommand{\FunctionTok}[1]{\textcolor[rgb]{0.20,0.31,0.29}{\textbf{#1}}}
+\newcommand{\ImportTok}[1]{\textcolor[rgb]{0.20,0.31,0.29}{#1}}
+\newcommand{\InformationTok}[1]{\textcolor[rgb]{0.32,0.42,0.35}{\textbf{\textit{#1}}}}
+\newcommand{\KeywordTok}[1]{\textcolor[rgb]{0.20,0.31,0.29}{\textbf{#1}}}
+\newcommand{\NormalTok}[1]{\textcolor[rgb]{0.16,0.18,0.17}{#1}}
+\newcommand{\OperatorTok}[1]{\textcolor[rgb]{0.38,0.45,0.40}{\textbf{#1}}}
+\newcommand{\OtherTok}[1]{\textcolor[rgb]{0.51,0.33,0.22}{#1}}
+\newcommand{\PreprocessorTok}[1]{\textcolor[rgb]{0.20,0.31,0.29}{\textit{#1}}}
+\newcommand{\RegionMarkerTok}[1]{\textcolor[rgb]{0.16,0.18,0.17}{#1}}
+\newcommand{\SpecialCharTok}[1]{\textcolor[rgb]{0.63,0.24,0.21}{\textbf{#1}}}
+\newcommand{\SpecialStringTok}[1]{\textcolor[rgb]{0.51,0.33,0.22}{#1}}
+\newcommand{\StringTok}[1]{\textcolor[rgb]{0.51,0.33,0.22}{#1}}
+\newcommand{\VariableTok}[1]{\textcolor[rgb]{0.16,0.18,0.17}{#1}}
+\newcommand{\VerbatimStringTok}[1]{\textcolor[rgb]{0.51,0.33,0.22}{#1}}
+\newcommand{\WarningTok}[1]{\textcolor[rgb]{0.63,0.24,0.21}{\textbf{\textit{#1}}}}
+\usepackage{longtable,booktabs,array}
+\usepackage{calc} % for calculating minipage widths
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\ifLuaTeX
+\usepackage[bidi=basic,shorthands=off,,provide=*]{babel}
+\else
+\usepackage[bidi=default,shorthands=off,,provide=*]{babel}
+\fi
+\ifLuaTeX
+  \usepackage{selnolig} % disable illegal ligatures
+\fi
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+% =====================================================================
+% 结绳 Jiesheng 品牌样式（试排模板）
+% 页面背景保持白色（按用户要求）；月白仅用于代码块底色
+% =====================================================================
+\usepackage{xcolor}
+\usepackage{colortbl}
+
+% ---- 品牌核心色 ----
+\definecolor{jscangdai}{HTML}{344F4A}   % 苍黛：标题 / 主标 / 关键结构
+\definecolor{jszhuqing}{HTML}{789581}   % 竹青：次级强调 / 连接 / 细线
+\definecolor{jszheshi}{HTML}{B47A55}    % 赭石：少量暖色强调
+\definecolor{jsyuebai}{HTML}{F3F1E8}    % 月白：代码块底色
+\definecolor{jsmose}{HTML}{292E2B}      % 墨色：正文
+\definecolor{jsqingci}{HTML}{A5B9A5}    % 青瓷
+\definecolor{jszhusha}{HTML}{B94E43}    % 朱砂
+\definecolor{jssuzhi}{HTML}{FAF9F3}     % 素纸
+\definecolor{jsqinghui}{HTML}{D5DCD3}   % 青灰：分隔 / 表格线
+\definecolor{jszhuqingdark}{HTML}{526B58} % 竹青深色文字变体（5.15:1）
+\definecolor{jszheshidark}{HTML}{815538}  % 赭石深色文字变体（5.64:1）
+
+% 兼容原有样式名
+\colorlet{ink}{jsmose}
+\colorlet{accent}{jscangdai}
+\definecolor{muted}{HTML}{627367}
+\definecolor{codebg}{HTML}{F3F1E8}
+\definecolor{shadecolor}{HTML}{F3F1E8}
+
+% ---- 字体：中文 Noto Sans SC / 英文数字 Inter / 代码 JetBrains Mono ----
+\setmainfont{Inter}
+\setsansfont{Inter}
+\setmonofont{JetBrains Mono}[Scale=0.88]
+\setCJKmainfont{Noto Sans CJK SC}
+\setCJKsansfont{Noto Sans CJK SC}
+\setCJKmonofont{Noto Sans Mono CJK SC}
+
+% ---- TikZ 原生图 ----
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\input{diagrams.tex}
+
+\usepackage{etoolbox}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{float}
+
+% ---- 标题层级：以字重、留白和苍黛建立秩序 ----
+\titleformat{\section}{\Large\bfseries\color{jscangdai}}{}{0em}{}[\vspace{3pt}{\color{jszhuqing}\titlerule[0.5pt]}]
+\titleformat{\subsection}{\large\bfseries\color{jscangdai}}{}{0em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{jscangdai}}{}{0em}{}
+\titlespacing*{\section}{0pt}{2.6ex plus .6ex minus .2ex}{1.2ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{2.0ex plus .4ex minus .2ex}{0.8ex plus .2ex}
+\titlespacing*{\subsubsection}{0pt}{1.6ex plus .3ex minus .2ex}{0.6ex plus .2ex}
+
+% 标题与日期统一为苍黛
+\let\brandoldmaketitle\maketitle
+\renewcommand{\maketitle}{{\color{jscangdai}\brandoldmaketitle}}
+
+% ---- 图片 / 图题 ----
+\floatplacement{figure}{H}
+\setkeys{Gin}{width=\linewidth,keepaspectratio}
+\captionsetup{font=small,labelfont={bf,color=jscangdai},textfont={color=ink},labelsep=quad}
+
+% ---- 表格（长表重复表头由 longtable 负责）----
+\arrayrulecolor{jsqinghui}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.16}
+\AtBeginEnvironment{longtable}{\small}
+\setlength{\LTpre}{8pt}
+\setlength{\LTpost}{8pt}
+
+% 避免长行溢出
+\setlength{\emergencystretch}{3em}
+
+% ---- 页眉：官方横向组合字标 + 分隔线 + 文档名 ----
+\setlength{\headheight}{30pt}
+\setlength{\headsep}{9pt}
+\setlength{\footskip}{20pt}
+
+\newcommand{\jsrepo}{\sffamily\fontsize{8pt}{10pt}\selectfont\color{muted}%
+  jiesheng-codec\,\textperiodcentered\,dev}
+\newcommand{\jslogofull}{\raisebox{-0.42\height}{\includegraphics[height=0.86cm]{brand-lockup.pdf}}}
+\newcommand{\jslogomicro}{\raisebox{-0.42\height}{\includegraphics[height=0.38cm]{brand-micro.pdf}}}
+
+\newcommand{\jsheaderleft}[1]{%
+  \jslogofull
+  \hspace{7pt}{\color{jsqinghui}\rule[-0.15em]{0.5pt}{1.3em}}\hspace{7pt}%
+  {\sffamily\bfseries\fontsize{9pt}{11pt}\selectfont\color{jscangdai}#1}%
+}
+\newcommand{\jsfooter}{%
+  \jslogomicro\hspace{4pt}%
+  {\sffamily\fontsize{8pt}{10pt}\selectfont\color{ink}\thepage\,/\,\pageref{LastPage}}%
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\jsheaderleft{Schema 语言设计}}
+\fancyhead[R]{\jsrepo}
+\fancyfoot[C]{\jsfooter}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{{\color{jszhuqing}\hrule height \headrulewidth width \headwidth}}
+
+% 首页：页眉只放品牌字标与仓库标识，避免与居中大标题重复
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyhead[L]{\jslogofull}%
+  \fancyhead[R]{\jsrepo}%
+  \fancyfoot[C]{\jsfooter}%
+  \renewcommand{\headrulewidth}{0.4pt}%
+}
+
+% ---- 代码块：月白底 + 不跨页 ----
+\AtBeginEnvironment{Shaded}{\small}
+\BeforeBeginEnvironment{Shaded}{\par\noindent\begin{minipage}{\linewidth}}
+\AfterEndEnvironment{Shaded}{\end{minipage}\par}
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+\hypersetup{
+  pdftitle={Schema 语言设计},
+  pdflang={zh-CN},
+  colorlinks=true,
+  linkcolor={jszhuqingdark},
+  filecolor={Maroon},
+  citecolor={Blue},
+  urlcolor={jszhuqingdark},
+  pdfcreator={LaTeX via pandoc}}
+
+\title{Schema 语言设计}
+\usepackage{etoolbox}
+\makeatletter
+\providecommand{\subtitle}[1]{% add subtitle to \maketitle
+  \apptocmd{\@title}{\par {\large #1 \par}}{}{}
+}
+\makeatother
+\subtitle{jiesheng-codec · dev 分支 ·
+docs/design/schema/language-design.zh-CN.md}
+\author{}
+\date{2026-12-29}
+
+\begin{document}
+\maketitle
+
+{
+\hypersetup{linkcolor=}
+\setcounter{tocdepth}{2}
+\tableofcontents
+}
+定义语言命名、ASN.1 映射、Protobuf
+表达及作者扩展。类型执行合同见\href{https://github.com/odango-chan/jiesheng-codec/blob/dev/docs/design/schema/type-system.zh-CN.md}{类型体系}；Language
+到 Rust
+实现设计及形式化义务的映射见\href{https://github.com/odango-chan/jiesheng-codec/blob/dev/docs/design/schema/language-implementation-proof.zh-CN.md}{对应关系设计}。迁移阶段保留原章节编号。
+
+\section{1. Option
+命名与作用域}\label{option-ux547dux540dux4e0eux4f5cux7528ux57df}
+
+候选规范：协议 Option
+及编码格式采用大写（BITS、M、C、O、TLV、LV\_E）；业务字段使用
+snake\_case。定义位于 nas package，消息位于 nas 或其子 package
+时，在显式 import 后优先使用非限定名称，例如
+\texttt{(BITS)}、\texttt{(M).TLV}。其他 package
+使用限定名称。不引入自定义语法糖。
+
+使用 protoc 3.21.12 验证了大写 BITS 和 M.TLV。在 nas 及 nas.fivegmm
+中，限定名称与简写生成的 Descriptor 字节一致；无关 package
+中的简写被拒绝。\href{https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744}{CI
+记录}.
+
+该结果仅覆盖最小 POC，不代表完整 Option 集合或编辑器语义高亮已验证。
+
+\section{2. 基础语义与 ASN.1
+映射}\label{ux57faux7840ux8bedux4e49ux4e0e-asn.1-ux6620ux5c04}
+
+抽象类型优先采用 ITU-T X.680 的术语。Protobuf
+提供对象结构和语言绑定；类型 Option
+补充原生结构不能表达的语义；编码参数由协议 Profile
+解释。名称一致不代表采用 BER 或 PER。
+
+\begin{longtable}[]{@{}llll@{}}
+\toprule\noalign{}
+ASN.1 类型 & Protobuf 表达 & 候选类型 Option & 编码参数示例 \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+BOOLEAN & bool & BOOLEAN & BITS \\
+INTEGER & uint32 / int32 / uint64 & INTEGER & BITS, range \\
+ENUMERATED & enum & ENUMERATED & BITS, numeric mapping \\
+BIT STRING & bytes & BIT\_STRING & SIZE, bit order \\
+OCTET STRING & bytes & OCTET\_STRING & SIZE \\
+NULL & empty message & NULL & profile-defined \\
+SEQUENCE & message & SEQUENCE & DECLARATION\_ORDER \\
+SEQUENCE OF & repeated & SEQUENCE\_OF & COUNT, BOUNDARY \\
+CHOICE & oneof & CHOICE & SELECTOR, CASE \\
+SET & message & SET & pending \\
+SET OF & repeated & SET\_OF & pending \\
+\end{longtable}
+
+NULL、SET、SET\_OF 暂列入术语目录，不承诺本阶段支持。NAS 带 IEI
+的可选字段不直接等同于 ASN.1 SET。SIZE
+表示抽象值的大小约束，不等同于线上 LENGTH 前缀。OPTIONAL、DEFAULT 和
+M/C/O
+分别描述抽象存在性、默认值和协议使用位置，不得互相推导。CONDITION、DELEGATE、BOUNDARY
+及 T/L/V 属于编码或协议扩展，不是 ASN.1 基础类型。
+
+现有
+\href{https://github.com/odango-chan/jiesheng-codec/blob/dev/docs/design/generic-codec/fixtures/nas_options.proto}{编译验证工件}
+保留为上一轮语法证据；本节新命名尚未完成编译验证。以下章节中的旧 Option
+示例是过渡示例，待统一替换，不构成并行正式语法。
+
+\begin{figure}[H]
+\centering
+\resizebox{0.98\linewidth}{!}{\diagramASNOne}
+\caption{ASN.1 抽象类型}
+\end{figure}
+
+\subsection{2.1 编写规则}\label{ux7f16ux5199ux89c4ux5219}
+
+使用标准 Protobuf message、enum、oneof、repeated 和显式
+presence。使用类型化 nas
+自定义选项描述线缆格式。字段编号不表示位偏移。T/V/TV/LV/TLV/LV-E/TLV-E
+是编码组合，不是值类型。M/C/O 是使用位置的协议分类，不是对象基数。
+
+\subsection{2.2 示例：普通 5GMM
+Header}\label{ux793aux4f8bux666eux901a-5gmm-header}
+
+\begin{figure}[H]
+\centering
+\resizebox{0.98\linewidth}{!}{\diagramGmmHeader}
+\caption{普通 5GMM Header 位布局}
+\end{figure}
+
+Header 的字段定义如下。
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\KeywordTok{message}\NormalTok{ Plain5gmmHeader \{}
+  \DataTypeTok{uint32}\NormalTok{ extended\_protocol\_discriminator }\OperatorTok{=} \DecValTok{1}\NormalTok{ [(BITS) }\OperatorTok{=} \DecValTok{8}\NormalTok{];}
+  \DataTypeTok{uint32}\NormalTok{ spare }\OperatorTok{=} \DecValTok{2}\NormalTok{ [(BITS) }\OperatorTok{=} \DecValTok{4}\NormalTok{];}
+  \DataTypeTok{uint32}\NormalTok{ security\_header\_type }\OperatorTok{=} \DecValTok{3}\NormalTok{ [(BITS) }\OperatorTok{=} \DecValTok{4}\NormalTok{];}
+  \DataTypeTok{uint32}\NormalTok{ message\_type }\OperatorTok{=} \DecValTok{4}\NormalTok{ [(BITS) }\OperatorTok{=} \DecValTok{8}\NormalTok{];}
+\NormalTok{\}}
+\end{Highlighting}
+\end{Shaded}
+
+线缆共三个八位组。第二个八位组高四位为 spare，低四位为 security header
+type。普通头的 EPD、spare 和 security header type 固定值约束仍须由
+Profile
+明确声明；本示例未提供完整约束。其他类型的完整可编译示例仍待补齐。
+
+\subsection{2.3
+语义参数与检查要求}\label{ux8bedux4e49ux53c2ux6570ux4e0eux68c0ux67e5ux8981ux6c42}
+
+下表规定每类语义必须明确的信息。参数可以由类型定义、字段选项或 Profile
+提供，但来源必须唯一。表中列出的是设计要求，不是已实现的 Option
+声明。未声明的线缆行为不得由 Load 猜测。
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+语义
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+必须明确的信息
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+必须覆盖的异常与边界
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Boolean / Integer / Enumerated & 位宽、符号、数值映射 &
+未知枚举值、越界、零值存在性 \\
+Bits / Octets & 位数或长度来源、位序 & 截断、填充、父边界 \\
+Sequence & 字段顺序、结束条件 & 重叠、遗漏、尾部剩余 \\
+Choice / Selector & 选择值来源、分支映射、消费所有权 &
+未知选择值、冲突、越界 \\
+SequenceOf / Count & 元素类型、计数来源、终止方式 &
+零计数、无进度、数量不符 \\
+Length / Boundary & 单位、宽度、包含范围、父边界 & 溢出、截断、剩余 \\
+Presence / Condition & M/C/O、识别依据、谓词作用域及用途 &
+缺失、未知、前向依赖 \\
+Constraint & 操作数、关系、方向、检查时点 & 违反约束、操作数不可用 \\
+Delegate & 区域、Profile、局部参数、消费合同 & 无界、不支持、消费不符 \\
+\end{longtable}
+
+默认值仅在版本化合同明确规定时生效。Protobuf 默认值不自动成为 NAS
+线缆默认值。条件、长度和选择值的依赖必须在使用前可用。具体组合规则见第
+3～8 节，Load 检查见第 9～16 节。
+
+\subsection{2.4 ASN.1
+类型覆盖与支持范围}\label{asn.1-ux7c7bux578bux8986ux76d6ux4e0eux652fux6301ux8303ux56f4}
+
+类型目录以 X.680 为参考，不宣称实现完整 ASN.1。下表按 NAS
+优先级划分；是否需要某类型仍以全量协议审计为准。
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+类型族
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+类型
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+本阶段处理
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+基础值 & BOOLEAN、INTEGER、ENUMERATED、BIT STRING、OCTET STRING &
+优先定义 \\
+组合 & SEQUENCE、SEQUENCE OF、CHOICE & 优先定义 \\
+其他组合 & SET、SET OF & 保留；不将无序 IE 直接等同于 SET \\
+其他基础值 & NULL、REAL、OBJECT IDENTIFIER、RELATIVE-OID &
+暂不承诺支持 \\
+字符串 &
+UTF8String、NumericString、PrintableString、IA5String、VisibleString、BMPString、UniversalString
+等 & 暂不新增构造器；按实际字符集与编码合同分析 \\
+时间 & UTCTime、GeneralizedTime、TIME 及日期时间类型 &
+暂不新增构造器；NAS 时间字段不自动采用 ASN.1 时间编码 \\
+特殊类型 & EXTERNAL、EMBEDDED PDV、CHARACTER
+STRING、OID-IRI、RELATIVE-OID-IRI & 延后 \\
+开放类型 & 由类型标识或上下文选择的值类型 & 仅分析显式 Selector 或有界
+Delegate；不引入外部过程状态 \\
+\end{longtable}
+
+\subsection{2.5
+约束与编码参数}\label{ux7ea6ux675fux4e0eux7f16ux7801ux53c2ux6570}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+ASN.1 概念
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+候选表达
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+边界
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+单值、值范围 & VALUE、RANGE & 不决定线上位宽 \\
+SIZE & SIZE & BIT STRING 按位，OCTET STRING 按八位组，集合按元素计数 \\
+OPTIONAL、DEFAULT & 原生 presence 与显式默认值合同 & 不等同于
+M/C/O；默认值不自动决定线上省略 \\
+WITH COMPONENTS & 结构化字段约束 & 与条件存在性分开；明确检查时点 \\
+FROM、PATTERN & 字符集与模式约束 & 延后，按协议需求启用 \\
+扩展标记、集合运算、表约束 & 保留语义映射 & 不承诺完整 X.680/X.682
+支持 \\
+\end{longtable}
+
+BITS、LENGTH、COUNT、SELECTOR、BOUNDARY 属于编码参数。SIZE
+不生成长度前缀，COUNT
+不自动等同于集合大小约束。约束违反与无法确定边界是不同错误。不得通过增加同义
+Option 解决同一语义。具体 Option 类型和字段名须在编译验证前统一评审。
+
+\begin{figure}[H]
+\centering
+\resizebox{0.98\linewidth}{!}{\diagramSizeLength}
+\caption{SIZE 与 LENGTH 对比}
+\end{figure}
+
+示例：RAND 的值大小固定为 16 octets；TV 格式不生成 L。另一种假设的 TLV
+字段可采用 8-bit 长度前缀，同时要求值大小为 4～16 octets。长度 3 或 17
+即使可由前缀表示，也违反 SIZE 约束。该 TLV 是合成示例，不代表具体 NAS
+IE。COUNT 与集合 SIZE 同理：前者定义线上计数，后者限制元素数量。
+
+\subsection{2.6 ASN.1 标准分工与公共 SIZE
+约束}\label{asn.1-ux6807ux51c6ux5206ux5de5ux4e0eux516cux5171-size-ux7ea6ux675f}
+
+\begin{longtable}[]{@{}ll@{}}
+\toprule\noalign{}
+标准 & 设计参考 \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+X.680 & 抽象类型、子类型约束 \\
+X.681 & 信息对象与开放类型 \\
+X.682 & 通用约束与组件关系 \\
+X.683 & 参数化与复用 \\
+X.690 & BER/CER/DER 编码 \\
+X.691 & PER 编码 \\
+\end{longtable}
+
+依据 \href{https://www.itu.int/rec/T-REC-X.680-202102-I/en}{X.680 (2021)
+§51.5.2--51.5.4}，SIZE 单位由父类型确定。
+
+\begin{longtable}[]{@{}ll@{}}
+\toprule\noalign{}
+类型 & SIZE 单位 \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+BIT STRING & bit \\
+OCTET STRING & octet \\
+SEQUENCE OF / SET OF & 元素 \\
+Character String & 字符，而非 octet \\
+\end{longtable}
+
+公共约束仅支持当前候选的固定值与闭区间。零值有效；范围端点必须显式存在，MIN
+不大于 MAX。完整 ASN.1 集合运算暂不支持。LENGTH 的编码单位仍须明确。BIT
+STRING 的逻辑位数不能仅从 bytes 容器长度推断。
+
+候选定义（尚未编译）：
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\KeywordTok{message}\NormalTok{ SizeRange \{}
+  \KeywordTok{optional} \DataTypeTok{uint64}\NormalTok{ MIN }\OperatorTok{=} \DecValTok{1}\NormalTok{;}
+  \KeywordTok{optional} \DataTypeTok{uint64}\NormalTok{ MAX }\OperatorTok{=} \DecValTok{2}\NormalTok{;}
+\NormalTok{\}}
+\KeywordTok{message}\NormalTok{ SizeConstraint \{}
+  \KeywordTok{oneof}\NormalTok{ constraint \{}
+    \DataTypeTok{uint64}\NormalTok{ FIXED }\OperatorTok{=} \DecValTok{1}\NormalTok{;}
+\NormalTok{    SizeRange RANGE }\OperatorTok{=} \DecValTok{2}\NormalTok{;}
+\NormalTok{  \}}
+\NormalTok{\}}
+\KeywordTok{message}\NormalTok{ OctetStringOptions \{}
+\NormalTok{  SizeConstraint SIZE }\OperatorTok{=} \DecValTok{1}\NormalTok{;}
+\NormalTok{\}}
+\CommentTok{// FieldOptions extension, provisional number.}
+\KeywordTok{extend}\NormalTok{ google.protobuf.FieldOptions \{}
+\NormalTok{  OctetStringOptions OCTET\_STRING }\OperatorTok{=} \DecValTok{50011}\NormalTok{;}
+\NormalTok{\}}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\KeywordTok{message}\NormalTok{ AuthenticationParameterRand \{}
+  \DataTypeTok{bytes}\NormalTok{ value }\OperatorTok{=} \DecValTok{1}\NormalTok{ [(OCTET\_STRING).SIZE.FIXED }\OperatorTok{=} \DecValTok{16}\NormalTok{];}
+\NormalTok{\}}
+\KeywordTok{message}\NormalTok{ VariableValue \{}
+  \DataTypeTok{bytes}\NormalTok{ value }\OperatorTok{=} \DecValTok{1}\NormalTok{ [(OCTET\_STRING).SIZE.RANGE }\OperatorTok{=}\NormalTok{ \{ MIN}\OperatorTok{:} \DecValTok{4}\NormalTok{ MAX}\OperatorTok{:} \DecValTok{16}\NormalTok{ \}];}
+\NormalTok{\}}
+\end{Highlighting}
+\end{Shaded}
+
+RAND 是实际 NAS 实例；VariableValue
+为合成实例。固定大小不再提供第二种简写。旧 BITS/OCTETS fixture
+暂保留，待统一迁移及 CI 验证。
+
+\subsection{2.7 公共数值约束与 Option
+分层}\label{ux516cux5171ux6570ux503cux7ea6ux675fux4e0e-option-ux5206ux5c42}
+
+INTEGER
+的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免
+uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED
+使用枚举成员约束，不自动把枚举编号当作线上编码。
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\KeywordTok{message}\NormalTok{ SignedRange \{}
+  \KeywordTok{optional} \DataTypeTok{sint64}\NormalTok{ MIN }\OperatorTok{=} \DecValTok{1}\NormalTok{;}
+  \KeywordTok{optional} \DataTypeTok{sint64}\NormalTok{ MAX }\OperatorTok{=} \DecValTok{2}\NormalTok{;}
+\NormalTok{\}}
+\KeywordTok{message}\NormalTok{ UnsignedRange \{}
+  \KeywordTok{optional} \DataTypeTok{uint64}\NormalTok{ MIN }\OperatorTok{=} \DecValTok{1}\NormalTok{;}
+  \KeywordTok{optional} \DataTypeTok{uint64}\NormalTok{ MAX }\OperatorTok{=} \DecValTok{2}\NormalTok{;}
+\NormalTok{\}}
+\KeywordTok{message}\NormalTok{ IntegerConstraint \{}
+  \KeywordTok{oneof}\NormalTok{ constraint \{}
+    \DataTypeTok{sint64}\NormalTok{ SIGNED\_VALUE }\OperatorTok{=} \DecValTok{1}\NormalTok{;}
+    \DataTypeTok{uint64}\NormalTok{ UNSIGNED\_VALUE }\OperatorTok{=} \DecValTok{2}\NormalTok{;}
+\NormalTok{    SignedRange SIGNED\_RANGE }\OperatorTok{=} \DecValTok{3}\NormalTok{;}
+\NormalTok{    UnsignedRange UNSIGNED\_RANGE }\OperatorTok{=} \DecValTok{4}\NormalTok{;}
+\NormalTok{  \}}
+\NormalTok{\}}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{figure}[H]
+\centering
+\resizebox{0.98\linewidth}{!}{\diagramTypeOptions}
+\caption{Option 分层}
+\end{figure}
+
+\begin{longtable}[]{@{}lll@{}}
+\toprule\noalign{}
+类型 Option & 抽象约束 & 独立编码参数 \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+BOOLEAN & VALUE & BITS、布尔编码映射 \\
+INTEGER & VALUE / RANGE & BITS、符号表示、位序 \\
+ENUMERATED & 成员集合 & BITS、显式编码映射 \\
+BIT\_STRING & SIZE & 位序、逻辑位数 \\
+OCTET\_STRING & SIZE & LENGTH、BOUNDARY \\
+SEQUENCE & 组件约束 & 顺序、局部边界 \\
+SEQUENCE\_OF & SIZE & COUNT、LENGTH、BOUNDARY \\
+CHOICE & 分支约束 & SELECTOR、CASE \\
+\end{longtable}
+
+示例：QFI 的线上宽度为 6 bits；宽度本身只允许表示
+0--63，不能据此断言协议允许全部值。抽象合法域须独立引用协议定义。合成反例：无符号
+8-bit 字段的 RANGE 为 4--16，值 3 可编码但违反约束；值 256
+无法编码。范围端点缺失或反序应在 Load 阶段拒绝。上述候选仅覆盖 64-bit
+整数，不宣称完整 ASN.1 INTEGER 值域。尚未编译。
+
+\subsection{2.8 原生 Protobuf 与类型 Option
+的职责}\label{ux539fux751f-protobuf-ux4e0eux7c7bux578b-option-ux7684ux804cux8d23}
+
+不为原生语法已有的结构重复定义 Option。类型 Option
+只补充协议抽象语义；编码参数独立声明。以下为候选裁决，不代表已实现。
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+类型
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+原生表示
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+必须补充的语义
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+BOOLEAN & bool & 仅在需要时声明固定值与编码映射 \\
+INTEGER & int32/int64/uint32/uint64/sint32/sint64 &
+协议值域、线上位宽与符号表示 \\
+ENUMERATED & enum & 显式线上编码映射及未知值策略 \\
+BIT\_STRING & bytes 或公共包装类型 & 逻辑位数及尾部填充规则 \\
+OCTET\_STRING & bytes & SIZE 约束；无约束时不重复声明类型 \\
+SEQUENCE & message & 明确线上顺序与字段布局 \\
+SEQUENCE\_OF & repeated & SIZE 与线上终止条件 \\
+CHOICE & oneof & Selector、分支编码映射 \\
+\end{longtable}
+
+原生字段编号不表示线上顺序、IEI 或 Selector 值。原生 repeated 不产生 NAS
+Count。原生 bytes 不产生 NAS Length。Protobuf
+默认值不等同于协议默认值。普通 message 不自动等同于
+SEQUENCE；包装类型与消息容器须区分。
+
+\subsection{2.9
+基础类型候选实例}\label{ux57faux7840ux7c7bux578bux5019ux9009ux5b9eux4f8b}
+
+下列代码展示目标语法；Option 声明尚未统一编译。BITS
+是独立编码参数，不重复放入 INTEGER 或 BOOLEAN 类型 Option。公共 Boolean
+包装可复用，但不强制所有 bool 字段包装。
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\KeywordTok{message}\NormalTok{ Boolean \{}
+  \DataTypeTok{bool}\NormalTok{ value }\OperatorTok{=} \DecValTok{1}\NormalTok{ [(BITS) }\OperatorTok{=} \DecValTok{1}\NormalTok{];}
+\NormalTok{\}}
+\KeywordTok{message}\NormalTok{ NasKeySetIdentifier \{}
+\NormalTok{  Boolean tsc }\OperatorTok{=} \DecValTok{1}\NormalTok{;}
+  \DataTypeTok{uint32}\NormalTok{ key\_set\_identifier }\OperatorTok{=} \DecValTok{2}\NormalTok{ [(BITS) }\OperatorTok{=} \DecValTok{3}\NormalTok{];}
+\NormalTok{\}}
+\KeywordTok{message}\NormalTok{ AuthenticationParameterRand \{}
+  \DataTypeTok{bytes}\NormalTok{ value }\OperatorTok{=} \DecValTok{1}\NormalTok{ [(OCTET\_STRING).SIZE.FIXED }\OperatorTok{=} \DecValTok{16}\NormalTok{];}
+\NormalTok{\}}
+\end{Highlighting}
+\end{Shaded}
+
+NAS KSI 示例中 TSC 为 1 bit，标识为 3 bits。Boolean 包装不增加 NAS
+长度或标签；此处采用 0/1 编码，完整 Profile 合同仍待确认。RAND 的 15、17
+octets 均违反 SIZE。KSI 的值 8 超出 3-bit 表示能力；不能仅凭位宽判断
+0--7 的协议适用性。上述为结构摘录，不是完整 NAS 消息。
+
+\subsection{2.10
+分层类型定义与作者扩展原则}\label{ux5206ux5c42ux7c7bux578bux5b9aux4e49ux4e0eux4f5cux8005ux6269ux5c55ux539fux5219}
+
+基础语义保持最小。Schema
+作者可自由定义、组合和复用类型，不强制使用预制包装类型。新增类型若可归约至已支持的基础语义，不需要修改
+Codec。
+
+\begin{figure}[H]
+\centering
+\resizebox{0.98\linewidth}{!}{\diagramTypeLayers}
+\caption{类型分层}
+\end{figure}
+
+\begin{longtable}[]{@{}lll@{}}
+\toprule\noalign{}
+层级 & 职责 & 所有者 \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+L0 & 标准 Protobuf 原生语法 & Protobuf \\
+L1 & 基础 Option、约束及编码合同 & Codec \\
+L2 & 可复用类型，如 Boolean、UInt3 & Schema 作者或公共库 \\
+L3 & 协议类型与消息 & 协议 Schema 作者 \\
+\end{longtable}
+
+基础 Option
+与复用类型必须分文件维护。公共类型库可选；协议作者可以提供自己的类型库。以下目录为候选组织方式，不要求所有作者使用相同目录。
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{schema/}
+\NormalTok{  core/}
+\NormalTok{    options.proto}
+\NormalTok{    constraints.proto}
+\NormalTok{  common/}
+\NormalTok{    types.proto}
+\NormalTok{  nas/}
+\NormalTok{    options.proto}
+\NormalTok{    types.proto}
+\NormalTok{    messages.proto}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{// common/types.proto (excerpt)}
+\KeywordTok{message}\NormalTok{ Boolean \{}
+  \DataTypeTok{bool}\NormalTok{ value }\OperatorTok{=} \DecValTok{1}\NormalTok{ [(BITS) }\OperatorTok{=} \DecValTok{1}\NormalTok{];}
+\NormalTok{\}}
+\KeywordTok{message}\NormalTok{ UInt3 \{}
+  \DataTypeTok{uint32}\NormalTok{ value }\OperatorTok{=} \DecValTok{1}\NormalTok{ [(BITS) }\OperatorTok{=} \DecValTok{3}\NormalTok{];}
+\NormalTok{\}}
+\CommentTok{// nas/types.proto (excerpt)}
+\KeywordTok{message}\NormalTok{ NasKeySetIdentifier \{}
+\NormalTok{  Boolean tsc }\OperatorTok{=} \DecValTok{1}\NormalTok{;}
+\NormalTok{  UInt3 key\_set\_identifier }\OperatorTok{=} \DecValTok{2}\NormalTok{;}
+\NormalTok{\}}
+\end{Highlighting}
+\end{Shaded}
+
+包装消息不是真正的 typedef。Python 对象访问仍为
+ksi.key\_set\_identifier.value。包装类型须通过明确的布局合同归约，不得根据名称或单字段结构猜测。包装不隐式增加
+NAS 标签、长度或填充；显式声明的编码仍须执行。Load
+检查引用、有限展开、边界和约束组合；拒绝不受支持或无法确定布局的定义。不得因复用层引入外部过程
+Context。示例省略 package/import，实际跨包引用遵循标准 Protobuf
+名称解析；尚未编译。
+
+\subsection{2.11 分层类型 POC
+与最小布局语义}\label{ux5206ux5c42ux7c7bux578b-poc-ux4e0eux6700ux5c0fux5e03ux5c40ux8bedux4e49}
+
+\href{https://github.com/odango-chan/jiesheng-codec/actions/runs/52437163817}{CI
+52437163817} 在提交 5019bea 上通过。独立 fixture 验证跨文件引用、Option
+解析、嵌套包装引用、SIZE.FIXED 和 Python 对象访问。此结果不证明 NAS
+编解码正确性。
+
+WRAPPER 与单字段 SEQUENCE
+在线上可以具有相同布局。若对象结构保留嵌套，且没有额外的展开或转换语义，则不需要独立
+WRAPPER 构造器。候选精简方向是统一使用显式
+SEQUENCE，包装仅为作者定义的普通单字段消息。不得根据字段数量推断布局。是否删除
+WRAPPER 仍须通过对照 fixture 与语义合同评审；当前 POC 保留原定义。
+
+\subsection{2.12
+文件职责与命名空间分离原则}\label{ux6587ux4ef6ux804cux8d23ux4e0eux547dux540dux7a7aux95f4ux5206ux79bbux539fux5219}
+
+文件按职责分层，Package
+按类型可见性组织，两者不强制绑定。公共复用类型与协议定义可以分文件而共享
+Package。优先采用标准 Protobuf
+名称解析，使协议字段使用简洁类型名。跨文件仍须显式 import；import
+不等同于命名空间导入。不得为省略限定名复制公共类型或引入语法糖。
+
+候选共享方案：基础 Option 和跨协议公共类型位于 codec
+Package（不同文件）；NAS、PFCP、GTP 位于 codec 的子
+Package。协议作者可在自己的 Package
+定义额外类型。遇到名称冲突时使用完整限定名。最终 Package 组织以 CI
+验证为准。
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{// common/types.proto}
+\KeywordTok{package}\NormalTok{ codec;}
+\CommentTok{// Boolean and UInt3 definitions}
+
+\CommentTok{// nas/types.proto}
+\KeywordTok{package}\NormalTok{ codec.nas;}
+\KeywordTok{import} \StringTok{"common/types.proto"}\NormalTok{;}
+\KeywordTok{message}\NormalTok{ NasKeySetIdentifier \{}
+\NormalTok{  Boolean tsc }\OperatorTok{=} \DecValTok{1}\NormalTok{;}
+\NormalTok{  UInt3 key\_set\_identifier }\OperatorTok{=} \DecValTok{2}\NormalTok{;}
+\NormalTok{\}}
+\end{Highlighting}
+\end{Shaded}
+
+此为名称解析摘录，省略 syntax、基础 Option
+导入和布局声明；尚未执行该候选的 CI。
+
+\subsection{2.13 核心类型 Option
+统一候选}\label{ux6838ux5fc3ux7c7bux578b-option-ux7edfux4e00ux5019ux9009}
+
+父级 Package 简短名称解析（CI 52437773952）和直接 SEQUENCE Option（CI
+52437894178）均已通过。独立 WRAPPER 和 LAYOUT
+不再作为当前候选。公共类型使用显式 SEQUENCE，保留对象嵌套。
+
+八种类型的候选声明见
+\href{https://github.com/odango-chan/jiesheng-codec/blob/dev/docs/design/generic-codec/fixtures/layered/core/options.proto}{core/options.proto}。BOOLEAN、INTEGER、BIT\_STRING、OCTET\_STRING、SEQUENCE\_OF
+使用 FieldOptions；ENUMERATED 使用 EnumOptions，WIRE\_VALUE 使用
+EnumValueOptions；SEQUENCE 使用 MessageOptions；CHOICE 使用
+OneofOptions，CASE 使用 FieldOptions。BITS
+独立于类型约束。该声明仍需完整实例及 CI 验证。未知枚举策略、可变 BIT
+STRING 逻辑长度、符号编码、边界和 Choice 选择器的完整合同尚未闭合。
+
+\subsection{2.14--2.19
+类型语义与审查}\label{ux7c7bux578bux8bedux4e49ux4e0eux5ba1ux67e5}
+
+已迁入\href{https://github.com/odango-chan/jiesheng-codec/blob/dev/docs/design/schema/type-system.zh-CN.md}{类型体系}，以该文档为权威来源。
+
+\end{document}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256" role="img" aria-label="Jiesheng interlaced mark B3-2-open">
+      <defs><mask id="maskB" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse"><rect x="0" y="0" width="256" height="256" fill="white"/>
+      <circle cx="88.00" cy="112.00" r="18" fill="black"/>
+      <circle cx="168.00" cy="112.00" r="18" fill="black"/>
+    </mask><mask id="maskA" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse"><rect x="0" y="0" width="256" height="256" fill="white"/>
+      <circle cx="128.00" cy="112.00" r="18" fill="black"/>
+    </mask></defs>
+      <g transform="translate(0 16)"><g transform="translate(128 112) scale(0.72) translate(-128 -112)"><g transform="rotate(-45 128 112)"><g transform="translate(0 112) scale(1 2.1) translate(0 -112)" fill="none" stroke-linecap="square" stroke-linejoin="round" stroke-width="20" vector-effect="non-scaling-stroke">
+        <path d="M 44 156 L 104 96 L 152 128 L 212 68" stroke="#789581" mask="url(#maskB)"/>
+        <path d="M 44 68 L 104 128 L 152 96 L 212 156" stroke="#344F4A" mask="url(#maskA)"/>
+      </g></g></g></g>
+    </svg>

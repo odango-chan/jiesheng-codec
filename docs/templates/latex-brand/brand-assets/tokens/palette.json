@@ -1,0 +1,33 @@
+{
+  "brand_name_zh": "结绳",
+  "brand_name_en": "Jiesheng",
+  "status": "B3 refinement candidate; not final",
+  "colors": {
+    "cangdai": {
+      "name": "苍黛",
+      "hex": "#344F4A"
+    },
+    "zhuqing": {
+      "name": "竹青",
+      "hex": "#789581"
+    },
+    "zheshi": {
+      "name": "赭石",
+      "hex": "#B47A55"
+    },
+    "yuebai": {
+      "name": "月白",
+      "hex": "#F3F1E8"
+    },
+    "mose": {
+      "name": "墨色",
+      "hex": "#292E2B"
+    }
+  },
+  "logo_direction": "B / 经纬成章: two open-ended continuous zig-zag ribbons, three alternating over-under crossings, no closed loops",
+  "notes": [
+    "The logo is a vector candidate, not a trademark clearance or final approved mark.",
+    "The micro master is a separately tuned drawing; inspect at native pixel size.",
+    "Wordmark SVG uses live text and may use a system fallback font if Noto Sans SC is unavailable."
+  ]
+}
