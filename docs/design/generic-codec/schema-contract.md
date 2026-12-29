@@ -7,6 +7,16 @@
 **Status:** design baseline, pending review  
 **Date:** 2026-12-29
 
+## Review entry point and current limits
+
+This is a review candidate, not a frozen design. NAS has priority. ASN.1 informs type and semantic naming; NAS wire encoding is not BER. PFCP, GTP and PER remain future considerations.
+
+- [Generic execution semantics](semantic-contracts.md)
+- [Grammar coverage and lowering](grammar-coverage.md)
+- [NAS examples, Placement replacement and full audit](../../validation/nas/nas-schema-mapping.md)
+
+The audit baseline is Schema 2.4.0 / Registry v8 (833 rules and 669 message field occurrences). Nested delegation boundaries, condition operand availability and final full mapping dispositions remain open. Candidate mappings are not verified conclusions. Placement remains a legacy-input mapping concept under audit, not a required new-language constructor. Production implementation and design freeze remain deferred.
+
 ## 1. Source inputs
 
 The initial source format is:
