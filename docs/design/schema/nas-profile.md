@@ -652,6 +652,21 @@ Use the [Registry v8 evidence](https://github.com/odango-chan/jiesheng-codec/blo
 
 Keep metadata queryable outside structural evaluation. Preserve unresolved boundaries, per-use charges, first failure and source paths. No candidate table grants additional support or changes the pinned Schema.
 
+<a id="availability-profile"></a>
+### 10.12 Condition availability at NAS sites · PROPOSED
+
+Use [the binding and block inventory](https://github.com/odango-chan/jiesheng-codec/blob/a338fabeb38e0b115931f9d6f6705a8b22eb42e5/docs/validation/nas/nas-schema-mapping.md#availability-nas). Record the producer, controlling evidence and effective instance before enabling a predicate. Separate source relations from structural authority. The following examples refine the review cases in §10.11.
+
+| Site | Evidence and action | Negative control |
+|---|---|---|
+| ReceivedMbsInformation | With address existence set, type 0 selects source and destination IPv4, mask 5. Type 1 gives IPv6, mask 10. The low bit is the first bound target. | Executing all four fields when the block is entered |
+| ProtocolDescriptionEntry | At length 1 the flags field is absent. The presence test stops before reading either child bit. For a present flags field publish its bits only after the octet succeeds. | Treating a truncated required flags octet as absence |
+| SUCI and SOR | Import supi_format from the selected mobile identity. Forward ap through the selected SOR update to its list. | Looking for any matching type in a previous element |
+| PayloadContainer | A committed type 10 selects event notification and 15 selects multiple payloads. Apply the remaining branch only to a known admissible key. | Using an ignored, missing or pending type as a default discriminator |
+| QoS flow | The parameter identifier selects the member. Apply the [UE sending restriction](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) to 07H. Downlink 01H still selects 5QI. | Making every downlink parameter carry EPS bearer identity |
+
+**Open tail cases.** For [IPHC](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1085) test value lengths 3, 4, 5 and 255 octets separately. At 4, type-only and explicitly empty container can collapse to the same wire image. Preserve the open interpretation until the domain and projection are settled. For [ECS](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1105) test no remainder, both flags clear, either flag alone, both set and truncated selected contents. Do not decide the optional indicator from the presence of its still unread children. Resolve the enclosing address policy before testing the tail. These are review cases, not runtime results.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:
