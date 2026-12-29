@@ -668,6 +668,22 @@ P06 和 P08 各有一个可选尾部，没有可合并的相邻条件对。只�
 
 **尾部开放项。** [IPHC](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1085) 分别测试值长度 3、4、5、255 个八位组。长度为 4 时，仅带类型与显式空容器可能具有相同线缆表示。合法域与投影确定前保留待决状态。[ECS](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1105) 测试无余量、两位均清零、各自单独置位、同时置位和被选内容截断。不得从尚未读取的子项存在性决定是否读取可选指示字节。先裁决外层地址策略，再判断尾部。这些是评审用例，尚未运行。
 
+<a id="cycles-profile"></a>
+### 10.13 NAS 前向依赖的处理 · 提案
+
+逐使用点应用[全量条件审计](https://github.com/odango-chan/jiesheng-codec/blob/bd7fd891005d618f89eeb27c12ee4b42a82569ed/docs/validation/nas/nas-schema-mapping.zh-CN.md#cycles-nas)。Decode 投影得到 7 个候选有环分量。Encode 通过测量另增 22 个。剩余环为零以独立证据成立为前提。准入各操作前须评审[证明义务](https://github.com/odango-chan/jiesheng-codec/blob/bd7fd891005d618f89eeb27c12ee4b42a82569ed/docs/verification/formal/formal-verification.zh-CN.md#cycles-proof)。保留原 Registry 供对照。
+
+| 位置 | 证据与处理提案 | 反例 |
+|---|---|---|
+| IPHC，4 处 TLV | 固定 3 字节后按[值边界](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1082)判断。长度 4 保留类型，后续无字节。[容器注释](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1085)支持容器 ⇒ 类型。严格发送仅带类型的形状需要 profile 依据。 | 不消耗下一 IE，不虚构显式空字段。 |
+| ECS，独立入口 | 地址类型按[表](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1105)取低位，保留[图表冲突](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1102)。先处理备用与未指定情形。证明地址和空间数据终点后才读可选指示。保留 00，按位 1 和位 2 分别保护方法与列表。 | 空间范围未知不能授权扫描。缺少已选子项属于截断。 |
+| 载荷，4 个载体 | 导入有效键。两个传输消息的必选 #5 在 #7 前。[注册](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=790) #34/#35 与[控制面](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=832) #9/#10 均要求发送容器时带类型。对这些可选项，网络侧采用 [§7.6.2–3](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=777) 的建议。保留首个允许的出现。 | 迟到且已忽略的 8- 不能选择先前已定界的 7B。无有效键时不选类型化分支。 |
+| QoS 流参数 | [标识](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1063)选择值。[07H](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) 禁令用于移动台发起的 5GSM 发送。关系仅表必要条件。接收时丢弃标识不受支持的参数。 | 下行 01H 无须 EPS 承载标识。仅凭发送禁令无法决定接收动作。 |
+
+对于可选载荷组合，[TS 24.007 §11.2.5](https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf#page=116) 不允许仅因 O 字段缺席诊断缺少条件 IE。载荷有界但无保留键时，记录类型化解释不受支持。将[保留码](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=960) 0、13、14 从原始字节补集中分出。控制面服务请求分别保护 C 类会话标识与 O 类附加信息。类型 8 要求前者。类型 7 允许后者。逆向排除其他值前另查依据。不得从过程状态恢复键。
+
+Encode 先独立测量给定的子项形状，再核对前缀。测量失败不能启用自身分支。逐项对照原有分方向合法域。提案保留仓内固定 Schema 不变。
+
 ## 11. Source → 通用 Plan → Rust 设计 → 形式化保证
 
 每项 NAS 专属映射都应引用稳定源标识，不另建相互竞争的目录：
