@@ -244,6 +244,18 @@ NAS 与 NEWNAS 必须作为不同 SourceContract 隔离加载。固定 NEWNAS �
 
 ### 16.2 示例：普通 5GMM Header
 
+**普通 5GMM Header 位布局**
+
+```mermaid
+block-beta
+columns 8
+EPD["EPD · 8 bits"]:8
+Spare["Spare · 4 bits"]:4 SHT["Security header type · 4 bits"]:4
+MT["Message type · 8 bits"]:8
+classDef wire fill:#d1fae5,stroke:#0d9488,color:#064e3b
+class EPD,SHT,MT wire
+```
+
 以下仅展示候选写法；nas.bits 的最终扩展声明及可编译性尚待复核。
 
 ```proto
@@ -259,6 +271,17 @@ message Plain5gmmHeader {
 
 
 ## 17. 公共类型与复用候选
+
+**Registration Request 共享八位组（见本节末尾示例）**
+
+```mermaid
+block-beta
+columns 8
+TSC["TSC"] KSI["Key set ID · 3 bits"]:3 FOR["FOR"] RT["Registration type · 3 bits"]:3
+NG["ngKSI"]:4 REG["5GS registration type"]:4
+classDef wire fill:#d1fae5,stroke:#0d9488,color:#064e3b
+class TSC,KSI,NG wire
+```
 
 标准 Protobuf 不支持标量类型别名。公共类型可通过 message 封装或 enum 表达。线缆宽度由类型内部字段或使用位置的类型化 Option 声明。封装 message 不自动增加 NAS 长度前缀。
 
@@ -295,6 +318,37 @@ message RegistrationTypeAndKsi {
 
 
 ## 18. NAS 编码组合与使用位置分类
+
+**T/L/V 组合示意（V 宽度由具体 IE 决定）**
+
+```mermaid
+flowchart LR
+subgraph V["V"]
+ v1[V]
+end
+subgraph TV1["TV-1"]
+ t2["T · 4 bits"] --- v2["V · 4 bits"]
+end
+subgraph TV["TV"]
+ t3[T] --- v3[V]
+end
+subgraph LV["LV"]
+ l4["L · 1 octet"] --- v4[V]
+end
+subgraph TLV["TLV"]
+ t5[T] --- l5["L · 1 octet"] --- v5[V]
+end
+subgraph LVE["LV-E"]
+ l6["L · 2 octets"] --- v6[V]
+end
+subgraph TLVE["TLV-E"]
+ t7[T] --- l7["L · 2 octets"] --- v7[V]
+end
+classDef val fill:#d1fae5,stroke:#0d9488,color:#064e3b
+classDef len fill:#fef3c7,stroke:#d97706,color:#78350f
+class v1,v2,v3,v4,v5,v6,v7 val
+class l4,l5,l6,l7 len
+```
 
 T 是类型标识，L 是长度，V 是值。编码格式属于字段使用位置，不属于公共值类型。相同值类型可在不同消息中采用不同格式。
 
