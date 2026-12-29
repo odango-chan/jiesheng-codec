@@ -51,6 +51,8 @@ NULL、SET、SET_OF 暂列入术语目录，不承诺本阶段支持。NAS 带 I
 
 现有 [编译验证工件](fixtures/nas_options.proto) 保留为上一轮语法证据；本节新命名尚未完成编译验证。以下章节中的旧 Option 示例是过渡示例，待统一替换，不构成并行正式语法。
 
+![ASN.1 抽象类型](asn1-schema-layers.zh-CN.svg)
+
 ### 2.1 编写规则
 
 使用标准 Protobuf message、enum、oneof、repeated 和显式 presence。使用类型化 nas 自定义选项描述线缆格式。字段编号不表示位偏移。T/V/TV/LV/TLV/LV-E/TLV-E 是编码组合，不是值类型。M/C/O 是使用位置的协议分类，不是对象基数。
