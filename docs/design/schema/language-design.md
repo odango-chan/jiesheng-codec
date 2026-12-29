@@ -10,6 +10,14 @@ CI verified: protoc 3.21.12; uppercase BITS and M.TLV; qualified/unqualified des
 
 This result covers only the minimal POC, not the complete option catalog or editor semantic highlighting.
 
+<a id="support-authoring"></a>
+
+### 1.1 NAS-R06 · Declaring coverage · PROPOSED
+
+Use the versioned source binding once. Its default `Full` covers every declared entry and operation with the specified outcomes. A separate `Restricted` revision names its parent, retained entries and excluded cases. Each case identifies the root, use site, traffic direction, operation, selector predicate, decision point, reason and source rule. Reference existing typed facts and CaseIds. No second field catalogue, new Protobuf keyword, caller flag or inferred fallback is implied.
+
+For example, one entry may retain the absent case and the clear flag case while excluding the set flag case on Decode. Encode needs its own binding. A missing typed implementation cannot authorize opaque delivery. See [support semantics](semantic-contracts.md#support-domain) and [Load](compilation-design.md#ld-u).
+
 ## 2. Fundamental semantics and ASN.1 mapping
 
 Use ITU-T X.680 terminology for abstract types. Protobuf supplies object structure and language bindings. Type options supply semantics absent from native constructs. The protocol profile interprets encoding parameters. Naming alignment does not imply BER or PER encoding.

@@ -458,7 +458,7 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 - 377 个消息字段通过 2,105 个配对关联到 795 条不同规则。其余 292 个字段仍有外框。独立 IE 另有 43 个配对，其中五个指向已见规则。余下 38 条只出现在 `EcsAddress`（24）、`UeParametersUpdateTransparentContainer`（13）和 `TimeDuration`（1）下。
 - 1,009 处类型化选项引用和 300 处规则间引用全部解析。后者去重为 291 对有向关系。14 条布局规则只通过其他规则被引用。冲突元数据中的 14 处引文另计。选项中 497 处名为 `condition_rule_id` 的引用有 489 处按消息和字段匹配条件绑定，另八处位于备用 IEI 下，指向别名规则。
 - 905 个步骤含 606 个普通字段目标和 30 个真实 oneof 目标，后者含 29 处分支选择和一处判别字节。24 处长度来源字段均可解析。条件绑定表达式中 306 处字段操作数都能按显式或当前绑定的所属类型定位。是否能在使用时取得值仍需检查。
-- 三条不完整规则可从六个不同的消息字段到达。只在受影响的分支设置保护。见[影响路径审计](incomplete-rule-impact-audit.zh-CN.md)。
+- [NAS-R06](incomplete-rule-impact-audit.zh-CN.md#support-cases) 统计 6 个消息字段上的 7 个结构组合。确认分支无法选择更新数据。PFPI 排除后续组件判定。声明可执行范围前先应用 [LD-U](../../design/schema/compilation-design.zh-CN.md#ld-u)。
 
 **处理方式与正确性分开判断。** 保持源就绪状态不变。258 条 Direct 候选只保留过程元数据。456 条 Normalize 候选依赖类型化绑定和边界。114 条 Delegate 候选包含 113 条结构和一条布局。三条 Unsupported 对应不完整路径。两条 Generic gap 需要裁决 C2 退出时的断言方案，以表达配对和互斥。两者均未要求增加协议专用指令。
 

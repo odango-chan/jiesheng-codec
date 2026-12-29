@@ -142,7 +142,8 @@ Read [§§4.3.1 and 4.7.1](../schema/semantic-contracts.md) for the two candidat
 | RV-06 | C4 + C7 | Synthetic A3 splits into key A and value 3. Either owner advances eight bits once. | Two owners or overlapping writers fail Load. Key A and branch B fail Encode. |
 | NAS-R02 | C4 + C5 + C3 | Project the formatted key before L. A1 ends at bit 8. | Octet 0A cannot select Nibble A. Missing L differs from zero L. |
 | NAS-R03 | C11 + C6 + C4 + C3 | Bind direction at the use site. Classify the list before mapping ID to width and value. | A shared ID-only row loses the downlink branch. Eight markers miss 000D. |
-| RV-07 | C2 + C7 | Empty variable block ends at the anchor. Its single following octet has one owner. | A second active trailer or an unowned gap fails Load. Exclude the path if coverage cannot be established. |
+| RV-07 | C2 + C7 | The empty block ends at the anchor. One owner takes the next byte. | Reject an overlapping trailer or a gap at Load. No implicit pruning. |
+| RV-07 | C5 + dispatch | [LD-U](../schema/compilation-design.md#ld-u) checks the decision before the excluded body. | Reject a late guard. A selected exclusion terminates without output. |
 | RV-07 | C3 + C9/C10 | Preserve 00 02 as two opaque octets or require a contracted decoder to consume both. | A delegate returning one octet consumed fails. No implicit switch to opaque on failure. |
 
 **Additional discriminators.** RV-01 uses the [type contract](../schema/type-system.md). The three logical bits 101 occupy A0 in an MSB-first value buffer. Reject A1 under zero-unused-bit storage. Send only three bits. For the explicit enum map A→2, B→5, B must emit 5 even when its Protobuf ordinal is 1. Receive an unmapped 3 only with an explicit preservation policy.

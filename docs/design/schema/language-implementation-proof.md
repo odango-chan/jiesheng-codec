@@ -30,6 +30,8 @@
 
 **NAS-R05 · RV-03/04/05.** Compare [authoring](encoding-rules.md#match-authoring), [scoped matches](semantic-contracts.md#match-count), [LD-M](compilation-design.md#ld-m), [Rust](../generic-codec/rust-runtime.md#match-frame), [proof plan](../../verification/formal/formal-verification.md#match-proof) and [NAS evidence](../../validation/nas/nas-schema-mapping.md#flow-cases). Reuse C2/C4/C6. Propose one bounded expression for typed matches. Keep the external state obligation separate.
 
+**NAS-R06 · RV-07 · PROPOSED.** [Scope](language-design.md#support-authoring) → [required closure](semantic-contracts.md#support-domain) → [LD-U](compilation-design.md#ld-u) → [Rust dispatch](../generic-codec/rust-runtime.md#support-plan) → [proof obligations](../../verification/formal/formal-verification.md#support-proof) → [branch cases](../../validation/nas/incomplete-rule-impact-audit.md#support-cases). Review Load rejection and execution exclusions separately.
+
 ### Review outcome and remaining evidence
 
 **Author assessment · CHANGES REQUIRED before acceptance.** The contracts now make the following disagreements testable. GDR numbers refer to the previous [review](../generic-codec/reviews/generic-design-review-2026-12-28.md).

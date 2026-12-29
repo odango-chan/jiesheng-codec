@@ -189,6 +189,8 @@ Delegation is allowed only with a known handoff boundary. Specify exact region, 
 
 Load returns either an immutable plan with a supported-construct manifest and source provenance, or a typed error identifying source location and failed contract. Static contradictions and unsupported required constructs are rejected during Load. Dynamic facts are checked at Decode/Encode, with proof that the check precedes use.
 
+Apply [LD-U](../schema/compilation-design.md#ld-u) to the source-bound coverage declaration. Include the operation and use-site partition in the manifest. Load cannot infer a smaller contract from runtime capabilities.
+
 ## 17. Required design artifacts
 
 Before freezing the source contract:

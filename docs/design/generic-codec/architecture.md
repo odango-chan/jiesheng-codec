@@ -35,6 +35,8 @@ Output: one immutable ProfilePlan for the uniquely identified, runtime-supported
 
 Load preserves field identity, type, presence, ordering, and wire-affecting metadata; resolves static references/scopes; compiles layouts and only wire-executable conditions, length/count rules, dispatch and Placement plans; preserves SEMANTIC_ONLY conditions as typed non-executable metadata; rejects contradictions, ambiguity, incompleteness, and unsupported required wire constructs; records profile and contract versions. A SEMANTIC_ONLY rule referenced by a wire-layout construct is invalid. Load must not silently drop unknown metadata that can affect wire semantics.
 
+[NAS-R06](../schema/semantic-contracts.md#support-domain) makes admission atomic for the declared scope. A restricted revision must expose its exclusions at Load. A call reaching one stops without output. The parent scope remains a separate claim.
+
 
 
 ### 3.1 Internal Load stages and output granularity

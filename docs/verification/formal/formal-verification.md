@@ -247,6 +247,23 @@ Split on whether A already reaches k. Otherwise exactly k−size(A) places remai
 
 **FM-P7 · Scope limitation.** Fix identical message bytes and plan. Let two admissible prior states differ in the number of retained contributions outside this message. An independent addition to 14 and 15 gives different answers to the UE bound. A deterministic function of those bytes and plan returns one answer. Therefore a local pass cannot imply global compliance without a completeness premise. The arithmetic example is conditional on admissible states and an independent addition. The procedure layer must establish that premise, identity scope and update semantics. This is an external obligation, outside the Codec refinement theorem. All tasks remain proposed.
 
+<a id="support-proof"></a>
+
+### 12.6 NAS-R06 · RV-07 · Load and partial support · PROPOSED
+
+Fix the source and parent identities, coverage declaration B, capability version P, limits and independent [source semantics](../../design/schema/semantic-contracts.md#support-domain). Let N be the required closure. For a retained entry and operation e let X be its calls. Let C be calls reaching an explicit exclusion first under sufficient budget. Let A and F be the ordinary successes (including specified recoveries) and terminal protocol or value failures. Prove `X = A ⊎ F ⊎ C` under invocation preconditions. The executable ordinary domain is `X ∖ C`. Exclusion behavior remains inside the theorem.
+
+| Obligation | Proof method and required observation | Falsifier |
+|---|---|---|
+| SU-P1 · T0/T1 | Under sufficient Load budget prove `Loaded ⇔ ProfileOK ∧ SourceWF` against the independently defined closure. Derive both directions for [LD-U](../../design/schema/compilation-design.md#ld-u). Iterate the finite dependency relation to saturation. Exhibit a predecessor chain for each missing requirement. Compare the manifest through source, IR and plan. | SU-01 yields a salvaged subset or a stale scope passes. |
+| SU-P2 · T1/T3/T4 | Prove total disjoint selection on reachable prefixes. Induct on the dispatch graph and remaining repetition bound. Each cut dominates every use of the missing body. Prove static exclusions by site-specific impossibility. | A late selector, cross-site sharing or skipped duplicate enters a missing child. |
+| SU-P3 · T2/T3/T5 | For each completed entry show containment, positive progress and exact next start. For C require the same first decision, path and location as the independent source, without reading the suffix. Preserve earlier framing failures. | SU-02–09. Move the flag past the count, consume a guessed tail or commit an earlier item. |
+| SU-P4 · T5/T6/T7 | Prove Decode and Encode completeness on their own A sets. Require failure on F and typed `Unsupported` on C. Restrict inverse claims to pairs satisfying both directions and the existing fidelity relation. | SU-10–12. Infer Encode from Decode, inner coverage from opaque bytes or compliance from disputed minima. |
+| SU-P5 · T8 | Simulate [terminal dispatch](../../design/generic-codec/rust-runtime.md#support-plan) with an invocation checkpoint. Prove no output or sibling effects, no budget refund and termination. Vary the budget immediately before and at the cost through the decision. | Earlier exhaustion becomes `Unsupported`, or another call observes staged state. |
+| SU-P6 · T0/T5/T6 | Compare two revisions on common ordinary traces with identical field, policy and boundary bindings and sufficient budgets. Couple steps to preserve values, wire, ends and errors modulo scope identity. Check costs separately. | A newly supported GAD case changes an acknowledgement, or restricting PFPI changes a QFI-only result. |
+
+[Static witnesses](../../validation/nas/incomplete-rule-impact-audit.md#support-cases) check only selected projections. Independent source reconciliation, proof, execution and review remain open. An unavailable full plan cannot serve as the reference oracle.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

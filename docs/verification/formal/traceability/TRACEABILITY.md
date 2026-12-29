@@ -22,7 +22,7 @@ Scope for every row is the design delta against [dev 9b825fa](https://github.com
 | RV-04 | V §3, E §7 · SEQUENCE, R8 | C2 → exit checks §§4.3–4.3.2 | `layout::finish` | T3/T4 | NAS-R05, NAS §4.1.9, LD-F |
 | RV-05 | E §6 · SEQUENCE OF, COUNT | C6 → occurrence and count §§4.7–4.7.2 | `layout::repeat` | T3/T4 | NAS-R01, NAS-R04, NAS-R05, PM-X, NN-P/X, PF-G |
 | RV-06 | E §5 · CHOICE, oneof | C4 → typed key and span §4.5 | `layout::select` | T3/T4 | NAS-R02/R03, NN-P/X, LD-B |
-| RV-07 | L §2, K §9.1 · profile bindings | C7 baseline, C9/C10/C11 → ownership and dispatch §§4.8–4.12 | `descriptor::read`, `load::lower`, `plan::bind`, `plan::dispatch`, `adapter::handoff` | T0/T1/T3 | LD-P/X/D, AR-T, P01–P10 |
+| RV-07 | L §2, K §§9.1, 9.6 · profile bindings | C7 baseline, C9/C10/C11 → ownership and dispatch §§4.8–4.12 | `descriptor::read`, `load::lower`, `plan::bind`, `plan::dispatch`, `adapter::handoff` | T0–T8 | NAS-R06, LD-U, LD-P/X/D, AR-T, P01–P10 |
 
 [WIRE](../../../design/generic-codec/wire-primitives-design.md) · [AR, PM and R8](../../../validation/nas/nas-schema-mapping.md#nas-review) · [P01–P10](../../../validation/nas/placement-vectors.json) · [NN](../../../validation/newnas/README.md) · [PF](../../../validation/pfcp/README.md). Use the full ID as the join key. A suffix sequence such as NN-P/X refers to NN-P and NN-X. Record future review and execution evidence under §4 below.
 
@@ -44,6 +44,11 @@ Scope for every row is the design delta against [dev 9b825fa](https://github.com
 
 - [Match count](../../../design/schema/semantic-contracts.md#match-count) → [LD-M](../../../design/schema/compilation-design.md#ld-m) → [Rust](../../../design/generic-codec/rust-runtime.md#match-frame) → [FM-P1–P6 · T0–T8 and external FM-P7](../formal-verification.md#match-proof) → [FM cases](../../../validation/nas/nas-schema-mapping.md#flow-cases). Static comparisons only. Source changes, procedure scope, proofs and independent review pending.
 - [匹配计数](../../../design/schema/semantic-contracts.zh-CN.md#match-count) → [LD-M](../../../design/schema/compilation-design.zh-CN.md#ld-m) → [Rust](../../../design/generic-codec/rust-runtime.zh-CN.md#match-frame) → [FM-P1–P6 · T0–T8 及外部义务 FM-P7](../formal-verification.zh-CN.md#match-proof) → [FM 案例](../../../validation/nas/nas-schema-mapping.zh-CN.md#flow-cases)。仅有静态比较。源修订、流程范围、证明及独立评审待完成。
+
+**NAS-R06 · RV-07 · PROPOSED** · [#29](https://github.com/odango-chan/jiesheng-codec/pull/29) · [Profile #27 §4.1.1](https://github.com/odango-chan/jiesheng-codec/pull/27) · v8 @ 9b825fa3c61c2a7cc7b39a11663bb8852c2178a5
+
+- [Scope](../../../design/schema/language-design.md#support-authoring) → [required closure](../../../design/schema/semantic-contracts.md#support-domain) → [LD-U](../../../design/schema/compilation-design.md#ld-u) → [Rust](../../../design/generic-codec/rust-runtime.md#support-plan) → [SU-P1–P6 · T0–T8](../formal-verification.md#support-proof) → [SU-01–12](../../../validation/nas/incomplete-rule-impact-audit.md#support-cases). Static projections only. Source binding, minimum length, execution, proofs and re-review open.
+- [声明](../../../design/schema/language-design.zh-CN.md#support-authoring) → [必需闭包](../../../design/schema/semantic-contracts.zh-CN.md#support-domain) → [LD-U](../../../design/schema/compilation-design.zh-CN.md#ld-u) → [Rust](../../../design/generic-codec/rust-runtime.zh-CN.md#support-plan) → [SU-P1–P6 · T0–T8](../formal-verification.zh-CN.md#support-proof) → [SU-01–12](../../../validation/nas/incomplete-rule-impact-audit.zh-CN.md#support-cases)。仅有静态投影。源绑定、最小长度、执行、证明及复审待完成。
 
 ## 1. Evidence baseline
 

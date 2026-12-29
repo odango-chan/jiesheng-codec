@@ -233,13 +233,26 @@ IdentityWF(S)
 
 不得用一个实现约束不明的黑盒谓词代替上述定义。
 
-`RequiredConstructsSupported(P,S)` 成立当且仅当从声明根在每个准入方向可达的线缆构造，均在 P 的版本化能力集合内有绑定，且参数属于准入域。纯元数据依赖需要保留，无需执行槽。未分类的必需扩展不满足 `UnknownOptionPolicy`。源描述是否符合标准须单独判断。
+<a id="support-domain"></a>
+
+#### 2.3.1 RV-07 · 必需路径与支持域 · 提案
+
+令 B 为 S.typedOptions 中随源身份固定的[覆盖声明](language-design.zh-CN.md#support-authoring)。P 给出版本化能力。每项义务按根、引用路径、传输方向、Decode 或 Encode 及可达分支索引。分支规定可观察结果，按需包含规定拒绝、恢复、有界原样交付或签约委托。纯元数据只需保留。
+
+1. `Full` 要求所有声明结果。可选字段需计入可行的出现与缺失分支。缺少样本无法证明不可达。只有经检查证实与引用点的域矛盾，才可从可达集合移除。无法判定时按可能可达处理。
+2. `Restricted` 在降低前单独定义源语义。对每个保留入口，把可达判定划分为原结果和显式终止分支。若有声明优先级，取消歧后的互斥分区。每个终止分支必须仅凭已支持的前提，在首个缺失操作前判定。它结束本次调用，无需知道被排除主体的终点，也不能越过该主体继续。
+3. 令 `N0` 包含准入入口的分发及承诺结果。在有限引用点上计算 `N(i+1) = N(i) ∪ deps_B(N(i))`，用循环体和不变量概括有界重复。沿所有可行的执行边和数据边展开。纳入检查、判据获取、边界、失败效果、外层后续步骤、Encode 计量与写出。终止分支只要求判据及终止动作。其他边依赖的共享目标仍为必需。
+4. 到达最小不动点 N 后，若 N 中存在义务，其准入参数域未被 P 的能力完整覆盖，则 `RequiredUnsupported(P,S)` 成立。`RequiredConstructsSupported(P,S)` 是其否定。独立检查其余 SourceWF 子句。在显式限定的源上检查布局闭合，含每个判定前缀。保留排除引用及来源。未知线缆选项、断裂引用和矛盾仍须拒绝。不能从就绪标签推导终止分支。
+
+在 Load 预算充分时，[LD-U](compilation-design.zh-CN.md#ld-u) 对整个请求统一准入，失败不发布任何计划。加载 B 只确立自身合同。对标准的保真及更大父域的覆盖均需独立证据。
 
 ### 2.4 规范化 Plan
 
 规范化 Plan 是不可变的有限树/图：
 
-`D = (profileId, rootNodes, nodeTable, fieldTable, ruleTable, regionTable, dispatchTable, provenance)`
+`D = (profileId, rootNodes, nodeTable, fieldTable, ruleTable, regionTable, dispatchTable, supportManifest, provenance)`
+
+`supportManifest` 是 B 和经检查闭包按 [LD-U](compilation-design.zh-CN.md#ld-u) 生成的不可变投影。PlanWF 要求每个公布的可达分支与判定边一致，每个排除项均无可执行后继。静态不可达项保留依据，无需执行边。
 
 V1 Plan 是有限无环图（DAG）；任意环必须在 Load 阶段拒绝。多个父节点可以引用同一不可变子 Plan。递归协议 Schema 未来若要支持，必须增加显式递归引用构造器并规定有界执行合同，不能用未经检查的图环表示。
 
@@ -328,7 +341,7 @@ ObsEq 是可观察等价，不是 Descriptor 树相等。比较内容包括：
 1. Encode 可接受域和允许的线上结果；
 2. Decode 可接受域、值、消耗终点和保留信息；
 3. 必须拒绝的类别/阶段；
-4. 合同可观察的资源限制和结构边界。
+4. 合同可观察的资源限制、结构边界、范围身份，以及每项排除的判定、位置和发布效果。
 
 Load 完备性以 SourceWF 和有限支持 Profile 为前提，不要求接受错误 Descriptor。
 
@@ -752,7 +765,7 @@ WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
 
 至少包含以下类型错误：
 - InvalidSource / ContradictoryOption；
-- UnsupportedRequiredConstruct；
+- Load 的 `UnsupportedRequiredConstruct` 与声明终止分支的 `Unsupported`，阶段可区分。
 - UnresolvedReference / AmbiguousReference；
 - UnresolvableDeclaredDependency；
 - InvalidStructuredValue / MissingRequiredField；
@@ -770,9 +783,9 @@ WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
 每个方向定义：
 - A(u)：必须成功的输入；
 - R(u)：必须拒绝的输入；
-- U(u)：超出 Runtime 支持范围，或无法从 Schema/当前输入推导线上执行所需事实的输入。此类线上解释由 Load/Decode/Encode 明确拒绝，不通过调用方 Context 补齐。SEMANTIC_ONLY 适用性元数据不是缺失的线上事实，本身不会使输入变成 unsupported。
+- U(u) 记录支持缺口。在已加载入口内，`U_cut` 是预算充分时首个终止判定命中声明排除项的调用集合。它属于 R，与畸形输入拒绝互斥。必须在该判定返回 `Unsupported`。不得据此推断后缀是否合法。
 
-A 与 R 不相交。U 不得静默接受。合同必须声明 U 属于强制拒绝还是定理范围之外；公共 API 通常应拒绝不支持的必需语义。
+A 与 R 互斥。保留入口的常规执行域扣除 `U_cut`，仍包括协议错误和规定恢复。省略的入口与操作组合没有可调用计划。若已支持的分发器识别出该组合，必须在入口返回 `Unsupported`。未知判别值按自身规则处理。无法解析的必需线缆事实阻断 Load。不得由调用方 Context 补充。单独的 SEMANTIC_ONLY 元数据不构成排除。
 
 ```
 ∀u. A(u) ∧ BudgetSufficient(u) → Success
@@ -782,7 +795,7 @@ A 与 R 不相交。U 不得静默接受。合同必须声明 U 属于强制拒�
 
 永远拒绝的实现不满足完备性；接受所有输入的实现不满足健全性。
 
-BudgetToFirstFault 表示预算足以覆盖首个不可恢复协议错误前的全部必要费用。若预扣更早失败，则以 `ResourceExhausted` 终止。已分类的局部恢复属于成功的外层步骤，仍须正常计费。
+BudgetToFirstFault 覆盖直至首个终止错误或排除判定的全部费用。预扣更早失败则以 `ResourceExhausted` 终止。局部恢复须完整计费。能力缺口不能触发局部恢复。
 
 ### 6.3 错误优先级与原子性
 

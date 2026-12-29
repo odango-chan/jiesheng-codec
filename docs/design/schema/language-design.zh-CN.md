@@ -10,6 +10,14 @@
 
 该结果仅覆盖最小 POC，不代表完整 Option 集合或编辑器语义高亮已验证。
 
+<a id="support-authoring"></a>
+
+### 1.1 NAS-R06 · 声明支持范围 · 提案
+
+在版本化源绑定中统一声明。默认 `Full` 覆盖所有声明的入口、操作及其规定结果。另立 `Restricted` 修订版，写明父版本、保留入口和排除分支。每项指定根、引用点、传输方向、操作、选择谓词、判定位置、原因和源规则。复用已有类型化事实和 CaseId。无需第二份字段目录、新的 Protobuf 关键词、调用方开关或隐式回退。
+
+例如，某入口在 Decode 保留缺失及标志清零分支，排除标志置位分支。Encode 需要独立绑定。缺失类型化实现不能授权原样交付。见[支持域语义](semantic-contracts.zh-CN.md#support-domain)和[加载](compilation-design.zh-CN.md#ld-u)。
+
 ## 2. 基础语义与 ASN.1 映射
 
 抽象类型优先采用 ITU-T X.680 的术语。Protobuf 提供对象结构和语言绑定；类型 Option 补充原生结构不能表达的语义；编码参数由协议 Profile 解释。名称一致不代表采用 BER 或 PER。

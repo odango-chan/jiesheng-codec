@@ -235,14 +235,26 @@ Each conjunct must have a constructive definition and negative examples. In part
 
 Do not use a single opaque predicate whose implementation is unconstrained.
 
-`RequiredConstructsSupported(P,S)` holds precisely when every wire-affecting construction reachable from the declared roots, in each admitted direction, has a binding in the versioned capability set of P with parameters in its admitted domain. A typed metadata-only dependency needs preservation but no execution slot. An unclassified required extension fails `UnknownOptionPolicy`. Source correctness against the standard remains an independent question.
+<a id="support-domain"></a>
+
+#### 2.3.1 RV-07 · Required paths and support domains · PROPOSED
+
+Let B be the [coverage binding](language-design.md#support-authoring) in S.typedOptions, fixed by source identity. P supplies versioned capabilities. Index each obligation by root, use-site path, traffic direction, Decode or Encode, and reachable case. A case specifies its observable result, including prescribed rejection, recovery, bounded opaque delivery or contracted delegation where applicable. Metadata requires preservation only.
+
+1. `Full` requires every declared outcome. Optional presence induces both feasible alternatives. Lack of samples proves neither unreachable. A case may be removed from reachability only by a checked contradiction with the site's domain. Treat undecided reachability conservatively.
+2. `Restricted` specifies a distinct source meaning before lowering. On every retained entry, partition reachable decisions into original outcomes and explicit terminal cuts. Use the effective disjoint cells after any declared priority. Each cut must be decidable from supported prerequisites before the first unavailable operation. It stops the invocation. It needs no endpoint of the excluded body. It cannot resume after that body.
+3. Let `N0` contain admitted entry dispatches and their promised results. Compute `N(i+1) = N(i) ∪ deps_B(N(i))` on finite use sites, summarizing bounded repetitions by their body and invariant. Follow all feasible execution and data edges. Include checks, guard acquisition, limits, failure effects, enclosing continuations, Encode measurement and emission. A cut requires its guard and terminal action only. A shared target needed on another edge remains required.
+4. At the least fixed point N, `RequiredUnsupported(P,S)` means some obligation in N lacks a capability in P for its entire admitted parameter domain. `RequiredConstructsSupported(P,S)` is its negation. Check the other SourceWF conjuncts independently. Check layout closure on the explicitly scoped source, including every decision prefix. Preserve excluded references and provenance. Unknown wire options, broken references and contradictions still fail. A cut cannot be inferred from a readiness tag.
+
+With sufficient Load budget, [LD-U](compilation-design.md#ld-u) admits the whole request or publishes nothing. Loading B establishes only its own contract. Fidelity to the standard and coverage of a larger parent require separate evidence.
 
 ### 2.4 Normalized plan
 
 A normalized plan is an immutable finite tree/graph:
 
-    D = (profileId, rootNodes, nodeTable, fieldTable,
-         ruleTable, regionTable, dispatchTable, provenance)
+`D = (profileId, rootNodes, nodeTable, fieldTable, ruleTable, regionTable, dispatchTable, supportManifest, provenance)`
+
+`supportManifest` is the immutable projection of B and the checked closure described in [LD-U](compilation-design.md#ld-u). PlanWF requires every advertised case to agree with its reachable decision edge and every exclusion to have no executable continuation. A statically impossible case carries its evidence instead of an edge.
 
 Version 1 Plan is a finite acyclic graph (DAG); arbitrary cycles are rejected during Load. Shared immutable subplans may be referenced by multiple parents. Recursive protocol schemas require an explicit future recursive-reference constructor with a bounded execution contract; they are not represented by unchecked graph cycles.
 
@@ -323,7 +335,7 @@ ObsEq is observational equivalence, not descriptor-tree equality. It compares:
 1. Encode admissible domains and permitted wire results;
 2. Decode admissible domains, values, consumed ends, and retained information;
 3. mandatory rejection classes/stages;
-4. contract-visible resource limits and structural bounds.
+4. contract-visible resource limits, structural bounds, scope identity and each exclusion's decision, location and publication effects.
 
 Load completeness is relative to SourceWF and the finite supported profile. It does not require accepting malformed descriptors.
 
@@ -724,7 +736,7 @@ Completeness is not claimed outside the frozen supported Runtime Profile, well-f
 
 Use a typed error algebra with at least:
 - InvalidSource / ContradictoryOption;
-- UnsupportedRequiredConstruct;
+- `UnsupportedRequiredConstruct` at Load and `Unsupported` at a declared execution cut, with distinct stages.
 - UnresolvedReference / AmbiguousReference;
 - UnresolvableDeclaredDependency;
 - InvalidStructuredValue / MissingRequiredField;
@@ -742,9 +754,9 @@ Each error records stage (Load, Encode, Decode, Delegate), stable source/node id
 For each direction define:
 - A(u): inputs that must succeed;
 - R(u): inputs that must reject;
-- U(u): inputs outside Runtime support or whose wire-required facts cannot be derived from the Schema/current input. Such wire interpretations are explicitly rejected by Load/Decode/Encode; they are not repaired with caller-supplied Context. SEMANTIC_ONLY applicability metadata is not a missing wire fact and does not by itself make an input unsupported.
+- U(u) records a support gap. Within a loaded entry, `U_cut` consists of calls whose first terminal decision under sufficient budget selects a declared exclusion. It is a subset of R, disjoint from malformed-input rejection. Require `Unsupported` at that decision. No inference about the excluded suffix follows.
 
-A and R are disjoint. U is not silently accepted. The contract states whether U is mandatory rejection or outside the theorem's quantified scope; public API should normally reject unsupported required semantics.
+A and R are disjoint. On retained entries the ordinary execution domain excludes `U_cut` and still includes protocol errors and prescribed recoveries. Omitted entry/operation pairs have no callable plan. A supported dispatcher recognizing such a pair must return `Unsupported` at entry. An unknown discriminator follows its own rule. An unresolvable required wire fact blocks Load. No caller Context can supply it. SEMANTIC_ONLY metadata alone causes no exclusion.
 
     ∀u. A(u) ∧ BudgetSufficient(u) → Success
     ∀u. R(u) → ¬Success
@@ -752,7 +764,7 @@ A and R are disjoint. U is not silently accepted. The contract states whether U 
 
 An implementation that always rejects fails completeness. An implementation that accepts every input fails soundness.
 
-BudgetToFirstFault means the budget covers every charge up to the first non-recoverable protocol fault. An earlier failed charge terminates with `ResourceExhausted`. A classified local recovery is a successful enclosing step. Charge it in full.
+BudgetToFirstFault covers all charges through the first terminal fault or exclusion. An earlier failed charge terminates with `ResourceExhausted`. Charge classified local recovery in full. A support gap cannot trigger local recovery.
 
 ### 6.3 Error precedence and atomicity
 

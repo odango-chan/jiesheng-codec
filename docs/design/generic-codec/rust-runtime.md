@@ -278,6 +278,16 @@ On error, retain the diagnostic offset. Undo tentative facts, claims, cursor and
 
 For fixed plans, charge per visited edge, predicate, merge and witness copied. Bound live path storage by the sum of cap × maximum path size over active summaries. Reject plans beyond configured limits. Never store these counters in a shared ProfilePlan or retain them across calls.
 
+<a id="support-plan"></a>
+
+#### 10.2.5 RV-07 · Excluded cases · PROPOSED
+
+`ProfilePlan` owns the [LD-U manifest](../schema/compilation-design.md#ld-u). A bound dispatch edge selects an ordinary node or `Unsupported(CaseId)`. Keep the latter as a terminal result with no missing child pointer. Reuse ordinary Selector and presence checks. Preserve each caller's origin when sharing a node. Keep the message path, element indices and charges per invocation.
+
+- Decode validates the enclosing frame and acquires the discriminator once. Apply any earlier prescribed occurrence handling. An ignored duplicate never enters the child. At a cut report scope, operation, rule, indexed path and start bit of the deciding field. Stop before reading excluded bytes. No delegate, scan, skip or sibling follows.
+- Encode validates the selected variant and selector agreement before measuring its body. Missing or conflicting selection facts follow the value error contract. A selected cut fails even during sizing. Report the value path without inventing a bit offset. A Decode exclusion alone says nothing about Encode.
+- On either cut unwind to the call checkpoint. Discard tentative facts, counters, values, spans and output, including earlier successes. Return no committed cursor or bytes. Keep spent budget and the diagnostic. Earlier fatal checks or failed charges win. Keep `UnsupportedRequiredConstruct` for Load and `Unsupported` for a recognized exclusion. Neither permits NAS-R01 recovery.
+
 ### 10.3 Decoded result and optional views
 
 V1 proposes one complete bounded message per call. `DecodedMessage` owns the typed value, consumed bit count and required retained data. A partial stream needs a separate framing decision. Views are derived from the result. They do not change wire acceptance or add another protocol operation.

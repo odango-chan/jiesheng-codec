@@ -62,9 +62,19 @@ Use the [source contract](../generic-codec/schema-contract.md) §§10–19 and [
 | Versioned option bytes, extension number, declaring type and field path | Preserve typed payload, raw identity and provenance. Classify before dropping anything. | **LD-X** Reject unclassified required metadata. If reflection erases extensions, retain a lossless wire view or reject the frontend. |
 | Width, order, length unit, mapped field and selector | Resolve typed expressions, bounded origins, masks and consumer identity. | **LD-B** Bind checked slots. Reject ambiguous keys, cyclic span dependencies and unresolved ownership. |
 | Directional rules and references | Separate metadata, layout guards and checks at exit. Bind the repeat index lexically. | **LD-F** Reject a later unavailable guard. Schedule a pure assertion only after all reads are available. |
-| Entry references and shared definitions | Compute the reachable graph from the declared roots in both directions. | **LD-D** Share immutable code with use-site bindings. Reject a recursive reference or required unsupported descendant. |
+| Entry references and shared definitions | Compute the required closure per use site and operation under [LD-U](#ld-u). | **LD-D** Reject recursion or an unsupported required descendant. Share code only with equivalent bindings. |
 
 A diagnostic path classification cannot narrow the loaded source implicitly. If a required path is incomplete, reject the requested profile. A smaller profile needs an explicit versioned scope and proof that excluded paths cannot be selected as supported. Never drop an optional branch to obtain a successful Load.
+
+For example, a [restricted C9 binding](../../validation/nas/incomplete-rule-impact-audit.md#support-cases) could yield this manifest fragment. The two rows concern handled entries only. Bind absence, frame errors, other fields and Encode independently. The notation illustrates the projection. It does not modify v8.
+
+```text
+scope = Restricted, root = 0xC9, direction = UL, operation = Decode
+site = non_3gpp_delay_budget.delay_budgets[i], decision = flags.bit1
+rule = R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT
+0 -> continue(prefix, QFIPI, bounded QFIs)
+1 -> Unsupported(C-NON-3GPP-DELAY-BUDGET-PF-LIST-BOUNDARY)
+```
 
 **LD-P.** For a known extension compare original bytes, typed interpretation, IR origin and bound node under the same descriptor identity. Repeat after reordering independent declarations and after changing an order-sensitive field. Require observation equivalence only for the former. No parser result is asserted here.
 
@@ -105,3 +115,13 @@ See [§4.5](semantic-contracts.md#choice-key) and [receiver binding](#ld-r).
 2. Resolve each repeated step to a bounded C6 edge. Check C4 membership before reading its payload. Reject ambiguous owners, upward or cross-call paths, unguarded optional values, incomplete duplicate policies, overflow and a cap that loses a required distinction. Reject use of a summary to locate or size its own input.
 3. Lower [CountWhere](semantic-contracts.md#match-count) to a C2 exit expression over a C6 projection. Bind reset, Keep, merge and discard points. Check the cost of visits, active frames and witness paths. Preserve independent rule order. Publish a specialized plan only for supported bindings.
 4. A source without the constraint cannot claim faithful coverage through an implementation convention. Keep [NAS-R05](../../validation/nas/nas-schema-mapping.md#flow-cases) as a versioned source proposal. Reject a claim of complete external-state validation by a message-only plan.
+
+<a id="ld-u"></a>
+
+### 9.6 LD-U · NAS-R06 · Atomic scope admission · PROPOSED
+
+1. Resolve exactly one source identity, binding revision and compatible capability version. Default to `Full` over declared entries. Validate global integrity first. Reject unclassified wire options, stale case references, changed parents or conflicting outcomes. Record all differences from the parent, including missing roots and operations.
+2. Build the [required closure](semantic-contracts.md#support-domain) before specialization. For each static elimination retain a checked impossibility argument. For each dynamic cut require an explicit `Restricted` row with a total deterministic predicate on reachable validated prefixes. Check disjointness and exhaustiveness after priority resolution. Require a supported positive witness per retained entry and operation. Reject an empty scope, holes and unresolved overlaps.
+3. Check Decode reads and Encode selectors separately. The decision must dominate every path to the missing operation, including lookahead, measurement, allocation and shared calls. A selector behind an unknown width, or a continuation that needs the excluded end, fails admission. A mandatory protocol response cannot silently become a capability error. Charge all checks within finite limits.
+4. Require every remaining obligation. On failure report the source site, operation, unsatisfied dependency and witness when available. Publish no subset. To remove an inseparable entry, submit a different reviewed source revision and recheck all shared dependencies. Never retry by dropping a root, a direction, an optional field or an adapter.
+5. On success publish one immutable plan and its queryable manifest together. Bind source digest, parent, scope and capability versions. Each row records entry, path, traffic direction, operation, case, disposition, decision point, rule, reason and evidence. Preserve this projection across IR and plan specialization. Invalidate cached plans when any binding changes. See [runtime](../generic-codec/rust-runtime.md#support-plan) and [witnesses](../../validation/nas/incomplete-rule-impact-audit.md#support-cases).
