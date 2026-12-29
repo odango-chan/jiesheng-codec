@@ -2,7 +2,7 @@
 
 定义语言命名、ASN.1 映射、Protobuf 表达及作者扩展。类型执行合同见[类型体系](type-system.zh-CN.md)；Language 到 Rust 实现设计及形式化义务的映射见[对应关系设计](language-implementation-proof.zh-CN.md)。迁移阶段保留原章节编号。
 
-[推荐 Schema 语法总览 · U 提案](#scalar-author) · [规则关联与 CHOICE · V 提案](#rel-author)
+[推荐 Schema 语法总览 · U 提案](#scalar-author) · [规则关联与 CHOICE · V 提案](#rel-author) · [取消 NAS.F · W 提案](#field-author)
 
 <a id="asn1-principle"></a>
 
@@ -703,6 +703,37 @@ repeated QosFlowParameter parameters = 5;
 ```
 
 计数规则同时指向两端。列表布局按元素类型精确恢复，同级反向引用按同一所有者关系恢复。`local_counter: false` 保留反向引用的缺席状态，计数规则仍然生效。单值布局关联保持显式。不得按字段邻近性推测作用域。[加载器](compilation-design.zh-CN.md#ld-rel)校验[测量合同](encoding-rules.zh-CN.md#rel-encoding)。注册表证据不完整的版本须保留显式关联。
+
+<a id="field-author"></a>
+### 2.6.23 W · 按用途声明字段 · 提案
+
+[上一版 V](#rel-author) 用 `NAS.F` 汇集多个属性。W 在固定版本的封闭模块内删除该扩展及全部用法。保留原生字段、真实 oneof、编号、M/C/O 和注册表。字段可组合不同用途的选项。每项事实只能有一个同级来源。以下摘自[全量实验](../../validation/nas/nas-schema-mapping.zh-CN.md#field-nas)，省略导入和既有消息选项。最后两行分别位于原消息和选择组内。
+
+```protobuf
+message Abba {
+  bytes value = 1 [(NAS.BIND) = "R-DELEGATED-ABBA"];
+}
+
+message OperatorDefinedDnnCriteria {
+  uint32 number_of_dnn_pairs = 1 [(WIRE) = { at: 1 bits: 8 lo: 1 hi: 255 }];
+  repeated OperatorDefinedDnnValue dnn_pairs = 2 [(NAS.MIN_ITEMS) = 1];
+}
+
+// Tmgi
+bytes mbms_service_id = 2 [(WIRE) = { at: 2 bits: 24 }, (NAS.BIND) = "R-DELEGATED-TMGI", (NAS.SOURCE) = WIRE];
+
+// ServiceLevelAaServerAddress.address
+bytes fqdn = 5 [(NAS.BIND) = "R-DELEGATED-FQDN", (NAS.CASE) = 4, (NAS.SOURCE) = WIRE];
+```
+
+| 作者要表达的事实 | W 的写法和限制 |
+|---|---|
+| 值域归属 | `NAS.BIND` 指向一个固定的外部值域规则。若整个记录的直接字段共享规则，可声明 `NAS.DEFAULT_BIND`。使用位置可覆盖可替换的默认关联。规则 ID 本身不授权读写。 |
+| 值来源 | `NAS.SOURCE` 覆盖来源默认值。定宽 bytes 也可能直接来自线缆。`NAS.DEFAULT_SOURCE` 仅作用于普通成员。`ABSENT` 表示来源元数据缺失，字段本身仍可存在。 |
+| 列表 | 原生 repeated 保留顺序。仅对已确认活动时非空的列表提议 `NAS.MIN_ITEMS = 1`。实验只映射旧 REQUIRED_LIST 标志。`NAS.LOCAL_COUNTER = false` 关闭同级别名，计数规则继续生效。 |
+| 组合与例外 | `NAS.CASE` 可与 WIRE、BIND、SOURCE 合用，零码必须保留。`NAS.ORDER`、`NAS.LAYOUT`、`NAS.DECODE_ONLY`、`NAS.VALUE_BITS` 分别描述顺序、单值布局、仅解码存储、外层值位数。`NAS.PREFIX_REPETITION = UNSET` 保留前缀未指定的重数。 |
+
+这是对[开放类型和约束](type-system.zh-CN.md#field-types)的有限映射。默认值属于声明展开，不能补造缺失的协议值。一次只选一个语法版本。禁止混入旧 F 或让独立选项和 M/C/O 重复主张同一事实。扩展编号为试验用途。保留 V 作为对照。
 
 ### 2.7 公共数值约束与 Option 分层
 

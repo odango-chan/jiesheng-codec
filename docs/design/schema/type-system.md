@@ -117,6 +117,13 @@ Elaborate `lo hi` only after resolving the type and measurement. For unsigned in
 
 Keep primitive PB access and existing enum classes. A wrapper would introduce nested presence and a different generated API. Preserve unknown and reserved codes through the profile decision. See [recommended declarations](language-design.md#scalar-author) and [unit controls](../../validation/nas/nas-schema-mapping.md#scalar-tests).
 
+<a id="field-types"></a>
+### 2.5 Open types and list minima · PROPOSED
+
+A type field in [X.681](https://www.itu.int/rec/T-REC-X.681-202102-I/en) clause 14.2 can obtain its actual type from an information object set. A component relation in [X.682](https://www.itu.int/rec/T-REC-X.682-202102-I/en) clause 3.4.1 can relate a key in the current instance to that row. A static external domain reference supplies only a binding. Interpret an open type only with an available key, unique row, resolved payload type and independently established boundary. Without the inner type, retain a bounded raw value only where policy permits. External validity remains unknown.
+
+Under [X.680](https://www.itu.int/rec/T-REC-X.680-202102-I/en) clauses 26 and 51.5, `SEQUENCE SIZE (1..MAX) OF T` constrains the member count of an active list. Intersect type and occurrence constraints. SIZE on T applies to each element separately. Distinguish absence, an empty list and a zero-length element. If the host merges the first two, require independent presence evidence or reject mappings that depend on the distinction. A type-level source default is separate from ASN.1 component DEFAULT.
+
 ## 3. Composite types
 
 | Type | Execution rule | Load check |

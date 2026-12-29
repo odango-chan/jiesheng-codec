@@ -529,6 +529,13 @@ Decode 保持先取得父区授权再访问。Encode 独立测量活动内容，
 
 查表不额外消费线缆八位组。原有取键与扣费仍保留。Decode 区分未知、忽略和不支持出口。Encode 校验成员并测量所选子项后再发布。按 [RL-P5–P6](../../verification/formal/formal-verification.zh-CN.md#rel-proof) 在暂存后注入晚期失败并检查回滚。
 
+<a id="field-runtime"></a>
+### 10.24 字段覆盖的执行表示 · 提案
+
+[加载展开](../schema/compilation-design.zh-CN.md#field-load)后，按类型共享只读正文。位置槽保存有效来源、绑定索引、重数、别名及边界引用。来源缺失用独立状态表示。将声明位置映射留给诊断。Python 继续使用原生字段和 repeated 容器。宿主读取不到的存在性须在转换前核实。
+
+读写仅使用已检查的索引和当前父区。不得按规则字符串再次派发。受限域进入既定拒绝出口。解码借用有界切片。编码在验证后提交暂存结果。两者均保留失败扣费和发布边界。见 [FD-P5–P6](../../verification/formal/formal-verification.zh-CN.md#field-proof)。
+
 ## 11. 整体工程设计验收（不是 Lean 验收）
 
 本地 Rust 切片不是整体实现门禁。只有满足以下条件，完整通用设计才可进入实现：

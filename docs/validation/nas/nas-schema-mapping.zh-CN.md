@@ -2789,6 +2789,61 @@ U 和 S 分别复现 P 的位台账。重跑[掩码实验](#bit-tests)，各比�
 * 独立构造覆盖全部 256 个标识的 QoS Flow Parameter 字节及 Encode 输入。比较 1,039 次解码与 1,039 次编码，包含未知项的不透明内容。检查 66,151 个截断前缀、292 个短子窗口、1,039 个给定长度冲突和 747 个溢出尝试。后置哨兵须留在已消费值之外。本切片不裁定操作合法性、方向策略或接收处置。
 * 重跑[掩码与外框检查](#bit-tests)，每套候选覆盖 474,880 次提取、14,968 次写入、372,805 个局部截点和 235,380 个外框截点。受测观察结果均一致。完整执行、畸形输入组合和独立资源精化仍按 [RL-P1–P6](../../verification/formal/formal-verification.zh-CN.md#rel-proof) 跟踪。
 
+<a id="field-nas"></a>
+### 4.1.44 W · 取消 NAS.F 的代价和证据 · 提案 / 有限测试
+
+固定 [NAS 2.4.0](../../../examples/README.md)（ca-schemas `73b5a7c`，Registry v8）。R 为原始快照。[V](#rel-nas) 是上轮候选。[W](../../design/schema/language-design.zh-CN.md#field-author) 删除扩展定义和所有引用。只改写 177 个所有者的 [230 个字段](field-options-v8.csv)。其余 1,700 个字段声明原样保留。所有版本保留 833 条规则。矩阵按主用途互斥分类。一个位置可有多个属性。
+
+| 类别 | 字段 | 改为裸字段 | 字段净省字符 |
+|---|---:|---:|---:|
+| 委托 | 106 | 0 | 1,141 |
+| 普通来源 | 73 | 58 | 1,871 |
+| 活动列表 | 33 | 0 | 726 |
+| 消息前缀 | 4 | 4 | 144 |
+| 关闭别名 | 5 | 0 | 35 |
+| 组合分支 | 4 | 0 | -16 |
+| 顺序 | 2 | 0 | 14 |
+| 单值布局 | 1 | 0 | 7 |
+| 仅解码 | 1 | 0 | 7 |
+| 外层位宽 | 1 | 0 | -7 |
+| 合计 | 230 | 62 | 3,922 |
+
+#### 声明成本
+
+* 230 个字段中，213 个缩短，17 个变长。62 个不再带字段选项。168 个仍有 222 次选项使用，含 98 次 BIND、56 次 WIRE、33 次 MIN_ITEMS、20 次 SOURCE 和 15 次其他选项。全量裸字段由 587 增至 649，带选项字段由 1,343 降至 1,281。移除 1 个扩展定义，新增 8 个字段扩展和 3 个消息扩展。扩展种类净增 10。
+* 按 V 的单行口径，字段字符由 131,781 降至 127,859。PACK 与 SELECT 合计 2,674。新增 4 条所属类型声明，共 198 字符。可比总量从 134,455 降至 130,731，净省 3,724（2.77%）。相对 U 的 151,931 节省 13.95%。P95 仍为 123，超过 120 字符的字段由 115 降至 112。
+* 计入选项库的顶层 proto 字节由 1,766,505 降至 1,763,357。含导入的描述符由 1,007,377 降至 1,007,131 字节。若只追求文件大小，收益有限。W 的评审重点是能否清楚表达独立属性。暂不冻结扩展编号或直接替换快照。
+
+#### 委托与值来源
+
+[全量委托](delegated-structure-inventory.md)有 123 次引用，涉及 115 条规则。另 17 次位于 M/C/O，沿用 V。F 内 106 次引用对应 100 条规则。59 次按长度定界，41 次固定，4 次使用唯一余区，2 次边界不完整。后两项是 SOR 形状描述与未知包过滤器组件。保持 INCOMPLETE，禁止自动吞掉后继。静态 BIND 不能替代开放类型分派。ABBA 的值域相同，三个位置仍分别使用一次 LV 和两次 TLV。
+
+* 两条 DEFAULT_BIND 覆盖 8 个位置。相对逐处追加 BIND，356 字符降至 122，净省 234。RegistrationWaitRange 的两个计时值各占 1 字节。PlmnIdentity 的六个半字节合占 3 字节。NrCgi 的小区标识为 36 位，5 字节载体的末半字节留给备用位。41 个固定位置中 3 个没有局部位宽，38 个有位宽，其中 7 个不能按规则字节数直接替代字段宽度。
+* 93 个 bytes 的来源为 77 个 DELEGATED 和 16 个 WIRE。13 个整数为 12 个 WIRE 和 1 个 DELEGATED。按载体默认时须覆盖 17 项。全设 DELEGATED 会错 28 项。另 3 项 SOURCE 保留两个 IPv6 前缀分支及 Non3gppDevice 的 6 位标识长度。长度派生关联仍在。
+* 73 个普通来源位置中，58 个只需默认值，14 个仍有界限，1 个保留显式来源和位布局。14 个界限涉及 13 个 bytes 和 1 个整数。保留原数值与单位义务，不能统一解释为字节数。RemoteUeContext 的两个普通子项保留来源缺失。其定宽成员不受影响。
+* [首轮失败](https://github.com/odango-chan/jiesheng-codec/actions/runs/52636903655)暴露 5 个定宽 bytes 先前隐含 WIRE。涉及 Tmgi.mbms_service_id、RemoteUeId64BitString.pruk_id_64bit 及 MbsSecurityKeysSet 的 key_domain_id、msk_id、msk。修复后逐一删除 20 个显式 SOURCE，每次均检出差异。
+
+#### 重数与位置例外
+
+94 个 repeated 字段中 34 个带必需列表标志。33 个在本轮，另一个是受条件约束的 ExtendedCagInformationListEntry.additional_info_items。28 条 COUNT 中 10 条下限为 1。仅 8 条命中本轮必需列表。UrspRuleEnforcementReport.connection_capability_identifiers 和 RemoteUeContextList.remote_ue_contexts 的重数仍可选。反向看，33 项中 25 项没有该正下限证据。按计数下限恢复必需标志会在这两组上产生 27 个差异。每个活动列表仍要独立检查适用的计数区间。
+
+94 个位置涉及 88 种元素类型。本轮 33 个必需列表涉及 30 种元素类型。即使将重数移到元素类型，每种只声明一次也仅少 3 处，而且会把列表约束传播给后续新用途。建议保留在使用位置或具名列表类型上。
+
+保留 5 处同级计数别名关闭、2 处顺序覆盖、1 处单值布局、1 处仅解码存储及 1 处外层位宽。PduSessionModificationRequest 的四个头字段统一保留 UNSET。选择组沿用 V。五个组合分支包括另计入委托的 FQDN。CASE 与位宽或来源并存。
+
+<a id="field-tests"></a>
+#### 复现与证据边界
+
+[CI](https://github.com/odango-chan/jiesheng-codec/actions/runs/52637980546) · [proto / pyi / CSV](https://github.com/odango-chan/jiesheng-codec/actions/runs/52637980546/artifacts/18194970035) · [YAML](https://github.com/odango-chan/jiesheng-codec/blob/1c86113eb26e16d9906274f3f161febaaadd7040/.github/workflows/nas-defaults.yml) · [Options](https://github.com/odango-chan/jiesheng-codec/blob/1c86113eb26e16d9906274f3f161febaaadd7040/experiments/poc/nas-defaults/orthogonal.inc) · [W](https://github.com/odango-chan/jiesheng-codec/blob/1c86113eb26e16d9906274f3f161febaaadd7040/experiments/poc/nas-defaults/orthogonal.py) · [Vectors](https://github.com/odango-chan/jiesheng-codec/blob/1c86113eb26e16d9906274f3f161febaaadd7040/experiments/poc/nas-defaults/field_vectors.py) · [LSP](https://github.com/odango-chan/jiesheng-codec/blob/1c86113eb26e16d9906274f3f161febaaadd7040/experiments/poc/nas-defaults/relation_lsp.py) · [Projection](https://github.com/odango-chan/jiesheng-codec/blob/1c86113eb26e16d9906274f3f161febaaadd7040/experiments/poc/nas-defaults/project.py) · [Replay](https://github.com/odango-chan/jiesheng-codec/blob/1c86113eb26e16d9906274f3f161febaaadd7040/experiments/poc/nas-defaults/replay.go)
+
+1. protoc 3.21.12、Python 3.12.3、protobuf 4.21.12 隔离编译。461 个消息类、1,930 个字段探针、501 个存根类 AST、427 个 IE 位置和规范化字段元数据相同。W 与 V 原始执行投影也相同。与 R 比较时剥离文档出处并沿用 28 个默认 MSB 规范化差异。未声称描述符文件字节相等。
+2. Pyright 1.1.405 命中 461 个类、1,929 个直接成员及 1 个 `for` 辅助函数。Buf 1.76.0 命中 960 个 NAS 扩展、1,388 个属性、27 个选择属性、502 个公共选项、1,286 个公共属性、427 个 IE 类型、310 个其他类型、436 个外框及 55 个 PACK 值。验证语言服务器的定义请求。未验证图形界面或字符串内的规则跳转。
+3. 委托位域核对 152 次提取、608 次写入及 1,488 个短前缀。单测向量为 PLMN `130062`、计时范围 `0103`、小区标识 `1234567890`。列表按活动时非空的假设，每方向检查 1,155 个容量场景。另复跑 66,834 个选择码、278,072 次反向兼容性检查、82 条长度和 28 条计数关联，及每方向 1,039 个 QoS 参数线缆样例。局部预算模型沿用 [V 的限制](#rel-tests)。
+4. 用 [Go 参考引擎](https://github.com/odango-chan/nas-codec/tree/3cadb1057beb3359c482086eae0d3fa986ab2e21) 对照 R 和从 W 自身规范化结果写回 v8 字段选项的描述符。用 [408 个 plain_hex](https://github.com/odango-chan/skill-studio-next/blob/1b57bae367fff9d3caeb6e319bd444233f681e9e/testdata/nas-codec/samples.csv) 和空选项。比较解码消息类型及确定性 PB 值。将同一份结构值分别装入两套描述符，再比较编码字节。错误比较代码、偏移、规则 ID 与类别、字段、上下文键和消息类型。所有比较均无差异。
+5. 两边均为 361 次解码成功、47 次解码拒绝。相同输入编码成功 342 次、拒绝 19 次。339 次逐字节还原。其余 3 次两边产生相同输出，均与原输入不同。按数据行从 1 起计，第 303 行 NotificationResponse 为 4→3 字节，第 405 行 ServiceRequest 为 29→29，第 407 行 UlNasTransport 为 40→40。与[历史分组](https://github.com/odango-chan/skill-studio-next/blob/1b57bae367fff9d3caeb6e319bd444233f681e9e/testdata/nas-codec/replay/858133E342/new/summary.json)一致。
+6. 299 个唯一输入的 8,442 个真前缀和 598 个追加样例均无差异。另测 58 个空对象和 670 个单字段默认构造，两边全部拒绝。这些构造可能归并为相同的 PB 值。
+7. 成功解码涉及 55 种消息。递归遍历 PB 已填充字段，观察到 589 个不同声明，其中改写位置 44 个（31 个委托、9 个来源、4 个头字段）。其余 186 个未观察到，包括全部 33 个必需列表。隐式零值可能不出现在遍历中。CSV 的 unobserved 不表示不可达。外部值域、完整列表语义、畸形组合、资源轨迹和生产 Rust 仍待 [FD-P1–P6](../../verification/formal/formal-verification.zh-CN.md#field-proof) 验证。
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。

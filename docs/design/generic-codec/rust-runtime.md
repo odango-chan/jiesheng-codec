@@ -513,6 +513,13 @@ The [loader](../schema/compilation-design.md#ld-rel) resolves rule strings and g
 
 A selector lookup consumes no extra wire octet. Preserve any original key acquisition and charges. Decode keeps unknown, ignored and unsupported exits distinct. Encode validates the member and measures the selected child before publishing. Inject a late failure after staging and check rollback under [RL-P5–P6](../../verification/formal/formal-verification.md#rel-proof).
 
+<a id="field-runtime"></a>
+### 10.24 Runtime representation of field overrides · PROPOSED
+
+After [Load expansion](../schema/compilation-design.md#field-load), share immutable type bodies. Store effective source, binding index, repetition, alias and boundary references in occurrence slots. Represent absent source separately. Keep declaration locations for diagnostics. Python retains native members and repeated containers. Verify any presence unavailable from the host before conversion.
+
+Use checked indexes and the active parent region for I/O. Never redispatch by rule string. Unsupported uses take the specified rejection path. Decode borrows a bounded slice. Encode commits staged output after validation. Preserve failure charges and publication boundaries in both directions. See [FD-P5–P6](../../verification/formal/formal-verification.md#field-proof).
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

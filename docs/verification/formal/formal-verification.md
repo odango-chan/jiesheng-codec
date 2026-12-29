@@ -811,6 +811,22 @@ Fix a closed registry and import graph, reviewed migration inventory, native des
 
 The [NAS run](../../validation/nas/nas-schema-mapping.md#rel-tests) provides bounded witnesses. The comparison uses a shared observer for several slices. It does not close protocol conformance or independent implementation refinement. All obligations remain open.
 
+<a id="field-proof"></a>
+### 12.35 Eliminating the aggregate field option · FD-P1–P6 · PROPOSED
+
+Establish the [expansion contract](../../design/schema/semantic-contracts.md#field-contract) for supported modules. Fix version, import closure, rules, direction, use instance and initial budget. Read the source explicitly. Expand the candidate from its own descriptors. Check migration completeness with an independent inventory. Prove occurrence lemmas first. Induct over ordered composition and bounded repetition. Lift through shared plans by simulation. All obligations remain open.
+
+| ID | Claim and falsification |
+|---|---|
+| FD-P1 · T0–T1 | Expansion is a deterministic partial function. Compare types, tags, real choices and host presence. Add competing authorities, remove an owner override or change rule kind. Distinguish invalid sources from valid but inequivalent migrations. |
+| FD-P2 · T1–T3 | Preserve domain owner, origin and authorized window separately. Split on fixed, measured, unique remainder and unknown bounds. Challenge per-field rounding with shared masks, spare bits and unknown ends. |
+| FD-P3 · T2–T4 | Preserve active list size domains, order, duplicates, count maps and stop criteria. Challenge absence, empty lists, zero-length elements, adjacent minima, overflow, constants and suppressed aliases. The profile must establish the link between REQUIRED and nonemptiness separately. |
+| FD-P4 · T3–T5 | Simulate Decode on arbitrary prefixes and parent regions. Compare values, presence, disposition, cursor and first error. Drop SOURCE, change code zero or let an unknown delegate consume a successor. |
+| FD-P5 · T3–T6 | Independently prove the Encode domain, measure, bits and failure atomicity for arbitrary supplied structures. Include conflicting counts and incompatible arms outside the image of successful Decode. |
+| FD-P6 · T6–T8 | Compare resource traces, first error and rollback at each budget cut. Prove shared types cannot leak overrides across uses. Relate each path to host and runtime refinement. |
+
+[Finite evidence](../../validation/nas/nas-schema-mapping.md#field-tests) covers selected inputs. The shared Go engine may accept the same erroneous interpretation on both sides. Tests do not prove external protocols, all invalid inputs, cross-version loading or Rust refinement.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

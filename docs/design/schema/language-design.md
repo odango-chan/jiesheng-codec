@@ -2,7 +2,7 @@
 
 Define naming, ASN.1 mapping, Protobuf representation and author extensibility. See [Type system](type-system.md) for execution contracts and [Language–Rust–formal assurance correspondence](language-implementation-proof.md) for the mapping into implementation and proof obligations. Original section identifiers are retained during migration.
 
-[Recommended Schema syntax · proposal U](#scalar-author) · [Rule links and CHOICE · proposal V](#rel-author)
+[Recommended Schema syntax · proposal U](#scalar-author) · [Rule links and CHOICE · proposal V](#rel-author) · [Removing NAS.F · W proposal](#field-author)
 
 <a id="asn1-principle"></a>
 
@@ -703,6 +703,37 @@ repeated QosFlowParameter parameters = 5;
 ```
 
 The count rule names both ends. Recover the list layout by its exact element type and the sibling back-reference by the same-owner relation. `local_counter: false` preserves an absent back-reference while leaving the count rule active. Keep a singular layout link explicit. Never infer scope from field proximity. The [loader](compilation-design.md#ld-rel) validates the [measurement contract](encoding-rules.md#rel-encoding). A version without complete registry evidence must retain explicit links.
+
+<a id="field-author"></a>
+### 2.6.23 W · Field declarations by purpose · PROPOSED
+
+[Variant V](#rel-author) collects several properties in `NAS.F`. W removes that extension and every use in a versioned, closed module. Keep native fields, real oneofs, tags, M/C/O and the registry. Combine options with different purposes. Each fact has one authority at each level. These [tested excerpts](../../validation/nas/nas-schema-mapping.md#field-nas) omit imports and existing message options. The last two lines belong inside the original message and choice respectively.
+
+```protobuf
+message Abba {
+  bytes value = 1 [(NAS.BIND) = "R-DELEGATED-ABBA"];
+}
+
+message OperatorDefinedDnnCriteria {
+  uint32 number_of_dnn_pairs = 1 [(WIRE) = { at: 1 bits: 8 lo: 1 hi: 255 }];
+  repeated OperatorDefinedDnnValue dnn_pairs = 2 [(NAS.MIN_ITEMS) = 1];
+}
+
+// Tmgi
+bytes mbms_service_id = 2 [(WIRE) = { at: 2 bits: 24 }, (NAS.BIND) = "R-DELEGATED-TMGI", (NAS.SOURCE) = WIRE];
+
+// ServiceLevelAaServerAddress.address
+bytes fqdn = 5 [(NAS.BIND) = "R-DELEGATED-FQDN", (NAS.CASE) = 4, (NAS.SOURCE) = WIRE];
+```
+
+| Author intent | W notation and limits |
+|---|---|
+| Domain ownership | `NAS.BIND` references a fixed external domain rule. Use `NAS.DEFAULT_BIND` when direct fields of a record share that rule. An occurrence may override a replaceable default binding. A rule ID grants no I/O authority. |
+| Value origin | `NAS.SOURCE` overrides the source default. Even fixed-width bytes can be wire values. `NAS.DEFAULT_SOURCE` only applies to ordinary members. `ABSENT` denotes missing origin metadata. The field itself may be present. |
+| List | Native repeated preserves order. Propose `NAS.MIN_ITEMS = 1` only for lists confirmed nonempty when active. The trial maps only the old REQUIRED_LIST flag. `NAS.LOCAL_COUNTER = false` suppresses the sibling alias while retaining the count rule. |
+| Composition and exceptions | Combine `NAS.CASE` with WIRE, BIND or SOURCE. Preserve code zero. `NAS.ORDER`, `NAS.LAYOUT`, `NAS.DECODE_ONLY` and `NAS.VALUE_BITS` specify order, singular layout, decode-only storage and outer value width respectively. `NAS.PREFIX_REPETITION = UNSET` retains unspecified repetition on the prefix. |
+
+This is a limited mapping of [open types and constraints](type-system.md#field-types). Declaration defaults never supply missing protocol values. Select one syntax version. Reject legacy F and duplicate authorities across separate options and M/C/O. Extension numbers are experimental. Retain V as a control.
 
 ### 2.7 Shared numeric constraints and option layering
 

@@ -24,6 +24,8 @@
 
 [SY-P1–P6](../../verification/formal/formal-verification.md#syntax-proof) · [Authoring](language-design.md#syntax-author) → [elaboration](compilation-design.md#ld-syntax) → [execution](../generic-codec/rust-runtime.md#syntax-runtime) → [field evidence](../../validation/nas/nas-schema-mapping.md#syntax-nas)
 
+[FD-P1–P6](../../verification/formal/formal-verification.md#field-proof) · [W declarations](language-design.md#field-author) → [Types](type-system.md#field-types) → [Bounds](encoding-rules.md#field-wire) → [Expansion](compilation-design.md#field-load) → [Semantics](semantic-contracts.md#field-contract) → [Execution](../generic-codec/rust-runtime.md#field-runtime) → [Field evidence](../../validation/nas/nas-schema-mapping.md#field-nas)
+
 [RL-P1–P6](../../verification/formal/formal-verification.md#rel-proof) · [Syntax](language-design.md#rel-author) → [Measures](encoding-rules.md#rel-encoding) → [Relations](semantic-contracts.md#rel-contract) → [Load](compilation-design.md#ld-rel) → [Runtime](../generic-codec/rust-runtime.md#rel-runtime) → [Evidence](../../validation/nas/nas-schema-mapping.md#rel-tests)
 
 [SC-P1–P6](../../verification/formal/formal-verification.md#scalar-proof) · [Syntax](language-design.md#scalar-author) → [Types](type-system.md#scalar-types) → [Units](encoding-rules.md#scalar-encoding) → [Semantics](semantic-contracts.md#scalar-contract) → [Admission](compilation-design.md#ld-scalar) → [Execution](../generic-codec/rust-runtime.md#scalar-runtime) → [Evidence](../../validation/nas/nas-schema-mapping.md#scalar-tests)

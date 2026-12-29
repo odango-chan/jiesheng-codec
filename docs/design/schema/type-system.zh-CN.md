@@ -117,6 +117,13 @@ Flags ::= BIT STRING { first(0), third(2) } (SIZE (3))
 
 保留原生 PB 访问方式和现有枚举类。包装会引入嵌套存在性并改变生成 API。未知码和保留码须保留到 Profile 作出处置。见[推荐声明](language-design.zh-CN.md#scalar-author)及[单位对照](../../validation/nas/nas-schema-mapping.zh-CN.md#scalar-tests)。
 
+<a id="field-types"></a>
+### 2.5 开放类型与列表下界 · 提案
+
+[X.681](https://www.itu.int/rec/T-REC-X.681-202102-I/en) 第 14.2 节中的类型字段可由信息对象集提供实际类型。[X.682](https://www.itu.int/rec/T-REC-X.682-202102-I/en) 第 3.4.1 节的组件关系可将当前实例的键关联到该行。静态外部值域引用只给出一个绑定。仅在选择键可用、行唯一、载荷类型确定且边界独立成立时，才按开放类型解释。缺少内层类型时，只能按已授权策略保存有界原始值，不能推断外部合法性。
+
+按 [X.680](https://www.itu.int/rec/T-REC-X.680-202102-I/en) 第 26 和 51.5 节，`SEQUENCE SIZE (1..MAX) OF T` 限制活动列表的成员数。类型约束与使用位置约束取交集。元素类型 T 自身的 SIZE 只约束单个元素。缺席、空列表、零长度元素分别判定。若宿主表示合并了前两者，须另有存在性证据或拒绝依赖该区别的映射。类型级来源默认值与 ASN.1 组件 DEFAULT 分开。
+
 ## 3. 组合类型
 
 | 类型 | 执行规则 | Load 检查 |

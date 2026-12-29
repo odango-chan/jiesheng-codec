@@ -1495,6 +1495,13 @@ Fix a closed registry, source version, direction and occurrence path. Let J be t
 
 Under [admission](compilation-design.md#ld-rel) require equal J, equal T, identical bounds, masks, measurement origins, repetition, presence and event schedules. Decode must choose the same authorized extent and action. Encode must verify the supplied arm, key and measured extent independently. Preserve raw unknown keys where required. Apply [ordered trace equality](#scalar-contract) to success and failure. Equal payload types alone cannot identify a member. See [RL-P1–P6](../../verification/formal/formal-verification.md#rel-proof).
 
+<a id="field-contract"></a>
+#### 16.4.18 Conservativity of field defaults · PROPOSED
+
+Fix version, direction, guard, use path and parent region. Let E denote [Load expansion](compilation-design.md#field-load). Its result includes host identity, domain rule and readiness, source including absence, repetition, effective size domain and unit, position, boundary, alias, choice code and existing [associations](#rel-contract). Retain documentary origins in a separate diagnostic map. For type domain A and occurrence restriction B, the active domain is A ∩ B. An occurrence may replace only designated defaults. It cannot widen hard constraints or promote unknown boundaries to executable ones.
+
+If E agrees at each reachable use and child plans, order, error priority and charge points agree, require DecSpec(V) = DecSpec(W) and separately EncSpec(V) = EncSpec(W) under every equal budget. Observe decoded values, presence, end and disposition. Observe the accepted input domain and encoded bits for supplied inputs. For both compare first error, path, remaining resources and visible state on failure. Compare corresponding locations through the source map. Text offsets may vary. Metadata agreement checks only some premises.
+
 ### 16.5 Admissible and rejected domains
 
 Define:

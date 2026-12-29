@@ -490,3 +490,10 @@ Only a fixed, aligned, direct octet slice with exact occupancy and no transforma
 An omitted link under [V](language-design.md#rel-author) preserves the entire referenced rule. Resolve the owner instance, direction and effective discriminator before selecting a case. A length may measure the following octets, a named field or a constant. Carry the width selector, origin, inclusion policy and active parent. Check representability and checked addition. A value-source override survives even when a derivation is available.
 
 Count selects an encoded list or a constant. An alternate list can have another owner. Resolve its guarded use path before counting. Keep count bounds, transforms, minimum progress and stopping evidence independent. Decode authorizes each read within the current end. Encode measures the active input and checks any supplied counter. Preserve failure order and the charge schedule. A resolved counter grants no additional bytes.
+
+<a id="field-wire"></a>
+### 7.11 Consumption of externally owned values · PROPOSED
+
+A [binding](language-design.md#field-author) identifies the domain owner. The current position and authorized end delimit the available region. Require fixed width, explicit length or a unique remainder before delegation. Members sharing a domain consume their own masks. Account for a record-wide span once. Retain separate spare-bit rules where a carrier exceeds the value width.
+
+Decode checks parent extent and remaining budget before each consumption and verifies progress. An unknown end cannot absorb a successor. Encode independently measures active members and output extent. Check explicit counts, transforms, aliases and short tails. Reject outside the supported domain when no executable boundary exists. Decode-only storage emits no bytes.
