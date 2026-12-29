@@ -1,0 +1,7 @@
+syntax = "proto3";
+package codec.common;
+import "core/options.proto";
+message Boolean { option (LAYOUT) = WRAPPER; bool value = 1 [(BITS) = 1]; }
+message UInt3 { option (LAYOUT) = WRAPPER; uint32 value = 1 [(BITS) = 3]; }
+message UInt4 { option (LAYOUT) = WRAPPER; uint32 value = 1 [(BITS) = 4]; }
+message UInt8 { option (LAYOUT) = WRAPPER; uint32 value = 1 [(BITS) = 8]; }
