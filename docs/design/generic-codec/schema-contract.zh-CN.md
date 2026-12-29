@@ -496,6 +496,8 @@ Placement 是旧 Schema 中描述非连续逻辑字段布局的机制，不是�
 
 既有阶段审计记录了 10 条 Placement 规则、24 个 Segment、27 个目标字段。该盘点不等于全部替代已证明。必须逐条建立旧布局到新布局的映射，并保留尚未裁决的 QoS 尾字段及 Extended LADN 问题。
 
+![Placement 替代结构](placement-replacement.zh-CN.svg)
+
 ```mermaid
 flowchart LR
  A[Legacy Placement] --> B[Explicit wire sequence]
