@@ -376,6 +376,22 @@ For every wire-affecting profile mapping, the NAS evidence set must include:
 
 The current mapping and synthetic cursor checks are audit evidence, not production Codec runtime tests. Preserve `Verified`, `Defective`, `Unresolved`, `Direct`, `Normalize`, `Delegate`, `Generic gap` and `Unsupported` as separate dimensions; an empty review field is not a pass.
 
+<a id="nas-failure"></a>
+
+### 12.1 NAS-R08 · Authentication Request failure contract · PROPOSED
+
+[Table 8.2.1.1.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=781) assigns mandatory LV framing to ABBA. [Field 7](../../../examples/NAS/schema/nas_5gmm.proto#L147-L158) has a one-octet length and [2–255 value octets](../../../examples/NAS/schema/nas_5gmm_ies.proto#L2755-L2774). No inner security interpretation is needed. Assume the preceding four octets have been handled, with no pre-read of L. Count bits from zero. Vary only the admitted input-octet limit, with all other limits sufficient.
+
+| Input (hex) | Limit | Decode observation | Charged input octets |
+|---|---:|---|---:|
+| `7E 00 56 0D 01 00` | 4 | `ResourceExhausted` at bit 32 before L | 4 |
+| `7E 00 56 0D 01 00` | 5 | `InvalidLength` at bit 32 after L | 5 |
+| `7E 00 56 0D` | 4 | `TruncatedInput` at bit 32 before any charge for L | 4 |
+| `7E 00 56 0D 03 00 00` | 5 | `TruncatedInput` at bit 56 before V | 5 |
+| `7E 00 56 0D 02 00 00` | 7 | Success at bit 56 | 7 |
+
+The malformed request must never succeed. Its exact diagnosis depends on the affordable prefix. All failures discard staged header values and return no committed end. Keep the indexed field path, failure position and incurred charges. The error category is a Codec observation. Any higher-layer NAS response is a separate obligation. See [#28](https://github.com/odango-chan/jiesheng-codec/pull/28) for AR-X and the generic proof plan.
+
 ## 13. Open items and exit criteria
 
 The Profile is not ready to be frozen. At minimum, close:
@@ -391,7 +407,8 @@ The Profile is not ready to be frozen. At minimum, close:
 10. NAS-R02/R03 shared masks, pairing direction, list classification and both value branches for each directional key, with [SC-01–13 in #28](https://github.com/odango-chan/jiesheng-codec/pull/28),
 11. NAS-R05 request roles, duplicate handling, local and UE-wide identity counts and receiver actions,
 12. [NAS-R07](#nas-values) role and presence evidence for length and count targets, including the [device identifier](../../../examples/NAS/schema/nas_5gsm_ies.proto#L3226-L3246) whose wire provenance and derivation need a joint binding,
-13. an independent cross-document and protocol-clause review.
+13. [NAS-R08](#nas-failure) independent first-fault, accounting and failure-atomicity witnesses for each claimed operation,
+14. an independent cross-document and protocol-clause review.
 
 Completing this document does not authorize Schema snapshot edits, generic semantic freeze, Rust production implementation, formal-proof completion, merge to main, release or tagging. Any source Schema correction must be proposed and reviewed separately.
 

@@ -377,6 +377,22 @@ Placement 是旧源映射机制，不代表新语言一定需要独立构造器�
 
 当前映射和合成 Cursor 检查属于审计证据，不是生产 Codec Runtime 测试。必须将 `Verified`、`Defective`、`Unresolved` 与 `Direct`、`Normalize`、`Delegate`、`Generic gap`、`Unsupported` 作为不同维度保留；空白评审字段不代表通过。
 
+<a id="nas-failure"></a>
+
+### 12.1 NAS-R08 · Authentication Request 失败合同 · 提案
+
+[表 8.2.1.1.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=781) 将 ABBA 定为必带 LV。[字段 7](../../../examples/NAS/schema/nas_5gmm.proto#L147-L158) 用一字节长度，值占 [2–255 字节](../../../examples/NAS/schema/nas_5gmm_ies.proto#L2755-L2774)。无需解释内部安全语义。假定已处理前四字节，未预读 L。位从零计。仅改变读取输入字节的额度，其余预算充分。
+
+| 输入（十六进制） | 额度 | Decode 观察 | 已计输入字节 |
+|---|---:|---|---:|
+| `7E 00 56 0D 01 00` | 4 | 位 32 读 L 前报 `ResourceExhausted` | 4 |
+| `7E 00 56 0D 01 00` | 5 | 位 32 读 L 后报 `InvalidLength` | 5 |
+| `7E 00 56 0D` | 4 | 位 32 在 L 预扣前报 `TruncatedInput` | 4 |
+| `7E 00 56 0D 03 00 00` | 5 | 位 56 报 `TruncatedInput`，未读 V | 5 |
+| `7E 00 56 0D 02 00 00` | 7 | 成功，终点位 56 | 7 |
+
+畸形请求在任何预算下均不得成功。精确诊断取决于可支付的前缀。所有失败均丢弃暂存头部值且不返回已提交终点。保留带索引字段路径、失败位置和已扣费用。错误类别是 Codec 观察，高层 NAS 响应另行处理。AR-X 和通用证明方案见 [#28](https://github.com/odango-chan/jiesheng-codec/pull/28)。
+
 ## 13. 开放项与退出条件
 
 本 Profile 尚不具备冻结条件。至少需要完成：
@@ -392,7 +408,8 @@ Placement 是旧源映射机制，不代表新语言一定需要独立构造器�
 10. NAS-R02/R03 的共享掩码、配对方向、列表分类及每个方向相关键两侧的值分支，结合 [#28 中的 SC-01–13](https://github.com/odango-chan/jiesheng-codec/pull/28)，
 11. NAS-R05 请求角色、重复处置、局部及 UE 全局标识计数和接收动作，
 12. [NAS-R07](#nas-values) 长度与计数目标的角色及存在性证据，包括需联合绑定线缆来源与派生规则的[设备标识符](../../../examples/NAS/schema/nas_5gsm_ies.proto#L3226-L3246)，
-13. 独立的跨文档和协议条款评审。
+13. [NAS-R08](#nas-failure) 各声明操作的独立首错、记账及失败原子性见证，
+14. 独立的跨文档和协议条款评审。
 
 完成本篇文档不授权修改 Schema 快照、冻结通用语义、启动 Rust 生产实现、宣称形式化证明完成、合入 main、发布或打 Tag。任何源 Schema 修正都必须单独提出和评审。
 
