@@ -129,3 +129,76 @@ def check(k):
     assert counts['truth']==80 and counts['lost-proof']==40
     print('PROBE roles',k,dict(counts))
 check('U')
+
+def sweep():
+    from nascodec.v1 import nas_options_pb2 as n
+    import importlib
+    fieldtypes={}
+    for src in files:
+        for d in importlib.import_module(src[:-6]+'_pb2').DESCRIPTOR.message_types_by_name.values():
+            for f in d.fields: fieldtypes[d.full_name,f.name]=f
+    def compiled(k):
+        ds=dp.FileDescriptorSet.FromString((path/k/'gen/all.pb').read_bytes())
+        rules=next(f for f in ds.file if f.name=='nas_rules.proto').options.Extensions[n.nas_file].rules
+        meta=json.loads((path/k/'gen/norm.json').read_text())
+        table={(b.field.message,b.field.field,r.id):b for r in rules for b in r.condition.bindings}
+        assert len(table)==489
+        def get(owner,field):
+            opt=n.NasFieldMetadata.FromString(bytes.fromhex(meta[owner+'.'+field]))
+            assert opt.presence==n.NAS_IE_PRESENCE_CONDITIONAL
+            return table[owner,field,opt.condition_rule_id],meta
+        return get
+    readers=[compiled(k) for k in 'RPUS']
+    def build(expr,owner,meta,dimensions):
+        if expr.HasField('operand'):
+            op=expr.operand
+            name=(op.field.message or owner,op.field.field)
+            kind=op.DESCRIPTOR.fields_by_name['operator'].enum_type.values_by_number[op.operator].name.split('_OPERATOR_')[-1]
+            if kind=='PRESENT':
+                dimensions[name]=2
+                return lambda env:bool(env[name])
+            spec=n.NasFieldMetadata.FromString(bytes.fromhex(meta['.'.join(name)]))
+            assert 1<=spec.bit_width<=4
+            dimensions[name]=1<<spec.bit_width
+            values=set(op.integer_values)
+            for value in op.enum_values:
+                values.add(fieldtypes[name].enum_type.values_by_name[value].number)
+            assert values and kind in ('IN','EQUALS','NOT_EQUALS')
+            return lambda env:(env[name] in values)!=(kind=='NOT_EQUALS')
+        assert expr.HasField('all_of') or expr.HasField('any_of')
+        joint=expr.HasField('all_of')
+        sub=expr.all_of if joint else expr.any_of
+        children=[build(x,owner,meta,dimensions) for x in sub.operands]
+        assert children
+        return lambda env:(all if joint else any)(x(env) for x in children)
+    totals=Counter()
+    for row in csv.DictReader((path/'P/decl.csv').open()):
+        if not row['decl'].endswith(' [(NAS.C) = {}];'): continue
+        owner='ca.protocol.nas.v1.'+row['owner']
+        guards=[]
+        for reader in readers:
+            binding,meta=reader(owner,row['field'])
+            assert binding.scope==n.NAS_CONDITION_SCOPE_BOTH
+            assert binding.presence_relation==n.NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
+            dims={}
+            fn=build(binding.expression,owner,meta,dims)
+            if guards: assert dims==domain
+            domain=dims
+            guards.append(fn)
+        counts=Counter()
+        for vector in product(*(range(dim) for dim in domain.values())):
+            env=dict(zip(domain,vector))
+            values=[fn(env) for fn in guards]
+            assert len(set(values))==1
+            counts['inputs']+=1
+            counts['true']+=int(values[0])
+            for direction,present in product(('E','D'),(False,True)):
+                allowed=[v==present for v in values]
+                assert len(set(allowed))==1
+                counts['cells']+=1
+                counts['if-dropped']+=int(not allowed[0])
+        print('GUARD',row['owner'],row['field'],dict(counts))
+        totals.update(counts)
+    print('PROBE guards',dict(totals))
+    assert totals['inputs']==908 and totals['cells']==3632
+sweep()
