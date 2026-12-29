@@ -65,6 +65,39 @@ The [joint audit in #28](https://github.com/odango-chan/jiesheng-codec/pull/28) 
 
 A valid local QFI count does not delimit the optional packet filter wrapper in [Non-3GPP Delay Budget](../../../examples/NAS/schema/nas_rules.proto#L817-L876). Preserve its support exclusion.
 
+<a id="nas-child-scope"></a>
+### 2.3 Child calls in 17 layouts · PROPOSED
+
+Use the field decisions in [#28](https://github.com/odango-chan/jiesheng-codec/pull/28). INLINE returns the actual cursor. REGION requires an exact boundary. GROUP retains a single external block. BLOCK preserves the unsupported shape path. The calls below are ordered within each parent. They may have mutually exclusive guards.
+
+| Parent layout | Site, child and primary decision |
+| --- | --- |
+| [RtpMultiplexedMediaIdentificationInformationEntry](../../../examples/NAS/schema/nas_rules.proto#L957-L1027) | CS-01 MidIdentificationTag · REGION |
+| [NonConsecutiveTacList](../../../examples/NAS/schema/nas_rules.proto#L3637-L3655) | CS-02 PlmnIdentity · GROUP |
+| [ConsecutiveTacList](../../../examples/NAS/schema/nas_rules.proto#L3656-L3668) | CS-03 PlmnIdentity · GROUP<br>CS-04 TrackingAreaCode · INLINE |
+| [LadnInformationEntry](../../../examples/NAS/schema/nas_rules.proto#L4188-L4224) | CS-05 FiveGsTrackingAreaIdentityList · REGION |
+| [PagingRestriction](../../../examples/NAS/schema/nas_rules.proto#L4661-L4689) | CS-06 PagingRestrictionPduSessionMasks · REGION |
+| [OperatorDefinedAccessCategoryDefinition](../../../examples/NAS/schema/nas_rules.proto#L5080-L5137) | CS-07 OperatorDefinedStandardizedAccessCategoryOctet · INLINE |
+| [PayloadContainer](../../../examples/NAS/schema/nas_rules.proto#L5969-L6012) | CS-08 PayloadContainerEventNotification · INLINE<br>CS-09 PayloadContainerMultiplePayloads · INLINE |
+| [SorUpdateData](../../../examples/NAS/schema/nas_rules.proto#L7046-L7099) | CS-10 SorPlmnAccessTechnologyList · REGION<br>CS-11 SorAdditionalParameters · INLINE |
+| [SorAdditionalParameters](../../../examples/NAS/schema/nas_rules.proto#L7320-L7383) | CS-12 SorCmci · REGION<br>CS-13 SorSnpnSi · REGION<br>CS-14 SorSnpnSiLs · REGION |
+| [SorSnpnSi](../../../examples/NAS/schema/nas_rules.proto#L7666-L7715) | CS-15 SorSnpnList · REGION<br>CS-16 SorGinList · REGION |
+| [SorSnpnSiLs](../../../examples/NAS/schema/nas_rules.proto#L7910-L7959) | CS-17 SorSnpnInfoList · REGION<br>CS-18 SorGinInfoList · REGION |
+| [SorSnpnInfo](../../../examples/NAS/schema/nas_rules.proto#L8108-L8178) | CS-19 SorTimeValidityInformation · INLINE<br>CS-20 SorLocationAssistanceInformation · INLINE<br>CS-21 SorLocationValidityInformation · INLINE |
+| [SorLocationAssistanceInformation](../../../examples/NAS/schema/nas_rules.proto#L8354-L8412) | CS-22 SorGeographicalAreaDescriptions · BLOCK<br>CS-23 SorTaiOfPlmnList · INLINE<br>CS-24 SorTaiOfSnpnList · INLINE |
+| [SorLocationValidityInformation](../../../examples/NAS/schema/nas_rules.proto#L8770-L8798) | CS-25 SorTacList · INLINE |
+| [NsagTaiList](../../../examples/NAS/schema/nas_rules.proto#L9746-L9772) | CS-26 FiveGsTrackingAreaIdentityList · REGION |
+| [SnpnIdentity](../../../examples/NAS/schema/nas_rules.proto#L10045-L10068) | CS-27 PlmnIdentity · GROUP |
+| [PartialNssaiTrackingAreaIdentityList](../../../examples/NAS/schema/nas_rules.proto#L11297-L11322) | CS-28 FiveGsTrackingAreaIdentityList · REGION |
+
+**Registration Accept.** In a TAI list, distinguish wire count code, logical identities and encoded TACs. For two identities the non-consecutive body occupies 9 octets and the consecutive body 6, excluding the partial header. A shared PLMN consumes 3 octets once. In LADN, validate the positioned TAI length after the DNN before entering the value. Preserve the end for the next entry.
+
+**SOR.** On the update branch require list type 1 before additional parameters can follow the PLMN list or appear alone. AP 1 with type 0 collides with the secured packet remainder under the current field predicates. Block automatic composition pending correction. Do not convert this conflict into an implicit ignore rule. Preserve the [conditional prefix](../../../examples/NAS/schema/nas_rules.proto#L7254-L7294). Both localized lists can reach CS-22. Keep the [17-octet Registration Complete occurrence](../../../examples/NAS/schema/nas_5gmm.proto#L2927-L2940) separate and check its acknowledgement selector.
+
+**Registration Request and transport.** The selected Paging Restriction mask needs two bitmap octets plus up to 30 spare octets inside the IE. For [Payload Container](../../../examples/NAS/schema/nas_rules.proto#L5969-L6012) use the sibling type at the current occurrence. Type 10 selects the event list and 15 the multiple-payload list. Preserve each entry limit, the optional IE delegate and the remaining content delegate. Neither list may consume the next outer IE.
+
+**5GSM packet filter.** For CS-01 the MID flag gates both prefix and contents. A present empty tag has a zero prefix. An absent tag has no prefix. Keep any SDES and RTCP fields outside the child region.
+
 ## 3. Message families, headers and dispatch
 
 ### 3.1 Message family boundary

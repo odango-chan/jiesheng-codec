@@ -66,6 +66,39 @@
 
 [Non-3GPP Delay Budget](../../../examples/NAS/schema/nas_rules.proto#L817-L876) 的本层 QFI 计数成立仍无法界定可选包过滤器包装。保留其支持域排除。
 
+<a id="nas-child-scope"></a>
+### 2.3 17 条布局的子调用 · 提案
+
+采用 [#28](https://github.com/odango-chan/jiesheng-codec/pull/28) 的字段裁决。INLINE 返回实际游标。REGION 要求精确边界。GROUP 保留单一外部块。BLOCK 保持形状路径未支持。下表按父项内的调用顺序排列，各调用可能具有互斥守卫。
+
+| 父布局 | 位置、子类型与首要裁决 |
+| --- | --- |
+| [RtpMultiplexedMediaIdentificationInformationEntry](../../../examples/NAS/schema/nas_rules.proto#L957-L1027) | CS-01 MidIdentificationTag · REGION |
+| [NonConsecutiveTacList](../../../examples/NAS/schema/nas_rules.proto#L3637-L3655) | CS-02 PlmnIdentity · GROUP |
+| [ConsecutiveTacList](../../../examples/NAS/schema/nas_rules.proto#L3656-L3668) | CS-03 PlmnIdentity · GROUP<br>CS-04 TrackingAreaCode · INLINE |
+| [LadnInformationEntry](../../../examples/NAS/schema/nas_rules.proto#L4188-L4224) | CS-05 FiveGsTrackingAreaIdentityList · REGION |
+| [PagingRestriction](../../../examples/NAS/schema/nas_rules.proto#L4661-L4689) | CS-06 PagingRestrictionPduSessionMasks · REGION |
+| [OperatorDefinedAccessCategoryDefinition](../../../examples/NAS/schema/nas_rules.proto#L5080-L5137) | CS-07 OperatorDefinedStandardizedAccessCategoryOctet · INLINE |
+| [PayloadContainer](../../../examples/NAS/schema/nas_rules.proto#L5969-L6012) | CS-08 PayloadContainerEventNotification · INLINE<br>CS-09 PayloadContainerMultiplePayloads · INLINE |
+| [SorUpdateData](../../../examples/NAS/schema/nas_rules.proto#L7046-L7099) | CS-10 SorPlmnAccessTechnologyList · REGION<br>CS-11 SorAdditionalParameters · INLINE |
+| [SorAdditionalParameters](../../../examples/NAS/schema/nas_rules.proto#L7320-L7383) | CS-12 SorCmci · REGION<br>CS-13 SorSnpnSi · REGION<br>CS-14 SorSnpnSiLs · REGION |
+| [SorSnpnSi](../../../examples/NAS/schema/nas_rules.proto#L7666-L7715) | CS-15 SorSnpnList · REGION<br>CS-16 SorGinList · REGION |
+| [SorSnpnSiLs](../../../examples/NAS/schema/nas_rules.proto#L7910-L7959) | CS-17 SorSnpnInfoList · REGION<br>CS-18 SorGinInfoList · REGION |
+| [SorSnpnInfo](../../../examples/NAS/schema/nas_rules.proto#L8108-L8178) | CS-19 SorTimeValidityInformation · INLINE<br>CS-20 SorLocationAssistanceInformation · INLINE<br>CS-21 SorLocationValidityInformation · INLINE |
+| [SorLocationAssistanceInformation](../../../examples/NAS/schema/nas_rules.proto#L8354-L8412) | CS-22 SorGeographicalAreaDescriptions · BLOCK<br>CS-23 SorTaiOfPlmnList · INLINE<br>CS-24 SorTaiOfSnpnList · INLINE |
+| [SorLocationValidityInformation](../../../examples/NAS/schema/nas_rules.proto#L8770-L8798) | CS-25 SorTacList · INLINE |
+| [NsagTaiList](../../../examples/NAS/schema/nas_rules.proto#L9746-L9772) | CS-26 FiveGsTrackingAreaIdentityList · REGION |
+| [SnpnIdentity](../../../examples/NAS/schema/nas_rules.proto#L10045-L10068) | CS-27 PlmnIdentity · GROUP |
+| [PartialNssaiTrackingAreaIdentityList](../../../examples/NAS/schema/nas_rules.proto#L11297-L11322) | CS-28 FiveGsTrackingAreaIdentityList · REGION |
+
+**Registration Accept。** TAI 列表须区分线上计数码、逻辑身份数和编码 TAC 数。两个身份的非连续主体占 9 个八位组，连续主体占 6 个，均不含部分列表头。共享 PLMN 只消费一次 3 个八位组。LADN 中进入值部分前须在 DNN 之后核对定位的 TAI 长度。为下一条目保留终点。
+
+**SOR。** 在更新分支中，附加参数跟随 PLMN 列表或单独出现均要求列表类型为 1。当前字段谓词下 AP 为 1 且类型为 0 会与安全包余量冲突。修正前阻断自动组合。不得将冲突转换为隐式忽略规则。保留[条件前缀](../../../examples/NAS/schema/nas_rules.proto#L7254-L7294)。两种本地化列表均可到达 CS-22。独立处理 [Registration Complete 的 17 八位组位置](../../../examples/NAS/schema/nas_5gmm.proto#L2927-L2940)，核对确认分支选择依据。
+
+**Registration Request 与传输消息。** 选中的 Paging Restriction 掩码需要两个位图八位组及至多 30 个备用八位组，均限于当前 IE。[Payload Container](../../../examples/NAS/schema/nas_rules.proto#L5969-L6012) 使用当前出现位置的兄弟类型。类型 10 选择事件列表，15 选择多载荷列表。保留每个条目的边界、可选 IE 委托及剩余内容委托。两个列表均不得消费下一个外层 IE。
+
+**5GSM 包过滤器。** CS-01 的 MID 标志同时控制前缀与内容。存在的空标签带零前缀。缺失标签没有前缀。SDES 与 RTCP 字段留在子区域之外。
+
 ## 3. 消息族、Header 与分派
 
 ### 3.1 消息族边界
