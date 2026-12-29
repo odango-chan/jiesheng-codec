@@ -1,0 +1,21 @@
+name: NAS PB inheritance audit
+on:
+  push:
+    branches: [audit/nas-pb-defaults-20261229]
+permissions:
+  contents: read
+jobs:
+  descriptors:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install compiler and Python library
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y protobuf-compiler python3-protobuf
+          protoc --version
+      - name: Compare unmodified and inherited PB classes in separate interpreters
+        run: /usr/bin/python3 experiments/poc/nas-defaults/compare.py

@@ -1,0 +1,50 @@
+syntax = "proto3";
+package NAS;
+import "google/protobuf/descriptor.proto";
+import "nascodec/v1/nas_options.proto";
+
+message Slot {
+  enum Form { FORM_UNSPECIFIED = 0; V = 1; TV = 2; TV4 = 3; LV = 4; LV_E = 5; TLV = 6; TLV_E = 7; }
+  enum Role { ROLE_UNSPECIFIED = 0; HEADER = 1; SPARE = 2; }
+  enum Source { SOURCE_UNSPECIFIED = 0; WIRE = 1; DELEGATED = 2; ABSENT = 3; }
+  enum Multiplicity { UNSET = 0; REQUIRED_LIST = 1; OPTIONAL_LIST = 2; }
+  optional Form form = 1;
+  optional uint32 iei = 2;
+  optional uint32 min_octets = 3;
+  optional uint32 max_octets = 4;
+  optional uint32 at = 5;
+  optional uint32 msb = 6;
+  optional uint32 bits = 7;
+  optional uint64 lo = 8;
+  optional uint64 hi = 9;
+  optional Role role = 10;
+  optional Source source = 11;
+  optional uint32 order = 12;
+  optional string layout = 13;
+  optional string count = 14;
+  optional string counted_by = 15;
+  optional string length = 16;
+  optional string width = 17;
+  optional string tail = 18;
+  optional string delegate = 19;
+  optional string check = 20;
+  optional string selector = 21;
+  optional uint32 code = 22;
+  optional nascodec.v1.NasDiscriminatorKind code_kind = 23;
+  optional nascodec.v1.NasDiscriminatorSourceKind origin = 24;
+  optional string ancestor = 25;
+  optional Multiplicity multiplicity = 26;
+  optional bool decode_only = 27;
+  optional uint32 value_bits = 28;
+  optional bool omit_li = 29;
+}
+extend google.protobuf.FieldOptions {
+  optional Slot M = 58001;
+  optional Slot C = 58002;
+  optional Slot O = 58003;
+  optional Slot F = 58004;
+}
+enum Prefix { PREFIX_UNSPECIFIED = 0; MM = 1; SM = 2; PROTECTED = 3; }
+extend google.protobuf.MessageOptions {
+  optional Prefix PREFIX = 58005;
+}
