@@ -76,7 +76,7 @@ The table specifies information required for each semantic family. A type, field
 | Bits / Octets | Bit count or length source, bit order | Truncation, padding, parent boundary |
 | Sequence | Field order, termination | Overlap, omission, trailing data |
 | Choice / Selector | Ordered typed key components, case predicates, framing, branch or receive action, span owner | Missing component, ambiguous key, conflicting framing, overrun |
-| SequenceOf / Count | Element type, count source, termination | Zero count, no progress, count mismatch |
+| SequenceOf / Count | Element type, source, admissible interval per case, termination and owner of the remainder | Forbidden zero, count mismatch, ambiguous end, no progress |
 | Length / Boundary | Unit, width, inclusion, parent boundary | Overflow, truncation, remainder |
 | Presence / Condition | M/C/O, recognition, predicate scope and purpose | Absence, unknown, forward dependency |
 | Constraint | Operands, relation, direction, check point | Violation, unavailable operand |

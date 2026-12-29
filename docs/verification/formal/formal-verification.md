@@ -152,7 +152,7 @@ Let `R(r,m)` relate Rust state r to model state m. It equates plan identity, liv
 | RV-02 | Given a well-formed checkpoint, induct on the journal suffix. Successful completion restores the parent frame at the specified end. Failure restores entry data and masks with monotone cumulative usage. | Undoing length alone corrupts a shared byte. |
 | RV-03 | Induct over lexical bindings. Two environments equal on the declared read set produce the same decision. Distinguish absence, default and unavailable facts. | A previous instance changes a later decision. |
 | RV-04 | Induct over the staged prefix. Show the pairing scan agrees with the two neighbor predicates. A pending key at exit fails. No check can change the cursor. | A non-adjacent pair passes a set-based check. |
-| RV-05 | Induct on remaining count or region. Split on marker ownership. Prove stable projection of Keep items with original paths under §12.2. | An overwritten first value, compressed physical indices or zero-width iteration without descent. |
+| RV-05 | Induct on remaining count or region. Separate case domains, child limits and continuation ownership (§12.4) from ordered projection (§12.2). | A derived zero violates a positive minimum, a suffix is counted as an item or a loop fails to progress. |
 | RV-06 | Partition complete typed keys. Prove one decision for framing and branch, one physical consumer and no inactive branch effects. | An ID-only selector chooses the wrong width, or parent and branch both advance. |
 | RV-07 | For every reachable use site, compare source and IR observations, then IR and bound nodes. Induct on DAG height. Assume only the declared delegate postcondition. Check both directions and unsupported paths separately. | Sharing across two sites loses the error path or changes a bound. |
 
@@ -203,6 +203,23 @@ Use [§4.5](../../design/schema/semantic-contracts.md#choice-key), [LD-S](../../
 | SP-06 · T8 | Relate each Rust frame to the model checkpoint. Decrease remaining component and row work. Inject failure before each charge, claim and commit. Prove restored cursor, facts and output, retained charges, and isolation of concurrent opposite bindings. | A leaked claim, refunded work or shared mutable CaseId changes a sibling. |
 
 The [NAS cases](../../validation/nas/nas-schema-mapping.md#selector-cases) instantiate these obligations. Check the source independently against the cited tables. A finite width comparison proves neither branch coverage nor procedure compliance. Mechanization, Rust refinement and independent re-review are pending.
+
+<a id="count-proof"></a>
+
+### 12.4 NAS-R04 · Operation-dependent COUNT and composition · PROPOSED
+
+Use [§4.7.2](../../design/schema/semantic-contracts.md#count-domain), [LD-C](../../design/schema/compilation-design.md#ld-c) and the [Rust frame](../../design/generic-codec/rust-runtime.md#count-frame). Keep the generic constructor proof separate from the NAS interpretation. T0/T1 start from a versioned source, including rejected plans. For T2–T8 assume admitted rows, scoped facts, a valid parent region, checked arithmetic and deterministic child specifications. The claimed success domain requires sufficient budget.
+
+| Obligation | Proof step and postcondition | Distinguishing case |
+| --- | --- | --- |
+| QC-P1 · T0/T1 | Partition by direction and selector. Compare source, IR and plan on list identity, interval, derivation, endpoint and suffix. Require a separate clause-to-source comparison. A faithful lowering can preserve a source defect. | (3,0), (5,0) and the eight suffix differences must remain visible until source reconciliation. |
+| QC-P2 · T2/T4 | Prove extraction and assembly preserve all disjoint masks. Split the count equation from membership in D. Establish that no list and an empty selected list have different observations at zero. | Toggle DQR. Compare empty Replace, absent Keep and empty Add. |
+| QC-P3 · T3 | Induct on n−i under the interval invariant. At zero return pᵢ without reading. In the step, substitute the child's exact width and protected upper bound to recover the next invariant. Induct again on remaining component bits and remaining parent bits for exhaustion loops. | Overlong child, zero-width component, following rule used as input. |
+| QC-P4 · T3/T5 | For independent DecSpec, prove unique decomposition by child framing and the residual suffix map. Conversely a legal decomposition fits every reserved minimum, so no bound rejects it. Prove exact parent consumption and independence from bytes after its end. | Q without P has no physical one-octet interpretation. Appending a sibling cannot fix a short filter. |
+| QC-P5 · T6/T7 | Start from EncSpec. By induction over emitted items show measured width equals written width. Apply direction and presence constraints before narrowing the counts and lengths. Restrict inverse claims to common domains and canonical spare bits. | A 16th item, a supplied inactive list, a network zero identifier or a wrapped length. |
+| QC-P6 · T8 | Relate completed physical count, instance path, parent limit, child borrows, charges and staged output to each model step. Inject failure before reservation, item read, suffix and commit. Prove no partial publication, diagnostic offset preservation and no refund. | A failed filter leaves facts in a sibling, consumes P on retry or refunds work. |
+
+**Instance obligations.** Use the [NAS rows and witnesses](../../validation/nas/nas-schema-mapping.md#qos-cases). Show that each component set is reset for the next filter. Check sender prohibitions independently from NAS-R01 receiver dispositions. With insufficient resources require no success or partial result. A specific structural diagnostic assumes enough budget to observe it. The finite comparisons exclude procedure state, unsupported components and runtime refinement. No proof is discharged here.
 
 ## 13. Historical Core model proposal (superseded)
 

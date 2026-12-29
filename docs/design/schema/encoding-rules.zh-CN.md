@@ -75,14 +75,16 @@ SequenceOf 表达同类型元素的有序集合。Count 限制元素数量，Len
 
 ```mermaid
 flowchart TD
- A["QoS Rules IE value boundary"] --> B["Repeat rules until outer end"]
- B --> C["Rule identifier · 1 octet"]
- C --> D["Rule length · 2 octets"]
- D --> E["Bounded rule body"]
- E --> F["Operation · DQR · Filter count"]
- F --> G["Operation-selected packet filter layout"]
- G --> H["Conditional precedence / QFI trailer"]
- H --> I["Check exact rule end"]
+ A["限定 IE 值边界"] --> B{"已到 IE 终点？"}
+ B -->|是| K["检查外层大小并结束"]
+ B -->|否| C["读取规则标识 · 1 字节"]
+ C --> D["读取规则长度 · 2 字节"]
+ D --> E["检查并绑定规则终点"]
+ E --> F["一次读取操作、DQR 与计数"]
+ F --> G["检查操作与计数区间"]
+ G --> J["消费所选列表的 n 项"]
+ J --> H["按规则内余量确定尾部"]
+ H --> I["检查规则精确结束"]
  I --> B
  classDef bound fill:#d1fae5,stroke:#0d9488,color:#064e3b
  class A,E,I bound
@@ -99,13 +101,17 @@ message QosRule {
 message QosRuleBody {
   uint32 operation = 1 [(BITS) = 3];
   bool dqr = 2 [(BITS) = 1];
-  repeated PacketFilter filters = 3;
+  oneof filter_list {
+    PacketFilterList full = 3;
+    PacketFilterIdentifiers identifiers = 6;
+  }
   optional uint32 precedence = 4;
   optional uint32 qfi = 5;
+  optional bool segregation = 7;
 }
 ```
 
-示例只表达候选对象结构。Rule length 和四位 Filter Count 作为派生线缆字段的 Option 尚未冻结；尾部 QFI 八位组还包含其他位，示例未完整定义。不得将此片段直接用于编解码。
+片段展示对象形状。字段号仅为示例。选中的消息包装可以持有空 repeated 字段。oneof 未设置表示没有列表。操作与方向约束这些选择。优先级和 QFI 字节分别判定存在性。分离指示和 QFI 共用一字节。发送时派生 COUNT 和规则长度。选项语法与隐式标量的适配仍待定。
 
 | 合同 | 要求 |
 |---|---|
@@ -116,7 +122,7 @@ message QosRuleBody {
 | Encode | 派生计数和长度必须可表示，并与对象一致 |
 | Decode | 子区域不得越界；精确消费或按明确协议规则处理剩余 |
 
-负例：规则长度超过父区域、计数要求的元素不足、重复不前进、派生长度溢出。QoS 修改操作的尾字段争议仍保留为待裁决项，不在本章预设结论。未执行测试。
+检查计数低于下限、子项不完整、长度越过规则、后继字段被当作过滤器及发送溢出。修改操作尾部的源差异见 [NAS-R04](../../validation/nas/nas-schema-mapping.zh-CN.md#qos-cases)。
 
 ### 6.1 NAS-R01 · 分方向的出现策略（提案）
 
@@ -139,6 +145,23 @@ scope.tail = Strict
 ```
 
 两个完整区间可以只产生一个值。第二项不能定界时仍然失败。First(N) 不放宽资源预算和发送上限。见 [§4.7.1](semantic-contracts.zh-CN.md#receive-policy) 和 [LD-R](compilation-design.zh-CN.md#ld-r)。未分配新选项号，也未修改源快照。
+
+<a id="count-authoring"></a>
+
+### 6.2 RV-05 · 依据已有事实选择计数规则 · 提案
+
+作者声明计数字段、选择键及有限分支。每个分支提供发送计数来源、双向适用的区间、项布局和后继规则。以下为[§4.7.2](semantic-contracts.zh-CN.md#count-domain) 的示意记法。未增加 Protobuf 选项。
+
+```text
+COUNT n WIDTH 4 RANGE 0..15 BY Fact(self.op)
+  CASE Add     => SIZE(full),        RANGE 1..15, ITEM Full
+  CASE Replace => SIZE(full),        RANGE 0..15, ITEM Full
+  CASE Remove  => SIZE(identifiers), RANGE 1..15, ITEM Identifier
+  CASE Keep    => CONST 0,           RANGE 0..0,  NO LIST
+THEN Suffix(op, remaining_in_parent)
+```
+
+Decode 在列表开始前检查 n。Encode 仅统计所选的输出项。尾部归父节点。在此例中，Replace 选择空的完整列表与 Keep 编码出的计数相同，分支义务不同。
 
 ## 7. Condition 与 Constraint
 

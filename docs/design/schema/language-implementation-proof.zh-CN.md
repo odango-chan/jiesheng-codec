@@ -26,6 +26,8 @@
 
 **RV-06 · NAS-R02/R03。** 沿[声明](encoding-rules.zh-CN.md#selector-authoring)、[语义](semantic-contracts.zh-CN.md#choice-key)、[加载](compilation-design.zh-CN.md#ld-s)、[Rust 帧](../generic-codec/rust-runtime.zh-CN.md#selector-frame)、[证明方案](../../verification/formal/formal-verification.zh-CN.md#selector-proof)及[NAS 案例](../../validation/nas/nas-schema-mapping.zh-CN.md#selector-cases)追踪同一 CaseId。首次依赖读取前，宽度和值分支必须一致。
 
+**NAS-R04 · RV-03/05/07。** 从 [COUNT 分支](encoding-rules.zh-CN.md#count-authoring)关联到[区间和终点](semantic-contracts.zh-CN.md#count-domain)、[LD-C](compilation-design.zh-CN.md#ld-c)、[Rust 帧](../generic-codec/rust-runtime.zh-CN.md#count-frame)、[证明义务](../../verification/formal/formal-verification.zh-CN.md#count-proof)和 [NAS 证据](../../validation/nas/nas-schema-mapping.zh-CN.md#qos-cases)。所选列表与尾部由不同节点负责。
+
 ### 自审结论与剩余证据
 
 **作者自审 · 验收前仍需修改。** 当前合同已能逐项检验以下分歧。保留[上一轮评审](../generic-codec/reviews/generic-design-review-2026-12-28.zh-CN.md)作为历史记录。

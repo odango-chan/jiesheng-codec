@@ -576,6 +576,34 @@ Within one parent instance, let W be the ordered sequence of completely framed o
 
 **Send.** Use one primary send key per writable field. Validate the supplied order against outgoing fields or use declared canonical order. Derive counts from emitted values. Reject excess or inconsistent send occurrences. Never emit decode-only entries or replay skipped spans from R. Byte identity requires compatible domains and an explicit lossless contract.
 
+<a id="count-domain"></a>
+
+### 4.7.2 RV-05 · Case-dependent COUNT and list endpoints · PROPOSED
+
+A [selector](#choice-key) row binds an item plan or no list, a send count source, a closed interval and a continuation. The count belongs to the current instance. Let w be the unsigned count width in bits, G the rule-wide interval, B the case interval (default G) and S the list SIZE interval (unconstrained when absent).
+
+```text
+D = [0, 2^w − 1] ∩ G ∩ B ∩ S
+NoList ⇒ n = 0
+Selected(items) ⇒ n = physicalCount(items)
+```
+
+Intersect a constant source with its singleton as well. A missing interval inherits its parent. An explicit [0,0] stays a singleton. A selected empty list can satisfy the count equation without satisfying D. An absence or a wrong alternative cannot be converted into an empty selected list. Resource limits may block an invocation without changing D.
+
+**Decode.** Check the received n against D before entering C6. Let p₀ be the list start, R the exclusive parent limit, a the certified minimum item width and t the minimum suffix width, all in bits. At entry to iteration i maintain the following invariant for 0 ≤ i ≤ n.
+
+```text
+completed = i                 remaining = n − i
+pᵢ = p₀ + Σ(j < i) widthⱼ
+p₀ ≤ pᵢ ≤ R                  (n − i)·a + t ≤ R − pᵢ
+```
+
+For i < n restrict the next child to at most `R − t − (n−i−1)·a`. Compute by checked arithmetic. Check feasibility by subtraction and division before any machine multiplication. For a=0 use only the suffix bound and the decreasing finite count. The ceiling protects later items. It does not supply the current item's exact end. Each variable item needs its own deterministic framing. Commit one physical item per successful iteration. Do not extend the loop to replace an ignored item.
+
+At i=n return pₙ without probing a sibling. The continuation must uniquely interpret [pₙ,R) and exhaust it under the declared policy. An independently declared exact list end must equal pₙ. A parent ceiling alone does not require pₙ=R. Failure restores the owning checkpoint under §4.7.1. The first failing position and charges survive.
+
+**Encode.** Resolve the alternative independently. Count emitted items, validate D and any observable count assertion, then measure each item and the suffix. Check each narrowing conversion and the full parent equation before publishing. An implicit scalar with no presence information cannot establish a caller assertion. A constant zero never discards supplied items.
+
 ### 4.8 Placement (historical baseline; replacement pending)
 
 PlacementSpec contains one stable AnchorId and its derivation, coordinate frame, ordered SegmentId list, each segment's start/width/boundary/owner set/branch condition, exactly-once execution policy, coverage/gap policy, and shared-bit mask policy.

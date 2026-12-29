@@ -255,6 +255,17 @@ The immutable `SelectorPlan` stores ordered component readers, predicates, miss 
 
 On error, retain the diagnostic offset. Undo tentative facts, claims, cursor and staged output including edge masks. Retain spent budget. Drop views at frame exit. Sibling instances and concurrent calls have separate frames. Only [receiver recovery](#rx-frame) may turn an eligible failure into a bounded skip. No retry under a different binding.
 
+<a id="count-frame"></a>
+
+#### 10.2.3 RV-05 · Bounded count execution · PROPOSED
+
+`CountPlan` belongs to the immutable selected row. It stores the domain, scoped count slot, optional item plan, minimum widths and continuation. A per-call `RepeatFrame` holds the instance path, parent limit, n, completed count, cursor and checkpoint. Keep the physical index separate from the length of the result vector.
+
+- **Enter.** Resolve the row once. Check n, available space and budget before reserving storage. Represent no list separately from a selected empty list. Neither schedules an item at zero.
+- **Step.** Charge before work. Borrow a bounded child cursor under [§4.7.2](../schema/semantic-contracts.md#count-domain). A child may narrow it again. Drop the borrow before committing its end and incrementing the physical index. A failed item cannot fall through to the suffix.
+- **Exit.** Return the exact list end to the sequence. Validate its suffix, then close the parent region. Scope all component facts to their own item. Publish only after parent checks. On failure unwind tentative items, facts and staged writes. Retain diagnostics and charges under [receiver recovery](#rx-frame).
+- **Send.** Validate branch identity, checked item count and measured lengths before writing a shared control octet. Use checked integer conversions. Reuse the selected row across measurement and emission. No inactive vector contributes a length or consumes budget for its elements.
+
 ### 10.3 Decoded result and optional views
 
 V1 proposes one complete bounded message per call. `DecodedMessage` owns the typed value, consumed bit count and required retained data. A partial stream needs a separate framing decision. Views are derived from the result. They do not change wire acceptance or add another protocol operation.

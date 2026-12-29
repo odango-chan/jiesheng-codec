@@ -26,6 +26,8 @@
 
 **RV-06 · NAS-R02/R03.** Trace the same CaseId across [declaration](encoding-rules.md#selector-authoring), [semantics](semantic-contracts.md#choice-key), [Load](compilation-design.md#ld-s), [Rust frame](../generic-codec/rust-runtime.md#selector-frame), [proof plan](../../verification/formal/formal-verification.md#selector-proof) and [NAS cases](../../validation/nas/nas-schema-mapping.md#selector-cases). Width and value selection must agree before the first dependent read.
 
+**NAS-R04 · RV-03/05/07.** Connect [COUNT cases](encoding-rules.md#count-authoring) to [intervals and endpoints](semantic-contracts.md#count-domain), [LD-C](compilation-design.md#ld-c), [Rust frames](../generic-codec/rust-runtime.md#count-frame), [proof obligations](../../verification/formal/formal-verification.md#count-proof) and [NAS evidence](../../validation/nas/nas-schema-mapping.md#qos-cases). The selected list and its suffix have different owners.
+
 ### Review outcome and remaining evidence
 
 **Author assessment · CHANGES REQUIRED before acceptance.** The contracts now make the following disagreements testable. GDR numbers refer to the previous [review](../generic-codec/reviews/generic-design-review-2026-12-28.md).

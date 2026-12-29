@@ -87,3 +87,12 @@ A diagnostic path classification cannot narrow the loaded source implicitly. If 
 4. Publish one immutable decision table per equivalent binding in ProfilePlan. Keep CaseId and source provenance through specialization. Compare the source and specialized decisions on every reachable partition. Block publication for the claimed scope if any required row lacks a typed branch or an authorized disposition. Report the source paths and a witness key.
 
 See [§4.5](semantic-contracts.md#choice-key) and [receiver binding](#ld-r).
+
+<a id="ld-c"></a>
+
+### 9.4 LD-C · Case-specific COUNT admission · PROPOSED
+
+1. Preserve source version, field numbers, instance path, count width, bounds, selector, list identity, termination and suffix owner. Distinguish a missing bound from explicit zero. A shared wrapper receives a separate binding per use site.
+2. Join each reachable row with [§4.7.2](semantic-contracts.md#count-domain). Reject widened case bounds, an empty effective interval, a constant outside it, incompatible list or SIZE, unknown scope, or a count derived from the undecoded list itself on receive. Distinguish the wire count fact from the outgoing SIZE derivation.
+3. Bind C4 selection to C6 DerivedCount under C3. A no-list case checks zero and bypasses C6. Bind the returned cursor to the C2 continuation. Reject a container-end loop before a sibling unless it has an independently certified end or a reviewed count-based replacement. Verify a unique suffix shape for every admitted remainder. Reject dependencies that need the suffix to find the list end and the list end to find the suffix.
+4. Compare the original and proposed rows by key, count, presence and cursor effects. An uncovered required predicate or conflicting historical rule blocks the corresponding fidelity claim. Record a witness. Never synthesize a case minimum from a message name. See [NAS-R04](../../validation/nas/nas-schema-mapping.md#qos-cases).

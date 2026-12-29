@@ -76,7 +76,7 @@ message Plain5gmmHeader {
 | Bits / Octets | 位数或长度来源、位序 | 截断、填充、父边界 |
 | Sequence | 字段顺序、结束条件 | 重叠、遗漏、尾部剩余 |
 | Choice / Selector | 有序的类型化键分量、分支谓词、分帧规则、值分支或接收动作、位段所有者 | 分量缺失、键歧义、分帧冲突、越界 |
-| SequenceOf / Count | 元素类型、计数来源、终止方式 | 零计数、无进度、数量不符 |
+| SequenceOf / Count | 元素类型、来源、分支合法区间、终止方式及余量归属 | 禁止的零计数、数量不符、终点歧义、无进展 |
 | Length / Boundary | 单位、宽度、包含范围、父边界 | 溢出、截断、剩余 |
 | Presence / Condition | M/C/O、识别依据、谓词作用域及用途 | 缺失、未知、前向依赖 |
 | Constraint | 操作数、关系、方向、检查时点 | 违反约束、操作数不可用 |

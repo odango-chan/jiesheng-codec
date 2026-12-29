@@ -75,14 +75,16 @@ In NAS QoS Rules, the outer IE length bounds the rule list. Each QoS Rule has it
 
 ```mermaid
 flowchart TD
- A["QoS Rules IE value boundary"] --> B["Repeat rules until outer end"]
- B --> C["Rule identifier · 1 octet"]
- C --> D["Rule length · 2 octets"]
- D --> E["Bounded rule body"]
- E --> F["Operation · DQR · Filter count"]
- F --> G["Operation-selected packet filter layout"]
- G --> H["Conditional precedence / QFI trailer"]
- H --> I["Check exact rule end"]
+ A["Bound the IE value"] --> B{"At IE end?"}
+ B -->|Yes| K["Check outer size and finish"]
+ B -->|No| C["Read rule ID · 1 octet"]
+ C --> D["Read rule length · 2 octets"]
+ D --> E["Check and bind rule end"]
+ E --> F["Read operation, DQR and count once"]
+ F --> G["Check operation and count interval"]
+ G --> J["Consume exactly n selected items"]
+ J --> H["Resolve suffix from local remainder"]
+ H --> I["Require exact rule end"]
  I --> B
  classDef bound fill:#d1fae5,stroke:#0d9488,color:#064e3b
  class A,E,I bound
@@ -99,13 +101,17 @@ message QosRule {
 message QosRuleBody {
   uint32 operation = 1 [(BITS) = 3];
   bool dqr = 2 [(BITS) = 1];
-  repeated PacketFilter filters = 3;
+  oneof filter_list {
+    PacketFilterList full = 3;
+    PacketFilterIdentifiers identifiers = 6;
+  }
   optional uint32 precedence = 4;
   optional uint32 qfi = 5;
+  optional bool segregation = 7;
 }
 ```
 
-This excerpt describes candidate object structure only. Options for the derived wire rule length and four-bit Filter Count are not frozen; the QFI trailer octet also contains other bits not fully defined here. Do not use this excerpt directly for encoding or decoding.
+The excerpt shows object shape. Field numbers are illustrative. A selected message wrapper can hold an empty repeated field. An unset oneof carries no list. Operation and direction constrain these alternatives. P and the QFI octet are separate presence decisions. Segregation and QFI share one octet. COUNT and rule length are derived on send. The option syntax and adapter handling of implicit scalars remain open.
 
 | Contract | Requirement |
 |---|---|
@@ -116,7 +122,7 @@ This excerpt describes candidate object structure only. Options for the derived 
 | Encode | Derived count and length must be representable and agree with object |
 | Decode | Child cannot exceed parent; consume exactly or apply explicit remainder policy |
 
-Negative cases: rule length exceeds parent, insufficient elements for count, repetition without progress, derived length overflow. The disputed trailer cases for QoS modification remain open; this section does not prejudge them. Tests have not been executed.
+Check count underflow, incomplete children, a length beyond the rule, a sibling consumed as a filter, and send overflow. For the source discrepancy on modification suffixes see [NAS-R04](../../validation/nas/nas-schema-mapping.md#qos-cases).
 
 ### 6.1 NAS-R01 · Directional occurrence policy (proposed)
 
@@ -139,6 +145,23 @@ scope.tail = Strict
 ```
 
 Two complete spans can yield one value. An unbounded second span still fails. First(N) never raises an implementation budget or a send limit. See [§4.7.1](semantic-contracts.md#receive-policy) and [LD-R](compilation-design.md#ld-r). No new option number or source snapshot change is implied.
+
+<a id="count-authoring"></a>
+
+### 6.2 RV-05 · Count selected by a prior fact · PROPOSED
+
+An author declares a count field, a selector and a finite set of cases. Each case supplies a source for Encode, an interval for both directions, an item layout and a continuation. This is illustrative notation for [§4.7.2](semantic-contracts.md#count-domain). It adds no Protobuf option.
+
+```text
+COUNT n WIDTH 4 RANGE 0..15 BY Fact(self.op)
+  CASE Add     => SIZE(full),        RANGE 1..15, ITEM Full
+  CASE Replace => SIZE(full),        RANGE 0..15, ITEM Full
+  CASE Remove  => SIZE(identifiers), RANGE 1..15, ITEM Identifier
+  CASE Keep    => CONST 0,           RANGE 0..0,  NO LIST
+THEN Suffix(op, remaining_in_parent)
+```
+
+Decode validates n before starting the selected list. Encode counts only the selected output items. The parent owns the suffix. In this example Replace with an empty full list and Keep have equal encoded counts but different branch obligations.
 
 ## 7. Condition and Constraint
 
