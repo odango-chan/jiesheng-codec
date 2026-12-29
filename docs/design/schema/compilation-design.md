@@ -139,6 +139,13 @@ For each operation and reachable instance, compare [generated actions](encoding-
 - Keep the source schedule when an inference premise is missing and an admissible explicit contract exists. A contradiction blocks migration. Apply LD-U if a reachable requirement remains unsupported. Never switch authority during a call.
 - Check child dependencies to a fixed point. A self-reference cannot certify itself. Keep explicit children outside the closure. Check delegates, selectors, budget, region ends and error order separately. Use [LC-P1–P5](../../verification/formal/formal-verification.md#layout-count-proof) before retiring a redundant source.
 
+<a id="ld-child-scope"></a>
+#### 9.3.4 LD-CS · Child scope before expansion · PROPOSED
+
+1. Resolve by Profile revision, operation, carrier, parent instance pattern, field and alternative. Check explicit use-site and type contracts for agreement. Permit a type-owned nested binding in its scope. Require a value-only binding at an IE import. Reject conflicting authorities. Never promote a list-specific binding by global type lookup.
+2. Check all coincident guards for the same target, instance and direction. Prove the [return position](semantic-contracts.md#child-return) for each active alternative. Retain every nested delegate. Reject recursive cycles without a decreasing measure and enforce the depth budget independently.
+3. Prove that the chosen region cannot consume a later active sibling. If two requirements claim the same remainder, block migration until the binding resolves the overlap. For missing capability apply LD-U. An excluded operation requires a reviewed cut before any dependent work, in both directions. Preserve the original explicit plan wherever admission requires it.
+
 <a id="ld-c"></a>
 
 ### 9.4 LD-C · Case-specific COUNT admission · PROPOSED

@@ -18,6 +18,8 @@
 
 [Layout and count audit](nas-schema-mapping.md#layout-count-audit) · [205 layouts](element-layout-v8.csv) · [28 counts](count-v8.csv)
 
+[Nested child scope](nas-schema-mapping.md#child-scope-audit) · [28 field decisions](child-scope-v8.csv)
+
 - [Placement segments and boundary cases](placement-vectors.json) records candidate mappings, inputs and expected offsets for ten rules.
 - [NAS source inventory](inventory/README.md): 54 numbered workbook sheets, framing detail, and source-workbook provenance.
 - [NAS grammar source records](grammar/README.md): extracted Options, Rule, Layout Step, and reference records.

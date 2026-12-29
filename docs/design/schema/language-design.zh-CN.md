@@ -363,6 +363,13 @@ NrCgiList ::= SEQUENCE (SIZE (1..300)) OF NrCgiView
 
 本轮不新增关键字。作者省略重复步骤表时仍在编译证据中保留稳定 ID。示例不变更对外 Protobuf 语法。
 
+<a id="child-declaration"></a>
+### 2.6.5 调用子类型 · 提案
+
+普通类型化成员可在所选类型具有唯一明确的嵌套绑定时省略重复的子布局 ID。复用限于当前出现位置。引入 IE 值的字段须明确值合同和外层长度的归属。不得重复引入外部标签或长度。仅管辖特定列表元素或某一分支的绑定仍限原处使用。
+
+分别检查三个问题。哪份声明授权调用子项？这次出现在哪里结束？哪些值域仍由外部合同负责？仅凭类型名称和唯一的 Registry 搜索结果无法保证这些性质。见[编码](encoding-rules.zh-CN.md#child-extent)、[准入](compilation-design.zh-CN.md#ld-child-scope)及 [NAS 实例](../../validation/nas/nas-schema-mapping.zh-CN.md#child-scope-audit)。审计标签不新增作者关键字。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。

@@ -363,6 +363,13 @@ SIZE alone leaves the count prefix unspecified. In the [NAS binding](../../valid
 
 No new keyword is proposed. Preserve stable IDs in compiled evidence even when the author omits a redundant step list. These examples do not change the external Protobuf grammar.
 
+<a id="child-declaration"></a>
+### 2.6.5 Calling a child type · PROPOSED
+
+An ordinary typed member may omit a repeated child layout ID when the selected type supplies its own unambiguous nested binding. Reuse it at the current occurrence. A field that imports an IE value must identify the value contract and the enclosing length owner. Do not import the outer tag or length a second time. Preserve explicit bindings that govern only a list element or one alternative.
+
+Ask three questions independently. Which declaration authorizes the child? How does this occurrence end? Which value domains still belong to external contracts? Type names and a unique Registry search hit alone supply none of these guarantees. See [encoding](encoding-rules.md#child-extent), [admission](compilation-design.md#ld-child-scope) and [NAS examples](../../validation/nas/nas-schema-mapping.md#child-scope-audit). The audit labels introduce no author keywords.
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

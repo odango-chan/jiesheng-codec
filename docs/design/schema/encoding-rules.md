@@ -247,12 +247,26 @@ A missing assertion never removes an active wire field. A matching assertion nev
 
 The source is an ordered type plus independently established encoding contracts. The old step list is a comparison oracle only. A successful reconstruction yields a candidate for [Load](compilation-design.md#ld-layout-recovery). These conditions are sufficient and deliberately conservative.
 
-1. Walk declared positions. Keep field and instance identity. For ordinary mandatory positions generate FIELD. Resolve a unique child by type in the selected Profile. Keep an opaque delegate as a call with its own preconditions. End once at the declared boundary.
+1. Walk declared positions. Keep field and instance identity. For ordinary mandatory positions generate FIELD. Resolve the child by its declared binding at this use site under [LD-CS](compilation-design.md#ld-child-scope). Keep an opaque delegate as a call with its own preconditions. End once at the declared boundary.
 2. For a length action require independent width and measurement. Normalize a missing step width only from the bound scalar. A named target can supply the local link. A tail measurement needs proof of the exact span before it can delimit an individual field. Keep raw length reads separate from derived outputs.
 3. For a repeated position require a unique earlier count scalar in the same instance, a reverse reference on the list, known unsigned width, equal active guards and matching domains. Read the wire count on Decode. Derive it from emitted occurrences on Encode. Retain operation overrides under §6.2, the [derivation contract](#derived-input) and LD-C.
 4. Preserve the active region, suffix owner and failure location. For exhaustion require a unique end and progress. For marker termination retain width, finite marker set, match ownership and short-input policy. Look ahead only at item boundaries. A short prefix with remaining input cannot be treated as a successful match.
 
 Compare tuples after resolving references. Keep signedness, units, padding, off-path effects, actual bounds, stable action IDs and diagnostics in the full contract. The [static audit](../../validation/nas/nas-schema-mapping.md#layout-count-audit) checks a projection. It does not certify these remaining effects.
+
+<a id="child-extent"></a>
+### 6.5 Choosing the child extent · PROPOSED
+
+Bind the [child declaration](language-design.md#child-declaration) and its continuation together. The continuation is the remaining active work in this parent. Select the following policy for each direction and case.
+
+| Evidence | Action | Rejection witness |
+| --- | --- | --- |
+| Fixed extent, counted items with established ends or guarded children with unique returns | Recurse in the current bound. Return the actual next position. Retain all nested checks. | A count with unknown individual item widths and no way to find the next item. |
+| Independent length | The declared owner reads or emits the prefix once. Open the exact payload region after the prefix. Preserve the sibling suffix. | Re-reading an imported value length or using a parent limit instead of the child end. |
+| Final remainder | Use the enclosing end only if every active continuation consumes zero bits in this region. Keep any required validation. | A conditional suffix becomes active on one selector row. |
+| Grouped external value | Assign one span to the group. Member projections may visit its bits in declaration order without moving the parent again. | Charging or advancing once for every view of the same block. |
+
+A count code can be a finite relation between wire code, logical cardinality and encoded occurrences. Declare each dimension and the inverse send domain. For compressed runs, preserve the logical count when the physical list alone cannot recover it. Do not lower a non-identity mapping to the default COUNT equality. Without a supported mapping keep that case outside inference. See [return semantics](semantic-contracts.md#child-return).
 
 ## 7. CONDITION and value constraints
 

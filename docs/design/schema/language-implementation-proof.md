@@ -110,6 +110,8 @@ This is a crosswalk, not a claim that every candidate option or Rust module is i
 
 **Generated layouts · PROPOSED.** Under [LD-LC](compilation-design.md#ld-layout-recovery) carry the source path, action identity and derivation witness into IR. Lower an admitted schedule through existing sequence, region and repeat nodes. Keep the selected count, iteration index and exclusive end per invocation. Compare explicit and generated plans under [LC-P5](../../verification/formal/formal-verification.md#layout-count-proof) including the failing action.
 
+**Child scope · PROPOSED.** Under [LD-CS](compilation-design.md#ld-child-scope), bind the child plan, guard, prefix owner, return policy, delegate and continuation at each use site. Share immutable definitions only. A call frame holds the instance path, bound, staged result and budget reference. Restore the parent at the committed position. Trace [CS-P1–P5](../../verification/formal/formal-verification.md#child-scope-proof) through successful and failed exits.
+
 ## 4. Four linked artifacts per feature
 
 For every language feature or constructor, maintain:

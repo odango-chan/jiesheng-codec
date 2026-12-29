@@ -110,6 +110,8 @@ Schema Language → DescriptorSet / SourceContract → Load → CoreSyntax IR �
 
 **生成布局 · 提案。** 按 [LD-LC](compilation-design.zh-CN.md#ld-layout-recovery) 将源路径、动作身份及推导见证带入 IR。准入调度沿用现有序列、区域及重复节点。选定计数、迭代序号及排他终点归单次调用所有。按 [LC-P5](../../verification/formal/formal-verification.zh-CN.md#layout-count-proof) 比较显式和生成计划，包含失败动作。
 
+**子项作用域 · 提案。** 按 [LD-CS](compilation-design.zh-CN.md#ld-child-scope) 在使用点绑定子计划、守卫、前缀归属、返回策略、委托和后续动作。仅共享不可变定义。调用帧保存实例路径、边界、暂存结果和预算引用。父项在提交位置恢复。按 [CS-P1–P5](../../verification/formal/formal-verification.zh-CN.md#child-scope-proof) 追溯成功和失败出口。
+
 ## 4. 每项语义特性需要四类关联工件
 
 每个 Language 特性或构造器都维护四种相互关联的描述：

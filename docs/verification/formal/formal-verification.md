@@ -365,6 +365,21 @@ Fix the source, operation, active instance, support domain, enclosing region, bu
 
 **Status.** [Static evidence](../../validation/nas/nas-schema-mapping.md#layout-count-audit) covers local tuples, selected spans and scalar domains. The URSP discrepancy remains open. No execution, independent review or mechanized proof is asserted. Apply each obligation wherever its effect occurs, including inside retained children.
 
+<a id="child-scope-proof"></a>
+### 12.11 Child scope · Refining LC-P2 and LC-P3 · PROPOSED
+
+Fix the admitted source revision, operation, occurrence path, enclosing region, budget and observation contract. Assume the independently checked guard and child contracts for that path. Prove that replacing an explicit field call by its [resolved child](../../design/schema/compilation-design.md#ld-child-scope) preserves each permitted observation and rejection. For an unsupported child prove the cut instead of assuming the missing contract.
+
+| ID | Proof method | Concrete challenge |
+| --- | --- | --- |
+| CS-P1 · T0/T1 | Prove unique authority by path and operation. Check target-specific guards and exclude sibling evidence. | Borrow a disaster-list binding for CS-03 or evaluate an unrelated MID guard. |
+| CS-P2 · T2/T3 | Induct on the active sequence and remaining occurrences. Preserve the [return position](../../design/schema/semantic-contracts.md#child-return), single prefix ownership and the untouched suffix. | Let an inner TAC loop consume the next partial header or a MID tag consume SDES. |
+| CS-P3 · T2/T4 | Prove disjoint group projection and retained value checks. Separate logical counts from physical consumption in both directions. | Advance by 3 octets for each PLMN digit or derive a logical count of 1 from one compressed TAC. |
+| CS-P4 · T1/T5/T6 | Split SOR update and acknowledgement. Check all selector cases for disjoint ownership. Show LD-U dominates every excluded shape attempt on both localized paths. | Secure remainder plus AP, or an inferred shape end taken from the enclosing record. |
+| CS-P5 · T5–T8 | Simulate child entry, return and all failing steps. Compare EncSpec and DecSpec independently. Check path, first fault, depth, work, rollback and publication at each budget threshold. | A nested error leaks a partial child or a shared view changes the coverage charge. |
+
+**Evidence.** Link the [28 sites](../../validation/nas/child-scope-v8.csv) to [static checks](../../validation/nas/nas-schema-mapping.md#child-scope-audit). The 96 TAI, 8 SOR guard, 34 SOR length and 8,192 MID cases examine distinct local claims. They do not establish full protocol validity, runtime refinement or mechanized proof. The SOR overlap and inner TAI boundary require explicit resolution before migration.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

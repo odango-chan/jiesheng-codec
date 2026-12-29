@@ -881,6 +881,44 @@ CSV 记录源行号、裁决、原因、候选 ASN.1 视图、保留职责及结
 
 **台账读法。** R2 的 `observed` 为动作摘要。`local_projection` 依次列出字段、动作、R7、规范化长度位宽、长度来源、子类型和计数来源。`span_gap_overlap` 记录位范围、空洞和重叠。绑定列表汇总直接引用。完整分支以源定义为准。R6 的 `reverse` 指列表上声明的计数标量。测试列留空表示未测。标记可以重叠。见 [LC-P1–P5](../../verification/formal/formal-verification.zh-CN.md#layout-count-proof)。
 
+<a id="child-scope-audit"></a>
+### 4.1.18 CHILD_SCOPE · 嵌套字段的展开范围 · 提案
+
+**范围。** 沿用 §4.1.16 的 v8 固定快照。按父规则 ID 将 [205 条布局](element-layout-v8.csv)与 §4.1.17 对照。20 条带 CHILD_SCOPE 标记的布局中，CipheringDataSet 已优先归入 RAW_LINK，ExtendedCagInformationListEntry 与 ExtendedLadnEntry 已优先归入 WIDTH。余下 17 个父布局中有 28 个普通 FIELD 引用 24 个子类型，步骤均未指定子布局 ID。按父布局和字段号计一次。共享载体路径不重复计数。
+
+**复算方法。** 分别解析字段类型、成员选项和步骤路径。逐一核对守卫的目标和绑定。28 个调用中，7 个必选，20 个条件块与字段守卫一致，1 个仅由字段守卫控制（MID）。快照中 21 个有守卫的位置均为双向存在关系。只求值匹配的目标。即使规则 ID 相同也须定位到正确实例。
+
+22 处由[嵌套类型](../../../examples/NAS/nascodec/v1/nas_options.proto#L1046-L1057)声明 `layout_rule_id`。3 处 TAI 经 `value_layout_rule_id` 引入 [IE 值部分](../../../examples/NAS/nascodec/v1/nas_options.proto#L1094-L1098)。3 处 PLMN 均无这两种声明。[FIELD](../../../examples/NAS/nascodec/v1/nas_options.proto#L500-L518) 没有获得 ONE_OF_VARIANT 指定的回退权限。允许隐式递归前先检查[来源与范围](../../design/schema/compilation-design.zh-CN.md#ld-child-scope)。
+
+#### 按字段的首要裁决
+
+| 裁决 | 位置数 | 实例与必要限制 |
+| --- | ---: | --- |
+| INLINE | 11 | 固定宽度 CS-04/07，计数子项 CS-08/09/19/23/24/25，标志控制序列 CS-11/20/21。返回实际游标。保留内部边界和全部支持域限制。 |
+| REGION | 13 | 子项前缀 CS-01/12–18，父项前缀 CS-05/26/28，认证的 IE 余量 CS-06，条件前缀或余量 CS-10。 |
+| GROUP | 3 | CS-02/03/27 在固定块上保留一份外部 PLMN 值合同。 |
+| BLOCK | 1 | CS-22 缺少受支持的终点规则，不能进入形状主体。保留现有排除域。 |
+
+[字段台账](child-scope-v8.csv)列出 `examples/NAS/schema/` 下的源行、`nas_rules.proto` 中的父子规则行段、守卫、范围来源、声明中的下一位置及潜在委托 ID。子布局为空表示没有获授权的子 ID。下一声明可能未激活。这些标签仅用于评审，不能据此准入父项或删除 17 条布局。
+
+**委托单独统计。** 从每个子类型出发，沿消息字段遍历全部分支和列表元素。每个位置对委托 ID 去重。排除起始字段的兄弟项。结果含 9 个不同委托 ID。28 处中 20 处可能到达委托，包括 5 个 INLINE、11 个 REGION、全部 3 个 GROUP 和 1 个 BLOCK。6 处可到达同一条不完整 GAD 规则。结构可达性是保守上界，不能据此认定已经激活。
+
+#### NAS 证据与反例
+
+**PLMN 与 TAI。** [灾难 PLMN 列表](../../../examples/NAS/schema/nas_5gmm_ies.proto#L11426-L11431)绑定了自身的元素规则。不得按类型名套用到两种 TAC 分支或 SnpnIdentity。[PLMN 委托](../../../examples/NAS/schema/nas_rules.proto#L24705-L24721)覆盖六个互斥的四位数字，合计只消费一次 24 位。保留数字位置、填充值和外部值检查。ConsecutiveTacList 仅首个 TAC 再占 24 位。SnpnIdentity 随后的 48 位 NID 是有独立合同的兄弟字段。
+
+**TAI 边界见证。** [五位码](../../../examples/NAS/schema/nas_5gmm_ies.proto#L2545-L2556)未绑定 R6。UE 接收时令 `k=min(code+1,16)`。含一个八位组头部时，`00`、`01`、`10` 的候选长度分别为 `4+3k`、`7`、`1+6k` 个八位组。对照显式成员宽度检查全部 96 个类型与码值组合，结果一致。若后接七个八位组的另一部分列表，内部重复项贪心读取在 `00` 和 `10` 的 64 种组合中均越过当前边界。这是独立于总量合法性的游标反例。`11` 留待显式处置。发送仅对合法计数使用逆关系 `code=k-1`。连续 TAC 须保留给定逻辑计数。
+
+[LADN](../../../examples/NAS/schema/nas_rules.proto#L4188-L4224) 和 [NSAG](../../../examples/NAS/schema/nas_rules.proto#L9746-L9772) 的步骤将 `length_from_field` 用于结构值。[选项注释](../../../examples/NAS/nascodec/v1/nas_options.proto#L564-L568)描述的是字节字段。须明确绑定结构区域。[Partial NSSAI](../../../examples/NAS/schema/nas_rules.proto#L11297-L11322) 还须单独证明 R7 尾部恰好等于唯一子项。保留其独立的 15 个身份上限，待条文复核。三处都需要内部部分列表终点和经评审的计数映射。仅凭 7..112 的长度不足以确定这些义务。
+
+**RTP MID。** [字段守卫](../../../examples/NAS/schema/nas_5gsm_ies.proto#L1932)选择一个八位组的前缀及其主体。枚举 32 个标志掩码及 256 个候选标签长度。缺失时忽略长度坐标。将声明宽度求和，与一个标志八位组、可选的四八位组 SSRC、三个可选单八位组及可选 MID 前缀和主体对照。8,192 组求和一致，其中 88 组超出外层八位长度可表示范围。进入任何 SDES 或 RTCP 后缀前须检查两层边界。
+
+**SOR。** 在列表类型、列表指示及 AP 的全部 8 个更新组合上检查[安全包](../../../examples/NAS/schema/nas_rules.proto#L7119-L7147)、[列表与附加参数](../../../examples/NAS/schema/nas_rules.proto#L7148-L7220)。类型 0 且 AP 为 1 时，两种列表指示均会同时选中[余量委托](../../../examples/NAS/schema/nas_rules.proto#L8873-L8887)及后续字段。阻断这种重叠。类型 1 列表已选中时，AP 为 0 仅可使用已认证的末尾余量。AP 为 1 时绑定八位前缀，保留后续字段。0..16 项的 34 个局部范围均与 `5*n+AP` 个八位组一致。空列表须区分有无前缀。
+
+CS-11/14/17/18/20/22 可到达[形状排除域](incomplete-rule-impact-audit.zh-CN.md)。两条本地化列表路径保持独立。首次未支持的操作前适用 LD-U。零次迭代本身不能授权既有排除路径。未来长度表仍需源定义采纳并测试。
+
+**证据限制。** 快照目标为 TS 24.501 V19.6.2。[ETSI V18.11.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/18.11.01_60/ts_124501v181101p.pdf) §9.11.3.9 及 §9.11.3.51 注 3 为 TAI 映射和 AP 对列表类型的限制提供旧版旁证。目标版本条文仍待直接复核。有限检查只为 [CS-P1–P5](../../verification/formal/formal-verification.zh-CN.md#child-scope-proof) 提供静态证据。
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。

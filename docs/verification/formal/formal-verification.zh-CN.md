@@ -364,6 +364,21 @@ min(k, a+b) = min(k, min(k,a) + min(k,b))
 
 **状态。** [静态证据](../../validation/nas/nas-schema-mapping.zh-CN.md#layout-count-audit)覆盖局部元组、部分位区及标量域。URSP 差异仍待裁决。未声明执行、独立评审或机器证明完成。各项义务按实际效果适用，包括保留子项内的效果。
 
+<a id="child-scope-proof"></a>
+### 12.11 子项作用域 · 细化 LC-P2 和 LC-P3 · 提案
+
+固定已准入源版本、操作、出现路径、外层区域、预算和观察合同。以该路径上独立核验的守卫及子合同为前提。证明将显式字段调用替换为[已解析子项](../../design/schema/compilation-design.zh-CN.md#ld-child-scope)后，允许的观察和拒绝结果均保持。子项未支持时证明截断正确性，不假设缺失合同成立。
+
+| ID | 证明方法 | 具体反例 |
+| --- | --- | --- |
+| CS-P1 · T0/T1 | 按路径和操作证明来源唯一。核对特定目标守卫，排除兄弟实例证据。 | CS-03 借用灾难列表绑定，或求值无关的 MID 守卫。 |
+| CS-P2 · T2/T3 | 对活动序列与剩余出现次数归纳。保持[返回位置](../../design/schema/semantic-contracts.zh-CN.md#child-return)、前缀唯一归属及后缀不受影响。 | 内层 TAC 循环消费下一部分头部，或 MID 标签消费 SDES。 |
+| CS-P3 · T2/T4 | 证明成组投影互斥，保留值检查。双向区分逻辑计数与物理消费。 | 每个 PLMN 数字都前移 3 个八位组，或从单个压缩 TAC 反推逻辑计数为 1。 |
+| CS-P4 · T1/T5/T6 | 分开 SOR 更新与确认。对所有选择分支核对归属互斥。证明 LD-U 在两条本地化路径上均先于每次被排除的形状操作生效。 | 安全包余量与 AP 并存，或从外层记录推断形状终点。 |
+| CS-P5 · T5–T8 | 模拟子项进入、返回及所有失败步骤。独立对照 EncSpec 与 DecSpec。在各预算临界点检查路径、首错、深度、工作量、回滚及发布。 | 嵌套错误泄漏部分子值，或共享视图改变物理覆盖计费。 |
+
+**证据。** 将 [28 个位置](../../validation/nas/child-scope-v8.csv)关联[静态检查](../../validation/nas/nas-schema-mapping.zh-CN.md#child-scope-audit)。96 组 TAI、8 组 SOR 守卫、34 组 SOR 长度及 8,192 组 MID 分别检查不同的局部命题。尚未证明完整协议符合性、运行时精化或机器定理。迁移前须显式解决 SOR 重叠及内部 TAI 边界问题。
+
 ## 13. 历史 Core Model 方案（已被取代）
 
 早期 [Core Model 方案](history/core-model-design-2026-12-28.md)仅作为历史资料保留。当前类型域和独立语义的规范性设计是 [semantic-contracts.md](../../design/schema/semantic-contracts.zh-CN.md)。本文必须与当前权威文档对齐，不得回到历史方案。

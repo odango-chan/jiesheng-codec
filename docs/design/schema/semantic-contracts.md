@@ -540,6 +540,17 @@ Let `Agree(X,H)` require the successful rows at all bound paths. Define `Adapter
 
 Decode independently checks actual incoming fields and bounds. Preserve the received observations required by DecSpec, including an active zero. Explicit conversion to writable content clears readback observations and starts with no assertions. A checked object submitted directly keeps its explicit assertions. Received lengths and physical counts can differ from a new send after editing, normalization or receive recovery. Never overwrite the received evidence.
 
+<a id="child-return"></a>
+#### 4.4.2 Nested field return and ownership · PROPOSED
+
+For a chosen path let `p` be the initial bit position, `E` the enclosing exclusive end and `s` the certified minimum bits needed for the active suffix. Evaluate the field guard in the current instance. An inactive call consumes no bits and publishes no child value. Unknown required evidence follows the existing fault contract. For an active call prove `p ≤ E` and `s ≤ E-p` before subtraction.
+
+- **Recursive return.** The child determines a unique `q` with `p ≤ q ≤ E-s`. Resume at `q`. A minimum suffix bound only rules out impossible extents. It cannot establish `q` by itself. A repeat needs an independent progress measure.
+- **Exact return.** Let `b` be the payload start after any owned prefix, `u` the unit in bits and `n` the declared length. Check `q=b+u*n` with checked arithmetic and `p ≤ b ≤ q ≤ E-s`. The exact child closes at `q`. If the parent already consumed a prefix then `b=p` at child entry. A permitted terminal remainder uses `q=E` only under the [termination policy](encoding-rules.md#child-extent).
+- **Shared projection.** For a partitioned block, prove pairwise disjoint owned spans and exact union over the block. Allow read-only views under the shared-bit contract. Count physical coverage once and charge actual work separately. Keep the external value predicate.
+
+Encode selects from independent evidence, measures the chosen payload and checks the prefix and suffix separately. Successful child completion stages a value and next position for the parent. On failure apply the enclosing transaction and retained-cost rules. No guessed end, partial publication or retry through another binding is allowed.
+
 ### 4.5 Choice and discriminator
 
 <a id="choice-key"></a>
