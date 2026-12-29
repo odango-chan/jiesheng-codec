@@ -79,7 +79,31 @@ NAS 的 M/C/O 是协议使用位置分类，不是 Protobuf 基数、对象 Pres
 
 SEMANTIC_ONLY 条件应作为类型化协议适用性元数据完整保留，包括表达式、作用域、逻辑关系、字段身份和规则身份。基础 Codec 不执行这些条件，不读取外部过程状态、不移动 Cursor，也不选择线缆分支。审计识别出 258 条此类规则；这是职责边界，不是要求调用方补充 Decode Context 的缺口。
 
-三条 INCOMPLETE 规则必须在受影响分支上明确标记为不支持，不能把不支持范围扩大到整条消息。具体影响路径和条件覆盖由 [INCOMPLETE 影响审计](../../validation/nas/incomplete-rule-impact-audit.zh-CN.md)负责。
+<a id="nas-support"></a>
+
+#### 4.1.1 NAS-R06 · 加载范围与执行范围 · 提案
+
+[影响审计](../../validation/nas/incomplete-rule-impact-audit.zh-CN.md)定位了三条 `INCOMPLETE` 规则。就绪状态描述源的现状。准入还取决于源版本、入口、引用点、UL/DL、Decode/Encode、可达分支及承诺结果。通用提案见 [#28](https://github.com/odango-chan/jiesheng-codec/pull/28) 的 RV-07 / LD-U。
+
+| 声明的源范围 | 整个请求的 Load 结果 | 执行 |
+|---|---|---|
+| 默认 `Full`，包含尚未支持的必需分支 | `UnsupportedRequiredConstruct`。即使只有一个可选字段有缺口，也不发布计划。 | 无调用入口，即使消息省略该字段。 |
+| 独立版本的 `Restricted`，判定前缀受支持，其余依赖完备 | 全部检查通过后同时发布声明的计划和排除清单。 | 常规分支保持原结果。命中排除项时返回带路径与规则的 `Unsupported`，无部分结果。 |
+| 任何保留判定需要缺失布局或未知线缆事实 | 拒绝整个请求。另一个更小的版本可以移除无法分离的根或操作并重新 Load。 | 省略的入口没有可执行主体。不得自动降级。 |
+
+**C9 受限分支提案。** 假设其他义务均满足。对上行 `PduSessionModificationRequest` 字段 19 验证 [TLV-E 外框](../../../examples/NAS/schema/nas_5gsm.proto#L367-L381)。在每个选中条目的标志字节处判定。适用性条件仅作语义元数据，不能提供缺失边界。
+
+| 该引用点的输入 | 该处结果 |
+|---|---|
+| IE `0x73` 缺失 | 不访问条目。继续处理消息。 |
+| PFPI=0 | QFIPI=1 时含计数和 n 个 QFI 共消费 `4+n` 字节。否则前缀占 3 字节。逐项验证并精确耗尽 IE。 |
+| PFPI=1 | 在标志处终止，即使 QFIPI=1 或看似末项。QFI 计数和外层长度均无法界定过滤器列表。整次调用回退。 |
+
+[表 8.3.7.1.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=849) 给出总长 6–n 字节。[§9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) 给出下限 8 字节。保留 [v8 冲突](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2951-L2971)。仅凭 3 字节前缀无法裁定 IE 合法性。Encode 在所选主体计量前检查存在性与判别值一致性。两项操作的支持范围分别判定。
+
+**其他边界。** QoS Rule 中的过滤器长度界定剩余内容。未建模组件没有已知的独立宽度。保留备用码已有的规定处置。只有合同显式授权才可保留整个残尾。Registration Accept 的 SOR 更新须先评审形状映射才能支持类型化 GAD。进入缺失载荷前停止。Registration Complete 的 17 字节确认不选择这条路径。不得单凭 IEI 分发。
+
+[§7.5.2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=777) 将 Registration Request 中 EPS NAS message container 的诊断限定为存在性和长度。有界原样合同可完整满足该外层义务，不计入内部 EPS 解码覆盖。类型化分支失败不能自动获得这种处置。见[接收语义](#nas-r01)。
 
 <a id="nas-r01"></a>
 
@@ -337,7 +361,7 @@ Placement 是旧源映射机制，不代表新语言一定需要独立构造器�
 本 Profile 尚不具备冻结条件。至少需要完成：
 1. 833 条规则和 669 个消息字段出现位置的逐项处置及独立评审；
 2. 全部 28 条嵌套委托路径及独立入口边界，包括 113 条委托结构的准确字节边界、所有者和保留合同；
-3. 三条 INCOMPLETE 规则的受影响路径映射，且不得扩大到整条消息；
+3. [NAS-R06](#nas-support) 各版本和操作的准入、排除见证及未受影响路径的证据，
 4. 258 条 SEMANTIC_ONLY 条件的元数据边界，以及与之分开的线缆可执行条件；
 5. 八条 TV 边界冲突和 P09 上行谓词问题；
 6. SI6LLA 方向、位宽和尾部边界依据；

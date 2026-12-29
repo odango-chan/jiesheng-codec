@@ -78,7 +78,31 @@ A rule may control wire layout only when its inputs are available from the curre
 
 SEMANTIC_ONLY conditions are retained as typed protocol-applicability metadata, including expression, scope, relation, field identity and rule identity. The base Codec does not evaluate them, read external procedure state, move a cursor or select a wire branch. The audit identifies 258 such rules; this is a scope boundary, not missing Decode context to be supplied by callers.
 
-The three INCOMPLETE rules must remain explicitly unsupported on the affected branches only. The impact paths and coverage conditions are owned by [incomplete-rule-impact-audit](../../validation/nas/incomplete-rule-impact-audit.md).
+<a id="nas-support"></a>
+
+#### 4.1.1 NAS-R06 · Load scope and execution scope · PROPOSED
+
+The [impact audit](../../validation/nas/incomplete-rule-impact-audit.md) identifies three `INCOMPLETE` rules. Readiness is evidence about the source. An admission decision also needs the source revision, entry, use site, UL/DL, Decode/Encode, reachable case and promised result. The generic proposal is tracked in [#28](https://github.com/odango-chan/jiesheng-codec/pull/28) under RV-07 / LD-U.
+
+| Declared source | Load for the whole request | Execution |
+|---|---|---|
+| `Full` by default, including any unresolved required branch | `UnsupportedRequiredConstruct`. Publish no plan, even if one optional field is the only gap. | No calls, even for messages omitting that field. |
+| Separately versioned `Restricted` with supported decision prefixes and complete remaining dependencies | Publish the declared plan and exclusion manifest together after all checks pass. | Ordinary cases retain their outcomes. A selected exclusion returns `Unsupported` with path and rule, no partial result. |
+| Any retained decision needs the missing layout or an unknown wire fact | Reject the whole request. A separate smaller revision may omit an inseparable root or operation and repeat Load. | Omitted entries have no executable body. No automatic downgrade. |
+
+**Proposed restricted C9 case.** Assume other obligations are met. For UL `PduSessionModificationRequest` field 19, validate the [TLV-E frame](../../../examples/NAS/schema/nas_5gsm.proto#L367-L381). Check each selected entry at its flag octet. The applicability condition is semantic-only. It cannot supply a missing boundary.
+
+| Input at this site | Outcome for this site |
+|---|---|
+| IE `0x73` absent | No entry access. Continue with the message. |
+| PFPI=0 | For QFIPI=1 consume exactly `4+n` octets including the count and n QFIs. Otherwise the prefix takes 3. Check all entries and exact IE exhaustion. |
+| PFPI=1 | Stop at the flag even if QFIPI=1 or this looks like the last entry. The QFI count and outer length cannot delimit the filter list. Roll back the whole call. |
+
+[Table 8.3.7.1.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=849) gives 6–n total octets. [§9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) gives 8 minimum. Preserve the [v8 conflict](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2951-L2971). The 3-octet prefix alone cannot settle IE validity. Encode checks presence and selector consistency before the selected body is measured. Do not infer support in one operation from the other.
+
+**Other boundaries.** A QoS Rule's filter length bounds the remaining contents. An unmodelled component has no known individual width. Preserve any specified reserved-code disposition. Only an explicitly authorized contract may retain the entire tail. The SOR update in Registration Accept requires a reviewed shape mapping before typed GAD support. Stop before its missing payload. Registration Complete's 17-octet acknowledgement does not select that path. Never dispatch on IEI alone.
+
+[§7.5.2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=777) limits diagnosis of the EPS NAS message container in Registration Request to presence and length. A bounded opaque contract can fully satisfy this outer obligation without claiming inner EPS decoding. An unsupported typed branch cannot acquire this treatment through failure. See [reception](#nas-r01).
 
 <a id="nas-r01"></a>
 
@@ -336,7 +360,7 @@ The current mapping and synthetic cursor checks are audit evidence, not producti
 The Profile is not ready to be frozen. At minimum, close:
 1. all 833 rule dispositions and 669 message field occurrences with independently reviewed mapping status;
 2. all 28 nested delegation traces and standalone boundaries, including the exact 113 delegated structure byte boundaries and owner/preservation contracts;
-3. the three INCOMPLETE affected paths, without expanding the unsupported scope beyond those branches;
+3. [NAS-R06](#nas-support) admission for each version and operation, exclusion witnesses and evidence for unaffected paths,
 4. the 258 SEMANTIC_ONLY conditions' metadata boundary and the separate wire-executable conditions;
 5. the eight TV boundary conflicts and P09 uplink predicate finding;
 6. SI6LLA direction, width and tail-boundary evidence;
