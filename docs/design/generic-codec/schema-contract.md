@@ -250,3 +250,39 @@ message Plain5gmmHeader {
 ```
 
 The wire occupies three octets. The second octet has spare in its high nibble and security header type in its low nibble. The profile must still declare fixed-value constraints for EPD, spare and security header type; this example omits those constraints. Complete compilable examples for the other types remain open.
+
+
+## 17. Candidate common types and reuse
+
+Standard Protobuf has no scalar type aliases. Common types can use message wrappers or enums. Declare wire width on internal fields or through typed occurrence options. A wrapper message does not automatically add a NAS length prefix.
+
+| Type | Source representation | Wire contract |
+|---|---|---|
+| Boolean | bool or common message | Explicit width and truth mapping |
+| Spare | Common fixed-width message | Fixed transmit value; independent receive policy |
+| Integer | uint32/uint64 or common message | Width, range, signedness |
+| Enumerated | enum | Numeric mapping and unknown-value policy |
+| Bits | bytes or integer | Bit count, order and trailing padding |
+| Octets | bytes | Fixed or bounded length |
+
+Candidate example (not a frozen option contract):
+
+```proto
+message Boolean {
+  bool value = 1 [(nas.bits) = 1];
+}
+message Spare4 {
+  uint32 value = 1 [(nas.bits) = 4];
+}
+message NasKeySetIdentifier {
+  Boolean tsc = 1;
+  uint32 key_set_identifier = 2 [(nas.bits) = 3];
+}
+message RegistrationTypeAndKsi {
+  NasKeySetIdentifier ng_ksi = 1;
+  Boolean follow_on_request = 2;
+  uint32 registration_type = 3 [(nas.bits) = 3];
+}
+```
+
+The final structure illustrates the Registration Request shared octet: ngKSI in the high nibble and registration type (including FOR) in the low nibble. Expand wrapper types in internal field order. Spare4 transmit-zero constraints, receive policy and explicit bool presence rules remain to be specified. This example has not been compiled with protoc and does not change the production Schema.
