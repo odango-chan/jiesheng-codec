@@ -52,7 +52,8 @@ Keep input/output extents distinct from the [eight accounting dimensions](../../
 
 ## 5. Construct-level proof strategy
 
-Prove each generic constructor and its composition rule:
+The following proof topics cover [seven forms and their shared contracts](#minimal-proof).
+
 1. fixed bit/octet fields;
 2. bounded variable-length fields;
 3. ordered sequence;
@@ -61,10 +62,10 @@ Prove each generic constructor and its composition rule:
 6. condition/presence;
 7. length/count derivation;
 8. repeated elements;
-9. nested layouts/lexical scope;
+9. message edges and lexical scope,
 10. Ordered spans and mask composition under C1–C6,
-11. message dispatch;
-12. bounded delegated payload.
+11. C4 entry selection,
+12. C10 bounded external handoff.
 
 Each proof states preconditions, success relation, cursor/region effect, value-environment effect, failure behavior, progress/resource measure, Encode theorem, Decode theorem, composition theorem, and unsupported cases.
 
@@ -468,6 +469,23 @@ Target independent EncSpec, DecSpec and the [canonical schedule](../../design/sc
 All 11,072 comparisons met model expectations. Success and exact budget each contributed 192, single deficits 1,088, post-action aborts 1,824, simultaneous deficits 192, truncation or region crossings 7,488 and trailing data 96. Separately checked 256 offset ends from 32 historical vectors and 6,144 cases on three shared masks. An independent two-nibble journal model covered 6,144 cases (eight offsets, 256 values, rollback after zero or one write or success after two).
 
 Full descriptors, dynamic selection, all recovery paths, holds and delegates, real memory peaks and execution of all 49 groups remain unverified. No mechanized proof, independent review or production validation is claimed.
+
+<a id="minimal-proof"></a>
+### 12.15 Minimum under fixed structural contracts · PROPOSED
+
+Use [the seven forms](../../design/schema/semantic-contracts.md#minimal-core) and [NAS witnesses](../../validation/nas/nas-schema-mapping.md#minimal-nas). Define the reference over independent declarations, directional rules and an explicit environment of allowed interface responses. Fix the new cost schedule before optimization. For every admitted input, continuation, environment and limit, relate the declaration and plan at each observable action. Require equal success and rejection domains and observations in both directions. An internal step may stutter only if it cannot charge, fail, affect a later action or publish. Compare external traces under the same responses.
+
+| ID | Required proof | Distinguishing test |
+|---|---|---|
+| MC-P1 · T0/T1/T3 | Induct on definition height and then repeat rank. Relate imports, path, end, exports and parent restoration on all exits. | Two calls share a definition. Reusing the first frame leaks facts. Returning the ceiling loses a suffix. |
+| MC-P2 · T2/T5–T7 | Prove length safety by subtraction and pointwise byte equality by index. Split absence, empty, exposed, retained and discarded cases. Limit replay to its domain. | 00 02, empty under exhaustion, stale borrow or discard followed by required replay. |
+| MC-P3 · T0/T1/T4–T7 | Refine REL-P1–P6 by key dependency order. Match the selected entry, evidence, ownership, continuation and reverse key. | Short key vs miss, alias tie, known exclusion, failed selected branch or double debit for a peek. |
+| MC-P4 · T3/T5/T6/T8 | Prove six-form traces invariant under a change of external response. Exhibit two permitted responses that C10 distinguishes. Prove handoff refinement conditional on the interface including extent, purity, error map and cap. | Equal local input with different results or usage. Denied reservation invokes nobody. A short return never falls back. |
+| MC-P5 · T0–T8 | Lift MC-P1–P4 through OC-P1–P5 by continuation induction. Simulate holds, eight dimensions, first failure and rollback at each prefix. | Underfund each demand by one, tie two dimensions, fail after child success, or move a charge before the bound check. |
+
+**Finite check.** Two language grammars and five obligation IDs. Synthetic cases cover all 65,793 byte strings of length 0–2, 3,072 forward key cases, 24 reverse cases and duplicate rejection. Compare a flat schedule to a generator for two calls and a suffix in 2,448 runs with a shared executor, step limits 0–16 and optional ancestor failure. Two further witnesses distinguish external responses in Decode and Encode. The model uses one work unit per event plus copied bytes or mock child work, with two units reserved for a call.
+
+For a zero-length child, a denied call and a denied return can share the same path and position. Compare the action as well. This checks selected finite schedules. It does not establish the general lower bound, real adapter behavior, all ledger dimensions, protocol coverage, Lean proofs or Rust refinement.
 
 ## 13. Historical Core model proposal (superseded)
 

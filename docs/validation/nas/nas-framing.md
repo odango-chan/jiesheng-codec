@@ -35,7 +35,7 @@ Examples check framing only. T uses a synthetic description. The LV-E and TLV-E 
 
 4. Encode independently measures the value, checks width, resolved occurrence and value domains and budget, writes the prefix and checks bytes written. Decode checks budget and receive rules before allocation. Failures expose no partial result. Separate empty from absent. Reject 256 for u8 and 65536 for u16be. TLV-E can span 65538 octets. 10 01 is truncated, 10 00 falls below R09’s minimum, and 00 04 with only three bytes left cannot borrow a sibling.
 
-5. The [wrapper](../../../examples/NAS/schema/nas_5gmm.proto#L7293) already binds opaque_payload to field 6 with TO_ENVELOPE_END in nas_envelope. The header spans seven octets. For exclusive envelope end e relative to zero, check e ≥ 7 before testing 2 ≤ e−7 ≤ 65535. Retain [7,e) as C9. Emit unchanged without a length prefix. No new Schema field is required.
+5. The [wrapper](../../../examples/NAS/schema/nas_5gmm.proto#L7293) already binds opaque_payload to field 6 with TO_ENVELOPE_END in nas_envelope. The header spans seven octets. For exclusive envelope end e relative to zero, check e ≥ 7 before testing 2 ≤ e−7 ≤ 65535. Retain [7,e) as C1 bytes. Emit unchanged without a length prefix. No new Schema field is required.
 
 **NAS-R01.** The rejection in step 1 concerns conflicting declarations at Load. Receiving the same key twice is a separate policy decision. For a frame that fits step 3, distinguish a usable prefix with extension bits, a recognized older layout and a diagnosed local syntax error. A local length violation in step 4 alone does not determine the message outcome. See [receiver cases](nas-schema-mapping.md#rx-cases).
 

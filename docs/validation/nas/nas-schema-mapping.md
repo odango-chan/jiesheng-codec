@@ -68,16 +68,16 @@ The source contract defines nine rule kinds:
 | NAS rule kind | Generic design area to evaluate | Initial mapping question |
 |---|---|---|
 | CONDITIONAL | Condition / Presence | Are expression types, dependencies, direction, and unavailable-fact behavior represented without NAS-specific logic? |
-| ELEMENT_LAYOUT | Sequence / Nested / Repeat / Length / Choice / Delegate | Can ordered steps, nested blocks, repeated elements, and explicit termination be normalized compositionally? |
+| ELEMENT_LAYOUT | Sequence / message edge / Repeat / Length / Choice / Delegate | Can ordered steps, nested blocks, repeated elements, and explicit termination be normalized compositionally? |
 | PLACEMENT | Placement / positioned regions | Are anchors, segment order, shared-octet behavior, and exact boundaries expressible? |
 | LENGTH_WIDTH | Primitive / Length | Can width selection and discriminator-dependent cases be represented as typed parameters? |
 | ALTERNATE_IEI | Choice / Dispatch | Can primary and alternate wire selectors be represented without an IEI-specific core branch? |
 | COUNT | Count / Repeat | Can count source, case selection, and list association be expressed generically? |
 | LENGTH_DERIVATION | Length / BoundedRegion | Can measured region, origin, inclusion rules, and case-dependent derivation be represented? |
 | CONSISTENCY | Value constraints / cross-field relations | Is this a generic relation contract, a Load constraint, or a Decode/Encode validation rule? |
-| DELEGATED_STRUCTURE | Delegate / OpaqueBytes / BoundedRegion | Is the handoff boundary exact, and can bytes be preserved without claiming inner semantics? |
+| DELEGATED_STRUCTURE | Delegate / C1 bytes / BoundedRegion | Is the handoff boundary exact, and can bytes be preserved without claiming inner semantics? |
 
-The table is a mapping agenda. The “Generic design area” column names both CoreSyntax constructors and semantic subfeatures. Length, Count, Condition, and Scope are not additional top-level C1–C11 constructors; their representation is governed by [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). The table is not evidence that these constructs are already supported by Jiesheng.
+The table is a mapping agenda. The “Generic design area” column names both CoreSyntax constructors and semantic subfeatures. Length, Count, Condition, and Scope are not additional top-level CoreSyntax constructors; their representation is governed by [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). The table is not evidence that these constructs are already supported by Jiesheng.
 
 ### 3.3 Layout step inventory
 
@@ -90,10 +90,10 @@ The NAS layout language currently declares:
 | LENGTH_FIELD | Length / BoundedRegion | Prefix width, measured region, prefix inclusion, overflow, and parent cursor |
 | DISCRIMINATOR_OCTET | Choice / Dispatch | Selector ownership, consumption, and shared-bit rules |
 | ONE_OF_VARIANT | Choice | Branch selection, branch boundary, and selected-value presence |
-| REPEATED_ELEMENT | Repeat / Nested | Element plan, count or terminator, progress, and tail behavior |
+| REPEATED_ELEMENT | Repeat / message edge | Element plan, count or terminator, progress, and tail behavior |
 | CONDITIONAL_BLOCK | Presence / Condition / Sequence | Fact availability, absent consumption, and nested cursor behavior |
 | END | Sequence / BoundedRegion | Exact terminal boundary and parent cursor result |
-| DELEGATED_PAYLOAD | Delegation / OpaqueBytes | Handoff boundary, ownership, retention, and re-emission |
+| DELEGATED_PAYLOAD | Delegation / C1 bytes | Handoff boundary, ownership, retention, and re-emission |
 
 ### 3.4 Other wire metadata
 
@@ -143,7 +143,7 @@ The Registry v8 embedded in `examples/NAS/schema/nas_rules.proto` contains 833 r
 |---|---:|---|---|
 | CONDITIONAL | 380 | Presence + Condition + typed fact/dependency lookup | 122 are wire-executable; 258 are SEMANTIC_ONLY metadata retained but not evaluated by the base structural Codec |
 | ELEMENT_LAYOUT | 205 | Sequence + bounded regions + Choice + Repeat + Delegate | Normalize candidate; each step sequence and termination mode needs an explicit plan contract |
-| DELEGATED_STRUCTURE | 115 | Bounded Delegate / OpaqueBytes | 113 are marked DELEGATED with boundary_known=true; two are INCOMPLETE with boundary_known=false. Do not equate a known boundary with validated inner contents |
+| DELEGATED_STRUCTURE | 115 | Bounded Delegate / C1 bytes | 113 are marked DELEGATED with boundary_known=true; two are INCOMPLETE with boundary_known=false. Do not equate a known boundary with validated inner contents |
 | LENGTH_DERIVATION | 82 | Length + measured region + origin/inclusion policy | Normalize candidate; length origin, included bytes, units, width and parent bound must be explicit |
 | COUNT | 28 | Count + Repeat | Normalize candidate; count source and list association must be explicit |
 | PLACEMENT | 10 | Placement + region/segment ownership | Generic capability candidate; shared-octet and segment overlap/gap semantics need review |
@@ -195,7 +195,7 @@ This inventory demonstrates why “ASN.1-inspired” must describe the abstract 
 | TLV / TLV-E / LV / LV-E | Length-delimited field | Prefix width, big-endian interpretation, measured contents, parent containment | Framing examples exist; generic Length/BoundedRegion contract remains proposed |
 | Alternate IEI | Selector alias / dispatch normalization | Accept declared alternate selector on Decode; emit prescribed primary selector on Encode | 8 registry rules; exact message-scoped alias behavior required |
 | Placement segments/trailers | Layout metadata, not an ASN.1 type constructor | Anchor resolution, segment order, ownership, holes, overlap and exact end | 10 rules; generic gap/overlap policy still needs closure |
-| Delegated payload | OpaqueBytes or bounded Delegate | Exact handoff region, retention, and whether the delegate must consume all bytes | 113 source-declared boundary-known rules; two incomplete rules; no claim of inner semantic validation |
+| Delegated payload | C1 bytes or bounded Delegate | Exact handoff region, retention, and whether the delegate must consume all bytes | 113 source-declared boundary-known rules; two incomplete rules; no claim of inner semantic validation |
 | Unknown optional IE | Unknown extension/opaque field, if protocol contract permits | Preserve bytes, order and identity/selector as required; otherwise reject explicitly | Must be traced per message/profile; not inferable from a generic Unknown field |
 | Security-protected NAS envelope | Envelope + bounded opaque payload | Separate outer header/sequence number/security fields from payload boundary | Existing source metadata; protected-payload interpretation is a separate layer |
 
@@ -469,10 +469,10 @@ Start from each top-level field with a wire role. Follow its options, typed chil
 
 | Source | Proposed IR → plan | AR-D · decode `7E 00 56 0D 02 00 00` |
 |---|---|---|
-| #1–4 · `nas_message`, `nas` | C11 bounded peek → one MessageEntry. C2/C1 consume the header once. | [0,24) → EPD 126, spare 0, security header type 0, message type 86. |
+| #1–4 · `nas_message`, `nas` | C4 bounded peek → one MessageEntry. C2/C1 consume the header once. | [0,24) → EPD 126, spare 0, security header type 0, message type 86. |
 | #5 `ng_ksi`, #6 `spare_half_octet_2` | Bind source positions to disjoint masks. Preserve source identities despite physical order. | [24,28) spare 0, [28,29) `tsc=true`, [29,32) `nas_key_set_identifier=5`. |
-| #7 `abba`, `R-DELEGATED-ABBA` | C3 one-octet L counts V only. C8 enters Abba. C9 preserves raw content. | L [32,40) = 2, V [40,56) = 00 00. End 56. No claim about external security semantics. |
-| #8–10 · 21 TV, 20 TLV, 78 TLV-E (hex) | C6/C11 + C5. Preserve three applicability bindings without execution. | RAND, AUTN and EAP absent. No optional bytes consumed. |
+| #7 `abba`, `R-DELEGATED-ABBA` | C3 one-octet L counts V only. A message edge enters Abba. C1 preserves raw content. | L [32,40) = 2, V [40,56) = 00 00. End 56. No claim about external security semantics. |
+| #8–10 · 21 TV, 20 TLV, 78 TLV-E (hex) | C6/C4 + C5. Preserve three applicability bindings without execution. | RAND, AUTN and EAP absent. No optional bytes consumed. |
 
 - **AR-E.** Start from message identity 86, EPD 126, plain header, zero spare bits, false TSC, identifier 3, two zero ABBA octets and absent options. The fourth octet is `(0 << 3) + 3`. The size of V gives L=2. Require `7E 00 56 03 02 00 00`. An identifier of 8 fails before truncating it to three bits.
 - **AR-X.** Compare [the same malformed value at adjacent budgets](#fault-cases). Record both the detection position and charged prefix. No failure commits a partial message.
@@ -1062,6 +1062,20 @@ Apply the [composition contract](../../design/schema/semantic-contracts.md#six-l
 | P10 | C4 deletion or flags, C5 optional blocks and C6 exact count. | Dropping a spare format cannot turn two physical records into one. |
 
 No admitted positional case here requires arbitrary seeking. Unresolved branches stay restricted or excluded. This table addresses expressibility. The [finite model](../../verification/formal/formal-verification.md#six-proof) does not execute all 49 groups.
+
+<a id="minimal-nas"></a>
+### 4.1.24 Seven forms against NAS · PROPOSED
+
+Use [the reduced grammar](../../design/schema/semantic-contracts.md#minimal-core) and [MC-P1–P5](../../verification/formal/formal-verification.md#minimal-proof). These are directional witnesses for new declarations. The historical inventory does not become compiler input.
+
+| Witness | Required observation | Reject the reduction if |
+|---|---|---|
+| Authentication Request #1–4, #7 | C4 selects the entry. C2 owns order, C1 consumes the header. C3 limits Abba to [40,56) in §4.1.8. Its message edge returns 56 with C1 bytes 00 00. | A second header debit, lost MessageId, coercion to zero or an implicit external call. |
+| Repeated scoped IE | Give each physical attempt its own frame under C6. A later parent failure reverses successful exports. | A prior occurrence supplies a missing fact, the child consumes the suffix or a failed attempt refunds work. |
+| Envelope and aliases | Preserve the complete bounded payload. Use C4 to select the wrapper and resolve authorized send aliases separately by site. | A short prefix becomes unknown, a replay drops a zero or a known excluded entry falls through. |
+| R9 · 115 rows | 60 delimited + 10 remainder + 43 fixed give 113 boundary-known rows. Classify local scalars, raw bytes and required external results separately per direction. | Inferring 113 C10 calls from framing alone. The two unresolved boundaries remain outside admission. |
+
+No total count of admissible external bindings follows from those totals. A missing required interpretation cannot be replaced by a raw pass-through. A failure at a selected delegated child remains attributable to that child even after rollback.
 
 ## 5. NAS-to-CoreSyntax mapping deliverable
 

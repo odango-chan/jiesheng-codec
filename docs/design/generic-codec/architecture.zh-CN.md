@@ -45,6 +45,8 @@ Load 是唯一公共加载操作。内部依次完成：Descriptor 前端保真�
 
 V1 的 ProfilePlan 覆盖一个完整协议 Profile，包含 DispatchTable、多个 MessageEntry、共享不可变 NodeTable 和来源元数据。消息入口可以引用共享嵌套子计划，不为每个消息重复编译同一结构。每次 Decode/Encode 创建独立 CallState；不得将 Cursor、事实环境、重复索引或资源记账写入共享 ProfilePlan。对象定义以 [语义合同 §2.4](../schema/semantic-contracts.zh-CN.md) 为准。
 
+根入口也遵循[七类构造合同](../schema/semantic-contracts.zh-CN.md#minimal-core)。多入口 Profile 的根 C4 以 DispatchTable 为索引。各分支指定 MessageEntry 和类型化调用边。根选择与局部选择遵循同一规则。所需方向取自已验证的计划数据或可用证据。只有 C10 可调用外部 Codec。
+
 ### Decode
 
 输入：不可变计划、有界线缆输入和资源预算。V1 不接受调用方提供的协议 Context。

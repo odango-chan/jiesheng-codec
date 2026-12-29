@@ -298,7 +298,7 @@ Go behavior is not treated as proof of protocol correctness. Where the Go implem
 | WIRE-007 | Write disjoint A/B in reverse order | same 0xB2 |
 | WIRE-008 | Read width 1 at final valid bit | success |
 | WIRE-009 | Read width 2 at final valid bit | Truncated/OutOfRegion |
-| WIRE-010 | Width 0 | Load rejects descriptor / primitive rejects invalid width |
+| WIRE-010 | Numeric width 0 | Load rejects descriptor / primitive rejects invalid width |
 | WIRE-011 | Width 65 numeric | UnsupportedWidth; no truncation |
 | WIRE-012 | Width 64 with u64::MAX | success |
 | WIRE-013 | Width 3 with value 8 | ValueOutOfRange; output unchanged |
@@ -337,7 +337,7 @@ Not included yet:
 - wide numeric fields greater than 64 bits;
 - variable-length byte strings and length prefixes;
 - conditional Presence and forward dependencies;
-- Repeat, Nested, Dispatch, OpaqueBytes, Delegate;
+- Repeat, message edges, entry Choice, C1 byte sequences, Delegate;
 - actual DescriptorSet-to-plan compilation;
 - NAS message end-to-end adapter.
 
@@ -400,7 +400,7 @@ The source-to-runtime mapping for this slice is:
 | numeric Protobuf field with declared width | Primitive(FieldId, Unsigned(width), coordinate, bit order) | u64 value plus width metadata |
 | fixed ordered V fields with adjacent cursor boundaries | Sequence(children, tail policy) | immutable child plan list |
 | fixed subfields in a shared octet | C1 with C2 or one bounded shared view | disjoint masks and one advance |
-| byte-aligned fixed-width byte field | Primitive(Bytes, fixed octet count) | borrowed/owned byte slice |
+| Byte-aligned byte field | [C1 bytes](../schema/semantic-contracts.md#minimal-core) with checked octet count | Borrowed or owned slice, including a permitted empty sequence |
 | unknown wire-affecting option | Load rejection | LoadError |
 
 The final row is important: the DescriptorPool successfully exposing a custom option does not by itself prove that the option is understood. Every recognized option value must map to one typed plan parameter; unknown values fail closed.

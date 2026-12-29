@@ -12,7 +12,7 @@ The NEWNAS Schema, Options, common types, and Registry must be loaded as an isol
 
 ## Entry length and branch identity
 
-The [isolated v6 registry](../../../examples/NEWNAS/schema/nas_rules.proto) has 496 rule declarations, eight with `R-NEWNAS-` IDs. [NewNasApContainer.entries](../../../examples/NEWNAS/schema/nas_newnas.proto) uses `R-NEWNAS-AP-CONTAINER-LAYOUT` and `R-NEWNAS-AP-CONTAINER-ENTRY-LAYOUT`. Under v0.5 §§4.5 and 5.1, map the outer value to C3 + C6 until its exact end. Within each C8 entry, bind the two-octet type as a sibling fact for C4. The two-octet length bounds only the body.
+The [isolated v6 registry](../../../examples/NEWNAS/schema/nas_rules.proto) has 496 rule declarations, eight with `R-NEWNAS-` IDs. [NewNasApContainer.entries](../../../examples/NEWNAS/schema/nas_newnas.proto) uses `R-NEWNAS-AP-CONTAINER-LAYOUT` and `R-NEWNAS-AP-CONTAINER-ENTRY-LAYOUT`. Under v0.5 §§4.5 and 5.1, map the outer value to C3 + C6 until its exact end. Within each entry frame, bind the two-octet type as a sibling fact for C4. The two-octet length bounds only the body.
 
 **NN-P.** Type 256 selects `intent` without a second read. For one opaque payload octet, `R-NEWNAS-AP-CONTAINER-ENTRY-LENGTH` gives 6 + 1 = 7. Encode measures 11 entry octets including the prefix. Decode returns one indexed item, six fixed body octets and the one remaining octet under `R-NEWNAS-APPLICATION-PAYLOAD`. **NN-X.** Length 5 cannot hold the fixed body. Length 7 with only 6 available truncates. A conflicting oneof fails Encode. A v8 options/registry mix fails Load. Empty payload legality, flag semantics, byte order evidence and maximum bounds remain open.
 

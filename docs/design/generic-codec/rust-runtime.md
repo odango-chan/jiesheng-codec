@@ -28,7 +28,7 @@ Load normalizes, resolves static references, compiles plans, and fails closed. D
 | load | WF/support checks and source-to-plan compilation |
 | plan | Immutable compiled plan |
 | wire | Checked bit/byte access, endian operations, bounded cursor |
-| layout | Sequence, choice, repeated, nested, bounded regions |
+| layout | Sequence, Choice, Repeat, message edges, bounded regions |
 | rules | Wire-executable conditions, presence/layout rules, length/count, scoped references; preserve semantic-only condition metadata without execution |
 | value | Dynamic Protobuf/value mapping and presence preservation |
 | error | Typed error categories and source/runtime locations |
@@ -74,7 +74,7 @@ Consider this order only after independent whole-design review, Owner acceptance
 5. bounded variable-length fields;
 6. shared bits and discriminator/oneof;
 7. condition/presence engine;
-8. repeated/nested scope;
+8. repeat and message edge scopes;
 9. ordered region and mask checks, followed by message dispatch binding,
 10. NAS adapter and real DescriptorSet conformance;
 11. PFCP adapter after NAS generic boundaries stabilize.
@@ -173,9 +173,9 @@ A constructor implementation should follow the same sequence:
 
 A checkpoint/rollback mechanism may be used internally, but the public API must not expose a partial successful result after failure. Do not clone the entire output buffer on every node merely to obtain atomicity; choose a stack-scoped writer checkpoint or staged region buffer and benchmark it.
 
-### 9.4 Mapping constructors to modules
+### 9.4 Mapping nodes and shared responsibilities to modules
 
-| CoreSyntax | Main Rust module | Key implementation responsibility |
+| Node or responsibility | Main Rust module | Key implementation responsibility |
 |---|---|---|
 | Primitive | wire/value | checked scalar and bit-field access |
 | Sequence | layout | ordered child execution and cursor threading |
@@ -184,10 +184,10 @@ A checkpoint/rollback mechanism may be used internally, but the public API must 
 | Presence | rules/value | direction-specific condition and Absent/Present |
 | Repeat | layout/budget | finite termination and per-instance identity |
 | Ordered fields | layout/wire | certified cursor, ownership and exact coverage |
-| Nested | layout/value | child scope, message identity and parent restoration |
-| OpaqueBytes | layout/value | exact bounded raw-byte preservation |
+| message edge | layout/value | child scope, message identity and parent restoration |
+| C1 bytes | layout/value | exact bounded raw-byte preservation |
 | Delegate | adapter | bounded interface and error/budget reconciliation |
-| Dispatch | profile/load/layout | scoped key lookup and MessageEntry selection |
+| C4 entry index | profile/load/layout | scoped key lookup and MessageEntry selection |
 
 ### 9.5 Rust-specific safety and performance rules
 
@@ -343,6 +343,16 @@ With branch `short` selected and payload zero, the candidate JSON value is `{"mo
 Use the [C1–C6 contract](../schema/semantic-contracts.md#six-layout). No placement handler, anchor lookup table, seek opcode or old Schema translator is part of the candidate. Bind immutable masks, source sites, child order, end expressions and checks in ProfilePlan. Store the active cursor, parent limit, tentative ownership, instance path and marks only in CallState.
 
 Reuse the [failure protocol](#failure-state). A child success merges into the parent journal. Keep the parent's mark until its own exit checks and charges succeed. Restore staged bytes including untouched neighbor bits on abort. Retain cumulative use and peak evidence outside the journal. A fused read must observe the same first excluded bit and the same ordered precharges as its canonical actions. Disable fusion when this cannot be demonstrated.
+
+<a id="minimal-runtime"></a>
+### 10.4 Seven executable forms · PROPOSED
+
+Follow [§§4.9–4.12](../schema/semantic-contracts.md#minimal-core) within Load, Decode and Encode. Preserve MessageEntry and DispatchTable as immutable binding data. The following operations carry no additional node entry charge.
+
+- C4 uses the scoped index through plan::dispatch. Freeze evidence and target in the invocation. Charge actual probes in the canonical order. Registry entries require unique matches even if local choices allow priority.
+- A message edge checks depth, frame storage and rollback capacity before entry. A shared definition cannot cache the caller's path or return position. Release a frame on every exit. Surviving values remain live under the parent.
+- C1 checks the byte extent before borrowing, allocating or writing. Charge new physical coverage once, steps for work, allocation and concurrent live storage separately. A view may replace a copy only with equivalent observable charges and lifetime.
+- C10 alone calls adapter::handoff. Reserve before transfer, check the response before advancing and use §7.3 even for a failed child. Roll back provisional data on a later suffix error. Retain the call record and spent usage. No retired tag, compatibility parser or indirect execution table enters the plan.
 
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 

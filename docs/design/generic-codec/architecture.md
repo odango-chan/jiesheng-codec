@@ -45,6 +45,8 @@ Load is the only public loading operation. Internally it performs loss-preservin
 
 In V1, ProfilePlan covers one complete protocol Profile. It contains a DispatchTable, multiple MessageEntry values, a shared immutable NodeTable, and provenance metadata. Message entries may reference shared nested subplans; the same structure is not compiled repeatedly for each message. Each Decode/Encode invocation creates an independent CallState. Cursor, fact environment, repeat index, and resource accounting must not be written into the shared ProfilePlan. The normative object definitions are in [Semantic Contracts §2.4](../schema/semantic-contracts.md).
 
+Apply the [seven-form contract](../schema/semantic-contracts.md#minimal-core) at the root as well. For a multi-entry Profile the root C4 uses DispatchTable as its index. Each branch names the MessageEntry and a typed call edge. Root selection and scoped selection follow the same rules. Bind any required direction from validated plan data or available evidence. Only C10 can cross an external codec boundary.
+
 ### Decode
 
 Input: immutable ProfilePlan, bounded wire input, and resource budget. No caller-supplied protocol Context is accepted in V1.

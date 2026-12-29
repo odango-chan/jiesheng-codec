@@ -271,7 +271,7 @@ Use an explicit partial specification (`...`) when other components must remain 
 | --- | --- | --- |
 | Registry | Named object set, class, revision, rows and their provenance | Resolve the subset applicable to this use. Preserve unrelated rules separately. |
 | Selector | Ordered bindings from typed components to key columns | Obtain evidence in the current scope. A relation alone reads no bits. |
-| Dispatch | A relation whose target is an entry or a scoped IE | Compile C11 with a target index and a handoff boundary. |
+| Dispatch | A relation whose target is an entry or a scoped IE | Compile C4 with a target index and a handoff boundary. |
 | CHOICE | A relation whose target is a local alternative | Compile C4 and check the selected `oneof` member. A receive action may produce no value. |
 
 **Standard meaning.** [X.681 (02/2021) §§9–14](https://www.itu.int/rec/T-REC-X.681-202102-I/en) describes the information object class, objects, object sets, associated table and field types. A type field gives an open type. A finite set of permitted types can be represented by a closed Protobuf union only after a checked mapping to members. A member number, a payload type and a key remain distinct identities.

@@ -17,7 +17,7 @@ This document replaces semantic sketches with explicit domains, constructor rule
 
 The eleven historical CoreSyntax constructors remain an audit baseline, not a mandatory inventory for the new language. The [Schema contract](../generic-codec/schema-contract.md) owns source-language definitions.
 
-**Current candidate · PROPOSED.** Ten executable forms retain identifiers C1–C6 and C8–C11. C7 is a retired identifier. Ordered layout uses [six constructors and the shared execution contract](semantic-contracts.md#six-layout). Historical evidence does not require an old Schema reader, translator or fallback.
+**Current candidate · PROPOSED.** Seven executable forms retain IDs C1–C6 and C10. C7, C8, C9 and C11 are retired. Ordered layout uses [six constructors and the shared execution contract](semantic-contracts.md#six-layout). Historical evidence does not require an old Schema reader, translator or fallback.
 
 This decision covers the [ordered audit domain](../../validation/nas/nas-schema-mapping.md#placement-matrix). Reject a required layout outside the supported domain at Load. References to historical Placement below identify proof questions and counterexamples only. Independent review and implementation authorization remain open.
 
@@ -365,10 +365,7 @@ The candidate closed grammar is:
     | Choice(SelectorSpec, NonEmptyList Branch)
     | Presence(PresenceSpec, PlanNode)
     | Repeat(RepeatSpec, PlanNode, ResultBinding)
-    | Nested(MessageId, PlanNode)
-    | OpaqueBytes(LengthSpec, RetentionPolicy)
     | Delegate(InterfaceId, LengthSpec, InterfaceContract)
-    | Dispatch(DispatchSpec, Map Selector PlanNode)
 
 This is a proposed semantic grammar. A constructor is accepted only after its full contract in §4 is defined and reviewed.
 
@@ -378,17 +375,17 @@ This is a proposed semantic grammar. A constructor is accepted only after its fu
 
 **Ordered layout.** No Placement node or positioned selector exists. See [§4.8](#six-layout).
 
-**OpaqueBytes versus Delegate:** retain these as distinct. OpaqueBytes treats the region as uninterpreted bytes and preserves/re-emits them according to policy. Delegate invokes another codec under a declared interface contract and returns a typed delegated result. They differ in value domain, semantics, error propagation, and trust boundary.
+See [the minimum and its assumptions](#minimal-core) for message edges, byte sequences, external calls and entry selection.
 
 **Length and Condition:** these are typed expressions/parameters, not free-standing execution constructors. Their evaluation has independent semantics and is consumed by BoundedRegion, Repeat, Presence, Choice, or Primitive.
 
 **Scope:** scope is an identity/resolution discipline on values and facts, not a wire operation. It is represented in typed references and execution fact-environment lookup.
 
-**Dispatch:** may normalize to Choice if selector read, errors, boundaries, and observations are equivalent. Keep a source-level Dispatch constructor only if it has a distinct registry/unknown-selector contract; normalization must preserve provenance.
-
 ### 3.3 Primitive specification
 
 PrimitiveSpec contains FieldId, declared value type, width/length expression and unit, signedness, scalar byte order, within-octet bit order, range/enum constraints, reserved-bit policy, and source provenance. It does not own a wire address: its parent supplies the start position. Sequence supplies its current cursor within the validated region. This prevents a Primitive's embedded absolute offset from bypassing Sequence cursor order.
+
+For a byte sequence, use the [length and retention rules of §4.10](#minimal-core). Scalar width and signedness do not apply. A checked zero count is legal only if declared.
 
 A primitive field has no implicit default width, endian, presence, or padding rule. Presence is represented by an enclosing Presence node or an explicit direction-specific wrapper.
 
@@ -588,7 +585,7 @@ With unrestricted counts and excess there are `floor(R/w)+1` arithmetic splits. 
 
 <a id="choice-key"></a>
 
-**RV-06 · NAS-R02/R03 · PROPOSED.** A CHOICE selects one value branch. Its selector computes one typed key. A physical field may supply only part of that key. The selected case must fix framing before any dependent length or branch input is consumed. The following contract covers a scalar as a one-component tuple.
+**RV-06 · NAS-R02/R03 · PROPOSED.** A local CHOICE selects a value branch. An entry CHOICE selects a typed target under §4.12. Its selector computes one typed key. A physical field may supply only part of that key. The selected case must fix framing before any dependent length or branch input is consumed. The following contract covers a scalar as a one-component tuple.
 
 #### 4.5.1 Key and decision
 
@@ -736,35 +733,36 @@ At i=n return pₙ without probing a sibling. The continuation must uniquely int
 
 **Schedule.** The six names alone do not specify errors, charges or rollback. Apply [§6](#fault-contract) and [§7](#charge-contract) to the canonical new plan before optimization. Count its actual entries, transitions, assessments and attempts. Do not charge a historical segment. A fused implementation must preserve every observable check and debit boundary, including refusal before data access. Equal total cost is insufficient. A reordered first read, or a second debit for observing a shared octet, can change the first fault. The old dispatch budget is outside the equivalence claim.
 
-**Induction.** At each child boundary relate the consumed prefix, cursor, available facts, physical coverage, tentative outputs, marks, pending diagnostics and accounting. C1 extends the prefix inside its mask. C2 chains the relation. C3 narrows and restores the bound. C4 and C5 preserve the selected path. C6 repeats the step under its decreasing measure. Failure freezes the diagnostic and unwinds through reversible child commits. Keep spent work, previous coverage and attained peaks. Release live state as specified. No failed call publishes a prefix. The proof assumes the other child contracts, including C8 scope, C9 opaque values, C10 delegates and C11 dispatch where present.
+**Induction.** At each child boundary relate the consumed prefix, cursor, available facts, physical coverage, tentative outputs, marks, pending diagnostics and accounting. C1 extends the prefix inside its mask. C2 chains the relation. C3 narrows and restores the bound. C4 and C5 preserve the selected path. C6 repeats the step under its decreasing measure. Failure freezes the diagnostic and unwinds through reversible child commits. Keep spent work, previous coverage and attained peaks. Release live state as specified. No failed call publishes a prefix. The proof assumes the other child contracts, including message edges, C1 byte sequences, C10 delegates and C4 entry selection where present.
 
-### 4.9 Nested message
+<a id="minimal-core"></a>
+### 4.9 Message edges · former C8 Nested
 
-Nested(MessageId, child) executes child under a subregion contained in the parent and under an extended lexical scope/InstancePath. The child cannot resolve sibling fields or escape to an unrelated parent. On return, parent scope and boundary are restored.
+**Decision · PROPOSED.** Use C1–C6 plus C10. This is a minimum relative to the following interface. Keep the six structural contracts fixed. Permit finite typed data, ordinary child calls, the existing resource ledger and transaction. A parameter cannot run a program, initiate I/O or supply an independent control loop. Count a new observable action even if hidden inside a helper. Compare both directions under every admitted continuation and initial budget. There is no legacy Schema input or old node cost to reproduce.
 
-The nested value carries its declared MessageId. V1 rejects recursive Schema references at Load, even with a depth limit. A shared subplan may be invoked repeatedly with distinct paths.
+A PlanNode child position can refer to an immutable definition. Every message-valued edge carries its checked MessageId, field or entry identity, import and export lists and result type. Load rejects unresolved, cyclic or ill-typed edges. At invocation reserve the live frame, extend InstancePath with the site and physical occurrence coordinates, and open a checkpoint. Start a fresh fact environment with only declared imports. Invoke the selected root at p under the inherited ceiling E or the narrower C3 bound. A detached edge cannot run.
 
-Required theorem: child soundness plus region containment and scope extension implies parent-level nested soundness; child failure does not commit a partial nested value.
+On success return the unique q of §4.4.2, stage a MessageId-tagged value and only permitted exports, restore parent scope and ceiling, release the frame and resume at q. Exact consumption belongs to the specified owner. For a self-delimiting child followed by a byte, returning E would steal the sibling. On failure freeze the inner path and fault before unwinding. A successful child remains reversible until root commit. Sharing a definition never shares per-call facts. Inlining must preserve these same operations, including live depth.
 
-### 4.10 OpaqueBytes
+### 4.10 C1 byte sequences · former C9 OpaqueBytes
 
-OpaqueBytes(length, retentionPolicy) reads or writes exactly the declared bounded byte region without interpreting its contents. The value is a typed byte sequence with exact length. Retention policy determines whether bytes are preserved for re-emission, exposed to the caller, or discarded only when the protocol contract permits loss.
+PrimitiveSpec admits a byte sequence with a checked octet length n, alignment rule and retention policy alongside the fixed scalars of §4.2. Require p within the region and 0 ≤ n ≤ floor((E−p)/8) before forming q=p+8n. Resolve length and alignment under §§6–7. A remainder length needs a certified owner end and exclusive use of that span. Decode returns the ordered octets of [p,q) under that policy. Encode requires exactly n supplied octets and writes each once. No endian conversion, scalar coercion, inner validation or external call occurs.
 
-OpaqueBytes does not invoke another codec and makes no claim about inner message validity. Its semantics are exact boundary, byte preservation where required, and bounded resource use.
+Preserve requires exact replay including leading zeros. Exposure and replay rights are separate. A retained view needs a valid immutable lifetime, otherwise copy and account for it. An authorized discard records coverage and disposition without fabricating a value or promising replay. Missing required replay data rejects Encode. For n=0 a present empty value remains distinct from absence where allowed. It gives no progress to an exhaustion loop. Converting 00 02 to integer 2 or projecting discarded input to empty loses observations.
 
-### 4.11 Delegate
+### 4.11 C10 Delegate · retained effect
 
-Delegate(interfaceId, length, contract) transfers an exactly bounded region to a separately specified codec interface. InterfaceContract defines input/output value types, accepted profile/version, exact input region and consumed boundary, retained raw-byte policy, error mapping and precedence, resource budget allocation/returned usage, and supported directions.
+Bind the interface, profile and version, operations, value types, raw retention, exact extent, error mapping and resource contract at Load. Reject missing required bindings before execution. Load never invokes the codec. On a selected Decode pass only the checked slice. On Encode pass a typed input and bounded private output. Reserve the sub-budget before invoking. Require a typed result, exact consumption or production, and valid usage. Account for any contracted measurement separately and reuse its evidence. No implicit second invocation, retry or opaque fallback is allowed.
 
-The delegated implementation is outside the generic core proof unless separately verified. The generic engine can prove boundary isolation and contract composition only if interface assumptions are explicit. The delegate cannot consume bytes outside its assigned region or return success with an unaccounted remainder.
+Map child errors with path and checked location. A short success, invalid usage or wrong type violates the contract. Reconcile certified usage once, release reservations and live state, and keep spent work and peaks on failure. For unverifiable usage stop and retain the full reservation as a marked upper bound under §7.3. Exclude interfaces without enforceable limits or with irreversible visible effects. Only pure or transactionally staged effects can survive ancestor rollback rules. The core proof assumes the interface guarantees and cannot certify an external implementation.
 
-Delegation creates an explicit trust boundary; it must not be mislabeled as opaque preservation.
+**Separation witness.** Fix the same declaration, key, byte 02 and ample budget. An interface admitting two interpretations can return typed value A with one work unit in one environment and B with two in another. Alternatively one binding can report a mapped rejection. The six local forms with identical visible data have identical traces by structural induction. They cannot observe which external response occurred. Passing the response through a callback recreates the handoff. If an entire value relation is local and closed, compile it locally. A profile without external calls uses only the six.
 
-### 4.12 Dispatch
+### 4.12 C4 entry selection · former C11 Dispatch
 
-DispatchSpec defines extraction, domain, target and the unknown-key rule. Load proves that a complete key identifies at most one active target. Decode selects a MessageEntry or scoped IE in the same ProfilePlan. Transfer the exact remaining region and established evidence to the target. Encode requires a unique send key for the complete typed input under its binding. MessageId alone suffices only where it determines that key.
+Compile a finite registry to the C4 SelectorSpec and typed branch edges. DispatchTable remains immutable index data in ProfilePlan. At Load prove unique effective rows per site and operation, including alias and prefix rules. Entry lookup uses Unique mode. Reject overlap, unresolved targets and ambiguous continuation. Use staged C4 choices for dependent keys. At execution acquire only required evidence once, including direction where bound. A short prefix fails at acquisition. Only a complete unmatched key reaches the declared miss rule. A registered bounded fallback is a match. A known excluded target and a malformed selected body keep distinct failures.
 
-Dispatch may normalize to Choice only if selector read, errors, boundaries, and observations are equivalent. An unmatched selector fails closed. An explicit bounded fallback in §4.7.1 is a registered match.
+Freeze the row, provenance, entry or scoped IE identity, owner of each selector bit and continuation. Invoke that edge with the remaining authorized region and facts, then resume its continuation once. A peek advances nothing. Only the designated owner consumes or emits. Encode resolves SendKeys below before writing the key. A local variant tag alone loses entry identity and may select the wrong suffix. No independent dispatcher, ordered trial or new public API is required.
 
 <a id="row-semantics"></a>
 
@@ -785,7 +783,7 @@ Here `accepts` checks target membership and the row's value constraints. `writab
 - **Encode.** Empty `SendKeys` rejects. With several keys require further typed evidence or a declared canonical choice among semantically equivalent aliases. Recheck the forward decision. Canonicalization may never erase a meaningful distinction. Do not rely on map iteration order.
 - **Uniqueness.** This subset uses disjoint effective rows. If an existing C4 priority rule is imported, first subtract earlier domains as in §4.5.1 and prove preservation of the declared priority behavior. An unordered object set supplies no priority. Ambiguous reachable rows fail admission even if trial parsing could distinguish their bodies.
 
-C4 publishes a local alternative. C11 binds a new target and its continuation. Sharing an index requires identical key domains and applicable rows. Replacing one executor with the other additionally requires equal entry identity, results, cursor, bit claims, diagnostics, cost and rollback under §16.
+A local C4 publishes an alternative. An entry C4 binds a new target and its continuation. Sharing an index requires identical key domains and applicable rows. Replacing one executor with the other additionally requires equal entry identity, results, cursor, bit claims, diagnostics, cost and rollback under §16.
 
 ## 5. Independent protocol specifications
 
@@ -933,7 +931,7 @@ Every constructor has a fixed entry/dispatch charge, per-field/bit/byte charge w
 
 Numerical coefficients are profile/runtime cost-model parameters. Their units and monotonicity are fixed by contract; values must be calibrated and versioned. Formal correctness proves actual usage does not exceed the declared accounting model, not that a machine-time estimate is exact.
 
-**RV-02 · Candidate accounting events.** Count one step per node entry, predicate or reference evaluation, key probe and exit comparison. C1 charges work per bit processed, C2 each child transition, C3 each boundary derivation, C4/C11 each selector probe, C5 each evaluated condition, C6 one instance per attempted iteration, C8 one live frame, C9 work per copied byte and C10 one handoff plus reconciled child usage. Charge a shared action once, even if several nodes observe its result.
+**RV-02 · Candidate accounting events.** Count one step per node entry, predicate or reference evaluation, key probe and exit comparison. C1 scalars charge work per bit processed, C2 each child transition, C3 each boundary derivation, C4 each selector probe, C5 each evaluated condition, C6 one instance per attempted iteration, each message call one live frame, C1 byte sequences work per copied byte and C10 one handoff plus reconciled child usage. Charge a shared action once, even if several nodes observe its result.
 
 **NAS-R08 · Atomic charge.** For one scheduled action, build the complete demand before any debit. For cumulative dimension i use `usedᵢ + heldᵢ + deltaᵢ`. For a peak use `max(highᵢ, liveᵢ + heldᵢ + deltaᵢ)`. Here live denotes current depth or live bytes. Count a delegated reservation only once. Test by checked subtraction against the limit. Account for all holds, including protected cleanup. Arithmetic overflow in a wire expression remains a separate §6.3 error.
 
@@ -982,7 +980,7 @@ For a child operation over region Rchild inside Rparent:
 - it does not alter values/facts outside declared lexical scope;
 - it returns to the parent with the declared cursor and scope.
 
-This is the central reusable composition lemma for Sequence, BoundedRegion, Nested, and Delegate.
+This is the central reusable composition lemma for Sequence, BoundedRegion, message edges, and Delegate.
 
 ### 8.3 Generic plan correctness theorem
 
@@ -1014,7 +1012,7 @@ Dependencies: §1 domains and Primitive.
 
 ### T3 — Layout composition
 
-Prove Sequence, BoundedRegion, Nested and Repeat preserve local semantics, frame, boundaries, ownership and progress.
+Prove Sequence, BoundedRegion, message edges and Repeat preserve local semantics, frame, boundaries, ownership and progress.
 
 Dependencies: T2, constructor local theorems, region algebra, progress measure.
 
@@ -1146,7 +1144,7 @@ Witnesses validate non-vacuity and expose mistakes; they do not replace universa
 These remain unresolved and must be decided with evidence before the design gate:
 1. exact supported Protobuf scalar/message/enum/oneof subset and map semantics;
 2. exact SourceContract serialization and typed custom-option versioning;
-3. whether Dispatch remains primitive or normalizes to Choice;
+3. whether entry C4 preserves registry and continuation observations;
 4. exact ordered span coverage/gap and simultaneous-branch ownership rules;
 5. exact text/UTF-8 normalization and malformed-text behavior if Text is supported;
 6. exact error precedence where normative/API constraints do not determine it;
@@ -1362,10 +1360,10 @@ The following cases are mandatory review witnesses. They test whether the propos
 | Zero-progress marker repetition | Child returns success with the same cursor and marker remains absent | Reject the plan at Load if no other finite decreasing measure exists; if discovered dynamically, fail rather than loop | Repeat progress premise | NonProgress/InvalidCount; bounded termination |
 | Empty fixed-count elements | FixedCount(n) with n finite and child consumes zero bits | Not automatically a termination failure: allowed only if the protocol contract permits empty elements, n is bounded, and each iteration decreases remaining count | Repeat finite-count rule | Exactly n distinct InstancePaths; budget charges n iterations |
 | ordered layout hole | Declared segments leave a gap in the parent region | Accept only if gap policy explicitly defines reserved constant, preserved input, opaque retention, or permitted unconsumed remainder; otherwise reject | ordered layout coverage/gap policy + parent TailPolicy | No implicit zero-fill or silent discard |
-| Unknown discriminator | Selector bytes map to no branch | Reject at Decode; never select a default branch unless the source contract explicitly defines one | Choice/Dispatch unknown-selector rule | UnknownOrAmbiguousSelector at selector boundary |
+| Unknown discriminator | Selector bytes map to no branch | Reject at Decode; never select a default branch unless the source contract explicitly defines one | Choice unknown-selector rule | UnknownOrAmbiguousSelector at selector boundary |
 | Unknown wire-affecting option | Descriptor contains an unrecognized custom option that may alter field layout or presence | Reject at Load | UnknownOptionPolicy | UnsupportedRequiredConstruct/UnknownWireOption with source location |
 | Bounded delegation | Delegate receives [a,b), returns success after consuming only [a,c) where c < b and no remainder policy exists | Reject delegated result | InterfaceContract exact-consumption rule | DelegateBoundaryMismatch; parent does not commit |
-| Opaque preservation | OpaqueBytes receives [a,b) and retention policy is Preserve | Accept bytes as uninterpreted data, without claiming inner validity | OpaqueBytes | Exact bytes and length preserved; no delegated semantic claim |
+| Opaque preservation | A C1 byte sequence receives [a,b) and retention policy is Preserve | Accept bytes as uninterpreted data, without claiming inner validity | C1 bytes | Exact bytes and length preserved; no delegated semantic claim |
 
 ### 18.1 Consequences of the witnesses
 
@@ -1374,7 +1372,7 @@ The following cases are mandatory review witnesses. They test whether the propos
 3. **Length validity has two separate checks.** The arithmetic result must fit its declared integer domain, and the resulting region must fit its parent. Passing one does not imply the other.
 4. **Termination and zero-width semantics are not identical.** A finite fixed count can terminate even when each element is zero-width, but that may still be prohibited by protocol semantics or resource policy. Marker-driven repetition requires positive progress or another decreasing measure.
 5. **ordered layout holes are semantic.** They must be classified as reserved, preserved, opaque, or intentionally unconsumed. “The cursor skips it” is not a specification.
-6. **Opaque and delegated bytes remain distinct.** OpaqueBytes preserves uninterpreted data; Delegate transfers a bounded region to another semantic contract.
+6. **Opaque and delegated bytes remain distinct.** C1 preserves uninterpreted data; Delegate transfers a bounded region to another semantic contract.
 
 These witnesses do not close the open profile decisions in §14. They define the questions a reviewer must answer and the consequences of each answer.
 

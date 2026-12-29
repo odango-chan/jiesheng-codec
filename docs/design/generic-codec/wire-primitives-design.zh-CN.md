@@ -305,7 +305,7 @@ Go 行为不能作为协议正确性的证明。Go 实现存在歧义或缺少�
 | WIRE-007 | 反向顺序写入不相交 A/B | 仍为 0xB2 |
 | WIRE-008 | 在最后一个有效 Bit 读取 width 1 | 成功 |
 | WIRE-009 | 在最后一个有效 Bit 读取 width 2 | Truncated/OutOfRegion |
-| WIRE-010 | width 0 | Load 拒绝 Descriptor/Primitive 拒绝无效宽度 |
+| WIRE-010 | 数值宽度 0 | Load 拒绝 Descriptor/Primitive 拒绝无效宽度 |
 | WIRE-011 | 数值 width 65 | UnsupportedWidth；不得截断 |
 | WIRE-012 | width 64，值 u64::MAX | 成功 |
 | WIRE-013 | width 3，值 8 | ValueOutOfRange；输出不变 |
@@ -344,7 +344,7 @@ Go 行为不能作为协议正确性的证明。Go 实现存在歧义或缺少�
 - 大于 64 位的宽数值字段；
 - 变长字节串和长度前缀；
 - 条件 Presence 和前向依赖；
-- Repeat、Nested、Dispatch、OpaqueBytes、Delegate；
+- Repeat、消息边、入口 Choice、C1 字节序列、Delegate；
 - 实际 DescriptorSet-to-Plan 编译；
 - NAS 消息端到端适配器。
 
@@ -406,7 +406,7 @@ Load 错误针对无效静态布局/Profile 元数据。Runtime 错误针对实�
 | 声明宽度的数值 Protobuf 字段 | Primitive(FieldId, Unsigned(width), coordinate, bit order) | u64 值及宽度元数据 |
 | 固定顺序且 Cursor 边界相邻的 V 字段 | Sequence(children, tail policy) | 不可变子 Plan 列表 |
 | 共享八位组中的固定子字段 | C1 配合 C2 或单个有界共享视图 | 掩码互斥且只推进一次 |
-| 字节对齐的固定宽度字节字段 | Primitive(Bytes, fixed octet count) | 借用/拥有的字节 Slice |
+| 字节对齐的字节字段 | [C1 字节序列](../schema/semantic-contracts.zh-CN.md#minimal-core)与已检查的八位组数 | 借用或拥有的切片，含获准的空序列 |
 | 未知线上影响选项 | Load 拒绝 | LoadError |
 
 最后一行很重要：DescriptorPool 能暴露一个自定义选项，不代表系统理解了它。每个已识别选项值都必须映射到一个类型化 Plan 参数；未知值 fail closed。

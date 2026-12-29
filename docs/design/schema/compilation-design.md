@@ -111,7 +111,7 @@ rule = R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT
 ### 9.2 LD-R · NAS-R01 · Receive binding (proposed)
 
 1. Resolve the [§6.1 declarations](encoding-rules.md) from the versioned source contract and Profile at each use site. Index by receiver role, entry, parent occurrence scope, slot and rule identity. Keep direction, clause, edition and source provenance. Require a unique binding or identical outcomes across possible roles. No free caller context.
-2. Lower to C6 with a typed event table, C11 scoped keys, C3 bounds and C5 effective facts. Bind C2 checks to a named observation. Specialize the table and cost limits in ProfilePlan. Share only equivalent bindings. Keep counters and diagnostics per invocation.
+2. Lower to C6 with a typed event table, C4 scoped keys, C3 bounds and C5 effective facts. Bind C2 checks to a named observation. Specialize the table and cost limits in ProfilePlan. Share only equivalent bindings. Keep counters and diagnostics per invocation.
 3. Reject a missing required policy, overlapping active keys, ambiguous alias ownership, nonpositive N, N exceeding result capacity, ambiguous priorities, unsafe future dependencies or unbounded probes. Check every Skip has an independent positive span. FinishTail requires RegionExhaustion and a validated enclosing end. Reject any rule that catches resource or engine failures.
 4. Require finite physical limits independently of N. Preserve the selected policy in the observation signature. Removing a required binding must fail Load. Changing only Strict to First(1) must distinguish two complete occurrences without changing Encode.
 
@@ -130,7 +130,7 @@ See [§4.5](semantic-contracts.md#choice-key) and [receiver binding](#ld-r).
 
 #### 9.3.1 LD-TABLE · Finite object set admission · PROPOSED
 
-Input is a [versioned relation](language-design.md#object-sets) and its use sites. Output is a resolved row set per binding for [C4 or C11](semantic-contracts.md#row-semantics). Apply LD-S and LD-U together.
+Input is a [versioned relation](language-design.md#object-sets) and its use sites. Output is a resolved row set per binding for [local or entry C4](semantic-contracts.md#row-semantics). Apply LD-S and LD-U together.
 
 1. Resolve class, object set, key arity, order, units, field types and target kind. Resolve a member within its bound union and an entry within its registry. Check references against the same class and set. Reject dangling, cross-alternative, conflicting or circular bindings. Preserve revision, source locations and stable CaseId through specialization.
 2. Join independently declared predicates on the complete typed key within one owner. Check every reachable partition for one effective target, framing and disposition. A column default can fill only that column. A width default cannot supply a body. An unavailable direction may be eliminated only by proving equal decisions and observations for all possible bindings.

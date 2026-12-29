@@ -29,7 +29,7 @@ Load 负责规范化、解析静态引用、编译 ProfilePlan，并采用 fail-
 | load | WF/支持性检查及 source-to-plan 编译 |
 | plan | 不可变编译后 ProfilePlan |
 | wire | 带检查的 Bit/Byte 访问、字节序操作、有界 Cursor |
-| layout | Sequence、Choice、Repeat、Nested、有界 Region |
+| layout | Sequence、Choice、Repeat、消息边、有界 Region |
 | rules | Wire-executable Condition、Presence/布局规则、Length/Count、带 Scope 的引用；保留但不执行 semantic-only 条件元数据 |
 | value | 动态 Protobuf/Value 映射和 Presence 保持 |
 | error | 类型化错误类别和源/运行时位置 |
@@ -91,7 +91,7 @@ Load 边界可以使用动态反射。热 Decode/Encode 路径可以使用编译
 5. 有界变长字段；
 6. 共享 Bit 和 Discriminator/oneof；
 7. Condition/Presence 引擎；
-8. Repeat/Nested Scope；
+8. Repeat/消息边 Scope；
 9. 有序区域及掩码检查，随后绑定消息分发，
 10. NAS 适配器和真实 DescriptorSet 一致性；
 11. NAS 通用边界稳定后再做 PFCP 适配器。
@@ -189,9 +189,9 @@ struct EncodeState<'a> {
 
 内部可以使用 checkpoint/rollback，但公共 API 失败时不能暴露成功的部分结果。不能为了原子性在每个节点复制整个输出缓冲区；应选择栈作用域 Writer checkpoint 或分阶段 Region buffer，并进行基准测试。
 
-### 9.4 构造器到模块的映射
+### 9.4 执行节点和公共职责到模块的映射
 
-| CoreSyntax | 主要 Rust 模块 | 关键实现职责 |
+| 节点或职责 | 主要 Rust 模块 | 关键实现职责 |
 |---|---|---|
 | Primitive | wire/value | 带检查的标量和 Bit 字段访问 |
 | Sequence | layout | 有序子节点执行和 Cursor 传递 |
@@ -200,10 +200,10 @@ struct EncodeState<'a> {
 | Presence | rules/value | 方向相关条件和 Absent/Present |
 | Repeat | layout/budget | 有限终止和每实例身份 |
 | 有序字段 | layout/wire | 已认证游标、所有权和精确覆盖 |
-| Nested | layout/value | 子 Scope、消息身份和父状态恢复 |
-| OpaqueBytes | layout/value | 精确有界原始字节保留 |
+| 消息边 | layout/value | 子 Scope、消息身份和父状态恢复 |
+| C1 字节序列 | layout/value | 精确有界原始字节保留 |
 | Delegate | adapter | 有界接口及错误/预算对账 |
-| Dispatch | profile/load/layout | 作用域内查键并选择 MessageEntry |
+| C4 入口索引 | profile/load/layout | 作用域内查键并选择 MessageEntry |
 
 ### 9.5 Rust 特有安全与性能规则
 
@@ -359,6 +359,16 @@ V1 提议每次处理一条完整有界消息。`DecodedMessage` 拥有类型化
 应用 [C1–C6 合同](../schema/semantic-contracts.zh-CN.md#six-layout)。候选设计不含 Placement 处理器、锚点查找表、跳转指令或旧 Schema 转换器。在 ProfilePlan 绑定不可变掩码、来源位置、子项顺序、终点表达式和检查。活动游标、父界、暂存归属、实例路径及检查点仅放在 CallState。
 
 复用[失败协议](#failure-state)。子项成功合入父事务日志。在父层退出检查和计费成功前保留父检查点。中止时恢复暂存字节并保持邻位。累计用量与峰值证据独立于日志。融合读取必须保留规范动作的首个被排除位及有序预扣费。不能证明时禁用融合。
+
+<a id="minimal-runtime"></a>
+### 10.4 七类执行构造 · 提案
+
+在 Load、Decode、Encode 内落实[§§4.9–4.12](../schema/semantic-contracts.zh-CN.md#minimal-core)。MessageEntry 和 DispatchTable 保留为不可变绑定数据。以下动作不额外收取节点进入费。
+
+- C4 通过 plan::dispatch 查询作用域索引。在本次调用内冻结证据与目标。按规范顺序计实际探测。即使局部选择允许优先级，注册入口仍要求唯一匹配。
+- 消息边在进入前检查深度、帧存储及回滚容量。共享定义不能缓存调用者路径或返回位置。所有出口均释放帧。留下的值仍计入父级存活量。
+- C1 先检查字节范围再借用、分配或写入。新增物理覆盖只计一次，工作步、分配及并发存活量分计。视图替换复制时须保持可观察计费和生命周期。
+- 只有 C10 调用 adapter::handoff。交接前预留，推进前检查响应，子项失败也按 §7.3 对账。后续尾部错误撤销暂存数据，保留调用记录和已耗用量。计划不接受已停用标签、兼容解析器或间接执行表。
 
 ## 11. 整体工程设计验收（不是 Lean 验收）
 

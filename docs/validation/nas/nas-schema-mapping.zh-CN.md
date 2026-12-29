@@ -71,16 +71,16 @@ Jiesheng Codec 不需要重新设计一套 NAS Schema。本仓库 `examples/NAS/
 | NAS 规则类型 | 需要评估的通用设计领域 | 初始映射问题 |
 |---|---|---|
 | CONDITIONAL | Condition / Presence | 能否表达条件类型、依赖、方向和依赖不可用时的行为，而不引入 NAS 专用逻辑？ |
-| ELEMENT_LAYOUT | Sequence / Nested / Repeat / Length / Choice / Delegate | 有序步骤、嵌套块、重复元素和显式终止能否组合式规范化？ |
+| ELEMENT_LAYOUT | Sequence / 消息边 / Repeat / Length / Choice / Delegate | 有序步骤、嵌套块、重复元素和显式终止能否组合式规范化？ |
 | PLACEMENT | Placement / positioned regions | 能否表达锚点、分段顺序、共享八位组和精确边界？ |
 | LENGTH_WIDTH | Primitive / Length | 长度宽度选择和依赖判别字段的分支能否表达为类型化参数？ |
 | ALTERNATE_IEI | Choice / Dispatch | 主、备用线缆选择值能否表达，而不在核心引擎中增加 IEI 专用分支？ |
 | COUNT | Count / Repeat | 计数来源、分支选择和列表关联能否通用表达？ |
 | LENGTH_DERIVATION | Length / BoundedRegion | 被测量区域、起点、包含规则和条件推导能否表达？ |
 | CONSISTENCY | Value constraints / cross-field relations | 这是通用关系合同、Load 约束，还是 Decode/Encode 校验规则？ |
-| DELEGATED_STRUCTURE | Delegate / OpaqueBytes / BoundedRegion | 交接边界是否精确？能否保留字节而不声称理解内部语义？ |
+| DELEGATED_STRUCTURE | Delegate / C1 字节序列 / BoundedRegion | 交接边界是否精确？能否保留字节而不声称理解内部语义？ |
 
-该表是映射工作清单。“通用设计领域”一列同时列出 CoreSyntax 构造器和语义子特征。Length、Count、Condition、Scope 不构成 C1–C11 之外的顶层构造器；其表达方式以 [semantic-contracts.zh-CN.md](../../design/generic-codec/semantic-contracts.zh-CN.md) 为准。该表不表示 Jiesheng 已经支持这些构造器。
+该表是映射工作清单。“通用设计领域”一列同时列出 CoreSyntax 构造器和语义子特征。Length、Count、Condition、Scope 均不单列为 CoreSyntax 构造器；其表达方式以 [semantic-contracts.zh-CN.md](../../design/generic-codec/semantic-contracts.zh-CN.md) 为准。该表不表示 Jiesheng 已经支持这些构造器。
 
 ### 3.3 Layout 步骤清单
 
@@ -93,10 +93,10 @@ NAS Layout 语言目前定义了以下步骤：
 | LENGTH_FIELD | Length / BoundedRegion | 前缀宽度、测量区域、是否包含前缀、溢出和父 Cursor |
 | DISCRIMINATOR_OCTET | Choice / Dispatch | 选择字段所有权、消费规则和共享位规则 |
 | ONE_OF_VARIANT | Choice | 分支选择、分支边界和所选值的存在性 |
-| REPEATED_ELEMENT | Repeat / Nested | 元素计划、计数或终止符、进度和尾部行为 |
+| REPEATED_ELEMENT | Repeat / 消息边 | 元素计划、计数或终止符、进度和尾部行为 |
 | CONDITIONAL_BLOCK | Presence / Condition / Sequence | 事实可用性、Absent 消费量和嵌套 Cursor 行为 |
 | END | Sequence / BoundedRegion | 精确结束边界和父 Cursor 返回值 |
-| DELEGATED_PAYLOAD | Delegation / OpaqueBytes | 交接边界、所有权、保留和重新输出 |
+| DELEGATED_PAYLOAD | Delegation / C1 字节序列 | 交接边界、所有权、保留和重新输出 |
 
 ### 3.4 其他线缆元数据
 
@@ -146,7 +146,7 @@ NAS Layout 语言目前定义了以下步骤：
 |---|---:|---|---|
 | CONDITIONAL | 380 | Presence + Condition + 类型化事实/依赖查询 | 122 条可执行；258 条作为 SEMANTIC_ONLY 元数据保留，但基础结构 Codec 不执行 |
 | ELEMENT_LAYOUT | 205 | Sequence + 有界区域 + Choice + Repeat + Delegate | 候选为 Normalize；必须明确每个步骤序列和终止模式的 Plan 合同 |
-| DELEGATED_STRUCTURE | 115 | 有界 Delegate / OpaqueBytes | 113 条标记为 DELEGATED 且 boundary_known=true；2 条为 INCOMPLETE 且 boundary_known=false。边界已知不等于内部内容已验证 |
+| DELEGATED_STRUCTURE | 115 | 有界 Delegate / C1 字节序列 | 113 条标记为 DELEGATED 且 boundary_known=true；2 条为 INCOMPLETE 且 boundary_known=false。边界已知不等于内部内容已验证 |
 | LENGTH_DERIVATION | 82 | Length + 被测量区域 + 起点/包含策略 | 候选为 Normalize；必须明确长度起点、包含字节、单位、宽度和父边界 |
 | COUNT | 28 | Count + Repeat | 候选为 Normalize；必须明确计数来源和列表关联 |
 | PLACEMENT | 10 | Placement + 区域/分段所有权 | 通用能力候选；共享 Octet、分段重叠和空洞语义仍需审查 |
@@ -198,7 +198,7 @@ NAS Layout 语言目前定义了以下步骤：
 | TLV / TLV-E / LV / LV-E | 长度限定字段 | 前缀宽度、大端解释、测量内容和父边界包含关系 | 已有 Framing 示例；通用 Length/BoundedRegion 合同仍为提案 |
 | Alternate IEI | 选择器别名 / Dispatch 规范化 | Decode 接受声明的备用标识；Encode 输出规定的主标识 | Registry 中有 8 条规则；需明确按消息限定的别名行为 |
 | Placement 分段/Trailer | 布局元数据，不是 ASN.1 类型构造器 | Anchor 解析、分段顺序、所有权、空洞、重叠和精确结束位置 | 10 条规则；通用空洞/重叠策略尚待闭合 |
-| Delegated Payload | OpaqueBytes 或有界 Delegate | 精确交接区域、保留策略、委托方是否必须消费全部字节 | 113 条源声明边界已知规则，2 条不完整规则；不能声称内部语义已验证 |
+| Delegated Payload | C1 字节序列 或有界 Delegate | 精确交接区域、保留策略、委托方是否必须消费全部字节 | 113 条源声明边界已知规则，2 条不完整规则；不能声称内部语义已验证 |
 | 未知 Optional IE | 未知扩展/不透明字段，前提是协议合同允许 | 按需保留字节、顺序、身份/选择器，否则明确拒绝 | 必须逐消息/Profile 追踪；不能仅靠通用 Unknown 字段推断 |
 | 安全保护 NAS Envelope | Envelope + 有界不透明负载 | 区分外层 Header/Sequence Number/安全字段与负载边界 | 已有源元数据；受保护负载解释属于独立层 |
 
@@ -472,10 +472,10 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 
 | 源 | 候选 IR → 计划 | AR-D · 解码 `7E 00 56 0D 02 00 00` |
 |---|---|---|
-| #1–4 · `nas_message`、`nas` | C11 有界预读 → 唯一 MessageEntry。C2/C1 消费头部一次。 | [0,24) → EPD 126、备用位 0、安全头类型 0、消息类型 86。 |
+| #1–4 · `nas_message`、`nas` | C4 有界预读 → 唯一 MessageEntry。C2/C1 消费头部一次。 | [0,24) → EPD 126、备用位 0、安全头类型 0、消息类型 86。 |
 | #5 `ng_ksi`、#6 `spare_half_octet_2` | 源位置绑定互斥掩码。物理顺序变化时保留源身份。 | [24,28) 备用位 0、[28,29) `tsc=true`、[29,32) `nas_key_set_identifier=5`。 |
-| #7 `abba`、`R-DELEGATED-ABBA` | C3 单字节 L 只计算 V。C8 进入 Abba。C9 保留原始内容。 | L [32,40) = 2，V [40,56) = 00 00。终点 56。外部安全语义未验证。 |
-| #8–10 · 21 TV、20 TLV、78 TLV-E（十六进制） | C6/C11 + C5。保留三项适用性绑定，不执行。 | RAND、AUTN、EAP 缺席。可选部分消费零字节。 |
+| #7 `abba`、`R-DELEGATED-ABBA` | C3 单字节 L 只计算 V。消息边进入 Abba。C1 保留原始内容。 | L [32,40) = 2，V [40,56) = 00 00。终点 56。外部安全语义未验证。 |
+| #8–10 · 21 TV、20 TLV、78 TLV-E（十六进制） | C6/C4 + C5。保留三项适用性绑定，不执行。 | RAND、AUTN、EAP 缺席。可选部分消费零字节。 |
 
 - **AR-E。** 独立输入消息标识 86、EPD 126、明文头、全零备用位、TSC 假、标识 3、两个零字节的 ABBA、可选项缺席。第 4 字节为 `(0 << 3) + 3`。由 V 长度得 L=2。预期 `7E 00 56 03 02 00 00`。标识 8 必须报错，不能截成三位。
 - **AR-X。** 对照[相邻预算下的同一畸形值](#fault-cases)。同时记录检出位置和计费前缀。失败不提交部分消息。
@@ -1065,6 +1065,20 @@ P06 取 J=2、L=5 时无 TAI。L=13 要求 t=7，声明 8 不得借用下一条�
 | P10 | C4 选删除或标志，C5 管可选块，C6 查精确记录数。 | 不得靠丢弃备用格式把两条物理记录变为一条。 |
 
 表中已准入的位置域不要求任意跳转。未裁决分支继续限域或排除。本表论证表达能力，[有限模型](../../verification/formal/formal-verification.zh-CN.md#six-proof)未执行全部 49 组。
+
+<a id="minimal-nas"></a>
+### 4.1.24 七类构造的 NAS 对照 · 提案
+
+采用[精简语法](../../design/schema/semantic-contracts.zh-CN.md#minimal-core)及 [MC-P1–P5](../../verification/formal/formal-verification.zh-CN.md#minimal-proof)。以下按方向核对新声明，历史清单不作为编译输入。
+
+| 见证 | 必须保留的观察 | 否决条件 |
+|---|---|---|
+| Authentication Request #1–4、#7 | C4 选入口，C2 管顺序，C1 消费头部。§4.1.8 中 C3 限制 Abba 在 [40,56)，消息边返回 56，C1 保留 00 00。 | 头部重复计费、丢失 MessageId、强转为数值零或隐式调用外部接口。 |
+| 重复局部 IE | C6 下按物理尝试独立建帧。父级后续失败可撤销成功导出。 | 从上次出现补事实、子项吞尾或失败后退还已耗工作。 |
+| 封装与别名 | 完整保留有界载荷。C4 选封装，按使用点独立求解允许发送的别名。 | 短前缀变成未知、重放丢零或已知排除入口落入回退。 |
+| R9 · 115 条 | 60 条定界、10 条余量、43 条定长，合计 113 条边界已知。按方向分别判定本地标量、原样字节及必需的外部结果。 | 仅据外框推断 113 次 C10 调用。两条未决边界仍不准入。 |
+
+这些总数不能推出准入的外部绑定总数。必需的解释缺失时不能改为原样透传。已选委托子项发生错误后，即使回滚仍保留其归属。
 
 ## 5. NAS 到 CoreSyntax 的映射交付物
 

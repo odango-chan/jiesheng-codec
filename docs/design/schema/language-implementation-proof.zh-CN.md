@@ -20,7 +20,7 @@
 | RV-04 | 何时检查一致性？ | 给 SEQUENCE 增加分方向退出断言。消费决策必须提前完成。 | 断言反过来选择布局，或退出时依赖仍不可用。 |
 | RV-05 | 重复字段够用吗？ | 保留物理顺序并导出有效字段。 | 重复项覆盖首值、标记消费两次或循环失去进展。 |
 | RV-06 | 哪些事实选择值？ | 每个出现实例绑定一个类型化元组和一项决策。每段只有一个消费者。发送时检查逆映射。 | 格式或方向丢失、宽度冲突、重复推进。 |
-| RV-07 | 协议适配止于何处？ | Load 绑定 Profile 规则。证明不含 C7 的[有序组合](semantic-contracts.zh-CN.md#six-layout)。原始字节用 C9，有合同的外部解释用 C10。 | 争议布局、不支持路径或外部值被静默当作已验证。 |
+| RV-07 | 协议适配止于何处？ | Load 绑定 Profile 规则。证明不含 C7 的[有序组合](semantic-contracts.zh-CN.md#six-layout)。原始字节用 C1 字节序列，有合同的外部解释用 C10。 | 争议布局、不支持路径或外部值被静默当作已验证。 |
 
 **NAS-R01 · 提案 · 待复审。** 沿 RV-02/03/05/07 核对[编写规则 §6.1](encoding-rules.zh-CN.md)、[LD-R](compilation-design.zh-CN.md#ld-r)、[语义 §4.7.1](semantic-contracts.zh-CN.md#receive-policy)、[Rust §10.2.1](../generic-codec/rust-runtime.zh-CN.md#rx-frame)、[证明任务 §12.2](../../verification/formal/formal-verification.zh-CN.md#rx-proof)与 [NAS 判据](../../validation/nas/nas-schema-mapping.zh-CN.md#rx-cases)。用首项畸形、后项有效的重复输入分别检查有效字段、物理区间及计费。
 
@@ -104,7 +104,7 @@ Schema Language → DescriptorSet / SourceContract → Load → CoreSyntax IR �
 
 **有限设计检查。** RV-01 枚举全部 8 个三位操作码。区间和排除表达的正常域一致。两种推导的修改域均为 3–6。三位适配器的 256 个八位组中，8 个满足低位填充为零。RV-03 将标志缺失、假、真分别与地址缺失或长度 0、15、16、17 组合。并集与已知标志守卫加 SIZE 的结果在全部 15 组上一致，仅 2 组通过。这些检查仅比较谓词，未执行编译器或解码器。
 
-**RV-06/07 · 公共选择关系。** [对象集](language-design.zh-CN.md#object-sets) → [线上绑定](encoding-rules.zh-CN.md#relation-binding) → [C4/C11 关系](semantic-contracts.zh-CN.md#row-semantics) → [LD-TABLE](compilation-design.zh-CN.md#ld-table) → [Rust 索引](../generic-codec/rust-runtime.zh-CN.md#row-index) → [REL-P1–P6](../../verification/formal/formal-verification.zh-CN.md#relation-proof) → [NAS 案例](../../validation/nas/nas-schema-mapping.zh-CN.md#relation-cases)。正向与反向分别核验。
+**RV-06/07 · 公共选择关系。** [对象集](language-design.zh-CN.md#object-sets) → [线上绑定](encoding-rules.zh-CN.md#relation-binding) → [C4 关系](semantic-contracts.zh-CN.md#row-semantics) → [LD-TABLE](compilation-design.zh-CN.md#ld-table) → [Rust 索引](../generic-codec/rust-runtime.zh-CN.md#row-index) → [REL-P1–P6](../../verification/formal/formal-verification.zh-CN.md#relation-proof) → [NAS 案例](../../validation/nas/nas-schema-mapping.zh-CN.md#relation-cases)。正向与反向分别核验。
 
 **Registry 迁移 · 提案。** 从[源投影](language-design.zh-CN.md#registry-derivation)到 Descriptor 和 IR 均保留 RuleId 与绑定路径。[Load](compilation-design.zh-CN.md#ld-registry) 区分完整值谓词与可执行守卫。不可变 Plan 保留选行、顺序动作和剩余检查的定义。实际选择、存在状态和预算均属于单次调用。将[审计记录](../../validation/nas/nas-schema-mapping.zh-CN.md#registry-asn1)追溯至 [RA-P1–P6](../../verification/formal/formal-verification.zh-CN.md#registry-proof)。
 
