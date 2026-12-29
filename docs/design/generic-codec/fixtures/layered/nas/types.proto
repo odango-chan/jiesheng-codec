@@ -3,15 +3,15 @@ package codec.nas;
 import "core/options.proto";
 import "common/types.proto";
 message NasKeySetIdentifier {
-  option (LAYOUT) = SEQUENCE;
+  option (SEQUENCE) = true;
   Boolean tsc = 1;
   UInt3 key_set_identifier = 2;
 }
 message AuthorDefinedKsi {
-  option (LAYOUT) = SEQUENCE;
+  option (SEQUENCE) = true;
   UInt3 value = 1;
 }
 message AuthenticationParameterRand {
-  option (LAYOUT) = SEQUENCE;
+  option (SEQUENCE) = true;
   bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
 }
