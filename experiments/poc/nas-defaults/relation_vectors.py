@@ -199,3 +199,108 @@ for kind,prop in [('length_derivation','length_derivation_rule_id'),('count','co
                                     counts['cuts']+=1
 assert counts['D']==counts['E']
 print('VECTORS extent',dict(counts))
+
+# A structural octet oracle separate from the normalized descriptor walkers.
+# Covers only parameter shells and fixed payloads, with opaque unknowns.
+from struct import pack,unpack
+qname='ca.protocol.nas.v1.QosFlowParameter'
+q=classes[qname]
+group=q.DESCRIPTOR.oneofs_by_name['value']
+select=group.GetOptions().Extensions[c.SELECT]
+assert select.selector=='identifier'
+table=unique((a.GetOptions().Extensions[c.CASE],a) for a in group.fields if a.GetOptions().HasExtension(c.CASE))
+unknown=q.DESCRIPTOR.fields_by_number[select.otherwise]
+assert joins('length_derivation')[qname+'.length'].length_derivation.default_measure==1
+def oracle(code,v):
+    if code==1: return 'five_qi',(v[0],)
+    if 2<=code<=5:
+        return ['gfbr_uplink','gfbr_downlink','mfbr_uplink','mfbr_downlink'][code-2],unpack('>BH',v)
+    if code==6: return 'averaging_window',unpack('>H',v)
+    if code==7: return 'eps_bearer_identity',(v[0]>>4,)
+    return 'unknown',(v,)
+def decode(b,limit):
+    if limit<1: return 'missing-id',0
+    if limit<2: return 'missing-length',0
+    code,nbytes=b[0],b[1]
+    end=2+nbytes
+    if end>limit: return 'parent',0
+    a=table.get(code,unknown)
+    obj=q(identifier=code,length=nbytes)
+    child=getattr(obj,a.name)
+    for f in a.message_type.fields:
+        md=got[f.full_name]
+        if f.type==f.TYPE_BYTES: val=b[2:end]
+        else:
+            start=1+md.bit_octet
+            stop=start+(md.bit_width+7)//8
+            if stop>end: return 'child',0
+            val=int.from_bytes(b[start:stop],'big')>>((stop-start)*8-md.bit_width)
+        setattr(child,f.name,val)
+    return obj,end
+def encode(obj):
+    arm=table.get(obj.identifier,unknown)
+    if obj.WhichOneof('value')!=arm.name: return 'arm'
+    buf=bytearray()
+    for f in arm.message_type.fields:
+        md=got[f.full_name]
+        x=getattr(getattr(obj,arm.name),f.name)
+        if f.type==f.TYPE_BYTES: buf.extend(x)
+        else:
+            size=(md.bit_width+7)//8
+            if not 0<=x<1<<md.bit_width: return 'overflow'
+            assert md.bit_octet==len(buf)+1 and md.bit_msb==8
+            buf.extend((x<<(size*8-md.bit_width)).to_bytes(size,'big'))
+    if len(buf)>255: return 'overflow'
+    if len(buf)!=obj.length: return 'conflict'
+    return bytes([obj.identifier,len(buf)])+buf
+wire=Counter()
+for code in range(256):
+    samples=([bytes([v]) for v in range(1,256)] if code==1 else
+             [pack('>BH',1,v) for v in (1,255,256,65535)] if 2<=code<=5 else
+             [pack('>H',v) for v in (0,1,255,256,65535)] if code==6 else
+             [bytes([i<<4]) for i in range(16)] if code==7 else
+             [b'',b'\xaa',bytes(range(255))])
+    for v in samples:
+        data=bytes([code,len(v)])+v
+        arm,values=oracle(code,v)
+        obj,end=decode(data+b'\xde\xad',len(data)+2)
+        assert end==len(data) and obj.identifier==code and obj.length==len(v) and obj.WhichOneof('value')==arm
+        child=getattr(obj,arm)
+        assert tuple(getattr(child,f.name) for f in child.DESCRIPTOR.fields)==values
+        assert encode(obj)==data
+        wire['decode']+=1
+        obj.length+=1
+        assert encode(obj)=='conflict'
+        wire['conflict']+=1
+        # Build an Encode input from the independent tuple, never the Decode result.
+        inp=q(identifier=code,length=len(v))
+        payload=getattr(inp,arm)
+        for f,x in zip(payload.DESCRIPTOR.fields,values): setattr(payload,f.name,x)
+        assert encode(inp)==data
+        wire['encode']+=1
+        for limit in range(len(data)):
+            expected=('missing-id' if limit==0 else 'missing-length' if limit==1 else 'parent')
+            assert decode(data+b'\xff',limit)==(expected,0)
+            wire['cuts']+=1
+        if code in table:
+            assert decode(bytes([code,len(v)-1])+v,len(data))==('child',0)
+            wire['short-child']+=1
+        else:
+            inp.unknown.value=bytes(256)
+            assert encode(inp)=='overflow'
+            wire['overflow']+=1
+print('VECTORS wire',dict(wire))
+# Failure controls for migration. Bare declarations can lose their incoming edge.
+for kind,prop in [('length_derivation','length_derivation_rule_id'),('count','count_rule_id')]:
+    index=joins(kind)
+    for key,item in index.items():
+        assert ref[key].HasField(prop)
+        copy=dict(index)
+        del copy[key]
+        assert key not in copy and getattr(ref[key],prop)==item.id
+        try: unique(list(index.items())+[(key,item)])
+        except ValueError: pass
+        else: raise AssertionError()
+        counts['lost-or-duplicate']+=2
+assert counts['lost-or-duplicate']==220
+print('CHECK migration',counts['lost-or-duplicate'])

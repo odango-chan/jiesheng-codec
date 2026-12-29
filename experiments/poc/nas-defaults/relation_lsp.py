@@ -140,7 +140,10 @@ def buf(root,k):
             if '(NAS.' not in line: continue
             if '(NAS.SELECT)' in line:
                 for a in re.finditer(r'\b([a-z]\w*): ',line):
-                    test('select',a.start(1),a[1])
+                    lib=path/'nas_compact.proto'
+                    start=cache[lib].index('message Selection {')
+                    idx=next(j for j,ln in enumerate(cache[lib]) if j>start and ' '+a[1]+' = ' in ln)
+                    test('select',a.start(1),a[1],lib,idx)
             anchor=re.search(r'\(NAS.PACK\) = (LOW|HIGH)',line)
             if anchor: test('pack',anchor.start(1),anchor[1])
             for ext in re.finditer(r'\(NAS\.(\w+)\)',line):
