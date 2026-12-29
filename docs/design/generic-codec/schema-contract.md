@@ -45,7 +45,6 @@ The source description is lowered into CoreSyntax IR using a small typed set of 
 | Presence | occurrence class, object presence and wire evidence |
 | Condition | typed predicates, dependency sources and execution purpose |
 | Scope | current instance, parent/ancestor, repeated instance identity |
-| Placement | anchor, ordered segments, coordinate/boundary contract |
 | Nested | child message/value layout with parent boundary |
 | Delegate | bounded payload handoff with explicit contract |
 | Dispatch | deterministic message/IE selection |
@@ -85,13 +84,13 @@ Every rule defines unit, width/range, origin, prefix/header/trailer inclusion, e
 
 A nested region receives an explicit bounded region. It cannot read/write beyond its parent. Count- and marker-driven repetition require a strict progress argument. A repeated step that can succeed without consuming input or reducing a finite count must be rejected or otherwise bounded by a proved rule.
 
-## 5. Placement
+## 5. Contiguous layout and legacy Placement lowering
 
-Placement relates a logical anchor to ordered wire segments; it is not permission to scan remaining bytes for a plausible trailer.
+New Schemas prefer declarations in actual wire order. Express trailers through Sequence, Condition, Length and local boundaries. Legacy Placement rules are input-mapping audit subjects, not mandatory new Schema syntax.
 
-Load establishes unique anchor identity/boundary, complete branch mapping, exactly-once execution, segment order, field ownership/non-overlap, bounded segment lengths, Encode/Decode boundary correspondence, and fail-closed rejection.
+Load must establish unique boundaries, complete branches, exactly-once field execution, order, non-overlapping ownership and Encode/Decode boundary correspondence. Reject ambiguity. Never scan remaining bytes to guess trailers.
 
-Where existing Layout steps uniquely establish a boundary, compile it statically. Do not add explicit Anchor syntax until a legal layout is shown that cannot be represented unambiguously. Missing/ambiguous boundaries are Load errors, not runtime guesses.
+All 10 Placement rules in NAS Registry v8 are TRAILER_AFTER_BLOCK, covering 24 segments. See [NAS mapping](../../validation/nas/nas-schema-mapping.md) for candidate replacements. Do not claim the legacy constructor can be removed before the full audit is complete.
 
 ## 6. Oneof and shared discriminator
 
