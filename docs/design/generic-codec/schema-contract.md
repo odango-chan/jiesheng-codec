@@ -131,6 +131,10 @@ The catalog follows X.680 terminology without claiming complete ASN.1 implementa
 
 BITS, LENGTH, COUNT, SELECTOR and BOUNDARY are encoding parameters. SIZE does not generate a length prefix. COUNT is not automatically a collection size constraint. Constraint violation and indeterminate boundary are distinct errors. Do not introduce synonymous options for the same semantics. Review concrete option types and field names together before compilation.
 
+![SIZE versus LENGTH](size-length-comparison.svg)
+
+Example: RAND has a fixed value size of 16 octets; TV framing does not generate L. A hypothetical TLV field may use an 8-bit length prefix and constrain the value to 4–16 octets. Lengths 3 and 17 are representable by the prefix but violate SIZE. This TLV is synthetic, not a specific NAS IE. COUNT and collection SIZE differ similarly: the former defines wire count, the latter constrains cardinality.
+
 ## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
