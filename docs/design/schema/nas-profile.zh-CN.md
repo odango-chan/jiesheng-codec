@@ -51,6 +51,21 @@
 
 258 条流程谓词留在结构执行之外。区分 114 条委托项和 3 条不完整项。投影本身不得扩大本 Profile 的支持域。
 
+<a id="nas-layout-count"></a>
+### 2.2 R2 与 R6 · NAS 迁移见证 · 提案
+
+[#28 联合审计](https://github.com/odango-chan/jiesheng-codec/pull/28)在 205 条布局中找到 69 条本层候选，在 28 条计数中找到 19 条默认等式。适用的 LC-P1–P5 义务完成前保留 v8 权威来源。
+
+| 见证 | 可重建部分 | 保留或质疑的部分 |
+| --- | --- | --- |
+| [端口范围](../../../examples/NAS/schema/nas_rules.proto#L933-L956) | 两个连续的 16 位字段。 | 物理位序及上下限的独立合法性。 |
+| [NR CGI](../../../examples/NAS/schema/nas_rules.proto#L10913-L11008) | 16 位计数，1..300 项，每项 64 位。 | 独立精确区域要求 16 + 64n 位。另查备用位与数字取值。 |
+| [URSP](../../../examples/NAS/schema/nas_rules.proto#L2137-L2156) | 单一计数绑定单一列表。 | 保留下界 1。接收零值的说明须在迁移前形成方向性处置。 |
+| [N3QAI](../../../examples/NAS/schema/nas_rules.proto#L11819-L11858) | 两个有序列表。 | 每个计数标量分别绑定自己的列表。参数计数字段缺显式位宽。不得由 0..255 推断 8 位。 |
+| [QoS Rule](../../../examples/NAS/schema/nas_rules.proto#L1917-L1958) | 操作选择过滤器、标识符或无列表。 | 存在后缀时须区分列表终点和外层规则终点。 |
+
+[Non-3GPP Delay Budget](../../../examples/NAS/schema/nas_rules.proto#L817-L876) 的本层 QFI 计数成立仍无法界定可选包过滤器包装。保留其支持域排除。
+
 ## 3. 消息族、Header 与分派
 
 ### 3.1 消息族边界

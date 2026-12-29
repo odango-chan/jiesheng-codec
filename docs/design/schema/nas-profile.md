@@ -50,6 +50,21 @@ The [joint audit and per-rule evidence in #28](https://github.com/odango-chan/ji
 
 Classify the 258 procedure predicates outside structural execution. Keep the 114 delegated cases and 3 incomplete cases distinct. A projection never expands the supported domain of this Profile.
 
+<a id="nas-layout-count"></a>
+### 2.2 R2 and R6 · NAS migration witnesses · PROPOSED
+
+The [joint audit in #28](https://github.com/odango-chan/jiesheng-codec/pull/28) identifies 69 local layout candidates in 205 definitions and 19 default count equations in 28 definitions. Retain v8 authority until the applicable LC-P1–P5 obligations are met.
+
+| Witness | Reconstruct | Preserve or challenge |
+| --- | --- | --- |
+| [Port range](../../../examples/NAS/schema/nas_rules.proto#L933-L956) | Two consecutive 16-bit fields. | Physical bit order and independent validity of the limits. |
+| [NR CGI](../../../examples/NAS/schema/nas_rules.proto#L10913-L11008) | A 16-bit count, 1..300 items, 64 bits per item. | For an isolated exact region require 16 + 64n bits. Check spare bits and digit values separately. |
+| [URSP](../../../examples/NAS/schema/nas_rules.proto#L2137-L2156) | One count points to one list. | Preserve the lower bound of 1. The receiver note about zero needs a directional disposition before migration. |
+| [N3QAI](../../../examples/NAS/schema/nas_rules.proto#L11819-L11858) | Two ordered lists. | Bind each scalar to its own list. The parameter count lacks an explicit field width. Do not infer 8 bits from 0..255. |
+| [QoS Rule](../../../examples/NAS/schema/nas_rules.proto#L1917-L1958) | The operation selects filters, identifiers or no list. | Keep the list endpoint distinct from the enclosing rule end when a suffix follows. |
+
+A valid local QFI count does not delimit the optional packet filter wrapper in [Non-3GPP Delay Budget](../../../examples/NAS/schema/nas_rules.proto#L817-L876). Preserve its support exclusion.
+
 ## 3. Message families, headers and dispatch
 
 ### 3.1 Message family boundary
