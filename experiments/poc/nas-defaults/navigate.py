@@ -107,14 +107,14 @@ def buf(root,k):
             result=c.check(p,i,col,tgt,sym,idx)
             counts[group+'-'+result]+=1
         for i,line in enumerate(cache[p]):
-            m=re.match(r'^\s+(?:optional |repeated )?(\w+) \w+ = \d+ (?:\[|;)',line)
+            m=re.match(r'^\s+(?:optional |repeated )?(\w+) \w+ = \d+(?: \[|;)',line)
             if m and m[1] in types:
                 tgt,idx=types[m[1]]
                 test('type',m.start(1),m[1],tgt,idx)
             if '(NAS.' not in line: continue
             for ext in re.finditer(r'\(NAS\.(\w+)\)',line):
                 test('extension',ext.start(1),ext[1])
-            for a in re.finditer(r'(?:\)\.|\s)(\w+)(?:: |\s+= )',line.split('[(NAS.')[1] if '[(NAS.' in line else ''):
+            for a in re.finditer(r'(?:\)\.|\s)([a-z]\w*)(?:: |\s+= )',line.split('[(NAS.')[1] if '[(NAS.' in line else ''):
                 test('key',line.index('[(NAS.')+6+a.start(1),a[1])
             form=re.search(r'(?:form: |\(NAS\.[MCO]\)(?:\.| = ))([A-Z][A-Z_4]+|V)\b',line)
             if form and form[1]!='INNER': test('form',form.start(1),form[1])

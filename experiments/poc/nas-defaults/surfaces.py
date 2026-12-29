@@ -10,7 +10,7 @@ forms='V TV TV4 LV LV_E TLV TLV_E'.split()
 def prelude(k):
     s=(base.HERE/'nas_compact.proto').read_text()
     slot,ex=s.split('extend google.protobuf.FieldOptions {')
-    _,suffix=ex.split('}',1)
+    ex,suffix=ex.split('}',1)
     params=re.findall(r'^  optional (\S+) (\w+) = (\d+);',slot,re.M)[1:]
     def typ(t):
         return 'Slot.'+t if t in ['Role','Multiplicity','Source'] else t

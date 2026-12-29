@@ -11,7 +11,7 @@ jobs:
     env:
       P: experiments/poc/nas-defaults
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Install compiler and Python library
@@ -45,6 +45,7 @@ jobs:
       - name: Compile Java and C++
         if: always() && hashFiles('trial/forms.csv') != ''
         run: |
+          set +o pipefail
           for k in R A B C; do
             (
               cd trial/$k/schema
