@@ -16,3 +16,16 @@ message AuthenticationRequestExcerpt {
 message RegistrationRequestExcerpt {
   MobileIdentityExcerpt mobile_identity = 1 [(M).LV_E = true];
 }
+
+ // Structural excerpts only; complete identity layouts are not defined here.
+message SuciExcerpt { bytes value = 1; }
+message FiveGGutiExcerpt { bytes value = 1; }
+message ImeiExcerpt { bytes value = 1; }
+message MobileIdentityChoiceExcerpt {
+  oneof identity {
+    option (SELECTOR) = { bit_offset: 5 bit_width: 3 };
+    SuciExcerpt suci = 10 [(CASE) = 1];
+    FiveGGutiExcerpt guti = 20 [(CASE) = 2];
+    ImeiExcerpt imei = 30 [(CASE) = 3];
+  }
+}
