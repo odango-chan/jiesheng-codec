@@ -733,6 +733,17 @@ Encode 先独立测量给定的子项形状，再核对前缀。测量失败不�
 
 仅在父级入口、选中分支、归还证明和失败顺序都已确定时推导守卫。有限台账用于安排评审顺序。符合性状态保持不变，生产实现尚未开始。
 
+<a id="rebuild-profile"></a>
+### 10.17 NAS 声明保留与重建 · 提案
+
+[来源实验](https://github.com/odango-chan/jiesheng-codec/blob/d05cf514873db3e1fc5ca9baaa143103d46cc33f/docs/validation/nas/nas-schema-mapping.zh-CN.md#rebuild-nas)固定消息类型、选项、枚举域、出现位置绑定与字段号。只改变布局、长度和计数关系所提供的正文。A 显式保留 833 条。B 经保守对照后保留 757 条。C 保留 653 条，含部分声明。保留全部规则标识和各逻辑步骤的来源。公共 NAS 形状和固定注册表保持不变。
+
+* 先评审 B 精确恢复的 76 条。保留 E45 读取引用与 L17/L18 的 DNN 命名目标。LADN Information 的后续 TAI 区域不属于 DNN 测量范围。标量有效不能证明切分有效。
+* 扩大评审时保持 C10 下限为 1。保留 QoS 与 EPS 计数的操作分支。保留分方向宽度、独立容器终点及可选尾部定位。E113 和 E114 即使成功重建也保持 HOLD。
+* 优先保留完整布局，避免数字位置替换。恢复 84 个此类布局后仍为 653 条显式正文和 527 步。插入字段须重新核对使用位置。默认展开不再唯一时要求具名声明。
+
+对照固定 P01 候选策略，所有形式使用相同计费规则。一般等价结论须履行 [RB-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/d05cf514873db3e1fc5ca9baaa143103d46cc33f/docs/verification/formal/formal-verification.zh-CN.md#rebuild-proof)。每项协议修订前后分别重做对照。预期域差与重建差异分开记录。本轮评审不增加任何接收或发送许可。
+
 ## 11. Source → 通用 Plan → Rust 设计 → 形式化保证
 
 每项 NAS 专属映射都应引用稳定源标识，不另建相互竞争的目录：

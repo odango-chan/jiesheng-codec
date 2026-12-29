@@ -732,6 +732,17 @@ Use the [432-record audit](https://github.com/odango-chan/jiesheng-codec/blob/68
 
 Derive a guard only where the parent entry, selected arm, return proof and failure order are established. The finite ledger ranks review candidates. It does not change conformance status or enable production code.
 
+<a id="rebuild-profile"></a>
+### 10.17 Retained NAS declarations and reconstruction · PROPOSED
+
+The [source experiment](https://github.com/odango-chan/jiesheng-codec/blob/d05cf514873db3e1fc5ca9baaa143103d46cc33f/docs/validation/nas/nas-schema-mapping.md#rebuild-nas) holds message types, options, enum domains, occurrence bindings and field numbers fixed. It varies the supplied bodies of layout, length and count relations. A keeps 833 explicit bodies. B keeps 757 after conservative comparison. C keeps 653 including partial declarations. Keep all rule identities and the origin of each logical step. The public NAS shape and pinned registry remain unchanged.
+
+* Begin with the 76 exact reconstructions in B. Retain the E45 read link and L17/L18 named DNN targets. In LADN Information a following TAI region is outside the DNN measure. A valid scalar does not establish a valid cut.
+* For broader review keep C10 at minimum 1. Preserve the operation cases of QoS and EPS counts. Keep direction-dependent widths, independent container ends and the placement of optional tails. Never promote E113 or E114 from HOLD because reconstruction succeeded.
+* Prefer full layouts over numeric replacements. Restoring 84 such layouts still leaves 653 explicit bodies and 527 steps. A field insertion must trigger a fresh use-site check. Require a named declaration when a default ceases to be unique.
+
+The comparison fixes the candidate P01 policy and the same accounting rules across all forms. Require [RB-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/d05cf514873db3e1fc5ca9baaa143103d46cc33f/docs/verification/formal/formal-verification.md#rebuild-proof) before claiming general equivalence. Repeat the comparison on both sides of each protocol correction. Preserve the intended domain difference separately from reconstruction differences. This review grants no new receive or transmit permission.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:
