@@ -286,3 +286,35 @@ message RegistrationTypeAndKsi {
 ```
 
 The final structure illustrates the Registration Request shared octet: ngKSI in the high nibble and registration type (including FOR) in the low nibble. Expand wrapper types in internal field order. Spare4 transmit-zero constraints, receive policy and explicit bool presence rules remain to be specified. This example has not been compiled with protoc and does not change the production Schema.
+
+
+## 18. NAS framing and occurrence classification
+
+T identifies type, L gives length, and V carries the value. Framing belongs to a field occurrence, not its reusable value type. The same value type may use different framing in different messages.
+
+| Format | T | L | V boundary |
+|---|---|---|---|
+| V | None | None | Fixed width or explicit local layout |
+| TV-1 | High nibble | None | Low nibble |
+| TV | 1 octet | None | Known fixed width |
+| LV | None | 1 octet | L octets |
+| TLV | 1 octet | 1 octet | L octets |
+| LV-E | None | 2 octets | L octets |
+| TLV-E | 1 octet | 2 octets | L octets |
+
+L excludes T and L itself. Extended lengths use network byte order. The IE contract limits legal lengths; prefix capacity alone does not establish validity. Normalization must distinguish TV-1 from ordinary TV.
+
+M, C and O classify protocol occurrences. M is not Protobuf required; C does not imply prohibition when its predicate is false; O may carry a condition reference. Define wire recognition separately from logical relations.
+
+Candidate shorthand examples (Mobile Identity in Registration Request and RAND in Authentication Request, shown separately, not complete messages):
+
+```proto
+message RegistrationRequestExcerpt {
+  MobileIdentity mobile_identity = 1 [(nas.M).lv_e = true];
+}
+message AuthenticationRequestExcerpt {
+  AuthenticationParameterRand rand = 1 [(nas.O) = { tv: 0x21 }];
+}
+```
+
+RAND has a fixed 16-octet V; TV adds no length field. A candidate positive vector is 21 followed by 16 value octets; a missing value octet must be rejected. Mobile Identity LV-E bounds its child region with a two-octet length. Types and extension declarations must be defined with the final profile; compilation and protocol tests have not been run. The condition chapter owns concrete C predicate syntax; no additional option is invented here.
