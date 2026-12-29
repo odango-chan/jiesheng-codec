@@ -232,6 +232,68 @@ All 362 O and 3 C occurrences use Protobuf `optional` and `NAS_WIRE_ROLE_OPTIONA
 
 This pass checks the mapping only. Preserve the snapshot and unresolved items.
 
+#### Candidate field syntax for M, C and O
+
+Use three [custom field options](https://protobuf.dev/programming-guides/proto2/#customoptions) with one shared value type. The option name records the source Presence column. The value records framing and an optional rule reference. Protobuf `optional` still describes the object. The [option grammar](https://protobuf.dev/reference/protobuf/proto3-spec/) requires assignment. A short form such as `[(nas.O).tv = 0x21]` works. For RAND, keep the reference as shown below.
+
+This isolated example covers five formats. The empty IE types, field numbers and extension numbers are local to the experiment. No IDs are reserved. Set `PROTO_INCLUDE` to the directory containing `google/protobuf/descriptor.proto`.
+
+`opts.proto`
+
+```protobuf
+syntax = "proto3";
+package nas;
+import "google/protobuf/descriptor.proto";
+message Format {
+  optional bool v = 1;
+  optional bool lv = 2;
+  optional uint32 tv = 3;
+  optional uint32 tlv = 4;
+  optional uint32 tlv_e = 5;
+  string condition_ref = 6;
+}
+extend google.protobuf.FieldOptions {
+  Format M = 58001;
+  Format C = 58002;
+  Format O = 58003;
+}
+```
+
+`demo.proto`
+
+```protobuf
+syntax = "proto3";
+package demo;
+import "opts.proto";
+message Abba {}
+message Rand {}
+message PduSessionIdentity2 {}
+message AuthenticationRequest {
+  Abba abba = 3 [(nas.M).lv = true];
+  optional Rand rand = 4 [(nas.O) = {
+    tv: 0x21
+    condition_ref: "R-AUTHREQ-AUTHENTICATION-PARAMETER-RAND"
+  }];
+}
+message UlNasTransport {
+  optional PduSessionIdentity2 pdu_session_id = 11 [(nas.C) = {
+    tv: 0x12
+    condition_ref: "R-ULNASTRANSPORT-PDU-SESSION-ID"
+  }];
+}
+```
+
+```sh
+protoc -I. -I"$PROTO_INCLUDE" --include_imports --descriptor_set_out=full.pb --python_out=. opts.proto demo.proto
+protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.proto < full.pb
+```
+
+With `libprotoc 37.0`, the decoded Descriptor retains M/LV, O/TV (33), C/TV (18) and both references. Bare `[(nas.M)]` fails. The compiler accepts M and O together. In a separate experiment with a `oneof` inside `Format`, split assignments to `(nas.O).tv` and `(nas.O).tlv` left only the latter in the Descriptor. Independent `optional` members preserve both for rejection.
+
+Apply [Schema contract §3.3](../../design/generic-codec/schema-contract.md) to each classified IE. Require one of M/C/O and one format. V and LV require true. Test tag presence separately from its allowed range. C needs a resolvable condition reference. O may retain one. Resolving the reference does not grant permission to execute it.
+
+An isolated Descriptor check matched 13 expected outcomes. 6 shapes passed, including an explicit zero tag for presence testing only. 7 failed the check — missing class, mixed classes, empty format, false flag, two formats in one literal, two split formats and C without a reference. This checked reference shape only. Registry resolution, IE validity and production Load remain untested.
+
 ### 4.1.4 What the NAS source contract already provides
 
 The pinned `nascodec.v1` options contract explicitly declares:
@@ -263,6 +325,34 @@ The first pass identifies the following design questions. They are not automatic
 | NAS-GAP-09 | Consistency rules | Decide which relations are static Load checks, structural Encode/Decode checks, or higher-layer protocol validation |
 | NAS-GAP-10 | Incomplete rules | Fail closed for affected message/field; no guessed layout and no claim of full-profile support |
 
+#### NAS-GAP-05 and NAS-GAP-06 — termination and trailer order
+
+Flatten nested steps in declaration order within each [Registry v8](../../../examples/NAS/schema/nas_rules.proto) layout. Count a referenced layout only in its own definition. The 205 layouts have 905 steps across seven of nine declared kinds. See [the step inventory](../../design/generic-codec/grammar-coverage.md). Of 80 repetitions, 53 use `CONTAINER_END`, 26 use `ELEMENT_COUNT` and 1 uses `NEXT_MARKER`.
+
+- Only `ExtendedCagInformationListEntry.cag_ids` has a container-end repeat followed by further non-END steps in the same flattened layout. When `lci=1` and `caili=1`, use `length_of_cag_id_list` to bound the first list. Using the entire entry would consume the next length and list. Test both empty and nonempty first lists where admissible.
+- In `R-EPCO-CONTAINER-LAYOUT`, inspect two octets at an item boundary against eight markers. On a match such as `0x0023`, stop before the marker. Let `additional_parameters` consume it once. Test one remaining octet without reading across the parent limit.
+
+All ten placements use `TRAILER_AFTER_BLOCK`. Resolve each anchor within its owner (eight fields and two oneofs). In segment order, compare targets with field references back to the same placement. All 24 segments and 27 target fields agree. For each matching layout, compare the ordered target list to the suffix of its field steps.
+
+| Owner | Anchor | Segments | Fields | Layout with matching suffix |
+|---|---|---:|---:|---|
+| `QosRule` | `packet_filter_list` | 2 | 3 | `R-QOSRULE-LAYOUT` |
+| `CipheringDataSet` | `c0` | 8 | 10 | `R-5GMM-CIPHERING-DATA-SET-LAYOUT` |
+| `LadnInformationEntry` | `dnn_value` | 2 | 2 | `R-5GMM-LADN-INFORMATION-ENTRY-LAYOUT` |
+| `NssrgValuesForSnssai` | `snssai` | 1 | 1 | `R-5GMM-NSSRG-VALUES-FOR-SNSSAI-ELEMENT` |
+| `ExtendedCagInformationListEntry` | `cag_ids` | 2 | 2 | `R-5GMM-EXT-CAG-ENTRY-ELEMENT` |
+| `NsagEntry` | `snssai_list` | 2 | 2 | `R-5GMM-NSAG-ENTRY-ELEMENT` |
+| `ExtendedLadnEntry` | `dnn_value` | 4 | 4 | `R-5GMM-EXT-LADN-ENTRY-ELEMENT` |
+| `OnDemandNssaiInformation` | `on_demand_snssai` | 1 | 1 | `R-ON-DEMAND-NSSAI-INFORMATION-LAYOUT` |
+| `PduAddress` | `pdu_address_information` | 1 | 1 | — |
+| `ProtocolDescriptionEntry` | `rtp_header_extension_information` | 1 | 1 | `R-PROTOCOL-DESCRIPTION-ENTRY-LAYOUT` |
+
+Nine owners match in order (23 segments, 26 fields). This is a structural check. Keep one cursor owner. Before removing any placement, compare active paths, boundaries, masks, gaps, overlap, final cursor and failure behavior.
+
+- `CipheringDataSet` has two shared segments. Each pairs spare bits with a four-bit length. In `QosRule`, segregation and QFI cover seven bits. Account for the spare bit separately. Zero filters alone cannot select a trailer.
+- For `ProtocolDescriptionEntry`, check the cursor when the header extension is absent.
+- `PduAddress` lacks a matching layout. Resolve the end of the selected `pdu_address_information` variant and check `si6lla` and direction for `smf_ipv6_link_local_address`. The placement text mentions 16 octets. Require a typed bound before replacing the segment. Never derive executable width from notes.
+
 ### 4.1.6 Audit boundary and next work unit
 
 This pass is a source-inventory and semantic-family audit. It does **not** yet enumerate every one of the 833 rules against its concrete message/field path, nor every one of the 669 rows against an independently re-derived normative clause. The following remain open:
@@ -270,8 +360,8 @@ This pass is a source-inventory and semantic-family audit. It does **not** yet e
 1. The three INCOMPLETE rules have been mapped to exact affected message/field paths and conditional scope. The SOR shape rule also has a deterministic TS 23.032 V19.0.0 length mapping identified; upstream Registry integration and tests remain pending. See [incomplete-rule-impact-audit.md](incomplete-rule-impact-audit.md).
 2. The 258 SEMANTIC_ONLY rules have now been enumerated and their base-Codec boundary audited. Their protocol-procedure semantics may be analyzed by a future higher-level conformance project; this is not a blocker for stateless wire Decode/Encode.
 3. A first-pass inventory now covers all 115 DELEGATED_STRUCTURE rules and their 123 field references. Independently verify the exact byte boundary, preservation behavior and delegate owner for the 113 source-declared DELEGATED rules; the two INCOMPLETE cases are tracked separately. See [delegated-structure-inventory.md](delegated-structure-inventory.md).
-4. Map all 205 ELEMENT_LAYOUT rules to the nine declared step kinds and classify termination modes.
-5. Audit all 10 PLACEMENT rules for anchors, segments, shared-octet ownership, holes and overlap.
+4. Layout step and termination counts were reproduced. Verify active bounds, marker lookahead and progress on each path.
+5. All ten placement anchors and target lists were checked. Verify masks, gaps, overlap and exact end on each branch.
 6. Join the 669 framing rows to stable Descriptor field paths and concrete source clause references.
 7. For every mapped construct, specify independent Encode and Decode obligations and positive/negative/boundary witnesses.
 

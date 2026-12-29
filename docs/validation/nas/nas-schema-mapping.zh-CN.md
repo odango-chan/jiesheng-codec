@@ -235,6 +235,68 @@ NAS Layout 语言目前定义了以下步骤：
 
 本次只核对映射。保留固定副本和未决项。
 
+#### M、C、O 字段写法候选
+
+用三个[自定义字段选项](https://protobuf.dev/programming-guides/proto2/#customoptions)共用一个值类型。选项名记录原表的 Presence 列，值记录编码格式和可选的规则引用。Protobuf 的 `optional` 仍描述对象的存在性。[选项语法](https://protobuf.dev/reference/protobuf/proto3-spec/)要求赋值。无引用时可简写为 `[(nas.O).tv = 0x21]`。RAND 需要保留下例中的引用。
+
+这个独立示例覆盖五种格式。空 IE 类型、字段号和扩展号仅用于试验，未预留正式编号。将 `PROTO_INCLUDE` 指向包含 `google/protobuf/descriptor.proto` 的目录。
+
+`opts.proto`
+
+```protobuf
+syntax = "proto3";
+package nas;
+import "google/protobuf/descriptor.proto";
+message Format {
+  optional bool v = 1;
+  optional bool lv = 2;
+  optional uint32 tv = 3;
+  optional uint32 tlv = 4;
+  optional uint32 tlv_e = 5;
+  string condition_ref = 6;
+}
+extend google.protobuf.FieldOptions {
+  Format M = 58001;
+  Format C = 58002;
+  Format O = 58003;
+}
+```
+
+`demo.proto`
+
+```protobuf
+syntax = "proto3";
+package demo;
+import "opts.proto";
+message Abba {}
+message Rand {}
+message PduSessionIdentity2 {}
+message AuthenticationRequest {
+  Abba abba = 3 [(nas.M).lv = true];
+  optional Rand rand = 4 [(nas.O) = {
+    tv: 0x21
+    condition_ref: "R-AUTHREQ-AUTHENTICATION-PARAMETER-RAND"
+  }];
+}
+message UlNasTransport {
+  optional PduSessionIdentity2 pdu_session_id = 11 [(nas.C) = {
+    tv: 0x12
+    condition_ref: "R-ULNASTRANSPORT-PDU-SESSION-ID"
+  }];
+}
+```
+
+```sh
+protoc -I. -I"$PROTO_INCLUDE" --include_imports --descriptor_set_out=full.pb --python_out=. opts.proto demo.proto
+protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.proto < full.pb
+```
+
+使用 `libprotoc 37.0` 编译并回读 Descriptor，保留了 M/LV、O/TV（33）、C/TV（18）和两条引用。裸写 `[(nas.M)]` 编译失败。同一字段同时写 M 和 O 却能通过编译。另一次试验在 `Format` 内使用 `oneof`，分开给 `(nas.O).tv` 和 `(nas.O).tlv` 赋值，Descriptor 只留下后者。独立的 `optional` 成员能保留两者，便于拒绝冲突。
+
+对每个有分类的 IE 应用 [Schema 合同 §3.3](../../design/generic-codec/schema-contract.zh-CN.md)。M/C/O 三选一，格式也只能选一个。V 和 LV 必须为 true。标签是否填写与取值是否合法分别检查。C 需要可解析的条件引用，O 也可以保留引用。解析出引用后仍需单独判断能否执行。
+
+独立的 Descriptor 检查符合全部 13 项预期。6 种形态通过，其中显式零标签仅用于测试存在性。7 种形态被检查器拒绝，包括没有分类、多个分类、空格式、假值标记、同一字面量写两种格式、分开写两种格式、C 缺少引用。试验只检查了引用的形式，未验证 Registry 解析、IE 合法性和生产 Load。
+
 ### 4.1.4 NAS 源合同已经提供的能力
 
 固定版本的 `nascodec.v1` Options 合同明确声明了：
@@ -266,6 +328,34 @@ NAS Layout 语言目前定义了以下步骤：
 | NAS-GAP-09 | Consistency Rule | 决定哪些关系属于 Load 静态检查、Encode/Decode 结构检查或高层协议校验 |
 | NAS-GAP-10 | Incomplete Rule | 对受影响消息/字段 Fail Closed；不能猜测布局，也不能声称完整 Profile 支持 |
 
+#### NAS-GAP-05 和 NAS-GAP-06 的终止条件与尾字段顺序
+
+在 [Registry v8](../../../examples/NAS/schema/nas_rules.proto) 的每个布局内按声明顺序展开嵌套步骤。被引用的布局只在自身定义处计数。205 个布局共 905 步，用到九种声明中的七种。见[步骤清单](../../design/generic-codec/grammar-coverage.zh-CN.md)。80 处重复中，53 处按 `CONTAINER_END` 终止，26 处按 `ELEMENT_COUNT` 终止，1 处按 `NEXT_MARKER` 终止。
+
+- 按容器结束的重复中，只有 `ExtendedCagInformationListEntry.cag_ids` 在同一展开布局内还有后续非 END 步骤。当 `lci=1` 且 `caili=1` 时，第一段列表要受 `length_of_cag_id_list` 限制。若使用整个条目的终点，就会吞掉下一段长度和列表。在允许的范围内测试第一段为空和非空的情况。
+- `R-EPCO-CONTAINER-LAYOUT` 在元素边界前瞻两个字节，检查八种标记。遇到 `0x0023` 等匹配值时停在标记之前，由 `additional_parameters` 消费一次。还需测试只剩一个字节时不会越过父边界。
+
+十条 Placement 都使用 `TRAILER_AFTER_BLOCK`。在所属类型内解析锚点，得到八个字段和两个 oneof。按分段顺序核对目标与字段对同一 Placement 的反向引用，24 个分段和 27 个目标字段全部对应。若有对应布局，再把有序目标列表与布局字段步骤的后缀比较。
+
+| 所属类型 | 锚点 | 分段数 | 字段数 | 后缀匹配的布局 |
+|---|---|---:|---:|---|
+| `QosRule` | `packet_filter_list` | 2 | 3 | `R-QOSRULE-LAYOUT` |
+| `CipheringDataSet` | `c0` | 8 | 10 | `R-5GMM-CIPHERING-DATA-SET-LAYOUT` |
+| `LadnInformationEntry` | `dnn_value` | 2 | 2 | `R-5GMM-LADN-INFORMATION-ENTRY-LAYOUT` |
+| `NssrgValuesForSnssai` | `snssai` | 1 | 1 | `R-5GMM-NSSRG-VALUES-FOR-SNSSAI-ELEMENT` |
+| `ExtendedCagInformationListEntry` | `cag_ids` | 2 | 2 | `R-5GMM-EXT-CAG-ENTRY-ELEMENT` |
+| `NsagEntry` | `snssai_list` | 2 | 2 | `R-5GMM-NSAG-ENTRY-ELEMENT` |
+| `ExtendedLadnEntry` | `dnn_value` | 4 | 4 | `R-5GMM-EXT-LADN-ENTRY-ELEMENT` |
+| `OnDemandNssaiInformation` | `on_demand_snssai` | 1 | 1 | `R-ON-DEMAND-NSSAI-INFORMATION-LAYOUT` |
+| `PduAddress` | `pdu_address_information` | 1 | 1 | — |
+| `ProtocolDescriptionEntry` | `rtp_header_extension_information` | 1 | 1 | `R-PROTOCOL-DESCRIPTION-ENTRY-LAYOUT` |
+
+九个类型的字段顺序匹配，涉及 23 个分段、26 个字段。本轮只检查结构。游标只能由一处推进。删除任何 Placement 前，还要逐分支核对生效路径、边界、位掩码、空洞、重叠、最终游标和失败行为。
+
+- `CipheringDataSet` 有两个共享分段，各由备用位和四位长度组成。`QosRule` 的 Segregation 与 QFI 只占七位，备用位需单独核对。不能只靠过滤器数量为零判断尾部。
+- 对 `ProtocolDescriptionEntry`，需核对头扩展缺失时的游标位置。
+- `PduAddress` 没有匹配布局。先确定 `pdu_address_information` 所选分支的终点，再结合 `si6lla` 和方向核对 `smf_ipv6_link_local_address`。Placement 文本提到 16 字节。替换该分段前需要类型化边界，不能从注释推导可执行宽度。
+
 ### 4.1.6 审计边界与下一工作单元
 
 本轮是源清单和语义类别审计。**尚未**逐条将 833 条规则关联到具体消息/字段路径，也没有对 669 条记录逐一重新推导规范条款。以下工作仍未完成：
@@ -273,8 +363,8 @@ NAS Layout 语言目前定义了以下步骤：
 1. 三条 INCOMPLETE 规则已映射到准确的受影响消息/字段路径和条件范围。SOR Shape 规则也已找到确定性的 TS 23.032 V19.0.0 长度映射；仍待上游 Registry 集成和测试。详见 [incomplete-rule-impact-audit.zh-CN.md](incomplete-rule-impact-audit.zh-CN.md)。
 2. 已枚举全部 258 条 SEMANTIC_ONLY 规则，并审计了它们与基础 Codec 的边界。其协议过程语义可由未来更高层符合性项目分析；这不阻断无状态线缆 Decode/Encode。
 3. 第一轮清单已覆盖全部 115 条 DELEGATED_STRUCTURE 规则及其 123 个字段引用。仍需独立核验 113 条源状态为 DELEGATED 的规则的准确字节边界、保留行为和委托责任方；两条 INCOMPLETE 规则单独跟踪。详见 [delegated-structure-inventory.zh-CN.md](delegated-structure-inventory.zh-CN.md)。
-4. 将 205 条 ELEMENT_LAYOUT 规则映射到九种 Layout Step，并分类终止模式。
-5. 审计全部 10 条 PLACEMENT 规则的 Anchor、Segment、共享 Octet 所有权、空洞和重叠。
+4. 已复核布局步骤和终止方式的计数。逐路径验证生效边界、标记前瞻和进度。
+5. 已核对十条 Placement 的锚点和目标列表。逐分支检查位掩码、空洞、重叠和精确结束位置。
 6. 将 669 条 Framing 记录关联到稳定 Descriptor 字段路径和具体规范条款。
 7. 为每种映射构造分别定义 Encode/Decode 合同及正向、反向、边界见证。
 

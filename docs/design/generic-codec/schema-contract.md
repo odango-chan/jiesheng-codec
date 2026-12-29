@@ -63,6 +63,12 @@ Distinguish absence, present zero, unknown, malformed and contradictory states. 
 
 [Lowering §6.1](grammar-coverage.md) maps conditional relations. [Execution §4.6](semantic-contracts.md) owns presence decisions. [NAS mapping §4.1.3](../../validation/nas/nas-schema-mapping.md) gives protocol instances.
 
+### 3.3 Candidate shorthand for a classified field
+
+A versioned source profile may combine a presence class, framing and a rule reference in a typed field option. Normalize them into the separate decisions of §3.1. Use the declared extension identity and type. No new runtime operation follows from the spelling.
+
+For fields covered by the shorthand, Load requires exactly one class and one explicit framing alternative. Reject conflicting declarations, empty alternatives and unresolved references. Preserve explicit zero separately from absence. The profile specifies which classes require a reference. References alone never select a class. Keep the candidate isolated from existing source contracts under §15.
+
 ## 4. Lengths, counts, and boundaries
 
 Every rule defines unit, width/range, origin, prefix/header/trailer inclusion, enclosing boundary, overflow behavior, zero/max behavior, and whether terminal omission is allowed.
