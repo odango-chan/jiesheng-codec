@@ -32,6 +32,8 @@ class Resolve:
         u={d.name:v for d,v in s.ListFields()}
         if f.type==f.TYPE_BOOL and ('at' in u or mode!='OFF'):
             u.setdefault('bits',1)
+        if 'at' in u and 'bits' in u:
+            u.setdefault('msb',8)
         if mode=='OFF': return role,u
         if self.owner!=parent.full_name:
             self.owner=parent.full_name
@@ -175,6 +177,10 @@ def main(path):
             '--descriptor_set_out='+str(out/'all.pb'),'--include_imports',*names],cwd=root,check=True)
         subprocess.run([sys.executable,__file__,str(out),k],check=True)
         raw=json.loads((out/'result.json').read_text())
+        if k=='R': baseline=raw[3]
+        changed=[key for key,x in raw[3].items() if baseline[key]!=x]
+        print('RAW',k,len(changed))
+        assert len(changed)==(28 if k=='P' else 0)
         raw[3]=json.loads((out/'norm.json').read_text())
         stub={}
         for n in base.files:
