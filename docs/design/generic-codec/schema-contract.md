@@ -343,6 +343,20 @@ Parent-package short-name resolution (CI 52437773952) and the direct SEQUENCE op
 
 See [core/options.proto](fixtures/layered/core/options.proto) for the eight candidate declarations. BOOLEAN, INTEGER, BIT_STRING, OCTET_STRING and SEQUENCE_OF use FieldOptions; ENUMERATED uses EnumOptions and WIRE_VALUE uses EnumValueOptions; SEQUENCE uses MessageOptions; CHOICE uses OneofOptions and CASE uses FieldOptions. BITS remains independent of type constraints. Complete examples and CI checks are pending. Unknown enum policy, variable BIT STRING logical length, signed encoding, boundaries and the full Choice selector contract remain open.
 
+### 2.14 Optional reusable library and fixed BIT STRING
+
+The library belongs to the author reuse layer and adds no core constructors. See [bits.proto](fixtures/layered/common/bits.proto) for candidate Bit1–Bit8 definitions. Authors may define any supported width without mandatory predefined types.
+
+| Type | Abstract semantics | Example |
+|---|---|---|
+| Boolean | Boolean value | true |
+| Bit3 | Three-bit string | 101 |
+| UInt3 | Unsigned integer | 5 |
+| Octets16 | Fixed octet string | 16 octets |
+| Spare4 | Protocol spare bits | NAS profile-defined |
+
+Candidate fixed BIT STRING object representation: N logical bits occupy ceil(N/8) bytes, MSB-first and left aligned, with zero unused low bits in the last byte. Bit3 value 101 is A0, not 05. Only three logical bits are written to the wire, without object padding. Reject incorrect object length or nonzero padding. Variable-length strings require an independent logical length; byte length is insufficient. This object contract awaits review; CI checks declarations only, not codec execution.
+
 ## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
