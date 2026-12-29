@@ -321,34 +321,7 @@ message RegistrationTypeAndKsi {
 
 **T/L/V 组合示意（V 宽度由具体 IE 决定）**
 
-```mermaid
-flowchart LR
-subgraph V["V"]
- v1[V]
-end
-subgraph TV1["TV-1"]
- t2["T · 4 bits"] --- v2["V · 4 bits"]
-end
-subgraph TV["TV"]
- t3[T] --- v3[V]
-end
-subgraph LV["LV"]
- l4["L · 1 octet"] --- v4[V]
-end
-subgraph TLV["TLV"]
- t5[T] --- l5["L · 1 octet"] --- v5[V]
-end
-subgraph LVE["LV-E"]
- l6["L · 2 octets"] --- v6[V]
-end
-subgraph TLVE["TLV-E"]
- t7[T] --- l7["L · 2 octets"] --- v7[V]
-end
-classDef val fill:#d1fae5,stroke:#0d9488,color:#064e3b
-classDef len fill:#fef3c7,stroke:#d97706,color:#78350f
-class v1,v2,v3,v4,v5,v6,v7 val
-class l4,l5,l6,l7 len
-```
+![NAS T/L/V](nas-tlv-layout.zh-CN.svg)
 
 T 是类型标识，L 是长度，V 是值。编码格式属于字段使用位置，不属于公共值类型。相同值类型可在不同消息中采用不同格式。
 
@@ -475,3 +448,35 @@ message QosRuleBody {
 | Decode | 子区域不得越界；精确消费或按明确协议规则处理剩余 |
 
 负例：规则长度超过父区域、计数要求的元素不足、重复不前进、派生长度溢出。QoS 修改操作的尾字段争议仍保留为待裁决项，不在本章预设结论。未执行测试。
+
+
+## 21. Condition 与 Constraint
+
+Condition 决定已声明的条件关系。Constraint 限定允许的值、长度、数量或字段关系。只有线缆布局条件可以决定是否执行字段布局。M/C/O 是协议分类，不等同于谓词。
+
+| 规则 | 合同 |
+|---|---|
+| Wire Condition | 读取目标之前确定条件；依赖必须可用 |
+| Presence Requirement | 明确必要、禁止或等价关系 |
+| Constraint | 检查值域及关系，不隐式移动游标 |
+| Semantic-only | 保留过程适用性元数据，不引入外部 Context |
+
+以 PDU Address 为例，SI6LLA 指示 IPv6 link-local address 是否存在。该地址为 16 octets。方向适用性与线缆存在性分开定义。
+
+```mermaid
+flowchart TD
+ A[Read SI6LLA] --> B{Indicator}
+ B -->|1| C[Read 16 octets within boundary]
+ B -->|0| D[No address field]
+ C --> E[Check structural constraints]
+ D --> E
+```
+
+```proto
+message PduAddressExcerpt {
+  bool si6lla = 1 [(nas.bits) = 1];
+  optional bytes ipv6_link_local_address = 2;
+}
+```
+
+候选合同：指示为 1 与地址存在等价；其他 C 字段不得自动采用等价关系。必要条件不意味着反向禁止。未知条件不能当作假。条件依赖须具有明确作用域，重复实例独立。示例仅展示对象结构，未定义完整布局或最终 Option，未编译测试。
