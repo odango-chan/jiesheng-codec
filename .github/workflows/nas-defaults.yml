@@ -16,7 +16,7 @@ jobs:
           persist-credentials: false
       - name: Install compiler and Python library
         run: |
-          sudo apt-get update -q
+          sudo apt-get -o Acquire::Retries=2 update -q
           sudo apt-get install -y protobuf-compiler python3-protobuf libprotobuf-java libprotobuf-dev
           protoc --version
           javac -version

@@ -12,7 +12,17 @@ classes,api,*_=json.loads((root.parent/'R/gen/result.json').read_text())
 with (root/'vectors.txt').open('w') as f:
     for _,owner,name in classes: print(name,0,'-', '-',file=f)
     for owner,field,tag,*_,payload in api:
-        assert payload
+        if not payload:
+            import importlib
+            sys.path.insert(0,str(root.parent/'R/gen'))
+            mod=next(m for m,o,n in classes if o==owner)
+            msg=getattr(importlib.import_module(mod),owner)()
+            desc=msg.DESCRIPTOR.fields_by_name[field]
+            assert desc.enum_type is not None
+            print('DEFAULT',owner,field,desc.enum_type.full_name,flush=True)
+            setattr(msg,field,1)
+            payload=msg.SerializeToString(deterministic=True).hex()
+            assert payload
         print('ca.protocol.nas.v1.'+owner,tag,field,payload,file=f)
 (java/'Check.java').write_text(r'''
 import com.google.protobuf.*;
