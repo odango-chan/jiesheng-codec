@@ -264,6 +264,51 @@ message AuthenticationParameterRand {
 
 NAS KSI 示例中 TSC 为 1 bit，标识为 3 bits。Boolean 包装不增加 NAS 长度或标签；此处采用 0/1 编码，完整 Profile 合同仍待确认。RAND 的 15、17 octets 均违反 SIZE。KSI 的值 8 超出 3-bit 表示能力；不能仅凭位宽判断 0–7 的协议适用性。上述为结构摘录，不是完整 NAS 消息。
 
+### 2.10 分层类型定义与作者扩展原则
+
+基础语义保持最小。Schema 作者可自由定义、组合和复用类型，不强制使用预制包装类型。新增类型若可归约至已支持的基础语义，不需要修改 Codec。
+
+![类型分层](schema-type-layers.zh-CN.svg)
+
+| 层级 | 职责 | 所有者 |
+|---|---|---|
+| L0 | 标准 Protobuf 原生语法 | Protobuf |
+| L1 | 基础 Option、约束及编码合同 | Codec |
+| L2 | 可复用类型，如 Boolean、UInt3 | Schema 作者或公共库 |
+| L3 | 协议类型与消息 | 协议 Schema 作者 |
+
+基础 Option 与复用类型必须分文件维护。公共类型库可选；协议作者可以提供自己的类型库。以下目录为候选组织方式，不要求所有作者使用相同目录。
+
+```text
+schema/
+  core/
+    options.proto
+    constraints.proto
+  common/
+    types.proto
+  nas/
+    options.proto
+    types.proto
+    messages.proto
+```
+
+```protobuf
+// common/types.proto (excerpt)
+message Boolean {
+  bool value = 1 [(BITS) = 1];
+}
+message UInt3 {
+  uint32 value = 1 [(BITS) = 3];
+}
+// nas/types.proto (excerpt)
+message NasKeySetIdentifier {
+  Boolean tsc = 1;
+  UInt3 key_set_identifier = 2;
+}
+```
+
+包装消息不是真正的 typedef。Python 对象访问仍为 ksi.key_set_identifier.value。包装类型须通过明确的布局合同归约，不得根据名称或单字段结构猜测。包装不隐式增加 NAS 标签、长度或填充；显式声明的编码仍须执行。Load 检查引用、有限展开、边界和约束组合；拒绝不受支持或无法确定布局的定义。不得因复用层引入外部过程 Context。示例省略 package/import，实际跨包引用遵循标准 Protobuf 名称解析；尚未编译。
+
 ## 3. 公共类型与复用
 
 **Registration Request 共享八位组（见本节末尾示例）**
