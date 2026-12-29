@@ -309,6 +309,12 @@ message NasKeySetIdentifier {
 
 包装消息不是真正的 typedef。Python 对象访问仍为 ksi.key_set_identifier.value。包装类型须通过明确的布局合同归约，不得根据名称或单字段结构猜测。包装不隐式增加 NAS 标签、长度或填充；显式声明的编码仍须执行。Load 检查引用、有限展开、边界和约束组合；拒绝不受支持或无法确定布局的定义。不得因复用层引入外部过程 Context。示例省略 package/import，实际跨包引用遵循标准 Protobuf 名称解析；尚未编译。
 
+### 2.11 分层类型 POC 与最小布局语义
+
+[CI 52437163817](https://github.com/odango-chan/jiesheng-codec/actions/runs/52437163817) 在提交 5019bea 上通过。独立 fixture 验证跨文件引用、Option 解析、嵌套包装引用、SIZE.FIXED 和 Python 对象访问。此结果不证明 NAS 编解码正确性。
+
+WRAPPER 与单字段 SEQUENCE 在线上可以具有相同布局。若对象结构保留嵌套，且没有额外的展开或转换语义，则不需要独立 WRAPPER 构造器。候选精简方向是统一使用显式 SEQUENCE，包装仅为作者定义的普通单字段消息。不得根据字段数量推断布局。是否删除 WRAPPER 仍须通过对照 fixture 与语义合同评审；当前 POC 保留原定义。
+
 ## 3. 公共类型与复用
 
 **Registration Request 共享八位组（见本节末尾示例）**
