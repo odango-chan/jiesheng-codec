@@ -162,6 +162,42 @@ The profile mapping must state:
 
 The selector's abstract execution and ownership are not redefined here; see [Encoding Rules §5](encoding-rules.md) and [Semantic Contracts §4.5](semantic-contracts.md).
 
+<a id="nas-selectors"></a>
+
+### 7.1 NAS-R02 · Sharing a physical octet · PROPOSED
+
+Read [TS 24.501 V19.6.2 Table 9.11.2.10.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=876), [§9.11.2.17](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=880) and [TS 24.007 V19.5.0 §11.1.4](https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf) together. The IEI format determines which bits belong to the key. All codes and masks below are hexadecimal.
+
+| Use site | Projection from first octet b | Bound action after one parent read |
+| --- | --- | --- |
+| Service-level-AA · A- | `(b & F0) = A0` → Nibble(A) → enum 0A | AA-Pending, no L. Borrow 0E for spare and 01 for SLAPI. Next item starts at bit 8 relative to this item. |
+| Service-level-AA · full IEI | Octet(10, 20, 30, 40, 50) or Octet(70) | Select the corresponding embedded value. The first group has one L octet and 70 has two. L counts only value octets. |
+| 5GS Mobile Identity · §9.11.3.4 | `b & 07` | F2 selects 5G-GUTI by code 2. Lend F8 to the chosen layout. Continue with the remaining identity bytes. |
+| CIoT · §9.11.3.18B | `(b & E0) >> 5` | Code 1 selects SMS. The lower 1F is spare here. Payload starts in the next octet. Other branches own their own 1F layout. |
+
+**Binding order.** Acquire b once. Classify its format before deriving the enum, L presence, L width or value. All four uses share the selected row. A raw Octet(0A) misses the pending case. For an unknown embedded IEI apply §4.2 within the container. Ignore only with a certified extent. Do not guess a length from the registry default.
+
+**Receive and send.** A1 and AF both indicate pending. Ignore the spare bits on receipt. SLAPI=0 is reserved. Apply the scoped syntax policy and never publish a false indication. On send require the pending branch and SLAPI=1. Merge A0, zero spare and 01 into A1 once. In `A1 50 01 01` the second parameter occupies bits [8,32).
+
+**Pairing decision for review.** Apply the forward obligation 40 → next 70 to emitted items and, on receipt, to the effective sequence after authorized ignores. Thus [40, ignored, 70] passes this predicate. [40, kept 20, 70] and [40] fail it. [70] alone triggers no forward obligation. This interpretation of adjacency after ignore needs review. The [v8 registry](../../../examples/NAS/schema/nas_rules.proto#L1893-L1913) also requires the converse. Preserve that distinction until its authority or a versioned correction is reviewed.
+
+### 7.2 NAS-R03 · Directional ePCO CHOICE · PROPOSED
+
+Use [TS 24.008 V19.5.0 §§10.5.6.3 and 10.5.6.3A](https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/19.05.00_60/ts_124008v190500p.pdf#page=659) and [the content rules](https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/19.05.00_60/ts_124008v190500p.pdf#page=672). Bind the declared direction from the containing message at Load. UL means UE to network and DL means network to UE for both operations. The prior support indication is procedure metadata outside the public Codec.
+
+**List selection.** At an item boundary, stop at the declared end. Otherwise require two octets before probing the big-endian ID. In the protocol-options phase, transfer to additional parameters at the first container ID without consuming it. Never return to the first phase. Preserve the list in the result. The item consumes the saved ID once and publishes it as a local fact. Classify from the versioned ID tables, including reserved and operator ranges. A class alone does not authorize a value. The eight v8 markers miss UL 000D, a DNS IPv4 address request.
+
+| Bound key (list, direction, ID) | Inner L | Body and disposition |
+| --- | --- | --- |
+| Additional, UL, 0023 / 0024 | 8 bits | Respectively QoS rules / flow descriptions support. Emit zero length. On receipt ignore any bounded nonempty contents. |
+| Additional, DL, 0023 / 0024 | 16 bits BE | Respectively QoS rules / flow descriptions value part only. Bind a typed child with the exact L-octet region. |
+| Additional, UL or DL, 0041 / 0051 / 0056 | 16 bits BE | Require the corresponding direction-specific value or receive rule. |
+| Additional, DL, 0030 / 0031 / 0032 | 16 bits BE | UL uses 8 bits for the same codes. Check each value separately. |
+
+Other container IDs use an 8-bit L. The outer 7B IE retains its own 16-bit L. For an unsupported logical unit, skip only when the applicable receive rule and extent are certain. An unresolved class requires the same proven action and extent across all possible interpretations. Otherwise report unsupported coverage. Never try another direction or scan for a plausible next ID.
+
+**Migration boundary.** [AdditionalParameter](../../../examples/NAS/schema/nas_5gsm_ies.proto#L724-L807) has a fixed width annotation and ID-only branches. Propose a versioned binding in which the width rule owns L, and direction qualifies the value cases as well. A known required DL branch cannot be replaced by an unknown fallback. Until the typed DL cases and list rules exist, narrow the supported scope or reject Load for that claim. See [generic contracts, proof tasks and vectors in #28](https://github.com/odango-chan/jiesheng-codec/pull/28).
+
 ## 8. QoS Rules as a nested-boundary instance
 
 The QoS Rules IE illustrates nested Length, Boundary, Repeat, Count and operation-selected Choice:
@@ -234,7 +270,8 @@ The Profile is not ready to be frozen. At minimum, close:
 7. QoS modification trailer semantics and the remaining QFI octet bits;
 8. Extended LADN figure/table discrepancy and all Placement gap/width/remainder cases;
 9. independent Encode/Decode positive, malformed and boundary vectors;
-10. an independent cross-document and protocol-clause review.
+10. NAS-R02/R03 shared masks, pairing direction, list classification and both value branches for each directional key, with [SC-01–13 in #28](https://github.com/odango-chan/jiesheng-codec/pull/28),
+11. an independent cross-document and protocol-clause review.
 
 Completing this document does not authorize Schema snapshot edits, generic semantic freeze, Rust production implementation, formal-proof completion, merge to main, release or tagging. Any source Schema correction must be proposed and reviewed separately.
 
