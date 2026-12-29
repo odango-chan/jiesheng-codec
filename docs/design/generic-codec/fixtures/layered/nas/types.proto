@@ -4,12 +4,12 @@ import "core/options.proto";
 import "common/types.proto";
 message NasKeySetIdentifier {
   option (LAYOUT) = SEQUENCE;
-  common.Boolean tsc = 1;
-  common.UInt3 key_set_identifier = 2;
+  Boolean tsc = 1;
+  UInt3 key_set_identifier = 2;
 }
 message AuthorDefinedKsi {
   option (LAYOUT) = SEQUENCE;
-  common.UInt3 value = 1;
+  UInt3 value = 1;
 }
 message AuthenticationParameterRand {
   option (LAYOUT) = SEQUENCE;
