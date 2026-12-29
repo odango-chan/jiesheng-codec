@@ -98,6 +98,39 @@ Use the field decisions in [#28](https://github.com/odango-chan/jiesheng-codec/p
 
 **5GSM packet filter.** For CS-01 the MID flag gates both prefix and contents. A present empty tag has a zero prefix. An absent tag has no prefix. Keep any SDES and RTCP fields outside the child region.
 
+<a id="nas-extent"></a>
+### 2.4 Length, count and continuation by carrier · PROPOSED
+
+The [joint audit in PR #28](https://github.com/odango-chan/jiesheng-codec/pull/28) identifies 53 CONTAINER_END sites. Use the CE identifiers below for cross-review. These are proposed interpretation rows. Do not alter the v8 source or expand support from them.
+
+**Registration Accept · partial lists.** For UE reception define `c` as the five-bit code and `k=min(c+1,16)`. For ordinary sending require 1..16 and use `c=k-1`. Check the carrier aggregate separately. The spans below include the partial header, in octets.
+
+| Kind | Logical count | Physical items | Span and continuation |
+| --- | --- | --- | --- |
+| 00 | `k` | One PLMN followed by `k` TACs | `4+3k`. CE-06/22 stop after the last TAC. |
+| 01 | `k` | One PLMN and the first TAC | 7. Preserve `k` independently of the one TAC. |
+| 10 | `k` | `k` complete TAIs | `1+6k`. CE-07/23 stop before the next partial header. |
+| 11 | No inferred count | Reserved for ordinary TAI. Service Area has the three-octet PLMN body. | Service Area spans 4. Ignore count. Preserve its allowed-type policy separately. |
+
+**Adjacent partials.** Take an ordinary type 00 with code 1 followed by type 01 with code 2. The [TAI list](../../../examples/NAS/schema/nas_rules.proto#L3556-L3716) value spans 17 octets. The first partial ends at 10 and the second at 17. The logical total is 5. Reading TACs until the outer end consumes the next header. The [Service Area](../../../examples/NAS/schema/nas_rules.proto#L5654-L5960) shares the ordinary widths but retains separate type and aggregate rules.
+
+**UE aggregate.** Apply [§9.11.3.9](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=917) and [§9.11.3.49](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=969) across each IE. Retain the first 16 TAIs and ignore excess to the checked IE end. With 15 already retained, a compressed run of 3 contributes one more logical TAI. Its one physical TAC is still required. Check consecutive expansion without wrap. For Service Area require consistent effective allowed type across partials. For type 11 send allowed type 0 and interpret received 1 as 0. Skip the count semantics and permit ignoring PLMN content while preserving its span. Do not expand the wildcard into a numeric count.
+
+**Extended CAG · CE-32/33.** Let `E` count entry contents after the two-octet prefix. The fixed PLMN and flags take 4 octets. Let `A` count the plain CAG-ID bytes, a multiple of 4. Let `B` count additional item bytes, including each item's own prefix. Use the [source steps](../../../examples/NAS/schema/nas_rules.proto#L9088-L9166) and [presence rules](../../../examples/NAS/schema/nas_rules.proto#L9181-L9344).
+
+| LCI | CAILI | Exact relation | Decision |
+| --- | --- | --- | --- |
+| 0 | 0 | `E=4+A` | No inner prefix. CE-32 may be empty. |
+| 0 | 1 | — | Violates the indicator dependency. Resolve receive disposition explicitly. |
+| 1 | 0 | `E=4+2+A` | Read the plain list length. Require `A≥4`. |
+| 1 | 1 | `E=4+2+A+2+B` | Require `A≥4` and `B≥7`. Stop CE-32 before the second prefix. |
+
+**Receive boundary.** The equations describe exact v8 candidates, including the source minimum for `A` when prefixed. [§9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1021) also requires ignoring excess at the end of an entry and separately at the end of an additional item. Once the known part is complete, skip only to the corresponding validated end. For example, LCI=1, CAILI=0, A=4 and E=11 leave one excess octet. With no plain prefix, prove the last complete ID before treating any suffix as excess. A set spare validity indicator excludes its entire bounded additional item. A truncated known part cannot be treated as excess.
+
+**Other carriers.** For CE-18 in [Extended rejected NSSAI](../../../examples/NAS/schema/nas_rules.proto#L4835-L5055), map the four-bit code to 1..8 for supported list types. The optional back-off timer precedes the counted items. Measure each body after the shared cause octet. At length 5 the source selects positions 1 and 5 only. Keep that branch under review. For [CE-03/52](../../../examples/NAS/schema/nas_rules.proto#L1917-L1958) the selected count terminates the QoS filter list. Its parent owns the suffix. Preserve the incomplete delay-budget exclusion.
+
+[§9.11.3.75](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1009) limits transmission to 8 rejected entries per IE. The UE retains the first 8 across partials and ignores excess to the IE end. Type 001 requires cause 3 for its members. Cause 2 excludes mapped fields. Figure 9.11.3.75.4 places mapped SST at offset 5. For length 5 review an explicit SD at offsets 2–4. The special no-SD instruction for a mapped SST **and** mapped SD cannot by itself justify synthesizing a value here.
+
 ## 3. Message families, headers and dispatch
 
 ### 3.1 Message family boundary
