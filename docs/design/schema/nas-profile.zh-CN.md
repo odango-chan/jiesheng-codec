@@ -696,6 +696,21 @@ Encode 先独立测量给定的子项形状，再核对前缀。测量失败不�
 
 [证明方案](https://github.com/odango-chan/jiesheng-codec/blob/8e094f54d0ee31ab43975d535342fa2776100d25/docs/verification/formal/formal-verification.zh-CN.md#presence-proof)分别检查成员关系和恢复。保留固定注册表。源纠错另行评审。
 
+<a id="joint-profile"></a>
+### 10.15 联合存在性与载体特化 · 提案
+
+使用固定提交的[联合审计](https://github.com/odango-chan/jiesheng-codec/blob/5ae4a1360ef751beea00702c5af9c9cc236adec9/docs/validation/nas/nas-schema-mapping.zh-CN.md#joint-nas)和[证明方案](https://github.com/odango-chan/jiesheng-codec/blob/5ae4a1360ef751beea00702c5af9c9cc236adec9/docs/verification/formal/formal-verification.zh-CN.md#joint-proof)。审计将 231 个绑定展开到 710 个位置。11 条修订涉及 13 个绑定。当前按未修改的快照评审候选。保留前节条文裁决，区分过程场景与完整协议域。
+
+**Profile 裁决**
+
+* 在载体处确定身份角色和方向。固定 GUTI 不进入 SUCI。确认消息不进入 SOR 更新正文。进入重复子项前检查外层计数为正。区分已选中的零计数包装层和未选中的分支。
+* 联动 11 和 12，依据 [§9.11.4.13](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.13)。将规则计数绑定到选中的列表，用规则边界限制每个元素。最后一项完成即归还游标。按操作检查余下的 0/1/2 字节。操作 4、计数 0、长度 2 时，下一个字节为优先级。消费到规则末尾的子项无法满足该契约。另一个时延预算场景的边界继续待决。
+* 14 按标识选择参数。依据 [§9.11.4.12](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.12) 单独应用 UE 限制。76 的上行建议标识固定为 9 字节 IPv6 形状。尾部缺席时仍检查 SI6LLA 位，依据 [§9.11.4.10](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.10)。保留下行可复用类型。
+* 2 和 92 按各自证据授权叶子。长度 4 的仅类型形状与显式零指示保留为有界接收候选。18 先解释回退值，再选择分支。28 同步调整 SD 谓词和有冲突的长度摘要。长度 5 时 SST、SD 与映射 SST 共占 1 + 3 + 1 字节。
+* 将 97 与计时器排除条件联查。将 98 与 99、100 联查。依 [§8.3.8.2A](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.8.2a) 和 [§8.3.8.4](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.8.4)，原因码 67/69 恢复拥塞分支后仍排除普通重试。原因码 26 两个指示都不新增。114 的类型 7 在结构上容纳两种形状。过程层仍需按端点裁决。
+
+**准入。** 64 个块中，9 个多目标块可共用求值，7 个多目标块保持拆分。72.5 的未分配标签仍保留接收处置。两个端点模型间没有路径丢失最后一个见证。该结果不能授权删除分支。迁移前重新生成绑定、布局和调度证据，用有界字节向量复查分方向差异。保留字段号。整体设计仍待评审。
+
 ## 11. Source → 通用 Plan → Rust 设计 → 形式化保证
 
 每项 NAS 专属映射都应引用稳定源标识，不另建相互竞争的目录：

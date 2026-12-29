@@ -695,6 +695,21 @@ Use TS 24.501 V19.6.2 [§8.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.1), [�
 
 The [proof plan](https://github.com/odango-chan/jiesheng-codec/blob/8e094f54d0ee31ab43975d535342fa2776100d25/docs/verification/formal/formal-verification.md#presence-proof) separates membership from recovery. Preserve the pinned registry. Source corrections require a separate review.
 
+<a id="joint-profile"></a>
+### 10.15 Joint presence and carrier specialization · PROPOSED
+
+Use the [joint audit](https://github.com/odango-chan/jiesheng-codec/blob/5ae4a1360ef751beea00702c5af9c9cc236adec9/docs/validation/nas/nas-schema-mapping.md#joint-nas) and [proof plan](https://github.com/odango-chan/jiesheng-codec/blob/5ae4a1360ef751beea00702c5af9c9cc236adec9/docs/verification/formal/formal-verification.md#joint-proof) at the linked revision. The audit follows 231 bindings to 710 paths. Its 11 edits change 13 bindings. These are review candidates against an unchanged snapshot. Keep the earlier clause decisions and distinguish a procedure slice from an exhaustive protocol domain.
+
+**Profile decisions**
+
+* Resolve identity and direction at the carrier. A fixed GUTI does not enter SUCI. An acknowledgement does not enter SOR update data. Check a positive enclosing count before entering a repeated child. Keep a zero-count selected wrapper distinct from an absent alternative.
+* Couple 11 and 12 under [§9.11.4.13](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.13). Bind rule count to the selected list and bound each item by the rule. Return after the last item. Check the remaining 0/1/2 octets by operation. For operation 4 with count 0 and length 2 the next octet is precedence. A child that consumes to rule end cannot meet this contract. Keep the separate delay-budget boundary open.
+* For 14 use the identifier to choose the parameter. Apply the UE restriction independently under [§9.11.4.12](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.12). For 76 the uplink suggested identifier fixes the 9-octet IPv6 case. Check the SI6LLA bit even when the suffix is absent under [§9.11.4.10](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.10). Keep the reusable downlink type.
+* Under 2 and 92 authorize each leaf by its own evidence. Keep the type-only length 4 and the explicit zero indicator as bounded receive candidates. In 18 interpret fallback before dispatch. In 28 update the SD predicate and the inconsistent length summary together. At length 5 the SST, SD and mapped SST occupy 1 + 3 + 1 octets.
+* Check 97 with its timer exclusion. Check 98 with 99 and 100. Under [§8.3.8.2A](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.8.2a) and [§8.3.8.4](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.8.4) the restored congestion branch for causes 67/69 still excludes ordinary re-attempt. Cause 26 adds neither indicator. For 114 type 7 allows two structural shapes. Require the endpoint-specific decision at the procedure layer.
+
+**Admission.** Of 64 blocks, 9 multi-target blocks can share an evaluation. Keep 7 multi-target blocks split. At 72.5 the unassigned-tag path remains a receive disposition. No path in the two endpoint models loses its final witness. This result cannot authorize deletion of alternatives. Before migration regenerate the binding, layout and scheduling evidence. Repeat the direction-specific comparison on bounded byte vectors. Keep field numbers stable and leave the whole-design gate open.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:
