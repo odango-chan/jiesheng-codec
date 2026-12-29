@@ -415,3 +415,55 @@ flowchart TD
 | Boundary | Branch stays within parent; check remainder as declared |
 
 The oneof above illustrates standard Protobuf object structure only. Typed Selector option spelling is not frozen. Field numbers 1/2/3 must not be interpreted as wire selector values. Missing first octet, selector/object disagreement and branch overrun are candidate negative cases. Compilation and tests have not been executed.
+
+
+## 20. SequenceOf, Count, Length and Boundary
+
+SequenceOf describes an ordered collection of elements of the same type. Count limits element cardinality, Length limits encoded size, and Boundary limits accessible regions. Element counts and octet counts are not interchangeable. Protobuf repeated describes an object collection, not an automatic wire count or length.
+
+In NAS QoS Rules, the outer IE length bounds the rule list. Each QoS Rule has its own length. The operation code and Packet Filter Count share an octet. The operation code determines packet-filter structure and trailer applicability.
+
+```mermaid
+flowchart TD
+ A["QoS Rules IE value boundary"] --> B["Repeat rules until outer end"]
+ B --> C["Rule identifier · 1 octet"]
+ C --> D["Rule length · 2 octets"]
+ D --> E["Bounded rule body"]
+ E --> F["Operation · DQR · Filter count"]
+ F --> G["Operation-selected packet filter layout"]
+ G --> H["Conditional precedence / QFI trailer"]
+ H --> I["Check exact rule end"]
+ I --> B
+ classDef bound fill:#d1fae5,stroke:#0d9488,color:#064e3b
+ class A,E,I bound
+```
+
+```proto
+message QosRulesExcerpt {
+  repeated QosRule rules = 1;
+}
+message QosRule {
+  uint32 identifier = 1 [(nas.bits) = 8];
+  QosRuleBody body = 2;
+}
+message QosRuleBody {
+  uint32 operation = 1 [(nas.bits) = 3];
+  bool dqr = 2 [(nas.bits) = 1];
+  repeated PacketFilter filters = 3;
+  optional uint32 precedence = 4;
+  optional uint32 qfi = 5;
+}
+```
+
+This excerpt describes candidate object structure only. Options for the derived wire rule length and four-bit Filter Count are not frozen; the QFI trailer octet also contains other bits not fully defined here. Do not use this excerpt directly for encoding or decoding.
+
+| Contract | Requirement |
+|---|---|
+| Outer repetition | Each rule makes strict progress; stop at IE end |
+| Rule length | Two-octet length bounds the body, excluding rule ID and length field |
+| Filter Count | Four-bit count; operation determines element shape and legal cardinality |
+| Trailer | Determine from operation and local boundary, never scan to guess |
+| Encode | Derived count and length must be representable and agree with object |
+| Decode | Child cannot exceed parent; consume exactly or apply explicit remainder policy |
+
+Negative cases: rule length exceeds parent, insufficient elements for count, repetition without progress, derived length overflow. The disputed trailer cases for QoS modification remain open; this section does not prejudge them. Tests have not been executed.
