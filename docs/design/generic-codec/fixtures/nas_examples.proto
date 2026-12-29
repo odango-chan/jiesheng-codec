@@ -3,10 +3,11 @@ package nas.fivegmm;
 import "nas_options.proto";
 message Boolean { bool value = 1 [(BITS) = 1]; }
 message Plain5gmmHeader {
-  uint32 extended_protocol_discriminator = 1 [(BITS) = 8];
-  uint32 spare = 2 [(BITS) = 4];
-  uint32 security_header_type = 3 [(BITS) = 4];
-  uint32 message_type = 4 [(BITS) = 8];
+  option (SEQUENCE) = DECLARATION_ORDER;
+  uint32 extended_protocol_discriminator = 10 [(BITS) = 8];
+  uint32 spare = 40 [(BITS) = 4];
+  uint32 security_header_type = 20 [(BITS) = 4];
+  uint32 message_type = 30 [(BITS) = 8];
 }
 message AuthenticationParameterRand { bytes value = 1 [(OCTETS) = 16]; }
 message MobileIdentityExcerpt { bytes value = 1; }
@@ -28,4 +29,20 @@ message MobileIdentityChoiceExcerpt {
     FiveGGutiExcerpt guti = 20 [(CASE) = 2];
     ImeiExcerpt imei = 30 [(CASE) = 3];
   }
+}
+
+ // Collection framing excerpts, not complete QoS rule definitions.
+message QosRulesFramingExcerpt {
+  option (SEQUENCE) = DECLARATION_ORDER;
+  repeated QosRuleFramingExcerpt rules = 1 [(SEQUENCE_OF).BOUNDARY = END];
+}
+message QosRuleFramingExcerpt {
+  option (SEQUENCE) = DECLARATION_ORDER;
+  uint32 identifier = 1 [(BITS) = 8];
+  bytes body = 2 [(LENGTH) = { PREFIX_BITS: 16 UNIT: OCTET }];
+}
+// Synthetic count fixture; QoS operation-specific counts require separate rules.
+message CountedOctets {
+  option (SEQUENCE) = DECLARATION_ORDER;
+  repeated uint32 items = 1 [(BITS) = 8, (SEQUENCE_OF).COUNT.PREFIX_BITS = 4];
 }
