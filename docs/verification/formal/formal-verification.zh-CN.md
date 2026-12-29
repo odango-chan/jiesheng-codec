@@ -628,6 +628,22 @@ Load 时组合 RP-P1 与 RP-P2。仅在 RP-P4 证明的位置使用 RP-P3。经 
 
 先组合 AV-P1–P3，再应用 RP-P4。消费者处应用 AV-P4 和 AV-P5，共享边界应用 AV-P6。[NAS 检查](../../validation/nas/nas-schema-mapping.zh-CN.md#availability-nas)覆盖有限模型。物理可达性、完整预算和实现精化仍待验证。
 
+<a id="cycles-proof"></a>
+### 12.24 依赖环与独立证据 · DC-P1–P6 · 提案
+
+固定 Schema 版本、操作、支持域、接收角色、成本版本和准入调用。采用[决策合同](../../design/schema/semantic-contracts.zh-CN.md#cycles-contract)与[加载分析](../../design/schema/compilation-design.zh-CN.md#ld-cycles)。每个可达的受守卫前缀都须有已论证的下一动作或规定出口。语义不变时，对任意预算证明与独立的分方向规格等价。比较结果、推进量、已提交状态、首错及路径、保留费用与回退。合法域变化时另作 Profile 论证。
+
+| ID | 证明方法 | 反例 |
+|---|---|---|
+| DC-P1 · T0/T1 | 按调用和有序操作数归纳。将每条实际必需等待映射到图边或已证明的前提路径。保持方向、守卫和迭代身份。 | 漏掉所属槽位会隐藏子项依赖。 |
+| DC-P2 · T2/T3 | 检查分量内相互可达和缩点图无环。包括自环。证明每个被裁剪守卫在同一实例上不可满足。 | 合并调用方会连接无关出现。 |
+| DC-P3 · T3/T4 | 对全部准入补全应用同前缀判据。拆开观察与解释前，证明边界归属、事实发布及唯一推进。 | 长度有效但有两种可能的选择键。 |
+| DC-P4 · T4/T6 | Encode 证明仅从输入测量时结构递减。提交前证明派生前缀与实际输出范围一致。Decode 从外框独立取得边界。 | 长度计算查询受该长度控制的选择。 |
+| DC-P5 · T5/T7 | 每条剩余等待边都指向秩严格更小的前提。按秩和有界迭代组合。模拟源检查点序列，包括拒付、截断与回滚。 | 延后校验改变首错或重复扣费。 |
+| DC-P6 · T0/T8 | 逐 Profile 对照独立条文比较新旧合法域。按发送义务、接收动作和规范投影划分变化输入。 | 将发送禁令变成接收必选分支。 |
+
+在 DC-P3 前应用 AV-P1–P3。将 DC-P4 与 AV-P5、DC-P5 与 AV-P6 组合。无环图仍可能读取缺席值。[NAS 证据](../../validation/nas/nas-schema-mapping.zh-CN.md#cycles-nas)检查有限图与候选向量。未覆盖生产执行、无界证明或变更合法域的批准。
+
 ## 13. 历史 Core Model 方案（已被取代）
 
 早期 [Core Model 方案](history/core-model-design-2026-12-28.md)仅作为历史资料保留。当前类型域和独立语义的规范性设计是 [semantic-contracts.md](../../design/schema/semantic-contracts.zh-CN.md)。本文必须与当前权威文档对齐，不得回到历史方案。

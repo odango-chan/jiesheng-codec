@@ -14,6 +14,8 @@
 
 [AV-P1–P6 评审](../../verification/formal/formal-verification.zh-CN.md#availability-proof) · 从[目标](../../validation/nas/condition-bindings-v8.csv)追到[生产者](../../validation/nas/condition-operands-v8.csv)。核对[加载](compilation-design.zh-CN.md#ld-availability)是否在每条取值路径上建立依据，再验证[运行时](../generic-codec/rust-runtime.zh-CN.md#availability-runtime)在重复、回滚和拒付后不会读取旧实例。
 
+[DC-P1–P6 评审](../../verification/formal/formal-verification.zh-CN.md#cycles-proof) · 从[条件出现](../../validation/nas/dependency-reads-v8.csv)追至[调用路径](../../validation/nas/dependency-paths-v8.csv)。检查[加载](compilation-design.zh-CN.md#ld-cycles)是否逐分量给出独立证据。核对[执行](../generic-codec/rust-runtime.zh-CN.md#cycles-runtime)的首错与计费。合法域变化另查 Profile 条文。
+
 ### 七项评审裁决
 
 | ID | 问题 | 建议裁决 | 重新打开的条件 |

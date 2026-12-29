@@ -237,6 +237,13 @@ Let B include the old rule payload R. Let H be replacement payload bytes. The co
 
 Count definitions, bindings, operand occurrences, layout blocks and imported uses separately. One rule can bind multiple owners. One block can contain multiple leaf actions or one choice with multiple bound members. Preserve ordered predicate edges when lowering to C4. Map explicit absence to its declared projection. A source relation retained as metadata contributes no automatic runtime assertion. The [NAS inventory](../../validation/nas/nas-schema-mapping.md#availability-nas) records expression groups for comparison. A count of equal expressions does not bound dynamic visits or authorize combining charges.
 
+<a id="cycles-count"></a>
+### 6.12 Dependency accounting · proposed
+
+Count rule identifiers, field declarations and rooted slot occurrences separately. In each graph preserve isolated rules where specified. Coalesce parallel edges only for reachability. Keep each operand occurrence for evaluation order, provenance and charging. Report vertex count, distinct directed pairs, total SCCs, cyclic SCCs including self-edges, and their member count. A rule referencing another binding of itself may hide several field dependencies. A shared declaration may occur under several independent parents.
+
+Report each operation before and after evidence substitution. Withdraw each evidence class separately. List missing producers even for acyclic graphs. [NAS projections](../../validation/nas/nas-schema-mapping.md#cycles-nas) count static paths. They imply no extra runtime node per path.
+
 ## 7. From local lemmas to the whole design
 
 Use S for the source, D for the bound plan, d for direction, x for input and Q for budget. Src and Plan denote independent relations. Never generate both expectations with one translator. Observation O covers values or bytes, presence, retained information and end on success, or stage, class and location on failure. Compare sets when multiple outcomes are permitted.

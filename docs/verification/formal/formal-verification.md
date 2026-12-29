@@ -629,6 +629,22 @@ Fix an admitted use, operation, ordered source expression, imports and cost vers
 
 Compose AV-P1–P3 before RP-P4. Apply AV-P4 and AV-P5 at consumers and AV-P6 at sharing boundaries. The [NAS checks](../../validation/nas/nas-schema-mapping.md#availability-nas) exercise finite models. Physical reachability, full budgets and implementation refinement remain open.
 
+<a id="cycles-proof"></a>
+### 12.24 Dependency cycles and independent evidence · DC-P1–P6 · proposed
+
+Fix a Schema version, operation, support domain, receiver role, cost version and admissible invocation. Use the [decision contract](../../design/schema/semantic-contracts.md#cycles-contract) and [Load analysis](../../design/schema/compilation-design.md#ld-cycles). For each reachable guarded prefix, require a justified next action or a specified exit. For unchanged semantics prove equality to the independent directional specification for every budget. Compare result, progress, committed state, first error and path, retained charges and fallback. A change of domain needs a separate Profile argument.
+
+| ID | Proof plan | Negative witness |
+|---|---|---|
+| DC-P1 · T0/T1 | Induct over calls and ordered operands. Map each actual mandatory wait to a graph edge or a proved prerequisite path. Preserve direction, guard and iteration identity. | Dropping the containing slot hides a child dependency. |
+| DC-P2 · T2/T3 | Check mutual reachability within components and acyclicity of the condensation. Include self-edges. Prove each pruned guard unsatisfiable at the same instance. | Merging callers connects unrelated occurrences. |
+| DC-P3 · T3/T4 | Apply the equal-prefix test to every admitted completion. Prove bound ownership, publication and unique advancement before splitting observation from interpretation. | A valid length with two possible selectors. |
+| DC-P4 · T4/T6 | For Encode prove structural descent for measurement from input alone. Show the derived prefix agrees with the emitted extent before commitment. For Decode derive the bound independently from the frame. | A size calculation queries the selection controlled by that size. |
+| DC-P5 · T5/T7 | Give each residual wait a strictly smaller prerequisite rank. Compose by rank and bounded iteration. Simulate the source checkpoint sequence including refusal, truncation and rollback. | A late validation changes the first failure or charges twice. |
+| DC-P6 · T0/T8 | Per Profile compare the old and proposed domains against independent clauses. Partition changed inputs by sender obligation, receiver action and canonical projection. | A send prohibition becomes a mandatory receive branch. |
+
+Apply AV-P1–P3 before DC-P3. Use DC-P4 with AV-P5 and DC-P5 with AV-P6. A graph with no cycles can still read an absent value. [NAS evidence](../../validation/nas/nas-schema-mapping.md#cycles-nas) checks finite graphs and candidate vectors. It excludes production execution, unbounded proofs and approval of changed domains.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

@@ -440,6 +440,15 @@ A predicate owns ordered tests and typed constants. Its use binds a target, oper
 - Keep published results in CallState. Prefer passing a selected decision directly to its consumers. A reused result requires the same predicate, bound inputs, operation, frame instance, element ordinal, live checkpoint and fact versions. Invalidate on mutation, rollback and scope exit. Never memoize a failed or unavailable read as No.
 - Keep logical visits, original charge points and diagnostics even on a physical cache hit. If those cannot be reconstructed, execute the original tests separately. Bound any cache in the call budget. No global result cache is required.
 
+<a id="cycles-runtime"></a>
+### 10.13 Execution after dependency analysis · proposed / unimplemented
+
+[Load](../schema/compilation-design.md#ld-cycles) retains the schedule and checked slot references in the immutable plan. Keep graph traversal state in the builder. Keep current bounds, cursor, occurrence and fact version in CallState.
+
+- Decode validates the end against the parent before computing the remainder. A bounded frame may have an unavailable selector. Only a retained occurrence publishes its typed key. If deferral is authorized, retain a bounded range and its owner under budget. Invalidate it on rollback or scope exit. Never retry using an ignored duplicate.
+- Encode takes presence from the supplied instance. Measure a selected shape independently, check agreement with the derived prefix and only then commit the dependent output. Reject a measurement that re-enters its own pending selection.
+- Preserve original debit, error path and rollback at each logical action. A later check may observe a value only after commitment. No runtime SCC solver or global pending queue is required.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

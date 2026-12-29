@@ -298,3 +298,13 @@ rule = R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT
 5. Decode 在受守卫消费者之前读取前缀。Encode 检查给定结构，按需测量可独立定界的子项，再核对派生前缀与结构。拒绝循环自证的测量。两个调度都保持分支身份、出现计费与回滚。求值复用依据不足时保留独立动作。
 
 [运行时](../generic-codec/rust-runtime.zh-CN.md#availability-runtime) · [证明](../../verification/formal/formal-verification.zh-CN.md#availability-proof)
+
+<a id="ld-cycles"></a>
+### 9.16 LD-CYCLES · 分操作检查所需事实 · 提案
+
+1. 逐操作数记录有序守卫、作用范围、关系与来源。适用性元数据不进入线缆调度。逐调用将形式导入解析为实际槽位。补入进入子项和选择正文的前提。符号化区分重复实例。
+2. 分操作建立保守图。Encode 增加测量依赖。计算强连通分量（SCC），包括单点自环。在已构造的图上，单次遍历成本为 O(V + E)。另行限制展开规模。无环分量仍须通过 [LD-AVAILABILITY](#ld-availability) 的发布检查。
+3. 在候选环内，只有证明守卫不可满足才能排除路径。其余情况拆开观察与解释，或输入形状与派生长度。记录[独立证据](semantic-contracts.zh-CN.md#cycles-contract)、范围、存活期与保留的检查。重算分量。边从消费者指向生产者，按缩点图逆拓扑序先处理前提。保持可观察动作的原有次序。
+4. 同一实例内剩余的每条必需等待边都要有递减秩。迭代另证有界推进。若仍有可达等待环，保留有依据的参考调度，或将受影响操作和路径排除出支持域。报告可取得的最短环、字段路径和缺失证据。导入未绑定单独报错。不得试读或猜测不动点。
+
+[覆盖口径](../generic-codec/grammar-coverage.zh-CN.md#cycles-count) · [证明义务](../../verification/formal/formal-verification.zh-CN.md#cycles-proof)

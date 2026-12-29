@@ -298,3 +298,13 @@ After source resolution, construct the [demand relation](semantic-contracts.md#a
 5. Decode schedules prefix reads before guarded consumers. Encode checks supplied shape, measures an independently bounded child when required, and verifies the derived prefix against that shape. Reject self-justifying measurement. Maintain branch identity, occurrence costs and rollback in both schedules. Keep distinct actions when evaluation reuse lacks evidence.
 
 [Runtime](../generic-codec/rust-runtime.md#availability-runtime) · [Proof](../../verification/formal/formal-verification.md#availability-proof)
+
+<a id="ld-cycles"></a>
+### 9.16 LD-CYCLES · required facts by operation · proposed
+
+1. Inventory every operand with its ordered guard, scope, relation and source. Keep applicability metadata outside wire scheduling. Resolve formal imports to actual slots per call. Include prerequisites for entering a child and for selecting a body. Distinguish repeated instances symbolically.
+2. Build a conservative graph per operation. Add measurement dependencies on Encode. Find strongly connected components (SCCs), including singleton self-edges. A traversal costs O(V + E) on the materialized graph. Bound expansion separately. Acyclic components still need the publication check in [LD-AVAILABILITY](#ld-availability).
+3. Within a candidate cycle, remove infeasible paths only with a guard proof. Otherwise split observation from interpretation or input shape from derived size. Record the [independent evidence](semantic-contracts.md#cycles-contract), its extent, lifetime and the checks retained. Recompute components. With consumer-to-producer edges, visit prerequisites first in reverse topological order of the condensation graph. Respect the original order of observable actions.
+4. Require a decreasing rank for every remaining mandatory wait within an instance. For iteration prove bounded progress separately. If a feasible wait cycle remains, retain a justified reference schedule or exclude the affected operation and path from support. Report a shortest available cycle with field paths and missing evidence. An unbound import is a separate error. No speculative reads or fixed-point guesses.
+
+[Coverage](../generic-codec/grammar-coverage.md#cycles-count) · [Proof obligations](../../verification/formal/formal-verification.md#cycles-proof)

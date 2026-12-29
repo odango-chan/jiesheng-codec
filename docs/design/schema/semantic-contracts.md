@@ -1404,6 +1404,15 @@ Evaluate ordered operands on demand. For the proposed strict order, ALL stops on
 
 For multiple targets, preserve the ordered vector of decisions. A common gate may replace the vector only if equality holds for all reachable prefixes, including failure and cost effects, or if it routes to a second proven selector. Reusing a rule ID gives no such proof. A previously selected branch can impose an extra constraint without acquiring selection authority. Apply [the loading procedure](compilation-design.md#ld-availability).
 
+<a id="cycles-contract"></a>
+#### 16.4.7 Independent evidence for a decision · proposed
+
+A dependency points from a consumer to a required fact. A forward reference compares source positions. A wait arises only when the current action requires a fact that has yet to be published. Keep frame observation, effective presence after disposition, selected value, measured size and final consistency distinct. A later presence test may constrain a complete value without controlling any read.
+
+Fix an operation, invocation, checkpoint and guard. For a proposed first action in a cyclic component, require a witness computed within the current bounds from already committed facts or independent input. Its producers must avoid the actions they justify. For every pair of admissible completions with the same observable prefix and witness, the next authorized action must agree. Include its range, debit point and failure exit. Apply this test at each step. A length can justify taking a slice while leaving its interpretation unresolved. Equal bytes with two source meanings require a declared projection or a restricted domain.
+
+Retain the original relation and its authority at the specified checkpoint. Moving a check past an observable failure needs separate justification. If the relation changes, version the Schema and establish conformance independently. [Load analysis](compilation-design.md#ld-cycles) checks the candidate schedule.
+
 ### 16.5 Admissible and rejected domains
 
 Define:
