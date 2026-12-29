@@ -6,6 +6,9 @@ This directory owns the protocol-neutral engineering design of the generic Codec
 
 ## Reading order
 
+The Schema Language to Rust implementation and formal-assurance relationship is defined in the [crosswalk](../schema/language-implementation-proof.md). Language design, Rust design and feature-level formalization proceed iteratively in parallel; this does not itself authorize production implementation.
+
+
 1. [Architecture](architecture.md)
 2. [End-to-end derivation and instantiation](derivation-and-instantiation.md)
 3. [Schema Language and Descriptor contract](schema-contract.md)
@@ -27,6 +30,7 @@ This directory owns the protocol-neutral engineering design of the generic Codec
 | CoreSyntax Grammar/IR, source lowering, grammar coverage | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / gaps open |
 | Typed domains, constructors, composition, rejection, resources, EncSpec/DecSpec | [semantic-contracts.md](semantic-contracts.md) | PROPOSED / review required |
 | Rust API, ownership, errors, resources, refinement mapping | [rust-runtime.md](rust-runtime.md) | PROPOSED / no implementation authorization |
+| Language-to-Rust mapping and concurrent proof obligations | [language-implementation-proof.md](../schema/language-implementation-proof.md) | PROPOSED / cross-cutting design contract |
 | Wire/Primitive/Sequence worked design | [wire-primitives-design.md](wire-primitives-design.md) | WORKED DESIGN / subordinate to semantic contracts |
 | Overall design review | [reviews/generic-design-review-2026-12-28.md](reviews/generic-design-review-2026-12-28.md) | REVIEWED / CHANGES REQUIRED |
 | Documentation consistency audit | [reviews/document-consistency-audit-2026-12-28.md](reviews/document-consistency-audit-2026-12-28.md) | PARTIAL PASS / open items |
