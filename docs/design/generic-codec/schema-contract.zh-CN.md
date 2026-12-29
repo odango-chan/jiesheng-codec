@@ -29,21 +29,27 @@
 
 该结果仅覆盖最小 POC，不代表完整 Option 集合或编辑器语义高亮已验证。
 
-## 2. 基础语义
+## 2. 基础语义与 ASN.1 映射
 
-下表定义 Schema 的基础语义及其与 ASN.1 的对应关系。表中概念不是 Protobuf 新关键字。
+抽象类型优先采用 ITU-T X.680 的术语。Protobuf 提供对象结构和语言绑定；类型 Option 补充原生结构不能表达的语义；编码参数由协议 Profile 解释。名称一致不代表采用 BER 或 PER。
 
-| 候选概念 | 含义 | ASN.1 参考 | NAS 实例 |
+| ASN.1 类型 | Protobuf 表达 | 候选类型 Option | 编码参数示例 |
 |---|---|---|---|
-| Boolean / Integer / Enumerated | 布尔、整数、枚举；线缆宽度独立声明 | BOOLEAN / INTEGER / ENUMERATED | 5GS registration type |
-| Bits / Octets | 固定位串或有界字节串 | BIT STRING / OCTET STRING | RAND |
-| Sequence | 按线缆顺序组合字段 | SEQUENCE | 5GMM header |
-| Choice / Selector | 对象 oneof 与线上选择值分别定义 | CHOICE | Mobile identity |
-| SequenceOf / Count | 重复元素及独立计数 | SEQUENCE OF | QoS packet filters |
-| Length / Boundary | 限定局部消费范围 | SIZE（部分对应） | NAS message container |
-| Presence / Condition | M/C/O 与条件分开解释 | OPTIONAL（部分对应） | Registration request |
-| Constraint | 数值、长度及字段关系 | Constraint | PDU session identity |
-| Delegate | 已知边界的外部负载 | 开放类型（类比） | EAP message |
+| BOOLEAN | bool | BOOLEAN | BITS |
+| INTEGER | uint32 / int32 / uint64 | INTEGER | BITS, range |
+| ENUMERATED | enum | ENUMERATED | BITS, numeric mapping |
+| BIT STRING | bytes | BIT_STRING | SIZE, bit order |
+| OCTET STRING | bytes | OCTET_STRING | SIZE |
+| NULL | empty message | NULL | profile-defined |
+| SEQUENCE | message | SEQUENCE | DECLARATION_ORDER |
+| SEQUENCE OF | repeated | SEQUENCE_OF | COUNT, BOUNDARY |
+| CHOICE | oneof | CHOICE | SELECTOR, CASE |
+| SET | message | SET | pending |
+| SET OF | repeated | SET_OF | pending |
+
+NULL、SET、SET_OF 暂列入术语目录，不承诺本阶段支持。NAS 带 IEI 的可选字段不直接等同于 ASN.1 SET。SIZE 表示抽象值的大小约束，不等同于线上 LENGTH 前缀。OPTIONAL、DEFAULT 和 M/C/O 分别描述抽象存在性、默认值和协议使用位置，不得互相推导。CONDITION、DELEGATE、BOUNDARY 及 T/L/V 属于编码或协议扩展，不是 ASN.1 基础类型。
+
+现有 [编译验证工件](fixtures/nas_options.proto) 保留为上一轮语法证据；本节新命名尚未完成编译验证。以下章节中的旧 Option 示例是过渡示例，待统一替换，不构成并行正式语法。
 
 ### 2.1 编写规则
 
