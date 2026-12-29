@@ -340,7 +340,7 @@ result 为 `Loaded(D)` 或 `LoadError(error, sourceLocation)`。
 ObsEq 是可观察等价，不是 Descriptor 树相等。比较内容包括：
 1. Encode 可接受域和允许的线上结果；
 2. Decode 可接受域、值、消耗终点和保留信息；
-3. 必须拒绝的类别/阶段；
+3. [§6.2](#fault-contract) 规定的拒绝阶段、类别、规则、路径、有定义的位置及失败效果，
 4. 合同可观察的资源限制、结构边界、范围身份，以及每项排除的判定、位置和发布效果。
 
 Load 完备性以 SourceWF 和有限支持 Profile 为前提，不要求接受错误 Descriptor。
@@ -430,7 +430,7 @@ D ; C ; R ; p ; B ; Q ⊢ dec ⇓ Success(X,K,Ret,Q')
 
 这些关系描述形式化引擎，不是 Rust 实现。独立协议关系 EncSpec 和 DecSpec 在 §5 定义。
 
-只有活动 Region 良构且位于父 Region 内、所有引用均有类型且处于可见 Scope、所有读写均在活动 Region 内、下一次资源扣减前预算足够、每个成功子节点都返回父节点要求的精确边界时，执行才有效。
+每个动作要求区域良构且被包含，引用有类型且在作用域内。执行效果前检查边界并计费。预扣被拒是合法终止转移，不产生对应效果。每个成功子节点返回父节点要求的边界。
 
 ### 4.2 Primitive 固定宽度字段
 
@@ -778,7 +778,7 @@ WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
  → ∃X,K,R,Qused. ExecDec(...) ∧ DecSpec(...)
 ```
 
-受支持 Runtime Profile、良构 Plan 和资源范围之外不主张完备性。
+固定支持范围、良构计划及内部派生环境。按[§16.3](#execution-adequacy)逐输入要求完备性。即使下一次预扣失败，拒绝安全性、终止性、帧完整性及预算上界仍成立。
 
 ## 6. 拒绝与错误语义
 
@@ -797,52 +797,58 @@ WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
 - ResourceExhausted(resourceKind)；
 - InternalInvariantViolation。
 
-每个错误记录阶段（Load、Encode、Decode、Delegate）、可用时的稳定源/节点身份，以及可选绝对 Bit offset。InternalInvariantViolation 在定理前置条件成立时不可达，不能作为错误输入的兜底类别。
+记录阶段（Load、Encode、Decode 或 Delegate）、类别、稳定源或节点身份、带索引路径及有定义时的绝对位位置。耗尽时记录失败的资源维度。位置描述失败事件，不提交游标。定理前提下 InternalInvariantViolation 不可达。
+
+<a id="fault-contract"></a>
 
 ### 6.2 必须接受域与必须拒绝域
 
 每个方向定义：
-- A(u)：必须成功的输入；
-- R(u)：必须拒绝的输入；
+- A(u) 表示执行预算充分时必须成功的输入。
+- R(u) 表示任何预算下都不得成功的输入。
 - U(u) 记录支持缺口。在已加载入口内，`U_cut` 是预算充分时首个终止判定命中声明排除项的调用集合。它属于 R，与畸形输入拒绝互斥。必须在该判定返回 `Unsupported`。不得据此推断后缀是否合法。
 
 A 与 R 互斥。保留入口的常规执行域扣除 `U_cut`，仍包括协议错误和规定恢复。省略的入口与操作组合没有可调用计划。若已支持的分发器识别出该组合，必须在入口返回 `Unsupported`。未知判别值按自身规则处理。无法解析的必需线缆事实阻断 Load。不得由调用方 Context 补充。单独的 SEMANTIC_ONLY 元数据不构成排除。
 
-```
-∀u. A(u) ∧ BudgetSufficient(u) → Success
-∀u. R(u) → ¬Success
-∀u. R(u) ∧ BudgetToFirstFault(u) → Failure(requiredClass, requiredStage)
+**NAS-R08 · RV-02 · 拒绝合同提案。** 固定良构调用、输入 u、计划、方向、版本化计费顺序及选择策略。根据独立源合同分类 u。Load 以源为输入，使用源校验顺序。在输入范围及策略不变的前提下改变有限非负预算 Q。
+
+采用不因资源截断的参考调度，直到成功或首个终止判定 f。令 `Need(u,j)` 为截至事件 j 的[准入需求](#charge-contract)逐维最大值，包含预留。计入确定 f 的检查，排除后续工作。接受输入计入最终提交。以 `Need(u,f) ≤ Q` 定义 `BudgetToFirstFault(u,Q)`，类似地将 `BudgetSufficient(u,Q)` 定义至成功。两者必须在观察任何实现结果之前推导。
+
+```text
+∀u,Q. A(u) ∧ BudgetSufficient(u,Q) → Success(allowed observation)
+∀u,Q. R(u) → ¬Success
+∀u,Q. R(u) ∧ BudgetToFirstFault(u,Q) → Failure(required observation at f)
+j = min { i in schedule(u) ∣ Need(u,i) ≰ Q }
+j exists → Failure(ResourceExhausted, firstDeficientDimension(j), site(j))
 ```
 
-永远拒绝的实现不满足完备性；接受所有输入的实现不满足健全性。
-
-BudgetToFirstFault 覆盖直至首个终止错误或排除判定的全部费用。预扣更早失败则以 `ResourceExhausted` 终止。局部恢复须完整计费。能力缺口不能触发局部恢复。
+两域内对每个 u,Q，恰在集合非空时应用最后一条。较晚的协议违规不能取代已拒绝的预扣。较晚的预算不足也不能掩盖已经确定的终止错误。获授权的局部恢复是外层路径上的计费步骤。必须拒绝针对完成这类处置后的外层结果。能力缺口不能触发恢复。
 
 ### 6.3 错误优先级与原子性
 
-**RV-02 · 候选可观察顺序。** 按计划顺序返回首个不可恢复失败。接收策略明确要求延迟裁决时，先按绑定优先级、再按物理位置、最后按规则身份选择待裁决的协议错误。Load 各校验阶段内按源顺序处理，依赖阶段采用拓扑序，同序按稳定源身份裁决。静态矛盾先于执行。已获预算的父步骤内采用下列顺序。
+**RV-02 · 候选可观察顺序。** 按准入调度执行至终止判定。Load 按校验阶段及阶段内源顺序推进。遵循依赖顺序，同序按稳定源身份裁决。Load 失败后不得执行。接收延迟诊断在规定裁决点按绑定优先级、物理位置和稳定规则身份比较待决协议错误。每个已准入步骤按下列顺序处理。
 
 1. 检查依赖及算术。地址构造前拒绝溢出。检查已知长度、计数的取值域。
 2. 检查包含关系。读取超出输入报 `TruncatedInput`。越过更紧的内部上界报 `OutOfRegion`，即便后面还有输入。同时越过时取较紧者，同界报截断。位置取首个被排除的位。
-3. 在接触数据前预扣下一操作的预算。不足时在该操作起点报 `ResourceExhausted`。随后校验取得的值，依次执行选中的子项、尾部检查和退出断言。不得为选择错误而检查未选分支。
+3. 接触数据前预扣下一操作的费用。拒绝时在操作起点报 `ResourceExhausted`。只有读取成功后才能检查所获值。若检查单独计费，该项预扣也须成功。依次执行选中子项、尾部检查和退出断言。不得为了选择错误检查未选分支。
 
 值域或长度域错误指向字段起点。多余数据指向首个未消费位。没有线缆位置的静态错误只报告源身份。执行时缺少事实报 `InvalidConditionState`。引擎不变量破坏不能用于描述畸形输入。
 
 对 §4.7.1，使用接收宽度和可用范围进行定界检查。构造子地址前用减法判断是否符合终止残尾条件。值特有的限制只对选中的内容生效。将每个可恢复事件绑定到源规则及所属帧。Strict 的次数超限报 ExcessOccurrence，首错指向超额项起点。区域已完整取得但内部残尾不合法时报 InvalidRemainder，指向残尾起点。若更高优先级的协议错误可能较晚才发现，需暂存诊断并安排有界检查。预扣失败或边界不安全时立即停止检查。不得根据未读字节推定错误。
 
-默认原子性：
-- Encode 失败不暴露成功的部分 Wire；
-- Decode 失败不暴露成功的部分结构化值；
-- 子节点失败不提交父 ValueEnv 或 Cursor；
-- 可以报告已消耗的诊断预算，但不能把失败变成成功。
+**失败原子性。** 回退前固定选定诊断。恢复失败帧的游标、区域、事实、索引、值和保留标记、暂存字节及所有权掩码。子项提交仍可被祖先撤销。只有已分类的恢复才能从已验证的外层边界继续。终止失败回退至调用入口，不发布计划、结构结果、保留载荷、线缆字节或已提交终点。无论公共接口是否展示轨迹，都须保留诊断及记账证据。
+
+在受保护效果前为有界错误存储及撤销成本预留资源。即使首次预扣即失败，也有固定且无需分配的失败路径。终止判定后回退不能要求新预扣或替换原因。可选诊断排版不参与判定。接收裁决尚未完成时必需的诊断分配属于正常计费事件。
 
 ## 7. 资源与终止语义
+
+<a id="charge-contract"></a>
 
 ### 7.1 预算向量
 
 必须区分配置 Limits、实际累计 Usage、峰值 HighWater，以及调用方提供的输入/输出范围。不能把输入长度（范围）与已读取 Octet 数（消耗）混为一谈，也不能把配置最大值与实际用量混淆。
 
-最少包含：
+以下八个维度按列出顺序裁决同次预扣的多项失败。阶段未用的维度保持零。
 - descriptor_bytes_scanned：Load 累计用量/限制；
 - input_octets_consumed：Decode 累计用量，受输入范围约束；
 - output_octets_written：Encode 累计用量，受输出限制约束；
@@ -852,11 +858,11 @@ BudgetToFirstFault 覆盖直至首个终止错误或排除判定的全部费用�
 - cumulative_allocated_bytes：累计分配字节；
 - peak_live_bytes：峰值存活字节。
 
-LoadLimits、DecodeLimits、EncodeLimits 可以只暴露相关维度，但底层单位和聚合规则必须一致。实际 Usage/HighWater 与 Limits 比较；输入/输出范围是独立的调用方事实。
+LoadLimits、DecodeLimits 和 EncodeLimits 可分别展示同一组六个累计维度及两个峰值维度的阶段视图。范围是独立事实。输入不足属于定界问题。已有字节的读取额度不足属于资源问题。
 
 ### 7.2 组合
 
-对累计维度（扫描 Descriptor 字节、读取输入 Octet、写出输出 Octet、总步数、重复项、累计分配），顺序组合采用带溢出检查的加法。
+六个累计维度按受检增量相加。输入和输出仅计本次调用中各自方向首次覆盖的物理字节。预读后再读同一字节分别计工作量，输入字节只计一次。回退保留覆盖记录。重试重新计工作量。
 
 对峰值维度（最大嵌套深度、峰值存活字节），组合使用并发存活需求的最大值；顺序兄弟节点的峰值不能相加，但父状态与活动子节点状态必须同时计入。
 
@@ -870,7 +876,11 @@ LoadLimits、DecodeLimits、EncodeLimits 可以只暴露相关维度，但底层
 
 **RV-02 · 候选计费事件。** 节点进入、谓词或引用求值、键探测、退出比较各计一步。C1 按处理位数计步，C2 计子项转移，C3 计边界推导，C4/C11 计选择探测，C5 计实际求值的条件，C6 每次尝试计一个实例，C7 计活动段，C8 计存活帧，C9 按复制字节计步，C10 计一次交接及对账后的子用量。多个节点观察同一动作时只对该动作计一次。
 
-线缆用量按方向对首次覆盖的物理八位组计一次。预读计工作量且不推进游标。分配 n 字节前检查累计量加 n 和存活量加 n。释放只减少存活量。回滚恢复逻辑状态，累计工作量和峰值不回退。委托从剩余额度预留 q，实际用量 u ≤ q 时只结算一次并释放 q−u。无法核账则失败并保留全部预扣。
+**NAS-R08 · 原子预扣。** 每个调度动作先形成完整需求，再扣费。累计维度 i 采用 `usedᵢ + heldᵢ + deltaᵢ`。峰值采用 `max(highᵢ, liveᵢ + heldᵢ + deltaᵢ)`。live 表示当前深度或存活字节。委托预留只计一次。用受检减法与上限比较。纳入所有预留，包括受保护的清理。线缆表达式的算术溢出仍按 §6.3 独立处理。
+
+- 拒绝时按 §7.1 选择首个失败维度。本动作的全部增量、读写、分配和覆盖变化均不生效。保留此前成功的扣费。比较本身由外层步骤或固定入口检查覆盖。
+- 准入后在产生效果前提交扣费。释放仅降低当前占用。出错保留累计费用和已达峰值。预留在释放或转成用量之前占用额度。转换不得重复计费。
+- C10 以预留限制子调用。成功或失败均只结算一次已报告用量，子项峰值计入父级占用。释放未用额度。若无法核账，在交接处终止，保守计入全部预留并标明上界。不得将推算峰值报告为实测值。
 
 ### 7.4 进展与终止
 
@@ -916,15 +926,7 @@ Inv(D,C,R,state) :=
 
 ### 8.3 通用 Plan 正确性定理
 
-对 Profile P 中满足 PlanWF 的任意有限 Plan D：
-
-```
-∀P,D,C,Q,X,B.
- ProfileOK(P) ∧ PlanWF(P,D) ∧ ExecutionEnvWF(P,D,C)
- ∧ BudgetSufficient(Q,D,C,X,B)
- → ExecEnc/ExecDec 满足独立规格、
-   RejectSpec、ResourceSpec 和 Frame 不变量
-```
+对每个准入的有限计划、良构调用及预算 Q，证明终止、成功健全性、拒绝安全性、帧保持、失败原子性及逐维记账。按 [§6.2](#fault-contract) 推出有条件的成功完备性和精确诊断。即使预算不足以分类输入，预扣被拒也必须给出自身规定的失败。
 
 通过对 D 做结构归纳证明，使用局部构造器定理和组合引理。Repeat 和 Delegate 需要额外的良基/接口前提。
 
@@ -984,7 +986,7 @@ T0-Sound 和 T0-Complete 即 §2.5 的定理。T0-Reject 证明未知必需选�
 
 ### T8 — Rust 精化
 
-对固定 Rust 源码版本，证明其模拟抽象 Encode/Decode 关系、错误映射、安全性、预算记账和所有声明公共路径的终止性。
+对固定 Rust 版本模拟 Load 和每条准入的 Encode/Decode 路径。保持规定的结果、失败阶段、类别、资源维度、规则、路径及有定义的位置。逐出口关联恢复后的检查点、未发布状态、已耗用量、峰值及未结预留。对每个预算证明安全性与终止性。
 
 依赖：T0–T7、Rust 表示关系、选定的验证方法和 TCB。
 
@@ -1110,7 +1112,7 @@ Kani、属性测试或模糊测试可以提供有界或经验性证据，但不�
 - [ ] Encode/Decode 规格在显式可接受域上独立定义。
 - [ ] 必须接受域和必须拒绝域不相交，且都有见证。
 - [ ] 错误优先级和原子性明确。
-- [ ] 资源用量区分累计、峰值和输入/输出维度。
+- [ ] 核验六个累计量、两个峰值、预留结算及独立的输入输出范围。
 - [ ] 每条递归/重复路径都有良基进展度量。
 - [ ] 通用定理量化新消息，不需要逐消息 Lean 证明。
 - [ ] 每个构造都有足以指导 Rust 实现的成功、失败、边界和组合示例。
@@ -1135,14 +1137,14 @@ SourceMeaning(P,S) = {
   sendWire : C × X × B → Prop,
   receiveWire : C × B × X × K × R → Prop,
   semanticMetadata : TypedSemanticOnlyMetadata(S),
-  rejectLoad : S × LoadErrorClass → Prop,
-  rejectWireSend : C × X × EncodeErrorClass → Prop,
-  rejectWireReceive : C × B × DecodeErrorClass → Prop,
+  rejectLoad : S × Fault → Prop,
+  rejectWireSend : C × X × Fault → Prop,
+  rejectWireReceive : C × B × Fault → Prop,
   resourceBound : C × InputShape × ResourceBound → Prop
 }
 ```
 
-ResourceBound 记录 §7.1 全部八个维度的上限、单位与记账方式（累计量、峰值或范围）。
+`Fault` 描述[§6.2](#fault-contract)规定的终止诊断及其许可精化。预扣失败有独立的操作观察。`ResourceBound` 记录 [§7.1](#charge-contract) 的八个上界，包括六个累计量和两个峰值。输入输出范围另计。
 
 这些字段是关系，不是可执行回调。它们由规范条款和已接受的类型化选项推导。记号 C × X × B → Prop 表示关系签名，不表示由实现计算 Boolean 的全函数。
 
@@ -1162,33 +1164,23 @@ MeaningPlan(P,D) 包含 Wire Send/Receive、Load/Send/Receive Reject 和 Resourc
 - ExecEnc/ExecDec：抽象解释器如何执行 Plan；
 - RustRun：具体 Rust 程序实际做什么。
 
-### 16.3 操作性执行关系
+<a id="execution-adequacy"></a>
 
-定义 `ExecEnc(P,D,C,Q,X,B,U)` 和 `ExecDec(P,D,C,Q,B,X,K,R,U)`，其中 U 是实际抽象资源用量。这些关系是 §4.1 执行状态上的小步或大步操作语义。
+### 16.3 操作执行与输入完备性
 
-成功规则由构造器判断推导；失败规则产生类型化阶段/错误/观察结果。不能把操作关系简单缩写为 PlanEnc/PlanDec；二者等价必须作为定理证明。
+固定 P,D,C 和声明的确定性选择及计费策略。令 `Allowed(d,u)` 为方向 d、输入 u 的指称结果集。PlanEnc 的元素为 B，PlanDec 的元素为三元组 (X,K,R)。有规范化要求时使用指定的规范子关系。`Run(d,u,Q,o)` 通过 §4 转移及 §§6–7 将调用关联到终止观察 o。其成功投影为 §5.3 的 ExecEnc 和 ExecDec。不得用从规格中挑选结果的方式定义 Run。
 
-解释器健全性：
-
-```
-ExecEnc(P,D,C,Q,X,B,U)
- → PlanEnc(P,D,C,X,B) ∧ UsageOK(U,Q)
-
-ExecDec(P,D,C,Q,B,X,K,R,U)
- → PlanDec(P,D,C,B,X,K,R) ∧ UsageOK(U,Q)
+```text
+∀d,u,Q. ∃!o. Run(d,u,Q,o)
+∀d,u,Q,o. Run(d,u,Q,o) → UsageOK(usage(o),Q)
+∀d,u,Q,o,y. Run(d,u,Q,o) ∧ success(o,y) → y ∈ Allowed(d,u)
+∀d,u,Q. Allowed(d,u) ≠ ∅ ∧ BudgetSufficient(u,Q)
+         → ∃o,y. Run(d,u,Q,o) ∧ success(o,y) ∧ y ∈ Allowed(d,u)
 ```
 
-解释器完备性：
+这些判断限于已准入并分类的域。第一行要求终止观察唯一，包括失败。另依 §7.4 排除发散轨迹。末行按输入量化，不要求逐一生成所有许可结果。若允许两种不同编码，策略总是发送第一种，源和计划关系仍保留两种。除非绑定明确要求另一种规范形式，否则一个成功结果即可。始终失败的执行违反完备性。
 
-```
-PlanEnc(P,D,C,X,B) ∧ BudgetSufficientEnc(P,D,C,Q,X,B)
- → ∃U. ExecEnc(P,D,C,Q,X,B,U)
-
-PlanDec(P,D,C,B,X,K,R) ∧ BudgetSufficientDec(P,D,C,Q,B)
- → ∃U. ExecDec(P,D,C,Q,B,X,K,R,U)
-```
-
-完备性以声明支持 Runtime Profile、良构 Plan、引擎派生的执行事实环境和充足预算为前提；预算不足时不要求执行成功。
+T0 依 §16.4 保持完整源关系与计划关系相等。T5/T6 要求上述判断及所有失败上的 [§6.2](#fault-contract)。若可选的非确定解释器声称每个许可结果均可达，须另证反向包含并逐结果给出成本。V1 不假设这种满射性，Rust 也不继承这一要求。T8 模拟选定的执行，含已计费前缀及回退。
 
 ### 16.4 精确可观察等价
 
@@ -1204,7 +1196,7 @@ PlanDec(P,D,C,B,X,K,R) ∧ BudgetSufficientDec(P,D,C,Q,B)
 
 **Semantic-only 元数据保留：** S 中每条 SEMANTIC_ONLY 规则及 Binding 都必须在 D 中保留相同的稳定规则/字段身份、类型化表达式、Scope、Presence Relation 和规范引用。保留不代表执行该条件，也不代表已经完成协议符合性校验。
 
-**拒绝等价：** 对每种线缆级源/操作非法类别，源关系与 Plan 关系必须在强制拒绝类别、阶段以及合同可观察的位置/消耗行为上保持一致。更高层 SEMANTIC_ONLY 适用性失败不属于该拒绝等价关系。若协议未规定精确错误标签，Profile 可以定义抽象错误类别，但映射必须稳定并有文档记录。
+对每个拒绝输入保持规定诊断、索引路径、位置及失败效果。前缀预算充分时比较至终止判定。预算更低时按独立计费调度比较首次预扣被拒。协议只给抽象类别时固定其精化。SEMANTIC_ONLY 适用性不在比较范围内。
 
 **资源等价：** Plan 可以使用保守实现预算，但不得削弱协议/Profile 的硬限制。若源层无法定义精确资源等价，T0 必须明确改为精化不等式：
 
@@ -1221,7 +1213,7 @@ WireValueAdmissible(P,S,C,X) := ∃B. SourceWireEnc(P,S,C,X,B)
 WireAdmissible(P,S,C,B) := ∃X,K,R. SourceWireDec(P,S,C,B,X,K,R)
 ```
 
-另行独立定义 `MustRejectEnc(P,S,C,X,e)` 和 `MustRejectDec(P,S,C,B,e))，标识规范要求 Codec 以错误类别 e 或其允许的精化类别拒绝的值/线上数据。
+独立于成功关系定义 `MustRejectEnc(P,S,C,X,e)` 和 `MustRejectDec(P,S,C,B,e)`。任何预算下都禁止成功。预算覆盖 §6.2 判定前缀时要求 e 或其声明的精化。
 
 必须满足：
 
@@ -1262,7 +1254,7 @@ MeaningSource 再独立关联规范协议条款。
 
 因此 T5/T6 必须明确拆成两个子主张：
 1. **Plan 充分性：** 从 S 加载的 PlanEnc/PlanDec 与独立源/协议关系一致；
-2. **Interpreter 充分性：** 在预算充足时，ExecEnc/ExecDec 实现 PlanEnc/PlanDec。
+2. 解释器充分性要求 §16.3 的健全性与逐输入完备性，以及所有预算下 §§6–7 的失败和记账规律。
 
 这样可以避免仅因执行器和 Oracle 共用从实现推导的定义，就声称定理已被“证明”。
 
@@ -1288,7 +1280,7 @@ MeaningSource 再独立关联规范协议条款。
 2. **源语义需要落实到条款。** 通用定义与协议无关。NAS Profile 必须展示真实规范条款和类型化选项如何实例化它们，且不增加逐消息引擎分支。
 3. **Protobuf 子集仍未关闭。** 当前值代数只是候选；map、group、extension、unknown field、proto2/proto3 presence、开放枚举、浮点/十进制处理都需要明确接受/拒绝决策。
 4. **Placement 仍依赖 Profile。** 构造器冻结前，必须用源合同提供具体合法/非法示例，说明覆盖、空洞、不活动 Segment 所有权和分支重叠。
-5. **错误优先级仍是提案。** 建议顺序必须与 API/协议要求核对，再变成确定关系。
+5. **错误优先级仍为提案。** 冻结前须逐适用 Profile 和 API 核对 §6.3、同时超限的优先级及延迟接收裁决。
 6. **资源单位已说明，但系数未定。** 只有单位和扣费策略版本化后，形式化成本模型才能证明记账一致性；它不能证明墙钟性能目标。
 7. **Delegate 仅有条件地可组合。** 通用定理必须声明被委托 Codec 的假设，不能声称未经验证的 Delegate 正确。
 8. **Rust 精化仍是独立开放决策。** 源码级验证方法、支持子集、编译器假设和 TCB 尚未选定。

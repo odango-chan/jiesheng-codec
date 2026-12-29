@@ -111,7 +111,7 @@ The following are proposed representations; names may change during implementati
 | ProfilePlan | immutable owned graph, shared by `Arc<ProfilePlan>` if useful | No per-call mutable cursor/facts stored in ProfilePlan |
 | CallState | per-invocation derived fact environment, cursor, budget and scratch values | Concurrent calls are isolated; no caller-supplied protocol Context |
 | Write ownership | bit mask/interval ownership metadata | Active fields cannot silently overlap |
-| Budget | typed limits and usage counters | Checked, monotonic, and dimensionally explicit |
+| Budget | `BudgetState` tracks usage, occupancy, peaks, holds and coverage | Cumulative charges and peaks survive unwind. |
 
 Use `usize` only at the memory/slice boundary. Keep semantic units explicit and use `checked_add`, `checked_mul`, and checked conversions before indexing or allocation. Do not use `wrapping_*` or unchecked casts for wire lengths and offsets.
 
@@ -305,6 +305,22 @@ For fixed plans, charge per visited edge, predicate, merge and witness copied. B
 - Decode validates the enclosing frame and acquires the discriminator once. Apply any earlier prescribed occurrence handling. An ignored duplicate never enters the child. At a cut report scope, operation, rule, indexed path and start bit of the deciding field. Stop before reading excluded bytes. No delegate, scan, skip or sibling follows.
 - Encode validates the selected variant and selector agreement before measuring its body. Missing or conflicting selection facts follow the value error contract. A selected cut fails even during sizing. Report the value path without inventing a bit offset. A Decode exclusion alone says nothing about Encode.
 - On either cut unwind to the call checkpoint. Discard tentative facts, counters, values, spans and output, including earlier successes. Return no committed cursor or bytes. Keep spent budget and the diagnostic. Earlier fatal checks or failed charges win. Keep `UnsupportedRequiredConstruct` for Load and `Unsupported` for a recognized exclusion. Neither permits NAS-R01 recovery.
+
+<a id="failure-state"></a>
+
+#### 10.2.6 NAS-R08 · Terminal failure and accounting · PROPOSED
+
+Keep the [logical checkpoint](../schema/semantic-contracts.md#fault-contract) separate from the [accounting state](../schema/semantic-contracts.md#charge-contract). Keep both per call. A diagnostic retains stable identifiers and indices without borrowing discarded storage. It records the failed action, stage, class, optional dimension and absolute bit position where defined. Capture these before changing the cursor. Preserve delegate-local cause and translate the origin only once.
+
+| Transition | Required behavior |
+|---|---|
+| Check | Use already admitted facts. Check arithmetic and containment before the next read. Do not look at the next byte. |
+| Charge | Compute all increments and required holds without mutating counters. A refused charge changes none. A fused operation must preserve the first failing substep and all earlier charges. |
+| Stage | Secure journal entries before changing bytes or masks. Update the charged coverage separately from reversible ownership. A successful child keeps its undo records until its ancestors commit. |
+| Recover | Only a bound receive disposition may undo a child and advance to a verified endpoint. Retain prior work and charge skip and reporting. Exhaustion unwinds the call. |
+| Fail | Release live frames, scratch space and unused holds. Retain cumulative usage, high-water marks and the selected diagnostic. Never allocate or re-enter a delegate to report a terminal failure. |
+
+Load publishes no partial plan or cache entry. Decode publishes no partial value, retention or end. Encode restores prior bytes and masks and discards appended data. A private writer that returns a vector publishes it only on root success. For T8 compare both the public result and the internal accounting trace. This does not require an extra public API.
 
 ### 10.3 Decoded result and optional views
 

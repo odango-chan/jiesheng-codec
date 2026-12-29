@@ -34,6 +34,8 @@
 
 **NAS-R07 · RV-01/02/05/07 · PROPOSED.** [Encode role](language-design.md#value-authoring) → [presence evidence](type-system.md#value-presence) → [derivation](encoding-rules.md#derived-input) → [observation relation](semantic-contracts.md#value-bridge) → [LD-V](compilation-design.md#ld-v) → [Rust adapter](../generic-codec/rust-runtime.md#value-adapter) → [proof plan](../../verification/formal/formal-verification.md#value-proof) → [NAS cases](../../validation/nas/nas-schema-mapping.md#value-cases). Compare absent, explicit zero and matching values at each boundary.
 
+**NAS-R08 · RV-02/05/07 · PROPOSED.** [First fault](semantic-contracts.md#fault-contract) → [charge](semantic-contracts.md#charge-contract) → [input completeness](semantic-contracts.md#execution-adequacy) → [Rust unwind](../generic-codec/rust-runtime.md#failure-state) → [proof plan](../../verification/formal/formal-verification.md#failure-proof) → [AR-X](../../validation/nas/nas-schema-mapping.md#fault-cases). Compare the same input at adjacent budgets and the same budget at different extents.
+
 ### Review outcome and remaining evidence
 
 **Author assessment · CHANGES REQUIRED before acceptance.** The contracts now make the following disagreements testable. GDR numbers refer to the previous [review](../generic-codec/reviews/generic-design-review-2026-12-28.md).

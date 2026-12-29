@@ -157,8 +157,8 @@ Use S for the source, D for the bound plan, d for direction, x for input and Q f
 
 1. **T0** For each supported S, Load yields D and O(Src(S,d,x)) = O(Plan(D,d,x)) in both directions with sufficient semantic budget. Induct over source productions using sections 2–4. Separately prove rejection of uninterpretable required information.
 2. **T1–T4** Establish local judgments. T1 gives well-formedness, T2 primitives, T4 induction on expression trees and T3 parent composition via section 6. Use lexicographic plan height and remaining iterations for nested repeats.
-3. **T5/T6** Per direction prove success implies specification membership, every admissible input succeeds with sufficient budget, and mandatory rejection excludes success. An implementation may choose deterministically among permitted outputs. Separately prove stop at first budget excess with no commit or overrun.
-4. **T7/T8** Derive round trips only with receive-domain inclusion and preserved observations. T8 requires stepwise simulation between Rust and abstract states. Historical sheet 30 targets Go and cannot discharge Rust refinement.
+3. **T5/T6** Compare full sets for source and plan. For execution prove membership on every success and one permitted result per admissible input at sufficient budget. Mandatory rejection excludes success for every budget. Require the specified fault only through an affordable deciding prefix. Otherwise require the first refused charge. See [NAS-R08](../schema/semantic-contracts.md#execution-adequacy).
+4. **T7/T8** Restrict round trips to compatible domains. Simulate Rust transitions, including failure path, position, restored state, cumulative charges and peaks. Historical Go evidence cannot establish Rust refinement.
 
 **Instantiation.** A new message can reuse established generic theorems with independent clause-to-source review, translation evidence, composition premises and directional boundary criteria. New expressions, nodes, parameter meanings or external contracts reopen affected translation and composition lemmas. Structural coverage alone cannot prove NAS transcription.
 

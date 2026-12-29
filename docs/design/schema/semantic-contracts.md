@@ -334,7 +334,7 @@ Load rejection:
 ObsEq is observational equivalence, not descriptor-tree equality. It compares:
 1. Encode admissible domains and permitted wire results;
 2. Decode admissible domains, values, consumed ends, and retained information;
-3. mandatory rejection classes/stages;
+3. required rejection stage, class, rule, path, defined location and failure effects under [§6.2](#fault-contract),
 4. contract-visible resource limits, structural bounds, scope identity and each exclusion's decision, location and publication effects.
 
 Load completeness is relative to SourceWF and the finite supported profile. It does not require accepting malformed descriptors.
@@ -418,7 +418,7 @@ or a typed failure:
 
 These relations describe the formal engine, not Rust. Independent protocol relations EncSpec and DecSpec are defined in §5.
 
-An execution is valid only when the active region is well-formed and within its parent, all references are typed and in scope, all reads/writes are within the active region, the budget is sufficient before the next charge, and each successful child returns the exact boundary required by its parent.
+Every action requires a well-formed contained region and typed, scoped references. Check bounds and charge before each effect. A refused charge is a valid terminal transition with no corresponding effect. Each successful child returns the boundary required by its parent.
 
 ### 4.2 Primitive fixed-width field
 
@@ -749,7 +749,7 @@ Completeness, relative to explicit admissible domains and sufficient budgets:
     WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
       → ∃X,K,R,Qused. ExecDec(...) ∧ DecSpec(...)
 
-Completeness is not claimed outside the frozen supported Runtime Profile, well-formed plan, engine-derived execution environment, and resource domain.
+Fix the supported scope, well-formed plan and internally derived environment. Completeness is per input as in [§16.3](#execution-adequacy). Rejection safety, termination, frame integrity and the budget bound apply even when the next charge fails.
 
 ## 6. Rejection and error semantics
 
@@ -768,50 +768,58 @@ Use a typed error algebra with at least:
 - ResourceExhausted(resourceKind);
 - InternalInvariantViolation.
 
-Each error records stage (Load, Encode, Decode, Delegate), stable source/node identity where available, and optional absolute bit offset. InternalInvariantViolation is unreachable under theorem preconditions and is not a catch-all for malformed input.
+Record stage (Load, Encode, Decode or Delegate), class, stable source or node identity, indexed path and absolute bit position when defined. Include the failed resource dimension on exhaustion. A position describes the failing event. It never commits a cursor. InternalInvariantViolation is unreachable under theorem preconditions.
+
+<a id="fault-contract"></a>
 
 ### 6.2 Must-accept and must-reject domains
 
 For each direction define:
-- A(u): inputs that must succeed;
-- R(u): inputs that must reject;
+- A(u) requires success when its execution budget is sufficient.
+- R(u) excludes success at every budget.
 - U(u) records a support gap. Within a loaded entry, `U_cut` consists of calls whose first terminal decision under sufficient budget selects a declared exclusion. It is a subset of R, disjoint from malformed-input rejection. Require `Unsupported` at that decision. No inference about the excluded suffix follows.
 
 A and R are disjoint. On retained entries the ordinary execution domain excludes `U_cut` and still includes protocol errors and prescribed recoveries. Omitted entry/operation pairs have no callable plan. A supported dispatcher recognizing such a pair must return `Unsupported` at entry. An unknown discriminator follows its own rule. An unresolvable required wire fact blocks Load. No caller Context can supply it. SEMANTIC_ONLY metadata alone causes no exclusion.
 
-    ∀u. A(u) ∧ BudgetSufficient(u) → Success
-    ∀u. R(u) → ¬Success
-    ∀u. R(u) ∧ BudgetToFirstFault(u) → Failure(requiredClass, requiredStage)
+**NAS-R08 · RV-02 · Proposed rejection contract.** Fix a well-formed invocation, input u, plan, direction, versioned charge schedule and selection policy. Classify u from the independent source contract. For Load take the source as input and use its validation order. Vary the finite nonnegative budget Q without changing the input extent or policy.
 
-An implementation that always rejects fails completeness. An implementation that accepts every input fails soundness.
+Use the reference schedule without resource cutoffs, ending at success or the first terminal decision f. Let `Need(u,j)` be the componentwise maximum of the [admission requirements](#charge-contract) through event j, including reservations. Include the check that resolves f. Exclude later work. For accepted inputs include final commit. Define `BudgetToFirstFault(u,Q)` by `Need(u,f) ≤ Q` and `BudgetSufficient(u,Q)` analogously through success. These predicates must be derived before observing any implementation result.
 
-BudgetToFirstFault covers all charges through the first terminal fault or exclusion. An earlier failed charge terminates with `ResourceExhausted`. Charge classified local recovery in full. A support gap cannot trigger local recovery.
+```text
+∀u,Q. A(u) ∧ BudgetSufficient(u,Q) → Success(allowed observation)
+∀u,Q. R(u) → ¬Success
+∀u,Q. R(u) ∧ BudgetToFirstFault(u,Q) → Failure(required observation at f)
+j = min { i in schedule(u) ∣ Need(u,i) ≰ Q }
+j exists → Failure(ResourceExhausted, firstDeficientDimension(j), site(j))
+```
+
+For each u,Q in either domain the last rule applies exactly when the set is nonempty. A later protocol violation cannot replace a refused charge. Conversely, a later unaffordable action cannot hide an already determined terminal fault. An authorized local recovery is a charged step along the enclosing path. Mandatory rejection concerns the enclosing outcome after such dispositions. A support gap cannot trigger recovery.
 
 ### 6.3 Error precedence and atomicity
 
-**RV-02 · Proposed observable order.** Select the first unrecoverable failure in plan order. When a receive policy explicitly requires deferred diagnosis, select among staged protocol faults by bound priority, then physical position, then rule identity. For Load use source order within validation phases, then dependency order with stable source identity as tie-breaker. A static contradiction precedes execution. Within an admitted parent step use this order.
+**RV-02 · Proposed observable order.** Follow the admitted schedule until a terminal decision. For Load use validation phase, then source order within a phase. Respect dependency order with stable source identity as tie-breaker. A failed Load precludes execution. For deferred receive diagnosis, compare pending protocol faults at the prescribed decision point by bound priority, physical position and stable rule identity. Resolve each admitted step as follows.
 
 1. Check available dependencies and perform checked arithmetic. Reject overflow before forming an address. Check declared lengths and counts against their domains.
 2. Check containment. For a read beyond the available input report `TruncatedInput`. Crossing a tighter inner limit reports `OutOfRegion` even when more input exists. If both are crossed, the tighter limit wins, with truncation on equal limits. Report the first excluded bit.
-3. Pre-charge the next operation before touching data. On insufficient budget return `ResourceExhausted` at its start. Validate the acquired value, then run selected children, tail checks and exit checks in order. Never inspect an unselected child to prioritize an error.
+3. Pre-charge the next operation before touching data. On refusal report `ResourceExhausted` at its start. Validate the acquired value only after a successful read. If its check has a separate charge, that charge must also succeed. Run selected children, tail checks and exit checks in order. Never inspect an unselected child to choose an error.
 
 Use the start of the offending field for a value or length-domain error, the first unconsumed bit for unexpected trailing data and the source identity alone for static errors without a wire location. An execution-time missing fact is `InvalidConditionState`. A broken engine invariant cannot describe a malformed input.
 
 For §4.7.1, perform the framing checks with the receive width and available extent. Check terminal residual eligibility by subtraction before forming a child address. Apply value-specific limits only to a selected body. Bind each recoverable event to its originating rule and frame. Strict reports ExcessOccurrence at the excess item start and InvalidRemainder at the start of an invalid tail within a fully available region. Higher-priority protocol faults detectable later require staged diagnostics and a bounded inspection schedule. A failed charge or unsafe extent stops inspection immediately. Never infer a fault from unread bytes.
 
-Default atomicity:
-- failed Encode exposes no successful partial Wire;
-- failed Decode exposes no successful partial structured value;
-- failed child does not commit parent ValueEnv or cursor;
-- consumed diagnostic budget may be reported, but does not convert failure into success.
+**Failure atomicity.** Freeze the selected diagnostic before unwind. Restore the failing frame's cursor, region, facts, indices, value and retention marks, staged bytes and ownership masks. A child commit remains reversible by its ancestors. Only a classified recovery can resume from a verified outer boundary. A terminal failure unwinds to call entry and publishes no plan, structured result, retained payload, wire bytes or committed end. Preserve the diagnostic and accounting evidence independently of public trace visibility.
+
+Reserve bounded error storage and the cost of undo before the protected effects. Even the first refused charge has a fixed, allocation-free failure path. After a terminal decision, unwind cannot demand a new charge or replace the cause. Optional diagnostic formatting is outside this decision. A required diagnostic allocation during a still pending receive decision is a normal charged event.
 
 ## 7. Resource and termination semantics
+
+<a id="charge-contract"></a>
 
 ### 7.1 Budget vector
 
 Separate configured Limits, actual cumulative Usage, peak HighWater, and caller-supplied input/output extents. Do not mix an extent (input length) with consumption (input octets read), or a configured maximum with actual usage.
 
-The minimum accounting dimensions are:
+Use these eight dimensions in the listed order to break simultaneous charge failures. Keep zero for dimensions unused in a stage.
 - descriptor_bytes_scanned (Load cumulative usage/limit);
 - input_octets_consumed (Decode cumulative usage, bounded by supplied input extent);
 - output_octets_written (Encode cumulative usage, bounded by configured output limit);
@@ -821,11 +829,11 @@ The minimum accounting dimensions are:
 - cumulative_allocated_bytes;
 - peak_live_bytes.
 
-A LoadLimits, DecodeLimits, and EncodeLimits view may expose only relevant dimensions, but the underlying units and aggregation rules must be shared. Actual Usage and HighWater are compared against Limits; input/output extents remain separate caller facts.
+LoadLimits, DecodeLimits and EncodeLimits may expose stage-specific views of the same six cumulative and two peak dimensions. Extents are independent facts. A short input violates framing. An insufficient read allowance on an available octet violates the resource contract.
 
 ### 7.2 Composition
 
-For cumulative dimensions (descriptor bytes scanned, input octets consumed, output octets written, total steps, repeated items, cumulative allocation), sequential composition adds child usage with checked arithmetic.
+For the six cumulative dimensions add checked increments. For input and output only charge physical octets newly covered in the current call and direction. A peek and later read of the same octet incur separate work but one input octet. Preserve coverage through rollback. A retry charges work again.
 
 For peak dimensions (maximum nesting depth and peak live bytes), composition uses the maximum concurrent live requirement; sequential siblings do not have their peaks summed, while parent plus active child state is accounted together.
 
@@ -839,7 +847,11 @@ Numerical coefficients are profile/runtime cost-model parameters. Their units an
 
 **RV-02 · Candidate accounting events.** Count one step per node entry, predicate or reference evaluation, key probe and exit comparison. C1 charges work per bit processed, C2 each child transition, C3 each boundary derivation, C4/C11 each selector probe, C5 each evaluated condition, C6 one instance per attempted iteration, C7 each active segment, C8 one live frame, C9 work per copied byte and C10 one handoff plus reconciled child usage. Charge a shared action once, even if several nodes observe its result.
 
-For wire usage charge each newly covered physical octet once per direction. A peek incurs work without advancing the cursor. For allocation of n bytes check cumulative+n and live+n before allocation. Release decreases live only. Rollback restores logical state, never cumulative work or peaks. For delegate allowance q, reserve q inside the remaining cap, reconcile actual usage u ≤ q once and release q−u. If usage is unverifiable, fail and retain the full charge.
+**NAS-R08 · Atomic charge.** For one scheduled action, build the complete demand before any debit. For cumulative dimension i use `usedᵢ + heldᵢ + deltaᵢ`. For a peak use `max(highᵢ, liveᵢ + heldᵢ + deltaᵢ)`. Here live denotes current depth or live bytes. Count a delegated reservation only once. Test by checked subtraction against the limit. Account for all holds, including protected cleanup. Arithmetic overflow in a wire expression remains a separate §6.3 error.
+
+- On denial choose the first failing dimension in §7.1. Apply none of this action's increments, reads, writes, allocations or coverage changes. Keep prior successful charges. The comparison itself is covered by the enclosing step or fixed entry check.
+- On admission commit the charge before its effect. Release lowers current occupancy only. Preserve cumulative charges and attained peaks on error. A hold reduces availability until released or converted into usage. Never count the conversion twice.
+- For C10 cap the child by its reservation. Reconcile reported usage once on success or failure, including parent occupancy at child peaks. Release unused allowance. If usage is unverifiable, stop at the handoff, retain the full reservation as a conservative charge and mark it as an upper bound. Never report an inferred peak as an exact measurement.
 
 ### 7.4 Progress and termination
 
@@ -886,13 +898,7 @@ This is the central reusable composition lemma for Sequence, BoundedRegion, Nest
 
 ### 8.3 Generic plan correctness theorem
 
-For every finite Plan D whose nodes are in profile P and satisfy PlanWF:
-
-    ∀P,D,C,Q,X,B.
-      ProfileOK(P) ∧ PlanWF(P,D) ∧ ExecutionEnvWF(P,D,C)
-      ∧ BudgetSufficient(Q,D,C,X,B)
-      → ExecEnc/ExecDec satisfies independent specs,
-        RejectSpec, ResourceSpec, and frame invariants
+For every admitted finite plan, well-formed invocation and budget Q, prove termination, success soundness, rejection safety, frame preservation, atomic failure and componentwise accounting. Apply [§6.2](#fault-contract) to obtain conditional success completeness and exact diagnosis. A failed charge must produce its own specified failure even when there is too little budget to classify the input.
 
 Prove by structural induction over D, using local constructor theorems and composition lemmas. Repeat and Delegate add explicit well-founded/interface premises.
 
@@ -952,7 +958,7 @@ Dependencies: T5, T6, explicit normalization and canonicalization relation.
 
 ### T8 — Rust refinement
 
-For a pinned Rust source revision, prove simulation of abstract Encode/Decode relations, error mapping, safety, budget accounting, and termination for every claimed public path.
+For a pinned Rust revision simulate Load and each admitted Encode/Decode path. Preserve required results, failure stage, class, resource dimension, rule, path and defined position. Relate the restored checkpoint, absence of publication and retained usage, peaks and outstanding reservations on every exit. Prove safety and termination for every budget.
 
 Dependencies: T0–T7, Rust representation relations, selected verification method and TCB.
 
@@ -1076,7 +1082,7 @@ The design is not ready to freeze until a reviewer can answer yes to all:
 - [ ] Encode and Decode specifications are independent over explicit admissible domains.
 - [ ] Must-accept and must-reject domains are disjoint and have witnesses.
 - [ ] Error precedence and atomicity are explicit.
-- [ ] Resource usage distinguishes additive, peak, and input/output dimensions.
+- [ ] Verify six additive counters, two peaks, reservation settlement and separate input/output extents.
 - [ ] Every recursive/repeated path has a well-founded progress measure.
 - [ ] Generic theorem quantifiers cover new messages without per-message Lean proofs.
 - [ ] Every construct has concrete worked success, failure, boundary, and composition examples sufficient to guide Rust implementation.
@@ -1101,13 +1107,13 @@ Define MeaningSource(P,S) as a semantic record:
       sendWire : C × X × B → Prop,
       receiveWire : C × B × X × K × R → Prop,
       semanticMetadata : TypedSemanticOnlyMetadata(S),
-      rejectLoad : S × LoadErrorClass → Prop,
-      rejectWireSend : C × X × EncodeErrorClass → Prop,
-      rejectWireReceive : C × B × DecodeErrorClass → Prop,
+      rejectLoad : S × Fault → Prop,
+      rejectWireSend : C × X × Fault → Prop,
+      rejectWireReceive : C × B × Fault → Prop,
       resourceBound : C × InputShape × ResourceBound → Prop
     }
 
-ResourceBound records the upper limits of all eight dimensions in §7.1 with their units and accounting modes (cumulative, peak or extent).
+`Fault` describes the required terminal diagnosis under [§6.2](#fault-contract), including any permitted refinements. A failed charge has its own operational observation. `ResourceBound` records the eight bounds in [§7.1](#charge-contract), six cumulative and two peak. Input/output extents stay separate.
 
 The fields are relations, not executable callbacks. They are derived from the normative clauses and accepted typed options. The notation C × X × B → Prop is a relation signature, not a total function returning a Boolean computed by the implementation.
 
@@ -1123,29 +1129,23 @@ This is a crucial separation:
 - ExecEnc/ExecDec state how the abstract interpreter executes that plan.
 - RustRun states what the concrete Rust program does.
 
-### 16.3 Operational execution relation
+<a id="execution-adequacy"></a>
 
-Define ExecEnc(P,D,C,Q,X,B,U) and ExecDec(P,D,C,Q,B,X,K,R,U), where U is actual abstract resource usage. These are small-step or big-step operational relations over the execution states in §4.1.
+### 16.3 Operational execution and input completeness
 
-Their successful rules are derived from the constructor judgments. Their failure rules produce a typed stage/error/observation. The operational relation must not be defined as PlanEnc or PlanDec by abbreviation; their equivalence is a theorem.
+Fix P,D,C and a declared deterministic selection and charging policy. Let `Allowed(d,u)` be the denotational set for direction d and input u. Its elements are B for PlanEnc or triples (X,K,R) for PlanDec. Use the selected canonical subrelation when required. `Run(d,u,Q,o)` relates an invocation to terminal observation o via the §4 transitions and §§6–7. Its successful projections are ExecEnc and ExecDec in §5.3. Do not define Run by selecting from the specification.
 
-Interpreter soundness:
+```text
+∀d,u,Q. ∃!o. Run(d,u,Q,o)
+∀d,u,Q,o. Run(d,u,Q,o) → UsageOK(usage(o),Q)
+∀d,u,Q,o,y. Run(d,u,Q,o) ∧ success(o,y) → y ∈ Allowed(d,u)
+∀d,u,Q. Allowed(d,u) ≠ ∅ ∧ BudgetSufficient(u,Q)
+         → ∃o,y. Run(d,u,Q,o) ∧ success(o,y) ∧ y ∈ Allowed(d,u)
+```
 
-    ExecEnc(P,D,C,Q,X,B,U)
-      → PlanEnc(P,D,C,X,B) ∧ UsageOK(U,Q)
+Read these judgments on the admitted, classified domain. The first line requires a unique terminal observation, including failures. Separately exclude divergent traces by §7.4. The last line quantifies over inputs. It does not require each permitted result to be generated. If two distinct encodings are permitted and the policy always emits the first, both remain in the source and plan relations. The one successful result suffices unless the binding requires the other canonical form. An always-failing execution violates completeness.
 
-    ExecDec(P,D,C,Q,B,X,K,R,U)
-      → PlanDec(P,D,C,B,X,K,R) ∧ UsageOK(U,Q)
-
-Interpreter completeness:
-
-    PlanEnc(P,D,C,X,B) ∧ BudgetSufficientEnc(P,D,C,Q,X,B)
-      → ∃U. ExecEnc(P,D,C,Q,X,B,U)
-
-    PlanDec(P,D,C,B,X,K,R) ∧ BudgetSufficientDec(P,D,C,Q,B)
-      → ∃U. ExecDec(P,D,C,Q,B,X,K,R,U)
-
-The completeness theorem is relative to the declared supported Runtime Profile, well-formed plan, engine-derived execution environment, and sufficient budget. It does not say that execution must succeed when the budget is insufficient.
+T0 retains equality of the full source and plan relations under §16.4. T5/T6 require the judgments above and [§6.2](#fault-contract) on all failures. An optional nondeterministic interpreter claiming every permitted result reachable must prove reverse inclusion separately with per-result costs. No such surjectivity is assumed for V1 or inherited by Rust. T8 simulates the chosen execution, including its charged prefix and unwind.
 
 ### 16.4 Exact observational equivalence
 
@@ -1163,7 +1163,7 @@ ObsEq(MeaningSource(P,S), MeaningPlan(P,D)) means all of the following, with the
 
 **Rejection equivalence**
 
-For each wire-level source and operation invalid class, the source and plan relations agree on mandatory rejection class, stage, and contract-visible location/consumption behavior. Higher-level SEMANTIC_ONLY applicability failures are outside this rejection equivalence. If the protocol does not prescribe an exact error label, the profile may define an abstract error class, but the mapping must be stable and documented.
+For each rejected input preserve the required diagnostic, indexed path, location and failure effects. Prove this comparison through the terminal decision with its prefix budget. At lower budgets compare the first refused charge against the independent cost schedule. Where only an abstract protocol class is given, pin its refinement. SEMANTIC_ONLY applicability is outside the comparison.
 
 **Semantic metadata preservation**
 
@@ -1184,7 +1184,7 @@ Define:
     WireValueAdmissible(P,S,C,X) := ∃B. SourceWireEnc(P,S,C,X,B)
     WireAdmissible(P,S,C,B) := ∃X,K,R. SourceWireDec(P,S,C,B,X,K,R)
 
-Define MustRejectEnc(P,S,C,X,e) and MustRejectDec(P,S,C,B,e) independently from the successful relations. They identify values/wires that the normative contract requires the Codec to reject with class e or a permitted refinement of e.
+Define `MustRejectEnc(P,S,C,X,e)` and `MustRejectDec(P,S,C,B,e)` independently of successful relations. They forbid success for all budgets. They require e or its declared refinement when the budget covers the deciding prefix under §6.2.
 
 Required consistency laws:
 
@@ -1221,7 +1221,7 @@ and MeaningSource is independently related to the normative protocol clauses.
 
 T5/T6 therefore have two explicit subclaims:
 1. Plan adequacy: PlanEnc/PlanDec agree with the independent source/protocol relations for a plan loaded from S.
-2. Interpreter adequacy: ExecEnc/ExecDec implement PlanEnc/PlanDec under sufficient budgets.
+2. Interpreter adequacy requires soundness and per-input completeness under §16.3, plus the failure and accounting laws of §§6–7 for all budgets.
 
 This prevents a theorem from being “proved” merely because the executor and its oracle share the same implementation-derived definition.
 
@@ -1247,7 +1247,7 @@ This amendment closes several previously implicit distinctions, but it does not 
 2. **Source meaning requires clause-level instantiation.** The generic definitions are protocol-neutral. The NAS profile must show how actual normative clauses and typed options instantiate them without adding per-message engine branches.
 3. **Protobuf subset remains open.** The value algebra is a candidate; map fields, groups, extensions, unknown fields, proto2/proto3 presence, enum openness, and floating-point/decimal treatment need an explicit accept/reject decision.
 4. **Placement remains profile-sensitive.** Coverage, holes, inactive segment ownership, and overlapping branch regions need concrete legal and illegal examples from the source contract before the constructor can be frozen.
-5. **Error precedence is proposed, not normative.** The suggested ordering must be reconciled with API and protocol requirements and then turned into a deterministic relation.
+5. **Error precedence remains proposed.** Check §6.3, simultaneous limit priority and deferred receive decisions against each applicable Profile and API before freezing them.
 6. **Resource units are specified but coefficients are not.** The formal cost model can prove accounting consistency only after the unit and charge policy are versioned; it cannot prove a wall-clock performance target.
 7. **Delegate is conditionally compositional.** The generic theorem must state the delegated codec's assumptions and must not claim correctness of an unverified delegate.
 8. **Rust refinement remains a separate open design decision.** The source-level verification method, supported subset, exact compiler assumptions, and TCB have not been selected.

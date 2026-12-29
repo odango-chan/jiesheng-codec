@@ -15,7 +15,7 @@ Go is a reference and differential-test target only. It is not the formal specif
 
 ## 2. Independent specifications
 
-Let P be a fixed language/Profile version, supported constructor set, value domain, call contract, and resource budget; S a source DescriptorSet plus typed custom options and protocol metadata; I the CoreSyntax IR produced by lossless lowering; D the instantiated ProfilePlan; x a structured value; b wire bytes; c the per-call facts derived internally from the plan, current input or value, and execution progress.
+Fix a versioned Profile P with constructor, value, call and charging contracts. Let Q be the per-call budget. S is the source DescriptorSet with typed options and metadata. I is the lowered IR and D the instantiated ProfilePlan. Use x for structured value, b for wire bytes and c for internal facts derived from the plan, input and progress.
 
 - **EncSpec(P,S,c,x,b):** the protocol description permits sending value x as bytes b.
 - **DecSpec(P,S,c,b,x,k,r):** the protocol description permits receiving bytes b as value x, consuming exactly k units and retaining r as required.
@@ -26,15 +26,15 @@ These relations are defined from the reviewed Schema language and protocol seman
 
 | Obligation | Required conclusion |
 |---|---|
-| T0 — Load fidelity and completeness | Every well-formed supported SourceContract lowers to I and instantiates to D; both stages preserve source semantics and required metadata, or reject explicitly. |
+| T0 — Load fidelity and completeness | Every well-formed supported source yields I and D when fully funded. Preserve declared relations and metadata. Reject invalid or unsupported requests atomically under §§4 and 12.8. |
 | T1 — Well-formedness and rejection | Invalid references, ambiguous boundaries, contradictory layouts, and unsupported required semantics are rejected at the specified point. |
 | T2 — Primitive reads/writes | Bit/byte operations have correct endian/bit-order interpretation, checked bounds, non-overlapping write preservation, and explicit cursor movement. |
 | T3 — Layout composition | Sequence, choice, shared bits, repeated and nested layouts preserve regions, order, scope, boundaries, and progress. |
 | T4 — Rule interpretation | Conditions, presence, references, lengths, counts, and consistency rules follow independent contracts; unknown facts fail closed. |
-| T5 — Decode correctness and completeness | Every successful Decode satisfies DecSpec; every input required to be accepted within budget is accepted; required-invalid inputs are rejected. |
-| T6 — Encode correctness and completeness | Every successful Encode satisfies EncSpec; every admissible value with a permitted representation is encoded within budget; prohibited values are rejected. |
+| T5 — Decode | Every success satisfies DecSpec. Each admissible input yields a permitted observation with sufficient budget. Mandatory rejection follows §12.8. |
+| T6 — Encode | Every success satisfies EncSpec. Each admissible input yields a permitted encoding with sufficient budget. Apply the adapter contract and §12.8. |
 | T7 — Conditional round-trip and canonicalization | Prove only round-trip properties justified by send/receive domain compatibility; define canonicalization independently where byte identity is not guaranteed. |
-| T8 — Rust refinement, safety, and termination | Every Rust entry point and reachable branch corresponds to the model; all paths terminate within the stated resource contract and remain memory/bounds safe. |
+| T8 — Rust refinement | Simulate all exits including the failed action, error position, rollback and retained usage. Prove memory safety, bounds and termination for all budgets. |
 
 The Load proof boundary is explicit: SourceContract(S) is lowered to I, then instantiated as D = ProfilePlan. Prove lowering fidelity and well-formedness separately from Profile/message binding and static-plan validity. EncSpec/DecSpec remain independent semantic relations; the executable plan must preserve the source relation through both Load stages.
 
@@ -46,9 +46,9 @@ Separate Decode soundness, Decode completeness, Encode soundness, Encode complet
 
 Do not claim Encode(Decode(b)) = b for non-unique encodings or where receive-side skipping loses information. Do not claim Decode(Encode(x)) = x without defining value normalization and presence/default semantics.
 
-For each input and direction, independently define A(u), permitted successful observations, and E(u), permitted failures. Must-succeed inputs cannot be rejected because the current implementation fails; must-reject inputs cannot be accepted. Observations include contract-visible values/bytes, consumption boundary, retained information, error category, and permitted side effects.
+Use [§6.2](../../design/schema/semantic-contracts.md#fault-contract) consistently. A(u) and R(u) are input predicates. Keep the set of permitted successes separate. A mandatory rejection excludes success at every budget. The specified terminal diagnosis requires enough budget to reach it. Otherwise the first denied action decides the result. Compare public results and internal evidence separately.
 
-Resource budgets are contract inputs, not post-hoc descriptions. Specify input/output size, nesting depth, repeated count, and intermediate allocation limits.
+Keep input/output extents distinct from the [eight accounting dimensions](../../design/schema/semantic-contracts.md#charge-contract). Prove the prefix bound independently from the observed run, including temporary reservations, cleanup and peaks.
 
 ## 5. Construct-level proof strategy
 
@@ -80,12 +80,7 @@ Forward references require specified pre-read, shadow-value, or deferred-check s
 
 ## 7. Source-to-plan and Rust refinement
 
-The chain has three independently defined layers:
-1. source semantics ⟦S⟧src;
-2. normalized-plan semantics ⟦D⟧plan;
-3. Rust observations RunRust(D,u).
-
-T0 establishes source-to-plan preservation. T2–T7 establish generic model properties. T8 establishes Rust simulation/refinement and safe termination.
+Distinguish source denotation, plan denotation, operational execution and Rust observations. T0 compares the full declared source and plan relations. T2–T4 establish local semantics and composition. T5/T6 establish execution soundness, [per-input completeness](../../design/schema/semantic-contracts.md#execution-adequacy) and rejection. T7 requires compatible directions. T8 simulates the selected execution and proves safe termination.
 
 Identify trusted components explicitly, including Protobuf DescriptorSet parsing and Lean/Rust interchange if outside the proved core. Do not silently assume generated Protobuf code preserves custom options.
 
@@ -282,6 +277,23 @@ Fix source and adapter identity, operation, declaration, direction, instance pat
 | VB-P6 · T8 | Simulate [snapshot, measure and write](../../design/generic-codec/rust-runtime.md#value-adapter) on one stable input. Compare error class, stage, indexed path, expected and observed values, charges and rollback. | VB-11, a mutation between passes, or any partial publication |
 
 [VB-01–13](../../validation/nas/nas-schema-mapping.md#value-cases) separate profile witnesses from reusable obligations. The static comparison checks a finite projection. Runtime conformance, independent review and proof remain open.
+
+<a id="failure-proof"></a>
+
+### 12.8 NAS-R08 · RV-02/05/07 · Failure and resource proof plan · PROPOSED
+
+Fix the source and plan revision, applicable phase, policy, invocation preconditions, limits and delegate assumptions. For Load assume valid invocation framing but allow invalid descriptors. For execution assume an admitted plan but allow malformed input. Use independently derived reference events. The proof must include zero limits, failed first charges and errors occurring after successful children.
+
+| ID | Proof strategy and postcondition | Refutation test |
+|---|---|---|
+| ER-P1 · T0/T1 | Prove classified domains disjoint. Preserve field, source and rule identity and all permitted outcomes through lowering. Induct over Load phases with atomic publication. | ER-08 publishes a prefix or diagnoses a declaration never scanned. |
+| ER-P2 · T2/T4 | Induct on the charged prefix. Until the first denial, the bounded and reference runs agree on observations and effects. At denial no refused effect occurs. Compare the required dimension, stage and site. | ER-01–05. Reveal an unread length or report an absent byte as exhausted. |
+| ER-P3 · T3/T4 | Induct over frame depth and pending receive actions. Prove first terminal selection, bounded deferred ordering, exact local continuation and rollback across committed children. | ER-07/09. A recoverable event consumes a sibling or masks a denied charge. |
+| ER-P4 · T5/T6 | For all Q prove no success on R. With prefix funding require the specified diagnosis. On A require a permitted success with sufficient Q. For a two-output relation compare a permitted deterministic choice, a third output and an always-failing implementation. | Only the first implementation can meet both soundness and completeness. Check ER-02 against ER-06 independently. |
+| ER-P5 · T3/T8 | Prove componentwise bounds after each transition. Compose cumulative increments on fresh coverage and peaks at concurrent occupancy. Check ties, held allowance, release, failed delegate settlement and the decreasing progress measure. | ER-10. Sum sibling peaks, refund spent work or debit just one component of a denied vector. |
+| ER-P6 · T8 | Relate [Rust checkpoints](../../design/generic-codec/rust-runtime.md#failure-state) to the model at each exit. Compare class, stage, resource, indexed path, defined bit position, restored cursor, data, masks, facts, publication, cumulative usage, peaks and settled holds. Include fused steps and isolation of simultaneous calls. | Same error label with wrong location, leaked header, lost high-water mark or unrelated call affected. |
+
+For every new positive component maximum in the reference prefix, run at that threshold and one unit below it with the other dimensions sufficient. If a peak repeats, underfunding may stop at its earlier occurrence. Check the earliest denial. Raising limits cannot change a fully funded terminal observation under the fixed policy. [ER-01–10](../../validation/nas/nas-schema-mapping.md#fault-cases) are witnesses. Calibration, executable injection, independent review and proof remain open.
 
 ## 13. Historical Core model proposal (superseded)
 
