@@ -333,9 +333,9 @@ The frontend must preserve field identity/path, scalar/message/enum type, numeri
 
 If the descriptor API cannot expose a required custom option without loss, Load fails or the frontend is extended. It must not silently ignore the option.
 
-## 10. Schema concepts lowered to CoreSyntax
+## 10. CoreSyntax lowering
 
-The source description is lowered into CoreSyntax IR using a small typed set of generic constructs. The families below identify wire-semantic concepts that the Schema must express; they are not a second constructor inventory. The candidate CoreSyntax constructors and their normative semantics are owned by [semantic-contracts.md](semantic-contracts.md).
+Sections 2–8 define the source language. The table specifies semantic information required after Load, not a second source language or execution constructor catalog. See [semantic-contracts.md](semantic-contracts.md) for execution semantics.
 
 | Family | Required concepts |
 |---|---|
@@ -351,9 +351,9 @@ The source description is lowered into CoreSyntax IR using a small typed set of 
 | Delegate | bounded payload handoff with explicit contract |
 | Dispatch | deterministic message/IE selection |
 
-Do not add a constructor merely because a protocol has a special case. Add one only when it represents a reusable wire-semantic concept not expressible compositionally by existing constructors.
+Add a constructor only for reusable wire semantics that existing constructors cannot express compositionally.
 
-## 11. Conditions and presence
+## 11. Load contract for conditions and presence
 
 ### 11.1 One declaration, separate decisions
 
@@ -376,23 +376,23 @@ Distinguish absence, present zero, unknown, malformed and contradictory states. 
 
 ### 11.3 Candidate shorthand for a classified field
 
-A versioned source profile may combine a presence class, framing and a rule reference in a typed field option. Normalize them into the separate decisions of §3.1. Use the declared extension identity and type. No new runtime operation follows from the spelling.
+A versioned source profile may combine a presence class, framing and a rule reference in a typed field option. Normalize them into the separate decisions of §11.1. Use the declared extension identity and type. No new runtime operation follows from the spelling.
 
-For fields covered by the shorthand, Load requires exactly one class and one explicit framing alternative. Reject conflicting declarations, empty alternatives and unresolved references. Preserve explicit zero separately from absence. The profile specifies which classes require a reference. References alone never select a class. Keep the candidate isolated from existing source contracts under §15.
+For fields covered by the shorthand, Load requires exactly one class and one explicit framing alternative. Reject conflicting declarations, empty alternatives and unresolved references. Preserve explicit zero separately from absence. The profile specifies which classes require a reference. References alone never select a class. Keep the candidate isolated from existing source contracts under §23.
 
-## 12. Lengths, counts, and boundaries
+## 12. Load contract for lengths, counts, and boundaries
 
 Every rule defines unit, width/range, origin, prefix/header/trailer inclusion, enclosing boundary, overflow behavior, zero/max behavior, and whether terminal omission is allowed.
 
 A nested region receives an explicit bounded region. It cannot read/write beyond its parent. Count- and marker-driven repetition require a strict progress argument. A repeated step that can succeed without consuming input or reducing a finite count must be rejected or otherwise bounded by a proved rule.
 
-## 13. Contiguous layout and legacy Placement lowering
+## 13. Layout lowering acceptance criteria
 
-New Schemas prefer declarations in actual wire order. Express trailers through Sequence, Condition, Length and local boundaries. Legacy Placement rules are input-mapping audit subjects, not mandatory new Schema syntax.
+Section 8 defines Placement replacement. This section specifies Load acceptance criteria for layout lowering.
 
 Load must establish unique boundaries, complete branches, exactly-once field execution, order, non-overlapping ownership and Encode/Decode boundary correspondence. Reject ambiguity. Never scan remaining bytes to guess trailers.
 
-All 10 Placement rules in NAS Registry v8 are TRAILER_AFTER_BLOCK, covering 24 segments. See [NAS mapping](../../validation/nas/nas-schema-mapping.md) for candidate replacements. Do not claim the legacy constructor can be removed before the full audit is complete.
+See [NAS mapping](../../validation/nas/nas-schema-mapping.md) for individual mappings and audit status.
 
 ## 14. Oneof and shared discriminator
 
