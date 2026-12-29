@@ -500,12 +500,12 @@ The ten cases remain tracked in [placement-vectors.json](../../validation/nas/pl
 
 Replacement is not accepted merely because an inventory or synthetic cursor calculation exists. For each case, reconcile independent standards evidence, old field ownership, branch conditions, gaps, bit masks, widths, nested region, cursor effects, exactly-once execution, trailing remainder and failure behavior. Compare Encode target bytes and Decode target values independently; round-trip agreement alone is insufficient.
 
-Known unresolved matters include the SI6LLA uplink predicate and width evidence, procedure-specific QoS modification suffix constraints, Extended LADN figure/table disagreement, several type-width derivations, gap/remainder policy and nested-delegation boundaries. No source rule is deleted or marked replaced by this profile document.
+The [admission decisions](#placement-scope) distinguish resolved coordinates from remaining source and receive restrictions. QoS modification procedures, other widths and nested delegation still need review. No source rule is deleted or marked replaced by this profile document.
 
 <a id="nas-placement"></a>
 ### 10.1 Conditional suffixes and receive scope · PROPOSED
 
-Use the P01–P10 identifiers above. In TS 24.501 V19.6.2 §9.11.4.13, measure the P01 remainder after the counted filters. Create requires two octets and delete requires zero. For a modification, test the structural candidates empty, precedence alone and precedence followed by the QFI octet. Note 1 excludes QFI alone. Check the procedure and direction independently. In P09 (§9.11.4.10), uplink requires SI6LLA clear independently of address presence. The selected address takes 4, 8 or 12 octets before any 16-octet suffix. P07 uses n+1 only as a comparison candidate pending resolution of §9.11.3.96.
+Use the P01–P10 identifiers above. In TS 24.501 V19.6.2 §9.11.4.13, measure the P01 remainder after the counted filters. Create requires two octets and delete requires zero. For a modification, test the structural candidates empty, precedence alone and precedence followed by the QFI octet. Note 1 excludes QFI alone. Check the procedure and direction independently. In P09 (§9.11.4.10), uplink requires SI6LLA clear independently of address presence. The selected address takes 4, 8 or 12 octets before any 16-octet suffix. P07 uses the figure coordinate under §10.2.
 
 | Receive owner | How to find the known end before skipping excess |
 |---|---|
@@ -513,6 +513,24 @@ Use the P01–P10 identifiers above. In TS 24.501 V19.6.2 §9.11.4.13, measure t
 | §9.11.3.86 entry and additional item | Apply the [two bounds](#nas-extent) independently. A prefixed list must still fit exactly. Without LCI, a full four-octet group could be another ID. Require a proven split before discarding any bytes. |
 
 A spare CMCI criterion or SVII=1 discards the whole bounded rule or item respectively. Check the boundary and selector before that action. Do not retain the known prefix. Separately, apply the UE limit of 16 NSSRG values per S-NSSAI (§9.11.3.82 note 3) within its block and the first eight LADNs per IE (§§9.11.3.30, 9.11.3.96). Never transfer an IE limit to an embedded field by type alone. See [joint audit](https://github.com/odango-chan/jiesheng-codec/pull/28).
+
+<a id="placement-scope"></a>
+### 10.2 Which placements can be generated? · PROPOSED
+
+These decisions concern TS 24.501 V19.6.2. Use octets and exclusive ends. Admission here concerns the local position only. Retain all carrier, resource and child checks.
+
+**P07 · Extended LADN.** Adopt n+1 for the TAI length in both directions. Figure 9.11.3.96.2 agrees with the table's three required length/value pairs. The TAI heading in table .1 reuses m+1, already occupied by the S-NSSAI length. Record this as a conflicting heading, without asserting an official erratum. Never try both offsets. For [one entry](../../../examples/NAS/schema/nas_5gmm_ies.proto#L12773), let D, S and T be the three value lengths. At offset zero read D, then S at 1+D, then T at 2+D+S. Return 3+D+S+T. Encode derives the prefixes from the children. Decode checks each prefix and value before proceeding. Use D=1..100, S in {1,2,4,5,8} (§9.11.2.8) and T=7..112 as envelope checks. Validate the embedded TAI independently. Keep note 1 membership and the UE eight-entry limit outside this placement rule.
+
+**P09 · PDU address.** Resolve direction from the enclosing message even on Decode. Bind the exact [Request #21](../../../examples/NAS/schema/nas_5gsm.proto#L800-L816) or [Accept #11](../../../examples/NAS/schema/nas_5gsm.proto#L1066-L1082) occurrence. Reject an unbound site at Load and contradictory call context before field access. Let t be bits 3–1, s bit 4 and W the variant width. Bits 8–5 are zero on send.
+
+| Site | Structural rows after IE selection | Independent occurrence condition |
+|---|---|---|
+| UE to network, Request | (t,s)=(2,0), value length 9 | §8.3.1.15 permits the W-AGF acting for the FN-RG to supply it. Preserve this semantic context. |
+| Network to UE, Accept | t=1/2/3 gives W=4/8/12. For s=0 use 5/9/13 octets, for s=1 use 21/25/29. | §8.3.2.3 uses [selected session type #5](../../../examples/NAS/schema/nas_5gsm.proto#L988) to require the IE for IP types. The v8 implication does not establish its converse or equality with t. |
+
+Independently require uplink ⇒ s=0. Require tail presence iff s=1, with exactly 16 octets at 1+W (§9.11.4.10). Encode checks the selected alternative and supplied bytes before emission. Decode checks the flag before tail access and must fit the selected value within the TLV. Reserved types, extra bytes or procedure failures need separate disposition. Bind a typed width and corrected predicate explicitly. Do not derive them from field comments.
+
+**P05 · Extended CAG without LCI.** When LCI=0, require CAILI=0 for supported shapes. Suppress both placement targets, including the additional length. Encode m plain IDs with entry contents E=4+4m, excluding the two length octets. Zero IDs give E=4. For Decode, a certified exact-only domain determines m when E−4 is divisible by four. This restriction cannot be inferred from the received length. Under §9.11.3.86 the entry can have excess. With E=12 the eight remaining octets could structurally represent two IDs or one ID followed by four excess octets. Neither an independent count nor a bound below four on excess was identified here. Do not admit unrestricted decoding by division. Keep the prefixed cases under [§2.4](#nas-extent).
 
 ## 11. Source → generic plan → Rust design → formal assurance
 
@@ -567,10 +585,10 @@ The Profile is not ready to be frozen. At minimum, close:
 2. all 28 nested delegation traces and standalone boundaries, including the exact 113 delegated structure byte boundaries and owner/preservation contracts;
 3. [NAS-R06](#nas-support) admission for each version and operation, exclusion witnesses and evidence for unaffected paths,
 4. the 258 SEMANTIC_ONLY conditions' metadata boundary and the separate wire-executable conditions;
-5. the eight TV boundary conflicts and P09 uplink predicate finding;
+5. the eight TV boundary conflicts, CE-18 SD guard and P09 uplink predicate;
 6. SI6LLA direction, width and tail-boundary evidence;
 7. NAS-R04 case minima, count-delimited lists, P01 equivalence and procedure-specific suffix restrictions,
-8. Extended LADN figure/table discrepancy and all Placement gap/width/remainder cases;
+8. review of the Extended LADN n+1 decision, the P05 unprefixed receive split and remaining Placement cases;
 9. independent Encode/Decode positive, malformed and boundary vectors;
 10. NAS-R02/R03 shared masks, pairing direction, list classification and both value branches for each directional key, with [SC-01–13 in #28](https://github.com/odango-chan/jiesheng-codec/pull/28),
 11. NAS-R05 request roles, duplicate handling, local and UE-wide identity counts and receiver actions,
