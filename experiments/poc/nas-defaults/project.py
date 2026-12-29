@@ -1,0 +1,21 @@
+"""Project W into the Go v8 input format. No R field options or side tables."""
+import json, sys
+from pathlib import Path
+from google.protobuf import descriptor_pb2 as dp
+from compare import files
+out=Path(sys.argv[1]).resolve()/'W/gen'
+sys.path.insert(0,str(out))
+from nascodec.v1 import nas_options_pb2 as n
+import nas_compact_pb2, nas_scalar_pb2
+ds=dp.FileDescriptorSet.FromString((out/'all.pb').read_bytes())
+fields=json.loads((out/'norm.json').read_text())
+assert len(fields)==1930
+for fd in ds.file:
+    if fd.name not in files: continue
+    for m in fd.message_type:
+        for f in m.field:
+            k=fd.package+'.'+m.name+'.'+f.name
+            f.ClearField('options')
+            f.options.Extensions[n.nas].ParseFromString(bytes.fromhex(fields.pop(k)))
+assert not fields
+(out/'go.pb').write_bytes(ds.SerializeToString(deterministic=True))

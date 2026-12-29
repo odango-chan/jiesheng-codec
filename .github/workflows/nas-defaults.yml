@@ -49,3 +49,31 @@ jobs:
       - name: Buf definitions
         if: always() && hashFiles('trial/W/gen/bits.json') != ''
         run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf W
+      - name: Project W options into the historical v8 reference contract
+        run: /usr/bin/python3 -u "$P/project.py" trial
+      - uses: actions/checkout@v5
+        with:
+          repository: odango-chan/nas-codec
+          ref: 3cadb1057beb3359c482086eae0d3fa986ab2e21
+          persist-credentials: false
+          path: trial/reference
+      - uses: actions/checkout@v5
+        with:
+          repository: odango-chan/skill-studio-next
+          ref: 1b57bae367fff9d3caeb6e319bd444233f681e9e
+          persist-credentials: false
+          path: trial/corpus
+          sparse-checkout: |
+            testdata/nas-codec/samples.csv
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: trial/reference/go.mod
+          cache: false
+      - name: Same Go engine, isolated R and W descriptors
+        run: |
+          mkdir -p trial/reference/cmd/comparew
+          cp "$P/replay.go" trial/reference/cmd/comparew/main.go
+          cd trial/reference
+          go version
+          go run ./cmd/comparew ../R/gen/all.pb ../W/gen/go.pb ../corpus/testdata/nas-codec/samples.csv

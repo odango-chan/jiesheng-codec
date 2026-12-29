@@ -1,0 +1,91 @@
+// One-shot differential experiment. Imported only on the isolated audit branch.
+package main
+
+import (
+ "bytes"
+ "encoding/csv"
+ "encoding/hex"
+ "errors"
+ "fmt"
+ "os"
+ "sort"
+
+ nas "github.com/odango-chan/nas-codec"
+ "google.golang.org/protobuf/proto"
+ "google.golang.org/protobuf/reflect/protoreflect"
+ "google.golang.org/protobuf/types/dynamicpb"
+)
+
+func must(err error) { if err != nil { panic(err) } }
+func load(path string) *nas.Schema {
+ b,err:=os.ReadFile(path); must(err)
+ s,err:=nas.Load(b); must(err)
+ if len(s.Messages())!=58 { panic("message inventory") }
+ return s
+}
+func diagnostic(err error) string {
+ if err==nil {return ""}
+ var v *nas.Error
+ if !errors.As(err,&v) {panic(err)}
+ return fmt.Sprintf("%s/%d/%s/%s/%s/%s/%s",v.Code,v.Offset,v.RuleID,v.RuleKind,v.Field,v.ContextKey,v.MessageTy)
+}
+func marshal(m proto.Message) []byte {
+ b,e:=proto.MarshalOptions{Deterministic:true}.Marshal(m);must(e);return b
+}
+func enc(s *nas.Schema,n protoreflect.FullName,pb []byte)([]byte,string) {
+ m:=dynamicpb.NewMessage(s.Messages()[n].Desc)
+ must(proto.Unmarshal(pb,m))
+ out,err:=s.Encode(m,nas.EncodeOptions{})
+ return out,diagnostic(err)
+}
+func main() {
+ a,b:=load(os.Args[1]),load(os.Args[2])
+ f,e:=os.Open(os.Args[3]);must(e);defer f.Close()
+ rows,e:=csv.NewReader(f).ReadAll();must(e)
+ if len(rows)!=409 || rows[0][8]!="plain_hex" {panic("corpus")}
+ unique:=map[string]bool{}
+ seen:=map[protoreflect.FullName]bool{}
+ counters:=map[string]int{}
+ checkEncode:=func(n protoreflect.FullName,pb []byte,mode string,wire []byte) {
+  x,p:=enc(a,n,pb);y,q:=enc(b,n,pb)
+  if p!=q || !bytes.Equal(x,y) || (x==nil)!=(y==nil) {panic("encode mismatch "+mode+" "+string(n))}
+  if p!="" {counters[mode+"-reject"]++;return}
+  counters[mode+"-ok"]++
+  if bytes.Equal(x,wire) {counters[mode+"-exact"]++}
+ }
+ check:=func(wire []byte,mode string) {
+  x,p:=a.Decode(wire,nas.DecodeOptions{});y,q:=b.Decode(wire,nas.DecodeOptions{})
+  if diagnostic(p)!=diagnostic(q) || (x==nil)!=(y==nil) {panic("decode diagnostic "+mode)}
+  if p!=nil {counters[mode+"-reject"]++;return}
+  n:=x.Message.ProtoReflect().Descriptor().FullName()
+  pb:=marshal(x.Message)
+  if n!=y.Message.ProtoReflect().Descriptor().FullName() || !bytes.Equal(pb,marshal(y.Message)) {panic("decoded value "+mode)}
+  counters[mode+"-ok"]++
+  if mode=="raw" {
+   seen[n]=true
+   checkEncode(n,pb,"same-input",wire)
+  }
+ }
+ for _,r:=range rows[1:] {
+  wire,err:=hex.DecodeString(r[8]);must(err)
+  check(wire,"raw")
+  if unique[string(wire)] {continue};unique[string(wire)]=true
+  for i:=0;i<len(wire);i++ {check(wire[:i],"prefix")}
+  for _,v:=range []byte{0,255} {check(append(append([]byte{},wire...),v),"append")}
+ }
+ var names []string
+ for n:=range a.Messages() {names=append(names,string(n))}
+ sort.Strings(names)
+ for _,name:=range names {
+  n:=protoreflect.FullName(name)
+  checkEncode(n,nil,"empty",nil)
+  d:=a.Messages()[n].Desc
+  for i:=0;i<d.Fields().Len();i++ {
+   fd:=d.Fields().Get(i)
+   m:=dynamicpb.NewMessage(d)
+   if fd.IsList() {l:=m.Mutable(fd).List();l.Append(l.NewElement())} else {m.Set(fd,m.NewField(fd))}
+   checkEncode(n,marshal(m),"single-default",nil)
+  }
+ }
+ fmt.Println("REPLAY",len(rows)-1,len(unique),len(seen),counters)
+}
