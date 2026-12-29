@@ -256,3 +256,39 @@ message Plain5gmmHeader {
 ```
 
 线缆共三个八位组。第二个八位组高四位为 spare，低四位为 security header type。普通头的 EPD、spare 和 security header type 固定值约束仍须由 Profile 明确声明；本示例未提供完整约束。其他类型的完整可编译示例仍待补齐。
+
+
+## 17. 公共类型与复用候选
+
+标准 Protobuf 不支持标量类型别名。公共类型可通过 message 封装或 enum 表达。线缆宽度由类型内部字段或使用位置的类型化 Option 声明。封装 message 不自动增加 NAS 长度前缀。
+
+| 类型 | 源表示 | 线缆合同 |
+|---|---|---|
+| Boolean | bool 或公共 message | 明确位宽及真假映射 |
+| Spare | 公共固定宽度 message | 发送固定值；接收策略独立声明 |
+| Integer | uint32/uint64 或公共 message | 位宽、范围、符号 |
+| Enumerated | enum | 数值映射、未知值策略 |
+| Bits | bytes 或整数 | 位数、位序、尾部填充 |
+| Octets | bytes | 固定或有界长度 |
+
+候选示例（非已冻结 Option 合同）：
+
+```proto
+message Boolean {
+  bool value = 1 [(nas.bits) = 1];
+}
+message Spare4 {
+  uint32 value = 1 [(nas.bits) = 4];
+}
+message NasKeySetIdentifier {
+  Boolean tsc = 1;
+  uint32 key_set_identifier = 2 [(nas.bits) = 3];
+}
+message RegistrationTypeAndKsi {
+  NasKeySetIdentifier ng_ksi = 1;
+  Boolean follow_on_request = 2;
+  uint32 registration_type = 3 [(nas.bits) = 3];
+}
+```
+
+最后一个结构展示 Registration Request 的共享八位组：高四位 ngKSI，低四位 registration type（含 FOR）。封装类型按内部字段顺序展开。Spare4 的发送零值约束、接收策略以及 bool 的显式存在性规则尚需补齐。此示例未运行 protoc，不代表正式 Schema 已变更。
