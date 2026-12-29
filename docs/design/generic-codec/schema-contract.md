@@ -103,6 +103,34 @@ The table specifies information required for each semantic family. A type, field
 
 Defaults apply only when specified by the versioned contract. Protobuf defaults do not automatically become NAS wire defaults. Condition, length and selector dependencies must be available before use. Sections 3–8 define composition; sections 9–16 define Load checks.
 
+### 2.4 ASN.1 type coverage and support scope
+
+The catalog follows X.680 terminology without claiming complete ASN.1 implementation. Priorities below follow NAS needs; the full protocol audit determines actual requirements.
+
+| Family | Types | Current scope |
+|---|---|---|
+| Basic values | BOOLEAN, INTEGER, ENUMERATED, BIT STRING, OCTET STRING | Define first |
+| Composition | SEQUENCE, SEQUENCE OF, CHOICE | Define first |
+| Other composition | SET, SET OF | Reserve; tagged unordered IEs are not automatically SET |
+| Other basic values | NULL, REAL, OBJECT IDENTIFIER, RELATIVE-OID | No current support commitment |
+| Strings | UTF8String, NumericString, PrintableString, IA5String, VisibleString, BMPString, UniversalString, etc. | No new constructor yet; analyze actual character sets and encoding contracts |
+| Time | UTCTime, GeneralizedTime, TIME and date/time types | No new constructor yet; NAS time fields do not automatically use ASN.1 time encoding |
+| Special types | EXTERNAL, EMBEDDED PDV, CHARACTER STRING, OID-IRI, RELATIVE-OID-IRI | Defer |
+| Open types | Value types selected by a type identifier or context | Analyze explicit Selector or bounded Delegate only; no external procedure state |
+
+### 2.5 Constraints and encoding parameters
+
+| ASN.1 concept | Candidate representation | Boundary |
+|---|---|---|
+| Single value, value range | VALUE, RANGE | Does not determine wire width |
+| SIZE | SIZE | Bits for BIT STRING, octets for OCTET STRING, elements for collections |
+| OPTIONAL, DEFAULT | Native presence and explicit default contract | Distinct from M/C/O; defaults do not automatically determine wire omission |
+| WITH COMPONENTS | Structured field constraints | Separate from conditional presence; define check point |
+| FROM, PATTERN | Alphabet and pattern constraints | Defer until required by a protocol |
+| Extension markers, set operations, table constraints | Reserve semantic mappings | No commitment to complete X.680/X.682 support |
+
+BITS, LENGTH, COUNT, SELECTOR and BOUNDARY are encoding parameters. SIZE does not generate a length prefix. COUNT is not automatically a collection size constraint. Constraint violation and indeterminate boundary are distinct errors. Do not introduce synonymous options for the same semantics. Review concrete option types and field names together before compilation.
+
 ## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
