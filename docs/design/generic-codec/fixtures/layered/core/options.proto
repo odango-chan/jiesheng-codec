@@ -1,7 +1,7 @@
 syntax = "proto3";
 package codec;
 import "google/protobuf/descriptor.proto";
-enum Layout { LAYOUT_UNSPECIFIED = 0; SEQUENCE = 1; WRAPPER = 2; }
+enum Layout { LAYOUT_UNSPECIFIED = 0; SEQUENCE = 1; }
 message SizeRange { optional uint64 MIN = 1; optional uint64 MAX = 2; }
 message SizeConstraint { oneof constraint { uint64 FIXED = 1; SizeRange RANGE = 2; } }
 message OctetStringOptions { SizeConstraint SIZE = 1; }
