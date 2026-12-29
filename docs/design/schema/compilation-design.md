@@ -318,3 +318,12 @@ Resolve each [relation](semantic-contracts.md#presence-contract) against the act
 2. Require a producer for effective presence before a value test. Classify reserved, ignored, missing and defaulted selectors before complement. Prove ancestor implications on the reachable path.
 3. Check joint guards for impossible required branches. Test both absent and present targets. An impossible path needs a recorded exclusion or a source finding. An unsupported required decision fails admission. Preserve non-executable metadata without creating a wait.
 4. Reuse immutable expressions only when type and binding agree. Keep operation, diagnostic priority, recovery extent and charge site per use. Recheck SCCs and the first failing prefix after any change.
+
+<a id="ld-joint"></a>
+### 9.18 Joint checks before specialization · PROPOSED
+
+Use the [site contract](semantic-contracts.md#joint-contract) after reference resolution. Give each repeated item a fresh scope. Build a relation per connected set of reads, targets and layout facts. Project a parent onto the keys shared with its child. Join on every shared key, including effective selector, direction and bound. For shared descendants keep separate incoming environments. A nonempty child and a nonempty parent can still have disjoint keys.
+
+For each target try both polarities. Retain a witness or an exclusion with source IDs and assumptions. Recheck the cover after changing a guard. If an admitted mandatory use has no assignment under a proved live parent, reject that plan with the conflicting premises. If analysis limits interrupt optional specialization, keep the checked general path. A required read with no safe general schedule still fails admission. Budget this analysis at compilation. Bound intermediate relation sizes and avoid a global product.
+
+Fold only when the witness domain is complete and the observable trace is preserved. Compare both set differences before and after a rule change. Shared predicate evaluation requires matching instance, authorization and failure prefix. Keep immutable logic reusable across sites. [Proof obligations](../../verification/formal/formal-verification.md#joint-proof)

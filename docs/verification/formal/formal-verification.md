@@ -661,6 +661,24 @@ Refine DC-P6 under [the semantic contract](../../design/schema/semantic-contract
 
 For a closed W prove both T ⊆ W and W ⊆ T on D. For partial evidence record a violation if a required witness is absent or a forbidden witness is accepted. Leave remaining cases open. Mutate one implication, one effective-value gate and one parent guard separately. Require detection by the corresponding witness. [NAS comparisons](../../validation/nas/nas-schema-mapping.md#presence-nas) are finite design evidence only. They do not discharge path reachability, all procedure states, binary correctness or execution refinement.
 
+<a id="joint-proof"></a>
+### 12.26 Joint satisfiability and path reachability · JS-P1–P6 · PROPOSED
+
+Use the [site semantics](../../design/schema/semantic-contracts.md#joint-contract), [compilation checks](../../design/schema/compilation-design.md#ld-joint), [encoding rule](../../design/schema/encoding-rules.md#joint-encoding) and [runtime contract](../../design/generic-codec/rust-runtime.md#joint-runtime). Extend PRS-P1–P6 and DC-P1–P6. Absence of cycles says nothing about membership. Assume resolved types, explicit units, bounded regions and a fixed operation. Record whether each projected set is exact, an upper bound, a lower bound or a scenario. Mixed approximations support scenario results only.
+
+| ID | Gate | Claim and falsification test |
+|---|---|---|
+| JS-P1 | T0–T1 | Map each source occurrence, predicate and parent to a scoped variable. Preserve direction and raw versus effective values. Swap sibling item scopes and require a mismatch. |
+| JS-P2 | T2–T3 | Prove selector exclusivity and conditional coverage. Show the sum of item widths and remaining sibling widths fits the declared measure. Test zero count with a live wrapper, truncated items and maximum plus one. |
+| JS-P3 | T3–T4 | Prove the join preserves exactly the shared keys. For each claimed member construct a parent extension. For exclusion show the upper bound has no member under that polarity. Try a live parent and child with incompatible selectors. |
+| JS-P4 | T4 | Check satisfiability with the target both forced and suppressed. For each inconsistency retain a conflicting subset. Remove each premise before claiming minimality. Separate disabled parents from forbidden children. Test a missing mandatory alternative. |
+| JS-P5 | T4–T7 | For each revision compare both directional differences against an independent specification. Project switch sets only after proving factor interfaces complete. Require a counterexample when one of a coupled pair is omitted. Test send and receive independently before round trips. |
+| JS-P6 | T5–T8 | Relate general and specialized execution on covered inputs and the fallback elsewhere. Match value, cursor, bounded recovery, first error, charge prefix and rollback for every budget cut. Mutate a child to consume its outer remainder. Require detection before sibling publication. |
+
+For JS-P3, project any concrete derivation to its parent and child tuples. This gives the forward inclusion. For the converse, induct over the layout. Combine extensions only when they agree on every shared observation. For a list, induct over the count and carry the remaining bound. For a choice, supply a unique selected branch or an authorized empty case. Opaque callees need independent extent and failure contracts. A missing extension keeps the result open.
+
+The [NAS experiment](../../validation/nas/nas-schema-mapping.md#joint-nas) supplies finite witnesses and counterexamples. Rebuild with independently extracted declarations and procedure domains. Recheck the parent key sets after changes. The experiment discharges no machine proof, implementation refinement or whole-design gate.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

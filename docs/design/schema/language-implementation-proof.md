@@ -16,6 +16,8 @@
 
 [PRS-P1–P6 review](../../verification/formal/formal-verification.md#presence-proof) · Compare the [231 bindings](../../validation/nas/nas-schema-mapping.md#presence-nas) with [directional admission](compilation-design.md#ld-presence) and [per-call evidence](../generic-codec/rust-runtime.md#presence-runtime). Check both differences even when totals match.
 
+[JS-P1–P6](../../verification/formal/formal-verification.md#joint-proof) · Trace each [derived presence](language-design.md#joint-author) to [admission](compilation-design.md#ld-joint), [execution evidence](../generic-codec/rust-runtime.md#joint-runtime) and [path witnesses](../../validation/nas/nas-schema-mapping.md#joint-nas).
+
 [DC-P1–P6 review](../../verification/formal/formal-verification.md#cycles-proof) · Trace [condition occurrences](../../validation/nas/dependency-reads-v8.csv) to [call paths](../../validation/nas/dependency-paths-v8.csv). Check independent evidence per component at [Load](compilation-design.md#ld-cycles). Verify first errors and charging at [execution](../generic-codec/rust-runtime.md#cycles-runtime). Review domain changes against Profile clauses separately.
 
 ### Seven decisions for review

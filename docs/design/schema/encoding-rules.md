@@ -419,3 +419,8 @@ Both constraints inspect proposed outgoing items or effective received items. Ch
 ### 7.2 What a condition controls · PROPOSED
 
 Apply the [directional contract](semantic-contracts.md#presence-contract) to the active occurrence. A selector can choose an empty list. Its count can be zero without reversing that selection. A tagged item has a physical observation and a later effective disposition. Test its value only after the latter authorizes use. Keep an implication on sending separate from a static diagnosis on receipt. A shared octet has one consumption decision even when two value fields depend on it.
+
+<a id="joint-encoding"></a>
+### 7.3 Count, extent and a following sibling · PROPOSED
+
+Let b be the cursor at list entry, e its enclosing limit and n its item count. Each item returns a checked end within e. After n returns the cursor c satisfies b ≤ c ≤ e. If n is zero then c = b. Validate e − c against the admissible remaining shapes before reading them. Requiring c = e needs a proof that no suffix remains. A shared final octet costs one extent even when it carries multiple values. See [the site contract](semantic-contracts.md#joint-contract).

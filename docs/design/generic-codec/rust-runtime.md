@@ -454,6 +454,13 @@ A predicate owns ordered tests and typed constants. Its use binds a target, oper
 
 The [contract](../schema/semantic-contracts.md#presence-contract) needs the observed span, effective disposition and selected value in invocation-local state. Reuse current occurrence slots where proven sufficient. On Decode, suppress publication of ignored values. A diagnostic can retain a bounded span without exposing that value as an operand. Return the diagnosis to the caller. Network actions belong to the procedure. On Encode, check supplied presence and parent legality before committing bytes. Preserve the first failing checkpoint and budget prefix on every exit. No new public argument, per-field allocation requirement or state in ProfilePlan follows.
 
+<a id="joint-runtime"></a>
+### 10.15 Executing a specialized site · PROPOSED / NOT_IMPLEMENTED
+
+A loaded [specialization](../schema/compilation-design.md#ld-joint) depends on an entry and a live occurrence. Bind the direction at entry and the item index on descent. Use the checked general path for uncovered cases. Never reuse a prior item's outcome. An omitted comparison leaves its required evidence, fault location and budget event in order.
+
+On Decode keep the outer end as a hard cap. Stop a counted child after its last complete item. Check remaining length before exposing a sibling. On Encode derive the count and measure the selected items before publishing a prefix. On truncation, overflow or budget exhaustion preserve the specified first failure and rollback boundary. Exercise empty lists with a nonempty tail and a second item whose selector changes. No invocation searches the static witness tables.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

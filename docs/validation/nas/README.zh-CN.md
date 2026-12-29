@@ -22,6 +22,8 @@
 
 [分方向存在性与 M/C/O](nas-schema-mapping.zh-CN.md#presence-nas) · [231 个绑定](presence-audit-v8.csv) · [2,519 个对照](presence-vectors-v8.csv)
 
+[联合可满足性](nas-schema-mapping.zh-CN.md#joint-nas) · [710 个位置](joint-paths-v8.csv) · [11 个修订开关](joint-switches-v8.csv)
+
 [前向依赖与 SCC](nas-schema-mapping.zh-CN.md#cycles-nas) · [读取](dependency-reads-v8.csv) · [路径](dependency-paths-v8.csv) · [图](dependency-graphs-v8.csv) · [有环分量](dependency-cycles-v8.csv) · [向量](dependency-vectors-v8.csv)
 
 [布局与计数审计](nas-schema-mapping.zh-CN.md#layout-count-audit) · [205 条布局](element-layout-v8.csv) · [28 条计数](count-v8.csv)

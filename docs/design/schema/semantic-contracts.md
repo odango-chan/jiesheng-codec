@@ -1426,6 +1426,15 @@ Let h range over eligible procedure states compatible with the same structural f
 
 A presence decision alone consumes no input. Charge the declared logical checks once, even on failure. Commit a bounded skip only with a proven end. Otherwise follow existing failure precedence and rollback. No extra lookahead or visible partial output follows from this rule. [Admission](compilation-design.md#ld-presence) · [Proof](../../verification/formal/formal-verification.md#presence-proof)
 
+<a id="joint-contract"></a>
+#### 16.4.9 Reachability under a parent contract · PROPOSED
+
+A use site fixes an entry, operation, direction, parent path and item scope. Let D contain admissible states for this site. Let A authorize entering the parent. Let R combine selector, measure, count, value and directional constraints. Let P denote target presence. Evaluate R only on active operands. Define W(b) = {s ∈ D | A(s) ∧ R(s) ∧ P(s) = b}. A repeated descent needs an existing item. An absent parent never supplies a zero payload.
+
+If both W sets have members, keep the decision. If exactly one is empty in a complete domain, specialize at this site. If both are empty, test D ∩ A first. An inactive ancestor and an inconsistent active contract need different findings. If coverage is partial, record the bound and retain the general path. An overapproximation can establish exclusion by emptiness. A sampled witness needs extension to the concrete domain before it establishes protocol reachability.
+
+Keep structural membership, send legality and receive disposition separate. A rejected send value can still have a bounded receive action. No static query moves the cursor or spends an invocation budget. [Joint verification](../../verification/formal/formal-verification.md#joint-proof)
+
 ### 16.5 Admissible and rejected domains
 
 Define:

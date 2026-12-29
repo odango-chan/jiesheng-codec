@@ -469,6 +469,11 @@ The author supplies dependencies, presence, bounds and the phase when each fact 
 
 For each [presence relation](semantic-contracts.md#presence-contract), identify the target, active parent, fact source, direction and intended effect. Record evidence for required and forbidden cases separately. For example, an outer optional tag may be required for a sender with a matching selector. The tag remains optional for receive diagnosis. A bit inside its value can still determine the exact width of a mandatory child. The same condition text cannot stand in for all three declarations. Preserve current Protobuf field numbers and option meanings. No new syntax is accepted here.
 
+<a id="joint-author"></a>
+### 2.6.14 Derived presence · PROPOSED
+
+Declare a selector and its alternatives once. If a presence predicate repeats the same comparison, retain its source identity and derive its evaluation from the authorized selection. A sender restriction needs its own implication. A length validates an extent only within the named unit and scope. A count of zero can select an empty SEQUENCE OF. Preserve that distinction from an unselected arm. A sample with no observed alternative cannot authorize a narrower declaration. See [joint checks](compilation-design.md#ld-joint).
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

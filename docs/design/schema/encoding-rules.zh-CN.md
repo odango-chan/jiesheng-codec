@@ -419,3 +419,8 @@ repeated QosFlowDescription qos_flow_descriptions = 1 [
 ### 7.2 条件控制的对象 · 提案
 
 在活动出现位置应用[分方向契约](semantic-contracts.zh-CN.md#presence-contract)。选择器可以选中空列表。计数为零不撤销该选择。带标签项先有物理观测，后有有效处置。只有后者授权后才能测试值。发送蕴含与接收静态诊断分别声明。即使两个值字段共同依赖同一字节，也只作一次消费决定。
+
+<a id="joint-encoding"></a>
+### 7.3 计数、范围与后继字段 · 提案
+
+令 b 为进入列表的游标，e 为外层上界，n 为元素计数。每个元素归还已核验且不超过 e 的终点。完成 n 次后游标 c 满足 b ≤ c ≤ e。若 n 为零，则 c = b。读取余区前检查 e − c 是否符合允许的后续形状。要求 c = e 需先证明没有后缀。末字节即使承载多个值，也只占一个字节。见[位置契约](semantic-contracts.zh-CN.md#joint-contract)。

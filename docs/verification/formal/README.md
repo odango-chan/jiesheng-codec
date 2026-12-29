@@ -8,6 +8,8 @@ This directory owns the method for proving properties of the generic Codec desig
 
 [Directional presence obligations](formal-verification.md#presence-proof) · [NAS witnesses](../../validation/nas/nas-schema-mapping.md#presence-nas)
 
+[Joint satisfiability and reachability](formal-verification.md#joint-proof) · [NAS audit](../../validation/nas/nas-schema-mapping.md#joint-nas)
+
 ## Reading order
 
 1. [Formal model and proof obligations](formal-verification.md)
