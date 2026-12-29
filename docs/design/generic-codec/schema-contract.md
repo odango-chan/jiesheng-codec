@@ -29,21 +29,27 @@ CI verified: protoc 3.21.12; uppercase BITS and M.TLV; qualified/unqualified des
 
 This result covers only the minimal POC, not the complete option catalog or editor semantic highlighting.
 
-## 2. Fundamental semantics
+## 2. Fundamental semantics and ASN.1 mapping
 
-The table defines fundamental Schema semantics and their relationship to ASN.1. These concepts are not new Protobuf keywords.
+Use ITU-T X.680 terminology for abstract types. Protobuf supplies object structure and language bindings. Type options supply semantics absent from native constructs. The protocol profile interprets encoding parameters. Naming alignment does not imply BER or PER encoding.
 
-| Candidate concept | Meaning | ASN.1 reference | NAS example |
+| ASN.1 type | Protobuf representation | Candidate type option | Encoding parameter examples |
 |---|---|---|---|
-| Boolean / Integer / Enumerated | Boolean, integer, enumeration; wire width declared separately | BOOLEAN / INTEGER / ENUMERATED | 5GS registration type |
-| Bits / Octets | Fixed bits or bounded octets | BIT STRING / OCTET STRING | RAND |
-| Sequence | Compose fields in wire order | SEQUENCE | 5GMM header |
-| Choice / Selector | Define object oneof and wire selector separately | CHOICE | Mobile identity |
-| SequenceOf / Count | Repeated elements with independent count | SEQUENCE OF | QoS packet filters |
-| Length / Boundary | Bound local consumption | SIZE (partial analogy) | NAS message container |
-| Presence / Condition | Interpret M/C/O separately from predicates | OPTIONAL (partial analogy) | Registration request |
-| Constraint | Value, length and inter-field relations | Constraint | PDU session identity |
-| Delegate | External payload with known boundary | Open type (analogy) | EAP message | 
+| BOOLEAN | bool | BOOLEAN | BITS |
+| INTEGER | uint32 / int32 / uint64 | INTEGER | BITS, range |
+| ENUMERATED | enum | ENUMERATED | BITS, numeric mapping |
+| BIT STRING | bytes | BIT_STRING | SIZE, bit order |
+| OCTET STRING | bytes | OCTET_STRING | SIZE |
+| NULL | empty message | NULL | profile-defined |
+| SEQUENCE | message | SEQUENCE | DECLARATION_ORDER |
+| SEQUENCE OF | repeated | SEQUENCE_OF | COUNT, BOUNDARY |
+| CHOICE | oneof | CHOICE | SELECTOR, CASE |
+| SET | message | SET | pending |
+| SET OF | repeated | SET_OF | pending |
+
+NULL, SET and SET_OF are terminology reservations, not current support commitments. Tagged optional NAS fields are not automatically ASN.1 SET. SIZE constrains abstract value size; it is not a wire LENGTH prefix. OPTIONAL, DEFAULT and M/C/O describe distinct abstract presence, default and protocol occurrence semantics. CONDITION, DELEGATE, BOUNDARY and T/L/V are encoding or protocol extensions, not ASN.1 basic types.
+
+The existing [compilation fixture](fixtures/nas_options.proto) remains evidence for the previous syntax. The revised naming has not been compiled. Older option examples below are transitional and will be replaced, not a parallel normative syntax.
 
 ### 2.1 Authoring rules
 
