@@ -468,6 +468,13 @@ For Decode apply the [capacity rule](../schema/encoding-rules.md#extent-encoding
 
 For Encode measure the selected representation with checked arithmetic. Include a conditional prefix only when active. Validate width and joint capacity before publication. Inject truncation, allocation failure and budget cuts at each child boundary. Compare the original cursor, committed output prefix, first failure and rollback. Auxiliary state belongs to the invocation. Keep the immutable plan independent of packet lengths.
 
+<a id="rebuild-runtime"></a>
+### 10.17 Executing reconstructed declarations · PROPOSED / NOT_IMPLEMENTED
+
+The immutable plan needs ordered events, source identities, action operands and recovery targets after [expansion](../schema/compilation-design.md#ld-rebuild). Discard the authoring mode once validation and diagnostics are bound. Use the same execution path for generated and explicit actions. Store the active limit, budget, continuation, staged output and pending diagnostic per call. The plan may share an operation while preserving a distinct caller and origin.
+
+For the [local model](../../validation/nas/nas-schema-mapping.md#rebuild-nas), exhaust both octets and work immediately before a span. Report the octet refusal without advancing or charging. Inject an ordinary fault after a charged event. Restore the cursor and suppress publication while keeping its cost. Repeat after returning to a parent. A compiler that collapses these cases changes the [contract](../schema/semantic-contracts.md#rebuild-contract).
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

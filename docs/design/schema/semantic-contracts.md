@@ -1444,6 +1444,13 @@ For independent consecutive children add sets pairwise. For alternatives use the
 
 A region of total length 5 with child widths 2 and 3 has two possible orders. Their size sets coincide. An authorized inner prefix can decide the order. No size test alone permits a lookahead outside the region. See [verification](../../verification/formal/formal-verification.md#extent-proof).
 
+<a id="rebuild-contract"></a>
+#### 16.4.11 Equivalence after expansion · PROPOSED
+
+Let D be the retained declarations, V the expansion version and K the execution contract. K fixes direction, admissible imports, logical events, charges, tie order, recovery and commit. Define X(V,D) as a partial expansion to ordered typed relations with stable origins. Require unique bindings and a complete mapping for every observable position. Compare successful load domains as well as rejection, cause and origin for invalid inputs to Load.
+
+For fixed K, relate states by current owner, limits, selected arm, logical continuation, staged value, cursor, budget and diagnostics. Match each visible transition in both directions. Internal transitions must terminate without visible effect. For each input and initial budget compare the first failing request, charged prefix, recovered scope, terminal value or error and publication. At a successful child return quantify over every permitted continuation. Equality of expanded records is sufficient for identical inputs to a deterministic lowering. Equality of behavior across different lowerings requires this simulation. See [RB-P1–P6](../../verification/formal/formal-verification.md#rebuild-proof).
+
 ### 16.5 Admissible and rejected domains
 
 Define:

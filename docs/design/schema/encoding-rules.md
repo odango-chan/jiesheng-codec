@@ -431,3 +431,10 @@ Let b be the cursor at list entry, e its enclosing limit and n its item count. E
 Let r be the remaining extent, s a proved lower bound on required suffix space and m a positive minimum item width in the same unit. Check r ≥ s before subtraction. A count n can fit only if n ≤ floor((r − s) / m). With several lists reserve a common suffix once and check the sum of the selected minima. Do not allocate each list against the full parent.
 
 Under strict exhaustion a fixed stride must divide the exact item region. Test zero separately against cardinality. For a counted list with zero-width items prove termination by count. A remainder loop requires positive progress. A receive rule that ignores a suffix still needs evidence for its start. See [compilation](compilation-design.md#ld-extent).
+
+<a id="rebuild-encoding"></a>
+### 7.5 Derivation requires a measurement scope · PROPOSED
+
+Let a bounded record contain an indicator, payload of size p and trailing region of size t. A named measure yields p. A remainder measure yields p + t. They agree exactly when t is zero in the same unit. Prove this at every use before substituting a remainder. Even then preserve the read limit and error position. If p = 2 and t = 8, both 2 and 10 fit an octet. A width check alone accepts either measure.
+
+Decode establishes the authorized end before reading the payload. Encode measures the designated value independently before validating the indicator. For a list, distinguish the representable count, permitted cardinality and wire transformation. Use the [expansion check](compilation-design.md#ld-rebuild) before dropping a binding.

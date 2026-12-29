@@ -26,6 +26,8 @@
 
 [长度集合与子项边界](nas-schema-mapping.zh-CN.md#extent-nas) · [205 个布局](extent-spectra-v8.csv) · [888 条路径](extent-paths-v8.csv) · [7,494 个探针](extent-edges-v8.csv)
 
+[声明重建](nas-schema-mapping.zh-CN.md#rebuild-nas) · [833 个标识](rebuild-manifest-v8.csv) · [315 条结构检查](rebuild-checks-v8.csv) · [230 条轨迹](rebuild-traces-v8.csv)
+
 [前向依赖与 SCC](nas-schema-mapping.zh-CN.md#cycles-nas) · [读取](dependency-reads-v8.csv) · [路径](dependency-paths-v8.csv) · [图](dependency-graphs-v8.csv) · [有环分量](dependency-cycles-v8.csv) · [向量](dependency-vectors-v8.csv)
 
 [布局与计数审计](nas-schema-mapping.zh-CN.md#layout-count-audit) · [205 条布局](element-layout-v8.csv) · [28 条计数](count-v8.csv)

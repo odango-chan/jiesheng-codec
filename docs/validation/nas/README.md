@@ -26,6 +26,8 @@
 
 [Length sets and child boundaries](nas-schema-mapping.md#extent-nas) · [205 layouts](extent-spectra-v8.csv) · [888 paths](extent-paths-v8.csv) · [7,494 probes](extent-edges-v8.csv)
 
+[Declaration reconstruction](nas-schema-mapping.md#rebuild-nas) · [833 identities](rebuild-manifest-v8.csv) · [315 structural checks](rebuild-checks-v8.csv) · [230 traces](rebuild-traces-v8.csv)
+
 [Forward dependencies and SCCs](nas-schema-mapping.md#cycles-nas) · [Reads](dependency-reads-v8.csv) · [Paths](dependency-paths-v8.csv) · [Graphs](dependency-graphs-v8.csv) · [Cycles](dependency-cycles-v8.csv) · [Vectors](dependency-vectors-v8.csv)
 
 [Layout and count audit](nas-schema-mapping.md#layout-count-audit) · [205 layouts](element-layout-v8.csv) · [28 counts](count-v8.csv)

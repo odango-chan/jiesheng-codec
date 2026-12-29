@@ -697,6 +697,24 @@ For EX-P2 induct over constructors. Addition is sound by projecting both child d
 
 The [NAS ledger](../../validation/nas/nas-schema-mapping.md#extent-nas) compares two evaluators of common formulas. It supplies bounded evidence. It cannot certify an unobserved delegate, receiver policy, full protocol domain or implementation. No proof status changes.
 
+<a id="rebuild-proof"></a>
+### 12.28 Proof of reconstruction · RB-P1–P6 · PROPOSED
+
+Fix a source snapshot, [expansion](../../design/schema/compilation-design.md#ld-rebuild) version, permitted use sites and [execution contract](../../design/schema/semantic-contracts.md#rebuild-contract). Let F denote full declarations and R their reduced form. Prove equality of admitted domains and of observations for every admitted environment, operation, input, starting budget and permitted continuation. Compare load rejections separately. A protocol correction requires a separate domain difference. Never hide one inside equivalence.
+
+| Obligation | Claim and falsification test |
+|---|---|
+| RB-P1 · T0–T1 | Expansion is deterministic, finite and independent of erased data. Vary every erased body while holding R fixed. Reject unresolved owners or version drift. |
+| RB-P2 · T1–T4 | Induct on ordered typed trees and linked environments. Preserve scope, units, readiness, binding identity, CHOICE exclusivity and termination. Delete a named target or a count minimum. |
+| RB-P3 · T3–T5 | Decode preserves authorized reads, occurrence order, selected arms, recovery and parent limit. Truncate each interval and append a sibling outside the child. |
+| RB-P4 · T3–T4, T6 | Encode preserves independent measures, presence, explicit zero, bounds, bytes and failure atomicity. Supply a conflicting length and inject a late parent fault. |
+| RB-P5 · T5–T7 | Induct on the admitted prefix. Match requests before effects, including simultaneous exhaustion. Compare failure site, retained usage and rollback. Extend successful returns with arbitrary siblings. Use round trips only as a corollary. |
+| RB-P6 · T8 | Relate every lowered Rust execution to the reference independently. Bound expansion, allocation and silent transitions. Perturb sharing and source maps. Reject stale plans and compare first errors on failing loads. |
+
+**Composition.** First prove that expansion of R and normalization of F yield the same relation, including origins. Then use a common deterministic lowering or prove a simulation for each independent lowering. At each step split on authorization, refusal, admitted failure and success. A refusal has no effect. An admitted failure keeps its charge. A return passes the remaining allowance to the related continuation. Preserve the decreasing measure across any internal steps.
+
+**Evidence limit.** The [NAS comparison](../../validation/nas/nas-schema-mapping.md#rebuild-nas) checks one finite source projection, scalar functions and selected event paths. The event templates share a tariff. An independent reference, invalid-source campaign, full directional byte semantics and Rust refinement remain open. No obligation is marked proved.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

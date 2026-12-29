@@ -479,6 +479,13 @@ Declare a selector and its alternatives once. If a presence predicate repeats th
 
 State the measurement unit, prefix, covered value and any selector that changes width. Associate a count with its list and logical-to-physical mapping. Let declaration order supply the next sibling when the previous child has a proved end. Derive capacity checks from enclosing extents. Keep protocol maxima, local ignore policy and optional arm activation explicit. A zero-length arm can carry meaning even when it has no encoded body. [Compilation](compilation-design.md#ld-extent)
 
+<a id="rebuild-author"></a>
+### 2.6.16 Omitting redundant bodies · PROPOSED
+
+A declaration can name a relation and request a versioned default. Preserve its owner, role, unit, identity and use-site bindings. Require explicit opt-in. A missing import or unresolved reference remains an error. A plain SEQUENCE can supply order. A CHOICE supplies alternatives. A SEQUENCE OF supplies an element type. Each still needs its encoding decisions. Keep selectors, exceptional minima, named measured fields and stop conditions where defaults lose information.
+
+A coherent authoring form binds a measurement to a named sibling. A positional replacement can silently move when another sibling is inserted. Keep that representation internal to the [source comparison](../../validation/nas/nas-schema-mapping.md#rebuild-nas). The [loader](compilation-design.md#ld-rebuild) expands before verification. No new public keyword or message field number is approved here.
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

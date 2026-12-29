@@ -336,3 +336,12 @@ Apply [size and return semantics](semantic-contracts.md#extent-contract) after r
 Propagate exact sets for small closed domains. For larger ones keep conservative intervals, stride residues and the unresolved predicates. Join correlated inputs before optimizing. Drop a case only on a sound exclusion. Emit a direct extent, counted return, authenticated remainder or explicit delegate according to available evidence. An outer limit alone cannot choose between different interior cuts.
 
 For each inferred action retain the derivation, version and failure precedence. Compare against the original relation in both directions. Limit static work by the number of distinct site environments and the configured analysis budget. If approximation loses precision, preserve the checked dynamic guard. No generated decoder searches size tables at run time. See [proof obligations](../../verification/formal/formal-verification.md#extent-proof).
+
+<a id="ld-rebuild"></a>
+### 9.20 Rebuilding a plan from reduced source · PROPOSED
+
+Separate migration from loading. Migration may inspect both sources. For each candidate erase its body, expand from the remaining bindings and compare its ordered tree with the original. Record the exact default version or retain a typed exception. A failed comparison keeps the explicit declaration. Then isolate the reduced input and rebuild the entire graph. Test edits that change incoming scopes. A successful local comparison cannot authorize a change in a parent.
+
+Load receives the [retained declarations](language-design.md#rebuild-author), versioned defaults, stable origin map and execution contract. Resolve imports and owners, then expand into the ordinary validation path. Reject ambiguous owners, duplicate writers, dangling exceptions, unknown versions and unresolved ends before publication. Preserve unsupported domains. Validate each incoming environment, including direction, enclosing limit, selector, continuation and recovery. Bind logical event IDs before physical sharing. Key cached results by all semantic inputs, including policy versions.
+
+Bound expansion by the admitted source size, generated steps and distinct binding environments. Charge static work to Load. Stop on exhaustion without publishing a partial plan. No validation oracle, old registry or source alternative is consulted at run time. The [comparison](../../validation/nas/nas-schema-mapping.md#rebuild-nas) tests record reconstruction. Actual lowering still owes [observational equivalence](semantic-contracts.md#rebuild-contract).

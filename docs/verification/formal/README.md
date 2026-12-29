@@ -12,6 +12,8 @@ This directory owns the method for proving properties of the generic Codec desig
 
 [Length sets and child return](formal-verification.md#extent-proof) · [NAS counterexamples](../../validation/nas/nas-schema-mapping.md#extent-nas)
 
+[Reconstruction obligations](formal-verification.md#rebuild-proof) · [Source comparison](../../validation/nas/nas-schema-mapping.md#rebuild-nas)
+
 ## Reading order
 
 1. [Formal model and proof obligations](formal-verification.md)

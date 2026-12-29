@@ -20,6 +20,8 @@
 
 [EX-P1–P6](../../verification/formal/formal-verification.zh-CN.md#extent-proof) · 从[区域声明](language-design.zh-CN.md#extent-author)追溯到[准入](compilation-design.zh-CN.md#ld-extent)、[有界执行](../generic-codec/rust-runtime.zh-CN.md#extent-runtime)及[实例核验](../../validation/nas/nas-schema-mapping.zh-CN.md#extent-nas)。
 
+[RB-P1–P6](../../verification/formal/formal-verification.zh-CN.md#rebuild-proof) · [默认规则](language-design.zh-CN.md#rebuild-author) → [隔离展开](compilation-design.zh-CN.md#ld-rebuild) → [逻辑事件](../generic-codec/rust-runtime.zh-CN.md#rebuild-runtime) → [重建证据](../../validation/nas/nas-schema-mapping.zh-CN.md#rebuild-nas)
+
 [DC-P1–P6 评审](../../verification/formal/formal-verification.zh-CN.md#cycles-proof) · 从[条件出现](../../validation/nas/dependency-reads-v8.csv)追至[调用路径](../../validation/nas/dependency-paths-v8.csv)。检查[加载](compilation-design.zh-CN.md#ld-cycles)是否逐分量给出独立证据。核对[执行](../generic-codec/rust-runtime.zh-CN.md#cycles-runtime)的首错与计费。合法域变化另查 Profile 条文。
 
 ### 七项评审裁决
