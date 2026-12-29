@@ -1,0 +1,27 @@
+syntax = "proto3";
+package codec.nas;
+import "core/options.proto";
+import "common/types.proto";
+import "common/bits.proto";
+// Synthetic structural examples, not complete NAS messages.
+enum ExampleCode {
+  option (ENUMERATED) = { REJECT_UNKNOWN: true };
+  EXAMPLE_ZERO = 0 [(WIRE_VALUE) = 0];
+  EXAMPLE_ONE = 1 [(WIRE_VALUE) = 5];
+}
+message CoreExamples {
+  option (SEQUENCE) = true;
+  bool flag = 1 [(BOOLEAN).VALUE = false, (BITS) = 1];
+  uint32 number = 2 [(INTEGER).UNSIGNED_RANGE = { MIN: 4 MAX: 16 }, (BITS) = 8];
+  ExampleCode code = 3 [(BITS) = 3];
+  Bit3 bits = 4;
+  bytes octets = 5 [(OCTET_STRING).SIZE.FIXED = 16];
+  repeated UInt8 items = 6 [(SEQUENCE_OF).COUNT.PREFIX_BITS = 4];
+}
+message ChoiceExample {
+  oneof selected {
+    option (CHOICE) = { BIT_OFFSET: 5 BIT_WIDTH: 3 };
+    UInt8 first = 10 [(CASE) = 1];
+    UInt8 second = 20 [(CASE) = 2];
+  }
+}
