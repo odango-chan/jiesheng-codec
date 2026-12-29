@@ -20,10 +20,10 @@ jobs:
           from core import options_pb2 as o
           from common import types_pb2 as c
           from nas import types_pb2 as n
-          assert c.UInt3.DESCRIPTOR.GetOptions().Extensions[o.LAYOUT] == o.SEQUENCE
+          assert c.UInt3.DESCRIPTOR.GetOptions().Extensions[o.SEQUENCE]
           assert c.UInt3.DESCRIPTOR.fields_by_name['value'].GetOptions().Extensions[o.BITS] == 3
-          assert n.NasKeySetIdentifier.DESCRIPTOR.GetOptions().Extensions[o.LAYOUT] == o.SEQUENCE
-          assert n.AuthorDefinedKsi.DESCRIPTOR.GetOptions().Extensions[o.LAYOUT] == o.SEQUENCE
+          assert n.NasKeySetIdentifier.DESCRIPTOR.GetOptions().Extensions[o.SEQUENCE]
+          assert n.AuthorDefinedKsi.DESCRIPTOR.GetOptions().Extensions[o.SEQUENCE]
           assert n.AuthorDefinedKsi.DESCRIPTOR.fields_by_name['value'].message_type == c.UInt3.DESCRIPTOR
           assert n.AuthenticationParameterRand.DESCRIPTOR.fields_by_name['value'].GetOptions().Extensions[o.OCTET_STRING].SIZE.FIXED == 16
           k = n.NasKeySetIdentifier()
