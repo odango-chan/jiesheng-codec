@@ -264,6 +264,51 @@ message AuthenticationParameterRand {
 
 The NAS KSI excerpt contains a 1-bit TSC and a 3-bit identifier. The Boolean wrapper adds no NAS length or tag; 0/1 encoding is assumed here, pending the complete profile contract. RAND values of 15 or 17 octets violate SIZE. KSI value 8 exceeds the 3-bit representation; width alone does not establish protocol applicability of 0–7. These are structural excerpts, not complete NAS messages.
 
+### 2.10 Layered type definitions and author extensibility
+
+Keep core semantics minimal. Schema authors may freely define, compose and reuse types without mandatory predefined wrappers. A new type reducible to supported core semantics requires no Codec change.
+
+![Type layers](schema-type-layers.svg)
+
+| Layer | Responsibility | Owner |
+|---|---|---|
+| L0 | Standard native Protobuf syntax | Protobuf |
+| L1 | Core options, constraints and encoding contracts | Codec |
+| L2 | Reusable types such as Boolean and UInt3 | Schema authors or shared libraries |
+| L3 | Protocol types and messages | Protocol schema authors |
+
+Core options and reusable types must reside in separate files. Shared libraries are optional; authors may supply their own. The following layout is illustrative, not mandatory for every author.
+
+```text
+schema/
+  core/
+    options.proto
+    constraints.proto
+  common/
+    types.proto
+  nas/
+    options.proto
+    types.proto
+    messages.proto
+```
+
+```protobuf
+// common/types.proto (excerpt)
+message Boolean {
+  bool value = 1 [(BITS) = 1];
+}
+message UInt3 {
+  uint32 value = 1 [(BITS) = 3];
+}
+// nas/types.proto (excerpt)
+message NasKeySetIdentifier {
+  Boolean tsc = 1;
+  UInt3 key_set_identifier = 2;
+}
+```
+
+Wrapper messages are not true typedefs. Python access remains ksi.key_set_identifier.value. Lower wrappers using explicit layout contracts, never name or single-field heuristics. Wrapping adds no implicit NAS tag, length or padding; explicitly declared encoding still applies. Load checks references, finite expansion, boundaries and constraint composition; reject unsupported or indeterminate layouts. Reuse must not introduce external procedure Context. Examples omit package/import; actual cross-package references follow standard Protobuf resolution. Not compiled.
+
 ## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
