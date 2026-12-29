@@ -454,6 +454,11 @@ SIZE 约束值。X.681 提供对象集，X.682 关联各列。Profile 确定位�
 
 静态计算在所有准入解释下须有唯一结果。动态计算须在实际执行阶段唯一确定。若相同的可用证据仍允许两种合法替代，须补充判别依据或排除该分支。例如可选字段固定为三个八位组时，宽度已知，存在性仍可能无法确定。见[计量案例](../../validation/nas/nas-schema-mapping.zh-CN.md#quant-nas)。
 
+<a id="budget-author"></a>
+### 2.6.11 可选字段与费用 · 提案
+
+声明存在性、依赖和形态可判定的时点。缺席结果即使不消费位也可能需要工作。同一规范化声明的等价写法在相同成本版本下必须到达相同的[逻辑请求](semantic-contracts.zh-CN.md#budget-contract)。字段选项不选择更便宜的调度。决策表特化由 [Load 裁决](compilation-design.zh-CN.md#ld-budget)。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。

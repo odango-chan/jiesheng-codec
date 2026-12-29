@@ -454,6 +454,11 @@ An author supplies protocol facts once, directly or via a versioned binding. Use
 
 A static computation must be unique across all admitted interpretations of its inputs. A dynamic computation needs a unique value at its actual phase. When two legal alternatives still share the available evidence, require a discriminator or exclude the case. For example a fixed three-octet optional field has a known width but its presence may still be undecidable. See [the measured cases](../../validation/nas/nas-schema-mapping.md#quant-nas).
 
+<a id="budget-author"></a>
+### 2.6.11 Optional fields and cost · PROPOSED
+
+Declare presence, dependencies, and when a shape is known. An absent result can require work even when it consumes no bits. Equivalent spellings of the same normalized declaration must reach the same [logical requests](semantic-contracts.md#budget-contract) under one cost version. No field option selects a cheaper schedule. A table specialization is a [Load decision](compilation-design.md#ld-budget).
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

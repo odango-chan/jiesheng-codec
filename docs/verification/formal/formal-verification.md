@@ -546,6 +546,23 @@ Use the [definition of R/E/A/F/K/P/B](../../design/generic-codec/grammar-coverag
 
 **Status.** Input partitions and totals are reproducible finite observations. The two schedules share semantic actions and use a toy scalar debit model. Agreement at full funding is conditional on those choices. The comparison omits the remaining ledger dimensions, compiler specialization, repeated-body internals, external calls and full protocol evidence. It establishes neither a lower bound on proof effort nor a speedup. QM-P1–P5 remain open.
 
+<a id="budget-proof"></a>
+### 12.19 Budget refinement after constructor reduction · BR-P1–P5 · PROPOSED
+
+Use the [versioned contract](../../design/schema/semantic-contracts.md#budget-contract). Fix an admitted Profile, direction, input, continuation and cost version. Quantify over reachable entry states, including outstanding holds, covered ranges and active ancestors. The reference is the independent directional specification with that cost version. The eleven-form comparison is a falsification experiment. A pass on it cannot discharge refinement.
+
+| ID | Claim and proof method | Counterexample to retain |
+|---|---|---|
+| BR-P1 · T0/T1 | Prove the version, site map and ordering are total on the admitted domain. Derive requests from source facts. Show that specialization needs no future input. | Fuse two decisions by inspecting a later invalid length before the first charge. |
+| BR-P2 · T2–T4 | Relate pending commits, cursor, occurrence, physical ownership, holds, usage, live state and peaks at matched logical sites. Induct on the finite plan and remaining repetition bound. Prove each silent interval terminates. | Same total, but a transfer was moved before a failing test. |
+| BR-P3 · T5/T6 | For each direction prove the funded branch and the refused branch of each request. Check equality at the threshold, one below when positive, and simultaneous deficits by dimension priority. Preserve the fault before unwind. | For demands 1 then 1 versus a single 2, budget 1 leaves one prior debit only in the former. Both refuse. |
+| BR-P4 · T3/T8 | Compose the return with an arbitrary admitted sibling. Reconcile frame release, rollback, no refunds, retained coverage and delegate settlement. Check specialization against ordinary composition and the source separately. | Both local results succeed at cost 1 versus 2. Budget 2 with a sibling costing 1 separates them. |
+| BR-P5 · T0/T5/T6/T8 | For cross-version comparisons state exactly which observations are projected away. Publish aggregate checks and conditional trace evidence separately. Exercise success, ordinary rejection and exhaustion. | Matching all final scalar totals still permits a different first refused dimension or earlier publication. |
+
+**Induction step.** At related states, derive equal next logical requests or equal ordinary terminals. Equal precharge state and ordered dimension tests give the same first failure or authorize both. In the former case prove no action effects and match cleanup. In the latter case preserve the relation after the committed debit and action, including ordinary faults. Apply the induction hypothesis to the remaining continuation. This requires the local simulation lemmas, not just monotone totals.
+
+**Finite check.** From [the reconstructed rows](../../validation/nas/nas-schema-mapping.md#budget-audit), compare the two integer intervals for each input and check unsigned and signed sums independently. Vary validation order as a negative control. Moving width validation before presence on a malformed send can remove a witness. Require ordered absolute logs to verify the jointly refused prefixes. No vector proof follows from a scalar sweep. All five obligations remain open.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

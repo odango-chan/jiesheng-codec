@@ -194,6 +194,23 @@ Count within a fragment and operation, then sum across disjoint namespaces. Unio
 
 **Decision rule.** Report equal-domain differences before considering throughput. If one side refuses where the other can proceed, a budget-preserving substitution fails for that schedule. Keep the new independent cost contract or prove a separate optimization against it. Fewer grammar tags alone cannot justify a smaller proof plan. See [quantitative proof obligations](../../verification/formal/formal-verification.md#quant-proof).
 
+<a id="budget-choice"></a>
+### 6.7 Six forms or eleven? · PROPOSED
+
+The decision criterion is whether each *independent effect* has a typed owner and a bounded execution rule. The [budget decomposition](../../validation/nas/nas-schema-mapping.md#budget-audit) tests the cost of two schedules. It cannot identify an optimal grammar.
+
+| Reduction | Reason to keep the reduction | Evidence that would reopen it |
+|---|---|---|
+| C5 → C4 | A typed absent result and a selected body share one guarded decision. | A supported presence rule needs a distinct effect beyond the guard, projection and declared receiver policy. |
+| C7 → C2 with C3/C4/C6 as needed | A unique advancing owner and proven child ends suffice on the admitted paths. The extra slot work is measurable. | A required, independently established layout cannot be ordered without a hidden interpreter, a second writer or a changed first fault. |
+| C8 → call edge | A typed edge can carry imports, checkpoint and frame lifetime. | An alias loses dynamic identity or cannot preserve unwind and costs. |
+| C9 → C1 | Bounded bytes use the primitive span contract. | Retention or exact replay needs an unmodeled operation. |
+| C11 → C4 | Typed keys support selection when the acquisition phase and inverse are fixed. | The miss, exclusion, alias or acquisition contract cannot be represented. |
+
+**Decision.** Retain six as the working grammar within [the stated domain](../schema/semantic-contracts.md#minimal-core). Reject a transparent swap of the two measured schedules. Reinstating only the old layout schedule in this sample would leave the four child-entry differences. Reinstating all eleven adds no demonstrated protocol capability here. Neither global minimality nor a net performance gain follows. Keep disputed paths outside unconditional admission.
+
+For a possible optimization, specialize adjacent optional slots into a finite decision table. Keep the [six-form logical requests](../schema/semantic-contracts.md#budget-contract) in order. If a branch would need a later fact, a different first refusal or unbounded row expansion, retain ordinary composition. A change to the logical prices is a separate version proposal. Require independent directional witnesses, all-prefix refinement and bounds on table size, live state and repeated work before accepting specialization.
+
 ## 7. From local lemmas to the whole design
 
 Use S for the source, D for the bound plan, d for direction, x for input and Q for budget. Src and Plan denote independent relations. Never generate both expectations with one translator. Observation O covers values or bytes, presence, retained information and end on success, or stage, class and location on failure. Compare sets when multiple outcomes are permitted.

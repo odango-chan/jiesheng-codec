@@ -377,6 +377,13 @@ The [finite comparison](../../validation/nas/nas-schema-mapping.md#quant-nas) is
 
 To evaluate fusing adjacent optional decisions, first replay the canonical new schedule with exact and deficient budgets. A constant index can share selection evidence. It may not read an inactive child, skip a charged transition or advance a diagnostic. Compare output, retained values and failures before measuring time. Keep instrumentation internal. No public API change.
 
+<a id="budget-runtime"></a>
+### 10.8 Preserving logical charges during fusion · PROPOSED / NOT_IMPLEMENTED
+
+Follow [LD-BUDGET](../schema/compilation-design.md#ld-budget). One physical lookup may supply multiple decisions. Advance the logical charge position in CallState separately. Do not reserve the sum in advance. At each request apply §7 of the [semantic contracts](../schema/semantic-contracts.md#charge-contract) before exposing its effects. Stop on the first failed request. Keep the original occurrence and source location for unwind.
+
+A fused pair with two unit requests and one unit left must reach the second request with the first unit spent. If the first action itself rejects, never request the second. Compare ordinary and specialized plans at each prefix, including both-denied cases. Report measured time and peak storage separately from logical debits. No public API or production change.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

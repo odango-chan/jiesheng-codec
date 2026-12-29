@@ -235,3 +235,10 @@ Build the following evidence internally per use site, binding and operation. App
 Follow [the evidence matrix](language-design.md#quant-derive). Retain the source site, units, direction, phase, producer set, admissible range, proof of uniqueness or distinguishing pair, and selected owner. Classify every field of a binding as constant, generated calculation or explicit policy. An unresolved required fact cannot become a default. An empty intersection rejects. Deduplicate only equivalent bindings, including their fault, recovery and accounting contracts.
 
 For measurement, intersect reachable rows with each operation's domain before counting. Keep aliases that affect inverse selection. Do not expand independent predicates into a Cartesian product just to report a higher baseline. Resolve direct semantic edges separately from the execution graph. Audit both projected and physical ranks. Preserve a witness for every retained row and a negative example at each reachable rejection site. A missing witness is a coverage gap. Record whether each number is structural, sampled or exhaustive over a bounded domain. See [the measurement contract](../generic-codec/grammar-coverage.md#measurement).
+
+<a id="ld-budget"></a>
+### 9.11 LD-BUDGET · Admission of a specialized schedule · PROPOSED
+
+Bind the [cost version and logical order](semantic-contracts.md#budget-contract) before selecting a physical schedule. Keep the source owner and phase of each reachable transfer, entry, test, body and return. Reference shared definitions by use site. An occurrence index comes from the active call. Do not materialize all repetitions.
+
+For a table that combines two guards, first prove that the second guard's inputs are available on exactly the required paths. Map each row back to the ordered requests, including absent slots. Bound table growth and intermediate storage. If this evidence is missing, retain the admitted ordinary plan. If the required underlying binding itself is unresolved, reject that binding at Load. No implicit legacy fallback. Verify with [BR-P1–P5](../../verification/formal/formal-verification.md#budget-proof).

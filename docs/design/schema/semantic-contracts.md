@@ -1344,6 +1344,17 @@ Fix a cost version and initial budget. An observation includes the first refused
 
 The [two-vocabulary measurement](../generic-codec/grammar-coverage.md#measurement) compares illustrative schedules and explicitly projects away some effects. Agreement of the reduced traces does not prove §16.4. Require full refinement only against the chosen new directional source and cost contract. No old Schema or old budget compatibility follows.
 
+<a id="budget-contract"></a>
+#### 16.4.2 Which budget must a plan preserve? · PROPOSED
+
+Distinguish a **language choice** from a **plan substitution**. For a fixed Profile, operation and cost version, take the ordered logical requests from the directional source rules in §7, before specialization. Each request identifies its source site, dynamic occurrence, phase, owner, full delta and failure location. The rules use only facts available at that point. Their unit prices and ordering cannot be recovered from the optimized Plan. Bind an explicit version before claiming exact budget equivalence.
+
+For the six-form candidate, retain the §7.3 entry and transfer charges. A reached optional child has a C2 transfer and C4 entry even on absence. Charge its actual test once. Absence consumes no body bytes. A rejected preliminary shape check reaches no later slot. A message edge retains frame and transaction obligations without a separate C8 entry. These are logical costs. An extra implementation lookup cannot change the contract. Its physical work still needs a bound.
+
+Within that version, require §16.4 on **every reachable prefix**, including the budget left to a sibling. For a failed precharge, preserve the failed request, first deficient dimension, previous debits, unwind and publication. No partial effect or refund is allowed. Only a finite internal step with no observable effect or independent resource demand may silently intervene. A conservative bound alone discharges a safety obligation, never this substitution obligation.
+
+Across versions, report directional protocol behavior under sufficient resources separately from budget compatibility. Changing the price of absence requires a new cost decision even if the wire language is unchanged. Do not silently raise a caller limit, shift a check past a fault or compensate on a later path. See [schedule decision](../generic-codec/grammar-coverage.md#budget-choice) and [proof plan](../../verification/formal/formal-verification.md#budget-proof).
+
 ### 16.5 Admissible and rejected domains
 
 Define:
