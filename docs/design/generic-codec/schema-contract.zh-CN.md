@@ -135,6 +135,61 @@ BITS、LENGTH、COUNT、SELECTOR、BOUNDARY 属于编码参数。SIZE 不生成�
 
 示例：RAND 的值大小固定为 16 octets；TV 格式不生成 L。另一种假设的 TLV 字段可采用 8-bit 长度前缀，同时要求值大小为 4～16 octets。长度 3 或 17 即使可由前缀表示，也违反 SIZE 约束。该 TLV 是合成示例，不代表具体 NAS IE。COUNT 与集合 SIZE 同理：前者定义线上计数，后者限制元素数量。
 
+### 2.6 ASN.1 标准分工与公共 SIZE 约束
+
+| 标准 | 设计参考 |
+|---|---|
+| X.680 | 抽象类型、子类型约束 |
+| X.681 | 信息对象与开放类型 |
+| X.682 | 通用约束与组件关系 |
+| X.683 | 参数化与复用 |
+| X.690 | BER/CER/DER 编码 |
+| X.691 | PER 编码 |
+
+依据 [X.680 (2021) §51.5.2–51.5.4](https://www.itu.int/rec/T-REC-X.680-202102-I/en)，SIZE 单位由父类型确定。
+
+| 类型 | SIZE 单位 |
+|---|---|
+| BIT STRING | bit |
+| OCTET STRING | octet |
+| SEQUENCE OF / SET OF | 元素 |
+| Character String | 字符，而非 octet |
+
+公共约束仅支持当前候选的固定值与闭区间。零值有效；范围端点必须显式存在，MIN 不大于 MAX。完整 ASN.1 集合运算暂不支持。LENGTH 的编码单位仍须明确。BIT STRING 的逻辑位数不能仅从 bytes 容器长度推断。
+
+候选定义（尚未编译）：
+
+```protobuf
+message SizeRange {
+  optional uint64 MIN = 1;
+  optional uint64 MAX = 2;
+}
+message SizeConstraint {
+  oneof constraint {
+    uint64 FIXED = 1;
+    SizeRange RANGE = 2;
+  }
+}
+message OctetStringOptions {
+  SizeConstraint SIZE = 1;
+}
+// FieldOptions extension, provisional number.
+extend google.protobuf.FieldOptions {
+  OctetStringOptions OCTET_STRING = 50011;
+}
+```
+
+```protobuf
+message AuthenticationParameterRand {
+  bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
+}
+message VariableValue {
+  bytes value = 1 [(OCTET_STRING).SIZE.RANGE = { MIN: 4 MAX: 16 }];
+}
+```
+
+RAND 是实际 NAS 实例；VariableValue 为合成实例。固定大小不再提供第二种简写。旧 BITS/OCTETS fixture 暂保留，待统一迁移及 CI 验证。
+
 ## 3. 公共类型与复用
 
 **Registration Request 共享八位组（见本节末尾示例）**
