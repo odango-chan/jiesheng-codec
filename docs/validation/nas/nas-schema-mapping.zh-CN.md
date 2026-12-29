@@ -2642,6 +2642,92 @@ message FiveGsRegistrationResult {
 
 * 沿用[局部计费模型](#inherit-pb)，每项检查或动作耗一个工作单位，每个新取得的载体耗一个字节。测试每次取得载体前截断、成功、父级后期失败和 Encode 溢出。另加两个互不相交掩码的续行。4,115 条 Decode 路径和 5,245 条 Encode 路径加配对续行，共 372,805 个预算切点，局部首错、用量、游标及发布一致。颠倒优先级改变 18,392 个结果。对共享载体重复扣费改变 2,500 个定向结果。强制取第 8 位改变 509 个受测掩码。另对 427 个外框比较 235,380 个切点，结果一致。两侧共用事件观察器。这些有限检查未覆盖完整 NAS 引擎、全部错误组合或机器证明。跟踪 [BT-P1–P6](../../verification/formal/formal-verification.zh-CN.md#bit-proof)。
 
+<a id="scalar-nas"></a>
+### 4.1.42 公共选项与存在性推导 · 提案 / 有限测试
+
+R 为 ca-schemas `73b5a7c`、Schema 2.4.0、Registry v8。P 为[紧排基线](#bit-nas)。[U](../../design/schema/language-design.zh-CN.md#scalar-author) 将字段信息移入公共选项并恢复空角色。S 再试用局部八位组参数。[规则语言研究](#syntax-nas)单独计量。全部 833 条规则原样保留。本次比较不引入争议协议关系的修正。
+
+#### 总体与精简量
+
+[461 个所有者](scalar-types-v8.csv)包括 58 个消息、177 个 IE 与 226 个辅助类型。保留 3 个空定义。[1,930 对字段](scalar-fields-v8.csv)含 737 个消息引用，其中 94 个为 repeated，另有 258 个枚举字段、386 个 uint32、5 个 uint64、362 个 bool、181 个 bytes 及 1 个 string。保留 35 个真实 oneof 组。比较全部 427 个直接 IE 使用位置。
+
+| 步骤 | 字段字符 | 含 PACK | 顶层 proto 字节 | 含导入的描述符字节 |
+|---|---:|---:|---:|---:|
+| P | 153,101 | 154,425 | 1,785,546 | 1,016,398 |
+| 仅省略空角色 | 151,331 | 152,655 | — | — |
+| 再将公共信息统一改用 WIRE | 150,987 | 152,311 | — | — |
+| U 加入 BITS | 150,607 | 151,931 | 1,783,477 | 1,016,038 |
+| S 再换算八位组 | 150,576 | 151,900 | 1,783,474 | 1,016,065 |
+
+每字段取一行，不含缩进、注释和换行。55 条 PACK 合计 1,324 个字符，按固定项另加。未变的前缀和类型选项只计入源文件字节口径。中间两行只量文本。U 缩短 462 个字段，涉及 177 个所有者。其余 1,468 个不变。节省 1,770 + 344 + 380 = 2,494 字符，含 PACK 减少 1.62%。超过 80、100、120 字符的字段从 891、548、268 个变为 880、544、268 个。P95 仍为 150。长规则标识仍在。
+
+800 个 F 聚合中有 344 个转为公共语法。WIRE 覆盖 306 个字段，其中 73 个 bool、113 个 uint32、2 个 uint64、82 个枚举、32 个 bytes、4 个嵌套窗口。BITS 覆盖 38 个位宽，其中 23 个 uint32、1 个 uint64、14 个枚举。嵌套窗口承载 RemoteUePortRange，保留子布局。185 对界限中有 170 对约束无符号字段，15 对属于 bytes。保留单位。只有 57 对移入 WIRE。
+
+剩余 456 个 F 字段按声明中首个非公共属性互斥归类。布局 93、委托 105、长度 75、计数 23、尾部 12、选择器或编码或来源域 76、值来源 66、重数 4、仅解码 1、外层宽度 1。分组避免重复计数。此数是当前方案的上界，尚未证明语法最小性。
+
+U 留下 515 个裸字段、344 个公共选项与 1,071 个 NAS 字段选项，其中 76 个 M、370 个 O、169 个 C、456 个 F。NAS 出现次数从 1,533 降至 1,071。所有带选项字段从 1,533 降至 1,415。字段扩展名从 4 个增至 6 个。另保留 2 个消息选项和 5 个原有外层选项名。全部 [29 个属性名](scalar-params-v8.csv)仍在使用，其中 5 个共享。按字段扩展、聚合属性、PREFIX、PACK 各计一次，P = 1,533 + 3,454 + 58 + 55 = 5,100，U = 1,415 + 2,625 + 791 + 58 + 55 = 4,944。若另计 38 个 BITS 直接取值则为 4,982。位宽事实仍完整保留。
+
+#### 精简停止点
+
+66 个带显式位宽的 bytes 字段中，[32 个替换项](scalar-sizes-v8.csv)均需锚点。其余 32 个带委托或选择，2 个只带 C 和位宽。S 将 N3iwfIpv4v6Address.ipv4_address 的 `at: 1 bits: 32` 改写成 `at: 1 size: 4`。相对 U 仅省 31 个字段字符和 3 个源文件字节，描述符增加 27 字节。FiveGsmCapability.spare_octets 从第 4 个八位组起占 80 位，父区允许 1 至 13 个八位组。把容量当作必有的 10 个八位组会排除短形。建议采用 U。
+
+[118 个空角色](scalar-roles-v8.csv)各占 15 字符。579 个原生 optional 中，478 个 O、99 个 C、2 个 M。全部猜作 O 会错分 101 个。489 个目标绑定中，179 个 C、285 个 O、25 个 F。全部猜作 C 会错分 310 个。RemoteUeContext 的字段 5 和 6 也有普通消息存在性，但没有 optional 标签。
+
+* 按 [U 准入规则](../../design/schema/compilation-design.zh-CN.md#ld-scalar)，在 FiveGmmCapability 恢复 72 个 O，在 FiveGsNetworkFeatureSupport 恢复 20 个，在 UeSecurityCapability 恢复 16 个。例如 `optional bool eea7 = 17;` 仍能区分显式假与缺席。
+* 在 Non3gppDelayBudgetEntry 恢复 1 个 C，在 ReceivedMbsInformation 恢复 3 个，在 EcsAddress 恢复 6 个。ECS 包含有争议的指示关系。修改该关系时恢复显式角色并重新准入。复现 v8 不能裁决协议争议。
+
+以下完整类型沿用编译模块的导入、同级类型和注册表。AMF 集合标识跨八位组。末尾包过滤器字段由 `R-NON-3GPP-DELAY-BUDGET-PACKET-FILTERS` 提供守卫。前面的计数和元素声明仍保留关联。
+
+```protobuf
+message FiveGsGutiIdentity {
+  option (NAS.PACK) = LOW;
+  uint32 mcc_digit_1 = 1 [(BITS) = 4];
+  uint32 mcc_digit_2 = 2 [(BITS) = 4];
+  uint32 mcc_digit_3 = 3 [(BITS) = 4];
+  uint32 mnc_digit_3 = 4 [(BITS) = 4];
+  uint32 mnc_digit_1 = 5 [(BITS) = 4];
+  uint32 mnc_digit_2 = 6 [(BITS) = 4];
+  uint32 amf_region_id = 7 [(BITS) = 8];
+  uint32 amf_set_id = 8 [(WIRE) = { at: 5 bits: 10 }];
+  uint32 amf_pointer = 9 [(WIRE) = { at: 6 msb: 6 bits: 6 }];
+  uint32 five_g_tmsi = 10 [(WIRE) = { at: 7 bits: 32 }];
+  reserved 11 to 30;
+}
+
+message Non3gppDelayBudgetEntry {
+  option (nascodec.v1.nas_wire) = {
+    fixed_bit_regions {
+      bit_octet: 3
+      bit_msb: 8
+      bit_width: 6
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.37.2"
+      notes: "bits 8..3 of the flag octet are spare and coded as zero"
+    }
+  };
+  uint32 non_3gpp_delay_budget_value = 1 [(WIRE) = { at: 1 bits: 16 }];
+  bool packet_filter_present = 2 [(WIRE) = { at: 3 msb: 1 }];
+  bool qfi_present = 3 [(WIRE) = { at: 3 msb: 2 }];
+  optional uint32 number_of_qfis = 4 [(NAS.C) = { bits: 8 count: "R-COUNT-DELAY-BUDGET-QFIS" }];
+  repeated QosFlowIdentifierValue qfis = 5 [(NAS.F) = { layout: "R-NON-3GPP-DELAY-BUDGET-QFI-ELEMENT" counted_by: "number_of_qfis" }];
+  optional PacketFilterList packet_filters = 6;
+}
+```
+
+<a id="scalar-tests"></a>
+#### 复现与边界
+
+[CI](https://github.com/odango-chan/jiesheng-codec/actions/runs/52560270367) · [proto / pyi / CSV](https://github.com/odango-chan/jiesheng-codec/actions/runs/52560270367/artifacts/18159299673) · [工作流](https://github.com/odango-chan/jiesheng-codec/blob/9313e4120ecc4f8e15dca83d61d310061477fcb5/.github/workflows/nas-defaults.yml) · [WIRE / BITS](https://github.com/odango-chan/jiesheng-codec/blob/9313e4120ecc4f8e15dca83d61d310061477fcb5/experiments/poc/nas-defaults/nas_scalar.proto) · [R / P / U / S](https://github.com/odango-chan/jiesheng-codec/blob/9313e4120ecc4f8e15dca83d61d310061477fcb5/experiments/poc/nas-defaults/scalars.py) · [SIZE / O / C](https://github.com/odango-chan/jiesheng-codec/blob/9313e4120ecc4f8e15dca83d61d310061477fcb5/experiments/poc/nas-defaults/size_probe.py) · [掩码](https://github.com/odango-chan/jiesheng-codec/blob/9313e4120ecc4f8e15dca83d61d310061477fcb5/experiments/poc/nas-defaults/scalar_vectors.py) · [LSP](https://github.com/odango-chan/jiesheng-codec/blob/9313e4120ecc4f8e15dca83d61d310061477fcb5/experiments/poc/nas-defaults/navigate.py)
+
+工作流以 protoc 3.21.12 隔离编译四棵源码树。比较 Python 生成的 461 个类身份、1,930 个字段探针及 501 个存根顶层类 AST。规范化元数据与 IE 使用位置均和 R 一致。重建后 28 处原始 MSB 差异继承自 P。锚点省略最高位时默认为 8。等价范围排除原始选项、注释与描述符序列化结果。编译后的规则文件描述符逐字节一致。
+
+Pyright 1.1.405 在 P、U、S 各命中 461 个类与 1,929 个直接字段。`FiveGsRegistrationType.for` 与 Python 关键字冲突，需辅助入口。Buf 1.76.0 在 U、S 各命中 344 个公共选项、791 个公共属性、1,184 个 NAS 扩展、2,625 个 NAS 属性、427 个 IE 引用、310 个其他消息引用、436 个外框与 55 个 PACK 值。实测使用语言服务器定义请求。未测试图形界面或 Python 直达 proto。
+
+* 独立 SIZE 样例接纳显式单位的 4 个八位组、4 个成员、9 位（占 2 字节）和 0 个八位组。语义检查拒绝整数 SIZE、列表按八位组限制和缺失单位。PB 接受短 token，须另行检查约束。另拒绝 8 个角色和 6 个宽度或单位变异。
+* 在 U 中通过 PB 往返 324 个 Boolean 存在状态及 20 个消息状态。检查 80 个抽象守卫组合，拒绝 40 个证据丢失变异。分别从编译后的注册表读取目标谓词。枚举 PRESENT 和数值操作数的整个位宽域，含保留码。10 个守卫共 908 组赋值，其中 126 组为真。两个方向与两种存在状态产生 3,632 个局部判定，结果一致。删除关系会多放行 1,816 个组合。组合中可能有不可达项，不能当作合法报文数。
+
+U 和 S 分别复现 P 的位台账。重跑[掩码实验](#bit-tests)，各比较 474,880 个提取和 14,968 个写入。372,805 个局部预算截点与 235,380 个外框截点的观察结果一致。反转优先级改变 18,392 个局部结果。重复扣费改变 2,500 个定向结果。检查共用观察器，覆盖模型内局部消费、首错与发布。完整引擎等价、畸形报文组合、运行时精化及 [SC-P1–P6](../../verification/formal/formal-verification.zh-CN.md#scalar-proof) 仍待验证。
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。

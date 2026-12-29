@@ -2,6 +2,8 @@
 
 Define naming, ASN.1 mapping, Protobuf representation and author extensibility. See [Type system](type-system.md) for execution contracts and [Language–Rust–formal assurance correspondence](language-implementation-proof.md) for the mapping into implementation and proof obligations. Original section identifiers are retained during migration.
 
+[Recommended Schema syntax · proposal U](#scalar-author)
+
 <a id="asn1-principle"></a>
 
 ## Language design principle · ASN.1 terminology and declarative constraints
@@ -19,7 +21,7 @@ Use [the vocabulary audit](#asn1-audit), [type examples](type-system.md#asn1-val
 
 Use standard ASN.1 spelling in prose, for example `BIT STRING` and `SEQUENCE OF`. In Protobuf option identifiers replace spaces with underscores, as in `BIT_STRING` and `SEQUENCE_OF`. Keep `oneof`, `repeated` and `optional` in native syntax. Use snake_case for business fields. Names such as `Bit3` and `UInt3` belong to the reusable type library. A type name implies no layout.
 
-Use uppercase for typed options and framing names. After explicit import, prefer short names such as `(BITS)` and `(M).TLV` where they resolve uniquely. Qualify ambiguous or unrelated packages. See §2.12 for the layered package candidate. The following CI evidence uses the earlier nas package.
+Use uppercase for typed options and framing names. After explicit import, prefer short names such as `(BITS)` and `(NAS.M) = { form: TLV }` where they resolve uniquely. Qualify ambiguous or unrelated packages. See §2.12 for the layered package candidate. The following CI evidence uses the earlier nas package.
 
 CI verified: protoc 3.21.12; uppercase BITS and M.TLV; qualified/unqualified descriptor byte equality in nas and nas.fivegmm; unrelated package rejection. [CI evidence](https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744).
 
@@ -531,10 +533,127 @@ B shortens many framed sites. A single form in a single aggregate makes a duplic
 Keep [aggregate A](#surface-author). A profile can opt a complete, anchored record into one allocation direction. This selects **positions at compilation**. It never changes the significance of a value or authorizes a read. With no selection, declaration order supplies no coordinates. Keep existing unlocated fields under their layout contract.
 
 * LOW allocates from the least significant free end of an octet. HIGH allocates from the most significant end and can continue across octets. The [encoding rules](encoding-rules.md#bit-encoding) define anchors and barriers.
-* Use the [typed width contract](type-system.md#bit-types). Omit an empty parameter-only option when the record and scalar type determine everything. Preserve a presence marker even with no parameters.
+* Use the [typed width contract](type-system.md#bit-types). Omit an empty parameter-only option when the record and scalar type determine everything. P preserves empty presence markers. See [the two exceptions in U](#scalar-author).
 * An explicit anchor includes an octet. In this profile a missing MSB at an anchor means bit 8. A predicted slot omits both coordinates. Reject a lone MSB. Keep order separate from field numbers and from the runtime presence pattern.
 
 The [NAS experiment](../../validation/nas/nas-schema-mapping.md#bit-nas) adds one message extension. Its spelling and number are experimental. A change of direction, order or width invalidates the affected owner and its use sites. Review the resolved layout diff before migration.
+
+<a id="scalar-author"></a>
+### 2.6.21 Recommended Schema syntax · U · PROPOSED
+
+Use [aggregate A](#surface-author) with [static allocation P](#bit-author). U extracts common parameters and permits two scoped omissions. Start with native proto3 declarations. Keep names, numbers, reserved intervals, presence, order and real oneof groups. The following complete IE uses the trial imports. See [compiled examples and migration costs](../../validation/nas/nas-schema-mapping.md#scalar-nas).
+
+```protobuf
+syntax = "proto3";
+package ca.protocol.nas.v1;
+
+import "nascodec/v1/nas_options.proto";
+import "nas_compact.proto";
+import "nas_scalar.proto";
+
+message NasKeySetIdentifier {
+  option (nascodec.v1.nas_ie) = {
+    name: "NAS key set identifier"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "9.11.3.32"
+    table: "9.11.3.32.1"
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  };
+  option (NAS.PACK) = LOW;
+
+  uint32 nas_key_set_identifier = 1 [(BITS) = 3];
+  bool tsc = 2;
+  reserved 3 to 22;
+}
+```
+
+**Choose the value type first.** BOOLEAN maps to `bool`. The unsigned INTEGER subset uses `uint32` or `uint64`. ENUMERATED uses `enum` with a separate code policy. OCTET STRING uses `bytes`. A BIT STRING backed by bytes also needs a logical bit count and padding policy. Use `string` only with a defined text encoding. Keep Boolean and BitN as design notation. Wrapper messages would change assignment and presence. See [type and constraint rules](type-system.md#scalar-types).
+
+| Structure | Declaration | Additional evidence |
+|---|---|---|
+| SEQUENCE | `message` | Declaration order within the layout. Field numbers identify PB members. |
+| SEQUENCE OF | `repeated` | Element layout, progress, repetition and an independent stop condition. |
+| CHOICE | `oneof` | Effective selector, code domain, scope, branch window and unknown case. A synthetic optional group supplies no selector. |
+| Open dispatch | [Object set](#object-sets) | Unique key and result type. A component relation binds the governing instance. Keep opaque and ignored outcomes distinct. |
+| Constraints | [Typed predicates](#declarative-constraints) | Resolve field targets and direction in the Registry. Preserve necessity, sufficiency, diagnostics and applicability separately. |
+
+**Choose at most one field option.** Import the public definitions in package `ca.protocol`. Use the short name in a descendant package when unique. Otherwise qualify it. The NAS package owns the frames and roles. Read the rows in order.
+
+| Decision | Spelling | Admission |
+|---|---|---|
+| Fully determined | bare | Native field, [inherited header](#inherit-author), proven packed slot or one of the two omissions below. |
+| Protocol presence | `(NAS.M)`, `(NAS.C)`, `(NAS.O)` | Mandatory, conditional or optional at this use. Put all local overrides inside the same aggregate. |
+| Width only | `(BITS) = 3` | Positive bit width of an unsigned integer or enum in a verified packed record. |
+| Common placement or bounds | `(WIRE) = { at: 5 bits: 10 }` | Nonempty subset of `at msb bits lo hi`. Validate against the type. |
+| Other field facts | `(NAS.F)` | No M/C/O role. Keep links, provenance, overrides and any common parameters together. |
+
+**Empty roles.** Only a versioned U profile may recover a bare `proto3_optional` field this way. Recover O for a packed Boolean with no condition binding. Recover C for an unpacked message with exactly one EXECUTABLE, BOTH, BICONDITIONAL target binding. Require the same owner, field and reviewed defaults. Reject unresolved bare optionals. Keep explicit roles for unreviewed modules, changing relations and nonempty overrides. See [admission](compilation-design.md#ld-scalar).
+
+**Parameter dictionary.** Uppercase names select options and constants. Lowercase names describe typed properties. Use [frame and unit rules](encoding-rules.md#scalar-encoding). Keep explicit zero, false and UNSET overrides. A missing property inherits only a documented default.
+
+| Keys | Meaning |
+|---|---|
+| `form iei min_octets max_octets` | V, TV, TV4, LV, LV_E, TLV, TLV_E. Identifier and local bounds on V. |
+| `at msb bits lo hi` | Local octet, high bit, physical span, inclusive lower and upper constraints. |
+| `role source order` | HEADER or SPARE, WIRE or DELEGATED or ABSENT override, explicit slot order. |
+| `layout count counted_by length width tail delegate check` | Element layout, count rule, sibling counter field, length derivation, length-width rule, placement, delegation and consistency. Only the counter names a sibling here. |
+| `selector code code_kind origin ancestor` | Governing field, case value, discriminator domain, lookup scope and named ancestor. |
+| `multiplicity decode_only value_bits omit_li` | UNSET, REQUIRED_LIST or OPTIONAL_LIST override, storage policy, enclosing value span and suppression of a length-indicator annotation. |
+
+Select `NAS.PREFIX` from MM, SM and PROTECTED only on an exact header match. `NAS.PACK` is OFF unless LOW or HIGH is proven for the owner. Keep the existing `nascodec.v1` options `nas_file nas_message nas_ie nas_wire nas_envelope` for registry, message, IE, fixed regions and envelope. Use [rule declarations](#syntax-author) for the residual grammar. U adds no executable constructor. SIZE remains a [typed constraint experiment](../../validation/nas/nas-schema-mapping.md#scalar-tests). The current proposal keeps physical widths in bits.
+
+#### Reading a complete message and a CHOICE
+
+These declarations belong to their respective modules. Retain the original metadata text for traceability. A historical reference to field metadata in the header policy now resolves through the prefix. The Authentication Request illustrates mandatory V and LV, plus optional TV, TLV and TLV_E. Its EAP field still has a registry link. The QoS parameter illustrates case selection by code. Keep the separate direction rule `R-QFD-EPS-BEARER-IDENTITY-MO` for the audit. For a list, fixed spare area and conditional branch see [the delay-budget example](../../validation/nas/nas-schema-mapping.md#scalar-nas).
+
+```protobuf
+message AuthenticationRequest {
+  option (NAS.PREFIX) = MM;
+  option (nascodec.v1.nas_message) = {
+    name: "AUTHENTICATION REQUEST"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "8.2.1"
+    table: "8.2.1.1.1"
+    message_type_code: 86
+    extended_protocol_discriminator: 126
+    direction: "network to UE"
+    significance: "dual"
+    mandatory_ie_count: 7
+    optional_ie_count: 3
+    schema_version: "2.4.0"
+    field_number_policy: "stable ABI namespace; field numbers are not IEIs"
+    mandatory_header_presence_policy: "The mandatory header fields are plain proto3 scalars or enums with implicit presence (no has_presence). A 5GS NAS header field is always present on the wire, so there is no absent-versus-default distinction at message level. A codec consumer must encode all header fields from their (nascodec.v1.nas) metadata and must never use ProtoBuf presence or the proto3 default value to decide whether to emit them."
+  };
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1;
+  SecurityHeaderType security_header_type = 2;
+  uint32 spare_half_octet = 3;
+  Nas5gmmMessageType message_type = 4;
+  NasKeySetIdentifier ng_ksi = 5 [(NAS.M) = { form: V at: 4 msb: 4 bits: 4 }];
+  uint32 spare_half_octet_2 = 6 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 at: 4 bits: 4 role: SPARE source: WIRE }];
+  Abba abba = 7 [(NAS.M) = { form: LV }];
+  optional AuthenticationParameterRand authentication_parameter_rand = 8 [(NAS.O) = { form: TV iei: 0x21 }];
+  optional AuthenticationParameterAutn authentication_parameter_autn = 9 [(NAS.O) = { form: TLV iei: 0x20 }];
+  optional EapMessage eap_message = 10 [(NAS.O) = { form: TLV_E iei: 0x78 max_octets: 1500 }];
+  reserved 900 to 999;
+}
+
+message QosFlowParameter {
+  QosFlowParameterIdentifier identifier = 1 [(WIRE) = { at: 1 bits: 8 }];
+  uint32 length = 2 [(NAS.F) = { at: 2 bits: 8 length: "R-LENGTH-QOS-FLOW-PARAMETER-CONTENTS" }];
+  oneof value {
+    FiveQi five_qi = 3 [(NAS.F) = { selector: "identifier" code: 0x01 code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID }];
+    QosFlowBitRate gfbr_uplink = 4 [(NAS.F) = { selector: "identifier" code: 0x02 code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID }];
+    QosFlowBitRate gfbr_downlink = 5 [(NAS.F) = { selector: "identifier" code: 0x03 code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID }];
+    QosFlowBitRate mfbr_uplink = 6 [(NAS.F) = { selector: "identifier" code: 0x04 code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID }];
+    QosFlowBitRate mfbr_downlink = 7 [(NAS.F) = { selector: "identifier" code: 0x05 code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID }];
+    AveragingWindow averaging_window = 8 [(NAS.F) = { selector: "identifier" code: 0x06 code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID }];
+    EpsBearerIdentityParameter eps_bearer_identity = 9 [(NAS.F) = { selector: "identifier" code: 0x07 code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID }];
+    UnknownQosFlowParameter unknown = 15 [(NAS.F) = { selector: "identifier" }];
+  }
+}
+```
 
 ### 2.7 Shared numeric constraints and option layering
 

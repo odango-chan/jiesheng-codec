@@ -108,6 +108,15 @@ Flags ::= BIT STRING { first(0), third(2) } (SIZE (3))
 
 若非负码采用恒等映射，最大已分配码为 h，则 max(1, bit_length(h)) 是下界。保留编号、未映射码、域内空洞、未来扩展和载体填充均需单独处理。宿主枚举保留号和受限发送域都不能确定接收位宽。须显式给出位宽或另行论证固定载体。见[枚举审计](../../validation/nas/nas-schema-mapping.zh-CN.md#bit-enums)。
 
+<a id="scalar-types"></a>
+### 2.4 公共标量与受约束值 · 提案
+
+分开定义值集合、宿主表示与线缆跨度。按 ITU-T X.680 (02/2021) §51.5.2–4，SIZE 对 BIT STRING 数位，对 OCTET STRING 数八位组，对字符类型数字符，对 SEQUENCE OF 或 SET OF 数成员。INTEGER 使用值约束。`INTEGER (0..7)` 可放进 3 位，也能占整个八位组。Boolean 有两个值。其单比特默认值要求[线缆证据](#bit-types)。
+
+先解析类型和计量对象，再展开 `lo hi`。无符号整数限制数值。已确认为八位组串时限制八位组数。Profile 确认单位前保留原界限。仅凭 bytes 载体无法区分位串、紧排数字或原始八位组。拒绝单位未知、负大小、区间倒置、交集为空或端点不可表示。区分缺席、存在但为空以及数值零。大小为零可以合法，零位读取仍可无效。
+
+保留原生 PB 访问方式和现有枚举类。包装会引入嵌套存在性并改变生成 API。未知码和保留码须保留到 Profile 作出处置。见[推荐声明](language-design.zh-CN.md#scalar-author)及[单位对照](../../validation/nas/nas-schema-mapping.zh-CN.md#scalar-tests)。
+
 ## 3. 组合类型
 
 | 类型 | 执行规则 | Load 检查 |

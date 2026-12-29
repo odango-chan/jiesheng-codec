@@ -474,3 +474,12 @@ TV4 展开为 TV。类别 1 同时给出四位值宽。HEADER 与 SPARE 不带�
 * 仅按声明分配一次。可选值缺席不能移动后继槽位。运行时另行检查载体可用性。一个载体中的两个不相交掩码只合并各自获准的位。共享物理获取只扣费一次。保持每个逻辑事件及原有优先级。
 
 [准入](compilation-design.zh-CN.md#ld-bit) · [实际载体](../../validation/nas/nas-schema-mapping.zh-CN.md#bit-carriers)
+
+<a id="scalar-encoding"></a>
+### 7.9 单位与参数名 · 提案
+
+分别解析[值约束](type-system.zh-CN.md#scalar-types)和线缆区间。设计记法 `BITS(n)` 展开为公共定义中的 `bits: n`。固定锚点取 `start = 8 × (at − 1) + (8 − msb)`。半开区间的终点为 `start + bits`。按[§7.8](#bit-encoding)检查算术、掩码、活动父区及分配方向。跨度不授权扩张父区。
+
+IE 使用位置的 `min_octets max_octets` 限制扣除 T 与 L 后的值区。`value_bits` 作用于外层值。`length` 绑定长度派生，`width` 指向长度字段位宽规则，`bits` 描述物理跨度。长度规则可以改变实际适用的位宽。`omit_li` 只抑制注解。`count` 绑定计数关系，`counted_by` 标识同级计数器。SIZE 无法推导计数变换、停止条件或被忽略尝试的成本。
+
+仅固定、对齐、直接占满且无变换的八位组切片可将值大小 n 等同于位宽 8n。换算前检查乘积。[S 实验](../../validation/nas/nas-schema-mapping.zh-CN.md#scalar-nas)只验证坐标换算。短尾、填充、委托与 CHOICE 窗口保持显式。

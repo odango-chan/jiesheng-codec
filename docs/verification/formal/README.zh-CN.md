@@ -16,6 +16,8 @@
 
 [精简 PB 及 ASN.1 关系](formal-verification.zh-CN.md#syntax-proof) · [字段对照](../../validation/nas/nas-schema-mapping.zh-CN.md#syntax-nas)
 
+[标量与角色义务](formal-verification.zh-CN.md#scalar-proof) · [有限测试](../../validation/nas/nas-schema-mapping.zh-CN.md#scalar-tests)
+
 [位推导义务](formal-verification.zh-CN.md#bit-proof) · [掩码测试](../../validation/nas/nas-schema-mapping.zh-CN.md#bit-tests)
 
 [PB 写法义务](formal-verification.zh-CN.md#surface-proof) · [全量对照](../../validation/nas/nas-schema-mapping.zh-CN.md#surface-nas)

@@ -381,3 +381,14 @@ Identify the exact option definitions and import closure before interpreting any
 2. Apply the profile width default before [allocation](encoding-rules.md#bit-encoding). With an anchor, resolve the MSB default **before** projecting a use site or interning a plan. An accessor returning zero for an absent property cannot supply this default.
 3. Accept order inference only in a fully classified record. Check declaration order, every field width, anchors, fixed regions, group boundaries and exclusive masks. Exclude dynamic movement, real CHOICE, repetition and unresolved delegation from this candidate. Retain explicit layouts outside that subset. Preserve protobuf optional presence.
 4. Keep source coordinates and resolved masks separately. Revalidate dependent sites after a reorder, insert, type/default change or fixed-region edit. Compare the complete resolved footprint before accepting an automated rewrite. Failure to compact leaves the explicit source available for its usual checks. An invalid explicit packing request is an admission error.
+
+<a id="ld-scalar"></a>
+### 9.25 Resolving common options and omitted presence · PROPOSED
+
+Read the descriptor set with imports, field labels, explicit option presence and the complete registry. Bind the [syntax version](language-design.md#scalar-author) to the compilation unit. Do not infer the version from imports. A fully bare file can use the same defaults. Build a reverse index by fully qualified declaration and field. Check number and owner identity before mapping each use.
+
+1. Reject competing options even if their numbers agree. Expand BITS to the single width property. Lift WIRE through the same typed parameter resolver as F. Validate ownership, bounds, width, anchor and type before sharing.
+2. Inspect `proto3_optional` on an otherwise bare field. Use the two disjoint U cases. A message's ordinary presence and a synthetic oneof alone are insufficient. Resolve and attach the complete predicate, direction, relation and source. A missing, duplicate or weakened required link fails admission.
+3. Resolve header and type defaults, then local exceptions and layout. Compare the [canonical record](semantic-contracts.md#scalar-contract) at every use. Preserve both field and binding source locations for diagnostics.
+
+A deleted nonempty option can leave exactly the same text as a legitimate omission. Syntax alone cannot detect this loss. Require a reviewed resolved diff for migration. Invalidate dependents on changes to profile version, PACK, field shape, source order, predicate or imports. Without that control keep explicit markers. Trial extension numbers require allocation review before release.

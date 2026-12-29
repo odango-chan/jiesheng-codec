@@ -24,6 +24,8 @@
 
 [SY-P1–P6](../../verification/formal/formal-verification.md#syntax-proof) · [Authoring](language-design.md#syntax-author) → [elaboration](compilation-design.md#ld-syntax) → [execution](../generic-codec/rust-runtime.md#syntax-runtime) → [field evidence](../../validation/nas/nas-schema-mapping.md#syntax-nas)
 
+[SC-P1–P6](../../verification/formal/formal-verification.md#scalar-proof) · [Syntax](language-design.md#scalar-author) → [Types](type-system.md#scalar-types) → [Units](encoding-rules.md#scalar-encoding) → [Semantics](semantic-contracts.md#scalar-contract) → [Admission](compilation-design.md#ld-scalar) → [Execution](../generic-codec/rust-runtime.md#scalar-runtime) → [Evidence](../../validation/nas/nas-schema-mapping.md#scalar-tests)
+
 [BT-P1–P6](../../verification/formal/formal-verification.md#bit-proof) · [Allocation](language-design.md#bit-author) → [Widths](type-system.md#bit-types) → [Masks](semantic-contracts.md#bit-contract) → [Load](compilation-design.md#ld-bit) → [Execution](../generic-codec/rust-runtime.md#bit-runtime) → [Evidence](../../validation/nas/nas-schema-mapping.md#bit-tests)
 
 [PB-P1–P6](../../verification/formal/formal-verification.md#surface-proof) · [Authoring](language-design.md#surface-author) → [Normalization](semantic-contracts.md#surface-contract) → [Diagnostics](compilation-design.md#ld-surface) → [Execution](../generic-codec/rust-runtime.md#surface-runtime) → [Generated classes and navigation](../../validation/nas/nas-schema-mapping.md#surface-nas)

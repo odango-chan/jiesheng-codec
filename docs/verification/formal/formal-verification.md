@@ -779,6 +779,22 @@ Fix the [effective layout relation](../../design/schema/semantic-contracts.md#bi
 
 [Finite NAS checks](../../validation/nas/nas-schema-mapping.md#bit-tests) cover one snapshot, physical masks and local event models. They do not discharge the universal quantifiers or establish a Rust refinement.
 
+<a id="scalar-proof"></a>
+### 12.33 Common scalar options and role reconstruction · SC-P1–P6 · PROPOSED
+
+Fix the profile version, source and target declaration graphs, complete registry, import closure, directions and resource schedule. Let E expand [U](../../design/schema/language-design.md#scalar-author) under [loader admission](../../design/schema/compilation-design.md#ld-scalar). Require `E(U(P)) ≡ P` for the admitted migration domain and `E(E(x)) = E(x)` on canonical facts. Composition with the earlier bit and inheritance obligations then relates the migration to the snapshot. The target observation is the [ordered trace](../../design/schema/semantic-contracts.md#scalar-contract).
+
+| Obligation | Required argument and falsifier |
+|---|---|
+| SC-P1 · T0–T1 | Construct a bijection preserving package, declaration, tag, reserved ranges, labels, real alternatives, generated API and use-site identity. Mutate a tag or insert a scalar wrapper. Check descriptor and stub witnesses separately. |
+| SC-P2 · T1–T2 | Prove unit checking, exact arithmetic and preservation of the accepted value set. Vary a padded bit string, a multibyte element, empty size, zero width and overflow. Reject unit confusion before execution. |
+| SC-P3 · T1–T4 | Show that each omitted role has unique evidence and preserves the original predicate under every operand valuation. Remove or duplicate a binding, switch direction or weaken the relation. Check unknown operands and absent versus present-empty. |
+| SC-P4 · T2–T4 | Prove equal relative anchors, masks, element order and active child windows by layout induction. Vary short parents, shared bits, guards, aliasing, selector scope and count transforms. Change an import and check invalidation. |
+| SC-P5 · T5–T7 | Couple Decode and Encode steps by the original event sequence. At each cut preserve budget, failure ordering, cursor, recovery and uncommitted state. Test truncation, invalid values, repeated charging and priority reversal. Restrict round-trip claims to the supported fidelity domain. |
+| SC-P6 · T0–T8 | Compose expansion, plan sharing and [runtime refinement](../../design/generic-codec/rust-runtime.md#scalar-runtime). Check every entry path with an independent observer. Inject a stale compiled dependency and a late publication fault. Require no visible partial output. |
+
+[Finite evidence](../../validation/nas/nas-schema-mapping.md#scalar-tests) covers concrete declarations, known guard operands and local traces. Closure requires a proof or an explicit bounded claim per obligation. Successful navigation does not establish wire semantics. No obligation is marked proved.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

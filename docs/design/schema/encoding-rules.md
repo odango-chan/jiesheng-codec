@@ -474,3 +474,12 @@ Start at octet 1 with eight free bits. An explicit anchor overrides the predicti
 * Allocation runs once over declarations. A missing optional value cannot shift a later slot. Test available carriers separately at runtime. For two disjoint masks in one carrier, merge only authorized bits. A shared physical acquisition is charged once. Preserve each logical event and its original priority.
 
 [Admission](compilation-design.md#ld-bit) · [Concrete carriers](../../validation/nas/nas-schema-mapping.md#bit-carriers)
+
+<a id="scalar-encoding"></a>
+### 7.9 Units and named parameters · PROPOSED
+
+Resolve the [value constraint](type-system.md#scalar-types) independently of the wire interval. `BITS(n)` in design notation expands to `bits: n` inside the common specification. At a fixed anchor use `start = 8 × (at − 1) + (8 − msb)`. The half-open interval ends at `start + bits`. Check arithmetic, masks, active parent and allocation direction under [§7.8](#bit-encoding). A span gives no authority to extend the parent.
+
+At an IE use site `min_octets max_octets` constrain the value region after removing T and L. `value_bits` applies to the enclosing value. `length` binds derivation, `width` selects the length field width rule and `bits` describes a physical span. A length rule can change which width applies. `omit_li` suppresses metadata only. `count` binds the count relation and `counted_by` identifies its sibling. SIZE cannot infer the counter transform, stop condition or cost of ignored attempts.
+
+Only a fixed, aligned, direct octet slice with exact occupancy and no transformation can equate a value size n with a width of 8n. Check the product before conversion. The [S trial](../../validation/nas/nas-schema-mapping.md#scalar-nas) tests the conversion of coordinates only. Keep short tails, padding, delegates and CHOICE windows explicit.

@@ -499,6 +499,13 @@ After [admission](../schema/compilation-design.md#ld-surface), execution receive
 
 Consume the [compiled positions](../schema/compilation-design.md#ld-bit) without a direction switch per field. Store immutable relative spans or mask fragments. Keep the active origin, available limit, acquired carriers and staged writes local to the call. Reuse only under the same origin, instance and lifetime. Check availability before a load. Never shift by the host word size. Use bounded fragments for wider values. Preserve sibling bits, fixed values and parent rollback. Coalescing a physical load must preserve logical first failure and all prior charges. No new public API or execution budget dimension follows.
 
+<a id="scalar-runtime"></a>
+### 10.22 Scalar normalization at the loader boundary · PROPOSED
+
+The [loader](../schema/compilation-design.md#ld-scalar) resolves common options and role evidence before interning. Share immutable type kernels only with identical execution parameters. Keep use-specific path, direction, parent, guard and error provenance at the calling edge. Preserve typed measures through checked conversion. Do not key execution on author spelling or add a role lookup per packet.
+
+Decode keeps parent authorization before access. Encode measures active content independently and stages masked writes. Preserve the original charge order and commit boundary. Inject failure at every charge, check and publication point under [SC-P5–P6](../../verification/formal/formal-verification.md#scalar-proof). This is a design obligation.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

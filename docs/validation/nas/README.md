@@ -30,6 +30,8 @@
 
 [Retained syntax](nas-schema-mapping.md#syntax-nas) · [PB examples](nas-schema-mapping.md#syntax-pb) · [653 rules](syntax-rules-v8.csv) · [1,930 declarations](syntax-declarations-v8.csv)
 
+[Public options](nas-schema-mapping.md#scalar-nas) · [Fields](scalar-fields-v8.csv) · [Owners](scalar-types-v8.csv) · [Roles](scalar-roles-v8.csv) · [Size trial](scalar-sizes-v8.csv) · [Properties](scalar-params-v8.csv)
+
 [Bit audit](nas-schema-mapping.md#bit-nas) · [Fields](bit-fields-v8.csv) · [Owners](bit-types-v8.csv) · [Enums](bit-enums-v8.csv) · [Fixed regions](bit-fixed-v8.csv) · [Pairs](bit-pairs-v8.csv)
 
 [Three PB surfaces](nas-schema-mapping.md#surface-nas) · [Field declarations](surface-fields-v8.csv) · [Mutations](surface-errors-v8.csv)

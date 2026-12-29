@@ -778,6 +778,22 @@ EX-P2 对构造归纳。将具体推导投影至两个子项即可证明加法�
 
 [NAS 有限检查](../../validation/nas/nas-schema-mapping.zh-CN.md#bit-tests)覆盖一个快照、物理掩码及局部事件模型。全称量化命题及 Rust 精化仍未证明。
 
+<a id="scalar-proof"></a>
+### 12.33 公共标量选项与角色恢复 · SC-P1–P6 · 提案
+
+固定 Profile 版本、源与目标声明图、完整注册表、导入闭包、方向和资源调度。令 E 在[加载准入](../../design/schema/compilation-design.zh-CN.md#ld-scalar)下展开 [U](../../design/schema/language-design.zh-CN.md#scalar-author)。在准入迁移域要求 `E(U(P)) ≡ P`，对规范事实要求 `E(E(x)) = E(x)`。再与前序位布局和继承义务组合，关联到固定快照。目标观察量为[有序轨迹](../../design/schema/semantic-contracts.zh-CN.md#scalar-contract)。
+
+| 义务 | 所需论证与反例 |
+|---|---|
+| SC-P1 · T0–T1 | 建立双射，保持包、声明、编号、保留范围、标签、真实分支、生成 API 和使用位置身份。变异字段号或引入标量包装。分别检查描述符和存根证据。 |
+| SC-P2 · T1–T2 | 证明单位检查、精确算术及可接受值集合保持。变异带填充位串、多字节成员、空大小、零宽度与溢出。执行前拒绝单位混淆。 |
+| SC-P3 · T1–T4 | 证明每个省略角色的证据唯一，且对每个操作数赋值保持原谓词。删除或重复绑定、改变方向或弱化关系。检查未知操作数及缺席与存在但为空的区别。 |
+| SC-P4 · T2–T4 | 按布局归纳证明相对锚点、掩码、元素顺序和活动子窗口相同。变异短父区、共享位、守卫、别名、选择器作用域与计数变换。改变导入并检查失效。 |
+| SC-P5 · T5–T7 | 按原始事件序列耦合 Decode 与 Encode 步骤。每个截点保持预算、失败顺序、游标、恢复和未提交状态。测试截断、非法值、重复扣费及优先级反转。往返结论限于支持的保真域。 |
+| SC-P6 · T0–T8 | 组合展开、计划共享及[运行时精化](../../design/generic-codec/rust-runtime.zh-CN.md#scalar-runtime)。以独立观察器检查每条入口路径。注入失效编译依赖和发布后期故障。要求无外部可见的部分输出。 |
+
+[有限证据](../../validation/nas/nas-schema-mapping.zh-CN.md#scalar-tests)覆盖具体声明、已知守卫操作数和局部轨迹。关闭每项义务需要证明或明确的有界结论。跳转成功无法证明线缆语义。各项均未标记为已证明。
+
 ## 13. 历史 Core Model 方案（已被取代）
 
 早期 [Core Model 方案](history/core-model-design-2026-12-28.md)仅作为历史资料保留。当前类型域和独立语义的规范性设计是 [semantic-contracts.md](../../design/schema/semantic-contracts.zh-CN.md)。本文必须与当前权威文档对齐，不得回到历史方案。

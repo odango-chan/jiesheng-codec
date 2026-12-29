@@ -108,6 +108,15 @@ A Boolean can default to one bit only for a profile that assigns false and true 
 
 For a nonnegative identity code map with greatest assigned code h, max(1, bit_length(h)) is a lower bound. Reserved numbers, unmapped codes, range holes, future extensions and carrier padding require independent treatment. Neither a host enum reservation nor a restricted send domain establishes the receive width. Require explicit width or a separately justified fixed carrier. See the [enumeration audit](../../validation/nas/nas-schema-mapping.md#bit-enums).
 
+<a id="scalar-types"></a>
+### 2.4 Public scalars and constrained values · PROPOSED
+
+Separate the value set, its host representation and its wire span. Under ITU-T X.680 (02/2021) §51.5.2–4, SIZE counts bits for BIT STRING, octets for OCTET STRING, characters for character strings and components for SEQUENCE OF or SET OF. INTEGER uses a value restriction. `INTEGER (0..7)` fits in 3 bits and can also occupy a full octet. A Boolean has two values. Its single-bit default requires [wire evidence](#bit-types).
+
+Elaborate `lo hi` only after resolving the type and measurement. For unsigned integers constrain the value. For a confirmed octet string constrain the octet count. Preserve the original bounds until the profile confirms the unit. A bytes carrier alone cannot distinguish a bit string, packed digits or raw octets. Reject an unknown unit, negative size, reversed range, empty intersection or unrepresentable endpoint. Distinguish absent, present-empty and zero. A zero size can be legal even when a zero-width read is invalid.
+
+Keep primitive PB access and existing enum classes. A wrapper would introduce nested presence and a different generated API. Preserve unknown and reserved codes through the profile decision. See [recommended declarations](language-design.md#scalar-author) and [unit controls](../../validation/nas/nas-schema-mapping.md#scalar-tests).
+
 ## 3. Composite types
 
 | Type | Execution rule | Load check |

@@ -1479,6 +1479,15 @@ Compare the explicit and inferred records at a common origin. For each field and
 
 For a carrier x, mask M and aligned value v, a write yields (x AND NOT M) OR (v AND M) within the carrier width. Writes commute on disjoint masks. This says nothing about commuting checks, errors or charges. For overlapping masks require mutually exclusive active writers or a separately justified alias contract. A shorter active parent truncates authorization. It never changes slot allocation. See [BT-P1–P6](../../verification/formal/formal-verification.md#bit-proof).
 
+<a id="scalar-contract"></a>
+#### 16.4.16 Erasure of scalar abbreviations · PROPOSED
+
+Fix a version, resolved registry, use path and direction. Compare each normalized field by identity, host presence, effective role, value predicate with unit, ordered wire intervals and masks, selector, guard, extent, delegation, recovery and ordered charge sites. Retain source attribution separately. Define erasure only for [admitted inputs](compilation-design.md#ld-scalar).
+
+For an inferred C with predicate g, the local satisfaction test is `present ⇔ g` in each admitted direction. O supplies no such equation. Keep independent framing and reception rules. If an operand is unavailable, preserve the original dependency or failure exit. Never substitute false. For a packed optional Boolean distinguish absence from a present zero and keep the allocated slot fixed.
+
+The target is equality of the observable trace for each input and initial budget. Compare ordered attempts, consumption, value or output bytes, remaining resources, first error with path and offset, and publication or rollback. Equal declarations alone leave composition and runtime refinement open. See [SC-P1–P6](../../verification/formal/formal-verification.md#scalar-proof).
+
 ### 16.5 Admissible and rejected domains
 
 Define:

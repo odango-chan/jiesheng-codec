@@ -2,6 +2,8 @@
 
 定义语言命名、ASN.1 映射、Protobuf 表达及作者扩展。类型执行合同见[类型体系](type-system.zh-CN.md)；Language 到 Rust 实现设计及形式化义务的映射见[对应关系设计](language-implementation-proof.zh-CN.md)。迁移阶段保留原章节编号。
 
+[推荐 Schema 语法总览 · U 提案](#scalar-author)
+
 <a id="asn1-principle"></a>
 
 ## Language 设计原则 · ASN.1 术语与声明式约束
@@ -19,7 +21,7 @@
 
 正文使用 ASN.1 标准拼写，如 `BIT STRING` 和 `SEQUENCE OF`。Protobuf 选项标识符用下划线代替空格，写成 `BIT_STRING` 和 `SEQUENCE_OF`。原生语法保留 `oneof`、`repeated` 和 `optional`。业务字段用 snake_case。`Bit3` 和 `UInt3` 等名称属于可复用类型库。类型名不隐含布局。
 
-类型化选项和编码格式名采用大写。显式导入后，在能唯一解析时优先使用 `(BITS)` 和 `(M).TLV` 等短名。有歧义或来自无关包时加限定名。分层包候选见 §2.12。下列 CI 证据使用早期 nas 包。
+类型化选项和编码格式名采用大写。显式导入后，在能唯一解析时优先使用 `(BITS)` 和 `(NAS.M) = { form: TLV }` 等短名。有歧义或来自无关包时加限定名。分层包候选见 §2.12。下列 CI 证据使用早期 nas 包。
 
 使用 protoc 3.21.12 验证了大写 BITS 和 M.TLV。在 nas 及 nas.fivegmm 中，限定名称与简写生成的 Descriptor 字节一致；无关 package 中的简写被拒绝。[CI 记录](https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744).
 
@@ -531,10 +533,127 @@ B 缩短了许多有外框声明。在单一聚合中书写格式，实测编译
 保留[聚合写法 A](#surface-author)。Profile 可为具有固定基点的完整记录显式选择一种分配方向。该选项在**编译时确定位置**。它不改变值的高低位含义，也不授予读取权限。未选择时，不从声明顺序获取坐标。原本未定位的字段继续遵循布局合同。
 
 * LOW 从八位组的低位端开始分配。HIGH 从高位端开始分配，可跨八位组延续。[编码规则](encoding-rules.zh-CN.md#bit-encoding)规定锚点和停止条件。
-* 采用[有类型的位宽合同](type-system.zh-CN.md#bit-types)。当记录和标量类型能确定全部参数时，可移除空的纯参数选项。存在性标记即使没有参数也须保留。
+* 采用[有类型的位宽合同](type-system.zh-CN.md#bit-types)。当记录和标量类型能确定全部参数时，可移除空的纯参数选项。P 保留空的存在性标记。另见 [U 的两种例外](#scalar-author)。
 * 显式锚点包含八位组编号。本 Profile 在锚点缺省 MSB 时取第 8 位。由顺序推导的槽位同时省略两项坐标。拒绝单独给出的 MSB。声明顺序、字段号及运行时存在模式彼此独立。
 
 [NAS 试验](../../validation/nas/nas-schema-mapping.zh-CN.md#bit-nas)增加一个消息扩展。拼写和编号均属试验。方向、顺序或位宽变动会使相应所有者及其使用位置的旧结果失效。迁移前评审核算后的布局差异。
+
+<a id="scalar-author"></a>
+### 2.6.21 推荐 Schema 语法总览 · U · 提案
+
+采用[聚合写法 A](#surface-author) 和[静态分配 P](#bit-author)。U 提取公共参数，并允许在两种限定条件下省略标记。先写原生 proto3 声明。保留名称、编号、保留区间、存在性、顺序和真实 oneof 组。下面是采用试验导入路径的完整 IE。另见[编译实例与迁移成本](../../validation/nas/nas-schema-mapping.zh-CN.md#scalar-nas)。
+
+```protobuf
+syntax = "proto3";
+package ca.protocol.nas.v1;
+
+import "nascodec/v1/nas_options.proto";
+import "nas_compact.proto";
+import "nas_scalar.proto";
+
+message NasKeySetIdentifier {
+  option (nascodec.v1.nas_ie) = {
+    name: "NAS key set identifier"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "9.11.3.32"
+    table: "9.11.3.32.1"
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  };
+  option (NAS.PACK) = LOW;
+
+  uint32 nas_key_set_identifier = 1 [(BITS) = 3];
+  bool tsc = 2;
+  reserved 3 to 22;
+}
+```
+
+**先选值类型。** BOOLEAN 对应 `bool`。非负 INTEGER 子集用 `uint32` 或 `uint64`。ENUMERATED 用 `enum` 并单独定义码点策略。OCTET STRING 用 `bytes`。用字节承载 BIT STRING 时还须给出有效位数及填充策略。仅在文本编码明确时使用 `string`。Boolean 与 BitN 用于设计记法。换成包装消息会改变赋值与存在性。见[类型与约束](type-system.zh-CN.md#scalar-types)。
+
+| 结构 | 声明 | 还需要的证据 |
+|---|---|---|
+| SEQUENCE | `message` | 布局中的声明顺序。字段号标识 PB 成员。 |
+| SEQUENCE OF | `repeated` | 元素布局、进展、重数与独立停止条件。 |
+| CHOICE | `oneof` | 有效选择器、码域、作用域、分支窗口及未知项处置。optional 合成组不提供选择器。 |
+| 开放分派 | [对象集](#object-sets) | 唯一键与结果类型。组件关系绑定支配实例。区分不透明保留与忽略。 |
+| 约束 | [有类型谓词](#declarative-constraints) | 在 Registry 解析目标字段和方向。分开保留必要性、充分性、诊断和适用性。 |
+
+**每字段至多选一个扩展。** 导入 `ca.protocol` 包中的公共定义。在后代包能唯一解析时用短名，否则加限定名。NAS 包拥有外框和角色。按下表顺序选择。
+
+| 选择 | 写法 | 准入条件 |
+|---|---|---|
+| 信息完整 | 裸字段 | 原生字段、[继承的公共头](#inherit-author)、已证实的紧排槽位或下述两种省略。 |
+| 协议存在性 | `(NAS.M)`、`(NAS.C)`、`(NAS.O)` | 本使用位置为必选、条件或可选。所有局部覆盖写入同一聚合。 |
+| 只有位宽 | `(BITS) = 3` | 已验证紧排记录中的无符号整数或枚举，位宽为正。 |
+| 公共定位或范围 | `(WIRE) = { at: 5 bits: 10 }` | `at msb bits lo hi` 的非空子集。按类型校验。 |
+| 其他字段事实 | `(NAS.F)` | 没有 M/C/O 角色。关联、来源、覆盖及公共参数写在一起。 |
+
+**空角色。** 仅明确选用 U 版本的 Profile 可以这样恢复裸 `proto3_optional` 字段。紧排 Boolean 没有条件绑定时恢复 O。未紧排的消息字段有且仅有一个 EXECUTABLE、BOTH、BICONDITIONAL 目标绑定时恢复 C。要求所有者、字段及评审过的默认值一致。无法判定的裸可选字段拒绝加载。未评审模块、关系调整中或有非空覆盖时显式保留角色。见[加载准入](compilation-design.zh-CN.md#ld-scalar)。
+
+**参数字典。** 选项和常量大写，有类型的属性小写。采用[外框与单位规则](encoding-rules.zh-CN.md#scalar-encoding)。保留显式覆盖的零、假和 UNSET。只继承有定义的默认值。
+
+| 键 | 含义 |
+|---|---|
+| `form iei min_octets max_octets` | V、TV、TV4、LV、LV_E、TLV、TLV_E。标识及 V 的局部边界。 |
+| `at msb bits lo hi` | 局部八位组、最高位、物理跨度、含端点的下界与上界约束。 |
+| `role source order` | HEADER 或 SPARE，WIRE、DELEGATED 或 ABSENT 来源覆盖，显式槽位顺序。 |
+| `layout count counted_by length width tail delegate check` | 元素布局、计数规则、同级计数字段、长度派生、长度位宽规则、放置、委托与一致性。仅同级计数项指向字段。 |
+| `selector code code_kind origin ancestor` | 支配字段、分支值、判别码域、查找范围与具名祖先。 |
+| `multiplicity decode_only value_bits omit_li` | UNSET、REQUIRED_LIST 或 OPTIONAL_LIST 覆盖，存储策略，外层值跨度和长度指示注解抑制。 |
+
+头部完全匹配才选择 `NAS.PREFIX` 的 MM、SM 或 PROTECTED。`NAS.PACK` 默认 OFF，须证明本类型适用 LOW 或 HIGH。保留现有 `nascodec.v1` 的 `nas_file nas_message nas_ie nas_wire nas_envelope`，分别承载注册表、消息、IE、固定位区和信封。剩余语法见[规则声明](#syntax-author)。U 不新增可执行构造子。SIZE 保留为[有类型约束实验](../../validation/nas/nas-schema-mapping.zh-CN.md#scalar-tests)。当前提案仍用位数描述物理宽度。
+
+#### 完整消息与 CHOICE 的读法
+
+以下声明分属各自模块。原有元数据文字保留以便追溯。头部策略中历史字段元数据引用现在通过前缀解析。鉴权请求展示必选 V、LV 和可选 TV、TLV、TLV_E。EAP 字段仍有注册表关联。QoS 参数展示按码选择分支。此次对照保留独立方向规则 `R-QFD-EPS-BEARER-IDENTITY-MO`。列表、固定备用区与条件分支见[时延预算实例](../../validation/nas/nas-schema-mapping.zh-CN.md#scalar-nas)。
+
+```protobuf
+message AuthenticationRequest {
+  option (NAS.PREFIX) = MM;
+  option (nascodec.v1.nas_message) = {
+    name: "AUTHENTICATION REQUEST"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "8.2.1"
+    table: "8.2.1.1.1"
+    message_type_code: 86
+    extended_protocol_discriminator: 126
+    direction: "network to UE"
+    significance: "dual"
+    mandatory_ie_count: 7
+    optional_ie_count: 3
+    schema_version: "2.4.0"
+    field_number_policy: "stable ABI namespace; field numbers are not IEIs"
+    mandatory_header_presence_policy: "The mandatory header fields are plain proto3 scalars or enums with implicit presence (no has_presence). A 5GS NAS header field is always present on the wire, so there is no absent-versus-default distinction at message level. A codec consumer must encode all header fields from their (nascodec.v1.nas) metadata and must never use ProtoBuf presence or the proto3 default value to decide whether to emit them."
+  };
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1;
+  SecurityHeaderType security_header_type = 2;
+  uint32 spare_half_octet = 3;
+  Nas5gmmMessageType message_type = 4;
+  NasKeySetIdentifier ng_ksi = 5 [(NAS.M) = { form: V at: 4 msb: 4 bits: 4 }];
+  uint32 spare_half_octet_2 = 6 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 at: 4 bits: 4 role: SPARE source: WIRE }];
+  Abba abba = 7 [(NAS.M) = { form: LV }];
+  optional AuthenticationParameterRand authentication_parameter_rand = 8 [(NAS.O) = { form: TV iei: 0x21 }];
+  optional AuthenticationParameterAutn authentication_parameter_autn = 9 [(NAS.O) = { form: TLV iei: 0x20 }];
+  optional EapMessage eap_message = 10 [(NAS.O) = { form: TLV_E iei: 0x78 max_octets: 1500 }];
+  reserved 900 to 999;
+}
+
+message QosFlowParameter {
+  QosFlowParameterIdentifier identifier = 1 [(WIRE) = { at: 1 bits: 8 }];
+  uint32 length = 2 [(NAS.F) = { at: 2 bits: 8 length: "R-LENGTH-QOS-FLOW-PARAMETER-CONTENTS" }];
+  oneof value {
+    FiveQi five_qi = 3 [(NAS.F) = { selector: "identifier" code: 0x01 code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID }];
+    QosFlowBitRate gfbr_uplink = 4 [(NAS.F) = { selector: "identifier" code: 0x02 code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID }];
+    QosFlowBitRate gfbr_downlink = 5 [(NAS.F) = { selector: "identifier" code: 0x03 code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID }];
+    QosFlowBitRate mfbr_uplink = 6 [(NAS.F) = { selector: "identifier" code: 0x04 code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID }];
+    QosFlowBitRate mfbr_downlink = 7 [(NAS.F) = { selector: "identifier" code: 0x05 code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID }];
+    AveragingWindow averaging_window = 8 [(NAS.F) = { selector: "identifier" code: 0x06 code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID }];
+    EpsBearerIdentityParameter eps_bearer_identity = 9 [(NAS.F) = { selector: "identifier" code: 0x07 code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID }];
+    UnknownQosFlowParameter unknown = 15 [(NAS.F) = { selector: "identifier" }];
+  }
+}
+```
 
 ### 2.7 公共数值约束与 Option 分层
 
