@@ -794,6 +794,22 @@ EX-P2 对构造归纳。将具体推导投影至两个子项即可证明加法�
 
 [有限证据](../../validation/nas/nas-schema-mapping.zh-CN.md#scalar-tests)覆盖具体声明、已知守卫操作数和局部轨迹。关闭每项义务需要证明或明确的有界结论。跳转成功无法证明线缆语义。各项均未标记为已证明。
 
+<a id="rel-proof"></a>
+### 12.34 规则关联与选择器作用域 · RL-P1–P6 · 提案
+
+固定封闭的注册表与导入图、已评审的迁移清单、原生描述符身份、支持的使用路径、方向及预算。按[关联关系](../../design/schema/semantic-contracts.zh-CN.md#rel-contract)比较显式和展开声明。先对每个活动实例建立局部等价，再通过有序布局组合和共享计划模拟提升。
+
+| 义务 | 目标与反例 |
+|---|---|
+| RL-P1 · T0–T1 | 证明类型化目标关联完整且宿主身份保持。删除或重复规则，更换所有者或将真实组换成合成组。要求[准入](../../design/schema/compilation-design.zh-CN.md#ld-rel)在发布前失败。 |
+| RL-P2 · T1–T4 | 对每个已解析键和活动作用域比较逐行查找与双向索引。保留成员号、载荷、存在性、守卫、兜底及未就绪结果。交换同类型成员、丢弃零码或代入字段号。 |
+| RL-P3 · T2–T4 | 证明默认及分支[测量与计数](../../design/schema/encoding-rules.zh-CN.md#rel-encoding)相等。变异方向、计数来源、常量、备选列表、位宽及缺席的别名。要求父区授权和进展一致。 |
+| RL-P4 · T3–T5 | 按授权读取、活动分支、值、游标、首个诊断和局部恢复耦合 Decode。逐前缀截断，追加后置哨兵并单独缩短子区。 |
+| RL-P5 · T3–T4, T6–T7 | 按所选键、输入测量、冲突检查和输出字节独立耦合 Encode。变异显式零、错误分支、超长值或冲突长度。往返仅限支持的保真域。 |
+| RL-P6 · T0–T8 | 经共享后保持事件顺序、扣费、来源归属、回滚及[执行身份](../../design/generic-codec/rust-runtime.zh-CN.md#rel-runtime)。使过期目标失效，在各扣费和提交点注入失败。比较独立轨迹。 |
+
+[NAS 试验](../../validation/nas/nas-schema-mapping.zh-CN.md#rel-tests)提供有界证据。若干切片共用观察器。协议符合性和独立实现精化尚待验证。全部义务保持开放。
+
 ## 13. 历史 Core Model 方案（已被取代）
 
 早期 [Core Model 方案](history/core-model-design-2026-12-28.md)仅作为历史资料保留。当前类型域和独立语义的规范性设计是 [semantic-contracts.md](../../design/schema/semantic-contracts.zh-CN.md)。本文必须与当前权威文档对齐，不得回到历史方案。

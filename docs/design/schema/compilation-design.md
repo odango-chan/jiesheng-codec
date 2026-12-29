@@ -392,3 +392,20 @@ Read the descriptor set with imports, field labels, explicit option presence and
 3. Resolve header and type defaults, then local exceptions and layout. Compare the [canonical record](semantic-contracts.md#scalar-contract) at every use. Preserve both field and binding source locations for diagnostics.
 
 A deleted nonempty option can leave exactly the same text as a legitimate omission. Syntax alone cannot detect this loss. Require a reviewed resolved diff for migration. Invalidate dependents on changes to profile version, PACK, field shape, source order, predicate or imports. Without that control keep explicit markers. Trial extension numbers require allocation review before release.
+
+<a id="ld-rel"></a>
+### 9.26 Target indexes and CHOICE binding · PROPOSED
+
+Activate [V](language-design.md#rel-author) only for an identified module version and its complete import closure. Build indexes before interning. Key field targets by fully qualified owner and field, checking tag and kind. Keep use path, effective direction and guard for instantiation. Reject a duplicate even when source order would give a deterministic winner.
+
+| Evidence | Projection on fields without a protocol presence option |
+|---|---|
+| Length target | Derivation and its optional width-rule reference. |
+| Count target | Counter relation. Index the primary list separately. Derive a sibling alias only for a unique same-owner pair without an explicit opt-out. |
+| Repeated element type | Unique applicable layout for the exact qualified element. Exclude storage-only fields and singular uses. |
+| Placement segment or consistency membership | Recover the rule identity for each named field. Preserve segment order and the original validation point. |
+| Delegate | Keep the rule ID. Only a versioned profile can default the source of a delegated bytes field without fixed width. Preserve explicit exceptions. |
+
+Read real oneof declarations separately from synthetic optional groups. Validate key scope, tag, payload type, domain and fallback. Reject duplicate keys, missing evidence for guarded arms, incompatible sources and out-of-domain codes. Apply no fallback to an unavailable key. Build both key-to-member and member-to-key constraints. Keep additional directional predicates on the selected member.
+
+A missing incoming rule can leave a valid bare declaration. Check the migration against a reviewed inventory of expected typed targets, including absence and exclusions. Do not consult the old field options to reconstruct the new ones. Reject stale inventory, lost edges and conflicting explicit claims with both source locations. Invalidate dependent plans after any target, scope, guard or profile change. A [normalized diff](semantic-contracts.md#rel-contract) is essential at migration.

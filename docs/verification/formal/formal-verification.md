@@ -795,6 +795,22 @@ Fix the profile version, source and target declaration graphs, complete registry
 
 [Finite evidence](../../validation/nas/nas-schema-mapping.md#scalar-tests) covers concrete declarations, known guard operands and local traces. Closure requires a proof or an explicit bounded claim per obligation. Successful navigation does not establish wire semantics. No obligation is marked proved.
 
+<a id="rel-proof"></a>
+### 12.34 Rule associations and selector scope · RL-P1–P6 · PROPOSED
+
+Fix a closed registry and import graph, reviewed migration inventory, native descriptor identities, supported use paths, directions and budgets. Compare explicit and expanded declarations using [the association relation](../../design/schema/semantic-contracts.md#rel-contract). First establish local equivalence for every active occurrence. Lift it by composition over the ordered layout, then by simulation of the shared plan.
+
+| Obligation | Claim and falsification |
+|---|---|
+| RL-P1 · T0–T1 | Prove complete typed target joins and preservation of host identity. Delete or duplicate a rule. Change an owner or replace a real group with a synthetic one. Require [admission](../../design/schema/compilation-design.md#ld-rel) to fail before publication. |
+| RL-P2 · T1–T4 | Compare row scan with both lookup directions for each resolved key and active scope. Preserve tag, payload, presence, guard, fallback and unresolved outcome. Swap same-type members, drop a zero code or substitute a tag. |
+| RL-P3 · T2–T4 | Prove [measure and count](../../design/schema/encoding-rules.md#rel-encoding) equality for defaults and cases. Vary the direction, count origin, constant, alternate list, width and absent alias. Require equal parent authorization and progress. |
+| RL-P4 · T3–T5 | Couple Decode by authorized reads, active branch, value, cursor, first diagnostic and local recovery. Truncate every prefix. Add a following sentinel and shorten only the child. |
+| RL-P5 · T3–T4, T6–T7 | Independently couple Encode by selected key, measured input, conflict checks and emitted bytes. Vary an explicit zero, mismatched arm, oversized value or conflicting length. Limit round trips to the supported fidelity domain. |
+| RL-P6 · T0–T8 | Preserve event order, charges, source attribution, rollback and [execution identity](../../design/generic-codec/rust-runtime.md#rel-runtime) through sharing. Invalidate a stale target and inject failure at every charge and commit point. Compare independent traces. |
+
+The [NAS run](../../validation/nas/nas-schema-mapping.md#rel-tests) provides bounded witnesses. The comparison uses a shared observer for several slices. It does not close protocol conformance or independent implementation refinement. All obligations remain open.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

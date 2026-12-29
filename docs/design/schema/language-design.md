@@ -2,7 +2,7 @@
 
 Define naming, ASN.1 mapping, Protobuf representation and author extensibility. See [Type system](type-system.md) for execution contracts and [Language–Rust–formal assurance correspondence](language-implementation-proof.md) for the mapping into implementation and proof obligations. Original section identifiers are retained during migration.
 
-[Recommended Schema syntax · proposal U](#scalar-author)
+[Recommended Schema syntax · proposal U](#scalar-author) · [Rule links and CHOICE · proposal V](#rel-author)
 
 <a id="asn1-principle"></a>
 
@@ -654,6 +654,55 @@ message QosFlowParameter {
   }
 }
 ```
+
+<a id="rel-author"></a>
+### 2.6.22 V · Shared CHOICE selectors and structural rule links · PROPOSED
+
+V extends [U](#scalar-author) for modules with a closed, versioned registry. Choose one source for each fact. Keep protocol presence declarations unchanged. Within a real PB oneof, put the common selector on the group. Keep the wire code on its arm. For a length or count, let the registry identify the field by a typed reference. Keep overrides local. See [the complete audit](../../validation/nas/nas-schema-mapping.md#rel-nas).
+
+#### Information object view
+
+Use the [X.681 table and X.682 component relation](#object-sets) as the semantic model. Project a row from the resolved key, alternative identity, payload type and applicable conditions. Bind the referencing value to its governing instance. The PB subset uses a finite table for each group. It requires a unique active result at Load or a proven disjoint guard partition. A table does not define the source bytes or the receive action.
+
+```protobuf
+message QosFlowParameter {
+  QosFlowParameterIdentifier identifier = 1 [(WIRE) = { at: 1 bits: 8 }];
+  uint32 length = 2 [(WIRE) = { at: 2 bits: 8 }];
+
+  oneof value {
+    option (NAS.SELECT) = { selector: "identifier" code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID otherwise: 15 };
+    FiveQi five_qi = 3 [(NAS.CASE) = 0x01];
+    QosFlowBitRate gfbr_uplink = 4 [(NAS.CASE) = 0x02];
+    QosFlowBitRate gfbr_downlink = 5 [(NAS.CASE) = 0x03];
+    QosFlowBitRate mfbr_uplink = 6 [(NAS.CASE) = 0x04];
+    QosFlowBitRate mfbr_downlink = 7 [(NAS.CASE) = 0x05];
+    AveragingWindow averaging_window = 8 [(NAS.CASE) = 0x06];
+    EpsBearerIdentityParameter eps_bearer_identity = 9 [(NAS.CASE) = 0x07];
+    UnknownQosFlowParameter unknown = 15;
+  }
+}
+```
+
+This is a complete declaration in the NAS module. The original imports, supporting types and registry are required. Here the selector is a sibling. Code `0x01` maps to tag 3. Several codes share QosFlowBitRate. The selected member remains part of the value. `otherwise: 15` identifies the PB member used for an unmatched code when policy permits. Preserve the actual code separately. `0x07` still has an independent directional condition. A length rule resolves to the field named `length` by exact registry reference.
+
+| Form | Resolution |
+|---|---|
+| `NAS.SELECT` | OneofOptions. Use `selector` for a sibling. Use `origin` and `ancestor` for a named outer scope. A wire type octet has its own origin and no fabricated sibling. |
+| `code_kind` | Domain for explicitly coded arms. Never assign it to an uncoded fallback. Preserve zero as a code. |
+| `NAS.CASE` | FieldOptions shorthand for a sole `code`. Use `NAS.F` with `code` when retaining width, delegation or source. |
+| `guarded: true` | For this subset, derive each known key from a unique executable equality or singleton membership on the governing field. Prove completeness on the declared known set. Retain the predicate. |
+| `otherwise` | Optional group-local fallback tag. Require a real member, no code and no conflicting binding. Missing fallback leaves a partial map. |
+
+#### Length, count and layout
+
+The following consecutive fields belong to QosFlowDescription. The existing header, spare regions and operation field stay in the owner.
+
+```protobuf
+uint32 number_of_parameters = 4 [(WIRE) = { at: 3 msb: 6 bits: 6 lo: 0 hi: 63 }];
+repeated QosFlowParameter parameters = 5;
+```
+
+The count rule names both ends. Recover the list layout by its exact element type and the sibling back-reference by the same-owner relation. `local_counter: false` preserves an absent back-reference while leaving the count rule active. Keep a singular layout link explicit. Never infer scope from field proximity. The [loader](compilation-design.md#ld-rel) validates the [measurement contract](encoding-rules.md#rel-encoding). A version without complete registry evidence must retain explicit links.
 
 ### 2.7 Shared numeric constraints and option layering
 

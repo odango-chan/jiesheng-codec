@@ -506,6 +506,13 @@ The [loader](../schema/compilation-design.md#ld-scalar) resolves common options 
 
 Decode keeps parent authorization before access. Encode measures active content independently and stages masked writes. Preserve the original charge order and commit boundary. Inject failure at every charge, check and publication point under [SC-P5–P6](../../verification/formal/formal-verification.md#scalar-proof). This is a design obligation.
 
+<a id="rel-runtime"></a>
+### 10.23 Executing resolved associations · PROPOSED
+
+The [loader](../schema/compilation-design.md#ld-rel) resolves rule strings and group metadata once. Use immutable typed indices at execution. Share payload kernels without merging arm identity, effective source or failure path. Keep the active ancestor instance and parent end in the invocation. No additional public argument is required.
+
+A selector lookup consumes no extra wire octet. Preserve any original key acquisition and charges. Decode keeps unknown, ignored and unsupported exits distinct. Encode validates the member and measures the selected child before publishing. Inject a late failure after staging and check rollback under [RL-P5–P6](../../verification/formal/formal-verification.md#rel-proof).
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

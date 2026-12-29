@@ -1488,6 +1488,13 @@ For an inferred C with predicate g, the local satisfaction test is `present ⇔ 
 
 The target is equality of the observable trace for each input and initial budget. Compare ordered attempts, consumption, value or output bytes, remaining resources, first error with path and offset, and publication or rollback. Equal declarations alone leave composition and runtime refinement open. See [SC-P1–P6](../../verification/formal/formal-verification.md#scalar-proof).
 
+<a id="rel-contract"></a>
+#### 16.4.17 Equivalence of rule associations · PROPOSED
+
+Fix a closed registry, source version, direction and occurrence path. Let J be the partial join from a typed field use and rule kind to a rule, and T the partial relation from an effective selector and active predicates to a member with its payload type. Admission requires uniqueness on the supported domain. Compare J including undefined entries and the ordered rule payloads. Compare T including fallback, no match and unresolved evidence as distinct outcomes.
+
+Under [admission](compilation-design.md#ld-rel) require equal J, equal T, identical bounds, masks, measurement origins, repetition, presence and event schedules. Decode must choose the same authorized extent and action. Encode must verify the supplied arm, key and measured extent independently. Preserve raw unknown keys where required. Apply [ordered trace equality](#scalar-contract) to success and failure. Equal payload types alone cannot identify a member. See [RL-P1–P6](../../verification/formal/formal-verification.md#rel-proof).
+
 ### 16.5 Admissible and rejected domains
 
 Define:

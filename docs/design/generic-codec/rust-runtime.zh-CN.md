@@ -522,6 +522,13 @@ Encode 以受检算术测量选中表示。条件前缀仅在激活时计入。�
 
 Decode 保持先取得父区授权再访问。Encode 独立测量活动内容，暂存掩码写入。保留原扣费顺序和提交边界。按 [SC-P5–P6](../../verification/formal/formal-verification.zh-CN.md#scalar-proof) 在每个扣费、检查及发布点注入失败。此项仍为设计义务。
 
+<a id="rel-runtime"></a>
+### 10.23 执行已解析的关联 · 提案
+
+[加载器](../schema/compilation-design.zh-CN.md#ld-rel)一次解析规则字符串与组元数据。执行时使用不可变的类型化索引。共享载荷内核时保留各分支身份、有效来源和失败路径。调用实例保存活动祖先及父区终点。无需增加公共入参。
+
+查表不额外消费线缆八位组。原有取键与扣费仍保留。Decode 区分未知、忽略和不支持出口。Encode 校验成员并测量所选子项后再发布。按 [RL-P5–P6](../../verification/formal/formal-verification.zh-CN.md#rel-proof) 在暂存后注入晚期失败并检查回滚。
+
 ## 11. 整体工程设计验收（不是 Lean 验收）
 
 本地 Rust 切片不是整体实现门禁。只有满足以下条件，完整通用设计才可进入实现：

@@ -2,7 +2,7 @@
 
 定义语言命名、ASN.1 映射、Protobuf 表达及作者扩展。类型执行合同见[类型体系](type-system.zh-CN.md)；Language 到 Rust 实现设计及形式化义务的映射见[对应关系设计](language-implementation-proof.zh-CN.md)。迁移阶段保留原章节编号。
 
-[推荐 Schema 语法总览 · U 提案](#scalar-author)
+[推荐 Schema 语法总览 · U 提案](#scalar-author) · [规则关联与 CHOICE · V 提案](#rel-author)
 
 <a id="asn1-principle"></a>
 
@@ -654,6 +654,55 @@ message QosFlowParameter {
   }
 }
 ```
+
+<a id="rel-author"></a>
+### 2.6.22 V · CHOICE 公共选择器与结构化规则关联 · 提案
+
+V 在 [U](#scalar-author) 基础上适用于注册表封闭且版本明确的模块。每项事实只选一个声明来源。保留协议存在性声明。在真实 PB oneof 上声明公共选择器，在成员上声明线缆码。长度和计数由注册表的类型化引用指明目标字段。覆盖项保留在使用位置。见[全量审计](../../validation/nas/nas-schema-mapping.zh-CN.md#rel-nas)。
+
+#### 信息对象视图
+
+采用 [X.681 关联表和 X.682 组件关系](#object-sets)作为语义模型。每行由已解析的键、分支身份、载荷类型及适用条件组成。将引用值绑定到支配它的实例。此 PB 子集对每个组使用有限表。加载时要求活动结果唯一或守卫分区已证明互斥。表本身不定义取码字节或接收动作。
+
+```protobuf
+message QosFlowParameter {
+  QosFlowParameterIdentifier identifier = 1 [(WIRE) = { at: 1 bits: 8 }];
+  uint32 length = 2 [(WIRE) = { at: 2 bits: 8 }];
+
+  oneof value {
+    option (NAS.SELECT) = { selector: "identifier" code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID otherwise: 15 };
+    FiveQi five_qi = 3 [(NAS.CASE) = 0x01];
+    QosFlowBitRate gfbr_uplink = 4 [(NAS.CASE) = 0x02];
+    QosFlowBitRate gfbr_downlink = 5 [(NAS.CASE) = 0x03];
+    QosFlowBitRate mfbr_uplink = 6 [(NAS.CASE) = 0x04];
+    QosFlowBitRate mfbr_downlink = 7 [(NAS.CASE) = 0x05];
+    AveragingWindow averaging_window = 8 [(NAS.CASE) = 0x06];
+    EpsBearerIdentityParameter eps_bearer_identity = 9 [(NAS.CASE) = 0x07];
+    UnknownQosFlowParameter unknown = 15;
+  }
+}
+```
+
+这是 NAS 模块中的完整声明，沿用原导入、辅助类型和注册表。选择器为同级字段。码 `0x01` 对应字段号 3。多个码共用 QosFlowBitRate，值仍须区分所选成员。`otherwise: 15` 表示策略允许时未匹配码所用的 PB 成员号。另存实际码值。`0x07` 仍有独立的方向条件。长度规则通过注册表的精确引用定位名为 `length` 的字段。
+
+| 写法 | 解析规则 |
+|---|---|
+| `NAS.SELECT` | OneofOptions。同级用 `selector`。具名外层作用域用 `origin` 和 `ancestor`。线缆类型八位组使用独立来源，不虚构同级字段。 |
+| `code_kind` | 显式编码分支的码域。无编码的兜底成员不继承该属性。零码值仍有效。 |
+| `NAS.CASE` | 只有 `code` 时使用的 FieldOptions 简写。还需位宽、委托或来源时用带 `code` 的 `NAS.F`。 |
+| `guarded: true` | 在此子集中，从支配字段上唯一可执行的相等或单值成员关系推导各已知键。证明声明的已知集合覆盖完整。保留原谓词。 |
+| `otherwise` | 可选的组内兜底成员号。要求成员真实存在、无编码且无冲突绑定。未声明兜底时保留部分映射。 |
+
+#### 长度、计数和布局
+
+下列相邻字段属于 QosFlowDescription。原头部、备用区及操作字段保留在所属类型中。
+
+```protobuf
+uint32 number_of_parameters = 4 [(WIRE) = { at: 3 msb: 6 bits: 6 lo: 0 hi: 63 }];
+repeated QosFlowParameter parameters = 5;
+```
+
+计数规则同时指向两端。列表布局按元素类型精确恢复，同级反向引用按同一所有者关系恢复。`local_counter: false` 保留反向引用的缺席状态，计数规则仍然生效。单值布局关联保持显式。不得按字段邻近性推测作用域。[加载器](compilation-design.zh-CN.md#ld-rel)校验[测量合同](encoding-rules.zh-CN.md#rel-encoding)。注册表证据不完整的版本须保留显式关联。
 
 ### 2.7 公共数值约束与 Option 分层
 

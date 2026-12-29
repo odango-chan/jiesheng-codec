@@ -2728,6 +2728,67 @@ Pyright 1.1.405 在 P、U、S 各命中 461 个类与 1,929 个直接字段。`F
 
 U 和 S 分别复现 P 的位台账。重跑[掩码实验](#bit-tests)，各比较 474,880 个提取和 14,968 个写入。372,805 个局部预算截点与 235,380 个外框截点的观察结果一致。反转优先级改变 18,392 个局部结果。重复扣费改变 2,500 个定向结果。检查共用观察器，覆盖模型内局部消费、首错与发布。完整引擎等价、畸形报文组合、运行时精化及 [SC-P1–P6](../../verification/formal/formal-verification.zh-CN.md#scalar-proof) 仍待验证。
 
+<a id="rel-nas"></a>
+### 4.1.43 规则目标、对象集及剩余 F · 提案 / 有限测试
+
+固定 ca-schemas `73b5a7c`、Schema 2.4.0 与 Registry v8，保留 833 条规则。以 [U](#scalar-nas) 为基线，转换范围限定为 [456 个 F 位置](rel-fields-v8.csv)。[V](../../design/schema/language-design.zh-CN.md#rel-author) 的其余 1,474 个声明保持不变。编译全部 461 个所有者、1,930 个字段及 427 个 IE 使用位置。迁移 CSV 提供候选文本。解析器从已编译描述符及注册表恢复事实。
+
+#### 关联审计
+
+[383 次出现](rel-links-v8.csv)分别统计 layout、delegate、length、width、count、counted_by、tail 和 check。其中 338 次在 F，45 次在 M/C/O。本实验保持后者显式。F 投影恢复 209 个规则标识和 22 个同级字段名。保留 107 个显式关联。条件引用仍按原反向索引处理。
+
+| F 属性 | U | 推导 | V 显式 | 依据 |
+|---|---:|---:|---:|---|
+| layout | 93 | 92 | 1 | 重复消息的唯一元素布局 |
+| length | 75 | 75 | 0 | 长度目标 |
+| width | 1 | 1 | 0 | 派生规则内的关联 |
+| count | 23 | 23 | 0 | 计数目标 |
+| tail | 17 | 17 | 0 | 放置段成员 |
+| check | 1 | 1 | 0 | 一致性规则成员 |
+| counted_by | 22 | 22 | 0 | 同一所有者的主列表 |
+| delegate | 106 | 0 | 106 | 委托内容不含反向字段键 |
+
+205 个布局定义的元素类型键各不相同。单值引用无法充分证明应绑定布局。ReceivedMbsInformation.tmgi 指定布局，MulticastMbsSessionInformation.tmgi 在 CHOICE 下使用同一类型却无该关联。保留单值例外。F 中无固定位宽的委托 bytes 共 68 个，其中 57 个默认 DELEGATED，11 个保留 WIRE。这是版本化的来源约定。只有规则标识无法证明来源。Non3gppDevice.length_of_non_3gpp_device_identifier 虽有派生关系，仍须保留显式线缆来源。
+
+[110 条边界记录](rel-extents-v8.csv)包括 82 个长度。其中 68 个默认测量后续八位组，14 个测量具名值。保留依操作而定的常量及全部 3 处宽度关联。28 条计数规则中，22 个主列表有同级别名，另有 5 个同所有者主列表无别名。这些位置写 `local_counter: false`。剩余的 QoS Rule 跨层进入 PacketFilterList，也可能改数 PacketFilterIdentifiers 或取零。按位置就近绑定会丢失这些分支。
+
+#### CHOICE 与剩余语法
+
+[35 个真实组](rel-choices-v8.csv)共 154 个分支。其中 25 个条件组的 77 个分支保留显式存在性声明。其余 10 组的 77 个分支采用 SELECT。57 个显式码中，52 个使用 CASE，5 个随其他属性留在 F 内。N3qaiParameter 从单值 IN 守卫取得 15 个键。各组合计保留 5 个兜底成员号。不能将所有无显式码成员都当作兜底。[逐组码域](rel-domains-v8.csv)区分无映射与兜底。接收策略独立处理。
+
+| 指标 | U | V |
+|---|---:|---:|
+| NAS.F | 456 | 230 |
+| WIRE | 306 | 408 |
+| NAS.CASE | 0 | 52 |
+| 裸字段 | 515 | 587 |
+| 带选项字段 | 1,415 | 1,343 |
+| 字段字符 | 150,607 | 131,781 |
+| PACK 与 SELECT 字符 | 1,324 | 2,674 |
+| 可比总计 | 151,931 | 134,455 |
+| 顶层 proto 字节 | 1,783,477 | 1,766,505 |
+| 含导入描述符字节 | 1,016,038 | 1,007,377 |
+| 字段长度 P95 | 150 | 123 |
+| 超过 120 字符的字段 | 268 | 115 |
+
+声明按单行统计，不含缩进、注释及换行。计入 55 条 PACK 及新增的全部 10 条 SELECT。未变的前缀和选项库仅进入源文件字节口径。共涉及 192 个所有者，335 个字段缩短，F 中另有 121 个位置原样保留。没有字段变长。净减少 18,826 − 1,350 = 17,476 字符。占总体的 11.50%，占原有 52,101 个 F 字符的 33.54%。其中 CHOICE 净省 6,154 字符。若用 F 的 code 聚合取代 CASE，按文本替换会增加 364 字符。
+
+剩余 230 个 F 按以下顺序取首个匹配用途。委托 106、单值布局 1、重数 37、关闭别名 5、顺序 2、组合编码 4、仅解码 1、外层宽度 1、其余来源 73。F 减少量包含 102 个转至 WIRE 和 52 个转至 CASE。真正消失的字段注解为 72 个。语法增加了组选项、字段选项和同级计数覆盖。没有可靠清单的模块保留 U。
+
+<a id="rel-tests"></a>
+#### 复现和证据边界
+
+[CI](https://github.com/odango-chan/jiesheng-codec/actions/runs/52565647718) · [proto / pyi / CSV](https://github.com/odango-chan/jiesheng-codec/actions/runs/52565647718/artifacts/18163346924) · [YAML](https://github.com/odango-chan/jiesheng-codec/blob/4c6725708f6811d9a40039e431332accd123bb33/.github/workflows/nas-defaults.yml) · [SELECT / CASE](https://github.com/odango-chan/jiesheng-codec/blob/4c6725708f6811d9a40039e431332accd123bb33/experiments/poc/nas-defaults/select.inc) · [R / P / U / V](https://github.com/odango-chan/jiesheng-codec/blob/4c6725708f6811d9a40039e431332accd123bb33/experiments/poc/nas-defaults/relations.py) · [LSP](https://github.com/odango-chan/jiesheng-codec/blob/4c6725708f6811d9a40039e431332accd123bb33/experiments/poc/nas-defaults/relation_lsp.py) · [QoS / CHOICE / COUNT](https://github.com/odango-chan/jiesheng-codec/blob/4c6725708f6811d9a40039e431332accd123bb33/experiments/poc/nas-defaults/relation_vectors.py)
+
+* 以 protoc 3.21.12、Python 3.12.3、protobuf 4.21.12 隔离编译四棵树。对照 R，461 个类身份、1,930 个字段探针、501 个存根类 AST、规范化元数据和 IE 使用位置一致。结构比较剥离字段与消息选项，另仅去除 10 个 SELECT 注解，确认无其他组选项字节残留。规范化前保留既有 28 个默认 MSB 差异。序列化规则文件描述符保持一致。
+* Pyright 1.1.405 在 U 和 V 各命中 461 个类、1,929 个直接字段和 1 个关键字 `for` 的辅助入口。Buf 1.76.0 在 V 命中 1,020 个 NAS 扩展、1,771 个 NAS 字段属性、27 个精确指向 Selection 定义的组属性、446 个公共选项、1,168 个公共属性、427 个 IE 类型、310 个其他消息引用、436 个外框和 55 个 PACK 值。未证实字符串内容或隐式规则关联支持原生定义跳转。这些关联可查台账。未测图形界面。
+
+* 逐行查找与索引查找对照，枚举含保留值在内的 66,834 个码值。匹配 72 个已知行、66,503 个兜底投影和 259 个无映射项。Encode 比较 278,072 对键与成员的兼容性。误用 PB 字段号改变 111 个判定。拒绝 10 个重复键对照。以上统计结构组合，含不可达状态。
+* 在 128 条默认或操作路径及 36 个宽度组合上对照显式与索引目标。每方向检查 1,719 个局部场景及合计 34,380 个预算截点。共用事件观察器，每动作计一个工作单位，非空长度暂存另设一个模拟单位。父容量按被测单位计算。此处为有界诊断模型。220 个缺失或重复目标对照检验清单比较与索引唯一性。
+
+* 独立构造覆盖全部 256 个标识的 QoS Flow Parameter 字节及 Encode 输入。比较 1,039 次解码与 1,039 次编码，包含未知项的不透明内容。检查 66,151 个截断前缀、292 个短子窗口、1,039 个给定长度冲突和 747 个溢出尝试。后置哨兵须留在已消费值之外。本切片不裁定操作合法性、方向策略或接收处置。
+* 重跑[掩码与外框检查](#bit-tests)，每套候选覆盖 474,880 次提取、14,968 次写入、372,805 个局部截点和 235,380 个外框截点。受测观察结果均一致。完整执行、畸形输入组合和独立资源精化仍按 [RL-P1–P6](../../verification/formal/formal-verification.zh-CN.md#rel-proof) 跟踪。
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。

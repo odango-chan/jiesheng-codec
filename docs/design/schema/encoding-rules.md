@@ -483,3 +483,10 @@ Resolve the [value constraint](type-system.md#scalar-types) independently of the
 At an IE use site `min_octets max_octets` constrain the value region after removing T and L. `value_bits` applies to the enclosing value. `length` binds derivation, `width` selects the length field width rule and `bits` describes a physical span. A length rule can change which width applies. `omit_li` suppresses metadata only. `count` binds the count relation and `counted_by` identifies its sibling. SIZE cannot infer the counter transform, stop condition or cost of ignored attempts.
 
 Only a fixed, aligned, direct octet slice with exact occupancy and no transformation can equate a value size n with a width of 8n. Check the product before conversion. The [S trial](../../validation/nas/nas-schema-mapping.md#scalar-nas) tests the conversion of coordinates only. Keep short tails, padding, delegates and CHOICE windows explicit.
+
+<a id="rel-encoding"></a>
+### 7.10 Structured association preserves the measured region · PROPOSED
+
+An omitted link under [V](language-design.md#rel-author) preserves the entire referenced rule. Resolve the owner instance, direction and effective discriminator before selecting a case. A length may measure the following octets, a named field or a constant. Carry the width selector, origin, inclusion policy and active parent. Check representability and checked addition. A value-source override survives even when a derivation is available.
+
+Count selects an encoded list or a constant. An alternate list can have another owner. Resolve its guarded use path before counting. Keep count bounds, transforms, minimum progress and stopping evidence independent. Decode authorizes each read within the current end. Encode measures the active input and checks any supplied counter. Preserve failure order and the charge schedule. A resolved counter grants no additional bytes.
