@@ -357,6 +357,27 @@ message NasKeySetIdentifier {
 
 固定 BIT STRING 候选对象表示：N 个逻辑位使用 ceil(N/8) 个 bytes，按 MSB-first 左对齐，末字节未使用低位必须为零。Bit3 的 101 表示为 A0，而非 05。线上仅写入三个逻辑位，不写对象填充。拒绝错误对象长度或非零填充。可变长度位串需要独立逻辑长度，不能由 bytes 长度推断。此为待评审的对象合同；CI 仅检查声明，不执行编解码。
 
+### 2.15 核心类型统一验证与语义缺口
+
+[CI 52438361936](https://github.com/odango-chan/jiesheng-codec/actions/runs/52438361936) 验证 Bit1–Bit8；[CI 52438483582](https://github.com/odango-chan/jiesheng-codec/actions/runs/52438483582) 验证八种核心类型的统一 [实例](fixtures/layered/nas/core_examples.proto)。两次均通过编译与 Descriptor 检查，不代表运行时正确性。
+
+| 类型 | 已验证声明 | 待闭合合同 |
+|---|---|---|
+| BOOLEAN | 显式 false 存在性 | 线上映射与缺失对象处理 |
+| INTEGER | 无符号范围 | 符号编码、范围与位宽相容性 |
+| ENUMERATED | 显式映射 | 未知值、重复映射、缺失映射 |
+| BIT_STRING | 固定 SIZE | 可变逻辑长度、位序 |
+| OCTET_STRING | 固定 SIZE | 可变长度与边界 |
+| SEQUENCE | 显式声明 | 顺序、条件、边界组合 |
+| SEQUENCE_OF | Count 前缀 | 终止条件、进度、计数一致性 |
+| CHOICE | Selector 与 CASE | 选择器可用性、未知分支、消费归属 |
+
+枚举示例：对象编号 0 对应线上 000；对象编号 1 对应 WIRE_VALUE 5，即 101（3 bits）。对象编号不参与线上编码推导。Load 必须区分未声明映射与显式零映射。未知值处理须由协议合同明确，不能默认拒绝所有备用值。
+
+固定 Bit3 正反例：A0、E0、00 合法；A1（非零填充）、05（非左对齐）、A000（错误长度）非法。此为候选对象合同的预期判定，尚未运行 Codec。
+
+下一轮优先闭合上述合同，不增加核心类型数量。先处理枚举未知值及整数符号表示，再处理长度与边界、选择器和 NAS Profile。
+
 ## 3. 公共类型与复用
 
 **Registration Request 共享八位组（见本节末尾示例）**
