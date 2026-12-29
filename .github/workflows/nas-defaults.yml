@@ -31,7 +31,19 @@ jobs:
             trial/**/*.proto
             trial/**/*.pyi
             trial/*.csv
+      - name: Install language servers
+        run: |
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/tools" pyright@1.1.405 @bufbuild/buf@1.57.2
+          echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Check Python references
+        run: /usr/bin/python3 -u "$P/navigate.py" trial py
+      - name: Check schema references
+        if: always() && hashFiles('trial/forms.csv') != ''
+        run: |
+          buf --version
+          /usr/bin/python3 -u "$P/navigate.py" trial buf
       - name: Compile Java and C++
+        if: always() && hashFiles('trial/forms.csv') != ''
         run: |
           for k in R A B C; do
             (

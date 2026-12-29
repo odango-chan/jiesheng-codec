@@ -93,7 +93,7 @@ def negatives(path,k):
     for name,d in dict(control=good,**bad).items():
         (path/'mut.proto').write_text('syntax="proto3";\nimport "nas_compact.proto";\nmessage T {\n'+d+'\n}\n')
         r=subprocess.run(['protoc','-I.','-I..','-I/usr/include','--descriptor_set_out=/dev/null','mut.proto'],cwd=path,capture_output=True,text=True)
-        assert name!='control' or not r.returncode
+        assert name!='control' or not r.returncode,(d,r.stderr,prelude(k))
         if name=='control': continue
         msg=next((s for s in r.stderr.splitlines() if s.startswith('mut.proto:')),'')
         print('NEG',k,name,r.returncode,msg[:220])
