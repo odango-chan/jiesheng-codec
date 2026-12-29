@@ -1,0 +1,18 @@
+syntax = "proto3";
+package nas.fivegmm;
+import "nas_options.proto";
+message Boolean { bool value = 1 [(BITS) = 1]; }
+message Plain5gmmHeader {
+  uint32 extended_protocol_discriminator = 1 [(BITS) = 8];
+  uint32 spare = 2 [(BITS) = 4];
+  uint32 security_header_type = 3 [(BITS) = 4];
+  uint32 message_type = 4 [(BITS) = 8];
+}
+message AuthenticationParameterRand { bytes value = 1 [(OCTETS) = 16]; }
+message MobileIdentityExcerpt { bytes value = 1; }
+message AuthenticationRequestExcerpt {
+  AuthenticationParameterRand rand = 1 [(O).TV = 0x21];
+}
+message RegistrationRequestExcerpt {
+  MobileIdentityExcerpt mobile_identity = 1 [(M).LV_E = true];
+}
