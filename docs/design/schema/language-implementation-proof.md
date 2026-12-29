@@ -1,10 +1,43 @@
 # Language, Rust implementation design, and formal assurance
 
-**Status:** Working design contract; proposed, not frozen.
+**Status** · PROPOSED · Joint review pending.
+
+## Review brief · 2026-12-29 · PROPOSED
+
+**Question.** Can the next message expressed with supported constructs be added through Schema and instance evidence alone? A counterexample is a valid message that needs a name check in the engine, an external procedure flag, a guessed boundary or a new interpretation of an existing node. Record the smallest such input before proposing an extension.
+
+**Assumptions.** One versioned source, one immutable plan per loaded Profile, bounded calls, independent sender and receiver contracts. NAS is the first instance. ASN.1 supplies terminology. The encoding profile determines bytes. A structural success says nothing about procedure state or the contents of an opaque value.
+
+**Start with the [NAS worked case](../../validation/nas/nas-schema-mapping.md#nas-review).** Hide its suggested plan. Derive the expected value and end position directly from the wire layout. Derive target bytes independently from a second structured input. Then challenge the [composition matrix](../generic-codec/grammar-coverage.md), [Rust state](../generic-codec/rust-runtime.md), and [proof tasks](../../verification/formal/formal-verification.md) using the same ID. Record divergences in the [single ledger](../../verification/formal/traceability/TRACEABILITY.md#codec-review).
+
+### Seven decisions for review
+
+| ID | Question | Proposed decision | Reopen if… |
+|---|---|---|---|
+| RV-01 | What determines a scalar or string? | Keep logical width, code mapping, storage and order distinct. | A non-byte-aligned value loses bits, or an unknown enum silently becomes zero. |
+| RV-02 | Which state survives failure? | Commit a bounded child once. Keep charges and diagnostics on failure. | A failed child changes a parent nibble, advances the cursor or refunds work. |
+| RV-03 | What controls presence? | Separate wire evidence, typed presence and applicability metadata. | A decision depends on missing caller state or a prior repetition. |
+| RV-04 | Where should consistency run? | Add directional exit checks to SEQUENCE. Keep consumption decisions earlier. | A purported assertion selects layout or requires facts unavailable at exit. |
+| RV-05 | Is a repeated field sufficient? | Retain occurrence order and project into fields under a declared policy. | Duplicates disappear, a marker is consumed twice, or neither count nor remaining span decreases. |
+| RV-06 | Who owns the selector? | Bind one source and one physical consumer. Check branch agreement independently on send. | Overlapping keys, silent fallback or a second advance. |
+| RV-07 | Where does protocol adaptation stop? | Bind profile rules at Load. Retain C7 as a comparison baseline. Use C9 for raw bytes and C10 for contracted external interpretation. | A disputed placement, unsupported path or external value is silently treated as verified. |
+
+### Review outcome and remaining evidence
+
+**Author assessment · CHANGES REQUIRED before acceptance.** The contracts now make the following disagreements testable. GDR numbers refer to the previous [review](../generic-codec/reviews/generic-design-review-2026-12-28.md).
+
+| Priority | Evidence owner | Decision needed for closure |
+|---|---|---|
+| Blocking · GDR-001/002/007/008/009/011/012 | [Semantics](semantic-contracts.md) §§2–7 and Rust §10 | Recheck nonzero entry, exact end, masks, bounded DAG execution, meter and rollback under simultaneous faults. Reject a trace that reaches outside its region. |
+| Blocking · GDR-003/004/005/006 | [NAS evidence](../../validation/nas/README.md) | Disposition of C2/C6 extensions, the ten Placement cases, QoS tails, P07, P09, TV conflicts, conditional and delegated paths. Require path-specific scope or exclusion. |
+| Blocking · GDR-010 | [Source contract](../generic-codec/schema-contract.md) and [NEWNAS](../../validation/newnas/README.md) | Demonstrate extension preservation or explicit rejection on actual descriptor inputs. Compare a required unknown option with its stripped form. An identical accepted plan is a failure. |
+| High · #8/#9 | [PFCP](../../validation/pfcp/README.md) and [package boundary](../repository/repository-architecture.md) | Confirm independent mapping assumptions, Python value fidelity, diagnostic limits and error parity across platforms. |
+
+Record a decision per ID with revision, direction, example, earliest differing observation, contract owner and recheck. For rejection, include the smallest counterexample and affected callers. Only a separate independent review can decide overall acceptance. The [architecture gate](../generic-codec/architecture.md) still applies.
 
 ## 1. Core decision
 
-Language design, Rust implementation design, and formalization are concurrent views of one evolving contract, not three sequential projects.
+Schema Language, mathematical semantics, Rust implementation design and formal verification are four concurrent views of one contract.
 
 - Language design defines what authors can express and what declarations mean.
 - Mathematical semantics gives that meaning a precise, implementation-independent definition.
@@ -125,11 +158,11 @@ Use the existing Formal Traceability Ledger as the shared index; do not create c
 
 This document authorizes coordinated design work and formal-obligation discovery, not production code implementation, semantic freeze, merge, release or proof-completion claims. Rust implementation design may proceed now in parallel with Language and mathematical design. Production implementation remains subject to the repository's existing engineering gate and explicit Owner authorization. Lean is a means to discharge selected obligations, not a prerequisite for discussing or designing them.
 
-## 11. Immediate work
+## 11. Evidence required before closure
 
 1. Reconcile the eight-type Language candidate with historical CoreSyntax and current Descriptor fixtures.
 2. Map each option to a loss-preserving source model, normalized IR node and immutable ProfilePlan node.
 3. Review Rust Runtime types/modules against the mapping; identify missing or over-generalized abstractions.
 4. Derive feature-level formal definitions and counterexamples from those mappings.
-5. Start with primitives, bounds, presence, Sequence, Repeat and Choice; then map NAS framing and delegated payloads.
+5. Recheck primitives, bounds, presence, Sequence, Repeat and Choice with NAS framing and delegated payloads throughout.
 6. Update the shared traceability ledger before claiming any feature complete.

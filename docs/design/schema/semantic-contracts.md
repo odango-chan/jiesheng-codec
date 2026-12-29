@@ -6,7 +6,7 @@
 # Generic Codec Semantic Contracts — Detailed Mathematical Definition
 
 **Status:** detailed design amendment; proposed, not frozen  
-**Date:** 2026-12-28  
+**Date:** 2026-12-29  
 **Scope:** protocol-neutral Codec semantics; NAS first, PFCP second  
 **Related design inputs:** [Schema source contract](../generic-codec/schema-contract.md); [end-to-end derivation](../generic-codec/derivation-and-instantiation.md).  
 **Proof-plan reference:** [Formal model and proof obligations](../../verification/formal/formal-verification.md).
@@ -221,6 +221,7 @@ Define SourceWF as a conjunction of separately defined static predicates:
       ∧ DispatchWF(P,S)
       ∧ ProvenanceWF(S)
       ∧ UnknownOptionPolicy(P,S)
+      ∧ RequiredConstructsSupported(P,S)
 
 Each conjunct must have a constructive definition and negative examples. In particular:
 - references resolve uniquely under declared scope rules;
@@ -233,6 +234,8 @@ Each conjunct must have a constructive definition and negative examples. In part
 - the source graph is finite and recursive/repeated execution has a well-founded bound.
 
 Do not use a single opaque predicate whose implementation is unconstrained.
+
+`RequiredConstructsSupported(P,S)` holds precisely when every wire-affecting construction reachable from the declared roots, in each admitted direction, has a binding in the versioned capability set of P with parameters in its admitted domain. A typed metadata-only dependency needs preservation but no execution slot. An unclassified required extension fails `UnknownOptionPolicy`. Source correctness against the standard remains an independent question.
 
 ### 2.4 Normalized plan
 
@@ -294,6 +297,8 @@ Use a relation rather than defining source meaning by implementation behavior:
 
 where result is Loaded(D) or LoadError(error, sourceLocation).
 
+For these judgments assume sufficient Load budget to evaluate the source. Otherwise apply §§6–7 at the first unaffordable operation. Success additionally requires `LoadSpec(P,S,D,Loaded(D)) ⇒ ProfileOK(P) ∧ SourceWF(P,S)`. With fixed input, limits and capability version, a success and a rejection cannot coexist. Multiple internal representations must have equal observations.
+
 Load soundness:
 
     ∀P,S,D.
@@ -343,11 +348,11 @@ The candidate closed grammar is:
 
     PlanNode :=
       Primitive(PrimitiveSpec)
-    | Sequence(NonEmptyList PlanNode, SequenceTailPolicy)
+    | Sequence(NonEmptyList PlanNode, SequenceTailPolicy, List ExitCheck)
     | BoundedRegion(BoundarySpec, PlanNode, TailPolicy)
     | Choice(SelectorSpec, NonEmptyList Branch)
     | Presence(PresenceSpec, PlanNode)
-    | Repeat(RepeatSpec, PlanNode)
+    | Repeat(RepeatSpec, PlanNode, ResultBinding)
     | Placement(PlacementSpec, List Segment)
     | Nested(MessageId, PlanNode)
     | OpaqueBytes(LengthSpec, RetentionPolicy)
@@ -355,6 +360,8 @@ The candidate closed grammar is:
     | Dispatch(DispatchSpec, Map Selector PlanNode)
 
 This is a proposed semantic grammar. A constructor is accepted only after its full contract in §4 is defined and reviewed.
+
+**PROPOSED · RV-04 / RV-05.** The final C2 and C6 arguments are the candidate extensions under review. Omitted arguments in older examples mean an empty check list and an ordered list binding respectively. Neither default can erase a declared constraint. §§4.3.1 and 4.7.1 define their domains.
 
 ### 3.2 Constructor minimization decisions
 
@@ -380,7 +387,7 @@ A primitive field has no implicit default width, endian, presence, or padding ru
 
 Define Encode state:
 
-    EState = (D, C, Region, ValueEnv, WriteMap, Q_remaining)
+    EState = (D, C, Region, Cursor, ValueEnv, WriteMap, Q_remaining)
 
 WriteMap is a finite partial map BitPos → (Bit × PrimaryWriterId). Every physical output bit has exactly one writer. Multiple logical fields may observe or derive from the same bit only through an explicit alias/selector relation; they do not each write that bit. Disjoint fields in the same octet have distinct bit positions and therefore distinct owners. Conflicting writes to one bit are rejected during Load or Encode before mutation.
 
@@ -388,10 +395,10 @@ Define Decode state:
 
     DState = (D, C, Region, Cursor, ValueEnv, RetainedMap, Q_remaining)
 
-The operational relations are:
+For a node in region R, p is the absolute entry bit position. K is the absolute position returned to the parent after the tail policy. W denotes the staged write map and Ret the retained data. The root starts at zero.
 
-    D ; C ; R ; X ; Q ⊢ enc ⇓ Success(W,Q')
-    D ; C ; R ; B ; Q ⊢ dec ⇓ Success(X,K,Ret,Q')
+    D ; C ; R ; p ; X ; Q ⊢ enc ⇓ Success(W,K,Q')
+    D ; C ; R ; p ; B ; Q ⊢ dec ⇓ Success(X,K,Ret,Q')
 
 or a typed failure:
 
@@ -421,9 +428,9 @@ For signed primitives, define a specific two's-complement or protocol-specified 
 
 For Sequence([n1,...,nk], tail), children execute in declared semantic order. If child i starts at cursor ci and consumes di bits:
 
-    c1 = parent.start
+    parent.start ≤ c1 = entry.pos ≤ parent.end
     c(i+1) = ci + di
-    ck+1 ≤ parent.end
+    c(k+1) = entry.pos + Σ(i=1..k) di ≤ parent.end
 
 Each child receives exactly the previous child's returned cursor. An absent Presence child returns the same cursor. A child may not override this cursor with a hidden absolute offset. Decode composition threads the exact cursor and ValueEnv; later children see only values the contract says are available.
 
@@ -431,9 +438,19 @@ SequenceTailPolicy is one of: ExactEnd (require final cursor = parent.end); Retu
 
 Encode composition unions child WriteMaps only when each physical bit has one PrimaryWriterId. At the root, every bit inside the declared message output extent must be field-owned, a declared reserved constant, or supplied by an explicitly supported preservation policy; holes are not silently zero-filled. A remainder outside the message extent is governed by the parent framing contract, not treated as an output-bit owner.
 
-Sequence is the constructor for contiguous cursor-driven composition. A layout whose children occupy non-contiguous or anchor-relative positions must use Placement rather than pretending to be a sequential cursor layout. Sequence succeeds iff every child and the tail policy succeed. A failure commits neither a successful partial value nor a successful partial wire result. The parent sees one atomic success or one typed failure.
+Sequence is the constructor for contiguous cursor-driven composition. A layout whose children occupy non-contiguous or anchor-relative positions must use Placement rather than pretending to be a sequential cursor layout. Sequence succeeds iff all children, the tail policy and every applicable exit check succeed. A failure commits neither a successful partial value nor a successful partial wire result. The parent sees one atomic success or one typed failure.
 
-Composition theorem: if every child satisfies its local contract, each child starts at the predecessor's exact end, all child regions are within the parent, and write ownership is compatible, then Sequence satisfies the aggregate contract and ends at the sum of child consumption widths.
+Composition theorem: if all applicable exit checks hold, every child satisfies its local contract, each child starts at the predecessor's exact end, all child regions are within the parent, and write ownership is compatible, then Sequence satisfies the aggregate contract and ends at the entry position plus all child widths, including any explicit tail.
+
+### 4.3.1 RV-04 · Scope exit
+
+`ExitCheck = (RuleId, directions, typed predicate, ordered references)`. Load binds references to lexical slots and an instance path rule. It rejects ambiguous bindings, unbounded lookups and exit results that control earlier consumption. At a branch join, unconditional facts are the intersection of available facts. A branch-local value needs a presence guard.
+
+Evaluate in declared order after the tail check and before committing the scope. Use only the current staged result. Decode checks received occurrences. Encode checks the proposed outgoing projection. A true result moves zero bits. False returns `InvalidConditionState` with the rule and first offending path. Unavailable dependencies are errors, never a successful check. Failure discards the scope, including writes, exports and retained bytes. Charges survive.
+
+- `AtMostOne(F)` holds iff the sum of presence indicators over distinct slots in F is at most one. The empty selection passes this check. A required Choice must independently select one branch.
+- `AdjacentPairs(X,a,b)` uses ordered keys X and distinct constants a and b. At every index i, key a requires a following b and key b requires a preceding a. Both neighbors must exist when required. Other keys remain unconstrained. Scan once in order with one pending index. A one-way relation requires a separate source mode.
+- Charge one check plus each inspected slot or key. Empty check lists add no work. A cycle or an absent direction policy is a Load error.
 
 ### 4.4 BoundedRegion and length semantics
 
@@ -504,6 +521,14 @@ Decode returns an ordered list of values and unique InstancePath indices. Encode
 
 Required theorem: induction on remaining count/region measure proves termination and parent-boundary preservation; successful iteration count equals produced/decoded instance count; no duplicate instance identity exists.
 
+### 4.7.1 RV-05 · Occurrences and projection
+
+`ResultBinding` is either `OrderedList` or `Occurrences(keyMap, multiplicity, unknownPolicy, outputOrder)`. A scoped key maps to a stable field or a declared alias. Require disjoint key recognition, one primary send key per writable field, a finite count limit and an explicit output order. Reject ambiguous prefixes at Load.
+
+Decode appends `(index, receivedKey, FieldId, span, value)` in wire order. The projection for field f is the subsequence with FieldId f, in index order. Singletons reject a second occurrence before commit. Missing optional singletons project to Absent. An unknown key fails unless a declared fallback independently bounds its entire span. That fallback owns the bytes and records their position. It cannot infer a length by searching for a known key.
+
+Encode either follows an explicit occurrence list whose projection must equal the supplied fields, or emits in declared canonical order with per-field list order preserved. Never emit decode-only entries. Reject inconsistent projections or mandatory lossless replay without retained data. Charge each occurrence and retained allocation once. Byte identity requires preserved order, keys and raw data as well as compatible directions.
+
 ### 4.8 Placement (historical baseline; replacement pending)
 
 PlacementSpec contains one stable AnchorId and its derivation, coordinate frame, ordered SegmentId list, each segment's start/width/boundary/owner set/branch condition, exactly-once execution policy, coverage/gap policy, and shared-bit mask policy.
@@ -520,7 +545,7 @@ Required theorems: anchor uniqueness, coordinate conversion correctness, pairwis
 
 Nested(MessageId, child) executes child under a subregion contained in the parent and under an extended lexical scope/InstancePath. The child cannot resolve sibling fields or escape to an unrelated parent. On return, parent scope and boundary are restored.
 
-The nested value carries the declared MessageId. Recursive nesting is accepted only if runtime input is finite and the execution measure decreases (for example remaining bounded bytes, explicit depth budget, or finite child count).
+The nested value carries its declared MessageId. V1 rejects recursive Schema references at Load, even with a depth limit. A shared subplan may be invoked repeatedly with distinct paths.
 
 Required theorem: child soundness plus region containment and scope extension implies parent-level nested soundness; child failure does not commit a partial nested value.
 
@@ -540,9 +565,9 @@ Delegation creates an explicit trust boundary; it must not be mislabeled as opaq
 
 ### 4.12 Dispatch
 
-DispatchSpec defines selector extraction, selector domain, unique registry mapping, and unknown/ambiguous behavior. Load proves registry keys unique under the profile. Decode reads only selector region, selects one plan, then decodes the remainder under the selected message boundary. Encode requires the value's MessageId to map to exactly one selector and emits the selector consistently.
+DispatchSpec defines selector extraction, selector domain, unique registry mapping, and unknown/ambiguous behavior. Load proves registry keys unique within each active scope. Decode reads only selector region, selects a MessageEntry or a scoped IE target within the same ProfilePlan, then decodes the remainder under the selected message boundary. Encode requires the value's MessageId to map to exactly one selector and emits the selector consistently.
 
-Dispatch may normalize to Choice only if selector read, errors, boundaries, and observations are equivalent. Unknown selectors fail closed.
+Dispatch may normalize to Choice only if selector read, errors, boundaries, and observations are equivalent. An unmatched selector fails closed. An explicit bounded fallback in §4.7.1 is a registered match.
 
 ## 5. Independent protocol specifications
 
@@ -631,16 +656,13 @@ An implementation that always rejects fails completeness. An implementation that
 
 ### 6.3 Error precedence and atomicity
 
-When multiple faults coexist, define deterministic precedence. Proposed stage order:
-1. static Load contradictions/unsupported required metadata;
-2. statically unresolvable dependencies are rejected at Load; a dependency unexpectedly unavailable at execution is InvalidConditionState;
-3. boundary/length arithmetic failure before child execution;
-4. malformed/truncated child data;
-5. semantic value/condition mismatch;
-6. resource exhaustion at the first operation whose pre-charge cannot be satisfied;
-7. internal invariant violation only for violated proved invariants.
+**RV-02 · Proposed observable order.** Select the first failing event in plan order. For Load use source order within validation phases, then dependency order with stable source identity as tie-breaker. A static contradiction precedes execution. Within an admitted parent step use this order.
 
-The final precedence must be checked against protocol/API requirements and may be refined, but cannot be left to incidental branch order. Resource checks are operational preconditions: before an operation performs a read, write, allocation, or iteration, it checks and charges the required budget. If that pre-charge fails, ResourceExhausted is returned before that operation can reveal a later malformed/value error. Errors that can be established statically before entering that operation (for example a checked length arithmetic overflow) are reported before its child budget is charged. Therefore precedence is defined per judgment rule and evaluation phase, not as a vague global ranking of every possible pair of faults.
+1. Check available dependencies and perform checked arithmetic. Reject overflow before forming an address. Check declared lengths and counts against their domains.
+2. Check containment. For reads crossing the supplied input report `TruncatedInput`. Crossing a tighter inner limit reports `OutOfRegion` even when more input exists. If both are crossed, the tighter limit wins, with truncation on equal limits. Report the first excluded bit.
+3. Pre-charge the next operation before touching data. On insufficient budget return `ResourceExhausted` at its start. Validate the acquired value, then run selected children, tail checks and exit checks in order. Never inspect an unselected child to prioritize an error.
+
+Use the start of the offending field for a value or length-domain error, the first unconsumed bit for unexpected trailing data and the source identity alone for static errors without a wire location. An execution-time missing fact is `InvalidConditionState`. A broken engine invariant cannot describe a malformed input.
 
 Default atomicity:
 - failed Encode exposes no successful partial Wire;
@@ -680,6 +702,10 @@ Every constructor has a fixed entry/dispatch charge, per-field/bit/byte charge w
 
 Numerical coefficients are profile/runtime cost-model parameters. Their units and monotonicity are fixed by contract; values must be calibrated and versioned. Formal correctness proves actual usage does not exceed the declared accounting model, not that a machine-time estimate is exact.
 
+**RV-02 · Candidate accounting events.** Count one step per node entry, predicate or reference evaluation, key probe and exit comparison. C1 charges work per bit processed, C2 each child transition, C3 each boundary derivation, C4/C11 each selector probe, C5 each evaluated condition, C6 one instance per attempted iteration, C7 each active segment, C8 one live frame, C9 work per copied byte and C10 one handoff plus reconciled child usage. Charge a shared action once, even if several nodes observe its result.
+
+For wire usage charge each newly covered physical octet once per direction. A peek incurs work without advancing the cursor. For allocation of n bytes check cumulative+n and live+n before allocation. Release decreases live only. Rollback restores logical state, never cumulative work or peaks. For delegate allowance q, reserve q inside the remaining cap, reconcile actual usage u ≤ q once and release q−u. If usage is unverifiable, fail and retain the full charge.
+
 ### 7.4 Progress and termination
 
 Define a well-founded measure μ over execution configurations, for example:
@@ -689,7 +715,7 @@ Define a well-founded measure μ over execution configurations, for example:
                  remainingRegionBits,
                  remainingWorkFuel)
 
-A recursive transition strictly decreases μ under the relevant lexicographic order, or consumes a finite explicit count. Marker-driven repetition consumes positive bits per successful iteration or decreases another finite measure. A successful zero-consumption loop is forbidden.
+A recursive transition strictly decreases μ under the relevant lexicographic order, or consumes a finite explicit count. Marker-driven repetition consumes positive bits per successful iteration or decreases another finite measure. A zero-width iteration needs an independently decreasing finite count and explicit permission for empty elements.
 
 Prove every recursive call is on a structurally smaller child or smaller bounded subregion; every repetition has finite bound and strict progress; every condition/length evaluator is structurally recursive or fuel-bounded; budget exhaustion occurs before exceeding a limit. Termination is distinct from bounded resource use.
 

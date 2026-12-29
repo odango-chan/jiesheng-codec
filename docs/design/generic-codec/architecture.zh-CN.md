@@ -3,7 +3,7 @@
 [English](architecture.md) · [简体中文](architecture.zh-CN.md)
 
 **状态：** 设计基线，待评审  
-**日期：** 2026-12-28  
+**日期：** 2026-12-29  
 **范围：** 协议无关的 Rust Codec；优先 NAS，其次 PFCP
 
 ## 1. 目标
@@ -41,7 +41,7 @@ Load 必须保留字段身份、类型、存在性、顺序和影响线缆格式
 
 Load 是唯一公共加载操作。内部依次完成：Descriptor 前端保真解析 → SourceContract 校验 → Schema 到 CoreSyntax IR 的无损 Lowering → IR 到 ProfilePlan 的实例化和静态检查。对外只返回 Loaded(ProfilePlan) 或类型化 LoadError。CoreSyntax IR 是内部中间表示，不是独立公共 API。
 
-V1 的 ProfilePlan 覆盖一个完整协议 Profile，包含 DispatchTable、多个 MessageEntry、共享不可变 NodeTable 和来源元数据。消息入口可以引用共享嵌套子计划，不为每个消息重复编译同一结构。每次 Decode/Encode 创建独立 CallState；不得将 Cursor、事实环境、重复索引或资源记账写入共享 ProfilePlan。对象定义以 [语义合同 §2.4](semantic-contracts.zh-CN.md) 为准。
+V1 的 ProfilePlan 覆盖一个完整协议 Profile，包含 DispatchTable、多个 MessageEntry、共享不可变 NodeTable 和来源元数据。消息入口可以引用共享嵌套子计划，不为每个消息重复编译同一结构。每次 Decode/Encode 创建独立 CallState；不得将 Cursor、事实环境、重复索引或资源记账写入共享 ProfilePlan。对象定义以 [语义合同 §2.4](../schema/semantic-contracts.zh-CN.md) 为准。
 
 ### Decode
 
@@ -128,6 +128,14 @@ odango-chan/nas-codec 中的 Go 实现用于检查现有行为、发现边界情
 
 如果实现与设计不一致，不得默认实现正确。应依据协议标准和已接受的源合同解决冲突，独立更新语义模型，再对齐 Rust 和测试。只有证明不改变行为的重构才允许仅修改代码。每个 PR 必须说明需求 ID、文档章节、Rust 路径、测试/证明证据和兼容性决策。参见 [通用 Codec 设计 Agent 指南](AGENTS.md) §12。
 
+### 11.1 并行设计与整体验收
+
+按[特性](../schema/language-implementation-proof.zh-CN.md)联合审查作者意图、数学关系、Rust 状态与证明义务。任一视角出现冲突，就重开受影响的记录及其调用方。在权威合同里修订，旧证据仍绑定原版本。
+
+本提案将 #6 组合、#7 源保真、#8 独立复用和 #9 Runtime 精化视为可互相反馈的设计工作。原来的串行排期作为历史记录。#10 仍要求完整证据和独立评审。可讨论的提案可以保留能用反例区分的选项。验收前须处理全部阻断项。
+
+[Python 对象](../repository/repository-architecture.zh-CN.md)持有已加载的计划句柄。单条有界消息使用 `codec.decode(binary)` 或 `codec.encode(value)`。[Rust 设计](rust-runtime.zh-CN.md)显式传递句柄和限制。[编译设计](../schema/compilation-design.zh-CN.md)从版本化源确定 Profile。两种操作都不接收外部过程状态。
+
 ## 12. 整体设计门禁
 
 必须先完成并接受完整通用设计，才能开始 Rust 实现。该门禁针对整体设计，不针对单个构造器或 Vertical Slice。
@@ -173,4 +181,3 @@ NAS Schema 是符合性测试输入，不是通用语言本身。PFCP 必须独�
 参考：[本地 NAS Schema 副本](../../../examples/NAS/README.md)及[来源登记表](../../../examples/README.md)。
 
 英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。
-

@@ -1,9 +1,9 @@
-> **Scope:** Proof plan only. The normative mathematical meanings of CoreSyntax, constructors, state transitions, composition, rejection, resources, EncSpec and DecSpec are owned by [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). This document defines proof goals, assumptions, dependencies, evidence requirements, and acceptance criteria. Its summaries do not create a second semantic definition.
+> **Scope:** Proof plan only. The normative mathematical meanings of CoreSyntax, constructors, state transitions, composition, rejection, resources, EncSpec and DecSpec are owned by [semantic-contracts.md](../../design/schema/semantic-contracts.md). This document defines proof goals, assumptions, dependencies, evidence requirements, and acceptance criteria. Its summaries do not create a second semantic definition.
 
 # Formal Model and Proof Obligations
 
 **Status:** design baseline, pending review  
-**Date:** 2026-12-28  
+**Date:** 2026-12-29  
 **Optional future proof assistant:** Lean 4 (not a current engineering gate)  
 **Implementation target:** Rust
 
@@ -15,7 +15,7 @@ Go is a reference and differential-test target only. It is not the formal specif
 
 ## 2. Independent specifications
 
-Let P be a fixed language/Profile version, supported constructor set, value domain, call contract, and resource budget; S a source DescriptorSet plus typed custom options and protocol metadata; I the CoreSyntax IR produced by lossless lowering; D the instantiated ProfilePlan; x a structured value; b wire bytes; c explicit per-call context.
+Let P be a fixed language/Profile version, supported constructor set, value domain, call contract, and resource budget; S a source DescriptorSet plus typed custom options and protocol metadata; I the CoreSyntax IR produced by lossless lowering; D the instantiated ProfilePlan; x a structured value; b wire bytes; c the per-call facts derived internally from the plan, current input or value, and execution progress.
 
 - **EncSpec(P,S,c,x,b):** the protocol description permits sending value x as bytes b.
 - **DecSpec(P,S,c,b,x,k,r):** the protocol description permits receiving bytes b as value x, consuming exactly k units and retaining r as required.
@@ -132,7 +132,7 @@ No proof source or runtime implementation is changed by this audit.
 
 Formal correctness depends on all artifacts describing the same contract. For each stable requirement/constructor ID, maintain one traceability row linking protocol clause/version, source DescriptorSet option, design-document section, CoreSyntax constructor, independent Load/Enc/Dec/Reject/Resource semantics, Lean theorem and assumptions, Rust module/function, and test IDs.
 
-Semantic changes follow an iterative, concurrent design loop: proposal and compatibility decision → Language contract + independent mathematical semantics + Rust implementation design → derived proof obligations and counterexamples → implementation slice (only after its applicable engineering gate) → tests and exact-head CI → cross-artifact review and ledger update. Rust implementation design is not deferred until formalization is complete; it proceeds alongside Language and semantic design. Each proposed Rust representation, state transition, ownership rule, error path and resource bound can generate new mathematical obligations. Formalization can in turn expose ambiguity and send both designs back for revision. If/when Lean is used, update its independent model and obligations without making unrelated Lean work a prerequisite for a bounded Rust slice. An explicitly authorized experiment may precede the design only when clearly marked PROTOTYPE — NOT CONTRACT; experimental behavior must not become an accepted semantic oracle.
+Apply [joint design review](../../design/schema/language-implementation-proof.md) whenever any of the four views changes. A representation choice can expose an undefined observation. Amend its owning contract and revisit all consumers. Record open obligations immediately. Mechanization is optional. Production work requires independent whole-design review, acceptance and explicit authorization. Only an explicitly authorized, isolated prototype may precede that gate.
 
 A successful test or Rust/Go match cannot resolve a disagreement in the specification. If docs, Schema, Lean, Rust, or tests disagree, stop and classify the drift; resolve it against the protocol standard and accepted Schema contract, then update every affected artifact. Code-only refactors must show that observable behavior is unchanged.
 
@@ -142,9 +142,25 @@ The required PR checklist, authority order, compatibility rules, and artifact ow
 The initial cross-artifact ledger is maintained in [formal-verification/TRACEABILITY.md](traceability/TRACEABILITY.md). It records the T0–T8 baseline, provisional F01–F08 crosswalk, existing abstract proof evidence, explicit NOT_IMPLEMENTED Rust mappings, and audit-finding closure conditions. The F-unit mapping is provisional and must not be presented as proof completion.
 
 
+### 12.1 Proof tasks generated by the proposed representations
+
+Let `R(r,m)` relate Rust state r to model state m. It equates plan identity, live frame paths, logical cursor, initialized owned bits, facts, projected values and charges. Capacity and allocation addresses are unobservable. Assume an admitted finite plan, checked host conversions and explicit delegate contracts. Each row is **NOT_MODELED** for this revision.
+
+| ID | Obligation and proof method | Refutation test |
+|---|---|---|
+| RV-01 | Induct on width. For each admitted write, reading with the same order recovers the input and the complement mask is unchanged. Prove the independent bit equation first. | Matching reversed reader and writer can round-trip the wrong byte. |
+| RV-02 | Given a well-formed checkpoint, induct on the journal suffix. Successful completion restores the parent frame at the specified end. Failure restores entry data and masks with monotone cumulative usage. | Undoing length alone corrupts a shared byte. |
+| RV-03 | Induct over lexical bindings. Two environments equal on the declared read set produce the same decision. Distinguish absence, default and unavailable facts. | A previous instance changes a later decision. |
+| RV-04 | Induct over the staged prefix. Show the pairing scan agrees with the two neighbor predicates. A pending key at exit fails. No check can change the cursor. | A non-adjacent pair passes a set-based check. |
+| RV-05 | Induct on remaining count or remaining bits with a strictly positive element width. For a marker, split on ownership. Prove each field projection is the stable subsequence of occurrences. | A map overwrites the first duplicate. A repeated zero-width success never terminates. |
+| RV-06 | Partition by selector source and match result. Prove one physical consumption, one active branch and no effects from inactive branches. | A peeking parent and consuming child both advance. |
+| RV-07 | For every reachable use site, compare source and IR observations, then IR and bound nodes. Induct on DAG height. Assume only the declared delegate postcondition. Check both directions and unsupported paths separately. | Sharing across two sites loses the error path or changes a bound. |
+
+For T8, start in R. Each Rust step must simulate a model step or a finite internal sequence with decreasing work. At termination compare public results and required trace events independently. For concurrency, commute steps of two calls with disjoint mutable footprints and immutable plan reads. A shared mutable cache or stateful delegate invalidates that argument until separately justified. T7 remains restricted to compatible domains.
+
 ## 13. Historical Core model proposal (superseded)
 
-The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.
+The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.
 
 This is a review proposal, not frozen Lean semantics. The reconciled legacy proof crosswalk is maintained in [formal-verification/TRACEABILITY.md](traceability/TRACEABILITY.md); the F01–F08 assets are reusable only within their explicitly proved abstract domains.
 
@@ -159,7 +175,7 @@ The review is author-side, not an independent third-party review. The CoreSyntax
 
 ## 15. Link to the normative mathematical semantic contracts
 
-The normative mathematical definitions are owned by [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). This document derives proof obligations from those definitions; it does not reproduce their domains, constructor rules, or operational semantics. Any semantic change must trigger an explicit impact review of the affected T0–T8 obligations and assumptions.
+The normative mathematical definitions are owned by [semantic-contracts.md](../../design/schema/semantic-contracts.md). This document derives proof obligations from those definitions; it does not reproduce their domains, constructor rules, or operational semantics. Any semantic change must trigger an explicit impact review of the affected T0–T8 obligations and assumptions.
 
 
 ## 16. Proof and implementation-design boundary

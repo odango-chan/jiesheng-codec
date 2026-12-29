@@ -1,9 +1,9 @@
-> **Scope:** Worked engineering design for the Wire/Primitive/Sequence slice. Normative semantics are owned by [semantic-contracts.md](semantic-contracts.md). This document supplies concrete representations, worked traces, Rust-oriented mapping, and test cases. It must not introduce a conflicting definition; reconcile any discrepancy against the semantic owner.
+> **Scope:** Worked engineering design for the Wire/Primitive/Sequence slice. Normative semantics are owned by [semantic-contracts.md](../schema/semantic-contracts.md). This document supplies concrete representations, worked traces, Rust-oriented mapping, and test cases. It must not introduce a conflicting definition; reconcile any discrepancy against the semantic owner.
 
 # Wire Primitives, Primitive Fields, and Sequence — Engineering Design
 
 **Status:** engineering design proposal; ready for focused review, not frozen  
-**Date:** 2026-12-28  
+**Date:** 2026-12-29  
 **Applies to:** generic Codec core; NAS first, PFCP reuse target  
 **Reference evidence:** a historical Go wire implementation and the Jiesheng Rust bit-operation POC. The Go implementation is optional behavior evidence only; this document defines the intended contract independently.
 
@@ -224,7 +224,7 @@ The first implementation should use a staged output buffer or a writer checkpoin
 
 Proposed internal API (names are illustrative):
 
-    struct BitPos(usize);
+    struct BitPos(u64);
 
     struct Region {
         start: BitPos,

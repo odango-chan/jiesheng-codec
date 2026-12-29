@@ -1,9 +1,9 @@
-> **职责范围：** 本文只负责 Rust API、所有权、错误、资源和精化映射。线上格式和构造器语义由 [semantic-contracts.md](semantic-contracts.md) 唯一负责。本文将当前提出的工程合同映射到 Rust，不得自行创造或重新定义协议行为。
+> **职责范围：** 本文只负责 Rust API、所有权、错误、资源和精化映射。线上格式和构造器语义由 [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) 唯一负责。本文将当前提出的工程合同映射到 Rust，不得自行创造或重新定义协议行为。
 
 # Rust Runtime 设计
 
 **状态：** 设计基线，待评审  
-**日期：** 2026-12-28
+**日期：** 2026-12-29
 
 ## 1. 角色与生命周期
 
@@ -31,7 +31,7 @@ Load 负责规范化、解析静态引用、编译 ProfilePlan，并采用 fail-
 | wire | 带检查的 Bit/Byte 访问、字节序操作、有界 Cursor |
 | layout | Sequence、Choice、Repeat、Nested、有界 Region |
 | rules | Wire-executable Condition、Presence/布局规则、Length/Count、带 Scope 的引用；保留但不执行 semantic-only 条件元数据 |
-| placement | 编译后的 Anchor/Segment ProfilePlan 和静态唯一性检查 |
+| placement | Load 期间分析历史 Anchor 和 Segment 的候选职责 |
 | value | 动态 Protobuf/Value 映射和 Presence 保持 |
 | error | 类型化错误类别和源/运行时位置 |
 | budget | 显式限制和单调记账 |
@@ -83,7 +83,7 @@ Load 边界可以使用动态反射。热 Decode/Encode 路径可以使用编译
 
 ## 7. 实施顺序
 
-以下是设计和后续实现的依赖顺序，不代表当前已获准开始生产实现：
+仅在整体设计获独立评审、Owner 接受并授权后，才考虑以下实施顺序。设计按特性并行推进。
 
 1. 带检查的 Wire Cursor 和 Bit/Byte Primitive；
 2. DescriptorSet 解析和自定义选项保留；
@@ -93,7 +93,7 @@ Load 边界可以使用动态反射。热 Decode/Encode 路径可以使用编译
 6. 共享 Bit 和 Discriminator/oneof；
 7. Condition/Presence 引擎；
 8. Repeat/Nested Scope；
-9. Placement 和消息 Dispatch；
+9. 历史 Placement 规范化和消息 Dispatch；
 10. NAS 适配器和真实 DescriptorSet 一致性；
 11. NAS 通用边界稳定后再做 PFCP 适配器。
 
@@ -101,7 +101,7 @@ Load 边界可以使用动态反射。热 Decode/Encode 路径可以使用编译
 
 ## 8. 设计与证明同步
 
-每个 Rust 模块和对外可观察行为都必须映射到已接受的工程设计需求及源 Schema 构造。实现某条语义路径前，先确定其源 Schema 选项、设计章节、状态/错误/边界合同、Rust 类型/函数和验收测试。在共享追踪台账中记录精确 Rust 模块/类型/函数及提交。若存在可选 Lean 模型，可以关联，但它不是完成整体工程设计的前置条件。
+Rust 设计与 Language、数学语义及证明义务同步推进。每个模块和可观察行为须关联稳定需求 ID、源 Schema 构造、独立语义与证明义务。实施前登记源选项、设计章节、状态、错误、边界、Rust 类型和函数、定理或未证义务及验收用例。精确符号和提交记入统一追溯台账。Rust 表示选择可产生证明义务，形式化反例可触发设计修改。见[特性对应关系](../schema/language-implementation-proof.zh-CN.md)。
 
 若代码揭示设计不完整，不得静默发明行为。应在边界停止，记录缺失决策，并在把行为视为受支持前获得明确合同更新。获准的原型必须隔离并标记 **PROTOTYPE — NOT CONTRACT**。实现后，将 Schema/Rust/测试 Diff 一并评审，并记录精确 HEAD CI 和兼容性影响。若变更语义已有 Lean 工件，应将其作为额外证据检查漂移。参见[通用 Codec 设计 Agent 指令](AGENTS.md) §12，以及[形式化验证 Agent 指令](../../verification/formal/AGENTS.md)。
 
@@ -117,7 +117,7 @@ Load 边界可以使用动态反射。热 Decode/Encode 路径可以使用编译
 |---|---|---|
 | Octet | `u8` Newtype 或已验证字节边界 | Rust 类型保证值在 0..=255 |
 | Wire | Decode 借用 `&[u8]`；Encode 完成后拥有 `Vec<u8>` | 不进行无界读取；失败不暴露输出 |
-| BitPos | `BitPos(usize)` | 单位为 Bit；只用 checked arithmetic |
+| BitPos | `BitPos(u64)` | 单位为 Bit；只用 checked arithmetic |
 | Region | `Region { start: BitPos, end: BitPos }` | 左闭右开；start ≤ end ≤ 父/线上边界 |
 | Cursor | `Cursor { pos, region }` | 每次读取前检查 Region |
 | FieldId | 稳定的源/消息/字段身份 | 不与运行时重复索引混淆 |
@@ -172,6 +172,7 @@ struct DecodeState<'a> {
 }
 
 struct EncodeState<'a> {
+    cursor: Cursor,
     facts: FactEnv,
     values: &'a MessageValue,
     writer: BitWriter,
@@ -180,7 +181,7 @@ struct EncodeState<'a> {
 ```
 
 构造器实现遵循同一顺序：
-1. 使用前校验 Plan，并从当前输入/值推导必需事实；
+1. 使用已由 Load 检查的不可变计划，从当前输入或值推导事实；
 2. 用 checked arithmetic 派生有界子 Region；
 3. 在相应读取/写入/分配/迭代前扣减预算；
 4. 在隔离子状态或 checkpoint 中执行子节点；
@@ -203,7 +204,7 @@ struct EncodeState<'a> {
 | Nested | layout/value | 子 Scope、消息身份和父状态恢复 |
 | OpaqueBytes | layout/value | 精确有界原始字节保留 |
 | Delegate | adapter | 有界接口及错误/预算对账 |
-| Dispatch | profile/load/layout | 注册表校验和消息 ProfilePlan 选择 |
+| Dispatch | profile/load/layout | 作用域内查键并选择 MessageEntry |
 
 ### 9.5 Rust 特有安全与性能规则
 
@@ -217,22 +218,36 @@ struct EncodeState<'a> {
 - Encode 输出必须事务化：所有节点和最终覆盖检查成功后才返回完整 Vec。
 - 只有语义和语料固定后才做基准；分别报告热 Decode/Encode、分配和吞吐。
 
-## 10. Runtime 设计依赖顺序（仅设计）
+## 10. Rust 可观察行为评审
 
-以下是完成 Runtime 设计的依赖顺序，不是实现授权。生产 Rust 编码前必须完成并评审全部通用设计合同：
+**提案 · 未实现。** [台账](../../verification/formal/traceability/TRACEABILITY.md#codec-review)中的符号表示设计职责。[语义合同](../schema/semantic-contracts.zh-CN.md)决定判定结果。§7、§9 说明工程依赖。整体验收前七项特性均可反向修改本设计。
 
-1. **Wire Primitive：** checked Octet/BitPos/Region/Cursor、固定宽度读写、MSB-first 位访问、显式标量字节序。
-2. **具体语义示例：** 同 Octet 字段、非对齐字段、值域上下界、截断、越过父边界、相邻位保持。
-3. **事务执行合同：** 小型不可变 ProfilePlan，由 Sequence 和 Primitive 组成；对同一 Fixture 做 Encode/Decode，并独立断言字段及消耗边界。
-4. **Descriptor-to-ProfilePlan 映射：** 加载一个真实 DescriptorSet，精确说明字段/选项如何编译为 ProfilePlan。
-5. **变长 Region：** 增加一个带长度前缀的有界子节点，并测试溢出和截断。
-6. **Presence/Choice：** 只有真实 Schema 示例关闭了条件可用性和 Selector 语义后才加入。
-7. **Repeat/Nested：** 增加有限边界和 Scope 测试。
-8. **Placement：** Anchor、重叠、Gap 和条件所有权策略有具体接受/拒绝示例后才实现。
-9. **NAS 源映射：** 将现有完整 NAS DescriptorSet 和代表性真实消息映射到完整通用设计，记录独立字段/字节预期。
-10. **PFCP 源清单：** 独立映射 PFCP framing 和 IE 语义；设计冻结前识别复用和真实通用缺口。只有整体门禁通过后才实施 PFCP Adapter。
+### 10.1 Load 与表示
 
-每项设计都必须记录精确支持和不支持语义。固定宽度原型可用，只能证明该子集，不代表完整通用设计已闭合。
+Python 句柄持有不可变 `Arc<ProfilePlan>`。私有绑定每次借用计划。`descriptor::read` 在分类完成前同时保留扩展原始字节、来源路径和类型化值。`load::lower` 将稳定引用解析为类型化 IR。`plan::bind` 仅在参数、绑定位置及观察策略等价时复用子计划。即使执行逻辑共享，也保留各引用点来源。发布句柄前拒绝循环和未解析的线缆元数据。
+
+字段句柄包含描述符身份、字段号、值类型及存在性模式。适配器先验证描述符身份再查字段。隐式存在的必选标量保留默认值。需要区分缺席的字段在 Load 时须具备显式存在性或等价无损存储。重复值保留索引顺序。被选 oneof 即使载荷为默认值也保留分支身份。计划不持有借用的 Python 缓冲区或可变反射对象。
+
+### 10.2 检查点与错误
+
+每帧保存入口位置、区域、作用域深度、值和保留数据标记、事实日志标记及写入标记。帧内第一次修改既有字节前，写入器记录**原字节和所有权掩码**。仅截短向量无法撤销低半字节写入。子帧提交仍须保留祖先需要的撤销记录。失败时逆序恢复修改，丢弃追加字节和暂存值，恢复游标与作用域，保留实际计费。日志须在修改前取得预算。
+
+| 事件 | 检查的 Rust 结果 | 区分性用例 |
+|---|---|---|
+| RV-01/02 | `wire::take` 检查范围、计费后才推进。`wire::put` 暂存掩码写入。 | 在 A0 低位写 3 后兄弟失败。即使子帧已提交也恢复 A0 和掩码 F0。 |
+| RV-03/04 | `rules::resolve` 使用已绑定作用域与索引。`layout::finish` 在导出前检查尾部和断言。 | 第 2 项缺少事实，不能借用第 1 项的零。展开栈前保存失败路径。 |
+| RV-05/06 | `layout::repeat` 进入元素前计费。`layout::select` 区分借用事实和消费式读取。 | 标记不得取两次。复用选择事实不改变游标。 |
+| RV-07 | `plan::dispatch` 返回作用域内的入口。`adapter::handoff` 传有界视图与子预算。 | 短消费或无法核账时拒绝。返回类型化错误前恢复父状态。 |
+
+回滚前捕获阶段、类别、来源身份、实例路径及可选绝对位位置。委托错误保留内部原因，局部位置只转换一次。节点融合后仍须满足[§6–7](../schema/semantic-contracts.zh-CN.md)。共享所有权本身无法保证隔离。交错调用同一计划，耗尽其中一次预算，另一次必须与单独执行相同，包括事实顺序和错误。
+
+### 10.3 解码结果与可选视图
+
+V1 提议每次处理一条完整有界消息。`DecodedMessage` 拥有类型化值、消费位数及必需保留数据。分段流另行裁决。展示视图由结果派生，不改变线缆判定，也不引入新的协议操作。
+
+工具输出使用字段名、显式分支名、有序数组、大写十六进制字节和十进制字符串形式的 64 位整数。省略缺席字段，保留 false、零和空值。保留逻辑位数。诊断视图在采集后可附加 `SEQUENCE`、`CHOICE`、`SEQUENCE OF`、T/L/V 分段和偏移。禁止从规范化重编码反推原位置。未采集则标明不可用。展示原始字节须显式开启并单独限长。
+
+选择 `short` 分支且值为零时，候选 JSON 为 `{"mode":{"short":0}}`。可选 `mode` 缺席时得到 `{}`。合成 TLV `21 01 00` 的诊断记录可写为 `SEQUENCE / mode / CHOICE short / T[0,8) L[8,16) V[16,24)`。展示结果本身不保证无损回放。
 
 ## 11. 整体工程设计验收（不是 Lean 验收）
 
@@ -249,7 +264,7 @@ Lean 编码和通用定理是未来可选增强，不是整体工程设计验收
 
 ## 12. 首个 Wire 设计参考
 
-首个底层设计示例的详细合同见 [Wire Primitive、Primitive 字段与 Sequence](wire-primitives-design.md)。使用它检查通用定义是否一致。WIRE-001..WIRE-020 是设计验收示例，不代表在完整通用设计被接受前已获准实现该切片。
+首个底层设计示例的详细合同见 [Wire Primitive、Primitive 字段与 Sequence](wire-primitives-design.zh-CN.md)。使用它检查通用定义是否一致。WIRE-001..WIRE-020 是设计验收示例，不代表在完整通用设计被接受前已获准实现该切片。
 
 ## 13. Primitive POC 状态
 

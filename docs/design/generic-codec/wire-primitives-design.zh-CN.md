@@ -1,9 +1,9 @@
-> **职责范围：** 本文是 Wire/Primitive/Sequence 切片的工程示例设计。规范语义由 [semantic-contracts.md](semantic-contracts.md) 唯一负责。本文提供具体表示、执行轨迹、Rust 映射和测试用例。不得引入冲突定义；发现差异时必须回到语义权威文档统一。
+> **职责范围：** 本文是 Wire/Primitive/Sequence 切片的工程示例设计。规范语义由 [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) 唯一负责。本文提供具体表示、执行轨迹、Rust 映射和测试用例。不得引入冲突定义；发现差异时必须回到语义权威文档统一。
 
 # Wire Primitive、Primitive 字段与 Sequence——工程设计
 
 **状态：** 工程设计提案；可开展专项评审，尚未冻结  
-**日期：** 2026-12-28  
+**日期：** 2026-12-29  
 **适用范围：** 通用 Codec Core；先 NAS，PFCP 作为复用目标  
 **参考证据：** 历史 Go Wire 实现和结绳 Rust 位操作 POC。Go 实现仅作为可选行为证据；本文独立定义目标合同。
 
@@ -230,7 +230,7 @@ Sequence 子节点顺序就是线上语义顺序。每个子节点精确接收�
 建议内部 API（名称仅示意）：
 
 ```rust
-struct BitPos(usize);
+struct BitPos(u64);
 
 struct Region {
     start: BitPos,

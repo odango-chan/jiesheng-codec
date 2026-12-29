@@ -45,10 +45,25 @@ The initial source format is:
 - Protobuf FileDescriptorSet for structured message/value definitions;
 - versioned typed custom options for wire-specific metadata;
 - protocol registry/descriptor metadata required to identify messages and rules;
-- explicit protocol profile and contract version.
+- protocol, encoding rule and contract version identified by the source. Load derives the supported profile without a separate caller argument.
 
 Protobuf field numbers are not protocol bit offsets or IE identifiers unless a protocol contract explicitly says so. Protobuf serialization is not NAS/PFCP wire encoding.
 
 The frontend must preserve field identity/path, scalar/message/enum type, numeric constraints, explicit presence, optionality, repeated cardinality, oneof membership, meaningful declaration/layout order, custom options, and provenance (source file, message, field, rule ID, contract version, protocol clause).
 
 If the descriptor API cannot expose a required custom option without loss, Load fails or the frontend is extended. It must not silently ignore the option.
+
+### 9.1 RV-07 · Admission and evidence
+
+Use the [source contract](../generic-codec/schema-contract.md) §§10–19 and [Load semantics](semantic-contracts.md) §2. Record the following decisions at each use site.
+
+| Input | IR | ProfilePlan or rejection |
+|---|---|---|
+| Versioned option bytes, extension number, declaring type and field path | Preserve typed payload, raw identity and provenance. Classify before dropping anything. | **LD-X** Reject unclassified required metadata. If reflection erases extensions, retain a lossless wire view or reject the frontend. |
+| Width, order, length unit, mapped field and selector | Resolve typed expressions, bounded origins, masks and consumer identity. | **LD-B** Bind checked slots. Reject ambiguous keys, cyclic span dependencies and unresolved ownership. |
+| Directional rules and references | Separate metadata, layout guards and checks at exit. Bind the repeat index lexically. | **LD-F** Reject a later unavailable guard. Schedule a pure assertion only after all reads are available. |
+| Entry references and shared definitions | Compute the reachable graph from the declared roots in both directions. | **LD-D** Share immutable code with use-site bindings. Reject a recursive reference or required unsupported descendant. |
+
+A diagnostic path classification cannot narrow the loaded source implicitly. If a required path is incomplete, reject the requested profile. A smaller profile needs an explicit versioned scope and proof that excluded paths cannot be selected as supported. Never drop an optional branch to obtain a successful Load.
+
+**LD-P.** For a known extension compare original bytes, typed interpretation, IR origin and bound node under the same descriptor identity. Repeat after reordering independent declarations and after changing an order-sensitive field. Require observation equivalence only for the former. No parser result is asserted here.

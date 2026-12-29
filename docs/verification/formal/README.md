@@ -4,10 +4,12 @@
 
 This directory owns the method for proving properties of the generic Codec design. It does not redefine constructors or runtime semantics. Formal obligation discovery proceeds concurrently with Language and Rust implementation design; see the [Language–Rust–formal assurance crosswalk](../../design/schema/language-implementation-proof.md).
 
+[Feature review ledger](traceability/TRACEABILITY.md#codec-review) · [Joint review](../../design/schema/language-implementation-proof.md)
+
 ## Reading order
 
 1. [Formal model and proof obligations](formal-verification.md)
-2. [Generic Codec semantic contracts](../../design/generic-codec/semantic-contracts.md)
+2. [Generic Codec semantic contracts](../../design/schema/semantic-contracts.md)
 3. [Generic grammar and source lowering](../../design/generic-codec/grammar-coverage.md)
 4. [Protocol-instance validation](../../validation/README.md)
 
@@ -20,7 +22,7 @@ This directory owns the method for proving properties of the generic Codec desig
 
 ## Scope
 
-- Define independent mathematical specifications for Load, Encode, Decode, rejection, and resource behavior.
+- Derive obligations from the independent Load, Encode, Decode, rejection and resource specifications in the semantic contract.
 - Define correctness properties and proof obligations, including T0–T8.
 - Establish constructor-level proof strategies and composition/induction requirements.
 - Define source-to-IR-to-Plan and Rust-refinement proof boundaries.
@@ -30,6 +32,6 @@ This directory owns the method for proving properties of the generic Codec desig
 
 ## Ownership boundary
 
-The generic design's [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md) is the only normative owner of CoreSyntax and ProfilePlan meaning. This directory states what must be proved about those definitions. It must not create a competing semantic definition.
+The generic design's [semantic-contracts.md](../../design/schema/semantic-contracts.md) is the only normative owner of CoreSyntax and ProfilePlan meaning. This directory states what must be proved about those definitions. It must not create a competing semantic definition.
 
 Lean is an optional future proof assistant. Formal proof completion is not a prerequisite for engineering-design acceptance unless the Owner changes that decision.

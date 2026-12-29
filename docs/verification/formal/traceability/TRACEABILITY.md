@@ -1,8 +1,30 @@
 # Formal Verification Traceability Ledger
 
 **Status:** initial audit baseline; not an acceptance record  
-**Last reconciled:** 2026-12-28  
+**Historical reconciliation:** 2026-12-28  
 **Authority:** this is the single cross-artifact requirement/theorem ledger required by docs/verification/formal/AGENTS.md. Extend this file; do not create parallel T0–T8/F01–F08 trackers.
+
+<a id="codec-review"></a>
+
+## Feature review · 2026-12-29 · PROPOSED
+
+[Review brief](../../../design/schema/language-implementation-proof.md) · [中文评审入口](../../../design/schema/language-implementation-proof.zh-CN.md) · [Source baseline](../../../../examples/README.md)
+
+Scope for every row is the design delta against [dev 9b825fa](https://github.com/odango-chan/jiesheng-codec/commit/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5). The exact review revision is the containing Git commit. These are proposed obligations. Every row has Lean status NOT_MODELED for the new contract, Rust status NOT_IMPLEMENTED, runtime CI NOT_RUN and independent review PENDING. Existing historical evidence below retains its original scope. No historical theorem or finding changes status.
+
+**Reading key** · [L](../../../design/schema/language-design.md), [V](../../../design/schema/type-system.md), [E](../../../design/schema/encoding-rules.md), [K](../../../design/schema/compilation-design.md), [M](../../../design/schema/semantic-contracts.md). The middle column indexes M by section. Bind the same RV identifier to the [matrix §6.4](../../../design/generic-codec/grammar-coverage.md), [Rust §10](../../../design/generic-codec/rust-runtime.md) and [proof task §12.1](../formal-verification.md). Each matrix row is a positive/negative test specification. T0/T1 apply to all bindings, T5/T6 to each direction and T8 to each Rust responsibility. Apply T7 only after proving domain compatibility.
+
+| ID | Source | IR → bound semantics | Proposed Rust responsibility | Local dependency | Additional witnesses |
+|---|---|---|---|---|---|
+| RV-01 | V §§1–2 · BOOLEAN, INTEGER, ENUMERATED, BIT STRING, OCTET STRING | C1 typed width/order → checked field §4.2 | `wire::take`, `wire::put` | T2 | WIRE-001–020, AR-D/E |
+| RV-02 | E §6 · LENGTH, BOUNDARY | C3, C8 → checked origin and return §4.4, §4.9, §§6–7 | `Cursor`, `BitWriter`, `BudgetState` | T2/T3/T4 | AR-X, LD-B, PF-H |
+| RV-03 | V §1, E §7 · CONDITION | C5 → indexed facts §1.6, §4.6 | `rules::resolve`, `FactEnv` | T4 | LD-F, AR-D |
+| RV-04 | V §3, E §7 · SEQUENCE, R8 | C2 → exit checks §§4.3–4.3.1 | `layout::finish` | T3/T4 | NAS §4.1.9, LD-F |
+| RV-05 | E §6 · SEQUENCE OF, COUNT | C6 → occurrence binding §§4.7–4.7.1 | `layout::repeat` | T3/T4 | PM-X, NN-P/X, PF-G |
+| RV-06 | E §5 · CHOICE, oneof | C4 → selector source §4.5 | `layout::select` | T3/T4 | NN-P/X, LD-B |
+| RV-07 | L §2, K §9.1 · profile bindings | C7 baseline, C9/C10/C11 → ownership and dispatch §§4.8–4.12 | `descriptor::read`, `load::lower`, `plan::bind`, `plan::dispatch`, `adapter::handoff` | T0/T1/T3 | LD-P/X/D, AR-T, P01–P10 |
+
+[WIRE](../../../design/generic-codec/wire-primitives-design.md) · [AR, PM and R8](../../../validation/nas/nas-schema-mapping.md#nas-review) · [P01–P10](../../../validation/nas/placement-vectors.json) · [NN](../../../validation/newnas/README.md) · [PF](../../../validation/pfcp/README.md). Use the full ID as the join key. A suffix sequence such as NN-P/X refers to NN-P and NN-X. Record future review and execution evidence under §4 below.
 
 ## 1. Evidence baseline
 

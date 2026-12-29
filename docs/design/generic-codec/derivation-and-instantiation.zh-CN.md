@@ -274,7 +274,7 @@ Load 不得通过猜测、丢弃未知字段、静默采用默认值或放宽条
 
 CoreSyntax 定义通用构造的种类、参数类型和组合规则。它可以包含可复用的子计划或模板。
 
-ProfilePlan 的规范结构、生命周期和不变量由 [semantic-contracts.md](semantic-contracts.zh-CN.md) §2.4 唯一负责。以下清单只总结实例化流程必须完成的绑定，不构成第二份 ProfilePlan 合同。
+ProfilePlan 的规范结构、生命周期和不变量由 [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) §2.4 唯一负责。以下清单只总结实例化流程必须完成的绑定，不构成第二份 ProfilePlan 合同。
 
 针对一个具体协议 Profile，实例化至少绑定：
 
@@ -288,7 +288,7 @@ ProfilePlan 的规范结构、生命周期和不变量由 [semantic-contracts.md
 - 未知/不透明数据策略；
 - 来源追踪和 Profile/Schema/Registry 版本。
 
-ProfilePlan 的不可变性和每次调用状态隔离由 [semantic-contracts.md](semantic-contracts.zh-CN.md) §2.4 规范性定义。
+ProfilePlan 的不可变性和每次调用状态隔离由 [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) §2.4 规范性定义。
 
 ### 8.2 实例化流程
 
@@ -330,8 +330,8 @@ ProfilePlan 的不可变性和每次调用状态隔离由 [semantic-contracts.md
 ProfilePlan 实例化完成后，才讨论其执行行为。
 
 - **LoadSpec：** 哪些源描述受支持，如何生成 ProfilePlan，何时拒绝。
-- **DecSpec：** 给定有界 Wire 输入和上下文，允许产生什么结构化值、消费终点及保留信息。
-- **EncSpec：** 给定结构化值和上下文，哪些值可发送、允许产生什么 Wire 输出。
+- **DecSpec：** 给定有界 Wire 输入和内部派生事实，允许产生什么结构化值、消费终点及保留信息。
+- **EncSpec：** 给定结构化值和内部派生事实，哪些值可发送、允许产生什么 Wire 输出。
 - **RejectSpec：** 非法、歧义、不支持、截断和矛盾输入在哪个阶段拒绝。
 - **ResourceSpec：** 每阶段的限制、累计用量、峰值、进展和终止行为。
 
@@ -456,7 +456,7 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 | [Schema Contract](schema-contract.md) | Descriptor、选项、来源、Load 输入和规范化约束 | 定义 Schema 输入合同 |
 | [Grammar Coverage](grammar-coverage.md) | 源分类数量、规则/步骤清单和 Lowering 统计 | 提供完整分类明细 |
 | [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md) | 固定 NAS 源实例的逐项映射、处置和就绪状态 | 提供协议实例证据 |
-| [Semantic Contracts](semantic-contracts.md) | CoreSyntax 类型、构造器语义、组合及独立关系 | 定义目标语法的精确含义 |
+| [Semantic Contracts](../schema/semantic-contracts.zh-CN.md) | CoreSyntax 类型、构造器语义、组合及独立关系 | 定义目标语法的精确含义 |
 | [NAS Framing](../../validation/nas/nas-framing.md) | NAS 外框、边界和具体示例 | 提供外框事实 |
 | [Formal Verification](../../verification/formal/formal-verification.md) | 从规范语义定义导出证明义务 | 定义后续证明计划 |
 | [Rust Runtime](rust-runtime.md) | 接受后的合同如何映射到 Rust API/状态 | 定义实现精化 |
@@ -469,19 +469,19 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 
 ### 三层对象
 
-这些对象的规范定义和不变量由 [semantic-contracts.md](semantic-contracts.zh-CN.md) §§2.4、3 唯一负责。本节只用它们说明推导流程中的边界：
+这些对象的规范定义和不变量由 [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) §§2.4、3 唯一负责。本节只用它们说明推导流程中的边界：
 
 | 对象 | 在本流程中的作用 | 规范定义位置 |
 |---|---|---|
-| CoreSyntax Grammar | Lowering 所接受的语言 | [语义合同 §3](semantic-contracts.zh-CN.md) |
-| CoreSyntax IR | Schema-to-CoreSyntax Lowering 的输出 | [语义合同 §2.4](semantic-contracts.zh-CN.md) |
-| ProfilePlan | 实例化和静态检查后的 Load 最终结果 | [语义合同 §2.4](semantic-contracts.zh-CN.md) |
+| CoreSyntax Grammar | Lowering 所接受的语言 | [语义合同 §3](../schema/semantic-contracts.zh-CN.md) |
+| CoreSyntax IR | Schema-to-CoreSyntax Lowering 的输出 | [语义合同 §2.4](../schema/semantic-contracts.zh-CN.md) |
+| ProfilePlan | 实例化和静态检查后的 Load 最终结果 | [语义合同 §2.4](../schema/semantic-contracts.zh-CN.md) |
 
 ### ProfilePlan 粒度
 
 Load 是唯一公共加载操作。内部阶段依次为 Descriptor 前端、Source Contract 校验、Schema→CoreSyntax IR、IR→ProfilePlan。对外只返回 Loaded(ProfilePlan) 或类型化 LoadError。IR 可供诊断、审计和测试导出，但不是第二个公共 API。
 
-V1 为选定 Profile 加载一个 ProfilePlan。其具体内容、共享子计划规则、CallState 隔离、DAG 限制和递归 Schema 策略均由 [semantic-contracts.md](semantic-contracts.zh-CN.md) §2.4 唯一负责。推导流程必须在 Load 成功前完成所有选定消息入口和共享引用的绑定。
+V1 为选定 Profile 加载一个 ProfilePlan。其具体内容、共享子计划规则、CallState 隔离、DAG 限制和递归 Schema 策略均由 [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) §2.4 唯一负责。推导流程必须在 Load 成功前完成所有选定消息入口和共享引用的绑定。
 
 ### Load 内部阶段合同
 

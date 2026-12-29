@@ -6,7 +6,7 @@
 # 通用 Codec 语义合同——详细数学定义
 
 **状态：** 详细设计修订稿；提议中，尚未冻结  
-**日期：** 2026-12-28  
+**日期：** 2026-12-29  
 **范围：** 与协议无关的 Codec 语义；先 NAS，后 PFCP  
 **设计输入：** [Schema 源描述合同](../generic-codec/schema-contract.zh-CN.md)、[端到端推导流程](../generic-codec/derivation-and-instantiation.zh-CN.md)。  
 **证明计划：** [形式化模型与证明义务](../../verification/formal/formal-verification.zh-CN.md)。
@@ -218,6 +218,7 @@ IdentityWF(S)
 ∧ DispatchWF(P,S)
 ∧ ProvenanceWF(S)
 ∧ UnknownOptionPolicy(P,S)
+∧ RequiredConstructsSupported(P,S)
 ```
 
 每个合取项都必须有构造性定义和反例。至少要求：
@@ -231,6 +232,8 @@ IdentityWF(S)
 - 源图有限，递归/重复执行具有良基边界。
 
 不得用一个实现约束不明的黑盒谓词代替上述定义。
+
+`RequiredConstructsSupported(P,S)` 成立当且仅当从声明根在每个准入方向可达的线缆构造，均在 P 的版本化能力集合内有绑定，且参数属于准入域。纯元数据依赖需要保留，无需执行槽。未分类的必需扩展不满足 `UnknownOptionPolicy`。源描述是否符合标准须单独判断。
 
 ### 2.4 规范化 Plan
 
@@ -290,6 +293,8 @@ Decode/Encode 每次调用创建独立 CallState，包括 Cursor、当前 Messag
 `LoadSpec(P,S,D,result)`
 
 result 为 `Loaded(D)` 或 `LoadError(error, sourceLocation)`。
+
+以下判断假设 Load 预算足以检查源。否则在首个无法支付的操作按 §6–7 处理。成功还须满足 `LoadSpec(P,S,D,Loaded(D)) ⇒ ProfileOK(P) ∧ SourceWF(P,S)`。输入、限制与能力版本固定时，成功与拒绝互斥。不同内部表示的观察须相同。
 
 **Load 健全性：**
 
@@ -351,11 +356,11 @@ Load 完备性以 SourceWF 和有限支持 Profile 为前提，不要求接受�
 ```
 PlanNode :=
   Primitive(PrimitiveSpec)
-| Sequence(NonEmptyList PlanNode, SequenceTailPolicy)
+| Sequence(NonEmptyList PlanNode, SequenceTailPolicy, List ExitCheck)
 | BoundedRegion(BoundarySpec, PlanNode, TailPolicy)
 | Choice(SelectorSpec, NonEmptyList Branch)
 | Presence(PresenceSpec, PlanNode)
-| Repeat(RepeatSpec, PlanNode)
+| Repeat(RepeatSpec, PlanNode, ResultBinding)
 | Placement(PlacementSpec, List Segment)
 | Nested(MessageId, PlanNode)
 | OpaqueBytes(LengthSpec, RetentionPolicy)
@@ -364,6 +369,8 @@ PlanNode :=
 ```
 
 这是候选语义语法。只有在 §4 中定义并评审完整合同后，构造器才能被接受。
+
+**提案 · RV-04 / RV-05。** C2、C6 的最后一个参数是本轮评审的候选扩展。旧例省略时分别指空断言列表和有序列表绑定。默认值不得覆盖源约束。定义域见 §4.3.1 和 §4.7.1。
 
 ### 3.2 构造器精简决策
 
@@ -389,7 +396,7 @@ Primitive 字段没有隐式默认宽度、字节序、Presence 或 Padding 规�
 
 Encode 状态：
 
-`EState = (D, C, Region, ValueEnv, WriteMap, Q_remaining)`
+`EState = (D, C, Region, Cursor, ValueEnv, WriteMap, Q_remaining)`
 
 WriteMap 是有限偏映射：`BitPos → (Bit × PrimaryWriterId)`。每个物理输出位必须恰好有一个写入者。多个逻辑字段只有通过显式 alias/selector 关系才能观察或派生同一位，不能各自重复写入。位于同一 Octet 的不相交字段拥有不同 Bit 位置，因此可分别拥有。对同一位的冲突写入必须在 Load 或 Encode 修改数据前拒绝。
 
@@ -397,11 +404,11 @@ Decode 状态：
 
 `DState = (D, C, Region, Cursor, ValueEnv, RetainedMap, Q_remaining)`
 
-操作关系：
+对区域 R 中的节点，p 为绝对入口位位置。K 为尾部策略执行后返回父级的绝对位位置。W 为暂存写入映射，Ret 为保留数据。根从零开始。
 
 ```
-D ; C ; R ; X ; Q ⊢ enc ⇓ Success(W,Q')
-D ; C ; R ; B ; Q ⊢ dec ⇓ Success(X,K,Ret,Q')
+D ; C ; R ; p ; X ; Q ⊢ enc ⇓ Success(W,K,Q')
+D ; C ; R ; p ; B ; Q ⊢ dec ⇓ Success(X,K,Ret,Q')
 ```
 
 或产生类型化失败：
@@ -433,9 +440,9 @@ Encode 将独立定义的 `bits_BE(n,w)` 写入 [p,p+w)。Decode 读取这些位
 对于 `Sequence([n1,...,nk], tail)`，子节点按声明的语义顺序执行。若第 i 个子节点从 Cursor (c_i) 开始并消耗 (d_i) 位：
 
 ```
-c1 = parent.start
+parent.start ≤ c1 = entry.pos ≤ parent.end
 c(i+1) = ci + di
-ck+1 ≤ parent.end
+c(k+1) = entry.pos + Σ(i=1..k) di ≤ parent.end
 ```
 
 每个子节点必须接收前一个子节点精确返回的 Cursor。不存在的 Presence 子节点返回原 Cursor。子节点不能用隐藏的绝对偏移覆盖该 Cursor。Decode 组合必须传递精确 Cursor 和 ValueEnv；后续子节点只能看到合同规定已可用的值。
@@ -449,9 +456,19 @@ Root 上只有在公共 framing 合同明确暴露或处理 remainder 时，才�
 
 Encode 组合只有在每个物理位恰好有一个 PrimaryWriterId 时才能合并子 WriteMap。Root 中声明消息输出范围内的每一位必须归属于字段、声明的保留常量，或显式支持的保留策略；不得静默补零。消息范围之外的 remainder 由父级 framing 合同管理，不视为输出位所有者。
 
-Sequence 是连续 Cursor 布局的组合构造器。若子节点占据非连续或 Anchor 相对位置，必须使用 Placement，不能伪装成顺序 Cursor 布局。所有子节点和尾部策略成功时 Sequence 才成功。失败不提交成功的部分值或部分 Wire；父节点只看到一次原子成功或一个类型化失败。
+Sequence 是连续 Cursor 布局的组合构造器。若子节点占据非连续或 Anchor 相对位置，必须使用 Placement，不能伪装成顺序 Cursor 布局。所有子节点、尾部策略和适用的退出断言成功时 Sequence 才成功。失败不提交成功的部分值或部分 Wire；父节点只看到一次原子成功或一个类型化失败。
 
-组合定理：若每个子节点满足局部合同、每个子节点从前一节点精确终点开始、子 Region 均位于父 Region 内且写入所有权兼容，则 Sequence 满足聚合合同，最终位置等于各子节点消耗宽度之和。
+组合定理：若适用退出断言均成立，每个子节点满足局部合同、每个子节点从前一节点精确终点开始、子 Region 均位于父 Region 内且写入所有权兼容，则 Sequence 满足聚合合同，最终位置等于入口位置加上各子节点消耗宽度之和（包括显式尾部）。
+
+### 4.3.1 RV-04 · 作用域退出
+
+`ExitCheck = (RuleId, directions, typed predicate, ordered references)`。Load 将引用绑定到词法槽及实例路径规则。歧义、无界搜索、用退出结果控制先前消费均拒绝。分支汇合时，无条件可用事实取交集。读取分支私有值前须检查存在性。
+
+尾部校验后、作用域提交前按声明顺序求值。仅读取本次暂存结果。Decode 检查收到的出现序列，Encode 检查将发送的投影。真值消费零位。假值返回 `InvalidConditionState`，附规则及首个违规路径。依赖不可用时报错。失败丢弃作用域内写入、导出及保留字节。已发生的计费保留。
+
+- `AtMostOne(F)` 要求不同字段槽集合 F 的存在指示量之和至多为一。全部缺席可以通过此项。必选 Choice 仍要独立选中一个分支。
+- `AdjacentPairs(X,a,b)` 使用有序键序列 X 和互异常量 a、b。每个位置 i 上，a 要求下一项是 b，b 要求上一项是 a。需要的邻项必须存在。其他键不受限制。单次顺序扫描只保留一个待配对索引。单向要求须另行声明。
+- 每个断言及每个检查的槽或键分别计步。空断言列表没有额外开销。循环依赖或方向策略缺失在 Load 拒绝。
 
 ### 4.4 BoundedRegion 与长度语义
 
@@ -531,6 +548,14 @@ Decode 返回有序值列表和唯一 InstancePath 索引。Encode 要求值数�
 
 必须证明：对剩余计数/Region 度量归纳可得终止和父边界保持；成功迭代数等于生成/解码的实例数；实例身份无重复。
 
+### 4.7.1 RV-05 · 出现序列与字段投影
+
+`ResultBinding` 取 `OrderedList` 或 `Occurrences(keyMap, multiplicity, unknownPolicy, outputOrder)`。作用域内的键映射到稳定字段或声明的别名。键识别须互斥，每个可写字段只有一个发送主键，次数上限有限，输出顺序明确。前缀歧义在 Load 拒绝。
+
+Decode 按线缆顺序追加 `(index, receivedKey, FieldId, span, value)`。字段 f 的投影是 FieldId 为 f 的子序列，保持索引顺序。单值字段重复出现时在提交前拒绝。缺席的可选单值投影为 Absent。未知键默认拒绝。仅当已声明的回退分支能独立确定完整范围时，才由它持有字节和位置。不得扫描后续已知键猜测长度。
+
+Encode 按显式出现列表发送时，列表投影必须等于输入字段。按声明的规范顺序发送时，保留各字段内部列表顺序。仅解码项不发送。投影冲突或要求无损回放却缺少保留数据时拒绝。每项出现及保留分配各计一次。字节恒等还要求保留顺序、键和原始数据，且双向域兼容。
+
 ### 4.8 Placement（历史基线，待替代裁决）
 
 PlacementSpec 包含一个稳定 AnchorId 及其推导方式、坐标系、有序 SegmentId 列表、每段的起点/宽度/边界/所有者集合/分支条件、恰好执行一次策略、覆盖/空洞策略及共享 Bit mask 策略。
@@ -547,7 +572,7 @@ Encode 对每个所有位恰好写一次；Decode 使用相同的活动分支和
 
 `Nested(MessageId, child)` 在位于父 Region 内的子 Region 中执行，并扩展词法 Scope/InstancePath。子节点不能解析兄弟字段，也不能逃逸到无关父级。返回时恢复父 Scope 和边界。
 
-嵌套值携带声明的 MessageId。只有运行时输入有限且执行度量递减（例如剩余有界字节、显式深度预算或有限子计数）时，才接受递归嵌套。
+嵌套值携带声明的 MessageId。即使设置深度限制，V1 也在 Load 拒绝递归 Schema 引用。共享子计划可以在不同实例路径上多次调用。
 
 必须证明：子节点健全性加 Region 包含关系和 Scope 扩展可推出父级嵌套健全性；子节点失败不提交部分嵌套值。
 
@@ -567,9 +592,9 @@ OpaqueBytes 不调用其他 Codec，也不声称内部消息有效。其语义�
 
 ### 4.12 Dispatch
 
-DispatchSpec 定义 Selector 提取、Selector 值域、唯一注册表映射，以及未知/歧义行为。Load 必须证明注册表键在 Profile 下唯一。Decode 只读取 Selector Region，选择一个 Plan，再在选定消息边界内解码 remainder。Encode 要求值的 MessageId 唯一映射到 Selector，并一致输出 Selector。
+DispatchSpec 定义 Selector 提取、Selector 值域、唯一注册表映射，以及未知/歧义行为。Load 必须证明注册表键在当前活动作用域内唯一。Decode 只读取 Selector Region，在同一个 ProfilePlan 中选择一个 MessageEntry 或当前作用域的 IE 目标，再在选定消息边界内解码 remainder。Encode 要求值的 MessageId 唯一映射到 Selector，并一致输出 Selector。
 
-仅当 Selector 读取、错误、边界和观察结果等价时，Dispatch 才能规范化为 Choice。未知 Selector 必须 fail closed。
+仅当 Selector 读取、错误、边界和观察结果等价时，Dispatch 才能规范化为 Choice。未匹配的 Selector 必须拒绝。§4.7.1 中显式注册的有界回退属于匹配。
 
 ## 5. 独立协议规格
 
@@ -664,16 +689,13 @@ A 与 R 不相交。U 不得静默接受。合同必须声明 U 属于强制拒�
 
 ### 6.3 错误优先级与原子性
 
-多个错误同时存在时，必须定义确定的优先级。候选阶段顺序：
-1. Load 静态矛盾/不支持的必需元数据；
-2. 静态不可解析依赖必须在 Load 阶段拒绝；执行时意外不可用的依赖属于 InvalidConditionState；
-3. 子节点执行前的边界/长度算术错误；
-4. 子数据格式错误/截断；
-5. 语义值/条件不匹配；
-6. 首个操作无法满足预扣预算时的资源耗尽；
-7. 只有已证明不变量被破坏时才可能出现内部不变量错误。
+**RV-02 · 候选可观察顺序。** 按计划顺序返回首个失败事件。Load 各校验阶段内按源顺序处理，依赖阶段采用拓扑序，同序按稳定源身份裁决。静态矛盾先于执行。已获预算的父步骤内采用下列顺序。
 
-最终优先级必须对照协议/API 要求确认，不能依赖偶然的分支顺序。资源检查是操作前置条件：读取、写入、分配或迭代前先检查并扣减预算。预扣失败时，在该操作暴露后续格式/值错误之前返回 ResourceExhausted。若错误可在进入该操作前静态确定（例如长度算术溢出），则在扣减子节点预算前报告。因此优先级应按判断规则和求值阶段定义，而不是给所有错误简单排一个全局顺序。
+1. 检查依赖及算术。地址构造前拒绝溢出。检查已知长度、计数的取值域。
+2. 检查包含关系。读出输入报 `TruncatedInput`。越过更紧的内部上界报 `OutOfRegion`，即便后面还有输入。同时越过时取较紧者，同界报截断。位置取首个被排除的位。
+3. 在接触数据前预扣下一操作的预算。不足时在该操作起点报 `ResourceExhausted`。随后校验取得的值，依次执行选中的子项、尾部检查和退出断言。不得为选择错误而检查未选分支。
+
+值域或长度域错误指向字段起点。多余数据指向首个未消费位。没有线缆位置的静态错误只报告源身份。执行时缺少事实报 `InvalidConditionState`。引擎不变量破坏不能用于描述畸形输入。
 
 默认原子性：
 - Encode 失败不暴露成功的部分 Wire；
@@ -713,13 +735,17 @@ LoadLimits、DecodeLimits、EncodeLimits 可以只暴露相关维度，但底层
 
 数值系数是 Profile/Runtime 成本模型参数。单位和单调性由合同固定；具体值必须校准并版本化。形式化正确性只能证明实际用量符合声明的记账模型，不能证明墙钟时间估算精确。
 
+**RV-02 · 候选计费事件。** 节点进入、谓词或引用求值、键探测、退出比较各计一步。C1 按处理位数计步，C2 计子项转移，C3 计边界推导，C4/C11 计选择探测，C5 计实际求值的条件，C6 每次尝试计一个实例，C7 计活动段，C8 计存活帧，C9 按复制字节计步，C10 计一次交接及对账后的子用量。多个节点观察同一动作时只对该动作计一次。
+
+线缆用量按方向对首次覆盖的物理八位组计一次。预读计工作量且不推进游标。分配 n 字节前检查累计量加 n 和存活量加 n。释放只减少存活量。回滚恢复逻辑状态，累计工作量和峰值不回退。委托从剩余额度预留 q，实际用量 u ≤ q 时只结算一次并释放 q−u。无法核账则失败并保留全部预扣。
+
 ### 7.4 进展与终止
 
 定义执行配置上的良基度量，例如：
 
 `μ(config) = (remainingPlanDepth, remainingFiniteCount, remainingRegionBits, remainingWorkFuel)`
 
-每次递归转换都必须按相关字典序严格减少 μ，或消耗有限显式计数。Marker 驱动的重复必须每次成功消耗正数 Bit，或减少其他有限度量。禁止成功但零消耗的循环。
+每次递归转换都必须按相关字典序严格减少 μ，或消耗有限显式计数。Marker 驱动的重复必须每次成功消耗正数 Bit，或减少其他有限度量。零宽迭代要求独立递减的有限计数，并显式允许空元素。
 
 必须证明：递归调用使用结构更小的子节点或有界子 Region；每种重复都有有限上界和严格进展；条件/长度求值器结构递归或受 fuel 限制；资源超限发生在超过限制之前。终止性与资源有界性是两个不同性质。
 

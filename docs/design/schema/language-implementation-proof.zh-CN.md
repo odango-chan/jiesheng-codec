@@ -1,10 +1,43 @@
 # Language、Rust 实现设计与形式化保障的对应关系
 
-**状态：** 工作设计合同，候选稿，尚未冻结。
+**状态** · 提案 · 等待联合评审。
+
+## 评审摘要 · 2026-12-29 · 提案
+
+**研究问题。** 下一条仅使用已支持构造的消息，能否只增加 Schema 和实例证据？如果合法消息迫使引擎判断消息名、读取外部过程标志、猜测边界或改变已有节点含义，就找到了反例。提议扩展前先记录最小输入。
+
+**假设。** 源合同有版本。每个加载的 Profile 对应一个不可变计划。调用有界。发送和接收合同独立。首先检验 NAS。术语参考 ASN.1，字节由编码 Profile 决定。结构成功不推导过程状态或不透明值内部合法性。
+
+**先读 [NAS 实例](../../validation/nas/nas-schema-mapping.zh-CN.md#nas-review)。** 暂时遮住候选计划。先从线缆布局推导字段值和终点，再从另一份结构值独立推导目标字节。用同一 ID 检查[组合矩阵](../generic-codec/grammar-coverage.zh-CN.md)、[Rust 状态](../generic-codec/rust-runtime.zh-CN.md)和[证明义务](../../verification/formal/formal-verification.zh-CN.md)。差异登记在[唯一台账](../../verification/formal/traceability/TRACEABILITY.md#codec-review)。
+
+### 七项评审裁决
+
+| ID | 问题 | 建议裁决 | 重新打开的条件 |
+|---|---|---|---|
+| RV-01 | 标量、串如何定值？ | 分开逻辑宽度、码点映射、存储与顺序。 | 非整字节值丢位，或未知枚举静默变成零。 |
+| RV-02 | 失败后保留什么？ | 有界子项只提交一次。失败保留计费和诊断。 | 失败改动父半字节、推进游标或退还工作量。 |
+| RV-03 | 谁决定存在性？ | 区分线缆证据、类型化存在性与适用性元数据。 | 判定需要调用方补充状态或误读前一重复实例。 |
+| RV-04 | 何时检查一致性？ | 给 SEQUENCE 增加分方向退出断言。消费决策必须提前完成。 | 断言反过来选择布局，或退出时依赖仍不可用。 |
+| RV-05 | 重复字段够用吗？ | 保留出现顺序，按声明策略投影到字段。 | 重复项消失、标记消费两次，或计数与剩余范围均不递减。 |
+| RV-06 | 谁拥有选择位？ | 绑定唯一来源和物理消费者。发送时独立检查分支一致性。 | 键重叠、静默回退或再次推进。 |
+| RV-07 | 协议适配止于何处？ | Load 绑定 Profile 规则。保留 C7 作对照。原始字节用 C9，有合同的外部解释用 C10。 | 争议布局、不支持路径或外部值被静默当作已验证。 |
+
+### 自审结论与剩余证据
+
+**作者自审 · 验收前仍需修改。** 当前合同已能逐项检验以下分歧。保留[上一轮评审](../generic-codec/reviews/generic-design-review-2026-12-28.zh-CN.md)作为历史记录。
+
+| 优先级 | 证据归属 | 关闭所需裁决 |
+|---|---|---|
+| 阻断 · GDR-001/002/007/008/009/011/012 | [语义](semantic-contracts.zh-CN.md) §2–7、Rust §10 | 复核非零入口、精确终点、掩码、有界 DAG 执行及多错误下计费和回滚。出现越界轨迹即否决。 |
+| 阻断 · GDR-003/004/005/006 | [NAS 证据](../../validation/nas/README.zh-CN.md) | 裁决 C2/C6 扩展、十项 Placement、QoS 尾部、P07、P09、TV 冲突、条件和委托路径。逐路径明确支持或排除。 |
+| 阻断 · GDR-010 | [源合同](../generic-codec/schema-contract.zh-CN.md)及 [NEWNAS](../../validation/newnas/README.zh-CN.md) | 用真实描述符证明扩展保留或明确拒绝。对比未知必需选项及其被剥离版本。二者都被接受且计划相同即失败。 |
+| 高 · #8/#9 | [PFCP](../../validation/pfcp/README.zh-CN.md)及[包边界](../repository/repository-architecture.zh-CN.md) | 确认独立映射前提、Python 值保真、诊断限制和跨平台错误一致性。 |
+
+逐 ID 记录版本、方向、样例、首个不同观察、合同归属和复核结果。否决时附最小反例及受影响调用方。整体结论须由独立评审给出。仍遵循[架构门禁](../generic-codec/architecture.zh-CN.md)。
 
 ## 1. 核心决策
 
-Language 设计、Rust 实现设计和形式化定义不是三个前后串行的项目，而是同一份持续演进合同的三个并行视角。
+Schema Language、数学语义、Rust 实现设计和形式化验证是同一合同的四个并行视角。
 
 - **Language 设计**规定作者能够表达什么，以及每种声明意味着什么。
 - **数学语义**给出独立于实现的精确定义。
@@ -125,11 +158,11 @@ Rust 设计不是形式化工作的下游文书。每种表示和操作都隐含
 
 本篇允许并行开展 Language、Rust 实现设计和形式化义务梳理，不代表授权生产代码实现、语义冻结、合入、发布或宣称证明完成。Rust 实现设计现在即可推进；生产实现仍受仓库现有整体工程门禁和 Owner 明确授权约束。Lean 是闭合特定证明义务的工具，不是讨论或设计这些义务的前置条件。
 
-## 11. 当前应推进的工作
+## 11. 关闭前所需证据
 
 1. 将八种核心类型候选 Language 与历史 CoreSyntax、现有 Descriptor Fixture 对齐。
 2. 为每个 Option 定义无损 Source Model、规范化 IR 节点和不可变 ProfilePlan 节点。
 3. 按映射表审查 Rust Runtime 类型/模块，识别缺失或过度抽象。
 4. 从这些映射推导特性级形式化定义和反例。
-5. 从 Primitive、Boundary、Presence、Sequence、Repeat、Choice 开始，再映射 NAS framing 与委托负载。
+5. 将 NAS 封装和委托负载贯穿 Primitive、Boundary、Presence、Sequence、Repeat、Choice 的复核。
 6. 在宣称任何特性完成前，更新统一追溯台账。

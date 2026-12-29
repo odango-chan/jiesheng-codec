@@ -1,9 +1,9 @@
-> **Scope:** Rust-facing API, ownership, error, resource, and refinement mapping only. The normative wire and constructor semantics are owned by [semantic-contracts.md](semantic-contracts.md). This document maps the proposed engineering contracts to Rust; it must not invent or redefine protocol behavior.
+> **Scope:** Rust-facing API, ownership, error, resource, and refinement mapping only. The normative wire and constructor semantics are owned by [semantic-contracts.md](../schema/semantic-contracts.md). This document maps the proposed engineering contracts to Rust; it must not invent or redefine protocol behavior.
 
 # Rust Runtime Design
 
 **Status:** design baseline, pending review  
-**Date:** 2026-12-28
+**Date:** 2026-12-29
 
 ## 1. Role and lifecycle
 
@@ -30,7 +30,7 @@ Load normalizes, resolves static references, compiles plans, and fails closed. D
 | wire | Checked bit/byte access, endian operations, bounded cursor |
 | layout | Sequence, choice, repeated, nested, bounded regions |
 | rules | Wire-executable conditions, presence/layout rules, length/count, scoped references; preserve semantic-only condition metadata without execution |
-| placement | Compiled anchor/segment plans and static uniqueness checks |
+| placement | Candidate legacy anchor and segment analysis during Load |
 | value | Dynamic Protobuf/value mapping and presence preservation |
 | error | Typed error categories and source/runtime locations |
 | budget | Explicit limits and monotonic accounting |
@@ -66,6 +66,8 @@ Optimize after correctness boundaries are explicit: benchmark checked wire primi
 
 ## 7. Implementation sequence
 
+Consider this order only after independent whole-design review, Owner acceptance and explicit authorization. Design proceeds concurrently by feature.
+
 1. checked wire cursor and bit/byte primitives;
 2. DescriptorSet parsing and custom-option retention;
 3. normalized CoreSyntax and Load checks;
@@ -74,7 +76,7 @@ Optimize after correctness boundaries are explicit: benchmark checked wire primi
 6. shared bits and discriminator/oneof;
 7. condition/presence engine;
 8. repeated/nested scope;
-9. Placement and message dispatch;
+9. legacy placement normalization and message dispatch;
 10. NAS adapter and real DescriptorSet conformance;
 11. PFCP adapter after NAS generic boundaries stabilize.
 
@@ -91,7 +93,7 @@ If code reveals that a design is incomplete, do not silently invent behavior. St
 
 The mathematical contract is a design aid. Rust implementation must be driven by explicit state and ownership contracts, not by translating notation mechanically or copying Go control flow.
 
-### 8.1 Core Rust representations
+### 9.1 Core Rust representations
 
 The following are proposed representations; names may change during implementation, but their invariants must remain.
 
@@ -99,7 +101,7 @@ The following are proposed representations; names may change during implementati
 |---|---|---|
 | Octet | `u8` newtype or validated byte boundary | Values are always 0..=255 by Rust type |
 | Wire | borrowed `&[u8]` for Decode; owned `Vec<u8>` for completed Encode | No unbounded read; output is not exposed on failure |
-| BitPos | `BitPos(usize)` | Unit is bits; checked arithmetic only |
+| BitPos | `BitPos(u64)` | Unit is bits; checked arithmetic only |
 | Region | `Region { start: BitPos, end: BitPos }` | Half-open; start <= end <= parent/wire bound |
 | Cursor | `Cursor { pos, region }` | Every read checks region before advancing |
 | FieldId | stable source/message/field identity | Never confused with runtime repeated index |
@@ -113,7 +115,7 @@ The following are proposed representations; names may change during implementati
 
 Use `usize` only at the memory/slice boundary. Keep semantic units explicit and use `checked_add`, `checked_mul`, and checked conversions before indexing or allocation. Do not use `wrapping_*` or unchecked casts for wire lengths and offsets.
 
-### 8.2 Proposed API shape
+### 9.2 Proposed API shape
 
 The public surface should remain small:
 
@@ -139,7 +141,7 @@ pub fn encode(
 
 These signatures are illustrative, not frozen. No caller-supplied DecodeContext or EncodeContext is part of the V1 API. The execution fact environment is owned by CallState and derived from the plan and current operation. Limits distinguish configured ceilings from actual usage. Decode returns consumed length/bit position and retained information required by the framing contract; the exact public result type must be chosen before implementing partial-message or concatenated-stream use cases.
 
-### 8.3 Internal execution pattern
+### 9.3 Internal execution pattern
 
 Use an explicit per-call state, for example:
 
@@ -154,6 +156,7 @@ struct DecodeState<'a> {
 }
 
 struct EncodeState<'a> {
+    cursor: Cursor,
     facts: FactEnv,
     values: &'a MessageValue,
     writer: BitWriter,
@@ -162,7 +165,7 @@ struct EncodeState<'a> {
 ```
 
 A constructor implementation should follow the same sequence:
-1. validate the plan and derive required facts from the current input/value before use;
+1. use the immutable plan already checked by Load and derive the current facts;
 2. derive its bounded child region with checked arithmetic;
 3. charge budget before the corresponding read/write/allocation/iteration;
 4. execute the child in an isolated sub-state or checkpoint;
@@ -171,7 +174,7 @@ A constructor implementation should follow the same sequence:
 
 A checkpoint/rollback mechanism may be used internally, but the public API must not expose a partial successful result after failure. Do not clone the entire output buffer on every node merely to obtain atomicity; choose a stack-scoped writer checkpoint or staged region buffer and benchmark it.
 
-### 8.4 Mapping constructors to modules
+### 9.4 Mapping constructors to modules
 
 | CoreSyntax | Main Rust module | Key implementation responsibility |
 |---|---|---|
@@ -185,9 +188,9 @@ A checkpoint/rollback mechanism may be used internally, but the public API must 
 | Nested | layout/value | child scope, message identity and parent restoration |
 | OpaqueBytes | layout/value | exact bounded raw-byte preservation |
 | Delegate | adapter | bounded interface and error/budget reconciliation |
-| Dispatch | profile/load/layout | registry validation and message-plan selection |
+| Dispatch | profile/load/layout | scoped key lookup and MessageEntry selection |
 
-### 8.5 Rust-specific safety and performance rules
+### 9.5 Rust-specific safety and performance rules
 
 - Prefer safe Rust in the generic core; require a measured performance case and separate review before any `unsafe`.
 - Never index a slice until the corresponding checked region has been validated.
@@ -199,22 +202,36 @@ A checkpoint/rollback mechanism may be used internally, but the public API must 
 - Make Encode output transactional: return the completed `Vec<u8>` only after all nodes and final coverage checks succeed.
 - Benchmark only after equivalent semantics and corpus are fixed; compare warm Decode/Encode separately and report allocations as well as throughput.
 
-## 10. Runtime design dependency order (design only)
+## 10. Observable Rust behavior for review
 
-The following is a dependency order for completing and reviewing Runtime design. It is not an implementation authorization. Rust design, mathematical semantics and formal obligations are refined together. Production code for a feature remains gated on that feature's accepted contract and explicit Owner authorization:
+**PROPOSED · NOT_IMPLEMENTED.** Names in the [ledger](../../verification/formal/traceability/TRACEABILITY.md#codec-review) denote design responsibilities. The [semantic contract](../schema/semantic-contracts.md) decides results. §§7 and 9 describe engineering dependencies. All seven features can change this design before the whole-design gate.
 
-1. **Wire primitives:** checked Octet/BitPos/Region/Cursor, fixed-width read/write, MSB-first bit access, explicit scalar byte order.
-2. **Worked semantic examples:** shared-octet fields, unaligned fields, lower/upper values, truncation, parent-boundary crossing, neighboring-bit preservation.
-3. **Transactional execution contract:** a small immutable ProfilePlan with Sequence of Primitive nodes; Encode and Decode the same fixture and independently assert each field and consumed boundary.
-4. **Descriptor-to-plan mapping:** load one actual DescriptorSet and show exactly how its fields/options compile into that plan.
-5. **Variable region:** add one length-prefixed bounded child with overflow and truncation tests.
-6. **Presence/Choice:** only after a real Schema example closes condition availability and selector semantics.
-7. **Repeat/Nested:** add finite bounds and scope tests.
-8. **Placement:** implement only after anchor, overlap, gap, and conditional ownership policies have concrete accepted/rejected examples.
-9. **NAS source mapping:** map the existing full NAS DescriptorSet and representative real messages to the complete generic design. Record independent field and byte expectations.
-10. **PFCP source inventory:** independently map PFCP framing and IE semantics. Identify reuse and genuine generic gaps before design freeze. PFCP adapter implementation follows only after the whole-design gate.
+### 10.1 Load and representation
 
-For every design item, record the exact supported and unsupported semantics. A working fixed-width prototype is evidence for that subset only. It does not close the complete generic design.
+The Python handle owns an immutable `Arc<ProfilePlan>`. Its private binding passes a borrowed plan into each call. `descriptor::read` retains raw extension bytes and source paths alongside typed values until classification is complete. `load::lower` resolves stable references into typed IR. `plan::bind` interns equivalent subplans only when parameters, binding sites and observation policies agree. Keep each use site's provenance even when sharing code. Reject cycles and unresolved wire metadata before publishing the handle.
+
+A field handle carries descriptor identity, field number, value kind and presence mode. The adapter checks descriptor identity before lookup. A required implicit scalar carries its default value. A field that must distinguish absence needs explicit presence or equivalent lossless storage at Load. Repeated values keep index order. A selected oneof retains branch identity even for a default payload. No borrowed Python buffer or mutable reflection object escapes into the plan.
+
+### 10.2 Checkpoints and errors
+
+Each frame saves the entry position, region, scope depth, value and retention marks, fact-log mark, and writer mark. The writer journals the original byte **and ownership mask** before the first change to an existing byte in that frame. Truncating the vector alone cannot undo a low-nibble write. Child commit keeps undo records needed by ancestors. Failure replays edits backwards, discards appended bytes and staged values, restores cursor and scope, and preserves actual charges. Budget the journal before mutation.
+
+| Event | Rust result to inspect | Distinguishing case |
+|---|---|---|
+| RV-01/02 | `wire::take` advances only after checked bounds and charge. `wire::put` stages a masked write. | Write 3 into A0, then fail a sibling. Restore A0 and mask F0, including after a nested commit. |
+| RV-03/04 | `rules::resolve` uses bound scope and index. `layout::finish` checks the tail and exit predicates before export. | Missing fact in item 2 cannot borrow item 1’s zero. Preserve failure path before unwinding. |
+| RV-05/06 | `layout::repeat` charges before starting each item. `layout::select` separates a borrowed fact from a consuming read. | Check the marker without taking it twice. Reusing a selector must leave the cursor unchanged. |
+| RV-07 | `plan::dispatch` returns a scoped entry. `adapter::handoff` passes a bounded view and a sub-budget. | Reject a short return or unaccounted usage. Restore the parent before returning a typed failure. |
+
+Capture phase, category, source identity, instance path and optional absolute bit position before rollback. A delegated error keeps its inner cause and translates the local position once. Enforce [§§6–7](../schema/semantic-contracts.md) even if a faster implementation fuses nodes. Shared ownership alone gives no isolation guarantee. Interleave two calls on one plan, exhaust one budget and require the other call to match isolated execution, including ordered facts and errors.
+
+### 10.3 Decoded result and optional views
+
+V1 proposes one complete bounded message per call. `DecodedMessage` owns the typed value, consumed bit count and required retained data. A partial stream needs a separate framing decision. Views are derived from the result. They do not change wire acceptance or add another protocol operation.
+
+For tool output, use field names, explicit choice labels, ordered arrays, uppercase hex bytes and decimal strings for 64-bit integers. Omit absent fields and keep false, zero and empty values. Preserve logical bit length. A diagnostic view may add `SEQUENCE`, `CHOICE`, `SEQUENCE OF`, T/L/V spans and offsets when captured. Never reconstruct original spans from canonical re-encoding. Without captured spans report them unavailable. Raw bytes require explicit display opt-in and a separate size cap.
+
+With branch `short` selected and payload zero, the candidate JSON value is `{"mode":{"short":0}}`. A missing optional `mode` yields `{}`. A diagnostic record for a synthetic `21 01 00` TLV can state `SEQUENCE / mode / CHOICE short / T[0,8) L[8,16) V[16,24)`. Presentation alone cannot guarantee lossless replay.
 
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 

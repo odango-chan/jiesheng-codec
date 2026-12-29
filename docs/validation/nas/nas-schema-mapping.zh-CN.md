@@ -464,6 +464,31 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 
 `Defective` 仅表示对特定源关系的候选缺陷判断，标记八条 [TV 边界冲突](delegated-structure-inventory.zh-CN.md)和 P09 上行谓词。其余 824 条在完整正确性上保留 `Unresolved`。复核标签为空不代表通过。尤其需要为条件控制线缆布局的用法提供证据。后续先追踪 28 个嵌套委托引用和独立入口边界，再逐条核对 Encode、Decode 和失败样例。本轮统计不触发源迁移或设计冻结。
 
+<a id="nas-review"></a>
+
+### 4.1.8 RV-01–07 · 双向追踪同一条消息
+
+**设计见证，尚未执行 Runtime。** 对照 [TS 24.501 V19.6.2 第 779–780 页](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=781)、图 9.11.3.32.1、[AuthenticationRequest](../../../examples/NAS/schema/nas_5gmm.proto) 和 [NasKeySetIdentifier / Abba](../../../examples/NAS/schema/nas_5gmm_ies.proto)。表 8.2.1.1.1 给出出现布局。成对半字节中的第一项占低半字节。下文位位置从最高位起按零编号。此结构用例不带可选 IE。实际过程适用性仍须遵循 §8.2.1.2–5。
+
+| 源 | 候选 IR → 计划 | AR-D · 解码 `7E 00 56 0D 02 00 00` |
+|---|---|---|
+| #1–4 · `nas_message`、`nas` | C11 有界预读 → 唯一 MessageEntry。C2/C1 消费头部一次。 | [0,24) → EPD 126、备用位 0、安全头类型 0、消息类型 86。 |
+| #5 `ng_ksi`、#6 `spare_half_octet_2` | 源位置绑定互斥掩码。物理顺序变化时保留源身份。 | [24,28) 备用位 0、[28,29) `tsc=true`、[29,32) `nas_key_set_identifier=5`。 |
+| #7 `abba`、`R-DELEGATED-ABBA` | C3 单字节 L 只计算 V。C8 进入 Abba。C9 保留原始内容。 | L [32,40) = 2，V [40,56) = 00 00。终点 56。外部安全语义未验证。 |
+| #8–10 · 21 TV、20 TLV、78 TLV-E（十六进制） | C6/C11 + C5。保留三项适用性绑定，不执行。 | RAND、AUTN、EAP 缺席。可选部分消费零字节。 |
+
+- **AR-E。** 独立输入消息标识 86、EPD 126、明文头、全零备用位、TSC 假、标识 3、两个零字节的 ABBA、可选项缺席。第 4 字节为 `(0 << 3) + 3`。由 V 长度得 L=2。预期 `7E 00 56 03 02 00 00`。标识 8 必须报错，不能截成三位。
+- **AR-X。** 只改 L 为 3，预期位 56 报截断。L=1 时在位 32 违反局部下限。连读取 L 的预算也不足时，在位 32 失败，不能观察 L 的值。失败都不返回部分消息。
+- **AR-T。** 追加 `20 10` 和十六个不透明字节。预期 T [56,64)、L [64,72)、V [72,200)。若追加 `21` 和十六字节，则 TV 不带 L，终点为 192。后一项仅比较边界。RAND 委托冲突仍开放。
+
+### 4.1.9 源清单核对及不同解释
+
+在 `9b825fa3c61c2a7cc7b39a11663bb8852c2178a5` 静态比对。从[注册表](../../../examples/NAS/schema/nas_rules.proto)提取规则 ID，与[规则表](schema-rules-v8.csv)比较集合。按入口类型、入口、规则 ID 连接[路径表](schema-paths-v8.csv)。833 个不同规则均出现在 2,148 个不同配对中。2,105 行消息字段入口都能关联[字段表](schema-fields-v8.csv)。另 43 行来自独立 IE。该检查只验证键关联，路径可达性另审。
+
+按文件、消息、字段、字段号、类型、编码顺序比对 `nas_message` 内直接带 `nas` 的声明。标量名换成描述符拼写。669 个线缆行均对应。第 670 个声明为 [PduSessionModificationRequest.unknown_information_elements](../../../examples/NAS/schema/nas_5gsm.proto) #100。它标有 `decoder_only`。**PM-X** 要求此集合永不发出线缆项。仅凭这个字段不能跳过边界不明的未知 IE。
+
+**RV-04 · 两条 Generic gap 仍待裁决。** 将 `R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY` 绑定到 PayloadContainer 的三个存在性槽。零项仅通过互斥检查。两项即使字节相同也失败。完整性由独立选择规则决定。对 `R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING`，按源中的相邻一一配对策略，[0040,0070] 通过，[0040,0020,0070] 失败。[0070] 可以区分要求逆命题与只要求正向。接受较强关系前须核对规范方向。两项假设均不改变 Registry v8。
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。

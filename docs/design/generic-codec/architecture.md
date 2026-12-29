@@ -3,7 +3,7 @@
 [English](architecture.md) · [简体中文](architecture.zh-CN.md)
 
 **Status:** design baseline, pending review  
-**Date:** 2026-12-28  
+**Date:** 2026-12-29  
 **Scope:** protocol-neutral Rust Codec; NAS first, PFCP second
 
 ## 1. Objective
@@ -41,7 +41,7 @@ Load preserves field identity, type, presence, ordering, and wire-affecting meta
 
 Load is the only public loading operation. Internally it performs loss-preserving Descriptor parsing → SourceContract validation → lossless Schema-to-CoreSyntax-IR lowering → IR-to-ProfilePlan instantiation and static checks. Public Load returns only Loaded(ProfilePlan) or a typed LoadError. CoreSyntax IR is an internal intermediate representation, not a separate public API.
 
-In V1, ProfilePlan covers one complete protocol Profile. It contains a DispatchTable, multiple MessageEntry values, a shared immutable NodeTable, and provenance metadata. Message entries may reference shared nested subplans; the same structure is not compiled repeatedly for each message. Each Decode/Encode invocation creates an independent CallState. Cursor, fact environment, repeat index, and resource accounting must not be written into the shared ProfilePlan. The normative object definitions are in [Semantic Contracts §2.4](semantic-contracts.md).
+In V1, ProfilePlan covers one complete protocol Profile. It contains a DispatchTable, multiple MessageEntry values, a shared immutable NodeTable, and provenance metadata. Message entries may reference shared nested subplans; the same structure is not compiled repeatedly for each message. Each Decode/Encode invocation creates an independent CallState. Cursor, fact environment, repeat index, and resource accounting must not be written into the shared ProfilePlan. The normative object definitions are in [Semantic Contracts §2.4](../schema/semantic-contracts.md).
 
 ### Decode
 
@@ -128,6 +128,14 @@ The architecture and Rust implementation are a single traceable contract, not in
 If the implementation and design disagree, do not assume the implementation is correct. Resolve the conflict against the protocol standard and accepted source contract, update the formal model independently, then align Rust and tests. Code-only changes are acceptable only for demonstrated behavior-preserving refactors. Every PR must state the affected requirement IDs, document sections, exact Rust paths, proof/test evidence, and compatibility decision. See [Generic Codec Design Agent instructions](AGENTS.md) §12.
 
 
+### 11.1 Joint design and separate acceptance
+
+For each [feature](../schema/language-implementation-proof.md), review author intent, mathematical relations, Rust state and proof obligations together. A conflict in any view reopens the affected rows, including their callers. Resolve it in the owning contract. Keep previous evidence tied to its original revision.
+
+For this proposal, #6 covers composition, #7 source fidelity, #8 independent reuse and #9 runtime refinement. Their earlier serial schedules describe historical planning. They can inform each other during design. #10 still requires the combined evidence and an independent reviewer. A reviewable proposal may contain disputed alternatives with falsifiable examples. Acceptance requires a disposition for every blocking finding.
+
+The [Python object](../repository/repository-architecture.md) owns the loaded plan handle. For one bounded message the caller supplies bytes to `codec.decode(binary)` or a typed value to `codec.encode(value)`. The [Rust design](rust-runtime.md) makes the handle and limits explicit. The [compiler](../schema/compilation-design.md) derives the profile from the versioned source. No external procedure state participates in either operation.
+
 ## 12. Overall design gate
 
 The complete generic design must be finished and accepted before Rust implementation begins. This gate applies to the whole design, not to individual constructors or vertical slices.
@@ -164,4 +172,3 @@ Schema First starts with wire semantics and checks the source against them. Prop
 The NAS Schema is a conformance fixture, not the definition of the generic language. PFCP must be inventoried independently. Reuse generic constructs only where semantic assumptions match.
 
 Reference: [local pinned NAS Schema](../../../examples/NAS/README.md) and [snapshot provenance](../../../examples/README.md).
-

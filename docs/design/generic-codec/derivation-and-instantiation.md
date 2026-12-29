@@ -273,7 +273,7 @@ The current NAS inventory contains seven outer-frame formats, nine rule kinds, n
 
 CoreSyntax defines generic constructor kinds, parameter types, and composition rules. It may contain reusable subplans or templates.
 
-The normative structure, lifecycle, and invariants of ProfilePlan are defined in [semantic-contracts.md](semantic-contracts.md) §2.4. The following list summarizes the bindings required by the instantiation workflow; it does not define a second ProfilePlan contract.
+The normative structure, lifecycle, and invariants of ProfilePlan are defined in [semantic-contracts.md](../schema/semantic-contracts.md) §2.4. The following list summarizes the bindings required by the instantiation workflow; it does not define a second ProfilePlan contract.
 
 For one concrete protocol Profile, instantiation binds at least:
 
@@ -287,7 +287,7 @@ For one concrete protocol Profile, instantiation binds at least:
 - unknown/opaque-data policies;
 - source provenance and Profile/Schema/Registry versions.
 
-ProfilePlan immutability and per-call state isolation are normatively specified in [semantic-contracts.md](semantic-contracts.md) §2.4.
+ProfilePlan immutability and per-call state isolation are normatively specified in [semantic-contracts.md](../schema/semantic-contracts.md) §2.4.
 
 ### 8.2 Instantiation procedure
 
@@ -329,8 +329,8 @@ Select at least one fixed ordered message, one message with length/condition/rep
 Only after ProfilePlan instantiation is defined should its execution behavior be specified.
 
 - **LoadSpec:** which source descriptions are supported, how ProfilePlans are produced, and when Load rejects.
-- **DecSpec:** for bounded wire input and context, which structured values, consumed boundary, and retained information are permitted.
-- **EncSpec:** for structured values and context, which values are send-admissible and which wire outputs are permitted.
+- **DecSpec:** for bounded wire input and internally derived facts, which structured values, consumed boundary, and retained information are permitted.
+- **EncSpec:** for structured values and internally derived facts, which values are send-admissible and which wire outputs are permitted.
 - **RejectSpec:** the stage at which invalid, ambiguous, unsupported, truncated, and contradictory inputs are rejected.
 - **ResourceSpec:** per-stage limits, cumulative usage, high-water marks, progress, and termination.
 
@@ -455,7 +455,7 @@ This document is the sole owner of the end-to-end derivation workflow from proto
 | [Schema Contract](schema-contract.md) | Descriptor, options, provenance, Load inputs, normalization constraints | Defines Schema input contract |
 | [Grammar Coverage](grammar-coverage.md) | Source counts, rule/step inventories, lowering coverage | Supplies detailed inventory |
 | [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md) | Per-item mapping, disposition, and readiness for pinned NAS source | Supplies protocol-instance evidence |
-| [Semantic Contracts](semantic-contracts.md) | CoreSyntax types, constructor semantics, composition, independent relations | Defines exact target syntax meaning |
+| [Semantic Contracts](../schema/semantic-contracts.md) | CoreSyntax types, constructor semantics, composition, independent relations | Defines exact target syntax meaning |
 | [NAS Framing](../../validation/nas/nas-framing.md) | NAS framing facts, boundaries, and examples | Supplies outer-frame facts |
 | [Formal Verification](../../verification/formal/formal-verification.md) | Proof obligations derived from the normative semantic definitions | Defines later proof plan |
 | [Rust Runtime](rust-runtime.md) | Mapping engineering contracts to Rust APIs/state | Defines implementation refinement |
@@ -468,19 +468,19 @@ This document does not copy the complete definitions or inventories owned by the
 
 ### Three distinct objects
 
-The object definitions and invariants are owned by [semantic-contracts.md](semantic-contracts.md) §§2.4 and 3. This section uses the objects only to identify the derivation boundaries:
+The object definitions and invariants are owned by [semantic-contracts.md](../schema/semantic-contracts.md) §§2.4 and 3. This section uses the objects only to identify the derivation boundaries:
 
 | Object | Role in this workflow | Normative owner |
 |---|---|---|
-| CoreSyntax Grammar | Language accepted by lowering | [Semantic Contracts §3](semantic-contracts.md) |
-| CoreSyntax IR | Output of Schema-to-CoreSyntax lowering | [Semantic Contracts §2.4](semantic-contracts.md) |
-| ProfilePlan | Final Load result after instantiation and static checks | [Semantic Contracts §2.4](semantic-contracts.md) |
+| CoreSyntax Grammar | Language accepted by lowering | [Semantic Contracts §3](../schema/semantic-contracts.md) |
+| CoreSyntax IR | Output of Schema-to-CoreSyntax lowering | [Semantic Contracts §2.4](../schema/semantic-contracts.md) |
+| ProfilePlan | Final Load result after instantiation and static checks | [Semantic Contracts §2.4](../schema/semantic-contracts.md) |
 
 Load is the only public loading operation. Its internal stages are Descriptor frontend, Source Contract validation, Schema-to-CoreSyntax-IR lowering, and IR-to-ProfilePlan instantiation. Public Load returns only Loaded(ProfilePlan) or a typed LoadError. IR may be exported for diagnostics, audit, and tests, but is not a second public API.
 
 ### ProfilePlan granularity
 
-V1 loads one ProfilePlan for the selected Profile. The exact contents, shared-subplan rules, CallState isolation, DAG constraint, and recursive-Schema policy are normatively defined in [semantic-contracts.md](semantic-contracts.md) §2.4. The derivation workflow must bind every selected message entry and shared reference before Load succeeds.
+V1 loads one ProfilePlan for the selected Profile. The exact contents, shared-subplan rules, CallState isolation, DAG constraint, and recursive-Schema policy are normatively defined in [semantic-contracts.md](../schema/semantic-contracts.md) §2.4. The derivation workflow must bind every selected message entry and shared reference before Load succeeds.
 
 ### Internal Load-stage contract
 

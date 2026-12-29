@@ -461,6 +461,31 @@ Start from each top-level field with a wire role. Follow its options, typed chil
 
 `Defective` is a proposed finding on a specific source relation. It marks the eight [TV boundary conflicts](delegated-structure-inventory.md) and the P09 uplink predicate. The other 824 remain `Unresolved` for full correctness. Blank review tags are not approval. In particular, a rule containing a wire predicate needs evidence for that use. Finish the 28 nested delegation traces and the standalone boundary, then check independent Encode, Decode and failure witnesses per rule. No source migration or design freeze follows from these counts.
 
+<a id="nas-review"></a>
+
+### 4.1.8 RV-01–07 · A message traced in both directions
+
+**Design witness · not a runtime result.** Compare [TS 24.501 V19.6.2, pp. 779–780](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=781), figure 9.11.3.32.1, [AuthenticationRequest](../../../examples/NAS/schema/nas_5gmm.proto) and [NasKeySetIdentifier / Abba](../../../examples/NAS/schema/nas_5gmm_ies.proto). Table 8.2.1.1.1 gives the occurrence layout. The first half-octet in a pair occupies the low nibble. Bit positions below start at zero from the most significant bit. The selected structural case excludes optional IEs. §§8.2.1.2–5 still govern actual procedure applicability.
+
+| Source | Proposed IR → plan | AR-D · decode `7E 00 56 0D 02 00 00` |
+|---|---|---|
+| #1–4 · `nas_message`, `nas` | C11 bounded peek → one MessageEntry. C2/C1 consume the header once. | [0,24) → EPD 126, spare 0, security header type 0, message type 86. |
+| #5 `ng_ksi`, #6 `spare_half_octet_2` | Bind source positions to disjoint masks. Preserve source identities despite physical order. | [24,28) spare 0, [28,29) `tsc=true`, [29,32) `nas_key_set_identifier=5`. |
+| #7 `abba`, `R-DELEGATED-ABBA` | C3 one-octet L counts V only. C8 enters Abba. C9 preserves raw content. | L [32,40) = 2, V [40,56) = 00 00. End 56. No claim about external security semantics. |
+| #8–10 · 21 TV, 20 TLV, 78 TLV-E (hex) | C6/C11 + C5. Preserve three applicability bindings without execution. | RAND, AUTN and EAP absent. No optional bytes consumed. |
+
+- **AR-E.** Start from message identity 86, EPD 126, plain header, zero spare bits, false TSC, identifier 3, two zero ABBA octets and absent options. The fourth octet is `(0 << 3) + 3`. The size of V gives L=2. Require `7E 00 56 03 02 00 00`. An identifier of 8 fails before truncating it to three bits.
+- **AR-X.** Change L to 3 without extending the input. Require truncation at bit 56. With L=1 the local minimum fails at bit 32. With no budget to read L, fail at 32 before observing its value. Every failure returns no partial message.
+- **AR-T.** Append `20 10` and sixteen opaque octets. Require T [56,64), L [64,72), V [72,200). For `21` followed by sixteen octets, the corresponding TV ends at 192 without L. The latter is a boundary comparison only. The RAND delegation conflict stays open.
+
+### 4.1.9 Source reconciliation and competing interpretations
+
+Static comparison at `9b825fa3c61c2a7cc7b39a11663bb8852c2178a5`. Extract rule IDs from the [registry](../../../examples/NAS/schema/nas_rules.proto). Compare sets with [rules](schema-rules-v8.csv). Join [paths](schema-paths-v8.csv) by origin kind, origin and rule ID. All 833 distinct rules occur in the 2,148 distinct associations. All 2,105 message-field origins resolve to [fields](schema-fields-v8.csv). The other 43 rows use standalone IE origins. This checks keys, not path feasibility.
+
+Match direct `nas` declarations within `nas_message` by file, message, field, field number, type and encoding order. Normalize scalar names to descriptor spelling. All 669 wire rows match. The 670th declaration is [PduSessionModificationRequest.unknown_information_elements](../../../examples/NAS/schema/nas_5gsm.proto) #100. It is `decoder_only`. **PM-X** requires that this collection never emits a wire occurrence. It cannot by itself authorize skipping an unknown IE with no known boundary.
+
+**RV-04 · Two Generic gap rows remain open.** Bind `R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY` to the three presence slots of PayloadContainer. Zero selected slots pass exclusivity alone. Two fail even if bytes agree. A separate selection rule decides completeness. For `R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING`, [0040,0070] passes and [0040,0020,0070] fails under the adjacent one-to-one source policy. [0070] distinguishes a converse constraint from a forward-only rule. Check the normative direction before accepting the stronger relation. Neither hypothesis changes Registry v8.
+
 ## 5. NAS-to-CoreSyntax mapping deliverable
 
 Create a machine-readable mapping matrix and a human-readable design report.
