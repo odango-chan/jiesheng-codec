@@ -363,3 +363,13 @@ On input retain descriptor presence where available. Record source spelling sepa
 Keep a typed provenance path from each emitted fact to its template, type or local declaration. A raw conflict remains visible after intersecting limits. A restricted branch retains its original restriction. Reject unsupported full coverage before plan publication. Reuse the body only after comparing effective inputs. Include versions, direction, overrides, recovery, entry and continuation in dependency invalidation. Bound generation by admitted declaration and site counts. Resolve references once per distinct environment. Exhaustion aborts Load atomically.
 
 The [isolated comparison](../../validation/nas/nas-schema-mapping.md#inherit-pb) exercises positive descriptor expansion. The general loader still owes rejection and invalidation cases under [IH-P1–P6](../../verification/formal/formal-verification.md#inherit-proof).
+
+<a id="ld-surface"></a>
+### 9.23 Source diagnostics and descriptor admission · PROPOSED
+
+Identify the exact option definitions and import closure before interpreting any extension. Pin their identity in the build manifest. Reject mismatched schemas and unknown required options. A repeated number across experimental packages cannot select an adapter. A descriptor-only client must not infer a source language from a successful parse.
+
+1. Resolve assignment paths in source order. Record file, owner, tag, option path and span before any merge. Reject duplicate paths, incompatible arms and multiple roles. Preserve both locations. If uniqueness needs source evidence, require the checked build record or leave that guarantee unresolved.
+2. Run the host compiler. Preserve its primary location and message. For an aggregate error, add the narrowest proven property span. Do not fabricate a column from an error string.
+3. At Load, check role compatibility, required and forbidden parameters, tag capacity, positive widths, references and region authority before plan publication. Collect diagnostics by phase, declaration order and property order. Keep source warnings separate from execution errors.
+4. Normalize once using the [surface contract](semantic-contracts.md#surface-contract). Key reusable compilation results by verified schema, policy and resolved parameters. Preserve the original field-to-source mapping outside execution nodes.

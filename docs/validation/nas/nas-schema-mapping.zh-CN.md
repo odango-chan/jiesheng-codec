@@ -2362,7 +2362,192 @@ message AuthenticationRequest {
 
 对每个已编译位置测试零、两端点及其相邻值、载体最大值及后一值。解码只使用可表示的长度指示及固定长度。可行时测试完整值区及少一个八位组。编码先检查可表示性再检查范围。解码先观察外框再检查范围及剩余区间。共享半字节在局部单独按一个载体计量。各事件请求一个工作单位及对应八位组。从零至路径开销遍历工作额度。八位组额度取零、各累计费用及其前一值。局部成功后另接成功兄弟及后期父级故障。
 
-3,735 个解码输入和 2,567 个编码输入共 235,380 次比较，事件顺序、首错、保留用量、提交游标及发布结果一致。颠倒预算优先级改变 34,429 个结果。另将[此前 230 个输入](inherit-traces-v8.csv)分别用于展开字段配原规则（B_diff）及重建规则（C_diff）。两组各 21,831 次预算比较均一致。这些有限模型共用计费规则。完整 NAS 执行、具体委托行为、生成的类型存根及其他平台尚未覆盖。见 [IH-P1–P6](../../verification/formal/formal-verification.zh-CN.md#inherit-proof)。
+3,735 个解码输入和 2,567 个编码输入共 235,380 次比较，事件顺序、首错、保留用量、提交游标及发布结果一致。颠倒预算优先级改变 34,429 个结果。另将[此前 230 个输入](inherit-traces-v8.csv)分别用于展开字段配原规则（B_diff）及重建规则（C_diff）。两组各 21,831 次预算比较均一致。这些有限模型共用计费规则。完整 NAS 执行、具体委托行为及其他平台仍未覆盖。后续存根检查见[写法对照](#surface-nas)。见 [IH-P1–P6](../../verification/formal/formal-verification.zh-CN.md#inherit-proof)。
+
+<a id="surface-nas"></a>
+### 4.1.40 三种完整 PB 写法对照 · 提案与有限测试
+
+#### 范围及复现
+
+R 表示固定的 Schema 2.4.0，来源为 ca-schemas `73b5a7c`，使用 Registry v8。保留全部 833 条规则及 [H3 默认值](#inherit-nas)。A、B、C 只改变书写方式。[转换器](https://github.com/odango-chan/jiesheng-codec/blob/e587e811d637addc7da4f1ddac667de03936a502/experiments/poc/nas-defaults/surfaces.py)生成互相独立的导入树。它以 [H3 声明](https://github.com/odango-chan/jiesheng-codec/blob/e587e811d637addc7da4f1ddac667de03936a502/experiments/poc/nas-defaults/fields.csv)替换每个字段的选项，保留外围定义。按源文件、所有者和字段号关联，同时核对名称。1,930 行覆盖 458 个非空所有者。加上从描述符枚举的三个空消息，共 461 个类型。436 个带外框声明中有 427 个直接 IE 使用位置。
+
+[CI 运行](https://github.com/odango-chan/jiesheng-codec/actions/runs/52554993514) · [工作流](https://github.com/odango-chan/jiesheng-codec/blob/e587e811d637addc7da4f1ddac667de03936a502/.github/workflows/nas-defaults.yml) · [跳转探针](https://github.com/odango-chan/jiesheng-codec/blob/e587e811d637addc7da4f1ddac667de03936a502/experiments/poc/nas-defaults/navigate.py) · [字段台账](surface-fields-v8.csv) · [编译诊断](surface-errors-v8.csv)
+
+在验证提交的根目录，使用工作流记录的 Ubuntu 依赖执行以下命令。CI 工件 [`nas-surfaces`](https://github.com/odango-chan/jiesheng-codec/actions/runs/52554993514/artifacts/18159765363) 包含源文件树和存根。过期后可重新生成。各版独立编译。它们为不同的描述符复用了相同选项编号。[语言提案](../../design/schema/language-design.zh-CN.md#surface-author)选择一种写法进入评审。
+
+```sh
+P=experiments/poc/nas-defaults
+/usr/bin/python3 "$P/surfaces.py" trial
+/usr/bin/python3 "$P/navigate.py" trial py
+/usr/bin/python3 "$P/navigate.py" trial buf
+```
+
+#### 长度和审阅成本
+
+按单行 ASCII 声明计至分号，不含缩进和换行。分位数采用向上取整的秩。带引号的字符串和单词各计一个词元，其余非空白符逐个计数。行宽、重复名称和词元仅为可读性代理指标。未测量人工阅读时间或偏好。源文件字节统计 schema 目录顶层文件，包括变化的选项定义和固定规则，排除目录外不变的导入选项。描述符字节含导入。
+
+| 指标 | A · 聚合 | B · 点路径 | C · 拆分 |
+|---|---:|---:|---:|
+| 字段字符 | 165,044 | 163,558 | 181,382 |
+| 带外框子集 | 42,128 | 39,485 | 42,088 |
+| 中位数 / P95 / 最大 | 79 / 153 / 288 | 78 / 153 / 288 | 88 / 173 / 313 |
+| 超过 80 / 100 / 120 | 936 / 564 / 298 | 904 / 539 / 293 | 1,155 / 690 / 406 |
+| 词元 | 41,594 | 41,502 | 52,474 |
+| 字段扩展出现 | 1,699 | 1,699 | 5,056 |
+| 多扩展字段 | 0 | 0 | 1,537 |
+| 选项定义字节 | 1,691 | 2,830 | 1,771 |
+| 源文件字节 | 1,795,879 | 1,795,532 | 1,812,297 |
+| 描述符字节 | 1,019,669 | 1,021,759 | 1,023,472 |
+
+相对 A，B 缩短 561 个字段，拉长 297 个。带外框字段节省 2,643 个字符，其余增加 1,157 个。净省 1,486 个字符（0.90%），含选项文件只省 347 字节。C 缩短 495 个，拉长 1,204 个。净增 16,338 个字符（9.90%）。854 个显式位宽中，仅六处只写位宽参数，且全部另带条件角色。保留已有坐标。单凭位宽不能确定共享载体的位置。
+
+<a id="surface-pb"></a>
+#### 原消息模块中的完整声明
+
+每段分别替换 `nas_5gmm.proto` 中的同一类型，补充本版的 `import "nas_compact.proto";`。以下原始策略字符串描述旧扩展。为保留迁移证据，实验没有改写。在采用新选项包前，须同步修订策略中的选项引用并迁移反射消费者。单独保留出处。字段相等性排除条款、表号、委托说明、备注和引用字符串。
+
+#### A
+
+```protobuf
+message AuthenticationRequest {
+  option (NAS.PREFIX) = MM;
+  option (nascodec.v1.nas_message) = {
+    name: "AUTHENTICATION REQUEST"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "8.2.1"
+    table: "8.2.1.1.1"
+    message_type_code: 86
+    extended_protocol_discriminator: 126
+    direction: "network to UE"
+    significance: "dual"
+    mandatory_ie_count: 7
+    optional_ie_count: 3
+    schema_version: "2.4.0"
+    field_number_policy: "stable ABI namespace; field numbers are not IEIs"
+    mandatory_header_presence_policy: "The mandatory header fields are plain proto3 scalars or enums with implicit presence (no has_presence). A 5GS NAS header field is always present on the wire, so there is no absent-versus-default distinction at message level. A codec consumer must encode all header fields from their (nascodec.v1.nas) metadata and must never use ProtoBuf presence or the proto3 default value to decide whether to emit them."
+  };
+
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1;
+  SecurityHeaderType security_header_type = 2;
+  uint32 spare_half_octet = 3;
+  Nas5gmmMessageType message_type = 4;
+  NasKeySetIdentifier ng_ksi = 5 [(NAS.M) = { form: V at: 4 msb: 4 bits: 4 }];
+  uint32 spare_half_octet_2 = 6 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 at: 4 msb: 8 bits: 4 role: SPARE source: WIRE }];
+  Abba abba = 7 [(NAS.M) = { form: LV }];
+  optional AuthenticationParameterRand authentication_parameter_rand = 8 [(NAS.O) = { form: TV iei: 0x21 }];
+  optional AuthenticationParameterAutn authentication_parameter_autn = 9 [(NAS.O) = { form: TLV iei: 0x20 }];
+  optional EapMessage eap_message = 10 [(NAS.O) = { form: TLV_E iei: 0x78 max_octets: 1500 }];
+}
+```
+
+#### B
+
+```protobuf
+message AuthenticationRequest {
+  option (NAS.PREFIX) = MM;
+  option (nascodec.v1.nas_message) = {
+    name: "AUTHENTICATION REQUEST"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "8.2.1"
+    table: "8.2.1.1.1"
+    message_type_code: 86
+    extended_protocol_discriminator: 126
+    direction: "network to UE"
+    significance: "dual"
+    mandatory_ie_count: 7
+    optional_ie_count: 3
+    schema_version: "2.4.0"
+    field_number_policy: "stable ABI namespace; field numbers are not IEIs"
+    mandatory_header_presence_policy: "The mandatory header fields are plain proto3 scalars or enums with implicit presence (no has_presence). A 5GS NAS header field is always present on the wire, so there is no absent-versus-default distinction at message level. A codec consumer must encode all header fields from their (nascodec.v1.nas) metadata and must never use ProtoBuf presence or the proto3 default value to decide whether to emit them."
+  };
+
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1;
+  SecurityHeaderType security_header_type = 2;
+  uint32 spare_half_octet = 3;
+  Nas5gmmMessageType message_type = 4;
+  NasKeySetIdentifier ng_ksi = 5 [(NAS.M).V = { at: 4 msb: 4 bits: 4 }];
+  uint32 spare_half_octet_2 = 6 [(NAS.M).V = { min_octets: 1 max_octets: 1 at: 4 msb: 8 bits: 4 role: SPARE source: WIRE }];
+  Abba abba = 7 [(NAS.M).LV = {}];
+  optional AuthenticationParameterRand authentication_parameter_rand = 8 [(NAS.O).TV = { iei: 0x21 }];
+  optional AuthenticationParameterAutn authentication_parameter_autn = 9 [(NAS.O).TLV = { iei: 0x20 }];
+  optional EapMessage eap_message = 10 [(NAS.O).TLV_E = { iei: 0x78 max_octets: 1500 }];
+}
+```
+
+#### C
+
+```protobuf
+message AuthenticationRequest {
+  option (NAS.PREFIX) = MM;
+  option (nascodec.v1.nas_message) = {
+    name: "AUTHENTICATION REQUEST"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "8.2.1"
+    table: "8.2.1.1.1"
+    message_type_code: 86
+    extended_protocol_discriminator: 126
+    direction: "network to UE"
+    significance: "dual"
+    mandatory_ie_count: 7
+    optional_ie_count: 3
+    schema_version: "2.4.0"
+    field_number_policy: "stable ABI namespace; field numbers are not IEIs"
+    mandatory_header_presence_policy: "The mandatory header fields are plain proto3 scalars or enums with implicit presence (no has_presence). A 5GS NAS header field is always present on the wire, so there is no absent-versus-default distinction at message level. A codec consumer must encode all header fields from their (nascodec.v1.nas) metadata and must never use ProtoBuf presence or the proto3 default value to decide whether to emit them."
+  };
+
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1;
+  SecurityHeaderType security_header_type = 2;
+  uint32 spare_half_octet = 3;
+  Nas5gmmMessageType message_type = 4;
+  NasKeySetIdentifier ng_ksi = 5 [(NAS.M) = V, (NAS.AT) = 4, (NAS.MSB) = 4, (NAS.BITS) = 4];
+  uint32 spare_half_octet_2 = 6 [(NAS.M) = V, (NAS.MIN_OCTETS) = 1, (NAS.MAX_OCTETS) = 1, (NAS.AT) = 4, (NAS.MSB) = 8, (NAS.BITS) = 4, (NAS.ROLE) = SPARE, (NAS.SOURCE) = WIRE];
+  Abba abba = 7 [(NAS.M) = LV];
+  optional AuthenticationParameterRand authentication_parameter_rand = 8 [(NAS.O) = TV, (NAS.IEI) = 0x21];
+  optional AuthenticationParameterAutn authentication_parameter_autn = 9 [(NAS.O) = TLV, (NAS.IEI) = 0x20];
+  optional EapMessage eap_message = 10 [(NAS.O) = TLV_E, (NAS.IEI) = 0x78, (NAS.MAX_OCTETS) = 1500];
+}
+```
+
+#### 诊断与决定取舍的反例
+
+每个文件只施加一项变异，另设合法对照。记录变异行的首条诊断。三版各拒绝 8 项，样例共 13 项。共同拒绝七项，包括未知宿主类型、零字段号、未知扩展、错误格式、未知属性、非数字标识及重复标识。共同放行四项，包括缺标识、标识 256、双角色及零位宽，均须另查。A 和 C 拒绝格式重复。B 的 Body 无标识属性，因而拒绝在 LV 上写标识。[39 行记录](surface-errors-v8.csv)保留状态和列号。
+
+```protobuf
+uint32 test = 1 [(NAS.O).TLV = { iei: 33 }, (NAS.O).TV = { iei: 33 }];
+```
+
+protoc 3.21.12 接受此声明。Python `WhichOneof("kind")` 只返回 TV。归一化对象无法证明来源只选了一种格式。合并前要检查原始赋值。问题发生在选项载体，值层仍可使用 ASN.1 CHOICE。对未知属性、非数字标识和重复标识，A 均指向第 28 列，B 均指向第 32 列，C 分别指向第 33、45、49 列。列号仅对应精确的单行样例。C 可以更细地定位选项，代价是重复限定名。
+
+#### 生成类访问和 IDE 跳转
+
+在 Ubuntu 24.04 使用 protoc 3.21.12 的 `--python_out` 与 `--pyi_out`，配合 Python 3.12.3 和 protobuf 4.21.12。各导入闭包在独立解释器运行。核对 461 个类身份及去除选项的消息描述符。逐字段检查编号、存在性行为、分组、赋值、确定性序列化、解析和清除。每版 1,930 个探针均与 R 一致。五份生成存根模块中，全部 501 个类定义的语法树跨版相同，其中包括消息集合之外的生成类。导入和扩展辅助类可以不同。
+
+通过标准输入输出调用 `textDocument/definition`。在 R、A、B、C 中，Pyright 1.1.405 各将 461 个类和 1,929 个直接字段定位到预期存根文件、行号和符号。例外在转换前就存在。FiveGsRegistrationType 的字段 2 名为 `for`。Python 拒绝 `x.for`，存根中也没有该注解成员。测试使用 `setattr`，并经下列类型化函数读取假值和真值。每棵树另有一次请求命中该函数。保留公共字段名称。
+
+```python
+from nas_5gmm_ies_pb2 import FiveGsRegistrationType
+
+def get_for(x: FiveGsRegistrationType) -> bool:
+    return getattr(x, "for")
+```
+
+Buf 1.76.0 命中下表所测 PB 引用。要求目标文件正确，且目标起点匹配预期符号。类型引用另核对定义行。扩展包括 58 个前缀。参数探针统计小写名称，A 包含 form。C 的属性名属于扩展。格式探针覆盖实际外框值，排除 INNER。各项为独立服务器请求。未测试 Python 引用直接跳到 proto 文件、编辑器界面、补全质量或其他操作系统。
+
+| 命中数 / 请求数 | A | B | C |
+|---|---:|---:|---:|
+| IE 类型 | 427/427 | 427/427 | 427/427 |
+| 其他消息类型 | 310/310 | 310/310 | 310/310 |
+| 扩展 | 1,757/1,757 | 1,757/1,757 | 5,114/5,114 |
+| 参数 | 4,759/4,759 | 4,323/4,323 | — |
+| 外框 | 436/436 | 436/436 | 436/436 |
+
+#### 跨语言边界及取舍
+
+[生成类消费程序](https://github.com/odango-chan/jiesheng-codec/blob/e587e811d637addc7da4f1ddac667de03936a502/experiments/poc/nas-defaults/consumers.py)使用 javac 17 和 g++ 13 编译，后者采用 C++17 模式。R、A、B、C 中两种语言均解析全部 461 个生成类型。每种语言读取 Python 基线的 1,930 个单字段向量，按编号及名称找到目标字段，核对存在性或列表大小，并重新序列化为相同 PB 字节。唯一的 Python 空字节探针给 `PayloadContainerEventNotificationIndicator.type_of_event_notification_indicator` 赋零。该枚举保留 1 到 255。仅在跨语言向量中代入 1，观察未知枚举值传递。此值不得作为合法 NAS 见证。测试覆盖 PB 消息互操作。扩展反射、JSON、应用二进制、NAS 线缆字节、Rust 和 Go 均需单独证据。
+
+各版均恢复相同的规范化字段元数据、427 个位置投影、489 个普通条件引用及八个别名。每版在[同一局部模型](#inherit-pb)中比较 3,735 个 Decode 输入、2,567 个 Encode 输入和 235,380 个预算切点，无差异。颠倒优先级使 34,429 个结果变化。不新增执行权限。保留四处长度冲突、委托边界、不完整规则和外部语义条件。字段投影共用重建函数。完整 NAS 引擎验证和[证明](../../verification/formal/formal-verification.zh-CN.md#surface-proof)仍待完成。
+
+推荐 A。沿用 H3 写法，每个带注解字段只写一个聚合选项，聚合内部格式重复可直接定位，候选描述符也最小。跨聚合的歧义赋值仍需源码检查。B 需具备合并前检查并证实编辑收益后再考虑。C 便于独立属性诊断，多参数位置扩张明显，暂不建议全量采用。此取舍不授权迁移。
 
 ## 5. NAS 到 CoreSyntax 的映射交付物
 

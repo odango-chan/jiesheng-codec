@@ -489,6 +489,11 @@ Use [resolved bindings](../schema/compilation-design.md#ld-inherit). Keep body o
 
 The [Python comparison](../../validation/nas/nas-schema-mapping.md#inherit-pb) tests the generated message surface. Raw option readers require the revised descriptor import. The independent Rust lowering still requires [refinement evidence](../../verification/formal/formal-verification.md#inherit-proof).
 
+<a id="surface-runtime"></a>
+### 10.20 Consuming normalized bindings · PROPOSED
+
+After [admission](../schema/compilation-design.md#ld-surface), execution receives resolved arguments, stable field identities and policy references. Keep diagnostic origins in a separate immutable table keyed by use site. No syntax switch, extra read or budget charge belongs in a traversal. Preserve failure order before formatting source details. A host-language keyword may require an accessor in a binding. It cannot rename a field, add a carrier or alter a plan node. Test the [binding and execution obligations](../../verification/formal/formal-verification.md#surface-proof) independently.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

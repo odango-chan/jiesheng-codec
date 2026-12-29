@@ -510,6 +510,21 @@ A type provides reusable facts about a value. A site binds that value to its car
 
 The [field option](#syntax-author) remains the carrier of local arguments. In the NAS trial `option (NAS.PREFIX) = MM` selects the common prefix. Use `(NAS.M) = { form: LV }` for a mandatory length-prefixed site with inherited endpoints. The alternative `(NAS.M).LV` needs a different option definition. Retain the compiled form here. Do not introduce a wrapper class to express bit width. See [Load](compilation-design.md#ld-inherit).
 
+<a id="surface-author"></a>
+### 2.6.19 Selecting a PB authoring surface · PROPOSED
+
+A surface is a spelling of the same typed parameters. Hold [defaults](#inherit-author), protocol policy, public field declarations and the rule registry fixed. The [NAS comparison](../../validation/nas/nas-schema-mapping.md#surface-nas) uses three mutually exclusive import environments. The letters here are local to this comparison.
+
+| Surface | Syntax for the same binding | Contract |
+|---|---|---|
+| A | `(NAS.O) = { form: TLV iei: 0x20 }` | One aggregate. Write form at the framed site unless a selected prefix supplies it. |
+| B | `(NAS.O).TLV = { iei: 0x20 }` | Path selects a typed arm. INNER marks an unframed presence role. F uses the body directly. A single F parameter uses a dotted leaf. |
+| C | `(NAS.O) = TLV, (NAS.IEI) = 0x20` | Independent extensions. INNER records presence without framing. No presence extension means no declared role. |
+
+Recommend **A** for new declarations after review. Keep native scalar, enum, repeated and oneof syntax. Choose zero or one field extension. Keep an empty role marker when the role itself is meaningful. Write the frame first, then its identifier, local bounds, bit coordinates and rule references. Use one space between properties. Wrap long aggregates at property boundaries. Zero, false and UNSET require explicit presence when overriding a default. A prefix never consumes a field number.
+
+B shortens many framed sites. A single form in a single aggregate makes a duplicate visible to the tested compiler. Separate dotted assignments can erase the earlier choice on readback. C repeats the namespace for each attribute. Treat B and C as experiments. Do not mix packages with overlapping extension numbers. Never expose a new value wrapper solely to spell a bit width. The profile owns names and the [compiler](compilation-design.md#ld-surface) owns rejection and versioning.
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

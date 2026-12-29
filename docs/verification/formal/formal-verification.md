@@ -747,6 +747,22 @@ Fix the source, compiler and default revisions. For every entry, direction and a
 
 [CI and finite probes](../../validation/nas/nas-schema-mapping.md#inherit-pb) supply evidence for a fixed toolchain and local models. They narrow the open [SY obligations](#syntax-proof) for this candidate. They provide no proof of equivalence for arbitrary descriptors, Rust or all platforms. Only a complete simulation may discharge the execution claims.
 
+<a id="surface-proof"></a>
+### 12.31 PB source and toolchain observations · PB-P1–P6 · PROPOSED
+
+Fix the source version, import closure, policy, generators and tool configurations. Use an independent original descriptor as the reference. Quantify over supported declarations and directions. Keep rejected inputs in a separate domain. Use the [surface relation](../../design/schema/semantic-contracts.md#surface-contract) before applying [IH](#inherit-proof).
+
+| ID | Obligation and falsification |
+|---|---|
+| PB-P1 · T0–T1 | By cases on absent, framed and unframed slots, prove unique extraction and preservation of every supplied parameter. Mutate an empty marker and a zero endpoint. |
+| PB-P2 · T0–T2 | Preserve host shape and generated field access. Compare member types and serializations. Change a scalar to a wrapper, move a member into a group and remove explicit presence. |
+| PB-P3 · T1–T4 | Classify each conflict by earliest observable stage. Require owner and cause. Test repeated paths, two roles, wrong tag width and a missing discriminator. Preserve unsupported status. |
+| PB-P4 · T3–T5 | Induct over authorized Decode transitions with equal observations. Preserve effective selectors, read bounds, local ignore, recovery and the first failing event under truncation. |
+| PB-P5 · T3–T4, T6–T7 | Independently simulate Encode measurement, range checks and publication. Preserve explicit zero, absent arms and overflow. Restrict round trips to the supported domain. |
+| PB-P6 · T5–T8 | For every continuation and budget, preserve event identity, charge order, cursor, rollback and publication. Perturb priority and fail a parent after a child returns. Relate generated bindings and runtime separately. |
+
+[Tool probes](../../validation/nas/nas-schema-mapping.md#surface-nas) are finite evidence. Definition lookup also depends on workspace layout, indexes and server version. Record target URI and symbol location. Never infer protocol correctness from navigation, generated code or a shared normalizer.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

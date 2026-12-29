@@ -505,6 +505,11 @@ Encode 以受检算术测量选中表示。条件前缀仅在激活时计入。�
 
 [Python 对照](../../validation/nas/nas-schema-mapping.zh-CN.md#inherit-pb)验证生成消息的接口。直接读取选项的程序须适配新版描述符导入。独立 Rust 编译结果仍需[精化证据](../../verification/formal/formal-verification.zh-CN.md#inherit-proof)。
 
+<a id="surface-runtime"></a>
+### 10.20 使用归一化绑定 · 提案
+
+[准入](../schema/compilation-design.zh-CN.md#ld-surface)后，执行端接收已解析参数、稳定字段身份和策略引用。诊断来源存入按使用位置索引的独立不可变表。遍历时不增加语法分派、读取或预算扣费。先确定失败顺序，再格式化来源详情。宿主语言关键字可能需要绑定层访问函数。不得因此重命名字段、增加载体或改变计划节点。分别测试[绑定与执行义务](../../verification/formal/formal-verification.zh-CN.md#surface-proof)。
+
 ## 11. 整体工程设计验收（不是 Lean 验收）
 
 本地 Rust 切片不是整体实现门禁。只有满足以下条件，完整通用设计才可进入实现：

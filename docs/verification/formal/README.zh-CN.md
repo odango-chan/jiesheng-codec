@@ -16,6 +16,8 @@
 
 [精简 PB 及 ASN.1 关系](formal-verification.zh-CN.md#syntax-proof) · [字段对照](../../validation/nas/nas-schema-mapping.zh-CN.md#syntax-nas)
 
+[PB 写法义务](formal-verification.zh-CN.md#surface-proof) · [全量对照](../../validation/nas/nas-schema-mapping.zh-CN.md#surface-nas)
+
 [继承证明义务](formal-verification.zh-CN.md#inherit-proof) · [编译证据](../../validation/nas/nas-schema-mapping.zh-CN.md#inherit-pb)
 
 ## 建议阅读顺序

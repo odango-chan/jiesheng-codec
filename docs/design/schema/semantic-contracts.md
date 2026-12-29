@@ -1465,6 +1465,13 @@ Let D be optional type defaults, S the site declarations, T the hard type domain
 
 For each supported caller compare expansion against its own explicit reference. Require equal field identity, source-sensitive guards, bounds and continuation. A type shared across callers may have disjoint allowed intervals. A local specialization may narrow a default without changing another caller. A changed default invalidates dependent expansions even if the type name remains stable. Extend this relation to first error, paid prefix and rollback by the [reconstruction contract](#rebuild-contract).
 
+<a id="surface-contract"></a>
+#### 16.4.14 Surface equivalence · PROPOSED
+
+For a versioned syntax s, let N_s map a checked declaration to a typed partial parameter map, or to a diagnostic. The map distinguishes missing, explicit zero, false and explicit suppression. Let H retain host module, type, field identities, presence, grouping, reservations and order. Let R resolve defaults and references under the same profile and policy versions. Compare H and R(N_s) by stable field identity. Check provenance separately. Raw extension bytes, file spans and generated helper types can differ.
+
+For legal inputs require equal bindings, residual obligations and conflicts. For rejected inputs require a mapped cause and owner before publication. An earlier compiler rejection may refine a later admission error. Test that correspondence separately. If descriptor decoding discarded a duplicate, no function of that descriptor alone can distinguish the two sources. Require source evidence for such a guarantee. Execution equivalence still requires [directional simulation](../../verification/formal/formal-verification.md#surface-proof).
+
 ### 16.5 Admissible and rejected domains
 
 Define:
