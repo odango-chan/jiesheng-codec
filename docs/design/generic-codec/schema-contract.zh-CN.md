@@ -1,4 +1,4 @@
-> **职责范围：** 本文只负责源 Descriptor、自定义选项、来源信息及 Load 输入边界。构造器执行和 Runtime 语义由 [semantic-contracts.md](semantic-contracts.md) 唯一负责。本文不重复定义这些语义。
+> **职责范围：** 本文只负责源 Descriptor、自定义选项、来源信息及 Load 输入边界。构造器执行和 Runtime 语义由 [semantic-contracts.md](semantic-contracts.zh-CN.md) 唯一负责。本文不重复定义这些语义。
 
 # Schema Language、Descriptor 与 Load 输入合同
 
@@ -7,9 +7,9 @@
 **状态：** 设计基线，待评审  
 **日期：** 2026-12-29
 
-## 评审入口与当前边界
+## 设计范围
 
-本文为可评审候选稿，尚未冻结。NAS 优先，ASN.1 仅作为类型与语义命名参考；NAS 线缆编码不等同于 BER。后续考虑 PFCP、GTP 和 PER。
+本设计以 NAS 为首要目标。类型及语义命名参考 ASN.1，但 NAS 编码不采用 BER。PFCP、GTP 和 PER 不在本阶段验收范围内。
 
 - [通用执行语义](semantic-contracts.zh-CN.md)
 - [语法覆盖与转换](grammar-coverage.zh-CN.md)
@@ -17,22 +17,21 @@
 
 当前审计基线为 Schema 2.4.0 / Registry v8（833 条规则、669 个消息字段出现位置）。嵌套委托边界、条件操作数可用时点和全量映射裁决尚未完成。不得将候选映射视为已验证结论。Placement 仅保留为旧输入的待审计映射概念，不代表新语法必须提供该构造器。暂不启动生产实现或冻结设计。
 
-
 **第一部分：Schema 编写语言**
 
-先定义编写者可见的语言，再说明 Descriptor、Load 与验收合同。候选示例不代表语法冻结。
+本部分定义 Schema 的编写规则。示例为设计草案，除明确列出的 CI 验证项外，尚未进行编译和协议测试。
 
 ## 1. Option 命名与作用域
 
 候选规范：协议 Option 及编码格式采用大写（BITS、M、C、O、TLV、LV_E）；业务字段使用 snake_case。定义位于 nas package，消息位于 nas 或其子 package 时，在显式 import 后优先使用非限定名称，例如 `(BITS)`、`(M).TLV`。其他 package 使用限定名称。不引入自定义语法糖。
 
-CI 已验证: protoc 3.21.12; uppercase BITS and M.TLV; qualified/unqualified descriptor byte equality in nas and nas.fivegmm; unrelated package rejection. [CI evidence](https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744).
+使用 protoc 3.21.12 验证了大写 BITS 和 M.TLV。在 nas 及 nas.fivegmm 中，限定名称与简写生成的 Descriptor 字节一致；无关 package 中的简写被拒绝。[CI 记录](https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744).
 
 该结果仅覆盖最小 POC，不代表完整 Option 集合或编辑器语义高亮已验证。
 
-## 2. 面向 Schema 编写者的候选语言目录
+## 2. 基础语义
 
-本节统一源语言术语。ASN.1 仅提供命名和抽象结构参考，不规定 NAS 编码。下表不是新增 Protobuf 关键字或已冻结的 Option 清单。
+下表定义 Schema 的基础语义及其与 ASN.1 的对应关系。表中概念不是 Protobuf 新关键字。
 
 | 候选概念 | 含义 | ASN.1 参考 | NAS 实例 |
 |---|---|---|---|
@@ -41,10 +40,10 @@ CI 已验证: protoc 3.21.12; uppercase BITS and M.TLV; qualified/unqualified de
 | Sequence | 按线缆顺序组合字段 | SEQUENCE | 5GMM header |
 | Choice / Selector | 对象 oneof 与线上选择值分别定义 | CHOICE | Mobile identity |
 | SequenceOf / Count | 重复元素及独立计数 | SEQUENCE OF | QoS packet filters |
-| Length / Boundary | 限定局部消费范围 | SIZE (partial analogy) | NAS message container |
-| Presence / Condition | M/C/O 与条件分开解释 | OPTIONAL (partial analogy) | Registration request |
+| Length / Boundary | 限定局部消费范围 | SIZE（部分对应） | NAS message container |
+| Presence / Condition | M/C/O 与条件分开解释 | OPTIONAL（部分对应） | Registration request |
 | Constraint | 数值、长度及字段关系 | Constraint | PDU session identity |
-| Delegate | 已知边界的外部负载 | Open type (analogy) | EAP message |
+| Delegate | 已知边界的外部负载 | 开放类型（类比） | EAP message |
 
 ### 2.1 编写规则
 
@@ -64,7 +63,7 @@ classDef wire fill:#d1fae5,stroke:#0d9488,color:#064e3b
 class EPD,SHT,MT wire
 ```
 
-以下仅展示候选写法；nas.bits 的最终扩展声明及可编译性尚待复核。
+Header 的字段定义如下。
 
 ```proto
 message Plain5gmmHeader {
@@ -77,8 +76,7 @@ message Plain5gmmHeader {
 
 线缆共三个八位组。第二个八位组高四位为 spare，低四位为 security header type。普通头的 EPD、spare 和 security header type 固定值约束仍须由 Profile 明确声明；本示例未提供完整约束。其他类型的完整可编译示例仍待补齐。
 
-
-## 3. 公共类型与复用候选
+## 3. 公共类型与复用
 
 **Registration Request 共享八位组（见本节末尾示例）**
 
@@ -102,7 +100,7 @@ class TSC,KSI,NG wire
 | Bits | bytes 或整数 | 位数、位序、尾部填充 |
 | Octets | bytes | 固定或有界长度 |
 
-候选示例（非已冻结 Option 合同）：
+类型定义示例：
 
 ```proto
 message Boolean {
@@ -122,8 +120,7 @@ message RegistrationTypeAndKsi {
 }
 ```
 
-最后一个结构展示 Registration Request 的共享八位组：高四位 ngKSI，低四位 registration type（含 FOR）。封装类型按内部字段顺序展开。Spare4 的发送零值约束、接收策略以及 bool 的显式存在性规则尚需补齐。此示例未运行 protoc，不代表正式 Schema 已变更。
-
+最后一个结构展示 Registration Request 的共享八位组：高四位 ngKSI，低四位 registration type（含 FOR）。封装类型按内部字段顺序展开。Spare4 的发送零值约束、接收策略以及 bool 的显式存在性规则尚需补齐。
 
 ## 4. NAS 编码组合与使用位置分类
 
@@ -159,7 +156,6 @@ message AuthenticationRequestExcerpt {
 ```
 
 RAND 的 V 固定为 16 octets，TV 不添加长度字段。候选正例为 21 后接 16 个值字节；少一个值字节必须拒绝。Mobile Identity 的 LV-E 使用两字节长度限定子区域。上述类型及扩展声明需与最终 Profile 一起定义，尚未执行编译或协议测试。C 的具体条件语法在条件章节统一，不在此处发明额外选项。
-
 
 ## 5. Choice 与 Selector
 
@@ -202,7 +198,6 @@ flowchart TD
 | 边界 | 分支不得越过父区域；按声明检查剩余字节 |
 
 上述 oneof 只展示标准 Protobuf 对象结构。Selector 的类型化 Option 拼写尚未冻结，不能把字段编号 1/2/3 当作线上选择值。缺失首字节、选择值与对象分支冲突、分支越界均为候选负例。尚未执行编译或测试。
-
 
 ## 6. SequenceOf、Count、Length 与 Boundary
 
@@ -257,7 +252,6 @@ message QosRuleBody {
 
 负例：规则长度超过父区域、计数要求的元素不足、重复不前进、派生长度溢出。QoS 修改操作的尾字段争议仍保留为待裁决项，不在本章预设结论。未执行测试。
 
-
 ## 7. Condition 与 Constraint
 
 Condition 决定已声明的条件关系。Constraint 限定允许的值、长度、数量或字段关系。只有线缆布局条件可以决定是否执行字段布局。M/C/O 是协议分类，不等同于谓词。
@@ -288,7 +282,6 @@ message PduAddressExcerpt {
 ```
 
 候选合同：指示为 1 与地址存在等价；其他 C 字段不得自动采用等价关系。必要条件不意味着反向禁止。未知条件不能当作假。条件依赖须具有明确作用域，重复实例独立。示例仅展示对象结构，未定义完整布局或最终 Option，未编译测试。
-
 
 ## 8. Placement 替代设计与审计边界
 
@@ -323,8 +316,6 @@ flowchart LR
 ### 8.2 评审入口
 
 七个主题已具备候选设计说明，但 Option 声明、可编译实例、全量表达能力审计及整体一致性评审尚未完成。暂不冻结语法，不删除旧 Placement 执行路径，不启动生产实现。参见 [NAS 映射台账](../../validation/nas/nas-schema-mapping.zh-CN.md) 和 [Issue #25](https://github.com/odango-chan/jiesheng-codec/issues/25)。
-
-
 
 **第二部分：Descriptor、Load 与验收合同**
 
@@ -513,8 +504,6 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 NAS 是第一个真实世界符合性实例。它用于发现通用语义缺口，但不定义通用引擎的名称或内部结构。通用模型必须在不增加 NAS 专属分支的情况下保留有效 NAS 语义。PFCP 必须独立盘点，以检验相同构造器是否仍然协议无关。
 
 英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。
-
-
 
 ## 23. Schema Language 合同边界
 
