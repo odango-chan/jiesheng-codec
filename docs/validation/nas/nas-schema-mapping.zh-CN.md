@@ -191,8 +191,8 @@ NAS Layout 语言目前定义了以下步骤：
 |---|---|---|---|
 | 消息和 IE Value 结构 | 类似 Sequence 的有序记录 | 保留声明顺序元数据和精确父区域 | 候选映射；仍需逐个核实具体结构 |
 | 带 Discriminator 元数据的 Protobuf oneof | 类似 Choice 的选中分支 | 从 Wire、兄弟字段、祖先字段或嵌入 IEI 读取选择器；约束分支边界 | 候选映射；NAS Options 已类型化声明选择器来源 |
-| Optional IE | Optional 字段 | 缺失时消费 0 字节；通过 IE Dispatch 判定存在，不能根据剩余字节猜测 | Framing 合同已有；通用组合审查待完成 |
-| Conditional IE | Optional + PresenceCondition | 按线上实际存在性进行 Dispatch/解析；只执行 wire-executable 条件；保留但不执行 SEMANTIC_ONLY 元数据 | 结构映射候选；协议适用性校验属于独立层 |
+| Optional IE | O | 按标签分派。缺失时消费 0 字节。 | 单独保留发送条件。 |
+| Conditional IE | C | 按实际标签识别出现情况，另查静态条件的适用范围。 | 保留条件的方向和来源。 |
 | 重复 IE/列表 | 类似 SequenceOf 的重复结构，但不必然等同 ASN.1 SEQUENCE OF | 按 Count、Marker 或父区域结束终止；检查进度并保留顺序 | 候选映射；各终止模式需要独立合同 |
 | V / TV / 共享半字节 | BitString / 定宽标量 | 绝对位坐标、MSB 约定、共享 Octet 所有权 | 已有 Framing 示例；完整 Placement 组合审查待完成 |
 | TLV / TLV-E / LV / LV-E | 长度限定字段 | 前缀宽度、大端解释、测量内容和父边界包含关系 | 已有 Framing 示例；通用 Length/BoundedRegion 合同仍为提案 |
@@ -203,6 +203,37 @@ NAS Layout 语言目前定义了以下步骤：
 | 安全保护 NAS Envelope | Envelope + 有界不透明负载 | 区分外层 Header/Sequence Number/安全字段与负载边界 | 已有源元数据；受保护负载解释属于独立层 |
 
 “Choice-like”描述的是抽象值层面的关系，不代表 NAS 使用 ASN.1 CHOICE Tagging。NAS Discriminator 可能来自线上 Octet、兄弟字段、祖先字段或嵌入式 IEI。这些是同一类广义分支选择语义对应的不同 Wire Plan。
+
+#### 消息表的 Presence 与实际出现情况
+
+[TS 24.007 V19.3.0 §11.2.5](https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.03.00_60/ts_124007v190300p.pdf#page=117) 定义 M、C、O。[TS 24.501 V19.6.2 §8.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=780) 沿用这三类。按[源合同 §3](../../design/generic-codec/schema-contract.zh-CN.md) 保留原表分类。每个使用位置只声明一次。写法可以简化，但必须能唯一还原分类。
+
+- **M · Mandatory**。发送方必须携带。接收方发现缺失时诊断必选 IE 缺失。
+- **C · Conditional**。分别记录发送条件和接收方仅凭本消息可判断的静态条件。接收方可据此诊断缺失或意外出现。两类静态条件分别取证，不能预设互为取反。
+- **O · Optional**。协议过程仍可要求发送方携带。接收方不能仅凭出现或缺失诊断上述存在性错误。字段出现后仍须按其格式识别边界。
+
+协议诊断与后续过程动作分开处理。保留 `NECESSARY_ONLY` 等源关系，不引入另一组 Presence 名称。见[条件关系 §6.1](../../design/generic-codec/grammar-coverage.zh-CN.md)。
+
+#### 固定副本的交叉核对
+
+从 [5GMM](../../../examples/NAS/schema/nas_5gmm.proto) 和 [5GSM](../../../examples/NAS/schema/nas_5gsm.proto) 的 58 个顶层消息中选取带 `wire_role` 的字段。排除仅供解码留证的字段和辅助类型。按 `presence` 分组，用字段的 `condition_rule_id` 关联 [Registry v8](../../../examples/NAS/schema/nas_rules.proto) 的 `readiness`。下表按字段出现位置计数。无直接引用仍可能受其他规则约束。
+
+| Presence | 无直接引用 | EXECUTABLE | SEMANTIC_ONLY | 合计 |
+|---|---:|---:|---:|---:|
+| M | 304 | 0 | 0 | 304 |
+| C | 0 | 3 | 0 | 3 |
+| O | 77 | 27 | 258 | 362 |
+| 合计 | 381 | 30 | 258 | 669 |
+
+362 个 O 和 3 个 C 都使用 Protobuf `optional` 和 `NAS_WIRE_ROLE_OPTIONAL_IE`。若将有条件引用的字段全部标成 C，会误改 285 个 O。统计覆盖源声明，尚未逐行核准全部条款。
+
+| 条款与实例 | 应保留的判断 | 反例或待核项 |
+|---|---|---|
+| §8.2.1 表 8.2.1.1.1，ABBA 与 RAND | ABBA 为 M，按 LV 读取。RAND 为 O，按 TV 的 IEI `0x21` 和 16 字节值识别。§8.2.1.2 的 5G AKA 条件为过程元数据。 | 缺 RAND 时不索要认证状态。遇到截断的 RAND 时，不能把它当作从未出现而跳过边界检查。 |
+| §§8.2.10.2、8.2.11.2、8.2.30.5，PDU session ID | UL NAS TRANSPORT、DL NAS TRANSPORT 和 CONTROL PLANE SERVICE REQUEST 均为 C，TV 的 IEI 为 `0x12`。前两处的触发条件为 N1 SM 或 CIoT，第三处为 CIoT。 | 三条源绑定均为 `BOTH` 和 `BICONDITIONAL`。所引发送条款只支持正向要求。反向禁止和接收诊断仍需独立依据，标记为 Unresolved。 |
+| §9.11.4.13 表 9.11.4.13.1，QoS Rule 尾部 | 这是 IE 内部布局。先按规则长度限定范围，再按操作和数量读完过滤器。新建要求 Precedence 与 QFI，删除禁止两者。 | 操作码 6 和删除的过滤器数量都为零。不能仅凭零数量决定尾部。修改操作的源等价关系仍待核对，禁止越过本条规则读取。 |
+
+本次只核对映射。保留固定副本和未决项。
 
 ### 4.1.4 NAS 源合同已经提供的能力
 

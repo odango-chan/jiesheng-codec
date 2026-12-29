@@ -1,6 +1,6 @@
 # Generic Codec grammar, lowering and proof design
 
-PROPOSED · 2026-12-28
+PROPOSED · 2026-12-29
 
 ## 1. Defining the universe
 
@@ -31,7 +31,7 @@ Identify fields by qualified type and field number. Scope selects the instance b
 
 | Rule and count | Translation | Obligation or exclusion |
 |---|---|---|
-| R1 CONDITIONAL 380 | Lower 489 bindings by direction and implication to C5 or assertions. | Exhaust four presence/condition pairs in section 6. |
+| R1 CONDITIONAL 380 | Preserve all 489 bindings. Separate protocol metadata from explicit wire predicates by use. | Check relation and use under §6.1. |
 | R2 ELEMENT_LAYOUT 205 | Recursively lower S1–S9 into C2. | Cursor and ownership agree with source after each prefix. |
 | R3 PLACEMENT 10 | Map 24 anchored segments to C7. | Compare spans, masks and guards on every branch. Empty blocks also have ends. |
 | R4 LENGTH_WIDTH 3 | Direction and discriminator select a width shared by C1 and C3. | Exclude conflicting matches. Default only on known miss. |
@@ -82,16 +82,21 @@ In [sheet 33](../../../references/formal-verification/nas-inventory/33.md), Sequ
 
 ### 6.1 Conditions and availability
 
-Let b denote the condition and a actual presence. Filter bindings by direction. Expressions are operand, all_of, any_of or not. Type leaves by boolean, equality, membership and presence operations with their complements. Resolve value, presence, direction, context, predecessor and successor separately. Reject unspecified empty operand sets. Negation preserves unknown. False decides conjunction and true decides disjunction.
+Apply [Schema contract §3](schema-contract.md) by purpose first, then by direction. This table counts source bindings in the pinned NAS v8 registry. A rule can bind several fields. Let b be the known condition and a the observed presence. Use 1 for true and 0 for false.
 
-| Relation and bindings | Acceptance | Violations (b,a) |
-|---|---|---|
-| NECESSARY_ONLY 76 | a ⇒ b | (0,1) |
-| SUFFICIENT_ONLY 206 | b ⇒ a | (1,0) |
-| BICONDITIONAL 206 | a = b | (0,1), (1,0) |
-| ADVISORY 1 | true | ∅ |
+| Source relation | EXECUTABLE | SEMANTIC_ONLY | Formula | Unsatisfied (b,a) |
+|---|---:|---:|---|---|
+| NECESSARY_ONLY | 18 | 58 | a ⇒ b | (0,1) |
+| SUFFICIENT_ONLY | 9 | 197 | b ⇒ a | (1,0) |
+| BICONDITIONAL | 204 | 2 | a = b | (0,1), (1,0) |
+| ADVISORY | 0 | 1 | true | ∅ |
+| Total | 231 | 258 | — | — |
 
-Only a known biconditional lets the condition alone determine consumption in both cases. A one-way implication needs an independent tag, bitmap or boundary witness for ambiguous cases. Reject undecidable framing at Load. Defer only assertions that do not affect parsing. SEMANTIC_ONLY remains external. Missing session state cannot determine framing.
+Use these relations to audit source meaning. The base Codec preserves `presence_relation` without turning unsatisfied pairs into automatic rejections. Check each use of the 231 bindings from 122 EXECUTABLE rules. Only an explicit layout predicate can control C5. Reject layout references to SEMANTIC_ONLY rules.
+
+Expressions are operand, all_of, any_of or not. Type-check boolean, equality, membership and presence operations and their complements. Bind field value, presence, direction, predecessor and successor separately. Retain external procedure facts only as metadata. Reject undefined empty operand sets. Negation preserves unknown. False decides conjunction and true decides disjunction.
+
+A known b can still leave two choices under a one-way relation. For example, when b is false, b ⇒ a permits both 0 and 1 for a. Require independent evidence from a tag, bitmap or boundary rule. Only a declared wire equivalence can decide entry into a child from b alone for both values. Reject ambiguous framing at Load. Defer only assertions that do not affect parsing.
 
 ### 6.2 Parent and sibling composition
 

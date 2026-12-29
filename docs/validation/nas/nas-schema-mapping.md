@@ -188,8 +188,8 @@ This inventory demonstrates why “ASN.1-inspired” must describe the abstract 
 |---|---|---|---|
 | Message and IE value structures | Sequence-like ordered record | Preserve declaration/order metadata and exact parent region | Candidate mapping; verify each concrete structure |
 | Protobuf oneof with discriminator metadata | Choice-like selected alternative | Read selector from wire, sibling, ancestor or embedded IEI; enforce branch boundary | Candidate mapping; selector source is typed in NAS options |
-| Optional IE | Optional field | Absence consumes zero bytes; presence is decided by IE dispatch, not by guessing from remaining bytes | Existing framing contract; full generic composition review pending |
-| Conditional IE | Optional + PresenceCondition | Dispatch/parse actual wire presence; execute only wire-executable conditions; preserve SEMANTIC_ONLY metadata without evaluating it | Structural mapping candidate; protocol-applicability validation remains a separate layer |
+| Optional IE | O | Dispatch by tag. Absence consumes zero bytes. | Retain sender conditions separately. |
+| Conditional IE | C | Recognize the actual tag and check the scope of static conditions separately. | Preserve condition direction and provenance. |
 | Repeated IE/list | SequenceOf-like repetition, not necessarily ASN.1 SEQUENCE OF semantics | Count-, marker-, or parent-end termination; enforce progress and preserve order | Candidate mapping; each termination mode requires separate contract |
 | V / TV / shared half-octet | BitString / fixed-width scalar | Absolute bit coordinates, MSB convention, shared-octet ownership | Framing examples exist; full Placement composition review pending |
 | TLV / TLV-E / LV / LV-E | Length-delimited field | Prefix width, big-endian interpretation, measured contents, parent containment | Framing examples exist; generic Length/BoundedRegion contract remains proposed |
@@ -200,6 +200,37 @@ This inventory demonstrates why “ASN.1-inspired” must describe the abstract 
 | Security-protected NAS envelope | Envelope + bounded opaque payload | Separate outer header/sequence number/security fields from payload boundary | Existing source metadata; protected-payload interpretation is a separate layer |
 
 “Choice-like” is a relationship at the abstract value level. It does not mean that NAS uses ASN.1 CHOICE tagging. A NAS discriminator may be a wire octet, a sibling field, an ancestor field, or an embedded IEI. Those are different wire plans for the same broad selected-alternative semantics.
+
+#### Message table Presence and observed occurrence
+
+[TS 24.007 V19.3.0 §11.2.5](https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.03.00_60/ts_124007v190300p.pdf#page=117) defines M, C and O. [TS 24.501 V19.6.2 §8.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=780) uses these classes. Preserve the table entry under [source contract §3](../../design/generic-codec/schema-contract.md). Declare it once per occurrence. Shorthand must recover the class uniquely.
+
+- **M · Mandatory**. The sender includes the IE. The receiver diagnoses a missing mandatory IE on detecting absence.
+- **C · Conditional**. Record sender conditions and the receiver's message-local static conditions separately. These can establish missing or unexpected occurrences. Source both static conditions independently. They need not be complements.
+- **O · Optional**. A procedure can still require the sender to include the IE. Presence or absence alone cannot trigger those presence errors. An encountered IE still needs its declared framing.
+
+Separate protocol diagnosis from subsequent procedure actions. Keep source relations such as `NECESSARY_ONLY` without adding another set of Presence labels. See [condition relations §6.1](../../design/generic-codec/grammar-coverage.md).
+
+#### Pinned snapshot cross-check
+
+Select fields with `wire_role` from the 58 top-level messages in [5GMM](../../../examples/NAS/schema/nas_5gmm.proto) and [5GSM](../../../examples/NAS/schema/nas_5gsm.proto). Exclude decoder-only evidence and helper types. Group by `presence`. Join each field's `condition_rule_id` to [Registry v8](../../../examples/NAS/schema/nas_rules.proto) by ID for `readiness`. Count occurrences. Other rules may apply even without a direct reference.
+
+| Presence | No direct reference | EXECUTABLE | SEMANTIC_ONLY | Total |
+|---|---:|---:|---:|---:|
+| M | 304 | 0 | 0 | 304 |
+| C | 0 | 3 | 0 | 3 |
+| O | 77 | 27 | 258 | 362 |
+| Total | 381 | 30 | 258 | 669 |
+
+All 362 O and 3 C occurrences use Protobuf `optional` and `NAS_WIRE_ROLE_OPTIONAL_IE`. Classifying every condition reference as C would misclassify 285 O occurrences. These counts cover source declarations. Clause verification remains open for the full inventory.
+
+| Clause and case | Decision to preserve | Counterexample or open question |
+|---|---|---|
+| §8.2.1 Table 8.2.1.1.1, ABBA and RAND | ABBA is M with LV framing. RAND is O with TV identifier `0x21` and a 16-octet value. The 5G AKA condition in §8.2.1.2 is procedure metadata. | Absence of RAND needs no authentication state. A truncated RAND still needs boundary checks even if the receiver later treats it as absent. |
+| §§8.2.10.2, 8.2.11.2 and 8.2.30.5, PDU session ID | UL NAS TRANSPORT, DL NAS TRANSPORT and CONTROL PLANE SERVICE REQUEST all use C with TV identifier `0x12`. N1 SM or CIoT triggers the first two. CIoT triggers the third. | All three bindings use `BOTH` and `BICONDITIONAL`. The cited sender clauses support the forward requirement only. The reverse prohibition and receiver diagnosis need independent evidence. Mark them Unresolved. |
+| §9.11.4.13 Table 9.11.4.13.1, QoS Rule tail | This is layout inside an IE. Bound the rule by its length. Finish the filters by operation and count. Creation requires Precedence and QFI. Deletion forbids both. | Operation 6 and deletion both have zero filters. Count alone cannot decide the tail. Equivalence for modification remains open. Never read into the next rule. |
+
+This pass checks the mapping only. Preserve the snapshot and unresolved items.
 
 ### 4.1.4 What the NAS source contract already provides
 

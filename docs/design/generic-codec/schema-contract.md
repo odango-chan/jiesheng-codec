@@ -5,7 +5,7 @@
 [English](schema-contract.md) · [简体中文](schema-contract.zh-CN.md)
 
 **Status:** design baseline, pending review  
-**Date:** 2026-12-28
+**Date:** 2026-12-29
 
 ## 1. Source inputs
 
@@ -32,8 +32,8 @@ The source description is lowered into CoreSyntax IR using a small typed set of 
 | Length | fixed, prefixed, derived, bounded child region |
 | Count | fixed, field-derived, marker/end-bounded repetition |
 | Choice | oneof/alternative selection and discriminator |
-| Presence | mandatory, optional, conditional, direction-specific |
-| Condition | typed predicates over explicitly available values/context |
+| Presence | occurrence class, object presence and wire evidence |
+| Condition | typed predicates, dependency sources and execution purpose |
 | Scope | current instance, parent/ancestor, repeated instance identity |
 | Placement | anchor, ordered segments, coordinate/boundary contract |
 | Nested | child message/value layout with parent boundary |
@@ -44,11 +44,24 @@ Do not add a constructor merely because a protocol has a special case. Add one o
 
 ## 3. Conditions and presence
 
-Distinguish field absent, field present with zero/default value, unknown because required context is missing, and malformed/contradictory.
+### 3.1 One declaration, separate decisions
 
-Every condition declares a typed expression, dependencies, direction (send/receive/both), unavailable-dependency behavior, and the point at which dependencies are available. Unknown must not collapse to false. Forward dependencies require a specified safe pre-read, shadow value, or deferred check; otherwise Load rejects the plan.
+A protocol table classifies an information element at one occurrence. Protobuf describes whether the object can distinguish absence from zero. The wire layout identifies the actual occurrence. All three facts can describe the same field.
 
-Encode and Decode presence are specified independently and may differ where protocol rules differ.
+| Question | Evidence retained at Load | Invalid inference |
+|---|---|---|
+| How does the protocol classify it? | Preserve occurrence Presence, version and clause. Expand shorthand only under an explicit source contract. | Neither `optional`, a tag nor a condition reference determines the class. |
+| When is inclusion required or prohibited? | Record sender and receiver evidence, predicate, logical relation and scope separately. | Requiring a field when a condition holds does not establish that it is forbidden otherwise. |
+| How is it recognized? | Record the fixed position, tag, selector or bounded layout decision. | A logical relation supplies no length and grants no permission to read the next octet. |
+| Who evaluates it? | Record purpose, readiness and dependency sources. | Neither `EXECUTABLE` nor `BOTH` alone creates a layout branch. |
+
+### 3.2 Lowering and rejection
+
+Preserve the typed expression, target path, rule identity and dependency availability point. Record message direction separately from Encode/Decode scope. The base Codec executes only rules with an explicit wire purpose and facts derivable from the current message or value. Preserve `SEMANTIC_ONLY` in full. It reads no external state, moves no cursor and selects no branch.
+
+Distinguish absence, present zero, unknown, malformed and contradictory states. Unknown cannot stand for false. Load rejects a mapping if the object cannot represent a required distinction. Forward dependencies require a specified safe pre-read or shadow value. Only checks that do not affect parsing may wait until before commit. Load rejects a plan if framing remains ambiguous or depends on procedure state.
+
+[Lowering §6.1](grammar-coverage.md) maps conditional relations. [Execution §4.6](semantic-contracts.md) owns presence decisions. [NAS mapping §4.1.3](../../validation/nas/nas-schema-mapping.md) gives protocol instances.
 
 ## 4. Lengths, counts, and boundaries
 
