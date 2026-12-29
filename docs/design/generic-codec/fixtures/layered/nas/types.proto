@@ -1,0 +1,17 @@
+syntax = "proto3";
+package codec.nas;
+import "core/options.proto";
+import "common/types.proto";
+message NasKeySetIdentifier {
+  option (LAYOUT) = SEQUENCE;
+  common.Boolean tsc = 1;
+  common.UInt3 key_set_identifier = 2;
+}
+message AuthorDefinedKsi {
+  option (LAYOUT) = WRAPPER;
+  common.UInt3 value = 1;
+}
+message AuthenticationParameterRand {
+  option (LAYOUT) = WRAPPER;
+  bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
+}
