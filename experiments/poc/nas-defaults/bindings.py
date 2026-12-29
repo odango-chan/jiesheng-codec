@@ -49,6 +49,10 @@ def transform(tree,kind):
         keys.add(val)
         return '"'+rid+'"' if kind=='X' else val
     def decl(src):
+        if kind=='K' and re.search(r'\b(delegate|layout): "',src):
+            def bind(m): return 'bind: '+key(m[2],m[1]=='layout')
+            src=re.sub(r'\b(delegate|layout): "([^"]+)"',bind,src)
+            return src.replace(' multiplicity: REQUIRED_LIST }];',' }, (SIZE).min = 1];')
         if ' [' not in src: return src
         prefix,options=src[:-2].split(' [',1)
         if not re.search(r'\(NAS\.(BIND|SOURCE|LAYOUT|LOCAL_COUNTER|ORDER|MIN_ITEMS|VALUE_BITS|DECODE_ONLY)\)',options):
@@ -110,11 +114,14 @@ def transform(tree,kind):
         if re.search(r'\((WIRE|SIZE)\)',text) and 'import "nas_scalar.proto";' not in text:
             text=text.replace('import "nas_compact.proto";','import "nas_compact.proto";\nimport "nas_scalar.proto";')
         file.write_text(text)
-    assert len(defaults)==4 and len(keys)==101 and not lookup
+    assert len(defaults)==4 and len(keys)==(117 if kind=='K' else 101) and not lookup
     lib=root/'nas_compact.proto'
     w=(base.HERE/'orthogonal.inc').read_text()
     assert lib.read_text().endswith(w)
     lib.write_text(lib.read_text()[:-len(w)]+options(kind,keys))
+    if kind=='K':
+        lib.write_text(lib.read_text().replace('optional string layout = 13;','reserved 13;')
+            .replace('optional string delegate = 19;','reserved 19;\n  optional Rules.Key bind = 31;'))
     lib=root/'nas_scalar.proto'
     lib.write_text(lib.read_text().replace('optional uint64 hi = 5;', '''optional uint64 hi = 5;
   optional bool counter_alias = 6;
@@ -134,7 +141,7 @@ extend google.protobuf.FieldOptions {
           sum(n>120 for n in lens),sum(' [' not in r['decl'] for r in rows),
           sum(len(re.findall(r'\([\w.]+\)',r['decl'])) for r in rows))
     for r in rows:
-        if kind=='Y': print('YFIELD',r['owner']+'.'+r['field'],r['decl'])
+        if kind in 'XYZK': print(kind+'FIELD',r['owner']+'.'+r['field'],r['decl'])
 
 def intersect(a,b):
     lo,hi=max(a[0],b[0]),min(a[1],b[1])
@@ -152,7 +159,7 @@ class Resolve(Linked):
         self.table=index((rid,r.HasField('element_layout')) for rid,r in self.catalog.items())
         assert len(self.table)==320
         if k!='X':
-            assert len(c.Rules.Key.keys())==102
+            assert len(c.Rules.Key.keys())==(118 if k=='K' else 102)
             assert all(s in self.table for s in c.Rules.Key.keys()[1:])
         self.singular=defaultdict(list)
         self.listlinks=defaultdict(list)
@@ -177,8 +184,30 @@ class Resolve(Linked):
         select=g is not None and g.GetOptions().HasExtension(c.SELECT)
         ext={d:v for d,v in opts.ListFields() if d.is_extension}
         if any(d in ext for d in (c.M,c.C,c.O)):
+            extra=None
+            if self.k=='K' and self.common.SIZE in ext:
+                extra=ext.pop(self.common.SIZE)
+                assert f.label==f.LABEL_REPEATED and extra.HasField('min') and extra.min==1 and not extra.HasField('max')
+                self.audit['size']+=1
             assert len(ext)==1 and not select
-            return packed.Resolve.__call__(self,opts,c,f)
+            ordinary=dp.FieldOptions()
+            ordinary.CopyFrom(opts)
+            if extra is not None: ordinary.ClearExtension(self.common.SIZE)
+            role,u=packed.Resolve.__call__(self,ordinary,c,f)
+            if extra is not None:
+                assert 'multiplicity' not in u
+                u['multiplicity']=c.Slot.REQUIRED_LIST
+            if 'bind' in u:
+                rid=self.table[c.Rules.Key.Name(u.pop('bind'))]
+                if self.catalog[rid].HasField('delegated'):
+                    assert f.type in (f.TYPE_BYTES,f.TYPE_UINT32,f.TYPE_UINT64)
+                    u['delegate']=rid
+                    self.audit['domain']+=1
+                else:
+                    assert f.message_type and self.layouts[f.message_type.full_name]==rid
+                    u['layout']=rid
+                    self.audit['layout']+=1
+            return role,u
         u={}
         role=''
         repeated=f.label==f.LABEL_REPEATED
@@ -265,11 +294,11 @@ def inspect(out,k):
     from nascodec.v1 import nas_options_pb2 as n
     res=Resolve(out,k)
     packed.inspect(out,k,res)
-    assert res.audit==Counter(domain=106,layout=1,off=5,size=33,source=20,anchor=2),res.audit
+    assert res.audit==Counter(domain=123 if k=="K" else 106,layout=2 if k=="K" else 1,off=5,size=34 if k=="K" else 33,source=20,anchor=2),res.audit
     assert len(res.keys)==57
     ds=dp.FileDescriptorSet.FromString((out/'all.pb').read_bytes())
     print('JOINED',k,dict(res.audit),sum(len(p.extension) for p in ds.file if p.name in ('nas_compact.proto','nas_scalar.proto')))
-    if k!='Y': return
+    if k not in 'YK': return
     import importlib
     fields={m.name+'.'+f.name:f for fn in base.files
             for m in importlib.import_module(fn[:-6]+'_pb2').DESCRIPTOR.message_types_by_name.values() for f in m.fields}
@@ -301,7 +330,7 @@ def inspect(out,k):
             opt=dp.FieldOptions()
             opt.CopyFrom(o)
             opt.ClearExtension(c.SOURCE)
-            _,u=res(opt,c,f)
+            _,u=Resolve(out,k)(opt,c,f)
             origin=c.Slot.Source.Name(u['source']).lower() if 'source' in u else (
                 'derived' if 'length' in u or 'count' in u else 'wire' if 'bits' in u else '')
             assert origin!=meta.value_source
@@ -310,7 +339,7 @@ def inspect(out,k):
             opt=dp.FieldOptions()
             opt.CopyFrom(o)
             opt.ClearExtension(common.WIRE)
-            _,u=res(opt,c,f)
+            _,u=Resolve(out,k)(opt,c,f)
             assert u['counted_by'] and not meta.count_source_field
             neg['alias']+=1
         if f.label==f.LABEL_REPEATED:
@@ -327,8 +356,8 @@ def inspect(out,k):
             assert rid in (meta.delegation_rule_id,meta.element_layout_rule_id)
             observations['bind']+=1
     assert neg['source']==20 and neg['alias']==5
-    assert observations==Counter(repeated=94,size=33,local=1155,bind=99)
-    print('PROBES',dict(neg),dict(observations))
+    assert observations==Counter(repeated=94,size=34 if k=="K" else 33,local=1190 if k=="K" else 1155,bind=99)
+    print('PROBES',k,dict(neg),dict(observations))
     ok=bad=0
     for a in range(5):
         for b in range(a,6):
@@ -350,7 +379,7 @@ def main(path):
         return {(n,node.name):ast.dump(node) for n in base.files
                 for node in ast.parse((path/k/'gen'/(n[:-6]+'_pb2.pyi')).read_text()).body
                 if isinstance(node,ast.ClassDef)}
-    for k in 'XYZ':
+    for k in 'XYZK':
         tree=path/k
         tree.mkdir()
         for name in ('schema','nascodec'): shutil.copytree(path/'W'/name,tree/name)

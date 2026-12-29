@@ -131,7 +131,7 @@ def buf(root,k):
             if m and m[1] in types:
                 tgt,idx=types[m[1]]
                 test('site' if re.search(r'form: |\(NAS\.[MCO]\)(?:\.| = )(?!INNER)[A-Z]',line) else 'type',m.start(1),m[1],tgt,idx)
-            if k in 'XYZ':
+            if k in 'XYZK':
                 lib=path/'nas_compact.proto'
                 def exact(group,match,src,marker):
                     first=cache[src].index(marker)
@@ -148,8 +148,8 @@ def buf(root,k):
             if public:
                 lib=path/'nas_scalar.proto'
                 test('public',public.start(1),public[1],lib)
-                if k in 'XYZ':
-                    for param in re.finditer(r'(?:\.| )([a-z]\w*)(?:: | = )',line.split(', (NAS.')[0]):
+                if k in 'XYZK':
+                    for param in re.compile(r'(?:\.| )([a-z]\w*)(?:: | = )').finditer(line.split(', (NAS.')[0],public.end()):
                         exact('parameter',param,lib,'message Size {' if public[1]=='SIZE' else 'message WireSpec {')
                 else:
                     for param in re.finditer(r'\b([a-z]\w*): ',line):
@@ -166,12 +166,13 @@ def buf(root,k):
             for ext in re.finditer(r'\(NAS\.(\w+)\)',line):
                 test('extension',ext.start(1),ext[1])
             if '(NAS.F)' in line or any(t in line for t in ('(NAS.M)', '(NAS.O)', '(NAS.C)')):
-                for a in re.finditer(r'(?:\)\.|\s)([a-z]\w*)(?:: |\s+= )',line.split('[(NAS.')[1] if '[(NAS.' in line else ''):
+                for a in re.finditer(r'(?:\)\.|\s)([a-z]\w*)(?:: |\s+= )',line.split('[(NAS.')[1].split(', (SIZE)')[0] if '[(NAS.' in line else ''):
                     test('key',line.index('[(NAS.')+6+a.start(1),a[1])
             form=re.search(r'(?:form: |\(NAS\.[MCO]\)(?:\.| = ))([A-Z][A-Z_4]+|V)\b',line)
             if form and form[1]!='INNER': test('form',form.start(1),form[1])
     c.close()
     print('LSP',k,'buf',dict(counts),flush=True)
+    if k=='K': assert counts['symbol-hit']==119 and counts['default-hit']==4
     if k in 'YZ': assert counts['symbol-hit']==101 and counts['default-hit']==4
     if k=='V': assert counts['public-hit']==446 and counts['select-hit']>0
     if k in 'US': assert counts['public-hit']==344
