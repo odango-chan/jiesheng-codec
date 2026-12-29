@@ -131,6 +131,10 @@ message Plain5gmmHeader {
 
 BITS、LENGTH、COUNT、SELECTOR、BOUNDARY 属于编码参数。SIZE 不生成长度前缀，COUNT 不自动等同于集合大小约束。约束违反与无法确定边界是不同错误。不得通过增加同义 Option 解决同一语义。具体 Option 类型和字段名须在编译验证前统一评审。
 
+![SIZE 与 LENGTH 对比](size-length-comparison.zh-CN.svg)
+
+示例：RAND 的值大小固定为 16 octets；TV 格式不生成 L。另一种假设的 TLV 字段可采用 8-bit 长度前缀，同时要求值大小为 4～16 octets。长度 3 或 17 即使可由前缀表示，也违反 SIZE 约束。该 TLV 是合成示例，不代表具体 NAS IE。COUNT 与集合 SIZE 同理：前者定义线上计数，后者限制元素数量。
+
 ## 3. 公共类型与复用
 
 **Registration Request 共享八位组（见本节末尾示例）**
