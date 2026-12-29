@@ -1,0 +1,135 @@
+# Language, Rust implementation design, and formal assurance
+
+**Status:** Working design contract; proposed, not frozen.
+
+## 1. Core decision
+
+Language design, Rust implementation design, and formalization are concurrent views of one evolving contract, not three sequential projects.
+
+- Language design defines what authors can express and what declarations mean.
+- Mathematical semantics gives that meaning a precise, implementation-independent definition.
+- Rust design determines how to represent, compile, execute, reject, bound, and expose those meanings.
+- Formal verification identifies claims, assumptions, proof obligations, and whether Rust refines the independent semantics.
+- Tests and protocol validation provide executable witnesses and conformance evidence; they do not replace specifications or proofs.
+
+A Rust design decision that exposes an unstated semantic choice feeds back into Language and semantic contracts. Formalization that exposes ambiguity feeds back into both Language and Rust design. Neither implementation convenience nor a proof assistant's current model becomes the specification by accident.
+
+## 2. End-to-end correspondence
+
+Schema Language → DescriptorSet / SourceContract → Load → CoreSyntax IR → immutable ProfilePlan → Rust Runtime.
+
+In parallel:
+- Schema Language → independent denotational semantics → EncSpec / DecSpec / Reject / Resource.
+- IR and ProfilePlan → independent plan semantics.
+- Independent semantics + plan semantics → proof obligations.
+- Rust Runtime → observable execution traces and results.
+- Proof obligations + Rust observations → refinement evidence.
+- NAS standards → NAS Profile and independent NAS semantic mapping → instance conformance vectors.
+
+These arrows are traceability obligations, not claims that every component is implemented or verified. Source, mathematical relations, and Rust observations remain independent artifacts.
+
+## 3. Language-to-Rust mapping
+
+| Language concept | Descriptor/source representation | Load / plan responsibility | Rust design responsibility | Formal obligation |
+|---|---|---|---|---|
+| Core type | Protobuf field/message/enum + typed option | Resolve type, presence and constraints | Typed value adapter and executor | Domain and value mapping |
+| INTEGER / ENUMERATED | Width, representation, explicit wire mapping | Check ranges, uniqueness, representability | Checked conversion; no implicit enum cast | Domain preservation and injectivity where required |
+| BIT STRING | Bytes + logical SIZE/length | Resolve bit count, order and padding | Bit-slice/value adapter | Logical-bit correspondence and padding |
+| OCTET STRING | Bytes + SIZE/LENGTH/BOUNDARY | Resolve extent and parent bound | Bounded byte region | Exact extent and no parent escape |
+| SEQUENCE | Message declaration and ordered fields | Compile ordered nodes and dependencies | Sequence executor | Order and frame composition |
+| SEQUENCE OF | Repeated field + COUNT/SIZE/termination | Resolve termination and progress | Bounded repeat executor | Count, termination and progress |
+| CHOICE | oneof + selector/CASE | Check selector availability and unique branch | Selector reader and branch executor | Unique selection and single consumption |
+| CONDITION | Typed references and applicability metadata | Resolve dependencies; reject unresolved wire dependencies | Per-call fact evaluation | Availability and unknown-value behavior |
+| LENGTH / BOUNDARY | Length source, unit, coverage and region | Compile parent/child regions and consistency checks | Checked cursor/region | Exact coverage and non-crossing |
+| NAS framing / M-C-O / IE dispatch | NAS Profile options and registry metadata | Compile profile-specific framing/dispatch | Profile adapter; no NAS branches in generic core | NAS source-to-schema correspondence |
+
+This is a crosswalk, not a claim that every candidate option or Rust module is implemented. Refine each row into stable requirement IDs and evidence.
+
+## 4. Four linked artifacts per feature
+
+For every language feature or constructor, maintain:
+
+1. **Language contract:** author-visible syntax, legal combinations, defaults, versioning and diagnostics.
+2. **Mathematical contract:** abstract domain, source denotation, independent Encode/Decode relations, rejection, resources, progress and composition.
+3. **Rust design contract:** descriptor extraction, normalized IR/Plan node, Rust types/modules/functions, ownership, state transitions, errors and limits.
+4. **Evidence contract:** theorem/lemma IDs and assumptions, positive/negative vectors, tests, protocol clauses and CI evidence.
+
+These do not have to be completed in rigid serial order. A feature can begin as a Language proposal and Rust design sketch. It becomes supported only when semantic decisions and static/dynamic responsibilities are explicit and evidence is recorded.
+
+## 5. Shared lifecycle and ownership
+
+| Stage | Input → output | Static/dynamic | Primary owner |
+|---|---|---|---|
+| Authoring | .proto + typed options | Static source | Language |
+| Descriptor ingestion | DescriptorSet → loss-preserving source model | Static | descriptor / source contract |
+| Load | Source → CoreSyntax IR → immutable ProfilePlan | Static | load / compiler |
+| Decode | Bounded wire → structured value + consumed extent | Per-call dynamic | wire / layout / rules / value |
+| Encode | Structured value → wire bytes | Per-call dynamic | value / layout / rules / wire |
+| Protocol conformance | Standards + Profile + vectors → evidence | Static and executable | NAS/PFCP validation |
+| Refinement assurance | Semantics + Plan + Rust observations → evidence | Cross-cutting | formal model / traceability |
+
+The generic runtime must not depend on NAS message names. NAS Profile maps protocol-specific rules to generic Language constructs. Load resolves static references and compiles immutable plans. Decode/Encode own per-call cursor, facts, values, budgets and temporary output. Caller-supplied protocol context must not repair missing source semantics.
+
+## 6. Rust design generates formal obligations
+
+Rust design is a source of proof obligations: every representation and operation makes claims that can fail.
+
+| Rust design decision | Required mathematical claim | Counterexample to exclude |
+|---|---|---|
+| BitPos / checked cursor | Cursor stays within current Region | Read beyond child end |
+| Half-open Region | Child is contained in parent | Child end exceeds parent end |
+| Presence enum | Absent differs from Present(default) | false collapsed into absent |
+| Immutable ProfilePlan | Plan does not mutate during calls | One call mutates shared plan |
+| Per-call CallState | Concurrent calls are isolated | Facts/cursor leak between calls |
+| Checked arithmetic | Overflow cannot change accepted extent | Length multiplication wraps |
+| Transactional writer | Failed Encode exposes no successful partial output | Partial bytes returned after late error |
+| Repeat executor | Each iteration progresses or finite count decreases | Zero-width unbounded loop |
+| Selector ownership | Selector bits consumed exactly once | Lookahead and branch double-consume |
+| Error categories | Invalid/unsupported inputs reject at specified stage | Load ambiguity deferred to runtime |
+
+For each claim define preconditions, postconditions, invariants, failure behavior and composition. Rust memory-safety arguments (borrowing, aliasing, initialization, panic and allocation) are additional obligations; they do not replace wire-semantic correctness.
+
+## 7. Formal assurance proceeds concurrently and incrementally
+
+Formalization starts alongside semantic and Rust design, not after all design work is finished.
+
+- **Feature model:** define domains and relations for a new type/option/constructor; expose ambiguity and counterexamples early.
+- **Load/compiler model:** state when DescriptorSet metadata is preserved, normalized, rejected or compiled into a plan.
+- **Execution model:** define independent EncSpec and DecSpec, exact consumption, errors, budgets and composition.
+- **Rust refinement model:** relate each implemented slice's Rust state transitions and outputs to the independent model. Incremental refinement is possible; it does not imply the whole Codec is proved.
+- **Protocol conformance:** show NAS source clauses and message fields map to supported constructs and satisfy their assumptions. A new message using existing constructs needs instance-conformance evidence, not a new generic-engine proof.
+
+The assurance chain is Source meaning → Load/Plan preservation → abstract execution correctness → Rust refinement → NAS instance conformance. Each arrow is a distinct obligation. Round-trip tests alone do not establish the chain.
+
+## 8. Incremental feature workflow
+
+1. State the protocol/language requirement and assign a stable ID.
+2. Define the author-visible Schema declaration and legal/illegal examples.
+3. Define independent mathematical semantics, Encode and Decode separately.
+4. Design Descriptor → IR → Plan mapping.
+5. Design Rust representation, module boundary, ownership and state transitions.
+6. Derive proof obligations from semantics and Rust design; add counterexamples.
+7. Add positive/negative tests and protocol vectors that distinguish plausible incorrect implementations.
+8. Review all artifacts together; update the shared traceability ledger with exact paths, theorem IDs, Rust symbols, test IDs and commits.
+9. Mark status as proposed, designed, implemented or verified. Never collapse these states.
+
+This is iterative. Any step may expose a defect and return the feature for revision. Do not silently fill design gaps in code.
+
+## 9. Stable traceability and change control
+
+Use one stable requirement/feature ID across protocol clause/version, Schema option/field path, design section, mathematical definition, constructor, Descriptor-to-IR-to-Plan lowering, Rust module/type/function, theorem/assumptions, tests/vectors, CI run and commit.
+
+Use the existing Formal Traceability Ledger as the shared index; do not create competing ledgers. A semantic change requires impact review across linked artifacts. A Rust-only refactor must show unchanged observations. A new constructor or changed semantics creates new proof obligations. A new message using existing constructs creates profile-conformance obligations.
+
+## 10. Authorization boundary
+
+This document authorizes coordinated design work and formal-obligation discovery, not production code implementation, semantic freeze, merge, release or proof-completion claims. Rust implementation design may proceed now in parallel with Language and mathematical design. Production implementation remains subject to the repository's existing engineering gate and explicit Owner authorization. Lean is a means to discharge selected obligations, not a prerequisite for discussing or designing them.
+
+## 11. Immediate work
+
+1. Reconcile the eight-type Language candidate with historical CoreSyntax and current Descriptor fixtures.
+2. Map each option to a loss-preserving source model, normalized IR node and immutable ProfilePlan node.
+3. Review Rust Runtime types/modules against the mapping; identify missing or over-generalized abstractions.
+4. Derive feature-level formal definitions and counterexamples from those mappings.
+5. Start with primitives, bounds, presence, Sequence, Repeat and Choice; then map NAS framing and delegated payloads.
+6. Update the shared traceability ledger before claiming any feature complete.
