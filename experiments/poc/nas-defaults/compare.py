@@ -105,6 +105,8 @@ def observations(candidate, files):
                     prefix_size={'MM':4,'SM':4,'PROTECTED':5}.get(family,0)
                     if i<=prefix_size:
                         assert mode in ('','F') and f.number==i
+                        signature={'MM':['extended_protocol_discriminator','security_header_type','spare_half_octet','message_type'],'SM':['extended_protocol_discriminator','pdu_session_identity','procedure_transaction_identity','message_type'],'PROTECTED':['extended_protocol_discriminator','security_header_type','spare_half_octet','message_authentication_code','sequence_number']}
+                        assert f.name==signature[family][i-1]
                         mode='M'
                         width=4 if family=='PROTECTED' and i==4 else 1
                         u.update(form=c.Slot.V, min_octets=width, max_octets=width,role=c.Slot.HEADER,source=c.Slot.WIRE)
@@ -220,6 +222,89 @@ def inspect(out, candidate):
     (out/'result.json').write_text(json.dumps([classes,api,shape,*observations(candidate,files)]))
     print('PYTHON',candidate,sys.version.split()[0],google.protobuf.__version__,len(classes),seen,bytes_cases,flush=True)
 
+def envelope(site, size, avail, encode):
+    """Boundary-only slice. For shared nibbles test a single carrier in isolation."""
+    fmt,tagbits,tag,li,lo,hi,octet,msb,bits,condition = site
+    events=[]
+    def add(k,n=0,err=''):
+        events.append((k,n,err))
+    if encode:
+        if li and size >= 1 << (li*8):
+            add('measure',0,'overflow')
+            return events
+        if size<lo or size>hi:
+            add('range',0,'range')
+            return events
+        add('range')
+    if tagbits==8: add('T',1)
+    if li: add('L',li)
+    if not encode:
+        if size<lo or size>hi:
+            add('range',0,'range')
+            return events
+        add('range')
+        if size>avail:
+            add('end',0,'truncated')
+            return events
+    add('carrier' if tagbits==4 or bits==4 else 'V',size)
+    return events
+
+def observe(events, work, octets, reverse=False):
+    w=x=0
+    for k,count,fault in events:
+        if reverse and w>=work: return k,'work',w,x,0,False
+        if x+count>octets: return k,'octets',w,x,0,False
+        if w>=work: return k,'work',w,x,0,False
+        w+=1
+        x+=count
+        if fault: return k,fault,w,x,0,False
+    return 'done','ok',w,x,x,True
+
+def boundaries(old,new):
+    from collections import Counter
+    counts=Counter()
+    for key,s in old.items():
+        fmt,tagbits,tag,li,lo,hi,*_=s
+        cap=(1<<(li*8))-1 if li else hi
+        values={0,lo-1,lo,lo+1,hi-1,hi,hi+1,cap,cap+1}
+        for n in sorted(values):
+            if n<0: continue
+            for encode in (False,True):
+                if not encode and (n>cap or (not li and n!=hi)): continue
+                for avail in ([n,n-1] if not encode and n>0 else [n]):
+                    a,b=[envelope(t,n,avail,encode) for t in (s,new[key])]
+                    assert a==b
+                    counts['E' if encode else 'D']+=1
+                    for suffix in ([[],[('sibling',1,'')],[('parent',0,'fault')]] if not a[-1][2] else [[]]):
+                        m=a+suffix
+                        spent=0
+                        limits={0}
+                        for _,cost,_ in m:
+                            spent+=cost
+                            limits.update([max(0,spent-1),spent])
+                        for w in range(len(m)+1):
+                            for x in limits:
+                                u=observe(m,w,x)
+                                assert u==observe(b+suffix,w,x)
+                                counts['grid']+=1
+                                counts[u[1]]+=1
+                                counts['priority']+=int(u!=observe(m,w,x,True))
+    assert counts['priority'] and counts['overflow'] and counts['truncated']
+    print('BOUNDARIES', len(old), dict(counts))
+
+def host_negative(root):
+    path=root/'negative.proto'
+    path.write_text('syntax="proto3"; message Bit4 { uint32 value=1; } '
+                    'message Plain { uint32 spare=3; } message Wrapped { Bit4 spare=3; }')
+    subprocess.run(['protoc','-I.', '--python_out=.',path.name],cwd=root,check=True)
+    sys.path.insert(0,str(root))
+    from negative_pb2 import Plain, Wrapped
+    a=Plain(spare=1)
+    b=Wrapped()
+    b.spare.value=1
+    assert a.SerializeToString()!=b.SerializeToString()
+    print('WRAPPER', a.SerializeToString().hex(),b.SerializeToString().hex())
+
 if __name__ == '__main__':
     if len(sys.argv)>1:
         inspect(Path(sys.argv[1]),sys.argv[2]=='1')
@@ -239,4 +324,6 @@ if __name__ == '__main__':
                     diffs=[(s,v,results[1][k][s]) for s,v in results[0][k].items() if v!=results[1][k][s]]
                     print('DIFFERENCES',len(diffs),diffs[:3])
                 assert results[0][k]==results[1][k],label
+            boundaries(results[0][-1],results[1][-1])
+            host_negative(tmp)
             print('PASS 461 generated classes, 1930 field probes, option-stripped message shapes, PB payloads, field options and IE sites')
