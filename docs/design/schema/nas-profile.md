@@ -198,19 +198,48 @@ Other container IDs use an 8-bit L. The outer 7B IE retains its own 16-bit L. Fo
 
 **Migration boundary.** [AdditionalParameter](../../../examples/NAS/schema/nas_5gsm_ies.proto#L724-L807) has a fixed width annotation and ID-only branches. Propose a versioned binding in which the width rule owns L, and direction qualifies the value cases as well. A known required DL branch cannot be replaced by an unknown fallback. Until the typed DL cases and list rules exist, narrow the supported scope or reject Load for that claim. See [generic contracts, proof tasks and vectors in #28](https://github.com/odango-chan/jiesheng-codec/pull/28).
 
-## 8. QoS Rules as a nested-boundary instance
+<a id="qos-count"></a>
 
-The QoS Rules IE illustrates nested Length, Boundary, Repeat, Count and operation-selected Choice:
-- the outer IE length bounds the complete rule list;
-- each QoS Rule has its own two-octet length, bounding the rule body (excluding rule identifier and its length field);
-- operation, DQR and the four-bit Packet Filter Count share an octet;
-- operation determines the packet-filter structure and affects trailer applicability;
-- repetition stops at the outer IE end and must make strict progress;
-- each child stays within its rule region, which itself stays within the outer IE region.
+## 8. QoS Rules · NAS-R04 · Proposed binding
 
-The existing diagram is [qos-rules-layout.svg](../../assets/protocols/nas/qos-rules-layout.svg). The candidate object excerpts in [Encoding Rules §6](encoding-rules.md) are illustrative, not executable declarations.
+A QoS Rules value is an ordered, nonempty collection of rules. A rule has its own extent. Its operation chooses the filter list form, the permitted number of items and the allowed suffix. These decisions have different evidence. See [TS 24.501 V19.6.2 figures 9.11.4.13.1–4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1067), [Table 9.11.4.13.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1071), [count and component requirements](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1072) and [notes 1–2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1076).
 
-**Open issue:** the trailer requirements for QoS modification operations remain disputed. Do not infer mandatory presence or prohibition solely from field order or the historical bidirectional Registry binding. The validation ledger records an independent comparison of the source rule and TS table/notes; other procedure constraints remain open. The QFI trailer octet also contains bits not fully specified in the current example. No candidate excerpt may be used directly for Encode/Decode until these points are reconciled.
+### 8.1 Operation and count
+
+Read the control octet once. Its masks are E0 for operation, 10 for the default rule flag (DQR) and 0F for COUNT n. Codes 0 and 7 are reserved. They have no normal list branch. P denotes the precedence octet. Q denotes the complete octet containing the QoS flow identifier (QFI). T is the number of suffix octets.
+
+| Code | Operation | Selected list and source of n | Legal n | Suffix at IE level |
+| --- | --- | --- | --- | --- |
+| 1 | Create rule | Full filters, size | 0–15 | PQ |
+| 2 | Delete rule | No branch, constant 0 | 0 | ∅ |
+| 3 | Add filters | Full filters, size | 1–15 | ∅, P, PQ |
+| 4 | Replace all filters | Full filters, size | 0–15 | ∅, P, PQ |
+| 5 | Delete filters | Identifiers, size | 1–15 | ∅, P, PQ |
+| 6 | Modify without changing filters | No branch, constant 0 | 0 | ∅, P, PQ |
+
+An empty selected list for 1 or 4 retains its branch identity. Operations 2 and 6 have no active list. On send reject a wrong branch even when empty. On receipt enforce the row before allocating or probing an item. DQR changes neither count nor layout.
+
+### 8.2 Three nested boundaries
+
+All offsets here count octets and all ends are exclusive. Let E bound the IE value and s start the rule. Read the one-octet QoS rule identifier (QRI) and the two-octet big-endian length L within E. Require `1 ≤ L ≤ E − (s+3)` before forming `R = s+3+L`. Read control at s+3. The list starts at `p₀ = s+4`.
+
+1. For a full filter take one header octet and one length octet c. Require c ≥ 1. Parse at least one component and exhaust exactly the next c octets. The filter contributes 2+c octets. A component cannot borrow from the next filter. An unknown component without a certified width gives no authority to guess its end.
+2. An identifier contributes one octet, with spare high nibble and identifier low nibble. Count physical items. Before reading an item, reserve the minimum suffix and the minimum space for remaining items. Use checked subtraction at R. After exactly n items return `pₙ` to the rule. For n=0 this is p₀.
+3. Set `T = R − pₙ`. Interpret 0, 1 and 2 as ∅, P and PQ respectively, subject to §8.1. Reject any other remainder for this layout. One residual octet is always P. Never search backward for Q. Finish at R before starting the next rule. Require the last R to equal E.
+
+Encode measures each selected item width wᵢ, then `L = 1 + Σwᵢ + T`. Deletion implies L=1. The outer value length is `Σ(3+L)`. Enforce the actual carrier limit before writing. The 16-bit length cannot represent 65536 even where the [LV-E source discrepancy](../../../examples/NAS/schema/nas_5gsm_ies.proto#L998-L1015) remains open. Reject overflow before publication. A structural failure invalidates this candidate. Only a separately authorized [receiver action](#nas-r01) determines recovery.
+
+### 8.3 Direction and component checks
+
+Bind direction at the message occurrence as in §7.2. Network send requires QRI in 1–255 and a present QFI in 1–63 whenever Q exists. Zero means unassigned. The network prohibition alone does not settle UE send eligibility or the receiver action. For UE requests with full filters, require filter identifier 0. Do not impose this rule on the identifier-only list. Precedence 80 decimal is reserved.
+
+Q uses masks 80 (spare), 40 (uplink segregation, downlink spare) and 3F (QFI). Write spare bits as zero and ignore them on receipt. A downlink spare never publishes a segregation fact. Preserve an explicit uplink zero. Reject Q without P on send. On receipt, lengths determine physical presence before any procedure check.
+
+Within each full filter, reject reserved direction 00 and duplicate component types. Match-all (01) stands alone with c=1 and cannot use downlink-only direction 01. Check mutual exclusion separately for local and remote address families, single port versus range, and source or destination MAC versus its range. For a non-IP EtherType exclude IP components. An (S)RTP component requires an IP component in the same filter. Reset the component set for every filter. These are local checks. Full value registries and procedure applicability require separate evidence.
+
+### 8.4 Source reconciliation
+
+The [v8 count rule](../../../examples/NAS/schema/nas_rules.proto#L1918-L1957) lacks the minima for 3 and 5. Both list wrappers stop at a container end. The [suffix bindings](../../../examples/NAS/schema/nas_rules.proto#L1645-L1743) require PQ on every modification. Bind an explicit count and row limits at this use site. Preserve the original behavior until a reviewed versioned correction. The table-level interpretation admits eight additional modification shapes. Check procedure restrictions separately. Keep P01 and Placement open. See the [layout diagram](../../assets/protocols/nas/qos-rules-layout.svg) and [bound plan, cases and proof tasks in #28](https://github.com/odango-chan/jiesheng-codec/pull/28).
 
 ## 9. PDU Address, SI6LLA and directional constraints
 
@@ -226,7 +255,7 @@ The ten cases remain tracked in [placement-vectors.json](../../validation/nas/pl
 
 Replacement is not accepted merely because an inventory or synthetic cursor calculation exists. For each case, reconcile independent standards evidence, old field ownership, branch conditions, gaps, bit masks, widths, nested region, cursor effects, exactly-once execution, trailing remainder and failure behavior. Compare Encode target bytes and Decode target values independently; round-trip agreement alone is insufficient.
 
-Known unresolved matters include the SI6LLA uplink predicate and width evidence, QoS modification trailer applicability, Extended LADN figure/table disagreement, several type-width derivations, gap/remainder policy and nested-delegation boundaries. No source rule is deleted or marked replaced by this profile document.
+Known unresolved matters include the SI6LLA uplink predicate and width evidence, procedure-specific QoS modification suffix constraints, Extended LADN figure/table disagreement, several type-width derivations, gap/remainder policy and nested-delegation boundaries. No source rule is deleted or marked replaced by this profile document.
 
 ## 11. Source → generic plan → Rust design → formal assurance
 
@@ -267,7 +296,7 @@ The Profile is not ready to be frozen. At minimum, close:
 4. the 258 SEMANTIC_ONLY conditions' metadata boundary and the separate wire-executable conditions;
 5. the eight TV boundary conflicts and P09 uplink predicate finding;
 6. SI6LLA direction, width and tail-boundary evidence;
-7. QoS modification trailer semantics and the remaining QFI octet bits;
+7. NAS-R04 case minima, count-delimited lists, P01 equivalence and procedure-specific suffix restrictions,
 8. Extended LADN figure/table discrepancy and all Placement gap/width/remainder cases;
 9. independent Encode/Decode positive, malformed and boundary vectors;
 10. NAS-R02/R03 shared masks, pairing direction, list classification and both value branches for each directional key, with [SC-01–13 in #28](https://github.com/odango-chan/jiesheng-codec/pull/28),
