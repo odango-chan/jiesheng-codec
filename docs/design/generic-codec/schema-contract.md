@@ -254,10 +254,10 @@ This illustrates candidate spelling only; the final nas.bits extension declarati
 
 ```proto
 message Plain5gmmHeader {
-  uint32 extended_protocol_discriminator = 1 [(nas.bits) = 8];
-  uint32 spare = 2 [(nas.bits) = 4];
-  uint32 security_header_type = 3 [(nas.bits) = 4];
-  uint32 message_type = 4 [(nas.bits) = 8];
+  uint32 extended_protocol_discriminator = 1 [(BITS) = 8];
+  uint32 spare = 2 [(BITS) = 4];
+  uint32 security_header_type = 3 [(BITS) = 4];
+  uint32 message_type = 4 [(BITS) = 8];
 }
 ```
 
@@ -292,19 +292,19 @@ Candidate example (not a frozen option contract):
 
 ```proto
 message Boolean {
-  bool value = 1 [(nas.bits) = 1];
+  bool value = 1 [(BITS) = 1];
 }
 message Spare4 {
-  uint32 value = 1 [(nas.bits) = 4];
+  uint32 value = 1 [(BITS) = 4];
 }
 message NasKeySetIdentifier {
   Boolean tsc = 1;
-  uint32 key_set_identifier = 2 [(nas.bits) = 3];
+  uint32 key_set_identifier = 2 [(BITS) = 3];
 }
 message RegistrationTypeAndKsi {
   NasKeySetIdentifier ng_ksi = 1;
   Boolean follow_on_request = 2;
-  uint32 registration_type = 3 [(nas.bits) = 3];
+  uint32 registration_type = 3 [(BITS) = 3];
 }
 ```
 
@@ -337,10 +337,10 @@ Candidate shorthand examples (Mobile Identity in Registration Request and RAND i
 
 ```proto
 message RegistrationRequestExcerpt {
-  MobileIdentity mobile_identity = 1 [(nas.M).lv_e = true];
+  MobileIdentity mobile_identity = 1 [(M).LV_E = true];
 }
 message AuthenticationRequestExcerpt {
-  AuthenticationParameterRand rand = 1 [(nas.O) = { tv: 0x21 }];
+  AuthenticationParameterRand rand = 1 [(O) = { TV: 0x21 }];
 }
 ```
 
@@ -418,12 +418,12 @@ message QosRulesExcerpt {
   repeated QosRule rules = 1;
 }
 message QosRule {
-  uint32 identifier = 1 [(nas.bits) = 8];
+  uint32 identifier = 1 [(BITS) = 8];
   QosRuleBody body = 2;
 }
 message QosRuleBody {
-  uint32 operation = 1 [(nas.bits) = 3];
-  bool dqr = 2 [(nas.bits) = 1];
+  uint32 operation = 1 [(BITS) = 3];
+  bool dqr = 2 [(BITS) = 1];
   repeated PacketFilter filters = 3;
   optional uint32 precedence = 4;
   optional uint32 qfi = 5;
@@ -468,7 +468,7 @@ flowchart TD
 
 ```proto
 message PduAddressExcerpt {
-  bool si6lla = 1 [(nas.bits) = 1];
+  bool si6lla = 1 [(BITS) = 1];
   optional bytes ipv6_link_local_address = 2;
 }
 ```
@@ -509,3 +509,12 @@ For each supported legacy layout, compare independent protocol evidence, legacy 
 ### 22.2 Review entry
 
 Seven topics now have candidate design descriptions, but option declarations, compilable examples, the full expressiveness audit and whole-design consistency review remain incomplete. Do not freeze syntax, remove legacy Placement execution paths or start production implementation. See the [NAS mapping ledger](../../validation/nas/nas-schema-mapping.md) and [Issue #25](https://github.com/odango-chan/jiesheng-codec/issues/25).
+
+
+## 23. Option naming and scope
+
+Candidate convention: uppercase protocol options and framing names (BITS, M, C, O, TLV, LV_E); snake_case business fields. With definitions in package nas and messages in nas or a child package, prefer unqualified names after explicit import, e.g. `(BITS)` and `(M).TLV`. Other packages use qualified names. No custom syntax sugar.
+
+CI verified: protoc 3.21.12; uppercase BITS and M.TLV; qualified/unqualified descriptor byte equality in nas and nas.fivegmm; unrelated package rejection. [CI evidence](https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744).
+
+This result covers only the minimal POC, not the complete option catalog or editor semantic highlighting.
