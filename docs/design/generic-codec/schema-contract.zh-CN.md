@@ -260,10 +260,10 @@ class EPD,SHT,MT wire
 
 ```proto
 message Plain5gmmHeader {
-  uint32 extended_protocol_discriminator = 1 [(nas.bits) = 8];
-  uint32 spare = 2 [(nas.bits) = 4];
-  uint32 security_header_type = 3 [(nas.bits) = 4];
-  uint32 message_type = 4 [(nas.bits) = 8];
+  uint32 extended_protocol_discriminator = 1 [(BITS) = 8];
+  uint32 spare = 2 [(BITS) = 4];
+  uint32 security_header_type = 3 [(BITS) = 4];
+  uint32 message_type = 4 [(BITS) = 8];
 }
 ```
 
@@ -298,19 +298,19 @@ class TSC,KSI,NG wire
 
 ```proto
 message Boolean {
-  bool value = 1 [(nas.bits) = 1];
+  bool value = 1 [(BITS) = 1];
 }
 message Spare4 {
-  uint32 value = 1 [(nas.bits) = 4];
+  uint32 value = 1 [(BITS) = 4];
 }
 message NasKeySetIdentifier {
   Boolean tsc = 1;
-  uint32 key_set_identifier = 2 [(nas.bits) = 3];
+  uint32 key_set_identifier = 2 [(BITS) = 3];
 }
 message RegistrationTypeAndKsi {
   NasKeySetIdentifier ng_ksi = 1;
   Boolean follow_on_request = 2;
-  uint32 registration_type = 3 [(nas.bits) = 3];
+  uint32 registration_type = 3 [(BITS) = 3];
 }
 ```
 
@@ -343,10 +343,10 @@ M、C、O 表示协议使用位置分类。M 不等同于 Protobuf required；C 
 
 ```proto
 message RegistrationRequestExcerpt {
-  MobileIdentity mobile_identity = 1 [(nas.M).lv_e = true];
+  MobileIdentity mobile_identity = 1 [(M).LV_E = true];
 }
 message AuthenticationRequestExcerpt {
-  AuthenticationParameterRand rand = 1 [(nas.O) = { tv: 0x21 }];
+  AuthenticationParameterRand rand = 1 [(O) = { TV: 0x21 }];
 }
 ```
 
@@ -424,12 +424,12 @@ message QosRulesExcerpt {
   repeated QosRule rules = 1;
 }
 message QosRule {
-  uint32 identifier = 1 [(nas.bits) = 8];
+  uint32 identifier = 1 [(BITS) = 8];
   QosRuleBody body = 2;
 }
 message QosRuleBody {
-  uint32 operation = 1 [(nas.bits) = 3];
-  bool dqr = 2 [(nas.bits) = 1];
+  uint32 operation = 1 [(BITS) = 3];
+  bool dqr = 2 [(BITS) = 1];
   repeated PacketFilter filters = 3;
   optional uint32 precedence = 4;
   optional uint32 qfi = 5;
@@ -474,7 +474,7 @@ flowchart TD
 
 ```proto
 message PduAddressExcerpt {
-  bool si6lla = 1 [(nas.bits) = 1];
+  bool si6lla = 1 [(BITS) = 1];
   optional bytes ipv6_link_local_address = 2;
 }
 ```
@@ -515,3 +515,12 @@ flowchart LR
 ### 22.2 评审入口
 
 七个主题已具备候选设计说明，但 Option 声明、可编译实例、全量表达能力审计及整体一致性评审尚未完成。暂不冻结语法，不删除旧 Placement 执行路径，不启动生产实现。参见 [NAS 映射台账](../../validation/nas/nas-schema-mapping.zh-CN.md) 和 [Issue #25](https://github.com/odango-chan/jiesheng-codec/issues/25)。
+
+
+## 23. Option 命名与作用域
+
+候选规范：协议 Option 及编码格式采用大写（BITS、M、C、O、TLV、LV_E）；业务字段使用 snake_case。定义位于 nas package，消息位于 nas 或其子 package 时，在显式 import 后优先使用非限定名称，例如 `(BITS)`、`(M).TLV`。其他 package 使用限定名称。不引入自定义语法糖。
+
+CI 已验证: protoc 3.21.12; uppercase BITS and M.TLV; qualified/unqualified descriptor byte equality in nas and nas.fivegmm; unrelated package rejection. [CI evidence](https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744).
+
+该结果仅覆盖最小 POC，不代表完整 Option 集合或编辑器语义高亮已验证。
