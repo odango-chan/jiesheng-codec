@@ -814,6 +814,15 @@ Only the [audited snapshot](https://github.com/odango-chan/jiesheng-codec/blob/e
 
 The [finite runs](https://github.com/odango-chan/jiesheng-codec/blob/e2ee6312a8a5b445a359f4809da324e6ea576a3c/docs/validation/nas/nas-schema-mapping.md#scalar-tests) preserve the tested field API, effective metadata and observed local boundaries. Keep [SC-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/e2ee6312a8a5b445a359f4809da324e6ea576a3c/docs/verification/formal/formal-verification.md#scalar-proof) open. Recheck all affected paths before changing the version. This profile change leaves the pinned Schema intact.
 
+<a id="rel-profile"></a>
+### 10.23 Scoped selector and rule association profile · PROPOSED
+
+Use [V](https://github.com/odango-chan/jiesheng-codec/blob/e247e0f1481c3f9bf562dd282d9b15b7730492da/docs/design/schema/language-design.md#rel-author) over the reviewed U baseline when the exact Registry and target inventory travel with the module. The [audit](https://github.com/odango-chan/jiesheng-codec/blob/e247e0f1481c3f9bf562dd282d9b15b7730492da/docs/validation/nas/nas-schema-mapping.md#rel-nas) changes 335 of 456 F fields. Keep M/C/O policy unchanged. Never activate inference by package name alone.
+
+For QosFlowParameter read the sibling identifier once. Keep codes `0x02` and `0x03` distinct although both use QosFlowBitRate. Preserve the separate direction check for `0x07`. For PacketFilterComponent retain the wire type octet as the key source. For Non3gppDevice bind the active ancestor. For N3qaiParameter retain the 15 conditional bindings and the unmatched arm. A reserved code can still select an ignore action before publication.
+
+Under [admission](https://github.com/odango-chan/jiesheng-codec/blob/e247e0f1481c3f9bf562dd282d9b15b7730492da/docs/design/schema/compilation-design.md#ld-rel), retain the singular Tmgi layout, delegation targets and the 5 missing sibling aliases. Keep the QoS Rule list path and operation-dependent zero cases. Require a resolved diff when any source changes. The [finite checks](https://github.com/odango-chan/jiesheng-codec/blob/e247e0f1481c3f9bf562dd282d9b15b7730492da/docs/validation/nas/nas-schema-mapping.md#rel-tests) support structural migration only. [RL-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/e247e0f1481c3f9bf562dd282d9b15b7730492da/docs/verification/formal/formal-verification.md#rel-proof) remain open.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:

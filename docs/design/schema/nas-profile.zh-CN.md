@@ -815,6 +815,15 @@ message NasKeySetIdentifier {
 
 [有限试验](https://github.com/odango-chan/jiesheng-codec/blob/e2ee6312a8a5b445a359f4809da324e6ea576a3c/docs/validation/nas/nas-schema-mapping.zh-CN.md#scalar-tests)保持受测字段 API、有效元数据和局部边界观察结果。[SC-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/e2ee6312a8a5b445a359f4809da324e6ea576a3c/docs/verification/formal/formal-verification.zh-CN.md#scalar-proof) 仍待证明。更改版本前须复查所有受影响路径。此次 Profile 更新保留固定 Schema 原样。
 
+<a id="rel-profile"></a>
+### 10.23 选择器作用域与规则关联 · 提案
+
+模块携带确定版本的 Registry 和目标清单时，在已评审的 U 基线上采用 [V](https://github.com/odango-chan/jiesheng-codec/blob/e247e0f1481c3f9bf562dd282d9b15b7730492da/docs/design/schema/language-design.zh-CN.md#rel-author)。[审计](https://github.com/odango-chan/jiesheng-codec/blob/e247e0f1481c3f9bf562dd282d9b15b7730492da/docs/validation/nas/nas-schema-mapping.zh-CN.md#rel-nas)显示有 335 个字段缩短，基线共 456 个 F 字段。保持 M/C/O 策略不变。不得仅凭包名开启推导。
+
+QosFlowParameter 读取一次同级标识。码 `0x02` 和 `0x03` 虽共用 QosFlowBitRate，仍须区分。`0x07` 保留单独方向检查。PacketFilterComponent 以线缆类型八位组为键来源。Non3gppDevice 绑定活动祖先。N3qaiParameter 保留 15 个条件绑定及未匹配分支。保留码仍可能在发布前触发忽略动作。
+
+按[准入规则](https://github.com/odango-chan/jiesheng-codec/blob/e247e0f1481c3f9bf562dd282d9b15b7730492da/docs/design/schema/compilation-design.zh-CN.md#ld-rel)保留单值 Tmgi 布局、委托目标和 5 个同级别名的缺席状态。保留 QoS Rule 列表路径以及依赖操作的零值情形。来源变化时须检查展开差异。[有限验证](https://github.com/odango-chan/jiesheng-codec/blob/e247e0f1481c3f9bf562dd282d9b15b7730492da/docs/validation/nas/nas-schema-mapping.zh-CN.md#rel-tests)仅支持结构迁移。[RL-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/e247e0f1481c3f9bf562dd282d9b15b7730492da/docs/verification/formal/formal-verification.zh-CN.md#rel-proof) 仍待证明。
+
 ## 11. Source → 通用 Plan → Rust 设计 → 形式化保证
 
 每项 NAS 专属映射都应引用稳定源标识，不另建相互竞争的目录：
