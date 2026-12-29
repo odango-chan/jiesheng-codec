@@ -421,3 +421,55 @@ flowchart TD
 | 边界 | 分支不得越过父区域；按声明检查剩余字节 |
 
 上述 oneof 只展示标准 Protobuf 对象结构。Selector 的类型化 Option 拼写尚未冻结，不能把字段编号 1/2/3 当作线上选择值。缺失首字节、选择值与对象分支冲突、分支越界均为候选负例。尚未执行编译或测试。
+
+
+## 20. SequenceOf、Count、Length 与 Boundary
+
+SequenceOf 表达同类型元素的有序集合。Count 限制元素数量，Length 限制编码长度，Boundary 限制可访问区域。数量和字节数不能互相替代。Protobuf repeated 仅表达对象集合，不自动生成线上计数或长度。
+
+以 NAS QoS Rules 为例，外层 IE 长度限定规则列表，每条 QoS Rule 有独立长度，规则操作码和 Packet Filter Count 共享一个八位组。操作码决定 Packet Filter 的具体结构及尾部字段适用性。
+
+```mermaid
+flowchart TD
+ A["QoS Rules IE value boundary"] --> B["Repeat rules until outer end"]
+ B --> C["Rule identifier · 1 octet"]
+ C --> D["Rule length · 2 octets"]
+ D --> E["Bounded rule body"]
+ E --> F["Operation · DQR · Filter count"]
+ F --> G["Operation-selected packet filter layout"]
+ G --> H["Conditional precedence / QFI trailer"]
+ H --> I["Check exact rule end"]
+ I --> B
+ classDef bound fill:#d1fae5,stroke:#0d9488,color:#064e3b
+ class A,E,I bound
+```
+
+```proto
+message QosRulesExcerpt {
+  repeated QosRule rules = 1;
+}
+message QosRule {
+  uint32 identifier = 1 [(nas.bits) = 8];
+  QosRuleBody body = 2;
+}
+message QosRuleBody {
+  uint32 operation = 1 [(nas.bits) = 3];
+  bool dqr = 2 [(nas.bits) = 1];
+  repeated PacketFilter filters = 3;
+  optional uint32 precedence = 4;
+  optional uint32 qfi = 5;
+}
+```
+
+示例只表达候选对象结构。Rule length 和四位 Filter Count 作为派生线缆字段的 Option 尚未冻结；尾部 QFI 八位组还包含其他位，示例未完整定义。不得将此片段直接用于编解码。
+
+| 合同 | 要求 |
+|---|---|
+| 外层重复 | 每条规则严格前进；在 IE 终点停止 |
+| Rule length | 两字节长度限定规则体，不包含规则 ID 和长度字段 |
+| Filter Count | 四位计数；按操作码解释元素形状及合法数量 |
+| 尾部 | 按操作和局部边界确定，不扫描猜测 |
+| Encode | 派生计数和长度必须可表示，并与对象一致 |
+| Decode | 子区域不得越界；精确消费或按明确协议规则处理剩余 |
+
+负例：规则长度超过父区域、计数要求的元素不足、重复不前进、派生长度溢出。QoS 修改操作的尾字段争议仍保留为待裁决项，不在本章预设结论。未执行测试。
