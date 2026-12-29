@@ -1,0 +1,135 @@
+# Language、Rust 实现设计与形式化保障的对应关系
+
+**状态：** 工作设计合同，候选稿，尚未冻结。
+
+## 1. 核心决策
+
+Language 设计、Rust 实现设计和形式化定义不是三个前后串行的项目，而是同一份持续演进合同的三个并行视角。
+
+- **Language 设计**规定作者能够表达什么，以及每种声明意味着什么。
+- **数学语义**给出独立于实现的精确定义。
+- **Rust 实现设计**决定如何安全、高效地表示、编译、执行、拒绝和约束这些语义。
+- **形式化验证**识别需要证明的主张、前提条件，以及 Rust 实现是否精化了独立语义。
+- **测试与协议验证**提供可执行见证和符合性证据，但不能替代独立规格或证明。
+
+Rust 设计暴露出未声明的语义选择时，必须反馈到 Language 和语义合同。形式化定义发现歧义时，也必须反馈到 Language 和 Rust 设计。不能让实现便利或证明工具当前的模型悄悄变成规范。
+
+## 2. 端到端对应关系
+
+Schema Language → DescriptorSet / SourceContract → Load → CoreSyntax IR → 不可变 ProfilePlan → Rust Runtime。
+
+并行建立：
+- Schema Language → 独立指称语义 → EncSpec / DecSpec / Reject / Resource。
+- IR 和 ProfilePlan → 独立 Plan 语义。
+- 独立语义 + Plan 语义 → 证明义务。
+- Rust Runtime → 可观察执行轨迹与结果。
+- 证明义务 + Rust 可观察行为 → 精化证据。
+- NAS 标准 → NAS Profile 和独立 NAS 语义映射 → 实例符合性向量。
+
+箭头表示必须建立可追溯关系，不表示所有模块已经实现或证明。Schema 源、数学关系和 Rust 可观察行为必须保持为相互独立的工件。
+
+## 3. Language 到 Rust 的映射
+
+| Language 概念 | Descriptor / 源表示 | Load / Plan 职责 | Rust 设计职责 | 形式化义务 |
+|---|---|---|---|---|
+| 核心类型 | Protobuf field/message/enum + 类型化 Option | 解析类型、存在性和约束 | 类型化 Value Adapter 与执行器 | 定义域和值映射 |
+| INTEGER / ENUMERATED | 位宽、表示方式、显式线上映射 | 检查范围、唯一性、可表示性 | 安全转换；禁止隐式 enum cast | 定义域保持及必要时的单射性 |
+| BIT STRING | bytes + 逻辑 SIZE/长度合同 | 解析位数、位序、填充策略 | 位串对象适配与位操作 | 逻辑位对应及填充 |
+| OCTET STRING | bytes + SIZE/LENGTH/BOUNDARY | 确定消费范围及父边界 | 有界字节 Region | 范围精确性、不越界 |
+| SEQUENCE | Message 声明及字段顺序 | 编译有序节点和依赖 | Sequence 执行器 | 顺序及 Frame 组合 |
+| SEQUENCE OF | repeated field + COUNT/SIZE/终止条件 | 解析终止方式和进展条件 | 有界重复执行器 | 计数、终止和进展 |
+| CHOICE | oneof + Selector/CASE | 检查选择器可用性及分支唯一性 | 选择器读取和分支执行器 | 唯一选择及单次消费 |
+| CONDITION | 类型化字段引用及适用性元数据 | 解析依赖图；拒绝未解析的线上依赖 | Per-call 状态中的事实求值 | 可用性、未知值语义 |
+| LENGTH / BOUNDARY | 显式长度来源、单位、覆盖范围 | 编译父子 Region 和一致性检查 | Checked Cursor / Region | 精确覆盖、不越过父边界 |
+| NAS framing / M-C-O / IE 分派 | NAS Profile Options 和 Registry 元数据 | 编译 Profile 专用 framing/dispatch | Profile Adapter；通用 Core 不写 NAS 分支 | NAS 源规范到 Schema 的对应 |
+
+此表是映射基线，不代表每个候选 Option 或 Rust 模块已经实现。每一行都需要细化为稳定需求编号和具体证据。
+
+## 4. 每项语义特性需要四类关联工件
+
+每个 Language 特性或构造器都维护四种相互关联的描述：
+
+1. **Language 合同：** 作者可见语法、合法组合、默认值、版本及诊断。
+2. **数学合同：** 抽象定义域、源指称、独立 Encode/Decode 关系、拒绝条件、资源/进展规则及组合性质。
+3. **Rust 设计合同：** Descriptor 提取、规范化 IR/Plan 节点、Rust 类型/模块/函数、所有权、状态转换、错误和限制。
+4. **证据合同：** 定理/引理编号与假设、正反例、测试、协议条款和 CI 证据。
+
+不要求四类工件严格串行完成。一个特性可以从 Language 提案和 Rust 设计草图并行开始；但只有语义决策明确、静态与动态职责分离、相关证据有记录后，才能标记为受支持。
+
+## 5. 共享生命周期与职责边界
+
+| 阶段 | 输入 → 输出 | 静态或动态 | 主要职责方 |
+|---|---|---|---|
+| 作者编写 | .proto + 类型化 Options | 静态源 | Language |
+| Descriptor 接入 | DescriptorSet → 无损源模型 | 静态 | descriptor / source contract |
+| Load | 源模型 → CoreSyntax IR → 不可变 ProfilePlan | 静态 | load / compiler |
+| Decode | 有界线上输入 → 结构化值 + 消费范围 | 每次调用动态执行 | wire / layout / rules / value |
+| Encode | 结构化值 → 线上字节 | 每次调用动态执行 | value / layout / rules / wire |
+| 协议符合性 | 标准条款 + Profile + 向量 → 覆盖与证据 | 静态及可执行验证 | NAS/PFCP validation |
+| 精化保障 | 语义 + Plan + Rust 行为 → 证明/证据 | 横向贯穿 | formal model / traceability |
+
+通用 Runtime 不得依赖 NAS 消息名称。NAS Profile 将协议专用规则映射到通用 Language 构造。Load 解析静态引用并编译不可变 Plan。Decode/Encode 各自拥有 Cursor、Facts、Values、Budget 和临时输出。不能依赖调用方传入隐式协议 Context 来弥补源定义缺失。
+
+## 6. Rust 实现设计如何产生形式化义务
+
+Rust 设计不是形式化工作的下游文书。每种表示和操作都隐含可失败的主张，因此它本身就是形式化义务的来源。
+
+| Rust 设计决策 | 必须成立的数学主张 | 需要排除的典型反例 |
+|---|---|---|
+| BitPos / Checked Cursor | Cursor 始终位于当前 Region 内 | 子边界之外多读一位 |
+| 半开 Region | 子 Region 包含于父 Region | 子终点超过父终点 |
+| Presence 枚举 | Absent 与 Present(default) 不同 | false 被折叠成缺失 |
+| 不可变 ProfilePlan | 调用期间 Plan 不改变 | 某次调用修改共享 Plan |
+| Per-call CallState | 并发调用彼此隔离 | Facts/Cursor 泄漏 |
+| Checked Arithmetic | 溢出不能改变接受的范围 | 长度乘法回绕 |
+| Transactional Writer | Encode 失败不暴露成功的部分输出 | 后续报错但返回部分字节 |
+| Repeat 执行器 | 每轮有进展或有限计数递减 | 零宽无界循环 |
+| Selector 所有权 | Selector 位恰好消费一次 | Lookahead 与分支重复消费 |
+| 错误分类 | 非法/不支持输入在规定阶段拒绝 | Load 歧义被拖到 Runtime |
+
+每个主张都需要定义前置条件、后置条件、不变量、失败行为和组合规则。Rust 的内存安全论证（借用、别名、初始化、panic、分配）是额外的实现义务，不能替代线上语义正确性。
+
+## 7. 形式化保障与设计并行分层推进
+
+形式化工作与语义设计、Rust 设计同步启动，不需要等全部设计完成后才开始。随着设计推进，保障范围逐层扩展：
+
+- **特性级模型：** 新类型/Option/构造器设计时定义数学域和关系，尽早暴露歧义与反例。
+- **Load/编译模型：** 说明 DescriptorSet 元数据何时保持、规范化、拒绝或编译进 Plan。
+- **执行模型：** 独立定义 EncSpec 和 DecSpec、精确消费、错误、资源预算和组合。
+- **Rust 精化模型：** 针对每个实现切片，将 Rust 状态转换和输出关联到独立模型。可以增量建立，不代表整个 Codec 已经证明。
+- **协议实例符合性：** 证明 NAS 源条款及消息字段映射到受支持构造并满足其假设。使用既有构造的新消息需要实例符合性证据，不需要重新证明通用引擎。
+
+整体保障链：源语义 → Load/Plan 保持性 → 抽象执行正确性 → Rust 精化 → NAS 实例符合性。每个箭头都是独立义务。仅有往返测试不能证明这条链。
+
+## 8. 增量工作流程
+
+1. 声明协议/语言需求并分配稳定 ID。
+2. 定义作者可见的 Schema 声明及合法/非法示例。
+3. 独立定义数学语义，分别定义 Encode 和 Decode。
+4. 设计 Descriptor → IR → Plan 映射。
+5. 设计 Rust 表示、模块边界、所有权和状态转换。
+6. 从语义和 Rust 设计共同推导证明义务，并补充反例。
+7. 添加正反例测试及能区分常见错误实现的协议向量。
+8. 联合评审全部工件；在统一追溯台账登记准确路径、定理编号、Rust 符号、测试编号和提交。
+9. 标记特性状态：提议、已设计、已实现、已验证；不能混为一谈。
+
+这是迭代流程。第 2–6 步可能发现设计缺陷并返回修订，不能通过在代码中静默填补缺口继续推进。
+
+## 9. 统一追溯身份与变更控制
+
+使用稳定需求/特性 ID 关联协议条款及版本、Schema Option/字段路径、设计章节、数学定义及构造器、Descriptor → IR → Plan 转换规则、Rust 模块/类型/函数、定理/引理及假设、正反例测试与协议向量、CI 运行和源码提交。
+
+统一使用现有 Formal Traceability Ledger，不另建相互竞争的台账。语义合同变更必须审查全部关联工件。Rust 纯重构必须证明可观察行为不变。新增构造器或改变构造器语义会产生新的证明义务；新增一个使用既有构造器的消息，则产生 Profile 符合性义务。
+
+## 10. 范围与授权边界
+
+本篇允许并行开展 Language、Rust 实现设计和形式化义务梳理，不代表授权生产代码实现、语义冻结、合入、发布或宣称证明完成。Rust 实现设计现在即可推进；生产实现仍受仓库现有整体工程门禁和 Owner 明确授权约束。Lean 是闭合特定证明义务的工具，不是讨论或设计这些义务的前置条件。
+
+## 11. 当前应推进的工作
+
+1. 将八种核心类型候选 Language 与历史 CoreSyntax、现有 Descriptor Fixture 对齐。
+2. 为每个 Option 定义无损 Source Model、规范化 IR 节点和不可变 ProfilePlan 节点。
+3. 按映射表审查 Rust Runtime 类型/模块，识别缺失或过度抽象。
+4. 从这些映射推导特性级形式化定义和反例。
+5. 从 Primitive、Boundary、Presence、Sequence、Repeat、Choice 开始，再映射 NAS framing 与委托负载。
+6. 在宣称任何特性完成前，更新统一追溯台账。
