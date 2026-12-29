@@ -44,16 +44,22 @@ class Client:
             if target!=p: continue
             i=loc['line']
             if row!=None and i!=row: continue
-            if re.search(r'\b'+symbol+r'\b',cache[p][i]): return 'hit'
+            if re.match(r'\b'+symbol+r'\b',cache[p][i][loc['character']:]): return 'hit'
         return 'other'
     def close(self):
         self.ask('shutdown',None)
         self.send(method='exit',params=None)
-        self.p.wait(timeout=10)
+        self.p.stdin.close()
+        try: self.p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.p.terminate()
+            self.p.wait(timeout=10)
 
 cache={}
 def py(root,k):
     path=root/'gen'
+    from google.protobuf.descriptor_pb2 import FileDescriptorSet
+    owners={(fd.name,m.name) for fd in FileDescriptorSet.FromString((path/'all.pb').read_bytes()).file for m in fd.message_type}
     lines=[]; queries=[]
     for n in files:
         mod=n[:-6]+'_pb2'
@@ -65,7 +71,7 @@ def py(root,k):
             owner=obj.name
             names={d.target.id:d.lineno-1 for d in obj.body if isinstance(d,ast.AnnAssign) and isinstance(d.target,ast.Name)}
             members=[r['field'] for r in fields if r['owner']==owner]
-            if not members: continue
+            if (n,owner) not in owners: continue
             line='v'+str(len(lines))+' = '+mod+'.'+owner+'()'
             queries.append(('class',len(lines),line.index('.'+owner)+1,stub,owner,obj.lineno-1))
             lines.append(line)
@@ -76,7 +82,7 @@ def py(root,k):
                 expr=line.split()[0]+'.'+f
                 queries.append(('field',len(lines),expr.index('.')+1,stub,f,names[f]))
                 lines.append(expr)
-    assert len(queries)==2390
+    assert len(queries)==2390,len(queries)
     shim=path/'access.py'
     shim.write_text('from nas_5gmm_ies_pb2 import FiveGsRegistrationType\ndef get_for(x: FiveGsRegistrationType) -> bool:\n    return getattr(x, "for")\n')
     cache[shim]=shim.read_text().splitlines()
@@ -124,7 +130,7 @@ def buf(root,k):
             m=re.match(r'^\s+(?:optional |repeated )?(\w+) \w+ = \d+(?: \[|;)',line)
             if m and m[1] in types:
                 tgt,idx=types[m[1]]
-                test('type',m.start(1),m[1],tgt,idx)
+                test('site' if re.search(r'form: |\(NAS\.[MCO]\)(?:\.| = )(?!INNER)[A-Z]',line) else 'type',m.start(1),m[1],tgt,idx)
             if '(NAS.' not in line: continue
             for ext in re.finditer(r'\(NAS\.(\w+)\)',line):
                 test('extension',ext.start(1),ext[1])
@@ -135,5 +141,5 @@ def buf(root,k):
     c.close()
     print('LSP',k,'buf',dict(counts),flush=True)
 if __name__=='__main__':
-    for k in ('RABC' if sys.argv[2]=='py' else 'ABC'):
+    for k in (sys.argv[3] if len(sys.argv)>3 else ('RABC' if sys.argv[2]=='py' else 'ABC')):
         globals()[sys.argv[2]](Path(sys.argv[1]).resolve()/k,k)

@@ -33,15 +33,29 @@ jobs:
             trial/*.csv
       - name: Install language servers
         run: |
-          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/tools" pyright@1.1.405 @bufbuild/buf@latest
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/tools" pyright@1.1.405 @bufbuild/buf@1.76.0
           echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Check Python references
         run: /usr/bin/python3 -u "$P/navigate.py" trial py
-      - name: Check schema references
-        if: always() && hashFiles('trial/forms.csv') != ''
-        run: |
+  buf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [A, B, C]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y protobuf-compiler python3-protobuf
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/tools" @bufbuild/buf@1.76.0
+          export PATH="$RUNNER_TEMP/tools/node_modules/.bin:$PATH"
           buf --version
-          /usr/bin/python3 -u "$P/navigate.py" trial buf
+          /usr/bin/python3 experiments/poc/nas-defaults/surfaces.py trial
+          /usr/bin/python3 -u experiments/poc/nas-defaults/navigate.py trial buf ${{ matrix.variant }}
   compile:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
