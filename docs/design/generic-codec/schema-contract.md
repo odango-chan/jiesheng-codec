@@ -51,6 +51,8 @@ NULL, SET and SET_OF are terminology reservations, not current support commitmen
 
 The existing [compilation fixture](fixtures/nas_options.proto) remains evidence for the previous syntax. The revised naming has not been compiled. Older option examples below are transitional and will be replaced, not a parallel normative syntax.
 
+![ASN.1 abstract types](asn1-schema-layers.svg)
+
 ### 2.1 Authoring rules
 
 Use standard Protobuf message, enum, oneof, repeated and explicit presence. Describe wire framing through typed nas custom options. Field numbers are not bit offsets. T/V/TV/LV/TLV/LV-E/TLV-E are framing combinations, not value types. M/C/O classify protocol occurrences, not object cardinality.
