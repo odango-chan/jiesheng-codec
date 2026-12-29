@@ -24,7 +24,7 @@ jobs:
       - name: Full conversion, generation, rejection and projection
         run: /usr/bin/python3 -u "$P/surfaces.py" trial
       - name: Publish schema and stubs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: nas-surfaces
           path: |
@@ -56,31 +56,38 @@ jobs:
           buf --version
           /usr/bin/python3 experiments/poc/nas-defaults/surfaces.py trial
           /usr/bin/python3 -u experiments/poc/nas-defaults/navigate.py trial buf ${{ matrix.variant }}
-  compile:
+  cross:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [R, A, B, C]
+    env:
+      K: ${{ matrix.variant }}
+      P: experiments/poc/nas-defaults
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - run: |
+      - name: Generate with the same protoc
+        run: |
           sudo apt-get update -q
           sudo apt-get install -y protobuf-compiler python3-protobuf libprotobuf-java libprotobuf-dev
-          /usr/bin/python3 experiments/poc/nas-defaults/surfaces.py trial
-      - name: Compile Java and C++
+          protoc --version
+          javac -version
+          g++ --version
+          /usr/bin/python3 "$P/surfaces.py" trial
+          /usr/bin/python3 "$P/consumers.py" trial/$K
+      - name: Parse and reserialize Python payloads in generated Java classes
         run: |
-          set -eo pipefail
-          for k in R A B C; do
-            (
-              cd trial/$k/schema
-              mkdir ../java ../cpp
-              protoc -I. -I.. -I/usr/include --java_out=../java --cpp_out=../cpp nascodec/v1/nas_options.proto nas_*.proto
-              echo "GEN $k"
-              javac -proc:none -J-Xmx4g -cp /usr/share/java/protobuf.jar -d ../java $(find ../java -name '*.java')
-              echo "JAVA $k ${PIPESTATUS[0]}"
-              cd ../cpp
-              printf '#include "%s"\n' nas_*.pb.h > check.cc
-              g++ -std=c++17 -I. -fsyntax-only check.cc
-              echo "CPP $k ${PIPESTATUS[0]}"
-            )
-          done
+          cd trial/$K/java
+          javac -proc:none -J-Xmx4g -cp /usr/share/java/protobuf.jar -d . $(find . -name '*.java')
+          java -cp .:/usr/share/java/protobuf.jar Check < ../vectors.txt
+      - name: Parse and reserialize Python payloads in linked C++ generated classes
+        if: always() && hashFiles('trial/*/cpp/check.cc') != ''
+        run: |
+          cd trial/$K/cpp
+          find . -name '*.cc' -print0 | xargs -0 -P 2 -n1 g++ -std=c++17 -O0 -g0 -I. -c
+          g++ *.o -lprotobuf -pthread -o check
+          ./check < ../vectors.txt
