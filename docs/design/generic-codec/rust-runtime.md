@@ -240,6 +240,21 @@ Capture phase, category, source identity, instance path and optional absolute bi
 
 `DecodedMessage` exposes effective values and required ordered disposition records through retained data. Never synthesize skipped fields in JSON or re-encode them from diagnostics. Interleave two calls on one plan. Failure to reserve the second record in one call must not affect the other's counters or outcome.
 
+<a id="selector-frame"></a>
+
+#### 10.2.2 RV-06 · Selector state and ownership · PROPOSED
+
+The immutable `SelectorPlan` stores ordered component readers, predicates, miss action and rows keyed by CaseId. A row contains a framing rule, branch reference or disposition, and a span ownership map. The bound frame end is computed per call. Reuse a plan only after comparing the effective static bindings, scopes, direction, rules, limits and fallback. A type name or hash match alone is insufficient. Shared code can serve two directions with different rows.
+
+| Call-local state | Transition and checks |
+| --- | --- |
+| `SelectorFrame` | Save parent checkpoint and instance path. Acquire a bounded `SpanView(start, width, raw)`. A parent take records a consumed span. A probe leaves a pending claim. |
+| `Decision` | Resolve the tuple once. Freeze CaseId for presence, L and branch. Check L arithmetic and child end before borrowing the child region. Never publish a tentative fact outside its frame. |
+| `SpanClaim` | Only the designated consumer can move a pending claim to consumed. Verify the exact start and width. Borrowed projections have no mutable cursor. Commit requires all claims discharged, including skip paths. |
+| `BitWriter` | Stage checked contributions and a written mask. Reject a second writer even for identical bits. Merge once under the span mask. Preserve neighbors in both edge octets of an unaligned span. |
+
+On error, retain the diagnostic offset. Undo tentative facts, claims, cursor and staged output including edge masks. Retain spent budget. Drop views at frame exit. Sibling instances and concurrent calls have separate frames. Only [receiver recovery](#rx-frame) may turn an eligible failure into a bounded skip. No retry under a different binding.
+
 ### 10.3 Decoded result and optional views
 
 V1 proposes one complete bounded message per call. `DecodedMessage` owns the typed value, consumed bit count and required retained data. A partial stream needs a separate framing decision. Views are derived from the result. They do not change wire acceptance or add another protocol operation.

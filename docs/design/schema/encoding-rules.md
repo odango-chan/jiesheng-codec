@@ -37,12 +37,33 @@ flowchart TD
 |---|---|
 | Selector | Low three bits of local first octet; remain within parent boundary |
 | Decode | Safely inspect selector; execute only the selected branch |
-| Encode | Derive selector from oneof branch; agree with internal branch fields |
-| Shared octet | Inspection does not consume; branch layout consumes exactly once |
+| Encode | Check a supplied key or derive a unique or canonical key from the branch under fixed bindings |
+| Shared octet | In this layout the parent probes and the branch consumes once. See §5.1 for parent ownership. |
 | Unknown type | Explicit protocol profile handling; never guess structure |
 | Boundary | Branch stays within parent; check remainder as declared |
 
 The oneof above illustrates standard Protobuf object structure only. Typed Selector option spelling is not frozen. Field numbers 1/2/3 must not be interpreted as wire selector values. Missing first octet, selector/object disagreement and branch overrun are candidate negative cases. Compilation and tests have not been executed.
+
+<a id="selector-authoring"></a>
+
+### 5.1 RV-06 · Declaring a selector and its dependent framing
+
+A field occurrence binds constants. Its type declares the remaining key sources. Each CASE determines both the framing and the oneof alternative. These two independent examples use schematic notation. They add no Protobuf options. All widths are bits.
+
+```text
+Head = parent.take(8)
+CHOICE Unique KEY (Head & F0) >> 4
+  CASE A => NoLength, Small(value = Head & 0F)
+  MISS   => Reject
+
+Entry(direction) = SEQUENCE { id UInt16BE, body CHOICE }
+CHOICE Unique KEY (StaticLoad(direction), Fact(self.id))
+  CASE (Up,   0023) => Prefix(8, octets, value), Support
+  CASE (Down, 0023) => Prefix(16 BE, octets, value), Rules
+  MISS              => Reject
+```
+
+In Head, A3 advances eight bits and returns Small(3). Compose A0 and 03 once on send. In Entry, both operations use the containing field's direction. Read the ID once. Choose the row before reading L. Decode only the next L octets as body. Encode measures the chosen body and writes L in the same row's width. No row may inspect the still unframed body to choose its own prefix. See [key semantics](semantic-contracts.md#choice-key) and [Load checks](compilation-design.md#ld-s).
 
 ## 6. SequenceOf, Count, Length and Boundary
 

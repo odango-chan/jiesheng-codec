@@ -76,3 +76,14 @@ A diagnostic path classification cannot narrow the loaded source implicitly. If 
 2. Lower to C6 with a typed event table, C11 scoped keys, C3 bounds and C5 effective facts. Bind C2 checks to a named observation. Specialize the table and cost limits in ProfilePlan. Share only equivalent bindings. Keep counters and diagnostics per invocation.
 3. Reject a missing required policy, overlapping active keys, ambiguous alias ownership, nonpositive N, N exceeding result capacity, ambiguous priorities, unsafe future dependencies or unbounded probes. Check every Skip has an independent positive span. FinishTail requires RegionExhaustion and a validated enclosing end. Reject any rule that catches resource or engine failures.
 4. Require finite physical limits independently of N. Preserve the selected policy in the observation signature. Removing a required binding must fail Load. Changing only Strict to First(1) must distinguish two complete occurrences without changing Encode.
+
+<a id="ld-s"></a>
+
+### 9.3 LD-S · NAS-R02/R03 · Selector admission (proposed)
+
+1. Preserve component order, type, width, format, source location, projection, case predicates, priority and miss policy in Descriptor. Resolve references to scoped facts. Specialize static components at each reachable use site. Reject an unbound direction, illegal shift, ambiguous instance or a cycle through the prefix or body.
+2. In IR intersect presence, width, branch and action tables on their common typed domain. Preserve defaults and absence of L separately. Check disjointness or declared priority, coverage including misses, and the inverse send map. A width default supplies no branch. A fixed width conflicting with a dynamic rule needs explicit versioned precedence or corrected source. Do not guess precedence.
+3. Prove one consuming edge for each shared span on each successful path, including skip. Check writer masks for full coverage and disjointness per active case. A Boolean sharing flag alone supplies neither a mask nor an owner. Reject a second consumer, a hole or a colliding writer.
+4. Publish one immutable decision table per equivalent binding in ProfilePlan. Keep CaseId and source provenance through specialization. Compare the source and specialized decisions on every reachable partition. Block publication for the claimed scope if any required row lacks a typed branch or an authorized disposition. Report the source paths and a witness key.
+
+See [§4.5](semantic-contracts.md#choice-key) and [receiver binding](#ld-r).

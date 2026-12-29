@@ -282,7 +282,7 @@ V1 的 Load 输出是一个 ProfilePlan，而不是每个消息单独重复编�
 - Field/Rule/Region/Placement 元数据表；
 - 子计划引用和完整来源关系。
 
-一个 MessageEntry 可以引用共享 NestedValuePlan。相同的结构定义在同一 ProfilePlan 内只规范化一次；不得因多个消息引用而复制出语义不同的副本。若未来支持跨 Profile 缓存，必须以 Profile/Schema/Registry/语义版本的完整身份作为缓存键，并另行定义缓存生命周期。
+共享结构只规范化为一个模板。各 MessageEntry 分别绑定静态参数。只有选择结果、定界、观察量和接收策略等绑定等价时才能共享 NestedValuePlan（§4.5）。保留各引用点的来源。未来跨 Profile 缓存还需完整的 Profile、Schema、Registry 和语义版本身份及独立生命周期。
 
 Decode/Encode 每次调用创建独立 CallState，包括 Cursor、当前 MessageEntry、InstancePath、事实环境、重复索引、临时输出/值和资源记账。CallState 不得写回共享 ProfilePlan。ProfilePlan 的 DAG 节点允许多父引用，但禁止任意环；V1 递归 Schema 在 Load 阶段拒绝，除非显式递归引用合同另行获批。
 
@@ -470,6 +470,8 @@ Sequence 是连续 Cursor 布局的组合构造器。若子节点占据非连续
 
 - `AtMostOne(F)` 要求不同字段槽集合 F 的存在指示量之和至多为一。全部缺席可以通过此项。必选 Choice 仍要独立选中一个分支。
 - `AdjacentPairs(X,a,b)` 使用有序键序列 X 和互异常量 a、b。每个位置 i 上，a 要求下一项是 b，b 要求上一项是 a。需要的邻项必须存在。其他键不受限制。单次顺序扫描只保留一个待配对索引。单向要求须另行声明。
+
+- `FollowedBy(X,a,b)` 仅要求 ∀i < size(X), X[i]=a ⇒ i+1 < size(X) ∧ X[i+1]=b。退出时检查待配对的 a。显式绑定 X 为线序、有效接收顺序或发送顺序。不得推导逆命题或静默放宽 AdjacentPairs。
 - 每个断言及每个检查的槽或键分别计步。空断言列表没有额外开销。循环依赖或方向策略缺失在 Load 拒绝。
 
 ### 4.4 BoundedRegion 与长度语义
@@ -496,16 +498,40 @@ Encode 必须根据精确的 child 和 remainder 表示独立派生或校验前�
 
 ### 4.5 Choice 与 Discriminator
 
-SelectorSpec 定义 Selector 类型、唯一 SelectorSource、分支映射、未知 Selector 行为、唯一/优先选择模式和分支 Region 合同。SelectorSource 只能是：
-- AtCursor(width)：Choice 消费该 Selector 后再执行分支；
-- AvailableFact(FactId)：已经解码/派生的事实，不额外消费 Bit；
-- Positioned(PlacementRef)：从声明的定位 Region 读取，并明确其所有权和 Cursor 效果。
+<a id="choice-key"></a>
 
-唯一选择模式下必须恰好一个分支谓词为真。零个匹配为 NoBranch；多个匹配为 AmbiguousBranch。优先级选择模式必须把优先级顺序写入源合同，选择第一个为真的分支。未知依赖产生 UnknownSelection，不得视为 false。
+**RV-06 · NAS-R02/R03 · 提案。** CHOICE 选择一个值分支。选择器计算一个类型化键。一个物理字段可以只提供键的一部分。必须先由选中情况确定定界方式，再消费依赖它的长度或分支输入。标量是此合同中的单分量元组。
 
-Encode 根据类型化 OneOf 值或声明 Selector 选择分支，并验证二者一致。Decode 在有界预读规则下读取 Selector，选择分支，返回选中的 BranchId 和值。除非显式共享所有权，否则分支不得重新解释或覆盖 Selector 位。
+#### 4.5.1 键与决策
 
-必须证明：选择确定、Selector/OneOf 一致、无分支歧义、未知 Selector 拒绝、分支边界保持。
+```text
+SelectorSpec = (nonempty ordered components, cases, mode, onMiss)
+key = (eval(c1), …, eval(ck))
+decision = (CaseId, optional BranchId, lengthForm, regionRule, ownership, disposition)
+lengthForm = NoLength | Prefix(width, unit, origin) | Bound(reference)
+```
+
+每个分量声明值域、来源及可选投影。来源可以是类型化 StaticLoad 常量、`AvailableFact(FactId, InstancePath)`、`AtCursor(width)`、有界共享区间视图或 `Positioned(PlacementRef)`。AtCursor 拥有独立前缀。事实、常量和视图均不推进游标。Positioned 必须指定物理归属与游标效果。多个分量观察同一区间时复用一次取值。数值相同却含义不同的编码须把格式或命名空间纳入键。
+
+在当前实例内按依赖顺序解析分量。Decode 只能使用已有事实，或地址与范围均不依赖本次决策的安全有界探测。Load 拒绝环和缺失的必需推导。执行时意外不可用的事实报 InvalidConditionState，不得选择回退。静态消息方向在两个操作中保持一致，不能由调用 Encode 或 Decode 来确定。
+
+Unique 模式要求可达完整键上的谓词互斥。对同一字的两个掩码模式，若匹配值已按掩码归一化，则存在交集当且仅当 `((v1 XOR v2) AND m1 AND m2) = 0`。报告冲突前还要检查其他分量及值域限制。Priority 模式必须显式给出全序，取第一个为真的情况。扣除更早情况后检查有效域。不得从声明顺序推定优先级。
+
+先唯一选行，再求值依赖该行的存在性、长度宽度或分支。所有消费者引用同一 CaseId。检查所选前缀或边界后再应用 regionRule。无 L、线上 L 为零、值为空是不同观察。无值动作没有 BranchId。只有**完整且未命中的键**才能使用 onMiss。可绑定拒绝（UnknownWireDiscriminator）、显式有界保留或获准跳过（§4.7.1）。匹配歧义、已知行未支持、选中值畸形或资源失败都不得改选其他情况。
+
+#### 4.5.2 共享区间
+
+设 p 为区间所属节点的位位置，E 为当前排他终点，w 为宽度。先确认 p 位于区域内，再要求 `0 < w ≤ E − p`。位位置从首个线缆位起算。对按声明顺序组成的字 x，连续掩码 m 从最低位起偏移 s，投影为 `(x AND m) >> s`。提取或写入前检查宽度、偏移及范围。原始区间与归一化事实分开保留。
+
+- **父级消费。** 父级推进一次至 p+w。分支通过保存的视图读取共享位，后续从 p+w 或另行声明的前缀之后开始。不得回退重读。
+- **分支消费。** 父级探测不推进。选中分支从 p 开始，只认领一次该区间，从 p+w 继续。注册的跳过路径须自行持有区间。每条成功路径中归属于该区间的游标增量之和均为 w。
+- **Encode。** 每个活动位只分配一个主写入者。键、值、常量和备用位的掩码两两互斥，并覆盖所属区间。用按位或合并经过检查的贡献，保留区间之外的位。观察者可以重叠但不能写入。由唯一所属节点提交组装区间。
+
+#### 4.5.3 分方向一致性与失败
+
+Encode 先固定元组中的静态分量。仅当逆映射唯一或声明规范发送键时，才可从选中的 oneof 推导可写分量。否则要求显式类型化键。检查所有给定字段和正向决策是否符合分支、编码宽度、实测范围与发送域。不得从分支反推方向。选择缺失、冲突或不可表示时拒绝，不发布输出。
+
+Decode 返回选中分支及有界值，或显式绑定的无值处置。候选行只使用当前帧。每次读取、探测、比较和分配按 §7 检查。探测计工作量，新覆盖的线缆八位组只计一次。查找受有限情况表约束。失败时保留失败路径和位位置，恢复含掩码和事实的检查点，保留费用。只有获准的外层接收规则能在已确认终点恢复。
 
 ### 4.6 Presence、Wire Condition 与 Semantic-only 适用性
 

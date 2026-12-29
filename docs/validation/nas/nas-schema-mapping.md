@@ -330,7 +330,7 @@ The first pass identifies the following design questions. They are not automatic
 Flatten nested steps in declaration order within each [Registry v8](../../../examples/NAS/schema/nas_rules.proto) layout. Count a referenced layout only in its own definition. The 205 layouts have 905 steps across seven of nine declared kinds. See [the step inventory](../../design/generic-codec/grammar-coverage.md). Of 80 repetitions, 53 use `CONTAINER_END`, 26 use `ELEMENT_COUNT` and 1 uses `NEXT_MARKER`.
 
 - Only `ExtendedCagInformationListEntry.cag_ids` has a container-end repeat followed by further non-END steps in the same flattened layout. When `lci=1` and `caili=1`, use `length_of_cag_id_list` to bound the first list. Using the entire entry would consume the next length and list. Test zero as a negative case when this length is present.
-- In `R-EPCO-CONTAINER-LAYOUT`, inspect two octets at an item boundary against eight markers. On a match such as `0x0023`, stop before the marker. Let `additional_parameters` consume it once. Test one remaining octet without reading across the parent limit.
+- The eight NEXT_MARKER values in `R-EPCO-CONTAINER-LAYOUT` are a historical subset. Use [§4.1.11](#selector-cases) to test list identity, end, short ID and zero-consumption handoff.
 
 All ten placements use `TRAILER_AFTER_BLOCK`. Resolve each anchor within its owner (eight fields and two oneofs). In segment order, compare targets with field references back to the same placement. All 24 segments and 27 target fields agree. For each matching layout, compare the ordered target list to the suffix of its field steps.
 
@@ -510,6 +510,47 @@ These cases challenge [#29](https://github.com/odango-chan/jiesheng-codec/pull/2
 **Additional contrasts.** For RX-07 disorder use Registration Accept `4B 01 01 7D 00 03 01 00 00`. Check against the table order of #101 before #102. Keep #102 then skip out-of-order non-CR #101, ending at 72. For RX-03 also try `7D 00 06 01 00 00 02 00 01 4B 01 01`. The second inner header declares one unavailable octet. Finish at 72 and read the outer 4B there, ending at 96. Never borrow 4B.
 
 **Finite arithmetic checks · 2026-12-29.** Independently compare physical-rank filtering with prefix selection then filtering. Enumerate lengths 0–6 over two valid values, one malformed optional value and one unrelated ignored key, with N=1,2,3. All 16,383 combinations agree. Compare outer mask classification and inner TLV-E classification for all 256 octets. Outer counts are 128 single-octet, 112 TLV and 16 TLV-E. CR counts are 18 outer and 2 inner. For every remaining size r=0–255 and L16=0–65535, compare the guarded subtraction with mathematical total width. All 16,777,216 pairs agree. At r below 3, length is a dummy enumeration input and cannot be read. These checks cover arithmetic and projection only. The vectors above remain runtime NOT_RUN.
+
+<a id="selector-cases"></a>
+
+### 4.1.11 NAS-R02/R03 · Shared and directional selection · PROPOSED
+
+Use [Profile #27](https://github.com/odango-chan/jiesheng-codec/pull/27), [key semantics](../../design/schema/semantic-contracts.md#choice-key) and [SP-01–06](../../verification/formal/formal-verification.md#selector-proof). The following fragments start at bit 0. Ends are exclusive. Check list, branch, facts, cursor and error independently of re-encoding. A boundary probe carries no claim about the complete procedure or embedded value.
+
+**Source → IR → bound row.** The [registry](../../../examples/NAS/schema/nas_rules.proto#L808) declares sharing at lines 808 and 3809. The [5GSM source](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2581-L2602) reads eight bits, while field #8 expects logical 0A. Resolve both presence and width rules through the formatted key. Check the same ownership model on [5GMM](../../../examples/NAS/schema/nas_5gmm_ies.proto#L3676-L3717).
+
+```text
+AA     = take8(b) → classify(b) → Nibble(A) → (AA-Pending, NoLength, #8, view(b,01))
+CIoT   = take8(b) → (b & E0) >> 5 → 1 → (SMS, Bound(parent), view(b,1F), rest)
+ePCO   = (phase, StaticLoad(direction), Fact(item.id)) → (CaseId, L, branch, action)
+Req#13 = (Additional, UL, 0023) → (UL23, L8,  SupportRules #3, ignoreExtraContents)
+Acc#19 = (Additional, DL, 0023) → (DL23, L16, RulesValue,      exactChild)
+```
+
+The last two rows instantiate [Modification Request](../../../examples/NAS/schema/nas_5gsm.proto#L259-L275) and [Establishment Accept](../../../examples/NAS/schema/nas_5gsm.proto#L1193-L1209). The DL row is a required design target. The [v8 value union](../../../examples/NAS/schema/nas_5gsm_ies.proto#L724-L807) offers UL #3/#4 for 0023/0024 and no corresponding typed DL pair. Neither the unknown member nor the fixed 8-bit annotation repairs that conflict. Reject full-scope Load until a versioned correction.
+
+| ID | Input or mutation | Expected observation |
+| --- | --- | --- |
+| SC-01 | `A1 50 01 01` | Pending, no L. Next IEI at 8, L at 16, service status at [24,32). |
+| SC-02 | `AF`, `A0`, `0A` | AF sends canonically as A1. A0 has a reserved value. 0A misses the nibble key. Neither latter input yields a valid pending fact. |
+| SC-03 | `F2` | Select 5G-GUTI #12 by 2, preserve upper bits for the child. This prefix alone cannot succeed as a complete identity. |
+| SC-04 | `20 01`, `20` | CIoT SMS body [8,16) versus missing body. Keep the separate 3/2/3 range dispute open for the other layout. |
+| SC-05 | `40, Ignore, 70` / `70` | Effective FollowedBy passes both. Wire adjacency fails the first. Bidirectional AdjacentPairs fails the second. |
+| SC-06 | `7B 00 04 80 00 23 00` | UL23, L8=0, end 56. Under DL the second L octet is missing at 56. No retry. |
+| SC-07 | `7B 00 09 80 00 23 00 04 01 00 01 40` | DL23, L16=4, RulesValue [64,96). No second IE header. |
+| SC-08 | `7B 00 05 80 00 23 01 FF` | UL ignores contents [56,64). Never deliver FF as a DL value. |
+| SC-09 | Replace 23 by 24 in SC-06/07 | UL support #4 versus DL flow descriptions. Check framing before value validity. |
+| SC-10 | `7B 00 04 80 00 0D 00` | UL DNS IPv4 request in Additional. Handoff at 32, ID consumed once, end 56. |
+| SC-11 | `7B 00 01 80` / `7B 00 02 80 00` | End at 32 without probe versus short ID at 32. Never borrow the next IE. Apply only certified outer recovery. |
+| SC-12 | Encode DL23 with UL support, or write bit 01 twice | Reject branch disagreement before output. Reject duplicate ownership at Load. |
+| SC-13 | Interleave UL23 and DL23. Fail after a probe or mask merge. | Keep separate CaseIds. Restore the failed frame, preserve diagnostic position and spent work. |
+
+**Static checks at 9b825fa.** These are finite comparisons. SC-01–13 remain unexecuted Codec cases.
+
+- Against [TS 24.501 Table 9.11.2.10.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=876), partition all 256 heads into 16 A-, 5 short L, 1 long L and 234 other codes. Of the 16, eight carry SLAPI=1 and only A1 also clears spare. Each 3-bit projection (07 or E0) maps 32 heads to each code.
+- For F0/0E/01, combine 8 offsets × 256 source octets × 256 surrounding patterns. All 524,288 insertions preserve external bits. Compare the intersection formula to enumeration for masks 00,01,07,0E,0F,1F,E0,F0,F8,FF and every normalized pattern pair (143,641 comparisons). Compare pending-state scanning with the projected forward predicate for 5,461 sequences of length 0–6 over ignore, 40, 70 and other. No mismatches.
+- Match the 15 direct 7B sites in nas_5gsm.proto (7 UL, 8 DL). Compare the 16 registry rows plus default with [TS 24.008 V19.5.0 §10.5.6.3](https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/19.05.00_60/ts_124008v190500p.pdf#page=659) over 131,072 direction/ID pairs. L16 applies to 0041,0051,0056 both ways and additionally 0023,0024,0030,0031,0032 DL. All widths agree. This says nothing about legality or typed branch coverage.
+- Per direction the container table covers 0001–002B, 0030–0032, 0035–0041, 0047–004A, 0050–0052, 0056–0058 and FF00–FFFF (325 codes including reserved and operator codes). These do not intersect the four checked protocol IDs C021, C023, C223, 8021. The 65,207 remaining codes are unclassified by this comparison. Do not infer rejection or complete namespace coverage.
 
 ## 5. NAS-to-CoreSyntax mapping deliverable
 

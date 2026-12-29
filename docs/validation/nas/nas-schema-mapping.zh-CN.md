@@ -333,7 +333,7 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 在 [Registry v8](../../../examples/NAS/schema/nas_rules.proto) 的每个布局内按声明顺序展开嵌套步骤。被引用的布局只在自身定义处计数。205 个布局共 905 步，用到九种声明中的七种。见[步骤清单](../../design/generic-codec/grammar-coverage.zh-CN.md)。80 处重复中，53 处按 `CONTAINER_END` 终止，26 处按 `ELEMENT_COUNT` 终止，1 处按 `NEXT_MARKER` 终止。
 
 - 按容器结束的重复中，只有 `ExtendedCagInformationListEntry.cag_ids` 在同一展开布局内还有后续非 END 步骤。当 `lci=1` 且 `caili=1` 时，第一段列表要受 `length_of_cag_id_list` 限制。若使用整个条目的终点，就会吞掉下一段长度和列表。该长度字段出现时，将零长度作为反例测试。
-- `R-EPCO-CONTAINER-LAYOUT` 在元素边界前瞻两个字节，检查八种标记。遇到 `0x0023` 等匹配值时停在标记之前，由 `additional_parameters` 消费一次。还需测试只剩一个字节时不会越过父边界。
+- `R-EPCO-CONTAINER-LAYOUT` 的八个 NEXT_MARKER 值仅为历史子集。按[§4.1.11](#selector-cases)检查列表归属、结束、短 ID 和零消费交接。
 
 十条 Placement 都使用 `TRAILER_AFTER_BLOCK`。在所属类型内解析锚点，得到八个字段和两个 oneof。按分段顺序核对目标与字段对同一 Placement 的反向引用，24 个分段和 27 个目标字段全部对应。若有对应布局，再把有序目标列表与布局字段步骤的后缀比较。
 
@@ -513,6 +513,47 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 **补充对照。** RX-07 的乱序片段改用 Registration Accept `4B 01 01 7D 00 03 01 00 00`。按表中 #102 在 #101 之后的顺序检查。先保留 #102，再跳过乱序的非 CR 项 #101，终点 72。RX-03 另测 `7D 00 06 01 00 00 02 00 01 4B 01 01`。第二个内层头声明还需一个字节，容器内已无余量。在 72 结束内层并读取外层 4B，终点 96。禁止借用 4B。
 
 **有限算术检查 · 2026-12-29。** 对照按物理名次过滤与先取前缀再过滤。字母表含两个有效值、一个畸形可选值及一个无关忽略键。枚举长度 0–6，N=1,2,3。共 16,383 组一致。对全部 256 个字节比较外层掩码与内层 TLV-E 分类。外层单字节 128、TLV 112、TLV-E 16，CR 分别为外层 18、内层 2。对剩余量 r=0–255 与 L16=0–65535 的组合，比较受保护减法和数学总宽度。16,777,216 组均一致。r 小于 3 时长度仅为枚举占位，禁止实际读取。本轮仅检查算术与投影，上述向量的运行时状态仍为 NOT_RUN。
+
+<a id="selector-cases"></a>
+
+### 4.1.11 NAS-R02/R03 · 共享及方向选择 · 提案
+
+采用 [Profile #27](https://github.com/odango-chan/jiesheng-codec/pull/27)、[键语义](../../design/schema/semantic-contracts.zh-CN.md#choice-key)及 [SP-01–06](../../verification/formal/formal-verification.zh-CN.md#selector-proof)。下列片段从位 0 开始，终点不含在区间内。独立检查所属列表、分支、事实、游标和错误。边界探针不判定完整流程或嵌入值是否合法。
+
+**源声明 → IR → 绑定行。** [注册表](../../../examples/NAS/schema/nas_rules.proto#L808) 在第 808 和 3809 行声明共享。[5GSM 源](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2581-L2602) 读取八位，字段 #8 使用逻辑值 0A。通过带格式的键同时解析存在性和宽度规则。在 [5GMM](../../../examples/NAS/schema/nas_5gmm_ies.proto#L3676-L3717) 上检查同一所有权模型。
+
+```text
+AA     = take8(b) → classify(b) → Nibble(A) → (AA-Pending, NoLength, #8, view(b,01))
+CIoT   = take8(b) → (b & E0) >> 5 → 1 → (SMS, Bound(parent), view(b,1F), rest)
+ePCO   = (phase, StaticLoad(direction), Fact(item.id)) → (CaseId, L, branch, action)
+Req#13 = (Additional, UL, 0023) → (UL23, L8,  SupportRules #3, ignoreExtraContents)
+Acc#19 = (Additional, DL, 0023) → (DL23, L16, RulesValue,      exactChild)
+```
+
+末两行分别实例化[修改请求](../../../examples/NAS/schema/nas_5gsm.proto#L259-L275)和[建立接受](../../../examples/NAS/schema/nas_5gsm.proto#L1193-L1209)。DL 行是待满足的设计目标。[v8 值联合](../../../examples/NAS/schema/nas_5gsm_ies.proto#L724-L807) 对 0023/0024 提供 UL #3/#4，缺少对应的两个类型化 DL 分支。未知成员及固定 8 位注解都无法修复该冲突。版本化修订前拒绝全范围加载。
+
+| ID | 输入或变异 | 预期观察 |
+| --- | --- | --- |
+| SC-01 | `A1 50 01 01` | 待处理，无 L。后项 IEI 在 8，L 在 16，服务状态在 [24,32)。 |
+| SC-02 | `AF`、`A0`、`0A` | AF 规范发送为 A1。A0 值保留。0A 未命中半字节键。后两者都不产生有效待处理事实。 |
+| SC-03 | `F2` | 以 2 选择 5G-GUTI #12，保留高位给子节点。仅此前缀不能作为完整身份成功。 |
+| SC-04 | `20 01`、`20` | CIoT SMS 主体 [8,16) 与主体缺失。另一布局的 3/2/3 位段争议单独保留。 |
+| SC-05 | `40, Ignore, 70` / `70` | 有效序列的 FollowedBy 均通过。线序邻接拒绝前者。双向 AdjacentPairs 拒绝后者。 |
+| SC-06 | `7B 00 04 80 00 23 00` | UL23，L8=0，终点 56。按 DL 解读时在 56 缺少第二个 L 字节。禁止重试。 |
+| SC-07 | `7B 00 09 80 00 23 00 04 01 00 01 40` | DL23，L16=4，RulesValue [64,96)。没有第二层 IE 头。 |
+| SC-08 | `7B 00 05 80 00 23 01 FF` | UL 忽略内容 [56,64)。禁止把 FF 交付为 DL 值。 |
+| SC-09 | 将 SC-06/07 中的 23 换成 24 | UL 支持 #4 与 DL 流描述。先检查分帧，再判值是否合法。 |
+| SC-10 | `7B 00 04 80 00 0D 00` | UL DNS IPv4 请求归入 Additional。在 32 交接，ID 只消费一次，终点 56。 |
+| SC-11 | `7B 00 01 80` / `7B 00 02 80 00` | 到 32 直接结束与在 32 遇短 ID。禁止借用下一 IE。仅允许范围已确定的外层恢复。 |
+| SC-12 | 用 UL 支持分支编码 DL23，或对 01 位写两次 | 输出前拒绝分支冲突。Load 拒绝重复所有权。 |
+| SC-13 | 交错执行 UL23 和 DL23。在前瞻或掩码合并后失败。 | 分别持有 CaseId。恢复失败帧，保留诊断位置和已耗工作量。 |
+
+**9b825fa 静态核对。** 以下为有限比较。SC-01–13 尚未执行 Codec 测试。
+
+- 对照 [TS 24.501 表 9.11.2.10.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=876)，256 个首字节分为 16 个 A-、5 个短 L、1 个长 L 及 234 个其他代码。16 个中八个 SLAPI=1，只有 A1 同时清零备用位。两个 3 位投影（07 或 E0）的各代码均对应 32 个首字节。
+- 对 F0/0E/01 组合 8 种偏移 × 256 个源字节 × 256 种邻位模式。524,288 次插入均保持外部位。以掩码 00,01,07,0E,0F,1F,E0,F0,F8,FF 的全部归一化模式对照枚举和交集公式（143,641 次比较）。对忽略、40、70、其他组成的 5,461 条长度 0–6 的序列，比较待配对扫描与投影后的单向谓词。未发现差异。
+- 核对 nas_5gsm.proto 中 15 个直接 7B 使用点（7 UL、8 DL）。按 [TS 24.008 V19.5.0 §10.5.6.3](https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/19.05.00_60/ts_124008v190500p.pdf#page=659) 比较注册表 16 行及默认值，覆盖 131,072 个方向/ID 组合。双向的 0041,0051,0056 使用 L16，DL 另有 0023,0024,0030,0031,0032。宽度全部一致。该比较不判定合法性或值分支覆盖。
+- 每方向容器表覆盖 0001–002B、0030–0032、0035–0041、0047–004A、0050–0052、0056–0058 和 FF00–FFFF（325 个代码，含保留及运营商代码）。与核对的四个协议 ID C021、C023、C223、8021 无交集。此比较未分类其余 65,207 个代码。不得据此推导拒绝或命名空间已完整覆盖。
 
 ## 5. NAS 到 CoreSyntax 的映射交付物
 

@@ -285,7 +285,7 @@ V1 Load returns one ProfilePlan, not separately compiled and duplicated plans fo
 - Field/Rule/Region/Placement metadata tables;
 - subplan references and complete provenance relations.
 
-A MessageEntry may reference a shared NestedValuePlan. A shared structure is normalized once within a ProfilePlan; multiple references must not create semantically divergent copies. Any future cross-Profile cache requires a complete Profile/Schema/Registry/semantic-version cache key and a separately specified lifecycle.
+Normalize a shared structure once as a template. Each MessageEntry binds its own static parameters. A NestedValuePlan may be shared only for equivalent bindings, including selector outcomes, framing, observations and receive policy (§4.5). Retain each use site's provenance. A future cross-Profile cache also needs complete Profile, Schema, Registry and semantic-version identity and its own lifecycle.
 
 Each Decode/Encode invocation creates its own CallState: Cursor, current MessageEntry, InstancePath, fact environment, repeat index, temporary output/value, and resource accounting. CallState never mutates the shared ProfilePlan. The ProfilePlan is a DAG whose nodes may have multiple parents, but arbitrary cycles are forbidden. Recursive Schema is rejected at Load in V1 unless an explicit recursive-reference contract is separately accepted.
 
@@ -452,6 +452,8 @@ Evaluate in declared order after the tail check and before committing the scope.
 
 - `AtMostOne(F)` holds iff the sum of presence indicators over distinct slots in F is at most one. The empty selection passes this check. A required Choice must independently select one branch.
 - `AdjacentPairs(X,a,b)` uses ordered keys X and distinct constants a and b. At every index i, key a requires a following b and key b requires a preceding a. Both neighbors must exist when required. Other keys remain unconstrained. Scan once in order with one pending index. A one-way relation requires a separate source mode.
+
+- `FollowedBy(X,a,b)` requires only ∀i < size(X), X[i]=a ⇒ i+1 < size(X) ∧ X[i+1]=b. Check pending a at exit. Bind X explicitly to wire order, effective receive order or emitted order. Never infer the converse or silently weaken AdjacentPairs.
 - Charge one check plus each inspected slot or key. Empty check lists add no work. A cycle or an absent direction policy is a Load error.
 
 ### 4.4 BoundedRegion and length semantics
@@ -474,13 +476,40 @@ Required theorems: no overflow, prefix/child boundary agreement, no overread/ove
 
 ### 4.5 Choice and discriminator
 
-SelectorSpec defines selector type, exactly one SelectorSource, branch mapping, unknown selector behavior, unique-vs-priority selection, and branch-specific region contract. SelectorSource is one of: AtCursor(width), which Choice consumes before the branch; AvailableFact(FactId), which was already decoded/derived and consumes no additional bits; or Positioned(PlacementRef), which reads a declared positioned region with explicit ownership and cursor effects.
+<a id="choice-key"></a>
 
-For a unique choice, exactly one branch predicate is true. Zero matches is NoBranch; multiple matches is AmbiguousBranch. For priority choice, priority order is part of the source contract and the first true branch is selected. Unknown dependencies produce UnknownSelection, not false.
+**RV-06 · NAS-R02/R03 · PROPOSED.** A CHOICE selects one value branch. Its selector computes one typed key. A physical field may supply only part of that key. The selected case must fix framing before any dependent length or branch input is consumed. The following contract covers a scalar as a one-component tuple.
 
-Encode selects the branch from the typed OneOf value or declared selector and verifies they agree. Decode reads the selector under a bounded pre-read rule, chooses the corresponding branch, and returns selected BranchId and value. Branch execution cannot reinterpret or overwrite selector bits unless shared ownership is explicit.
+#### 4.5.1 Key and decision
 
-Required theorems: deterministic selection, selector/OneOf consistency, no branch ambiguity, unknown selector rejection, and branch-local boundary preservation.
+```text
+SelectorSpec = (nonempty ordered components, cases, mode, onMiss)
+key = (eval(c1), …, eval(ck))
+decision = (CaseId, optional BranchId, lengthForm, regionRule, ownership, disposition)
+lengthForm = NoLength | Prefix(width, unit, origin) | Bound(reference)
+```
+
+Each component has a domain, source and optional projection. Sources are a typed StaticLoad constant, `AvailableFact(FactId, InstancePath)`, `AtCursor(width)`, a bounded shared-span view or `Positioned(PlacementRef)`. AtCursor owns an independent prefix. A fact, constant or view advances zero bits. Positioned must specify its physical owner and cursor effect. Multiple components reading one span reuse one acquisition. The key includes the format or namespace where equal numeric codes would otherwise collide.
+
+Resolve components in dependency order within the current instance. Decode may only use facts already available or safe bounded probes whose address and extent are independent of this decision. Reject cycles and missing required derivations at Load. An unexpectedly unavailable fact at execution is InvalidConditionState. It cannot select a fallback. A static message direction survives both operations. Calling Encode or Decode does not determine that direction.
+
+In Unique mode require disjoint predicates on reachable complete keys. For masked patterns on one word, with values already masked, intersection is possible exactly when `((v1 XOR v2) AND m1 AND m2) = 0`. Check other components and domain restrictions before reporting a conflict. Priority mode requires an explicit total order and chooses the first true case. Check effective domains after subtracting earlier cases. Never infer priority from declaration order.
+
+Select a single row before evaluating any dependent presence, length width or branch. All consumers reference the same CaseId. Apply regionRule after checking the selected prefix or bound. A missing L, an encoded zero L and an empty value have different observations. A non-value action has no BranchId. Only a **complete unmatched key** may use onMiss. Bind rejection (UnknownWireDiscriminator), explicitly bounded retention or authorized skip (§4.7.1). An ambiguous match, unsupported known row, malformed selected value or resource failure never triggers another case.
+
+#### 4.5.2 Shared spans
+
+Let p be the bit position at the span owner, E the exclusive active end and w the width. Require `0 < w ≤ E − p` after checking p lies in the region. Number bit positions from the first wire bit. For a word x assembled in declared order, a contiguous mask m starting at shift s from the least significant bit yields `(x AND m) >> s`. Check width, shift and range before extraction or insertion. Preserve the original span separately from the normalized fact.
+
+- **Parent consumes.** The parent advances to p+w once. A branch reads the shared bits through the saved view. Its continuation starts at p+w or after a separately declared prefix. No rewind.
+- **Branch consumes.** The parent probes without advancing. The selected branch starts at p, claims the same span once and continues at p+w. A registered skip must own the span on its path. On every successful path the sum of cursor deltas attributable to this span is w.
+- **Encode.** Assign one primary writer per active bit. Masks for the key, value, constants and spare bits are pairwise disjoint and cover the owned span. Combine checked contributions by bitwise OR and preserve all external bits. Observers may overlap but never write. One owner commits the assembled span.
+
+#### 4.5.3 Directional agreement and failure
+
+Encode fixes the static tuple components first. Derive writable components from the selected oneof only if its inverse is unique or a canonical send key is declared. Otherwise require an explicit typed key. Validate every supplied field and the forward decision against the branch, encoded width, measured extent and transmit domain. Direction is never synthesized from a branch. Reject absent, conflicting or nonrepresentable choices before publishing output.
+
+Decode reports the selected branch and its bounded value, or the explicitly bound non-value disposition. A candidate row uses only the current frame. Check each read, probe, comparison and allocation against §7. Charge work for probes and count newly covered wire octets once. Bound lookup by the finite case table. On failure preserve the failing path and bit position, restore the checkpoint including masks and facts, and keep charges. Only an enclosing authorized receiver rule can recover at a certified end.
 
 ### 4.6 Presence, wire conditions, and semantic-only applicability
 

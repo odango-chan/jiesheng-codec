@@ -21,7 +21,7 @@ Scope for every row is the design delta against [dev 9b825fa](https://github.com
 | RV-03 | V §1, E §7 · CONDITION | C5 → indexed facts §1.6, §4.6 | `rules::resolve`, `FactEnv` | T4 | LD-F, AR-D |
 | RV-04 | V §3, E §7 · SEQUENCE, R8 | C2 → exit checks §§4.3–4.3.1 | `layout::finish` | T3/T4 | NAS §4.1.9, LD-F |
 | RV-05 | E §6 · SEQUENCE OF, COUNT | C6 → occurrence binding §§4.7–4.7.1 | `layout::repeat` | T3/T4 | NAS-R01, PM-X, NN-P/X, PF-G |
-| RV-06 | E §5 · CHOICE, oneof | C4 → selector source §4.5 | `layout::select` | T3/T4 | NN-P/X, LD-B |
+| RV-06 | E §5 · CHOICE, oneof | C4 → typed key and span §4.5 | `layout::select` | T3/T4 | NAS-R02/R03, NN-P/X, LD-B |
 | RV-07 | L §2, K §9.1 · profile bindings | C7 baseline, C9/C10/C11 → ownership and dispatch §§4.8–4.12 | `descriptor::read`, `load::lower`, `plan::bind`, `plan::dispatch`, `adapter::handoff` | T0/T1/T3 | LD-P/X/D, AR-T, P01–P10 |
 
 [WIRE](../../../design/generic-codec/wire-primitives-design.md) · [AR, PM and R8](../../../validation/nas/nas-schema-mapping.md#nas-review) · [P01–P10](../../../validation/nas/placement-vectors.json) · [NN](../../../validation/newnas/README.md) · [PF](../../../validation/pfcp/README.md). Use the full ID as the join key. A suffix sequence such as NN-P/X refers to NN-P and NN-X. Record future review and execution evidence under §4 below.
@@ -29,6 +29,11 @@ Scope for every row is the design delta against [dev 9b825fa](https://github.com
 **NAS-R01 · RV-02/03/05/07 · PROPOSED · independent re-review pending.** [Finding #29](https://github.com/odango-chan/jiesheng-codec/pull/29) · [NAS binding #27](https://github.com/odango-chan/jiesheng-codec/pull/27) · E §6.1 → [LD-R](../../../design/schema/compilation-design.md#ld-r) → [C3/C5/C6/C11](../../../design/schema/semantic-contracts.md#receive-policy) → [Rust §10.2.1](../../../design/generic-codec/rust-runtime.md#rx-frame) → [RX-P1–RX-P6](../formal-verification.md#rx-proof) → [RX-01–RX-10](../../../validation/nas/nas-schema-mapping.md#rx-cases). Track physical ranks, effective facts, diagnostics and charged intervals. Lean NOT_MODELED · Rust NOT_IMPLEMENTED · runtime NOT_RUN.
 
 **NAS-R01 · RV-02/03/05/07 · 提案 · 待独立复审。** 同一条记录的中文入口为[接收语义](../../../design/schema/semantic-contracts.zh-CN.md#receive-policy)、[Rust 检查点](../../../design/generic-codec/rust-runtime.zh-CN.md#rx-frame)、[证明任务](../formal-verification.zh-CN.md#rx-proof)和[验证判据](../../../validation/nas/nas-schema-mapping.zh-CN.md#rx-cases)。核对物理名次、有效事实、诊断及计费区间。未建模、未实现、未运行生产验证。
+
+**NAS-R02 · RV-01/03/04/06 · NAS-R03 · RV-02/03/05/06/07 · PROPOSED** · [#29](https://github.com/odango-chan/jiesheng-codec/pull/29) · [Profile #27](https://github.com/odango-chan/jiesheng-codec/pull/27) · v8 @ 9b825fa3c61c2a7cc7b39a11663bb8852c2178a5
+
+- [Key](../../../design/schema/semantic-contracts.md#choice-key) → [LD-S](../../../design/schema/compilation-design.md#ld-s) → [Rust](../../../design/generic-codec/rust-runtime.md#selector-frame) → [SP-01–06 · T0–T8](../formal-verification.md#selector-proof) → [SC cases](../../../validation/nas/nas-schema-mapping.md#selector-cases). Static checks only. Source correction, proof and re-review pending.
+- [选择键](../../../design/schema/semantic-contracts.zh-CN.md#choice-key) → [LD-S](../../../design/schema/compilation-design.zh-CN.md#ld-s) → [Rust](../../../design/generic-codec/rust-runtime.zh-CN.md#selector-frame) → [SP-01–06 · T0–T8](../formal-verification.zh-CN.md#selector-proof) → [SC 案例](../../../validation/nas/nas-schema-mapping.zh-CN.md#selector-cases)。仅有静态检查。源修订、证明和复审待完成。
 
 ## 1. Evidence baseline
 

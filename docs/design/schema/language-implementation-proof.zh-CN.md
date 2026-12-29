@@ -19,10 +19,12 @@
 | RV-03 | 谁决定存在性？ | 区分线缆证据、类型化存在性与适用性元数据。 | 判定需要调用方补充状态或误读前一重复实例。 |
 | RV-04 | 何时检查一致性？ | 给 SEQUENCE 增加分方向退出断言。消费决策必须提前完成。 | 断言反过来选择布局，或退出时依赖仍不可用。 |
 | RV-05 | 重复字段够用吗？ | 保留物理顺序并导出有效字段。 | 重复项覆盖首值、标记消费两次或循环失去进展。 |
-| RV-06 | 谁拥有选择位？ | 绑定唯一来源和物理消费者。发送时独立检查分支一致性。 | 键重叠、静默回退或再次推进。 |
+| RV-06 | 哪些事实选择值？ | 每个出现实例绑定一个类型化元组和一项决策。每段只有一个消费者。发送时检查逆映射。 | 格式或方向丢失、宽度冲突、重复推进。 |
 | RV-07 | 协议适配止于何处？ | Load 绑定 Profile 规则。保留 C7 作对照。原始字节用 C9，有合同的外部解释用 C10。 | 争议布局、不支持路径或外部值被静默当作已验证。 |
 
 **NAS-R01 · 提案 · 待复审。** 沿 RV-02/03/05/07 核对[编写规则 §6.1](encoding-rules.zh-CN.md)、[LD-R](compilation-design.zh-CN.md#ld-r)、[语义 §4.7.1](semantic-contracts.zh-CN.md#receive-policy)、[Rust §10.2.1](../generic-codec/rust-runtime.zh-CN.md#rx-frame)、[证明任务 §12.2](../../verification/formal/formal-verification.zh-CN.md#rx-proof)与 [NAS 判据](../../validation/nas/nas-schema-mapping.zh-CN.md#rx-cases)。用首项畸形、后项有效的重复输入分别检查有效字段、物理区间及计费。
+
+**RV-06 · NAS-R02/R03。** 沿[声明](encoding-rules.zh-CN.md#selector-authoring)、[语义](semantic-contracts.zh-CN.md#choice-key)、[加载](compilation-design.zh-CN.md#ld-s)、[Rust 帧](../generic-codec/rust-runtime.zh-CN.md#selector-frame)、[证明方案](../../verification/formal/formal-verification.zh-CN.md#selector-proof)及[NAS 案例](../../validation/nas/nas-schema-mapping.zh-CN.md#selector-cases)追踪同一 CaseId。首次依赖读取前，宽度和值分支必须一致。
 
 ### 自审结论与剩余证据
 

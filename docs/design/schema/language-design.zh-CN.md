@@ -75,7 +75,7 @@ message Plain5gmmHeader {
 | Boolean / Integer / Enumerated | 位宽、符号、数值映射 | 未知枚举值、越界、零值存在性 |
 | Bits / Octets | 位数或长度来源、位序 | 截断、填充、父边界 |
 | Sequence | 字段顺序、结束条件 | 重叠、遗漏、尾部剩余 |
-| Choice / Selector | 选择值来源、分支映射、消费所有权 | 未知选择值、冲突、越界 |
+| Choice / Selector | 有序的类型化键分量、分支谓词、分帧规则、值分支或接收动作、位段所有者 | 分量缺失、键歧义、分帧冲突、越界 |
 | SequenceOf / Count | 元素类型、计数来源、终止方式 | 零计数、无进度、数量不符 |
 | Length / Boundary | 单位、宽度、包含范围、父边界 | 溢出、截断、剩余 |
 | Presence / Condition | M/C/O、识别依据、谓词作用域及用途 | 缺失、未知、前向依赖 |

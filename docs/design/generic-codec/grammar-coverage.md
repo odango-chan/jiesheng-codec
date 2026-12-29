@@ -112,7 +112,7 @@ A known b can still leave two choices under a one-way relation. For example, whe
 |---|---|---|
 | C2 → C5 → C2 | Unconditional facts at join are the intersection over paths. | Skips cannot fabricate defaults. |
 | C3 → C6 → C8 | Child region [q,u). Require q ≤ pᵢ < pᵢ₊₁ ≤ u or a decreasing count for zero-width items. | Disjoint intervals telescope to final end minus q. Enforce both count and exact end where both declared. |
-| C4 → C7 | Parent advances shared first byte once. Selector and value write masks are disjoint. | Shared reads do not duplicate writes. |
+| C4 → C7 | One declared owner advances the shared span. Parent take and branch take are alternative layouts. | Borrowed views never advance. Active write masks partition the span. |
 | C2 + C7 | Anchor at block end. Keep sequence alone when guards, fields, bits, order and ends coincide. Otherwise prove disjoint roles. | Execute trailer once for empty, absent and selected alternatives. Reject unproven overlap. |
 | C6 → C11 → C5 | Receive by key until parent end and retain counts and order. Emit using the declared output order. Specify duplicate, unknown and alias policies. | Each successful tagged dispatch consumes at least its tag. Exact replay of noncanonical order requires retention. |
 | C3 → C9/C10 | Nonfinal child cannot take all remaining bytes. Pass exact slice and remaining budget. | External consumption cannot reach siblings. |
@@ -137,7 +137,9 @@ Read [§§4.3.1 and 4.7.1](../schema/semantic-contracts.md) for the two candidat
 | RV-05 | C3 + C6 | For two-octet elements, stop before a sibling-owned FF marker. | Strict rejects one residual byte without a marker. Never search the next region. |
 | RV-02/05 · NAS-R01 | C3 + C6 + C8 | FinishTail consumes a certified residual to the exact child end. Resume the sibling there. | The same residual cannot satisfy a count, a marker or a truncated outer extent. |
 | RV-03/05 · NAS-R01 | C6 + C5 + C2 | Two counted entries, first excluded. Only index 1 exports a value. | A guard cannot reuse index 0. Exhaustion during Skip fails the call. |
-| RV-06 | C4 + C7 | A parent consumes A3 once. Disjoint F0 and 0F masks yield key A and payload 3. | A second cursor advance or overlapping writers fail Load. Selected key A with a B value fails Encode. |
+| RV-06 | C4 + C7 | Synthetic A3 splits into key A and value 3. Either owner advances eight bits once. | Two owners or overlapping writers fail Load. Key A and branch B fail Encode. |
+| NAS-R02 | C4 + C5 + C3 | Project the formatted key before L. A1 ends at bit 8. | Octet 0A cannot select Nibble A. Missing L differs from zero L. |
+| NAS-R03 | C11 + C6 + C4 + C3 | Bind direction at the use site. Classify the list before mapping ID to width and value. | A shared ID-only row loses the downlink branch. Eight markers miss 000D. |
 | RV-07 | C2 + C7 | Empty variable block ends at the anchor. Its single following octet has one owner. | A second active trailer or an unowned gap fails Load. Exclude the path if coverage cannot be established. |
 | RV-07 | C3 + C9/C10 | Preserve 00 02 as two opaque octets or require a contracted decoder to consume both. | A delegate returning one octet consumed fails. No implicit switch to opaque on failure. |
 

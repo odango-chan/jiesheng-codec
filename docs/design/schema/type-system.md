@@ -67,7 +67,7 @@ SEQUENCE declaration order is independent of Protobuf field numbers. NAS optiona
 
 SEQUENCE_OF SIZE constrains element count and does not generate Count. Count prefixes, field references, fixed counts and bounded end are candidate termination sources. Zero count executes no elements. When both count and length bounds exist, satisfy both; exhaustion cannot silently accept a short count. Zero-width elements are permitted only with finite resource-bounded counts. Remainder loops must make positive progress on every iteration.
 
-CHOICE selectors may come from previously parsed fields or bounded lookahead. Lookahead consumes no bits; the branch consumes the shared selector field. An independent selector prefix is consumed by the outer structure, not again by the branch. Encode checks agreement between selected object branch and selector. Unknown branches follow explicit protocol rules; never guess or skip an indeterminate width.
+A CHOICE holds exactly one active value alternative. A Selector produces one typed key, possibly a tuple. Each component has a domain and a source. Keep bit width and format when numeric values coincide. A shared view borrows bits from one physical owner. The parent may consume and lend the view, or probe and let the branch consume. An independent prefix has its own consumer. Encode checks the full key against the object. An authorized skip creates no oneof member. See [§4.5](semantic-contracts.md#choice-key).
 
 | Candidate vector | Expected |
 |---|---|
@@ -140,7 +140,7 @@ Remediation principles:
 2. Add an independent integer representation parameter; do not infer wire two's complement from a Protobuf scalar.
 3. REJECT_UNKNOWN alone is insufficient. Distinguish rejection, protocol mapping and explicit raw representation; the latter two require object contracts.
 4. Keep LENGTH and BOUNDARY independent of the SEQUENCE_OF termination oneof so count and length constraints can coexist.
-5. Distinguish CHOICE field reference, independent prefix and bounded lookahead; specify consumption ownership and avoid duplicate CASE declarations.
+5. For CHOICE, check component availability, CASE domains, a unique consumer per span and one writer per active bit.
 6. Distinguish explicit zero from absent BITS, WIRE_VALUE and CASE using descriptor presence; zero width is invalid. END=false and SEQUENCE=false are not valid enabling declarations.
 
 These are expressibility gaps, not established Codec defects. Revise candidate options and positive/negative CI fixtures before the NAS profile. Do not change production code or freeze definitions.

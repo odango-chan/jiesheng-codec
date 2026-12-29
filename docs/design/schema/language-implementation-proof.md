@@ -19,10 +19,12 @@
 | RV-03 | What controls presence? | Separate wire evidence, typed presence and applicability metadata. | A decision depends on missing caller state or a prior repetition. |
 | RV-04 | Where should consistency run? | Add directional exit checks to SEQUENCE. Keep consumption decisions earlier. | A purported assertion selects layout or requires facts unavailable at exit. |
 | RV-05 | Is a repeated field sufficient? | Keep physical order and derive effective fields. | A duplicate overwrites the first value, a marker is consumed twice or progress stops. |
-| RV-06 | Who owns the selector? | Bind one source and one physical consumer. Check branch agreement independently on send. | Overlapping keys, silent fallback or a second advance. |
+| RV-06 | Which facts select the value? | Bind one typed tuple and decision per occurrence. Assign one consumer per span. Check the inverse on send. | Losing format or direction, inconsistent width or a second advance. |
 | RV-07 | Where does protocol adaptation stop? | Bind profile rules at Load. Retain C7 as a comparison baseline. Use C9 for raw bytes and C10 for contracted external interpretation. | A disputed placement, unsupported path or external value is silently treated as verified. |
 
 **NAS-R01 · PROPOSED · re-review pending.** Follow RV-02/03/05/07 through [authoring §6.1](encoding-rules.md), [LD-R](compilation-design.md#ld-r), [semantics §4.7.1](semantic-contracts.md#receive-policy), [Rust §10.2.1](../generic-codec/rust-runtime.md#rx-frame), [proof tasks §12.2](../../verification/formal/formal-verification.md#rx-proof) and [NAS oracles](../../validation/nas/nas-schema-mapping.md#rx-cases). Challenge a malformed first occurrence followed by a valid duplicate. Inspect the effective field, physical span and charged work separately.
+
+**RV-06 · NAS-R02/R03.** Trace the same CaseId across [declaration](encoding-rules.md#selector-authoring), [semantics](semantic-contracts.md#choice-key), [Load](compilation-design.md#ld-s), [Rust frame](../generic-codec/rust-runtime.md#selector-frame), [proof plan](../../verification/formal/formal-verification.md#selector-proof) and [NAS cases](../../validation/nas/nas-schema-mapping.md#selector-cases). Width and value selection must agree before the first dependent read.
 
 ### Review outcome and remaining evidence
 

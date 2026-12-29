@@ -37,12 +37,33 @@ flowchart TD
 |---|---|
 | Selector | 局部起始八位组低三位；不越过父边界 |
 | Decode | 安全预读选择值；仅执行选定分支 |
-| Encode | 从 oneof 分支确定选择值；与分支内部字段一致 |
-| 共享八位组 | 预读不消费；由分支布局唯一消费 |
+| Encode | 检查给定键，或在固定绑定下由分支导出唯一键或规范键 |
+| 共享八位组 | 本布局中父节点前瞻，分支消费一次。父节点所有权见 §5.1。 |
 | 未知类型 | 由协议 Profile 明确处理；不得猜测结构 |
 | 边界 | 分支不得越过父区域；按声明检查剩余字节 |
 
 上述 oneof 只展示标准 Protobuf 对象结构。Selector 的类型化 Option 拼写尚未冻结，不能把字段编号 1/2/3 当作线上选择值。缺失首字节、选择值与对象分支冲突、分支越界均为候选负例。尚未执行编译或测试。
+
+<a id="selector-authoring"></a>
+
+### 5.1 RV-06 · 声明选择键及依赖该键的分帧规则
+
+字段出现位置绑定常量。字段类型声明其余键来源。每个 CASE 同时确定分帧规则与 oneof 分支。下面两个独立示例采用示意记法。未增加 Protobuf 选项。宽度单位均为位。
+
+```text
+Head = parent.take(8)
+CHOICE Unique KEY (Head & F0) >> 4
+  CASE A => NoLength, Small(value = Head & 0F)
+  MISS   => Reject
+
+Entry(direction) = SEQUENCE { id UInt16BE, body CHOICE }
+CHOICE Unique KEY (StaticLoad(direction), Fact(self.id))
+  CASE (Up,   0023) => Prefix(8, octets, value), Support
+  CASE (Down, 0023) => Prefix(16 BE, octets, value), Rules
+  MISS              => Reject
+```
+
+Head 中 A3 推进八位并返回 Small(3)。发送时一次合成 A0 和 03。Entry 的收发均使用所属字段绑定的方向。ID 只读一次。先定行，再读 L。仅将后续 L 个八位组作为 body 解码。Encode 计量所选 body，按同一行的宽度写 L。禁止读取尚未分帧的 body 来选择自身前缀。见[键语义](semantic-contracts.zh-CN.md#choice-key)和[加载检查](compilation-design.zh-CN.md#ld-s)。
 
 ## 6. SequenceOf、Count、Length 与 Boundary
 

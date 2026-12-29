@@ -153,7 +153,7 @@ Let `R(r,m)` relate Rust state r to model state m. It equates plan identity, liv
 | RV-03 | Induct over lexical bindings. Two environments equal on the declared read set produce the same decision. Distinguish absence, default and unavailable facts. | A previous instance changes a later decision. |
 | RV-04 | Induct over the staged prefix. Show the pairing scan agrees with the two neighbor predicates. A pending key at exit fails. No check can change the cursor. | A non-adjacent pair passes a set-based check. |
 | RV-05 | Induct on remaining count or region. Split on marker ownership. Prove stable projection of Keep items with original paths under §12.2. | An overwritten first value, compressed physical indices or zero-width iteration without descent. |
-| RV-06 | Partition by selector source and match result. Prove one physical consumption, one active branch and no effects from inactive branches. | A peeking parent and consuming child both advance. |
+| RV-06 | Partition complete typed keys. Prove one decision for framing and branch, one physical consumer and no inactive branch effects. | An ID-only selector chooses the wrong width, or parent and branch both advance. |
 | RV-07 | For every reachable use site, compare source and IR observations, then IR and bound nodes. Induct on DAG height. Assume only the declared delegate postcondition. Check both directions and unsupported paths separately. | Sharing across two sites loses the error path or changes a bound. |
 
 For T8, start in R. Each Rust step must simulate a model step or a finite internal sequence with decreasing work. At termination compare public results and required trace events independently. For concurrency, commute steps of two calls with disjoint mutable footprints and immutable plan reads. A shared mutable cache or stateful delegate invalidates that argument until separately justified. T7 remains restricted to compatible domains.
@@ -186,6 +186,23 @@ Suffix bytes already belong to their enclosing item. Sum only sibling spans at o
 | RX-P6 · T8 | Simulate probe, tentative decode, local undo, skip and root unwind. Inject a failed charge before each effect, including diagnostic allocation. Prove no partial output, exact first failure position, no double charge and preserved cumulative work and peaks. |
 
 NAS conformance must independently justify the scope, precedence and action for every policy row. Generic proofs cannot establish the 3GPP interpretation. Pair every positive witness with a changed ordering, extent, role or budget. Record protocol disputes separately from failed simulation.
+
+<a id="selector-proof"></a>
+
+### 12.3 NAS-R02/R03 · Selector proof plan · PROPOSED
+
+Use [§4.5](../../design/schema/semantic-contracts.md#choice-key), [LD-S](../../design/schema/compilation-design.md#ld-s) and the [Rust frame](../../design/generic-codec/rust-runtime.md#selector-frame). For T0/T1 take a versioned finite source and the reachable use sites. For T2–T8 assume an admitted plan, well-scoped facts, a valid parent region and a bounded budget. Success completeness assumes sufficient resources. Include truncated inputs, missing facts and insufficient budget in the error domain.
+
+| Obligation | Argument and observable postcondition | Falsifier |
+| --- | --- | --- |
+| SP-01 · T0/T1 | Partition by use site, format, direction and predicate intersections. For every reachable key k show `source(u,k) = IR(u,k) = specialized(u,k)` on CaseId, action, width, branch and ownership. Prove Unique invariant under permutation. For priority use first-match subtraction. | Drop direction or equate Nibble A and Octet 0A. Reject a conflicting plan even if L=0. |
+| SP-02 · T2/T3 | Split on parent versus branch owner. After a successful shared read the attributed delta is w. For each mask mᵢ prove `out AND mᵢ = contributionᵢ` by disjointness, then prove unchanged bits outside the span. | Two identical writers, a gap, a second advance or a changed neighbor. |
+| SP-03 · T3/T4 | Induct over dependencies. Freeze the row before L. For an octet length n and value start q require `n ≤ (E−q) div 8` before forming the end. Prove list handoff has zero delta and decreases the number of remaining phases. | Treat NoLength as zero L, probe past E or switch back to an earlier list. |
+| SP-04 · T5 | Compare with independent DecSpec by case. Observe list, typed value or skip, extent and failure offset. Vary inactive branches without changing the result, charges or facts. Induct on Keep projection for forward pairing. | An ignored item becomes a fact, an unsupported row becomes a miss, or an unpaired second key fails a forward-only check. |
+| SP-05 · T6/T7 | Start from the send domain and EncSpec. Show the inverse or canonical key selects the requested branch under the fixed binding. Check measured L independently. Restrict re-encoding to the canonical projection. | Accept a wrong-direction object or reproduce received spare bits. |
+| SP-06 · T8 | Relate each Rust frame to the model checkpoint. Decrease remaining component and row work. Inject failure before each charge, claim and commit. Prove restored cursor, facts and output, retained charges, and isolation of concurrent opposite bindings. | A leaked claim, refunded work or shared mutable CaseId changes a sibling. |
+
+The [NAS cases](../../validation/nas/nas-schema-mapping.md#selector-cases) instantiate these obligations. Check the source independently against the cited tables. A finite width comparison proves neither branch coverage nor procedure compliance. Mechanization, Rust refinement and independent re-review are pending.
 
 ## 13. Historical Core model proposal (superseded)
 
