@@ -30,6 +30,8 @@
 
 [Retained syntax](nas-schema-mapping.md#syntax-nas) · [PB examples](nas-schema-mapping.md#syntax-pb) · [653 rules](syntax-rules-v8.csv) · [1,930 declarations](syntax-declarations-v8.csv)
 
+[Inheritance and Python evidence](nas-schema-mapping.md#inherit-nas) · [Prefix example](nas-schema-mapping.md#inherit-pb) · [461 owners](inherit-inventory-v8.csv) · [1,930 fields](inherit-fields-v8.csv) · [427 sites](inherit-domains-v8.csv)
+
 [Forward dependencies and SCCs](nas-schema-mapping.md#cycles-nas) · [Reads](dependency-reads-v8.csv) · [Paths](dependency-paths-v8.csv) · [Graphs](dependency-graphs-v8.csv) · [Cycles](dependency-cycles-v8.csv) · [Vectors](dependency-vectors-v8.csv)
 
 [Layout and count audit](nas-schema-mapping.md#layout-count-audit) · [205 layouts](element-layout-v8.csv) · [28 counts](count-v8.csv)

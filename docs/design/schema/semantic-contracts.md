@@ -1458,6 +1458,13 @@ For a complete typed key k let A(k) be the set of admitted members, including ab
 
 Let G mean a known guard and P target presence. Sufficiency excludes only G true with P absent. Necessity excludes only P present with G false. An unavailable operand cannot be substituted by false. Equality on known pairs must be extended to acquisition, effect order, recovery and diagnostics before applying the [reconstruction contract](#rebuild-contract). See [SY-P1–P6](../../verification/formal/formal-verification.md#syntax-proof).
 
+<a id="inherit-contract"></a>
+#### 16.4.13 Inheritance at a use site · PROPOSED
+
+Let D be optional type defaults, S the site declarations, T the hard type domain, C the set representable by the carrier and P the enclosing permission. For each endpoint choose S when supplied, otherwise D when eligible. An unresolved required endpoint fails admission. Record the selected source. Call the resulting declared interval I. For a supported use the effective lengths lie in I ∩ T ∩ C ∩ P. The intersection is a necessary filter. It cannot settle an incompatible format or demonstrate that every included length is attainable.
+
+For each supported caller compare expansion against its own explicit reference. Require equal field identity, source-sensitive guards, bounds and continuation. A type shared across callers may have disjoint allowed intervals. A local specialization may narrow a default without changing another caller. A changed default invalidates dependent expansions even if the type name remains stable. Extend this relation to first error, paid prefix and rollback by the [reconstruction contract](#rebuild-contract).
+
 ### 16.5 Admissible and rejected domains
 
 Define:

@@ -454,3 +454,10 @@ In the [field proposal](language-design.md#syntax-author), min_octets and max_oc
 | LV_E / TLV_E | 6 | — / 8 | 2 |
 
 TV4 expands to TV. Category 1 also supplies a four-bit value. HEADER and SPARE suppress the length annotation. Otherwise emit the indicated width, including NONE for zero, unless omit_li preserves an absent annotation. Only omission of a zero-width annotation is admitted here. Default a framed mandatory field to mandatory IE and other framed fields to optional IE in this projection. Keep explicit header and spare roles. A table lookup supplies no permission to consume the next octet.
+
+<a id="inherit-encoding"></a>
+### 7.7 Inheriting a value bound · PROPOSED
+
+Apply a value-octet default before adding the selected frame. A tag changes total extent. A shared nibble uses the already authorized carrier. It cannot debit another full octet merely because another component also appears. Preserve the original positions, masks and ownership of the charge. A header template has no independent wire event.
+
+Decode a length only within the parent. Before entering the child check the selected bounds and available remainder in the original order. Encode measures the actual child independently. Check representability before narrowing a length, and never truncate a supplied value to fit. If a one-octet interval permits 256 in the source, retain the conflict. Do not turn it into a second indicator read. See [the NAS cases](../../validation/nas/nas-schema-mapping.md#inherit-nas).

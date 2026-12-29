@@ -30,6 +30,8 @@
 
 [保留语法](nas-schema-mapping.zh-CN.md#syntax-nas) · [PB 示例](nas-schema-mapping.zh-CN.md#syntax-pb) · [653 条规则](syntax-rules-v8.csv) · [1,930 条声明](syntax-declarations-v8.csv)
 
+[继承与 Python 证据](nas-schema-mapping.zh-CN.md#inherit-nas) · [头部示例](nas-schema-mapping.zh-CN.md#inherit-pb) · [461 个所有者](inherit-inventory-v8.csv) · [1,930 个字段](inherit-fields-v8.csv) · [427 个位置](inherit-domains-v8.csv)
+
 [前向依赖与 SCC](nas-schema-mapping.zh-CN.md#cycles-nas) · [读取](dependency-reads-v8.csv) · [路径](dependency-paths-v8.csv) · [图](dependency-graphs-v8.csv) · [有环分量](dependency-cycles-v8.csv) · [向量](dependency-vectors-v8.csv)
 
 [布局与计数审计](nas-schema-mapping.zh-CN.md#layout-count-audit) · [205 条布局](element-layout-v8.csv) · [28 条计数](count-v8.csv)

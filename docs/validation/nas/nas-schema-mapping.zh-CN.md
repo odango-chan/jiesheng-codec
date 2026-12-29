@@ -2284,6 +2284,86 @@ message Ipv4ConnectionInformation {
 }
 ```
 
+<a id="inherit-nas"></a>
+### 4.1.39 继承边界与扁平头部 · 提案
+
+#### 范围与方法
+
+固定 `6b9cfd4` 的[上一轮字段对照](#syntax-nas)。独立 CI 分支使用的九份源文件与该快照一致。按完整所有者与字段号关联。保留名称、类型、原生存在性、oneof 归属、保留范围及声明顺序。仅在消息直接引用 IE 时将类型区间作为值八位组默认值。前缀为已有字段提供选项。两种操作均不插入 PB 字段。联合读取[类型清单](inherit-inventory-v8.csv)、[候选声明](inherit-fields-v8.csv)和[使用位置](inherit-domains-v8.csv)。
+
+461 个所有者包括 58 个消息、177 个 IE 定义、224 个嵌套结构和 2 个辅助类型。全部 1,930 个字段均参与，含 9 个仅存储字段。177 个 IE 类型中，164 个被直接使用，13 个没有直接使用位置。TimeDuration 没有类型区间，不补造默认值。清单中的 `unconditional` 仅表示观察到的直接使用范围均相等，不授予执行权限。
+
+#### 累计书写成本
+
+沿用原口径统计显式字段元数据标量与扩展标记。自 H2 起每条消息计入一次前缀选择。逐字段列不含该公共标记，类型汇总含该标记。注册表及原有类型声明固定。
+
+| 方案 | 数值数 | 本步节省 |
+|---|---:|---:|
+| 原始来源 | 14,149 | — |
+| H0 · 上轮 Slot | 9,574 | 4,575 |
+| H1 · 分端点继承 | 8,777 | 797 |
+| H2 · 共享前缀 | 7,213 | 1,564 |
+| H3 · 内层比特来源 | 6,516 | 697 |
+
+按字段元数据口径，H3 比 H0 节省 31.94%，比原始来源节省 53.95%。包括 6,458 个字段值和 58 个前缀选择。逐字段按标量计，1,351 个变短，577 个相同，2 个变长。[13 行模板](inherit-prefixes-v8.csv)若各存一份，另计 90 个参数及模式值。若每行再计三个签名值及全表三个模板标识，则为 6,648。该敏感性估算排除编译器逻辑、导入及其他公共元数据，不能据此推算运行时内存或编码时间。
+
+H1 覆盖 427 个使用位置。378 处两个端点均一致，46 处为严格子集，三处上端点超过类型上限。49 个差异位置中，12 处仅给下限，29 处仅给上限，8 处同时给两端。854 个端点只需显式保留 57 个。直接使用的类型中，152 个始终一致，12 个存在覆盖。另可设想对 78 个已复用且当前只有一种外框的类型设置默认外框。将 255 个赋值改为 78 个默认值，理论上节省 177 个。建议继续显式写外框。有 18 个类型使用多种外框，20 个类型具有多个不同的非空 IEI。现有位置一致也不能保证新增位置相同。
+
+H2 使用 [37 个 MM、20 个 SM 和一个保护头部](inherit-headers-v8.csv)。这些前缀共 233 个字段，提取前成本为 1,630 个标记及参数。PduSessionModificationRequest 的四个 SM 字段保留 `multiplicity: UNSET`。四个 F 标记和四个参数合计 8。前缀外另外 8 个备用半字节仍由所在消息声明。对各签名第三字段替换字段号，静态检查检出全部 58 个变异。
+
+H3 对无外框且无长度或计数规则的比特字段默认使用 WIRE。保留 DELEGATED 及派生引用上显式给出的来源。去除 699 个重复 WIRE 值。对 ProtocolDescriptionEntry.flags 和其中的 RTP 头扩展信息增加 ABSENT，保持来源元数据缺席。此处 ABSENT 只针对元数据，不决定线缆上是否携带字段。
+
+#### 反例与边界
+
+ABBA 在三个位置均继承 2–255。Authentication Request 使用 LV。Authentication Result 和 Security Mode Command 使用 IEI 为 0x38 的 TLV。EAP 类型范围为 4–1501。22 个位置中，21 个使用 4–1500，RelayAuthenticationRequest 使用 5–1501。RegistrationRequest.additional_guti 将类型范围 1–65535 收紧到 11–11。若直接套用类型，仅此处就多接受 65,534 个标量长度。见 [Authentication Request](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.1) 与 [EAP 定义](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.2)。
+
+逐位置从零枚举到类型上限、使用上限、物理容量三者最大值再加一。固定外框使用自身固定长度。8,376,965 个位置与长度组合在展开后无差异，其中 5,563,501 个通过区间和容量检查。若全部使用类型范围，原始判定有 393,502 处变化。扣除容量限制后，48 个位置多接受 393,499 组，无少接受项。未计结构可达性。存在四处容量冲突。保留[已有的外框限制](#extent-audit)。三个 LV-E 位置各超出 65535 一个单位。另一个 LV 位置 Relay Key Request 与类型同为 21–65536，却超出 255 共 65,281 个单位。[消息表](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.34)与[类型 6 的表述](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.89)仍需协调。分别记录原区间、载体容量和版本裁决。
+
+<a id="inherit-pb"></a>
+#### 已编译示例及证据
+
+在原选项之外导入 [nas_compact.proto](https://github.com/odango-chan/jiesheng-codec/blob/d6a1651002e0208a88976754b5c379c5eaf9e287/experiments/poc/nas-defaults/nas_compact.proto)。候选在[上一版字段提案](#syntax-pb)上增加一个消息扩展和一个来源枚举成员。示例为展示省去消息策略说明字符串。[CI 输入](https://github.com/odango-chan/jiesheng-codec/blob/d6a1651002e0208a88976754b5c379c5eaf9e287/experiments/poc/nas-defaults/fields.csv)沿用原外层选项。AuthenticationRequest 从 65 降至 27，RegistrationRequest 从 263 降至 147。公共扁平成员仍可直接访问。
+
+```protobuf
+message AuthenticationRequest {
+  option (NAS.PREFIX) = MM;
+  option (nascodec.v1.nas_message) = {
+    name: "AUTHENTICATION REQUEST"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "8.2.1"
+    table: "8.2.1.1.1"
+    message_type_code: 86
+    extended_protocol_discriminator: 126
+    direction: "network to UE"
+    significance: "dual"
+    mandatory_ie_count: 7
+    optional_ie_count: 3
+    schema_version: "2.4.0"
+  };
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1;
+  SecurityHeaderType security_header_type = 2;
+  uint32 spare_half_octet = 3;
+  Nas5gmmMessageType message_type = 4;
+  NasKeySetIdentifier ng_ksi = 5 [(NAS.M) = { form: V at: 4 msb: 4 bits: 4 }];
+  uint32 spare_half_octet_2 = 6 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 at: 4 msb: 8 bits: 4 role: SPARE source: WIRE }];
+  Abba abba = 7 [(NAS.M) = { form: LV }];
+  optional AuthenticationParameterRand authentication_parameter_rand = 8 [(NAS.O) = { form: TV iei: 0x21 }];
+  optional AuthenticationParameterAutn authentication_parameter_autn = 9 [(NAS.O) = { form: TLV iei: 0x20 }];
+  optional EapMessage eap_message = 10 [(NAS.O) = { form: TLV_E iei: 0x78 max_octets: 1500 }];
+  reserved 900 to 999;
+}
+```
+
+[GitHub Actions](https://github.com/odango-chan/jiesheng-codec/actions/runs/52549175460) 在 `d6a1651` 上采用 Ubuntu 24.04、protoc 3.21.12、Python 3.12.3 和 protobuf 4.21.12 运行[对照脚本](https://github.com/odango-chan/jiesheng-codec/blob/d6a1651002e0208a88976754b5c379c5eaf9e287/experiments/poc/nas-defaults/compare.py)。检出该提交并配置相同依赖后运行 `/usr/bin/python3 experiments/poc/nas-defaults/compare.py`。失败表示输入、编译、接口或观察结果不一致。脚本在临时目录分别构建两棵树。在独立解释器中比较 461 个模块与类身份、去除选项后的消息形状及 1,930 个字段探针。检查赋值、存在性查询、活动分支、确定性 PB 字节、重新解析与清除。从编译选项重建后，1,930 条规范化字段、427 个位置、489 个普通条件引用及 8 个独立作用域的别名均一致。原始自定义选项描述符有差异。Protobuf 还会合并隐式枚举零和显式 NONE。文本对照单独保留 5 处省略。
+
+反向用例将字段 3 从 uint32 换为含字段 1 的包装结构。取值 1 时 PB 字节从 `18 01` 变为 `1A 02 08 01`。要保留 Python 接口，应保留原标量，仅提取逻辑位宽。
+
+#### 分方向检查
+
+对每个已编译位置测试零、两端点及其相邻值、载体最大值及后一值。解码只使用可表示的长度指示及固定长度。可行时测试完整值区及少一个八位组。编码先检查可表示性再检查范围。解码先观察外框再检查范围及剩余区间。共享半字节在局部单独按一个载体计量。各事件请求一个工作单位及对应八位组。从零至路径开销遍历工作额度。八位组额度取零、各累计费用及其前一值。局部成功后另接成功兄弟及后期父级故障。
+
+3,735 个解码输入和 2,567 个编码输入共 235,380 次比较，事件顺序、首错、保留用量、提交游标及发布结果一致。颠倒预算优先级改变 34,429 个结果。另将[此前 230 个输入](inherit-traces-v8.csv)分别用于展开字段配原规则（B_diff）及重建规则（C_diff）。两组各 21,831 次预算比较均一致。这些有限模型共用计费规则。完整 NAS 执行、具体委托行为、生成的类型存根及其他平台尚未覆盖。见 [IH-P1–P6](../../verification/formal/formal-verification.zh-CN.md#inherit-proof)。
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。

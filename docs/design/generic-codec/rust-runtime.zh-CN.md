@@ -498,6 +498,13 @@ Encode 以受检算术测量选中表示。条件前缀仅在激活时计入。�
 
 共享表不保存单次调用的证据。准入拒付保持游标与用量。已付费动作后续失败时遵循原回滚合同。编码前用给定键或获准的规范选择确定允许的逆向映射。提交输出前拒绝歧义。[字段审计](../../validation/nas/nas-schema-mapping.zh-CN.md#syntax-nas)仍未解决分配与预算等价问题。
 
+<a id="inherit-runtime"></a>
+### 10.19 执行共享前缀 · 提案 / 未实现
+
+使用[已解析绑定](../schema/compilation-design.zh-CN.md#ld-inherit)。正文操作及前缀掩码不可变。单次调用独立持有活动上限、游标、剩余额度、选中位置、暂存值和待处理诊断。共享类型时不得从另一个位置带入标识、剩余长度或已付费事件。模板入口不增加费用。保留各共享载体原有扣费位置。失败时返回同一首错及来源，保留已扣预算，回退同一作用域且不发布部分值。
+
+[Python 对照](../../validation/nas/nas-schema-mapping.zh-CN.md#inherit-pb)验证生成消息的接口。直接读取选项的程序须适配新版描述符导入。独立 Rust 编译结果仍需[精化证据](../../verification/formal/formal-verification.zh-CN.md#inherit-proof)。
+
 ## 11. 整体工程设计验收（不是 Lean 验收）
 
 本地 Rust 切片不是整体实现门禁。只有满足以下条件，完整通用设计才可进入实现：

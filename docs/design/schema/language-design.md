@@ -499,6 +499,17 @@ The [NAS proposal](../../validation/nas/nas-schema-mapping.md#syntax-pb) uses [c
 * The parameters `layout`, `count`, `length`, `width`, `tail`, `delegate` and `check` name typed rules. A tail link also marks variable position. `counted_by` is a sibling field. A selector defaults to the current owner and sibling scope. An explicit origin supersedes it. Only ancestor selection imports the named ancestor. Keep member codes independent of field numbers.
 * Preserve declaration presence even for false or zero. Reject conflicting carriers, unsupported combinations and invalid scopes during [loading](compilation-design.md#ld-syntax). The candidate option fields are separate from the public message fields. The new option package and numbers require review before adoption.
 
+<a id="inherit-author"></a>
+### 2.6.18 Type defaults, shared headers and site overrides · PROPOSED
+
+A type provides reusable facts about a value. A site binds that value to its carrier. A prefix is a named set of parameter assignments on existing fields. Its selection is explicit at the message. Preserve the field names, tags, labels, types, groups and reservations. The [compiled NAS example](../../validation/nas/nas-schema-mapping.md#inherit-pb) keeps the public header flat. No field-name convention triggers inclusion.
+
+* Inherit a missing endpoint only from the selected type in the same unit and region. Preserve a supplied zero. A constraint on the type remains binding. Report a conflicting source interval independently. An override cannot extend physical capacity.
+* Keep form, identifier, tag width decisions, occurrence conditions, placement and error policy bound to the occurrence. A unique observed form provides evidence for review. It creates no default for future uses.
+* Keep type defaults separate from a value-level ASN.1 DEFAULT. Omitted authoring metadata implies neither a value nor field absence. Distinguish an absent option, an inherited value and an explicit suppression in the source map.
+
+The [field option](#syntax-author) remains the carrier of local arguments. In the NAS trial `option (NAS.PREFIX) = MM` selects the common prefix. Use `(NAS.M) = { form: LV }` for a mandatory length-prefixed site with inherited endpoints. The alternative `(NAS.M).LV` needs a different option definition. Retain the compiled form here. Do not introduce a wrapper class to express bit width. See [Load](compilation-design.md#ld-inherit).
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

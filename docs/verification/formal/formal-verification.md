@@ -731,6 +731,22 @@ Fix the full source, candidate imports, a default revision, permitted directions
 
 **Evidence.** The [finite comparison](../../validation/nas/nas-schema-mapping.md#syntax-nas) exercises field parsing, expansion, known-guard algebra and finite keys. Its generated lines and parser share conventions. Descriptor compatibility, independent semantic oracles, complete traces and Rust refinement remain open. Compose with [RB-P1–P6](#rebuild-proof) after discharging these assumptions. No machine proof is claimed.
 
+<a id="inherit-proof"></a>
+### 12.30 Inheritance and header preservation · IH-P1–P6 · PROPOSED
+
+Fix the source, compiler and default revisions. For every entry, direction and admitted site, compare the [inherited declaration](../../design/schema/semantic-contracts.md#inherit-contract) with its explicit reference. Require equivalent load admission and separately preserve reported conflicts. Assume a valid source map for distinctions absent from the serialized descriptor. Test that assumption by removing one explicit zero and one nested alias.
+
+| ID | Claim and falsification |
+|---|---|
+| IH-P1 · T0–T1 | Preserve module and class identity, field shape, reservations, explicit presence, oneof groups and PB observations. Substitute a wrapper for a scalar and compare bytes and access. |
+| IH-P2 · T1–T3 | Expand a prefix exactly once on a matching signature. Change a tag or half-octet order. Reject binding drift before publication. |
+| IH-P3 · T2–T4 | Resolve each endpoint in its own unit and caller. Prove independence from sibling overrides. Widen a use, change a type revision, remove an explicit suppression and require revalidation. |
+| IH-P4 · T3–T5 | Induct on authorized Decode prefixes. Preserve the selected frame, effective guards, read ranges and recovery. Truncate before each boundary and append an unrelated sibling. |
+| IH-P5 · T3–T4, T6–T7 | Prove independent Encode measurement and representability. Compare output and failure on overflow or conflicting length. Establish round trips only on the supported domain. |
+| IH-P6 · T5–T8 | For all initial budgets and continuations compare event identity, paid prefix, first refusal or ordinary fault, cursor and publication. Interleave calls with different bindings and test late parent rollback. |
+
+[CI and finite probes](../../validation/nas/nas-schema-mapping.md#inherit-pb) supply evidence for a fixed toolchain and local models. They narrow the open [SY obligations](#syntax-proof) for this candidate. They provide no proof of equivalence for arbitrary descriptors, Rust or all platforms. Only a complete simulation may discharge the execution claims.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

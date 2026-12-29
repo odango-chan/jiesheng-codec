@@ -354,3 +354,12 @@ Use descriptor identity and qualified names, including the owning message, group
 Build forward and inverse tables in the declared domain. Validate component types, complete keys and row collisions. At the same key, distinguish an empty choice from a receive action. Retain acquisition guards. Do not assume the last declared row wins. For layout inference select the declared child policy before resolving child links. Reuse a named measure for a read only with a unique same-scope target, valid unit, direction, child limit and matching failure behavior. Recheck all caller environments after insertion or reordering.
 
 Bound static expansion by fields, table cells and use-site environments. Check products before allocation. On exhaustion stop without publishing. Prefer symbolic guards when a dense table exceeds its limit and equivalence is established. Report the [audit](../../validation/nas/nas-schema-mapping.md#syntax-nas) separately from the remaining [descriptor verification](../../verification/formal/formal-verification.md#syntax-proof).
+
+<a id="ld-inherit"></a>
+### 9.22 Resolving inheritance before sharing · PROPOSED
+
+On input retain descriptor presence where available. Record source spelling separately for distinctions erased by serialization. Resolve the selected prefix revision first. Check arity, order, qualified types, labels, group membership and tags against its exact signature. Reject a missing slot or duplicate writer. Overlay only permitted parameters. Resolve type defaults for direct component uses with matching units. Apply local endpoint and source overrides independently. Resolve the frame, carrier capacity, occurrence guard and enclosing limit separately.
+
+Keep a typed provenance path from each emitted fact to its template, type or local declaration. A raw conflict remains visible after intersecting limits. A restricted branch retains its original restriction. Reject unsupported full coverage before plan publication. Reuse the body only after comparing effective inputs. Include versions, direction, overrides, recovery, entry and continuation in dependency invalidation. Bound generation by admitted declaration and site counts. Resolve references once per distinct environment. Exhaustion aborts Load atomically.
+
+The [isolated comparison](../../validation/nas/nas-schema-mapping.md#inherit-pb) exercises positive descriptor expansion. The general loader still owes rejection and invalidation cases under [IH-P1–P6](../../verification/formal/formal-verification.md#inherit-proof).

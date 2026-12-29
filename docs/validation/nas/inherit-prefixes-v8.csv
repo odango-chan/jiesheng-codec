@@ -1,0 +1,14 @@
+id,key,field,type,mode,parameters,cost
+MM,1,extended_protocol_discriminator,ExtendedProtocolDiscriminator,M,"{""form"":""V"",""min_octets"":""1"",""max_octets"":""1"",""role"":""HEADER"",""source"":""WIRE""}",6
+MM,2,security_header_type,SecurityHeaderType,M,"{""form"":""V"",""min_octets"":""1"",""max_octets"":""1"",""at"":""2"",""msb"":""4"",""bits"":""4"",""role"":""HEADER"",""source"":""WIRE""}",9
+MM,3,spare_half_octet,uint32,M,"{""form"":""V"",""min_octets"":""1"",""max_octets"":""1"",""at"":""2"",""msb"":""8"",""bits"":""4"",""role"":""SPARE"",""source"":""WIRE""}",9
+MM,4,message_type,Nas5gmmMessageType,M,"{""form"":""V"",""min_octets"":""1"",""max_octets"":""1"",""role"":""HEADER"",""source"":""WIRE""}",6
+PROTECTED,1,extended_protocol_discriminator,ExtendedProtocolDiscriminator,M,"{""form"":""V"",""min_octets"":""1"",""max_octets"":""1"",""role"":""HEADER"",""source"":""WIRE""}",6
+PROTECTED,2,security_header_type,SecurityHeaderType,M,"{""form"":""V"",""min_octets"":""1"",""max_octets"":""1"",""at"":""2"",""msb"":""4"",""bits"":""4"",""role"":""HEADER"",""source"":""WIRE""}",9
+PROTECTED,3,spare_half_octet,uint32,M,"{""form"":""V"",""min_octets"":""1"",""max_octets"":""1"",""at"":""2"",""msb"":""8"",""bits"":""4"",""role"":""SPARE"",""source"":""WIRE""}",9
+PROTECTED,4,message_authentication_code,bytes,M,"{""form"":""V"",""min_octets"":""4"",""max_octets"":""4"",""role"":""HEADER"",""source"":""WIRE""}",6
+PROTECTED,5,sequence_number,uint32,M,"{""form"":""V"",""min_octets"":""1"",""max_octets"":""1"",""role"":""HEADER"",""source"":""WIRE""}",6
+SM,1,extended_protocol_discriminator,ExtendedProtocolDiscriminator,M,"{""form"":""V"",""min_octets"":""1"",""max_octets"":""1"",""role"":""HEADER"",""source"":""WIRE""}",6
+SM,2,pdu_session_identity,uint32,M,"{""form"":""V"",""min_octets"":""1"",""max_octets"":""1"",""role"":""HEADER"",""source"":""WIRE""}",6
+SM,3,procedure_transaction_identity,uint32,M,"{""form"":""V"",""min_octets"":""1"",""max_octets"":""1"",""role"":""HEADER"",""source"":""WIRE""}",6
+SM,4,message_type,NasMessageType,M,"{""form"":""V"",""min_octets"":""1"",""max_octets"":""1"",""role"":""HEADER"",""source"":""WIRE""}",6

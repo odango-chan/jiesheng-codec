@@ -482,6 +482,13 @@ After [loading](../schema/compilation-design.md#ld-syntax), the runtime sees res
 
 Keep per-call evidence out of the shared table. A failed admission preserves cursor and usage. A paid action that subsequently fails follows the original rollback contract. Before Encode, resolve the allowed inverse using the supplied key or an authorized canonical choice. Reject ambiguity before committing output. The [field audit](../../validation/nas/nas-schema-mapping.md#syntax-nas) leaves allocation and budget equivalence open.
 
+<a id="inherit-runtime"></a>
+### 10.19 Executing a shared prefix · PROPOSED / NOT_IMPLEMENTED
+
+Use [resolved bindings](../schema/compilation-design.md#ld-inherit). Keep body operations and prefix masks immutable. A call owns its active limit, cursor, remaining allowances, selected occurrence, scratch value and pending diagnostics. Sharing a type must not transfer an identifier, remaining length or paid event from another occurrence. Do not add a template entry fee. Preserve the original charge site for every shared carrier. On failure return the same first error and origin. Keep paid usage, unwind the same scope and publish no partial value.
+
+The [Python comparison](../../validation/nas/nas-schema-mapping.md#inherit-pb) tests the generated message surface. Raw option readers require the revised descriptor import. The independent Rust lowering still requires [refinement evidence](../../verification/formal/formal-verification.md#inherit-proof).
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:
