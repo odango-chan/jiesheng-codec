@@ -315,6 +315,28 @@ Wrapper messages are not true typedefs. Python access remains ksi.key_set_identi
 
 WRAPPER and a single-field SEQUENCE can have identical wire layouts. If the object retains nesting and no extra flattening or conversion semantics are required, a separate WRAPPER constructor is unnecessary. The simplification candidate uses explicit SEQUENCE throughout; a wrapper is an ordinary author-defined single-field message. Do not infer layout from field count. Removing WRAPPER requires a comparative fixture and semantic contract review; the current POC retains it.
 
+### 2.12 Separate file responsibilities from namespaces
+
+Organize files by responsibility and packages by type visibility; they need not correspond. Reusable types and protocol definitions may occupy separate files in the same package. Prefer standard Protobuf name resolution and concise type names in protocol fields. Cross-file references still require explicit imports; importing a file does not import a namespace. Do not duplicate shared types or introduce syntax sugar to avoid qualification.
+
+Candidate shared layout: core options and cross-protocol reusable types occupy package codec in separate files; NAS, PFCP and GTP occupy child packages of codec. Authors may define additional types in their own packages. Use fully qualified names when resolving collisions. Final package organization depends on CI verification.
+
+```protobuf
+// common/types.proto
+package codec;
+// Boolean and UInt3 definitions
+
+// nas/types.proto
+package codec.nas;
+import "common/types.proto";
+message NasKeySetIdentifier {
+  Boolean tsc = 1;
+  UInt3 key_set_identifier = 2;
+}
+```
+
+This name-resolution excerpt omits syntax, core option imports and layout declarations; CI for this candidate is pending.
+
 ## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
