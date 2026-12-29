@@ -171,6 +171,9 @@ class Linked(Public):
             tmp.Extensions[c.F].code=opts.Extensions[c.CASE]
             opts=tmp
         role,u=super().__call__(opts,c,f)
+        return self.join(c,f,key,g,select,role,u)
+
+    def join(self,c,f,key,g,select,role,u):
         if role in ('M','C','O'):
             assert not select
             return role,u

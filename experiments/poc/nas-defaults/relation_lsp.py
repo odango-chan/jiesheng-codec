@@ -148,8 +148,9 @@ def buf(root,k):
             if anchor: test('pack',anchor.start(1),anchor[1])
             for ext in re.finditer(r'\(NAS\.(\w+)\)',line):
                 test('extension',ext.start(1),ext[1])
-            for a in re.finditer(r'(?:\)\.|\s)([a-z]\w*)(?:: |\s+= )',line.split('[(NAS.')[1] if '[(NAS.' in line else ''):
-                test('key',line.index('[(NAS.')+6+a.start(1),a[1])
+            if '(NAS.F)' in line or any(t in line for t in ('(NAS.M)', '(NAS.O)', '(NAS.C)')):
+                for a in re.finditer(r'(?:\)\.|\s)([a-z]\w*)(?:: |\s+= )',line.split('[(NAS.')[1] if '[(NAS.' in line else ''):
+                    test('key',line.index('[(NAS.')+6+a.start(1),a[1])
             form=re.search(r'(?:form: |\(NAS\.[MCO]\)(?:\.| = ))([A-Z][A-Z_4]+|V)\b',line)
             if form and form[1]!='INNER': test('form',form.start(1),form[1])
     c.close()

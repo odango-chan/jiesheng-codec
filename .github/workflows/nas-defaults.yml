@@ -1,4 +1,4 @@
-name: NAS rule association and CHOICE audit
+name: NAS field defaults and independent options
 on:
   push:
     branches: [audit/nas-pb-defaults-20261229]
@@ -23,14 +23,16 @@ jobs:
           echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Generate and check R P U V in separate processes
         run: /usr/bin/python3 -u "$P/relations.py" trial
+      - name: Eliminate F and compare W with R and V
+        run: /usr/bin/python3 -u "$P/orthogonal.py" trial
       - name: Check masks, boundaries and finite budgets
         run: |
-          /usr/bin/python3 -u "$P/scalar_vectors.py" trial U
+          /usr/bin/python3 -u "$P/scalar_vectors.py" trial W
           /usr/bin/python3 -u "$P/scalar_vectors.py" trial V
       - name: Compare rule joins and object sets
-        run: /usr/bin/python3 -u "$P/relation_vectors.py" trial
+        run: /usr/bin/python3 -u "$P/relation_vectors.py" trial W
       - name: Publish declarations and stubs
-        if: always() && hashFiles('trial/V/gen/bits.json') != ''
+        if: always() && hashFiles('trial/W/gen/bits.json') != ''
         uses: actions/upload-artifact@v6
         with:
           name: nas-relations
@@ -40,8 +42,8 @@ jobs:
             trial/**/bits.json
             trial/*/decl.csv
       - name: Python definitions
-        if: always() && hashFiles('trial/V/gen/bits.json') != ''
-        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py UV
+        if: always() && hashFiles('trial/W/gen/bits.json') != ''
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py W
       - name: Buf definitions
-        if: always() && hashFiles('trial/U/gen/bits.json') != ''
-        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf V
+        if: always() && hashFiles('trial/W/gen/bits.json') != ''
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf W

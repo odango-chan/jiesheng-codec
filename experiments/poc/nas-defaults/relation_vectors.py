@@ -5,7 +5,8 @@ from collections import Counter
 from google.protobuf import descriptor_pb2 as dp
 from compare import files,observe
 base=Path(sys.argv[1]).resolve()
-sys.path.insert(0,str(base/'V/gen'))
+variant=sys.argv[2] if len(sys.argv)>2 else 'V'
+sys.path.insert(0,str(base/variant/'gen'))
 from nascodec.v1 import nas_options_pb2 as n
 import nas_compact_pb2 as c, nas_scalar_pb2, nas_rules_pb2
 def read(k):
@@ -14,7 +15,7 @@ def read(k):
     data=json.loads((base/k/'gen/norm.json').read_text())
     return file,{a:n.NasFieldMetadata.FromString(bytes.fromhex(x)) for a,x in data.items()}
 r,ref=read('R')
-v,got=read('V')
+v,got=read(variant)
 assert r.SerializeToString(deterministic=True)==v.SerializeToString(deterministic=True)
 assert got==ref and len(ref)==1930
 def registry(p): return {x.id:x for x in p.options.Extensions[n.nas_file].rules}

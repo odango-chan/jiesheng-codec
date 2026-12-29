@@ -30,6 +30,13 @@ class Resolve:
         assert len(found)<=1
         role,s=found[0] if found else ('',c.Slot())
         u={d.name:v for d,v in s.ListFields()}
+        return self.resolve(f,c,role,u)
+
+    def resolve(self,f,c,role,u):
+        from nascodec.v1 import nas_options_pb2 as n
+        parent=f.containing_type
+        options=parent.GetOptions()
+        mode=c.Packing.Name(options.Extensions[c.PACK]) if options.HasExtension(c.PACK) else 'OFF'
         if f.type==f.TYPE_BOOL and ('at' in u or mode!='OFF'):
             u.setdefault('bits',1)
         if 'at' in u and 'bits' in u:
