@@ -378,6 +378,33 @@ Fixed Bit3 examples: A0, E0 and 00 are valid; A1 (nonzero padding), 05 (not left
 
 Close these contracts before adding core types. Prioritize enum unknown values and signed integers, then lengths and boundaries, selectors and the NAS profile.
 
+### 2.16 Enum mapping and integer representation contracts
+
+Open Protobuf enums permit undeclared int32 object values, but this does not make unknown NAS wire codes valid enum object values. See [Protobuf Enum Behavior](https://protobuf.dev/programming-guides/enum/).
+
+| Case | Candidate handling |
+|---|---|
+| Known wire code | Recover the object enum using explicit mapping |
+| Missing WIRE_VALUE | Load rejects encodable members; explicitly exclude object-only placeholders |
+| Duplicate wire code or object number | Load rejects in the minimal subset to avoid inverse ambiguity |
+| Unknown wire code | Apply explicit protocol receive rules; never implicitly map to zero |
+| Lossless unknown preservation | Use an explicit raw numeric branch or integer object representation; never cast directly to enum |
+| Mapping exceeds width | Load rejects |
+
+If object number 1 maps to wire 5, unknown wire 1 cannot be stored directly as object number 1: re-encoding would produce 5. REJECT_UNKNOWN=false is insufficient to define preservation. The current fixture checks only the reject-policy declaration. Define unknown policy and object representation explicitly rather than relying on Protobuf open enums.
+
+Integer encoding is independent of Protobuf serialization. The candidate fixed-width subset supports unsigned binary and two's complement; signed representation must be explicit, not inferred from sint32 ZigZag. For width w, the unsigned domain is [0, 2^w−1], and the two's complement domain is [−2^(w−1), 2^(w−1)−1]. Load checks width 1–64, native object capacity, endpoint presence and order, and containment of the constraint domain in the encoding domain. Arbitrary precision is outside this subset.
+
+| Example | Expected |
+|---|---|
+| Unsigned 3 bits, value 7 | 111 |
+| Unsigned 3 bits, value 8 | Encode rejects |
+| Two's complement 4 bits, value −3 | 1101 |
+| Two's complement 4 bits, value −9 | Encode rejects |
+| Unsigned 3 bits, RANGE 0–8 | Load rejects |
+
+These are candidate contracts and expected vectors, not executed runtime tests. Preserve NAS-specific receive handling of reserved values; transmit and receive rules may differ.
+
 ## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
