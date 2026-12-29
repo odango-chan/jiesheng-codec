@@ -103,6 +103,34 @@ message Plain5gmmHeader {
 
 默认值仅在版本化合同明确规定时生效。Protobuf 默认值不自动成为 NAS 线缆默认值。条件、长度和选择值的依赖必须在使用前可用。具体组合规则见第 3～8 节，Load 检查见第 9～16 节。
 
+### 2.4 ASN.1 类型覆盖与支持范围
+
+类型目录以 X.680 为参考，不宣称实现完整 ASN.1。下表按 NAS 优先级划分；是否需要某类型仍以全量协议审计为准。
+
+| 类型族 | 类型 | 本阶段处理 |
+|---|---|---|
+| 基础值 | BOOLEAN、INTEGER、ENUMERATED、BIT STRING、OCTET STRING | 优先定义 |
+| 组合 | SEQUENCE、SEQUENCE OF、CHOICE | 优先定义 |
+| 其他组合 | SET、SET OF | 保留；不将无序 IE 直接等同于 SET |
+| 其他基础值 | NULL、REAL、OBJECT IDENTIFIER、RELATIVE-OID | 暂不承诺支持 |
+| 字符串 | UTF8String、NumericString、PrintableString、IA5String、VisibleString、BMPString、UniversalString 等 | 暂不新增构造器；按实际字符集与编码合同分析 |
+| 时间 | UTCTime、GeneralizedTime、TIME 及日期时间类型 | 暂不新增构造器；NAS 时间字段不自动采用 ASN.1 时间编码 |
+| 特殊类型 | EXTERNAL、EMBEDDED PDV、CHARACTER STRING、OID-IRI、RELATIVE-OID-IRI | 延后 |
+| 开放类型 | 由类型标识或上下文选择的值类型 | 仅分析显式 Selector 或有界 Delegate；不引入外部过程状态 |
+
+### 2.5 约束与编码参数
+
+| ASN.1 概念 | 候选表达 | 边界 |
+|---|---|---|
+| 单值、值范围 | VALUE、RANGE | 不决定线上位宽 |
+| SIZE | SIZE | BIT STRING 按位，OCTET STRING 按八位组，集合按元素计数 |
+| OPTIONAL、DEFAULT | 原生 presence 与显式默认值合同 | 不等同于 M/C/O；默认值不自动决定线上省略 |
+| WITH COMPONENTS | 结构化字段约束 | 与条件存在性分开；明确检查时点 |
+| FROM、PATTERN | 字符集与模式约束 | 延后，按协议需求启用 |
+| 扩展标记、集合运算、表约束 | 保留语义映射 | 不承诺完整 X.680/X.682 支持 |
+
+BITS、LENGTH、COUNT、SELECTOR、BOUNDARY 属于编码参数。SIZE 不生成长度前缀，COUNT 不自动等同于集合大小约束。约束违反与无法确定边界是不同错误。不得通过增加同义 Option 解决同一语义。具体 Option 类型和字段名须在编译验证前统一评审。
+
 ## 3. 公共类型与复用
 
 **Registration Request 共享八位组（见本节末尾示例）**
