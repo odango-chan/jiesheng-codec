@@ -190,6 +190,44 @@ message VariableValue {
 
 RAND is a real NAS example; VariableValue is synthetic. No second shorthand for fixed size is proposed. Existing BITS/OCTETS fixtures remain until coordinated migration and CI verification.
 
+### 2.7 Shared numeric constraints and option layering
+
+INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.
+
+```protobuf
+message SignedRange {
+  optional sint64 MIN = 1;
+  optional sint64 MAX = 2;
+}
+message UnsignedRange {
+  optional uint64 MIN = 1;
+  optional uint64 MAX = 2;
+}
+message IntegerConstraint {
+  oneof constraint {
+    sint64 SIGNED_VALUE = 1;
+    uint64 UNSIGNED_VALUE = 2;
+    SignedRange SIGNED_RANGE = 3;
+    UnsignedRange UNSIGNED_RANGE = 4;
+  }
+}
+```
+
+![Option layering](type-option-architecture.svg)
+
+| Type option | Abstract constraints | Independent encoding parameters |
+|---|---|---|
+| BOOLEAN | VALUE | BITS, Boolean code mapping |
+| INTEGER | VALUE / RANGE | BITS, signed representation, bit order |
+| ENUMERATED | Member set | BITS, explicit code mapping |
+| BIT_STRING | SIZE | Bit order, logical bit count |
+| OCTET_STRING | SIZE | LENGTH, BOUNDARY |
+| SEQUENCE | Component constraints | Order, local boundary |
+| SEQUENCE_OF | SIZE | COUNT, LENGTH, BOUNDARY |
+| CHOICE | Branch constraints | SELECTOR, CASE |
+
+Example: QFI has a 6-bit wire width. This represents 0–63 but does not establish that all values are protocol-valid. The abstract admissible domain requires independent protocol evidence. Synthetic negative examples: an unsigned 8-bit field with RANGE 4–16 can represent 3, but it violates the constraint; 256 cannot be encoded. Missing or reversed endpoints must be rejected at Load. This candidate covers only 64-bit integers, not the full ASN.1 INTEGER domain. Not compiled.
+
 ## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
