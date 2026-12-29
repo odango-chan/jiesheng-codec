@@ -805,6 +805,15 @@ The identifier occupies bits 1 through 3, TSC occupies bit 4. The enclosing V oc
 
 Retain [overlapping alternatives](https://github.com/odango-chan/jiesheng-codec/blob/d092f3d2b4197b920a160f73a7d8827de316592b/docs/validation/nas/nas-schema-mapping.md#bit-carriers) under their effective guards. Recheck aliases, reserved values and parent limits whenever the field sequence changes. Keep [BT-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/d092f3d2b4197b920a160f73a7d8827de316592b/docs/verification/formal/formal-verification.md#bit-proof) open beyond the tested snapshot. No snapshot edit or production implementation is authorized.
 
+<a id="scalar-profile"></a>
+### 10.22 Public wire parameters and role evidence · PROPOSED
+
+Use [U](https://github.com/odango-chan/jiesheng-codec/blob/e2ee6312a8a5b445a359f4809da324e6ea576a3c/docs/design/schema/language-design.md#scalar-author) on a reviewed version of the NAS module. For the packed key set in §10.21 the field becomes `uint32 nas_key_set_identifier = 1 [(BITS) = 3];`. Keep `bool tsc = 2;` and the outer mandatory V unchanged. Use WIRE when a local anchor or bound is also required. Keep the frame, IEI and overrides in one M, O or C aggregate. Keep F for remaining links and profile overrides. A numeric range gives no physical width.
+
+Only the [audited snapshot](https://github.com/odango-chan/jiesheng-codec/blob/e2ee6312a8a5b445a359f4809da324e6ea576a3c/docs/validation/nas/nas-schema-mapping.md#scalar-nas) supports the 108 packed Boolean O omissions and 10 conditional message C omissions measured here. Require [admission](https://github.com/odango-chan/jiesheng-codec/blob/e2ee6312a8a5b445a359f4809da324e6ea576a3c/docs/design/schema/compilation-design.md#ld-scalar) using native optional labels, PACK state and the complete reverse target index. Keep nonempty roles. Restore explicit C while revising the ECS indicator relation. Preserve reserved values, absence, explicit false, empty children, conditional direction and local recovery. A spare tail can be shorter than its capacity. Never impose SIZE from its maximum span.
+
+The [finite runs](https://github.com/odango-chan/jiesheng-codec/blob/e2ee6312a8a5b445a359f4809da324e6ea576a3c/docs/validation/nas/nas-schema-mapping.md#scalar-tests) preserve the tested field API, effective metadata and observed local boundaries. Keep [SC-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/e2ee6312a8a5b445a359f4809da324e6ea576a3c/docs/verification/formal/formal-verification.md#scalar-proof) open. Recheck all affected paths before changing the version. This profile change leaves the pinned Schema intact.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:

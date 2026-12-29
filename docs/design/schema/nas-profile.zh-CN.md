@@ -806,6 +806,15 @@ message NasKeySetIdentifier {
 
 [重叠分支](https://github.com/odango-chan/jiesheng-codec/blob/d092f3d2b4197b920a160f73a7d8827de316592b/docs/validation/nas/nas-schema-mapping.zh-CN.md#bit-carriers)继续受有效守卫约束。字段序列变化时重新检查别名、保留值和父边界。[BT-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/d092f3d2b4197b920a160f73a7d8827de316592b/docs/verification/formal/formal-verification.zh-CN.md#bit-proof) 在受测快照之外仍待证明。本提案不授权修改快照或生产实现。
 
+<a id="scalar-profile"></a>
+### 10.22 公共线缆参数与角色依据 · 提案
+
+在经过评审的 NAS 模块版本上采用 [U](https://github.com/odango-chan/jiesheng-codec/blob/e2ee6312a8a5b445a359f4809da324e6ea576a3c/docs/design/schema/language-design.zh-CN.md#scalar-author)。§10.21 紧排密钥集中的字段可写成 `uint32 nas_key_set_identifier = 1 [(BITS) = 3];`。保持 `bool tsc = 2;` 与外层必选 V 不变。另需局部锚点或界限时使用 WIRE。外框、IEI 和覆盖写在同一个 M、O 或 C 聚合中。F 保留其他关联与 Profile 覆盖。数值范围不能确定位宽。
+
+[已审计快照](https://github.com/odango-chan/jiesheng-codec/blob/e2ee6312a8a5b445a359f4809da324e6ea576a3c/docs/validation/nas/nas-schema-mapping.zh-CN.md#scalar-nas)支持本次量出的 108 个紧排 Boolean O 省略与 10 个条件消息 C 省略。结论限于该快照。按[准入合同](https://github.com/odango-chan/jiesheng-codec/blob/e2ee6312a8a5b445a359f4809da324e6ea576a3c/docs/design/schema/compilation-design.zh-CN.md#ld-scalar)核对原生可选标签、PACK 状态及完整目标反向索引。保留非空角色。调整 ECS 指示关系期间恢复显式 C。保持保留值、缺席、显式假、空子项、条件方向及局部恢复。备用尾部可短于其容量，不得从最大跨度强加 SIZE。
+
+[有限试验](https://github.com/odango-chan/jiesheng-codec/blob/e2ee6312a8a5b445a359f4809da324e6ea576a3c/docs/validation/nas/nas-schema-mapping.zh-CN.md#scalar-tests)保持受测字段 API、有效元数据和局部边界观察结果。[SC-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/e2ee6312a8a5b445a359f4809da324e6ea576a3c/docs/verification/formal/formal-verification.zh-CN.md#scalar-proof) 仍待证明。更改版本前须复查所有受影响路径。此次 Profile 更新保留固定 Schema 原样。
+
 ## 11. Source → 通用 Plan → Rust 设计 → 形式化保证
 
 每项 NAS 专属映射都应引用稳定源标识，不另建相互竞争的目录：
