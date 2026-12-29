@@ -1,43 +1,34 @@
 # 类型体系
 
-本篇承接 Schema 语言设计，定义八种核心类型的候选语义、实例及审查结果。保留原章节编号以便迁移追踪；尚未冻结。
+定义八种核心类型的候选对象语义、线上语义与组合合同。正反例为预期判定，尚未执行 Codec 验证。定义尚未冻结。
 
-### 2.14 可选公共类型库与固定 BIT STRING
+## 1. 基础类型：存在性与位串
 
-公共库属于作者复用层，不增加基础构造器。Bit1–Bit8 候选定义见 [bits.proto](../generic-codec/fixtures/layered/common/bits.proto)。作者可定义任意受支持宽度，不要求使用预制类型。
+对象存在性、抽象值和线上存在性分别判断。普通 proto3 标量不能区分未赋值与默认值；需要区分时使用 optional、oneof 或具有存在性的消息字段。必选字段的默认值是否可编码由合同规定，不得将 false 或零解释为缺失。
 
-| 类型 | 抽象语义 | 示例 |
-|---|---|---|
-| Boolean | 布尔值 | true |
-| Bit3 | 三位位串 | 101 |
-| UInt3 | 无符号整数 | 5 |
-| Octets16 | 固定八位组串 | 16 octets |
-| Spare4 | 协议备用位 | NAS Profile 定义 |
+| 类型 | 对象表示 | 抽象约束 | 线上编码 |
+|---|---|---|---|
+| BOOLEAN | bool | VALUE | 显式 0/1 映射及位宽 |
+| 固定 BIT STRING | bytes | SIZE（bits） | 仅逻辑位，无隐式填充 |
+| 可变 BIT STRING | bytes 与逻辑位数 | SIZE（bits） | 显式长度来源或可确定边界 |
+| OCTET STRING | bytes | SIZE（octets） | 固定宽度、显式长度或有界剩余 |
 
-固定 BIT STRING 候选对象表示：N 个逻辑位使用 ceil(N/8) 个 bytes，按 MSB-first 左对齐，末字节未使用低位必须为零。Bit3 的 101 表示为 A0，而非 05。线上仅写入三个逻辑位，不写对象填充。拒绝错误对象长度或非零填充。可变长度位串需要独立逻辑长度，不能由 bytes 长度推断。此为待评审的对象合同；CI 仅检查声明，不执行编解码。
+候选可变位串对象由 bytes data 和 uint64 bit_length 组成。bit_length 是对象元数据，不自动编码为线上字段。检查 data 长度等于 ceil(bit_length/8)，未使用低位为零。零长度允许当且仅当约束允许；空对象与缺失字段不等价。Decode 必须由协议长度或边界确定逻辑位数，不能从末尾零位猜测。
 
-### 2.15 核心类型统一验证与语义缺口
+| 预期向量 | 判定 |
+|---|---|
+| BOOLEAN false，1 bit | 0 |
+| BOOLEAN true，1 bit | 1 |
+| BIT STRING data=A0，bit_length=3 | 101 |
+| BIT STRING data=A0，bit_length=5 | 10100 |
+| BIT STRING data=A1，bit_length=3 | 拒绝非零填充 |
+| BIT STRING data=空，bit_length=0 | SIZE 允许时合法 |
+| OCTET STRING SIZE=16，实际15 octets | 拒绝 |
+| OCTET STRING SIZE=16，实际16 octets | 合法，不自动添加长度 |
 
-[CI 52438361936](https://github.com/odango-chan/jiesheng-codec/actions/runs/52438361936) 验证 Bit1–Bit8；[CI 52438483582](https://github.com/odango-chan/jiesheng-codec/actions/runs/52438483582) 验证八种核心类型的统一 [实例](../generic-codec/fixtures/layered/nas/core_examples.proto)。两次均通过编译与 Descriptor 检查，不代表运行时正确性。
+Load 拒绝无法确定消费范围的变长字段。Decode 不得跨越父边界；Encode 检查逻辑长度、对象长度及约束一致性。LENGTH 的单位、包含范围及来源必须明确，SIZE 不自动生成 LENGTH。以上是候选语义及预期向量，尚未执行运行时验证。
 
-| 类型 | 已验证声明 | 待闭合合同 |
-|---|---|---|
-| BOOLEAN | 显式 false 存在性 | 线上映射与缺失对象处理 |
-| INTEGER | 无符号范围 | 符号编码、范围与位宽相容性 |
-| ENUMERATED | 显式映射 | 未知值、重复映射、缺失映射 |
-| BIT_STRING | 固定 SIZE | 可变逻辑长度、位序 |
-| OCTET_STRING | 固定 SIZE | 可变长度与边界 |
-| SEQUENCE | 显式声明 | 顺序、条件、边界组合 |
-| SEQUENCE_OF | Count 前缀 | 终止条件、进度、计数一致性 |
-| CHOICE | Selector 与 CASE | 选择器可用性、未知分支、消费归属 |
-
-枚举示例：对象编号 0 对应线上 000；对象编号 1 对应 WIRE_VALUE 5，即 101（3 bits）。对象编号不参与线上编码推导。Load 必须区分未声明映射与显式零映射。未知值处理须由协议合同明确，不能默认拒绝所有备用值。
-
-固定 Bit3 正反例：A0、E0、00 合法；A1（非零填充）、05（非左对齐）、A000（错误长度）非法。此为候选对象合同的预期判定，尚未运行 Codec。
-
-下一轮优先闭合上述合同，不增加核心类型数量。先处理枚举未知值及整数符号表示，再处理长度与边界、选择器和 NAS Profile。
-
-### 2.16 枚举映射与整数表示合同
+## 2. 基础类型：枚举与整数
 
 Protobuf 的开放枚举允许未声明的 int32 对象值，但这不等于 NAS 未知线上值可以直接写入枚举对象。参考 [Protobuf Enum Behavior](https://protobuf.dev/programming-guides/enum/)。
 
@@ -64,33 +55,7 @@ Protobuf 的开放枚举允许未声明的 int32 对象值，但这不等于 NAS
 
 上述是候选合同及预期向量，不是运行时测试结果。保留 NAS 接收端对备用值的协议特定处理；发送与接收规则可以不同。
 
-### 2.17 BOOLEAN、BIT STRING 与 OCTET STRING
-
-对象存在性、抽象值和线上存在性分别判断。普通 proto3 标量不能区分未赋值与默认值；需要区分时使用 optional、oneof 或具有存在性的消息字段。必选字段的默认值是否可编码由合同规定，不得将 false 或零解释为缺失。
-
-| 类型 | 对象表示 | 抽象约束 | 线上编码 |
-|---|---|---|---|
-| BOOLEAN | bool | VALUE | 显式 0/1 映射及位宽 |
-| 固定 BIT STRING | bytes | SIZE（bits） | 仅逻辑位，无隐式填充 |
-| 可变 BIT STRING | bytes 与逻辑位数 | SIZE（bits） | 显式长度来源或可确定边界 |
-| OCTET STRING | bytes | SIZE（octets） | 固定宽度、显式长度或有界剩余 |
-
-候选可变位串对象由 bytes data 和 uint64 bit_length 组成。bit_length 是对象元数据，不自动编码为线上字段。检查 data 长度等于 ceil(bit_length/8)，未使用低位为零。零长度允许当且仅当约束允许；空对象与缺失字段不等价。Decode 必须由协议长度或边界确定逻辑位数，不能从末尾零位猜测。
-
-| 预期向量 | 判定 |
-|---|---|
-| BOOLEAN false，1 bit | 0 |
-| BOOLEAN true，1 bit | 1 |
-| BIT STRING data=A0，bit_length=3 | 101 |
-| BIT STRING data=A0，bit_length=5 | 10100 |
-| BIT STRING data=A1，bit_length=3 | 拒绝非零填充 |
-| BIT STRING data=空，bit_length=0 | SIZE 允许时合法 |
-| OCTET STRING SIZE=16，实际15 octets | 拒绝 |
-| OCTET STRING SIZE=16，实际16 octets | 合法，不自动添加长度 |
-
-Load 拒绝无法确定消费范围的变长字段。Decode 不得跨越父边界；Encode 检查逻辑长度、对象长度及约束一致性。LENGTH 的单位、包含范围及来源必须明确，SIZE 不自动生成 LENGTH。以上是候选语义及预期向量，尚未执行运行时验证。
-
-### 2.18 组合类型的执行合同
+## 3. 组合类型
 
 | 类型 | 执行规则 | Load 检查 |
 |---|---|---|
@@ -117,9 +82,44 @@ CHOICE 的选择器可来自已解析字段或有界前瞻。前瞻不消费位�
 
 以上为候选执行合同，不是运行时验证结果。至此八种核心类型均有首轮语义细化；下一步核对 Option 声明与合同是否一致，并统一 NAS Profile。不得据此宣称全量 NAS 表达能力已经证明。
 
-### 2.19 Option 声明与语义合同一致性审查
+## 4. 公共类型库
 
-以当前 [options.proto](../generic-codec/fixtures/layered/core/options.proto) 为依据，逐项对照 §2.16–2.18。CI 通过仅证明已有声明可编译，不证明待补合同可表达。
+公共库属于作者复用层，不增加基础构造器。Bit1–Bit8 候选定义见 [bits.proto](../generic-codec/fixtures/layered/common/bits.proto)。作者可定义任意受支持宽度，不要求使用预制类型。
+
+| 类型 | 抽象语义 | 示例 |
+|---|---|---|
+| Boolean | 布尔值 | true |
+| Bit3 | 三位位串 | 101 |
+| UInt3 | 无符号整数 | 5 |
+| Octets16 | 固定八位组串 | 16 octets |
+| Spare4 | 协议备用位 | NAS Profile 定义 |
+
+固定 BIT STRING 候选对象表示：N 个逻辑位使用 ceil(N/8) 个 bytes，按 MSB-first 左对齐，末字节未使用低位必须为零。Bit3 的 101 表示为 A0，而非 05。线上仅写入三个逻辑位，不写对象填充。拒绝错误对象长度或非零填充。可变长度位串需要独立逻辑长度，不能由 bytes 长度推断。此为待评审的对象合同；CI 仅检查声明，不执行编解码。
+
+## 5. 声明验证与覆盖
+
+[CI 52438361936](https://github.com/odango-chan/jiesheng-codec/actions/runs/52438361936) 验证 Bit1–Bit8；[CI 52438483582](https://github.com/odango-chan/jiesheng-codec/actions/runs/52438483582) 验证八种核心类型的统一 [实例](../generic-codec/fixtures/layered/nas/core_examples.proto)。两次均通过编译与 Descriptor 检查，不代表运行时正确性。
+
+| 类型 | 已验证声明 | 待闭合合同 |
+|---|---|---|
+| BOOLEAN | 显式 false 存在性 | 线上映射与缺失对象处理 |
+| INTEGER | 无符号范围 | 符号编码、范围与位宽相容性 |
+| ENUMERATED | 显式映射 | 未知值、重复映射、缺失映射 |
+| BIT_STRING | 固定 SIZE | 可变逻辑长度、位序 |
+| OCTET_STRING | 固定 SIZE | 可变长度与边界 |
+| SEQUENCE | 显式声明 | 顺序、条件、边界组合 |
+| SEQUENCE_OF | Count 前缀 | 终止条件、进度、计数一致性 |
+| CHOICE | Selector 与 CASE | 选择器可用性、未知分支、消费归属 |
+
+枚举示例：对象编号 0 对应线上 000；对象编号 1 对应 WIRE_VALUE 5，即 101（3 bits）。对象编号不参与线上编码推导。Load 必须区分未声明映射与显式零映射。未知值处理须由协议合同明确，不能默认拒绝所有备用值。
+
+固定 Bit3 正反例：A0、E0、00 合法；A1（非零填充）、05（非左对齐）、A000（错误长度）非法。此为候选对象合同的预期判定，尚未运行 Codec。
+
+下一轮优先闭合上述合同，不增加核心类型数量。先处理枚举未知值及整数符号表示，再处理长度与边界、选择器和 NAS Profile。
+
+## 6. Option 一致性审查
+
+以当前 [options.proto](../generic-codec/fixtures/layered/core/options.proto) 为依据，逐项对照 第 1–3 节。CI 通过仅证明已有声明可编译，不证明待补合同可表达。
 
 ![核心 Option 覆盖](../../assets/schema/core-option-coverage.zh-CN.svg)
 
@@ -144,3 +144,19 @@ CHOICE 的选择器可来自已解析字段或有界前瞻。前瞻不消费位�
 6. BITS、WIRE_VALUE、CASE 的显式零与缺失通过 Descriptor 存在性区分；宽度零非法。END=false 与 SEQUENCE=false 不作为有效启用声明。
 
 当前审查发现的是表达缺口，不是已证实的 Codec 缺陷。先完成候选 Option 修订与正反例 CI，再进入 NAS Profile；不修改生产代码或冻结定义。
+
+## 7. 证明义务索引
+
+| 类型 | 义务 |
+|---|---|
+| BOOLEAN | T-Bool：存在性与值映射 |
+| INTEGER | T-Int：编码域、值域、映射 |
+| ENUMERATED | T-Enum：显式映射与未知值 |
+| BIT_STRING | T-Bits：逻辑位数及填充 |
+| OCTET_STRING | T-Octets：长度与边界 |
+| SEQUENCE | T-Seq：顺序、条件及边界组合 |
+| SEQUENCE_OF | T-List：计数、终止与进度 |
+| CHOICE | T-Choice：唯一选择与消费归属 |
+
+证明义务尚未完成。NAS 表达充分性还需要独立协议映射及收发语义等价性证据。
+
