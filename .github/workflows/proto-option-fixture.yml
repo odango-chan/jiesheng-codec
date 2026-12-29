@@ -28,5 +28,10 @@ jobs:
           assert rand.WhichOneof("format") == "TV" and rand.TV == 0x21
           identity = e.RegistrationRequestExcerpt.DESCRIPTOR.fields[0].GetOptions().Extensions[o.M]
           assert identity.WhichOneof("format") == "LV_E" and identity.LV_E
-          print("PASS: Python descriptors preserve candidate widths and framing")
+          choice = e.MobileIdentityChoiceExcerpt.DESCRIPTOR.oneofs[0]
+          selector = choice.GetOptions().Extensions[o.SELECTOR]
+          assert (selector.bit_offset, selector.bit_width) == (5, 3)
+          assert [f.number for f in choice.fields] == [10,20,30]
+          assert [f.GetOptions().Extensions[o.CASE] for f in choice.fields] == [1,2,3]
+          print("PASS: Python descriptors preserve candidate widths, framing and selector")
           PY
