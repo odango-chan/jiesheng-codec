@@ -162,10 +162,12 @@ The review is author-side, not an independent third-party review. The CoreSyntax
 The normative mathematical definitions are owned by [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). This document derives proof obligations from those definitions; it does not reproduce their domains, constructor rules, or operational semantics. Any semantic change must trigger an explicit impact review of the affected T0–T8 obligations and assumptions.
 
 
-## 16. Proof phase boundary
+## 16. Proof and implementation-design boundary
 
-This file is a proof plan, not an engineering task list or implementation authorization. Engineering-design completion and acceptance are governed by [the generic design index](../../design/generic-codec/README.md), the repository Agent instructions, and the Owner's explicit decision.
+This file is a proof plan, not an engineering task list or production implementation authorization. Engineering-design completion and acceptance are governed by [the generic design index](../../design/generic-codec/README.md), the repository Agent instructions, and the Owner's explicit decision.
 
-Formal proof development may begin after the complete engineering design is accepted, or earlier only under a separate, explicit Owner authorization for a bounded assurance experiment. Existing Lean artifacts remain historical or scoped evidence until their assumptions and domains are shown to match the accepted semantic contracts.
+Rust implementation design and feature-level formalization proceed alongside Language and mathematical semantic design. They share the same stable requirement IDs and traceability ledger. Rust design is expected to expose concrete representations, ownership, state transitions, errors and resource behavior; each creates claims to formalize. Formal analysis is expected to challenge those claims with preconditions, postconditions, invariants and counterexamples. Neither view may silently resolve an ambiguity in the other.
 
-Lean completion is not required to accept the engineering design. Conversely, design acceptance does not imply that any T0–T8 theorem has been proved or that Rust refines the model.
+This concurrent design work does not authorize production implementation. A bounded Rust implementation slice still requires the applicable engineering design gate and explicit Owner authorization. Existing Lean artifacts remain historical or scoped evidence until their assumptions and domains are shown to match the accepted semantic contracts.
+
+Lean completion is not required to accept engineering design. Conversely, design acceptance does not imply that any T0–T8 theorem has been proved or that Rust refines the model.
