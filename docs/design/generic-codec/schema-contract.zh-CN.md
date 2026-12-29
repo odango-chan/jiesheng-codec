@@ -7,6 +7,16 @@
 **状态：** 设计基线，待评审  
 **日期：** 2026-12-29
 
+## 评审入口与当前边界
+
+本文为可评审候选稿，尚未冻结。NAS 优先，ASN.1 仅作为类型与语义命名参考；NAS 线缆编码不等同于 BER。后续考虑 PFCP、GTP 和 PER。
+
+- [通用执行语义](semantic-contracts.zh-CN.md)
+- [语法覆盖与转换](grammar-coverage.zh-CN.md)
+- [NAS 实例、Placement 替代与全量审计](../../validation/nas/nas-schema-mapping.zh-CN.md)
+
+当前审计基线为 Schema 2.4.0 / Registry v8（833 条规则、669 个消息字段出现位置）。嵌套委托边界、条件操作数可用时点和全量映射裁决尚未完成。不得将候选映射视为已验证结论。Placement 仅保留为旧输入的待审计映射概念，不代表新语法必须提供该构造器。暂不启动生产实现或冻结设计。
+
 ## 1. 源输入
 
 初始源格式包括：
