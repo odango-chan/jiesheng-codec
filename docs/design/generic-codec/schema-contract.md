@@ -405,6 +405,32 @@ Integer encoding is independent of Protobuf serialization. The candidate fixed-w
 
 These are candidate contracts and expected vectors, not executed runtime tests. Preserve NAS-specific receive handling of reserved values; transmit and receive rules may differ.
 
+### 2.17 BOOLEAN, BIT STRING and OCTET STRING
+
+Object presence, abstract value and wire presence are separate decisions. Ordinary proto3 scalars cannot distinguish unset from default; use optional, oneof or presence-bearing message fields when required. The contract determines whether a mandatory default is encodable; false or zero never implies absence.
+
+| Type | Object representation | Abstract constraint | Wire encoding |
+|---|---|---|---|
+| BOOLEAN | bool | VALUE | Explicit 0/1 mapping and width |
+| Fixed BIT STRING | bytes | SIZE (bits) | Logical bits only, no implicit padding |
+| Variable BIT STRING | bytes and logical bit count | SIZE (bits) | Explicit length source or determinate boundary |
+| OCTET STRING | bytes | SIZE (octets) | Fixed width, explicit length or bounded remainder |
+
+The candidate variable bit-string object contains bytes data and uint64 bit_length. bit_length is object metadata, not automatically a wire field. Require data length equal to ceil(bit_length/8) and zero unused low bits. Zero length is allowed only when constraints permit it; an empty object differs from an absent field. Decode derives logical bit count from protocol length or boundary, never trailing zeros.
+
+| Expected vector | Decision |
+|---|---|
+| BOOLEAN false, 1 bit | 0 |
+| BOOLEAN true, 1 bit | 1 |
+| BIT STRING data=A0, bit_length=3 | 101 |
+| BIT STRING data=A0, bit_length=5 | 10100 |
+| BIT STRING data=A1, bit_length=3 | Reject nonzero padding |
+| BIT STRING empty data, bit_length=0 | Valid if SIZE permits |
+| OCTET STRING SIZE=16, actual 15 octets | Reject |
+| OCTET STRING SIZE=16, actual 16 octets | Valid, no automatic length prefix |
+
+Load rejects variable fields without a determinate consumption extent. Decode must not cross parent boundaries; Encode checks logical length, object length and constraints. LENGTH must specify unit, coverage and source; SIZE does not generate LENGTH. These are candidate semantics and expected vectors, not executed runtime checks.
+
 ## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
