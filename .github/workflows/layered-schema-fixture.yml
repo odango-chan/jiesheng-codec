@@ -15,10 +15,14 @@ jobs:
       - working-directory: docs/design/generic-codec/fixtures/layered
         run: |
           mkdir -p /tmp/layered
-          protoc -I. -I/usr/include --python_out=/tmp/layered --descriptor_set_out=/tmp/layered/schema.pb --include_imports core/options.proto common/types.proto nas/types.proto
+          protoc -I. -I/usr/include --python_out=/tmp/layered --descriptor_set_out=/tmp/layered/schema.pb --include_imports core/options.proto common/types.proto common/bits.proto nas/types.proto
           PYTHONPATH=/tmp/layered /usr/bin/python3 - <<'PY'
           from core import options_pb2 as o
           from common import types_pb2 as c
+          from common import bits_pb2 as b
+          for width in range(1, 9):
+              d = getattr(b, 'Bit' + str(width)).DESCRIPTOR
+              assert d.fields_by_name['value'].GetOptions().Extensions[o.BIT_STRING].SIZE.FIXED == width
           from nas import types_pb2 as n
           assert c.UInt3.DESCRIPTOR.GetOptions().Extensions[o.SEQUENCE]
           assert c.UInt3.DESCRIPTOR.fields_by_name['value'].GetOptions().Extensions[o.BITS] == 3
