@@ -190,6 +190,44 @@ message VariableValue {
 
 RAND 是实际 NAS 实例；VariableValue 为合成实例。固定大小不再提供第二种简写。旧 BITS/OCTETS fixture 暂保留，待统一迁移及 CI 验证。
 
+### 2.7 公共数值约束与 Option 分层
+
+INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。
+
+```protobuf
+message SignedRange {
+  optional sint64 MIN = 1;
+  optional sint64 MAX = 2;
+}
+message UnsignedRange {
+  optional uint64 MIN = 1;
+  optional uint64 MAX = 2;
+}
+message IntegerConstraint {
+  oneof constraint {
+    sint64 SIGNED_VALUE = 1;
+    uint64 UNSIGNED_VALUE = 2;
+    SignedRange SIGNED_RANGE = 3;
+    UnsignedRange UNSIGNED_RANGE = 4;
+  }
+}
+```
+
+![Option 分层](type-option-architecture.zh-CN.svg)
+
+| 类型 Option | 抽象约束 | 独立编码参数 |
+|---|---|---|
+| BOOLEAN | VALUE | BITS、布尔编码映射 |
+| INTEGER | VALUE / RANGE | BITS、符号表示、位序 |
+| ENUMERATED | 成员集合 | BITS、显式编码映射 |
+| BIT_STRING | SIZE | 位序、逻辑位数 |
+| OCTET_STRING | SIZE | LENGTH、BOUNDARY |
+| SEQUENCE | 组件约束 | 顺序、局部边界 |
+| SEQUENCE_OF | SIZE | COUNT、LENGTH、BOUNDARY |
+| CHOICE | 分支约束 | SELECTOR、CASE |
+
+示例：QFI 的线上宽度为 6 bits；宽度本身只允许表示 0–63，不能据此断言协议允许全部值。抽象合法域须独立引用协议定义。合成反例：无符号 8-bit 字段的 RANGE 为 4–16，值 3 可编码但违反约束；值 256 无法编码。范围端点缺失或反序应在 Load 阶段拒绝。上述候选仅覆盖 64-bit 整数，不宣称完整 ASN.1 INTEGER 值域。尚未编译。
+
 ## 3. 公共类型与复用
 
 **Registration Request 共享八位组（见本节末尾示例）**
