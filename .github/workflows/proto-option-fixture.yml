@@ -1,0 +1,32 @@
+name: Proto option fixture
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'docs/design/generic-codec/fixtures/**'
+      - '.github/workflows/proto-option-fixture.yml'
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler python3-protobuf
+      - run: |
+          set -eu
+          protoc --version
+          cd docs/design/generic-codec/fixtures
+          mkdir -p /tmp/nas-fixture
+          protoc -I. -I/usr/include --python_out=/tmp/nas-fixture --descriptor_set_out=/tmp/nas-fixture/schema.pb --include_imports nas_options.proto nas_examples.proto
+          cd /tmp/nas-fixture
+          /usr/bin/python3 - <<'PY'
+          import nas_options_pb2 as o
+          import nas_examples_pb2 as e
+          fields = e.Plain5gmmHeader.DESCRIPTOR.fields
+          assert [f.GetOptions().Extensions[o.BITS] for f in fields] == [8,4,4,8]
+          assert e.AuthenticationParameterRand.DESCRIPTOR.fields[0].GetOptions().Extensions[o.OCTETS] == 16
+          rand = e.AuthenticationRequestExcerpt.DESCRIPTOR.fields[0].GetOptions().Extensions[o.O]
+          assert rand.WhichOneof("format") == "TV" and rand.TV == 0x21
+          identity = e.RegistrationRequestExcerpt.DESCRIPTOR.fields[0].GetOptions().Extensions[o.M]
+          assert identity.WhichOneof("format") == "LV_E" and identity.LV_E
+          print("PASS: Python descriptors preserve candidate widths and framing")
+          PY
