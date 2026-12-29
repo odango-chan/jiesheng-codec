@@ -607,7 +607,7 @@ C3 body → C2(control #3/#4/#5, C4(op), C5(P #8), C5(Q #9/#10), exit)
 
 ### 4.1.13 NAS-R05 · QoS Flow Descriptions · 提案
 
-**问题。** 当前源声明和通用模型能否同时表达重复描述内部的值关系和跨描述合计？对照 [TS 24.501 V19.6.2 表 9.11.4.12.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1063)、[注 1–2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[Profile #27 §8.5](https://github.com/odango-chan/jiesheng-codec/pull/27)及 [FM-P1–P7](../../verification/formal/formal-verification.zh-CN.md#match-proof)。
+**问题。** 当前源声明和通用模型能否同时表达重复描述内部的值关系和跨描述合计？对照 [TS 24.501 V19.6.2 表 9.11.4.12.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1063)、[注 1–2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[Profile #27 §8.5](https://github.com/odango-chan/jiesheng-codec/pull/27)及 [FM-P1–P8](../../verification/formal/formal-verification.zh-CN.md#match-proof)。
 
 #### 扩展语言前的源证据
 
@@ -620,7 +620,7 @@ C3 body → C2(control #3/#4/#5, C4(op), C5(P #8), C5(Q #9/#10), exit)
 | [MO 条件](../../../examples/NAS/schema/nas_rules.proto#L1837-L1860) → C5 | BOTH 和 BICONDITIONAL 绑定 EBI 分支。发送要求为 `hasEBI ⇒ direction ≠ MO`。无条件等价会误要求网络必带 EBI。若仅在已选分支内求值，缺失情形在那里不可达。判断运行时缺陷前须先确定守卫位置。 |
 | [现有一致性种类](../../../examples/NAS/nascodec/v1/nas_options.proto#L694-L728) → C2 | 仅靠配对和互斥无法区分键序列相同而速率数值不同的输入，也无法统计选中的孙级项。[COUNT 来源](../../../examples/NAS/nascodec/v1/nas_options.proto#L619-L624)仅为常量或编码项数。二者均未给出筛选后的聚合。 |
 
-**拟议计划。** 保留线布局树。通过 [LD-M](../../design/schema/compilation-design.zh-CN.md#ld-m) 给 C2 增加 [CountWhere](../../design/schema/semantic-contracts.zh-CN.md#match-count)。这是源声明修订提案。未静默替换 v8 规则。下列记法使用声明字段号。
+**拟议计划。** [约束只声明一次](../../design/schema/encoding-rules.zh-CN.md#match-authoring)。`up`、`down` 和 `identity` 分别对应 #6、#7 和 #9。`magnitude` 对应活动速率分支内的 #2。[LD-M](../../design/schema/compilation-design.zh-CN.md#ld-m) 推导出下列内部 [CountWhere](../../design/schema/semantic-contracts.zh-CN.md#match-count) 表达式。字段号指向原有线布局树。本源声明提案未替换 v8 规则。
 
 ```text
 C3(IE value) → C2(C6(#1 descriptions until end), check B)
@@ -651,9 +651,14 @@ local bound → B ≤ 15
 | FM-08 | 16 个不同描述路径，除末项外各有一个类型化 EBI。末项再加一个。 | 15 → 16。首次超限路径为描述索引 15。仅检查出现次数，不假定标识分配或唯一性。 |
 | FM-09 | 原有 14 项新增一项，对照原有 15 项新增相同一项 | 局部贡献均为 1。外部总数分别为 15 和 16。已有一项替换为一项时总数不变。 |
 | FM-10 | 暂存使计数超限的子项，再撤销。另测预算失败。 | 匹配与见证均不泄漏。授权丢弃保留计费。资源失败中止且不发布结果。 |
+| FM-11 | 列表仅含 `UpZero` 和 `DownZero` | 每项单独看都避开了一个子类型。整张列表两个都没避开。只有列表层并集会拒绝这对值。 |
+| FM-12 | 16 条描述共含 0、15 或 16 个 EBI 出现项 | 局部大小检查依次通过、通过、失败。绑定到描述列表会将三者全部拒绝。 |
+| FM-13 | 移除投影绑定，仅保留类型名和注释 | 加载时无法将其准入为可执行约束。 |
 
 #### 有限证据及边界
 
+- FM-11 使用下述七种事件和 0–6 的长度。两项整表排除约束的并集在全部 137,257 个序列上与两个饱和标志一致。把并集移入单项测试会漏掉 44,814 个违规序列。
+- FM-12 取 0–18 条描述，遍历所有前缀长度。前缀每条贡献一个 EBI，后续均不贡献。全部 190 对结果与在 16 饱和的判定一致。限制描述总数会误拒 48 对。此处仅抽象检查局部谓词，未运行 ASN.1 或 Protobuf 编译器。FM-13 为待执行反例。
 - 对操作 1–3 比较两种 E 和全部 64 个计数。头部谓词允许 384 组中的 63 + 1 + 126 = 190 组。单看 v8 计数来源及范围允许 258 组。68 项差异涉及 E 和下限。该结果不代表实际解码器行为。
 - 在七种事件上枚举长度 0–6（上下行 MFBR 各为零或正值、EBI、其他、丢弃）。用 137,257 条序列比较首次见证标志和独立存在性判断。对包括空侧在内的 937,924 种切分，在切分处重置两个标志。合并两条描述搜索会误报 72,030 次。此为含重复事件的抽象投影，不声称都是合法报文。
 - 比较 16 条描述上的 65,536 种二值贡献模式。三个子项大小均取 0–16，比较两种合并顺序和直接连接的前 16 条路径，再省去中间子项。全部 4,913 个三元组一致。上述比较及 FM-01–04 偏移计算未执行 Codec，也未完成形式化义务。

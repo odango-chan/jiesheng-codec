@@ -224,7 +224,7 @@ Use [§4.3.2](../../design/schema/semantic-contracts.md#match-count), [LD-M](../
 
 | Obligation | Argument and observation | Counterexample |
 | --- | --- | --- |
-| FM-P1 · T0/T1 | Trace role, owner path, alternative, value slot, cap, comparison and disposition from source to IR and plan. Reject missing required summaries. Compare the source independently with the clause. | A network permission becomes mandatory presence. A global counter replaces a per-description check. |
+| FM-P1 · T0/T1 | Trace role, owner path, alternative, value slot, declared constraint and disposition into IR and plan. Verify the derived cap and comparison. Compare the source independently with the clause. | A network permission becomes mandatory presence. A global counter replaces a per-description check. |
 | FM-P2 · T2/T4 | Prove the typed guard dominates the payload read. For positive rate scales, a decoded rate is zero iff its magnitude is zero. Prove a nonselected, absent or discarded item gives no witness. | Unit zero versus magnitude zero. Equal payload under a different ID. |
 | FM-P3 · T3/T4 | Induct over the ordered effective prefix. The accumulator equals the capped match count. The witness sequence is the first k matching physical paths. Prove the merge lemma below. | Deduplication, double merge, losing the first excess position. |
 | FM-P4 · T3/T5 | Compare DecSpec to a per-owner existential pair and a separate collection sum. Split Keep, authorized Skip and failure. Observe original indices, offending offset, effective IE presence, parent end and retained charges. | Combining zero witnesses across siblings or dropping only the offending rate when the optional IE owns recovery. |
@@ -241,6 +241,12 @@ min(k, a+b) = min(k, min(k,a) + min(k,b))
 Split on whether A already reaches k. Otherwise exactly k−size(A) places remain. Apply the same argument inductively to committed children. Order matters for witnesses. Equal totals do not establish equal diagnostics. The two existence flags reset at each description and never use this merge across descriptions.
 
 **FM-P7 · Scope limitation.** Fix identical message bytes and plan. Let two admissible prior states differ in the number of retained contributions outside this message. An independent addition to 14 and 15 gives different answers to the UE bound. A deterministic function of those bytes and plan returns one answer. Therefore a local pass cannot imply global compliance without a completeness premise. The arithmetic example is conditional on admissible states and an independent addition. The procedure layer must establish that premise, identity scope and update semantics. This is an external obligation, outside the Codec refinement theorem. All tasks remain proposed.
+
+**FM-P8 · T0/T1 · Declarative constraints.** Interpret [the source value sets](../../design/schema/encoding-rules.md#match-authoring) independently of the plan. Prove both directions of [§4.3.2](../../design/schema/semantic-contracts.md#match-count) for every admitted projection, including the empty sequence.
+
+1. A list belongs to the first subtype exactly when no item belongs to `UpZero`. Repeat for `DownZero`. Union takes the disjunction of the two list membership tests. Use FM-11 to refute exchanging universal quantification with disjunction.
+2. Prove an order-preserving bijection between retained matching paths and projected positions, including repeated equal values. Split the size at 15 and 16. Use FM-12 to distinguish parent size from projected size. Show that an unbound projection in FM-13 cannot enter the executable domain.
+3. Check that Load derives each threshold and preserves the scope, role and RuleId. Reuse FM-P1–P6 for witness order, charges and recovery. A Boolean equivalence alone cannot discharge those obligations or FM-P7. The finite comparisons are evidence for the proposed semantics only.
 
 <a id="support-proof"></a>
 

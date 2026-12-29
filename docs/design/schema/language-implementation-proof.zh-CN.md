@@ -28,7 +28,7 @@
 
 **NAS-R04 · RV-03/05/07。** 从 [COUNT 分支](encoding-rules.zh-CN.md#count-authoring)关联到[区间和终点](semantic-contracts.zh-CN.md#count-domain)、[LD-C](compilation-design.zh-CN.md#ld-c)、[Rust 帧](../generic-codec/rust-runtime.zh-CN.md#count-frame)、[证明义务](../../verification/formal/formal-verification.zh-CN.md#count-proof)和 [NAS 证据](../../validation/nas/nas-schema-mapping.zh-CN.md#qos-cases)。所选列表与尾部由不同节点负责。
 
-**NAS-R05 · RV-03/04/05。** 对照[声明](encoding-rules.zh-CN.md#match-authoring)、[作用域匹配](semantic-contracts.zh-CN.md#match-count)、[LD-M](compilation-design.zh-CN.md#ld-m)、[Rust](../generic-codec/rust-runtime.zh-CN.md#match-frame)、[证明方案](../../verification/formal/formal-verification.zh-CN.md#match-proof)及 [NAS 证据](../../validation/nas/nas-schema-mapping.zh-CN.md#flow-cases)。复用 C2/C4/C6。提议增加一个有界类型化匹配表达式。外部状态义务单独保留。
+**NAS-R05 · RV-03/04/05。** [声明值集](language-design.zh-CN.md#declarative-constraints) → [列表并集或投影大小](encoding-rules.zh-CN.md#match-authoring) → [内部有界匹配](semantic-contracts.zh-CN.md#match-count) → [LD-M](compilation-design.zh-CN.md#ld-m) → [Rust](../generic-codec/rust-runtime.zh-CN.md#match-frame) → [FM-P1–P8](../../verification/formal/formal-verification.zh-CN.md#match-proof) → [NAS 证据](../../validation/nas/nas-schema-mapping.zh-CN.md#flow-cases)。复用 C2/C4/C6。外部状态义务单独保留。
 
 **NAS-R06 · RV-07 · 提案。** [范围](language-design.zh-CN.md#support-authoring) → [必需闭包](semantic-contracts.zh-CN.md#support-domain) → [LD-U](compilation-design.zh-CN.md#ld-u) → [Rust 分发](../generic-codec/rust-runtime.zh-CN.md#support-plan) → [证明义务](../../verification/formal/formal-verification.zh-CN.md#support-proof) → [分支案例](../../validation/nas/incomplete-rule-impact-audit.zh-CN.md#support-cases)。分别评审 Load 拒绝及执行排除。
 

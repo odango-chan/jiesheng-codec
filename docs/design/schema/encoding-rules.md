@@ -204,21 +204,66 @@ Candidate contract: indicator 1 is equivalent to address presence; do not apply 
 
 <a id="match-authoring"></a>
 
-### 7.1 Constraints on repeated values · NAS-R05 · PROPOSED
+### 7.1 Declarative constraints on repeated values · NAS-R05 · PROPOSED
 
-The current CHOICE and SEQUENCE OF declarations expose the items. A constraint must also name the owner of the comparison. The following notation illustrates a [bounded match count](semantic-contracts.md#match-count) inside a SEQUENCE exit check. It introduces no Protobuf field and writes no bits.
+Use the [shared constraint model](language-design.md#declarative-constraints). These ASN.1 fragments describe a reduced view of validated parameters. The tags distinguish alternatives in this illustration only. The NAS parameter ID, length and value encoding remain unchanged.
 
-```text
-ON EXIT Description WHEN role = Request
-  U = CountWhere(self.parameters[*], case Up   AND Up.value   = 0, cap=1)
-  D = CountWhere(self.parameters[*], case Down AND Down.value = 0, cap=1)
-  REQUIRE NOT (U = 1 AND D = 1)
+#### 7.1.1 MFBR in one requested description · X.680 §§50, 51.3, 51.8
 
-ON EXIT Collection
-  B = CountWhere(self.descriptions[*].parameters[*], case Identity, cap=16)
-  REQUIRE B <= 15
+```asn1
+Rate ::= SEQUENCE { unit INTEGER, magnitude INTEGER }
+Parameter ::= CHOICE {
+    up       [0] Rate,
+    down     [1] Rate,
+    identity [2] INTEGER,
+    other    [3] OCTET STRING
+}
+Parameters ::= SEQUENCE OF Parameter
+
+UpZero ::= Parameter (WITH COMPONENTS {
+    ..., up (WITH COMPONENTS { ..., magnitude (0) }) PRESENT
+})
+DownZero ::= Parameter (WITH COMPONENTS {
+    ..., down (WITH COMPONENTS { ..., magnitude (0) }) PRESENT
+})
+
+NoUpZero   ::= Parameters (WITH COMPONENT (ALL EXCEPT UpZero))
+NoDownZero ::= Parameters (WITH COMPONENT (ALL EXCEPT DownZero))
+RequestParameters ::= Parameters (NoUpZero UNION NoDownZero)
 ```
 
-The first owner is one description, even if another has the same identifier. The second owner is the enclosing collection. Bind the projection to outgoing items for Encode and effective items for Decode. Apply the declared failure policy for each operation. Omitted fields do not supply default values. A cap of 1 expresses existence. A cap of 16 distinguishes 15 from excess but cannot report an exact larger total.
+Bind `RequestParameters` to the parameter list of each applicable request description. Either the entire list has no zero uplink MFBR or the entire list has no zero downlink MFBR. A missing direction supplies no zero. A zero in each direction in the same list violates both alternatives, in either order. Moving `UNION` inside `WITH COMPONENT` would let each item choose a different alternative and admit the forbidden pair.
 
-The check observes completed values and cannot set a wire COUNT, extend a list, select a branch or read previous calls. See [Load](compilation-design.md#ld-m) and [the NAS binding and counterexamples](../../validation/nas/nas-schema-mapping.md#flow-cases).
+#### 7.1.2 EBI across descriptions of one IE · X.680 §51.5 and X.682 §9
+
+```asn1
+FlowDescription ::= SEQUENCE { parameters Parameters }
+FlowDescriptions ::= SEQUENCE OF FlowDescription
+EbiParameter ::= Parameter (WITH COMPONENTS { ..., identity PRESENT })
+EbiOccurrences ::= SEQUENCE (SIZE (0..15)) OF EbiParameter
+
+LimitedFlows ::= FlowDescriptions (CONSTRAINED BY {
+    -- Project each identity parameter in this IE once, in order. --
+    EbiOccurrences
+})
+```
+
+`EbiOccurrences` is the type parameter. The project binds a logical sequence to it. From the current IE traverse `descriptions[*].parameters[*]` in order. Retain each `EbiParameter` occurrence with its path, including equal values. Check that sequence against the declared type. A `SIZE` on `FlowDescriptions` would count descriptions. No projected field is transmitted or needs to be allocated.
+
+The following candidate Protobuf field illustrates the second binding. It uses the existing field names. The meaning of the projection is fixed by the option version. No option descriptor or fixture is changed here.
+
+```proto
+repeated QosFlowDescription qos_flow_descriptions = 1 [
+  (SEQUENCE_OF).CONSTRAINED_BY = {
+    projection {
+      path: "parameters"
+      item { WITH_COMPONENTS { field: "eps_bearer_identity" PRESENT: true } }
+    }
+    SIZE { RANGE { MIN: 0 MAX: 15 } }
+  }
+];
+```
+
+The annotated field supplies the outer repeated step. Resolve each `path` entry as one field name relative to its element type. The `item` subtype selects matching occurrences for the projection only. The surrounding list still permits other alternatives. Load resolves these names to `#1[*].#5[*]` and case `#9`. Invalid names or types fail admission. No string contains executable syntax.
+
+Both constraints inspect proposed outgoing items or effective received items. Check direction and disposition separately. Local success leaves the UE-wide limit open. See [semantics](semantic-contracts.md#match-count), [Load](compilation-design.md#ld-m) and [NAS cases](../../validation/nas/nas-schema-mapping.md#flow-cases).

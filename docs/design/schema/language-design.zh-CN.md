@@ -114,9 +114,9 @@ message Plain5gmmHeader {
 | 单值、值范围 | VALUE、RANGE | 不决定线上位宽 |
 | SIZE | SIZE | BIT STRING 按位，OCTET STRING 按八位组，集合按元素计数 |
 | OPTIONAL、DEFAULT | 原生 presence 与显式默认值合同 | 不等同于 M/C/O；默认值不自动决定线上省略 |
-| WITH COMPONENTS | 结构化字段约束 | 与条件存在性分开；明确检查时点 |
+| WITH COMPONENT、WITH COMPONENTS | 全部元素，或指定的字段和分支 | 与线上存在条件的区别见 §2.6.1 |
 | FROM、PATTERN | 字符集与模式约束 | 延后，按协议需求启用 |
-| 扩展标记、集合运算、表约束 | 保留语义映射 | 不承诺完整 X.680/X.682 支持 |
+| 扩展标记、一般集合运算、表约束 | §2.6.1 模式以外的能力暂缓 | 不承诺完整支持 X.680/X.682 |
 
 BITS、LENGTH、COUNT、SELECTOR、BOUNDARY 属于编码参数。SIZE 不生成长度前缀，COUNT 不自动等同于集合大小约束。约束违反与无法确定边界是不同错误。不得通过增加同义 Option 解决同一语义。具体 Option 类型和字段名须在编译验证前统一评审。
 
@@ -179,6 +179,24 @@ message VariableValue {
 
 RAND 是实际 NAS 实例；VariableValue 为合成实例。固定大小不再提供第二种简写。旧 BITS/OCTETS fixture 暂保留，待统一迁移及 CI 验证。
 
+<a id="declarative-constraints"></a>
+
+### 2.6.1 统一声明式约束 · NAS-R05 · 提案
+
+在类型或类型的特定使用位置声明允许的值。可在请求消息的使用位置收紧复用类型的约束。作者只在类型化 Protobuf 选项中声明一次。[ASN.1 示例](encoding-rules.zh-CN.md#match-authoring)供评审时核对含义。无需第二份输入文件或表达式解析器。
+
+| ASN.1 参照 | 本提案中的含义 | 候选选项映射 |
+| --- | --- | --- |
+| `SIZE (0..15)` | 限定所绑定值的大小 | `SIZE.RANGE = { MIN: 0 MAX: 15 }` |
+| `WITH COMPONENT` | 本列表每个元素都满足内部约束 | `WITH_COMPONENT` |
+| `WITH COMPONENTS` 和 `PRESENT` | 约束指定字段，或要求选中指定分支并检查其值 | `WITH_COMPONENTS`、`PRESENT` |
+| `ALL EXCEPT`、`UNION` | 排除子类型，或允许同一层次两个值集的并集 | `ALL_EXCEPT`、`UNION` |
+| `CONSTRAINED BY` | 对有类型的出现项投影施加声明的约束 | `CONSTRAINED_BY` 携带投影并复用 `SIZE` 节点 |
+
+[ITU-T X.680 (02/2021) §§50–51](https://www.itu.int/rec/T-REC-X.680-202102-I/en) 定义值集记法。[X.682 (02/2021) §9](https://www.itu.int/rec/T-REC-X.682-202102-I/en) 提供用户定义约束的记法。投影规则由项目按版本定义。用类型化数据绑定所属实例、重复路径、元素子类型及大小。注释、单独的类型名或任意回调均无法提供此绑定。
+
+初期仅考虑准入编码规则 §7.1 中列出的两种待评审模式。选项名尚为候选。`CountWhere`、饱和上限和退出检查时点归计划层。作者无需指定循环、计数器或钩子。线上 `COUNT` 和 `LENGTH` 保持原有职责。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。
@@ -212,7 +230,7 @@ message IntegerConstraint {
 | BIT_STRING | SIZE | 位序、逻辑位数 |
 | OCTET_STRING | SIZE | LENGTH、BOUNDARY |
 | SEQUENCE | 组件约束 | 顺序、局部边界 |
-| SEQUENCE_OF | SIZE | COUNT、LENGTH、BOUNDARY |
+| SEQUENCE_OF | SIZE、重复值约束（§2.6.1） | COUNT、LENGTH、BOUNDARY |
 | CHOICE | 分支约束 | SELECTOR、CASE |
 
 示例：QFI 的线上宽度为 6 bits；宽度本身只允许表示 0–63，不能据此断言协议允许全部值。抽象合法域须独立引用协议定义。合成反例：无符号 8-bit 字段的 RANGE 为 4–16，值 3 可编码但违反约束；值 256 无法编码。范围端点缺失或反序应在 Load 阶段拒绝。上述候选仅覆盖 64-bit 整数，不宣称完整 ASN.1 INTEGER 值域。尚未编译。

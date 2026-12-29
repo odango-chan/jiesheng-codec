@@ -604,7 +604,7 @@ Bind [Modification Request #10](../../../examples/NAS/schema/nas_5gsm.proto#L199
 
 ### 4.1.13 NAS-R05 · QoS Flow Descriptions · PROPOSED
 
-**Question.** Can the current source and generic model express both a value relation inside a repeated description and a total across descriptions? Compare [TS 24.501 V19.6.2 Table 9.11.4.12.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1063), [Notes 1–2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066), [Profile #27 §8.5](https://github.com/odango-chan/jiesheng-codec/pull/27) and [FM-P1–P7](../../verification/formal/formal-verification.md#match-proof).
+**Question.** Can the current source and generic model express both a value relation inside a repeated description and a total across descriptions? Compare [TS 24.501 V19.6.2 Table 9.11.4.12.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1063), [Notes 1–2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066), [Profile #27 §8.5](https://github.com/odango-chan/jiesheng-codec/pull/27) and [FM-P1–P8](../../verification/formal/formal-verification.md#match-proof).
 
 #### Source evidence before extending the language
 
@@ -617,7 +617,7 @@ Use Schema 2.4.0 at 73b5a7c, Registry v8 in 9b825fa. Join the [description](../.
 | [MO condition](../../../examples/NAS/schema/nas_rules.proto#L1837-L1860) → C5 | BOTH and BICONDITIONAL refer to the EBI alternative. The required send implication is `hasEBI ⇒ direction ≠ MO`. Unconditional equivalence falsely requires EBI on network send. If evaluated only inside the selected case, the absent case is unreachable there. Establish guard placement before claiming a runtime fault. |
 | [Existing consistency kinds](../../../examples/NAS/nascodec/v1/nas_options.proto#L694-L728) → C2 | Pairing and exclusion alone cannot distinguish equal key lists with different magnitudes or count selected grandchildren. [COUNT sources](../../../examples/NAS/nascodec/v1/nas_options.proto#L619-L624) count constants or encoded elements. Neither gives a filtered aggregate. |
 
-**Proposed plan.** Keep the wire tree. Add [CountWhere](../../design/schema/semantic-contracts.md#match-count) to C2 via [LD-M](../../design/schema/compilation-design.md#ld-m). This is a proposed source revision. No v8 rule is silently replaced. The notation below uses the declared field numbers.
+**Proposed plan.** [Declare the constraints](../../design/schema/encoding-rules.md#match-authoring) once. Map `up`, `down` and `identity` to #6, #7 and #9. Map `magnitude` to #2 within the active rate. [LD-M](../../design/schema/compilation-design.md#ld-m) derives the internal [CountWhere](../../design/schema/semantic-contracts.md#match-count) expressions below. The field numbers identify the existing wire tree. This source proposal does not replace a v8 rule.
 
 ```text
 C3(IE value) → C2(C6(#1 descriptions until end), check B)
@@ -648,9 +648,14 @@ Hexadecimal fragments use zero-based octet offsets and exclusive ends. Hold requ
 | FM-08 | 16 distinct description paths, one typed EBI each except the last. Add one there. | 15 → 16. First excess path is description index 15. This tests occurrences only, independent of identity allocation or uniqueness. |
 | FM-09 | 14 prior contributions plus one new, versus 15 plus the same new one | Local contribution 1 in both. External totals 15 and 16. Replacing one existing contribution with one leaves the total unchanged. |
 | FM-10 | Stage a child crossing the threshold, then undo it. Repeat with budget failure. | No leaked match or witness. An authorized discard retains charges. Resource failure aborts without publication. |
+| FM-11 | List containing only `UpZero` and `DownZero` | Each item separately avoids one subtype. The complete list avoids neither. Only the list-level union rejects the pair. |
+| FM-12 | 16 descriptions with 0, 15 or 16 EBI occurrences in total | The local size check passes, passes and fails respectively. Applying it to descriptions would fail all three. |
+| FM-13 | Remove the projection binding, keeping the type name and comment | Load cannot admit this as an executable constraint. |
 
 #### Finite evidence and limits
 
+- FM-11 uses the seven events and lengths 0–6 below. The union of two whole-list exclusions agrees with the two saturated flags on all 137,257 words. Moving the union inside the element test misses 44,814 violations.
+- FM-12 enumerates 0–18 descriptions and every possible prefix contributing one EBI per description, followed by zero contributions. All 190 pairs agree with saturation at 16. A size limit on descriptions falsely rejects 48. These are abstract checks of the local predicate only. No ASN.1 or Protobuf compiler was run. FM-13 is a planned negative test.
 - For operations 1–3 compare both E values and all 64 counts. The header predicate admits 63 + 1 + 126 = 190 of 384. The isolated v8 count source and range admit 258. The 68 differences include E and minimum checks. This does not describe actual decoder behavior.
 - Enumerate lengths 0–6 over seven events (uplink and downlink MFBR each zero or positive, EBI, other and discarded). Compare two first-witness flags with independent existence tests on 137,257 words. For 937,924 cuts including empty sides, reset both flags at the cut. Flattening the two descriptions falsely reports 72,030 violations. These are abstract projections, including repeated events, without a claim of wire legality.
 - Compare all 65,536 binary contribution patterns over 16 descriptions. For three child sizes in 0–16, compare both merge orders with the first 16 paths of direct concatenation, then omit the middle child. All 4,913 triples agree. These comparisons and the FM-01–04 offset arithmetic do not run the Codec or discharge formal obligations.

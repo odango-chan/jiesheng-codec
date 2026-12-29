@@ -114,9 +114,9 @@ The catalog follows X.680 terminology without claiming complete ASN.1 implementa
 | Single value, value range | VALUE, RANGE | Does not determine wire width |
 | SIZE | SIZE | Bits for BIT STRING, octets for OCTET STRING, elements for collections |
 | OPTIONAL, DEFAULT | Native presence and explicit default contract | Distinct from M/C/O; defaults do not automatically determine wire omission |
-| WITH COMPONENTS | Structured field constraints | Separate from conditional presence; define check point |
+| WITH COMPONENT, WITH COMPONENTS | All items, or named fields and alternatives | See §2.6.1 for the difference from a wire presence condition |
 | FROM, PATTERN | Alphabet and pattern constraints | Defer until required by a protocol |
-| Extension markers, set operations, table constraints | Reserve semantic mappings | No commitment to complete X.680/X.682 support |
+| Extension markers, general set algebra, table constraints | Deferred beyond the patterns in §2.6.1 | No commitment to complete X.680/X.682 support |
 
 BITS, LENGTH, COUNT, SELECTOR and BOUNDARY are encoding parameters. SIZE does not generate a length prefix. COUNT is not automatically a collection size constraint. Constraint violation and indeterminate boundary are distinct errors. Do not introduce synonymous options for the same semantics. Review concrete option types and field names together before compilation.
 
@@ -179,6 +179,24 @@ message VariableValue {
 
 RAND is a real NAS example; VariableValue is synthetic. No second shorthand for fixed size is proposed. Existing BITS/OCTETS fixtures remain until coordinated migration and CI verification.
 
+<a id="declarative-constraints"></a>
+
+### 2.6.1 One declarative constraint model · NAS-R05 · PROPOSED
+
+Declare the permitted values of a type or a particular use of that type. A reusable type can have stricter constraints at a request site. Keep one source declaration in typed Protobuf options. The [ASN.1 examples](encoding-rules.md#match-authoring) describe its meaning for review. They require no second input file or expression parser.
+
+| ASN.1 reference | Meaning in this proposal | Candidate option mapping |
+| --- | --- | --- |
+| `SIZE (0..15)` | Bound the size of the value to which it is attached | `SIZE.RANGE = { MIN: 0 MAX: 15 }` |
+| `WITH COMPONENT` | Every element of this list satisfies the nested constraint | `WITH_COMPONENT` |
+| `WITH COMPONENTS` and `PRESENT` | Restrict named fields or require the selected alternative and check its payload | `WITH_COMPONENTS`, `PRESENT` |
+| `ALL EXCEPT`, `UNION` | Exclude a subtype or admit either value set at the same level | `ALL_EXCEPT`, `UNION` |
+| `CONSTRAINED BY` | Apply a declared constraint to a typed projection of occurrences | `CONSTRAINED_BY` with a projection and the same `SIZE` node |
+
+[ITU-T X.680 (02/2021) §§50–51](https://www.itu.int/rec/T-REC-X.680-202102-I/en) defines the value-set notation. [X.682 (02/2021) §9](https://www.itu.int/rec/T-REC-X.682-202102-I/en) supplies the user-defined constraint notation. The projection rule is a versioned project definition. Bind its owner, repeated path, item subtype and size in typed data. A comment, a type name alone or an arbitrary callback cannot supply this binding.
+
+Limit initial admission to the two proposed shapes in §7.1 of Encoding Rules. Option names are candidates. `CountWhere`, saturation caps and exit timing belong to the plan. Authors specify no loop, counter or hook. Wire `COUNT` and `LENGTH` keep their existing roles.
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.
@@ -212,7 +230,7 @@ message IntegerConstraint {
 | BIT_STRING | SIZE | Bit order, logical bit count |
 | OCTET_STRING | SIZE | LENGTH, BOUNDARY |
 | SEQUENCE | Component constraints | Order, local boundary |
-| SEQUENCE_OF | SIZE | COUNT, LENGTH, BOUNDARY |
+| SEQUENCE_OF | SIZE, repeated-value constraints (§2.6.1) | COUNT, LENGTH, BOUNDARY |
 | CHOICE | Branch constraints | SELECTOR, CASE |
 
 Example: QFI has a 6-bit wire width. This represents 0–63 but does not establish that all values are protocol-valid. The abstract admissible domain requires independent protocol evidence. Synthetic negative examples: an unsigned 8-bit field with RANGE 4–16 can represent 3, but it violates the constraint; 256 cannot be encoded. Missing or reversed endpoints must be rejected at Load. This candidate covers only 64-bit integers, not the full ASN.1 INTEGER domain. Not compiled.

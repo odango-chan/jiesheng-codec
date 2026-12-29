@@ -204,21 +204,66 @@ message PduAddressExcerpt {
 
 <a id="match-authoring"></a>
 
-### 7.1 重复值上的约束 · NAS-R05 · 提案
+### 7.1 重复值上的声明式约束 · NAS-R05 · 提案
 
-现有 CHOICE 和 SEQUENCE OF 声明提供各项。约束还须指明比较所属的作用域。以下记法展示 SEQUENCE 退出检查中的[有界匹配计数](semantic-contracts.zh-CN.md#match-count)。不增加 Protobuf 字段，也不写入任何位。
+采用[统一约束模型](language-design.zh-CN.md#declarative-constraints)。以下 ASN.1 片段只展示已校验参数中与约束有关的部分。标签仅用于区分示例分支。NAS 参数标识、长度和值编码保持不变。
 
-```text
-ON EXIT Description WHEN role = Request
-  U = CountWhere(self.parameters[*], case Up   AND Up.value   = 0, cap=1)
-  D = CountWhere(self.parameters[*], case Down AND Down.value = 0, cap=1)
-  REQUIRE NOT (U = 1 AND D = 1)
+#### 7.1.1 单条请求描述内的 MFBR · X.680 §§50、51.3、51.8
 
-ON EXIT Collection
-  B = CountWhere(self.descriptions[*].parameters[*], case Identity, cap=16)
-  REQUIRE B <= 15
+```asn1
+Rate ::= SEQUENCE { unit INTEGER, magnitude INTEGER }
+Parameter ::= CHOICE {
+    up       [0] Rate,
+    down     [1] Rate,
+    identity [2] INTEGER,
+    other    [3] OCTET STRING
+}
+Parameters ::= SEQUENCE OF Parameter
+
+UpZero ::= Parameter (WITH COMPONENTS {
+    ..., up (WITH COMPONENTS { ..., magnitude (0) }) PRESENT
+})
+DownZero ::= Parameter (WITH COMPONENTS {
+    ..., down (WITH COMPONENTS { ..., magnitude (0) }) PRESENT
+})
+
+NoUpZero   ::= Parameters (WITH COMPONENT (ALL EXCEPT UpZero))
+NoDownZero ::= Parameters (WITH COMPONENT (ALL EXCEPT DownZero))
+RequestParameters ::= Parameters (NoUpZero UNION NoDownZero)
 ```
 
-第一项属于单条描述，即使其他描述的标识相同也分别检查。第二项属于外层集合。Encode 投影到发送项，Decode 投影到有效项。分别应用声明的失败策略。省略字段不提供默认值。上限 1 表达是否存在。上限 16 可区分 15 和超限，但不能给出更大的精确总数。
+将 `RequestParameters` 绑定到每条适用请求描述的参数列表。整张列表中没有零值上行 MFBR，或整张列表中没有零值下行 MFBR，即满足约束。某方向缺失不贡献零值。同一列表内两个方向各有一个零值时，两种顺序均违反约束。若把 `UNION` 移到 `WITH COMPONENT` 内部，每项都能各选一个条件，双零就会漏检。
 
-检查只观察已完成的值，不能设置线上 COUNT、延长列表、选择分支或读取历史调用。见[加载](compilation-design.zh-CN.md#ld-m)及 [NAS 绑定和反例](../../validation/nas/nas-schema-mapping.zh-CN.md#flow-cases)。
+#### 7.1.2 单个 IE 内跨描述的 EBI · X.680 §51.5 和 X.682 §9
+
+```asn1
+FlowDescription ::= SEQUENCE { parameters Parameters }
+FlowDescriptions ::= SEQUENCE OF FlowDescription
+EbiParameter ::= Parameter (WITH COMPONENTS { ..., identity PRESENT })
+EbiOccurrences ::= SEQUENCE (SIZE (0..15)) OF EbiParameter
+
+LimitedFlows ::= FlowDescriptions (CONSTRAINED BY {
+    -- Project each identity parameter in this IE once, in order. --
+    EbiOccurrences
+})
+```
+
+`EbiOccurrences` 是类型实参。项目为其绑定一个逻辑序列。从当前 IE 按顺序遍历 `descriptions[*].parameters[*]`。每次出现的 `EbiParameter` 均连同路径保留，相同值也分别计入。对该序列检查声明的类型。直接在 `FlowDescriptions` 上使用 `SIZE` 会统计描述条数。投影无需新增传输字段，也无需实际分配列表。
+
+以下候选 Protobuf 字段展示第二项约束的绑定，沿用现有字段名。投影含义由选项版本确定。此处未修改选项描述符或样例。
+
+```proto
+repeated QosFlowDescription qos_flow_descriptions = 1 [
+  (SEQUENCE_OF).CONSTRAINED_BY = {
+    projection {
+      path: "parameters"
+      item { WITH_COMPONENTS { field: "eps_bearer_identity" PRESENT: true } }
+    }
+    SIZE { RANGE { MIN: 0 MAX: 15 } }
+  }
+];
+```
+
+带选项的字段提供外层重复步骤。每个 `path` 项只写相对于当前元素类型的一个字段名。`item` 子类型只选择投影中计入的出现项。原列表仍允许其他分支。加载时将这些名字解析为 `#1[*].#5[*]` 和分支 `#9`。名字或类型错误时拒绝准入。字符串不含可执行语法。
+
+两项约束均检查拟发送项或接收后生效的项。方向与违规处置分别绑定。局部通过仍无法确定整个 UE 是否满足上限。见[语义](semantic-contracts.zh-CN.md#match-count)、[加载](compilation-design.zh-CN.md#ld-m)和 [NAS 案例](../../validation/nas/nas-schema-mapping.zh-CN.md#flow-cases)。

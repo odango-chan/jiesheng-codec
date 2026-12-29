@@ -288,6 +288,8 @@ On error, retain the diagnostic offset. Undo tentative facts, claims, cursor and
 
 #### 10.2.4 RV-03/04/05 · Scoped summaries · PROPOSED
 
+[LD-M](../schema/compilation-design.md#ld-m) builds `MatchPlan` from the declared subtype or projected size. For NAS-R05 use two independent presence flags per description and one count capped at 16 per IE. The value 15 is the declared bound. The value 16 identifies the first excess. These are internal observations. They add no fields to the public value and consume no wire COUNT slot.
+
 `MatchPlan` stores the resolved owner, repeated edges, typed branch guard, comparison, cap and diagnostic rule. It is immutable. `MatchFrame` belongs to one call and one owner path. It stores a bounded counter and witness paths. A path uses original physical indices. No borrowed payload survives its child frame.
 
 1. At entry initialize each counter to zero. Stage contributions only after length, branch, value and occurrence checks. A skipped item consumes its authorized extent without adding a match. A selected send alternative contributes once, even if measurement and emission visit it twice.

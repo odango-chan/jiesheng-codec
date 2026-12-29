@@ -113,7 +113,7 @@ rule = R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT
 
 1. 保留 RuleId、源版本、所属作用域、消息角色、收发适用性、投影、字段路径、有守卫的类型化谓词、阈值及违规映射。逐使用点确定角色。不得从共享值类型或调用者标志推导。
 2. 将每个重复步骤解析到有界 C6 边。先检查 C4 分支归属再取值。拒绝作用域歧义、向上或跨调用路径、无守卫的可选值、不完整的重复策略、溢出及无法保留所需区分的上限。禁止用摘要定位自身输入或确定其大小。
-3. 将 [CountWhere](semantic-contracts.zh-CN.md#match-count) 降为读取 C6 投影的 C2 退出表达式。绑定重置、Keep、合并及丢弃时点。检查访问、活动帧及见证路径的成本。保留独立规则的检查顺序。仅为已支持绑定发布特化计划。
+3. 先解析[类型化约束](language-design.zh-CN.md#declarative-constraints)，再在 C2 退出时对 C6 生成内部 [CountWhere](semantic-contracts.zh-CN.md#match-count)。保留列表层两个排除条件的并集。每个不存在检查推导出 1。投影大小的闭上界 m 推导出经溢出检查的 m + 1。m = 15 时取 16。`CONSTRAINED BY` 须有已准入的投影定义和兼容的元素子类型。按 LD-U 拒绝未绑定定义、不支持的可达模式和无法表示的阈值。不解释注释，不接受作者指定的饱和上限。绑定重置、Keep、合并和丢弃。检查访问、帧与路径成本。保留规则顺序。
 4. 源中缺失的约束不能由实现惯例取得保真覆盖。保留 [NAS-R05](../../validation/nas/nas-schema-mapping.zh-CN.md#flow-cases) 作为版本化源提案。拒绝仅用消息计划宣称完整验证外部状态。
 
 <a id="ld-u"></a>
