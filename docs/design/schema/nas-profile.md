@@ -80,6 +80,42 @@ SEMANTIC_ONLY conditions are retained as typed protocol-applicability metadata, 
 
 The three INCOMPLETE rules must remain explicitly unsupported on the affected branches only. The impact paths and coverage conditions are owned by [incomplete-rule-impact-audit](../../validation/nas/incomplete-rule-impact-audit.md).
 
+<a id="nas-r01"></a>
+
+### 4.2 NAS-R01 · Receiving tagged IEs and recovering locally · PROPOSED
+
+Use [TS 24.501 V19.6.2 §§7.1–7.8, 8.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=773) and [TS 24.007 V19.5.0 §§11.2.4–5, 11.4.2](https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf#page=115). Apply to a complete bounded 5GMM/5GSM message after outer processing. Bind direction and receiver role at the message entry. A bidirectional entry needs a role-specific binding or identical results. STATUS generation, threshold handling, state changes and security processing remain outside the Codec.
+
+**Recognition.** Keep imperative V/LV/LV-E separate. For T/TV/TLV/TLV-E, resolve the local primary key or alias first. A known but misplaced IE uses its own format, including any fixed TV width. For an unknown outer IEI use the following hexadecimal rules. CR means comprehension required.
+
+| Scope | Key | Span in octets | CR |
+|---|---|---|---|
+| 5GMM / 5GSM | `80–FF` | 1 | No |
+| 5GMM / 5GSM | `00–6F` | 2 + L8 | `00–0F` |
+| 5GMM / 5GSM | `70–7F` | 3 + L16 | `7E–7F` |
+| §9.11.3.98 | `00–FF` | 3 + L16 | `7E–7F` |
+
+L8 and L16 denote unsigned value lengths in octets, with the high octet first for L16. CR follows the actual IE type. The Type 6 IE container has its own IEI namespace and rank counters. It never inherits the outer one-octet shortcut. Do not apply this container rule to every TLV-E.
+
+**Disposition in clause order.** Preserve §7.1 precedence across the message. Diagnose §§7.2–7.4 separately. Stage competing protocol findings until the highest applicable priority is known. An earlier conditional fault must not hide a later safely identifiable mandatory fault. Continue only across certified spans under budget. Never guess a boundary to compare faults. The candidate network binding follows the recommended path where the standard says “should” and selects the discard path where offered. Keep the recommendation and the local choice distinguishable.
+
+| Authority | Condition | Receiver action |
+|---|---|---|
+| §7.5 | Imperative error, missing or syntactically incorrect mandatory IE, unknown or out-of-sequence CR IE | MandatoryInformationError. Preserve specific exceptions under §§7.5.2–3. Do not diagnose EPS NAS message container content in Registration Request beyond presence and length. |
+| §§7.6.1–2, 7.6.4.1–2 | Unknown or out-of-sequence non-CR IE | Skip the bounded occurrence. Unknown is mandatory to ignore on both sides. Ignoring disorder is mandatory for UE and recommended for network. |
+| §§7.6.3, 7.6.4.3 | Repeated recognized key | Apply First(1) when repetition is unspecified. Otherwise use the specified repetitions and any limit N. Skip excess without overwriting. UE mandatory, network recommended. |
+| §§7.7.1, 7.7.3.1 | Selected optional IE with a local syntax error | Both receivers treat that occurrence as absent. Continue at its certified end. |
+| §§7.7.2, 7.7.3.2 | Diagnosed missing, unexpected or syntactically incorrect conditional IE | ConditionalInformationError. Preserve the reason for upper-layer handling. |
+| §9.11.4.13 | UE receives a spare payload type in a bounded (S)RTP entry | Discard that entire entry. Decrease the physical count once. Keep other valid entries. |
+
+**Ordering and mixed cases.** Use the applicable message or container ordering rules, including explicit exceptions. For a simple ordered table, compare the slot with the greatest in-order recognized slot so far. Equal slots go through repetition control. Never sort the input. The candidate applies the physical rank before optional syntax filtering. A malformed first singleton followed by a valid duplicate therefore yields Absent. This combined case is a proposed reading of §§7.1, 7.6.3 and 7.7.1 for independent review.
+
+**Length and recovery.** Apply TS 24.007 §11.4.2 before classifying syntax. Where the declared value is fully available, ignore extra bits beyond a defined Type 4/6 value and retain its meaningful prefix. Record the skipped suffix. A shorter encoding valid under an earlier edition needs an explicit compatible layout. A declared size alone cannot prove that layout. Never extend a frame past its parent or read beyond the input.
+
+Only in a verified §9.11.3.98 value, let r be the remaining octets at the next entry boundary. At zero, finish normally. If `0 < r < 3`, or a complete header gives `L16 > r − 3`, apply §7.7.3.1 example 2 to the incomplete residual. Resume at the container end. This does not override a diagnosed higher-priority fault, repair a truncated outer container or turn resource failure into absence. Example 1 instead skips one completely bounded malformed optional entry and resumes inside.
+
+The [NAS validation ledger](../../validation/nas/nas-schema-mapping.md) owns the oracles. The companion [#28](https://github.com/odango-chan/jiesheng-codec/pull/28) proposes the generic receive contract. Keep the v8 snapshot unchanged. Rule bindings, applicable releases and the full site inventory still require review.
+
 ## 5. NAS framing vocabulary
 
 NAS T/L/V terms describe NAS-specific wire framing, not BER/ASN.1 TLV encoding. The [framing facts ledger](../../validation/nas/nas-framing.md) owns detailed source-derived values and examples; the existing [NAS framing diagram](../../assets/protocols/nas/nas-tlv-layout.svg) is a visual aid.
