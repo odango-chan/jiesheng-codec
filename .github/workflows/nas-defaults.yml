@@ -23,6 +23,8 @@ jobs:
           echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Compile and compare raw, aggregate and packed declarations
         run: /usr/bin/python3 -u "$P/packed.py" trial
+      - name: Rebuild from aggregate and check fixed occupancy under omission
+        run: /usr/bin/python3 -u "$P/rebuild_bits.py" trial
       - name: Compare masked reads, writes, budget cuts and rollback
         run: /usr/bin/python3 -u "$P/bit_vectors.py" trial
       - name: Publish declarations and stubs
