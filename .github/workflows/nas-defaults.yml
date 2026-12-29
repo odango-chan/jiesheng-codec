@@ -1,11 +1,11 @@
-name: NAS scalar, constraint and role audit
+name: NAS rule association and CHOICE audit
 on:
   push:
     branches: [audit/nas-pb-defaults-20261229]
 permissions:
   contents: read
 jobs:
-  scalars:
+  relations:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -21,25 +21,23 @@ jobs:
           protoc --version
           npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/tools" pyright@1.1.405 @bufbuild/buf@1.76.0
           echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
-      - name: Generate and check R P U S in separate processes
-        run: /usr/bin/python3 -u "$P/scalars.py" trial
-      - name: Native presence, registry guard and typed SIZE controls
-        run: /usr/bin/python3 -u "$P/size_probe.py" trial
+      - name: Generate and check R P U V in separate processes
+        run: /usr/bin/python3 -u "$P/relations.py" trial
       - name: Check masks, boundaries and finite budgets
         run: |
           /usr/bin/python3 -u "$P/scalar_vectors.py" trial U
-          /usr/bin/python3 -u "$P/scalar_vectors.py" trial S
+          /usr/bin/python3 -u "$P/scalar_vectors.py" trial V
       - name: Publish declarations and stubs
         uses: actions/upload-artifact@v6
         with:
-          name: nas-scalars
+          name: nas-relations
           path: |
             trial/**/*.proto
             trial/**/*.pyi
             trial/**/bits.json
             trial/*/decl.csv
       - name: Python definitions
-        run: /usr/bin/python3 -u "$P/navigate.py" trial py PUS
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py UV
       - name: Buf definitions
         if: always() && hashFiles('trial/U/gen/bits.json') != ''
-        run: /usr/bin/python3 -u "$P/navigate.py" trial buf US
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf V
