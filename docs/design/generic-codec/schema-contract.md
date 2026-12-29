@@ -402,7 +402,7 @@ Shared-octet ownership uses explicit bit ranges and bit order. Updating one rang
 
 ## 15. Delegated payloads
 
-Delegation is allowed only with a known handoff boundary. Specify exact region, required profile/context, consumed-byte ownership, error propagation, resource accounting, and raw-byte retention/re-emission requirements. Unsupported or unbounded delegation is rejected.
+Delegation is allowed only with a known handoff boundary. Specify exact region, required profile and parameters derived from the current value or region (no external procedure state), consumed-byte ownership, error propagation, resource accounting, and raw-byte retention/re-emission requirements. Unsupported or unbounded delegation is rejected.
 
 ## 16. Load outcomes
 
@@ -432,7 +432,7 @@ The versioned DescriptorSet and typed custom options are the source representati
 - the Rust loader/compiler and execution functions;
 - positive, negative, malformed, and boundary test IDs.
 
-A Schema change that alters wire meaning requires a design and formal-model review before runtime implementation. A Rust branch that interprets an option not documented here is a contract defect, not an implicit extension. Unknown wire-affecting options must fail closed until explicitly specified. Update this mapping whenever the descriptor format, option names/types, defaults, or normalization rules change.
+A Schema change that alters wire meaning requires a design and semantic-model review before runtime implementation. A Rust branch that interprets an option not documented here is a contract defect, not an implicit extension. Unknown wire-affecting options must fail closed until explicitly specified. Update this mapping whenever the descriptor format, option names/types, defaults, or normalization rules change.
 
 ## 19. Detailed Load and normalization contract
 
@@ -442,7 +442,7 @@ The Schema contract remains the authority for what source metadata must be repre
 
 ## 20. Worked example: Wire and contiguous layout
 
-The first concrete low-level design contract is [Wire Primitives, Primitive Fields, and Sequence](wire-primitives-design.md). It defines the NAS source bit-coordinate conversion, canonical internal BitPos, bounded reads/writes, the initial 1..=64-bit numeric field profile, shared-octet ownership, cursor transitions, Sequence tail behavior, Rust API shape, and WIRE-001..WIRE-020 acceptance cases.
+The low-level design contract is [Wire Primitives, Primitive Fields, and Sequence](wire-primitives-design.md). It defines the NAS source bit-coordinate conversion, canonical internal BitPos, bounded reads/writes, the initial 1..=64-bit numeric field profile, shared-octet ownership, cursor transitions, Sequence tail behavior, Rust API shape, and WIRE-001..WIRE-020 acceptance cases.
 
 The NAS source coordinate and internal coordinate are deliberately different types. Schema coordinates are one-based octet plus LSB-numbered bit 1..8; the normalized ProfilePlan uses zero-based absolute MSB-first BitPos. Convert once during Load and retain provenance. Do not let Rust runtime code reinterpret source coordinates on every access.
 
@@ -462,18 +462,19 @@ The first real source instance is copied into `examples/NAS/`. Its exact source 
 
 | Item | Pinned value |
 |---|---|
-| Schema path | packages/ca/protocol/nas/v1/ |
+| Upstream commit | `73b5a7cba27c92217933cec87d414cf408812888` |
+| Local snapshot path | examples/NAS/schema/ |
 | Schema version | 2.4.0 |
-| Custom options | contracts/nascodec/v1/nas_options.proto |
+| Local custom options | examples/NAS/nascodec/v1/nas_options.proto |
 | Rule registry | v8 / 833 rules |
 | Messages | 58 (37 5GMM + 1 security wrapper + 20 5GSM) |
 | IE definitions | 177 structurally complete |
 | Content rows / IE occurrences | 669 / 427 |
-| DescriptorSet | evidence/nas_schema.descriptor.pb |
-| Descriptor SHA-256 | 858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca |
+| DescriptorSet | Not included in the vendored source snapshot |
+| Descriptor SHA-256 | Not applicable to the source-only snapshot |
 | Structural verification | PASS 10017 / FAIL 0 / SKIP 73 / PARTIAL 0 |
 
-This is a structurally comprehensive Schema, not a completed Codec runtime. The package records three INCOMPLETE rules and 258 external-context presence conditions marked SEMANTIC_ONLY. Full NAS binary Decode/Encode is not implemented there. Its rights status remains review-required. See the local [NAS Schema snapshot](../../../examples/NAS/README.md), [copied source files](../../../examples/NAS/schema/), and [provenance register](../../../examples/README.md).
+This is a structurally comprehensive Schema, not a completed Codec runtime. The package records three INCOMPLETE rules and 258 external-context presence conditions marked SEMANTIC_ONLY. Full NAS binary Decode/Encode is not implemented there. Its rights status remains review-required. Historical structural audit data is retained in references/formal-verification. See the local [NAS Schema snapshot](../../../examples/NAS/README.md), [copied source files](../../../examples/NAS/schema/), and [provenance register](../../../examples/README.md).
 
 ### 22.2 Mapping before modification
 
