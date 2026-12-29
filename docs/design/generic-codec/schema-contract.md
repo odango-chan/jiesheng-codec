@@ -228,6 +228,42 @@ message IntegerConstraint {
 
 Example: QFI has a 6-bit wire width. This represents 0–63 but does not establish that all values are protocol-valid. The abstract admissible domain requires independent protocol evidence. Synthetic negative examples: an unsigned 8-bit field with RANGE 4–16 can represent 3, but it violates the constraint; 256 cannot be encoded. Missing or reversed endpoints must be rejected at Load. This candidate covers only 64-bit integers, not the full ASN.1 INTEGER domain. Not compiled.
 
+### 2.8 Native Protobuf and type option responsibilities
+
+Do not duplicate structures already expressed by native syntax. Type options supplement protocol abstract semantics; encoding parameters remain independent. These are candidate decisions, not implemented features.
+
+| Type | Native representation | Additional semantics |
+|---|---|---|
+| BOOLEAN | bool | Fixed value and code mapping only when needed |
+| INTEGER | int32/int64/uint32/uint64/sint32/sint64 | Protocol domain, wire width and signed representation |
+| ENUMERATED | enum | Explicit wire code mapping and unknown-value policy |
+| BIT_STRING | bytes or shared wrapper | Logical bit count and trailing padding |
+| OCTET_STRING | bytes | SIZE constraint; no redundant type declaration when unconstrained |
+| SEQUENCE | message | Explicit wire order and field layout |
+| SEQUENCE_OF | repeated | SIZE and wire termination |
+| CHOICE | oneof | Selector and branch code mapping |
+
+Native field numbers do not define wire order, IEI or selector values. Native repeated does not generate NAS Count. Native bytes does not generate NAS Length. Protobuf defaults are not protocol defaults. A message is not automatically a SEQUENCE; distinguish wrappers from message containers.
+
+### 2.9 Basic type candidate examples
+
+The following excerpts illustrate target syntax; unified option declarations have not been compiled. BITS is an independent encoding parameter, not duplicated inside INTEGER or BOOLEAN options. A shared Boolean wrapper is reusable but not mandatory for every bool field.
+
+```protobuf
+message Boolean {
+  bool value = 1 [(BITS) = 1];
+}
+message NasKeySetIdentifier {
+  Boolean tsc = 1;
+  uint32 key_set_identifier = 2 [(BITS) = 3];
+}
+message AuthenticationParameterRand {
+  bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
+}
+```
+
+The NAS KSI excerpt contains a 1-bit TSC and a 3-bit identifier. The Boolean wrapper adds no NAS length or tag; 0/1 encoding is assumed here, pending the complete profile contract. RAND values of 15 or 17 octets violate SIZE. KSI value 8 exceeds the 3-bit representation; width alone does not establish protocol applicability of 0–7. These are structural excerpts, not complete NAS messages.
+
 ## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
