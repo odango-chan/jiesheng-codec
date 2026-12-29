@@ -1,13 +1,15 @@
-name: NAS PB inheritance audit
+name: NAS PB surface comparison
 on:
   push:
     branches: [audit/nas-pb-defaults-20261229]
 permissions:
   contents: read
 jobs:
-  descriptors:
+  surfaces:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 15
+    env:
+      P: experiments/poc/nas-defaults
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,7 +17,33 @@ jobs:
       - name: Install compiler and Python library
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y protobuf-compiler python3-protobuf
+          sudo apt-get install -y protobuf-compiler python3-protobuf libprotobuf-java libprotobuf-dev
           protoc --version
-      - name: Compare unmodified and inherited PB classes in separate interpreters
-        run: /usr/bin/python3 experiments/poc/nas-defaults/compare.py
+          javac -version
+          g++ --version
+      - name: Full conversion, generation, rejection and projection
+        run: /usr/bin/python3 -u "$P/surfaces.py" trial
+      - name: Publish schema and stubs
+        uses: actions/upload-artifact@v4
+        with:
+          name: nas-surfaces
+          path: |
+            trial/**/*.proto
+            trial/**/*.pyi
+            trial/*.csv
+      - name: Compile Java and C++
+        run: |
+          for k in R A B C; do
+            (
+              cd trial/$k/schema
+              mkdir ../java ../cpp
+              protoc -I. -I.. -I/usr/include --java_out=../java --cpp_out=../cpp nascodec/v1/nas_options.proto nas_*.proto
+              echo "GEN $k"
+              javac -proc:none -J-Xmx4g -cp /usr/share/java/protobuf.jar -d ../java $(find ../java -name '*.java') 2>&1 | head -30
+              echo "JAVA $k ${PIPESTATUS[0]}"
+              cd ../cpp
+              printf '#include "%s"\n' nas_*.pb.h > check.cc
+              g++ -std=c++17 -I. -fsyntax-only check.cc 2>&1 | head -30
+              echo "CPP $k ${PIPESTATUS[0]}"
+            )
+          done
