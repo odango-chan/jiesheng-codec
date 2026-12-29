@@ -684,6 +684,18 @@ P06 和 P08 各有一个可选尾部，没有可合并的相邻条件对。只�
 
 Encode 先独立测量给定的子项形状，再核对前缀。测量失败不能启用自身分支。逐项对照原有分方向合法域。提案保留仓内固定 Schema 不变。
 
+<a id="presence-profile"></a>
+### 10.14 消息与内部位置的存在性 · 提案
+
+采用 TS 24.501 V19.6.2 [§8.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.1)、[§7.6](https://itecspec.com/3gpp/rel-19/24.501/s/7.6)、[§7.7](https://itecspec.com/3gpp/rel-19/24.501/s/7.7) 和 [TS 24.007 V19.5.0 §11.2.5](https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf#page=116)。[全量审计](https://github.com/odango-chan/jiesheng-codec/blob/8e094f54d0ee31ab43975d535342fa2776100d25/docs/validation/nas/nas-schema-mapping.zh-CN.md#presence-nas)覆盖 201 个内部绑定和 30 个消息项。后者为 27 个 O、3 个 C。这个子集没有 M 类目标。操作数仍可来自必选选择器。
+
+1. 保留原始范围，依次适用 §§7.1–7.8。缺少 M 属于必选错误。双方均忽略未知的非 CR 标签。对于非 CR 乱序或超额重复项，UE 必须忽略，建议网络侧照办。后续不得重新使用被忽略项的值。语法错误的 O 视为缺席。无法安全定界时适用优先级更高的成帧规则。
+2. O 的存在与缺席本身均不产生存在性诊断。将 24 个 BOTH 绑定与接收策略分开。C 的正反静态证据彼此独立。两种 NAS Transport 的有效类型 1/8 和控制面服务请求的有效类型 8 触发 PDU session ID 正向检查。反向待决。确诊条件错误或 C 语法错误时适用 §7.7.2。UE 忽略消息并返回原因码 100 的 STATUS。网络可尝试处理，也可忽略，后一情形建议返回 STATUS。诊断交过程层。Codec 不发消息。
+3. 采用获准的最小恢复范围。丢弃不支持的 N3QAI 参数（§9.11.4.36）。准则类型备用时忽略该 CMCI 规则（§9.11.3.51）。SVII 置位时忽略该附加信息 CAG-ID 项（§9.11.3.86）。保留原始 SUPI 码 4–7，接收时按 IMSI 选择（§9.11.3.4）。不能统一把未分配码判错或赋予默认值。
+4. 普通重试守卫补入无计时器原因码 50/51/57/58/61（§6.4.1.4.1）。恢复 26/67/69 在适用修改拥塞过程中的计时器（§6.4.2.4.1–2）。下行 3/11/12 要求路由。类型 7 的 AMF 省略和 LMF 携带由过程层判断（§5.4.5.3.2 k）。这些区别不需要公共 Context。
+
+[证明方案](https://github.com/odango-chan/jiesheng-codec/blob/8e094f54d0ee31ab43975d535342fa2776100d25/docs/verification/formal/formal-verification.zh-CN.md#presence-proof)分别检查成员关系和恢复。保留固定注册表。源纠错另行评审。
+
 ## 11. Source → 通用 Plan → Rust 设计 → 形式化保证
 
 每项 NAS 专属映射都应引用稳定源标识，不另建相互竞争的目录：

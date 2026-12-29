@@ -683,6 +683,18 @@ For optional payload pairs, [TS 24.007 §11.2.5](https://www.etsi.org/deliver/et
 
 For Encode, measure the supplied child shape independently before prefix checks. A failed measurement cannot enable its own branch. Compare all changes against the prior directional domains. This proposal leaves the vendored Schema unchanged.
 
+<a id="presence-profile"></a>
+### 10.14 Presence at message and inner sites · PROPOSED
+
+Use TS 24.501 V19.6.2 [§8.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.1), [§7.6](https://itecspec.com/3gpp/rel-19/24.501/s/7.6), [§7.7](https://itecspec.com/3gpp/rel-19/24.501/s/7.7) and [TS 24.007 V19.5.0 §11.2.5](https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf#page=116). The [full audit](https://github.com/odango-chan/jiesheng-codec/blob/8e094f54d0ee31ab43975d535342fa2776100d25/docs/validation/nas/nas-schema-mapping.md#presence-nas) covers 201 inner bindings and 30 message items. The latter are 27 O and 3 C. No M target occurs in this subset. A mandatory selector can still be an operand.
+
+1. Preserve a raw span before applying §§7.1–7.8 in order. A missing M is a mandatory error. For non-CR unknown tags both sides ignore. For non-CR disorder or excess duplicates the UE ignores and the network should follow. Never rescue an earlier ignored item by using its value. Malformed O is treated as absent. If safe containment fails, apply the applicable higher-priority framing rule.
+2. O alone cannot create a presence diagnosis. Split 24 BOTH bindings from receiving policy. C has independent positive and negative static evidence. For PDU session ID, require effective types 1/8 in either NAS transport or 8 in control-plane service request to trigger the positive check. The reverse remains unresolved. A diagnosed conditional error or malformed C invokes §7.7.2. The UE ignores the message and returns STATUS cause 100. The network can attempt processing or ignore and should return STATUS in the latter case. Report the diagnosis to the procedure. The Codec sends nothing.
+3. Keep the smallest authorized recovery scope. Discard an unsupported N3QAI parameter (§9.11.4.36). Ignore a CMCI rule with spare criterion (§9.11.3.51). Ignore a CAG-ID item with SVII set (§9.11.3.86). Retain raw SUPI codes 4–7 and select IMSI on receipt (§9.11.3.4). Do not make every unassigned code an error or a default.
+4. Correct the ordinary re-attempt guard for timerless causes 50/51/57/58/61 (§6.4.1.4.1). Recover eligible modification congestion timers at 26/67/69 (§6.4.2.4.1–2). Require downlink routing for 3/11/12. At type 7 keep AMF omission and LMF inclusion in the procedure (§5.4.5.3.2 k). These distinctions do not require a public Context.
+
+The [proof plan](https://github.com/odango-chan/jiesheng-codec/blob/8e094f54d0ee31ab43975d535342fa2776100d25/docs/verification/formal/formal-verification.md#presence-proof) separates membership from recovery. Preserve the pinned registry. Source corrections require a separate review.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:
