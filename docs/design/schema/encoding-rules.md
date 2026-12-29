@@ -2,7 +2,7 @@
 
 Define encoding contracts for selectors, counts, lengths, boundaries and conditions. Abstract types are defined in [Type system](type-system.md). NAS examples remain as design evidence, not dependencies of the generic rules. Original section identifiers are retained temporarily.
 
-## 5. Choice and Selector
+## 5. CHOICE and Selector
 
 Choice describes mutually exclusive value structures. Selector supplies the wire evidence for branch selection. Define them independently. Standard Protobuf oneof expresses object exclusivity but does not generate a wire selector automatically.
 
@@ -65,9 +65,9 @@ CHOICE Unique KEY (StaticLoad(direction), Fact(self.id))
 
 In Head, A3 advances eight bits and returns Small(3). Compose A0 and 03 once on send. In Entry, both operations use the containing field's direction. Read the ID once. Choose the row before reading L. Decode only the next L octets as body. Encode measures the chosen body and writes L in the same row's width. No row may inspect the still unframed body to choose its own prefix. See [key semantics](semantic-contracts.md#choice-key) and [Load checks](compilation-design.md#ld-s).
 
-## 6. SequenceOf, Count, Length and Boundary
+## 6. SEQUENCE OF, COUNT, LENGTH and BOUNDARY
 
-SequenceOf describes an ordered collection of elements of the same type. Count limits element cardinality, Length limits encoded size, and Boundary limits accessible regions. Element counts and octet counts are not interchangeable. Protobuf repeated describes an object collection, not an automatic wire count or length.
+A `SEQUENCE OF` preserves order and multiplicity. `SIZE` restricts the number of values. `COUNT` supplies a repetition count where present. `LENGTH` measures a declared encoded extent. `BOUNDARY` limits access. A Protobuf `repeated` field supplies only the object collection. See [Language vocabulary](language-design.md#asn1-audit).
 
 In NAS QoS Rules, the outer IE length bounds the rule list. Each QoS Rule has its own length. The operation code and Packet Filter Count share an octet. The operation code determines packet-filter structure and trailer applicability.
 
@@ -171,7 +171,7 @@ The structural excerpt in §6 omits writable length and count slots. Bind these 
 
 A missing assertion never removes an active wire field. A matching assertion never activates an absent one. Where Decode uses the received length to select a shape, Encode needs an independent inverse from the outgoing shape. Reject a cycle that uses the proposed length to choose what to measure. Preserve explicit non-derived length inputs under their own consistency checks.
 
-## 7. Condition and Constraint
+## 7. CONDITION and value constraints
 
 Condition defines a declared predicate relation. Constraint limits values, lengths, counts or field relations. Only a wire-layout condition controls execution of a field layout. M/C/O are protocol classifications, not predicates.
 
@@ -182,7 +182,23 @@ Condition defines a declared predicate relation. Constraint limits values, lengt
 | Constraint | Check domains and relations without implicit cursor movement |
 | Semantic-only | Preserve procedure applicability metadata without external Context |
 
-In PDU Address, SI6LLA indicates whether the IPv6 link-local address is present. The address is 16 octets. Direction applicability and wire presence are separate.
+<a id="presence-subtype"></a>
+
+**PDU Address · RV-03 · PROPOSED.** For this reduced value, SI6LLA determines whether a 16-octet IPv6 link-local address is present. Assume a known flag and a use site where the relation applies. The X.680 view specifies the allowed combinations.
+
+```asn1
+AddressView ::= SEQUENCE {
+    si6lla BOOLEAN,
+    linkLocal OCTET STRING (SIZE (16)) OPTIONAL
+}
+ConsistentAddress ::= AddressView (
+    WITH COMPONENTS { ..., si6lla (TRUE),  linkLocal PRESENT }
+    UNION
+    WITH COMPONENTS { ..., si6lla (FALSE), linkLocal ABSENT }
+)
+```
+
+The following diagram shows the resulting wire decision. Check the flag before reading the address. A missing or unknown flag cannot select the absent case.
 
 ```mermaid
 flowchart TD
@@ -195,12 +211,14 @@ flowchart TD
 
 ```proto
 message PduAddressExcerpt {
-  bool si6lla = 1 [(BITS) = 1];
-  optional bytes ipv6_link_local_address = 2;
+  optional bool si6lla = 1 [(BITS) = 1];
+  optional bytes ipv6_link_local_address = 2 [(OCTET_STRING).SIZE.FIXED = 16];
 }
 ```
 
-Candidate contract: indicator 1 is equivalent to address presence; do not apply equivalence automatically to other C fields. Necessity does not imply converse prohibition. Unknown is not false. Dependencies have explicit scope; repeated instances are independent. The excerpt shows object structure only, not complete layout or final options; no compilation or tests were performed.
+The two `optional` fields preserve object evidence. Require the flag even when false. Only the address may be absent in the abstract value. On Encode, reject a missing flag, a contradictory presence or an invalid size. On Decode, a true flag with only 15 octets available fails the bounded read. A false flag consumes no address. Never infer the flag from the remaining bytes.
+
+Bind the relationship once. If both directions of the equivalence hold and the flag is available first, Load may derive the layout guard and the value check from that binding. A one-way implication cannot justify this derivation. A separate direction restriction can still reject a locally consistent pair. These fragments omit the full NAS layout and the proposed component-option descriptor.
 
 <a id="match-authoring"></a>
 

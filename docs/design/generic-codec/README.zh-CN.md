@@ -30,6 +30,10 @@
 | 目标、生命周期、架构、阶段门禁 | [architecture.zh-CN.md](architecture.zh-CN.md) | 设计基线 / 等待整体评审 |
 | 需求提取、整体推导和双向追踪 | [derivation-and-instantiation.md](derivation-and-instantiation.zh-CN.md) | 提案 / 等待整体评审 |
 | 版本化源合同、Descriptor、Options、Registry 和来源 | [schema-contract.md](schema-contract.zh-CN.md) | 提案 / 需结合本地示例统一 |
+| Language 原则、术语和作者声明 | [语言设计](../schema/language-design.zh-CN.md#asn1-principle) | 设计方向 / 选项绑定为提案 |
+| 类型表示和值限制 | [类型体系](../schema/type-system.zh-CN.md) | 提案 |
+| 线上声明和组合 | [编码规则](../schema/encoding-rules.zh-CN.md) | 提案 |
+| 声明检查和计划准入 | [编译与加载](../schema/compilation-design.zh-CN.md) | 提案 |
 | CoreSyntax 源转换和语法覆盖 | [grammar-coverage.md](grammar-coverage.zh-CN.md) | 提案 / 缺口未关闭 |
 | CoreSyntax Grammar/IR、类型域、构造器、组合、拒绝、资源、EncSpec/DecSpec | [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) | 提案 / 待评审 |
 | Rust API、所有权、错误、资源和精化映射 | [rust-runtime.md](rust-runtime.zh-CN.md) | 提案 / 未授权实施 |

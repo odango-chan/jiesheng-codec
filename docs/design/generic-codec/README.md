@@ -31,6 +31,10 @@ Start with the [seven review questions](../schema/language-implementation-proof.
 | Goals, lifecycle, architecture, stage gates | [architecture.md](architecture.md) | DESIGN BASELINE / overall review pending |
 | Requirement extraction, derivation, and bidirectional traceability | [derivation-and-instantiation.md](derivation-and-instantiation.md) | PROPOSED / overall review pending |
 | Versioned source contract, Descriptor, Options, Registry, provenance | [schema-contract.md](schema-contract.md) | PROPOSED / reconcile with local examples |
+| Language principles, vocabulary and authoring | [Language design](../schema/language-design.md#asn1-principle) | Design direction / option bindings proposed |
+| Type representations and value restrictions | [Type system](../schema/type-system.md) | PROPOSED |
+| Wire declarations and composition | [Encoding rules](../schema/encoding-rules.md) | PROPOSED |
+| Declaration checks and plan admission | [Compilation and loading](../schema/compilation-design.md) | PROPOSED |
 | CoreSyntax source lowering and grammar coverage | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / gaps open |
 | CoreSyntax Grammar/IR, typed domains, constructors, composition, rejection, resources, EncSpec/DecSpec | [semantic-contracts.md](../schema/semantic-contracts.md) | PROPOSED / review required |
 | Rust API, ownership, errors, resources, refinement mapping | [rust-runtime.md](rust-runtime.md) | PROPOSED / no implementation authorization |

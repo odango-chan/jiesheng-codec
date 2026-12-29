@@ -2,7 +2,7 @@
 
 本篇定义选择器、计数、长度、边界与条件的编码合同。抽象类型定义见[类型体系](type-system.zh-CN.md)。NAS 示例暂保留作为设计依据，不代表通用规则依赖 NAS。原章节编号暂保留。
 
-## 5. Choice 与 Selector
+## 5. CHOICE 与 Selector
 
 Choice 表示互斥的值结构。Selector 表示线上选择分支的依据。二者独立定义。标准 Protobuf oneof 表达对象互斥关系，但不会自动生成线上 Selector。
 
@@ -65,9 +65,9 @@ CHOICE Unique KEY (StaticLoad(direction), Fact(self.id))
 
 Head 中 A3 推进八位并返回 Small(3)。发送时一次合成 A0 和 03。Entry 的收发均使用所属字段绑定的方向。ID 只读一次。先定行，再读 L。仅将后续 L 个八位组作为 body 解码。Encode 计量所选 body，按同一行的宽度写 L。禁止读取尚未分帧的 body 来选择自身前缀。见[键语义](semantic-contracts.zh-CN.md#choice-key)和[加载检查](compilation-design.zh-CN.md#ld-s)。
 
-## 6. SequenceOf、Count、Length 与 Boundary
+## 6. SEQUENCE OF、COUNT、LENGTH 与 BOUNDARY
 
-SequenceOf 表达同类型元素的有序集合。Count 限制元素数量，Length 限制编码长度，Boundary 限制可访问区域。数量和字节数不能互相替代。Protobuf repeated 仅表达对象集合，不自动生成线上计数或长度。
+`SEQUENCE OF` 保留顺序与重数。`SIZE` 限制值的个数。存在 `COUNT` 时由它提供重复次数。`LENGTH` 度量声明的编码范围。`BOUNDARY` 限定访问区域。Protobuf `repeated` 字段仅提供对象集合。见 [Language 术语](language-design.zh-CN.md#asn1-audit)。
 
 以 NAS QoS Rules 为例，外层 IE 长度限定规则列表，每条 QoS Rule 有独立长度，规则操作码和 Packet Filter Count 共享一个八位组。操作码决定 Packet Filter 的具体结构及尾部字段适用性。
 
@@ -171,7 +171,7 @@ Decode 在列表开始前检查 n。Encode 仅统计所选的输出项。尾部�
 
 断言缺失不能移除活动线缆字段。断言相等也不能激活缺失字段。若 Decode 根据收到的长度选形，Encode 必须能从发送结构独立反推。若用待验证长度决定计量对象而成环，须拒绝。非派生的显式长度输入仍按其原有合同检查一致性。
 
-## 7. Condition 与 Constraint
+## 7. CONDITION 与值约束
 
 Condition 决定已声明的条件关系。Constraint 限定允许的值、长度、数量或字段关系。只有线缆布局条件可以决定是否执行字段布局。M/C/O 是协议分类，不等同于谓词。
 
@@ -182,7 +182,23 @@ Condition 决定已声明的条件关系。Constraint 限定允许的值、长�
 | Constraint | 检查值域及关系，不隐式移动游标 |
 | Semantic-only | 保留过程适用性元数据，不引入外部 Context |
 
-以 PDU Address 为例，SI6LLA 指示 IPv6 link-local address 是否存在。该地址为 16 octets。方向适用性与线缆存在性分开定义。
+<a id="presence-subtype"></a>
+
+**PDU Address · RV-03 · 提案。** 在这个简化值中，SI6LLA 决定是否存在 16 个八位组的 IPv6 链路本地地址。前提是标志已知且该使用位置适用此关系。X.680 视图规定允许的组合。
+
+```asn1
+AddressView ::= SEQUENCE {
+    si6lla BOOLEAN,
+    linkLocal OCTET STRING (SIZE (16)) OPTIONAL
+}
+ConsistentAddress ::= AddressView (
+    WITH COMPONENTS { ..., si6lla (TRUE),  linkLocal PRESENT }
+    UNION
+    WITH COMPONENTS { ..., si6lla (FALSE), linkLocal ABSENT }
+)
+```
+
+下图展示相应的线上决策。先检查标志，再读取地址。缺失或未知的标志不能选中缺失分支。
 
 ```mermaid
 flowchart TD
@@ -195,12 +211,14 @@ flowchart TD
 
 ```proto
 message PduAddressExcerpt {
-  bool si6lla = 1 [(BITS) = 1];
-  optional bytes ipv6_link_local_address = 2;
+  optional bool si6lla = 1 [(BITS) = 1];
+  optional bytes ipv6_link_local_address = 2 [(OCTET_STRING).SIZE.FIXED = 16];
 }
 ```
 
-候选合同：指示为 1 与地址存在等价；其他 C 字段不得自动采用等价关系。必要条件不意味着反向禁止。未知条件不能当作假。条件依赖须具有明确作用域，重复实例独立。示例仅展示对象结构，未定义完整布局或最终 Option，未编译测试。
+两个 `optional` 字段保留对象存在证据。标志即使为假也必须提供。抽象值中只有地址可以缺失。编码时拒绝标志缺失、存在性矛盾或大小错误。解码时若标志为真，区域只剩 15 个八位组，则有界读取失败。标志为假时不消费地址。禁止由剩余字节反推标志。
+
+关系只绑定一次。若双向等价成立且标志先可用，加载时可从同一绑定推导布局守卫和值检查。单向蕴含不足以支持这种推导。方向限制仍可拒绝局部一致的组合。片段省略完整 NAS 布局及拟议成员约束选项的描述符。
 
 <a id="match-authoring"></a>
 

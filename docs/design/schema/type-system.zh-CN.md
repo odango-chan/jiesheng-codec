@@ -71,6 +71,36 @@ Protobuf 的开放枚举允许未声明的 int32 对象值，但这不等于 NAS
 
 上述是候选合同及预期向量，不是运行时测试结果。保留 NAS 接收端对备用值的协议特定处理；发送与接收规则可以不同。
 
+<a id="asn1-values"></a>
+
+### 2.1 命名值、子类型与逻辑位 · 提案
+
+按 [Language 原则](language-design.zh-CN.md#asn1-principle)检查下列 X.680 示例。整数示例描述操作码。位名称为示意。
+
+```asn1
+OperationCode ::= INTEGER { create(1), delete(2) } (0..7)
+NormalOperation ::= OperationCode (1..6)
+ChangeOperation ::= NormalOperation (3..6)
+NormalByExclusion ::= OperationCode (ALL EXCEPT (0 UNION 7))
+ChangeByIntersection ::= OperationCode ((1..6) INTERSECTION (3..7))
+ChangeByExclusion ::= NormalOperation (ALL EXCEPT (1 UNION 2))
+Flags ::= BIT STRING { first(0), third(2) } (SIZE (3))
+```
+
+- X.680 §19。名称描述 1 和 2。值 3 仍属于 `OperationCode`。只列两个成员的封闭 `ENUMERATED` 会丢失该值。枚举成员的线上码值仍须显式映射。
+- X.680 §§50–51。在 0–7 上，两种正常操作定义一致。优先采用简单区间。正常域与 3–7 取交集得到 3–6。从正常域排除 1 和 2 得到相同结果。保留值 0 和 7 仍可表示，以便接收分类。正常子类型不能决定其处置。
+- X.680 §22。位位置从零开始。未命名的中间位可以置位。对 `010` 保留三个逻辑位并另行处理填充。ASN.1 编码下命名位约定可允许尾零变化。NAS 适配器须保留声明长度。不能仅因有命名位就丢弃备用位。
+
+### 2.2 省略、默认值与显式零 · 提案
+
+| 声明 | 省略 | 显式零 |
+| --- | --- | --- |
+| `x INTEGER OPTIONAL` | 成员无值 | 存在且值为 0 |
+| `x INTEGER DEFAULT 0` | 抽象值为 0 | 同一抽象值 0 |
+| 根部必选成员 `x INTEGER (0)` | 无效 | 满足单值约束 |
+
+观测存在性和派生值遵循[适配合同](#value-presence)。Protobuf 读取结果为 0 不能决定采用上述哪个合同。显式给出 0 的待核验长度仍是断言。未提供断言时无需检查相等。
+
 ## 3. 组合类型
 
 | 类型 | 执行规则 | Load 检查 |
@@ -161,7 +191,7 @@ CHOICE 值恰有一个活动分支。Selector 产生一个类型化键，可由�
 5. 对 CHOICE 检查分量可用性、CASE 域、每段唯一消费者及每个活动位的唯一写入者。
 6. BITS、WIRE_VALUE、CASE 的显式零与缺失通过 Descriptor 存在性区分；宽度零非法。END=false 与 SEQUENCE=false 不作为有效启用声明。
 
-当前审查发现的是表达缺口，不是已证实的 Codec 缺陷。先完成候选 Option 修订与正反例 CI，再进入 NAS Profile；不修改生产代码或冻结定义。
+这些缺口与 NAS 实例并行跟踪。按[样例审查](language-design.zh-CN.md#asn1-audit)核对声明版本。新增正反例编译检查仍待完成。
 
 ## 7. 证明义务索引
 

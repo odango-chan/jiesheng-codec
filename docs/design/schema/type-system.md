@@ -71,6 +71,36 @@ Integer encoding is independent of Protobuf serialization. The candidate fixed-w
 
 These are candidate contracts and expected vectors, not executed runtime tests. Preserve NAS-specific receive handling of reserved values; transmit and receive rules may differ.
 
+<a id="asn1-values"></a>
+
+### 2.1 Named values, subtypes and logical bits · PROPOSED
+
+Apply the [Language principle](language-design.md#asn1-principle) to these illustrative X.680 definitions. The integer examples model an operation code. The bit names are synthetic.
+
+```asn1
+OperationCode ::= INTEGER { create(1), delete(2) } (0..7)
+NormalOperation ::= OperationCode (1..6)
+ChangeOperation ::= NormalOperation (3..6)
+NormalByExclusion ::= OperationCode (ALL EXCEPT (0 UNION 7))
+ChangeByIntersection ::= OperationCode ((1..6) INTERSECTION (3..7))
+ChangeByExclusion ::= NormalOperation (ALL EXCEPT (1 UNION 2))
+Flags ::= BIT STRING { first(0), third(2) } (SIZE (3))
+```
+
+- X.680 §19. The names describe 1 and 2. The value 3 still belongs to `OperationCode`. A closed `ENUMERATED` with just two members would lose it. A wire code for an enumerated member still requires an explicit mapping.
+- X.680 §§50–51. Over 0–7 the two normal definitions coincide. Prefer the simple interval. Intersecting the normal domain with 3–7 yields 3–6. Excluding 1 and 2 from the normal domain gives the same result. Reserved 0 and 7 remain representable for receive classification. A normal subtype cannot decide their disposition.
+- X.680 §22. Bit positions start at zero. The unnamed middle bit may be set. For `010` preserve all three logical bits and the separate padding contract. Named-bit conventions can allow trailing-zero changes under ASN.1 encodings. The NAS adapter must preserve the declared length. A named bit supplies no permission to discard a spare bit.
+
+### 2.2 Omission, defaults and explicit zero · PROPOSED
+
+| Declaration | Omitted | Explicit zero |
+| --- | --- | --- |
+| `x INTEGER OPTIONAL` | No component value | Present value 0 |
+| `x INTEGER DEFAULT 0` | Abstract value 0 | Same abstract value 0 |
+| `x INTEGER (0)` in a mandatory root component | Invalid | Satisfies the value constraint |
+
+Use [the adapter contract](#value-presence) for observed presence and derived values. A Protobuf getter returning 0 cannot select one of these three contracts. A checked length supplied as 0 is still an assertion. A missing assertion contributes no equality test.
+
 ## 3. Composite types
 
 | Type | Execution rule | Load check |
@@ -161,7 +191,7 @@ Remediation principles:
 5. For CHOICE, check component availability, CASE domains, a unique consumer per span and one writer per active bit.
 6. Distinguish explicit zero from absent BITS, WIRE_VALUE and CASE using descriptor presence; zero width is invalid. END=false and SEQUENCE=false are not valid enabling declarations.
 
-These are expressibility gaps, not established Codec defects. Revise candidate options and positive/negative CI fixtures before the NAS profile. Do not change production code or freeze definitions.
+Track these gaps alongside the NAS instances. Reconcile declaration versions using the [fixture audit](language-design.md#asn1-audit). New positive and negative compilation checks remain open.
 
 ## 7. Proof obligation index
 

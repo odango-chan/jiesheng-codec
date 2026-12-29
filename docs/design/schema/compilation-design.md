@@ -53,6 +53,18 @@ The frontend must preserve field identity/path, scalar/message/enum type, numeri
 
 If the descriptor API cannot expose a required custom option without loss, Load fails or the frontend is extended. It must not silently ignore the option.
 
+<a id="constraint-admission"></a>
+
+**RV-01–RV-07 · Declarative constraint admission · PROPOSED**
+
+Follow the [vocabulary audit](language-design.md#asn1-audit). The following checks apply before plan publication. They consume no message bits.
+
+1. Resolve option version, owner, base type and applicability. Type-check each member and resolve references before merging restrictions. Reject unsupported forms in the required closure under LD-U. Preserve the original rule and source location.
+2. Intersect a use-site restriction with its base domain. Keep units and signedness. Reject an empty required domain, incompatible operands, missing endpoints or a wire width that cannot represent required send values. Never narrow the raw receive space before reserved-value handling.
+3. Check component order, uniqueness and presence eligibility. Reject `ABSENT` on a mandatory root field or two required alternatives of one `CHOICE`. Preserve the distinction between full and partial specifications. Keep independent evidence for the [three omission cases](type-system.md#asn1-values).
+4. A value relation can drive a read only if an available prefix uniquely determines the next action and its extent is independently bounded. Check both truth values in the [flag example](encoding-rules.md#presence-subtype). Otherwise retain an exit check and require a separate layout decision. Reject a circular read.
+5. Bound expression size and evaluation work. Preserve rule order, diagnostics, charges and rollback across normalization. For nested projections apply LD-M. A standard name alone supplies no executor.
+
 ### 9.1 RV-07 · Admission and evidence
 
 Use the [source contract](../generic-codec/schema-contract.md) §§10–19 and [Load semantics](semantic-contracts.md) §2. Record the following decisions at each use site.

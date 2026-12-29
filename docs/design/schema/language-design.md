@@ -2,9 +2,24 @@
 
 Define naming, ASN.1 mapping, Protobuf representation and author extensibility. See [Type system](type-system.md) for execution contracts and [Language–Rust–formal assurance correspondence](language-implementation-proof.md) for the mapping into implementation and proof obligations. Original section identifiers are retained during migration.
 
+<a id="asn1-principle"></a>
+
+## Language design principle · ASN.1 terminology and declarative constraints
+
+**Decision.** For every type, component, constraint and reusable definition, start with its set of abstract values. Reuse the ASN.1 definition and name when the meaning matches. Describe the supported subset explicitly. Introduce the smallest protocol-neutral extension only after a concrete protocol case exposes a difference. Keep protocol-specific facts in the Profile. This principle applies to the entire Language. The option shapes and new bindings below remain **PROPOSED**.
+
+1. **Declare once.** Protobuf is the authoring format. Use native structure first. Add typed options only for missing information. ASN.1 notation here specifies meaning for review. Keep one source of truth and one path to CoreSyntax IR.
+2. **Preserve the level.** A constraint restricts values at its declared owner. Layout determines which bits are consumed. The receiving Profile determines recovery. A default, a tag or a list size cannot silently supply any of the other decisions.
+3. **Check equivalence before naming.** Compare presence, units, order, multiplicity, unknown values and direction. For each difference record a witness, the missing information, the owning layer and the rejection point. Reuse an existing expression whenever it preserves those observations.
+4. **Keep execution internal.** Authors declare allowed values and necessary wire facts. Load derives checks, counters and their schedule. A new spelling alone introduces no constructor, runtime callback or protocol branch.
+
+Use [the vocabulary audit](#asn1-audit), [type examples](type-system.md#asn1-values), [the presence example](encoding-rules.md#presence-subtype) and [Load checks](compilation-design.md#constraint-admission) together. NAS remains the first test of expressiveness.
+
 ## 1. Option naming and scope
 
-Candidate convention: uppercase protocol options and framing names (BITS, M, C, O, TLV, LV_E); snake_case business fields. With definitions in package nas and messages in nas or a child package, prefer unqualified names after explicit import, e.g. `(BITS)` and `(M).TLV`. Other packages use qualified names. No custom syntax sugar.
+Use standard ASN.1 spelling in prose, for example `BIT STRING` and `SEQUENCE OF`. In Protobuf option identifiers replace spaces with underscores, as in `BIT_STRING` and `SEQUENCE_OF`. Keep `oneof`, `repeated` and `optional` in native syntax. Use snake_case for business fields. Names such as `Bit3` and `UInt3` belong to the reusable type library. A type name implies no layout.
+
+Use uppercase for typed options and framing names. After explicit import, prefer short names such as `(BITS)` and `(M).TLV` where they resolve uniquely. Qualify ambiguous or unrelated packages. See §2.12 for the layered package candidate. The following CI evidence uses the earlier nas package.
 
 CI verified: protoc 3.21.12; uppercase BITS and M.TLV; qualified/unqualified descriptor byte equality in nas and nas.fivegmm; unrelated package rejection. [CI evidence](https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744).
 
@@ -22,23 +37,20 @@ For example, one entry may retain the absent case and the clear flag case while 
 
 Use ITU-T X.680 terminology for abstract types. Protobuf supplies object structure and language bindings. Type options supply semantics absent from native constructs. The protocol profile interprets encoding parameters. Naming alignment does not imply BER or PER encoding.
 
-| ASN.1 type | Protobuf representation | Candidate type option | Encoding parameter examples |
-|---|---|---|---|
-| BOOLEAN | bool | BOOLEAN | BITS |
-| INTEGER | uint32 / int32 / uint64 | INTEGER | BITS, range |
-| ENUMERATED | enum | ENUMERATED | BITS, numeric mapping |
-| BIT STRING | bytes | BIT_STRING | SIZE, bit order |
-| OCTET STRING | bytes | OCTET_STRING | SIZE |
-| NULL | empty message | NULL | profile-defined |
-| SEQUENCE | message | SEQUENCE | DECLARATION_ORDER |
-| SEQUENCE OF | repeated | SEQUENCE_OF | COUNT, BOUNDARY |
-| CHOICE | oneof | CHOICE | SELECTOR, CASE |
-| SET | message | SET | pending |
-| SET OF | repeated | SET_OF | pending |
+| Abstract type | Protobuf | Type option | Value constraint or relation | Wire facts |
+| --- | --- | --- | --- | --- |
+| BOOLEAN | bool | BOOLEAN | Single value | BITS, code mapping |
+| INTEGER | uint32 / int32 / uint64 / int64 | INTEGER | Single value, range | BITS, representation |
+| ENUMERATED | enum | ENUMERATED | Declared members | BITS, WIRE_VALUE |
+| BIT STRING | bytes + logical length if variable | BIT_STRING | SIZE in bits | Bit order, extent |
+| OCTET STRING | bytes | OCTET_STRING | SIZE in octets | Fixed extent or LENGTH / BOUNDARY |
+| SEQUENCE | message | SEQUENCE | Ordered components, presence | Layout, dependencies |
+| SEQUENCE OF | repeated | SEQUENCE_OF | SIZE in elements, WITH COMPONENT | COUNT or bounded end |
+| CHOICE | oneof | CHOICE | One selected alternative | Selector, CASE, consumption owner |
 
 NULL, SET and SET_OF are terminology reservations, not current support commitments. Tagged optional NAS fields are not automatically ASN.1 SET. SIZE constrains abstract value size; it is not a wire LENGTH prefix. OPTIONAL, DEFAULT and M/C/O describe distinct abstract presence, default and protocol occurrence semantics. CONDITION, DELEGATE, BOUNDARY and T/L/V are encoding or protocol extensions, not ASN.1 basic types.
 
-The existing [compilation fixture](../generic-codec/fixtures/nas_options.proto) remains evidence for the previous syntax. The revised naming has not been compiled. Older option examples below are transitional and will be replaced, not a parallel normative syntax.
+The [earlier fixture](../generic-codec/fixtures/nas_options.proto) and [layered fixture](../generic-codec/fixtures/layered/core/options.proto) test different option versions. The [audit](#asn1-audit) identifies the differences. Compilation of either fixture does not establish coverage of this design.
 
 ![ASN.1 abstract types](../../assets/schema/asn1-schema-layers.svg)
 
@@ -64,6 +76,7 @@ The header fields are defined as follows.
 
 ```proto
 message Plain5gmmHeader {
+  option (SEQUENCE) = true;
   uint32 extended_protocol_discriminator = 1 [(BITS) = 8];
   uint32 spare = 2 [(BITS) = 4];
   uint32 security_header_type = 3 [(BITS) = 4];
@@ -82,15 +95,15 @@ The table specifies information required for each semantic family. A type, field
 |---|---|---|
 | Boolean / Integer / Enumerated | Width, signedness, numeric mapping | Unknown enum, range, zero presence |
 | Bits / Octets | Bit count or length source, bit order | Truncation, padding, parent boundary |
-| Sequence | Field order, termination | Overlap, omission, trailing data |
-| Choice / Selector | Ordered typed key components, case predicates, framing, branch or receive action, span owner | Missing component, ambiguous key, conflicting framing, overrun |
-| SequenceOf / Count | Element type, source, admissible interval per case, termination and owner of the remainder | Forbidden zero, count mismatch, ambiguous end, no progress |
+| SEQUENCE | Field order, termination | Overlap, omission, trailing data |
+| CHOICE / Selector | Ordered typed key components, case predicates, framing, branch or receive action, span owner | Missing component, ambiguous key, conflicting framing, overrun |
+| SEQUENCE OF / COUNT | Element type, source, admissible interval per case, termination and owner of the remainder | Forbidden zero, count mismatch, ambiguous end, no progress |
 | Length / Boundary | Unit, width, inclusion, parent boundary | Overflow, truncation, remainder |
 | Presence / Condition | M/C/O, recognition, predicate scope and purpose | Absence, unknown, forward dependency |
 | Constraint | Operands, direction, owner, projection, bounded path, predicate and check point | Wrong instance, unavailable operand, violation or unbounded traversal |
 | Delegate | Region, profile, local parameters, consumption contract | Unbounded, unsupported, consumption mismatch |
 
-Defaults apply only when specified by the versioned contract. Protobuf defaults do not automatically become NAS wire defaults. Condition, length and selector dependencies must be available before use. Sections 3–8 define composition; sections 9–16 define Load checks.
+Defaults require an explicit versioned contract. Resolve condition, length and selector dependencies before use. See [composition](encoding-rules.md) and [admission](compilation-design.md).
 
 ### 2.4 ASN.1 type coverage and support scope
 
@@ -107,6 +120,53 @@ The catalog follows X.680 terminology without claiming complete ASN.1 implementa
 | Special types | EXTERNAL, EMBEDDED PDV, CHARACTER STRING, OID-IRI, RELATIVE-OID-IRI | Defer |
 | Open types | Value types selected by a type identifier or context | Analyze explicit Selector or bounded Delegate only; no external procedure state |
 
+<a id="asn1-audit"></a>
+
+#### 2.4.1 Language-wide vocabulary audit · PROPOSED
+
+Scope covers the eight core types in §2, constraints, composition, name resolution and the two option fixtures. References use the 02/2021 editions of [X.680](https://www.itu.int/rec/T-REC-X.680-202102-I/en), [X.681](https://www.itu.int/rec/T-REC-X.681-202102-I/en), [X.682](https://www.itu.int/rec/T-REC-X.682-202102-I/en) and [X.683](https://www.itu.int/rec/T-REC-X.683-202102-I/en). A matching term establishes neither an implemented option nor acceptance of all forms allowed by the standard.
+
+**Reuse in the abstract model**
+
+| Reference | Adopted meaning | Authoring consequence |
+| --- | --- | --- |
+| X.680 §§18–20, 22–23, 25–26, 29 | The eight type names in §2 and their value categories | Use `SEQUENCE OF` for ordered repetition and `CHOICE` for one active alternative. Preserve duplicates in a list. |
+| X.680 §§49–51.5 | Single value, contained subtype, value range and `SIZE` | Name reusable subsets. Restrict the base type at a use site. `VALUE`, `FIXED` and `RANGE` are Protobuf representations of these ideas. |
+| X.680 §25, §51.8 | `OPTIONAL` permits omission. `PRESENT` and `ABSENT` can restrict a permitted choice of presence. | Apply `WITH COMPONENTS` to named members. Use `WITH COMPONENT` for every list element. See the [SI6LLA example](encoding-rules.md#presence-subtype). |
+| X.680 §50 | `UNION`, `INTERSECTION`, `EXCEPT` and `ALL EXCEPT` operate on values in a common parent domain. | Preserve nesting. A restriction on a field intersects its type domain. An exclusion uses its left operand, or the parent domain for `ALL EXCEPT`. |
+
+**Map only the matching part**
+
+| Reference | Reusable concept | Limit or extension |
+| --- | --- | --- |
+| X.680 §§13–16, §25.5, X.683 | Definitions, references and parameterization | Use Protobuf imports and qualified types. A nested header retains its path. `COMPONENTS OF` would expand components. Defer expansion and general type parameters. |
+| X.680 §§19, 22 | Named numbers and named bits | Optional vocabulary for documentation and display. Names alone cannot constrain the domain, assign a wire code or permit trimming significant zeros. See [examples](type-system.md#asn1-values). |
+| X.680 §25.12 | `DEFAULT` gives omission the specified abstract value. | Require this equivalence before using the term. Preserve observed absence separately where needed. Never infer a default from a Protobuf scalar getter. |
+| X.681 and X.682 §10 | Information objects, table constraints and component relations | A typed key can relate an identifier to a type. The project still needs direction, evidence availability, unique selection, span ownership and unknown-key handling. Defer general tables. |
+| X.682 §11 | `CONTAINING` and `ENCODED BY` describe encoded contents. | Reserve these names for matching contents constraints. The latter requires an object identifier. An opaque payload, a Profile reference or a delegate name alone supplies no such guarantee. |
+| X.682 §9 | `CONSTRAINED BY` introduces a user-defined constraint. | The [EBI projection](encoding-rules.md#match-authoring) needs a typed project definition. A standard keyword cannot define the traversal. |
+
+**Keep the existing project terms**
+
+| Layer | Terms | Reason |
+| --- | --- | --- |
+| Wire | `BITS`, `WIRE_VALUE`, `COUNT`, `LENGTH`, `BOUNDARY`, `END` | Width, code, count source, length coverage, region and stopping point are independent of the value set. `END` here refers to the local region. |
+| Selection | Selector, `CASE`, `CONDITION`, dispatch | X.680 §30 selection types reference a named alternative's type. They do not read a discriminator or schedule a conditional field. |
+| Profile | M/C/O, T/L/V, IEI, duplicate and recovery policies | X.680 §31.2 tags and ASN.1 extension markers cannot specify NAS framing, repetition or recovery. A tagged collection alone justifies neither `SET` nor `SET OF`. |
+| Execution | `DELEGATE`, opaque bytes, cursor, budget, `CountWhere` | Bind the source to the existing plan and failure contracts. Authors declare the payload and its boundary. |
+
+#### 2.4.2 Fixture reconciliation · PROPOSED
+
+Compare the two fixtures in §2 with the following target. Keep the pinned inputs unchanged. Version the translation explicitly. An ambiguous or lossy translation blocks admission.
+
+| Existing spelling | Target and review decision |
+| --- | --- |
+| `OCTETS = 16` | Use `OCTET_STRING.SIZE.FIXED = 16` for a fixed octet value. Retain a separate length contract if the original also delimits input. |
+| `SEQUENCE = DECLARATION_ORDER` | The layered fixture uses `SEQUENCE = true` for ordered structure. Preserve the source order explicitly. |
+| `SELECTOR` on a oneof | Use `CHOICE` for the value and retain selector metadata. The layered offset/width pair covers only the simple probe. Composite selection remains an open binding. |
+| `SEQUENCE_OF.BOUNDARY = END` | `SEQUENCE_OF.END = true` can express termination at a known local end. Keep a separate enclosing region. A simultaneous count and length requires both checks. |
+| `SIGNED_RANGE`, `UNSIGNED_RANGE`, `MIN`, `MAX` | Keep signedness and explicit endpoints. These field names carry concrete numbers. ASN.1 `MIN` and `MAX` denote unspecified endpoints under §51.4.4. Missing options cannot stand for those bounds. |
+
 ### 2.5 Constraints and encoding parameters
 
 | ASN.1 concept | Candidate representation | Boundary |
@@ -118,7 +178,7 @@ The catalog follows X.680 terminology without claiming complete ASN.1 implementa
 | FROM, PATTERN | Alphabet and pattern constraints | Defer until required by a protocol |
 | Extension markers, general set algebra, table constraints | Deferred beyond the patterns in §2.6.1 | No commitment to complete X.680/X.682 support |
 
-BITS, LENGTH, COUNT, SELECTOR and BOUNDARY are encoding parameters. SIZE does not generate a length prefix. COUNT is not automatically a collection size constraint. Constraint violation and indeterminate boundary are distinct errors. Do not introduce synonymous options for the same semantics. Review concrete option types and field names together before compilation.
+BITS, LENGTH, COUNT, selector metadata and BOUNDARY describe the wire. A SIZE constraint supplies no prefix. Keep a value violation distinct from an indeterminate boundary. Review each option's type and attachment point before compilation. Avoid aliases for the same meaning.
 
 ![SIZE versus LENGTH](../../assets/schema/size-length-comparison.svg)
 
@@ -144,7 +204,7 @@ Under [X.680 (2021) §51.5.2–51.5.4](https://www.itu.int/rec/T-REC-X.680-20210
 | SEQUENCE OF / SET OF | element |
 | Character String | character, not octet |
 
-The shared constraint currently proposes only fixed sizes and closed intervals. Zero is valid; both range endpoints must be explicitly present, with MIN no greater than MAX. Full ASN.1 set operations are deferred. LENGTH still requires an encoding unit. The logical bit count of BIT STRING cannot be inferred solely from its bytes container length.
+The shared SIZE option currently proposes fixed sizes and closed intervals. Zero is valid. Both numeric endpoints must be present with MIN no greater than MAX. LENGTH still needs an explicit encoding unit. The bytes container alone cannot determine BIT STRING logical length.
 
 Candidate definitions (not compiled):
 
@@ -170,9 +230,11 @@ extend google.protobuf.FieldOptions {
 
 ```protobuf
 message AuthenticationParameterRand {
+  option (SEQUENCE) = true;
   bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
 }
 message VariableValue {
+  option (SEQUENCE) = true;
   bytes value = 1 [(OCTET_STRING).SIZE.RANGE = { MIN: 4 MAX: 16 }];
 }
 ```
@@ -181,7 +243,7 @@ RAND is a real NAS example; VariableValue is synthetic. No second shorthand for 
 
 <a id="declarative-constraints"></a>
 
-### 2.6.1 One declarative constraint model · NAS-R05 · PROPOSED
+### 2.6.1 One declarative constraint model · PROPOSED
 
 Declare the permitted values of a type or a particular use of that type. A reusable type can have stricter constraints at a request site. Keep one source declaration in typed Protobuf options. The [ASN.1 examples](encoding-rules.md#match-authoring) describe its meaning for review. They require no second input file or expression parser.
 
@@ -189,13 +251,15 @@ Declare the permitted values of a type or a particular use of that type. A reusa
 | --- | --- | --- |
 | `SIZE (0..15)` | Bound the size of the value to which it is attached | `SIZE.RANGE = { MIN: 0 MAX: 15 }` |
 | `WITH COMPONENT` | Every element of this list satisfies the nested constraint | `WITH_COMPONENT` |
-| `WITH COMPONENTS` and `PRESENT` | Restrict named fields or require the selected alternative and check its payload | `WITH_COMPONENTS`, `PRESENT` |
-| `ALL EXCEPT`, `UNION` | Exclude a subtype or admit either value set at the same level | `ALL_EXCEPT`, `UNION` |
+| `WITH COMPONENTS`, `PRESENT`, `ABSENT` | Restrict named components or alternatives | `WITH_COMPONENTS`, `PRESENT`, `ABSENT` |
+| `UNION`, `INTERSECTION`, `EXCEPT`, `ALL EXCEPT` | Combine admissible value sets within one parent domain | `UNION`, `INTERSECTION`, `EXCEPT`, `ALL_EXCEPT` |
 | `CONSTRAINED BY` | Apply a declared constraint to a typed projection of occurrences | `CONSTRAINED_BY` with a projection and the same `SIZE` node |
 
 [ITU-T X.680 (02/2021) §§50–51](https://www.itu.int/rec/T-REC-X.680-202102-I/en) defines the value-set notation. [X.682 (02/2021) §9](https://www.itu.int/rec/T-REC-X.682-202102-I/en) supplies the user-defined constraint notation. The projection rule is a versioned project definition. Bind its owner, repeated path, item subtype and size in typed data. A comment, a type name alone or an arbitrary callback cannot supply this binding.
 
-Limit initial admission to the two proposed shapes in §7.1 of Encoding Rules. Option names are candidates. `CountWhere`, saturation caps and exit timing belong to the plan. Authors specify no loop, counter or hook. Wire `COUNT` and `LENGTH` keep their existing roles.
+For nested repetitions limit the initial proposal to the two shapes in §7.1 of Encoding Rules. For ordinary components see [presence restrictions](encoding-rules.md#presence-subtype). For integers see [finite domains](type-system.md#asn1-values). General set expressions remain deferred. `CountWhere`, saturation limits and exit timing belong to the plan. Wire `COUNT` and `LENGTH` keep their existing roles.
+
+Use an explicit partial specification (`...`) when other components must remain unrestricted. In a full specification, omitted components that can be constrained absent are implicitly absent. For a SEQUENCE, name components once in declaration order. For a CHOICE, at most one alternative can be required present. See X.680 §§51.8.6–51.8.10.
 
 ### 2.7 Shared numeric constraints and option layering
 
@@ -231,7 +295,7 @@ message IntegerConstraint {
 | OCTET_STRING | SIZE | LENGTH, BOUNDARY |
 | SEQUENCE | Component constraints | Order, local boundary |
 | SEQUENCE_OF | SIZE, repeated-value constraints (§2.6.1) | COUNT, LENGTH, BOUNDARY |
-| CHOICE | Branch constraints | SELECTOR, CASE |
+| CHOICE | Branch constraints | Selector, CASE |
 
 Example: QFI has a 6-bit wire width. This represents 0–63 but does not establish that all values are protocol-valid. The abstract admissible domain requires independent protocol evidence. Synthetic negative examples: an unsigned 8-bit field with RANGE 4–16 can represent 3, but it violates the constraint; 256 cannot be encoded. Missing or reversed endpoints must be rejected at Load. This candidate covers only 64-bit integers, not the full ASN.1 INTEGER domain. Not compiled.
 
@@ -268,17 +332,20 @@ These are [binding roles](type-system.md#value-presence). Reuse existing source 
 
 ### 2.9 Basic type candidate examples
 
-The following excerpts illustrate target syntax; unified option declarations have not been compiled. BITS is an independent encoding parameter, not duplicated inside INTEGER or BOOLEAN options. A shared Boolean wrapper is reusable but not mandatory for every bool field.
+These structural excerpts use the layered option spelling. `BITS` remains separate from `INTEGER` and `BOOLEAN`. A shared Boolean wrapper is optional. Apply §2.8.1 wherever supplied zero and omission must be distinguished. The full contracts have no compilation evidence yet.
 
 ```protobuf
 message Boolean {
+  option (SEQUENCE) = true;
   bool value = 1 [(BITS) = 1];
 }
 message NasKeySetIdentifier {
+  option (SEQUENCE) = true;
   Boolean tsc = 1;
   uint32 key_set_identifier = 2 [(BITS) = 3];
 }
 message AuthenticationParameterRand {
+  option (SEQUENCE) = true;
   bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
 }
 ```
@@ -316,13 +383,16 @@ schema/
 ```protobuf
 // common/types.proto (excerpt)
 message Boolean {
+  option (SEQUENCE) = true;
   bool value = 1 [(BITS) = 1];
 }
 message UInt3 {
+  option (SEQUENCE) = true;
   uint32 value = 1 [(BITS) = 3];
 }
 // nas/types.proto (excerpt)
 message NasKeySetIdentifier {
+  option (SEQUENCE) = true;
   Boolean tsc = 1;
   UInt3 key_set_identifier = 2;
 }
@@ -356,7 +426,7 @@ message NasKeySetIdentifier {
 }
 ```
 
-This name-resolution excerpt omits syntax, core option imports and layout declarations; CI for this candidate is pending.
+This excerpt omits syntax, core imports and layout. The parent-package check in §2.13 covers the fixture only.
 
 ### 2.13 Unified core type option candidate
 

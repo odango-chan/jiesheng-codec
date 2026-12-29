@@ -2,9 +2,24 @@
 
 定义语言命名、ASN.1 映射、Protobuf 表达及作者扩展。类型执行合同见[类型体系](type-system.zh-CN.md)；Language 到 Rust 实现设计及形式化义务的映射见[对应关系设计](language-implementation-proof.zh-CN.md)。迁移阶段保留原章节编号。
 
+<a id="asn1-principle"></a>
+
+## Language 设计原则 · ASN.1 术语与声明式约束
+
+**设计决定。** 对每个类型、成员、约束及可复用定义，先明确抽象值集合。含义一致时，优先复用 ASN.1 的定义和名称。明确列出支持的子集。只有具体协议案例揭示了表达缺口，才引入最小的协议中立扩展。协议专属事实由 Profile 声明。此原则适用于整个 Language。下文选项形态与新增绑定仍为**提案**。
+
+1. **只声明一次。** 作者使用 Protobuf。优先使用原生结构，仅用类型化选项补充缺失信息。文中的 ASN.1 记法用于评审含义。保留唯一声明来源和一条到 CoreSyntax IR 的转换路径。
+2. **保持语义层次。** 约束限制所属实例的值。布局决定消费哪些位。接收方 Profile 决定如何恢复。默认值、标签或列表大小均不能隐式代替其他决策。
+3. **命名前核对等价性。** 比较存在性、单位、顺序、重数、未知值和方向。每处差异记录一个反例、缺少的信息、所属层和拒绝时点。已有表达式能保持这些观察结果时直接复用。
+4. **执行细节留在内部。** 作者声明允许的值和必要的线上事实。加载时推导检查、计数器及其执行时点。新增拼写本身不引入构造子、运行时回调或协议分支。
+
+结合[术语审查](#asn1-audit)、[类型示例](type-system.zh-CN.md#asn1-values)、[存在性实例](encoding-rules.zh-CN.md#presence-subtype)及[加载检查](compilation-design.zh-CN.md#constraint-admission)评审。首先用 NAS 检验表达能力。
+
 ## 1. Option 命名与作用域
 
-候选规范：协议 Option 及编码格式采用大写（BITS、M、C、O、TLV、LV_E）；业务字段使用 snake_case。定义位于 nas package，消息位于 nas 或其子 package 时，在显式 import 后优先使用非限定名称，例如 `(BITS)`、`(M).TLV`。其他 package 使用限定名称。不引入自定义语法糖。
+正文使用 ASN.1 标准拼写，如 `BIT STRING` 和 `SEQUENCE OF`。Protobuf 选项标识符用下划线代替空格，写成 `BIT_STRING` 和 `SEQUENCE_OF`。原生语法保留 `oneof`、`repeated` 和 `optional`。业务字段用 snake_case。`Bit3` 和 `UInt3` 等名称属于可复用类型库。类型名不隐含布局。
+
+类型化选项和编码格式名采用大写。显式导入后，在能唯一解析时优先使用 `(BITS)` 和 `(M).TLV` 等短名。有歧义或来自无关包时加限定名。分层包候选见 §2.12。下列 CI 证据使用早期 nas 包。
 
 使用 protoc 3.21.12 验证了大写 BITS 和 M.TLV。在 nas 及 nas.fivegmm 中，限定名称与简写生成的 Descriptor 字节一致；无关 package 中的简写被拒绝。[CI 记录](https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744).
 
@@ -22,23 +37,20 @@
 
 抽象类型优先采用 ITU-T X.680 的术语。Protobuf 提供对象结构和语言绑定；类型 Option 补充原生结构不能表达的语义；编码参数由协议 Profile 解释。名称一致不代表采用 BER 或 PER。
 
-| ASN.1 类型 | Protobuf 表达 | 候选类型 Option | 编码参数示例 |
-|---|---|---|---|
-| BOOLEAN | bool | BOOLEAN | BITS |
-| INTEGER | uint32 / int32 / uint64 | INTEGER | BITS, range |
-| ENUMERATED | enum | ENUMERATED | BITS, numeric mapping |
-| BIT STRING | bytes | BIT_STRING | SIZE, bit order |
-| OCTET STRING | bytes | OCTET_STRING | SIZE |
-| NULL | empty message | NULL | profile-defined |
-| SEQUENCE | message | SEQUENCE | DECLARATION_ORDER |
-| SEQUENCE OF | repeated | SEQUENCE_OF | COUNT, BOUNDARY |
-| CHOICE | oneof | CHOICE | SELECTOR, CASE |
-| SET | message | SET | pending |
-| SET OF | repeated | SET_OF | pending |
+| 抽象类型 | Protobuf | 类型选项 | 值约束或关系 | 线上事实 |
+| --- | --- | --- | --- | --- |
+| BOOLEAN | bool | BOOLEAN | 单值 | BITS、码值映射 |
+| INTEGER | uint32 / int32 / uint64 / int64 | INTEGER | 单值、区间 | BITS、数值表示 |
+| ENUMERATED | enum | ENUMERATED | 声明的成员 | BITS、WIRE_VALUE |
+| BIT STRING | bytes，变长时另带逻辑位数 | BIT_STRING | SIZE 按位 | 位序、范围 |
+| OCTET STRING | bytes | OCTET_STRING | SIZE 按八位组 | 固定范围或 LENGTH / BOUNDARY |
+| SEQUENCE | message | SEQUENCE | 有序成员、存在性 | 布局、依赖 |
+| SEQUENCE OF | repeated | SEQUENCE_OF | SIZE 按元素、WITH COMPONENT | COUNT 或有界终点 |
+| CHOICE | oneof | CHOICE | 选中一个分支 | 选择器、CASE、消费归属 |
 
 NULL、SET、SET_OF 暂列入术语目录，不承诺本阶段支持。NAS 带 IEI 的可选字段不直接等同于 ASN.1 SET。SIZE 表示抽象值的大小约束，不等同于线上 LENGTH 前缀。OPTIONAL、DEFAULT 和 M/C/O 分别描述抽象存在性、默认值和协议使用位置，不得互相推导。CONDITION、DELEGATE、BOUNDARY 及 T/L/V 属于编码或协议扩展，不是 ASN.1 基础类型。
 
-现有 [编译验证工件](../generic-codec/fixtures/nas_options.proto) 保留为上一轮语法证据；本节新命名尚未完成编译验证。以下章节中的旧 Option 示例是过渡示例，待统一替换，不构成并行正式语法。
+[早期样例](../generic-codec/fixtures/nas_options.proto)与[分层样例](../generic-codec/fixtures/layered/core/options.proto)验证不同版本的选项。[审查表](#asn1-audit)列出差异。任一样例编译通过均不能证明已覆盖本设计。
 
 ![ASN.1 抽象类型](../../assets/schema/asn1-schema-layers.zh-CN.svg)
 
@@ -64,6 +76,7 @@ Header 的字段定义如下。
 
 ```proto
 message Plain5gmmHeader {
+  option (SEQUENCE) = true;
   uint32 extended_protocol_discriminator = 1 [(BITS) = 8];
   uint32 spare = 2 [(BITS) = 4];
   uint32 security_header_type = 3 [(BITS) = 4];
@@ -82,15 +95,15 @@ message Plain5gmmHeader {
 |---|---|---|
 | Boolean / Integer / Enumerated | 位宽、符号、数值映射 | 未知枚举值、越界、零值存在性 |
 | Bits / Octets | 位数或长度来源、位序 | 截断、填充、父边界 |
-| Sequence | 字段顺序、结束条件 | 重叠、遗漏、尾部剩余 |
-| Choice / Selector | 有序的类型化键分量、分支谓词、分帧规则、值分支或接收动作、位段所有者 | 分量缺失、键歧义、分帧冲突、越界 |
-| SequenceOf / Count | 元素类型、来源、分支合法区间、终止方式及余量归属 | 禁止的零计数、数量不符、终点歧义、无进展 |
+| SEQUENCE | 字段顺序、结束条件 | 重叠、遗漏、尾部剩余 |
+| CHOICE / Selector | 有序的类型化键分量、分支谓词、分帧规则、值分支或接收动作、位段所有者 | 分量缺失、键歧义、分帧冲突、越界 |
+| SEQUENCE OF / COUNT | 元素类型、来源、分支合法区间、终止方式及余量归属 | 禁止的零计数、数量不符、终点歧义、无进展 |
 | Length / Boundary | 单位、宽度、包含范围、父边界 | 溢出、截断、剩余 |
 | Presence / Condition | M/C/O、识别依据、谓词作用域及用途 | 缺失、未知、前向依赖 |
 | Constraint | 操作数、方向、所属作用域、投影、有界路径、谓词及检查时点 | 实例错误、操作数不可用、违规或遍历无界 |
 | Delegate | 区域、Profile、局部参数、消费合同 | 无界、不支持、消费不符 |
 
-默认值仅在版本化合同明确规定时生效。Protobuf 默认值不自动成为 NAS 线缆默认值。条件、长度和选择值的依赖必须在使用前可用。具体组合规则见第 3～8 节，Load 检查见第 9～16 节。
+默认值须由版本化合同显式给出。条件、长度和选择器依赖须在使用前解析。见[组合规则](encoding-rules.zh-CN.md)与[准入检查](compilation-design.zh-CN.md)。
 
 ### 2.4 ASN.1 类型覆盖与支持范围
 
@@ -107,6 +120,53 @@ message Plain5gmmHeader {
 | 特殊类型 | EXTERNAL、EMBEDDED PDV、CHARACTER STRING、OID-IRI、RELATIVE-OID-IRI | 延后 |
 | 开放类型 | 由类型标识或上下文选择的值类型 | 仅分析显式 Selector 或有界 Delegate；不引入外部过程状态 |
 
+<a id="asn1-audit"></a>
+
+#### 2.4.1 全语言术语审查 · 提案
+
+审查范围包括 §2 的八个核心类型、约束、组合、名称解析和两套选项样例。依据 [X.680](https://www.itu.int/rec/T-REC-X.680-202102-I/en)、[X.681](https://www.itu.int/rec/T-REC-X.681-202102-I/en)、[X.682](https://www.itu.int/rec/T-REC-X.682-202102-I/en) 和 [X.683](https://www.itu.int/rec/T-REC-X.683-202102-I/en) 的 02/2021 版。术语一致不代表已实现相应选项，也不承诺接受标准允许的全部形式。
+
+**抽象层直接复用**
+
+| 依据 | 复用的含义 | 对声明的影响 |
+| --- | --- | --- |
+| X.680 §§18–20、22–23、25–26、29 | §2 的八个类型名及其值类别 | 有序重复用 `SEQUENCE OF`，单个活动分支用 `CHOICE`。列表保留重复项。 |
+| X.680 §§49–51.5 | 单值、包含子类型、值域与 `SIZE` | 为复用的子集命名，在使用位置收紧基础类型。`VALUE`、`FIXED` 和 `RANGE` 是对应的 Protobuf 表示。 |
+| X.680 §25、§51.8 | `OPTIONAL` 允许省略。`PRESENT` 和 `ABSENT` 可收紧允许的存在状态。 | 指定成员用 `WITH COMPONENTS`，约束每个列表元素用 `WITH COMPONENT`。见 [SI6LLA 实例](encoding-rules.zh-CN.md#presence-subtype)。 |
+| X.680 §50 | `UNION`、`INTERSECTION`、`EXCEPT` 和 `ALL EXCEPT` 在同一父值域上运算。 | 保留嵌套层次。字段限制与类型域取交集。排除运算以左操作数为范围，`ALL EXCEPT` 以父域为范围。 |
+
+**只映射含义一致的部分**
+
+| 依据 | 可复用概念 | 限制或扩展 |
+| --- | --- | --- |
+| X.680 §§13–16、§25.5、X.683 | 定义、引用和参数化 | 采用 Protobuf 导入与限定类型名。嵌套头保留路径。`COMPONENTS OF` 会展开成员。暂缓成员展开和通用类型参数。 |
+| X.680 §§19、22 | 命名数值和命名位 | 可用于文档及显示。名称本身不能限定值域、分配线上码值或允许裁去有意义的零位。见[实例](type-system.zh-CN.md#asn1-values)。 |
+| X.680 §25.12 | `DEFAULT` 使省略在抽象层等价于给定值。 | 仅在等价成立时使用该术语。需要时另存观测到的缺失状态。禁止从 Protobuf 标量读取结果推断默认值。 |
+| X.681 和 X.682 §10 | 信息对象、表约束与成员关系 | 类型化键可关联标识与类型。项目仍须定义方向、证据可用性、唯一选择、位段归属及未知键处理。暂缓通用表约束。 |
+| X.682 §11 | `CONTAINING` 和 `ENCODED BY` 描述编码内容。 | 仅为满足相应内容约束的场景保留名称。后者要求对象标识符。不透明载荷、Profile 引用或委托名本身无法提供相应保证。 |
+| X.682 §9 | `CONSTRAINED BY` 引入用户定义约束。 | [EBI 投影](encoding-rules.zh-CN.md#match-authoring)需要项目给出类型化定义。标准关键词无法定义遍历路径。 |
+
+**保留项目现有术语**
+
+| 层次 | 术语 | 理由 |
+| --- | --- | --- |
+| 线上编码 | `BITS`、`WIRE_VALUE`、`COUNT`、`LENGTH`、`BOUNDARY`、`END` | 位宽、码值、计数来源、长度覆盖、区域和停止位置独立于值集。此处 `END` 指局部区域终点。 |
+| 选择 | Selector、`CASE`、`CONDITION`、分派 | X.680 §30 的选择类型引用指定分支的类型，无法读取判别值或调度条件字段。 |
+| Profile | M/C/O、T/L/V、IEI、重复和恢复策略 | X.680 §31.2 的标签及 ASN.1 扩展标记无法规定 NAS 分帧、重复和恢复。仅凭带标签不能选用 `SET` 或 `SET OF`。 |
+| 执行 | `DELEGATE`、不透明字节、游标、预算、`CountWhere` | 源声明绑定到现有计划与失败合同。作者声明载荷及其边界。 |
+
+#### 2.4.2 样例对照 · 提案
+
+将 §2 的两套样例与下列目标对照。保留固定输入。转换须显式标记版本。有歧义或有损的转换阻断准入。
+
+| 现有拼写 | 目标与评审决定 |
+| --- | --- |
+| `OCTETS = 16` | 固定八位组值使用 `OCTET_STRING.SIZE.FIXED = 16`。若原声明还划定输入边界，另保留长度合同。 |
+| `SEQUENCE = DECLARATION_ORDER` | 分层样例以 `SEQUENCE = true` 表示有序结构。显式保留源顺序。 |
+| oneof 上的 `SELECTOR` | 值类型用 `CHOICE`，保留选择器元数据。分层样例的偏移与位宽仅覆盖简单探测。复合选择绑定仍待完成。 |
+| `SEQUENCE_OF.BOUNDARY = END` | `SEQUENCE_OF.END = true` 可表示在已知局部终点停止。独立保留外层区域。数量和长度并存时两者都要检查。 |
+| `SIGNED_RANGE`、`UNSIGNED_RANGE`、`MIN`、`MAX` | 保留有无符号区别与显式端点。这些字段携带具体数值。ASN.1 §51.4.4 的 `MIN` 和 `MAX` 表示未指定的端点。选项缺失不能表示这些边界。 |
+
 ### 2.5 约束与编码参数
 
 | ASN.1 概念 | 候选表达 | 边界 |
@@ -118,7 +178,7 @@ message Plain5gmmHeader {
 | FROM、PATTERN | 字符集与模式约束 | 延后，按协议需求启用 |
 | 扩展标记、一般集合运算、表约束 | §2.6.1 模式以外的能力暂缓 | 不承诺完整支持 X.680/X.682 |
 
-BITS、LENGTH、COUNT、SELECTOR、BOUNDARY 属于编码参数。SIZE 不生成长度前缀，COUNT 不自动等同于集合大小约束。约束违反与无法确定边界是不同错误。不得通过增加同义 Option 解决同一语义。具体 Option 类型和字段名须在编译验证前统一评审。
+BITS、LENGTH、COUNT、选择器元数据和 BOUNDARY 描述线上编码。SIZE 约束不产生前缀。区分值违规与边界无法确定。编译验证前评审选项类型和挂载位置。相同含义避免引入别名。
 
 ![SIZE 与 LENGTH 对比](../../assets/schema/size-length-comparison.zh-CN.svg)
 
@@ -144,7 +204,7 @@ BITS、LENGTH、COUNT、SELECTOR、BOUNDARY 属于编码参数。SIZE 不生成�
 | SEQUENCE OF / SET OF | 元素 |
 | Character String | 字符，而非 octet |
 
-公共约束仅支持当前候选的固定值与闭区间。零值有效；范围端点必须显式存在，MIN 不大于 MAX。完整 ASN.1 集合运算暂不支持。LENGTH 的编码单位仍须明确。BIT STRING 的逻辑位数不能仅从 bytes 容器长度推断。
+公共 SIZE 选项当前提议使用固定大小与闭区间。零值有效。两个数值端点须显式存在且 MIN 不大于 MAX。LENGTH 仍需明确编码单位。仅凭 bytes 容器无法确定 BIT STRING 的逻辑位数。
 
 候选定义（尚未编译）：
 
@@ -170,9 +230,11 @@ extend google.protobuf.FieldOptions {
 
 ```protobuf
 message AuthenticationParameterRand {
+  option (SEQUENCE) = true;
   bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
 }
 message VariableValue {
+  option (SEQUENCE) = true;
   bytes value = 1 [(OCTET_STRING).SIZE.RANGE = { MIN: 4 MAX: 16 }];
 }
 ```
@@ -181,7 +243,7 @@ RAND 是实际 NAS 实例；VariableValue 为合成实例。固定大小不再�
 
 <a id="declarative-constraints"></a>
 
-### 2.6.1 统一声明式约束 · NAS-R05 · 提案
+### 2.6.1 统一声明式约束 · 提案
 
 在类型或类型的特定使用位置声明允许的值。可在请求消息的使用位置收紧复用类型的约束。作者只在类型化 Protobuf 选项中声明一次。[ASN.1 示例](encoding-rules.zh-CN.md#match-authoring)供评审时核对含义。无需第二份输入文件或表达式解析器。
 
@@ -189,13 +251,15 @@ RAND 是实际 NAS 实例；VariableValue 为合成实例。固定大小不再�
 | --- | --- | --- |
 | `SIZE (0..15)` | 限定所绑定值的大小 | `SIZE.RANGE = { MIN: 0 MAX: 15 }` |
 | `WITH COMPONENT` | 本列表每个元素都满足内部约束 | `WITH_COMPONENT` |
-| `WITH COMPONENTS` 和 `PRESENT` | 约束指定字段，或要求选中指定分支并检查其值 | `WITH_COMPONENTS`、`PRESENT` |
-| `ALL EXCEPT`、`UNION` | 排除子类型，或允许同一层次两个值集的并集 | `ALL_EXCEPT`、`UNION` |
+| `WITH COMPONENTS`、`PRESENT`、`ABSENT` | 约束指定成员或分支 | `WITH_COMPONENTS`、`PRESENT`、`ABSENT` |
+| `UNION`、`INTERSECTION`、`EXCEPT`、`ALL EXCEPT` | 在同一父域内组合允许的值集 | `UNION`、`INTERSECTION`、`EXCEPT`、`ALL_EXCEPT` |
 | `CONSTRAINED BY` | 对有类型的出现项投影施加声明的约束 | `CONSTRAINED_BY` 携带投影并复用 `SIZE` 节点 |
 
 [ITU-T X.680 (02/2021) §§50–51](https://www.itu.int/rec/T-REC-X.680-202102-I/en) 定义值集记法。[X.682 (02/2021) §9](https://www.itu.int/rec/T-REC-X.682-202102-I/en) 提供用户定义约束的记法。投影规则由项目按版本定义。用类型化数据绑定所属实例、重复路径、元素子类型及大小。注释、单独的类型名或任意回调均无法提供此绑定。
 
-初期仅考虑准入编码规则 §7.1 中列出的两种待评审模式。选项名尚为候选。`CountWhere`、饱和上限和退出检查时点归计划层。作者无需指定循环、计数器或钩子。线上 `COUNT` 和 `LENGTH` 保持原有职责。
+对嵌套重复，首轮提案仅含编码规则 §7.1 的两种模式。普通成员见[存在性约束](encoding-rules.zh-CN.md#presence-subtype)。整数见[有限值域](type-system.zh-CN.md#asn1-values)。通用集合表达式暂缓。`CountWhere`、饱和上限和退出检查时点归计划层。线上 `COUNT` 和 `LENGTH` 保持原有职责。
+
+其余成员应保持不受限时，用显式部分规约（`...`）。完整规约中，允许约束为缺失且未列出的成员隐式缺失。SEQUENCE 中按声明顺序列出成员，每个最多一次。CHOICE 中最多要求一个分支存在。见 X.680 §§51.8.6–51.8.10。
 
 ### 2.7 公共数值约束与 Option 分层
 
@@ -231,7 +295,7 @@ message IntegerConstraint {
 | OCTET_STRING | SIZE | LENGTH、BOUNDARY |
 | SEQUENCE | 组件约束 | 顺序、局部边界 |
 | SEQUENCE_OF | SIZE、重复值约束（§2.6.1） | COUNT、LENGTH、BOUNDARY |
-| CHOICE | 分支约束 | SELECTOR、CASE |
+| CHOICE | 分支约束 | Selector、CASE |
 
 示例：QFI 的线上宽度为 6 bits；宽度本身只允许表示 0–63，不能据此断言协议允许全部值。抽象合法域须独立引用协议定义。合成反例：无符号 8-bit 字段的 RANGE 为 4–16，值 3 可编码但违反约束；值 256 无法编码。范围端点缺失或反序应在 Load 阶段拒绝。上述候选仅覆盖 64-bit 整数，不宣称完整 ASN.1 INTEGER 值域。尚未编译。
 
@@ -268,17 +332,20 @@ message IntegerConstraint {
 
 ### 2.9 基础类型候选实例
 
-下列代码展示目标语法；Option 声明尚未统一编译。BITS 是独立编码参数，不重复放入 INTEGER 或 BOOLEAN 类型 Option。公共 Boolean 包装可复用，但不强制所有 bool 字段包装。
+以下结构摘录采用分层选项拼写。`BITS` 独立于 `INTEGER` 和 `BOOLEAN`。可按需使用共享 Boolean 包装。需要区分显式零值和缺失时遵循 §2.8.1。完整合同尚无编译证据。
 
 ```protobuf
 message Boolean {
+  option (SEQUENCE) = true;
   bool value = 1 [(BITS) = 1];
 }
 message NasKeySetIdentifier {
+  option (SEQUENCE) = true;
   Boolean tsc = 1;
   uint32 key_set_identifier = 2 [(BITS) = 3];
 }
 message AuthenticationParameterRand {
+  option (SEQUENCE) = true;
   bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
 }
 ```
@@ -316,13 +383,16 @@ schema/
 ```protobuf
 // common/types.proto (excerpt)
 message Boolean {
+  option (SEQUENCE) = true;
   bool value = 1 [(BITS) = 1];
 }
 message UInt3 {
+  option (SEQUENCE) = true;
   uint32 value = 1 [(BITS) = 3];
 }
 // nas/types.proto (excerpt)
 message NasKeySetIdentifier {
+  option (SEQUENCE) = true;
   Boolean tsc = 1;
   UInt3 key_set_identifier = 2;
 }
@@ -356,7 +426,7 @@ message NasKeySetIdentifier {
 }
 ```
 
-此为名称解析摘录，省略 syntax、基础 Option 导入和布局声明；尚未执行该候选的 CI。
+此摘录省略语法声明、核心导入和布局。§2.13 的父包解析检查只覆盖样例。
 
 ### 2.13 核心类型 Option 统一候选
 

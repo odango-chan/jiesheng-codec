@@ -92,6 +92,18 @@ These arrows are traceability obligations, not claims that every component is im
 
 This is a crosswalk, not a claim that every candidate option or Rust module is implemented. Refine each row into stable requirement IDs and evidence.
 
+**Review rule.** Apply the [Language principle](language-design.md#asn1-principle) before changing an existing row. Bind the same feature ID to the abstract value set, the [admission decision](compilation-design.md#constraint-admission), Rust observation and counterexample.
+
+| ID | Independent comparison | Rejected shortcut |
+| --- | --- | --- |
+| RV-01 | [Named numbers, intervals and bit lengths](type-system.md#asn1-values) against checked conversion | Close the domain at the last named value or trim logical zeros. |
+| RV-02 | Declared size unit against the encoded extent and parent end | Use a SIZE constraint as permission to consume a prefix. |
+| RV-03/04 | [Allowed flag and address pairs](encoding-rules.md#presence-subtype) against the read guard, exit result and cursor | Derive equivalence from necessity or turn an unknown flag into false. |
+| RV-05/06 | Size and active alternative against ordered occurrences and consumed spans | Use an item count as an octet count or a field number as a selector. |
+| RV-07 | Compare both option versions with one declared source meaning | Accept a lossy translation on the strength of a matching name. |
+
+**Finite design checks.** For RV-01, enumerate all 8 three-bit operation codes. The interval and exclusion agree on the normal domain. Both derived change domains equal 3–6. For the three-bit adapter, 8 of 256 octets have zero low padding. For RV-03, combine an absent, false or true flag with an absent address or lengths 0, 15, 16 and 17. The union and the known-flag guard with SIZE agree on all 15 cases. Only 2 pass. These checks compare predicates. They do not exercise a compiler or decoder.
+
 ## 4. Four linked artifacts per feature
 
 For every language feature or constructor, maintain:

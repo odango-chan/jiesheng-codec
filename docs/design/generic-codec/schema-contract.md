@@ -9,7 +9,7 @@
 
 ## Design scope
 
-NAS is the primary design target. ASN.1 informs type and semantic naming, but NAS does not use BER. PFCP, GTP and PER are outside the current acceptance scope.
+NAS is the first target. Apply the [Language design principle](../schema/language-design.md#asn1-principle) across all source families. ASN.1 governs the meaning of reused terms within the declared subset. NAS framing comes from the Profile. PFCP, GTP and PER remain outside this acceptance scope.
 
 - [Generic execution semantics](semantic-contracts.md)
 - [Grammar coverage and lowering](grammar-coverage.md)
@@ -177,7 +177,7 @@ Load must establish unique boundaries, complete branches, exactly-once field exe
 
 See [NAS mapping](../../validation/nas/nas-schema-mapping.md) for individual mappings and audit status.
 
-## 14. Oneof and shared discriminator
+## 14. CHOICE, Protobuf oneof and shared discriminators
 
 Distinguish the structured value's selected alternative from the wire discriminator. Specify discriminator bits, shared-octet ownership, legal absent/zero alternatives, unknown alternative behavior, branch boundaries, Encode selection, and Decode selection/consumption.
 
@@ -284,6 +284,8 @@ NAS is the first real-world conformance fixture. It helps discover missing gener
 ## 23. Schema Language contract boundary
 
 The Schema Language is a versioned source-description contract. It consists of the accepted Protobuf Descriptor subset, typed Custom Options, Registry schemas and reference rules, Profile declarations, provenance metadata, and compatibility rules. It is not identical to any one protocol Schema instance and is not the CoreSyntax grammar.
+
+Apply the [vocabulary audit](../schema/language-design.md#asn1-audit) to each change. A documentation rename leaves descriptor identities and source versions untouched. A changed option name, attachment point or meaning requires explicit compatibility analysis and a versioned source mapping. Preserve object presence, wire order, units, diagnostics and receiver policy. Check [admission](../schema/compilation-design.md#constraint-admission) before accepting the translation.
 
 The contract must specify:
 - accepted Protobuf field types, cardinalities, explicit-presence forms, oneof and nesting rules;

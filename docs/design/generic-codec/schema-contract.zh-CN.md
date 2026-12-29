@@ -9,7 +9,7 @@
 
 ## 设计范围
 
-本设计以 NAS 为首要目标。类型及语义命名参考 ASN.1，但 NAS 编码不采用 BER。PFCP、GTP 和 PER 不在本阶段验收范围内。
+NAS 是首要目标。所有源声明类别均遵循 [Language 设计原则](../schema/language-design.zh-CN.md#asn1-principle)。在声明的子集内，复用术语的含义以 ASN.1 为依据。NAS 分帧由 Profile 给出。PFCP、GTP 和 PER 仍在本阶段验收范围之外。
 
 - [通用执行语义](semantic-contracts.zh-CN.md)
 - [语法覆盖与转换](grammar-coverage.zh-CN.md)
@@ -177,7 +177,7 @@ Load 必须确定唯一边界、完整分支、恰好一次的字段执行、顺
 
 逐项映射及审计状态见 [NAS 映射](../../validation/nas/nas-schema-mapping.zh-CN.md)。
 
-## 14. Oneof 和共享 Discriminator
+## 14. CHOICE、Protobuf oneof 与共享判别值
 
 必须区分结构化值选择的分支和线缆上的 Discriminator。需要明确 Discriminator 位、共享八位组所有权、合法的缺失/零值分支、未知分支行为、分支边界、Encode 选择，以及 Decode 选择和消费规则。
 
@@ -292,6 +292,8 @@ NAS 是第一个真实世界符合性实例。它用于发现通用语义缺口�
 ## 23. Schema Language 合同边界
 
 Schema Language 是有版本的源描述合同。它由受支持的 Protobuf Descriptor 子集、类型化 Custom Options、Registry Schema 与引用规则、Profile 声明、来源元数据和兼容性规则组成。它不等同于某一个协议 Schema 实例，也不等同于 CoreSyntax Grammar。
+
+每次变更均进行[术语审查](../schema/language-design.zh-CN.md#asn1-audit)。文档改名不改变描述符身份和源版本。选项名称、挂载位置或含义改变时，须显式分析兼容性并提供版本化源映射。保留对象存在性、线上顺序、单位、诊断和接收策略。接受转换前检查[准入条件](../schema/compilation-design.zh-CN.md#constraint-admission)。
 
 该合同必须明确：
 - 允许的 Protobuf 字段类型、基数、显式 Presence 形式、oneof 和嵌套规则；
