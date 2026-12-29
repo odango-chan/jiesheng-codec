@@ -609,6 +609,13 @@ Use [the joint measurement](https://github.com/odango-chan/jiesheng-codec/pull/2
 
 The exhaustive shape checks are independent of the sampled action totals. Use a receive decision only after its evidence is available. Measure an outgoing optional value from explicit presence, then verify the length. In particular a supplied zero is present. Keep application conditions and unresolved release decisions out of structural inference.
 
+<a id="budget-profile"></a>
+### 10.8 Optional tails under a limited budget · PROPOSED
+
+Use the [joint audit and reconstruction](https://github.com/odango-chan/jiesheng-codec/blob/67138b7353591d27e8076cd2bbab7cfc6b03e8c3/docs/validation/nas/nas-schema-mapping.md#budget-audit) to separate protocol facts from accounting. Preserve the source of each choice. P01 checks the operation and count before deciding the allowed tail. P06 validates the receive extent before the length access. P08 selects the outgoing optional value by presence before checking its width. Never treat a present zero-length value as absent.
+
+For P08 with S=1 and L=2 the residual is zero. The local receive branch omits the timer. In the illustrative scalar comparison, four units reach that result only on the eleven-form side. The six-form side needs six. No timer octet is read in either case. For ABBA with L=2 and two available octets, seven units reach the local result only on the six-form side. These thresholds are experiment inputs. They define no NAS limits, extra Schema options or automatic fallback. Keep the six-form proposal pending prefix review.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:
