@@ -475,6 +475,13 @@ The immutable plan needs ordered events, source identities, action operands and 
 
 For the [local model](../../validation/nas/nas-schema-mapping.md#rebuild-nas), exhaust both octets and work immediately before a span. Report the octet refusal without advancing or charging. Inject an ordinary fault after a charged event. Restore the cursor and suppress publication while keeping its cost. Repeat after returning to a parent. A compiler that collapses these cases changes the [contract](../schema/semantic-contracts.md#rebuild-contract).
 
+<a id="syntax-runtime"></a>
+### 10.18 Retaining evidence across syntax changes · PROPOSED / NOT_IMPLEMENTED
+
+After [loading](../schema/compilation-design.md#ld-syntax), the runtime sees resolved operations and immutable lookup rows. Keep the source site, wire key, selected member, active limit and receive disposition distinct. Evaluate a guard only with authorized evidence. A missing key never authorizes a speculative read. Keep each occurrence until the applicable duplicate policy has run. A host union may already have lost the earlier member.
+
+Keep per-call evidence out of the shared table. A failed admission preserves cursor and usage. A paid action that subsequently fails follows the original rollback contract. Before Encode, resolve the allowed inverse using the supplied key or an authorized canonical choice. Reject ambiguity before committing output. The [field audit](../../validation/nas/nas-schema-mapping.md#syntax-nas) leaves allocation and budget equivalence open.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

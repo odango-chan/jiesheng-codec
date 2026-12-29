@@ -22,6 +22,8 @@
 
 [RB-P1–P6](../../verification/formal/formal-verification.md#rebuild-proof) · [Defaults](language-design.md#rebuild-author) → [isolated expansion](compilation-design.md#ld-rebuild) → [logical events](../generic-codec/rust-runtime.md#rebuild-runtime) → [reconstruction evidence](../../validation/nas/nas-schema-mapping.md#rebuild-nas)
 
+[SY-P1–P6](../../verification/formal/formal-verification.md#syntax-proof) · [Authoring](language-design.md#syntax-author) → [elaboration](compilation-design.md#ld-syntax) → [execution](../generic-codec/rust-runtime.md#syntax-runtime) → [field evidence](../../validation/nas/nas-schema-mapping.md#syntax-nas)
+
 [DC-P1–P6 review](../../verification/formal/formal-verification.md#cycles-proof) · Trace [condition occurrences](../../validation/nas/dependency-reads-v8.csv) to [call paths](../../validation/nas/dependency-paths-v8.csv). Check independent evidence per component at [Load](compilation-design.md#ld-cycles). Verify first errors and charging at [execution](../generic-codec/rust-runtime.md#cycles-runtime). Review domain changes against Profile clauses separately.
 
 ### Seven decisions for review

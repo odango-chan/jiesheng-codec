@@ -486,6 +486,19 @@ A declaration can name a relation and request a versioned default. Preserve its 
 
 A coherent authoring form binds a measurement to a named sibling. A positional replacement can silently move when another sibling is inserted. Keep that representation internal to the [source comparison](../../validation/nas/nas-schema-mapping.md#rebuild-nas). The [loader](compilation-design.md#ld-rebuild) expands before verification. No new public keyword or message field number is approved here.
 
+<a id="syntax-author"></a>
+### 2.6.17 A compact field declaration · PROPOSED
+
+Use the [ASN.1 vocabulary](#object-sets) for abstract relations. Keep the native [Protobuf oneof](https://protobuf.dev/programming-guides/proto3/#oneof) for storage alternatives. Bind a single typed key relation to the group. An absent member, an explicit unknown alternative and an ignored occurrence are distinct. A repeated component needs its own occurrence and completion rules. Do not collapse independent optional fields to a oneof merely because a constraint rejects multiple values. That change can discard the evidence needed to detect the error.
+
+The [NAS proposal](../../validation/nas/nas-schema-mapping.md#syntax-pb) uses [custom options](https://protobuf.dev/programming-guides/proto2/#customoptions) with a common parameter type. Select at most one field extension. M, C and O supply mandatory, conditional and optional presence in the source contract. F attaches parameters without asserting a presence category. Native optional controls host presence. Keep it independent. Uppercase names are qualified by the imported package. A number on the right of a field name remains its PB tag.
+
+**Expansion defaults for this revision.** Count declaration slots from one. A group occupies one slot. An explicit order replaces the slot number for that field alone. It does not shift later slots. Keep original reserved numbers. Infer the ordinary condition link from a unique typed target. Join aliases separately. No target match supplies no link. Multiple matches require disambiguation. Require a resolved guard where the field contract demands one.
+
+* Form and role use the [encoding map](encoding-rules.md#syntax-encoding). Keep source and role presence explicit. A length or count link defaults the source to derived. An explicit source wins. Default a repeated field to an optional list and a framed field to no repetition. Apply the supplied multiplicity last. UNSET restores absence.
+* The parameters `layout`, `count`, `length`, `width`, `tail`, `delegate` and `check` name typed rules. A tail link also marks variable position. `counted_by` is a sibling field. A selector defaults to the current owner and sibling scope. An explicit origin supersedes it. Only ancestor selection imports the named ancestor. Keep member codes independent of field numbers.
+* Preserve declaration presence even for false or zero. Reject conflicting carriers, unsupported combinations and invalid scopes during [loading](compilation-design.md#ld-syntax). The candidate option fields are separate from the public message fields. The new option package and numbers require review before adoption.
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

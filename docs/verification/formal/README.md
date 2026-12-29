@@ -14,6 +14,8 @@ This directory owns the method for proving properties of the generic Codec desig
 
 [Reconstruction obligations](formal-verification.md#rebuild-proof) · [Source comparison](../../validation/nas/nas-schema-mapping.md#rebuild-nas)
 
+[Compact PB and ASN.1 relations](formal-verification.md#syntax-proof) · [Field comparison](../../validation/nas/nas-schema-mapping.md#syntax-nas)
+
 ## Reading order
 
 1. [Formal model and proof obligations](formal-verification.md)

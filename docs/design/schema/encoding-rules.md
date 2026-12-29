@@ -438,3 +438,19 @@ Under strict exhaustion a fixed stride must divide the exact item region. Test z
 Let a bounded record contain an indicator, payload of size p and trailing region of size t. A named measure yields p. A remainder measure yields p + t. They agree exactly when t is zero in the same unit. Prove this at every use before substituting a remainder. Even then preserve the read limit and error position. If p = 2 and t = 8, both 2 and 10 fit an octet. A width check alone accepts either measure.
 
 Decode establishes the authorized end before reading the payload. Encode measures the designated value independently before validating the indicator. For a list, distinguish the representable count, permitted cardinality and wire transformation. Use the [expansion check](compilation-design.md#ld-rebuild) before dropping a binding.
+
+<a id="syntax-encoding"></a>
+### 7.6 Separating value shape and framing · PROPOSED
+
+In the [field proposal](language-design.md#syntax-author), min_octets and max_octets bound the value only. lo and hi preserve field limits in the source unit. at, msb and bits describe the starting octet, high bit and width. Preserve a separate value_bits when present. The following mapping belongs to the [NAS example](../../validation/nas/nas-schema-mapping.md#syntax-pb).
+
+| Form | Category | Identifier bits | Length octets |
+|---|---:|---:|---:|
+| V, four bits | 1 | — | 0 |
+| V, other | 3 | — | 0 |
+| TV4 | 1 | 4 | 0 |
+| TV | 3 | 8 | 0 |
+| LV / TLV | 4 | — / 8 | 1 |
+| LV_E / TLV_E | 6 | — / 8 | 2 |
+
+TV4 expands to TV. Category 1 also supplies a four-bit value. HEADER and SPARE suppress the length annotation. Otherwise emit the indicated width, including NONE for zero, unless omit_li preserves an absent annotation. Only omission of a zero-width annotation is admitted here. Default a framed mandatory field to mandatory IE and other framed fields to optional IE in this projection. Keep explicit header and spare roles. A table lookup supplies no permission to consume the next octet.

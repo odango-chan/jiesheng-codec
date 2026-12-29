@@ -28,6 +28,8 @@
 
 [声明重建](nas-schema-mapping.zh-CN.md#rebuild-nas) · [833 个标识](rebuild-manifest-v8.csv) · [315 条结构检查](rebuild-checks-v8.csv) · [230 条轨迹](rebuild-traces-v8.csv)
 
+[保留语法](nas-schema-mapping.zh-CN.md#syntax-nas) · [PB 示例](nas-schema-mapping.zh-CN.md#syntax-pb) · [653 条规则](syntax-rules-v8.csv) · [1,930 条声明](syntax-declarations-v8.csv)
+
 [前向依赖与 SCC](nas-schema-mapping.zh-CN.md#cycles-nas) · [读取](dependency-reads-v8.csv) · [路径](dependency-paths-v8.csv) · [图](dependency-graphs-v8.csv) · [有环分量](dependency-cycles-v8.csv) · [向量](dependency-vectors-v8.csv)
 
 [布局与计数审计](nas-schema-mapping.zh-CN.md#layout-count-audit) · [205 条布局](element-layout-v8.csv) · [28 条计数](count-v8.csv)

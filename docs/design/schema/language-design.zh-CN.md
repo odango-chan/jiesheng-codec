@@ -486,6 +486,19 @@ SIZE 约束值。X.681 提供对象集，X.682 关联各列。Profile 确定位�
 
 作者可将测量直接绑定到具名同级字段。插入另一个同级字段时，按位置替换可能静默错位。该表示仅用于[来源比较](../../validation/nas/nas-schema-mapping.zh-CN.md#rebuild-nas)。[加载器](compilation-design.zh-CN.md#ld-rebuild)先展开再验证。本节未批准新增公共关键字或改变消息字段号。
 
+<a id="syntax-author"></a>
+### 2.6.17 精简字段声明 · 提案
+
+抽象关系采用 [ASN.1 词汇](#object-sets)。存储候选保留原生 [Protobuf oneof](https://protobuf.dev/programming-guides/proto3/#oneof)。为组绑定一个类型化键关系。成员缺席、显式未知分支和被忽略的出现项含义不同。重复组件需要自己的出现和终止规则。不能因为约束拒绝多值就把独立可选字段合并为 oneof，否则可能丢失诊断证据。
+
+[NAS 提案](../../validation/nas/nas-schema-mapping.zh-CN.md#syntax-pb)使用具有公共参数类型的[自定义选项](https://protobuf.dev/programming-guides/proto2/#customoptions)。每字段至多选择一个字段扩展。M、C、O 分别声明必选、条件、可选。F 附加参数而不声明存在性类别。原生 optional 单独控制宿主存在性。大写名称由导入包限定。字段名右侧编号仍为 PB 字段号。
+
+**本版展开默认值。** 声明槽位从一开始。一个组占一个槽位。显式 order 仅替换当前字段的槽号，不移动后续槽位。保留原保留号。由唯一类型化目标恢复普通条件引用。别名单独关联。无匹配则无引用，多匹配须消歧。字段合同要求守卫时必须成功解析。
+
+* 格式与角色采用[编码映射](encoding-rules.zh-CN.md#syntax-encoding)。显式区分来源和角色是否给出。长度或计数引用默认来源为派生，显式来源优先。重复字段默认为可选列表，带外框字段默认为不重复。最后应用给定的重复性，UNSET 恢复缺席。
+* `layout`、`count`、`length`、`width`、`tail`、`delegate`、`check` 引用类型化规则。尾部引用还标记可变位置。`counted_by` 指向同级字段。选择器默认使用当前所有者的同级作用域。显式来源范围优先。仅祖先选择导入具名祖先。成员码与字段号独立。
+* 即使给出假值或零也保留声明存在性。[加载](compilation-design.zh-CN.md#ld-syntax)时拒绝载体冲突、不支持的组合及非法作用域。候选选项字段和公共消息字段分开。采用前须评审新选项包及其编号。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。

@@ -1451,6 +1451,13 @@ Let D be the retained declarations, V the expansion version and K the execution 
 
 For fixed K, relate states by current owner, limits, selected arm, logical continuation, staged value, cursor, budget and diagnostics. Match each visible transition in both directions. Internal transitions must terminate without visible effect. For each input and initial budget compare the first failing request, charged prefix, recovered scope, terminal value or error and publication. At a successful child return quantify over every permitted continuation. Equality of expanded records is sufficient for identical inputs to a deterministic lowering. Equality of behavior across different lowerings requires this simulation. See [RB-P1–P6](../../verification/formal/formal-verification.md#rebuild-proof).
 
+<a id="syntax-contract"></a>
+#### 16.4.12 Equivalence of authoring forms · PROPOSED
+
+For a complete typed key k let A(k) be the set of admitted members, including absence as a distinct possibility. A component relation is interchangeable with a finite lookup only when both admit the same members for every k under the same parent and direction. For deterministic selection require exactly one outcome, or a separate disposition for empty rows. Preserve excluded, unknown, ignored and deferred outcomes. Compare the full inverse relation for Encode. A keyed type alone cannot choose among multiple codes for one member.
+
+Let G mean a known guard and P target presence. Sufficiency excludes only G true with P absent. Necessity excludes only P present with G false. An unavailable operand cannot be substituted by false. Equality on known pairs must be extended to acquisition, effect order, recovery and diagnostics before applying the [reconstruction contract](#rebuild-contract). See [SY-P1–P6](../../verification/formal/formal-verification.md#syntax-proof).
+
 ### 16.5 Admissible and rejected domains
 
 Define:

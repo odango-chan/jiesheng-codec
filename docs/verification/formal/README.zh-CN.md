@@ -14,6 +14,8 @@
 
 [重建义务](formal-verification.zh-CN.md#rebuild-proof) · [来源对照](../../validation/nas/nas-schema-mapping.zh-CN.md#rebuild-nas)
 
+[精简 PB 及 ASN.1 关系](formal-verification.zh-CN.md#syntax-proof) · [字段对照](../../validation/nas/nas-schema-mapping.zh-CN.md#syntax-nas)
+
 ## 建议阅读顺序
 
 1. [形式化模型与证明义务](formal-verification.zh-CN.md)

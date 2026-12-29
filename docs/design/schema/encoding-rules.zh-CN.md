@@ -438,3 +438,19 @@ repeated QosFlowDescription qos_flow_descriptions = 1 [
 有界记录含指示字段、大小为 p 的载荷和大小为 t 的尾区。具名测量得到 p，余区测量得到 p + t。在同一单位下，两者相等当且仅当 t 为零。替换为余区前逐个使用位置证明这一点。即使相等，也要保持读取上限与错误位置。若 p = 2 且 t = 8，2 和 10 都能放进一个八位组。单凭宽度检查无法区分两种测量。
 
 解码在读取载荷前确定授权终点。编码先独立测量指定值，再核对指示字段。列表分别保留可表示计数、允许基数及线缆变换。去除绑定前进行[展开检查](compilation-design.zh-CN.md#ld-rebuild)。
+
+<a id="syntax-encoding"></a>
+### 7.6 值形状与外框分离 · 提案
+
+[字段提案](language-design.zh-CN.md#syntax-author)中 min_octets 与 max_octets 仅限定值区。lo 与 hi 保留原单位下的字段限制。at、msb、bits 分别表示起始八位组、高位及宽度。独立给出的 value_bits 须保留。下表属于 [NAS 实例](../../validation/nas/nas-schema-mapping.zh-CN.md#syntax-pb)。
+
+| 格式 | 类别 | 标识位数 | 长度八位组数 |
+|---|---:|---:|---:|
+| V，四位 | 1 | — | 0 |
+| V，其他 | 3 | — | 0 |
+| TV4 | 1 | 4 | 0 |
+| TV | 3 | 8 | 0 |
+| LV / TLV | 4 | — / 8 | 1 |
+| LV_E / TLV_E | 6 | — / 8 | 2 |
+
+TV4 展开为 TV。类别 1 同时给出四位值宽。HEADER 与 SPARE 不带长度标注。其他情形生成对应宽度，零宽时写 NONE，除非 omit_li 要求保留标注缺席。这里仅允许省略零宽标注。本投影中带外框的必选字段默认采用必选 IE 角色，其余带外框字段默认采用可选 IE 角色。显式保留头部与备用角色。查表本身不授权消费下一八位组。

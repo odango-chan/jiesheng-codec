@@ -715,6 +715,22 @@ Fix a source snapshot, [expansion](../../design/schema/compilation-design.md#ld-
 
 **Evidence limit.** The [NAS comparison](../../validation/nas/nas-schema-mapping.md#rebuild-nas) checks one finite source projection, scalar functions and selected event paths. The event templates share a tariff. An independent reference, invalid-source campaign, full directional byte semantics and Rust refinement remain open. No obligation is marked proved.
 
+<a id="syntax-proof"></a>
+### 12.29 Compact PB and object relations · SY-P1–P6 · PROPOSED
+
+Fix the full source, candidate imports, a default revision, permitted directions and error policy. Compare the [typed projection](../../design/schema/semantic-contracts.md#syntax-contract) under the same execution contract. Keep intended changes to protocol validity in a separate comparison. Denote unavailable evidence separately from all values. Require the following obligations before extending a field-level result to executable plans.
+
+| ID | Obligation and negative control |
+|---|---|
+| SY-P1 · T0–T1 | Compile both descriptor sets independently. Map qualified fields, numbers, types, labels, real groups, reserved ranges and explicit defaults. Test quoted delimiters, nested aliases, synthetic optional groups and conflicting imports. |
+| SY-P2 · T1–T4 | Prove expansion unique and total on the admitted domain. Preserve zero, absence, wire role, order, unit and nearest scope. Inject a duplicate binding, an unresolved delegate and a changed list lower bound. |
+| SY-P3 · T4 | Compare each component constraint with its truth relation. Prove key acquisition separately. Compare each object set with all candidate members including absence in both directions. Test empty results, duplicate keys and many-to-one aliases. |
+| SY-P4 · T2–T5 | Induct on bounded regions. Show the same read intervals, marker handling, progress, ignored bytes and parent return for each prefix. Move the discriminator into the next region and truncate a named child. |
+| SY-P5 · T6–T7 | Prove independent measurement, emitted identifiers and inverse member selection. Compare conflicting supplied values and an ambiguous inverse. Establish round trips only inside the admitted domain. |
+| SY-P6 · T5–T8 | Relate lowered executions at each logical request. Quantify over budgets and continuations. Compare retained usage, first error and origin, rollback and publication. Fail a parent after a successful child. Bound static expansion separately. |
+
+**Evidence.** The [finite comparison](../../validation/nas/nas-schema-mapping.md#syntax-nas) exercises field parsing, expansion, known-guard algebra and finite keys. Its generated lines and parser share conventions. Descriptor compatibility, independent semantic oracles, complete traces and Rust refinement remain open. Compose with [RB-P1–P6](#rebuild-proof) after discharging these assumptions. No machine proof is claimed.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

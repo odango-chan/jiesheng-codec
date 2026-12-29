@@ -1771,6 +1771,519 @@ C 整条恢复 97 + 64 + 19 = 180 条。余下 135 条中，127 条不同，8 �
 
 **裁决。** 先用 B 开展迁移评审。目标采用 C 的整条默认推导及具名例外。用 84 个原布局替换位置补丁后也能精确重建 A。此时保留 638 条完整正文、15 条部分正文、527 步和 7,613 个原子。多保留 213 步，代价为 361 个原子，可避免编辑依赖数字位置。位置替换只作为实验数据。保留独立来源映射与[版本化展开合同](../../design/schema/compilation-design.zh-CN.md#ld-rebuild)。见[尚待证明的义务](../../verification/formal/formal-verification.zh-CN.md#rebuild-proof)。本实验未生成 Rust 可执行计划，也未验证整条消息符合性。
 
+<a id="syntax-nas"></a>
+### 4.1.38 哪些内容仍需 NAS 语法 · 提案
+
+#### 范围和计量
+
+固定 `d05cf51` 和 v8 原有语义。按规则标识关联[重建清单](rebuild-manifest-v8.csv)和 [ASN.1 审计](registry-asn1-v8.csv)。取 C 中除 AUTO 外的记录。采用保留完整布局、免除序号替换的版本。[653 行台账](syntax-rules-v8.csv)给每个标识指定一项主要职责。全部保留标识、就绪状态、来源及适用的收发策略。计量基于当前抽象层次，尚未证明语法最小性。
+
+| 去向 | 条数 | 含义 |
+|---|---:|---|
+| PROCESS | 258 | 过程适用性，留在公共执行层之外。 |
+| DELEGATION | 114 | 113 个外部值域和一个不透明布局，保留交接合同。 |
+| OPEN | 3 | 两个未决委托边界和 E18。保持限制。 |
+| VALUE | 82 | 59 个组件约束和 23 个对象关系。作者仍需提供关系。 |
+| DEFAULT | 11 | 从已声明的作用域和测量选择恢复。 |
+| PROFILE | 185 | 仍含 NAS 线缆或策略事实的可执行规则。 |
+
+后三类划分 278 条可执行正文。按这些假设，642 个标识仍需提供内容，其中可执行的有 267 个。后者有 185 个保留 Profile 特定效果。另计 114 个委托交接则为 299 个。该数字不能当成关键字数。此前建议修订的 11 条中，6 条属于 VALUE，5 条属于 PROFILE。见 revision 列。可表达性会保留旧关系，也会保留其中的缺陷。
+
+#### 组件约束与对象集
+
+[组件表](syntax-predicates-v8.csv)按（守卫真值，目标存在性）记录。守卫已知时，用部分 WITH COMPONENTS 将相应分支与父类型求交。守卫蕴含存在时允许 00、01、11。反向蕴含允许 00、10、11。双向关系允许 00 和 11。58 条条件含 86 个绑定。逐绑定检查四种组合，再检查独立的三字段互斥关系全部 8 个掩码，共 352 次布尔层检查，差异为零。守卫如何取得仍需独立验证。N3QAI 的额外成员保持在受约束子集之外。
+
+下例只表达 Registration Request 的发送义务。此处采用抽象组件名。两个 PB 可选字段及各自接收处置均保留。
+
+```asn1
+RegistrationTx ::= RegistrationRequest
+  (WITH COMPONENTS { ..., payload-container ABSENT } |
+   WITH COMPONENTS { ..., payload-container-type PRESENT })
+```
+
+[对象表](syntax-sets-v8.csv)对各键位域作笛卡尔积。将枚举符号解析成数值。逐元组计算原谓词，将含缺席在内的全部成员候选与完整元组查表结果比较。保留所有者、组、成员号与目标类型。23 个集合共 1,174 个键、5,590 次键与成员组合检查，结果一致。337 个键选中分支，837 个未选中。空结果不能决定合法性。QoS 操作 2 和 6 可以没有列表。原始键 0 和 7 也没有选中列表，仍需独立处置。显式未知分支另计。Type6IeContainerEntry 键 255 选中成员 7。
+
+下列 X.681 类与对象集表达 ECS 的四个已映射分支。X.682 组件关系只投影键与值这一对，前提是选择器有效。接收动作、指示尾区及半字节顺序仍由外层决定。
+
+```asn1
+ADDRESS ::= CLASS { &code INTEGER UNIQUE, &Value }
+Addresses ADDRESS ::= {
+  { &code 0,  &Value EcsIpv4Address } |
+  { &code 1,  &Value EcsIpv6Address } |
+  { &code 2,  &Value EcsFqdnAddress } |
+  { &code 15, &Value EcsUnspecifiedAddressInformation }
+}
+SelectedAddress ::= SEQUENCE {
+  code ADDRESS.&code({Addresses}),
+  value ADDRESS.&Value({Addresses}{@code})
+}
+```
+
+#### 剩余布局及编码事实
+
+在 108 个保留布局中单列 E4 和 E18。对[106 个可执行布局](syntax-layouts-v8.csv)分别尝试[原默认展开](#rebuild-nas)和以下替代方式。绑定原步骤标识前比较完整有序树。DIRECT 只使用显式绑定的子布局。某类型在别处只有一个已登记用途，也不能强制此处使用该用途。由此恢复 9 条，含 E31。INFER_NAMED 保留唯一子项解析，并为同一所有者上唯一具名测量目标恢复读取边界。由此恢复 E41 与 E45。L17 仍是 E45 的必要输入。共 11 条正文涉及 63 步。自 527 步扣除后，还未进一步提取公共部分时余 464 步。各受影响所有者须显式选定展开方式。
+
+其余布局中有 92 个可展开守卫块，其有序字段名或组名与基础布局一致且唯一。[具名差异](syntax-slots-v8.csv)包含 122 条字段子句、13 份分组说明。按名称设置或去除操作数，再按名称恢复连续分组。空分组说明取消默认分组。保留单项和重复子项的形状及末尾 END。92 个布局均通过精确子树对照。该表示用于诊断。有序名称不一致的 E9、E13、E181 保留完整布局。E13 中判别步骤与分支步骤使用同一名称，职责各异。
+
+185 条 PROFILE 记录包括 95 个布局、41 个作用域守卫、18 个测量、9 个计数绑定、10 个定位、8 个 IEI 别名、3 个宽度规则、1 个配对规则。别名及宽度可表格化，仍需方向、默认值、未命中策略及线缆效果。保留[定位分支矩阵](placement-admission-v8.csv)。仅用 SIZE 无法保证相邻。例如重新排列，把其他元素插入必须相邻的一对之间，基数保持不变。
+
+#### 全量字段对照
+
+读取[类型清单](profileplan-types.csv)中的五份类型文件。识别引号与嵌套选项作用域。Abba 中的字符串含 `];`，提前截断会漏掉委托。`alternate_iei` 内的条件标识指向别名，不能覆盖外层条件标识。普通条件按完整所有者和字段精确关联。在对应消息族及方向内，按消息码、主 IEI 和位宽独立解析 8 个别名。保留原文件元数据、冲突处置和引文作为来源。保留全部导入及[原始选项定义](../../../examples/NAS/nascodec/v1/nas_options.proto)。
+
+为每个字段生成候选声明，再读回，展开[约定默认值](../../design/schema/language-design.zh-CN.md#syntax-author)并与来源比较。名称、编号、声明类型、标签与 oneof 组单独比较，不计入标量。统一数值拼写。排除注释及纯引文字段。见[全部声明](syntax-declarations-v8.csv)及 [19 个示例所有者](syntax-types-v8.csv)。line 列指向原文件行号，first_loss 列记录首次试验丢失的属性，diff 列记录最终结果。
+
+前 23 个参数可恢复示例中的 143 个字段，但全量快照有 87 个字段无法恢复，分布在 43 个所有者。增加 6 个参数，并让显式来源优先于派生默认值。`origin` 覆盖 9 个祖先、5 个内嵌 IEI 和 26 个线缆判别器。仅祖先还需所有者列。重复性覆盖 34 个必需列表、4 个原来没有的标注及一个承载重复数据的可选包装。保留 2 个仅解码标志、5 个缺席的长度指示及一个独立值宽度。仅解码包装与重复性案例有重叠。Non3gppDevice 的一个长度即使有派生引用也保留 WIRE。
+
+| 指标 | 示例 | 全量快照 |
+|---|---:|---:|
+| 所有者 / 字段 | 19 / 143 | 461 / 1,930 |
+| 原生 oneof 组 | 3 | 35 |
+| 顺序不同于字段号 | 56 | 366 |
+| 恢复条件引用 | 77 | 489 |
+| 原字段元数据标量 | 1,284 | 14,149 |
+| 候选值，含扩展标记 | 690 | 9,574 |
+| 最终字段差异 | 0 | 0 |
+
+提案使用四个字段扩展和一个带 29 个具名参数的 Slot。候选声明有 309 个 M、179 个 C、478 个 O 及 962 个 F 标记。两个字段无标记。计入 7,646 个参数赋值及 1,928 个标记。按此口径节省 4,575 个标量出现位置。共享 Profile、选项定义、消息元数据、来源映射和编译器默认值另计。[逐参数消融](syntax-ablate-v8.csv)中，分别删除 7,646 个赋值均改变了观察结果。另在模型中保留参数并抹去标记，1,928 次中有 966 次丢失存在性信息。F 只充当载体。该结果衡量当前默认值下的敏感性，尚未证明最小性。
+
+<a id="syntax-pb"></a>
+#### 完整候选 PB 声明
+
+首个代码块定义提议导入的 `nas_compact.proto`。扩展编号仅作示例，尚未分配。后续各块在所标原文件的 `ca.protocol.nas.v1` 包内替换同名定义。各文件增加 `import "nas_compact.proto"`，保留原有导入、未列出的定义及同一 Profile。不能与原定义同时声明。对 19 个所有者核对 14 个保留范围及 17 个消息选项块，排除注释、纯引文 spec_ref 与文件策略说明。恢复的 77 个条件引用中有 49 个过程引用。公共编解码器不查询过程状态。
+
+这些是沿用原导入环境的评审声明。对照采用专用字段解析器。尚未运行 protoc 编译、生成接口检查、字节回放或实现证明。见[验证工作](../../verification/formal/formal-verification.zh-CN.md#syntax-proof)。
+
+```protobuf
+syntax = "proto3";
+package NAS;
+import "google/protobuf/descriptor.proto";
+import "nascodec/v1/nas_options.proto";
+
+message Slot {
+  enum Form { FORM_UNSPECIFIED = 0; V = 1; TV = 2; TV4 = 3; LV = 4; LV_E = 5; TLV = 6; TLV_E = 7; }
+  enum Role { ROLE_UNSPECIFIED = 0; HEADER = 1; SPARE = 2; }
+  enum Source { SOURCE_UNSPECIFIED = 0; WIRE = 1; DELEGATED = 2; }
+  enum Multiplicity { UNSET = 0; REQUIRED_LIST = 1; OPTIONAL_LIST = 2; }
+  optional Form form = 1;
+  optional uint32 iei = 2;
+  optional uint32 min_octets = 3;
+  optional uint32 max_octets = 4;
+  optional uint32 at = 5;
+  optional uint32 msb = 6;
+  optional uint32 bits = 7;
+  optional uint64 lo = 8;
+  optional uint64 hi = 9;
+  optional Role role = 10;
+  optional Source source = 11;
+  optional uint32 order = 12;
+  optional string layout = 13;
+  optional string count = 14;
+  optional string counted_by = 15;
+  optional string length = 16;
+  optional string width = 17;
+  optional string tail = 18;
+  optional string delegate = 19;
+  optional string check = 20;
+  optional string selector = 21;
+  optional uint32 code = 22;
+  optional nascodec.v1.NasDiscriminatorKind code_kind = 23;
+  optional nascodec.v1.NasDiscriminatorSourceKind origin = 24;
+  optional string ancestor = 25;
+  optional Multiplicity multiplicity = 26;
+  optional bool decode_only = 27;
+  optional uint32 value_bits = 28;
+  optional bool omit_li = 29;
+}
+extend google.protobuf.FieldOptions {
+  optional Slot M = 58001;
+  optional Slot C = 58002;
+  optional Slot O = 58003;
+  optional Slot F = 58004;
+}
+```
+
+##### [nas_5gmm.proto](../../../examples/NAS/schema/nas_5gmm.proto)
+
+```protobuf
+message AuthenticationRequest {
+  option (nascodec.v1.nas_message) = {
+    name: "AUTHENTICATION REQUEST"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "8.2.1"
+    table: "8.2.1.1.1"
+    message_type_code: 86
+    extended_protocol_discriminator: 126
+    direction: "network to UE"
+    significance: "dual"
+    mandatory_ie_count: 7
+    optional_ie_count: 3
+    schema_version: "2.4.0"
+  };
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 role: HEADER source: WIRE }];
+  SecurityHeaderType security_header_type = 2 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 at: 2 msb: 4 bits: 4 role: HEADER source: WIRE }];
+  uint32 spare_half_octet = 3 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 at: 2 msb: 8 bits: 4 role: SPARE source: WIRE }];
+  Nas5gmmMessageType message_type = 4 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 role: HEADER source: WIRE }];
+  NasKeySetIdentifier ng_ksi = 5 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 at: 4 msb: 4 bits: 4 }];
+  uint32 spare_half_octet_2 = 6 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 at: 4 msb: 8 bits: 4 role: SPARE source: WIRE }];
+  Abba abba = 7 [(NAS.M) = { form: LV min_octets: 2 max_octets: 255 }];
+  optional AuthenticationParameterRand authentication_parameter_rand = 8 [(NAS.O) = { form: TV iei: 0x21 min_octets: 16 max_octets: 16 }];
+  optional AuthenticationParameterAutn authentication_parameter_autn = 9 [(NAS.O) = { form: TLV iei: 0x20 min_octets: 16 max_octets: 16 }];
+  optional EapMessage eap_message = 10 [(NAS.O) = { form: TLV_E iei: 0x78 min_octets: 4 max_octets: 1500 }];
+  reserved 900 to 999;
+}
+
+message RegistrationRequest {
+  option (nascodec.v1.nas_message) = {
+    name: "REGISTRATION REQUEST"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "8.2.6"
+    table: "8.2.6.1.1"
+    message_type_code: 65
+    extended_protocol_discriminator: 126
+    direction: "UE to network"
+    significance: "dual"
+    mandatory_ie_count: 7
+    optional_ie_count: 43
+    schema_version: "2.4.0"
+  };
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 role: HEADER source: WIRE }];
+  SecurityHeaderType security_header_type = 2 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 at: 2 msb: 4 bits: 4 role: HEADER source: WIRE }];
+  uint32 spare_half_octet = 3 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 at: 2 msb: 8 bits: 4 role: SPARE source: WIRE }];
+  Nas5gmmMessageType message_type = 4 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 role: HEADER source: WIRE }];
+  FiveGsRegistrationType five_gs_registration_type = 5 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 at: 4 msb: 4 bits: 4 }];
+  NasKeySetIdentifier ng_ksi = 6 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 at: 4 msb: 8 bits: 4 }];
+  FiveGsMobileIdentity five_gs_mobile_identity = 7 [(NAS.M) = { form: LV_E min_octets: 4 max_octets: 65535 }];
+  optional NasKeySetIdentifier non_current_native_nas_key_set_identifier = 13 [(NAS.O) = { form: TV4 iei: 0x0C min_octets: 1 max_octets: 1 }];
+  optional FiveGmmCapability five_gmm_capability = 14 [(NAS.O) = { form: TLV iei: 0x10 min_octets: 1 max_octets: 13 }];
+  optional UeSecurityCapability ue_security_capability = 15 [(NAS.O) = { form: TLV iei: 0x2E min_octets: 2 max_octets: 8 }];
+  optional Nssai requested_nssai = 17 [(NAS.O) = { form: TLV iei: 0x2F min_octets: 2 max_octets: 72 }];
+  optional FiveGsTrackingAreaIdentity last_visited_registered_tai = 18 [(NAS.O) = { form: TV iei: 0x52 min_octets: 6 max_octets: 6 }];
+  optional S1UeNetworkCapability s1_ue_network_capability = 19 [(NAS.O) = { form: TLV iei: 0x17 min_octets: 2 max_octets: 13 }];
+  optional UplinkDataStatus uplink_data_status = 20 [(NAS.O) = { form: TLV iei: 0x40 min_octets: 2 max_octets: 32 }];
+  optional PduSessionStatus pdu_session_status = 21 [(NAS.O) = { form: TLV iei: 0x50 min_octets: 2 max_octets: 32 }];
+  optional MicoIndication mico_indication = 25 [(NAS.O) = { form: TV4 iei: 0x0B min_octets: 1 max_octets: 1 }];
+  optional UeStatus ue_status = 27 [(NAS.O) = { form: TLV iei: 0x2B min_octets: 1 max_octets: 1 }];
+  optional FiveGsMobileIdentity additional_guti = 28 [(NAS.O) = { form: TLV_E iei: 0x77 min_octets: 11 max_octets: 11 }];
+  optional AllowedPduSessionStatus allowed_pdu_session_status = 29 [(NAS.O) = { form: TLV iei: 0x25 min_octets: 2 max_octets: 32 }];
+  optional UeUsageSetting ue_usage_setting = 30 [(NAS.O) = { form: TLV iei: 0x18 min_octets: 1 max_octets: 1 }];
+  optional FiveGsDrxParameters requested_drx_parameters = 31 [(NAS.O) = { form: TLV iei: 0x51 min_octets: 1 max_octets: 1 }];
+  optional EpsNasMessageContainer eps_nas_message_container = 32 [(NAS.O) = { form: TLV_E iei: 0x70 min_octets: 1 max_octets: 65535 }];
+  optional LadnIndication ladn_indication = 33 [(NAS.O) = { form: TLV_E iei: 0x74 min_octets: 0 max_octets: 808 }];
+  optional PayloadContainerType payload_container_type = 34 [(NAS.O) = { form: TV4 iei: 0x08 min_octets: 1 max_octets: 1 }];
+  optional PayloadContainer payload_container = 35 [(NAS.O) = { form: TLV_E iei: 0x7B min_octets: 1 max_octets: 65535 }];
+  optional NetworkSlicingIndication network_slicing_indication = 36 [(NAS.O) = { form: TV4 iei: 0x09 min_octets: 1 max_octets: 1 }];
+  optional FiveGsUpdateType five_gs_update_type = 38 [(NAS.O) = { form: TLV iei: 0x53 min_octets: 1 max_octets: 1 }];
+  optional MobileStationClassmark2 mobile_station_classmark_2 = 39 [(NAS.O) = { form: TLV iei: 0x41 min_octets: 3 max_octets: 3 }];
+  optional SupportedCodecList supported_codecs = 44 [(NAS.O) = { form: TLV iei: 0x42 min_octets: 3 max_octets: 255 }];
+  optional NasMessageContainer nas_message_container = 45 [(NAS.O) = { form: TLV_E iei: 0x71 min_octets: 1 max_octets: 65535 }];
+  optional EpsBearerContextStatus eps_bearer_context_status = 49 [(NAS.O) = { form: TLV iei: 0x60 min_octets: 2 max_octets: 2 }];
+  optional ExtendedDrxParameters requested_extended_drx_parameters = 51 [(NAS.O) = { form: TLV iei: 0x6E min_octets: 1 max_octets: 2 }];
+  optional GprsTimer3 t3324_value = 52 [(NAS.O) = { form: TLV iei: 0x6A min_octets: 1 max_octets: 1 }];
+  optional UeRadioCapabilityId ue_radio_capability_id = 54 [(NAS.O) = { form: TLV iei: 0x67 min_octets: 1 max_octets: 255 }];
+  optional MappedNssai requested_mapped_nssai = 55 [(NAS.O) = { form: TLV iei: 0x35 min_octets: 1 max_octets: 40 }];
+  optional AdditionalInformationRequested additional_information_requested = 56 [(NAS.O) = { form: TLV iei: 0x48 min_octets: 1 max_octets: 1 }];
+  optional WusAssistanceInformation requested_wus_assistance_information = 57 [(NAS.O) = { form: TLV iei: 0x1A min_octets: 1 max_octets: 1 }];
+  optional N5gcIndication n5gc_indication = 58 [(NAS.O) = { form: TV4 iei: 0x0A min_octets: 1 max_octets: 1 }];
+  optional NbN1ModeDrxParameters requested_nb_n1_mode_drx_parameters = 61 [(NAS.O) = { form: TLV iei: 0x30 min_octets: 1 max_octets: 1 }];
+  optional UeRequestType ue_request_type = 62 [(NAS.O) = { form: TLV iei: 0x29 min_octets: 1 max_octets: 1 }];
+  optional PagingRestriction paging_restriction = 67 [(NAS.O) = { form: TLV iei: 0x28 min_octets: 1 max_octets: 33 }];
+  optional ServiceLevelAaContainer service_level_aa_container = 68 [(NAS.O) = { form: TLV_E iei: 0x72 min_octets: 1 max_octets: 65535 }];
+  optional Nid nid = 69 [(NAS.O) = { form: TLV iei: 0x32 min_octets: 6 max_octets: 6 }];
+  optional PlmnIdentity ue_determined_plmn_with_disaster_condition = 70 [(NAS.O) = { form: TLV iei: 0x16 min_octets: 3 max_octets: 3 }];
+  optional PeipsAssistanceInformation requested_peips_assistance_information = 71 [(NAS.O) = { form: TLV iei: 0x2A min_octets: 1 max_octets: 1 }];
+  optional GprsTimer3 requested_t3512_value = 73 [(NAS.O) = { form: TLV iei: 0x3B min_octets: 1 max_octets: 1 }];
+  optional UnavailabilityInformation unavailability_information = 74 [(NAS.O) = { form: TLV iei: 0x3C min_octets: 1 max_octets: 7 }];
+  optional Non3gppPathSwitchingInformation non_3gpp_path_switching_information = 75 [(NAS.O) = { form: TLV iei: 0x3F min_octets: 1 max_octets: 1 }];
+  optional Aun3Indication aun3_indication = 76 [(NAS.O) = { form: TLV iei: 0x56 min_octets: 1 max_octets: 1 }];
+  optional LpWuspsAssistanceInformation requested_lp_wusps_assistance_information = 77 [(NAS.O) = { form: TLV iei: 0x64 min_octets: 1 max_octets: 1 }];
+  reserved 900 to 999;
+}
+
+message RegistrationReject {
+  option (nascodec.v1.nas_message) = {
+    name: "REGISTRATION REJECT"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "8.2.9"
+    table: "8.2.9.1.1"
+    message_type_code: 68
+    extended_protocol_discriminator: 126
+    direction: "network to UE"
+    significance: "dual"
+    mandatory_ie_count: 5
+    optional_ie_count: 15
+    schema_version: "2.4.0"
+  };
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 role: HEADER source: WIRE }];
+  SecurityHeaderType security_header_type = 2 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 at: 2 msb: 4 bits: 4 role: HEADER source: WIRE }];
+  uint32 spare_half_octet = 3 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 at: 2 msb: 8 bits: 4 role: SPARE source: WIRE }];
+  Nas5gmmMessageType message_type = 4 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 role: HEADER source: WIRE }];
+  FiveGmmCause five_gmm_cause = 5 [(NAS.M) = { form: V min_octets: 1 max_octets: 1 }];
+  optional GprsTimer2 t3346_value = 6 [(NAS.O) = { form: TLV iei: 0x5F min_octets: 1 max_octets: 1 }];
+  optional GprsTimer2 t3502_value = 7 [(NAS.O) = { form: TLV iei: 0x16 min_octets: 1 max_octets: 1 }];
+  optional EapMessage eap_message = 8 [(NAS.O) = { form: TLV_E iei: 0x78 min_octets: 4 max_octets: 1500 }];
+  optional RejectedNssai rejected_nssai = 9 [(NAS.O) = { form: TLV iei: 0x69 min_octets: 2 max_octets: 40 }];
+  optional CagInformationList cag_information_list = 10 [(NAS.O) = { form: TLV_E iei: 0x75 min_octets: 0 max_octets: 65535 }];
+  optional ExtendedRejectedNssai extended_rejected_nssai = 11 [(NAS.O) = { form: TLV iei: 0x68 min_octets: 3 max_octets: 88 }];
+  optional RegistrationWaitRange disaster_return_wait_range = 12 [(NAS.O) = { form: TLV iei: 0x2C min_octets: 2 max_octets: 2 }];
+  optional ExtendedCagInformationList extended_cag_information_list = 13 [(NAS.O) = { form: TLV_E iei: 0x71 min_octets: 0 max_octets: 65535 }];
+  optional GprsTimer3 lower_bound_timer_value = 14 [(NAS.O) = { form: TLV iei: 0x3A min_octets: 1 max_octets: 1 }];
+  optional FiveGsTrackingAreaIdentityList forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_roaming = 15 [(NAS.O) = { form: TLV iei: 0x1D min_octets: 7 max_octets: 112 }];
+  optional FiveGsTrackingAreaIdentityList forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_regional_provision_of_service = 16 [(NAS.O) = { form: TLV iei: 0x1E min_octets: 7 max_octets: 112 }];
+  optional N3iwfIdentifier n3iwf_identifier = 17 [(NAS.O) = { form: TLV iei: 0x3E min_octets: 5 max_octets: 255 }];
+  optional TnanInformation tnan_information = 18 [(NAS.O) = { form: TLV iei: 0x4D min_octets: 1 max_octets: 255 }];
+  optional ExtendedFiveGmmCause extended_five_gmm_cause = 19 [(NAS.O) = { form: TLV iei: 0x62 min_octets: 1 max_octets: 1 }];
+  optional AccessTechnologyUtilizationControl access_technology_utilization_control = 20 [(NAS.O) = { form: TLV iei: 0x63 min_octets: 2 max_octets: 3 }];
+  reserved 900 to 999;
+}
+```
+
+##### [nas_5gmm_ies.proto](../../../examples/NAS/schema/nas_5gmm_ies.proto)
+
+```protobuf
+message Abba {
+  option (nascodec.v1.nas_ie) = {
+    name: "ABBA"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "9.11.3.10"
+    table: "9.11.3.10.1"
+    value_min_octets: 2
+    value_max_octets: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    definition_source: "3GPP TS 33.501 Release 19 (non-specific reference [24]; exact version not established; clause not cited by TS 24.501 V19.6.2)"
+  };
+  bytes value = 1 [(NAS.F) = { delegate: "R-DELEGATED-ABBA" source: DELEGATED }];
+  reserved 2 to 20;
+}
+
+message NsagEntry {
+  option (nascodec.v1.nas_wire) = {
+    layout_rule_id: "R-5GMM-NSAG-ENTRY-ELEMENT"
+  };
+  uint32 length_of_nsag = 1 [(NAS.F) = { at: 1 msb: 8 bits: 8 lo: 5 hi: 196 length: "R-5GMM-NSAG-ENTRY-LENGTH" }];
+  uint32 nsag_identifier = 2 [(NAS.F) = { at: 2 msb: 8 bits: 8 lo: 0 hi: 255 source: WIRE }];
+  NsagSnssaiList snssai_list = 3 [(NAS.F) = { source: WIRE }];
+  uint32 nsag_priority = 4 [(NAS.F) = { lo: 0 hi: 255 tail: "R-5GMM-NSAG-ENTRY-TRAILERS" source: WIRE }];
+  optional NsagTaiList tai_list = 5 [(NAS.O) = { tail: "R-5GMM-NSAG-ENTRY-TRAILERS" source: WIRE }];
+  reserved 6 to 25;
+}
+
+message NsagTaiList {
+  option (nascodec.v1.nas_wire) = {
+    layout_rule_id: "R-5GMM-NSAG-TAI-LIST-ELEMENT"
+  };
+  uint32 length = 1 [(NAS.F) = { at: 1 msb: 8 bits: 8 lo: 7 hi: 112 length: "R-5GMM-NSAG-TAI-LIST-LENGTH" }];
+  FiveGsTrackingAreaIdentityList tai_list = 2 [(NAS.F) = { source: WIRE }];
+  reserved 3 to 22;
+}
+
+message PayloadContainer {
+  option (nascodec.v1.nas_ie) = {
+    name: "Payload container"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "9.11.3.39"
+    table: "9.11.3.39.1"
+    value_min_octets: 1
+    value_max_octets: 65535
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    value_layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-LAYOUT"
+  };
+  optional PayloadContainerEventNotification event_notification = 1 [(NAS.C) = { check: "R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY" source: WIRE }];
+  optional PayloadContainerMultiplePayloads multiple_payloads = 2 [(NAS.C) = { check: "R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY" source: WIRE }];
+  optional bytes payload_content = 3 [(NAS.C) = { delegate: "R-5GMM-PAYLOAD-CONTAINER-DELEGATED-CONTENT" check: "R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY" source: DELEGATED }];
+  reserved 4 to 23;
+}
+
+message PayloadContainerType {
+  option (nascodec.v1.nas_ie) = {
+    name: "Payload container type"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "9.11.3.40"
+    table: "9.11.3.40.1"
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  };
+  PayloadContainerTypeValue payload_container_type_value = 1 [(NAS.F) = { at: 1 msb: 4 bits: 4 source: WIRE }];
+  reserved 2 to 21;
+}
+
+message LadnInformationEntry {
+  option (nascodec.v1.nas_wire) = {
+    layout_rule_id: "R-5GMM-LADN-INFORMATION-ENTRY-LAYOUT"
+  };
+  uint32 length_of_dnn_value = 1 [(NAS.F) = { at: 1 msb: 8 bits: 8 lo: 1 hi: 100 length: "R-5GMM-LADN-INFORMATION-DNN-LENGTH" }];
+  bytes dnn_value = 2 [(NAS.F) = { lo: 1 hi: 100 source: WIRE }];
+  uint32 length_of_tracking_area_identity_list = 3 [(NAS.F) = { at: 1 msb: 8 bits: 8 lo: 7 hi: 112 length: "R-5GMM-LADN-INFORMATION-TAI-LENGTH" tail: "R-5GMM-LADN-INFORMATION-TAI-TRAILER" }];
+  FiveGsTrackingAreaIdentityList tracking_area_identity_list = 4 [(NAS.F) = { tail: "R-5GMM-LADN-INFORMATION-TAI-TRAILER" source: WIRE }];
+  reserved 5 to 24;
+}
+
+message ConsecutiveTacList {
+  option (nascodec.v1.nas_wire) = {
+    layout_rule_id: "R-5GMM-TAI-LIST-CONSECUTIVE-LAYOUT"
+  };
+  PlmnIdentity plmn = 1 [(NAS.F) = { source: WIRE }];
+  TrackingAreaCode first_tac = 2 [(NAS.F) = { source: WIRE }];
+  reserved 3 to 22;
+}
+```
+
+##### [nas_5gsm_ies.proto](../../../examples/NAS/schema/nas_5gsm_ies.proto)
+
+```protobuf
+message QosRule {
+  uint32 qos_rule_identifier = 1 [(NAS.F) = { at: 1 msb: 8 bits: 8 lo: 0 hi: 255 source: WIRE }];
+  uint32 length_of_qos_rule = 2 [(NAS.F) = { at: 2 msb: 8 bits: 16 length: "R-LENGTH-QOSRULE" }];
+  QosRuleOperationCode rule_operation_code = 3 [(NAS.F) = { at: 4 msb: 8 bits: 3 source: WIRE }];
+  bool dqr = 4 [(NAS.F) = { at: 4 msb: 5 bits: 1 source: WIRE }];
+  uint32 number_of_packet_filters = 5 [(NAS.F) = { at: 4 msb: 4 bits: 4 lo: 0 hi: 15 count: "R-COUNT-QOSRULE-PACKET-FILTERS" }];
+  oneof packet_filter_list {
+    PacketFilterIdentifiers packet_filter_identifiers = 6 [(NAS.C) = { selector: "rule_operation_code" }];
+    PacketFilterList packet_filters = 7 [(NAS.C) = { selector: "rule_operation_code" }];
+  }
+  optional uint32 qos_rule_precedence = 8 [(NAS.C) = { lo: 0 hi: 255 tail: "R-QOSRULE-TRAILER-OCTETS" source: WIRE order: 8 }];
+  optional bool segregation = 9 [(NAS.C) = { at: 1 msb: 7 bits: 1 tail: "R-QOSRULE-TRAILER-OCTETS" source: WIRE order: 9 }];
+  optional uint32 qos_flow_identifier = 10 [(NAS.C) = { at: 1 msb: 6 bits: 6 lo: 1 hi: 63 tail: "R-QOSRULE-TRAILER-OCTETS" source: WIRE order: 10 }];
+  reserved 11 to 31;
+}
+
+message PacketFilterList {
+  option (nascodec.v1.nas_wire) = {
+    layout_rule_id: "R-PACKET-FILTER-LIST-LAYOUT"
+  };
+  repeated PacketFilter packet_filters = 1 [(NAS.F) = { layout: "R-PACKET-FILTER-ELEMENT" }];
+}
+
+message ExtendedProtocolConfigurationOptions {
+  option (nascodec.v1.nas_ie) = {
+    name: "Extended protocol configuration options"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "9.11.4.6"
+    table: "9.11.4.6"
+    value_min_octets: 1
+    value_max_octets: 65535
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.6.3A"
+    value_layout_rule_id: "R-EPCO-CONTAINER-LAYOUT"
+  };
+  option (nascodec.v1.nas_wire) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 1
+      value: 1
+    }
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 7
+      bit_width: 4
+      value: 0
+    }
+  };
+  uint32 configuration_protocol = 1 [(NAS.F) = { at: 1 msb: 3 bits: 3 source: WIRE }];
+  repeated ProtocolConfigurationOption protocol_options = 2 [(NAS.F) = { layout: "R-EPCO-PROTOCOL-OPTION-LAYOUT" }];
+  repeated AdditionalParameter additional_parameters = 3 [(NAS.F) = { layout: "R-EPCO-ADDITIONAL-PARAMETER-LAYOUT" }];
+  reserved 4 to 15;
+}
+
+message ProtocolConfigurationOption {
+  uint32 protocol_identifier = 1 [(NAS.F) = { at: 1 msb: 8 bits: 16 source: WIRE }];
+  uint32 length = 2 [(NAS.F) = { at: 3 msb: 8 bits: 8 length: "R-LENGTH-PCO-OPTION-CONTENTS" width: "R-EPCO-PROTOCOL-OPTION-LENGTH-WIDTH" }];
+  bytes contents = 3 [(NAS.F) = { delegate: "R-DELEGATED-PCO-UNIT-CONTENTS" source: WIRE }];
+}
+
+message AdditionalParameter {
+  uint32 container_identifier = 1 [(NAS.F) = { at: 1 msb: 8 bits: 16 source: WIRE }];
+  uint32 length = 2 [(NAS.M) = { at: 3 bits: 8 length: "R-LENGTH-EPCO-ADDITIONAL-CONTENTS" width: "R-EPCO-CONTAINER-LENGTH-WIDTH" }];
+  oneof value {
+    EpcoSupportIndicator qos_rules_two_octet_length_support = 3 [(NAS.F) = { selector: "container_identifier" code: 0x0023 code_kind: NAS_DISCRIMINATOR_KIND_ADDITIONAL_PARAMETER_CONTAINER_ID }];
+    EpcoSupportIndicator qos_flow_descriptions_two_octet_length_support = 4 [(NAS.F) = { selector: "container_identifier" code: 0x0024 code_kind: NAS_DISCRIMINATOR_KIND_ADDITIONAL_PARAMETER_CONTAINER_ID }];
+    ServiceLevelAaContainer service_level_aa_container = 5 [(NAS.F) = { selector: "container_identifier" code: 0x0041 code_kind: NAS_DISCRIMINATOR_KIND_ADDITIONAL_PARAMETER_CONTAINER_ID }];
+    UnknownAdditionalParameter unknown = 15 [(NAS.F) = { selector: "container_identifier" }];
+  }
+}
+
+message EcsAddress {
+  option (nascodec.v1.nas_ie) = {
+    name: "ECS address"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "9.11.4.34"
+    table: "9.11.4.34.1"
+    value_min_octets: 5
+    value_max_octets: 65535
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    value_layout_rule_id: "R-ECS-ADDRESS-LAYOUT"
+    spec_conflicts {
+      id: "C-ECS-ADDRESS-TYPE-NIBBLE-ORDER"
+      clause: "3GPP TS 24.501 V19.6.2 clause 9.11.4.34, table 9.11.4.34.1"
+      clause_assertion: "Table 9.11.4.34.1 places the type of ECS address in bits 1 to 4 of octet 4 and the type of spatial validity condition in bits 5 to 8 of octet 4."
+      table: "3GPP TS 24.501 V19.6.2 figure 9.11.4.34.1"
+      table_assertion: "Figure 9.11.4.34.1 draws the type of ECS address in the left (more significant) nibble of octet 4 and the type of spatial validity condition in the right (less significant) nibble."
+      schema_resolution: "The schema follows the explicit bit positions of table 9.11.4.34.1: type of ECS address in bits 4 to 1 (bit_msb 4, width 4) and type of spatial validity condition in bits 8 to 5 (bit_msb 8, width 4) of value octet 1."
+      validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
+      rule_ids: "R-ECS-ADDRESS-LAYOUT"
+    }
+  };
+  EcsAddressType type_of_ecs_address = 1 [(NAS.F) = { at: 1 msb: 4 bits: 4 source: WIRE }];
+  EcsSpatialValidityConditionType type_of_spatial_validity_condition = 2 [(NAS.F) = { at: 1 msb: 8 bits: 4 source: WIRE }];
+  oneof ecs_address {
+    EcsIpv4Address ipv4_address = 3 [(NAS.C) = { selector: "type_of_ecs_address" }];
+    EcsIpv6Address ipv6_address = 4 [(NAS.C) = { selector: "type_of_ecs_address" }];
+    EcsFqdnAddress fqdn_address = 5 [(NAS.C) = { selector: "type_of_ecs_address" }];
+    EcsUnspecifiedAddressInformation unspecified_address_information = 6 [(NAS.C) = { selector: "type_of_ecs_address" }];
+  }
+  optional EcsGeographicalValidityContents geographical_validity_contents = 7 [(NAS.C) = {}];
+  optional EcsTrackingAreaValidityContents tracking_area_validity_contents = 8 [(NAS.C) = {}];
+  optional EcsCountryWideValidityContents country_wide_validity_contents = 9 [(NAS.C) = {}];
+  optional EcsInformationIndicators information_indicators = 10 [(NAS.C) = {}];
+  optional EcsAuthenticationMethods ecs_authentication_methods = 11 [(NAS.C) = {}];
+  optional EcsSupportedPlmnsInformationList ecs_supported_plmns_information_list = 12 [(NAS.C) = {}];
+  reserved 13 to 32;
+}
+
+message EcsInformationIndicators {
+  option (nascodec.v1.nas_wire) = {
+    value_octets: 1
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 6
+      value: 0
+    }
+  };
+  bool ecs_authentication_methods_indicator = 1 [(NAS.F) = { at: 1 msb: 1 bits: 1 source: WIRE }];
+  bool ecs_supported_plmns_information_list_indicator = 2 [(NAS.F) = { at: 1 msb: 2 bits: 1 source: WIRE }];
+  reserved 3 to 22;
+}
+
+message Tmgi {
+  option (nascodec.v1.nas_wire) = {
+    layout_rule_id: "R-MBS-TMGI-SESSION-ID-LAYOUT"
+  };
+  uint32 length_of_tmgi_contents = 1 [(NAS.F) = { at: 1 msb: 8 bits: 8 lo: 3 hi: 6 length: "R-LENGTH-TMGI-CONTENTS" }];
+  bytes mbms_service_id = 2 [(NAS.F) = { at: 2 msb: 8 bits: 24 delegate: "R-DELEGATED-TMGI" source: WIRE }];
+  optional bytes mcc_mnc = 3 [(NAS.C) = { at: 5 msb: 8 bits: 24 delegate: "R-DELEGATED-TMGI-MCC-MNC" source: DELEGATED }];
+}
+
+message Ipv4ConnectionInformation {
+  option (nascodec.v1.nas_wire) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 6
+      value: 0
+    }
+    layout_rule_id: "R-IPV4-CONNECTION-INFORMATION-LAYOUT"
+  };
+  bool ipv4_address_present = 1 [(NAS.F) = { at: 1 msb: 1 bits: 1 source: WIRE }];
+  bool ipv4_port_range_present = 2 [(NAS.F) = { at: 1 msb: 2 bits: 1 source: WIRE }];
+  optional bytes ipv4_address = 3 [(NAS.C) = { bits: 32 source: WIRE }];
+  optional uint32 number_of_ipv4_port_ranges = 4 [(NAS.C) = { bits: 8 count: "R-COUNT-NON-3GPP-IPV4-PORT-RANGES" }];
+  repeated PortRange ipv4_port_ranges = 5 [(NAS.F) = { layout: "R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT" counted_by: "number_of_ipv4_port_ranges" }];
+}
+```
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。
