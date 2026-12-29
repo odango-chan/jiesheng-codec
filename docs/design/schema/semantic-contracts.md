@@ -434,6 +434,8 @@ For Sequence([n1,...,nk], tail), children execute in declared semantic order. If
 
 Each child receives exactly the previous child's returned cursor. An absent Presence child returns the same cursor. A child may not override this cursor with a hidden absolute offset. Decode composition threads the exact cursor and ValueEnv; later children see only values the contract says are available.
 
+For NAS-R01 the enclosing Repeat owns any skipped span. Its cursor delta includes that span even when the resulting presence is Absent. A zero-width Presence miss cannot own it.
+
 SequenceTailPolicy is one of: ExactEnd (require final cursor = parent.end); ReturnRemainder (return [finalCursor,parent.end) to the parent, which must explicitly consume or retain it); or ExplicitRemainder(child) (execute a declared child over the exact remainder and require it to finish at parent.end). At the root, ReturnRemainder is accepted only if the public framing contract explicitly exposes or handles the remainder.
 
 Encode composition unions child WriteMaps only when each physical bit has one PrimaryWriterId. At the root, every bit inside the declared message output extent must be field-owned, a declared reserved constant, or supplied by an explicitly supported preservation policy; holes are not silently zero-filled. A remainder outside the message extent is governed by the parent framing contract, not treated as an output-bit owner.
@@ -446,7 +448,7 @@ Composition theorem: if all applicable exit checks hold, every child satisfies i
 
 `ExitCheck = (RuleId, directions, typed predicate, ordered references)`. Load binds references to lexical slots and an instance path rule. It rejects ambiguous bindings, unbounded lookups and exit results that control earlier consumption. At a branch join, unconditional facts are the intersection of available facts. A branch-local value needs a presence guard.
 
-Evaluate in declared order after the tail check and before committing the scope. Use only the current staged result. Decode checks received occurrences. Encode checks the proposed outgoing projection. A true result moves zero bits. False returns `InvalidConditionState` with the rule and first offending path. Unavailable dependencies are errors, never a successful check. Failure discards the scope, including writes, exports and retained bytes. Charges survive.
+Evaluate in declared order after the tail check and before committing the scope. On Decode, value and presence checks use effective fields. An order check must bind either framed keys or effective keys (§4.7.1). On Encode check the proposed outgoing projection. True consumes zero bits. False returns `InvalidConditionState` with the rule and first offending path. Unavailable dependencies are errors. Failure discards staged writes, exports and retained bytes. Charges survive.
 
 - `AtMostOne(F)` holds iff the sum of presence indicators over distinct slots in F is at most one. The empty selection passes this check. A required Choice must independently select one branch.
 - `AdjacentPairs(X,a,b)` uses ordered keys X and distinct constants a and b. At every index i, key a requires a following b and key b requires a preceding a. Both neighbors must exist when required. Other keys remain unconstrained. Scan once in order with one pending index. A one-way relation requires a separate source mode.
@@ -463,6 +465,8 @@ For a prefix-derived region, let h be prefix width and n the decoded prefix valu
 Decode reads the prefix and defines prefixEnd, childStart, childEnd, and containerEnd as distinct positions. It checks arithmetic and parent containment before executing the child under [childStart,childEnd). Let childConsumedEnd be the child's returned end.
 
 For Exact policy, success requires childConsumedEnd = childEnd. For AllowTrailingOpaque, [childConsumedEnd,childEnd) is returned as retained opaque data. For ExplicitRemainder, a declared remainder child must consume exactly [childConsumedEnd,childEnd). In all three cases, the successful BoundedRegion returns parent cursor containerEnd; no policy silently ignores trailing bits. If partial consumption is not permitted, reject.
+
+**NAS-R01.** A Profile may supply `ExplicitRemainder(IgnoreSuffix)` on receive. A typed layout must identify a complete valid prefix ending at p and authorize the extra bits. Commit its value, charge and record [p,childEnd) when nonempty, then consume through childEnd. A short required prefix or an unverified legacy layout cannot use this rule. Never apply it to a failed child or to Encode.
 
 Encode independently derives or validates the prefix from the exact child plus remainder representation. If derived, caller-supplied disagreement is an Encode error. Prefix inclusion, child origin, and whether the prefix itself belongs to the enclosing region are explicit BoundarySpec fields.
 
@@ -496,7 +500,7 @@ Encode:
 Decode:
 - actual IEI/tag/selector and framing determine whether an optional wire field is present;
 - a wire-executable condition may further constrain a declared layout/conditional block using internally derived facts;
-- an absent optional field returns Absent and consumes no child bits;
+- a genuine miss consumes no child bits. A recognized span excluded by §4.7.1 still consumes wire space. An optional singleton without a kept occurrence projects to Absent in either case.
 - a field is not present merely because bytes remain.
 
 A Protobuf-optional field is not automatically optional on the wire. Wire presence is determined by the declared wire format, dispatch, and wire-executable conditions.
@@ -513,21 +517,35 @@ RepeatSpec has exactly one finite termination basis:
 - RegionExhaustion(boundary, positiveProgress);
 - ExplicitTerminator(terminator, maximum, terminatorOwnership).
 
-It also declares elementMinimumConsumption and a tail policy. RegionExhaustion succeeds only at the exact declared boundary; a nonempty remainder shorter than the minimum next element is TruncatedInput/InvalidRemainder, not normal termination. FixedCount/DerivedCount executes exactly n elements and returns its resulting cursor to the parent, whose tail policy decides any remainder. ExplicitTerminator declares whether Repeat consumes the terminator or returns its start to the parent; it cannot be consumed twice.
+Specify elementMinimumConsumption and a tail policy. RegionExhaustion succeeds only at the exact end. A nonempty short tail fails under Strict. Only the explicit terminal transition in §4.7.1 can consume a certified residual without producing an element. FixedCount and DerivedCount require exactly n complete physical elements. The parent checks any remainder. ExplicitTerminator assigns the marker to Repeat or its parent, never both.
 
 Each iteration returns a strictly greater cursor position, consumes one remaining finite count, or decreases another explicit well-founded measure. A marker loop cannot succeed without progress. Empty elements are rejected unless a finite count decreases.
 
-Decode returns an ordered list of values and unique InstancePath indices. Encode requires the number of values to agree with declared count/length rules. A maximum count and resource budget are checked before allocating or iterating.
+Decode returns an ordered projection. Preserve original physical indices in InstancePath even when projection leaves gaps. Encode independently checks outgoing cardinality, lengths and order. Check physical bounds and budget before allocation or iteration.
 
-Required theorem: induction on remaining count/region measure proves termination and parent-boundary preservation; successful iteration count equals produced/decoded instance count; no duplicate instance identity exists.
+Prove termination and containment by induction on the remaining count or region. Complete physical occurrences have unique identities. Their count equals the number kept plus the number excluded. Attempts and terminal residuals are accounted separately.
 
 ### 4.7.1 RV-05 · Occurrences and projection
 
-`ResultBinding` is either `OrderedList` or `Occurrences(keyMap, multiplicity, unknownPolicy, outputOrder)`. A scoped key maps to a stable field or a declared alias. Require disjoint key recognition, one primary send key per writable field, a finite count limit and an explicit output order. Reject ambiguous prefixes at Load.
+**NAS-R01 · PROPOSED · RV-02/03/05/07.** C6 has `ResultBinding = OrderedList | Occurrences(keyMap, multiplicity, unknownPolicy, outputOrder)`. Either form takes a receive policy in RepeatSpec. Strict is the default for ordinary lists and dispatch. It rejects excess singletons, unmatched keys without fallback and invalid tails. A Profile requiring recovery must bind it explicitly. A registered opaque fallback retains the specified data. Ignoring alone never promises replay.
 
-Decode appends `(index, receivedKey, FieldId, span, value)` in wire order. The projection for field f is the subsequence with FieldId f, in index order. Singletons reject a second occurrence before commit. Missing optional singletons project to Absent. An unknown key fails unless a declared fallback independently bounds its entire span. That fallback owns the bytes and records their position. It cannot infer a length by searching for a known key.
+<a id="receive-policy"></a>
 
-Encode either follows an explicit occurrence list whose projection must equal the supplied fields, or emits in declared canonical order with per-field list order preserved. Never emit decode-only entries. Reject inconsistent projections or mandatory lossless replay without retained data. Charge each occurrence and retained allocation once. Byte identity requires preserved order, keys and raw data as well as compatible directions.
+Within one parent instance, let W be the ordered sequence of completely framed occurrences. Each records physical index i from zero, received key if any, resolved field or unknown, absolute span [s,e), disposition and only a kept value if applicable. An unkeyed list uses its element slot. Aliases resolve to the same field before counting. Counts reset for every enclosing instance. Keep tag spaces separate.
+
+- `rank(i,f) = 1 + count(j < i with field(j) = f)`. The proposed First(N) mode counts framed occurrences, including ones later ignored. Test before decoding the value. Excess entries get Skip, never replacement. A rejected or ignored first value cannot promote a later one. Strict uses the declared multiplicity with rejection.
+- `X[f] = [w.value for w in W if w.field = f and w.action = Keep]` in physical order. Apply the field's singleton, list or presence representation to that sequence. Only Keep exports values and value facts. A guard reading a possibly excluded value requires a presence guard. A later miss cannot clear a previous Keep.
+- R records the ordered disposition for excluded spans with source rule, path, reason, key if known and interval. Required retention is separately budgeted. No raw value is implied. A terminal residual has no item index or count credit. K includes every committed span.
+
+#### Local transition · NAS-R01
+
+1. At a declared item boundary s, use the scoped framing rule and charged reads to establish e independently of value acceptance. Require checked arithmetic and containment in the parent and input. A raw length may establish the span even when the value violates a semantic size constraint. Never scan for a plausible next key.
+2. Apply the bound ordered classification, including any higher-priority mandatory fault. Skip bypasses the body. Otherwise stage the child inside [s,e). On success Keep commits its value once. On an explicitly listed local syntax event, roll back only that child's values, facts, nested counters, retained data and cursor. Record Skip at the owner. Never catch an arbitrary child error.
+3. Both outcomes commit the outer ordinal once and place the parent at e. Require e > s for skipped items. Pre-charge work, new wire coverage and mandatory diagnostics before commit. Do not refund earlier reads or charge the same physical octet twice. All transitions remain tentative until root success.
+4. Only an exhaustion loop with an independently validated enclosing end E may bind FinishTail. At s < E, if the declared residual predicate holds, charge and record [s,E), then return E once. No child read beyond E, fabricated item, count completion or missing marker is permitted. This is explicit consumption under Exact.
+5. Unavailable bounds without a certified terminal rule, input truncation of the enclosing frame, overflow, unsupported semantics, missing dependencies, ambiguous dispatch, delegate contract faults, exhausted budget and invariant failures propagate. No partial message escapes. Apply §6.3 to the first failure left after local classification.
+
+**Send.** Use one primary send key per writable field. Validate the supplied order against outgoing fields or use declared canonical order. Derive counts from emitted values. Reject excess or inconsistent send occurrences. Never emit decode-only entries or replay skipped spans from R. Byte identity requires compatible domains and an explicit lossless contract.
 
 ### 4.8 Placement (historical baseline; replacement pending)
 
@@ -589,7 +607,7 @@ EncSpec is a relation, not necessarily a function: a protocol may permit multipl
 DecSpec(P,S,C,B,X,K,R) holds iff:
 1. B is a bounded wire sequence and the relevant input region is declared;
 2. wire structure is admissible under receive-side wire rules, including dispatch and wire-executable layout conditions;
-3. X preserves field types, FieldIds, oneof selection, repeated order and InstancePaths;
+3. X preserves effective field types, FieldIds, oneof selection, repeated order and physical InstancePaths under §4.7.1.
 4. absent, present-zero, unknown and retained data are distinguished;
 5. K is the exact consumed end in the declared unit;
 6. R contains exactly the information the contract requires to retain or report;
@@ -631,7 +649,7 @@ Use a typed error algebra with at least:
 - UnresolvedReference / AmbiguousReference;
 - UnresolvableDeclaredDependency;
 - InvalidStructuredValue / MissingRequiredField;
-- UnknownWireDiscriminator / AmbiguousWireDispatch;
+- UnknownWireDiscriminator / AmbiguousWireDispatch / ExcessOccurrence / InvalidRemainder / MandatoryInformationError / ConditionalInformationError
 - TruncatedInput / OutOfRegion / TrailingInput;
 - InvalidLength / InvalidCount / ArithmeticOverflow;
 - InvalidConditionState;
@@ -650,19 +668,24 @@ For each direction define:
 A and R are disjoint. U is not silently accepted. The contract states whether U is mandatory rejection or outside the theorem's quantified scope; public API should normally reject unsupported required semantics.
 
     ∀u. A(u) ∧ BudgetSufficient(u) → Success
-    ∀u. R(u) → Failure(requiredClass, requiredStage)
+    ∀u. R(u) → ¬Success
+    ∀u. R(u) ∧ BudgetToFirstFault(u) → Failure(requiredClass, requiredStage)
 
 An implementation that always rejects fails completeness. An implementation that accepts every input fails soundness.
 
+BudgetToFirstFault means the budget covers every charge up to the first non-recoverable protocol fault. An earlier failed charge terminates with `ResourceExhausted`. A classified local recovery is a successful enclosing step. Charge it in full.
+
 ### 6.3 Error precedence and atomicity
 
-**RV-02 · Proposed observable order.** Select the first failing event in plan order. For Load use source order within validation phases, then dependency order with stable source identity as tie-breaker. A static contradiction precedes execution. Within an admitted parent step use this order.
+**RV-02 · Proposed observable order.** Select the first unrecoverable failure in plan order. When a receive policy explicitly requires deferred diagnosis, select among staged protocol faults by bound priority, then physical position, then rule identity. For Load use source order within validation phases, then dependency order with stable source identity as tie-breaker. A static contradiction precedes execution. Within an admitted parent step use this order.
 
 1. Check available dependencies and perform checked arithmetic. Reject overflow before forming an address. Check declared lengths and counts against their domains.
-2. Check containment. For reads crossing the supplied input report `TruncatedInput`. Crossing a tighter inner limit reports `OutOfRegion` even when more input exists. If both are crossed, the tighter limit wins, with truncation on equal limits. Report the first excluded bit.
+2. Check containment. For a read beyond the available input report `TruncatedInput`. Crossing a tighter inner limit reports `OutOfRegion` even when more input exists. If both are crossed, the tighter limit wins, with truncation on equal limits. Report the first excluded bit.
 3. Pre-charge the next operation before touching data. On insufficient budget return `ResourceExhausted` at its start. Validate the acquired value, then run selected children, tail checks and exit checks in order. Never inspect an unselected child to prioritize an error.
 
 Use the start of the offending field for a value or length-domain error, the first unconsumed bit for unexpected trailing data and the source identity alone for static errors without a wire location. An execution-time missing fact is `InvalidConditionState`. A broken engine invariant cannot describe a malformed input.
+
+For §4.7.1, perform the framing checks with the receive width and available extent. Check terminal residual eligibility by subtraction before forming a child address. Apply value-specific limits only to a selected body. Bind each recoverable event to its originating rule and frame. Strict reports ExcessOccurrence at the excess item start and InvalidRemainder at the start of an invalid tail within a fully available region. Higher-priority protocol faults detectable later require staged diagnostics and a bounded inspection schedule. A failed charge or unsafe extent stops inspection immediately. Never infer a fault from unread bytes.
 
 Default atomicity:
 - failed Encode exposes no successful partial Wire;
@@ -970,7 +993,7 @@ Define MeaningSource(P,S) as a semantic record:
       resourceBound : C × InputShape × ResourceBound → Prop
     }
 
-ResourceBound is a tuple of upper limits in the seven declared resource dimensions in §7.1. It records units and whether each component is cumulative, peak, or an input/output extent. A bound is meaningful only together with its unit and accounting mode.
+ResourceBound records the upper limits of all eight dimensions in §7.1 with their units and accounting modes (cumulative, peak or extent).
 
 The fields are relations, not executable callbacks. They are derived from the normative clauses and accepted typed options. The notation C × X × B → Prop is a relation signature, not a total function returning a Boolean computed by the implementation.
 

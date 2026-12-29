@@ -97,6 +97,28 @@ message QosRuleBody {
 
 负例：规则长度超过父区域、计数要求的元素不足、重复不前进、派生长度溢出。QoS 修改操作的尾字段争议仍保留为待裁决项，不在本章预设结论。未执行测试。
 
+### 6.1 NAS-R01 · 分方向的出现策略（提案）
+
+在集合使用位置分别声明发送次数与顺序、接收策略。对于定界和要求一致的一组使用点，版本化 Profile 可以统一给出策略。按稳定身份绑定。单独一个 Protobuf `repeated` 字段不能决定这两类策略。
+
+| 参数 | 必须区分 |
+|---|---|
+| `send` | 允许次数、主键、输出顺序 |
+| `receive` | 按解析后槽位指定 Strict 或 First(N)、键空间、别名表与顺序谓词 |
+| `events` | 有序列举未知键、乱序、超额、局部语法或显式丢弃值的类型化情况，记录定界来源及默认失败。 |
+| `tail` | Strict 或附带残尾判据和外层终点引用的 FinishTail |
+| `observations` | 必需的处置原因、保留要求，以及检查使用的物理或有效顺序 |
+
+以下仅用设计记法表示有界带标签序列中的单值槽 B。
+
+```text
+B.send    = { min = 0, max = 1, key = primary }
+B.receive = { limit = First(1), excess = Skip, syntax = SkipIfBounded }
+scope.tail = Strict
+```
+
+两个完整区间可以只产生一个值。第二项不能定界时仍然失败。First(N) 不放宽资源预算和发送上限。见 [§4.7.1](semantic-contracts.zh-CN.md#receive-policy) 和 [LD-R](compilation-design.zh-CN.md#ld-r)。未分配新选项号，也未修改源快照。
+
 ## 7. Condition 与 Constraint
 
 Condition 决定已声明的条件关系。Constraint 限定允许的值、长度、数量或字段关系。只有线缆布局条件可以决定是否执行字段布局。M/C/O 是协议分类，不等同于谓词。

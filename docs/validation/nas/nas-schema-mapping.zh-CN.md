@@ -489,6 +489,31 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 
 **RV-04 · 两条 Generic gap 仍待裁决。** 将 `R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY` 绑定到 PayloadContainer 的三个存在性槽。零项仅通过互斥检查。两项即使字节相同也失败。完整性由独立选择规则决定。对 `R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING`，按源中的相邻一一配对策略，[0040,0070] 通过，[0040,0020,0070] 失败。[0070] 可以区分要求逆命题与只要求正向。接受较强关系前须核对规范方向。两项假设均不改变 Registry v8。
 
+<a id="rx-cases"></a>
+
+### 4.1.10 NAS-R01 · 接收判据 · 提案
+
+以下案例用 [NAS Profile §4.2](https://github.com/odango-chan/jiesheng-codec/pull/27) 与[通用合同](../../design/schema/semantic-contracts.zh-CN.md#receive-policy)复核 [#29](https://github.com/odango-chan/jiesheng-codec/pull/29)。独立于引擎核对 [TS 24.501 §7.1–7.7](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=773)、[表 9.11.4.13.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1076) 和 [TS 24.007 §11.2.4–5、11.4.2](https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf#page=115)。位偏移相对各片段从零起算。未特别说明时预算充足，由 UE 接收。不据此判断外层处理和上层流程合法性。
+
+| ID | 输入及作用域 | 预期观察与对照 |
+|---|---|---|
+| RX-01 | Configuration Update Command `7E 00 54 D1 D2` | 从 [24,32) 保留 #5，ACK=1、RED=0。跳过超额 [32,40)。结束于 40，尝试两次。交换 D1/D2 后 ACK=0、RED=1。独立规范发送仅有首值时得到 `7E 00 54 D1`。 |
+| RX-02 | AR-D + `20 10` + 16 × `00` + `20 10` + 16 × `11` | 保留 [56,200) 的首个 AUTN，跳过 [200,344)。拒绝发送两项单值。删掉末字节时在 336 报截断。 |
+| RX-03 | Registration Accept `7D 00 04 01 00 00 FF 4B 01 01` | 保留零长 Extended LADN [24,48)。FinishTail 处理 [48,56)。从 56 读 #102，`rec_req=true`，结束于 80。外层 L 改 8 时在 80 报截断。 |
+| RX-04 | (S)RTP `02 02 02 80 02 02 60` | 物理数 2。载荷类型 128 导致跳过 [8,32)。保留索引 1 的类型 96，结束于 56。80 改 7F 时两项都保留。截断末项不能满足计数 2。 |
+| RX-05 | Registration Accept `4B 00 4B 01 01` | 若确认 #102 空值为语法错误且无兼容旧布局，首项按畸形忽略，次项按超额忽略。到 40 为 Absent。此组合解释待复核。首项改为 `4B 01 00` 时到 48 得到已出现的 false。 |
+| RX-06 | Registration Accept `7D 00 07 4B 00 01 01 01 00 00 4B 01 01` | 内层未知 TLV-E [24,56) 不能选中外层 #102。保留内层 01 [56,80)，外层 4B 读至 104。将内层未知键改为 7E 则按 CR 拒绝。 |
+| RX-07 | Authentication Request 可选尾段 `70 00 01 D1 10 01 00 F0` | 未知非 CR 区间分别结束于 32、56、64。无事实。10 改为 0F 触发必选信息错误。已知乱序非 CR 项按自身宽度跳过，不产生值。 |
+| RX-08 | Registration Accept `4B 02 01 FF` | 已知前缀给出 `rec_req=true`。忽略尾段 [24,32)，结束于 32。移除 FF 时外框在 24 截断。 |
+| RX-09 | 合成作用域槽 A，别名 a，First(2) | A1 a2 A3 保留索引 0、1。嵌套实例从 0 重新开始。可选项语法事件仅排除一个有界槽。仅改类别为 C 或 M，分别得到 ConditionalInformationError 或 MandatoryInformationError。 |
+| RX-10 | RX-01 重复预算为 1 | 第二次尝试在 32 报 ResourceExhausted。无部分输出，不退费。另注入诊断分配失败，核对相同原子性。预算充足时 Strict 拒绝超额，First(1) 成功。 |
+
+**来源。** 对照 [5GMM 声明](../../../examples/NAS/schema/nas_5gmm.proto)、[Type 6 容器](../../../examples/NAS/schema/nas_5gmm_ies.proto#L12948) 和 [(S)RTP 项](../../../examples/NAS/schema/nas_5gsm_ies.proto#L1820)。RX-01 至 RX-08 依赖对应使用位置的接收规则。RX-09 为合成组合。RX-10 单独改变预算或策略。固定副本未提供完整的处置表，不能将此处的候选绑定当成已加载的 v8 行为。
+
+**补充对照。** RX-07 的乱序片段改用 Registration Accept `4B 01 01 7D 00 03 01 00 00`。按表中 #102 在 #101 之后的顺序检查。先保留 #102，再跳过乱序的非 CR 项 #101，终点 72。RX-03 另测 `7D 00 06 01 00 00 02 00 01 4B 01 01`。第二个内层头声明还需一个字节，容器内已无余量。在 72 结束内层并读取外层 4B，终点 96。禁止借用 4B。
+
+**有限算术检查 · 2026-12-29。** 对照按物理名次过滤与先取前缀再过滤。字母表含两个有效值、一个畸形可选值及一个无关忽略键。枚举长度 0–6，N=1,2,3。共 16,383 组一致。对全部 256 个字节比较外层掩码与内层 TLV-E 分类。外层单字节 128、TLV 112、TLV-E 16，CR 分别为外层 18、内层 2。对剩余量 r=0–255 与 L16=0–65535 的组合，比较受保护减法和数学总宽度。16,777,216 组均一致。r 小于 3 时长度仅为枚举占位，禁止实际读取。本轮仅检查算术与投影，上述向量的运行时状态仍为 NOT_RUN。
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。

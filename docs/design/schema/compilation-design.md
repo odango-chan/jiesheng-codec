@@ -67,3 +67,12 @@ Use the [source contract](../generic-codec/schema-contract.md) §§10–19 and [
 A diagnostic path classification cannot narrow the loaded source implicitly. If a required path is incomplete, reject the requested profile. A smaller profile needs an explicit versioned scope and proof that excluded paths cannot be selected as supported. Never drop an optional branch to obtain a successful Load.
 
 **LD-P.** For a known extension compare original bytes, typed interpretation, IR origin and bound node under the same descriptor identity. Repeat after reordering independent declarations and after changing an order-sensitive field. Require observation equivalence only for the former. No parser result is asserted here.
+
+<a id="ld-r"></a>
+
+### 9.2 LD-R · NAS-R01 · Receive binding (proposed)
+
+1. Resolve the [§6.1 declarations](encoding-rules.md) from the versioned source contract and Profile at each use site. Index by receiver role, entry, parent occurrence scope, slot and rule identity. Keep direction, clause, edition and source provenance. Require a unique binding or identical outcomes across possible roles. No free caller context.
+2. Lower to C6 with a typed event table, C11 scoped keys, C3 bounds and C5 effective facts. Bind C2 checks to a named observation. Specialize the table and cost limits in ProfilePlan. Share only equivalent bindings. Keep counters and diagnostics per invocation.
+3. Reject a missing required policy, overlapping active keys, ambiguous alias ownership, nonpositive N, N exceeding result capacity, ambiguous priorities, unsafe future dependencies or unbounded probes. Check every Skip has an independent positive span. FinishTail requires RegionExhaustion and a validated enclosing end. Reject any rule that catches resource or engine failures.
+4. Require finite physical limits independently of N. Preserve the selected policy in the observation signature. Removing a required binding must fail Load. Changing only Strict to First(1) must distinguish two complete occurrences without changing Encode.

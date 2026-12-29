@@ -152,11 +152,40 @@ Let `R(r,m)` relate Rust state r to model state m. It equates plan identity, liv
 | RV-02 | Given a well-formed checkpoint, induct on the journal suffix. Successful completion restores the parent frame at the specified end. Failure restores entry data and masks with monotone cumulative usage. | Undoing length alone corrupts a shared byte. |
 | RV-03 | Induct over lexical bindings. Two environments equal on the declared read set produce the same decision. Distinguish absence, default and unavailable facts. | A previous instance changes a later decision. |
 | RV-04 | Induct over the staged prefix. Show the pairing scan agrees with the two neighbor predicates. A pending key at exit fails. No check can change the cursor. | A non-adjacent pair passes a set-based check. |
-| RV-05 | Induct on remaining count or remaining bits with a strictly positive element width. For a marker, split on ownership. Prove each field projection is the stable subsequence of occurrences. | A map overwrites the first duplicate. A repeated zero-width success never terminates. |
+| RV-05 | Induct on remaining count or region. Split on marker ownership. Prove stable projection of Keep items with original paths under §12.2. | An overwritten first value, compressed physical indices or zero-width iteration without descent. |
 | RV-06 | Partition by selector source and match result. Prove one physical consumption, one active branch and no effects from inactive branches. | A peeking parent and consuming child both advance. |
 | RV-07 | For every reachable use site, compare source and IR observations, then IR and bound nodes. Induct on DAG height. Assume only the declared delegate postcondition. Check both directions and unsupported paths separately. | Sharing across two sites loses the error path or changes a bound. |
 
 For T8, start in R. Each Rust step must simulate a model step or a finite internal sequence with decreasing work. At termination compare public results and required trace events independently. For concurrency, commute steps of two calls with disjoint mutable footprints and immutable plan reads. A shared mutable cache or stateful delegate invalidates that argument until separately justified. T7 remains restricted to compatible domains.
+
+<a id="rx-proof"></a>
+
+### 12.2 NAS-R01 · Proof plan for receiver recovery
+
+**PROPOSED · NOT_MODELED.** Use the [semantic owner](../../design/schema/semantic-contracts.md#receive-policy), [Rust checkpoints](../../design/generic-codec/rust-runtime.md#rx-frame) and [independent oracles](../../validation/nas/nas-schema-mapping.md#rx-cases). Assume an admitted finite plan, stable input, declared receiver role, checked arithmetic and independently justified framing. Prove the bounds of each actual span. Assuming complete framing of every input would exclude the residual and truncation cases.
+
+Let W be the framed prefix, a the loop entry, p its current position, E the enclosing end, and d the consumed terminal residual width, initially zero. Let kept and skipped count Keep and Skip in W. For this contiguous loop prove the following invariant at each committed boundary.
+
+```text
+a ≤ p ≤ E
+p − a = sum(width(w) for w in W) + d
+size(W) = kept + skipped
+d > 0 ⇒ p = E
+counted(n) ⇒ d = 0 ∧ remaining + size(W) = n
+```
+
+Suffix bytes already belong to their enclosing item. Sum only sibling spans at one depth. Separately prove exact agreement of effective fields, presence, physical paths, exported facts, required diagnostics, first fatal error and metering.
+
+| Obligation | Proof step and falsifier |
+|---|---|
+| RX-P1 · T0/T1 | Compare source and bound decisions over the finite case partition, including default and overlapping keys. Removing the receiver policy must not silently yield Strict. |
+| RX-P2 · T2/T3 | Induct on remaining count or bits. Split into end, full frame, authorized residual and failure. Prove disjoint coverage and exact sibling resumption. Vary the first byte after E without changing the inner result. |
+| RX-P3 · T3/T4 | Induct on W. Resolve aliases before the rank step. Show each field equals the stable Keep subsequence and has at most N entries under First(N). An ignored occurrence may affect rank but cannot supply a value fact. Reset the hypothesis at each nested scope. |
+| RX-P4 · T5 | Append a bounded ignorable excess duplicate to a successful prefix with sufficient budget and no newly failing exit or higher priority rule. Extend the enclosing extent consistently. Existing projected fields and facts stay fixed. The local end grows by its width. The log gains one reason and charges never fall. Reversing unequal first and second values distinguishes last-wins. |
+| RX-P5 · T6/T7 | Vary ignored payloads while fixing effective values and the send policy. Require identical canonical output where admissible. Reject excess send attempts independently. No unconditional inverse from projection to wire. |
+| RX-P6 · T8 | Simulate probe, tentative decode, local undo, skip and root unwind. Inject a failed charge before each effect, including diagnostic allocation. Prove no partial output, exact first failure position, no double charge and preserved cumulative work and peaks. |
+
+NAS conformance must independently justify the scope, precedence and action for every policy row. Generic proofs cannot establish the 3GPP interpretation. Pair every positive witness with a changed ordering, extent, role or budget. Record protocol disputes separately from failed simulation.
 
 ## 13. Historical Core model proposal (superseded)
 

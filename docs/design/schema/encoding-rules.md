@@ -97,6 +97,28 @@ This excerpt describes candidate object structure only. Options for the derived 
 
 Negative cases: rule length exceeds parent, insufficient elements for count, repetition without progress, derived length overflow. The disputed trailer cases for QoS modification remain open; this section does not prejudge them. Tests have not been executed.
 
+### 6.1 NAS-R01 · Directional occurrence policy (proposed)
+
+At a collection use site declare the send multiplicity and order separately from its receiver policy. A versioned Profile can supply the policy for a group of sites with the same framing and requirements. Bind by stable identity. A Protobuf `repeated` field alone supplies neither policy.
+
+| Parameter | Required distinction |
+|---|---|
+| `send` | Allowed cardinality, primary key and output order |
+| `receive` | Strict or First(N) per resolved slot, key namespace, alias map and order predicate |
+| `events` | Ordered typed cases for unknown keys, order, excess, local syntax or explicit value discard. Include the framing source and the default failure. |
+| `tail` | Strict or FinishTail with residual predicate and enclosing end reference |
+| `observations` | Required reasons, retention and physical or effective order for checks |
+
+Example in design notation only. A bounded tagged sequence has a singleton slot B.
+
+```text
+B.send    = { min = 0, max = 1, key = primary }
+B.receive = { limit = First(1), excess = Skip, syntax = SkipIfBounded }
+scope.tail = Strict
+```
+
+Two complete spans can yield one value. An unbounded second span still fails. First(N) never raises an implementation budget or a send limit. See [§4.7.1](semantic-contracts.md#receive-policy) and [LD-R](compilation-design.md#ld-r). No new option number or source snapshot change is implied.
+
 ## 7. Condition and Constraint
 
 Condition defines a declared predicate relation. Constraint limits values, lengths, counts or field relations. Only a wire-layout condition controls execution of a field layout. M/C/O are protocol classifications, not predicates.

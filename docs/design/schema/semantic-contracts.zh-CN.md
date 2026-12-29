@@ -447,6 +447,8 @@ c(k+1) = entry.pos + Σ(i=1..k) di ≤ parent.end
 
 每个子节点必须接收前一个子节点精确返回的 Cursor。不存在的 Presence 子节点返回原 Cursor。子节点不能用隐藏的绝对偏移覆盖该 Cursor。Decode 组合必须传递精确 Cursor 和 ValueEnv；后续子节点只能看到合同规定已可用的值。
 
+NAS-R01 中跳过的区间由外层 Repeat 持有。即使结果为 Absent，Repeat 的游标增量仍包含该区间。零宽的 Presence 未命中不能持有它。
+
 SequenceTailPolicy 只能是：
 - ExactEnd：要求最终 Cursor = parent.end；
 - ReturnRemainder：将 [finalCursor,parent.end) 返回父节点，父节点必须显式消费或保留；
@@ -464,7 +466,7 @@ Sequence 是连续 Cursor 布局的组合构造器。若子节点占据非连续
 
 `ExitCheck = (RuleId, directions, typed predicate, ordered references)`。Load 将引用绑定到词法槽及实例路径规则。歧义、无界搜索、用退出结果控制先前消费均拒绝。分支汇合时，无条件可用事实取交集。读取分支私有值前须检查存在性。
 
-尾部校验后、作用域提交前按声明顺序求值。仅读取本次暂存结果。Decode 检查收到的出现序列，Encode 检查将发送的投影。真值消费零位。假值返回 `InvalidConditionState`，附规则及首个违规路径。依赖不可用时报错。失败丢弃作用域内写入、导出及保留字节。已发生的计费保留。
+尾部检查后、提交作用域前按声明顺序求值。Decode 的值和存在性检查读取有效字段。顺序检查须指定读取完整分帧的键或有效键（§4.7.1）。Encode 检查拟发送的投影。真值消费零位。假值返回 `InvalidConditionState`，附规则与首个违规路径。依赖不可用时报错。失败丢弃暂存写入、导出与保留字节，保留计费。
 
 - `AtMostOne(F)` 要求不同字段槽集合 F 的存在指示量之和至多为一。全部缺席可以通过此项。必选 Choice 仍要独立选中一个分支。
 - `AdjacentPairs(X,a,b)` 使用有序键序列 X 和互异常量 a、b。每个位置 i 上，a 要求下一项是 b，b 要求上一项是 a。需要的邻项必须存在。其他键不受限制。单次顺序扫描只保留一个待配对索引。单向要求须另行声明。
@@ -485,6 +487,8 @@ Decode 读取前缀，并分别确定 prefixEnd、childStart、childEnd、contai
 - ExplicitRemainder：声明的 remainder 子节点必须精确消费 [childConsumedEnd,childEnd)。
 
 三种策略成功后，BoundedRegion 都返回父 Cursor containerEnd。任何策略都不得静默忽略尾部 Bit。不允许部分消费时必须拒绝。
+
+**NAS-R01。** Profile 可在接收方向使用 `ExplicitRemainder(IgnoreSuffix)`。类型化布局须确定结束于 p 的完整有效前缀，并明确允许额外位。提交前缀值，对非空 [p,childEnd) 计费并记录，消费至 childEnd。必需前缀不足或旧版布局未经核实时不得使用。子项失败和 Encode 均不得使用。
 
 Encode 必须根据精确的 child 和 remainder 表示独立派生或校验前缀。若由内容派生，调用者提供的值不一致时必须报 Encode 错误。前缀是否包含在外层 Region、子节点原点和前缀归属，都必须由 BoundarySpec 明确。
 
@@ -523,7 +527,7 @@ Encode：
 Decode：
 - 实际 IEI/Tag/Selector 和封装规则决定可选线上字段是否存在；
 - Wire-executable 条件可以使用内部派生事实，进一步约束声明的布局/Conditional Block；
-- 不存在的可选字段返回 Absent，不消耗子节点 Bit；
+- 未命中时不消费子节点位。按 §4.7.1 排除的已识别区间仍消费线缆空间。两种情况下，可选单值字段若没有保留项都投影为 Absent。
 - 不能仅因还有剩余字节就认为字段存在。
 
 Protobuf optional 字段不自动等于线上 optional。Wire Presence 由声明的线上格式、Dispatch 和 wire-executable 条件决定。
@@ -540,21 +544,35 @@ RepeatSpec 必须且只能声明一种有限终止依据：
 - RegionExhaustion(boundary, positiveProgress)；
 - ExplicitTerminator(terminator, maximum, terminatorOwnership)。
 
-同时声明 elementMinimumConsumption 和尾部策略。RegionExhaustion 只在精确到达声明边界时成功；若剩余非空数据不足以构成下一个最小元素，应报 TruncatedInput/InvalidRemainder，不能视为正常结束。FixedCount/DerivedCount 精确执行 n 个元素并将最终 Cursor 返回父节点，由父节点尾部策略决定 remainder。ExplicitTerminator 必须声明 Repeat 是消费终止符还是把终止符起点返回父节点，不能重复消费。
+声明 elementMinimumConsumption 与尾部策略。RegionExhaustion 只在精确终点成功。Strict 下非空短尾失败。只有 §4.7.1 的显式终止转换能消费经确认的残尾且不产生元素。FixedCount 和 DerivedCount 必须取得恰好 n 个完整物理元素。余量由父节点检查。ExplicitTerminator 把标记分配给 Repeat 或父节点，只能消费一次。
 
 每轮迭代必须推进 Cursor、消耗一个有限计数，或严格减少其他显式良基度量。Marker 循环不能在无进展情况下成功。除非有限计数持续减少，否则拒绝空元素。
 
-Decode 返回有序值列表和唯一 InstancePath 索引。Encode 要求值数量符合声明的计数/长度规则。分配或迭代前必须检查最大计数和资源预算。
+Decode 返回有序投影。即使投影后索引不连续，InstancePath 仍保留原物理索引。Encode 独立检查发送次数、长度和顺序。分配或迭代前检查物理上限和预算。
 
-必须证明：对剩余计数/Region 度量归纳可得终止和父边界保持；成功迭代数等于生成/解码的实例数；实例身份无重复。
+对剩余次数或区域归纳，证明终止与包含。完整物理项身份唯一，其数量等于保留项数加排除项数。另计尝试次数和终止残尾。
 
 ### 4.7.1 RV-05 · 出现序列与字段投影
 
-`ResultBinding` 取 `OrderedList` 或 `Occurrences(keyMap, multiplicity, unknownPolicy, outputOrder)`。作用域内的键映射到稳定字段或声明的别名。键识别须互斥，每个可写字段只有一个发送主键，次数上限有限，输出顺序明确。前缀歧义在 Load 拒绝。
+**NAS-R01 · 提案 · RV-02/03/05/07。** C6 使用 `ResultBinding = OrderedList | Occurrences(keyMap, multiplicity, unknownPolicy, outputOrder)`。两种形式均由 RepeatSpec 携带接收策略。普通列表和分派默认使用 Strict，拒绝超额单值、没有回退的未知键及非法残尾。要求恢复的 Profile 必须显式绑定策略。注册的不透明回退按声明保留数据。仅忽略一项不保证能够回放。
 
-Decode 按线缆顺序追加 `(index, receivedKey, FieldId, span, value)`。字段 f 的投影是 FieldId 为 f 的子序列，保持索引顺序。单值字段重复出现时在提交前拒绝。缺席的可选单值投影为 Absent。未知键默认拒绝。仅当已声明的回退分支能独立确定完整范围时，才由它持有字节和位置。不得扫描后续已知键猜测长度。
+<a id="receive-policy"></a>
 
-Encode 按显式出现列表发送时，列表投影必须等于输入字段。按声明的规范顺序发送时，保留各字段内部列表顺序。仅解码项不发送。投影冲突或要求无损回放却缺少保留数据时拒绝。每项出现及保留分配各计一次。字节恒等还要求保留顺序、键和原始数据，且双向域兼容。
+在一个父实例内，令 W 为按线缆顺序完整分帧的出现序列。每项记录从零开始的物理索引 i、收到的键（如有）、已解析字段或未知标记、绝对区间 [s,e)、处置，以及适用时的保留值。无键列表使用元素槽。别名在计数前归并到同一字段。每个父实例重置计数，键空间相互独立。
+
+- `rank(i,f) = 1 + count(j < i with field(j) = f)`。候选 First(N) 统计完整分帧的出现项，包括随后忽略的项。解值前判定名次。超额项执行 Skip，不覆盖旧值。首项被拒绝或忽略都不能让后项递补。Strict 按声明次数拒绝超额。
+- `X[f] = [w.value for w in W if w.field = f and w.action = Keep]`，保持物理顺序。再按字段的单值、列表或存在性表示转换。只有 Keep 导出值和值事实。若条件读取可能被排除的值，必须先检查存在性。后续未命中不能清除已有 Keep。
+- R 按顺序记录排除区间的源规则、路径、原因、可知的键和区间。必需保留信息单独计费，不隐含原始值。终止残尾没有元素索引，不抵扣元素数。K 包含所有已提交区间。
+
+#### 局部转换 · NAS-R01
+
+1. 在声明的元素起点 s，使用作用域内的定界规则和计费读取，独立于值能否接受来确定 e。检查算术及父区间、输入区间包含。即使值不符合语义长度约束，原始长度仍可能确定区间。禁止搜索看似合理的后续键。
+2. 按绑定的优先序分类，先处理优先级更高的必选错误。Skip 不解析内容。其他项在 [s,e) 内暂存子结果。成功时 Keep 仅提交一次。若遇明确列举的局部语法事件，只回滚该子项的值、事实、嵌套计数、保留数据和游标，由所属节点记录 Skip。禁止捕获任意子错误。
+3. 两种结果都只提交一次外层序号，并让父游标到达 e。跳过项要求 e > s。提交前预扣工作量、新覆盖的线缆区间及必需诊断。已读费用不退，同一物理八位组不重复计费。根成功前所有转换均为暂存。
+4. 只有独立验证外层终点 E 的耗尽循环能绑定 FinishTail。当 s < E 且声明的残尾判据成立时，计费并记录 [s,E)，一次返回 E。不得越过 E 读取、虚构元素、补足计数或替代缺失的标记。这符合 Exact 的显式消费要求。
+5. 无法定界且无已验证的终止规则、外框输入截断、溢出、未支持语义、依赖缺失、分派歧义、委托违约、预算耗尽及不变量破坏均向上传播。不返回部分消息。对局部分类后首个不可恢复的失败应用 §6.3。
+
+**发送。** 每个可写字段只使用一个发送主键。校验给定顺序与发送字段一致，或使用声明的规范顺序。从实际发送值派生计数。超额或不一致的发送项必须拒绝。不发送仅解码项，也不从 R 回放跳过区间。字节恒等需要双向域兼容及显式无损合同。
 
 ### 4.8 Placement（历史基线，待替代裁决）
 
@@ -616,7 +634,7 @@ EncSpec 是关系，不一定是函数：协议可能允许同一值有多种字
 `DecSpec(P,S,C,B,X,K,R)` 成立，当且仅当：
 1. B 是有界线上数据，且声明了相关输入 Region；
 2. 线上结构符合接收侧 Wire 规则，包括 Dispatch 和 wire-executable 布局条件；
-3. X 保留字段类型、FieldId、oneof 选择、重复顺序和 InstancePath；
+3. X 按 §4.7.1 保留有效字段的类型、FieldId、oneof 选择、重复顺序和物理 InstancePath。
 4. 区分缺失、存在但值为零、未知和保留数据；
 5. K 是声明单位下精确的消耗终点；
 6. R 精确包含合同要求保留或报告的信息；
@@ -662,7 +680,7 @@ WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
 - UnresolvedReference / AmbiguousReference；
 - UnresolvableDeclaredDependency；
 - InvalidStructuredValue / MissingRequiredField；
-- UnknownWireDiscriminator / AmbiguousWireDispatch；
+- UnknownWireDiscriminator / AmbiguousWireDispatch / ExcessOccurrence / InvalidRemainder / MandatoryInformationError / ConditionalInformationError
 - TruncatedInput / OutOfRegion / TrailingInput；
 - InvalidLength / InvalidCount / ArithmeticOverflow；
 - InvalidConditionState；
@@ -682,20 +700,25 @@ A 与 R 不相交。U 不得静默接受。合同必须声明 U 属于强制拒�
 
 ```
 ∀u. A(u) ∧ BudgetSufficient(u) → Success
-∀u. R(u) → Failure(requiredClass, requiredStage)
+∀u. R(u) → ¬Success
+∀u. R(u) ∧ BudgetToFirstFault(u) → Failure(requiredClass, requiredStage)
 ```
 
 永远拒绝的实现不满足完备性；接受所有输入的实现不满足健全性。
 
+BudgetToFirstFault 表示预算足以覆盖首个不可恢复协议错误前的全部必要费用。若预扣更早失败，则以 `ResourceExhausted` 终止。已分类的局部恢复属于成功的外层步骤，仍须正常计费。
+
 ### 6.3 错误优先级与原子性
 
-**RV-02 · 候选可观察顺序。** 按计划顺序返回首个失败事件。Load 各校验阶段内按源顺序处理，依赖阶段采用拓扑序，同序按稳定源身份裁决。静态矛盾先于执行。已获预算的父步骤内采用下列顺序。
+**RV-02 · 候选可观察顺序。** 按计划顺序返回首个不可恢复失败。接收策略明确要求延迟裁决时，先按绑定优先级、再按物理位置、最后按规则身份选择待裁决的协议错误。Load 各校验阶段内按源顺序处理，依赖阶段采用拓扑序，同序按稳定源身份裁决。静态矛盾先于执行。已获预算的父步骤内采用下列顺序。
 
 1. 检查依赖及算术。地址构造前拒绝溢出。检查已知长度、计数的取值域。
-2. 检查包含关系。读出输入报 `TruncatedInput`。越过更紧的内部上界报 `OutOfRegion`，即便后面还有输入。同时越过时取较紧者，同界报截断。位置取首个被排除的位。
+2. 检查包含关系。读取超出输入报 `TruncatedInput`。越过更紧的内部上界报 `OutOfRegion`，即便后面还有输入。同时越过时取较紧者，同界报截断。位置取首个被排除的位。
 3. 在接触数据前预扣下一操作的预算。不足时在该操作起点报 `ResourceExhausted`。随后校验取得的值，依次执行选中的子项、尾部检查和退出断言。不得为选择错误而检查未选分支。
 
 值域或长度域错误指向字段起点。多余数据指向首个未消费位。没有线缆位置的静态错误只报告源身份。执行时缺少事实报 `InvalidConditionState`。引擎不变量破坏不能用于描述畸形输入。
+
+对 §4.7.1，使用接收宽度和可用范围进行定界检查。构造子地址前用减法判断是否符合终止残尾条件。值特有的限制只对选中的内容生效。将每个可恢复事件绑定到源规则及所属帧。Strict 的次数超限报 ExcessOccurrence，首错指向超额项起点。区域已完整取得但内部残尾不合法时报 InvalidRemainder，指向残尾起点。若更高优先级的协议错误可能较晚才发现，需暂存诊断并安排有界检查。预扣失败或边界不安全时立即停止检查。不得根据未读字节推定错误。
 
 默认原子性：
 - Encode 失败不暴露成功的部分 Wire；
@@ -1007,7 +1030,7 @@ SourceMeaning(P,S) = {
 }
 ```
 
-ResourceBound 是 §7.1 七个资源维度的上限元组。它必须记录单位，以及每个分量属于累计、峰值还是输入/输出范围。只有单位和记账模式明确时，边界才有意义。
+ResourceBound 记录 §7.1 全部八个维度的上限、单位与记账方式（累计量、峰值或范围）。
 
 这些字段是关系，不是可执行回调。它们由规范条款和已接受的类型化选项推导。记号 C × X × B → Prop 表示关系签名，不表示由实现计算 Boolean 的全函数。
 

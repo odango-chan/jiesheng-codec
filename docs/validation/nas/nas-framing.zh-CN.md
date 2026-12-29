@@ -37,6 +37,8 @@ TLV-E-6 | 108 | `[t,u16be(n),V(n)]` | 先匹配 t，再按 LV-E，消费 3+n | `
 
 5. [安全封装](../../../examples/NAS/schema/nas_5gmm.proto) 的 nas_envelope 已将 opaque_payload 绑定到第 6 个字段，边界为 TO_ENVELOPE_END。封装头共 7 字节，令 e 为封装结束字节偏移（起点为零）。先检查 e ≥ 7，再验证 2 ≤ e−7 ≤ 65535。用 C9 保留 [7,e)。发送时原样写入，不增加长度前缀。无需新增 Schema 字段。
 
+**NAS-R01。** 第 1 步拒绝的是 Load 时相互冲突的声明。收到两次相同键另按接收策略处理。第 3 步可完整定界时，区分有扩展位的有效前缀、已识别的旧版布局和已诊断的局部语法错误。第 4 步的局部长度违规不能单独决定消息结果。见[接收案例](nas-schema-mapping.zh-CN.md#rx-cases)。
+
 <a id="conflicts"></a>
 
 ## 3. 四个不可直接执行的上限

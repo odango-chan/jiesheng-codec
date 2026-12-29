@@ -225,6 +225,21 @@ Each frame saves the entry position, region, scope depth, value and retention ma
 
 Capture phase, category, source identity, instance path and optional absolute bit position before rollback. A delegated error keeps its inner cause and translates the local position once. Enforce [§§6–7](../schema/semantic-contracts.md) even if a faster implementation fuses nodes. Shared ownership alone gives no isolation guarantee. Interleave two calls on one plan, exhaust one budget and require the other call to match isolated execution, including ordered facts and errors.
 
+<a id="rx-frame"></a>
+
+#### 10.2.1 NAS-R01 · Receiver checkpoints · PROPOSED
+
+`plan::bind` freezes the policy, slot map and recovery owner in the use-site plan. `layout::repeat` owns a per-call frame with scope identity, next physical index, per-slot ranks, ordering state, optional remaining count and a mark into the diagnostic log. Only `CallState` owns mutable storage. See [§4.7.1](../schema/semantic-contracts.md#receive-policy).
+
+| Phase | Rust obligation |
+|---|---|
+| Probe | Check for end before attempting an item. Pre-charge an attempt once, including attempts that later skip or finish a residual. Peek through a bounded view. Use checked subtraction before slicing. |
+| Stage | Keep the tentative outer slot and rank outside the child checkpoint. Dispatch only the chosen body. A typed local event carries its owner, rule and certified end. Propagate any other error. |
+| Recover | Undo child edits including nested diagnostics and live allocations. Skip known excess without allocating its payload. On suffix discard keep the valid prefix. Reserve diagnostic storage and charge uncovered bytes before advancing. |
+| Commit | Advance once and update the physical ordinal for a complete item only. Keep the original index on surviving values. A residual closes the frame without an item. A later fatal error unwinds all tentative output while preserving failure position and cumulative charges. |
+
+`DecodedMessage` exposes effective values and required ordered disposition records through retained data. Never synthesize skipped fields in JSON or re-encode them from diagnostics. Interleave two calls on one plan. Failure to reserve the second record in one call must not affect the other's counters or outcome.
+
 ### 10.3 Decoded result and optional views
 
 V1 proposes one complete bounded message per call. `DecodedMessage` owns the typed value, consumed bit count and required retained data. A partial stream needs a separate framing decision. Views are derived from the result. They do not change wire acceptance or add another protocol operation.

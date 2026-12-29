@@ -486,6 +486,31 @@ Match direct `nas` declarations within `nas_message` by file, message, field, fi
 
 **RV-04 · Two Generic gap rows remain open.** Bind `R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY` to the three presence slots of PayloadContainer. Zero selected slots pass exclusivity alone. Two fail even if bytes agree. A separate selection rule decides completeness. For `R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING`, [0040,0070] passes and [0040,0020,0070] fails under the adjacent one-to-one source policy. [0070] distinguishes a converse constraint from a forward-only rule. Check the normative direction before accepting the stronger relation. Neither hypothesis changes Registry v8.
 
+<a id="rx-cases"></a>
+
+### 4.1.10 NAS-R01 · Receiver oracles · PROPOSED
+
+These cases challenge [#29](https://github.com/odango-chan/jiesheng-codec/pull/29) against the proposed [NAS Profile §4.2](https://github.com/odango-chan/jiesheng-codec/pull/27) and [generic contract](../../design/schema/semantic-contracts.md#receive-policy). Check [TS 24.501 §§7.1–7.7](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=773), [Table 9.11.4.13.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1076) and [TS 24.007 §§11.2.4–5, 11.4.2](https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf#page=115) independently of the engine. Offsets are zero-based bits relative to each fragment. Use sufficient budget and UE reception unless varied. Outer processing and higher-layer procedure validity are outside these local witnesses.
+
+| ID | Input and scope | Required observation and contrast |
+|---|---|---|
+| RX-01 | Configuration Update Command `7E 00 54 D1 D2` | Keep #5 from [24,32), ACK=1 and RED=0. Skip excess [32,40). End 40, two attempts. Reverse D1/D2 to get ACK=0 and RED=1. An independent canonical send with just the first value gives `7E 00 54 D1`. |
+| RX-02 | AR-D + `20 10` + 16 × `00` + `20 10` + 16 × `11` | Keep the first AUTN at [56,200). Skip [200,344). Reject two outgoing singleton occurrences. Remove the last byte and require truncation at 336. |
+| RX-03 | Registration Accept `7D 00 04 01 00 00 FF 4B 01 01` | Keep empty Extended LADN [24,48). FinishTail [48,56). Read #102 at 56, `rec_req=true`, end 80. Changing the outer L to 8 requires truncation at 80. |
+| RX-04 | (S)RTP `02 02 02 80 02 02 60` | Physical count 2. Skip [8,32) for payload type 128. Keep index 1 with type 96, end 56. Change 80 to 7F to keep both. Truncating the last entry cannot satisfy count 2. |
+| RX-05 | Registration Accept `4B 00 4B 01 01` | Given a confirmed syntax error for empty #102 and no compatible earlier layout, skip the first as malformed and the second as excess. Absent at 40. Proposed mixed-case interpretation. Change the first item to `4B 01 00` for present false at 48. |
+| RX-06 | Registration Accept `7D 00 07 4B 00 01 01 01 00 00 4B 01 01` | Inner unknown TLV-E [24,56) cannot select outer #102. Keep the inner 01 at [56,80) and the outer 4B through 104. Change the inner unknown to 7E for CR rejection. |
+| RX-07 | Authentication Request optional tail `70 00 01 D1 10 01 00 F0` | Unknown non-CR spans end at 32, 56 and 64. No facts. Replacing 10 by 0F triggers mandatory-information handling. A known out-of-order non-CR item uses its actual width and contributes no value. |
+| RX-08 | Registration Accept `4B 02 01 FF` | Known prefix gives `rec_req=true`. Ignore suffix [24,32), end 32. Remove FF and the enclosing span is truncated at 24. |
+| RX-09 | Synthetic scoped slots A, alias a, First(2) | A1 a2 A3 keeps indices 0,1. A nested instance restarts at 0. An optional syntax event drops one bounded slot. Change only its class to C or M to obtain ConditionalInformationError or MandatoryInformationError. |
+| RX-10 | RX-01 with repeat budget 1 | The second attempt fails at 32 with ResourceExhausted. No partial output or refund. Also fail the diagnostic allocation separately and check the same atomicity. With adequate budget Strict rejects excess while First(1) succeeds. |
+
+**Sources.** Compare [5GMM declarations](../../../examples/NAS/schema/nas_5gmm.proto), [Type 6 container](../../../examples/NAS/schema/nas_5gmm_ies.proto#L12948) and [(S)RTP entries](../../../examples/NAS/schema/nas_5gsm_ies.proto#L1820). RX-01 through RX-08 depend on receiver rules at their specific use sites. RX-09 is synthetic. RX-10 varies budget or policy separately. The snapshot lacks the full action table. These candidate bindings do not describe a loaded v8 execution.
+
+**Additional contrasts.** For RX-07 disorder use Registration Accept `4B 01 01 7D 00 03 01 00 00`. Check against the table order of #101 before #102. Keep #102 then skip out-of-order non-CR #101, ending at 72. For RX-03 also try `7D 00 06 01 00 00 02 00 01 4B 01 01`. The second inner header declares one unavailable octet. Finish at 72 and read the outer 4B there, ending at 96. Never borrow 4B.
+
+**Finite arithmetic checks · 2026-12-29.** Independently compare physical-rank filtering with prefix selection then filtering. Enumerate lengths 0–6 over two valid values, one malformed optional value and one unrelated ignored key, with N=1,2,3. All 16,383 combinations agree. Compare outer mask classification and inner TLV-E classification for all 256 octets. Outer counts are 128 single-octet, 112 TLV and 16 TLV-E. CR counts are 18 outer and 2 inner. For every remaining size r=0–255 and L16=0–65535, compare the guarded subtraction with mathematical total width. All 16,777,216 pairs agree. At r below 3, length is a dummy enumeration input and cannot be read. These checks cover arithmetic and projection only. The vectors above remain runtime NOT_RUN.
+
 ## 5. NAS-to-CoreSyntax mapping deliverable
 
 Create a machine-readable mapping matrix and a human-readable design report.
