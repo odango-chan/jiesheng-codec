@@ -494,11 +494,11 @@ The v8 source binding has a documented counterexample: setting S in an uplink re
 
 ## 10. Legacy Placement inventory and replacement boundary
 
-Placement is a legacy source mapping mechanism, not automatically a required new-language constructor. Registry v8 contains 10 Placement rules, 24 segments and 27 target fields. The current generic direction is to express these by composing ordered Sequence, Choice, Length, Boundary and wire conditions where that preserves the original observable behavior.
+The new NAS Profile declares ordered fields directly. The ten old Placement rules, 24 segments and 27 fields are offline evidence. The compiler does not ingest or translate old Schemas.
 
 The ten cases remain tracked in [placement-vectors.json](../../validation/nas/placement-vectors.json), with source explanations in the [NAS mapping ledger](../../validation/nas/nas-schema-mapping.md). The existing illustration is [placement-replacement.svg](../../assets/protocols/nas/placement-replacement.svg).
 
-Replacement is not accepted merely because an inventory or synthetic cursor calculation exists. For each case, reconcile independent standards evidence, old field ownership, branch conditions, gaps, bit masks, widths, nested region, cursor effects, exactly-once execution, trailing remainder and failure behavior. Compare Encode target bytes and Decode target values independently; round-trip agreement alone is insufficient.
+Use C1–C6 for layout and the common execution rules for diagnostics, accounting and rollback. See [the joint design](https://github.com/odango-chan/jiesheng-codec/pull/28). No C7 node or hidden offset table. Compare both directions against release clauses, preserving explicit exclusions and independent child contracts.
 
 The [admission decisions](#placement-scope) distinguish resolved coordinates from remaining source and receive restrictions. QoS modification procedures, other widths and nested delegation still need review. No source rule is deleted or marked replaced by this profile document.
 

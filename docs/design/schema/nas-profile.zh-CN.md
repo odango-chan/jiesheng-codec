@@ -495,11 +495,11 @@ v8 源绑定存在一个已记录反例：上行请求中置位 S 却不带尾�
 
 ## 10. 旧 Placement 清单与替代边界
 
-Placement 是旧源映射机制，不代表新语言一定需要独立构造器。Registry v8 包含 10 条 Placement 规则、24 个 Segment 和 27 个目标字段。当前通用设计倾向于在保持原可观察行为的前提下，将其组合表达为有序 Sequence、Choice、Length、Boundary 和 Wire Condition。
+新 NAS Profile 直接声明有序字段。旧 Placement 的十条规则、24 段和 27 个字段仅为离线证据。编译器不读取或转换旧 Schema。
 
 十个案例仍由 [placement-vectors.json](../../validation/nas/placement-vectors.json) 跟踪，源解释见 [NAS 映射台账](../../validation/nas/nas-schema-mapping.zh-CN.md)。现有示意图为 [placement-replacement.zh-CN.svg](../../assets/protocols/nas/placement-replacement.zh-CN.svg)。
 
-仅有清单或合成 Cursor 计算，不足以接受替代。每个案例都必须对照独立标准依据、旧字段所有权、分支条件、空洞、位掩码、宽度、嵌套区域、Cursor 效果、恰好一次执行、尾部剩余和失败行为。分别比较 Encode 目标字节和 Decode 目标值；往返一致本身不足以证明正确。
+用 C1–C6 表达布局，公共执行规则负责诊断、计费和回滚。见[联合设计](https://github.com/odango-chan/jiesheng-codec/pull/28)。不设 C7 节点或隐藏偏移表。双向对照版本条款，保留显式排除域和独立子项合同。
 
 [准入裁决](#placement-scope)区分已确定的坐标和剩余源定义及接收限制。QoS 修改流程、其他宽度及嵌套委托仍待复核。任何源规则均未因本篇文档而删除或标记为替代完成。
 
