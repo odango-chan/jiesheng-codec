@@ -199,6 +199,33 @@ Use [§4.5](../../design/schema/semantic-contracts.md#choice-key), [LD-S](../../
 
 The [NAS cases](../../validation/nas/nas-schema-mapping.md#selector-cases) instantiate these obligations. Check the source independently against the cited tables. A finite width comparison proves neither branch coverage nor procedure compliance. Mechanization, Rust refinement and independent re-review are pending.
 
+<a id="relation-proof"></a>
+
+#### 12.3.1 RV-06/07 · Object sets and executable selection · PROPOSED
+
+**Question.** When does a [component relation](../../design/schema/language-design.md#object-sets) justify a deterministic decision before the payload is available? Use [§4.12.1](../../design/schema/semantic-contracts.md#row-semantics) for the definitions and [LD-TABLE](../../design/schema/compilation-design.md#ld-table) for admission. Keep SP-01–06 for the physical execution.
+
+**Premises.** Fix a closed, versioned source and an admitted binding u. Independently interpret its rows from typed declarations. For a complete reachable key k, let M be the matching effective rows. Restrict the following equivalence to a present, required payload with present references and a supported value row. Let r be the sole member of M.
+
+```text
+M(u,k) = {r}
+Allowed(u,k,x) ⇔ accepts(r,x)
+lookup(plan,u,k) = Value(r.id)
+```
+
+**Argument.** For the first equivalence, the existential witness must equal r by uniqueness. Conversely r witnesses membership. For lookup, prove that each source row maps to exactly its preimage in the index by partitioning the reachable key domain. Compare the entire decision, including width and owner, after resolving the ID. Equality of payload types alone is insufficient. Prove separate cases for absence, miss, non-value actions and unsupported domains. A relation admitting two bodies for one key refutes deterministic lowering without an extra premise.
+
+| Obligation | Proof method and observations | Falsifier |
+| --- | --- | --- |
+| REL-P1 · T0 | Compare same-row membership with the source relation, including absent references and an absent referencing component. Preserve the physical owner path. | Independently validating columns admits a mismatched body. |
+| REL-P2 · T0/T1 | Prove index soundness and completeness on each reachable partition. Permuting unordered rows preserves CaseId and decisions. Check the required closure before publishing. | Duplicate key, untyped DL target or order-dependent lookup. |
+| REL-P3 · T2/T3/T4 | Induct on prefix dependencies. Two inputs agreeing on acquired evidence choose the same next action regardless of the unread suffix. Preserve span claims across entry transfer and local return. | Read the third protected octet as a plain code or consume a shared head twice. |
+| REL-P4 · T5 | Compare DecSpec independently for value, miss, short key, unsupported row and selected-body failure. Check target identity, extent, first error and any authorized recovery. | Treat a short key as unknown or retry the opposite direction. |
+| REL-P5 · T6/T7 | Use EncSpec to classify zero, one and multiple inverse candidates. Require a unique authorized emitted key after explicit evidence or alias equivalence. Recheck forward selection. | Codes 3 and 5 share #13. First-match emission changes the identity kind. |
+| REL-P6 · T8 | Simulate [both indexes](../../design/generic-codec/rust-runtime.md#row-index) and the continuation. Bound lookup work. Inject failures before transfers and commits. Check charges, rollback and isolation. | A failed dispatch leaks header facts or a cached DL row changes a UL call. |
+
+**Scope.** Apply the generic argument only to admitted entries. The [NAS evidence](../../validation/nas/nas-schema-mapping.md#relation-cases) must independently establish row provenance, completeness for each claim and correct carrier direction. No proof of full X.681/X.682 support, complete NAS coverage or execution equivalence follows from the finite counts. All six obligations remain open.
+
 <a id="count-proof"></a>
 
 ### 12.4 NAS-R04 · Operation-dependent COUNT and composition · PROPOSED

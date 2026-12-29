@@ -142,7 +142,7 @@ message Plain5gmmHeader {
 | X.680 §§13–16、§25.5、X.683 | 定义、引用和参数化 | 采用 Protobuf 导入与限定类型名。嵌套头保留路径。`COMPONENTS OF` 会展开成员。暂缓成员展开和通用类型参数。 |
 | X.680 §§19、22 | 命名数值和命名位 | 可用于文档及显示。名称本身不能限定值域、分配线上码值或允许裁去有意义的零位。见[实例](type-system.zh-CN.md#asn1-values)。 |
 | X.680 §25.12 | `DEFAULT` 使省略在抽象层等价于给定值。 | 仅在等价成立时使用该术语。需要时另存观测到的缺失状态。禁止从 Protobuf 标量读取结果推断默认值。 |
-| X.681 和 X.682 §10 | 信息对象、表约束与成员关系 | 类型化键可关联标识与类型。项目仍须定义方向、证据可用性、唯一选择、位段归属及未知键处理。暂缓通用表约束。 |
+| X.681 §§9–14 和 X.682 §10 | 信息对象、表约束与成员关系 | [§2.6.2](#object-sets) 提议采用有限子集。完整信息对象记法暂缓。 |
 | X.682 §11 | `CONTAINING` 和 `ENCODED BY` 描述编码内容。 | 仅为满足相应内容约束的场景保留名称。后者要求对象标识符。不透明载荷、Profile 引用或委托名本身无法提供相应保证。 |
 | X.682 §9 | `CONSTRAINED BY` 引入用户定义约束。 | [EBI 投影](encoding-rules.zh-CN.md#match-authoring)需要项目给出类型化定义。标准关键词无法定义遍历路径。 |
 
@@ -176,7 +176,7 @@ message Plain5gmmHeader {
 | OPTIONAL、DEFAULT | 原生 presence 与显式默认值合同 | 不等同于 M/C/O；默认值不自动决定线上省略 |
 | WITH COMPONENT、WITH COMPONENTS | 全部元素，或指定的字段和分支 | 与线上存在条件的区别见 §2.6.1 |
 | FROM、PATTERN | 字符集与模式约束 | 延后，按协议需求启用 |
-| 扩展标记、一般集合运算、表约束 | §2.6.1 模式以外的能力暂缓 | 不承诺完整支持 X.680/X.682 |
+| 扩展标记、一般集合运算、表约束 | 暂缓 §§2.6.1–2.6.2 以外的形式 | 不承诺完整支持 X.680/X.682 |
 
 BITS、LENGTH、COUNT、选择器元数据和 BOUNDARY 描述线上编码。SIZE 约束不产生前缀。区分值违规与边界无法确定。编译验证前评审选项类型和挂载位置。相同含义避免引入别名。
 
@@ -260,6 +260,54 @@ RAND 是实际 NAS 实例；VariableValue 为合成实例。固定大小不再�
 对嵌套重复，首轮提案仅含编码规则 §7.1 的两种模式。普通成员见[存在性约束](encoding-rules.zh-CN.md#presence-subtype)。整数见[有限值域](type-system.zh-CN.md#asn1-values)。通用集合表达式暂缓。`CountWhere`、饱和上限和退出检查时点归计划层。线上 `COUNT` 和 `LENGTH` 保持原有职责。
 
 其余成员应保持不受限时，用显式部分规约（`...`）。完整规约中，允许约束为缺失且未列出的成员隐式缺失。SEQUENCE 中按声明顺序列出成员，每个最多一次。CHOICE 中最多要求一个分支存在。见 X.680 §§51.8.6–51.8.10。
+
+<a id="object-sets"></a>
+
+### 2.6.2 Dispatch 与 CHOICE 共用一份关系声明 · RV-06/07 · 提案
+
+**设计决定。** 每个绑定只声明一次类型化键与允许目标的对应关系。查表和值检查从同一批行推导。另行保留如何取得键、如何消费载荷以及发布何种对象的依据。本提案仅覆盖固定版本下有限、封闭的集合。
+
+| 角色 | 作者声明 | 推导出的职责 |
+| --- | --- | --- |
+| Registry | 有名对象集、类、版本、各行及其来源 | 解析当前用法适用的子集。其他规则独立保留。 |
+| Selector | 类型化分量到键列的有序绑定 | 在当前作用域取得证据。关系本身不读取任何位。 |
+| Dispatch | 以入口或作用域内 IE 为目标的关系 | 编译为 C11，带目标索引和移交边界。 |
+| CHOICE | 以局部分支为目标的关系 | 编译为 C4 并核对选中的 `oneof` 成员。接收动作可能不产生值。 |
+
+**标准含义。** [X.681 (02/2021) §§9–14](https://www.itu.int/rec/T-REC-X.681-202102-I/en) 描述信息对象类、对象、对象集、关联表及字段类型。类型字段给出开放类型。只有校验类型到成员的映射后，才能用封闭的 Protobuf 联合表示有限的允许类型集合。成员号、载荷类型和键分别标识不同事物。
+
+[X.682 (02/2021) §§10.1–10.21](https://www.itu.int/rec/T-REC-X.682-202102-I/en) 区分单列的简单表约束与筛选相容行的成员关系约束。以下抽象片段假定所在模块已定义各消息体类型。省略线上分帧和安全保护外壳。十进制码值对应 [NAS 案例](../../validation/nas/nas-schema-mapping.zh-CN.md#relation-cases)。
+
+```asn1
+NAS-ENTRY ::= CLASS {
+    &epd INTEGER,
+    &mt INTEGER,
+    &Body
+}
+
+NasEntries NAS-ENTRY ::= {
+    { &epd 126, &mt 65,  &Body RegistrationRequestBody } |
+    { &epd 126, &mt 86,  &Body AuthenticationRequestBody } |
+    { &epd 126, &mt 88,  &Body AuthenticationRejectBody } |
+    { &epd 46,  &mt 194, &Body EstablishmentAcceptBody } |
+    { &epd 46,  &mt 201, &Body ModificationRequestBody }
+}
+
+PlainMessage ::= SEQUENCE {
+    epd  NAS-ENTRY.&epd  ({NasEntries}),
+    mt   NAS-ENTRY.&mt   ({NasEntries}{@epd}),
+    body NAS-ENTRY.&Body ({NasEntries}{@epd,@mt})
+}
+```
+
+EPD 选择消息族。允许的消息类型随 EPD 确定。消息体须同时符合两列。分别检查三列会误收 (126, 86, AuthenticationRejectBody)。成员关系拒绝它。此处未把任何单列声明为 `UNIQUE`。X.681 的该关键词指定单个标识字段。项目在所属作用域内核对组合键。
+
+**复用边界**
+
+- 本子集的被引用成员使用同一类、同一集合的值字段。`@epd` 从文本最外层结构解析，`@.id` 从最内层包围它的 SEQUENCE 或 SET 解析。禁止跨活动帧按名称搜索。引用不可进入同一 CHOICE 的另一分支。
+- 按 §§10.17–10.18，发起引用的成员缺失时，仅该关系满足。它存在时，所引用的成员必须存在。独立存在性约束仍然适用。尚未读取的键属于证据不可用，不能据此判定缺失。
+- 对受约束的类型字段，§10.21 在引用标识字段时要求唯一选中行。其他情况下标准允许多行。可执行子集要求在任何依赖读取之前确定唯一有效决策。物理顺序、掩码、位宽、方向、错误处理及反向编码需要[项目绑定](encoding-rules.zh-CN.md#relation-binding)。
+- 现有 Registry 还承载长度、存在性等规则。只提取有类型化字段依据的关系，保留对其他规则的引用。不得把整个 Registry 转成 CHOICE 声明，也无需增加 ASN.1 解析器。
 
 ### 2.7 公共数值约束与 Option 分层
 

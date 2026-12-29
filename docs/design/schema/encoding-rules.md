@@ -48,7 +48,7 @@ The oneof above illustrates standard Protobuf object structure only. Typed Selec
 
 ### 5.1 RV-06 · Declaring a selector and its dependent framing
 
-A field occurrence binds constants. Its type declares the remaining key sources. Each CASE determines both the framing and the oneof alternative. These two independent examples use schematic notation. They add no Protobuf options. All widths are bits.
+The use site binds constants. The type declares the remaining key sources. Each value row determines both framing and the local alternative. The two fragments below illustrate the normalized plan, with widths in bits. For author declarations see [§5.2](#relation-binding).
 
 ```text
 Head = parent.take(8)
@@ -64,6 +64,77 @@ CHOICE Unique KEY (StaticLoad(direction), Fact(self.id))
 ```
 
 In Head, A3 advances eight bits and returns Small(3). Compose A0 and 03 once on send. In Entry, both operations use the containing field's direction. Read the ID once. Choose the row before reading L. Decode only the next L octets as body. Encode measures the chosen body and writes L in the same row's width. No row may inspect the still unframed body to choose its own prefix. See [key semantics](semantic-contracts.md#choice-key) and [Load checks](compilation-design.md#ld-s).
+
+<a id="relation-binding"></a>
+
+### 5.2 Shared declaration for entry and alternative selection · PROPOSED
+
+The [object set](language-design.md#object-sets) defines the rows. A use-site binding supplies an ordered key and identifies a target kind. An entry names a message layout. A member names an alternative of the bound `oneof`. The member descriptor supplies its type. Both use the same relation. A simple inline `CASE` is a single-key row. Do not give the same use site two sources of cases.
+
+The option descriptor fixes the row schema in this subset. A set has a version-qualified name and a declared key signature. `selector` occurrences supply columns in signature order. Every row must have that exact signature. `entry` and `member` are mutually exclusive references resolved in the binding's namespace. The alternative can be selected by several keys. Bare names in the examples assume unique resolution. Reference names do not supply wire codes.
+
+**Candidate Protobuf excerpts.** The examples assume repeated file options for object sets and a Profile-level dispatch binding. They show selected rows only. Names are resolved references. The option descriptors, remaining rows, region rules and policy declarations are outside these excerpts.
+
+```protobuf
+option (OBJECT_SET) = {
+  name: "Plain5gmm"
+  column { unsigned_bits: 8 }
+  row { key: 0x56 entry: "AuthenticationRequest" }
+  row { key: 0x58 entry: "AuthenticationReject" }
+};
+option (DISPATCH) = {
+  object_set: "Plain5gmm"
+  selector { field: "message_type" }
+};
+
+option (OBJECT_SET) = {
+  name: "IdentityVariants"
+  column { unsigned_bits: 3 }
+  row { key: 2 member: "five_g_guti" }
+  row { key: 3 member: "imei_or_imeisv" }
+  row { key: 5 member: "imei_or_imeisv" }
+};
+message IdentityExcerpt {
+  optional FiveGsMobileIdentityType type_of_identity = 1;
+  oneof identity {
+    option (CHOICE) = {
+      object_set: "IdentityVariants"
+      selector { field: "type_of_identity" }
+    };
+    FiveGsGutiIdentity five_g_guti = 12;
+    ImeiOrImeisvIdentity imei_or_imeisv = 13;
+  }
+}
+```
+
+The first use assumes the plain 5GMM header has already been established. Its selector refers to the header owner. The entry continues after that header. Bind already-read fields into the result once. The second use refers to the current identity instance. The raw code is retained because the same member accepts 3 and 5. Code 0, when bound to an empty member, still selects that member.
+
+For these use sites the declared signatures are one unsigned 8-bit code and one unsigned 3-bit code respectively. The ePCO signature below is direction followed by an unsigned 16-bit ID. A missing column cannot act as a wildcard. A typed zero is a real key. In the abbreviated examples no unlisted key is authorized by omission.
+
+**Composite key.** The next excerpt binds the Additional list of ePCO. The first component is a typed constant from the containing message. The second is a field of this item. The row supplies the length form before the child is read. The two DL members below are required design targets missing from the pinned union.
+
+```protobuf
+option (OBJECT_SET) = {
+  name: "AdditionalBodies"
+  column { binding: MESSAGE_DIRECTION }
+  column { unsigned_bits: 16 }
+  row { direction: UL key: 0x0023 member: "qos_rules_two_octet_length_support" length_bits: 8 }
+  row { direction: DL key: 0x0023 member: "qos_rules_value" length_bits: 16 }
+  row { direction: UL key: 0x0024 member: "qos_flow_descriptions_two_octet_length_support" length_bits: 8 }
+  row { direction: DL key: 0x0024 member: "qos_flow_descriptions_value" length_bits: 16 }
+};
+```
+
+```protobuf
+// Inside the value oneof of AdditionalParameter
+option (CHOICE) = {
+  object_set: "AdditionalBodies"
+  selector { binding: MESSAGE_DIRECTION }
+  selector { field: "container_identifier" }
+};
+```
+
+Here `direction` and `key` are the two columns of the row key. The Profile fixes the list phase, big-endian order, octet unit and value-only coverage. Encode and Decode are independent of UL and DL. Neither operation accepts caller direction. Reject an unresolved static direction unless all admissible directions give the same complete decision. A new row cannot override a conflicting legacy width. See [Load](compilation-design.md#ld-table) and [cases](../../validation/nas/nas-schema-mapping.md#relation-cases).
 
 ## 6. SEQUENCE OF, COUNT, LENGTH and BOUNDARY
 

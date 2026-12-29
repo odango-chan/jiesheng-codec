@@ -104,6 +104,8 @@ Schema Language → DescriptorSet / SourceContract → Load → CoreSyntax IR �
 
 **有限设计检查。** RV-01 枚举全部 8 个三位操作码。区间和排除表达的正常域一致。两种推导的修改域均为 3–6。三位适配器的 256 个八位组中，8 个满足低位填充为零。RV-03 将标志缺失、假、真分别与地址缺失或长度 0、15、16、17 组合。并集与已知标志守卫加 SIZE 的结果在全部 15 组上一致，仅 2 组通过。这些检查仅比较谓词，未执行编译器或解码器。
 
+**RV-06/07 · 公共选择关系。** [对象集](language-design.zh-CN.md#object-sets) → [线上绑定](encoding-rules.zh-CN.md#relation-binding) → [C4/C11 关系](semantic-contracts.zh-CN.md#row-semantics) → [LD-TABLE](compilation-design.zh-CN.md#ld-table) → [Rust 索引](../generic-codec/rust-runtime.zh-CN.md#row-index) → [REL-P1–P6](../../verification/formal/formal-verification.zh-CN.md#relation-proof) → [NAS 案例](../../validation/nas/nas-schema-mapping.zh-CN.md#relation-cases)。正向与反向分别核验。
+
 ## 4. 每项语义特性需要四类关联工件
 
 每个 Language 特性或构造器都维护四种相互关联的描述：

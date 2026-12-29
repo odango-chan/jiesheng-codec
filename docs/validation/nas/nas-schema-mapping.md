@@ -552,6 +552,32 @@ The last two rows instantiate [Modification Request](../../../examples/NAS/schem
 - Match the 15 direct 7B sites in nas_5gsm.proto (7 UL, 8 DL). Compare the 16 registry rows plus default with [TS 24.008 V19.5.0 §10.5.6.3](https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/19.05.00_60/ts_124008v190500p.pdf#page=659) over 131,072 direction/ID pairs. L16 applies to 0041,0051,0056 both ways and additionally 0023,0024,0030,0031,0032 DL. All widths agree. This says nothing about legality or typed branch coverage.
 - Per direction the container table covers 0001–002B, 0030–0032, 0035–0041, 0047–004A, 0050–0052, 0056–0058 and FF00–FFFF (325 codes including reserved and operator codes). These do not intersect the four checked protocol IDs C021, C023, C223, 8021. The 65,207 remaining codes are unclassified by this comparison. Do not infer rejection or complete namespace coverage.
 
+<a id="relation-cases"></a>
+
+#### RV-06/07 · One relation across NAS selection sites · PROPOSED
+
+**Evidence boundary.** Use the [declared relation](../../design/schema/language-design.md#object-sets), [admission checks](../../design/schema/compilation-design.md#ld-table), [REL-P1–P6](../../verification/formal/formal-verification.md#relation-proof) and [Profile #27 §§3.3.1, 7.3](https://github.com/odango-chan/jiesheng-codec/pull/27). This comparison uses the vendored 73b5a7c snapshot at 9b825fa and the width note in TS 24.008 cited above. The TS 24.501 V19.6.2 message and identity bindings here are source observations. Independent clause confirmation for this audit remains open.
+
+**Static extraction and arithmetic**
+
+1. Read each `nas_message` block in [5GMM](../../../examples/NAS/schema/nas_5gmm.proto) and [5GSM](../../../examples/NAS/schema/nas_5gsm.proto). Parse decimal and hexadecimal literals numerically. Keep the [envelope](../../../examples/NAS/schema/nas_5gmm.proto#L7277-L7309) separate. The ordinary code sets equal the nonzero message-type enum sets in [5GMM](../../../examples/NAS/schema/nas_5gmm_common.proto#L42-L83) and [5GSM](../../../examples/NAS/schema/nas_5gsm_common.proto#L49-L69). This checks sets, not the meaning of each name.
+2. Compare a linear scan of applicable rows with an index at `256 × EPD + messageType` over all 65,536 pairs of octets after plain-header classification. There are 37 + 20 unique hits, 65,479 misses and no disagreement. A miss here describes only this snapshot. The current codes happen to be disjoint across families. This cannot justify omitting the family or its header layout.
+3. In the five-row Language example form the product of 2 EPDs, 5 message codes and 5 bodies. All 50 pass separate column tests. Only 5 are rows. For the [identity enum](../../../examples/NAS/schema/nas_5gmm_ies.proto#L1126-L1135), [members](../../../examples/NAS/schema/nas_5gmm_ies.proto#L1347-L1443) and [typed conditions](../../../examples/NAS/schema/nas_rules.proto#L3351-L3449), keys 0–7 map to fields 18, 14, 12, 13, 15, 13, 16, 17. All 256 first octets agree on the low-bit decision. Of 56 code/member pairs, 8 match. This excludes upper-bit and carrier legality checks.
+4. Recheck [the width rule](../../../examples/NAS/schema/nas_rules.proto#L38-L142) across 131,072 pairs. Exactly 11 use L16. For the four proposed 0023/0024 rows, cross 2 directions, 2 IDs, 2 widths and 4 distinct target members. Exactly 4 of 32 tuples satisfy the target design. The two DL members remain absent from v8.
+
+**Required execution witnesses · NOT RUN**
+
+| ID | Input or mutation | Required observation |
+| --- | --- | --- |
+| REL-01 | `7E 00 56` vs `7E 00 58` | Distinct entries at bit 24. The first prefix still needs a body. |
+| REL-02 | `7E 01 56` vs `7E 00` | Protected path without dispatch on 56 versus short key. Neither permits a plain unknown fallback. |
+| REL-03 | Offer Authentication Reject under key 7E/56 on Encode | Reject the cross-row combination before publication. |
+| REL-04 | Registration Request #7, first identity octet F2 | Select #12. Check high bits within the same octet. Preserve one consuming edge. |
+| REL-05 | Shared member #13 with key 3, 5 or no distinguishing evidence | Preserve each supplied code. Reject unresolved inversion. A selected #18 is distinct from no member. |
+| REL-06 | Bind SC-06 and SC-07 to their carriers | UL support and DL rules use different widths and targets. Reject a full typed claim with either DL target missing. |
+| REL-07 | Permute rows, then add a competing body for key 7E/56 | Permutation is invisible. The duplicate blocks admission even if one body would fail to parse. |
+| REL-08 | Optional payload absent, then present without a required reference. Inject failure after entry transfer. | Relation alone passes the absent case. Reject the missing reference when present. On failure discard staged facts and retain charges. |
+
 <a id="qos-cases"></a>
 
 ### 4.1.12 NAS-R04 · COUNT, lists and suffixes · PROPOSED

@@ -29,7 +29,7 @@ Identify fields by qualified type and field number. Scope selects the instance b
 | Root and occurrences | Translation | Load rejection |
 |---|---|---|
 | nas_file 8 | Registry indexes versions, IDs and payloads and resolves references. | Duplicate IDs, mistyped edges or recursion without descent. |
-| nas_message 58 | C11 dispatches by family, direction and selector. C2 orders mandatory fields. | Active key collisions or ambiguous order. |
+| nas_message 58 | C11 resolves the envelope first. The 37 + 20 ordinary entries use family and type. Bind direction where determined. C2 orders mandatory fields. | A protected wrapper is treated as a plain row or direction is assumed before selection. |
 | nas_ie 177 | C8 reuses a value plan. C3 intersects resolved bounds. Conflict separates transcription and enforcement. | Empty intersection or indeterminate extent. |
 | nas_wire 236 | C7 reconciles masks, positions and extent. C2 concatenates. | Duplicate writes, unclassified gaps, overflow. |
 | nas 1930 | Field distinguishes occurrences, inner values and decode-only metadata. Frame selects framing, then C1/C8 and rules. | Incompatible type, unknown width, required absence indistinguishable from zero. |
@@ -79,7 +79,7 @@ Let p and e be bit cursor and exclusive parent end, W owned bits and F available
 | C8 Nested | Enter child / return after encoding | Induct on plan height, export only declared facts on pop | Read a sibling instance |
 | C9 OpaqueBytes | Retain slice / emit unchanged | Pointwise equality and equal length | Drop leading zero |
 | C10 Delegate | Bounded external call / check returned extent | Conditional on interface contract, prove handoff, error and budget behavior only | Delegate consumes one byte too few |
-| C11 Dispatch | Resolve registry / emit primary key | Partial function per context, total on supported keys, idempotent alias normalization | Short key shadows longer key |
+| C11 Dispatch | [Resolve entries](../schema/semantic-contracts.md#row-semantics) and emit an authorized key | Deterministic per binding, total on supported keys, idempotent alias normalization | A short key shadows a longer key or an inverse loses a meaningful code. |
 
 
 ### 5.1 Reconciling the ten historical forms

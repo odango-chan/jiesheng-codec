@@ -110,6 +110,17 @@ rule = R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT
 
 See [§4.5](semantic-contracts.md#choice-key) and [receiver binding](#ld-r).
 
+<a id="ld-table"></a>
+
+#### 9.3.1 LD-TABLE · Finite object set admission · PROPOSED
+
+Input is a [versioned relation](language-design.md#object-sets) and its use sites. Output is a resolved row set per binding for [C4 or C11](semantic-contracts.md#row-semantics). Apply LD-S and LD-U together.
+
+1. Resolve class, object set, key arity, order, units, field types and target kind. Resolve a member within its bound union and an entry within its registry. Check references against the same class and set. Reject dangling, cross-alternative, conflicting or circular bindings. Preserve revision, source locations and stable CaseId through specialization.
+2. Join independently declared predicates on the complete typed key within one owner. Check every reachable partition for one effective target, framing and disposition. A column default can fill only that column. A width default cannot supply a body. An unavailable direction may be eliminated only by proving equal decisions and observations for all possible bindings.
+3. Prove each read is dominated by its evidence. Resolve the envelope before the family layout and the local row before its dependent L. Reject reliance on a later body to find that body's boundary. Preserve every required branch. A known missing branch requires LD-U scope treatment and cannot fall through to unknown.
+4. Construct a forward index and a reverse multimap. Verify send coverage with explicit key evidence or justified aliases. Bound partitions, storage and lookup work. Exceeding the analysis limit blocks admission. Never silently drop rows. Publish both views atomically with the manifest, or report the binding, conflicting rows and a witness key when available.
+
 <a id="ld-c"></a>
 
 ### 9.4 LD-C · Case-specific COUNT admission · PROPOSED

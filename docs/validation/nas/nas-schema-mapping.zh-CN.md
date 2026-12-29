@@ -555,6 +555,32 @@ Acc#19 = (Additional, DL, 0023) → (DL23, L16, RulesValue,      exactChild)
 - 核对 nas_5gsm.proto 中 15 个直接 7B 使用点（7 UL、8 DL）。按 [TS 24.008 V19.5.0 §10.5.6.3](https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/19.05.00_60/ts_124008v190500p.pdf#page=659) 比较注册表 16 行及默认值，覆盖 131,072 个方向/ID 组合。双向的 0041,0051,0056 使用 L16，DL 另有 0023,0024,0030,0031,0032。宽度全部一致。该比较不判定合法性或值分支覆盖。
 - 每方向容器表覆盖 0001–002B、0030–0032、0035–0041、0047–004A、0050–0052、0056–0058 和 FF00–FFFF（325 个代码，含保留及运营商代码）。与核对的四个协议 ID C021、C023、C223、8021 无交集。此比较未分类其余 65,207 个代码。不得据此推导拒绝或命名空间已完整覆盖。
 
+<a id="relation-cases"></a>
+
+#### RV-06/07 · 各 NAS 选择位置共用关系 · 提案
+
+**证据边界。** 结合[关系声明](../../design/schema/language-design.zh-CN.md#object-sets)、[准入检查](../../design/schema/compilation-design.zh-CN.md#ld-table)、[REL-P1–P6](../../verification/formal/formal-verification.zh-CN.md#relation-proof)及 [Profile #27 §§3.3.1、7.3](https://github.com/odango-chan/jiesheng-codec/pull/27)评审。对照采用 9b825fa 中固定的 73b5a7c 快照和上述 TS 24.008 位宽注释。这里 TS 24.501 V19.6.2 的消息与身份绑定来自源声明观察。本次审查尚需独立复核对应条文。
+
+**静态提取与算术检查**
+
+1. 读取 [5GMM](../../../examples/NAS/schema/nas_5gmm.proto) 与 [5GSM](../../../examples/NAS/schema/nas_5gsm.proto) 的每个 `nas_message` 块。十进制与十六进制均按数值解析。[外壳](../../../examples/NAS/schema/nas_5gmm.proto#L7277-L7309)单列。普通消息码集合分别等于 [5GMM](../../../examples/NAS/schema/nas_5gmm_common.proto#L42-L83) 和 [5GSM](../../../examples/NAS/schema/nas_5gsm_common.proto#L49-L69) 非零消息类型枚举集合。此处只检查集合，未校验每个名称的含义。
+2. 普通头分类后遍历 65,536 个八位组对，比较逐行扫描和 `256 × EPD + messageType` 索引。唯一命中 37 + 20 个，未命中 65,479 个，无差异。未命中只针对本快照。当前两族码值恰好互斥，不能据此省略消息族及其头部布局。
+3. 对 Language 五行示例取 2 个 EPD、5 个消息码和 5 种消息体的笛卡尔积。全部 50 组通过独立列检查，仅 5 组属于原表。关联[身份枚举](../../../examples/NAS/schema/nas_5gmm_ies.proto#L1126-L1135)、[成员](../../../examples/NAS/schema/nas_5gmm_ies.proto#L1347-L1443)与[类型化条件](../../../examples/NAS/schema/nas_rules.proto#L3351-L3449)，键 0–7 映射至字段 18、14、12、13、15、13、16、17。全部 256 个首八位组的低位选择一致。56 个码值与成员组合中 8 个匹配。未检验高位和载体合法性。
+4. 在 131,072 对上复核[位宽规则](../../../examples/NAS/schema/nas_rules.proto#L38-L142)。恰有 11 对使用 L16。对 0023/0024 的四行提案，交叉 2 个方向、2 个 ID、2 种位宽和 4 个不同目标成员。32 组中恰有 4 组满足目标设计。v8 仍缺少两个 DL 成员。
+
+**待执行见证 · 未运行**
+
+| ID | 输入或变异 | 期望观察 |
+| --- | --- | --- |
+| REL-01 | `7E 00 56` 与 `7E 00 58` | 位 24 处进入不同入口。首个前缀仍需消息体。 |
+| REL-02 | `7E 01 56` 与 `7E 00` | 前者进入保护路径，不按 56 分派。后者键截断。均不可用普通未知回退。 |
+| REL-03 | 编码时在 7E/56 下提供 Authentication Reject | 发布前拒绝跨行组合。 |
+| REL-04 | Registration Request #7，身份首八位组 F2 | 选中 #12。在同一八位组内核对高位。仅一个消费边。 |
+| REL-05 | 共享成员 #13 分别给出键 3、5 或无区分证据 | 保留各自码值。拒绝无法确定的反向选择。选中 #18 区别于未选成员。 |
+| REL-06 | 将 SC-06 和 SC-07 绑定到相应载体 | UL 支持指示和 DL 规则的位宽及目标均不同。任一 DL 目标缺失即拒绝完整类型化支持声明。 |
+| REL-07 | 置换各行，再为键 7E/56 增加竞争消息体 | 置换不影响结果。即使一个消息体将解析失败，重键仍阻断准入。 |
+| REL-08 | 可选载荷先缺失，再提供载荷但缺必需引用。入口移交后注入失败。 | 缺失时仅该关系通过。存在时拒绝缺少必需引用。失败丢弃暂存事实并保留计费。 |
+
 <a id="qos-cases"></a>
 
 ### 4.1.12 NAS-R04 · COUNT、列表及尾部 · 提案

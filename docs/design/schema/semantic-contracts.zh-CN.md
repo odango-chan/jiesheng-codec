@@ -731,9 +731,30 @@ OpaqueBytes 不调用其他 Codec，也不声称内部消息有效。其语义�
 
 ### 4.12 Dispatch
 
-DispatchSpec 定义 Selector 提取、Selector 值域、唯一注册表映射，以及未知/歧义行为。Load 必须证明注册表键在当前活动作用域内唯一。Decode 只读取 Selector Region，在同一个 ProfilePlan 中选择一个 MessageEntry 或当前作用域的 IE 目标，再在选定消息边界内解码 remainder。Encode 要求值的 MessageId 唯一映射到 Selector，并一致输出 Selector。
+DispatchSpec 定义提取方式、值域、目标和未知键规则。Load 证明完整键最多标识一个活动目标。Decode 在同一 ProfilePlan 内选择 MessageEntry 或作用域内的 IE。将准确的剩余区域和已建立的证据移交目标。Encode 要求在给定绑定下完整类型化输入具有唯一发送键。仅当 MessageId 可确定该键时，才可只使用 MessageId。
 
 仅当 Selector 读取、错误、边界和观察结果等价时，Dispatch 才能规范化为 Choice。未匹配的 Selector 必须拒绝。§4.7.1 中显式注册的有界回退属于匹配。
+
+<a id="row-semantics"></a>
+
+#### 4.12.1 公共关系与独立执行 · RV-06/07 · 提案
+
+固定版本及绑定 u，其中含入口、所属路径、阶段、静态事实与操作。R 为适用于 u 的有限源行集。行 r 具有稳定身份、类型化键谓词 P、目标及分帧、归属、处置元数据。动态键 k 仅在依赖全部成功后有定义。x 表示解码候选输出或编码输入值。
+
+```text
+M(u,k) = { r ∈ R | P(r,u,k) }
+Allowed(u,k,x) ⇔ ∃ r ∈ M(u,k), accepts(r,x)
+SendKeys(u,x) = { k | ∃ r ∈ M(u,k), choose(u,k) = Value(r.id)
+                       and accepts(r,x) and writable(u,k,x) }
+```
+
+`accepts` 检查目标归属与行的值约束。`writable` 检查静态分量、可表示性及全部输入证据。`Allowed` 描述载荷及引用均存在时的关系。先应用[独立缺失规则](language-design.zh-CN.md#object-sets)。这些表达式只涉及值，不读取游标。
+
+- **解码。** 键完整后，`choose` 采用唯一行或该位置声明的未命中策略。输入截断、证据不可用、已知目标不支持和已选消息体非法有不同失败路径，均非未命中。显式无值动作独立于 `Allowed`。任何依赖宽度或读取之前固定同一行。仅所属边推进。
+- **编码。** `SendKeys` 为空则拒绝。多键时须补足类型化证据，或在语义等价别名中采用声明的规范选择。重新核对正向决策。规范化不得抹去有意义的差异。禁止依赖映射迭代顺序。
+- **唯一性。** 本子集要求有效行互斥。导入已有 C4 优先级规则时，先按 §4.5.1 扣除更高优先级的域，再证明保留声明的优先行为。无序对象集不提供优先级。可达行有歧义即拒绝准入，即使试解消息体可以区分也不例外。
+
+C4 发布局部分支。C11 绑定新目标及其后续执行。共享索引要求键域和适用行相同。替换执行器还须按 §16 证明入口身份、结果、游标、位归属、诊断、成本和回退均相同。
 
 ## 5. 独立协议规格
 

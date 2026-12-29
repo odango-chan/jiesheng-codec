@@ -104,6 +104,8 @@ This is a crosswalk, not a claim that every candidate option or Rust module is i
 
 **Finite design checks.** For RV-01, enumerate all 8 three-bit operation codes. The interval and exclusion agree on the normal domain. Both derived change domains equal 3–6. For the three-bit adapter, 8 of 256 octets have zero low padding. For RV-03, combine an absent, false or true flag with an absent address or lengths 0, 15, 16 and 17. The union and the known-flag guard with SIZE agree on all 15 cases. Only 2 pass. These checks compare predicates. They do not exercise a compiler or decoder.
 
+**RV-06/07 · Shared selection relation.** [Object set](language-design.md#object-sets) → [wire binding](encoding-rules.md#relation-binding) → [C4/C11 relation](semantic-contracts.md#row-semantics) → [LD-TABLE](compilation-design.md#ld-table) → [Rust indexes](../generic-codec/rust-runtime.md#row-index) → [REL-P1–P6](../../verification/formal/formal-verification.md#relation-proof) → [NAS cases](../../validation/nas/nas-schema-mapping.md#relation-cases). Check the forward and reverse directions separately.
+
 ## 4. Four linked artifacts per feature
 
 For every language feature or constructor, maintain:

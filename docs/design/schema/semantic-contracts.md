@@ -706,9 +706,30 @@ Delegation creates an explicit trust boundary; it must not be mislabeled as opaq
 
 ### 4.12 Dispatch
 
-DispatchSpec defines selector extraction, selector domain, unique registry mapping, and unknown/ambiguous behavior. Load proves registry keys unique within each active scope. Decode reads only selector region, selects a MessageEntry or a scoped IE target within the same ProfilePlan, then decodes the remainder under the selected message boundary. Encode requires the value's MessageId to map to exactly one selector and emits the selector consistently.
+DispatchSpec defines extraction, domain, target and the unknown-key rule. Load proves that a complete key identifies at most one active target. Decode selects a MessageEntry or scoped IE in the same ProfilePlan. Transfer the exact remaining region and established evidence to the target. Encode requires a unique send key for the complete typed input under its binding. MessageId alone suffices only where it determines that key.
 
 Dispatch may normalize to Choice only if selector read, errors, boundaries, and observations are equivalent. An unmatched selector fails closed. An explicit bounded fallback in §4.7.1 is a registered match.
+
+<a id="row-semantics"></a>
+
+#### 4.12.1 Common relation, separate executions · RV-06/07 · PROPOSED
+
+Fix a revision and binding u consisting of the entry, owner path, phase, static facts and operation. Let R be the finite source rows applicable to u. A row r has a stable identity, typed key predicate P, target and framing, ownership and disposition metadata. The dynamic key k is defined only after its dependencies succeed. Let x be an output candidate on Decode or a supplied value on Encode.
+
+```text
+M(u,k) = { r ∈ R | P(r,u,k) }
+Allowed(u,k,x) ⇔ ∃ r ∈ M(u,k), accepts(r,x)
+SendKeys(u,x) = { k | ∃ r ∈ M(u,k), choose(u,k) = Value(r.id)
+                       and accepts(r,x) and writable(u,k,x) }
+```
+
+Here `accepts` checks target membership and the row's value constraints. `writable` checks static components, representation and all supplied evidence. `Allowed` describes a present payload with present references. Apply [the separate absence clauses](language-design.md#object-sets) before this relation. These expressions operate on values without reading the cursor.
+
+- **Decode.** On a complete key, `choose` uses the unique row or the site's declared miss policy. Incomplete input, unavailable evidence, an unsupported known target and a malformed selected body have distinct failure paths. None is a miss. An explicit non-value action is separate from `Allowed`. Freeze one row before any dependent width or read. Only the owning edge advances.
+- **Encode.** Empty `SendKeys` rejects. With several keys require further typed evidence or a declared canonical choice among semantically equivalent aliases. Recheck the forward decision. Canonicalization may never erase a meaningful distinction. Do not rely on map iteration order.
+- **Uniqueness.** This subset uses disjoint effective rows. If an existing C4 priority rule is imported, first subtract earlier domains as in §4.5.1 and prove preservation of the declared priority behavior. An unordered object set supplies no priority. Ambiguous reachable rows fail admission even if trial parsing could distinguish their bodies.
+
+C4 publishes a local alternative. C11 binds a new target and its continuation. Sharing an index requires identical key domains and applicable rows. Replacing one executor with the other additionally requires equal entry identity, results, cursor, bit claims, diagnostics, cost and rollback under §16.
 
 ## 5. Independent protocol specifications
 

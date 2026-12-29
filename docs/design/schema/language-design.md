@@ -142,7 +142,7 @@ Scope covers the eight core types in §2, constraints, composition, name resolut
 | X.680 §§13–16, §25.5, X.683 | Definitions, references and parameterization | Use Protobuf imports and qualified types. A nested header retains its path. `COMPONENTS OF` would expand components. Defer expansion and general type parameters. |
 | X.680 §§19, 22 | Named numbers and named bits | Optional vocabulary for documentation and display. Names alone cannot constrain the domain, assign a wire code or permit trimming significant zeros. See [examples](type-system.md#asn1-values). |
 | X.680 §25.12 | `DEFAULT` gives omission the specified abstract value. | Require this equivalence before using the term. Preserve observed absence separately where needed. Never infer a default from a Protobuf scalar getter. |
-| X.681 and X.682 §10 | Information objects, table constraints and component relations | A typed key can relate an identifier to a type. The project still needs direction, evidence availability, unique selection, span ownership and unknown-key handling. Defer general tables. |
+| X.681 §§9–14 and X.682 §10 | Information objects, table constraints and component relations | [§2.6.2](#object-sets) proposes a finite subset. General information object notation remains deferred. |
 | X.682 §11 | `CONTAINING` and `ENCODED BY` describe encoded contents. | Reserve these names for matching contents constraints. The latter requires an object identifier. An opaque payload, a Profile reference or a delegate name alone supplies no such guarantee. |
 | X.682 §9 | `CONSTRAINED BY` introduces a user-defined constraint. | The [EBI projection](encoding-rules.md#match-authoring) needs a typed project definition. A standard keyword cannot define the traversal. |
 
@@ -176,7 +176,7 @@ Compare the two fixtures in §2 with the following target. Keep the pinned input
 | OPTIONAL, DEFAULT | Native presence and explicit default contract | Distinct from M/C/O; defaults do not automatically determine wire omission |
 | WITH COMPONENT, WITH COMPONENTS | All items, or named fields and alternatives | See §2.6.1 for the difference from a wire presence condition |
 | FROM, PATTERN | Alphabet and pattern constraints | Defer until required by a protocol |
-| Extension markers, general set algebra, table constraints | Deferred beyond the patterns in §2.6.1 | No commitment to complete X.680/X.682 support |
+| Extension markers, general set algebra, table constraints | Defer forms outside §§2.6.1–2.6.2 | No commitment to complete X.680/X.682 support |
 
 BITS, LENGTH, COUNT, selector metadata and BOUNDARY describe the wire. A SIZE constraint supplies no prefix. Keep a value violation distinct from an indeterminate boundary. Review each option's type and attachment point before compilation. Avoid aliases for the same meaning.
 
@@ -260,6 +260,54 @@ Declare the permitted values of a type or a particular use of that type. A reusa
 For nested repetitions limit the initial proposal to the two shapes in §7.1 of Encoding Rules. For ordinary components see [presence restrictions](encoding-rules.md#presence-subtype). For integers see [finite domains](type-system.md#asn1-values). General set expressions remain deferred. `CountWhere`, saturation limits and exit timing belong to the plan. Wire `COUNT` and `LENGTH` keep their existing roles.
 
 Use an explicit partial specification (`...`) when other components must remain unrestricted. In a full specification, omitted components that can be constrained absent are implicitly absent. For a SEQUENCE, name components once in declaration order. For a CHOICE, at most one alternative can be required present. See X.680 §§51.8.6–51.8.10.
+
+<a id="object-sets"></a>
+
+### 2.6.2 One declared relation for Dispatch and CHOICE · RV-06/07 · PROPOSED
+
+**Decision.** Declare which typed keys admit which targets once per binding. Derive the lookup and the value check from the same rows. Retain separate evidence for how to acquire the key, how to consume the payload and which object to publish. This proposal covers finite, closed sets at a fixed revision.
+
+| Role | Author declares | Derived responsibility |
+| --- | --- | --- |
+| Registry | Named object set, class, revision, rows and their provenance | Resolve the subset applicable to this use. Preserve unrelated rules separately. |
+| Selector | Ordered bindings from typed components to key columns | Obtain evidence in the current scope. A relation alone reads no bits. |
+| Dispatch | A relation whose target is an entry or a scoped IE | Compile C11 with a target index and a handoff boundary. |
+| CHOICE | A relation whose target is a local alternative | Compile C4 and check the selected `oneof` member. A receive action may produce no value. |
+
+**Standard meaning.** [X.681 (02/2021) §§9–14](https://www.itu.int/rec/T-REC-X.681-202102-I/en) describes the information object class, objects, object sets, associated table and field types. A type field gives an open type. A finite set of permitted types can be represented by a closed Protobuf union only after a checked mapping to members. A member number, a payload type and a key remain distinct identities.
+
+[X.682 (02/2021) §§10.1–10.21](https://www.itu.int/rec/T-REC-X.682-202102-I/en) distinguishes a simple table constraint on one column from a component relation selecting compatible rows. The following abstract fragment assumes body types supplied by the enclosing module. It omits wire framing and the protected envelope. Decimal codes correspond to the [NAS cases](../../validation/nas/nas-schema-mapping.md#relation-cases).
+
+```asn1
+NAS-ENTRY ::= CLASS {
+    &epd INTEGER,
+    &mt INTEGER,
+    &Body
+}
+
+NasEntries NAS-ENTRY ::= {
+    { &epd 126, &mt 65,  &Body RegistrationRequestBody } |
+    { &epd 126, &mt 86,  &Body AuthenticationRequestBody } |
+    { &epd 126, &mt 88,  &Body AuthenticationRejectBody } |
+    { &epd 46,  &mt 194, &Body EstablishmentAcceptBody } |
+    { &epd 46,  &mt 201, &Body ModificationRequestBody }
+}
+
+PlainMessage ::= SEQUENCE {
+    epd  NAS-ENTRY.&epd  ({NasEntries}),
+    mt   NAS-ENTRY.&mt   ({NasEntries}{@epd}),
+    body NAS-ENTRY.&Body ({NasEntries}{@epd,@mt})
+}
+```
+
+The EPD selects a family. The allowed message types then depend on EPD. The body must agree with both. Testing three columns independently would accept the tuple (126, 86, AuthenticationRejectBody). The relation rejects it. No column is declared `UNIQUE` here. In X.681 that keyword identifies an individual field. The project checks the tuple within its scope.
+
+**Limits of reuse**
+
+- In this subset the referenced components use value fields of the same class and set. Resolve `@epd` from the outermost textual structure and `@.id` from the innermost enclosing SEQUENCE or SET. Do not search by name across live frames. A reference cannot reach another alternative of the same CHOICE.
+- Under §§10.17–10.18 an absent referencing component satisfies the relation alone. A present one requires its referenced components. Independent presence constraints still apply. An unread key is unavailable evidence, never proof of absence.
+- For a constrained type field, §10.21 requires one selected row when an identifier field is referenced. Otherwise multiple rows can satisfy the standard. The executable subset requires one effective decision before any dependent read. Physical order, masks, width, direction, error handling and inverse encoding require [project bindings](encoding-rules.md#relation-binding).
+- The existing Registry also carries length, presence and other rules. Extract only relations backed by typed fields. Preserve their references to those rules. Do not convert the whole Registry into CHOICE declarations or add an ASN.1 parser.
 
 ### 2.7 Shared numeric constraints and option layering
 

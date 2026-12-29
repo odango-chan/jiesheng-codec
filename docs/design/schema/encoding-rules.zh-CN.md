@@ -48,7 +48,7 @@ flowchart TD
 
 ### 5.1 RV-06 · 声明选择键及依赖该键的分帧规则
 
-字段出现位置绑定常量。字段类型声明其余键来源。每个 CASE 同时确定分帧规则与 oneof 分支。下面两个独立示例采用示意记法。未增加 Protobuf 选项。宽度单位均为位。
+使用位置绑定常量。类型声明其余键来源。每个值行同时确定分帧和局部分支。下列两段展示规范化计划，宽度单位为位。作者声明见 [§5.2](#relation-binding)。
 
 ```text
 Head = parent.take(8)
@@ -64,6 +64,77 @@ CHOICE Unique KEY (StaticLoad(direction), Fact(self.id))
 ```
 
 Head 中 A3 推进八位并返回 Small(3)。发送时一次合成 A0 和 03。Entry 的收发均使用所属字段绑定的方向。ID 只读一次。先定行，再读 L。仅将后续 L 个八位组作为 body 解码。Encode 计量所选 body，按同一行的宽度写 L。禁止读取尚未分帧的 body 来选择自身前缀。见[键语义](semantic-contracts.zh-CN.md#choice-key)和[加载检查](compilation-design.zh-CN.md#ld-s)。
+
+<a id="relation-binding"></a>
+
+### 5.2 入口与分支选择的统一声明 · 提案
+
+[对象集](language-design.zh-CN.md#object-sets)定义各行。使用位置的绑定提供有序键并指明目标类别。入口指定消息布局。成员指定已绑定 `oneof` 的分支，由成员描述符提供类型。二者使用同一种关系。简单的内联 `CASE` 对应单键行。同一使用位置禁止同时提供两份分支来源。
+
+本子集由选项描述符固定行结构。每个集合有带版本限定的名称及声明的键签名。`selector` 按签名次序提供各列。每行必须严格符合签名。`entry` 与 `member` 为互斥引用，在绑定的命名空间中解析。多个键可以选择同一分支。示例短名假定可唯一解析。引用名不能给出线上码值。
+
+**候选 Protobuf 摘录。** 示例假定用可重复文件选项声明对象集，在 Profile 层绑定分派。仅展示部分行。名称均须解析到明确引用。摘录省略选项描述符、其余行、区域规则及策略声明。
+
+```protobuf
+option (OBJECT_SET) = {
+  name: "Plain5gmm"
+  column { unsigned_bits: 8 }
+  row { key: 0x56 entry: "AuthenticationRequest" }
+  row { key: 0x58 entry: "AuthenticationReject" }
+};
+option (DISPATCH) = {
+  object_set: "Plain5gmm"
+  selector { field: "message_type" }
+};
+
+option (OBJECT_SET) = {
+  name: "IdentityVariants"
+  column { unsigned_bits: 3 }
+  row { key: 2 member: "five_g_guti" }
+  row { key: 3 member: "imei_or_imeisv" }
+  row { key: 5 member: "imei_or_imeisv" }
+};
+message IdentityExcerpt {
+  optional FiveGsMobileIdentityType type_of_identity = 1;
+  oneof identity {
+    option (CHOICE) = {
+      object_set: "IdentityVariants"
+      selector { field: "type_of_identity" }
+    };
+    FiveGsGutiIdentity five_g_guti = 12;
+    ImeiOrImeisvIdentity imei_or_imeisv = 13;
+  }
+}
+```
+
+第一处假定已识别普通 5GMM 头。选择器引用头部所属实例。入口从头部之后继续，已读取字段仅绑定一次。第二处引用当前身份实例。由于同一成员允许 3 和 5，须保留原始码值。码值 0 若绑定空成员，仍表示选中该成员。
+
+上述两处声明的签名依次为单个无符号 8 位码、单个无符号 3 位码。下方 ePCO 签名为方向及无符号 16 位 ID。缺少列不能充当通配符。类型化零值是有效键。示例省略的键不因省略而获得授权。
+
+**组合键。** 下例绑定 ePCO 的 Additional 列表。第一分量为所属消息给出的类型化常量。第二分量为当前项字段。行在读取子项前确定长度格式。下列两个 DL 成员是设计要求，固定联合中尚无对应定义。
+
+```protobuf
+option (OBJECT_SET) = {
+  name: "AdditionalBodies"
+  column { binding: MESSAGE_DIRECTION }
+  column { unsigned_bits: 16 }
+  row { direction: UL key: 0x0023 member: "qos_rules_two_octet_length_support" length_bits: 8 }
+  row { direction: DL key: 0x0023 member: "qos_rules_value" length_bits: 16 }
+  row { direction: UL key: 0x0024 member: "qos_flow_descriptions_two_octet_length_support" length_bits: 8 }
+  row { direction: DL key: 0x0024 member: "qos_flow_descriptions_value" length_bits: 16 }
+};
+```
+
+```protobuf
+// Inside the value oneof of AdditionalParameter
+option (CHOICE) = {
+  object_set: "AdditionalBodies"
+  selector { binding: MESSAGE_DIRECTION }
+  selector { field: "container_identifier" }
+};
+```
+
+此处 `direction` 和 `key` 是行键的两列。Profile 固定列表阶段、大端序、八位组单位和仅覆盖值的范围。Encode 与 Decode 均可处理 UL 或 DL。两种操作都不接收调用方方向。静态方向未确定时，除非所有可能方向给出完全相同的决策，否则拒绝准入。新增行不能覆盖冲突的旧位宽。见[加载](compilation-design.zh-CN.md#ld-table)和[案例](../../validation/nas/nas-schema-mapping.zh-CN.md#relation-cases)。
 
 ## 6. SEQUENCE OF、COUNT、LENGTH 与 BOUNDARY
 

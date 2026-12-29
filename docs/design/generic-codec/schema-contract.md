@@ -134,6 +134,8 @@ Sections 2–8 define the source language. The table specifies semantic informat
 
 Add a constructor only for reusable wire semantics that existing constructors cannot express compositionally.
 
+The [finite object set proposal](../schema/language-design.md#object-sets) changes the way selection is declared. A versioned adapter may derive rows from message options, discriminators and typed Registry predicates. Retain original rule IDs and source locations. A direct object set and a derived table may be compared during migration. Only one may govern execution. Never infer a row from notes, message names or field order. A rule that constrains length, recovery or applicability retains its own contract.
+
 ## 11. Load contract for conditions and presence
 
 ### 11.1 One declaration, separate decisions

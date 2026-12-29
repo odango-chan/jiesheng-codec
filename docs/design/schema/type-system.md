@@ -117,6 +117,8 @@ A [bounded match count](semantic-contracts.md#match-count) is a check-local natu
 
 A CHOICE holds exactly one active value alternative. A Selector produces one typed key, possibly a tuple. Each component has a domain and a source. Keep bit width and format when numeric values coincide. A shared view borrows bits from one physical owner. The parent may consume and lend the view, or probe and let the branch consume. An independent prefix has its own consumer. Encode checks the full key against the object. An authorized skip creates no oneof member. See [§4.5](semantic-contracts.md#choice-key).
 
+[Object set bindings](language-design.md#object-sets) preserve three distinctions. One type can appear in two members. One member can have two selector codes. A selected empty member is a value, while an unset union has no selected member. Resolve the member by its descriptor identity within the owner. If different codes have different meanings, retain the code as typed evidence for Encode.
+
 | Candidate vector | Expected |
 |---|---|
 | SEQUENCE: field numbers 10, 2; values A, B, four bits each | AB, declaration order |

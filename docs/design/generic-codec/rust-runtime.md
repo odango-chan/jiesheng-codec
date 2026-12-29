@@ -264,6 +264,12 @@ Capture phase, category, source identity, instance path and optional absolute bi
 
 The immutable `SelectorPlan` stores ordered component readers, predicates, miss action and rows keyed by CaseId. A row contains a framing rule, branch reference or disposition, and a span ownership map. The bound frame end is computed per call. Reuse a plan only after comparing the effective static bindings, scopes, direction, rules, limits and fallback. A type name or hash match alone is insufficient. Shared code can serve two directions with different rows.
 
+<a id="row-index"></a>
+
+**RV-06/07 · Proposed index.** [LD-TABLE](../schema/compilation-design.md#ld-table) resolves descriptor references before publication. Store each immutable decision once. Forward entries and reverse candidate lists point to its stable row identity. The target distinguishes a local member, an entry and a non-value action. A branch key alone cannot identify the owning union.
+
+Keep the current binding, acquired spans and selected row in the call frame. Transfer claims and header facts once at dispatch. On a local choice return to the enclosing continuation. Charge lookup, candidate checks and frame work, including misses. A failed transfer restores the checkpoint and retains charges. No shared mutable last-row cache or retry under a different direction.
+
 | Call-local state | Transition and checks |
 | --- | --- |
 | `SelectorFrame` | Save parent checkpoint and instance path. Acquire a bounded `SpanView(start, width, raw)`. A parent take records a consumed span. A probe leaves a pending claim. |
