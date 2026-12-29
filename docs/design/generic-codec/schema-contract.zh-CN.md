@@ -292,3 +292,35 @@ message RegistrationTypeAndKsi {
 ```
 
 最后一个结构展示 Registration Request 的共享八位组：高四位 ngKSI，低四位 registration type（含 FOR）。封装类型按内部字段顺序展开。Spare4 的发送零值约束、接收策略以及 bool 的显式存在性规则尚需补齐。此示例未运行 protoc，不代表正式 Schema 已变更。
+
+
+## 18. NAS 编码组合与使用位置分类
+
+T 是类型标识，L 是长度，V 是值。编码格式属于字段使用位置，不属于公共值类型。相同值类型可在不同消息中采用不同格式。
+
+| 格式 | T | L | V 边界 |
+|---|---|---|---|
+| V | 无 | 无 | 固定宽度或显式局部布局 |
+| TV-1 | 高四位 | 无 | 低四位 |
+| TV | 1 octet | 无 | 已知固定宽度 |
+| LV | 无 | 1 octet | L 个 octet |
+| TLV | 1 octet | 1 octet | L 个 octet |
+| LV-E | 无 | 2 octets | L 个 octet |
+| TLV-E | 1 octet | 2 octets | L 个 octet |
+
+L 不包含 T 和 L 自身。扩展长度采用网络字节序。具体合法长度范围由 IE 合同限定，不能仅由长度字段容量推出。TV-1 与普通 TV 必须在规范化后明确区分。
+
+M、C、O 表示协议使用位置分类。M 不等同于 Protobuf required；C 不自动表示条件为假时禁止出现；O 可以带条件引用。线缆识别和逻辑关系分别定义。
+
+候选简写示例（Registration Request 的 Mobile Identity 和 Authentication Request 的 RAND，分别展示，不是完整消息）：
+
+```proto
+message RegistrationRequestExcerpt {
+  MobileIdentity mobile_identity = 1 [(nas.M).lv_e = true];
+}
+message AuthenticationRequestExcerpt {
+  AuthenticationParameterRand rand = 1 [(nas.O) = { tv: 0x21 }];
+}
+```
+
+RAND 的 V 固定为 16 octets，TV 不添加长度字段。候选正例为 21 后接 16 个值字节；少一个值字节必须拒绝。Mobile Identity 的 LV-E 使用两字节长度限定子区域。上述类型及扩展声明需与最终 Profile 一起定义，尚未执行编译或协议测试。C 的具体条件语法在条件章节统一，不在此处发明额外选项。
