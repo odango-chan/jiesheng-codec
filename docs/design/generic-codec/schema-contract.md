@@ -337,6 +337,12 @@ message NasKeySetIdentifier {
 
 This name-resolution excerpt omits syntax, core option imports and layout declarations; CI for this candidate is pending.
 
+### 2.13 Unified core type option candidate
+
+Parent-package short-name resolution (CI 52437773952) and the direct SEQUENCE option (CI 52437894178) passed. Separate WRAPPER and LAYOUT are no longer current candidates. Reusable types use explicit SEQUENCE and retain object nesting.
+
+See [core/options.proto](fixtures/layered/core/options.proto) for the eight candidate declarations. BOOLEAN, INTEGER, BIT_STRING, OCTET_STRING and SEQUENCE_OF use FieldOptions; ENUMERATED uses EnumOptions and WIRE_VALUE uses EnumValueOptions; SEQUENCE uses MessageOptions; CHOICE uses OneofOptions and CASE uses FieldOptions. BITS remains independent of type constraints. Complete examples and CI checks are pending. Unknown enum policy, variable BIT STRING logical length, signed encoding, boundaries and the full Choice selector contract remain open.
+
 ## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
