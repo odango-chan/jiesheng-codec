@@ -24,6 +24,10 @@
 | `src/` | 示例 Markdown 快照 |
 | `out/` | 示例 PDF、TeX 源码、页面预览 |
 
+## 相关设计记录
+
+- [结绳技术文档配色体系扩展提案（2026-12-29，尚未实施）](technical-document-color-system.zh-CN.md)
+
 ## 当前成品验证
 
 - 12 页 A4；PDF 约 192 KB，字体（Inter / Noto Sans CJK SC / JetBrains Mono）全部嵌入，图为矢量。
