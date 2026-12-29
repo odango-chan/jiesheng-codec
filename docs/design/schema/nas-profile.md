@@ -616,6 +616,13 @@ Use the [joint audit and reconstruction](https://github.com/odango-chan/jiesheng
 
 For P08 with S=1 and L=2 the residual is zero. The local receive branch omits the timer. In the illustrative scalar comparison, four units reach that result only on the eleven-form side. The six-form side needs six. No timer octet is read in either case. For ABBA with L=2 and two available octets, seven units reach the local result only on the six-form side. These thresholds are experiment inputs. They define no NAS limits, extra Schema options or automatic fallback. Keep the six-form proposal pending prefix review.
 
+<a id="schedule-profile"></a>
+### 10.9 Scope of physical specialization · PROPOSED
+
+Use the [directional schedule audit](https://github.com/odango-chan/jiesheng-codec/blob/2e5f28aea481f1a0bf483cf2eede4cec301ea934/docs/validation/nas/nas-schema-mapping.md#schedule-nas) only after profile admission. For P01 the checked operation, count and complete tail shape must already be available. Map absent, P and PQ to the same independent slot identities. Reject Q alone at the original site. A failed P body prevents any observable Q decision.
+
+P06 and P08 each have one optional tail. They offer no adjacent pair to combine. Specialize only the proven local shape and span operations. Keep an external TAI or timer interpretation at its own boundary when required. Never use sample length ranges as a replacement for the full carrier contract. The comparison supplies no new support for excluded paths.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:
