@@ -17,212 +17,20 @@
 
 当前审计基线为 Schema 2.4.0 / Registry v8（833 条规则、669 个消息字段出现位置）。嵌套委托边界、条件操作数可用时点和全量映射裁决尚未完成。不得将候选映射视为已验证结论。Placement 仅保留为旧输入的待审计映射概念，不代表新语法必须提供该构造器。暂不启动生产实现或冻结设计。
 
-## 1. 源输入
 
-初始源格式包括：
-- 用于结构化消息和值定义的 Protobuf FileDescriptorSet；
-- 用于线缆元数据的版本化类型化自定义选项；
-- 用于识别消息和规则的协议注册表/Descriptor 元数据；
-- 显式协议 Profile 和合同版本。
+**第一部分：Schema 编写语言**
 
-除非协议合同明确规定，否则 Protobuf 字段编号不是协议位偏移或 IE 标识。Protobuf 序列化也不是 NAS/PFCP 线缆编码。
+先定义编写者可见的语言，再说明 Descriptor、Load 与验收合同。候选示例不代表语法冻结。
 
-前端必须保留字段身份/路径、标量/消息/枚举类型、数值约束、显式存在性、可选性、重复基数、oneof 成员关系、有意义的声明/布局顺序、自定义选项和来源信息（源文件、消息、字段、规则 ID、合同版本、协议条款）。
+## 1. Option 命名与作用域
 
-如果 Descriptor API 无法无损读取必要的自定义选项，Load 必须失败，或扩展前端能力。不得静默忽略。
+候选规范：协议 Option 及编码格式采用大写（BITS、M、C、O、TLV、LV_E）；业务字段使用 snake_case。定义位于 nas package，消息位于 nas 或其子 package 时，在显式 import 后优先使用非限定名称，例如 `(BITS)`、`(M).TLV`。其他 package 使用限定名称。不引入自定义语法糖。
 
-## 2. 转换为 CoreSyntax 的 Schema 语义概念
+CI 已验证: protoc 3.21.12; uppercase BITS and M.TLV; qualified/unqualified descriptor byte equality in nas and nas.fivegmm; unrelated package rejection. [CI evidence](https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744).
 
-源描述会被 Lowering 为 CoreSyntax IR。下表列出 Schema 必须表达的线缆语义概念，并非另一份构造器清单。候选 CoreSyntax 构造器及其规范语义由 [semantic-contracts.md](semantic-contracts.zh-CN.md) 唯一负责。
+该结果仅覆盖最小 POC，不代表完整 Option 集合或编辑器语义高亮已验证。
 
-| 构造器族 | 必须表达的概念 |
-|---|---|
-| Primitive | 固定位宽、八位组、有界整数、字节序列 |
-| Sequence | 有序步骤和显式结束规则 |
-| Length | 固定长度、前缀长度、推导长度、有界子区域 |
-| Count | 固定计数、字段推导计数、标记/结束边界重复 |
-| Choice | oneof/分支选择和 Discriminator |
-| Presence | 使用位置的协议分类、对象存在性和线缆判定依据 |
-| Condition | 类型化谓词、依赖来源与执行用途 |
-| Scope | 当前实例、父级/祖先、重复实例身份 |
-| Nested | 带父级边界的子消息/值布局 |
-| Delegate | 带明确合同的有界负载交接 |
-| Dispatch | 确定性的消息/IE 选择 |
-
-不能仅因为某协议有特殊情况就新增构造器。只有当某个可复用的线缆语义无法由现有构造器组合表达时，才新增构造器。
-
-## 3. 条件与存在性
-
-### 3.1 一处声明，分别判断
-
-协议表规定某个信息元素在这条消息中的存在要求。Protobuf 记录对象能否区分缺失和值为零。线缆布局决定如何识别实际出现的字段。三者可以同时描述同一个字段。
-
-| 问题 | Load 保留的依据 | 禁止推断 |
-|---|---|---|
-| 协议如何分类？ | 保留使用位置的 Presence、版本和条款。仅在源合同明确规定时展开简写。 | 不能从 `optional`、标签或条件引用推出分类。 |
-| 何时要求或禁止携带？ | 分别记录发送和接收依据、谓词、逻辑关系与适用范围。 | 条件成立时必带，不能反推条件不成立时禁带。 |
-| 线上怎样识别？ | 记录固定位置、标签、选择值或有界结构的判定依据。 | 逻辑关系不提供字段长度，也不授权读取下一字节。 |
-| 谁执行？ | 标明规则的用途、就绪状态和依赖来源。 | 仅有 `EXECUTABLE` 或 `BOTH` 不足以生成布局分支。 |
-
-### 3.2 转换与拒绝
-
-保留类型化表达式、目标路径、规则标识和依赖可用时点。消息传输方向与 Encode/Decode 适用范围分别记录。基础 Codec 只执行有明确线缆用途、可由当前消息或值确定的规则。`SEMANTIC_ONLY` 完整保留。它不读取外部状态，不移动游标，也不参与分支选择。
-
-区分缺失、已出现的零值、尚未知、畸形和矛盾。未知不能当作假。如果对象无法表达必要的区别，Load 拒绝该映射。前向依赖需要明确的安全预读或影子值。只有不影响解析的检查可以推迟到提交前。如果布局仍有歧义或依赖过程状态，Load 拒绝该计划。
-
-[转换规则 §6.1](grammar-coverage.zh-CN.md) 负责条件关系的映射。[执行语义 §4.6](semantic-contracts.zh-CN.md) 负责存在性判定。[NAS 映射 §4.1.3](../../validation/nas/nas-schema-mapping.zh-CN.md) 给出协议实例。
-
-### 3.3 带分类字段的简写候选
-
-有版本的源 Profile 可用类型化字段选项同时表达存在性分类、编码格式和规则引用。按声明的扩展标识和类型解析，再拆回 §3.1 的各项独立判断。简写不增加运行时操作。
-
-对使用这套语法的字段，Load 要求恰好一个分类和一种显式格式。拒绝冲突声明、空格式和无法解析的引用。区分显式零值与缺失。由 Profile 规定哪些分类必须带引用，不能根据引用反推分类。按 §15 将候选与现有源合同隔离。
-
-## 4. 长度、计数和边界
-
-每条规则都必须定义单位、宽度/范围、起点、是否包含前缀/头部/尾部、父级边界、溢出行为、零值/最大值行为，以及是否允许省略终止项。
-
-嵌套区域必须获得显式有界区域，不能越过父级读写。计数和标记驱动的重复必须有严格进度论证。如果重复步骤可能在既不消费输入、也不减少有限计数的情况下成功，则必须拒绝，或由其他已论证规则加以约束。
-
-## 5. 连续布局与旧 Placement 的转换
-
-新 Schema 优先按实际线缆顺序声明字段。尾部字段使用 Sequence、Condition、Length 和局部边界组合表达。旧 Placement 规则是输入兼容性审计对象，不是新 Schema 的必选语法。
-
-Load 必须确定唯一边界、完整分支、恰好一次的字段执行、顺序、非重叠所有权和 Encode/Decode 边界对应关系。无法确定时拒绝。不得扫描剩余字节猜测尾部字段。
-
-NAS Registry v8 的 10 条 Placement 规则均为 TRAILER_AFTER_BLOCK，涉及 24 个分段。候选替代方案见 [NAS 映射](../../validation/nas/nas-schema-mapping.zh-CN.md)。全量审计完成前，不宣称旧构造器已经可以删除。
-
-## 6. Oneof 和共享 Discriminator
-
-必须区分结构化值选择的分支和线缆上的 Discriminator。需要明确 Discriminator 位、共享八位组所有权、合法的缺失/零值分支、未知分支行为、分支边界、Encode 选择，以及 Decode 选择和消费规则。
-
-共享八位组所有权使用显式位范围和位序。更新一个位范围时，必须保留其他不重叠范围。
-
-## 7. 委托负载
-
-只有交接边界已知时才允许委托。必须指定精确区域、所需 Profile/上下文、消费字节所有权、错误传播、资源计量，以及原始字节保留/重新输出要求。不支持或无边界的委托必须拒绝。
-
-## 8. Load 结果
-
-Load 返回不可变 ProfilePlan（包含支持构造器清单和源来源信息），或返回类型化错误（指出源位置和失败合同）。
-
-静态矛盾及不支持的必要构造器必须在 Load 阶段拒绝。动态事实在 Decode/Encode 阶段检查，并确保检查发生在使用之前。
-
-## 9. 必需设计工件
-
-冻结源合同之前，需要完成：
-1. 每个构造器的语法和类型化参数；
-2. NAS 所需构造器及源表达形式清单；
-3. PFCP 独立初步清单；
-4. 源到执行计划的保留关系；
-5. 每个构造器的正向/反向示例；
-6. 不支持形式及其拒绝阶段；
-7. Rust 表示合同和完整验收测试规范。测试应在获准实现后执行。Lean 表示可以后续增加，不是设计冻结或 Rust 启动门槛。
-
-协议 Descriptor 是通用语言的一个实例。如果 NAS 和 PFCP 对某构造器需要不同语义，应拆分构造器或显式参数化。不得隐藏在 Profile 专属 Runtime 分支中。
-
-## 10. Schema、设计和 Runtime 同步
-
-版本化 DescriptorSet 和类型化自定义选项是已接受 Schema 合同的源表示。生成工件属于派生内容，必须可复现。每个影响线缆格式的选项都必须维护稳定的需求/构造器 ID，并映射到：
-- 协议条款和合同版本；
-- 源 Descriptor 字段/扩展/注册表条目；
-- 规范化 CoreSyntax 构造器及静态良构规则；
-- 独立 Encode/Decode/Reject/Resource 语义；
-- 逻辑不变量和评审证据（Lean 定理映射为可选后续内容）；
-- Rust Loader/Compiler 和执行函数；
-- 正向、反向、畸形和边界测试 ID。
-
-改变线缆语义的 Schema 修改必须在 Runtime 实现前经过设计和语义模型评审。Rust 分支若解释了本文未定义的选项，属于合同缺陷，不是隐式扩展。未知的线缆相关选项必须在明确设计前 fail closed。Descriptor 格式、选项名称/类型、默认值或规范化规则变化时，必须更新映射。
-
-## 11. 详细 Load 与规范化合同
-
-构造器语法及其完整的方向相关数学语义由 [semantic-contracts.md](semantic-contracts.md) §§1–4 负责。该文档定义类型化身份和值、显式 Presence/Knowledge 状态、坐标系、有界 Region、Load 保持性，以及各构造器的 Encode/Decode/拒绝/资源行为。
-
-本文仍是源元数据必须表达什么的权威合同；语义合同说明已接受源构造如何被通用模型解释。两份文档都不允许实现分支引入未记录的线上语义。两者均为提案，等待独立整体评审。
-
-## 12. 首个详细设计示例：Wire 与连续布局
-
-首个具体底层设计合同见 [Wire Primitives、Primitive Fields 和 Sequence](wire-primitives-design.md)。它定义 NAS 源位坐标转换、规范内部 BitPos、有界读写、初始 1..=64 位数值字段范围、共享八位组所有权、Cursor 转换、Sequence 尾部行为、Rust API 形态，以及 WIRE-001..WIRE-020 验收案例。
-
-NAS 源坐标和内部坐标必须使用不同类型。Schema 坐标是从 1 开始的八位组编号，加上 1..8 的 LSB 位编号。规范化 ProfilePlan 使用从 0 开始的绝对 MSB-first BitPos。只在 Load 时转换一次，并保留来源信息。Rust Runtime 不得在每次访问时重新解释源坐标。
-
-## 13. 整体设计验收与可选形式化
-
-局部构造器完成不构成实现门禁。只有完整通用设计逻辑一致、跨文档一致、通过独立评审并获得 Owner 接受后，才能启动 Rust 实现。
-
-Lean 定义和 T0–T8 定理证明属于可选的后续增强，不是完成或评审工程设计的前提。即使不使用 Lean，源到计划映射仍然是强制要求：每个影响线缆格式的选项都必须有类型化语义，否则明确拒绝。
-
-新增 NAS/PFCP 消息若只使用已有构造器，只需要 Schema 符合性证据，不需要重新手写证明整个引擎。
-
-## 14. 现有 NAS Schema 基线与最小修改
-
-### 14.1 基线
-
-第一个真实源实例已复制到本仓库 `examples/NAS/`。来源提交、Schema 身份和文件清单见 [examples/README.md](../../../examples/README.md)。
-
-| 项目 | 固定值 |
-|---|---|
-| 本地副本路径 | examples/NAS/schema/ |
-| Schema 版本 | 2.4.0 |
-| 本地自定义选项 | examples/NAS/nascodec/v1/nas_options.proto |
-| 规则注册表 | v8 / 833 条规则 |
-| 消息 | 58 个（37 个 5GMM + 1 个安全封装 + 20 个 5GSM） |
-| IE 定义 | 177 个，结构完整 |
-| 内容行 / IE 出现项 | 669 / 427 |
-| DescriptorSet | 当前 vendored examples 不包含此派生二进制工件 |
-| Descriptor SHA-256 | 不适用于当前仅复制 .proto 源文件的 examples 快照 |
-| 结构验证 | PASS 10017 / FAIL 0 / SKIP 73 / PARTIAL 0 |
-
-这是一份结构完整度较高的 Schema，不代表 Codec Runtime 已完成。该包记录 3 条 INCOMPLETE 规则和 258 条 SEMANTIC_ONLY 外部上下文存在条件。完整 NAS 二进制 Decode/Encode 尚未实现。rights_status 仍为 review-required。参见本地 [NAS Schema 副本](../../../examples/NAS/README.md)和[来源登记表](../../../examples/README.md)。原始结构审计数据保留在 references/formal-verification 中。
-
-### 14.2 修改前先做映射
-
-修改 Schema 前，必须先使用现有 Schema 检验通用设计。为 833 条规则注册表中的每个影响线缆格式的自定义选项、消息/字段元数据和规则负载建立源到 CoreSyntax 映射。包括条件、外部上下文依赖、Layout Step、长度/计数推导、Placement、委托、一致性、固定/保留/共享位区域、Discriminator 和方向规则。
-
-每个项目归入以下一种状态：
-1. 直接表达；
-2. 通过确定性、无损的 Load 规范化表达；
-3. 需要新增通用构造器或精确扩展；
-4. 在已知边界内明确委托；
-5. 明确不支持/不完整，并 fail closed；
-6. 已验证的 Schema 缺陷。
-
-不能因为选项字段存在或 Load 成功就推断已支持。只有 Load、Decode、Encode、拒绝、资源和组合语义都定义后，某规则类型才算有设计支持。
-
-### 14.3 最小修改原则
-
-Schema First 要求先从协议确定线上语义，再检查现有描述。错误、歧义、相互冲突的定义和缺失的执行边界都应提出源修订。即使 Load 能绕过，仍要记录缺陷和迁移影响。不得为了适配首版 CoreSyntax 或偏好的 Rust 表示而重做 Schema。不得创建平行 NAS Schema、重复规则目录或消息专属 Codec 描述。
-
-只有映射审计证明存在规范要求缺失、语义差异无法表达、无法通过无损规范化解决的歧义/矛盾，或已验证的 Schema 正确性/来源缺陷时，才提出修订。固定副本不得静默修改。
-
-提出修改前，必须记录协议条款、准确的 Descriptor/规则、当前表示、规范化能否保留完整合同、必要修订、兼容性影响及所需证据更新。兼容性以修订后语义正确为前提。源修订和本地快照刷新必须单独评审。未经明确授权，不得修改固定示例。
-
-### 14.4 Schema 是符合性实例，不是通用语言
-
-NAS 是第一个真实世界符合性实例。它用于发现通用语义缺口，但不定义通用引擎的名称或内部结构。通用模型必须在不增加 NAS 专属分支的情况下保留有效 NAS 语义。PFCP 必须独立盘点，以检验相同构造器是否仍然协议无关。
-
-英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。
-
-
-
-## 15. Schema Language 合同边界
-
-Schema Language 是有版本的源描述合同。它由受支持的 Protobuf Descriptor 子集、类型化 Custom Options、Registry Schema 与引用规则、Profile 声明、来源元数据和兼容性规则组成。它不等同于某一个协议 Schema 实例，也不等同于 CoreSyntax Grammar。
-
-该合同必须明确：
-- 允许的 Protobuf 字段类型、基数、显式 Presence 形式、oneof 和嵌套规则；
-- 每个 Custom Option 的稳定身份、类型、允许挂载位置、必选/可选状态、默认语义和版本；
-- Registry 键唯一性、负载类型、引用解析、顺序和版本兼容；
-- Profile 选择，以及 DescriptorSet、Options、Registry 和协议基线之间的精确关联；
-- 未知扩展的保留和 fail-closed 分类；
-- 静态校验和可复现生成工件身份。
-
-必须正确区分变化类型：使用现有描述能力新增消息/字段，属于 Schema Instance 变化；新增可复用 Option 或 Registry 语义，属于 Schema Language/Contract 变化，必须版本化并评审；新增 CoreSyntax 构造属于通用引擎语言变化，必须单独论证通用充分性。三者不能混为一谈。
-
-NAS 与 NEWNAS 必须作为不同 SourceContract 隔离加载。固定 NEWNAS 快照为 NewNAS 6G UL/DL Cooperation Protocol v0.5 的 Schema 2.2.0 / Registry v6；固定 NAS 快照为 3GPP TS 24.501 V19.6.2 的 Schema 2.4.0 / Registry v8。不得混用两者的 Options、公共类型或 Registry。精确来源和 include root 见 examples/README.md。
-
-
-## 16. 面向 Schema 编写者的候选语言目录
+## 2. 面向 Schema 编写者的候选语言目录
 
 本节统一源语言术语。ASN.1 仅提供命名和抽象结构参考，不规定 NAS 编码。下表不是新增 Protobuf 关键字或已冻结的 Option 清单。
 
@@ -238,11 +46,11 @@ NAS 与 NEWNAS 必须作为不同 SourceContract 隔离加载。固定 NEWNAS �
 | Constraint | 数值、长度及字段关系 | Constraint | PDU session identity |
 | Delegate | 已知边界的外部负载 | Open type (analogy) | EAP message |
 
-### 16.1 编写规则
+### 2.1 编写规则
 
 使用标准 Protobuf message、enum、oneof、repeated 和显式 presence。使用类型化 nas 自定义选项描述线缆格式。字段编号不表示位偏移。T/V/TV/LV/TLV/LV-E/TLV-E 是编码组合，不是值类型。M/C/O 是使用位置的协议分类，不是对象基数。
 
-### 16.2 示例：普通 5GMM Header
+### 2.2 示例：普通 5GMM Header
 
 **普通 5GMM Header 位布局**
 
@@ -270,7 +78,7 @@ message Plain5gmmHeader {
 线缆共三个八位组。第二个八位组高四位为 spare，低四位为 security header type。普通头的 EPD、spare 和 security header type 固定值约束仍须由 Profile 明确声明；本示例未提供完整约束。其他类型的完整可编译示例仍待补齐。
 
 
-## 17. 公共类型与复用候选
+## 3. 公共类型与复用候选
 
 **Registration Request 共享八位组（见本节末尾示例）**
 
@@ -317,7 +125,7 @@ message RegistrationTypeAndKsi {
 最后一个结构展示 Registration Request 的共享八位组：高四位 ngKSI，低四位 registration type（含 FOR）。封装类型按内部字段顺序展开。Spare4 的发送零值约束、接收策略以及 bool 的显式存在性规则尚需补齐。此示例未运行 protoc，不代表正式 Schema 已变更。
 
 
-## 18. NAS 编码组合与使用位置分类
+## 4. NAS 编码组合与使用位置分类
 
 **T/L/V 组合示意（V 宽度由具体 IE 决定）**
 
@@ -353,7 +161,7 @@ message AuthenticationRequestExcerpt {
 RAND 的 V 固定为 16 octets，TV 不添加长度字段。候选正例为 21 后接 16 个值字节；少一个值字节必须拒绝。Mobile Identity 的 LV-E 使用两字节长度限定子区域。上述类型及扩展声明需与最终 Profile 一起定义，尚未执行编译或协议测试。C 的具体条件语法在条件章节统一，不在此处发明额外选项。
 
 
-## 19. Choice 与 Selector
+## 5. Choice 与 Selector
 
 Choice 表示互斥的值结构。Selector 表示线上选择分支的依据。二者独立定义。标准 Protobuf oneof 表达对象互斥关系，但不会自动生成线上 Selector。
 
@@ -396,7 +204,7 @@ flowchart TD
 上述 oneof 只展示标准 Protobuf 对象结构。Selector 的类型化 Option 拼写尚未冻结，不能把字段编号 1/2/3 当作线上选择值。缺失首字节、选择值与对象分支冲突、分支越界均为候选负例。尚未执行编译或测试。
 
 
-## 20. SequenceOf、Count、Length 与 Boundary
+## 6. SequenceOf、Count、Length 与 Boundary
 
 SequenceOf 表达同类型元素的有序集合。Count 限制元素数量，Length 限制编码长度，Boundary 限制可访问区域。数量和字节数不能互相替代。Protobuf repeated 仅表达对象集合，不自动生成线上计数或长度。
 
@@ -450,7 +258,7 @@ message QosRuleBody {
 负例：规则长度超过父区域、计数要求的元素不足、重复不前进、派生长度溢出。QoS 修改操作的尾字段争议仍保留为待裁决项，不在本章预设结论。未执行测试。
 
 
-## 21. Condition 与 Constraint
+## 7. Condition 与 Constraint
 
 Condition 决定已声明的条件关系。Constraint 限定允许的值、长度、数量或字段关系。只有线缆布局条件可以决定是否执行字段布局。M/C/O 是协议分类，不等同于谓词。
 
@@ -482,7 +290,7 @@ message PduAddressExcerpt {
 候选合同：指示为 1 与地址存在等价；其他 C 字段不得自动采用等价关系。必要条件不意味着反向禁止。未知条件不能当作假。条件依赖须具有明确作用域，重复实例独立。示例仅展示对象结构，未定义完整布局或最终 Option，未编译测试。
 
 
-## 22. Placement 替代设计与审计边界
+## 8. Placement 替代设计与审计边界
 
 Placement 是旧 Schema 中描述非连续逻辑字段布局的机制，不是独立的协议值类型。候选语言优先使用显式线缆顺序、局部边界和条件组合。对象字段顺序与线缆顺序可以不同，但映射必须明确且唯一。
 
@@ -508,19 +316,219 @@ flowchart LR
  class B,C,D,E wire
 ```
 
-### 22.1 替代验收合同
+### 8.1 替代验收合同
 
 对每个已支持的旧布局，比较独立协议依据、旧布局与新布局的字段映射、位序、长度、条件及错误边界。分别核对 Encode 的目标字节与 Decode 的目标字段；往返一致不足以证明正确。历史合成检查不是生产 Codec 测试。未完成的映射不得标为通过。
 
-### 22.2 评审入口
+### 8.2 评审入口
 
 七个主题已具备候选设计说明，但 Option 声明、可编译实例、全量表达能力审计及整体一致性评审尚未完成。暂不冻结语法，不删除旧 Placement 执行路径，不启动生产实现。参见 [NAS 映射台账](../../validation/nas/nas-schema-mapping.zh-CN.md) 和 [Issue #25](https://github.com/odango-chan/jiesheng-codec/issues/25)。
 
 
-## 23. Option 命名与作用域
 
-候选规范：协议 Option 及编码格式采用大写（BITS、M、C、O、TLV、LV_E）；业务字段使用 snake_case。定义位于 nas package，消息位于 nas 或其子 package 时，在显式 import 后优先使用非限定名称，例如 `(BITS)`、`(M).TLV`。其他 package 使用限定名称。不引入自定义语法糖。
+**第二部分：Descriptor、Load 与验收合同**
 
-CI 已验证: protoc 3.21.12; uppercase BITS and M.TLV; qualified/unqualified descriptor byte equality in nas and nas.fivegmm; unrelated package rejection. [CI evidence](https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744).
+## 9. 源输入
 
-该结果仅覆盖最小 POC，不代表完整 Option 集合或编辑器语义高亮已验证。
+初始源格式包括：
+- 用于结构化消息和值定义的 Protobuf FileDescriptorSet；
+- 用于线缆元数据的版本化类型化自定义选项；
+- 用于识别消息和规则的协议注册表/Descriptor 元数据；
+- 显式协议 Profile 和合同版本。
+
+除非协议合同明确规定，否则 Protobuf 字段编号不是协议位偏移或 IE 标识。Protobuf 序列化也不是 NAS/PFCP 线缆编码。
+
+前端必须保留字段身份/路径、标量/消息/枚举类型、数值约束、显式存在性、可选性、重复基数、oneof 成员关系、有意义的声明/布局顺序、自定义选项和来源信息（源文件、消息、字段、规则 ID、合同版本、协议条款）。
+
+如果 Descriptor API 无法无损读取必要的自定义选项，Load 必须失败，或扩展前端能力。不得静默忽略。
+
+## 10. 转换为 CoreSyntax 的 Schema 语义概念
+
+源描述会被 Lowering 为 CoreSyntax IR。下表列出 Schema 必须表达的线缆语义概念，并非另一份构造器清单。候选 CoreSyntax 构造器及其规范语义由 [semantic-contracts.md](semantic-contracts.zh-CN.md) 唯一负责。
+
+| 构造器族 | 必须表达的概念 |
+|---|---|
+| Primitive | 固定位宽、八位组、有界整数、字节序列 |
+| Sequence | 有序步骤和显式结束规则 |
+| Length | 固定长度、前缀长度、推导长度、有界子区域 |
+| Count | 固定计数、字段推导计数、标记/结束边界重复 |
+| Choice | oneof/分支选择和 Discriminator |
+| Presence | 使用位置的协议分类、对象存在性和线缆判定依据 |
+| Condition | 类型化谓词、依赖来源与执行用途 |
+| Scope | 当前实例、父级/祖先、重复实例身份 |
+| Nested | 带父级边界的子消息/值布局 |
+| Delegate | 带明确合同的有界负载交接 |
+| Dispatch | 确定性的消息/IE 选择 |
+
+不能仅因为某协议有特殊情况就新增构造器。只有当某个可复用的线缆语义无法由现有构造器组合表达时，才新增构造器。
+
+## 11. 条件与存在性
+
+### 11.1 一处声明，分别判断
+
+协议表规定某个信息元素在这条消息中的存在要求。Protobuf 记录对象能否区分缺失和值为零。线缆布局决定如何识别实际出现的字段。三者可以同时描述同一个字段。
+
+| 问题 | Load 保留的依据 | 禁止推断 |
+|---|---|---|
+| 协议如何分类？ | 保留使用位置的 Presence、版本和条款。仅在源合同明确规定时展开简写。 | 不能从 `optional`、标签或条件引用推出分类。 |
+| 何时要求或禁止携带？ | 分别记录发送和接收依据、谓词、逻辑关系与适用范围。 | 条件成立时必带，不能反推条件不成立时禁带。 |
+| 线上怎样识别？ | 记录固定位置、标签、选择值或有界结构的判定依据。 | 逻辑关系不提供字段长度，也不授权读取下一字节。 |
+| 谁执行？ | 标明规则的用途、就绪状态和依赖来源。 | 仅有 `EXECUTABLE` 或 `BOTH` 不足以生成布局分支。 |
+
+### 11.2 转换与拒绝
+
+保留类型化表达式、目标路径、规则标识和依赖可用时点。消息传输方向与 Encode/Decode 适用范围分别记录。基础 Codec 只执行有明确线缆用途、可由当前消息或值确定的规则。`SEMANTIC_ONLY` 完整保留。它不读取外部状态，不移动游标，也不参与分支选择。
+
+区分缺失、已出现的零值、尚未知、畸形和矛盾。未知不能当作假。如果对象无法表达必要的区别，Load 拒绝该映射。前向依赖需要明确的安全预读或影子值。只有不影响解析的检查可以推迟到提交前。如果布局仍有歧义或依赖过程状态，Load 拒绝该计划。
+
+[转换规则 §6.1](grammar-coverage.zh-CN.md) 负责条件关系的映射。[执行语义 §4.6](semantic-contracts.zh-CN.md) 负责存在性判定。[NAS 映射 §4.1.3](../../validation/nas/nas-schema-mapping.zh-CN.md) 给出协议实例。
+
+### 11.3 带分类字段的简写候选
+
+有版本的源 Profile 可用类型化字段选项同时表达存在性分类、编码格式和规则引用。按声明的扩展标识和类型解析，再拆回 §3.1 的各项独立判断。简写不增加运行时操作。
+
+对使用这套语法的字段，Load 要求恰好一个分类和一种显式格式。拒绝冲突声明、空格式和无法解析的引用。区分显式零值与缺失。由 Profile 规定哪些分类必须带引用，不能根据引用反推分类。按 §15 将候选与现有源合同隔离。
+
+## 12. 长度、计数和边界
+
+每条规则都必须定义单位、宽度/范围、起点、是否包含前缀/头部/尾部、父级边界、溢出行为、零值/最大值行为，以及是否允许省略终止项。
+
+嵌套区域必须获得显式有界区域，不能越过父级读写。计数和标记驱动的重复必须有严格进度论证。如果重复步骤可能在既不消费输入、也不减少有限计数的情况下成功，则必须拒绝，或由其他已论证规则加以约束。
+
+## 13. 连续布局与旧 Placement 的转换
+
+新 Schema 优先按实际线缆顺序声明字段。尾部字段使用 Sequence、Condition、Length 和局部边界组合表达。旧 Placement 规则是输入兼容性审计对象，不是新 Schema 的必选语法。
+
+Load 必须确定唯一边界、完整分支、恰好一次的字段执行、顺序、非重叠所有权和 Encode/Decode 边界对应关系。无法确定时拒绝。不得扫描剩余字节猜测尾部字段。
+
+NAS Registry v8 的 10 条 Placement 规则均为 TRAILER_AFTER_BLOCK，涉及 24 个分段。候选替代方案见 [NAS 映射](../../validation/nas/nas-schema-mapping.zh-CN.md)。全量审计完成前，不宣称旧构造器已经可以删除。
+
+## 14. Oneof 和共享 Discriminator
+
+必须区分结构化值选择的分支和线缆上的 Discriminator。需要明确 Discriminator 位、共享八位组所有权、合法的缺失/零值分支、未知分支行为、分支边界、Encode 选择，以及 Decode 选择和消费规则。
+
+共享八位组所有权使用显式位范围和位序。更新一个位范围时，必须保留其他不重叠范围。
+
+## 15. 委托负载
+
+只有交接边界已知时才允许委托。必须指定精确区域、所需 Profile/上下文、消费字节所有权、错误传播、资源计量，以及原始字节保留/重新输出要求。不支持或无边界的委托必须拒绝。
+
+## 16. Load 结果
+
+Load 返回不可变 ProfilePlan（包含支持构造器清单和源来源信息），或返回类型化错误（指出源位置和失败合同）。
+
+静态矛盾及不支持的必要构造器必须在 Load 阶段拒绝。动态事实在 Decode/Encode 阶段检查，并确保检查发生在使用之前。
+
+## 17. 必需设计工件
+
+冻结源合同之前，需要完成：
+1. 每个构造器的语法和类型化参数；
+2. NAS 所需构造器及源表达形式清单；
+3. PFCP 独立初步清单；
+4. 源到执行计划的保留关系；
+5. 每个构造器的正向/反向示例；
+6. 不支持形式及其拒绝阶段；
+7. Rust 表示合同和完整验收测试规范。测试应在获准实现后执行。Lean 表示可以后续增加，不是设计冻结或 Rust 启动门槛。
+
+协议 Descriptor 是通用语言的一个实例。如果 NAS 和 PFCP 对某构造器需要不同语义，应拆分构造器或显式参数化。不得隐藏在 Profile 专属 Runtime 分支中。
+
+## 18. Schema、设计和 Runtime 同步
+
+版本化 DescriptorSet 和类型化自定义选项是已接受 Schema 合同的源表示。生成工件属于派生内容，必须可复现。每个影响线缆格式的选项都必须维护稳定的需求/构造器 ID，并映射到：
+- 协议条款和合同版本；
+- 源 Descriptor 字段/扩展/注册表条目；
+- 规范化 CoreSyntax 构造器及静态良构规则；
+- 独立 Encode/Decode/Reject/Resource 语义；
+- 逻辑不变量和评审证据（Lean 定理映射为可选后续内容）；
+- Rust Loader/Compiler 和执行函数；
+- 正向、反向、畸形和边界测试 ID。
+
+改变线缆语义的 Schema 修改必须在 Runtime 实现前经过设计和语义模型评审。Rust 分支若解释了本文未定义的选项，属于合同缺陷，不是隐式扩展。未知的线缆相关选项必须在明确设计前 fail closed。Descriptor 格式、选项名称/类型、默认值或规范化规则变化时，必须更新映射。
+
+## 19. 详细 Load 与规范化合同
+
+构造器语法及其完整的方向相关数学语义由 [semantic-contracts.md](semantic-contracts.md) §§1–4 负责。该文档定义类型化身份和值、显式 Presence/Knowledge 状态、坐标系、有界 Region、Load 保持性，以及各构造器的 Encode/Decode/拒绝/资源行为。
+
+本文仍是源元数据必须表达什么的权威合同；语义合同说明已接受源构造如何被通用模型解释。两份文档都不允许实现分支引入未记录的线上语义。两者均为提案，等待独立整体评审。
+
+## 20. 首个详细设计示例：Wire 与连续布局
+
+首个具体底层设计合同见 [Wire Primitives、Primitive Fields 和 Sequence](wire-primitives-design.md)。它定义 NAS 源位坐标转换、规范内部 BitPos、有界读写、初始 1..=64 位数值字段范围、共享八位组所有权、Cursor 转换、Sequence 尾部行为、Rust API 形态，以及 WIRE-001..WIRE-020 验收案例。
+
+NAS 源坐标和内部坐标必须使用不同类型。Schema 坐标是从 1 开始的八位组编号，加上 1..8 的 LSB 位编号。规范化 ProfilePlan 使用从 0 开始的绝对 MSB-first BitPos。只在 Load 时转换一次，并保留来源信息。Rust Runtime 不得在每次访问时重新解释源坐标。
+
+## 21. 整体设计验收与可选形式化
+
+局部构造器完成不构成实现门禁。只有完整通用设计逻辑一致、跨文档一致、通过独立评审并获得 Owner 接受后，才能启动 Rust 实现。
+
+Lean 定义和 T0–T8 定理证明属于可选的后续增强，不是完成或评审工程设计的前提。即使不使用 Lean，源到计划映射仍然是强制要求：每个影响线缆格式的选项都必须有类型化语义，否则明确拒绝。
+
+新增 NAS/PFCP 消息若只使用已有构造器，只需要 Schema 符合性证据，不需要重新手写证明整个引擎。
+
+## 22. 现有 NAS Schema 基线与最小修改
+
+### 22.1 基线
+
+第一个真实源实例已复制到本仓库 `examples/NAS/`。来源提交、Schema 身份和文件清单见 [examples/README.md](../../../examples/README.md)。
+
+| 项目 | 固定值 |
+|---|---|
+| 本地副本路径 | examples/NAS/schema/ |
+| Schema 版本 | 2.4.0 |
+| 本地自定义选项 | examples/NAS/nascodec/v1/nas_options.proto |
+| 规则注册表 | v8 / 833 条规则 |
+| 消息 | 58 个（37 个 5GMM + 1 个安全封装 + 20 个 5GSM） |
+| IE 定义 | 177 个，结构完整 |
+| 内容行 / IE 出现项 | 669 / 427 |
+| DescriptorSet | 当前 vendored examples 不包含此派生二进制工件 |
+| Descriptor SHA-256 | 不适用于当前仅复制 .proto 源文件的 examples 快照 |
+| 结构验证 | PASS 10017 / FAIL 0 / SKIP 73 / PARTIAL 0 |
+
+这是一份结构完整度较高的 Schema，不代表 Codec Runtime 已完成。该包记录 3 条 INCOMPLETE 规则和 258 条 SEMANTIC_ONLY 外部上下文存在条件。完整 NAS 二进制 Decode/Encode 尚未实现。rights_status 仍为 review-required。参见本地 [NAS Schema 副本](../../../examples/NAS/README.md)和[来源登记表](../../../examples/README.md)。原始结构审计数据保留在 references/formal-verification 中。
+
+### 22.2 修改前先做映射
+
+修改 Schema 前，必须先使用现有 Schema 检验通用设计。为 833 条规则注册表中的每个影响线缆格式的自定义选项、消息/字段元数据和规则负载建立源到 CoreSyntax 映射。包括条件、外部上下文依赖、Layout Step、长度/计数推导、Placement、委托、一致性、固定/保留/共享位区域、Discriminator 和方向规则。
+
+每个项目归入以下一种状态：
+1. 直接表达；
+2. 通过确定性、无损的 Load 规范化表达；
+3. 需要新增通用构造器或精确扩展；
+4. 在已知边界内明确委托；
+5. 明确不支持/不完整，并 fail closed；
+6. 已验证的 Schema 缺陷。
+
+不能因为选项字段存在或 Load 成功就推断已支持。只有 Load、Decode、Encode、拒绝、资源和组合语义都定义后，某规则类型才算有设计支持。
+
+### 22.3 最小修改原则
+
+Schema First 要求先从协议确定线上语义，再检查现有描述。错误、歧义、相互冲突的定义和缺失的执行边界都应提出源修订。即使 Load 能绕过，仍要记录缺陷和迁移影响。不得为了适配首版 CoreSyntax 或偏好的 Rust 表示而重做 Schema。不得创建平行 NAS Schema、重复规则目录或消息专属 Codec 描述。
+
+只有映射审计证明存在规范要求缺失、语义差异无法表达、无法通过无损规范化解决的歧义/矛盾，或已验证的 Schema 正确性/来源缺陷时，才提出修订。固定副本不得静默修改。
+
+提出修改前，必须记录协议条款、准确的 Descriptor/规则、当前表示、规范化能否保留完整合同、必要修订、兼容性影响及所需证据更新。兼容性以修订后语义正确为前提。源修订和本地快照刷新必须单独评审。未经明确授权，不得修改固定示例。
+
+### 22.4 Schema 是符合性实例，不是通用语言
+
+NAS 是第一个真实世界符合性实例。它用于发现通用语义缺口，但不定义通用引擎的名称或内部结构。通用模型必须在不增加 NAS 专属分支的情况下保留有效 NAS 语义。PFCP 必须独立盘点，以检验相同构造器是否仍然协议无关。
+
+英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。
+
+
+
+## 23. Schema Language 合同边界
+
+Schema Language 是有版本的源描述合同。它由受支持的 Protobuf Descriptor 子集、类型化 Custom Options、Registry Schema 与引用规则、Profile 声明、来源元数据和兼容性规则组成。它不等同于某一个协议 Schema 实例，也不等同于 CoreSyntax Grammar。
+
+该合同必须明确：
+- 允许的 Protobuf 字段类型、基数、显式 Presence 形式、oneof 和嵌套规则；
+- 每个 Custom Option 的稳定身份、类型、允许挂载位置、必选/可选状态、默认语义和版本；
+- Registry 键唯一性、负载类型、引用解析、顺序和版本兼容；
+- Profile 选择，以及 DescriptorSet、Options、Registry 和协议基线之间的精确关联；
+- 未知扩展的保留和 fail-closed 分类；
+- 静态校验和可复现生成工件身份。
+
+必须正确区分变化类型：使用现有描述能力新增消息/字段，属于 Schema Instance 变化；新增可复用 Option 或 Registry 语义，属于 Schema Language/Contract 变化，必须版本化并评审；新增 CoreSyntax 构造属于通用引擎语言变化，必须单独论证通用充分性。三者不能混为一谈。
+
+NAS 与 NEWNAS 必须作为不同 SourceContract 隔离加载。固定 NEWNAS 快照为 NewNAS 6G UL/DL Cooperation Protocol v0.5 的 Schema 2.2.0 / Registry v6；固定 NAS 快照为 3GPP TS 24.501 V19.6.2 的 Schema 2.4.0 / Registry v8。不得混用两者的 Options、公共类型或 Registry。精确来源和 include root 见 examples/README.md。
+
