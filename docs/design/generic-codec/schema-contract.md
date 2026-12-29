@@ -431,6 +431,33 @@ The candidate variable bit-string object contains bytes data and uint64 bit_leng
 
 Load rejects variable fields without a determinate consumption extent. Decode must not cross parent boundaries; Encode checks logical length, object length and constraints. LENGTH must specify unit, coverage and source; SIZE does not generate LENGTH. These are candidate semantics and expected vectors, not executed runtime checks.
 
+### 2.18 Execution contracts for composite types
+
+| Type | Execution rule | Load check |
+|---|---|---|
+| SEQUENCE | Execute ordered members in declaration order; consume conditional members only when true | Dependencies available before use; determinate boundaries |
+| SEQUENCE_OF | Repeat elements using explicit Count or local end boundary | Unambiguous termination; progress for uncounted loops |
+| CHOICE | Read selector within local bounds and execute the unique matching branch | Unique representable CASE, available selector, explicit consumption ownership |
+
+SEQUENCE declaration order is independent of Protobuf field numbers. NAS optional tagged IE dispatch order is defined by the NAS profile, not forced into declaration order. An unresolved condition is not false. Children cannot cross parent boundaries.
+
+SEQUENCE_OF SIZE constrains element count and does not generate Count. Count prefixes, field references, fixed counts and bounded end are candidate termination sources. Zero count executes no elements. When both count and length bounds exist, satisfy both; exhaustion cannot silently accept a short count. Zero-width elements are permitted only with finite resource-bounded counts. Remainder loops must make positive progress on every iteration.
+
+CHOICE selectors may come from previously parsed fields or bounded lookahead. Lookahead consumes no bits; the branch consumes the shared selector field. An independent selector prefix is consumed by the outer structure, not again by the branch. Encode checks agreement between selected object branch and selector. Unknown branches follow explicit protocol rules; never guess or skip an indeterminate width.
+
+| Candidate vector | Expected |
+|---|---|
+| SEQUENCE: field numbers 10, 2; values A, B, four bits each | AB, declaration order |
+| Count=0, empty list | Valid if SIZE permits |
+| Count=2, only one complete element | Decode rejects |
+| Count=1, object list has two elements | Encode rejects explicit count disagreement |
+| Bounded list element consumes no bits | Load rejects non-progress loop |
+| CHOICE lookahead low three bits=1, CASE=1 | Select branch, consume once |
+| Object CASE=2, explicit selector=1 | Encode rejects |
+| Unknown CASE without determinate boundary | No guessing branch width |
+
+These are candidate execution contracts, not runtime test results. All eight core types now have initial semantic refinements. Next reconcile option declarations with contracts and unify the NAS profile. This does not establish full NAS expressiveness.
+
 ## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
