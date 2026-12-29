@@ -710,6 +710,28 @@ Use the [joint audit](https://github.com/odango-chan/jiesheng-codec/blob/5ae4a13
 
 **Admission.** Of 64 blocks, 9 multi-target blocks can share an evaluation. Keep 7 multi-target blocks split. At 72.5 the unassigned-tag path remains a receive disposition. No path in the two endpoint models loses its final witness. This result cannot authorize deletion of alternatives. Before migration regenerate the binding, layout and scheduling evidence. Repeat the direction-specific comparison on bounded byte vectors. Keep field numbers stable and leave the whole-design gate open.
 
+<a id="extent-profile"></a>
+### 10.16 Value limits, child cuts and optional choices · PROPOSED
+
+Use the [432-record audit](https://github.com/odango-chan/jiesheng-codec/blob/687276cbe6821b9da656c9ea38d770bb0d997612/docs/validation/nas/nas-schema-mapping.md#extent-nas) and [verification plan](https://github.com/odango-chan/jiesheng-codec/blob/687276cbe6821b9da656c9ea38d770bb0d997612/docs/verification/formal/formal-verification.md#extent-proof). Keep source bounds, wire capacity, strict typed shapes and receive recovery as distinct facts. Apply [TS 24.007 V19.5.0 §11.2](https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf#page=103) to the negotiated framing. The following decisions refer to TS 24.501 V19.6.2. Preserve the pinned input and field numbers.
+
+#### Framing decisions
+
+* In [§8.3.2.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.2.1), [§8.3.17.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.17.1) and [§8.3.18.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.18.1) cap LV-E values at 65535 and LV-E totals at 65537. Compare limits after removing only the actual header. Retain the table discrepancy for review.
+* For [§8.2.34.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.34.1) and [§9.11.3.89](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.89), keep Relay Key Request framing open. The table says LV. The Type 6 definition has two length octets. Under LV-E a total of 22 leaves only the fixed prefix. Require a ruling on format and the minimum identity body. Reject unresolved admission for this use. Do not guess from packet bytes.
+* Intersect [§8.2.6.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.6.1) and [§9.11.3.31B](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.31b) for Requested mapped NSSAI. Require a complete LV with SST and optional SD. Value length 1 is insufficient. Proposed range 2–40 still needs the list shape check.
+* Apply [§9.11.3.18C](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.18c) to Ciphering key data. Preserve the value ceiling of 2672 and the set limit of 16. For [§9.11.3.38](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.38) cap the exact concatenation at 32 × 256 = 8192. Validate every selected criterion before consuming the optional category.
+
+#### Decisions inside a value
+
+1. Under [§9.11.4.41](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.41) first check the six-bit identifier length against the device remainder. An empty connection region requests suspension. Only a positive region enters the session-type CHOICE. Check both range lists against a common budget.
+2. Under [§9.11.4.36](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.36) declare the missing N3QAI parameter count width as 8 bits. Its offset follows the counted QFIs. Under [§9.11.4.38](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.38) the report count is positive on send and at most 254 given the carrier. On receipt a zero count invokes the specified IE ignore.
+3. Resolve EPCO width by direction and identifier before reading the LI. In [§9.11.2.10](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.10) recognize the A− parameter as a shared octet. Preserve the low nibble. A logical 0A cannot be compared directly to an unclassified wire octet.
+4. For [§9.11.3.108](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.108) the total lengths 5, 6 and 9 permit two decompositions each. Read the embedded length before assigning the optional timer. For [§9.11.3.101](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.101) apply both the stated maximum of 16 and the capacity limit of 12 minimum entries in a 255-byte value. For [§9.11.3.100](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.100) the 16 maximum entries fit exactly.
+5. Preserve the local suffix rules of [§9.11.3.86](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.86). Confirm the first list endpoint independently. Keep the enhanced-only case open. Stop an unsupported geographical description at the responsible contract. Never infer its end from the next sibling's apparent tag.
+
+Derive a guard only where the parent entry, selected arm, return proof and failure order are established. The finite ledger ranks review candidates. It does not change conformance status or enable production code.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:
