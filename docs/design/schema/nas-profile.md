@@ -774,6 +774,20 @@ optional Abba abba = 8 [(NAS.O) = { form: TLV iei: 0x38 }];
 
 A separate carrier check finds four conflicts. PduSessionEstablishmentAccept and both ServiceLevelAuthentication messages report 65536 against the LV-E capacity 65535. RelayKeyRequest matches its type but the LV capacity is 255. Preserve the recorded format dispute and restriction. Do not infer a second length octet or enable a wider sending domain. The compact source preserves existing decisions, including the outstanding condition revisions. Keep [IH-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/81e7583f8ad7ce3009f89f9eb8aacb35f50c8f63/docs/verification/formal/formal-verification.md#inherit-proof) open for the general compiler and runtime.
 
+<a id="surface-profile"></a>
+### 10.20 PB authoring recommendation · PROPOSED
+
+Use [aggregate A](https://github.com/odango-chan/jiesheng-codec/blob/47bb7c02aa9fc13162dac664f07eaac09d906c33/docs/design/schema/language-design.md#surface-author) as the review candidate. The [full comparison](https://github.com/odango-chan/jiesheng-codec/blob/47bb7c02aa9fc13162dac664f07eaac09d906c33/docs/validation/nas/nas-schema-mapping.md#surface-nas) holds Registry v8, prefix selection, type bounds and site overrides fixed. In [AuthenticationRequest](https://github.com/odango-chan/jiesheng-codec/blob/47bb7c02aa9fc13162dac664f07eaac09d906c33/docs/validation/nas/nas-schema-mapping.md#surface-pb), keep these two bindings.
+
+```protobuf
+Abba abba = 7 [(NAS.M) = { form: LV }];
+optional EapMessage eap_message = 10 [(NAS.O) = { form: TLV_E iei: 0x78 max_octets: 1500 }];
+```
+
+Preserve the field number separately from the IEI. Keep the explicit EAP ceiling. A prefix changes no public field. A single aggregate exposes duplicate form properties to the tested compiler. Forbid conflicting option assignments even across paths. Require an identifier for tagged forms and forbid one on LV. Keep transmission obligations and receive actions independent of PB optionality.
+
+Field 2 of FiveGsRegistrationType keeps its name `for`. Use a typed Python accessor. No change to storage, numbering or protocol bits is implied. The reserved enum value 1 in the cross-language transport test remains outside the positive NAS evidence. Review policy strings, extension consumers and provenance before migration. Keep the four inherited capacity conflicts open. Track [PB-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/47bb7c02aa9fc13162dac664f07eaac09d906c33/docs/verification/formal/formal-verification.md#surface-proof) independently of toolchain success.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:

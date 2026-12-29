@@ -775,6 +775,20 @@ optional Abba abba = 8 [(NAS.O) = { form: TLV iei: 0x38 }];
 
 独立的载体检查发现四处冲突。PduSessionEstablishmentAccept 和两个 ServiceLevelAuthentication 消息声明 65536，LV-E 容量为 65535。RelayKeyRequest 与其类型一致，但 LV 容量为 255。保留原格式争议与限制。不得自行增加第二个长度八位组或扩大允许发送域。精简来源保持原有决定，仍需单独处理此前未决的条件修订。通用编译器及运行时的 [IH-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/81e7583f8ad7ce3009f89f9eb8aacb35f50c8f63/docs/verification/formal/formal-verification.zh-CN.md#inherit-proof) 仍待证明。
 
+<a id="surface-profile"></a>
+### 10.20 PB 书写建议 · 提案
+
+评审候选采用[聚合写法 A](https://github.com/odango-chan/jiesheng-codec/blob/47bb7c02aa9fc13162dac664f07eaac09d906c33/docs/design/schema/language-design.zh-CN.md#surface-author)。[全量对照](https://github.com/odango-chan/jiesheng-codec/blob/47bb7c02aa9fc13162dac664f07eaac09d906c33/docs/validation/nas/nas-schema-mapping.zh-CN.md#surface-nas)固定 Registry v8、前缀选择、类型边界和位置覆盖。[AuthenticationRequest](https://github.com/odango-chan/jiesheng-codec/blob/47bb7c02aa9fc13162dac664f07eaac09d906c33/docs/validation/nas/nas-schema-mapping.zh-CN.md#surface-pb) 中保留以下两个绑定。
+
+```protobuf
+Abba abba = 7 [(NAS.M) = { form: LV }];
+optional EapMessage eap_message = 10 [(NAS.O) = { form: TLV_E iei: 0x78 max_octets: 1500 }];
+```
+
+字段号与 IEI 分开保留。明确 EAP 上限。前缀不改变公共字段。实测编译器能发现单个聚合内的格式重复。跨路径冲突赋值也须禁止。带标识的格式必须指定标识，LV 禁止携带标识。发送义务与接收处置均独立于 PB 的 optional。
+
+FiveGsRegistrationType 的字段 2 保持名称 `for`。Python 使用类型化访问函数。存储、编号和协议位均不变。跨语言传输试验中的保留枚举值 1 不计入 NAS 正例。迁移前评审策略字符串、扩展使用方和来源记录。四处既有容量冲突仍未关闭。工具链通过后继续独立跟踪 [PB-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/47bb7c02aa9fc13162dac664f07eaac09d906c33/docs/verification/formal/formal-verification.zh-CN.md#surface-proof)。
+
 ## 11. Source → 通用 Plan → Rust 设计 → 形式化保证
 
 每项 NAS 专属映射都应引用稳定源标识，不另建相互竞争的目录：
