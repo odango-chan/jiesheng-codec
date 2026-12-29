@@ -2,7 +2,7 @@
 
 **Status:** PROPOSED · NOT A PROOF RESULT.
 
-This directory owns the method for proving properties of the generic Codec design. It does not redefine the Codec's constructors or runtime semantics.
+This directory owns the method for proving properties of the generic Codec design. It does not redefine constructors or runtime semantics. Formal obligation discovery proceeds concurrently with Language and Rust implementation design; see the [Language–Rust–formal assurance crosswalk](../../design/schema/language-implementation-proof.md).
 
 ## Reading order
 
@@ -24,6 +24,7 @@ This directory owns the method for proving properties of the generic Codec desig
 - Define correctness properties and proof obligations, including T0–T8.
 - Establish constructor-level proof strategies and composition/induction requirements.
 - Define source-to-IR-to-Plan and Rust-refinement proof boundaries.
+- Derive feature-level obligations from Rust representations, ownership, state transitions, errors and resource contracts while those designs are being developed.
 - Distinguish generic engine theorems from per-Profile conformance obligations.
 - Record assumptions, exclusions, counterexamples, and evidence requirements.
 
