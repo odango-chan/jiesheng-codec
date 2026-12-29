@@ -172,7 +172,23 @@ Examples requiring profile instantiation include:
 
 A 3-bit width only establishes representability of 0–7; it does not establish that every value is permitted in every message/direction. Receive handling of reserved values may differ from transmit constraints. The exact per-field source and clause mappings remain in the field and rule ledgers; this document does not create a second per-field catalogue.
 
-## 7. NAS selector and choice instances
+<a id="nas-vocabulary"></a>
+
+### 6.1 Applying the Language principle to NAS · PROPOSED
+
+Use the [Language design](language-design.md) and [joint review #28](https://github.com/odango-chan/jiesheng-codec/pull/28) for the vocabulary and option versions. The cases below bind those concepts to NAS. They leave the pinned Schema unchanged.
+
+| NAS case | Value declaration | Independent Profile obligation |
+| --- | --- | --- |
+| RAND | `OCTET STRING (SIZE (16))` | Bind the IEI and TV framing. Do not synthesize a length octet. |
+| KSI | `SEQUENCE` of a `BOOLEAN` and an `INTEGER` | Retain the 1 + 3 bit widths and the adjoining nibble's ownership. Name and check reserved values per use site. |
+| Mobile identity | `CHOICE` | Resolve the low three bits, preserve the shared octet and apply the unknown-case policy. |
+| QoS Rules (§8.1) | `INTEGER (0..7)` for the raw operation, `INTEGER (1..6)` for normal operations | Codes 0 and 7 require reserved-value handling. Bind COUNT, the selected list and suffix separately. |
+| QoS Flow Descriptions (§8.5) | List subtypes and projected `SIZE` | Preserve physical owners, direction, multiplicity and the separate UE-wide obligation. |
+| PDU Address (§9) | `OPTIONAL` address with `PRESENT` or `ABSENT` under the flag | Check direction independently. Only a proven prefix decision may schedule the address read. |
+| Tagged IE (§4.2) | Use an optional value or an ordered collection as the value contract requires. | Record each received occurrence before duplicate, ignore and recovery decisions. A `SET` cannot define those actions. |
+
+## 7. NAS Selector and CHOICE instances
 
 5GS Mobile Identity is a profile instance of generic Choice/Selector. The low three bits of the first value octet identify an identity type; examples include SUCI (1), 5G-GUTI (2) and IMEI (3). This is a partial example set, not a complete identity-type registry. Unknown and reserved values require an explicit profile policy; a generic oneof field number is never the wire selector.
 
@@ -344,6 +360,8 @@ Each success emits the same four octets. Rejection commits no bytes. On the shar
 The PDU Address instance separates a flag-controlled wire extent from direction-specific protocol applicability. SI6LLA indicates the presence of a 16-octet IPv6 link-local address; the profile must independently check direction restrictions and the bounded tail. A presence equivalence in one field is not a universal rule for all conditional NAS IEs.
 
 The v8 source binding has a documented counterexample: setting S in an uplink request without the tail can escape a naïve biconditional check. Therefore direction validity and address presence must be separate constraints. The detailed candidate, 2,048-case independent expression enumeration, and open width/boundary findings are in the [NAS mapping ledger §4.1.5](../../validation/nas/nas-schema-mapping.md). This is an expression-level check, not a production decoder result.
+
+**Local check.** For a known flag, only false with no address and true with a 16-octet address satisfy this reduced relation. A present empty address fails. A missing flag supplies no evidence for false. Passing this local check cannot override a direction restriction or make a truncated tail recoverable.
 
 ## 10. Legacy Placement inventory and replacement boundary
 

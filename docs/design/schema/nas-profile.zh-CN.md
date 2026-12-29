@@ -173,7 +173,23 @@ IEI 别名和替代标签属于显式源元数据。IEI 不是 Protobuf 字段�
 
 3-bit 位宽只能说明 0–7 可表示，不能说明每个消息和方向都允许所有值。接收端对保留值的处理也可能不同于发送约束。准确的字段来源和条款映射仍保存在字段、规则台账中；本篇不另建第二份逐字段目录。
 
-## 7. NAS Selector 与 Choice 实例
+<a id="nas-vocabulary"></a>
+
+### 6.1 Language 原则在 NAS 中的应用 · 提案
+
+术语和选项版本见 [Language 设计](language-design.zh-CN.md)和[联合评审 #28](https://github.com/odango-chan/jiesheng-codec/pull/28)。下表将这些概念绑定到 NAS，不改变固定 Schema。
+
+| NAS 实例 | 值声明 | 独立的 Profile 义务 |
+| --- | --- | --- |
+| RAND | `OCTET STRING (SIZE (16))` | 绑定 IEI 和 TV 格式，不能自动生成长度八位组。 |
+| KSI | 由 `BOOLEAN` 与 `INTEGER` 构成的 `SEQUENCE` | 保留 1 + 3 位的宽度和相邻半字节归属。按使用位置命名并检查保留值。 |
+| 移动标识 | `CHOICE` | 解析低三位，保留共享八位组并执行未知分支策略。 |
+| QoS Rules（§8.1） | 原始操作用 `INTEGER (0..7)`，正常操作用 `INTEGER (1..6)` | 0 和 7 走保留值处理。分别绑定 COUNT、选中的列表和尾部。 |
+| QoS Flow Descriptions（§8.5） | 列表子类型和投影 `SIZE` | 保留物理实例、方向、重数及独立的 UE 级义务。 |
+| PDU Address（§9） | 地址声明为 `OPTIONAL`，按标志要求 `PRESENT` 或 `ABSENT` | 独立检查方向。仅在前缀足以决定结果时调度地址读取。 |
+| 带标签的 IE（§4.2） | 按值合同采用可选值或有序集合。 | 先记录每次接收的出现项，再执行重复、忽略与恢复决策。`SET` 无法规定这些动作。 |
+
+## 7. NAS Selector 与 CHOICE 实例
 
 5GS Mobile Identity 是通用 Choice/Selector 的一个 Profile 实例。值部分首个八位组的低三位标识 Identity Type；示例包括 SUCI（1）、5G-GUTI（2）和 IMEI（3）。这只是部分示例，并非完整类型注册表。未知或保留值必须有明确的 Profile 策略；通用 oneof 的字段编号永远不是线上 Selector。
 
@@ -345,6 +361,8 @@ Q 使用掩码 80（备用）、40（上行为分离指示，下行为备用）�
 PDU Address 实例将标志控制的线缆范围与方向相关协议适用性分开。SI6LLA 指示是否存在 16-octet IPv6 link-local address；Profile 还必须独立检查方向限制和尾部边界。一个字段上的 Presence 等价关系不能推广成所有 NAS 条件 IE 的通用规则。
 
 v8 源绑定存在一个已记录反例：上行请求中置位 S 却不带尾部时，朴素的双向条件检查可能漏过。因此，方向合法性和地址存在性必须分别约束。候选表达、2,048 组独立表达式枚举，以及位宽/边界待决项见 [NAS 映射台账 §4.1.5](../../validation/nas/nas-schema-mapping.zh-CN.md)。该检查验证的是表达式，不是生产解码器。
+
+**局部检查。** 标志已知时，仅假且地址缺失、真且地址存在并长 16 个八位组这两种情况满足简化关系。存在但为空的地址不通过。缺失标志不能作为假的证据。局部检查通过不能覆盖方向限制，也不能使截断尾部自动成为可恢复错误。
 
 ## 10. 旧 Placement 清单与替代边界
 
