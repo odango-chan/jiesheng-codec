@@ -32,6 +32,8 @@
 
 **NAS-R06 · RV-07 · PROPOSED.** [Scope](language-design.md#support-authoring) → [required closure](semantic-contracts.md#support-domain) → [LD-U](compilation-design.md#ld-u) → [Rust dispatch](../generic-codec/rust-runtime.md#support-plan) → [proof obligations](../../verification/formal/formal-verification.md#support-proof) → [branch cases](../../validation/nas/incomplete-rule-impact-audit.md#support-cases). Review Load rejection and execution exclusions separately.
 
+**NAS-R07 · RV-01/02/05/07 · PROPOSED.** [Encode role](language-design.md#value-authoring) → [presence evidence](type-system.md#value-presence) → [derivation](encoding-rules.md#derived-input) → [observation relation](semantic-contracts.md#value-bridge) → [LD-V](compilation-design.md#ld-v) → [Rust adapter](../generic-codec/rust-runtime.md#value-adapter) → [proof plan](../../verification/formal/formal-verification.md#value-proof) → [NAS cases](../../validation/nas/nas-schema-mapping.md#value-cases). Compare absent, explicit zero and matching values at each boundary.
+
 ### Review outcome and remaining evidence
 
 **Author assessment · CHANGES REQUIRED before acceptance.** The contracts now make the following disagreements testable. GDR numbers refer to the previous [review](../generic-codec/reviews/generic-design-review-2026-12-28.md).

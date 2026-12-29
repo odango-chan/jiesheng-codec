@@ -234,6 +234,20 @@ message IntegerConstraint {
 
 原生字段编号不表示线上顺序、IEI 或 Selector 值。原生 repeated 不产生 NAS Count。原生 bytes 不产生 NAS Length。Protobuf 默认值不等同于协议默认值。普通 message 不自动等同于 SEQUENCE；包装类型与消息容器须区分。
 
+<a id="value-authoring"></a>
+
+#### 2.8.1 NAS-R07 · 谁提供字段值 · 提案
+
+在每个引用点区分接收的线缆字段、结构化 Decode 结果及可写 Encode 输入。真实线缆长度可以是只读观察值。可写字段可以为零。字段号、`optional` 和派生规则分别解决不同问题。见 [Protobuf 存在性](https://protobuf.dev/programming-guides/field_presence/)。
+
+| Encode 角色 | 版本化绑定中的声明 | 示例 |
+|---|---|---|
+| `Input` | 提供类型化值。说明默认值是否足够，或是否必须观察到赋值。 | 操作码或有条件的尾字段 |
+| `OutputOnly` | 指明派生关系与单位。从可写输入中排除其结果。 | 共享消息中隐式存在的 `uint32` 长度 |
+| `Checked` | 派生结果，允许提交可独立观察存在性的可选相等断言。 | 有显式断言合同的 `optional uint32` 计数 |
+
+这些是[绑定角色](type-system.zh-CN.md#value-presence)。复用已有源元数据和明确的映射规则。无需新增关键词、线缆字节或公共操作。Checked 绑定可以使用独立且能表示存在性的输入形式。先经过隐式标量会丢失这一区别。
+
 ### 2.9 基础类型候选实例
 
 下列代码展示目标语法；Option 声明尚未统一编译。BITS 是独立编码参数，不重复放入 INTEGER 或 BOOLEAN 类型 Option。公共 Boolean 包装可复用，但不强制所有 bool 字段包装。

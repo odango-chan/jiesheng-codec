@@ -32,6 +32,8 @@
 
 **NAS-R06 · RV-07 · 提案。** [范围](language-design.zh-CN.md#support-authoring) → [必需闭包](semantic-contracts.zh-CN.md#support-domain) → [LD-U](compilation-design.zh-CN.md#ld-u) → [Rust 分发](../generic-codec/rust-runtime.zh-CN.md#support-plan) → [证明义务](../../verification/formal/formal-verification.zh-CN.md#support-proof) → [分支案例](../../validation/nas/incomplete-rule-impact-audit.zh-CN.md#support-cases)。分别评审 Load 拒绝及执行排除。
 
+**NAS-R07 · RV-01/02/05/07 · 提案。** [编码角色](language-design.zh-CN.md#value-authoring) → [存在性证据](type-system.zh-CN.md#value-presence) → [派生](encoding-rules.zh-CN.md#derived-input) → [观察关系](semantic-contracts.zh-CN.md#value-bridge) → [LD-V](compilation-design.zh-CN.md#ld-v) → [Rust 适配](../generic-codec/rust-runtime.zh-CN.md#value-adapter) → [证明方案](../../verification/formal/formal-verification.zh-CN.md#value-proof) → [NAS 案例](../../validation/nas/nas-schema-mapping.zh-CN.md#value-cases)。逐边界比较缺失、显式零及相符值。
+
 ### 自审结论与剩余证据
 
 **作者自审 · 验收前仍需修改。** 当前合同已能逐项检验以下分歧。保留[上一轮评审](../generic-codec/reviews/generic-design-review-2026-12-28.zh-CN.md)作为历史记录。

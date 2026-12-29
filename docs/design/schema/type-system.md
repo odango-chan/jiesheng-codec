@@ -28,6 +28,22 @@ The candidate variable bit-string object contains bytes data and uint64 bit_leng
 
 Load rejects variable fields without a determinate consumption extent. Decode must not cross parent boundaries; Encode checks logical length, object length and constraints. LENGTH must specify unit, coverage and source; SIZE does not generate LENGTH. These are candidate semantics and expected vectors, not executed runtime checks.
 
+<a id="value-presence"></a>
+
+### 1.1 RV-01 · Evidence at the adapter boundary · PROPOSED
+
+Fix the [role](language-design.md#value-authoring) and the exact input representation at Load. Distinguish the following observations before applying field conditions.
+
+| Representation | Available evidence | Admission condition |
+|---|---|---|
+| Implicit scalar | Value only, including the default | Allow a total value or `OutputOnly`. Reject any need for assignment history or a nullable assertion. |
+| Explicit scalar or message | Presence bit plus value | Read presence first. Keep `Present(0)`, `Present(false)`, empty bytes and an empty message distinct from absence. |
+| Real oneof | Unset or active case and payload | A default payload keeps its case. A synthetic proto3 optional oneof supplies presence only. |
+| Repeated | Ordered sequence, possibly empty | Use an enclosing case or wrapper when absent differs from selected empty. |
+| Typed field map | Membership and typed value | Check membership before lookup. Reject duplicate logical keys before materializing the map. A null value has no implicit conversion to absence or zero. |
+
+A required total scalar always contributes its value, subject to the ordinary range check. A required presence-bearing field that is absent fails Encode. A forbidden field fails even when its supplied value is zero. If inactive storage remains visible, the binding must specify how it is masked or rejected without losing any required distinction.
+
 ## 2. Primitive types: enums and integers
 
 Open Protobuf enums permit undeclared int32 object values, but this does not make unknown NAS wire codes valid enum object values. See [Protobuf Enum Behavior](https://protobuf.dev/programming-guides/enum/).
@@ -76,7 +92,7 @@ A CHOICE holds exactly one active value alternative. A Selector produces one typ
 | SEQUENCE: field numbers 10, 2; values A, B, four bits each | AB, declaration order |
 | Count=0, empty list | Valid if SIZE permits |
 | Count=2, only one complete element | Decode rejects |
-| Count=1, object list has two elements | Encode rejects explicit count disagreement |
+| `Checked` count assertion 1, two emitted items | Encode rejects the mismatch. A read-only count supplies no assertion. |
 | Bounded list element consumes no bits | Load rejects non-progress loop |
 | CHOICE lookahead low three bits=1, CASE=1 | Select branch, consume once |
 | Object CASE=2, explicit selector=1 | Encode rejects |

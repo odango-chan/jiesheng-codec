@@ -16,13 +16,13 @@ Scope for every row is the design delta against [dev 9b825fa](https://github.com
 
 | ID | Source | IR → bound semantics | Proposed Rust responsibility | Local dependency | Additional witnesses |
 |---|---|---|---|---|---|
-| RV-01 | V §§1–2 · BOOLEAN, INTEGER, ENUMERATED, BIT STRING, OCTET STRING | C1 typed width/order → checked field §4.2 | `wire::take`, `wire::put` | T2 | WIRE-001–020, AR-D/E |
-| RV-02 | E §6 · LENGTH, BOUNDARY | C3, C8 → checked origin and return §4.4, §4.9, §§6–7 | `Cursor`, `BitWriter`, `BudgetState` | T2/T3/T4 | AR-X, LD-B, PF-H |
+| RV-01 | V §§1–2 · BOOLEAN, INTEGER, ENUMERATED, BIT STRING, OCTET STRING | C1 typed width/order → checked field §4.2 | `wire::take`, `wire::put` | T2 | NAS-R07, WIRE-001–020, AR-D/E |
+| RV-02 | E §6 · LENGTH, BOUNDARY | C3, C8 → checked origin and return §4.4, §4.9, §§6–7 | `Cursor`, `BitWriter`, `BudgetState` | T2/T3/T4 | NAS-R07, AR-X, LD-B, PF-H |
 | RV-03 | V §1, E §7 · CONDITION | C5 → indexed facts §1.6, §4.6 | `rules::resolve`, `FactEnv` | T4 | NAS-R05, LD-F, AR-D |
 | RV-04 | V §3, E §7 · SEQUENCE, R8 | C2 → exit checks §§4.3–4.3.2 | `layout::finish` | T3/T4 | NAS-R05, NAS §4.1.9, LD-F |
-| RV-05 | E §6 · SEQUENCE OF, COUNT | C6 → occurrence and count §§4.7–4.7.2 | `layout::repeat` | T3/T4 | NAS-R01, NAS-R04, NAS-R05, PM-X, NN-P/X, PF-G |
+| RV-05 | E §6 · SEQUENCE OF, COUNT | C6 → occurrence and count §§4.7–4.7.2 | `layout::repeat` | T3/T4 | NAS-R01, NAS-R04, NAS-R05, NAS-R07, PM-X, NN-P/X, PF-G |
 | RV-06 | E §5 · CHOICE, oneof | C4 → typed key and span §4.5 | `layout::select` | T3/T4 | NAS-R02/R03, NN-P/X, LD-B |
-| RV-07 | L §2, K §§9.1, 9.6 · profile bindings | C7 baseline, C9/C10/C11 → ownership and dispatch §§4.8–4.12 | `descriptor::read`, `load::lower`, `plan::bind`, `plan::dispatch`, `adapter::handoff` | T0–T8 | NAS-R06, LD-U, LD-P/X/D, AR-T, P01–P10 |
+| RV-07 | L §2, K §§9.1, 9.6–9.7 · profile bindings | C7 baseline, C9/C10/C11 → ownership and dispatch §§4.8–4.12 | `descriptor::read`, `load::lower`, `plan::bind`, `plan::dispatch`, `adapter::handoff` | T0–T8 | NAS-R06, NAS-R07, LD-U, LD-V, LD-P/X/D, AR-T, P01–P10 |
 
 [WIRE](../../../design/generic-codec/wire-primitives-design.md) · [AR, PM and R8](../../../validation/nas/nas-schema-mapping.md#nas-review) · [P01–P10](../../../validation/nas/placement-vectors.json) · [NN](../../../validation/newnas/README.md) · [PF](../../../validation/pfcp/README.md). Use the full ID as the join key. A suffix sequence such as NN-P/X refers to NN-P and NN-X. Record future review and execution evidence under §4 below.
 
@@ -49,6 +49,11 @@ Scope for every row is the design delta against [dev 9b825fa](https://github.com
 
 - [Scope](../../../design/schema/language-design.md#support-authoring) → [required closure](../../../design/schema/semantic-contracts.md#support-domain) → [LD-U](../../../design/schema/compilation-design.md#ld-u) → [Rust](../../../design/generic-codec/rust-runtime.md#support-plan) → [SU-P1–P6 · T0–T8](../formal-verification.md#support-proof) → [SU-01–12](../../../validation/nas/incomplete-rule-impact-audit.md#support-cases). Static projections only. Source binding, minimum length, execution, proofs and re-review open.
 - [声明](../../../design/schema/language-design.zh-CN.md#support-authoring) → [必需闭包](../../../design/schema/semantic-contracts.zh-CN.md#support-domain) → [LD-U](../../../design/schema/compilation-design.zh-CN.md#ld-u) → [Rust](../../../design/generic-codec/rust-runtime.zh-CN.md#support-plan) → [SU-P1–P6 · T0–T8](../formal-verification.zh-CN.md#support-proof) → [SU-01–12](../../../validation/nas/incomplete-rule-impact-audit.zh-CN.md#support-cases)。仅有静态投影。源绑定、最小长度、执行、证明及复审待完成。
+
+**NAS-R07 · RV-01/02/05/07 · PROPOSED** · [#29](https://github.com/odango-chan/jiesheng-codec/pull/29) · [Profile #27 §8.6](https://github.com/odango-chan/jiesheng-codec/pull/27) · v8 @ 9b825fa3c61c2a7cc7b39a11663bb8852c2178a5
+
+- [Roles](../../../design/schema/language-design.md#value-authoring) → [observation](../../../design/schema/semantic-contracts.md#value-bridge) → [LD-V](../../../design/schema/compilation-design.md#ld-v) → [Rust](../../../design/generic-codec/rust-runtime.md#value-adapter) → [VB-P1–P6 · T0–T8](../formal-verification.md#value-proof) → [VB-01–13](../../../validation/nas/nas-schema-mapping.md#value-cases). Static comparison only. Adapter bindings, device identifier ownership, runtime checks, proofs and review pending.
+- [角色](../../../design/schema/language-design.zh-CN.md#value-authoring) → [观察](../../../design/schema/semantic-contracts.zh-CN.md#value-bridge) → [LD-V](../../../design/schema/compilation-design.zh-CN.md#ld-v) → [Rust](../../../design/generic-codec/rust-runtime.zh-CN.md#value-adapter) → [VB-P1–P6 · T0–T8](../formal-verification.zh-CN.md#value-proof) → [VB-01–13](../../../validation/nas/nas-schema-mapping.zh-CN.md#value-cases)。仅静态比较。适配器绑定、设备标识符归属、运行时检查、证明及评审待完成。
 
 ## 1. Evidence baseline
 

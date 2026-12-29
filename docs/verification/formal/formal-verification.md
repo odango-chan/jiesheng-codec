@@ -264,6 +264,25 @@ Fix the source and parent identities, coverage declaration B, capability version
 
 [Static witnesses](../../validation/nas/incomplete-rule-impact-audit.md#support-cases) check only selected projections. Independent source reconciliation, proof, execution and review remain open. An unavailable full plan cannot serve as the reference oracle.
 
+<a id="value-proof"></a>
+
+### 12.7 NAS-R07 · Value adapter fidelity · PROPOSED
+
+Fix source and adapter identity, operation, declaration, direction, instance path, limits and a well-formed plan. Use the independent [observation and Encode relation](../../design/schema/semantic-contracts.md#value-bridge). Start from an immutable input snapshot. Assume sufficient budget for success claims and through the indicated failure for exact diagnostics. Keep wire, writable content, assertion evidence, and received observations separate.
+
+**Necessary condition.** Let `obs_a(h)` be what the admitted interface sees after history h. Let `Req(h)` contain the contractually permitted observable results. For faithful preservation of the whole relation require `obs_a(h₁) = obs_a(h₂) ⇒ Req(h₁) = Req(h₂)`. For even a single deterministic implementation two disjoint required result sets at the same observation are impossible. In VB-01 omission must succeed and explicit zero must fail for a checked length of 1. The implicit accessor yields 0 twice. This refutes that binding independently of any encoder.
+
+| Obligation | Proof and observable | Falsifier |
+|---|---|---|
+| VB-P1 · T0/T1 | Carry [LD-V](../../design/schema/compilation-design.md#ld-v) roles, presence evidence and declaration identity through every conversion, IR and plan. Construct the projection for each supported representation. | VB-01, VB-12 or cache reuse across roles |
+| VB-P2 · T2/T3/T4 | Induct on selected subtrees and emitted lists. Derive length from endpoint differences and count from occurrences or the selected constant. Neither depends on assertion values. Include inactive and active zero cases. | VB-05, VB-08, VB-09 or overflow hidden by narrowing |
+| VB-P3 · T5 | Derive observations directly from DecSpec. Prove export preserves each required presence, value, case, order and physical end. Test malformed prefixes before any send normalization. | VB-02, VB-07, VB-13 or loss of the active zero count |
+| VB-P4 · T6 | Prove every emitted result satisfies AdapterEnc and every admitted input with a permitted encoding succeeds. Hold X fixed. Vary only a shared readback slot and prove invariance. Split checked assertions by presence and equality. | VB-03–06 or accepting a stale assertion in VB-10 |
+| VB-P5 · T7 | On the compatible subset compare normalized writable content after projection. Prove no obligation to recover assertion history by exhibiting two histories with identical bytes. Check retained receive evidence separately. | Requiring a deleted assertion to reappear or forcing the original physical count after recovery |
+| VB-P6 · T8 | Simulate [snapshot, measure and write](../../design/generic-codec/rust-runtime.md#value-adapter) on one stable input. Compare error class, stage, indexed path, expected and observed values, charges and rollback. | VB-11, a mutation between passes, or any partial publication |
+
+[VB-01–13](../../validation/nas/nas-schema-mapping.md#value-cases) separate profile witnesses from reusable obligations. The static comparison checks a finite projection. Runtime conformance, independent review and proof remain open.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

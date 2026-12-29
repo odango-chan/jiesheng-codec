@@ -119,7 +119,7 @@ The excerpt shows object shape. Field numbers are illustrative. A selected messa
 | Rule length | Two-octet length bounds the body, excluding rule ID and length field |
 | Filter Count | Four-bit count; operation determines element shape and legal cardinality |
 | Trailer | Determine from operation and local boundary, never scan to guess |
-| Encode | Derived count and length must be representable and agree with object |
+| Encode | Derive the actual count and length. Check representability and every present assertion under [§6.3](#derived-input). |
 | Decode | Child cannot exceed parent; consume exactly or apply explicit remainder policy |
 
 Check count underflow, incomplete children, a length beyond the rule, a sibling consumed as a filter, and send overflow. For the source discrepancy on modification suffixes see [NAS-R04](../../validation/nas/nas-schema-mapping.md#qos-cases).
@@ -162,6 +162,14 @@ THEN Suffix(op, remaining_in_parent)
 ```
 
 Decode validates n before starting the selected list. Encode counts only the selected output items. The parent owns the suffix. In this example Replace with an empty full list and Keep have equal encoded counts but different branch obligations.
+
+<a id="derived-input"></a>
+
+### 6.3 NAS-R07 · Derivation and assertions · PROPOSED
+
+The structural excerpt in §6 omits writable length and count slots. Bind these C1 outputs to C3 and C6. Select the outgoing branch from independent evidence. Derive its count from the selected constant or emitted sequence. Measure the selected representation including the declared suffix. Apply the origin, unit, inclusion and width checks of [§4.4](semantic-contracts.md#value-bridge). Reuse the same decisions for writing.
+
+A missing assertion never removes an active wire field. A matching assertion never activates an absent one. Where Decode uses the received length to select a shape, Encode needs an independent inverse from the outgoing shape. Reject a cycle that uses the proposed length to choose what to measure. Preserve explicit non-derived length inputs under their own consistency checks.
 
 ## 7. Condition and Constraint
 

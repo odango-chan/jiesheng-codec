@@ -45,7 +45,7 @@ Identify fields by qualified type and field number. Scope selects the instance b
 | R4 LENGTH_WIDTH 3 | Direction and discriminator select a width shared by C1 and C3. | Exclude conflicting matches. Default only on known miss. |
 | R5 ALTERNATE_IEI 8 | C11 accepts aliases and emits the primary. | Same target field, no prefix collision. |
 | R6 COUNT 28 | Branch selects a constant or instance list for C6 and C1. | Cardinality, declaration, branch bounds and width agree. Zero cannot fall back to list. |
-| R7 LENGTH_DERIVATION 82 | Measure following region, named field or constant. | Recompute by endpoint difference. Guard inclusive length subtraction. |
+| R7 LENGTH_DERIVATION 82 | Measure the following region, a named field or a constant. | Check origin and unit. For R6 and R7 bind the Encode role separately under [LD-V](../schema/compilation-design.md#ld-v). |
 | R8 CONSISTENCY 2 | Check relations at scope close with zero consumption. | Adjacent bijection checks both directions. Exclusion means at most one. |
 | R9 DELEGATED_STRUCTURE 115 | Select C1, C9 or C10 by value domain. | 60 delimited, 10 remainder, 43 fixed, 2 unresolved. Preservation gives no external validity. |
 
@@ -131,6 +131,7 @@ Read [§§4.3.1 and 4.7.1](../schema/semantic-contracts.md) for the two candidat
 |---|---|---|---|
 | RV-01 | C1 + C2 | High 3 bits 101 and low 5 bits 00011 produce A3. Read back 5 and 3. | 8 in the first slot fails Encode before mutation. Two primary writers for bit 2 fail Load. |
 | RV-02 | C3 + C8 | Enter at 16 in [8,48). An 8-bit prefix of 2 bounds [24,40). Resume at 40. | Prefix 4 would end at 56. A longer outer input cannot rescue the read. Decode fails at 48. |
+| NAS-R07 | C1 + C3 + C6 | Derive length 1 and count 0 from the selected body. | A checked zero contradicts that length but matches the count. No new wire constructor. |
 | RV-03 | C5 + C8 | A previously bound flag permits a present zero. A skipped block exports no child facts. | A later flag that determines its own location through the block fails Load. A late equality check can run at exit. |
 | RV-04 | C2 + C6 | Adjacent keys a,b pass the pair check. Two distinct slots with one present pass exclusivity. | a,c,b fails at the first broken pair. Two present slots fail even with identical values. Neither direction commits a prefix. |
 | RV-05 · NAS-R01 | C6 + C11 + C5 | For repeatable A and singleton B, A1 B1 A2 yields A=[1,2], B=1. First(1) for B consumes A1 B1 B2 and keeps B1. | Strict rejects B2. Both reject two outgoing B values. Reject a zero-width exhaustion loop at Load. |

@@ -234,6 +234,20 @@ Do not duplicate structures already expressed by native syntax. Type options sup
 
 Native field numbers do not define wire order, IEI or selector values. Native repeated does not generate NAS Count. Native bytes does not generate NAS Length. Protobuf defaults are not protocol defaults. A message is not automatically a SEQUENCE; distinguish wrappers from message containers.
 
+<a id="value-authoring"></a>
+
+#### 2.8.1 NAS-R07 · Who supplies a value? · PROPOSED
+
+For each use site distinguish the received wire field, the structured Decode result and the writable Encode input. A real wire length may be a read-only observation. A writable field may carry zero. A field number, `optional`, and a derivation rule each answer different questions. See [Protobuf presence](https://protobuf.dev/programming-guides/field_presence/).
+
+| Encode role | Author's declaration in the versioned binding | Example |
+|---|---|---|
+| `Input` | Supply a typed value. State whether the default suffices or assignment must be observable. | An operation or a conditional trailer |
+| `OutputOnly` | Name the derivation and its units. Exclude the result from writable inputs. | An implicit `uint32` length in a shared message |
+| `Checked` | Derive the result and allow an optional equality assertion with independent presence. | An `optional uint32` count with an explicit assertion contract |
+
+These are [binding roles](type-system.md#value-presence). Reuse existing source metadata and explicit mapping rules. They add no keyword, wire octet or public operation. A Checked binding may use a separate presence-bearing input representation. Passing it through an implicit scalar first loses the distinction.
+
 ### 2.9 Basic type candidate examples
 
 The following excerpts illustrate target syntax; unified option declarations have not been compiled. BITS is an independent encoding parameter, not duplicated inside INTEGER or BOOLEAN options. A shared Boolean wrapper is reusable but not mandatory for every bool field.

@@ -119,7 +119,7 @@ message QosRuleBody {
 | Rule length | 两字节长度限定规则体，不包含规则 ID 和长度字段 |
 | Filter Count | 四位计数；按操作码解释元素形状及合法数量 |
 | 尾部 | 按操作和局部边界确定，不扫描猜测 |
-| Encode | 派生计数和长度必须可表示，并与对象一致 |
+| Encode | 派生实际计数和长度。按 [§6.3](#derived-input) 检查可表示性及每项已提交的断言。 |
 | Decode | 子区域不得越界；精确消费或按明确协议规则处理剩余 |
 
 检查计数低于下限、子项不完整、长度越过规则、后继字段被当作过滤器及发送溢出。修改操作尾部的源差异见 [NAS-R04](../../validation/nas/nas-schema-mapping.zh-CN.md#qos-cases)。
@@ -162,6 +162,14 @@ THEN Suffix(op, remaining_in_parent)
 ```
 
 Decode 在列表开始前检查 n。Encode 仅统计所选的输出项。尾部归父节点。在此例中，Replace 选择空的完整列表与 Keep 编码出的计数相同，分支义务不同。
+
+<a id="derived-input"></a>
+
+### 6.3 NAS-R07 · 派生与断言 · 提案
+
+§6 的结构示例省略了可写长度和计数槽。将这些 C1 输出绑定到 C3 和 C6。依据独立证据选择发送分支。根据所选常量或发出的序列派生计数。计量所选表示，包含声明的尾部。按 [§4.4](semantic-contracts.zh-CN.md#value-bridge) 检查原点、单位、包含范围及位宽。写出时复用同一组判定。
+
+断言缺失不能移除活动线缆字段。断言相等也不能激活缺失字段。若 Decode 根据收到的长度选形，Encode 必须能从发送结构独立反推。若用待验证长度决定计量对象而成环，须拒绝。非派生的显式长度输入仍按其原有合同检查一致性。
 
 ## 7. Condition 与 Constraint
 

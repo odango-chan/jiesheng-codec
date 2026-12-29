@@ -504,9 +504,30 @@ For Exact policy, success requires childConsumedEnd = childEnd. For AllowTrailin
 
 **NAS-R01.** A Profile may supply `ExplicitRemainder(IgnoreSuffix)` on receive. A typed layout must identify a complete valid prefix ending at p and authorize the extra bits. Commit its value, charge and record [p,childEnd) when nonempty, then consume through childEnd. A short required prefix or an unverified legacy layout cannot use this rule. Never apply it to a failed child or to Encode.
 
-Encode independently derives or validates the prefix from the exact child plus remainder representation. If derived, caller-supplied disagreement is an Encode error. Prefix inclusion, child origin, and whether the prefix itself belongs to the enclosing region are explicit BoundarySpec fields.
+Encode measures the selected child and any declared send remainder independently. Use BoundarySpec for origin, inclusion, unit and prefix ownership. Validate a non-derived input prefix against that measure. For derived fields apply the contract below. Prove containment, exactness, checked arithmetic and rejection of truncation independently of the input adapter.
 
-Required theorems: no overflow, prefix/child boundary agreement, no overread/overwrite, exact end under Exact, and rejection of truncation or inconsistent caller-supplied length.
+<a id="value-bridge"></a>
+
+#### 4.4.1 NAS-R07 · Observation and Encode input · PROPOSED
+
+Fix the versioned adapter a, operation, use site and indexed path p. Write `read_a(o) = (X,H)` for a successful projection of object o into typed writable content X and a finite map H of assertions. H is internal to the value adapter. Each entry is `Absent` or `Present(n)`. Ordinary `Input` fields belong to X. Object shape errors fail projection. No external facts are supplied.
+
+- `OutputOnly` gives `H[p] = Absent` for every value in a shared readback slot. Do not consult its getter. A closed input record has no such writable key. Attempting to add the key is a shape error, including when its value matches.
+- `Checked` maps absence to no assertion and every explicit assignment, including zero, to a typed assertion. This requires independent presence evidence. Missing presence capability is a binding defect. Reject an incapable binding at [Load](compilation-design.md#ld-v).
+
+Derive `M(X,p)` from the outgoing branch alone. Its result is inactive, an active representable value m, or a typed failure. For a length apply §4.4. For a count apply §4.7.2. When both bind the same list, check count before the containing length. Inactive means no wire slot. An active zero still owns its prescribed bits.
+
+| M | H[p] | Decision |
+|---|---|---|
+| inactive | `Absent` | Emit nothing at p. |
+| inactive | `Present(n)` | `InvalidStructuredValue` even for n=0. |
+| active m | `Absent` or `Present(m)` | Emit m once. |
+| active m | `Present(n)`, n ≠ m | `InvalidLength` or `InvalidCount` at p. |
+| failure | any | Preserve the first scheduled error. No assertion can repair overflow or an invalid branch. |
+
+Let `Agree(X,H)` require the successful rows at all bound paths. Define `AdapterEnc(a,o,B) ⇔ ∃ X,H. read_a(o) = (X,H) ∧ Agree(X,H) ∧ EncSpec(P,S,C,X,B)` for fixed P,S,C. Use the same selected representation for measurement and emission. This relation specifies accepted bytes. §6 determines first failure, rollback and budget precedence.
+
+Decode independently checks actual incoming fields and bounds. Preserve the received observations required by DecSpec, including an active zero. Explicit conversion to writable content clears readback observations and starts with no assertions. A checked object submitted directly keeps its explicit assertions. Received lengths and physical counts can differ from a new send after editing, normalization or receive recovery. Never overwrite the received evidence.
 
 ### 4.5 Choice and discriminator
 
@@ -687,7 +708,7 @@ EncSpec(P,S,C,X,B) holds iff:
 2. required/forbidden field and oneof conditions required by the wire contract hold;
 3. every scalar, enum, length, count and discriminator value is permitted;
 4. B has protocol-defined field order, bit/byte interpretation, reserved bits and boundaries;
-5. derived lengths/counts agree with encoded content;
+5. derived lengths and counts agree with emitted content. Adapter assertions are checked by [§4.4.1](#value-bridge).
 6. B is permitted by the normative wire meaning of the source contract;
 7. canonicalization rules are satisfied if the profile requires canonical output.
 
@@ -924,6 +945,8 @@ Dependencies: T0–T4, independent EncSpec and RejectSpec.
 ### T7 — Conditional round-trip/canonicalization
 
 Derive value round-trip over the compatible normalized-value domain and wire round-trip only over canonical wire values. Prove semantic equivalence where multiple wire encodings are permitted.
+
+Compare normalized writable content and required observations separately. An omitted assertion and a matching one can produce identical bytes. Decode cannot reconstruct the caller's assertion history.
 
 Dependencies: T5, T6, explicit normalization and canonicalization relation.
 

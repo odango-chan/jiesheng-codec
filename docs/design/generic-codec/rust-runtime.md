@@ -106,7 +106,7 @@ The following are proposed representations; names may change during implementati
 | Cursor | `Cursor { pos, region }` | Every read checks region before advancing |
 | FieldId | stable source/message/field identity | Never confused with runtime repeated index |
 | InstancePath | small owned path or stack-local path | Repeated instances remain distinguishable |
-| Presence | `Absent \| Present(T)` | Present(default) differs from Absent |
+| Presence | `Absent` or `Present(T)` | Use only when the binding preserves the distinction. |
 | Knowledge | explicit enum inside CallState | NotYetAvailable/contradictory are not coerced to false; no caller-missing state |
 | ProfilePlan | immutable owned graph, shared by `Arc<ProfilePlan>` if useful | No per-call mutable cursor/facts stored in ProfilePlan |
 | CallState | per-invocation derived fact environment, cursor, budget and scratch values | Concurrent calls are isolated; no caller-supplied protocol Context |
@@ -210,7 +210,25 @@ A checkpoint/rollback mechanism may be used internally, but the public API must 
 
 The Python handle owns an immutable `Arc<ProfilePlan>`. Its private binding passes a borrowed plan into each call. `descriptor::read` retains raw extension bytes and source paths alongside typed values until classification is complete. `load::lower` resolves stable references into typed IR. `plan::bind` interns equivalent subplans only when parameters, binding sites and observation policies agree. Keep each use site's provenance even when sharing code. Reject cycles and unresolved wire metadata before publishing the handle.
 
-A field handle carries descriptor identity, field number, value kind and presence mode. The adapter checks descriptor identity before lookup. A required implicit scalar carries its default value. A field that must distinguish absence needs explicit presence or equivalent lossless storage at Load. Repeated values keep index order. A selected oneof retains branch identity even for a default payload. No borrowed Python buffer or mutable reflection object escapes into the plan.
+A field handle binds descriptor identity, containing type, field number, use site, value kind, effective presence and Encode role. Check identity before lookup. Read a total implicit input scalar as a value, including its default. If assignment itself matters, require a presence-bearing representation. Preserve repeated order and real oneof identity. No borrowed Python buffer or mutable reflection object escapes into the plan.
+
+<a id="value-adapter"></a>
+
+#### 10.1.1 NAS-R07 · From object to `MessageValue` · PROPOSED
+
+[LD-V](../schema/compilation-design.md#ld-v) binds an immutable per-site role. `MessageValue` carries ordinary content and any checked assertions identified by field and occurrence. They are part of one value argument. `DecodedMessage` retains the received observations independently. No public validation method, caller Context or mutable plan slot is needed.
+
+| Adapter | Ingress rule | Failure witness |
+|---|---|---|
+| Shared Protobuf object, generated or reflected | Omit `OutputOnly` slots from the read set, even when nonzero. Expose their roles to the caller. Use the presence API before reading any `Checked` value. | A stale readback of 2 changes a derived value of 1. |
+| Presence-bearing Protobuf input | Use explicit presence directly, including zero. Reject a mismatched descriptor. A distinct checked projection needs its own binding. | A getter without a presence query converts an absent assertion into zero. |
+| Rust typed input or Python typed mapping | Use `Presence<T>` or key membership. Reject undeclared keys, writes to read-only keys, nulls and invalid types. Do not coerce a Boolean into an integer. | A truthiness check loses zero, false or empty bytes. |
+
+1. Snapshot the necessary input under budget or borrow an immutable view for both passes. Validate the role, active case and required fields. Keep assertions separate from selection facts. Reject a missing required input as `MissingRequiredField` and a forbidden key as `InvalidStructuredValue`.
+2. Compute a checked measure per indexed path. Apply [§4.4.1](../schema/semantic-contracts.md#value-bridge) before publication. On mismatch keep the derivation rule, path, expected and actual numbers and unit. No source bit offset is implied for an object error. Unwind under §10.2.
+3. Emit from the same snapshot. Check staged end against measure, then commit once. Never patch caller storage. Budget the snapshot, comparison, staging and rollback data. A mutable object cannot be reread between measurement and emission to change the result.
+
+On Decode retain active zero observations even if a projected Protobuf object serializes no zero tag. When converting a decoded result into new writable content, preserve active cases and repeated order and drop derived observations from the input projection. A direct submission of an explicit checked field is still an assertion. The display JSON in §10.3 has no implicit Encode contract.
 
 ### 10.2 Checkpoints and errors
 

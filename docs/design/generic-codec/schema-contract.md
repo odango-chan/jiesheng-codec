@@ -165,6 +165,8 @@ For fields covered by the shorthand, Load requires exactly one class and one exp
 
 Every rule defines unit, width/range, origin, prefix/header/trailer inclusion, enclosing boundary, overflow behavior, zero/max behavior, and whether terminal omission is allowed.
 
+[LD-V](../schema/compilation-design.md#ld-v) separates the observed wire value, its derivation and the Encode role of the object slot. Retain conflicting annotations with their provenance. Resolve them in a reviewed binding before admission. A wire field may have no writable object slot.
+
 A nested region receives an explicit bounded region. It cannot read/write beyond its parent. Count- and marker-driven repetition require a strict progress argument. A repeated step that can succeed without consuming input or reducing a finite count must be rejected or otherwise bounded by a proved rule.
 
 ## 13. Layout lowering acceptance criteria
