@@ -408,7 +408,7 @@ Within each full filter, reject reserved direction 00 and duplicate component ty
 
 ### 8.4 Source reconciliation
 
-The [v8 count rule](../../../examples/NAS/schema/nas_rules.proto#L1918-L1957) lacks the minima for 3 and 5. Both list wrappers stop at a container end. The [suffix bindings](../../../examples/NAS/schema/nas_rules.proto#L1645-L1743) require PQ on every modification. Bind an explicit count and row limits at this use site. Preserve the original behavior until a reviewed versioned correction. The table-level interpretation admits eight additional modification shapes. Check procedure restrictions separately. Keep P01 and Placement open. See the [layout diagram](../../assets/protocols/nas/qos-rules-layout.svg) and [bound plan, cases and proof tasks in #28](https://github.com/odango-chan/jiesheng-codec/pull/28).
+The [v8 count rule](../../../examples/NAS/schema/nas_rules.proto#L1918-L1957) lacks the minima for 3 and 5. Both list wrappers stop at a container end. The [suffix bindings](../../../examples/NAS/schema/nas_rules.proto#L1645-L1743) require PQ on every modification. Bind an explicit count and row limits at this use site. Preserve the original behavior until a reviewed versioned correction. The table-level interpretation admits eight additional modification shapes. Apply [the procedure limits](#remaining-placement). Keep unrestricted migration open. See the [layout diagram](../../assets/protocols/nas/qos-rules-layout.svg) and [bound plan, cases and proof tasks in #28](https://github.com/odango-chan/jiesheng-codec/pull/28).
 
 <a id="qfd-scope"></a>
 
@@ -531,6 +531,37 @@ These decisions concern TS 24.501 V19.6.2. Use octets and exclusive ends. Admiss
 Independently require uplink ⇒ s=0. Require tail presence iff s=1, with exactly 16 octets at 1+W (§9.11.4.10). Encode checks the selected alternative and supplied bytes before emission. Decode checks the flag before tail access and must fit the selected value within the TLV. Reserved types, extra bytes or procedure failures need separate disposition. Bind a typed width and corrected predicate explicitly. Do not derive them from field comments.
 
 **P05 · Extended CAG without LCI.** When LCI=0, require CAILI=0 for supported shapes. Suppress both placement targets, including the additional length. Encode m plain IDs with entry contents E=4+4m, excluding the two length octets. Zero IDs give E=4. For Decode, a certified exact-only domain determines m when E−4 is divisible by four. This restriction cannot be inferred from the received length. Under §9.11.3.86 the entry can have excess. With E=12 the eight remaining octets could structurally represent two IDs or one ID followed by four excess octets. Neither an independent count nor a bound below four on excess was identified here. Do not admit unrestricted decoding by division. Keep the prefixed cases under [§2.4](#nas-extent).
+
+<a id="remaining-placement"></a>
+### 10.3 Remaining seven bindings · PROPOSED
+
+Apply [TS 24.501 V19.6.2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf) at the enclosing occurrence. Positions below start at zero in one entry. Lengths are octets. Check each subtraction and available prefix before reading. The [branch matrix in PR #28](https://github.com/odango-chan/jiesheng-codec/pull/28) separates position from owner admission.
+
+#### P01 · Which modifications have a suffix?
+
+Apply [§8.1](#qos-count) first. For operations 3–6, the known rule end minus the counted list end determines the structural choice ∅, P or PQ. Encode selects by actual presence, including a present zero. Reject Q alone. In a one-octet suffix the byte is P even when its bits look like a QFI. Neither a previous rule nor a procedure fact inserts an absent byte.
+
+- **UE Modification Request.** Under §6.4.2.2, in the specified QoS request context, modifications or deletions of packet filters concern UE-created filters. Use the existing rule identifier for an existing rule. A request for dedicated binding creates a rule with segregation requested. Apply §6.2.5.1.1.2 and note 5 to exclude precedence 70–99 in that case. The QFI instruction for requested flow descriptions cannot be copied to this rule suffix.
+- **Network Modification Command.** Under §6.3.2.4, for IPv4, IPv6, IPv4v6 and Ethernet, an empty filter list on operations 1, 3, 4 or 5 is a syntactical error. In particular, the structural zero-count row for operation 4 is not sufficient. Check rule existence, DQR, referenced filters, resulting precedence and flow association in their applicable cases. Retain the count-overrun diagnostic about a missing precedence subfield. It does not establish a universal PQ requirement. Do not treat a structurally empty operation 6 as an authorized state change.
+- **Establishment Accept.** Apply §6.4.1.3 independently. Do not import modification authority. A missing procedure decision blocks a procedure-level claim. Preserve the original v8 PQ-only restriction for comparison, never as a fallback parse.
+
+#### P02 · Ciphering data set
+
+[Figure 9.11.3.18C.2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=929) puts the two-octet set ID before a 128-bit key. Octet 19 carries a five-bit c0 length c (0..16). The key occupies [2,18). Its end also follows from the fixed next offset once adjacency is proved. Bind 16 explicitly. The eight segments after c0 have widths `1, e, 1, n, 5, 2, 1, t`. The first and third octets each combine a spare high nibble and length in the low nibble. The delegated UTC span is five octets from §9.11.3.18C, irrespective of the external value interpretation. The complete set ends at `29+c+e+n+t`.
+
+Zero e or n omits that mask on wire. At least one applicable assigned type is required. A positive mask length alone is insufficient. With both zero, exclude send and leave receiver disposition for review. A zero t keeps the length octet and denotes PLMN-wide applicability. Otherwise require a complete TAI child. Check the 34..2675 IE size and 16-set limit separately. The smallest single-mask example with c=t=0 and e+n=1 gives 33 including the header. Do not pad it or infer c≥1. Preserve the source-size discrepancy.
+
+#### P03, P04, P06, P08 and P10
+
+| Case | Local decision | Independent constraints |
+|---|---|---|
+| P03 §9.11.3.30 | After D DNN octets and their prefix, consume one TAI LV of value length t. Return 2+D+t. | D=1..100 and t=7..112 only bound the children. Retain the first eight LADNs on UE receipt. |
+| P04 §9.11.3.82 | For block content L and S-NSSAI value length S, require k=L−1−S ≥1. Each remaining octet is one NSSRG value. | Send at most 16 per S-NSSAI. UE retains the first 16 and advances to the block end. Check configured set coverage and mapped identity independently. |
+| P06 §9.11.3.87 | For NSAG content L and S-NSSAI list content J, finish the list, read one priority octet at 3+J, then take R=L−3−J. R=0 omits TAI. Otherwise require R=1+t and t=7..112. | Bind the priority width from j+1. Require complete unmapped S-NSSAIs of value size 1 or 4. Check configured membership, at most 32 entries and at most four entries with TAI. |
+| P08 §9.11.3.108 | For information content L and S-NSSAI value length S, use R=L−1−S. R=0 omits the timer. R=3 selects exactly three delegated octets. | S in {1,2,4,5,8}. Require 1..16 entries. Figure .2 fixes the span. TS 24.301 §9.9.3.68 governs the delegated value. |
+| P10 §9.11.4.39 | L=1 deletes by QRI without flags. For L>1 read flags. HEIPI adds two octets. PILPI adds a two-octet length B and B octets. With no extension the list follows flags immediately. | Note 2 requires one physical record if selected. B=2+k for k payload type octets. A spare transport discards the framed description, a spare format discards the record and a spare payload type discards only that value. |
+
+For P06 and P08, reject every other remainder in the exact layout. No optional probe at zero, no recovery by treating a short selected child as absent. On send derive lengths from complete selected values and check the same bounds before publication.
 
 ## 11. Source → generic plan → Rust design → formal assurance
 
