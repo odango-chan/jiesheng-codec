@@ -36,6 +36,21 @@
 
 不得把 833 条规则和 669 个出现位置复制进正文。权威明细仍是[规则清单](../../validation/nas/schema-rules-v8.csv)、[字段出现位置清单](../../validation/nas/schema-fields-v8.csv)和[入口/规则路径清单](../../validation/nas/schema-paths-v8.csv)。
 
+<a id="nas-registry-audit"></a>
+
+### 2.1 Registry v8 · 复用边界 · 提案
+
+[#28 联合审计与逐条证据](https://github.com/odango-chan/jiesheng-codec/pull/28)识别出 82 条值关系及另外 28 条字段顺序候选。它们进入评审队列。固定快照仍以原 833 条定义及既有就绪标记为准。
+
+| NAS 见证 | 可复用部分 | Profile 义务 |
+| --- | --- | --- |
+| [Registration Request T3512](../../../examples/NAS/schema/nas_rules.proto#L19716-L19757) | 三个可选成员上的必要条件 | 前提都满足时也允许定时器缺失。保留 IE 识别规则。 |
+| [Mobile Identity](../../../examples/NAS/schema/nas_rules.proto#L3350-L3451) | 码值与成员的值关系 | 保留 §7.3 的 3/5 区分及共享八位组归属。 |
+| [QoS 包过滤器](../../../examples/NAS/schema/nas_rules.proto#L1600-L1643) | 操作与可选分支 | 未选列表也可能合法。按 §8 解析计数、尾部和操作合法性。 |
+| [N3QAI](../../../examples/NAS/schema/nas_5gsm_ies.proto#L6699-L6707) | 15 个具名目标上的约束 | 成员 #18 仍需显式未知处理。缺少谓词不能授权跳过。 |
+
+258 条流程谓词留在结构执行之外。区分 114 条委托项和 3 条不完整项。投影本身不得扩大本 Profile 的支持域。
+
 ## 3. 消息族、Header 与分派
 
 ### 3.1 消息族边界

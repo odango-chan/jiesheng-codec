@@ -35,6 +35,21 @@ These are source-snapshot and structural-audit facts, not proof that every rule 
 
 The 833-rule and 669-occurrence extracts are not to be copied into prose. The source of truth remains the [rule inventory](../../validation/nas/schema-rules-v8.csv), [field-occurrence inventory](../../validation/nas/schema-fields-v8.csv), and [origin/rule-path inventory](../../validation/nas/schema-paths-v8.csv).
 
+<a id="nas-registry-audit"></a>
+
+### 2.1 Registry v8 · Reuse boundary · PROPOSED
+
+The [joint audit and per-rule evidence in #28](https://github.com/odango-chan/jiesheng-codec/pull/28) identify 82 value relations and 28 independent field-order candidates. This is a review queue. The original 833 definitions and all existing readiness labels remain authoritative for the pinned snapshot.
+
+| NAS witness | Reusable part | Profile obligation |
+| --- | --- | --- |
+| [Registration Request T3512](../../../examples/NAS/schema/nas_rules.proto#L19716-L19757) | Necessary-only presence over three optional members | Accept the absent timer even with both prerequisites. Preserve IE recognition. |
+| [Mobile Identity](../../../examples/NAS/schema/nas_rules.proto#L3350-L3451) | Value relation between code and member | Preserve the 3/5 distinction in §7.3 and the shared-octet owner. |
+| [QoS packet filters](../../../examples/NAS/schema/nas_rules.proto#L1600-L1643) | Operation and optional alternatives | An absent list can be legitimate. Resolve count, suffix and operation legality under §8. |
+| [N3QAI](../../../examples/NAS/schema/nas_5gsm_ies.proto#L6699-L6707) | Restrictions on the 15 named targets | Member #18 needs explicit unknown handling. A missing predicate cannot authorize a skip. |
+
+Classify the 258 procedure predicates outside structural execution. Keep the 114 delegated cases and 3 incomplete cases distinct. A projection never expands the supported domain of this Profile.
+
 ## 3. Message families, headers and dispatch
 
 ### 3.1 Message family boundary
