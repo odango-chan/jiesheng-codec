@@ -490,6 +490,8 @@ Placement is a legacy Schema mechanism for layouts of logically non-contiguous f
 
 The previous audit recorded 10 Placement rules, 24 segments and 27 target fields. Inventory does not establish complete replacement. Map each legacy layout to its candidate layout and retain unresolved QoS trailer and Extended LADN questions.
 
+![Placement replacement structure](placement-replacement.svg)
+
 ```mermaid
 flowchart LR
  A[Legacy Placement] --> B[Explicit wire sequence]
