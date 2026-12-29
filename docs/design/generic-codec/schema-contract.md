@@ -238,6 +238,18 @@ Use standard Protobuf message, enum, oneof, repeated and explicit presence. Desc
 
 ### 16.2 Example: plain 5GMM header
 
+**Plain 5GMM header bit layout**
+
+```mermaid
+block-beta
+columns 8
+EPD["EPD · 8 bits"]:8
+Spare["Spare · 4 bits"]:4 SHT["Security header type · 4 bits"]:4
+MT["Message type · 8 bits"]:8
+classDef wire fill:#d1fae5,stroke:#0d9488,color:#064e3b
+class EPD,SHT,MT wire
+```
+
 This illustrates candidate spelling only; the final nas.bits extension declaration and compilation remain to be reviewed.
 
 ```proto
@@ -253,6 +265,17 @@ The wire occupies three octets. The second octet has spare in its high nibble an
 
 
 ## 17. Candidate common types and reuse
+
+**Registration Request shared octet (example at end of section)**
+
+```mermaid
+block-beta
+columns 8
+TSC["TSC"] KSI["Key set ID · 3 bits"]:3 FOR["FOR"] RT["Registration type · 3 bits"]:3
+NG["ngKSI"]:4 REG["5GS registration type"]:4
+classDef wire fill:#d1fae5,stroke:#0d9488,color:#064e3b
+class TSC,KSI,NG wire
+```
 
 Standard Protobuf has no scalar type aliases. Common types can use message wrappers or enums. Declare wire width on internal fields or through typed occurrence options. A wrapper message does not automatically add a NAS length prefix.
 
@@ -289,6 +312,37 @@ The final structure illustrates the Registration Request shared octet: ngKSI in 
 
 
 ## 18. NAS framing and occurrence classification
+
+**T/L/V framing (V width depends on the IE)**
+
+```mermaid
+flowchart LR
+subgraph V["V"]
+ v1[V]
+end
+subgraph TV1["TV-1"]
+ t2["T · 4 bits"] --- v2["V · 4 bits"]
+end
+subgraph TV["TV"]
+ t3[T] --- v3[V]
+end
+subgraph LV["LV"]
+ l4["L · 1 octet"] --- v4[V]
+end
+subgraph TLV["TLV"]
+ t5[T] --- l5["L · 1 octet"] --- v5[V]
+end
+subgraph LVE["LV-E"]
+ l6["L · 2 octets"] --- v6[V]
+end
+subgraph TLVE["TLV-E"]
+ t7[T] --- l7["L · 2 octets"] --- v7[V]
+end
+classDef val fill:#d1fae5,stroke:#0d9488,color:#064e3b
+classDef len fill:#fef3c7,stroke:#d97706,color:#78350f
+class v1,v2,v3,v4,v5,v6,v7 val
+class l4,l5,l6,l7 len
+```
 
 T identifies type, L gives length, and V carries the value. Framing belongs to a field occurrence, not its reusable value type. The same value type may use different framing in different messages.
 
