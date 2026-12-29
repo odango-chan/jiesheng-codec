@@ -201,7 +201,7 @@ A checkpoint/rollback mechanism may be used internally, but the public API must 
 
 ## 10. Runtime design dependency order (design only)
 
-The following is a dependency order for completing the Runtime design. It is not an implementation authorization. Complete and review all generic design contracts before writing Rust production code:
+The following is a dependency order for completing and reviewing Runtime design. It is not an implementation authorization. Rust design, mathematical semantics and formal obligations are refined together. Production code for a feature remains gated on that feature's accepted contract and explicit Owner authorization:
 
 1. **Wire primitives:** checked Octet/BitPos/Region/Cursor, fixed-width read/write, MSB-first bit access, explicit scalar byte order.
 2. **Worked semantic examples:** shared-octet fields, unaligned fields, lower/upper values, truncation, parent-boundary crossing, neighboring-bit preservation.
