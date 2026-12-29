@@ -429,6 +429,8 @@ SequenceOf 表达同类型元素的有序集合。Count 限制元素数量，Len
 
 以 NAS QoS Rules 为例，外层 IE 长度限定规则列表，每条 QoS Rule 有独立长度，规则操作码和 Packet Filter Count 共享一个八位组。操作码决定 Packet Filter 的具体结构及尾部字段适用性。
 
+![QoS Rules 嵌套结构](qos-rules-layout.zh-CN.svg)
+
 ```mermaid
 flowchart TD
  A["QoS Rules IE value boundary"] --> B["Repeat rules until outer end"]
