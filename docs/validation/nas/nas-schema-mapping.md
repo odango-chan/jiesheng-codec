@@ -393,6 +393,38 @@ Keep three decisions distinct in the candidate source contract.
 
 **QoS check.** For each operation 1–6, enumerate the four combinations of precedence and QFI-octet presence. The two source rule groups with biconditional bindings admit 6 of 24. Applying only the create, delete and ordering requirements in table 9.11.4.13.1 and Note 1 admits 14. The eight differences are operations 3–6 with neither octet or precedence only. Keep them unresolved pending review of additional procedure constraints. Tail order cannot decide mandatory presence.
 
+#### Step 7 decision — can the source omit Placement?
+
+**Proposed for the ten v8 rules only.** Every rule orders contiguous segments after a block. All ten have a candidate sequential representation. No example requires a separate author-facing keyword for a trailer. This conclusion concerns positions. It gives no permission to delete the pinned rules or remove [C7](../../design/generic-codec/grammar-coverage.md) from the generic model. C7 still describes projections onto a shared region and other positioned fields.
+
+Take the cursor immediately after the selected block as the first segment start. A skipped block returns its incoming cursor. Each active segment advances it by its checked width exactly once. Fields sharing one octet divide its bits and advance together. A missing segment has no field binding. A present zero-length segment can still have one. These rules give the same successive starts as an ordered list of adjacent segments by induction. The argument requires identical guards, widths, masks, limits and tail policy. It fails for an unaccounted gap, a nonlocal target or a second writer.
+
+| Group | Cases in [the matrix](placement-vectors.json) | Decision on position and remaining work |
+|---|---|---|
+| `layout` | P03 LADN, P04 NSSRG, P07 Extended LADN, P10 protocol description | Existing length steps, the local block end or flags determine the cursor. Keep the P07 figure/table conflict open. For P10 use the flags end when the extension is absent. |
+| `bound` | P05 Extended CAG, P08 on-demand NSSAI | P05 binds the first repetition to its measured list when LCI is set. Otherwise CAILI must be clear and the entry supplies the limit. P08 requires the declared 0/3 remainder choice after the complete child. Neither predicate may be guessed from an optional field. |
+| `width` | P01 QoS, P02 ciphering data, P06 NSAG, P09 PDU address | Supply or independently derive a checked octet width for precedence, key, priority and SMF address respectively (1, 16, 1, 16). P02 can use the fixed origin of octet 19 only after proving the preceding two octets and key fill the prefix without gaps. Resolve the other conditions below. |
+
+- **P01.** The filter wrappers terminate at a container end. With a trailer, using the whole rule as that container can consume the tail. Bind the operation and count to the selected child. For full filters consume exactly the counted length-delimited items. For identifiers consume one octet per item. Operations 2 and 6 consume zero filter octets. Check each read against the rule limit. Preserve the unresolved modification policy separately.
+- **P06.** After priority, a zero remainder omits the list. For a present list, require its length octet within the NSAG and check the 7–112 value range. In the exact known shape, the remainder must equal one plus that value. A nonzero remainder alone cannot establish presence.
+- **P09.** Use the three typed Choice widths and the separate uplink constraint above. Never let a failed flag check change the location of the next IE.
+
+**Load and execution.** Retain the original rule and field IDs as provenance. Load must reject an ambiguous plan before activation. Only one plan may own each bit and advance the cursor. Apply the direction-specific spare policy, including the remaining QFI bit. On Encode, measure selected children from the object, verify supplied counts and lengths, and check direction and masks before committing output. On Decode, validate each prefix and local limit before advancing. Bound iteration by count or positive progress within the region. A failure must not publish a partial value. A receiver rule for extra octets needs an explicit bounded remainder policy. It cannot be inferred from the test harness's exact slice.
+
+**Evidence.** Recompiled the eight pinned NAS sources with `libprotoc 37.0`, including imports. Read the DescriptorSet with the matching custom options. Resolve each placement, anchor member, segment, field number and reverse reference. The [matrix](placement-vectors.json) records the 10 owners, 24 segments and 27 fields. `candidate` lists principal constructors. Formulas are explanatory only. `source_status` concerns the enclosing source mapping, including P09's flag gap. `Normalize` is a proposal subject to `requires`.
+
+The isolated cursor model reads the hex inputs directly. Its expectations are relative to the owner start, using the value only for P09. `anchor_end` is exclusive. In `segment_octets`, null means absent and 0 means present with zero width. Negative reasons are test labels. They do not define public errors.
+
+| Check | Result |
+|---|---|
+| 32 positive inputs at offsets 0 and 3 | 64 matched the anchor, every segment width and exact end. All 24 segments were nonempty in at least one case. |
+| 20 negative inputs at both offsets | 40 rejected for the expected reason. |
+| Every proper prefix of each positive input at both offsets | 768 rejected. Guarded reads stayed inside the supplied slice even with bytes beyond it. |
+| One extra octet assigned to the exact owner slice for P01, P04, P05, P06, P08 and P10 | 42 outer length mismatches. This mutation does not change the declared length. |
+| All 256 byte patterns for three shared segments | 768 mask checks matched, including unassigned bits. No inference about valid send values. |
+
+These are synthetic boundary checks. They do not exercise production Encode or Decode, validate all child contents, or establish full equivalence of error and resource behavior. Step 8 must carry forward every unresolved item by rule ID.
+
 ### 4.1.6 Audit boundary and next work unit
 
 This pass is a source-inventory and semantic-family audit. It does **not** yet enumerate every one of the 833 rules against its concrete message/field path, nor every one of the 669 rows against an independently re-derived normative clause. The following remain open:
@@ -405,7 +437,7 @@ This pass is a source-inventory and semantic-family audit. It does **not** yet e
 6. Join the 669 framing rows to stable Descriptor field paths and concrete source clause references.
 7. For every mapped construct, specify independent Encode and Decode obligations and positive/negative/boundary witnesses.
 
-**NAS-first gate:** do not begin PFCP or GTP detailed mapping until this NAS mapping/gap audit has been completed and independently reviewed. Do not begin Rust production implementation. The next work unit is item 3 above: verify the 78 field references that rely on parent-scope boundaries, then validate the 45 explicit field-local bit widths and delegated owners. The three INCOMPLETE paths are now impact-mapped; their source Registry statuses remain unchanged pending upstream corrections.
+**NAS-first gate:** do not begin PFCP or GTP detailed mapping until this NAS mapping/gap audit has been completed and independently reviewed. Do not begin Rust production implementation. Step 8 maps the 833 rules and 669 occurrences. It includes item 3 above, with 78 parent-bounded references and 45 explicit field widths. The three INCOMPLETE paths are now impact-mapped; their source Registry statuses remain unchanged pending upstream corrections.
 
 
 ## 5. NAS-to-CoreSyntax mapping deliverable

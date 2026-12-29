@@ -1,0 +1,1031 @@
+{
+  "snapshot": "73b5a7cba27c92217933cec87d414cf408812888",
+  "schema": "2.4.0",
+  "registry": 8,
+  "registry_source": "examples/NAS/schema/nas_rules.proto",
+  "status": "PROPOSED",
+  "scope": "TRAILER_AFTER_BLOCK",
+  "unit": "octet",
+  "offset_origin": 0,
+  "base_offsets": [
+    0,
+    3
+  ],
+  "groups": [
+    "layout",
+    "bound",
+    "width"
+  ],
+  "results": {
+    "positive": 64,
+    "negative": 40,
+    "strict_prefix": 768,
+    "extra_octet_exact_parent": 42,
+    "shared_mask_patterns": 768
+  },
+  "rows": [
+    {
+      "rule": "R-QOSRULE-TRAILER-OCTETS",
+      "clause": "3GPP TS 24.501 V19.6.2 clause 9.11.4.13",
+      "source": "examples/NAS/schema/nas_5gsm_ies.proto",
+      "owner": "ca.protocol.nas.v1.QosRule",
+      "anchor": "packet_filter_list",
+      "anchor_members": [
+        "packet_filter_identifiers",
+        "packet_filters"
+      ],
+      "layout": "R-QOSRULE-LAYOUT",
+      "segments": [
+        [
+          "qos_rule_precedence"
+        ],
+        [
+          "segregation",
+          "qos_flow_identifier"
+        ]
+      ],
+      "shared_masks": [
+        {
+          "segment": 2,
+          "fields": [
+            "0x40",
+            "0x3f"
+          ],
+          "unassigned": "0x80"
+        }
+      ],
+      "id": "P01",
+      "source_status": "Unresolved",
+      "handling": "Normalize",
+      "candidate": [
+        "C2",
+        "C3",
+        "C4",
+        "C6",
+        "C5",
+        "C1"
+      ],
+      "requires": [
+        "operation.count_scope",
+        "precedence.uint8",
+        "tail.presence",
+        "bit8.spare",
+        "bit7.direction"
+      ],
+      "group": "width",
+      "anchor_end_formula": "4+filter_block_octets",
+      "segment_width_formulas": [
+        "precedence_present?1:0",
+        "qfi_octet_present?1:0"
+      ],
+      "registry_path": "nascodec.v1.nas_file.rules[id=R-QOSRULE-TRAILER-OCTETS].placement",
+      "field_numbers": [
+        [
+          8
+        ],
+        [
+          9,
+          10
+        ]
+      ],
+      "positive": [
+        {
+          "hex": "010006212101010101",
+          "anchor_end": 7,
+          "segment_octets": [
+            1,
+            1
+          ]
+        },
+        {
+          "hex": "01000140",
+          "anchor_end": 4,
+          "segment_octets": [
+            null,
+            null
+          ]
+        },
+        {
+          "hex": "010006612101010101",
+          "anchor_end": 7,
+          "segment_octets": [
+            1,
+            1
+          ]
+        },
+        {
+          "hex": "010006812101010101",
+          "anchor_end": 7,
+          "segment_octets": [
+            1,
+            1
+          ]
+        },
+        {
+          "hex": "010004a1010101",
+          "anchor_end": 5,
+          "segment_octets": [
+            1,
+            1
+          ]
+        },
+        {
+          "hex": "010003c00101",
+          "anchor_end": 4,
+          "segment_octets": [
+            1,
+            1
+          ]
+        }
+      ],
+      "negative": [
+        {
+          "hex": "01000141",
+          "reason": "delete.nonzero_count"
+        },
+        {
+          "hex": "01000421210301",
+          "reason": "filter.overrun"
+        },
+        {
+          "hex": "0100022001",
+          "reason": "create.missing_qfi"
+        }
+      ],
+      "direct_rule_refs": [
+        "R-COUNT-QOSRULE-PACKET-FILTERS",
+        "R-LENGTH-QOSRULE",
+        "R-PACKET-FILTER-IDENTIFIERS-LAYOUT",
+        "R-PACKET-FILTER-LIST-LAYOUT",
+        "R-QOSRULE-PACKET-FILTER-LIST-VARIANT",
+        "R-QOSRULE-PRECEDENCE",
+        "R-QOSRULE-QFI-OCTET"
+      ]
+    },
+    {
+      "rule": "R-5GMM-CIPHERING-DATA-SET-TRAILER",
+      "clause": "3GPP TS 24.501 V19.6.2 clause 9.11.3.18C",
+      "source": "examples/NAS/schema/nas_5gmm_ies.proto",
+      "owner": "ca.protocol.nas.v1.CipheringDataSet",
+      "anchor": "c0",
+      "anchor_members": [
+        "c0"
+      ],
+      "layout": "R-5GMM-CIPHERING-DATA-SET-LAYOUT",
+      "segments": [
+        [
+          "eutra_pos_sib_length_spare_bits",
+          "eutra_pos_sib_length"
+        ],
+        [
+          "eutra_pos_sib_applicability"
+        ],
+        [
+          "nr_pos_sib_length_spare_bits",
+          "nr_pos_sib_length"
+        ],
+        [
+          "nr_pos_sib_applicability"
+        ],
+        [
+          "validity_start_time"
+        ],
+        [
+          "validity_duration"
+        ],
+        [
+          "length_of_tais_list"
+        ],
+        [
+          "tais_list"
+        ]
+      ],
+      "shared_masks": [
+        {
+          "segment": 1,
+          "fields": [
+            "0xf0",
+            "0xf"
+          ],
+          "unassigned": "0x0"
+        },
+        {
+          "segment": 3,
+          "fields": [
+            "0xf0",
+            "0xf"
+          ],
+          "unassigned": "0x0"
+        }
+      ],
+      "id": "P02",
+      "source_status": "Unresolved",
+      "handling": "Normalize",
+      "candidate": [
+        "C2",
+        "C1",
+        "C3",
+        "C8",
+        "C5",
+        "C9"
+      ],
+      "requires": [
+        "key.octets16",
+        "start_time.octets5",
+        "nibble.msb_first"
+      ],
+      "group": "width",
+      "anchor_end_formula": "19+c0_length",
+      "segment_width_formulas": [
+        "1",
+        "eutra_length",
+        "1",
+        "nr_length",
+        "5",
+        "2",
+        "1",
+        "tai_length"
+      ],
+      "registry_path": "nascodec.v1.nas_file.rules[id=R-5GMM-CIPHERING-DATA-SET-TRAILER].placement",
+      "field_numbers": [
+        [
+          13,
+          5
+        ],
+        [
+          6
+        ],
+        [
+          14,
+          7
+        ],
+        [
+          8
+        ],
+        [
+          9
+        ],
+        [
+          10
+        ],
+        [
+          11
+        ],
+        [
+          12
+        ]
+      ],
+      "positive": [
+        {
+          "hex": "0001000000000000000000000000000000000000002601010000000100",
+          "anchor_end": 19,
+          "segment_octets": [
+            1,
+            0,
+            1,
+            0,
+            5,
+            2,
+            1,
+            null
+          ]
+        },
+        {
+          "hex": "00010000000000000000000000000000000002aabb01ff02ccdd26010100000001070000f110000001",
+          "anchor_end": 21,
+          "segment_octets": [
+            1,
+            1,
+            1,
+            2,
+            5,
+            2,
+            1,
+            7
+          ]
+        }
+      ],
+      "negative": [
+        {
+          "hex": "0001000000000000000000000000000000001100",
+          "reason": "c0.range"
+        },
+        {
+          "hex": "000100000000000000000000000000000000000201",
+          "reason": "eutra.overrun"
+        }
+      ],
+      "direct_rule_refs": [
+        "R-5GMM-CIPHERING-DATA-SET-LAYOUT",
+        "R-5GMM-CIPHERING-DATA-SET-TAIS-LIST-LENGTH",
+        "R-5GMM-CIPHERING-DATA-SET-TAIS-LIST-PRESENCE",
+        "R-5GMM-CIPHERING-DATA-SET-VALIDITY-START-TIME"
+      ]
+    },
+    {
+      "rule": "R-5GMM-LADN-INFORMATION-TAI-TRAILER",
+      "clause": "3GPP TS 24.501 V19.6.2 clause 9.11.3.30",
+      "source": "examples/NAS/schema/nas_5gmm_ies.proto",
+      "owner": "ca.protocol.nas.v1.LadnInformationEntry",
+      "anchor": "dnn_value",
+      "anchor_members": [
+        "dnn_value"
+      ],
+      "layout": "R-5GMM-LADN-INFORMATION-ENTRY-LAYOUT",
+      "segments": [
+        [
+          "length_of_tracking_area_identity_list"
+        ],
+        [
+          "tracking_area_identity_list"
+        ]
+      ],
+      "shared_masks": [],
+      "id": "P03",
+      "source_status": "Unresolved",
+      "handling": "Normalize",
+      "candidate": [
+        "C2",
+        "C3",
+        "C8"
+      ],
+      "requires": [
+        "child.exact"
+      ],
+      "group": "layout",
+      "anchor_end_formula": "1+dnn_length",
+      "segment_width_formulas": [
+        "1",
+        "tai_length"
+      ],
+      "registry_path": "nascodec.v1.nas_file.rules[id=R-5GMM-LADN-INFORMATION-TAI-TRAILER].placement",
+      "field_numbers": [
+        [
+          3
+        ],
+        [
+          4
+        ]
+      ],
+      "positive": [
+        {
+          "hex": "020161070000f110000001",
+          "anchor_end": 3,
+          "segment_octets": [
+            1,
+            7
+          ]
+        }
+      ],
+      "negative": [
+        {
+          "hex": "020161080000f110000001",
+          "reason": "tai.overrun"
+        }
+      ],
+      "direct_rule_refs": [
+        "R-5GMM-LADN-INFORMATION-DNN-LENGTH",
+        "R-5GMM-LADN-INFORMATION-ENTRY-LAYOUT",
+        "R-5GMM-LADN-INFORMATION-TAI-LENGTH"
+      ]
+    },
+    {
+      "rule": "R-5GMM-NSSRG-BLOCK-TRAILER",
+      "clause": "3GPP TS 24.501 V19.6.2 clause 9.11.3.82",
+      "source": "examples/NAS/schema/nas_5gmm_ies.proto",
+      "owner": "ca.protocol.nas.v1.NssrgValuesForSnssai",
+      "anchor": "snssai",
+      "anchor_members": [
+        "snssai"
+      ],
+      "layout": "R-5GMM-NSSRG-VALUES-FOR-SNSSAI-ELEMENT",
+      "segments": [
+        [
+          "nssrg_values"
+        ]
+      ],
+      "shared_masks": [],
+      "id": "P04",
+      "source_status": "Unresolved",
+      "handling": "Normalize",
+      "candidate": [
+        "C2",
+        "C3",
+        "C6",
+        "C1"
+      ],
+      "requires": [
+        "block.end",
+        "retention.separate"
+      ],
+      "group": "layout",
+      "anchor_end_formula": "2+snssai_length",
+      "segment_width_formulas": [
+        "block_end-anchor_end"
+      ],
+      "registry_path": "nascodec.v1.nas_file.rules[id=R-5GMM-NSSRG-BLOCK-TRAILER].placement",
+      "field_numbers": [
+        [
+          4
+        ]
+      ],
+      "positive": [
+        {
+          "hex": "03010101",
+          "anchor_end": 3,
+          "segment_octets": [
+            1
+          ]
+        },
+        {
+          "hex": "1301010102030405060708090a0b0c0d0e0f1011",
+          "anchor_end": 3,
+          "segment_octets": [
+            17
+          ]
+        }
+      ],
+      "negative": [
+        {
+          "hex": "03020101",
+          "reason": "nssrg.empty"
+        }
+      ],
+      "direct_rule_refs": [
+        "R-5GMM-NSSRG-BLOCK-LENGTH",
+        "R-5GMM-NSSRG-SNSSAI-LENGTH",
+        "R-5GMM-NSSRG-VALUE-ELEMENT",
+        "R-5GMM-NSSRG-VALUES-FOR-SNSSAI-ELEMENT"
+      ]
+    },
+    {
+      "rule": "R-5GMM-EXT-CAG-ENTRY-TRAILERS",
+      "clause": "3GPP TS 24.501 V19.6.2 clause 9.11.3.86",
+      "source": "examples/NAS/schema/nas_5gmm_ies.proto",
+      "owner": "ca.protocol.nas.v1.ExtendedCagInformationListEntry",
+      "anchor": "cag_ids",
+      "anchor_members": [
+        "cag_ids"
+      ],
+      "layout": "R-5GMM-EXT-CAG-ENTRY-ELEMENT",
+      "segments": [
+        [
+          "length_of_additional_info_list"
+        ],
+        [
+          "additional_info_items"
+        ]
+      ],
+      "shared_masks": [],
+      "id": "P05",
+      "source_status": "Unresolved",
+      "handling": "Normalize",
+      "candidate": [
+        "C2",
+        "C3",
+        "C5",
+        "C6",
+        "C8"
+      ],
+      "requires": [
+        "lci.local_bound",
+        "caili.implies_lci",
+        "explicit.remainder"
+      ],
+      "group": "bound",
+      "anchor_end_formula": "6+(lci?2:0)+cag_bytes",
+      "segment_width_formulas": [
+        "caili?2:0",
+        "caili?additional_length:0"
+      ],
+      "registry_path": "nascodec.v1.nas_file.rules[id=R-5GMM-EXT-CAG-ENTRY-TRAILERS].placement",
+      "field_numbers": [
+        [
+          8
+        ],
+        [
+          9
+        ]
+      ],
+      "positive": [
+        {
+          "hex": "000400f11000",
+          "anchor_end": 6,
+          "segment_octets": [
+            null,
+            null
+          ]
+        },
+        {
+          "hex": "000800f1100000000001",
+          "anchor_end": 10,
+          "segment_octets": [
+            null,
+            null
+          ]
+        },
+        {
+          "hex": "000a00f11004000400000001",
+          "anchor_end": 12,
+          "segment_octets": [
+            null,
+            null
+          ]
+        },
+        {
+          "hex": "001300f1100c000400000001000700050000000200",
+          "anchor_end": 12,
+          "segment_octets": [
+            2,
+            7
+          ]
+        }
+      ],
+      "negative": [
+        {
+          "hex": "000400f11008",
+          "reason": "caili.without_lci"
+        },
+        {
+          "hex": "000a00f1100c000400000001",
+          "reason": "additional.missing_length"
+        },
+        {
+          "hex": "000a00f11004000500000001",
+          "reason": "cag.invalid_length"
+        }
+      ],
+      "direct_rule_refs": [
+        "R-5GMM-EXT-CAG-ADDITIONAL-INFO-ELEMENT",
+        "R-5GMM-EXT-CAG-ADDITIONAL-INFO-LIST-LENGTH",
+        "R-5GMM-EXT-CAG-ADDITIONAL-INFO-PRESENCE",
+        "R-5GMM-EXT-CAG-CAG-ID-ELEMENT",
+        "R-5GMM-EXT-CAG-ENTRY-ELEMENT",
+        "R-5GMM-EXT-CAG-ENTRY-LENGTH",
+        "R-5GMM-EXT-CAG-LCI-LENGTH",
+        "R-5GMM-EXT-CAG-LCI-LENGTH-PRESENCE"
+      ]
+    },
+    {
+      "rule": "R-5GMM-NSAG-ENTRY-TRAILERS",
+      "clause": "3GPP TS 24.501 V19.6.2 clause 9.11.3.87",
+      "source": "examples/NAS/schema/nas_5gmm_ies.proto",
+      "owner": "ca.protocol.nas.v1.NsagEntry",
+      "anchor": "snssai_list",
+      "anchor_members": [
+        "snssai_list"
+      ],
+      "layout": "R-5GMM-NSAG-ENTRY-ELEMENT",
+      "segments": [
+        [
+          "nsag_priority"
+        ],
+        [
+          "tai_list"
+        ]
+      ],
+      "shared_masks": [],
+      "id": "P06",
+      "source_status": "Unresolved",
+      "handling": "Normalize",
+      "candidate": [
+        "C2",
+        "C3",
+        "C5",
+        "C1",
+        "C8"
+      ],
+      "requires": [
+        "priority.uint8",
+        "tai.guarded_length"
+      ],
+      "group": "width",
+      "anchor_end_formula": "3+snssai_list_length",
+      "segment_width_formulas": [
+        "1",
+        "tai_present?1+tai_length:0"
+      ],
+      "registry_path": "nascodec.v1.nas_file.rules[id=R-5GMM-NSAG-ENTRY-TRAILERS].placement",
+      "field_numbers": [
+        [
+          4
+        ],
+        [
+          5
+        ]
+      ],
+      "positive": [
+        {
+          "hex": "050102010100",
+          "anchor_end": 5,
+          "segment_octets": [
+            1,
+            null
+          ]
+        },
+        {
+          "hex": "0d0102010100070000f110000001",
+          "anchor_end": 5,
+          "segment_octets": [
+            1,
+            8
+          ]
+        }
+      ],
+      "negative": [
+        {
+          "hex": "06010201010007",
+          "reason": "tai.overrun"
+        },
+        {
+          "hex": "06010201010000",
+          "reason": "tai.range"
+        }
+      ],
+      "direct_rule_refs": [
+        "R-5GMM-NSAG-ENTRY-ELEMENT",
+        "R-5GMM-NSAG-ENTRY-LENGTH",
+        "R-5GMM-NSAG-SNSSAI-LIST-ELEMENT",
+        "R-5GMM-NSAG-TAI-LIST-ELEMENT"
+      ]
+    },
+    {
+      "rule": "R-5GMM-EXT-LADN-ENTRY-TRAILERS",
+      "clause": "3GPP TS 24.501 V19.6.2 clause 9.11.3.96",
+      "source": "examples/NAS/schema/nas_5gmm_ies.proto",
+      "owner": "ca.protocol.nas.v1.ExtendedLadnEntry",
+      "anchor": "dnn_value",
+      "anchor_members": [
+        "dnn_value"
+      ],
+      "layout": "R-5GMM-EXT-LADN-ENTRY-ELEMENT",
+      "segments": [
+        [
+          "snssai_length"
+        ],
+        [
+          "snssai"
+        ],
+        [
+          "tai_list_length"
+        ],
+        [
+          "tai_list"
+        ]
+      ],
+      "shared_masks": [],
+      "id": "P07",
+      "source_status": "Unresolved",
+      "handling": "Normalize",
+      "candidate": [
+        "C2",
+        "C3",
+        "C8"
+      ],
+      "requires": [
+        "figure.9.11.3.96.2",
+        "child.exact"
+      ],
+      "group": "layout",
+      "anchor_end_formula": "1+dnn_length",
+      "segment_width_formulas": [
+        "1",
+        "snssai_length",
+        "1",
+        "tai_length"
+      ],
+      "registry_path": "nascodec.v1.nas_file.rules[id=R-5GMM-EXT-LADN-ENTRY-TRAILERS].placement",
+      "field_numbers": [
+        [
+          3
+        ],
+        [
+          4
+        ],
+        [
+          5
+        ],
+        [
+          6
+        ]
+      ],
+      "positive": [
+        {
+          "hex": "0201610101070000f110000001",
+          "anchor_end": 3,
+          "segment_octets": [
+            1,
+            1,
+            1,
+            7
+          ]
+        }
+      ],
+      "negative": [
+        {
+          "hex": "0201610401",
+          "reason": "snssai.overrun"
+        }
+      ],
+      "direct_rule_refs": [
+        "R-5GMM-EXT-LADN-DNN-VALUE-LENGTH",
+        "R-5GMM-EXT-LADN-ENTRY-ELEMENT",
+        "R-5GMM-EXT-LADN-SNSSAI-LENGTH",
+        "R-5GMM-EXT-LADN-TAI-LIST-LENGTH"
+      ]
+    },
+    {
+      "rule": "R-ON-DEMAND-NSSAI-INFORMATION-TRAILER",
+      "clause": "3GPP TS 24.501 V19.6.2 clause 9.11.3.108",
+      "source": "examples/NAS/schema/nas_5gmm_ies.proto",
+      "owner": "ca.protocol.nas.v1.OnDemandNssaiInformation",
+      "anchor": "on_demand_snssai",
+      "anchor_members": [
+        "on_demand_snssai"
+      ],
+      "layout": "R-ON-DEMAND-NSSAI-INFORMATION-LAYOUT",
+      "segments": [
+        [
+          "slice_deregistration_inactivity_timer"
+        ]
+      ],
+      "shared_masks": [],
+      "id": "P08",
+      "source_status": "Unresolved",
+      "handling": "Normalize",
+      "candidate": [
+        "C2",
+        "C3",
+        "C5",
+        "C9"
+      ],
+      "requires": [
+        "remaining.exact_0_or_3",
+        "timer.octets3"
+      ],
+      "group": "bound",
+      "anchor_end_formula": "2+snssai_length",
+      "segment_width_formulas": [
+        "timer_present?3:0"
+      ],
+      "registry_path": "nascodec.v1.nas_file.rules[id=R-ON-DEMAND-NSSAI-INFORMATION-TRAILER].placement",
+      "field_numbers": [
+        [
+          3
+        ]
+      ],
+      "positive": [
+        {
+          "hex": "020101",
+          "anchor_end": 3,
+          "segment_octets": [
+            null
+          ]
+        },
+        {
+          "hex": "050101000001",
+          "anchor_end": 3,
+          "segment_octets": [
+            3
+          ]
+        }
+      ],
+      "negative": [
+        {
+          "hex": "03010100",
+          "reason": "timer.remainder"
+        },
+        {
+          "hex": "0401010000",
+          "reason": "timer.remainder"
+        },
+        {
+          "hex": "06010100000000",
+          "reason": "timer.remainder"
+        }
+      ],
+      "direct_rule_refs": [
+        "R-EMBEDDED-SNSSAI-LAYOUT",
+        "R-LENGTH-ON-DEMAND-NSSAI-INFORMATION",
+        "R-ON-DEMAND-NSSAI-INFORMATION-LAYOUT",
+        "R-SLICE-DEREGISTRATION-INACTIVITY-TIMER-LAYOUT"
+      ]
+    },
+    {
+      "rule": "R-PDU-ADDRESS-SMF-LINK-LOCAL-PLACEMENT",
+      "clause": "3GPP TS 24.501 V19.6.2 clause 9.11.4.10",
+      "source": "examples/NAS/schema/nas_5gsm_ies.proto",
+      "owner": "ca.protocol.nas.v1.PduAddress",
+      "anchor": "pdu_address_information",
+      "anchor_members": [
+        "pdu_address_ipv4",
+        "pdu_address_ipv6",
+        "pdu_address_ipv4v6"
+      ],
+      "layout": null,
+      "segments": [
+        [
+          "smf_ipv6_link_local_address"
+        ]
+      ],
+      "shared_masks": [],
+      "id": "P09",
+      "source_status": "Defective",
+      "handling": "Normalize",
+      "candidate": [
+        "C2",
+        "C4",
+        "C5",
+        "C1",
+        "C9"
+      ],
+      "requires": [
+        "oneof.width",
+        "tail.octets16",
+        "uplink.si6lla_zero"
+      ],
+      "group": "width",
+      "anchor_end_formula": "1+variant_width",
+      "segment_width_formulas": [
+        "si6lla?16:0"
+      ],
+      "registry_path": "nascodec.v1.nas_file.rules[id=R-PDU-ADDRESS-SMF-LINK-LOCAL-PLACEMENT].placement",
+      "field_numbers": [
+        [
+          6
+        ]
+      ],
+      "positive": [
+        {
+          "hex": "0101020304",
+          "anchor_end": 5,
+          "segment_octets": [
+            null
+          ],
+          "direction": "DL"
+        },
+        {
+          "hex": "0901020304fe800000000000000000000000000001",
+          "anchor_end": 5,
+          "segment_octets": [
+            16
+          ],
+          "direction": "DL"
+        },
+        {
+          "hex": "020102030405060708",
+          "anchor_end": 9,
+          "segment_octets": [
+            null
+          ],
+          "direction": "DL"
+        },
+        {
+          "hex": "0a0102030405060708fe800000000000000000000000000001",
+          "anchor_end": 9,
+          "segment_octets": [
+            16
+          ],
+          "direction": "DL"
+        },
+        {
+          "hex": "030102030405060708090a0b0c",
+          "anchor_end": 13,
+          "segment_octets": [
+            null
+          ],
+          "direction": "DL"
+        },
+        {
+          "hex": "0b0102030405060708090a0b0cfe800000000000000000000000000001",
+          "anchor_end": 13,
+          "segment_octets": [
+            16
+          ],
+          "direction": "DL"
+        },
+        {
+          "hex": "020102030405060708",
+          "anchor_end": 9,
+          "segment_octets": [
+            null
+          ],
+          "direction": "UL"
+        }
+      ],
+      "negative": [
+        {
+          "hex": "0a0102030405060708",
+          "reason": "si6lla.uplink",
+          "direction": "UL"
+        },
+        {
+          "hex": "0a0102030405060708000000000000000000000000000000",
+          "reason": "address.overrun",
+          "direction": "DL"
+        }
+      ],
+      "direct_rule_refs": [
+        "R-PDU-ADDRESS-INFORMATION-VARIANT",
+        "R-PDU-ADDRESS-SMF-LINK-LOCAL-PRESENCE"
+      ]
+    },
+    {
+      "rule": "R-PROTOCOL-DESCRIPTION-PAYLOAD-INFORMATION-LIST-PLACEMENT",
+      "clause": "3GPP TS 24.501 V19.6.2 clause 9.11.4.39",
+      "source": "examples/NAS/schema/nas_5gsm_ies.proto",
+      "owner": "ca.protocol.nas.v1.ProtocolDescriptionEntry",
+      "anchor": "rtp_header_extension_information",
+      "anchor_members": [
+        "rtp_header_extension_information"
+      ],
+      "layout": "R-PROTOCOL-DESCRIPTION-ENTRY-LAYOUT",
+      "segments": [
+        [
+          "rtp_payload_information_list"
+        ]
+      ],
+      "shared_masks": [],
+      "id": "P10",
+      "source_status": "Unresolved",
+      "handling": "Normalize",
+      "candidate": [
+        "C2",
+        "C3",
+        "C5",
+        "C8"
+      ],
+      "requires": [
+        "extension.absent_zero",
+        "list.exact"
+      ],
+      "group": "layout",
+      "anchor_end_formula": "3+(flags_present?1:0)+(heipi?2:0)",
+      "segment_width_formulas": [
+        "pilpi?2+payload_list_length:0"
+      ],
+      "registry_path": "nascodec.v1.nas_file.rules[id=R-PROTOCOL-DESCRIPTION-PAYLOAD-INFORMATION-LIST-PLACEMENT].placement",
+      "field_numbers": [
+        [
+          5
+        ]
+      ],
+      "positive": [
+        {
+          "hex": "000101",
+          "anchor_end": 3,
+          "segment_octets": [
+            null
+          ]
+        },
+        {
+          "hex": "00020101",
+          "anchor_end": 4,
+          "segment_octets": [
+            null
+          ]
+        },
+        {
+          "hex": "000401110101",
+          "anchor_end": 6,
+          "segment_octets": [
+            null
+          ]
+        },
+        {
+          "hex": "000701210003010160",
+          "anchor_end": 4,
+          "segment_octets": [
+            5
+          ]
+        },
+        {
+          "hex": "0009013101010003010160",
+          "anchor_end": 6,
+          "segment_octets": [
+            5
+          ]
+        }
+      ],
+      "negative": [
+        {
+          "hex": "0003011101",
+          "reason": "extension.overrun"
+        },
+        {
+          "hex": "000701210004010160",
+          "reason": "payload.overrun"
+        }
+      ],
+      "direct_rule_refs": [
+        "R-LENGTH-PROTOCOL-DESCRIPTION",
+        "R-PROTOCOL-DESCRIPTION-FLAGS-LAYOUT",
+        "R-PROTOCOL-DESCRIPTION-FLAGS-OCTET",
+        "R-PROTOCOL-DESCRIPTION-HEADER-EXTENSION-PRESENCE",
+        "R-PROTOCOL-DESCRIPTION-PAYLOAD-INFORMATION-LIST-PRESENCE",
+        "R-RTP-HEADER-EXTENSION-INFORMATION-LAYOUT",
+        "R-RTP-PAYLOAD-INFORMATION-LIST-LAYOUT"
+      ]
+    }
+  ]
+}

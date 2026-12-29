@@ -12,6 +12,7 @@
 
 ## 证据索引
 
+- [Placement 分段与边界样例](placement-vectors.json)收录十条规则的候选表达、输入与预期位置。
 - [NAS 源清单](inventory/README.zh-CN.md)：54 张编号工作表、外框明细和源工作簿来源信息。
 - [NAS 语法源记录](grammar/README.zh-CN.md)：Options、Rule、Layout Step 和引用记录。
 
