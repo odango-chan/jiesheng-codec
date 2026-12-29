@@ -121,6 +121,16 @@ Input is a [versioned relation](language-design.md#object-sets) and its use site
 3. Prove each read is dominated by its evidence. Resolve the envelope before the family layout and the local row before its dependent L. Reject reliance on a later body to find that body's boundary. Preserve every required branch. A known missing branch requires LD-U scope treatment and cannot fall through to unknown.
 4. Construct a forward index and a reverse multimap. Verify send coverage with explicit key evidence or justified aliases. Bound partitions, storage and lookup work. Exceeding the analysis limit blocks admission. Never silently drop rows. Publish both views atomically with the manifest, or report the binding, conflicting rows and a witness key when available.
 
+<a id="ld-registry"></a>
+
+#### 9.3.2 Registry migration checks · PROPOSED
+
+Use the [source projection](language-design.md#registry-derivation) as a comparison candidate. Load still admits one versioned authority. The audit CSV is review evidence only. Never read it as an option, an allowlist or a dispatch table.
+
+1. Match every old binding to its proposed value declaration and remaining executor effects, including nested and reverse references. Check scope, explicit presence, operand availability and operation. Missing or nonunique mappings block the replacement.
+2. Compare constraints as relations on completed values. A cycle of mutually required presence may permit an exit check while providing no read order. A computed length used as a guard needs separate Encode and Decode dependency orders. Reject circular layout scheduling.
+3. Apply LD-S and LD-TABLE to selected alternatives. Check the empty selection, uncovered keys, explicit fallback and reverse ambiguity. Preserve LD-U exclusions. Require independent evidence of order, region end, exact charges, failure path and publication before retiring a binding.
+
 <a id="ld-c"></a>
 
 ### 9.4 LD-C · Case-specific COUNT admission · PROPOSED

@@ -328,6 +328,26 @@ Fix the source and plan revision, applicable phase, policy, invocation precondit
 
 For every new positive component maximum in the reference prefix, run at that threshold and one unit below it with the other dimensions sufficient. If a peak repeats, underfunding may stop at its earlier occurrence. Check the earliest denial. Raising limits cannot change a fully funded terminal observation under the fixed policy. [ER-01–10](../../validation/nas/nas-schema-mapping.md#fault-cases) are witnesses. Calibration, executable injection, independent review and proof remain open.
 
+<a id="registry-proof"></a>
+### 12.9 Registry v8 · Equivalence and migration · PROPOSED
+
+**Claim under review.** Fix a source version, operation, binding path, instance and support domain. Let `S` denote the independent interpretation of a source rule. Let `A` be the proposed ASN.1 value restriction and `R` the retained effects. Compare `S` against the composition of `A` and `R`. First compare complete values. Then compare schedules and observable outcomes. Check normative correctness against protocol clauses separately. A faithful translation may preserve a source defect.
+
+[Audit and counting rules](../../validation/nas/nas-schema-mapping.md#registry-asn1) · [Individual obligations](../../validation/nas/registry-asn1-v8.csv) · [Load gate](../../design/schema/compilation-design.md#ld-registry)
+
+| ID | Required result | Falsifying witness |
+| --- | --- | --- |
+| RA-P1 · T0/T1 | Reconcile all 833 IDs, kinds, readiness and 291 distinct dependency edges. Cover every use site and nested reference exactly once per binding. Check actual scope, operation, target and independent fact availability. | A matching ID in a sibling instance or a lost second target. |
+| RA-P2 · T0/T4 | For every complete assignment prove both inclusions between source and candidate accepted sets. For SPLIT restore the omitted premises before comparison. Preserve optional, nested and explicit zero states. | Requiring T3512 when both prerequisites hold, scheduling mutual IPHC presence as read guards, or rejecting the all-absent R8 mask. |
+| RA-P3 · T0/T1/T4/T6 | Prove same-row selection, key coverage, disjointness, scoped fallback and inverse consistency under LD-TABLE. Preserve aliases and the designated transmit code. | Inverting a shared Mobile Identity member without distinguishing 3/5, or closing N3QAI over only 15 of 16 members. |
+| RA-P4 · T2/T3/T4 | Match action order and regions by induction on layout steps. Relate COUNT to actual items, LENGTH to measured bits and units. Preserve placement, progress, adjacency, consumption and end checks. | Same SEQUENCE order but a shifted shared bit, an extra trailing octet or a missing zero-count branch. |
+| RA-P5 · T1/T5/T6 | Prove non-interference of 258 metadata rules with structural execution. Retain 114 handoff contracts and the LD-U exclusions for 3 incomplete rules in both directions. | Enforcing the message-only part of a mixed condition, or accepting a delegate solely on size. |
+| RA-P6 · T5/T6/T7/T8 | Compare both versions with independent EncSpec and DecSpec on the same inputs and budgets. Match support, value, bytes where required, failure priority, witness, cost, rollback and publication under §12.8. | Equal successful round trips but a different first failure or leaked output at the budget boundary. |
+
+**Finite replay for RA-P2.** Evaluate the source tree on typed inputs. Independently represent each permitted pair of known condition `C` and target presence `P` by bit `2*C+P`. Use masks 13 for necessary, 11 for sufficient and 9 for equivalence. Intersect constraints at shared coordinates. Enumerate the unset union and all declared alternatives. Separate unavailable facts before indexing. Never substitute false for unknown. Check R8 by cardinality against pairwise exclusion.
+
+**Evidence boundary.** The 21,810 finite comparisons yielded 7,588 accepted states and zero differences. Order checks cover 83 field positions in 28 definitions. Neither result establishes reachable wire states or runtime refinement. Retain source IDs, counterexamples and independent review decisions. Require all applicable obligations before switching authority. No proof is marked complete.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

@@ -106,6 +106,8 @@ This is a crosswalk, not a claim that every candidate option or Rust module is i
 
 **RV-06/07 · Shared selection relation.** [Object set](language-design.md#object-sets) → [wire binding](encoding-rules.md#relation-binding) → [C4/C11 relation](semantic-contracts.md#row-semantics) → [LD-TABLE](compilation-design.md#ld-table) → [Rust indexes](../generic-codec/rust-runtime.md#row-index) → [REL-P1–P6](../../verification/formal/formal-verification.md#relation-proof) → [NAS cases](../../validation/nas/nas-schema-mapping.md#relation-cases). Check the forward and reverse directions separately.
 
+**Registry migration · PROPOSED.** Preserve RuleId and binding path from [source projection](language-design.md#registry-derivation) through Descriptor and IR. At [Load](compilation-design.md#ld-registry), distinguish a complete-value predicate from an executable guard. The immutable Plan defines row selection, ordered actions and residual checks. Actual choices, presence and budget belong to each call. Trace [audit records](../../validation/nas/nas-schema-mapping.md#registry-asn1) to [RA-P1–P6](../../verification/formal/formal-verification.md#registry-proof).
+
 ## 4. Four linked artifacts per feature
 
 For every language feature or constructor, maintain:

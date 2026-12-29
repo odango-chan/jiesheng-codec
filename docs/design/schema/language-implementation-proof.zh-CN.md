@@ -106,6 +106,8 @@ Schema Language → DescriptorSet / SourceContract → Load → CoreSyntax IR �
 
 **RV-06/07 · 公共选择关系。** [对象集](language-design.zh-CN.md#object-sets) → [线上绑定](encoding-rules.zh-CN.md#relation-binding) → [C4/C11 关系](semantic-contracts.zh-CN.md#row-semantics) → [LD-TABLE](compilation-design.zh-CN.md#ld-table) → [Rust 索引](../generic-codec/rust-runtime.zh-CN.md#row-index) → [REL-P1–P6](../../verification/formal/formal-verification.zh-CN.md#relation-proof) → [NAS 案例](../../validation/nas/nas-schema-mapping.zh-CN.md#relation-cases)。正向与反向分别核验。
 
+**Registry 迁移 · 提案。** 从[源投影](language-design.zh-CN.md#registry-derivation)到 Descriptor 和 IR 均保留 RuleId 与绑定路径。[Load](compilation-design.zh-CN.md#ld-registry) 区分完整值谓词与可执行守卫。不可变 Plan 保留选行、顺序动作和剩余检查的定义。实际选择、存在状态和预算均属于单次调用。将[审计记录](../../validation/nas/nas-schema-mapping.zh-CN.md#registry-asn1)追溯至 [RA-P1–P6](../../verification/formal/formal-verification.zh-CN.md#registry-proof)。
+
 ## 4. 每项语义特性需要四类关联工件
 
 每个 Language 特性或构造器都维护四种相互关联的描述：

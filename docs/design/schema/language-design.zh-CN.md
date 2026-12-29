@@ -309,6 +309,39 @@ EPD 选择消息族。允许的消息类型随 EPD 确定。消息体须同时�
 - 对受约束的类型字段，§10.21 在引用标识字段时要求唯一选中行。其他情况下标准允许多行。可执行子集要求在任何依赖读取之前确定唯一有效决策。物理顺序、掩码、位宽、方向、错误处理及反向编码需要[项目绑定](encoding-rules.zh-CN.md#relation-binding)。
 - 现有 Registry 还承载长度、存在性等规则。只提取有类型化字段依据的关系，保留对其他规则的引用。不得把整个 Registry 转成 CHOICE 声明，也无需增加 ASN.1 解析器。
 
+<a id="registry-derivation"></a>
+
+### 2.6.3 从 Registry 规则推导约束 · 提案
+
+每次源迁移分别回答三个问题。已声明的关系能否改写为标准值约束？不提供原谓词时，能否仅从类型推断该关系？停用冗余来源能否保持执行结果？三者分别记录证据。[NAS 审计](../../validation/nas/nas-schema-mapping.zh-CN.md#registry-asn1)回答第一问，并为第二问提供有限的顺序证据。
+
+设 P 表示目标存在，C 表示声明的条件成立。仅对已知事实求值。在共同所属实例上依据 X.680 §§50–51.8 组合类型化子集。
+
+| 关系 | 允许的值 | 区分关系的见证 |
+| --- | --- | --- |
+| 仅必要 | `¬P ∨ C` | 条件成立时目标仍可缺失。 |
+| 仅充分 | `¬C ∨ P` | 条件为假时目标仍可存在。 |
+| 双向等价 | `(P ∧ C) ∨ (¬P ∧ ¬C)` | 两种不一致均失败。 |
+
+**Registration Request。** 在 [T3512 绑定](../../../examples/NAS/schema/nas_rules.proto#L19716-L19757)中，提供定时器要求另外两个字段均存在。下列 ASN.1 简化视图使用示意载荷类型。标签仅区分示例中的三个可选成员。
+
+```asn1
+TimerView ::= SEQUENCE {
+    mico  [0] INTEGER OPTIONAL,
+    t3324 [1] INTEGER OPTIONAL,
+    t3512 [2] INTEGER OPTIONAL
+}
+AllowedTimerView ::= TimerView (
+    WITH COMPONENTS { ..., t3512 ABSENT }
+    UNION
+    WITH COMPONENTS { ..., mico PRESENT, t3324 PRESENT }
+)
+```
+
+八种掩码中五种通过。若改成双向等价，会误拒两个前提均满足但定时器缺失的情况。此关系约束值，无法决定何时读取带标签 IE。[等价与执行检查](../../verification/formal/formal-verification.zh-CN.md#registry-proof)完成前保留原谓词作为来源证据。
+
+对分支选择，先建立类型化键、同行归属及未命中策略，再考虑[对象集](#object-sets)。部分成员约束须保留未涉及的分支。`CONSTRAINED BY` 可指明剩余的项目义务，仅使用该记法不计入直接推导。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。

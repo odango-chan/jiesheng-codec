@@ -309,6 +309,39 @@ The EPD selects a family. The allowed message types then depend on EPD. The body
 - For a constrained type field, §10.21 requires one selected row when an identifier field is referenced. Otherwise multiple rows can satisfy the standard. The executable subset requires one effective decision before any dependent read. Physical order, masks, width, direction, error handling and inverse encoding require [project bindings](encoding-rules.md#relation-binding).
 - The existing Registry also carries length, presence and other rules. Extract only relations backed by typed fields. Preserve their references to those rules. Do not convert the whole Registry into CHOICE declarations or add an ASN.1 parser.
 
+<a id="registry-derivation"></a>
+
+### 2.6.3 Deriving constraints from Registry rules · PROPOSED
+
+Distinguish three questions in every source migration. Can the declared relationship be restated as a standard value constraint? Can the relationship be inferred from a type without the original predicate? Can a redundant source be retired without changing execution? Record evidence for each question separately. The [NAS audit](../../validation/nas/nas-schema-mapping.md#registry-asn1) answers the first and identifies limited order evidence for the second.
+
+Let P mean that the target is present and C mean that its declared condition holds. Evaluate only on known facts. Use X.680 §§50–51.8 to combine typed subsets at the common owner.
+
+| Relationship | Allowed values | Witness distinguishing the relation |
+| --- | --- | --- |
+| Necessary only | `¬P ∨ C` | C can hold with the target absent. |
+| Sufficient only | `¬C ∨ P` | P can hold when C is false. |
+| Biconditional | `(P ∧ C) ∨ (¬P ∧ ¬C)` | Both mismatches fail. |
+
+**Registration Request.** In [the T3512 binding](../../../examples/NAS/schema/nas_rules.proto#L19716-L19757) a supplied timer requires both other fields. The reduced ASN.1 view uses illustrative payload types. The tags distinguish the three optional components in this example only.
+
+```asn1
+TimerView ::= SEQUENCE {
+    mico  [0] INTEGER OPTIONAL,
+    t3324 [1] INTEGER OPTIONAL,
+    t3512 [2] INTEGER OPTIONAL
+}
+AllowedTimerView ::= TimerView (
+    WITH COMPONENTS { ..., t3512 ABSENT }
+    UNION
+    WITH COMPONENTS { ..., mico PRESENT, t3324 PRESENT }
+)
+```
+
+Five of eight presence masks pass. Requiring equivalence would lose the case where both prerequisites are present but the timer is absent. This relation limits values. It cannot decide when to consume a tagged IE. Retain the original predicate as provenance until [equivalence and execution checks](../../verification/formal/formal-verification.md#registry-proof) close.
+
+For alternative selection prefer an [object set](#object-sets) only after establishing the typed key, same-row membership and missing-key policy. For a partial component restriction, preserve unmentioned alternatives. Treat `CONSTRAINED BY` as a way to name a remaining project obligation. Its presence alone never counts as direct derivation.
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

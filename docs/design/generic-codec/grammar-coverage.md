@@ -49,6 +49,10 @@ Identify fields by qualified type and field number. Scope selects the instance b
 | R8 CONSISTENCY 2 | Check relations at scope close with zero consumption. | Adjacent bijection checks both directions. Exclusion means at most one. |
 | R9 DELEGATED_STRUCTURE 115 | Select C1, C9 or C10 by value domain. | 60 delimited, 10 remainder, 43 fixed, 2 unresolved. Preservation gives no external validity. |
 
+<a id="registry-projection"></a>
+
+**R1–R9 · Standard projection and residual contract · PROPOSED.** The [per-rule audit](../../validation/nas/nas-schema-mapping.md#registry-asn1) separates value restrictions from operational effects. For each rule retain its owner path, RuleId, binder scope and dependency edges when a projection moves into a type. Keep physical reads, writes, recovery and budget effects in the existing constructors. Do not count a shared predicate twice or infer a new constructor from a residual obligation.
+
 ## 4. Expanding the layout grammar
 
 | Step and count | Target and precondition | Consumption and failure |
