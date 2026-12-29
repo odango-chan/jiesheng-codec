@@ -458,6 +458,34 @@ CHOICE selectors may come from previously parsed fields or bounded lookahead. Lo
 
 These are candidate execution contracts, not runtime test results. All eight core types now have initial semantic refinements. Next reconcile option declarations with contracts and unify the NAS profile. This does not establish full NAS expressiveness.
 
+### 2.19 Option declaration and semantic contract review
+
+Compare the current [options.proto](fixtures/layered/core/options.proto) against §§2.16–2.18. Passing CI establishes compilation of existing declarations, not expressibility of open contracts.
+
+![Core option coverage](core-option-coverage.svg)
+
+| Type | Declared | Open contract |
+|---|---|---|
+| BOOLEAN | VALUE + BITS | Presence and mapping |
+| INTEGER | VALUE / RANGE + BITS | Explicit signed representation |
+| ENUMERATED | WIRE_VALUE / REJECT_UNKNOWN | Unknown-value policy |
+| BIT_STRING | SIZE | Variable bit-count binding |
+| OCTET_STRING | SIZE | LENGTH / BOUNDARY |
+| SEQUENCE | SEQUENCE | Conditions and local bounds |
+| SEQUENCE_OF | SIZE / COUNT / END | Independent length bound |
+| CHOICE | BIT_OFFSET / BIT_WIDTH / CASE | Source and consumption ownership |
+
+Remediation principles:
+
+1. Keep the eight core types; add no parallel constructors.
+2. Add an independent integer representation parameter; do not infer wire two's complement from a Protobuf scalar.
+3. REJECT_UNKNOWN alone is insufficient. Distinguish rejection, protocol mapping and explicit raw representation; the latter two require object contracts.
+4. Keep LENGTH and BOUNDARY independent of the SEQUENCE_OF termination oneof so count and length constraints can coexist.
+5. Distinguish CHOICE field reference, independent prefix and bounded lookahead; specify consumption ownership and avoid duplicate CASE declarations.
+6. Distinguish explicit zero from absent BITS, WIRE_VALUE and CASE using descriptor presence; zero width is invalid. END=false and SEQUENCE=false are not valid enabling declarations.
+
+These are expressibility gaps, not established Codec defects. Revise candidate options and positive/negative CI fixtures before the NAS profile. Do not change production code or freeze definitions.
+
 ## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
