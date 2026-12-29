@@ -343,6 +343,20 @@ message NasKeySetIdentifier {
 
 八种类型的候选声明见 [core/options.proto](fixtures/layered/core/options.proto)。BOOLEAN、INTEGER、BIT_STRING、OCTET_STRING、SEQUENCE_OF 使用 FieldOptions；ENUMERATED 使用 EnumOptions，WIRE_VALUE 使用 EnumValueOptions；SEQUENCE 使用 MessageOptions；CHOICE 使用 OneofOptions，CASE 使用 FieldOptions。BITS 独立于类型约束。该声明仍需完整实例及 CI 验证。未知枚举策略、可变 BIT STRING 逻辑长度、符号编码、边界和 Choice 选择器的完整合同尚未闭合。
 
+### 2.14 可选公共类型库与固定 BIT STRING
+
+公共库属于作者复用层，不增加基础构造器。Bit1–Bit8 候选定义见 [bits.proto](fixtures/layered/common/bits.proto)。作者可定义任意受支持宽度，不要求使用预制类型。
+
+| 类型 | 抽象语义 | 示例 |
+|---|---|---|
+| Boolean | 布尔值 | true |
+| Bit3 | 三位位串 | 101 |
+| UInt3 | 无符号整数 | 5 |
+| Octets16 | 固定八位组串 | 16 octets |
+| Spare4 | 协议备用位 | NAS Profile 定义 |
+
+固定 BIT STRING 候选对象表示：N 个逻辑位使用 ceil(N/8) 个 bytes，按 MSB-first 左对齐，末字节未使用低位必须为零。Bit3 的 101 表示为 A0，而非 05。线上仅写入三个逻辑位，不写对象填充。拒绝错误对象长度或非零填充。可变长度位串需要独立逻辑长度，不能由 bytes 长度推断。此为待评审的对象合同；CI 仅检查声明，不执行编解码。
+
 ## 3. 公共类型与复用
 
 **Registration Request 共享八位组（见本节末尾示例）**
