@@ -329,7 +329,7 @@ The first pass identifies the following design questions. They are not automatic
 
 Flatten nested steps in declaration order within each [Registry v8](../../../examples/NAS/schema/nas_rules.proto) layout. Count a referenced layout only in its own definition. The 205 layouts have 905 steps across seven of nine declared kinds. See [the step inventory](../../design/generic-codec/grammar-coverage.md). Of 80 repetitions, 53 use `CONTAINER_END`, 26 use `ELEMENT_COUNT` and 1 uses `NEXT_MARKER`.
 
-- Only `ExtendedCagInformationListEntry.cag_ids` has a container-end repeat followed by further non-END steps in the same flattened layout. When `lci=1` and `caili=1`, use `length_of_cag_id_list` to bound the first list. Using the entire entry would consume the next length and list. Test both empty and nonempty first lists where admissible.
+- Only `ExtendedCagInformationListEntry.cag_ids` has a container-end repeat followed by further non-END steps in the same flattened layout. When `lci=1` and `caili=1`, use `length_of_cag_id_list` to bound the first list. Using the entire entry would consume the next length and list. Test zero as a negative case when this length is present.
 - In `R-EPCO-CONTAINER-LAYOUT`, inspect two octets at an item boundary against eight markers. On a match such as `0x0023`, stop before the marker. Let `additional_parameters` consume it once. Test one remaining octet without reading across the parent limit.
 
 All ten placements use `TRAILER_AFTER_BLOCK`. Resolve each anchor within its owner (eight fields and two oneofs). In segment order, compare targets with field references back to the same placement. All 24 segments and 27 target fields agree. For each matching layout, compare the ordered target list to the suffix of its field steps.
@@ -349,9 +349,49 @@ All ten placements use `TRAILER_AFTER_BLOCK`. Resolve each anchor within its own
 
 Nine owners match in order (23 segments, 26 fields). This is a structural check. Keep one cursor owner. Before removing any placement, compare active paths, boundaries, masks, gaps, overlap, final cursor and failure behavior.
 
-- `CipheringDataSet` has two shared segments. Each pairs spare bits with a four-bit length. In `QosRule`, segregation and QFI cover seven bits. Account for the spare bit separately. Zero filters alone cannot select a trailer.
-- For `ProtocolDescriptionEntry`, check the cursor when the header extension is absent.
-- `PduAddress` lacks a matching layout. Resolve the end of the selected `pdu_address_information` variant and check `si6lla` and direction for `smf_ipv6_link_local_address`. The placement text mentions 16 octets. Require a typed bound before replacing the segment. Never derive executable width from notes.
+#### PduAddress — a missing constraint and a missing width
+
+**Proposed.** The two [5GSM occurrences](../../../examples/NAS/schema/nas_5gsm.proto) are both O, TLV, IEI `0x29`. The following checks apply only after selecting this IE. The [type definition](../../../examples/NAS/schema/nas_5gsm_ies.proto) provides the variant widths. TS 24.501 V19.6.2 tables 8.3.1.1.1, 8.3.2.1.1 and 9.11.4.10.1 provide the occurrence and direction constraints.
+
+Use octets and a zero-based offset from the first **value** octet. Exclude the tag and length. Let `T` be bits 3–1, `S` bit 4 and `W` the selected variant width. Bits 8–5 are spare. Write zero there. The optional address starts at `1 + W`. The known fields occupy `1 + W + 16 × S` octets. A complete TLV adds two octets.
+
+| T | Variant in wire order | W | Request, S=0 | Accept, S=0 | Accept, S=1 |
+|---|---|---:|---:|---:|---:|
+| 1 | IPv4 | 4 | — | 5 | 21 |
+| 2 | IPv6 interface identifier | 8 | 9 | 9 | 25 |
+| 3 | IPv6 interface identifier then IPv4 | 12 | — | 13 | 29 |
+
+The Request occurrence `suggested_interface_identifier` has a nine-octet value. The UE-to-network direction requires `S=0`. The Accept occurrence `pdu_address` has a value range of 5–29. Cells show candidate structural sizes only. Procedure applicability, external state, reserved selectors and the handling of extra received octets are outside this matrix.
+
+**Counterexample.** In a Request, compare `29 09 02 01 02 03 04 05 06 07 08` with the same bytes after changing `02` at TLV offset 2 to `0A`. The second variant asserts S but omits the address. The v8 rule `R-PDU-ADDRESS-SMF-LINK-LOCAL-PRESENCE` tests `present ⇔ (S=1 AND direction≠uplink)`. Both sides are false in the second case. This binding alone misses the prohibited flag.
+
+Keep three decisions distinct in the candidate source contract.
+
+1. Constrain the flag independently. Require `uplink ⇒ S=0` even when the address is absent. Direction comes from the enclosing message. An unknown direction cannot establish downlink.
+2. On permitted paths the flag selects the tail. Give `smf_ipv6_link_local_address` a typed width of 16 octets. Its current field and placement provide no such width. Use the selected variant end, never the end of the parent minus 16.
+3. Encode checks flag, selected variant, width and occurrence before emission. Decode bounds every read by the TLV. Do not borrow from the following IE. Keep a prohibited flag distinct from truncation. The receiver's subsequent procedure remains a separate question.
+
+**Isolated check.** Enumerate two occurrences, eight T values, two S values, absent or present tail and declared value lengths 0–31. Of 2,048 combinations, set aside 1,280 reserved-selector cases. For the remaining 768, assume a present tail is 16 octets and require exact fit. Compare the matrix with the two occurrence ranges, the three typed widths and the v8 binding. There are seven matching positive shapes and one extra match in v8 under these assumptions. Adding the independent flag constraint removes that difference. The check covers the expression only. Decoder behavior remains untested.
+
+#### Remaining nine placements — evidence by owner
+
+**Proposed.** Apply [Schema contract §5](../../design/generic-codec/schema-contract.md) to the preceding order inventory. The two LADN cases below have an initial static comparison of outer offsets. Preserve source placement records for traceability. No case authorizes automatic removal.
+
+| Owner and TS 24.501 clause | Evidence and remaining decision |
+|---|---|
+| `LadnInformationEntry` §9.11.3.30 | Two one-octet length prefixes. After the DNN, read the TAI length and exactly its value. |
+| `ExtendedLadnEntry` §9.11.3.96 | Insert one length and S-NSSAI before the TAI length. Figure 9.11.3.96.2 places the TAI block at n+1. The table heading repeats m+1, overlapping S-NSSAI. Use the figure for this comparison and keep the discrepancy open. |
+| `NssrgValuesForSnssai` §9.11.3.82 | Each value is eight bits. End at the local block limit. The UE retains at most 16 values. With 17, skipping the last value must still advance to the block end. |
+| `OnDemandNssaiInformation` §9.11.3.108 | Subtract the complete embedded S-NSSAI including its length. A remainder of 0 omits the timer. A remainder of 3 fits the fixed delegated timer. Other sizes cannot select an exact known layout. Load must establish the selection rule. Decode checks the actual remainder. |
+| `ProtocolDescriptionEntry` §9.11.4.39 | Length 1 carries only the rule identifier. Otherwise PILPI selects the payload list. If present, its length starts at entry offset 4 with HEIPI clear or 6 with HEIPI set, including the two-octet entry prefix. An absent extension consumes nothing. |
+| `ExtendedCagInformationListEntry` §9.11.3.86 | With LCI and CAILI set, the first list has its own length. The snapshot requires at least 4 octets there. For a four-octet first list the second length starts at offset 12 including the two-octet entry prefix. Ignore superfluous end octets as specified. Never reinterpret them as another entry. |
+| `CipheringDataSet` §9.11.3.18C | Each shared pair covers `0xF0` and `0x0F`. The delegated start time has width 5. Zero TAI length omits the list. Check the key extent before C0 independently of the tail. |
+| `NsagEntry` §9.11.3.87 | Priority takes one octet. The range 0–255 alone does not declare its width. Bind that width and bound the optional length-prefixed TAI block by the NSAG end. |
+| `QosRule` §9.11.4.13 | The masks `0x40` and `0x3F` leave `0x80` spare. Bit 7 is also spare on downlink. Bind one octet for precedence and resolve the modification cases below. |
+
+**Offset checks.** Start each LADN at buffer offset 3. Let d, s and t be the DNN, S-NSSAI and TAI value lengths. Walk the Registry length steps and compare every trailer start and end against the segment order. The entry sizes are `2+d+t` and `3+d+s+t`. Vary d over 1–100, t over 7–112 and s over {1, 2, 4, 5, 8}. All 10,600 and 53,000 respective shapes matched. A limit one octet short failed in each case. A limit one octet longer left one unconsumed octet. This last check concerns a single assigned span. A parent can contain further entries. Child content validity and production execution were outside the check.
+
+**QoS check.** For each operation 1–6, enumerate the four combinations of precedence and QFI-octet presence. The two source rule groups with biconditional bindings admit 6 of 24. Applying only the create, delete and ordering requirements in table 9.11.4.13.1 and Note 1 admits 14. The eight differences are operations 3–6 with neither octet or precedence only. Keep them unresolved pending review of additional procedure constraints. Tail order cannot decide mandatory presence.
 
 ### 4.1.6 Audit boundary and next work unit
 
@@ -361,7 +401,7 @@ This pass is a source-inventory and semantic-family audit. It does **not** yet e
 2. The 258 SEMANTIC_ONLY rules have now been enumerated and their base-Codec boundary audited. Their protocol-procedure semantics may be analyzed by a future higher-level conformance project; this is not a blocker for stateless wire Decode/Encode.
 3. A first-pass inventory now covers all 115 DELEGATED_STRUCTURE rules and their 123 field references. Independently verify the exact byte boundary, preservation behavior and delegate owner for the 113 source-declared DELEGATED rules; the two INCOMPLETE cases are tracked separately. See [delegated-structure-inventory.md](delegated-structure-inventory.md).
 4. Layout step and termination counts were reproduced. Verify active bounds, marker lookahead and progress on each path.
-5. All ten placement anchors and target lists were checked. Verify masks, gaps, overlap and exact end on each branch.
+5. The ten placements have per-owner evidence above. Review the SI6LLA and QoS differences. Check complete branch coverage, nested limits and failure behavior before eliminating any placement.
 6. Join the 669 framing rows to stable Descriptor field paths and concrete source clause references.
 7. For every mapped construct, specify independent Encode and Decode obligations and positive/negative/boundary witnesses.
 

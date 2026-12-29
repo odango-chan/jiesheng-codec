@@ -332,7 +332,7 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 
 在 [Registry v8](../../../examples/NAS/schema/nas_rules.proto) 的每个布局内按声明顺序展开嵌套步骤。被引用的布局只在自身定义处计数。205 个布局共 905 步，用到九种声明中的七种。见[步骤清单](../../design/generic-codec/grammar-coverage.zh-CN.md)。80 处重复中，53 处按 `CONTAINER_END` 终止，26 处按 `ELEMENT_COUNT` 终止，1 处按 `NEXT_MARKER` 终止。
 
-- 按容器结束的重复中，只有 `ExtendedCagInformationListEntry.cag_ids` 在同一展开布局内还有后续非 END 步骤。当 `lci=1` 且 `caili=1` 时，第一段列表要受 `length_of_cag_id_list` 限制。若使用整个条目的终点，就会吞掉下一段长度和列表。在允许的范围内测试第一段为空和非空的情况。
+- 按容器结束的重复中，只有 `ExtendedCagInformationListEntry.cag_ids` 在同一展开布局内还有后续非 END 步骤。当 `lci=1` 且 `caili=1` 时，第一段列表要受 `length_of_cag_id_list` 限制。若使用整个条目的终点，就会吞掉下一段长度和列表。该长度字段出现时，将零长度作为反例测试。
 - `R-EPCO-CONTAINER-LAYOUT` 在元素边界前瞻两个字节，检查八种标记。遇到 `0x0023` 等匹配值时停在标记之前，由 `additional_parameters` 消费一次。还需测试只剩一个字节时不会越过父边界。
 
 十条 Placement 都使用 `TRAILER_AFTER_BLOCK`。在所属类型内解析锚点，得到八个字段和两个 oneof。按分段顺序核对目标与字段对同一 Placement 的反向引用，24 个分段和 27 个目标字段全部对应。若有对应布局，再把有序目标列表与布局字段步骤的后缀比较。
@@ -352,9 +352,49 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 
 九个类型的字段顺序匹配，涉及 23 个分段、26 个字段。本轮只检查结构。游标只能由一处推进。删除任何 Placement 前，还要逐分支核对生效路径、边界、位掩码、空洞、重叠、最终游标和失败行为。
 
-- `CipheringDataSet` 有两个共享分段，各由备用位和四位长度组成。`QosRule` 的 Segregation 与 QFI 只占七位，备用位需单独核对。不能只靠过滤器数量为零判断尾部。
-- 对 `ProtocolDescriptionEntry`，需核对头扩展缺失时的游标位置。
-- `PduAddress` 没有匹配布局。先确定 `pdu_address_information` 所选分支的终点，再结合 `si6lla` 和方向核对 `smf_ipv6_link_local_address`。Placement 文本提到 16 字节。替换该分段前需要类型化边界，不能从注释推导可执行宽度。
+#### PduAddress 的取值约束与宽度缺口
+
+**候选。** [5GSM 的两个使用位置](../../../examples/NAS/schema/nas_5gsm.proto)均为 O、TLV，IEI 为 `0x29`。以下检查只在选中该 IE 后执行。[类型定义](../../../examples/NAS/schema/nas_5gsm_ies.proto)给出各分支宽度。位置与方向约束见 TS 24.501 V19.6.2 表 8.3.1.1.1、8.3.2.1.1 和 9.11.4.10.1。
+
+单位为字节，从**值部分**首字节起按零计数，排除标签和长度。用 `T` 表示第 3 至 1 位，`S` 表示第 4 位，`W` 表示所选分支宽度。第 8 至 5 位是备用位，发送时写零。可选地址起点为 `1 + W`。已知字段占 `1 + W + 16 × S` 字节。完整 TLV 再加两个字节。
+
+| T | 分支及线上顺序 | W | 请求，S=0 | 接受，S=0 | 接受，S=1 |
+|---|---|---:|---:|---:|---:|
+| 1 | IPv4 | 4 | — | 5 | 21 |
+| 2 | IPv6 接口标识 | 8 | 9 | 9 | 25 |
+| 3 | IPv6 接口标识后接 IPv4 | 12 | — | 13 | 29 |
+
+请求中的 `suggested_interface_identifier` 值长固定为 9 字节。UE 发往网络时要求 `S=0`。接受消息中的 `pdu_address` 值长范围为 5–29 字节。表格只列候选结构尺寸。过程适用性、外部状态、保留选择值及额外接收字节的处理均不在此矩阵内。
+
+**反例。** 在请求中取 `29 09 02 01 02 03 04 05 06 07 08`，再把 TLV 偏移 2 的 `02` 改为 `0A`。第二组将 S 置位，却没有尾地址。v8 规则 `R-PDU-ADDRESS-SMF-LINK-LOCAL-PRESENCE` 判断 `存在 ⇔ (S=1 且方向非上行)`。第二组的等式两侧均为假，单靠该绑定无法发现禁止的置位。
+
+候选源合同分别表达三个判断。
+
+1. 单独约束标志位。即使地址缺失也要求 `上行 ⇒ S=0`。方向来自所属消息。方向未知时不能推定下行。
+2. 在允许的路径上按标志位选择尾部。为 `smf_ipv6_link_local_address` 明确声明 16 字节的类型化宽度。当前字段与 Placement 都未提供该宽度。起点取所选分支的终点，不能用父区域终点减 16 倒推。
+3. Encode 在输出前核对标志、所选分支、宽度和使用位置。Decode 每次读取都受 TLV 边界限制，不能借用下一个 IE 的字节。区分禁止置位和数据截断，接收方后续过程另行判断。
+
+**独立检查。** 枚举两个使用位置、八种 T、两种 S、尾部有无和声明值长 0–31。共 2,048 组，单列 1,280 组保留选择值。对其余 768 组，假设尾部存在时为 16 字节，并要求已知字段恰好填满。将表格与两个位置的长度范围、三种类型宽度及 v8 绑定比较。有七种共同满足的形态。在这些假设下，v8 绑定额外放过一组。补上独立标志约束后差异消失。这里验证了表达式，尚未运行实际解码器。
+
+#### 其余九条 Placement 的逐项依据
+
+**候选。** 按 [Schema 合同 §5](../../design/generic-codec/schema-contract.zh-CN.md) 继续核对前面的顺序清单。已对下列两种 LADN 的外层偏移做了首轮静态核对。保留源 Placement 记录以供追溯。本轮不自动删除任何规则。
+
+| 所属类型与 TS 24.501 条款 | 已核对依据与待决项 |
+|---|---|
+| `LadnInformationEntry` §9.11.3.30 | 两个长度前缀各一字节。读完 DNN 后读取 TAI 长度，按该长度消费值部分。 |
+| `ExtendedLadnEntry` §9.11.3.96 | 在 TAI 长度前插入长度及 S-NSSAI。图 9.11.3.96.2 将 TAI 段放在 n+1。表中小标题重复使用 m+1，会与 S-NSSAI 重叠。本轮按图比较，保留图表差异待审。 |
+| `NssrgValuesForSnssai` §9.11.3.82 | 每项八位，止于当前块边界。UE 最多保留 16 项。遇到 17 项时，跳过末项仍要推进到块尾。 |
+| `OnDemandNssaiInformation` §9.11.3.108 | 扣除包含长度的完整内嵌 S-NSSAI。余 0 字节时没有定时器，余 3 字节时能容纳定宽委托的定时器。其他余量无法精确匹配已知布局。Load 需确定该选择规则，Decode 检查实际余量。 |
+| `ProtocolDescriptionEntry` §9.11.4.39 | 长度为 1 时只有规则标识。其他情况下由 PILPI 决定是否带载荷列表。若携带，从含两字节长度前缀的条目起点算，HEIPI 清零时列表长度在偏移 4，置位时在偏移 6。缺失的扩展不占字节。 |
+| `ExtendedCagInformationListEntry` §9.11.3.86 | LCI 和 CAILI 均置位时，第一段列表有独立长度。固定副本要求其至少 4 字节。第一段为 4 字节时，从含两字节长度前缀的条目起点算，第二段长度位于偏移 12。按条文忽略条目末尾的多余字节，不能把它们当作下一条目。 |
+| `CipheringDataSet` §9.11.3.18C | 两组共享字段的掩码均为 `0xF0` 和 `0x0F`。委托的起始时间宽 5 字节。TAI 长度为零时省略列表。还需独立核对 C0 前的密钥边界。 |
+| `NsagEntry` §9.11.3.87 | 优先级占一字节。仅有 0–255 的值域不能声明宽度。需绑定该宽度，再用 NSAG 终点限制带长度前缀的可选 TAI 段。 |
+| `QosRule` §9.11.4.13 | 掩码 `0x40` 和 `0x3F` 留出备用位 `0x80`。下行时第 7 位也为备用位。需为 Precedence 绑定一字节宽度，并核对下述修改操作。 |
+
+**偏移检查。** 将每条 LADN 放在缓冲区偏移 3。d、s、t 分别为 DNN、S-NSSAI 和 TAI 的值长。按 Registry 长度步骤推进，将各尾部起点和终点与分段顺序对照。两类条目长度分别为 `2+d+t` 和 `3+d+s+t`。d 遍历 1–100，t 遍历 7–112，s 取 {1, 2, 4, 5, 8}。两类分别有 10,600 和 53,000 种形态，偏移全部相符。边界缩短一字节时均失败，放宽一字节时均剩余一字节。最后一项只检查分配给单条记录的区域，父容器仍可有后续条目。未检查子字段内容合法性，也未运行生产实现。
+
+**QoS 检查。** 对操作 1–6 分别枚举 Precedence 与 QFI 所在字节有无的四种组合。源规则的两项双向约束在 24 组中允许 6 组。仅应用表 9.11.4.13.1 和注 1 的新建、删除及先后顺序要求时，允许 14 组。八组差异均位于操作 3–6，分别是两个字节都不带或只带 Precedence。其他过程约束仍待审查。仅凭尾字段顺序不能判定必带性。
 
 ### 4.1.6 审计边界与下一工作单元
 
@@ -364,7 +404,7 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 2. 已枚举全部 258 条 SEMANTIC_ONLY 规则，并审计了它们与基础 Codec 的边界。其协议过程语义可由未来更高层符合性项目分析；这不阻断无状态线缆 Decode/Encode。
 3. 第一轮清单已覆盖全部 115 条 DELEGATED_STRUCTURE 规则及其 123 个字段引用。仍需独立核验 113 条源状态为 DELEGATED 的规则的准确字节边界、保留行为和委托责任方；两条 INCOMPLETE 规则单独跟踪。详见 [delegated-structure-inventory.zh-CN.md](delegated-structure-inventory.zh-CN.md)。
 4. 已复核布局步骤和终止方式的计数。逐路径验证生效边界、标记前瞻和进度。
-5. 已核对十条 Placement 的锚点和目标列表。逐分支检查位掩码、空洞、重叠和精确结束位置。
+5. 前文已逐项核对十条 Placement。复审 SI6LLA 与 QoS 的差异。取消任何 Placement 前，核对完整分支覆盖、嵌套边界和失败行为。
 6. 将 669 条 Framing 记录关联到稳定 Descriptor 字段路径和具体规范条款。
 7. 为每种映射构造分别定义 Encode/Decode 合同及正向、反向、边界见证。
 
