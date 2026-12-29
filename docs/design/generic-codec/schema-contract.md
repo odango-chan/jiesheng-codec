@@ -214,3 +214,39 @@ The contract must specify:
 Classify changes correctly. A new message/field expressed by existing description capabilities changes a Schema Instance. A reusable Option or Registry semantic changes the Schema Language/Contract and requires versioning and review. A new CoreSyntax constructor changes the generic engine language and requires a separate generic-sufficiency argument. These are not interchangeable changes.
 
 NAS and NEWNAS must be loaded as separate SourceContracts. The pinned NEWNAS snapshot is Schema 2.2.0 / Registry v6 for NewNAS 6G UL/DL Cooperation Protocol v0.5; the pinned NAS snapshot is Schema 2.4.0 / Registry v8 for 3GPP TS 24.501 V19.6.2. Their Options, common types, and Registries must never be mixed. See examples/README.md for exact provenance and include roots.
+
+
+## 16. Candidate language catalog for Schema authors
+
+This section aligns source-language terminology. ASN.1 informs naming and abstract structure, not NAS encoding. The table is neither a list of new Protobuf keywords nor a frozen option inventory.
+
+| Candidate concept | Meaning | ASN.1 reference | NAS example |
+|---|---|---|---|
+| Boolean / Integer / Enumerated | Boolean, integer, enumeration; wire width declared separately | BOOLEAN / INTEGER / ENUMERATED | 5GS registration type |
+| Bits / Octets | Fixed bits or bounded octets | BIT STRING / OCTET STRING | RAND |
+| Sequence | Compose fields in wire order | SEQUENCE | 5GMM header |
+| Choice / Selector | Define object oneof and wire selector separately | CHOICE | Mobile identity |
+| SequenceOf / Count | Repeated elements with independent count | SEQUENCE OF | QoS packet filters |
+| Length / Boundary | Bound local consumption | SIZE (partial analogy) | NAS message container |
+| Presence / Condition | Interpret M/C/O separately from predicates | OPTIONAL (partial analogy) | Registration request |
+| Constraint | Value, length and inter-field relations | Constraint | PDU session identity |
+| Delegate | External payload with known boundary | Open type (analogy) | EAP message | 
+
+### 16.1 Authoring rules
+
+Use standard Protobuf message, enum, oneof, repeated and explicit presence. Describe wire framing through typed nas custom options. Field numbers are not bit offsets. T/V/TV/LV/TLV/LV-E/TLV-E are framing combinations, not value types. M/C/O classify protocol occurrences, not object cardinality.
+
+### 16.2 Example: plain 5GMM header
+
+This illustrates candidate spelling only; the final nas.bits extension declaration and compilation remain to be reviewed.
+
+```proto
+message Plain5gmmHeader {
+  uint32 extended_protocol_discriminator = 1 [(nas.bits) = 8];
+  uint32 spare = 2 [(nas.bits) = 4];
+  uint32 security_header_type = 3 [(nas.bits) = 4];
+  uint32 message_type = 4 [(nas.bits) = 8];
+}
+```
+
+The wire occupies three octets. The second octet has spare in its high nibble and security header type in its low nibble. The profile must still declare fixed-value constraints for EPD, spare and security header type; this example omits those constraints. Complete compilable examples for the other types remain open.
