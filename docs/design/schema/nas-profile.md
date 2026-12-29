@@ -241,6 +241,50 @@ Within each full filter, reject reserved direction 00 and duplicate component ty
 
 The [v8 count rule](../../../examples/NAS/schema/nas_rules.proto#L1918-L1957) lacks the minima for 3 and 5. Both list wrappers stop at a container end. The [suffix bindings](../../../examples/NAS/schema/nas_rules.proto#L1645-L1743) require PQ on every modification. Bind an explicit count and row limits at this use site. Preserve the original behavior until a reviewed versioned correction. The table-level interpretation admits eight additional modification shapes. Check procedure restrictions separately. Keep P01 and Placement open. See the [layout diagram](../../assets/protocols/nas/qos-rules-layout.svg) and [bound plan, cases and proof tasks in #28](https://github.com/odango-chan/jiesheng-codec/pull/28).
 
+<a id="qfd-scope"></a>
+
+### 8.5 QoS Flow Descriptions · NAS-R05 · Proposed binding
+
+A flow description contains a counted list of parameters. Separate three scopes. A single description owns its rate comparison. A single IE contains an observable collection of descriptions. All descriptions belonging to one UE can span several messages and sessions. The public Codec sees only the supplied message.
+
+Use [TS 24.501 V19.6.2 Table 9.11.4.12.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1062), [parameter framing](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1063), [rate coding](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1065) and [the rate and identity rules, Notes 1–2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066). Interpret IDs and example bytes as hexadecimal.
+
+#### 8.5.1 Establish the description boundary
+
+Bind IEI 79 and its two-octet length to the direct optional 5GSM occurrences. Inside the IE, read QFI (mask 3F), operation (E0 shifted right by 5), then E (40) and parameter count n (3F) in the third octet. The network cannot send QFI zero. Require one or more descriptions, each with a complete three-octet header.
+
+| Operation | E | n | Meaning |
+| --- | --- | --- | --- |
+| 1 | 1 | 1–63 | Create |
+| 2 | 0 | 0 | Delete |
+| 3 | 0 | 1–63 | Extend previous parameters |
+| 3 | 1 | 1–63 | Replace previous parameters |
+
+No other row enters ordinary execution. E=0 on modification still carries parameters. Each item occupies ID, L8 and exactly L8 value octets. Bound every read by the IE end. Only n complete physical items establish the next description start. There is no independent description length. On receive discard a fully framed unsupported parameter once. It counts toward n and contributes no typed fact. Never scan for the next QFI after a broken length.
+
+#### 8.5.2 MFBR within one description
+
+For an applicable request, the maximum flow bit rate (MFBR) parameters 04 and 05 refer to uplink and downlink. Both require L8=3. Read a unit and an unsigned two-octet magnitude. Every interpreted scale is positive. Test the magnitude directly. Unit 00 is unused on send and interpreted as 1 Kbps on receipt. Absence, a guaranteed rate (02 or 03) and an unsupported parameter contribute no zero witness.
+
+At description exit reject a request to send both rates as zero. On receive classify that pair as a syntax error. Keep the two contributing parameter paths. Use the second completing value as the diagnostic location. Apply [§4.2](#nas-r01) at the actual owner. For the bounded optional Requested QoS flow descriptions IE, [§7.7.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=778) treats the entire occurrence as absent. Roll back all its descriptions and resume at the certified IE end. The parameter discard rule cannot repair a dual-zero request.
+
+Bind the request role at the message use site. The Modification Request supplies a direct witness. Do not infer the same request role from the shared type of an authorized IE. Check each carrier separately, including the nested ePCO value in §7.2. The local check uses one physical description instance, even when another has equal QFI. Repeated same-ID values require a reviewed projection policy. Never pick a convenient last value or import a previous parameter from a session.
+
+**Review assumption.** The phrase about simultaneous requests is applied to the two values supplied in one description. A split across descriptions removes this local witness. Whether a repeated QFI or a partial update needs an additional stateful check is a separate question. This interpretation requires independent review.
+
+#### 8.5.3 EPS bearer identity across descriptions
+
+Parameter 07 carries one octet. Its high nibble is the EPS bearer identity (EBI), its low nibble is spare. Prohibit its inclusion on UE-originated 5GSM send. This rule does not require inclusion on network send. Keep receipt of a prohibited parameter separate from the explicit MFBR syntax classification.
+
+| Scope | Evidence and decision |
+| --- | --- |
+| Current IE | Count included typed 07 occurrences across its descriptions. Do not count descriptions, all parameters or distinct numeric codes. At 16 record a local excess witness. Block an over-limit outgoing collection. A receive finding needs its own disposition. |
+| UE, Note 1 | The limit is 15 across all descriptions of that UE. A local count ≤15 leaves the global check open. The procedure layer needs the complete applicable set and prior state. |
+
+For a proposed state check, stage create, delete, extension and replacement under the procedure rules. Extension overwrites a supplied parameter and retains unrelated ones. Replacement drops omitted parameters. Recompute the total on the resulting applicable descriptions. A replay or replacement is not automatically an addition. Identical input adding one new EBI to disjoint existing descriptions with totals 14 and 15 yields 15 and 16 respectively. No deterministic message-only check can separate these cases. Preserve this obligation outside the public Codec. The exact state lifecycle and duplicate policy remain subject to procedure review.
+
+See [#28 for the source comparison, proposed predicates and proof cases](https://github.com/odango-chan/jiesheng-codec/pull/28). No snapshot change is implied.
+
 ## 9. PDU Address, SI6LLA and directional constraints
 
 The PDU Address instance separates a flag-controlled wire extent from direction-specific protocol applicability. SI6LLA indicates the presence of a 16-octet IPv6 link-local address; the profile must independently check direction restrictions and the bounded tail. A presence equivalence in one field is not a universal rule for all conditional NAS IEs.
@@ -300,7 +344,8 @@ The Profile is not ready to be frozen. At minimum, close:
 8. Extended LADN figure/table discrepancy and all Placement gap/width/remainder cases;
 9. independent Encode/Decode positive, malformed and boundary vectors;
 10. NAS-R02/R03 shared masks, pairing direction, list classification and both value branches for each directional key, with [SC-01–13 in #28](https://github.com/odango-chan/jiesheng-codec/pull/28),
-11. an independent cross-document and protocol-clause review.
+11. NAS-R05 request roles, duplicate handling, local and UE-wide identity counts and receiver actions,
+12. an independent cross-document and protocol-clause review.
 
 Completing this document does not authorize Schema snapshot edits, generic semantic freeze, Rust production implementation, formal-proof completion, merge to main, release or tagging. Any source Schema correction must be proposed and reviewed separately.
 
