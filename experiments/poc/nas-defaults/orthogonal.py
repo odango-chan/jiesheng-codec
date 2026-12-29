@@ -36,7 +36,9 @@ def migrate(rows):
             rid=p.pop('delegate')
             if r['owner'] not in defaults: args.append('(NAS.BIND) = '+rid)
             else: assert rid in defaults[r['owner']]
-            if p.get('source')=='DELEGATED' and src.startswith('bytes '): del p['source']
+            if src.startswith('bytes '):
+                if p.get('source')=='DELEGATED': del p['source']
+                elif 'source' not in p and wire: p['source']='WIRE'
         elif 'source' in p and 'code' not in p and not any('bits:' in w for w in wire):
             assert p.pop('source')=='WIRE'
         if 'multiplicity' in p:

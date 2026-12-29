@@ -31,6 +31,8 @@ jobs:
           /usr/bin/python3 -u "$P/scalar_vectors.py" trial V
       - name: Compare rule joins and object sets
         run: /usr/bin/python3 -u "$P/relation_vectors.py" trial W
+      - name: Audit sources, cardinality and external domains
+        run: /usr/bin/python3 -u "$P/field_vectors.py" trial
       - name: Publish declarations and stubs
         if: always() && hashFiles('trial/W/gen/bits.json') != ''
         uses: actions/upload-artifact@v6

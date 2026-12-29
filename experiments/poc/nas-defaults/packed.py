@@ -22,10 +22,6 @@ class Resolve:
         self.pos=0
         self.used=0
     def __call__(self,opts,c,f):
-        from nascodec.v1 import nas_options_pb2 as n
-        parent=f.containing_type
-        options=parent.GetOptions()
-        mode=c.Packing.Name(options.Extensions[c.PACK]) if options.HasExtension(c.PACK) else 'OFF'
         found=[(d.name,v) for d,v in opts.ListFields() if d.is_extension]
         assert len(found)<=1
         role,s=found[0] if found else ('',c.Slot())
