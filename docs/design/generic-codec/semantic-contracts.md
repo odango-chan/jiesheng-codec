@@ -10,6 +10,14 @@
 
 This document replaces semantic sketches with explicit domains, constructor rules, invariants, state transitions, and correctness arguments. Its primary purpose is an engineering-level logical consistency review and a reliable design input for detailed Schema work and Rust implementation. It is not written to require Lean, and it does not claim that the definitions have been implemented or machine-proved.
 
+## Current candidate versus historical baseline
+
+The eleven historical CoreSyntax constructors remain an audit baseline, not a mandatory inventory for the new language. The [Schema contract](schema-contract.md) owns source-language definitions.
+
+New Schemas do not require independent Placement syntax. Prefer lowering the 10 Placement rules and 24 segments in NAS Registry v8 to ordered Sequence, conditions, lengths and local boundaries. Preserve field ownership, execution multiplicity, branches, consumed regions and bidirectional semantics. Never guess trailer positions.
+
+Until the full audit and compositional equivalence review are complete, Placement constructors, semantics and proof obligations below remain historical baseline material and open decisions, not final requirements. If composition cannot express a legal layout, provide a concrete counterexample before deciding whether to retain an independent constructor. Neither constructor count nor implementation is authorized for freeze.
+
 ## 0. Decision boundary and notation
 
 A Runtime Profile P is the finite, versioned capability contract implemented by the Codec runtime: supported constructors, option semantics, value algebra, resource dimensions, and protocol encoding-rule adapters. P is an implementation/runtime contract, not a per-call or per-Load user-supplied protocol selector. The SourceContract identifies its protocol and encoding-rule family and declares the required semantic version. Load resolves that declaration against the runtime's supported profiles. If it cannot resolve exactly one compatible profile, or the source omits information needed to do so, Load fails explicitly; the caller must not supply protocol facts to compensate. Generic correctness is quantified over every finite SourceContract and normalized plan accepted by a supported P, not over a list of known message names.
@@ -493,7 +501,7 @@ Decode returns an ordered list of values and unique InstancePath indices. Encode
 
 Required theorem: induction on remaining count/region measure proves termination and parent-boundary preservation; successful iteration count equals produced/decoded instance count; no duplicate instance identity exists.
 
-### 4.8 Placement
+### 4.8 Placement (historical baseline; replacement pending)
 
 PlacementSpec contains one stable AnchorId and its derivation, coordinate frame, ordered SegmentId list, each segment's start/width/boundary/owner set/branch condition, exactly-once execution policy, coverage/gap policy, and shared-bit mask policy.
 
