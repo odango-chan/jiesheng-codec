@@ -131,12 +131,29 @@ def buf(root,k):
             if m and m[1] in types:
                 tgt,idx=types[m[1]]
                 test('site' if re.search(r'form: |\(NAS\.[MCO]\)(?:\.| = )(?!INNER)[A-Z]',line) else 'type',m.start(1),m[1],tgt,idx)
-            public=re.search(r'\((BITS|WIRE)\)',line)
+            if k in 'XYZ':
+                lib=path/'nas_compact.proto'
+                def exact(group,match,src,marker):
+                    first=cache[src].index(marker)
+                    row=next(j for j,ln in enumerate(cache[src]) if j>first and ' '+match[1]+' = ' in ln)
+                    test(group,match.start(1),match[1],src,row)
+                for hit in re.finditer(r'\b([LD]_[A-Z0-9_]+)\b',line):
+                    exact('symbol',hit,lib,'  enum Key {')
+                for hit in re.finditer(r'\(NAS.DEFAULTS\)\.(\w+)',line):
+                    exact('default',hit,lib,'message Defaults {')
+                if k=='Z' and '(NAS.BIND)' in line:
+                    for hit in re.finditer(r'(?:\.| )((?:key|source))(?:: | = )',line):
+                        exact('binding',hit,lib,'message Binding {')
+            public=re.search(r'\((BITS|WIRE|SIZE)\)',line)
             if public:
                 lib=path/'nas_scalar.proto'
                 test('public',public.start(1),public[1],lib)
-                for param in re.finditer(r'\b([a-z]\w*): ',line):
-                    test('parameter',param.start(1),param[1],lib)
+                if k in 'XYZ':
+                    for param in re.finditer(r'(?:\.| )([a-z]\w*)(?:: | = )',line.split(', (NAS.')[0]):
+                        exact('parameter',param,lib,'message Size {' if public[1]=='SIZE' else 'message WireSpec {')
+                else:
+                    for param in re.finditer(r'\b([a-z]\w*): ',line):
+                        test('parameter',param.start(1),param[1],lib)
             if '(NAS.' not in line: continue
             if '(NAS.SELECT)' in line:
                 for a in re.finditer(r'\b([a-z]\w*): ',line):
@@ -155,6 +172,7 @@ def buf(root,k):
             if form and form[1]!='INNER': test('form',form.start(1),form[1])
     c.close()
     print('LSP',k,'buf',dict(counts),flush=True)
+    if k in 'YZ': assert counts['symbol-hit']==101 and counts['default-hit']==4
     if k=='V': assert counts['public-hit']==446 and counts['select-hit']>0
     if k in 'US': assert counts['public-hit']==344
     assert counts['pack-hit']==55 and counts['site-hit']==427 and all(x.endswith('-hit') for x in counts)

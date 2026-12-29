@@ -1,9 +1,9 @@
-"""Project W into the Go v8 input format. No R field options or side tables."""
+"""Project a candidate into the Go v8 input format. No R field options or side tables."""
 import json, sys
 from pathlib import Path
 from google.protobuf import descriptor_pb2 as dp
 from compare import files
-out=Path(sys.argv[1]).resolve()/'W/gen'
+out=Path(sys.argv[1]).resolve()/(sys.argv[2] if len(sys.argv)>2 else 'W')/'gen'
 sys.path.insert(0,str(out))
 from nascodec.v1 import nas_options_pb2 as n
 import nas_compact_pb2, nas_scalar_pb2
