@@ -637,6 +637,21 @@ Apply the [full inventory](https://github.com/odango-chan/jiesheng-codec/blob/47
 
 A type with continuous coordinates still needs its conditions and any required delegated interpretation. Missing evidence keeps bindings distinct or excludes the unproven operation. No version or Schema snapshot change is implied.
 
+<a id="residual-profile"></a>
+### 10.11 Binding compiled rules at NAS uses · PROPOSED
+
+Use the [Registry v8 evidence](https://github.com/odango-chan/jiesheng-codec/blob/ce0af510a2cd0e515742feb6c03f92ed1e95f477/docs/validation/nas/nas-schema-mapping.md#residual-nas) to distinguish complete checks from decisions that precede consumption. Record which fact is available at the actual site in each operation.
+
+| Witness | Check after binding | Invalid shortcut |
+|---|---|---|
+| Registration Request, requested T3512 | The four prerequisite combinations and two target states give five accepted states. With both prerequisites present the timer can still be absent. | Inferring the timer from both prerequisites or bypassing IE recognition |
+| IP header compression | Both additional parameters absent or both present satisfy the relation. Require separate evidence to enter the block on receive. | Reading the first optional field because the pair is consistent |
+| N3QAI | Preserve the unknown alternative #18 and check its policy independently. | Rejecting every key without a named match |
+| ePCO | Bind the protocol option length width to one octet. Select the container width for 0023 using communication direction. Check remaining bytes at each occurrence. | Sharing one container width across directions or accepting a truncated length |
+| Multiple payloads | Keep the explicit entry call until its optional IE extent and child exit are justified. | Dropping the child because the parent field order matches |
+
+Keep metadata queryable outside structural evaluation. Preserve unresolved boundaries, per-use charges, first failure and source paths. No candidate table grants additional support or changes the pinned Schema.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:
