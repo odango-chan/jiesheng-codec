@@ -51,7 +51,7 @@ NULL、SET、SET_OF 暂列入术语目录，不承诺本阶段支持。NAS 带 I
 
 现有 [编译验证工件](fixtures/nas_options.proto) 保留为上一轮语法证据；本节新命名尚未完成编译验证。以下章节中的旧 Option 示例是过渡示例，待统一替换，不构成并行正式语法。
 
-![ASN.1 抽象类型](asn1-schema-layers.zh-CN.svg)
+![ASN.1 抽象类型](../../assets/schema/asn1-schema-layers.zh-CN.svg)
 
 ### 2.1 编写规则
 
@@ -131,7 +131,7 @@ message Plain5gmmHeader {
 
 BITS、LENGTH、COUNT、SELECTOR、BOUNDARY 属于编码参数。SIZE 不生成长度前缀，COUNT 不自动等同于集合大小约束。约束违反与无法确定边界是不同错误。不得通过增加同义 Option 解决同一语义。具体 Option 类型和字段名须在编译验证前统一评审。
 
-![SIZE 与 LENGTH 对比](size-length-comparison.zh-CN.svg)
+![SIZE 与 LENGTH 对比](../../assets/schema/size-length-comparison.zh-CN.svg)
 
 示例：RAND 的值大小固定为 16 octets；TV 格式不生成 L。另一种假设的 TLV 字段可采用 8-bit 长度前缀，同时要求值大小为 4～16 octets。长度 3 或 17 即使可由前缀表示，也违反 SIZE 约束。该 TLV 是合成示例，不代表具体 NAS IE。COUNT 与集合 SIZE 同理：前者定义线上计数，后者限制元素数量。
 
@@ -213,7 +213,7 @@ message IntegerConstraint {
 }
 ```
 
-![Option 分层](type-option-architecture.zh-CN.svg)
+![Option 分层](../../assets/schema/type-option-architecture.zh-CN.svg)
 
 | 类型 Option | 抽象约束 | 独立编码参数 |
 |---|---|---|
@@ -268,7 +268,7 @@ NAS KSI 示例中 TSC 为 1 bit，标识为 3 bits。Boolean 包装不增加 NAS
 
 基础语义保持最小。Schema 作者可自由定义、组合和复用类型，不强制使用预制包装类型。新增类型若可归约至已支持的基础语义，不需要修改 Codec。
 
-![类型分层](schema-type-layers.zh-CN.svg)
+![类型分层](../../assets/schema/schema-type-layers.zh-CN.svg)
 
 | 层级 | 职责 | 所有者 |
 |---|---|---|
@@ -462,7 +462,7 @@ CHOICE 的选择器可来自已解析字段或有界前瞻。前瞻不消费位�
 
 以当前 [options.proto](fixtures/layered/core/options.proto) 为依据，逐项对照 §2.16–2.18。CI 通过仅证明已有声明可编译，不证明待补合同可表达。
 
-![核心 Option 覆盖](core-option-coverage.zh-CN.svg)
+![核心 Option 覆盖](../../assets/schema/core-option-coverage.zh-CN.svg)
 
 | 类型 | 已有声明 | 待补合同 |
 |---|---|---|
@@ -536,7 +536,7 @@ message RegistrationTypeAndKsi {
 
 **T/L/V 组合示意（V 宽度由具体 IE 决定）**
 
-![NAS T/L/V](nas-tlv-layout.zh-CN.svg)
+![NAS T/L/V](../../assets/protocols/nas/nas-tlv-layout.zh-CN.svg)
 
 T 是类型标识，L 是长度，V 是值。编码格式属于字段使用位置，不属于公共值类型。相同值类型可在不同消息中采用不同格式。
 
@@ -615,7 +615,7 @@ SequenceOf 表达同类型元素的有序集合。Count 限制元素数量，Len
 
 以 NAS QoS Rules 为例，外层 IE 长度限定规则列表，每条 QoS Rule 有独立长度，规则操作码和 Packet Filter Count 共享一个八位组。操作码决定 Packet Filter 的具体结构及尾部字段适用性。
 
-![QoS Rules 嵌套结构](qos-rules-layout.zh-CN.svg)
+![QoS Rules 嵌套结构](../../assets/protocols/nas/qos-rules-layout.zh-CN.svg)
 
 ```mermaid
 flowchart TD
@@ -707,7 +707,7 @@ Placement 是旧 Schema 中描述非连续逻辑字段布局的机制，不是�
 
 既有阶段审计记录了 10 条 Placement 规则、24 个 Segment、27 个目标字段。该盘点不等于全部替代已证明。必须逐条建立旧布局到新布局的映射，并保留尚未裁决的 QoS 尾字段及 Extended LADN 问题。
 
-![Placement 替代结构](placement-replacement.zh-CN.svg)
+![Placement 替代结构](../../assets/protocols/nas/placement-replacement.zh-CN.svg)
 
 ```mermaid
 flowchart LR

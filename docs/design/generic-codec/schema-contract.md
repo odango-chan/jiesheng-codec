@@ -51,7 +51,7 @@ NULL, SET and SET_OF are terminology reservations, not current support commitmen
 
 The existing [compilation fixture](fixtures/nas_options.proto) remains evidence for the previous syntax. The revised naming has not been compiled. Older option examples below are transitional and will be replaced, not a parallel normative syntax.
 
-![ASN.1 abstract types](asn1-schema-layers.svg)
+![ASN.1 abstract types](../../assets/schema/asn1-schema-layers.svg)
 
 ### 2.1 Authoring rules
 
@@ -131,7 +131,7 @@ The catalog follows X.680 terminology without claiming complete ASN.1 implementa
 
 BITS, LENGTH, COUNT, SELECTOR and BOUNDARY are encoding parameters. SIZE does not generate a length prefix. COUNT is not automatically a collection size constraint. Constraint violation and indeterminate boundary are distinct errors. Do not introduce synonymous options for the same semantics. Review concrete option types and field names together before compilation.
 
-![SIZE versus LENGTH](size-length-comparison.svg)
+![SIZE versus LENGTH](../../assets/schema/size-length-comparison.svg)
 
 Example: RAND has a fixed value size of 16 octets; TV framing does not generate L. A hypothetical TLV field may use an 8-bit length prefix and constrain the value to 4–16 octets. Lengths 3 and 17 are representable by the prefix but violate SIZE. This TLV is synthetic, not a specific NAS IE. COUNT and collection SIZE differ similarly: the former defines wire count, the latter constrains cardinality.
 
@@ -213,7 +213,7 @@ message IntegerConstraint {
 }
 ```
 
-![Option layering](type-option-architecture.svg)
+![Option layering](../../assets/schema/type-option-architecture.svg)
 
 | Type option | Abstract constraints | Independent encoding parameters |
 |---|---|---|
@@ -268,7 +268,7 @@ The NAS KSI excerpt contains a 1-bit TSC and a 3-bit identifier. The Boolean wra
 
 Keep core semantics minimal. Schema authors may freely define, compose and reuse types without mandatory predefined wrappers. A new type reducible to supported core semantics requires no Codec change.
 
-![Type layers](schema-type-layers.svg)
+![Type layers](../../assets/schema/schema-type-layers.svg)
 
 | Layer | Responsibility | Owner |
 |---|---|---|
@@ -462,7 +462,7 @@ These are candidate execution contracts, not runtime test results. All eight cor
 
 Compare the current [options.proto](fixtures/layered/core/options.proto) against §§2.16–2.18. Passing CI establishes compilation of existing declarations, not expressibility of open contracts.
 
-![Core option coverage](core-option-coverage.svg)
+![Core option coverage](../../assets/schema/core-option-coverage.svg)
 
 | Type | Declared | Open contract |
 |---|---|---|
@@ -536,7 +536,7 @@ The final structure illustrates the Registration Request shared octet: ngKSI in 
 
 **T/L/V framing (V width depends on the IE)**
 
-![NAS T/L/V](nas-tlv-layout.svg)
+![NAS T/L/V](../../assets/protocols/nas/nas-tlv-layout.svg)
 
 T identifies type, L gives length, and V carries the value. Framing belongs to a field occurrence, not its reusable value type. The same value type may use different framing in different messages.
 
@@ -615,7 +615,7 @@ SequenceOf describes an ordered collection of elements of the same type. Count l
 
 In NAS QoS Rules, the outer IE length bounds the rule list. Each QoS Rule has its own length. The operation code and Packet Filter Count share an octet. The operation code determines packet-filter structure and trailer applicability.
 
-![QoS Rules nested wire layout](qos-rules-layout.svg)
+![QoS Rules nested wire layout](../../assets/protocols/nas/qos-rules-layout.svg)
 
 ```mermaid
 flowchart TD
@@ -707,7 +707,7 @@ Placement is a legacy Schema mechanism for layouts of logically non-contiguous f
 
 The previous audit recorded 10 Placement rules, 24 segments and 27 target fields. Inventory does not establish complete replacement. Map each legacy layout to its candidate layout and retain unresolved QoS trailer and Extended LADN questions.
 
-![Placement replacement structure](placement-replacement.svg)
+![Placement replacement structure](../../assets/protocols/nas/placement-replacement.svg)
 
 ```mermaid
 flowchart LR
