@@ -584,6 +584,15 @@ Apply [the structural audit](https://github.com/odango-chan/jiesheng-codec/pull/
 
 No legacy Presence node, Schema converter or new procedure input is required.
 
+<a id="nas-closure"></a>
+### 10.6 Parameter ownership in NAS · PROPOSED
+
+Follow [the generic closure audit](https://github.com/odango-chan/jiesheng-codec/pull/28). Bind envelope and IE evidence in the correct namespace. The selected row identifies the framing rule. Establish a single checked end before a skip or body. Keep a declared remainder child on an explicit call edge. An authorized ignored suffix has no child and applies on receive only.
+
+For First(1), resolve aliases before counting complete physical frames. On a mapped local fault retain the outer rank, retract the inner contribution, charge the authorized span and resume at its end. A later occurrence cannot fill the slot solely because the first was excluded. Strict and First(1) remain separate policies. Project only Keep values. A send permutation must cover each eligible occurrence identity once even when payloads are equal.
+
+For the QoS Flow dual-zero example, the exit check supplies the rule and witness. Only the containing receive policy may handle that particular event. A missing dependency, shortage of budget, failed delegate contract or invalid outer extent propagates. No unrestricted predicate, resynchronization callback or legacy translator is an input to this profile.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:
