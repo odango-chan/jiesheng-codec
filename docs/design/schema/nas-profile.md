@@ -66,7 +66,7 @@ NAS M/C/O are protocol occurrence classifications. They are not Protobuf cardina
 |---|---|---|
 | M / C / O classification | Preserve class, source version, clause, message direction and field occurrence | Source-contract ingestion |
 | Recognition | Explicit V/TV/LV/TLV/etc. framing, fixed position, IEI or selector | Encoding Rules + Semantic Contracts |
-| Object presence | Distinguish absent from present zero/default in the value representation | Type System + Semantic Contracts |
+| Object presence | Preserve each required absence/default distinction. Specify which fields may be supplied to Encode. | Type System + [§8.6](#nas-values) |
 | Requirement relation | Preserve mandatory, conditional, prohibited or equivalence evidence separately | Condition / Presence semantic contract |
 | Applicability | Retain procedure-level predicates, scope and rule identity | Profile metadata; not base wire execution when SEMANTIC_ONLY |
 
@@ -309,6 +309,27 @@ For a proposed state check, stage create, delete, extension and replacement unde
 
 See [#28 for the source comparison, proposed predicates and proof cases](https://github.com/odango-chan/jiesheng-codec/pull/28). No snapshot change is implied.
 
+<a id="nas-values"></a>
+
+### 8.6 NAS-R07 · Derived fields in structured values · PROPOSED
+
+Consider the rule fragment `01 00 01 40` from §8.1. Decode observes QRI 1, length 1, operation 2, DQR false and filter count 0. No list branch or trailer is present. It consumes 4 octets. Encode can reconstruct this fragment from QRI, operation, DQR and the absence of list and trailer alone. The [length rule](../../../examples/NAS/schema/nas_rules.proto#L2158-L2179) counts the control octet. The [count rule](../../../examples/NAS/schema/nas_rules.proto#L1918-L1957) selects constant zero.
+
+**Binding decision.** The shared [v8 object](../../../examples/NAS/schema/nas_5gsm_ies.proto#L1029-L1093) has implicit `uint32` fields 2 and 5. Bind both as `OutputOnly`. Publish the observed values on Decode. Encode does not read either slot, including stale nonzero values. Expose this in the adapter manifest. A closed writable record omits these keys and rejects attempts to supply them. A separate `Checked` projection can accept assertions if it preserves explicit presence end to end.
+
+| Input history, varying one slot | Omitted | Explicit 0 | Explicit 1 | Explicit 2 |
+|---|---|---|---|---|
+| Shared v8 object, either slot | derive | derive | derive | derive |
+| Closed record, either read-only key | derive | reject key | reject key | reject key |
+| `Checked` length | derive | `InvalidLength` | match | `InvalidLength` |
+| `Checked` count | derive | match | `InvalidCount` | `InvalidCount` |
+
+Each success emits the same four octets. Rejection commits no bytes. On the shared object the first two histories collapse to the same scalar. A request to check assertions through that object fails Load. Never interpret 0 as an omission sentinel. An actual wire length of 0 remains invalid on Decode.
+
+**Ordinary inputs.** DQR is a total Boolean in this projection. False is a value. An absent operation yields the implicit enum default 0, which is reserved. The [list and trailer](../../../examples/NAS/schema/nas_5gsm_ies.proto#L1100-L1171) retain case and presence. For deletion, a selected empty list, present precedence 0 or present segregation false is forbidden. The same checks apply even when the derived count would match.
+
+**Conditional length.** In the selected [SOR PLMN list](../../../examples/NAS/schema/nas_5gmm_ies.proto#L7805-L7828) propose `Checked` for the optional length. [AP](../../../examples/NAS/schema/nas_rules.proto#L7254-L7294) controls prefix presence. AP=1 with zero entries emits `00` whether the assertion is absent or explicitly zero. AP=0 omits the prefix and forbids an assertion, including zero. This is a local layout witness. See [#28](https://github.com/odango-chan/jiesheng-codec/pull/28) for the adapter contract, inventory and evidence limits.
+
 ## 9. PDU Address, SI6LLA and directional constraints
 
 The PDU Address instance separates a flag-controlled wire extent from direction-specific protocol applicability. SI6LLA indicates the presence of a 16-octet IPv6 link-local address; the profile must independently check direction restrictions and the bounded tail. A presence equivalence in one field is not a universal rule for all conditional NAS IEs.
@@ -369,7 +390,8 @@ The Profile is not ready to be frozen. At minimum, close:
 9. independent Encode/Decode positive, malformed and boundary vectors;
 10. NAS-R02/R03 shared masks, pairing direction, list classification and both value branches for each directional key, with [SC-01–13 in #28](https://github.com/odango-chan/jiesheng-codec/pull/28),
 11. NAS-R05 request roles, duplicate handling, local and UE-wide identity counts and receiver actions,
-12. an independent cross-document and protocol-clause review.
+12. [NAS-R07](#nas-values) role and presence evidence for length and count targets, including the [device identifier](../../../examples/NAS/schema/nas_5gsm_ies.proto#L3226-L3246) whose wire provenance and derivation need a joint binding,
+13. an independent cross-document and protocol-clause review.
 
 Completing this document does not authorize Schema snapshot edits, generic semantic freeze, Rust production implementation, formal-proof completion, merge to main, release or tagging. Any source Schema correction must be proposed and reviewed separately.
 

@@ -67,7 +67,7 @@ NAS 的 M/C/O 是协议使用位置分类，不是 Protobuf 基数、对象 Pres
 |---|---|---|
 | M / C / O 分类 | 保留分类、源版本、条款、消息方向和字段出现位置 | Source 合同摄取 |
 | 线缆识别 | 明确 V/TV/LV/TLV 等格式、固定位置、IEI 或 Selector | 编码规则与语义合同 |
-| 对象存在性 | 在值表示中区分缺失与已出现的零值/默认值 | 类型体系与语义合同 |
+| 对象存在性 | 保留合同要求的缺失与默认值区别。明确可向 Encode 提交哪些字段。 | 类型体系和 [§8.6](#nas-values) |
 | 必带关系 | 分别保留 mandatory、conditional、prohibited 或 equivalence 依据 | Condition / Presence 语义合同 |
 | 过程适用性 | 保留过程谓词、作用域和规则身份 | Profile 元数据；SEMANTIC_ONLY 不由基础线缆 Codec 执行 |
 
@@ -310,6 +310,27 @@ Q 使用掩码 80（备用）、40（上行为分离指示，下行为备用）�
 
 [源对照、拟议谓词和证明案例见 #28](https://github.com/odango-chan/jiesheng-codec/pull/28)。未改动快照。
 
+<a id="nas-values"></a>
+
+### 8.6 NAS-R07 · 结构值中的派生字段 · 提案
+
+考察 §8.1 的规则片段 `01 00 01 40`。Decode 得到 QRI 为 1、长度为 1、操作为 2、DQR 为假、过滤器计数为 0。没有列表分支，也没有尾部。共消费 4 字节。Encode 只需 QRI、操作、DQR 及列表和尾部缺失的信息即可重建片段。[长度规则](../../../examples/NAS/schema/nas_rules.proto#L2158-L2179)计入控制字节。[计数规则](../../../examples/NAS/schema/nas_rules.proto#L1918-L1957)选择常量零。
+
+**绑定决策。** 共享 [v8 对象](../../../examples/NAS/schema/nas_5gsm_ies.proto#L1029-L1093)的字段 2 和 5 都是隐式存在的 `uint32`。二者绑定为 `OutputOnly`。Decode 发布实际观察值。Encode 不读取这两个槽，包括残留的非零值。适配器清单须公开这一点。封闭的可写记录省略这两个键，提交时拒绝。另行绑定的 `Checked` 投影若全程保留显式存在性，可接受断言。
+
+| 每次仅改变一个槽的输入历史 | 省略 | 显式 0 | 显式 1 | 显式 2 |
+|---|---|---|---|---|
+| 共享 v8 对象，任一槽 | 派生 | 派生 | 派生 | 派生 |
+| 封闭记录，任一只读键 | 派生 | 拒绝键 | 拒绝键 | 拒绝键 |
+| `Checked` 长度 | 派生 | `InvalidLength` | 相符 | `InvalidLength` |
+| `Checked` 计数 | 派生 | 相符 | `InvalidCount` | `InvalidCount` |
+
+成功时均写出相同的四字节。拒绝时不提交字节。共享对象将前两种历史折叠为同一标量。若要求通过该对象校验断言，Load 须拒绝。不得把 0 当作省略标记。Decode 遇到真实线缆长度 0 仍判无效。
+
+**普通输入。** 该投影将 DQR 作为全定义布尔量。假是一个值。省略操作得到隐式枚举默认值 0，属于保留码。[列表和尾部](../../../examples/NAS/schema/nas_5gsm_ies.proto#L1100-L1171)保留分支及存在性。删除操作禁止选中空列表、显式优先级 0 或显式隔离位假。即使派生计数相符也要检查。
+
+**条件长度。** 在已选中的 [SOR PLMN 列表](../../../examples/NAS/schema/nas_5gmm_ies.proto#L7805-L7828)中，提议将可选长度绑定为 `Checked`。[AP](../../../examples/NAS/schema/nas_rules.proto#L7254-L7294) 决定前缀是否出现。AP=1 且零条目时，无论省略断言还是显式提交零，均发出 `00`。AP=0 时省略前缀并禁止断言，包括零。这是局部布局见证。适配器合同、清单与证据边界见 [#28](https://github.com/odango-chan/jiesheng-codec/pull/28)。
+
 ## 9. PDU Address、SI6LLA 与方向约束
 
 PDU Address 实例将标志控制的线缆范围与方向相关协议适用性分开。SI6LLA 指示是否存在 16-octet IPv6 link-local address；Profile 还必须独立检查方向限制和尾部边界。一个字段上的 Presence 等价关系不能推广成所有 NAS 条件 IE 的通用规则。
@@ -370,7 +391,8 @@ Placement 是旧源映射机制，不代表新语言一定需要独立构造器�
 9. 独立 Encode/Decode 正例、畸形和边界向量；
 10. NAS-R02/R03 的共享掩码、配对方向、列表分类及每个方向相关键两侧的值分支，结合 [#28 中的 SC-01–13](https://github.com/odango-chan/jiesheng-codec/pull/28)，
 11. NAS-R05 请求角色、重复处置、局部及 UE 全局标识计数和接收动作，
-12. 独立的跨文档和协议条款评审。
+12. [NAS-R07](#nas-values) 长度与计数目标的角色及存在性证据，包括需联合绑定线缆来源与派生规则的[设备标识符](../../../examples/NAS/schema/nas_5gsm_ies.proto#L3226-L3246)，
+13. 独立的跨文档和协议条款评审。
 
 完成本篇文档不授权修改 Schema 快照、冻结通用语义、启动 Rust 生产实现、宣称形式化证明完成、合入 main、发布或打 Tag。任何源 Schema 修正都必须单独提出和评审。
 
