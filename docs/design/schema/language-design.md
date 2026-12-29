@@ -422,6 +422,9 @@ Use the declared SEQUENCE order when the encoding rules bind it to wire order. A
 
 The relation supplies admissible combinations. The profile supplies wire widths, direction, end ownership and [receive policy](encoding-rules.md#tail-action). Do not infer permission to discard from OPTIONAL, SIZE or extensibility. No new keyword is proposed.
 
+<a id="placement-exit"></a>
+**Authoring decision.** Omit independent Placement syntax for the [audited ordered suffixes](../../validation/nas/nas-schema-mapping.md#placement-matrix). Keep the profile's declaration of widths, masks and scope. An unresolved count or receive action must remain explicit. Adding a positional keyword would not resolve those facts. Retain legacy ingestion and the C7 comparison model separately.
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

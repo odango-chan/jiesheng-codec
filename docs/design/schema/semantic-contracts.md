@@ -17,7 +17,7 @@ This document replaces semantic sketches with explicit domains, constructor rule
 
 The eleven historical CoreSyntax constructors remain an audit baseline, not a mandatory inventory for the new language. The [Schema contract](../generic-codec/schema-contract.md) owns source-language definitions.
 
-New Schemas do not require independent Placement syntax. Prefer lowering the 10 Placement rules and 24 segments in NAS Registry v8 to ordered Sequence, conditions, lengths and local boundaries. Preserve field ownership, execution multiplicity, branches, consumed regions and bidirectional semantics. Never guess trailer positions.
+New Schemas do not require independent Placement syntax. Prefer lowering the 10 Placement rules and 24 segments in NAS Registry v8 to ordered Sequence, conditions, lengths and local boundaries. Preserve field ownership, execution multiplicity, branches, consumed regions and bidirectional semantics. Never guess trailer positions. The [ten-case result](../../validation/nas/nas-schema-mapping.md#placement-matrix) supports ordered lowering within the [retirement criteria](compilation-design.md#placement-retirement). C7 remains a comparison baseline.
 
 Until the full audit and compositional equivalence review are complete, Placement constructors, semantics and proof obligations below remain historical baseline material and open decisions, not final requirements. If composition cannot express a legal layout, provide a concrete counterexample before deciding whether to retain an independent constructor. Neither constructor count nor implementation is authorized for freeze.
 

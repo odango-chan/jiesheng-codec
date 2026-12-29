@@ -1023,6 +1023,35 @@ CS-11/14/17/18/20/22 可到达[形状排除域](incomplete-rule-impact-audit.zh-
 
 **P05。** 标志顺序为 LCI、CAILI。00 时内容中仅前四字节归属固定。表 9.11.3.86.1 注 2 规定无允许 ID 时的发送长度，注 4 允许无前缀普通 ID。二者均未给出接收计数。E=12、剩余字节为 `00 00 00 01 00 00 00 02` 时，即使要求至少一个 ID，[分界关系](../../design/schema/semantic-contracts.zh-CN.md#residual-split)仍允许 (2,0) 和 (1,4)。两者从相同的下一条目继续，导出的值却不同。反例只针对编译器可获得的信息，不认定两种余量解释均为合法发送。见[范围检查](../../verification/formal/formal-verification.zh-CN.md#placement-scope-proof)。
 
+<a id="placement-matrix"></a>
+### 4.1.22 全部十项 Placement 逐分支准入 · 提案
+
+[49 行矩阵](placement-admission-v8.csv)将 [v8 十条规则](registry-asn1-v8.csv)与 [24 段、27 个字段](placement-vectors.json)关联。键为（ID，分支），仍须按载体细化。斜线分隔连续段，短横表示缺席，含排除行的不活动目标。零宽不推进。偏移相对所属结构起点，P09 不计 TLV 头。表达式仅记录算术，不是可执行选项。未列键无普通调度，保留显式保留码及接收动作。
+
+- ORDER 使用所选顺序和已验子项终点。BIND 还需要指定的类型化宽度、修正谓词、计数、基数或余量关系。二者均仅为局部调度候选。
+- LIMIT 需要限制域或保留动作。REVIEW 缺少处置裁决。EXCLUDE 无普通分支。均不授权无条件迁移。Encode 数量为 ORDER 9、BIND 33、LIMIT 0、REVIEW 0、EXCLUDE 7。Decode 依次为 8、33、2、2、4。
+
+| ID | 行数 | 推导及使用条件 |
+|---|---:|---|
+| P01 | 14 | [操作和计数](#qos-cases)确定过滤器物理长度 F。在 4+F 处选择 T=0/1/2。仅操作 3–6 各有三种形态。P8 表示八位优先级。八种形态与 v8 不同。 |
+| P02 | 8 | 长度 c 的 c0 后，按 E-UTRA、NR、TAI 长度 e、n、t 是否非零分支。双掩码缺席不满足适用性。仅存在不能证明已分配位有效。 |
+| P03 | 1 | D 个 DNN 八位组后精确止于 2+D+t。仍要求嵌套 TAI 合同。 |
+| P04 | 3 | 块内容长 L、S-NSSAI 值长 S，k=L−1−S。排除零项，保留 1..16，UE 接收超额时跳至本块终点。 |
+| P05 | 4 | [LCI/CAILI](#placement-scope)选普通列表长度 A 和可选附加内容 B。即使无限制 ID 分界受阻，00 行仍消去两个目标。 |
+| P06 | 3 | 列表内容长 J、NSAG 内容长 L，优先级后 R=L−3−J。缺席、消费一个精确 LV 或拒绝。 |
+| P07 | 1 | [图示裁决](#placement-scope)依次给出 DNN、S-NSSAI、TAI 三个值长 D、S、t。 |
+| P08 | 3 | 内嵌 LV 后 R=L−1−S 选择缺席、三个定时器八位组或拒绝。 |
+| P09 | 7 | [一种上行、六种下行](#placement-scope)。无源布局。替代锚点前绑定载体和独立标志约束。 |
+| P10 | 5 | 删除，或 HEIPI/PILPI 的四对组合 H、P。列表出现时长度 B 必须在任何过滤前恰好覆盖一条物理记录。 |
+
+**见证。** P01 的 UE 修改请求、网络命令和建立接受各有前置条件。[§6.3.2.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=652)缩小命令域。特别是 QC-02 的空替换仅为定界见证。保留 [PR #27 的 Profile 裁决](https://github.com/odango-chan/jiesheng-codec/pull/27)。
+
+P02 首个正向向量 e=n=0，保留八段跨度期望，排除其作为发送证据。密钥宽度由 128 位声明及相邻位置差 18−2 双重确认。UTC 委托占五字节。局部终点为 29+c+e+n+t。33 字节短 IE 仍未达到外层最小值。
+
+P06 取 J=2、L=5 时无 TAI。L=13 要求 t=7，声明 8 不得借用下一条目。P08 取 L=5 时可为 S=4 无定时器，也可为 S=1 后接定时器。总长 6、9 若不读取 S 同样有歧义。P10 的 v8 [载荷循环](../../../examples/NAS/schema/nas_rules.proto#L12363-L12422)可以耗尽多条记录。须独立执行 §9.11.4.39 注 2。两条完整记录即使填满区域也不合规。
+
+**裁决。** 十项位置均可在无独立 Placement 关键字的情况下描述。这些有序案例未提供要求独立执行构造的新证据。在[证明义务](../../verification/formal/formal-verification.zh-CN.md#matrix-proof)和范围检查完成前保留旧机制用于比较。该结论不覆盖其他协议族和任意绝对偏移。
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。

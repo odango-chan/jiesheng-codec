@@ -422,6 +422,9 @@ SIZE 约束值。X.681 提供对象集，X.682 关联各列。Profile 确定位�
 
 关系给出允许的组合。Profile 提供线缆宽度、方向、终点归属和[接收策略](encoding-rules.zh-CN.md#tail-action)。不得从 OPTIONAL、SIZE 或可扩展性推断丢弃权限。不提议新增关键字。
 
+<a id="placement-exit"></a>
+**编写裁决。** 对[已审计的有序尾段](../../validation/nas/nas-schema-mapping.zh-CN.md#placement-matrix)省去独立 Placement 语法。保留 Profile 对宽度、掩码和作用域的声明。未裁决的计数或接收动作须显式保留，增加位置关键字无法确定这些事实。单独保留旧输入读取及 C7 比较模型。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。

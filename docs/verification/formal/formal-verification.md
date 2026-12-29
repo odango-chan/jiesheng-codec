@@ -433,6 +433,21 @@ Refine PT-P1–P5 using the [operation matrix](../../validation/nas/nas-schema-m
 
 The P05 models overlap. These counts are not frequencies of valid messages. The P09 oracle assumes the IE has already been selected. P07 excludes content validation. PT-P5 still requires fault injection at each boundary, including a contradictory direction before access, a missing final octet and insufficient skip budget. Check first error and rollback without fallback. No mechanized proof, release-wide conformance or runtime result follows.
 
+<a id="matrix-proof"></a>
+#### 12.13.2 Branch coverage before retirement · PROPOSED
+
+Use [49 branch groups](../../validation/nas/nas-schema-mapping.md#placement-matrix) with [the preceding three witnesses](#placement-scope-proof). These rows partition local schedule decisions under their stated assumptions. They do not enumerate all values, contexts or errors.
+
+| Refinement | Required proof | Finite structural checks run |
+|---|---|---|
+| PT-P1/P3/P4 · P01 | Given an independently bounded filter end, prove a bijection between admitted presence patterns and exact remainders per operation. Compare old and corrected domains separately. Prove that context checks cannot add missing bytes. | Six operations × 16 counts × four patterns give 158 structural matches in 384 tuples. Of these, 94 modification tuples omit PQ in whole or in part. No procedure acceptance follows. |
+| PT-P2/P3 · P02 | Compose the two nibble partitions, the contiguous fixed prefix and the five-octet delegated span. Prove byte coverage separately from mask applicability and IE length. | c=0..16, both masks 0..15 octets, t=0 or 7..112. All 465,664 segment sums agree with the end formula, including shapes excluded for send. |
+| PT-P2/P4 · P03/P04 | Show that the next entry starts after the complete LV or local block even when excess values are dropped. Compare retained ranks separately. | 10,600 DNN/TAI length pairs preserve a sentinel. For five S sizes × block lengths 3..255, checked retained plus skipped spans when k≥1. |
+| PT-P1/P4 · P06/P08 | Prove the residual relation functional only after a complete child. Test zero without a read and a one-short selected field without borrowing. | J=2..80, L=5..196, t=0..255 when residual positive. Of 3,074,048 probes, 8,374 fit. All 79 zero cases omit the list. P08 checks five S sizes × L=2..12. Ten fit. L alone collides at 5,6,9. |
+| PT-P2/P4 · P10 | Prove no flag access on deletion. For updates compare the two independent indicators and the single physical record before applying nested receive policies. | 514 non-delete size shapes cover both extension states, absence or k=0..255. Mutated the selected list length by ±1. Count zero is a width test only. |
+
+PT-P5 remains open for production fault injection. Vary the base, budget, child failure and bytes beyond the local end. Require identical physical ownership, first error, charged spans and rollback on the shared domain. For a corrected relation require the intended divergence and no silent fallback. Test procedure state, semantic masks, configured membership, delegates and receive projections independently. No arithmetic run discharges a proof or authorizes deleting C7.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

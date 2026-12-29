@@ -6,7 +6,7 @@ PROPOSED · 2026-12-29
 
 本文保留历史十一类 CoreSyntax 构造作为审计基线，不代表新语言必须保留十一类。[源合同](schema-contract.zh-CN.md)规定描述符要求，[语言设计](../schema/language-design.zh-CN.md)规定作者语法。
 
-新 Schema 不要求独立 Placement 语法。NAS Registry v8 的 10 条 Placement 规则、24 个分段优先尝试转换为有序 Sequence、条件、长度和局部边界。转换必须保持字段所有权、执行次数、分支、消费范围和双向语义。不得猜测尾部位置。
+新 Schema 不要求独立 Placement 语法。NAS Registry v8 的 10 条 Placement 规则、24 个分段优先尝试转换为有序 Sequence、条件、长度和局部边界。转换必须保持字段所有权、执行次数、分支、消费范围和双向语义。不得猜测尾部位置。[十项审计](../../validation/nas/nas-schema-mapping.zh-CN.md#placement-matrix)支持在[退役条件](../schema/compilation-design.zh-CN.md#placement-retirement)限定的范围内按序转换。C7 仍为比较基线。
 
 在全量审计及组合等价性复核完成之前，本文中 Placement 的构造、语义和证明义务均作为历史基线及待决项保留，而非新设计的最终要求。若组合无法表达合法布局，须提供具体反例，再决定是否保留独立构造。当前不冻结构造器数量，不授权实现。
 

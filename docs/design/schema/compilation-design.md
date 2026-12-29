@@ -46,6 +46,9 @@ For each supported legacy layout, compare independent protocol evidence, legacy 
 
 Eliminating an inactive suffix only removes its reads and writes. Check [residual uniqueness](semantic-contracts.md#residual-split) before admitting the remaining owner. Prove the property across the declared input domain or restrict that domain explicitly under LD-U. A sample with an exact fit cannot restrict the domain. Fail Load for an unsupported required path. On supported paths reject contradictory context, truncation and invalid shapes without switching plans or publishing partial output.
 
+<a id="placement-retirement"></a>
+**Retirement test.** Normalize only after all applicable [matrix](../../validation/nas/nas-schema-mapping.md#placement-matrix) obligations resolve. Keep one writer. ORDER and BIND require independent child contracts, LIMIT needs a certified restriction or receive projection, and REVIEW or EXCLUDE cannot activate normal paths. An out-of-domain runtime input follows the admitted rejection policy. Compare old and new traces only on the shared correct domain. For corrected rows require a standard-based witness and explicit source version. Keep C7 for compatibility review until every reachable use is covered or explicitly excluded. Never dispatch to C7 after a failed ordinary read.
+
 ### 8.2 Review entry
 
 Seven topics now have candidate design descriptions, but option declarations, compilable examples, the full expressiveness audit and whole-design consistency review remain incomplete. Do not freeze syntax, remove legacy Placement execution paths or start production implementation. See the [NAS mapping ledger](../../validation/nas/nas-schema-mapping.md) and [Issue #25](https://github.com/odango-chan/jiesheng-codec/issues/25).

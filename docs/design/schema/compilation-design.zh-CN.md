@@ -46,6 +46,9 @@ flowchart LR
 
 消去未激活尾段仅移除其读写。准入剩余所属结构前检查[余量分界唯一性](semantic-contracts.zh-CN.md#residual-split)。在声明的整个输入域内证明该性质，或按 LD-U 显式限制输入域。单个精确匹配样例不能限定输入域。必需路径不支持时 Load 失败。支持路径遇到上下文冲突、截断或无效形态时拒绝，不切换计划，不发布部分输出。
 
+<a id="placement-retirement"></a>
+**退役条件。** 仅在适用的[矩阵](../../validation/nas/nas-schema-mapping.zh-CN.md#placement-matrix)义务均已解决后归一化。保留唯一写入者。ORDER、BIND 仍需独立子项合同，LIMIT 需认证的域限制或接收投影，REVIEW、EXCLUDE 不得激活普通路径。执行时域外输入遵循已准入的拒绝策略。仅在共同正确域比较新旧轨迹。修正行要求标准见证及明确源版本。在所有可达用法均覆盖或显式排除前保留 C7 用于兼容性复核。普通读取失败后不得回退执行 C7。
+
 ### 8.2 评审入口
 
 七个主题已具备候选设计说明，但 Option 声明、可编译实例、全量表达能力审计及整体一致性评审尚未完成。暂不冻结语法，不删除旧 Placement 执行路径，不启动生产实现。参见 [NAS 映射台账](../../validation/nas/nas-schema-mapping.zh-CN.md) 和 [Issue #25](https://github.com/odango-chan/jiesheng-codec/issues/25)。
