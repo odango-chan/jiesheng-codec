@@ -8,10 +8,10 @@ message NasKeySetIdentifier {
   common.UInt3 key_set_identifier = 2;
 }
 message AuthorDefinedKsi {
-  option (LAYOUT) = WRAPPER;
+  option (LAYOUT) = SEQUENCE;
   common.UInt3 value = 1;
 }
 message AuthenticationParameterRand {
-  option (LAYOUT) = WRAPPER;
+  option (LAYOUT) = SEQUENCE;
   bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
 }
