@@ -593,6 +593,22 @@ For First(1), resolve aliases before counting complete physical frames. On a map
 
 For the QoS Flow dual-zero example, the exit check supplies the rule and witness. Only the containing receive policy may handle that particular event. A missing dependency, shortage of budget, failed delegate contract or invalid outer extent propagates. No unrestricted predicate, resynchronization callback or legacy translator is an input to this profile.
 
+<a id="quant-profile"></a>
+### 10.7 Which facts must the NAS author supply? · PROPOSED
+
+Use [the joint measurement](https://github.com/odango-chan/jiesheng-codec/pull/28) only for the named fragments. “Supply” includes an explicit reference to a versioned NAS profile rule. Reuse one binding at compatible use sites. Do not copy the same wire fact to each field.
+
+| Scope | Derive after binding | Protocol evidence still required |
+|---|---|---|
+| REL | Generate the forward entry map and unique inverse on the selected rows. | Envelope precedence, key namespace and static direction, aliases, miss and canonical send policy. |
+| ABBA | For an octet sequence constrained to SIZE(2..255), 254 sizes are legal. Measure the actual value and compare a supplied assertion. | LV, one-octet L counting V, alignment, retention and any required external interpretation. SIZE alone does not select LV. |
+| P01 | Intersect operation-specific count ranges. The six permitted tail sets have 1+1+3+3+3+3=14 groups. Over counts 0–15 there are 158 structural (operation,count,tail) triples. | Carrier, traffic direction, operation relation, list end, one-octet P and Q group widths, masks and procedure restrictions. A Q-only input is invalid. |
+| P06 | At J=2, absence plus 106 TAI lengths gives 107 local shapes. After priority, the checked residual determines absence or the single LV. | The enclosing end, fixed overhead, priority width, LV inclusion, range 7–112, membership and list bounds. |
+| P08 | Five allowed S values and two timer states yield ten (S,L) pairs. Totals 5, 6 and 9 each admit both states for different S. Bind the actual child end first. | S domain, three-octet timer contract, exact end and interpretation. No guess from total size. |
+| RX | After key resolution compute physical ordinal, slot shape and outgoing count. | Wire tag and mask, alias scope, First(1) versus Strict, local exclusions, canonical order and replay. Singleton syntax cannot select the receive policy. |
+
+The exhaustive shape checks are independent of the sampled action totals. Use a receive decision only after its evidence is available. Measure an outgoing optional value from explicit presence, then verify the length. In particular a supplied zero is present. Keep application conditions and unresolved release decisions out of structural inference.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:
