@@ -76,6 +76,25 @@ message Plain5gmmHeader {
 
 The wire occupies three octets. The second octet has spare in its high nibble and security header type in its low nibble. The profile must still declare fixed-value constraints for EPD, spare and security header type; this example omits those constraints. Complete compilable examples for the other types remain open.
 
+
+### 2.3 Semantic parameters and checks
+
+The table specifies information required for each semantic family. A type, field option or profile may supply a parameter, but its source must be unambiguous. These are design requirements, not implemented option declarations. Load must not guess undeclared wire behavior.
+
+| Semantics | Required information | Error and boundary coverage |
+|---|---|---|
+| Boolean / Integer / Enumerated | Width, signedness, numeric mapping | Unknown enum, range, zero presence |
+| Bits / Octets | Bit count or length source, bit order | Truncation, padding, parent boundary |
+| Sequence | Field order, termination | Overlap, omission, trailing data |
+| Choice / Selector | Selector source, branch mapping, consumption ownership | Unknown selector, conflict, overrun |
+| SequenceOf / Count | Element type, count source, termination | Zero count, no progress, count mismatch |
+| Length / Boundary | Unit, width, inclusion, parent boundary | Overflow, truncation, remainder |
+| Presence / Condition | M/C/O, recognition, predicate scope and purpose | Absence, unknown, forward dependency |
+| Constraint | Operands, relation, direction, check point | Violation, unavailable operand |
+| Delegate | Region, profile, local parameters, consumption contract | Unbounded, unsupported, consumption mismatch |
+
+Defaults apply only when specified by the versioned contract. Protobuf defaults do not automatically become NAS wire defaults. Condition, length and selector dependencies must be available before use. Sections 3–8 define composition; sections 9–16 define Load checks.
+
 ## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
