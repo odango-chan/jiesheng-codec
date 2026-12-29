@@ -1,0 +1,12 @@
+syntax = "proto3";
+package codec;
+import "core/options.proto";
+// Candidate representation: MSB-first, left aligned, zero unused low bits.
+message Bit1 { option (SEQUENCE) = true; bytes value = 1 [(BIT_STRING).SIZE.FIXED = 1]; }
+message Bit2 { option (SEQUENCE) = true; bytes value = 1 [(BIT_STRING).SIZE.FIXED = 2]; }
+message Bit3 { option (SEQUENCE) = true; bytes value = 1 [(BIT_STRING).SIZE.FIXED = 3]; }
+message Bit4 { option (SEQUENCE) = true; bytes value = 1 [(BIT_STRING).SIZE.FIXED = 4]; }
+message Bit5 { option (SEQUENCE) = true; bytes value = 1 [(BIT_STRING).SIZE.FIXED = 5]; }
+message Bit6 { option (SEQUENCE) = true; bytes value = 1 [(BIT_STRING).SIZE.FIXED = 6]; }
+message Bit7 { option (SEQUENCE) = true; bytes value = 1 [(BIT_STRING).SIZE.FIXED = 7]; }
+message Bit8 { option (SEQUENCE) = true; bytes value = 1 [(BIT_STRING).SIZE.FIXED = 8]; }
