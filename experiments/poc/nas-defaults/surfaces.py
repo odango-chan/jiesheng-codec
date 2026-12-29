@@ -87,7 +87,7 @@ def negatives(path,k):
         if name=='control': continue
         msg=next((s for s in r.stderr.splitlines() if s.startswith('mut.proto:')),'')
         if name=='two_forms' and k=='B' and not r.returncode:
-            subprocess.run(['protoc','-I.','-I..','-I/usr/include','--python_out=../gen','mut.proto'],cwd=path,check=True)
+            subprocess.run(['protoc','-I.','-I..','-I/usr/include','--python_out=../gen','nascodec/v1/nas_options.proto','nas_compact.proto','mut.proto'],cwd=path,check=True)
             subprocess.run([sys.executable,'-c','import mut_pb2 as m,nas_compact_pb2 as c; print("RETAINED",m.T.DESCRIPTOR.fields[0].GetOptions().Extensions[c.O].WhichOneof("kind"))'],cwd=path.parent/'gen',check=True)
         print('NEG',k,name,r.returncode,msg[:220])
         yield (k,name,d,r.returncode,msg)
