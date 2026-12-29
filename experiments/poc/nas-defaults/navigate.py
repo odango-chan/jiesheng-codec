@@ -70,10 +70,23 @@ def py(root,k):
             queries.append(('class',len(lines),line.index('.'+owner)+1,stub,owner,obj.lineno-1))
             lines.append(line)
             for f in members:
+                if f=='for':
+                    assert owner=='FiveGsRegistrationType' and f not in names
+                    continue
                 expr=line.split()[0]+'.'+f
                 queries.append(('field',len(lines),expr.index('.')+1,stub,f,names[f]))
                 lines.append(expr)
-    assert len(queries)==2391
+    assert len(queries)==2390
+    shim=path/'access.py'
+    shim.write_text('from nas_5gmm_ies_pb2 import FiveGsRegistrationType\ndef get_for(x: FiveGsRegistrationType) -> bool:\n    return getattr(x, "for")\n')
+    cache[shim]=shim.read_text().splitlines()
+    subprocess.run([sys.executable,'-c','from access import *; x=FiveGsRegistrationType(); assert get_for(x) is False; setattr(x,"for",True); assert get_for(x) is True'],check=True,cwd=path)
+    try: compile("x.for","probe.py","exec")
+    except SyntaxError: pass
+    else: raise AssertionError()
+    lines.append('import access')
+    queries.append(('shim',len(lines),7,shim,'get_for',1))
+    lines.append('access.get_for(nas_5gmm_ies_pb2.FiveGsRegistrationType())')
     q=path/'probe.py'
     q.write_text('\n'.join(lines)+'\n')
     c=Client(path,['pyright-langserver','--stdio'])
@@ -85,7 +98,7 @@ def py(root,k):
         counts[typ+'-'+result]+=1
     c.close()
     print('LSP',k,'pyright',dict(counts),flush=True)
-    assert counts['class-hit']==461 and counts['field-hit']==1930
+    assert counts['class-hit']==461 and counts['field-hit']==1929 and counts['shim-hit']==1
 
 def buf(root,k):
     path=root/'buf-work'
@@ -101,6 +114,7 @@ def buf(root,k):
     c=Client(path,['buf','lsp','serve'])
     counts=Counter()
     for n in files:
+        print("BUF",k,n,flush=True)
         p=path/n
         c.opens(p,'protobuf')
         def test(group,col,sym,tgt=path/'nas_compact.proto',idx=None):

@@ -53,7 +53,7 @@ def generate(root, out, candidate):
         'nascodec/v1/nas_options.proto',*inputs], cwd=root, check=True)
 
 FIELD_MAP={"iei":"iei","value_min_octets":"min_octets","value_max_octets":"max_octets","bit_octet":"at","bit_msb":"msb","bit_width":"bits","value_min":"lo","value_max":"hi","element_layout_rule_id":"layout","count_rule_id":"count","count_source_field":"counted_by","length_derivation_rule_id":"length","length_width_rule_id":"width","placement_rule_id":"tail","delegation_rule_id":"delegate","consistency_rule_id":"check","discriminator_source_field":"selector","discriminator":"code","discriminator_kind":"code_kind"}
-def observations(candidate, files):
+def observations(candidate, files, adapter=None):
     from nascodec.v1 import nas_options_pb2 as n
     import nas_rules_pb2
     rules = nas_rules_pb2.DESCRIPTOR.GetOptions().Extensions[n.nas_file].rules
@@ -98,10 +98,13 @@ def observations(candidate, files):
                         out.ClearField(prop)
                     for a in out.alternate_iei: a.ClearField('spec_ref')
                 else:
-                    found=[(d.name,v) for d,v in opts.ListFields() if d.is_extension]
-                    assert len(found)<=1
-                    mode,s=found[0] if found else ('',c.Slot())
-                    u={d.name:v for d,v in s.ListFields()}
+                    if adapter:
+                        mode,u=adapter(opts,c)
+                    else:
+                        found=[(d.name,v) for d,v in opts.ListFields() if d.is_extension]
+                        assert len(found)<=1
+                        mode,s=found[0] if found else ('',c.Slot())
+                        u={d.name:v for d,v in s.ListFields()}
                     prefix_size={'MM':4,'SM':4,'PROTECTED':5}.get(family,0)
                     if i<=prefix_size:
                         assert mode in ('','F') and f.number==i
@@ -161,7 +164,7 @@ def observations(candidate, files):
     assert len(sites)==427 and len(projection)==1930
     return projection,sites
 
-def inspect(out, candidate):
+def inspect(out, candidate, adapter=None):
     sys.path.insert(0,str(out))
     api, classes, seen, bytes_cases = [], [], 0, 0
     if candidate:
@@ -180,7 +183,7 @@ def inspect(out, candidate):
             for f in desc.fields:
                 row = lookup[name,f.name]
                 assert f.number == int(row['tag'])
-                if candidate:
+                if candidate and not adapter:
                     exts = [d.name for d,v in f.GetOptions().ListFields() if d.is_extension]
                     assert exts == re.findall(r'\(NAS\.([MCOF])\)', row['decl']), (name, f.name, exts)
                 obj = cls()
@@ -219,7 +222,7 @@ def inspect(out, candidate):
             msg.ClearField('options')
             shape[msg.name] = msg.SerializeToString(deterministic=True).hex()
     assert len(shape)==461
-    (out/'result.json').write_text(json.dumps([classes,api,shape,*observations(candidate,files)]))
+    (out/'result.json').write_text(json.dumps([classes,api,shape,*observations(candidate,files,adapter)]))
     print('PYTHON',candidate,sys.version.split()[0],google.protobuf.__version__,len(classes),seen,bytes_cases,flush=True)
 
 def envelope(site, size, avail, encode):

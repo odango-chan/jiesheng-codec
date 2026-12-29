@@ -66,18 +66,7 @@ def extract(k,opts,c):
     return m,p
 
 def runner(out,k):
-    # Reuse the unchanged comparison oracle with only its input adapter replaced.
-    import inspect
-    code=inspect.getsource(base.observations)
-    a=code.index('                    found=')
-    b=code.index('                    prefix_size=',a)
-    code=code[:a]+'                    mode,u=extract(variant,opts,c)\n'+code[b:]
-    probe=inspect.getsource(base.inspect)
-    # Extension spellings differ. Compare normalized option values below.
-    probe=probe[:probe.index('                if candidate:\n                    exts')]+probe[probe.index('                obj = cls()'):]
-    env=dict(vars(base),variant=k,extract=extract)
-    exec(code+'\n'+probe,env)
-    env['inspect'](out,k!='R')
+    base.inspect(out,k!='R',lambda opts,c: extract(k,opts,c))
 
 def negatives(path,k):
     valid='uint32 test = 1 [(NAS.O) = { form: TLV iei: 33 }];'
@@ -88,14 +77,18 @@ def negatives(path,k):
          'property':good.replace('iei','iix').replace('IEI','IIX'),
          'numeric':good.replace('33','"oops"'),'duplicate':good.replace('33','33'+(', ' if k=='C' else ' ')+loc+'34'),
          'untagged':good.replace('TLV','LV'),'missing':lower(valid.replace(' iei: 33',''),k),
-         'overflow':good.replace('33','256'),'roles':good.replace('];',', '+lower(valid.replace('NAS.O','NAS.M'),k).split('[')[1]),
+         'overflow':good.replace('33','256'),'roles':good.replace('];',', '+lower(valid.replace('NAS.O','NAS.M').replace('TLV iei: 33','LV'),k).split('[')[1]),
          'width':lower('uint32 test = 1 [(NAS.F) = { bits: 0 }];',k)}
+    bad['two_forms']={'A':'uint32 test = 1 [(NAS.O) = { form: TLV form: TV iei: 33 }];','B':'uint32 test = 1 [(NAS.O).TLV = { iei: 33 }, (NAS.O).TV = { iei: 33 }];','C':'uint32 test = 1 [(NAS.O) = TLV, (NAS.O) = TV, (NAS.IEI) = 33];'}[k]
     for name,d in dict(control=good,**bad).items():
         (path/'mut.proto').write_text('syntax="proto3";\nimport "nas_compact.proto";\nmessage T {\n'+d+'\n}\n')
         r=subprocess.run(['protoc','-I.','-I..','-I/usr/include','--descriptor_set_out=/dev/null','mut.proto'],cwd=path,capture_output=True,text=True)
         assert name!='control' or not r.returncode,(d,r.stderr,prelude(k))
         if name=='control': continue
         msg=next((s for s in r.stderr.splitlines() if s.startswith('mut.proto:')),'')
+        if name=='two_forms' and k=='B' and not r.returncode:
+            subprocess.run(['protoc','-I.','-I..','-I/usr/include','--python_out=../gen','mut.proto'],cwd=path,check=True)
+            subprocess.run([sys.executable,'-c','import mut_pb2 as m,nas_compact_pb2 as c; print("RETAINED",m.T.DESCRIPTOR.fields[0].GetOptions().Extensions[c.O].WhichOneof("kind"))'],cwd=path.parent/'gen',check=True)
         print('NEG',k,name,r.returncode,msg[:220])
         yield (k,name,d,r.returncode,msg)
     (path/'mut.proto').unlink()
