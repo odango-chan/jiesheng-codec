@@ -337,6 +337,12 @@ message NasKeySetIdentifier {
 
 此为名称解析摘录，省略 syntax、基础 Option 导入和布局声明；尚未执行该候选的 CI。
 
+### 2.13 核心类型 Option 统一候选
+
+父级 Package 简短名称解析（CI 52437773952）和直接 SEQUENCE Option（CI 52437894178）均已通过。独立 WRAPPER 和 LAYOUT 不再作为当前候选。公共类型使用显式 SEQUENCE，保留对象嵌套。
+
+八种类型的候选声明见 [core/options.proto](fixtures/layered/core/options.proto)。BOOLEAN、INTEGER、BIT_STRING、OCTET_STRING、SEQUENCE_OF 使用 FieldOptions；ENUMERATED 使用 EnumOptions，WIRE_VALUE 使用 EnumValueOptions；SEQUENCE 使用 MessageOptions；CHOICE 使用 OneofOptions，CASE 使用 FieldOptions。BITS 独立于类型约束。该声明仍需完整实例及 CI 验证。未知枚举策略、可变 BIT STRING 逻辑长度、符号编码、边界和 Choice 选择器的完整合同尚未闭合。
+
 ## 3. 公共类型与复用
 
 **Registration Request 共享八位组（见本节末尾示例）**
