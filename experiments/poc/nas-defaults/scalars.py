@@ -110,7 +110,7 @@ def inspect(out,k):
     sys.path.insert(0,str(out))
     if k in 'US':
         resolve=Public(out,k)
-        packed.inspect(out,'P',resolve)
+        packed.inspect(out,k,resolve)
         print('PUBLIC',k,dict(resolve.tally))
         assert resolve.tally==Counter(O=108,C=10,BITS=38,WIRE=306,size=32 if k=='S' else 0)
     else: packed.inspect(out,k)

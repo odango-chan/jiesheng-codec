@@ -23,6 +23,8 @@ jobs:
           echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Generate and check R P U S in separate processes
         run: /usr/bin/python3 -u "$P/scalars.py" trial
+      - name: Native presence, registry guard and typed SIZE controls
+        run: /usr/bin/python3 -u "$P/size_probe.py" trial
       - name: Check masks, boundaries and finite budgets
         run: |
           /usr/bin/python3 -u "$P/scalar_vectors.py" trial U
