@@ -65,9 +65,9 @@ class Resolve:
         assert not mask&self.used
         self.used|=mask
 
-def inspect(out,k):
+def inspect(out,k,adapter=None):
     sys.path.insert(0,str(out))
-    base.inspect(out,k!='R',Resolve() if k=='P' else None)
+    base.inspect(out,k!='R',adapter or (Resolve() if k=='P' else None))
     from nascodec.v1 import nas_options_pb2 as n
     result=json.loads((out/'result.json').read_text())
     norm={}

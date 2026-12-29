@@ -131,6 +131,12 @@ def buf(root,k):
             if m and m[1] in types:
                 tgt,idx=types[m[1]]
                 test('site' if re.search(r'form: |\(NAS\.[MCO]\)(?:\.| = )(?!INNER)[A-Z]',line) else 'type',m.start(1),m[1],tgt,idx)
+            public=re.search(r'\((BITS|WIRE)\)',line)
+            if public:
+                lib=path/'nas_scalar.proto'
+                test('public',public.start(1),public[1],lib)
+                for param in re.finditer(r'\b([a-z]\w*): ',line):
+                    test('parameter',param.start(1),param[1],lib)
             if '(NAS.' not in line: continue
             anchor=re.search(r'\(NAS.PACK\) = (LOW|HIGH)',line)
             if anchor: test('pack',anchor.start(1),anchor[1])
@@ -142,6 +148,7 @@ def buf(root,k):
             if form and form[1]!='INNER': test('form',form.start(1),form[1])
     c.close()
     print('LSP',k,'buf',dict(counts),flush=True)
+    if k in 'US': assert counts['public-hit']==344
     assert counts['pack-hit']==55 and counts['site-hit']==427 and all(x.endswith('-hit') for x in counts)
 if __name__=='__main__':
     for k in (sys.argv[3] if len(sys.argv)>3 else ('RABC' if sys.argv[2]=='py' else 'ABC')):

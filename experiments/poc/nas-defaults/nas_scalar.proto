@@ -1,0 +1,15 @@
+syntax = "proto3";
+package ca.protocol;
+import "google/protobuf/descriptor.proto";
+
+message WireSpec {
+  optional uint32 at = 1;
+  optional uint32 msb = 2;
+  optional uint32 bits = 3;
+  optional uint64 lo = 4;
+  optional uint64 hi = 5;
+}
+extend google.protobuf.FieldOptions {
+  optional WireSpec WIRE = 58101;
+  optional uint32 BITS = 58102;
+}

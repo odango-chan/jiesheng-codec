@@ -1,11 +1,11 @@
-name: NAS bit coordinates and packed declaration audit
+name: NAS scalar, constraint and role audit
 on:
   push:
     branches: [audit/nas-pb-defaults-20261229]
 permissions:
   contents: read
 jobs:
-  packed:
+  scalars:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -21,22 +21,23 @@ jobs:
           protoc --version
           npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/tools" pyright@1.1.405 @bufbuild/buf@1.76.0
           echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
-      - name: Compile and compare raw, aggregate and packed declarations
-        run: /usr/bin/python3 -u "$P/packed.py" trial
-      - name: Rebuild from aggregate and check fixed occupancy under omission
-        run: /usr/bin/python3 -u "$P/rebuild_bits.py" trial
-      - name: Compare masked reads, writes, budget cuts and rollback
-        run: /usr/bin/python3 -u "$P/bit_vectors.py" trial
+      - name: Generate and check R P U S in separate processes
+        run: /usr/bin/python3 -u "$P/scalars.py" trial
+      - name: Check masks, boundaries and finite budgets
+        run: |
+          /usr/bin/python3 -u "$P/scalar_vectors.py" trial U
+          /usr/bin/python3 -u "$P/scalar_vectors.py" trial S
       - name: Publish declarations and stubs
         uses: actions/upload-artifact@v6
         with:
-          name: nas-coordinate-trees
+          name: nas-scalars
           path: |
             trial/**/*.proto
             trial/**/*.pyi
             trial/**/bits.json
+            trial/*/decl.csv
       - name: Python definitions
-        run: /usr/bin/python3 -u "$P/navigate.py" trial py AP
+        run: /usr/bin/python3 -u "$P/navigate.py" trial py PUS
       - name: Buf definitions
-        if: always() && hashFiles('trial/P/gen/bits.json') != ''
-        run: /usr/bin/python3 -u "$P/navigate.py" trial buf P
+        if: always() && hashFiles('trial/U/gen/bits.json') != ''
+        run: /usr/bin/python3 -u "$P/navigate.py" trial buf US
