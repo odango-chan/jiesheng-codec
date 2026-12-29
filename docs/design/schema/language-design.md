@@ -370,6 +370,51 @@ An ordinary typed member may omit a repeated child layout ID when the selected t
 
 Ask three questions independently. Which declaration authorizes the child? How does this occurrence end? Which value domains still belong to external contracts? Type names and a unique Registry search hit alone supply none of these guarantees. See [encoding](encoding-rules.md#child-extent), [admission](compilation-design.md#ld-child-scope) and [NAS examples](../../validation/nas/nas-schema-mapping.md#child-scope-audit). The audit labels introduce no author keywords.
 
+<a id="extent-binding"></a>
+### 2.6.6 One binding for LENGTH, COUNT and BOUNDARY · PROPOSED
+
+Declare one relation per use site and selected case. Name the measured value or region once. Associate its wire fields, units, owner and next action with that target. Omit facts uniquely implied by the type and an admitted encoding profile. Preserve independent evidence for each quantity.
+
+| Author declares | Compiler derives |
+| --- | --- |
+| SEQUENCE OF and SIZE | Permitted cardinality of that particular value projection. |
+| LENGTH with unit, origin and inclusion | Encode measurement and Decode bound when the same region is certified. |
+| COUNT with source and optional table | Wire code, logical count and physical repetition target for the chosen row. |
+| BOUNDARY with scope and continuation | A checked endpoint or a counted return. Infer an exact end only when ownership is unique. |
+
+**Example.** This X.681 fragment shows selected rows for a compressed run. The key is the pair of kind and code. The last row is a receive alias. The first and second rows illustrate how the same code can select different physical counts.
+
+```asn1
+COUNT-ROW ::= CLASS {
+    &kind INTEGER,
+    &code INTEGER,
+    &logical INTEGER,
+    &physical INTEGER,
+    &send BOOLEAN
+}
+
+CountExamples COUNT-ROW ::= {
+    { &kind 0, &code 2,  &logical 3,  &physical 3, &send TRUE } |
+    { &kind 1, &code 2,  &logical 3,  &physical 1, &send TRUE } |
+    { &kind 1, &code 15, &logical 16, &physical 1, &send TRUE } |
+    { &kind 1, &code 31, &logical 16, &physical 1, &send FALSE }
+}
+```
+
+Use [same-row constraints](#object-sets) on the abstract projections. The two count columns and the send flag are relation data. They add no wire fields. Author the canonical rows and accepted receive aliases once. Encode selects a unique permitted inverse. For a compressed run keep the logical count as an input or derive it from an independently validated expanded value. Reject an ambiguous inverse.
+
+**Complete binding example.** Consider a length-prefixed value containing a sequence of partial lists. The rows below are review notation for declarations already available to the author. The count map is the proposed addition to the encoding profile.
+
+| Target | Declaration | Inferred handoff |
+| --- | --- | --- |
+| IE value | LENGTH in octets after the prefix, SEQUENCE OF partial lists | BOUNDARY at the checked value end. |
+| Partial list | CHOICE by kind, COUNT from the same header via the object set | Next partial at the selected body's actual return. No second length. |
+| Kind 0 or 1 | One PLMN followed by the selected physical number of 3-octet TACs | Code 2 yields 13 or 7 octets including the header. Both represent 3 logical entries. |
+
+SIZE constrains values. X.681 supplies the object set and X.682 relates columns. The profile fixes bit placement, measurement origin, composite-key uniqueness, receive limits and continuation. Leave those facts explicit wherever the encoding contract does not determine them.
+
+The [encoding contract](encoding-rules.md#extent-rules) supplies wire effects. The [complete NAS cases](../../validation/nas/nas-schema-mapping.md#extent-audit) include ignored and reserved codes. These are design examples. No new author keyword, external Protobuf option or general expression evaluator is introduced.
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

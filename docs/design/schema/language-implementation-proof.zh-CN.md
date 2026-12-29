@@ -112,6 +112,8 @@ Schema Language → DescriptorSet / SourceContract → Load → CoreSyntax IR �
 
 **子项作用域 · 提案。** 按 [LD-CS](compilation-design.zh-CN.md#ld-child-scope) 在使用点绑定子计划、守卫、前缀归属、返回策略、委托和后续动作。仅共享不可变定义。调用帧保存实例路径、边界、暂存结果和预算引用。父项在提交位置恢复。按 [CS-P1–P5](../../verification/formal/formal-verification.zh-CN.md#child-scope-proof) 追溯成功和失败出口。
 
+**联合边界 · 提案。** [LD-LB](compilation-design.zh-CN.md#ld-extent) 保留从源定义到各区域、计数和重复节点的类型化关联。不可变计划保存单位、角色、选择表和后续动作。线上观察、逻辑数量、剩余物理次数、当前上限和暂存写入归单次调用。测长、进入区域及推进游标前使用受检转换。将成功与失败转换均关联至 [LB-P1–P5](../../verification/formal/formal-verification.zh-CN.md#extent-proof)。
+
 ## 4. 每项语义特性需要四类关联工件
 
 每个 Language 特性或构造器都维护四种相互关联的描述：

@@ -20,6 +20,8 @@
 
 [Nested child scope](nas-schema-mapping.md#child-scope-audit) · [28 field decisions](child-scope-v8.csv)
 
+[Joint extent audit](nas-schema-mapping.md#extent-audit) · [82 lengths](length-boundary-v8.csv) · [53 loops](container-end-v8.csv) · [126 bindings](boundary-sites-v8.csv) · [384 map cases](partial-count-map-v8.csv)
+
 - [Placement segments and boundary cases](placement-vectors.json) records candidate mappings, inputs and expected offsets for ten rules.
 - [NAS source inventory](inventory/README.md): 54 numbered workbook sheets, framing detail, and source-workbook provenance.
 - [NAS grammar source records](grammar/README.md): extracted Options, Rule, Layout Step, and reference records.

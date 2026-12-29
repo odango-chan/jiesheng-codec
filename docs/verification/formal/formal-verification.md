@@ -380,6 +380,29 @@ Fix the admitted source revision, operation, occurrence path, enclosing region, 
 
 **Evidence.** Link the [28 sites](../../validation/nas/child-scope-v8.csv) to [static checks](../../validation/nas/nas-schema-mapping.md#child-scope-audit). The 96 TAI, 8 SOR guard, 34 SOR length and 8,192 MID cases examine distinct local claims. They do not establish full protocol validity, runtime refinement or mechanized proof. The SOR overlap and inner TAI boundary require explicit resolution before migration.
 
+<a id="extent-proof"></a>
+### 12.12 Joint length, count and boundary obligations · PROPOSED
+
+Fix the [snapshot and joins](../../validation/nas/nas-schema-mapping.md#extent-audit), operation, carrier occurrence, branch, parent region, support and budgets. Relate the [generated actions](../../design/schema/encoding-rules.md#extent-rules) to an independent interpretation of the source. Separately check each interpretation against the release clauses. Record discrepancies before claiming migration.
+
+| ID | Method and required result | Counterexample to reject or isolate |
+| --- | --- | --- |
+| LB-P1 · T0/T1 | Apply [LD-LB](../../design/schema/compilation-design.md#ld-extent) by case. Prove unique ownership, unit, width, availability and continuation for each direction. Resolve the [carrier](../../validation/nas/boundary-sites-v8.csv) at each call. | Reuse a direct IE end at a nested site or infer a missing prefix from zero. |
+| LB-P2 · T2/T4 | Prove checked bounds equivalent to unbounded arithmetic. Establish exact inverse measurement for each selected interval. Check placement and complete coverage separately. | Start after a nibble, include a sibling, or accept the CE-18 gap. |
+| LB-P3 · T3/T5 | Induct on remaining physical occurrences or unconsumed bits using the [invariant](../../design/schema/semantic-contracts.md#extent-invariant). Prove termination, whole items, exact handoff and suffix preservation for fixed and variable items. | CE-03/52 consume a QoS suffix, CE-32 consumes the next prefix, or a zero-width exhaustion step repeats. |
+| LB-P4 · T0/T4/T6/T7 | Partition the finite key space. For every admissible send input prove a unique send row and recovery of its declared projection where reception is compatible. Separate absent, zero, ignored, reserved and receive aliases. | Infer one logical TAC from one compressed record, emit an alias, or demand byte identity after normalization. |
+| LB-P5 · T5–T8 | Simulate success and every failing action against DecSpec and EncSpec separately. Test one below and at each positive budget threshold. Preserve LD-U, first error, position, charges, rollback and publication under §12.8. | A failed count retries by exhaustion, an excluded branch runs, or a failed write exposes its prefix. |
+
+**Finite checks performed.** The following counts describe arithmetic or structural predicates only.
+
+1. Expand the R4 defaults and cases of the [82 lengths](../../validation/nas/length-boundary-v8.csv). Exclude one absent prefix. For 104 present rows of width `w`, take lower bound `lo` (default 0) and upper bound `hi` capped by the field maximum. Deduplicate nonnegative `{0,lo-1,lo,lo+1,hi-1,hi,hi+1,2^w-1,2^w}` per row. Set `b=24`, `E=b+8L+d`, `d∈{-1,0,1}` in bits. Compare interval and exact integer containment with width, bounds and division before multiplication. Of 1,941 cases, 832 pass. No differences.
+2. For 16 fixed strides in the [53 loops](../../validation/nas/container-end-v8.csv), compare repeated subtraction with exact fit at `n*strideBits+d` for `n=0..255` and the same offsets. Of 12,288 cases, 4,096 fit. No differences. For Extended CAG test four flag pairs and all content lengths 4..65,533. Fix the additional list to 7 octets when present. Compare removal of headers and that list with the branch equations in [PR #27](https://github.com/odango-chan/jiesheng-codec/pull/27). Of 262,120 cases, 49,143 fit. No differences. Other additional lengths and receive disposition remain open.
+3. Enumerate [384 type/code pairs](../../validation/nas/partial-count-map-v8.csv). Check physical spans of the 224 mapped rows using minimum items for the variable list. Each of 112 receive aliases maps back to an ordinary key. Keep 32 ignored and 128 reserved rows separate. Enumerate 16 length codes in each rejected NSSAI layout. For extended length 5 the [guards](../../../examples/NAS/schema/nas_rules.proto#L4976-L5055) leave positions 2–4 uncovered. Block this migration pending resolution.
+
+4. For each mapped row enumerate prior logical totals from 0 through the limit `H` (16 or 8). Compare truncating the logical projection with incrementally retaining physical items or a compressed run. Of 3,552 cases, 2,552 exceed the limit. No differences. Separately prove that terminal skips preserve the IE end and never count skipped bytes as parsed occurrences. For Extended CAG compare exact size 10 with declared size 11 at LCI=1, CAILI=0, A=4. Require an identified receive tail of 1 octet only in the latter case. This last pair is a proposed test.
+
+Full release comparison, independent review, runtime execution and mechanized proof remain open.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

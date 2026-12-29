@@ -20,6 +20,8 @@
 
 [嵌套子项作用域](nas-schema-mapping.zh-CN.md#child-scope-audit) · [28 个字段裁决](child-scope-v8.csv)
 
+[长度、计数与边界联合审计](nas-schema-mapping.zh-CN.md#extent-audit) · [82 条长度](length-boundary-v8.csv) · [53 个循环](container-end-v8.csv) · [126 个绑定](boundary-sites-v8.csv) · [384 组映射](partial-count-map-v8.csv)
+
 - [Placement 分段与边界样例](placement-vectors.json)收录十条规则的候选表达、输入与预期位置。
 - [NAS 源清单](inventory/README.zh-CN.md)：54 张编号工作表、外框明细和源工作簿来源信息。
 - [NAS 语法源记录](grammar/README.zh-CN.md)：Options、Rule、Layout Step 和引用记录。

@@ -551,6 +551,26 @@ For a chosen path let `p` be the initial bit position, `E` the enclosing exclusi
 
 Encode selects from independent evidence, measures the chosen payload and checks the prefix and suffix separately. Successful child completion stages a value and next position for the parent. On failure apply the enclosing transaction and retained-cost rules. No guessed end, partial publication or retry through another binding is allowed.
 
+<a id="extent-invariant"></a>
+#### 4.4.3 Joint extent and repetition invariant · PROPOSED
+
+Let `b` be the first measured bit, `u>0` bits per unit, `L` the measured length and `E` the containing limit. For a known nonnegative length check `b ≤ E` and `L ≤ floor((E-b)/u)` before computing `e=b+u*L` in checked arithmetic. Encode from a span only if `e ≥ b` and `e-b` is divisible by `u`. The resulting integer must satisfy the active width and all constraints.
+
+A typed relation `M(row,op,c,k,n)` binds case, operation, wire code, logical count and physical occurrences. Require one supported outcome for each admitted input. Test the code against its width, the logical count against its own domain and the physical target against the item contract. Apply SIZE to the declared value projection. When receive filtering changes cardinality, check that projection separately. Only the identity case equates all three quantities.
+
+Let `p` be the list start and `q_i` the position after `i` complete physical occurrences. Let `a` be a certified lower bound on item bits and `s` a lower bound for the active suffix inside `e`. For a counted child maintain the following facts using checked arithmetic.
+
+```text
+b ≤ p = q_0 ≤ q_i ≤ e ≤ E
+0 ≤ i ≤ n
+(n-i)*a + s ≤ e-q_i
+i = kept_i + excluded_i
+```
+
+If no length is bound use the inherited limit for safety. Exact list coverage requires `q_n=e` only when the list owns the entire remaining region under Exact. Otherwise give `q_n` to the continuation and check its result against the owner policy. A minimum bound cannot define an endpoint. Counted loops decrease `n-i`. Exhaustion loops decrease `e-q_i` strictly for every completed item. Only a declared terminal transition can consume a residual without an item. No count credit is given for a failed attempt.
+
+**Declared receive limit.** Let `H` cap the logical projection across one enclosing value and `r` be its current size. For `0≤r≤H`, admit at most `t=min(k,H-r)` more logical values. Derive the required physical prefix from the selected representation. Use this prefix as the loop target in the invariant only if the receive contract authorizes cutting the list. Preserve the original target as an observation. A terminal skip requires an independently checked end and charges the skipped span. It cannot justify an incomplete required prefix or count unread items.
+
 ### 4.5 Choice and discriminator
 
 <a id="choice-key"></a>
@@ -656,6 +676,8 @@ Within one parent instance, let W be the ordered sequence of completely framed o
 <a id="count-domain"></a>
 
 ### 4.7.2 RV-05 · Case-dependent COUNT and list endpoints · PROPOSED
+
+**Scope.** The intersection below is the direct-count case. For [mapped counts](#extent-invariant), restrict code, logical count, physical target and projected SIZE separately. Apply the iteration invariant to the physical target.
 
 A [selector](#choice-key) row binds an item plan or no list, a send count source, a closed interval and a continuation. The count belongs to the current instance. Let w be the unsigned count width in bits, G the rule-wide interval, B the case interval (default G) and S the list SIZE interval (unconstrained when absent).
 

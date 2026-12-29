@@ -146,6 +146,16 @@ For each operation and reachable instance, compare [generated actions](encoding-
 2. Check all coincident guards for the same target, instance and direction. Prove the [return position](semantic-contracts.md#child-return) for each active alternative. Retain every nested delegate. Reject recursive cycles without a decreasing measure and enforce the depth budget independently.
 3. Prove that the chosen region cannot consume a later active sibling. If two requirements claim the same remainder, block migration until the binding resolves the overlap. For missing capability apply LD-U. An excluded operation requires a reviewed cut before any dependent work, in both directions. Preserve the original explicit plan wherever admission requires it.
 
+<a id="ld-extent"></a>
+#### 9.3.5 LD-LB · Joint extent admission · PROPOSED
+
+For each [binding](language-design.md#extent-binding), check both operations at the concrete carrier. Retain evidence for every omitted author parameter. Apply LD-C to direct counts and [the mapped relation](semantic-contracts.md#extent-invariant) to non-identity codes.
+
+1. Resolve prefix ownership, width, unit, origin, target, guard, row and suffix. Track length bits separately from the measured start. Reject disagreement between independent declarations. Distinguish a dynamic width from a fixed fallback.
+2. Prove Decode can locate each controlling fact in order. Prove Encode can select the shape and inverse before writing. Preserve ignored and reserved cases by direction. Reject a self-dependent measurement, an ambiguous inverse or a required row with no supported outcome.
+3. Check the list stop and the item end independently. A carrier length is only an upper bound when a suffix remains. Require a progress witness and one exit per admissible case. Retain LD-U exclusions and the applicable error precedence. Never weaken an explicit count to exhaustion on failure.
+4. Compare the [generated schedules](encoding-rules.md#extent-rules) to source and protocol obligations independently. Record the first conflicting row, field path and span. Block migration on unresolved discrepancies. A CSV entry cannot waive a check.
+
 <a id="ld-c"></a>
 
 ### 9.4 LD-C · Case-specific COUNT admission · PROPOSED

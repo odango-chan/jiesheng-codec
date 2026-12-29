@@ -268,6 +268,24 @@ Bind the [child declaration](language-design.md#child-declaration) and its conti
 
 A count code can be a finite relation between wire code, logical cardinality and encoded occurrences. Declare each dimension and the inverse send domain. For compressed runs, preserve the logical count when the physical list alone cannot recover it. Do not lower a non-identity mapping to the default COUNT equality. Without a supported mapping keep that case outside inference. See [return semantics](semantic-contracts.md#child-return).
 
+<a id="extent-rules"></a>
+### 6.6 One declaration, independent checks · PROPOSED
+
+Resolve the [binding](language-design.md#extent-binding) at the selected occurrence. Identify the prefix owner, measured span, list projection, element contract, stopping rule, remainder policy and continuation. Generate two schedules from the same declaration.
+
+| Evidence | Decode | Encode |
+| --- | --- | --- |
+| Length only | Form a checked region. For exhaustion require a uniquely framed, progressing item on every iteration. | Measure the selected span in exact units. Check representability and any supplied assertion. |
+| Count only | Resolve the physical target. Return after exactly that many framed items within the active bound. | Determine the physical target from emitted items. Validate the logical count and select the send code. |
+| Both | Use count as the finite iteration measure and length as a hard limit. On a shared exact list span require both to agree at exit. | Derive each quantity independently. Reject inconsistent row, span or count. |
+| Neither | Require fixed extent, certified inherited end or an explicit termination contract. | Require the same framing ownership and an unambiguous continuation. |
+
+**Origin and extent.** The first measured bit can follow the whole shared header. The end of the length bits alone does not establish this origin. A named-field length excludes siblings unless explicitly included. With an outer length and an inner count, resume at the actual inner return. Enforce outer exactness only after the declared suffix. Explicitly absent prefixes have no read or write. Present zero consumes the prefix.
+
+**Dependency order.** Decode reads available discriminators before selecting widths and obtaining bounds. A discriminator inside the body may refine a check after a safe region is established. Encode selects from value evidence before measuring. A derived scalar cannot be its own sole shape witness. Unknown widths, circular dependencies and competing ends go to [Load](compilation-design.md#ld-extent). Use [the joint invariant](semantic-contracts.md#extent-invariant) for progress and suffix preservation.
+
+**Receive exceptions.** The table covers normal completion. A declared terminal rule may stop at a logical limit and skip to the certified owner end. A separate tail rule may ignore proven excess after a complete known body. Both must declare their trigger, scope, observable result and cost. Neither grants a retry after an arbitrary error.
+
 ## 7. CONDITION and value constraints
 
 Condition defines a declared predicate relation. Constraint limits values, lengths, counts or field relations. Only a wire-layout condition controls execution of a field layout. M/C/O are protocol classifications, not predicates.

@@ -370,6 +370,51 @@ NrCgiList ::= SEQUENCE (SIZE (1..300)) OF NrCgiView
 
 分别检查三个问题。哪份声明授权调用子项？这次出现在哪里结束？哪些值域仍由外部合同负责？仅凭类型名称和唯一的 Registry 搜索结果无法保证这些性质。见[编码](encoding-rules.zh-CN.md#child-extent)、[准入](compilation-design.zh-CN.md#ld-child-scope)及 [NAS 实例](../../validation/nas/nas-schema-mapping.zh-CN.md#child-scope-audit)。审计标签不新增作者关键字。
 
+<a id="extent-binding"></a>
+### 2.6.6 LENGTH、COUNT 与 BOUNDARY 的统一绑定 · 提案
+
+按使用位置和选定分支声明一份关系。测量目标只需指定一次，可为值或区域。将线上字段、单位、归属及后续动作关联到该目标。由类型和已准入编码 Profile 唯一确定的事实可以省略。各量仍须有独立依据。
+
+| 作者声明 | 编译器推导 |
+| --- | --- |
+| SEQUENCE OF 与 SIZE | 该值投影允许的基数。 |
+| LENGTH 及单位、起点、包含范围 | 当同一区域获认证时，生成编码测量及解码边界。 |
+| COUNT 及来源和可选关系表 | 选定行的线上码、逻辑数量和物理重复目标。 |
+| BOUNDARY 及作用域和后续动作 | 经检查的终点或计数返回位置。仅在归属唯一时推导精确终点。 |
+
+**示例。** 以下 X.681 片段选取连续段压缩相关行。键由种类和码值组成。末行为接收别名。前两行说明同一码值可对应不同物理次数。
+
+```asn1
+COUNT-ROW ::= CLASS {
+    &kind INTEGER,
+    &code INTEGER,
+    &logical INTEGER,
+    &physical INTEGER,
+    &send BOOLEAN
+}
+
+CountExamples COUNT-ROW ::= {
+    { &kind 0, &code 2,  &logical 3,  &physical 3, &send TRUE } |
+    { &kind 1, &code 2,  &logical 3,  &physical 1, &send TRUE } |
+    { &kind 1, &code 15, &logical 16, &physical 1, &send TRUE } |
+    { &kind 1, &code 31, &logical 16, &physical 1, &send FALSE }
+}
+```
+
+在抽象投影上使用[同行约束](#object-sets)。两列计数及发送标志属于关系数据，不增加线上字段。规范发送行和允许的接收别名只声明一次。编码选择唯一获准的逆行。压缩连续段保留逻辑数量输入，或从独立验证过的展开值推导。逆向不唯一时拒绝。
+
+**完整绑定示例。** 设一个有长度前缀的值包含一系列部分列表。下表用评审记法表示已有声明。计数映射为拟加入编码 Profile 的内容。
+
+| 目标 | 声明 | 推导的交接点 |
+| --- | --- | --- |
+| IE 值 | LENGTH 从前缀后按八位组计，内部为部分列表的 SEQUENCE OF | BOUNDARY 为已检查的值终点。 |
+| 部分列表 | 按种类选择 CHOICE，COUNT 取自同一头部并通过对象集映射 | 从所选主体的实际返回处开始下一部分。无第二个长度。 |
+| 种类 0 或 1 | 一个 PLMN 后接选定物理数量的 3 八位组 TAC | 码值 2 对应含头部 13 或 7 个八位组。两者均表示 3 个逻辑条目。 |
+
+SIZE 约束值。X.681 提供对象集，X.682 关联各列。Profile 确定位放置、测量起点、复合键唯一性、接收上限和后续动作。编码合同无法确定的事实须显式保留。
+
+[编码合同](encoding-rules.zh-CN.md#extent-rules)给出线上效果。[完整 NAS 对照](../../validation/nas/nas-schema-mapping.zh-CN.md#extent-audit)包含忽略和保留码。这些均为设计示例。本轮未引入新作者关键字、对外 Protobuf 选项或通用表达式求值器。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。

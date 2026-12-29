@@ -112,6 +112,8 @@ This is a crosswalk, not a claim that every candidate option or Rust module is i
 
 **Child scope · PROPOSED.** Under [LD-CS](compilation-design.md#ld-child-scope), bind the child plan, guard, prefix owner, return policy, delegate and continuation at each use site. Share immutable definitions only. A call frame holds the instance path, bound, staged result and budget reference. Restore the parent at the committed position. Trace [CS-P1–P5](../../verification/formal/formal-verification.md#child-scope-proof) through successful and failed exits.
 
+**Joint extent · PROPOSED.** At [LD-LB](compilation-design.md#ld-extent) preserve a typed link from the source to each region, count and repeat node. The immutable plan holds the units, roles, selector tables and continuation. Keep wire observations, logical count, physical remainder, current limits and staged writes per call. Use checked conversions before sizing, entering a region or advancing the cursor. Relate both successful and failed transitions to [LB-P1–P5](../../verification/formal/formal-verification.md#extent-proof).
+
 ## 4. Four linked artifacts per feature
 
 For every language feature or constructor, maintain:

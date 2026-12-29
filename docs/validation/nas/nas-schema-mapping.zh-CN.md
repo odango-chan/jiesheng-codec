@@ -919,6 +919,57 @@ CS-11/14/17/18/20/22 可到达[形状排除域](incomplete-rule-impact-audit.zh-
 
 **证据限制。** 快照目标为 TS 24.501 V19.6.2。[ETSI V18.11.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/18.11.01_60/ts_124501v181101p.pdf) §9.11.3.9 及 §9.11.3.51 注 3 为 TAI 映射和 AP 对列表类型的限制提供旧版旁证。目标版本条文仍待直接复核。有限检查只为 [CS-P1–P5](../../verification/formal/formal-verification.zh-CN.md#child-scope-proof) 提供静态证据。
 
+<a id="extent-audit"></a>
+### 4.1.19 LENGTH、COUNT 与 BOUNDARY 联合审计 · 提案
+
+**问题。** 能否在使用位置只声明一次分帧关系就生成双向调度？沿用 [§4.1.16](#registry-asn1) 的 v8 快照，将 [R7](length-boundary-v8.csv) 与类型化字段、R2 动作、条件和位宽选择器关联。将每个 [CONTAINER_END 步骤](container-end-v8.csv)与所属结构、子项及[直接载体](boundary-sites-v8.csv)关联。[计数映射](partial-count-map-v8.csv)单列为候选关系。这些文件均不作为运行时输入。
+
+#### 长度来源
+
+82 条规则均唯一绑定到字段。[源词汇](../../../examples/NAS/nascodec/v1/nas_options.proto#L656-L687)以八位组为测量单位。68 条默认测量尾部，其中一条有常量覆盖。另有 14 条测量具名值。前缀自身不计入。下表每条只计一次。
+
+| 类别 | 条数 | 必须保留的绑定 |
+| --- | ---: | --- |
+| TAIL | 60 | 固定位宽前缀及后续元素尾部。保留实际起点、放置与子项检查。 |
+| CASE | 1 | QoS Rule 删除要求长度 1。在已限定区域内读取操作后检查覆盖项。 |
+| WIDTH_RULE | 3 | 解析 R4。选定前缀缺失与线上零值有别。 |
+| SHARED | 2 | 从长度与原因共用的完整八位组之后开始。 |
+| TAIL_GUARD / FIELD_ONLY | 1 + 1 | SOR AP 控制前缀。ECS FQDN 没有本层 R2 调度。 |
+| NAMED / NAMED_GUARD | 8 + 4 | 仅测量具名值。消费前缀前先确定活动守卫。 |
+| NAMED_FIELD | 2 | 设备标识长度为 6 位，Remote UE ID 长度为 8 位，均保留普通 FIELD 动作。仅后者标为派生。 |
+
+对照 R2，共 79 个 LENGTH_FIELD、2 个 FIELD 和 1 个仅字段绑定。82 个来源中有 81 个派生，1 个来自线上。无 R4 的 79 个位置中，4/6/8/16/24 位分别有 2/1/48/26/2 个。位宽可来自步骤。不得从区间反推。分类只描述源效果，删除仍需独立依据。
+
+#### 循环终点与条目终点
+
+按父规则与步骤 ID 计数。53 个步骤属于 52 个结构。Extended CAG 贡献两个步骤。先按所属结构及有序目标关联，再分别按条目类型和直接父字段关联。引用 R7 只记录可能的范围。确定归属前必须核对选定路径与实际包含关系。
+
+| 首要终止候选 | 循环数 | 范围与条件 |
+| --- | ---: | --- |
+| LOCAL | 16 | 耗尽前置字段后的已认证本层余量。CE-31 从外层块扣除内部 S-NSSAI 长度及值。 |
+| IE | 25 | 直接 TLV、TLV-E 或 LV-E 出现提供值终点。嵌套调用独立绑定。 |
+| IMPORT | 2 | CE-20 使用可选类别前的准则长度。CE-24 仅继承所选 UPU 列表分支在固定字段之后的余量。 |
+| GUARDED | 3 | CE-25 选择 SOR 前缀或认证尾部。CE-32/33 按 LCI 和 CAILI 划分 Extended CAG。 |
+| MAPPED_COUNT | 5 | CE-06/07/18/22/23 需要在外层列表内部使用映射计数。只看外层 IE 终点会越过当前部分列表。 |
+| OP_COUNT | 2 | CE-03/52 在后缀前使用选定的 QoS 过滤器计数。时延预算对 CE-03 的调用仍排除。 |
+
+独立分析条目得到 16 个固定步长、27 个含本层 R7 的条目、3 个部分列表头、2 个分支选择、2 个计数记录和 3 个组合记录。本层 R7 可能仅覆盖子字段。例如 CE-12 同时需要 DNN 及其后的 TAI 列表。严格耗尽下固定步长要求精确整除。正进展、必选基数与排除域另行保留。
+
+**关联计数。** 82 条长度规则中，20 条出现在所属结构列、29 条出现在条目列、17 条出现在直接载体列。去重并集为 53 条。其余 29 条没有这些直接关联，仍可能通过更深层子项生效。53 条去重规则与 53 个循环步骤属于不同集合。
+
+126 个循环与字段配对覆盖 125 个不同的直接载体字段。配对中有 37 个 TLV、48 个 TLV-E、2 个 LV-E 和 39 个嵌套调用。CE-04/05/14/37/40 同时有直接及嵌套用法。这里只统计静态边，未展开完整消息路径。各行 `source` 相对 `examples/NAS/schema/` 读取。`local_r7`、`item_r7` 和 `carrier_r7` 对应长度文件中的反向循环列。
+
+#### 部分列表映射与迁移阻断项
+
+[类型化计数表](partial-count-map-v8.csv)枚举三个规则族的全部类型码与计数码。UE 接收包含 112 行普通码、112 行别名、32 行忽略计数和 128 行保留类型。只有普通行提供规范发送键。别名行记录规范化逆映射。忽略计数需要独立发送策略。保留类型沿用显式处置。该分类只覆盖这两列。
+
+- **TAI 与 Service Area。** 类型 00/01/10 应用[已有 TAI 见证](#child-scope-audit)。Service Area 类型 11 忽略计数仍消费三个八位组的主体。保留 allowed-type 检查。普通 TAI 的类型 11 为保留值。
+- **Extended rejected NSSAI。** 类型 0/1 的[部分列表头](../../../examples/NAS/schema/nas_rules.proto#L4835-L4875)含四位计数码 `c`。接收时在可选定时器后读取 `min(c+1,8)` 项。发送要求 1..8，再减一。对包含各自共享头的变长条目求和。计数不能推出固定步长。
+- **CE-18 反例。** 每个布局枚举全部 16 个长度半字节，求值[三条扩展谓词](../../../examples/NAS/schema/nas_rules.proto#L4976-L5055)，要求头部之后的位置 1 至 L 恰好覆盖。普通 rejected NSSAI 覆盖 1/4，扩展结构覆盖 1/4/8。长度为 5 时仅占用位置 1 和 5。当前 SD 守卫排除了 5。不得紧排字段、虚构填充或静默消费空档。准入该分支前须与源定义方裁决 SD 存在性及可能的占位值。
+- **Extended CAG。** [CE-32/33](../../../examples/NAS/schema/nas_rules.proto#L9088-L9243) 使用 [PR #27](https://github.com/odango-chan/jiesheng-codec/pull/27) 中的分支表。仅凭附加列表守卫不能拒绝非法标志组合。推导两个列表边界前先检查标志组合。
+
+**版本核对。** 见 [LB-P1–P5](../../verification/formal/formal-verification.zh-CN.md#extent-proof)。已核对 TS 24.501 V19.6.2 的 [TAI](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=917)、[Service Area](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=969)、[Extended rejected NSSAI](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1009) 和 [Extended CAG](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1021)。表中目标尚未应用 UE 逐 IE 累计的 16 个 TAI 或 8 个拒绝项上限。Service Area 类型 11 发送 allowed type 0，接收时将 1 归一为 0。检查有效类型一致。Extended rejected NSSAI 类型 001 检查原因 3，原因 2 排除映射字段。长度 5 评审显式 SD。Extended CAG 区分精确发送长度与条目、附加子项两级可忽略尾部。完整版本对照仍待完成。
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。

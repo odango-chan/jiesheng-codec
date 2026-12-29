@@ -379,6 +379,29 @@ min(k, a+b) = min(k, min(k,a) + min(k,b))
 
 **证据。** 将 [28 个位置](../../validation/nas/child-scope-v8.csv)关联[静态检查](../../validation/nas/nas-schema-mapping.zh-CN.md#child-scope-audit)。96 组 TAI、8 组 SOR 守卫、34 组 SOR 长度及 8,192 组 MID 分别检查不同的局部命题。尚未证明完整协议符合性、运行时精化或机器定理。迁移前须显式解决 SOR 重叠及内部 TAI 边界问题。
 
+<a id="extent-proof"></a>
+### 12.12 长度、计数与边界的联合证明义务 · 提案
+
+固定[快照与关联](../../validation/nas/nas-schema-mapping.zh-CN.md#extent-audit)、操作、载体出现位置、分支、父区域、支持域及预算。将[生成动作](../../design/schema/encoding-rules.zh-CN.md#extent-rules)与源定义的独立解释关联。分别按目标版本条文核对两种解释。声明迁移成立前先登记差异。
+
+| ID | 方法与目标 | 须拒绝或隔离的反例 |
+| --- | --- | --- |
+| LB-P1 · T0/T1 | 分支应用 [LD-LB](../../design/schema/compilation-design.zh-CN.md#ld-extent)。分方向证明归属、单位、位宽、可用性及后续动作确定。逐调用解析[载体](../../validation/nas/boundary-sites-v8.csv)。 | 嵌套调用复用直接 IE 终点，或从零值推断前缀缺失。 |
+| LB-P2 · T2/T4 | 证明受检边界与无界算术等价。逐选定区间证明反向测量精确。另查放置与完整覆盖。 | 从半字节后起算，纳入兄弟项，或接受 CE-18 空档。 |
+| LB-P3 · T3/T5 | 以剩余物理次数或未消费位数归纳，利用[不变量](../../design/schema/semantic-contracts.zh-CN.md#extent-invariant)证明定长及变长条目的终止、完整性、精确交接及后缀保持。 | CE-03/52 吞掉 QoS 后缀，CE-32 吞掉下一前缀，或耗尽循环重复零宽步骤。 |
+| LB-P4 · T0/T4/T6/T7 | 划分有限键域。为每个准入发送输入证明发送行唯一。在接收兼容时证明恢复声明投影。区分缺失、零、忽略、保留及接收别名。 | 从一条压缩记录推断一个逻辑 TAC，发送别名，或要求规范化后字节恒等。 |
+| LB-P5 · T5–T8 | 分别按 DecSpec 与 EncSpec 模拟成功及所有失败动作。在每个正预算阈值及其前一单位检查。按 §12.8 保持 LD-U、首错、位置、计费、回滚与发布。 | 计数失败后改用耗尽重试，执行排除分支，或写入失败后暴露前缀。 |
+
+**已执行的有限检查。** 下列数字仅描述算术或结构谓词。
+
+1. 展开 [82 条长度](../../validation/nas/length-boundary-v8.csv)的 R4 默认项与分支。排除一个缺失前缀。对 104 个前缀存在行，取位宽 `w`、下界 `lo`（默认 0）及受字段最大值限制的上界 `hi`。逐行将 `{0,lo-1,lo,lo+1,hi-1,hi,hi+1,2^w-1,2^w}` 取非负值并去重。以位为单位设 `b=24`、`E=b+8L+d`、`d∈{-1,0,1}`。将区间与精确整数包含判定同位宽、上下界及先除后乘判定比较。1,941 例中 832 例满足。差异为零。
+2. 对 [53 个循环](../../validation/nas/container-end-v8.csv)中的 16 个固定步长，取 `n=0..255` 和相同偏移，逐步减法与 `n*strideBits+d` 的精确匹配对照。12,288 例中 4,096 例匹配。差异为零。对 Extended CAG 枚举四种标志组合和 4..65,533 的全部内容长度。附加列表存在时固定为 7 个八位组。将扣除头部和该列表的结果与 [PR #27](https://github.com/odango-chan/jiesheng-codec/pull/27) 的分支等式对照。262,120 例中 49,143 例匹配。差异为零。其他附加长度及接收处置仍待检查。
+3. 枚举 [384 个类型与码值组合](../../validation/nas/partial-count-map-v8.csv)。对 224 个映射行核对物理跨度，变长列表取最小条目。112 个接收别名各自反查普通键。另列 32 个忽略行和 128 个保留行。对两种 rejected NSSAI 布局分别枚举 16 个长度码。扩展长度为 5 时，[守卫](../../../examples/NAS/schema/nas_rules.proto#L4976-L5055)使位置 2–4 无覆盖。裁决前阻断该项迁移。
+
+4. 对各映射行枚举 0 至上限 `H`（16 或 8）的已有逻辑总数。比较逻辑投影截断与逐项或按连续段累加。3,552 例中 2,552 例超限。差异为零。另须证明终止跳过保持 IE 终点且不把跳过字节计作已解析项。对 Extended CAG 在 LCI=1、CAILI=0、A=4 时对照精确长度 10 与声明长度 11。仅后者应识别出 1 个八位组的接收尾部。最后这一对为拟议测试。
+
+完整版本对照、独立评审、运行时执行与机器证明仍待完成。
+
 ## 13. 历史 Core Model 方案（已被取代）
 
 早期 [Core Model 方案](history/core-model-design-2026-12-28.md)仅作为历史资料保留。当前类型域和独立语义的规范性设计是 [semantic-contracts.md](../../design/schema/semantic-contracts.zh-CN.md)。本文必须与当前权威文档对齐，不得回到历史方案。
