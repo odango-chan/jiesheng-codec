@@ -581,6 +581,22 @@ Refine [BR-P1–P5](#budget-proof) using the [schedule relation](../../design/sc
 
 **Evidence boundary.** The [NAS comparison](../../validation/nas/nas-schema-mapping.md#schedule-nas) checks a finite projection. Its mutants exercise PS-P3/P4. It omits actual byte contents, allocation, holds, nontrivial peak state, external effects and independent validation of the charging model. All six obligations remain open. No mechanized proof is claimed.
 
+<a id="storage-proof"></a>
+### 12.21 Storage and reuse · ST-P1–P6 · PROPOSED
+
+Use [U and the sharing contract](../../design/schema/semantic-contracts.md#storage-contract) and [PS-P1–P6](#schedule-proof). Fix a supported operation, source and cost version. Start from the independently admitted unshared meaning. Relate it to the tables by the **use path**, never the address of a shared record. Quantify over reachable callers, valid continuations, deficient budgets and arbitrary legal interleavings of separate invocations.
+
+| ID | Obligation and argument | Negative control |
+|---|---|---|
+| ST-P1 · T0/T1 | Show every required site and exit has a well-typed representation. Prove the expansion recurrence by induction over topological order, including repeated uses of the same child. | Mark a definition visited and accidentally omit its second use or a standalone root. |
+| ST-P2 · T0/T2 | Reverse each pooled reference. Recover typed constants and resolve per-site names and provenance. Prove structural equality after collision checks. | Equal option text with different enum types, or a collision that selects another key. |
+| ST-P3 · T3/T4 | Prove a body lemma parameterized by imports, direction, ceiling, checkpoint and continuation. Instantiate it separately at every use. Prove the binding supplies the parameters. | Read an untagged instance with the tagged caller's header or reuse a stale parent end. |
+| ST-P4 · T2/T5/T6 | Compare an inline leaf to its explicit owner at each prefix, including absent and truncated paths. Check bit partition, first failure and retained charges. | Read a later byte eagerly because coordinates are contiguous. |
+| ST-P5 · T3/T7/T8 | Prove separation of immutable tables from both call states. Preserve rank, scope, rollback and ledger under nested calls and interleaving. | Cache a cursor in a shared body or charge two visits once. |
+| ST-P6 · T0/T8 | Check range arithmetic and layout on the target. Reconcile table lengths, reachable attachments, shared allocations and live build buffers with measured capacity. | Count only an index, omit its payload, or multiply a common allocation by the number of handles. |
+
+For a leaf, ST-P2 and ST-P4 recover the next action. For a parent, apply ST-P3 to each smaller child with the current imports. For repetitions induct separately on the remaining finite bound. Resume the caller under the original continuation and use PS-P4 for every refused prefix. ST-P5 permits reuse of the lemma across visits, never reuse of a prior result. This is a proof plan. [The NAS counts](../../validation/nas/nas-schema-mapping.md#storage-nas) check structural premises only. All six obligations remain open.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

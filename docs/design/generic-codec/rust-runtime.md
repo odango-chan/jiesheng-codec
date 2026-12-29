@@ -391,6 +391,28 @@ Use [the compiled binding](../schema/compilation-design.md#ld-schedule). Share i
 
 Measure the peak while the parent is live. Include the pending projection and resume state in B, template temporaries in C, and any extra stack or allocator capacity. A target that adds observable allocation or depth must satisfy [the same ledger](../schema/semantic-contracts.md#schedule-contract) or stay disabled. For future evaluation compare cold Load and repeated execution separately. Record resident plan and shared code bytes, peak scratch, branch counts and latency on the same workload. Keep every refusal and rollback in correctness comparisons.
 
+<a id="storage-runtime"></a>
+### 10.10 Physical representation of ProfilePlan · PROPOSED / NOT_IMPLEMENTED
+
+Use immutable contiguous tables with typed indices under one plan owner. Distinguish TypeId, NodeId, FieldId, binding and source indices even at equal widths. Keep table references relative to their owner. An inline operation retains a stable logical ID through its use map. No per-edge reference counting or per-field heap object is required by this design.
+
+The [sizing experiment](../../validation/nas/nas-schema-mapping.md#storage-nas) assumes 32-bit words. The following is a packing hypothesis. No native Rust layout or persistent format is fixed.
+
+| Record | Words | Proposed contents |
+|---|---:|---|
+| Type | 6 | Identity, field start and count, body or empty marker, parameter reference, provenance |
+| Node | 4 | Kind and flags, typed operand reference, child or range reference, logical site |
+| Field | 8 | Tag, owner, declaration type, parameter block, child or inline opcode, order and flags, directional binding base, source |
+| Directional binding | 3 | Reader or writer policy, scope and frame arguments, continuation or disposition |
+| Dispatch row | 3 | Normalized key reference, target, policy or inverse link |
+| Rule | 6 | Identity, kind and status, operand start and count, adjacency reference, source |
+| Parameter | 2 | Typed label and flags, immediate value or resolved reference |
+| Support index | 3 | Origin, rule, decision reference |
+
+Variable operands use checked ranges into the appropriate tables. Store large literals separately. Mapping to an index does not discharge the referenced payload. Reject overflow before narrowing. Convert to host indices only after bounds checks. No reliance on pointer layout, enum padding or unaligned native reads. Keep typed rules and mandatory provenance reachable for the plan lifetime. Exclude temporary interning maps from the steady state and include them in the Load peak.
+
+For validation record actual record sizes, alignment, lengths, capacities, retained descriptor and dictionary bytes, allocator overhead, build peak and per-call peak independently. Compare single and multiple live handles. Account for a common allocation once. Preserve logical charges when a cache hit avoids physical work.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

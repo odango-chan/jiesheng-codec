@@ -218,6 +218,13 @@ For [A/B/C](../schema/compilation-design.md#ld-schedule) record handler entries 
 
 For equal site and operand storage let H be bytes per dispatch header, M bytes per extra row and K the incremental resident template and binding bytes relative to A. Count alignment and sharing in the measured totals. With h headers saved and m rows added, a resident saving requires **hH > mM + K**. If other storage differs, add its signed difference to the right. Charge shared template code once for the selected deployment scope. A smaller plan that needs unbounded temporary work is ineligible. Compare [the worked inventory](../../validation/nas/nas-schema-mapping.md#schedule-nas).
 
+<a id="storage-count"></a>
+### 6.9 Counting stored nodes · PROPOSED
+
+Separate the number of source definitions, the number of static paths, logical execution sites and allocated headers. For a source DAG let m(v) equal the root multiplicity plus the sum of m(parent) over incoming field edges. For a local inventory h(v), path expansion costs Σ m(v)h(v). Sharing one template per declaration costs Σ h(v). If k(v) incompatible bindings require copies, use Σ k(v)h(v) and price their slots too. Count root dispatch separately. Never treat a static repeat edge as the runtime count.
+
+Price fixed tables as the sum of count times stride plus padding and out-of-line storage. Count a shared table once. Report duplicated binding costs, cold provenance, build peak and per-call workspace separately. Keep the [dispatch metric](#schedule-size) independent. A compact header count cannot certify fewer logical sites, a smaller heap or faster execution. See [NAS inventory](../../validation/nas/nas-schema-mapping.md#storage-nas).
+
 ## 7. From local lemmas to the whole design
 
 Use S for the source, D for the bound plan, d for direction, x for input and Q for budget. Src and Plan denote independent relations. Never generate both expectations with one translator. Observation O covers values or bytes, presence, retained information and end on success, or stage, class and location on failure. Compare sets when multiple outcomes are permitted.

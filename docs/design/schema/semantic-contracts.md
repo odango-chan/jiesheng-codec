@@ -1368,6 +1368,20 @@ For one operation, relate source and scheduled states by the next source site an
 
 For example, two decisions can use a previously validated shape. A later presence bit cannot become visible if the earlier body fails. If the second decision instead requires a byte owned by that body, an eager joint lookup violates item 1. Keep the separate evidence phases. See [admission](compilation-design.md#ld-schedule) and [simulation](../../verification/formal/formal-verification.md#schedule-proof).
 
+<a id="storage-contract"></a>
+#### 16.4.4 Sharing a definition without sharing an occurrence · PROPOSED
+
+A logical node defines an executable rule. A physical header locates its implementation. A field slot binds a declaration within an owner. A use edge supplies the caller-specific binding. A dynamic occurrence additionally has its invocation path and physical index. The header count can change while the logical sites remain unchanged.
+
+Let U expand the immutable tables into ordered, typed occurrences, by following the admitted edges with their bindings. U is a reasoning operation. It does not enumerate repetition counts or allocate a tree at Load. A packed plan is admissible only when U recovers the required source sites, types, imports, exits and dispositions and satisfies the [schedule relation](#schedule-contract) in each direction.
+
+- A literal block carries no authority to resolve a field, select a target or read a frame. Resolve all site-specific identifiers in typed bindings before publication.
+- A body template may be shared across different frames when all differences are explicit operands and the template is correct for every admitted binding. Sharing a **bound** body also requires equal effective decisions, including support, delegate, fault and accounting behavior. Otherwise split it.
+- An inline leaf keeps its logical identity through owner and slot. Reach it only through the original guard and checkpoint. Preserve its type, bit ownership, precharge, fault site and continuation. An exposed child entry or an independently addressable continuation needs its own representation.
+- No mutable cursor, occurrence rank, result, checkpoint or ledger cell belongs to a shared table. Equal storage never implies one access, one debit or one successful validation for two uses.
+
+A child that reads a preceding length from its caller cannot retain the first caller's end. Use a fresh import on every call. If the caller cannot supply it, fail admission of the required binding. See [Load](compilation-design.md#ld-storage) and [proof obligations](../../verification/formal/formal-verification.md#storage-proof).
+
 ### 16.5 Admissible and rejected domains
 
 Define:
