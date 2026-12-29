@@ -169,7 +169,7 @@ Use the [joint review #28](https://github.com/odango-chan/jiesheng-codec/pull/28
 
 **First resolve the header.** Hexadecimal octets below are prefixes. For 7E, inspect the low nibble of the second octet. Zero admits plain 5GMM dispatch on the third octet. Codes 1–4 select the [protected envelope](../../../examples/NAS/schema/nas_5gmm.proto#L7277-L7309). Preserve its bounded opaque payload. Never dispatch on its third octet. Codes 5–15 have no plain fallback. For 2E, preserve the session and transaction fields and obtain the message type from the fourth octet. A short prefix is incomplete.
 
-| Prefix | Entry selected by C11 | Subsequent binding |
+| Prefix | Entry selected by C4 | Subsequent binding |
 | --- | --- | --- |
 | `7E 00 56` | [Authentication Request](../../../examples/NAS/schema/nas_5gmm.proto#L31-L46) | DL, required body still to be checked |
 | `7E 00 58` | [Authentication Reject](../../../examples/NAS/schema/nas_5gmm.proto#L637-L652) | DL, own optional tail |
@@ -562,6 +562,16 @@ Zero e or n omits that mask on wire. At least one applicable assigned type is re
 | P10 §9.11.4.39 | L=1 deletes by QRI without flags. For L>1 read flags. HEIPI adds two octets. PILPI adds a two-octet length B and B octets. With no extension the list follows flags immediately. | Note 2 requires one physical record if selected. B=2+k for k payload type octets. A spare transport discards the framed description, a spare format discards the record and a spare payload type discards only that value. |
 
 For P06 and P08, reject every other remainder in the exact layout. No optional probe at zero, no recovery by treating a short selected child as absent. On send derive lengths from complete selected values and check the same bounds before publication.
+
+<a id="nas-minimal"></a>
+### 10.4 Binding the seven forms · PROPOSED
+
+Apply the [joint design](https://github.com/odango-chan/jiesheng-codec/pull/28) to new NAS declarations. Keep C1–C6 and C10. C7, C8, C9 and C11 are retired constructor IDs. The wire octet 0xC9 in the prefix table remains a message type.
+
+- Select the entry with C4 using complete evidence. Carry direction and continuation into the scoped IE lookup. Incomplete keys, known exclusions and body failures never trigger a second choice. Emit only an authorized reverse key.
+- Resolve each nested message as a typed edge. Return at the proved end. Index repeated fields by physical occurrence. Abort an enclosing value after a later failure without publishing any child or refunding its work.
+- Authentication Request ABBA can preserve 00 00 under C3 and C1 with its message identity. The envelope payload can use its certified remainder. Both cases establish retention only.
+- Use C10 only when the operation requires a separately contracted result. Check version, direction, exact extent, failure map, limits and rollback safety. Where required evidence is unavailable exclude the case. A legacy delegation label cannot supply that evidence.
 
 ## 11. Source → generic plan → Rust design → formal assurance
 
