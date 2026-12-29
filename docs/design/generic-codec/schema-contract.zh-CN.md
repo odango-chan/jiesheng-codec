@@ -220,3 +220,39 @@ Schema Language 是有版本的源描述合同。它由受支持的 Protobuf Des
 必须正确区分变化类型：使用现有描述能力新增消息/字段，属于 Schema Instance 变化；新增可复用 Option 或 Registry 语义，属于 Schema Language/Contract 变化，必须版本化并评审；新增 CoreSyntax 构造属于通用引擎语言变化，必须单独论证通用充分性。三者不能混为一谈。
 
 NAS 与 NEWNAS 必须作为不同 SourceContract 隔离加载。固定 NEWNAS 快照为 NewNAS 6G UL/DL Cooperation Protocol v0.5 的 Schema 2.2.0 / Registry v6；固定 NAS 快照为 3GPP TS 24.501 V19.6.2 的 Schema 2.4.0 / Registry v8。不得混用两者的 Options、公共类型或 Registry。精确来源和 include root 见 examples/README.md。
+
+
+## 16. 面向 Schema 编写者的候选语言目录
+
+本节统一源语言术语。ASN.1 仅提供命名和抽象结构参考，不规定 NAS 编码。下表不是新增 Protobuf 关键字或已冻结的 Option 清单。
+
+| 候选概念 | 含义 | ASN.1 参考 | NAS 实例 |
+|---|---|---|---|
+| Boolean / Integer / Enumerated | 布尔、整数、枚举；线缆宽度独立声明 | BOOLEAN / INTEGER / ENUMERATED | 5GS registration type |
+| Bits / Octets | 固定位串或有界字节串 | BIT STRING / OCTET STRING | RAND |
+| Sequence | 按线缆顺序组合字段 | SEQUENCE | 5GMM header |
+| Choice / Selector | 对象 oneof 与线上选择值分别定义 | CHOICE | Mobile identity |
+| SequenceOf / Count | 重复元素及独立计数 | SEQUENCE OF | QoS packet filters |
+| Length / Boundary | 限定局部消费范围 | SIZE (partial analogy) | NAS message container |
+| Presence / Condition | M/C/O 与条件分开解释 | OPTIONAL (partial analogy) | Registration request |
+| Constraint | 数值、长度及字段关系 | Constraint | PDU session identity |
+| Delegate | 已知边界的外部负载 | Open type (analogy) | EAP message |
+
+### 16.1 编写规则
+
+使用标准 Protobuf message、enum、oneof、repeated 和显式 presence。使用类型化 nas 自定义选项描述线缆格式。字段编号不表示位偏移。T/V/TV/LV/TLV/LV-E/TLV-E 是编码组合，不是值类型。M/C/O 是使用位置的协议分类，不是对象基数。
+
+### 16.2 示例：普通 5GMM Header
+
+以下仅展示候选写法；nas.bits 的最终扩展声明及可编译性尚待复核。
+
+```proto
+message Plain5gmmHeader {
+  uint32 extended_protocol_discriminator = 1 [(nas.bits) = 8];
+  uint32 spare = 2 [(nas.bits) = 4];
+  uint32 security_header_type = 3 [(nas.bits) = 4];
+  uint32 message_type = 4 [(nas.bits) = 8];
+}
+```
+
+线缆共三个八位组。第二个八位组高四位为 spare，低四位为 security header type。普通头的 EPD、spare 和 security header type 固定值约束仍须由 Profile 明确声明；本示例未提供完整约束。其他类型的完整可编译示例仍待补齐。
