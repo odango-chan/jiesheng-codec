@@ -35,3 +35,41 @@ extend google.protobuf.OneofOptions {
 extend google.protobuf.FieldOptions {
   uint32 CASE = 50007;
 }
+
+enum SequenceOrder {
+  SEQUENCE_ORDER_UNSPECIFIED = 0;
+  DECLARATION_ORDER = 1;
+}
+enum Boundary {
+  BOUNDARY_UNSPECIFIED = 0;
+  END = 1;
+}
+enum LengthUnit {
+  LENGTH_UNIT_UNSPECIFIED = 0;
+  BIT = 1;
+  OCTET = 2;
+}
+message Count {
+  oneof source {
+    uint32 PREFIX_BITS = 1;
+    uint32 FIXED = 2;
+    string FIELD_REF = 3;
+  }
+}
+message Length {
+  uint32 PREFIX_BITS = 1;
+  LengthUnit UNIT = 2;
+}
+message SequenceOf {
+  oneof termination {
+    Count COUNT = 1;
+    Boundary BOUNDARY = 2;
+  }
+}
+extend google.protobuf.MessageOptions {
+  SequenceOrder SEQUENCE = 50008;
+}
+extend google.protobuf.FieldOptions {
+  SequenceOf SEQUENCE_OF = 50009;
+  Length LENGTH = 50010;
+}
