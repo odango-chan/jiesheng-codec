@@ -1,0 +1,32 @@
+name: Layered schema fixture
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'docs/design/generic-codec/fixtures/layered/**'
+      - '.github/workflows/layered-schema-fixture.yml'
+  workflow_dispatch:
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler python3-protobuf
+      - working-directory: docs/design/generic-codec/fixtures/layered
+        run: |
+          mkdir -p /tmp/layered
+          protoc -I. -I/usr/include --python_out=/tmp/layered --descriptor_set_out=/tmp/layered/schema.pb --include_imports core/options.proto common/types.proto nas/types.proto
+          PYTHONPATH=/tmp/layered /usr/bin/python3 - <<'PY'
+          from core import options_pb2 as o
+          from common import types_pb2 as c
+          from nas import types_pb2 as n
+          assert c.UInt3.DESCRIPTOR.GetOptions().Extensions[o.LAYOUT] == o.WRAPPER
+          assert c.UInt3.DESCRIPTOR.fields_by_name['value'].GetOptions().Extensions[o.BITS] == 3
+          assert n.NasKeySetIdentifier.DESCRIPTOR.GetOptions().Extensions[o.LAYOUT] == o.SEQUENCE
+          assert n.AuthorDefinedKsi.DESCRIPTOR.fields_by_name['value'].message_type == c.UInt3.DESCRIPTOR
+          assert n.AuthenticationParameterRand.DESCRIPTOR.fields_by_name['value'].GetOptions().Extensions[o.OCTET_STRING].SIZE.FIXED == 16
+          k = n.NasKeySetIdentifier()
+          k.key_set_identifier.value = 3
+          assert k.key_set_identifier.value == 3
+          print('Layered descriptor and Python object checks passed')
+          PY
