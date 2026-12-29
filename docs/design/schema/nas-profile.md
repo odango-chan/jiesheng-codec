@@ -623,6 +623,20 @@ Use the [directional schedule audit](https://github.com/odango-chan/jiesheng-cod
 
 P06 and P08 each have one optional tail. They offer no adjacent pair to combine. Specialize only the proven local shape and span operations. Keep an external TAI or timer interpretation at its own boundary when required. Never use sample length ranges as a replacement for the full carrier contract. The comparison supplies no new support for excluded paths.
 
+<a id="storage-profile"></a>
+### 10.10 Sharing across NAS uses · PROPOSED
+
+Apply the [full inventory](https://github.com/odango-chan/jiesheng-codec/blob/472a4dbea6be4f1a636f8455585fe9f321e7992a/docs/validation/nas/nas-schema-mapping.md#storage-nas) before merging use sites. The six additional IE roots close a source inventory, without enabling standalone operations. Keep the protected wrapper distinct from message codes. Keep the decoder-only collection outside the wire schedule.
+
+| Witness | Reusable material | Must remain distinct |
+|---|---|---|
+| ABBA | Checked bounded value body | Authentication Request LV and the two TLV sites, direction, actual tag and length origin |
+| PLMN | One verified digit layout and group contract | Actual three-octet region, consuming occurrence and delegate settlement |
+| Message type #4 | Identical literal data only after type checking | Nas5gmmMessageType and NasMessageType, legal keys and dispatch provenance |
+| Service-level AA | Checked common child definitions | Caller direction, mask, pairing and absence rules |
+
+A type with continuous coordinates still needs its conditions and any required delegated interpretation. Missing evidence keeps bindings distinct or excludes the unproven operation. No version or Schema snapshot change is implied.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:
