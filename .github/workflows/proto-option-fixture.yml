@@ -33,5 +33,13 @@ jobs:
           assert (selector.bit_offset, selector.bit_width) == (5, 3)
           assert [f.number for f in choice.fields] == [10,20,30]
           assert [f.GetOptions().Extensions[o.CASE] for f in choice.fields] == [1,2,3]
-          print("PASS: Python descriptors preserve candidate widths, framing and selector")
+          assert [f.number for f in fields] == [10,40,20,30]
+          assert e.Plain5gmmHeader.DESCRIPTOR.GetOptions().Extensions[o.SEQUENCE] == o.DECLARATION_ORDER
+          seq = e.QosRulesFramingExcerpt.DESCRIPTOR.fields[0].GetOptions().Extensions[o.SEQUENCE_OF]
+          assert seq.WhichOneof("termination") == "BOUNDARY" and seq.BOUNDARY == o.END
+          length = e.QosRuleFramingExcerpt.DESCRIPTOR.fields[1].GetOptions().Extensions[o.LENGTH]
+          assert length.PREFIX_BITS == 16 and length.UNIT == o.OCTET
+          count = e.CountedOctets.DESCRIPTOR.fields[0].GetOptions().Extensions[o.SEQUENCE_OF].COUNT
+          assert count.WhichOneof("source") == "PREFIX_BITS" and count.PREFIX_BITS == 4
+          print("PASS: descriptor order, sequence, collection and length metadata")
           PY
