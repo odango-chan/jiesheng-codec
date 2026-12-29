@@ -6,3 +6,33 @@ message SizeConstraint { oneof constraint { uint64 FIXED = 1; SizeRange RANGE = 
 message OctetStringOptions { SizeConstraint SIZE = 1; }
 extend google.protobuf.MessageOptions { bool SEQUENCE = 51001; }
 extend google.protobuf.FieldOptions { uint32 BITS = 51002; OctetStringOptions OCTET_STRING = 51003; }
+
+message BooleanOptions { optional bool VALUE = 1; }
+message UnsignedRange { optional uint64 MIN = 1; optional uint64 MAX = 2; }
+message SignedRange { optional sint64 MIN = 1; optional sint64 MAX = 2; }
+message IntegerOptions {
+  oneof constraint {
+    uint64 UNSIGNED_VALUE = 1;
+    sint64 SIGNED_VALUE = 2;
+    UnsignedRange UNSIGNED_RANGE = 3;
+    SignedRange SIGNED_RANGE = 4;
+  }
+}
+message BitStringOptions { SizeConstraint SIZE = 1; }
+message EnumeratedOptions { bool REJECT_UNKNOWN = 1; }
+message Count { oneof source { uint32 PREFIX_BITS = 1; uint64 FIXED = 2; string FIELD_REF = 3; } }
+message SequenceOfOptions {
+  SizeConstraint SIZE = 1;
+  oneof termination { Count COUNT = 2; bool END = 3; }
+}
+message ChoiceOptions { uint32 BIT_OFFSET = 1; uint32 BIT_WIDTH = 2; }
+extend google.protobuf.FieldOptions {
+  BooleanOptions BOOLEAN = 51004;
+  IntegerOptions INTEGER = 51005;
+  BitStringOptions BIT_STRING = 51006;
+  SequenceOfOptions SEQUENCE_OF = 51007;
+  uint64 CASE = 51008;
+}
+extend google.protobuf.EnumOptions { EnumeratedOptions ENUMERATED = 51009; }
+extend google.protobuf.EnumValueOptions { uint64 WIRE_VALUE = 51010; }
+extend google.protobuf.OneofOptions { ChoiceOptions CHOICE = 51011; }
