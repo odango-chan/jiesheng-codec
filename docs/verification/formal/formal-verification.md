@@ -529,6 +529,23 @@ For a well-formed plan define Sites by traversing every typed edge and instantia
 
 The finite checker exercises a toy subset. It does not execute the compiler, exhaust all operators, prove the full ledger, compare production performance or discharge CL-P1–P6. See [complexity assessment](../../design/generic-codec/grammar-coverage.md#complexity-audit).
 
+<a id="quant-proof"></a>
+### 12.18 Proof branches and budget counterexamples · PROPOSED
+
+Use the [definition of R/E/A/F/K/P/B](../../design/generic-codec/grammar-coverage.md#measurement), [instance results](../../validation/nas/nas-schema-mapping.md#quant-nas) and [scalar budget lemma](../../design/schema/semantic-contracts.md#quant-observation). The reference is a controlled expression of common rules. The induction targets the new source contract. Historical budget matching is excluded.
+
+| ID | Obligation | Required negative control |
+|---|---|---|
+| QM-P1 · T0/T1 | Prove the compared binding domains and evidence phases agree. Show coverage or list uncovered rows and faults. Distinguish a selector row from a joined combination. | Inflate the old count by Cartesian expansion or omit the invalid send pattern. |
+| QM-P2 · T2–T4 | Prove each [inferred parameter](../../design/schema/language-design.md#quant-derive) unique at its use. For any unsupported inference give two interpretations with the same evidence. | A SIZE range selects LV, total length alone selects a suffix, or singleton syntax authorizes loss. |
+| QM-P3 · T3/T5–T7 | Refine the directional relation by case and continuation. For the sampled P partition, distinguish the selection history and first rejection. Then split further by value, path, owner and residual when the conclusion depends on them. | Equal projected histories with a different wire key, bit mask, failure offset or discarded interval. |
+| QM-P4 · T5/T6/T8 | Induct over each B prefix. Match the failed request, earlier usage, holds, peaks, live release and publication under exact threshold, one below and simultaneous deficits. | A funded absence becomes exhaustion. Equal totals hide an earlier debit. |
+| QM-P5 · T0–T8 | Justify each shared proof by a simulation over its actual domain. Retain separate obligations for failed paths, ancestor rollback and contracted external effects. | Counting fewer syntax cases as fewer proven theorems without checking their premises. |
+
+**Counting procedure.** For each operation collect distinct pairs of decision history and terminal class before budget injection. Separately, before every charged action collect the trace through that request and the successful selections strictly before it. Deduplicate equal prefixes within the fragment and operation. The sample yields 81 ordinary leaves in each model and 199 versus 245 refusal prefixes. P and B are different partitions. Do not add them to count theorems. The 225 one-sided refusals are input-budget witnesses, not 225 distinct prefixes. A repeated occurrence can visit one site several times.
+
+**Status.** Input partitions and totals are reproducible finite observations. The two schedules share semantic actions and use a toy scalar debit model. Agreement at full funding is conditional on those choices. The comparison omits the remaining ledger dimensions, compiler specialization, repeated-body internals, external calls and full protocol evidence. It establishes neither a lower bound on proof effort nor a speedup. QM-P1–P5 remain open.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

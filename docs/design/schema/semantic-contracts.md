@@ -1337,6 +1337,13 @@ The plan may have a conservative implementation budget, but it must not weaken a
 
 The inequality direction and units must be fixed. Resource claims cannot be omitted from ObsEq without an explicit scope exclusion.
 
+<a id="quant-observation"></a>
+#### 16.4.1 What a cost comparison can refute · PROPOSED
+
+Fix a cost version and initial budget. An observation includes the first refused action and previous successful debits. A single budget that allows one plan to complete but denies its substitute refutes all-budget equivalence. Even equal totals are insufficient if the two schedules debit at different fault boundaries. For one scalar budget, fully funded demands a and b with nonnegative increments distinguish completion from exhaustion at every integer q with min(a,b) ≤ q < max(a,b). Completion here includes reaching a required rejection. This interval does not count differences where both refuse.
+
+The [two-vocabulary measurement](../generic-codec/grammar-coverage.md#measurement) compares illustrative schedules and explicitly projects away some effects. Agreement of the reduced traces does not prove §16.4. Require full refinement only against the chosen new directional source and cost contract. No old Schema or old budget compatibility follows.
+
 ### 16.5 Admissible and rejected domains
 
 Define:

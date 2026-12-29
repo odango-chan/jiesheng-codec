@@ -439,6 +439,21 @@ Declare the selector evidence, length unit and origin, constrained value relatio
 
 The [parameter closure check](compilation-design.md#ld-param) adds no executable author extension. An unsupported relationship needs an explicit design review. Neither an embedded script nor an old Schema rule is a fallback.
 
+<a id="quant-derive"></a>
+### 2.6.10 Derivation by evidence · PROPOSED
+
+An author supplies protocol facts once, directly or via a versioned binding. Use the supported [constraint vocabulary](#declarative-constraints) within the existing source language. No extra ASN.1 input, generated rule IDs or execution script is required. For each parameter distinguish a static result, a generated runtime calculation with explicit prerequisites, and an author decision. A smaller plan does not remove a fact from the third column.
+
+| Domain | Derive statically or generate after the listed evidence | Require from author or Profile |
+|---|---|---|
+| SelectorSpec | A closed object set and component relation can generate reachable rows, check collisions and build an inverse where unique. A declared flag relation can generate a Boolean projection. | Key source, bit ownership, namespace, precedence, direction, unknown treatment and any canonical alias. A value CHOICE alone supplies no tag. |
+| BoundarySpec | SIZE and units give admissible extents. A fixed octet count gives an exact span. With wire order and a unique child return, derive the next cursor. Measure a present value on send. | Unit mapping, determinant representation, byte order, origin, inclusion, exactness and permission for residual loss. A range alone is no prefix. |
+| ExitCheck | Lower supported WITH COMPONENT(S), presence, range or set constraints to guarded tests. For an upper bound m on a specified projection derive saturation at checked m+1. | Owner, direction, physical versus effective projection, failure mapping and semantics of any external constraint. Do not infer a read order from a postcondition. |
+| RepeatSpec | SEQUENCE OF gives an element type. Intersect declared count ranges and case constraints. Derive a minimum width or progress bound when available. | Count encoding or stop evidence, marker ownership, occurrence ranks, recovery and treatment of incomplete tails. SIZE on kept values cannot define physical attempts. |
+| ResultBinding | Resolve field identity, cardinality, explicit presence capability and typed slot shape. From a declared order derive a checked permutation of eligible occurrences. | Alias resolution, output order, duplicate policy, replay guarantees and distinctions the adapter must preserve. A default scalar cannot prove absence. |
+
+A static computation must be unique across all admitted interpretations of its inputs. A dynamic computation needs a unique value at its actual phase. When two legal alternatives still share the available evidence, require a discriminator or exclude the case. For example a fixed three-octet optional field has a known width but its presence may still be undecidable. See [the measured cases](../../validation/nas/nas-schema-mapping.md#quant-nas).
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

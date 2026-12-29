@@ -370,6 +370,13 @@ For a keyed C6 occurrence, reserve the attempt, acquire the C4 evidence once and
 
 On send validate membership, direction and order, measure in the bound dependency order, then emit through the designated owner. A measurement that re-enters a delegate, a sort that changes stable occurrence order, or a fused exit that changes a refusal point requires rejection unless the independent schedule explicitly permits it. Compare the full prefix at each checked action under [the proof plan](../../verification/formal/formal-verification.md#closure-proof).
 
+<a id="quant-runtime"></a>
+### 10.7 Counting actual work · PROPOSED
+
+The [finite comparison](../../validation/nas/nas-schema-mapping.md#quant-nas) is a design experiment. Future instrumentation should distinguish a site from its visits. Record the operation, phase, frame, owner and rule, requested vector, admitted debit, first fault and publication decision. Include the absent path, failed attempts, frame lifetime and peak storage. Keep physical coverage separate from work done while inspecting the same span.
+
+To evaluate fusing adjacent optional decisions, first replay the canonical new schedule with exact and deficient budgets. A constant index can share selection evidence. It may not read an inactive child, skip a charged transition or advance a diagnostic. Compare output, retained values and failures before measuring time. Keep instrumentation internal. No public API change.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

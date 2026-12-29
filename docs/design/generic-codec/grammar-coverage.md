@@ -173,6 +173,27 @@ The [closure contract](../schema/semantic-contracts.md#closure) counts an indepe
 
 **Verdict.** The design removes duplicate ways to express layout and select a target. It localizes each transition so it can be proved once per owner and reused under explicit premises. Total implementation and proof complexity remain unmeasured. Before claiming a net reduction compare equally supported declarations under identical budgets. Record effective rows, dependency and call edges, distinct action and failure sites, proof cases, peak live state and work. Include rejected paths and worst-case repetition. A callback that restores an unrestricted interpreter invalidates the reduction.
 
+<a id="measurement"></a>
+### 6.6 Measuring a reduction · PROPOSED
+
+Compare **the same directional rule** with two schedules. The [eleven-form reference](https://github.com/odango-chan/jiesheng-codec/blob/610c66c652571d5e7855bdb3ef2e8c2b59e6a1f0/docs/design/schema/semantic-contracts.md) supplies constructor identities and charging categories. The [six-form baseline](https://github.com/odango-chan/jiesheng-codec/blob/bcdab61f76e0367423f947540791448f0be5613a/docs/design/schema/semantic-contracts.md#closure) supplies the closed domains. Re-express the agreed rule in each vocabulary. A disputed old binding is never the oracle. The [instance audit](../../validation/nas/nas-schema-mapping.md#quant-nas) fixes the input sets and scope. No legacy compiler, generated Rust or historical performance log is involved.
+
+Count within a fragment and operation, then sum across disjoint namespaces. Union across inputs *within* a namespace for site counts. Each input is run once per model at full funding. Exclude actions outside the stated fragment.
+
+| Symbol | Counted unit | Boundary of the claim |
+|---|---|---|
+| R | Distinct reached (decision site, successful outcome) pairs, including explicit absence and ranked Skip | Count factored selector and guard rows. Checks that only reject are not rows. A join of row sets is a different quantity. |
+| E | Distinct direct (producer, consumer) dependencies for values, frame facts and guard control, including inputs | Omit implicit sequence, containment and entry edges, transitive closure and runtime multiplicity. This is a semantic graph. |
+| A | Visits to named actions including owner steps, transfers, stops and checks through the first fault | Report total visits and the longest trace. A byte span is one access here regardless of size. |
+| F | Distinct reached non-budget failure sites | A site is local to one fragment and operation. It may cover multiple byte offsets. Exclude injected resource denials. |
+| K | Distinct sites charged on at least one path | A separate visit count captures repeated charges. Uncharged projections are still actions. |
+| P | Distinct ordered selection histories paired with success or first non-budget fault site | A lower bound on case analysis in the sample. Values inside one branch are abstracted. No count of Lean goals is implied. |
+| B | Distinct possible first-refusal prefixes, including the next charged action and only the decisions already made | Separately estimate the extra budget proof splits. A failed selector charge cannot see its future row. |
+
+**Schedule conventions.** The two models share protocol work by construction. Count one model unit per charged action, including structural entries and transfers marked as chargeable. A missing initial prefix fails before its read debit. A pure result handoff, returned value, direct slot projection or final stop has no separate debit in this experiment. Logical tests, accesses and classification sites are atomic. Do not interpret units as calibrated costs, byte coverage, latency or the full eight-dimensional ledger. Excluding structural actions gives a control for how much of the difference comes from the schedule. It is not permission to erase their charges.
+
+**Decision rule.** Report equal-domain differences before considering throughput. If one side refuses where the other can proceed, a budget-preserving substitution fails for that schedule. Keep the new independent cost contract or prove a separate optimization against it. Fewer grammar tags alone cannot justify a smaller proof plan. See [quantitative proof obligations](../../verification/formal/formal-verification.md#quant-proof).
+
 ## 7. From local lemmas to the whole design
 
 Use S for the source, D for the bound plan, d for direction, x for input and Q for budget. Src and Plan denote independent relations. Never generate both expectations with one translator. Observation O covers values or bytes, presence, retained information and end on success, or stage, class and location on failure. Compare sets when multiple outcomes are permitted.
