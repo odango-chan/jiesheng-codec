@@ -1,0 +1,41 @@
+name: Proto option naming POC
+on:
+  push:
+    branches: [dev]
+    paths: ['.github/workflows/proto-option-naming-poc.yml']
+jobs:
+  protoc:
+    runs-on: ubuntu-latest
+    steps:
+      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler python3-protobuf
+      - name: Verify option names and scope
+        shell: bash
+        run: |
+          set -eu
+          protoc --version
+          mkdir -p /tmp/nas-poc
+          cd /tmp/nas-poc
+          cat > nas_options.proto <<'EOF'
+          syntax = "proto3";
+          package nas;
+          import "google/protobuf/descriptor.proto";
+          message Framing { uint32 TLV = 1; }
+          extend google.protobuf.FieldOptions {
+            uint32 BITS = 50001;
+            Framing M = 50002;
+          }
+          EOF
+          for scope in nas nas.fivegmm; do
+            for style in qualified short; do
+              prefix=""
+              if [ "$style" = qualified ]; then prefix="nas."; fi
+              printf 'syntax = "proto3"; package %s; import "nas_options.proto"; message Example { uint32 value = 1 [(%sBITS)=4, (%sM).TLV=46]; }\n' "$scope" "$prefix" "$prefix" > example.proto
+              protoc -I. -I/usr/include --descriptor_set_out="$scope-$style.pb" example.proto
+            done
+            cmp "$scope-qualified.pb" "$scope-short.pb"
+          done
+          printf 'syntax = "proto3"; package unrelated; import "nas_options.proto"; message Example { uint32 value = 1 [(M).TLV=46]; }\n' > example.proto
+          if protoc -I. -I/usr/include --descriptor_set_out=negative.pb example.proto; then
+            echo "Unexpected success"; exit 1
+          fi
+          echo "PASS: uppercase options, same and child scope, descriptor equivalence, unrelated scope rejection"
