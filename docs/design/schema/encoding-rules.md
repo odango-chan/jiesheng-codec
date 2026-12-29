@@ -461,3 +461,16 @@ TV4 expands to TV. Category 1 also supplies a four-bit value. HEADER and SPARE s
 Apply a value-octet default before adding the selected frame. A tag changes total extent. A shared nibble uses the already authorized carrier. It cannot debit another full octet merely because another component also appears. Preserve the original positions, masks and ownership of the charge. A header template has no independent wire event.
 
 Decode a length only within the parent. Before entering the child check the selected bounds and available remainder in the original order. Encode measures the actual child independently. Check representability before narrowing a length, and never truncate a supplied value to fit. If a one-octet interval permits 256 in the source, retain the conflict. Do not turn it into a second indicator read. See [the NAS cases](../../validation/nas/nas-schema-mapping.md#inherit-nas).
+
+<a id="bit-encoding"></a>
+### 7.8 Anchors and allocation direction · PROPOSED
+
+Let o be the one-based octet in the active region, m the one-based MSB counted from its low bit, and w the positive width. Define s = 8(o−1) + 8−m. A field occupies [s,s+w). Read from m down to 1, then from 8 down to 1 in successive octets. Its last octet is ceil((s+w)/8). Compute with checked arithmetic. Preserve the active region and actual parent limit. A relative tail has its own origin. A missing octet outside an allocated record supplies no origin.
+
+Start at octet 1 with eight free bits. An explicit anchor overrides the prediction. It resets the next position using the actual end. Reserve fixed masks before checking positions. Do not skip holes implicitly. Reject any predicted collision, out-of-range position or missing required anchor.
+
+* HIGH uses the next stream offset, initially zero. After a field the offset is s+w.
+* LOW uses the next octet and the number u of low bits already allocated there. Initially u = 0. Predict m = u+w only when m ≤ 8. After a single-octet field set u = m. At m = 8 advance one octet and reset u. An explicit crossing disables prediction until the next anchor.
+* Allocation runs once over declarations. A missing optional value cannot shift a later slot. Test available carriers separately at runtime. For two disjoint masks in one carrier, merge only authorized bits. A shared physical acquisition is charged once. Preserve each logical event and its original priority.
+
+[Admission](compilation-design.md#ld-bit) · [Concrete carriers](../../validation/nas/nas-schema-mapping.md#bit-carriers)

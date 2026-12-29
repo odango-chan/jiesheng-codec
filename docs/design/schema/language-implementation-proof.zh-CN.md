@@ -24,6 +24,8 @@
 
 [SY-P1–P6](../../verification/formal/formal-verification.zh-CN.md#syntax-proof) · [书写](language-design.zh-CN.md#syntax-author) → [展开](compilation-design.zh-CN.md#ld-syntax) → [执行](../generic-codec/rust-runtime.zh-CN.md#syntax-runtime) → [字段证据](../../validation/nas/nas-schema-mapping.zh-CN.md#syntax-nas)
 
+[BT-P1–P6](../../verification/formal/formal-verification.zh-CN.md#bit-proof) · [排位](language-design.zh-CN.md#bit-author) → [位宽](type-system.zh-CN.md#bit-types) → [掩码](semantic-contracts.zh-CN.md#bit-contract) → [加载](compilation-design.zh-CN.md#ld-bit) → [执行](../generic-codec/rust-runtime.zh-CN.md#bit-runtime) → [证据](../../validation/nas/nas-schema-mapping.zh-CN.md#bit-tests)
+
 [PB-P1–P6](../../verification/formal/formal-verification.zh-CN.md#surface-proof) · [写法](language-design.zh-CN.md#surface-author) → [归一化](semantic-contracts.zh-CN.md#surface-contract) → [诊断](compilation-design.zh-CN.md#ld-surface) → [执行](../generic-codec/rust-runtime.zh-CN.md#surface-runtime) → [生成类和跳转](../../validation/nas/nas-schema-mapping.zh-CN.md#surface-nas)
 
 [IH-P1–P6](../../verification/formal/formal-verification.zh-CN.md#inherit-proof) · [默认值](language-design.zh-CN.md#inherit-author) → [加载](compilation-design.zh-CN.md#ld-inherit) → [共享执行](../generic-codec/rust-runtime.zh-CN.md#inherit-runtime) → [编译证据](../../validation/nas/nas-schema-mapping.zh-CN.md#inherit-pb)

@@ -30,6 +30,8 @@
 
 [保留语法](nas-schema-mapping.zh-CN.md#syntax-nas) · [PB 示例](nas-schema-mapping.zh-CN.md#syntax-pb) · [653 条规则](syntax-rules-v8.csv) · [1,930 条声明](syntax-declarations-v8.csv)
 
+[位布局审计](nas-schema-mapping.zh-CN.md#bit-nas) · [字段](bit-fields-v8.csv) · [所有者](bit-types-v8.csv) · [枚举](bit-enums-v8.csv) · [固定区](bit-fixed-v8.csv) · [配对](bit-pairs-v8.csv)
+
 [三种 PB 写法](nas-schema-mapping.zh-CN.md#surface-nas) · [逐字段声明](surface-fields-v8.csv) · [变异样例](surface-errors-v8.csv)
 
 [继承与 Python 证据](nas-schema-mapping.zh-CN.md#inherit-nas) · [头部示例](nas-schema-mapping.zh-CN.md#inherit-pb) · [461 个所有者](inherit-inventory-v8.csv) · [1,930 个字段](inherit-fields-v8.csv) · [427 个位置](inherit-domains-v8.csv)

@@ -30,6 +30,8 @@
 
 [Retained syntax](nas-schema-mapping.md#syntax-nas) · [PB examples](nas-schema-mapping.md#syntax-pb) · [653 rules](syntax-rules-v8.csv) · [1,930 declarations](syntax-declarations-v8.csv)
 
+[Bit audit](nas-schema-mapping.md#bit-nas) · [Fields](bit-fields-v8.csv) · [Owners](bit-types-v8.csv) · [Enums](bit-enums-v8.csv) · [Fixed regions](bit-fixed-v8.csv) · [Pairs](bit-pairs-v8.csv)
+
 [Three PB surfaces](nas-schema-mapping.md#surface-nas) · [Field declarations](surface-fields-v8.csv) · [Mutations](surface-errors-v8.csv)
 
 [Inheritance and Python evidence](nas-schema-mapping.md#inherit-nas) · [Prefix example](nas-schema-mapping.md#inherit-pb) · [461 owners](inherit-inventory-v8.csv) · [1,930 fields](inherit-fields-v8.csv) · [427 sites](inherit-domains-v8.csv)

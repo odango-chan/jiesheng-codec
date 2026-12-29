@@ -2549,6 +2549,99 @@ Buf 1.76.0 命中下表所测 PB 引用。要求目标文件正确，且目标�
 
 推荐 A。沿用 H3 写法，每个带注解字段只写一个聚合选项，聚合内部格式重复可直接定位，候选描述符也最小。跨聚合的歧义赋值仍需源码检查。B 需具备合并前检查并证实编辑收益后再考虑。C 便于独立属性诊断，多参数位置扩张明显，暂不建议全量采用。此取舍不授权迁移。
 
+<a id="bit-nas"></a>
+### 4.1.41 NAS 静态位分配 · 提案与有限测试
+
+R 是固定的 Schema 2.4.0，来源为 ca-schemas `73b5a7c`，使用 Registry v8。A 为采用 H3 默认值的[聚合候选](#surface-nas)。P 增加[类型默认值和显式启用的排位](../../design/schema/language-design.zh-CN.md#bit-author)。三版保留 833 条规则及原存储声明。位清单以 A 为起点，排除前缀已提供的头部坐标。固定区域单独计量。
+
+#### 清单及成本
+
+[854 条字段](bit-fields-v8.csv)涉及 [295 个所有者](bit-types-v8.csv)。其中 813 处给出全部三项参数，28 处给出八位组和位宽，13 处在三项中仅给位宽。841 个锚定字段中，832 个使用局部基点，九个使用相对尾区。保留尾区基点。不得擅自把未定位字段放到第一八位组。
+
+| 参数 | A | 推导 | P 显式保留 |
+|---|---:|---:|---:|
+| bits | 854 | 362 | 492 |
+| at | 841 | 326 | 515 |
+| msb | 813 | 617 | 196 |
+| 合计 | 2,508 | 1,305 | 1,203 |
+
+MSB 的 326 个预测中有 45 个在第 8 位。另有 291 个锚点默认取第 8 位。等价地，先去掉 336 个显式的 8，再去掉 281 个非 8 预测值。原先省略的 41 个 MSB 不计作节省。P 保留的显式位置还包含可推导但精简成本更高的情况。此表只描述该候选，未证明最小性。
+
+| 1,930 个字段的累计步骤 | 字符 | 本步节省 |
+|---|---:|---:|
+| A | 165,044 | — |
+| Boolean 默认值 | 162,148 | 2,896 |
+| 再应用 MSB 默认值 | 159,796 | 2,352 |
+| P 仅字段 | 153,101 | 6,695 |
+| P 加 55 条方向声明 | 154,425 | −1,324 |
+
+沿用上一轮单行口径。净省 10,619 个字符（6.43%）。701 个字段缩短，1,229 个不变，无字段变长。超过 100 字符的字段行由 564 减到 548。P95 从 153 降到 150。含选项定义和固定规则，顶层源文件字节由 1,795,879 降至 1,785,546。含导入的 DescriptorSet 从 1,019,669 降至 1,016,398 字节。这些数字不估算运行时内存或吞吐。
+
+三项参数本身减少 52.03%。计入方向选择后剩 1,258 项。较宽的 [H3 口径](#inherit-nas)还计入扩展标记。移除 1,305 项赋值和 166 个空 F 标记，增加 55 个方向选择，保留 58 个前缀。合计由 6,516 降至 5,100（−21.73%）。该口径排除共享选项库。
+
+<a id="bit-enums"></a>
+#### 位宽取舍
+
+本快照中 362 个 Boolean 字段均占一位。保留原生可选性及全部存在性角色。显式保留 293 个 uint32、五个 uint64、66 个 bytes、24 个嵌套值和 104 个枚举字段的位宽。163 个具有显式上界的整数字段中，129 个与最小正位宽相同，34 个使用更宽的载体。受限的值仍可占据较大槽位。
+
+[枚举台账](bit-enums-v8.csv)记录 93 个枚举类型的命名码与保留区间。用至少一位的二进制长度比较。仅用最大命名码时，54 处相同，50 处被缩窄。加入 PB 保留区间端点后，82 处相同，仍有 22 处被缩窄。QosFlowParameterIdentifier 最大命名码为 7，载体为 8 位。改成 3 位读取会破坏相邻字段定位。PB 命名码可能含占位值。保留号保护 Schema 编号空间。两者都不能定义 NAS 合法发送域或未知码处置。保留原有映射及接收策略。
+
+<a id="bit-carriers"></a>
+#### 顺序、共享载体及固定位
+
+检查全部非空所有者。在有位声明的 295 个所有者中，依次排除 13 个含外框、28 个有真实选择组、119 个有规则或位置依赖的所有者。剩余 135 个包含 454 个字段。直接累加位宽且不重置时，HIGH 错置 361 个字段，LOW 错置 80 个，包含放不下的槽位。有 13 个所有者在两个方向下均无法完整恢复。对每个合格所有者比较显式、LOW 和 HIGH 三种成本，计入方向声明及保留锚点。同成本优先显式，其次 LOW。按[受检排位算法](../../design/schema/encoding-rules.zh-CN.md#bit-encoding)重建。
+
+51 个所有者选择 LOW（推导 315 项，共 328 项），四个选择 HIGH（推导 11 项，共 15 项）。其余 80 个合格所有者保留显式坐标。剩余 515 个八位组位置中，387 个位于排除的所有者，111 个位于未选择排位的合格所有者，17 个用于重置已选所有者中的坐标。不推导可选性。下列完整声明保留原 IE 和固定区域。第 8 位仍显式固定为零。
+
+```protobuf
+message FiveGsRegistrationResult {
+  option (NAS.PACK) = LOW;
+  option (nascodec.v1.nas_ie) = {
+    name: "5GS registration result"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "9.11.3.6"
+    table: "9.11.3.6.1"
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  };
+  option (nascodec.v1.nas_wire) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 1
+      value: 0
+      spec_ref: "TS 24.501 9.11.3.6"
+      notes: "spare/fixed bits: Spare"
+    }
+  };
+  FiveGsRegistrationResultValue five_gs_registration_result_value = 1 [(NAS.F) = { bits: 3 }];
+  bool sms_allowed = 2;
+  bool nssaa_performed = 3;
+  bool emergency_registered = 4;
+  bool disaster_roaming_registration_result_value = 5;
+}
+```
+
+[配对台账](bit-pairs-v8.csv)在相同局部基点比较掩码。共享八位组的 1,289 对中，1,034 对字段不重叠，214 对字段与固定区不重叠，两对固定区不重叠。其余 39 对存在位重叠，涉及六个所有者的 24 个字段。FiveGsMobileIdentity 占 32 对，SorTransparentContainer 占三对，UeParametersUpdateTransparentContainer、PeipsAssistanceInformationTypeParameter、N3iwfIdentifier 和 LpWuspsAssistanceInformationType 各一对。各对使用相同选择器，在原双向守卫下对应不相交的数值集合。536 次配对与码值检查中没有同时匹配。这里只检查局部互斥，未分配码仍需独立处置。保留选择器及显式定位。
+
+[250 个固定区域](bit-fixed-v8.csv)全部显式保留。其中 248 个规定零。ExtendedProtocolConfigurationOptions 指定 1，EcsMcc 指定 15。名称含 spare 或 reserved 的 19 个字段另作检索线索。名称不能决定填充值或接收处置。841 个锚定位置中有 143 个跨八位组，其中 136 个为整八位组宽度，七个宽度不是八的倍数。SnssaiLocationValidityNrCgi 中的 36 位 nr_cell_id 是 P 唯一自动定位起点的跨界字段。空洞后的锚点仍保留。20 位流标签和 12 位 VLAN 标识保留 MSB 4。不得把相对尾区当成绝对位置重叠。
+
+<a id="bit-tests"></a>
+#### 工具链、执行切片与边界
+
+[CI](https://github.com/odango-chan/jiesheng-codec/actions/runs/52557244243) · [源文件树及存根](https://github.com/odango-chan/jiesheng-codec/actions/runs/52557244243/artifacts/18158708491) · [候选行](https://github.com/odango-chan/jiesheng-codec/blob/989bdcee45d43efd75b395bddad9e54ed62a2110/experiments/poc/nas-defaults/packed.csv) · [描述符解析](https://github.com/odango-chan/jiesheng-codec/blob/989bdcee45d43efd75b395bddad9e54ed62a2110/experiments/poc/nas-defaults/packed.py) · [独立重建](https://github.com/odango-chan/jiesheng-codec/blob/989bdcee45d43efd75b395bddad9e54ed62a2110/experiments/poc/nas-defaults/rebuild_bits.py) · [掩码测试](https://github.com/odango-chan/jiesheng-codec/blob/989bdcee45d43efd75b395bddad9e54ed62a2110/experiments/poc/nas-defaults/bit_vectors.py) · [跳转](https://github.com/odango-chan/jiesheng-codec/blob/989bdcee45d43efd75b395bddad9e54ed62a2110/experiments/poc/nas-defaults/navigate.py)
+
+[工作流](https://github.com/odango-chan/jiesheng-codec/blob/989bdcee45d43efd75b395bddad9e54ed62a2110/.github/workflows/nas-defaults.yml)在 Ubuntu 24.04 上执行，使用 protoc 3.21.12、Python 3.12.3、protobuf 4.21.12、Pyright 1.1.405 和 Buf 1.76.0。独立实现按八位组及剩余位数从 A 重新生成全部 1,930 条 P 声明。排位解析器只使用编译后的描述符，无需查阅原坐标。对照沿用基线对出处字符串的排除范围。
+
+* 第一次位置对照发现五处差异。RegistrationRequest、DeregistrationRequestUeOriginating、ServiceRequest、ControlPlaneServiceRequest 和 PduSessionEstablishmentAccept 把缺席 MSB 读成零。在投影前恢复 Profile 默认值后，P 重建元数据有 28 处来源存在性差异，均为原本有八位组但未声明 MSB。台账保留原写法。有效字段及 427 个位置均一致，含 489 个条件引用及八个别名。原始自定义选项有差异。
+* R、A、P 的 461 个类身份、消息形状、1,930 个字段探针和 501 个存根类语法树一致。对 A 和 P，Pyright 各命中 461 个类、1,929 个直接字段和原有 `for` 访问函数。Buf 在 P 命中 427 个 IE 类型、310 个其他消息引用、1,646 个扩展引用、3,454 个参数名、436 个格式及全部 55 个排位选择。这里使用语言服务器请求。前轮 Java 和 C++ 测试覆盖 A，本轮未对 P 重跑。
+
+* 在 55 个选中所有者内，针对 111 个可选或条件位置，分别使用全部存在、可选项全缺席和单项缺席模式。在 170 个去重的所有者与模式组合中检查 1,609 个边界。此处检验静态占位，含协议域外模式。缺席不能移动后继槽位。
+* 对 841 个锚点和 250 个固定区域，比较逐位掩码及按八位组分片。给 13 个未定位位宽提供模拟起点 1、2、17。比较 474,880 个提取样例、14,968 个写入样例、64,000 个固定字节比较和 320,000 个配对字节合并。每次提取遍历一个字节的全部取值，其他字节置零。写入采用边缘值及四种背景字节。动态入口授权不在此项测试内。
+
+* 沿用[局部计费模型](#inherit-pb)，每项检查或动作耗一个工作单位，每个新取得的载体耗一个字节。测试每次取得载体前截断、成功、父级后期失败和 Encode 溢出。另加两个互不相交掩码的续行。4,115 条 Decode 路径和 5,245 条 Encode 路径加配对续行，共 372,805 个预算切点，局部首错、用量、游标及发布一致。颠倒优先级改变 18,392 个结果。对共享载体重复扣费改变 2,500 个定向结果。强制取第 8 位改变 509 个受测掩码。另对 427 个外框比较 235,380 个切点，结果一致。两侧共用事件观察器。这些有限检查未覆盖完整 NAS 引擎、全部错误组合或机器证明。跟踪 [BT-P1–P6](../../verification/formal/formal-verification.zh-CN.md#bit-proof)。
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。

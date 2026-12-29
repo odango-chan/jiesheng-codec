@@ -101,6 +101,13 @@ Flags ::= BIT STRING { first(0), third(2) } (SIZE (3))
 
 Use [the adapter contract](#value-presence) for observed presence and derived values. A Protobuf getter returning 0 cannot select one of these three contracts. A checked length supplied as 0 is still an assertion. A missing assertion contributes no equality test.
 
+<a id="bit-types"></a>
+### 2.3 Width evidence · PROPOSED
+
+A Boolean can default to one bit only for a profile that assigns false and true to the two single-bit codes. Require a wire binding or a checked static allocation context. A host Boolean alone carries no such rule. Keep explicit mappings for other encodings, including multi-bit indicators. An absent optional Boolean and a present false value remain distinct whenever presence is observable.
+
+For a nonnegative identity code map with greatest assigned code h, max(1, bit_length(h)) is a lower bound. Reserved numbers, unmapped codes, range holes, future extensions and carrier padding require independent treatment. Neither a host enum reservation nor a restricted send domain establishes the receive width. Require explicit width or a separately justified fixed carrier. See the [enumeration audit](../../validation/nas/nas-schema-mapping.md#bit-enums).
+
 ## 3. Composite types
 
 | Type | Execution rule | Load check |
@@ -209,4 +216,3 @@ Track these gaps alongside the NAS instances. Reconcile declaration versions usi
 | CHOICE | T-Choice: unique selection and consumption ownership |
 
 Obligations remain open. NAS expressiveness also requires independent protocol mappings and transmit/receive equivalence evidence.
-

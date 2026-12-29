@@ -1472,6 +1472,13 @@ For a versioned syntax s, let N_s map a checked declaration to a typed partial p
 
 For legal inputs require equal bindings, residual obligations and conflicts. For rejected inputs require a mapped cause and owner before publication. An earlier compiler rejection may refine a later admission error. Test that correspondence separately. If descriptor decoding discarded a duplicate, no function of that descriptor alone can distinguish the two sources. Require source evidence for such a guarantee. Execution equivalence still requires [directional simulation](../../verification/formal/formal-verification.md#surface-proof).
 
+<a id="bit-contract"></a>
+#### 16.4.15 Static bit layout relation · PROPOSED
+
+Compare the explicit and inferred records at a common origin. For each field and active branch require the same carrier identity, authorization predicate, ordered bit indices, read and write masks, value mapping, fixed-bit policy and event ownership. Equal width or equal union of masks is insufficient. Swapping two adjacent flags preserves both and exchanges their values. Retain source presence independently of effective equality.
+
+For a carrier x, mask M and aligned value v, a write yields (x AND NOT M) OR (v AND M) within the carrier width. Writes commute on disjoint masks. This says nothing about commuting checks, errors or charges. For overlapping masks require mutually exclusive active writers or a separately justified alias contract. A shorter active parent truncates authorization. It never changes slot allocation. See [BT-P1–P6](../../verification/formal/formal-verification.md#bit-proof).
+
 ### 16.5 Admissible and rejected domains
 
 Define:

@@ -763,6 +763,22 @@ Fix the source version, import closure, policy, generators and tool configuratio
 
 [Tool probes](../../validation/nas/nas-schema-mapping.md#surface-nas) are finite evidence. Definition lookup also depends on workspace layout, indexes and server version. Record target URI and symbol location. Never infer protocol correctness from navigation, generated code or a shared normalizer.
 
+<a id="bit-proof"></a>
+### 12.32 Bit inference and mask ownership · BT-P1–P6 · PROPOSED
+
+Fix the [effective layout relation](../../design/schema/semantic-contracts.md#bit-contract), profile mapping, import closure, declaration order, region origins and budget policy. For every admitted site and activation compare against the original explicit description. Prove the following independently of the converter. Keep rejection cases outside the admitted domain.
+
+| ID | Obligation and negative witness |
+|---|---|
+| BT-P1 · T0–T2 | Preserve the host shape and complete code map. Check single-bit Boolean prerequisites. Narrow an enum to the named-code floor and mutate an absent MSB to explicit zero. |
+| BT-P2 · T1–T3 | Induct on declarations with an anchor reset case. Show each ordered bit list is unchanged. Exercise a gap, a reordered flag and a crossing followed by an unanchored LOW field. |
+| BT-P3 · T3–T4 | Prove one active writer per bit and bounded fixed masks. Intersect numeric selector sets under the same scope. Mutate an alias to enable both arms and remove a nonzero fixed region. |
+| BT-P4 · T5 | Prove extraction independently by bit index for every authorized prefix. Vary relative origins, omit a predecessor and truncate at each touched octet. Preserve range and local recovery. |
+| BT-P5 · T6–T7 | Prove representability checks, scatter, untouched bits and publication independently. Try a value just outside the width. Establish round trips only in the supported domain. |
+| BT-P6 · T5–T8 | For all budgets and continuations preserve event order, charged prefix, first error and parent rollback. Double-charge a carrier or reverse priorities. Refine fragments to bounded runtime operations. |
+
+[Finite NAS checks](../../validation/nas/nas-schema-mapping.md#bit-tests) cover one snapshot, physical masks and local event models. They do not discharge the universal quantifiers or establish a Rust refinement.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

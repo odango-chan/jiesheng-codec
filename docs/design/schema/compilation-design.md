@@ -373,3 +373,11 @@ Identify the exact option definitions and import closure before interpreting any
 2. Run the host compiler. Preserve its primary location and message. For an aggregate error, add the narrowest proven property span. Do not fabricate a column from an error string.
 3. At Load, check role compatibility, required and forbidden parameters, tag capacity, positive widths, references and region authority before plan publication. Collect diagnostics by phase, declaration order and property order. Keep source warnings separate from execution errors.
 4. Normalize once using the [surface contract](semantic-contracts.md#surface-contract). Key reusable compilation results by verified schema, policy and resolved parameters. Preserve the original field-to-source mapping outside execution nodes.
+
+<a id="ld-bit"></a>
+### 9.24 Resolving static bit coordinates · PROPOSED
+
+1. Verify the option version and retain the presence map. Reject unknown directions, zero widths and invalid explicit coordinates. Distinguish independent local records, enclosing carriers, relative tails and unresolved dynamic placements.
+2. Apply the profile width default before [allocation](encoding-rules.md#bit-encoding). With an anchor, resolve the MSB default **before** projecting a use site or interning a plan. An accessor returning zero for an absent property cannot supply this default.
+3. Accept order inference only in a fully classified record. Check declaration order, every field width, anchors, fixed regions, group boundaries and exclusive masks. Exclude dynamic movement, real CHOICE, repetition and unresolved delegation from this candidate. Retain explicit layouts outside that subset. Preserve protobuf optional presence.
+4. Keep source coordinates and resolved masks separately. Revalidate dependent sites after a reorder, insert, type/default change or fixed-region edit. Compare the complete resolved footprint before accepting an automated rewrite. Failure to compact leaves the explicit source available for its usual checks. An invalid explicit packing request is an admission error.

@@ -494,6 +494,11 @@ The [Python comparison](../../validation/nas/nas-schema-mapping.md#inherit-pb) t
 
 After [admission](../schema/compilation-design.md#ld-surface), execution receives resolved arguments, stable field identities and policy references. Keep diagnostic origins in a separate immutable table keyed by use site. No syntax switch, extra read or budget charge belongs in a traversal. Preserve failure order before formatting source details. A host-language keyword may require an accessor in a binding. It cannot rename a field, add a carrier or alter a plan node. Test the [binding and execution obligations](../../verification/formal/formal-verification.md#surface-proof) independently.
 
+<a id="bit-runtime"></a>
+### 10.21 Executing resolved bit layouts · PROPOSED
+
+Consume the [compiled positions](../schema/compilation-design.md#ld-bit) without a direction switch per field. Store immutable relative spans or mask fragments. Keep the active origin, available limit, acquired carriers and staged writes local to the call. Reuse only under the same origin, instance and lifetime. Check availability before a load. Never shift by the host word size. Use bounded fragments for wider values. Preserve sibling bits, fixed values and parent rollback. Coalescing a physical load must preserve logical first failure and all prior charges. No new public API or execution budget dimension follows.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

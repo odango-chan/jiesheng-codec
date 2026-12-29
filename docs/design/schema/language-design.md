@@ -525,6 +525,17 @@ Recommend **A** for new declarations after review. Keep native scalar, enum, rep
 
 B shortens many framed sites. A single form in a single aggregate makes a duplicate visible to the tested compiler. Separate dotted assignments can erase the earlier choice on readback. C repeats the namespace for each attribute. Treat B and C as experiments. Do not mix packages with overlapping extension numbers. Never expose a new value wrapper solely to spell a bit width. The profile owns names and the [compiler](compilation-design.md#ld-surface) owns rejection and versioning.
 
+<a id="bit-author"></a>
+### 2.6.20 Static bit allocation · PROPOSED
+
+Keep [aggregate A](#surface-author). A profile can opt a complete, anchored record into one allocation direction. This selects **positions at compilation**. It never changes the significance of a value or authorizes a read. With no selection, declaration order supplies no coordinates. Keep existing unlocated fields under their layout contract.
+
+* LOW allocates from the least significant free end of an octet. HIGH allocates from the most significant end and can continue across octets. The [encoding rules](encoding-rules.md#bit-encoding) define anchors and barriers.
+* Use the [typed width contract](type-system.md#bit-types). Omit an empty parameter-only option when the record and scalar type determine everything. Preserve a presence marker even with no parameters.
+* An explicit anchor includes an octet. In this profile a missing MSB at an anchor means bit 8. A predicted slot omits both coordinates. Reject a lone MSB. Keep order separate from field numbers and from the runtime presence pattern.
+
+The [NAS experiment](../../validation/nas/nas-schema-mapping.md#bit-nas) adds one message extension. Its spelling and number are experimental. A change of direction, order or width invalidates the affected owner and its use sites. Review the resolved layout diff before migration.
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.
