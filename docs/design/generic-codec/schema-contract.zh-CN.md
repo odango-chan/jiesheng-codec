@@ -458,6 +458,34 @@ CHOICE 的选择器可来自已解析字段或有界前瞻。前瞻不消费位�
 
 以上为候选执行合同，不是运行时验证结果。至此八种核心类型均有首轮语义细化；下一步核对 Option 声明与合同是否一致，并统一 NAS Profile。不得据此宣称全量 NAS 表达能力已经证明。
 
+### 2.19 Option 声明与语义合同一致性审查
+
+以当前 [options.proto](fixtures/layered/core/options.proto) 为依据，逐项对照 §2.16–2.18。CI 通过仅证明已有声明可编译，不证明待补合同可表达。
+
+![核心 Option 覆盖](core-option-coverage.zh-CN.svg)
+
+| 类型 | 已有声明 | 待补合同 |
+|---|---|---|
+| BOOLEAN | VALUE + BITS | 存在性及映射规则 |
+| INTEGER | VALUE / RANGE + BITS | 显式符号表示 |
+| ENUMERATED | WIRE_VALUE / REJECT_UNKNOWN | 未知值策略 |
+| BIT_STRING | SIZE | 可变逻辑长度绑定 |
+| OCTET_STRING | SIZE | LENGTH / BOUNDARY |
+| SEQUENCE | SEQUENCE | 条件及局部边界 |
+| SEQUENCE_OF | SIZE / COUNT / END | 独立长度边界 |
+| CHOICE | BIT_OFFSET / BIT_WIDTH / CASE | 来源与消费归属 |
+
+整改原则：
+
+1. 保留八种核心类型，不新增平行构造器。
+2. INTEGER 增加独立符号表示参数；不能从 Protobuf 标量推断线上补码。
+3. REJECT_UNKNOWN 布尔值不足以表达未知值策略；明确拒绝、协议映射或显式原始值表示，后两者须有对象合同。
+4. LENGTH 与 BOUNDARY 独立于 SEQUENCE_OF 的终止 oneof，允许 COUNT 与长度约束共存。
+5. CHOICE 区分字段引用、独立前缀与有界前瞻；明确消费归属，避免重复声明 CASE。
+6. BITS、WIRE_VALUE、CASE 的显式零与缺失通过 Descriptor 存在性区分；宽度零非法。END=false 与 SEQUENCE=false 不作为有效启用声明。
+
+当前审查发现的是表达缺口，不是已证实的 Codec 缺陷。先完成候选 Option 修订与正反例 CI，再进入 NAS Profile；不修改生产代码或冻结定义。
+
 ## 3. 公共类型与复用
 
 **Registration Request 共享八位组（见本节末尾示例）**
