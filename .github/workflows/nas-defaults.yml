@@ -75,5 +75,6 @@ jobs:
           mkdir -p trial/reference/cmd/comparew
           cp "$P/replay.go" trial/reference/cmd/comparew/main.go
           cd trial/reference
+          gofmt -w cmd/comparew/main.go
           go version
           go run ./cmd/comparew ../R/gen/all.pb ../W/gen/go.pb ../corpus/testdata/nas-codec/samples.csv

@@ -38,6 +38,19 @@ func enc(s *nas.Schema,n protoreflect.FullName,pb []byte)([]byte,string) {
  out,err:=s.Encode(m,nas.EncodeOptions{})
  return out,diagnostic(err)
 }
+// Range reports populated PB fields. Implicit scalar zero does not imply absence on the wire.
+func walk(m protoreflect.Message, hit map[string]bool) {
+ m.Range(func(f protoreflect.FieldDescriptor,v protoreflect.Value)bool{
+   hit[string(m.Descriptor().Name())+"."+string(f.Name())]=true
+   if f.Message()!=nil {
+     if f.IsList() {
+       l:=v.List()
+       for i:=0;i<l.Len();i++ {walk(l.Get(i).Message(),hit)}
+     } else {walk(v.Message(),hit)}
+   }
+   return true
+ })
+}
 func main() {
  a,b:=load(os.Args[1]),load(os.Args[2])
  f,e:=os.Open(os.Args[3]);must(e);defer f.Close()
@@ -46,12 +59,16 @@ func main() {
  unique:=map[string]bool{}
  seen:=map[protoreflect.FullName]bool{}
  counters:=map[string]int{}
+ hit:=map[string]bool{}
+ sample:=0
  checkEncode:=func(n protoreflect.FullName,pb []byte,mode string,wire []byte) {
   x,p:=enc(a,n,pb);y,q:=enc(b,n,pb)
   if p!=q || !bytes.Equal(x,y) || (x==nil)!=(y==nil) {panic("encode mismatch "+mode+" "+string(n))}
   if p!="" {counters[mode+"-reject"]++;return}
   counters[mode+"-ok"]++
-  if bytes.Equal(x,wire) {counters[mode+"-exact"]++}
+  if bytes.Equal(x,wire) {counters[mode+"-exact"]++} else if mode=="same-input" {
+    fmt.Println("NONIDENTICAL",sample,n,len(wire),len(x))
+  }
  }
  check:=func(wire []byte,mode string) {
   x,p:=a.Decode(wire,nas.DecodeOptions{});y,q:=b.Decode(wire,nas.DecodeOptions{})
@@ -63,11 +80,13 @@ func main() {
   counters[mode+"-ok"]++
   if mode=="raw" {
    seen[n]=true
+   walk(x.Message.ProtoReflect(),hit)
    checkEncode(n,pb,"same-input",wire)
   }
  }
  for _,r:=range rows[1:] {
   wire,err:=hex.DecodeString(r[8]);must(err)
+  sample++
   check(wire,"raw")
   if unique[string(wire)] {continue};unique[string(wire)]=true
   for i:=0;i<len(wire);i++ {check(wire[:i],"prefix")}
@@ -87,5 +106,9 @@ func main() {
    checkEncode(n,marshal(m),"single-default",nil)
   }
  }
+ var keys []string
+ for k:=range hit {keys=append(keys,k)}
+ sort.Strings(keys)
+ for _,k:=range keys {fmt.Println("POPULATED",k)}
  fmt.Println("REPLAY",len(rows)-1,len(unique),len(seen),counters)
 }
