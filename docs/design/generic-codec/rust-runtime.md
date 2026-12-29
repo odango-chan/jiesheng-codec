@@ -266,6 +266,18 @@ On error, retain the diagnostic offset. Undo tentative facts, claims, cursor and
 - **Exit.** Return the exact list end to the sequence. Validate its suffix, then close the parent region. Scope all component facts to their own item. Publish only after parent checks. On failure unwind tentative items, facts and staged writes. Retain diagnostics and charges under [receiver recovery](#rx-frame).
 - **Send.** Validate branch identity, checked item count and measured lengths before writing a shared control octet. Use checked integer conversions. Reuse the selected row across measurement and emission. No inactive vector contributes a length or consumes budget for its elements.
 
+<a id="match-frame"></a>
+
+#### 10.2.4 RV-03/04/05 · Scoped summaries · PROPOSED
+
+`MatchPlan` stores the resolved owner, repeated edges, typed branch guard, comparison, cap and diagnostic rule. It is immutable. `MatchFrame` belongs to one call and one owner path. It stores a bounded counter and witness paths. A path uses original physical indices. No borrowed payload survives its child frame.
+
+1. At entry initialize each counter to zero. Stage contributions only after length, branch, value and occurrence checks. A skipped item consumes its authorized extent without adding a match. A selected send alternative contributes once, even if measurement and emission visit it twice.
+2. At child exit run local checks in declared order. Publish no local flags to a sibling. On Keep merge only the requested parent contribution. To preserve the first excess witness, retain at most the first k matching paths in order per staged summary. With parent count a<k, a crossing child supplies its (k−a)th match. A final count alone cannot locate that match.
+3. Check [§4.3.2](../schema/semantic-contracts.md#match-count) before owner commit. On failure restore the checkpoint, including tentative merged paths. Preserve the finding and charges. An outer skip discards all inner contributions. A saturated counter does not license early success, dropping later faults or skipping charges.
+
+For fixed plans, charge per visited edge, predicate, merge and witness copied. Bound live path storage by the sum of cap × maximum path size over active summaries. Reject plans beyond configured limits. Never store these counters in a shared ProfilePlan or retain them across calls.
+
 ### 10.3 Decoded result and optional views
 
 V1 proposes one complete bounded message per call. `DecodedMessage` owns the typed value, consumed bit count and required retained data. A partial stream needs a separate framing decision. Views are derived from the result. They do not change wire acceptance or add another protocol operation.

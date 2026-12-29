@@ -456,6 +456,28 @@ Evaluate in declared order after the tail check and before committing the scope.
 - `FollowedBy(X,a,b)` requires only ∀i < size(X), X[i]=a ⇒ i+1 < size(X) ∧ X[i+1]=b. Check pending a at exit. Bind X explicitly to wire order, effective receive order or emitted order. Never infer the converse or silently weaken AdjacentPairs.
 - Charge one check plus each inspected slot or key. Empty check lists add no work. A cycle or an absent direction policy is a Load error.
 
+<a id="match-count"></a>
+
+### 4.3.2 RV-03/04/05 · Bounded matches at scope exit · PROPOSED
+
+**Expressiveness.** C2 supplies a check point. C4 exposes a typed alternative. C6 preserves ordered occurrences and physical indices. The existing COUNT terminates a list. AtMostOne tests distinct presence slots. Pair checks inspect neighboring keys. None of these definitions specifies how to select a subset by payload value across nested repetitions. A placeholder for a typed predicate does not specify that computation.
+
+Keep the constructor grammar. Add one expression to the C2 ExitCheck vocabulary. Let s be one owner instance. Let π be a fixed, finite, downward field path with explicit repeated steps. Let X be its ordered projection from s, retaining multiplicity and original paths. On receive include effective items only. On send use proposed emitted items only. Let P be a total typed test on one reached item, and k a positive, representable static cap.
+
+```text
+CountWhere(s, π, P, k) = min(k, Σ(i < size(X)) indicator(P(X[i])))
+a₀ = 0
+aᵢ₊₁ = if P(X[i]) and aᵢ < k then aᵢ + 1 else aᵢ
+merge(a,b) = if b ≥ k − a then k else a + b
+```
+
+- Use branch membership, guarded scalar comparisons and finite Boolean combinations. A different active alternative fails its guard without reading the inactive value. A missing required value in an active branch is an error. An absent optional collection contributes zero only under an explicit empty projection. Unknown knowledge never becomes zero.
+- Compare the result only at thresholds preserved by saturation. Existence uses k=1. An upper bound m requires k>m. Reject exact-total uses that can exceed k. Two tests sharing an owner may combine their results. A parent may combine a declared child summary exactly once on Keep. Never read a closed sibling frame or group by equal field values.
+- This is an exit observation. It changes no wire position, layout or list termination. Evaluate the reference predicate over the completed projection. A streaming implementation must agree on result, witness, error order and metering. After saturation continue normal framing, validation and charging.
+- Keep the first path reaching each threshold. For a forbidden conjunction of two existence facts report the later of their first witnesses in traversal order and retain both paths. A failed upper bound points to the first excess match. Charge each visited step, comparison, merge and required witness under §7. Use bounded path storage.
+
+**Failure.** A false check carries its RuleId and witness under §4.3.1. Only a declared receive mapping from that specific violation to a local syntax event may invoke [§4.7.1](#receive-policy). Missing dependencies, resource errors and other failures cannot be caught by matching the error class alone. On rollback discard contributions, never spent budget. A larger domain outside s requires a separate evidence obligation.
+
 ### 4.4 BoundedRegion and length semantics
 
 BoundarySpec contains source expression, unit (bits or octets), origin (after prefix, at field start, parent start, or another explicit anchor), inclusion policy (prefix/header/trailer), arithmetic width and overflow policy, exactness policy, and maximum permitted length.

@@ -603,6 +603,61 @@ C3 body → C2(control #3/#4/#5, C4(op), C5(P #8), C5(Q #9/#10), exit)
 - 对 64 对逐一从集合 {0} 开始。每个完整项加 3–257 中一个宽度，每个标识加 1。再加控制宽度 1 及每种允许的 T。逐个 16 位 L 比较集合成员关系和最小最大和构成的区间。4,194,304 次比较全部一致。91,598 次满足算术边界。此处未检查组件语义或外层上界。
 - 独立长度与游标计算符合 [P01 向量](placement-vectors.json) 的 6 个正例、3 个负例。六个单规则正例的 44 个真前缀均未达到精确完成，包括每例的空前缀。此处仅检查分帧。未运行生产 Codec 测试或机械化证明，未据此移除 Placement。
 
+<a id="flow-cases"></a>
+
+### 4.1.13 NAS-R05 · QoS Flow Descriptions · 提案
+
+**问题。** 当前源声明和通用模型能否同时表达重复描述内部的值关系和跨描述合计？对照 [TS 24.501 V19.6.2 表 9.11.4.12.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1063)、[注 1–2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[Profile #27 §8.5](https://github.com/odango-chan/jiesheng-codec/pull/27)及 [FM-P1–P7](../../verification/formal/formal-verification.zh-CN.md#match-proof)。
+
+#### 扩展语言前的源证据
+
+使用 73b5a7c 的 Schema 2.4.0 及 9b825fa 中的 Registry v8。关联[描述](../../../examples/NAS/schema/nas_5gsm_ies.proto#L1999-L2109)、[值联合](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2111-L2227)、[七个参数 ID](../../../examples/NAS/schema/nas_5gsm_common.proto#L213-L221)及[布局](../../../examples/NAS/schema/nas_rules.proto#L692-L763)。按出现位置绑定角色及方向。三个直接 79 使用点是[修改请求 #11](../../../examples/NAS/schema/nas_5gsm.proto#L217-L232)、[建立接受 #18](../../../examples/NAS/schema/nas_5gsm.proto#L1175-L1190)和[修改命令 #12](../../../examples/NAS/schema/nas_5gsm.proto#L2365-L2380)。均采用可选 TLV-E。其 SEMANTIC_ONLY 适用性条件不执行参数检查。
+
+| 源 → 当前 IR | 证据与缺口 |
+| --- | --- |
+| [COUNT](../../../examples/NAS/schema/nas_rules.proto#L1960-L1986) → C6 | 按发送项数或删除时的零计数。全局 0–63 未限定新建和修改的下限及 E。按（操作，E）特化 [LD-C](../../design/schema/compilation-design.zh-CN.md#ld-c)。 |
+| 参数 ID → C4 和[类型化值](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2265-L2323) | ID 04/05 选择 #6/#7，数值字段为 #2。ID 07 选择 #9。逐项类型不能关联两项。不透明未知分支不提供 MFBR 或 EBI 事实。 |
+| [MO 条件](../../../examples/NAS/schema/nas_rules.proto#L1837-L1860) → C5 | BOTH 和 BICONDITIONAL 绑定 EBI 分支。发送要求为 `hasEBI ⇒ direction ≠ MO`。无条件等价会误要求网络必带 EBI。若仅在已选分支内求值，缺失情形在那里不可达。判断运行时缺陷前须先确定守卫位置。 |
+| [现有一致性种类](../../../examples/NAS/nascodec/v1/nas_options.proto#L694-L728) → C2 | 仅靠配对和互斥无法区分键序列相同而速率数值不同的输入，也无法统计选中的孙级项。[COUNT 来源](../../../examples/NAS/nascodec/v1/nas_options.proto#L619-L624)仅为常量或编码项数。二者均未给出筛选后的聚合。 |
+
+**拟议计划。** 保留线布局树。通过 [LD-M](../../design/schema/compilation-design.zh-CN.md#ld-m) 给 C2 增加 [CountWhere](../../design/schema/semantic-contracts.zh-CN.md#match-count)。这是源声明修订提案。未静默替换 v8 规则。下列记法使用声明字段号。
+
+```text
+C3(IE value) → C2(C6(#1 descriptions until end), check B)
+description[i] → C2(QFI #1, op #2, E #3, n #4, C6(#5 parameters, n), check U,D)
+parameter[j] → C2(ID #1, L8 #2, C3(L8, C4(ID), Exact))
+U = CountWhere(description[i], #5[*], case #6 AND #6.#2 = 0, 1)
+D = CountWhere(description[i], #5[*], case #7 AND #7.#2 = 0, 1)
+B = CountWhere(IE, #1[*].#5[*], case #9, 16)
+request → NOT(U = 1 AND D = 1)
+local bound → B ≤ 15
+```
+
+两个局部标志使用同一投影。B 在已接受的所属实例上独立计算。已知值畸形不得回退到不支持 ID 的丢弃规则。完整 UE 谓词需要外部状态。不得用不同 QFI 数量、描述数或连续消息计数之和替代。
+
+#### 独立评审观察项
+
+十六进制片段采用从零起算的字节偏移及排他终点。速率比较固定请求适用性。每例隔离所测谓词，不推导完整流程通过。
+
+| ID | 输入或变异 | 应观察到的结果 |
+| --- | --- | --- |
+| FM-01 | `79 00 0D 01 60 02 04 03 01 00 00 05 03 01 00 00 7B 00 01 80` | 单条描述 [3,16)。零数值始于 9 和 14。发送拒绝。可选 IE 接收时在位 112 报语法错误，撤销该 IE，于位 128 的 7B 前恢复。 |
+| FM-02 | FM-01，偏移 15 → 01 | 键、计数、单位和宽度相同。下行速率变为非零。无双零违规。 |
+| FM-03 | `79 00 10 01 60 01 04 03 01 00 00 02 60 01 05 03 01 00 00` | 描述 [3,11) 与 [11,19) 分别通过此检查。无跨实例配对。 |
+| FM-04 | `79 00 10 01 60 03 04 03 01 00 00 FE 01 FF 05 03 01 00 00` | FE 未支持时丢弃 [8,11)。物理计数 3。见证索引 0 和 2。在偏移 17 诊断，于 19 恢复。 |
+| FM-05 | 交换 FM-01 中的 04 与 05，另测将 04 改为 02 | 换序仍违规。保证速率不匹配。接收单位 00 且数值 0001 时仍为正速率。 |
+| FM-06 | `01 20 40`、`01 40 00`、`01 60 00` | 仅删除满足头部谓词。非空扩展的 E=0。错误 L8 不产生零值事实。 |
+| FM-07 | `07 01 50` | EBI 5。UE 发起的 5GSM 发送失败。网络未携带时通过此方向检查。接收动作需独立依据。 |
+| FM-08 | 16 个不同描述路径，除末项外各有一个类型化 EBI。末项再加一个。 | 15 → 16。首次超限路径为描述索引 15。仅检查出现次数，不假定标识分配或唯一性。 |
+| FM-09 | 原有 14 项新增一项，对照原有 15 项新增相同一项 | 局部贡献均为 1。外部总数分别为 15 和 16。已有一项替换为一项时总数不变。 |
+| FM-10 | 暂存使计数超限的子项，再撤销。另测预算失败。 | 匹配与见证均不泄漏。授权丢弃保留计费。资源失败中止且不发布结果。 |
+
+#### 有限证据及边界
+
+- 对操作 1–3 比较两种 E 和全部 64 个计数。头部谓词允许 384 组中的 63 + 1 + 126 = 190 组。单看 v8 计数来源及范围允许 258 组。68 项差异涉及 E 和下限。该结果不代表实际解码器行为。
+- 在七种事件上枚举长度 0–6（上下行 MFBR 各为零或正值、EBI、其他、丢弃）。用 137,257 条序列比较首次见证标志和独立存在性判断。对包括空侧在内的 937,924 种切分，在切分处重置两个标志。合并两条描述搜索会误报 72,030 次。此为含重复事件的抽象投影，不声称都是合法报文。
+- 比较 16 条描述上的 65,536 种二值贡献模式。三个子项大小均取 0–16，比较两种合并顺序和直接连接的前 16 条路径，再省去中间子项。全部 4,913 个三元组一致。上述比较及 FM-01–04 偏移计算未执行 Codec，也未完成形式化义务。
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。

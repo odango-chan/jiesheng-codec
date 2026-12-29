@@ -67,6 +67,8 @@ SEQUENCE declaration order is independent of Protobuf field numbers. NAS optiona
 
 SEQUENCE_OF SIZE constrains cardinality without emitting a Count field. A prefix, earlier fact, constant or bounded end may terminate repetition. Preserve the difference between a selected empty collection and an absent branch. An allowed zero executes no child. A positive minimum excludes zero even if the count field represents it. Count controls item completion within the active limit. Only the owner of a region checks its final remainder. Zero-width items require a decreasing bounded count. Exhaustion loops require positive progress. See [§4.7.2](semantic-contracts.md#count-domain).
 
+A [bounded match count](semantic-contracts.md#match-count) is a check-local natural in [0,k]. It has no wire field or object slot. Its input is an ordered collection of typed occurrences. Equal values at different physical paths remain different occurrences. Selecting a branch establishes access to that branch's payload only.
+
 A CHOICE holds exactly one active value alternative. A Selector produces one typed key, possibly a tuple. Each component has a domain and a source. Keep bit width and format when numeric values coincide. A shared view borrows bits from one physical owner. The parent may consume and lend the view, or probe and let the branch consume. An independent prefix has its own consumer. Encode checks the full key against the object. An authorized skip creates no oneof member. See [§4.5](semantic-contracts.md#choice-key).
 
 | Candidate vector | Expected |

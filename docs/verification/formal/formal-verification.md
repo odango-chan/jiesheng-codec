@@ -221,6 +221,32 @@ Use [§4.7.2](../../design/schema/semantic-contracts.md#count-domain), [LD-C](..
 
 **Instance obligations.** Use the [NAS rows and witnesses](../../validation/nas/nas-schema-mapping.md#qos-cases). Show that each component set is reset for the next filter. Check sender prohibitions independently from NAS-R01 receiver dispositions. With insufficient resources require no success or partial result. A specific structural diagnostic assumes enough budget to observe it. The finite comparisons exclude procedure state, unsupported components and runtime refinement. No proof is discharged here.
 
+<a id="match-proof"></a>
+
+### 12.5 NAS-R05 · Scope, bounded matching and composition · PROPOSED
+
+Use [§4.3.2](../../design/schema/semantic-contracts.md#match-count), [LD-M](../../design/schema/compilation-design.md#ld-m), the [Rust frame](../../design/generic-codec/rust-runtime.md#match-frame) and [NAS witnesses](../../validation/nas/nas-schema-mapping.md#flow-cases). T0/T1 compare a declared source with its lowering. For the remaining obligations assume admitted bindings, finite typed projections, a valid owner region and explicit receiver policies. Successful completion requires sufficient budget. Include unavailable facts, malformed children and exhaustion in the failure domain.
+
+| Obligation | Argument and observation | Counterexample |
+| --- | --- | --- |
+| FM-P1 · T0/T1 | Trace role, owner path, alternative, value slot, cap, comparison and disposition from source to IR and plan. Reject missing required summaries. Compare the source independently with the clause. | A network permission becomes mandatory presence. A global counter replaces a per-description check. |
+| FM-P2 · T2/T4 | Prove the typed guard dominates the payload read. For positive rate scales, a decoded rate is zero iff its magnitude is zero. Prove a nonselected, absent or discarded item gives no witness. | Unit zero versus magnitude zero. Equal payload under a different ID. |
+| FM-P3 · T3/T4 | Induct over the ordered effective prefix. The accumulator equals the capped match count. The witness sequence is the first k matching physical paths. Prove the merge lemma below. | Deduplication, double merge, losing the first excess position. |
+| FM-P4 · T3/T5 | Compare DecSpec to a per-owner existential pair and a separate collection sum. Split Keep, authorized Skip and failure. Observe original indices, offending offset, effective IE presence, parent end and retained charges. | Combining zero witnesses across siblings or dropping only the offending rate when the optional IE owns recovery. |
+| FM-P5 · T6/T7 | Start from EncSpec over proposed output items. Show direction and rate checks precede publication, and measurement plus emission contributes once. Restrict inverse properties to the common send and receive domain. | A discarded parameter reappears or a prohibited EBI reaches output. |
+| FM-P6 · T8 | Simulate frame entry, staging, merge, discard and exit. Decrease remaining path work and list measures. Inject failure before each charge, copy and commit. Prove rollback, isolation and checked saturation. | Concurrent calls share a counter or a later malformed item is hidden after saturation. |
+
+**Merge lemma.** Let A and B be consecutive sequences of matching paths and take(k,X) retain the first k entries. For concatenation ++,
+
+```text
+take(k, A ++ B) = take(k, take(k,A) ++ take(k,B))
+min(k, a+b) = min(k, min(k,a) + min(k,b))
+```
+
+Split on whether A already reaches k. Otherwise exactly k−size(A) places remain. Apply the same argument inductively to committed children. Order matters for witnesses. Equal totals do not establish equal diagnostics. The two existence flags reset at each description and never use this merge across descriptions.
+
+**FM-P7 · Scope limitation.** Fix identical message bytes and plan. Let two admissible prior states differ in the number of retained contributions outside this message. An independent addition to 14 and 15 gives different answers to the UE bound. A deterministic function of those bytes and plan returns one answer. Therefore a local pass cannot imply global compliance without a completeness premise. The arithmetic example is conditional on admissible states and an independent addition. The procedure layer must establish that premise, identity scope and update semantics. This is an external obligation, outside the Codec refinement theorem. All tasks remain proposed.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

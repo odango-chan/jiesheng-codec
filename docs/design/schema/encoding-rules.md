@@ -193,3 +193,24 @@ message PduAddressExcerpt {
 ```
 
 Candidate contract: indicator 1 is equivalent to address presence; do not apply equivalence automatically to other C fields. Necessity does not imply converse prohibition. Unknown is not false. Dependencies have explicit scope; repeated instances are independent. The excerpt shows object structure only, not complete layout or final options; no compilation or tests were performed.
+
+<a id="match-authoring"></a>
+
+### 7.1 Constraints on repeated values · NAS-R05 · PROPOSED
+
+The current CHOICE and SEQUENCE OF declarations expose the items. A constraint must also name the owner of the comparison. The following notation illustrates a [bounded match count](semantic-contracts.md#match-count) inside a SEQUENCE exit check. It introduces no Protobuf field and writes no bits.
+
+```text
+ON EXIT Description WHEN role = Request
+  U = CountWhere(self.parameters[*], case Up   AND Up.value   = 0, cap=1)
+  D = CountWhere(self.parameters[*], case Down AND Down.value = 0, cap=1)
+  REQUIRE NOT (U = 1 AND D = 1)
+
+ON EXIT Collection
+  B = CountWhere(self.descriptions[*].parameters[*], case Identity, cap=16)
+  REQUIRE B <= 15
+```
+
+The first owner is one description, even if another has the same identifier. The second owner is the enclosing collection. Bind the projection to outgoing items for Encode and effective items for Decode. Apply the declared failure policy for each operation. Omitted fields do not supply default values. A cap of 1 expresses existence. A cap of 16 distinguishes 15 from excess but cannot report an exact larger total.
+
+The check observes completed values and cannot set a wire COUNT, extend a list, select a branch or read previous calls. See [Load](compilation-design.md#ld-m) and [the NAS binding and counterexamples](../../validation/nas/nas-schema-mapping.md#flow-cases).

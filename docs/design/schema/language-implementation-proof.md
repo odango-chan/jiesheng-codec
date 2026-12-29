@@ -28,6 +28,8 @@
 
 **NAS-R04 · RV-03/05/07.** Connect [COUNT cases](encoding-rules.md#count-authoring) to [intervals and endpoints](semantic-contracts.md#count-domain), [LD-C](compilation-design.md#ld-c), [Rust frames](../generic-codec/rust-runtime.md#count-frame), [proof obligations](../../verification/formal/formal-verification.md#count-proof) and [NAS evidence](../../validation/nas/nas-schema-mapping.md#qos-cases). The selected list and its suffix have different owners.
 
+**NAS-R05 · RV-03/04/05.** Compare [authoring](encoding-rules.md#match-authoring), [scoped matches](semantic-contracts.md#match-count), [LD-M](compilation-design.md#ld-m), [Rust](../generic-codec/rust-runtime.md#match-frame), [proof plan](../../verification/formal/formal-verification.md#match-proof) and [NAS evidence](../../validation/nas/nas-schema-mapping.md#flow-cases). Reuse C2/C4/C6. Propose one bounded expression for typed matches. Keep the external state obligation separate.
+
 ### Review outcome and remaining evidence
 
 **Author assessment · CHANGES REQUIRED before acceptance.** The contracts now make the following disagreements testable. GDR numbers refer to the previous [review](../generic-codec/reviews/generic-design-review-2026-12-28.md).

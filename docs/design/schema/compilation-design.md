@@ -96,3 +96,12 @@ See [§4.5](semantic-contracts.md#choice-key) and [receiver binding](#ld-r).
 2. Join each reachable row with [§4.7.2](semantic-contracts.md#count-domain). Reject widened case bounds, an empty effective interval, a constant outside it, incompatible list or SIZE, unknown scope, or a count derived from the undecoded list itself on receive. Distinguish the wire count fact from the outgoing SIZE derivation.
 3. Bind C4 selection to C6 DerivedCount under C3. A no-list case checks zero and bypasses C6. Bind the returned cursor to the C2 continuation. Reject a container-end loop before a sibling unless it has an independently certified end or a reviewed count-based replacement. Verify a unique suffix shape for every admitted remainder. Reject dependencies that need the suffix to find the list end and the list end to find the suffix.
 4. Compare the original and proposed rows by key, count, presence and cursor effects. An uncovered required predicate or conflicting historical rule blocks the corresponding fidelity claim. Record a witness. Never synthesize a case minimum from a message name. See [NAS-R04](../../validation/nas/nas-schema-mapping.md#qos-cases).
+
+<a id="ld-m"></a>
+
+### 9.5 LD-M · Scoped match admission · PROPOSED
+
+1. Preserve RuleId, source revision, owner, message role, send/receive applicability, projection, field path, guarded typed predicate, threshold and violation mapping. Resolve the role at each use site. Do not derive it from a shared value type or a caller flag.
+2. Resolve each repeated step to a bounded C6 edge. Check C4 membership before reading its payload. Reject ambiguous owners, upward or cross-call paths, unguarded optional values, incomplete duplicate policies, overflow and a cap that loses a required distinction. Reject use of a summary to locate or size its own input.
+3. Lower [CountWhere](semantic-contracts.md#match-count) to a C2 exit expression over a C6 projection. Bind reset, Keep, merge and discard points. Check the cost of visits, active frames and witness paths. Preserve independent rule order. Publish a specialized plan only for supported bindings.
+4. A source without the constraint cannot claim faithful coverage through an implementation convention. Keep [NAS-R05](../../validation/nas/nas-schema-mapping.md#flow-cases) as a versioned source proposal. Reject a claim of complete external-state validation by a message-only plan.

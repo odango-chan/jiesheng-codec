@@ -79,7 +79,7 @@ The table specifies information required for each semantic family. A type, field
 | SequenceOf / Count | Element type, source, admissible interval per case, termination and owner of the remainder | Forbidden zero, count mismatch, ambiguous end, no progress |
 | Length / Boundary | Unit, width, inclusion, parent boundary | Overflow, truncation, remainder |
 | Presence / Condition | M/C/O, recognition, predicate scope and purpose | Absence, unknown, forward dependency |
-| Constraint | Operands, relation, direction, check point | Violation, unavailable operand |
+| Constraint | Operands, direction, owner, projection, bounded path, predicate and check point | Wrong instance, unavailable operand, violation or unbounded traversal |
 | Delegate | Region, profile, local parameters, consumption contract | Unbounded, unsupported, consumption mismatch |
 
 Defaults apply only when specified by the versioned contract. Protobuf defaults do not automatically become NAS wire defaults. Condition, length and selector dependencies must be available before use. Sections 3–8 define composition; sections 9–16 define Load checks.

@@ -193,3 +193,24 @@ message PduAddressExcerpt {
 ```
 
 候选合同：指示为 1 与地址存在等价；其他 C 字段不得自动采用等价关系。必要条件不意味着反向禁止。未知条件不能当作假。条件依赖须具有明确作用域，重复实例独立。示例仅展示对象结构，未定义完整布局或最终 Option，未编译测试。
+
+<a id="match-authoring"></a>
+
+### 7.1 重复值上的约束 · NAS-R05 · 提案
+
+现有 CHOICE 和 SEQUENCE OF 声明提供各项。约束还须指明比较所属的作用域。以下记法展示 SEQUENCE 退出检查中的[有界匹配计数](semantic-contracts.zh-CN.md#match-count)。不增加 Protobuf 字段，也不写入任何位。
+
+```text
+ON EXIT Description WHEN role = Request
+  U = CountWhere(self.parameters[*], case Up   AND Up.value   = 0, cap=1)
+  D = CountWhere(self.parameters[*], case Down AND Down.value = 0, cap=1)
+  REQUIRE NOT (U = 1 AND D = 1)
+
+ON EXIT Collection
+  B = CountWhere(self.descriptions[*].parameters[*], case Identity, cap=16)
+  REQUIRE B <= 15
+```
+
+第一项属于单条描述，即使其他描述的标识相同也分别检查。第二项属于外层集合。Encode 投影到发送项，Decode 投影到有效项。分别应用声明的失败策略。省略字段不提供默认值。上限 1 表达是否存在。上限 16 可区分 15 和超限，但不能给出更大的精确总数。
+
+检查只观察已完成的值，不能设置线上 COUNT、延长列表、选择分支或读取历史调用。见[加载](compilation-design.zh-CN.md#ld-m)及 [NAS 绑定和反例](../../validation/nas/nas-schema-mapping.zh-CN.md#flow-cases)。
