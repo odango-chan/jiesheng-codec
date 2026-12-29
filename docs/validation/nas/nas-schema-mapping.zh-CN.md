@@ -475,7 +475,7 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 | #1–4 · `nas_message`、`nas` | C4 有界预读 → 唯一 MessageEntry。C2/C1 消费头部一次。 | [0,24) → EPD 126、备用位 0、安全头类型 0、消息类型 86。 |
 | #5 `ng_ksi`、#6 `spare_half_octet_2` | 源位置绑定互斥掩码。物理顺序变化时保留源身份。 | [24,28) 备用位 0、[28,29) `tsc=true`、[29,32) `nas_key_set_identifier=5`。 |
 | #7 `abba`、`R-DELEGATED-ABBA` | C3 单字节 L 只计算 V。消息边进入 Abba。C1 保留原始内容。 | L [32,40) = 2，V [40,56) = 00 00。终点 56。外部安全语义未验证。 |
-| #8–10 · 21 TV、20 TLV、78 TLV-E（十六进制） | C6/C4 + C5。保留三项适用性绑定，不执行。 | RAND、AUTN、EAP 缺席。可选部分消费零字节。 |
+| #8–10 · 21 TV、20 TLV、78 TLV-E（十六进制） | C6/C4。保留三项适用性绑定，不执行。 | RAND、AUTN、EAP 缺席。可选部分消费零字节。 |
 
 - **AR-E。** 独立输入消息标识 86、EPD 126、明文头、全零备用位、TSC 假、标识 3、两个零字节的 ABBA、可选项缺席。第 4 字节为 `(0 << 3) + 3`。由 V 长度得 L=2。预期 `7E 00 56 03 02 00 00`。标识 8 必须报错，不能截成三位。
 - **AR-X。** 对照[相邻预算下的同一畸形值](#fault-cases)。同时记录检出位置和计费前缀。失败不提交部分消息。
@@ -593,7 +593,7 @@ Acc#19 = (Additional, DL, 0023) → (DL23, L16, RulesValue,      exactChild)
 
 ```text
 C6 until IE end → C2(QRI #1, L16BE #2, C3(L octets, Exact))
-C3 body → C2(control #3/#4/#5, C4(op), C5(P #8), C5(Q #9/#10), exit)
+C3 body → C2(control #3/#4/#5, C4(op), C4(P #8), C4(Q #9/#10), exit)
 1,3,4 → #7 C6(n, Full(header, c8, C3(c, C6(components), Exact)))
 5     → #6 C6(n, Identifier8)
 2,6   → NoList, n=0
@@ -643,7 +643,7 @@ C3 body → C2(control #3/#4/#5, C4(op), C5(P #8), C5(Q #9/#10), exit)
 | --- | --- |
 | [COUNT](../../../examples/NAS/schema/nas_rules.proto#L1960-L1986) → C6 | 按发送项数或删除时的零计数。全局 0–63 未限定新建和修改的下限及 E。按（操作，E）特化 [LD-C](../../design/schema/compilation-design.zh-CN.md#ld-c)。 |
 | 参数 ID → C4 和[类型化值](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2265-L2323) | ID 04/05 选择 #6/#7，数值字段为 #2。ID 07 选择 #9。逐项类型不能关联两项。不透明未知分支不提供 MFBR 或 EBI 事实。 |
-| [MO 条件](../../../examples/NAS/schema/nas_rules.proto#L1837-L1860) → C5 | BOTH 和 BICONDITIONAL 绑定 EBI 分支。发送要求为 `hasEBI ⇒ direction ≠ MO`。无条件等价会误要求网络必带 EBI。若仅在已选分支内求值，缺失情形在那里不可达。判断运行时缺陷前须先确定守卫位置。 |
+| [MO 条件](../../../examples/NAS/schema/nas_rules.proto#L1837-L1860) → C4 | BOTH 和 BICONDITIONAL 绑定 EBI 分支。发送要求为 `hasEBI ⇒ direction ≠ MO`。无条件等价会误要求网络必带 EBI。若仅在已选分支内求值，缺失情形在那里不可达。判断运行时缺陷前须先确定守卫位置。 |
 | [现有一致性种类](../../../examples/NAS/nascodec/v1/nas_options.proto#L694-L728) → C2 | 仅靠配对和互斥无法区分键序列相同而速率数值不同的输入，也无法统计选中的孙级项。[COUNT 来源](../../../examples/NAS/nascodec/v1/nas_options.proto#L619-L624)仅为常量或编码项数。二者均未给出筛选后的聚合。 |
 
 **拟议计划。** [约束只声明一次](../../design/schema/encoding-rules.zh-CN.md#match-authoring)。`up`、`down` 和 `identity` 分别对应 #6、#7 和 #9。`magnitude` 对应活动速率分支内的 #2。[LD-M](../../design/schema/compilation-design.zh-CN.md#ld-m) 推导出下列内部 [CountWhere](../../design/schema/semantic-contracts.zh-CN.md#match-count) 表达式。字段号指向原有线布局树。本源声明提案未替换 v8 规则。
@@ -1051,23 +1051,23 @@ P02 首个正向向量 e=n=0，保留八段跨度期望，排除其作为发送�
 P06 取 J=2、L=5 时无 TAI。L=13 要求 t=7，声明 8 不得借用下一条目。P08 取 L=5 时可为 S=4 无定时器，也可为 S=1 后接定时器。总长 6、9 若不读取 S 同样有歧义。P10 的 v8 [载荷循环](../../../examples/NAS/schema/nas_rules.proto#L12363-L12422)可以耗尽多条记录。须独立执行 §9.11.4.39 注 2。两条完整记录即使填满区域也不合规。
 
 <a id="six-audit"></a>
-### 4.1.23 六类构造的执行审计 · 提案
+### 4.1.23 有序组合执行审计 · 提案
 
 [组合合同](../../design/schema/semantic-contracts.zh-CN.md#six-layout)直接适用于新声明。历史清单中的 C7 标签不出现在新执行计划中。
 
 | 用法 | 组合与观察 | 排除条件或反例 |
 |---|---|---|
-| P01 | C3 规则、C2 顺序、C6 计数、C4 操作、C5 存在性、C1 位域。保留最后过滤器后的兄弟项。 | 读至规则尾会吞掉 P。禁止重试。 |
-| P02、P09 | C1 掩码和宽度、C2 顺序、C4 地址分支与 C5 守卫。唯一推进者。 | 同一物理八位组重复计费，或地址缺席时接受禁止的上行标志。 |
+| P01 | C3 规则、C2 顺序、C6 计数、C4 操作、C4 存在性、C1 位域。保留最后过滤器后的兄弟项。 | 读至规则尾会吞掉 P。禁止重试。 |
+| P02、P09 | C1 掩码和宽度、C2 顺序、C4 地址分支与 C4 守卫。唯一推进者。 | 同一物理八位组重复计费，或地址缺席时接受禁止的上行标志。 |
 | P03、P07 | C2 串联已验 C3 子项终点。条目只向父事务日志提交。 | 最后 LV 少一字节不得借用下一条目。 |
 | P04、P05 | C6 保留物理顺位，C3 限定处置区域。另验逻辑投影。 | P05 标志 00、E=12，终点相同仍可得到不同列表。拒绝无限制准入。 |
-| P06、P08 | 完整子项后应用 C3 局部余量与 C5 精确守卫。 | 已选定时器截断不能变为缺席。 |
-| P10 | C4 选删除或标志，C5 管可选块，C6 查精确记录数。 | 不得靠丢弃备用格式把两条物理记录变为一条。 |
+| P06、P08 | 完整子项后应用 C3 局部余量与 C4 精确守卫。 | 已选定时器截断不能变为缺席。 |
+| P10 | C4 选删除或标志，C4 管可选块，C6 查精确记录数。 | 不得靠丢弃备用格式把两条物理记录变为一条。 |
 
 表中已准入的位置域不要求任意跳转。未裁决分支继续限域或排除。本表论证表达能力，[有限模型](../../verification/formal/formal-verification.zh-CN.md#six-proof)未执行全部 49 组。
 
 <a id="minimal-nas"></a>
-### 4.1.24 七类构造的 NAS 对照 · 提案
+### 4.1.24 六类构造的 NAS 对照 · 提案
 
 采用[精简语法](../../design/schema/semantic-contracts.zh-CN.md#minimal-core)及 [MC-P1–P5](../../verification/formal/formal-verification.zh-CN.md#minimal-proof)。以下按方向核对新声明，历史清单不作为编译输入。
 
@@ -1079,6 +1079,20 @@ P06 取 J=2、L=5 时无 TAI。L=13 要求 t=7，声明 8 不得借用下一条�
 | R9 · 115 条 | 60 条定界、10 条余量、43 条定长，合计 113 条边界已知。按方向分别判定本地标量、原样字节及必需的外部结果。 | 仅据外框推断 113 次 C10 调用。两条未决边界仍不准入。 |
 
 这些总数不能推出准入的外部绑定总数。必需的解释缺失时不能改为原样透传。已选委托子项发生错误后，即使回滚仍保留其归属。
+
+<a id="basis-nas"></a>
+### 4.1.25 可选分支、局部终点及检查 · 提案
+
+结合[结构裁决](../../design/schema/semantic-contracts.zh-CN.md#basis)、[分支清单](#placement-matrix)与[证明方案](../../verification/formal/formal-verification.zh-CN.md#basis-proof)。C4 无值行表示已证明的缺席。非法余量在投影前按定界规则失败。
+
+| 案例 | 方向见证 | 可观察区别 |
+|---|---|---|
+| P01 | 先确定操作与物理计数，再选择优先级和 QFI。仅采用已确认的方向域。 | 已选必需字节缺失即故障。不得改试更短分支或让列表吞掉兄弟项。 |
+| P06 | C3 内结束优先级八位组后求 R=L−3−J。R=0 时无 TAI，否则需要恰一个 LV，满足 R=1+t 且 7≤t≤112。 | J=2、L=13 时 t=7 恰好。声明 8 会吞掉兄弟字段。 |
+| P08 | 先完成内嵌 S-NSSAI。S 属于 {1,2,4,5,8} 时 R=L−1−S 只能为 0 或 3。发送时测量已选值并核对总长。 | L=5 时 S=4 缺席，S=1 必须带定时器。仅有剩余输入无法判定。 |
+| P10 及局部计数 | 选中后 C6 要求一条物理记录。若另有 C2 交叉检查，也须按含丢弃项的物理计数判断。 | 两条完整记录可能恰好填满 C3 但仍违反计数。先发生的定界故障优先。 |
+
+有限算术核验将余量判定与独立写出的总长方程比较。P06 枚举 L=0–122、J=0–8 和边界附近八个 t 取值，共 8,856 组。P08 枚举 L=0–16、S=1–9，共 153 组。形态测试包含非法输入，以前序定界完成为前提，不证明成员资格、列表完整有效性或外部解释。
 
 ## 5. NAS 到 CoreSyntax 的映射交付物
 

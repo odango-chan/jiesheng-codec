@@ -181,7 +181,7 @@ A checkpoint/rollback mechanism may be used internally, but the public API must 
 | Sequence | layout | ordered child execution and cursor threading |
 | BoundedRegion | layout/wire | checked prefix, child region and tail policy |
 | Choice | layout/rules | deterministic selector and branch execution |
-| Presence | rules/value | direction-specific condition and Absent/Present |
+| C4 optional result | rules/value | direction-specific condition and Absent/Present |
 | Repeat | layout/budget | finite termination and per-instance identity |
 | Ordered fields | layout/wire | certified cursor, ownership and exact coverage |
 | message edge | layout/value | child scope, message identity and parent restoration |
@@ -340,12 +340,12 @@ With branch `short` selected and payload zero, the candidate JSON value is `{"mo
 <a id="ordered-runtime"></a>
 #### Ordered layout execution · PROPOSED
 
-Use the [C1–C6 contract](../schema/semantic-contracts.md#six-layout). No placement handler, anchor lookup table, seek opcode or old Schema translator is part of the candidate. Bind immutable masks, source sites, child order, end expressions and checks in ProfilePlan. Store the active cursor, parent limit, tentative ownership, instance path and marks only in CallState.
+Use the [C1–C4 and C6 contract](../schema/semantic-contracts.md#six-layout). No placement handler, anchor lookup table, seek opcode or old Schema translator is part of the candidate. Bind immutable masks, source sites, child order, end expressions and checks in ProfilePlan. Store the active cursor, parent limit, tentative ownership, instance path and marks only in CallState.
 
 Reuse the [failure protocol](#failure-state). A child success merges into the parent journal. Keep the parent's mark until its own exit checks and charges succeed. Restore staged bytes including untouched neighbor bits on abort. Retain cumulative use and peak evidence outside the journal. A fused read must observe the same first excluded bit and the same ordered precharges as its canonical actions. Disable fusion when this cannot be demonstrated.
 
 <a id="minimal-runtime"></a>
-### 10.4 Seven executable forms · PROPOSED
+### 10.4 Six executable forms · PROPOSED
 
 Follow [§§4.9–4.12](../schema/semantic-contracts.md#minimal-core) within Load, Decode and Encode. Preserve MessageEntry and DispatchTable as immutable binding data. The following operations carry no additional node entry charge.
 
@@ -353,6 +353,13 @@ Follow [§§4.9–4.12](../schema/semantic-contracts.md#minimal-core) within Loa
 - A message edge checks depth, frame storage and rollback capacity before entry. A shared definition cannot cache the caller's path or return position. Release a frame on every exit. Surviving values remain live under the parent.
 - C1 checks the byte extent before borrowing, allocating or writing. Charge new physical coverage once, steps for work, allocation and concurrent live storage separately. A view may replace a copy only with equivalent observable charges and lifetime.
 - C10 alone calls adapter::handoff. Reserve before transfer, check the response before advancing and use §7.3 even for a failed child. Roll back provisional data on a later suffix error. Retain the call record and spent usage. No retired tag, compatibility parser or indirect execution table enters the plan.
+
+<a id="basis-runtime"></a>
+### 10.5 Executing a projected slot inside a region · PROPOSED
+
+Use [LD-B](../schema/compilation-design.md#ld-basis) and [IR-P1–P6](../../verification/formal/formal-verification.md#basis-proof). Keep the projection in immutable C4 data. Evaluate only demanded evidence in the current frame. A direct Boolean indexes its outcome without a second lookup. On No stage the absence bit and bypass the child. On Yes stage only after the selected child succeeds. Preserve the field site for errors. Never create a dummy value, frame or physical occurrence for No.
+
+A C3 guard installs a checked ceiling before entering the body. C2 runs its own tail and ordered checks while that ceiling is live. On success return to C3 for its tail, restore the parent limit and resume. On failure preserve the original witness, roll back child state and retain charges. Check exhaustion at the actual failing action even if its cursor is identical to the preceding one. A streamed check cannot publish or change the order of failures.
 
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 

@@ -197,7 +197,7 @@ struct EncodeState<'a> {
 | Sequence | layout | 有序子节点执行和 Cursor 传递 |
 | BoundedRegion | layout/wire | 前缀、子 Region 和尾部策略检查 |
 | Choice | layout/rules | 确定性 Selector 和分支执行 |
-| Presence | rules/value | 方向相关条件和 Absent/Present |
+| C4 可选结果 | rules/value | 方向相关条件和 Absent/Present |
 | Repeat | layout/budget | 有限终止和每实例身份 |
 | 有序字段 | layout/wire | 已认证游标、所有权和精确覆盖 |
 | 消息边 | layout/value | 子 Scope、消息身份和父状态恢复 |
@@ -356,12 +356,12 @@ V1 提议每次处理一条完整有界消息。`DecodedMessage` 拥有类型化
 <a id="ordered-runtime"></a>
 #### 有序布局执行 · 提案
 
-应用 [C1–C6 合同](../schema/semantic-contracts.zh-CN.md#six-layout)。候选设计不含 Placement 处理器、锚点查找表、跳转指令或旧 Schema 转换器。在 ProfilePlan 绑定不可变掩码、来源位置、子项顺序、终点表达式和检查。活动游标、父界、暂存归属、实例路径及检查点仅放在 CallState。
+应用 [C1–C4、C6 合同](../schema/semantic-contracts.zh-CN.md#six-layout)。候选设计不含 Placement 处理器、锚点查找表、跳转指令或旧 Schema 转换器。在 ProfilePlan 绑定不可变掩码、来源位置、子项顺序、终点表达式和检查。活动游标、父界、暂存归属、实例路径及检查点仅放在 CallState。
 
 复用[失败协议](#failure-state)。子项成功合入父事务日志。在父层退出检查和计费成功前保留父检查点。中止时恢复暂存字节并保持邻位。累计用量与峰值证据独立于日志。融合读取必须保留规范动作的首个被排除位及有序预扣费。不能证明时禁用融合。
 
 <a id="minimal-runtime"></a>
-### 10.4 七类执行构造 · 提案
+### 10.4 六类执行构造 · 提案
 
 在 Load、Decode、Encode 内落实[§§4.9–4.12](../schema/semantic-contracts.zh-CN.md#minimal-core)。MessageEntry 和 DispatchTable 保留为不可变绑定数据。以下动作不额外收取节点进入费。
 
@@ -369,6 +369,13 @@ V1 提议每次处理一条完整有界消息。`DecodedMessage` 拥有类型化
 - 消息边在进入前检查深度、帧存储及回滚容量。共享定义不能缓存调用者路径或返回位置。所有出口均释放帧。留下的值仍计入父级存活量。
 - C1 先检查字节范围再借用、分配或写入。新增物理覆盖只计一次，工作步、分配及并发存活量分计。视图替换复制时须保持可观察计费和生命周期。
 - 只有 C10 调用 adapter::handoff。交接前预留，推进前检查响应，子项失败也按 §7.3 对账。后续尾部错误撤销暂存数据，保留调用记录和已耗用量。计划不接受已停用标签、兼容解析器或间接执行表。
+
+<a id="basis-runtime"></a>
+### 10.5 在区域内执行槽投影 · 提案
+
+采用 [LD-B](../schema/compilation-design.zh-CN.md#ld-basis) 和 [IR-P1–P6](../../verification/formal/formal-verification.zh-CN.md#basis-proof)。投影保存在不可变 C4 数据中。仅在当前帧按需求取证。直接布尔量确定结果无需再次查表。No 暂存缺席状态并跳过子项。Yes 仅在选定子项成功后暂存。错误保留字段位置。No 不创建虚构值、帧或物理出现。
+
+C3 在进入正文前设置已检上界。上界仍然有效时，C2 处理本层尾部和有序检查。成功后返回 C3 处理外层尾部，恢复父上界再继续。失败保留原见证，回滚子状态并保留费用。即使游标与前一动作相同，也按实际失败动作判定资源耗尽。流式检查不能提前发布或改变失败顺序。
 
 ## 11. 整体工程设计验收（不是 Lean 验收）
 

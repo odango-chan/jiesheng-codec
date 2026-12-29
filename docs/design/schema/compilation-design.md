@@ -111,7 +111,7 @@ rule = R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT
 ### 9.2 LD-R · NAS-R01 · Receive binding (proposed)
 
 1. Resolve the [§6.1 declarations](encoding-rules.md) from the versioned source contract and Profile at each use site. Index by receiver role, entry, parent occurrence scope, slot and rule identity. Keep direction, clause, edition and source provenance. Require a unique binding or identical outcomes across possible roles. No free caller context.
-2. Lower to C6 with a typed event table, C4 scoped keys, C3 bounds and C5 effective facts. Bind C2 checks to a named observation. Specialize the table and cost limits in ProfilePlan. Share only equivalent bindings. Keep counters and diagnostics per invocation.
+2. Lower to C6 with a typed event table, C4 scoped keys, C3 bounds and projected effective facts. Bind C2 checks to a named observation. Specialize the table and cost limits in ProfilePlan. Share only equivalent bindings. Keep counters and diagnostics per invocation.
 3. Reject a missing required policy, overlapping active keys, ambiguous alias ownership, nonpositive N, N exceeding result capacity, ambiguous priorities, unsafe future dependencies or unbounded probes. Check every Skip has an independent positive span. FinishTail requires RegionExhaustion and a validated enclosing end. Reject any rule that catches resource or engine failures.
 4. Require finite physical limits independently of N. Preserve the selected policy in the observation signature. Removing a required binding must fail Load. Changing only Strict to First(1) must distinguish two complete occurrences without changing Encode.
 
@@ -208,3 +208,12 @@ For each [binding](language-design.md#extent-binding), check both operations at 
 2. For any two allowed input histories with identical adapter observations require the same permitted outcomes, including acceptance, errors and bytes. On Decode require every promised distinction to survive export. Reject a lossy binding with a witness pair. A generated accessor and reflection on the same implicit field have the same limitation. A default-value test, an unknown-field scan or reserialization cannot recover prior intent.
 3. Resolve each length or count owner and its measured path. Require an independent activation predicate and an acyclic Encode schedule. Reject a lost case, contradictory source ownership or an assertion that determines its own measure. Validate presence over the entire adapter chain. Reject an implicit intermediate that erases explicit zero.
 4. Apply [LD-U](#ld-u) to the requested scope. Failure to support `Checked` rejects that request. Never silently convert to `OutputOnly`. A separately declared adapter may expose a narrower input surface under a distinct identity. Send and receive capability checks remain independent. See [NAS witnesses](../../validation/nas/nas-schema-mapping.md#value-cases).
+
+<a id="ld-basis"></a>
+### 9.8 LD-B · Structural admission · PROPOSED
+
+Apply [§4.6.1](semantic-contracts.md#basis) after LD-F, LD-S and LD-V. Include the operation, selector evaluation order, result binding, frame owner and ordered rule list in sharing identity.
+
+1. For optional layout bind the declared receive and send guards separately. Use one C4 with the value row, explicit non-value row and slot projection. Load checks that both successful decision outcomes map unambiguously, even when one is statically unreachable. Reject inferred defaults, unavailable guards and a wire key synthesized solely from object presence. Preserve required variants and entry selection. Use C6 for projection over tagged occurrences.
+2. Mark every end as inherited or locally established. A local length prefix, scoped exactness obligation or independent tail requires its owner. Never drop the owner on the strength of an endpoint equality alone. Record how measurement, prefix consumption, tail handling and return compose in each direction.
+3. Seal each C2 exit list at Load. Require the operator, finite projection, direction, evidence, witness ordering, accounting rule and any recovery mapping to be specified. Reject arbitrary predicates, unavailable active references, writes or calls. Preserve local and enclosing checks in their own phases. Reject a required intermediate check if no legal scoped sequence can host it.

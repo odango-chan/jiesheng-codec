@@ -17,7 +17,7 @@ This document replaces semantic sketches with explicit domains, constructor rule
 
 The eleven historical CoreSyntax constructors remain an audit baseline, not a mandatory inventory for the new language. The [Schema contract](../generic-codec/schema-contract.md) owns source-language definitions.
 
-**Current candidate · PROPOSED.** Seven executable forms retain IDs C1–C6 and C10. C7, C8, C9 and C11 are retired. Ordered layout uses [six constructors and the shared execution contract](semantic-contracts.md#six-layout). Historical evidence does not require an old Schema reader, translator or fallback.
+**Current candidate · PROPOSED.** Six executable forms retain IDs C1–C4, C6 and C10. C5, C7, C8, C9 and C11 are retired. Ordered layout uses [five structural forms and the shared execution contract](semantic-contracts.md#six-layout). Historical evidence does not require an old Schema reader, translator or fallback.
 
 This decision covers the [ordered audit domain](../../validation/nas/nas-schema-mapping.md#placement-matrix). Reject a required layout outside the supported domain at Load. References to historical Placement below identify proof questions and counterexamples only. Independent review and implementation authorization remain open.
 
@@ -362,14 +362,13 @@ The candidate closed grammar is:
       Primitive(PrimitiveSpec)
     | Sequence(NonEmptyList PlanNode, SequenceTailPolicy, List ExitCheck)
     | BoundedRegion(BoundarySpec, PlanNode, TailPolicy)
-    | Choice(SelectorSpec, NonEmptyList Branch)
-    | Presence(PresenceSpec, PlanNode)
+    | Choice(SelectorSpec, NonEmptyList Branch, ChoiceResult)
     | Repeat(RepeatSpec, PlanNode, ResultBinding)
     | Delegate(InterfaceId, LengthSpec, InterfaceContract)
 
 This is a proposed semantic grammar. A constructor is accepted only after its full contract in §4 is defined and reviewed.
 
-**PROPOSED · RV-04 / RV-05.** The final C2 and C6 arguments are the candidate extensions under review. Omitted arguments in older examples mean an empty check list and an ordered list binding respectively. Neither default can erase a declared constraint. §§4.3.1 and 4.7.1 define their domains.
+**PROPOSED.** Bind C2 checks, C4 results and C6 projections explicitly under §§4.3.1–2, [4.6.1](#basis) and 4.7.1. Their types are disjoint. No legacy Schema defaults apply.
 
 ### 3.2 Constructor minimization decisions
 
@@ -377,7 +376,7 @@ This is a proposed semantic grammar. A constructor is accepted only after its fu
 
 See [the minimum and its assumptions](#minimal-core) for message edges, byte sequences, external calls and entry selection.
 
-**Length and Condition:** these are typed expressions/parameters, not free-standing execution constructors. Their evaluation has independent semantics and is consumed by BoundedRegion, Repeat, Presence, Choice, or Primitive.
+**Length and Condition:** these are typed expressions/parameters, not free-standing execution constructors. Their evaluation has independent semantics and is consumed by BoundedRegion, Repeat, Choice, or Primitive.
 
 **Scope:** scope is an identity/resolution discipline on values and facts, not a wire operation. It is represented in typed references and execution fact-environment lookup.
 
@@ -387,7 +386,7 @@ PrimitiveSpec contains FieldId, declared value type, width/length expression and
 
 For a byte sequence, use the [length and retention rules of §4.10](#minimal-core). Scalar width and signedness do not apply. A checked zero count is legal only if declared.
 
-A primitive field has no implicit default width, endian, presence, or padding rule. Presence is represented by an enclosing Presence node or an explicit direction-specific wrapper.
+A primitive field has no implicit default width, endian, presence, or padding rule. Presence is represented by a C4 result binding or a C6 occurrence projection.
 
 ## 4. Independent constructor semantics
 
@@ -440,9 +439,9 @@ For Sequence([n1,...,nk], tail), children execute in declared semantic order. If
     c(i+1) = ci + di
     c(k+1) = entry.pos + Σ(i=1..k) di ≤ parent.end
 
-Each child receives exactly the previous child's returned cursor. An absent Presence child returns the same cursor. A child may not override this cursor with a hidden absolute offset. Decode composition threads the exact cursor and ValueEnv; later children see only values the contract says are available.
+Each child receives exactly the previous child's returned cursor. A C4 absence decision returns the same cursor. A child may not override this cursor with a hidden absolute offset. Decode composition threads the exact cursor and ValueEnv; later children see only values the contract says are available.
 
-For NAS-R01 the enclosing Repeat owns any skipped span. Its cursor delta includes that span even when the resulting presence is Absent. A zero-width Presence miss cannot own it.
+For NAS-R01 the enclosing Repeat owns any skipped span. Its cursor delta includes that span even when the resulting presence is Absent. A zero-width C4 absence cannot own it.
 
 SequenceTailPolicy is one of: ExactEnd (require final cursor = parent.end); ReturnRemainder (return [finalCursor,parent.end) to the parent, which must explicitly consume or retain it); or ExplicitRemainder(child) (execute a declared child over the exact remainder and require it to finish at parent.end). At the root, ReturnRemainder is accepted only if the public framing contract explicitly exposes or handles the remainder.
 
@@ -585,7 +584,7 @@ With unrestricted counts and excess there are `floor(R/w)+1` arithmetic splits. 
 
 <a id="choice-key"></a>
 
-**RV-06 · NAS-R02/R03 · PROPOSED.** A local CHOICE selects a value branch. An entry CHOICE selects a typed target under §4.12. Its selector computes one typed key. A physical field may supply only part of that key. The selected case must fix framing before any dependent length or branch input is consumed. The following contract covers a scalar as a one-component tuple.
+**RV-06 · NAS-R02/R03 · PROPOSED.** A local CHOICE selects a value branch or an explicit non-value disposition. An entry CHOICE selects a typed target under §4.12. Its selector computes one typed key. A physical field may supply only part of that key. The selected case must fix framing before any dependent length or branch input is consumed. The following contract covers a scalar as a one-component tuple.
 
 #### 4.5.1 Key and decision
 
@@ -614,13 +613,13 @@ Let p be the bit position at the span owner, E the exclusive active end and w th
 
 #### 4.5.3 Directional agreement and failure
 
-Encode fixes the static tuple components first. Derive writable components from the selected oneof only if its inverse is unique or a canonical send key is declared. Otherwise require an explicit typed key. Validate every supplied field and the forward decision against the branch, encoded width, measured extent and transmit domain. Direction is never synthesized from a branch. Reject absent, conflicting or nonrepresentable choices before publishing output.
+Encode fixes the static tuple components first. Derive writable components from the selected oneof only if its inverse is unique or a canonical send key is declared. Otherwise require an explicit typed key. Validate every supplied field and the forward decision against the branch, encoded width, measured extent and transmit domain. Direction is never synthesized from a branch. For required variants reject absent, conflicting or nonrepresentable choices before publishing output.
 
 Decode reports the selected branch and its bounded value, or the explicitly bound non-value disposition. A candidate row uses only the current frame. Check each read, probe, comparison and allocation against §7. Charge work for probes and count newly covered wire octets once. Bound lookup by the finite case table. On failure preserve the failing path and bit position, restore the checkpoint including masks and facts, and keep charges. Only an enclosing authorized receiver rule can recover at a certified end.
 
-### 4.6 Presence, wire conditions, and semantic-only applicability
+### 4.6 C4 optional result and Presence, wire conditions, and semantic-only applicability
 
-The base Codec executes only a **WirePresenceSpec**. It contains separate send and receive predicates derived from the source contract and the current value/message:
+For optional layout, C4 evaluates a **WirePresenceSpec**. It contains separate send and receive predicates derived from the source contract and the current value/message:
 
     SendWirePresent(C,X,scope) : Decision
     RecvWirePresent(C,B,Env,scope) : Decision
@@ -644,6 +643,44 @@ A Protobuf-optional field is not automatically optional on the wire. Wire presen
 A source condition marked SEMANTIC_ONLY is **not** a WirePresenceSpec. Preserve it as typed ProtocolApplicabilityMetadata, including its expression, scope, presence relation, field identity, and rule identity. The base Codec does not evaluate it. Its scope may say encode or both; this is metadata for a higher-level protocol validator, not a request for public Decode/Encode Context. In particular, the NAS presence-relation truth table is protocol-semantic metadata and is not applied by the base structural Codec.
 
 Every wire-executable receive-side dependency identifies an internal derivation source: an earlier decoded field, bounded pre-read field, enclosing boundary/count/terminator, or deferred validation resolved before commit. There is no explicit invocation-context source. A wire dependency without an internal derivation is rejected by Load; it must not be deferred to the caller. A SEMANTIC_ONLY condition may contain external procedure facts, but it is retained and not evaluated. Forward references in wire execution are permitted only if safe pre-read, shadow-value acquisition, or deferred validation before commit is declared with exact region/ownership/cursor effects. Otherwise Load rejects the plan.
+
+<a id="basis"></a>
+#### 4.6.1 Structural reduction and observable actions · PROPOSED
+
+**Counting rule.** A PlanNode introduces an independently composable execution rule. A typed result map can project a selected outcome using static data. A frame can enforce an inherited limit. Neither can choose another plan, run user code or reschedule an effect. An observation with its own metered failure point remains in the semantics even when it needs no node. Compare Load, Decode and Encode with the same directional declaration, input, budget and continuation as in [§4.8](#six-layout). New declarations require no legacy importer.
+
+**C5 decision.** Required-variant C4 alone cannot express Absent. An empty value branch produces a case, and a 0/1 Repeat changes occurrence accounting. Extend the common C4 signature in §3.1 with a closed result map. Reuse the existing non-value row and the shared condition evaluator. This changes the previous fixed-signature assumption. Presence(A) remains the public value type. No executable C5 remains.
+
+```text
+ChoiceResult = Variant | Entry | Project(slot, valueRow, noValueRow)
+guard(op, facts, object-or-wire) ⇓ Yes | No | fault
+Yes → (valueRow, child, Present(childResult))
+No  → (noValueRow, no BranchId, Absent)
+```
+
+Variant and Entry retain their existing §4.5 and §4.12 results. Project uses one ordinary child. The Branch list holds only the executable target. The SelectorSpec rows carry the CaseIds and refer to that child or to no BranchId. Resolve the result map at Load. It has no evaluator of its own. The disjoint complete decision rows share one logical binding. A non-value row has no plan. No is a positive result of the declared guard. It is never an unclassified miss. A typed Boolean expression over the allowed evidence in §§4.5–4.6 may be a selector component. Preserve ordered short-circuit evaluation, bounded lookahead, three-valued logic and any deferred assertion at its original phase. An unresolved layout dependency cannot be deferred past access. Reject an unsupported guard at Load. Unknown at execution propagates the original dependency error before selection.
+
+| Decision | Decode | Encode |
+|---|---|---|
+| Yes | Run the child once at the authorized cursor. Stage Present, including zero or empty. A malformed child fails. | Require Present before child execution. Use the actual send predicate. |
+| No | Stage Absent. No child, child facts, writer, iteration or cursor delta. | Require Absent. Emit no child data. Reject an explicit zero. |
+| Fault | Preserve the evidence failure, rule, path and location. | No default, invented key or speculative child. |
+
+Only the slot status is available on both paths. An independently owned indicator keeps its own consumption. A bounded peek retains its charge even on No. A recognized excluded occurrence is still owned by C6. It can project to Absent after consumption. Do not invert the slot into a transmitted Boolean. For a tagged or ordinary alternative keep §4.5 and its actual key ownership. A semantic-only condition never drives the selector.
+
+For a direct guard, enter C4 once and charge the actual predicate and references once. Mapping an already resolved Boolean to its outcome is part of the decision. No additional table probe, synthetic tag, empty child or C5 entry exists. Charge any real key probe under §7. At a budget sufficient only for entry and one simple predicate, an extra probe would reject a valid absence. This is why replacing C5 with an arbitrary two-case table is unsound.
+
+**C3 decision.** Every access uses the shared containment check. A region that only forwards the inherited limit and performs no separate action needs no node in the declaration. An established schedule may erase a wrapper only if checks, costs and diagnostic identity remain equivalent. An active C3 derives and validates a new end, restricts *all* child actions, settles the tail and restores the outer continuation. On Encode it also controls measurement, origin, prefix ownership and representability. Moving this program onto a child edge retains a C3-equivalent operator.
+
+For example, take an octet prefix L=1, two available body/sibling octets and a child demanding two octets atomically. A parent-only check allows a read into the sibling. A final equality check fails too late, after coverage or even an external call. A correct plan refuses at the child boundary before the effect. Conversely a one-octet child in a two-octet Exact body fails at its own tail even when the parent could consume the spare byte. Static origin and extent alone cannot settle both cases.
+
+**C2 decision.** The exit list is an explicit, ordered, fallible validation phase. It is a closed family of typed assertions over the specified projection, including the bounded folds of §§4.3.1–2. Permit only declared operators with fixed evaluation and charging rules. Every reference and visited element costs work as specified. No wire access, cursor change, independent plan call, exported fact, dynamic loop body, callback or earlier branch control is allowed. The only outcomes are pass or the declared fault with witness. The enclosing receive policy alone may recover a specifically mapped violation. An empty list adds no action.
+
+Complete children and the local tail first. Check in order, stopping at the first failure, then commit to the parent provisionally. For a child C2 inside C3 the enclosing C3 tail comes *after* child return. Preserve these separate owners. Moving a streamed witness ahead of a later malformed child changes first fault. Dropping a check accepts a forbidden tuple. Moving it after commit leaks exports. An assertion needing its own intervening execution point requires an explicitly scoped sequence with a valid boundary, or rejection. No stand-alone Assert or programmable hook is admitted.
+
+**Composition test.** Let the shape be C3(C2(C4(optional X), Y, local checks)). When X is absent, Y starts at the incoming cursor. If Y is malformed its fault precedes every local check. If both children and the C2 tail succeed but a check rejects, the C3 tail never runs. If only the C3 tail fails, discard both staged children and their exports, retaining the charged checks. A C2 with one child may be flattened only when its boundary, facts, exit phase and cost are preserved. Restricting one use site does not remove the general constructor.
+
+**Other candidates.** Under these interfaces C1 is the only local scalar/byte access with a primary mask. A 3-bit writer must preserve its five neighbors. C2 alone sequences heterogeneous siblings and joins their facts at an ordered exit. C4 alone selects exactly one continuation without attempting the others. C6 alone supports a data-dependent series of physical attempts, gaps and termination under a decreasing measure. Unrolling one fixed list cannot reproduce general count, rank and attempt charges. C10 retains [external response dependence](#minimal-core). These are separation witnesses for this design, not a universal lower bound over all possible languages.
 
 ### 4.7 Repeat
 
@@ -724,21 +761,21 @@ At i=n return pₙ without probing a sibling. The continuation must uniquely int
 | C2 Sequence | Pass the exclusive end and visible facts to the next child. Join disjoint writes and run ordered exit checks. The variable child end supplies the former anchor. |
 | C3 BoundedRegion | Establish a checked local ceiling and apply the declared exit policy. The outer limit cannot resolve an ambiguous inner split. |
 | C4 Choice | Select one alternative. Apply §4.5.2 for one advancing owner and shared projections. Reuse a physical range across exclusive alternatives only. |
-| C5 Presence | Decide availability before access. An absent field returns the incoming cursor. Preserve present zero separately. |
+| C4 optional result | Decide availability before access. An absent field returns the incoming cursor. Preserve present zero separately. |
 | C6 Repeat | Return after the selected count or verified stop. Keep physical indices and per-instance scopes. Prove progress or a decreasing bound. |
 
 **Bit ownership.** Flatten only in the required evaluation order. Within a w-bit group the primary masks, including spare bits, must partition the group. Sequential subfields may use separate C1 operations when their check points agree with the declaration. If a full group must be acquired atomically, use a single typed acquisition with existing shared views and one checked assembly on send. No implicit multi-field primitive, extra seek or hidden second acquisition is allowed. Exclude a group if the declared projections or atomicity cannot be represented. For example a 4+4 split cannot replace an atomic eight-bit read on a four-bit input if it charges or exports the first nibble.
 
 **Observation.** Compare the independent directional specification with the candidate schedule for the same input, path, limit, context and budget. Match values with presence, span owners, retained and discarded ranges, end, output and untouched neighbors. On failure match the first diagnostic, stage, rule, path, dimension and position where defined. In both cases match cumulative and peak usage, coverage and publication. Internal node identities are not field identities.
 
-**Schedule.** The six names alone do not specify errors, charges or rollback. Apply [§6](#fault-contract) and [§7](#charge-contract) to the canonical new plan before optimization. Count its actual entries, transitions, assessments and attempts. Do not charge a historical segment. A fused implementation must preserve every observable check and debit boundary, including refusal before data access. Equal total cost is insufficient. A reordered first read, or a second debit for observing a shared octet, can change the first fault. The old dispatch budget is outside the equivalence claim.
+**Schedule.** The five structural names alone do not specify errors, charges or rollback. Apply [§6](#fault-contract) and [§7](#charge-contract) to the canonical new plan before optimization. Count its actual entries, transitions, assessments and attempts. Do not charge a historical segment. A fused implementation must preserve every observable check and debit boundary, including refusal before data access. Equal total cost is insufficient. A reordered first read, or a second debit for observing a shared octet, can change the first fault. The old dispatch budget is outside the equivalence claim.
 
-**Induction.** At each child boundary relate the consumed prefix, cursor, available facts, physical coverage, tentative outputs, marks, pending diagnostics and accounting. C1 extends the prefix inside its mask. C2 chains the relation. C3 narrows and restores the bound. C4 and C5 preserve the selected path. C6 repeats the step under its decreasing measure. Failure freezes the diagnostic and unwinds through reversible child commits. Keep spent work, previous coverage and attained peaks. Release live state as specified. No failed call publishes a prefix. The proof assumes the other child contracts, including message edges, C1 byte sequences, C10 delegates and C4 entry selection where present.
+**Induction.** At each child boundary relate the consumed prefix, cursor, available facts, physical coverage, tentative outputs, marks, pending diagnostics and accounting. C1 extends the prefix inside its mask. C2 chains the relation. C3 narrows and restores the bound. C4 decisions preserve the selected path. C6 repeats the step under its decreasing measure. Failure freezes the diagnostic and unwinds through reversible child commits. Keep spent work, previous coverage and attained peaks. Release live state as specified. No failed call publishes a prefix. The proof assumes the other child contracts, including message edges, C1 byte sequences, C10 delegates and C4 entry selection where present.
 
 <a id="minimal-core"></a>
 ### 4.9 Message edges · former C8 Nested
 
-**Decision · PROPOSED.** Use C1–C6 plus C10. This is a minimum relative to the following interface. Keep the six structural contracts fixed. Permit finite typed data, ordinary child calls, the existing resource ledger and transaction. A parameter cannot run a program, initiate I/O or supply an independent control loop. Count a new observable action even if hidden inside a helper. Compare both directions under every admitted continuation and initial budget. There is no legacy Schema input or old node cost to reproduce.
+**Decision · PROPOSED.** Use C1–C4, C6 and C10. This is a minimum relative to the following interface. Fix the five structural contracts including [C4 result binding](#basis). Permit finite typed data, ordinary child calls, the existing resource ledger and transaction. A parameter cannot run a program, initiate I/O or supply an independent control loop. Count a new observable action even if hidden inside a helper. Compare both directions under every admitted continuation and initial budget. There is no legacy Schema input or old node cost to reproduce.
 
 A PlanNode child position can refer to an immutable definition. Every message-valued edge carries its checked MessageId, field or entry identity, import and export lists and result type. Load rejects unresolved, cyclic or ill-typed edges. At invocation reserve the live frame, extend InstancePath with the site and physical occurrence coordinates, and open a checkpoint. Start a fresh fact environment with only declared imports. Invoke the selected root at p under the inherited ceiling E or the narrower C3 bound. A detached edge cannot run.
 
@@ -756,7 +793,7 @@ Bind the interface, profile and version, operations, value types, raw retention,
 
 Map child errors with path and checked location. A short success, invalid usage or wrong type violates the contract. Reconcile certified usage once, release reservations and live state, and keep spent work and peaks on failure. For unverifiable usage stop and retain the full reservation as a marked upper bound under §7.3. Exclude interfaces without enforceable limits or with irreversible visible effects. Only pure or transactionally staged effects can survive ancestor rollback rules. The core proof assumes the interface guarantees and cannot certify an external implementation.
 
-**Separation witness.** Fix the same declaration, key, byte 02 and ample budget. An interface admitting two interpretations can return typed value A with one work unit in one environment and B with two in another. Alternatively one binding can report a mapped rejection. The six local forms with identical visible data have identical traces by structural induction. They cannot observe which external response occurred. Passing the response through a callback recreates the handoff. If an entire value relation is local and closed, compile it locally. A profile without external calls uses only the six.
+**Separation witness.** Fix the same declaration, key, byte 02 and ample budget. An interface admitting two interpretations can return typed value A with one work unit in one environment and B with two in another. Alternatively one binding can report a mapped rejection. The five local forms with identical visible data have identical traces by structural induction. They cannot observe which external response occurred. Passing the response through a callback recreates the handoff. If an entire value relation is local and closed, compile it locally. A profile without external calls uses only the five structural forms.
 
 ### 4.12 C4 entry selection · former C11 Dispatch
 
@@ -783,7 +820,7 @@ Here `accepts` checks target membership and the row's value constraints. `writab
 - **Encode.** Empty `SendKeys` rejects. With several keys require further typed evidence or a declared canonical choice among semantically equivalent aliases. Recheck the forward decision. Canonicalization may never erase a meaningful distinction. Do not rely on map iteration order.
 - **Uniqueness.** This subset uses disjoint effective rows. If an existing C4 priority rule is imported, first subtract earlier domains as in §4.5.1 and prove preservation of the declared priority behavior. An unordered object set supplies no priority. Ambiguous reachable rows fail admission even if trial parsing could distinguish their bodies.
 
-A local C4 publishes an alternative. An entry C4 binds a new target and its continuation. Sharing an index requires identical key domains and applicable rows. Replacing one executor with the other additionally requires equal entry identity, results, cursor, bit claims, diagnostics, cost and rollback under §16.
+A local C4 publishes an alternative or a projected slot state according to its result binding. An entry C4 binds a new target and its continuation. Sharing an index requires identical key domains and applicable rows. Replacing one executor with the other additionally requires equal entry identity, results, cursor, bit claims, diagnostics, cost and rollback under §16.
 
 ## 5. Independent protocol specifications
 
@@ -931,7 +968,7 @@ Every constructor has a fixed entry/dispatch charge, per-field/bit/byte charge w
 
 Numerical coefficients are profile/runtime cost-model parameters. Their units and monotonicity are fixed by contract; values must be calibrated and versioned. Formal correctness proves actual usage does not exceed the declared accounting model, not that a machine-time estimate is exact.
 
-**RV-02 · Candidate accounting events.** Count one step per node entry, predicate or reference evaluation, key probe and exit comparison. C1 scalars charge work per bit processed, C2 each child transition, C3 each boundary derivation, C4 each selector probe, C5 each evaluated condition, C6 one instance per attempted iteration, each message call one live frame, C1 byte sequences work per copied byte and C10 one handoff plus reconciled child usage. Charge a shared action once, even if several nodes observe its result.
+**RV-02 · Candidate accounting events.** Count one step per node entry, predicate or reference evaluation, key probe and exit comparison. C1 scalars charge work per bit processed, C2 each child transition, C3 each boundary derivation, C4 each actual selector probe or evaluated guard, C6 one instance per attempted iteration, each message call one live frame, C1 byte sequences work per copied byte and C10 one handoff plus reconciled child usage. Charge a shared action once, even if several nodes observe its result.
 
 **NAS-R08 · Atomic charge.** For one scheduled action, build the complete demand before any debit. For cumulative dimension i use `usedᵢ + heldᵢ + deltaᵢ`. For a peak use `max(highᵢ, liveᵢ + heldᵢ + deltaᵢ)`. Here live denotes current depth or live bytes. Count a delegated reservation only once. Test by checked subtraction against the limit. Account for all holds, including protected cleanup. Arithmetic overflow in a wire expression remains a separate §6.3 error.
 

@@ -472,7 +472,7 @@ Start from each top-level field with a wire role. Follow its options, typed chil
 | #1–4 · `nas_message`, `nas` | C4 bounded peek → one MessageEntry. C2/C1 consume the header once. | [0,24) → EPD 126, spare 0, security header type 0, message type 86. |
 | #5 `ng_ksi`, #6 `spare_half_octet_2` | Bind source positions to disjoint masks. Preserve source identities despite physical order. | [24,28) spare 0, [28,29) `tsc=true`, [29,32) `nas_key_set_identifier=5`. |
 | #7 `abba`, `R-DELEGATED-ABBA` | C3 one-octet L counts V only. A message edge enters Abba. C1 preserves raw content. | L [32,40) = 2, V [40,56) = 00 00. End 56. No claim about external security semantics. |
-| #8–10 · 21 TV, 20 TLV, 78 TLV-E (hex) | C6/C4 + C5. Preserve three applicability bindings without execution. | RAND, AUTN and EAP absent. No optional bytes consumed. |
+| #8–10 · 21 TV, 20 TLV, 78 TLV-E (hex) | C6/C4. Preserve three applicability bindings without execution. | RAND, AUTN and EAP absent. No optional bytes consumed. |
 
 - **AR-E.** Start from message identity 86, EPD 126, plain header, zero spare bits, false TSC, identifier 3, two zero ABBA octets and absent options. The fourth octet is `(0 << 3) + 3`. The size of V gives L=2. Require `7E 00 56 03 02 00 00`. An identifier of 8 fails before truncating it to three bits.
 - **AR-X.** Compare [the same malformed value at adjacent budgets](#fault-cases). Record both the detection position and charged prefix. No failure commits a partial message.
@@ -590,7 +590,7 @@ Use Schema 2.4.0 at 73b5a7c, Registry v8 in 9b825fa. Join the [operation enum](.
 
 ```text
 C6 until IE end → C2(QRI #1, L16BE #2, C3(L octets, Exact))
-C3 body → C2(control #3/#4/#5, C4(op), C5(P #8), C5(Q #9/#10), exit)
+C3 body → C2(control #3/#4/#5, C4(op), C4(P #8), C4(Q #9/#10), exit)
 1,3,4 → #7 C6(n, Full(header, c8, C3(c, C6(components), Exact)))
 5     → #6 C6(n, Identifier8)
 2,6   → NoList, n=0
@@ -640,7 +640,7 @@ Use Schema 2.4.0 at 73b5a7c, Registry v8 in 9b825fa. Join the [description](../.
 | --- | --- |
 | [COUNT](../../../examples/NAS/schema/nas_rules.proto#L1960-L1986) → C6 | Count emitted items or use zero on delete. A global 0–63 does not impose create and modify minima or E. Specialize [LD-C](../../design/schema/compilation-design.md#ld-c) by (operation,E). |
 | Parameter ID → C4 and [typed values](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2265-L2323) | IDs 04/05 select #6/#7 with magnitude #2. ID 07 selects #9. Per-item types do not relate two items. An opaque unknown member cannot supply an MFBR or EBI fact. |
-| [MO condition](../../../examples/NAS/schema/nas_rules.proto#L1837-L1860) → C5 | BOTH and BICONDITIONAL refer to the EBI alternative. The required send implication is `hasEBI ⇒ direction ≠ MO`. Unconditional equivalence falsely requires EBI on network send. If evaluated only inside the selected case, the absent case is unreachable there. Establish guard placement before claiming a runtime fault. |
+| [MO condition](../../../examples/NAS/schema/nas_rules.proto#L1837-L1860) → C4 | BOTH and BICONDITIONAL refer to the EBI alternative. The required send implication is `hasEBI ⇒ direction ≠ MO`. Unconditional equivalence falsely requires EBI on network send. If evaluated only inside the selected case, the absent case is unreachable there. Establish guard placement before claiming a runtime fault. |
 | [Existing consistency kinds](../../../examples/NAS/nascodec/v1/nas_options.proto#L694-L728) → C2 | Pairing and exclusion alone cannot distinguish equal key lists with different magnitudes or count selected grandchildren. [COUNT sources](../../../examples/NAS/nascodec/v1/nas_options.proto#L619-L624) count constants or encoded elements. Neither gives a filtered aggregate. |
 
 **Proposed plan.** [Declare the constraints](../../design/schema/encoding-rules.md#match-authoring) once. Map `up`, `down` and `identity` to #6, #7 and #9. Map `magnitude` to #2 within the active rate. [LD-M](../../design/schema/compilation-design.md#ld-m) derives the internal [CountWhere](../../design/schema/semantic-contracts.md#match-count) expressions below. The field numbers identify the existing wire tree. This source proposal does not replace a v8 rule.
@@ -1048,23 +1048,23 @@ P02's first positive vector has e=n=0. Keep its eight-segment span expectation, 
 For P06, J=2 and L=5 leave no TAI. L=13 requires t=7. A declared 8 cannot borrow the next entry. For P08, L=5 permits S=4 alone or S=1 followed by a timer. Totals 6 and 9 are also ambiguous without S. For P10, the v8 [payload loop](../../../examples/NAS/schema/nas_rules.proto#L12363-L12422) can exhaust multiple records. Enforce §9.11.4.39 note 2 separately. Two complete records may fill the region and still fail.
 
 <a id="six-audit"></a>
-### 4.1.23 Six-constructor execution audit · PROPOSED
+### 4.1.23 Ordered execution audit · PROPOSED
 
 Apply the [composition contract](../../design/schema/semantic-contracts.md#six-layout) directly to new declarations. C7 labels in historical inventories never enter the new execution plan.
 
 | Use | Composition and observation | Exclusion or counterexample |
 |---|---|---|
-| P01 | C3 rule, C2 order, C6 count, C4 operation, C5 presence, C1 bits. Preserve the sibling after the last filter. | Reading until rule end consumes P. No retry. |
-| P02, P09 | C1 masks and width, C2 order, C4 address branch and C5 guard. One advancing owner. | Charging one physical octet twice or accepting a prohibited uplink flag on an absent address. |
+| P01 | C3 rule, C2 order, C6 count, C4 operation, C4 presence, C1 bits. Preserve the sibling after the last filter. | Reading until rule end consumes P. No retry. |
+| P02, P09 | C1 masks and width, C2 order, C4 address branch and C4 guard. One advancing owner. | Charging one physical octet twice or accepting a prohibited uplink flag on an absent address. |
 | P03, P07 | C2 chains checked C3 child ends. An entry commits only to its parent journal. | A one-short final LV cannot borrow the next entry. |
 | P04, P05 | C6 keeps physical rank and C3 bounds the disposition. Check projection separately. | P05 flags 00, E=12. Equal ends can yield different lists. Reject unrestricted admission. |
-| P06, P08 | C3 local remainder and C5 exact guard after complete child. | A short selected timer cannot become absent. |
-| P10 | C4 deletion or flags, C5 optional blocks and C6 exact count. | Dropping a spare format cannot turn two physical records into one. |
+| P06, P08 | C3 local remainder and C4 exact guard after complete child. | A short selected timer cannot become absent. |
+| P10 | C4 deletion or flags, C4 optional blocks and C6 exact count. | Dropping a spare format cannot turn two physical records into one. |
 
 No admitted positional case here requires arbitrary seeking. Unresolved branches stay restricted or excluded. This table addresses expressibility. The [finite model](../../verification/formal/formal-verification.md#six-proof) does not execute all 49 groups.
 
 <a id="minimal-nas"></a>
-### 4.1.24 Seven forms against NAS · PROPOSED
+### 4.1.24 Six forms against NAS · PROPOSED
 
 Use [the reduced grammar](../../design/schema/semantic-contracts.md#minimal-core) and [MC-P1–P5](../../verification/formal/formal-verification.md#minimal-proof). These are directional witnesses for new declarations. The historical inventory does not become compiler input.
 
@@ -1076,6 +1076,20 @@ Use [the reduced grammar](../../design/schema/semantic-contracts.md#minimal-core
 | R9 · 115 rows | 60 delimited + 10 remainder + 43 fixed give 113 boundary-known rows. Classify local scalars, raw bytes and required external results separately per direction. | Inferring 113 C10 calls from framing alone. The two unresolved boundaries remain outside admission. |
 
 No total count of admissible external bindings follows from those totals. A missing required interpretation cannot be replaced by a raw pass-through. A failure at a selected delegated child remains attributable to that child even after rollback.
+
+<a id="basis-nas"></a>
+### 4.1.25 Optional branches, local ends and checks · PROPOSED
+
+Use [the structural decision](../../design/schema/semantic-contracts.md#basis) with [the branch ledger](#placement-matrix) and [the proof plan](../../verification/formal/formal-verification.md#basis-proof). A C4 non-value row is a proved absence. Impossible residuals fail the framing rule before projection.
+
+| Case | Directional witness | Observable distinction |
+|---|---|---|
+| P01 | Keep the operation and physical count before selecting precedence and QFI. Use the signed-off direction domain only. | A missing required selected byte is a fault. Never try a shorter alternative or let the list consume a sibling. |
+| P06 | Within C3 compute R=L−3−J after the priority octet. R=0 omits TAI. Otherwise require one exact LV with R=1+t and 7≤t≤112. | For J=2 and L=13, t=7 fits. A declared 8 would consume a sibling. |
+| P08 | Complete the embedded S-NSSAI first. For S in {1,2,4,5,8}, R=L−1−S is 0 or 3. On send measure the selected value and verify the total. | With L=5, S=4 gives absence and S=1 requires the timer. Remaining input alone cannot decide. |
+| P10 and scoped counts | C6 requires one physical record when selected. Any C2 cross-check must use the physical count, including a discarded record. | Two complete records can fill C3 exactly yet violate the count. An earlier framing fault wins. |
+
+Finite arithmetic cross-checks compare residual decisions with independently written total-length equations. P06 covers 8,856 tuples with L=0–122, J=0–8 and eight sampled t values around the limits. P08 covers 153 pairs with L=0–16 and S=1–9. These are shape tests including invalid inputs. They assume earlier framing and do not establish membership, complete list validity or external interpretation.
 
 ## 5. NAS-to-CoreSyntax mapping deliverable
 

@@ -425,6 +425,13 @@ SIZE 约束值。X.681 提供对象集，X.682 关联各列。Profile 确定位�
 <a id="placement-exit"></a>
 **编写裁决。** 对[已审计的有序尾段](../../validation/nas/nas-schema-mapping.zh-CN.md#placement-matrix)省去独立 Placement 语法。保留 Profile 对宽度、掩码和作用域的声明。未裁决的计数或接收动作须显式保留，增加位置关键字无法确定这些事实。无需兼容前端。[候选模型不含 C7](semantic-contracts.zh-CN.md#six-layout)。
 
+<a id="optional-projection"></a>
+### 2.6.8 可选值与验证作用域 · 提案
+
+保留 OPTIONAL 及 Absent 和 Present 的区别。字段只声明一次，给出收发证据、定界所有者及外层值约束。编译器据此推导 [C4 结果映射](semantic-contracts.zh-CN.md#basis)。作者无需写入额外布尔标签、空备选项、回调或断言节点。值缺席不能推出键未识别。
+
+例如标志后跟可选数值。标志清零允许缺席，标志置位则必须提供数值，即使数值为零。线上标志仍由声明的所有者读写。完整值约束可以拒绝冲突组合，但无法在决定是否读取数值时提供尚不可用的标志。见[准入规则](compilation-design.zh-CN.md#ld-basis)。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。

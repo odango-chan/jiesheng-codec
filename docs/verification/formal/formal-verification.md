@@ -52,7 +52,7 @@ Keep input/output extents distinct from the [eight accounting dimensions](../../
 
 ## 5. Construct-level proof strategy
 
-The following proof topics cover [seven forms and their shared contracts](#minimal-proof).
+The following proof topics cover [six forms and their shared contracts](#minimal-proof).
 
 1. fixed bit/octet fields;
 2. bounded variable-length fields;
@@ -63,7 +63,7 @@ The following proof topics cover [seven forms and their shared contracts](#minim
 7. length/count derivation;
 8. repeated elements;
 9. message edges and lexical scope,
-10. Ordered spans and mask composition under C1–C6,
+10. Ordered spans and mask composition under C1–C4 and C6,
 11. C4 entry selection,
 12. C10 bounded external handoff.
 
@@ -462,7 +462,7 @@ Target independent EncSpec, DecSpec and the [canonical schedule](../../design/sc
 | OC-P4 · T5–T8 | Match eight-dimensional requirements, coverage, reservations, cumulative use and peaks at every prefix. Test each positive threshold and one below for the first deficient dimension. | Equal bytes need not imply equal budget outcomes. |
 | OC-P5 · T3/T8 | Induct on transaction nesting. Child commits remain reversible by ancestors. Keep diagnostics and charges. Publish only on root success. | A parent exit failure after child success leaks tentative bytes or facts. |
 
-**Budget counterexample.** Give each entry, transition, predicate, historical active segment and processed bit one step. One selected octet in an illustrative historical schedule costs 1+1+1+1+8=12 (C7, predicate, segment, C1, bits). Direct composition costs 1+1+1+1+1+8=13 (C2, transition, C5, predicate, C1, bits). With other budgets sufficient, 12 steps distinguish them. This counterexample assumes those charges and is not a runtime measurement.
+**Budget counterexample.** Give each entry, transition, predicate, historical active segment and processed bit one step. One selected octet in an illustrative historical schedule costs 1+1+1+1+8=12 (C7, predicate, segment, C1, bits). Direct composition costs 1+1+1+1+1+8=13 (C2, transition, C4, predicate, C1, bits). With other budgets sufficient, 12 steps distinguish them. This counterexample assumes those charges and is not a runtime measurement.
 
 **Finite model run.** Compare event sequences from direct formulas and recursive construction for a synthetic exact region. C2 contains an eight-bit header, 0..2 four-bit items, an optional four-bit zero and an 8/16-bit tail. Use preselected branches and a shared small action executor. Vary base bit 0..7, two choices, two presence states, three counts and two directions. Charge one step plus processed bits per event, one model allocation unit per scalar and physical octets by union. These costs are local to the model.
 
@@ -473,19 +473,39 @@ Full descriptors, dynamic selection, all recovery paths, holds and delegates, re
 <a id="minimal-proof"></a>
 ### 12.15 Minimum under fixed structural contracts · PROPOSED
 
-Use [the seven forms](../../design/schema/semantic-contracts.md#minimal-core) and [NAS witnesses](../../validation/nas/nas-schema-mapping.md#minimal-nas). Define the reference over independent declarations, directional rules and an explicit environment of allowed interface responses. Fix the new cost schedule before optimization. For every admitted input, continuation, environment and limit, relate the declaration and plan at each observable action. Require equal success and rejection domains and observations in both directions. An internal step may stutter only if it cannot charge, fail, affect a later action or publish. Compare external traces under the same responses.
+Use [the six forms](../../design/schema/semantic-contracts.md#minimal-core) and [NAS witnesses](../../validation/nas/nas-schema-mapping.md#minimal-nas). Define the reference over independent declarations, directional rules and an explicit environment of allowed interface responses. Fix the new cost schedule before optimization. For every admitted input, continuation, environment and limit, relate the declaration and plan at each observable action. Require equal success and rejection domains and observations in both directions. An internal step may stutter only if it cannot charge, fail, affect a later action or publish. Compare external traces under the same responses.
 
 | ID | Required proof | Distinguishing test |
 |---|---|---|
 | MC-P1 · T0/T1/T3 | Induct on definition height and then repeat rank. Relate imports, path, end, exports and parent restoration on all exits. | Two calls share a definition. Reusing the first frame leaks facts. Returning the ceiling loses a suffix. |
 | MC-P2 · T2/T5–T7 | Prove length safety by subtraction and pointwise byte equality by index. Split absence, empty, exposed, retained and discarded cases. Limit replay to its domain. | 00 02, empty under exhaustion, stale borrow or discard followed by required replay. |
 | MC-P3 · T0/T1/T4–T7 | Refine REL-P1–P6 by key dependency order. Match the selected entry, evidence, ownership, continuation and reverse key. | Short key vs miss, alias tie, known exclusion, failed selected branch or double debit for a peek. |
-| MC-P4 · T3/T5/T6/T8 | Prove six-form traces invariant under a change of external response. Exhibit two permitted responses that C10 distinguishes. Prove handoff refinement conditional on the interface including extent, purity, error map and cap. | Equal local input with different results or usage. Denied reservation invokes nobody. A short return never falls back. |
+| MC-P4 · T3/T5/T6/T8 | Prove five local forms’ traces invariant under a change of external response. Exhibit two permitted responses that C10 distinguishes. Prove handoff refinement conditional on the interface including extent, purity, error map and cap. | Equal local input with different results or usage. Denied reservation invokes nobody. A short return never falls back. |
 | MC-P5 · T0–T8 | Lift MC-P1–P4 through OC-P1–P5 by continuation induction. Simulate holds, eight dimensions, first failure and rollback at each prefix. | Underfund each demand by one, tie two dimensions, fail after child success, or move a charge before the bound check. |
 
 **Finite check.** Two language grammars and five obligation IDs. Synthetic cases cover all 65,793 byte strings of length 0–2, 3,072 forward key cases, 24 reverse cases and duplicate rejection. Compare a flat schedule to a generator for two calls and a suffix in 2,448 runs with a shared executor, step limits 0–16 and optional ancestor failure. Two further witnesses distinguish external responses in Decode and Encode. The model uses one work unit per event plus copied bytes or mock child work, with two units reserved for a call.
 
 For a zero-length child, a denied call and a denied return can share the same path and position. Compare the action as well. This checks selected finite schedules. It does not establish the general lower bound, real adapter behavior, all ledger dimensions, protocol coverage, Lean proofs or Rust refinement.
+
+<a id="basis-proof"></a>
+### 12.16 Structural irreducibility · PROPOSED
+
+This refines §12.15 and the placement witnesses of §12.14 for [the revised C4 signature](../../design/schema/semantic-contracts.md#basis). The earlier schedules are historical experiments. Reuse their lemmas only after checking the changed result binding. Keep source truth independent of plan execution. Quantify over operation, binding, input, continuation, environment and all eight limits. Use identical external responses across comparisons.
+
+Let D be an admitted directional declaration and L(D) its lowering. At every observable prefix relate the cursor and active ends, facts with presence and indices, ownership and coverage, staged values and masks, diagnostics, holds, usage and live state. Prove both inclusions of the observable trace sets. Internal table projections may be erased only if infallible, uncharged and incapable of changing future observations. Require independent Load rejection for unrepresentable declarations. Relate failures by stage, first action, rule, indexed path, location where defined, deficient dimension and state after unwind.
+
+| ID | Required argument | Distinguishing context |
+|---|---|---|
+| IR-P1 · T0/T1/T4 | Prove unique directional guards, total maps on resolved results, lexical readiness and absence-safe joins. Prove the inactive row cannot evaluate a child. | Unknown, semantic-only evidence, forward cycle or an inactive missing key read by eager evaluation. |
+| IR-P2 · T3–T7 | Split on guard fault, No and Yes. Fault uses the same prefix. No returns the same cursor and slot state. Yes invokes the child induction hypothesis once. Match inverse membership on send. | Absent vs present zero/empty, a charged peek, an excluded occurrence or an extra key probe. |
+| IR-P3 · T1–T3/T5/T6 | Induct under the narrower C3 ceiling. Prove containment before every effect, exact or authorized tail, restoration and measured send prefix. | L=1 with a two-octet demand and an available sibling. Also test underfill and overflow of a one-octet prefix. |
+| IR-P4 · T3–T6 | Induct over ordered C2 checks after the local tail, and over each finite projection. Keep first witness and visits after saturation. Refine streaming summaries on Keep and rollback. | Two violations, later malformed body, earlier local tail fault, parent tail after successful child, or early publication. |
+| IR-P5 · T0–T8 | Substitute equivalent traces in C2, C3, C4, C6, typed calls and C10 under identical responses. Test every charge threshold and one below, ties, ancestor abort and cleanup. | Equal output with a changed attempt count, lost held allowance, moved charge or retained speculative fact. |
+| IR-P6 · T0/T3/T8 | For each retained action show that the other restricted interfaces lack that effect, or supply a simulation. Audit parameters and helpers for a hidden evaluator. | Disallow replacing a C3 check with a late assertion, a C6 loop with a callback, or an external response with fabricated metadata. |
+
+**Finite evidence.** A directional reference and a C4 row generator produced identical events and model observations in 1,344 Decode and 5,376 Encode cases. Vary Yes/No/unknown, empty or one-byte width, available extent, tail, two ordered checks, parent abort and budgets 0–6. Encode also varies absent, empty, zero and one. Both schedules share a small executor. Entry, guard and each check cost one step, access costs one plus size. A duplicate guard fails an otherwise successful absence with two steps.
+
+Of 500 bounded reads at four bases, delaying the bound until after access changed 80 observations. Check 5,180 send measurements including counts 255 and 256. Compare 3,279 saturated folds with direct indexed counts, including excluded occurrences. The [NAS shape checks](../../validation/nas/nas-schema-mapping.md#basis-nas) exercise local equations only. The finite run does not cover full descriptors, short-circuit expression trees, every resource dimension, real calls, recovery or Rust. IR-P1–P6 are open. No mechanized minimality theorem follows.
 
 ## 13. Historical Core model proposal (superseded)
 

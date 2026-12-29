@@ -425,6 +425,13 @@ The relation supplies admissible combinations. The profile supplies wire widths,
 <a id="placement-exit"></a>
 **Authoring decision.** Omit independent Placement syntax for the [audited ordered suffixes](../../validation/nas/nas-schema-mapping.md#placement-matrix). Keep the profile's declaration of widths, masks and scope. An unresolved count or receive action must remain explicit. Adding a positional keyword would not resolve those facts. No compatibility frontend is required. [C7 is absent from the candidate](semantic-contracts.md#six-layout).
 
+<a id="optional-projection"></a>
+### 2.6.8 Optional values and validation scope · PROPOSED
+
+Keep OPTIONAL and the distinction between Absent and Present. Declare the field once. Specify evidence for both operations, the bounded owner and any containing value constraint. The compiler derives the [C4 result map](semantic-contracts.md#basis) from this information. The author need not write a Boolean tag, an empty alternative, a callback or an assertion node. The absence of a value never implies an unrecognized key.
+
+For a flag followed by an optional number, a clear flag allows absence, while a set flag requires the number even when it is zero. If the flag is transmitted, its declared owner still reads or writes it. A completed-value constraint may reject a conflicting pair. It cannot supply a flag that is unavailable when deciding whether to read the number. See [admission](compilation-design.md#ld-basis).
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

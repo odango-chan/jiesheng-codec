@@ -214,7 +214,7 @@ Sequence 是连续、有序组合，不是用于乱序或独立定位字段的�
 
 不存在的条件子节点可以消耗 0 Bit，但其条件必须已经按 Presence 合同解析。这不允许无界且零进展的重复。
 
-Sequence 子节点顺序就是线上语义顺序。每个子节点精确接收前驱返回的 Cursor。顺序 Primitive 从该 Cursor 开始，返回 cursor + width。Absent Presence 子节点返回相同 Cursor。若源描述字段具有独立固定 offset、存在 Gap 或执行顺序与线上顺序不同，Load 须证明游标相等、覆盖完整且动作顺序保持，否则拒绝。Sequence 后父 Cursor 是最终子 Cursor，并受尾部策略约束：Exact 要求等于 region.end；任何允许的 remainder 都必须显式表示。
+Sequence 子节点顺序就是线上语义顺序。每个子节点精确接收前驱返回的 Cursor。顺序 Primitive 从该 Cursor 开始，返回 cursor + width。C4 缺席分支返回相同 Cursor。若源描述字段具有独立固定 offset、存在 Gap 或执行顺序与线上顺序不同，Load 须证明游标相等、覆盖完整且动作顺序保持，否则拒绝。Sequence 后父 Cursor 是最终子 Cursor，并受尾部策略约束：Exact 要求等于 region.end；任何允许的 remainder 都必须显式表示。
 
 失败行为：
 - 子节点错误会终止 Sequence；
@@ -485,7 +485,7 @@ write_bits(output, region, start, width=3, value=8)
 - 一个终止策略；
 - 不含子节点自有绝对起始 offset。
 
-子节点接收前驱返回的 Cursor。宽度为 w 的固定 Primitive 从输入 Cursor 开始，成功终点为输入 Cursor+w。条件已解析为 No 的 Presence 子节点返回相同 Cursor。拒绝独立跳转。
+子节点接收前驱返回的 Cursor。宽度为 w 的固定 Primitive 从输入 Cursor 开始，成功终点为输入 Cursor+w。条件已解析为 No 的 C4 分支返回相同 Cursor。拒绝独立跳转。
 
 ### 18.2 成功示例：同一 Octet 的两个字段
 
@@ -524,15 +524,15 @@ Encode 使用相同 Cursor 起点和写入所有权：
 ```
 Sequence(
   Primitive(A, Unsigned(3)),
-  Presence(condition = No, child = Primitive(B, Unsigned(5))),
+  Choice(guard = No, branches = [Primitive(B, Unsigned(5))], result = Presence),
   Primitive(C, Unsigned(1)),
   ExactEnd
 )
 ```
 
-若 A 读取 101，Cursor 变为 3。Presence(No) 返回 Absent，Cursor 仍为 3。因此 C 读取 Bit 位置 3，返回 Cursor 4。不能因为不存在子节点的最大宽度为 5，就跳过 5 位。
+若 A 读取 101，Cursor 变为 3。C4(No) 返回 Absent，Cursor 仍为 3。因此 C 读取 Bit 位置 3，返回 Cursor 4。不能因为不存在子节点的最大宽度为 5，就跳过 5 位。
 
-该示例仅在决定 No 的条件已由声明的前置字段或调用事实提供时有效。若条件为 Unknown，Sequence 在 Presence 节点失败，不得猜测 No。
+该示例仅在决定 No 的条件已由声明的前置字段或调用事实提供时有效。若条件为 Unknown，Sequence 在 C4 守卫失败，不得猜测 No。
 
 ### 18.4 失败与父级提交
 
@@ -587,8 +587,8 @@ fn decode_sequence(
 | ID | 场景 | 预期 |
 |---|---|---|
 | SEQ-001 | [0,8) 中先 3-bit A，再 5-bit B | 起点 0、3；终点 8 |
-| SEQ-002 | A 与 C 之间有 Presence(No) | 不存在子节点消耗 0；C 从 A 终点开始 |
-| SEQ-003 | Presence(Unknown) | 失败；不得视为 Absent |
+| SEQ-002 | A 与 C 之间有 C4(No) | 不存在子节点消耗 0；C 从 A 终点开始 |
+| SEQ-003 | C4(Unknown) | 失败；不得视为 Absent |
 | SEQ-004 | 第二个子节点越过父 Region | Sequence 失败；不产生成功的部分结果 |
 | SEQ-005 | ExactEnd，但最终 Cursor 早于 parent.end | TailPolicy 错误 |
 | SEQ-006 | ReturnRemainder | 精确 remainder 返回父节点，绝不静默丢弃 |

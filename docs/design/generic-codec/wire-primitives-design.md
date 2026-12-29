@@ -209,7 +209,7 @@ Given children c1..cn and initial cursor p0:
 
 An absent conditional child may consume zero bits, but its condition must already be resolved according to the Presence contract. This does not permit an unbounded repetition with zero progress.
 
-Sequence child order is semantic wire order. Each child receives exactly the predecessor's returned cursor. A sequential Primitive starts at that cursor and returns cursor + width. An absent Presence child returns the same cursor. If the source describes fields at independently fixed offsets, gaps, or an order that differs from execution order, Load requires proof of cursor equality, complete coverage and preserved action order. Otherwise reject. The parent cursor after Sequence is the final child cursor, subject to the Sequence tail policy; Exact requires equality with region.end, while any permitted remainder must be represented explicitly.
+Sequence child order is semantic wire order. Each child receives exactly the predecessor's returned cursor. A sequential Primitive starts at that cursor and returns cursor + width. A C4 absence decision returns the same cursor. If the source describes fields at independently fixed offsets, gaps, or an order that differs from execution order, Load requires proof of cursor equality, complete coverage and preserved action order. Otherwise reject. The parent cursor after Sequence is the final child cursor, subject to the Sequence tail policy; Exact requires equality with region.end, while any permitted remainder must be represented explicitly.
 
 Failure behavior:
 - a child error stops the sequence;
@@ -480,7 +480,7 @@ A sequential plan contains:
 - a terminal policy;
 - no child-owned absolute start offset.
 
-A child receives the cursor returned by its predecessor. For a fixed-width Primitive of width w, the child start is the incoming cursor and its successful end is incoming cursor + w. A Presence child whose resolved condition is No returns the same cursor. Reject an independent seek.
+A child receives the cursor returned by its predecessor. For a fixed-width Primitive of width w, the child start is the incoming cursor and its successful end is incoming cursor + w. A C4 result whose resolved condition is No returns the same cursor. Reject an independent seek.
 
 ### 18.2 Worked success: two fields in one octet
 
@@ -516,14 +516,14 @@ Parent Region: [0,4). Plan:
 
     Sequence(
       Primitive(A, Unsigned(3)),
-      Presence(condition = No, child = Primitive(B, Unsigned(5))),
+      Choice(guard = No, branches = [Primitive(B, Unsigned(5))], result = Presence),
       Primitive(C, Unsigned(1)),
       ExactEnd
     )
 
-If A reads 101, its cursor becomes 3. Presence(No) returns Absent and cursor remains 3. C therefore reads bit position 3 and returns cursor 4. It does not skip five bits merely because the absent child's maximum width is five.
+If A reads 101, its cursor becomes 3. C4(No) returns Absent and cursor remains 3. C therefore reads bit position 3 and returns cursor 4. It does not skip five bits merely because the absent child's maximum width is five.
 
-This example is valid only because the condition deciding No is already available from a declared earlier field or invocation fact. If it is Unknown, the Sequence fails at the Presence node; it does not guess No.
+This example is valid only because the condition deciding No is already available from a declared earlier field or invocation fact. If it is Unknown, the Sequence fails at the C4 guard; it does not guess No.
 
 ### 18.4 Failure and parent commit
 
@@ -576,8 +576,8 @@ This interface is illustrative; concrete Rust lifetimes and ownership should be 
 | ID | Scenario | Expected |
 |---|---|---|
 | SEQ-001 | 3-bit A followed by 5-bit B in [0,8) | starts 0 then 3; ends 8 |
-| SEQ-002 | Presence(No) between A and C | absent child consumes 0; C starts at A's end |
-| SEQ-003 | Presence(Unknown) | fail; do not treat as absent |
+| SEQ-002 | C4(No) between A and C | absent child consumes 0; C starts at A's end |
+| SEQ-003 | C4(Unknown) | fail; do not treat as absent |
 | SEQ-004 | second child crosses parent end | Sequence failure; no successful partial result |
 | SEQ-005 | ExactEnd with final cursor before parent.end | TailPolicy error |
 | SEQ-006 | ReturnRemainder | exact remainder returned to parent, never silently dropped |
