@@ -27,6 +27,8 @@ jobs:
         run: |
           /usr/bin/python3 -u "$P/scalar_vectors.py" trial U
           /usr/bin/python3 -u "$P/scalar_vectors.py" trial V
+      - name: Compare rule joins and object sets
+        run: /usr/bin/python3 -u "$P/relation_vectors.py" trial
       - name: Publish declarations and stubs
         uses: actions/upload-artifact@v6
         with:

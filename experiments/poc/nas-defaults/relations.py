@@ -133,7 +133,7 @@ class Linked(Public):
         self.idx=defaultdict(dict)
         self.layouts={}
         self.same={}
-        self.used=Counter()
+        self.associations=Counter()
         self.keys=set()
         rules=nas_rules_pb2.DESCRIPTOR.GetOptions().Extensions[n.nas_file].rules
         def ref(x): return x.message,x.field
@@ -177,13 +177,13 @@ class Linked(Public):
         def bind(k,v):
             assert k not in u,(key,k)
             u[k]=v
-            self.used[k]+=1
+            self.associations[k]+=1
         for prop,val in self.idx.get(key,{}).items(): bind(prop,val)
         if f.label==f.LABEL_REPEATED and f.message_type and not u.get('decode_only'):
             bind('layout',self.layouts[f.message_type.full_name])
         if key in self.same:
             if u.pop('local_counter',True): bind('counted_by',self.same[key])
-            else: self.used['exception']+=1
+            else: self.associations['exception']+=1
         assert 'local_counter' not in u
         if 'delegate' in u and f.type==f.TYPE_BYTES and 'bits' not in u and 'source' not in u:
             bind('source',c.Slot.DELEGATED)
@@ -210,7 +210,7 @@ def inspect(out,k):
     if k=='V':
         resolve=Linked(out,k)
         packed.inspect(out,k,resolve)
-        print('RELATION',dict(resolve.used),dict(resolve.tally))
+        print('RELATION',dict(resolve.associations),dict(resolve.tally))
         assert len(resolve.keys)==57 and resolve.tally['WIRE']==408
     elif k in 'US':
         resolve=Public(out,k)
