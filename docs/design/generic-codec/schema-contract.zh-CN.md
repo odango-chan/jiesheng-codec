@@ -378,3 +378,46 @@ message AuthenticationRequestExcerpt {
 ```
 
 RAND 的 V 固定为 16 octets，TV 不添加长度字段。候选正例为 21 后接 16 个值字节；少一个值字节必须拒绝。Mobile Identity 的 LV-E 使用两字节长度限定子区域。上述类型及扩展声明需与最终 Profile 一起定义，尚未执行编译或协议测试。C 的具体条件语法在条件章节统一，不在此处发明额外选项。
+
+
+## 19. Choice 与 Selector
+
+Choice 表示互斥的值结构。Selector 表示线上选择分支的依据。二者独立定义。标准 Protobuf oneof 表达对象互斥关系，但不会自动生成线上 Selector。
+
+以 5GS Mobile Identity 为例，首个值八位组的低三位为 identity type。SUCI（1）、5G-GUTI（2）、IMEI（3）对应不同结构。以下只展示三个分支，不是完整身份类型集合。
+
+```proto
+message MobileIdentityExcerpt {
+  oneof identity {
+    Suci suci = 1;
+    FiveGGuti guti = 2;
+    Imei imei = 3;
+  }
+}
+```
+
+```mermaid
+flowchart TD
+  A["Bounded Mobile Identity V"] --> B["Inspect low 3 bits of first octet"]
+  B --> C{"Identity type"}
+  C -->|1| D["SUCI"]
+  C -->|2| E["5G-GUTI"]
+  C -->|3| F["IMEI"]
+  C -->|Other| G["Profile-defined handling"]
+  D --> H["Check branch boundary"]
+  E --> H
+  F --> H
+  classDef val fill:#d1fae5,stroke:#0d9488,color:#064e3b
+  class D,E,F val
+```
+
+| 合同 | 要求 |
+|---|---|
+| Selector | 局部起始八位组低三位；不越过父边界 |
+| Decode | 安全预读选择值；仅执行选定分支 |
+| Encode | 从 oneof 分支确定选择值；与分支内部字段一致 |
+| 共享八位组 | 预读不消费；由分支布局唯一消费 |
+| 未知类型 | 由协议 Profile 明确处理；不得猜测结构 |
+| 边界 | 分支不得越过父区域；按声明检查剩余字节 |
+
+上述 oneof 只展示标准 Protobuf 对象结构。Selector 的类型化 Option 拼写尚未冻结，不能把字段编号 1/2/3 当作线上选择值。缺失首字节、选择值与对象分支冲突、分支越界均为候选负例。尚未执行编译或测试。
