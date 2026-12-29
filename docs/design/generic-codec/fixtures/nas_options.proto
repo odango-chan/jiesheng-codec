@@ -1,0 +1,24 @@
+syntax = "proto3";
+package nas;
+import "google/protobuf/descriptor.proto";
+
+// Isolated design fixture. Extension numbers are provisional.
+message Framing {
+  oneof format {
+    bool V = 1;
+    uint32 TV_1 = 2;
+    uint32 TV = 3;
+    bool LV = 4;
+    uint32 TLV = 5;
+    bool LV_E = 6;
+    uint32 TLV_E = 7;
+  }
+  string condition_ref = 8;
+}
+extend google.protobuf.FieldOptions {
+  uint32 BITS = 50001;
+  uint32 OCTETS = 50002;
+  Framing M = 50003;
+  Framing C = 50004;
+  Framing O = 50005;
+}
