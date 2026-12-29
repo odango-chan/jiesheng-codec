@@ -80,7 +80,7 @@ SOR Shape 规则现在已经找到确定性的 TS 23.032 V19.0.0 长度映射（
 
 ## 6. 审计边界与下一步
 
-本轮验证了计数，并将 Rule ID 关联到字段引用。它没有独立证明 113 条规则声明的每个边界都正确。下一轮应先处理**78 个没有字段本地 Length/Count/Bit Width 元数据的字段引用**，逐层追踪外层布局，直到确定精确有界区域。然后再依据规范表格核验 45 个显式字段本地 Bit Width。每个引用都需要记录：
+本轮验证了计数，并将 Rule ID 关联到字段引用。它没有独立证明 113 条规则声明的每个边界都正确。第 8 节区分固定宽度、外框和待核对的路径。每个引用都需要记录以下信息。
 
 1. 在父区域内的准确起点和终点；
 2. 边界来源是固定宽度、Length 字段、Count、Discriminator，还是有界父区域的末尾；
@@ -93,3 +93,19 @@ SOR Shape 规则现在已经找到确定性的 TS 23.032 V19.0.0 长度映射（
 ## 7. 机器可读清单
 
 [delegated-structure-registry-v8.csv](delegated-structure-registry-v8.csv) 包含 123 个字段级引用行，覆盖 8 个 Vendored NAS Protobuf 文件中的全部 115 个 Delegated Structure Rule ID。它是固定版本的审计摘录，不是第二份事实源。
+
+## 8. 第 8 项边界复核
+
+按规则 ID 和所属类型下的字段名，将 123 个引用键全部关联到[规则矩阵](schema-rules-v8.csv)。结合[字段矩阵](schema-fields-v8.csv)读取 `delegation_evidence`。以下按引用位置计数。
+
+- 45 个本地位宽中，38 个直接匹配规则固定宽度。六个 PLMN 数字的掩码互不重叠，合计覆盖 24 位。NR 小区标识的 36 位与四个固定备用位合计覆盖五字节。如果每个 PLMN 数字分别消费规则宽度，就会越界。
+- 78 个没有本地位宽的引用中，六个可取 Registry 的固定宽度。41 个单字段包装类型能直接看到外层消息字段，其中 33 个有长度前缀，八个存在下述 TV 冲突。另有 28 个需要沿嵌套路径核对，含 19 个长度界定和九个余量界定的引用。TimeDuration 需要独立入口边界。两个引用仍不完整。
+
+**TV 冲突。** [选项合同](../../../examples/NAS/nascodec/v1/nas_options.proto)将 LENGTH_DELIMITED 定义为由 NAS 长度字段划界。八个标记的包装类型均无内部长度。对应十个使用位置在 Descriptor 和 TS 24.501 消息表中均为 TV。
+
+| TV 情况 | 所属类型 | 候选交接方式 |
+|---|---|---|
+| TV-3，六处 | GprsTimer、AuthenticationParameterRand、EpsNasSecurityAlgorithms、TimeZone、TimeZoneAndTime | 在标签后分别交接 1、16、1、1、7 字节值。 |
+| TV-1，四处 | ImeisvRequest、Non3gppNwProvidedPolicies、ReleaseAssistanceIndication | 只投影共享字节低四位，显式规定这四位在 bytes 字段中的表示。 |
+
+RAND 使用 `21 FF` 后接另外 15 个值字节时，完整外框为 17 字节。若把 FF 当长度，就会要求 255 字节。TV-1 更改低四位时必须保留高位标签。不能把整个带标签字节交给只处理值的委托方。激活前必须解决冲突。优先使用显式的出现位置边界，适用时使用既有固定宽度。这些情况不要求新增编码格式。评审前保持固定副本不变。

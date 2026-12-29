@@ -163,7 +163,7 @@ The pinned registry contains 258 SEMANTIC_ONLY condition rules. Each has one bin
 
 ### 4.1.2 Wire framing is already richer than BER TLV
 
-The current framing inventory classifies 669 message-content rows into ten observed frame shapes:
+The inventory covers nine observed frame shapes across 669 rows. It includes a tenth shape, T, with no occurrence.
 
 | NAS frame shape | Rows | Essential wire behavior | Abstract semantic candidate |
 |---|---:|---|---|
@@ -427,18 +427,39 @@ These are synthetic boundary checks. They do not exercise production Encode or D
 
 ### 4.1.6 Audit boundary and next work unit
 
-This pass is a source-inventory and semantic-family audit. It does **not** yet enumerate every one of the 833 rules against its concrete message/field path, nor every one of the 669 rows against an independently re-derived normative clause. The following remain open:
+Section 4.1.7 links every rule to a structural origin and checks all message tables. The following work remains open.
 
 1. The three INCOMPLETE rules have been mapped to exact affected message/field paths and conditional scope. The SOR shape rule also has a deterministic TS 23.032 V19.0.0 length mapping identified; upstream Registry integration and tests remain pending. See [incomplete-rule-impact-audit.md](incomplete-rule-impact-audit.md).
 2. The 258 SEMANTIC_ONLY rules have now been enumerated and their base-Codec boundary audited. Their protocol-procedure semantics may be analyzed by a future higher-level conformance project; this is not a blocker for stateless wire Decode/Encode.
 3. A first-pass inventory now covers all 115 DELEGATED_STRUCTURE rules and their 123 field references. Independently verify the exact byte boundary, preservation behavior and delegate owner for the 113 source-declared DELEGATED rules; the two INCOMPLETE cases are tracked separately. See [delegated-structure-inventory.md](delegated-structure-inventory.md).
 4. Layout step and termination counts were reproduced. Verify active bounds, marker lookahead and progress on each path.
 5. The ten placements have per-owner evidence above. Review the SI6LLA and QoS differences. Check complete branch coverage, nested limits and failure behavior before eliminating any placement.
-6. Join the 669 framing rows to stable Descriptor field paths and concrete source clause references.
+6. Review the nine caption differences, four capacity conflicts and conditional exceptions from the 669-row join.
 7. For every mapped construct, specify independent Encode and Decode obligations and positive/negative/boundary witnesses.
 
-**NAS-first gate:** do not begin PFCP or GTP detailed mapping until this NAS mapping/gap audit has been completed and independently reviewed. Do not begin Rust production implementation. Step 8 maps the 833 rules and 669 occurrences. It includes item 3 above, with 78 parent-bounded references and 45 explicit field widths. The three INCOMPLETE paths are now impact-mapped; their source Registry statuses remain unchanged pending upstream corrections.
+**NAS-first gate:** do not begin PFCP or GTP detailed mapping until this NAS mapping/gap audit has been completed and independently reviewed. Do not begin Rust production implementation. Step 8 maps the 833 rules and 669 occurrences. It includes item 3 above, with 78 references without a local bit width and 45 explicit field widths. The three INCOMPLETE paths are now impact-mapped; their source Registry statuses remain unchanged pending upstream corrections.
 
+
+### 4.1.7 Step 8 — structural mapping of the complete snapshot
+
+**Proposed.** This pass checks identity, structural reachability and outer framing. It does not establish that every branch is feasible or every rule is correct. The inputs are the pinned Schema 2.4.0 and Registry v8 from §1. Compile all eight files with `libprotoc 37.0`, include roots `examples/NAS/schema` and `examples/NAS`, the standard includes and `--include_imports`. Decode the FileDescriptorSet with its own options. Do not mix in NEWNAS. The three linked extracts form one evidence set.
+
+| Extract | Key and interpretation |
+|---|---|
+| [833 rules](schema-rules-v8.csv) | `rule_id` in `nascodec.v1.nas_file.rules`. Owners and outgoing rule references are separate. Constructor candidates follow [R1–R9](../../design/generic-codec/grammar-coverage.md). |
+| [669 occurrences](schema-fields-v8.csv) | `field_path` in `ca.protocol.nas.v1` and sibling field number. Encoding order, field identity, primary IEI and aliases are separate. See [framing checks](nas-framing.md). |
+| [2,148 origin/rule pairs](schema-paths-v8.csv) | One structural witness per origin and rule. `[]` marks repetition. `@R-…` records a dependency through a registry rule. Lists in the other extracts use a vertical bar. |
+
+Start from each top-level field with a wire role. Follow its options, typed children, type options and referenced rules. Visit a child type once per origin. Traverse alternatives without asserting their guards. Exclude conflict citations from activation edges. Also start from IE types with no typed parent. These paths do not imply top-level dispatch support.
+
+- 377 message fields lead to 795 unique rules through 2,105 pairs. The other 292 fields still have outer framing. Of 43 additional pairs from standalone IEs, five reach rules already seen. The remaining 38 rules occur only under `EcsAddress` (24), `UeParametersUpdateTransparentContainer` (13) and `TimeDuration` (1).
+- 1,009 typed option references and 300 registry references resolve. The latter give 291 distinct directed pairs. Fourteen layout rules have only incoming registry references. Fourteen citations in conflict metadata are counted separately. Of 497 option references named `condition_rule_id`, 489 match condition bindings by message and field. Eight nested in alternate IEIs resolve to alias rules.
+- The 905 steps include 606 ordinary field targets and 30 real oneof targets (29 variant selections and one discriminator). All 24 length-source field names resolve. All 306 field operands in binding expressions resolve by explicit or binding-local owner. This does not establish availability at the time of use.
+- The three incomplete rules can be reached from six distinct message fields. Keep the guard on the affected branch only. See [the path audit](incomplete-rule-impact-audit.md).
+
+**Handling and correctness are independent.** The source readiness stays unchanged. The 258 Direct candidates preserve procedure metadata without running it. The 456 Normalize candidates depend on typed bindings and boundaries. The 114 Delegate candidates include 113 structures and one layout. The three Unsupported entries represent incomplete paths. Two Generic gap entries need a decision on the proposed C2 exit assertion for pairing and mutual exclusion. Neither calls for a new protocol-specific instruction.
+
+`Defective` is a proposed finding on a specific source relation. It marks the eight [TV boundary conflicts](delegated-structure-inventory.md) and the P09 uplink predicate. The other 824 remain `Unresolved` for full correctness. Blank review tags are not approval. In particular, a rule containing a wire predicate needs evidence for that use. Finish the 28 nested delegation traces and the standalone boundary, then check independent Encode, Decode and failure witnesses per rule. No source migration or design freeze follows from these counts.
 
 ## 5. NAS-to-CoreSyntax mapping deliverable
 

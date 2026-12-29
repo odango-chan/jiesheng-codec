@@ -55,3 +55,13 @@ Keep transcribed bounds in provenance. Bind the resolved width, domain and bound
 ## 4. Reusable obligations
 
 Use [sheet 30](inventory/30.md) numbering. [Sheet 15](inventory/15.md) differs. T0/T1 cover mapping and static validity. T2 covers bit operations and endianness. T3 preserves cursor and parent invariants under composition. T4 covers presence. T5/T6 check reception and transmission independently using bytes and structured values. T7 derives round trips only on compatible domains. T8 concerns Go refinement and termination, with no transfer to Rust. Recheck protocol, options and composition assumptions per new field.
+
+## 5. Step 8 table cross-check
+
+Use TS 24.501 V19.6.2 (`24501-j62.docx`), the 58 message-content tables under §§8.2 and 8.3, and the pinned DescriptorSet. Join by message clause and title, then by one-based data-row position against `encoding_order`. Exclude notes and auxiliary tables. Store both the printed caption and the source locator in the [field matrix](schema-fields-v8.csv). Nine printed captions differ from the recorded identifiers, affecting 50 rows. For example, the Notification Response caption reads `8.2.2341.1` under §8.2.24. Keep the discrepancy visible.
+
+- All 669 rows agree on M/C/O, format and primary IEI including absence and nibble width. All 427 message-valued fields match the IE type clause. For 62 fields without a local clause, keep the table locator and extracted type reference separate.
+- 621 rows match the printed numeric size or interval after accounting for tag, prefix and shared octets. A further 47 match only the lower endpoint of an open range. For the remaining V-tail, table 8.2.28.1.1 gives a minimum of 3 and a note allows 2 for Test Mode Control. Keep the exception separate from the ordinary minimum. An opaque two-octet payload does not prove its internal type. The four prefix conflicts in §3 remain open even when the table transcription matches.
+- Expand each half-octet key over all low nibbles, separately per message. The 365 primary keys and eight aliases produce 898 message/first-octet pairs without collisions. This checks key identity only.
+
+An isolated frame model checked the distinct minimum and maximum representable endpoint per occurrence and key, including aliases. Excluding shared V halves, 822 exact slices matched. All 821 one-byte-short cases with a fixed or declared extent or a minimum violation failed. The V-tail maximum shortened by one remains inside its allowed outer range. For 51 V-half pairs, all 13,056 byte patterns recombined exactly. These tests use synthetic values. They establish neither IE content validity nor production behavior.

@@ -80,7 +80,7 @@ A textual scan finds 50 rules whose specification string says that a version/edi
 
 ## 6. Audit limits and next work
 
-This pass verifies counts and joins rule IDs to field references. It does not independently prove every one of the 113 declared boundaries. The next pass should start with the **78 field references that have no field-local length/count/bit-width metadata**. For each, trace the enclosing layout until the exact bounded region is established. Then verify the 45 explicit field-local bit widths against their normative tables. For every reference, record:
+This pass verifies counts and joins rule IDs to field references. It does not independently prove every one of the 113 declared boundaries. Section 8 separates fixed widths, outer frames and paths needing further review. For each reference, record the following facts.
 
 1. exact start and end within the parent region;
 2. whether the boundary comes from fixed width, a length field, a count, a discriminator, or the end of a bounded parent;
@@ -93,3 +93,19 @@ Do not turn a known boundary into a claim that the delegated value is semantical
 ## 7. Machine-readable inventory
 
 [delegated-structure-registry-v8.csv](delegated-structure-registry-v8.csv) contains 123 field-level rows covering all 115 delegated-structure rule IDs found in the eight vendored NAS Protobuf files. It is a pinned audit extract, not a second source of truth.
+
+## 8. Step 8 boundary review
+
+Join all 123 reference keys to the [rule matrix](schema-rules-v8.csv) by rule ID and qualified owner field. Read `delegation_evidence` with the [field matrix](schema-fields-v8.csv). The following counts are references, not distinct rules.
+
+- Of the 45 local widths, 38 match the fixed rule width directly. The six PLMN digit masks are disjoint and cover 24 bits together. The 36 NR cell ID bits and the fixed four spare bits cover five octets. Applying the rule width separately to each digit would overconsume.
+- Of the 78 without local widths, six take a fixed width from the registry. For 41 single-field wrappers the enclosing message field is directly visible. Of these, 33 have a length prefix and eight have the TV conflict below. Another 28 need nested path analysis (19 length-delimited and nine remainder cases). TimeDuration needs a standalone bound. Two references remain incomplete.
+
+**TV conflict.** The [options contract](../../../examples/NAS/nascodec/v1/nas_options.proto) defines LENGTH_DELIMITED by a NAS length field. The eight marked wrappers have no inner length. Their ten occurrences all have TV framing in both the Descriptor and TS 24.501 message tables.
+
+| TV case | Owner types | Candidate handoff |
+|---|---|---|
+| TV-3, six occurrences | GprsTimer, AuthenticationParameterRand, EpsNasSecurityAlgorithms, TimeZone, TimeZoneAndTime | Hand off exactly 1, 16, 1, 1 and 7 value octets respectively after the tag. |
+| TV-1, four occurrences | ImeisvRequest, Non3gppNwProvidedPolicies, ReleaseAssistanceIndication | Project the low four bits of the shared octet. Bind the representation of those bits in the bytes field explicitly. |
+
+For RAND, `21 FF` followed by 15 more value octets has a complete outer span of 17. Reading FF as a length would demand 255. For a TV-1 occurrence, varying the low nibble must preserve the high tag. Never hand the whole tagged octet to a value-only delegate. Resolve the conflict before activation. Prefer an explicit occurrence-supplied bound or the existing fixed width where applicable. No new encoding format follows from these cases. Keep the pinned source unchanged pending review.

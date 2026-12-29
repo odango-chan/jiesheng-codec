@@ -12,6 +12,8 @@
 
 ## Evidence indexes
 
+[Rules](schema-rules-v8.csv) · [Fields](schema-fields-v8.csv) · [Origin paths](schema-paths-v8.csv) · [Step 8 reading guide](nas-schema-mapping.md)
+
 - [Placement segments and boundary cases](placement-vectors.json) records candidate mappings, inputs and expected offsets for ten rules.
 - [NAS source inventory](inventory/README.md): 54 numbered workbook sheets, framing detail, and source-workbook provenance.
 - [NAS grammar source records](grammar/README.md): extracted Options, Rule, Layout Step, and reference records.
