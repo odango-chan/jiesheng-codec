@@ -372,3 +372,46 @@ message AuthenticationRequestExcerpt {
 ```
 
 RAND has a fixed 16-octet V; TV adds no length field. A candidate positive vector is 21 followed by 16 value octets; a missing value octet must be rejected. Mobile Identity LV-E bounds its child region with a two-octet length. Types and extension declarations must be defined with the final profile; compilation and protocol tests have not been run. The condition chapter owns concrete C predicate syntax; no additional option is invented here.
+
+
+## 19. Choice and Selector
+
+Choice describes mutually exclusive value structures. Selector supplies the wire evidence for branch selection. Define them independently. Standard Protobuf oneof expresses object exclusivity but does not generate a wire selector automatically.
+
+For 5GS Mobile Identity, the low three bits of the first value octet identify the identity type. SUCI (1), 5G-GUTI (2) and IMEI (3) have distinct structures. The following illustrates three branches, not the complete identity-type set.
+
+```proto
+message MobileIdentityExcerpt {
+  oneof identity {
+    Suci suci = 1;
+    FiveGGuti guti = 2;
+    Imei imei = 3;
+  }
+}
+```
+
+```mermaid
+flowchart TD
+  A["Bounded Mobile Identity V"] --> B["Inspect low 3 bits of first octet"]
+  B --> C{"Identity type"}
+  C -->|1| D["SUCI"]
+  C -->|2| E["5G-GUTI"]
+  C -->|3| F["IMEI"]
+  C -->|Other| G["Profile-defined handling"]
+  D --> H["Check branch boundary"]
+  E --> H
+  F --> H
+  classDef val fill:#d1fae5,stroke:#0d9488,color:#064e3b
+  class D,E,F val
+```
+
+| Contract | Requirement |
+|---|---|
+| Selector | Low three bits of local first octet; remain within parent boundary |
+| Decode | Safely inspect selector; execute only the selected branch |
+| Encode | Derive selector from oneof branch; agree with internal branch fields |
+| Shared octet | Inspection does not consume; branch layout consumes exactly once |
+| Unknown type | Explicit protocol profile handling; never guess structure |
+| Boundary | Branch stays within parent; check remainder as declared |
+
+The oneof above illustrates standard Protobuf object structure only. Typed Selector option spelling is not frozen. Field numbers 1/2/3 must not be interpreted as wire selector values. Missing first octet, selector/object disagreement and branch overrun are candidate negative cases. Compilation and tests have not been executed.
