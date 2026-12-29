@@ -613,6 +613,22 @@ Use the [binding contract](../../design/schema/semantic-contracts.md#residual-co
 
 Compose RP-P1 and RP-P2 at Load. Use RP-P3 only at sites justified by RP-P4. Lift the result through RP-P5 and compare resource traces with RP-P6. The [finite NAS checks](../../validation/nas/nas-schema-mapping.md#residual-nas) cover complete assignments only. They establish neither a scheduling theorem nor an implementation result.
 
+<a id="availability-proof"></a>
+### 12.23 Predicate availability and scheduling · AV-P1–P6 · PROPOSED
+
+Fix an admitted use, operation, ordered source expression, imports and cost version. Compare the [availability contract](../../design/schema/semantic-contracts.md#availability-contract) against independently decoded control edges for every reachable prefix. A full value oracle only covers the total-input subcase of RP-P3.
+
+| ID | Proof method | Counterexample |
+|---|---|---|
+| AV-P1 · T0/T1 | Resolve each operand and every actual import to exactly one typed producer. Prove frame correspondence by induction on calls. | Two live ancestors have the same declared type. |
+| AV-P2 · T2/T3 | Prove that definitely published facts hold at each demand by induction over guarded edges, joins, iteration and rollback. | Reading a child after its absence was established. |
+| AV-P3 · T2/T5 | Induct on ordered expressions. Compare demanded operand sequence, short circuit, first Unknown, result and denied charges. | Eager evaluation of a protected right operand. |
+| AV-P4 · T3/T4 | Compare target vectors and wire actions over each reachable completion. Break cycles only with an independent extent or discriminator proof. | One shared block Boolean activates mutually exclusive members. |
+| AV-P5 · T4/T6 | Prove each operation independently. Show that measurement terminates without using its own output. Check tagged framing independently of applicability. | A relation generates a missing tagged value or a derived prefix selects itself. |
+| AV-P6 · T7/T8 | Relate cached and uncached visits under all budgets. Preserve occurrence identity, exits, retained costs and invalidation. | A previous list item or rolled-back frame supplies the next answer. |
+
+Compose AV-P1–P3 before RP-P4. Apply AV-P4 and AV-P5 at consumers and AV-P6 at sharing boundaries. The [NAS checks](../../validation/nas/nas-schema-mapping.md#availability-nas) exercise finite models. Physical reachability, full budgets and implementation refinement remain open.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

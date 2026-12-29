@@ -12,6 +12,8 @@
 
 [RP-P1–P6 review](../../verification/formal/formal-verification.md#residual-proof) · Pick one site in the [rule ledger](../../validation/nas/nas-schema-mapping.md#residual-nas). Check [binding](compilation-design.md#ld-residual), [physical payload](../generic-codec/rust-runtime.md#residual-runtime) and fact availability before consumption separately. Passing a complete assignment does not authorize an early read.
 
+[AV-P1–P6 review](../../verification/formal/formal-verification.md#availability-proof) · Trace a [target](../../validation/nas/condition-bindings-v8.csv) to its [producer](../../validation/nas/condition-operands-v8.csv). Check that [Load](compilation-design.md#ld-availability) justifies every demand path and that [runtime](../generic-codec/rust-runtime.md#availability-runtime) cannot read a stale instance after repetition, rollback or denied payment.
+
 ### Seven decisions for review
 
 | ID | Question | Proposed decision | Reopen if… |

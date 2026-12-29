@@ -232,6 +232,11 @@ For each source definition record readiness, prior evidence, destination, origin
 
 Let B include the old rule payload R. Let H be replacement payload bytes. The comparable total is B − R + H. Charge any additional schedule, source index, alignment and cold backing storage separately. If a fallback still needs the old expression, charge both live representations. Replacing a subset of a parameter pool cannot recover the entire pool. See [the NAS comparison](../../validation/nas/nas-schema-mapping.md#residual-nas).
 
+<a id="availability-count"></a>
+### 6.11 Counting condition uses · PROPOSED
+
+Count definitions, bindings, operand occurrences, layout blocks and imported uses separately. One rule can bind multiple owners. One block can contain multiple leaf actions or one choice with multiple bound members. Preserve ordered predicate edges when lowering to C4. Map explicit absence to its declared projection. A source relation retained as metadata contributes no automatic runtime assertion. The [NAS inventory](../../validation/nas/nas-schema-mapping.md#availability-nas) records expression groups for comparison. A count of equal expressions does not bound dynamic visits or authorize combining charges.
+
 ## 7. From local lemmas to the whole design
 
 Use S for the source, D for the bound plan, d for direction, x for input and Q for budget. Src and Plan denote independent relations. Never generate both expectations with one translator. Observation O covers values or bytes, presence, retained information and end on success, or stage, class and location on failure. Compare sets when multiple outcomes are permitted.

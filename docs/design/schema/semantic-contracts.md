@@ -1393,6 +1393,17 @@ A finite relation A(k,s) records whether complete key k and target state s satis
 
 Moving applicability data off the execution path preserves its identity, lookup and support status. It cannot supply a structural fact. See [Load](compilation-design.md#ld-residual) and [proof obligations](../../verification/formal/formal-verification.md#residual-proof).
 
+<a id="availability-contract"></a>
+#### 16.4.6 When a predicate may control consumption · PROPOSED
+
+A producer publishes a typed fact at a logical checkpoint in a specific occurrence. A consumer is one target binding, operation and decision point. Separate the predicate, the declared presence relation and the authority to choose a wire action. The complete relation in [§16.4.5](#residual-contract) is a comparison oracle. Its existence alone does not activate an assertion in the base Codec.
+
+A demanded fact is available when its producer has completed on **every path reaching that demand**, in the same live instance or through an explicit import. The producer must dominate the demand under the applicable guard. Its result must survive until use. Publication may follow a checked probe whose bounds and address are independent of this decision. Reading a later field to justify its own consumption is circular. A known absence can answer a presence test. It cannot provide a scalar zero. An unresolved dependency is Unknown. At a required decision propagate the original failure or InvalidConditionState/UnavailableDependency. Never select a miss row on that basis.
+
+Evaluate ordered operands on demand. For the proposed strict order, ALL stops on No, ANY on Yes, NOT preserves Unknown. A demanded Unknown stops immediately. Do not issue later loads to resolve it. A guard on a child presence may therefore protect a child value read. A complete-assignment table cannot silently replace this order.
+
+For multiple targets, preserve the ordered vector of decisions. A common gate may replace the vector only if equality holds for all reachable prefixes, including failure and cost effects, or if it routes to a second proven selector. Reusing a rule ID gives no such proof. A previously selected branch can impose an extra constraint without acquiring selection authority. Apply [the loading procedure](compilation-design.md#ld-availability).
+
 ### 16.5 Admissible and rejected domains
 
 Define:

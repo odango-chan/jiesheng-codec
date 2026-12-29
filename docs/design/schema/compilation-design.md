@@ -285,3 +285,16 @@ Apply the [residual contract](semantic-contracts.md#residual-contract) to resolv
 5. Compare physical sizes only after testing equivalence at each consumer. Record the inverse coordinate map and original action order. An optional representation that exceeds the cap falls back to the admitted baseline before publication. Mandatory unresolved uses still fail Load. No invocation may retry a cheaper table after a semantic failure.
 
 See [record sizes](../generic-codec/rust-runtime.md#residual-runtime) and [instance evidence](../../validation/nas/nas-schema-mapping.md#residual-nas).
+
+<a id="ld-availability"></a>
+### 9.15 LD-AVAILABILITY · Binding facts and schedules · PROPOSED
+
+After source resolution, construct the [demand relation](semantic-contracts.md#availability-contract) per use. Share an immutable typed predicate definition between operations when their types, constants and expression order agree. Bind the following separately.
+
+1. Resolve the target by owner and field number. Expand a choice to its bound members. Match a block to the bindings for its actual leaves. Retain each member's source and fallback. Separate tag recognition, selection, validation and applicability.
+2. Resolve each field to a local slot, guarded child slot or explicit caller import. Pass a grandparent value through an intermediate frame when needed. Bind communication direction at a justified entry. Literal names end at Load. Reject ambiguous paths and missing required imports. No frame search by type at runtime.
+3. Construct ordered control flow with separate success, absence and failure exits. Seed entry facts. At each join intersect definitely published facts over incoming paths, refining by the guard on each edge. A child fact is available only on its selected, committed path. At loop entry kill previous-element facts. On rollback restore the checkpoint's facts. Iterate to a fixed point on a finite set of site facts.
+4. Reject unresolved required cycles unless an independent wire witness breaks the dependency. A bounded tail needs its own extent and empty, short and residual policies. Only checks independent of consumption may wait until exit. A tagged item may be framed without knowing the value needed to interpret its body. That alone does not authorize decoding or buffering a future-dependent body.
+5. Decode schedules prefix reads before guarded consumers. Encode checks supplied shape, measures an independently bounded child when required, and verifies the derived prefix against that shape. Reject self-justifying measurement. Maintain branch identity, occurrence costs and rollback in both schedules. Keep distinct actions when evaluation reuse lacks evidence.
+
+[Runtime](../generic-codec/rust-runtime.md#availability-runtime) · [Proof](../../verification/formal/formal-verification.md#availability-proof)

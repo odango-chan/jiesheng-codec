@@ -12,6 +12,8 @@
 
 [RP-P1–P6 评审](../../verification/formal/formal-verification.zh-CN.md#residual-proof) · 从[逐规则台账](../../validation/nas/nas-schema-mapping.zh-CN.md#residual-nas)选取一个位置。分别核对[绑定](compilation-design.zh-CN.md#ld-residual)、[物理载荷](../generic-codec/rust-runtime.zh-CN.md#residual-runtime)及消费前的事实可用性。完整赋值通过不授予提前读取权限。
 
+[AV-P1–P6 评审](../../verification/formal/formal-verification.zh-CN.md#availability-proof) · 从[目标](../../validation/nas/condition-bindings-v8.csv)追到[生产者](../../validation/nas/condition-operands-v8.csv)。核对[加载](compilation-design.zh-CN.md#ld-availability)是否在每条取值路径上建立依据，再验证[运行时](../generic-codec/rust-runtime.zh-CN.md#availability-runtime)在重复、回滚和拒付后不会读取旧实例。
+
 ### 七项评审裁决
 
 | ID | 问题 | 建议裁决 | 重新打开的条件 |

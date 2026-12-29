@@ -431,6 +431,15 @@ For K keys and S target states, a bitmap needs ceil(K × S / 32) words per rule.
 
 A lookup alone cannot report a failed binding or replay a prefix. Keep the original diagnostic and charge schedule where required. Price extra schedules, wide keys and referenced data separately. Never turn a missing coordinate into zero. See [compilation](../schema/compilation-design.md#ld-residual).
 
+<a id="availability-runtime"></a>
+### 10.12 Typed condition operands · PROPOSED / NOT_IMPLEMENTED
+
+A predicate owns ordered tests and typed constants. Its use binds a target, operation, slot map, charge sites and exits. Each test reads one value, presence fact or communication direction. It has explicit Yes and No successors. A failed demand leaves at the current logical site. A [finite relation](#residual-runtime) can serve a completed check only after the [availability analysis](../schema/compilation-design.md#ld-availability).
+
+- Use checked slot indices and import ordinals. A parent populates imports from the current instance at the verified checkpoint. An absent child has no readable value slot. Keep unresolved, absent and present states distinct.
+- Keep published results in CallState. Prefer passing a selected decision directly to its consumers. A reused result requires the same predicate, bound inputs, operation, frame instance, element ordinal, live checkpoint and fact versions. Invalidate on mutation, rollback and scope exit. Never memoize a failed or unavailable read as No.
+- Keep logical visits, original charge points and diagnostics even on a physical cache hit. If those cannot be reconstructed, execute the original tests separately. Bound any cache in the call budget. No global result cache is required.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:
