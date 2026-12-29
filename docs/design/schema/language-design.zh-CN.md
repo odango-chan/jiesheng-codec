@@ -4,9 +4,9 @@
 
 ## 1. Option 命名与作用域
 
-候选规范：协议 Option 及编码格式采用大写（BITS、M、C、O、TLV、LV_E）；业务字段使用 snake_case。定义位于 nas package，消息位于 nas 或其子 package 时，在显式 import 后优先使用非限定名称，例如 `(BITS)`、`(M).TLV`。其他 package 使用限定名称。不引入自定义语法糖。
+候选规范：自定义 Option 和编码格式采用大写；业务字段使用 snake_case。只有标准 Protobuf package/import 解析能够明确消歧时才使用非限定名称，其他情况使用完整限定名。不引入自定义语法糖。NAS 专属命名及命名空间示例见[NAS Profile](nas-profile.zh-CN.md)。
 
-使用 protoc 3.21.12 验证了大写 BITS 和 M.TLV。在 nas 及 nas.fivegmm 中，限定名称与简写生成的 Descriptor 字节一致；无关 package 中的简写被拒绝。[CI 记录](https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744).
+一个有限 POC 使用 protoc 3.21.12 验证了自定义 Option 命名和 Package 解析。这只是历史语法证据，不代表完整 Option 目录或最终 NAS Profile 合同已验证。[CI 记录](https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744).
 
 该结果仅覆盖最小 POC，不代表完整 Option 集合或编辑器语义高亮已验证。
 
@@ -28,15 +28,15 @@
 | SET | message | SET | pending |
 | SET OF | repeated | SET_OF | pending |
 
-NULL、SET、SET_OF 暂列入术语目录，不承诺本阶段支持。NAS 带 IEI 的可选字段不直接等同于 ASN.1 SET。SIZE 表示抽象值的大小约束，不等同于线上 LENGTH 前缀。OPTIONAL、DEFAULT 和 M/C/O 分别描述抽象存在性、默认值和协议使用位置，不得互相推导。CONDITION、DELEGATE、BOUNDARY 及 T/L/V 属于编码或协议扩展，不是 ASN.1 基础类型。
+NULL、SET、SET_OF 暂列入术语目录，不承诺本阶段支持。协议中带标签的可选字段不直接等同于 ASN.1 SET。SIZE 表示抽象值的大小约束，不等同于线上 LENGTH 前缀。OPTIONAL、DEFAULT 和 M/C/O 分别描述抽象存在性、默认值和协议使用位置，不得互相推导；M/C/O 的 NAS 实例见[NAS Profile](nas-profile.zh-CN.md)。CONDITION、DELEGATE、BOUNDARY 及 T/L/V 属于编码或协议扩展，不是 ASN.1 基础类型。
 
-现有 [编译验证工件](../generic-codec/fixtures/nas_options.proto) 保留为上一轮语法证据；本节新命名尚未完成编译验证。以下章节中的旧 Option 示例是过渡示例，待统一替换，不构成并行正式语法。
+现有 [编译验证工件](../generic-codec/fixtures/nas_options.proto) 保留为历史语法证据；本节新命名尚未完成编译验证。以下章节中的旧 Option 示例是过渡示例，待统一替换，不构成并行正式语法。
 
 ![ASN.1 抽象类型](../../assets/schema/asn1-schema-layers.zh-CN.svg)
 
 ### 2.1 编写规则
 
-使用标准 Protobuf message、enum、oneof、repeated 和显式 presence。使用类型化 nas 自定义选项描述线缆格式。字段编号不表示位偏移。T/V/TV/LV/TLV/LV-E/TLV-E 是编码组合，不是值类型。M/C/O 是使用位置的协议分类，不是对象基数。
+使用标准 Protobuf message、enum、oneof、repeated 和显式 presence。使用类型化 Profile 自定义选项描述线缆格式。字段编号不表示位偏移。T/V/TV/LV/TLV/LV-E/TLV-E 是 Profile 专属的编码组合，不是值类型。M/C/O 是使用位置的协议分类，不是对象基数；具体见[NAS Profile](nas-profile.zh-CN.md)。
 
 ### 2.2 示例：普通 5GMM Header
 
@@ -63,7 +63,7 @@ message Plain5gmmHeader {
 }
 ```
 
-线缆共三个八位组。第二个八位组高四位为 spare，低四位为 security header type。普通头的 EPD、spare 和 security header type 固定值约束仍须由 Profile 明确声明；本示例未提供完整约束。其他类型的完整可编译示例仍待补齐。
+线缆共三个八位组。第二个八位组高四位为 spare，低四位为 security header type。普通头的 EPD、spare 和 security header type 固定值约束仍须由 Profile 明确声明；本示例未提供完整约束。其他类型族的完整可编译示例仍待补齐。
 
 
 ### 2.3 语义参数与检查要求
@@ -82,7 +82,7 @@ message Plain5gmmHeader {
 | Constraint | 操作数、关系、方向、检查时点 | 违反约束、操作数不可用 |
 | Delegate | 区域、Profile、局部参数、消费合同 | 无界、不支持、消费不符 |
 
-默认值仅在版本化合同明确规定时生效。Protobuf 默认值不自动成为 NAS 线缆默认值。条件、长度和选择值的依赖必须在使用前可用。具体组合规则见第 3～8 节，Load 检查见第 9～16 节。
+默认值仅在版本化合同明确规定时生效。Protobuf 默认值不自动成为协议线缆默认值。条件、长度和选择值的依赖必须在使用前可用。具体组合规则见第 3～8 节，Load 检查见第 9～16 节。
 
 ### 2.4 ASN.1 类型覆盖与支持范围
 
@@ -161,7 +161,7 @@ extend google.protobuf.FieldOptions {
 ```
 
 ```protobuf
-message AuthenticationParameterRand {
+message FixedOctetsExample {
   bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
 }
 message VariableValue {
@@ -169,7 +169,7 @@ message VariableValue {
 }
 ```
 
-RAND 是实际 NAS 实例；VariableValue 为合成实例。固定大小不再提供第二种简写。旧 BITS/OCTETS fixture 暂保留，待统一迁移及 CI 验证。
+FixedOctetsExample 是通用固定长度实例；VariableValue 为合成实例。固定大小不再提供第二种简写。旧 fixture 暂保留，待统一迁移及 CI 验证。
 
 ### 2.7 公共数值约束与 Option 分层
 
@@ -234,16 +234,16 @@ message IntegerConstraint {
 message Boolean {
   bool value = 1 [(BITS) = 1];
 }
-message NasKeySetIdentifier {
-  Boolean tsc = 1;
-  uint32 key_set_identifier = 2 [(BITS) = 3];
+message ReusableBitFieldExample {
+  Boolean first_flag = 1;
+  uint32 small_value = 2 [(BITS) = 3];
 }
 message AuthenticationParameterRand {
   bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
 }
 ```
 
-NAS KSI 示例中 TSC 为 1 bit，标识为 3 bits。Boolean 包装不增加 NAS 长度或标签；此处采用 0/1 编码，完整 Profile 合同仍待确认。RAND 的 15、17 octets 均违反 SIZE。KSI 的值 8 超出 3-bit 表示能力；不能仅凭位宽判断 0–7 的协议适用性。上述为结构摘录，不是完整 NAS 消息。
+该示例包含一位标志和三位标识。Boolean 包装不隐式增加协议长度或标签；具体编码映射由 Profile 定义。数值 8 超出三位表示范围；仅凭位宽不能判断 0–7 是否都适用于某协议。上述为结构示例，不是完整协议消息。
 
 ### 2.10 分层类型定义与作者扩展原则
 
@@ -267,7 +267,7 @@ schema/
     constraints.proto
   common/
     types.proto
-  nas/
+  protocol/
     options.proto
     types.proto
     messages.proto
@@ -281,14 +281,14 @@ message Boolean {
 message UInt3 {
   uint32 value = 1 [(BITS) = 3];
 }
-// nas/types.proto (excerpt)
+// protocol/types.proto (excerpt)
 message NasKeySetIdentifier {
   Boolean tsc = 1;
   UInt3 key_set_identifier = 2;
 }
 ```
 
-包装消息不是真正的 typedef。Python 对象访问仍为 ksi.key_set_identifier.value。包装类型须通过明确的布局合同归约，不得根据名称或单字段结构猜测。包装不隐式增加 NAS 标签、长度或填充；显式声明的编码仍须执行。Load 检查引用、有限展开、边界和约束组合；拒绝不受支持或无法确定布局的定义。不得因复用层引入外部过程 Context。示例省略 package/import，实际跨包引用遵循标准 Protobuf 名称解析；尚未编译。
+包装消息不是真正的 typedef。Python 对象访问仍为 parent.child.value。包装类型须通过明确的布局合同归约，不得根据名称或单字段结构猜测。包装不隐式增加协议标签、长度或填充；显式声明的编码仍须执行。Load 检查引用、有限展开、边界和约束组合；拒绝不受支持或无法确定布局的定义。不得因复用层引入外部过程上下文。示例省略 package/import，实际跨包引用遵循标准 Protobuf 名称解析；尚未作为完整 Profile 编译。
 
 ### 2.11 分层类型 POC 与最小布局语义
 
@@ -300,15 +300,15 @@ WRAPPER 与单字段 SEQUENCE 在线上可以具有相同布局。若对象结�
 
 文件按职责分层，Package 按类型可见性组织，两者不强制绑定。公共复用类型与协议定义可以分文件而共享 Package。优先采用标准 Protobuf 名称解析，使协议字段使用简洁类型名。跨文件仍须显式 import；import 不等同于命名空间导入。不得为省略限定名复制公共类型或引入语法糖。
 
-候选共享方案：基础 Option 和跨协议公共类型位于 codec Package（不同文件）；NAS、PFCP、GTP 位于 codec 的子 Package。协议作者可在自己的 Package 定义额外类型。遇到名称冲突时使用完整限定名。最终 Package 组织以 CI 验证为准。
+候选共享方案：基础 Option 和跨协议公共类型位于 codec Package（不同文件）；各协议 Profile 位于 codec 的子 Package。协议作者可在自己的 Package 定义额外类型。遇到名称冲突时使用完整限定名。最终 Package 组织以 CI 验证为准。
 
 ```protobuf
 // common/types.proto
 package codec;
 // Boolean and UInt3 definitions
 
-// nas/types.proto
-package codec.nas;
+// protocol/types.proto
+package codec.example;
 import "common/types.proto";
 message NasKeySetIdentifier {
   Boolean tsc = 1;

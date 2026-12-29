@@ -133,3 +133,7 @@ This document authorizes coordinated design work and formal-obligation discovery
 4. Derive feature-level formal definitions and counterexamples from those mappings.
 5. Start with primitives, bounds, presence, Sequence, Repeat and Choice; then map NAS framing and delegated payloads.
 6. Update the shared traceability ledger before claiming any feature complete.
+
+## NAS Profile instantiation
+
+The protocol-specific source mappings for NAS are owned by [NAS Profile](nas-profile.md). The Profile applies the generic rows above; it does not add NAS branches to the generic runtime. Formal obligations remain generic T0–T8 plus profile-conformance witnesses recorded in the existing [Formal Traceability Ledger](../../verification/formal/traceability/TRACEABILITY.md).

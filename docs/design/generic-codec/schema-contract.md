@@ -293,3 +293,6 @@ Classify changes correctly. A new message/field expressed by existing descriptio
 
 NAS and NEWNAS must be loaded as separate SourceContracts. The pinned NEWNAS snapshot is Schema 2.2.0 / Registry v6 for NewNAS 6G UL/DL Cooperation Protocol v0.5; the pinned NAS snapshot is Schema 2.4.0 / Registry v8 for 3GPP TS 24.501 V19.6.2. Their Options, common types, and Registries must never be mixed. See examples/README.md for exact provenance and include roots.
 
+## NAS Profile relationship
+
+NAS framing and occurrence-classification facts are instantiated in [NAS Profile](../schema/nas-profile.md). This source contract retains generic requirements for versioned Profile metadata, typed options, Descriptor identity and source provenance; it does not own the NAS framing catalogue.

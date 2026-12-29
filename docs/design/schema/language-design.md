@@ -4,11 +4,11 @@ Define naming, ASN.1 mapping, Protobuf representation and author extensibility. 
 
 ## 1. Option naming and scope
 
-Candidate convention: uppercase protocol options and framing names (BITS, M, C, O, TLV, LV_E); snake_case business fields. With definitions in package nas and messages in nas or a child package, prefer unqualified names after explicit import, e.g. `(BITS)` and `(M).TLV`. Other packages use qualified names. No custom syntax sugar.
+Candidate convention: uppercase custom options and encoding-format names; snake_case business fields. Use unqualified names only when standard Protobuf package/import resolution makes them unambiguous. Other packages use qualified names. No custom syntax sugar. The NAS-specific naming/namespace example is recorded in [NAS Profile](nas-profile.md).
 
-CI verified: protoc 3.21.12; uppercase BITS and M.TLV; qualified/unqualified descriptor byte equality in nas and nas.fivegmm; unrelated package rejection. [CI evidence](https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744).
+A limited POC verified custom-option naming and package resolution with protoc 3.21.12. It is historical syntax evidence, not verification of the complete option catalog or the final NAS Profile contract. [CI evidence](https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744).
 
-This result covers only the minimal POC, not the complete option catalog or editor semantic highlighting.
+This result covers only a minimal POC, not the complete option catalog or editor semantic highlighting.
 
 ## 2. Fundamental semantics and ASN.1 mapping
 
@@ -28,15 +28,15 @@ Use ITU-T X.680 terminology for abstract types. Protobuf supplies object structu
 | SET | message | SET | pending |
 | SET OF | repeated | SET_OF | pending |
 
-NULL, SET and SET_OF are terminology reservations, not current support commitments. Tagged optional NAS fields are not automatically ASN.1 SET. SIZE constrains abstract value size; it is not a wire LENGTH prefix. OPTIONAL, DEFAULT and M/C/O describe distinct abstract presence, default and protocol occurrence semantics. CONDITION, DELEGATE, BOUNDARY and T/L/V are encoding or protocol extensions, not ASN.1 basic types.
+NULL, SET and SET_OF are terminology reservations, not current support commitments. Tagged optional protocol fields are not automatically ASN.1 SET. SIZE constrains abstract value size; it is not a wire LENGTH prefix. OPTIONAL, DEFAULT and M/C/O are protocol-specific occurrence classifications and remain separate from abstract presence and defaults; see [NAS Profile](nas-profile.md). CONDITION, DELEGATE, BOUNDARY and T/L/V are encoding or protocol extensions, not ASN.1 basic types.
 
-The existing [compilation fixture](../generic-codec/fixtures/nas_options.proto) remains evidence for the previous syntax. The revised naming has not been compiled. Older option examples below are transitional and will be replaced, not a parallel normative syntax.
+The existing [compilation fixture](../generic-codec/fixtures/nas_options.proto) remains historical syntax evidence. The revised naming has not been compiled. Older option examples below are transitional and will be replaced, not a parallel normative syntax.
 
 ![ASN.1 abstract types](../../assets/schema/asn1-schema-layers.svg)
 
 ### 2.1 Authoring rules
 
-Use standard Protobuf message, enum, oneof, repeated and explicit presence. Describe wire framing through typed nas custom options. Field numbers are not bit offsets. T/V/TV/LV/TLV/LV-E/TLV-E are framing combinations, not value types. M/C/O classify protocol occurrences, not object cardinality.
+Use standard Protobuf message, enum, oneof, repeated and explicit presence. Describe wire framing through typed Profile custom options. Field numbers are not bit offsets. T/V/TV/LV/TLV/LV-E/TLV-E are protocol Profile framing combinations, not value types. M/C/O classify protocol occurrences, not object cardinality; see [NAS Profile](nas-profile.md).
 
 ### 2.2 Example: plain 5GMM header
 
@@ -63,12 +63,12 @@ message Plain5gmmHeader {
 }
 ```
 
-The wire occupies three octets. The second octet has spare in its high nibble and security header type in its low nibble. The profile must still declare fixed-value constraints for EPD, spare and security header type; this example omits those constraints. Complete compilable examples for the other types remain open.
+The wire occupies three octets. The second octet has spare in its high nibble and security header type in its low nibble. The profile must still declare fixed-value constraints for EPD, spare and security header type; this example omits those constraints. Complete compilable examples for other type families remain open.
 
 
 ### 2.3 Semantic parameters and checks
 
-The table specifies information required for each semantic family. A type, field option or profile may supply a parameter, but its source must be unambiguous. These are design requirements, not implemented option declarations. Load must not guess undeclared wire behavior.
+The table specifies information required for each semantic family. A type, field option or Profile may supply a parameter, but its source must be unambiguous. These are design requirements, not implemented option declarations. Load must not guess undeclared wire behavior.
 
 | Semantics | Required information | Error and boundary coverage |
 |---|---|---|
@@ -82,7 +82,7 @@ The table specifies information required for each semantic family. A type, field
 | Constraint | Operands, relation, direction, check point | Violation, unavailable operand |
 | Delegate | Region, profile, local parameters, consumption contract | Unbounded, unsupported, consumption mismatch |
 
-Defaults apply only when specified by the versioned contract. Protobuf defaults do not automatically become NAS wire defaults. Condition, length and selector dependencies must be available before use. Sections 3–8 define composition; sections 9–16 define Load checks.
+Defaults apply only when specified by the versioned contract. Protobuf defaults do not automatically become protocol wire defaults. Condition, length and selector dependencies must be available before use. Sections 3–8 define composition; sections 9–16 define Load checks.
 
 ### 2.4 ASN.1 type coverage and support scope
 
@@ -110,7 +110,7 @@ The catalog follows X.680 terminology without claiming complete ASN.1 implementa
 | FROM, PATTERN | Alphabet and pattern constraints | Defer until required by a protocol |
 | Extension markers, set operations, table constraints | Reserve semantic mappings | No commitment to complete X.680/X.682 support |
 
-BITS, LENGTH, COUNT, SELECTOR and BOUNDARY are encoding parameters. SIZE does not generate a length prefix. COUNT is not automatically a collection size constraint. Constraint violation and indeterminate boundary are distinct errors. Do not introduce synonymous options for the same semantics. Review concrete option types and field names together before compilation.
+BITS, LENGTH, COUNT, SELECTOR and BOUNDARY are Profile-supplied encoding parameters. SIZE does not generate a length prefix. COUNT is not automatically a collection size constraint. Constraint violation and indeterminate boundary are distinct errors. Do not introduce synonymous options for the same semantics. Review concrete option types and field names together before compilation.
 
 ![SIZE versus LENGTH](../../assets/schema/size-length-comparison.svg)
 
@@ -161,7 +161,7 @@ extend google.protobuf.FieldOptions {
 ```
 
 ```protobuf
-message AuthenticationParameterRand {
+message FixedOctetsExample {
   bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
 }
 message VariableValue {
@@ -169,7 +169,7 @@ message VariableValue {
 }
 ```
 
-RAND is a real NAS example; VariableValue is synthetic. No second shorthand for fixed size is proposed. Existing BITS/OCTETS fixtures remain until coordinated migration and CI verification.
+RAND is a real NAS example; VariableValue is synthetic. No second shorthand for fixed size is proposed. Existing legacy fixtures remain until coordinated migration and CI verification.
 
 ### 2.7 Shared numeric constraints and option layering
 
@@ -234,16 +234,16 @@ The following excerpts illustrate target syntax; unified option declarations hav
 message Boolean {
   bool value = 1 [(BITS) = 1];
 }
-message NasKeySetIdentifier {
-  Boolean tsc = 1;
-  uint32 key_set_identifier = 2 [(BITS) = 3];
+message ReusableBitFieldExample {
+  Boolean first_flag = 1;
+  uint32 small_value = 2 [(BITS) = 3];
 }
 message AuthenticationParameterRand {
   bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
 }
 ```
 
-The NAS KSI excerpt contains a 1-bit TSC and a 3-bit identifier. The Boolean wrapper adds no NAS length or tag; 0/1 encoding is assumed here, pending the complete profile contract. RAND values of 15 or 17 octets violate SIZE. KSI value 8 exceeds the 3-bit representation; width alone does not establish protocol applicability of 0–7. These are structural excerpts, not complete NAS messages.
+The example contains a one-bit flag and a three-bit identifier. The Boolean wrapper adds no implicit protocol length or tag; the Profile must define the code mapping. A value of 8 exceeds the three-bit representation; width alone does not establish protocol applicability of values 0–7. These are structural examples, not complete protocol messages.
 
 ### 2.10 Layered type definitions and author extensibility
 
@@ -267,7 +267,7 @@ schema/
     constraints.proto
   common/
     types.proto
-  nas/
+  protocol/
     options.proto
     types.proto
     messages.proto
@@ -281,14 +281,14 @@ message Boolean {
 message UInt3 {
   uint32 value = 1 [(BITS) = 3];
 }
-// nas/types.proto (excerpt)
+// protocol/types.proto (excerpt)
 message NasKeySetIdentifier {
   Boolean tsc = 1;
   UInt3 key_set_identifier = 2;
 }
 ```
 
-Wrapper messages are not true typedefs. Python access remains ksi.key_set_identifier.value. Lower wrappers using explicit layout contracts, never name or single-field heuristics. Wrapping adds no implicit NAS tag, length or padding; explicitly declared encoding still applies. Load checks references, finite expansion, boundaries and constraint composition; reject unsupported or indeterminate layouts. Reuse must not introduce external procedure Context. Examples omit package/import; actual cross-package references follow standard Protobuf resolution. Not compiled.
+Wrapper messages are not true typedefs. Python access remains parent.child.value. Lower wrappers using explicit layout contracts, never name or single-field heuristics. Wrapping adds no implicit protocol tag, length or padding; explicitly declared encoding still applies. Load checks references, finite expansion, boundaries and constraint composition; reject unsupported or indeterminate layouts. Reuse must not introduce external procedure context. Examples omit package/import; actual cross-package references follow standard Protobuf resolution. They have not been compiled as a complete Profile.
 
 ### 2.11 Layered type POC and minimal layout semantics
 
@@ -300,15 +300,15 @@ WRAPPER and a single-field SEQUENCE can have identical wire layouts. If the obje
 
 Organize files by responsibility and packages by type visibility; they need not correspond. Reusable types and protocol definitions may occupy separate files in the same package. Prefer standard Protobuf name resolution and concise type names in protocol fields. Cross-file references still require explicit imports; importing a file does not import a namespace. Do not duplicate shared types or introduce syntax sugar to avoid qualification.
 
-Candidate shared layout: core options and cross-protocol reusable types occupy package codec in separate files; NAS, PFCP and GTP occupy child packages of codec. Authors may define additional types in their own packages. Use fully qualified names when resolving collisions. Final package organization depends on CI verification.
+Candidate shared layout: core options and cross-protocol reusable types occupy package codec in separate files; protocol Profiles occupy child packages of codec. Authors may define additional types in their own packages. Use fully qualified names when resolving collisions. Final package organization depends on CI verification.
 
 ```protobuf
 // common/types.proto
 package codec;
 // Boolean and UInt3 definitions
 
-// nas/types.proto
-package codec.nas;
+// protocol/types.proto
+package codec.example;
 import "common/types.proto";
 message NasKeySetIdentifier {
   Boolean tsc = 1;

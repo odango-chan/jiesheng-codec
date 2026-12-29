@@ -1188,3 +1188,7 @@ The current semantic proposal is a useful architecture and vocabulary baseline, 
 In particular, do not treat the current equations as sufficient merely because they are quantified. The review must resolve cursor/addressing consistency between Primitive and Sequence, exact parent cursor behavior for BoundedRegion/Choice/Repeat, selector and presence fact acquisition, termination on malformed remainders, Placement branch/gap/ownership semantics, root output coverage, resource units/accounting, and the actual DescriptorSet-to-plan mapping.
 
 The semantic proposal remains PROPOSED and NOT READY for implementation. Lean translation, T0–T8 proof completion, and selection of a universal Rust verifier/TCB are not prerequisites for the engineering-design review, but the complete generic design and explicit Owner authorization are mandatory before any Rust implementation.
+
+## Profile instantiation boundary
+
+A protocol Profile may instantiate the typed domains, constructor relations, and independent Encode/Decode specifications defined here. It may supply protocol facts and applicability metadata, but it may not redefine generic constructor semantics. The NAS instance is documented in [NAS Profile](nas-profile.md); its source-level mapping and evidence are linked there and in the NAS validation ledger.

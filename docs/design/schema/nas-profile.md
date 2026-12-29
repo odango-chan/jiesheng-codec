@@ -1,0 +1,213 @@
+# NAS Profile Design
+
+**Status:** Working profile design · proposed · not frozen.
+**Purpose:** Instantiate the generic Schema Language and semantic contracts for the pinned NAS source snapshot. This document is protocol-specific. It does not define new generic constructors or imply that NAS binary Decode/Encode is implemented.
+
+## 1. Ownership and reading path
+
+The design is layered:
+
+1. [Schema Language](language-design.md) defines author-visible source forms and reusable type vocabulary.
+2. [Type System](type-system.md) and [Encoding Rules](encoding-rules.md) define protocol-neutral candidate contracts, with their mathematical meaning owned only by [Semantic Contracts](semantic-contracts.md).
+3. This NAS Profile records how the NAS source snapshot and 3GPP clauses instantiate those contracts.
+4. [Compilation and loading](compilation-design.md) owns generic source ingestion and Load; this Profile records NAS-specific metadata and mapping requirements only.
+5. [Language–Rust–formal crosswalk](language-implementation-proof.md) connects source, Plan, Rust design and proof obligations.
+6. [NAS validation ledger](../../validation/nas/nas-schema-mapping.md) and its machine-readable extracts own the per-field/per-rule audit evidence. The [formal framework](../../verification/formal/README.md) owns proof methodology and the existing traceability ledger.
+
+The generic runtime must not contain NAS message-name branches. A NAS Profile is a versioned source/metadata instance resolved into generic constructs, not a second Codec engine and not caller-provided procedure context.
+
+## 2. Pinned source baseline and evidence status
+
+Use only the vendored snapshot under [examples/NAS](../../../examples/NAS/README.md), with provenance in [examples/README.md](../../../examples/README.md). Do not silently refresh it or mix it with NEWNAS.
+
+| Item | Pinned baseline |
+|---|---|
+| Protocol | 3GPP TS 24.501 V19.6.2 |
+| Schema | 2.4.0 |
+| Registry | v8 · 833 rules |
+| Messages | 58: 37 5GMM, one security-protected wrapper, 20 5GSM |
+| IE definitions | 177 |
+| Message-content occurrences | 669 |
+| IE occurrences | 427 |
+| Structural validation recorded in the source contract | PASS 10017 / FAIL 0 / SKIP 73 / PARTIAL 0 |
+
+These are source-snapshot and structural-audit facts, not proof that every rule is semantically correct or executable. The snapshot records three INCOMPLETE rules and 258 SEMANTIC_ONLY external-context applicability conditions. Full NAS binary Decode/Encode is not implemented; rights status remains review-required. The profile design must preserve these caveats.
+
+The 833-rule and 669-occurrence extracts are not to be copied into prose. The source of truth remains the [rule inventory](../../validation/nas/schema-rules-v8.csv), [field-occurrence inventory](../../validation/nas/schema-fields-v8.csv), and [origin/rule-path inventory](../../validation/nas/schema-paths-v8.csv).
+
+## 3. Message families, headers and dispatch
+
+### 3.1 Message family boundary
+
+The pinned snapshot contains 5GMM and 5GSM messages plus one security-protected wrapper. The profile must identify:
+- protocol discriminator and message family;
+- message type and direction;
+- plain versus security-protected envelope;
+- the exact payload region handed to the message body;
+- dispatch key uniqueness and unknown-message policy.
+
+The security-protected wrapper is a profile-level envelope. Its security processing is not silently folded into the generic message-body Codec. Any payload handoff must use an explicitly bounded region.
+
+### 3.2 Plain 5GMM header example
+
+The plain 5GMM header occupies three octets: EPD (8 bits), then spare (4 bits) and security header type (4 bits), then message type (8 bits). The bit diagram and field excerpt in the [language source draft](language-design.md) are historical explanatory evidence; the normative profile mapping must bind fixed values, widths, bit ownership and direction to the appropriate TS 24.501 clauses and source field identities.
+
+The current excerpt does not fully state fixed-value constraints for EPD, spare and security header type. Do not infer them from field names or from a generic type. They remain profile requirements to reconcile with the pinned source and normative clauses.
+
+### 3.3 Dispatch
+
+Protobuf field numbers are not message type codes, IEIs or bit offsets. Dispatch must use explicit profile metadata and the protocol's actual discriminator. Load rejects duplicate or ambiguous dispatch keys and unsupported message layouts; it must not fall back to message names or declaration order.
+
+## 4. IE recognition and occurrence classification
+
+NAS M/C/O are protocol occurrence classifications. They are not Protobuf cardinalities, object presence declarations, Boolean predicates, or independent wire framing instructions.
+
+| Concern | NAS Profile responsibility | Generic owner |
+|---|---|---|
+| M / C / O classification | Preserve class, source version, clause, message direction and field occurrence | Source-contract ingestion |
+| Recognition | Explicit V/TV/LV/TLV/etc. framing, fixed position, IEI or selector | Encoding Rules + Semantic Contracts |
+| Object presence | Distinguish absent from present zero/default in the value representation | Type System + Semantic Contracts |
+| Requirement relation | Preserve mandatory, conditional, prohibited or equivalence evidence separately | Condition / Presence semantic contract |
+| Applicability | Retain procedure-level predicates, scope and rule identity | Profile metadata; not base wire execution when SEMANTIC_ONLY |
+
+Do not infer M from Protobuf `required`, O from `optional`, or C from a condition reference. A requirement that a field be present when a predicate holds does not automatically prohibit it when the predicate is false. Unknown facts are not false.
+
+### 4.1 Wire conditions versus semantic-only applicability
+
+A rule may control wire layout only when its inputs are available from the current message/value or from an explicitly specified safe pre-read and it has an explicit wire purpose. Such a rule may select a branch or determine whether a bounded field is present.
+
+SEMANTIC_ONLY conditions are retained as typed protocol-applicability metadata, including expression, scope, relation, field identity and rule identity. The base Codec does not evaluate them, read external procedure state, move a cursor or select a wire branch. The audit identifies 258 such rules; this is a scope boundary, not missing Decode context to be supplied by callers.
+
+The three INCOMPLETE rules must remain explicitly unsupported on the affected branches only. The impact paths and coverage conditions are owned by [incomplete-rule-impact-audit](../../validation/nas/incomplete-rule-impact-audit.md).
+
+## 5. NAS framing vocabulary
+
+NAS T/L/V terms describe NAS-specific wire framing, not BER/ASN.1 TLV encoding. The [framing facts ledger](../../validation/nas/nas-framing.md) owns detailed source-derived values and examples; the existing [NAS framing diagram](../../assets/protocols/nas/nas-tlv-layout.svg) is a visual aid.
+
+| Form | NAS Profile interpretation |
+|---|---|
+| V | Value-only; extent comes from fixed type width or an explicitly bounded local layout |
+| TV-1 | IEI and value share one octet in the declared nibble arrangement |
+| TV | IEI/tag followed by a fixed-width value; no length octet |
+| LV | Length prefix followed by value |
+| TLV | IEI/tag, length and value |
+| LV-E | Extended length prefix followed by value |
+| TLV-E | IEI/tag, extended length and value |
+
+Every framing declaration records tag width/value, length width and byte order, whether the length includes any header, value unit, maximum permitted size, and enclosing region. Prefix capacity does not itself establish protocol-valid length. The parent region bounds every read; no decoder may borrow bytes from the next IE.
+
+IEI aliases and alternative tags are explicit source metadata. An IEI is not a Protobuf field number. TV and TV-1 are not interchangeable. A fixed-width TV value consumes exactly its declared value width and has no implicit L field.
+
+## 6. Reusable values and NAS-specific constraints
+
+The eight generic core types remain defined by [Type System](type-system.md), and their abstract meaning remains owned by [Semantic Contracts](semantic-contracts.md). NAS Profile supplies concrete values, directions, bit widths, enum mappings, reserved-value policies, and source clauses.
+
+Examples requiring profile instantiation include:
+- KSI and shared-octet subfields (for example TSC plus key-set identifier);
+- message and cause enumerations with explicit wire-code mappings;
+- fixed-width RAND and AUTN values;
+- spare bits and direction-specific transmit/receive policies;
+- bit strings whose logical size and padding are profile-defined;
+- NAS address and identity values with bounded branch structures.
+
+A 3-bit width only establishes representability of 0–7; it does not establish that every value is permitted in every message/direction. Receive handling of reserved values may differ from transmit constraints. The exact per-field source and clause mappings remain in the field and rule ledgers; this document does not create a second per-field catalogue.
+
+## 7. NAS selector and choice instances
+
+5GS Mobile Identity is a profile instance of generic Choice/Selector. The low three bits of the first value octet identify an identity type; examples include SUCI (1), 5G-GUTI (2) and IMEI (3). This is a partial example set, not a complete identity-type registry. Unknown and reserved values require an explicit profile policy; a generic oneof field number is never the wire selector.
+
+The profile mapping must state:
+- selector bit range and whether the selector read consumes input;
+- the exact bounded value region and selected branch extent;
+- branch-specific value mappings and fixed/variable widths;
+- unknown/reserved selector behavior;
+- Encode agreement between selected object branch and discriminator;
+- exactly-once bit consumption.
+
+The selector's abstract execution and ownership are not redefined here; see [Encoding Rules §5](encoding-rules.md) and [Semantic Contracts §4.5](semantic-contracts.md).
+
+## 8. QoS Rules as a nested-boundary instance
+
+The QoS Rules IE illustrates nested Length, Boundary, Repeat, Count and operation-selected Choice:
+- the outer IE length bounds the complete rule list;
+- each QoS Rule has its own two-octet length, bounding the rule body (excluding rule identifier and its length field);
+- operation, DQR and the four-bit Packet Filter Count share an octet;
+- operation determines the packet-filter structure and affects trailer applicability;
+- repetition stops at the outer IE end and must make strict progress;
+- each child stays within its rule region, which itself stays within the outer IE region.
+
+The existing diagram is [qos-rules-layout.svg](../../assets/protocols/nas/qos-rules-layout.svg). The candidate object excerpts in [Encoding Rules §6](encoding-rules.md) are illustrative, not executable declarations.
+
+**Open issue:** the trailer requirements for QoS modification operations remain disputed. Do not infer mandatory presence or prohibition solely from field order or the historical bidirectional Registry binding. The validation ledger records an independent comparison of the source rule and TS table/notes; other procedure constraints remain open. The QFI trailer octet also contains bits not fully specified in the current example. No candidate excerpt may be used directly for Encode/Decode until these points are reconciled.
+
+## 9. PDU Address, SI6LLA and directional constraints
+
+The PDU Address instance separates a flag-controlled wire extent from direction-specific protocol applicability. SI6LLA indicates the presence of a 16-octet IPv6 link-local address; the profile must independently check direction restrictions and the bounded tail. A presence equivalence in one field is not a universal rule for all conditional NAS IEs.
+
+The v8 source binding has a documented counterexample: setting S in an uplink request without the tail can escape a naïve biconditional check. Therefore direction validity and address presence must be separate constraints. The detailed candidate, 2,048-case independent expression enumeration, and open width/boundary findings are in the [NAS mapping ledger §4.1.5](../../validation/nas/nas-schema-mapping.md). This is an expression-level check, not a production decoder result.
+
+## 10. Legacy Placement inventory and replacement boundary
+
+Placement is a legacy source mapping mechanism, not automatically a required new-language constructor. Registry v8 contains 10 Placement rules, 24 segments and 27 target fields. The current generic direction is to express these by composing ordered Sequence, Choice, Length, Boundary and wire conditions where that preserves the original observable behavior.
+
+The ten cases remain tracked in [placement-vectors.json](../../validation/nas/placement-vectors.json), with source explanations in the [NAS mapping ledger](../../validation/nas/nas-schema-mapping.md). The existing illustration is [placement-replacement.svg](../../assets/protocols/nas/placement-replacement.svg).
+
+Replacement is not accepted merely because an inventory or synthetic cursor calculation exists. For each case, reconcile independent standards evidence, old field ownership, branch conditions, gaps, bit masks, widths, nested region, cursor effects, exactly-once execution, trailing remainder and failure behavior. Compare Encode target bytes and Decode target values independently; round-trip agreement alone is insufficient.
+
+Known unresolved matters include the SI6LLA uplink predicate and width evidence, QoS modification trailer applicability, Extended LADN figure/table disagreement, several type-width derivations, gap/remainder policy and nested-delegation boundaries. No source rule is deleted or marked replaced by this profile document.
+
+## 11. Source → generic plan → Rust design → formal assurance
+
+Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:
+
+| Layer | NAS-specific evidence | Generic design owner | Formal obligation / Rust mapping |
+|---|---|---|---|
+| Source | pinned .proto, typed options, Registry rule ID, message.field_path, TS clause | Language Design / source contract | Source identity/provenance preservation |
+| Descriptor | FileDescriptorSet option payloads and field/oneof identities | Compilation Design | T0: loss-preserving Descriptor ingestion and Load |
+| Normalized IR | profile-specific framing/selector/presence inputs lowered to generic nodes | Grammar + Semantic Contracts | T0/T1; Rust source-model and IR normalization |
+| ProfilePlan | resolved profile identity, ordered/bounded plan, support manifest | Semantic Contracts | T0/T1/T3/T4; immutable Plan construction |
+| Encode | NAS transmit-domain constraints, exact output extent and reserved-bit policy | EncSpec and generic constructor contracts | T6; Rust encoder transaction and bit ownership |
+| Decode | NAS receive-domain mappings, exact consumed extent and retention policy | DecSpec and generic constructor contracts | T5; Rust bounded reader and typed value mapping |
+| Rejection/resources | unsupported/incomplete rule, ambiguous mapping, overlength, truncation, budget | Reject / Resource contracts | T1/T8; Rust errors, checked arithmetic, limits and termination |
+| Profile conformance | TS clause + source occurrence + independent vector | NAS validation | Per-profile instance evidence; not a new whole-engine proof |
+
+Use the existing [Formal Traceability Ledger](../../verification/formal/traceability/TRACEABILITY.md) as the only cross-artifact index. A new NAS message using already-supported constructs needs profile-conformance evidence, not a new proof of the generic engine. A new or changed generic construct creates generic proof obligations. This profile does not claim T0–T8 have been discharged.
+
+## 12. Encode/Decode witnesses and acceptance work
+
+For every wire-affecting profile mapping, the NAS evidence set must include:
+- exact source field/rule/option ID and normative clause/version;
+- positive wire vectors independently derived from the standard;
+- negative vectors for truncation, overlength, unknown selector, invalid reserved value and conflicting object representation;
+- boundary witnesses for parent/child lengths, IEI aliases, bit masks, and nested/repeated extents;
+- separate expected Encode bytes and Decode value/consumption/retention outcomes;
+- profile-specific unsupported/incomplete dispositions;
+- stable links to generic semantic definitions, Rust design symbols when they exist, test IDs and CI runs.
+
+The current mapping and synthetic cursor checks are audit evidence, not production Codec runtime tests. Preserve `Verified`, `Defective`, `Unresolved`, `Direct`, `Normalize`, `Delegate`, `Generic gap` and `Unsupported` as separate dimensions; an empty review field is not a pass.
+
+## 13. Open items and exit criteria
+
+The Profile is not ready to be frozen. At minimum, close:
+1. all 833 rule dispositions and 669 message field occurrences with independently reviewed mapping status;
+2. all 28 nested delegation traces and standalone boundaries, including the exact 113 delegated structure byte boundaries and owner/preservation contracts;
+3. the three INCOMPLETE affected paths, without expanding the unsupported scope beyond those branches;
+4. the 258 SEMANTIC_ONLY conditions' metadata boundary and the separate wire-executable conditions;
+5. the eight TV boundary conflicts and P09 uplink predicate finding;
+6. SI6LLA direction, width and tail-boundary evidence;
+7. QoS modification trailer semantics and the remaining QFI octet bits;
+8. Extended LADN figure/table discrepancy and all Placement gap/width/remainder cases;
+9. independent Encode/Decode positive, malformed and boundary vectors;
+10. an independent cross-document and protocol-clause review.
+
+Completing this document does not authorize Schema snapshot edits, generic semantic freeze, Rust production implementation, formal-proof completion, merge to main, release or tagging. Any source Schema correction must be proposed and reviewed separately.
+
+## Appendix A. Evidence pointers
+
+- [NAS framing facts](../../validation/nas/nas-framing.md)
+- [NAS mapping ledger](../../validation/nas/nas-schema-mapping.md)
+- [SEMANTIC_ONLY audit](../../validation/nas/semantic-only-condition-audit.md)
+- [INCOMPLETE impact audit](../../validation/nas/incomplete-rule-impact-audit.md)
+- [Delegated Structure inventory](../../validation/nas/delegated-structure-inventory.md)
+- [Placement vectors](../../validation/nas/placement-vectors.json)
+- [Formal traceability ledger](../../verification/formal/traceability/TRACEABILITY.md)

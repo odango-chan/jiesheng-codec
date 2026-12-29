@@ -1,5 +1,7 @@
 # Type system
 
+Protocol-specific instances live in [NAS Profile](nas-profile.md); generic mathematical meaning remains solely owned by [Semantic Contracts](semantic-contracts.md).
+
 Define candidate object semantics, wire semantics and composition contracts for eight core types. Examples specify expected outcomes, not executed Codec tests. Definitions are not frozen.
 
 ## 1. Primitive types: presence and strings
@@ -30,7 +32,7 @@ Load rejects variable fields without a determinate consumption extent. Decode mu
 
 ## 2. Primitive types: enums and integers
 
-Open Protobuf enums permit undeclared int32 object values, but this does not make unknown NAS wire codes valid enum object values. See [Protobuf Enum Behavior](https://protobuf.dev/programming-guides/enum/).
+Open Protobuf enums permit undeclared int32 object values, but this does not make unknown protocol wire codes valid enum object values. See [Protobuf Enum Behavior](https://protobuf.dev/programming-guides/enum/).
 
 | Case | Candidate handling |
 |---|---|
@@ -53,7 +55,7 @@ Integer encoding is independent of Protobuf serialization. The candidate fixed-w
 | Two's complement 4 bits, value −9 | Encode rejects |
 | Unsigned 3 bits, RANGE 0–8 | Load rejects |
 
-These are candidate contracts and expected vectors, not executed runtime tests. Preserve NAS-specific receive handling of reserved values; transmit and receive rules may differ.
+These are candidate contracts and expected vectors, not executed runtime tests. Preserve Profile-specific receive handling of reserved values; transmit and receive rules may differ.
 
 ## 3. Composite types
 
@@ -63,7 +65,7 @@ These are candidate contracts and expected vectors, not executed runtime tests. 
 | SEQUENCE_OF | Repeat elements using explicit Count or local end boundary | Unambiguous termination; progress for uncounted loops |
 | CHOICE | Read selector within local bounds and execute the unique matching branch | Unique representable CASE, available selector, explicit consumption ownership |
 
-SEQUENCE declaration order is independent of Protobuf field numbers. NAS optional tagged IE dispatch order is defined by the NAS profile, not forced into declaration order. An unresolved condition is not false. Children cannot cross parent boundaries.
+SEQUENCE declaration order is independent of Protobuf field numbers. Optional tagged element dispatch order is defined by the applicable Profile, not forced into declaration order. An unresolved condition is not false. Children cannot cross parent boundaries.
 
 SEQUENCE_OF SIZE constrains element count and does not generate Count. Count prefixes, field references, fixed counts and bounded end are candidate termination sources. Zero count executes no elements. When both count and length bounds exist, satisfy both; exhaustion cannot silently accept a short count. Zero-width elements are permitted only with finite resource-bounded counts. Remainder loops must make positive progress on every iteration.
 
@@ -92,7 +94,7 @@ The library belongs to the author reuse layer and adds no core constructors. See
 | Bit3 | Three-bit string | 101 |
 | UInt3 | Unsigned integer | 5 |
 | Octets16 | Fixed octet string | 16 octets |
-| Spare4 | Protocol spare bits | NAS profile-defined |
+| Spare4 | Protocol spare bits | Profile-defined |
 
 Candidate fixed BIT STRING object representation: N logical bits occupy ceil(N/8) bytes, MSB-first and left aligned, with zero unused low bits in the last byte. Bit3 value 101 is A0, not 05. Only three logical bits are written to the wire, without object padding. Reject incorrect object length or nonzero padding. Variable-length strings require an independent logical length; byte length is insufficient. This object contract awaits review; CI checks declarations only, not codec execution.
 
@@ -158,5 +160,5 @@ These are expressibility gaps, not established Codec defects. Revise candidate o
 | SEQUENCE_OF | T-List: count, termination and progress |
 | CHOICE | T-Choice: unique selection and consumption ownership |
 
-Obligations remain open. NAS expressiveness also requires independent protocol mappings and transmit/receive equivalence evidence.
+Obligations remain open. Profile expressiveness also requires independent protocol mappings and transmit/receive equivalence evidence.
 
