@@ -108,6 +108,8 @@ Schema Language → DescriptorSet / SourceContract → Load → CoreSyntax IR �
 
 **Registry 迁移 · 提案。** 从[源投影](language-design.zh-CN.md#registry-derivation)到 Descriptor 和 IR 均保留 RuleId 与绑定路径。[Load](compilation-design.zh-CN.md#ld-registry) 区分完整值谓词与可执行守卫。不可变 Plan 保留选行、顺序动作和剩余检查的定义。实际选择、存在状态和预算均属于单次调用。将[审计记录](../../validation/nas/nas-schema-mapping.zh-CN.md#registry-asn1)追溯至 [RA-P1–P6](../../verification/formal/formal-verification.zh-CN.md#registry-proof)。
 
+**生成布局 · 提案。** 按 [LD-LC](compilation-design.zh-CN.md#ld-layout-recovery) 将源路径、动作身份及推导见证带入 IR。准入调度沿用现有序列、区域及重复节点。选定计数、迭代序号及排他终点归单次调用所有。按 [LC-P5](../../verification/formal/formal-verification.zh-CN.md#layout-count-proof) 比较显式和生成计划，包含失败动作。
+
 ## 4. 每项语义特性需要四类关联工件
 
 每个 Language 特性或构造器都维护四种相互关联的描述：

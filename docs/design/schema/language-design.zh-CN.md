@@ -342,6 +342,27 @@ AllowedTimerView ::= TimerView (
 
 对分支选择，先建立类型化键、同行归属及未命中策略，再考虑[对象集](#object-sets)。部分成员约束须保留未涉及的分支。`CONSTRAINED BY` 可指明剩余的项目义务，仅使用该记法不计入直接推导。
 
+<a id="layout-surface"></a>
+### 2.6.4 布局与计数的最小声明 · 提案
+
+用 SEQUENCE 声明有序成员。用 SEQUENCE OF 与 SIZE 声明列表基数（X.680 §51.5）。以下 NR CGI 列表视图简化了条目内部位布局，用于说明边界。
+
+```asn1
+NrCgiView ::= OCTET STRING (SIZE (8))
+NrCgiList ::= SEQUENCE (SIZE (1..300)) OF NrCgiView
+```
+
+仅声明 SIZE 无法确定计数前缀。[NAS 绑定](../../validation/nas/nas-schema-mapping.zh-CN.md#layout-count-audit)使用 16 位无符号前缀计量发送条目。将其与列表绑定一次。派生计数只按现有断言合同暴露。无计数的尾部列表需要已认证的终点或显式终止规则。
+
+| 作者意图 | 声明方式 |
+| --- | --- |
+| 必选序列或类型化子项 | 采用类型顺序及唯一子绑定。[恢复检查](encoding-rules.zh-CN.md#layout-recovery)通过后生成本层调度。 |
+| 单一计数列表 | 只声明一次范围。绑定计数来源、位宽及列表。生成默认计数等式。 |
+| 操作决定内容 | 使用既有选择行，关联列表或常量、守卫及后续动作。 |
+| 物理结构 | 按需保留显式放置、共享归属、长度测量、区域或标记策略。 |
+
+本轮不新增关键字。作者省略重复步骤表时仍在编译证据中保留稳定 ID。示例不变更对外 Protobuf 语法。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。

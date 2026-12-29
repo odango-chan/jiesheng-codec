@@ -348,6 +348,23 @@ For every new positive component maximum in the reference prefix, run at that th
 
 **Evidence boundary.** The 21,810 finite comparisons yielded 7,588 accepted states and zero differences. Order checks cover 83 field positions in 28 definitions. Neither result establishes reachable wire states or runtime refinement. Retain source IDs, counterexamples and independent review decisions. Require all applicable obligations before switching authority. No proof is marked complete.
 
+<a id="layout-count-proof"></a>
+### 12.10 R2 and R6 · Refining RA-P4 · PROPOSED
+
+Fix the source, operation, active instance, support domain, enclosing region, budget and observation contract. Compare an independently interpreted schedule with the candidate generated under [LD-LC](../../design/schema/compilation-design.md#ld-layout-recovery). Prove each direction against its own specification. Keep protocol corrections separate from equivalence claims.
+
+| ID | Obligation and method | Negative witness |
+| --- | --- | --- |
+| LC-P1 · T0/T1 | Induct over declaration positions and block paths. Relate every source step to an action or justified structural expansion. Preserve order, active targets, provenance and the single terminal transition. | Merge adjacent blocks sharing a condition ID or read a discriminator twice. |
+| LC-P2 · T2/T3 | Prove disjoint field and fixed spans, exact declared coverage, bit interpretation and child simulation. Induct on child closure depth. Import independent delegate contracts. | A missing fixed nibble, an extra read or a child whose boundary remains unsupported. |
+| LC-P3 · T3/T4 | For each branch prove a unique stop, checked containment, progress and preservation of the continuation cursor. Split marker hit, miss, short input and exact end. Show guard facts are available before consumption. | A wrapper consumes the suffix, a lookahead consumes a marker, or an absent length borrows a sibling end. |
+| LC-P4 · T1/T3/T4 | Apply the [count domain](../../design/schema/semantic-contracts.md#count-domain). Prove equality of intervals and selected sources per operation. Induct on remaining physical occurrences. Count kept and excluded complete items, never a terminal residual. Encode counts emitted items. | URSP zero, switched N3QAI lists, absent versus selected empty or an ignored item that fails to advance the count. |
+| LC-P5 · T5–T8 | Relate the two plans at each committed action and failed attempt under §12.8. Compare independent EncSpec and DecSpec results, errors, charges, rollback and publication. Include budgets just below and at each action cost. | Equal values but earlier budget exhaustion, a changed path or emitted bytes after failure. |
+
+**Finite arithmetic witness.** For an isolated exact [NR CGI region](../../../examples/NAS/schema/nas_rules.proto#L10913-L11008), enumerate every 16-bit count `n`. For each take capacities `16 + 64*n + d` bits with `d` in `{-1,0,1}`. Compare the R6 interval and exact size equation with the field interval and division of the remainder by 64. Require quotient `n` and zero remainder. Across 196,608 pairs, 300 pass and none differ. This tests an isolated size predicate. A larger parent with a suffix is outside the premise.
+
+**Status.** [Static evidence](../../validation/nas/nas-schema-mapping.md#layout-count-audit) covers local tuples, selected spans and scalar domains. The URSP discrepancy remains open. No execution, independent review or mechanized proof is asserted. Apply each obligation wherever its effect occurs, including inside retained children.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

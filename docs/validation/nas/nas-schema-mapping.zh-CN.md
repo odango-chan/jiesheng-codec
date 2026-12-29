@@ -819,6 +819,68 @@ CSV 记录源行号、裁决、原因、候选 ASN.1 视图、保留职责及结
 
 **评审顺序。** 先在独立对照模型中比较 VALUE 关系与 ORDER 见证。保留原规则 ID，分别核对发送和接收后才能切换权威来源。尤其是 [QoS 优先级](../../../examples/NAS/schema/nas_rules.proto#L1644-L1673)可以被忠实表达，即便其协议解释仍需按 NAS-R04 修正。本审计不证明源变更、运行时执行或协议全量符合性。
 
+<a id="layout-count-audit"></a>
+### 4.1.17 ELEMENT_LAYOUT 与 COUNT 的可推导性 · 提案
+
+**问题。** 隐去待测 R2 调度和 R6 规则体，仅凭既有字段声明及独立保留的合同可以重建什么？沿用[833 条全量审计](#registry-asn1)的快照。按规则 ID 将 [205 条布局](element-layout-v8.csv)及 [28 条计数](count-v8.csv)与原清单关联。保留旧裁决。新增列衡量不同性质。
+
+#### 方法与计数
+
+1. 按声明顺序投影每个消息。将 oneof 成员折叠到同一具名位置。每个位置的编码序号须唯一，各位置间严格递增，允许跳号。递归展开全部条件块后对照叶子名称序列。205 条均通过序号检查，202 条名称序列一致。QosRule 和 RemoteUeProtocolAndAddressInformation 分列分支。PacketFilterComponent 将判别码与主体拆开。
+2. 每个步骤仅在定义处计一次。636 个叶子包括 447 个 FIELD、79 个 LENGTH_FIELD、80 个 REPEATED_ELEMENT、29 个 ONE_OF_VARIANT 和 1 个 DISCRIMINATOR_OCTET。加上 64 个 CONDITIONAL_BLOCK 与 205 个末尾 END，共 905 个节点。128 个显式子引用均与字段类型一致，其中 80 个通过重复进入，48 个通过字段进入。
+3. 按[投影规则](../../design/schema/encoding-rules.zh-CN.md#layout-recovery)重建普通字段、类型唯一的子项、字段绑定的 R7 长度和独立推导的计数。按序比较规范化元组。要求恰有一个末尾 END。另保留源步骤 ID。不得从说明文字或 ID 的拼写推导执行行为。
+
+#### 按优先顺序裁决布局
+
+| 裁决 | 条数 | 仍需提供的证据 |
+| --- | ---: | --- |
+| DELEGATED / INCOMPLETE | 1 + 1 | UnknownAdditionalParameter 保留不透明委托。Non3gppDelayBudgetEntry 缺少独立条目终点。 |
+| REVIEW | 34 | 替换前复核步骤独有信息、消费归属或有歧义的转换。 |
+| CONTROL | 38 | 显式保留守卫作用域或选择关系。在这两种效果中，18 条仅含选择，17 条仅含条件块，3 条兼有。 |
+| BIND | 62 | 保留 47 条区域终止、7 条需要额外计数输入的布局、7 条尾部长度绑定和 1 条位宽表。 |
+| COMPOSE | 33 | 由现有长度、子项及计数绑定恢复本层动作。保留相应合同。 |
+| PLAIN | 36 | 恢复本层 FIELD 序列及 END。另查物理范围和委托。 |
+
+**复算 REVIEW。** 通过就绪状态门禁后，按下表首个匹配组计数。CSV 标记可累积。这些分组定位欠缺的证据，不能据此推出需要 34 种语言扩展。
+
+| 标记 | 条数 | 所需裁决 |
+| --- | ---: | --- |
+| MARKER / NONFINAL | 2 | 认证前瞻归属或非末尾列表的终点。 |
+| EXPANSION / SHARE | 5 | 确定判别码、分支动作或共享位归属。 |
+| NO_GUARD / RAW_LINK | 4 | 确定存在性见证或原始长度依赖。 |
+| WIDTH / ACTION / OCTETS | 5 | 补充长度位宽，或保留不同动作或步骤范围。 |
+| NOTE_REVIEW | 1 | 将步骤注释裁决为显式义务。 |
+| CHILD_SCOPE | 17 | 子类型有布局定义但 FIELD 步骤没有显式子调用。须按使用位置裁决。 |
+
+随后将剩余选择、条件块或可选目标归入 CONTROL。其余未推导的终止、计数输入、放置、位宽表或尾部绑定归入 BIND。在剩余项中，生成子调用、计数或长度动作的归入 COMPOSE。普通字段归入 PLAIN。
+
+**本层复算。** 69 条候选的 168 个叶子元组全部匹配。33 条组合用到 12 个长度动作、13 个计数循环及 32 个子引用，子引用含循环体。这些计数有重叠。从无显式子项的候选开始，反复纳入全部显式子项均已入集的候选。最小不动点含 60 条定义。其余 9 条依赖集合外的布局。例如[多载荷](../../../examples/NAS/schema/nas_rules.proto#L6212-L6238)引用的[条目](../../../examples/NAS/schema/nas_rules.proto#L6259-L6301)仍依赖带显式尾部长度绑定的可选 IE。闭包只覆盖 R2 边。[SOR](../../../examples/NAS/schema/nas_rules.proto#L8491-L8561)仍依赖不完整的形状委托。
+
+**固定位区。** 36 条普通布局中有 30 条可用零基起点 `8*(octet-1)+8-msb` 和声明位宽复算。66 个字段及 9 个固定位区合计覆盖 1,256 位。每条从局部原点至最高已占用位均无空洞和重叠。30 条中 8 条仍有委托检查，22 条无字段委托。另外 6 条普通布局缺少完整固定位图。此检查不能推出父区域大小、值合法性或可达性。
+
+**与前次核对。** 原 28 条 ORDER 中 26 条进入 PLAIN。ConsecutiveTacList 需要裁决子项展开方式。FeatureAuthorizationIndication 的备用尾部义务写在步骤说明中。其余 43 条本层候选原属 SPLIT，包含委托字段或保留绑定。69 与 28 不得相加。
+
+#### 剩余义务与反例
+
+- **终止。** 80 个循环中，26 个采用 ELEMENT_COUNT、53 个采用 CONTAINER_END、1 个采用 NEXT_MARKER。仅凭最后字段无法证明可耗尽区域。[Extended CAG](../../../examples/NAS/schema/nas_rules.proto#L9088-L9166) 的首个列表后可能还有字段。条件长度缺失的路径需要独立终点见证。[ePCO](../../../examples/NAS/schema/nas_rules.proto#L209-L250) 保留两八位组前瞻及八个标记。命中时将标记留给下一列表。
+- **长度。** 79 个长度步骤均匹配 R7 标识。Non3gppDevice 与 RemoteUeContext 中另有两个普通 FIELD 也绑定 R7。仅凭引用无法决定动作。24 个显式长度到值的绑定中，11 个直接指定测量字段，10 个测量后续尾部，3 个读取 [CipheringDataSet](../../../examples/NAS/schema/nas_rules.proto#L3954-L4009) 中的普通线上长度。后者有接收边界并不授权发送时自动派生。
+- **守卫。** 64 个条件块覆盖 82 个叶子。80 个直接匹配字段条件 ID，两个选择项通过全部成员匹配。[IPv6](../../../examples/NAS/schema/nas_rules.proto#L24859-L24910) 的连续两块共用规则 ID，目标却不同。不得按 ID 合并。NsagEntry、OnDemandNssaiInformation 和 LpWuspsAssistanceInformation 各有一个既无条件块又无条件 ID 的可选字段。保留显式存在性证据。
+
+#### COUNT 裁决及独立值域扫描
+
+| 裁决 | 条数 | 最小声明 |
+| --- | ---: | --- |
+| CASE | 3 | [QoS Rules、QoS Flow 和 Mapped EPS](../../../examples/NAS/schema/nas_rules.proto#L1917-L2016) 需要操作表。保留 4 个常量零覆盖项及 1 个切换到标识符列表的分支。 |
+| LINK | 5 | 为 [N3QAI 的两个列表](../../../examples/NAS/schema/nas_rules.proto#L11819-L11858)、RTP 载荷类型、Remote UE 上下文和 MBS 安全密钥集补明计数来源。N3QAI 参数计数字段还缺位宽。 |
+| RANGE | 1 | [URSP](../../../examples/NAS/schema/nas_rules.proto#L2137-L2156) 需要在被计数投影上声明 SIZE (1..255)。另行裁决接收零值的处置。 |
+| INFER | 19 | 依靠唯一本层反向绑定、在先的派生标量与一致值域恢复默认等式。保留绑定。 |
+
+19 条中 13 条对应简单无守卫循环，5 条有成对守卫。其中一个受守卫的计数位于[不完整条目](../../../examples/NAS/schema/nas_rules.proto#L817-L876)。余下的 [RTP MMII 计数](../../../examples/NAS/schema/nas_rules.proto#L2017-L2036) 在字段上绑定，没有父 R2。未进入 26 个计数循环的另一条属于 QosRule。其选中的[过滤器包装](../../../examples/NAS/schema/nas_rules.proto#L644-L664)或[标识符包装](../../../examples/NAS/schema/nas_rules.proto#L24786-L24806)使用区域耗尽。须证明列表在后缀之前结束。
+
+独立枚举 27 个有位宽字段的全部无符号位型。将可表示范围与显式标量上下界相交，再与 R6 全局区间比较成员关系。71,280 组规则和值中，只有 URSP 零值不同。缺位宽项未测。扫描不涵盖操作覆盖项、存在性、预算及协议合法性。
+
+**台账读法。** R2 的 `observed` 为动作摘要。`local_projection` 依次列出字段、动作、R7、规范化长度位宽、长度来源、子类型和计数来源。`span_gap_overlap` 记录位范围、空洞和重叠。绑定列表汇总直接引用。完整分支以源定义为准。R6 的 `reverse` 指列表上声明的计数标量。测试列留空表示未测。标记可以重叠。见 [LC-P1–P5](../../verification/formal/formal-verification.zh-CN.md#layout-count-proof)。
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。

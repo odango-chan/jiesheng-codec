@@ -242,6 +242,18 @@ The structural excerpt in §6 omits writable length and count slots. Bind these 
 
 A missing assertion never removes an active wire field. A matching assertion never activates an absent one. Where Decode uses the received length to select a shape, Encode needs an independent inverse from the outgoing shape. Reject a cycle that uses the proposed length to choose what to measure. Preserve explicit non-derived length inputs under their own consistency checks.
 
+<a id="layout-recovery"></a>
+### 6.4 Reconstructing a local schedule · PROPOSED
+
+The source is an ordered type plus independently established encoding contracts. The old step list is a comparison oracle only. A successful reconstruction yields a candidate for [Load](compilation-design.md#ld-layout-recovery). These conditions are sufficient and deliberately conservative.
+
+1. Walk declared positions. Keep field and instance identity. For ordinary mandatory positions generate FIELD. Resolve a unique child by type in the selected Profile. Keep an opaque delegate as a call with its own preconditions. End once at the declared boundary.
+2. For a length action require independent width and measurement. Normalize a missing step width only from the bound scalar. A named target can supply the local link. A tail measurement needs proof of the exact span before it can delimit an individual field. Keep raw length reads separate from derived outputs.
+3. For a repeated position require a unique earlier count scalar in the same instance, a reverse reference on the list, known unsigned width, equal active guards and matching domains. Read the wire count on Decode. Derive it from emitted occurrences on Encode. Retain operation overrides under §6.2, the [derivation contract](#derived-input) and LD-C.
+4. Preserve the active region, suffix owner and failure location. For exhaustion require a unique end and progress. For marker termination retain width, finite marker set, match ownership and short-input policy. Look ahead only at item boundaries. A short prefix with remaining input cannot be treated as a successful match.
+
+Compare tuples after resolving references. Keep signedness, units, padding, off-path effects, actual bounds, stable action IDs and diagnostics in the full contract. The [static audit](../../validation/nas/nas-schema-mapping.md#layout-count-audit) checks a projection. It does not certify these remaining effects.
+
 ## 7. CONDITION and value constraints
 
 Condition defines a declared predicate relation. Constraint limits values, lengths, counts or field relations. Only a wire-layout condition controls execution of a field layout. M/C/O are protocol classifications, not predicates.

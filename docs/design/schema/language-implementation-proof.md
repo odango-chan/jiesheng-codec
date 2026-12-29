@@ -108,6 +108,8 @@ This is a crosswalk, not a claim that every candidate option or Rust module is i
 
 **Registry migration · PROPOSED.** Preserve RuleId and binding path from [source projection](language-design.md#registry-derivation) through Descriptor and IR. At [Load](compilation-design.md#ld-registry), distinguish a complete-value predicate from an executable guard. The immutable Plan defines row selection, ordered actions and residual checks. Actual choices, presence and budget belong to each call. Trace [audit records](../../validation/nas/nas-schema-mapping.md#registry-asn1) to [RA-P1–P6](../../verification/formal/formal-verification.md#registry-proof).
 
+**Generated layouts · PROPOSED.** Under [LD-LC](compilation-design.md#ld-layout-recovery) carry the source path, action identity and derivation witness into IR. Lower an admitted schedule through existing sequence, region and repeat nodes. Keep the selected count, iteration index and exclusive end per invocation. Compare explicit and generated plans under [LC-P5](../../verification/formal/formal-verification.md#layout-count-proof) including the failing action.
+
 ## 4. Four linked artifacts per feature
 
 For every language feature or constructor, maintain:

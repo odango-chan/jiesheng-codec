@@ -342,6 +342,27 @@ Five of eight presence masks pass. Requiring equivalence would lose the case whe
 
 For alternative selection prefer an [object set](#object-sets) only after establishing the typed key, same-row membership and missing-key policy. For a partial component restriction, preserve unmentioned alternatives. Treat `CONSTRAINED BY` as a way to name a remaining project obligation. Its presence alone never counts as direct derivation.
 
+<a id="layout-surface"></a>
+### 2.6.4 Minimum declarations for layouts and counts · PROPOSED
+
+Use SEQUENCE for ordered components. Use SEQUENCE OF with SIZE for list cardinality (X.680 §51.5). A reduced view of the NR CGI list illustrates the boundary. The item below abstracts its internal bit layout.
+
+```asn1
+NrCgiView ::= OCTET STRING (SIZE (8))
+NrCgiList ::= SEQUENCE (SIZE (1..300)) OF NrCgiView
+```
+
+SIZE alone leaves the count prefix unspecified. In the [NAS binding](../../validation/nas/nas-schema-mapping.md#layout-count-audit) an unsigned 16-bit prefix counts the emitted items. Bind it once to the list. Expose the derived count only under the existing assertion contract. A trailing list without a count needs a certified end or an explicit termination rule.
+
+| Author intent | Declaration surface |
+| --- | --- |
+| Mandatory sequence or typed child | Use type order and the unique child binding. Generate the local schedule when [recovery](encoding-rules.md#layout-recovery) succeeds. |
+| Single counted list | State bounds once. Bind a count source, width and list. Generate the default count equation. |
+| Operation selects content | Use the existing selector rows with list or constant, guard and continuation. |
+| Physical structure | Retain explicit placement, shared ownership, length measurement, region or marker policy as applicable. |
+
+No new keyword is proposed. Preserve stable IDs in compiled evidence even when the author omits a redundant step list. These examples do not change the external Protobuf grammar.
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

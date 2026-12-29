@@ -131,6 +131,14 @@ Use the [source projection](language-design.md#registry-derivation) as a compari
 2. Compare constraints as relations on completed values. A cycle of mutually required presence may permit an exit check while providing no read order. A computed length used as a guard needs separate Encode and Decode dependency orders. Reject circular layout scheduling.
 3. Apply LD-S and LD-TABLE to selected alternatives. Check the empty selection, uncovered keys, explicit fallback and reverse ambiguity. Preserve LD-U exclusions. Require independent evidence of order, region end, exact charges, failure path and publication before retiring a binding.
 
+<a id="ld-layout-recovery"></a>
+#### 9.3.3 LD-LC · Eligibility for generated schedules · PROPOSED
+
+For each operation and reachable instance, compare [generated actions](encoding-rules.md#layout-recovery) with independently resolved source obligations. Validate the count relation even outside an explicit layout. Before inferring a default, exclude alternative sources and constants using complete case coverage. A field name, nearest integer or matching range cannot establish the link.
+
+- Keep the source schedule when an inference premise is missing and an admissible explicit contract exists. A contradiction blocks migration. Apply LD-U if a reachable requirement remains unsupported. Never switch authority during a call.
+- Check child dependencies to a fixed point. A self-reference cannot certify itself. Keep explicit children outside the closure. Check delegates, selectors, budget, region ends and error order separately. Use [LC-P1–P5](../../verification/formal/formal-verification.md#layout-count-proof) before retiring a redundant source.
+
 <a id="ld-c"></a>
 
 ### 9.4 LD-C · Case-specific COUNT admission · PROPOSED
