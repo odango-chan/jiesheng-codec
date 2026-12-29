@@ -7,9 +7,9 @@
 **Status:** design baseline, pending review  
 **Date:** 2026-12-29
 
-## Review entry point and current limits
+## Design scope
 
-This is a review candidate, not a frozen design. NAS has priority. ASN.1 informs type and semantic naming; NAS wire encoding is not BER. PFCP, GTP and PER remain future considerations.
+NAS is the primary design target. ASN.1 informs type and semantic naming, but NAS does not use BER. PFCP, GTP and PER are outside the current acceptance scope.
 
 - [Generic execution semantics](semantic-contracts.md)
 - [Grammar coverage and lowering](grammar-coverage.md)
@@ -17,10 +17,9 @@ This is a review candidate, not a frozen design. NAS has priority. ASN.1 informs
 
 The audit baseline is Schema 2.4.0 / Registry v8 (833 rules and 669 message field occurrences). Nested delegation boundaries, condition operand availability and final full mapping dispositions remain open. Candidate mappings are not verified conclusions. Placement remains a legacy-input mapping concept under audit, not a required new-language constructor. Production implementation and design freeze remain deferred.
 
-
 **Part I: Schema authoring language**
 
-Define the author-facing language before the Descriptor, Load and acceptance contracts. Candidate examples do not freeze syntax.
+This part defines Schema authoring rules. Examples are design drafts; compilation and protocol tests remain pending except for the stated CI checks.
 
 ## 1. Option naming and scope
 
@@ -30,9 +29,9 @@ CI verified: protoc 3.21.12; uppercase BITS and M.TLV; qualified/unqualified des
 
 This result covers only the minimal POC, not the complete option catalog or editor semantic highlighting.
 
-## 2. Candidate language catalog for Schema authors
+## 2. Fundamental semantics
 
-This section aligns source-language terminology. ASN.1 informs naming and abstract structure, not NAS encoding. The table is neither a list of new Protobuf keywords nor a frozen option inventory.
+The table defines fundamental Schema semantics and their relationship to ASN.1. These concepts are not new Protobuf keywords.
 
 | Candidate concept | Meaning | ASN.1 reference | NAS example |
 |---|---|---|---|
@@ -64,7 +63,7 @@ classDef wire fill:#d1fae5,stroke:#0d9488,color:#064e3b
 class EPD,SHT,MT wire
 ```
 
-This illustrates candidate spelling only; the final nas.bits extension declaration and compilation remain to be reviewed.
+The header fields are defined as follows.
 
 ```proto
 message Plain5gmmHeader {
@@ -77,8 +76,7 @@ message Plain5gmmHeader {
 
 The wire occupies three octets. The second octet has spare in its high nibble and security header type in its low nibble. The profile must still declare fixed-value constraints for EPD, spare and security header type; this example omits those constraints. Complete compilable examples for the other types remain open.
 
-
-## 3. Candidate common types and reuse
+## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
 
@@ -102,7 +100,7 @@ Standard Protobuf has no scalar type aliases. Common types can use message wrapp
 | Bits | bytes or integer | Bit count, order and trailing padding |
 | Octets | bytes | Fixed or bounded length |
 
-Candidate example (not a frozen option contract):
+Type definitions:
 
 ```proto
 message Boolean {
@@ -123,7 +121,6 @@ message RegistrationTypeAndKsi {
 ```
 
 The final structure illustrates the Registration Request shared octet: ngKSI in the high nibble and registration type (including FOR) in the low nibble. Expand wrapper types in internal field order. Spare4 transmit-zero constraints, receive policy and explicit bool presence rules remain to be specified. This example has not been compiled with protoc and does not change the production Schema.
-
 
 ## 4. NAS framing and occurrence classification
 
@@ -159,7 +156,6 @@ message AuthenticationRequestExcerpt {
 ```
 
 RAND has a fixed 16-octet V; TV adds no length field. A candidate positive vector is 21 followed by 16 value octets; a missing value octet must be rejected. Mobile Identity LV-E bounds its child region with a two-octet length. Types and extension declarations must be defined with the final profile; compilation and protocol tests have not been run. The condition chapter owns concrete C predicate syntax; no additional option is invented here.
-
 
 ## 5. Choice and Selector
 
@@ -202,7 +198,6 @@ flowchart TD
 | Boundary | Branch stays within parent; check remainder as declared |
 
 The oneof above illustrates standard Protobuf object structure only. Typed Selector option spelling is not frozen. Field numbers 1/2/3 must not be interpreted as wire selector values. Missing first octet, selector/object disagreement and branch overrun are candidate negative cases. Compilation and tests have not been executed.
-
 
 ## 6. SequenceOf, Count, Length and Boundary
 
@@ -257,7 +252,6 @@ This excerpt describes candidate object structure only. Options for the derived 
 
 Negative cases: rule length exceeds parent, insufficient elements for count, repetition without progress, derived length overflow. The disputed trailer cases for QoS modification remain open; this section does not prejudge them. Tests have not been executed.
 
-
 ## 7. Condition and Constraint
 
 Condition defines a declared predicate relation. Constraint limits values, lengths, counts or field relations. Only a wire-layout condition controls execution of a field layout. M/C/O are protocol classifications, not predicates.
@@ -288,7 +282,6 @@ message PduAddressExcerpt {
 ```
 
 Candidate contract: indicator 1 is equivalent to address presence; do not apply equivalence automatically to other C fields. Necessity does not imply converse prohibition. Unknown is not false. Dependencies have explicit scope; repeated instances are independent. The excerpt shows object structure only, not complete layout or final options; no compilation or tests were performed.
-
 
 ## 8. Placement replacement design and audit boundary
 
@@ -323,8 +316,6 @@ For each supported legacy layout, compare independent protocol evidence, legacy 
 ### 8.2 Review entry
 
 Seven topics now have candidate design descriptions, but option declarations, compilable examples, the full expressiveness audit and whole-design consistency review remain incomplete. Do not freeze syntax, remove legacy Placement execution paths or start production implementation. See the [NAS mapping ledger](../../validation/nas/nas-schema-mapping.md) and [Issue #25](https://github.com/odango-chan/jiesheng-codec/issues/25).
-
-
 
 **Part II: Descriptor, Load and acceptance contracts**
 
@@ -443,20 +434,17 @@ The versioned DescriptorSet and typed custom options are the source representati
 
 A Schema change that alters wire meaning requires a design and formal-model review before runtime implementation. A Rust branch that interprets an option not documented here is a contract defect, not an implicit extension. Unknown wire-affecting options must fail closed until explicitly specified. Update this mapping whenever the descriptor format, option names/types, defaults, or normalization rules change.
 
-
 ## 19. Detailed Load and normalization contract
 
 The constructor grammar and its complete direction-specific mathematical semantics are specified in [semantic-contracts.md](semantic-contracts.md) §§1–4. That document defines typed identities and values, explicit presence/knowledge states, coordinate frames, bounded regions, Load preservation, and per-constructor Encode/Decode/rejection/resource behavior.
 
 The Schema contract remains the authority for what source metadata must be represented. The semantic companion explains how accepted source constructs are interpreted by the generic model. Neither document permits an implementation branch to introduce undocumented wire semantics. Both remain proposals pending independent review.
 
-
 ## 20. Worked example: Wire and contiguous layout
 
 The first concrete low-level design contract is [Wire Primitives, Primitive Fields, and Sequence](wire-primitives-design.md). It defines the NAS source bit-coordinate conversion, canonical internal BitPos, bounded reads/writes, the initial 1..=64-bit numeric field profile, shared-octet ownership, cursor transitions, Sequence tail behavior, Rust API shape, and WIRE-001..WIRE-020 acceptance cases.
 
 The NAS source coordinate and internal coordinate are deliberately different types. Schema coordinates are one-based octet plus LSB-numbered bit 1..8; the normalized ProfilePlan uses zero-based absolute MSB-first BitPos. Convert once during Load and retain provenance. Do not let Rust runtime code reinterpret source coordinates on every access.
-
 
 ## 21. Whole-design acceptance versus optional formalization
 
@@ -465,7 +453,6 @@ A locally complete constructor is not an implementation gate. Rust implementatio
 Lean definitions and T0–T8 theorem proofs are optional future assurance. They are not prerequisites for completing or reviewing the engineering design. The source-to-plan mapping remains mandatory: every wire-affecting option must have a typed meaning or fail closed.
 
 A new NAS/PFCP message that uses already-supported constructs requires Schema conformance evidence. It does not require a new hand-written proof of the entire engine.
-
 
 ## 22. Existing NAS Schema baseline and change minimization
 
@@ -507,8 +494,6 @@ Before proposing a change, document the protocol clause, exact affected descript
 ### 22.4 Schema is a conformance fixture, not the generic language
 
 NAS is the first real-world conformance fixture. It helps discover missing generic semantics. It does not define the names or internal structure of the generic engine. The generic model must preserve valid NAS semantics without NAS-specific branches. PFCP must be inventoried independently to test whether the same constructs remain protocol-neutral.
-
-
 
 ## 23. Schema Language contract boundary
 
