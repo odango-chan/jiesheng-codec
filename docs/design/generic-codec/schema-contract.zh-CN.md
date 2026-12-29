@@ -405,6 +405,32 @@ Protobuf 的开放枚举允许未声明的 int32 对象值，但这不等于 NAS
 
 上述是候选合同及预期向量，不是运行时测试结果。保留 NAS 接收端对备用值的协议特定处理；发送与接收规则可以不同。
 
+### 2.17 BOOLEAN、BIT STRING 与 OCTET STRING
+
+对象存在性、抽象值和线上存在性分别判断。普通 proto3 标量不能区分未赋值与默认值；需要区分时使用 optional、oneof 或具有存在性的消息字段。必选字段的默认值是否可编码由合同规定，不得将 false 或零解释为缺失。
+
+| 类型 | 对象表示 | 抽象约束 | 线上编码 |
+|---|---|---|---|
+| BOOLEAN | bool | VALUE | 显式 0/1 映射及位宽 |
+| 固定 BIT STRING | bytes | SIZE（bits） | 仅逻辑位，无隐式填充 |
+| 可变 BIT STRING | bytes 与逻辑位数 | SIZE（bits） | 显式长度来源或可确定边界 |
+| OCTET STRING | bytes | SIZE（octets） | 固定宽度、显式长度或有界剩余 |
+
+候选可变位串对象由 bytes data 和 uint64 bit_length 组成。bit_length 是对象元数据，不自动编码为线上字段。检查 data 长度等于 ceil(bit_length/8)，未使用低位为零。零长度允许当且仅当约束允许；空对象与缺失字段不等价。Decode 必须由协议长度或边界确定逻辑位数，不能从末尾零位猜测。
+
+| 预期向量 | 判定 |
+|---|---|
+| BOOLEAN false，1 bit | 0 |
+| BOOLEAN true，1 bit | 1 |
+| BIT STRING data=A0，bit_length=3 | 101 |
+| BIT STRING data=A0，bit_length=5 | 10100 |
+| BIT STRING data=A1，bit_length=3 | 拒绝非零填充 |
+| BIT STRING data=空，bit_length=0 | SIZE 允许时合法 |
+| OCTET STRING SIZE=16，实际15 octets | 拒绝 |
+| OCTET STRING SIZE=16，实际16 octets | 合法，不自动添加长度 |
+
+Load 拒绝无法确定消费范围的变长字段。Decode 不得跨越父边界；Encode 检查逻辑长度、对象长度及约束一致性。LENGTH 的单位、包含范围及来源必须明确，SIZE 不自动生成 LENGTH。以上是候选语义及预期向量，尚未执行运行时验证。
+
 ## 3. 公共类型与复用
 
 **Registration Request 共享八位组（见本节末尾示例）**
