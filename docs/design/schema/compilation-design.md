@@ -242,3 +242,20 @@ For measurement, intersect reachable rows with each operation's domain before co
 Bind the [cost version and logical order](semantic-contracts.md#budget-contract) before selecting a physical schedule. Keep the source owner and phase of each reachable transfer, entry, test, body and return. Reference shared definitions by use site. An occurrence index comes from the active call. Do not materialize all repetitions.
 
 For a table that combines two guards, first prove that the second guard's inputs are available on exactly the required paths. Map each row back to the ordered requests, including absent slots. Bound table growth and intermediate storage. If this evidence is missing, retain the admitted ordinary plan. If the required underlying binding itself is unresolved, reject that binding at Load. No implicit legacy fallback. Verify with [BR-P1–P5](../../verification/formal/formal-verification.md#budget-proof).
+
+<a id="ld-schedule"></a>
+### 9.12 LD-SCHEDULE · Choosing a physical plan · PROPOSED
+
+Start with the admitted six-form DAG and [LD-BUDGET](#ld-budget). Fix the direction, phase, owner, ordering, available facts, error sites and continuation. A schedule is an internal representation of the same ProfilePlan. It adds no grammar, second interpreter or user switch.
+
+| Candidate | Construction | Admission boundary |
+|---|---|---|
+| A · Direct | Dispatch the ordinary typed owners. Keep shared children by reference. | Required reference and default when an optimization lacks evidence. |
+| B · Paired decisions | When two successive optional slots use one validated key, map each reachable key to two projections. Resume the pair after the first child. Dispatch active bodies separately. | Both projections are pure functions of facts already available. Preserve their separate charge and publication sites. Bound the actual row set. Never enumerate an unrestricted product. |
+| C · Static specialization | Bind a finite, existing handler template to fixed operands and source sites. Link local tests, transfers and spans inside it. Keep runtime values and errors dynamic. | Every internal step has a source mapping and an explicit exit. End the block at an unknown child, delegate, recovery action, new frame, repetition back edge or phase change. No arbitrary jump, unrolling or runtime code generation. |
+
+**Selection algorithm.** Walk the DAG in dependency order. At each eligible entry compare a candidate with A on the same covered sites. Count shared definitions once, multiply visit bounds by the enclosing repeat bounds and retain separate occurrence identity. Require [prefix refinement](semantic-contracts.md#schedule-contract) before considering cost. Reject a candidate whose checked row count, build work, scratch, resident size or live-state bound exceeds the configured limit. Account for candidate construction itself. Do not exhaust a mandatory Load budget attempting an optional optimization.
+
+Prefer C for a covered fixed pattern only when the handler already exists and its complete footprint fits. Consider B for a shared decision when bodies must remain separate. Keep A on ties, unknown costs or missing evidence. Do not layer B on C for the same work. An invalid required binding still fails Load. Never retry another schedule after execution starts.
+
+**Publication.** Record the chosen kind, template revision, operand and site map, proof scope, size bounds and exit targets. Include direction, phase, support, cost version and template revision in plan identity. Recheck after sharing. Publish one immutable result. The [NAS study](../../validation/nas/nas-schema-mapping.md#schedule-nas) supplies local evidence only. It does not enable any production template.

@@ -211,6 +211,13 @@ The decision criterion is whether each *independent effect* has a typed owner an
 
 For a possible optimization, specialize adjacent optional slots into a finite decision table. Keep the [six-form logical requests](../schema/semantic-contracts.md#budget-contract) in order. If a branch would need a later fact, a different first refusal or unbounded row expansion, retain ordinary composition. A change to the logical prices is a separate version proposal. Require independent directional witnesses, all-prefix refinement and bounds on table size, live state and repeated work before accepting specialization.
 
+<a id="schedule-size"></a>
+### 6.8 Distinguishing plan size from dispatch count · PROPOSED
+
+For [A/B/C](../schema/compilation-design.md#ld-schedule) record handler entries per run, retained source sites, distinct handler headers, extra lookup rows, live scratch and build work separately. A guard can remain a conditional branch inside a template. Fewer handler entries imply no bound on processor branches or elapsed time.
+
+For equal site and operand storage let H be bytes per dispatch header, M bytes per extra row and K the incremental resident template and binding bytes relative to A. Count alignment and sharing in the measured totals. With h headers saved and m rows added, a resident saving requires **hH > mM + K**. If other storage differs, add its signed difference to the right. Charge shared template code once for the selected deployment scope. A smaller plan that needs unbounded temporary work is ineligible. Compare [the worked inventory](../../validation/nas/nas-schema-mapping.md#schedule-nas).
+
 ## 7. From local lemmas to the whole design
 
 Use S for the source, D for the bound plan, d for direction, x for input and Q for budget. Src and Plan denote independent relations. Never generate both expectations with one translator. Observation O covers values or bytes, presence, retained information and end on success, or stage, class and location on failure. Compare sets when multiple outcomes are permitted.

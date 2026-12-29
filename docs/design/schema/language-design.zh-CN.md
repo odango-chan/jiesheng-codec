@@ -459,6 +459,11 @@ SIZE 约束值。X.681 提供对象集，X.682 关联各列。Profile 确定位�
 
 声明存在性、依赖和形态可判定的时点。缺席结果即使不消费位也可能需要工作。同一规范化声明的等价写法在相同成本版本下必须到达相同的[逻辑请求](semantic-contracts.zh-CN.md#budget-contract)。字段选项不选择更便宜的调度。决策表特化由 [Load 裁决](compilation-design.zh-CN.md#ld-budget)。
 
+<a id="schedule-language"></a>
+### 2.6.12 调度独立性 · 提案
+
+作者声明依赖、存在性、边界及各项事实可得的阶段。不通过 Schema 选项暴露 [A/B/C](compilation-design.zh-CN.md#ld-schedule)。两个可选字段可以共享已有事实。仅凭声明相邻不能提前读取。若后续守卫使用前一正文的结果，即使两者定宽也要保留依赖。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。

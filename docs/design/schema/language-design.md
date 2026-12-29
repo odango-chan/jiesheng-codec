@@ -459,6 +459,11 @@ A static computation must be unique across all admitted interpretations of its i
 
 Declare presence, dependencies, and when a shape is known. An absent result can require work even when it consumes no bits. Equivalent spellings of the same normalized declaration must reach the same [logical requests](semantic-contracts.md#budget-contract) under one cost version. No field option selects a cheaper schedule. A table specialization is a [Load decision](compilation-design.md#ld-budget).
 
+<a id="schedule-language"></a>
+### 2.6.12 Schedule independence · PROPOSED
+
+The author supplies dependencies, presence, bounds and the phase when each fact becomes available. Do not expose [A/B/C](compilation-design.md#ld-schedule) through a Schema option. Two optional fields may share an existing fact. Field adjacency alone cannot authorize an early read. If a later guard uses the first body's result, preserve that dependency even when both fields have fixed width.
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

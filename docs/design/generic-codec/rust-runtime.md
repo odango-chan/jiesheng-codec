@@ -384,6 +384,13 @@ Follow [LD-BUDGET](../schema/compilation-design.md#ld-budget). One physical look
 
 A fused pair with two unit requests and one unit left must reach the second request with the first unit spent. If the first action itself rejects, never request the second. Compare ordinary and specialized plans at each prefix, including both-denied cases. Report measured time and peak storage separately from logical debits. No public API or production change.
 
+<a id="schedule-runtime"></a>
+### 10.9 Executing a selected template · PROPOSED / NOT_IMPLEMENTED
+
+Use [the compiled binding](../schema/compilation-design.md#ld-schedule). Share immutable operands and site identifiers only. Keep occurrence, current logical site, temporary selection and checkpoint in CallState. In B the paired result must survive a child return without leaking to another instance. In C a local branch may use a fixed target. Call the same ordered precondition, charge and effect operations as A. Never enter an inactive body or publish a later slot on an earlier fault.
+
+Measure the peak while the parent is live. Include the pending projection and resume state in B, template temporaries in C, and any extra stack or allocator capacity. A target that adds observable allocation or depth must satisfy [the same ledger](../schema/semantic-contracts.md#schedule-contract) or stay disabled. For future evaluation compare cold Load and repeated execution separately. Record resident plan and shared code bytes, peak scratch, branch counts and latency on the same workload. Keep every refusal and rollback in correctness comparisons.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

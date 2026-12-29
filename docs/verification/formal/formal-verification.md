@@ -563,6 +563,24 @@ Use the [versioned contract](../../design/schema/semantic-contracts.md#budget-co
 
 **Finite check.** From [the reconstructed rows](../../validation/nas/nas-schema-mapping.md#budget-audit), compare the two integer intervals for each input and check unsigned and signed sums independently. Vary validation order as a negative control. Moving width validation before presence on a malformed send can remove a witness. Require ordered absolute logs to verify the jointly refused prefixes. No vector proof follows from a scalar sweep. All five obligations remain open.
 
+<a id="schedule-proof"></a>
+### 12.20 ProfilePlan scheduling · PS-P1–P6 · PROPOSED
+
+Refine [BR-P1–P5](#budget-proof) using the [schedule relation](../../design/schema/semantic-contracts.md#schedule-contract). For each admitted direction and phase, let S be the independent versioned source schedule and X a chosen physical binding. For every reachable related start, legal continuation and budget vector, require equal projected observations for S and X. Fix any authorized nondeterministic choices consistently or prove the specified refinement inclusion. Compare A with S independently. Agreement with A alone can preserve a shared error.
+
+| ID | Required local argument | Falsifier |
+|---|---|---|
+| PS-P1 · T0/T1 | Prove the binding covers each required exit once. Preserve provenance, ownership, operand types, phase and support after DAG sharing. | Reuse a receive row on send or share occurrence state. |
+| PS-P2 · T2–T4 | Prove A by structural induction. For B, factor two guard functions through a previously available key. Prove that the second projection is stable under the first child's admitted effects. | Two states with the same key require different second results after the first body. |
+| PS-P3 · T2–T4 | For C, give the site map and a decreasing bound on silent progress. Split on every internal fault and branch, including untaken bodies. Prove aligned yields at each external boundary. | Specialization drops an absent transfer or reads a future byte. |
+| PS-P4 · T5/T6 | Apply BR-P3 to every logical request before the next effect. Compare the ordered vector, failure dimension, site and committed prefix. | Bulk debit, changed check order or premature diagnostic. |
+| PS-P5 · T3/T7/T8 | Compose by the length of the remaining block, then the bounded continuation. Check sibling exhaustion, parent failure, repetition, reservations and peak restoration rules. | Releasing a child refunds cumulative work, or the parent loses its high-water mark. |
+| PS-P6 · T0/T8 | Bound table construction, cache sharing, resident bytes, scratch and execution separately. Require measured evidence for any performance claim. | Fewer entries but a larger table, deeper live stack or incomplete fallback binding. |
+
+**B proof step.** Split on first refusal, first ordinary fault and first success. Only success reaches the second logical decision. Stability permits substitution of its projected result there. It does not permit an earlier debit or publication. For C use the same argument at every mapped site. An omitted step is admissible only under the silent-transition criterion. If both simulations give equality, transitivity through S relates A to the optimization. Two inclusions into a permissive S alone do not imply equality.
+
+**Evidence boundary.** The [NAS comparison](../../validation/nas/nas-schema-mapping.md#schedule-nas) checks a finite projection. Its mutants exercise PS-P3/P4. It omits actual byte contents, allocation, holds, nontrivial peak state, external effects and independent validation of the charging model. All six obligations remain open. No mechanized proof is claimed.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

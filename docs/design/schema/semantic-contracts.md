@@ -1355,6 +1355,19 @@ Within that version, require §16.4 on **every reachable prefix**, including the
 
 Across versions, report directional protocol behavior under sufficient resources separately from budget compatibility. Changing the price of absence requires a new cost decision even if the wire language is unchanged. Do not silently raise a caller limit, shift a check past a fault or compensate on a later path. See [schedule decision](../generic-codec/grammar-coverage.md#budget-choice) and [proof plan](../../verification/formal/formal-verification.md#budget-proof).
 
+<a id="schedule-contract"></a>
+#### 16.4.3 Refinement of a physical schedule · PROPOSED
+
+The [logical order](#budget-contract) belongs to the source and cost version. A physical block is a bounded implementation of a sequence of those sites. A dispatch is entry into a handler. Neither a handler boundary nor a cache hit creates a new logical event. Implementations must separately bound their own work and storage.
+
+For one operation, relate source and scheduled states by the next source site and occurrence, phase, pending decision, cursor and ceilings, visible facts, staged effects, checkpoints and §7 ledger. A compressed representation may differ only through a stated projection onto this state. Use the following test at every reachable prefix.
+
+1. A silent transition preserves the projection, performs no input or delegate access and decreases a finite internal bound. It cannot allocate outside the declared accounting contract or disclose a later outcome.
+2. The next visible transition matches the same precondition or containment fault, or requests the same vector for the same site. A refusal preserves previously admitted debits. After admission compare the actual effect and ordinary fault in §6.3 order. Advance to related successors.
+3. Match both return and unwind under every admitted continuation. Compare field presence, owned spans, values or bytes, release, retained charges, first error and publication. A shared physical entry cannot cause two observations to commit together.
+
+For example, two decisions can use a previously validated shape. A later presence bit cannot become visible if the earlier body fails. If the second decision instead requires a byte owned by that body, an eager joint lookup violates item 1. Keep the separate evidence phases. See [admission](compilation-design.md#ld-schedule) and [simulation](../../verification/formal/formal-verification.md#schedule-proof).
+
 ### 16.5 Admissible and rejected domains
 
 Define:
