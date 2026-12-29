@@ -45,7 +45,6 @@
 | Presence | 使用位置的协议分类、对象存在性和线缆判定依据 |
 | Condition | 类型化谓词、依赖来源与执行用途 |
 | Scope | 当前实例、父级/祖先、重复实例身份 |
-| Placement | 锚点、有序分段、坐标/边界合同 |
 | Nested | 带父级边界的子消息/值布局 |
 | Delegate | 带明确合同的有界负载交接 |
 | Dispatch | 确定性的消息/IE 选择 |
@@ -85,13 +84,13 @@
 
 嵌套区域必须获得显式有界区域，不能越过父级读写。计数和标记驱动的重复必须有严格进度论证。如果重复步骤可能在既不消费输入、也不减少有限计数的情况下成功，则必须拒绝，或由其他已论证规则加以约束。
 
-## 5. Placement
+## 5. 连续布局与旧 Placement 的转换
 
-Placement 将逻辑锚点关联到有序线缆分段。它不允许通过扫描剩余字节猜测尾部字段。
+新 Schema 优先按实际线缆顺序声明字段。尾部字段使用 Sequence、Condition、Length 和局部边界组合表达。旧 Placement 规则是输入兼容性审计对象，不是新 Schema 的必选语法。
 
-Load 必须建立唯一锚点/边界、完整分支映射、恰好一次的执行规则、分段顺序、字段所有权/不重叠、有界分段长度、Encode/Decode 边界对应关系，并在无法确定时明确拒绝。
+Load 必须确定唯一边界、完整分支、恰好一次的字段执行、顺序、非重叠所有权和 Encode/Decode 边界对应关系。无法确定时拒绝。不得扫描剩余字节猜测尾部字段。
 
-如果现有 Layout 步骤能唯一确定边界，应在 Load 时静态编译。在没有证明合法布局无法无歧义表达之前，不增加显式 Anchor 语法。缺失或含糊的边界属于 Load 错误，不允许 Runtime 猜测。
+NAS Registry v8 的 10 条 Placement 规则均为 TRAILER_AFTER_BLOCK，涉及 24 个分段。候选替代方案见 [NAS 映射](../../validation/nas/nas-schema-mapping.zh-CN.md)。全量审计完成前，不宣称旧构造器已经可以删除。
 
 ## 6. Oneof 和共享 Discriminator
 
