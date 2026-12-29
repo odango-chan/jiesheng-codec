@@ -1,0 +1,32 @@
+% =====================================================================
+% 结绳品牌色令牌（文档导言区与 SVG 导出共用；使用前需已加载 xcolor）
+% =====================================================================
+% 品牌核心色
+\definecolor{jscangdai}{HTML}{344F4A}   % 苍黛：标题 / 主标 / 关键结构
+\definecolor{jszhuqing}{HTML}{789581}   % 竹青：次级强调 / 连接 / 细线
+\definecolor{jszheshi}{HTML}{B47A55}    % 赭石：少量暖色强调
+\definecolor{jsyuebai}{HTML}{F3F1E8}    % 月白：代码块底色
+\definecolor{jsmose}{HTML}{292E2B}      % 墨色：正文
+\definecolor{jsqingci}{HTML}{A5B9A5}    % 青瓷
+\definecolor{jszhusha}{HTML}{B94E43}    % 朱砂
+\definecolor{jssuzhi}{HTML}{FAF9F3}     % 素纸
+\definecolor{jsqinghui}{HTML}{D5DCD3}   % 青灰：分隔 / 表格线
+\definecolor{jszhuqingdark}{HTML}{526B58} % 竹青深色文字变体（5.15:1）
+\definecolor{jszheshidark}{HTML}{815538}  % 赭石深色文字变体（5.64:1）
+
+% 文档样式兼容名
+\colorlet{ink}{jsmose}
+\colorlet{accent}{jscangdai}
+\definecolor{muted}{HTML}{627367}
+\definecolor{codebg}{HTML}{F3F1E8}
+\definecolor{shadecolor}{HTML}{F3F1E8}
+
+% TikZ 图派生色（改品牌令牌即可全局跟随）
+\colorlet{dgfill}{jszhuqing!14!white}
+\colorlet{dgstroke}{jszhuqing}
+\colorlet{dgtext}{jscangdai}
+\colorlet{dgcard}{jssuzhi}
+\colorlet{dgborder}{jsqinghui}
+\colorlet{dgwarm}{jszheshi!15!white}
+\colorlet{dgwarmborder}{jszheshi!85!white}
+\colorlet{dgarrow}{jszhuqing}

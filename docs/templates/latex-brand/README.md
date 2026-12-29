@@ -11,6 +11,7 @@
 | 路径 | 说明 |
 |---|---|
 | `preamble.tex` | 结绳品牌 LaTeX 导言区（颜色、字体、标题、表格、图题、页眉页脚、代码块） |
+| `brand-palette.tex` | 品牌色令牌与图派生色（文档导言区与 SVG 导出共用） |
 | `diagrams.tex` | 示例文档的 5 张原生 TikZ 图（`\diagramASNOne` 等），颜色从品牌令牌派生 |
 | `brand.theme` | 品牌语法高亮主题（月白 `#F3F1E8` 代码底） |
 | `tango.theme` | `brand.theme` 的 Tango 底色源 |
@@ -19,6 +20,7 @@
 | `preprocess.py` | Markdown 预处理：标题、TikZ 图插入、链接改写 |
 | `brand-assets/` | 官方 Logo 源文件/裁剪版/PDF、色彩令牌与资产说明 |
 | `prepare_logo.py` / `render_logos.sh` / `convert_logos.sh` | Logo 裁剪为矢量 PDF 的管线 |
+| `export_svg.sh` | 把 `diagrams.tex` 中的每张 TikZ 图导出为独立 SVG（`out/svg/*.svg`） |
 | `src/` | 示例 Markdown 快照 |
 | `out/` | 示例 PDF、TeX 源码、页面预览 |
 
@@ -56,10 +58,30 @@ wsl.exe -d Ubuntu-26.04 -- bash /mnt/c/Users/z00587616/Documents/ConnectionAgent
 2. 标题处理：首行 H1 → YAML `title`；其余标题上提一级 → 完整目录。
 3. Mermaid 块与 4 张 SVG 图片 → 原生 TikZ `figure` 块（`\diagram...` + `\resizebox` + `\caption`）。
 4. 文档内相对链接 → GitHub `dev` 链接。
-5. 复制 `diagrams.tex`、`brand-assets/lockup.pdf`、`brand-assets/micro.pdf` 到编译目录。
+5. 复制 `diagrams.tex`、`brand-palette.tex`、`brand-assets/lockup.pdf`、`brand-assets/micro.pdf` 到编译目录。
 6. `pandoc` 用 `brand.theme` + `-H preamble.tex` 输出 tex，`xelatex` 跑 3 遍稳定目录与总页数。
 
 `build/` 中的结果路径：`build/docs/design/schema/language-design.zh-CN.pdf`。
+
+## 导出 SVG
+
+TikZ 图可以同时产出 SVG，供 Markdown / GitHub / 网页复用同一套矢量源：
+
+```powershell
+wsl.exe -d Ubuntu-26.04 -- bash /mnt/c/Users/z00587616/Documents/ConnectionAgent/jiesheng-codec/docs/templates/latex-brand/export_svg.sh
+```
+
+导出结果在 `out/svg/`：
+
+| SVG | TikZ 宏 |
+|---|---|
+| `asn1-schema-layers.svg` | `\diagramASNOne` |
+| `5gmm-header-bit-layout.svg` | `\diagramGmmHeader` |
+| `size-length-comparison.svg` | `\diagramSizeLength` |
+| `type-option-architecture.svg` | `\diagramTypeOptions` |
+| `schema-type-layers.svg` | `\diagramTypeLayers` |
+
+实现方式：为每张图生成 `standalone` 独立文档（XeLaTeX 编译成单页 PDF）→ `pdftocairo -svg`。文字由字形路径组成（不依赖字体、跨端显示稳定，但不可选中文本）。改 `diagrams.tex` 后重跑即可；颜色仍由 `brand-palette.tex` 统一控制。
 
 ## 复用到别的文档
 

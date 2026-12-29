@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 
 python3 preprocess.py
 cp diagrams.tex build/docs/design/schema/diagrams.tex
+cp brand-palette.tex build/docs/design/schema/brand-palette.tex
 cp brand-assets/lockup.pdf build/docs/design/schema/brand-lockup.pdf
 cp brand-assets/micro.pdf build/docs/design/schema/brand-micro.pdf
 

@@ -2,15 +2,7 @@
 % 原生 TikZ 图形（与 preamble.tex 共用配色 / 字体）
 % 坐标系：1 单位 = 1pt，y 轴向下（与 SVG 原稿的坐标一致）
 % =====================================================================
-% 全部从 preamble.tex 的结绳品牌色派生，改一处即可全局跟随
-\colorlet{dgfill}{jszhuqing!14!white}
-\colorlet{dgstroke}{jszhuqing}
-\colorlet{dgtext}{jscangdai}
-\colorlet{dgcard}{jssuzhi}
-\colorlet{dgborder}{jsqinghui}
-\colorlet{dgwarm}{jszheshi!15!white}
-\colorlet{dgwarmborder}{jszheshi!85!white}
-\colorlet{dgarrow}{jszhuqing}
+% 颜色令牌（dgfill/dgstroke/...）定义在 brand-palette.tex 中，改一处即可全局跟随
 
 \tikzset{
   dbase/.style={font=\sffamily, text=ink, align=center, inner sep=0pt},
