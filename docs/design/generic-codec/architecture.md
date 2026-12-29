@@ -33,7 +33,7 @@ Input: Protobuf DescriptorSet plus its versioned typed custom options/registry m
 
 Output: one immutable ProfilePlan for the uniquely identified, runtime-supported protocol/encoding-rule profile, or a typed Load error. The caller does not pass a separate Profile selector. If the source does not identify one compatible profile unambiguously, Load fails.
 
-Load preserves field identity, type, presence, ordering, and wire-affecting metadata; resolves static references/scopes; compiles layouts and only wire-executable conditions, length/count rules, dispatch and Placement plans; preserves SEMANTIC_ONLY conditions as typed non-executable metadata; rejects contradictions, ambiguity, incompleteness, and unsupported required wire constructs; records profile and contract versions. A SEMANTIC_ONLY rule referenced by a wire-layout construct is invalid. Load must not silently drop unknown metadata that can affect wire semantics.
+Load preserves field identity, type, presence, ordering, and wire-affecting metadata; resolves static references/scopes; compiles layouts and only wire-executable conditions, length/count rules, dispatch and ordered cursor schedules; preserves SEMANTIC_ONLY conditions as typed non-executable metadata; rejects contradictions, ambiguity, incompleteness, and unsupported required wire constructs; records profile and contract versions. A SEMANTIC_ONLY rule referenced by a wire-layout construct is invalid. Load must not silently drop unknown metadata that can affect wire semantics.
 
 [NAS-R06](../schema/semantic-contracts.md#support-domain) makes admission atomic for the declared scope. A restricted revision must expose its exclusions at Load. A call reaching one stops without output. The parent scope remains a separate claim.
 
@@ -72,7 +72,7 @@ There is no separate public Parse or Validate operation. Static checks belong to
 | Descriptor frontend | Read Protobuf descriptors and custom options without semantic loss |
 | Contract normalizer | Convert source metadata into protocol-neutral CoreSyntax |
 | Load checker | Well-formedness, support, references, ambiguity, static bounds |
-| Plan compiler | Instantiate CoreSyntax IR into a ProfilePlan with MessageEntry values and precomputed dispatch/Placement information |
+| Plan compiler | Instantiate CoreSyntax IR into a ProfilePlan with MessageEntry values and precomputed dispatch and mask information |
 | Wire primitives | Checked bit/byte access, offsets, lengths, bounded cursors |
 | Layout interpreter | Sequence, fixed/variable fields, choice, repeated and nested regions |
 | Rule engine | Conditions, presence, counts, length derivation, scoped references |
@@ -103,7 +103,7 @@ A child layout cannot cross its parent boundary. Returning from a child restores
 
 ## 7. Protocol adapters
 
-**NAS first.** NAS exercises bit-level headers, shared octets, IE framing, conditional presence, oneof/discriminator, length/count derivation, nested/repeated structures, Placement, security wrappers, and directional rules. Its adapter maps applicable 3GPP semantics and versioned NAS options into generic constructs; it does not add a NAS parser to the core.
+**NAS first.** NAS exercises bit-level headers, shared octets, IE framing, conditional presence, oneof/discriminator, length/count derivation, nested/repeated structures, ordered suffixes, security wrappers, and directional rules. Its adapter maps applicable 3GPP semantics and versioned NAS options into generic constructs; it does not add a NAS parser to the core.
 
 **PFCP second.** PFCP independently maps its message framing, IE types/lengths, grouped/repeated IEs, conditional rules, and protocol-specific semantics. It reuses a generic theorem only where construct semantics and assumptions are identical. NAS field constraints and descriptor facts do not transfer.
 

@@ -20,7 +20,7 @@
 | RV-04 | 何时检查一致性？ | 给 SEQUENCE 增加分方向退出断言。消费决策必须提前完成。 | 断言反过来选择布局，或退出时依赖仍不可用。 |
 | RV-05 | 重复字段够用吗？ | 保留物理顺序并导出有效字段。 | 重复项覆盖首值、标记消费两次或循环失去进展。 |
 | RV-06 | 哪些事实选择值？ | 每个出现实例绑定一个类型化元组和一项决策。每段只有一个消费者。发送时检查逆映射。 | 格式或方向丢失、宽度冲突、重复推进。 |
-| RV-07 | 协议适配止于何处？ | Load 绑定 Profile 规则。保留 C7 作对照。原始字节用 C9，有合同的外部解释用 C10。 | 争议布局、不支持路径或外部值被静默当作已验证。 |
+| RV-07 | 协议适配止于何处？ | Load 绑定 Profile 规则。证明不含 C7 的[有序组合](semantic-contracts.zh-CN.md#six-layout)。原始字节用 C9，有合同的外部解释用 C10。 | 争议布局、不支持路径或外部值被静默当作已验证。 |
 
 **NAS-R01 · 提案 · 待复审。** 沿 RV-02/03/05/07 核对[编写规则 §6.1](encoding-rules.zh-CN.md)、[LD-R](compilation-design.zh-CN.md#ld-r)、[语义 §4.7.1](semantic-contracts.zh-CN.md#receive-policy)、[Rust §10.2.1](../generic-codec/rust-runtime.zh-CN.md#rx-frame)、[证明任务 §12.2](../../verification/formal/formal-verification.zh-CN.md#rx-proof)与 [NAS 判据](../../validation/nas/nas-schema-mapping.zh-CN.md#rx-cases)。用首项畸形、后项有效的重复输入分别检查有效字段、物理区间及计费。
 

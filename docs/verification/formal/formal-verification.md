@@ -62,7 +62,7 @@ Prove each generic constructor and its composition rule:
 7. length/count derivation;
 8. repeated elements;
 9. nested layouts/lexical scope;
-10. Placement/anchor segments;
+10. Ordered spans and mask composition under C1–C6,
 11. message dispatch;
 12. bounded delegated payload.
 
@@ -446,7 +446,28 @@ Use [49 branch groups](../../validation/nas/nas-schema-mapping.md#placement-matr
 | PT-P1/P4 · P06/P08 | Prove the residual relation functional only after a complete child. Test zero without a read and a one-short selected field without borrowing. | J=2..80, L=5..196, t=0..255 when residual positive. Of 3,074,048 probes, 8,374 fit. All 79 zero cases omit the list. P08 checks five S sizes × L=2..12. Ten fit. L alone collides at 5,6,9. |
 | PT-P2/P4 · P10 | Prove no flag access on deletion. For updates compare the two independent indicators and the single physical record before applying nested receive policies. | 514 non-delete size shapes cover both extension states, absence or k=0..255. Mutated the selected list length by ±1. Count zero is a width test only. |
 
-PT-P5 remains open for production fault injection. Vary the base, budget, child failure and bytes beyond the local end. Require identical physical ownership, first error, charged spans and rollback on the shared domain. For a corrected relation require the intended divergence and no silent fallback. Test procedure state, semantic masks, configured membership, delegates and receive projections independently. No arithmetic run discharges a proof or authorizes deleting C7.
+PT-P5 remains open for production fault injection. Vary the base, budget, child failure and bytes beyond the local end. Require identical physical ownership, first error, charged spans and rollback on the shared domain. For a corrected relation require the intended divergence and no silent fallback. Test procedure state, semantic masks, configured membership, delegates and receive projections independently.
+
+<a id="six-proof"></a>
+### 12.14 Refinement after removing C7 · PROPOSED
+
+Target independent EncSpec, DecSpec and the [canonical schedule](../../design/schema/semantic-contracts.md#six-layout) for new declarations. Compare per direction and budget. Old formats and dispatch costs are outside the target. See the [NAS audit](../../validation/nas/nas-schema-mapping.md#six-audit) and [Rust design](../../design/generic-codec/rust-runtime.md#ordered-runtime).
+
+| ID | Proof obligation | Counterexample |
+|---|---|---|
+| OC-P1 · T0–T3 | Prove order, end, scope, child completeness and termination uniquely determined per reachable guard and instance path. | Checking byte two before byte one changes the first fault if both fail. |
+| OC-P2 · T2/T4 | Prove primary mask partition, read-only observation, neighbor preservation and one advance at all bases and legal widths. | A shared observer writes again or an atomic eight-bit read becomes two four-bit reads. |
+| OC-P3 · T5/T6 | Simulate each §6 action in order. Prove values, output, rejection, pending diagnostic priority and first fault position independently. | Charging before the inner bound test can report an erroneous budget failure. |
+| OC-P4 · T5–T8 | Match eight-dimensional requirements, coverage, reservations, cumulative use and peaks at every prefix. Test each positive threshold and one below for the first deficient dimension. | Equal bytes need not imply equal budget outcomes. |
+| OC-P5 · T3/T8 | Induct on transaction nesting. Child commits remain reversible by ancestors. Keep diagnostics and charges. Publish only on root success. | A parent exit failure after child success leaks tentative bytes or facts. |
+
+**Budget counterexample.** Give each entry, transition, predicate, historical active segment and processed bit one step. One selected octet in an illustrative historical schedule costs 1+1+1+1+8=12 (C7, predicate, segment, C1, bits). Direct composition costs 1+1+1+1+1+8=13 (C2, transition, C5, predicate, C1, bits). With other budgets sufficient, 12 steps distinguish them. This counterexample assumes those charges and is not a runtime measurement.
+
+**Finite model run.** Compare event sequences from direct formulas and recursive construction for a synthetic exact region. C2 contains an eight-bit header, 0..2 four-bit items, an optional four-bit zero and an 8/16-bit tail. Use preselected branches and a shared small action executor. Vary base bit 0..7, two choices, two presence states, three counts and two directions. Charge one step plus processed bits per event, one model allocation unit per scalar and physical octets by union. These costs are local to the model.
+
+All 11,072 comparisons met model expectations. Success and exact budget each contributed 192, single deficits 1,088, post-action aborts 1,824, simultaneous deficits 192, truncation or region crossings 7,488 and trailing data 96. Separately checked 256 offset ends from 32 historical vectors and 6,144 cases on three shared masks. An independent two-nibble journal model covered 6,144 cases (eight offsets, 256 values, rollback after zero or one write or success after two).
+
+Full descriptors, dynamic selection, all recovery paths, holds and delegates, real memory peaks and execution of all 49 groups remain unverified. No mechanized proof, independent review or production validation is claimed.
 
 ## 13. Historical Core model proposal (superseded)
 

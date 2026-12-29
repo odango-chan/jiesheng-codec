@@ -17,9 +17,9 @@ This document replaces semantic sketches with explicit domains, constructor rule
 
 The eleven historical CoreSyntax constructors remain an audit baseline, not a mandatory inventory for the new language. The [Schema contract](../generic-codec/schema-contract.md) owns source-language definitions.
 
-New Schemas do not require independent Placement syntax. Prefer lowering the 10 Placement rules and 24 segments in NAS Registry v8 to ordered Sequence, conditions, lengths and local boundaries. Preserve field ownership, execution multiplicity, branches, consumed regions and bidirectional semantics. Never guess trailer positions. The [ten-case result](../../validation/nas/nas-schema-mapping.md#placement-matrix) supports ordered lowering within the [retirement criteria](compilation-design.md#placement-retirement). C7 remains a comparison baseline.
+**Current candidate · PROPOSED.** Ten executable forms retain identifiers C1–C6 and C8–C11. C7 is a retired identifier. Ordered layout uses [six constructors and the shared execution contract](semantic-contracts.md#six-layout). Historical evidence does not require an old Schema reader, translator or fallback.
 
-Until the full audit and compositional equivalence review are complete, Placement constructors, semantics and proof obligations below remain historical baseline material and open decisions, not final requirements. If composition cannot express a legal layout, provide a concrete counterexample before deciding whether to retain an independent constructor. Neither constructor count nor implementation is authorized for freeze.
+This decision covers the [ordered audit domain](../../validation/nas/nas-schema-mapping.md#placement-matrix). Reject a required layout outside the supported domain at Load. References to historical Placement below identify proof questions and counterexamples only. Independent review and implementation authorization remain open.
 
 ## 0. Decision boundary and notation
 
@@ -68,7 +68,7 @@ A bare Nat is not a sufficient coordinate type. Define:
 
     Coord := { frame : FrameId, offset : Nat }
 
-FrameId identifies one of AbsoluteWire, ParentRegion(regionId), Segment(segmentId), Placement(anchorId), or FieldLocal(fieldId).
+FrameId identifies one of AbsoluteWire, ParentRegion(regionId), or FieldLocal(fieldId).
 
 Each frame has an explicit origin in absolute BitPos. Conversion to absolute position is:
 
@@ -110,7 +110,7 @@ Use disjoint identity types, not interchangeable integers:
 - FieldId: MessageId plus field number/name and source provenance;
 - RuleId: stable custom-option/rule identity;
 - NodeId: normalized plan node identity;
-- RegionId, SegmentId, AnchorId, BranchId, FactId, InterfaceId.
+- RegionId, BranchId, FactId, InterfaceId.
 
 A runtime occurrence identity is separate:
 
@@ -294,7 +294,7 @@ V1 Load returns one ProfilePlan, not separately compiled and duplicated plans fo
 - DispatchTable: unique mapping from message/IE entry keys to MessageEntry;
 - MessageEntry: concrete message root, boundary contract, and message-level metadata;
 - NodeTable: shared immutable normalized nodes;
-- Field/Rule/Region/Placement metadata tables;
+- Field/Rule/Region/FieldMask metadata tables;
 - subplan references and complete provenance relations.
 
 Normalize a shared structure once as a template. Each MessageEntry binds its own static parameters. A NestedValuePlan may be shared only for equivalent bindings, including selector outcomes, framing, observations and receive policy (§4.5). Retain each use site's provenance. A future cross-Profile cache also needs complete Profile, Schema, Registry and semantic-version identity and its own lifecycle.
@@ -365,7 +365,6 @@ The candidate closed grammar is:
     | Choice(SelectorSpec, NonEmptyList Branch)
     | Presence(PresenceSpec, PlanNode)
     | Repeat(RepeatSpec, PlanNode, ResultBinding)
-    | Placement(PlacementSpec, List Segment)
     | Nested(MessageId, PlanNode)
     | OpaqueBytes(LengthSpec, RetentionPolicy)
     | Delegate(InterfaceId, LengthSpec, InterfaceContract)
@@ -377,7 +376,7 @@ This is a proposed semantic grammar. A constructor is accepted only after its fu
 
 ### 3.2 Constructor minimization decisions
 
-**Placement:** use one Placement constructor with a typed coordinate frame (absolute, parent-relative, anchor-relative, or segment-relative). Do not keep separate bitfieldPlacement and absolutePlacement constructors merely because historical runtime paths differ. A primitive field placed at a frame-relative coordinate is Primitive plus Placement. A distinct constructor requires a counterexample showing an observable semantic difference that cannot be expressed by the common form.
+**Ordered layout.** No Placement node or positioned selector exists. See [§4.8](#six-layout).
 
 **OpaqueBytes versus Delegate:** retain these as distinct. OpaqueBytes treats the region as uninterpreted bytes and preserves/re-emits them according to policy. Delegate invokes another codec under a declared interface contract and returns a typed delegated result. They differ in value domain, semantics, error propagation, and trust boundary.
 
@@ -389,7 +388,7 @@ This is a proposed semantic grammar. A constructor is accepted only after its fu
 
 ### 3.3 Primitive specification
 
-PrimitiveSpec contains FieldId, declared value type, width/length expression and unit, signedness, scalar byte order, within-octet bit order, range/enum constraints, reserved-bit policy, and source provenance. It does not own a wire address: its parent supplies the start position. Sequence supplies its current cursor; Placement supplies a validated positioned region. This prevents a Primitive's embedded absolute offset from bypassing Sequence cursor order.
+PrimitiveSpec contains FieldId, declared value type, width/length expression and unit, signedness, scalar byte order, within-octet bit order, range/enum constraints, reserved-bit policy, and source provenance. It does not own a wire address: its parent supplies the start position. Sequence supplies its current cursor within the validated region. This prevents a Primitive's embedded absolute offset from bypassing Sequence cursor order.
 
 A primitive field has no implicit default width, endian, presence, or padding rule. Presence is represented by an enclosing Presence node or an explicit direction-specific wrapper.
 
@@ -422,7 +421,7 @@ Every action requires a well-formed contained region and typed, scoped reference
 
 ### 4.2 Primitive fixed-width field
 
-For an unsigned primitive of width w, the parent supplies start position p: Sequence supplies its current cursor; Placement supplies the start of the segment's validated region. Value n is admissible iff 0 ≤ n < 2^w and [p,p+w) is inside the active region.
+For an unsigned primitive of width w, the parent supplies start position p: Sequence supplies its current cursor. Value n is admissible iff 0 ≤ n < 2^w and [p,p+w) is inside the active region.
 
 Encode writes the independently defined bits_BE(n,w) to [p,p+w). Decode reads those bits and returns the value and consumed end p+w. The primitive's explicit byte/bit-order parameters select another separately defined read/write pair where required. The low-level wire function accepts an explicit absolute BitPos, but this does not make the semantic Primitive independently positioned.
 
@@ -452,7 +451,7 @@ SequenceTailPolicy is one of: ExactEnd (require final cursor = parent.end); Retu
 
 Encode composition unions child WriteMaps only when each physical bit has one PrimaryWriterId. At the root, every bit inside the declared message output extent must be field-owned, a declared reserved constant, or supplied by an explicitly supported preservation policy; holes are not silently zero-filled. A remainder outside the message extent is governed by the parent framing contract, not treated as an output-bit owner.
 
-Sequence is the constructor for contiguous cursor-driven composition. A layout whose children occupy non-contiguous or anchor-relative positions must use Placement rather than pretending to be a sequential cursor layout. Sequence succeeds iff all children, the tail policy and every applicable exit check succeed. A failure commits neither a successful partial value nor a successful partial wire result. The parent sees one atomic success or one typed failure.
+Sequence is the constructor for contiguous cursor-driven composition. Reject any required start that cannot be derived from the current cursor and explicit intervening fields. Sequence succeeds iff all children, the tail policy and every applicable exit check succeed. A failure commits neither a successful partial value nor a successful partial wire result. The parent sees one atomic success or one typed failure.
 
 Composition theorem: if all applicable exit checks hold, every child satisfies its local contract, each child starts at the predecessor's exact end, all child regions are within the parent, and write ownership is compatible, then Sequence satisfies the aggregate contract and ends at the entry position plus all child widths, including any explicit tail.
 
@@ -600,7 +599,7 @@ decision = (CaseId, optional BranchId, lengthForm, regionRule, ownership, dispos
 lengthForm = NoLength | Prefix(width, unit, origin) | Bound(reference)
 ```
 
-Each component has a domain, source and optional projection. Sources are a typed StaticLoad constant, `AvailableFact(FactId, InstancePath)`, `AtCursor(width)`, a bounded shared-span view or `Positioned(PlacementRef)`. AtCursor owns an independent prefix. A fact, constant or view advances zero bits. Positioned must specify its physical owner and cursor effect. Multiple components reading one span reuse one acquisition. The key includes the format or namespace where equal numeric codes would otherwise collide.
+Each component has a domain, source and optional projection. Sources are a typed StaticLoad constant, `AvailableFact(FactId, InstancePath)`, `AtCursor(width)`, or a bounded shared-span view. AtCursor owns an independent prefix. A fact, constant or view advances zero bits. Multiple components reading one span reuse one acquisition. The key includes the format or namespace where equal numeric codes would otherwise collide.
 
 Resolve components in dependency order within the current instance. Decode may only use facts already available or safe bounded probes whose address and extent are independent of this decision. Reject cycles and missing required derivations at Load. An unexpectedly unavailable fact at execution is InvalidConditionState. It cannot select a fallback. A static message direction survives both operations. Calling Encode or Decode does not determine that direction.
 
@@ -717,17 +716,27 @@ At i=n return pₙ without probing a sibling. The continuation must uniquely int
 
 **Encode.** Resolve the alternative independently. Count emitted items, validate D and any observable count assertion, then measure each item and the suffix. Check each narrowing conversion and the full parent equation before publishing. An implicit scalar with no presence information cannot establish a caller assertion. A constant zero never discards supplied items.
 
-### 4.8 Placement (historical baseline; replacement pending)
+<a id="six-layout"></a>
+### 4.8 Composition without C7 · PROPOSED
 
-PlacementSpec contains one stable AnchorId and its derivation, coordinate frame, ordered SegmentId list, each segment's start/width/boundary/owner set/branch condition, exactly-once execution policy, coverage/gap policy, and shared-bit mask policy.
+**Domain.** For each reachable operation, direction and guard valuation, require a unique finite wire order inside the active region [b,e). Each primary span starts at the preceding returned cursor. Every bit traversed has an explicit owner or a declared receive disposition. Conditions depend only on available facts, typed input, current bounded selectors or already acquired views. Local ends and stopping tests are independently justified. Reject missing proofs for a required path at Load, including cycles, arbitrary seeks, unresolved excess and conflicting writers. A static offset can be an assertion on the derived cursor. It cannot move it.
 
-The anchor must be established by a unique statically justified source or specified pre-read. A runtime scan for a plausible trailer is not a valid anchor rule.
+| Constructor | Contribution to this contract |
+|---|---|
+| C1 Primitive | Acquire or emit the next typed bits. Constants and spares own their stated ranges. A saved, bounded view is read-only. |
+| C2 Sequence | Pass the exclusive end and visible facts to the next child. Join disjoint writes and run ordered exit checks. The variable child end supplies the former anchor. |
+| C3 BoundedRegion | Establish a checked local ceiling and apply the declared exit policy. The outer limit cannot resolve an ambiguous inner split. |
+| C4 Choice | Select one alternative. Apply §4.5.2 for one advancing owner and shared projections. Reuse a physical range across exclusive alternatives only. |
+| C5 Presence | Decide availability before access. An absent field returns the incoming cursor. Preserve present zero separately. |
+| C6 Repeat | Return after the selected count or verified stop. Keep physical indices and per-instance scopes. Prove progress or a decreasing bound. |
 
-Each active segment converts to an absolute half-open region. Load proves bounds and ownership. For every pair of simultaneously active segments, either regions are disjoint or an explicit shared-bit mask contract proves disjoint bit ownership. Inactive conditional segments do not reserve bytes unless the contract says they do.
+**Bit ownership.** Flatten only in the required evaluation order. Within a w-bit group the primary masks, including spare bits, must partition the group. Sequential subfields may use separate C1 operations when their check points agree with the declaration. If a full group must be acquired atomically, use a single typed acquisition with existing shared views and one checked assembly on send. No implicit multi-field primitive, extra seek or hidden second acquisition is allowed. Exclude a group if the declared projections or atomicity cannot be represented. For example a 4+4 split cannot replace an atomic eight-bit read on a four-bit input if it charges or exports the first nibble.
 
-Encode writes each owned bit exactly once; Decode reads each segment under the same active-branch and boundary contract. Semantic segment order is explicit and is not inferred from physical offset order. Child results are joined by FieldId and InstancePath, not list position alone.
+**Observation.** Compare the independent directional specification with the candidate schedule for the same input, path, limit, context and budget. Match values with presence, span owners, retained and discarded ranges, end, output and untouched neighbors. On failure match the first diagnostic, stage, rule, path, dimension and position where defined. In both cases match cumulative and peak usage, coverage and publication. Internal node identities are not field identities.
 
-Required theorems: anchor uniqueness, coordinate conversion correctness, pairwise ownership, exactly-once execution, Encode/Decode boundary correspondence, and preservation of unowned neighboring bits.
+**Schedule.** The six names alone do not specify errors, charges or rollback. Apply [§6](#fault-contract) and [§7](#charge-contract) to the canonical new plan before optimization. Count its actual entries, transitions, assessments and attempts. Do not charge a historical segment. A fused implementation must preserve every observable check and debit boundary, including refusal before data access. Equal total cost is insufficient. A reordered first read, or a second debit for observing a shared octet, can change the first fault. The old dispatch budget is outside the equivalence claim.
+
+**Induction.** At each child boundary relate the consumed prefix, cursor, available facts, physical coverage, tentative outputs, marks, pending diagnostics and accounting. C1 extends the prefix inside its mask. C2 chains the relation. C3 narrows and restores the bound. C4 and C5 preserve the selected path. C6 repeats the step under its decreasing measure. Failure freezes the diagnostic and unwinds through reversible child commits. Keep spent work, previous coverage and attained peaks. Release live state as specified. No failed call publishes a prefix. The proof assumes the other child contracts, including C8 scope, C9 opaque values, C10 delegates and C11 dispatch where present.
 
 ### 4.9 Nested message
 
@@ -924,7 +933,7 @@ Every constructor has a fixed entry/dispatch charge, per-field/bit/byte charge w
 
 Numerical coefficients are profile/runtime cost-model parameters. Their units and monotonicity are fixed by contract; values must be calibrated and versioned. Formal correctness proves actual usage does not exceed the declared accounting model, not that a machine-time estimate is exact.
 
-**RV-02 · Candidate accounting events.** Count one step per node entry, predicate or reference evaluation, key probe and exit comparison. C1 charges work per bit processed, C2 each child transition, C3 each boundary derivation, C4/C11 each selector probe, C5 each evaluated condition, C6 one instance per attempted iteration, C7 each active segment, C8 one live frame, C9 work per copied byte and C10 one handoff plus reconciled child usage. Charge a shared action once, even if several nodes observe its result.
+**RV-02 · Candidate accounting events.** Count one step per node entry, predicate or reference evaluation, key probe and exit comparison. C1 charges work per bit processed, C2 each child transition, C3 each boundary derivation, C4/C11 each selector probe, C5 each evaluated condition, C6 one instance per attempted iteration, C8 one live frame, C9 work per copied byte and C10 one handoff plus reconciled child usage. Charge a shared action once, even if several nodes observe its result.
 
 **NAS-R08 · Atomic charge.** For one scheduled action, build the complete demand before any debit. For cumulative dimension i use `usedᵢ + heldᵢ + deltaᵢ`. For a peak use `max(highᵢ, liveᵢ + heldᵢ + deltaᵢ)`. Here live denotes current depth or live bytes. Count a delegated reservation only once. Test by checked subtraction against the limit. Account for all holds, including protected cleanup. Arithmetic overflow in a wire expression remains a separate §6.3 error.
 
@@ -973,7 +982,7 @@ For a child operation over region Rchild inside Rparent:
 - it does not alter values/facts outside declared lexical scope;
 - it returns to the parent with the declared cursor and scope.
 
-This is the central reusable composition lemma for Sequence, BoundedRegion, Nested, Placement, and Delegate.
+This is the central reusable composition lemma for Sequence, BoundedRegion, Nested, and Delegate.
 
 ### 8.3 Generic plan correctness theorem
 
@@ -1005,7 +1014,7 @@ Dependencies: §1 domains and Primitive.
 
 ### T3 — Layout composition
 
-Prove Sequence, BoundedRegion, Placement, Nested and Repeat preserve local semantics, frame, boundaries, ownership and progress.
+Prove Sequence, BoundedRegion, Nested and Repeat preserve local semantics, frame, boundaries, ownership and progress.
 
 Dependencies: T2, constructor local theorems, region algebra, progress measure.
 
@@ -1138,7 +1147,7 @@ These remain unresolved and must be decided with evidence before the design gate
 1. exact supported Protobuf scalar/message/enum/oneof subset and map semantics;
 2. exact SourceContract serialization and typed custom-option versioning;
 3. whether Dispatch remains primitive or normalizes to Choice;
-4. exact Placement segment coverage/gap and simultaneous-branch ownership rules;
+4. exact ordered span coverage/gap and simultaneous-branch ownership rules;
 5. exact text/UTF-8 normalization and malformed-text behavior if Text is supported;
 6. exact error precedence where normative/API constraints do not determine it;
 7. numerical cost coefficients and stable resource-accounting version;
@@ -1325,7 +1334,7 @@ This amendment closes several previously implicit distinctions, but it does not 
 1. **Denotation definitions need a final Lean encoding.** The relations are now separated at the mathematical level; an independent reviewer must check that their Lean definitions are not aliases of one another or derived from implementation output.
 2. **Source meaning requires clause-level instantiation.** The generic definitions are protocol-neutral. The NAS profile must show how actual normative clauses and typed options instantiate them without adding per-message engine branches.
 3. **Protobuf subset remains open.** The value algebra is a candidate; map fields, groups, extensions, unknown fields, proto2/proto3 presence, enum openness, and floating-point/decimal treatment need an explicit accept/reject decision.
-4. **Placement remains profile-sensitive.** Coverage, holes, inactive segment ownership, and overlapping branch regions need concrete legal and illegal examples from the source contract before the constructor can be frozen.
+4. **Layout depends on the Profile.** Prove coverage and mutual exclusion for overlapping alternatives. Reject unowned gaps and simultaneous writers.
 5. **Error precedence remains proposed.** Check §6.3, simultaneous limit priority and deferred receive decisions against each applicable Profile and API before freezing them.
 6. **Resource units are specified but coefficients are not.** The formal cost model can prove accounting consistency only after the unit and charge policy are versioned; it cannot prove a wall-clock performance target.
 7. **Delegate is conditionally compositional.** The generic theorem must state the delegated codec's assumptions and must not claim correctness of an unverified delegate.
@@ -1333,7 +1342,7 @@ This amendment closes several previously implicit distinctions, but it does not 
 9. **Axiom audit completeness is external to this document.** The 375-declaration NAS inventory and 18 omitted explicit audit entries remain a separate NAS proof-repository remediation; this design PR does not modify that repository.
 10. **The universal quantifier is profile-bounded.** “Any Schema” means any finite, well-formed SourceContract expressible in the accepted profile, not arbitrary protocol syntax or unknown wire-affecting options.
 
-The next review must challenge these definitions with counterexamples, not merely confirm that all headings are present. At minimum, use: a shared-octet field pair; an optional field whose condition depends on a later field; a length prefix with overflow/truncation; a marker repetition that can make zero progress; a Placement with a hole and an overlapping conditional segment; an unknown discriminator; an unknown wire-affecting custom option; and one delegated region. Each example must be classified as accepted with a derivation or rejected with a specified rule and stage.
+The next review must challenge these definitions with counterexamples, not merely confirm that all headings are present. At minimum, use: a shared-octet field pair; an optional field whose condition depends on a later field; a length prefix with overflow/truncation; a marker repetition that can make zero progress; an ordered layout with a hole and an overlapping conditional segment; an unknown discriminator; an unknown wire-affecting custom option; and one delegated region. Each example must be classified as accepted with a derivation or rejected with a specified rule and stage.
 
 **Disposition remains PROPOSED — NOT FROZEN.** The document is now detailed enough for a substantive mathematical review, but the open decisions and counterexample review above are mandatory before translating the full grammar into Lean.
 
@@ -1344,15 +1353,15 @@ The following cases are mandatory review witnesses. They test whether the propos
 
 | Case | Concrete shape | Required classification | Rule that decides it | Required observable result |
 |---|---|---|---|---|
-| Shared octet, disjoint fields | Field A owns bits [0,3); field B owns [3,8) of the same octet | Accept if both ranges use the same declared absolute coordinate frame and their bit ownership is disjoint | Placement/Primitive ownership | Both values recovered; writes to one range preserve the other range |
-| Shared octet, overlapping fields | A owns [0,4); B owns [3,8) and both are active | Reject at Load unless a specific shared-bit contract proves compatible ownership | PlacementWF | ContradictoryLayout/OverlappingOwnership; no plan is emitted |
-| Mutually exclusive overlap | A and B overlap physically but their guards are statically proven mutually exclusive and the branch contract selects exactly one | May accept only if the exclusivity proof and branch ownership are part of the plan contract | Choice + Placement | Exactly one branch executes; no simultaneous write/read ownership |
+| Shared octet, disjoint fields | Field A owns bits [0,3); field B owns [3,8) of the same octet | Accept if both ranges use the same declared absolute coordinate frame and their bit ownership is disjoint | ordered layout/Primitive ownership | Both values recovered; writes to one range preserve the other range |
+| Shared octet, overlapping fields | A owns [0,4); B owns [3,8) and both are active | Reject simultaneous primary writers at Load | MaskPartition | ContradictoryLayout/OverlappingOwnership; no plan is emitted |
+| Mutually exclusive overlap | A and B overlap physically but their guards are statically proven mutually exclusive and the branch contract selects exactly one | May accept only if the exclusivity proof and branch ownership are part of the plan contract | Choice + ordered layout | Exactly one branch executes; no simultaneous write/read ownership |
 | Optional field depends on a later field | Field X presence depends on flag Y, but Y occurs later in wire order | Accept only with a declared bounded pre-read, shadow value, or deferred check before commit; otherwise reject at Load | Presence dependency availability | No speculative optional consumption; missing/unknown dependency is not treated as false |
 | Length multiplication overflow | Prefix n is valid in its own field but n × unitScale exceeds the declared arithmetic range | Reject before child execution | BoundedRegion checked arithmetic | ArithmeticOverflow at Decode/Encode; no child reads/writes |
 | Truncated length region | Prefix declares a child region ending beyond parent.end | Reject at Decode before entering child | BoundedRegion parent containment | TruncatedInput/OutOfRegion; no successful partial child value |
 | Zero-progress marker repetition | Child returns success with the same cursor and marker remains absent | Reject the plan at Load if no other finite decreasing measure exists; if discovered dynamically, fail rather than loop | Repeat progress premise | NonProgress/InvalidCount; bounded termination |
 | Empty fixed-count elements | FixedCount(n) with n finite and child consumes zero bits | Not automatically a termination failure: allowed only if the protocol contract permits empty elements, n is bounded, and each iteration decreases remaining count | Repeat finite-count rule | Exactly n distinct InstancePaths; budget charges n iterations |
-| Placement hole | Declared segments leave a gap in the parent region | Accept only if gap policy explicitly defines reserved constant, preserved input, opaque retention, or permitted unconsumed remainder; otherwise reject | Placement coverage/gap policy + parent TailPolicy | No implicit zero-fill or silent discard |
+| ordered layout hole | Declared segments leave a gap in the parent region | Accept only if gap policy explicitly defines reserved constant, preserved input, opaque retention, or permitted unconsumed remainder; otherwise reject | ordered layout coverage/gap policy + parent TailPolicy | No implicit zero-fill or silent discard |
 | Unknown discriminator | Selector bytes map to no branch | Reject at Decode; never select a default branch unless the source contract explicitly defines one | Choice/Dispatch unknown-selector rule | UnknownOrAmbiguousSelector at selector boundary |
 | Unknown wire-affecting option | Descriptor contains an unrecognized custom option that may alter field layout or presence | Reject at Load | UnknownOptionPolicy | UnsupportedRequiredConstruct/UnknownWireOption with source location |
 | Bounded delegation | Delegate receives [a,b), returns success after consuming only [a,c) where c < b and no remainder policy exists | Reject delegated result | InterfaceContract exact-consumption rule | DelegateBoundaryMismatch; parent does not commit |
@@ -1364,14 +1373,14 @@ The following cases are mandatory review witnesses. They test whether the propos
 2. **Forward conditions are an availability problem, not a Boolean-expression problem.** The grammar must state when a fact becomes known and how a pre-read/deferred check is bounded and reconciled with ordinary field order.
 3. **Length validity has two separate checks.** The arithmetic result must fit its declared integer domain, and the resulting region must fit its parent. Passing one does not imply the other.
 4. **Termination and zero-width semantics are not identical.** A finite fixed count can terminate even when each element is zero-width, but that may still be prohibited by protocol semantics or resource policy. Marker-driven repetition requires positive progress or another decreasing measure.
-5. **Placement holes are semantic.** They must be classified as reserved, preserved, opaque, or intentionally unconsumed. “The cursor skips it” is not a specification.
+5. **ordered layout holes are semantic.** They must be classified as reserved, preserved, opaque, or intentionally unconsumed. “The cursor skips it” is not a specification.
 6. **Opaque and delegated bytes remain distinct.** OpaqueBytes preserves uninterpreted data; Delegate transfers a bounded region to another semantic contract.
 
 These witnesses do not close the open profile decisions in §14. They define the questions a reviewer must answer and the consequences of each answer.
 
 ## 19. Review disposition after counterexample pass
 
-This pass finds the proposed model structurally capable of classifying the listed cases, but several classifications remain conditional on profile choices: Placement gap policy, mutually exclusive branch proof, empty fixed-count element legality, exact error precedence, and Delegate's interface trust contract.
+This pass finds the proposed model structurally capable of classifying the listed cases, but several classifications remain conditional on profile choices: ordered layout gap policy, mutually exclusive branch proof, empty fixed-count element legality, exact error precedence, and Delegate's interface trust contract.
 
 No counterexample in this table is a theorem or CI result. The next independent review must either derive each accepted case from the constructor rules or show that the relevant SourceWF/PlanWF predicate rejects it. A prose assertion without a derivation is insufficient.
 
@@ -1427,6 +1436,6 @@ The Wire/Primitive document is retained as a design example and evidence artifac
 
 The current semantic proposal is a useful architecture and vocabulary baseline, but it is not yet a closed implementation contract. The engineering review findings and required decisions are tracked in [GENERIC-DESIGN-REVIEW-2026-12-28.md](../generic-codec/reviews/generic-design-review-2026-12-28.md).
 
-In particular, do not treat the current equations as sufficient merely because they are quantified. The review must resolve cursor/addressing consistency between Primitive and Sequence, exact parent cursor behavior for BoundedRegion/Choice/Repeat, selector and presence fact acquisition, termination on malformed remainders, Placement branch/gap/ownership semantics, root output coverage, resource units/accounting, and the actual DescriptorSet-to-plan mapping.
+In particular, do not treat the current equations as sufficient merely because they are quantified. The review must resolve cursor/addressing consistency between Primitive and Sequence, exact parent cursor behavior for BoundedRegion/Choice/Repeat, selector and presence fact acquisition, termination on malformed remainders, ordered layout branch/gap/ownership semantics, root output coverage, resource units/accounting, and the actual DescriptorSet-to-plan mapping.
 
 The semantic proposal remains PROPOSED and NOT READY for implementation. Lean translation, T0–T8 proof completion, and selection of a universal Rust verifier/TCB are not prerequisites for the engineering-design review, but the complete generic design and explicit Owner authorization are mandatory before any Rust implementation.

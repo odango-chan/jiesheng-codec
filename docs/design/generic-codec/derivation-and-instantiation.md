@@ -23,7 +23,7 @@ The reasoning must run in the opposite direction:
 5. Instantiate concrete message definitions into ProfilePlans.
 6. Independently define and validate the Encode/Decode behavior of those ProfilePlans.
 
-Until sufficiency is established, C1–C11 are a **candidate constructor set**, not an accepted complete grammar. Completed inventory mapping does not establish grammar sufficiency. Defining each constructor locally does not establish correctness of all compositions.
+Until sufficiency is established, C1–C6 and C8–C11 are a **candidate constructor set**, not an accepted complete grammar. Completed inventory mapping does not establish grammar sufficiency. Defining each constructor locally does not establish correctness of all compositions.
 
 ## 2. Design objects and terminology
 
@@ -227,7 +227,7 @@ A lowering must not merge distinct valid source semantics into one target behavi
 
 ## 7. Stage E: Derive and review generic CoreSyntax
 
-### 7.1 Candidate C1–C11
+### 7.1 Candidate C1–C6 and C8–C11
 
 The current candidates are listed below. This is a review starting point, not an accepted sufficiency result.
 
@@ -239,7 +239,7 @@ The current candidates are listed below. This is a review starting point, not an
 | C4 | Choice | Branch selection |
 | C5 | Presence | Conditional occurrence |
 | C6 | Repeat | Lists, counts, and repetition |
-| C7 | Placement | Positioning, shared bits, and region ownership |
+| C7 | Retired identifier | [Layout composition](../schema/semantic-contracts.md#six-layout) |
 | C8 | Nested | Nested structures and instance scopes |
 | C9 | OpaqueBytes | Retention of uninterpreted bytes |
 | C10 | Delegate | External structural delegation |
@@ -265,7 +265,7 @@ A requirement without a precise answer must not be marked covered.
 
 ### 7.3 Do not add counts across abstraction layers
 
-The current NAS inventory contains seven outer-frame formats, nine rule kinds, nine declared Layout step kinds, and eleven candidate CoreSyntax constructors. These belong to different abstraction layers. They are not thirty parallel grammar forms, and comparing their counts cannot prove sufficiency.
+The current NAS inventory contains seven outer-frame formats, nine rule kinds, nine declared Layout step kinds, and eleven historical CoreSyntax constructors. These belong to different abstraction layers. They are not thirty parallel grammar forms, and comparing their counts cannot prove sufficiency.
 
 ## 8. Stage F: Instantiate a ProfilePlan from CoreSyntax IR
 
@@ -283,7 +283,7 @@ For one concrete protocol Profile, instantiation binds at least:
 - concrete length, count, and boundary sources;
 - concrete conditions and fact references;
 - concrete Scope and repeated-instance identities;
-- concrete Placement coordinates, segments, and ownership;
+- derived cursor positions, mask partitions and scope ownership;
 - unknown/opaque-data policies;
 - source provenance and Profile/Schema/Registry versions.
 
@@ -302,7 +302,7 @@ For a message definition, the conceptual procedure is:
 7. Bind Presence and fact dependencies for conditional fields.
 8. Bind Repeat, Count, termination, and order policy for lists/repeated IEs.
 9. Build Nested structures and isolated Scopes.
-10. Build Placement for positioned fields, shared octets, and segments.
+10. Check ordered C1–C6 composition. Exclude unsupported positions before instantiation.
 11. Represent unknown/uninterpreted payloads using OpaqueBytes or bounded Delegate.
 12. Run static checks and emit an immutable ProfilePlan with provenance.
 
@@ -352,7 +352,7 @@ The current grammar inventory also records:
 | Outer frames | 7 formats | Also grouped into five categories and nine legal combinations; outer wire structure |
 | Rules | 9 kinds, 833 definitions | Rule kinds and rule instances |
 | Layout | 9 declared step kinds | 905 recursive steps across 205 layouts; seven kinds observed |
-| CoreSyntax | 11 candidates | Generic grammar hypothesis, not yet proven sufficient |
+| CoreSyntax | 10 candidates, C7 retired | Sufficiency remains open |
 
 These counts span different layers and must not be added. They describe inventory scope. They do not show that every protocol clause has been reviewed or that all 833 rules are executable.
 
@@ -378,7 +378,7 @@ Existing mappings are **candidate lowering relations**, not sufficiency conclusi
 | ONE_OF_VARIANT | Choice | Selector source, branch exclusivity, unknown-branch policy |
 | CONDITIONAL / CONDITIONAL_BLOCK | Presence + Condition, possibly a scope-exit assertion | Fact source, direction, unknown dependency, cross-field consistency |
 | REPEATED_ELEMENT | Repeat, possibly composed with Nested/Dispatch | Ordering, reordering, duplicates, count/termination, unknown retention |
-| PLACEMENT | Placement | Activation conditions, bit ownership, shared octets, gaps, directional differences |
+| PLACEMENT evidence | C1–C6 | Activation conditions, bit ownership, shared octets, gaps, directional differences |
 | Nested messages/IEs | Nested + Scope | Parent boundary, referenced instance identity, recursive termination |
 | DELEGATED_STRUCTURE | OpaqueBytes or Delegate plus explicit boundary | Whether inner values are understood, error/resource contract, exact retention |
 | Message/IE identification and aliases | Dispatch | Key uniqueness, alias normalization, independent receive/send mapping |
@@ -435,7 +435,7 @@ The complete design may be submitted for overall acceptance only when all of the
 3. Schema-language capability and concrete NAS Schema correctness have been reviewed separately.
 4. Every wire-relevant source option, field metadata item, rule, and Layout step has exactly one disposition.
 5. Each source structure has an explicit Schema-to-CoreSyntax lowering contract.
-6. C1–C11 have been re-derived from requirements and composition counterexamples and adjusted where necessary.
+6. C1–C6 and C8–C11 have been re-derived from requirements and composition counterexamples and adjusted where necessary.
 7. Optional IE collections, cross-field consistency, unknown retention, reordering, and repetition have explicit contracts.
 8. Representative messages have complete Schema-to-CoreSyntax-to-ProfilePlan instantiations.
 9. Load, Encode, Decode, Reject, and Resource contracts are coherent.
@@ -443,7 +443,7 @@ The complete design may be submitted for overall acceptance only when all of the
 11. English/Chinese documents, terminology, equations, counts, and evidence agree.
 12. An independent overall review passes and the Owner explicitly accepts the design.
 
-Before this list is met, do not claim C1–C11 are sufficient, NAS is fully supported, the generic Codec is proved correct, or Rust production implementation may begin.
+Before this list is met, do not claim C1–C6 and C8–C11 are sufficient, NAS is fully supported, the generic Codec is proved correct, or Rust production implementation may begin.
 
 ## 15. Document ownership and dependencies
 

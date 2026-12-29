@@ -5,7 +5,7 @@ This document organizes how Schema declarations become executable descriptions: 
 
 ## 8. Placement replacement design and audit boundary
 
-Placement is a legacy Schema mechanism for layouts of logically non-contiguous fields, not an independent protocol value type. The candidate language favors explicit wire order, local boundaries and conditions. Object order may differ from wire order, but mapping must be explicit and unique.
+Declare ordered fields, masks and bounds directly. Legacy layouts are offline evidence only.
 
 | Legacy responsibility | Candidate expression |
 |---|---|
@@ -17,11 +17,11 @@ Placement is a legacy Schema mechanism for layouts of logically non-contiguous f
 
 The previous audit recorded 10 Placement rules, 24 segments and 27 target fields. Inventory does not establish complete replacement. Map each legacy layout to its candidate layout and retain unresolved QoS trailers and the [scope of the Extended LADN decision](../../validation/nas/nas-schema-mapping.md#placement-scope).
 
-![Placement replacement structure](../../assets/protocols/nas/placement-replacement.svg)
+**Compilation order for new declarations**
 
 ```mermaid
 flowchart LR
- A[Legacy Placement] --> B[Explicit wire sequence]
+ A[New declaration] --> B[Explicit wire sequence]
  B --> C[Bounded variable block]
  C --> D[Conditional trailer]
  D --> E[Exact local end]
@@ -31,12 +31,12 @@ flowchart LR
 
 ### 8.1 Replacement acceptance contract
 
-For each supported legacy layout, compare independent protocol evidence, legacy and candidate field mappings, bit order, lengths, predicates and error boundaries. Check expected Encode bytes and Decode fields independently; round-trip agreement is insufficient. Historical synthetic checks are not production Codec tests. Do not mark incomplete mappings as passed.
+Check both directions against independent protocol evidence, including first fault, accounting and publication.
 
 <a id="ld-placement"></a>
 #### LD-PT · Admission by use site · PROPOSED
 
-1. Resolve each legacy anchor, its alternatives, grouped targets and reverse references. Compare the active suffix with [declared order](language-design.md#placement-binding) under each reachable guard. Keep a single cursor writer and provenance in CoreSyntax IR.
+1. Resolve fields in [declared order](language-design.md#placement-binding). Bind each start to the returned cursor and retain source identities.
 2. Check a finite relation in both directions. For Decode require a unique action per reachable prefix key, including explicit unsupported outcomes. For Encode require a unique canonical row per admitted value shape. Validate composite keys explicitly. Reject a selector that needs the undecoded suffix to establish its own start.
 3. Apply [LD-LB](#ld-extent) and prove [group coverage](semantic-contracts.md#placement-invariant). Bind the skip owner, reason, budget and continuation separately. If an optional field could equally be excess, reject the ambiguity. A spare mask never authorizes extra octets.
 4. Admit the ordered schedule into ProfilePlan only for supported paths under LD-U. Preserve the first error, observable spans and charges. Distinguish a corrected source relation from equivalence to a defective one. See the [audit](../../validation/nas/nas-schema-mapping.md#placement-audit).
@@ -47,11 +47,11 @@ For each supported legacy layout, compare independent protocol evidence, legacy 
 Eliminating an inactive suffix only removes its reads and writes. Check [residual uniqueness](semantic-contracts.md#residual-split) before admitting the remaining owner. Prove the property across the declared input domain or restrict that domain explicitly under LD-U. A sample with an exact fit cannot restrict the domain. Fail Load for an unsupported required path. On supported paths reject contradictory context, truncation and invalid shapes without switching plans or publishing partial output.
 
 <a id="placement-retirement"></a>
-**Retirement test.** Normalize only after all applicable [matrix](../../validation/nas/nas-schema-mapping.md#placement-matrix) obligations resolve. Keep one writer. ORDER and BIND require independent child contracts, LIMIT needs a certified restriction or receive projection, and REVIEW or EXCLUDE cannot activate normal paths. An out-of-domain runtime input follows the admitted rejection policy. Compare old and new traces only on the shared correct domain. For corrected rows require a standard-based witness and explicit source version. Keep C7 for compatibility review until every reachable use is covered or explicitly excluded. Never dispatch to C7 after a failed ordinary read.
+**C7 retired from the candidate.** Apply the [composition test](semantic-contracts.md#six-layout) per reachable path. In the [matrix](../../validation/nas/nas-schema-mapping.md#placement-matrix), ORDER and BIND require child contracts, LIMIT requires a restricted domain or projection, REVIEW and EXCLUDE do not supply normal paths. Reject unsupported source versions. For a recognized version reject a required legacy positioning instruction as UnsupportedRequiredConstruct. No importer, rewrite, fallback or legacy budget mode.
 
 ### 8.2 Review entry
 
-Seven topics now have candidate design descriptions, but option declarations, compilable examples, the full expressiveness audit and whole-design consistency review remain incomplete. Do not freeze syntax, remove legacy Placement execution paths or start production implementation. See the [NAS mapping ledger](../../validation/nas/nas-schema-mapping.md) and [Issue #25](https://github.com/odango-chan/jiesheng-codec/issues/25).
+Seven topics now have candidate design descriptions, but option declarations, compilable examples, the full expressiveness audit and whole-design consistency review remain incomplete. Do not freeze syntax or start production implementation. See the [NAS mapping ledger](../../validation/nas/nas-schema-mapping.md) and [Issue #25](https://github.com/odango-chan/jiesheng-codec/issues/25).
 
 **Part II: Descriptor, Load and acceptance contracts**
 

@@ -33,7 +33,7 @@ Jiesheng 是由协议描述驱动的通用二进制编解码引擎。它加载�
 
 输出：由源描述唯一标识且 Runtime 支持的协议/编码规则 Profile 对应的不可变 ProfilePlan，或类型化 Load 错误。调用方不单独传入 Profile 选择器。若源描述无法无歧义地标识兼容 Profile，Load 必须失败。
 
-Load 必须保留字段身份、类型、存在性、顺序和影响线缆格式的元数据。它解析静态引用和作用域，编译布局及 wire-executable 条件、长度/计数规则、分发和 Placement 计划；将 SEMANTIC_ONLY 条件作为类型化、不可执行的元数据保留；拒绝矛盾、歧义、不完整和不受支持的必要线缆构造。若线缆布局构造引用 SEMANTIC_ONLY 规则，则源描述无效。不得静默丢弃可能影响线缆语义的未知元数据。
+Load 必须保留字段身份、类型、存在性、顺序和影响线缆格式的元数据。它解析静态引用和作用域，编译布局及 wire-executable 条件、长度/计数规则、分发和有序游标调度；将 SEMANTIC_ONLY 条件作为类型化、不可执行的元数据保留；拒绝矛盾、歧义、不完整和不受支持的必要线缆构造。若线缆布局构造引用 SEMANTIC_ONLY 规则，则源描述无效。不得静默丢弃可能影响线缆语义的未知元数据。
 
 [NAS-R06](../schema/semantic-contracts.zh-CN.md#support-domain) 对声明范围实行整体准入。受限版本必须在 Load 时公开排除项。调用命中时终止且无输出。父范围须另行论证。
 
@@ -72,7 +72,7 @@ Encode 独立检查发送方向的线缆可编码性，但不声称完成更高�
 | Descriptor 前端 | 无语义损失地读取 Protobuf Descriptor 和自定义选项 |
 | 合同规范化器 | 将源元数据转换为协议无关的 CoreSyntax |
 | Load 检查器 | 检查良构性、支持范围、引用、歧义和静态边界 |
-| Plan 编译器 | 将 CoreSyntax IR 实例化为 ProfilePlan，生成 MessageEntry 及预计算的 Dispatch/Placement 信息 |
+| Plan 编译器 | 将 CoreSyntax IR 实例化为 ProfilePlan，生成 MessageEntry 及预计算的 分发和掩码 信息 |
 | Wire Primitives | 提供有检查的位/字节访问、偏移、长度和有界 Cursor |
 | Layout 解释器 | 执行 Sequence、固定/变长字段、Choice、重复和嵌套区域 |
 | Rule 引擎 | 处理条件、存在性、计数、长度推导和作用域引用 |
@@ -104,7 +104,7 @@ Encode 独立检查发送方向的线缆可编码性，但不声称完成更高�
 
 ## 7. 协议适配层
 
-**第一阶段：NAS。** NAS 涉及位级头部、共享八位组、IE 封装、条件存在、oneof/Discriminator、长度/计数推导、嵌套/重复结构、Placement、安全封装和方向规则。NAS 适配层将适用的 3GPP 语义和版本化 NAS 选项映射到通用构造器。它不得在核心中增加 NAS 专用解析器。
+**第一阶段：NAS。** NAS 涉及位级头部、共享八位组、IE 封装、条件存在、oneof/Discriminator、长度/计数推导、嵌套/重复结构、有序尾段、安全封装和方向规则。NAS 适配层将适用的 3GPP 语义和版本化 NAS 选项映射到通用构造器。它不得在核心中增加 NAS 专用解析器。
 
 **第二阶段：PFCP。** PFCP 独立映射消息封装、IE 类型/长度、分组/重复 IE、条件规则和协议专属语义。只有构造器语义和假设一致时，才复用通用定理。NAS 字段约束和 Descriptor 事实不得直接迁移到 PFCP。
 

@@ -22,9 +22,11 @@ Scope for every row is the design delta against [dev 9b825fa](https://github.com
 | RV-04 | V §3, E §7 · SEQUENCE, R8 | C2 → exit checks §§4.3–4.3.2 | `layout::finish` | T3/T4 | NAS-R05, NAS §4.1.9, LD-F |
 | RV-05 | E §6 · SEQUENCE OF, COUNT | C6 → occurrence and count §§4.7–4.7.2 | `layout::repeat` | T3/T4 | NAS-R01, NAS-R04, NAS-R05, NAS-R07, NAS-R08, PM-X, NN-P/X, PF-G |
 | RV-06 | E §5 · CHOICE, oneof | C4 → typed key and span §4.5 | `layout::select` | T3/T4 | NAS-R02/R03, NN-P/X, LD-B |
-| RV-07 | L §2, K §§9.1, 9.6–9.7 · profile bindings | C7 baseline, C9/C10/C11 → ownership and dispatch §§4.8–4.12 | `descriptor::read`, `load::lower`, `plan::bind`, `plan::dispatch`, `adapter::handoff` | T0–T8 | NAS-R06, NAS-R07, NAS-R08, LD-U, LD-V, LD-P/X/D, AR-T, P01–P10 |
+| RV-07 | L §2, K §§9.1, 9.6–9.7 · profile bindings | C1–C6 composition, C9/C10/C11 → ownership and dispatch §§4.8–4.12 | `descriptor::read`, `load::lower`, `plan::bind`, `plan::dispatch`, `adapter::handoff` | T0–T8 | NAS-R06, NAS-R07, NAS-R08, LD-U, LD-V, LD-P/X/D, AR-T, P01–P10 |
 
 [WIRE](../../../design/generic-codec/wire-primitives-design.md) · [AR, PM and R8](../../../validation/nas/nas-schema-mapping.md#nas-review) · [P01–P10](../../../validation/nas/placement-vectors.json) · [NN](../../../validation/newnas/README.md) · [PF](../../../validation/pfcp/README.md). Use the full ID as the join key. A suffix sequence such as NN-P/X refers to NN-P and NN-X. Record future review and execution evidence under §4 below.
+
+**OC-P1–P5 · PROPOSED / 提案** · [Composition](../../../design/schema/semantic-contracts.md#six-layout) / [组合](../../../design/schema/semantic-contracts.zh-CN.md#six-layout) · [Runtime](../../../design/generic-codec/rust-runtime.md#ordered-runtime) / [运行时](../../../design/generic-codec/rust-runtime.zh-CN.md#ordered-runtime) · [Proof plan](../formal-verification.md#six-proof) / [证明方案](../formal-verification.zh-CN.md#six-proof)
 
 **P01–P10 · PT-P1–P5 · PROPOSED / 提案** · [49 branches](../../../validation/nas/placement-admission-v8.csv) · [Audit](../../../validation/nas/nas-schema-mapping.md#placement-matrix) / [审计](../../../validation/nas/nas-schema-mapping.zh-CN.md#placement-matrix) · [Retirement](../../../design/schema/compilation-design.md#placement-retirement) / [退役条件](../../../design/schema/compilation-design.zh-CN.md#placement-retirement) · [Proof plan](../formal-verification.md#matrix-proof) / [证明方案](../formal-verification.zh-CN.md#matrix-proof)
 

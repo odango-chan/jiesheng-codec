@@ -30,7 +30,6 @@ Load normalizes, resolves static references, compiles plans, and fails closed. D
 | wire | Checked bit/byte access, endian operations, bounded cursor |
 | layout | Sequence, choice, repeated, nested, bounded regions |
 | rules | Wire-executable conditions, presence/layout rules, length/count, scoped references; preserve semantic-only condition metadata without execution |
-| placement | Candidate legacy anchor and segment analysis during Load |
 | value | Dynamic Protobuf/value mapping and presence preservation |
 | error | Typed error categories and source/runtime locations |
 | budget | Explicit limits and monotonic accounting |
@@ -76,7 +75,7 @@ Consider this order only after independent whole-design review, Owner acceptance
 6. shared bits and discriminator/oneof;
 7. condition/presence engine;
 8. repeated/nested scope;
-9. legacy placement normalization and message dispatch;
+9. ordered region and mask checks, followed by message dispatch binding,
 10. NAS adapter and real DescriptorSet conformance;
 11. PFCP adapter after NAS generic boundaries stabilize.
 
@@ -184,7 +183,7 @@ A checkpoint/rollback mechanism may be used internally, but the public API must 
 | Choice | layout/rules | deterministic selector and branch execution |
 | Presence | rules/value | direction-specific condition and Absent/Present |
 | Repeat | layout/budget | finite termination and per-instance identity |
-| Placement | placement/wire | anchor resolution, segment ownership and exact coverage |
+| Ordered fields | layout/wire | certified cursor, ownership and exact coverage |
 | Nested | layout/value | child scope, message identity and parent restoration |
 | OpaqueBytes | layout/value | exact bounded raw-byte preservation |
 | Delegate | adapter | bounded interface and error/budget reconciliation |
@@ -338,6 +337,13 @@ For tool output, use field names, explicit choice labels, ordered arrays, upperc
 
 With branch `short` selected and payload zero, the candidate JSON value is `{"mode":{"short":0}}`. A missing optional `mode` yields `{}`. A diagnostic record for a synthetic `21 01 00` TLV can state `SEQUENCE / mode / CHOICE short / T[0,8) L[8,16) V[16,24)`. Presentation alone cannot guarantee lossless replay.
 
+<a id="ordered-runtime"></a>
+#### Ordered layout execution · PROPOSED
+
+Use the [C1–C6 contract](../schema/semantic-contracts.md#six-layout). No placement handler, anchor lookup table, seek opcode or old Schema translator is part of the candidate. Bind immutable masks, source sites, child order, end expressions and checks in ProfilePlan. Store the active cursor, parent limit, tentative ownership, instance path and marks only in CallState.
+
+Reuse the [failure protocol](#failure-state). A child success merges into the parent journal. Keep the parent's mark until its own exit checks and charges succeed. Restore staged bytes including untouched neighbor bits on abort. Retain cumulative use and peak evidence outside the journal. A fused read must observe the same first excluded bit and the same ordered precharges as its canonical actions. Disable fusion when this cannot be demonstrated.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:
@@ -364,6 +370,6 @@ The POC now has a BitRegion-bounded read/write path, explicit rejection of zero/
 
 ## 14. Existing NAS Schema is the starting point
 
-The runtime design must be checked against the pinned local NAS and NEWNAS Schema snapshots under `examples/`. Do not design replacement protocol schemas. Define how the vendored Descriptor inputs and typed options are loaded, normalized, represented in CoreSyntax, and either supported or rejected.
+Use the pinned NAS and NEWNAS snapshots in `examples/` for requirements and counterexamples. Load targets the new source contract only. Record the new declaration or exclusion per requirement without reading legacy descriptors at runtime.
 
 Do not add Schema-specific runtime branches. Do not ask the Schema to change merely because a proposed Rust API is inconvenient. Record a genuine source expressiveness gap separately and resolve it through the minimal-change process before implementation is authorized.

@@ -15,7 +15,7 @@ NAS is the first target. Apply the [Language design principle](../schema/languag
 - [Grammar coverage and lowering](grammar-coverage.md)
 - [NAS examples, Placement replacement and full audit](../../validation/nas/nas-schema-mapping.md)
 
-The audit baseline is Schema 2.4.0 / Registry v8 (833 rules and 669 message field occurrences). Nested delegation boundaries, condition operand availability and final full mapping dispositions remain open. Candidate mappings are not verified conclusions. Placement remains a legacy-input mapping concept under audit, not a required new-language constructor. Production implementation and design freeze remain deferred.
+The audit baseline is Schema 2.4.0 / Registry v8 (833 rules and 669 message field occurrences). Nested delegation boundaries, condition operand availability and final full mapping dispositions remain open. Candidate mappings are not verified conclusions. Old Schemas serve as audit fixtures only. No compatibility frontend, converter or Placement option is required. Production implementation and design freeze remain deferred.
 
 **Part I: Schema authoring language**
 
@@ -173,7 +173,7 @@ A nested region receives an explicit bounded region. It cannot read/write beyond
 
 ## 13. Layout lowering acceptance criteria
 
-Section 8 defines Placement replacement. This section specifies Load acceptance criteria for layout lowering.
+Apply [LD-PT](../schema/compilation-design.md#ld-placement) to new declarations. Reject a required legacy positioning construct as UnsupportedRequiredConstruct at Load. Never ignore it or attempt conversion.
 
 Load must establish unique boundaries, complete branches, exactly-once field execution, order, non-overlapping ownership and Encode/Decode boundary correspondence. Reject ambiguity. Never scan remaining bytes to guess trailers.
 

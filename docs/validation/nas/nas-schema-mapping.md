@@ -395,7 +395,7 @@ Keep three decisions distinct in the candidate source contract.
 
 #### Step 7 decision — can the source omit Placement?
 
-**Proposed for the ten v8 rules only.** Every rule orders contiguous segments after a block. All ten have a candidate sequential representation. No example requires a separate author-facing keyword for a trailer. This conclusion concerns positions. It gives no permission to delete the pinned rules or remove [C7](../../design/generic-codec/grammar-coverage.md) from the generic model. C7 still describes projections onto a shared region and other positioned fields.
+**Position result.** All ten rules order adjacent segments after a block. New declarations can describe these positions directly. Old snapshots are evidence only. See [execution audit](#six-audit).
 
 Take the cursor immediately after the selected block as the first segment start. A skipped block returns its incoming cursor. Each active segment advances it by its checked width exactly once. Fields sharing one octet divide its bits and advance together. A missing segment has no field binding. A present zero-length segment can still have one. These rules give the same successive starts as an ordered list of adjacent segments by induction. The argument requires identical guards, widths, masks, limits and tail policy. It fails for an unaccounted gap, a nonlocal target or a second writer.
 
@@ -1047,7 +1047,21 @@ P02's first positive vector has e=n=0. Keep its eight-segment span expectation, 
 
 For P06, J=2 and L=5 leave no TAI. L=13 requires t=7. A declared 8 cannot borrow the next entry. For P08, L=5 permits S=4 alone or S=1 followed by a timer. Totals 6 and 9 are also ambiguous without S. For P10, the v8 [payload loop](../../../examples/NAS/schema/nas_rules.proto#L12363-L12422) can exhaust multiple records. Enforce §9.11.4.39 note 2 separately. Two complete records may fill the region and still fail.
 
-**Decision.** All ten admit a description of position without an independent Placement keyword. No new evidence requires a separate execution constructor for these ordered cases. Keep legacy comparison until [the proof obligations](../../verification/formal/formal-verification.md#matrix-proof) and scope checks close. The other protocol families and arbitrary absolute offsets are outside this result.
+<a id="six-audit"></a>
+### 4.1.23 Six-constructor execution audit · PROPOSED
+
+Apply the [composition contract](../../design/schema/semantic-contracts.md#six-layout) directly to new declarations. C7 labels in historical inventories never enter the new execution plan.
+
+| Use | Composition and observation | Exclusion or counterexample |
+|---|---|---|
+| P01 | C3 rule, C2 order, C6 count, C4 operation, C5 presence, C1 bits. Preserve the sibling after the last filter. | Reading until rule end consumes P. No retry. |
+| P02, P09 | C1 masks and width, C2 order, C4 address branch and C5 guard. One advancing owner. | Charging one physical octet twice or accepting a prohibited uplink flag on an absent address. |
+| P03, P07 | C2 chains checked C3 child ends. An entry commits only to its parent journal. | A one-short final LV cannot borrow the next entry. |
+| P04, P05 | C6 keeps physical rank and C3 bounds the disposition. Check projection separately. | P05 flags 00, E=12. Equal ends can yield different lists. Reject unrestricted admission. |
+| P06, P08 | C3 local remainder and C5 exact guard after complete child. | A short selected timer cannot become absent. |
+| P10 | C4 deletion or flags, C5 optional blocks and C6 exact count. | Dropping a spare format cannot turn two physical records into one. |
+
+No admitted positional case here requires arbitrary seeking. Unresolved branches stay restricted or excluded. This table addresses expressibility. The [finite model](../../verification/formal/formal-verification.md#six-proof) does not execute all 49 groups.
 
 ## 5. NAS-to-CoreSyntax mapping deliverable
 

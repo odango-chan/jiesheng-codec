@@ -5,7 +5,7 @@
 
 ## 8. Placement 替代设计与审计边界
 
-Placement 是旧 Schema 中描述非连续逻辑字段布局的机制，不是独立的协议值类型。候选语言优先使用显式线缆顺序、局部边界和条件组合。对象字段顺序与线缆顺序可以不同，但映射必须明确且唯一。
+直接声明有序字段、掩码和边界。旧布局只作离线证据。
 
 | 旧机制承担的职责 | 候选表达 |
 |---|---|
@@ -17,11 +17,11 @@ Placement 是旧 Schema 中描述非连续逻辑字段布局的机制，不是�
 
 既有阶段审计记录了 10 条 Placement 规则、24 个 Segment、27 个目标字段。该盘点不等于全部替代已证明。必须逐条建立旧布局到新布局的映射，并保留待裁决的 QoS 尾字段以及 [Extended LADN 裁决的适用范围](../../validation/nas/nas-schema-mapping.zh-CN.md#placement-scope)。
 
-![Placement 替代结构](../../assets/protocols/nas/placement-replacement.zh-CN.svg)
+**新声明的编译顺序**
 
 ```mermaid
 flowchart LR
- A[Legacy Placement] --> B[Explicit wire sequence]
+ A[新声明] --> B[显式线缆顺序]
  B --> C[Bounded variable block]
  C --> D[Conditional trailer]
  D --> E[Exact local end]
@@ -31,12 +31,12 @@ flowchart LR
 
 ### 8.1 替代验收合同
 
-对每个已支持的旧布局，比较独立协议依据、旧布局与新布局的字段映射、位序、长度、条件及错误边界。分别核对 Encode 的目标字节与 Decode 的目标字段；往返一致不足以证明正确。历史合成检查不是生产 Codec 测试。未完成的映射不得标为通过。
+双向对照独立协议依据检查新声明，含首错、计费和发布。
 
 <a id="ld-placement"></a>
 #### LD-PT · 按使用点准入 · 提案
 
-1. 解析旧锚点、各分支、分组目标及反向引用。在每个可达守卫下将活动尾段与[声明顺序](language-design.zh-CN.md#placement-binding)比较。CoreSyntax IR 保留唯一游标写入者和来源。
+1. 按[声明顺序](language-design.zh-CN.md#placement-binding)解析字段。起点取前项返回游标，保留来源身份。
 2. 双向检查有限关系。Decode 每个可达前缀键须有唯一动作，含显式不支持结果。Encode 每个准入值形态须有唯一规范行。显式校验组合键。若选择器需要尚未解码的尾段才能确定自身起点则拒绝。
 3. 应用 [LD-LB](#ld-extent) 并证明[组覆盖](semantic-contracts.zh-CN.md#placement-invariant)。单独绑定跳过区域、原因、预算和继续位置。若可选字段也能解释为多余字节，则拒绝歧义。备用位掩码不授权额外八位组。
 4. 仅对 LD-U 支持路径将有序调度纳入 ProfilePlan。保持首错、可观察跨度和计费。修正缺陷关系与证明旧关系等价须区分。见[审计](../../validation/nas/nas-schema-mapping.zh-CN.md#placement-audit)。
@@ -47,11 +47,11 @@ flowchart LR
 消去未激活尾段仅移除其读写。准入剩余所属结构前检查[余量分界唯一性](semantic-contracts.zh-CN.md#residual-split)。在声明的整个输入域内证明该性质，或按 LD-U 显式限制输入域。单个精确匹配样例不能限定输入域。必需路径不支持时 Load 失败。支持路径遇到上下文冲突、截断或无效形态时拒绝，不切换计划，不发布部分输出。
 
 <a id="placement-retirement"></a>
-**退役条件。** 仅在适用的[矩阵](../../validation/nas/nas-schema-mapping.zh-CN.md#placement-matrix)义务均已解决后归一化。保留唯一写入者。ORDER、BIND 仍需独立子项合同，LIMIT 需认证的域限制或接收投影，REVIEW、EXCLUDE 不得激活普通路径。执行时域外输入遵循已准入的拒绝策略。仅在共同正确域比较新旧轨迹。修正行要求标准见证及明确源版本。在所有可达用法均覆盖或显式排除前保留 C7 用于兼容性复核。普通读取失败后不得回退执行 C7。
+**候选模型停用 C7。** 逐可达路径执行[组合检查](semantic-contracts.zh-CN.md#six-layout)。[矩阵](../../validation/nas/nas-schema-mapping.zh-CN.md#placement-matrix)中 ORDER 和 BIND 仍需子项合同，LIMIT 需限制域或投影，REVIEW 和 EXCLUDE 不提供普通路径。拒绝不支持的源版本。已识别版本要求旧定位指令时报 UnsupportedRequiredConstruct。不设旧格式导入、重写、执行回退或旧预算模式。
 
 ### 8.2 评审入口
 
-七个主题已具备候选设计说明，但 Option 声明、可编译实例、全量表达能力审计及整体一致性评审尚未完成。暂不冻结语法，不删除旧 Placement 执行路径，不启动生产实现。参见 [NAS 映射台账](../../validation/nas/nas-schema-mapping.zh-CN.md) 和 [Issue #25](https://github.com/odango-chan/jiesheng-codec/issues/25)。
+七个主题已具备候选设计说明，但 Option 声明、可编译实例、全量表达能力审计及整体一致性评审尚未完成。暂不冻结语法，不启动生产实现。参见 [NAS 映射台账](../../validation/nas/nas-schema-mapping.zh-CN.md) 和 [Issue #25](https://github.com/odango-chan/jiesheng-codec/issues/25)。
 
 **第二部分：Descriptor、Load 与验收合同**
 

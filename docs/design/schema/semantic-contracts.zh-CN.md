@@ -17,9 +17,9 @@
 
 本文保留历史十一类 CoreSyntax 构造作为审计基线，不代表新语言必须保留十一类。源语言的定义以 [Schema 合同](../generic-codec/schema-contract.zh-CN.md) 为准。
 
-新 Schema 不要求独立 Placement 语法。NAS Registry v8 的 10 条 Placement 规则、24 个分段优先尝试转换为有序 Sequence、条件、长度和局部边界。转换必须保持字段所有权、执行次数、分支、消费范围和双向语义。不得猜测尾部位置。[十项审计](../../validation/nas/nas-schema-mapping.zh-CN.md#placement-matrix)支持在[退役条件](compilation-design.zh-CN.md#placement-retirement)限定的范围内按序转换。C7 仍为比较基线。
+**当前候选 · 提案。** 十种可执行构造沿用 C1–C6 和 C8–C11 编号。C7 编号停用。有序布局采用[六类构造与公共执行合同](semantic-contracts.zh-CN.md#six-layout)。历史证据不要求提供旧 Schema 读取、转换或回退路径。
 
-在全量审计及组合等价性复核完成之前，本文中 Placement 的构造、语义和证明义务均作为历史基线及待决项保留，而非新设计的最终要求。若组合无法表达合法布局，须提供具体反例，再决定是否保留独立构造。当前不冻结构造器数量，不授权实现。
+裁决覆盖[有序审计域](../../validation/nas/nas-schema-mapping.zh-CN.md#placement-matrix)。必需布局超出支持域时 Load 拒绝。下文历史 Placement 仅标识证明问题和反例。独立复核及实现授权仍待完成。
 
 ## 0. 决策边界与记号
 
@@ -69,7 +69,7 @@ Nat 不允许隐式转换为 Octet。整数转换必须证明 (0\le n<256)。溢
 
 `Coord := { frame: FrameId, offset: Nat }`
 
-FrameId 只能是 AbsoluteWire、ParentRegion(regionId)、Segment(segmentId)、Placement(anchorId) 或 FieldLocal(fieldId) 之一。
+FrameId 只能是 AbsoluteWire、ParentRegion(regionId) 或 FieldLocal(fieldId) 之一。
 
 每个 frame 都有明确的绝对 BitPos 原点：
 
@@ -112,7 +112,7 @@ CursorWF 要求 pos≤limit，且活动 Region 拥有区间 [pos,limit)。每个
 - FieldId：MessageId 加字段编号/名称及来源；
 - RuleId：稳定的自定义选项/规则身份；
 - NodeId：规范化 Plan 节点身份；
-- RegionId、SegmentId、AnchorId、BranchId、FactId、InterfaceId。
+- RegionId、BranchId、FactId、InterfaceId。
 
 运行时出现位置另行表示：
 
@@ -292,7 +292,7 @@ V1 的 Load 输出是一个 ProfilePlan，而不是每个消息单独重复编�
 - DispatchTable：消息/IE 入口到 MessageEntry 的唯一映射；
 - MessageEntry：具体消息的根节点、边界合同和消息级元数据；
 - NodeTable：共享、不可变的规范化节点；
-- Field/Rule/Region/Placement 元数据表；
+- Field/Rule/Region/FieldMask 元数据表；
 - 子计划引用和完整来源关系。
 
 共享结构只规范化为一个模板。各 MessageEntry 分别绑定静态参数。只有选择结果、定界、观察量和接收策略等绑定等价时才能共享 NestedValuePlan（§4.5）。保留各引用点的来源。未来跨 Profile 缓存还需完整的 Profile、Schema、Registry 和语义版本身份及独立生命周期。
@@ -374,7 +374,6 @@ PlanNode :=
 | Choice(SelectorSpec, NonEmptyList Branch)
 | Presence(PresenceSpec, PlanNode)
 | Repeat(RepeatSpec, PlanNode, ResultBinding)
-| Placement(PlacementSpec, List Segment)
 | Nested(MessageId, PlanNode)
 | OpaqueBytes(LengthSpec, RetentionPolicy)
 | Delegate(InterfaceId, LengthSpec, InterfaceContract)
@@ -387,7 +386,7 @@ PlanNode :=
 
 ### 3.2 构造器精简决策
 
-**Placement：** 使用一个 Placement 构造器，通过类型化坐标系表达绝对、父级相对、Anchor 相对或 Segment 相对。不能仅因历史 Runtime 路径不同，就保留 bitfieldPlacement 和 absolutePlacement 两套构造器。相对 frame 放置的 Primitive = Primitive + Placement。若要增加独立构造器，必须提供无法由统一形式表达、且可观察语义确实不同的反例。
+**有序布局。** 不设 Placement 节点或独立定位选择器。见 [§4.8](#six-layout)。
 
 **OpaqueBytes 与 Delegate：** 必须保留为不同构造器。OpaqueBytes 将区域视为不解释的字节，并按策略保留/重新输出。Delegate 按声明的接口合同调用另一个 Codec，并返回类型化委托结果。二者的值域、语义、错误传播和信任边界不同。
 
@@ -399,7 +398,7 @@ PlanNode :=
 
 ### 3.3 Primitive 规格
 
-PrimitiveSpec 包含 FieldId、声明值类型、宽度/长度表达式及单位、有无符号、标量字节序、Octet 内位序、范围/枚举约束、保留位策略和源来源。Primitive 本身不拥有线上地址：起始位置由父节点提供。Sequence 提供当前 Cursor；Placement 提供经过验证的定位 Region。这样可以防止 Primitive 内嵌绝对偏移绕过 Sequence 的 Cursor 顺序。
+PrimitiveSpec 包含 FieldId、声明值类型、宽度/长度表达式及单位、有无符号、标量字节序、Octet 内位序、范围/枚举约束、保留位策略和源来源。Primitive 本身不拥有线上地址：起始位置由父节点提供。Sequence 在已验证的区域内提供当前 Cursor。这样可以防止 Primitive 内嵌绝对偏移绕过 Sequence 的 Cursor 顺序。
 
 Primitive 字段没有隐式默认宽度、字节序、Presence 或 Padding 规则。Presence 必须由外层 Presence 节点或显式的方向包装器表达。
 
@@ -434,7 +433,7 @@ D ; C ; R ; p ; B ; Q ⊢ dec ⇓ Success(X,K,Ret,Q')
 
 ### 4.2 Primitive 固定宽度字段
 
-宽度为 (w) 的无符号 Primitive，其起点 (p) 由父节点提供：Sequence 使用当前 Cursor，Placement 使用 Segment 已验证 Region 的起点。值 (n) 可接受当且仅当 (0≤n<2^w)，且 [p,p+w) 位于活动 Region 内。
+宽度为 (w) 的无符号 Primitive，其起点 (p) 由父节点提供：Sequence 使用当前 Cursor。值 (n) 可接受当且仅当 (0≤n<2^w)，且 [p,p+w) 位于活动 Region 内。
 
 Encode 将独立定义的 `bits_BE(n,w)` 写入 [p,p+w)。Decode 读取这些位，返回值和消耗终点 p+w。需要其他字节/位序时，必须使用单独定义的读写函数对。底层 Wire 函数可接收显式绝对 BitPos，但这不意味着语义层 Primitive 可自行定位。
 
@@ -471,7 +470,7 @@ Root 上只有在公共 framing 合同明确暴露或处理 remainder 时，才�
 
 Encode 组合只有在每个物理位恰好有一个 PrimaryWriterId 时才能合并子 WriteMap。Root 中声明消息输出范围内的每一位必须归属于字段、声明的保留常量，或显式支持的保留策略；不得静默补零。消息范围之外的 remainder 由父级 framing 合同管理，不视为输出位所有者。
 
-Sequence 是连续 Cursor 布局的组合构造器。若子节点占据非连续或 Anchor 相对位置，必须使用 Placement，不能伪装成顺序 Cursor 布局。所有子节点、尾部策略和适用的退出断言成功时 Sequence 才成功。失败不提交成功的部分值或部分 Wire；父节点只看到一次原子成功或一个类型化失败。
+Sequence 是连续 Cursor 布局的组合构造器。若无法从当前游标和显式中间字段推导所需起点，则拒绝。所有子节点、尾部策略和适用的退出断言成功时 Sequence 才成功。失败不提交成功的部分值或部分 Wire；父节点只看到一次原子成功或一个类型化失败。
 
 组合定理：若适用退出断言均成立，每个子节点满足局部合同、每个子节点从前一节点精确终点开始、子 Region 均位于父 Region 内且写入所有权兼容，则 Sequence 满足聚合合同，最终位置等于入口位置加上各子节点消耗宽度之和（包括显式尾部）。
 
@@ -623,7 +622,7 @@ decision = (CaseId, optional BranchId, lengthForm, regionRule, ownership, dispos
 lengthForm = NoLength | Prefix(width, unit, origin) | Bound(reference)
 ```
 
-每个分量声明值域、来源及可选投影。来源可以是类型化 StaticLoad 常量、`AvailableFact(FactId, InstancePath)`、`AtCursor(width)`、有界共享区间视图或 `Positioned(PlacementRef)`。AtCursor 拥有独立前缀。事实、常量和视图均不推进游标。Positioned 必须指定物理归属与游标效果。多个分量观察同一区间时复用一次取值。数值相同却含义不同的编码须把格式或命名空间纳入键。
+每个分量声明值域、来源及可选投影。来源可以是类型化 StaticLoad 常量、`AvailableFact(FactId, InstancePath)`、`AtCursor(width)`、或有界共享区间视图。AtCursor 拥有独立前缀。事实、常量和视图均不推进游标。多个分量观察同一区间时复用一次取值。数值相同却含义不同的编码须把格式或命名空间纳入键。
 
 在当前实例内按依赖顺序解析分量。Decode 只能使用已有事实，或地址与范围均不依赖本次决策的安全有界探测。Load 拒绝环和缺失的必需推导。执行时意外不可用的事实报 InvalidConditionState，不得选择回退。静态消息方向在两个操作中保持一致，不能由调用 Encode 或 Decode 来确定。
 
@@ -742,17 +741,27 @@ i=n 时返回 pₙ，不探测后继。后继规则必须唯一解释 [pₙ,R) �
 
 **Encode。** 独立确定活动分支。统计发送项数，检查 D 和可观察的计数断言，再计量各项及尾部。发布前检查每次窄化转换及完整父长度等式。无存在性信息的隐式标量不能证明调用者提供了断言。常量零不得静默丢弃给定项。
 
-### 4.8 Placement（历史基线，待替代裁决）
+<a id="six-layout"></a>
+### 4.8 不含 C7 的组合 · 提案
 
-PlacementSpec 包含一个稳定 AnchorId 及其推导方式、坐标系、有序 SegmentId 列表、每段的起点/宽度/边界/所有者集合/分支条件、恰好执行一次策略、覆盖/空洞策略及共享 Bit mask 策略。
+**适用域。** 逐可达操作、方向及守卫取值，要求活动区域 [b,e) 内存在唯一有限线缆顺序。各主区间始于前项返回游标。经过的每一位有显式所有者或已声明的接收处置。条件仅依赖可用事实、类型化输入、当前有界选择器或已取得视图。局部终点及停止条件有独立依据。必需路径无法证明时 Load 拒绝，包括循环依赖、任意跳转、余量歧义及写冲突。静态偏移可断言推导游标，不能移动游标。
 
-Anchor 必须由唯一且静态可证明的源确定，或通过明确规定的预读获得。运行时扫描“看起来像尾部”的字节不是有效 Anchor 规则。
+| 构造 | 承接的职责 |
+|---|---|
+| C1 Primitive | 取得或发出接下来的类型化位。常量和备用位拥有声明区间。已保存的有界视图只读。 |
+| C2 Sequence | 将排他终点和可见事实传给下一子项。合并互斥写入并按序执行退出检查。变长子项终点提供原锚点。 |
+| C3 BoundedRegion | 建立受检局部上界，应用声明的退出策略。外层上界无法解决内部分界歧义。 |
+| C4 Choice | 选择唯一分支。按 §4.5.2 使用唯一推进者及共享投影。仅互斥分支可复用同一物理范围。 |
+| C5 Presence | 访问前判定存在性。缺席返回原游标。单独保留显式零值。 |
+| C6 Repeat | 达到选定计数或已验停止条件后返回。保留物理索引和逐实例作用域。证明进展或上界递减。 |
 
-每个活动 Segment 都转换为绝对左闭右开 Region。Load 必须证明边界和所有权。对同时活动的任意两段，它们必须不相交，或由显式共享 Bit mask 合同证明位所有权不冲突。条件不活动的 Segment 不占用字节，除非合同明确规定。
+**位域所有权。** 仅按所需求值顺序展开。在 w 位组内，含备用位的主掩码必须划分整个组。检查点与声明一致时可用独立 C1 顺序处理子字段。若要求整组原子取得，则使用一次类型化取得、已有共享视图和发送时的一次受检组装。禁止隐式多字段原语、额外跳转或隐藏的二次取值。无法表达指定投影或原子性时排除该组。例如输入仅四位时，若 4+4 拆分会对首个半字节计费或导出结果，就不能替代原子八位读取。
 
-Encode 对每个所有位恰好写一次；Decode 使用相同的活动分支和边界合同读取各 Segment。语义 Segment 顺序必须显式声明，不能从物理偏移顺序推断。子结果按 FieldId 和 InstancePath 合并，不能只依赖列表位置。
+**观察量。** 对相同输入、路径、上界、上下文及预算，比较分方向独立规格与候选调度。匹配带存在性的值、区间所有者、保留与丢弃范围、终点、输出及未触及邻位。失败时匹配首个诊断、阶段、规则、路径、维度及可定义的位置。成功和失败均核对累计及峰值用量、覆盖和发布。内部节点身份不充当字段身份。
 
-必须证明：Anchor 唯一、坐标转换正确、两两所有权兼容、恰好执行一次、Encode/Decode 边界对应、未拥有的相邻位保持不变。
+**调度。** 六个构造名称本身不能规定错误、计费和回滚。对优化前的新计划规范调度应用[第 6 节](#fault-contract)及[第 7 节](#charge-contract)。按实际节点进入、转移、求值和尝试计费，不收历史分段费用。融合实现须保留所有可观察检查和扣费边界，包括数据访问前拒付。仅总成本相等不充分。改变首读顺序或对同一共享八位组重复收取物理费用都可能改变首错。等价性主张不含旧分派预算。
+
+**归纳。** 在各子项边界关联已消费前缀、游标、可用事实、物理覆盖、暂存输出、检查点、待决诊断和计费。C1 在掩码内扩展前缀。C2 串联关系。C3 缩小并恢复边界。C4 和 C5 保持选定路径。C6 按递减度量重复归纳步。失败时冻结诊断，逐层撤销可逆子提交。保留已耗工作、先前覆盖及达到的峰值。按规定释放存活状态。失败调用不发布前缀。证明依赖其他子合同，含适用的 C8 作用域、C9 不透明值、C10 委托及 C11 分发。
 
 ### 4.9 Nested Message
 
@@ -953,7 +962,7 @@ LoadLimits、DecodeLimits 和 EncodeLimits 可分别展示同一组六个累计�
 
 数值系数是 Profile/Runtime 成本模型参数。单位和单调性由合同固定；具体值必须校准并版本化。形式化正确性只能证明实际用量符合声明的记账模型，不能证明墙钟时间估算精确。
 
-**RV-02 · 候选计费事件。** 节点进入、谓词或引用求值、键探测、退出比较各计一步。C1 按处理位数计步，C2 计子项转移，C3 计边界推导，C4/C11 计选择探测，C5 计实际求值的条件，C6 每次尝试计一个实例，C7 计活动段，C8 计存活帧，C9 按复制字节计步，C10 计一次交接及对账后的子用量。多个节点观察同一动作时只对该动作计一次。
+**RV-02 · 候选计费事件。** 节点进入、谓词或引用求值、键探测、退出比较各计一步。C1 按处理位数计步，C2 计子项转移，C3 计边界推导，C4/C11 计选择探测，C5 计实际求值的条件，C6 每次尝试计一个实例，C8 计存活帧，C9 按复制字节计步，C10 计一次交接及对账后的子用量。多个节点观察同一动作时只对该动作计一次。
 
 **NAS-R08 · 原子预扣。** 每个调度动作先形成完整需求，再扣费。累计维度 i 采用 `usedᵢ + heldᵢ + deltaᵢ`。峰值采用 `max(highᵢ, liveᵢ + heldᵢ + deltaᵢ)`。live 表示当前深度或存活字节。委托预留只计一次。用受检减法与上限比较。纳入所有预留，包括受保护的清理。线缆表达式的算术溢出仍按 §6.3 独立处理。
 
@@ -1001,7 +1010,7 @@ Inv(D,C,R,state) :=
 - 不修改声明词法 Scope 之外的值/事实；
 - 按声明 Cursor 和 Scope 返回父节点。
 
-这是 Sequence、BoundedRegion、Nested、Placement 和 Delegate 可复用的核心组合引理。
+这是 Sequence、BoundedRegion、Nested 和 Delegate 可复用的核心组合引理。
 
 ### 8.3 通用 Plan 正确性定理
 
@@ -1033,7 +1042,7 @@ T0-Sound 和 T0-Complete 即 §2.5 的定理。T0-Reject 证明未知必需选�
 
 ### T3 — 布局组合
 
-证明 Sequence、BoundedRegion、Placement、Nested、Repeat 保持局部语义、Frame、边界、所有权和进展。
+证明 Sequence、BoundedRegion、Nested、Repeat 保持局部语义、Frame、边界、所有权和进展。
 
 依赖：T2、构造器局部定理、Region 代数、进展度量。
 
@@ -1168,7 +1177,7 @@ Kani、属性测试或模糊测试可以提供有界或经验性证据，但不�
 1. 支持的 Protobuf 标量/消息/枚举/oneof 子集及 map 语义；
 2. SourceContract 序列化和类型化自定义选项版本策略；
 3. Dispatch 保留为原语还是规范化为 Choice；
-4. Placement Segment 覆盖/空洞以及同时活动分支的所有权规则；
+4. 有序区间 覆盖/空洞以及同时活动分支的所有权规则；
 5. 若支持 Text，文本/UTF-8 规范化和畸形文本处理；
 6. 规范/API 未决定时的精确错误优先级；
 7. 数值成本系数和稳定资源记账版本；
@@ -1358,7 +1367,7 @@ MeaningSource 再独立关联规范协议条款。
 1. **指称定义需要最终 Lean 编码。** 数学层已分离关系；独立评审必须检查 Lean 定义不是彼此别名，也不是从实现输出派生。
 2. **源语义需要落实到条款。** 通用定义与协议无关。NAS Profile 必须展示真实规范条款和类型化选项如何实例化它们，且不增加逐消息引擎分支。
 3. **Protobuf 子集仍未关闭。** 当前值代数只是候选；map、group、extension、unknown field、proto2/proto3 presence、开放枚举、浮点/十进制处理都需要明确接受/拒绝决策。
-4. **Placement 仍依赖 Profile。** 构造器冻结前，必须用源合同提供具体合法/非法示例，说明覆盖、空洞、不活动 Segment 所有权和分支重叠。
+4. **布局依赖 Profile。** 证明覆盖和重叠分支互斥。拒绝无归属空洞与同时写入。
 5. **错误优先级仍为提案。** 冻结前须逐适用 Profile 和 API 核对 §6.3、同时超限的优先级及延迟接收裁决。
 6. **资源单位已说明，但系数未定。** 只有单位和扣费策略版本化后，形式化成本模型才能证明记账一致性；它不能证明墙钟性能目标。
 7. **Delegate 仅有条件地可组合。** 通用定理必须声明被委托 Codec 的假设，不能声称未经验证的 Delegate 正确。
@@ -1366,7 +1375,7 @@ MeaningSource 再独立关联规范协议条款。
 9. **公理审计完整性在本文之外。** 375 条 NAS 声明清单及 18 条遗漏的显式审计项，仍属于 NAS 证明仓库的单独整改；本设计 PR 不修改那个仓库。
 10. **全称量词受 Profile 限定。** “任意 Schema”是指可由接受 Profile 表达的任意有限良构 SourceContract，不是任意协议语法或未知的线上影响选项。
 
-下一轮评审必须用反例挑战定义，而不只是检查标题是否齐全。至少包括：同一 Octet 的共享字段、依赖后续字段的可选字段、长度前缀溢出/截断、可能零进展的 Marker 重复、带空洞和条件重叠 Segment 的 Placement、未知 Discriminator、未知线上影响自定义选项，以及一个 Delegate Region。每个例子都必须给出推导接受的依据，或指定拒绝规则和阶段。
+下一轮评审必须用反例挑战定义，而不只是检查标题是否齐全。至少包括：同一 Octet 的共享字段、依赖后续字段的可选字段、长度前缀溢出/截断、可能零进展的 Marker 重复、带空洞和条件重叠 Segment 的 有序布局、未知 Discriminator、未知线上影响自定义选项，以及一个 Delegate Region。每个例子都必须给出推导接受的依据，或指定拒绝规则和阶段。
 
 **裁决仍为 PROPOSED — NOT FROZEN。** 当前文档已足以开展实质性数学评审，但 §14 开放决策和反例评审是将完整语法翻译为 Lean 前的必需工作。
 
@@ -1376,15 +1385,15 @@ MeaningSource 再独立关联规范协议条款。
 
 | 案例 | 具体形式 | 必需分类 | 决定规则 | 必需可观察结果 |
 |---|---|---|---|---|
-| 同一 Octet，不相交字段 | A 拥有 [0,3)，B 拥有 [3,8) | 使用同一声明绝对坐标系且 Bit 所有权不相交时接受 | Placement/Primitive 所有权 | 两个值均正确恢复；一方写入不破坏另一方 |
-| 同一 Octet，字段重叠 | A 拥有 [0,4)，B 拥有 [3,8)，且同时活动 | 除非特定共享 Bit 合同证明所有权兼容，否则 Load 拒绝 | PlacementWF | ContradictoryLayout/OverlappingOwnership；不产生 Plan |
-| 互斥重叠 | 物理重叠，但 Guard 静态证明互斥，且分支合同保证只选一个 | 只有互斥证明和分支所有权纳入 Plan 合同时才可接受 | Choice + Placement | 只执行一个分支；不能同时读写所有权 |
+| 同一 Octet，不相交字段 | A 拥有 [0,3)，B 拥有 [3,8) | 使用同一声明绝对坐标系且 Bit 所有权不相交时接受 | 有序布局/Primitive 所有权 | 两个值均正确恢复；一方写入不破坏另一方 |
+| 同一 Octet，字段重叠 | A 拥有 [0,4)，B 拥有 [3,8)，且同时活动 | Load 拒绝同时活动的主写入者 | MaskPartition | ContradictoryLayout/OverlappingOwnership；不产生 Plan |
+| 互斥重叠 | 物理重叠，但 Guard 静态证明互斥，且分支合同保证只选一个 | 只有互斥证明和分支所有权纳入 Plan 合同时才可接受 | Choice + 有序布局 | 只执行一个分支；不能同时读写所有权 |
 | 可选字段依赖后续字段 | X 的 Presence 依赖线上顺序靠后的 Y | 只有声明有界预读、影子值或提交前延迟检查时接受，否则 Load 拒绝 | Presence 依赖可用性 | 不得推测性消费可选字段；缺失/未知依赖不能当作 false |
 | 长度乘法溢出 | 前缀 n 本身合法，但 n×unitScale 超出算术范围 | 子节点执行前拒绝 | BoundedRegion checked arithmetic | Decode/Encode 报 ArithmeticOverflow；不读写子节点 |
 | 长度 Region 截断 | 前缀声明的子 Region 超过 parent.end | Decode 进入子节点前拒绝 | BoundedRegion 父边界包含 | TruncatedInput/OutOfRegion；不产生成功的部分子值 |
 | 零进展 Marker 重复 | 子节点成功但 Cursor 不变，Marker 仍缺失 | 若无其他有限递减度量，Load 拒绝 Plan；运行时发现时失败，不能循环 | Repeat 进展前提 | NonProgress/InvalidCount；有界终止 |
 | 固定计数的空元素 | FixedCount(n)，n 有限，子节点消耗 0 Bit | 不自动视为终止失败；只有协议允许空元素、n 有界且每轮减少剩余计数时允许 | Repeat 有限计数规则 | 恰好 n 个不同 InstancePath；预算计入 n 次迭代 |
-| Placement 空洞 | Segment 之间有 Gap | 只有 Gap 策略明确规定保留常量、保留输入、Opaque 保留或允许未消费 remainder 时接受；否则拒绝 | Placement 覆盖/Gap 策略及父 TailPolicy | 不得隐式补零或静默丢弃 |
+| 有序布局 空洞 | Segment 之间有 Gap | 只有 Gap 策略明确规定保留常量、保留输入、Opaque 保留或允许未消费 remainder 时接受；否则拒绝 | 有序布局 覆盖/Gap 策略及父 TailPolicy | 不得隐式补零或静默丢弃 |
 | 未知 Discriminator | Selector 字节没有对应分支 | Decode 拒绝；除非源合同明确规定，否则不能选择默认分支 | Choice/Dispatch 未知 Selector 规则 | 在 Selector 边界报 UnknownOrAmbiguousSelector |
 | 未知线上影响选项 | Descriptor 有无法识别、且可能改变布局或 Presence 的自定义选项 | Load 拒绝 | UnknownOptionPolicy | 带源位置的 UnsupportedRequiredConstruct/UnknownWireOption |
 | 有界委托 | Delegate 获得 [a,b)，只消费到 c<b，且没有 remainder 策略 | 拒绝委托结果 | InterfaceContract 精确消费规则 | DelegateBoundaryMismatch；父节点不提交 |
@@ -1396,14 +1405,14 @@ MeaningSource 再独立关联规范协议条款。
 2. **前向条件是可用性问题，不只是 Boolean 表达式问题。** 语法必须说明事实何时已知，以及预读/延迟检查如何有界，并如何与普通字段顺序协调。
 3. **长度有效性有两次独立检查。** 算术结果必须在声明整数域内；派生 Region 还必须位于父 Region 内。通过其中一项不代表另一项通过。
 4. **终止与零宽度语义不同。** 固定有限计数即使每个元素为零宽度也能终止，但协议或资源策略仍可能禁止。Marker 重复必须有正进展或其他递减度量。
-5. **Placement 空洞具有语义。** 必须分类为保留、保留输入、Opaque 或有意未消费。“Cursor 跳过去”不是规格。
+5. **有序布局 空洞具有语义。** 必须分类为保留、保留输入、Opaque 或有意未消费。“Cursor 跳过去”不是规格。
 6. **Opaque 与 Delegate 不同。** OpaqueBytes 保留不解释数据；Delegate 将有界 Region 交给另一份语义合同。
 
 这些见证并未关闭 §14 的 Profile 决策。它们定义了评审者必须回答的问题及各答案的后果。
 
 ## 19. 反例检查后的评审裁决
 
-本轮认为当前模型在结构上能够对所列案例分类，但若干分类仍依赖 Profile 决策：Placement Gap 策略、互斥分支证明、固定计数空元素是否合法、精确错误优先级，以及 Delegate 接口信任合同。
+本轮认为当前模型在结构上能够对所列案例分类，但若干分类仍依赖 Profile 决策：有序布局 Gap 策略、互斥分支证明、固定计数空元素是否合法、精确错误优先级，以及 Delegate 接口信任合同。
 
 表中的案例不是定理，也不是 CI 结果。下一轮独立评审必须从构造器规则推导每个接受案例，或说明对应 SourceWF/PlanWF 谓词如何拒绝它。仅有文字断言不够。
 
@@ -1457,6 +1466,6 @@ Wire/Primitive 文档保留为设计示例和证据工件。它不构成实现�
 
 当前语义提案是有用的架构和术语基线，但尚未成为闭合的实现合同。工程评审发现及必需决策记录在 [通用设计评审](../generic-codec/reviews/generic-design-review-2026-12-28.zh-CN.md)。
 
-尤其不得因为公式带有全称量词，就把它们视为充分。评审必须解决 Primitive 与 Sequence 的 Cursor/地址一致性、BoundedRegion/Choice/Repeat 的精确父 Cursor 行为、Selector 和 Presence 事实获取、畸形 remainder 下的终止、Placement 分支/Gap/所有权语义、Root 输出覆盖、资源单位/记账，以及真实 DescriptorSet 到 Plan 的映射。
+尤其不得因为公式带有全称量词，就把它们视为充分。评审必须解决 Primitive 与 Sequence 的 Cursor/地址一致性、BoundedRegion/Choice/Repeat 的精确父 Cursor 行为、Selector 和 Presence 事实获取、畸形 remainder 下的终止、有序布局 分支/Gap/所有权语义、Root 输出覆盖、资源单位/记账，以及真实 DescriptorSet 到 Plan 的映射。
 
 当前语义提案仍为 PROPOSED，尚未达到实现条件。Lean 翻译、T0–T8 证明完成，以及选择通用 Rust 验证器/TCB，不是工程设计评审的前置条件；但完整通用设计和 Owner 的明确授权，是任何 Rust 实现的必要条件。

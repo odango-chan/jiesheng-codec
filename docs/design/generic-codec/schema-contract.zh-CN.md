@@ -15,7 +15,7 @@ NAS 是首要目标。所有源声明类别均遵循 [Language 设计原则](../
 - [语法覆盖与转换](grammar-coverage.zh-CN.md)
 - [NAS 实例、Placement 替代与全量审计](../../validation/nas/nas-schema-mapping.zh-CN.md)
 
-当前审计基线为 Schema 2.4.0 / Registry v8（833 条规则、669 个消息字段出现位置）。嵌套委托边界、条件操作数可用时点和全量映射裁决尚未完成。不得将候选映射视为已验证结论。Placement 仅保留为旧输入的待审计映射概念，不代表新语法必须提供该构造器。暂不启动生产实现或冻结设计。
+当前审计基线为 Schema 2.4.0 / Registry v8（833 条规则、669 个消息字段出现位置）。嵌套委托边界、条件操作数可用时点和全量映射裁决尚未完成。不得将候选映射视为已验证结论。旧 Schema 仅用作审计样本。无需兼容前端、转换器或 Placement 选项。暂不启动生产实现或冻结设计。
 
 **第一部分：Schema 编写语言**
 
@@ -173,7 +173,7 @@ RAND 的 V 固定为 16 octets，TV 不添加长度字段。候选正例为 21 �
 
 ## 13. 布局转换的验收条件
 
-第 8 节定义 Placement 替代设计。本节仅规定 Load 对布局转换的验收条件。
+对新声明应用 [LD-PT](../schema/compilation-design.zh-CN.md#ld-placement)。Load 对必需的旧定位构造报 UnsupportedRequiredConstruct，不得忽略或尝试转换。
 
 Load 必须确定唯一边界、完整分支、恰好一次的字段执行、顺序、非重叠所有权和 Encode/Decode 边界对应关系。无法确定时拒绝。不得扫描剩余字节猜测尾部字段。
 

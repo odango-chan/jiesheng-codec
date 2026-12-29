@@ -31,7 +31,6 @@ Load 负责规范化、解析静态引用、编译 ProfilePlan，并采用 fail-
 | wire | 带检查的 Bit/Byte 访问、字节序操作、有界 Cursor |
 | layout | Sequence、Choice、Repeat、Nested、有界 Region |
 | rules | Wire-executable Condition、Presence/布局规则、Length/Count、带 Scope 的引用；保留但不执行 semantic-only 条件元数据 |
-| placement | Load 期间分析历史 Anchor 和 Segment 的候选职责 |
 | value | 动态 Protobuf/Value 映射和 Presence 保持 |
 | error | 类型化错误类别和源/运行时位置 |
 | budget | 显式限制和单调记账 |
@@ -93,7 +92,7 @@ Load 边界可以使用动态反射。热 Decode/Encode 路径可以使用编译
 6. 共享 Bit 和 Discriminator/oneof；
 7. Condition/Presence 引擎；
 8. Repeat/Nested Scope；
-9. 历史 Placement 规范化和消息 Dispatch；
+9. 有序区域及掩码检查，随后绑定消息分发，
 10. NAS 适配器和真实 DescriptorSet 一致性；
 11. NAS 通用边界稳定后再做 PFCP 适配器。
 
@@ -200,7 +199,7 @@ struct EncodeState<'a> {
 | Choice | layout/rules | 确定性 Selector 和分支执行 |
 | Presence | rules/value | 方向相关条件和 Absent/Present |
 | Repeat | layout/budget | 有限终止和每实例身份 |
-| Placement | placement/wire | Anchor 解析、Segment 所有权和精确覆盖 |
+| 有序字段 | layout/wire | 已认证游标、所有权和精确覆盖 |
 | Nested | layout/value | 子 Scope、消息身份和父状态恢复 |
 | OpaqueBytes | layout/value | 精确有界原始字节保留 |
 | Delegate | adapter | 有界接口及错误/预算对账 |
@@ -354,6 +353,13 @@ V1 提议每次处理一条完整有界消息。`DecodedMessage` 拥有类型化
 
 选择 `short` 分支且值为零时，候选 JSON 为 `{"mode":{"short":0}}`。可选 `mode` 缺席时得到 `{}`。合成 TLV `21 01 00` 的诊断记录可写为 `SEQUENCE / mode / CHOICE short / T[0,8) L[8,16) V[16,24)`。展示结果本身不保证无损回放。
 
+<a id="ordered-runtime"></a>
+#### 有序布局执行 · 提案
+
+应用 [C1–C6 合同](../schema/semantic-contracts.zh-CN.md#six-layout)。候选设计不含 Placement 处理器、锚点查找表、跳转指令或旧 Schema 转换器。在 ProfilePlan 绑定不可变掩码、来源位置、子项顺序、终点表达式和检查。活动游标、父界、暂存归属、实例路径及检查点仅放在 CallState。
+
+复用[失败协议](#failure-state)。子项成功合入父事务日志。在父层退出检查和计费成功前保留父检查点。中止时恢复暂存字节并保持邻位。累计用量与峰值证据独立于日志。融合读取必须保留规范动作的首个被排除位及有序预扣费。不能证明时禁用融合。
+
 ## 11. 整体工程设计验收（不是 Lean 验收）
 
 本地 Rust 切片不是整体实现门禁。只有满足以下条件，完整通用设计才可进入实现：
@@ -377,6 +383,6 @@ POC 目前具有 BitRegion 有界读写路径、对零宽度/超宽度/越界值
 
 ## 14. 现有 NAS Schema 是起点
 
-Runtime 设计必须对照 `examples/` 下固定的本地 NAS 和 NEWNAS Schema 快照。不要设计替代协议 Schema。必须定义如何加载 vendored Descriptor 输入和类型化选项、如何规范化、如何表示为 CoreSyntax，以及何时接受或拒绝。
+`examples/` 的 NAS 和 NEWNAS 固定快照仅用于提取需求及反例。新 Load 只处理新源合同。逐条记录新声明或不支持原因，不要求读取旧描述符。
 
 不得增加 Schema 特定 Runtime 分支。不能仅因 Rust API 不方便就要求 Schema 修改。真实源表达能力缺口必须单独记录，并在获准实施前通过最小修改流程解决。

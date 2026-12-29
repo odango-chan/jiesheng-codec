@@ -423,7 +423,7 @@ Use the declared SEQUENCE order when the encoding rules bind it to wire order. A
 The relation supplies admissible combinations. The profile supplies wire widths, direction, end ownership and [receive policy](encoding-rules.md#tail-action). Do not infer permission to discard from OPTIONAL, SIZE or extensibility. No new keyword is proposed.
 
 <a id="placement-exit"></a>
-**Authoring decision.** Omit independent Placement syntax for the [audited ordered suffixes](../../validation/nas/nas-schema-mapping.md#placement-matrix). Keep the profile's declaration of widths, masks and scope. An unresolved count or receive action must remain explicit. Adding a positional keyword would not resolve those facts. Retain legacy ingestion and the C7 comparison model separately.
+**Authoring decision.** Omit independent Placement syntax for the [audited ordered suffixes](../../validation/nas/nas-schema-mapping.md#placement-matrix). Keep the profile's declaration of widths, masks and scope. An unresolved count or receive action must remain explicit. Adding a positional keyword would not resolve those facts. No compatibility frontend is required. [C7 is absent from the candidate](semantic-contracts.md#six-layout).
 
 ### 2.7 Shared numeric constraints and option layering
 
