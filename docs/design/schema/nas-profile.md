@@ -58,6 +58,24 @@ The current excerpt does not fully state fixed-value constraints for EPD, spare 
 
 Protobuf field numbers are not message type codes, IEIs or bit offsets. Dispatch must use explicit profile metadata and the protocol's actual discriminator. Load rejects duplicate or ambiguous dispatch keys and unsupported message layouts; it must not fall back to message names or declaration order.
 
+<a id="nas-entry-rows"></a>
+
+#### 3.3.1 Staged selection using one relation model · RV-06/07 · PROPOSED
+
+Use the [joint review #28](https://github.com/odango-chan/jiesheng-codec/pull/28) for the X.681/X.682 subset and proof plan. In the pinned source, 58 message declarations comprise 37 ordinary 5GMM messages, 20 ordinary 5GSM messages and one protected envelope. Derive the ordinary rows from message options. The versioned rule registry supplies referenced predicates. It is not a separate copy of the entry list.
+
+**First resolve the header.** Hexadecimal octets below are prefixes. For 7E, inspect the low nibble of the second octet. Zero admits plain 5GMM dispatch on the third octet. Codes 1–4 select the [protected envelope](../../../examples/NAS/schema/nas_5gmm.proto#L7277-L7309). Preserve its bounded opaque payload. Never dispatch on its third octet. Codes 5–15 have no plain fallback. For 2E, preserve the session and transaction fields and obtain the message type from the fourth octet. A short prefix is incomplete.
+
+| Prefix | Entry selected by C11 | Subsequent binding |
+| --- | --- | --- |
+| `7E 00 56` | [Authentication Request](../../../examples/NAS/schema/nas_5gmm.proto#L31-L46) | DL, required body still to be checked |
+| `7E 00 58` | [Authentication Reject](../../../examples/NAS/schema/nas_5gmm.proto#L637-L652) | DL, own optional tail |
+| `7E 00 41` | [Registration Request](../../../examples/NAS/schema/nas_5gmm.proto#L743-L756) | UL, [field #7](../../../examples/NAS/schema/nas_5gmm.proto#L858-L867) binds the LV-E identity region |
+| `2E 01 01 C9` | [PDU Session Modification Request](../../../examples/NAS/schema/nas_5gsm.proto#L41-L50) | UL, ePCO #13 |
+| `2E 01 01 C2` | [PDU Session Establishment Accept](../../../examples/NAS/schema/nas_5gsm.proto#L915-L924) | DL, ePCO #19 |
+
+Direction is a consequence of a uniquely directed entry here. It cannot be a prerequisite for finding that entry. FiveGmmStatus and FiveGsmStatus each allow both directions. An ambiguous direction cannot authorize a direction-sensitive child. Bind an independently known fact or prove both interpretations identical. No public direction argument is added.
+
 ## 4. IE recognition and occurrence classification
 
 NAS M/C/O are protocol occurrence classifications. They are not Protobuf cardinalities, object presence declarations, Boolean predicates, or independent wire framing instructions.
@@ -237,6 +255,14 @@ Use [TS 24.008 V19.5.0 §§10.5.6.3 and 10.5.6.3A](https://www.etsi.org/deliver/
 Other container IDs use an 8-bit L. The outer 7B IE retains its own 16-bit L. For an unsupported logical unit, skip only when the applicable receive rule and extent are certain. An unresolved class requires the same proven action and extent across all possible interpretations. Otherwise report unsupported coverage. Never try another direction or scan for a plausible next ID.
 
 **Migration boundary.** [AdditionalParameter](../../../examples/NAS/schema/nas_5gsm_ies.proto#L724-L807) has a fixed width annotation and ID-only branches. Propose a versioned binding in which the width rule owns L, and direction qualifies the value cases as well. A known required DL branch cannot be replaced by an unknown fallback. Until the typed DL cases and list rules exist, narrow the supported scope or reject Load for that claim. See [generic contracts, proof tasks and vectors in #28](https://github.com/odango-chan/jiesheng-codec/pull/28).
+
+<a id="nas-local-rows"></a>
+
+### 7.3 From an entry to a local alternative · PROPOSED
+
+**Registration Request.** Follow §3.3.1 to the identity value. For a first value octet of F2, key 2 selects `five_g_guti` (#12). Check the high five bits against 30 in the same span. Return at the declared LV-E end. In the shared identity type, codes 3 and 5 select `imei_or_imeisv` (#13). A member-only inverse would lose the difference. Keep `type_of_identity` (#1) and recheck the selected member on send. Code 0 selects `no_identity` (#18) without any further identity octets. The enclosing use site still determines which codes are permissible. See [members](../../../examples/NAS/schema/nas_5gmm_ies.proto#L1347-L1443) and [variant bindings](../../../examples/NAS/schema/nas_rules.proto#L3351-L3449).
+
+**Two ePCO carriers.** Join the [UL site](../../../examples/NAS/schema/nas_5gsm.proto#L259-L275) or [DL site](../../../examples/NAS/schema/nas_5gsm.proto#L1193-L1209) with the Additional phase, current ID, [length rule](../../../examples/NAS/schema/nas_rules.proto#L38-L142) and value member. For 0023, the UL row selects support and L8. The DL row requires a rules value and L16. One row fixes both decisions. A valid length rule cannot compensate for a missing member. The typed DL claim remains blocked as in §7.2.
 
 <a id="qos-count"></a>
 

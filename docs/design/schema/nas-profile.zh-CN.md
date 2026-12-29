@@ -59,6 +59,24 @@
 
 Protobuf 字段编号不是消息类型码、IEI 或位偏移。分派必须使用明确的 Profile 元数据和协议实际 Discriminator。Load 应拒绝重复或有歧义的分派键及不受支持的消息布局，不得回退到消息名称或声明顺序。
 
+<a id="nas-entry-rows"></a>
+
+#### 3.3.1 以同一关系模型分阶段选择 · RV-06/07 · 提案
+
+X.681/X.682 子集和证明方案见[联合评审 #28](https://github.com/odango-chan/jiesheng-codec/pull/28)。固定源的 58 个消息声明包括 37 个普通 5GMM 消息、20 个普通 5GSM 消息和一个安全保护外壳。普通行从消息选项推导。版本化规则注册表提供被引用的谓词，无需复制入口清单。
+
+**先解析头部。** 以下十六进制八位组仅为前缀。7E 时检查第二个八位组低半字节。零允许按第三个八位组进行普通 5GMM 分派。1–4 选择[安全保护外壳](../../../examples/NAS/schema/nas_5gmm.proto#L7277-L7309)。保留有界不透明载荷。禁止按其第三个八位组分派。5–15 不回退到普通消息。2E 时保留会话与事务字段，从第四个八位组取得消息类型。前缀过短表示输入不完整。
+
+| 前缀 | C11 选择的入口 | 后续绑定 |
+| --- | --- | --- |
+| `7E 00 56` | [Authentication Request](../../../examples/NAS/schema/nas_5gmm.proto#L31-L46) | DL，仍须检查必需消息体 |
+| `7E 00 58` | [Authentication Reject](../../../examples/NAS/schema/nas_5gmm.proto#L637-L652) | DL，使用本消息的可选尾部 |
+| `7E 00 41` | [Registration Request](../../../examples/NAS/schema/nas_5gmm.proto#L743-L756) | UL，[字段 #7](../../../examples/NAS/schema/nas_5gmm.proto#L858-L867) 绑定 LV-E 身份区域 |
+| `2E 01 01 C9` | [PDU Session Modification Request](../../../examples/NAS/schema/nas_5gsm.proto#L41-L50) | UL，ePCO #13 |
+| `2E 01 01 C2` | [PDU Session Establishment Accept](../../../examples/NAS/schema/nas_5gsm.proto#L915-L924) | DL，ePCO #19 |
+
+这里的方向由具有唯一方向的入口确定，不能反过来作为找到该入口的前提。FiveGmmStatus 和 FiveGsmStatus 均允许双向。方向不确定时不能据此准入方向敏感子项。须绑定独立已知事实或证明两种解释相同。不新增公开方向参数。
+
 ## 4. IE 识别与使用位置分类
 
 NAS 的 M/C/O 是协议使用位置分类，不是 Protobuf 基数、对象 Presence、布尔谓词或独立的线缆封装指令。
@@ -238,6 +256,14 @@ Profile 映射必须说明：
 其他容器 ID 的 L 为 8 位。外层 7B IE 仍有独立的 16 位 L。对未支持的逻辑单元，仅在接收规则和范围确定时跳过。类别未决时，所有可能解释必须可证具有相同动作和范围。否则报告未支持。禁止尝试另一方向或扫描猜测下一 ID。
 
 **迁移边界。** [AdditionalParameter](../../../examples/NAS/schema/nas_5gsm_ies.proto#L724-L807) 带有固定位宽注解及仅按 ID 选择的分支。提议通过版本化绑定明确由宽度规则决定 L，同时让方向限定值分支。已知必需的 DL 分支不能由未知回退代替。在类型化 DL 分支和列表规则具备前，缩小支持范围或拒绝加载该范围。见 [#28 的通用合同、证明任务和向量](https://github.com/odango-chan/jiesheng-codec/pull/28)。
+
+<a id="nas-local-rows"></a>
+
+### 7.3 从入口到局部分支 · 提案
+
+**Registration Request。** 沿 §3.3.1 到达身份值。首个值八位组为 F2 时，键 2 选中 `five_g_guti`（#12）。在同一位段核对高五位为 30。在 LV-E 声明终点返回。共享身份类型中，码值 3 和 5 都选中 `imei_or_imeisv`（#13）。仅按成员反推会丢失差异。保留 `type_of_identity`（#1），发送时重新核对分支。码值 0 选中 `no_identity`（#18），不再消费后续身份八位组。具体用法仍须限定允许的码值。见[成员](../../../examples/NAS/schema/nas_5gmm_ies.proto#L1347-L1443)与[分支绑定](../../../examples/NAS/schema/nas_rules.proto#L3351-L3449)。
+
+**两个 ePCO 载体。** 将[上行位置](../../../examples/NAS/schema/nas_5gsm.proto#L259-L275)或[下行位置](../../../examples/NAS/schema/nas_5gsm.proto#L1193-L1209)与 Additional 阶段、当前 ID、[长度规则](../../../examples/NAS/schema/nas_rules.proto#L38-L142)及值成员关联。对 0023，上行选中支持指示和 L8。下行要求规则值和 L16。同一行决定两者。长度规则有效不能弥补成员缺失。按 §7.2，类型化下行支持声明仍受阻。
 
 <a id="qos-count"></a>
 
