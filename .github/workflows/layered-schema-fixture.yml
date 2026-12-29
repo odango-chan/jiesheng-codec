@@ -15,7 +15,7 @@ jobs:
       - working-directory: docs/design/generic-codec/fixtures/layered
         run: |
           mkdir -p /tmp/layered
-          protoc -I. -I/usr/include --python_out=/tmp/layered --descriptor_set_out=/tmp/layered/schema.pb --include_imports core/options.proto common/types.proto common/bits.proto nas/types.proto
+          protoc -I. -I/usr/include --python_out=/tmp/layered --descriptor_set_out=/tmp/layered/schema.pb --include_imports core/options.proto common/types.proto common/bits.proto nas/types.proto nas/core_examples.proto
           PYTHONPATH=/tmp/layered /usr/bin/python3 - <<'PY'
           from core import options_pb2 as o
           from common import types_pb2 as c
@@ -24,6 +24,17 @@ jobs:
               d = getattr(b, 'Bit' + str(width)).DESCRIPTOR
               assert d.fields_by_name['value'].GetOptions().Extensions[o.BIT_STRING].SIZE.FIXED == width
           from nas import types_pb2 as n
+          from nas import core_examples_pb2 as e
+          f = e.CoreExamples.DESCRIPTOR.fields_by_name
+          assert f['flag'].GetOptions().Extensions[o.BOOLEAN].HasField('VALUE')
+          assert not f['flag'].GetOptions().Extensions[o.BOOLEAN].VALUE
+          assert f['number'].GetOptions().Extensions[o.INTEGER].UNSIGNED_RANGE.MAX == 16
+          assert e.ExampleCode.DESCRIPTOR.GetOptions().Extensions[o.ENUMERATED].REJECT_UNKNOWN
+          assert e.ExampleCode.DESCRIPTOR.values_by_name['EXAMPLE_ONE'].GetOptions().Extensions[o.WIRE_VALUE] == 5
+          assert f['items'].GetOptions().Extensions[o.SEQUENCE_OF].COUNT.PREFIX_BITS == 4
+          d = e.ChoiceExample.DESCRIPTOR
+          assert d.oneofs_by_name['selected'].GetOptions().Extensions[o.CHOICE].BIT_OFFSET == 5
+          assert d.fields_by_name['second'].GetOptions().Extensions[o.CASE] == 2
           assert c.UInt3.DESCRIPTOR.GetOptions().Extensions[o.SEQUENCE]
           assert c.UInt3.DESCRIPTOR.fields_by_name['value'].GetOptions().Extensions[o.BITS] == 3
           assert n.NasKeySetIdentifier.DESCRIPTOR.GetOptions().Extensions[o.SEQUENCE]
