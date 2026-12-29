@@ -99,7 +99,7 @@ def observations(candidate, files, adapter=None):
                     for a in out.alternate_iei: a.ClearField('spec_ref')
                 else:
                     if adapter:
-                        mode,u=adapter(opts,c)
+                        mode,u=adapter(opts,c,f) if getattr(adapter,'field_aware',False) else adapter(opts,c)
                     else:
                         found=[(d.name,v) for d,v in opts.ListFields() if d.is_extension]
                         assert len(found)<=1

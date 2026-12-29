@@ -1,11 +1,11 @@
-name: NAS PB surface comparison
+name: NAS bit coordinates and packed declaration audit
 on:
   push:
     branches: [audit/nas-pb-defaults-20261229]
 permissions:
   contents: read
 jobs:
-  surfaces:
+  packed:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -14,80 +14,25 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Install compiler and Python library
+      - name: Install pinned language servers and system protoc
         run: |
           sudo apt-get -o Acquire::Retries=2 update -q
-          sudo apt-get install -y protobuf-compiler python3-protobuf libprotobuf-java libprotobuf-dev
+          sudo apt-get install -y protobuf-compiler python3-protobuf
           protoc --version
-          javac -version
-          g++ --version
-      - name: Full conversion, generation, rejection and projection
-        run: /usr/bin/python3 -u "$P/surfaces.py" trial
-      - name: Publish schema and stubs
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/tools" pyright@1.1.405 @bufbuild/buf@1.76.0
+          echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Compile and compare raw, aggregate and packed declarations
+        run: /usr/bin/python3 -u "$P/packed.py" trial
+      - name: Publish declarations and stubs
         uses: actions/upload-artifact@v6
         with:
-          name: nas-surfaces
+          name: nas-coordinate-trees
           path: |
             trial/**/*.proto
             trial/**/*.pyi
-            trial/*.csv
-      - name: Install language servers
-        run: |
-          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/tools" pyright@1.1.405 @bufbuild/buf@1.76.0
-          echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
-      - name: Check Python references
-        run: /usr/bin/python3 -u "$P/navigate.py" trial py
-  buf:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [A, B, C]
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - run: |
-          sudo apt-get update -q
-          sudo apt-get install -y protobuf-compiler python3-protobuf
-          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/tools" @bufbuild/buf@1.76.0
-          export PATH="$RUNNER_TEMP/tools/node_modules/.bin:$PATH"
-          buf --version
-          /usr/bin/python3 experiments/poc/nas-defaults/surfaces.py trial
-          /usr/bin/python3 -u experiments/poc/nas-defaults/navigate.py trial buf ${{ matrix.variant }}
-  cross:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [R, A, B, C]
-    env:
-      K: ${{ matrix.variant }}
-      P: experiments/poc/nas-defaults
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - name: Generate with the same protoc
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y protobuf-compiler python3-protobuf libprotobuf-java libprotobuf-dev
-          protoc --version
-          javac -version
-          g++ --version
-          /usr/bin/python3 "$P/surfaces.py" trial
-          /usr/bin/python3 "$P/consumers.py" trial/$K
-      - name: Parse and reserialize Python payloads in generated Java classes
-        run: |
-          cd trial/$K/java
-          javac -proc:none -J-Xmx4g -cp /usr/share/java/protobuf.jar -d . $(find . -name '*.java')
-          java -cp .:/usr/share/java/protobuf.jar Check < ../vectors.txt
-      - name: Parse and reserialize Python payloads in linked C++ generated classes
-        if: always() && hashFiles('trial/*/cpp/check.cc') != ''
-        run: |
-          cd trial/$K/cpp
-          find . -name '*.cc' -print0 | xargs -0 -P 2 -n1 g++ -std=c++17 -O0 -g0 -I. -c
-          g++ *.o -lprotobuf -pthread -o check
-          ./check < ../vectors.txt
+            trial/**/bits.json
+      - name: Python definitions
+        run: /usr/bin/python3 -u "$P/navigate.py" trial py AP
+      - name: Buf definitions
+        if: always() && hashFiles('trial/P/gen/bits.json') != ''
+        run: /usr/bin/python3 -u "$P/navigate.py" trial buf P

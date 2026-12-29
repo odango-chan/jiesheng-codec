@@ -132,6 +132,8 @@ def buf(root,k):
                 tgt,idx=types[m[1]]
                 test('site' if re.search(r'form: |\(NAS\.[MCO]\)(?:\.| = )(?!INNER)[A-Z]',line) else 'type',m.start(1),m[1],tgt,idx)
             if '(NAS.' not in line: continue
+            anchor=re.search(r'\(NAS.PACK\) = (LOW|HIGH)',line)
+            if anchor: test('pack',anchor.start(1),anchor[1])
             for ext in re.finditer(r'\(NAS\.(\w+)\)',line):
                 test('extension',ext.start(1),ext[1])
             for a in re.finditer(r'(?:\)\.|\s)([a-z]\w*)(?:: |\s+= )',line.split('[(NAS.')[1] if '[(NAS.' in line else ''):
@@ -140,6 +142,7 @@ def buf(root,k):
             if form and form[1]!='INNER': test('form',form.start(1),form[1])
     c.close()
     print('LSP',k,'buf',dict(counts),flush=True)
+    assert counts['pack-hit']==55 and counts['site-hit']==427 and all(x.endswith('-hit') for x in counts)
 if __name__=='__main__':
     for k in (sys.argv[3] if len(sys.argv)>3 else ('RABC' if sys.argv[2]=='py' else 'ABC')):
         globals()[sys.argv[2]](Path(sys.argv[1]).resolve()/k,k)
