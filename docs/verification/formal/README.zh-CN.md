@@ -10,6 +10,8 @@
 
 [联合可满足性与可达性](formal-verification.zh-CN.md#joint-proof) · [NAS 审计](../../validation/nas/nas-schema-mapping.zh-CN.md#joint-nas)
 
+[长度集合与子项归还](formal-verification.zh-CN.md#extent-proof) · [NAS 反例](../../validation/nas/nas-schema-mapping.zh-CN.md#extent-nas)
+
 ## 建议阅读顺序
 
 1. [形式化模型与证明义务](formal-verification.zh-CN.md)

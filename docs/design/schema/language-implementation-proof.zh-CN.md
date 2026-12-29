@@ -18,6 +18,8 @@
 
 [JS-P1–P6](../../verification/formal/formal-verification.zh-CN.md#joint-proof) · 从[存在性推导](language-design.zh-CN.md#joint-author)追溯到[准入](compilation-design.zh-CN.md#ld-joint)、[执行证据](../generic-codec/rust-runtime.zh-CN.md#joint-runtime)和[路径见证](../../validation/nas/nas-schema-mapping.zh-CN.md#joint-nas)。
 
+[EX-P1–P6](../../verification/formal/formal-verification.zh-CN.md#extent-proof) · 从[区域声明](language-design.zh-CN.md#extent-author)追溯到[准入](compilation-design.zh-CN.md#ld-extent)、[有界执行](../generic-codec/rust-runtime.zh-CN.md#extent-runtime)及[实例核验](../../validation/nas/nas-schema-mapping.zh-CN.md#extent-nas)。
+
 [DC-P1–P6 评审](../../verification/formal/formal-verification.zh-CN.md#cycles-proof) · 从[条件出现](../../validation/nas/dependency-reads-v8.csv)追至[调用路径](../../validation/nas/dependency-paths-v8.csv)。检查[加载](compilation-design.zh-CN.md#ld-cycles)是否逐分量给出独立证据。核对[执行](../generic-codec/rust-runtime.zh-CN.md#cycles-runtime)的首错与计费。合法域变化另查 Profile 条文。
 
 ### 七项评审裁决

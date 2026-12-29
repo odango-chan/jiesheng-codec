@@ -461,6 +461,13 @@ A loaded [specialization](../schema/compilation-design.md#ld-joint) depends on a
 
 On Decode keep the outer end as a hard cap. Stop a counted child after its last complete item. Check remaining length before exposing a sibling. On Encode derive the count and measure the selected items before publishing a prefix. On truncation, overflow or budget exhaustion preserve the specified first failure and rollback boundary. Exercise empty lists with a nonempty tail and a second item whose selector changes. No invocation searches the static witness tables.
 
+<a id="extent-runtime"></a>
+### 10.16 Enforcing a child budget · PROPOSED / NOT_IMPLEMENTED
+
+For Decode apply the [capacity rule](../schema/encoding-rules.md#extent-encoding) before allocating for a count, at the first authorized point in the original error order. Validate remaining bytes again after a variable child returns. Preserve the index and evidence of the current occurrence. On an uncounted remainder loop every accepted item must advance. A rejected child cannot commit a sibling read. Keep any authorized local skip within its owning region.
+
+For Encode measure the selected representation with checked arithmetic. Include a conditional prefix only when active. Validate width and joint capacity before publication. Inject truncation, allocation failure and budget cuts at each child boundary. Compare the original cursor, committed output prefix, first failure and rollback. Auxiliary state belongs to the invocation. Keep the immutable plan independent of packet lengths.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

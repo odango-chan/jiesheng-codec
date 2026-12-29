@@ -10,6 +10,8 @@ This directory owns the method for proving properties of the generic Codec desig
 
 [Joint satisfiability and reachability](formal-verification.md#joint-proof) · [NAS audit](../../validation/nas/nas-schema-mapping.md#joint-nas)
 
+[Length sets and child return](formal-verification.md#extent-proof) · [NAS counterexamples](../../validation/nas/nas-schema-mapping.md#extent-nas)
+
 ## Reading order
 
 1. [Formal model and proof obligations](formal-verification.md)

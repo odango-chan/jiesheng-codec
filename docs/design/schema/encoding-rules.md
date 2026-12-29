@@ -424,3 +424,10 @@ Apply the [directional contract](semantic-contracts.md#presence-contract) to the
 ### 7.3 Count, extent and a following sibling · PROPOSED
 
 Let b be the cursor at list entry, e its enclosing limit and n its item count. Each item returns a checked end within e. After n returns the cursor c satisfies b ≤ c ≤ e. If n is zero then c = b. Validate e − c against the admissible remaining shapes before reading them. Requiring c = e needs a proof that no suffix remains. A shared final octet costs one extent even when it carries multiple values. See [the site contract](semantic-contracts.md#joint-contract).
+
+<a id="extent-encoding"></a>
+### 7.4 Capacity and divisibility · PROPOSED
+
+Let r be the remaining extent, s a proved lower bound on required suffix space and m a positive minimum item width in the same unit. Check r ≥ s before subtraction. A count n can fit only if n ≤ floor((r − s) / m). With several lists reserve a common suffix once and check the sum of the selected minima. Do not allocate each list against the full parent.
+
+Under strict exhaustion a fixed stride must divide the exact item region. Test zero separately against cardinality. For a counted list with zero-width items prove termination by count. A remainder loop requires positive progress. A receive rule that ignores a suffix still needs evidence for its start. See [compilation](compilation-design.md#ld-extent).

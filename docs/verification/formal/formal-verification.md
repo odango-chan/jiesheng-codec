@@ -679,6 +679,24 @@ For JS-P3, project any concrete derivation to its parent and child tuples. This 
 
 The [NAS experiment](../../validation/nas/nas-schema-mapping.md#joint-nas) supplies finite witnesses and counterexamples. Rebuild with independently extracted declarations and procedure domains. Recheck the parent key sets after changes. The experiment discharges no machine proof, implementation refinement or whole-design gate.
 
+<a id="extent-proof"></a>
+### 12.27 Extent and return proofs · EX-P1–P6 · PROPOSED
+
+Use the [site model](../../design/schema/semantic-contracts.md#extent-contract), [capacity rule](../../design/schema/encoding-rules.md#extent-encoding), [loader](../../design/schema/compilation-design.md#ld-extent) and [runtime](../../design/generic-codec/rust-runtime.md#extent-runtime). Extend JS-P1–P6. Fix operation, occurrence, units, direction, recovery policy and resource limits. Require an independent account of which bytes each constructor owns.
+
+| ID | Gate | Required result and negative control |
+|---|---|---|
+| EX-P1 | T0–T2 | Reconcile wire and value lengths across all framing forms. Prove the prefix representable before narrowing. Mutate the LI width and add a phantom tag to a tagless occurrence. |
+| EX-P2 | T2–T4 | Show every concrete extent belongs to its upper approximation. For exact sets construct a value for each length. Join correlated alternatives on common observations. Swap a selector or fill a length gap and require detection. |
+| EX-P3 | T3–T4 | Prove count conversion, body cardinality and the shared lower bound including suffixes. Test maximum, maximum plus one, zero, ignored aliases and two lists competing for one region. |
+| EX-P4 | T3–T5 | For two compatible continuations of an authorized prefix, prove identical next reads, charges and exits. At a direct cut prove identical return positions. Hide an inner LI, reverse adjacent widths or give the first child the parent end. |
+| EX-P5 | T5–T7 | Prove independent Decode containment and Encode measure/write agreement. Prove progress by remaining space or decreasing count. Test local ignore beside a following sibling. Compare round trips only on the declared common domain. |
+| EX-P6 | T1–T8 | Under each declared assumption compare generated and explicit guards. Preserve value, first fault, cursor, cost prefix and committed state for every resource cut. Mutate early allocation and move a check ahead of its authorizing evidence. |
+
+For EX-P2 induct over constructors. Addition is sound by projecting both child derivations. Completeness requires a shared environment and compatible witnesses. For repetition use induction on the physical count. For EX-P4 split a collision by the earliest legal observation. If no such observation exists, retain the ambiguity as an admission failure. For EX-P5 use independent arithmetic over mathematical naturals and prove the checked machine operations refine it.
+
+The [NAS ledger](../../validation/nas/nas-schema-mapping.md#extent-nas) compares two evaluators of common formulas. It supplies bounded evidence. It cannot certify an unobserved delegate, receiver policy, full protocol domain or implementation. No proof status changes.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

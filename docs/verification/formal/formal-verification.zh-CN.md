@@ -678,6 +678,24 @@ JS-P3 的正向包含由具体推导投影到父子赋值得到。反向按布�
 
 [NAS 实验](../../validation/nas/nas-schema-mapping.zh-CN.md#joint-nas)提供有限见证与反例。后续需独立提取声明和过程域复算，变更后重查父级共用键。本实验不构成机器证明、实现精化证明或整体设计放行。
 
+<a id="extent-proof"></a>
+### 12.27 范围与归还证明 · EX-P1–P6 · 提案
+
+采用[位置模型](../../design/schema/semantic-contracts.zh-CN.md#extent-contract)、[容量规则](../../design/schema/encoding-rules.zh-CN.md#extent-encoding)、[加载设计](../../design/schema/compilation-design.zh-CN.md#ld-extent)与[运行时](../../design/generic-codec/rust-runtime.zh-CN.md#extent-runtime)。扩展 JS-P1–P6。固定操作、位置、单位、方向、恢复策略和资源限额。独立说明每个构造负责的字节。
+
+| 编号 | 阶段 | 证明目标与负对照 |
+|---|---|---|
+| EX-P1 | T0–T2 | 对齐各封装的线上长度与值长度。收窄前证明前缀可表示。变异 LI 宽度，给无标签位置加入虚假标签。 |
+| EX-P2 | T2–T4 | 证明每个具体长度都属于其上近似。精确集合需为每个长度构造值。相关分支按共同观测联接。交换选择器或填平长度空洞时应检出。 |
+| EX-P3 | T3–T4 | 证明计数转换、正文基数和包含后缀的共同下界。测试最大值、最大值加一、零、忽略别名及两个列表争用同一区域。 |
+| EX-P4 | T3–T5 | 对已授权前缀的任意两个相容后续，证明下一读取、扣费和出口一致。直接切分时还需证明归还位置相同。隐藏内部 LI、交换相邻宽度或把父区终点交给首个子项。 |
+| EX-P5 | T5–T7 | 独立证明 Decode 受界、Encode 测量和写入一致。按剩余空间或递减计数证明进展。测试局部忽略后紧接兄弟字段。仅在已声明的共同域内比较往返。 |
+| EX-P6 | T1–T8 | 在各声明假设下比较生成守卫与显式守卫。对每个资源截点保持值、首错、游标、成本前缀和已提交状态。变异提前分配，并将检查移到授权证据之前。 |
+
+EX-P2 对构造归纳。将具体推导投影至两个子项即可证明加法可靠。完备性还要求共同环境和相容见证。重复项按物理计数归纳。EX-P4 用最早合法观测区分碰撞。若不存在该观测，歧义作为准入失败保留。EX-P5 使用独立的自然数运算，并证明受检机器运算实现该语义。
+
+[NAS 台账](../../validation/nas/nas-schema-mapping.zh-CN.md#extent-nas)对照两套基于相同公式的求值器，提供有限证据。未观测委托、接收策略、全部协议域及实现仍待验证。证明状态保持不变。
+
 ## 13. 历史 Core Model 方案（已被取代）
 
 早期 [Core Model 方案](history/core-model-design-2026-12-28.md)仅作为历史资料保留。当前类型域和独立语义的规范性设计是 [semantic-contracts.md](../../design/schema/semantic-contracts.zh-CN.md)。本文必须与当前权威文档对齐，不得回到历史方案。

@@ -1435,6 +1435,15 @@ If both W sets have members, keep the decision. If exactly one is empty in a com
 
 Keep structural membership, send legality and receive disposition separate. A rejected send value can still have a bounded receive action. No static query moves the cursor or spends an invocation budget. [Joint verification](../../verification/formal/formal-verification.md#joint-proof)
 
+<a id="extent-contract"></a>
+#### 16.4.10 Size feasibility and authorized return · PROPOSED
+
+For a fixed operation and entry, let D contain admissible input states and let H be the already authorized observations. Let S be the set of occupied extents under D, in a declared unit. Let K(h) collect the next child return positions compatible with observation h, for h in H. A nonempty S establishes only existence in the model. Direct return requires a single supported cut and identical pre-return effects on all compatible states. When an additional read is authorized, refine h first. If no action is justified, the plan remains unsupported at that use.
+
+For independent consecutive children add sets pairwise. For alternatives use the union over selected arms. For a list repeat the item relation with the decoded count. If two children share a selector, first join on that selector. Independent addition then gives an upper approximation only. Count the whole occupied storage unit once for packed fields. Include outer headers in the parent sum and exclude the prefix from its own measure unless the contract says otherwise.
+
+A region of total length 5 with child widths 2 and 3 has two possible orders. Their size sets coincide. An authorized inner prefix can decide the order. No size test alone permits a lookahead outside the region. See [verification](../../verification/formal/formal-verification.md#extent-proof).
+
 ### 16.5 Admissible and rejected domains
 
 Define:

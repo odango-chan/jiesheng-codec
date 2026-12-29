@@ -474,6 +474,11 @@ For each [presence relation](semantic-contracts.md#presence-contract), identify 
 
 Declare a selector and its alternatives once. If a presence predicate repeats the same comparison, retain its source identity and derive its evaluation from the authorized selection. A sender restriction needs its own implication. A length validates an extent only within the named unit and scope. A count of zero can select an empty SEQUENCE OF. Preserve that distinction from an unselected arm. A sample with no observed alternative cannot authorize a narrower declaration. See [joint checks](compilation-design.md#ld-joint).
 
+<a id="extent-author"></a>
+### 2.6.15 Authoring a measured region · PROPOSED
+
+State the measurement unit, prefix, covered value and any selector that changes width. Associate a count with its list and logical-to-physical mapping. Let declaration order supply the next sibling when the previous child has a proved end. Derive capacity checks from enclosing extents. Keep protocol maxima, local ignore policy and optional arm activation explicit. A zero-length arm can carry meaning even when it has no encoded body. [Compilation](compilation-design.md#ld-extent)
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

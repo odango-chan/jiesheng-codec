@@ -327,3 +327,12 @@ Use the [site contract](semantic-contracts.md#joint-contract) after reference re
 For each target try both polarities. Retain a witness or an exclusion with source IDs and assumptions. Recheck the cover after changing a guard. If an admitted mandatory use has no assignment under a proved live parent, reject that plan with the conflicting premises. If analysis limits interrupt optional specialization, keep the checked general path. A required read with no safe general schedule still fails admission. Budget this analysis at compilation. Bound intermediate relation sizes and avoid a global product.
 
 Fold only when the witness domain is complete and the observable trace is preserved. Compare both set differences before and after a rule change. Shared predicate evaluation requires matching instance, authorization and failure prefix. Keep immutable logic reusable across sites. [Proof obligations](../../verification/formal/formal-verification.md#joint-proof)
+
+<a id="ld-extent"></a>
+### 9.19 Compiling region checks · PROPOSED
+
+Apply [size and return semantics](semantic-contracts.md#extent-contract) after resolving units, references and parent sites. First intersect the framing capacity with declared bounds. Preserve any disagreement and source references. If wire width or measure origin remains disputed, reject the affected required plan. A smaller cap cannot settle a width conflict.
+
+Propagate exact sets for small closed domains. For larger ones keep conservative intervals, stride residues and the unresolved predicates. Join correlated inputs before optimizing. Drop a case only on a sound exclusion. Emit a direct extent, counted return, authenticated remainder or explicit delegate according to available evidence. An outer limit alone cannot choose between different interior cuts.
+
+For each inferred action retain the derivation, version and failure precedence. Compare against the original relation in both directions. Limit static work by the number of distinct site environments and the configured analysis budget. If approximation loses precision, preserve the checked dynamic guard. No generated decoder searches size tables at run time. See [proof obligations](../../verification/formal/formal-verification.md#extent-proof).
