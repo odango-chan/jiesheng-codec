@@ -22,3 +22,16 @@ extend google.protobuf.FieldOptions {
   Framing C = 50004;
   Framing O = 50005;
 }
+
+ // Selector offsets are relative to the start of the bounded value,
+ // with zero-based MSB-first bit numbering. Branch values are explicit.
+message Selector {
+  uint32 bit_offset = 1;
+  uint32 bit_width = 2;
+}
+extend google.protobuf.OneofOptions {
+  Selector SELECTOR = 50006;
+}
+extend google.protobuf.FieldOptions {
+  uint32 CASE = 50007;
+}
