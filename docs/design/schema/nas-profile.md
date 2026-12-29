@@ -127,9 +127,16 @@ The [joint audit in PR #28](https://github.com/odango-chan/jiesheng-codec/pull/2
 
 **Receive boundary.** The equations describe exact v8 candidates, including the source minimum for `A` when prefixed. [§9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1021) also requires ignoring excess at the end of an entry and separately at the end of an additional item. Once the known part is complete, skip only to the corresponding validated end. For example, LCI=1, CAILI=0, A=4 and E=11 leave one excess octet. With no plain prefix, prove the last complete ID before treating any suffix as excess. A set spare validity indicator excludes its entire bounded additional item. A truncated known part cannot be treated as excess.
 
-**Other carriers.** For CE-18 in [Extended rejected NSSAI](../../../examples/NAS/schema/nas_rules.proto#L4835-L5055), map the four-bit code to 1..8 for supported list types. The optional back-off timer precedes the counted items. Measure each body after the shared cause octet. At length 5 the source selects positions 1 and 5 only. Keep that branch under review. For [CE-03/52](../../../examples/NAS/schema/nas_rules.proto#L1917-L1958) the selected count terminates the QoS filter list. Its parent owns the suffix. Preserve the incomplete delay-budget exclusion.
+**Other carriers.** For CE-18 in [Extended rejected NSSAI](../../../examples/NAS/schema/nas_rules.proto#L4835-L5055), map the four-bit code to 1..8 for supported list types. The optional back-off timer precedes the counted items. Measure each body after the shared cause octet. At length 5 the source selects positions 1 and 5 only. Exclude that uncorrected binding. See the [layout decision](#ce18). For [CE-03/52](../../../examples/NAS/schema/nas_rules.proto#L1917-L1958) the selected count terminates the QoS filter list. Its parent owns the suffix. Preserve the incomplete delay-budget exclusion.
 
-[§9.11.3.75](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1009) limits transmission to 8 rejected entries per IE. The UE retains the first 8 across partials and ignores excess to the IE end. Type 001 requires cause 3 for its members. Cause 2 excludes mapped fields. Figure 9.11.3.75.4 places mapped SST at offset 5. For length 5 review an explicit SD at offsets 2–4. The special no-SD instruction for a mapped SST **and** mapped SD cannot by itself justify synthesizing a value here.
+[§9.11.3.75](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1009) limits transmission to 8 rejected entries per IE. The UE retains the first 8 across partials and ignores excess to the IE end. Type 001 requires cause 3 for its members. Cause 2 excludes mapped fields. Figure 9.11.3.75.4 places mapped SST at offset 5. Require explicit SD at offsets 2–4 for length 5. The special no-SD instruction for a mapped SST **and** mapped SD cannot by itself justify synthesizing a value here.
+
+<a id="ce18"></a>
+#### 2.4.1 CE-18 · Extended rejected S-NSSAI layout decision · PROPOSED
+
+For §9.11.3.75 figure .4 and table .1 notes 1–7, let L exclude the shared length/cause octet x. Every row starts with SST at x+1. In order, include SD (3 octets) for L in {4,5,8}, mapped SST (1) for {5,8}, mapped SD (3) for {8}. Only L in {1,4,5,8} selects a known row. Apply cause and list-type restrictions before use. For cause 2 use HPLMN identity for the included fields.
+
+Encode derives L from this complete field combination. If no valid serving SD is associated and both mapped fields are needed, encode the specified no-SD value in the SD slot at L=8. Do not synthesize it for L=5. Without explicit SD, fail that send shape. Decode requires the full L octets and preserves the received SD code for separate value checks. In the structural example `50 01 11 22 33 02 | 10 03`, the second header starts at x+6. Preserve the original v8 evidence. Require a reviewed replacement or explicit exclusion before migration. Ordinary Rejected NSSAI is unchanged.
 
 ## 3. Message families, headers and dispatch
 
@@ -494,6 +501,18 @@ The ten cases remain tracked in [placement-vectors.json](../../validation/nas/pl
 Replacement is not accepted merely because an inventory or synthetic cursor calculation exists. For each case, reconcile independent standards evidence, old field ownership, branch conditions, gaps, bit masks, widths, nested region, cursor effects, exactly-once execution, trailing remainder and failure behavior. Compare Encode target bytes and Decode target values independently; round-trip agreement alone is insufficient.
 
 Known unresolved matters include the SI6LLA uplink predicate and width evidence, procedure-specific QoS modification suffix constraints, Extended LADN figure/table disagreement, several type-width derivations, gap/remainder policy and nested-delegation boundaries. No source rule is deleted or marked replaced by this profile document.
+
+<a id="nas-placement"></a>
+### 10.1 Conditional suffixes and receive scope · PROPOSED
+
+Use the P01–P10 identifiers above. In TS 24.501 V19.6.2 §9.11.4.13, measure the P01 remainder after the counted filters. Create requires two octets and delete requires zero. For a modification, test the structural candidates empty, precedence alone and precedence followed by the QFI octet. Note 1 excludes QFI alone. Check the procedure and direction independently. In P09 (§9.11.4.10), uplink requires SI6LLA clear independently of address presence. The selected address takes 4, 8 or 12 octets before any 16-octet suffix. P07 uses n+1 only as a comparison candidate pending resolution of §9.11.3.96.
+
+| Receive owner | How to find the known end before skipping excess |
+|---|---|
+| §9.11.3.51 figures .8, .9 and .9A | For CMCI use the selected criterion width, including zero or a complete DNN LV. For SNPN-SI and SI-LS finish both indicated child lists in order. Bind each excess to its own length. The .9A sentence ends with the shorter name SI. Its length and figure identify SI-LS. Keep this wording discrepancy for review. |
+| §9.11.3.86 entry and additional item | Apply the [two bounds](#nas-extent) independently. A prefixed list must still fit exactly. Without LCI, a full four-octet group could be another ID. Require a proven split before discarding any bytes. |
+
+A spare CMCI criterion or SVII=1 discards the whole bounded rule or item respectively. Check the boundary and selector before that action. Do not retain the known prefix. Separately, apply the UE limit of 16 NSSRG values per S-NSSAI (§9.11.3.82 note 3) within its block and the first eight LADNs per IE (§§9.11.3.30, 9.11.3.96). Never transfer an IE limit to an embedded field by type alone. See [joint audit](https://github.com/odango-chan/jiesheng-codec/pull/28).
 
 ## 11. Source → generic plan → Rust design → formal assurance
 
