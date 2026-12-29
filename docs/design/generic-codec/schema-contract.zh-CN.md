@@ -315,6 +315,28 @@ message NasKeySetIdentifier {
 
 WRAPPER 与单字段 SEQUENCE 在线上可以具有相同布局。若对象结构保留嵌套，且没有额外的展开或转换语义，则不需要独立 WRAPPER 构造器。候选精简方向是统一使用显式 SEQUENCE，包装仅为作者定义的普通单字段消息。不得根据字段数量推断布局。是否删除 WRAPPER 仍须通过对照 fixture 与语义合同评审；当前 POC 保留原定义。
 
+### 2.12 文件职责与命名空间分离原则
+
+文件按职责分层，Package 按类型可见性组织，两者不强制绑定。公共复用类型与协议定义可以分文件而共享 Package。优先采用标准 Protobuf 名称解析，使协议字段使用简洁类型名。跨文件仍须显式 import；import 不等同于命名空间导入。不得为省略限定名复制公共类型或引入语法糖。
+
+候选共享方案：基础 Option 和跨协议公共类型位于 codec Package（不同文件）；NAS、PFCP、GTP 位于 codec 的子 Package。协议作者可在自己的 Package 定义额外类型。遇到名称冲突时使用完整限定名。最终 Package 组织以 CI 验证为准。
+
+```protobuf
+// common/types.proto
+package codec;
+// Boolean and UInt3 definitions
+
+// nas/types.proto
+package codec.nas;
+import "common/types.proto";
+message NasKeySetIdentifier {
+  Boolean tsc = 1;
+  UInt3 key_set_identifier = 2;
+}
+```
+
+此为名称解析摘录，省略 syntax、基础 Option 导入和布局声明；尚未执行该候选的 CI。
+
 ## 3. 公共类型与复用
 
 **Registration Request 共享八位组（见本节末尾示例）**
