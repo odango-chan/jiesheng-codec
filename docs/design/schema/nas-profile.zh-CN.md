@@ -789,6 +789,23 @@ optional EapMessage eap_message = 10 [(NAS.O) = { form: TLV_E iei: 0x78 max_octe
 
 FiveGsRegistrationType 的字段 2 保持名称 `for`。Python 使用类型化访问函数。存储、编号和协议位均不变。跨语言传输试验中的保留枚举值 1 不计入 NAS 正例。迁移前评审策略字符串、扩展使用方和来源记录。四处既有容量冲突仍未关闭。工具链通过后继续独立跟踪 [PB-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/47bb7c02aa9fc13162dac664f07eaac09d906c33/docs/verification/formal/formal-verification.zh-CN.md#surface-proof)。
 
+<a id="bit-profile"></a>
+### 10.21 静态位坐标 · 提案
+
+只对经过核验的局部所有者应用[排位合同](https://github.com/odango-chan/jiesheng-codec/blob/d092f3d2b4197b920a160f73a7d8827de316592b/docs/design/schema/encoding-rules.zh-CN.md#bit-encoding)。[全量清单](https://github.com/odango-chan/jiesheng-codec/blob/d092f3d2b4197b920a160f73a7d8827de316592b/docs/validation/nas/nas-schema-mapping.zh-CN.md#bit-nas)建议使用聚合语法，为 55 个记录选择 PACK。默认关闭。保留固定区域、选择器绑定、字段号及显式枚举载体。下例展示密钥集标识的值声明。模块中保留其原 IE 元数据。
+
+```protobuf
+message NasKeySetIdentifier {
+  option (NAS.PACK) = LOW;
+  uint32 nas_key_set_identifier = 1 [(NAS.F) = { bits: 3 }];
+  bool tsc = 2;
+}
+```
+
+标识占第 1 至 3 位，TSC 占第 4 位。外层 V 使用位置继续决定值位于载体的哪个半字节。分方向适用性和备用半字节均不从排位推出。可选槽位缺席不能移动下一标志。显式锚点的有效 MSB 必须在绑定使用位置前解析。13 处无锚点位宽继续遵循原布局规则。
+
+[重叠分支](https://github.com/odango-chan/jiesheng-codec/blob/d092f3d2b4197b920a160f73a7d8827de316592b/docs/validation/nas/nas-schema-mapping.zh-CN.md#bit-carriers)继续受有效守卫约束。字段序列变化时重新检查别名、保留值和父边界。[BT-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/d092f3d2b4197b920a160f73a7d8827de316592b/docs/verification/formal/formal-verification.zh-CN.md#bit-proof) 在受测快照之外仍待证明。本提案不授权修改快照或生产实现。
+
 ## 11. Source → 通用 Plan → Rust 设计 → 形式化保证
 
 每项 NAS 专属映射都应引用稳定源标识，不另建相互竞争的目录：

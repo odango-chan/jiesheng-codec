@@ -788,6 +788,23 @@ Preserve the field number separately from the IEI. Keep the explicit EAP ceiling
 
 Field 2 of FiveGsRegistrationType keeps its name `for`. Use a typed Python accessor. No change to storage, numbering or protocol bits is implied. The reserved enum value 1 in the cross-language transport test remains outside the positive NAS evidence. Review policy strings, extension consumers and provenance before migration. Keep the four inherited capacity conflicts open. Track [PB-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/47bb7c02aa9fc13162dac664f07eaac09d906c33/docs/verification/formal/formal-verification.md#surface-proof) independently of toolchain success.
 
+<a id="bit-profile"></a>
+### 10.21 Static bit coordinates · PROPOSED
+
+Apply the [allocation contract](https://github.com/odango-chan/jiesheng-codec/blob/d092f3d2b4197b920a160f73a7d8827de316592b/docs/design/schema/encoding-rules.md#bit-encoding) only to verified local owners. The [full census](https://github.com/odango-chan/jiesheng-codec/blob/d092f3d2b4197b920a160f73a7d8827de316592b/docs/validation/nas/nas-schema-mapping.md#bit-nas) recommends the aggregate syntax with opt-in PACK for 55 records. Keep the default off. Preserve the fixed regions, selector bindings, field numbers and explicit enum carriers. The following is the value declaration for the key set identifier. Its original IE metadata stays in the module.
+
+```protobuf
+message NasKeySetIdentifier {
+  option (NAS.PACK) = LOW;
+  uint32 nas_key_set_identifier = 1 [(NAS.F) = { bits: 3 }];
+  bool tsc = 2;
+}
+```
+
+The identifier occupies bits 1 through 3, TSC occupies bit 4. The enclosing V occurrence still determines which half of the carrier holds the value. Neither direction-specific applicability nor a spare nibble follows from allocation. An omitted optional slot does not move the next flag. At an explicit anchor the effective MSB must be resolved before binding an occurrence. Keep the 13 unanchored widths under their existing layout rules.
+
+Retain [overlapping alternatives](https://github.com/odango-chan/jiesheng-codec/blob/d092f3d2b4197b920a160f73a7d8827de316592b/docs/validation/nas/nas-schema-mapping.md#bit-carriers) under their effective guards. Recheck aliases, reserved values and parent limits whenever the field sequence changes. Keep [BT-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/d092f3d2b4197b920a160f73a7d8827de316592b/docs/verification/formal/formal-verification.md#bit-proof) open beyond the tested snapshot. No snapshot edit or production implementation is authorized.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:
