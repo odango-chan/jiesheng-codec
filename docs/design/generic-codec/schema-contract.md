@@ -423,6 +423,8 @@ SequenceOf describes an ordered collection of elements of the same type. Count l
 
 In NAS QoS Rules, the outer IE length bounds the rule list. Each QoS Rule has its own length. The operation code and Packet Filter Count share an octet. The operation code determines packet-filter structure and trailer applicability.
 
+![QoS Rules nested wire layout](qos-rules-layout.svg)
+
 ```mermaid
 flowchart TD
  A["QoS Rules IE value boundary"] --> B["Repeat rules until outer end"]
