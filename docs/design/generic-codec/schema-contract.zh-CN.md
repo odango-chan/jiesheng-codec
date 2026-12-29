@@ -76,6 +76,25 @@ message Plain5gmmHeader {
 
 线缆共三个八位组。第二个八位组高四位为 spare，低四位为 security header type。普通头的 EPD、spare 和 security header type 固定值约束仍须由 Profile 明确声明；本示例未提供完整约束。其他类型的完整可编译示例仍待补齐。
 
+
+### 2.3 语义参数与检查要求
+
+下表规定每类语义必须明确的信息。参数可以由类型定义、字段选项或 Profile 提供，但来源必须唯一。表中列出的是设计要求，不是已实现的 Option 声明。未声明的线缆行为不得由 Load 猜测。
+
+| 语义 | 必须明确的信息 | 必须覆盖的异常与边界 |
+|---|---|---|
+| Boolean / Integer / Enumerated | 位宽、符号、数值映射 | 未知枚举值、越界、零值存在性 |
+| Bits / Octets | 位数或长度来源、位序 | 截断、填充、父边界 |
+| Sequence | 字段顺序、结束条件 | 重叠、遗漏、尾部剩余 |
+| Choice / Selector | 选择值来源、分支映射、消费所有权 | 未知选择值、冲突、越界 |
+| SequenceOf / Count | 元素类型、计数来源、终止方式 | 零计数、无进度、数量不符 |
+| Length / Boundary | 单位、宽度、包含范围、父边界 | 溢出、截断、剩余 |
+| Presence / Condition | M/C/O、识别依据、谓词作用域及用途 | 缺失、未知、前向依赖 |
+| Constraint | 操作数、关系、方向、检查时点 | 违反约束、操作数不可用 |
+| Delegate | 区域、Profile、局部参数、消费合同 | 无界、不支持、消费不符 |
+
+默认值仅在版本化合同明确规定时生效。Protobuf 默认值不自动成为 NAS 线缆默认值。条件、长度和选择值的依赖必须在使用前可用。具体组合规则见第 3～8 节，Load 检查见第 9～16 节。
+
 ## 3. 公共类型与复用
 
 **Registration Request 共享八位组（见本节末尾示例）**
