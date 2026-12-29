@@ -29,6 +29,7 @@
 | Rust API、所有权、错误、资源和精化映射 | [rust-runtime.md](rust-runtime.md) | 提案 / 未授权实施 |
 | Wire/Primitive/Sequence 工程示例 | [wire-primitives-design.md](wire-primitives-design.md) | 工程示例 / 从属于语义合同 |
 | 整体设计评审 | [reviews/generic-design-review-2026-12-28.zh-CN.md](reviews/generic-design-review-2026-12-28.zh-CN.md) | 已评审 / 要求修改 |
+| NAS 七个设计切片组合评审 | [reviews/nas-composition-review-2026-12-29.zh-CN.md](reviews/nas-composition-review-2026-12-29.zh-CN.md) | 已评审 / 要求修改 |
 | 文档一致性审查 | [reviews/document-consistency-audit-2026-12-28.md](reviews/document-consistency-audit-2026-12-28.md) | 部分通过 / 尚有开放项 |
 
 ## 文档职责边界
