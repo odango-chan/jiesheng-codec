@@ -157,6 +157,22 @@ Read [§§4.3.1 and 4.7.1](../schema/semantic-contracts.md) for the two candidat
 
 **RV-02 budget boundary.** With all other limits sufficient, two fixed iterations of one octet each fit an instance cap of two. A cap of one rejects before entering item 2 at bit 8. Rollback leaves no list and one charged instance. If a parent retains 4 live bytes and two sequential children temporarily request 3 and 5, peak is 9 and cumulative allocation is 12. A peak cap of 8 prevents the second allocation.
 
+<a id="complexity-audit"></a>
+### 6.5 What the six forms simplify · PROPOSED
+
+The [closure contract](../schema/semantic-contracts.md#closure) counts an independent execution rule even when hidden in a parameter. Compare the historical vocabulary with new declarations of the same supported meaning. There is no legacy compilation or assumption that historical schedules cost the same.
+
+| Question | Result | What still needs evidence |
+|---|---|---|
+| How many PlanNode alternatives? | Eleven historical names become six executable forms. Five structural forms suffice when there is no external call. | This counts grammar cases only. It says nothing about source line count, plan size or running time. |
+| How many decisions must authors make? | An ordered field needs no duplicate position. A declared optional value needs no synthetic tag. Entry and local selection share a relation. | Direction, framing, aliases, unknown handling and lossless replay still require protocol evidence. No measured reduction in authored source size. |
+| Which execution paths can be shared? | C4 uses one selection and result mechanism for variants, slots and entries. C1 owns raw byte values. Typed calls reuse frame and rollback logic. | Selection modes, scope isolation, retention and predicate timing still have separate cases. A shared implementation must pass all of them. |
+| Which responsibilities moved? | Tail calls are visible graph edges. C6 owns ranked classification and recovery. C2 owns the metered checks. The result map no longer controls body execution. | The graph can have more edges and Load has more validation work. Distinct error priorities and accounting cases remain. |
+
+**Concrete comparison.** With a malformed first singleton and a valid alias second, counting kept values would accept the second. Counting physical occurrences excludes it. Both designs could use a single Repeat tag. Only the second preserves the declared First(1) observation. Conversely an extra lookup in an otherwise correct table can fail a budget. Neither optimization follows from a smaller node count.
+
+**Verdict.** The design removes duplicate ways to express layout and select a target. It localizes each transition so it can be proved once per owner and reused under explicit premises. Total implementation and proof complexity remain unmeasured. Before claiming a net reduction compare equally supported declarations under identical budgets. Record effective rows, dependency and call edges, distinct action and failure sites, proof cases, peak live state and work. Include rejected paths and worst-case repetition. A callback that restores an unrestricted interpreter invalidates the reduction.
+
 ## 7. From local lemmas to the whole design
 
 Use S for the source, D for the bound plan, d for direction, x for input and Q for budget. Src and Plan denote independent relations. Never generate both expectations with one translator. Observation O covers values or bytes, presence, retained information and end on success, or stage, class and location on failure. Compare sets when multiple outcomes are permitted.

@@ -550,18 +550,20 @@ Encode 时，Root 输出缓冲区属于本次调用私有状态。任何后代�
 Sequence 终止策略只能是：
 - ExactEnd：最终 Cursor 必须等于 parent.end；
 - ReturnRemainder：将精确未消费 Region 返回父节点；仅当父节点声明如何消费/保留时合法；
-- ExplicitRemainder(child)：在 [finalCursor,parent.end) 上执行声明的 remainder 子节点，并要求它满足自身精确边界合同。
+- ExplicitRemainder：在 [finalCursor,parent.end) 上执行声明的 remainder 子节点，并要求它满足自身精确边界合同。
 
 Root 上不能静默接受 ReturnRemainder：公共消息/framing API 必须显式暴露 remainder，或按 Root framing 合同拒绝。
 
 ### 18.6 面向 Rust 的执行接口
 
-示意内部接口：
+以下示意接口使[尾部边和有序检查](../schema/semantic-contracts.zh-CN.md#closure)在图校验时可见。
 
 ```rust
 struct SequencePlan {
     children: Vec<PlanNode>,
     tail: SequenceTailPolicy,
+    tail_edge: Option<TailEdge>,
+    checks: Vec<ExitCheck>,
 }
 
 struct DecodeOutcome {

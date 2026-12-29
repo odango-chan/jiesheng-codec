@@ -507,6 +507,28 @@ Let D be an admitted directional declaration and L(D) its lowering. At every obs
 
 Of 500 bounded reads at four bases, delaying the bound until after access changed 80 observations. Check 5,180 send measurements including counts 255 and 256. Compare 3,279 saturated folds with direct indexed counts, including excluded occurrences. The [NAS shape checks](../../validation/nas/nas-schema-mapping.md#basis-nas) exercise local equations only. The finite run does not cover full descriptors, short-circuit expression trees, every resource dimension, real calls, recovery or Rust. IR-P1–P6 are open. No mechanized minimality theorem follows.
 
+<a id="closure-proof"></a>
+### 12.17 Parameter closure and cost of composition · PROPOSED
+
+Refine IR-P5/P6 using [closed domains](../../design/schema/semantic-contracts.md#closure), [Load checks](../../design/schema/compilation-design.md#ld-param), [execution sites](../../design/generic-codec/rust-runtime.md#closure-runtime) and [NAS cases](../../validation/nas/nas-schema-mapping.md#closure-nas). Keep the directional source relation and cost schedule independent of the implementation. Parameter closure is an admission theorem, not a claim that every existing source fits.
+
+For a well-formed plan define Sites by traversing every typed edge and instantiating the fixed actions permitted at each owner. Include denied, exceptional and local recovery transitions. At runtime an action instance also carries its phase and physical path. Require every emitted effect to belong to Sites with one owner. Prove conversely that every required source action has a matching site on its selected path. This second direction excludes an implementation that simply refuses all work. Absence of an execution tag alone proves neither property.
+
+| ID | Lemma and induction | Counterexample |
+|---|---|---|
+| CL-P1 · T0/T1 | Induct on the typed graph and phase dependencies. Check references, all tail edges, operator bounds and shared helpers. No parameter can create a call. | A tail that calls an ancestor or two references that double the unfolded cost at each level. |
+| CL-P2 · T2/T4–T7 | Induct on ordered evidence and selected row. Prove boundary derivation, reverse admissibility, one acquisition per claim and no transfer on incomplete evidence. | A truncated key becomes a miss or a row consumes the same prefix again. |
+| CL-P3 · T3–T6 | Induct on local tail and ordered checks, then finite projection length. Match first witness, visit charges and recoverable rule identity. | Early rejection from a streaming fold hides a later body fault. |
+| CL-P4 · T3–T7 | Induct on the remaining physical count or extent. Match ranks before body, local rollback, retained values, terminal residual and outgoing identity permutation. | A bad first alias promotes a second. A terminal skip pays count debt or equal payloads mask a missing identity. |
+| CL-P5 · T5/T6/T8 | Compose by continuation and checkpoint depth. Relate all eight budget dimensions, coverage, reservations, peaks, retained diagnostics, external trace and root publication at every prefix. | A helper probes twice, refunds a failed body, catches exhaustion or returns a tentative slot after ancestor failure. |
+| CL-P6 · T0–T8 | For each proposed fusion, specialization or sharing, prove two-way trace inclusion for the same admitted observations and interface responses. Count graph and proof cases separately from execution costs. | Same bytes and node count with different first refusal, ownership, retained data or external calls. |
+
+**Proof sketch.** Induct first on acyclic plan height including tail children. Use a nested decreasing measure for C6 and structural induction for expressions, ordered checks and bounded folds. At each step match the enabled action, its prerequisites and the entire demand. A denied charge matches before the effect. A local recovery matches the checkpoint and progress obligation. A terminal fault unwinds with identical spent usage. For C10 assume the same contracted response and bound. Silent projections may stutter only when total, uncharged and invisible to all continuations. Apply §16.4 of the semantic contracts separately to each direction.
+
+**Finite evidence.** A synthetic checker accepts 108 data combinations, rejects 540 injected parameter operations and 540 invalid edge or shared-layer combinations, and tests 108 progress decisions. Compare a direct physical-prefix relation with an incremental ranked plan on seven symbols, lengths 0–4, count and exhaustion modes. All 5,602 event sequences match. A shared executor checks 68,917 budget cases and 1,450 ancestor aborts. Each non-fault event costs one model step. A probe covers one octet, a completed frame adds another and a terminal residual covers one. Check 3,069 outgoing order and capacity cases. Four mutations distinguish retained-only rank, incomplete key fallback, early exit and a duplicate probe. These counts describe different and overlapping test domains.
+
+The finite checker exercises a toy subset. It does not execute the compiler, exhaust all operators, prove the full ledger, compare production performance or discharge CL-P1–P6. See [complexity assessment](../../design/generic-codec/grammar-coverage.md#complexity-audit).
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

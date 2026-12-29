@@ -369,8 +369,8 @@ Load 完备性以 SourceWF 和有限支持 Profile 为前提，不要求接受�
 ```
 PlanNode :=
   Primitive(PrimitiveSpec)
-| Sequence(NonEmptyList PlanNode, SequenceTailPolicy, List ExitCheck)
-| BoundedRegion(BoundarySpec, PlanNode, TailPolicy)
+| Sequence(NonEmptyList PlanNode, SequenceTailPolicy, Optional TailEdge, List ExitCheck)
+| BoundedRegion(BoundarySpec, PlanNode, TailPolicy, Optional TailEdge)
 | Choice(SelectorSpec, NonEmptyList Branch, ChoiceResult)
 | Repeat(RepeatSpec, PlanNode, ResultBinding)
 | Delegate(InterfaceId, LengthSpec, InterfaceContract)
@@ -389,6 +389,41 @@ PlanNode :=
 **Length 与 Condition：** 它们是类型化表达式/参数，不是独立执行构造器。其求值有独立语义，并由 BoundedRegion、Repeat、Choice 或 Primitive 使用。
 
 **Scope：** Scope 是值和事实的身份/解析规则，不是线上操作；由类型化引用和执行事实环境查询表示。
+
+<a id="closure"></a>
+#### 3.2.1 参数域与公共合同闭包 · 提案
+
+**判据。** 每个准入操作的每项作用都有唯一所有者和调度位置。每个可能的调用在计划图中可见。每种参数有封闭类型和有限的求值规则。若只删除名称，却在选项里保留独立解释器，则不满足判据。以下限制针对新声明细化 §3.1，无需旧 Schema 前端。
+
+```text
+TailEdge = (site, PlanNode)
+CheckOp = ScalarTest | AtMostOne | AdjacentPairs | FollowedBy | Threshold
+RepeatSpec = (stop, minimum, occurrencePolicy, terminalPolicy)
+stop = FixedCount | DerivedCount | RegionExhaustion | ExplicitTerminator
+occurrencePolicy = Strict(limits) | Classified(frame, ranks, events)
+terminalPolicy = StrictEnd | FinishTail(residualTest, rule)
+outputOrder = Declared | CheckedInput | Canonical
+```
+
+这些是类型族，必须满足下文及 §4 的参数约束。策略、行、路径或标识符不能携带 PlanNode、表达式扩展或未列出的回调。分支、消息引用和尾部子项均为图中的边。Load 枚举全部边，检查类型和后继位置，拒绝环。只有 C6 可以重复执行正文。C10 的外部端点单独绑定。复用定义不合并执行位置。
+
+**表达式边界。** 允许类型化常量、作用域内可用事实、已检跨度或测量观察、固定掩码投影、比较、有序布尔运算、有限表映射及带声明单位的受检整数运算。各算子须绑定确切的宽度、溢出、舍入、可用性、求值顺序及计费规则。部分求值可能得到不可用或非法结果。有限无环表达式仍可能求值过早。限制深度、展开后的访问量及中间值大小，计入共享子式的重复使用。拒绝未绑定算子。可失败或计费的探测、子项测量、列表折叠及查询都须有可见的所有者步骤。表达式仅使用所得证据。缓存不能改变首错或首次拒付。
+
+| 参数 | 允许的信息 | 所有者和禁止行为 |
+|---|---|---|
+| SelectorSpec | 有序类型化证据、有限谓词、模式、行标识及一个声明的未命中行或拒绝。行指向已检分支或无值结果。 | C4 负责探测、选行和移交。拥有的前缀只消费一次，视图不推进。证据不完整不能走未命中。禁止重试、任意跳转、隐藏正文及按行顺序推断优先级。 |
+| BoundarySpec | 已检长度源、单位、原点、包含规则、算术限制及对唯一终点策略的引用。 | C3 调度取证或证据复用、测量、包含检查、子项和尾部处理。前缀由唯一指定的读写者访问。禁止跳转、递归测量、隐式消费及冲突的尾部策略。 |
+| ExitCheck | 有序带守卫引用及作用于所有者指定投影的 CheckOp。Threshold 采用 §4.3.2 的封顶 CountWhere 折叠及固定比较或有限布尔组合。 | C2 在声明阶段执行检查。按有限向下路径访问已完成的数据，不递归执行计划。保留访问、首个见证和错误顺序。禁止提前控制、任意迭代器、写入和捕获。 |
+| RepeatSpec | 唯一停止依据、最小值、适用的标记所有权、按序号分类的出现规则及有限局部事件行。 | C6 按 §4.7.1 负责尝试、停止、Keep、Skip 及终止性 FinishTail。只有已映射且范围已证的可恢复事件可局部撤销子项。禁止重试、扫描重同步及按整类错误捕获。 |
+| ResultBinding | 有序列表或字段标识、单值/列表/可选形状，以及声明顺序、已检输入排列或静态确定的规范顺序。 | C6 在 Keep 时暂存投影，发送前验证顺序并生成写出次序。禁止谓词、比较器回调、替换、重新分类、重新解析或静默丢失。 |
+
+**限定子域。** ScalarTest 只对已取证字段使用上述类型化表达式。分类行是有限元组，含阶段、字段或未命中、有界序号区间、可选的特定规则事件及优先级，结果取自所有者的固定动作。外框引用只指向已检定界证据，不能指向另一解析器。每个准入事件须有唯一有效结果，未匹配故障一律传播。仅 RegionExhaustion 可使用 FinishTail，其余量测试使用已证事实，不得搜索新终点。CheckedInput 须验证可发送出现身份的排列，并保持重复字段内声明要求的顺序。Canonical 按固定字段顺序稳定排列各次出现，不能调用用户比较函数。
+
+**消除重叠。** C4 行只标识长度形式及选定的区域绑定，不能另行执行一套边界求值。在 C6 内，C4 给出命中行或完整未命中。所属外框只建立一次跨度。仅 C6 分类该出现并提交其序号。正文前的 Skip 只消费获准跨度。在 C6 外，有界无值处置归声明它的 C4 使用点。别名须先解析为稳定字段再计序号。First(N) 计算物理出现，含忽略项。结果映射只接收已提交的 Keep 贡献，仍带物理序号。被排除项没有可投影的值。每个事件只绑定一个恢复所有者。投影不能消费或丢弃线上字节。
+
+**尾部及调用闭包。** SequenceTailPolicy 与 TailPolicy 只保存标签。ExplicitRemainder 要求所属 C2 或 C3 恰有一条类型化 TailEdge，在该层退出前对剩余跨度执行一次。其余标签禁止该边。IgnoreSuffix 是无子项的有界接收处置（§4.4）。普通余量值使用真实子边。拒绝藏于策略内或指回祖先的边。ChoiceResult 是固定的行投影。PrimitiveSpec 不能安装内部解码器。InterfaceContract 不能提供任意回退或重启控制。
+
+**公共合同。** 公共层可以检查边界、求值固定表达式、维护事实、路径、掩码、覆盖与预算、暂存作用、记录诊断，并按请求提交或撤销作用域。不得自主探测、选择目标、推进游标、启动正文、决定恢复、调用外部 Codec 或提前发布。每个可观察请求都携带所有者、操作、位置、实例路径、阶段及规则。按 §§6–7 的顺序检查前提和费用。计入失败探测、投影工作、出现尝试、有界遍历、预留及清理。同一动作不得重复扣费。各收费查询、比较、投影、合并或访问都要列出计费位置。§4.6.1 不会失败的布尔结果映射不增加查询。终止故障保留已耗工作、覆盖及峰值，释放存活状态并撤回暂存导出及输出。
 
 ### 3.3 Primitive 规格
 
@@ -460,7 +495,7 @@ NAS-R01 中跳过的区间由外层 Repeat 持有。即使结果为 Absent，Rep
 SequenceTailPolicy 只能是：
 - ExactEnd：要求最终 Cursor = parent.end；
 - ReturnRemainder：将 [finalCursor,parent.end) 返回父节点，父节点必须显式消费或保留；
-- ExplicitRemainder(child)：执行声明的 remainder 子节点，要求其精确消费到 parent.end。
+- ExplicitRemainder：执行声明的 remainder 子节点，要求其精确消费到 parent.end。
 
 Root 上只有在公共 framing 合同明确暴露或处理 remainder 时，才允许 ReturnRemainder。
 
@@ -472,7 +507,7 @@ Sequence 是连续 Cursor 布局的组合构造器。若无法从当前游标和
 
 ### 4.3.1 RV-04 · 作用域退出
 
-`ExitCheck = (RuleId, directions, typed predicate, ordered references)`。Load 将引用绑定到词法槽及实例路径规则。歧义、无界搜索、用退出结果控制先前消费均拒绝。分支汇合时，无条件可用事实取交集。读取分支私有值前须检查存在性。
+`ExitCheck = (RuleId, directions, CheckOp, ordered references)`。Load 将引用绑定到词法槽及实例路径规则。歧义、无界搜索、用退出结果控制先前消费均拒绝。分支汇合时，无条件可用事实取交集。读取分支私有值前须检查存在性。
 
 尾部检查后、提交作用域前按声明顺序求值。Decode 的值和存在性检查读取有效字段。顺序检查须指定读取完整分帧的键或有效键（§4.7.1）。Encode 检查拟发送的投影。真值消费零位。假值返回 `InvalidConditionState`，附规则与首个违规路径。依赖不可用时报错。失败丢弃暂存写入、导出与保留字节，保留计费。
 
@@ -517,7 +552,7 @@ B ∈ EbiOccurrences     ⇔  0 ≤ |B| ≤ 15
 
 ### 4.4 BoundedRegion 与长度语义
 
-BoundarySpec 包含源表达式、单位（Bit 或 Octet）、原点（长度前缀之后、字段起点、父起点或其他显式 Anchor）、包含策略（前缀/头部/尾部）、算术宽度和溢出策略、精确性策略及最大允许长度。
+BoundarySpec 包含源表达式、单位（Bit 或 Octet）、原点（长度前缀之后、字段起点、父起点或其他显式 Anchor）、包含策略（前缀/头部/尾部）、算术宽度和溢出策略、对所有者精确性策略的引用及最大允许长度。
 
 `evalLen(C,Env)` 返回 Known(n)、Unknown(reason) 或 Invalid(error)。Unknown 不能转换成 0。
 
@@ -531,7 +566,7 @@ Decode 读取前缀，并分别确定 prefixEnd、childStart、childEnd、contai
 
 三种策略成功后，BoundedRegion 都返回父 Cursor containerEnd。任何策略都不得静默忽略尾部 Bit。不允许部分消费时必须拒绝。
 
-**NAS-R01。** Profile 可在接收方向使用 `ExplicitRemainder(IgnoreSuffix)`。类型化布局须确定结束于 p 的完整有效前缀，并明确允许额外位。提交前缀值，对非空 [p,childEnd) 计费并记录，消费至 childEnd。必需前缀不足或旧版布局未经核实时不得使用。子项失败和 Encode 均不得使用。
+**NAS-R01。** Profile 可在接收方向使用 `IgnoreSuffix`。类型化布局须确定结束于 p 的完整有效前缀，并明确允许额外位。暂存前缀值，对非空 [p,childEnd) 计费并记录，消费至 childEnd。必需前缀不足或旧版布局未经核实时不得使用。子项失败和 Encode 均不得使用。
 
 Encode 独立计量所选子项和声明的发送余部。按 BoundarySpec 确定原点、包含范围、单位及前缀归属。非派生输入前缀须与计量结果一致。派生字段适用下述合同。区域包含、精确性、检查算术及截断拒绝的证明独立于输入适配器。
 
@@ -612,7 +647,7 @@ i = kept_i + excluded_i
 #### 4.5.1 键与决策
 
 ```text
-SelectorSpec = (nonempty ordered components, cases, mode, onMiss)
+SelectorSpec = (nonempty ordered components, cases, mode, onMissRow)
 key = (eval(c1), …, eval(ck))
 decision = (CaseId, optional BranchId, lengthForm, regionRule, ownership, disposition)
 lengthForm = NoLength | Prefix(width, unit, origin) | Bound(reference)
@@ -624,7 +659,7 @@ lengthForm = NoLength | Prefix(width, unit, origin) | Bound(reference)
 
 Unique 模式要求可达完整键上的谓词互斥。对同一字的两个掩码模式，若匹配值已按掩码归一化，则存在交集当且仅当 `((v1 XOR v2) AND m1 AND m2) = 0`。报告冲突前还要检查其他分量及值域限制。Priority 模式必须显式给出全序，取第一个为真的情况。扣除更早情况后检查有效域。不得从声明顺序推定优先级。
 
-先唯一选行，再求值依赖该行的存在性、长度宽度或分支。所有消费者引用同一 CaseId。检查所选前缀或边界后再应用 regionRule。无 L、线上 L 为零、值为空是不同观察。无值动作没有 BranchId。只有**完整且未命中的键**才能使用 onMiss。可绑定拒绝（UnknownWireDiscriminator）、显式有界保留或获准跳过（§4.7.1）。匹配歧义、已知行未支持、选中值畸形或资源失败都不得改选其他情况。
+先唯一选行，再求值依赖该行的存在性、长度宽度或分支。所有消费者引用同一 CaseId。检查所选前缀或边界后再应用 regionRule。无 L、线上 L 为零、值为空是不同观察。无值动作没有 BranchId。只有**完整且未命中的键**才能使用 onMissRow。可绑定拒绝（UnknownWireDiscriminator）、显式有界保留或获准跳过（§4.7.1）。匹配歧义、已知行未支持、选中值畸形或资源失败都不得改选其他情况。
 
 #### 4.5.2 共享区间
 
@@ -725,7 +760,9 @@ Decode 返回有序投影。即使投影后索引不连续，InstancePath 仍保
 
 ### 4.7.1 RV-05 · 出现序列与字段投影
 
-**NAS-R01 · 提案 · RV-02/03/05/07。** C6 使用 `ResultBinding = OrderedList | Occurrences(keyMap, multiplicity, unknownPolicy, outputOrder)`。两种形式均由 RepeatSpec 携带接收策略。普通列表和分派默认使用 Strict，拒绝超额单值、没有回退的未知键及非法残尾。要求恢复的 Profile 必须显式绑定策略。注册的不透明回退按声明保留数据。仅忽略一项不保证能够回放。
+**NAS-R01 · 提案 · RV-02/03/05/07。** C6 使用 `ResultBinding = OrderedList | Occurrences(slotMap, slotShape, outputOrder)`。两种形式均由 RepeatSpec 携带接收策略。普通列表和分派默认使用 Strict，拒绝超额单值、没有回退的未知键及非法残尾。要求恢复的 Profile 必须显式绑定策略。注册的不透明回退按声明保留数据。仅忽略一项不保证能够回放。
+
+RepeatSpec 中的 C6 出现策略负责重数限制及已分类未知项的处置。C4 解析作用域键和别名。[参数闭包](#closure)将这些决定与槽投影分开。
 
 <a id="receive-policy"></a>
 

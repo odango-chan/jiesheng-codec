@@ -541,17 +541,19 @@ For Encode, the root output buffer is private to the call. If any descendant fai
 Sequence terminal policy is one of:
 - ExactEnd: final cursor must equal parent.end;
 - ReturnRemainder: return the exact unconsumed region to the parent; legal only when the parent declares how it will consume/retain it;
-- ExplicitRemainder(child): execute the declared remainder child over [finalCursor,parent.end), and require that child to satisfy its own exact boundary contract.
+- ExplicitRemainder: execute the declared remainder child over [finalCursor,parent.end), and require that child to satisfy its own exact boundary contract.
 
 At the root, ReturnRemainder is not silently accepted: the public message/framing API must either expose the remainder explicitly or reject it under the root framing contract.
 
 ### 18.6 Rust-facing execution interface
 
-Illustrative internal interfaces:
+The illustrative interface keeps [the tail edge and ordered checks](../schema/semantic-contracts.md#closure) visible to graph validation.
 
     struct SequencePlan {
         children: Vec<PlanNode>,
         tail: SequenceTailPolicy,
+        tail_edge: Option<TailEdge>,
+        checks: Vec<ExitCheck>,
     }
 
     struct DecodeOutcome {

@@ -432,6 +432,13 @@ Keep OPTIONAL and the distinction between Absent and Present. Declare the field 
 
 For a flag followed by an optional number, a clear flag allows absence, while a set flag requires the number even when it is zero. If the flag is transmitted, its declared owner still reads or writes it. A completed-value constraint may reject a conflicting pair. It cannot supply a flag that is unavailable when deciding whether to read the number. See [admission](compilation-design.md#ld-basis).
 
+<a id="parameter-source"></a>
+### 2.6.9 What an author must declare · PROPOSED
+
+Declare the selector evidence, length unit and origin, constrained value relation, repeat stop, recovery permission and required output order where they affect the protocol. Leave branch addresses, iteration counters, cost sites, coverage maps and rollback machinery to Load and the runtime. A value constraint cannot install a reader or a recovery action. For example, a declaration that limits a projected list to one value says nothing about consuming a second framed occurrence. The receive policy must independently authorize that consumption.
+
+The [parameter closure check](compilation-design.md#ld-param) adds no executable author extension. An unsupported relationship needs an explicit design review. Neither an embedded script nor an old Schema rule is a fallback.
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

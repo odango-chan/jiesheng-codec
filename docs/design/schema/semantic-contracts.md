@@ -360,8 +360,8 @@ The candidate closed grammar is:
 
     PlanNode :=
       Primitive(PrimitiveSpec)
-    | Sequence(NonEmptyList PlanNode, SequenceTailPolicy, List ExitCheck)
-    | BoundedRegion(BoundarySpec, PlanNode, TailPolicy)
+    | Sequence(NonEmptyList PlanNode, SequenceTailPolicy, Optional TailEdge, List ExitCheck)
+    | BoundedRegion(BoundarySpec, PlanNode, TailPolicy, Optional TailEdge)
     | Choice(SelectorSpec, NonEmptyList Branch, ChoiceResult)
     | Repeat(RepeatSpec, PlanNode, ResultBinding)
     | Delegate(InterfaceId, LengthSpec, InterfaceContract)
@@ -379,6 +379,41 @@ See [the minimum and its assumptions](#minimal-core) for message edges, byte seq
 **Length and Condition:** these are typed expressions/parameters, not free-standing execution constructors. Their evaluation has independent semantics and is consumed by BoundedRegion, Repeat, Choice, or Primitive.
 
 **Scope:** scope is an identity/resolution discipline on values and facts, not a wire operation. It is represented in typed references and execution fact-environment lookup.
+
+<a id="closure"></a>
+#### 3.2.1 Parameter and shared contract closure · PROPOSED
+
+**Criterion.** For each admitted operation, every effect has one owner and one scheduled site. Each possible call is visible in the plan graph. Each parameter has a closed type and a finite evaluation rule. Removing a name while leaving an independent interpreter in an option fails this test. The following restrictions refine §3.1 for new declarations. No old Schema front end is required.
+
+```text
+TailEdge = (site, PlanNode)
+CheckOp = ScalarTest | AtMostOne | AdjacentPairs | FollowedBy | Threshold
+RepeatSpec = (stop, minimum, occurrencePolicy, terminalPolicy)
+stop = FixedCount | DerivedCount | RegionExhaustion | ExplicitTerminator
+occurrencePolicy = Strict(limits) | Classified(frame, ranks, events)
+terminalPolicy = StrictEnd | FinishTail(residualTest, rule)
+outputOrder = Declared | CheckedInput | Canonical
+```
+
+These are type families. The arguments and constraints below and in §4 are mandatory. A policy, row, path or identifier cannot contain a PlanNode, expression language extension or unlisted callback. Branches, message references and tail edges are graph edges. Load enumerates them, validates types and continuation sites, and rejects cycles. Only C6 may repeat a body. The external endpoint of C10 remains separately bound. Reuse of a definition does not merge execution sites.
+
+**Expression boundary.** Use typed literals, scoped available facts, checked span or measure observations, fixed mask projections, comparisons, ordered Boolean operators, finite table maps and checked integer arithmetic with declared units. Bind each operator to its precise width, overflow, rounding, availability, evaluation order and cost rule. A partial result can be unavailable or invalid. A finite acyclic expression can still be ill-timed. Cap depth, expanded visits and intermediate sizes, including repeated use of shared terms. Reject any unbound operator. A probe, child measurement, list fold or lookup that can fail or charge has a visible owner step. Expressions may consume the resulting evidence only. Caching may not change the first fault or refusal.
+
+| Parameter | Permitted information | Owner and excluded behavior |
+|---|---|---|
+| SelectorSpec | Typed ordered evidence, finite predicates, mode, row IDs and one declared miss row or reject. A row names a checked branch or a non-value outcome. | C4 owns probes, row selection and transfer. An owning prefix is consumed once. A view advances nothing. Incomplete evidence never reaches miss. No retry, arbitrary destination, hidden body or priority inferred from row order. |
+| BoundarySpec | Checked length source, units, origin, inclusion, arithmetic limits and a reference to the single selected end policy. | C3 schedules acquisition or use of evidence, measure, containment, child and settlement. Prefix access uses a single designated writer or reader. No seek, recursive measurement, implicit consumption or conflicting tail policy. |
+| ExitCheck | Ordered guarded references and CheckOp over the owner's named projection. Threshold uses the capped CountWhere fold of §4.3.2 and a fixed comparison or finite Boolean combination. | C2 runs checks in the declared phase. Traversal uses finite downward paths over completed data, without recursion into plans. Preserve visits, first witness and error order. No early control, arbitrary iterator, write or catch. |
+| RepeatSpec | Exactly one stop basis, minimum, marker ownership where applicable, ranked occurrence rules and finite local event rows. | C6 owns attempts, stop, Keep, Skip and terminal FinishTail under §4.7.1. Only a mapped recoverable event with certified extent may unwind a child locally. No retry, resynchronization scan or error-class wildcard. |
+| ResultBinding | Ordered list or field IDs, singleton/list/optional shapes and declared order, checked input permutation or a statically fixed canonical order. | C6 stages projection on Keep. It validates outgoing order and derives the emission schedule before writing. No predicate, comparator callback, replacement, reclassification, reparse or silent loss. |
+
+**Bound the subdomains.** ScalarTest uses only the typed expression fragment above on already acquired fields. A classification row is a finite tuple of phase, field or miss, bounded rank interval, optional rule-specific event and priority, with an outcome from the owner's fixed actions. A frame reference points to checked framing evidence. It cannot name another parser. Require one effective outcome for each admitted event and propagate all unmatched faults. FinishTail is available only under RegionExhaustion. Its residual test uses certified evidence and cannot search for a new end. For CheckedInput, validate a permutation of eligible indexed occurrences. Preserve the required order within repeated fields. Canonical uses a fixed field order with stable occurrences, never a user comparison routine.
+
+**Resolve overlaps once.** The C4 row identifies the length form and selected region binding. It cannot run a second boundary evaluator. When inside C6, C4 identifies a matched row or a complete miss. The owning frame establishes the span once. C6 alone classifies that occurrence and settles its ordinal. A pre-body Skip consumes only the authorized span. Outside C6 a bounded non-value disposition belongs to its declared C4 site. The alias key resolves to a stable field before rank. First(N) counts physical occurrences including ignored ones. The result mapping sees only committed Keep contributions, with physical indices. An excluded item has no value to project. Bind one recovery owner per event. Never let projection consume or drop wire bytes.
+
+**Tail and call closure.** SequenceTailPolicy and TailPolicy are tags. ExplicitRemainder requires exactly one typed TailEdge on C2 or C3, executed once in the remaining span before that owner's exit. All other tags forbid the edge. IgnoreSuffix is a bounded receive disposition with no child (§4.4). An ordinary remainder value uses a real child edge. Reject an edge hidden in a policy or referencing an ancestor. ChoiceResult is a fixed row projection. PrimitiveSpec cannot install an inner decoder. InterfaceContract cannot supply arbitrary fallback or restart control.
+
+**Shared contracts.** The common layer may check bounds, evaluate the fixed expressions, maintain facts, paths, masks, coverage and budgets, stage effects, record diagnostics and commit or unwind the requested scope. It cannot independently probe, choose a target, advance a cursor, start a body, prescribe recovery, invoke an external codec or publish early. Each observable request carries its owner, operation, site, indexed path, phase and rule. Check prerequisites and charges in §§6–7 order. Include failed probes, projection work, occurrence attempts, bounded traversal, reservations and cleanup. No double debit for the same action. Each charged lookup, comparison, projection, merge or visit has an explicit cost site. The infallible Boolean result map of §4.6.1 adds no lookup. Terminal failure preserves spent work, coverage and peaks. It releases live state and retracts provisional exports and output.
 
 ### 3.3 Primitive specification
 
@@ -443,7 +478,7 @@ Each child receives exactly the previous child's returned cursor. A C4 absence d
 
 For NAS-R01 the enclosing Repeat owns any skipped span. Its cursor delta includes that span even when the resulting presence is Absent. A zero-width C4 absence cannot own it.
 
-SequenceTailPolicy is one of: ExactEnd (require final cursor = parent.end); ReturnRemainder (return [finalCursor,parent.end) to the parent, which must explicitly consume or retain it); or ExplicitRemainder(child) (execute a declared child over the exact remainder and require it to finish at parent.end). At the root, ReturnRemainder is accepted only if the public framing contract explicitly exposes or handles the remainder.
+SequenceTailPolicy is one of: ExactEnd (require final cursor = parent.end); ReturnRemainder (return [finalCursor,parent.end) to the parent, which must explicitly consume or retain it); or ExplicitRemainder (execute a declared child over the exact remainder and require it to finish at parent.end). At the root, ReturnRemainder is accepted only if the public framing contract explicitly exposes or handles the remainder.
 
 Encode composition unions child WriteMaps only when each physical bit has one PrimaryWriterId. At the root, every bit inside the declared message output extent must be field-owned, a declared reserved constant, or supplied by an explicitly supported preservation policy; holes are not silently zero-filled. A remainder outside the message extent is governed by the parent framing contract, not treated as an output-bit owner.
 
@@ -453,7 +488,7 @@ Composition theorem: if all applicable exit checks hold, every child satisfies i
 
 ### 4.3.1 RV-04 · Scope exit
 
-`ExitCheck = (RuleId, directions, typed predicate, ordered references)`. Load binds references to lexical slots and an instance path rule. It rejects ambiguous bindings, unbounded lookups and exit results that control earlier consumption. At a branch join, unconditional facts are the intersection of available facts. A branch-local value needs a presence guard.
+`ExitCheck = (RuleId, directions, CheckOp, ordered references)`. Load binds references to lexical slots and an instance path rule. It rejects ambiguous bindings, unbounded lookups and exit results that control earlier consumption. At a branch join, unconditional facts are the intersection of available facts. A branch-local value needs a presence guard.
 
 Evaluate in declared order after the tail check and before committing the scope. On Decode, value and presence checks use effective fields. An order check must bind either framed keys or effective keys (§4.7.1). On Encode check the proposed outgoing projection. True consumes zero bits. False returns `InvalidConditionState` with the rule and first offending path. Unavailable dependencies are errors. Failure discards staged writes, exports and retained bytes. Charges survive.
 
@@ -498,7 +533,7 @@ The first equivalence uses universal quantification over each complete list befo
 
 ### 4.4 BoundedRegion and length semantics
 
-BoundarySpec contains source expression, unit (bits or octets), origin (after prefix, at field start, parent start, or another explicit anchor), inclusion policy (prefix/header/trailer), arithmetic width and overflow policy, exactness policy, and maximum permitted length.
+BoundarySpec contains source expression, unit (bits or octets), origin (after prefix, at field start, parent start, or another explicit anchor), inclusion policy (prefix/header/trailer), arithmetic width and overflow policy, a reference to the owner’s exactness policy, and maximum permitted length.
 
 Let evalLen(C,Env) return Known(n), Unknown(reason), or Invalid(error). Unknown is never coerced to zero.
 
@@ -508,7 +543,7 @@ Decode reads the prefix and defines prefixEnd, childStart, childEnd, and contain
 
 For Exact policy, success requires childConsumedEnd = childEnd. For AllowTrailingOpaque, [childConsumedEnd,childEnd) is returned as retained opaque data. For ExplicitRemainder, a declared remainder child must consume exactly [childConsumedEnd,childEnd). In all three cases, the successful BoundedRegion returns parent cursor containerEnd; no policy silently ignores trailing bits. If partial consumption is not permitted, reject.
 
-**NAS-R01.** A Profile may supply `ExplicitRemainder(IgnoreSuffix)` on receive. A typed layout must identify a complete valid prefix ending at p and authorize the extra bits. Commit its value, charge and record [p,childEnd) when nonempty, then consume through childEnd. A short required prefix or an unverified legacy layout cannot use this rule. Never apply it to a failed child or to Encode.
+**NAS-R01.** A Profile may supply `IgnoreSuffix` on receive. A typed layout must identify a complete valid prefix ending at p and authorize the extra bits. Stage its value, charge and record [p,childEnd) when nonempty, then consume through childEnd. A short required prefix or an unverified legacy layout cannot use this rule. Never apply it to a failed child or to Encode.
 
 Encode measures the selected child and any declared send remainder independently. Use BoundarySpec for origin, inclusion, unit and prefix ownership. Validate a non-derived input prefix against that measure. For derived fields apply the contract below. Prove containment, exactness, checked arithmetic and rejection of truncation independently of the input adapter.
 
@@ -589,7 +624,7 @@ With unrestricted counts and excess there are `floor(R/w)+1` arithmetic splits. 
 #### 4.5.1 Key and decision
 
 ```text
-SelectorSpec = (nonempty ordered components, cases, mode, onMiss)
+SelectorSpec = (nonempty ordered components, cases, mode, onMissRow)
 key = (eval(c1), …, eval(ck))
 decision = (CaseId, optional BranchId, lengthForm, regionRule, ownership, disposition)
 lengthForm = NoLength | Prefix(width, unit, origin) | Bound(reference)
@@ -601,7 +636,7 @@ Resolve components in dependency order within the current instance. Decode may o
 
 In Unique mode require disjoint predicates on reachable complete keys. For masked patterns on one word, with values already masked, intersection is possible exactly when `((v1 XOR v2) AND m1 AND m2) = 0`. Check other components and domain restrictions before reporting a conflict. Priority mode requires an explicit total order and chooses the first true case. Check effective domains after subtracting earlier cases. Never infer priority from declaration order.
 
-Select a single row before evaluating any dependent presence, length width or branch. All consumers reference the same CaseId. Apply regionRule after checking the selected prefix or bound. A missing L, an encoded zero L and an empty value have different observations. A non-value action has no BranchId. Only a **complete unmatched key** may use onMiss. Bind rejection (UnknownWireDiscriminator), explicitly bounded retention or authorized skip (§4.7.1). An ambiguous match, unsupported known row, malformed selected value or resource failure never triggers another case.
+Select a single row before evaluating any dependent presence, length width or branch. All consumers reference the same CaseId. Apply regionRule after checking the selected prefix or bound. A missing L, an encoded zero L and an empty value have different observations. A non-value action has no BranchId. Only a **complete unmatched key** may use onMissRow. Bind rejection (UnknownWireDiscriminator), explicitly bounded retention or authorized skip (§4.7.1). An ambiguous match, unsupported known row, malformed selected value or resource failure never triggers another case.
 
 #### 4.5.2 Shared spans
 
@@ -700,7 +735,9 @@ Prove termination and containment by induction on the remaining count or region.
 
 ### 4.7.1 RV-05 · Occurrences and projection
 
-**NAS-R01 · PROPOSED · RV-02/03/05/07.** C6 has `ResultBinding = OrderedList | Occurrences(keyMap, multiplicity, unknownPolicy, outputOrder)`. Either form takes a receive policy in RepeatSpec. Strict is the default for ordinary lists and dispatch. It rejects excess singletons, unmatched keys without fallback and invalid tails. A Profile requiring recovery must bind it explicitly. A registered opaque fallback retains the specified data. Ignoring alone never promises replay.
+**NAS-R01 · PROPOSED · RV-02/03/05/07.** C6 has `ResultBinding = OrderedList | Occurrences(slotMap, slotShape, outputOrder)`. Either form takes a receive policy in RepeatSpec. Strict is the default for ordinary lists and dispatch. It rejects excess singletons, unmatched keys without fallback and invalid tails. A Profile requiring recovery must bind it explicitly. A registered opaque fallback retains the specified data. Ignoring alone never promises replay.
+
+The C6 occurrence policy in RepeatSpec owns multiplicity and treatment of classified unknowns. C4 resolves scoped keys and aliases. The [closed domains](#closure) separate those decisions from slot projection.
 
 <a id="receive-policy"></a>
 

@@ -361,6 +361,15 @@ Use [LD-B](../schema/compilation-design.md#ld-basis) and [IR-P1–P6](../../veri
 
 A C3 guard installs a checked ceiling before entering the body. C2 runs its own tail and ordered checks while that ceiling is live. On success return to C3 for its tail, restore the parent limit and resume. On failure preserve the original witness, roll back child state and retain charges. Check exhaustion at the actual failing action even if its cursor is identical to the preceding one. A streamed check cannot publish or change the order of failures.
 
+<a id="closure-runtime"></a>
+### 10.6 Ownership across parameter boundaries · PROPOSED
+
+Use [LD-PARAM](../schema/compilation-design.md#ld-param) to enumerate the immutable graph. Include optional tail edges in depth, liveness and cycle checks. The helpers below run only at an owner's scheduled site. Do not implement a second interpreter in a table, a trait object supplied by a profile, or a recovery callback.
+
+For a keyed C6 occurrence, reserve the attempt, acquire the C4 evidence once and validate the selected frame before body access. Bind the current physical rank, then apply the local event rule. A preclassified Skip never enters the body. On a listed local violation retract the body checkpoint, retain its costs and settle the excluded span once. On Keep stage the indexed slot and permitted facts. Check projection capacity before mutation. The outer checkpoint covers both outcomes. A later fault leaves no returned prefix. A failed charge is never recoverable by a row.
+
+On send validate membership, direction and order, measure in the bound dependency order, then emit through the designated owner. A measurement that re-enters a delegate, a sort that changes stable occurrence order, or a fused exit that changes a refusal point requires rejection unless the independent schedule explicitly permits it. Compare the full prefix at each checked action under [the proof plan](../../verification/formal/formal-verification.md#closure-proof).
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:
