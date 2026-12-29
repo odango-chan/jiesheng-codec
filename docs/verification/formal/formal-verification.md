@@ -397,11 +397,28 @@ Fix the [snapshot and joins](../../validation/nas/nas-schema-mapping.md#extent-a
 
 1. Expand the R4 defaults and cases of the [82 lengths](../../validation/nas/length-boundary-v8.csv). Exclude one absent prefix. For 104 present rows of width `w`, take lower bound `lo` (default 0) and upper bound `hi` capped by the field maximum. Deduplicate nonnegative `{0,lo-1,lo,lo+1,hi-1,hi,hi+1,2^w-1,2^w}` per row. Set `b=24`, `E=b+8L+d`, `d∈{-1,0,1}` in bits. Compare interval and exact integer containment with width, bounds and division before multiplication. Of 1,941 cases, 832 pass. No differences.
 2. For 16 fixed strides in the [53 loops](../../validation/nas/container-end-v8.csv), compare repeated subtraction with exact fit at `n*strideBits+d` for `n=0..255` and the same offsets. Of 12,288 cases, 4,096 fit. No differences. For Extended CAG test four flag pairs and all content lengths 4..65,533. Fix the additional list to 7 octets when present. Compare removal of headers and that list with the branch equations in [PR #27](https://github.com/odango-chan/jiesheng-codec/pull/27). Of 262,120 cases, 49,143 fit. No differences. Other additional lengths and receive disposition remain open.
-3. Enumerate [384 type/code pairs](../../validation/nas/partial-count-map-v8.csv). Check physical spans of the 224 mapped rows using minimum items for the variable list. Each of 112 receive aliases maps back to an ordinary key. Keep 32 ignored and 128 reserved rows separate. Enumerate 16 length codes in each rejected NSSAI layout. For extended length 5 the [guards](../../../examples/NAS/schema/nas_rules.proto#L4976-L5055) leave positions 2–4 uncovered. Block this migration pending resolution.
+3. Enumerate [384 type/code pairs](../../validation/nas/partial-count-map-v8.csv). Check physical spans of the 224 mapped rows using minimum items for the variable list. Each of 112 receive aliases maps back to an ordinary key. Keep 32 ignored and 128 reserved rows separate. Enumerate 16 length codes in each rejected NSSAI layout. For extended length 5 the [guards](../../../examples/NAS/schema/nas_rules.proto#L4976-L5055) leave positions 2–4 uncovered. [PT-P1](#placement-proof) checks the corrected relation separately. Block unchanged v8 on that branch.
 
 4. For each mapped row enumerate prior logical totals from 0 through the limit `H` (16 or 8). Compare truncating the logical projection with incrementally retaining physical items or a compressed run. Of 3,552 cases, 2,552 exceed the limit. No differences. Separately prove that terminal skips preserve the IE end and never count skipped bytes as parsed occurrences. For Extended CAG compare exact size 10 with declared size 11 at LCI=1, CAILI=0, A=4. Require an identified receive tail of 1 octet only in the latter case. This last pair is a proposed test.
 
 Full release comparison, independent review, runtime execution and mechanized proof remain open.
+
+<a id="placement-proof"></a>
+### 12.13 Placement, conditional suffixes and local excess · PROPOSED
+
+Assume checked extents, trusted profile facts and the [LD-PT](../../design/schema/compilation-design.md#ld-placement) admission conditions. Prove generic composition separately from the [NAS instances](../../validation/nas/nas-schema-mapping.md#placement-audit). A corrected row targets the standard, with a negative witness against the old predicate.
+
+| Obligation | Required argument and falsifier |
+|---|---|
+| PT-P1 · T0/T1 | Establish coverage and uniqueness of directional keys and field bindings. Reject the CE-18 interior hole, duplicate keys and circular ends. |
+| PT-P2 · T2/T3 | Induct on [ordered groups](../../design/schema/semantic-contracts.md#placement-invariant) at arbitrary offsets. Compare masks, absent versus empty, checked widths and final cursor. A shared pair must not advance twice. |
+| PT-P3 · T4/T6 | Prove EncSpec independently by selected row and prefix measurement. Reject missing SD at 5, QFI alone and prohibited uplink flags before publication. Do not emit skipped input. |
+| PT-P4 · T5/T7 | Prove DecSpec by owner depth and disposition. Vary bytes outside the owner. Require the same local outcome and unchanged sibling. Distinguish a retained prefix, discarded item and aggregate cut. |
+| PT-P5 · T5–T8 | At the [receiver checkpoint](../../design/generic-codec/rust-runtime.md#rx-frame), inject truncation and one-unit budget deficits before each advance and skip. Compare first error, path, charges and rollback. No retry as excess. |
+
+**Finite checks run.** For 8 types × 16 causes × 16 lengths, restrict to type 0 with causes 0–3 or type 1 with cause 3, lengths 1/4/5/8 and no mapping for cause 2. Of 2,048 keys, 18 select shapes. Four show gaps in v8 and zero in the candidate. The other keys are outside this structural check. Compare six QoS operations × remainders 0..4 against the three ordered suffix shapes (30 matches). Sum the supplied segment widths from the anchor in 32 positive vectors at offsets 0 and 3 (64 exact ends).
+
+At starts 0 and 3, vary known width 1..32 octets, declared minus known −1..3, parent minus declared end −1..1 and exact versus local excess. Byte stepping and interval checks agree in 1,920 cases (640 pass). For prefixed CAG lists vary item and entry excess independently over 0..3 with a five-octet known item and four plain ID octets. All 16 span fixtures preserve the following sentinel. These are arithmetic and inventory checks. Independent review, procedure conformance, production tests and machine proofs remain open.
 
 ## 13. Historical Core model proposal (superseded)
 

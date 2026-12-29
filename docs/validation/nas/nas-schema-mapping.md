@@ -459,7 +459,7 @@ Start from each top-level field with a wire role. Follow its options, typed chil
 
 **Handling and correctness are independent.** The source readiness stays unchanged. The 258 Direct candidates preserve procedure metadata without running it. The 456 Normalize candidates depend on typed bindings and boundaries. The 114 Delegate candidates include 113 structures and one layout. The three Unsupported entries represent incomplete paths. Two Generic gap entries need a decision on the proposed C2 exit assertion for pairing and mutual exclusion. Neither calls for a new protocol-specific instruction.
 
-`Defective` is a proposed finding on a specific source relation. It marks the eight [TV boundary conflicts](delegated-structure-inventory.md) and the P09 uplink predicate. The other 824 remain `Unresolved` for full correctness. Blank review tags are not approval. In particular, a rule containing a wire predicate needs evidence for that use. Finish the 28 nested delegation traces and the standalone boundary, then check independent Encode, Decode and failure witnesses per rule. No source migration or design freeze follows from these counts.
+`Defective` is a proposed finding on a specific source relation. It marks the eight [TV boundary conflicts](delegated-structure-inventory.md), the P09 uplink predicate and the CE-18 SD guard. The other 823 remain `Unresolved` for full correctness. Blank review tags are not approval. In particular, a rule containing a wire predicate needs evidence for that use. Finish the 28 nested delegation traces and the standalone boundary, then check independent Encode, Decode and failure witnesses per rule. No source migration or design freeze follows from these counts.
 
 <a id="nas-review"></a>
 
@@ -962,10 +962,44 @@ The [typed count table](partial-count-map-v8.csv) enumerates all type and count 
 
 - **TAI and Service Area.** Apply [the earlier TAI witness](#child-scope-audit) to kinds 00/01/10. For Service Area kind 11 consume the three-octet body even though the count is ignored. Keep the allowed-type check. For ordinary TAI kind 11 is reserved.
 - **Extended rejected NSSAI.** [Partial headers](../../../examples/NAS/schema/nas_rules.proto#L4835-L4875) of type 0/1 carry a four-bit count code `c`. Receive `min(c+1,8)` entries after the optional timer. For send require 1..8 and subtract one. Sum variable item lengths including each shared header. No fixed stride follows from the count.
-- **CE-18 counterexample.** Enumerate all 16 length nibbles per layout, evaluate the [three extended predicates](../../../examples/NAS/schema/nas_rules.proto#L4976-L5055), then require exact coverage of positions 1 through L after the header. Ordinary rejected NSSAI covers 1/4. Extended covers 1/4/8. At 5 only positions 1 and 5 are occupied. The current SD guard excludes 5. Do not pack the fields together, invent padding or silently consume the gap. Resolve the SD presence and any required placeholder with the source owner before admitting that case.
+- **CE-18 counterexample.** Enumerate all 16 length nibbles per layout, evaluate the [three extended predicates](../../../examples/NAS/schema/nas_rules.proto#L4976-L5055), then require exact coverage of positions 1 through L after the header. Ordinary rejected NSSAI covers 1/4. Extended covers 1/4/8. At 5 only positions 1 and 5 are occupied. The current SD guard excludes 5. Do not pack the fields together, invent padding or silently consume the gap. See the [layout decision and migration gate](#placement-audit).
 - **Extended CAG.** For [CE-32/33](../../../examples/NAS/schema/nas_rules.proto#L9088-L9243), use the case table in [PR #27](https://github.com/odango-chan/jiesheng-codec/pull/27). The additional list guard alone cannot reject an illegal flag pair. Check that pair before deriving either list boundary.
 
-**Release checks.** See [LB-P1–P5](../../verification/formal/formal-verification.md#extent-proof). Checked TS 24.501 V19.6.2 [TAI](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=917), [Service Area](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=969), [Extended rejected NSSAI](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1009) and [Extended CAG](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1021). The table gives nominal targets before IE-wide UE limits of 16 TAIs or 8 rejected entries. For Service Area type 11 send allowed type 0 and normalize 1 to 0 on receipt. Enforce consistent effective type. For Extended rejected NSSAI check cause 3 for type 001 and exclude mapped fields for cause 2. Review explicit SD for length 5. For Extended CAG separate exact send sizes from authorized excess at both entry and additional-item ends. A full release comparison remains open.
+**Release checks.** See [LB-P1–P5](../../verification/formal/formal-verification.md#extent-proof). Checked TS 24.501 V19.6.2 [TAI](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=917), [Service Area](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=969), [Extended rejected NSSAI](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1009) and [Extended CAG](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1021). The table gives nominal targets before IE-wide UE limits of 16 TAIs or 8 rejected entries. For Service Area type 11 send allowed type 0 and normalize 1 to 0 on receipt. Enforce consistent effective type. For Extended rejected NSSAI check cause 3 for type 001 and exclude mapped fields for cause 2. Require explicit SD for length 5. For Extended CAG separate exact send sizes from authorized excess at both entry and additional-item ends. A full release comparison remains open.
+
+<a id="placement-audit"></a>
+### 4.1.20 CE-18, Placement and receive tails · PROPOSED
+
+**CE-18 decision.** Apply TS 24.501 V19.6.2 §9.11.3.75 figure .4 and table .1 to the contiguous body after x. Its widths are 1, 3, 1, 3 in order. The possible cumulative ends are 1, 4, 5 and 8. At 5, SD occupies x+2 through x+4 and mapped SST occupies x+5. Note 2 requires a complete SD when started. The position of mapped SST and exact coverage require that start. The no-SD substitution requires both mapped fields and an unassociated serving SD. It does not supply missing input at 5. See [Profile decision](https://github.com/odango-chan/jiesheng-codec/pull/27).
+
+Classify the [v8 SD predicate](../../../examples/NAS/schema/nas_rules.proto#L4976-L5002) as Defective for this case. Preserve the original rule. Its [four message paths](schema-paths-v8.csv) start in Configuration Update Command, UE-terminated Deregistration Request, Registration Accept and Registration Reject. Require a reviewed binding with SD for {4,5,8} or explicitly exclude the affected path. At L=5, truncation after four body octets fails even if another byte exists outside the bound. An interior gap cannot use a tail exception.
+
+**Placement.** Rejoined all [ten rules](registry-asn1-v8.csv) to [field numbers and masks](placement-vectors.json), reverse references and [layout steps](element-layout-v8.csv). Nine have an ordered suffix after the anchor or its alternatives (23 segments, 26 fields). P09 needs a new explicit sequence for the remaining segment and field. The following rows classify what can be generated once the listed facts are supplied. No rule is cleared for removal.
+
+| ID | Derivable position | Required evidence or restriction |
+|---|---|---|
+| P01 | Counted filter end, then 0/1/2 octets | [Operation rows](#qos-cases), procedure and direction. Never admit QFI alone. |
+| P02 | Successive lengths after c0 | Check 16-octet key before c0, paired nibbles, delegated widths and zero TAI case. |
+| P03 | DNN end, then TAI LV | Check each LV locally and bind the nested TAI extent. |
+| P04 | S-NSSAI end to block end | UE retention is separate from the physical end. |
+| P05 | LCI selects first bound, CAILI selects second LV | Exclude 01. Without LCI, require independent evidence of the final ID before skipping. |
+| P06 | One priority octet after S-NSSAI list | Remainder 0 or 1+L with L in 7..112. Verify the list prefix. |
+| P07 | DNN, S-NSSAI, TAI in order | Figure .96.2 gives n+1. The table repeats m+1. Block automatic migration. |
+| P08 | Complete S-NSSAI end | Only the declared 0/3 remainder selects absent/timer. |
+| P09 | Selected variant end | Supply sequence, 16-octet width and independent uplink SI6LLA check. |
+| P10 | Flags end plus 0 or 2 extension octets | Length 1 stops after the identifier. Otherwise HEIPI moves the cursor and PILPI selects the list independently. |
+
+**Local excess.** The five explicit superfluous-octet clauses below were identified in the target chapter 9 text. Each row authorizes only the end of its named contents. Separate the [receive action](../../design/schema/encoding-rules.md#tail-action) from the computation of that end.
+
+| Length rule in nas_rules.proto | TS figure or table | Required completion before skip |
+|---|---|---|
+| [CMCI rule](../../../examples/NAS/schema/nas_rules.proto#L7538-L7551) | 9.11.3.51.8 | Timer, type and selected criterion. A spare type discards the rule separately. |
+| [SNPN-SI](../../../examples/NAS/schema/nas_rules.proto#L7716-L7729) | 9.11.3.51.9 | CLSI/CLGI and every selected LV. |
+| [SNPN-SI-LS](../../../examples/NAS/schema/nas_rules.proto#L7960-L7973) | 9.11.3.51.9A | CLSLSI/CLGLSI and selected LVs. Review the sentence ending in SI despite the LS length and figure. |
+| [Extended CAG entry](../../../examples/NAS/schema/nas_rules.proto#L9167-L9180) | 9.11.3.86.1 | Both selected lists. No propagation into either list. |
+| [Additional item](../../../examples/NAS/schema/nas_rules.proto#L9418-L9431) | 9.11.3.86.4 | ID, flags and selected validity. SVII=1 discards the item separately. |
+
+For example, with plain length 4 and additional list length 8, a single item of content length 6 with both validity flags clear has one excess octet after its five known octets. Entry content length 21 leaves one more after that list. Consuming both skips at item level crosses a boundary. See [PT-P1–P5](../../verification/formal/formal-verification.md#placement-proof).
 
 ## 5. NAS-to-CoreSyntax mapping deliverable
 

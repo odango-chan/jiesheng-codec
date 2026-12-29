@@ -415,6 +415,13 @@ SIZE 约束值。X.681 提供对象集，X.682 关联各列。Profile 确定位�
 
 [编码合同](encoding-rules.zh-CN.md#extent-rules)给出线上效果。[完整 NAS 对照](../../validation/nas/nas-schema-mapping.zh-CN.md#extent-audit)包含忽略和保留码。这些均为设计示例。本轮未引入新作者关键字、对外 Protobuf 选项或通用表达式求值器。
 
+<a id="placement-binding"></a>
+### 2.6.7 推导尾段 · 提案
+
+编码规则把 SEQUENCE 声明顺序绑定为线缆顺序后即可沿用。变长子项返回下一位置，共享组只推进一次。字段号和对象遍历顺序均不能确立线缆顺序。用 X.681 对象集表示有限关系，以 X.682 约束关联各列。例如两个单位宽字段可由选择器和已检查的局部余量选出（缺席，缺席）、（存在，缺席）、（存在，存在）之一。Encode 按输入字段组合选择。本例拒绝第四种组合。
+
+关系给出允许的组合。Profile 提供线缆宽度、方向、终点归属和[接收策略](encoding-rules.zh-CN.md#tail-action)。不得从 OPTIONAL、SIZE 或可扩展性推断丢弃权限。不提议新增关键字。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。

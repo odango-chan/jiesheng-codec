@@ -33,6 +33,14 @@ flowchart LR
 
 For each supported legacy layout, compare independent protocol evidence, legacy and candidate field mappings, bit order, lengths, predicates and error boundaries. Check expected Encode bytes and Decode fields independently; round-trip agreement is insufficient. Historical synthetic checks are not production Codec tests. Do not mark incomplete mappings as passed.
 
+<a id="ld-placement"></a>
+#### LD-PT · Admission by use site · PROPOSED
+
+1. Resolve each legacy anchor, its alternatives, grouped targets and reverse references. Compare the active suffix with [declared order](language-design.md#placement-binding) under each reachable guard. Keep a single cursor writer and provenance in CoreSyntax IR.
+2. Check a finite relation in both directions. For Decode require a unique action per reachable prefix key, including explicit unsupported outcomes. For Encode require a unique canonical row per admitted value shape. Validate composite keys explicitly. Reject a selector that needs the undecoded suffix to establish its own start.
+3. Apply [LD-LB](#ld-extent) and prove [group coverage](semantic-contracts.md#placement-invariant). Bind the skip owner, reason, budget and continuation separately. If an optional field could equally be excess, reject the ambiguity. A spare mask never authorizes extra octets.
+4. Admit the ordered schedule into ProfilePlan only for supported paths under LD-U. Preserve the first error, observable spans and charges. Distinguish a corrected source relation from equivalence to a defective one. See the [audit](../../validation/nas/nas-schema-mapping.md#placement-audit).
+
 ### 8.2 Review entry
 
 Seven topics now have candidate design descriptions, but option declarations, compilable examples, the full expressiveness audit and whole-design consistency review remain incomplete. Do not freeze syntax, remove legacy Placement execution paths or start production implementation. See the [NAS mapping ledger](../../validation/nas/nas-schema-mapping.md) and [Issue #25](https://github.com/odango-chan/jiesheng-codec/issues/25).

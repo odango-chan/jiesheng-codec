@@ -33,6 +33,14 @@ flowchart LR
 
 对每个已支持的旧布局，比较独立协议依据、旧布局与新布局的字段映射、位序、长度、条件及错误边界。分别核对 Encode 的目标字节与 Decode 的目标字段；往返一致不足以证明正确。历史合成检查不是生产 Codec 测试。未完成的映射不得标为通过。
 
+<a id="ld-placement"></a>
+#### LD-PT · 按使用点准入 · 提案
+
+1. 解析旧锚点、各分支、分组目标及反向引用。在每个可达守卫下将活动尾段与[声明顺序](language-design.zh-CN.md#placement-binding)比较。CoreSyntax IR 保留唯一游标写入者和来源。
+2. 双向检查有限关系。Decode 每个可达前缀键须有唯一动作，含显式不支持结果。Encode 每个准入值形态须有唯一规范行。显式校验组合键。若选择器需要尚未解码的尾段才能确定自身起点则拒绝。
+3. 应用 [LD-LB](#ld-extent) 并证明[组覆盖](semantic-contracts.zh-CN.md#placement-invariant)。单独绑定跳过区域、原因、预算和继续位置。若可选字段也能解释为多余字节，则拒绝歧义。备用位掩码不授权额外八位组。
+4. 仅对 LD-U 支持路径将有序调度纳入 ProfilePlan。保持首错、可观察跨度和计费。修正缺陷关系与证明旧关系等价须区分。见[审计](../../validation/nas/nas-schema-mapping.zh-CN.md#placement-audit)。
+
 ### 8.2 评审入口
 
 七个主题已具备候选设计说明，但 Option 声明、可编译实例、全量表达能力审计及整体一致性评审尚未完成。暂不冻结语法，不删除旧 Placement 执行路径，不启动生产实现。参见 [NAS 映射台账](../../validation/nas/nas-schema-mapping.zh-CN.md) 和 [Issue #25](https://github.com/odango-chan/jiesheng-codec/issues/25)。

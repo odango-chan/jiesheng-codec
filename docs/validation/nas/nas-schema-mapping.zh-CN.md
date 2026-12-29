@@ -462,7 +462,7 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 
 **处理方式与正确性分开判断。** 保持源就绪状态不变。258 条 Direct 候选只保留过程元数据。456 条 Normalize 候选依赖类型化绑定和边界。114 条 Delegate 候选包含 113 条结构和一条布局。三条 Unsupported 对应不完整路径。两条 Generic gap 需要裁决 C2 退出时的断言方案，以表达配对和互斥。两者均未要求增加协议专用指令。
 
-`Defective` 仅表示对特定源关系的候选缺陷判断，标记八条 [TV 边界冲突](delegated-structure-inventory.zh-CN.md)和 P09 上行谓词。其余 824 条在完整正确性上保留 `Unresolved`。复核标签为空不代表通过。尤其需要为条件控制线缆布局的用法提供证据。后续先追踪 28 个嵌套委托引用和独立入口边界，再逐条核对 Encode、Decode 和失败样例。本轮统计不触发源迁移或设计冻结。
+`Defective` 仅表示对特定源关系的候选缺陷判断，标记八条 [TV 边界冲突](delegated-structure-inventory.zh-CN.md)、P09 上行谓词及 CE-18 的 SD 守卫。其余 823 条在完整正确性上保留 `Unresolved`。复核标签为空不代表通过。尤其需要为条件控制线缆布局的用法提供证据。后续先追踪 28 个嵌套委托引用和独立入口边界，再逐条核对 Encode、Decode 和失败样例。本轮统计不触发源迁移或设计冻结。
 
 <a id="nas-review"></a>
 
@@ -965,10 +965,44 @@ CS-11/14/17/18/20/22 可到达[形状排除域](incomplete-rule-impact-audit.zh-
 
 - **TAI 与 Service Area。** 类型 00/01/10 应用[已有 TAI 见证](#child-scope-audit)。Service Area 类型 11 忽略计数仍消费三个八位组的主体。保留 allowed-type 检查。普通 TAI 的类型 11 为保留值。
 - **Extended rejected NSSAI。** 类型 0/1 的[部分列表头](../../../examples/NAS/schema/nas_rules.proto#L4835-L4875)含四位计数码 `c`。接收时在可选定时器后读取 `min(c+1,8)` 项。发送要求 1..8，再减一。对包含各自共享头的变长条目求和。计数不能推出固定步长。
-- **CE-18 反例。** 每个布局枚举全部 16 个长度半字节，求值[三条扩展谓词](../../../examples/NAS/schema/nas_rules.proto#L4976-L5055)，要求头部之后的位置 1 至 L 恰好覆盖。普通 rejected NSSAI 覆盖 1/4，扩展结构覆盖 1/4/8。长度为 5 时仅占用位置 1 和 5。当前 SD 守卫排除了 5。不得紧排字段、虚构填充或静默消费空档。准入该分支前须与源定义方裁决 SD 存在性及可能的占位值。
+- **CE-18 反例。** 每个布局枚举全部 16 个长度半字节，求值[三条扩展谓词](../../../examples/NAS/schema/nas_rules.proto#L4976-L5055)，要求头部之后的位置 1 至 L 恰好覆盖。普通 rejected NSSAI 覆盖 1/4，扩展结构覆盖 1/4/8。长度为 5 时仅占用位置 1 和 5。当前 SD 守卫排除了 5。不得紧排字段、虚构填充或静默消费空档。见[布局裁决与迁移条件](#placement-audit)。
 - **Extended CAG。** [CE-32/33](../../../examples/NAS/schema/nas_rules.proto#L9088-L9243) 使用 [PR #27](https://github.com/odango-chan/jiesheng-codec/pull/27) 中的分支表。仅凭附加列表守卫不能拒绝非法标志组合。推导两个列表边界前先检查标志组合。
 
-**版本核对。** 见 [LB-P1–P5](../../verification/formal/formal-verification.zh-CN.md#extent-proof)。已核对 TS 24.501 V19.6.2 的 [TAI](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=917)、[Service Area](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=969)、[Extended rejected NSSAI](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1009) 和 [Extended CAG](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1021)。表中目标尚未应用 UE 逐 IE 累计的 16 个 TAI 或 8 个拒绝项上限。Service Area 类型 11 发送 allowed type 0，接收时将 1 归一为 0。检查有效类型一致。Extended rejected NSSAI 类型 001 检查原因 3，原因 2 排除映射字段。长度 5 评审显式 SD。Extended CAG 区分精确发送长度与条目、附加子项两级可忽略尾部。完整版本对照仍待完成。
+**版本核对。** 见 [LB-P1–P5](../../verification/formal/formal-verification.zh-CN.md#extent-proof)。已核对 TS 24.501 V19.6.2 的 [TAI](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=917)、[Service Area](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=969)、[Extended rejected NSSAI](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1009) 和 [Extended CAG](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1021)。表中目标尚未应用 UE 逐 IE 累计的 16 个 TAI 或 8 个拒绝项上限。Service Area 类型 11 发送 allowed type 0，接收时将 1 归一为 0。检查有效类型一致。Extended rejected NSSAI 类型 001 检查原因 3，原因 2 排除映射字段。长度 5 要求显式 SD。Extended CAG 区分精确发送长度与条目、附加子项两级可忽略尾部。完整版本对照仍待完成。
+
+<a id="placement-audit"></a>
+### 4.1.20 CE-18、Placement 与接收尾部 · 提案
+
+**CE-18 裁决。** 依据 TS 24.501 V19.6.2 §9.11.3.75 图 .4 和表 .1，x 后连续主体依次占 1、3、1、3 个八位组。累计终点只能为 1、4、5、8。长度 5 时 SD 占 x+2 至 x+4，mapped SST 占 x+5。注 2 要求 SD 一旦开始就须完整。mapped SST 的位置与精确覆盖共同要求该起点存在。无 SD 替代值要求两个映射字段同时出现且服务侧无关联 SD，不能为长度 5 补缺失输入。见 [Profile 裁决](https://github.com/odango-chan/jiesheng-codec/pull/27)。
+
+将 [v8 SD 谓词](../../../examples/NAS/schema/nas_rules.proto#L4976-L5002)在该情形下归为 Defective。保留原规则。[四条消息路径](schema-paths-v8.csv)来自 Configuration Update Command、UE 终止的 Deregistration Request、Registration Accept 和 Registration Reject。要求提供经评审的 SD 绑定 {4,5,8} 或显式排除受影响路径。L=5 时主体仅剩四个八位组即失败，即使边界外还有一个字节。内部空洞不得套用尾部例外。
+
+**Placement。** 将[全部十条规则](registry-asn1-v8.csv)与[字段号及掩码](placement-vectors.json)、反向引用和[布局步骤](element-layout-v8.csv)重新关联。九条在锚点或其各分支之后有同序尾段（23 段、26 个字段）。P09 的一段、一个字段需补显式顺序。下表列出给定相应事实后可以生成的位置。尚未批准删除任何规则。
+
+| ID | 可推导位置 | 所需证据或限制 |
+|---|---|---|
+| P01 | 计数过滤器终点后接 0/1/2 个八位组 | [操作行](#qos-cases)、流程与方向。禁止单独 QFI。 |
+| P02 | c0 后按各段长度依次推进 | 检查 c0 前的 16 字节密钥、成对半字节、委托宽度和零 TAI 情形。 |
+| P03 | DNN 终点后接 TAI LV | 逐个局部检查 LV，绑定嵌套 TAI 范围。 |
+| P04 | S-NSSAI 终点至块尾 | UE 保留上限与物理终点分开。 |
+| P05 | LCI 选首个边界，CAILI 选第二个 LV | 排除 01。无 LCI 时跳过前须独立证明最后一个 ID 的终点。 |
+| P06 | S-NSSAI 列表后接一个优先级八位组 | 余量为 0 或 1+L，L 在 7..112。核对列表前缀。 |
+| P07 | DNN、S-NSSAI、TAI 依次排列 | 图 .96.2 给出 n+1，表中重复 m+1。阻断自动迁移。 |
+| P08 | 完整 S-NSSAI 终点 | 仅声明的 0/3 余量选择缺席或定时器。 |
+| P09 | 所选变体终点 | 补顺序、16 字节宽度及独立上行 SI6LLA 检查。 |
+| P10 | 标志终点加 0 或 2 个扩展八位组 | 长度 1 时在标识符后结束。否则 HEIPI 移动游标，PILPI 独立选择列表。 |
+
+**局部余量。** 目标版本第 9 章中定位到以下五处明确要求忽略多余八位组的条款。每行仅授权到所指内容的终点。[接收动作](../../design/schema/encoding-rules.zh-CN.md#tail-action)与终点计算分开。
+
+| nas_rules.proto 长度规则 | TS 图或表 | 跳过前必须完成 |
+|---|---|---|
+| [CMCI 规则](../../../examples/NAS/schema/nas_rules.proto#L7538-L7551) | 9.11.3.51.8 | 定时器、类型和选定条件值。备用类型另行丢弃整条规则。 |
+| [SNPN-SI](../../../examples/NAS/schema/nas_rules.proto#L7716-L7729) | 9.11.3.51.9 | CLSI/CLGI 及每个选中 LV。 |
+| [SNPN-SI-LS](../../../examples/NAS/schema/nas_rules.proto#L7960-L7973) | 9.11.3.51.9A | CLSLSI/CLGLSI 及选中 LV。长度和图号指向 LS，句末写 SI，保留复核。 |
+| [Extended CAG 条目](../../../examples/NAS/schema/nas_rules.proto#L9167-L9180) | 9.11.3.86.1 | 两个列表按选择完成。不得向列表内部传递忽略权限。 |
+| [附加子项](../../../examples/NAS/schema/nas_rules.proto#L9418-L9431) | 9.11.3.86.4 | ID、标志及选定有效期。SVII=1 另行丢弃子项。 |
+
+例如普通列表长 4、附加列表长 8，唯一子项内容长 6，两个有效期标志均清零。子项已知部分占 5 个八位组，余 1 个。条目内容长 21 时，列表后又余 1 个。若在子项层一次跳过两者就会越界。见 [PT-P1–P5](../../verification/formal/formal-verification.zh-CN.md#placement-proof)。
 
 ## 5. NAS 到 CoreSyntax 的映射交付物
 

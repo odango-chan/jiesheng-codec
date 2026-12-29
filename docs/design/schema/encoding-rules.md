@@ -286,6 +286,20 @@ Resolve the [binding](language-design.md#extent-binding) at the selected occurre
 
 **Receive exceptions.** The table covers normal completion. A declared terminal rule may stop at a logical limit and skip to the certified owner end. A separate tail rule may ignore proven excess after a complete known body. Both must declare their trigger, scope, observable result and cost. Neither grants a retry after an arbitrary error.
 
+<a id="tail-action"></a>
+### 6.7 Conditional suffix and excess · PROPOSED
+
+On Encode select the permitted presence pattern from values and context, measure every selected segment and check the owner length before writing. Emit no receive-only excess. On Decode stop the child independently, then use available selectors and the certified local remainder. A missing anchor contributes zero width. A selected zero-width field still binds a value. Never find an optional boundary by scanning for plausible bytes.
+
+| Declared receive action | Result |
+|---|---|
+| Exact completion | Require equality at the local end. |
+| Ignore local excess | Keep the complete known part. Record only the terminal residual and resume at this owner's end. |
+| Discard framed occurrence | Export no value from that occurrence. Resume at its certified end under the [receive contract](semantic-contracts.md#receive-policy). |
+| Stop at a logical limit | Retain the authorized projection and consume only to the designated enclosing end. |
+
+A local excess policy gives no authority to discard a malformed required child, an interior hole or a sibling. An absent decision blocks that use at Load. A failed checked read follows the declared error path.
+
 ## 7. CONDITION and value constraints
 
 Condition defines a declared predicate relation. Constraint limits values, lengths, counts or field relations. Only a wire-layout condition controls execution of a field layout. M/C/O are protocol classifications, not predicates.

@@ -571,6 +571,13 @@ If no length is bound use the inherited limit for safety. Exact list coverage re
 
 **Declared receive limit.** Let `H` cap the logical projection across one enclosing value and `r` be its current size. For `0≤r≤H`, admit at most `t=min(k,H-r)` more logical values. Derive the required physical prefix from the selected representation. Use this prefix as the loop target in the invariant only if the receive contract authorizes cutting the list. Preserve the original target as an observation. A terminal skip requires an independently checked end and charges the skipped span. It cannot justify an incomplete required prefix or count unread items.
 
+<a id="placement-invariant"></a>
+#### 4.4.4 Ordered segment invariant · PROPOSED
+
+Let s₀ be the returned anchor cursor and e the independently checked owner end in bits. For each active group i of width wᵢ require `0 ≤ wᵢ ≤ e−sᵢ` before advancing to `sᵢ₊₁=sᵢ+wᵢ`. Partition the interval into disjoint field and explicit spare masks. An absent group leaves the cursor unchanged and binds nothing. Induction over the finite groups gives complete, unique ownership from s₀ through the last known bit. The base case requires s₀ within the owner.
+
+Let k be the final cursor. Exact requires k=e. For authorized local excess require successful completion of all selected groups, a unique k and a checked charge for [k,e). Record a nonempty residual once under [the receive relation](#receive-policy), without an occurrence or value. Resume at e. The parent's next field retains its bounds. If k depends on guessing how much excess to skip, the derivation fails. Encode ends at k and measures only the emitted span. Apply the enclosing transaction to any failure.
+
 ### 4.5 Choice and discriminator
 
 <a id="choice-key"></a>

@@ -415,6 +415,13 @@ SIZE constrains values. X.681 supplies the object set and X.682 relates columns.
 
 The [encoding contract](encoding-rules.md#extent-rules) supplies wire effects. The [complete NAS cases](../../validation/nas/nas-schema-mapping.md#extent-audit) include ignored and reserved codes. These are design examples. No new author keyword, external Protobuf option or general expression evaluator is introduced.
 
+<a id="placement-binding"></a>
+### 2.6.7 Deriving a suffix · PROPOSED
+
+Use the declared SEQUENCE order when the encoding rules bind it to wire order. A variable child returns the next position. A shared group advances once. Neither field numbers nor object iteration establish this order. Use an X.681 object set for a finite relation and X.682 constraints to relate its columns. For example, a selector and checked local remainder may select one of (absent, absent), (present, absent), (present, present) for two unit fields. Encode selects by the supplied field pattern instead. Reject the fourth pattern in this example.
+
+The relation supplies admissible combinations. The profile supplies wire widths, direction, end ownership and [receive policy](encoding-rules.md#tail-action). Do not infer permission to discard from OPTIONAL, SIZE or extensibility. No new keyword is proposed.
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.
