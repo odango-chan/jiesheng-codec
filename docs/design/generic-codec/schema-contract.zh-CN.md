@@ -228,6 +228,42 @@ message IntegerConstraint {
 
 示例：QFI 的线上宽度为 6 bits；宽度本身只允许表示 0–63，不能据此断言协议允许全部值。抽象合法域须独立引用协议定义。合成反例：无符号 8-bit 字段的 RANGE 为 4–16，值 3 可编码但违反约束；值 256 无法编码。范围端点缺失或反序应在 Load 阶段拒绝。上述候选仅覆盖 64-bit 整数，不宣称完整 ASN.1 INTEGER 值域。尚未编译。
 
+### 2.8 原生 Protobuf 与类型 Option 的职责
+
+不为原生语法已有的结构重复定义 Option。类型 Option 只补充协议抽象语义；编码参数独立声明。以下为候选裁决，不代表已实现。
+
+| 类型 | 原生表示 | 必须补充的语义 |
+|---|---|---|
+| BOOLEAN | bool | 仅在需要时声明固定值与编码映射 |
+| INTEGER | int32/int64/uint32/uint64/sint32/sint64 | 协议值域、线上位宽与符号表示 |
+| ENUMERATED | enum | 显式线上编码映射及未知值策略 |
+| BIT_STRING | bytes 或公共包装类型 | 逻辑位数及尾部填充规则 |
+| OCTET_STRING | bytes | SIZE 约束；无约束时不重复声明类型 |
+| SEQUENCE | message | 明确线上顺序与字段布局 |
+| SEQUENCE_OF | repeated | SIZE 与线上终止条件 |
+| CHOICE | oneof | Selector、分支编码映射 |
+
+原生字段编号不表示线上顺序、IEI 或 Selector 值。原生 repeated 不产生 NAS Count。原生 bytes 不产生 NAS Length。Protobuf 默认值不等同于协议默认值。普通 message 不自动等同于 SEQUENCE；包装类型与消息容器须区分。
+
+### 2.9 基础类型候选实例
+
+下列代码展示目标语法；Option 声明尚未统一编译。BITS 是独立编码参数，不重复放入 INTEGER 或 BOOLEAN 类型 Option。公共 Boolean 包装可复用，但不强制所有 bool 字段包装。
+
+```protobuf
+message Boolean {
+  bool value = 1 [(BITS) = 1];
+}
+message NasKeySetIdentifier {
+  Boolean tsc = 1;
+  uint32 key_set_identifier = 2 [(BITS) = 3];
+}
+message AuthenticationParameterRand {
+  bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
+}
+```
+
+NAS KSI 示例中 TSC 为 1 bit，标识为 3 bits。Boolean 包装不增加 NAS 长度或标签；此处采用 0/1 编码，完整 Profile 合同仍待确认。RAND 的 15、17 octets 均违反 SIZE。KSI 的值 8 超出 3-bit 表示能力；不能仅凭位宽判断 0–7 的协议适用性。上述为结构摘录，不是完整 NAS 消息。
+
 ## 3. 公共类型与复用
 
 **Registration Request 共享八位组（见本节末尾示例）**
