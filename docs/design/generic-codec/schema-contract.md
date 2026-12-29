@@ -315,34 +315,7 @@ The final structure illustrates the Registration Request shared octet: ngKSI in 
 
 **T/L/V framing (V width depends on the IE)**
 
-```mermaid
-flowchart LR
-subgraph V["V"]
- v1[V]
-end
-subgraph TV1["TV-1"]
- t2["T · 4 bits"] --- v2["V · 4 bits"]
-end
-subgraph TV["TV"]
- t3[T] --- v3[V]
-end
-subgraph LV["LV"]
- l4["L · 1 octet"] --- v4[V]
-end
-subgraph TLV["TLV"]
- t5[T] --- l5["L · 1 octet"] --- v5[V]
-end
-subgraph LVE["LV-E"]
- l6["L · 2 octets"] --- v6[V]
-end
-subgraph TLVE["TLV-E"]
- t7[T] --- l7["L · 2 octets"] --- v7[V]
-end
-classDef val fill:#d1fae5,stroke:#0d9488,color:#064e3b
-classDef len fill:#fef3c7,stroke:#d97706,color:#78350f
-class v1,v2,v3,v4,v5,v6,v7 val
-class l4,l5,l6,l7 len
-```
+![NAS T/L/V](nas-tlv-layout.svg)
 
 T identifies type, L gives length, and V carries the value. Framing belongs to a field occurrence, not its reusable value type. The same value type may use different framing in different messages.
 
@@ -469,3 +442,35 @@ This excerpt describes candidate object structure only. Options for the derived 
 | Decode | Child cannot exceed parent; consume exactly or apply explicit remainder policy |
 
 Negative cases: rule length exceeds parent, insufficient elements for count, repetition without progress, derived length overflow. The disputed trailer cases for QoS modification remain open; this section does not prejudge them. Tests have not been executed.
+
+
+## 21. Condition and Constraint
+
+Condition defines a declared predicate relation. Constraint limits values, lengths, counts or field relations. Only a wire-layout condition controls execution of a field layout. M/C/O are protocol classifications, not predicates.
+
+| Rule | Contract |
+|---|---|
+| Wire Condition | Resolve before target; dependencies must be available |
+| Presence Requirement | Declare necessity, prohibition or equivalence |
+| Constraint | Check domains and relations without implicit cursor movement |
+| Semantic-only | Preserve procedure applicability metadata without external Context |
+
+In PDU Address, SI6LLA indicates whether the IPv6 link-local address is present. The address is 16 octets. Direction applicability and wire presence are separate.
+
+```mermaid
+flowchart TD
+ A[Read SI6LLA] --> B{Indicator}
+ B -->|1| C[Read 16 octets within boundary]
+ B -->|0| D[No address field]
+ C --> E[Check structural constraints]
+ D --> E
+```
+
+```proto
+message PduAddressExcerpt {
+  bool si6lla = 1 [(nas.bits) = 1];
+  optional bytes ipv6_link_local_address = 2;
+}
+```
+
+Candidate contract: indicator 1 is equivalent to address presence; do not apply equivalence automatically to other C fields. Necessity does not imply converse prohibition. Unknown is not false. Dependencies have explicit scope; repeated instances are independent. The excerpt shows object structure only, not complete layout or final options; no compilation or tests were performed.
