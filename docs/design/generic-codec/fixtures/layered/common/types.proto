@@ -1,5 +1,5 @@
 syntax = "proto3";
-package codec.common;
+package codec;
 import "core/options.proto";
 message Boolean { option (LAYOUT) = SEQUENCE; bool value = 1 [(BITS) = 1]; }
 message UInt3 { option (LAYOUT) = SEQUENCE; uint32 value = 1 [(BITS) = 3]; }
