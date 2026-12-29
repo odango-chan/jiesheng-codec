@@ -135,6 +135,61 @@ BITS, LENGTH, COUNT, SELECTOR and BOUNDARY are encoding parameters. SIZE does no
 
 Example: RAND has a fixed value size of 16 octets; TV framing does not generate L. A hypothetical TLV field may use an 8-bit length prefix and constrain the value to 4–16 octets. Lengths 3 and 17 are representable by the prefix but violate SIZE. This TLV is synthetic, not a specific NAS IE. COUNT and collection SIZE differ similarly: the former defines wire count, the latter constrains cardinality.
 
+### 2.6 ASN.1 standards and shared SIZE constraint
+
+| Standard | Design reference |
+|---|---|
+| X.680 | Abstract types and subtype constraints |
+| X.681 | Information objects and open types |
+| X.682 | General constraints and component relations |
+| X.683 | Parameterization and reuse |
+| X.690 | BER/CER/DER encoding |
+| X.691 | PER encoding |
+
+Under [X.680 (2021) §51.5.2–51.5.4](https://www.itu.int/rec/T-REC-X.680-202102-I/en), the parent type determines the SIZE unit.
+
+| Type | SIZE unit |
+|---|---|
+| BIT STRING | bit |
+| OCTET STRING | octet |
+| SEQUENCE OF / SET OF | element |
+| Character String | character, not octet |
+
+The shared constraint currently proposes only fixed sizes and closed intervals. Zero is valid; both range endpoints must be explicitly present, with MIN no greater than MAX. Full ASN.1 set operations are deferred. LENGTH still requires an encoding unit. The logical bit count of BIT STRING cannot be inferred solely from its bytes container length.
+
+Candidate definitions (not compiled):
+
+```protobuf
+message SizeRange {
+  optional uint64 MIN = 1;
+  optional uint64 MAX = 2;
+}
+message SizeConstraint {
+  oneof constraint {
+    uint64 FIXED = 1;
+    SizeRange RANGE = 2;
+  }
+}
+message OctetStringOptions {
+  SizeConstraint SIZE = 1;
+}
+// FieldOptions extension, provisional number.
+extend google.protobuf.FieldOptions {
+  OctetStringOptions OCTET_STRING = 50011;
+}
+```
+
+```protobuf
+message AuthenticationParameterRand {
+  bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
+}
+message VariableValue {
+  bytes value = 1 [(OCTET_STRING).SIZE.RANGE = { MIN: 4 MAX: 16 }];
+}
+```
+
+RAND is a real NAS example; VariableValue is synthetic. No second shorthand for fixed size is proposed. Existing BITS/OCTETS fixtures remain until coordinated migration and CI verification.
+
 ## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
