@@ -357,6 +357,27 @@ The library belongs to the author reuse layer and adds no core constructors. See
 
 Candidate fixed BIT STRING object representation: N logical bits occupy ceil(N/8) bytes, MSB-first and left aligned, with zero unused low bits in the last byte. Bit3 value 101 is A0, not 05. Only three logical bits are written to the wire, without object padding. Reject incorrect object length or nonzero padding. Variable-length strings require an independent logical length; byte length is insufficient. This object contract awaits review; CI checks declarations only, not codec execution.
 
+### 2.15 Unified core type checks and semantic gaps
+
+[CI 52438361936](https://github.com/odango-chan/jiesheng-codec/actions/runs/52438361936) checks Bit1–Bit8; [CI 52438483582](https://github.com/odango-chan/jiesheng-codec/actions/runs/52438483582) checks the unified eight-type [examples](fixtures/layered/nas/core_examples.proto). Both passed compilation and descriptor checks, not runtime correctness.
+
+| Type | Checked declaration | Open contract |
+|---|---|---|
+| BOOLEAN | Explicit false presence | Wire mapping and absent objects |
+| INTEGER | Unsigned range | Signed encoding, range/width compatibility |
+| ENUMERATED | Explicit mapping | Unknown values, duplicate or missing mappings |
+| BIT_STRING | Fixed SIZE | Variable logical length, bit order |
+| OCTET_STRING | Fixed SIZE | Variable length and boundaries |
+| SEQUENCE | Explicit declaration | Order, conditions and boundary composition |
+| SEQUENCE_OF | Count prefix | Termination, progress, count consistency |
+| CHOICE | Selector and CASE | Selector availability, unknown branches, consumption ownership |
+
+Enum example: object number 0 maps to wire 000; object number 1 maps to WIRE_VALUE 5, or 101 (3 bits). Object numbers do not determine wire codes. Load must distinguish absent mappings from explicit zero. Unknown values require protocol-defined handling; do not reject all reserved values by default.
+
+Fixed Bit3 examples: A0, E0 and 00 are valid; A1 (nonzero padding), 05 (not left aligned) and A000 (wrong length) are invalid. These are expected results under the candidate object contract, not executed Codec tests.
+
+Close these contracts before adding core types. Prioritize enum unknown values and signed integers, then lengths and boundaries, selectors and the NAS profile.
+
 ## 3. Common types and reuse
 
 **Registration Request shared octet (example at end of section)**
