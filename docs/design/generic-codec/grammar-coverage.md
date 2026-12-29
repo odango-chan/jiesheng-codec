@@ -225,6 +225,13 @@ Separate the number of source definitions, the number of static paths, logical e
 
 Price fixed tables as the sum of count times stride plus padding and out-of-line storage. Count a shared table once. Report duplicated binding costs, cold provenance, build peak and per-call workspace separately. Keep the [dispatch metric](#schedule-size) independent. A compact header count cannot certify fewer logical sites, a smaller heap or faster execution. See [NAS inventory](../../validation/nas/nas-schema-mapping.md#storage-nas).
 
+<a id="residual-count"></a>
+### 6.10 Accounting for rule lowering · PROPOSED
+
+For each source definition record readiness, prior evidence, destination, original payload size and residual bytes. Reconcile source IDs and dependency edges before counting. Count nested steps at their definition in preorder. Count a child reference once at the caller. Expand neither shared definitions nor runtime repetitions. Preserve step identity even when the owner supplies the action.
+
+Let B include the old rule payload R. Let H be replacement payload bytes. The comparable total is B − R + H. Charge any additional schedule, source index, alignment and cold backing storage separately. If a fallback still needs the old expression, charge both live representations. Replacing a subset of a parameter pool cannot recover the entire pool. See [the NAS comparison](../../validation/nas/nas-schema-mapping.md#residual-nas).
+
 ## 7. From local lemmas to the whole design
 
 Use S for the source, D for the bound plan, d for direction, x for input and Q for budget. Src and Plan denote independent relations. Never generate both expectations with one translator. Observation O covers values or bytes, presence, retained information and end on success, or stage, class and location on failure. Compare sets when multiple outcomes are permitted.

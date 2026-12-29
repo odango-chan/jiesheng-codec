@@ -597,6 +597,22 @@ Use [U and the sharing contract](../../design/schema/semantic-contracts.md#stora
 
 For a leaf, ST-P2 and ST-P4 recover the next action. For a parent, apply ST-P3 to each smaller child with the current imports. For repetitions induct separately on the remaining finite bound. Resume the caller under the original continuation and use PS-P4 for every refused prefix. ST-P5 permits reuse of the lemma across visits, never reuse of a prior result. This is a proof plan. [The NAS counts](../../validation/nas/nas-schema-mapping.md#storage-nas) check structural premises only. All six obligations remain open.
 
+<a id="residual-proof"></a>
+### 12.22 Residual rule payloads · RP-P1–P6 · PROPOSED
+
+Use the [binding contract](../../design/schema/semantic-contracts.md#residual-contract) and [Load procedure](../../design/schema/compilation-design.md#ld-residual). Fix source, Profile, cost version, operation and reachable use. Compare independent pre-lowering judgments with the decoded representation. Quantify over continuations and budgets, including refusal at each charge. Reuse ST-P1–P6 and the schedule lemmas.
+
+| ID | Required argument | Negative control |
+|---|---|---|
+| RP-P1 · T0/T1 | Induct on reachable dependency edges. Preserve IDs, support, delegation and rejection. Prove that excluded metadata cannot supply a wire operand. | A hidden edge reaches an applicability-only rule. |
+| RP-P2 · T2/T3 | Substitute only fixed operands. Compare measure, direction, bounds and first failure at each use. | A constant width suppresses a truncation check. |
+| RP-P3 · T2/T4 | Prove the coordinate map bijective on the declared product. Decode each bit against the source relation. Prove implication polarity, shared inputs and unset states. | A necessary condition becomes sufficient or an unbound member disappears. |
+| RP-P4 · T3/T5 | Prove decision availability before consumption separately from complete-state validation. For every partial key preserve unknown, fallback, inverse selection and precedence. | Two completions permit different branches. |
+| RP-P5 · T4/T6 | Induct on recovered children. Match every step, terminal boundary, cursor and rollback. Use a child interface lemma at each explicit exit. | A local match skips a child error or consumes a marker. |
+| RP-P6 · T7/T8 | Simulate both operations at every cost prefix. Bound table construction and indexing. Account for live fallback data. | A bitmap reports a later error first or is counted without its retained expression. |
+
+Compose RP-P1 and RP-P2 at Load. Use RP-P3 only at sites justified by RP-P4. Lift the result through RP-P5 and compare resource traces with RP-P6. The [finite NAS checks](../../validation/nas/nas-schema-mapping.md#residual-nas) cover complete assignments only. They establish neither a scheduling theorem nor an implementation result.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

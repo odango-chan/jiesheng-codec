@@ -272,3 +272,16 @@ Apply the [storage contract](semantic-contracts.md#storage-contract) after resol
 5. **Budget and publish.** Check element counts, range ends, byte products, alignment, build workspace and table limits before allocation. Reserve enough for the ordinary plan before trying optional compaction. Missing sharing evidence keeps a separate admitted binding. An unresolved required binding remains a Load failure. Revalidate all typed references, support decisions, source sites and directional exits before publishing.
 
 Use [the physical records](../generic-codec/rust-runtime.md#storage-runtime) and [sizing method](../generic-codec/grammar-coverage.md#storage-count). Cache keys must include the resolved profile and versioned contract, representation, capability set and schedule. Sharing a cache entry never shares invocation state.
+
+<a id="ld-residual"></a>
+### 9.14 LD-RESIDUAL · Compiling rule payloads · PROPOSED
+
+Apply the [residual contract](semantic-contracts.md#residual-contract) to resolved uses before physical pooling. Record each source ID, operation, imports, logical checkpoints, consumers and fallback.
+
+1. Resolve the dependency closure first. Keep indirect uses. Retain applicability metadata through a versioned source index. Reject a required wire dependency on metadata alone. Keep delegated boundaries and admission failures explicit.
+2. Bind static operands to typed slots. Fix constants and resolve aliases within the owning dispatch domain. Reject conflicts before publishing. Keep actual measurement, checks, unknown-key policy, operation and direction separate. A selected case may depend on the current instance.
+3. For layout recovery compare ordered tuples, child imports, guards, exits and the unique terminal check. Start with verified leaves. Add a parent only when all required children have witnesses. A local match can call an explicit child only through a separately verified interface. Keep the original schedule otherwise.
+4. For a finite check, establish domains from types and presence, then enumerate under a checked construction budget. Reuse a coordinate for the same resolved fact. Keep target presence in the state when it is itself an input. Preserve one-way implications. Validate every decoded cell against the independent binding relation. Keep the expression for unavailable facts, ambiguous references or unsupported cardinalities unless the original site itself fails admission.
+5. Compare physical sizes only after testing equivalence at each consumer. Record the inverse coordinate map and original action order. An optional representation that exceeds the cap falls back to the admitted baseline before publication. Mandatory unresolved uses still fail Load. No invocation may retry a cheaper table after a semantic failure.
+
+See [record sizes](../generic-codec/rust-runtime.md#residual-runtime) and [instance evidence](../../validation/nas/nas-schema-mapping.md#residual-nas).

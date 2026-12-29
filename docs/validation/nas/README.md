@@ -16,6 +16,8 @@
 
 [Registry v8 ASN.1 audit](nas-schema-mapping.md#registry-asn1) · [833 per-rule decisions](registry-asn1-v8.csv) · [Proof plan](../../verification/formal/formal-verification.md#registry-proof)
 
+[Rule payloads and decision tables](nas-schema-mapping.md#residual-nas) · [Bytes by rule](registry-payload-v8.csv) · [Steps](registry-steps-v8.csv) · [Bitmaps](registry-decisions-v8.csv)
+
 [Layout and count audit](nas-schema-mapping.md#layout-count-audit) · [205 layouts](element-layout-v8.csv) · [28 counts](count-v8.csv)
 
 [Nested child scope](nas-schema-mapping.md#child-scope-audit) · [28 field decisions](child-scope-v8.csv)

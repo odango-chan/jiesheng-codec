@@ -10,6 +10,8 @@
 
 **先读 [NAS 实例](../../validation/nas/nas-schema-mapping.zh-CN.md#nas-review)。** 暂时遮住候选计划。先从线缆布局推导字段值和终点，再从另一份结构值独立推导目标字节。用同一 ID 检查[组合矩阵](../generic-codec/grammar-coverage.zh-CN.md)、[Rust 状态](../generic-codec/rust-runtime.zh-CN.md)和[证明义务](../../verification/formal/formal-verification.zh-CN.md)。差异登记在[唯一台账](../../verification/formal/traceability/TRACEABILITY.md#codec-review)。
 
+[RP-P1–P6 评审](../../verification/formal/formal-verification.zh-CN.md#residual-proof) · 从[逐规则台账](../../validation/nas/nas-schema-mapping.zh-CN.md#residual-nas)选取一个位置。分别核对[绑定](compilation-design.zh-CN.md#ld-residual)、[物理载荷](../generic-codec/rust-runtime.zh-CN.md#residual-runtime)及消费前的事实可用性。完整赋值通过不授予提前读取权限。
+
 ### 七项评审裁决
 
 | ID | 问题 | 建议裁决 | 重新打开的条件 |

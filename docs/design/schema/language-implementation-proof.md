@@ -10,6 +10,8 @@
 
 **Start with the [NAS worked case](../../validation/nas/nas-schema-mapping.md#nas-review).** Hide its suggested plan. Derive the expected value and end position directly from the wire layout. Derive target bytes independently from a second structured input. Then challenge the [composition matrix](../generic-codec/grammar-coverage.md), [Rust state](../generic-codec/rust-runtime.md), and [proof tasks](../../verification/formal/formal-verification.md) using the same ID. Record divergences in the [single ledger](../../verification/formal/traceability/TRACEABILITY.md#codec-review).
 
+[RP-P1–P6 review](../../verification/formal/formal-verification.md#residual-proof) · Pick one site in the [rule ledger](../../validation/nas/nas-schema-mapping.md#residual-nas). Check [binding](compilation-design.md#ld-residual), [physical payload](../generic-codec/rust-runtime.md#residual-runtime) and fact availability before consumption separately. Passing a complete assignment does not authorize an early read.
+
 ### Seven decisions for review
 
 | ID | Question | Proposed decision | Reopen if… |

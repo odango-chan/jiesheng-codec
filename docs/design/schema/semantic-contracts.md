@@ -1382,6 +1382,17 @@ Let U expand the immutable tables into ordered, typed occurrences, by following 
 
 A child that reads a preceding length from its caller cannot retain the first caller's end. Use a fresh import on every call. If the caller cannot supply it, fail admission of the required binding. See [Load](compilation-design.md#ld-storage) and [proof obligations](../../verification/formal/formal-verification.md#storage-proof).
 
+<a id="residual-contract"></a>
+#### 16.4.5 What remains after binding a rule · PROPOSED
+
+A binding fixes the Profile, operation, use path and static imports. Its residual is the work that still depends on invocation facts. Removing a source wrapper, fixing an operand and proving a check redundant are three separate decisions.
+
+For each admitted binding b and reachable prefix p, let D(b,p) contain every legal continuation of that prefix, including resource failures and malformed input allowed at entry. A constant result requires the same result throughout D(b,p). Erasing the action additionally requires identical observations with the action skipped. Apply the [schedule contract](#schedule-contract) at every prefix, including the point of denied payment. A known width leaves a dynamic bounds check. A known true predicate can still have a charge or a failing import. Preserve these events at their original sites. An empty domain needs an independent reachability argument.
+
+A finite relation A(k,s) records whether complete key k and target state s satisfy **one rule**. For predicate q and target presence t, necessary means t implies q. Sufficient means q implies t. Biconditional requires both. Conjoin bindings and preserve the declared choice domain. Multiple allowed states are possible. Missing knowledge is distinct from observed absence. A relation may replace a completed check only if its inputs are available and its ordered failure and charge behavior is recoverable. Choosing a consuming branch earlier requires a separate witness of unique selection or explicit fallback for every reachable partial input. Encode also needs a justified inverse or an explicit supplied key.
+
+Moving applicability data off the execution path preserves its identity, lookup and support status. It cannot supply a structural fact. See [Load](compilation-design.md#ld-residual) and [proof obligations](../../verification/formal/formal-verification.md#residual-proof).
+
 ### 16.5 Admissible and rejected domains
 
 Define:

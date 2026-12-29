@@ -16,6 +16,8 @@
 
 [Registry v8 ASN.1 审计](nas-schema-mapping.zh-CN.md#registry-asn1) · [833 条逐项裁决](registry-asn1-v8.csv) · [证明方案](../../verification/formal/formal-verification.zh-CN.md#registry-proof)
 
+[规则载荷与决策表](nas-schema-mapping.zh-CN.md#residual-nas) · [逐规则字节](registry-payload-v8.csv) · [步骤](registry-steps-v8.csv) · [位图](registry-decisions-v8.csv)
+
 [布局与计数审计](nas-schema-mapping.zh-CN.md#layout-count-audit) · [205 条布局](element-layout-v8.csv) · [28 条计数](count-v8.csv)
 
 [嵌套子项作用域](nas-schema-mapping.zh-CN.md#child-scope-audit) · [28 个字段裁决](child-scope-v8.csv)

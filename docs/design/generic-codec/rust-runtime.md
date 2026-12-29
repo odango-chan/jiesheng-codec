@@ -413,6 +413,24 @@ Variable operands use checked ranges into the appropriate tables. Store large li
 
 For validation record actual record sizes, alignment, lengths, capacities, retained descriptor and dictionary bytes, allocator overhead, build peak and per-call peak independently. Compare single and multiple live handles. Account for a common allocation once. Preserve logical charges when a cache hit avoids physical work.
 
+<a id="residual-runtime"></a>
+### 10.11 Rule operands and finite relations · PROPOSED / NOT_IMPLEMENTED
+
+Reuse the rule header and its source reference. The operand range is typed by a representation tag. Candidate sizes below use 32-bit words and 4-byte alignment. They price payloads within the [accounting model](grammar-coverage.md#residual-count).
+
+| Payload | Words | Contents |
+|---|---:|---|
+| Fixed width or width table | 2 + 2 per case | Key slot and default with flags. Each bounded case packs direction and key, then width and policy. |
+| Alias | 4 | Owner, primary key, alternate key, width and operation flags |
+| Length without cases | 4 | Prefix, extent source, measure with flags, width binding |
+| Count without cases | 6 | Count and list slots, minimum, maximum, source, scope binding |
+| Recovered sequence | 2 + 2 per step | Owner and mode, then source site and slot or terminal sentinel |
+| Finite check | 4 + 2 per coordinate or member, plus data | Mode and counts, key domain, state domain, data offset. Each descriptor carries a resolved slot and typed flags with width or ordinal. |
+
+For K keys and S target states, a bitmap needs ceil(K × S / 32) words per rule. Check k < K and s < S for nonnegative indices before computing i = k × S + s. Read bit i mod 32 in word floor(i / 32), least significant bit first. Check all products and ranges before allocation and indexing. Zero padding has no semantic state. A dense mask uses one word per key for S ≤ 32. Runs use pairs of start and mask. Exceptions use pairs of key and mask with a default in the header instead of the data offset when data follows the descriptors. Order and case limits are checked at Load. Use a wider admitted representation on overflow or reject if none exists.
+
+A lookup alone cannot report a failed binding or replay a prefix. Keep the original diagnostic and charge schedule where required. Price extra schedules, wide keys and referenced data separately. Never turn a missing coordinate into zero. See [compilation](../schema/compilation-design.md#ld-residual).
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:
