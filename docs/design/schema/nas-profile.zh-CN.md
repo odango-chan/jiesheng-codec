@@ -744,6 +744,23 @@ Encode 先独立测量给定的子项形状，再核对前缀。测量失败不�
 
 对照固定 P01 候选策略，所有形式使用相同计费规则。一般等价结论须履行 [RB-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/d05cf514873db3e1fc5ca9baaa143103d46cc33f/docs/verification/formal/formal-verification.zh-CN.md#rebuild-proof)。每项协议修订前后分别重做对照。预期域差与重建差异分开记录。本轮评审不增加任何接收或发送许可。
 
+<a id="syntax-profile"></a>
+### 10.18 作者声明与 Profile 职责 · 提案
+
+结合[653 条规则分类](https://github.com/odango-chan/jiesheng-codec/blob/6b9cfd41475fcf1092c37a0172d828e300ae36ee/docs/validation/nas/nas-schema-mapping.zh-CN.md#syntax-nas)和[完整 PB 示例](https://github.com/odango-chan/jiesheng-codec/blob/6b9cfd41475fcf1092c37a0172d828e300ae36ee/docs/validation/nas/nas-schema-mapping.zh-CN.md#syntax-pb)阅读。示例保留原字段类型、编号及真实 oneof 组。候选选项包用于评审，依赖共享 Profile、类型化引用及匹配的展开版本。固定来源仍为基准。
+
+| 使用位置 | 必须保留的绑定 |
+|---|---|
+| Authentication Request 与 ABBA | 保留两个半字节和必选 LV 上限。保留外部值域。过程条件不提供字节。 |
+| Registration Request | 载荷与类型均保持可选。发送蕴含与顺序、有效类型及接收恢复分开检查。 |
+| Registration Reject | 主标识 0x1D、0x1E 与旧标识 0x3B、0x3C 分开。别名匹配不能替换主字段条件。 |
+| QoS Rule | 两个候选列表保持独立。操作 2 与 6 均不带列表。另行保留计数及尾部策略。 |
+| EPCO | 保留标记、分方向长度指示及显式未知成员。保持扩展位与备用区域。 |
+| NSAG 与 LADN | 保留列表有界返回。DNN 测量排除后续 TAI 区。 |
+| ECS | 保留按表确定的半字节位置及冲突记录。地址选择不授权进入指示尾区。 |
+
+278 个可执行标识中，82 个具有值层表示，11 个显式选用默认展开，185 个仍需线缆或策略事实。另保留 114 个交接、258 个过程记录和 3 个未决项。迁移时继续标记此前 11 个修订候选。按 [SY-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/6b9cfd41475fcf1092c37a0172d828e300ae36ee/docs/verification/formal/formal-verification.zh-CN.md#syntax-proof) 分别对照两个版本。本节不授权修改来源或扩大支持域。
+
 ## 11. Source → 通用 Plan → Rust 设计 → 形式化保证
 
 每项 NAS 专属映射都应引用稳定源标识，不另建相互竞争的目录：

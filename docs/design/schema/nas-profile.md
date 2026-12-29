@@ -743,6 +743,23 @@ The [source experiment](https://github.com/odango-chan/jiesheng-codec/blob/d05cf
 
 The comparison fixes the candidate P01 policy and the same accounting rules across all forms. Require [RB-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/d05cf514873db3e1fc5ca9baaa143103d46cc33f/docs/verification/formal/formal-verification.md#rebuild-proof) before claiming general equivalence. Repeat the comparison on both sides of each protocol correction. Preserve the intended domain difference separately from reconstruction differences. This review grants no new receive or transmit permission.
 
+<a id="syntax-profile"></a>
+### 10.18 Authoring and Profile responsibility · PROPOSED
+
+Use the [653-rule classification](https://github.com/odango-chan/jiesheng-codec/blob/6b9cfd41475fcf1092c37a0172d828e300ae36ee/docs/validation/nas/nas-schema-mapping.md#syntax-nas) with the [complete PB examples](https://github.com/odango-chan/jiesheng-codec/blob/6b9cfd41475fcf1092c37a0172d828e300ae36ee/docs/validation/nas/nas-schema-mapping.md#syntax-pb). The examples preserve the original field types, numbers and real oneof groups. The proposed option package is illustrative. It needs the shared Profile, typed references and a matching expansion revision. The pinned source stays authoritative.
+
+| Use | Binding that must survive |
+|---|---|
+| Authentication Request and ABBA | Preserve the two half octets and mandatory LV limit. Retain the external value domain. A process condition never supplies bytes. |
+| Registration Request | Payload and type stay optional. Check the send implication separately from ordering, effective type and receive recovery. |
+| Registration Reject | Keep primary identifiers 0x1D and 0x1E distinct from legacy 0x3B and 0x3C. Alias matching never replaces the primary field condition. |
+| QoS Rule | Keep the two selected lists distinct. Operations 2 and 6 omit both. Preserve the separate count and tail policy. |
+| EPCO | Keep the marker, direction-dependent indicator and explicit unknown member. Preserve the extension bit and spare region. |
+| NSAG and LADN | Preserve the bounded list return. The DNN measure excludes the following TAI region. |
+| ECS | Retain the table-based nibble mapping and the recorded conflict. Address selection gives no permission to enter the indicator tail. |
+
+Of 278 executable IDs, 82 have a value-level representation, 11 use explicit default choices and 185 still need wire or policy facts. Preserve the separate 114 handoffs, 258 procedure records and 3 unresolved cases. Keep the earlier 11 correction candidates visible during migration. Compare both revisions separately under [SY-P1–P6](https://github.com/odango-chan/jiesheng-codec/blob/6b9cfd41475fcf1092c37a0172d828e300ae36ee/docs/verification/formal/formal-verification.md#syntax-proof). No source change or additional support domain is authorized.
+
 ## 11. Source → generic plan → Rust design → formal assurance
 
 Each NAS-specific row should reference stable source identifiers rather than invent a competing catalogue:
