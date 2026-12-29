@@ -20,6 +20,8 @@
 
 [条件取值与调度](nas-schema-mapping.zh-CN.md#availability-nas) · [规则](condition-rules-v8.csv) · [目标](condition-bindings-v8.csv) · [操作数](condition-operands-v8.csv) · [条件块](condition-blocks-v8.csv) · [导入](condition-imports-v8.csv)
 
+[分方向存在性与 M/C/O](nas-schema-mapping.zh-CN.md#presence-nas) · [231 个绑定](presence-audit-v8.csv) · [2,519 个对照](presence-vectors-v8.csv)
+
 [前向依赖与 SCC](nas-schema-mapping.zh-CN.md#cycles-nas) · [读取](dependency-reads-v8.csv) · [路径](dependency-paths-v8.csv) · [图](dependency-graphs-v8.csv) · [有环分量](dependency-cycles-v8.csv) · [向量](dependency-vectors-v8.csv)
 
 [布局与计数审计](nas-schema-mapping.zh-CN.md#layout-count-audit) · [205 条布局](element-layout-v8.csv) · [28 条计数](count-v8.csv)

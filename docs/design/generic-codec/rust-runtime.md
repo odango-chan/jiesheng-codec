@@ -449,6 +449,11 @@ A predicate owns ordered tests and typed constants. Its use binds a target, oper
 - Encode takes presence from the supplied instance. Measure a selected shape independently, check agreement with the derived prefix and only then commit the dependent output. Reject a measurement that re-enters its own pending selection.
 - Preserve original debit, error path and rollback at each logical action. A later check may observe a value only after commitment. No runtime SCC solver or global pending queue is required.
 
+<a id="presence-runtime"></a>
+### 10.14 Presence evidence at a use site · PROPOSED / NOT_IMPLEMENTED
+
+The [contract](../schema/semantic-contracts.md#presence-contract) needs the observed span, effective disposition and selected value in invocation-local state. Reuse current occurrence slots where proven sufficient. On Decode, suppress publication of ignored values. A diagnostic can retain a bounded span without exposing that value as an operand. Return the diagnosis to the caller. Network actions belong to the procedure. On Encode, check supplied presence and parent legality before committing bytes. Preserve the first failing checkpoint and budget prefix on every exit. No new public argument, per-field allocation requirement or state in ProfilePlan follows.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

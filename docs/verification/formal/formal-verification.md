@@ -645,6 +645,22 @@ Fix a Schema version, operation, support domain, receiver role, cost version and
 
 Apply AV-P1–P3 before DC-P3. Use DC-P4 with AV-P5 and DC-P5 with AV-P6. A graph with no cycles can still read an absent value. [NAS evidence](../../validation/nas/nas-schema-mapping.md#cycles-nas) checks finite graphs and candidate vectors. It excludes production execution, unbounded proofs and approval of changed domains.
 
+<a id="presence-proof"></a>
+### 12.25 Directional presence · PRS-P1–P6 · PROPOSED
+
+Refine DC-P6 under [the semantic contract](../../design/schema/semantic-contracts.md#presence-contract). Fix the source and standard editions, active path, role, operation, resource model and observable boundary. Let D be the stated finite or symbolic input domain. Let S and T be the old and proposed accepted subsets of D. Let W be the independently extracted allowed set for the stated effect. A partial reading supplies positive and negative witnesses, not a closed W.
+
+| Goal | Method | Refutation |
+|---|---|---|
+| PRS-P1 · T0 | Map each source binding to its actual occurrence and clause. Distinguish message, nested tag and inner branch. Prove ancestor guards before comparing a child. | A list length is demanded outside the selected list. |
+| PRS-P2 · T1/T4 | Enumerate both target states per active predicate. For each excluded cell show the exact directional obligation. Check joint feasibility with sibling guards and legal header values. | A required prerequisite is impossible for every permitted cause. |
+| PRS-P3 · T3/T4 | Induct over bounded observations in precedence order. Publish only effective facts. For equal effective inputs prove equal static diagnostics under the same profile. | An ignored duplicate changes a later branch or a missing value becomes zero. |
+| PRS-P4 · T6 | For each structural input quantify over compatible procedure states. Supply witnesses for every admitted shape and coverage for every state-specific permission on the claimed projection. | Two endpoints require different sender choices with identical visible selectors. |
+| PRS-P5 · T5/T6/T7 | Compare S minus T and T minus S separately with W. For recovery compare sets of allowed actions, raw spans, effective values and consumption. Restrict round trips to compatible domains. | Equal counts hide a swap or a local ignore becomes whole-message failure. |
+| PRS-P6 · T8 | Repeat after source migration. Simulate observation, first failure, cost prefix and rollback for every budget cut on unchanged paths. Justify each changed outcome by its witness. | Correct final membership with a speculative read or double charge. |
+
+For a closed W prove both T ⊆ W and W ⊆ T on D. For partial evidence record a violation if a required witness is absent or a forbidden witness is accepted. Leave remaining cases open. Mutate one implication, one effective-value gate and one parent guard separately. Require detection by the corresponding witness. [NAS comparisons](../../validation/nas/nas-schema-mapping.md#presence-nas) are finite design evidence only. They do not discharge path reachability, all procedure states, binary correctness or execution refinement.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

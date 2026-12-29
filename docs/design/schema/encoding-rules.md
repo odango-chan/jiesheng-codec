@@ -414,3 +414,8 @@ repeated QosFlowDescription qos_flow_descriptions = 1 [
 The annotated field supplies the outer repeated step. Resolve each `path` entry as one field name relative to its element type. The `item` subtype selects matching occurrences for the projection only. The surrounding list still permits other alternatives. Load resolves these names to `#1[*].#5[*]` and case `#9`. Invalid names or types fail admission. No string contains executable syntax.
 
 Both constraints inspect proposed outgoing items or effective received items. Check direction and disposition separately. Local success leaves the UE-wide limit open. See [semantics](semantic-contracts.md#match-count), [Load](compilation-design.md#ld-m) and [NAS cases](../../validation/nas/nas-schema-mapping.md#flow-cases).
+
+<a id="presence-encoding"></a>
+### 7.2 What a condition controls · PROPOSED
+
+Apply the [directional contract](semantic-contracts.md#presence-contract) to the active occurrence. A selector can choose an empty list. Its count can be zero without reversing that selection. A tagged item has a physical observation and a later effective disposition. Test its value only after the latter authorizes use. Keep an implication on sending separate from a static diagnosis on receipt. A shared octet has one consumption decision even when two value fields depend on it.

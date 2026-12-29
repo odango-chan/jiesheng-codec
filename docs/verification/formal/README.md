@@ -6,6 +6,8 @@ This directory owns the method for proving properties of the generic Codec desig
 
 [Feature review ledger](traceability/TRACEABILITY.md#codec-review) · [Joint review](../../design/schema/language-implementation-proof.md)
 
+[Directional presence obligations](formal-verification.md#presence-proof) · [NAS witnesses](../../validation/nas/nas-schema-mapping.md#presence-nas)
+
 ## Reading order
 
 1. [Formal model and proof obligations](formal-verification.md)

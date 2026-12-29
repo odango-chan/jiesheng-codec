@@ -414,3 +414,8 @@ repeated QosFlowDescription qos_flow_descriptions = 1 [
 带选项的字段提供外层重复步骤。每个 `path` 项只写相对于当前元素类型的一个字段名。`item` 子类型只选择投影中计入的出现项。原列表仍允许其他分支。加载时将这些名字解析为 `#1[*].#5[*]` 和分支 `#9`。名字或类型错误时拒绝准入。字符串不含可执行语法。
 
 两项约束均检查拟发送项或接收后生效的项。方向与违规处置分别绑定。局部通过仍无法确定整个 UE 是否满足上限。见[语义](semantic-contracts.zh-CN.md#match-count)、[加载](compilation-design.zh-CN.md#ld-m)和 [NAS 案例](../../validation/nas/nas-schema-mapping.zh-CN.md#flow-cases)。
+
+<a id="presence-encoding"></a>
+### 7.2 条件控制的对象 · 提案
+
+在活动出现位置应用[分方向契约](semantic-contracts.zh-CN.md#presence-contract)。选择器可以选中空列表。计数为零不撤销该选择。带标签项先有物理观测，后有有效处置。只有后者授权后才能测试值。发送蕴含与接收静态诊断分别声明。即使两个值字段共同依赖同一字节，也只作一次消费决定。

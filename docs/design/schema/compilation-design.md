@@ -308,3 +308,13 @@ After source resolution, construct the [demand relation](semantic-contracts.md#a
 4. Require a decreasing rank for every remaining mandatory wait within an instance. For iteration prove bounded progress separately. If a feasible wait cycle remains, retain a justified reference schedule or exclude the affected operation and path from support. Report a shortest available cycle with field paths and missing evidence. An unbound import is a separate error. No speculative reads or fixed-point guesses.
 
 [Coverage](../generic-codec/grammar-coverage.md#cycles-count) · [Proof obligations](../../verification/formal/formal-verification.md#cycles-proof)
+
+<a id="ld-presence"></a>
+### 9.17 LD-PRESENCE · Directional admission · PROPOSED
+
+Resolve each [relation](semantic-contracts.md#presence-contract) against the actual parent guard, occurrence, source version, operation and effect. Preserve legacy scope in provenance. A proposed correction cannot be silently lowered as an equivalent rewrite.
+
+1. Distinguish a layout selector, a value constraint, a sending obligation and a receive diagnosis. One source can supply several edges. Never compile a permission alone as a prohibition.
+2. Require a producer for effective presence before a value test. Classify reserved, ignored, missing and defaulted selectors before complement. Prove ancestor implications on the reachable path.
+3. Check joint guards for impossible required branches. Test both absent and present targets. An impossible path needs a recorded exclusion or a source finding. An unsupported required decision fails admission. Preserve non-executable metadata without creating a wait.
+4. Reuse immutable expressions only when type and binding agree. Keep operation, diagnostic priority, recovery extent and charge site per use. Recheck SCCs and the first failing prefix after any change.

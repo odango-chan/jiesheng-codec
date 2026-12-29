@@ -464,6 +464,11 @@ Declare presence, dependencies, and when a shape is known. An absent result can 
 
 The author supplies dependencies, presence, bounds and the phase when each fact becomes available. Do not expose [A/B/C](compilation-design.md#ld-schedule) through a Schema option. Two optional fields may share an existing fact. Field adjacency alone cannot authorize an early read. If a later guard uses the first body's result, preserve that dependency even when both fields have fixed width.
 
+<a id="presence-author"></a>
+### 2.6.13 Authoring directional presence · PROPOSED
+
+For each [presence relation](semantic-contracts.md#presence-contract), identify the target, active parent, fact source, direction and intended effect. Record evidence for required and forbidden cases separately. For example, an outer optional tag may be required for a sender with a matching selector. The tag remains optional for receive diagnosis. A bit inside its value can still determine the exact width of a mandatory child. The same condition text cannot stand in for all three declarations. Preserve current Protobuf field numbers and option meanings. No new syntax is accepted here.
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

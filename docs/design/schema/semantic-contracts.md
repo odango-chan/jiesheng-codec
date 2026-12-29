@@ -1413,6 +1413,19 @@ Fix an operation, invocation, checkpoint and guard. For a proposed first action 
 
 Retain the original relation and its authority at the specified checkpoint. Moving a check past an observable failure needs separate justification. If the relation changes, version the Schema and establish conformance independently. [Load analysis](compilation-design.md#ld-cycles) checks the candidate schedule.
 
+<a id="presence-contract"></a>
+#### 16.4.8 Directional presence relations · PROPOSED
+
+Fix an active occurrence, operation and checkpoint. Let Q be a resolved predicate. Let P denote supplied presence on send or effective presence on receive. Let A be the parent path condition. Evaluate the local relation only under A. A skipped child contributes no absence fact outside its declared scope. Raw observation, a selected empty collection, an ignored item and an unresolved import have distinct representations.
+
+A sufficient relation excludes (Q,P)=(1,0). A necessary relation excludes (0,1). Equivalence excludes both. Share the predicate only. Each excluded cell needs evidence for its operation and effect. A permission at Q establishes neither exclusion. A recommendation is not a hard constraint. For a flag-selected body, check P=flag on the active path. Validate forbidden flag values independently. A false body predicate cannot certify its parent.
+
+For a tagged occurrence, first admit and delimit the frame. Apply recognition, ordering, duplicate and syntax policy before publishing an effective value. In the absence of a more specific rule, an optional occurrence contributes no presence diagnosis. A conditional occurrence has independent static triggers R for required and F for forbidden. Missing is R and not P. Unexpected is F and P. Require disjoint triggers or an explicit precedence contract. Do not derive F as the complement of R. Unknown authorizes neither decision. Resolve it at the declared checkpoint or take the declared unavailable path. Run policy at the narrowest authorized boundary. A diagnostic and the action selected by the procedure are separate observables.
+
+Let h range over eligible procedure states compatible with the same structural facts x. The structural projection of a state-dependent permission is the union of permitted shapes over h. It cannot exclude a shape with a compatible witness. Enforce a universal obligation only with evidence across those states. Keep stronger state-specific checks outside the public call. This abstraction does not authorize synthesizing a missing field or guessing a discriminator.
+
+A presence decision alone consumes no input. Charge the declared logical checks once, even on failure. Commit a bounded skip only with a proven end. Otherwise follow existing failure precedence and rollback. No extra lookahead or visible partial output follows from this rule. [Admission](compilation-design.md#ld-presence) · [Proof](../../verification/formal/formal-verification.md#presence-proof)
+
 ### 16.5 Admissible and rejected domains
 
 Define:
