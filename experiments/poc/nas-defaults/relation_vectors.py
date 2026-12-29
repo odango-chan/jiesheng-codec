@@ -98,3 +98,104 @@ for name,cls in classes.items():
         print('SET',g.full_name,width,len(table),fallback)
 assert tot['sets']==10 and tot['oneof']==77 and tot['direct']==72
 print('VECTORS selector',dict(tot))
+
+# Derive the right side by targets. Read explicit reference IDs on the left.
+counts=Counter()
+def joins(kind):
+    return unique((path(getattr(getattr(row,kind),('count' if kind=='count' else 'length')+'_field')),row)
+                  for row in V.values() if row.HasField(kind))
+def variants(rule):
+    if not rule.cases: return [None]
+    typ=field(path(rule.discriminator_field)).enum_type
+    return sorted(set(typ.values_by_name)|{x for c in rule.cases for x in c.when_enum_value})
+def profiles(row,kind):
+    # Pre-index the alternative's measurement expressions.
+    cases={}
+    for cse in row.cases:
+        for code in cse.when_enum_value:
+            assert code not in cases
+            if kind=='count':
+                cases[code]=('constant',cse.constant) if cse.source==1 else ('list',path(cse.list_field))
+            else:
+                assert cse.measure==3
+                cases[code]=('constant',cse.constant_octets)
+    if kind=='count':
+        assert row.default_source==2
+        fallback=('list',path(row.list_field))
+    else:
+        assert row.default_measure in (1,2) and not row.includes_length_field_itself
+        fallback=('following','') if row.default_measure==1 else ('named',path(row.measured_field))
+    return lambda x: cases.get(x,fallback)
+def reference(row,op,kind):
+    case=next((cse for cse in row.cases if op in list(cse.when_enum_value)),None) if op is not None else None
+    if kind=='count':
+        if case and case.source==n.NAS_COUNT_SOURCE_CONSTANT: return 'constant',case.constant
+        return 'list',path(case.list_field if case and case.HasField('list_field') else row.list_field)
+    if case: return 'constant',case.constant_octets
+    if row.default_measure==n.NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS: return 'named',path(row.measured_field)
+    return 'following',''
+def limits(meta,row,kind,bits):
+    low=meta.value_min if meta.HasField('value_min') else 0
+    high=meta.value_max if meta.HasField('value_max') else (1<<32)-1
+    if bits: high=min(high,(1<<bits)-1)
+    if kind=='count': low=max(low,row.min_count);high=min(high,row.max_count)
+    assert low<=high
+    return low,high
+def event(kind,mode,expr,bounds,sample,supplied,parent):
+    value=expr[1] if expr[0]=='constant' else sample
+    lo,hi=bounds
+    err='range' if not lo<=value<=hi else ('conflict' if supplied is not None and supplied!=value else '')
+    # Bounded local model. Parent capacity in measured units. No consumption inferred from count.
+    if mode=='D':
+        events=[('field',0,''),('parent',0,'short' if value>parent else ''),('check',0,err)]
+    else:
+        events=[('measure',0,''),('check',0,err),('parent',0,'short' if value>parent else '')]
+    events.append(('stage',int(kind!='count' and value!=0),''))
+    return value,events
+for kind,prop in [('length_derivation','length_derivation_rule_id'),('count','count_rule_id')]:
+    idx=joins(kind)
+    assert len(idx)==(28 if kind=='count' else 82)
+    assert set(idx)=={k for k,x in ref.items() if getattr(x,prop)}
+    for k,item in idx.items():
+        m=ref[k]; other=got[k]
+        assert item.id==getattr(m,prop)
+        left=getattr(R[getattr(m,prop)],kind)
+        right=getattr(item,kind)
+        compiled=profiles(right,kind)
+        counts[kind]+=1
+        widths={m.bit_width}
+        if m.length_width_rule_id:
+            assert left.length_width_rule_id==right.length_width_rule_id==m.length_width_rule_id
+            w=R[m.length_width_rule_id].length_width
+            y=V[right.length_width_rule_id].length_width
+            widths=set()
+            by=unique(((c.direction,c.when_value),c.width) for c in y.cases)
+            for direction in (1,2):
+                for code in {c.when_value for c in w.cases}|{-1}:
+                    l=next((c.width for c in w.cases if c.direction in (0,direction) and c.when_value==code),w.default_width)
+                    alt=by.get((direction,code),by.get((0,code),y.default_width))
+                    assert l==alt
+                    widths.add(l*8)
+                    counts['width-cases']+=1
+        for op in variants(left):
+            lp=reference(left,op,kind); rp=compiled(op)
+            assert lp==rp
+            if lp[0] in ('list','named'): assert field(lp[1])
+            counts['paths']+=1
+            for width in widths:
+                bl=limits(m,left,kind,width);br=limits(other,right,kind,width)
+                assert bl==br
+                lo,hi=bl
+                for sample in {0,1,max(0,lo-1),lo,hi,hi+1}:
+                    for mode in ('D','E'):
+                        for parent,supplied in [(sample,None),(max(0,sample-1),sample),(sample,sample+1)]:
+                            lv,le=event(kind,mode,lp,bl,sample,supplied,parent)
+                            rv,re=event(kind,mode,rp,br,sample,supplied,parent)
+                            assert (lv,le)==(rv,re)
+                            counts[mode]+=1
+                            for work in range(5):
+                                for octets in (0,1):
+                                    assert observe(le,work,octets)==observe(re,work,octets)
+                                    counts['cuts']+=1
+assert counts['D']==counts['E']
+print('VECTORS extent',dict(counts))

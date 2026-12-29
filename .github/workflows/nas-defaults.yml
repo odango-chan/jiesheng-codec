@@ -29,7 +29,8 @@ jobs:
           /usr/bin/python3 -u "$P/scalar_vectors.py" trial V
       - name: Compare rule joins and object sets
         run: /usr/bin/python3 -u "$P/relation_vectors.py" trial
-      - name: Publish declarations and stubs
+      - name: Publish declarations
+        if: always() && hashFiles('trial/V/gen/bits.json') != '' and stubs
         uses: actions/upload-artifact@v6
         with:
           name: nas-relations
@@ -39,6 +40,7 @@ jobs:
             trial/**/bits.json
             trial/*/decl.csv
       - name: Python definitions
+        if: always() && hashFiles('trial/V/gen/bits.json') != ''
         run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py UV
       - name: Buf definitions
         if: always() && hashFiles('trial/U/gen/bits.json') != ''

@@ -271,6 +271,24 @@ def main(path):
         subprocess.run([sys.executable,__file__,str(out),k],check=True)
         raw=json.loads((out/'result.json').read_text())
         if k=='R': baseline=raw[3]
+        if k=='V':
+            # compare.py strips field and message options, not the new OneofOptions.
+            # Remove exactly SELECT after proving there are no other bytes in each changed option.
+            import importlib
+            sys.path.insert(0,str(out))
+            c=importlib.import_module('nas_compact_pb2')
+            names=[]
+            for owner,h in raw[2].items():
+                msg=dp.DescriptorProto.FromString(bytes.fromhex(h))
+                for group in msg.oneof_decl:
+                    if group.options.HasExtension(c.SELECT):
+                        names.append((owner,group.name))
+                        group.options.ClearExtension(c.SELECT)
+                        assert not group.options.SerializeToString()
+                        group.ClearField('options')
+                raw[2][owner]=msg.SerializeToString(deterministic=True).hex()
+            print('CHECK oneof options',names)
+            assert len(names)==10
         changed=[key for key,x in raw[3].items() if baseline[key]!=x]
         print('RAW',k,len(changed))
         assert len(changed)==(28 if k!='R' else 0)
