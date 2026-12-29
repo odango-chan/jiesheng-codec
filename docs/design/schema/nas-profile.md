@@ -307,6 +307,15 @@ Parameter 07 carries one octet. Its high nibble is the EPS bearer identity (EBI)
 
 For a proposed state check, stage create, delete, extension and replacement under the procedure rules. Extension overwrites a supplied parameter and retains unrelated ones. Replacement drops omitted parameters. Recompute the total on the resulting applicable descriptions. A replay or replacement is not automatically an addition. Identical input adding one new EBI to disjoint existing descriptions with totals 14 and 15 yields 15 and 16 respectively. No deterministic message-only check can separate these cases. Preserve this obligation outside the public Codec. The exact state lifecycle and duplicate policy remain subject to procedure review.
 
+#### 8.5.4 Declarative binding · NAS-R05 · PROPOSED
+
+| Use site | Value constraint | NAS binding |
+| --- | --- | --- |
+| Parameters of each applicable request description | `RequestParameters ::= Parameters (NoUpZero UNION NoDownZero)` | Exclude zero magnitude for 04 throughout this list, or for 05 throughout this list. A missing direction supplies no zero. |
+| One IE | `EbiOccurrences ::= SEQUENCE (SIZE (0..15)) OF EbiParameter` | Bind `CONSTRAINED BY` to the ordered occurrences of 07 under all descriptions of this IE. Keep equal values at distinct paths. |
+
+The first row uses [X.680 §§50–51](https://www.itu.int/rec/T-REC-X.680-202102-I/en). In the second, [X.682 §9](https://www.itu.int/rec/T-REC-X.682-202102-I/en) supplies the notation. The project defines the typed projection. Neither row changes wire COUNT, adds an IE or replaces the direction, receive or UE obligations in §§8.5.2–8.5.3. The plan derives its internal checks. Keep `CountWhere` out of message declarations.
+
 See [#28 for the source comparison, proposed predicates and proof cases](https://github.com/odango-chan/jiesheng-codec/pull/28). No snapshot change is implied.
 
 <a id="nas-values"></a>
