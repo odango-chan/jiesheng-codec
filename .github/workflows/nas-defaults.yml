@@ -124,7 +124,12 @@ jobs:
           test "$(grep -c '^OBS rtp .*double exact' ../anchors.log)" -eq 4
           test "$(grep -c '^OBS cag .* exact' ../edges.log)" -eq 14
           grep -q '^OBS nssrg 17 exact' ../anchors.log
-          git diff --exit-code -- decode.go encode.go
+          go build -overlay=../J/gen/named.json -o ../named ./cmd/comparew
+          JOINT=1 JOINTFILE=../J/gen/frames.csv ../named ../J/gen/fixed.pb ../J/gen/fixed.pb ../corpus/testdata/nas-codec/samples.csv > ../named.log
+          sed -n -e 's/^OBS /NAMED /p' -e 's/^I-DETAIL /WHYFIX /p' ../named.log
+          test "$(grep -c '^OBS nsag .* exact' ../relative.log)" -eq 12
+          test "$(grep -c '^OBS n3 .* exact' ../relative.log)" -eq 7
+          git diff --exit-code -- decode.go encode.go layout_nested.go
           /usr/bin/python3 -u "../../$P/trial_i.py" ..
           JOINT=1 JOINTFILE=../I/gen/i.csv ../comparew ../R/gen/all.pb ../J/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../i.log
           grep -E '^(OBS (tail U-0-[01]-|aa-edge U-|q-edge U-)|I-|JOINT-RG)' ../i.log
@@ -229,6 +234,7 @@ jobs:
             trial/anchors.log
             trial/edges.log
             trial/relative.log
+            trial/named.log
             trial/*-necessary6.log
             trial/*Coord.log
             trial/anchor-go.log

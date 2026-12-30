@@ -43,3 +43,26 @@ for fd in ds.file:
                 a=f.options.Extensions[n.nas]
                 a.value_min_octets=a.value_max_octets=16
 (gen/'relative.pb').write_bytes(ds.SerializeToString())
+# Compare named octet bounds against fixed bit coordinates for the two parent paths.
+for fd in ds.file:
+    for m in fd.message_type:
+        for f in m.field:
+            if (m.name,f.name) in [('PduAddress','smf_ipv6_link_local_address'),('CipheringDataSet','ciphering_key')]:
+                a=f.options.Extensions[n.nas]
+                a.bit_octet=1 if m.name=='PduAddress' else 3
+                a.bit_msb=8
+                a.bit_width=128
+(gen/'fixed.pb').write_bytes(ds.SerializeToString())
+file=Path('layout_nested.go')
+source=file.read_text()
+i=source.index('case layoutStepField:',source.index('func (s *Schema) layoutStepsMayConsumeRemaining'))+len('case layoutStepField:')
+source=source[:i]+'''
+            if md.Name()=="LadnInformationEntry" && ((step.Field=="dnn_value" && step.LengthFromField=="length_of_dnn_value") ||
+                (step.Field=="tracking_area_identity_list" && step.LengthFromField=="length_of_tracking_area_identity_list")) {
+                continue
+            }
+'''+source[i:]
+target=gen/'named.go'
+target.write_text(source)
+changes[str(file.resolve())]=str(target)
+(gen/'named.json').write_text(json.dumps({'Replace':changes}))
