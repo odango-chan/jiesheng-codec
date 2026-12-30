@@ -79,7 +79,7 @@ The source contract defines nine rule kinds:
 | CONSISTENCY | Value constraints / cross-field relations | Is this a generic relation contract, a Load constraint, or a Decode/Encode validation rule? |
 | DELEGATED_STRUCTURE | Delegate / OpaqueBytes / BoundedRegion | Is the handoff boundary exact, and can bytes be preserved without claiming inner semantics? |
 
-The table is a mapping agenda. The “Generic design area” column names both CoreSyntax constructors and semantic subfeatures. Length, Count, Condition, and Scope are not additional top-level C1–C11 constructors; their representation is governed by [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). The table is not evidence that these constructs are already supported by Jiesheng.
+The table is a mapping agenda. The “Generic design area” column names both CoreSyntax constructors and semantic subfeatures. Length, Count, Condition, and Scope are not additional top-level C1–C11 constructors; their representation is governed by [semantic-contracts.md](../../design/schema/semantic-contracts.md). The table is not evidence that these constructs are already supported by Jiesheng.
 
 ### 3.3 Layout step inventory
 

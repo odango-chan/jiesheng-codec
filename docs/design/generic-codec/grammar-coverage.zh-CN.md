@@ -18,10 +18,10 @@ PROPOSED · 2026-12-29
 
 | 层次 | 类型数 | 固定基线的实例 |
 |---|---:|---|
-| [合同入口](../../../references/formal-verification/nas-grammar/options.md) | 6 | 32 个消息类型、226 个字段、25 族枚举、130 个枚举值 |
+| [合同入口](../../validation/nas/grammar/options.md) | 6 | 32 个消息类型、226 个字段、25 族枚举、130 个枚举值 |
 | [外框](../../validation/nas/nas-framing.zh-CN.md) | 7 | 5 种类别，9 种合法组合，669 个出现位置 |
-| [规则](../../../references/formal-verification/nas-grammar/rules.md) | 9 | R1–R9，833 个定义 |
-| [布局步骤](../../../references/formal-verification/nas-grammar/steps.md) | 9 | S1–S9，205 个布局内递归计 905 步，实用 7 类 |
+| [规则](../../validation/nas/grammar/rules.md) | 9 | R1–R9，833 个定义 |
+| [布局步骤](../../validation/nas/grammar/steps.md) | 9 | S1–S9，205 个布局内递归计 905 步，实用 7 类 |
 | [目标语法](semantic-contracts.md) | 11 | C1–C11，按第 3 节 PlanNode 计。长度、计数、条件与引用是类型化参数。 |
 
 ## 2. 从源描述到计划
@@ -86,7 +86,7 @@ PROPOSED · 2026-12-29
 
 ### 5.1 与历史十类构造的差异
 
-[原表 33](../../../references/formal-verification/nas-inventory/33.md) 中 Sequence、BoundedContainer、VariantChoice、Optional / Presence、Repetition 依次对应 C2、C3、C4、C5、C6。BitfieldPlacement、SharedBitmaskRegion、AbsolutePlacement 统一用 C7 的坐标和掩码参数描述，C1 承担值操作。OpaquePreserve 对应 C9。DelegatedValueDomain 要拆开，外部取值域但本地能读取的标量走 C1，原样字节走 C9，真正调用外部接口才走 C10。C8 和 C11 单列，以便分别证明词法实例隔离和注册分派。
+[原表 33](../../validation/nas/inventory/33.md) 中 Sequence、BoundedContainer、VariantChoice、Optional / Presence、Repetition 依次对应 C2、C3、C4、C5、C6。BitfieldPlacement、SharedBitmaskRegion、AbsolutePlacement 统一用 C7 的坐标和掩码参数描述，C1 承担值操作。OpaquePreserve 对应 C9。DelegatedValueDomain 要拆开，外部取值域但本地能读取的标量走 C1，原样字节走 C9，真正调用外部接口才走 C10。C8 和 C11 单列，以便分别证明词法实例隔离和注册分派。
 
 ## 6. 组合是怎样闭合的
 
@@ -143,7 +143,7 @@ R8 的跨字段关系无法由仅控制字节消费的 C5 完整表达。提议�
 | 已执行的结构核对 | 结果 | 不能推出的结论 |
 |---|---|---|
 | 规则 ID 唯一、负载数量及 kind 一致 | 833/833 | 负载内容符合协议 |
-| [引用](../../../references/formal-verification/nas-grammar/refs.md) 目标存在及执行引用类型匹配 | 1,009 处直接引用，300 处内部引用，另 14 处冲突关联仅核对 ID | 具体路径的字段和时机正确 |
+| [引用](../../validation/nas/grammar/refs.md) 目标存在及执行引用类型匹配 | 1,009 处直接引用，300 处内部引用，另 14 处冲突关联仅核对 ID | 具体路径的字段和时机正确 |
 | 由直接绑定沿规则引用求闭包 | 819 → 833，无规则引用环 | 所有分支都可执行，或字段依赖无环 |
 | 布局尾及步骤 ID | 205/205 顶层恰一个末尾 END，905 个规则内步骤 ID 唯一 | 每条路径精确消费 |
 

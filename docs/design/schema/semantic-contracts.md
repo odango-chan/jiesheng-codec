@@ -520,7 +520,7 @@ Required theorems: anchor uniqueness, coordinate conversion correctness, pairwis
 
 Nested(MessageId, child) executes child under a subregion contained in the parent and under an extended lexical scope/InstancePath. The child cannot resolve sibling fields or escape to an unrelated parent. On return, parent scope and boundary are restored.
 
-The nested value carries the declared MessageId. Recursive nesting is accepted only if runtime input is finite and the execution measure decreases (for example remaining bounded bytes, explicit depth budget, or finite child count).
+The nested value carries the declared MessageId. V1 rejects recursive declaration cycles. Any future explicitly approved recursive nesting requires finite input and a decreasing execution measure (for example remaining bounded bytes, explicit depth budget, or finite child count).
 
 Required theorem: child soundness plus region containment and scope extension implies parent-level nested soundness; child failure does not commit a partial nested value.
 

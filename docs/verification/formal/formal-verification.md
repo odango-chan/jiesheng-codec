@@ -16,6 +16,7 @@ flowchart TD
  C --> W
  S --> L["A5-COMMON-001 · Admission"]
  C --> E["A6-COMMON-001 · Equivalence"]
+ C --> L
  L --> E
  E --> R["A7-COMMON-003 · Rust simulation"]
  R --> D["A8-COMMON-004 · Delivered claim"]
@@ -23,6 +24,8 @@ flowchart TD
 ```
 
 A1–A7 give statements suitable for mathematical or machine checking. A0 interpretation, unresolved external assumptions, audited build facts and platform tests stay visible in the conclusion. A4 can fail even if every compilation and execution check passes. A declaration accepting only A omits required B even when its own success domain is implemented exactly.
+
+**How to read the evidence.** A0–A8 and the numbering rule follow #35. The ledger preserves #28, #32 and M–U1 as scoped evidence, including failures. Recheck a reused theorem against the exact premises, data model, observation and axiom inventory. A local Lean lemma, an allowlist entry or a Go test cannot close a Rust claim. Use #6 for the generic basis, #7 for actual mappings, #10 for whole-design review, #31 for implementation refinement and #34 for spelling only. The old A0–A5 labels apply only at the cited revisions.
 
 ## A0 · Human evidence and scope
 
@@ -46,9 +49,18 @@ flowchart LR
 
 Prove the disjunction of cells covers the domain, and test intersections before removing any overlap. On each cell quantify over every input and construct **one observation satisfying every active rule**. Pairwise intersections of {a,b}, {b,c}, {a,c} are nonempty while the triple intersection is empty. Return the conflicting rules and a witness to A0. For online decisions prove a single admissible strategy exists on indistinguishable prefixes, respecting memory, ordering, commitments and external information. Two completions requiring different immediate choices from the same available facts refute that strategy. Per-input nonemptiness alone proves no causal implementation. The strategy witnesses feasibility and leaves all authorized alternatives in the specification.
 
+For each rule claimed applicable, exhibit a triggering input after exception and priority resolution, including a witness for each effective exception. Otherwise prove unreachability independently and revisit the scope at A0, or leave the obligation open. A universal default can conceal a special case guarded by x=2 on a one-bit domain.
+
 ## A2 · From spelling to interpretation
 
 Read [Language](../../design/schema/language-design.md), [types](../../design/schema/type-system.md), [encoding](../../design/schema/encoding-rules.md) and [grammar coverage](../../design/generic-codec/grammar-coverage.md) together. For each promised construct exhibit a legal spelling. Induct on declarations and the import graph. Resolve names by scope and type, distinguish absence from explicit defaults, apply only declared inheritance and override precedence, and check units, ordered members, references and cycles. Prove any two valid derivations agree up to irrelevant naming. Equal-priority conflicts without a rule have no unique interpretation. Carry source positions into the use graph. An abbreviation needs equality after expansion. Minimal spelling belongs to #34. Actual extraction belongs to A5.
+
+Require existence as well as uniqueness modulo the stated equivalence. For every legal author-facing abstract combination a, construct a legal spelling t by structural induction in its binding environment and prove that interpreting t yields a. For example, a list wrapped as a CHOICE arm must distinguish active empty from inactive without introducing wire bytes. Establish rejection criteria for illegal combinations separately.
+
+```text
+Legal_L(t) ⇒ ∃! S. Interpret_L(t,S)
+WF(L,S) ≡ ∃ t. Legal_L(t) ∧ Interpret_L(t,S)
+```
 
 ## A3 · Constructor lifting
 
@@ -69,7 +81,7 @@ flowchart TD
  B["A3-COMMON-012 · Paid prefix"] --> C
 ```
 
-**Proof.** Generalize over the parent frame, pending siblings, authorized environment responses and remaining budget. Induct on source height, then on remaining local work. For recursive definitions replace height by a well-founded call rank. At entry an exhaustive rule gives an exit or a smaller call. Substitute its Post into the next Pre for every outcome. Concatenate ordered traces, translating offsets and live resource baselines. At return apply the frame lemma. At failure unwind to the designated handler or root. Inverting the first rule of any derivation excludes invented alternatives. Conversely build the derivation for each enabled case by extending its prefix with a compatible continuation. A dead prefix must have a specified error or be proved impossible. This gives nonemptiness, all-path safety and termination separately.
+**Proof.** Generalize over the parent frame, pending siblings, authorized environment responses and remaining budget. Induct on source height, then on remaining local work. For recursive semantic calls use a well-founded call rank within the admitted syntax. At entry an exhaustive rule gives an exit or a smaller call. Substitute its Post into the next Pre for every outcome. Concatenate ordered traces, translating offsets and live resource baselines. At return apply the frame lemma. At failure unwind to the designated handler or root. Inverting the first rule of any derivation excludes invented alternatives. Conversely build the derivation for each enabled case by extending its prefix with a compatible continuation. A dead prefix must have a specified error or be proved impossible. This gives nonemptiness, all-path safety and termination separately.
 
 | Rule | Local proof at each use |
 |---|---|
@@ -83,15 +95,17 @@ flowchart TD
 
 For an ignored occurrence between siblings compare the suffix at the **original** endpoint after charging the attempted work. Preserve earlier siblings and raw ordering without publishing ignored facts. If the parent itself is incomplete the local recovery premise may fail. If the suffix fails, undo the whole uncommitted result while retaining mandated diagnostics and paid work. Reparse after deleting the occurrence changes both offsets and budget. A6 later reasons about the plan graph and A7 about concrete steps. Neither induction supplies a missing source lemma.
 
+At the root prove Pre for the initial state of every mapped request, including malformed input. The entry invariant requires a valid call frame, never successful parsing. Project the valid terminal derivations onto exactly Outₛ in both directions at logical cost, and onto the budgeted observations for each Q. Prove separately that no maximal path is stuck or infinite. A vacuous Pre or a single successful path cannot establish this bridge.
+
 <a id="language-adequacy"></a>
 <a id="single-witness"></a>
 <a id="coverage-proof"></a>
 ## A4 · From obligations back to the root
 
-**State the target before generating checks.** Fix Γ, Language L, runtime profile, support, directions, budget contract and the representation convention. Bind M and π to the same candidate by that convention before examining outcomes. Use [§§5.4–5.5](../../design/schema/semantic-contracts.md#domain-coverage). WF denotes A2 well-formedness. Budget denotes the separate §5.5 budget comparison, including sufficient budget reachability. For the fixed candidate prove the bracket first.
+**State the target before generating checks.** Fix Γ, Language L, runtime profile, support, directions, budget contract and the representation convention. Bind M and π to the same candidate by that convention before examining outcomes. Use [§§5.4–5.5](../../design/schema/semantic-contracts.md#domain-coverage). WF denotes A2 well-formedness. Budget denotes the separate §5.5 budget comparison, with reachability checked separately. For the fixed candidate prove the bracket first.
 
 ```text
-∃ S. [ WF(L,S) ∧ MapOK(S,Γ) ∧ Reverse(S,Γ)
+∃ S. [ WF(L,S) ∧ MapOK(S,Γ) ∧ Reverse(S,Γ) ∧ Reach(S,Γ)
        ∧ ∀ d ∈ {Encode, Decode}. ∀ u ∈ JΓ(d).
            Conforms(S,Γ,d,u) ∧ ∀ Q ∈ Supported. Budget(S,Γ,d,u,Q) ]
 ```
@@ -105,10 +119,17 @@ flowchart TD
  M["A4-COMMON-001 · Representation"] --> G
  G --> D["A4-COMMON-004 · Decomposition"]
  D --> O["Open leaves and assumptions"]
- D --> R["A4-COMMON-005 · Checked reconstruction"]
+ D --> F["Discharged leaves or explicit premises"]
+ T["A4-COMMON-010 · Sufficient budget"] --> R
+ I["A4-COMMON-011 · Root entry"] --> R
+ F --> R["A4-COMMON-005 · Checked reconstruction"]
  V["A4-COMMON-002 · Reverse"] --> R
  R --> E["A4-COMMON-006 · Witness"]
 ```
+
+Retain one legal source text t and import closure witnessing WF throughout. For Reach range over every required source call and alias under the fixed support promise. Exhibit and fix an admissible causal policy and its cost schedule before the calls, for each policy promised, and cover all contracted delegate environments without looking ahead. For each such call prove there exists a sufficient supported budget under its independent charge schedule. If a common configuration is promised, exhibit one budget sufficient for all calls and environments in that promise. The universal Budget check alone passes on an empty set. A7-COMMON-011 must realize the same commitments with actual platform budgets, including Load and required rejections under §16.3. A4 never assumes the platform proof.
+
+**A4-COMMON-010 · A4-COMMON-011** Check budget existence and the A3 root-entry bridge before closing the generated cases.
 
 ### A4-COMMON-003 · Generation coverage
 
@@ -141,6 +162,8 @@ A human proof needs inspectable steps. Trusted external premises remain in the c
 
 Introduce the existential using the same checked S for all entries, valid and invalid inputs, exceptions and both directions. This proves expressibility for Γ under the declared boundary. It does not quantify over other standards or promise that every legal S conforms. Failure of this S refutes this witness only. To claim a language gap exclude every permitted encoding of the requirement under the fixed convention.
 
+**Reusable result.** A new message using only established constructors supplies its own A0–A4 evidence and proves every use-site premise. Instantiate the same generic loading, compilation and runtime theorems only where versions, observations, resources and trust assumptions agree. A new wire rule invalidates affected instances until the rule and dependent paths are justified.
+
 ### A4-NAS-003 · QoS Rules worked path
 
 [Existing audit](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.md#qos-cases) · [QosRule](../../../examples/NAS/schema/nas_5gsm_ies.proto#L1031-L1176) · [Registry](../../../examples/NAS/schema/nas_rules.proto#L1601-L1743). Use byte offsets from the IE value and half-open intervals. This is a conditional structural example.
@@ -150,9 +173,13 @@ Introduce the existential using the same checked S for all entries, valid and in
 3. **A4-NAS-005.** Under the count binding, prove by induction that after i complete items the cursor equals 4 plus the sum of their widths, never exceeds 3+L and leaves room for the required suffix. Base i=0 follows from the control byte after verifying L≥1 and the full frame. For the step check child width against remaining capacity before adding, consume exactly that width and decrease n−i. For identifiers the width is one. With QC-04, `01 00 03 A1 03 09`, n=1, item [4,5) leaves [5,6) for P. A loop to region end could steal P. In QC-05 changing the component length from 1 to 2 at offset 5 would cross endpoint 7. Reject that child before reading the next rule. Message recovery requires its own authorization.
 4. **A4-NAS-004 → A4-NAS-001.** Independently measure the transmit list and tail, reject a sixteenth item before narrowing and check direction-specific reserved bits. Recombine with selector, parent length, sibling, failure, mapping and budget cases. If all other cells close, reconstruction yields the root for that one version. Here the source allows 6 of 24 tail combinations against 14 under the limited table reading. The eight differences and zero-count cases prevent an unconditional conclusion pending procedure review.
 
+**Replaying the local proof.** Restrict the root to the identifier branch with an available complete frame, a permitted count, a valid prefix and a fixed tail policy. Do not assume the correct split. Generate children for the shared control byte, every index below n, exit at n, tail guard, error exits and budget cuts. The induction in step 3 gives a unique list end 4+n. For L=3 and n=1 the remainder is one byte, so under the table-only reading the sole successful tail is P. The Decode representation is the unchanged slice. Its projection must contain the identifier followed by P, no Q, and K=6. With an independently allowed send value the measured body is 1+1+1=3. Reject the sibling case with fewer than n identifier bytes by the pre-read bound, without claiming that all message-level failures are terminal. A source forcing both P and Q on that one-byte remainder leaves an explicit failed inclusion whenever only success is permitted. The certificate therefore reconstructs this conditional cell for the corrected rules and retains the snapshot mismatch. It cannot close the other branches by analogy.
+
 ## A5 · Actual admission
 
 Apply [§§2.5–2.6](../../design/schema/semantic-contracts.md#artifact-bridge) and [Compilation Design](../../design/schema/compilation-design.md). First relate pinned imports, options, defaults, descriptors and the generated DescriptorSet to A2. Loss of a width option may yield another valid artifact. Demand evidence at generation when the reader cannot distinguish them. Check actual parsing against all observable bytes and metadata, including raw corruption. Prove support closure, unambiguous count references, units and static checks. Classify every load independently. Outcomes must be nonempty. Every outcome of an admitted logical load publishes a complete well-formed plan. Every mandatory rejection has the prescribed diagnostic and publishes nothing, even transiently. Check resource denial separately.
+
+**A5-COMMON-006** For each A3 use prove that SourceWF(P,S) implies the static parts of Local and Rank under the registered assumptions. For each dynamic guard identify the check before the dependent effect and its failure exit. A6 preserves these checks and A7 executes them. Reject an exhaustion loop admitting zero progress without another valid rank. V1 rejects recursive schema cycles. Bounded iteration does not authorize a recursive declaration.
 
 <a id="choice-proof"></a>
 ## A6 · Preserve the full relation
@@ -167,7 +194,8 @@ flowchart LR
  I --> P["A6-COMMON-002 · IR ↔ Plan"]
  P --> S["A7-COMMON-003 · Fixed policy"]
  S --> F["A8-COMMON-002 · FFI"]
- F --> W["A8-COMMON-004 · Installed calls"]
+ F --> M["A8-COMMON-005 · Actual mapping"]
+ M --> W["A8-COMMON-004 · Installed calls"]
  K["A8-COMMON-003 · Build evidence"] --> W
 ```
 
@@ -182,9 +210,11 @@ Relate buffers, cursor, call frames, masks, facts, loop indices and pending writ
 
 Load, Decode and Encode are the public calls. For the promised generated PB domain prove read(write(x)) = x and write(read(p)) ≡ p, modulo only authorized representation differences. Check message and field identity, presence, explicit zero, empty bytes and messages, ordered lists, active empty versus absent, CHOICE, and caller-selected encodings. Keep required invalid-input diagnostics outside this isomorphism. A4 checks the abstract map. A8 checks the actual classes, version, adapter and stable input across measurement and writing.
 
-[Mapping §§6.1–6.2](../../validation/nas/nas-schema-mapping.md#pb-scalar-presence) keeps 367 candidates separate from 14 additional candidates (5+2+7). The 638 pairs break down as 14+75+46+41+12+450. The simulated collapse of absence and explicit defaults supplies counterexamples to an unrestricted inverse. The remaining 624 is conditional. No deletion is approved. Require joint recovery, no lost choices or diagnostics, and distinguish the seven decoder-only observations. X carries effective values, K the endpoint and R required evidence. Human Readable display and original wire replay are separate claims.
+**A4-NAS-008 · A4-NAS-009 · A4-NAS-010** [Mapping §§6.1–6.2](../../validation/nas/nas-schema-mapping.md#pb-scalar-presence) keeps 367 candidates separate from 14 additional candidates (5+2+7). The 638 pairs break down as 14+75+46+41+12+450. The simulated collapse of absence and explicit defaults supplies counterexamples to an unrestricted inverse. The remaining 624 is conditional. No deletion is approved. Require joint recovery, no lost choices or diagnostics, and distinguish the seven decoder-only observations. X carries effective values, K the endpoint and R required evidence. Human Readable display and original wire replay are separate claims.
 
 For each platform trace installed wheel, ABI, dependencies and generated modules to the reviewed build and loaded artifacts. Check FFI lifetime, ownership, exception translation, early rejection, resource limits and atomicity. Follow each call back to the same A4 witness and compose total representation, A5 admission, A6 equivalence and A7 progress and simulation with A4 inclusion. Repeat for each supported schema. A broken link limits the claim to the last evidenced object.
+
+**A8-COMMON-005** Prove each actual request transformation belongs to the prebound M and each exit realizes π on its specified domain. Check success, recovery, K, R, diagnostics and the assigned entry rejections separately. Two adapters swapping 1 and 2 in both directions satisfy both inverse laws while violating M. For multiple entries require either a uniquely bound entry or proved wire dispatch. If identical bytes can denote two distinct entry requests without such a distinction, withhold the affected delivery claim. No caller Context is inferred.
 
 ### Retained design checks · finite evidence
 

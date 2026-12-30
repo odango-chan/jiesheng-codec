@@ -17,15 +17,15 @@ A0 仅人工记录。A1–A6 待证，A7–A8 后置。A4 的 NAS 008–010 和�
 |---|---|---|---|
 | A0-COMMON-001 | Provenance, independent decisions and trust register / 人工出处、独立裁决与信任记录 | — | FV-AUD-010 |
 | A0-NAS-001 | Root editions, closure and exclusions reviewed / 根版本、闭包与排除复核 | — | #35/A0 |
-| A1-COMMON-001 | Exhaustive responsibility and trigger partition / 责任域与触发条件覆盖 | A0-COMMON-001 | #35/A1 |
+| A1-COMMON-001 | Responsibility coverage and trigger witnesses or exclusions / 责任覆盖与触发见证或排除 | A0-COMMON-001 | #35/A1 |
 | A1-COMMON-002 | Joint satisfiability of active rules / 生效规则联合可满足 | A1-COMMON-001 | #35/A1 |
 | A1-COMMON-003 | Uniform realizability under information constraints / 信息约束下统一可实现 | A1-COMMON-002 | #35/A1 |
 | A1-NAS-001 | NAS direction and exception model passes A1 / NAS收发及例外规格通过A1 | A0-NAS-001 · A1-COMMON-003 | §A1 |
 | A2-COMMON-001 | Unique typed interpretation including defaults and overrides / 类型、默认及覆盖唯一解释 | — | §A2 |
-| A2-COMMON-002 | Promised constructs have legal spellings / 承诺构造有合法写法 | A2-COMMON-001 | #35/A2 |
+| A2-COMMON-002 | All legal author combinations admit faithful spellings / 全部合法作者组合有保真写法 | A2-COMMON-001 | #35/A2 |
 | A2-COMMON-003 | Lexical names, typed paths and dependency resolution / 词法名、类型路径及依赖解析 | — | §A2 |
 | A2-COMMON-004 | Abbreviation expansion preserves full declarations / 简写展开保持完整声明 | A2-COMMON-001 · A2-COMMON-003 | #34 |
-| A3-COMMON-001 | Constructor lifting and root composition / 构造提升与根组合 | A3-COMMON-002 · A3-COMMON-003 · A3-COMMON-004 · A3-COMMON-005 · A3-COMMON-006 · A3-COMMON-007 · A3-COMMON-008 · A3-COMMON-009 · A3-COMMON-010 · A3-COMMON-011 · A3-COMMON-012 · A3-COMMON-017 | T3 |
+| A3-COMMON-001 | Constructor lifting and root composition / 构造提升与根组合 | A3-COMMON-002 · A3-COMMON-003 · A3-COMMON-004 · A3-COMMON-005 · A3-COMMON-006 · A3-COMMON-007 · A3-COMMON-008 · A3-COMMON-009 · A3-COMMON-010 · A3-COMMON-011 · A3-COMMON-012 · A3-COMMON-017 · A3-COMMON-014 | T3 |
 | A3-COMMON-002 | Primitive value, cursor and checked arithmetic / 原语值、游标与受检算术 | A2-COMMON-001 | T2 |
 | A3-COMMON-003 | Shared mask ownership and frame isolation / 共享掩码归属及帧隔离 | A3-COMMON-002 | F03 |
 | A3-COMMON-004 | Sequence, nesting and continuation handoff / 顺序、嵌套与后继交接 | A3-COMMON-003 | T3 |
@@ -47,11 +47,13 @@ A0 仅人工记录。A1–A6 待证，A7–A8 后置。A4 的 NAS 008–010 和�
 | A4-COMMON-002 | Reverse coverage of all exposed requests / 公开请求反向覆盖 | A4-COMMON-001 | §5.5 |
 | A4-COMMON-003 | Exhaustive obligation generation and residuals / 义务生成覆盖及剩余项 | A1-COMMON-001 · A3-COMMON-001 · A3-COMMON-014 | §A4 |
 | A4-COMMON-004 | Sound local decomposition under shared hypotheses / 共享假设下局部分解可靠 | A3-COMMON-001 | §A4 |
-| A4-COMMON-005 | Certified root reconstruction for all inputs / 全输入根命题重建 | A4-COMMON-003 · A4-COMMON-004 · A4-COMMON-002 · A1-COMMON-003 | §A4 |
+| A4-COMMON-005 | Certified root reconstruction for all inputs / 全输入根命题重建 | A4-COMMON-003 · A4-COMMON-004 · A4-COMMON-002 · A1-COMMON-003 · A4-COMMON-010 · A4-COMMON-011 | §A4 |
 | A4-COMMON-006 | Relative expressiveness by one concrete witness / 单一见证推出相对表达完备 | A4-COMMON-005 · A2-COMMON-002 | #35/A4 |
 | A4-COMMON-007 | Public value isomorphism modulo agreed observations / 公开值按约定观察同构 | A4-COMMON-001 | §A8 |
 | A4-COMMON-008 | Explicit difference domains for profile revisions / Profile修订的差异域 | A1-COMMON-001 · A4-COMMON-001 | #34 |
 | A4-COMMON-009 | Historical evidence transfer requires premise simulation / 旧证据迁移须模拟前提 | A0-COMMON-001 | FV-AUD-008 |
+| A4-COMMON-010 | Sufficient source budgets exist under fixed commitments / 固定承诺下存在充足源预算 | A3-COMMON-012 · A4-COMMON-001 · A1-COMMON-003 | §A4 |
+| A4-COMMON-011 | Root entry and exact derivation bridge / 根入口与完整推导对应 | A3-COMMON-001 · A4-COMMON-001 | §A4 |
 | A4-NAS-001 | Joint pinned NAS witness across entries / 固定NAS跨入口联合见证 | A1-NAS-001 · A4-COMMON-005 · A4-NAS-002 · A4-NAS-003 · A4-NAS-004 · A4-NAS-005 · A4-NAS-006 · A4-NAS-007 · A4-NAS-011 · A4-NAS-012 · A4-NAS-013 · A4-NAS-014 · A4-NAS-015 · A4-NAS-016 | #7 |
 | A4-NAS-002 | Duplicate, unknown and recovery dispositions / 重复、未知及恢复处置 | A1-NAS-001 · A3-COMMON-009 | #28/R01 |
 | A4-NAS-003 | QoS count and tail correspondence / QoS计数和尾部对应 | A1-NAS-001 · A3-COMMON-008 | #28/R04 |
@@ -67,14 +69,15 @@ A0 仅人工记录。A1–A6 待证，A7–A8 后置。A4 的 NAS 008–010 和�
 | A4-NAS-013 | Path-sensitive presence and procedure projection / 路径存在及过程投影 | A1-NAS-001 · A3-COMMON-007 | #28 |
 | A4-NAS-014 | Registry coverage, readiness and metadata / 注册表覆盖、就绪与元数据 | A1-NAS-001 · A2-COMMON-001 | #28 |
 | A4-NAS-015 | Extent units and wrapping at each use / 各位置长度单位与外框 | A1-NAS-001 · A3-COMMON-006 | U1 |
-| A4-NAS-016 | Directional admissibility and normalization / 收发准入与规范化 | A1-NAS-001 · A3-COMMON-013 | U1 |
-| A5-COMMON-001 | Exhaustive exclusive admission with atomic rejection / 准入穷尽排他与拒绝原子性 | A5-COMMON-003 · A5-COMMON-004 | T1 |
+| A4-NAS-016 | Directional admissibility and normalization / 收发准入与规范化 | A1-NAS-001 · A3-COMMON-007 | U1 |
+| A5-COMMON-001 | Exhaustive exclusive admission with atomic rejection / 准入穷尽排他与拒绝原子性 | A5-COMMON-003 · A5-COMMON-004 · A5-COMMON-006 | T1 |
 | A5-COMMON-002 | Descriptor generation preserves source and imports / 工件生成保持源及导入 | A2-COMMON-001 | §2.6 |
 | A5-COMMON-003 | Actual extraction preserves observable options / 实际提取保持可见选项 | A2-COMMON-001 | §2.6 |
 | A5-COMMON-004 | Support closure, references and static rejection / 能力闭包、引用及静态拒绝 | A2-COMMON-003 | T1 |
 | A5-COMMON-005 | Count binding and unit checks / 计数绑定及单位检查 | A2-COMMON-003 | #28/R04 |
+| A5-COMMON-006 | Admission establishes every static composition premise / 准入推出全部静态组合前提 | A5-COMMON-004 · A3-COMMON-001 | §A5 |
 | A6-COMMON-001 | Source to IR full equivalence / 源到IR完整等价 | A2-COMMON-001 · A3-COMMON-001 | T0 |
-| A6-COMMON-002 | IR to every published plan full equivalence / IR到每份发布计划完整等价 | A6-COMMON-001 · A5-COMMON-001 | T0 |
+| A6-COMMON-002 | IR to every published plan full equivalence / IR到每份发布计划完整等价 | A6-COMMON-001 · A5-COMMON-001 · A6-COMMON-004 | T0 |
 | A6-COMMON-003 | Optimization preserves all paths and provenance / 优化保持全部路径及出处 | A6-COMMON-002 | T0 |
 | A6-COMMON-004 | Observable charge prefixes preserved / 可观察计费前缀保持 | A3-COMMON-012 | T0 |
 | A6-COMMON-005 | Count loop and tail specialization faithful / 计数循环及尾部特化保真 | A5-COMMON-005 · A3-COMMON-008 | T0 |
@@ -84,7 +87,7 @@ A0 仅人工记录。A1–A6 待证，A7–A8 后置。A4 的 NAS 008–010 和�
 | A6-COMMON-009 | Sharing preserves occurrence identity and exits / 共享保留出现身份与出口 | A6-COMMON-002 | T0 |
 | A7-COMMON-001 | Per-input policy decoding with required rejection / 固定策略逐输入解码及拒绝 | A6-COMMON-002 | T5 |
 | A7-COMMON-002 | Per-input policy encoding with required rejection / 固定策略逐输入编码及拒绝 | A6-COMMON-002 | T6 |
-| A7-COMMON-003 | Concrete Rust simulates bound strategy / Rust模拟绑定策略 | A7-COMMON-001 · A7-COMMON-002 | #31 |
+| A7-COMMON-003 | Concrete Rust simulates bound strategy / Rust模拟绑定策略 | A7-COMMON-001 · A7-COMMON-002 · A7-COMMON-004 · A7-COMMON-005 · A7-COMMON-006 · A7-COMMON-009 | #31 |
 | A7-COMMON-004 | Termination, isolation and memory safety / 终止、隔离与内存安全 | A3-COMMON-012 | #31 |
 | A7-COMMON-005 | Error priority, budgets and failure atomicity / 错误优先级、预算与失败原子性 | A3-COMMON-011 · A6-COMMON-004 | #31 |
 | A7-COMMON-006 | Runtime loop frames simulate physical iterations / 运行期循环帧模拟物理迭代 | A6-COMMON-005 | #31 |
@@ -92,15 +95,17 @@ A0 仅人工记录。A1–A6 待证，A7–A8 后置。A4 的 NAS 008–010 和�
 | A7-COMMON-008 | Concrete load refines all admission exits / 具体加载精化准入出口 | A5-COMMON-001 · A6-COMMON-002 | T8 |
 | A7-COMMON-009 | Immutable plan, cache and invocation isolation / 不可变计划、缓存与调用隔离 | A7-COMMON-004 | T8 |
 | A7-COMMON-010 | Target storage and allocation bounds / 目标存储与分配上界 | A7-COMMON-004 | T8 |
+| A7-COMMON-011 | Platform realizes required budget configurations / 平台兑现必需预算配置 | A3-COMMON-012 · A7-COMMON-010 | §16.3 |
 | A8-COMMON-001 | Generated PB and adapter preserve choices and presence / 生成类和适配保留选择与存在性 | A4-COMMON-007 | #33 |
 | A8-COMMON-002 | Call, early rejection, exception and lifetime fidelity / 调用、预拒绝、异常与生命周期 | A7-COMMON-003 · A7-COMMON-005 | §A8 |
 | A8-COMMON-003 | Platform installation binds reviewed artifacts / 平台安装绑定评审工件 | A5-COMMON-002 | §A8 |
-| A8-COMMON-004 | Delivered calls meet the matching scoped root / 交付调用满足对应范围根命题 | A4-COMMON-005 · A8-COMMON-001 · A8-COMMON-002 · A8-COMMON-003 · A7-COMMON-004 · A7-COMMON-008 | §A8 |
+| A8-COMMON-004 | Delivered calls meet the matching scoped root / 交付调用满足对应范围根命题 | A4-COMMON-005 · A8-COMMON-001 · A8-COMMON-002 · A8-COMMON-003 · A7-COMMON-004 · A7-COMMON-008 · A8-COMMON-005 · A7-COMMON-011 | §A8 |
+| A8-COMMON-005 | Actual entry, request and result implement M and π / 实际入口、请求及结果实现 M 和 π | A8-COMMON-001 · A8-COMMON-002 · A4-COMMON-001 | §A8 |
 
 <a id="chain-audit"></a>
 ## Source index / 来源索引
 
-**81** propositions. COMMON / NAS by layer A0–A8 / 按层分布为 1/1, 3/1, 4/0, 18/0, 9/16, 5/0, 9/0, 10/0, 4/0. PFCP and NGAP have no assigned instance in this baseline / 本基线无已分配的 PFCP、NGAP 实例。
+**86** propositions. COMMON / NAS by layer A0–A8 / 按层分布为 1/1, 3/1, 4/0, 18/0, 11/16, 6/0, 9/0, 11/0, 5/0. PFCP and NGAP have no assigned instance in this baseline / 本基线无已分配的 PFCP、NGAP 实例。
 
 #32 §§2, 3, 6 below retain T, FV-AUD and F evidence. Old layers at 173f7e2b denote routing only. Old A1.1–6 route respectively to A0–1, A2, A3, A3, A4, A4. The dd13aa14 per-result execution requirement is superseded by per-input adequacy. Keep full compilation equivalence. #33 numeric plan references here and in the historical record use the pre-rewrite baseline.
 
@@ -108,23 +113,23 @@ A0 仅人工记录。A1–A6 待证，A7–A8 后置。A4 的 NAS 008–010 和�
 
 | Legacy / 旧键 | Current / 现主号 |
 |---|---|
-| T0 | A6-COMMON-001 · A6-COMMON-002 · A6-COMMON-003 · A6-COMMON-004 |
-| T1 | A5-COMMON-002 · A5-COMMON-003 · A5-COMMON-004 · A5-COMMON-001 |
+| T0 | A6-COMMON-001 · A6-COMMON-002 · A6-COMMON-003 · A6-COMMON-004 · A6-COMMON-005 · A6-COMMON-006 · A6-COMMON-007 · A6-COMMON-008 · A6-COMMON-009 |
+| T1 | A5-COMMON-001 · A5-COMMON-002 · A5-COMMON-003 · A5-COMMON-004 · A5-COMMON-005 · A5-COMMON-006 |
 | T2 | A3-COMMON-002 · A3-COMMON-003 |
-| T3 | A3-COMMON-001 · A3-COMMON-004 · A3-COMMON-008 · A3-COMMON-006 · A3-COMMON-010 |
-| T4 | A2-COMMON-001 · A2-COMMON-003 · A3-COMMON-014 · A3-COMMON-007 · A3-COMMON-005 |
-| T5 | A7-COMMON-001 |
+| T3 | A3-COMMON-001 · A3-COMMON-004 · A3-COMMON-006 · A3-COMMON-008 · A3-COMMON-010 |
+| T4 | A2-COMMON-001 · A2-COMMON-003 · A3-COMMON-005 · A3-COMMON-007 · A3-COMMON-014 |
+| T5 | A3-COMMON-009 · A7-COMMON-001 |
 | T6 | A7-COMMON-002 |
 | T7 | A3-COMMON-013 · A7-COMMON-007 |
-| T8 | A7-COMMON-008 · A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 |
+| T8 | A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 · A7-COMMON-006 · A7-COMMON-008 · A7-COMMON-009 · A7-COMMON-010 · A7-COMMON-011 |
 | F01 | A3-COMMON-002 |
 | F02 | A3-COMMON-006 |
 | F03 | A3-COMMON-003 |
-| F04 | A3-COMMON-007 · A3-COMMON-005 |
-| F05 | A3-COMMON-004 · A3-COMMON-008 · A2-COMMON-003 |
-| F06 | A6-COMMON-008 · A6-COMMON-001 · A6-COMMON-002 |
+| F04 | A3-COMMON-005 · A3-COMMON-007 |
+| F05 | A2-COMMON-003 · A3-COMMON-004 · A3-COMMON-008 |
+| F06 | A6-COMMON-001 · A6-COMMON-002 · A6-COMMON-008 |
 | F07 | A3-COMMON-013 · A4-COMMON-001 |
-| F08 | A3-COMMON-011 · A3-COMMON-012 · A3-COMMON-002 |
+| F08 | A3-COMMON-002 · A3-COMMON-011 · A3-COMMON-012 |
 | FV-AUD-001 | A1-COMMON-001 · A3-COMMON-001 · A4-COMMON-005 |
 | FV-AUD-002 | A5-COMMON-001 · A6-COMMON-001 · A6-COMMON-002 |
 | FV-AUD-003 | A7-COMMON-003 |
@@ -136,7 +141,7 @@ A0 仅人工记录。A1–A6 待证，A7–A8 后置。A4 的 NAS 008–010 和�
 | FV-AUD-009 | A4-COMMON-009 · A7-COMMON-003 |
 | FV-AUD-010 | A0-COMMON-001 · A4-COMMON-009 |
 | A0 | A0-COMMON-001 · A0-NAS-001 |
-| A1 | A1-COMMON-001 · A1-COMMON-002 · A1-COMMON-003 · A2-COMMON-002 · A2-COMMON-001 · A3-COMMON-001 · A4-COMMON-006 |
+| A1 | A1-COMMON-001 · A1-COMMON-002 · A1-COMMON-003 · A2-COMMON-001 · A2-COMMON-002 · A3-COMMON-001 · A4-COMMON-006 |
 | A2 | A4-COMMON-001 · A4-COMMON-002 · A4-COMMON-005 · A4-NAS-001 |
 | A3 | A5-COMMON-001 · A6-COMMON-001 · A6-COMMON-002 |
 | A4 | A7-COMMON-003 · A7-COMMON-008 |
@@ -146,6 +151,22 @@ A0 仅人工记录。A1–A6 待证，A7–A8 后置。A4 的 NAS 008–010 和�
 | #33/§7.2 | A6-COMMON-004 · A7-COMMON-001 · A7-COMMON-002 · A7-COMMON-003 |
 | #33/§7.3 | A4-COMMON-006 · A5-COMMON-001 · A8-COMMON-004 |
 | #33/§9.1 | A4-NAS-007 |
+| T0-Reject | A5-COMMON-001 · A5-COMMON-004 |
+| #33/NAS§6.1 | A4-COMMON-007 · A4-NAS-008 |
+| #33/NAS§6.2 | A4-NAS-009 · A4-NAS-010 |
+| #33/A1 | A1-COMMON-001 · A1-COMMON-002 · A1-COMMON-003 · A1-NAS-001 |
+| #33/A4 | A4-COMMON-003 · A4-COMMON-004 · A4-COMMON-005 · A4-COMMON-006 · A4-COMMON-010 · A4-COMMON-011 |
+| #33/A5 | A5-COMMON-006 |
+| #33/A7 | A7-COMMON-011 |
+| #33/A8 | A8-COMMON-004 · A8-COMMON-005 |
+
+T0-Reject follows T1. For EX-P5 the general length, progress, recovery, round-trip and machine arithmetic cases remain COMMON. Only checking the concrete NAS wrapping uses A4-NAS-015. In each mixed row use COMMON for the quantified lemma and NAS only for binding its parameters to clauses. The origin column gives the motivating source. The index includes all its T/F links and additional affected claims.
+
+T0-Reject 归入 T1。EX-P5 的通用长度、进展、恢复、往返和机器算术仍属 COMMON，只有实例外框核对归 A4-NAS-015。混合行按通用引理与条文参数绑定分工。依据列记录命题来源，索引列出对应 T/F 关系和其他受影响命题。
+
+For the chained review, cite the old key with its revision and the exact line pair below. Keep its full local predicates. A common lemma is instantiated only on applicable paths. For instance, T7 applies only to explicit round-trip claims. Both directional checks still apply without it. Check legacy lemmas individually against definitions and premise strength before reuse. For M–U1 the NI paragraphs and the linked NAS evidence retain the original failed runs, exclusions and assumptions. A proposed spelling remains conditional even when its preservation property is listed.
+
+复核时按原键、修订及下表双语行号引用，保留该处完整局部谓词。通用引理仅在适用路径实例化。例如 T7 仅用于明示的往返主张，其他场合仍须分别证明收发。原引理须逐项比对定义和前提强度才能复用。M–U1 由 NI 原段及关联 NAS 证据保留失败记录、排除与假设。列出保义义务不表示采纳候选写法。
 
 ### Lean · Evidence only / 仅历史证据
 
@@ -179,15 +200,15 @@ A0 仅人工记录。A1–A6 待证，A7–A8 后置。A4 的 NAS 008–010 和�
 
 ### #28 and M–U1 / 专题命题
 
-302/302 keys, 297 spellings. K = 6 single-source retentions, M = 248 consolidated into shared claims, S = 48 splits (count splits first). Zero lost, retired or unassigned feature keys. The execution replacement above is outside this denominator. PT and Placement are conditional historical cases. NI-P17 stays at the procedure boundary. NI-P23/27/31 require separate treatment of a policy change and a preserving transformation. QC-P1 splits protocol correspondence, admission and specialization. The loop simulation is QC-P6. The two OC families retain different sections.
+302/302 keys, 297 spellings. K = 2 single-source retentions, M = 218 consolidated into shared claims, S = 82 splits (count splits first). Zero lost, retired or unassigned feature keys. The execution replacement above is outside this denominator. PT and Placement are conditional historical cases. NI-P17 stays at the procedure boundary. NI-P23/27/31 require separate treatment of a policy change and a preserving transformation. QC-P1 splits protocol correspondence, admission and specialization. The loop simulation is QC-P6. The two OC families retain different sections.
 
-302 个键全部定位，297 种文本。K 单独保留 6，M 多源合并 248，S 拆分 48（优先计拆分），无丢失、停用或未归属的专题键。上面的执行要求替代另计。PT 和 Placement 保留为有前提的历史用例。NI-P17 属过程边界。NI-P23/27/31 区分策略修订和保义转换。QC-P1 拆成协议对应、准入与特化，循环模拟见 QC-P6。两组 OC 按章节区分。
+302 个键全部定位，297 种文本。K 单独保留 2，M 多源合并 218，S 拆分 82（优先计拆分），无丢失、停用或未归属的专题键。上面的执行要求替代另计。PT 和 Placement 保留为有前提的历史用例。NI-P17 属过程边界。NI-P23/27/31 区分策略修订和保义转换。QC-P1 拆成协议对应、准入与特化，循环模拟见 QC-P6。两组 OC 按章节区分。
 
 Source lines / 来源行号 · §12 = [#28 EN](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/verification/formal/formal-verification.md) / [中文](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/verification/formal/formal-verification.zh-CN.md) · NI = [U1 EN](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/verification/formal/formal-verification.md) / [中文](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/verification/formal/formal-verification.zh-CN.md)
 
 | Revision section + ID / 来源键 | EN / 中文 | K/M/S | Primary IDs / 主号 |
 |---|---|---|---|
-| §12.1 RV-01 | 147 / 146 | M | A7-COMMON-003 |
+| §12.1 RV-01 | 147 / 146 | S | A7-COMMON-003 · A3-COMMON-002 |
 | §12.1 RV-02 | 148 / 147 | M | A7-COMMON-005 |
 | §12.1 RV-03 | 149 / 148 | M | A3-COMMON-007 |
 | §12.1 RV-04 | 150 / 149 | M | A3-COMMON-017 |
@@ -197,8 +218,8 @@ Source lines / 来源行号 · §12 = [#28 EN](https://github.com/odango-chan/ji
 | §12.2 RX-P1 | 177 / 176 | M | A6-COMMON-008 |
 | §12.2 RX-P2 | 178 / 177 | M | A3-COMMON-008 |
 | §12.2 RX-P3 | 179 / 178 | M | A3-COMMON-009 |
-| §12.2 RX-P4 | 180 / 179 | M | A4-NAS-002 |
-| §12.2 RX-P5 | 181 / 180 | M | A4-NAS-016 |
+| §12.2 RX-P4 | 180 / 179 | S | A4-NAS-002 · A3-COMMON-009 |
+| §12.2 RX-P5 | 181 / 180 | S | A4-NAS-016 · A3-COMMON-013 |
 | §12.2 RX-P6 | 182 / 181 | M | A7-COMMON-003 |
 | §12.3 SP-01 | 194 / 193 | S | A5-COMMON-004 · A6-COMMON-008 |
 | §12.3 SP-02 | 195 / 194 | M | A3-COMMON-003 |
@@ -212,17 +233,17 @@ Source lines / 来源行号 · §12 = [#28 EN](https://github.com/odango-chan/ji
 | §12.3.1 REL-P4 | 224 / 223 | M | A3-COMMON-005 |
 | §12.3.1 REL-P5 | 225 / 224 | M | A3-COMMON-005 |
 | §12.3.1 REL-P6 | 226 / 225 | M | A7-COMMON-003 |
-| §12.4 QC-P1 | 238 / 237 | S | A4-NAS-003 · A5-COMMON-005 · A6-COMMON-005 |
+| §12.4 QC-P1 | 238 / 237 | S | A4-NAS-003 · A5-COMMON-005 · A6-COMMON-005 · A6-COMMON-001 |
 | §12.4 QC-P2 | 239 / 238 | S | A3-COMMON-003 · A3-COMMON-008 · A4-NAS-013 |
 | §12.4 QC-P3 | 240 / 239 | M | A3-COMMON-008 |
-| §12.4 QC-P4 | 241 / 240 | K | A4-NAS-005 |
-| §12.4 QC-P5 | 242 / 241 | K | A4-NAS-004 |
+| §12.4 QC-P4 | 241 / 240 | S | A4-NAS-005 · A3-COMMON-004 · A3-COMMON-008 |
+| §12.4 QC-P5 | 242 / 241 | S | A4-NAS-004 · A3-COMMON-006 · A3-COMMON-013 |
 | §12.4 QC-P6 | 243 / 242 | K | A7-COMMON-006 |
 | §12.5 FM-P1 | 255 / 254 | M | A6-COMMON-001 |
 | §12.5 FM-P2 | 256 / 255 | M | A3-COMMON-007 |
 | §12.5 FM-P3 | 257 / 256 | M | A3-COMMON-017 |
-| §12.5 FM-P4 | 258 / 257 | M | A4-NAS-013 |
-| §12.5 FM-P5 | 259 / 258 | M | A4-NAS-016 |
+| §12.5 FM-P4 | 258 / 257 | S | A4-NAS-013 · A3-COMMON-009 · A3-COMMON-017 |
+| §12.5 FM-P5 | 259 / 258 | S | A4-NAS-016 · A3-COMMON-017 · A3-COMMON-013 |
 | §12.5 FM-P6 | 260 / 259 | M | A7-COMMON-003 |
 | §12.5 FM-P7 | 271 / 270 | M | A4-NAS-006 |
 | §12.5 FM-P8 | 273 / 272 | M | A6-COMMON-001 |
@@ -231,14 +252,14 @@ Source lines / 来源行号 · §12 = [#28 EN](https://github.com/odango-chan/ji
 | §12.6 SU-P3 | 289 / 288 | M | A3-COMMON-008 |
 | §12.6 SU-P4 | 290 / 289 | M | A4-COMMON-008 |
 | §12.6 SU-P5 | 291 / 290 | M | A7-COMMON-003 |
-| §12.6 SU-P6 | 292 / 291 | S | A4-COMMON-008 · A6-COMMON-003 |
+| §12.6 SU-P6 | 292 / 291 | S | A4-COMMON-008 · A6-COMMON-003 · A5-COMMON-001 |
 | §12.7 VB-P1 | 306 / 305 | M | A6-COMMON-001 |
 | §12.7 VB-P2 | 307 / 306 | M | A3-COMMON-006 |
 | §12.7 VB-P3 | 308 / 307 | M | A8-COMMON-001 |
 | §12.7 VB-P4 | 309 / 308 | M | A8-COMMON-001 |
 | §12.7 VB-P5 | 310 / 309 | S | A4-COMMON-007 · A3-COMMON-013 |
 | §12.7 VB-P6 | 311 / 310 | M | A7-COMMON-003 |
-| §12.8 ER-P1 | 323 / 322 | S | A5-COMMON-004 · A6-COMMON-001 |
+| §12.8 ER-P1 | 323 / 322 | S | A5-COMMON-004 · A6-COMMON-001 · A6-COMMON-004 |
 | §12.8 ER-P2 | 324 / 323 | M | A3-COMMON-012 |
 | §12.8 ER-P3 | 325 / 324 | M | A3-COMMON-011 |
 | §12.8 ER-P4 | 326 / 325 | M | A3-COMMON-011 |
@@ -253,22 +274,22 @@ Source lines / 来源行号 · §12 = [#28 EN](https://github.com/odango-chan/ji
 | §12.10 LC-P1 | 359 / 358 | M | A6-COMMON-001 |
 | §12.10 LC-P2 | 360 / 359 | M | A3-COMMON-003 |
 | §12.10 LC-P3 | 361 / 360 | M | A3-COMMON-006 |
-| §12.10 LC-P4 | 362 / 361 | M | A4-NAS-011 |
+| §12.10 LC-P4 | 362 / 361 | S | A4-NAS-011 · A3-COMMON-008 |
 | §12.10 LC-P5 | 363 / 362 | M | A6-COMMON-004 |
 | §12.11 CS-P1 | 376 / 375 | M | A5-COMMON-004 |
 | §12.11 CS-P2 | 377 / 376 | M | A3-COMMON-004 |
 | §12.11 CS-P3 | 378 / 377 | M | A3-COMMON-008 |
 | §12.11 CS-P4 | 379 / 378 | M | A4-NAS-012 |
 | §12.11 CS-P5 | 380 / 379 | M | A7-COMMON-003 |
-| §12.12 LB-P1 | 391 / 390 | S | A5-COMMON-004 · A5-COMMON-005 |
+| §12.12 LB-P1 | 391 / 390 | S | A5-COMMON-004 · A5-COMMON-005 · A6-COMMON-005 |
 | §12.12 LB-P2 | 392 / 391 | M | A3-COMMON-006 |
 | §12.12 LB-P3 | 393 / 392 | M | A3-COMMON-008 |
-| §12.12 LB-P4 | 394 / 393 | M | A4-NAS-012 |
+| §12.12 LB-P4 | 394 / 393 | S | A4-NAS-012 · A3-COMMON-005 · A3-COMMON-013 |
 | §12.12 LB-P5 | 395 / 394 | S | A6-COMMON-006 · A6-COMMON-007 |
 | §12.13 PT-P1 | 414 / 413 | M | A5-COMMON-004 |
 | §12.13 PT-P2 | 415 / 414 | M | A3-COMMON-003 |
 | §12.13 PT-P3 | 416 / 415 | M | A4-NAS-016 |
-| §12.13 PT-P4 | 417 / 416 | M | A4-NAS-002 |
+| §12.13 PT-P4 | 417 / 416 | S | A4-NAS-002 · A3-COMMON-009 |
 | §12.13 PT-P5 | 418 / 417 | M | A7-COMMON-003 |
 | §12.14 OC-P1 | 459 / 458 | M | A5-COMMON-004 |
 | §12.14 OC-P2 | 460 / 459 | M | A3-COMMON-003 |
@@ -276,7 +297,7 @@ Source lines / 来源行号 · §12 = [#28 EN](https://github.com/odango-chan/ji
 | §12.14 OC-P4 | 462 / 461 | M | A6-COMMON-004 |
 | §12.14 OC-P5 | 463 / 462 | M | A3-COMMON-011 |
 | §12.15 MC-P1 | 480 / 479 | M | A3-COMMON-001 |
-| §12.15 MC-P2 | 481 / 480 | K | A3-COMMON-002 |
+| §12.15 MC-P2 | 481 / 480 | S | A3-COMMON-002 · A3-COMMON-010 |
 | §12.15 MC-P3 | 482 / 481 | M | A3-COMMON-016 |
 | §12.15 MC-P4 | 483 / 482 | M | A3-COMMON-010 |
 | §12.15 MC-P5 | 484 / 483 | M | A3-COMMON-001 |
@@ -333,7 +354,7 @@ Source lines / 来源行号 · §12 = [#28 EN](https://github.com/odango-chan/ji
 | §12.24 DC-P5 | 643 / 642 | M | A3-COMMON-012 |
 | §12.24 DC-P6 | 644 / 643 | M | A4-COMMON-008 |
 | §12.25 PRS-P1 | 655 / 654 | S | A0-NAS-001 · A4-NAS-013 |
-| §12.25 PRS-P2 | 656 / 655 | M | A4-NAS-013 |
+| §12.25 PRS-P2 | 656 / 655 | S | A4-NAS-013 · A3-COMMON-007 |
 | §12.25 PRS-P3 | 657 / 656 | M | A3-COMMON-009 |
 | §12.25 PRS-P4 | 658 / 657 | M | A4-NAS-006 |
 | §12.25 PRS-P5 | 659 / 658 | S | A4-COMMON-008 · A4-NAS-002 |
@@ -341,15 +362,15 @@ Source lines / 来源行号 · §12 = [#28 EN](https://github.com/odango-chan/ji
 | §12.26 JS-P1 | 671 / 670 | M | A6-COMMON-001 |
 | §12.26 JS-P2 | 672 / 671 | M | A3-COMMON-005 |
 | §12.26 JS-P3 | 673 / 672 | M | A3-COMMON-015 |
-| §12.26 JS-P4 | 674 / 673 | M | A4-NAS-013 |
+| §12.26 JS-P4 | 674 / 673 | S | A4-NAS-013 · A3-COMMON-015 |
 | §12.26 JS-P5 | 675 / 674 | M | A4-COMMON-008 |
 | §12.26 JS-P6 | 676 / 675 | S | A6-COMMON-006 · A6-COMMON-007 |
 | §12.27 EX-P1 | 689 / 688 | M | A6-COMMON-001 |
 | §12.27 EX-P2 | 690 / 689 | M | A3-COMMON-015 |
 | §12.27 EX-P3 | 691 / 690 | M | A3-COMMON-008 |
 | §12.27 EX-P4 | 692 / 691 | M | A3-COMMON-014 |
-| §12.27 EX-P5 | 693 / 692 | K | A4-NAS-015 |
-| §12.27 EX-P6 | 694 / 693 | S | A5-COMMON-004 · A6-COMMON-003 |
+| §12.27 EX-P5 | 693 / 692 | S | A4-NAS-015 · A3-COMMON-006 · A3-COMMON-008 · A3-COMMON-013 · A7-COMMON-003 · A3-COMMON-009 |
+| §12.27 EX-P6 | 694 / 693 | S | A5-COMMON-004 · A6-COMMON-003 · A6-COMMON-004 |
 | §12.28 RB-P1 | 707 / 706 | M | A2-COMMON-004 |
 | §12.28 RB-P2 | 708 / 707 | M | A6-COMMON-001 |
 | §12.28 RB-P3 | 709 / 708 | M | A6-COMMON-006 |
@@ -407,37 +428,37 @@ Source lines / 来源行号 · §12 = [#28 EN](https://github.com/odango-chan/ji
 | §12.37 RG-P1 | 853 / 852 | M | A2-COMMON-001 |
 | §12.37 RG-P2 | 854 / 853 | M | A6-COMMON-008 |
 | §12.37 RG-P3 | 855 / 854 | M | A6-COMMON-001 |
-| §12.37 RG-P4 | 856 / 855 | M | A4-NAS-011 |
+| §12.37 RG-P4 | 856 / 855 | S | A4-NAS-011 · A3-COMMON-008 |
 | §12.37 RG-P5 | 857 / 856 | M | A6-COMMON-004 |
 | §12.37 RG-P6 | 858 / 857 | M | A4-COMMON-008 |
 | §12.38 LS-P1 | 869 / 868 | M | A5-COMMON-004 |
-| §12.38 LS-P2 | 870 / 869 | M | A4-NAS-013 |
+| §12.38 LS-P2 | 870 / 869 | S | A4-NAS-013 · A3-COMMON-007 · A3-COMMON-009 |
 | §12.38 LS-P3 | 871 / 870 | M | A3-COMMON-008 |
-| §12.38 LS-P4 | 872 / 871 | M | A4-NAS-012 |
-| §12.38 LS-P5 | 873 / 872 | M | A4-NAS-002 |
+| §12.38 LS-P4 | 872 / 871 | S | A4-NAS-012 · A3-COMMON-005 |
+| §12.38 LS-P5 | 873 / 872 | S | A4-NAS-002 · A3-COMMON-009 |
 | §12.38 LS-P6 | 874 / 873 | S | A4-COMMON-008 · A6-COMMON-003 |
 | §12.39 CU-P1 | 885 / 884 | M | A2-COMMON-004 |
 | §12.39 CU-P2 | 886 / 885 | M | A6-COMMON-008 |
 | §12.39 CU-P3 | 887 / 886 | M | A3-COMMON-005 |
 | §12.39 CU-P4 | 888 / 887 | M | A3-COMMON-005 |
-| §12.39 CU-P5 | 889 / 888 | M | A4-NAS-002 |
+| §12.39 CU-P5 | 889 / 888 | S | A4-NAS-002 · A3-COMMON-009 |
 | §12.39 CU-P6 | 890 / 889 | S | A5-COMMON-004 · A3-COMMON-010 |
 | §12.40 JR-P1 | 901 / 900 | S | A2-COMMON-003 · A2-COMMON-004 |
 | §12.40 JR-P2 | 902 / 901 | M | A3-COMMON-015 |
 | §12.40 JR-P3 | 903 / 902 | M | A3-COMMON-003 |
 | §12.40 JR-P4 | 904 / 903 | M | A3-COMMON-008 |
-| §12.40 JR-P5 | 905 / 904 | M | A4-NAS-012 |
+| §12.40 JR-P5 | 905 / 904 | S | A4-NAS-012 · A3-COMMON-005 · A3-COMMON-013 |
 | §12.40 JR-P6 | 906 / 905 | S | A6-COMMON-006 · A6-COMMON-007 |
 | §12.41 OT-P1 | 917 / 916 | S | A2-COMMON-004 · A4-NAS-012 |
-| §12.41 OT-P2 | 918 / 917 | M | A4-NAS-012 |
+| §12.41 OT-P2 | 918 / 917 | S | A4-NAS-012 · A3-COMMON-005 |
 | §12.41 OT-P3 | 919 / 918 | M | A3-COMMON-009 |
-| §12.41 OT-P4 | 920 / 919 | M | A4-NAS-002 |
-| §12.41 OT-P5 | 921 / 920 | M | A4-NAS-012 |
+| §12.41 OT-P4 | 920 / 919 | S | A4-NAS-002 · A3-COMMON-009 |
+| §12.41 OT-P5 | 921 / 920 | S | A4-NAS-012 · A3-COMMON-005 |
 | §12.41 OT-P6 | 922 / 921 | S | A6-COMMON-003 · A4-COMMON-008 |
 | §12.42 OC-P1 | 933 / 932 | S | A3-COMMON-016 · A4-NAS-012 |
 | §12.42 OC-P2 | 934 / 933 | M | A2-COMMON-004 |
-| §12.42 OC-P3 | 935 / 934 | M | A4-NAS-002 |
-| §12.42 OC-P4 | 936 / 935 | M | A4-NAS-012 |
+| §12.42 OC-P3 | 935 / 934 | S | A4-NAS-002 · A3-COMMON-009 |
+| §12.42 OC-P4 | 936 / 935 | S | A4-NAS-012 · A3-COMMON-003 |
 | §12.42 OC-P5 | 937 / 936 | M | A3-COMMON-004 |
 | §12.42 OC-P6 | 938 / 937 | S | A6-COMMON-003 · A4-COMMON-008 |
 | §12.43 UB-P1 | 949 / 948 | M | A3-COMMON-016 |
@@ -451,44 +472,44 @@ Source lines / 来源行号 · §12 = [#28 EN](https://github.com/odango-chan/ji
 | §12.44 PE-P3 | 967 / 966 | M | A3-COMMON-003 |
 | §12.44 PE-P4 | 968 / 967 | M | A3-COMMON-008 |
 | §12.44 PE-P5 | 969 / 968 | M | A6-COMMON-007 |
-| §12.44 PE-P6 | 970 / 969 | M | A4-NAS-002 |
+| §12.44 PE-P6 | 970 / 969 | S | A4-NAS-002 · A3-COMMON-009 · A3-COMMON-012 |
 | §12.45 ES-P1 | 981 / 980 | M | A6-COMMON-001 |
 | §12.45 ES-P2 | 982 / 981 | M | A2-COMMON-004 |
 | §12.45 ES-P3 | 983 / 982 | M | A3-COMMON-006 |
 | §12.45 ES-P4 | 984 / 983 | M | A3-COMMON-008 |
 | §12.45 ES-P5 | 985 / 984 | M | A6-COMMON-003 |
-| §12.45 ES-P6 | 986 / 985 | S | A4-COMMON-008 · A4-NAS-002 |
+| §12.45 ES-P6 | 986 / 985 | S | A4-COMMON-008 · A4-NAS-002 · A3-COMMON-009 |
 | U1 NI NI-P1 | 179 / 183 | M | A5-COMMON-004 |
 | U1 NI NI-P2 | 180 / 184 | M | A2-COMMON-004 |
 | U1 NI NI-P3 | 181 / 185 | S | A3-COMMON-006 · A3-COMMON-008 |
-| U1 NI NI-P4 | 182 / 186 | M | A4-NAS-016 |
+| U1 NI NI-P4 | 182 / 186 | S | A4-NAS-016 · A3-COMMON-009 · A3-COMMON-013 |
 | U1 NI NI-P5 | 183 / 187 | S | A6-COMMON-009 · A6-COMMON-004 |
 | U1 NI NI-P6 | 184 / 188 | M | A8-COMMON-001 |
 | U1 NI NI-P7 | 192 / 196 | M | A2-COMMON-004 |
-| U1 NI NI-P8 | 193 / 197 | M | A4-NAS-016 |
-| U1 NI NI-P9 | 194 / 198 | M | A4-COMMON-008 |
+| U1 NI NI-P8 | 193 / 197 | S | A4-NAS-016 · A3-COMMON-009 |
+| U1 NI NI-P9 | 194 / 198 | S | A4-COMMON-008 · A3-COMMON-013 |
 | U1 NI NI-P10 | 198 / 202 | S | A3-COMMON-009 · A4-NAS-002 |
-| U1 NI NI-P11 | 204 / 208 | S | A3-COMMON-006 · A6-COMMON-007 |
-| U1 NI NI-P12 | 208 / 212 | S | A4-NAS-012 · A7-COMMON-003 |
+| U1 NI NI-P11 | 204 / 208 | S | A3-COMMON-006 · A6-COMMON-007 · A6-COMMON-006 |
+| U1 NI NI-P12 | 208 / 212 | S | A4-NAS-012 · A7-COMMON-003 · A3-COMMON-008 |
 | U1 NI NI-P13 | 212 / 216 | M | A3-COMMON-009 |
 | U1 NI NI-P14 | 217 / 221 | S | A6-COMMON-004 · A7-COMMON-005 |
-| U1 NI NI-P15 | 218 / 222 | M | A7-COMMON-005 |
+| U1 NI NI-P15 | 218 / 222 | S | A7-COMMON-005 · A8-COMMON-002 |
 | U1 NI NI-P16 | 224 / 228 | M | A4-NAS-006 |
 | U1 NI NI-P17 | 229 / 233 | M | A4-NAS-006 |
 | U1 NI NI-P18 | 230 / 234 | M | A3-COMMON-009 |
-| U1 NI NI-P19 | 231 / 235 | M | A3-COMMON-012 |
+| U1 NI NI-P19 | 231 / 235 | S | A3-COMMON-012 · A7-COMMON-005 |
 | U1 NI NI-P20 | 240 / 244 | M | A3-COMMON-015 |
-| U1 NI NI-P21 | 241 / 245 | M | A6-COMMON-007 |
-| U1 NI NI-P22 | 242 / 246 | M | A6-COMMON-006 |
+| U1 NI NI-P21 | 241 / 245 | S | A6-COMMON-007 · A6-COMMON-004 |
+| U1 NI NI-P22 | 242 / 246 | S | A6-COMMON-006 · A6-COMMON-004 |
 | U1 NI NI-P23 | 243 / 247 | S | A6-COMMON-003 · A4-COMMON-008 |
 | U1 NI NI-P24 | 248 / 252 | M | A3-COMMON-015 |
 | U1 NI NI-P25 | 253 / 257 | M | A3-COMMON-008 |
-| U1 NI NI-P26 | 254 / 258 | S | A4-NAS-002 · A4-NAS-016 |
-| U1 NI NI-P27 | 255 / 259 | S | A6-COMMON-003 · A4-COMMON-008 · A8-COMMON-001 |
+| U1 NI NI-P26 | 254 / 258 | S | A4-NAS-002 · A4-NAS-016 · A3-COMMON-009 · A3-COMMON-008 |
+| U1 NI NI-P27 | 255 / 259 | S | A6-COMMON-003 · A4-COMMON-008 · A8-COMMON-001 · A6-COMMON-004 |
 | U1 NI NI-P28 | 260 / 264 | S | A3-COMMON-016 · A6-COMMON-008 |
 | U1 NI NI-P29 | 265 / 269 | M | A3-COMMON-015 |
-| U1 NI NI-P30 | 266 / 270 | M | A4-NAS-002 |
-| U1 NI NI-P31 | 267 / 271 | S | A6-COMMON-003 · A4-COMMON-008 |
+| U1 NI NI-P30 | 266 / 270 | S | A4-NAS-002 · A3-COMMON-009 · A3-COMMON-008 |
+| U1 NI NI-P31 | 267 / 271 | S | A6-COMMON-003 · A4-COMMON-008 · A6-COMMON-006 · A6-COMMON-007 |
 
 ---
 
@@ -510,7 +531,7 @@ All routing, open migration notes, plan section numbers and actions below descri
 
 [Final outline](../reviews/PROOF-OUTLINE-2026-12-30.md) · [定稿](../reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md) · [#35 · 4baa4cb3](https://github.com/odango-chan/jiesheng-codec/commit/4baa4cb3113a393439c9baf6a839e8092ff7b0a4) · [dev · 11cf2aaa](https://github.com/odango-chan/jiesheng-codec/commit/11cf2aaaed8eb8f92fb4eea6c1fafafdf0534f4e)
 
-**Proposed routing / 归属提案。** Track each claim by layer, scope and serial, retaining its original source key. No new serials allocated. / 按层次、范围和流水号追踪命题，保留原来源键。本次不分配新号。
+**Historical / 历史。** This baseline predates serial allocation. / 此基线早于主号分配。
 
 | Current responsibility / 当前归属 | Evidence and limits / 证据及边界 |
 |---|---|
@@ -541,7 +562,7 @@ All routing, open migration notes, plan section numbers and actions below descri
 | PR #28 §12.8 ER-P1–P6 · U1 NI-P19 | Preserve all options at A6. Check the fixed policy, first denied charge, delegation and recovery at A7. / A6 保留全部允许选项。A7 核对固定策略、首个拒付、委托与恢复。 |
 | U1 NI-P17, NI-P23, NI-P27, NI-P31 | Separate procedure state and profile changes from semantics-preserving compilation. Recheck affected A0–A4 premises first. / 过程状态、Profile 变更与保义编译分开裁决，先复查受影响的 A0–A4 前提。 |
 
-**Still open / 仍待核实。** Full claim-by-claim migration, actual generation and loading evidence, Rust binding, wheel provenance and platform runs remain open. The checks in §§2.1 and 7.2–7.3 are finite design counterexamples only. / 逐命题迁移、实际生成与加载证据、Rust 绑定、wheel 来源和平台运行仍待完成。§2.1 和 §7.2–7.3 只提供有限设计反例。
+**Open at that revision / 当时待核实。** Full claim-by-claim migration, actual generation and loading evidence, Rust binding, wheel provenance and platform runs remain open. The checks in §§2.1 and 7.2–7.3 are finite design counterexamples only. / 逐命题迁移、实际生成与加载证据、Rust 绑定、wheel 来源和平台运行仍待完成。§2.1 和 §7.2–7.3 只提供有限设计反例。
 
 ## Historical A0–A5 routing at 173f7e2b / 旧版归属
 
