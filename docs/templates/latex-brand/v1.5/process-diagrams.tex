@@ -1,0 +1,82 @@
+% Coordinates are in mm. A path may change lanes only at a labelled handoff.
+\tikzset{
+ jsstate/.style={jsbox,minimum width=47mm,minimum height=15mm},
+ jscondition/.style={fill=white,inner xsep=1.1mm,inner ysep=.5mm,font=\sffamily\footnotesize,text=jscangdai},
+ jswork/.style={jsbox,minimum width=38mm,minimum height=13mm},
+ jsfocus/.style={draw=jszheshi,fill=jssuzhi,text=jschenzhe},
+ jsreject/.style={draw=jszhusha,text=jszhusha},
+ jsedge/.style={jscall,line width=.72pt},
+ jsdecline/.style={jsedge,draw=jszhusha,dash pattern=on 3pt off 2pt},
+ jsfact/.style={jsbox,minimum width=44mm,minimum height=17mm},
+ jsminor/.style={font=\sffamily\footnotesize,text=jssmoke}
+}
+\newcommand{\JSsub}[1]{{\normalfont\sffamily\footnotesize\color{jssmoke}#1}}
+\newcommand{\JSstates}{%
+\begin{tikzpicture}[jsmap]
+\path[use as bounding box](0,0)rectangle(144,130);
+\fill[jscangdai](42,2)circle(1.55);
+\draw[jsedge](42,3.55)--node[jscondition,right=1mm]{$x\gets s$}(42,13);
+\node[jsstate] (cursor) at (42,20.5){\JSL{检查游标}{Check cursor}\\[1mm]\JSsub{$h=e-x$}};
+\node[jsstate] (head) at (42,53.5){\JSL{检查头部}{Check header}\\[1mm]\JSsub{\JSL{需要两个字节}{Two bytes needed}}};
+\node[jsstate] (value) at (42,86.5){\JSL{检查值区}{Check value}\\[1mm]\JSsub{$\ell=b[x+1]$}};
+\node[jsstate,jsfocus] (stage) at (42,119.5){\JSL{暂存一项}{Stage one item}\\[1mm]\JSsub{$x\gets x+2+\ell$}};
+\node[jsstate] (commit) at (120,20.5){\JSL{提交列表}{Commit list}\\[1mm]\JSsub{\JSL{返回位置 $e$}{Return position $e$}}};
+\node[jsstate,jsreject] (abort) at (120,70){\JSL{丢弃暂存}{Discard staged items}\\[1mm]\JSsub{\JSL{报错并返回 $s$}{Fail and return $s$}}};
+\foreach \y/\col in {20.5/jscangdai,70/jszhusha}{
+\draw[draw=\col,line width=.42pt](97.6,\y-6.4)rectangle(142.4,\y+6.4);}
+\draw[jsedge](cursor)--node[jscondition]{$h=0$}(commit);
+\draw[jsedge](cursor)--node[jscondition]{$h>0$}(head);
+\draw[jsedge](head)--node[jscondition]{$h\ge 2$}(value);
+\draw[jsedge](value)--node[jscondition]{$\ell\le h-2$}(stage);
+\draw[jsdecline](head.east)--node[jscondition,text=jszhusha]{$h<2$}(120,53.5)--(abort.north);
+\draw[jsdecline](value.east)--node[jscondition,text=jszhusha]{$\ell>h-2$}(120,86.5)--(abort.south);
+\draw[jsedge](stage.west)--(5,119.5)--node[jscondition,rotate=90]{\JSL{下一项}{Next item}}(5,20.5)--(cursor.west);
+\draw[jsguide](85,104)--(143,104);
+\node[jsminor,anchor=west] at(85,110){$s$\quad\JSL{入口游标}{Entry cursor}};
+\node[jsminor,anchor=west] at(85,117){$e$\quad\JSL{父区间右端点}{Parent end}};
+\node[jsminor,anchor=west] at(85,124){$\ell$\quad\JSL{声明的值长度}{Declared value length}};
+\end{tikzpicture}}
+\newcommand{\JSlanes}{%
+\begin{tikzpicture}[jsmap]
+\fill[jssuzhi](48,0)rectangle(96,140);
+\fill[jsyuebai](0,0)rectangle(144,13);
+\draw[jsguide] (0,0) rectangle(144,140) (48,0)--(48,140) (96,0)--(96,140) (0,13)--(144,13);
+\foreach \x/\t in {24/{\JSL{调用方}{Caller}},72/{\JSL{列表解码器}{List decoder}},120/{\JSL{单项读取器}{Item reader}}}
+\node[jstitle] at(\x,6.5){\t};
+\node[jswork](enter)at(24,27){\JSL{提交输入}{Pass input}\\[.8mm]\JSsub{$[0,3)$}};
+\node[jswork](init)at(72,27){\JSL{新建暂存列表}{Start empty list}\\[.8mm]\JSsub{$x=0$}};
+\node[jswork](first)at(120,46){\JSL{读取第一项}{Read first item}\\[.8mm]\JSsub{\texttt{01 00}}};
+\node[jswork,jsfocus](append)at(72,66){\JSL{暂存空值项}{Stage empty value}\\[.8mm]\JSsub{$x\gets 2$}};
+\node[jswork](next)at(120,85){\JSL{尝试读下一项}{Try next item}\\[.8mm]\JSsub{\texttt{02}}};
+\node[jswork,jsreject](drop)at(72,105){\JSL{丢弃暂存}{Discard list}\\[.8mm]\JSsub{\JSL{恢复入口 0}{Restore entry 0}}};
+\node[jswork,jsreject](result)at(24,126){\JSL{收到错误}{Receive error}\\[.8mm]\JSsub{\JSL{可见项为零}{No visible items}}};
+\draw[jsedge](enter)--(init);
+\draw[jsedge](init.south)--(72,46)--node[jscondition,above=1.25mm]{$x=0$}(first.west);
+\draw[jsreply](first.south)--(120,66)--node[jscondition,above=1.25mm]{$(1,\varepsilon)$}(append.east);
+\draw[jsedge](append.south)--(72,85)--node[jscondition,above=1.25mm]{$x=2$}(next.west);
+\draw[jsfail](next.south)--(120,105)--node[jscondition,above=1.25mm,text=jszhusha]{\JSL{缺少长度}{No length}}(drop.east);
+\draw[jsfail](drop.south)--(72,126)--node[jscondition,above=1.25mm,text=jszhusha]{\JSL{失败}{Failure}}(result.east);
+\draw[draw=jszhuqing,line width=.55pt](24,37)--(24,115);
+\node[jsminor,rotate=90,fill=white,inner xsep=1.5mm]at(24,76){\JSL{等待期间没有可见字段}{No visible fields while waiting}};
+\end{tikzpicture}}
+\newcommand{\JSpremises}{%
+\begin{tikzpicture}[jsmap]
+\path[use as bounding box](0,0)rectangle(144,130);
+\node[jsfact] (header)at (23,10){\JSL{头部可读}{Readable header}\\[1mm]\JSsub{$h\ge 2$}};
+\node[jsfact] (size)at(72,10){\JSL{长度受限}{Value fits}\\[1mm]\JSsub{$0\le\ell\le h-2$}};
+\node[jsfact] (split)at(121,10){\JSL{首项切分唯一}{Unique first split}\\[1mm]\JSsub{\JSL{长度来自头部}{Length from header}}};
+\node[jsfact,jsfocus,minimum width=60mm](step)at(47.5,42){\JSL{单步安全且前进}{Safe step with progress}\\[1mm]\JSsub{$x+2\le q\le e$}};
+\draw[jsedge](header.south)--(23,26)--(33,26)--(33,33.5);
+\draw[jsedge](size.south)--(72,26)--(62,26)--(62,33.5);
+\node[jsfact](rank)at(23,76){\JSL{度量严格下降}{Decreasing measure}\\[1mm]\JSsub{$e-q<e-x$}};
+\node[jsfact](prefix)at(72,76){\JSL{前缀覆盖保持}{Prefix preserved}\\[1mm]\JSsub{$[s,x)\cup[x,q)=[s,q)$}};
+\node[jsfact](unique)at(121,76){\JSL{合法输入无遗漏}{No valid input lost}\\[1mm]\JSsub{\JSL{对剩余长度归纳}{Induct on bytes left}}};
+\draw[jsedge](33,50.5)--(33,59)--(23,59)--(rank.north);
+\draw[jsedge](62,50.5)--(62,59)--(72,59)--(prefix.north);
+\draw[jsedge](step.east)--(107,42)--(107,67.5);
+\draw[jsedge](split.south)--(121,67.5);
+\node[jsfact,minimum width=94mm,minimum height=20mm,jsfocus](goal)at(72,116){\JSL{终止与精确解码}{Termination and exact decoding}\\[1.2mm]\JSsub{\JSL{成功恰好覆盖父区间，合法输入均成功}{Exact coverage on success and acceptance of every valid input}}};
+\draw[jsedge](rank.south)--(23,96)--(36,96)--(36,106);
+\draw[jsedge](prefix.south)--(72,106);
+\draw[jsedge](unique.south)--(121,96)--(108,96)--(108,106);
+\end{tikzpicture}}

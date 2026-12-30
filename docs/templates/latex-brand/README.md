@@ -2,11 +2,17 @@
 
 [English](README.en.md)
 
-## 当前版本 · 1.4
+## 当前版本 · 1.5
 
-[规范与双语模板](v1.4/README.md) · [图解规范](v1.4/pdf/guide.pdf) · [中文报告](v1.4/pdf/report.pdf) · [English report](v1.4/pdf/report.en.pdf) · [双语对照](v1.4/pdf/compare.pdf)
+[规范与双语模板](v1.5/README.md) · [图解规范](v1.5/pdf/guide.pdf) · [中文报告](v1.5/pdf/report.pdf) · [English report](v1.5/pdf/report.en.pdf) · [双语对照](v1.5/pdf/compare.pdf)
 
-新文稿请从 `v1.4/report.tex` 或 `v1.4/report.en.tex` 开始。在本目录运行 `bash build.sh v1.4` 构建全部样稿并校验。以下各节保留旧版参数和命令。
+新文稿请从 `v1.5/report.tex` 或 `v1.5/report.en.tex` 开始。在本目录运行 `bash build.sh v1.5` 构建全部样稿并校验。以下各节保留旧版参数和命令。
+
+[绘图组件](v1.5/ILLUSTRATIONS.md) · [中文图册](v1.5/pdf/atlas.pdf) · [英文图册](v1.5/pdf/atlas.en.pdf) · [灰度校样](v1.5/pdf/atlas.gray.pdf)
+
+## 历史版本 · 1.4
+
+[v1.4 文档和构建命令](v1.4/README.md)
 
 ## 历史版本 · 双语技术报告 1.0
 

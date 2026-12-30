@@ -2,11 +2,17 @@
 
 [中文版](README.md)
 
-## Current edition · 1.4
+## Current edition · 1.5
 
-[Template and build notes](v1.4/README.md) · [Illustrated guide](v1.4/pdf/guide.pdf) · [Chinese report](v1.4/pdf/report.pdf) · [English report](v1.4/pdf/report.en.pdf) · [Side by side](v1.4/pdf/compare.pdf)
+[Template and build notes](v1.5/README.md) · [Illustrated guide](v1.5/pdf/guide.pdf) · [Chinese report](v1.5/pdf/report.pdf) · [English report](v1.5/pdf/report.en.pdf) · [Side by side](v1.5/pdf/compare.pdf)
 
-Start with `v1.4/report.en.tex` or `v1.4/report.tex`. Run `bash build.sh v1.4` in this directory to build and check the full set. The following sections document earlier releases.
+Start with `v1.5/report.en.tex` or `v1.5/report.tex`. Run `bash build.sh v1.5` in this directory to build and check the full set. The following sections document earlier releases.
+
+[Illustration components](v1.5/ILLUSTRATIONS.md) · [English plates](v1.5/pdf/atlas.en.pdf) · [Chinese plates](v1.5/pdf/atlas.pdf) · [Grayscale](v1.5/pdf/atlas.gray.pdf)
+
+## Archive · 1.4
+
+[v1.4 files and build notes](v1.4/README.md)
 
 ## Archive · Bilingual technical reports 1.0
 

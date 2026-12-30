@@ -1,0 +1,30 @@
+\documentclass[fontset=none]{ctexart}
+\usepackage{book}
+\JSsetup{双语对照说明}{形式化模型与证明义务}{排版校阅\quad v1.5}
+\renewcommand{\JSfolio}{校阅页\enspace\textcolor{jsqingci}{/}\enspace ZH · EN}
+\begin{document}
+\color{jsmose}
+\JSfront{两版从哪里开始错页？}{review}
+前 12 节的起始页相同。英文第 12 节详述了 Rust 设计与形式化分析的关系，图 9 因而排到下一页。中文版的图 9 在前一跨页左侧。这里插入一页校阅说明，让接下来的图 11 和两篇附录重新并排。两份单行本均保留自然分页。
+
+\topic{按图号查找同一段内容}
+\noindent 表中页码采用各自的正文页脚，封面、摘要和目录另计。
+\par\medskip
+\begingroup\JStable
+\noindent\begin{tabularx}{\linewidth}{X P{22mm}P{22mm}}
+\hrow\JSth{阅读位置}&\JSth{中文}&\JSth{English}\rowend
+图 2\quad 九项证明义务的依赖关系 & 2 & 2 \rowend
+图 9\quad 从需求编号追踪证据 & 8 & 9 \rowend
+图 10\quad 清单覆盖与遗漏 & 9 & 9 \rowend
+图 11\quad 设计、模型与代码的证据 & 9 & 10 \rowend
+附录 A\quad 共享八位组的取位与证明 & 10–11 & 11–12 \rowend
+附录 B\quad 父容器边界内的 TLV 解码 & 12–17 & 13–18 \rowend
+\end{tabularx}\par\endgroup
+
+\topic{四处原稿差异}
+\noindent\hd{第 2 节\quad 规格记号}\quad 英文单独列出降级所得的中间表示 $I$ 和实例化后的执行计划 $D$。中文将 $D$ 记为规范化计划，未单列 $I$。\par\medskip
+\noindent\hd{第 3 节\quad 加载保真}\quad 两版的 T0 均要求两步保真。英文表后另有一段，将降级的保真与良构性、消息绑定与静态计划的有效性分开证明。\par\medskip
+\noindent\hd{第 12 节\quad 协同设计}\quad 中文按设计、实现、测试列出顺序。英文另写明，Rust 的所有权、错误路径和资源上限可以产生新的证明义务，形式化反例也可以促使设计修订。\par\medskip
+\noindent\hd{第 16 节\quad 阶段边界}\quad 中文规定正式证明原则上在完整设计获接受后开展。英文区分并行的设计与形式化工作，以及仍须通过工程评审并获明确授权的生产实现。
+\strip{校阅结论}{两版共用图形、公式编号和版心。对外作为等价文本发布前，建议先统一以上四处原稿，尤其是第 16 节的阶段边界。}
+\end{document}

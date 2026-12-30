@@ -1,0 +1,5 @@
+/build/
+/fonts/SourceHan*.otf
+/fonts/*.part
+/__pycache__/
+/diagram-contrast.csv

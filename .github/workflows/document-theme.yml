@@ -51,3 +51,27 @@ jobs:
             docs/templates/latex-brand/build/specimen/article.*.pdf
             docs/templates/latex-brand/build/specimen/formal.*.pdf
           if-no-files-found: error
+  illustrations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: docs/templates/latex-brand
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install the XeLaTeX toolchain and fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends texlive-xetex texlive-lang-chinese texlive-latex-extra texlive-fonts-recommended texlive-plain-generic lmodern fonts-inter fonts-noto-cjk fonts-jetbrains-mono python3-fonttools poppler-utils preview-latex-style
+      - name: Build v1.5 and verify both reports and illustration sets
+        run: PATH=/usr/bin:$PATH bash build.sh v1.5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jiesheng-theme-v1.5
+          path: |
+            docs/templates/latex-brand/v1.5/build/*.pdf
+            docs/templates/latex-brand/v1.5/build/figures/
+            docs/templates/latex-brand/v1.5/diagram-contrast.csv
+          if-no-files-found: error

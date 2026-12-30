@@ -1,0 +1,146 @@
+\clearpage\section{TLV decoding within a parent boundary}\label{model}
+\hd{Question}\quad Can a decoder stay within its parent even when more bytes follow in the buffer? If the last item is truncated, can earlier fields leak to the caller?
+
+We study a small TLV language. Each item has a one-byte type, a one-byte length and a value of the declared size. All types, empty values, duplicate types and empty sequences are legal. The proof covers only this model.
+This model uses a single length byte, unlike the two in Section 9.
+\topic{Input and observable state}
+\begin{JSdefinition}[\JStext{有效区间}{Valid interval}]\label{def:interval}
+Let $b$ be an immutable byte string and let natural numbers $s,e$ satisfy $0\le s\le e\le |b|$. The parent occupies $[s,e)$. The internal cursor $x$ starts at $s$. The slice $b[i:j]$ includes $i$ and excludes $j$.
+\end{JSdefinition}
+Success returns the ordered list and position $e$. Failure returns only an error and entry position $s$. The staged list $A$ is private. Assume sufficient memory and representable offsets.
+\begin{JSdefinition}[\JStext{线缆表示}{Wire representation}]\label{def:enc}
+Write $\langle n\rangle$ for the single byte representing $n$ and $\Vert$ for concatenation. For a field with $0\le t\le255$ and $0\le |v|\le255$, define
+\begin{equation}\label{eq:enc}
+ E(t,v)=\langle t\rangle\Vert\langle |v|\rangle\Vert v,\qquad
+ E(A)=\mathop{\Vert}_{i=1}^{|A|} E(t_i,v_i),\qquad E([\,])=\varepsilon .
+\end{equation}
+\end{JSdefinition}
+\topic{Check the header before reading the length}
+Commit when $x=e$. Otherwise evaluate the following lines in order. Read the length only after the first check. Compute $q$ only after the second.
+\begin{equation}\label{eq:guard}
+\begin{aligned}
+r &= e-x,                 & r &\ge 2,\\
+\ell &= b_{x+1},          & \ell &\le r-2,\\
+q &= x+2+\ell,            & v &= b[x+2:q].
+\end{aligned}
+\end{equation}
+\plate{window}{At cursor $x$ the item may use only the space up to $e$. Intervals are schematic.}
+\begin{JSexample}[Two boundaries in the same buffer]
+Let $s=1$, $x=4$, $e=10$ and $|b|=12$. The remaining space $r=6$ leaves at most four bytes for the value. If $\ell=4$, then $q=10$ and the item ends exactly at the boundary. If $\ell=5$, the decoder must reject the item even though the buffer has room.
+\end{JSexample}
+
+\clearpage\topic{Rejection and rollback}
+\plate{decode}{Check space before reading the length. Both rejection paths share one exit.}
+Only $x=e$ permits a commit. One remaining byte fails the header check. An empty value still advances the cursor by two bytes. Check remaining space before addition to avoid overflowing an intermediate offset.
+\topic{One complete item followed by a truncated item}
+Take \texttt{01 00 02} in $[0,3)$. The first item has an empty value. Its header advances the private cursor to 2. The type \texttt{02} is visible, but the length byte is missing.
+\plate{rollback}{Private state appears to the left of the dashed line. The caller never sees the staged list.}
+\hd{Change the boundary}\quad With $e=2$ the decoder commits after the first item. It returns one field with an empty value and position 2. The enclosing layer decides what to do with \texttt{02}.
+\strip{Implementation}{Discarding the list cannot retract a notification already sent. Defer notifications until commit or define an explicit contract for partial success.}
+
+\clearpage\topic{From one step to the complete interval}\label{proof}
+First establish safety and progress for one item. Then lift the result to a whole interval. Treat observable failure separately.
+\begin{JSlemma}[\JStext{单步边界}{One-step bound}]\label{lem:step}
+If $s\le x<e$ and both guards in~\eqref{eq:guard} pass, all reads are in $[x,e)$ and $x+2\le q\le e$.
+\end{JSlemma}
+\begin{JSproof}
+Since $r\ge2$, both header bytes lie before $e$. The length is unsigned and bounded by $r-2$, so
+\begin{equation}\label{eq:bound}
+ x+2 \le x+2+\ell \le x+2+(e-x-2)=e .
+\end{equation}
+The value interval $[x+2,q)$ stays in the parent. Even if $\ell=0$, the cursor advances at least two bytes.
+\end{JSproof}
+\begin{JSinvariant}[\JStext{前缀恰好覆盖}{Exact prefix}]\label{inv:cover}
+At each loop head the staged list represents exactly the consumed prefix in its original order.
+\begin{equation}\label{eq:inv}
+ s\le x\le e,\qquad E(A)=b[s:x],\qquad
+ x-s=\sum_{i=1}^{|A|}(2+|v_i|).
+\end{equation}
+\end{JSinvariant}
+\begin{JSproof}
+Initially $A$ is empty, $x=s$ and the empty sum is zero. Assume~\eqref{eq:inv}. Let $A'$ append the current item to $A$. By \JSref{Lemma}{lem:step} and~\eqref{eq:enc},
+\begin{equation}\label{eq:join}
+\begin{aligned}
+ E(A') &= E(A)\Vert E(b_x,b[x+2:q])\\
+       &= b[s:x]\Vert b[x:q] = b[s:q].
+\end{aligned}
+\end{equation}
+The cursor and the sum both increase by $2+\ell$. A failing step never returns to the loop.
+\end{JSproof}
+\begin{JStheorem}[\JStext{终止与精确解码}{Termination and exact decoding}]\label{thm:total}
+Decoding terminates on every valid interval. It succeeds if and only if a legal list $A$ satisfies $E(A)=b[s:e]$. That list is unique and the final cursor is $e$.
+\end{JStheorem}
+\begin{JSproof}
+\textbf{Termination.} The natural measure $e-x$ decreases by at least two on each back edge. At most $\lfloor(e-s)/2\rfloor$ items succeed. A failed check exits immediately.
+
+\textbf{Soundness.} At commit, $x=e$. Substitution in~\eqref{eq:inv} gives $E(A)=b[s:e]$.
+
+\textbf{Completeness and uniqueness.} Induct on the list size. Only the empty list encodes to the empty string. Otherwise the first two bytes fix the type and length. Legality guarantees both guards. The next $\ell$ bytes fix the value and $q$ is the only possible next position. Apply induction to the remaining list.
+\end{JSproof}
+\plate{deps}{The step bound supports two arguments. The length byte separately determines the unique split.}
+\clearpage\topic{Tracking the invariant}
+The first item occupies three bytes and the second two. The vertical line marks the next unread byte. An empty second value still needs a two-byte header. The first complete item remains private.
+\plate{advance}{The cursor moves from 0 to 3 to 5. Shading marks the prefix staged in the private list.}
+\begin{JScorollary}[\JStext{外部字节无关性}{Independence from surrounding bytes}]\label{cor:outside}
+For fixed $s,e$, valid inputs equal on $[s,e)$ yield identical fields or failure and the same visible cursor.
+\end{JScorollary}
+\begin{JSproof}
+Uniqueness in \JSref{Theorem}{thm:total} handles success. On failure neither string has a legal decomposition and the interface returns the same error and $s$.
+\end{JSproof}
+\begin{JSobligation}[\JStext{失败原子性}{Atomic failure}]\label{po:atomic}
+On every failure exit the visible cursor must remain $s$ and no staged field may have escaped.
+\end{JSobligation}
+\begin{JSproof}
+Only $x=e$ commits. All other steps update private variables. Both guards fail with an error and $s$ without exposing $A$. External callbacks would require a new proof.
+\end{JSproof}
+\begin{JSproposition}[Empty sequence versus empty value]
+An empty list and a list containing one empty value have different encodings.
+\end{JSproposition}
+\begin{JSproof}
+By~\eqref{eq:enc}, the first length is zero and the second is $2+0=2$. Different lengths imply different strings. Even when the type is zero, \texttt{00 00} represents one field.
+\end{JSproof}
+\topic{From loop to implementation}
+If a decoder uses the slice length as a bound, establish that the slice covers exactly the parent. A slice that also contains a following field can pass every runtime index check while violating the region contract.
+
+The next example varies the parent end while keeping the actual buffer length fixed. This isolates the effect of selecting the wrong bound.
+
+\clearpage\topic{Counterexample and reproducible check}\label{tests}
+\begin{JScounterexample}[\JStext{误用缓冲区末尾}{Using the buffer end}]\label{bad:limit}
+Take $s=0$, $e=3$ and \texttt{01 02 AA BB}. The length is two but only one value byte remains in the parent. A check against $|b|$ would consume the external byte \texttt{BB}.
+\end{JScounterexample}
+\plate{counter}{The vertical line marks the parent end. The final byte is visible but lies outside this value.}
+\topic{Checking the order of operations}
+This function comes from \texttt{check\_model.py}. Here $p$ denotes the current $x$. A return of \texttt{None} rejects the item. The outer loop restores the entry position.
+\begin{JSCode}[language=Python,emph={step}]{Python\quad / \quad \JStext{单步读取}{Single step}}
+def step(b, p, e):
+    if e - p < 2:
+        return None
+    size = b[p + 1]
+    if size > e - p - 2:
+        return None
+    q = p + 2 + size
+    return (b[p], b[p + 2:q]), q
+\end{JSCode}
+\begin{minipage}{\linewidth}
+\captionof{table}{Boundary cases. Entry is zero and failures expose no fields.}\label{tab:cases}
+\begin{JSdata}
+\begin{tabularx}{\linewidth}{lrrY}
+\hline\rowcolor{jssuzhi}\JSth{Input (hex)}&\JSth{$e$}&\JSth{Cursor}&\JSth{Result and reason}\\\hline
+\JScell{\texttt{01 00}}&0&0&Success, empty parent\\\hline
+\JScell{\texttt{01 00}}&2&2&Success, one empty value\\\hline
+\JScell{\texttt{01 01 7F 02 00}}&5&5&Success, two items fill the interval\\\hline
+\JScell{\texttt{01 02 AA BB}}&3&0&Failure, value crosses the parent end\\\hline
+\JScell{\texttt{01 00 02}}&3&0&Failure, truncated second header\\\hline
+\end{tabularx}\end{JSdata}
+\end{minipage}
+
+The last row tests atomicity. A complete first item is followed by a lone tag. Returning that first item would expose partial state. We next check the result and cursor using an independent enumeration of partitions.
+
+\clearpage\topic{Scope and results of finite enumeration}
+Enumerate all $\sum_{k=0}^{7}3^k=3\,280$ words of length 0 to 7 over $\{0,1,2\}$. A separate oracle enumerates cuts and checks the declared size against each segment. Decode each word alone and again inside a one-byte prefix and a three-byte suffix, shifting the interval accordingly.
+
+Of the distinct words, 1,102 passed and 2,178 failed. All 6,560 executions agreed with the oracle. Every success encoded back to the original word. Run \texttt{python3 check\_model.py} to reproduce.
+\plate{experiment}{The partition oracle computes expected results. Compare both paths on the same parent interval.}
+\hd{Scope}\quad These proofs concern the simplified model. Enumeration samples a restricted alphabet. Actual NAS encodings, resource limits, error precedence and implementation refinement still require separate arguments.
+\plate{counts}{Counts by input length. The dark bar gives the share parsed successfully in each row.}
+There are $3^7=2\,187$ inputs of length 7 and 729 parse successfully. The only input of length zero is the empty string, representing an empty list. Appendix A tests a different domain. Adding the two execution counts would misrepresent coverage.

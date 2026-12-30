@@ -1,0 +1,40 @@
+\documentclass[fontset=none]{ctexart}
+\usepackage[en]{book}
+\JSsetup{Formal Model and Proof Obligations}{Proof strategy and evidence for the generic codec}{Illustrated edition\quad v1.5}
+\renewcommand{\JScoverTitle}{Formal Model and\\Proof Obligations}
+\begin{document}
+\color{jsmose}
+\JScover{Design baseline}{28 December 2026}
+\JSfront{Abstract}{abstract}
+Does a compiler preserve the meaning of a source descriptor when it builds an execution plan? Does the runtime follow independent send and receive contracts on both valid and invalid inputs? A successful round trip can conceal two errors that cancel each other out.
+
+This report separates nine proof obligations, T0–T8. Loading, validity and rejection establish what may run. Primitive operations, layout and rule interpretation support the separate proofs for each direction. A further proof must establish Rust refinement, safety and termination. Each profile also needs evidence of conformance to its protocol.
+
+At the source revision, the top-level model and Rust refinement remain open. Existing Lean results apply only within their stated domains and assumptions.
+
+\medskip
+\hd{Keywords}\quad Generic codec, independent specifications, proof obligations, structural induction, Rust refinement
+\topic{Scope and status}
+This plan defines proof goals, assumptions, dependencies, evidence requirements and acceptance criteria. The normative definitions of CoreSyntax, constructors, state transitions, composition, rejection, resources, EncSpec and DecSpec remain in \href{https://github.com/odango-chan/jiesheng-codec/blob/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/design/generic-codec/semantic-contracts.md}{\textcolor{jshaiqing}{semantic-contracts.md}}. Summaries here introduce no new semantics.
+\medskip\par
+\begingroup\JStable
+\begin{tabularx}{\linewidth}{P{42mm}X}
+\hline
+\JSth{Status}&Design baseline, pending review\\\hline
+\JSth{Date}&28 December 2026\\\hline
+\JSth{Proof assistant}&Lean 4, optional for future proofs\\\hline
+\JSth{Implementation target}&Rust\\\hline
+\end{tabularx}\par\endgroup
+\topic{Reading this edition}
+All 16 sections follow the English source. Its notation, including $c$, and audit findings refer to that revision. Sections 2, 3, 12 and 16 contain details that differ from the Chinese text. The illustrations and worked examples are editorial additions. The shared byte in Appendix A and bounded decoder in Appendix B carry no credit toward project proof completion.
+
+\medskip
+\href{https://github.com/odango-chan/jiesheng-codec/blob/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/verification/formal/formal-verification.md}{\textcolor{jshaiqing}{Source}}\quad{\small\ttfamily 9b825fa3c61c2a7cc7b39a11663bb8852c2178a5}
+\JScontents\JSmain
+\input{sections.en.tex}
+\clearpage\appendix
+\JSgroup{Appendices}
+\input{example.en.tex}
+\input{bounded.en.tex}
+\label{JSlast}
+\end{document}
