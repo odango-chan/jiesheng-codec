@@ -64,7 +64,7 @@ func probeS(a *nas.Schema,arm string){
     }
     for _,h:=range []string{"2e0100d8","2e0100d9"}{
         head:=bytesQ(h)
-        for _,hex:=range []string{"","a1","a1a1","400101","70000101","40010170000101"}{
+        for _,hex:=range []string{"","a1","a1a1","400101","70000101","40010170000101","400101a170000101"}{
             v:=bytesQ(hex)
             probe(h+"-"+hex,joinQ(joinQ(head,liS(len(v),2)),v),len(v),"")
         }

@@ -55,6 +55,7 @@ def arms():
         assert len(changed)==4,changed
         Path('../s-'+name+'.pb').write_bytes(candidate.SerializeToString())
 arms()
+_,expanded,_=read("../s-wide.pb")
 
 import nas_compact_pb2 as c,nas_links_pb2 as links,nas_scalar_pb2 as scalar,wire_p_pb2
 typed,native,_=read('../typed-p/gen/all.pb')
@@ -94,17 +95,6 @@ def meta(a):
     owner,k=ref(a)
     return next(f for f in ms[owner].field if f.name==k).options.Extensions[n.nas]
 L=[(r.id,r.length_derivation) for r in plan.values() if r.HasField('length_derivation')]
-for rid,r in L:
-    o,k=ref(r.length_field)
-    a=meta(r.length_field)
-    sw=sorted({s.length_width for s in steps[o,k] if s.length_derivation_rule_id})
-    print("S-L",o,k,sw,a.bit_width,a.value_bits,a.value_min,a.value_max,r.default_measure,r.measured_field.field,len(r.cases),r.includes_length_field_itself,r.length_width_rule_id)
-print("S-width",[(r.id,len(r.length_width.cases),r.length_width.default_width) for r in plan.values() if r.HasField('length_width')])
-print("S-count",[(r.count.count_field.field,r.count.min_count,r.count.max_count,len(r.count.cases)) for r in plan.values() if r.HasField('count')])
-print("S-kind",Counter((enum(f,'type'),f.label==3) for m in native.values() for f in m.field))
-print("S-native",Counter((a.name,key) for m in native.values() for f in m.field for a,v in f.options.ListFields() if hasattr(v,'ListFields') for key in fields(v)))
-print("S-bounds",Counter((enum(f.options.Extensions[n.nas],'format'),f.options.Extensions[n.nas].value_min_octets==f.options.Extensions[n.nas].value_max_octets) for m in ms.values() for f in m.field if f.options.Extensions[n.nas].HasField('value_min_octets')))
-
 def capacity(width):
     return (1<<width)-1 if width else None
 # Value sets and length-field capacities have different units.
@@ -191,14 +181,16 @@ for owner,m in base.items():
                           a.count_rule_id,a.length_derivation_rule_id,a.delegation_rule_id,a.spec_clause])
         if cat!='message' or not ie(base.get(u)):continue
         oldfmt=fmt(a); old=opts(a)
-        if view(native,pf)!=(oldfmt,old):print('S-view',owner,f.name,view(native,pf),oldfmt,old)
+        assert view(native,pf)==(oldfmt,old),(owner,f.name,view(native,pf),oldfmt,old)
         newfmt,new=view(compact,sf)
-        if newfmt!=('LV_E' if owner=='RelayKeyRequest' and f.name=='relay_key_request_parameters' else oldfmt):print('S-format',owner,f.name,newfmt,oldfmt)
-        if new!=[old[0],min(old[1],65535)]:print('S-bound',owner,f.name,new,old)
+        out=lookup(expanded[owner])[f.name].options.Extensions[n.nas]
+        assert (newfmt,new)==(fmt(out),opts(out)),(owner,f.name,newfmt,new,fmt(out),opts(out))
+        assert newfmt==('LV_E' if owner=='RelayKeyRequest' and f.name=='relay_key_request_parameters' else oldfmt)
+        assert new==[old[0],min(old[1],65535)]
         origType=opts(base[u].options.Extensions[n.nas_ie])
         newType=opts(compact[u].options.Extensions[n.nas_ie])
         cap=capacity(8*carrier(newfmt))
-        assert None in new or new[0]<=new[1] and (not cap or new[1]<=cap),(owner,f.name,new,cap)
+        assert None not in new and new[0]<=new[1] and (not cap or new[1]<=cap),(owner,f.name,new,cap)
         sites[newfmt]+=1
         decisions=[]
         for i in (0,1):
@@ -214,3 +206,24 @@ print('S-form',sites,ends)
 print('S-refs',sum(map(len,graph.values())),len({u for q in graph.values() for f,u in q}))
 assert (len(typeRows),len(fieldRows),len(siteRows))==(461,1930,427)
 assert sum(ends['S',i,True] for i in (0,1))==800
+# Cover every raw count up to 16 bits and the edges of the 24-bit form.
+# This independent arithmetic oracle has no access to the Go probe outcomes.
+def residual(r,h,s):
+    if h>r or s>r-h:return None
+    return r-h-s
+def check_size(parent,header,suffix,width,n):
+    left=residual(parent,header,suffix)
+    return left is not None and n>=0 and n<=min(left,capacity(width))
+vectors=0
+for bits in sorted({i for row in relations for i in row[11] if i}):
+    cap=capacity(bits)
+    domain=range(cap+2) if bits<=16 else [0,1,cap-1,cap,cap+1]
+    for n in domain:
+        for h,s in ((0,0),(1,2),(3,0),(6,0),(22,0)):
+            for r in (0,h+n+s-1,h+n+s,h+n+s+1,65535):
+                if r<0:continue
+                expected=n.bit_length()<=bits and h+n+s<=r
+                assert check_size(r,h,s,bits,n)==expected
+                vectors+=1
+    print('S-oracle',bits,cap,len(domain))
+print('S-composition',vectors)

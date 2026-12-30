@@ -442,9 +442,14 @@ jobs:
           cp "../../$P/driver_s.go" cmd/q/
           sed -i '/if os.Getenv("RX_R")/i\ if arm:=os.Getenv("RX_S");arm!=""{probeS(a,arm);return}' cmd/q/main.go
           go build -overlay=../T/gen/r.json -o ../s ./cmd/q
-          for arm in reference lv wide aa; do
+          /usr/bin/python3 -u "../../$P/overlay_s.py"
+          for arm in reference lv wide aa directed; do
             pb=../s-$arm.pb
             if [ "$arm" = reference ]; then pb=../T/gen/p-bound.pb; fi
+            if [ "$arm" = directed ]; then
+              pb=../s-wide.pb
+              go build -overlay=../T/gen/directed.json -o ../s ./cmd/q
+            fi
             RX_S="$arm" ../s "$pb" "$pb"
             ACTIVE_Q=1 DELTA=compare ../s "$pb" "$pb" "${args[@]}" ../T/gen/p.csv > "../s-$arm.log"
             LC_ALL=C sort "../s-$arm.log" > ../s.sorted
@@ -454,6 +459,7 @@ jobs:
               grep '^+N-OBS' "../s-$arm.diff" | awk '{print $NF}' | sort | uniq -c | head -15
             else echo "S-replay $arm identical"; fi
           done
+          /usr/bin/python3 -u "../../$P/result_s.py"
           mv ../historical-base.csv ../base.csv
           grep '^L-DIFF' ../op-direct.log | sed 's/L-DIFF/P-DIRECT/'
           if grep -q '^N-OBS ' ../op-direct.log; then exit 1; fi
