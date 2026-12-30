@@ -431,3 +431,15 @@ Fix the [language version](language-design.md#field-author) and import closure. 
 4. Check [count pairing](encoding-rules.md#keys-wire) and size constraints. Compare [operational projections](semantic-contracts.md#keys-contract) by occurrence. Fail migration on a valid substitution with different meaning. Invalidate stale dependencies before publication. Failure publishes no partial plan.
 
 Use a separate descriptor pool for each candidate. Identically named extensions may have different numbers or types across trials. Never read W option bytes directly as K.
+
+<a id="rg-load"></a>
+### 9.29 From Registry to reference graph · PROPOSED
+
+Given a [closed module](language-design.md#rg-author) and pinned imports, load in this order.
+
+1. Check ID uniqueness, one matching payload per kind and legal readiness. Preserve original IDs. The v8 delegation and layout keys keep K's 1..320. Prefix other normalized IDs by kind and rank them at 321..833. Reserve 0. Reject collisions, wrong numbers, wrong versions and dangling keys.
+2. Map fully qualified types to layout rows. Publish legacy metadata under `IE`, `WIRE` or `IE_WIRE`. Default to no publication. A parent step may use an unpublished element. Join lengths, widths, counters, segments, constraints, conditions and alternate IEIs separately by role. Preserve paths, direction and original order.
+3. Automatically bind only supported repeated elements with a unique layout. Singular delegation and singular layout publication require explicit targets. Locate each by module, full type, field number and role. Check membership, carrier, boundary and parent step. Reject ambiguous candidates, overlapping overrides and missing required relations.
+4. Resolve typed foreign keys for each ordered step. Deduplicate edges only for reachability. Preserve explicit steps and condition operands. Check the source map. During migration compare an independent legacy projection item by item. Report even same-kind substitutions. Publish atomically after all checks.
+
+The [experiment](../../validation/nas/nas-schema-mapping.md#rg-nas) extracts targets and publication roles once from K. Generation consumes enriched rows and stripped modules. The trial uses short names in one package and fixed formatting. Production design requires syntax trees and source spans.

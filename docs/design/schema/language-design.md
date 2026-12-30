@@ -2,7 +2,7 @@
 
 Define naming, ASN.1 mapping, Protobuf representation and author extensibility. See [Type system](type-system.md) for execution contracts and [Language–Rust–formal assurance correspondence](language-implementation-proof.md) for the mapping into implementation and proof obligations. Original section identifiers are retained during migration.
 
-[Recommended Schema syntax · proposal U](#scalar-author) · [Rule links and CHOICE · proposal V](#rel-author) · [Removing NAS.F · W proposal](#field-author) · [Rule keys and SIZE · K proposal](#keys-author)
+[Recommended Schema syntax · proposal U](#scalar-author) · [Rule links and CHOICE · proposal V](#rel-author) · [Removing NAS.F · W proposal](#field-author) · [Rule keys and SIZE · K proposal](#keys-author) · [Single-source Registry · G proposal](#rg-author)
 
 <a id="asn1-principle"></a>
 
@@ -770,6 +770,36 @@ repeated RemoteUeContext remote_ue_contexts = 2 [(WIRE).counter_alias = false];
 | LOCAL_COUNTER, DECODE_ONLY, VALUE_BITS | Use `WIRE.counter_alias`, `WIRE.decode_only` and `WIRE.value_bits`. Preserve false, decode-only status and outer span. Keep arbitrary rule references out of WIRE. |
 
 For example, `option (NAS.DEFAULTS).bind = D_PLMN_IDENTITY;` shares one rule among six digits. The generator owns the symbols. Recompile options and consumers when switching versions. Never mix legacy extension numbers.
+
+<a id="rg-author"></a>
+### 2.6.25 G · Registry as the single declaration source · PROPOSED
+
+[K](#keys-author) selects keys at use sites. G keeps rule identity, body, explicit targets and layout publication roles in one row. Fields still define application types, tags, presence and wire properties. Generate symbols, forward and inverse indexes and the legacy projection. Generated artifacts are read-only.
+
+These input excerpts use `target` and `publish` in the experimental `registry.in`. Full rows also carry structured bodies and readiness. Standard Protobuf tools consume generated modules.
+
+```text
+    id: "R-DELEGATED-ABBA"
+    target: "Abba#1"
+    kind: NAS_RULE_KIND_DELEGATED_STRUCTURE
+
+    id: "R-ALTERNATIVE-NSSAI-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    publish: IE
+```
+
+```protobuf
+message Abba {
+  bytes value = 1;
+}
+
+// ExtendedCagInformationListEntry
+repeated ExtendedCagIdWithAdditionalInfo additional_info_items = 9 [(NAS.C) = {}, (SIZE).min = 1];
+```
+
+The first example selects an external domain by target. The second recovers layout and trailer from element type and segment membership. Preserve the conditional role and active item count. Reject ambiguous targets. Expand `Owner#*` over frozen direct members only. Review new members. Preserve origin, alias exceptions and selectors.
+
+Adopt the [generated index](compilation-design.md#rg-load) for review. Keep K as the editing view where direct field navigation matters. G's [IDE tests](../../validation/nas/nas-schema-mapping.md#rg-tests) cover generated rows to enum members. Field-to-source navigation needs a definition provider.
 
 ### 2.7 Shared numeric constraints and option layering
 

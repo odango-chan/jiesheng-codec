@@ -543,6 +543,13 @@ Decode 保持先取得父区授权再访问。Encode 独立测量活动内容，
 
 执行时直接使用已解析的引用。查找本身不读线缆。解码逐步核对边界和进展，编码先测量再提交。维护原来规定的错误路径、扣费和回滚。见 [BK-P6](../../verification/formal/formal-verification.zh-CN.md#keys-proof)。
 
+<a id="rg-runtime"></a>
+### 10.26 Registry 的运行时边界 · 提案
+
+[加载](../schema/compilation-design.zh-CN.md#rg-load)时解析行并驻留原始 ID。把类型、使用位置、角色和步骤绑定到稳定的计划槽位。按域区分可执行、仅语义、委托和未完成。生成键不扩大支持域。运行时直接取槽位。声明来源与 IDE 反向索引可独立存放。避免逐包查字符串。
+
+Python 适配器先读父消息或指示位，再取序列。重复容器本身没有 presence。Rust 设计须在提交前保留父级存在位、区域剩余量和原始计数。失败不发布部分值。见 [RG-P1–P6](../../verification/formal/formal-verification.zh-CN.md#rg-proof)。
+
 ## 11. 整体工程设计验收（不是 Lean 验收）
 
 本地 Rust 切片不是整体实现门禁。只有满足以下条件，完整通用设计才可进入实现：

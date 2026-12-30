@@ -504,3 +504,10 @@ Decode checks parent extent and remaining budget before each consumption and ver
 In a [versioned module](language-design.md#keys-author), omit an order override only when the list immediately follows a conditional counter in the same owner, the counter has explicit positive order n and both the unique COUNT target and repeated step identify that pair. Check scope and guards. Require representable, conflict-free n + 1 and agreement with the old order during migration. Without an anchor keep the existing order rule. Reject conflicting evidence. Neither field tags nor arm count supplies an anchor.
 
 Suppressing an alias removes only the projected sibling name. Retain the count constraint, active region and stop rule. Decode checks parent, count and progress at each step. Encode independently measures the active list and checks any supplied count. Decode-only storage emits nothing. Measure outer width and member masks separately without double charging.
+
+<a id="rg-wire"></a>
+### 7.13 Empty lists, counts and receive actions · PROPOSED
+
+Establish a valid boundary after [activation](semantic-contracts.md#rg-contract). Distinguish wire count, logical cardinality, items read and items retained. Interpret count codes by branch first. Even an ignored suffix must stay inside a verified parent boundary. Charge resources for skipped bytes. Never rewrite the raw value from the retained count.
+
+Preserve optional parent presence. Measure absence, explicit empty values and nonempty sequences separately before encode commit. Empty values still carry the relevant header or indicator. An empty list alone cannot justify ignoring the IE. Leave storage and timer effects to protocol procedures. See the [34 decisions](../../validation/nas/nas-schema-mapping.md#rg-size).

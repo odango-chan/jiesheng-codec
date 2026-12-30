@@ -843,6 +843,22 @@ Target [observable equivalence after rule key substitution](../../design/schema/
 
 [Finite tests](../../validation/nas/nas-schema-mapping.md#keys-tests) cover a specific snapshot and counterexamples. Keep the open assumptions of [FD-P1–P6](#field-proof). Compilation, navigation and same-engine comparisons cannot establish protocol conformance.
 
+<a id="rg-proof"></a>
+### 12.37 Registry and list presence · RG-P1–P6 · PROPOSED
+
+Target [reference closure and active domains](../../design/schema/semantic-contracts.md#rg-contract). Fix module version and external contracts. Establish index preservation, induct over ordered steps and bounded iteration, then simulate both directions. All obligations remain open.
+
+| Obligation | Proof target and falsification |
+|---|---|
+| RG-P1 · T0–T1 | Show mutual inversion of rows, nonzero keys and version-local numbers. Vary order, punctuation, kind and version to detect collisions and wrong numbers. |
+| RG-P2 · T1–T3 | Equate forward and inverse relations per role. Check direct roots and transitive closure. Delete each row, swap same-carrier domains, add homonyms and new wildcard members. |
+| RG-P3 · T2–T4 | Recover publications, paths, step multiplicity, presence guards and status. Test hidden layouts and dual publication. Coverage cannot imply executability. |
+| RG-P4 · T2–T5 | Prove inactive, empty, first, upper, excess and truncated cases per list. Cross indicators, empty items, spare codes and receive skips. Verify parent bounds and strict progress. |
+| RG-P5 · T4–T6 | Prove bidirectional observational equality at equal budgets. Include exhaustion, delegate failure, precedence and rollback. Renumbering must preserve original diagnostics. |
+| RG-P6 · T5–T7 | Prove the amended domain separately. Use explicit empty values in 12 and 27 as new paths. Keep 13..16 open. Require absence and clear to remain distinct through Python round trips. |
+
+[Finite evidence](../../validation/nas/nas-schema-mapping.md#rg-tests) cannot cover every input. For early failures, first prove isolation of incomplete branches. Then check local semantics and whole messages separately.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

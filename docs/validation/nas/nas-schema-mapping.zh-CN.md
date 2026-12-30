@@ -2893,6 +2893,110 @@ U 和 S 分别复现 P 的位台账。重跑[掩码实验](#bit-tests)，各比�
 * 按 [W 的 Go 参考方法](#field-tests)，分别由四个候选自身投影生成 v8 输入。每套与 R 独立比较 408 个样本及同值编码，消息、输出及被比较的错误属性无差异。每套均有 47 个解码拒绝、19 个编码拒绝、339 个字节还原和 3 个重编码差异。追加的 8,442 个真前缀、598 个追加输入、58 个空构造和 670 个单字段构造也无差异。
 * 成功解码中出现 589 个不同的已填充字段，包含 K 改写字段的 29/159。其余 130 个未观察到。全部 34 个 SIZE 列表均未在成功样本中观察到。隐式零可能不可见。不得由此推断不可达或完整语义等价。2 条边界不完整的委托保持受限。见 [BK-P1–P6](../../verification/formal/formal-verification.zh-CN.md#keys-proof)。
 
+<a id="rg-nas"></a>
+### 4.1.46 G · Registry 单一来源与列表审计 · 提案 / 有限验证
+
+固定 [K](#keys-nas) 的 Schema 2.4.0、Registry v8、58 条消息、177 个 IE 类型和 226 个辅助类型。问题分两层。能否从现有正文恢复关联？补足不可推导的目标后，能否取消业务字段里的重复规则键？
+
+#### 声明来源
+
+[逐行账本](registry-targets-v8.csv)关联[源行](../../../examples/NAS/schema/nas_rules.proto)、类别、状态、生成键、编号、附加目标、布局类型、发布角色、字段引用和有序出边。`@` 标识角色，竖线分隔多项。备用 IEI 的嵌套引用在旧合同中也名为 condition。按目标类别统计。E 可执行，S 仅语义，D 委托，I 未完成。
+
+| 类别 | 行数 | 字段引用 | 规则出边次数 | 状态 |
+|---|---:|---:|---:|---|
+| CONDITIONAL | 380 | 489 | 0 | 122 E + 258 S |
+| ELEMENT_LAYOUT | 205 | 94 | 297 | 203 E + 1 D + 1 I |
+| DELEGATED_STRUCTURE | 115 | 123 | 0 | 113 D + 2 I |
+| LENGTH_DERIVATION | 82 | 82 | 3 | 82 E |
+| COUNT | 28 | 28 | 0 | 28 E |
+| PLACEMENT | 10 | 27 | 0 | 10 E |
+| ALTERNATE_IEI | 8 | 8 | 0 | 8 E |
+| LENGTH_WIDTH | 3 | 3 | 0 | 3 E |
+| CONSISTENCY | 2 | 4 | 0 | 2 E |
+| 合计 | 833 | 858 | 300 | 458 E + 258 S + 114 D + 3 I |
+
+* [关联表](../../design/schema/type-system.zh-CN.md#rg-types)生成全部 833 个非零符号及版本内编号。保持 K 的 117 个已用编号。外键出现 300 次，涉及 291 个不同有向对。含 128 个布局、79 个长度、26 个计数、64 个条件和 3 个宽度引用。保留正文中的步骤顺序和选择。没有证据允许删除全部内部外键。
+* 205 个布局有唯一类型。109 行只发布 WIRE，40 行只发布 IE，1 行同时发布，55 行不发布。恢复 151 处旧 ID 需要 150 个发布标记。SorTransparentContainer 有双发布。PlmnIdentity 仅凭类型匹配会误加发布。
+* 716 行可从字段引用，另有 103 行从类型发布补入。819 个根沿一步到达其余 14 行。逐行移除时全部存在缺失见证。该结果涵盖结构可达性。运行支持仍受就绪状态约束。
+* 在 24 个 M/C/O 字段上反查 27 个字符串引用，含 10 个尾部、7 个长度、5 个计数、3 个一致性、2 个宽度。另恢复 1 个条件重复布局。取消 119 个显式键时，其中 118 个需要迁入行内。115 个单字段委托目标与 2 个所有者默认目标展开为 123 次委托。另保留 `ReceivedMbsInformation.tmgi` 单值布局目标。48 个单值父步骤不能全部写回字段。
+* 将 `Abba#1` 错换为 `D_TMGI` 仍能通过载体和类别检查。独立旧投影发现错绑。名称、摘要和字节类型都不足以恢复外部委托。保留 20 个来源覆盖、5 个计数别名例外和 34 个 SIZE 标记。
+
+#### 精简与代价
+
+| 同口径指标 | K | G |
+|---|---:|---:|
+| 审计字段数 | 1,930 | 1,930 |
+| 字段选项使用次数 | 1,333 | 1,234 |
+| 裸字段 | 651 | 709 |
+| 字段长度 P95 / 超过 120 字符 | 121 / 106 | 118 / 86 |
+| 字段、PACK、SELECT、所有者声明字符 | 129,357 | 123,653 |
+| 旧类型引用行 / 新增目标与发布行字符 | 8,552 | 6,926 |
+| 上两项合计 | 137,909 | 130,579 |
+| 顶层生成 proto 字节 | 1,766,120 | 1,857,734 |
+| 含导入描述符字节 | 1,007,004 | 1,049,234 |
+
+139 个字段改写。字段侧减少 5,704 字符。按 LF 换行计入 4,303 个目标字符和 2,623 个发布字符，扣除旧类型行，选定声明净减 7,330 字符（5.32%）。不变的 Registry 正文未计入分母。完整生成文件增加 91,614 字节，描述符增加 42,230 字节。实验另有 1 个生成的文件选项 ROW。保留 K 的选项定义供适配器使用。建议采用 [G 的单一来源](../../design/schema/language-design.zh-CN.md#rg-author)，将完整导航表作为工具产物。裁剪后的运行包尚未计量。
+
+<a id="rg-size"></a>
+#### 34 个列表的条款审计
+
+以 [TS 24.501 V19.6.2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf) 为准。下表链接指向对应版本条款。按[字段和布局](list-size-v8.csv)逐行核对。门控列均以已到达父结构为前提。IE 表示该 IE 已出现。区间是局部条数，受父边界、元素宽度及业务约束进一步限制。`*` 表示未在此列给出上限。`?` 表示下界未决。text 直接措辞 15 项，count 计数映射 3 项，figure 首项或长度证据 10 项，合计 28 项支持激活后非空。zero 有 2 项反例。open 有 4 项。接收保留上限不能直接用作整包拒绝条件。
+
+| 序号 | 字段 | 条款 | 门控 | 条数 | 依据与处置 |
+|---:|---|---|---|---|---|
+| 1 | `OperatorDefinedAccessCategoryCriteria.components` | [9.11.3.38](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.38) | `criteria` | `1..*` | text · 外层定义可为 0 项。已选 criteria 必有组件。 |
+| 2 | `OperatorDefinedDnnCriteria.dnn_pairs` | [9.11.3.38](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.38) | `DNN` | `1..255` | text · 一字节计数等于 DNN 长值对数。 |
+| 3 | `OperatorDefinedOsAppCriteria.app_ids` | [9.11.3.38](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.38) | `OS_APP` | `1..255` | text · 一字节计数对应应用项。组件内字节数另计。 |
+| 4 | `OperatorDefinedSnssaiCriteria.snssai_pairs` | [9.11.3.38](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.38) | `S_NSSAI` | `1..255` | text · 计数对应 S-NSSAI 长值对。 |
+| 5 | `PayloadContainerEventNotification.indicators` | [9.11.3.39](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.39) | `event` | `1..255` | text · 事件通知至少一项。未知扩展另行处理。 |
+| 6 | `PayloadContainerMultiplePayloads.entries` | [9.11.3.39](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.39) | `multiple` | `1..255` | figure · 图 .2 从第 1 项开始。总数须相符。单项发送策略另审。 |
+| 7 | `PduSessionReactivationResultErrorCause.entries` | [9.11.3.43](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.43) | `IE` | `1..256` | figure · 最小 5 字节含 3 字节头。每项 2 字节。上限按 515 字节推算。 |
+| 8 | `RejectedNssai.rejected_snssais` | [9.11.3.46](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.46) | `IE` | `1..*` | text · 拒绝项至少 1。UE 保留前 8 项，忽略余部。 |
+| 9 | `ServiceAreaList.partial_lists` | [9.11.3.49](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.49) | `IE` | `1..*` | text · 至少一个分表。16 是 TAI 总量限制，UE 超量截取前 16。 |
+| 10 | `ServiceAreaListPlmnTacs.tacs` | [9.11.3.49](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.49) | `type=00` | `1..16` | count · 非连续 TAC。线值 0 表示 1，接收 16..31 按 16。 |
+| 11 | `ServiceAreaListDifferentPlmnTais.tais` | [9.11.3.49](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.49) | `type=10` | `1..16` | count · 跨 PLMN 的 TAI 同样映射。11 分支忽略计数。 |
+| 12 | `SorCmci.rules` | [9.11.3.51](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.51) | `AP+SI` | `0..*` | zero · 图 .7 允许区分缺席和长度 0。按 C.4.1 保留零规则。 |
+| 13 | `SorSnpnList.snpn_identities` | [9.11.3.51](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.51) | `SSSI+CLSI` | `?..*` | open · 图 .10 首项带星。每项 9 字节。未证实存在必非空。 |
+| 14 | `SorGinList.gins` | [9.11.3.51](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.51) | `SSSI+CLGI` | `?..*` | open · 图 .12 的 GIN 按 9 字节步进。指示位不能证明下界。 |
+| 15 | `SorSnpnInfoList.snpn_infos` | [9.11.3.51](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.51) | `SSSLI+CLSLSI` | `?..*` | open · 图 .10A 的首项带星。.10B 有独立长度。 |
+| 16 | `SorGinInfoList.gin_infos` | [9.11.3.51](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.51) | `SSSLI+CLGLSI` | `?..*` | open · 图 .12A 首项带星。.12B 有独立长度。 |
+| 17 | `SorTacList.tacs` | [9.11.3.51](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.51) | `TA+TAC` | `1..255` | text · 图 .11F 和表 .5 要求已选跟踪区的 TAC。缺指示时按注 2 处理。 |
+| 18 | `ExtendedRejectedNssai.partial_lists` | [9.11.3.75](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.75) | `IE` | `1..*` | text · 至少一个分表。UE 保留前 8 个被拒切片。 |
+| 19 | `ExtendedRejectedNssaiPartialList.rejected_snssais` | [9.11.3.75](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.75) | `partial` | `1..8` | count · 计数码 0..7 加 1。接收 8..15 按 8。 |
+| 20 | `NssrgInformation.nssrg_values_for_snssai` | [9.11.3.82](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.82) | `IE` | `1..*` | figure · 图 .1 和最小 7 字节支持首项。另核对配置集合完整性。 |
+| 21 | `NssrgValuesForSnssai.nssrg_values` | [9.11.3.82](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.82) | `per_slice` | `1..16` | text · 每切片至少一个值。UE 只留前 16 个。 |
+| 22 | `ExtendedCagInformationListEntry.additional_info_items` | [9.11.3.86](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.86) | `LCI+CAILI` | `1..*` | figure · 图 .3 有首项。外层允许清空。SVII 置位时接收忽略对应项。 |
+| 23 | `ExtendedCagTimeValidityInformation.time_periods` | [9.11.3.86](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.86) | `TVII` | `1..255` | figure · 图 .5 首段必有，计数另占 1 字节。与图 .4 端点有差异。 |
+| 24 | `NsagInformation.nsag_entries` | [9.11.3.87](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.87) | `IE` | `1..32` | figure · 首个 NSAG 和最小 9 字节，最多 32 项。 |
+| 25 | `NsagSnssaiList.snssais` | [9.11.3.87](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.87) | `NSAG` | `1..*` | text · 每组至少一个已配置切片。TAI 可选。 |
+| 26 | `SnpnList.snpn_identities` | [9.11.3.92](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.92) | `IE` | `1..15` | figure · 总长 11..137 减 2，按 9 字节分项。 |
+| 27 | `AlternativeNssai.entries` | [9.11.3.97](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.97) | `RA_or_CUC` | `0..8` | zero · 清除用长度 0。更新有 1..8 对。缺席另计。 |
+| 28 | `Type6IeContainer.entries` | [9.11.3.98](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.98) | `IE` | `1..*` | figure · 图 .2 首个 TLV-E 至少占 3 字节，容器至少 6。 |
+| 29 | `SnssaiLocationValidityInformation.entries` | [9.11.3.100](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.100) | `IE` | `1..16` | figure · 首项和最小 17 字节，最多 16 个切片。 |
+| 30 | `SnssaiLocationValidityNsAos.nr_cgis` | [9.11.3.100](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.100) | `NS_AoS` | `1..300` | text · 计数占 2 字节。本版最多 300 个 NR CGI。 |
+| 31 | `SnssaiTimeValidityInformation.entries` | [9.11.3.101](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.101) | `IE` | `1..16` | text · 时间有效性对应 1..16 个切片。 |
+| 32 | `SnssaiTimeValidityBlock.time_windows` | [9.11.3.101](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.101) | `time_block` | `1..*` | figure · 图 .3 首窗必有。图 .4 复现参数可选。 |
+| 33 | `OnDemandNssai.information` | [9.11.3.108](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.108) | `IE` | `1..16` | text · 信息项必有，单项定时器可选。 |
+| 34 | `PacketFilter.components` | [9.11.4.13](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.13) | `full_filter` | `1..*` | text · 仅完整过滤器要求组件。删除用的标识列表不激活此约束。 |
+
+**12** · [TS 23.122 V19.6.0 C.4.1](https://itecspec.com/3gpp/rel-19/23.122/s/c.4.1) 明确规定 N1 传来零规则时停止相关计时器。明文且要求保存时还须删除已存规则。建议 `SorCmci.rules` 允许 0 项。保留 SI 和两字节长度。不要把缺席改成清除。计时器和存储属于过程层。
+
+**27** · [5.5.1.2.4](https://itecspec.com/3gpp/rel-19/24.501/s/5.5.1.2.4) / [5.5.1.3.4](https://itecspec.com/3gpp/rel-19/24.501/s/5.5.1.3.4) / [5.4.4.2](https://itecspec.com/3gpp/rel-19/24.501/s/5.4.4.2) 在所有被替换切片均恢复时要求发送长度 0 的 Alternative NSSAI。按 [4.6.2.2](https://itecspec.com/3gpp/rel-19/24.501/s/4.6.2.2) 处理无映射的接收结果。建议修订 `C-9.11.3.97-ALTERNATIVE-NSSAI-MIN-LENGTH` 和布局说明。保留可选父消息。清空编码为 `4C 00`，正常更新为 1..8 对。不得接受残缺的一对。
+
+**13..16** · 指示位决定列表出现。四个首项均带星。现有长度下界 9 及必需列表不能互相充当协议证据。保留旧映射，进一步核对发送、删除及零长度处置。23 的图示端点也需复核。上述建议不改动冻结样本。
+
+<a id="rg-tests"></a>
+#### 差分与反例
+
+[CI](https://github.com/odango-chan/jiesheng-codec/actions/runs/52645471913) · [工件](https://github.com/odango-chan/jiesheng-codec/actions/runs/52645471913/artifacts/18196867397) · [YAML](https://github.com/odango-chan/jiesheng-codec/blob/96cd77a478503ec30e743a16b0ac5c583717bf71/.github/workflows/nas-defaults.yml) · [Registry](https://github.com/odango-chan/jiesheng-codec/blob/96cd77a478503ec30e743a16b0ac5c583717bf71/experiments/poc/nas-defaults/registry.py) · [LSP](https://github.com/odango-chan/jiesheng-codec/blob/96cd77a478503ec30e743a16b0ac5c583717bf71/experiments/poc/nas-defaults/relation_lsp.py) · [v8](https://github.com/odango-chan/jiesheng-codec/blob/96cd77a478503ec30e743a16b0ac5c583717bf71/experiments/poc/nas-defaults/project.py) · [Go](https://github.com/odango-chan/jiesheng-codec/blob/96cd77a478503ec30e743a16b0ac5c583717bf71/experiments/poc/nas-defaults/replay.go)
+
+1. 先从 K 一次性抽取目标。由去键模块和扩充行生成 G。独立编译，按 [K 的方法](#keys-tests)验证 461 个应用类型、1,930 个字段、501 个存根类 AST、427 个 IE 位置和规范化元数据。比较所有者选项时只移除已迁走的 2 个默认委托。原始 Registry 描述符相同。34 个重复字段分别测试 0、1、2 项，共 102 个 Python 往返。重复字段本身均不支持 `HasField`。
+2. Pyright 跳转命中 461 个类、1,929 个字段和 1 个保留字辅助入口。Buf 命中 427 个 IE 类型、310 个其他类型和 833 个生成行到枚举的定义。字段失去原来 119 个显式键入口。没有验证字段直达原始行或 GUI。账本提供源行。
+3. G 重跑 66,834 个选择检查、278,072 个逆向检查、每方向 1,719 个范围场景、34,380 个预算切点及每方向 1,039 个线缆场景。按 [Go 参考方法](#field-tests)将 G 投影至 v8。与 R 比较 408 条样本（299 条唯一，55 种成功消息类型）、8,442 个前缀、598 个追加输入、58 个空值和 670 个单字段输入，未见差异。双方均有 47 次解码拒绝、19 次编码拒绝、339 次原字节复现、3 次重编码与输入不同。成功样本填充 589 个不同字段，覆盖 139 个改写字段中的 30 个，未填充 34 个目标列表。
+4. 在 `7e00420101` 和 `7e0054` 后分别追加空后缀、`4c00`、`4c0401010102`、`4c0100` 和 `4c04010101`。R 与 G 均拒绝空映射的解码及显式空父消息的编码，报 `MISSING_MANDATORY`。缺席与单对映射均原样返回。
+5. 独立实验只将 12 和 27 改为可空重复。两处清空的解码、重编码和主动编码均成功。错误长度和截断仍拒绝。原 408 条汇总未变。此运行用同一修订描述符作两端，按输出对照前次实验。它不证明新旧域等价，也未实现上限 8 的独立校验。
+6. 10 个 SOR 探针在两次实验中均先因 `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION` 返回 `INCOMPLETE_RULE`，尚未到达条数判断。不能报告整包通过。见 [RG-P1–P6](../../verification/formal/formal-verification.zh-CN.md#rg-proof)。
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。

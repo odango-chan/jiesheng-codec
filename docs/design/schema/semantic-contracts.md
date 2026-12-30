@@ -1509,6 +1509,15 @@ Fix support domain, version, direction and occurrence path. Let R map original I
 
 Given equal occurrence projections and composition order, and child plans preserving the state relation, require separate simulations of Decode for each input prefix and Encode for each supplied structure. Compare authorization, value or output bits, end, disposition, first error and budget at each step. Preserve the specified visible state on failure. Two catalogues may assign the same number to different rules. Equal widths cannot justify sharing their evaluation results.
 
+<a id="rg-contract"></a>
+#### 16.4.20 Reference closure and active domains · PROPOSED
+
+Let `J(r)` be ordered role-bearing references and `P(r)` the set of type publications. Fix version, imports, occurrence, supported domain and budget. Require equal original identities, payloads, readiness, `J(r)` and `P(r)` after reconstruction. Fields and rules form a many-to-many relation. Require uniqueness only for functional roles. Equal endpoints cannot collapse two execution steps.
+
+Let `A` denote a reached active list and `n` its regional item count. Evaluate the parent and indicators first. Skip SIZE on inactive paths while still checking illegal residue. For active paths check `lo ≤ n ≤ hi`, count mapping, boundaries and progress. Presence with zero items requires a parent or indicator witness. Absence and clear must encode distinctly.
+
+[Migration equivalence](../../verification/formal/formal-verification.md#rg-proof) retains the old domain. Protocol amendments must identify newly accepted inputs and expected outcomes separately. On the remaining common domain compare values, bytes, remainder, failure prefix, error order, budget and commit state.
+
 ### 16.5 Admissible and rejected domains
 
 Define:

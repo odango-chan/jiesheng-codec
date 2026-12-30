@@ -24,6 +24,8 @@
 
 [SY-P1–P6](../../verification/formal/formal-verification.md#syntax-proof) · [Authoring](language-design.md#syntax-author) → [elaboration](compilation-design.md#ld-syntax) → [execution](../generic-codec/rust-runtime.md#syntax-runtime) → [field evidence](../../validation/nas/nas-schema-mapping.md#syntax-nas)
 
+[RG-P1–P6](../../verification/formal/formal-verification.md#rg-proof) · [G declarations](language-design.md#rg-author) → [Types](type-system.md#rg-types) → [Presence](encoding-rules.md#rg-wire) → [Catalogue](compilation-design.md#rg-load) → [Semantics](semantic-contracts.md#rg-contract) → [Execution](../generic-codec/rust-runtime.md#rg-runtime) → [NAS evidence](../../validation/nas/nas-schema-mapping.md#rg-nas)
+
 [BK-P1–P6](../../verification/formal/formal-verification.md#keys-proof) · [K declarations](language-design.md#keys-author) → [Types](type-system.md#keys-types) → [Order](encoding-rules.md#keys-wire) → [Catalogue](compilation-design.md#keys-load) → [Semantics](semantic-contracts.md#keys-contract) → [Execution](../generic-codec/rust-runtime.md#keys-runtime) → [NAS evidence](../../validation/nas/nas-schema-mapping.md#keys-nas)
 
 [FD-P1–P6](../../verification/formal/formal-verification.md#field-proof) · [W declarations](language-design.md#field-author) → [Types](type-system.md#field-types) → [Bounds](encoding-rules.md#field-wire) → [Expansion](compilation-design.md#field-load) → [Semantics](semantic-contracts.md#field-contract) → [Execution](../generic-codec/rust-runtime.md#field-runtime) → [Field evidence](../../validation/nas/nas-schema-mapping.md#field-nas)

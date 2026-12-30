@@ -527,6 +527,13 @@ The [loader](../schema/compilation-design.md#keys-load) resolves checked symbols
 
 Execute resolved references directly. Lookup consumes no wire data. Decode checks bounds and progress incrementally. Encode measures before commit. Preserve the specified diagnostic path, charges and rollback. See [BK-P6](../../verification/formal/formal-verification.md#keys-proof).
 
+<a id="rg-runtime"></a>
+### 10.26 Runtime boundary for the Registry · PROPOSED
+
+Resolve rows and intern original IDs at [load](../schema/compilation-design.md#rg-load). Bind type, occurrence, role and step to stable plan slots. Distinguish executable, semantic-only, delegated and incomplete domains. Generated keys cannot widen support. Access slots directly at runtime. Store declaration provenance and reverse IDE indexes separately. Avoid per-packet string lookup.
+
+The Python adapter reads parent presence or indicators before the sequence. Repeated containers have no independent presence. The Rust design retains parent presence, regional remainder and raw count until commit. Never expose partial values on failure. See [RG-P1–P6](../../verification/formal/formal-verification.md#rg-proof).
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

@@ -2,7 +2,7 @@
 
 定义语言命名、ASN.1 映射、Protobuf 表达及作者扩展。类型执行合同见[类型体系](type-system.zh-CN.md)；Language 到 Rust 实现设计及形式化义务的映射见[对应关系设计](language-implementation-proof.zh-CN.md)。迁移阶段保留原章节编号。
 
-[推荐 Schema 语法总览 · U 提案](#scalar-author) · [规则关联与 CHOICE · V 提案](#rel-author) · [取消 NAS.F · W 提案](#field-author) · [规则键与 SIZE · K 提案](#keys-author)
+[推荐 Schema 语法总览 · U 提案](#scalar-author) · [规则关联与 CHOICE · V 提案](#rel-author) · [取消 NAS.F · W 提案](#field-author) · [规则键与 SIZE · K 提案](#keys-author) · [Registry 单一来源 · G 提案](#rg-author)
 
 <a id="asn1-principle"></a>
 
@@ -770,6 +770,36 @@ repeated RemoteUeContext remote_ue_contexts = 2 [(WIRE).counter_alias = false];
 | LOCAL_COUNTER、DECODE_ONLY、VALUE_BITS | 使用 `WIRE.counter_alias`、`WIRE.decode_only` 和 `WIRE.value_bits`。保留 false、仅解码属性及外层跨度。不得把 WIRE 作为任意规则引用入口。 |
 
 例如 `option (NAS.DEFAULTS).bind = D_PLMN_IDENTITY;` 使六个数字引用同一规则。键名由生成器维护。切换版本需重编译选项与使用模块。禁止混用旧扩展号。
+
+<a id="rg-author"></a>
+### 2.6.25 G · Registry 单一声明来源 · 提案
+
+[K](#keys-author) 让使用位置显式选择键。G 把规则身份、正文、显式目标和布局发布角色放在同一行。字段仍定义业务类型、编号、存在性和线缆属性。编译器生成符号、正反向索引及旧版投影。生成物只读。
+
+以下是输入片段。`target` 和 `publish` 属于实验输入 `registry.in`。完整行还含结构化正文和就绪状态。普通 Protobuf 工具读取生成后的模块。
+
+```text
+    id: "R-DELEGATED-ABBA"
+    target: "Abba#1"
+    kind: NAS_RULE_KIND_DELEGATED_STRUCTURE
+
+    id: "R-ALTERNATIVE-NSSAI-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    publish: IE
+```
+
+```protobuf
+message Abba {
+  bytes value = 1;
+}
+
+// ExtendedCagInformationListEntry
+repeated ExtendedCagIdWithAdditionalInfo additional_info_items = 9 [(NAS.C) = {}, (SIZE).min = 1];
+```
+
+第一例由目标选择外部域。第二例由元素类型和分段关系恢复布局与尾部。保留条件角色和激活后的条数。没有唯一目标时拒绝猜测。`Owner#*` 只在冻结的直接成员集内展开。新增成员须复核。保留值来源、别名例外与选择器。
+
+建议采用[生成索引](compilation-design.zh-CN.md#rg-load)。若要求从字段直接跳到规则，先保留 K 的编辑视图。G 的 [IDE 实测](../../validation/nas/nas-schema-mapping.zh-CN.md#rg-tests)覆盖生成行到枚举。字段到源行需要额外的定义提供器。
 
 ### 2.7 公共数值约束与 Option 分层
 

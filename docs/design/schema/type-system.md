@@ -131,6 +131,13 @@ Following [X.681 §14.2](https://www.itu.int/rec/T-REC-X.681-202102-I/en) and [X
 
 Apply [X.680 §51.5.4](https://www.itu.int/rec/T-REC-X.680-202102-I/en) and [list constraints](#field-types) after identifying the parent type and size unit. Count elements for an active list. Let [a,b] be the type interval and [p,q] the occurrence interval. Use [max(a,p),min(b,q)]. Reject inverted results. Inherit the parent upper bound when omitted. Keep explicit zero distinct from omission. The trial verifies only the legacy required-list marker mapping. Never derive byte length, count encoding, iteration termination or inactive list presence from that marker.
 
+<a id="rg-types"></a>
+### 2.7 Rule rows and associated tables · PROPOSED
+
+Model an information object class after [X.681](https://www.itu.int/rec/T-REC-X.681-202102-I/en) with `&id UNIQUE`, kind, body type, status and targets. The object set supplies versioned rows. `&id UNIQUE` is conceptual shorthand. Following the component relation constraint in [X.682 §10](https://www.itu.int/rec/T-REC-X.682-202102-I/en), the discriminator and dependent value must have support in the same applicable row.
+
+Resolve static rule references at load. A dynamic open type also needs an instance selector, a bounded payload and an unknown-value policy. Byte carriers and similar names cannot establish type association. Relation indexes and publication roles are project design choices. Under [X.680 §51.5.4](https://www.itu.int/rec/T-REC-X.680-202102-I/en), count elements for `SEQUENCE OF` and octets for octet strings. Distinguish no elements, one empty element and an absent parent.
+
 ## 3. Composite types
 
 | Type | Execution rule | Load check |
