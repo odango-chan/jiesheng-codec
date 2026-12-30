@@ -70,7 +70,10 @@
 \newcommand{\jsrepo}{\sffamily\fontsize{8pt}{10pt}\selectfont\color{muted}%
   jiesheng-codec\,\textperiodcentered\,dev}
 \newcommand{\jslogofull}{\raisebox{-0.42\height}{\includegraphics[height=0.86cm]{brand-lockup.pdf}}}
-\newcommand{\jslogomicro}{\raisebox{-0.42\height}{\includegraphics[height=0.38cm]{brand-micro.pdf}}}
+% 页脚微型标：按 8pt 数字的大写高度（约 0.36em 半高）垂直居中
+\newcommand{\jslogomicro}{%
+  \raisebox{\dimexpr 0.36em-0.5\height\relax}{\includegraphics[height=0.38cm]{brand-micro.pdf}}%
+}
 
 \newcommand{\jsheaderleft}[1]{%
   \jslogofull
@@ -78,8 +81,8 @@
   {\sffamily\bfseries\fontsize{9pt}{11pt}\selectfont\color{jscangdai}#1}%
 }
 \newcommand{\jsfooter}{%
-  \jslogomicro\hspace{4pt}%
-  {\sffamily\fontsize{8pt}{10pt}\selectfont\color{ink}\thepage\,/\,\pageref{LastPage}}%
+  {\sffamily\fontsize{8pt}{10pt}\selectfont\color{ink}%
+    \jslogomicro\hspace{4pt}\thepage\,/\,\pageref*{LastPage}}%
 }
 
 \pagestyle{fancy}
