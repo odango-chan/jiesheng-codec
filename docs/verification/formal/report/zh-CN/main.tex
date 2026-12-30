@@ -1,0 +1,24 @@
+\documentclass[fontset=none]{ctexart}
+\usepackage[zh]{jiesheng40}
+\input{styles/sample.tex}
+\input{figures/formal-figures.tex}
+
+\JSsetup{从报文到证明}{结绳 Codec 的形式化验证}{第一阶段中文样章}
+
+\begin{document}
+\color{jsmose}
+\JScover{中文样章 · 待审阅}{2026 年 12 月 31 日}
+
+\input{sections/00-front.tex}
+\JScontents
+\JSgroup{样章}
+\JSmain
+\input{sections/01-why.tex}
+\input{sections/02-composition.tex}
+\input{sections/03-conformance.tex}
+\clearpage
+\appendix
+\JSgroup{附录}
+\input{sections/90-appendix.tex}
+\label{JSlast}
+\end{document}

@@ -1,0 +1,222 @@
+% Six vector figures for the phase-1 sample. Coordinates are millimetres.
+% Each figure uses colours from brand-palette.tex only.
+
+\newcommand{\FigFlag}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  % The eight written bits of 01. The first and last cells are the two reads.
+  \node[rsbit,fill=jsyuebai,draw=jszheshi,line width=.95pt]
+    at (23,50) {\rbytes{0}};
+  \foreach \x in {37,51,65,79,93,107}
+    {\node[rsbit,fill=white] at (\x,50) {\rbytes{0}};}
+  \node[rsbit,fill=jsqinghui,draw=jscangdai,line width=1.1pt]
+    at (121,50) {\rbytes{1}};
+
+  \node[rsmark] (std) at (23,63) {协议从最高位读};
+  \node[rsmark] (impl) at (121,63) {当前解码器从最低位读};
+  \draw[rsarrow] (std.south) -- (23,57.2);
+  \draw[rsarrow] (impl.south) -- (121,57.2);
+
+  \node[rstiny] at (23,41) {读到 \rbytes{0}};
+  \node[rstiny] at (121,41) {读到 \rbytes{1}};
+
+  \node[rssoft,text width=50mm] at (36,25)
+    {协议要求：标志为 1 时写\\[1pt]\rbytes{1000 0000}（即 \rbytes{80}）};
+  \node[rssoft,text width=43mm] at (111,25)
+    {当前实现写成\\[1pt]\rbytes{0000 0001}（即 \rbytes{01}）};
+\end{tikzpicture}}
+
+\newcommand{\FigMap}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark] at (23,73) {协议与条文};
+  \node[rsmark] at (72,73) {Schema 与语言};
+  \node[rsmark] at (121,73) {实际交付};
+
+  \node[rsmain,text width=34mm] (proto) at (23,55)
+    {\textbf{A0}\quad 提取协议要求\\[1pt]\textbf{A1}\quad 写独立规格 $\Gamma$};
+  \node[rsmain,text width=39mm] (schema) at (72,55)
+    {\textbf{A2}\quad 解释声明\\[1pt]\textbf{A3}\quad 推导声明允许的行为};
+  \node[rsmain,text width=32mm] (deliver) at (121,55)
+    {\textbf{A5}\quad 加载准入\\[1pt]\textbf{A6}\quad 编译保持\\[1pt]
+     \textbf{A7}\quad Rust 执行\\[1pt]\textbf{A8}\quad Python 与制品};
+
+  \node[rsfocus,text width=55mm] (a4) at (72,30)
+    {\textbf{A4}\quad 对照\\[2pt]
+     {\small 同一份 $S$、同一 $\Gamma$、同一方向与比较标准}};
+
+  \draw[rsdash] (proto.south) -- (23,30) -- (a4.west);
+  \draw[rsarrow] (schema.south) -- (a4.north);
+  \draw[rsdot] (a4.east) -- (111,30) -- (111,44);
+
+  \node[rsfaint,text width=128mm] at (72,12)
+    {只有 A4 核验的 $S$ 与实际交付使用的是同一份声明，且范围、假设和预算一致，两边的结论才能接起来。};
+
+  \draw[rsdash] (2,1) -- (10,1);
+  \node[rslegend] at (12,1) {协议侧定义};
+  \draw[rsarrow] (46,1) -- (54,1);
+  \node[rslegend] at (56,1) {按语言推导};
+  \draw[rsdot] (87,1) -- (95,1);
+  \node[rslegend] at (97,1) {同一份 $S$ 的核验范围};
+\end{tikzpicture}}
+
+\newcommand{\FigHandoff}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  % Light guides for bit offsets 8 and 11.
+  \draw[rsgrid,dashed] (82,8) -- (82,68);
+  \draw[rsgrid,dashed] (104.5,8) -- (104.5,68);
+  \draw[rsgrid,dashed] (127,8) -- (127,68);
+
+  % Row A: bits 0..10. Its last three bits are tinted.
+  \fill[jsyuebai] (22,54) rectangle (104.5,62);
+  \fill[jszheshi!18] (82,54) rectangle (104.5,62);
+  \draw[rsgrid] (22,54) grid[step=7.5] (142,62);
+  \draw[jscangdai,line width=.9pt] (22,54) rectangle (104.5,62);
+  \node[anchor=west,font=\sffamily\small,text=jscangdai] at (0,58) {字段 A};
+  \node[font=\sffamily\small,text=jscangdai] at (63.25,58) {A 读 11 位};
+
+  % Row B, correct start: bits 11..13.
+  \draw[rsgrid] (22,32) grid[step=7.5] (142,40);
+  \fill[jszhuqing!30] (104.5,32) rectangle (127,40);
+  \draw[rsgrid] (22,32) grid[step=7.5] (142,40);
+  \draw[jszhuqing,line width=.9pt] (104.5,32) rectangle (127,40);
+  \node[anchor=west,font=\sffamily\small,text=jscangdai] at (0,36) {B：正确};
+  \node[font=\sffamily\small,text=jscangdai] at (115.75,36) {B};
+
+  % Row B, wrong start: bits 8..10, overlapping A.
+  \fill[white] (82,10) rectangle (104.5,18);
+  \fill[pattern=north east lines,pattern color=jszheshi]
+    (82,10) rectangle (104.5,18);
+  \draw[rsgrid] (22,10) grid[step=7.5] (142,18);
+  \draw[jszheshi,dashed,line width=.9pt] (82,10) rectangle (104.5,18);
+  \node[anchor=west,font=\sffamily\small,text=jscangdai] at (0,14) {B：错误};
+  \node[font=\sffamily\small,text=jschenzhe] at (93.25,14) {B 又读};
+
+  % Offsets and brackets.
+  \draw[<->,>=Stealth,draw=jschenzhe,line width=.5pt] (22,69) -- (104.5,69);
+  \node[rstiny,anchor=south] at (63.25,69.5) {A 结束后，游标应在这里};
+  \draw[<->,>=Stealth,draw=jszheshi,line width=.5pt] (104.5,45) -- (127,45);
+  \node[rstiny,anchor=south] at (115.75,45.5) {从位 11 开始，读 3 位};
+  \draw[<->,>=Stealth,draw=jszheshi,line width=.5pt] (82,23) -- (104.5,23);
+  \node[rstiny,anchor=south] at (93.25,23.5) {仍从位 8 开始，重复读 3 位};
+
+  \node[rstiny,anchor=east] at (19,6) {位偏移};
+  \node[rstiny] at (82,6) {8};
+  \node[rstiny] at (104.5,6) {11};
+  \node[rstiny] at (127,6) {14};
+  \node[rstiny,anchor=west] at (0,0) {淡赭底：A 已读过的末三位；斜线：B 又读了一遍。};
+\end{tikzpicture}}
+
+\newcommand{\FigBudget}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  % Two schedules. One unit is 20 mm; Q=4 is the vertical line at x=102.
+  \node[rsmark,anchor=west] at (0,75)
+    {先 A 后 B：分别需要 $2$、$3$ 个单位，预算 $Q=4$};
+  \node[rstiny,anchor=west] at (0,66)
+    {停在这里：A 已扣 $2$，B 未开始};
+  \filldraw[fill=jsqinghui,draw=jscangdai,line width=.65pt] (22,48) rectangle (62,60);
+  \node[font=\sffamily\small,text=jscangdai] at (42,54) {A：已用 2};
+  \filldraw[fill=jsyuebai,draw=jszheshi,dashed,line width=.65pt] (62,48) rectangle (122,60);
+  \fill[pattern=north east lines,pattern color=jszheshi] (102,48) rectangle (122,60);
+  \draw[jszheshi,dashed,line width=.65pt] (62,48) rectangle (122,60);
+  \node[font=\sffamily\small,text=jscangdai] at (82,54) {B：需要 3};
+  \node[rstiny] at (112,44) {超出 1};
+
+  \node[rsmark,anchor=west] at (0,40)
+    {先 B 后 A：分别需要 $3$、$2$ 个单位，预算仍是 $Q=4$};
+  \node[rstiny,anchor=west] at (0,31)
+    {停在这里：B 已扣 $3$，A 未开始};
+  \filldraw[fill=jsqinghui,draw=jscangdai,line width=.65pt] (22,16) rectangle (82,28);
+  \node[font=\sffamily\small,text=jscangdai] at (52,22) {B：已用 3};
+  \filldraw[fill=jsyuebai,draw=jszheshi,dashed,line width=.65pt] (82,16) rectangle (122,28);
+  \fill[pattern=north east lines,pattern color=jszheshi] (102,16) rectangle (122,28);
+  \draw[jszheshi,dashed,line width=.65pt] (82,16) rectangle (122,28);
+  \node[font=\sffamily\small,text=jscangdai] at (92,22) {A：需要 2};
+  \node[rstiny] at (112,12) {超出 1};
+
+  \draw[dashed,draw=jschenzhe,line width=.8pt] (102,8) -- (102,69);
+  \node[rstiny,anchor=west] at (103,8) {$Q=4$};
+
+  \filldraw[fill=jsqinghui,draw=jscangdai,line width=.5pt] (2,1) rectangle (9,5);
+  \node[rslegend] at (11,3) {已执行};
+  \draw[fill=jsyuebai,draw=jszheshi,dashed,line width=.5pt] (31,1) rectangle (38,5);
+  \node[rslegend] at (40,3) {若继续所需};
+  \fill[pattern=north east lines,pattern color=jszheshi] (79,1) rectangle (86,5);
+  \draw[jszheshi,dashed,line width=.5pt] (79,1) rectangle (86,5);
+  \node[rslegend] at (88,3) {超过预算的部分};
+\end{tikzpicture}}
+
+\newcommand{\FigQoS}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  % Six octets. Cells are 20 mm wide, starting at x=18.
+  \node[rsbit,minimum width=20mm,minimum height=14mm,fill=jsqinghui!60]
+    at (28,62) {\rbytes{01}};
+  \node[rsbit,minimum width=20mm,minimum height=14mm,fill=jssuzhi]
+    at (48,62) {\rbytes{00}};
+  \node[rsbit,minimum width=20mm,minimum height=14mm,fill=jssuzhi]
+    at (68,62) {\rbytes{03}};
+  \node[rsbit,minimum width=20mm,minimum height=14mm,fill=jsyuebai]
+    at (88,62) {\rbytes{A1}};
+  \node[rsbit,minimum width=20mm,minimum height=14mm,fill=jszhuqing!28]
+    at (108,62) {\rbytes{03}};
+  \node[rsbit,minimum width=20mm,minimum height=14mm,fill=jssuzhi,
+    draw=jszheshi,line width=1.05pt] at (128,62) {\rbytes{09}};
+
+  \draw[jszheshi,line width=.65pt] (78,73) -- (78,71.5) -- (138,71.5) -- (138,73);
+  \node[rstiny,anchor=south] at (108,73)
+    {$L=3$：正文覆盖偏移 3、4、5 三个字节};
+
+  \node[rstiny] at (28,49) {QRI};
+  \node[rstiny] at (58,49) {长度 $L=3$};
+  \node[rstiny,text width=20mm] at (88,49) {操作码 5\\计数 $n=1$};
+  \node[rstiny] at (108,49) {标识 03};
+  \node[rstiny,text width=21mm] at (128,49) {\rbytes{09}：P，\\还是第 2 项？};
+
+  \draw[rsgrid] (18,43) -- (138,43);
+
+  % Correct reading: one list item, then P.
+  \node[rsmark,anchor=west] at (18,36) {按计数 $n=1$ 读};
+  \filldraw[fill=jszhuqing!32,draw=jszhuqing,line width=.6pt] (98,24) rectangle (118,30);
+  \filldraw[fill=jsyuebai,draw=jscangdai,line width=.6pt] (118,24) rectangle (138,30);
+  \node[font=\sffamily\footnotesize,text=jscangdai] at (108,27) {03：第 1 项};
+  \node[font=\sffamily\footnotesize,text=jscangdai] at (128,27) {09：P};
+  \node[rstiny,anchor=west] at (18,18)
+    {读满一项即停；列表终点为 5，正文终点为 6，最后的 09 归 P。};
+
+  % Wrong reading: consume to the container end.
+  \node[rsmark,anchor=west] at (18,11) {若按容器终点读列表};
+  \fill[white] (98,0) rectangle (138,6);
+  \fill[pattern=north east lines,pattern color=jszheshi] (98,0) rectangle (138,6);
+  \draw[jszheshi,dashed,line width=.7pt] (98,0) rectangle (138,6);
+  \node[fill=white,inner sep=1pt,font=\sffamily\footnotesize,text=jscangdai] at (118,3)
+    {03、09 都被算作列表项};
+  \node[rstiny,anchor=west] at (18,-5)
+    {这会把 09 判成第 2 项，违反 $n=1$；随后没有字节留给 P。};
+\end{tikzpicture}}
+
+\newcommand{\FigGen}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \tikzset{rstodo/.style={rsbase,draw=jscangdai,line width=.75pt,
+    fill=white,dashed}}
+  \node[rstodo,text width=42mm] (root) at (48,79)
+    {$H\Rightarrow G$\\[1pt]{\footnotesize 待证的整体主张}};
+  \node[rsfocus,text width=42mm] (split) at (117,79)
+    {\textbf{Split}$(H,G,\mathcal D)$\\[1pt]
+     {\footnotesize 分支覆盖全部情况；\\[1pt]每条分支都足以还原 $G$}};
+  \draw[rsdash] (root.east) -- (split.west);
+  \node[rstiny,anchor=south] at (84.5,83) {同时产生的附加义务};
+
+  \node[rstodo,text width=45mm] (h1) at (27,47)
+    {$(H\land H_1)\Rightarrow G_1$\\[1pt]{\footnotesize 子义务 1}};
+  \node[rstodo,text width=45mm] (h2) at (82,47)
+    {$(H\land H_2)\Rightarrow G_2$\\[1pt]{\footnotesize 子义务 2}};
+  \draw[rsarrow] (root.south) -- (48,62);
+  \draw[rsline] (27,62) -- (82,62);
+  \draw[rsarrow] (27,62) -- (h1.north);
+  \draw[rsarrow] (82,62) -- (h2.north);
+
+  \draw[rsarrow] (3,26) -- (12,26);
+  \node[rslegend] at (14,26) {拆成子义务};
+  \draw[rsdash] (59,26) -- (68,26);
+  \node[rslegend] at (70,26) {拆分本身也要证明};
+  \node[rslegend,text width=134mm,align=left] at (0,8)
+    {框内都还是待证命题。子义务继续按同一规则拆分，直到可以逐项证明的叶命题。};
+\end{tikzpicture}}

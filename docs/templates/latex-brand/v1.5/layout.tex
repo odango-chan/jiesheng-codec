@@ -1,0 +1,87 @@
+\JSgroup{版面与阅读}
+\sheet{版心与页面导航}
+一页技术报告中最重要的两条线，是正文的左右边界。先定行长，再放页眉、图表和代码。读者从表格回到段落时，视线可以沿着同一条左边线往下走。
+\plate{pagegrid}{A4 单栏的几何关系。页面按四成缩绘，字号和图形仅示意位置。}
+\topic{从字宽算到纸张}
+本版五号正文为 10.5 个 PDF 点。一个汉字占一个全角，40 个字共 420 点。按每英寸 72 点换算，版心宽约 148.17 mm，左右留白各约 30.92 mm。标点避头尾、英文单词和数学符号都会改变每行实际字数。
+
+A4 纸高 297 mm，上下各留 28 和 24 mm，正文区高 245 mm。页脚基线位于正文下沿以下 11 mm。页眉用一条与版心等宽的青瓷细线，标志与标题在横线上方居中对齐。
+\strip{检查方法}{先缩小到整页，看左右边线和段落轮廓。再按原尺寸看一个中英混排段落、最小图注和最宽公式。不要靠缩小整页解决一行溢出。}
+
+\sheet{字体、标题与段落节奏}
+正文和标题用思源宋体，西文用 Source Serif 4。表头、图注和导航改用思源黑体与 Source Sans 3。公式用 STIX Two Math，代码用 Latin Modern Mono。由字体区分阅读任务，色彩只强调层级。
+
+\tabstart{纸面字号与标题间距。字号用 PDF 点，间距为 CTeX 的自然值。}
+\begin{tabularx}{\linewidth}{Yrrrl}
+\hrow\JSth{角色}&\JSth{字号}&\JSth{段前}&\JSth{段后}&\JSth{字形与对齐}\rowend
+封面标题&30&—&—&宋体半粗，左对齐\rowend
+一级标题&15&3.5 ex&2.3 ex&宋体半粗，左对齐\rowend
+二级标题&12&3.25 ex&1.5 ex&宋体半粗，左对齐\rowend
+三级标题&10.5&3.25 ex&1.5 ex&宋体半粗，左对齐\rowend
+正文与证明&10.5&0&0&宋体常规，两端对齐\rowend
+图注与页眉&9&—&—&黑体常规\rowend
+程序清单&9.6&—&—&等宽，左对齐\rowend
+\end{tabularx}\tabend
+\noindent 一个 ex 取决于当前西文字体的小写 x 高度。标题间距允许少量弹性，页首省去段前留白。中文正文基线距约为 16.38 点，首行缩进两个汉字。段间保持默认弹性，不额外空一行。
+\subsection{从一个真实标题看层级}
+中英文各级标题共用版心左边界。有编号时从编号起排，无编号时从首字起排。附录沿用同一规则。\mbox{\texttt{message\_type}} 是字段名，$b_i$ 是第 $i$ 个字节。两者即使出现在同一句中，也要让读者看出区别。
+\subsubsection{长度从哪里开始计算}
+示例中的长度值是 4。它只计入随后的四个值字节。把一个标签字节和两个长度字节加回去，才得到七个字节的完整信息元素。
+\topic{英文段落与标识符}
+\noindent\textbf{Length of the value.} The length field covers the four value octets. The tag adds one octet and the length field adds two. The complete element therefore occupies seven octets.
+
+独立英文段落可以顶格起笔。行内短标识符尽量保持完整，较长路径优先在斜杠处换行。正文里的编号跟着对象走，例如图~\ref{fig:pagegrid}，避免只剩数字落在下一行。
+\strip{目录层级}{长报告的目录按任务分组，收录一级标题。插图较多时，另列带跳转的插图索引。封面不印页码，前置页使用罗马数字，正文从 1 开始，附录延续正文页码。}
+
+\sheet{方框、留白与尺寸标注}
+外框与节点之间的距离、节点与文字之间的距离要分别标注。前者保护图的轮廓，后者保证字形不贴线。尺寸从边框内沿量到下一层边界，不能把描边算进文字留白。
+\plate{spacing}{网页标准版的量距位置。为便于辨读，示意图未按比例绘制。}
+\plate{corners}{同一节点的直角、4 px 和 8 px 圆角。纸面正文采用直角。}
+\tabstart{网页与印刷的尺寸对应。前两列用 px，上下在前、左右在后。}
+\begin{tabularx}{\linewidth}{lccY}
+\hrow\JSth{对象}&\JSth{标准}&\JSth{紧凑}&\JSth{本册的取法}\rowend
+表格单元格&$8\times12$&$4\times8$&左右 6 个 TeX 点，行高随内容\rowend
+图中节点&$8\times12$&$4\times8$&短标签居中，外沿保留空白\rowend
+相邻节点净距&32&24&容得下箭头和分支名\rowend
+图框内边距&16&12&白底无框图以版心为界\rowend
+代码题栏&$8\times16$&$4\times12$&上下 4 点，左右 8 点\rowend
+代码正文&16&12&四边各 8 点，含在总宽内\rowend
+标题与注释&8&8&图下、表上，紧随所属内容\rowend
+内容块净距&24&16&连续正文沿用自然间距\rowend
+提示段落&$8\times12$&$4\times8$&上下 7 点，左右 10 点\rowend
+\end{tabularx}\tabend
+网页以 4 px 为步长。按 96 px 对应 72 PDF 点换算，8、12、16 px 分别为 6、9、12 点。纸面版单独确定内边距，优先保护字级和行距。白底截图边界不清时加一道细线，已有边框的图片不再套框。保持原始宽高比，避免裁掉箭头。
+
+\sheet{表格续排与图文分页}
+普通表格靠列对齐和横线组织信息。说明文字左对齐，短标签居中，数值右对齐，单位写在表头。位域表中的竖线表示真实的位边界，因此要保留。
+\plate{breaks}{同样的剩余空间，可以容纳表头和若干完整记录。短图应与图注一起移动。}
+\topic{跨页表头如何带回上下文}
+下面用《形式化模型与证明义务》的九项记录演示跨页。ID 是稳定引用，续页仍保留原编号。表内只说明应当建立的结论，读者不能据此推断这些义务已经完成。
+
+本例将解码与编码的双向义务一同放在续页，便于逐行比较。表格可在两条记录之间换页。若单条记录超过一页，应拆成有独立含义的子项，将长证明移到正文。页尾提示下页续表，续页在列名上方复述表号和主题。
+\begingroup\JStable
+\small\begin{longtable}{P{8mm}P{39mm}P{\dimexpr\linewidth-47mm-6\tabcolsep\relax}}
+\caption{T0–T8 证明义务与预期结论}\label{tab:work}\\
+\hline\rowcolor{jsyuebai}\JSth{ID}&\JSth{义务}&\JSth{必须得到的结论}\\\hline\endfirsthead
+\multicolumn{3}{@{}l}{\small\JSth{表~\ref{tab:work}\quad T0–T8 证明义务与预期结论（续）}}\\\hline\rowcolor{jsyuebai}\JSth{ID}&\JSth{义务}&\JSth{必须得到的结论}\\\hline\endhead
+\multicolumn{3}{r@{}}{\small\color{jssmoke}下页续表}\\\endfoot\endlastfoot
+\JSlabel{T0}&\textbf{Load 忠实性与完备性}&每个良构且受支持的 SourceContract 都能转换为 I 并实例化为 D；两个阶段均保持源语义和必需元数据，否则必须明确拒绝。\strut\\[3pt]\hline
+\JSlabel{T1}&\textbf{良构性与拒绝}&无效引用、边界歧义、布局矛盾和不支持的必需语义在规定阶段被拒绝。\strut\\[3pt]\hline
+\JSlabel{T2}&\textbf{Primitive 读写}&Bit/\allowbreak{}Byte 操作具有正确的字节序/\allowbreak{}位序解释、边界检查、不相交写入保持和显式 Cursor 移动。\strut\\[3pt]\hline
+\JSlabel{T3}&\textbf{布局组合}&Sequence、Choice、共享 Bit、重复和嵌套布局保持 Region、顺序、Scope、边界和进展。\strut\\[3pt]\hline
+\JSlabel{T4}&\textbf{规则解释}&条件、Presence、引用、长度、计数和一致性规则遵循独立合同；未知事实 fail closed。\strut\\[3pt]\hline
+\noalign{\penalty-10000}\JSlabel{T5}&\textbf{Decode 正确性与完备性}&每次成功 Decode 满足 DecSpec；预算内必须接受的输入均接受；必须拒绝的输入被拒绝。\strut\\[3pt]\hline
+\JSlabel{T6}&\textbf{Encode 正确性与完备性}&每次成功 Encode 满足 EncSpec；预算内可表示的可接受值均被编码；禁止值被拒绝。\strut\\[3pt]\hline
+\JSlabel{T7}&\textbf{条件往返与规范化}&只证明发送/\allowbreak{}接收域兼容时成立的往返性质；字节身份不保证时独立定义规范化。\strut\\[3pt]\hline
+\JSlabel{T8}&\textbf{Rust 精化、安全与终止}&每个 Rust 入口和可达分支对应模型；所有路径在资源合同内终止，并满足内存/\allowbreak{}边界安全。\strut\\[3pt]\hline
+\end{longtable}\endgroup
+\topic{从表中的 ID 回到证据链}
+T0 解释源描述如何进入执行计划。T1 规定哪些输入应当拒绝。T2 至 T7 逐层建立模型的行为。最后需要 T8 说明真实执行与模型之间的关系。把这些层次画成图，比要求读者记住九行的排列顺序更直接。
+\plate{chain}{证据关系示意。上方是语义层次，下方是分别需要核对的性质。}
+\topic{什么时候值得留白}
+图与图注、短公式和它的解释应当留在一起。长证明可在完整推理步骤后换页，长代码可在语句之间换页。若一页只剩下一行标题，优先把标题连同开头两三行移走。
+\topic{图太宽时先拆哪一层}
+如果一张图同时画出了消息方向、字段顺序和位数，横向压缩后最先看不清的通常是位号。第 9 节将这三个问题拆成三张图。图间用相同的字段名称和十六进制值关联，读者可以在三张图里找到同一个 \texttt{58}，也能在纸上逐格核对。
+
+若拆分后仍放不下，保留主图中的字段边界，把枚举值、异常分支或完整路径移到下方的表格。图内引用稳定的字段名，避免用“右侧绿色框”这类依赖位置和颜色的说法。
+\strip{编辑取舍}{本册按主题组织示范页，便于对照查阅。连续的设计报告保留自然分页。不要把整节、整张长表或整段证明装进不可分页的框。}

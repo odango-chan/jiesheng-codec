@@ -1,0 +1,120 @@
+% A common grid for the formal report. Units are mm.
+\tikzset{
+ formal/.style={plate,execute at begin picture={\path (0,0) -- (144,0);}},
+ jsunit/.style={box,line width=.75pt,fill=jssuzhi,minimum height=12mm,minimum width=31mm},
+ focus/.style={jsunit,text=jschenzhe,draw=jschenzhe,fill=jsyuebai},
+ soft/.style={jsunit,fill=white,draw=jszhuqing},
+ flow/.style={arr,draw=jscangdai,line width=.75pt},
+ aux/.style={flow,dashed,draw=jssmoke},
+ jsmark/.style={font=\small\sffamily\bfseries,text=jschenzhe},
+ jsmicro/.style={font=\footnotesize\sffamily,text=jssmoke,fill=white,inner sep=1pt}
+}
+\NewPlate{contract}{
+\begin{tikzpicture}[formal]
+\foreach \yy/\a/\b/\c/\d/\e in {30/\JSL{发送}{Send}/{\JSL{结构值 $x$}{Value $x$}}/EncSpec/{\JSL{字节 $b$}{Bytes $b$}}/\JSL{允许的线上表示}{permitted encoding},6/\JSL{接收}{Read}/{\JSL{字节 $b$}{Bytes $b$}}/DecSpec/{\JSL{结构值 $x$}{Value $x$}}/\JSL{终点 $k$ 与保留 $r$}{end $k$, retain $r$}}{
+\node[jsmark,anchor=west]at(0,\yy){\a};
+\node[soft,minimum width=27mm](s)at(31,\yy){\b};
+\node[jsunit,minimum width=32mm](m)at(76,\yy){$\mathrm{\c}$};
+\node[soft,minimum width=37mm](t)at(125,\yy){\d\\[.7mm]\footnotesize\e};
+\draw[flow](s)--(m);\draw[flow](m)--(t);}
+\draw[gridline](0,18)--(144,18);
+\end{tikzpicture}}
+\NewPlate{network}{
+\begin{tikzpicture}[formal,y=.77mm,jsunit/.append style={minimum height=9mm}]
+\node[jsunit,minimum width=43mm](a)at(37,48){T0\quad \JSL{加载保持语义}{Load fidelity}};
+\node[jsunit,minimum width=43mm](b)at(107,48){T1\quad \JSL{良构与拒绝}{Validity checks}};
+\foreach \x/\id/\name in {21/2/\JSL{基本读写}{Primitives},72/3/\JSL{布局组合}{Layout},123/4/\JSL{规则解释}{Rules}}{
+\node[soft,minimum width=40mm](n\id)at(\x,24){T\id\quad\name};
+\draw[flow](\x,36)--(n\id.north);}
+\draw[jscangdai,line width=.75pt](a.south)--(37,36)(b.south)--(107,36)(21,36)--(123,36);
+\foreach \i in {2,3,4}\draw[jscangdai,line width=.75pt](n\i.south)--++(0,-6);
+\draw[jscangdai,line width=.75pt](21,12)--(123,12);
+\node[jsunit,minimum width=43mm](d)at(37,0){T5\quad \JSL{解码}{Decode}};
+\node[jsunit,minimum width=43mm](e)at(107,0){T6\quad \JSL{编码}{Encode}};
+\draw[flow](37,12)--(d);\draw[flow](107,12)--(e);
+\node[focus,minimum width=54mm](r)at(72,-24){T7\quad \JSL{条件往返与规范化}{Conditional round trip}};
+\draw[flow](d.south)|-(r.west);\draw[flow](e.south)|-(r.east);
+\node[jsunit,minimum width=142mm,fill=jsqinghui!45,minimum height=8mm]at(72,-42){T8\quad \JSL{对照以上各层，逐条核对 Rust 行为、安全与终止}{Check Rust refinement, safety and termination across all layers}};
+\end{tikzpicture}}
+\NewPlate{twoway}{
+\begin{tikzpicture}[formal]
+\foreach \y/\lab/\b/\c in {29/\JSL{独立规格}{Spec.}/01/\JSL{合法}{valid},5/\JSL{错误实现}{Faulty pair}/02/\JSL{越出规格}{invalid}}{
+\node[ttl,anchor=west]at(0,\y){\lab};
+\node[soft,minimum width=23mm](a)at(40,\y){\JSL{值 1}{Value 1}};
+\node[jsunit,minimum width=27mm](b)at(84,\y){\texttt{\b}};
+\node[soft,minimum width=23mm](c)at(127,\y){\JSL{值 1}{Value 1}};
+\draw[flow](a)--node[above=1.4mm,lbl]{\JSL{编码}{Encode}}(b);
+\draw[flow](b)--node[above=1.4mm,lbl]{\JSL{解码}{Decode}}(c);}
+\draw[jschenzhe,line width=1pt](70.5,-1)rectangle(97.5,11);
+\node[jsmark]at(84,-6){\JSL{字节不符}{Bytes differ}};
+\node[ttl]at(127,-6){\JSL{值相同}{Same value}};
+\end{tikzpicture}}
+\NewPlate{shared}{
+\begin{tikzpicture}[formal]
+\foreach \j/\v in {0/8,1/7,2/6,3/5,4/4,5/3,6/2,7/1}\node[lbl]at(31.5+\j*15,34){\v};
+\foreach \y/\t/\v in {21/\JSL{写入前}{Before}/{1,0,1,0,0,0,0,0},5/\JSL{写入后}{After}/{1,0,1,0,1,0,1,1}}{
+\node[ttl,anchor=west]at(0,\y){\t};
+\fill[jsqinghui!60](24,\y-5)rectangle(84,\y+5);
+\fill[jsyuebai](84,\y-5)rectangle(144,\y+5);
+\foreach \x [count=\i from 0] in \v {\node[val]at(31.5+\i*15,\y){\x};}
+\draw[jscangdai,line width=.75pt](24,\y-5)rectangle(144,\y+5)(84,\y-5)--(84,\y+5);}
+\draw[dim](24,-6)--node[tag]{\JSL{保持高四位}{Keep upper four bits}}(84,-6);
+\draw[dim](84,-6)--node[tag]{\JSL{低四位写入 \texttt{B}}{Set lower four bits to \texttt{B}}}(144,-6);
+\end{tikzpicture}}
+\NewPlate{scope}{
+\begin{tikzpicture}[formal]
+\foreach \x/\lab in {0/s,36/i,66/j,112/k,144/e}{\node at(\x,41){$\lab$};\draw[gridline,dashed](\x,0)--(\x,37);}
+\foreach \a/\b/\t/\clr in {0/36/\JSL{前驱}{Predecessor}/jsqinghui,36/112/\JSL{嵌套区间}{Nested region}/jsyuebai,112/144/\JSL{后继}{Successor}/jsqinghui}{
+\filldraw[fill=\clr,draw=jscangdai,line width=.75pt](\a,24)rectangle(\b,36);\node[ttl]at({(\a+\b)/2},30){\t};}
+\draw[jschenzhe,fill=jssuzhi,line width=.75pt](36,2)rectangle(112,14)(66,2)--(66,14);
+\node at(51,8){\JSL{子项一}{Item 1}};\node at(89,8){\JSL{子项二}{Item 2}};
+\draw[flow](36,24)--(36,14);\draw[flow](112,14)--(112,24);
+\node[jsmicro]at(19,19){\JSL{进入子作用域}{Enter child}};\node[jsmicro]at(128,19){\JSL{恢复父作用域}{Restore parent}};
+\draw[dim](36,-4)--node[tag]{$k-i$}(112,-4);
+\end{tikzpicture}}
+\NewPlate{refine}{
+\begin{tikzpicture}[formal]
+\foreach \x/\id/\lab/\sym in {14/s/\JSL{源合同}{Source}/S,52/i/CoreSyntax/I,90/d/ProfilePlan/D,129/r/Rust/{\mathrm{RunRust}(D,u)}}{
+\node[jsunit,minimum width=27mm,minimum height=16mm](\id)at(\x,23){\lab\\[1mm]$\sym$};}
+\foreach \a/\b/\c in {s/i/T0,i/d/T0,d/r/T8}{\draw[flow](\a)--node[above=1mm,jsmark]{\c}(\b);}
+\foreach \x/\lab in {14/\JSL{选项与来源}{Provenance},52/\JSL{良构性}{Well-formed IR},90/\JSL{绑定与边界}{Bindings},129/\JSL{结果与资源}{Observations}}{
+\draw[aux](\x,15)--(\x,6);\node[ttl]at(\x,2){\lab};}
+\end{tikzpicture}}
+
+\NewPlate{instance}{
+\begin{tikzpicture}[formal]
+\node[soft,minimum width=34mm](a)at(18,26){NAS \JSL{条款}{clauses}};
+\node[soft,minimum width=34mm](b)at(18,5){PFCP \JSL{条款}{clauses}};
+\node[jsunit,minimum width=47mm](n)at(72,26){\JSL{NAS 描述符与样例}{NAS descriptor and cases}};
+\node[jsunit,minimum width=47mm](p)at(72,5){\JSL{PFCP 描述符与样例}{PFCP descriptor and cases}};
+\node[focus,minimum width=34mm,minimum height=19mm](m)at(126,15.5){\JSL{共用构造器}{Constructors}\\[1mm]\JSL{与组合定理}{and composition}};
+\draw[flow](a)--(n);\draw[flow](b)--(p);
+\draw[flow](n.east)--(102,26)|-([yshift=4mm]m.west);
+\draw[flow](p.east)--(102,5)|-([yshift=-4mm]m.west);
+\end{tikzpicture}}
+\NewPlate{trace}{
+\begin{tikzpicture}[formal]
+\node[focus,minimum width=36mm,minimum height=16mm](r)at(72,18){\JSL{稳定需求 ID}{Requirement or}\\[1mm]\JSL{或构造器 ID}{constructor ID}};
+\foreach \x/\lab/\meta/\y/\id in {20/\JSL{标准条款}{Standard}/\JSL{版本与适用条件}{Version and scope}/36/a,20/Schema/\JSL{选项与来源}{Options and source}/18/b,20/\JSL{设计合同}{Contract}/\JSL{独立语义与资源}{Semantics and limits}/0/c,124/Lean/\JSL{定理及假设}{Theorem and premises}/36/d,124/Rust/\JSL{函数与分支}{Function and branch}/18/e,124/\JSL{测试}{Tests}/\JSL{样例与提交}{Cases and commit}/0/f}{
+\node[soft,minimum width=39mm,minimum height=13mm](\id)at(\x,\y){\lab\\[.75mm]\normalfont\sffamily\footnotesize\meta};}
+\draw[jscangdai,line width=.75pt](a.east)--(47,36)--(47,0)--(c.east)(b.east)--(r.west);
+\draw[jscangdai,line width=.75pt](d.west)--(97,36)--(97,0)--(f.west)(e.west)--(r.east);
+\end{tikzpicture}}
+\NewPlate{inventory}{
+\begin{tikzpicture}[formal]
+\node[ttl,anchor=west]at(0,27){\JSL{88 个模块中的 375 条定理声明}{375 theorem declarations across 88 modules}};
+\fill[jscangdai](0,8)rectangle(137.088,20);
+\fill[jschenzhe](137.088,8)rectangle(144,20);
+\draw[white,line width=.7pt](137.088,8)--(137.088,20);
+\node[text=white,font=\sffamily\small\bfseries]at(68.54,14){\JSL{已列入显式公理审计清单}{Listed in the explicit axiom audit}\quad \JSL{357 条}{357}};
+\draw[jschenzhe,line width=.7pt](140.54,8)--(140.54,1)--(127,1);
+\node[jsmark,anchor=east]at(125,1){\JSL{遗漏 18 条，占 4.8\%}{18 omitted (4.8\%)}};
+\end{tikzpicture}}
+\NewPlate{evidence}{
+\begin{tikzpicture}[formal,y=.81mm,jsunit/.append style={minimum height=10.7mm}]
+\foreach \y/\lab/\source/\res in {40/\JSL{工程}{Design}/\JSL{完整设计与明确决定}{Complete design and approval}/\JSL{接受工程设计}{Design accepted},20/\JSL{模型}{Model}/\JSL{独立语义与定理假设}{Specification and premises}/\JSL{限定域内的结论}{Result within the domain},0/\JSL{实现}{Code}/\JSL{模型模拟与资源证明}{Simulation and resource proof}/\JSL{Rust 精化与安全}{Rust refinement and safety}}{
+\node[ttl,anchor=west] at(0,\y){\lab};
+\node[soft,minimum width=56mm](a)at(48,\y){\source};
+\node[jsunit,minimum width=49mm](b)at(119,\y){\res};
+\draw[flow](a)--(b);}
+\end{tikzpicture}}

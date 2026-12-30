@@ -1,0 +1,6 @@
+syntax = "proto3";
+
+message NasKeySetIdentifier {
+  bool tsc = 1;
+  uint32 key_set_identifier = 2;
+}

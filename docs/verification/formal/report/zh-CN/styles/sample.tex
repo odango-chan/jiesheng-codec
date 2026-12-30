@@ -1,0 +1,51 @@
+% Report-local presentation helpers. The visual system itself is Jiesheng v1.5.
+\usepackage{array}
+\usetikzlibrary{patterns,calc,positioning}
+
+\newcommand{\rsource}[2]{\href{#1}{\textcolor{jshaiqing}{#2}}}
+\newcommand{\rbytes}[1]{\texttt{#1}}
+\newcommand{\rfigref}[1]{图~\ref{#1}}
+\newcommand{\rtabref}[1]{表~\ref{#1}}
+\newcommand{\reqref}[1]{式~(\ref{#1})}
+\newcommand{\rref}[1]{命题~\ref{#1}}
+\setlength{\emergencystretch}{1.5em}
+
+\newcommand{\reportfigure}[3]{%
+  \par\addvspace{11pt plus 3pt minus 2pt}%
+  \noindent\begin{minipage}{\linewidth}\centering
+    #1\par\vspace{4pt}
+    \captionof{figure}{#2}\label{#3}
+  \end{minipage}\par\addvspace{10pt plus 3pt minus 2pt}%
+}
+
+\newenvironment{reporttable}[2]{%
+  \par\addvspace{10pt plus 2pt minus 2pt}%
+  \noindent\begin{minipage}{\linewidth}\centering
+    \captionof{table}{#1}\label{#2}\par\vspace{2pt}
+    \JStable\small
+}{%
+    \par\end{minipage}\par\addvspace{9pt plus 2pt minus 2pt}%
+}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Z}{>{\raggedright\arraybackslash}X}
+
+% Figure styles use only colours from brand-palette.tex.
+\tikzset{
+  rsbase/.style={rectangle,font=\sffamily\small,text=jscangdai,
+    inner xsep=2.2mm,inner ysep=1.5mm,align=center},
+  rsmain/.style={rsbase,draw=jscangdai,line width=.75pt,fill=jssuzhi},
+  rssoft/.style={rsbase,draw=jszhuqing,line width=.65pt,fill=white},
+  rsfocus/.style={rsbase,draw=jszheshi,line width=.9pt,fill=jsyuebai},
+  rsfaint/.style={rsbase,draw=jsqinghui,line width=.5pt,fill=white,text=jssmoke},
+  rsarrow/.style={-{Stealth[length=2mm]},draw=jssmoke,line width=.75pt},
+  rsdash/.style={rsarrow,dashed},
+  rsdot/.style={rsarrow,dash pattern=on 3pt off 2pt on 1pt off 2pt},
+  rsline/.style={draw=jscangdai,line width=.75pt},
+  rsgrid/.style={draw=jsqinghui,line width=.4pt},
+  rslegend/.style={font=\sffamily\footnotesize,text=jssmoke,inner sep=0pt,anchor=west},
+  rsbit/.style={draw=jscangdai,line width=.45pt,minimum width=13mm,
+    minimum height=10mm,inner sep=0pt,font=\ttfamily\small,text=jscangdai},
+  rstiny/.style={font=\sffamily\footnotesize,text=jssmoke,inner sep=0pt},
+  rsmark/.style={font=\sffamily\small\bfseries,text=jssmoke,inner sep=0pt}
+}
