@@ -52,3 +52,11 @@ Protobuf field numbers are not protocol bit offsets or IE identifiers unless a p
 The frontend must preserve field identity/path, scalar/message/enum type, numeric constraints, explicit presence, optionality, repeated cardinality, oneof membership, meaningful declaration/layout order, custom options, and provenance (source file, message, field, rule ID, contract version, protocol clause).
 
 If the descriptor API cannot expose a required custom option without loss, Load fails or the frontend is extended. It must not silently ignore the option.
+
+## Entry closure and boundary-sensitive lowering (candidate N)
+
+Construct the typed occurrence graph before emitting CoreSyntax IR. A root is a reachable occurrence with a valid entry contract; a repeated element, a selected child and a top-level IE are not interchangeable. Compute a finite closure. Preserve independent child bounds and the return cursor. Reject an ambiguous carrier, unresolved reference, unbounded sibling consumer or non-progressing repetition during Load. The generated subplan may be shared but its occurrence-specific parameters and failure provenance must remain distinct.
+
+Normalize effective call edges, not the syntactic presence of a child-plan ID. Derive a length target only when its identity, unit, extent and continuation are unique. Recognize fixed-width bytes as bounded consumption. For a list wrapper compute the local count/extent; the outer IE quota is not the budget of each element. A list that can legally be empty must not acquire a phantom element.
+
+The N experiment emits 218 plans and 932 steps from type and use-site facts. It maps all 205 historical plans and 905 steps, adding 13 wrappers/entries. A selective projection of a wrapper is a reference-engine control, not a language requirement. The admission gate remains open for receive caps, direction-specific policy, precise diagnostics and resource behavior. See [NAS evidence](../../validation/nas/nas-schema-mapping.md#m-n-audit).

@@ -171,3 +171,16 @@ Rust implementation design and feature-level formalization proceed alongside Lan
 This concurrent design work does not authorize production implementation. A bounded Rust implementation slice still requires the applicable engineering design gate and explicit Owner authorization. Existing Lean artifacts remain historical or scoped evidence until their assumptions and domains are shown to match the accepted semantic contracts.
 
 Lean completion is not required to accept engineering design. Conversely, design acceptance does not imply that any T0–T8 theorem has been proved or that Rust refines the model.
+
+## Entry inference and occurrence refinement (NI-P1–P6)
+
+PROPOSED. The contract owner is [language](../../design/schema/language-design.md) and [semantics](../../design/schema/semantic-contracts.md). The [NAS evidence ledger](../../validation/nas/nas-schema-mapping.md#m-n-audit) is finite test evidence only.
+
+- NI-P1 (T0): deterministic, finite entry closure from a well-formed typed occurrence graph; reject ambiguous roots, carrier links and unresolved dependencies.
+- NI-P2 (T0–T3): effective call equivalence under removal of redundant declarations, including role, bound, cursor return, condition/choice selection and provenance. A syntactic omission is not a deletion of the child.
+- NI-P3 (T2–T6): independent Encode and Decode relations for zero, fixed, measured and repeated children. Exact regions do not steal a sibling or fabricate an empty-list element.
+- NI-P4 (T5–T8): direction-sensitive sender range and receiver projection, local skip, malformed boundaries, deterministic errors and canonicalization; distinguish exact and semantic equality.
+- NI-P5 (T7–T8): maintain region budget, progress, atomic failure and resource equivalence across shared and inlined plans.
+- NI-P6 (adapter): preserve public class/field identity, presence and CHOICE; check generated declarations and actual definition targets independently of wire equivalence.
+
+For each obligation record assumptions, supported domain, counterexamples and evidence. Test 0/1/2/8/9 entries, nested truncation and following siblings, opposite directions, and fixed-width children adjacent to variable bounded regions. Use independent versioned standard requirements; the historical Go engine is not the oracle. The 416 observed differences are partitioned in the ledger and do not prove policy correctness. No mechanized proof or Rust refinement result is claimed.

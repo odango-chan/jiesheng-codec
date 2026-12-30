@@ -1188,3 +1188,11 @@ The current semantic proposal is a useful architecture and vocabulary baseline, 
 In particular, do not treat the current equations as sufficient merely because they are quantified. The review must resolve cursor/addressing consistency between Primitive and Sequence, exact parent cursor behavior for BoundedRegion/Choice/Repeat, selector and presence fact acquisition, termination on malformed remainders, Placement branch/gap/ownership semantics, root output coverage, resource units/accounting, and the actual DescriptorSet-to-plan mapping.
 
 The semantic proposal remains PROPOSED and NOT READY for implementation. Lean translation, T0–T8 proof completion, and selection of a universal Rust verifier/TCB are not prerequisites for the engineering-design review, but the complete generic design and explicit Owner authorization are mandatory before any Rust implementation.
+
+## Occurrence-level region and policy obligations (proposal)
+
+An occurrence has a proven start, local limit, selected type and continuation. If a child finishes successfully, its cursor is within its assigned region; a sibling begins at the specified continuation, not at the parent's limit by default. Repetition must progress or terminate. Zero elements consume zero element bytes; the outer framing may still be present.
+
+A cardinality constraint on the sender is not necessarily a rejection predicate on received bytes. Define independent sender admission, receiver projection/skip, bounded cursor return, and canonical value projection. For receiver caps, validate enough framing to skip only the rejected remainder of the exact enclosing region. Preserve the following sibling. Separate semantic value equality from byte equality when a reserved/spare bit or an ignored region is normalized. Diagnostic changes need explicit disposition rather than implicit acceptance.
+
+These proposed obligations specialize existing region, repetition, presence and error contracts. They do not introduce NAS names into the generic core. See [the NAS evidence](../../validation/nas/nas-schema-mapping.md#m-n-audit).

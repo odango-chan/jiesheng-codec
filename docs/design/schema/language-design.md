@@ -327,3 +327,13 @@ See [core/options.proto](../generic-codec/fixtures/layered/core/options.proto) f
 ### 2.14–2.19 Type semantics and review
 
 Moved to [Type system](type-system.md), the authoritative source for these sections.
+
+## Inferred entry and occurrence roles (candidate N)
+
+A type describes an abstract value. A field occurrence determines its wire role. A bounded region is an execution property, not a new ASN.1 type. SEQUENCE, SEQUENCE OF, CHOICE and typed length/count relationships provide the default structure. A reference alone does not specify an independent region, a public entry, or an opaque handoff.
+
+Derive the entry set and occurrence bindings from message framing, list element types, selected alternatives, typed references and exact local boundaries. Use declaration order only within its proven region. A fixed-width leaf may be inlined; a typed child with an independent boundary remains a child even if its old entry reference is absent. Do not infer an outer IE role from the type name or from a historical registration list. A type used in both roles has two occurrence bindings.
+
+Retain an explicit typed fact where the source does not uniquely determine the wire effect: nonlocal length carrier, shared selector octet, non-default length width, tagged dispatch, lookahead, explicit expansion, exceptional presence, unsupported or delegated domain. These are candidate semantic facts, not a requirement to retain their old spellings. Never infer sender or receiver policy from SIZE alone.
+
+See [the full NAS M→N inventory](../../validation/nas/nas-schema-mapping.md#m-n-audit). This is PROPOSED; the number of generated plans is not the number of author-written declarations.

@@ -237,6 +237,7 @@ jobs:
           grep '^L-DIFF' ../combined.log | sed 's/L-DIFF/N-COMBINED/'
           grep '^N-OBS ' ../combined.log | sed 's/^N-OBS /N-PROBE /' > ../differences.log
           test "$(wc -l < ../differences.log)" -eq 416
+          /usr/bin/python3 "../../$P/check_n_ledger.py" ../M/facts.in ../differences.log ../../docs/validation/nas
           cat ../differences.log
           for file in ../I/gen/i.csv ../J/gen/frames.csv ../M/gen/tmgi.csv; do
             JOINT=1 JOINTFILE="$file" ../m-policy ../T/gen/policy.pb ../T/gen/policy.pb ../corpus/testdata/nas-codec/samples.csv > "../$(basename "$file").policy"
