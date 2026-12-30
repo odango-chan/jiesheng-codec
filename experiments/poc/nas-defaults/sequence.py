@@ -253,7 +253,34 @@ def shapes(plan):
             s.length_from_field,s.shares_discriminator_octet,s.octets,s.delegation_rule_id) for s,g in flat(r.element_layout.steps)]
         for o,r in plan.items()}
 if mode=='build':
-    plan,publish,tags=generate(facts())
+    original=facts()
+    # O witness: eliminate only duplicate fixed extent. Recover it from the
+    # independently bound delegation rule, not from the removed layout fact.
+    from registry import catalog
+    names,rank=catalog((r.id,n.NasRuleKind.Name(r.kind).removeprefix('NAS_RULE_KIND_')) for r in rr)
+    rules_by_key={rank[names[r.id]]:r for r in rr}
+    rows=links.DESCRIPTOR.GetOptions().Extensions[links.ROW]
+    candidate={k:v for k,v in original.items() if k[1]!='size'}
+    assert len(original)==24 and len(candidate)==23
+    (M/'facts-o.in').write_text(emit(l for l in (M/'facts.in').read_text().splitlines() if l.split()[1]!='size'))
+    derived={}
+    for site,k in original.keys()-candidate.keys():
+        o,f=site.split('.')
+        field=fields[o,f]
+        targets={o+'#'+str(field.number),o+'#*'}
+        matches=[rules_by_key[row.key] for row in rows if targets.intersection(row.target)
+                 and rules_by_key[row.key].HasField('delegated')]
+        assert len(matches)==1,(site,matches)
+        d=matches[0].delegated
+        assert d.boundary_known and d.boundary==n.NAS_DELEGATION_BOUNDARY_FIXED_OCTETS and d.fixed_octets>0
+        assert field.type==field.TYPE_BYTES and not bit(field)
+        derived[site,k]=str(d.fixed_octets)
+        print('O-DERIVE',site,matches[0].id,d.fixed_octets)
+    assert original=={**candidate,**derived}
+    plan,publish,tags=generate({**candidate,**derived})
+    baseline,base_publish,base_tags=generate(original)
+    assert shapes(plan)==shapes(baseline) and publish==base_publish and tags==base_tags
+    print('O-FACTS',len(candidate),(M/'facts-o.in').stat().st_size,'PLAN-EQUAL',len(plan))
     t=shapes(plan);print('M-STEPS',len(plan),sum(map(len,t.values())))
     (M/'gen/plan.json').write_text(json.dumps(t,sort_keys=True))
     from objects import derive
