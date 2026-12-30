@@ -1570,6 +1570,13 @@ Compatibility compares type, value, presence, consumption, output and structured
 
 Let `E` be the verified bound of the current instance. Give a list the whole remainder only when no consuming step follows on the active path. With an independent bound `B ≤ E` the loop consumes only up to `B`. Complete the logical block even after zero iterations. Execute each enabled successor once. Item cardinality and framing are independent obligations. See [proof plan](../../verification/formal/formal-verification.md#ub-proof).
 
+<a id="pe-contract"></a>
+#### 16.4.27 Single consumption and receive projection · PE · PROPOSED
+
+Given a verified interval `[p,E)`, disabled steps act as identity. An enabled carrier uses `p` as local origin. Advance once after all slices. A variable step returns the verified end `q`. The next operation starts at `q`. A child cannot consume successor bytes. Empty operations follow finite control edges. Each iteration must advance or strictly decrease a bounded measure.
+
+Let `R` be the decoded structure and `P(R)` the result of receive disposition. Verify the skip extent before applying policy. Account for bytes scanned and skipped. Excluding ignored items from a retention quota requires specification support. Require value round trips only on the shared canonical send domain. A lossy projection cannot recover the input bytes. See [obligations](../../verification/formal/formal-verification.md#pe-proof).
+
 ### 16.5 Admissible and rejected domains
 
 Define:

@@ -496,3 +496,12 @@ Freeze selection before exporting historical kinds by qualified group. A missing
 Expand explicit interval `[a,b]` into `(t,k+t−a)`. Check endpoints, key width and expansion budget first. Then check ownership, holes, conflicts and complements under the [object row contract](#oc-load). Recover singleton enum membership under equivalence through the descriptor of the field read. Preserve zero and attribute presence. Check action predicates and skippable bounds separately.
 
 Collect reachable successors for every container-end loop. Use the current container end when successor guards exclude the active path. Otherwise require a narrower independent boundary. Reject plans lacking evidence. Assign one executor when both a full layout and Placement describe a slice. See [instances](../../validation/nas/nas-schema-mapping.md#ub-layout).
+
+<a id="pe-load"></a>
+### 9.36 Effective successors and independent bounds · PROPOSED
+
+Build a guarded control flow graph in [single order](language-design.md#pe-author). Join skips, empty lists, payload-free alternatives and child returns. Check exactly-once coverage per path. Preserve scope across parent returns and loop iterations. Search for successors only within the same physical region.
+
+Let `G` be current reachability. Propagate path conditions along zero-consumption edges. Record the first possible consumer per path. If `G ∧ path ∧ consumes` is satisfiable, the list cannot claim the shared remainder. Require a verified local length, a measurable finite count or an independently resolved child region. Apply the same requirement to unknown results. Never use a successor's unknown position to justify its predecessor's length.
+
+Check disjoint masks and coverage per local origin. Coalesce adjacent masks only within one carrier with the same activation and proven bounds. Retain separate spare-bit rules. Admit execution only with proven boundaries and widths.

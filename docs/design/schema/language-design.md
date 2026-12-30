@@ -869,6 +869,13 @@ domain QosFlowParameter.value type=QosFlowParameterIdentifier otherwise=15 map=3
 
 `3-9:1` declares a closed interval and its first key. Tags 3 through 9 map to 1 through 7. Never fill missing tags by declaration order. `on` records predicate, class, bound, send, receive and clause in that order. Interpret predicates in their qualified domain. Confirm length before skipping. See [costs and limits](../../validation/nas/nas-schema-mapping.md#ub-nas).
 
+<a id="pe-author"></a>
+### 2.6.32 L · Single wire order · PROPOSED
+
+Declare one order per sequence. A complete layout owns the order. Otherwise use declaration order and fold a real CHOICE into one position. Ignore synthetic optional groups. Protobuf tags identify members. Never sort by tag. Importers must preserve declaration order.
+
+Remove `Placement`, trailer anchors, segment numbers and callbacks. No reconstruction of old rules is required. Keep guards, length and count sources, bit masks and delegation bounds. Prefer existing type or use-site constraints for fixed widths. Require evidence for missing widths. See [NAS instances](../../validation/nas/nas-schema-mapping.md#pe-nas).
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

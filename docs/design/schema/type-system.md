@@ -172,6 +172,11 @@ An [object set](language-design.md#oc-author) binds protocol keys to members. Pa
 
 [Object rows](language-design.md#ub-author) distinguish uses of the same type. Local and remote endpoints, uplink and downlink or distinct rate roles may share one type. Reverse encoding needs at least member identity and active scope. A type default requires proof that all legal uses share role, direction and key. A single current use cannot establish this.
 
+<a id="pe-types"></a>
+### 2.14 Presence, cardinality and retention · PROPOSED
+
+[Single order](language-design.md#pe-author) preserves field roles. An optional `SEQUENCE OF` can require `SIZE(1)` when present. Absence and an explicit empty list are distinct states. A retention cap does not constrain raw scan length. Scope retention to the governing key and current instance. Never infer wire width from an integer value range.
+
 ## 3. Composite types
 
 | Type | Execution rule | Load check |

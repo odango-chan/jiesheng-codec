@@ -955,6 +955,22 @@ Extend the [contract](../../design/schema/semantic-contracts.md#ub-contract) und
 
 [Experiments](../../validation/nas/nas-schema-mapping.md#ub-tests) supply finite instances and counterexamples only.
 
+<a id="pe-proof"></a>
+### 12.44 Placement elimination · PE-P1–P6 · PROPOSED
+
+The [semantics](../../design/schema/semantic-contracts.md#pe-contract) assume a bounded region and complete field evidence. Use a normative sequential interpretation as reference. The old engine supplies counterexamples only. All obligations remain open.
+
+| ID | Target and method |
+|---|---|
+| PE-P1 | Induct on guarded sequences. Prove exactly one visit per active role after expansion. Substituting tag order for declaration order should yield a counterexample. |
+| PE-P2 | Induct on nested regions. Prove conservative first-consumer analysis. Empty branches and zero iterations must reach the join. Unknown paths cannot authorize remainder consumption. |
+| PE-P3 | Check finite masks. Prove disjointness per origin, explicit spare policy and a single read or write commit. Changing a prefix length must preserve local slices. |
+| PE-P4 | Prove checked length addition cannot overflow. Match counts to strides. Prove suffix preservation after a valid self-delimiting prefix. Corrupt internal lengths may change segmentation. Never assume recovery of the next item. |
+| PE-P5 | Under equal direction, selection key, budget and canonical domain, prove measured length equals written length and reading after writing recovers the value. Prove overrun and truncation publish no partial result. Compare first error location and resource traces. |
+| PE-P6 | Prove ordered receive projection, local skip within a verified interval and independent per-key quotas. Prove idempotence for repeatable projections. Check raw accounting and outer error disposition separately. |
+
+[Finite instances](../../validation/nas/nas-schema-mapping.md#pe-tests) test specific premises only. Later refine Rust plan construction, measurement, reading and writing to these relations.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

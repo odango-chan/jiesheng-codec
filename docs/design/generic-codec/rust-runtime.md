@@ -566,6 +566,13 @@ Reuse the shared indexes for [open items](#ot-runtime). Compile forward key and 
 
 Keep expanded rows, available bounds and successor guards in the compiled plan. Expand ranges only at load time. A runtime frame retains the parent end, list end and segment origin. Restore the parent end after closing a child region. Dispatch completion for empty blocks too. Execute enabled successors once. Measurement follows the same branch. Keep type-specific diagnostic interventions outside the generic runtime. See [compilation constraints](../schema/compilation-design.md#ub-load).
 
+<a id="pe-runtime"></a>
+### 10.33 Shared ordered plan · PROPOSED, NOT_IMPLEMENTED
+
+Rust measurement, writing and reading traverse one [guarded plan](../schema/compilation-design.md#pe-load). Each active frame holds cursor, region end, carrier origin and budget. Measure lengths from values. Check remaining capacity before borrowing a child slice. Commit the child end and restore the parent region. Record the first failing field and absolute offset. Publish no partial value before atomic commit.
+
+No trailer scheduler or old rule export is needed. Keep NAS type-name branches out of the runtime. Diagnostic interventions on the validation branch isolate counterexamples only.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

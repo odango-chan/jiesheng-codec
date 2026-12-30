@@ -869,6 +869,13 @@ domain QosFlowParameter.value type=QosFlowParameterIdentifier otherwise=15 map=3
 
 `3-9:1` 明确指定闭区间和首键。字段号 3 至 9 分别映射到 1 至 7。不得按声明顺序补齐缺号。`on` 依次记录谓词、分类、边界、发送、接收和条款。谓词在限定域解释。必须先确认长度才能跳过。见[计量与限制](../../validation/nas/nas-schema-mapping.zh-CN.md#ub-nas)。
 
+<a id="pe-author"></a>
+### 2.6.32 L · 单一的线缆顺序 · 提案
+
+同一序列只声明一次顺序。有完整布局时，以布局为准。否则按声明顺序将真实 CHOICE 折叠为一个位置。忽略合成的 optional 分组。Protobuf 标签只标识成员。禁止按标签排序。导入渠道必须保留声明顺序。
+
+取消 `Placement`、尾部锚点、段号和回调。无需重建旧规则。保留条件、长度来源、计数来源、位掩码及委托边界。固定宽度优先使用已有类型或使用位置约束。缺少宽度时必须补充证据。参见 [NAS 实例](../../validation/nas/nas-schema-mapping.zh-CN.md#pe-nas)。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。

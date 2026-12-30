@@ -551,3 +551,10 @@ Read optional segments as a contiguous prefix. A later segment implies the earli
 ### 7.19 Relative coordinates and successor positions · PROPOSED
 
 Use [logical block completion](#oc-wire). Apply the contiguous prefix rule only where specified. Independent presence bits can omit an earlier field and retain a later one. Measure segment coordinates from the actual segment start. Declare sequential scalar wire widths explicitly. A value maximum cannot prove width. Each bit of a shared octet needs field, constant or spare evidence. Prove actual consumption separately for delegates and nested structures.
+
+<a id="pe-wire"></a>
+### 7.20 Order and regions · PROPOSED
+
+Lengths typically measure octets. COUNT measures elements. SIZE constrains units of its own type. Check inclusion, bias, alignment and parent limits first. Deriving a count from a fixed stride requires exact division. Check variable items individually. Keep an end per nesting level.
+
+An absent predecessor transfers control directly to the next guard. Skip permitted trailing extensions only within their independently delimited child region. Ignoring cannot repair a length beyond the parent. See [receive projection](semantic-contracts.md#pe-contract).
