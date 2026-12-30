@@ -1,0 +1,12 @@
+\JSsetup{Formal Model and Proof Obligations}{Pending review\quad 9b825fa}
+\JSmetadata{Formal Model and Proof Obligations}{Proof strategy and evidence for the generic codec}{Jiesheng Codec}{28 December 2026}{generic codec, independent specifications, proof obligations, induction, Rust refinement}
+\begin{document}
+\JSreportcover
+\begin{JSabstract}
+A generic codec raises two questions. Does lowering preserve the meaning of a descriptor? Does execution satisfy independent transmission and reception contracts for both valid and invalid inputs? A round trip alone can hide compensating errors.
+
+This plan separates nine obligations, T0–T8. It addresses loading, well-formedness and rejection, then primitive operations, layout and rule interpretation. Composition and induction connect these properties to decoding and encoding. Rust refinement, safety and termination require their own evidence. Each profile also needs descriptor conformance evidence.
+
+At this revision the top-level model and Rust refinement remain open. Existing Lean results apply only within their assumptions and domains. This document specifies the proof plan and review boundary. It makes no claim of completed verification.
+\end{JSabstract}
+\JSfrontblock{Scope and status of the source}

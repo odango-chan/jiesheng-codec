@@ -28,6 +28,15 @@ jobs:
         run: PATH=/usr/bin:$PATH bash build.sh paper
       - name: Check report front matter, citations and long contents
         run: PATH=/usr/bin:$PATH bash build.sh report
+      - name: Check out the proof-plan source at its recorded revision
+        uses: actions/checkout@v4
+        with:
+          ref: 9b825fa3c61c2a7cc7b39a11663bb8852c2178a5
+          path: proof-input
+          persist-credentials: false
+          sparse-checkout: docs/verification/formal
+      - name: Render the bilingual plan and verify running margins
+        run: PATH=/usr/bin:$PATH bash build.sh spec "$GITHUB_WORKSPACE/proof-input/docs/verification/formal"
       - uses: actions/upload-artifact@v4
         with:
           name: jiesheng-theme
@@ -37,4 +46,5 @@ jobs:
             docs/templates/latex-brand/build/specimen/paper-starter.pdf
             docs/templates/latex-brand/build/specimen/report.*.pdf
             docs/templates/latex-brand/build/specimen/article.*.pdf
+            docs/templates/latex-brand/build/specimen/formal.*.pdf
           if-no-files-found: error

@@ -2,6 +2,16 @@
 
 [中文版](README.md)
 
+## Dense specification profile 0.9
+
+[The specification package](jiesheng-spec.sty) is intended for short sections, lists and obligation tables. Use `\usepackage[en]{jiesheng-spec}` or `[zh]`. Body type is 10/13.5 pt with 3 pt paragraph spacing. The `regular` option restores 10.5/15.5 pt with 4 pt spacing. Both use a 170 mm measure and the report cover and abstract. Call `\JScontents` before `\JSmainmatter` to enable return links.
+
+The worked proof plan renders the two [pinned source editions](https://github.com/odango-chan/jiesheng-codec/tree/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/verification/formal) separately. The abstract and navigation are editorial additions. Reconcile differences in sections 2, 3, 12 and 16 against the semantic contract before release. The specimen preserves the historical proof and engineering status.
+
+Run `PATH=/usr/bin:$PATH bash build.sh spec source` here. The download includes the Markdown pair in `source`. In a repository checkout, replace `source` with the absolute path of the pinned revision’s `docs/verification/formal` folder. Only the adapter and front matter are maintained on the template branch. The adapter checks the input revisions and writes `build/specimen/formal.zh-CN.pdf`, `formal.en.pdf` and corresponding `regular.*.pdf` control editions. It handles these two sources offline. For another revision, review source identity, abstract, headings and table structure first.
+
+Checks cover 16 sections, nine obligations, folios, running rules and footer edges. Review identifiers, formulae, citations, dates and status by eye before publication. Font versions can change the layout.
+
 ## Reports and articles 0.8
 
 The [report](report.en.tex) and [short article](article.en.tex) share one package. The report reuses the 0.7 body. The article studies decoder termination. Both have separate Chinese source files.

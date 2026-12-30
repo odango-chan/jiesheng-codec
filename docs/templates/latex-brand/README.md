@@ -2,6 +2,16 @@
 
 [English](README.en.md)
 
+## 密集技术规范 0.9
+
+[密集版样式](jiesheng-spec.sty) 适合多节、长列表和证明义务表。用 `\usepackage[zh]{jiesheng-spec}` 或 `[en]`。正文 10/13.5 pt，段距 3 pt。增加 `regular` 选项可恢复 10.5/15.5 pt 与 4 pt 段距。两种配置均固定 170 mm 版心，封面和摘要沿用技术报告版。调用 `\JScontents` 后再调用 `\JSmainmatter`，内页可返回目录。
+
+《形式化模型与证明义务》试排使用 [固定修订的原稿](https://github.com/odango-chan/jiesheng-codec/tree/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/verification/formal)。中英文各自排印。原稿以该修订为准。前置摘要和导航为编辑所加。第 2、3、12、16 节有版本差异，发布前须对照语义合同核对。试排不更新证明或工程状态。
+
+在本目录运行 `PATH=/usr/bin:$PATH bash build.sh spec source`。下载包中的 `source` 含两份原始 Markdown。使用仓库时，以该提交中 `docs/verification/formal` 的绝对路径代替 `source`。模板分支仅保存适配脚本和编辑摘要。脚本检查原稿版本，生成 `build/specimen/formal.zh-CN.pdf` 与 `formal.en.pdf`，并为两种语言生成相同内容的 `regular.*.pdf` 对照样张。这是专用于这组原稿的离线转换脚本。换稿需复核源版本、摘要、标题和表格结构。
+
+校验覆盖 16 节、9 项证明义务、页码、页眉横线和页脚边界。正式发布时还应人工检查代码断行、公式、引文目标、原稿日期与状态。不同字体版本可能改变行数与分页。
+
 ## 论文与技术报告 0.8
 
 [长报告](report.zh-CN.tex) 与 [短论文](article.zh-CN.tex) 使用同一个样式包。长报告沿用 0.7 的正文。短论文以容器解码的终止性为例。两种版式各有一份独立的英文源文件。
