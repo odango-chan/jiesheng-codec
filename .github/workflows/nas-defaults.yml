@@ -393,6 +393,7 @@ jobs:
           if grep -q '^N-OBS ' ../q-0.log; then exit 1; fi
           RX_Q=../../docs/validation/nas/p-q-adjudication.csv ../q ../T/gen/p-bound.pb ../T/gen/p-bound.pb
           /usr/bin/python3 -u "../../$P/result_q.py" ../../docs/validation/nas/p-q-adjudication.csv
+          /usr/bin/python3 -u "../../$P/budget_r.py"
           /usr/bin/python3 -u "../../$P/overlay_r.py"
           cp "../../$P/driver_r.go" cmd/q/
           go build -overlay=../T/gen/r.json -o ../r ./cmd/q

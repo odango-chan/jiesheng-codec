@@ -6,6 +6,14 @@ import(
     nas "github.com/odango-chan/nas-codec"
 )
 func auditR(a *nas.Schema){
+    // First to last within a list. Same QRI, opposite operation order.
+    for _,hex:=range []string{"2e0100cb7a000801000140010001c0","2e0100cb7a0008010001c001000140"} {
+        w:=bytesQ(hex)
+        d,err:=a.Decode(w,nas.DecodeOptions{});must(err)
+        b,err:=a.Encode(d.Message,nas.EncodeOptions{});must(err)
+        requireO(bytes.Equal(b,w),"rule order",hex)
+        fmt.Println("R-order",hex)
+    }
     base:=bytesQ("7e00420101")
     suffix:=bytesQ("4b0101")
     ctrl,err:=a.Decode(joinQ(base,suffix),nas.DecodeOptions{});must(err)
