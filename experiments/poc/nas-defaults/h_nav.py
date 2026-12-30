@@ -4,7 +4,7 @@ from pathlib import Path
 from collections import Counter
 from google.protobuf.descriptor_pb2 import FileDescriptorSet
 from relation_lsp import Client,cache,files
-out=Path(sys.argv[1]).resolve()/'L/gen'
+out=Path(sys.argv[1]).resolve()/'M/gen'
 models={};lines=[];requests=[]
 for fd in FileDescriptorSet.FromString((out/'all.pb').read_bytes()).file:
     if fd.name not in files:continue

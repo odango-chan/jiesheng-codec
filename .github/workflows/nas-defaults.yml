@@ -56,6 +56,11 @@ jobs:
           /usr/bin/python3 -u "$P/placements.py" trial
           /usr/bin/python3 -u "$P/linear.py" trial
           /usr/bin/python3 -u "$P/bounded.py" trial
+      - name: Compile M without author layouts
+        run: |
+          /usr/bin/python3 -u "$P/sequence.py" trial migrate
+          /usr/bin/python3 -u "$P/sequence.py" trial build
+          /usr/bin/python3 -u "$P/sequence.py" trial verify
       - name: Publish declarations and stubs
         if: always() && hashFiles('trial/G/gen/bits.json') != ''
         uses: actions/upload-artifact@v6
@@ -67,6 +72,9 @@ jobs:
             trial/H/gen/sources.csv
             trial/I/*.in
             trial/J/*.in
+            trial/M/*.in
+            trial/M/gen/*.csv
+            trial/M/gen/plan.json
             trial/L/*.in
             experiments/poc/nas-defaults/widths.in
             trial/L/gen/*.csv
@@ -81,12 +89,12 @@ jobs:
             trial/*/decl.csv
       - name: Python definitions
         if: success()
-        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py L
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py M
       - name: Verify navigation from generated group index
         run: /usr/bin/python3 -u "$P/h_nav.py" trial
       - name: Buf definitions
         if: success()
-        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf L
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf M
       - name: Check 94 declarations against G and exercise local domains
         run: /usr/bin/python3 -u "$P/list_domains.py" trial
       - uses: actions/checkout@v5
@@ -134,6 +142,7 @@ jobs:
           JOINT=1 JOINTFILE=../J/gen/frames.csv ../named ../J/gen/fixed.pb ../J/gen/fixed.pb ../corpus/testdata/nas-codec/samples.csv > ../named.log
           sed -n -e 's/^OBS /NAMED /p' -e 's/^I-DETAIL /WHYFIX /p' ../named.log
           /usr/bin/python3 -u "../../$P/trace_l.py"
+          /usr/bin/python3 -u "../../$P/trace_l.py" T
           go build -overlay=../L/gen/trace.json -o ../trace ./cmd/comparew
           JOINT=1 JOINTFILE=../J/gen/frames.csv ../trace ../J/gen/fixed.pb ../J/gen/fixed.pb ../corpus/testdata/nas-codec/samples.csv | grep '^L-TRACE'
           for exe in load rel; do
@@ -196,6 +205,10 @@ jobs:
           grep -E '^OBS (t6-control|aa-inline|ep-ctrl|ep-[UD] (35|36|65) )' ../open.log
           grep -q '^OBS aa-inline 160 exact' ../open.log
           grep -q '^OBS aa-inline 161 exact' ../open.log
+          echo "M differential"
+          DELTA=record ../rel ../L/gen/width.pb ../L/gen/width.pb "${args[@]}" > ../ml.log
+          DELTA=compare ../rel ../T/gen/width.pb ../T/gen/width.pb "${args[@]}" > ../mt.log
+          grep '^L-DIFF' ../mt.log | sed 's/L-DIFF/M-DIFF/'
           for kind in J; do
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
@@ -284,4 +297,4 @@ jobs:
             trial/open.log
             trial/policy.log
             trial/H/gen/*.csv
-            trial/L/gen/open_navigation.py
+            trial/M/gen/open_navigation.py

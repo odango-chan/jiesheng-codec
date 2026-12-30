@@ -1,7 +1,7 @@
 from pathlib import Path
 import sys,json
 from google.protobuf.descriptor_pb2 import FileDescriptorSet
-gen=Path('../L/gen').resolve()
+gen=Path('../'+sys.argv[1]+'/gen').resolve() if len(sys.argv)>1 else Path('../L/gen').resolve()
 sys.path.insert(0,str(gen))
 from nascodec.v1 import nas_options_pb2 as n
 ds=FileDescriptorSet.FromString((gen/'native.pb').read_bytes())

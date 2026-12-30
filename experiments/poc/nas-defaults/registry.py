@@ -19,7 +19,7 @@ def catalog(pairs):
         key=symbol(rid,kind)
         if rid in names or key in names.values(): raise ValueError(rid)
         names[rid]=key
-    assert len(names) in (823,833)
+    assert len(names) in (618,823,833)
     rank=sorted(names.values(),key=lambda x:(not x.startswith(('D_','L_')),x))
     return names,{k:i for i,k in enumerate(rank,1)}
 
@@ -68,7 +68,9 @@ def publish(src,root):
     return re.sub(r'^    publish: \w+\n','',src,flags=re.M)
 
 def generate(src,root):
-    src=publish(src,root)
+    if root.parent.name=='M':
+        for file in base.files:shutil.copyfile(root.parent/(file+'.in'),root/file)
+    else:src=publish(src,root)
     # "target" is an authoring-only extension of a Registry row in .in.
     uses=defaultdict(list)
     def take(m):
@@ -165,7 +167,7 @@ def inspect(out):
     rules=nas_rules_pb2.DESCRIPTOR.GetOptions().Extensions[n.nas_file].rules
     labels={r.id:n.NasRuleKind.Name(r.kind).removeprefix('NAS_RULE_KIND_') for r in rules}
     names,rank=catalog(labels.items())
-    bare=out.parent.name=='L'
+    bare=out.parent.name in ('L','T')
     total=823 if bare else 833
     assert len(rules)==len(labels)==total
     assert dict(c.Rules.Key.items())==dict(rank,NO_RULE=0)
@@ -185,7 +187,7 @@ def inspect(out):
     if out.parent.name=='H':
         from domains import derive
         domains=derive(fields,rules,l,c,n,out)
-    if out.parent.name in ('I','J','L'):
+    if out.parent.name in ('I','J','L','T'):
         from objects import derive
         domains=derive(fields,rules,l,c,n,out)
     class Resolve(b.Resolve):

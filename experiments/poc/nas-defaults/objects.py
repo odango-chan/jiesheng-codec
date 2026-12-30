@@ -94,7 +94,7 @@ def derive(fields,rules,lib,c,n,out,check=True):
     for a in lib.DESCRIPTOR.GetOptions().Extensions[lib.DOMAIN]:
         assert a.group in groups and a.group not in domain
         domain[a.group]=a
-    unified=out.parent.name in ('J','L')
+    unified=out.parent.name in ('J','L','M','T')
     assert len(domain)==(13 if unified else 9) and len(groups)==35
     parents=defaultdict(set)
     for f in fields.values():
@@ -133,6 +133,11 @@ def derive(fields,rules,lib,c,n,out,check=True):
                     v=lay.steps[i+1]
                     assert s.octets==1 and v.kind==n.NAS_LAYOUT_STEP_KIND_ONE_OF_VARIANT and v.field==s.field
                     octets.add((lay.element_message,s.field))
+    if out.parent.name=='M':
+        for line in (out.parent/'facts.in').read_text().splitlines():
+            if line.endswith(' tag8'):
+                owner,key=line.split()[0].split('.')
+                octets.add((P+owner,key))
     plan={};keys={};facts=[];proof=[];counts=Counter()
     for name,g in sorted(groups.items()):
         a=domain.get(name,lib.Domain())
