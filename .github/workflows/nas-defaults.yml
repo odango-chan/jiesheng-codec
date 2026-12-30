@@ -400,6 +400,8 @@ jobs:
           ACTIVE_Q=1 DELTA=compare ../r ../T/gen/p-bound.pb ../T/gen/p-bound.pb "${args[@]}" ../T/gen/p.csv > ../r-replay.log
           LC_ALL=C sort ../q-1.log > ../q.sorted
           LC_ALL=C sort ../r-replay.log | diff -u ../q.sorted -
+          test "$(grep -c '^RX-identity ' ../r-replay.log)" = 638
+          /usr/bin/python3 -u "../../$P/procedure_r.py" ../../docs/validation/nas
           cp ../q-trace.csv ../r-previous.csv
           RX_R=1 ../r ../T/gen/p-bound.pb ../T/gen/p-bound.pb
           RX_Q=../../docs/validation/nas/p-q-adjudication.csv ../r ../T/gen/p-bound.pb ../T/gen/p-bound.pb

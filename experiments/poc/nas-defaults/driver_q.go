@@ -40,6 +40,11 @@ func campaignQ(a *nas.Schema,w []byte)(*nas.Decoded,error){
         if h:=eligibleQ(w);h>0 {
             v,t,e:=a.DecodeQ(w,h,bigQ);must(e)
             fmt.Printf("Q-active %x %s %x\n",w,t.Code,v.Additional)
+            // A gain over P lacks a successful baseline PB. Compare Q and R
+            // directly, including recovered re-encoding and diagnostic evidence.
+            base,err:=a.Encode(v.Base.Message,nas.EncodeOptions{});must(err)
+            sent,usage,err:=v.EmitQ(base,h,bigQ);must(err)
+            fmt.Printf("RX-identity %x %x %x %d %v %x %v\n",w,marshal(v.Base.Message),v.Base.Wire,v.Cursor,t,sent,usage)
             return v.Base,nil
         }
     }
