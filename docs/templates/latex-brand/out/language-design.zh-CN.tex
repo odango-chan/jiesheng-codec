@@ -173,16 +173,20 @@
 
 \newcommand{\jsrepo}{\sffamily\fontsize{8pt}{10pt}\selectfont\color{muted}%
   jiesheng-codec\,\textperiodcentered\,dev}
-\newcommand{\jslogofull}{\raisebox{-0.42\height}{\includegraphics[height=0.86cm]{brand-lockup.pdf}}}
+% 页眉字标：按 9pt 页眉文字的大写高度垂直居中
+\newcommand{\jslogofull}{%
+  \raisebox{\dimexpr 0.34em-0.5\height\relax}{\includegraphics[height=0.86cm]{brand-lockup.pdf}}%
+}
 % 页脚微型标：按 8pt 数字的大写高度（约 0.36em 半高）垂直居中
 \newcommand{\jslogomicro}{%
   \raisebox{\dimexpr 0.36em-0.5\height\relax}{\includegraphics[height=0.38cm]{brand-micro.pdf}}%
 }
 
 \newcommand{\jsheaderleft}[1]{%
-  \jslogofull
-  \hspace{7pt}{\color{jsqinghui}\rule[-0.15em]{0.5pt}{1.3em}}\hspace{7pt}%
-  {\sffamily\bfseries\fontsize{9pt}{11pt}\selectfont\color{jscangdai}#1}%
+  {\sffamily\fontsize{9pt}{11pt}\selectfont
+    \jslogofull
+    \hspace{7pt}{\color{jsqinghui}\rule[-0.34em]{0.5pt}{1.35em}}\hspace{7pt}%
+    \bfseries\color{jscangdai}#1}%
 }
 \newcommand{\jsfooter}{%
   {\sffamily\fontsize{8pt}{10pt}\selectfont\color{ink}%
@@ -200,7 +204,7 @@
 % 首页：页眉只放品牌字标与仓库标识，避免与居中大标题重复
 \fancypagestyle{plain}{%
   \fancyhf{}%
-  \fancyhead[L]{\jslogofull}%
+  \fancyhead[L]{{\sffamily\fontsize{9pt}{11pt}\selectfont\jslogofull}}%
   \fancyhead[R]{\jsrepo}%
   \fancyfoot[C]{\jsfooter}%
   \renewcommand{\headrulewidth}{0.4pt}%
