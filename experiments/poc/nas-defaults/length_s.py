@@ -218,12 +218,12 @@ vectors=0
 for bits in sorted({i for row in relations for i in row[11] if i}):
     cap=capacity(bits)
     domain=range(cap+2) if bits<=16 else [0,1,cap-1,cap,cap+1]
-    for n in domain:
+    for candidate_size in domain:
         for h,s in ((0,0),(1,2),(3,0),(6,0),(22,0)):
-            for r in (0,h+n+s-1,h+n+s,h+n+s+1,65535):
+            for r in (0,h+candidate_size+s-1,h+candidate_size+s,h+candidate_size+s+1,65535):
                 if r<0:continue
-                expected=n.bit_length()<=bits and h+n+s<=r
-                assert check_size(r,h,s,bits,n)==expected
+                expected=candidate_size.bit_length()<=bits and h+candidate_size+s<=r
+                assert check_size(r,h,s,bits,candidate_size)==expected
                 vectors+=1
     print('S-oracle',bits,cap,len(domain))
 print('S-composition',vectors)
@@ -274,3 +274,15 @@ for root,m in base.items():
     if m.options.HasExtension(n.nas_message) or ie(m):walkRefs(root,(),[],root)
 write('paths','root path owner rule',paths)
 print('S-paths',len(paths),len({p[-1] for p in paths}),len({p[0] for p in paths}))
+assert len({p[-1] for p in paths})==82
+assert len(graph)>=1 and sum(map(len,graph.values()))==737
+assert sum(x[3] for x in sizes)==34
+assert Counter(x[11][0] for x in relations if x[13]=='static')=={4:2,6:1,8:48,16:26,24:2}
+assert len(edges)==932 and len(branches)==32
+assert sum(ends['P',i,True] for i in (0,1))==797
+# Independent upper envelopes. No identifier syntax is inferred from the carrier.
+for width in (8,16):
+    outer=capacity(width)
+    assert residual(outer,22,0)==(233 if width==8 else 65513)
+    assert 20+min(254,residual(outer,20,0))==(255 if width==8 else 274)
+assert residual(65535,3,0)==65532 and residual(65535,6,0)==65529
