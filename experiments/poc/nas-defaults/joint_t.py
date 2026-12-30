@@ -1,0 +1,244 @@
+"""T: bounded projections. Never treat a graph path as a satisfying assignment."""
+from collections import Counter, defaultdict
+from pathlib import Path
+from functools import lru_cache
+import csv
+
+def table(path):
+    with open(path, encoding='utf-8-sig') as fh:
+        return list(csv.DictReader(fh))
+
+def write(name,header,rows):
+    with open('../s-t-'+name+'.csv','w',newline='') as fh:
+        out=csv.writer(fh)
+        out.writerow(header.split())
+        out.writerows(rows)
+
+docs=Path('../../docs/validation/nas')
+def pair(r):
+    return r['owner'],r['field']
+listed={pair(r):r for r in table(Path(__file__).with_name('repeated-v8.csv'))}
+refs={(r['message'],r['field']):r for r in table(docs/'delegated-structure-registry-v8.csv')}
+rules={r['rule_id']:r for r in table(docs/'schema-rules-v8.csv') if r['kind']=='DELEGATED_STRUCTURE'}
+types={r['owner']:r for r in table('../s-types.csv')}
+fields={pair(r):r for r in table('../s-fields.csv')}
+sites={pair(r):r for r in table('../s-sites.csv')}
+meta={pair(r):r for r in table('../s-lists.csv')}
+assert len(fields)==1930 and len(types)==461 and set(meta)==set(listed)
+assert len(refs)==123 and len(rules)==115 and set(rules)=={r['rule_id'] for r in refs.values()}
+assert {k:r['delegate'] for k,r in fields.items() if r['delegate']}=={k:r['rule_id'] for k,r in refs.items()}
+assert len(sites)==427
+children=defaultdict(list)
+for k,r in fields.items():
+    children[k[0]].append((k,r['target']))
+def name(k):return '.'.join(k)
+@lru_cache(None)
+def under(owner):
+    out=set()
+    for k,target in children[owner]:
+        if k in refs or k in listed:out.add(k)
+        if target in types:out.update(under(target))
+    return frozenset(out)
+
+# Each cap below assumes an active octet-progressing branch. Unmodelled
+# siblings cost zero in this relaxation. Never assume a successful delegate.
+widths={3:17,4:2,7:2,8:2,10:3,11:6,12:4,13:9,14:9,15:12,16:12,17:3,
+        23:16,26:9,27:4,28:3,30:5,35:7,36:3,37:6,39:4,41:2,42:10,44:2,
+        47:5,48:16,49:7,53:3,55:4,56:12,58:3,59:3,62:4,64:2,66:3,67:2,
+        74:2,75:4,76:4,77:4,78:4,81:8,83:6,84:2}
+# Additional local inequalities. Port projections assume a nonempty ID.
+local={1:252,2:250,3:250,4:250,75:248,76:232,77:248,78:248}
+paths=defaultdict(list)
+def visit(owner,parts,cap,stack,guards,lists,scope):
+    assert owner not in stack
+    for k,target in children[owner]:
+        r=fields[k]
+        branch=guards
+        if r['kind']=='CHOICE arm':
+            branch=guards+[owner+'#'+r['group']+'='+k[1]]
+        here=parts+[k[1]]
+        bound=cap
+        if k in sites:
+            bound=int(sites[k]['S_site_max'])
+            if target=='EapMessage':bound=1500
+        if k in listed or k in refs:
+            paths[k].append((scope,'.'.join(here),bound,'|'.join(branch),'|'.join(lists)))
+        if target in types:
+            visit(target,here,bound,stack+(owner,),branch,lists+([name(k)] if k in listed else []),scope)
+for root,t in types.items():
+    if t['kind']=='helper':continue
+    cap=int(t['S_Vmax']) if t['S_Vmax'] else None
+    visit(root,[root],1500 if root=='EapMessage' else cap,(),[],[],t['kind'])
+
+def ceiling(k,cap):
+    if k not in listed or listed[k]['class']=='E':return ''
+    r=listed[k]
+    idx=int(r['id'])
+    hi=r['active_items'].split('..')[-1]
+    candidates=[int(hi)] if hi.isdigit() else []
+    for v in (cap,local.get(idx)):
+        if v is not None:candidates.append(v//widths.get(idx,1))
+    return min(candidates) if candidates else ''
+details=[]
+for k in sorted(set(refs)|set(listed)):
+    for scope,path,cap,guards,parents in paths[k]:
+        details.append([name(k),scope,path,cap,guards,parents,ceiling(k,cap)])
+write('paths','field scope path enclosing_octets choice_arms parent_lists conditional_item_ceiling',details)
+print('T-paths',len(details),Counter(r[1] for r in details),[name(k) for k in [*refs,*listed] if not paths[k]])
+def nested(k,collection):
+    return sorted(under(fields[k]['target']) & collection.keys())
+def count(k,scope):
+    return sum(p[0]==scope for p in paths[k])
+def group(k):
+    evidence=rules[refs[k]['rule_id']]['delegation_evidence']
+    shape=rules[refs[k]['rule_id']]['shape']
+    if evidence=='trace_nested':return shape
+    if evidence=='outer_TV-1':return 'shared-low-nibble'
+    if evidence=='outer_TV-3':return 'fixed-TV'
+    if evidence.startswith('outer_'):return 'framed'
+    return evidence
+delegates=[]
+for k,d in refs.items():
+    rid=d['rule_id']
+    owners=sorted({s for p in paths[k] for s in p[4].split('|') if s})
+    delegates.append([rid,name(k),d['readiness'],group(k),d['bit_width'],rules[rid]['shape'],
+                      count(k,'message'),count(k,'IE'),'|'.join(owners),d['delegated_specification'],
+                      d['delegated_clause'],d['boundary_spec_ref']])
+write('delegates','rule field readiness evidence local_bits source_shape message_paths IE_paths parent_lists owner clause boundary',delegates)
+print('T-delegates',Counter(r[3] for r in delegates),sum(bool(r[8]) for r in delegates),
+      len({r[0] for r in delegates if r[8]}))
+lists=[]
+for k,r in listed.items():
+    i=int(r['id'])
+    dependencies=nested(k,refs)
+    inherited=[p[2] for p in paths[k] if p[2]!=None]
+    cap=max(inherited,default=None)
+    limit=ceiling(k,cap)
+    flags=[]
+    if r['class']=='E':flags.append('decoder-evidence')
+    if r['class']=='U':flags.append('unsettled')
+    if r['class']=='B':flags.append('branch')
+    if r['class']=='D':flags.append('receive-disposition')
+    if any(refs[x]['readiness']=='INCOMPLETE' for x in dependencies):flags.append('incomplete-child')
+    if i in (70,71):flags.append('incomplete-layout')
+    if i==27:flags.append('zero-conflict')
+    lists.append([i,name(k),r['clause'],r['gate'],r['active_items'],meta[k]['SIZE'],r['count_rule'],
+                  r['framing'],count(k,'message'),count(k,'IE'),cap,widths.get(i,1) if i!=94 else '',
+                  local.get(i),limit,'|'.join(map(name,nested(k,listed))),
+                  '|'.join(sorted({refs[z]['rule_id'] for z in dependencies})),'|'.join(flags)])
+write('lists','id field clause guard active SIZE counter termination message_paths IE_paths outer_max min_charge local_budget conditional_count_max child_lists delegates caveats',lists)
+print('T-lists',Counter(r[16] for r in lists),sum(bool(r[15]) for r in lists),
+      sum(bool(r[14]) for r in lists),sum(bool(r[6]) for r in lists),sum(r[13]!='' for r in lists))
+assert len(lists)==94 and sum(bool(r[6]) for r in lists)==29
+for row in lists:
+    if row[0] in local or row[13]=='':print('T-count',*row[:14])
+
+ledger=table(docs/'s-t-endpoints.csv')
+index={(r['path'],r['side']):r for r in ledger}
+actual={}
+for k,r in sites.items():
+    for side in ('min','max'):
+        left,right=r['S_type_'+side],r['S_site_'+side]
+        if left!=right:actual[name(k),side]=(r['type'],left,right)
+assert len(actual)==len(index)==len(ledger)==54
+assert actual=={k:(r['type'],r['S_type'],r['S_site']) for k,r in index.items()}
+assert len(set(r['path'] for r in ledger))==48
+joint=[]
+for r in ledger:
+    k=tuple(r['path'].split('.'))
+    d=nested(k,refs)
+    ids=sorted({refs[z]['rule_id'] for z in d})
+    ls=nested(k,listed)
+    joint.append([r['path'],r['side'],r['decision'],sites[k]['S_capacity'],r['S_site'],
+                  '|'.join(ids),'|'.join(map(name,ls))])
+write('endpoints','path side decision capacity S_site delegate_rules descendant_lists',joint)
+print('T-endpoints',Counter(r[2] for r in joint),Counter((bool(r[5]),bool(r[6])) for r in joint))
+# Finite structural length sets. The three TAI encodings carry k logical
+# identities in one region. Index by logical count to prevent overspending.
+tai=[{0}]+[set() for _ in range(16)]
+for total in range(1,17):
+    for k in range(1,total+1):
+        tai[total].update(x+y for x in tai[total-k] for y in (4+3*k,7,1+6*k))
+t=set.union(*tai[1:])
+assert min(t)==7 and max(t)==112 and 8 not in t
+ss={2,3,5,6,9}
+ladn={2+d+v for v in t for d in range(1,101)}
+def sums(label,items,limit,zero):
+    row={0}
+    union=set(row) if zero else set()
+    for n in range(1,limit+1):
+        row={x+y for x in row for y in items}
+        union.update(row)
+        sizes.append([label,n,min(row),max(row),len(row),'|'.join(map(str,sorted(set(range(min(row),max(row)+1))-row)))])
+    print('T-domain',label,min(union),max(union),len(union),'holes',sorted(set(range(min(union),max(union)+1))-union)[:18])
+    return union
+sizes=[]
+for i,row in enumerate(tai[1:],1):
+    sizes.append(['TAI',i,min(row),max(row),len(row),'|'.join(map(str,sorted(set(range(min(row),max(row)+1))-row)))])
+assert max(sums('requested-or-allowed',ss,8,False))==72
+assert max(sums('configured-or-pending',ss,16,False))==144
+assert sums('LADN',ladn,8,True)=={0,*range(10,1713)}
+assert sums('PLMN',{3},85,True)==set(range(0,256,3))
+assert sums('reactivation-pairs',{2},256,False)==set(range(2,513,2))
+assert max(sums('alternative-positive',{x+y for x in ss for y in ss},8,False))==144
+write('domains','projection count min max cardinality gaps',sizes)
+print('T-TAI',len(t),sorted(set(range(7,113))-t))
+# Independent wire witnesses. The aggregate TAI cap concerns identities,
+# even when consecutive identities do not consume additional octets.
+tais=b''.join(b'\x00\x00\xf1\x10'+i.to_bytes(3,'big') for i in range(1,17))
+assert len(tais)==112
+values=[]
+for i in range(8):
+    dnn=b'\x31'+bytes([97+i])*49+b'\x31'+b'b'*49
+    values.append(bytes([len(dnn)])+dnn+bytes([len(tais)])+tais)
+assert len(b''.join(values))==1712
+# 8-bit definition region minus precedence, category, criteria length,
+# component type and count. Every additional sibling spends that same budget.
+for cost,bound in [(1,250),(17,14),(2,125)]:
+    assert 5+cost*bound<=255<5+cost*(bound+1)
+assert (255-5)//18==13
+# Non-3GPP device: include each port count iff that list is active.
+# Enumerate both the original six-bit and the seven-bit candidates.
+cases=[]
+for width in (6,7):
+    for ident in range(1,1<<width):
+        for mode,v4,v6 in [('IPv4',0,0),('IPv4',4,0),('IPv6',0,16),('IPv6',0,17),
+                           ('dual',0,16),('dual',0,17),('dual',4,16),('dual',4,17)]:
+            columns=2 if mode=='dual' else 1
+            fixed=2+ident+v4+v6+columns
+            upper=(255-fixed)//4
+            # Construct all active splits at the frontier and one beyond.
+            for total in [upper,upper+1]:
+                for a in (range(1,total) if columns==2 else [total if mode=='IPv4' else 0]):
+                    b=total-a
+                    def ports(q):
+                        return bytes([q])+b''.join(i.to_bytes(2,'big')*2 for i in range(1,q+1)) if q else b''
+                    flags=(2+bool(v4) if mode=='IPv4' else 2+int(v6==17) if mode=='IPv6'
+                           else (1 if v4 else 2)+4+(8 if v6==16 else 16)+32)
+                    body=bytes([ident])+b'a'*ident+bytes([flags])+bytes(v4)+ports(a)+bytes(v6)+ports(b)
+                    assert (len(body)<=255)==(total==upper)
+                    if total==upper:
+                        raw=bytes([len(body)])+body
+                        end=raw[0]+1
+                        cursor=2+raw[1]+1+v4
+                        if a:cursor+=1+4*raw[cursor]
+                        cursor+=v6
+                        if b:cursor+=1+4*raw[cursor]
+                        assert cursor==end==len(raw)
+            cases.append([width,ident,mode,v4,v6,upper,fixed+4*upper,upper+1,fixed+4*(upper+1)])
+write('ports','width id_octets form IPv4 IPv6 sum_max body_octets next_count next_body',cases)
+print('T-ports',len(cases),[r for r in cases if r[0]==7 and r[1] in (1,127)])
+
+def device(w,width):
+    # One entry in the suspension branch, with no connection information.
+    if not w or w[0]!=len(w)-1 or len(w)<2:return 'outer'
+    n=w[1]&((1<<width)-1)
+    if n!=len(w)-2:return 'residue-or-short'
+    return 'bounded'
+for width in (6,7):
+    for size in (1,63,64,127,128):
+        raw=bytes([size+1,size])+b'a'*size
+        assert (device(raw,width)=='bounded')==(size<1<<width)
+        assert device(raw[:-1],width)=='outer'
+        assert device(raw+b'\0',width)=='outer'
+        print('T-id',width,size,device(raw,width))

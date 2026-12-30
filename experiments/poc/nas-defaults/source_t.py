@@ -97,3 +97,5 @@ for f in files:
 print('T-stubs identical')
 py(dst,'M')
 buf(dst,'M')
+
+subprocess.run([sys.executable, str(Path(__file__).with_name('figure_t.py'))],check=True)

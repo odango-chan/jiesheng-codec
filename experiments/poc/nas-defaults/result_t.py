@@ -77,3 +77,5 @@ for sign,delta in [('-',old-new),('+',new-old)]:
     for line in sorted(delta)[:10]:
         print('T-observation',sign,line[:240])
 print('T-replay',sum(new.values()),sum(l.startswith('RX-identity ') for l in new.elements()))
+
+subprocess.run([sys.executable, str(Path(__file__).with_name('joint_t.py'))],check=True)
