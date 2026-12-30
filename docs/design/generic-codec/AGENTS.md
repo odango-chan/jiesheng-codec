@@ -262,6 +262,14 @@ The design is not ready for implementation until every required item is either f
 
 Lean theorem completion is not required for this engineering design gate. Do not overfit the design to Lean syntax. Keep the mathematical definitions precise enough to guide implementation and permit later formalization.
 
+## 13.1 Language V1 convergence
+
+Treat finite expressibility, unambiguous composition, independent semantic contracts and deterministic compilation as the Language acceptance criteria. Use NAS/NEWNAS and PFCP evidence according to the approved scope. No requirement to eliminate every redundant occurrence constraint, SIZE, explicit bound, or duplicate declaration. Such authoring changes are non-blocking if a correct explicit expression already exists.
+
+At the end of the current audit round, consolidate findings by failure of expressibility, generic semantics/compilation, protocol-profile correctness, or authoring convenience. Preserve exact evidence and justified exclusions. Resolve in-scope correctness blockers before review. Defer purely textual simplification. Freeze only after the overall review and Owner decision. After freeze, reopen Language only for a demonstrated expressiveness gap or semantic counterexample.
+
+Use the assurance-layer structure in `../../verification/formal/formal-verification.md` and preserve the existing traceability IDs.
+
 ## 14. Required status language
 
 Use these states precisely:

@@ -2,6 +2,15 @@
 
 定义语言命名、ASN.1 映射、Protobuf 表达及作者扩展。类型执行合同见[类型体系](type-system.zh-CN.md)；Language 到 Rust 实现设计及形式化义务的映射见[对应关系设计](language-implementation-proof.zh-CN.md)。迁移阶段保留原章节编号。
 
+<a id="language-v1-convergence"></a>
+## 0. Language V1 收敛与范围
+
+Language 必须能无歧义地表达声明的协议需求域。必须具备可组合语义和确定性编译。正确的显式声明已经足够。等价写法更短属于书写优化，不是 Language 验收条件。
+
+将发现分为表达能力缺口、通用语义或编译缺陷、协议 Profile 缺陷，以及纯书写优化。关闭范围内的正确性阻塞项，或明确有依据的支持域排除。纯书写优化后置。分别统计语法种类、声明数量、语义覆盖和物理 Plan 规模。
+
+申请 V1 冻结前，整体复审 Language、类型体系、编码规则、语义合同、编译设计与 Runtime 合同。NAS 证据支持 NAS 范围内的充分性。其他协议的主张需要各自证据。冻结须经独立整体评审及 Owner 明确接受。冻结后仅因有证据的表达缺口或语义反例重新打开语法或语义设计。见[证明分层](../../verification/formal/formal-verification.zh-CN.md#assurance-layers)。
+
 ## 1. Option 命名与作用域
 
 候选规范：协议 Option 及编码格式采用大写（BITS、M、C、O、TLV、LV_E）；业务字段使用 snake_case。定义位于 nas package，消息位于 nas 或其子 package 时，在显式 import 后优先使用非限定名称，例如 `(BITS)`、`(M).TLV`。其他 package 使用限定名称。不引入自定义语法糖。

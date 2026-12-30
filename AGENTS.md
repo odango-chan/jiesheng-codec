@@ -19,6 +19,14 @@ The project is in design/reconciliation only. Do not start or expand Rust produc
 
 Lean formalization is optional future assurance. It is not a prerequisite for engineering-design completion.
 
+## Design convergence and assurance
+
+- NAS is the first validation target. Optimize the generic Language for sufficient, unambiguous, composable semantics. Do not make minimal NAS authoring size, option count, or character count a freeze criterion.
+- Classify each remaining finding as a Language expressiveness gap, generic semantic/compilation defect, protocol-profile conformance defect, or authoring-only improvement. The first three block acceptance when they affect the declared supported scope and lack a justified disposition. Authoring-only improvements are non-blocking backlog items.
+- Freeze Language V1 only after whole-design review and explicit Owner acceptance. After freeze, reopen it only for an evidenced expressiveness gap or semantic counterexample, not for shorter Schema spelling.
+- Formal assurance separates Language adequacy, per-Profile conformance, compilation correctness, and concrete implementation refinement. Compose these claims for scoped end-to-end correctness. Preserve existing theorem IDs and evidence. A bounded test or CI pass is not a proof.
+- Design and proof-obligation discovery may proceed concurrently. This does not authorize production implementation or require Lean completion before engineering-design acceptance. See `docs/verification/formal/formal-verification.md`.
+
 ## Instruction hierarchy
 
 1. This file: repository-wide invariants and phase gate.

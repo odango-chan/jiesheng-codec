@@ -20,6 +20,18 @@ Define how properties of the generic Codec design are stated, decomposed, and ev
 8. The canonical traceability ledger under `traceability/`.
 9. Dated reviews/audits and superseded proposals under `reviews/` and `history/`.
 
+## Assurance decomposition
+
+Organize claims by what is being established, not by the NAS authoring experiment that discovered them:
+
+1. Language adequacy: expressibility for a stated independent requirement domain; unambiguous well-formed composition and abstract semantics.
+2. Profile conformance: independently grounded protocol model versus a specific Schema/Profile, including direction, supported/excluded domains, reception and delegation.
+3. Compilation correctness: preservation under Descriptor ingestion, lowering, instantiation and optimization; rejection, observable errors and logical resource behavior.
+4. Implementation refinement: actual Rust symbols/revisions refine the accepted abstract plan and operation contracts, with explicit trust boundaries and Python/FFI correspondence.
+5. End-to-end correctness: composition of the four layers under compatible domains, assumptions and evidence; not a separate duplicate theorem family.
+
+Retain T0–T8, F01–F08 and existing feature-level IDs. Classify each obligation by primary layer, dependencies, scope, observables and evidence status in the canonical ledger. Separate authoring-only simplifications from correctness blockers. A shorter Schema is not a theorem goal unless a specific transformation needs preservation evidence. Proof discovery is concurrent; completion and implementation authorization remain gated.
+
 ## Rules
 
 - Do not redefine CoreSyntax Grammar, CoreSyntax IR, ProfilePlan, constructor semantics, or Rust APIs. Link to the normative design owner.

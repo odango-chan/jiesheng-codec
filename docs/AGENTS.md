@@ -47,6 +47,12 @@ Do not create Chinese copies of `AGENTS.md` or other operational instruction fil
 - Do not repeat a definition owned by another document. Link to it.
 - Preserve detailed derivations and evidence. Simplify duplication, not substance.
 
+## Convergence reporting
+
+- Report Language constructs, Schema authoring declarations, supported protocol semantics, and physical Plan size as separate measures. Do not sum unlike measures or use authoring reduction as an engineering freeze gate.
+- Keep the four assurance layers and their end-to-end composition aligned with the formal plan. Classify existing obligations in the canonical traceability ledger rather than creating a parallel series for each authoring experiment.
+- Record the exact supported scope, assumptions, changed domains, evidence kind, and unresolved blockers. Preserve prior evidence, including failed tests and superseded candidates. Separate intentional protocol corrections from semantics-preserving normalization.
+
 ## Review gate
 
 No design section being locally complete authorizes implementation. Follow the repository-wide phase gate, `docs/design/generic-codec/AGENTS.md`, and `docs/verification/formal/AGENTS.md` as applicable.

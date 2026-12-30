@@ -13,6 +13,24 @@ Prove generic Codec semantics once, then show that source descriptors are faithf
 
 Go is a reference and differential-test target only. It is not the formal specification and does not define Lean semantics.
 
+<a id="assurance-layers"></a>
+### 1.1 Assurance layers and dependency boundaries
+
+The object of each claim is explicit. These are proof-dependency layers, not a rigid serial schedule for design work.
+
+| Layer | Claim and required evidence | Existing obligations |
+|---|---|---|
+| A1 Language adequacy | For an independently defined requirement domain, exhibit lawful expressions with the required semantics. Prove generic well-formed composition, progress, and independent abstract Encode/Decode contracts. NAS witnesses do not prove unrestricted protocol coverage. | T1–T7 abstract model claims; additional coverage obligations |
+| A2 Profile conformance | Compare a specific Schema/Profile with an independent protocol model, per direction and support domain. Account for invalid inputs, recovery, procedure exclusions, and external delegates. | Instance obligations in §9; dependencies on A1 |
+| A3 Compilation correctness | Show source/Descriptor ingestion, lowering to IR, instantiation to Plan and optimizations preserve the selected contract. Separate intentional Profile corrections from preservation. Preserve rejection, diagnostics and logical costs where required. | T0, static components of T1, preservation obligations using T2–T7 |
+| A4 Implementation refinement | Relate actual Rust source and state transitions to accepted plan and operation semantics. Bind exact source, build assumptions and trusted boundaries, including Python/FFI. | T8, concrete realization of T0–T7 |
+
+End-to-end correctness is derived by composing compatible A1–A4 results, not by creating a competing theorem series. Soundness and completeness are separate. Where a delegate or procedure is outside scope, state the assumption and limit the claim. A changed language, Profile, compiler or implementation invalidates its dependent claims, not automatically all other layers.
+
+Keep T0–T8, F01–F08 and existing feature-level IDs. Assign primary layer, dependencies, exact artifact and version, scope, assumptions, observables and evidence type in the existing ledger. A cross-layer obligation may have separate subclaims. A test, corpus replay, bounded enumeration, model proof, and implementation refinement proof are distinct. No migration of an ID changes its proof status.
+
+Design closure requires precise obligations and explicit in-scope blockers, not mechanized proof completion or the shortest possible Schema. Authoring-only simplifications are non-blocking. If adopted, their preservation obligations belong to A3. Do not use the number of eliminated declarations or newly added proof obligations as a correctness measure. Formal obligation discovery remains concurrent with design; proof execution and production implementation retain the existing authorization boundaries.
+
 ## 2. Independent specifications
 
 Let P be a fixed language/Profile version, supported constructor set, value domain, call contract, and resource budget; S a source DescriptorSet plus typed custom options and protocol metadata; I the CoreSyntax IR produced by lossless lowering; D the instantiated ProfilePlan; x a structured value; b wire bytes; c explicit per-call context.

@@ -4,6 +4,10 @@
 **Last reconciled:** 2026-12-28  
 **Authority:** this is the single cross-artifact requirement/theorem ledger required by docs/verification/formal/AGENTS.md. Extend this file; do not create parallel T0–T8/F01–F08 trackers.
 
+## Assurance layer classification (2026-12-30)
+
+Apply [A1–A4](../formal-verification.md#assurance-layers) to the existing rows without changing proof status. T1–T7 abstract claims primarily support A1; per-Profile protocol obligations are A2; T0 and static/optimization preservation subclaims are A3; T8 and concrete code realization of the preceding claims are A4. End-to-end correctness composes these under compatible assumptions. Existing feature-level IDs remain intact. During reconciliation assign each row a primary layer plus dependent layers, governing version, declared scope, exclusions, observation, and evidence kind. This is a classification rule, not a completed row-by-row migration. No authoring-only change blocks Language freeze. 
+
 ## 1. Evidence baseline
 
 - Jiesheng design PR: [#1](https://github.com/odango-chan/jiesheng-codec/pull/1), Draft/Open, unmerged.
