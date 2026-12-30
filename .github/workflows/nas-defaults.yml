@@ -18,6 +18,7 @@ jobs:
           fi
           curl -fsSL --max-time 75 --retry 2 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o "$RUNNER_TEMP/24501.pdf"
           sha256sum "$RUNNER_TEMP/24501.pdf"
+          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  $RUNNER_TEMP/24501.pdf" | sha256sum -c -
           pdftotext -layout "$RUNNER_TEMP/24501.pdf" - | python3 -c '
           import sys,re
           def norm(t):return re.sub(r"[^a-z0-9]+","",t.lower())
@@ -42,7 +43,12 @@ jobs:
           for ts in 124007 124008; do
             pdf="$RUNNER_TEMP/$ts.pdf"
             curl -fsSL --max-time 75 --retry 2 "https://www.etsi.org/deliver/etsi_ts/124000_124099/$ts/19.05.00_60/ts_${ts}v190500p.pdf" -o "$pdf"
-            sha256sum "$pdf"
+            if [ "$ts" = 124007 ]; then
+              hash=708502ece5dc2233593f1bcf253e458c9c86b63bf02f561a88083018981ba3dd
+            else
+              hash=2bb9cc2a0292561771223812b39ed3a2b88adfa0e60de52acab7d9ae8cb1060e
+            fi
+            echo "$hash  $pdf" | sha256sum -c -
             pdftotext -layout "$pdf" - | python3 -c '
           import sys
           import re

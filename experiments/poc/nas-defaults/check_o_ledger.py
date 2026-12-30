@@ -14,6 +14,8 @@ keys=['probe_id','kind','wire_hex','old_result','new_result','family','observati
 assert [[r[k] for k in keys] for r in n]==[[r[k] for k in keys] for r in o]
 assert len({(r['probe_id'],r['kind'],r['wire_hex']) for r in o})==416
 assert Counter(r['disposition'] for r in o)=={'COUNT_CONTRADICTION':360,'MODIFICATION_TAIL':19,'RESERVED_RX':8,'RESERVED_TX':4,'QFI_ZERO':4,'DL_SPARE':4,'MBS_BOUNDARY':8,'MBS_TRUNCATION':4,'CAG_EMPTY_BOTH':2,'CAG_EMPTY_ORDINARY_NONEMPTY_ADDITIONAL':2,'LADN_EMPTY_LIST':1}
+assert Counter(r['other_fault'] for r in o)=={'RESERVED_80':120,'DL_TX_ZERO':30,'-':266}
+assert all(r['basis'] and r['procedure'] for r in o)
 f=read('n-o-facts.csv')
 assert len(f)==24 and len({(r['source_path'],r['fact_kind']) for r in f})==24
 assert Counter(r['decision'] for r in f)=={'DERIVE_EXISTING':1,'RELOCATE_NOT_INFERRED':19,'RELOCATE_TABLE_OPEN':1,'RELOCATE_CONFLICT_OPEN':1,'RETAIN_SUPPORT':2}

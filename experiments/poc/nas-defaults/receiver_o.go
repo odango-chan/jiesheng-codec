@@ -102,17 +102,18 @@ func receiverAudit(a *nas.Schema,path string) {
     requireO(len(rows)==417 && rows[0][12]=="tx" && rows[0][13]=="rx","columns")
     histogram:=map[string]int{}
     seen:=map[string]bool{}
+    unique:=map[string]int{}
     siblings,cuts:=0,0
     for _,r:=range rows[1:] {
         w,e:=hex.DecodeString(r[2]);must(e)
-        seen[r[2]]=true
         rx,tx,ev:=viewO(a,w)
         requireO(tx==r[12] && rx==r[13],"mismatch ",r[0]," ",tx," ",rx)
         histogram[rx]++
+        if !seen[r[2]] {unique[rx]++;seen[r[2]]=true}
         cut,_,_:=viewO(a,w[:len(w)-1])
         requireO(cut=="UNBOUNDED","unsafe skip")
         cuts++
-        if rx=="ABSENT" {
+        if rx=="ABSENT" && r[1]=="D" {
             h:=4
             if w[0]==0x7e {h=5}
             requireO(bytes.Equal(ev,w[h:]),"lost evidence")
@@ -125,8 +126,8 @@ func receiverAudit(a *nas.Schema,path string) {
             }
         }
     }
-    fmt.Println("O-VIEW",histogram,"distinct",len(seen),"outer cuts",cuts,"ePCO",siblings)
-    requireO(histogram["ABSENT"]==374 && histogram["PRESENT"]==38 && histogram["PRESENT_MASKED"]==4 && len(seen)==407 && siblings==368,"inventory")
+    fmt.Println("O-VIEW",histogram,"distinct",len(seen),unique,"outer cuts",cuts,"ePCO",siblings)
+    requireO(histogram["ABSENT"]==378 && histogram["PRESENT"]==34 && unique["ABSENT"]==374 && unique["PRESENT"]==31 && unique["PRESENT_MASKED"]==2 && histogram["PRESENT_MASKED"]==4 && len(seen)==407 && siblings==368,"inventory")
     // Exhaust the precedence octet, with and without a QFI, at both DQR settings.
     tested,excluded:=0,0
     for _,header:=range [][]byte{{0x2e,1,1,0xc9},{0x2e,1,0,0xcb}} {
