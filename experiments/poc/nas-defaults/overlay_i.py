@@ -47,3 +47,15 @@ for mode in ['go','necessary6']:
     assert not meta.HasField('bit_width')
     meta.bit_octet,meta.bit_msb,meta.bit_width=1,8,8
     (gen/(mode+'Coord.pb')).write_bytes(ds.SerializeToString())
+# Figure 9.11.4.13.2 reserves the high bit of the second relative octet as spare.
+# Only add an occupancy fact for the exact pair and verified 1+6 footprint.
+token='plan.octets = (maxEnd + 7) / 8'
+src=src.replace(token,'''if segment.number==2 && len(plan.fields)==2 &&
+    plan.fields[0].field.Desc.FullName()=="ca.protocol.nas.v1.QosRule.segregation" &&
+    plan.fields[1].field.Desc.FullName()=="ca.protocol.nas.v1.QosRule.qos_flow_identifier" &&
+    maxEnd==8 && !occupied[0] && len(occupied)==7 { occupied[0]=true }
+    '''+token,1)
+target=gen/'spare.go'
+target.write_text(src)
+change[str(Path(file).resolve())]=str(target)
+snapshot('spare')
