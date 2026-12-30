@@ -10,7 +10,7 @@ def tlv(tag,v,n=1): return byte(tag)+length(v,n)
 def tlve(tag,v): return tlv(tag,v,2)
 ra=B('7e00420101')
 mod=B('2e0101c9')
-accept=B('2e0101c21100040100014006000100010001')
+accept=B('2e0101c211000901000631310101010106010001010001')
 est=B('2e0101c1ffff')
 cmd=B('2e0100cb')
 rows=[];reserved=[]
@@ -38,7 +38,7 @@ def pdu(k):return est+tlv(41,byte(k)+bytes(8))
 for t in range(3,12): reserve('3.4','SuciImsiContent',t,suci(0,t))
 reserve('3.9','PartialTrackingAreaIdentityList',3,tai(3))
 for t in range(3,256): reserve('3.38','OperatorDefinedAccessCategoryCriteriaComponent',t,odac(byte(t)))
-for t in [0,*range(6,16)]: reserve('3.53A','UeParametersUpdateDataSet',t,bytes(19)+byte(t,0,0))
+for t in [0,*range(6,16)]: reserve('3.53A','UeParametersUpdateDataSet',t,bytes(19)+byte(t,0,1,0))
 for t in range(2,8):
     reserve('3.80','PeipsAssistanceInformationTypeParameter',t,ra+tlv(51,byte(t<<5)))
     reserve('3.111','LpWuspsAssistanceInformationType',t,ra+tlv(100,byte(t<<5)))
@@ -74,6 +74,22 @@ for n in (0,1,2,3,4,5,6,7):
 for t in range(256):
     if t not in {1,16,17,33,35,48,64,65,80,81,96,112,128,*range(129,140),145}:
         add('pf-reserved',t,mod+tlve(122,byte(1)+length(byte(33,49,1,t,1,1),2)))
+for root,lab in [(mod,'U'),(cmd,'D'),(accept,'A')]:
+    add('frame',lab,root)
+    for k in [1,7]:
+        add('flow',f'{lab}-{k}',root+tlve(121,byte(1,32,65,k,1,80 if k==7 else 9)))
+    for op in (0,7):
+        add('op',f'{lab}-{op}',root+tlve(122,byte(1,0,1,op<<5)) if lab!='A' else root[:5]+length(byte(1,0,1,op<<5),2)+root[-7:])
+    for k,value in [(35,B('010006313101010101')),(36,B('012041010109')),(50,B('000001020304'))]:
+        add('content',f'{lab}-{k}',root+tlve(123,byte(128,0,k)+length(value,2 if lab!='U' else 1)))
+for fmt in range(4,8):
+    for scheme in range(16):
+        raw=suci(fmt,scheme)
+        assert raw[5]&7==1 and raw[5]&0x88==0
+        view=raw[:5]+byte(raw[5]&0x8f)+raw[6:]
+        assert view==suci(0,scheme)
+        add('normalized',f'{fmt}-{scheme}',view)
+        add('original',f'{fmt}-{scheme}',raw)
 base=Path(sys.argv[1])/'G'/'gen'
 for name,head,data in [('joint-probes',['family','key','wire'],rows),('reserved',['clause','owner','key','scope','wire'],reserved)]:
     with (base/(name+'.csv')).open('w',newline='') as out:

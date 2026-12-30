@@ -64,6 +64,7 @@ def clause(owner,op):
     assert vals and op.operator in (n.NAS_CONDITION_OPERATOR_EQUALS,n.NAS_CONDITION_OPERATOR_IN,n.NAS_CONDITION_OPERATOR_NOT_IN)
     assert op.operator!=n.NAS_CONDITION_OPERATOR_EQUALS or len(vals)==1
     return key,vals,op.operator==n.NAS_CONDITION_OPERATOR_NOT_IN
+tables={}
 records=[]
 counts=Counter()
 # Reversible grouping of the raw source triple (including field presence).
@@ -149,6 +150,7 @@ for name,cls in sorted(classes.items()):
             for row in itertools.product(*domains.values()):
                 assert row not in compiled
                 compiled[row]=tag
+        tables[which]=(dims,compiled,default)
         freq=Counter()
         for xs in itertools.product(*(range(1<<x) for x in dims.values())):
             env=dict(zip(dims,xs))

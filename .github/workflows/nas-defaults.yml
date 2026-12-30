@@ -42,10 +42,9 @@ jobs:
           for kind in G; do /usr/bin/python3 -u "$P/project.py" trial "$kind"; done
       - name: Enumerate every real choice and exercise Python presence
         run: |
-          /usr/bin/python3 -u "$P/choice.py" trial G
           /usr/bin/python3 -u "$P/sor_regions.py" trial
       - name: Generate reserved, direction and boundary probes
-        run: /usr/bin/python3 -u "$P/joint_vectors.py" trial
+        run: /usr/bin/python3 -u "$P/joint.py" trial G
       - name: Publish declarations and stubs
         if: always() && hashFiles('trial/G/gen/bits.json') != ''
         uses: actions/upload-artifact@v6
@@ -95,10 +94,78 @@ jobs:
           gofmt -w cmd/comparew/main.go
           go version
           go build -o ../comparew ./cmd/comparew
-          JOINT=1 JOINTFILE=../G/gen/joint-probes.csv ../comparew ../R/gen/all.pb ../G/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../probes.log
+          JOINT=1 JOINTFILE=../G/gen/joint-probes.csv ../comparew ../R/gen/all.pb ../G/gen/joint.pb ../corpus/testdata/nas-codec/samples.csv > ../probes.log
           grep '^JOINT-RG' ../probes.log
+          grep -q '^OBS control 10 exact
           awk '/^OBS /{split($4,a,"/");print $2,a[1]}' ../probes.log | sort | uniq -c
-          grep -E '^OBS (control|suci|epco|count) ' ../probes.log
+          grep -E '^OBS (control|suci|epco|count|op|frame|flow|content) ' ../probes.log
+          grep -E '^OBS remote (1|9|10)-(0|1|2|4|5|9|17|25) ' ../probes.log
+          for kind in G; do
+            echo "COMPARE $kind"
+            ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
+          done
+      - name: Isolate two list domains outside equivalence
+        run: |
+          cd trial/reference
+          ../comparew ../G/gen/relax.pb ../G/gen/relax.pb ../corpus/testdata/nas-codec/samples.csv > ../relax.log
+          grep -E '^(ALT |SOR |CLEAR |REPLAY )' ../relax.log
+      - name: Check external boundaries and isolate SOR preflight in a Go build overlay
+        run: |
+          cd trial/reference
+          /usr/bin/python3 -u "../../$P/list_paths.py"
+          go build -overlay=../overlay.json -o ../scoped ./cmd/comparew
+          for mode in go relax; do
+            echo "SCOPED $mode"
+            ../scoped "../G/gen/$mode.pb" "../G/gen/$mode.pb" ../corpus/testdata/nas-codec/samples.csv > "../$mode.log"
+            grep -E '^(SOR |REPLAY |CLEAR )' "../$mode.log"
+          done
+          git diff --exit-code -- message.go
+          grep -q '^SOR 010000 MISSING_MANDATORY' ../go.log
+          grep -q '^SOR 030000 MISSING_MANDATORY' ../go.log
+          for suffix in 00 010000 030000; do grep -q "^SOR $suffix exact=true" ../relax.log; done
+          grep -q '^SOR 010004000201 INVALID_LENGTH' ../relax.log
+          grep -q '^SOR 080018.* INCOMPLETE_RULE.*SOR-GAD-SHAPE' ../relax.log
+          for typ in 04 05 06 07 08 ff; do grep -q "^SOR 010004000201$typ ONEOF_SELECTION" ../relax.log; done
+
+      - name: Isolate SOR unit, scalar coordinates and sibling boundaries
+        run: |
+          cd trial/reference
+          /usr/bin/python3 -u "../../$P/unit.py"
+          go build -overlay=../unit.json -o ../unit ./cmd/comparew
+          for exe in scoped unit; do
+            for mode in relax sst; do
+              echo "CHOICE $exe $mode"
+              CHOICE=1 "../$exe" "../G/gen/$mode.pb" "../G/gen/$mode.pb" ../corpus/testdata/nas-codec/samples.csv | tee "../$exe-$mode.log"
+            done
+          done
+          git diff --exit-code -- message.go layout_oneof.go
+          grep -q '^PROBE 00020104 exact$' ../unit-sst.log
+          grep -q '^PROBE 0003010201 exact$' ../unit-sst.log
+          grep -q '^PROBE 00020109 D-' ../unit-sst.log
+          grep -q '^PROBE 0002010200020104 D-' ../unit-sst.log
+
+      - name: Measure receive-only skip and tail isolation
+        run: |
+          cd trial/reference
+          go build -overlay=../receive.json -o ../receive ./cmd/comparew
+          CHOICE=1 RECEIVE=1 ../receive ../G/gen/sst.pb ../G/gen/sst.pb ../corpus/testdata/nas-codec/samples.csv | tee ../receive.log
+          grep -Fx 'RAW 0002010400030109aa00020105 [4 9 5]' ../receive.log
+          grep -Fx 'PROBE 0002010400030109aa00020105 [4 5]' ../receive.log
+          grep -Fx 'PROBE 00030104aa00020105 [4 5]' ../receive.log
+          grep -Fx 'PROBE 0004010201aa00020105 [2 5]' ../receive.log
+          grep -q '^PROBE 0002010200020104 D-TRUNCATED' ../receive.log
+          grep -q '^PROBE 00030909 D-' ../receive.log
+          grep -q '^PROBE 0002010900020102 D-TRUNCATED' ../receive.log
+          git diff --exit-code -- message.go layout_oneof.go layout_nested.go
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: joint-results
+          path: trial/probes.log
+ ../probes.log
+          grep -q '^OBS epco D-35-2-4 D-INVALID_LENGTH' ../probes.log
+          awk '/^OBS /{split($4,a,"/");print $2,a[1]}' ../probes.log | sort | uniq -c
+          grep -E '^OBS (control|suci|epco|count|op|frame|flow|content) ' ../probes.log
           grep -E '^OBS remote (1|9|10)-(0|1|2|4|5|9|17|25) ' ../probes.log
           for kind in G; do
             echo "COMPARE $kind"
