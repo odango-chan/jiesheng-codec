@@ -1,0 +1,122 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{jiesheng}[2026/12/30 Jiesheng technical documents]
+\RequirePackage{iftex}
+\RequireXeTeX
+\RequirePackage[table]{xcolor}
+\input{brand-palette.tex}
+\RequirePackage{fontspec,xeCJK}
+\setmainfont{Inter}
+\setsansfont{Inter}
+\setmonofont{JetBrains Mono}[Ligatures=NoCommon]
+\IfFileExists{NotoSansCJKsc-Regular.otf}{%
+  \setCJKmainfont{NotoSansCJKsc-Regular.otf}[BoldFont=NotoSansCJKsc-Bold.otf]
+  \setCJKsansfont{NotoSansCJKsc-Regular.otf}[BoldFont=NotoSansCJKsc-Bold.otf]
+  \setCJKmonofont{NotoSansCJKsc-Regular.otf}[BoldFont=NotoSansCJKsc-Bold.otf]
+}{%
+  \setCJKmainfont{Noto Sans CJK SC}
+  \setCJKsansfont{Noto Sans CJK SC}
+  \setCJKmonofont{Noto Sans Mono CJK SC}
+}
+\RequirePackage[a4paper,left=23mm,right=23mm,top=28mm,bottom=24mm,
+ headheight=10mm,headsep=5mm,footskip=12mm]{geometry}
+\RequirePackage{fix-cm}
+\RequirePackage{graphicx,fancyhdr,lastpage,titlesec,needspace,caption}
+\RequirePackage{array,tabularx,longtable,booktabs,enumitem}
+\RequirePackage{tikz,tcolorbox,fvextra}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\tcbuselibrary{breakable,skins,listings}
+\RequirePackage[unicode,colorlinks,linkcolor=jscangdai,urlcolor=jshaiqing,
+ citecolor=jshaiqing,bookmarksnumbered]{hyperref}
+\RequirePackage{bookmark}
+% Sizes are in TeX points. Geometry is the text rectangle, excluding running furniture.
+\newcommand{\JSfont}[2]{\fontsize{#1}{#2}\selectfont}
+\renewcommand{\normalsize}{\JSfont{11}{17}\abovedisplayskip=9pt\belowdisplayskip=9pt
+  \abovedisplayshortskip=4pt\belowdisplayshortskip=6pt}
+\renewcommand{\small}{\JSfont{10}{15}}
+\renewcommand{\footnotesize}{\JSfont{9}{13}}
+\newcommand{\JScodefont}{\ttfamily\JSfont{9.5}{14}}
+\newcommand{\JSminor}{\JSfont{9}{13}\color{jssmoke}}
+\newcommand{\JSlabel}[1]{{\bfseries\color{jschenzhe}#1}}
+\newcommand{\JSlink}[2]{\href{#1}{\underline{#2}}}
+\newcommand{\JSpara}{\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}}
+\AtBeginDocument{\normalsize\JSpara\color{jsmose}\pagecolor{jswhite}}
+\raggedbottom
+\setlength{\emergencystretch}{1.5em}
+\clubpenalty=10000 \widowpenalty=10000 \displaywidowpenalty=10000
+\setlist{leftmargin=1.65em,itemsep=3pt,parsep=0pt,topsep=3pt,partopsep=0pt}
+\setlist[itemize]{label={\color{jschenzhe}\rule[.2ex]{3.5pt}{3.5pt}}}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+\newcommand{\JSheading}[2]{\normalfont\bfseries\color{jscangdai}\JSfont{#1}{#2}\raggedright}
+\titleformat{\section}{\JSheading{21}{28}}{\JSlabel{\thesection}}{.7em}{}
+\titleformat{\subsection}{\JSheading{16}{22}}{\JSlabel{\thesubsection}}{.7em}{}
+\titleformat{\subsubsection}{\JSheading{13}{19}}{\thesubsubsection}{.7em}{}
+\titleformat{\paragraph}[block]{\JSheading{11}{17}}{}{0pt}{}
+% titlesec includes the ambient paragraph skip at heading boundaries.
+\titlespacing*{\section}{0pt}{18pt}{6pt}
+\titlespacing*{\subsection}{0pt}{12pt}{3pt}
+\titlespacing*{\subsubsection}{0pt}{6pt}{0pt}
+\titlespacing*{\paragraph}{0pt}{3pt}{0pt}
+\newcommand{\JSshort}{Jiesheng Codec}
+\newcommand{\JSedition}{}
+\newcommand{\JSsetup}[2]{\renewcommand{\JSshort}{#1}\renewcommand{\JSedition}{#2}%
+  \hypersetup{pdftitle={#1},pdfauthor={Jiesheng Codec}}}
+\newcommand{\JSlogo}{\includegraphics[height=8mm]{brand-assets/lockup.pdf}}
+\renewcommand{\sectionmark}[1]{\markboth{\thesection\enspace #1}{}}
+\newcommand{\JSfooter}{{\JSminor\thepage\enspace/\enspace\pageref*{LastPage}}}
+\newcommand{\JSheavyrule}{{\color{jsqinghui}\hrule height .75pt width\headwidth}}
+\renewcommand{\headrule}{\JSheavyrule}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{{\JSminor\color{jscangdai}\bfseries\JSshort}}
+\fancyhead[R]{{\JSminor\nouppercase{\leftmark}}}
+\fancyfoot[L]{{\JSminor Jiesheng Codec\hspace{9pt}\JSedition}}
+\fancyfoot[R]{\JSfooter}
+\fancypagestyle{jsfirst}{\fancyhf{}\fancyhead[L]{\JSlogo}
+  \fancyhead[R]{{\JSminor\JSedition}}\fancyfoot[R]{\JSfooter}
+  \renewcommand{\headrulewidth}{0pt}\renewcommand{\headrule}{}}
+\newcommand{\JScover}[2]{\thispagestyle{jsfirst}\pdfbookmark[0]{#1}{cover}%
+  \begingroup\parskip=0pt
+  {\JSheading{30}{38}#1\par}\vspace{12pt}
+  {\JSfont{12}{18}\color{jssmoke}#2\par}\endgroup}
+\newcommand{\JSnote}[1]{\par\nopagebreak\addvspace{6pt}\begingroup\parskip=0pt\JSminor #1\par\endgroup}
+\newcommand{\JSblocktitle}[2]{\par\Needspace{65pt}\addvspace{12pt}%
+  {\small\bfseries\JSlabel{#1}\hspace{9pt}\color{jscangdai}#2\par}\nopagebreak}
+\DeclareCaptionFont{jsnote}{\JSminor}
+\captionsetup{font=jsnote,labelfont={bf,color=jschenzhe},labelsep=quad,
+ justification=raggedright,singlelinecheck=false,skip=6pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\JStablefont}{\small\setlength{\tabcolsep}{9pt}\setlength{\arrayrulewidth}{.75pt}%
+  \arrayrulecolor{jsqinghui}\renewcommand{\arraystretch}{1}\setlength{\extrarowheight}{0pt}}
+\newcommand{\JSstrut}{\rule[-10.5pt]{0pt}{27pt}}
+\newcommand{\JSth}[1]{\JSstrut\textcolor{jscangdai}{\textbf{#1}}}
+\newcommand{\JShline}{\hline}
+\newcommand{\JScell}[1]{\JSstrut #1}
+\newenvironment{JSdata}{\par\begingroup\JStablefont}{\par\endgroup}
+\newenvironment{JSframe}{\begin{tcolorbox}[sharp corners,boxrule=.75pt,boxsep=0pt,
+  left=12pt,right=12pt,top=12pt,bottom=12pt,colframe=jsqinghui,colback=jswhite,
+  before skip=12pt,after skip=6pt]}{\end{tcolorbox}}
+\tikzset{js/node/.style={rectangle,draw=jscangdai,line width=1.5pt,
+  inner xsep=9pt,inner ysep=6pt,font=\small\bfseries,text=jscangdai,align=center},
+  js/key/.style={js/node,draw=jszheshi,text=jschenzhe},
+  js/optional/.style={js/node,dashed,draw=jssmoke,text=jsmose},
+  js/arrow/.style={-{Stealth[length=4pt]},draw=jsaxis,line width=1.5pt}}
+\tcbset{js/code/.style={enhanced,breakable,sharp corners,boxrule=.75pt,boxsep=0pt,
+ left=12pt,right=12pt,top=12pt,bottom=12pt,toptitle=6pt,bottomtitle=6pt,
+ before skip=12pt,after skip=6pt,colframe=jsqinghui,colback=jssuzhi,colbacktitle=jssuzhi,
+ coltitle=jscangdai,coltext=jsmose,fonttitle=\small\bfseries,fontupper=\JScodefont,
+ pad at break*=6pt},js/dark/.style={colframe=jssmoke,colback=jsmose,colbacktitle=jsmose,
+ coltitle=jsqinghui,coltext=jssuzhi}}
+\lstdefinestyle{js}{basicstyle=\JScodefont,columns=fullflexible,keepspaces=true,
+ showstringspaces=false,breaklines=true,breakatwhitespace=false,aboveskip=0pt,belowskip=0pt,
+ keywordstyle=\bfseries\color{jscangdai},commentstyle=\itshape\color{jssmoke},
+ stringstyle=\color{jschenzhe},emphstyle=\color{jshaiqing},literate=*{0}{{{\color{JSliteral}0}}}1{1}{{{\color{JSliteral}1}}}1{2}{{{\color{JSliteral}2}}}1{3}{{{\color{JSliteral}3}}}1{4}{{{\color{JSliteral}4}}}1{5}{{{\color{JSliteral}5}}}1{6}{{{\color{JSliteral}6}}}1{7}{{{\color{JSliteral}7}}}1{8}{{{\color{JSliteral}8}}}1{9}{{{\color{JSliteral}9}}}1}
+\lstdefinestyle{jsnight}{style=js,basicstyle=\JScodefont\color{jssuzhi},
+ keywordstyle=\bfseries\color{jsqianyu},commentstyle=\itshape\color{jsqingci},
+ stringstyle=\color{jsxingse},emphstyle=\color{jstianqing}}
+\colorlet{JSliteral}{jschenzhe}
+\newtcblisting{JSCode}[2][]{js/code,title={#2},listing only,listing options={style=js,#1}}
+\newtcblisting{JSNight}[2][]{js/code,js/dark,before upper={\colorlet{JSliteral}{jsxingse}},title={#2},listing only,listing options={style=jsnight,#1}}
+\newcommand{\JSstatus}[3]{\par{\small\color{#1}\rule[-2pt]{3pt}{11pt}\hspace{7pt}\bfseries #2}%
+  \hspace{8pt}{\small #3}\par}
+\endinput

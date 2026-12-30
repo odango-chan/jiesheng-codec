@@ -1,0 +1,203 @@
+\documentclass[11pt]{article}
+\usepackage{jiesheng}
+\input{specimen.tex}
+\JSsetup{技术文档排版规范}{主题提案 0.6}
+\begin{document}
+\JScover{技术文档排版规范}{结绳技术文档的色彩、版心与排版示例}
+\vspace{18pt}
+
+\noindent\begin{tikzpicture}[x=1mm,y=1mm]
+\foreach \x/\w/\c/\name in {0/79/jscangdai/苍黛,81/49/jszhuqing/竹青,132/32/jszheshi/赭石}{
+ \fill[\c] (\x,0) rectangle ++(\w,34);
+ \node[anchor=north west,inner sep=0pt,text=white,font=\bfseries\JSfont{15}{19}] at (\x+4,29){\name};}
+\end{tikzpicture}
+
+\vspace{10pt}
+编写设计说明、接口约定和验证报告时，先交代背景与适用范围，再给出规则和例证。读者应能从页眉找到章节，从图题辨认对象，从表头读出单位。
+ 
+本规范同时是排版样张。正文、标题、表格、插图和代码都调用随附的样式。下列目录可直接跳转，页码由排版结果生成。
+
+\vspace{14pt}
+{\JSheading{16}{22}内容索引\par}
+\vspace{5pt}
+\guideentry{page}{01}{纸张与版心}{页边距、页眉与页脚}
+\guideentry{type}{02}{文字与层级}{字体、行距与段落}
+\guideentry{palette}{03}{基础色谱}{20 色与跨页表头}
+\guideentry{roles}{04}{颜色的用途}{文字、状态与数据图}
+\guideentry{fig}{05}{表格与插图}{直角、边界与留白}
+\guideentry{code}{06}{代码与交付}{语法分组与检查方法}
+\vfill
+\JSnote{适用范围　A4 单面排版。数值以随附 XeLaTeX 样式为准。字标沿用品牌包 v0.5.0 候选稿。}
+\clearpage
+\section{纸张与版心}\label{page}
+采用 A4 纵向单栏。这里的页边距从裁切边量到正文区域。页眉与页脚位于留白内，不挤占正文。左右边距相等，屏幕阅读与单面打印沿用同一版心。
+\subsection{页面几何}
+\noindent\begin{minipage}[c]{.49\linewidth}
+\centering\spread{文档名}{正文区域}{项目与版本}
+\end{minipage}\hfill
+\begin{minipage}[c]{.46\linewidth}
+\small\setlength{\parskip}{7pt}
+\JSlabel{纸面}\par 210 × 297 mm
+
+\JSlabel{正文区域}\par 164 × 245 mm
+
+\JSlabel{页边距}\par
+上 28 mm，下 24 mm。\\左、右各 23 mm。
+
+\JSlabel{运行页眉}\par
+高度 10 mm，距正文 5 mm。
+
+\JSlabel{页脚基线}\par
+位于正文下沿以下 12 mm。
+\end{minipage}
+\JSnote{\JSlabel{图 1}\quad 按比例缩小的版心示意，标注单位为 mm。细线框只标示测量边界。}
+\subsection{页眉与页脚}
+首页左上放高 8 mm 的横向字标，右上放版本。内页左上放短文档名，右上放当前一级标题。页眉下方用 0.75 pt 青灰线分隔，首页省略。
+
+内页页脚左侧放项目名和版本，右侧显示当前页与总页数。首页只保留页码。页眉页脚均为 9 pt，基线距 13 pt。长文档名应提供短标题。
+\clearpage
+\section{文字与层级}\label{type}
+正文采用左对齐起行、两端对齐的连续段落。中文用 Noto Sans CJK SC，英文与数字用 Inter。文件名、命令和代码用 \texttt{JetBrains Mono}。
+\subsection{用字号与留白组织层级}
+正文用 11 pt 字号和 17 pt 基线距。相邻正文段之间留 6 pt，不加首行缩进。下一段用同一设置排版，可以直接检查段落之间的距离。
+
+表中“行距”指相邻行的基线距离。“段前”和“段后”指目标附加间距。页首不补段前空白，标题与下文保持在同一页。
+\JSblocktitle{表 1}{文字规格，单位为 pt}
+\begin{JSdata}
+\begin{tabularx}{\linewidth}{Yrrrrl}
+\hline\rowcolor{jssuzhi}\JSth{角色}&\JSth{字号}&\JSth{行距}&\JSth{段前}&\JSth{段后}&\JSth{字重}\\\hline
+\JScell{文档标题}&30&38&0&12&粗体\\\hline
+\JScell{一级标题}&21&28&24&12&粗体\\\hline
+\JScell{二级标题}&16&22&18&9&粗体\\\hline
+\JScell{三级标题}&13&19&12&6&粗体\\\hline
+\JScell{四级标题}&11&17&9&6&粗体\\\hline
+\JScell{正文}&11&17&0&6&常规\\\hline
+\JScell{表格正文}&10&15&0&0&常规\\\hline
+\JScell{图注、页眉、页脚}&9&13&0&0&常规\\\hline
+\JScell{代码正文}&9.5&14&0&0&等宽\\\hline
+\end{tabularx}
+\end{JSdata}
+\subsubsection{三级标题说明一个独立问题}
+三级标题保留编号，方便在讨论中引用。层级更深时，可以用无编号的小标题引出局部规则。
+\paragraph{四级标题引出局部规则}
+图表和代码的内边距单独设置。正文段距不叠加到表格单元格或代码行内。需要第五层时，优先拆分章节。
+\clearpage
+\section{基础色谱}\label{palette}
+所有颜色均取自同一份色表。基础九色和纯白构成文档底色与品牌层级。五种辅助色负责小字和图表，两种专色用于状态，三种亮色供深色代码使用。
+\subsection{怎样选用色值}
+在白底上，苍黛的对比度为 8.89:1，竹青为 3.27:1，赭石为 3.59:1。后两者适合图形与大字。将它们用于小字时，分别改用深竹与沉赭。
+\JSblocktitle{表 2}{20 个基础色值与使用范围}
+\begingroup\JStablefont
+\setlength{\LTpre}{0pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{@{}P{15mm}P{34mm}P{26mm}P{\dimexpr\linewidth-75mm-6\tabcolsep\relax}@{}}
+\palettehead{色样}{色名}{HEX}{用途}
+\endfirsthead
+\multicolumn{4}{@{}l}{\JSth{表 2　基础色值（续）}}\\
+\palettehead{色样}{色名}{HEX}{用途}
+\endhead
+\multicolumn{4}{r@{}}{\JSminor 下页续表}\\
+\endfoot
+\endlastfoot
+\tone{jscangdai}{苍黛}{344F4A}{标题、主线、浅底关键字}
+\tone{jszhuqing}{竹青}{789581}{次级节点与第三组数据}
+\tone{jszheshi}{赭石}{B47A55}{重点节点与第二组数据}
+\tone{jsmose}{墨色}{292E2B}{正文与深色代码底}
+\tone{jsyuebai}{月白}{F3F1E8}{色阶中点和局部衬底}
+\tone{jsqingci}{青瓷}{A5B9A5}{深底注释与顺序色阶}
+\tone{jszhusha}{朱砂}{B94E43}{失败状态与错误标记}
+\tone{jssuzhi}{素纸}{FAF9F3}{表头与浅色代码底}
+\tone{jsqinghui}{青灰}{D5DCD3}{弱分隔线与辅助网格}
+\tone{jswhite}{纯白}{FFFFFF}{页面、图片与图表画布}
+\tone{jssmoke}{烟灰}{5C6C65}{图注、页眉页脚、轴线}
+\tone{jshaiqing}{海青}{225D75}{链接、类型与函数名}
+\tone{jsshenzhu}{深竹}{496D57}{次级小字}
+\tone{jschenzhe}{沉赭}{915531}{强调文字与浅底字面量}
+\tone{jsshilan}{石蓝}{48789C}{需要第四组数据时启用}
+\tone{jssonglv}{松绿}{22604C}{通过与验证成功}
+\tone{jsqiuzong}{秋棕}{805310}{警告与风险提示}
+\tone{jsqianyu}{浅玉}{9DDECF}{深底关键字、宏与属性}
+\tone{jsxingse}{杏色}{FFC49A}{深底字符串、常量与数值}
+\tone{jstianqing}{天青}{AAD4FA}{深底类型与函数名}
+\end{longtable}\endgroup
+\section{颜色的用途}\label{roles}
+页面保持纯白。正文使用墨色，二级说明与图注共用烟灰。链接采用海青和下划线，例如 \JSlink{https://www.w3.org/TR/WCAG22/}{WCAG 2.2}。普通文字按 4.5:1 检查，必要图形按实际相邻色检查 3:1。
+\subsection{状态用文字标明}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}YY@{}}
+\statuscell{jssuccess}{通过}{字体已嵌入}&\statuscell{jsinfo}{信息}{使用标准间距}\\[7pt]
+\statuscell{jswarning}{警告}{标题过长}&\statuscell{jserror}{失败}{存在缺字}\\[7pt]
+\statuscell{jspending}{待验}{等待校对}&\statuscell{jsunknown}{未知}{未提供数据}
+\end{tabularx}\par}
+\subsection{系列与数值色阶}
+\newcommand{\fourth}{备选}
+\noindent\begin{minipage}{.455\linewidth}\scaleplot{主系列}{比较组}{辅助组}\end{minipage}\hfill
+\begin{minipage}{.48\linewidth}\small
+顺序\hfill\scaleup\par\vspace{10pt}
+差值\hfill\scaleout
+\end{minipage}
+\JSnote{\JSlabel{图 2}\quad 用线型和标记区分系列。色阶保留数值，差值显示正负号。超过四组优先拆图。}
+\clearpage
+\section{表格与插图}\label{fig}
+文档使用直角边框，不加阴影。以 3 pt 为间距单位，对应屏幕样板中的 4 px。线宽单独设置。这里以真实组件展示正文表格、图框和网格表的差异。
+\JSblocktitle{表 3}{构件间距。先列上下，再列左右，单位为 pt}
+\begin{JSdata}
+\begin{tabularx}{\linewidth}{Yrrl}
+\hline\rowcolor{jssuzhi}\JSth{构件}&\JSth{标准}&\JSth{紧凑}&\JSth{边界}\\\hline
+\JScell{单元格}&6 × 9&3 × 6&横线 0.75\\\hline
+\JScell{图中节点}&6 × 9&3 × 6&描边 1.5\\\hline
+\JScell{节点净距}&24&18&箭头 1.5\\\hline
+\JScell{画布与代码内边距}&12&9&外框 0.75\\\hline
+\JScell{代码标题栏}&6 × 12&3 × 9&底线 0.75\\\hline
+\JScell{题注间距}&6&6&无边框\\\hline
+\JScell{相邻内容块}&18&12&无边框\\\hline
+\end{tabularx}\end{JSdata}
+\subsection{让线条表达关系}
+\begin{JSframe}
+\centering
+\begin{tikzpicture}[node distance=24pt]
+\node[js/node,minimum width=30mm] (a) {起草};
+\node[js/key,minimum width=30mm,right=of a] (b) {校样};
+\node[js/optional,minimum width=30mm,right=of b] (c) {可选复核};
+\draw[js/arrow] (a)--(b);
+\draw[js/arrow] (b)--(c);
+\end{tikzpicture}
+\end{JSframe}
+\JSnote{\JSlabel{图 3}\quad 箭头给出顺序。重点步骤用赭石描边，可选步骤用虚线并写明含义。}
+
+普通数据表省略竖线。只有格线本身表达边界时才使用完整网格，例如下表按每格 3 pt 演示留白分配。
+\JSblocktitle{表 4}{九个间距单位的分配}
+{\small\arrayrulecolor{jsaxis}\setlength{\arrayrulewidth}{.75pt}
+\noindent\begin{tabularx}{\linewidth}{|*{9}{>{\centering\arraybackslash}X|}}\hline
+\JSstrut 1&2&3&4&5&6&7&8&9\\\hline
+\multicolumn{3}{|c|}{\JSstrut 左边距 9 pt}&\multicolumn{3}{c|}{内容 9 pt}&\multicolumn{3}{c|}{右边距 9 pt}\\\hline
+\end{tabularx}\par}
+\JSnote{表题在上，图注在下。截图已有边界时不再套框。整图等比缩放，保留边缘的箭头和注释。}
+\clearpage
+\section{代码与交付}\label{code}
+浅底用于正文和打印，深底用于屏幕演示。两种模式都保留五组语法色。以下两段代码内容相同，展示怎样从色值计算相对亮度。
+\begin{JSCode}[language=Python,emph={luminance,linear}]{Python\quad / \quad 素纸底}
+def luminance(rgb):
+    # Each input channel is in the range 0 to 255.
+    def linear(c):
+        x = c / 255
+        return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
+    r, g, b = map(linear, rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+\end{JSCode}
+\begin{JSNight}[language=Python,emph={luminance,linear}]{Python\quad / \quad 墨色底}
+def luminance(rgb):
+    # Each input channel is in the range 0 to 255.
+    def linear(c):
+        x = c / 255
+        return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
+    r, g, b = map(linear, rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+\end{JSNight}
+\JSnote{长代码允许跨页。折行只改变显示，复制执行时仍以源文件为准。}
+\subsection{语法色与字重}
+标识符和标点沿用代码正文色。关键字加粗，类型与函数用蓝色，字符串与常量用暖色，注释用斜体。类型与函数由语言词表或作者显式指定。
+\subsection{交付前检查}
+\begin{itemize}
+\item 核对目录跳转、章节页眉和总页数。长表跨页后应重复表头与单位。
+\item 检查字体嵌入、字符缺失和边界溢出。打印一页灰度样张，确认线型、数字与标签仍可辨。
+\end{itemize}
+\end{document}

@@ -1,0 +1,31 @@
+name: Jiesheng typography
+on:
+  push:
+    paths:
+      - 'docs/templates/latex-brand/**'
+      - '.github/workflows/document-theme.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  specimen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: docs/templates/latex-brand
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install the XeLaTeX toolchain and fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends texlive-xetex texlive-lang-chinese texlive-latex-extra texlive-fonts-recommended texlive-plain-generic lmodern fonts-inter fonts-noto-cjk fonts-jetbrains-mono python3-fonttools poppler-utils
+      - name: Build both editions and check typography
+        run: PATH=/usr/bin:$PATH bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jiesheng-theme
+          path: docs/templates/latex-brand/build/specimen/theme.*.pdf
+          if-no-files-found: error

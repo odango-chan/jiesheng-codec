@@ -1,0 +1,203 @@
+\documentclass[11pt]{article}
+\usepackage{jiesheng}
+\input{specimen.tex}
+\JSsetup{Document typography}{Theme proposal 0.6}
+\begin{document}
+\JScover{Document typography}{A working guide to colour, page layout and typesetting for Jiesheng Codec}
+\vspace{18pt}
+
+\noindent\begin{tikzpicture}[x=1mm,y=1mm]
+\foreach \x/\w/\c/\name in {0/79/jscangdai/Cangdai,81/49/jszhuqing/Bamboo,132/32/jszheshi/Ochre}{
+ \fill[\c] (\x,0) rectangle ++(\w,34);
+ \node[anchor=north west,inner sep=0pt,text=white,font=\bfseries\JSfont{15}{19}] at (\x+4,29){\name};}
+\end{tikzpicture}
+
+\vspace{10pt}
+Start a design note, interface contract or validation report with its scope and assumptions. Use the running head to locate the section, the caption to identify the subject and the table header to establish units.
+ 
+This guide uses its own styles for headings, text, tables, diagrams and code. The entries below link to the corresponding sections. Page numbers follow the compiled document.
+
+\vspace{14pt}
+{\JSheading{16}{22}Contents\par}
+\vspace{5pt}
+\guideentry{page}{01}{Page layout}{Margins and running heads}
+\guideentry{type}{02}{Typography}{Type sizes and spacing}
+\guideentry{palette}{03}{Colour register}{20 colours and table heads}
+\guideentry{roles}{04}{Colour in use}{Text, states and charts}
+\guideentry{fig}{05}{Tables and figures}{Edges and padding}
+\guideentry{code}{06}{Code and delivery}{Syntax and release checks}
+\vfill
+\JSnote{Scope: A4 single-sided documents. Dimensions follow the XeLaTeX style. The wordmark is the v0.5.0 candidate.}
+\clearpage
+\section{Page layout}\label{page}
+Use a single column on portrait A4. Measure margins from the trimmed edge to the text area. The header and footer sit outside this area. Equal side margins suit both screen reading and single-sided printing.
+\subsection{Page geometry}
+\noindent\begin{minipage}[c]{.49\linewidth}
+\centering\spread{Title}{Text area}{Project / edition}
+\end{minipage}\hfill
+\begin{minipage}[c]{.46\linewidth}
+\small\setlength{\parskip}{7pt}
+\JSlabel{Sheet}\par 210 × 297 mm
+
+\JSlabel{Text area}\par 164 × 245 mm
+
+\JSlabel{Margins}\par
+Top 28 mm, bottom 24 mm.\\Left and right 23 mm.
+
+\JSlabel{Running head}\par
+Height 10 mm. Gap to text 5 mm.
+
+\JSlabel{Footer baseline}\par
+12 mm below the text area.
+\end{minipage}
+\JSnote{\JSlabel{Fig. 1}\quad Proportional page diagram in mm. The thin outline marks the text area.}
+\subsection{Headers and footers}
+The opening page pairs an 8 mm wordmark with the edition. Inside pages show the short title at left and the current section at right, above a 0.75 pt divider. Omit the divider on the opening page.
+
+Put project and edition at lower left and the page count at lower right. The opening footer has only the count. Use 9 pt on 13 pt and supply a short running title.
+\clearpage
+\section{Typography}\label{type}
+Set justified paragraphs with a flush left first line. Use Noto Sans CJK SC for Chinese, Inter for Latin text and numbers, and \texttt{JetBrains Mono} for code, commands and file names.
+\subsection{Size and spacing}
+Body text uses 11 pt type on a 17 pt baseline. Separate consecutive paragraphs by 6 pt with no indent. This paragraph and the next demonstrate the interval.
+
+Leading is measured between baselines. Before and after are target extra spaces. Drop leading space at page tops and keep a heading with its opening lines.
+\JSblocktitle{Table 1}{Type specifications in pt}
+\begin{JSdata}
+\begin{tabularx}{\linewidth}{Yrrrrl}
+\hline\rowcolor{jssuzhi}\JSth{Role}&\JSth{Size}&\JSth{Lead}&\JSth{Before}&\JSth{After}&\JSth{Weight}\\\hline
+\JScell{Title}&30&38&0&12&Bold\\\hline
+\JScell{Section}&21&28&24&12&Bold\\\hline
+\JScell{Subsection}&16&22&18&9&Bold\\\hline
+\JScell{Third level}&13&19&12&6&Bold\\\hline
+\JScell{Fourth level}&11&17&9&6&Bold\\\hline
+\JScell{Body}&11&17&0&6&Regular\\\hline
+\JScell{Table text}&10&15&0&0&Regular\\\hline
+\JScell{Captions and folios}&9&13&0&0&Regular\\\hline
+\JScell{Code}&9.5&14&0&0&Mono\\\hline
+\end{tabularx}
+\end{JSdata}
+\subsubsection{A third-level heading names one issue}
+Keep third-level numbers for cross-references. Introduce local rules with an unnumbered fourth level.
+\paragraph{A fourth level introduces a local rule}
+Give tables and code their own padding. Do not add paragraph spacing to cells or code lines. Split a section before adding a fifth level.
+\clearpage
+\section{Colour register}\label{palette}
+The palette has nine original colours plus white, five supporting colours for text and charts, two state colours and three highlights for dark code. Every swatch uses the same named colour as the corresponding component.
+\subsection{Choosing a colour}
+On white, Cangdai reaches 8.89 to 1, bamboo 3.27 and ochre 3.59. Keep the latter pair for graphics and large labels. Use deep bamboo and burnt ochre for small text.
+\JSblocktitle{Table 2}{Twenty source colours and their roles}
+\begingroup\JStablefont
+\setlength{\LTpre}{0pt}\setlength{\LTpost}{0pt}
+\begin{longtable}{@{}P{15mm}P{34mm}P{26mm}P{\dimexpr\linewidth-75mm-6\tabcolsep\relax}@{}}
+\palettehead{Key}{Name}{HEX}{Use}
+\endfirsthead
+\multicolumn{4}{@{}l}{\JSth{Table 2   Source colours continued}}\\
+\palettehead{Key}{Name}{HEX}{Use}
+\endhead
+\multicolumn{4}{r@{}}{\JSminor Continued on next page}\\
+\endfoot
+\endlastfoot
+\tone{jscangdai}{Cangdai}{344F4A}{Headings, main lines, keywords}
+\tone{jszhuqing}{Bamboo}{789581}{Secondary nodes, third series}
+\tone{jszheshi}{Ochre}{B47A55}{Key nodes, second series}
+\tone{jsmose}{Ink}{292E2B}{Body text, dark code background}
+\tone{jsyuebai}{Moon white}{F3F1E8}{Scale midpoint, local tint}
+\tone{jsqingci}{Celadon}{A5B9A5}{Dark code comments, sequential scale}
+\tone{jszhusha}{Vermilion}{B94E43}{Failure labels and errors}
+\tone{jssuzhi}{Paper}{FAF9F3}{Table headings, light code background}
+\tone{jsqinghui}{Pale grey}{D5DCD3}{Dividers and guide lines}
+\tone{jswhite}{White}{FFFFFF}{Page and figure canvas}
+\tone{jssmoke}{Smoke}{5C6C65}{Captions, running text, axes}
+\tone{jshaiqing}{Sea blue}{225D75}{Links, types and functions}
+\tone{jsshenzhu}{Deep bamboo}{496D57}{Secondary text}
+\tone{jschenzhe}{Burnt ochre}{915531}{Text emphasis and light code literals}
+\tone{jsshilan}{Stone blue}{48789C}{Optional fourth series}
+\tone{jssonglv}{Pine}{22604C}{Verified or passed}
+\tone{jsqiuzong}{Autumn brown}{805310}{Warnings and risks}
+\tone{jsqianyu}{Jade}{9DDECF}{Dark code keywords and macros}
+\tone{jsxingse}{Apricot}{FFC49A}{Dark code literals}
+\tone{jstianqing}{Sky}{AAD4FA}{Dark code types and functions}
+\end{longtable}\endgroup
+\section{Colour in use}\label{roles}
+Use ink on white, smoke for captions, and sea blue with an underline for links such as \JSlink{https://www.w3.org/TR/WCAG22/}{WCAG 2.2}. Check normal text at 4.5 to 1 and essential graphics against adjacent colours at 3 to 1.
+\subsection{Name every state}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}YY@{}}
+\statuscell{jssuccess}{Pass}{Fonts embedded}&\statuscell{jsinfo}{Info}{Standard spacing}\\[7pt]
+\statuscell{jswarning}{Caution}{Title too long}&\statuscell{jserror}{Fail}{Missing glyphs}\\[7pt]
+\statuscell{jspending}{Pending}{Awaiting proof}&\statuscell{jsunknown}{Unknown}{No data}
+\end{tabularx}\par}
+\subsection{Series and scales}
+\newcommand{\fourth}{Fourth}
+\noindent\begin{minipage}{.455\linewidth}\scaleplot{Primary}{Second}{Third}\end{minipage}\hfill
+\begin{minipage}{.48\linewidth}\small
+Order\hfill\scaleup\par\vspace{10pt}
+Delta\hfill\scaleout
+\end{minipage}
+\JSnote{\JSlabel{Fig. 2}\quad Pair strokes with markers. Label each step and show signs. Split charts above four series.}
+\clearpage
+\section{Tables and figures}\label{fig}
+Use square edges without shadows. The spacing unit is 3 pt, the print counterpart of the 4 px screen unit. Set stroke weights separately. The examples below show where extra rules carry information.
+\JSblocktitle{Table 3}{Spacing in pt, vertical then horizontal}
+\begin{JSdata}
+\begin{tabularx}{\linewidth}{Yrrl}
+\hline\rowcolor{jssuzhi}\JSth{Component}&\JSth{Default}&\JSth{Compact}&\JSth{Edge}\\\hline
+\JScell{Cell}&6 × 9&3 × 6&Rules 0.75\\\hline
+\JScell{Node}&6 × 9&3 × 6&Stroke 1.5\\\hline
+\JScell{Node gap}&24&18&Arrow 1.5\\\hline
+\JScell{Frame and code}&12&9&Frame 0.75\\\hline
+\JScell{Code header}&6 × 12&3 × 9&Rule 0.75\\\hline
+\JScell{Caption gap}&6&6&None\\\hline
+\JScell{Block gap}&18&12&None\\\hline
+\end{tabularx}\end{JSdata}
+\subsection{Give each line a purpose}
+\begin{JSframe}
+\centering
+\begin{tikzpicture}[node distance=24pt]
+\node[js/node,minimum width=30mm] (a) {Draft};
+\node[js/key,minimum width=30mm,right=of a] (b) {Proof};
+\node[js/optional,minimum width=30mm,right=of b] (c) {Extra review};
+\draw[js/arrow] (a)--(b);
+\draw[js/arrow] (b)--(c);
+\end{tikzpicture}
+\end{JSframe}
+\JSnote{\JSlabel{Fig. 3}\quad Arrows show order. Ochre marks the key step. A dashed outline and label identify an optional step.}
+
+Omit vertical rules in data tables. Use a grid where boundaries matter. Each column below represents one 3 pt spacing unit.
+\JSblocktitle{Table 4}{Nine units of space}
+{\small\arrayrulecolor{jsaxis}\setlength{\arrayrulewidth}{.75pt}
+\noindent\begin{tabularx}{\linewidth}{|*{9}{>{\centering\arraybackslash}X|}}\hline
+\JSstrut 1&2&3&4&5&6&7&8&9\\\hline
+\multicolumn{3}{|c|}{\JSstrut Left 9 pt}&\multicolumn{3}{c|}{Text 9 pt}&\multicolumn{3}{c|}{Right 9 pt}\\\hline
+\end{tabularx}\par}
+\JSnote{Place table titles above and figure captions below. Preserve image proportions. Avoid double frames.}
+\clearpage
+\section{Code and delivery}\label{code}
+Use light code for print and dark code for screen demonstrations. The two listings use the same Python function to calculate relative luminance. Both apply five syntax roles.
+\begin{JSCode}[language=Python,emph={luminance,linear}]{Python\quad / \quad Light}
+def luminance(rgb):
+    # Each input channel is in the range 0 to 255.
+    def linear(c):
+        x = c / 255
+        return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
+    r, g, b = map(linear, rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+\end{JSCode}
+\begin{JSNight}[language=Python,emph={luminance,linear}]{Python\quad / \quad Dark}
+def luminance(rgb):
+    # Each input channel is in the range 0 to 255.
+    def linear(c):
+        x = c / 255
+        return x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
+    r, g, b = map(linear, rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+\end{JSNight}
+\JSnote{Long listings can break across pages. Use the source file when copying wrapped lines.}
+\subsection{Syntax and emphasis}
+Keep identifiers and punctuation in the base colour. Use bold keywords, blue types and functions, warm literals and italic comments. Identify functions through the language definition or an explicit list.
+\subsection{Before release}
+\begin{itemize}
+\item Check links, running heads and page counts. Repeat units and headings on continued tables.
+\item Check embedded fonts, glyph coverage and overflow. Inspect a greyscale proof for labels and markers.
+\end{itemize}
+\end{document}

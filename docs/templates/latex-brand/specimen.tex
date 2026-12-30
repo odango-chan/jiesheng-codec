@@ -1,0 +1,50 @@
+% Drawing helpers specific to the guide. Ordinary articles need only jiesheng.sty.
+\newcommand{\guideentry}[4]{%
+ \par\noindent\hyperref[#1]{\makebox[11mm][l]{\JSlabel{#2}}%
+ \makebox[61mm][l]{\textbf{\textcolor{jscangdai}{#3}}}%
+ {\small\textcolor{jssmoke}{#4}}\hfill\textbf{\pageref*{#1}}}\par
+ \vspace{1pt}{\color{jsqinghui}\hrule height .55pt}\vspace{3pt}}
+\newcommand{\chip}[1]{\begingroup\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{.45pt}%
+ \fcolorbox{jsqinghui}{#1}{\phantom{\rule[-3pt]{10mm}{13pt}}}\endgroup}
+\newcommand{\tone}[4]{\rule[-12pt]{0pt}{32pt}\chip{#1}&\textbf{#2}&\texttt{\##3}&#4\\\hline}
+\newcommand{\palettehead}[4]{\hline\rowcolor{jssuzhi}\JSth{#1}&\JSth{#2}&\JSth{#3}&\JSth{#4}\\\hline}
+\newcommand{\spread}[3]{%
+ \begin{tikzpicture}[x=.35mm,y=.35mm,font=\footnotesize]
+ \draw[jsaxis,line width=.75pt] (0,0) rectangle (210,297);
+ \draw[jszhuqing,line width=.75pt] (23,24) rectangle (187,269);
+ \fill[jssuzhi] (23.8,24.8) rectangle (186.2,268.2);
+ \draw[jszhuqing,line width=.6pt] (23,274)--(187,274);
+ \node[anchor=west,text=jscangdai,inner sep=0pt] at (23,281) {#1};
+ \node[anchor=east,text=jssmoke,inner sep=0pt] at (187,281) {\thepage};
+ \node[anchor=west,text=jssmoke,inner sep=0pt] at (23,12) {#3};
+ \node[anchor=east,text=jssmoke,inner sep=0pt] at (187,12) {\thepage\ /\ \pageref*{LastPage}};
+ \node[text=jscangdai,font=\bfseries\small] at (105,155) {#2};
+ \node[text=jssmoke] at (105,140) {164 × 245 mm};
+ \foreach \y in {240,234,228,222,216,86,80,74,68,62}{
+  \draw[jsqinghui,line width=1.2pt] (41,\y)--(169,\y);}
+ \draw[jscangdai,line width=3pt] (41,251)--(123,251);
+ \draw[jszheshi,line width=1.5pt] (41,98)--(98,98);
+ \foreach \x/\y/\X/\Y/\n/\anchor in {0/120/23/120/23/above,187/120/210/120/23/above,157/269/157/297/28/left,157/0/157/24/24/left}{
+ \draw[jschenzhe,{Bar}-{Bar}] (\x,\y)--(\X,\Y) node[midway,\anchor,text=jschenzhe,font=\bfseries\footnotesize]{\n};}
+ \end{tikzpicture}}
+\newcommand{\seriesline}[4]{%
+  \draw[#1,line width=1.5pt,#2] (0,#3)--(3.5,#3);
+  \node[anchor=west,text=jsmose,font=\small] at (3.8,#3){#4};}
+\newcommand{\scaleplot}[3]{%
+\begin{tikzpicture}[x=1cm,y=1cm]
+ \seriesline{jsseries1}{solid}{2.5}{#1}
+ \seriesline{jsseries2}{dashed}{1.8}{#2}
+ \seriesline{jsseries3}{dotted}{1.1}{#3}
+ \seriesline{jsseries4}{dash dot}{.4}{\fourth}
+ \foreach \x in {.65,1.75,2.85}{
+  \fill[jsseries1] (\x,2.5) circle (2.2pt);
+  \fill[jsseries2] (\x-.08,1.72) rectangle (\x+.08,1.88);
+  \fill[jsseries3] (\x,1.21)--(\x-.11,1.1)--(\x,.99)--(\x+.11,1.1)--cycle;
+  \fill[jsseries4] (\x,.52)--(\x-.11,.32)--(\x+.11,.32)--cycle;}
+\end{tikzpicture}}
+\newcommand{\steps}[2]{\begin{tikzpicture}[x=10mm,y=6mm,baseline=(current bounding box.center)]
+\foreach \i/\lab/\fg in {#2}{\fill[#1\i] (\i,0) rectangle ++(1,1);
+\node[text=\fg,font=\footnotesize] at (\i+.5,.5){\lab};}\end{tikzpicture}}
+\newcommand{\scaleup}{\steps{jsseq}{1/1/ink,2/2/ink,3/3/ink,4/4/white,5/5/white}}
+\newcommand{\scaleout}{\steps{jsdiv}{1/−2/white,2/−1/ink,3/0/ink,4/+1/ink,5/+2/white}}
+\newcommand{\statuscell}[3]{\textcolor{#1}{\rule[-2pt]{3pt}{10pt}\hspace{6pt}\textbf{#2}}\hspace{8pt}#3}
