@@ -9,9 +9,6 @@ import sys
 sys.path.insert(0,str(Path('../typed-p/gen').resolve()))
 from google.protobuf import descriptor_pb2 as dp
 from nascodec.v1 import nas_options_pb2 as n
-import nas_compact_pb2 as c
-import nas_scalar_pb2, nas_links_pb2, wire_p_pb2
-
 def load(path):
     ds=dp.FileDescriptorSet.FromString(Path(path).read_bytes())
     return ds,{m.name:m for f in ds.file if f.package=='ca.protocol.nas.v1' for m in f.message_type}
@@ -33,6 +30,11 @@ def slot(f):
     return next(f.options.Extensions[k] for k in (c.M,c.C,c.O) if f.options.HasExtension(k))
 
 ds,active=load('../s-wide.pb')
+assert ds.IsInitialized()
+# Register typed extensions only after decoding the unrelated expanded dialect.
+import nas_compact_pb2 as c
+import nas_scalar_pb2, nas_links_pb2, wire_p_pb2
+
 _,native=load('../typed-t/gen/all.pb')
 _,restored=load('../typed-s/gen/restored.pb')
 sites=table('../s-sites.csv')

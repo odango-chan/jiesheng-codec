@@ -1,5 +1,9 @@
 """Read table geometry from the pinned publication. Retain only observations."""
 import hashlib
+import shutil
+if shutil.which("pdftotext") is None or shutil.which("pdftoppm") is None:
+    import subprocess
+    subprocess.run(["sudo","apt-get","-o","Acquire::Retries=2","install","-y","poppler-utils"],check=True)
 from pathlib import Path
 import re
 import subprocess
