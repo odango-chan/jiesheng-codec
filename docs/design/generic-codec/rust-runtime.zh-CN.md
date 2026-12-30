@@ -555,6 +555,11 @@ Python 适配器先读父消息或指示位，再取序列。重复容器本身�
 
 按[编译设计](../schema/compilation-design.zh-CN.md#rp-load)，类型计划共享引用图。运行实例分别保存父级存在位、选择结果、边界、原始计数与已保留计数。按需检查所选外部能力。无载荷分支不分配虚构字节。局部忽略只丢弃受影响的暂存值，保留已耗预算。编码在测量时核对分支与值的相容性。Python 从父消息读取存在位，禁止在重复字段上调用 `HasField`。见 [LS-P1–P6](../../verification/formal/formal-verification.zh-CN.md#rp-proof)。
 
+<a id="cu-runtime"></a>
+### 10.28 单值投影 · 提案，未实现
+
+共享行表保存 CaseId、动作及可选子计划索引。CallState 在当前实例保存原始键、区域终点、选择结果和回滚点。通过空成员表达单值时，Python 用 `SetInParent()` 和 `WhichOneof`。独立键方案先核对证据再接受未设置的载荷。对仅接收的丢弃，分别记录原始项数、保留项数和丢失状态，防止误发。若值桥不能保留必要差异，就限制可重编码域。禁止为单值分配占位线缆字节。见[证明义务](../../verification/formal/formal-verification.zh-CN.md#cu-proof)。
+
 ## 11. 整体工程设计验收（不是 Lean 验收）
 
 本地 Rust 切片不是整体实现门禁。只有满足以下条件，完整通用设计才可进入实现：

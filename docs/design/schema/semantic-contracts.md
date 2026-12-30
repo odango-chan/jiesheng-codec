@@ -650,7 +650,7 @@ Let p be the bit position at the span owner, E the exclusive active end and w th
 
 Encode fixes the static tuple components first. Derive writable components from the selected oneof only if its inverse is unique or a canonical send key is declared. Otherwise require an explicit typed key. Validate every supplied field and the forward decision against the branch, encoded width, measured extent and transmit domain. Direction is never synthesized from a branch. For required variants reject absent, conflicting or nonrepresentable choices before publishing output.
 
-Decode reports the selected branch and its bounded value, or the explicitly bound non-value disposition. A candidate row uses only the current frame. Check each read, probe, comparison and allocation against §7. Charge work for probes and count newly covered wire octets once. Bound lookup by the finite case table. On failure preserve the failing path and bit position, restore the checkpoint including masks and facts, and keep charges. Only an enclosing authorized receiver rule can recover at a certified end.
+Decode reports the selected branch and its bounded value, the fixed result of a [unit row](#cu-contract), or the explicitly bound non-value disposition. A candidate row uses only the current frame. Check each read, probe, comparison and allocation against §7. Charge work for probes and count newly covered wire octets once. Bound lookup by the finite case table. On failure preserve the failing path and bit position, restore the checkpoint including masks and facts, and keep charges. Only an enclosing authorized receiver rule can recover at a certified end.
 
 ### 4.6 C4 optional result and Presence, wire conditions, and semantic-only applicability
 
@@ -1524,6 +1524,19 @@ Let `A` denote a reached active list and `n` its regional item count. Evaluate t
 Fix direction, parent region, selector evidence, external contracts and budget. Let `n` count actual items and `k` retained items. Successful decode satisfies `0 ≤ k ≤ n`. Where an empty sequence triggers clear, require parent presence and `n = 0`. The fact that `k = 0` is insufficient. Encode checks input cardinality against the send domain. Receive skips cannot widen it.
 
 Claim observational preservation under inactive substitution only if both plans have equal selection, boundaries and cost on this path and the substituted child is never read or executed. Replacing early rejection with entry into a local path changes support and diagnostics. Record these differences separately from migration equivalence.
+
+<a id="cu-contract"></a>
+#### 16.4.22 Selected alternatives without payloads · CU · PROPOSED
+
+Refine the Variant result in [§4.5](#choice-key). Let k be the complete key of this instance, r its uniquely selected row and p the cursor after the selector header. A declared unit row has the fixed projection `(r.CaseId, ())`. It produces one logical value without a child plan or BranchId. The payload ends at p. Retain the raw key. Optional absence, unavailable evidence, empty bytes and receiver discard do not produce this projection. Unavailable evidence retains its dependency error.
+
+| Case | Decode | Encode |
+|---|---|---|
+| Explicit empty member | Set member presence | Require that selection. Derive the key only with a unique inverse or a declared canonical send key |
+| Independently retained key | Record the row with the payload slot unset | Require independent key evidence and an unset slot. Reject conflicts, extra payload or default zero without evidence |
+| Receive interpretation or discard | Interpret the raw key by row or revert staged values in the authorized scope and advance to its certified end | Check the send domain independently. Reject receive-only keys |
+
+First check header ownership, bounds and selection. Charge logical selection, value projection and covered header work for a unit row. It performs no payload access or external call. Reject positive fixed extent without authorized tail handling. The region owner charges suffixes and skips. Keep §7 diagnostic order and rollback on failure. Fidelity requires a recoverable raw key. After receive loss, claim only the declared observational equivalence. Never resend an all-ignored list as a clear request.
 
 ### 16.5 Admissible and rejected domains
 

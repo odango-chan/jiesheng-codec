@@ -450,3 +450,10 @@ The [experiment](../../validation/nas/nas-schema-mapping.md#rg-nas) extracts tar
 [Reference closure](#rg-load) includes unselected paths. Check every reference, kind, operand availability and recursion bound at load. Distinguish missing references from registered incomplete contracts. Only a partial-support policy may publish plans containing incomplete paths.
 
 Record the entry guard, independent evidence, first dependent operation and failure location for each incomplete occurrence. Evidence must precede that operation and be independent of the isolated child. With proof, check capability after selection and before first dependence. Otherwise reject at the earliest undecidable region. Never exempt an entire subtree or rule name. Shared plans retain per-occurrence guards. Cached decisions cannot cross paths.
+
+<a id="cu-load"></a>
+### 9.31 Compiling the selection table · PROPOSED
+
+Resolve qualified sources, frames, direction and masks for each [selection group](language-design.md#cu-author). Factor the three source attributes only when they agree throughout the group, including omitted states. Compare explicit discriminators and equivalent predicates by set equality. Retain directional, ancestor and composite guards. Bind values, type, width, action, provenance and first capability dependency for each row.
+
+Enumerate finite domains or use set operations. Check overlaps, gaps, missing inverses and projection conflicts separately. Never generate send keys from receive-only actions. Use fixed results for unit rows. Preserve the nonempty executable branch list of Choice. For a key alone with all unit rows, use a constrained key and static mapping. Reject unrepresentable cases at load.

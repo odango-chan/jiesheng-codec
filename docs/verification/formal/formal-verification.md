@@ -875,6 +875,22 @@ Use the [activation and retention contract](../../design/schema/semantic-contrac
 
 [Instance evidence](../../validation/nas/nas-schema-mapping.md#rp-tests) separates clause review, finite models and reference execution. A manually limited ancestor set cannot prove general path isolation.
 
+<a id="cu-proof"></a>
+### 12.39 Selection, unit and miss · CU-P1–P6 · PROPOSED
+
+Use the [unit contract](../../design/schema/semantic-contracts.md#cu-contract). Fix Profile, direction, evidence order, bounded region, capabilities and cost version. Split by row, then induct over regions and lists. All obligations remain open.
+
+| Obligation | Goal and counterexample |
+|---|---|
+| CU-P1 · T0–T2 | Factoring and expansion preserve each member, scope, omitted state and provenance. Mutate the ancestor and check homonymous fields |
+| CU-P2 · T2–T3 | Direct predicates and table lookup agree on reachable complete keys. Preserve tuples, masks, direction and priority. Removing a component should expose overlaps or holes |
+| CU-P3 · T3–T4 | A decoded unit has one row, empty payload span and retained selection evidence. Separate it pairwise from absence, explicit zero, spare and unavailable |
+| CU-P4 · T3–T4 | Encode validates key and member independently on the send domain. Measurement agrees with writing. Never guess a many-to-one inverse. Test conflicting members and receive-only rows |
+| CU-P5 · T4–T5 | Item and suffix skips stay authorized with equal ends and successor parses. Prove progress, budget and failure atomicity before composing neighbors. Follow a short value with a complete item |
+| CU-P6 · T4–T5 | Inactive delegates never run. Selected unavailable delegates cannot fall back. Observe loss, error positions and cost traces. Derive exact replay only on the invertible subset |
+
+[Instance tests](../../validation/nas/nas-schema-mapping.md#cu-tests) cover selected finite domains only. Receive normalization needs its own equivalence and permitted canonical transmit domain.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

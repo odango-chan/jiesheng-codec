@@ -518,3 +518,8 @@ Preserve optional parent presence. Measure absence, explicit empty values and no
 Validate the enclosing region and interpret the count or terminator first. Distinguish count code from cardinality. A count bounds iterations. Each variable item still needs an independent boundary. A container-end loop requires wire cursor progress on every successful iteration. The item header can provide that progress for a payload-free branch.
 
 For an independently delimited unknown item, skip only the authorized region and charge it. A known parent end cannot make the whole remainder one unknown child. Verify available input before checked arithmetic and range tests. Preserve existing error precedence and atomic commit on failure.
+
+<a id="cu-wire"></a>
+### 7.15 Selector header, unit and suffix · PROPOSED
+
+Read or reuse the selector header. Keep the masked key separate from the raw octet. An independent length L fixes the item end e. At payload start p the available extent is `e − p`. A unit consumes 0. Require `w ≤ e − p` before consuming a fixed width w. A short value cannot borrow from the next item. Only explicit IgnoreSuffix permits ignoring the gap after a successful value up to e. A spare item needs separate authority for whole-item disposition. Without an independent end, forbid skipping. Measure only the selected value and authorized transmit material. See the [contract](semantic-contracts.md#cu-contract).

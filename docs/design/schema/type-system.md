@@ -145,6 +145,11 @@ Under [X.680 §51.5.4](https://www.itu.int/rec/T-REC-X.680-202102-I/en), the siz
 
 A defined branch without payload may use a semantic unit value. It adds no public type or extra octets. The table must distinguish this from no match, absence and incomplete contracts. An external span function must say whether it includes the selector header.
 
+<a id="cu-types"></a>
+### 2.9 Unit values and keys · PROPOSED
+
+NULL in [X.680 `3.8.51, 24](https://www.itu.int/rec/T-REC-X.680-202102-I/en) has one value. Use it to describe the payload domain of a [unit row](semantic-contracts.md#cu-contract). Rows and raw keys distinguish alternatives sharing this domain. Encoding rules determine wire cost. The public type set stays unchanged. For empty messages exclude hidden fixed spans, delegation and tails separately. An empty string remains a value of a payload type.
+
 ## 3. Composite types
 
 | Type | Execution rule | Load check |

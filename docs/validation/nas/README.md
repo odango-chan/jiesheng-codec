@@ -30,6 +30,8 @@
 
 [Retained syntax](nas-schema-mapping.md#syntax-nas) · [PB examples](nas-schema-mapping.md#syntax-pb) · [653 rules](syntax-rules-v8.csv) · [1,930 declarations](syntax-declarations-v8.csv)
 
+[35 CHOICE groups](nas-schema-mapping.md#cu-nas) · [154 members](choices-v8.csv) · [Receive controls](nas-schema-mapping.md#cu-tests)
+
 [94 lists](nas-schema-mapping.md#rp-nas) · [Inventory](repeated-v8.csv) · [Incomplete paths and witnesses](nas-schema-mapping.md#rp-tests)
 
 [Single-source Registry](nas-schema-mapping.md#rg-nas) · [833 rows](registry-targets-v8.csv) · [34 lists](nas-schema-mapping.md#rg-size) · [Inventory](list-size-v8.csv) · [Differential replay](nas-schema-mapping.md#rg-tests)

@@ -2,7 +2,7 @@
 
 Define naming, ASN.1 mapping, Protobuf representation and author extensibility. See [Type system](type-system.md) for execution contracts and [Language–Rust–formal assurance correspondence](language-implementation-proof.md) for the mapping into implementation and proof obligations. Original section identifiers are retained during migration.
 
-[Recommended Schema syntax · proposal U](#scalar-author) · [Rule links and CHOICE · proposal V](#rel-author) · [Removing NAS.F · W proposal](#field-author) · [Rule keys and SIZE · K proposal](#keys-author) · [Single-source Registry · G proposal](#rg-author) · [Active lists](#rp-author)
+[Recommended Schema syntax · proposal U](#scalar-author) · [Rule links and CHOICE · proposal V](#rel-author) · [Removing NAS.F · W proposal](#field-author) · [Rule keys and SIZE · K proposal](#keys-author) · [Single-source Registry · G proposal](#rg-author) · [Active lists](#rp-author) · [Unit rows](#cu-author)
 
 <a id="asn1-principle"></a>
 
@@ -809,6 +809,19 @@ Adopt the [generated index](compilation-design.md#rg-load) for review. Keep K as
 Distinguish payload, defined payload-free, reserved and known unsupported branches in the [selection table](type-system.md#rp-types). A payload-free branch retains its code and allows an unset payload oneof. Reject surplus encode input. Declare the receive action for reserved codes separately. An arbitrary lookup miss cannot establish a payload-free branch.
 
 For example, distinguish absence, presence with 0 items and presence with 1 header-only item. See the [full audit](../../validation/nas/nas-schema-mapping.md#rp-nas).
+
+<a id="cu-author"></a>
+### 2.6.27 CHOICE tables and unit rows · PROPOSED
+
+A table can bind selection, value type and framing together. Borrow columns from [X.681](https://www.itu.int/rec/T-REC-X.681-202102-I/en) information object classes. An object set lists allowed associations. Following [X.682 §10](https://www.itu.int/rec/T-REC-X.682-202102-I/en) component relations, constrain key and value to the same row. This table is conceptual. Actions, boundaries and transmit restrictions belong to the Profile.
+
+| Key | Type | PB mapping | Receive |
+|---|---|---|---|
+| 1 | INTEGER (0..255) | Select numeric member, including 0 | Read 1 octet |
+| 2, 3 | NULL | Retain independent key, payload unset | Read 0 octets |
+| Other | None | Export no member | Ignore item only with authorization and independent framing |
+
+Factor the common source at group level. Retain remaining predicates and scopes for composite keys. Generate associations where the Registry uniquely determines the row. A complement needs normative authority for NULL or discard. Keep existing empty message members. No new PB keyword is needed. See the [member audit](../../validation/nas/nas-schema-mapping.md#cu-nas).
 
 ### 2.7 Shared numeric constraints and option layering
 

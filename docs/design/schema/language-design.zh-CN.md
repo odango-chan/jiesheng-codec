@@ -2,7 +2,7 @@
 
 定义语言命名、ASN.1 映射、Protobuf 表达及作者扩展。类型执行合同见[类型体系](type-system.zh-CN.md)；Language 到 Rust 实现设计及形式化义务的映射见[对应关系设计](language-implementation-proof.zh-CN.md)。迁移阶段保留原章节编号。
 
-[推荐 Schema 语法总览 · U 提案](#scalar-author) · [规则关联与 CHOICE · V 提案](#rel-author) · [取消 NAS.F · W 提案](#field-author) · [规则键与 SIZE · K 提案](#keys-author) · [Registry 单一来源 · G 提案](#rg-author) · [列表激活](#rp-author)
+[推荐 Schema 语法总览 · U 提案](#scalar-author) · [规则关联与 CHOICE · V 提案](#rel-author) · [取消 NAS.F · W 提案](#field-author) · [规则键与 SIZE · K 提案](#keys-author) · [Registry 单一来源 · G 提案](#rg-author) · [列表激活](#rp-author) · [单值行](#cu-author)
 
 <a id="asn1-principle"></a>
 
@@ -809,6 +809,19 @@ repeated ExtendedCagIdWithAdditionalInfo additional_info_items = 9 [(NAS.C) = {}
 在[选择表](type-system.zh-CN.md#rp-types)中区分有载荷、已定义且无载荷、保留值和已知但不支持的分支。无载荷时保留选择码，允许对应的载荷 oneof 未设置。编码拒绝多余载荷。保留值的接收动作单独声明。禁止用任意未命中来推断无载荷。
 
 例如，父级缺席、已出现但有 0 项、已出现且有 1 项但该项只有头，三种取值均可区分。见[全量审计](../../validation/nas/nas-schema-mapping.zh-CN.md#rp-nas)。
+
+<a id="cu-author"></a>
+### 2.6.27 CHOICE 表与单值行 · 提案
+
+一张表可以同时给出选择条件、值类型和分帧方式。借用 [X.681](https://www.itu.int/rec/T-REC-X.681-202102-I/en) 信息对象类定义列，用对象集列出合法关联，按 [X.682 §10](https://www.itu.int/rec/T-REC-X.682-202102-I/en) 组件关系约束的思路，使键和值取自同一行。下表是概念模型。动作、边界和发送限制属于 Profile。
+
+| 键 | 类型 | PB 映射 | 接收 |
+|---|---|---|---|
+| 1 | INTEGER (0..255) | 选中数值成员，含 0 | 读 1 八位组 |
+| 2, 3 | NULL | 保留独立键，载荷未设 | 读 0 八位组 |
+| 其他 | 无 | 不导出成员 | 仅在授权且能独立定界时忽略该项 |
+
+把公共来源放在组级。复合键保留其余条件和作用域。若 Registry 已唯一确定行，生成关联。缺少规范授权时不能从补集合成 NULL 或忽略动作。保留已有空消息成员，无需新 PB 关键字。见[逐成员核对](../../validation/nas/nas-schema-mapping.zh-CN.md#cu-nas)。
 
 ### 2.7 公共数值约束与 Option 分层
 

@@ -539,6 +539,11 @@ The Python adapter reads parent presence or indicators before the sequence. Repe
 
 Under the [compilation design](../schema/compilation-design.md#rp-load), type plans share the reference graph. Instances keep parent presence, selection, limit, raw count and retained count separately. Check selected external capabilities on demand. A payload-free branch allocates no dummy bytes. A local skip discards only affected staged values and retains resource charges. Encode checks branch compatibility during measurement. Python reads parent presence and never calls `HasField` on a repeated field. See [LS-P1–P6](../../verification/formal/formal-verification.md#rp-proof).
 
+<a id="cu-runtime"></a>
+### 10.28 Unit projection · PROPOSED, NOT_IMPLEMENTED
+
+Shared rows store CaseId, action and an optional child index. CallState holds the raw key, region end, selection and checkpoint per instance. For an explicit empty member Python uses `SetInParent()` and `WhichOneof`. The independent key form checks evidence before accepting an unset payload. For receive-only discard track raw count, retained count and loss separately to prevent unintended transmission. Restrict re-encoding when the value bridge loses a required distinction. Allocate no wire placeholder for a unit. See [obligations](../../verification/formal/formal-verification.md#cu-proof).
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:
