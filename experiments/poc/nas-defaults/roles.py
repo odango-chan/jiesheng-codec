@@ -41,7 +41,7 @@ def schedule(api,props):
     for (o,k),rule in lens.items():
         f=fs[o,k]
         der=rule.length_derivation
-        if 0<bit(f)<8:extra[o+'.'+k,'scalar']=True
+        if der.measured_field.field and 0<bit(f)<8:extra[o+'.'+k,'scalar']=True
         if der.length_width_rule_id:
             w=next(r.length_width for r in rr if r.id==der.length_width_rule_id)
             if not w.cases and w.default_width:extra[o+'.'+k,'width']=n.NasLengthIndicator.Name(w.default_width).removeprefix('NAS_LENGTH_INDICATOR_')
@@ -51,4 +51,6 @@ def schedule(api,props):
         counter=next(r.count for r in rr if r.id==rid)
         if short(counter.count_field.message)!=o:extra[o+'.'+k,'counter']=''
     assert not (extra.keys() & props.keys()),extra.keys() & props.keys()
+    print('N-ROOTS',','.join(sorted(roots)))
+    print('N-PUBLISHED',','.join(sorted(pub)))
     return roots,pub,extra

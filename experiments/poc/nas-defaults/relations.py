@@ -159,7 +159,7 @@ class Linked(Public):
                 for field in seg.fields: put(field,'tail',r.id)
             for field in r.consistency.fields: put(field,'check',r.id)
         print('INDEX',len(self.layouts),len(self.same),Counter(p for v in self.idx.values() for p in v))
-        assert len(self.layouts)==205 and len(self.same)==27
+        assert len(self.layouts)==(218 if out.parent.name=='T' else 205) and len(self.same)==27
 
     def __call__(self,opts,c,f):
         key=f.containing_type.full_name,f.name

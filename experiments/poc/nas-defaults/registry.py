@@ -19,7 +19,7 @@ def catalog(pairs):
         key=symbol(rid,kind)
         if rid in names or key in names.values(): raise ValueError(rid)
         names[rid]=key
-    assert 618<=len(names)<=1079
+    assert len(names) in (618,823,833,836)
     rank=sorted(names.values(),key=lambda x:(not x.startswith(('D_','L_')),x))
     return names,{k:i for i,k in enumerate(rank,1)}
 
@@ -51,7 +51,7 @@ def publish(src,root):
         owner=re.search(r'element_message: "ca\.protocol\.nas\.v1\.(\w+)"',block)[1]
         assert owner not in by_owner and role[1] in ('IE','WIRE','IE_WIRE')
         by_owner[owner]=(re.search(r'^    id: "([^"]+)"',block,re.M)[1],role[1])
-    assert len(by_owner)==150 if root.parent.name!='T' else bool(by_owner)
+    assert len(by_owner)==150 if root.parent.name!='T' else len(by_owner)==199
     for file in base.files:
         def fill(m):
             body=m[0]
