@@ -262,6 +262,13 @@ if mode=='build':
     rules_by_key={rank[names[r.id]]:r for r in rr}
     rows=links.DESCRIPTOR.GetOptions().Extensions[links.ROW]
     candidate=facts('facts-o.in')
+    def fixed_extent(bindings):
+        if not bindings:return None
+        if len(bindings)!=1:raise ValueError("ambiguous delegation")
+        d=bindings[0].delegated
+        if d.boundary!=n.NAS_DELEGATION_BOUNDARY_FIXED_OCTETS:return None
+        if not d.boundary_known or d.fixed_octets<=0:raise ValueError("invalid fixed extent")
+        return str(d.fixed_octets)
     derived={}
     # Discover the site from the element type and rule targets alone.
     for o in sorted(base_roots()):
@@ -272,20 +279,51 @@ if mode=='build':
         targets={o+'#'+str(field.number),o+'#*'}
         matches=[rules_by_key[row.key] for row in rows if targets.intersection(row.target)
                  and rules_by_key[row.key].HasField('delegated')]
-        if not matches:continue
-        assert len(matches)==1,(site,matches)
-        if matches[0].delegated.boundary!=n.NAS_DELEGATION_BOUNDARY_FIXED_OCTETS:continue
-        d=matches[0].delegated
-        assert d.boundary_known and d.boundary==n.NAS_DELEGATION_BOUNDARY_FIXED_OCTETS and d.fixed_octets>0
-        assert field.type==field.TYPE_BYTES and not bit(field)
-        derived[site,k]=str(d.fixed_octets)
-        print('O-DERIVE',site,matches[0].id,d.fixed_octets)
+        size=fixed_extent(matches)
+        if size is None:continue
+        assert (site,k) not in candidate
+        derived[site,k]=size
+        print('O-DERIVE',site,matches[0].id,size)
+        # Negative and changed-source controls use copies of the actual linked rule.
+        from copy import deepcopy
+        alt=deepcopy(matches[0])
+        alt.delegated.fixed_octets+=1
+        assert fixed_extent([alt])==str(int(size)+1)
+        assert fixed_extent([]) is None
+        for case,bad in enumerate(([alt,matches[0]], [deepcopy(alt)], [deepcopy(alt)])):
+            if case==1:bad[0].delegated.boundary_known=False
+            if case==2:bad[0].delegated.fixed_octets=0
+            try:fixed_extent(bad)
+            except ValueError:pass
+            else:raise AssertionError('unproved bound accepted')
+        alt.delegated.boundary=0
+        assert fixed_extent([alt]) is None
     plan,publish,tags=generate({**candidate,**derived})
     original=facts()
     assert len(original)==24 and len(candidate)==23 and len(derived)==1
     assert original=={**candidate,**derived},derived
     baseline,base_publish,base_tags=generate(original)
     assert shapes(plan)==shapes(baseline) and publish==base_publish and tags==base_tags
+    assert plan==baseline
+    from contextlib import redirect_stdout
+    from io import StringIO
+    def altered(remove):
+        props={**candidate,**derived}
+        for key in remove:del props[key]
+        with redirect_stdout(StringIO()):
+            other,pub,tag=generate(props)
+        changed=sorted(o for o in plan.keys()|other.keys() if plan.get(o)!=other.get(o))
+        if pub!=publish or tag!=tags:changed.append('bindings')
+        return changed
+    affected=0
+    for key in sorted(candidate):
+        changes=altered([key])
+        print('O-DROP',*key,changes)
+        affected+=bool(changes)
+    print('O-ABLATION',len(candidate),affected)
+    remote=[key for key in candidate if key[0].startswith('RemoteUeContext.')]
+    assert len(remote)==2
+    print('O-PAIRED-REMOVAL',remote,altered(remote))
     print('O-FACTS',len(candidate),(M/'facts-o.in').stat().st_size,'PLAN-EQUAL',len(plan))
     t=shapes(plan);print('M-STEPS',len(plan),sum(map(len,t.values())))
     (M/'gen/plan.json').write_text(json.dumps(t,sort_keys=True))

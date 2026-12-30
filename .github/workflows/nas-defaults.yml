@@ -20,7 +20,9 @@ jobs:
           sha256sum "$RUNNER_TEMP/24501.pdf"
           pdftotext -layout "$RUNNER_TEMP/24501.pdf" - | python3 -c '
           import sys,re
+          def norm(t):return re.sub(r"[^a-z0-9]+","",t.lower())
           pp=[" ".join(t.lower().split()) for t in sys.stdin.read().split("\f")]
+          normpages=list(map(norm,pp))
           assert "19.6.2" in pp[0]
           for pattern in ("the value 80", "without modifying packet filters", "precedence value field shall", "shall not set the qfi", "spare bits", "length of entry contents field shall be 4", "if more than 8 ladns", "15-1787", "ip address existence", "reserved value", "received mbs information", "m+2 shall not", "connection capability identifier 1"):
               print("SOURCE",pattern,[i+1 for i,page in enumerate(pp) if pattern in page][:40])
@@ -29,8 +31,11 @@ jobs:
                   print("OCCURRENCE",i+1,re.findall(r"extended ladn information.{0,105}?tlv-e\s+([0-9–-]+)",page))
           for pattern in ("the value 80", "if more than 8 ladns","shall not set the qfi","length of entry contents field shall be 4"):
               assert any(pattern in page for page in pp),pattern
+          for i,page in enumerate(pp):
+              if "permissible range of lengths" in page:
+                  print("LENGTH COLUMN", i+1,re.findall(r"this indication.{0,35}", page))
           for term in ("this indication is non-normative", "syntactically incorrect", "the network shall take the same approach", "minimum of 0 and a maximum of 8", "requested qos rules", "authorized qos rules", "extended cag information list", "received mbs container", "syntactical error in the qos operation", "is ignored when ipae"):
-              pages=[i+1 for i,page in enumerate(pp) if term in page]
+              pages=[i+1 for i,page in enumerate(normpages) if norm(term) in page]
               print("ANCHOR",term,pages[-12:])
               assert pages,term
           '
@@ -40,10 +45,13 @@ jobs:
             sha256sum "$pdf"
             pdftotext -layout "$pdf" - | python3 -c '
           import sys
+          import re
+          def norm(t):return re.sub(r"[^a-z0-9]+","",t.lower())
           pp=[" ".join(t.lower().split()) for t in sys.stdin.read().split("\f")]
+          normpages=list(map(norm,pp))
           assert "19.5.0" in pp[0]
           for term in (("an ie is defined to be syntactically incorrect","defined as \"reserved\"","spare bits") if sys.argv[1]=="124007" else ("10.5.6.13","tmgi","mbms service id")):
-              pages=[i+1 for i,page in enumerate(pp) if term in page]
+              pages=[i+1 for i,page in enumerate(normpages) if norm(term) in page]
               print("ANCHOR",term,pages[-15:])
               assert pages,term
           ' "$ts"
