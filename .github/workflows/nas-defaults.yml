@@ -41,7 +41,9 @@ jobs:
         run: |
           for kind in G; do /usr/bin/python3 -u "$P/project.py" trial "$kind"; done
       - name: Enumerate every real choice and exercise Python presence
-        run: /usr/bin/python3 -u "$P/choice.py" trial G
+        run: |
+          /usr/bin/python3 -u "$P/choice.py" trial G
+          /usr/bin/python3 -u "$P/sor_regions.py" trial
       - name: Publish declarations and stubs
         if: always() && hashFiles('trial/G/gen/bits.json') != ''
         uses: actions/upload-artifact@v6
@@ -134,3 +136,16 @@ jobs:
           grep -q '^PROBE 0003010201 exact$' ../unit-sst.log
           grep -q '^PROBE 00020109 D-' ../unit-sst.log
           grep -q '^PROBE 0002010200020104 D-' ../unit-sst.log
+
+      - name: Measure receive-only skip and tail isolation
+        run: |
+          cd trial/reference
+          go build -overlay=../receive.json -o ../receive ./cmd/comparew
+          CHOICE=1 RECEIVE=1 ../receive ../G/gen/sst.pb ../G/gen/sst.pb ../corpus/testdata/nas-codec/samples.csv | tee ../receive.log
+          grep -Fx 'PROBE 0002010400030109aa00020105 [4 5]' ../receive.log
+          grep -Fx 'PROBE 00030104aa00020105 [4 5]' ../receive.log
+          grep -Fx 'PROBE 0004010201aa00020105 [2 5]' ../receive.log
+          grep -q '^PROBE 0002010200020104 D-TRUNCATED' ../receive.log
+          grep -q '^PROBE 00030909 D-' ../receive.log
+          grep -q '^PROBE 0002010900020102 D-TRUNCATED' ../receive.log
+          git diff --exit-code -- message.go layout_oneof.go layout_nested.go

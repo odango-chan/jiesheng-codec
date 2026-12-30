@@ -66,15 +66,30 @@ def clause(owner,op):
     return key,vals,op.operator==n.NAS_CONDITION_OPERATOR_NOT_IN
 records=[]
 counts=Counter()
+# Reversible grouping of the raw source triple (including field presence).
+keys=['discriminator_source_kind','discriminator_source_field','discriminator_source_message']
+def source(u):
+    return {k:getattr(u,k) for k in keys if k==keys[0] or u.HasField(k)}
+def sig(u):
+    return u.SerializeToString(deterministic=True)
 for name,cls in sorted(classes.items()):
     for g in cls.DESCRIPTOR.oneofs:
         if len(g.fields)<2: continue
         assert cls().WhichOneof(g.name) is None
         which=cls.DESCRIPTOR.name+'.'+g.name
+        common=source(ref[g.fields[0].full_name])
+        counts['attributes']+=len(common)*len(g.fields)
+        counts['grouped']+=len(common)
+        counts['already_G_SELECT' if g.GetOptions().HasExtension(c.SELECT) else 'other_groups']+=1
         terms={};dims={};default=None; tags=[];detail=[]
         for a in g.fields:
             k=a.full_name
             u=ref[k]
+            copy=n.NasFieldMetadata.FromString(sig(got[k]))
+            assert source(u)==common
+            for key in keys: copy.ClearField(key)
+            for key,val in common.items(): setattr(copy,key,val)
+            assert sig(copy)==sig(u)
             typ=a.message_type.name if a.message_type else a.type
             unit=typ in units
             obj=cls()
@@ -122,6 +137,18 @@ for name,cls in sorted(classes.items()):
             else: terms[a.number]=expr
             detail.append((a,typ,unit,sel,u,expr))
         assert all(0<x<=16 for x in dims.values()),(which,dims)
+        # Compile independent per-member Cartesian products into a partial table.
+        # Keep NOT_IN explicit. A residual member is only a structural candidate.
+        compiled={}
+        for tag,tests in terms.items():
+            domains={k:set(range(1<<v)) for k,v in dims.items()}
+            for key,vals,inv in tests:
+                assert vals<=set(range(1<<dims[key]))
+                if inv: domains[key]-=vals
+                else: domains[key]&=vals
+            for row in itertools.product(*domains.values()):
+                assert row not in compiled
+                compiled[row]=tag
         freq=Counter()
         for xs in itertools.product(*(range(1<<x) for x in dims.values())):
             env=dict(zip(dims,xs))
@@ -133,8 +160,12 @@ for name,cls in sorted(classes.items()):
             counts['miss' if winner==None else 'fallback' if not selected else 'hit']+=1
             counts['encode_pairs']+=len(tags)+1
             # Enumerate supplied oneof alternatives including unset. Structural test only.
-            valid=[t for t in [None,*tags] if t is not None and t==winner]
-            assert len(valid)==int(winner is not None)
+            lookup=compiled.get(xs,default)
+            assert lookup==winner
+            for tag in [None,*tags]:
+                passes=tag is not None and lookup==tag
+                expected=(tag in selected) if selected else (tag is not None and tag==default)
+                assert passes==expected
         assert all(freq[t]>0 for t in tags),(which,freq)
         counts['groups']+=1
         print('GROUP',which,'+'.join(i.split('.')[-1]+'='+str(w) for i,w in dims.items()),len(tags),sum(freq.values()),freq[None],freq[default] if default else 0)

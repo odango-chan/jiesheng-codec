@@ -65,6 +65,23 @@ func main() {
      buf:=append([]byte{0x7e,0,0x42,1,1,0x73,0,byte(len(body))},body...)
      dec,e:=a.Decode(buf,nas.DecodeOptions{})
      if e!=nil { return "D-"+diagnostic(e) }
+     if os.Getenv("RECEIVE")=="1" {
+       codes:=[]int{}
+       var visit func(protoreflect.Message)
+       visit=func(m protoreflect.Message){
+         if m.Descriptor().Name()=="SorCmciRule" {
+           codes=append(codes,int(m.Get(m.Descriptor().Fields().ByName("criterion_type")).Enum()))
+         }
+         m.Range(func(f protoreflect.FieldDescriptor,v protoreflect.Value)bool{
+           if f.Message()!=nil {
+             if f.IsList(){for i:=0;i<v.List().Len();i++ {visit(v.List().Get(i).Message())}} else {visit(v.Message())}
+           }
+           return true
+         })
+       }
+       visit(dec.Message.ProtoReflect())
+       return fmt.Sprint(codes)
+     }
      n:=dec.Message.ProtoReflect().Descriptor().FullName()
      encoded,why:=enc(a,n,marshal(dec.Message))
      if why!="" {return "E-"+why}
@@ -95,10 +112,13 @@ func main() {
    counts:=map[string]int{}
    for i:=0;i<256;i++ {
      out:=probe(fmt.Sprintf("000201%02x",i))
+     if os.Getenv("RECEIVE")=="1" {
+       if i>=1 && i<=3 {if len(out)<11 || out[:11]!="D-TRUNCATED" {panic(out)}} else if i>=4 && i<=8 || i==255 {if out!=fmt.Sprint([]int{i}) {panic(out)}} else if out!="[]" {panic(out)}
+     }
      counts[out]++
    }
    fmt.Println("CODES",counts)
-   for _,v:=range []string{"00020104","000201ff","00020100","00020109","0003010201","0003010200","00020102","0006010301020304","00050101020161","00030104aa","0002010400020105","00030109aa00020104","0002010200020104","0004010201aa00020104","0003010400020105","000101","00030104","000201040003010201"} {
+   for _,v:=range []string{"00020104","000201ff","00020100","00020109","0003010201","0003010200","00020102","0006010301020304","00050101020161","00030104aa","0002010400020105","00030109aa00020104","0002010200020104","0004010201aa00020104","0003010400020105","000101","00030104","000201040003010201","00030909","0002010400030109aa00020105","00030104aa00020105","0004010201aa00020105","0002010900020102"} {
       fmt.Println("PROBE",v,probe(v))
    }
    return
