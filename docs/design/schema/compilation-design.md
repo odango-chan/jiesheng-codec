@@ -47,7 +47,7 @@ The initial source format is:
 - protocol registry/descriptor metadata required to identify messages and rules;
 - explicit protocol profile and contract version.
 
-Protobuf field numbers are not protocol bit offsets or IE identifiers unless a protocol contract explicitly says so. Protobuf serialization is not NAS/PFCP wire encoding.
+Protobuf field numbers are not protocol bit offsets, message type codes, IE identifiers or Selector values unless a Profile contract explicitly says so. Protobuf serialization is not protocol wire encoding. See [NAS Profile](nas-profile.md) for the NAS instantiation.
 
 The frontend must preserve field identity/path, scalar/message/enum type, numeric constraints, explicit presence, optionality, repeated cardinality, oneof membership, meaningful declaration/layout order, custom options, and provenance (source file, message, field, rule ID, contract version, protocol clause).
 

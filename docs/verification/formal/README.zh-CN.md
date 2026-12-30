@@ -32,3 +32,7 @@
 通用设计中的 [semantic-contracts.md](../../design/generic-codec/semantic-contracts.zh-CN.md) 是 CoreSyntax 和 ProfilePlan 语义的唯一权威定义。本目录只说明需要证明这些定义的哪些性质，不得建立另一套相互竞争的数学定义或实现定义。
 
 Lean 是未来可选的证明工具。除非 Owner 改变当前决策，否则完成形式化证明不是工程设计验收的前置条件。
+
+## NAS 实例证明义务
+
+[NAS Profile](../../design/schema/nas-profile.zh-CN.md)负责协议专属实例化输入。既有 T0–T8 定义仍是通用义务；NAS 消息/字段符合性作为实例证据记入唯一追溯台账，不另建定理清单。

@@ -1,30 +1,29 @@
 # Encoding rules
 
-Define encoding contracts for selectors, counts, lengths, boundaries and conditions. Abstract types are defined in [Type system](type-system.md). NAS examples remain as design evidence, not dependencies of the generic rules. Original section identifiers are retained temporarily.
+Define protocol-neutral contracts for selectors, counts, lengths, boundaries and conditions. Abstract types are defined in [Type System](type-system.md), and mathematical meaning is owned by [Semantic Contracts](semantic-contracts.md). Protocol-specific examples and source mappings live in [NAS Profile](nas-profile.md). Original section identifiers are retained temporarily.
 
 ## 5. Choice and Selector
 
 Choice describes mutually exclusive value structures. Selector supplies the wire evidence for branch selection. Define them independently. Standard Protobuf oneof expresses object exclusivity but does not generate a wire selector automatically.
 
-For 5GS Mobile Identity, the low three bits of the first value octet identify the identity type. SUCI (1), 5G-GUTI (2) and IMEI (3) have distinct structures. The following illustrates three branches, not the complete identity-type set.
+A protocol Profile may derive Choice selection from a discriminator contained in the bounded value. The discriminator's source, bit range, branch mapping, unknown-value policy and consumption ownership are profile-specific; see [NAS Profile](nas-profile.md) for one worked instance.
 
 ```proto
-message MobileIdentityExcerpt {
-  oneof identity {
-    Suci suci = 1;
-    FiveGGuti guti = 2;
-    Imei imei = 3;
+message ChoiceValue {
+  oneof value {
+    BranchA branch_a = 1;
+    BranchB branch_b = 2;
   }
 }
 ```
 
 ```mermaid
 flowchart TD
-  A["Bounded Mobile Identity V"] --> B["Inspect low 3 bits of first octet"]
-  B --> C{"Identity type"}
-  C -->|1| D["SUCI"]
-  C -->|2| E["5G-GUTI"]
-  C -->|3| F["IMEI"]
+  A["Bounded value region"] --> B["Read declared discriminator"]
+  B --> C{"Discriminator"}
+  C -->|1| D["Branch A"]
+  C -->|2| E["Branch B"]
+  C -->|3| F["Profile-defined branch"]
   C -->|Other| G["Profile-defined handling"]
   D --> H["Check branch boundary"]
   E --> H
@@ -48,19 +47,17 @@ The oneof above illustrates standard Protobuf object structure only. Typed Selec
 
 SequenceOf describes an ordered collection of elements of the same type. Count limits element cardinality, Length limits encoded size, and Boundary limits accessible regions. Element counts and octet counts are not interchangeable. Protobuf repeated describes an object collection, not an automatic wire count or length.
 
-In NAS QoS Rules, the outer IE length bounds the rule list. Each QoS Rule has its own length. The operation code and Packet Filter Count share an octet. The operation code determines packet-filter structure and trailer applicability.
-
-![QoS Rules nested wire layout](../../assets/protocols/nas/qos-rules-layout.svg)
+In a nested repeated structure, an outer boundary may bound the list while each element has a local length. A selector or operation field may affect the element layout and trailer applicability. The Profile must define the exact nesting and each boundary independently.
 
 ```mermaid
 flowchart TD
- A["QoS Rules IE value boundary"] --> B["Repeat rules until outer end"]
- B --> C["Rule identifier · 1 octet"]
- C --> D["Rule length · 2 octets"]
+ A["Parent boundary"] --> B["Repeat elements until parent end"]
+ B --> C["Element identifier"]
+ C --> D["Element length"]
  D --> E["Bounded rule body"]
- E --> F["Operation · DQR · Filter count"]
- F --> G["Operation-selected packet filter layout"]
- G --> H["Conditional precedence / QFI trailer"]
+ E --> F["Element header and count"]
+ F --> G["Selected child layout"]
+ G --> H["Conditional trailer"]
  H --> I["Check exact rule end"]
  I --> B
  classDef bound fill:#d1fae5,stroke:#0d9488,color:#064e3b
@@ -68,23 +65,21 @@ flowchart TD
 ```
 
 ```proto
-message QosRulesExcerpt {
-  repeated QosRule rules = 1;
+message BoundedCollection {
+  repeated Element elements = 1;
 }
-message QosRule {
-  uint32 identifier = 1 [(BITS) = 8];
-  QosRuleBody body = 2;
+message Element {
+  uint32 identifier = 1;
+  ElementBody body = 2;
 }
-message QosRuleBody {
-  uint32 operation = 1 [(BITS) = 3];
-  bool dqr = 2 [(BITS) = 1];
-  repeated PacketFilter filters = 3;
-  optional uint32 precedence = 4;
-  optional uint32 qfi = 5;
+message ElementBody {
+  uint32 discriminator = 1;
+  repeated Child children = 2;
+  optional uint32 trailer = 3;
 }
 ```
 
-This excerpt describes candidate object structure only. Options for the derived wire rule length and four-bit Filter Count are not frozen; the QFI trailer octet also contains other bits not fully defined here. Do not use this excerpt directly for encoding or decoding.
+This excerpt describes candidate object structure only. The Profile must provide the element-length source, count width and unit, discriminator layout, trailer policy and exact region; those source-specific parameters are not inferred here. Do not use this excerpt directly for encoding or decoding.
 
 | Contract | Requirement |
 |---|---|
@@ -95,7 +90,7 @@ This excerpt describes candidate object structure only. Options for the derived 
 | Encode | Derived count and length must be representable and agree with object |
 | Decode | Child cannot exceed parent; consume exactly or apply explicit remainder policy |
 
-Negative cases: rule length exceeds parent, insufficient elements for count, repetition without progress, derived length overflow. The disputed trailer cases for QoS modification remain open; this section does not prejudge them. Tests have not been executed.
+Negative cases: rule length exceeds parent, insufficient elements for count, repetition without progress, derived length overflow. Protocol-specific trailer cases remain a Profile decision and must be grounded in normative source evidence. Tests have not been executed.
 
 ## 7. Condition and Constraint
 
@@ -108,22 +103,15 @@ Condition defines a declared predicate relation. Constraint limits values, lengt
 | Constraint | Check domains and relations without implicit cursor movement |
 | Semantic-only | Preserve procedure applicability metadata without external Context |
 
-In PDU Address, SI6LLA indicates whether the IPv6 link-local address is present. The address is 16 octets. Direction applicability and wire presence are separate.
+In a protocol-specific address structure, a flag may control whether a bounded address field is present. The Profile must specify address width and direction restrictions independently; see [NAS Profile](nas-profile.md) for the SI6LLA audit example.
 
 ```mermaid
 flowchart TD
- A[Read SI6LLA] --> B{Indicator}
- B -->|1| C[Read 16 octets within boundary]
- B -->|0| D[No address field]
- C --> E[Check structural constraints]
+ A[Read declared condition input] --> B{Predicate}
+ B -->|true| C[Read bounded optional field]
+ B -->|false| D[No field in this branch]
+ C --> E[Check profile constraints]
  D --> E
 ```
 
-```proto
-message PduAddressExcerpt {
-  bool si6lla = 1 [(BITS) = 1];
-  optional bytes ipv6_link_local_address = 2;
-}
-```
-
-Candidate contract: indicator 1 is equivalent to address presence; do not apply equivalence automatically to other C fields. Necessity does not imply converse prohibition. Unknown is not false. Dependencies have explicit scope; repeated instances are independent. The excerpt shows object structure only, not complete layout or final options; no compilation or tests were performed.
+The generic condition contract distinguishes wire presence, protocol requirement and higher-level applicability. A concrete Profile must define predicate evidence, scope, available facts and branch layout. A requirement when the predicate is true does not imply prohibition when false. Unknown is not false. Repeated instances have independent scope. No compilation or tests were performed.

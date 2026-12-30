@@ -51,3 +51,7 @@ Pinned NAS and NEWNAS Schema inputs are stored under [examples/](../../../exampl
 ## Acceptance gate
 
 The whole generic design must be reconciled, independently reviewed, and explicitly accepted by the Owner before Rust implementation begins. A completed chapter, constructor, worked example, or vertical slice is not authorization.
+
+## Schema design entry
+
+The author-facing language and its first protocol instance are organized under [Schema Design](../schema/README.md). The NAS-specific instance is [NAS Profile](../schema/nas-profile.md). Protocol facts remain outside the generic semantic owner.

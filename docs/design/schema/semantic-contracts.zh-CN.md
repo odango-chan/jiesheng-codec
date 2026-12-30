@@ -1228,3 +1228,7 @@ Wire/Primitive 文档保留为设计示例和证据工件。它不构成实现�
 尤其不得因为公式带有全称量词，就把它们视为充分。评审必须解决 Primitive 与 Sequence 的 Cursor/地址一致性、BoundedRegion/Choice/Repeat 的精确父 Cursor 行为、Selector 和 Presence 事实获取、畸形 remainder 下的终止、Placement 分支/Gap/所有权语义、Root 输出覆盖、资源单位/记账，以及真实 DescriptorSet 到 Plan 的映射。
 
 当前语义提案仍为 PROPOSED，尚未达到实现条件。Lean 翻译、T0–T8 证明完成，以及选择通用 Rust 验证器/TCB，不是工程设计评审的前置条件；但完整通用设计和 Owner 的明确授权，是任何 Rust 实现的必要条件。
+
+## Profile 实例化边界
+
+协议 Profile 可以实例化本文定义的类型域、构造器关系及独立 Encode/Decode 规格，也可以提供协议事实和适用性元数据，但不得重新定义通用构造器语义。NAS 实例见[NAS Profile](nas-profile.zh-CN.md)，其源映射和证据由该文档及 NAS 验证台账关联。

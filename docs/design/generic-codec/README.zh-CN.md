@@ -47,3 +47,7 @@
 ## 整体验收门禁
 
 必须先完成整个通用设计的统一、独立评审，并由 Owner 明确接受，才能启动 Rust 实现。单独完成章节、构造器、工程示例或垂直切片都不构成实施授权。
+
+## Schema 设计入口
+
+作者可见语言及其首个协议实例统一收录在[Schema 设计](../schema/README.zh-CN.md)。NAS 专属实例为[NAS Profile](../schema/nas-profile.zh-CN.md)。协议事实不进入通用语义权威文档。

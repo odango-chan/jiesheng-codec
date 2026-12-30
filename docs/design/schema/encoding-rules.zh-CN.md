@@ -1,19 +1,18 @@
 # 编码规则
 
-本篇定义选择器、计数、长度、边界与条件的编码合同。抽象类型定义见[类型体系](type-system.zh-CN.md)。NAS 示例暂保留作为设计依据，不代表通用规则依赖 NAS。原章节编号暂保留。
+本篇定义协议无关的 Selector、计数、长度、边界与条件合同。抽象类型见[类型体系](type-system.zh-CN.md)，数学含义由[语义合同](semantic-contracts.zh-CN.md)负责。协议专属示例和来源映射统一放在[NAS Profile](nas-profile.zh-CN.md)。原章节编号暂保留。
 
 ## 5. Choice 与 Selector
 
 Choice 表示互斥的值结构。Selector 表示线上选择分支的依据。二者独立定义。标准 Protobuf oneof 表达对象互斥关系，但不会自动生成线上 Selector。
 
-以 5GS Mobile Identity 为例，首个值八位组的低三位为 identity type。SUCI（1）、5G-GUTI（2）、IMEI（3）对应不同结构。以下只展示三个分支，不是完整身份类型集合。
+协议 Profile 可以根据有界值中的 Discriminator 选择 Choice 分支。Discriminator 来源、位范围、分支映射、未知值策略和消费所有权均由 Profile 定义；一个实例见[NAS Profile](nas-profile.zh-CN.md)。
 
 ```proto
-message MobileIdentityExcerpt {
-  oneof identity {
-    Suci suci = 1;
-    FiveGGuti guti = 2;
-    Imei imei = 3;
+message ChoiceValue {
+  oneof value {
+    BranchA branch_a = 1;
+    BranchB branch_b = 2;
   }
 }
 ```
@@ -48,19 +47,17 @@ flowchart TD
 
 SequenceOf 表达同类型元素的有序集合。Count 限制元素数量，Length 限制编码长度，Boundary 限制可访问区域。数量和字节数不能互相替代。Protobuf repeated 仅表达对象集合，不自动生成线上计数或长度。
 
-以 NAS QoS Rules 为例，外层 IE 长度限定规则列表，每条 QoS Rule 有独立长度，规则操作码和 Packet Filter Count 共享一个八位组。操作码决定 Packet Filter 的具体结构及尾部字段适用性。
-
-![QoS Rules 嵌套结构](../../assets/protocols/nas/qos-rules-layout.zh-CN.svg)
+在嵌套重复结构中，外层边界限定列表，每个元素还可以有局部长度。选择值或操作字段可能影响元素布局和尾字段适用性。具体 Profile 必须分别定义嵌套关系和每个边界。
 
 ```mermaid
 flowchart TD
- A["QoS Rules IE value boundary"] --> B["Repeat rules until outer end"]
- B --> C["Rule identifier · 1 octet"]
- C --> D["Rule length · 2 octets"]
+ A["Parent boundary"] --> B["Repeat elements until parent end"]
+ B --> C["Element identifier"]
+ C --> D["Element length"]
  D --> E["Bounded rule body"]
- E --> F["Operation · DQR · Filter count"]
- F --> G["Operation-selected packet filter layout"]
- G --> H["Conditional precedence / QFI trailer"]
+ E --> F["Element header and count"]
+ F --> G["Selected child layout"]
+ G --> H["Conditional trailer"]
  H --> I["Check exact rule end"]
  I --> B
  classDef bound fill:#d1fae5,stroke:#0d9488,color:#064e3b
@@ -68,23 +65,21 @@ flowchart TD
 ```
 
 ```proto
-message QosRulesExcerpt {
-  repeated QosRule rules = 1;
+message BoundedCollection {
+  repeated Element elements = 1;
 }
-message QosRule {
-  uint32 identifier = 1 [(BITS) = 8];
-  QosRuleBody body = 2;
+message Element {
+  uint32 identifier = 1;
+  ElementBody body = 2;
 }
-message QosRuleBody {
-  uint32 operation = 1 [(BITS) = 3];
-  bool dqr = 2 [(BITS) = 1];
-  repeated PacketFilter filters = 3;
-  optional uint32 precedence = 4;
-  optional uint32 qfi = 5;
+message ElementBody {
+  uint32 discriminator = 1;
+  repeated Child children = 2;
+  optional uint32 trailer = 3;
 }
 ```
 
-示例只表达候选对象结构。Rule length 和四位 Filter Count 作为派生线缆字段的 Option 尚未冻结；尾部 QFI 八位组还包含其他位，示例未完整定义。不得将此片段直接用于编解码。
+示例只表达候选对象结构。Profile 必须提供元素长度来源、计数位宽和单位、Discriminator 布局、尾字段策略和准确区域，不能自行推断这些协议专属参数。不得将此片段直接用于编解码。
 
 | 合同 | 要求 |
 |---|---|
@@ -95,7 +90,7 @@ message QosRuleBody {
 | Encode | 派生计数和长度必须可表示，并与对象一致 |
 | Decode | 子区域不得越界；精确消费或按明确协议规则处理剩余 |
 
-负例：规则长度超过父区域、计数要求的元素不足、重复不前进、派生长度溢出。QoS 修改操作的尾字段争议仍保留为待裁决项，不在本章预设结论。未执行测试。
+负例：规则长度超过父区域、计数要求的元素不足、重复不前进、派生长度溢出。协议专属尾字段案例由 Profile 决定，且必须有规范来源依据。未执行测试。
 
 ## 7. Condition 与 Constraint
 
@@ -108,22 +103,15 @@ Condition 决定已声明的条件关系。Constraint 限定允许的值、长�
 | Constraint | 检查值域及关系，不隐式移动游标 |
 | Semantic-only | 保留过程适用性元数据，不引入外部 Context |
 
-以 PDU Address 为例，SI6LLA 指示 IPv6 link-local address 是否存在。该地址为 16 octets。方向适用性与线缆存在性分开定义。
+在协议专属地址结构中，标志位可以控制一个有界地址字段是否存在。Profile 必须独立规定地址宽度和方向限制；SI6LLA 审计实例见[NAS Profile](nas-profile.zh-CN.md)。
 
 ```mermaid
 flowchart TD
- A[Read SI6LLA] --> B{Indicator}
- B -->|1| C[Read 16 octets within boundary]
- B -->|0| D[No address field]
- C --> E[Check structural constraints]
+ A[Read declared condition input] --> B{Predicate}
+ B -->|true| C[Read bounded optional field]
+ B -->|false| D[No field in this branch]
+ C --> E[Check Profile constraints]
  D --> E
 ```
 
-```proto
-message PduAddressExcerpt {
-  bool si6lla = 1 [(BITS) = 1];
-  optional bytes ipv6_link_local_address = 2;
-}
-```
-
-候选合同：指示为 1 与地址存在等价；其他 C 字段不得自动采用等价关系。必要条件不意味着反向禁止。未知条件不能当作假。条件依赖须具有明确作用域，重复实例独立。示例仅展示对象结构，未定义完整布局或最终 Option，未编译测试。
+通用条件合同区分线缆存在性、协议必带要求和高层适用性。具体 Profile 必须定义谓词依据、作用域、可用事实和分支布局。条件为真时要求携带，不代表条件为假时禁止携带。未知不能当作假。重复实例具有独立作用域。尚未执行编译或测试。

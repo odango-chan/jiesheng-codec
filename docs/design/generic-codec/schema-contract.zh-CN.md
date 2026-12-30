@@ -301,3 +301,6 @@ Schema Language 是有版本的源描述合同。它由受支持的 Protobuf Des
 
 NAS 与 NEWNAS 必须作为不同 SourceContract 隔离加载。固定 NEWNAS 快照为 NewNAS 6G UL/DL Cooperation Protocol v0.5 的 Schema 2.2.0 / Registry v6；固定 NAS 快照为 3GPP TS 24.501 V19.6.2 的 Schema 2.4.0 / Registry v8。不得混用两者的 Options、公共类型或 Registry。精确来源和 include root 见 examples/README.md。
 
+## NAS Profile 关系
+
+NAS 外框和使用位置分类事实统一在[NAS Profile](../schema/nas-profile.zh-CN.md)中实例化。本文仍负责版本化 Profile 元数据、类型化 Option、Descriptor 身份和来源信息的通用表达要求，不再承担 NAS 外框目录的职责。
