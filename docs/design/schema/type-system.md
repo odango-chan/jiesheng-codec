@@ -1,6 +1,6 @@
 # RC1 · Values and representations
 
-[Options](language-design.md) · [Frames](encoding-rules.md) · [Contracts `1,4](semantic-contracts.md) · PROPOSED
+[Options](language-design.md) · [Frames](encoding-rules.md) · [Contracts §§1,4](semantic-contracts.md) · PROPOSED
 
 A legal value must fit the PB host, the logical domain and the wire capacity. Load rejects inconsistent declarations. Encode checks before publishing. Decode checks after acquiring the owned bits. Width w counts bits. SIZE uses the unit of the value. FIXED selects a singleton. RANGE is inclusive with at least one endpoint. Missing bounds use the domain limits, 0 and 2⁶⁴−1 for sizes. A missing SIZE adds no bound. A bound does not allocate space or prove reachability.
 
@@ -36,3 +36,5 @@ See [enum and inline choice](../generic-codec/fixtures/layered/nas/core_examples
 An unguarded implicit scalar supplies its value even when zero. A required message or optional input needs presence. Synthetic optional oneofs only carry presence. A true arm is present even with zero, empty bytes or an empty message. Guarded singular inputs require observable presence. A repeated container cannot distinguish absent from active empty. Use an optional wrapper or an independent flag when that observation matters. On inactive lists require zero supplied items. On active lists apply SIZE even at zero. Preserve the guard or wrapper in X.
 
 A derived field is Checked unless OUTPUT_ONLY. Checked needs explicit presence and compares a supplied zero. OutputOnly reads no caller value. Do not silently discard writable fields. See [§4.4.1](semantic-contracts.md#value-bridge) and the [638 cases](../../validation/nas/nas-schema-mapping.md#pb-scalar-presence).
+
+An [EMPTY singleton](semantic-contracts.md#unit-send) is represented by a separate key together with an unset group. For a required optional uint32 key, absence fails and explicit zero can select the singleton. A selected payload, even zero, conflicts with that row. Implicit scalars retain the default rules above.

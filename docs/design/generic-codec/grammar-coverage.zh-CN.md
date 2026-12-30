@@ -1,6 +1,6 @@
 # Language V1 RC1 · 构造支持与组合
 
-**提案 · #6。** 用[声明](../schema/language-design.zh-CN.md)写值，用[`3–4](../schema/semantic-contracts.zh-CN.md#closure)解释，用 [Load](../schema/compilation-design.zh-CN.md)准入。十一项名称描述历史需要。在有序、受界且依赖及时的合同内，五类结构构造和一个外部动作可承接下列要求。仅用原名称会遗漏断言、缺席和出现投影。不推论全局最小性或全协议覆盖。
+**提案 · #6。** 用[声明](../schema/language-design.zh-CN.md)写值，用[§§3–4](../schema/semantic-contracts.zh-CN.md#closure)解释，用 [Load](../schema/compilation-design.zh-CN.md)准入。十一项名称描述历史需要。在有序、受界且依赖及时的合同内，五类结构构造和一个外部动作可承接下列要求。仅用原名称会遗漏断言、缺席和出现投影。不推论全局最小性或全协议覆盖。
 
 <a id="support"></a>
 ## 支持矩阵
@@ -77,6 +77,18 @@ A3 数字为[台账](../../verification/formal/traceability/TRACEABILITY.md#assu
 - 首行报文有四个定界项，投影后 SIZE.FIXED 2 通过，SIZE.FIXED 4 失败。禁止交换两种计数。
 - 同一列表中的 04 02 01 02 01 01 41 先遇到配对检查失败再到 alpha。跳过已定界项，保留 alpha。无局部检查绑定则调用失败。发送不等对一律失败。
 - EdgeCases 中的空子项仍会检查父值。flag 为零时零宽出口失败，不发布任何位。
+
+<a id="rc1-regressions"></a>
+
+### 验收反例 · R1–R3
+
+[声明](fixtures/layered/packet.proto)与[有限检查](fixtures/layered/check_rc1.py)分别提供对象和反例。以下每个片段单独使用，均为提案。
+
+| 组合 | 成功见证 | 区分反例 |
+|---|---|---|
+| R1 · C2 + C4 [单值](../schema/semantic-contracts.zh-CN.md#unit-send) | UnitCase 显式键 0、组未设置，仅发 00。键 1 选择零载荷整数发 01 00。 | 缺键、键 0 配已选零、键 1 无分支均拒绝。02 接收为单值，禁止发出。只反查 VALUE 会漏掉 00。 |
+| R2 · C4 + C6 [查询](../schema/semantic-contracts.zh-CN.md#probe-order) | A0 05 01 02 01 00 FF 05 在位 24 进入选择。键就绪后两步依次比较 alpha、beta，足以选行。 | 只余一步时已付 alpha，在 beta 拒付，未进入行外框。单次索引直接成功会改变结果。EE 经四次比较才到 other。 |
+| R3 · C6 + C2 [标记](../schema/semantic-contracts.zh-CN.md#marker-window) | 八位项配 FFFF。FF 00 FF FF 仅在位 16 停止。自有时返回 32，父有时返回 16，后继返回 32。 | FF FF FF 和 00 FF FF FF 分别在位 0、8 提前命中，拟发一项 FF 或两项 00 FF 均应拒绝。达到上限仍须检查完整标记。 |
 
 ## Placement 裁决
 

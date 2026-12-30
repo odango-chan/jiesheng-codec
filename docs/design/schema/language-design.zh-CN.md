@@ -51,6 +51,8 @@ ObjectSet 要求 NAME、非空 WIDTH（各无符号列 1–64 位）和 ROW。�
 
 VALUE（默认）按组内字段号指定 MEMBER，或按绝对名指定 ENTRY，恰选一个。可选行 FRAME 只包一次正文。EMPTY 无目标无正文，要求独立保留键且 oneof 未设置。DENY 拒绝。UNSUPPORTED 在明确受限的路径上先于缺失依赖终止。SKIP 需要外层出现策略及已检查的框。无值动作无目标。保留未知项用带保留键且受界的 bytes 成员。RECEIVE_ONLY 禁发该行。LIMIT、FIRST 和局部失败映射仅用于重复纯选择包装内的 VALUE 成员。SKIP 也要求此包装。DENY、UNSUPPORTED 和 EMPTY 不带 FRAME 或出现策略。EMPTY 必须使用保留的 KEY 来源，不能只用已消费前缀。每表至少一个可执行目标，每个可写请求有唯一可达发送键。别名先归到同一槽再计次。每个发送请求连同给出的键必须确定唯一可写键，并回查正向选择。不得取第一行猜测。
 
+EMPTY 只用于局部表。键必须可从独立保留字段完整恢复。键为零也须遵循字段存在规则。发送时先核对保留键，命中可写 EMPTY 仅发送原字段，不另写标签。oneof 必须未设置。接收可保留仅接收的 EMPTY。见[单值逆映射](semantic-contracts.zh-CN.md#unit-send)。
+
 ## 范围
 
 八种类型借用 ASN.1 的值、SIZE、范围、组件和对象集概念。EMPTY 表示已选择的单值。开放载荷使用有限表。不自动提供 BER/PER、隐式文本转换、map、递归值类型、浮点、任意回调、跳转或过程状态查询。仅具协议适用意义的要求以元数据保存在映射上，不能决定消费。旧 M/C/O、Placement 和布局程序只作映射证据，不增加 RC1 扩展。见[历史依据](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/design/schema/language-design.zh-CN.md)。

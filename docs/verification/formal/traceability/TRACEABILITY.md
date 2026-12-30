@@ -10,6 +10,12 @@
 - A3-COMMON-001…018 retain their guards. Instantiate 003–010, 014–017 with ordered ownership, exit checks and physical rank. Revisit 011–012 and A6-COMMON-001…009 for changed rejection or charge prefixes. The four-bit short read, malformed first alias and extra lookup still distinguish schedules. / 保留原前提。按有序归属、退出检查和物理序位实例化，拒绝或计费前缀变化须复核。四位短读、首别名畸形和额外查表仍可区分调度。
 - A4-COMMON-006 requires joint coverage. A4-NAS, A7 and A8 stay open at the original scope. No new primary claim, reassignment, transfer of proof or change to T/F, Lean assumptions, counterexamples or failures. / 联合覆盖仍待核验。实例、实现和交付维持原范围。无新主号、改派、证明迁移或历史证据变更。
 
+**R1–R3 · OPEN / 待证** · [Obligations](../../../design/schema/language-implementation-proof.md#rc1-recheck) · [义务](../../../design/schema/language-implementation-proof.zh-CN.md#rc1-recheck) · [Controls](../../../design/generic-codec/grammar-coverage.md#rc1-regressions) · [反例](../../../design/generic-codec/grammar-coverage.zh-CN.md#rc1-regressions)
+
+- R1 · A2-COMMON-001, A3-COMMON-005, A6-COMMON-001. Recheck A5-COMMON-003 for retained key presence, singleton inverse and receive-only exclusion. / 复查保留键存在性、单值逆映射与仅接收排除。
+- R2 · A3-COMMON-012, A3-COMMON-016, A6-COMMON-004, A6-COMMON-008. Compare original row prefixes with specialized lookup at every budget cut in both directions. / 双向逐预算截点核对原行前缀与特化查询。
+- R3 · A3-COMMON-006, A3-COMMON-008, A5-COMMON-006, A6-COMMON-005, A6-COMMON-007. Check cross-item windows, bounded handoff and failure at both owners. / 核验跨项窗口、受界移交及两类所有者的失败路径。
+
 <a id="assurance-map"></a>
 ## A0–A8 · Current propositions / 当前命题
 

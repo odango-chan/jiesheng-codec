@@ -39,6 +39,8 @@ Produce a finite immutable DAG. Use dependency order, then bytewise UTF-8 file a
 
 For the packet, resolve #9 before #2 by source position. Save their joint mask. The flag feeds both guards, the bounded body owns its count, the selected item row owns L, the completed body returns to echo, and CHECK consumes no bits. On send measure active descendants in dependency order, left to right for siblings. Record the selected row, spans and any external measurement token. Emit in wire order, checking every measured return. Charge actual work in each phase. Run exit assertions once after the tail and before commit. No measured output or temporary child result escapes failure.
 
+Preserve the EMPTY CaseId, retained key binding and childless result under the [singleton relation](semantic-contracts.md#unit-send). Reject entry EMPTY, unrecoverable keys and loss of required presence. Freeze original rows and charge sites under the [canonical schedule](semantic-contracts.md#probe-order) before domain subtraction or indexing. Store hit depth and retain all ordinary row costs on miss. Compare inverse and forward checks at every budget cut. For [marker windows](semantic-contracts.md#marker-window) retain physical item starts, probe limits and the unique marker owner. Reserve bounded storage for starts and staged bits. Reject missing cross-item or parent handoff evidence before publication.
+
 <a id="choice-preservation"></a>
 ## 5. Preserving choices during Load
 

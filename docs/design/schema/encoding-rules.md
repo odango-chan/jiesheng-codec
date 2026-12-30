@@ -1,6 +1,6 @@
 # RC1 · From values to bits and back
 
-**PROPOSED.** [Parameter types](../generic-codec/fixtures/layered/core/options.proto) · [Abstract execution `3–8](semantic-contracts.md#closure). All offsets are zero-based. Intervals exclude the right endpoint. Use checked unsigned 64-bit sizes and positions.
+**PROPOSED.** [Parameter types](../generic-codec/fixtures/layered/core/options.proto) · [Abstract execution §§3–8](semantic-contracts.md#closure). All offsets are zero-based. Intervals exclude the right endpoint. Use checked unsigned 64-bit sizes and positions.
 
 ## Order and ownership
 
@@ -23,7 +23,7 @@ DELEGATE names a pinned interface on an independently framed singular payload. T
 
 Choose exactly one termination. COUNT selects FIXED, unsigned PREFIX_BITS (1–64) or FIELD_REF to an available unsigned scalar. Read exactly that many physical items, returning the next bit. Optional MAP rows give CODE, PHYSICAL and LOGICAL together. Each code has one image and each permitted sending pair has one code. LOGICAL on the list names an independent unsigned field, required for distinct logical counts. Without MAP the code is the physical count. FIELD_REF asserts the code on send. Reject a missing row. Check physical and logical bounds separately from SIZE after projection.
 
-END true exhausts an exact region. Only END permits FINISH_BELOW_BITS t for an authorized nonempty residual shorter than t, with 0 < t ≤ certified minimum item width. Record and charge it, produce no item. MARKER requires WIDTH 1–64, fitting VALUE and an independent MAX_PHYSICAL. Probe only at item boundaries, require a complete marker, forbid item prefix collision on send. Consume or emit once unless PARENT true assigns it to a mandatory matching successor. Probe even at the count limit. Reject short, missing or extra items.
+END true exhausts an exact region. Only END permits FINISH_BELOW_BITS t for an authorized nonempty residual shorter than t, with 0 < t ≤ certified minimum item width. Record and charge it, produce no item. MARKER requires WIDTH 1–64, fitting VALUE and an independent MAX_PHYSICAL. Probe only at item boundaries, require a complete marker, on send exclude early hits at every item start using [full windows](semantic-contracts.md#marker-window) across items and into the marker. A matching short prefix alone is legal. Consume or emit once unless PARENT true assigns it to a mandatory matching successor. Probe even at the count limit. Reject short, missing or extra items.
 
 Intersect MAX_PHYSICAL with any inferred physical bound. Require a finite bound from count or exact region and positive progress. MAX_PHYSICAL is an inclusive count, including skipped occurrences. Only finite COUNT with ALLOW_EMPTY true may iterate a zero-width item. Repeat order is PB order. Use a repeated wrapper with a single CHOICE to model unordered tagged occurrences. Its ordered list is X. Group kept members by field number for the stable slot view. A singleton view requires LIMIT 1. The order and group views share identities. No second writable copy. For canonical order validate the proposed sequence with exit checks or represent distinct fixed slots in sequence order.
 

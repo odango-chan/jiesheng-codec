@@ -14,6 +14,12 @@ option (codec.PROFILE) = {
     ROW: { ID: "pair" KEY: 4 MEMBER: 6 FRAME: { PREFIX_BITS: 8 } SKIP_ON_CHECK: "equal" }
     ROW: { ID: "other" OTHERWISE: true ACTION: SKIP FRAME: { PREFIX_BITS: 8 } }
   }
+  SET: {
+    NAME: "units" WIDTH: 8
+    ROW: { ID: "zero" KEY: 0 ACTION: EMPTY }
+    ROW: { ID: "data" KEY: 1 MEMBER: 2 }
+    ROW: { ID: "legacy" KEY: 2 ACTION: EMPTY RECEIVE_ONLY: true }
+  }
 };
 
 message Item {
@@ -83,4 +89,27 @@ message EdgeCases {
   codec.BitValue slice = 5 [(codec.BIT_STRING).SIZE.RANGE = { MIN: 1 MAX: 65 },
                             (codec.FRAME) = { PREFIX_BITS: 8 UNIT: BITS }];
   uint32 last = 6 [(codec.BITS) = 7];
+}
+
+// Independent RC1 review fragments, each usable as its own root.
+message UnitCase {
+  option (codec.SEQUENCE) = true;
+  optional uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "units" KEY: { REF: "key" } };
+    uint32 value = 2 [(codec.BITS) = 8];
+  }
+}
+message MarkerCase {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 values = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    MARKER: { WIDTH: 16 VALUE: 65535 } MAX_PHYSICAL: 3
+  }];
+}
+message ParentMarkerCase {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 values = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    MARKER: { WIDTH: 16 VALUE: 65535 PARENT: true } MAX_PHYSICAL: 3
+  }];
+  uint32 end = 2 [(codec.BITS) = 16, (codec.INTEGER).UNSIGNED_VALUE = 65535];
 }

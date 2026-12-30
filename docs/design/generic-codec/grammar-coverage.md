@@ -1,6 +1,6 @@
 # Language V1 RC1 · Support and composition
 
-**PROPOSED · #6.** Use [declarations](../schema/language-design.md) to write the values, [`3–4](../schema/semantic-contracts.md#closure) for meaning and [Load](../schema/compilation-design.md) for admission. The eleven names describe historical needs. Under the ordered, bounded and causal contracts, five structural forms and one external action suffice for the rows below. Bare historical names omit assertions, absence and occurrence projections. No global minimality or protocol-wide result follows.
+**PROPOSED · #6.** Use [declarations](../schema/language-design.md) to write the values, [§§3–4](../schema/semantic-contracts.md#closure) for meaning and [Load](../schema/compilation-design.md) for admission. The eleven names describe historical needs. Under the ordered, bounded and causal contracts, five structural forms and one external action suffice for the rows below. Bare historical names omit assertions, absence and occurrence projections. No global minimality or protocol-wide result follows.
 
 <a id="support"></a>
 ## Support matrix
@@ -77,6 +77,18 @@ Receive the first line. Flags 3 require a present zero here. Body spans octets [
 - On the first packet line SIZE.FIXED 2 would pass after four framed items. SIZE.FIXED 4 fails after projection. Never swap the two counts.
 - In the same list, 04 02 01 02 01 01 41 has a failed pair check followed by alpha. The framed item is skipped and alpha remains. Without the local check binding the call fails. Sending the unequal pair always fails.
 - The empty child in EdgeCases still checks its parent. With flag zero its zero-width exit fails and no bits are published.
+
+<a id="rc1-regressions"></a>
+
+### Acceptance counterexamples · R1–R3
+
+[Declarations](fixtures/layered/packet.proto) and [finite checks](fixtures/layered/check_rc1.py) supply objects and counterexamples. Use each proposed fragment separately.
+
+| Composition | Positive witness | Distinguishing control |
+|---|---|---|
+| R1 · C2 + C4 [singleton](../schema/semantic-contracts.md#unit-send) | UnitCase with explicit key 0 and unset group emits 00 alone. Key 1 selecting integer zero emits 01 00. | Reject missing key, key 0 with selected zero and key 1 without an arm. Receive 02 as a singleton but forbid sending it. A VALUE-only inverse loses 00. |
+| R2 · C4 + C6 [lookup](../schema/semantic-contracts.md#probe-order) | A0 05 01 02 01 00 FF 05 enters selection at bit 24. Once the key is ready two steps compare alpha then beta and select the row. | With one step left pay alpha and deny beta before row framing. A direct one-step success changes the result. EE reaches other after four comparisons. |
+| R3 · C6 + C2 [marker](../schema/semantic-contracts.md#marker-window) | Eight-bit items and FFFF. FF 00 FF FF stops only at bit 16. Return 32 if self-owned or 16 if parent-owned, then 32 after the successor. | FF FF FF and 00 FF FF FF match early at bits 0 and 8. Reject proposed items FF or 00 FF respectively. Still require a full marker at the limit. |
 
 ## Placement decision
 

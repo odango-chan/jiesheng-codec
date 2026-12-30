@@ -1,5 +1,6 @@
 """Finite design witnesses. No codec, admission engine or protocol mapping."""
 import sys
+from itertools import product
 from pathlib import Path
 from google.protobuf.descriptor_pb2 import FileDescriptorSet
 from core import options_pb2 as o
@@ -90,3 +91,180 @@ assert 3 % 8 != 0 and (3 + 5) % 8 == 0
 choice = defs['Item'].oneof_decl[0].options.Extensions[o.CHOICE]
 assert list(profile.SET[0].WIDTH) == [choice.PREFIX_BITS] != [4]
 print('RC1 targeted controls OK: included length, projection, local check, empty product, bit slice, root, key width')
+
+# R1. A local singleton has a key but no payload. Keep absence distinct from zero.
+units = profile.SET[1]
+selector = defs['UnitCase'].oneof_decl[0].options.Extensions[o.CHOICE]
+assert selector.TABLE == units.NAME == 'units' and selector.KEY[0].REF == 'key'
+assert defs['UnitCase'].field[0].proto3_optional
+assert all(not r.WhichOneof('target') and not r.HasField('FRAME')
+           for r in units.ROW if r.ACTION == o.Row.EMPTY)
+
+
+def unit_keys(obj):
+    if not obj.HasField('key'):
+        return set()
+    arm = obj.WhichOneof('body')
+    return {r.KEY[0] for r in units.ROW
+            if not r.RECEIVE_ONLY and r.KEY[0] == obj.key
+            and ((r.ACTION == o.Row.EMPTY and arm is None)
+                 or (r.ACTION == o.Row.VALUE and arm == 'value'
+                     and r.MEMBER == 2 and obj.value < 256))}
+
+
+expected = {(0, None): {0}, (1, 0): {1}, (1, 255): {1}}
+for tag in [None, *range(256)]:
+    for payload in [None, 0, 255, 256]:
+        obj = pb.UnitCase()
+        if tag is not None:
+            obj.key = tag
+        if payload is not None:
+            obj.value = payload
+        restored = pb.UnitCase.FromString(obj.SerializeToString())
+        assert unit_keys(restored) == expected.get((tag, payload), set())
+received_units = {r.KEY[0]: pb.UnitCase(key=r.KEY[0]) for r in units.ROW if r.ACTION == o.Row.EMPTY}
+assert set(received_units) == {0, 2}
+assert all(y.HasField('key') and y.WhichOneof('body') is None for y in received_units.values())
+assert unit_keys(received_units[0]) == {0} and not unit_keys(received_units[2])
+assert not any(r.ACTION == o.Row.VALUE and r.KEY[0] == 0 for r in units.ROW)  # old inverse
+print('R1 OK: 1028 key/arm cases, writable and receive-only singletons')
+
+# R2. Compare a source walk with a direct index that remembers logical hit depth.
+# Budgets here are remaining evaluation steps after acquiring the complete key.
+def walk(order, fallback, key, budget):
+    paid = []
+    for rule in order:
+        if len(paid) == budget:
+            return paid, rule.ID, None
+        paid.append(rule.ID)
+        mask = rule.MASK[0] if rule.MASK else 255
+        if key & mask == rule.KEY[0]:
+            return paid, None, rule.ID
+    return paid, None, fallback
+
+
+def indexed(events, outcome, budget):
+    if budget < len(events):
+        return events[:budget], events[budget], None
+    return events, None, outcome
+
+
+def check_table(table):
+    ordinary = [r for r in table if not r.OTHERWISE]
+    fallback = next((r.ID for r in table if r.OTHERWISE), None)
+    priority = any(r.HasField('PRIORITY') for r in ordinary)
+    order = sorted(ordinary, key=lambda r: r.PRIORITY) if priority else ordinary
+    ids = [r.ID for r in order]
+    index = {}
+    for depth, rule in enumerate(order, 1):
+        mask = rule.MASK[0] if rule.MASK else 255
+        for key in range(256):
+            if ((key ^ rule.KEY[0]) & mask) == 0:
+                assert priority or key not in index
+                index.setdefault(key, (rule.ID, depth))
+    for key in range(256):
+        hit, depth = index.get(key, (fallback, len(ids)))
+        for q in range(len(ids) + 2):
+            assert walk(order, fallback, key, q) == indexed(ids[:depth], hit, q)
+    return index
+
+
+lookup = check_table(rows)
+unit_index = check_table(units.ROW)
+overlap = [o.Row(ID='wide', KEY=[160], MASK=[240], PRIORITY=20),
+           o.Row(ID='exact', KEY=[163], PRIORITY=10)]
+overlap_index = check_table(overlap)
+assert overlap_index[163] == ('exact', 1) and overlap_index[164] == ('wide', 2)
+case = bytes.fromhex('A0 05 01 02 01 00 FF 05')
+assert case[0] & 31 == 0 and case[0] >> 5 == case[-1] and case[1] == len(case)-3
+assert case[2] == case[4] == 1 and case[5:7] == bytes([0, 255])
+assert lookup[case[3]] == ('beta', 2)
+assert walk(rows[:4], 'other', 2, 1) == (['alpha'], 'beta', None)
+assert indexed(['beta'], 'beta', 1) != walk(rows[:4], 'other', 2, 1)  # shortcut
+assert walk(rows[:4], 'other', 238, 4) == (['alpha', 'beta', 'alias', 'pair'], None, 'other')
+for obj, expected_row in [(received_units[0], 'zero'), (received_units[2], 'reject'),
+                          (pb.UnitCase(key=1, value=0), 'data'), (pb.UnitCase(key=0, value=0), 'reject')]:
+    writable = unit_keys(obj)
+    events = ['inverse']
+    outcome = 'reject'
+    if writable:
+        outcome, depth = unit_index[obj.key]
+        events += [r.ID for r in units.ROW[:depth]]
+    assert outcome == expected_row
+    for q in range(6):
+        if q == 0:
+            reference = ([], 'inverse', None)
+        elif expected_row == 'reject':
+            reference = (['inverse'], None, 'reject')
+        else:
+            paid, denied, result = walk(units.ROW, None, obj.key, q-1)
+            reference = (['inverse'] + paid, denied, result)
+        assert indexed(events, outcome, q) == reference
+print('R2 OK: 3 tables x 256 keys, all probe cuts, Priority, miss and inverse')
+
+# R3. Window predicate on staged bits versus an independent first-stop walk.
+def early(items, marker):
+    bits = ''.join(items) + marker
+    start = 0
+    for item in items:
+        if bits.startswith(marker, start):
+            return start
+        start += len(item)
+    return None
+
+
+def stop(bits, step, width, marker_value, limit, parent):
+    pos = count = 0
+    while True:
+        if len(bits) - pos < width:
+            return 'short', pos
+        if int(bits[pos:pos+width], 2) == marker_value:
+            return count, pos if parent else pos + width
+        if count == limit:
+            return 'limit', pos
+        if len(bits) - pos < step:
+            return 'short-item', pos
+        count += 1
+        pos += step
+
+
+for parent, owner in enumerate(('MarkerCase', 'ParentMarkerCase')):
+    fields = defs[owner].field
+    opts = fields[0].options.Extensions[o.SEQUENCE_OF]
+    marker, cap = opts.MARKER, opts.MAX_PHYSICAL
+    assert (marker.WIDTH, marker.VALUE, marker.PARENT, cap) == (16, 65535, bool(parent), 3)
+    assert fields[0].options.Extensions[o.BITS] == 8
+    if parent:
+        assert fields[1].options.Extensions[o.INTEGER].UNSIGNED_VALUE == marker.VALUE
+        assert fields[1].options.Extensions[o.BITS] == marker.WIDTH
+    for values, collision in [([], None), ([0], None), ([255], 0), ([255, 0], None),
+                              ([0, 255], 8), ([255, 255, 0], 0), ([1, 2, 3], None)]:
+        items = [format(v, '08b') for v in values]
+        bits = ''.join(items) + '1'*16
+        assert early(items, '1'*16) == collision
+        n, end = stop(bits, 8, 16, 65535, cap, parent)
+        assert n * 8 == (collision if collision is not None else 8 * len(items))
+        assert end + 16 * parent == n * 8 + 16
+        assert (end + 16 * parent == len(bits)) == (collision is None)
+    assert stop('1'*15, 8, 16, 65535, cap, parent) == ('short', 0)
+    assert stop('0'*32+'1'*16, 8, 16, 65535, cap, parent) == ('limit', 24)
+    assert stop('0'*24+'1'*15, 8, 16, 65535, cap, parent) == ('short', 24)
+
+assert early(['0', '11', '1'], '11111') == 1  # crosses variable items into T
+assert early(['0110'], '11') is None  # interior match is irrelevant
+trials = 0
+for step in range(1, 4):
+    alphabet = [format(i, f'0{step}b') for i in range(1 << step)]
+    for size in range(4):
+        for items in product(alphabet, repeat=size):
+            for width in range(1, 7):
+                for code in range(1 << width):
+                    marker_bits = format(code, f'0{width}b')
+                    wire_bits = ''.join(items) + marker_bits
+                    first = early(items, marker_bits)
+                    for parent in (False, True):
+                        n, end = stop(wire_bits, step, width, code, 3, parent)
+                        assert n == (size if first is None else first // step)
+                        assert end == n * step + (0 if parent else width)
+                        trials += 1
+print('R3 OK:', trials, 'bit-level trials, both owners, short and limit cases')

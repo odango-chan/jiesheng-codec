@@ -1,6 +1,6 @@
 # RC1 · 从值到位，再从位取值
 
-**提案。** [参数类型](../generic-codec/fixtures/layered/core/options.proto) · [抽象执行 `3–8](semantic-contracts.zh-CN.md#closure)。偏移从零起，区间左闭右开。大小和位置均为受检的无符号 64 位数。
+**提案。** [参数类型](../generic-codec/fixtures/layered/core/options.proto) · [抽象执行 §§3–8](semantic-contracts.zh-CN.md#closure)。偏移从零起，区间左闭右开。大小和位置均为受检的无符号 64 位数。
 
 ## 顺序与所有权
 
@@ -23,7 +23,7 @@ DELEGATE 在独立定界的单值载荷上引用固定版本接口。Profile 须
 
 终止方式恰选一个。COUNT 选 FIXED、无符号 PREFIX_BITS（1–64）或指向可用无符号标量的 FIELD_REF。恰读规定的物理项数后返回下一位。可选 MAP 行同时给 CODE、PHYSICAL、LOGICAL。每码唯一映射，每个可发数对唯一逆码。列表的 LOGICAL 指独立无符号字段，逻辑数另有含义时必填。无 MAP 时码即物理数。FIELD_REF 发送时断言码值。缺行拒绝。物理、逻辑界与投影后 SIZE 分查。
 
-END true 耗尽精确区域。仅 END 可用 FINISH_BELOW_BITS t 处置已授权、非空且短于 t 的残尾，0 < t ≤ 已证最小项宽。记录并计费，不产生项。MARKER 要求 WIDTH 1–64、可容纳的 VALUE 和独立 MAX_PHYSICAL。只在项边界前瞻，标记须完整，发送禁止项前缀碰撞。仅消费或写出一次，PARENT true 时交给必需且匹配的后继。达到上限仍查标记。短缺、缺失或额外项均拒绝。
+END true 耗尽精确区域。仅 END 可用 FINISH_BELOW_BITS t 处置已授权、非空且短于 t 的残尾，0 < t ≤ 已证最小项宽。记录并计费，不产生项。MARKER 要求 WIDTH 1–64、可容纳的 VALUE 和独立 MAX_PHYSICAL。只在项边界前瞻，标记须完整，发送按[完整窗口](semantic-contracts.zh-CN.md#marker-window)排除每个项起点的提前命中，跨项和跨入标记均检查，单独的短前缀相等不构成冲突。仅消费或写出一次，PARENT true 时交给必需且匹配的后继。达到上限仍查标记。短缺、缺失或额外项均拒绝。
 
 MAX_PHYSICAL 与推导物理界取交。须由计数，或精确区域和正进展取得有限界。MAX_PHYSICAL 为含端点的次数上限，含跳过项。仅有限 COUNT 配 ALLOW_EMPTY true 可迭代零宽项。顺序沿用 PB 列表。用只含一个 CHOICE 的重复包装表示乱序带键项。其有序列表即 X。保留项按字段号稳定分组得到槽视图。单值视图要求 LIMIT 1。两种视图共用身份，不能另有可写副本。规范顺序可用退出检查核对拟发顺序，或按顺序声明各固定槽。
 

@@ -1,6 +1,6 @@
 # RC1 · 值与表示
 
-[选项](language-design.zh-CN.md) · [外框](encoding-rules.zh-CN.md) · [合同 `1、4](semantic-contracts.zh-CN.md) · 提案
+[选项](language-design.zh-CN.md) · [外框](encoding-rules.zh-CN.md) · [合同 §§1、4](semantic-contracts.zh-CN.md) · 提案
 
 合法值须同时适合 PB 宿主、逻辑域和线上容量。声明矛盾在 Load 拒绝。发送在发布前检查，接收在取得所属位后检查。位宽 w 以位计。SIZE 用值的单位。FIXED 选单点。RANGE 为闭区间，至少一个端点，省略端取域边界，大小域为 0 到 2⁶⁴−1。缺 SIZE 不加限制。界限本身不分配空间，也不说明每个端点都可达。
 
@@ -36,3 +36,5 @@ repeated uint32 xs = 6 [(codec.BITS)=8, (codec.SEQUENCE_OF).COUNT.FIXED=2];
 无守卫的隐式标量即使为零也提供值。必需消息或 optional 输入须存在。合成 optional 组只记录存在性。真实分支即使载荷为零、空串或空消息也存在。受守卫单值输入需要可观察的存在证据。repeated 无法区分缺席与激活空列表。需要区分时用可选包装或独立标志。未激活要求没有给定项。激活后即使为零也检查 SIZE。X 保留守卫证据或包装。
 
 派生字段未标 OUTPUT_ONLY 时按 Checked 处理，须能观察存在性，显式零也比较。OutputOnly 不读取调用方的值。不得静默删除可写字段。见[§4.4.1](semantic-contracts.zh-CN.md#value-bridge)及[638 项](../../validation/nas/nas-schema-mapping.zh-CN.md#pb-scalar-presence)。
+
+[EMPTY 单值](semantic-contracts.zh-CN.md#unit-send)由独立键和未设置的组共同表示。例中键用必需的 optional uint32，缺席拒绝，显式零可选中单值。只要选中载荷成员，即使为零也与该行冲突。隐式标量仍遵循上面的默认值规则。
