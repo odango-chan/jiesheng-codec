@@ -139,6 +139,7 @@ jobs:
             trial/I/*.in
             trial/J/*.in
             trial/typed-p/schema/*.proto
+            trial/typed-p/nascodec/v1/*.proto
             trial/typed-p/gen/*.json
             trial/typed-p/gen/*.pb
             trial/typed-p/gen/*.pyi
@@ -350,6 +351,12 @@ jobs:
           grep '^N-OBS ' ../p-regression.log | LC_ALL=C sort > ../p-deltas
           grep '^N-OBS ' ../o-regression.log | LC_ALL=C sort | diff -u - ../p-deltas
           grep '^L-DIFF' ../p-regression.log | sed 's/L-DIFF/P-REPLAY/'
+          cp ../base.csv ../historical-base.csv
+          DELTA=record ../o-policy ../T/gen/policy.pb ../T/gen/policy.pb "${args[@]}" ../T/gen/p.csv
+          DELTA=compare ../o-policy ../T/gen/p-bound.pb ../T/gen/p-bound.pb "${args[@]}" ../T/gen/p.csv > ../op-direct.log
+          mv ../historical-base.csv ../base.csv
+          grep '^L-DIFF' ../op-direct.log | sed 's/L-DIFF/P-DIRECT/'
+          if grep -q '^N-OBS ' ../op-direct.log; then exit 1; fi
           RX_O=../../docs/validation/nas/n-o-policy-adjudication.csv ../o-policy ../T/gen/policy.pb ../T/gen/policy.pb
           /usr/bin/python3 -u "../../$P/check_o_ledger.py" ../../docs/validation/nas ../M/facts-o.in ../cap-differences.log ../o-differences.log
           grep '^L-DIFF' ../o-regression.log | sed 's/L-DIFF/O-COMBINED/'
@@ -438,6 +445,7 @@ jobs:
             trial/cap-regression.log
             trial/typed-p/gen/checks.csv
             trial/p-regression.log
+            trial/op-direct.log
             trial/T/gen/p.csv
             trial/*-p.log
             trial/o-i.log

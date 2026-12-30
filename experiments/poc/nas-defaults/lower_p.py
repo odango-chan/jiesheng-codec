@@ -106,3 +106,14 @@ def compare(ns,plan,pub,tags):
     assert diff==['RemoteUeContext']
     assert ns['stubs'](ns['M'])==ns['stubs'](ns['root']/'typed-p')
     print('P-STUBS identical')
+    import csv
+    # Only the post-build audit may read the legacy inputs and the decision ledger.
+    ledger=Path(__file__).resolve().parents[3]/'docs/validation/nas/o-p-ownership.csv'
+    with ledger.open() as f: rows=list(csv.DictReader(f))
+    old=ns['facts']('facts-o.in')
+    assert len(rows)==len(old)==23 and {(r['site'],r['O_kind']) for r in rows}==old.keys()
+    for r in rows:
+        raw=r['O_value']
+        expected=True if raw=='' else '' if raw=='-' else raw
+        assert old[r['site'],r['O_kind']]==expected
+    print('P-LEDGER',len(rows))

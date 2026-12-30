@@ -114,6 +114,10 @@ if len(sys.argv)>2:
         return {(s[1],s[2]):s[3] for line in (root/name).read_text().splitlines() if (s:=line.split()) and s[0]=='OBS'}
     before,after=map(read,['policy-p.log','p-bound-p.log'])
     assert before==after and len(after)==89
+    for path in ('policy-p.log','p-bound-p.log'):
+        tx=Counter(tuple(line.split()[2:4]) for line in (root/path).read_text().splitlines() if line.startswith('P-TX '))
+        assert sum(tx.values())==30
+        print('P-SENDER',path,tx)
     totals=Counter()
     with (gen/'checks.csv').open('w') as out:
         dst=csv.writer(out)

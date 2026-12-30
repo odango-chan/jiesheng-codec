@@ -248,6 +248,24 @@ func main() {
      if err!=nil {fmt.Println("OBS",row[0],row[1],"D-"+diagnostic(err));continue}
      n:=dec.Message.ProtoReflect().Descriptor().FullName()
      pb:=marshal(dec.Message)
+     if row[0]=="remote" {
+       // Change only the ID length of the first context. Never reuse a mutated value.
+       for _,mode:=range []string{"absent","conflict"} {
+         x:=proto.Clone(dec.Message)
+         m:=x.ProtoReflect()
+         list:=m.Get(m.Descriptor().Fields().ByName("remote_ue_context_connected")).Message()
+         item:=list.Get(list.Descriptor().Fields().ByName("remote_ue_contexts")).List().Get(0).Message()
+         field:=item.Descriptor().Fields().ByName("length_of_remote_ue_id")
+         size:=item.Get(field).Uint()
+         if size!=uint64(wire[10]) {panic("ID length decode")}
+         if mode=="absent" {item.Clear(field)} else {item.Set(field,protoreflect.ValueOfUint32(uint32(size+1)))}
+         got,why:=enc(a,n,marshal(x))
+         state:="unexpected"
+         if why!="" {state="reject"} else if bytes.Equal(got,wire) {state="derived"}
+         fmt.Println("P-TX",row[1],mode,state,why)
+         if state=="unexpected" {panic("wrong remote wire")}
+       }
+     }
      checkEncode(n,pb,"joint-encode",wire)
      v,why:=enc(a,n,pb)
      state:="exact"
