@@ -46,6 +46,7 @@
 \end{tikzpicture}}
 \newcommand{\JSnas}{%
 \begin{tikzpicture}[jsmap]
+\path[use as bounding box](0,0)rectangle(144,138);
 \JSactor{15}{\JSL{网络侧}{Network}\\[-.2mm]{\footnotesize AMF}}{94}
 \JSactor{53}{\JSL{发送端}{Sender}\\[-.2mm]{\footnotesize Encoder}}{94}
 \JSactor{91}{\JSL{接收端}{Receiver}\\[-.2mm]{\footnotesize Decoder}}{94}
@@ -101,21 +102,22 @@
 \end{tikzpicture}}
 \newcommand{\JSwindows}{%
 \begin{tikzpicture}[jsmap]
+\path[use as bounding box](0,-1.5)rectangle(144,26.5);
 \foreach \y/\bound/\state in {0/2/{\JSL{提交一项}{Commit one item}},15/3/{\JSL{回滚到入口}{Restore entry}}}{
 \node[jstitle,anchor=west]at(0,\y+5){$e=\bound$};
 \foreach \x/\value in {22/01,41/00,60/02}{
 \draw[jsguide,fill=jssuzhi](\x,\y)rectangle(\x+19,\y+10);
 \node[font=\ttfamily\small]at(\x+9.5,\y+5){\value};}
 \ifnum\bound=2
-\draw[pattern=north east lines,pattern color=jsqinghui](60.5,\y+.4)rectangle(78.6,\y+9.6);
+\path[pattern=north east lines,pattern color=jsqinghui](60.5,\y+.4)rectangle(78.6,\y+9.6);
 \node[font=\ttfamily\small,fill=jssuzhi,inner sep=1pt]at(69.5,\y+5){02};
 \draw[draw=jschenzhe,line width=1.1pt](60,\y-1)--(60,\y+11);
-\draw[jsreply](84,\y+5)--(99,\y+5);
-\node[jstitle,anchor=west]at(104,\y+5){\state};
+\draw[jsreply](84,\y+5)--(104,\y+5);
+\node[jstitle,anchor=west]at(109,\y+5){\state};
 \else
 \draw[draw=jschenzhe,line width=1.1pt](79,\y-1)--(79,\y+11);
-\draw[jsfail](84,\y+5)--(99,\y+5);
-\node[jstitle,text=jszhusha,anchor=west]at(104,\y+5){\state};
+\draw[jsfail](84,\y+5)--(104,\y+5);
+\node[jstitle,text=jszhusha,anchor=west]at(109,\y+5){\state};
 \fi}
 \end{tikzpicture}}
 \newcommand{\JSkey}{%
@@ -129,6 +131,7 @@
 \end{tikzpicture}}
 \newcommand{\JSsamples}{%
 \begin{tikzpicture}[jsmap]
+\path[use as bounding box](0,-1)rectangle(144,39);
 \foreach \x/\col/\gray/\nm/\hex/\rr in {0/jscangdai/74/{\JSL{苍黛}{Pine}}/344F4A/8.89,24/jssmoke/104/{\JSL{烟灰}{Smoke}}/5C6C65/5.54,48/jszhuqing/142/{\JSL{竹青}{Bamboo}}/789581/3.27,72/jszheshi/135/{\JSL{赭石}{Ochre}}/B47A55/3.59,96/jschenzhe/100/{\JSL{沉赭}{Umber}}/915531/5.92,120/jszhusha/112/{\JSL{朱砂}{Cinnabar}}/B94E43/4.96}{
 \node[jstitle]at(\x+12,2){\nm};
 \fill[\col](\x+.35,8)rectangle(\x+23.65,18);

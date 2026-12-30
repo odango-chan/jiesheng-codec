@@ -17,3 +17,14 @@ for lang in zh en; do
    pdftocairo -svg "$stem.pdf" "$stem.svg"
  done
 done
+# Each English plate must fit the identical viewport when switched in a document.
+for src in figures/zh/*.pdf; do
+  target="figures/en/$(basename "$src")"
+  dimensions() { LC_ALL=C pdfinfo "$1" | awk '/^Page size:/ {print $3, $5}'; }
+  a=$(dimensions "$src")
+  b=$(dimensions "$target")
+  if [[ -z "$a" || "$a" != "$b" ]]; then
+    echo "Bilingual size mismatch in $src ($a vs $b)" >&2
+    exit 1
+  fi
+done
