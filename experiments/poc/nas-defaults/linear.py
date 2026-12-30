@@ -42,6 +42,7 @@ for key in changed:
     assert a.SerializeToString(deterministic=True).hex()==norm[key],key
 assert len(changed)==27
 a,b=[get(p,'result.json') for p in (h,j)]
+assert a[:3]==b[:3] and a[4:]==b[4:]
 print('L-RESULT',[x==y for x,y in zip(a,b)])
 assert stubs(h)==stubs(root/'R')
 print('L-EQUAL',len(stubs(h)),len(norm),len(rules),len(changed))
@@ -69,6 +70,7 @@ def stream(owner,m):
         prev=start+a.bit_width if start is not None else None
     return ['|'.join(x) for x in unit]
 streams={name.split('.')[-1]:stream(name,m) for name,m in msgs.items()}
+(out/'streams.json').write_text(json.dumps(streams))
 rows=[['owner','order','stream_position','previous_block','members','next_block','old_segment','evidence']]
 for r in csv.DictReader((j/'gen/placements.csv').open()):
     name=r['owner'];seq=streams[name];key=r['members']
@@ -76,7 +78,7 @@ for r in csv.DictReader((j/'gen/placements.csv').open()):
     i=seq.index(key)
     if int(r['segment'])==1:assert seq[i-1]==r['anchor'],(name,seq)
     else:assert seq[i-1]==rows[-1][4] and name==rows[-1][0]
-    rows.append([name,'layout' if r['linked_layouts'] else 'declaration',str(i+1),seq[i-1],key,(seq+['END'])[i+1],r['segment'],r['evidence']])
+    rows.append([name,'layout' if any(o.split('.')[-1]==name for o in layouts) else 'declaration',str(i+1),seq[i-1],key,(seq+['END'])[i+1],r['segment'],r['evidence']])
 assert len(rows)==25
 for row in rows:print('L-STREAM',','.join(row))
 with (out/'recovery.csv').open('w',newline='') as fp:csv.writer(fp,lineterminator='\n').writerows(rows)

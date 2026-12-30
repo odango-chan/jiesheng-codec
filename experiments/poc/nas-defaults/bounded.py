@@ -104,7 +104,7 @@ for k,h,n in itertools.product(range(8),(0,8),range(30)):
     target='reserved' if k not in (1,2,3) else 'boundary' if n<4*k+2*h else 'residue' if n>4*k+2*h else wire
     expect(pdu,wire,target);cnt+=1;bad+=target!=wire
 print('L-PDU',cnt,bad)
-tail=unit(1,1,0,b'');tests=cuts=0
+tail=B('0002')+unit(1,1,0,b'')[2:];tests=cuts=0
 for k,e,n,t in itertools.product(range(17),range(16),range(16),(b'',B('0000f110000001'))):
     wire=unit(k,e,n,t)
     assert len(wire)==29+k+e+n+len(t)

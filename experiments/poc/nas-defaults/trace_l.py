@@ -29,7 +29,7 @@ for fd in ds.file:
         for f in m.field:
             if (m.name,f.name)==('CipheringDataSet','ciphering_key'):
                 a=f.options.Extensions[n.nas]
-                a.bit_octet=1 if m.name=='PduAddress' else 3
+                a.bit_octet=3
                 a.bit_msb=8
                 a.bit_width=a.value_max_octets*8
 (gen/'width.pb').write_bytes(ds.SerializeToString())
@@ -45,6 +45,29 @@ target.write_text(src)
 changes['Replace'][key]=str(target)
 (gen/'trace.json').write_text(json.dumps(changes))
 
+# Verify the identified coordinate aliases by local carrier before the loader experiment.
+units=json.loads((gen/'streams.json').read_text())
+owners={'CipheringDataSet','NsagEntry','QosRule','LadnInformationEntry'}
+def check_origins(desc):
+    checked=set()
+    for fd in desc.file:
+        for m in fd.message_type:
+            if m.name not in owners:continue
+            checked.add(m.name)
+            origin={k:i for i,u in enumerate(units[m.name]) for k in u.split('|')}
+            used=set()
+            for f in m.field:
+                a=f.options.Extensions[n.nas]
+                if not a.bit_width:continue
+                assert a.bit_octet and 1<=a.bit_msb<=8
+                start=8*(a.bit_octet-1)+8-a.bit_msb
+                for i in range(start,start+a.bit_width):
+                    key=(origin.get(f.name,'prefix'),i)
+                    assert key not in used,(m.name,f.name,key)
+                    used.add(key)
+    assert checked==owners
+for file in ('native.pb','width.pb'):check_origins(FileDescriptorSet.FromString((gen/file).read_bytes()))
+print('L-ORIGINS',len(owners))
 # Only for the diagnostic engine. The original validator treats every origin as absolute.
 path=Path('schema.go')
 s=path.read_text()
