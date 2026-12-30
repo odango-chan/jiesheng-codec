@@ -2,6 +2,19 @@
 
 [中文版](README.md)
 
+## Publication profile 0.7
+
+The [Chinese](publication.zh-CN.tex) and [English](publication.en.tex) editions start with three sections of typography rules. Sections 4–6 give a small TLV model and flowchart, a manual proof, counterexamples and finite checks. The example makes no claims of machine verification or NAS conformance.
+
+Install the dependencies below and run `PATH=/usr/bin:$PATH bash build.sh paper`. Read `build/specimen/publication.en.pdf` or `publication.zh-CN.pdf`. Copy [paper-starter.tex](paper-starter.tex) into `build/specimen/` and compile twice with XeLaTeX there. Keep your own master sources outside the build directory. Use system fonts, including Latin Modern Math.
+
+- Load `\usepackage[en]{jiesheng-paper}` or use `[zh]`. This selects single-column A4, 10.5/15.5 pt body text and 4 pt paragraph spacing. Sections flow by default. Keep running titles and edition strings short. Use `\tableofcontents` after the opening title for long works.
+- Choose `JSdefinition`, `JSlemma`, `JSinvariant`, `JStheorem`, `JSproof`, `JScorollary`, `JSobligation` or `JScounterexample`. Claims share a sequence within each section. Proofs can span pages. Put `\qedhere` on the last line of a proof ending in a display.
+- Use `equation`, `aligned` and `cases`. Link with `\eqref`, `\JSfig`, `\JStab` and `\JSref{Theorem}{label}`. See [paper-figures.tex](paper-figures.tex) for TikZ diagrams. Use `\Needspace{6\baselineskip}` before a short claim if needed. Group a diagram and caption in a minipage only if both fit on one page.
+- `check_model.py` exercises 3,280 inputs in two layouts. `verify_paper.py` checks equations, code, folios, fonts and a multi-page proof. `measure.py` compares identical Chinese prose in the two profiles, repeating five paragraphs 40 times. Our build set 16,480 non-space characters in 13 and 10 pages respectively. Fonts and TeX versions can change line breaks.
+
+## Standard profile 0.6
+
 The guide is its own specimen. [Chinese](theme.zh-CN.tex) and [English](theme.en.tex) use the same [style](jiesheng.sty) and [20 colours](brand-palette.tex). XeLaTeX sets the linked contents, continued register, figures, listings and running heads.
 
 ## Build

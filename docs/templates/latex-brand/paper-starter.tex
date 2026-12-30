@@ -1,0 +1,25 @@
+\documentclass[11pt]{article}
+\usepackage[zh]{jiesheng-paper}
+\JSsetup{容器边界}{讨论稿 0.1}
+\begin{document}
+\JScover{容器的剩余长度}{输入区间、游标与终止性}
+\section{问题与假设}
+给定不可变字节串 $b$，游标 $x$ 与右端点 $e$ 满足 $0\le x\le e\le |b|$。
+\begin{JSdefinition}[剩余长度]\label{def:r}
+以字节计，定义
+\begin{equation}\label{eq:r}
+ r(x)=e-x .
+\end{equation}
+\end{JSdefinition}
+\section{终止性}
+\begin{JStheorem}[有限步终止]\label{th:stop}
+若每轮在有限时间内退出或将整数游标从 $x$ 推进到 $x'$，其中 $x<x'\le e$，则循环终止。
+\end{JStheorem}
+\begin{JSproof}
+由\JSref{定义}{def:r}，剩余长度为自然数。每轮继续时，由式~\eqref{eq:r} 得
+$r(x')=e-x'<e-x=r(x)$。自然数不可能无限严格递减。
+\end{JSproof}
+\begin{JScounterexample}[零进度]
+若允许 $x'=x$ 且重复同一步骤，则\JSref{定理}{th:stop} 的前提不成立。
+\end{JScounterexample}
+\end{document}

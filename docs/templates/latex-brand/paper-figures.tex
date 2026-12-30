@@ -1,0 +1,33 @@
+% Vectors use the same anchors in both languages.
+\newcommand{\JSflow}{%
+\begin{tikzpicture}[x=1mm,y=1mm,minimum width=0pt]
+ \node[js/node,minimum width=25mm] (loop) at (0,0) {\JStext{检查游标}{Cursor} $x$};
+ \node[js/test,minimum width=26mm] (end) at (37,0) {$x=e$\,?};
+ \node[js/test,minimum width=26mm] (hdr) at (75,0) {$e-x\ge 2$\,?};
+ \node[js/test,minimum width=34mm] (val) at (120,0) {$b_{x+1}\le e-x-2$\,?};
+ \node[js/node,minimum width=26mm] (pass) at (37,-19) {\JStext{提交}{Commit}};
+ \node[js/fail,minimum width=26mm] (fail) at (75,-19) {\JStext{回滚}{Roll back}};
+ \node[js/node,minimum width=34mm] (next) at (120,-19) {\JStext{暂存}{Stage}, $x\gets q$};
+ \draw[js/edge] (loop)--(end);
+ \draw[js/edge] (end)--node[js/tag]{\JStext{否}{No}} (hdr);
+ \draw[js/edge] (hdr)--node[js/tag]{\JStext{是}{Yes}} (val);
+ \draw[js/edge] (end)--node[js/tag]{\JStext{是}{Yes}} (pass);
+ \draw[js/edge] (hdr)--node[js/tag]{\JStext{否}{No}} (fail);
+ \draw[js/edge] (val)--node[js/tag]{\JStext{是}{Yes}} (next);
+ \draw[js/edge] (val.south west) -- (98,-10) -| ([xshift=8mm]fail.north)
+ node[js/tag,pos=.24]{\JStext{否}{No}};
+ \draw[js/edge] (next.east)--++(6,0) |- (0,13)--(loop.north);
+ \node[js/tag] at (54,13) {\JStext{继续读取下一项}{Read the next item}};
+\end{tikzpicture}}
+\newcommand{\JSbytes}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+\foreach \x/\a/\name/\val in {0/0/T/01,24/1/L/02,48/2/V/AA,72/3/{\JStext{外部}{Outside}}/BB}{
+ \fill[jssuzhi] (\x,0) rectangle ++(24,9);
+ \draw[jsaxis,line width=.7pt] (\x,0) rectangle ++(24,9);
+ \node[font=\small\ttfamily] at (\x+12,4.5) {\val};
+ \node[font=\footnotesize,text=jssmoke] at (\x+12,13) {\a\enspace \name};}
+\draw[jszheshi,line width=1.6pt] (72,-2)--(72,16);
+\node[anchor=north,text=jschenzhe,font=\footnotesize] at (72,-1.5) {$e=3$};
+\node[anchor=east,font=\footnotesize,text=jscangdai] at (-3,4.5) {$s=0$};
+\node[anchor=west,font=\footnotesize,text=jssmoke] at (99,4.5) {$|b|=4$};
+\end{tikzpicture}}

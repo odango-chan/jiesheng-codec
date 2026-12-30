@@ -1,0 +1,72 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{jiesheng-paper}[2026/12/30 Jiesheng publication profile]
+\newif\ifJSzh
+\DeclareOption{zh}{\JSzhtrue}
+\DeclareOption{en}{\JSzhfalse}
+\ProcessOptions\relax
+\newcommand{\JStext}[2]{\ifJSzh#1\else#2\fi}
+\RequirePackage{amsmath,amsthm}
+\RequirePackage{jiesheng}
+\RequirePackage{unicode-math}
+\setmathfont{Latin Modern Math}
+\geometry{left=20mm,right=20mm,top=23mm,bottom=21mm,headheight=10mm,headsep=3mm,footskip=10mm}
+\renewcommand{\normalsize}{\JSfont{10.5}{15.5}\abovedisplayskip=5pt plus 1pt minus 1pt
+ \belowdisplayskip=5pt plus 1pt minus 1pt\abovedisplayshortskip=2pt\belowdisplayshortskip=4pt}
+\renewcommand{\JSpara}{\parskip=4pt plus .5pt minus .5pt\parindent=0pt}
+\renewcommand{\JScodefont}{\ttfamily\JSfont{9.5}{13.5}}
+\JScompact
+\setlist{itemsep=1pt,parsep=0pt,topsep=2pt,partopsep=0pt}
+\titleformat{\section}{\JSheading{18}{23}}{\JSlabel{\thesection}}{.65em}{}
+\titleformat{\subsection}{\JSheading{14}{19}}{\JSlabel{\thesubsection}}{.65em}{}
+\titleformat{\subsubsection}{\JSheading{12}{17}}{\thesubsubsection}{.65em}{}
+\titleformat{\paragraph}[runin]{\normalfont\bfseries\color{jscangdai}\JSfont{10.5}{15.5}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{12pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{2pt}
+\titlespacing*{\subsubsection}{0pt}{4pt}{0pt}
+\titlespacing*{\paragraph}{0pt}{2pt}{.8em}
+\renewcommand{\JScover}[2]{\thispagestyle{jsfirst}\pdfbookmark[0]{#1}{cover}%
+  \begingroup\parskip=0pt{\JSheading{25}{31}#1\par}\vspace{5pt}
+  {\JSfont{11}{16}\color{jssmoke}#2\par}\vspace{8pt}
+  \noindent\textcolor{jscangdai}{\rule{.62\linewidth}{2.4pt}}\hfill
+  \textcolor{jszhuqing}{\rule{.235\linewidth}{2.4pt}}\hfill
+  \textcolor{jszheshi}{\rule{.13\linewidth}{2.4pt}}\par\endgroup}
+\renewcommand{\figurename}{\JStext{图}{Figure}}
+\renewcommand{\tablename}{\JStext{表}{Table}}
+\renewcommand{\contentsname}{\JStext{目录}{Contents}}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\jot}{3pt}
+\numberwithin{equation}{section}
+\numberwithin{figure}{section}
+\numberwithin{table}{section}
+\allowdisplaybreaks[1]
+\newcommand{\JSref}[2]{\hyperref[#2]{#1\nobreak\hspace{.3em}\ref*{#2}}}
+\newcommand{\JSfig}[1]{\JSref{\figurename}{#1}}
+\newcommand{\JStab}[1]{\JSref{\tablename}{#1}}
+\newcommand{\JShead}[1]{\JSref{\JStext{第}{Section}}{#1}\JStext{ 节}{}}
+\newtheoremstyle{jsplain}{4pt}{2pt}{\normalfont}{}{\bfseries\color{jscangdai}}{}{.7em}
+ {\thmname{#1}\thmnumber{\enspace\textcolor{jschenzhe}{#2}}\thmnote{\enspace #3}}
+\theoremstyle{jsplain}
+\newtheorem{JSdefinition}{\JStext{定义}{Definition}}[section]
+\newtheorem{JSlemma}[JSdefinition]{\JStext{引理}{Lemma}}
+\newtheorem{JStheorem}[JSdefinition]{\JStext{定理}{Theorem}}
+\newtheorem{JScorollary}[JSdefinition]{\JStext{推论}{Corollary}}
+\newtheorem{JSproposition}[JSdefinition]{\JStext{命题}{Proposition}}
+\newtheorem{JSinvariant}[JSdefinition]{\JStext{不变量}{Invariant}}
+\newtheorem{JSexample}[JSdefinition]{\JStext{示例}{Example}}
+\newtheorem{JScounterexample}[JSdefinition]{\JStext{反例}{Counterexample}}
+\newtheorem{JSobligation}[JSdefinition]{\JStext{证明义务}{Obligation}}
+\renewcommand{\qedsymbol}{\textcolor{jscangdai}{\ensuremath{\mdlgwhtsquare}}}
+\newenvironment{JSproof}[1][\JStext{证明}{Proof}]{\par\pushQED{\qed}\normalfont
+ \noindent{\color{jschenzhe}\bfseries #1}\nobreak\hspace{.7em}\ignorespaces}
+ {\popQED\par}
+\tikzset{js/test/.style={js/key,fill=jssuzhi,minimum height=10mm},
+ js/fail/.style={js/node,dashed,draw=jszhusha,text=jszhusha},
+ js/edge/.style={js/arrow,line width=1pt},js/tag/.style={font=\footnotesize,text=jsmose,fill=white,inner sep=2pt}}
+\newcommand{\JSstrip}[2]{\par\Needspace{3\baselineskip}\noindent
+ {\color{jscangdai}\bfseries #1}\enspace#2\par}
+\captionsetup{hypcap=false}
+\renewcommand{\sectionmark}[1]{\markboth{\thesection\enspace #1}{\thesection\enspace #1}}
+\renewcommand{\subsectionmark}[1]{}
+\fancyhead[R]{{\JSminor\nouppercase{\rightmark}}}
+\endinput

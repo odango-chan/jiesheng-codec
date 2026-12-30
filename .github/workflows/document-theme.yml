@@ -24,8 +24,13 @@ jobs:
           sudo apt-get install -y --no-install-recommends texlive-xetex texlive-lang-chinese texlive-latex-extra texlive-fonts-recommended texlive-plain-generic lmodern fonts-inter fonts-noto-cjk fonts-jetbrains-mono python3-fonttools poppler-utils
       - name: Build both editions and check typography
         run: PATH=/usr/bin:$PATH bash build.sh
+      - name: Check publication layout and proof pagination
+        run: PATH=/usr/bin:$PATH bash build.sh paper
       - uses: actions/upload-artifact@v4
         with:
           name: jiesheng-theme
-          path: docs/templates/latex-brand/build/specimen/theme.*.pdf
+          path: |
+            docs/templates/latex-brand/build/specimen/theme.*.pdf
+            docs/templates/latex-brand/build/specimen/publication.*.pdf
+            docs/templates/latex-brand/build/specimen/paper-starter.pdf
           if-no-files-found: error
