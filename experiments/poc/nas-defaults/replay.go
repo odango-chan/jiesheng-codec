@@ -53,6 +53,7 @@ func walk(m protoreflect.Message, hit map[string]bool) {
 }
 func main() {
  a,b:=load(os.Args[1]),load(os.Args[2])
+ if path:=os.Getenv("RX_O");path!="" {receiverAudit(a,path);return}
  f,e:=os.Open(os.Args[3]);must(e);defer f.Close()
  rows,e:=csv.NewReader(f).ReadAll();must(e)
  if len(rows)!=409 || rows[0][8]!="plain_hex" {panic("corpus")}

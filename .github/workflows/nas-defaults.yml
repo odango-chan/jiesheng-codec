@@ -29,7 +29,25 @@ jobs:
                   print("OCCURRENCE",i+1,re.findall(r"extended ladn information.{0,105}?tlv-e\s+([0-9–-]+)",page))
           for pattern in ("the value 80", "if more than 8 ladns","shall not set the qfi","length of entry contents field shall be 4"):
               assert any(pattern in page for page in pp),pattern
+          for term in ("this indication is non-normative", "syntactically incorrect", "the network shall take the same approach", "minimum of 0 and a maximum of 8", "requested qos rules", "authorized qos rules", "extended cag information list", "received mbs container", "syntactical error in the qos operation", "is ignored when ipae"):
+              pages=[i+1 for i,page in enumerate(pp) if term in page]
+              print("ANCHOR",term,pages[-12:])
+              assert pages,term
           '
+          for ts in 124007 124008; do
+            pdf="$RUNNER_TEMP/$ts.pdf"
+            curl -fsSL --max-time 75 --retry 2 "https://www.etsi.org/deliver/etsi_ts/124000_124099/$ts/19.05.00_60/ts_${ts}v190500p.pdf" -o "$pdf"
+            sha256sum "$pdf"
+            pdftotext -layout "$pdf" - | python3 -c '
+          import sys
+          pp=[" ".join(t.lower().split()) for t in sys.stdin.read().split("\f")]
+          assert "19.5.0" in pp[0]
+          for term in (("an ie is defined to be syntactically incorrect","defined as \"reserved\"","spare bits") if sys.argv[1]=="124007" else ("10.5.6.13","tmgi","mbms service id")):
+              pages=[i+1 for i,page in enumerate(pp) if term in page]
+              print("ANCHOR",term,pages[-15:])
+              assert pages,term
+          ' "$ts"
+          done
   relations:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -151,6 +169,7 @@ jobs:
       - name: Same Go engine, isolated R and candidate descriptors
         run: |
           mkdir -p trial/reference/cmd/comparew
+          cp "$P/receiver_o.go" trial/reference/cmd/comparew/receiver_o.go
           cp "$P/replay.go" trial/reference/cmd/comparew/main.go
           cd trial/reference
           gofmt -w cmd/comparew/main.go
@@ -301,6 +320,7 @@ jobs:
           test "$(grep -Ec '^OBS tail [UD]-[01]-0-(50|503f) E-INVALID_LENGTH/' ../o-i.log)" -eq 8
           DELTA=compare ../o-policy ../T/gen/policy.pb ../T/gen/policy.pb "${args[@]}" > ../o-regression.log
           grep '^N-OBS ' ../o-regression.log | sed 's/^N-OBS /N-PROBE /' > ../o-differences.log
+          RX_O=../../docs/validation/nas/n-o-policy-adjudication.csv ../o-policy ../T/gen/policy.pb ../T/gen/policy.pb
           /usr/bin/python3 -u "../../$P/check_o_ledger.py" ../../docs/validation/nas ../M/facts-o.in ../cap-differences.log ../o-differences.log
           grep '^L-DIFF' ../o-regression.log | sed 's/L-DIFF/O-COMBINED/'
           for kind in J; do
