@@ -218,6 +218,13 @@ jobs:
             JOINT=1 JOINTFILE="$file" ../m-policy ../T/gen/policy.pb ../T/gen/policy.pb ../corpus/testdata/nas-codec/samples.csv > "../$(basename "$file").policy"
             grep -E '^OBS (qos6 |cag |tail [UD]-[01]-0-|q-edge )|^JOINT-RG' "../$(basename "$file").policy" | sed 's/^/M-POLICY /'
           done
+          grep -q '^OBS tail U-0-0-50 D-INVALID_LENGTH' ../i.csv.policy
+          grep -q '^OBS tail D-0-0-503f D-INVALID_LENGTH' ../i.csv.policy
+          grep -q '^OBS tail U-0-0-0000 exact' ../i.csv.policy
+          grep -q '^OBS tail D-0-0-0000 E-INVALID_LENGTH' ../i.csv.policy
+          grep -q '^OBS tail D-0-0-0141 changed-' ../i.csv.policy
+          test "$(grep -c '^OBS qos6 .* exact' ../frames.csv.policy)" -eq 3
+          test "$(grep -c '^OBS cag 12-0-.* exact' ../frames.csv.policy)" -eq 2
           for kind in J; do
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv

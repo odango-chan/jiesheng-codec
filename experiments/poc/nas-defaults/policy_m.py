@@ -69,7 +69,8 @@ for mode in ('decode','encode'):
     assert n.NAS_MESSAGE_DIRECTION_NETWORK_TO_MS==2 and n.NAS_MESSAGE_DIRECTION_MS_TO_NETWORK==1
     token='if err := s.setScalar(msg, f.Desc, v)' if mode=='decode' else 'if err := validateScalarRange(f, v)'
     begin=s.index('case layoutStepField:',s.index('func (s *Schema) '+mode+'LayoutStepsMode'))
-    ix=s.index(token,begin)
+    if mode=='decode':begin=s.index('v, err := readBits(d.data, octet, msb, width)',begin)
+    ix=s.index(token,begin,s.index('case layoutStepLengthField:',begin))
     deny='return '+('false,' if mode=='encode' else '')+'&Error{Code:ErrInvalidLength,Field:step.Field,Offset:-1,Message:"invalid QoS value"}'
     check='''
         if md.Name()=="QosRule" {
@@ -80,6 +81,7 @@ for mode in ('decode','encode'):
             }
         }
     '''.replace('TX','if (step.Field=="qos_rule_identifier" || step.Field=="qos_flow_identifier") && v==0 {DENY}' if mode=='encode' else '').replace('DENY',deny)
+    if mode=='decode':check=check.replace('Offset:-1','Offset:start/8')
     s=s[:ix]+check+s[ix:]
     target=gen/('policy_'+name);target.write_text(s)
     changes['Replace'][k]=str(target)

@@ -113,3 +113,17 @@ for uplink in [False,True]:
         assert not r.child(widths(expected,uplink))
     r.end()
 print('M-PCO',65536,5)
+
+# 9.11.4.38: zero has a specific whole-IE action. Look only inside a verified parent.
+def reports(r):
+    ie=r.child(1);items=[]
+    while ie:
+        count=ie.num()
+        if count==0:ie.rest();return 'ignore-ie'
+        items.append(ie.take(count))
+    return items
+for body,result in [('0104',[B('04')]),('0104000105','ignore-ie'),('000104','ignore-ie'),('0204050106',[B('0405'),B('06')])]:
+    r=b.Region(b.lv(B(body))+B('77'))
+    assert reports(r)==result and r.rest()==B('77')
+b.expect(reports,B('020204'),'boundary')
+print('M-URSP',5)
