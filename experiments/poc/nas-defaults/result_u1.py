@@ -1,0 +1,107 @@
+"""Expand the compiled U1 length view against the same S test harness."""
+from collections import Counter
+import csv
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+sys.path.insert(0,str(Path('../typed-u1/gen').resolve()))
+from google.protobuf import descriptor_pb2 as dp
+from nascodec.v1 import nas_options_pb2 as n
+def load(path):
+    ds=dp.FileDescriptorSet.FromString(Path(path).read_bytes())
+    return ds,{m.name:m for f in ds.file if f.package=='ca.protocol.nas.v1' for m in f.message_type}
+
+def table(path):
+    with open(path) as fh:
+        return list(csv.DictReader(fh))
+
+def lookup(m,name):
+    return next(f for f in m.field if f.name==name)
+
+def slot(f):
+    return next(f.options.Extensions[k] for k in (c.M,c.C,c.O) if f.options.HasExtension(k))
+
+ds,active=load('../s-t-seven.pb')
+assert ds.IsInitialized()
+# Register typed extensions only after decoding the unrelated expanded dialect.
+import nas_compact_pb2 as c
+import nas_scalar_pb2, nas_links_pb2, wire_p_pb2
+
+_,native=load('../typed-u1/gen/all.pb')
+_,restored=load('../typed-s/gen/restored.pb')
+sites=table('../s-sites.csv')
+assert len(sites)==427
+w=wire_p_pb2
+def width(name, key=None):
+    msg=active[name]
+    fields=[lookup(msg,key)] if key else msg.field
+    bits=sum(f.options.Extensions[n.nas].bit_width for f in fields)
+    assert bits>0 and bits%8==0
+    return bits//8
+
+sst=width('Snssai','sst')
+sd=width('Snssai','sd')
+max_item=1+native['Snssai'].options.Extensions[n.nas_ie].value_max_octets
+digits=lookup(active['ImeiOrImeisvIdentity'],'identity_digits').options.Extensions[n.nas]
+domains={
+    'GUTI':{1+width('FiveGsGutiIdentity')},
+    'STMSI':{1+width('FiveGsSTmsiIdentity')},
+    'IMEISV':{1+digits.value_max},
+    'HOME':{sst,sst+sd},
+    'IID':{1+width('PduAddressIpv6Information','interface_identifier')},
+    'ACK':{1+width('SorAcknowledgementData','sor_mac_iue')},
+    'RESTRICTION':{2,3},
+    'PEI':{1+6,1+8},
+    'EAP_REQ':range(4+1,1501),
+}
+# Optional mapped components. Generate all non-empty ordered sums up to SIZE.
+items={1+k for k in (sst,2*sst,sst+sd,2*sst+sd,2*(sst+sd))}
+step={0}
+sums=set()
+for _ in range(8):
+    step={x+y for x in step for y in items}
+    sums |= step
+domains['REQUESTED']=domains['ALLOWED']=sums
+assert max(sums)==8*max_item
+changes=[]
+rows=[]
+for r in sites:
+    owner,key,ty=r['owner'],r['field'],r['type']
+    t=native[ty].options.Extensions[n.nas_ie]
+    f=lookup(native[owner],key)
+    a=slot(f)
+    b=lookup(active[owner],key).options.Extensions[n.nas]
+    role=w.Use.Name(f.options.Extensions[w.use]) if f.options.HasExtension(w.use) else ''
+    pair=[]
+    for side,func in [('min',min),('max',max)]:
+        attr=side+'_octets'
+        name='value_'+attr
+        source=t if t.HasField(name) else restored[ty].options.Extensions[n.nas_ie]
+        value=getattr(a,attr) if a.HasField(attr) else getattr(source,name)
+        if role:
+            assert not a.HasField(attr)
+            value=func(domains[role])
+        pair.append(value)
+        if getattr(b,name)!=value:
+            changes.append((owner,key,side,getattr(b,name),value))
+            setattr(b,name,value)
+    rows.append((owner,key,role,*pair))
+print('U1-roles',Counter(r[2] for r in rows),changes)
+assert changes==[('SecurityModeComplete','non_imeisv_pei','min',4,7),
+                 ('SecurityModeComplete','non_imeisv_pei','max',65535,9)]
+with open('../u1-sites.csv','w') as fh:
+    out=csv.writer(fh)
+    out.writerow(['owner','field','use','min','max'])
+    out.writerows(rows)
+pb='../u1-projected.pb'
+Path(pb).write_bytes(ds.SerializeToString())
+def compare(cmd,label):
+    with open('../u1-'+label+'.log','w') as output:
+        subprocess.run([*cmd,*sys.argv[1:]],env=dict(os.environ,ACTIVE_Q='1',DELTA='compare'),stdout=output,check=True)
+    old,new=[Counter(Path('../'+s+'.log').read_text().splitlines()) for s in ('s-t-seven','u1-'+label)]
+    print('U1-replay',label,sum(new.values()),sum((old-new).values()),sum((new-old).values()))
+    for line in sorted(new-old)[:10]:print('U1-change',line[:180])
+    return old==new
+assert compare(['../s',pb,pb],'projected')

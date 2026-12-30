@@ -177,6 +177,7 @@ jobs:
           /usr/bin/python3 -u "$P/sequence.py" trial typed
           /usr/bin/python3 -u "$P/source_s.py" trial
           /usr/bin/python3 -u "$P/source_t.py" trial
+          /usr/bin/python3 -u "$P/source_u1.py" trial
           /usr/bin/python3 -u "$P/figure_t.py"
           /usr/bin/python3 -u "$P/epco_p.py" trial
           /usr/bin/python3 -u "$P/sequence.py" trial build
@@ -202,6 +203,9 @@ jobs:
             trial/typed-s/gen/*.pb
             trial/typed-s/gen/*.pyi
             trial/typed-t/gen/*.pb
+            trial/typed-u1/gen/*.pb
+            trial/typed-u1/gen/*.pyi
+            trial/typed-u1/schema/*.proto
             trial/M/*.in
             trial/M/gen/*.csv
             trial/M/gen/plan.json
@@ -465,6 +469,7 @@ jobs:
           /usr/bin/python3 -u "../../$P/result_s.py"
           /usr/bin/python3 -u "../../$P/joint_t.py"
           /usr/bin/python3 -u "../../$P/result_t.py" "${args[@]}" ../T/gen/p.csv
+          /usr/bin/python3 -u "../../$P/result_u1.py" "${args[@]}" ../T/gen/p.csv
           mv ../historical-base.csv ../base.csv
           grep '^L-DIFF' ../op-direct.log | sed 's/L-DIFF/P-DIRECT/'
           if grep -q '^N-OBS ' ../op-direct.log; then exit 1; fi
@@ -563,6 +568,9 @@ jobs:
             trial/s-*.csv
             trial/s-t.pb
             trial/s-t-seven.pb
+            trial/u1-*.pb
+            trial/u1-*.csv
+            trial/u1-*.log
             trial/s-*.diff
             trial/s-*.log
             trial/op-direct.log
