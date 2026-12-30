@@ -255,3 +255,13 @@ Use the [domain](../../design/schema/type-system.md#joint-domain) and [region](.
 * NI-P27. Compare expanded plans with the corrected profile held fixed, including partial-result exclusion, budgets and diagnostics. Partition intentional changes by direction and compare both old and new success sets. Preserve Python field identifiers separately. Exclude procedure state and unverified external syntax.
 
 The [T campaign](../../validation/nas/nas-schema-mapping.md#t-joint) supplies finite examples only.
+
+<a id="refine-u"></a>
+### NI-P28–31 · Use constraints (proposed, unproved)
+
+Fix a direction, a release and a resolved object set. Use the [subtype model](../../design/schema/type-system.md#refine-u).
+
+* NI-P28. Prove existence and uniqueness of the selected row or an explicit unknown-key disposition. Prove equivalence of the component predicate before and after specialization. Include equal-length arms with different keys.
+* NI-P29. Without the target premise, prove both inclusions for every claimed exact projection by induction on count and remaining region. Supply a legal predecessor for each member. Bound-only results need soundness alone. Do not reuse a projected bound as its own premise.
+* NI-P30. Relate count codes, completed items and retained values through recovery. Prove cursor confinement, isolation of siblings, evidence order, budget monotonicity and atomic failure. Include an absent child, an empty active child and a partial child.
+* NI-P31. Compare independent sender and receiver observations for the same Profile, including failure priority. For a changed Profile identify the counterexample and intended disposition instead. The [U1 campaign](../../validation/nas/nas-schema-mapping.md#u1-domain) supplies finite evidence. It does not prove the Rust refinement.

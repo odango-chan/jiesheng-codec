@@ -195,4 +195,10 @@ for label,path in [('clear-t',rx),('clear-u',clear)]:
     results=table('../s-'+label+'.csv')
     assert len(results)==9
     for row in results:print('U1-zero',label,row['case'],row['status'][:90])
+    status={row['case']:row['status'] for row in results}
+    assert status['alt-absent']==status['alt-one']=='exact'
+    assert status['alt-half'].startswith('D-TRUNCATED')
+    for key in ('alt-empty','alt-reg'):
+        assert status[key].startswith('D-MISSING_MANDATORY' if label=='clear-t' else 'exact')
+    assert all('R-5GMM-SOR-GAD-SHAPE-DESCRIPTION' in status[k] for k in status if k.startswith('cmci-'))
 assert compare(['../u1',clear,clear],'clear')

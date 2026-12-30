@@ -497,6 +497,7 @@ jobs:
           cd trial/reference
           /usr/bin/python3 -u "../../$P/list_paths.py"
           go build -overlay=../overlay.json -o ../scoped ./cmd/comparew
+          /usr/bin/python3 -u "../../$P/scoped_u1.py"
           for mode in go relax; do
             echo "SCOPED $mode"
             ../scoped "../G/gen/$mode.pb" "../G/gen/$mode.pb" ../corpus/testdata/nas-codec/samples.csv > "../$mode.log"

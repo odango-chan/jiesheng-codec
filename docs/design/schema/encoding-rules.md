@@ -161,3 +161,10 @@ For a named measurement use the named span. For a following measurement use the 
 For a selected branch let R be its capacity in octets. Reserve the fixed fields and all active determinants once. For each list i let kᵢ count elements and mᵢ be a guaranteed charge per element in these units. Their total minimum charge Σ kᵢmᵢ must fit the residual. An inactive list owes neither its optional counter nor any items. A zero minimum cannot justify division. Prove progress separately or require a finite count. A reserved code mapped to a count uses the mapped count for consumption.
 
 On send enforce the selected count, element syntax and actual total before publishing. On receive use the declared end. A rule to retain the first k items and skip the rest applies only after k complete items, within that independently bounded region. A malformed kth item still needs its own disposition. Never infer that policy for a different role with the same send limit. Keep skipped bytes and resource charges according to the selected evidence contract.
+
+<a id="wire-count-u"></a>
+### Counts before and after recovery (U1, proposed)
+
+Given a checked end and a selected row, separate raw count code, logical count, complete wire items and retained values. Decode the code with the selected mapping. Where an unused code maps to the maximum, encoding emits the canonical code. A count of segments need not equal the sum of their contributions. Never spend a shared parent budget twice.
+
+Use a local cursor until an optional item is complete. If its child is absent at a permitted boundary, read no discriminator or count. A partial child cannot select absence. Apply a prefix rule only to its named owner. On an instruction to ignore a complete IE, discard staged children and resume at its checked end. Preserve any required evidence and all work charges. A missing end precludes this recovery. A sender checks the complete input before publishing any bytes. Eight short items followed by a ninth can fit the same length envelope as eight long items. A byte limit cannot enforce a quota.

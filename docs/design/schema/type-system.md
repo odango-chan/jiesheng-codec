@@ -185,3 +185,12 @@ Fix a profile, direction, occurrence, active guards and enclosing region. A phys
 Write A(k) for attainable octet lengths with k logical items. For independent elements, start at A(0) = {0} and add one allowed element length per step. When one element represents several items, advance by its decoded multiplicity. Carry the selector, remaining budget and any shared state across the step. Project away that state only after checking the parent. For example, two lists that share five octets and cost two per item can each hold two in isolation. They cannot both hold two. Keep the joint inequality.
 
 An opaque dependency with only a lower bound permits a conditional ceiling. It supplies no existence witness. An empty active list, an absent field and an ignored suffix have different observations. See [measurement](encoding-rules.md#joint-region).
+
+<a id="refine-u"></a>
+### Use constraints and count projections (U1, proposed)
+
+A use selects a subtype. Use [X.680](https://www.itu.int/rec/T-REC-X.680-202102-I/en) CHOICE and WITH COMPONENTS to require an arm and exclude incompatible siblings. An optional subtree that is absent has no active child count. A present SEQUENCE OF with SIZE (0) is a value. A count field and a sequence length may use different units. Keep the identifier, the selected type and its constraints in the same [X.681](https://www.itu.int/rec/T-REC-X.681-202102-I/en) information object. Apply the [X.682](https://www.itu.int/rec/T-REC-X.682-202102-I/en) table or component relation after resolving its key. A single key cannot select two incompatible rows in the same scope. Keep an explicit policy for unknown keys.
+
+For example, selecting the first of two arms of size 7 and 9 excludes size 9. Allowing either excludes 8. Another arm of size 9 stays excluded even if the size test passes. These are abstract constraints. They imply no ASN.1 transfer syntax. A use binding remains an authored fact unless the surviving object relation uniquely entails it.
+
+For a region made entirely of complete items, an independently established positive value length excludes zero wire items. This implication fails with an independent header, padding, an opaque remainder or a bound obtained from that very SIZE. A retained list may still be empty after recovery. See [measurement](encoding-rules.md#wire-count-u).

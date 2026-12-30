@@ -103,6 +103,17 @@ for lci,caili in [(0,0),(1,0),(1,1)]:
     maximum=(65535-6-extra)//4
     record('55/'+str(lci)+str(caili),maximum,{4*k for k in range(lci,maximum+1)})
     assert 6+extra+4*maximum<=65535<6+extra+4*(maximum+1)
+# 22,23: two-byte length of entry, PLMN + flags, plain LV (at least
+# one ID in this snapshot), then additional length, and seven per item.
+available=65535-(2+4+2+4+2)
+assert available==int(facts[21]['budget']) and available//7==9360
+assert available-7-1==int(facts[22]['budget'])
+# 24,25: the same 80 octets can hold 40 SSTs or 16 SST+SD.
+assert 32*(4+80)+4*113==3140
+assert 40*2==16*5
+# 64,70: without an enclosing count the end of the filter list is
+# not established by the sibling count. Do not import the count width from a different caller.
+assert facts[63]['gate']=='op_or_PFPI' and facts[69]['scope']=='R'
 # Count field acceptance relation, independent of the parameter table contents.
 branch=[]
 for key,maxn in ((61,15),(67,63)):
