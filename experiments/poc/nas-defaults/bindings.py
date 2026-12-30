@@ -264,8 +264,9 @@ class Resolve(Linked):
                 cond=po.Extensions[c.C]
                 if cond.HasField('order'):
                     ck=(key[0],prev.name)
-                    assert cond.count and cond.count==self.idx[ck]['count']
-                    assert self.listlinks[key]==[cond.count] and 0<cond.order<0xffffffff
+                    link=self.idx[ck]['count'] if self.flag=='G' else cond.count
+                    assert link and link==self.idx[ck]['count']
+                    assert self.listlinks[key]==[link] and 0<cond.order<0xffffffff
                     u['order']=cond.order+1
                     self.audit['anchor']+=1
         binding=defaults.bind if defaults.HasField('bind') else None

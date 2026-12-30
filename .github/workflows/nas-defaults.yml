@@ -1,4 +1,4 @@
-name: NAS binding keys and size constraints
+name: NAS Registry projection
 on:
   push:
     branches: [audit/nas-pb-defaults-20261229]
@@ -27,34 +27,38 @@ jobs:
         run: /usr/bin/python3 -u "$P/orthogonal.py" trial
       - name: Compile X Y Z K and reconstruct metadata
         run: /usr/bin/python3 -u "$P/bindings.py" trial
+      - name: Generate G and compare all descriptors
+        run: /usr/bin/python3 -u "$P/registry.py" trial
       - name: Check masks, boundaries and finite budgets
         run: |
-          /usr/bin/python3 -u "$P/scalar_vectors.py" trial K
+          /usr/bin/python3 -u "$P/scalar_vectors.py" trial G
           /usr/bin/python3 -u "$P/scalar_vectors.py" trial Y
       - name: Compare rule joins and object sets
-        run: /usr/bin/python3 -u "$P/relation_vectors.py" trial K
+        run: /usr/bin/python3 -u "$P/relation_vectors.py" trial G
       - name: Audit sources, cardinality and external domains
         run: /usr/bin/python3 -u "$P/field_vectors.py" trial
       - name: Publish declarations and stubs
-        if: always() && hashFiles('trial/Y/gen/bits.json') != ''
+        if: always() && hashFiles('trial/G/gen/bits.json') != ''
         uses: actions/upload-artifact@v6
         with:
           name: nas-relations
           path: |
+            trial/G/registry.in
+            trial/G/gen/registry.csv
             trial/**/*.proto
             trial/**/*.pyi
             trial/**/bits.json
             trial/**/keymap.json
             trial/*/decl.csv
       - name: Python definitions
-        if: always() && hashFiles('trial/Y/gen/bits.json') != ''
-        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py XYZK
+        if: always() && hashFiles('trial/G/gen/bits.json') != ''
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py G
       - name: Buf definitions
-        if: always() && hashFiles('trial/Y/gen/bits.json') != ''
-        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf KYZX
+        if: always() && hashFiles('trial/G/gen/bits.json') != ''
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf G
       - name: Project candidate options into the historical v8 reference contract
         run: |
-          for kind in X Y Z K; do /usr/bin/python3 -u "$P/project.py" trial "$kind"; done
+          for kind in G; do /usr/bin/python3 -u "$P/project.py" trial "$kind"; done
       - uses: actions/checkout@v5
         with:
           repository: odango-chan/nas-codec
@@ -82,7 +86,7 @@ jobs:
           gofmt -w cmd/comparew/main.go
           go version
           go build -o ../comparew ./cmd/comparew
-          for kind in X Y Z K; do
+          for kind in G; do
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
           done
