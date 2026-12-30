@@ -190,6 +190,13 @@ For each [binding](language-design.md#extent-binding), check both operations at 
 3. Resolve [typed constraints](language-design.md#declarative-constraints) before generating an internal [CountWhere](semantic-contracts.md#match-count) at C2 exit over C6. Preserve the list-level union of exclusions. Derive 1 for each absence test and checked m + 1 for an inclusive upper bound m on the projected size. For m = 15 derive 16. Require an admitted projection definition and compatible item subtype for `CONSTRAINED BY`. Reject unbound definitions, unsupported reachable patterns and unrepresentable thresholds under LD-U. Do not interpret comments or accept author-supplied caps. Bind reset, Keep, merge and discard. Check visit, frame and path costs. Preserve rule order.
 4. A source without the constraint cannot claim faithful coverage through an implementation convention. Keep [NAS-R05](../../validation/nas/nas-schema-mapping.md#flow-cases) as a versioned source proposal. Reject a claim of complete external-state validation by a message-only plan.
 
+<a id="v1-closure"></a>
+### Admission counterexample for LD-U · proposed
+
+Apply [the dependency rule](semantic-contracts.md#v1-active) before inlining or interning. In each operation let a root have one local arm and one arm requiring an unavailable interface. Full fails Load. In a separate Restricted revision, bind an explicit cut to the second arm with a total supported selector before any unavailable action. Keep the local success witness. A late selector, an unknown required wire option, or another uncut path to the same missing interface still fails Load. Verify the published manifest against every root and operation. A Decode-only cut cannot authorize an Encode measurement. Never cache the result of a caller-specific guard on a shared type.
+
+For a counted list inside a checked region, reserve the minimum mandatory suffix and validate the complete physical count. Prove the stop and the sibling start independently. Two feasible decompositions with different observations require disambiguating evidence or rejection of that binding. A preferred parse order alone is insufficient.
+
 <a id="ld-u"></a>
 
 ### 9.6 LD-U · NAS-R06 · Atomic scope admission · PROPOSED

@@ -48,6 +48,8 @@
 
 [继承证明义务](formal-verification.zh-CN.md#inherit-proof) · [编译证据](../../validation/nas/nas-schema-mapping.zh-CN.md#inherit-pb)
 
+[A1–A4 证明层次](formal-verification.zh-CN.md#assurance-layers) · [逐项归类](traceability/TRACEABILITY.md#v1-claims) · [构造器组合审计](../../design/generic-codec/grammar-coverage.zh-CN.md#v1-checks)
+
 ## 建议阅读顺序
 
 1. [形式化模型与证明义务](formal-verification.zh-CN.md)

@@ -4,6 +4,356 @@
 **Historical reconciliation:** 2026-12-28  
 **Authority:** this is the single cross-artifact requirement/theorem ledger required by docs/verification/formal/AGENTS.md. Extend this file; do not create parallel T0–T8/F01–F08 trackers.
 
+## Assurance layer classification (2026-12-30)
+
+Apply [A1–A4](../formal-verification.md#assurance-layers) to the existing rows without changing proof status. T1–T7 abstract claims primarily support A1; per-Profile protocol obligations are A2; T0 and static/optimization preservation subclaims are A3; T8 and concrete code realization of the preceding claims are A4. End-to-end correctness composes these under compatible assumptions. Existing feature-level IDs remain intact. Assign each row a primary layer plus dependent layers, governing version, declared scope, exclusions, observation, and evidence kind. See the assignments immediately below. No authoring-only change blocks Language freeze.
+
+<a id="v1-claims"></a>
+### V1 assignments · proposed · 2026-12-30
+
+The table is part of this ledger. Join on **revision + section + original ID**. The two OC series in §§12.14 and 12.42 have five colliding labels. An unqualified OC-P1…OC-P5 is ambiguous. Keep both, including their old references. PT refinements in §§12.13.1–2 and other dependent examples use their parent claims. RV rows also key the original feature table. No row here changes a claim, evidence status or review decision.
+
+* H resolves to this ledger at [#28](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/verification/formal/traceability/TRACEABILITY.md). Read its full row, provenance, limitations and §6.2 crosswalk. The F assignment is a proposed reuse destination only. For T0/T8 see also the [#32 wording](https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/traceability/TRACEABILITY.md). Historical unresolved findings retain their severity and disposition.
+* J resolves to [#28 §§12.1–45](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/verification/formal/formal-verification.md) including §12.3.1. Each row inherits its entire statement, dependencies, observables, scope and falsifier by section and ID. Source evidence is [the pinned examples](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/examples/README.md). Use the corresponding semantics and runtime at that same revision. Proposed obligations only. Any finite witness stays limited to its cited input. No release symbols or implementation proof.
+* N resolves to [U1 NI-P1–31](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/verification/formal/formal-verification.md) and its [NAS evidence](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.md#u1-domain). Scope is the respective pinned experiment, including its direction, delegates, unknowns and intentional revisions. [Run 136](https://github.com/odango-chan/jiesheng-codec/actions/runs/52711541592) is a test of that audit revision. It cannot certify this design or all predicates in a row. No implementation proof. The [separate Profile proposal](https://github.com/odango-chan/jiesheng-codec/blob/8059060a5732399e3f1622b4e6b11f01f21f73c5/docs/design/schema/nas-profile.md) is A2 input only. Neither its options nor a Go outcome define A1.
+* Governing review delta is the containing revision with [#33](https://github.com/odango-chan/jiesheng-codec/commit/2fce0fe8cf43a95c0b4556a420582ea41cdea1f8) and [#32](https://github.com/odango-chan/jiesheng-codec/commit/7571f84ce755e4ef913ff89332dc7cd06dcecf6a) alignment. A source pin identifies a proof target, not evidence that its later edits preserve semantics. Revalidate affected rows on adoption. No pending phase is accepted by this table.
+
+**Dependency convention.** The prerequisite column gives the minimum cross-layer dependency. Within A1 require the independent domain and applicable constructor lemmas. A2 checks a specific Profile against independent protocol evidence. A3 needs A1 to preserve a fixed source. Add A2 before claiming preservation of a corrected protocol contract. For a mixed row split off the Profile delta as A2, static specialization as A3, and any concrete implementation claim as A4 even when the row has a different primary home. A4 also needs A2 to claim protocol conformance. T1 static checks belong to A3. All concrete realizations of T0–T7 flow into T8. Propagate changes from each premise to all dependent claims and invalidate only affected scopes. No claim of unchanged coverage follows from unchanged IDs.
+
+| Pin | Section | Existing ID | Primary | Prerequisites | Focus |
+|---|---|---|---|---|---|
+| H | §2 | T0 | A3 | A1 | S → I → D |
+| H | §2 | T1 | A1 | independent domain | abstract WF and rejection |
+| H | §2 | T2 | A1 | independent domain | span and mask |
+| H | §2 | T3 | A1 | independent domain | composition |
+| H | §2 | T4 | A1 | independent domain | rule semantics |
+| H | §2 | T5 | A1 | independent domain | Decode |
+| H | §2 | T6 | A1 | independent domain | Encode |
+| H | §2 | T7 | A1 | independent domain | compatible inverse |
+| H | §2 | T8 | A4 | A1 + A3 | source and ABI simulation |
+| H | §6.1 | F01 | A1 | independent domain | wire |
+| H | §6.1 | F02 | A1 | independent domain | bounds |
+| H | §6.1 | F03 | A1 | independent domain | placement |
+| H | §6.1 | F04 | A1 | independent domain | conditions |
+| H | §6.1 | F05 | A1 | independent domain | repeat |
+| H | §6.1 | F06 | A3 | A1 | registry mapping |
+| H | §6.1 | F07 | A1 | independent domain | inverse |
+| H | §6.1 | F08 | A1 | independent domain | errors and charges |
+| H | §3 | FV-AUD-001 | A1 | independent domain | audit finding |
+| H | §3 | FV-AUD-002 | A3 | A1 | audit finding |
+| H | §3 | FV-AUD-003 | A4 | A1 + A3 | audit finding |
+| H | §3 | FV-AUD-004 | A1 | independent domain | audit finding |
+| H | §3 | FV-AUD-005 | A1 | independent domain | audit finding |
+| H | §3 | FV-AUD-006 | A1 | independent domain | audit finding |
+| H | §3 | FV-AUD-007 | A1 | independent domain | audit finding |
+| H | §3 | FV-AUD-008 | A3 | A1 | audit finding |
+| H | §3 | FV-AUD-009 | A1 | independent domain | audit finding |
+| H | §3 | FV-AUD-010 | A4 | A1 + A3 | audit finding |
+| J | 12.1 | RV-01 | A1 | independent domain | primitive+layout |
+| J | 12.1 | RV-02 | A1 | independent domain | primitive+layout |
+| J | 12.1 | RV-03 | A1 | independent domain | primitive+layout |
+| J | 12.1 | RV-04 | A1 | independent domain | primitive+layout |
+| J | 12.1 | RV-05 | A1 | independent domain | primitive+layout |
+| J | 12.1 | RV-06 | A1 | independent domain | primitive+layout |
+| J | 12.1 | RV-07 | A3 | A1 | primitive+layout |
+| J | 12.2 | RX-P1 | A3 | A1 | recovery |
+| J | 12.2 | RX-P2 | A1 | independent domain | recovery |
+| J | 12.2 | RX-P3 | A1 | independent domain | recovery |
+| J | 12.2 | RX-P4 | A1 | independent domain | recovery |
+| J | 12.2 | RX-P5 | A1 | independent domain | recovery |
+| J | 12.2 | RX-P6 | A4 | A1 + A3 | recovery |
+| J | 12.3 | SP-01 | A3 | A1 | selector |
+| J | 12.3 | SP-02 | A1 | independent domain | selector |
+| J | 12.3 | SP-03 | A1 | independent domain | selector |
+| J | 12.3 | SP-04 | A1 | independent domain | selector |
+| J | 12.3 | SP-05 | A1 | independent domain | selector |
+| J | 12.3 | SP-06 | A4 | A1 + A3 | selector |
+| J | 12.3.1 | REL-P1 | A3 | A1 | row-index |
+| J | 12.3.1 | REL-P2 | A3 | A1 | row-index |
+| J | 12.3.1 | REL-P3 | A1 | independent domain | row-index |
+| J | 12.3.1 | REL-P4 | A1 | independent domain | row-index |
+| J | 12.3.1 | REL-P5 | A1 | independent domain | row-index |
+| J | 12.3.1 | REL-P6 | A4 | A1 + A3 | row-index |
+| J | 12.4 | QC-P1 | A3 | A1 | count |
+| J | 12.4 | QC-P2 | A1 | independent domain | count |
+| J | 12.4 | QC-P3 | A1 | independent domain | count |
+| J | 12.4 | QC-P4 | A1 | independent domain | count |
+| J | 12.4 | QC-P5 | A1 | independent domain | count |
+| J | 12.4 | QC-P6 | A4 | A1 + A3 | count |
+| J | 12.5 | FM-P1 | A3 | A1 | matching |
+| J | 12.5 | FM-P2 | A1 | independent domain | matching |
+| J | 12.5 | FM-P3 | A1 | independent domain | matching |
+| J | 12.5 | FM-P4 | A2 | A1 | matching |
+| J | 12.5 | FM-P5 | A2 | A1 | matching |
+| J | 12.5 | FM-P6 | A4 | A1 + A3 | matching |
+| J | 12.5 | FM-P7 | A2 | A1 | matching |
+| J | 12.5 | FM-P8 | A3 | A1 | matching |
+| J | 12.6 | SU-P1 | A3 | A1 | support |
+| J | 12.6 | SU-P2 | A1 | independent domain | support |
+| J | 12.6 | SU-P3 | A1 | independent domain | support |
+| J | 12.6 | SU-P4 | A1 | independent domain | support |
+| J | 12.6 | SU-P5 | A4 | A1 + A3 | support |
+| J | 12.6 | SU-P6 | A2 | A1 | support |
+| J | 12.7 | VB-P1 | A3 | A1 | values |
+| J | 12.7 | VB-P2 | A1 | independent domain | values |
+| J | 12.7 | VB-P3 | A1 | independent domain | values |
+| J | 12.7 | VB-P4 | A1 | independent domain | values |
+| J | 12.7 | VB-P5 | A1 | independent domain | values |
+| J | 12.7 | VB-P6 | A4 | A1 + A3 | values |
+| J | 12.8 | ER-P1 | A3 | A1 | failure |
+| J | 12.8 | ER-P2 | A1 | independent domain | failure |
+| J | 12.8 | ER-P3 | A1 | independent domain | failure |
+| J | 12.8 | ER-P4 | A1 | independent domain | failure |
+| J | 12.8 | ER-P5 | A1 | independent domain | failure |
+| J | 12.8 | ER-P6 | A4 | A1 + A3 | failure |
+| J | 12.9 | RA-P1 | A3 | A1 | registry |
+| J | 12.9 | RA-P2 | A3 | A1 | registry |
+| J | 12.9 | RA-P3 | A3 | A1 | registry |
+| J | 12.9 | RA-P4 | A3 | A1 | registry |
+| J | 12.9 | RA-P5 | A3 | A1 | registry |
+| J | 12.9 | RA-P6 | A2 | A1 | registry |
+| J | 12.10 | LC-P1 | A3 | A1 | normalization |
+| J | 12.10 | LC-P2 | A3 | A1 | normalization |
+| J | 12.10 | LC-P3 | A3 | A1 | normalization |
+| J | 12.10 | LC-P4 | A1 | independent domain | normalization |
+| J | 12.10 | LC-P5 | A3 | A1 | normalization |
+| J | 12.11 | CS-P1 | A3 | A1 | child |
+| J | 12.11 | CS-P2 | A1 | independent domain | child |
+| J | 12.11 | CS-P3 | A1 | independent domain | child |
+| J | 12.11 | CS-P4 | A2 | A1 | child |
+| J | 12.11 | CS-P5 | A1 | independent domain | child |
+| J | 12.12 | LB-P1 | A3 | A1 | extent |
+| J | 12.12 | LB-P2 | A1 | independent domain | extent |
+| J | 12.12 | LB-P3 | A1 | independent domain | extent |
+| J | 12.12 | LB-P4 | A3 | A1 | extent |
+| J | 12.12 | LB-P5 | A1 | independent domain | extent |
+| J | 12.13 | PT-P1 | A3 | A1 | placement |
+| J | 12.13 | PT-P2 | A1 | independent domain | placement |
+| J | 12.13 | PT-P3 | A1 | independent domain | placement |
+| J | 12.13 | PT-P4 | A2 | A1 | placement |
+| J | 12.13 | PT-P5 | A1 | independent domain | placement |
+| J | 12.14 | OC-P1 | A3 | A1 | ordered-composition |
+| J | 12.14 | OC-P2 | A3 | A1 | ordered-composition |
+| J | 12.14 | OC-P3 | A3 | A1 | ordered-composition |
+| J | 12.14 | OC-P4 | A3 | A1 | ordered-composition |
+| J | 12.14 | OC-P5 | A3 | A1 | ordered-composition |
+| J | 12.15 | MC-P1 | A3 | A1 | form-reduction |
+| J | 12.15 | MC-P2 | A3 | A1 | form-reduction |
+| J | 12.15 | MC-P3 | A3 | A1 | form-reduction |
+| J | 12.15 | MC-P4 | A3 | A1 | form-reduction |
+| J | 12.15 | MC-P5 | A3 | A1 | form-reduction |
+| J | 12.16 | IR-P1 | A3 | A1 | irreducibility |
+| J | 12.16 | IR-P2 | A1 | independent domain | irreducibility |
+| J | 12.16 | IR-P3 | A1 | independent domain | irreducibility |
+| J | 12.16 | IR-P4 | A1 | independent domain | irreducibility |
+| J | 12.16 | IR-P5 | A3 | A1 | irreducibility |
+| J | 12.16 | IR-P6 | A1 | independent domain | irreducibility |
+| J | 12.17 | CL-P1 | A3 | A1 | parameter-closure |
+| J | 12.17 | CL-P2 | A1 | independent domain | parameter-closure |
+| J | 12.17 | CL-P3 | A1 | independent domain | parameter-closure |
+| J | 12.17 | CL-P4 | A1 | independent domain | parameter-closure |
+| J | 12.17 | CL-P5 | A1 | independent domain | parameter-closure |
+| J | 12.17 | CL-P6 | A3 | A1 | parameter-closure |
+| J | 12.18 | QM-P1 | A3 | A1 | charge-equivalence |
+| J | 12.18 | QM-P2 | A3 | A1 | charge-equivalence |
+| J | 12.18 | QM-P3 | A3 | A1 | charge-equivalence |
+| J | 12.18 | QM-P4 | A3 | A1 | charge-equivalence |
+| J | 12.18 | QM-P5 | A1 | independent domain | charge-equivalence |
+| J | 12.19 | BR-P1 | A3 | A1 | budget-refinement |
+| J | 12.19 | BR-P2 | A3 | A1 | budget-refinement |
+| J | 12.19 | BR-P3 | A3 | A1 | budget-refinement |
+| J | 12.19 | BR-P4 | A3 | A1 | budget-refinement |
+| J | 12.19 | BR-P5 | A3 | A1 | budget-refinement |
+| J | 12.20 | PS-P1 | A3 | A1 | scheduling |
+| J | 12.20 | PS-P2 | A3 | A1 | scheduling |
+| J | 12.20 | PS-P3 | A3 | A1 | scheduling |
+| J | 12.20 | PS-P4 | A3 | A1 | scheduling |
+| J | 12.20 | PS-P5 | A3 | A1 | scheduling |
+| J | 12.20 | PS-P6 | A3 | A1 | scheduling |
+| J | 12.21 | ST-P1 | A3 | A1 | plan-sharing |
+| J | 12.21 | ST-P2 | A3 | A1 | plan-sharing |
+| J | 12.21 | ST-P3 | A3 | A1 | plan-sharing |
+| J | 12.21 | ST-P4 | A3 | A1 | plan-sharing |
+| J | 12.21 | ST-P5 | A4 | A1 + A3 | plan-sharing |
+| J | 12.21 | ST-P6 | A4 | A1 + A3 | plan-sharing |
+| J | 12.22 | RP-P1 | A3 | A1 | rule-payload |
+| J | 12.22 | RP-P2 | A3 | A1 | rule-payload |
+| J | 12.22 | RP-P3 | A3 | A1 | rule-payload |
+| J | 12.22 | RP-P4 | A3 | A1 | rule-payload |
+| J | 12.22 | RP-P5 | A3 | A1 | rule-payload |
+| J | 12.22 | RP-P6 | A3 | A1 | rule-payload |
+| J | 12.23 | AV-P1 | A3 | A1 | availability |
+| J | 12.23 | AV-P2 | A1 | independent domain | availability |
+| J | 12.23 | AV-P3 | A1 | independent domain | availability |
+| J | 12.23 | AV-P4 | A1 | independent domain | availability |
+| J | 12.23 | AV-P5 | A1 | independent domain | availability |
+| J | 12.23 | AV-P6 | A3 | A1 | availability |
+| J | 12.24 | DC-P1 | A3 | A1 | dependencies |
+| J | 12.24 | DC-P2 | A3 | A1 | dependencies |
+| J | 12.24 | DC-P3 | A1 | independent domain | dependencies |
+| J | 12.24 | DC-P4 | A1 | independent domain | dependencies |
+| J | 12.24 | DC-P5 | A1 | independent domain | dependencies |
+| J | 12.24 | DC-P6 | A2 | A1 | dependencies |
+| J | 12.25 | PRS-P1 | A3 | A1 | presence |
+| J | 12.25 | PRS-P2 | A2 | A1 | presence |
+| J | 12.25 | PRS-P3 | A1 | independent domain | presence |
+| J | 12.25 | PRS-P4 | A2 | A1 | presence |
+| J | 12.25 | PRS-P5 | A2 | A1 | presence |
+| J | 12.25 | PRS-P6 | A4 | A1 + A3 | presence |
+| J | 12.26 | JS-P1 | A3 | A1 | joint-domain |
+| J | 12.26 | JS-P2 | A3 | A1 | joint-domain |
+| J | 12.26 | JS-P3 | A1 | independent domain | joint-domain |
+| J | 12.26 | JS-P4 | A1 | independent domain | joint-domain |
+| J | 12.26 | JS-P5 | A2 | A1 | joint-domain |
+| J | 12.26 | JS-P6 | A3 | A1 | joint-domain |
+| J | 12.27 | EX-P1 | A3 | A1 | bound-return |
+| J | 12.27 | EX-P2 | A1 | independent domain | bound-return |
+| J | 12.27 | EX-P3 | A1 | independent domain | bound-return |
+| J | 12.27 | EX-P4 | A1 | independent domain | bound-return |
+| J | 12.27 | EX-P5 | A1 | independent domain | bound-return |
+| J | 12.27 | EX-P6 | A3 | A1 | bound-return |
+| J | 12.28 | RB-P1 | A3 | A1 | reconstruction |
+| J | 12.28 | RB-P2 | A3 | A1 | reconstruction |
+| J | 12.28 | RB-P3 | A3 | A1 | reconstruction |
+| J | 12.28 | RB-P4 | A3 | A1 | reconstruction |
+| J | 12.28 | RB-P5 | A3 | A1 | reconstruction |
+| J | 12.28 | RB-P6 | A4 | A1 + A3 | reconstruction |
+| J | 12.29 | SY-P1 | A3 | A1 | object-relations |
+| J | 12.29 | SY-P2 | A3 | A1 | object-relations |
+| J | 12.29 | SY-P3 | A3 | A1 | object-relations |
+| J | 12.29 | SY-P4 | A3 | A1 | object-relations |
+| J | 12.29 | SY-P5 | A3 | A1 | object-relations |
+| J | 12.29 | SY-P6 | A3 | A1 | object-relations |
+| J | 12.30 | IH-P1 | A3 | A1 | inheritance |
+| J | 12.30 | IH-P2 | A3 | A1 | inheritance |
+| J | 12.30 | IH-P3 | A3 | A1 | inheritance |
+| J | 12.30 | IH-P4 | A3 | A1 | inheritance |
+| J | 12.30 | IH-P5 | A3 | A1 | inheritance |
+| J | 12.30 | IH-P6 | A3 | A1 | inheritance |
+| J | 12.31 | PB-P1 | A3 | A1 | descriptor-tooling |
+| J | 12.31 | PB-P2 | A3 | A1 | descriptor-tooling |
+| J | 12.31 | PB-P3 | A3 | A1 | descriptor-tooling |
+| J | 12.31 | PB-P4 | A3 | A1 | descriptor-tooling |
+| J | 12.31 | PB-P5 | A3 | A1 | descriptor-tooling |
+| J | 12.31 | PB-P6 | A3 | A1 | descriptor-tooling |
+| J | 12.32 | BT-P1 | A3 | A1 | masks |
+| J | 12.32 | BT-P2 | A3 | A1 | masks |
+| J | 12.32 | BT-P3 | A1 | independent domain | masks |
+| J | 12.32 | BT-P4 | A1 | independent domain | masks |
+| J | 12.32 | BT-P5 | A1 | independent domain | masks |
+| J | 12.32 | BT-P6 | A3 | A1 | masks |
+| J | 12.33 | SC-P1 | A3 | A1 | scalar-roles |
+| J | 12.33 | SC-P2 | A3 | A1 | scalar-roles |
+| J | 12.33 | SC-P3 | A3 | A1 | scalar-roles |
+| J | 12.33 | SC-P4 | A3 | A1 | scalar-roles |
+| J | 12.33 | SC-P5 | A3 | A1 | scalar-roles |
+| J | 12.33 | SC-P6 | A3 | A1 | scalar-roles |
+| J | 12.34 | RL-P1 | A3 | A1 | rule-keys |
+| J | 12.34 | RL-P2 | A3 | A1 | rule-keys |
+| J | 12.34 | RL-P3 | A3 | A1 | rule-keys |
+| J | 12.34 | RL-P4 | A3 | A1 | rule-keys |
+| J | 12.34 | RL-P5 | A3 | A1 | rule-keys |
+| J | 12.34 | RL-P6 | A3 | A1 | rule-keys |
+| J | 12.35 | FD-P1 | A3 | A1 | field-option |
+| J | 12.35 | FD-P2 | A3 | A1 | field-option |
+| J | 12.35 | FD-P3 | A3 | A1 | field-option |
+| J | 12.35 | FD-P4 | A3 | A1 | field-option |
+| J | 12.35 | FD-P5 | A3 | A1 | field-option |
+| J | 12.35 | FD-P6 | A3 | A1 | field-option |
+| J | 12.36 | BK-P1 | A3 | A1 | count-binding |
+| J | 12.36 | BK-P2 | A3 | A1 | count-binding |
+| J | 12.36 | BK-P3 | A3 | A1 | count-binding |
+| J | 12.36 | BK-P4 | A3 | A1 | count-binding |
+| J | 12.36 | BK-P5 | A3 | A1 | count-binding |
+| J | 12.36 | BK-P6 | A3 | A1 | count-binding |
+| J | 12.37 | RG-P1 | A3 | A1 | source-inversion |
+| J | 12.37 | RG-P2 | A3 | A1 | source-inversion |
+| J | 12.37 | RG-P3 | A3 | A1 | source-inversion |
+| J | 12.37 | RG-P4 | A3 | A1 | source-inversion |
+| J | 12.37 | RG-P5 | A3 | A1 | source-inversion |
+| J | 12.37 | RG-P6 | A2 | A1 | source-inversion |
+| J | 12.38 | LS-P1 | A3 | A1 | list-support |
+| J | 12.38 | LS-P2 | A1 | independent domain | list-support |
+| J | 12.38 | LS-P3 | A1 | independent domain | list-support |
+| J | 12.38 | LS-P4 | A1 | independent domain | list-support |
+| J | 12.38 | LS-P5 | A2 | A1 | list-support |
+| J | 12.38 | LS-P6 | A3 | A1 | list-support |
+| J | 12.39 | CU-P1 | A3 | A1 | selection |
+| J | 12.39 | CU-P2 | A3 | A1 | selection |
+| J | 12.39 | CU-P3 | A1 | independent domain | selection |
+| J | 12.39 | CU-P4 | A1 | independent domain | selection |
+| J | 12.39 | CU-P5 | A1 | independent domain | selection |
+| J | 12.39 | CU-P6 | A1 | independent domain | selection |
+| J | 12.40 | JR-P1 | A3 | A1 | decision-keys |
+| J | 12.40 | JR-P2 | A3 | A1 | decision-keys |
+| J | 12.40 | JR-P3 | A1 | independent domain | decision-keys |
+| J | 12.40 | JR-P4 | A1 | independent domain | decision-keys |
+| J | 12.40 | JR-P5 | A2 | A1 | decision-keys |
+| J | 12.40 | JR-P6 | A3 | A1 | decision-keys |
+| J | 12.41 | OT-P1 | A3 | A1 | open-types |
+| J | 12.41 | OT-P2 | A3 | A1 | open-types |
+| J | 12.41 | OT-P3 | A1 | independent domain | open-types |
+| J | 12.41 | OT-P4 | A1 | independent domain | open-types |
+| J | 12.41 | OT-P5 | A2 | A1 | open-types |
+| J | 12.41 | OT-P6 | A3 | A1 | open-types |
+| J | 12.42 | OC-P1 | A3 | A1 | object-rows |
+| J | 12.42 | OC-P2 | A3 | A1 | object-rows |
+| J | 12.42 | OC-P3 | A1 | independent domain | object-rows |
+| J | 12.42 | OC-P4 | A1 | independent domain | object-rows |
+| J | 12.42 | OC-P5 | A1 | independent domain | object-rows |
+| J | 12.42 | OC-P6 | A3 | A1 | object-rows |
+| J | 12.43 | UB-P1 | A3 | A1 | migration |
+| J | 12.43 | UB-P2 | A3 | A1 | migration |
+| J | 12.43 | UB-P3 | A3 | A1 | migration |
+| J | 12.43 | UB-P4 | A1 | independent domain | migration |
+| J | 12.43 | UB-P5 | A1 | independent domain | migration |
+| J | 12.43 | UB-P6 | A3 | A1 | migration |
+| J | 12.44 | PE-P1 | A3 | A1 | placement-lowering |
+| J | 12.44 | PE-P2 | A3 | A1 | placement-lowering |
+| J | 12.44 | PE-P3 | A3 | A1 | placement-lowering |
+| J | 12.44 | PE-P4 | A1 | independent domain | placement-lowering |
+| J | 12.44 | PE-P5 | A3 | A1 | placement-lowering |
+| J | 12.44 | PE-P6 | A2 | A1 | placement-lowering |
+| J | 12.45 | ES-P1 | A3 | A1 | implicit-layout |
+| J | 12.45 | ES-P2 | A3 | A1 | implicit-layout |
+| J | 12.45 | ES-P3 | A3 | A1 | implicit-layout |
+| J | 12.45 | ES-P4 | A1 | independent domain | implicit-layout |
+| J | 12.45 | ES-P5 | A3 | A1 | implicit-layout |
+| J | 12.45 | ES-P6 | A2 | A1 | implicit-layout |
+| N | NI | NI-P1 | A3 | A1 | entry closure |
+| N | NI | NI-P2 | A3 | A1 | call equivalence |
+| N | NI | NI-P3 | A1 | independent domain | zero and framing |
+| N | NI | NI-P4 | A2 | A1 | directional domain |
+| N | NI | NI-P5 | A1 | independent domain | atomicity and rank |
+| N | NI | NI-P6 | A4 | A1 + A3 | Python adapter |
+| N | NI | NI-P7 | A3 | A1 | extent inference |
+| N | NI | NI-P8 | A2 | A1 | sender and receiver revisions |
+| N | NI | NI-P9 | A2 | A1 | difference domain |
+| N | NI | NI-P10 | A1 | independent domain | occurrence recovery |
+| N | NI | NI-P11 | A3 | A1 | typed ownership |
+| N | NI | NI-P12 | A1 | independent domain | phase termination |
+| N | NI | NI-P13 | A1 | independent domain | bounded recovery |
+| N | NI | NI-P14 | A3 | A1 | lowering correspondence |
+| N | NI | NI-P15 | A1 | independent domain | single publication |
+| N | NI | NI-P16 | A2 | A1 | procedure independence |
+| N | NI | NI-P17 | A1 | independent domain | ordered list projection |
+| N | NI | NI-P18 | A1 | independent domain | nested rollback |
+| N | NI | NI-P19 | A1 | independent domain | logical usage |
+| N | NI | NI-P20 | A1 | independent domain | type coverage |
+| N | NI | NI-P21 | A1 | independent domain | sender measure |
+| N | NI | NI-P22 | A1 | independent domain | receiver bounds |
+| N | NI | NI-P23 | A3 | A1 | erasure vs substitution |
+| N | NI | NI-P24 | A1 | independent domain | extent feasibility |
+| N | NI | NI-P25 | A1 | independent domain | count and remainder |
+| N | NI | NI-P26 | A2 | A1 | role-specific recovery |
+| N | NI | NI-P27 | A3 | A1 | fixed Profile equivalence |
+| N | NI | NI-P28 | A1 | independent domain | unique object row |
+| N | NI | NI-P29 | A3 | A1 | constraint elimination |
+| N | NI | NI-P30 | A1 | independent domain | retained count |
+| N | NI | NI-P31 | A3 | A1 | Profile substitution |
+
+See [the A4 binding requirements](../../../design/generic-codec/rust-runtime.md#v1-source) and [composition audit](../../../design/generic-codec/grammar-coverage.md#v1-checks). The source pin, section and ID are mandatory for a review or test claiming one of these obligations.
+
 <a id="codec-review"></a>
 
 ## Feature review · 2026-12-29 · PROPOSED
@@ -161,7 +511,7 @@ Scope for every row is the design delta against [dev 9b825fa](https://github.com
 
 | ID | Obligation / intended claim | Design source | Legacy mapping (provisional) | Existing Lean evidence | Rust target | Current status |
 |---|---|---|---|---|---|---|
-| T0 | Load fidelity and completeness: accepted DescriptorSet/custom options preserve meaning in immutable normalized plan | docs/design/generic-codec/schema-contract.md §§1–8; docs/verification/formal/formal-verification.md §§2, 3 | F06 candidate; confirm against theorem inventory | No source DescriptorSet model, Load relation, or source-to-plan preservation theorem identified in audited CodecModel | descriptor / contract / load — NOT_IMPLEMENTED | BLOCKED — semantic bridge absent |
+| T0 | Load fidelity and completeness. SourceContract(S) → CoreSyntax IR I preserves meaning and metadata and establishes well-formedness. I → immutable ProfilePlan D preserves both directions under valid bindings and a valid static plan. | docs/design/schema/compilation-design.md §9, docs/design/schema/semantic-contracts.md §5, docs/verification/formal/formal-verification.md §§2, 3, 7 | F06 candidate; confirm against theorem inventory | No source DescriptorSet model, Load relation, or source-to-plan preservation theorem identified in audited CodecModel | descriptor / contract / load — NOT_IMPLEMENTED | BLOCKED — semantic bridge absent |
 | T1 | Well-formedness, support classification, and fail-closed rejection | docs/design/generic-codec/schema-contract.md §§2–8; docs/verification/formal/formal-verification.md §§3–5 | F06 candidate; confirm exact mapping | CodecModel WF/support predicates are placeholders; existing registry/validation lemmas are abstract and not yet cross-mapped | load / error — NOT_IMPLEMENTED | BLOCKED — no non-vacuous unified contract |
 | T2 | Primitive reads/writes, bit/byte order, bounds, cursor and neighboring-bit preservation | docs/verification/formal/formal-verification.md §5; docs/design/generic-codec/rust-runtime.md §§2–4 | F01 candidate | Abstract bit/byte, field, ByteArray, and Go-like byte-loop theorems exist in NAS Lean chain; exact theorem inventory and assumptions still need crosswalk | wire — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only; no Rust refinement |
 | T3 | Layout composition, regions, sequence, choice, repeated/nested layout and Placement | docs/design/generic-codec/schema-contract.md §§2, 4–6; docs/verification/formal/formal-verification.md §§3, 5 | F03/F05/F06 candidates | Abstract append, field-list, Placement, scope, and selected CIoT lemmas exist; complete constructor composition not established | layout / placement — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only |
@@ -169,7 +519,7 @@ Scope for every row is the design delta against [dev 9b825fa](https://github.com
 | T5 | Decode soundness/completeness and required rejection behavior | docs/verification/formal/formal-verification.md §§2–4 | F02/F04/F06/F07/F08 candidates | CodecModel DecSpec is True; ModelDecode is an always-rejecting stub; no non-vacuous top-level Decode contract | decode — NOT_IMPLEMENTED | BLOCKED — no semantic model theorem |
 | T6 | Encode soundness/completeness and prohibited-value rejection | docs/verification/formal/formal-verification.md §§2–4 | F02/F04/F06/F07/F08 candidates | CodecModel EncSpec is True; ModelEncode is an always-rejecting stub; no non-vacuous top-level Encode contract | encode — NOT_IMPLEMENTED | BLOCKED — no semantic model theorem |
 | T7 | Conditional round-trip and canonicalization only on justified compatible domains | docs/verification/formal/formal-verification.md §§3–4 | F07 candidate | Selected abstract round-trip lemmas exist; no whole-plan theorem tied to independent EncSpec/DecSpec and normalization | encode / decode — NOT_IMPLEMENTED | BLOCKED — top-level domain and normalization absent |
-| T8 | Rust refinement, safety, error mapping, resource bounds and termination | docs/design/generic-codec/rust-runtime.md §§1–6; docs/verification/formal/formal-verification.md §§4, 7–8 | F01/F02/F08 candidates | CodecModel refinement/error/resource predicates are placeholders; NAS proof assets model Go-oriented paths, not Rust | all runtime modules — NOT_IMPLEMENTED | NOT_STARTED / BLOCKED — Rust runtime and refinement absent |
+| T8 | Rust refinement, safety, error mapping, resource bounds and termination | docs/design/generic-codec/rust-runtime.md §§1–6; docs/verification/formal/formal-verification.md §§4, 7–8, 12, 16 | F01/F02/F08 candidates | CodecModel refinement/error/resource predicates are placeholders; NAS proof assets model Go-oriented paths, not Rust | all runtime modules — NOT_IMPLEMENTED | NOT_STARTED / BLOCKED — Rust runtime and refinement absent |
 
 **Important:** the F01–F08 mapping above is provisional. It is a navigation hypothesis, not a reconciled mapping or proof-completion status. Do not use it to claim any F-unit is closed.
 

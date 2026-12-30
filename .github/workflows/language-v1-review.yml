@@ -1,0 +1,17 @@
+name: Language V1 author review
+on:
+  push:
+    branches: [review/language-v1-assurance-20261230]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check claim keys, bilingual preservation and finite composition witnesses
+        run: python3 experiments/poc/language-v1/review.py

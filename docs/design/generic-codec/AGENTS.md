@@ -1,6 +1,6 @@
 # Generic Codec Design Agent Instructions
 
-**Applies to:** `docs/design/generic-codec/**`  
+**Applies to:** `docs/design/generic-codec/**` and the registered contracts in `docs/design/schema/**`  
 **Artifact type:** English-only agent instructions. Human-facing design documents follow the bilingual policy in `../../AGENTS.md`.  
 **Status:** working instructions for the design phase. This file does not declare the design accepted or frozen.
 
@@ -47,7 +47,7 @@ Before editing, read:
 5. `derivation-and-instantiation.md`.
 6. `schema-contract.md`.
 7. `grammar-coverage.md`.
-8. `semantic-contracts.md`.
+8. `../schema/semantic-contracts.md`.
 9. `rust-runtime.md`.
 10. `wire-primitives-design.md`.
 11. `reviews/generic-design-review-2026-12-28.md`.
@@ -214,7 +214,7 @@ Resolve disagreements using standards, independently reviewed Schema metadata, a
 
 ## 11. Document organization and language
 
-The complete protocol-neutral engineering design belongs in `docs/design/generic-codec/`. Protocol-specific validation plans and results belong in `docs/validation/`. Formal proof goals, mathematical models, and proof strategies belong in `docs/verification/formal/`. Consult the validation and formal verification registers for inventory locations.
+Use the `docs/design/generic-codec/README.md` register, including its authoritative documents in `docs/design/schema/`. Protocol-specific validation plans and results belong in `docs/validation/`. Formal proof goals, mathematical models, and proof strategies belong in `docs/verification/formal/`. Consult the validation and formal verification registers for inventory locations.
 
 Human-facing design files use paired files:
 - English canonical file: default filename, no `.en` suffix.
@@ -261,6 +261,14 @@ Use the following as coverage checks. Iterate Language, mathematical semantics, 
 The design is not ready for implementation until every required item is either fully specified or explicitly excluded with a justified boundary, all blocking/high findings are resolved, the complete document set is consistent, and the Owner accepts the overall design.
 
 Lean theorem completion is not required for this engineering design gate. Do not overfit the design to Lean syntax. Keep the mathematical definitions precise enough to guide implementation and permit later formalization.
+
+## 13.1 Language V1 convergence
+
+Treat finite expressibility, unambiguous composition, independent semantic contracts and deterministic compilation as the Language acceptance criteria. Use NAS/NEWNAS and PFCP evidence according to the approved scope. No requirement to eliminate every redundant occurrence constraint, SIZE, explicit bound, or duplicate declaration. Such authoring changes are non-blocking if a correct explicit expression already exists.
+
+At the end of the current audit round, consolidate findings by failure of expressibility, generic semantics/compilation, protocol-profile correctness, or authoring convenience. Preserve exact evidence and justified exclusions. Resolve in-scope correctness blockers before review. Defer purely textual simplification. Freeze only after the overall review and Owner decision. After freeze, reopen Language only for a demonstrated expressiveness gap or semantic counterexample.
+
+Use the assurance-layer structure in `../../verification/formal/formal-verification.md` and preserve the existing traceability IDs.
 
 ## 14. Required status language
 
@@ -317,7 +325,7 @@ Never create a new design document merely to avoid editing an existing owner. Ne
 
 ## 17. Directory boundaries
 
-- Protocol-neutral engineering design and semantic contracts belong under `docs/design/generic-codec/`.
+- Use the generic design register. The semantic owner is `docs/design/schema/semantic-contracts.md`.
 - Formal proof methods and obligations belong under `docs/verification/formal/`.
 - Protocol-instance and runtime validation belong under `docs/validation/`.
 - All human-facing documentation belongs under `docs/`.

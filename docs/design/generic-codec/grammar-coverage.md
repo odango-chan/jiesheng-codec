@@ -244,7 +244,27 @@ Count rule identifiers, field declarations and rooted slot occurrences separatel
 
 Report each operation before and after evidence substitution. Withdraw each evidence class separately. List missing producers even for acyclic graphs. [NAS projections](../../validation/nas/nas-schema-mapping.md#cycles-nas) count static paths. They imply no extra runtime node per path.
 
+<a id="v1-checks"></a>
+### 6.13 Language V1 composition review · Phase 2 working record
+
+This is author-side review for [#6](https://github.com/odango-chan/jiesheng-codec/issues/6). Use §§5–6.4 for the historical C1–C11 support and composition matrices. Interpret the cases under [the current six forms](../schema/semantic-contracts.md#six-layout). The following tests challenge their boundaries. Each pair assumes adequate resources except the stated refusal. Check both directions independently.
+
+| Source concepts | Success witness | Counterexample and required result |
+|---|---|---|
+| C1 + C2 + C7 | Disjoint 3+5 writes of 5 and 3 yield A3. | Two primary claims on one bit or one uncovered bit fail Load. On a later failure restore the original byte and mask. |
+| C3 + C8 | From bit 16, an eight-bit length 2 inside [8,48) returns to 40. | Length 4 fails at 48 regardless of bytes outside. The caller sees no partial child. |
+| C4 + C5 + C11 | An acquired selector distinguishes absence from present zero. A later equality check can run at exit. | A selector behind its own variable-width branch without an independent boundary fails Load. A lookup miss cannot trigger width guessing. |
+| C6 + C4 | One complete ignored item can yield no retained values. A fixed count can decrease on an explicitly empty item. | An exhaustion loop over a zero-width absent arm fails Load. A skipped tail cannot discharge a missing counted item. |
+| C2 + C3 + C6 | A known count leaves one independently owned suffix. | A one-octet item and an optional one-octet suffix admit two splits of two octets when count and guard are unknown. Reject that binding before execution. |
+| C9 + C10 | Preserve two opaque bytes locally or require a typed delegate consuming both. | A one-byte success violates a two-byte contract. No fallback. Check a second caller before pruning the interface. |
+| C4 + C10 | A supported selector can stop a Restricted call before an unavailable child. | Under Full the missing required child prevents Load. A cut behind the missing child does too. Under a legal cut there is no sibling resume. |
+| C2 + C6 + message edge | Two charged items fit quota two. | With quota one refuse the second before mutation. Restore the entry state, keep the first charge. |
+
+**Disposition.** Keep explicit declarations when sufficient. No new form is justified by these witnesses. Check [scope admission](../schema/compilation-design.md#v1-closure) and the [review register](../schema/language-implementation-proof.md#v1-review). A [bounded control model](../../../experiments/poc/language-v1/review.py) exercises representative cases. It does not check every path, target implementation or protocol. Independent review, phase acceptance and freeze remain outstanding.
+
 ## 7. From local lemmas to the whole design
+
+Keep I explicit. Factor the S versus D comparison below through S → I and I → D under [T0](../../verification/formal/formal-verification.md#assurance-layers). Check T1 rejection at each stage.
 
 Use S for the source, D for the bound plan, d for direction, x for input and Q for budget. Src and Plan denote independent relations. Never generate both expectations with one translator. Observation O covers values or bytes, presence, retained information and end on success, or stage, class and location on failure. Compare sets when multiple outcomes are permitted.
 

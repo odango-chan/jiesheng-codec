@@ -580,6 +580,20 @@ The Rust loader compiles [resolved types and constraints](../schema/compilation-
 
 Reject unresolved dependencies at compile time. Preserve precise causes for independently isolated unsupported paths. Never guess skip lengths from NAS type names. The experimental Go backend serves differential testing only. Rust need not generate historical rule tables.
 
+<a id="v1-source"></a>
+### A4 binding and invalidation · design only
+
+[The ledger](../../verification/formal/traceability/TRACEABILITY.md#v1-claims) owns claim IDs. All targets below are proposed responsibilities. No production symbol, build or implementation proof exists for this revision.
+
+| Claims | Proposed target | Required simulation and negative case |
+|---|---|---|
+| T0, T1, SU-P1 | descriptor::read, load::lower, plan::bind | Preserve extension bytes, provenance, S → I → D and site closure. Lost required option or late cut publishes no handle. |
+| T2, T3, RV-02 | wire::take, wire::put, layout | Relate bit positions, parent limits, scopes and ownership masks. Check before access. Compare cursor, offset, undo and usage after a failing sibling. |
+| T4, T5, T6, T7 | rules, layout, value, error, budget | Compare selection, ordered projection, Encode measurement and emission, retained evidence, first refusal and charges. Test inverse only on compatible inputs. |
+| T8, SU-P5, ST-P5 | plan, call state, delegate boundary and Python adapter | Isolate simultaneous calls. No unselected invocation. Check terminal failure, presence, lifetime, cancellation and release of reservations across the ABI. |
+
+For each build record crate, qualified symbol, source and generated-code revisions, target, toolchain, flags, dependency lock, extraction or verified wrapper, and correspondence with the shipped body. Start from related states. Each concrete transition must match an abstract step or bounded internal work with a decreasing rank. Relate every exit including failure and prove termination. Track unverified compiler, parser, unsafe code, delegates, PyO3, CPython ABI, linker and wheel packaging as explicit trust assumptions. Recheck affected dependencies on any change to those inputs. A changed parser can invalidate T0 realization even when source text is unchanged. CI and model lemmas alone do not close T8.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

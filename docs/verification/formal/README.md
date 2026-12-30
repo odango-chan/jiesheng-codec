@@ -48,6 +48,8 @@ This directory owns the method for proving properties of the generic Codec desig
 
 [Inheritance obligations](formal-verification.md#inherit-proof) · [Compiled evidence](../../validation/nas/nas-schema-mapping.md#inherit-pb)
 
+[A1–A4 assurance](formal-verification.md#assurance-layers) · [Row assignments](traceability/TRACEABILITY.md#v1-claims) · [Composition audit](../../design/generic-codec/grammar-coverage.md#v1-checks)
+
 ## Reading order
 
 1. [Formal model and proof obligations](formal-verification.md)

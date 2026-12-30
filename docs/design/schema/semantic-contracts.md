@@ -832,6 +832,15 @@ Map child errors with path and checked location. A short success, invalid usage 
 
 **Separation witness.** Fix the same declaration, key, byte 02 and ample budget. An interface admitting two interpretations can return typed value A with one work unit in one environment and B with two in another. Alternatively one binding can report a mapped rejection. The five local forms with identical visible data have identical traces by structural induction. They cannot observe which external response occurred. Passing the response through a callback recreates the handoff. If an entire value relation is local and closed, compile it locally. A profile without external calls uses only the five structural forms.
 
+<a id="v1-active"></a>
+### Required, selected and executed dependencies · proposed clarification
+
+Apply [support closure](#support-domain) to a versioned operation and site before constructing a plan. A declared but unselected child may still be required for another feasible input or caller. Verify all required interfaces at Load. Checking a binding never executes it. An unresolved required interface precludes publication even if a particular sample avoids it. Only a proved impossible edge or an explicitly authorized terminal cut can remove that dependency at this site. Keep global source integrity checks.
+
+At execution enter only the selected child. An absent branch has no child read, allocation, reservation or delegate call. The decision itself still pays its declared costs. A terminal cut reports Unsupported at the decision and cannot advance across an unknown body. Preserve earlier faults. Undo tentative state, preserve charged usage and publish no partial result. Apply the same distinction before any measurement on Encode. A bounded skip requires an independent end and explicit recovery semantics. A cut supplies neither.
+
+Count code, complete physical occurrence, retained value and logical contribution have separate meanings. A certified discard advances the physical boundary and may leave zero retained items. Perform a wire nonempty check against the wire domain. A minimum on retained cardinality requires its own contract. A zero-width absent choice cannot consume an exhaustion iteration. For a zero-width counted item require an explicit empty-item contract and strict decrease of the finite count.
+
 ### 4.12 C4 entry selection · former C11 Dispatch
 
 Compile a finite registry to the C4 SelectorSpec and typed branch edges. DispatchTable remains immutable index data in ProfilePlan. At Load prove unique effective rows per site and operation, including alias and prefix rules. Entry lookup uses Unique mode. Reject overlap, unresolved targets and ambiguous continuation. Use staged C4 choices for dependent keys. At execution acquire only required evidence once, including direction where bound. A short prefix fails at acquisition. Only a complete unmatched key reaches the declared miss rule. A registered bounded fallback is a match. A known excluded target and a malformed selected body keep distinct failures.

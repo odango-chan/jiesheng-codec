@@ -250,3 +250,18 @@ This document authorizes coordinated design work and formal-obligation discovery
 4. Derive feature-level formal definitions and counterexamples from those mappings.
 5. Recheck primitives, bounds, presence, Sequence, Repeat and Choice with NAS framing and delegated payloads throughout.
 6. Update the shared traceability ledger before claiming any feature complete.
+
+<a id="v1-review"></a>
+### Freeze preparation · author review only
+
+Use the [V1 decision rule](language-design.md#language-v1-convergence) and [one ledger](../../verification/formal/traceability/TRACEABILITY.md#v1-claims). This review brings [#28](https://github.com/odango-chan/jiesheng-codec/pull/28), [#32](https://github.com/odango-chan/jiesheng-codec/pull/32) and [#33](https://github.com/odango-chan/jiesheng-codec/pull/33) together with pinned [#27](https://github.com/odango-chan/jiesheng-codec/pull/27) and NAS audit evidence. The latter two inform counterexamples only. No source branch, Schema or evidence status is replaced.
+
+| Class and owner | Finding and disposition | Evidence needed |
+|---|---|---|
+| Expressibility · Language · A1 | Ordered C7 replacement requires unique ownership. No general coverage claim for arbitrary seeks. | A required case outside the ordered domain needs a justified exclusion or a counterexample to every proposed encoding. |
+| Generic semantics and compilation · #6 · A1/A3 | High. Distinguish end from delta and required from selected delegates. The review corrects the plan wording. Full with a missing feasible interface is blocked. | Recheck RV-02, SU-P1–6 and both directions with multiple callers. No opportunistic downgrade to Restricted. |
+| Profile · #7 · A2 | High. Resolve the Relay LV/Type 6 conflict by an approved versioned binding. SOR preflight isolation does not admit a missing shape contract or fix positive criterion selection. | Independent directional witnesses and supported domain for both. Preserve zero, truncation and positive controls. The eight active-empty questions in U1 need per-use dispositions where in scope. |
+| Profile · #7 · A2 | PFPI parsing with more than one legal partition cannot be settled by priority invented in the engine. | Require an independent discriminator or explicit exclusion with earlier decision. Check a following sibling. |
+| Authoring · non-blocking | Defer removing the remaining SIZE, use roles and numeric limits when the explicit contract is sound. | A proposed rewrite needs A3 preservation only if adopted. An incorrect limit is still an A2 issue. |
+
+**Phase boundary.** Keep #6 open for cross-review. #7 requires independent NAS and NEWNAS options and trace evidence. #8 needs independent PFCP evidence. #9 owns complete runtime closure. [#10](https://github.com/odango-chan/jiesheng-codec/issues/10) requires completion of phases 1–5 and an independent reviewer. [#31](https://github.com/odango-chan/jiesheng-codec/issues/31) tracks A4 bindings. Neither this preparation nor CI gives an independent verdict, Owner acceptance or implementation permission.

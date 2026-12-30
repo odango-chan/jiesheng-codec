@@ -250,3 +250,18 @@ Rust 设计不是形式化工作的下游文书。每种表示和操作都隐含
 4. 从这些映射推导特性级形式化定义和反例。
 5. 将 NAS 封装和委托负载贯穿 Primitive、Boundary、Presence、Sequence、Repeat、Choice 的复核。
 6. 在宣称任何特性完成前，更新统一追溯台账。
+
+<a id="v1-review"></a>
+### 冻结准备（仅作者自查）
+
+采用 [V1 裁决规则](language-design.zh-CN.md#language-v1-convergence)与[统一台账](../../verification/formal/traceability/TRACEABILITY.md#v1-claims)。本次对齐 [#28](https://github.com/odango-chan/jiesheng-codec/pull/28)、[#32](https://github.com/odango-chan/jiesheng-codec/pull/32)、[#33](https://github.com/odango-chan/jiesheng-codec/pull/33)，并引用固定版本的 [#27](https://github.com/odango-chan/jiesheng-codec/pull/27) 和 NAS 审计证据。后两者只提供反例线索。保留原分支、Schema 和证据状态。
+
+| 分类与归属 | 发现和处置 | 所需证据 |
+|---|---|---|
+| 表达能力 · Language · A1 | 有序组合替代 C7 要求归属唯一。未声称覆盖任意跳转。 | 对超出有序域的必需用例，须给出有依据的排除，或逐一反驳候选表达。 |
+| 通用语义及编译 · #6 · A1/A3 | 高。区分终点与增量、必需委托与选中委托。已修订证明方案表述。Full 缺少可行分支的必需接口时阻塞。 | 用多个调用方复核 RV-02、SU-P1–6 及两个方向。禁止临时降为 Restricted。 |
+| 协议 Profile · #7 · A2 | 高。Relay 的 LV 与 Type 6 冲突需要经接受的版本绑定。隔离 SOR 预检既不能准入缺失的形状合同，也不能修复正向条件分支选择。 | 两者均需独立分方向见证和支持域。保留零、截断、正常值对照。U1 八个活动空列表问题在范围内时须按位置处置。 |
+| 协议 Profile · #7 · A2 | PFPI 存在多个合法分解时，引擎不能自行设定优先级。 | 要求独立判别证据，或在更早的决策点显式排除。检查后继字段。 |
+| 书写优化 · 不阻塞 | 若显式合同正确，推迟删除剩余 SIZE、使用角色和数字端点。 | 采纳改写时才要求 A3 保持。错误的限制仍属于 A2。 |
+
+**阶段边界。** #6 留待交叉复核。#7 要求 NAS 与 NEWNAS 独立的选项及追踪证据。#8 需要独立 PFCP 证据。#9 负责运行时整体收口。[#10](https://github.com/odango-chan/jiesheng-codec/issues/10) 要求前五阶段完成及独立评审人。[#31](https://github.com/odango-chan/jiesheng-codec/issues/31) 跟踪 A4 绑定。本次准备和 CI 均不产生独立裁决、Owner 接受或实施授权。
