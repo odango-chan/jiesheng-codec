@@ -50,3 +50,55 @@ for name,D,R in [('source',base,registry),('active',ms,plan),('typed',native,{})
                 H[cat,i,'type' if x==y else 'no-type' if y is None else 'override']+=1
     print('S-site',name,H)
     print('S-measure',name,Counter(enum(r.length_derivation,'default_measure') for r in R.values() if r.HasField('length_derivation')))
+
+# Disjoint overlays. Preserve the source descriptor and its conflict records.
+def arms():
+    for name,wide,aa_min in [('lv',False,3),('wide',True,3),('aa',True,1)]:
+        candidate=dp.FileDescriptorSet()
+        candidate.CopyFrom(ds)
+        changed=[]
+        for file in candidate.file:
+            for m in file.message_type:
+                if m.name=='RelayKeyRequestParameters':
+                    m.options.Extensions[n.nas_ie].value_max_octets=65535
+                for f in m.field:
+                    if not f.options.HasExtension(n.nas):continue
+                    a=f.options.Extensions[n.nas]
+                    if a.value_max_octets!=65536 or not m.options.HasExtension(n.nas_message):continue
+                    changed.append((m.name,f.name))
+                    a.value_max_octets=65535
+                    if m.name=='RelayKeyRequest':
+                        if wide:
+                            a.format=n.NAS_IE_FORMAT_LV_E
+                            a.category=n.NAS_IE_CATEGORY_TYPE_6
+                            a.length_indicator=n.NAS_LENGTH_INDICATOR_TWO_OCTETS
+                        else:a.value_max_octets=255
+                    if f.name=='service_level_aa_container':a.value_min_octets=aa_min
+        assert len(changed)==4,changed
+        Path('../s-'+name+'.pb').write_bytes(candidate.SerializeToString())
+arms()
+
+steps=defaultdict(list)
+def descend(o,seq):
+    for step in seq:
+        steps[o,step.field].append(step)
+        yield step
+        yield from descend(o,step.steps)
+for r in plan.values():
+    if r.HasField('element_layout'):
+        list(descend(short(r.element_layout.element_message),r.element_layout.steps))
+def ref(a):return short(a.message),a.field
+def meta(a):
+    owner,k=ref(a)
+    return next(f for f in ms[owner].field if f.name==k).options.Extensions[n.nas]
+L=[(r.id,r.length_derivation) for r in plan.values() if r.HasField('length_derivation')]
+for rid,r in L:
+    o,k=ref(r.length_field)
+    a=meta(r.length_field)
+    sw=sorted({s.length_width for s in steps[o,k] if s.length_derivation_rule_id})
+    print("S-L",o,k,sw,a.bit_width,a.value_bits,a.value_min,a.value_max,r.default_measure,r.measured_field.field,len(r.cases),r.includes_length_field_itself,r.length_width_rule_id)
+print("S-width",[(r.id,len(r.length_width.cases),r.length_width.default_width) for r in plan.values() if r.HasField('length_width')])
+print("S-count",[(r.count.count_field.field,r.count.min_count,r.count.max_count,len(r.count.cases)) for r in plan.values() if r.HasField('count')])
+print("S-kind",Counter((enum(f,'type'),f.label==3) for m in native.values() for f in m.field))
+print("S-native",Counter((a.name,key) for m in native.values() for f in m.field for a,v in f.options.ListFields() if hasattr(v,'ListFields') for key in fields(v)))
+print("S-bounds",Counter((enum(f.options.Extensions[n.nas],'format'),f.options.Extensions[n.nas].value_min_octets==f.options.Extensions[n.nas].value_max_octets) for m in ms.values() for f in m.field if f.options.Extensions[n.nas].HasField('value_min_octets')))

@@ -1,0 +1,94 @@
+// Reference probes for length ownership. Bytes in delegated bodies are synthetic.
+package main
+import (
+    "bytes"
+    "fmt"
+    "os"
+    nas "github.com/odango-chan/nas-codec"
+    pr "google.golang.org/protobuf/reflect/protoreflect"
+)
+func liS(n,intWidth int)[]byte{
+    if n<0||n>=1<<(8*intWidth){return nil}
+    return []byte{byte(n>>8),byte(n)}[2-intWidth:]
+}
+func growS(m pr.Message,field string)bool{
+    found:=false
+    m.Range(func(f pr.FieldDescriptor,v pr.Value)bool{
+        if f.Kind()==pr.BytesKind&&string(f.Name())==field{
+            m.Set(f,pr.ValueOfBytes(append(bytes.Clone(v.Bytes()),1)))
+            found=true
+        }else if f.Message()!=nil{
+            if f.IsList(){for i:=0;i<v.List().Len()&&!found;i++{found=growS(v.List().Get(i).Message(),field)}}else{found=growS(v.Message(),field)}
+        }
+        return !found
+    })
+    return found
+}
+func probeS(a *nas.Schema,arm string){
+    f,err:=os.Create("../s-"+arm+".csv");must(err);defer f.Close()
+    fmt.Fprintln(f,"case,length,status,grown")
+    probe:=func(tag string,w []byte,n int,field string) {
+        original:=bytes.Clone(w)
+        d,e:=a.Decode(w,nas.DecodeOptions{})
+        status,grown:="exact","-"
+        if e!=nil{requireO(d==nil,"partial decode");status="D-"+diagnostic(e)}else{
+            b,x:=a.Encode(d.Message,nas.EncodeOptions{})
+            if x!=nil{requireO(b==nil,"partial encode");status="E-"+diagnostic(x)}else if !bytes.Equal(b,w){status="changed"}
+            if field!=""{
+                if field=="rules"{
+                    p:=d.Message.ProtoReflect()
+                    q:=p.Get(p.Descriptor().Fields().ByName("authorized_qos_rules")).Message()
+                    q.Range(func(fd pr.FieldDescriptor,val pr.Value)bool{
+                        if fd.IsList(){ls:=val.List();ls.Append(ls.Get(0));return false}
+                        return true
+                    })
+                }else{requireO(growS(d.Message.ProtoReflect(),field),"missing child ",field)}
+                b,x=a.Encode(d.Message,nas.EncodeOptions{})
+                if x!=nil{requireO(b==nil,"partial overflow");grown="E-"+diagnostic(x)}else{grown=fmt.Sprintf("emitted-%d",len(b))}
+            }
+        }
+        requireO(bytes.Equal(w,original),"input mutation")
+        fmt.Fprintf(f,"%s,%d,%s,%s\n",tag,n,status,grown)
+        if field!=""||n<=4||n==21 {fmt.Println("S-probe",arm,tag,n,status,grown)}
+    }
+    for _,width:=range []int{1,2}{
+        for _,size:=range []int{20,21,22,254,255,256,257,65534,65535,65536}{
+            li:=liS(size,width)
+            if li==nil{continue}
+            val:=make([]byte,size);val[19]=1
+            w:=joinQ(joinQ(bytesQ("7e006901"),li),val)
+            field:="";if size==255||size==65535{field="cp_pruk_id"}
+            probe(fmt.Sprintf("relay%d",width),w,size,field)
+            probe(fmt.Sprintf("relay%d-cut",width),w[:len(w)-1],size,"")
+        }
+    }
+    for _,h:=range []string{"2e0100d8","2e0100d9"}{
+        head:=bytesQ(h)
+        for _,hex:=range []string{"","a1","a1a1","400101","70000101","40010170000101"}{
+            v:=bytesQ(hex)
+            probe(h+"-"+hex,joinQ(joinQ(head,liS(len(v),2)),v),len(v),"")
+        }
+        for _,typePrefix:=range []string{"","400101"}{
+            p:=bytesQ(typePrefix)
+            for _,size:=range []int{255,256,65534,65535}{
+                payload:=size-3-len(p)
+                v:=joinQ(joinQ(joinQ(p,[]byte{112}),liS(payload,2)),make([]byte,payload))
+                w:=joinQ(joinQ(head,liS(size,2)),v)
+                field:="";if size==65535{field="payload"}
+                probe(h+"-data"+typePrefix,w,size,field)
+                probe(h+"-cut"+typePrefix,w[:len(w)-1],size,"")
+            }
+        }
+    }
+    for _,size:=range []int{4,255,256,65534,65535}{
+        // Preserve the mandatory Session-AMBR suffix. Repeated identifiers
+        // are structural stress cases only, outside the procedure oracle.
+        v:=bytes.Repeat(bytesQ("01000140"),size/4)
+        for i:=0;i<size%4;i++{v=v[4:];v=append(v,bytesQ("020002c001")...)}
+        requireO(len(v)==size,"fixture")
+        w:=joinQ(joinQ(joinQ(bytesQ("2e0101c211"),liS(size,2)),v),bytesQ("06010001010001"))
+        field:="";if size==65535{field="rules"}
+        probe("qos",w,size,field)
+        probe("qos-cut",w[:len(w)-1],size,"")
+    }
+}

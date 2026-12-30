@@ -99,16 +99,20 @@ jobs:
           for v in 18.14.00 19.06.02 19.08.00; do
             file="$RUNNER_TEMP/$v.pdf"
             curl -fsSL --max-time 80 --retry 1 "https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/${v}_60/ts_124501v${v//./}p.pdf" -o "$file"
-            sha256sum "$file"
+            case "$v" in
+              18.14.00) hash=430ebe57bc6aa8c5a4029ef58958f969f576b8303d541de513f2701d3f0e575d ;;
+              19.06.02) hash=7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a ;;
+              19.08.00) hash=2532c0201bbaef1375a00c3aa1d7621d27ce2e74fdfe9abd1bcc06116fb4c085 ;;
+            esac
+            echo "$hash  $file" | sha256sum -c -
             pdftotext -layout "$file" - | python3 -c '
           import re,sys
           pp=[" ".join(t.lower().split()) for t in sys.stdin.read().split("\f")]
-          for i,t in enumerate(pp):
-              if "relay key request parameters" in t:
-                  for m in re.finditer(r"\bm\s+(lv(?:-e)?)\s+([0-9–-]+)",t):
-                      print("S-edition",sys.argv[1],i+1,"row",m.groups())
-                  if "9.11.3.89" in t and "type 6 information element" in t:
-                      print("S-edition",sys.argv[1],i+1,"type",re.findall(r"relay key request parameters (?:is|are) a type (\d)",t))
+          def norm(t):return re.sub("[^a-z0-9]","",t)
+          row=[i+1 for i,t in enumerate(pp) if "relay key request parameters" in t and "mlv2265537" in norm(t)]
+          body=[i+1 for i,t in enumerate(pp) if "relaykeyrequestparametersisatype6" in norm(t)]
+          print("S-edition",sys.argv[1],row,body)
+          assert len(row)==len(body)==1
           ' "$v"
           done
   relations:
@@ -432,6 +436,20 @@ jobs:
           RX_Q=../../docs/validation/nas/p-q-adjudication.csv ../r ../T/gen/p-bound.pb ../T/gen/p-bound.pb
           cmp ../q-trace.csv ../r-previous.csv
           echo 'R-compare active Q and R match on the complete campaign and original traces'
+          cp "../../$P/driver_s.go" cmd/q/
+          sed -i '/if os.Getenv("RX_R")/i\ if arm:=os.Getenv("RX_S");arm!=""{probeS(a,arm);return}' cmd/q/main.go
+          go build -overlay=../T/gen/r.json -o ../s ./cmd/q
+          for arm in reference lv wide aa; do
+            pb=../s-$arm.pb
+            if [ "$arm" = reference ]; then pb=../T/gen/p-bound.pb; fi
+            RX_S="$arm" ../s "$pb" "$pb"
+            ACTIVE_Q=1 DELTA=compare ../s "$pb" "$pb" "${args[@]}" ../T/gen/p.csv > "../s-$arm.log"
+            LC_ALL=C sort "../s-$arm.log" > ../s.sorted
+            if ! diff -u ../q.sorted ../s.sorted > "../s-$arm.diff"; then
+              echo "S-changes $arm"
+              head -c 1600 "../s-$arm.diff"
+            else echo "S-replay $arm identical"; fi
+          done
           mv ../historical-base.csv ../base.csv
           grep '^L-DIFF' ../op-direct.log | sed 's/L-DIFF/P-DIRECT/'
           if grep -q '^N-OBS ' ../op-direct.log; then exit 1; fi
@@ -527,6 +545,8 @@ jobs:
             trial/q-trace.csv
             trial/r-*.csv
             trial/r-replay.log
+            trial/s-*.csv
+            trial/s-*.diff
             trial/op-direct.log
             trial/T/gen/p.csv
             trial/*-p.log
