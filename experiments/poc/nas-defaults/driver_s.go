@@ -49,7 +49,7 @@ func probeS(a *nas.Schema,arm string){
         }
         requireO(bytes.Equal(w,original),"input mutation")
         fmt.Fprintf(f,"%s,%d,%s,%s\n",tag,n,status,grown)
-        if field!=""||n<=4||n==21 {fmt.Println("S-probe",arm,tag,n,status,grown)}
+        if field!=""||n<=4||n==21||tag[:2]=="su"||tag=="qos" {fmt.Println("S-probe",arm,tag,n,status,grown)}
     }
     for _,width:=range []int{1,2}{
         for _,size:=range []int{20,21,22,254,255,256,257,65534,65535,65536}{
@@ -60,6 +60,15 @@ func probeS(a *nas.Schema,arm string){
             field:="";if size==255||size==65535{field="cp_pruk_id"}
             probe(fmt.Sprintf("relay%d",width),w,size,field)
             probe(fmt.Sprintf("relay%d-cut",width),w[:len(w)-1],size,"")
+        }
+    }
+    // UIT=0. Start the identity at octet 2, including its own length.
+    for _,width:=range []int{1,2}{
+        for _,inner:=range []int{12,13,14}{
+            v:=joinQ(bytesQ("0000011111111111111111111111111111111100"),liS(inner,2))
+            v=joinQ(v,bytesQ("0102f8390000000021436587f9"))
+            w:=joinQ(joinQ(bytesQ("7e006901"),liS(len(v),width)),v)
+            probe(fmt.Sprintf("suci%d",width),w,inner,"")
         }
     }
     for _,h:=range []string{"2e0100d8","2e0100d9"}{

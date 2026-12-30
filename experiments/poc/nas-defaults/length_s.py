@@ -227,3 +227,50 @@ for bits in sorted({i for row in relations for i in row[11] if i}):
                 vectors+=1
     print('S-oracle',bits,cap,len(domain))
 print('S-composition',vectors)
+# Cross-check the actual enum sets and per-field constraints, including helpers.
+def enums(data):
+    def visit(node,owner):
+        for e in node.enum_type:
+            yield (owner,e.name,[(v.name,v.number) for v in e.value])
+        for child in getattr(node,'nested_type',()):yield from visit(child,owner+'.'+child.name)
+    for file in data.file:
+        if file.package!='ca.protocol.nas.v1':continue
+        yield from visit(file,file.package)
+        for m in file.message_type:yield from visit(m,m.name)
+es=sorted(enums(typed))
+assert es==sorted(enums(read('../typed-s/gen/all.pb')[0]))
+write('enums','owner enum symbol code',[(o,e,k,v) for o,e,q in es for k,v in q])
+print('S-enum',len(es),sum(len(q) for o,e,q in es))
+constraints=Counter()
+sizes=[]
+for o,m in compact.items():
+    for f in m.field:
+        prev=lookup(native[o])[f.name]
+        if (o,f.name) not in {(z[0],z[1]) for z in siteRows if z[6]==65536}:
+            assert f.options==prev.options,(o,f.name)
+        a=lookup(ms[o])[f.name].options.Extensions[n.nas]
+        for ext,v in f.options.ListFields():
+            constraints[ext.full_name]+=1
+            if hasattr(v,'ListFields') and 'lo' in fields(v) and 'hi' in fields(v):
+                assert v.lo<=v.hi
+                constraints['range']+=1
+        if f.label==3:
+            listed=[r[0] for r in counts if r[2]==o+'.'+f.name]
+            sizes.append([o,f.name,short(f.type_name),f.options.HasExtension(scalar.SIZE),text(f.options),listed,a.count_source_field,a.count_rule_id])
+assert len(sizes)==94
+write('lists','owner field element SIZE native count_default source count_rule',sizes)
+print('S-constraints',constraints)
+print('S-sizes',Counter((row[3],bool(row[5])) for row in sizes))
+# Keep a direct nesting inventory. Show every inherited occurrence on every path,
+# including paths crossing conditional arms. Reachability is a separate obligation.
+paths=[]
+byOwner=defaultdict(list)
+for row in relations:byOwner[row[1]].append(row[0])
+def walkRefs(owner,ancestors,parts,root):
+    assert owner not in ancestors
+    for rid in byOwner[owner]:paths.append([root,'.'.join(parts),owner,rid])
+    for k,u in graph[owner]:walkRefs(u,ancestors+(owner,),parts+[k],root)
+for root,m in base.items():
+    if m.options.HasExtension(n.nas_message) or ie(m):walkRefs(root,(),[],root)
+write('paths','root path owner rule',paths)
+print('S-paths',len(paths),len({p[-1] for p in paths}),len({p[0] for p in paths}))

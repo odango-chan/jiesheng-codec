@@ -39,7 +39,9 @@ for arm in ('reference','lv','wide','aa','directed'):
         if phase=='inner':assert 'RelayKeySuciUeId' in after,after
         else:assert 'TRUNCATED' in after,after
         changes.append([wire,phase,declared,len(raw)-6 if declared is not None else None,before[4:],after[4:]])
-    assert len(changes)==37
+    assert Counter(r[1] for r in changes)=={'short-li':1,'short-body':33,'inner':3}
+    for _,phase,_,_,_,diag in changes:
+        assert diag.startswith({'short-li':'TRUNCATED/4/','short-body':'TRUNCATED/6/','inner':'INVALID_LENGTH/13/'}[phase])
     with open('../s-'+arm+'-errors.csv','w',newline='') as file:
         out=csv.writer(file);out.writerow(['hex','phase','length','available','LV','LV-E']);out.writerows(changes)
     print('S-delta',arm,Counter(row[1] for row in changes),Counter(row[-1] for row in changes))

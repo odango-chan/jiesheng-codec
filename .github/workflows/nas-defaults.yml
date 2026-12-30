@@ -557,6 +557,7 @@ jobs:
             trial/r-replay.log
             trial/s-*.csv
             trial/s-*.diff
+            trial/s-*.log
             trial/op-direct.log
             trial/T/gen/p.csv
             trial/*-p.log
