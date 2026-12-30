@@ -322,3 +322,57 @@ body=bytes.fromhex('080100000101000002012c')+cells
 assert len(body)==2411 and 16*(len(body)+2)==38608
 print('T-time',len(times),max(times),'location',len(body),'partial-tai',max(partial_tai))
 write('domains','projection count min max cardinality gaps',sizes)
+
+# Directional model, independent of the reference engine. An allowed
+# NSSAI retains a bounded prefix. Requested has no implicit skip here.
+def receive_list(frame,limit):
+    if len(frame)<2 or frame[1]>len(frame)-2:return 'truncated'
+    end=2+frame[1]
+    if not 2<=frame[1]<=144:return 'length'
+    items=[]
+    cursor=2
+    while cursor<end and len(items)<limit:
+        n=frame[cursor]
+        if n+1 not in ss or n>=end-cursor:return 'invalid-item'
+        items.append(frame[cursor+1:cursor+1+n])
+        cursor+=n+1
+    return (items,frame[cursor:end],frame[end:])
+
+def send_list(items,limit):
+    if not 1<=len(items)<=limit or any(len(v)+1 not in ss for v in items):return None
+    return b''.join(bytes([len(v)])+v for v in items)
+
+checks=0
+for tag,limit in [(21,8),(49,16)]:
+    for n in sorted(ss):
+        entries=[bytes([k])* (n-1) for k in range(1,limit+1)]
+        raw=send_list(entries,limit)
+        assert len(raw)==limit*n
+        assert send_list(entries+[entries[0]],limit) is None
+        suffix=b'\x64\x01\x00'
+        for tail_len in range(145-len(raw)):
+            tail=b'\xff'*tail_len
+            frame=bytes([tag,len(raw)+tail_len])+raw+tail+suffix
+            assert receive_list(frame,limit)==(entries,tail,suffix)
+            assert receive_list(frame[:2+len(raw)+tail_len-1],limit)=='truncated'
+            bad=bytearray(frame)
+            bad[2+(limit-1)*n]=255
+            assert receive_list(bytes(bad),limit)=='invalid-item'
+            checks+=1
+print('T-prefix',checks)
+# Presence from the independent end, with an explicit empty value.
+def optional_octet(region):
+    if not region:return ()
+    if len(region)==1:return (region[0],)
+    raise ValueError
+assert optional_octet(b'')==() and optional_octet(b'\x00')==(0,)
+try:optional_octet(b'\x00\x00')
+except ValueError:pass
+else:raise AssertionError
+
+assert len(details)==1660 and all(paths[k] for k in [*refs,*listed])
+assert sum(bool(r[15]) for r in lists)==55 and sum(bool(r[14]) for r in lists)==37
+assert len({r[0] for r in delegates if r[8]})==48
+assert sum(r[13]!='' for r in lists)==93
+assert check_definitions(bytes.fromhex('0700000402010101')*33)=='excess'
+assert checks==850

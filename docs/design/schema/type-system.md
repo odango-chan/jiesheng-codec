@@ -176,3 +176,12 @@ A constraint selects abstract values. The encoding rule maps a selected value to
 Use X.680 (02/2021) §§51.4, 51.5.4 and 51.8 for range, SIZE and inner constraints. Keep X.682 relations with their governing objects. An integer range of 0..255 permits a two-octet representation. A SIZE of 2 elements can consume 3 octets when their sizes are 1 and 2.
 
 For each direction, take the union over reachable selections. Sum disjoint spans only within a feasible selection. For example, the alternatives of lengths 1 and 3 leave a hole at 2. Their interval is a safe bound only. A shared selector is charged once. Preserve the distinction between absent and present with zero content. A delegated or extensible suffix needs a size contract before an exact maximum can be inferred. See [wire measurement](encoding-rules.md#length-measurement).
+
+<a id="joint-domain"></a>
+### Joint reachability (T, proposed)
+
+Fix a profile, direction, occurrence, active guards and enclosing region. A physical capacity counts representable units. An allowed set also imposes the applicable specification. A reachable size requires a complete assignment, including siblings and delegated values. A maximum requires an upper bound and a member at that bound. State whether the witness covers framing, external syntax or a complete procedure.
+
+Write A(k) for attainable octet lengths with k logical items. For independent elements, start at A(0) = {0} and add one allowed element length per step. When one element represents several items, advance by its decoded multiplicity. Carry the selector, remaining budget and any shared state across the step. Project away that state only after checking the parent. For example, two lists that share five octets and cost two per item can each hold two in isolation. They cannot both hold two. Keep the joint inequality.
+
+An opaque dependency with only a lower bound permits a conditional ceiling. It supplies no existence witness. An empty active list, an absent field and an ignored suffix have different observations. See [measurement](encoding-rules.md#joint-region).

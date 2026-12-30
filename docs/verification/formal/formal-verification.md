@@ -243,3 +243,15 @@ Assume a finite selected layout, unique framing, progress, faithful scalar mappi
 * NI-P23. Split constraint erasure from profile substitution. Require observational equality under fixed framing and fixed receive policy. For changed framing partition the input into both-success, both-fail and each one-sided domain. One differing diagnostic refutes strong equivalence. A one-way adjacency implication requires a separate witness with the second component alone.
 
 The [NAS audit](../../validation/nas/nas-schema-mapping.md#s-length-audit) exercises finite instances. It does not settle conflicting normative sources, delegate validity or unbounded refinement. No mechanized proof is claimed.
+
+<a id="joint-t"></a>
+### NI-P24–P27 · joint reachability (proposed, unproved)
+
+Use the [domain](../../design/schema/type-system.md#joint-domain) and [region](../../design/schema/encoding-rules.md#joint-region) contracts under fixed profile and direction.
+
+* NI-P24. Show every admitted encoding projects inside the inferred upper set after removing the tested premise. For a claimed maximum exhibit an assignment and independently measure its emitted bytes. Without external membership, qualify the result by that assumption.
+* NI-P25. Induct on the logical count and residual. Preserve all active counters, offsets, branch guards and disjoint ownership. Include compressed runs, optional counters, shared selectors and a pair of separately feasible but jointly impossible lists. Require strict progress or a decreasing finite count.
+* NI-P26. For Decode prove the retained prefix, ordered evidence, skipped extent, first error, sibling cursor and charges. Test an invalid last retained item against an invalid first ignored item. For Encode independently prove rejection of an excess item before publication. A receive policy does not weaken the send obligation.
+* NI-P27. Compare expanded plans with the corrected profile held fixed, including partial-result exclusion, budgets and diagnostics. Partition intentional changes by direction and compare both old and new success sets. Preserve Python field identifiers separately. Exclude procedure state and unverified external syntax.
+
+The [T campaign](../../validation/nas/nas-schema-mapping.md#t-joint) supplies finite examples only.

@@ -57,7 +57,7 @@ Path('../s-t.pb').write_bytes(ds.SerializeToString())
 for arm,pb in [('t-wide','../s-wide.pb'),('t-projected','../s-t.pb')]:
     subprocess.run(['../s',pb,pb],env=dict(os.environ,RX_S=arm),check=True)
     rows=table('../s-'+arm+'.csv')
-    assert len(rows)==69
+    assert len(rows)==75
     cases={(r['case'],int(r['length'])):r for r in rows}
     assert len(cases)==len(rows)
     def exact(k,n):return cases[k,n]['status']=='exact'
@@ -72,6 +72,8 @@ for arm,pb in [('t-wide','../s-wide.pb'),('t-projected','../s-t.pb')]:
         assert exact('aa-'+h+'-a1',1)!=wide
         assert exact('aa-'+h+'-a1a1',2)!=wide
     assert exact('nssai-21-1',9) and not exact('nssai-21-8',9)
+    assert exact('definitions',8192) and exact('definitions',8200)
+    assert not exact('definitions',8191)
     print('T-probes',arm,Counter(r['status'].split('/')[0] for r in rows))
     for r in rows:
         print('T-result',arm,*r.values())
@@ -86,4 +88,33 @@ for sign,delta in [('-',old-new),('+',new-old)]:
     print('T-delta',sign,sum(delta.values()))
     for line in sorted(delta)[:10]:
         print('T-observation',sign,line[:240])
+assert old==new
 print('T-replay',sum(new.values()),sum(l.startswith('RX-identity ') for l in new.elements()))
+
+# Independent, isolated correction to the expanded profile. Preserve S and
+# T so that an unrelated framing change cannot hide a list regression.
+device=active['Non3gppDevice']
+li=lookup(device,'length_of_non_3gpp_device_identifier').options.Extensions[n.nas]
+assert (li.bit_octet,li.bit_msb,li.bit_width)==(2,6,6)
+spare,=[v for v in device.options.Extensions[n.nas_wire].fixed_bit_regions
+        if v.bit_octet==2 and v.bit_msb==8]
+assert spare.bit_width==2 and spare.value==0
+spare.bit_width=1
+spare.notes='TS 24.501 V19.6.2 Fig. 9.11.4.41.2, bit 8 only'
+li.bit_msb=li.bit_width=7
+Path('../s-t-seven.pb').write_bytes(ds.SerializeToString())
+cmd=['../s','../s-t-seven.pb','../s-t-seven.pb']
+subprocess.run(cmd,env=dict(os.environ,RX_S='t-seven'),check=True)
+before=table('../s-t-projected.csv')
+after=table('../s-t-seven.csv')
+assert len(before)==len(after)==75
+for a,b in zip(before,after):
+    if not a['case'].startswith('device'):
+        assert a==b
+    else:
+        print('T-width',a['case'],a['length'],a['status'],b['status'])
+with open('../s-t-seven.log','w') as output:
+    subprocess.run([*cmd,*args],env=dict(os.environ,ACTIVE_Q='1',DELTA='compare'),stdout=output,check=True)
+seven=lines('t-seven')
+print('T-width-replay',sum((new-seven).values()),sum((seven-new).values()))
+for row in sorted(seven-new)[:8]:print('T-width-change',row[:200])
