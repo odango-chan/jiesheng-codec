@@ -51,8 +51,26 @@ enum Use {
 }
 extend google.protobuf.FieldOptions { optional Use use = 58308; }
 """)
+# Migration candidates. Re-establish each proof independently after parsing.
+sole=set([
+    "PduSessionReactivationResultErrorCause",
+    "RejectedNssai",
+    "ServiceAreaList",
+    "ExtendedRejectedNssai",
+    "NssrgInformation",
+    "NsagInformation",
+    "SnpnList",
+    "Type6IeContainer",
+    "SnssaiLocationValidityInformation",
+    "SnssaiTimeValidityInformation",
+    "OnDemandNssai"
+])
+clear={'SorCmci','AlternativeNssai'}
 def edit(match):
     owner,body=match[1],match[0]
+    if owner in sole|clear:
+        body,num=re.subn(r' \[\(SIZE\)\.min = 1\];',';',body)
+        assert num==1,owner
     def change(line):
         role=roles.pop(owner+'.'+line[1],None)
         if not role:return line[0]
@@ -95,9 +113,10 @@ def counts(messages):
 
 from nascodec.v1 import nas_options_pb2 as n
 import nas_compact_pb2 as c
-import nas_scalar_pb2, nas_links_pb2, wire_p_pb2 as w
+import nas_scalar_pb2 as scalar, nas_links_pb2, wire_p_pb2 as w
 
 old,new=data(src),data(dst)
+original=data(src)
 print('U1-cost',counts(old),counts(new),cost(src),cost(dst))
 def total(home):
     return sum(f.stat().st_size for f in (home/'schema').glob('*.proto'))
@@ -113,7 +132,18 @@ for name,m in new.items():
         a=prev.options.Extensions[ext]
         for k in ['min_octets','max_octets']:a.ClearField(k)
         f.options.ClearExtension(w.use)
-    assert m==old[name],name
+    if name in sole|clear:
+        prev=old[name]
+        item,=[f for f in prev.field if f.label==f.LABEL_REPEATED]
+        assert item.options.Extensions[scalar.SIZE].min==1
+        if name in sole:
+            assert len(prev.field)==1 and prev.options.Extensions[n.nas_ie].value_min_octets>0
+        item.options.ClearExtension(scalar.SIZE)
+        if not item.options.ListFields():item.ClearField('options')
+    assert m==old[name],(name,str(m)[-600:],str(old[name])[-600:])
+def sizes(view):
+    return sum(f.options.HasExtension(scalar.SIZE) for m in view.values() for f in m.field if f.label==f.LABEL_REPEATED)
+print('U1-size',sizes(original),sizes(new),len(sole),len(clear))
 assert bound==19
 for f in files:
     stub=f[:-6]+'_pb2.pyi'

@@ -23,6 +23,7 @@ for i,(r,v,j) in enumerate(zip(source,facts,joint),1):
     q=int(v['quota']) if v['quota']!='-' else 65535
     high=int(v['ceiling'])
     assert high==min(b//a,q)
+    if i==12:assert v['low']=='0'
     if v['scope'] not in ('S','C'):continue
     low=int(v['low'])
     assert low==int(r['active_items'].split('..')[0])
@@ -100,16 +101,19 @@ assert fold(72,set(range(2,256)),127,255)==set(range(2,256))
 for lci,caili in [(0,0),(1,0),(1,1)]:
     extra=2*lci+9*caili
     maximum=(65535-6-extra)//4
-    record('55/'+str(lci)+str(caili),maximum,{4*k for k in range(maximum+1)})
+    record('55/'+str(lci)+str(caili),maximum,{4*k for k in range(lci,maximum+1)})
     assert 6+extra+4*maximum<=65535<6+extra+4*(maximum+1)
 # Count field acceptance relation, independent of the parameter table contents.
 branch=[]
 for key,maxn in ((61,15),(67,63)):
     for op in ('create','delete','modify'):
         for e in (0,1):
-            values={n for n in range(maxn+1) if (op=='create' and (n>0)==bool(e))
-                    or (op=='delete' and n==0) or (op=='modify' and n>0)}
-            branch.append([key,op,e,min(values),max(values)])
+            # EPS create has conflicting E language and a release-specific NOTE.
+            # Sender selects E=1. Delete emits E=0. Do not infer receiver failure.
+            values=set(range(1,maxn+1)) if op=='modify' or (op=='create' and e) else (
+                   {0} if op=='delete' and not e else set())
+            branch.append([key,op,e,min(values) if values else '-',max(values) if values else '-'])
+assert sum(row[-1]=='-' for row in branch)==4
 for op in ('create','delete','add','replace','remove','unchanged'):
     for name in ('full','identifiers'):
         values={n for n in range(16) if n==0}

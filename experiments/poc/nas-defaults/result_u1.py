@@ -53,7 +53,8 @@ domains={
     'IID':{1+width('PduAddressIpv6Information','interface_identifier')},
     'ACK':{1+width('SorAcknowledgementData','sor_mac_iue')},
     'RESTRICTION':{2,3},
-    'PEI':{1+6,1+8},
+    'PEI':{1+lookup(active[k],f).options.Extensions[n.nas].value_max
+           for k,f in [('MacAddressIdentity','mac_address'),('Eui64Identity','eui64')]},
     'EAP_REQ':range(4+1,1501),
 }
 # Optional mapped components. Generate all non-empty ordered sums up to SIZE.
@@ -65,6 +66,29 @@ for _ in range(8):
     sums |= step
 domains['REQUESTED']=domains['ALLOWED']=sums
 assert max(sums)==8*max_item
+# The expanded reference can only carry intervals. Check the exact branch
+# guards independently, including equal-length counterexamples.
+arms={'GUTI':{2:11},'STMSI':{4:7},'IMEISV':{5:9},'PEI':{6:7,7:9}}
+def valid(role,selector,length):
+    if role in arms:return arms[role].get(selector)==length
+    if role=='HOME':return not selector and length in (1,4)
+    if role=='ACK':return selector==1 and length==17
+    if role=='IID':return selector==2 and length==9
+    if role=='RESTRICTION':return selector==1 and length in (2,3)
+    if role=='EAP_REQ':return selector==1 and 5<=length<=1500
+    raise AssertionError(role)
+checks=0
+for role,allowed in domains.items():
+    if role in ('REQUESTED','ALLOWED'):continue
+    domain=set()
+    for selector in range(8):
+        for length in range(max(allowed)+2):
+            if valid(role,selector,length):domain.add(length)
+            checks+=1
+    assert domain==set(allowed)
+assert not valid('PEI',5,9) and not valid('PEI',6,9) and not valid('PEI',7,8)
+assert not valid('HOME',1,2) and not valid('ACK',0,17)
+print('U1-guards',checks)
 changes=[]
 rows=[]
 for r in sites:
