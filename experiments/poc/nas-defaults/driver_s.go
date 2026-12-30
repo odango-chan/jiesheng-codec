@@ -65,6 +65,19 @@ func probeS(a *nas.Schema,arm string){
         fmt.Fprintf(f,"%s,%d,%s,%s\n",tag,n,status,grown)
         if field!=""||n<=4||n==21||tag[:2]=="su"||tag=="qos" {fmt.Println("S-probe",arm,tag,n,status,grown)}
     }
+    if arm=="clear-t"||arm=="clear-u"{
+        probe("alt-absent",bytesQ("7e0054"),0,"")
+        probe("alt-empty",bytesQ("7e00544c00"),0,"")
+        probe("alt-one",bytesQ("7e00544c0401010102"),1,"")
+        probe("alt-half",bytesQ("7e00544c020101"),1,"")
+        probe("alt-reg",bytesQ("7e004201014c00"),0,"")
+        for _,body:=range []string{"00","010000","01000400020104","01000100"}{
+            val:=joinQ(joinQ([]byte{0x14},make([]byte,18)),bytesQ(body))
+            raw:=joinQ(joinQ(bytesQ("7e0042010173"),liS(len(val),2)),val)
+            probe("cmci-"+body,raw,len(val),"")
+        }
+        return
+    }
     if arm=="u1"{
         for _,count:=range []int{8,9,16}{
             for _,num:=range []int{1,8}{

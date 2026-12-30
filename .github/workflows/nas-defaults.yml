@@ -574,6 +574,7 @@ jobs:
             trial/u1-*.pb
             trial/u1-*.csv
             trial/s-u1.csv
+            trial/s-clear-*.csv
             trial/u1-*.log
             trial/s-*.diff
             trial/s-*.log

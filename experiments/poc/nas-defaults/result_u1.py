@@ -27,7 +27,7 @@ ds,active=load('../s-t-seven.pb')
 assert ds.IsInitialized()
 # Register typed extensions only after decoding the unrelated expanded dialect.
 import nas_compact_pb2 as c
-import nas_scalar_pb2, nas_links_pb2, wire_p_pb2
+import nas_scalar_pb2 as scalar, nas_links_pb2, wire_p_pb2
 
 _,native=load('../typed-u1/gen/all.pb')
 _,restored=load('../typed-s/gen/restored.pb')
@@ -119,6 +119,29 @@ with open('../u1-sites.csv','w') as fh:
     out=csv.writer(fh)
     out.writerow(['owner','field','use','min','max'])
     out.writerows(rows)
+ledger=table('../../docs/validation/nas/t-u1-endpoints.csv')
+previous=table('../../docs/validation/nas/s-t-endpoints.csv')
+actual={(owner+'.'+key):role or 'EXPLICIT' for owner,key,role,*_ in rows}
+assert len(ledger)==28 and all(actual[r['path']]==r['role'] for r in ledger)
+assert {(r['path'],r['side'],r['T']) for r in ledger}=={
+    (r['path'],r['side'],r['S_site']) for r in previous if r['decision'] not in ('inherit','widen')}
+# Reconstruct the nonempty wire guard before reception policies are applied.
+rep=lookup(active['SorCmci'],'rules').options.Extensions[n.nas].DESCRIPTOR.fields_by_name['repetition'].enum_type.values_by_name
+required=rep['NAS_IE_REPETITION_REPEATED_REQUIRED'].number
+optional=rep['NAS_IE_REPETITION_REPEATED_OPTIONAL'].number
+inferred=[]
+for j in table('../s-t-lists.csv'):
+    owner,key=j['field'].split('.')
+    m=native[owner]
+    item=lookup(m,key)
+    if not (j['SIZE']=='True' and not item.options.HasExtension(scalar.SIZE)):continue
+    if owner in ('AlternativeNssai','SorCmci'):continue
+    assert len(m.field)==1 and j['termination'] in ('CONTAINER_END','DIRECT_END')
+    assert m.options.Extensions[n.nas_ie].value_min_octets>0
+    assert lookup(active[owner],key).options.Extensions[n.nas].repetition==required
+    inferred.append(int(j['id']))
+print('U1-inferred',inferred)
+assert len(inferred)==11
 pb='../u1-projected.pb'
 Path(pb).write_bytes(ds.SerializeToString())
 def compare(cmd,label):
@@ -159,3 +182,17 @@ for key in changed:
 assert all(r['grown'].startswith('E-INVALID_LENGTH') for r in after[:7])
 assert compare(cmd,'directional')
 
+
+for k,f in [('AlternativeNssai','entries'),('SorCmci','rules')]:
+    assert not lookup(native[k],f).options.HasExtension(scalar.SIZE)
+    item=lookup(active[k],f).options.Extensions[n.nas]
+    assert item.repetition==required
+    item.repetition=optional
+clear='../u1-clear.pb'
+Path(clear).write_bytes(ds.SerializeToString())
+for label,path in [('clear-t',rx),('clear-u',clear)]:
+    subprocess.run(['../u1',path,path],env=dict(os.environ,RX_S=label),check=True)
+    results=table('../s-'+label+'.csv')
+    assert len(results)==9
+    for row in results:print('U1-zero',label,row['case'],row['status'][:90])
+assert compare(['../u1',clear,clear],'clear')
