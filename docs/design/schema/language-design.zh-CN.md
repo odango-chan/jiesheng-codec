@@ -9,7 +9,7 @@ Language 必须能无歧义地表达声明的协议需求域。必须具备可�
 
 将发现分为表达能力缺口、通用语义或编译缺陷、协议 Profile 缺陷，以及纯书写优化。关闭范围内的正确性阻塞项，或明确有依据的支持域排除。纯书写优化后置。分别统计语法种类、声明数量、语义覆盖和物理 Plan 规模。
 
-申请 V1 冻结前，整体复审 Language、类型体系、编码规则、语义合同、编译设计与 Runtime 合同。NAS 证据支持 NAS 范围内的充分性。其他协议的主张需要各自证据。冻结须经独立整体评审及 Owner 明确接受。冻结后仅因有证据的表达缺口或语义反例重新打开语法或语义设计。见[证明分层](../../verification/formal/formal-verification.zh-CN.md#assurance-layers)。
+申请 V1 冻结前，整体复审 Language、类型体系、编码规则、语义合同、编译设计与 Runtime 合同。NAS 证据支持 NAS 范围内的充分性。其他协议的主张需要各自证据。冻结须经独立整体评审及 Owner 明确接受。冻结后仅因有证据的表达缺口或语义反例重新打开语法或语义设计。见[A0 证据和 A1–A5 验证命题](../../verification/formal/formal-verification.zh-CN.md#assurance-layers)。详见 [A1 充分性论证](../../verification/formal/formal-verification.zh-CN.md#language-adequacy)。
 
 ## 1. Option 命名与作用域
 

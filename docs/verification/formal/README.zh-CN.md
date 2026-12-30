@@ -2,12 +2,14 @@
 
 **状态：** 提案 · 不代表已经获得证明结果。
 
-本目录负责研究如何证明通用 Codec 设计满足正确性要求，不重新定义 Codec 的构造器或 Runtime 语义。
+本目录负责研究如何证明通用 Codec 设计满足正确性要求，不重新定义 Codec 的构造器或 Runtime 语义。证明义务与语言、Rust 实现设计并行推导，见[语言、Rust 与形式化保证的对应关系](../../design/schema/language-implementation-proof.zh-CN.md)。
+
+[A0 证据和 A1–A5 验证命题](formal-verification.zh-CN.md#assurance-layers) · [既有义务归类](traceability/TRACEABILITY.md#assurance-map)
 
 ## 建议阅读顺序
 
 1. [形式化模型与证明义务](formal-verification.zh-CN.md)
-2. [通用 Codec 语义合同](../../design/generic-codec/semantic-contracts.zh-CN.md)
+2. [通用 Codec 语义合同](../../design/schema/semantic-contracts.zh-CN.md)
 3. [通用语法与源转换](../../design/generic-codec/grammar-coverage.zh-CN.md)
 4. [协议实例验证](../../validation/README.zh-CN.md)
 
@@ -24,11 +26,12 @@
 - 定义正确性性质和证明义务，包括 T0–T8。
 - 建立构造器级证明策略，以及组合和归纳要求。
 - 明确 Source → IR → Plan 和 Rust 精化的证明边界。
+- 从 Rust 表示、所有权、状态转换、错误和资源合同同步推导逐项证明义务。
 - 区分通用引擎定理与每个 Profile 的符合性义务。
 - 记录假设、排除项、反例和证据要求。
 
 ## 职责边界
 
-通用设计中的 [semantic-contracts.md](../../design/generic-codec/semantic-contracts.zh-CN.md) 是 CoreSyntax 和 ProfilePlan 语义的唯一权威定义。本目录只说明需要证明这些定义的哪些性质，不得建立另一套相互竞争的数学定义或实现定义。
+通用设计中的 [semantic-contracts.md](../../design/schema/semantic-contracts.zh-CN.md) 是 CoreSyntax 和 ProfilePlan 语义的唯一权威定义。本目录只说明需要证明这些定义的哪些性质，不得建立另一套相互竞争的数学定义或实现定义。
 
 Lean 是未来可选的证明工具。除非 Owner 改变当前决策，否则完成形式化证明不是工程设计验收的前置条件。

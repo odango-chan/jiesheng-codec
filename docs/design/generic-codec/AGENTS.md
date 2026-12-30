@@ -47,7 +47,7 @@ Before editing, read:
 5. `derivation-and-instantiation.md`.
 6. `schema-contract.md`.
 7. `grammar-coverage.md`.
-8. `semantic-contracts.md`.
+8. `../schema/semantic-contracts.md`.
 9. `rust-runtime.md`.
 10. `wire-primitives-design.md`.
 11. `reviews/generic-design-review-2026-12-28.md`.
@@ -268,7 +268,7 @@ Treat finite expressibility, unambiguous composition, independent semantic contr
 
 At the end of the current audit round, consolidate findings by failure of expressibility, generic semantics/compilation, protocol-profile correctness, or authoring convenience. Preserve exact evidence and justified exclusions. Resolve in-scope correctness blockers before review. Defer purely textual simplification. Freeze only after the overall review and Owner decision. After freeze, reopen Language only for a demonstrated expressiveness gap or semantic counterexample.
 
-Use the assurance-layer structure in `../../verification/formal/formal-verification.md` and preserve the existing traceability IDs.
+Use A0–A5 as defined in `../../verification/formal/formal-verification.md` and preserve the existing traceability IDs. Use A0 citations on A2 mappings. Separate A1 expressibility, A2 declarations, A3 compilation, A4 Rust behavior and A5 Python delivery. Do not duplicate the Schema in a protocol model.
 
 ## 14. Required status language
 

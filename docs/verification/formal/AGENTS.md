@@ -6,14 +6,14 @@
 
 ## Mission
 
-Define how properties of the generic Codec design are stated, decomposed, and eventually proved. The engineering design and all normative Codec semantics are owned by `docs/design/generic-codec/`. Protocol-instance validation is owned by `docs/validation/`.
+Define how properties of the generic Codec design are stated, decomposed, and eventually proved. The engineering design is under `docs/design/generic-codec/` and `docs/design/schema/`. The latter owns the normative semantic contracts. Protocol-instance validation is owned by `docs/validation/`.
 
 ## Required reading
 
 1. Repository root `AGENTS.md`.
 2. `docs/AGENTS.md`.
 3. `docs/design/generic-codec/README.md`.
-4. `docs/design/generic-codec/semantic-contracts.md`.
+4. `docs/design/schema/semantic-contracts.md`.
 5. `docs/design/generic-codec/grammar-coverage.md`.
 6. This directory's `README.md`.
 7. The theorem inventory, assumption matrix, and theorem-family reconciliation under `inventories/`.
@@ -22,15 +22,16 @@ Define how properties of the generic Codec design are stated, decomposed, and ev
 
 ## Assurance decomposition
 
-Organize claims by what is being established, not by the NAS authoring experiment that discovered them:
+Follow §1.1 of `formal-verification.md` and the assurance map in `traceability/TRACEABILITY.md`.
 
-1. Language adequacy: expressibility for a stated independent requirement domain; unambiguous well-formed composition and abstract semantics.
-2. Profile conformance: independently grounded protocol model versus a specific Schema/Profile, including direction, supported/excluded domains, reception and delegation.
-3. Compilation correctness: preservation under Descriptor ingestion, lowering, instantiation and optimization; rejection, observable errors and logical resource behavior.
-4. Implementation refinement: actual Rust symbols/revisions refine the accepted abstract plan and operation contracts, with explicit trust boundaries and Python/FFI correspondence.
-5. End-to-end correctness: composition of the four layers under compatible domains, assumptions and evidence; not a separate duplicate theorem family.
+- A0 records source evidence on the same requirement or A2 mapping. Reuse citations. Document material conflicts, decisions and remaining uncertainty. Do not build another protocol model, field catalogue or approval stage.
+- A1 shows that required patterns have well-formed expressions and compose unambiguously. Apply A1.1–A1.6. Fix the requirement domain independently, derive composition under explicit premises and check one expression per family across all required inputs. Distinguish a failed candidate from a Language limitation.
+- A2 checks a pinned Schema/Profile against A0 in each direction. Keep occurrence details here. Record gaps and exclusions.
+- A3 proves source-to-IR and IR-to-plan preservation, explicit rejection and optimization fidelity.
+- A4 binds Rust state and traces to abstract contracts at a pinned revision and configuration.
+- A5 connects the public Python API, FFI and installed wheel to the relevant Rust build and platform.
 
-Retain T0–T8, F01–F08 and existing feature-level IDs. Classify each obligation by primary layer, dependencies, scope, observables and evidence status in the canonical ledger. Separate authoring-only simplifications from correctness blockers. A shorter Schema is not a theorem goal unless a specific transformation needs preservation evidence. Proof discovery is concurrent; completion and implementation authorization remain gated.
+Compose only matching domains, assumptions, observations and evidence. Retain T0–T8, F01–F08 and feature IDs. Qualify collisions by source revision and section. Record primary claim, dependencies, affected scope and status. Recheck affected claims after change. Keep authoring-only work in #34. Require preservation for any adopted rewrite. Apply §16 to proof and production work.
 
 ## Rules
 

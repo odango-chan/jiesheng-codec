@@ -1,12 +1,88 @@
 # Formal Verification Traceability Ledger
 
 **Status:** initial audit baseline; not an acceptance record  
-**Last reconciled:** 2026-12-28  
+**Evidence baseline:** 2026-12-28  
+**Proof-plan alignment:** 2026-12-30 · Claims clarified in §§2–3, 7, 10, 12 and 16. Proof and implementation status unchanged.  
 **Authority:** this is the single cross-artifact requirement/theorem ledger required by docs/verification/formal/AGENTS.md. Extend this file; do not create parallel T0–T8/F01–F08 trackers.
 
-## Assurance layer classification (2026-12-30)
+<a id="assurance-map"></a>
+## A0–A5 · Existing obligation map / 既有义务归属
 
-Apply [A1–A4](../formal-verification.md#assurance-layers) to the existing rows without changing proof status. T1–T7 abstract claims primarily support A1; per-Profile protocol obligations are A2; T0 and static/optimization preservation subclaims are A3; T8 and concrete code realization of the preceding claims are A4. End-to-end correctness composes these under compatible assumptions. Existing feature-level IDs remain intact. During reconciliation assign each row a primary layer plus dependent layers, governing version, declared scope, exclusions, observation, and evidence kind. This is a classification rule, not a completed row-by-row migration. No authoring-only change blocks Language freeze. 
+[Plan](../formal-verification.md#assurance-layers) · [中文方案](../formal-verification.zh-CN.md#assurance-layers) · [A1 derivation](../formal-verification.md#language-adequacy) · [A1 论证](../formal-verification.zh-CN.md#language-adequacy)
+
+**Proposed routing only.** A0 is the existing source citation and any necessary decision on the same mapping. It has no separate obligation column. Assign one primary review question per entry. Retain every original claim, dependency, counterexample and status in its pinned source. The table adds no proof credit. Apply §4 to change status.
+
+**归类提案。** A0 直接复用映射中的出处及必要裁决，不单设义务列。每项按首要评审问题归类。原命题、依赖、反例和状态以固定来源为准。本表不提升证明状态。变更状态遵循第 4 节。
+
+- #32 · §§2–3, 6 below / 下文第 2、3、6 节 · [Ledger / 台账](https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/traceability/TRACEABILITY.md)
+- #28 · §§12.1–12.45 · 265 entries / 条 · [EN](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/verification/formal/formal-verification.md) · [中文](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/verification/formal/formal-verification.zh-CN.md)
+- U1 · NI-P1–NI-P31 · 31 entries / 条 · [EN](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/verification/formal/formal-verification.md) · [中文](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/verification/formal/formal-verification.zh-CN.md)
+
+Key each feature by (revision, section, ID). OC-P1 through OC-P5 in §12.14 (ordered composition) and §12.42 (object sets) are distinct. Use the NI heading or paragraph for U1. The 296 entries have 291 distinct ID strings. Do not deduplicate by spelling.
+
+特性按（修订、章节、编号）定位。第 12.14 节的有序组合与第 12.42 节的对象集各有 OC-P1 至 OC-P5。U1 按 NI 标题或段落定位。296 条记录有 291 种编号文本，不得按同名合并。
+
+| Source / 来源 | A1 · Language / 语言 | A2 · Profile | A3 · Compile / 编译 | A4 · Rust | A5 · Delivery / 交付 |
+|---|---|---|---|---|---|
+| #28 §12.1 | RV-03, RV-04, RV-05, RV-06 | — | RV-07 | RV-01, RV-02 | — |
+| #28 §12.2 | RX-P2, RX-P3 | RX-P4, RX-P5 | RX-P1 | RX-P6 | — |
+| #28 §12.3 | REL-P3, REL-P4, REL-P5 | — | REL-P1, REL-P2 | REL-P6 | — |
+| #28 §12.4 | QC-P2, QC-P3 | QC-P4, QC-P5 | QC-P1 | QC-P6 | — |
+| #28 §12.5 | FM-P2, FM-P3 | FM-P4, FM-P5, FM-P7 | FM-P1, FM-P8 | FM-P6 | — |
+| #28 §12.6 | SU-P2, SU-P3 | SU-P4 | SU-P1, SU-P6 | SU-P5 | — |
+| #28 §12.7 | VB-P2 | — | VB-P1 | VB-P6 | VB-P3, VB-P4, VB-P5 |
+| #28 §12.8 | ER-P2, ER-P3, ER-P4, ER-P5 | — | ER-P1 | ER-P6 | — |
+| #28 §12.9 | — | RA-P5 | RA-P1, RA-P2, RA-P3, RA-P4, RA-P6 | — | — |
+| #28 §12.10 | LC-P2, LC-P3 | LC-P4 | LC-P1, LC-P5 | — | — |
+| #28 §12.11 | CS-P2, CS-P3 | CS-P4 | CS-P1 | CS-P5 | — |
+| #28 §12.12 | LB-P2, LB-P3, LB-P5 | LB-P4 | LB-P1 | — | — |
+| #28 §12.13 | PT-P2 | PT-P3, PT-P4 | PT-P1 | PT-P5 | — |
+| #28 §12.14 | OC-P2, OC-P5 | — | OC-P1, OC-P3, OC-P4 | — | — |
+| #28 §12.15 | MC-P1, MC-P2, MC-P3, MC-P4, MC-P5 | — | — | — | — |
+| #28 §12.16 | IR-P2, IR-P3, IR-P4, IR-P5, IR-P6 | — | IR-P1 | — | — |
+| #28 §12.17 | CL-P2, CL-P3, CL-P4, CL-P5 | — | CL-P1, CL-P6 | — | — |
+| #28 §12.18 | QM-P3 | — | QM-P1, QM-P2, QM-P4, QM-P5 | — | — |
+| #28 §12.19 | — | — | BR-P1, BR-P2, BR-P3, BR-P4, BR-P5 | — | — |
+| #28 §12.20 | — | — | PS-P1, PS-P2, PS-P3, PS-P4, PS-P5 | PS-P6 | — |
+| #28 §12.21 | — | — | ST-P1, ST-P2, ST-P3, ST-P4 | ST-P5, ST-P6 | — |
+| #28 §12.22 | — | — | RP-P1, RP-P2, RP-P3, RP-P4, RP-P5, RP-P6 | — | — |
+| #28 §12.23 | AV-P2, AV-P3, AV-P4, AV-P5 | — | AV-P1, AV-P6 | — | — |
+| #28 §12.24 | DC-P3, DC-P4, DC-P5 | DC-P6 | DC-P1, DC-P2 | — | — |
+| #28 §12.25 | PRS-P3 | PRS-P1, PRS-P2, PRS-P4, PRS-P5 | PRS-P6 | — | — |
+| #28 §12.26 | JS-P2, JS-P3 | JS-P4, JS-P5 | JS-P1, JS-P6 | — | — |
+| #28 §12.27 | EX-P2, EX-P3, EX-P4 | EX-P5 | EX-P1, EX-P6 | — | — |
+| #28 §12.28 | — | — | RB-P1, RB-P2, RB-P3, RB-P4, RB-P5 | RB-P6 | — |
+| #28 §12.29 | — | — | SY-P2, SY-P3, SY-P4, SY-P5, SY-P6 | — | SY-P1 |
+| #28 §12.30 | — | — | IH-P2, IH-P3, IH-P4, IH-P5, IH-P6 | — | IH-P1 |
+| #28 §12.31 | — | — | PB-P1, PB-P3, PB-P4, PB-P5, PB-P6 | — | PB-P2 |
+| #28 §12.32 | BT-P3 | — | BT-P1, BT-P2, BT-P4, BT-P5, BT-P6 | — | — |
+| #28 §12.33 | — | — | SC-P2, SC-P3, SC-P4, SC-P5 | SC-P6 | SC-P1 |
+| #28 §12.34 | — | — | RL-P1, RL-P2, RL-P3, RL-P4, RL-P5, RL-P6 | — | — |
+| #28 §12.35 | — | — | FD-P1, FD-P2, FD-P3, FD-P4, FD-P5, FD-P6 | — | — |
+| #28 §12.36 | — | — | BK-P1, BK-P2, BK-P3, BK-P4, BK-P5 | BK-P6 | — |
+| #28 §12.37 | — | RG-P4, RG-P6 | RG-P1, RG-P2, RG-P3, RG-P5 | — | — |
+| #28 §12.38 | LS-P3 | LS-P2, LS-P4, LS-P5 | LS-P1, LS-P6 | — | — |
+| #28 §12.39 | CU-P3, CU-P4 | CU-P5 | CU-P1, CU-P2, CU-P6 | — | — |
+| #28 §12.40 | JR-P3, JR-P4 | JR-P2, JR-P5 | JR-P1, JR-P6 | — | — |
+| #28 §12.41 | OT-P3 | OT-P2, OT-P4, OT-P5 | OT-P1, OT-P6 | — | — |
+| #28 §12.42 | OC-P5 | OC-P3, OC-P4 | OC-P1, OC-P2, OC-P6 | — | — |
+| #28 §12.43 | UB-P4, UB-P5 | — | UB-P1, UB-P2, UB-P3, UB-P6 | — | — |
+| #28 §12.44 | PE-P3, PE-P4 | PE-P6 | PE-P1, PE-P2, PE-P5 | — | — |
+| #28 §12.45 | ES-P4 | ES-P6 | ES-P1, ES-P2, ES-P3, ES-P5 | — | — |
+| U1 · NI | NI-P3, NI-P13, NI-P18, NI-P19, NI-P20, NI-P24, NI-P25, NI-P29 | NI-P4, NI-P8, NI-P10, NI-P12, NI-P16, NI-P17, NI-P26, NI-P30 | NI-P1, NI-P2, NI-P5, NI-P7, NI-P9, NI-P11, NI-P14, NI-P21, NI-P22, NI-P23, NI-P27, NI-P28, NI-P31 | NI-P15 | NI-P6 |
+| §2 | T2, T3, T4, T5, T6, T7 | — | T0, T1 | T8 | — |
+| §6 | F01, F02, F03, F04, F05, F08 | F07 | F06 | — | — |
+| §3 | FV-AUD-001, FV-AUD-004, FV-AUD-005, FV-AUD-006, FV-AUD-007, FV-AUD-008 | — | FV-AUD-002 | FV-AUD-003, FV-AUD-009, FV-AUD-010 | — |
+
+### Dependencies and open boundaries / 依赖与未闭合边界
+
+- **A1** uses T2–T7 for abstract properties. T1 draws its well-formedness rules from A1. See A1.1–A1.6 for the separate coverage argument. A constructor list or a minimality result cannot establish it.
+- **A2** uses A0 and A1. PRS-P1 needs clause provenance. NI-P17 concerns an upper-layer procedure outside the base Codec. A Profile change in NI-P23 or NI-P31 needs a new A2 decision before A3 comparison.
+- **A3** preserves the A1 meaning of a fixed source. A2 independently justifies its use for the protocol. F06 also contains A1 dispatch results. F07 instance evidence relies on A1 round-trip premises.
+- **A4** checks actual execution against A1 and A3. T8 remains open without code binding. **A5** requires the applicable A4 scope plus binding and build evidence. VB/PB/NI adapter and tooling evidence alone cannot establish wheel correctness.
+- FV-AUD-008 spans the T/F crosswalk and FV-AUD-010 spans trusted boundaries. Recheck affected layers when premises, source, compiler, runtime, binding or artifacts change. No new end-to-end theorem series.
+
+A1 的抽象性质还须配合覆盖论证。T1 的良构规则来自 A1。A2 依赖 A0 和 A1，PRS-P1 要核对条款出处。NI-P17 属于公共 Codec 之外的上层过程。NI-P23 或 NI-P31 若改变 Profile，先重审 A2，再做 A3 比较。A3 保持固定源的 A1 语义，协议符合性由 A2 另验。F06 含 A1 分派结果，F07 实例依赖 A1 往返前提。A4 对照 A1 和 A3，T8 尚需代码绑定。A5 依赖对应 A4 范围及绑定和构建证据。适配器与工具证据不能推出 wheel 正确。FV-AUD-008 跨 T/F 映射，FV-AUD-010 跨可信边界。前提、源、编译器、运行时、绑定或制品变化时复查相关层。端到端组合不另编定理系列。
 
 ## 1. Evidence baseline
 
@@ -21,7 +97,7 @@ Apply [A1–A4](../formal-verification.md#assurance-layers) to the existing rows
 
 | ID | Obligation / intended claim | Design source | Legacy mapping (provisional) | Existing Lean evidence | Rust target | Current status |
 |---|---|---|---|---|---|---|
-| T0 | Load fidelity and completeness: accepted DescriptorSet/custom options preserve meaning in immutable normalized plan | docs/design/generic-codec/schema-contract.md §§1–8; docs/verification/formal/formal-verification.md §§2, 3 | F06 candidate; confirm against theorem inventory | No source DescriptorSet model, Load relation, or source-to-plan preservation theorem identified in audited CodecModel | descriptor / contract / load — NOT_IMPLEMENTED | BLOCKED — semantic bridge absent |
+| T0 | Load fidelity and completeness. SourceContract(S) → CoreSyntax IR I preserves meaning and metadata and establishes well-formedness. I → immutable ProfilePlan D preserves both directions under valid bindings and a valid static plan. | docs/design/schema/compilation-design.md §9, docs/design/schema/semantic-contracts.md §5, docs/verification/formal/formal-verification.md §§2, 3, 7 | F06 candidate; confirm against theorem inventory | No source DescriptorSet model, Load relation, or source-to-plan preservation theorem identified in audited CodecModel | descriptor / contract / load — NOT_IMPLEMENTED | BLOCKED — semantic bridge absent |
 | T1 | Well-formedness, support classification, and fail-closed rejection | docs/design/generic-codec/schema-contract.md §§2–8; docs/verification/formal/formal-verification.md §§3–5 | F06 candidate; confirm exact mapping | CodecModel WF/support predicates are placeholders; existing registry/validation lemmas are abstract and not yet cross-mapped | load / error — NOT_IMPLEMENTED | BLOCKED — no non-vacuous unified contract |
 | T2 | Primitive reads/writes, bit/byte order, bounds, cursor and neighboring-bit preservation | docs/verification/formal/formal-verification.md §5; docs/design/generic-codec/rust-runtime.md §§2–4 | F01 candidate | Abstract bit/byte, field, ByteArray, and Go-like byte-loop theorems exist in NAS Lean chain; exact theorem inventory and assumptions still need crosswalk | wire — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only; no Rust refinement |
 | T3 | Layout composition, regions, sequence, choice, repeated/nested layout and Placement | docs/design/generic-codec/schema-contract.md §§2, 4–6; docs/verification/formal/formal-verification.md §§3, 5 | F03/F05/F06 candidates | Abstract append, field-list, Placement, scope, and selected CIoT lemmas exist; complete constructor composition not established | layout / placement — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only |
@@ -29,7 +105,7 @@ Apply [A1–A4](../formal-verification.md#assurance-layers) to the existing rows
 | T5 | Decode soundness/completeness and required rejection behavior | docs/verification/formal/formal-verification.md §§2–4 | F02/F04/F06/F07/F08 candidates | CodecModel DecSpec is True; ModelDecode is an always-rejecting stub; no non-vacuous top-level Decode contract | decode — NOT_IMPLEMENTED | BLOCKED — no semantic model theorem |
 | T6 | Encode soundness/completeness and prohibited-value rejection | docs/verification/formal/formal-verification.md §§2–4 | F02/F04/F06/F07/F08 candidates | CodecModel EncSpec is True; ModelEncode is an always-rejecting stub; no non-vacuous top-level Encode contract | encode — NOT_IMPLEMENTED | BLOCKED — no semantic model theorem |
 | T7 | Conditional round-trip and canonicalization only on justified compatible domains | docs/verification/formal/formal-verification.md §§3–4 | F07 candidate | Selected abstract round-trip lemmas exist; no whole-plan theorem tied to independent EncSpec/DecSpec and normalization | encode / decode — NOT_IMPLEMENTED | BLOCKED — top-level domain and normalization absent |
-| T8 | Rust refinement, safety, error mapping, resource bounds and termination | docs/design/generic-codec/rust-runtime.md §§1–6; docs/verification/formal/formal-verification.md §§4, 7–8 | F01/F02/F08 candidates | CodecModel refinement/error/resource predicates are placeholders; NAS proof assets model Go-oriented paths, not Rust | all runtime modules — NOT_IMPLEMENTED | NOT_STARTED / BLOCKED — Rust runtime and refinement absent |
+| T8 | Rust refinement, safety, error mapping, resource bounds and termination | docs/design/generic-codec/rust-runtime.md §§1–6; docs/verification/formal/formal-verification.md §§4, 7–8, 12, 16 | F01/F02/F08 candidates | CodecModel refinement/error/resource predicates are placeholders; NAS proof assets model Go-oriented paths, not Rust | all runtime modules — NOT_IMPLEMENTED | NOT_STARTED / BLOCKED — Rust runtime and refinement absent |
 
 **Important:** the F01–F08 mapping above is provisional. It is a navigation hypothesis, not a reconciled mapping or proof-completion status. Do not use it to claim any F-unit is closed.
 

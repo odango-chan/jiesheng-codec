@@ -24,7 +24,8 @@ Lean formalization is optional future assurance. It is not a prerequisite for en
 - NAS is the first validation target. Optimize the generic Language for sufficient, unambiguous, composable semantics. Do not make minimal NAS authoring size, option count, or character count a freeze criterion.
 - Classify each remaining finding as a Language expressiveness gap, generic semantic/compilation defect, protocol-profile conformance defect, or authoring-only improvement. The first three block acceptance when they affect the declared supported scope and lack a justified disposition. Authoring-only improvements are non-blocking backlog items.
 - Freeze Language V1 only after whole-design review and explicit Owner acceptance. After freeze, reopen it only for an evidenced expressiveness gap or semantic counterexample, not for shorter Schema spelling.
-- Formal assurance separates Language adequacy, per-Profile conformance, compilation correctness, and concrete implementation refinement. Compose these claims for scoped end-to-end correctness. Preserve existing theorem IDs and evidence. A bounded test or CI pass is not a proof.
+- Use A0–A5 in the formal plan. A0 is a shared source citation or disputed interpretation on the existing mapping. A1 covers Language adequacy, A2 the actual Schema/Profile, A3 compilation, A4 Rust refinement and A5 the delivered Python interface and artifacts. Compose only compatible scoped claims. Preserve IDs and evidence status. CI and bounded checks alone cannot prove them.
+- Keep protocol details in the Schema. Do not create an A0 model, duplicate inventory or additional gate. Route authoring-only work to #34.
 - Design and proof-obligation discovery may proceed concurrently. This does not authorize production implementation or require Lean completion before engineering-design acceptance. See `docs/verification/formal/formal-verification.md`.
 
 ## Instruction hierarchy
@@ -39,7 +40,8 @@ Read all applicable levels. A narrower instruction adds constraints; it does not
 
 ## Directory ownership
 
-- `docs/design/generic-codec/`: protocol-neutral engineering design and normative Codec semantics.
+- `docs/design/generic-codec/`: protocol-neutral engineering design and runtime.
+- `docs/design/schema/`: Language and normative semantics in `semantic-contracts.md`.
 - `docs/design/repository/`: repository/package/workspace/tooling architecture.
 - `docs/experiments/poc/`: human-facing feasibility POC reports; source code remains under `experiments/poc/`.
 - `docs/verification/formal/`: mathematical models, correctness properties, proof obligations, and proof strategy.

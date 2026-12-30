@@ -1,9 +1,9 @@
-> **Scope:** Proof plan only. The normative mathematical meanings of CoreSyntax, constructors, state transitions, composition, rejection, resources, EncSpec and DecSpec are owned by [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). This document defines proof goals, assumptions, dependencies, evidence requirements, and acceptance criteria. Its summaries do not create a second semantic definition.
+> **Scope:** Proof plan only. The normative mathematical meanings of CoreSyntax, constructors, state transitions, composition, rejection, resources, EncSpec and DecSpec are owned by [semantic-contracts.md](../../design/schema/semantic-contracts.md). This document defines proof goals, assumptions, dependencies, evidence requirements, and acceptance criteria. Its summaries do not create a second semantic definition.
 
 # Formal Model and Proof Obligations
 
 **Status:** design baseline, pending review  
-**Date:** 2026-12-28  
+**Date:** 2026-12-30  
 **Optional future proof assistant:** Lean 4 (not a current engineering gate)  
 **Implementation target:** Rust
 
@@ -14,37 +14,62 @@ Prove generic Codec semantics once, then show that source descriptors are faithf
 Go is a reference and differential-test target only. It is not the formal specification and does not define Lean semantics.
 
 <a id="assurance-layers"></a>
-### 1.1 Assurance layers and dependency boundaries
+### 1.1 Assurance scope A0–A5
 
-The object of each claim is explicit. These are proof-dependency layers, not a rigid serial schedule for design work.
+A0 identifies the basis for a claim. A1–A5 identify what must be established. These labels organize concurrent design work under §16. They add no project phases.
 
-| Layer | Claim and required evidence | Existing obligations |
-|---|---|---|
-| A1 Language adequacy | For an independently defined requirement domain, exhibit lawful expressions with the required semantics. Prove generic well-formed composition, progress, and independent abstract Encode/Decode contracts. NAS witnesses do not prove unrestricted protocol coverage. | T1–T7 abstract model claims; additional coverage obligations |
-| A2 Profile conformance | Compare a specific Schema/Profile with an independent protocol model, per direction and support domain. Account for invalid inputs, recovery, procedure exclusions, and external delegates. | Instance obligations in §9; dependencies on A1 |
-| A3 Compilation correctness | Show source/Descriptor ingestion, lowering to IR, instantiation to Plan and optimizations preserve the selected contract. Separate intentional Profile corrections from preservation. Preserve rejection, diagnostics and logical costs where required. | T0, static components of T1, preservation obligations using T2–T7 |
-| A4 Implementation refinement | Relate actual Rust source and state transitions to accepted plan and operation semantics. Bind exact source, build assumptions and trusted boundaries, including Python/FFI. | T8, concrete realization of T0–T7 |
+**A0 · Source evidence on the same mapping.** Link the applicable edition and clause, table or row from the existing requirement or Schema mapping. Reuse a shared reference for ordinary cases. When sources conflict or leave a material ambiguity, record the decision and its rationale or leave the question open. A reviewer must be able to check the expectation independently of the Schema, generator and implementation. Reading a standard remains a review assumption. A0 has no separate protocol model, field inventory, proof family or acceptance gate.
 
-End-to-end correctness is derived by composing compatible A1–A4 results, not by creating a competing theorem series. Soundness and completeness are separate. Where a delegate or procedure is outside scope, state the assumption and limit the claim. A changed language, Profile, compiler or implementation invalidates its dependent claims, not automatically all other layers.
+**Example.** A table and an IE definition appear to disagree about LV versus LV-E. A0 points to both and the decision, if any. A1 asks whether the Language can distinguish the two encodings. A2 checks the actual declaration at this occurrence against that evidence. Write the effective format, parameters and constraints once in the Schema. A3 checks that lowering preserves this choice. Even a perfect round trip with the same wrong prefix width on both sides leaves the A2 question open.
 
-Keep T0–T8, F01–F08 and existing feature-level IDs. Assign primary layer, dependencies, exact artifact and version, scope, assumptions, observables and evidence type in the existing ledger. A cross-layer obligation may have separate subclaims. A test, corpus replay, bounded enumeration, model proof, and implementation refinement proof are distinct. No migration of an ID changes its proof status.
+| Claim | Scope and acceptance condition |
+|---|---|
+| A1 · Language adequacy | For each required pattern and combination in the declared scope, exhibit a well-formed expression with the intended meaning. Show unambiguous composition, progress and bounds. Give a witness and a discriminating boundary or rejection case. NAS evidence alone cannot establish adequacy for all protocols. |
+| A2 · Profile conformance | For this pinned Schema and Profile, check required coverage and absence of unauthorized behavior against A0 in each direction. Distinguish must, may, reject, ignore, recover and delegate. Check omissions as well as extra restrictions. Record exclusions and unresolved cases explicitly. A possible correct Schema does not establish that this one is correct. |
+| A3 · Compilation correctness | T0 covers SourceContract(S) → I and I → D separately, including option and metadata fidelity. Require successful Load for every supported well-formed source and preservation of its allowed and required behavior through optimization. T1 rejects malformed or unsupported required semantics at the prescribed point without publishing a partial plan. |
+| A4 · Rust refinement | Under T8 bind the abstract contracts to actual symbols, revision, configuration and trusted components. Relate initial states, steps and results. Establish safety, progress, termination, isolation and atomic failure. A concrete choice must be permitted and fulfill all required behavior. |
+| A5 · Delivered interface | Relate Python calls, values, exceptions and lifetimes across the FFI to the verified scope of A4. Distinguish absent, explicit zero, empty and selected alternatives. Bind each claimed wheel to source, dependencies, build flags, ABI and platform. Test the installed artifact. Build provenance and platform tests remain distinct from semantic proofs. |
 
-Design closure requires precise obligations and explicit in-scope blockers, not mechanized proof completion or the shortest possible Schema. Authoring-only simplifications are non-blocking. If adopted, their preservation obligations belong to A3. Do not use the number of eliminated declarations or newly added proof obligations as a correctness measure. Formal obligation discovery remains concurrent with design; proof execution and production implementation retain the existing authorization boundaries.
+**Composition.** For the same P, source, direction, input domain, delegate assumptions and one-call Q, check Encode and Decode independently. Every success must be permitted. With sufficient budget all mandatory cases must succeed. Check required rejection and recovery, including budget exhaustion where applicable. Compare the contractual observations at each boundary, including presence, bytes or justified canonicalization, exact k and unit, retained evidence, first error and offset, logical charges through failure and absence of partial publication. Internal c supplies no caller Context. Exclude procedures and opaque delegate internals unless separately justified. §4 limits round-trip claims.
+
+An end-to-end conclusion for a delivered artifact depends on A0 evidence and compatible A1–A5 results over the claimed scope. Identify gaps instead of silently shrinking that scope. Record each change against the [existing obligations](traceability/TRACEABILITY.md#assurance-map) and recheck affected dependents. A shorter spelling belongs in [#34](https://github.com/odango-chan/jiesheng-codec/issues/34). A rewrite still needs A3 preservation. A changed protocol decision reopens A2.
+
+<a id="language-adequacy"></a>
+#### A1 · How to establish Language adequacy
+
+Fix a Language version L and the required pattern families R, including whole compositions. For **every** r in R there must exist **one** well-formed declaration e in L that meets r for **all** admissible parameters, inputs and required directions under the stated assumptions. Parameters may vary as declared. Choosing a different declaration after seeing each input reverses the quantifiers. A2 checks a particular submitted declaration.
+
+| Review question | Evidence and possible refutation |
+|---|---|
+| A1.1 · What must be covered? | Use A0 references and the existing mapping to identify required distinctions, combinations and exclusions independently of available syntax. If only successfully loaded Schemas define R, omitted requirements disappear. |
+| A1.2 · Can the author state the distinctions? | Give typed expressions for values, presence, framing, constraints and references. Use independent primitive meanings (T2). If two cases need disjoint outcomes but every allowed expression identifies them, exhibit that pair as an expressiveness gap. |
+| A1.3 · Can they coexist? | Apply T3 to sequence, choice, repetition, nesting and shared regions. Show that every exit satisfies the next entry, each bit has the intended owner and the parent scope is restored. Two individually correct children can consume the same octet twice. |
+| A1.4 · Can each decision be made in time? | Use T4 and §6. For each direction check the scope, source and availability of selectors, counts, lengths and guards. Show a decreasing measure or a bounded decision rule. A branch located by its own unknown length needs independent evidence or a defined resolution. Rejecting an ambiguous declaration alone does not express a required case. |
+| A1.5 · Does the expression have the required meaning? | Use T5 and T6 separately at the abstract level. Check permitted results, mandatory coverage, rejection, recovery, exact consumption and costs. Include negative cases. T7 only applies on its compatible domain. An always-reject relation can satisfy success soundness vacuously. |
+| A1.6 · Does the argument cover R? | Map every family to a witness and every required composition to applicable rules with discharged premises. Use structural induction and the progress measure for arbitrary nesting or repetition in scope. List unclassified cases and missing premises. Finite examples support only their checked domain. |
+
+A1.1 fixes the target. A1.2 supplies the base cases, A1.3 and A1.4 justify the induction steps, and A1.5 checks the resulting behavior. A1.6 checks that those derivations cover the target. One failed spelling refutes that candidate. A Language gap requires ruling out the permitted alternatives or showing a missing semantic rule. Keep an unresolved search open. Minimality is a separate question.
+
+**Worked composition.** In a synthetic sequence the first octet of a value selects a branch. The branch consumes that octet and a sibling follows the value. A typed CHOICE alone covers only A1.2. Under [the selector contract](../../design/schema/encoding-rules.md), inspect within bounds without advancing, consume once in the branch, then return at the exact end. If the selector is unavailable on an empty value, the sibling cannot supply it. For Encode the selected branch must determine a consistent selector. Check both directions and the empty case before generalizing to nested sequences. This tests a composition rule without defining a second NAS Schema.
 
 ## 2. Independent specifications
 
-Let P be a fixed language/Profile version, supported constructor set, value domain, call contract, and resource budget; S a source DescriptorSet plus typed custom options and protocol metadata; I the CoreSyntax IR produced by lossless lowering; D the instantiated ProfilePlan; x a structured value; b wire bytes; c explicit per-call context.
+Fix the following notation for the [semantic contracts](../../design/schema/semantic-contracts.md) and [Rust runtime design](../../design/generic-codec/rust-runtime.md).
 
-- **EncSpec(P,S,c,x,b):** the protocol description permits sending value x as bytes b.
-- **DecSpec(P,S,c,b,x,k,r):** the protocol description permits receiving bytes b as value x, consuming exactly k units and retaining r as required.
+- P fixes the language and Profile versions, supported constructors, value domains, call rules and charging rules. Q is the budget for one call.
+- S is the source DescriptorSet with typed options and protocol metadata. I is the lowered CoreSyntax IR. D is the immutable ProfilePlan instantiated from I.
+- x is a structured value and b is a bounded wire sequence. k is the exact end position in the declared unit. r denotes information to retain or report.
+- c denotes internal facts derived from the source, plan, current input and progress. The V1 caller supplies no protocol Context. The base Codec retains SEMANTIC_ONLY metadata without evaluating it.
 
-These relations are defined from the reviewed Schema language and protocol semantics. They do not call Rust/Go functions, copy implementation control flow, or use implementation output as expected answers. Encode and Decode are independent and need not be inverses over all inputs.
+**EncSpec(P,S,c,x,b)** permits sending x as b. **DecSpec(P,S,c,b,x,k,r)** permits receiving b as x with end position k and retained or reported information r.
+
+Derive each relation from the Schema and protocol semantics independently of Rust and Go. Neither implementation control flow nor observed output defines the expected result. A receive rule may permit a representation that the sender cannot generate. Q bounds execution and the completeness claim.
 
 ## 3. Proof obligations T0–T8
 
 | Obligation | Required conclusion |
 |---|---|
-| T0 — Load fidelity and completeness | Every well-formed supported SourceContract lowers to I and instantiates to D; both stages preserve source semantics and required metadata, or reject explicitly. |
+| T0 — Load fidelity and completeness | Every well-formed supported source must yield I and then D. Each stage preserves semantics and required metadata. |
 | T1 — Well-formedness and rejection | Invalid references, ambiguous boundaries, contradictory layouts, and unsupported required semantics are rejected at the specified point. |
 | T2 — Primitive reads/writes | Bit/byte operations have correct endian/bit-order interpretation, checked bounds, non-overlapping write preservation, and explicit cursor movement. |
 | T3 — Layout composition | Sequence, choice, shared bits, repeated and nested layouts preserve regions, order, scope, boundaries, and progress. |
@@ -54,9 +79,9 @@ These relations are defined from the reviewed Schema language and protocol seman
 | T7 — Conditional round-trip and canonicalization | Prove only round-trip properties justified by send/receive domain compatibility; define canonicalization independently where byte identity is not guaranteed. |
 | T8 — Rust refinement, safety, and termination | Every Rust entry point and reachable branch corresponds to the model; all paths terminate within the stated resource contract and remain memory/bounds safe. |
 
-The Load proof boundary is explicit: SourceContract(S) is lowered to I, then instantiated as D = ProfilePlan. Prove lowering fidelity and well-formedness separately from Profile/message binding and static-plan validity. EncSpec/DecSpec remain independent semantic relations; the executable plan must preserve the source relation through both Load stages.
+Discharge T0 in two steps. For SourceContract(S) → I, prove faithful lowering and IR well-formedness. For I → D, prove valid Profile and message bindings and a valid static plan. Both steps preserve the independent send and receive relations. T1 requires explicit rejection at the specified stage when a required option is lost or a binding is ambiguous. No partial plan may be published.
 
-These obligations form one dependency graph from source contract to model semantics to Rust execution, not unrelated module checklists.
+The obligations link the source contract, model and Rust execution. Record their dependencies.
 
 ## 4. Correctness is not only round-trip
 
@@ -64,7 +89,7 @@ Separate Decode soundness, Decode completeness, Encode soundness, Encode complet
 
 Do not claim Encode(Decode(b)) = b for non-unique encodings or where receive-side skipping loses information. Do not claim Decode(Encode(x)) = x without defining value normalization and presence/default semantics.
 
-For each input and direction, independently define A(u), permitted successful observations, and E(u), permitted failures. Must-succeed inputs cannot be rejected because the current implementation fails; must-reject inputs cannot be accepted. Observations include contract-visible values/bytes, consumption boundary, retained information, error category, and permitted side effects.
+For each input u and direction, define the set A(u) of permitted successful observations and the set E(u) of permitted failures independently. Must-succeed inputs cannot be rejected because the current implementation fails; must-reject inputs cannot be accepted. Observations include contract-visible values/bytes, consumption boundary, retained information, error category, and permitted side effects.
 
 Resource budgets are contract inputs, not post-hoc descriptions. Specify input/output size, nesting depth, repeated count, and intermediate allocation limits.
 
@@ -98,12 +123,7 @@ Forward references require specified pre-read, shadow-value, or deferred-check s
 
 ## 7. Source-to-plan and Rust refinement
 
-The chain has three independently defined layers:
-1. source semantics ⟦S⟧src;
-2. normalized-plan semantics ⟦D⟧plan;
-3. Rust observations RunRust(D,u).
-
-T0 establishes source-to-plan preservation. T2–T7 establish generic model properties. T8 establishes Rust simulation/refinement and safe termination.
+For an operation input u, distinguish source meaning, IR meaning, plan meaning and Rust observations RunRust(D,u). T0 covers both Load steps. T1 covers rejection. T2–T7 establish model properties. T8 requires Rust refinement, safety and termination.
 
 Identify trusted components explicitly, including Protobuf DescriptorSet parsing and Lean/Rust interchange if outside the proved core. Do not silently assume generated Protobuf code preserves custom options.
 
@@ -127,7 +147,7 @@ A new message using existing constructors does not require reproving the engine.
 
 Useful local Lean proofs exist, but the generic top-level model, complete constructor semantics, source-to-plan theorem, and Rust refinement are not closed. PR #152 is a consolidation Draft and explicitly marks CodecModel.lean as a skeleton.
 
-Engineering-design closure is tracked separately in GitHub Issues #5–#10. This proof-plan document does not own or duplicate that task sequence. Formal proof development is deferred until the Owner accepts the complete engineering design, unless the Owner separately authorizes a bounded assurance experiment. Lean remains optional and is not an engineering-design acceptance gate.
+Issues #5–#10 track engineering design. Derive obligations and counterexamples during design. Section 16 distinguishes this work from formal proof development and production implementation.
 
 No Rust implementation is formally verified until T8 is discharged for the declared supported scope.
 
@@ -138,6 +158,7 @@ Proof planning and proof-specific instructions are maintained under `docs/verifi
 - [Formal proof instructions](AGENTS.md) define the scope and evidence rules for this proof-plan area.
 - [Generic design instructions](../../design/generic-codec/AGENTS.md) define the engineering semantic-owner hierarchy and the project-wide implementation gate.
 - [AUDIT-2026-12-28.md](reviews/AUDIT-2026-12-28.md) records the dedicated review of the current design and NAS proof baseline.
+- The [traceability ledger](traceability/TRACEABILITY.md) records T0–T8, provisional F01–F08 mappings, abstract evidence, missing Rust implementations and audit closure criteria.
 
 The 2026-12-28 audit decision is **NOT READY FOR FORMAL-DESIGN FREEZE — MAJOR CHANGES REQUIRED**. The key blocker is that the consolidated `CodecModel.lean` remains a type/contract skeleton: important semantics, support predicates, costs, and Rust refinement relations are placeholders. Existing kernel-checked Lean theorems remain valid evidence for their stated abstract models, but they do not close the whole Codec proof.
 
@@ -148,21 +169,21 @@ No proof source or runtime implementation is changed by this audit.
 
 ## 12. Synchronizing design, Schema, proofs, Rust, and tests
 
-Formal correctness depends on all artifacts describing the same contract. For each stable requirement/constructor ID, maintain one traceability row linking protocol clause/version, source DescriptorSet option, design-document section, CoreSyntax constructor, independent Load/Enc/Dec/Reject/Resource semantics, Lean theorem and assumptions, Rust module/function, and test IDs.
+For each stable requirement or constructor ID, use one [traceability row](traceability/TRACEABILITY.md). Link the protocol version and clause, DescriptorSet option, design section, CoreSyntax constructor, independent Load, Encode, Decode, rejection and resource contracts, Lean claims and assumptions, Rust module and function, and test IDs.
 
-Semantic changes follow an iterative, concurrent design loop: proposal and compatibility decision → Language contract + independent mathematical semantics + Rust implementation design → derived proof obligations and counterexamples → implementation slice (only after its applicable engineering gate) → tests and exact-head CI → cross-artifact review and ledger update. Rust implementation design is not deferred until formalization is complete; it proceeds alongside Language and semantic design. Each proposed Rust representation, state transition, ownership rule, error path and resource bound can generate new mathematical obligations. Formalization can in turn expose ambiguity and send both designs back for revision. If/when Lean is used, update its independent model and obligations without making unrelated Lean work a prerequisite for a bounded Rust slice. An explicitly authorized experiment may precede the design only when clearly marked PROTOTYPE — NOT CONTRACT; experimental behavior must not become an accepted semantic oracle.
+After a proposal and a compatibility decision, iterate on the [Language, semantics, Rust design and proof obligations](../../design/schema/language-implementation-proof.md) together. Derive preconditions, postconditions and invariants from representations, ownership, transitions, errors and resource limits. Feed counterexamples back into all affected designs.
 
-A successful test or Rust/Go match cannot resolve a disagreement in the specification. If docs, Schema, Lean, Rust, or tests disagree, stop and classify the drift; resolve it against the protocol standard and accepted Schema contract, then update every affected artifact. Code-only refactors must show that observable behavior is unchanged.
+For example, a slice can extend past its parent region. A valid slice index alone cannot justify a read. Record the parent end, the check before access, the failure cursor and a truncated test case under the same ID.
 
-The required PR checklist, authority order, compatibility rules, and artifact ownership map are defined in [AGENTS.md](../../design/generic-codec/AGENTS.md) §12. The traceability ledger is an extension of the theorem ledger, not a second tracker.
+Apply §16 before implementation. Then test the authorized change, run CI on the exact commit, review all artifacts and update the ledger. If Lean is used, synchronize the independent model and affected obligations. Unrelated Lean work does not block an authorized change.
 
+If artifacts disagree, stop and classify the discrepancy. Resolve it against the applicable standard and accepted Schema contract. Update all affected artifacts. Passing tests or matching Go cannot settle a conflict. A refactor must preserve observations.
 
-The initial cross-artifact ledger is maintained in [formal-verification/TRACEABILITY.md](traceability/TRACEABILITY.md). It records the T0–T8 baseline, provisional F01–F08 crosswalk, existing abstract proof evidence, explicit NOT_IMPLEMENTED Rust mappings, and audit-finding closure conditions. The F-unit mapping is provisional and must not be presented as proof completion.
-
+Follow [the synchronization rules](../../design/generic-codec/AGENTS.md) §12 for authority, ownership, compatibility and PR checks. The ledger extends the theorem register. Its T0–T8 baseline records provisional F01–F08 links, scoped evidence, NOT_IMPLEMENTED Rust mappings and closure criteria. A link alone establishes no proof.
 
 ## 13. Historical Core model proposal (superseded)
 
-The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.
+The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.
 
 This is a review proposal, not frozen Lean semantics. The reconciled legacy proof crosswalk is maintained in [formal-verification/TRACEABILITY.md](traceability/TRACEABILITY.md); the F01–F08 assets are reusable only within their explicitly proved abstract domains.
 
@@ -177,15 +198,15 @@ The review is author-side, not an independent third-party review. The CoreSyntax
 
 ## 15. Link to the normative mathematical semantic contracts
 
-The normative mathematical definitions are owned by [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). This document derives proof obligations from those definitions; it does not reproduce their domains, constructor rules, or operational semantics. Any semantic change must trigger an explicit impact review of the affected T0–T8 obligations and assumptions.
+The normative mathematical definitions are owned by [semantic-contracts.md](../../design/schema/semantic-contracts.md). This document derives proof obligations from those definitions; it does not reproduce their domains, constructor rules, or operational semantics. Any semantic change must trigger an explicit impact review of the affected T0–T8 obligations and assumptions.
 
 
 ## 16. Proof and implementation-design boundary
 
-This file is a proof plan, not an engineering task list or production implementation authorization. Engineering-design completion and acceptance are governed by [the generic design index](../../design/generic-codec/README.md), the repository Agent instructions, and the Owner's explicit decision.
+This proof plan grants no implementation authority. Follow the [generic design index](../../design/generic-codec/README.md), repository instructions and the Owner’s explicit decisions.
 
-Rust implementation design and feature-level formalization proceed alongside Language and mathematical semantic design. They share the same stable requirement IDs and traceability ledger. Rust design is expected to expose concrete representations, ownership, state transitions, errors and resource behavior; each creates claims to formalize. Formal analysis is expected to challenge those claims with preconditions, postconditions, invariants and counterexamples. Neither view may silently resolve an ambiguity in the other.
+**Design.** Develop the Language, independent semantics, Rust design and feature-level obligations in parallel under shared IDs. Neither code nor a proof model may silently settle a specification ambiguity.
 
-This concurrent design work does not authorize production implementation. A bounded Rust implementation slice still requires the applicable engineering design gate and explicit Owner authorization. Existing Lean artifacts remain historical or scoped evidence until their assumptions and domains are shown to match the accepted semantic contracts.
+**Formal proof.** Formal proof development normally follows Owner acceptance of the complete design. Earlier bounded assurance experiments need separate explicit approval and the label **PROTOTYPE — NOT CONTRACT**. Experimental behavior cannot define the contract. Reuse Lean evidence only after matching its assumptions and domain to the accepted semantics.
 
-Lean completion is not required to accept engineering design. Conversely, design acceptance does not imply that any T0–T8 theorem has been proved or that Rust refines the model.
+**Production.** Even a small production slice requires reconciliation of the complete generic design, independent review, explicit Owner acceptance and explicit authorization to implement. Lean completion is optional for design acceptance. Acceptance alone proves neither T0–T8 nor Rust refinement.
