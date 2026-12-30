@@ -105,6 +105,7 @@ message Row {
   optional string SKIP_ON_RANGE = 11;
   repeated uint64 MASK = 12;
   optional uint32 PRIORITY = 13;
+  repeated string SKIP_ON_CHECK = 14;
 }
 message ObjectSet {
   optional string NAME = 1;

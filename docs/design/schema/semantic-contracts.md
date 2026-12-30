@@ -111,7 +111,7 @@ Define a closed value algebra derived from the accepted Protobuf subset:
     | Bool(Bool)
     | Enum(EnumId, Int)
     | Bytes(List Octet)
-    | Text(ValidatedText)
+    | Bits(logicalLength, List Octet)
     | Message(MessageId, FieldMap)
     | Repeated(FieldId, List Value)
     | OneOf(OneOfId, BranchId, Value)
@@ -267,7 +267,7 @@ Load remains the only public loading operation. Its internal stages are Descript
 
 The symbol D in §2.4 of semantic-contracts.md and in the architecture denotes a **ProfilePlan**, not CoreSyntax Grammar or CoreSyntax IR. A ProfilePlan may contain shared message entries and reusable subplans.
 
-### 2.1.2 Plan granularity
+### 2.4.2 Plan granularity
 
 V1 Load returns one ProfilePlan, not separately compiled and duplicated plans for every message. A ProfilePlan contains at least:
 
@@ -337,7 +337,7 @@ The candidate closed grammar is:
 
     PlanNode :=
       Primitive(PrimitiveSpec)
-    | Sequence(NonEmptyList PlanNode, SequenceTailPolicy, Optional TailEdge, List ExitCheck)
+    | Sequence(List PlanNode, SequenceTailPolicy, Optional TailEdge, List ExitCheck)
     | BoundedRegion(BoundarySpec, PlanNode, TailPolicy, Optional TailEdge)
     | Choice(SelectorSpec, NonEmptyList Branch, ChoiceResult)
     | Repeat(RepeatSpec, PlanNode, ResultBinding)
@@ -396,6 +396,8 @@ These are type families. The arguments and constraints below and in §4 are mand
 
 PrimitiveSpec contains FieldId, declared value type, width/length expression and unit, signedness, scalar byte order, within-octet bit order, range/enum constraints, reserved-bit policy, and source provenance. It does not own a wire address: its parent supplies the start position. Sequence supplies its current cursor within the validated region. This prevents a Primitive's embedded absolute offset from bypassing Sequence cursor order.
 
+BitSlice carries logical size and the exact extent source (§4.2.1).
+
 For a byte sequence, use the [length and retention rules of §4.10](#minimal-core). Scalar width and signedness do not apply. A checked zero count is legal only if declared.
 
 A primitive field has no implicit default width, endian, presence, or padding rule. Presence is represented by a C4 result binding or a C6 occurrence projection.
@@ -423,7 +425,7 @@ or a typed failure:
 
     ... ⊢ enc/dec ⇓ Failure(stage,error,observation,Q')
 
-These relations describe the formal engine, not Rust. Independent protocol relations EncSpec and DecSpec are defined in §5.
+These relations describe the abstract engine. EncSpec and DecSpec in §5 describe declaration successes. Compare independent protocol requirements (§5.4) at §5.5.
 
 Every action requires a well-formed contained region and typed, scoped references. Check bounds and charge before each effect. A refused charge is a valid terminal transition with no corresponding effect. Each successful child returns the boundary required by its parent.
 
@@ -443,7 +445,13 @@ Required theorems:
 
 For signed primitives, define a specific two's-complement or protocol-specified interpretation and prove its inverse only on the declared representable range. Do not infer signedness from a Protobuf storage type alone.
 
+#### 4.2.1 C1 BitSlice
+
+Take n from the fixed declaration or exact bit allocation. Check p ≤ E and n ≤ E−p. In X use Bits(n,data), storing n div 8 plus one octet if n mod 8 is nonzero. Decode copies exactly [p,p+n) in wire order, zeroing only unused low storage bits. Encode checks size, logical length and padding, then emits exactly n bits. Return p+n. Zero preserves presence and advances nothing. Never cast the whole value to a machine integer. After entry and bounds, precharge the copy as one action with n bit steps, actual new physical coverage and required storage. Denial at p produces no partial field. A 65-bit value followed by seven bits occupies nine wire octets in total.
+
 ### 4.3 Ordered Sequence
+
+For RC1 the whole ROOT or DISPATCH invocation is Exact and octet-aligned. Decode requires K = bitLength(B). Encode cannot pad or return a partial octet. Internal calls return their actual bit end. The empty product preserves MessageId, call frame, node entry, tail policy, exit checks and their charges. Its child fold returns the entry cursor. No element progress follows from this success.
 
 For Sequence([n1,...,nk], tail), children execute in declared semantic order. If child i starts at cursor ci and consumes di bits:
 
@@ -514,7 +522,7 @@ BoundarySpec contains source expression, unit (bits or octets), origin (after pr
 
 Let evalLen(C,Env) return Known(n), Unknown(reason), or Invalid(error). Unknown is never coerced to zero.
 
-For a prefix-derived region, let h be prefix width and n the decoded prefix value. Child region is [childStart, childStart + unitScale*n), after checked multiplication/addition, and must be contained in the parent.
+For a prefix-derived region with parent bound E, let p be childStart after the prefix, i = INCLUDED_BITS and u the bit scale. Check i against the verified preceding envelope before forming b = p − i. For length L require b ≤ p ≤ E and L ≤ floor((E−b)/u). Set childEnd = containerEnd = b + u·L and require p ≤ childEnd. Only [p,childEnd) is delegated. A prefix already owned by the parent is never consumed twice.
 
 Decode reads the prefix and defines prefixEnd, childStart, childEnd, and containerEnd as distinct positions. It checks arithmetic and parent containment before executing the child under [childStart,childEnd). Let childConsumedEnd be the child's returned end.
 
@@ -553,7 +561,7 @@ Decode independently checks actual incoming fields and bounds. Preserve the rece
 For a chosen path let `p` be the initial bit position, `E` the enclosing exclusive end and `s` the certified minimum bits needed for the active suffix. Evaluate the field guard in the current instance. An inactive call consumes no bits and publishes no child value. Unknown required evidence follows the existing fault contract. For an active call prove `p ≤ E` and `s ≤ E-p` before subtraction.
 
 - **Recursive return.** The child determines a unique `q` with `p ≤ q ≤ E-s`. Resume at `q`. A minimum suffix bound only rules out impossible extents. It cannot establish `q` by itself. A repeat needs an independent progress measure.
-- **Exact return.** Let `b` be the payload start after any owned prefix, `u` the unit in bits and `n` the declared length. Check `q=b+u*n` with checked arithmetic and `p ≤ b ≤ q ≤ E-s`. The exact child closes at `q`. If the parent already consumed a prefix then `b=p` at child entry. A permitted terminal remainder uses `q=E` only under the [termination policy](encoding-rules.md#child-extent).
+- **Exact return.** Let a be the payload start after the owned prefix (a=p for an already consumed prefix). For i included bits use b=a−i and q=b+u·L as in §4.4. Require p ≤ a ≤ q ≤ E−s and return q. On send L=(q−b)/u must divide exactly and fit. For REST use the exact reserved suffix under the [framing rule](encoding-rules.md#child-extent).
 - **Shared projection.** For a partitioned block, prove pairwise disjoint owned spans and exact union over the block. Allow read-only views under the shared-bit contract. Count physical coverage once and charge actual work separately. Keep the external value predicate.
 
 Encode selects from independent evidence, measures the chosen payload and checks the prefix and suffix separately. Successful child completion stages a value and next position for the parent. On failure apply the enclosing transaction and retained-cost rules. No guessed end, partial publication or retry through another binding is allowed.
@@ -738,17 +746,17 @@ Within one parent instance, let W be the ordered sequence of completely framed o
 
 ### 4.7.2 RV-05 · Case-dependent COUNT and list endpoints · PROPOSED
 
-**Scope.** The intersection below is the direct-count case. For [mapped counts](#extent-invariant), restrict code, logical count, physical target and projected SIZE separately. Apply the iteration invariant to the physical target.
+**Scope.** Here direct count uses a physical target n. The intersection with S below applies only to direct counts proven to preserve cardinality. Otherwise omit S from D, check only the physical bounds before iteration and check SIZE against the final active X after projection, before returning. Never use an early SIZE rejection on filtered items. For [mapped counts](#extent-invariant), restrict code, logical count, physical target and projected SIZE separately. Apply the iteration invariant to the physical target.
 
 A [selector](#choice-key) row binds an item plan or no list, a send count source, a closed interval and a continuation. The count belongs to the current instance. Let w be the unsigned count width in bits, G the rule-wide interval, B the case interval (default G) and S the list SIZE interval (unconstrained when absent).
 
 ```text
-D = [0, 2^w − 1] ∩ G ∩ B ∩ S
+D = [0, 2^w − 1] ∩ G ∩ B ∩ (S if cardinalityPreserved else Nat)
 NoList ⇒ n = 0
 Selected(items) ⇒ n = physicalCount(items)
 ```
 
-Intersect a constant source with its singleton as well. A missing interval inherits its parent. An explicit [0,0] stays a singleton. A selected empty list can satisfy the count equation without satisfying D. An absence or a wrong alternative cannot be converted into an empty selected list. Resource limits may block an invocation without changing D.
+For a fixed count without a wire carrier use the uint64 domain and intersect with its singleton. A missing interval inherits its parent. An explicit [0,0] stays a singleton. A selected empty list can satisfy the count equation without satisfying D. An absence or a wrong alternative cannot be converted into an empty selected list. Resource limits may block an invocation without changing D.
 
 **Decode.** Check the received n against D before entering C6. Let p₀ be the list start, R the exclusive parent limit, a the certified minimum item width and t the minimum suffix width, all in bits. At entry to iteration i maintain the following invariant for 0 ≤ i ≤ n.
 
@@ -797,7 +805,7 @@ On success return the unique q of §4.4.2, stage a MessageId-tagged value and on
 
 ### 4.10 C1 byte sequences · former C9 OpaqueBytes
 
-PrimitiveSpec admits a byte sequence with a checked octet length n, alignment rule and retention policy alongside the fixed scalars of §4.2. Require p within the region and 0 ≤ n ≤ floor((E−p)/8) before forming q=p+8n. Resolve length and alignment under §§6–7. A remainder length needs a certified owner end and exclusive use of that span. Decode returns the ordered octets of [p,q) under that policy. Encode requires exactly n supplied octets and writes each once. No endian conversion, scalar coercion, inner validation or external call occurs.
+In addition to BitSlice (§4.2.1), PrimitiveSpec admits a byte sequence with a checked octet length n, alignment rule and retention policy alongside the fixed scalars of §4.2. Require p within the region and 0 ≤ n ≤ floor((E−p)/8) before forming q=p+8n. Resolve length and alignment under §§6–7. A remainder length needs a certified owner end and exclusive use of that span. Decode returns the ordered octets of [p,q) under that policy. Encode requires exactly n supplied octets and writes each once. No endian conversion, scalar coercion, inner validation or external call occurs.
 
 Preserve requires exact replay including leading zeros. Exposure and replay rights are separate. A retained view needs a valid immutable lifetime, otherwise copy and account for it. An authorized discard records coverage and disposition without fabricating a value or promising replay. Missing required replay data rejects Encode. For n=0 a present empty value remains distinct from absence where allowed. It gives no progress to an exhaustion loop. Converting 00 02 to integer 2 or projecting discarded input to empty loses observations.
 

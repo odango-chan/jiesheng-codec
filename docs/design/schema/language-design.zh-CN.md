@@ -29,14 +29,14 @@ message Header {
 | 宿主 | 扩展 → 类型 | 规则 |
 |---|---|---|
 | FileOptions | PROFILE → Profile | 闭包内恰有一处。VERSION 为 "RC1"，ROOT（绝对消息名）与 DISPATCH（入口 ChoiceOptions）二选一。SET 声明复用表。RESTRICTED 默认 false。 |
-| MessageOptions | SEQUENCE → bool，CHECK → repeated Check | 顺序消息标 true。纯选择包装可省 SEQUENCE。CHECK 属于顺序消息，按声明次序执行。 |
+| MessageOptions | SEQUENCE → bool，CHECK → repeated Check | 顺序消息标 true。纯选择包装（仅一个真实组且无其他槽）可省 SEQUENCE，此时直接降为 C4。有标记则另有 C2 帧。CHECK 属于顺序消息，按声明次序执行。 |
 | FieldOptions | BITS → uint32，BOOLEAN → BooleanOptions，INTEGER → IntegerOptions，BIT_STRING → BitStringOptions，OCTET_STRING → OctetStringOptions | 位宽及至多一种匹配的标量约束。bytes 必须选一种串。 |
 | FieldOptions | SEQUENCE_OF → SequenceOfOptions，CASE → uint64 | 前者与 repeated 一一对应，后者只用于内联选择成员。 |
 | FieldOptions | FRAME → Frame，WHEN → Guard，DERIVE → Derivation，LAYOUT → Layout，DELEGATE → string | 依次为局部边界、存在条件、值来源、物理布局、带版本的外部接口。 |
 | OneofOptions | CHOICE → ChoiceOptions | 仅真实组必填。 |
 | EnumOptions / EnumValueOptions | ENUMERATED → EnumeratedOptions / WIRE_VALUE → uint64 | 每个枚举一个策略，每个值一个码字。 |
 
-包不提供默认规则。导入的消息与枚举保留本身约束。使用点可增加外框、守卫或列表界。约束取交集，不覆盖内部位宽。不按最后一次赋值裁决。结构标记为假、必需分支为空、重复赋值（含聚合与子项重复）、未知 Codec 选项、参数用错位置及同一事实多来源均拒绝。未要求显式提供的开关默认关闭。显式零与 false 保留存在证据。无指定默认值的可选参数缺省时不增加规则。
+包不提供默认规则。导入的消息与枚举保留本身约束。使用点可增加外框、守卫或列表界。约束取交集，不覆盖内部位宽。不按最后一次赋值裁决。结构标记为假、必需分支为空、重复赋值（含聚合与子项重复）、未知 Codec 选项、参数用错位置及同一事实多来源均拒绝。标识符与引用不得为空。END、REST、REMAINING_BITS 选择分支时只能给 true。未要求显式提供的开关默认关闭。显式零与 false 保留存在证据。无指定默认值的可选参数缺省时不增加规则。
 
 PB 名称按固定导入和描述符身份解析。字符串中的类型用文件可见、带前导点的绝对名，表名在 Profile 内唯一，字段用区分大小写的 proto 名。路径从所在消息起，每个前导 ../ 上升一级词法消息，再用点沿唯一单值成员向下。按实际使用点仅导入显式路径。根无父项，禁止隐式搜索、列表下标、读取上一次迭代或全局查找。可选字段和分支读取须有守卫。子项只导出已完成的值和规定观察。
 
@@ -45,11 +45,11 @@ PB 名称按固定导入和描述符身份解析。字符串中的类型用文�
 
 内联 CHOICE 给 BIT_WIDTH（1–64）、BIT_OFFSET（从下一线上位起，默认 0）和可容纳且互异的 CASE。只在每个选中分支都拥有且独立定界的首载体内前瞻。分支必须消费这些位。发送对照实际载体。分支缺失、未知码或借用后继均失败。
 
-用表时给 TABLE 和唯一一套键来源。PREFIX_BITS 自己拥有一个无符号前缀。也可按列给 KEY 表达式，读取已有事实、静态常量或受界 PEEK 视图，此时位归调用者或所选分支。不得与内联 CASE 混用。入口 DISPATCH 使用 ENTRY 目标表，只取静态或线上证据，要求唯一选择。发送受根类型约束。协议方向是使用点固定事实（常量列或分表），独立于操作。
+用表时给 TABLE 和唯一一套键来源。PREFIX_BITS 自己拥有一个无符号前缀，要求恰好一列且宽度相同（1–64）。也可按列给 KEY 表达式，读取已有事实、静态常量或受界 PEEK 视图，每列恰给一个无符号表达式。数量、类型或常量范围错误在 Load 拒绝。动态列值超界在匹配（含 OTHERWISE）前拒绝。禁止截断。表达式模式下位归调用者或所选分支。不得与内联 CASE 混用。入口 DISPATCH 使用 ENTRY 目标表，只取静态或线上证据，要求唯一选择。发送受根类型约束。协议方向是使用点固定事实（常量列或分表），独立于操作。
 
 ObjectSet 要求 NAME、非空 WIDTH（各无符号列 1–64 位）和 ROW。行有唯一 ID 和可容纳的 KEY 元组，或全表唯一的 OTHERWISE。MASK 与键同维，缺省全一，按 x & mask = key 匹配，key 在掩码外必须为零。局部表谓词互斥，或所有普通行指定互异 PRIORITY，小号优先。扣除先前域后再查可达性。OTHERWISE 仅匹配完整键的补集。未命中拒绝。
 
-VALUE（默认）按组内字段号指定 MEMBER，或按绝对名指定 ENTRY，恰选一个。可选行 FRAME 只包一次正文。EMPTY 无目标无正文，要求独立保留键且 oneof 未设置。DENY 拒绝。UNSUPPORTED 在明确受限的路径上先于缺失依赖终止。SKIP 需要外层出现策略及已检查的框。无值动作无目标。保留未知项用带保留键且受界的 bytes 成员。RECEIVE_ONLY 禁发该行。别名先归到同一槽再计次。每个发送请求连同给出的键必须确定唯一可写键，并回查正向选择。不得取第一行猜测。
+VALUE（默认）按组内字段号指定 MEMBER，或按绝对名指定 ENTRY，恰选一个。可选行 FRAME 只包一次正文。EMPTY 无目标无正文，要求独立保留键且 oneof 未设置。DENY 拒绝。UNSUPPORTED 在明确受限的路径上先于缺失依赖终止。SKIP 需要外层出现策略及已检查的框。无值动作无目标。保留未知项用带保留键且受界的 bytes 成员。RECEIVE_ONLY 禁发该行。LIMIT、FIRST 和局部失败映射仅用于重复纯选择包装内的 VALUE 成员。SKIP 也要求此包装。DENY、UNSUPPORTED 和 EMPTY 不带 FRAME 或出现策略。EMPTY 必须使用保留的 KEY 来源，不能只用已消费前缀。每表至少一个可执行目标，每个可写请求有唯一可达发送键。别名先归到同一槽再计次。每个发送请求连同给出的键必须确定唯一可写键，并回查正向选择。不得取第一行猜测。
 
 ## 范围
 

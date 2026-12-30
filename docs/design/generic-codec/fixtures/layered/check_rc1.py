@@ -10,9 +10,9 @@ packet = next(f for f in files if f.name == 'packet.proto')
 profile = packet.options.Extensions[o.PROFILE]
 assert (profile.VERSION, profile.ROOT) == ('RC1', '.demo.Packet')
 rows = profile.SET[0].ROW
-assert [r.ID for r in rows] == ['alpha', 'beta', 'alias', 'other']
+assert [r.ID for r in rows] == ['alpha', 'beta', 'alias', 'pair', 'other']
 assert [r.MEMBER for r in rows[:3]] == [4, 5, 5]
-assert rows[2].RECEIVE_ONLY and rows[3].OTHERWISE and rows[3].ACTION == o.Row.SKIP
+assert rows[2].RECEIVE_ONLY and rows[4].OTHERWISE and rows[4].ACTION == o.Row.SKIP
 assert all(r.FRAME.PREFIX_BITS == 8 for r in rows)
 defs = {d.name: d for d in packet.message_type}
 p = defs['Packet']
@@ -62,3 +62,31 @@ for code in range(256):
     assert ((code >> 4) in [10,11]) == (160 <= code < 192)
     assert (code >> 5) * 32 + (code & 31) == code
 print('Finite design checks OK: 65536 rank pairs, 256 shared octets, boundary and collision controls')
+
+# Focused corrections from independent review.
+edge = defs['EdgeCases'].field
+frame = edge[2].options.Extensions[o.FRAME]
+assert (frame.PREFIX_BITS, frame.INCLUDED_BITS) == (8,8)
+sample = bytes.fromhex('02 AA FF')
+start = frame.PREFIX_BITS
+origin = start - frame.INCLUDED_BITS
+end = origin + 8 * sample[0]
+assert start <= end == 16 and (end-origin)//8 == 2
+assert sample[end//8] == 0xff and start + 8 * sample[0] != end
+assert origin + 0 * 8 < start
+assert len(spans) == 4 and len([s for s,e in spans if wire[s] in (1,2)]) == 2
+assert rows[3].SKIP_ON_CHECK[0] == defs['Pair'].options.Extensions[o.CHECK][0].ID
+failed_pair = bytes.fromhex('04 02 01 02 01 01 41')
+assert failed_pair[2] != failed_pair[3] and failed_pair[2+failed_pair[1]:] == bytes.fromhex('01 01 41')
+child = defs['Empty']
+test = child.options.Extensions[o.CHECK][0].TEST_EXPR
+assert not child.field and test.ARG[0].REF == '../flag' and test.ARG[1].U == 1
+assert [flag == test.ARG[1].U for flag in (0,1)] == [False, True]
+assert edge[4].options.Extensions[o.BIT_STRING].SIZE.RANGE.MAX == 65
+assert edge[5].options.Extensions[o.BITS] == 7
+assert 65 + 7 == 9 * 8 and ((65+7)//8)*8+7 != 72
+assert all(((128 | low) & 127) == low for low in range(128))
+assert 3 % 8 != 0 and (3 + 5) % 8 == 0
+choice = defs['Item'].oneof_decl[0].options.Extensions[o.CHOICE]
+assert list(profile.SET[0].WIDTH) == [choice.PREFIX_BITS] != [4]
+print('RC1 targeted controls OK: included length, projection, local check, empty product, bit slice, root, key width')

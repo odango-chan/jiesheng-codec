@@ -40,13 +40,7 @@ protoc -I. -I/usr/include --include_imports --descriptor_set_out=/tmp/packet.pb 
 
 修改 Schema 前，必须先使用现有 Schema 检验通用设计。为 833 条规则注册表中的每个影响线缆格式的自定义选项、消息/字段元数据和规则负载建立源到 CoreSyntax 映射。包括条件、外部上下文依赖、Layout Step、长度/计数推导、Placement、委托、一致性、固定/保留/共享位区域、Discriminator 和方向规则。
 
-每个项目归入以下一种状态：
-1. 直接表达；
-2. 通过确定性、无损的 Load 规范化表达；
-3. 需要新增通用构造器或精确扩展；
-4. 在已知边界内明确委托；
-5. 明确不支持/不完整，并 fail closed；
-6. 已验证的 Schema 缺陷。
+按[推导 §15.3](derivation-and-instantiation.zh-CN.md)分别记录源正确性与处理方式。Defective 和 Generic gap 可以并存。
 
 不能因为选项字段存在或 Load 成功就推断已支持。只有 Load、Decode、Encode、拒绝、资源和组合语义都定义后，某规则类型才算有设计支持。
 

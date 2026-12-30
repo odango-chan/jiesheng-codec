@@ -364,7 +364,7 @@ Preserve the known limitations:
 - A complete NAS binary Decode/Encode Runtime has not been implemented.
 - rights_status remains review-required.
 
-Detailed counts, references, and rule/step mappings are owned by [Grammar Coverage](grammar-coverage.md). Per-item disposition and readiness for the pinned NAS instance are owned by [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md). This document does not duplicate those details.
+[Grammar Coverage](grammar-coverage.md#support) owns the constructor matrix. Use [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md) for the pinned inventories and dispositions.
 
 ## 11. How to read the current NAS mapping
 
@@ -417,7 +417,7 @@ Each edge requires independent evidence:
 | Schema → CoreSyntax | Lossless, deterministic, type-correct lowering; unsupported items explicitly rejected |
 | CoreSyntax → ProfilePlan | Correct binding of message identity, parameters, references, Scope, boundaries, and provenance |
 | CoreSyntax composition | Preservation of boundaries, ownership, fact availability, progress, and resource invariants |
-| ProfilePlan → DecSpec/EncSpec | Each direction independently satisfies its protocol contract |
+| ProfilePlan → DecSpec/EncSpec | Preserve declared behavior in each direction (A6). Compare with independent requirements at A4. |
 | Specification → Rust | Rust state transitions refine the abstract contract |
 | Specification → tests/proofs | Positive, negative, boundary, composition, and required formal obligations cover the declared scope |
 
@@ -452,7 +452,7 @@ This document is the sole owner of the end-to-end derivation workflow from proto
 |---|---|---|
 | [Architecture](architecture.md) | Goals, lifecycle, components, and phase gates | Supplies system boundaries |
 | [Schema Contract](schema-contract.md) | Descriptor, options, provenance, Load inputs, normalization constraints | Defines Schema input contract |
-| [Grammar Coverage](grammar-coverage.md) | Source counts, rule/step inventories, lowering coverage | Supplies detailed inventory |
+| [Grammar Coverage](grammar-coverage.md) | Constructor and composition coverage | Supplies joint premises |
 | [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md) | Per-item mapping, disposition, and readiness for pinned NAS source | Supplies protocol-instance evidence |
 | [Semantic Contracts](../schema/semantic-contracts.md) | CoreSyntax types, constructor semantics, composition, independent relations | Defines exact target syntax meaning |
 | [NAS Framing](../../validation/nas/nas-framing.md) | NAS framing facts, boundaries, and examples | Supplies outer-frame facts |

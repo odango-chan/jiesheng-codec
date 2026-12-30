@@ -11,8 +11,8 @@
 | ENUMERATED | 枚举声明 ENUMERATED.REJECT_UNKNOWN true。BITS 1…64。互异 PB 编号与显式且可容纳的 WIRE_VALUE 码一一对应。 | 对象 1 → 码 5。拒绝未映射码 1 和未知 PB 编号。 |
 | BIT STRING | bytes 上 BIT_STRING 配 SIZE.FIXED n。变长用 codec.BitValue，含 bit_length n、bytes data，另需受界范围。 | n=3 时 A0 发 101，A1 填充非法。 |
 | OCTET STRING | bytes 配 OCTET_STRING。SIZE 数八位组。固定或独立定界。不透明内容逐位保留。 | FIXED 0 可传空值。余量不足整八位组则失败。 |
-| SEQUENCE | 消息按声明顺序取积，真实 oneof 整组占一个位置。带标记的空消息是单值，降为带消息身份的零位常量。 | 大字段号可在小号前。无隐式填充。 |
-| SEQUENCE OF | repeated T 配 SEQUENCE_OF。元素约束逐项应用。SIZE 数激活后的投影值。 | COUNT 1 获准跳过后可保留零项。此时 SIZE.MIN 1 失败。 |
+| SEQUENCE | 消息按声明顺序取积，真实 oneof 整组占一个位置。带标记的空消息是单值，降为保留身份、作用域及检查的空 C2。 | 大字段号可在小号前。无隐式填充。 |
+| SEQUENCE OF | repeated T 配 SEQUENCE_OF。元素约束逐项应用。SIZE 数激活后的投影值。 | COUNT 1 获准跳过后可保留零项。此时 SIZE.RANGE.MIN 1 失败。 |
 | CHOICE | 真实 oneof 配 CHOICE。带标签和类型，选中的默认值也保留标签。显式 EMPTY 行独立保留键。 | 必需组未选、EMPTY 携带载荷均非法。 |
 
 无符号域为 [0,2ʷ−1]，有符号域为 [−2^(w−1),2^(w−1)−1]。检查后才把 x 模 2ʷ 发出。有符号接收最高位为一时减 2ʷ。INTEGER 选择恰一种匹配的单点或区间。无 INTEGER 的无符号值使用整个位宽。需区分保留码时显式用 DENY、EMPTY、仅接收或原值行。REJECT_UNKNOWN false 本身不能说明如何保留。位串恰存 ceil(n/8) 字节，高位在前，未用低位清零。长度成员为对象元数据。

@@ -365,7 +365,7 @@ Decode 不能从“还剩字节”推断可选字段存在。Encode 不能仅凭
 - 完整 NAS 二进制 Decode/Encode Runtime 尚未实现；
 - rights_status 仍为 review-required。
 
-详细数量、引用关系和规则/步骤映射由 [Grammar Coverage](grammar-coverage.md) 及其源清单负责；NAS 每条源定义的处置和就绪状态由 [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md) 负责。本文不复制其逐条明细。
+[语法覆盖](grammar-coverage.zh-CN.md#support)负责构造矩阵。固定清单与处置见 [NAS 映射](../../validation/nas/nas-schema-mapping.zh-CN.md)。
 
 ## 11. 现有 NAS 映射表应如何阅读
 
@@ -418,7 +418,7 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 | Schema → CoreSyntax | 转换无损、确定、类型正确；不支持项明确拒绝 |
 | CoreSyntax → ProfilePlan | 消息身份、参数、引用、Scope、边界和来源绑定正确 |
 | CoreSyntax 组合 | 组合保持边界、所有权、事实可用性、进展和资源不变量 |
-| ProfilePlan → DecSpec/EncSpec | 两个方向分别满足独立协议合同 |
+| ProfilePlan → DecSpec/EncSpec | 双向保持声明行为（A6），在 A4 比较独立协议要求。 |
 | 规格 → Rust | Rust 状态转换精化抽象合同 |
 | 规格 → 测试/证明 | 正向、负向、边界、组合和必要的形式化义务覆盖声明范围 |
 
@@ -453,7 +453,7 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 |---|---|---|
 | [Architecture](architecture.md) | 目标、生命周期、组件和阶段门禁 | 提供系统边界 |
 | [Schema Contract](schema-contract.md) | Descriptor、选项、来源、Load 输入和规范化约束 | 定义 Schema 输入合同 |
-| [Grammar Coverage](grammar-coverage.md) | 源分类数量、规则/步骤清单和 Lowering 统计 | 提供完整分类明细 |
+| [Grammar Coverage](grammar-coverage.md) | 构造与组合覆盖 | 提供联合前提 |
 | [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md) | 固定 NAS 源实例的逐项映射、处置和就绪状态 | 提供协议实例证据 |
 | [Semantic Contracts](../schema/semantic-contracts.zh-CN.md) | CoreSyntax 类型、构造器语义、组合及独立关系 | 定义目标语法的精确含义 |
 | [NAS Framing](../../validation/nas/nas-framing.md) | NAS 外框、边界和具体示例 | 提供外框事实 |
@@ -521,7 +521,7 @@ NEWNAS 是第二个 Schema 实例验证对象，不替代 NAS，也不等同于 
 
 ## 15.6 双向完整性检查
 
-追踪不只检查“每条已提取需求是否找到 Schema/ProfilePlan”，还必须反向检查：标准适用范围内的规范性要求是否全部提取；Schema 是否遗漏、误译或无依据增加线上语义；是否存在没有规范依据的源描述、冲突或多余默认；每个 CoreSyntax IR 节点能否追溯到源描述或明确派生规则；IR 到 ProfilePlan 的消息入口、参数、作用域、共享子结构和边界是否正确绑定；Decode/Encode 是否分别满足协议允许域、输出域和拒绝域。
+追踪不只检查“每条已提取需求是否找到 Schema/ProfilePlan”，还必须反向检查：标准适用范围内的规范性要求是否全部提取；Schema 是否遗漏、误译或无依据增加线上语义；是否存在没有规范依据的源描述、冲突或多余默认；从 Schema 到 CoreSyntax IR 的转换是否确定、无损且类型正确；每个 CoreSyntax IR 节点能否追溯到源描述或明确派生规则；IR 到 ProfilePlan 的消息入口、参数、作用域、共享子结构和边界是否正确绑定；Decode/Encode 是否分别满足协议允许域、输出域和拒绝域。
 
 完整追踪键为：Requirement ID → Standard Clause → Schema Source → Lowering Rule → CoreSyntax IR Node → ProfilePlan/MessageEntry → EncSpec/DecSpec → Rust Contract → Tests/Proof。反向检查必须报告孤立源项、孤立 IR 节点、未覆盖需求和无依据派生项。
 

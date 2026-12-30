@@ -40,7 +40,7 @@ This is a structurally comprehensive Schema, not a completed Codec runtime. The 
 
 The generic design must be tested against the existing Schema before changing that Schema. Create a source-to-CoreSyntax mapping for every wire-affecting custom option, message/field metadata item, and rule payload in the 833-rule registry. Include conditions, external-context dependencies, layout steps, length/count derivation, Placement, delegation, consistency, fixed/spare/shared bit regions, discriminators, and direction-specific rules.
 
-Classify each item as: (1) directly represented; (2) represented after deterministic, lossless Load normalization; (3) requiring a new generic construct or precise extension; (4) intentionally delegated with known boundary; (5) explicitly unsupported/incomplete and rejected fail-closed; or (6) a verified Schema defect.
+Use [derivation §15.3](derivation-and-instantiation.md) for both independent axes. Defective and Generic gap can coexist.
 
 Do not infer support from the existence of an option field or successful Load. A rule kind is supported only when its Load, Decode, Encode, rejection, resource, and composition semantics are defined.
 

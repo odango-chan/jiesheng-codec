@@ -71,7 +71,7 @@ The source contract defines nine rule kinds:
 |---|---|---|
 | CONDITIONAL | Condition / Presence | Are expression types, dependencies, direction, and unavailable-fact behavior represented without NAS-specific logic? |
 | ELEMENT_LAYOUT | Sequence / Nested / Repeat / Length / Choice / Delegate | Can ordered steps, nested blocks, repeated elements, and explicit termination be normalized compositionally? |
-| PLACEMENT | Placement / positioned regions | Are anchors, segment order, shared-octet behavior, and exact boundaries expressible? |
+| PLACEMENT | C2 + C3 / masks | Are anchors, segment order, shared-octet behavior, and exact boundaries expressible? |
 | LENGTH_WIDTH | Primitive / Length | Can width selection and discriminator-dependent cases be represented as typed parameters? |
 | ALTERNATE_IEI | Choice / Dispatch | Can primary and alternate wire selectors be represented without an IEI-specific core branch? |
 | COUNT | Count / Repeat | Can count source, case selection, and list association be expressed generically? |
@@ -148,7 +148,7 @@ The Registry v8 embedded in `examples/NAS/schema/nas_rules.proto` contains 833 r
 | DELEGATED_STRUCTURE | 115 | Bounded Delegate / OpaqueBytes | 113 are marked DELEGATED with boundary_known=true; two are INCOMPLETE with boundary_known=false. Do not equate a known boundary with validated inner contents |
 | LENGTH_DERIVATION | 82 | Length + measured region + origin/inclusion policy | Normalize candidate; length origin, included bytes, units, width and parent bound must be explicit |
 | COUNT | 28 | Count + Repeat | Normalize candidate; count source and list association must be explicit |
-| PLACEMENT | 10 | Placement + region/segment ownership | Generic capability candidate; shared-octet and segment overlap/gap semantics need review |
+| PLACEMENT | 10 | C1–C4, C6 | Check each actual ownership partition under #7 |
 | ALTERNATE_IEI | 8 | Dispatch alias / selector normalization | Normalize candidate; applies to receive selection and must define Encode's primary selector |
 | LENGTH_WIDTH | 3 | Length-width selection | Normalize candidate; selector, direction, default and missing-case behavior must be explicit |
 | CONSISTENCY | 2 | Cross-field relation / value constraint | Unresolved ownership between Load, Encode, Decode and higher-level semantic validation |
@@ -170,7 +170,7 @@ The inventory covers nine observed frame shapes across 669 rows. It includes a t
 | NAS frame shape | Rows | Essential wire behavior | Abstract semantic candidate |
 |---|---:|---|---|
 | T | 0 in current row inventory | Identifier-only occurrence | Dispatch/presence; no value payload |
-| V-1 | 102 | Two fields share one octet; bit ownership selects a nibble | Sequence of bit fields / shared Placement |
+| V-1 | 102 | Two fields share one octet; bit ownership selects a nibble | Sequence of bit fields / shared masks |
 | V-3 | 175 | Fixed-width value, no tag or length | Fixed-width primitive |
 | V-tail | 1 | Value consumes the declared remaining parent region | Bounded remainder / explicit tail policy |
 | TV-1 | 35 | Tag and value share an octet | Tagged selector + bit field |
@@ -193,10 +193,10 @@ This inventory demonstrates why “ASN.1-inspired” must describe the abstract 
 | Optional IE | O | Dispatch by tag. Absence consumes zero bytes. | Retain sender conditions separately. |
 | Conditional IE | C | Recognize the actual tag and check the scope of static conditions separately. | Preserve condition direction and provenance. |
 | Repeated IE/list | SequenceOf-like repetition, not necessarily ASN.1 SEQUENCE OF semantics | Count-, marker-, or parent-end termination; enforce progress and preserve order | Candidate mapping; each termination mode requires separate contract |
-| V / TV / shared half-octet | BitString / fixed-width scalar | Absolute bit coordinates, MSB convention, shared-octet ownership | Framing examples exist; full Placement composition review pending |
+| V / TV / shared half-octet | BitString / fixed-width scalar | Absolute bit coordinates, MSB convention, shared-octet ownership | Check each actual use under #7 |
 | TLV / TLV-E / LV / LV-E | Length-delimited field | Prefix width, big-endian interpretation, measured contents, parent containment | Framing examples exist; generic Length/BoundedRegion contract remains proposed |
 | Alternate IEI | Selector alias / dispatch normalization | Accept declared alternate selector on Decode; emit prescribed primary selector on Encode | 8 registry rules; exact message-scoped alias behavior required |
-| Placement segments/trailers | Layout metadata, not an ASN.1 type constructor | Anchor resolution, segment order, ownership, holes, overlap and exact end | 10 rules; generic gap/overlap policy still needs closure |
+| Placement segments/trailers | Layout metadata, not an ASN.1 type constructor | Anchor resolution, segment order, ownership, holes, overlap and exact end | 10 rules, apply RC1 §4.8 per use in #7 |
 | Delegated payload | OpaqueBytes or bounded Delegate | Exact handoff region, retention, and whether the delegate must consume all bytes | 113 source-declared boundary-known rules; two incomplete rules; no claim of inner semantic validation |
 | Unknown optional IE | Unknown extension/opaque field, if protocol contract permits | Preserve bytes, order and identity/selector as required; otherwise reject explicitly | Must be traced per message/profile; not inferable from a generic Unknown field |
 | Security-protected NAS envelope | Envelope + bounded opaque payload | Separate outer header/sequence number/security fields from payload boundary | Existing source metadata; protected-payload interpretation is a separate layer |
@@ -205,13 +205,13 @@ This inventory demonstrates why “ASN.1-inspired” must describe the abstract 
 
 #### Message table Presence and observed occurrence
 
-[TS 24.007 V19.3.0 §11.2.5](https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.03.00_60/ts_124007v190300p.pdf#page=117) defines M, C and O. [TS 24.501 V19.6.2 §8.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=780) uses these classes. Preserve the table entry under [source contract §3](../../design/generic-codec/schema-contract.md). Declare it once per occurrence. Shorthand must recover the class uniquely.
+[TS 24.007 V19.3.0 §11.2.5](https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.03.00_60/ts_124007v190300p.pdf#page=117) defines M, C and O. [TS 24.501 V19.6.2 §8.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=780) uses these classes. Preserve the table entry under [NAS framing](nas-framing.md). Declare it once per occurrence. Shorthand must recover the class uniquely.
 
 - **M · Mandatory**. The sender includes the IE. The receiver diagnoses a missing mandatory IE on detecting absence.
 - **C · Conditional**. Record sender conditions and the receiver's message-local static conditions separately. These can establish missing or unexpected occurrences. Source both static conditions independently. They need not be complements.
 - **O · Optional**. A procedure can still require the sender to include the IE. Presence or absence alone cannot trigger those presence errors. An encountered IE still needs its declared framing.
 
-Separate protocol diagnosis from subsequent procedure actions. Keep source relations such as `NECESSARY_ONLY` without adding another set of Presence labels. See [condition relations §6.1](../../design/generic-codec/grammar-coverage.md).
+Separate protocol diagnosis from subsequent procedure actions. Keep source relations such as `NECESSARY_ONLY` without adding another set of Presence labels. See [condition relations §6.1](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/design/generic-codec/grammar-coverage.md).
 
 #### Pinned snapshot cross-check
 
@@ -292,7 +292,7 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 
 With `libprotoc 37.0`, the decoded Descriptor retains M/LV, O/TV (33), C/TV (18) and both references. Bare `[(nas.M)]` fails. The compiler accepts M and O together. In a separate experiment with a `oneof` inside `Format`, split assignments to `(nas.O).tv` and `(nas.O).tlv` left only the latter in the Descriptor. Independent `optional` members preserve both for rejection.
 
-Apply [Schema contract §3.3](../../design/generic-codec/schema-contract.md) to each classified IE. Require one of M/C/O and one format. V and LV require true. Test tag presence separately from its allowed range. C needs a resolvable condition reference. O may retain one. Resolving the reference does not grant permission to execute it.
+Apply [NAS framing](nas-framing.md) to each classified IE. Require one of M/C/O and one format. V and LV require true. Test tag presence separately from its allowed range. C needs a resolvable condition reference. O may retain one. Resolving the reference does not grant permission to execute it.
 
 An isolated Descriptor check matched 13 expected outcomes. 6 shapes passed, including an explicit zero tag for presence testing only. 7 failed the check — missing class, mixed classes, empty format, false flag, two formats in one literal, two split formats and C without a reference. This checked reference shape only. Registry resolution, IE validity and production Load remain untested.
 
@@ -321,7 +321,7 @@ The first pass identifies the following design questions. They are not automatic
 | NAS-GAP-03 | Wire-executable conditions vs SEMANTIC_ONLY applicability metadata | Define Load validation and lossless retention; never require caller Context for the base Codec; keep higher-level procedure validation separate |
 | NAS-GAP-04 | Multiple length forms and origins | Define measured region, prefix inclusion, origin, unit, width selection, checked arithmetic and parent containment |
 | NAS-GAP-05 | Repetition with count/marker/end | Define termination mode, progress, empty-element policy, count agreement and tail handling |
-| NAS-GAP-06 | Placement and trailers | Define coordinate frames, anchors, segment ownership, holes, mutually exclusive overlap and exact parent consumption |
+| NAS-GAP-06 | Placement and trailers | Verify each actual use against the RC1 ordered layout contract |
 | NAS-GAP-07 | Unknown/alternate IE handling | Define per-profile receive acceptance, preservation, ordering and Encode selector policy |
 | NAS-GAP-08 | Delegated payloads | Define exact handoff boundary, retention, delegate contract and full-consumption/remainder policy |
 | NAS-GAP-09 | Consistency rules | Decide which relations are static Load checks, structural Encode/Decode checks, or higher-layer protocol validation |
@@ -329,7 +329,7 @@ The first pass identifies the following design questions. They are not automatic
 
 #### NAS-GAP-05 and NAS-GAP-06 — termination and trailer order
 
-Flatten nested steps in declaration order within each [Registry v8](../../../examples/NAS/schema/nas_rules.proto) layout. Count a referenced layout only in its own definition. The 205 layouts have 905 steps across seven of nine declared kinds. See [the step inventory](../../design/generic-codec/grammar-coverage.md). Of 80 repetitions, 53 use `CONTAINER_END`, 26 use `ELEMENT_COUNT` and 1 uses `NEXT_MARKER`.
+Flatten nested steps in declaration order within each [Registry v8](../../../examples/NAS/schema/nas_rules.proto) layout. Count a referenced layout only in its own definition. The 205 layouts have 905 steps across seven of nine declared kinds. See [the step inventory](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/design/generic-codec/grammar-coverage.md). Of 80 repetitions, 53 use `CONTAINER_END`, 26 use `ELEMENT_COUNT` and 1 uses `NEXT_MARKER`.
 
 - Only `ExtendedCagInformationListEntry.cag_ids` has a container-end repeat followed by further non-END steps in the same flattened layout. When `lci=1` and `caili=1`, use `length_of_cag_id_list` to bound the first list. Using the entire entry would consume the next length and list. Test zero as a negative case when this length is present.
 - In `R-EPCO-CONTAINER-LAYOUT`, inspect two octets at an item boundary against eight markers. On a match such as `0x0023`, stop before the marker. Let `additional_parameters` consume it once. Test one remaining octet without reading across the parent limit.
@@ -377,7 +377,7 @@ Keep three decisions distinct in the candidate source contract.
 
 #### Remaining nine placements — evidence by owner
 
-**Proposed.** Apply [Schema contract §5](../../design/generic-codec/schema-contract.md) to the preceding order inventory. The two LADN cases below have an initial static comparison of outer offsets. Preserve source placement records for traceability. No case authorizes automatic removal.
+**Proposed.** Apply [ordered segments](../../design/schema/semantic-contracts.md#placement-invariant) to the preceding order inventory. The two LADN cases below have an initial static comparison of outer offsets. Preserve source placement records for traceability. No case authorizes automatic removal.
 
 | Owner and TS 24.501 clause | Evidence and remaining decision |
 |---|---|
@@ -397,7 +397,7 @@ Keep three decisions distinct in the candidate source contract.
 
 #### Step 7 decision — can the source omit Placement?
 
-**Proposed for the ten v8 rules only.** Every rule orders contiguous segments after a block. All ten have a candidate sequential representation. No example requires a separate author-facing keyword for a trailer. This conclusion concerns positions. It gives no permission to delete the pinned rules or remove [C7](../../design/generic-codec/grammar-coverage.md) from the generic model. C7 still describes projections onto a shared region and other positioned fields.
+**Position evidence for ten cases.** Contiguous segments follow the block and admit [ordered composition](../../design/schema/semantic-contracts.md#six-layout). Shared bits use C1, C2 and C4. C7 is historical. No snapshot deletion or proven migration follows.
 
 Take the cursor immediately after the selected block as the first segment start. A skipped block returns its incoming cursor. Each active segment advances it by its checked width exactly once. Fields sharing one octet divide its bits and advance together. A missing segment has no field binding. A present zero-length segment can still have one. These rules give the same successive starts as an ordered list of adjacent segments by induction. The argument requires identical guards, widths, masks, limits and tail policy. It fails for an unaccounted gap, a nonlocal target or a second writer.
 
@@ -448,7 +448,7 @@ Section 4.1.7 links every rule to a structural origin and checks all message tab
 
 | Extract | Key and interpretation |
 |---|---|
-| [833 rules](schema-rules-v8.csv) | `rule_id` in `nascodec.v1.nas_file.rules`. Owners and outgoing rule references are separate. Constructor candidates follow [R1–R9](../../design/generic-codec/grammar-coverage.md). |
+| [833 rules](schema-rules-v8.csv) | `rule_id` in `nascodec.v1.nas_file.rules`. Owners and outgoing rule references are separate. Constructor candidates follow [R1–R9](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/design/generic-codec/grammar-coverage.md). |
 | [669 occurrences](schema-fields-v8.csv) | `field_path` in `ca.protocol.nas.v1` and sibling field number. Encoding order, field identity, primary IEI and aliases are separate. See [framing checks](nas-framing.md). |
 | [2,148 origin/rule pairs](schema-paths-v8.csv) | One structural witness per origin and rule. `[]` marks repetition. `@R-…` records a dependency through a registry rule. Lists in the other extracts use a vertical bar. |
 

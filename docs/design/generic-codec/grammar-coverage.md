@@ -71,6 +71,13 @@ Apply the union of the A3 columns to each interaction, with [Local, Link and Ran
 
 Receive the first line. Flags 3 require a present zero here. Body spans octets [3,17). Commit four physical observations, two kept values (41 and 0) and two excluded spans [10,13), [13,16) with reasons in R. K = 144 bits. Send the projection in retained order to obtain the last line. Supplying two beta values fails. Replace the first beta value with 08 and neither beta survives. Replace the last byte with 04 and the exit check rolls everything back. L=0D excludes FF. L=10 hex exceeds the input. Neither permits searching for the next tag.
 
+### Boundary checks for the same rules
+
+- For 02 AA FF with an eight-bit prefix including itself, b=0, payload starts at 8 and ends at 16. FF belongs to the successor. A zero prefix cannot cover the included bits.
+- On the first packet line SIZE.FIXED 2 would pass after four framed items. SIZE.FIXED 4 fails after projection. Never swap the two counts.
+- In the same list, 04 02 01 02 01 01 41 has a failed pair check followed by alpha. The framed item is skipped and alpha remains. Without the local check binding the call fails. Sending the unequal pair always fails.
+- The empty child in EdgeCases still checks its parent. With flag zero its zero-width exit fails and no bits are published.
+
 ## Placement decision
 
 For each active path take the single predecessor return as anchor, including the unchanged cursor for an empty block. Assign each active segment to the next slot or explicit spare, and fold [§4.4.4](../schema/semantic-contracts.md#placement-invariant). Require exact child return or declared remainder. At joins disjoint guards may reuse bits. No second writer, silent gap or cursor reset. Decode may borrow a bounded view. Encode verifies the same partition against actual writes. An atomic octet cannot be split into two charged reads on a four-bit input. GROUP_BITS retains the single acquisition.

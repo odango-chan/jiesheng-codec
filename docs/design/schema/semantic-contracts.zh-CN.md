@@ -114,7 +114,7 @@ Value :=
 | Bool(Bool)
 | Enum(EnumId, Int)
 | Bytes(List Octet)
-| Text(ValidatedText)
+| Bits(logicalLength, List Octet)
 | Message(MessageId, FieldMap)
 | Repeated(FieldId, List Value)
 | OneOf(OneOfId, BranchId, Value)
@@ -264,7 +264,7 @@ Plan 不得包含未解析源引用、无类型偏移、重复身份键、未知
 
 semantic-contracts.md §2.4 中的 D 统一表示 **ProfilePlan**，不表示 CoreSyntax Grammar 或 CoreSyntax IR。该 Plan 可以包含共享的消息入口和可复用子计划。
 
-### 2.1.2 Plan 的粒度
+### 2.4.2 Plan 的粒度
 
 V1 的 Load 输出是一个 ProfilePlan，而不是每个消息单独重复编译的独立 Plan。ProfilePlan 至少包含：
 
@@ -335,7 +335,7 @@ Load 完备性以 SourceWF 和有限支持 Profile 为前提，不要求接受�
 ```
 PlanNode :=
   Primitive(PrimitiveSpec)
-| Sequence(NonEmptyList PlanNode, SequenceTailPolicy, Optional TailEdge, List ExitCheck)
+| Sequence(List PlanNode, SequenceTailPolicy, Optional TailEdge, List ExitCheck)
 | BoundedRegion(BoundarySpec, PlanNode, TailPolicy, Optional TailEdge)
 | Choice(SelectorSpec, NonEmptyList Branch, ChoiceResult)
 | Repeat(RepeatSpec, PlanNode, ResultBinding)
@@ -395,6 +395,8 @@ outputOrder = Declared | CheckedInput | Canonical
 
 PrimitiveSpec 包含 FieldId、声明值类型、宽度/长度表达式及单位、有无符号、标量字节序、Octet 内位序、范围/枚举约束、保留位策略和源来源。Primitive 本身不拥有线上地址：起始位置由父节点提供。Sequence 在已验证的区域内提供当前 Cursor。这样可以防止 Primitive 内嵌绝对偏移绕过 Sequence 的 Cursor 顺序。
 
+BitSlice 带逻辑大小和精确范围来源（§4.2.1）。
+
 字节序列使用[§4.10 长度与保留规则](#minimal-core)。标量宽度及符号性不适用。仅在声明允许时接受已检查的零计数。
 
 Primitive 字段没有隐式默认宽度、字节序、Presence 或 Padding 规则。Presence 必须由 C4 结果绑定或 C6 出现投影表达。
@@ -424,7 +426,7 @@ D ; C ; R ; p ; B ; Q ⊢ dec ⇓ Success(X,K,Ret,Q')
 
 `... ⊢ enc/dec ⇓ Failure(stage,error,observation,Q')`
 
-这些关系描述形式化引擎，不是 Rust 实现。独立协议关系 EncSpec 和 DecSpec 在 §5 定义。
+这些关系描述抽象引擎。§5 的 EncSpec 和 DecSpec 描述声明允许的成功结果。独立协议要求见 §5.4，在 §5.5 比较。
 
 每个动作要求区域良构且被包含，引用有类型且在作用域内。执行效果前检查边界并计费。预扣被拒是合法终止转移，不产生对应效果。每个成功子节点返回父节点要求的边界。
 
@@ -444,7 +446,13 @@ Encode 将独立定义的 `bits_BE(n,w)` 写入 [p,p+w)。Decode 读取这些位
 
 有符号 Primitive 必须定义特定二进制补码或协议规定的解释，并仅在声明的可表示范围内证明逆性质。不得仅根据 Protobuf 存储类型推断有符号性。
 
+#### 4.2.1 C1 BitSlice
+
+从定长声明或精确的位分配取 n。检查 p ≤ E 且 n ≤ E−p。X 用 Bits(n,data)，存 n div 8 个八位组，n mod 8 非零时再加一个。接收按线序只复制 [p,p+n)，仅将存储末尾未用低位清零。发送检查大小、逻辑长度与填充，只输出 n 位。返回 p+n。零保留存在性且不推进。不得强转整个值为机器整数。进入并检查边界后，把复制作为一次动作预扣 n 位工作量、实际新增物理覆盖及所需存储。在 p 拒付不产生部分字段。65 位值后接七位，线上总计九个八位组。
+
 ### 4.3 有序 Sequence
+
+RC1 的 ROOT 或 DISPATCH 整次调用为 Exact 且按八位对齐。接收要求 K = bitLength(B)。发送禁止补齐或返回残缺八位组。内部调用返回实际位终点。空积保留 MessageId、调用帧、节点进入、尾策略、退出检查和费用。子项折叠返回入口游标。这次成功不能证明元素有进展。
 
 对于 `Sequence([n1,...,nk], tail)`，子节点按声明的语义顺序执行。若第 i 个子节点从 Cursor (c_i) 开始并消耗 (d_i) 位：
 
@@ -522,7 +530,7 @@ BoundarySpec 包含源表达式、单位（Bit 或 Octet）、原点（长度前
 
 `evalLen(C,Env)` 返回 Known(n)、Unknown(reason) 或 Invalid(error)。Unknown 不能转换成 0。
 
-对前缀派生 Region，设 (h) 为前缀宽度、(n) 为解码的前缀值。子 Region 为 [childStart, childStart + unitScale×n)，必须先检查乘法/加法，再验证其位于父 Region 内。
+父上界为 E，前缀之后的 childStart 记为 p，i = INCLUDED_BITS，u 为每单位位数。先核验 i 在已确认的前段内，再求 b = p − i。长度 L 要求 b ≤ p ≤ E 且 L ≤ floor((E−b)/u)。置 childEnd = containerEnd = b + u·L，要求 p ≤ childEnd。仅移交 [p,childEnd)。父项已拥有的前缀不得再消费。
 
 Decode 读取前缀，并分别确定 prefixEnd、childStart、childEnd、containerEnd。执行子节点前先检查算术和父边界。子节点在 [childStart,childEnd) 中执行，并返回 childConsumedEnd。
 
@@ -565,7 +573,7 @@ Decode 独立检查实际收到的字段及边界。保留 DecSpec 要求的接�
 对选定路径，令 `p` 为初始位位置，`E` 为外层排他终点，`s` 为活动后缀所需最小位数。在当前实例求值字段守卫。未激活的调用不消费位，也不发布子值。必需证据未知时遵循既有故障合同。活动调用须在减法前证明 `p ≤ E` 和 `s ≤ E-p`。
 
 - **递归返回。** 子项确定唯一 `q`，满足 `p ≤ q ≤ E-s`。从 `q` 继续。最小后缀界只能排除不可能的范围，单独不能确定 `q`。重复项需要独立进展度量。
-- **精确返回。** 令 `b` 为所属前缀之后的载荷起点，`u` 为单位位数，`n` 为声明长度。用受检算术核对 `q=b+u*n` 及 `p ≤ b ≤ q ≤ E-s`。精确子项在 `q` 结束。父项已消费前缀时，子项入口处 `b=p`。获准的末尾余量仅按[终止策略](encoding-rules.zh-CN.md#child-extent)使用 `q=E`。
+- **精确返回。** 自有前缀后的载荷起点为 a（前缀已消费则 a=p）。计入 i 位时按 §4.4 用 b=a−i，q=b+u·L。要求 p ≤ a ≤ q ≤ E−s，返回 q。发送 L=(q−b)/u 须整除且可表示。REST 按[分帧规则](encoding-rules.zh-CN.md#child-extent)精确预留后缀。
 - **共享投影。** 分割块须证明归属范围两两互斥，并集恰好覆盖整块。共享位合同允许只读视图。物理覆盖只计一次，实际工作另行计费。保留外部值谓词。
 
 编码依据独立证据选择并测量选定载荷，分别检查前缀及后缀。子项成功后为父项暂存值与下一位置。失败时应用外层事务及保留成本规则。禁止猜测终点、发布部分结果或换用其他绑定重试。
@@ -752,17 +760,17 @@ RepeatSpec 中的 C6 出现策略负责重数限制及已分类未知项的处�
 
 ### 4.7.2 RV-05 · 分支相关 COUNT 与列表终点 · 提案
 
-**范围。** 下列交集适用于直接计数。[映射计数](#extent-invariant)分别约束码值、逻辑数量、物理目标及投影 SIZE。迭代不变量作用于物理目标。
+**范围。** 此处直接计数以 n 为物理目标。仅在直接计数且已证投影保持基数时才在下式交入 S。否则从 D 去掉 S，循环前仅查物理界，投影后返回前对最终激活的 X 检查 SIZE。过滤项不得以 SIZE 提前拒绝。[映射计数](#extent-invariant)分别约束码值、逻辑数量、物理目标及投影 SIZE。迭代不变量作用于物理目标。
 
 [选择键](#choice-key)的决策行绑定项计划或无列表、发送计数来源、闭区间及后继规则。计数属于当前实例。令 w 为无符号计数位宽，G 为全局区间，B 为分支区间（默认 G），S 为列表 SIZE 区间（缺省时不加限制）。
 
 ```text
-D = [0, 2^w − 1] ∩ G ∩ B ∩ S
+D = [0, 2^w − 1] ∩ G ∩ B ∩ (S if cardinalityPreserved else Nat)
 NoList ⇒ n = 0
 Selected(items) ⇒ n = physicalCount(items)
 ```
 
-常量来源还需与对应单点集求交。未给区间时继承父范围。显式 [0,0] 保持单点。选中的空列表可满足计数等式却不满足 D。缺失或错误分支不能当作选中的空列表。资源限制可阻止调用，但不改变 D。
+无线缆载体的固定计数用 uint64 域与对应单点集求交。未给区间时继承父范围。显式 [0,0] 保持单点。选中的空列表可满足计数等式却不满足 D。缺失或错误分支不能当作选中的空列表。资源限制可阻止调用，但不改变 D。
 
 **Decode。** 进入 C6 前检查收到的 n 是否属于 D。设 p₀ 为列表起点，R 为父区域排他终点，a 为有依据的最小项宽，t 为最小尾部宽度，均以位计。在第 i 轮入口对 0 ≤ i ≤ n 保持以下不变量。
 
@@ -811,7 +819,7 @@ PlanNode 的子位置可以引用不可变定义。每条消息值边携带已�
 
 ### 4.10 C1 字节序列 · 原 C9 OpaqueBytes
 
-除 §4.2 固定宽度标量外，PrimitiveSpec 允许字节序列，参数为已校验的八位组长度 n、对齐规则和保留策略。先确认 p 位于区域内且 0 ≤ n ≤ floor((E−p)/8)，再计算 q=p+8n。按 §§6–7 处理长度和对齐。取余量必须有已确认的所有者终点并独占该段。Decode 按策略返回 [p,q) 内有序八位组。Encode 要求恰有 n 个输入八位组且各写一次。全程不做端序转换、标量强转、内部有效性检查或外部调用。
+除 §4.2 固定宽度标量和 §4.2.1 的 BitSlice 外，PrimitiveSpec 允许字节序列，参数为已校验的八位组长度 n、对齐规则和保留策略。先确认 p 位于区域内且 0 ≤ n ≤ floor((E−p)/8)，再计算 q=p+8n。按 §§6–7 处理长度和对齐。取余量必须有已确认的所有者终点并独占该段。Decode 按策略返回 [p,q) 内有序八位组。Encode 要求恰有 n 个输入八位组且各写一次。全程不做端序转换、标量强转、内部有效性检查或外部调用。
 
 Preserve 要求逐字节重放，含前导零。对外可见性与重放权分开。保留视图必须有有效的不可变生命周期，否则复制并计费。授权丢弃只记录覆盖和处置，不虚构值或承诺重放。缺少必需的重放数据时 Encode 拒绝。允许 n=0 时，存在的空值与缺席仍不同，耗尽循环不能据此取得进展。把 00 02 转成整数 2 或将丢弃投影为空值都会丢失观察。
 
