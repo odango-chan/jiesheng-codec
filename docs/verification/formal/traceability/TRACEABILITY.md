@@ -1,7 +1,8 @@
 # Formal Verification Traceability Ledger
 
 **Status:** initial audit baseline; not an acceptance record  
-**Last reconciled:** 2026-12-28  
+**Evidence baseline:** 2026-12-28  
+**Proof-plan alignment:** 2026-12-30 · Claims clarified in §§2–3, 7, 10, 12 and 16. Proof and implementation status unchanged.  
 **Authority:** this is the single cross-artifact requirement/theorem ledger required by docs/verification/formal/AGENTS.md. Extend this file; do not create parallel T0–T8/F01–F08 trackers.
 
 ## 1. Evidence baseline
@@ -17,7 +18,7 @@
 
 | ID | Obligation / intended claim | Design source | Legacy mapping (provisional) | Existing Lean evidence | Rust target | Current status |
 |---|---|---|---|---|---|---|
-| T0 | Load fidelity and completeness: accepted DescriptorSet/custom options preserve meaning in immutable normalized plan | docs/design/generic-codec/schema-contract.md §§1–8; docs/verification/formal/formal-verification.md §§2, 3 | F06 candidate; confirm against theorem inventory | No source DescriptorSet model, Load relation, or source-to-plan preservation theorem identified in audited CodecModel | descriptor / contract / load — NOT_IMPLEMENTED | BLOCKED — semantic bridge absent |
+| T0 | Load fidelity and completeness. SourceContract(S) → CoreSyntax IR I preserves meaning and metadata and establishes well-formedness. I → immutable ProfilePlan D preserves both directions under valid bindings and a valid static plan. | docs/design/schema/compilation-design.md §9, docs/design/schema/semantic-contracts.md §5, docs/verification/formal/formal-verification.md §§2, 3, 7 | F06 candidate; confirm against theorem inventory | No source DescriptorSet model, Load relation, or source-to-plan preservation theorem identified in audited CodecModel | descriptor / contract / load — NOT_IMPLEMENTED | BLOCKED — semantic bridge absent |
 | T1 | Well-formedness, support classification, and fail-closed rejection | docs/design/generic-codec/schema-contract.md §§2–8; docs/verification/formal/formal-verification.md §§3–5 | F06 candidate; confirm exact mapping | CodecModel WF/support predicates are placeholders; existing registry/validation lemmas are abstract and not yet cross-mapped | load / error — NOT_IMPLEMENTED | BLOCKED — no non-vacuous unified contract |
 | T2 | Primitive reads/writes, bit/byte order, bounds, cursor and neighboring-bit preservation | docs/verification/formal/formal-verification.md §5; docs/design/generic-codec/rust-runtime.md §§2–4 | F01 candidate | Abstract bit/byte, field, ByteArray, and Go-like byte-loop theorems exist in NAS Lean chain; exact theorem inventory and assumptions still need crosswalk | wire — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only; no Rust refinement |
 | T3 | Layout composition, regions, sequence, choice, repeated/nested layout and Placement | docs/design/generic-codec/schema-contract.md §§2, 4–6; docs/verification/formal/formal-verification.md §§3, 5 | F03/F05/F06 candidates | Abstract append, field-list, Placement, scope, and selected CIoT lemmas exist; complete constructor composition not established | layout / placement — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only |
@@ -25,7 +26,7 @@
 | T5 | Decode soundness/completeness and required rejection behavior | docs/verification/formal/formal-verification.md §§2–4 | F02/F04/F06/F07/F08 candidates | CodecModel DecSpec is True; ModelDecode is an always-rejecting stub; no non-vacuous top-level Decode contract | decode — NOT_IMPLEMENTED | BLOCKED — no semantic model theorem |
 | T6 | Encode soundness/completeness and prohibited-value rejection | docs/verification/formal/formal-verification.md §§2–4 | F02/F04/F06/F07/F08 candidates | CodecModel EncSpec is True; ModelEncode is an always-rejecting stub; no non-vacuous top-level Encode contract | encode — NOT_IMPLEMENTED | BLOCKED — no semantic model theorem |
 | T7 | Conditional round-trip and canonicalization only on justified compatible domains | docs/verification/formal/formal-verification.md §§3–4 | F07 candidate | Selected abstract round-trip lemmas exist; no whole-plan theorem tied to independent EncSpec/DecSpec and normalization | encode / decode — NOT_IMPLEMENTED | BLOCKED — top-level domain and normalization absent |
-| T8 | Rust refinement, safety, error mapping, resource bounds and termination | docs/design/generic-codec/rust-runtime.md §§1–6; docs/verification/formal/formal-verification.md §§4, 7–8 | F01/F02/F08 candidates | CodecModel refinement/error/resource predicates are placeholders; NAS proof assets model Go-oriented paths, not Rust | all runtime modules — NOT_IMPLEMENTED | NOT_STARTED / BLOCKED — Rust runtime and refinement absent |
+| T8 | Rust refinement, safety, error mapping, resource bounds and termination | docs/design/generic-codec/rust-runtime.md §§1–6; docs/verification/formal/formal-verification.md §§4, 7–8, 12, 16 | F01/F02/F08 candidates | CodecModel refinement/error/resource predicates are placeholders; NAS proof assets model Go-oriented paths, not Rust | all runtime modules — NOT_IMPLEMENTED | NOT_STARTED / BLOCKED — Rust runtime and refinement absent |
 
 **Important:** the F01–F08 mapping above is provisional. It is a navigation hypothesis, not a reconciled mapping or proof-completion status. Do not use it to claim any F-unit is closed.
 
