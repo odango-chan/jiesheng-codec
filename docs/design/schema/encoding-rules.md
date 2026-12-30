@@ -523,3 +523,12 @@ For an independently delimited unknown item, skip only the authorized region and
 ### 7.15 Selector header, unit and suffix · PROPOSED
 
 Read or reuse the selector header. Keep the masked key separate from the raw octet. An independent length L fixes the item end e. At payload start p the available extent is `e − p`. A unit consumes 0. Require `w ≤ e − p` before consuming a fixed width w. A short value cannot borrow from the next item. Only explicit IgnoreSuffix permits ignoring the gap after a successful value up to e. A spare item needs separate authority for whole-item disposition. Without an independent end, forbid skipping. Measure only the selected value and authorized transmit material. See the [contract](semantic-contracts.md#cu-contract).
+
+<a id="jr-wire"></a>
+### 7.16 Direction, shared octets and local bounds · PROPOSED
+
+Resolve parent region, namespace and message direction first. An inactive parent or exhausted list cannot borrow a selector from the next field. Read a shared octet once. Extract each component with its declared mask and bit order. Fix component order in the composite key. Preserve other bits for adjacent fields and diagnostics.
+
+When the key selects the length width, resolve key and direction before reading length. Let R be the remaining extent. Check header width h against R before testing `L ≤ R − h`. Interpret the payload within an independent item end. Check item count, progress and parent end. Ignore only up to a proven boundary. Propagate a diagnostic without an independent item end. Never scan for a guessed next item.
+
+On send, solve all slice constraints before writing the shared header once. Conflicting assignments, key/member mismatch and length overflow fail before output commit. See the [instance](../../validation/nas/nas-schema-mapping.md#jr-nas).

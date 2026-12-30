@@ -1538,6 +1538,17 @@ Refine the Variant result in [§4.5](#choice-key). Let k be the complete key of 
 
 First check header ownership, bounds and selection. Charge logical selection, value projection and covered header work for a unit row. It performs no payload access or external call. Reject positive fixed extent without authorized tail handling. The region owner charges suffixes and skips. Keep §7 diagnostic order and rollback on failure. Fidelity requires a recoverable raw key. After receive loss, claim only the declared observational equivalence. Never resend an all-ignored list as a clear request.
 
+<a id="jr-contract"></a>
+#### 16.4.23 Joint reachability · JR · PROPOSED
+
+Fix occurrence s, message direction d, operation o and instance i. A requires present ancestors, active alternatives and valid list indices. B requires consistent shared slices, representable lengths, counts and region bounds. N interprets raw key k only under explicit receive rules. G denotes the guard of row r.
+
+`Reach(r,s,d,o) ⇔ ∃ i,k,value. A ∧ B ∧ G(r,s,d,o,N(k),value)`
+
+Quantify within the supported domain. An inactive instance reads no key. An active instance requires a unique row or explicit miss action. A candidate table hit satisfies only part of the conjunction. Keep unknowns when procedure premises are missing. Contradictions require conflicting constraints. A reachability witness needs a consistent parent chain, wire image and actual consumption.
+
+Encoding first checks the transmit domain and inverse key evidence. Decoding keeps the raw key and interpretation. Require byte round trips only in the faithful domain with complete evidence and no ignores or normalization. Otherwise verify effective values and dispositions separately. Neither ignore nor failure may commit partial children.
+
 ### 16.5 Admissible and rejected domains
 
 Define:

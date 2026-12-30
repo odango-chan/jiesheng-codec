@@ -891,6 +891,22 @@ Use the [unit contract](../../design/schema/semantic-contracts.md#cu-contract). 
 
 [Instance tests](../../validation/nas/nas-schema-mapping.md#cu-tests) cover selected finite domains only. Receive normalization needs its own equivalence and permitted canonical transmit domain.
 
+<a id="jr-proof"></a>
+### 12.40 Proof plan for joint selection · JR-P1–P6 · PROPOSED
+
+Use the instance semantics of the [joint contract](../../design/schema/semantic-contracts.md#jr-contract) as reference. Fix Profile, external capabilities, direction, error order and cost version. Induct on parent path length and then on remaining items in bounded lists. Prove send and receive separately.
+
+| Obligation | Property and counterexamples |
+|---|---|
+| JR-P1 | Target reversal and operand intersection restore the same ordered predicates and sources. Exclude homonymous ancestors, multiple bindings, misuse of direction predicates and lost omission states |
+| JR-P2 | Projection preserves every complete witness. Pruning requires contradiction. Exclude keys from inactive parents, empty lists and prior instances. A branch hit alone cannot prove existence |
+| JR-P3 | Shared header read and write projections agree. Non-selector bits do not affect selection. Constrained bits are compatible. At most one effective row exists per direction, operation and instance. Test reused directional codes and lost components |
+| JR-P4 | Resolve length width before the item end. Preserve remaining extent, count and strict progress by induction. Truncation, overflow and unknowns cannot consume siblings. Prove skip bounds and failure atomicity |
+| JR-P5 | Receive interpretation is idempotent and preserves raw codes. Send keys satisfy an independent transmit domain. Prove effective value agreement. Prove byte round trips only on the reversible subset. Distinguish reserved, unknown and unit |
+| JR-P6 | Compare interpreter and indexed plan on results, consumption, error position, disposition and cost under identical input and budget. Establish simulation by layer. Record protocol changes with separate difference witnesses. A new acceptance domain cannot prove equivalence to the old one |
+
+[Finite experiments](../../validation/nas/nas-schema-mapping.md#jr-tests) cover only the listed projections and samples. Remaining work includes delegation contracts, per-path witnesses or unsatisfiability certificates, budget boundaries and failure paths. All six proofs remain open.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

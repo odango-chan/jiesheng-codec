@@ -24,6 +24,8 @@
 
 [SY-P1–P6](../../verification/formal/formal-verification.zh-CN.md#syntax-proof) · [书写](language-design.zh-CN.md#syntax-author) → [展开](compilation-design.zh-CN.md#ld-syntax) → [执行](../generic-codec/rust-runtime.zh-CN.md#syntax-runtime) → [字段证据](../../validation/nas/nas-schema-mapping.zh-CN.md#syntax-nas)
 
+[JR-P1–P6](../../verification/formal/formal-verification.zh-CN.md#jr-proof) · [联合选择](language-design.zh-CN.md#jr-author) → [证据](type-system.zh-CN.md#jr-types) → [分帧](encoding-rules.zh-CN.md#jr-wire) → [编译](compilation-design.zh-CN.md#jr-load) → [语义](semantic-contracts.zh-CN.md#jr-contract) → [执行](../generic-codec/rust-runtime.zh-CN.md#jr-runtime) → [NAS 证据](../../validation/nas/nas-schema-mapping.zh-CN.md#jr-nas)
+
 [CU-P1–P6](../../verification/formal/formal-verification.zh-CN.md#cu-proof) · [选择表](language-design.zh-CN.md#cu-author) → [单值](type-system.zh-CN.md#cu-types) → [分帧](encoding-rules.zh-CN.md#cu-wire) → [编译](compilation-design.zh-CN.md#cu-load) → [语义](semantic-contracts.zh-CN.md#cu-contract) → [执行](../generic-codec/rust-runtime.zh-CN.md#cu-runtime) → [NAS 证据](../../validation/nas/nas-schema-mapping.zh-CN.md#cu-nas)
 
 [LS-P1–P6](../../verification/formal/formal-verification.zh-CN.md#rp-proof) · [列表](language-design.zh-CN.md#rp-author) → [类型](type-system.zh-CN.md#rp-types) → [存在性](encoding-rules.zh-CN.md#rp-wire) → [路径门控](compilation-design.zh-CN.md#rp-load) → [语义](semantic-contracts.zh-CN.md#rp-contract) → [执行](../generic-codec/rust-runtime.zh-CN.md#rp-runtime) → [NAS 证据](../../validation/nas/nas-schema-mapping.zh-CN.md#rp-nas)

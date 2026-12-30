@@ -457,3 +457,15 @@ Record the entry guard, independent evidence, first dependent operation and fail
 Resolve qualified sources, frames, direction and masks for each [selection group](language-design.md#cu-author). Factor the three source attributes only when they agree throughout the group, including omitted states. Compare explicit discriminators and equivalent predicates by set equality. Retain directional, ancestor and composite guards. Bind values, type, width, action, provenance and first capability dependency for each row.
 
 Enumerate finite domains or use set operations. Check overlaps, gaps, missing inverses and projection conflicts separately. Never generate send keys from receive-only actions. Use fixed results for unit rows. Preserve the nonempty executable branch list of Choice. For a key alone with all unit rows, use a constrained key and static mapping. Reject unrepresentable cases at load.
+
+<a id="jr-load"></a>
+### 9.32 Recovering selection relations from the Registry · PROPOSED
+
+Inputs are the typed Registry, occurrence graph and public members. Outputs are traceable rows and [runtime indexes](../generic-codec/rust-runtime.md#jr-runtime).
+
+1. Reverse lookup conditions by qualified target path. Verify uniqueness by scope and applicable direction. Never break ties by overwrite order. Separate member discrimination from independent sending restrictions.
+2. Within supported conjunctions intersect the field reads of guarded members. Only a unique common field can be the primary selector. Verify binding along every parent path including repeated instance ownership. Keep all additional predicates and complement domains.
+3. Retain explicit sources for empty intersections, meaningful omissions, namespace changes and wire reads. Never skip an unsupported expression to infer a source from the remaining members. Reject conflicts with explicit sources at load.
+4. Intersect by site, direction and operation. Check slices, lengths, counts and parents before deciding overlap and emptiness. Prune only proven contradictions. Carry unknowns and dependencies into the capability report. Keep reverse indexes from original paths to rows, rules and fields.
+
+The [experiment](../../validation/nas/nas-schema-mapping.md#jr-nas) recovered source attributes. It did not synthesize protocol dispositions from predicates.

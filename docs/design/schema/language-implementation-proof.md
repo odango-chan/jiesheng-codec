@@ -24,6 +24,8 @@
 
 [SY-P1–P6](../../verification/formal/formal-verification.md#syntax-proof) · [Authoring](language-design.md#syntax-author) → [elaboration](compilation-design.md#ld-syntax) → [execution](../generic-codec/rust-runtime.md#syntax-runtime) → [field evidence](../../validation/nas/nas-schema-mapping.md#syntax-nas)
 
+[JR-P1–P6](../../verification/formal/formal-verification.md#jr-proof) · [Joint selection](language-design.md#jr-author) → [Evidence](type-system.md#jr-types) → [Framing](encoding-rules.md#jr-wire) → [Compilation](compilation-design.md#jr-load) → [Semantics](semantic-contracts.md#jr-contract) → [Execution](../generic-codec/rust-runtime.md#jr-runtime) → [NAS evidence](../../validation/nas/nas-schema-mapping.md#jr-nas)
+
 [CU-P1–P6](../../verification/formal/formal-verification.md#cu-proof) · [Selection](language-design.md#cu-author) → [Unit](type-system.md#cu-types) → [Framing](encoding-rules.md#cu-wire) → [Compilation](compilation-design.md#cu-load) → [Semantics](semantic-contracts.md#cu-contract) → [Execution](../generic-codec/rust-runtime.md#cu-runtime) → [NAS evidence](../../validation/nas/nas-schema-mapping.md#cu-nas)
 
 [LS-P1–P6](../../verification/formal/formal-verification.md#rp-proof) · [Lists](language-design.md#rp-author) → [Types](type-system.md#rp-types) → [Presence](encoding-rules.md#rp-wire) → [Path guards](compilation-design.md#rp-load) → [Semantics](semantic-contracts.md#rp-contract) → [Execution](../generic-codec/rust-runtime.md#rp-runtime) → [NAS evidence](../../validation/nas/nas-schema-mapping.md#rp-nas)

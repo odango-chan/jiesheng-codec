@@ -150,6 +150,13 @@ A defined branch without payload may use a semantic unit value. It adds no publi
 
 NULL in [X.680 `3.8.51, 24](https://www.itu.int/rec/T-REC-X.680-202102-I/en) has one value. Use it to describe the payload domain of a [unit row](semantic-contracts.md#cu-contract). Rows and raw keys distinguish alternatives sharing this domain. Encoding rules determine wire cost. The public type set stays unchanged. For empty messages exclude hidden fixed spans, delegation and tails separately. An empty string remains a value of a payload type.
 
+<a id="jr-types"></a>
+### 2.10 Selection evidence types · PROPOSED
+
+Keep the raw key, receive interpretation and public member distinct. The raw key includes ordered slices and instance ownership. The interpretation applies only in the declared receive domain. Several raw keys may share a public member. Equal member types do not identify keys.
+
+Model inactive parent, selected unit, receive ignore, reserved and unsupported separately. Only the first two allow a declared absence of a child value. Ignored objects stay outside the effective value. Reservation classifies a code. Its disposition still depends on the region. Unsupported cases keep a capability diagnostic. See the [joint contract](semantic-contracts.md#jr-contract).
+
 ## 3. Composite types
 
 | Type | Execution rule | Load check |

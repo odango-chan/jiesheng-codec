@@ -823,6 +823,15 @@ A table can bind selection, value type and framing together. Borrow columns from
 
 Factor the common source at group level. Retain remaining predicates and scopes for composite keys. Generate associations where the Registry uniquely determines the row. A complement needs normative authority for NULL or discard. Keep existing empty message members. No new PB keyword is needed. See the [member audit](../../validation/nas/nas-schema-mapping.md#cu-nas).
 
+<a id="jr-author"></a>
+### 2.6.28 Occurrence and joint selection · PROPOSED
+
+A [selection table](#cu-author) relates keys to values. A type may occur in different directions and parent branches. The Profile resolves the use site and its direction before applying the object set visible there. Direction follows the message sender. Encoding and decoding can both process that same direction.
+
+Model columns after X.681 information object classes. A row records namespace, use role, direction, key predicate, value type or no-value action, framing and clause source. Following X.682 component relations, bind controlling fields and value in one instance to the same row. Several fields may determine a row together. The Profile still specifies receive normalization, error handling and shared bit layout. Transfer syntax stays unchanged.
+
+Declare each unique Registry association once. Generate reverse references and selection indexes. Keep explicit declarations to resolve ambiguity. Omitting a selector must preserve public `oneof`, field numbers, class names and type navigation. See [generation gates](compilation-design.md#jr-load).
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

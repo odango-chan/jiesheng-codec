@@ -544,6 +544,13 @@ Under the [compilation design](../schema/compilation-design.md#rp-load), type pl
 
 Shared rows store CaseId, action and an optional child index. CallState holds the raw key, region end, selection and checkpoint per instance. For an explicit empty member Python uses `SetInParent()` and `WhichOneof`. The independent key form checks evidence before accepting an unset payload. For receive-only discard track raw count, retained count and loss separately to prevent unintended transmission. Restrict re-encoding when the value bridge loses a required distinction. Allocate no wire placeholder for a unit. See [obligations](../../verification/formal/formal-verification.md#cu-proof).
 
+<a id="jr-runtime"></a>
+### 10.29 Joint selection indexes · PROPOSED, NOT_IMPLEMENTED
+
+ProfilePlan shares predicates, slices, framing plans and child types. A site references allowed rows, direction and region. Keep audit Cartesian products out of runtime tables. Look up candidates by sparse key or small bit domain, then test remaining predicates.
+
+CallState keeps raw header, interpreted key, item end and checkpoint by parent instance and list index. Siblings cannot inherit selection state. Read and charge once. On ignore discard staged children and retain costs incurred. Preserve the first failure location on overrun. Recovery requires a verified independent boundary. Generated Python classes still expose the original members. Reverse indexes locate declarations and generation evidence. See [proof obligations](../../verification/formal/formal-verification.md#jr-proof).
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

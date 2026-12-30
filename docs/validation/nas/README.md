@@ -30,6 +30,8 @@
 
 [Retained syntax](nas-schema-mapping.md#syntax-nas) · [PB examples](nas-schema-mapping.md#syntax-pb) · [653 rules](syntax-rules-v8.csv) · [1,930 declarations](syntax-declarations-v8.csv)
 
+[Joint selection](nas-schema-mapping.md#jr-nas) · [35 groups](choice-joint-v8.csv) · [171 paths](choice-paths-v8.csv) · [571 reserved keys](choice-reserved-v8.csv)
+
 [35 CHOICE groups](nas-schema-mapping.md#cu-nas) · [154 members](choices-v8.csv) · [Receive controls](nas-schema-mapping.md#cu-tests)
 
 [94 lists](nas-schema-mapping.md#rp-nas) · [Inventory](repeated-v8.csv) · [Incomplete paths and witnesses](nas-schema-mapping.md#rp-tests)
