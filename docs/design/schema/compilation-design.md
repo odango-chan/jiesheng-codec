@@ -489,3 +489,10 @@ See [instance data](../../validation/nas/nas-schema-mapping.md#ot-nas). The expe
 Resolve the [source](#ot-load) for each active parent instance. Restrict by namespace, direction, key and guard. Check types, widths, member ownership, disjoint keys, complements and framing evidence within that scope. Recover keys from reachable branches with an equivalence over a single equality read. Preserve remaining operands of composite guards. Reject unexplained gaps and overlaps. Reverse lookup uses the member and the same scope.
 
 Freeze selection before exporting historical kinds by qualified group. A missing kind required by a target version blocks that export only. Swapping legal keys can still pass structural checks. Check the independent protocol table and the prior projection separately. The [experiment](../../validation/nas/nas-schema-mapping.md#oc-tests) covers one package and a recognized condition fragment.
+
+<a id="ub-load"></a>
+### 9.35 Range expansion and path termination · PROPOSED
+
+Expand explicit interval `[a,b]` into `(t,k+t−a)`. Check endpoints, key width and expansion budget first. Then check ownership, holes, conflicts and complements under the [object row contract](#oc-load). Recover singleton enum membership under equivalence through the descriptor of the field read. Preserve zero and attribute presence. Check action predicates and skippable bounds separately.
+
+Collect reachable successors for every container-end loop. Use the current container end when successor guards exclude the active path. Otherwise require a narrower independent boundary. Reject plans lacking evidence. Assign one executor when both a full layout and Placement describe a slice. See [instances](../../validation/nas/nas-schema-mapping.md#ub-layout).

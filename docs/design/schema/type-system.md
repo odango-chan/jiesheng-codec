@@ -167,6 +167,11 @@ The type field in the [object set](language-design.md#ot-author) supplies the va
 
 An [object set](language-design.md#oc-author) binds protocol keys to members. Payloads can be typed values, selected zero-octet values or explicit absence of a member. The first two have member identity. Absence still needs a legal key and parent evidence. Ignore is a receive action. Unknown, reserved, spare and comprehension-required are classifications. Preserve diagnostic slices separately. A fallback field cannot grant send permission.
 
+<a id="ub-types"></a>
+### 2.13 Payload types and protocol roles · PROPOSED
+
+[Object rows](language-design.md#ub-author) distinguish uses of the same type. Local and remote endpoints, uplink and downlink or distinct rate roles may share one type. Reverse encoding needs at least member identity and active scope. A type default requires proof that all legal uses share role, direction and key. A single current use cannot establish this.
+
 ## 3. Composite types
 
 | Type | Execution rule | Load check |

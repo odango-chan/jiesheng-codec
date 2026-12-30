@@ -561,6 +561,11 @@ Extend [shared indexes](#jr-runtime). Store object set reference, key acquisitio
 
 Reuse the shared indexes for [open items](#ot-runtime). Compile forward key and reverse member tables. Keep legacy kinds in the exporter. Call frames retain active bounds, raw occurrence history and trailer progress. Empty branches create no synthetic member. Schedule trailers only on first completion of the logical block. Check remaining length before reading. Discard staged output on failure while retaining resource charges. Reuse the same decision for measurement and writing. See [wire rules](../schema/encoding-rules.md#oc-wire).
 
+<a id="ub-runtime"></a>
+### 10.32 Path-dependent trailer scheduling · PROPOSED, NOT_IMPLEMENTED
+
+Keep expanded rows, available bounds and successor guards in the compiled plan. Expand ranges only at load time. A runtime frame retains the parent end, list end and segment origin. Restore the parent end after closing a child region. Dispatch completion for empty blocks too. Execute enabled successors once. Measurement follows the same branch. Keep type-specific diagnostic interventions outside the generic runtime. See [compilation constraints](../schema/compilation-design.md#ub-load).
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

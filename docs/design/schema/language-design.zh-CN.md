@@ -858,6 +858,17 @@ domain Non3gppDevice.connection_information type=Non3gppPduSessionType map=4:1,5
 
 左项是组内 PB 字段号，右项是十进制协议键。以字段号解析成员及开放类型。最后一项选择以太网。变更声明顺序不应改变映射。单值条件已唯一确定键时省略映射。旧分类只在兼容导出时补回。见[逐项计量](../../validation/nas/nas-schema-mapping.zh-CN.md#oc-nas)。
 
+<a id="ub-author"></a>
+### 2.6.31 J · 同一对象集中的关联与处置 · 提案
+
+[I](#oc-author) 保留独立处置表。J 在同一个限定组内声明成员、余集和处置。删除最后 6 个内联 `code`。原生 `oneof` 和成员号保留。以下是 Registry 中的一行。
+
+~~~text
+domain QosFlowParameter.value type=QosFlowParameterIdentifier otherwise=15 map=3-9:1 on=unsupported:unknown:L8:deny:skip:9.11.4.12
+~~~
+
+`3-9:1` 明确指定闭区间和首键。字段号 3 至 9 分别映射到 1 至 7。不得按声明顺序补齐缺号。`on` 依次记录谓词、分类、边界、发送、接收和条款。谓词在限定域解释。必须先确认长度才能跳过。见[计量与限制](../../validation/nas/nas-schema-mapping.zh-CN.md#ub-nas)。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。

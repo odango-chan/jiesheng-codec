@@ -939,6 +939,22 @@ Extend the [observational contract](../../design/schema/semantic-contracts.md#oc
 
 [Finite experiments](../../validation/nas/nas-schema-mapping.md#oc-tests) supply counterexamples and regression inputs. General proofs and runtime conformance remain open.
 
+<a id="ub-proof"></a>
+### 12.43 Unified object rows and path termination · UB-P1–P6 · PROPOSED
+
+Extend the [contract](../../design/schema/semantic-contracts.md#ub-contract) under the scope and boundary assumptions of [OC](#oc-proof). All obligations remain open.
+
+| ID | Property and counterexample |
+|---|---|
+| UB-P1 | Prove key and member inversion within an active domain. Reject unsupported type defaults under shared payloads, direction changes or multiple meanings |
+| UB-P2 | Prove equivalence of ranges and enumerated rows. Check overflow, holes, overlap, order, zero keys and expansion budgets |
+| UB-P3 | Enum recovery preserves all guards. Round-trip actions with bounds, dispositions, raw counts and provenance. Prove predicate coverage and disjointness separately |
+| UB-P4 | Prove successor unreachability or provide an independent bound. Check absent conditional lengths, empty lists and adjacent entries |
+| UB-P5 | Each segment has one executor. Local masks are disjoint and complete. Empty selections and independent presence bits cannot skip, repeat or overrun reads |
+| UB-P6 | Prove migration simulation, protocol revisions and error atomicity separately. Framing does not imply legal cardinality. Compare budgets and diagnostic priority |
+
+[Experiments](../../validation/nas/nas-schema-mapping.md#ub-tests) supply finite instances and counterexamples only.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

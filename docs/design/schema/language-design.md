@@ -858,6 +858,17 @@ domain Non3gppDevice.connection_information type=Non3gppPduSessionType map=4:1,5
 
 The left side is a group-local PB field number. The right side is a decimal protocol key. Resolve the member and open type by field number. The last entry selects Ethernet. Declaration order must have no effect. Omit a mapping when a singleton condition determines the key uniquely. Restore historical kinds only on compatibility export. See [per-entry measurements](../../validation/nas/nas-schema-mapping.md#oc-nas).
 
+<a id="ub-author"></a>
+### 2.6.31 J · Bindings and dispositions in one object set · PROPOSED
+
+[I](#oc-author) retains a separate action table. J declares members, residual targets and dispositions within the same qualified group. Remove the last 6 inline `code` attributes. Preserve native `oneof` and member numbers. One Registry line follows.
+
+~~~text
+domain QosFlowParameter.value type=QosFlowParameterIdentifier otherwise=15 map=3-9:1 on=unsupported:unknown:L8:deny:skip:9.11.4.12
+~~~
+
+`3-9:1` declares a closed interval and its first key. Tags 3 through 9 map to 1 through 7. Never fill missing tags by declaration order. `on` records predicate, class, bound, send, receive and clause in that order. Interpret predicates in their qualified domain. Confirm length before skipping. See [costs and limits](../../validation/nas/nas-schema-mapping.md#ub-nas).
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

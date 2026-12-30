@@ -546,3 +546,8 @@ Interpret the initial octet in its namespace before selecting width, checking le
 A logical block can end after a consumed member or after establishing that no member applies. Either path triggers trailer processing exactly once. Require an active parent, a resolved choice, consistent count and independent boundary. Limit the current element by its length first. Never borrow from the next element.
 
 Read optional segments as a contiguous prefix. A later segment implies the earlier one. Measure using explicit presence on send. Preserve explicit zero. A necessary condition only restricts admissibility. Require additional evidence if the residual length cannot determine a unique prefix. See [operation 6](../../validation/nas/nas-schema-mapping.md#oc-qos).
+
+<a id="ub-wire"></a>
+### 7.19 Relative coordinates and successor positions · PROPOSED
+
+Use [logical block completion](#oc-wire). Apply the contiguous prefix rule only where specified. Independent presence bits can omit an earlier field and retain a later one. Measure segment coordinates from the actual segment start. Declare sequential scalar wire widths explicitly. A value maximum cannot prove width. Each bit of a shared octet needs field, constant or spare evidence. Prove actual consumption separately for delegates and nested structures.

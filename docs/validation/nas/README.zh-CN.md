@@ -30,6 +30,8 @@
 
 [保留语法](nas-schema-mapping.zh-CN.md#syntax-nas) · [PB 示例](nas-schema-mapping.zh-CN.md#syntax-pb) · [653 条规则](syntax-rules-v8.csv) · [1,930 条声明](syntax-declarations-v8.csv)
 
+[J 与路径终止性](nas-schema-mapping.zh-CN.md#ub-nas) · [59 项](choice-bindings-v8.csv) · [205 条布局](choice-layouts-v8.csv) · [24 段](choice-placements-v8.csv) · [探针](choice-anchors-v8.csv)
+
 [I 与对象集](nas-schema-mapping.zh-CN.md#oc-nas) · [57 项](choice-cases-v8.csv) · [处置](choice-actions-v8.csv) · [线缆对照](choice-tails-v8.csv)
 
 [H 与开放类型](nas-schema-mapping.zh-CN.md#ot-nas) · [35 组来源](choice-sources-v8.csv) · [开放项](choice-open-v8.csv) · [15 个保留键](choice-policy-v8.csv)

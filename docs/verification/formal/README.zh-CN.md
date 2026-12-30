@@ -16,6 +16,8 @@
 
 [精简 PB 及 ASN.1 关系](formal-verification.zh-CN.md#syntax-proof) · [字段对照](../../validation/nas/nas-schema-mapping.zh-CN.md#syntax-nas)
 
+[统一对象行与路径终止性](formal-verification.zh-CN.md#ub-proof) · [实例](../../validation/nas/nas-schema-mapping.zh-CN.md#ub-tests)
+
 [对象集与空分支](formal-verification.zh-CN.md#oc-proof) · [实例证据](../../validation/nas/nas-schema-mapping.zh-CN.md#oc-tests)
 
 [开放类型](formal-verification.zh-CN.md#ot-proof) · [实例证据](../../validation/nas/nas-schema-mapping.zh-CN.md#ot-tests)

@@ -30,6 +30,8 @@
 
 [Retained syntax](nas-schema-mapping.md#syntax-nas) · [PB examples](nas-schema-mapping.md#syntax-pb) · [653 rules](syntax-rules-v8.csv) · [1,930 declarations](syntax-declarations-v8.csv)
 
+[J and path termination](nas-schema-mapping.md#ub-nas) · [59 entries](choice-bindings-v8.csv) · [205 layouts](choice-layouts-v8.csv) · [24 segments](choice-placements-v8.csv) · [Probes](choice-anchors-v8.csv)
+
 [I and object sets](nas-schema-mapping.md#oc-nas) · [57 entries](choice-cases-v8.csv) · [Actions](choice-actions-v8.csv) · [Wire comparisons](choice-tails-v8.csv)
 
 [H and open types](nas-schema-mapping.md#ot-nas) · [35 sources](choice-sources-v8.csv) · [Open items](choice-open-v8.csv) · [15 reserved keys](choice-policy-v8.csv)

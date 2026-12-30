@@ -1565,6 +1565,11 @@ Let `resolve(scope,key)` return a unique object row or an explicit disposition. 
 
 Compatibility compares type, value, presence, consumption, output and structured errors. Prove normalization idempotence and sibling isolation separately for receive changes. Require canonical encoding only for effective values satisfying send preconditions. See [proof obligations](../../verification/formal/formal-verification.md#oc-proof).
 
+<a id="ub-contract"></a>
+#### 16.4.26 Scoped binding and effective end · UB · PROPOSED
+
+Let `E` be the verified bound of the current instance. Give a list the whole remainder only when no consuming step follows on the active path. With an independent bound `B ≤ E` the loop consumes only up to `B`. Complete the logical block even after zero iterations. Execute each enabled successor once. Item cardinality and framing are independent obligations. See [proof plan](../../verification/formal/formal-verification.md#ub-proof).
+
 ### 16.5 Admissible and rejected domains
 
 Define:

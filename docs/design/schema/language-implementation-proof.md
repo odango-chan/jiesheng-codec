@@ -24,6 +24,8 @@
 
 [SY-P1–P6](../../verification/formal/formal-verification.md#syntax-proof) · [Authoring](language-design.md#syntax-author) → [elaboration](compilation-design.md#ld-syntax) → [execution](../generic-codec/rust-runtime.md#syntax-runtime) → [field evidence](../../validation/nas/nas-schema-mapping.md#syntax-nas)
 
+[UB-P1–P6](../../verification/formal/formal-verification.md#ub-proof) · [Unified rows](language-design.md#ub-author) → [Roles](type-system.md#ub-types) → [Framing](encoding-rules.md#ub-wire) → [Compilation](compilation-design.md#ub-load) → [Semantics](semantic-contracts.md#ub-contract) → [Execution](../generic-codec/rust-runtime.md#ub-runtime) → [NAS evidence](../../validation/nas/nas-schema-mapping.md#ub-nas)
+
 [OC-P1–P6](../../verification/formal/formal-verification.md#oc-proof) · [Member bindings](language-design.md#oc-author) → [Payload forms](type-system.md#oc-types) → [Framing](encoding-rules.md#oc-wire) → [Compilation](compilation-design.md#oc-load) → [Semantics](semantic-contracts.md#oc-contract) → [Execution](../generic-codec/rust-runtime.md#oc-runtime) → [NAS evidence](../../validation/nas/nas-schema-mapping.md#oc-nas)
 
 [OT-P1–P6](../../verification/formal/formal-verification.md#ot-proof) · [Object sets](language-design.md#ot-author) → [Open types](type-system.md#ot-types) → [Framing](encoding-rules.md#ot-wire) → [Compilation](compilation-design.md#ot-load) → [Semantics](semantic-contracts.md#ot-contract) → [Execution](../generic-codec/rust-runtime.md#ot-runtime) → [NAS evidence](../../validation/nas/nas-schema-mapping.md#ot-nas)

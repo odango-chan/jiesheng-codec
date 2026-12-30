@@ -938,6 +938,22 @@ EX-P2 对构造归纳。将具体推导投影至两个子项即可证明加法�
 
 [有限实验](../../validation/nas/nas-schema-mapping.zh-CN.md#oc-tests) 为反例和回归输入。尚无通用证明或运行时符合性结论。
 
+<a id="ub-proof"></a>
+### 12.43 统一对象行与路径终止性 · UB-P1–P6 · 提案
+
+在 [OC](#oc-proof) 的有效作用域和边界假设下，扩展[合同](../../design/schema/semantic-contracts.zh-CN.md#ub-contract)。以下义务仍开放。
+
+| 编号 | 性质与反例 |
+|---|---|
+| UB-P1 | 证明键与成员在同一有效域内可逆。载荷同型、方向变化或同键异义时拒绝缺少证据的类型默认值 |
+| UB-P2 | 证明区间与逐项声明等价。检查溢出、空洞、交叠、重排、零键与展开预算 |
+| UB-P3 | 枚举条件恢复保持全部守卫。处置投影往返保持边界、动作、原始计数与来源。另证谓词完备和互斥 |
+| UB-P4 | 给出后继不可达证明或独立边界。以条件长度缺席、列表为空和相邻条目作反例 |
+| UB-P5 | 每段只有一个执行者。局部掩码无重叠且覆盖完整。零宽选择与独立存在位均不能造成漏读、重读或越界 |
+| UB-P6 | 分别证明迁移模拟、协议修订与错误原子性。可定界不蕴含合法重数。比较预算和诊断优先级 |
+
+[实验](../../validation/nas/nas-schema-mapping.zh-CN.md#ub-tests) 只提供有限实例与反例。
+
 ## 13. 历史 Core Model 方案（已被取代）
 
 早期 [Core Model 方案](history/core-model-design-2026-12-28.md)仅作为历史资料保留。当前类型域和独立语义的规范性设计是 [semantic-contracts.md](../../design/schema/semantic-contracts.zh-CN.md)。本文必须与当前权威文档对齐，不得回到历史方案。
