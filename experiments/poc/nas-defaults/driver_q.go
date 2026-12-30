@@ -83,6 +83,19 @@ func auditQ(a *nas.Schema,path string){
             check(e!=nil&&buf==nil&&z.Axis==i&&z.At==z.Used[0],"short send",i,z,e)
             hist["short_each_direction"]++
         }
+        // Every proper prefix of the step schedule must fail without publishing.
+        for steps:=0;steps<t.Used[1];steps++{
+            lim:=bigQ;lim[1]=steps
+            f,z,e:=a.DecodeQ(w,h,lim)
+            check(f==nil&&e!=nil&&z.Axis==1&&z.Used[1]==steps&&z.Used[0]==z.At-h,"decode step",steps,z)
+            hist["decode_prefix"]++
+        }
+        for steps:=0;steps<u.Used[1];steps++{
+            lim:=bigQ;lim[1]=steps
+            b,z,e:=v.EmitQ(base,h,lim)
+            check(b==nil&&e!=nil&&z.Axis==1&&z.Used[1]==steps&&z.Used[0]==z.At,"encode step",steps,z)
+            hist["encode_prefix"]++
+        }
         // Incomplete parent wins over child-enter charge. Unpaid header wins first.
         bad:=w[:len(w)-1]
         l:=bigQ;l[2]=0
@@ -117,6 +130,7 @@ func auditQ(a *nas.Schema,path string){
                 hist["DL_controls"]++
             }
         }
+        fresh,rt,e:=a.DecodeQ(w,h,t.Used);check(e==nil&&rt==t&&bytes.Equal(fresh.Additional,want),"retry")
         check(bytes.Equal(w,original),"mutated")
         hist[r[15]]++;hist["suffix_and_abort"]++
     }

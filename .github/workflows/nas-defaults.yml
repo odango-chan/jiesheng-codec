@@ -75,11 +75,10 @@ jobs:
                   print('Q-source',paper,term,hits[-15:])
                   assert hits,term
               if paper=='24501':
-                  for i in (1189,874,875,876,778,779):
-                      t=" ".join(pages[i-1].split())
-                      for pat in ('too short to contain','service-level-AA container is','unforeseen IE','unknown IE','syntactically incorrect optional','IEI IE','IEI Information','comprehension required'):
-                          j=t.lower().find(pat.lower())
-                          if j>=0:print('Q-context', i, t[j:j+290])
+                  t=" ".join(pages[1188].lower().split())
+                  assert 'too short to contain a complete message type information element, that message shall be ignored' in t
+                  assert 'shalltreatalloptionalies' in pp[777] and 'asnotpresent' in pp[777]
+                  assert 'unknowniei' in pp[875]
                   assert all('proceduretransactionidentity' in pp[i-1] for i in (1170,1171,1172))
           PY
   relations:
@@ -375,6 +374,7 @@ jobs:
           cp ../base.csv ../historical-base.csv
           DELTA=record ../o-policy ../T/gen/policy.pb ../T/gen/policy.pb "${args[@]}" ../T/gen/p.csv
           DELTA=compare ../o-policy ../T/gen/p-bound.pb ../T/gen/p-bound.pb "${args[@]}" ../T/gen/p.csv > ../op-direct.log
+          DELTA=record ../o-policy ../T/gen/p-bound.pb ../T/gen/p-bound.pb "${args[@]}" ../T/gen/p.csv
           mkdir -p cmd/q
           cp cmd/comparew/receiver_o.go cmd/q/
           cp "../../$P/driver_q.go" cmd/q/
@@ -386,6 +386,7 @@ jobs:
           done
           if grep -q '^N-OBS ' ../q-0.log; then exit 1; fi
           RX_Q=../../docs/validation/nas/p-q-adjudication.csv ../q ../T/gen/p-bound.pb ../T/gen/p-bound.pb
+          /usr/bin/python3 -u "../../$P/result_q.py" ../../docs/validation/nas/p-q-adjudication.csv
           mv ../historical-base.csv ../base.csv
           grep '^L-DIFF' ../op-direct.log | sed 's/L-DIFF/P-DIRECT/'
           if grep -q '^N-OBS ' ../op-direct.log; then exit 1; fi

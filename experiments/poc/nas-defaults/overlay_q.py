@@ -19,6 +19,12 @@ replace(sig,sig+'''
     return s.qParse(nas,context,observer,nil)
 }
 func (s *Schema) qParse(nas []byte, context map[string]bool, observer phase2eObserver, trial *qTrial) (sess *parseSession, err error) {''')
+replace('b := nas[offset]', '''
+        if trial!=nil && offset==trial.start {
+            trial.At=offset
+            if _,err:=trial.take(nas,len(nas),3,1);err!=nil{return nil,err}
+        }
+        b := nas[offset]''')
 needle='seenIEI[f.Desc.Name()] = struct{}{}'
 replace(needle,needle+'''
         if trial!=nil && offset==trial.start {
@@ -38,6 +44,8 @@ needle='a, b := load(os.Args[1]), load(os.Args[2])'
 assert main.count(needle)==1
 main=main.replace(needle,needle+'\n if path:=os.Getenv("RX_Q");path!=""{auditQ(a,path);return}')
 needle='x, p := a.Decode(wire, nas.DecodeOptions{})'
+prefix, sep, main=main.partition('delta := func(wire []byte, mode string) {')
+assert sep
 assert main.count(needle)==1
 main=main.replace(needle,'x,p:=campaignQ(a,wire)')
-Path('cmd/q/main.go').write_text(main)
+Path('cmd/q/main.go').write_text(prefix+sep+main)

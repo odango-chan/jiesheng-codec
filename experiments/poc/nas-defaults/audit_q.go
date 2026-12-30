@@ -54,8 +54,9 @@ func (q *qTrial) mark(code,action string,bit int){
 func beQ(b []byte) int {return int(binary.BigEndian.Uint16(b))}
 
 func (q *qTrial) run(w []byte,start int) error {
-    q.At=start
-    h,e:=q.take(w,len(w),3,1);if e!=nil{return e}
+    if q.At!=start+3{return qDomain}
+    h:=w[start:q.At:q.At]
+    var e error
     n:=beQ(h[1:])
     if n>len(w)-q.At{return qFrame}
     end:=q.At+n
@@ -93,6 +94,7 @@ func (q *qTrial) list(w []byte,end int,up bool)error{
     b,e:=q.take(w,end,1,2);if e!=nil{return e}
     if b[0]!=128{return qDomain}
     kept:=0
+    defer func(){q.live=16}() // drop both temporary unit slots on every exit
     for i:=0;i<2;i++ {
         if e=q.pay(0,1,16,3);e!=nil{return e}
         k,e:=q.take(w,end,2,3);if e!=nil{return e}
