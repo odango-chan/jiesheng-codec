@@ -56,7 +56,7 @@ jobs:
           /usr/bin/python3 -u "$P/placements.py" trial
           /usr/bin/python3 -u "$P/linear.py" trial
           /usr/bin/python3 -u "$P/bounded.py" trial
-      - name: Compile M without author layouts
+      - name: Compile N from field types and use sites
         run: |
           /usr/bin/python3 -u "$P/sequence.py" trial migrate
           /usr/bin/python3 -u "$P/sequence.py" trial build
@@ -206,10 +206,10 @@ jobs:
           grep -E '^OBS (t6-control|aa-inline|ep-ctrl|ep-[UD] (35|36|65) )' ../open.log
           grep -q '^OBS aa-inline 160 exact' ../open.log
           grep -q '^OBS aa-inline 161 exact' ../open.log
-          echo "M differential"
+          echo "N differential"
           DELTA=record ../rel ../L/gen/width.pb ../L/gen/width.pb "${args[@]}" > ../ml.log
           DELTA=compare ../rel ../T/gen/width.pb ../T/gen/width.pb "${args[@]}" > ../mt.log
-          grep '^L-DIFF' ../mt.log | sed 's/L-DIFF/M-DIFF/'
+          grep '^L-DIFF' ../mt.log | sed 's/L-DIFF/N-DIFF/'
           test "$(grep -c '^L-DIFF' ../mt.log)" -eq 8
           if grep -E 'diagDiff|encDiff|valueDiff' ../mt.log; then exit 1; fi
           /usr/bin/python3 -u "../../$P/policy_m.py"

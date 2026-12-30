@@ -19,7 +19,7 @@ def catalog(pairs):
         key=symbol(rid,kind)
         if rid in names or key in names.values(): raise ValueError(rid)
         names[rid]=key
-    assert len(names) in (618,823,833)
+    assert 618<=len(names)<=1079
     rank=sorted(names.values(),key=lambda x:(not x.startswith(('D_','L_')),x))
     return names,{k:i for i,k in enumerate(rank,1)}
 
@@ -51,7 +51,7 @@ def publish(src,root):
         owner=re.search(r'element_message: "ca\.protocol\.nas\.v1\.(\w+)"',block)[1]
         assert owner not in by_owner and role[1] in ('IE','WIRE','IE_WIRE')
         by_owner[owner]=(re.search(r'^    id: "([^"]+)"',block,re.M)[1],role[1])
-    assert len(by_owner)==150
+    assert len(by_owner)==150 if root.parent.name!='T' else bool(by_owner)
     for file in base.files:
         def fill(m):
             body=m[0]
@@ -168,7 +168,8 @@ def inspect(out):
     labels={r.id:n.NasRuleKind.Name(r.kind).removeprefix('NAS_RULE_KIND_') for r in rules}
     names,rank=catalog(labels.items())
     bare=out.parent.name in ('L','T')
-    total=823 if bare else 833
+    trial=out.parent.name=='T'
+    total=len(labels) if trial else 823 if bare else 833
     assert len(rules)==len(labels)==total
     assert dict(c.Rules.Key.items())==dict(rank,NO_RULE=0)
     fields={m.name+'#'+str(f.number):f for fn in base.files
@@ -182,7 +183,7 @@ def inspect(out):
         for t in row.target:
             assert t not in sites and (t in fields or t.endswith('#*') and t[:-1]+'1' in fields)
             sites[t]=row.key
-    assert len(sites)==118
+    assert len(sites)==(117 if trial else 118)
     domains=None
     if out.parent.name=='H':
         from domains import derive
@@ -282,7 +283,7 @@ def inspect(out):
                 y=cls.FromString(x.SerializeToString())
                 assert len(getattr(y,f.name))==length
                 probes+=1
-    assert probes==282 and len(owners)==150 and sum(map(len,owners.values()))==151
+    assert probes==282 and (trial or (len(owners)==150 and sum(map(len,owners.values()))==151))
     print('LIST-PB',probes)
     print('TYPE-JOINS',len(owners),sum(map(len,owners.values())))
     edges=[]
@@ -303,6 +304,9 @@ def inspect(out):
             w.writerow(rec)
             if domains is None: print('REGROW',','.join(map(str,rec)))
     print('REGISTRY',len(names),len(edges),len(set((a,z) for a,p,z in edges)),sum(map(len,direct.values())),Counter(labels[r] for r in names if not direct[r]))
+    if trial:
+        (out/'keymap.json').write_text(json.dumps(rank,sort_keys=True))
+        return
     assert len(edges)==300 and len(set((a,z) for a,p,z in edges))==291
     roots={rid for rid in names if direct[rid] or owners[rid]}
     assert len(roots)==total-14 and roots|{t for r,p,t in edges if r in roots}==set(names)

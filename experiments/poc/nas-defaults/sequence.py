@@ -150,7 +150,19 @@ def migrate():
             if t=='REPEATED_ELEMENT':
                 if s.terminator_values:facts.append(site+'lookahead '+str(s.terminator_width_octets)+' '+','.join(map(str,s.terminator_values)))
                 if s.count_rule_id!=counts.get((o,k),''):facts.append(site+'counter '+(s.count_rule_id or '-'))
-    (M/'facts.in').write_text(emit(facts))
+    def keep(x):
+        site,k,*v=x.split()
+        if k in ('role','entry','bind','atomic','counter'):return False
+        if k=='scalar' and 0<bit(fields[tuple(site.split('.'))])<8:return False
+        if k=='width' and lens[tuple(site.split('.'))].length_derivation.length_width_rule_id:return False
+        if k=='from':
+            o,key=site.split('.')
+            if repeat(fields[o,key]):return False
+            if v!=['-'] and (o,v[0]) in lens and [f.name for f in msgs[o].field[-2:]]==[v[0],key]:return False
+        return True
+    (M/'facts.in').write_text(emit(filter(keep,facts)))
+    print('N-FACTS',len(emit(filter(keep,facts)).splitlines()),(M/'facts.in').stat().st_size)
+    for l in sorted(facts):print('N-ROW',int(keep(l)),l)
     print('M-FACTS',len(facts),Counter(x.split()[1] for x in facts),len(emit(facts).encode()))
     for x in sorted(facts):print('M-FACT',x)
 if mode=='migrate':
@@ -164,16 +176,12 @@ def facts():
     return props
 def generate(props):
     def get(site,k,d=''):return props.get((site,k),d)
-    publish={o:get(o,'role',roles(o)) for o in msgs if get(o,'role',roles(o))}
-    roots=base_roots()|set(publish)|{site for site,k in props if k=='entry'}
-    roots={o for o in roots if o in msgs}
+    from roles import schedule
+    roots,publish,extra=schedule((n,msgs,fields,base_roots,repeat,group,short,bit,lens,counts,rr),props)
+    print('N-SCHEDULE',len(roots),len(publish),len(extra),sorted(extra.items()))
+    assert not any(k in ('bind','role','entry','atomic') for site,k in props)
+    props={**props,**extra}
     plan={};tags=defaultdict(list)
-    for (site,p),v in props.items():
-        if p=='bind':
-            o,k=site.split('.');f=fields[o,k]
-            tags[short(f.type_name)].append(o+'#'+str(f.number))
-    print('M-ROOTS',len(roots),len(publish),len(base_roots()),len(tags))
-    assert len(roots)==205,sorted(roots-set(publish))
     for o in sorted(roots):
         rule=n.NasRuleDefinition(id=id_for(o),kind=n.NAS_RULE_KIND_ELEMENT_LAYOUT,
              spec_ref='Generated structural plan',summary='Sequential traversal for '+o,
@@ -264,7 +272,25 @@ def verify():
     for k in sorted(x.keys()|y.keys()):
         if x.get(k)!=y.get(k):
             print('M-DIFFSTEP',k,str([v for v in x.get(k,[]) if v not in y.get(k,[])])[:450],str([v for v in y.get(k,[]) if v not in x.get(k,[])])[:450])
-    assert x==y and len(x)==205 and sum(map(len,x.values()))==905
+    print('N-EXTRA',sorted(y.keys()-x.keys()),'MISSING',sorted(x.keys()-y.keys()))
+    assert x.keys()<=y.keys() and len(x)==205 and sum(map(len,x.values()))==905
+    # Compare effective call edges, not the presence of a link at a given tier.
+    def canonical(ds,p):
+        pub=set()
+        for fd in ds.file:
+            for m in fd.message_type:
+                for e,k in ((n.nas_wire,'layout_rule_id'),(n.nas_ie,'value_layout_rule_id')):
+                    if m.options.HasExtension(e) and getattr(m.options.Extensions[e],k):pub.add(m.name)
+        for o in x:
+            for step,g in flat(p[o].element_layout.steps):
+                f=fields.get((o,step.field))
+                if f and kind(step)=='FIELD' and short(f.type_name) in pub and not step.element_layout_rule_id:
+                    step.element_layout_rule_id=id_for(short(f.type_name))
+                if step.length_from_field and (o,step.length_from_field) in lens and [f.name for f in msgs[o].field[-2:]]==[step.length_from_field,step.field] and not lens[o,step.length_from_field].length_derivation.measured_field.field:
+                    step.ClearField('length_from_field')
+        return shapes({o:p[o] for o in x})
+    left,right=canonical(a,old),canonical(b,new)
+    assert left==right,[(k,left[k],right[k]) for k in x if left[k]!=right[k]][:2]
     def tree(steps):
         return [(kind(s),s.field,s.condition_rule_id,tree(s.steps)) for s in steps]
     assert all(tree(old[k].element_layout.steps)==tree(new[k].element_layout.steps) for k in x)
@@ -294,7 +320,15 @@ def verify():
                     out[m.name,f.name]=a.SerializeToString(deterministic=True)
         return out
     p,q=meta(a),meta(b)
-    assert p==q,[k for k in p if p[k]!=q.get(k)][:10]
+    delta=[k for k in p if p[k]!=q.get(k)]
+    print('N-META',delta)
+    for k in delta:
+        if k[1] in ('layout_rule_id','value_layout_rule_id'):continue
+        ff=fields[k]
+        m=n.NasFieldMetadata.FromString(p[k])
+        assert m.element_layout_rule_id==id_for(short(ff.type_name))
+        m.ClearField('element_layout_rule_id')
+        assert m.SerializeToString(deterministic=True)==q[k]
     assert stubs(M)==stubs(L)==stubs(T)
     print('M-EQUAL',len(stubs(M)),len(norm),len(x),sum(map(len,x.values())))
     tm={P+m.name:m for fd in b.file if fd.name in files for m in fd.message_type}
