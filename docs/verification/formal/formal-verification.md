@@ -218,3 +218,16 @@ Use the [contract](../../design/schema/semantic-contracts.md) and [lowering](../
 * NI-P15 (T3–T8). Decode publishes either one complete view and final cursor or no value and no cursor. Encode independently validates its input and publishes an entire buffer or none. Prove rollback under a fault after each provisional write, recovery or sibling. Release local reservations and retain consumed work and peaks. A retry with a fresh budget must agree with an isolated call. Separate semantic projection from verbatim reproduction.
 
 Still required are a proof for arbitrary nesting, every limit combination, delegates, carrier presence and production allocation ownership. The finite tests omit procedure outcomes and cannot close these obligations.
+
+<a id="reception-r"></a>
+
+### NI-P16–19 · Ordered reception and effects (PROPOSED, open)
+
+Assume a finite admitted plan, deterministic direction, disjoint bounded frames, a selected receive policy, exact arithmetic within checked limits and delegates that report observable effects. Use the [semantic contract](../../design/schema/semantic-contracts.md#ordered-reception). Keep protocol hypotheses in the [case ledger](../../validation/nas/q-r-procedure.csv).
+
+* NI-P16 (T1–T6). Fix bytes, plan and limits. Vary session history, capacity and response policy. Prove identical public observations, projections, diagnostics and costs. Show that different upper-layer results can follow. Disprove any consumer that infers observed list members solely from a contradictory count.
+* NI-P17 (T2–T7). Induct on list prefixes. Maintain the original snapshot, provisional state and queued effects. Distinguish tests of original, current and final values. On rejection discard tentative changes in the specified scope. A committed corrective action cannot execute before its prescribed phase. Cross-list constraints need a separate dependency argument. A global sort by identifier would fail the order witness.
+* NI-P18 (T2–T8). Induct on nesting and remaining bytes. At each step prove a unique namespace, physical ordinal, safe end and positive progress. Preserve earlier diagnostic evidence when selecting a higher-priority disposition. Prove that recovered suffixes are reachable only with an authorized scope. A short final fragment inside a verified parent and a physically short parent require different derivations.
+* NI-P19 (T2–T8). Use the same induction for Decode and Encode separately. For a leaf, check the reservation and ownership transfer. At a call, subtract cumulative usage, current live bytes and active depth from their respective limits. Apply the child hypothesis to the residual limits. Lift its peaks by the live baseline and depth. Merge its retained ownership before the next sibling. At failure substitute the executed prefix, unwind and prove equality of the first failed charge and absence of publication. This argument extends to any finite height if each child decreases the well-founded measure. A resource cap alone does not prove progress of zero-width loops.
+
+The [R tests](../../validation/nas/nas-schema-mapping.md#q-r-audit) provide counterexample searches. Guarded outcomes assume the diagnosis. Runtime allocator identity, evidence storage, all delegate contracts, state-machine reachability and the general induction remain unproved.

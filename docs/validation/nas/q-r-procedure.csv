@@ -40,14 +40,14 @@ smf,request evidence,SMF declines,SMF_REJECT_WITH_REASON,6.4.2.4.1
 precedence,ordered diagnostic evidence,earliest applicable clause first,APPLY_7_IN_ORDER,7.1
 short,message type incomplete,either,IGNORE_MESSAGE,7.2.1
 long,wire extent,access specific limit,ACCESS_POLICY,7.2.2
-ptiUL,unassigned request PTI,network,STATUS81,7.3.1
+ptiUL,unassigned PTI in establishment modification or release request,network,STATUS81,7.3.1
 ptiReserved,reserved PTI,network,IGNORE_MESSAGE,7.3.1
-ptiDL,assigned command PTI unmatched,UE retransmission history,REPEAT_COMPLETE_OR_REJECT_ELSE_STATUS47,7.3.1
+ptiDL,unmatched assigned PTI in modification command or reject,UE retransmission history,REPEAT_COMPLETE_OR_REJECT_ELSE_STATUS47,7.3.1
 psiUL,unassigned or reserved identity in modification request,network,MODIFICATION_REJECT43,7.3.2
 psiDL,session ID,UE inactive session for command,STATUS43,7.3.2
-type,unknown message type,UE or network,UE_STATUS97_NET_IGNORE_SHOULD_STATUS97,7.4
+type,undefined in direction or unimplemented type,UE or network outside unsolicited exception,UE_STATUS97_NET_IGNORE_SHOULD_STATUS97,7.4
 state,message type,protocol state incompatible,UE_STATUS98_NET_POLICY,7.4
-mandatory,imperative or mandatory fault or required unknown or misplaced,normal path,UE_STATUS96_NET_TRY_OR_IGNORE_SHOULD_STATUS96,7.5.1
+mandatory,imperative or mandatory fault or required unknown or misplaced,normal path except 7.5.3,UE_STATUS96_NET_TRY_OR_IGNORE_SHOULD_STATUS96,7.5.1
 eps,registration request EPS container,only presence and length,NO_CONTENT_DIAGNOSIS,7.5.2
 mandatoryUE,mandatory fault in establishment accept or release command,UE exception,RELEASE96_OR_RELEASE_COMPLETE96,7.5.3
 mandatoryNet,mandatory fault in establishment modification or release request,network exception,RESPECTIVE_REJECT96,7.5.3
@@ -85,3 +85,16 @@ E.b5,create flow and rate fields,GBR by 5QI or QFI missing GFBR or MFBR,DEFAULT_
 E.c1,packet filter components,implementation establishes unsatisfiable filter,DEFAULT_RELEASE44_ELSE_DELETE_RULE44,6.4.1.3
 E.d1,create and duplicate packet filter IDs,resultant duplicate,DEFAULT_RELEASE45_ELSE_DELETE_RULE45,6.4.1.3
 E.d2,other filter syntax including reserved component,filter error diagnosed,DEFAULT_RELEASE45_ELSE_DELETE_RULE45,6.4.1.3
+ptiCompletion,assigned or unassigned PTI in modification complete or release complete or modification command reject,network mismatch,STATUS47,7.3.1
+ptiAuthUL,assigned PTI in session authentication complete or service level authentication complete,network,STATUS81,7.3.1
+ptiRelease,unmatched assigned PTI in release command or release reject,UE accepted command retransmission,REPEAT_RELEASE_COMPLETE_ELSE_STATUS47,7.3.1
+ptiEstablishment,unmatched assigned PTI in establishment accept or reject,UE,STATUS47,7.3.1
+ptiAuthDL,assigned PTI in session authentication command or result or service level authentication command,UE,STATUS81,7.3.1
+ptiUnassignedDL,unassigned PTI in establishment accept or establishment modification or release reject,UE,IGNORE_MESSAGE,7.3.1
+ptiReservedDL,reserved PTI,UE,IGNORE_MESSAGE,7.3.1
+psiRelease,unassigned or reserved identity in release request,network,RELEASE_REJECT43,7.3.2
+psiTransportInitial,reserved identity in UL NAS transport,network initial or initial emergency,DL_TRANSPORT90,7.3.2
+psiTransportOther,unassigned reserved or unmatched identity in UL NAS transport,otherwise per item c2,DL_TRANSPORT90,7.3.2
+psiNetOther,reserved or assigned unmatched identity,network outside items a through c,IGNORE_MESSAGE,7.3.2
+psiInvalidDL,unassigned or reserved identity in 5GSM,UE,IGNORE_MESSAGE,7.3.2
+typeUnsolicited,undefined or unimplemented message type,network state does not foresee unsolicited message for EPD,NETWORK_POLICY,7.4

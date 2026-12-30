@@ -78,3 +78,9 @@ If the object set has an absent case and each alternative has its own predicate,
 ## Q · Lowering recovery (PROPOSED)
 
 At Load, bind a recoverable error class to a use, a proven end and a publication scope. Reject ambiguous ownership or an unbounded skip. Keep the type plan shared. Preserve the order of header reservation, extent check, control validation, child work and commit. Do not hoist a dependent tail read above its guard. A fused reader must preserve each failing reservation and the associated position. Require an explicit representation for retained indicators even when the comparison backend lacks the alternative. See [contracts](semantic-contracts.md) and [NI-P13–15](../../verification/formal/formal-verification.md#recovery-q).
+
+## R · Separate plans and procedure consumers (PROPOSED)
+
+Bind presence, framing, local table, ordinal limits, evidence retention and recovery scope at the use. Share the type body. Verify effective length against the representable length domain before building the child schedule. Surface a conflicting declared endpoint and require an explicit choice for a contradictory width. Do not probe alternative widths after failure.
+
+Lower nested calls to bounded frames with a checkpoint, pending fields and ownership of live storage. Preserve the evidence order separately from the selected error. Expose observations to the consumer after the parse outcome is fixed. Protocol responses, timers and state transitions cannot feed back into shared decoding. A lowering which changes the first failing charge or loses evidence requires a new refinement argument. See [contract](semantic-contracts.md#ordered-reception).

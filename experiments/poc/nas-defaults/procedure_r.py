@@ -10,7 +10,7 @@ with (root/'q-r-procedure.csv').open() as f:
     rows = list(csv.DictReader(f))
 rules = {r['slot']: r for r in rows}
 slots = [f'a{i}' for i in range(1,19)] + [f'b{i}' for i in range(1,7)] + ['b7A','b7B','b8','c1','d1','d2']
-assert len(rules)==len(rows)==86 and list(rules)[:30]==slots
+assert len(rules)==len(rows)==99 and list(rules)[:30]==slots
 assert all(all(x.values()) for x in rows)
 assert all(rules[x]['authority']=='6.3.2.4' for x in slots)
 

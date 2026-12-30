@@ -139,3 +139,9 @@ A one-octet length may belong to either list. A zero-length value still consumes
 After §8 has located a unit, consult the rule for the selected type and direction. Distinguish four actions. Keep a valid value. Keep an indicator while ignoring its contents. Discard a bounded embedded message. Omit the enclosing optional occurrence on an applicable syntax fault. Each action needs separate evidence. An unsupported key with a defined skip rule differs from a supported key carrying malformed data.
 
 For an ignored embedded message, continue with the next unit in the same list. Check that unit independently. A malformed successor can invalidate the pending enclosing value. A length extending beyond the parent cannot borrow from the next occurrence. See [error selection](semantic-contracts.md) and the [two-fault examples](../../validation/nas/nas-schema-mapping.md#p-q-audit).
+
+## 10. Nested recovery boundaries (PROPOSED)
+
+Assume the current use has an independently verified outer end. Record its physical presence and ordinal before projection. An invalid but bounded optional child can be skipped to its own end under an applicable rule. If the final fragment cannot form a child, only an explicit suffix rule permits consuming the remainder to the trusted enclosing end. Do not scan forward for a plausible tag. A missing outer end, exhausted budget or missing implementation cannot use this permission.
+
+Re-enter the enclosing namespace on exit. Apply occurrence limits to the physical sequence if the profile requires the first occurrence. A malformed first occurrence then uses its slot. A subsequent duplicate cannot silently repair it. Keep a physically present container whose projected list is empty distinguishable from a missing container. Revalidate the send domain separately. See [reception](semantic-contracts.md#ordered-reception).

@@ -1232,3 +1232,21 @@ Assume an admitted plan, a parent end and a rule for the current use. Track thre
 Apply §6.3 at each operation. First reject an extent already known to be impossible. Reserve the operation's entire charge before inspecting new data. Evaluate a controlling field as soon as its operands are available. A contradiction there precedes dependent tail errors. Record secondary facts only inside a proven region and under budget. For example, an impossible count can be decisive before a later reserved value. Transmit exclusions alone cannot select a receive error.
 
 An authorized recovery discards tentative fields in its scope. Consume only the unpaid remainder. Preserve phase, evidence and cumulative work. Drop temporary storage while retaining both peaks. If a later sibling fails, discard the whole pending result, including projected units and the public cursor. Keep diagnostic usage observable. A failed reservation leaves all counters at their previous values. Encode stages its own bytes and checks its own obligations. An ignored input span gives no permission to replay its bytes. See the [bounded experiment](../../validation/nas/nas-schema-mapping.md#p-q-audit).
+
+<a id="ordered-reception"></a>
+
+### Observation, projection and procedure (PROPOSED)
+
+The public decoder receives bytes under a loaded plan and limits. It requires no session state. An occurrence contributes evidence with a path, ordinal, span, direction, observed control values and diagnostic coordinates. Distinguish absent, observed, ignored, incomplete and unavailable evidence. Never manufacture list elements from a contradicted count. Preserve encounter order even when the semantic view omits an occurrence.
+
+The generic engine executes the framing, checks and bounded recovery selected by the profile. The profile owns local namespaces, directional syntax, occurrence policy and applicability of any skip. The caller owns application state and response choices. A caller may need a diagnostic record even on failure. Such a record cannot authorize a partial value. Publication of a complete decode does not commit application effects.
+
+Keep wire order, clause priority and operation dependencies distinct. Apply local prerequisites before dependent checks. Preserve simultaneous observations. An earlier terminal disposition prevents later effects. Within an ordered list, use the provisional state after the previous operation. A rule referring to the original state must explicitly select the initial snapshot. A predicate over the resulting set waits for all relevant operations. Distinct lists have no implicit global ordering. Unspecified ties remain explicit policy choices.
+
+### Cost of nested scopes (PROPOSED)
+
+Use §7 units. For a successful region let H be bytes still owned by its parent on return. Let P be peak additional live bytes above the incoming baseline. Let D count additional stack frames. Before a child starts, B is the local live set including retained earlier results. Update the parent's peak with max(previous peak, B + child P). After return replace B by B + child H minus released storage. Count shared ownership only once. Include simultaneous source and destination storage during a copy. An omitted child returns H = 0 for discarded data. Account separately for retained evidence.
+
+For a parent holding one frame, depth is the maximum of one and one plus each child depth. Add actual cumulative work, including recovery. A delegated limit reserves capacity. Merge actual usage once, return unused capacity and keep peaks. Check additions before arithmetic. On failure apply the same equations to the executed prefix and release tentative storage. For example, a parent holding 2 bytes and two children each peaking at 4 bytes and retaining 1 byte reaches 7 bytes. Taking only the largest child yields 6 and undercharges.
+
+See [NAS evidence](../../validation/nas/nas-schema-mapping.md#q-r-audit) and [proof obligations](../../verification/formal/formal-verification.md#reception-r).
