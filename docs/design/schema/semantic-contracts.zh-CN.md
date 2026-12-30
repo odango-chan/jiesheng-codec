@@ -691,7 +691,7 @@ MapOK(S,Γ,M,π) ≡ ∀ d.
     IΓ(d) = JΓ(d) ⊎ ⨆ᵣ Bᵣ(d)
   ∧ Xₛ(d) ⊆ Vₛ(d) ⊆ Uₛ(d)
   ∧ (∀ z ∈ Xₛ(d) ∪ ⋃ᵣ Bᵣ(d). z ∈ dom(disposition_d))
-  ∧ M_d = Alias_d ⊆ JΓ(d) × (Vₛ(d) ∖ Xₛ(d))
+  ∧ AliasOK(d) ∧ M_d = Alias_d ⊆ JΓ(d) × (Vₛ(d) ∖ Xₛ(d))
   ∧ (∀ (u,v) ∈ M_d. inΓ(d,u) = inₛ(d,v))
   ∧ (∀ o ∈ Exitsₛ(d). ∃! y. π_d(o) = y
        ∧ ∀ f ∈ F(d). outΓ(f,y) = outₛ(f,o))
@@ -700,33 +700,84 @@ Conforms(S,Γ,M,π,d,u) ≡ M(d,u) ≠ ∅ ∧
   ∀ v ∈ M(d,u). Outₛ(d,v) ≠ ∅ ∧ π_d[Outₛ(d,v)] ⊆ AllowΓ(d,u)
 ```
 
-不同入口用标签区分。Exitsₛ 取声明规定的可观察出口空间，含错误。不适用的坐标显式标为缺席。对应关系的依据必须独立于调用成败。A8 再核对实际调用。
-
-**预算由谁提供？** Rₛ 逐项列出所有 u 属于 JΓ(d)、v 属于 M(d,u) 的 (d,u,v)，含必拒调用。承诺 T 固定非空的可实现策略集、允许的委托环境集、成本版本、支持预算集 B 以及是否承诺统一预算。逐一固定承诺的策略 σ 和环境 e。不能每次调用重选策略。对 Rₛ 中的 c，在此条件下独立推导 (d,v) 的逻辑轨迹 t。要求轨迹存在，并核对每条获准轨迹。
+**别名和出口范围 · A4-COMMON-001。** 比较 M 之前，先根据独立复核的接口条款，由字段身份、单位、存在性、公开选择和全部允许写法确定 RepΓ(d,u,v)。Decode 要求字节、起点和上界相同。Encode 要求在线上编码前表示同一类型化请求。保留清单和排除项的依据。
 
 ```text
-Reach(σ,e,R,B) ≡ R ≠ ∅ ∧ B ≠ ∅ ∧ ∀ c ∈ R. ∃ Q ∈ B. Enoughσ,e(c,Q)
-Uniform(σ,e,R,B) ≡ Reach(σ,e,R,B) ∧ ∃ Q ∈ B. ∀ c ∈ R. Enoughσ,e(c,Q)
-Enoughσ,e(c,Q) ≡ Tr(c) ≠ ∅ ∧ ∀ t ∈ Tr(c). Need(t,final) ≤ Q
-Cut(t,Q) = full(t)                       if Need(t,final) ≤ Q
-         = denied(t,j)                   otherwise
-j = min { i | Need(t,i) ≰ Q }
-Budget(S,Γ,σ,e,c,Q) ≡ Tr(c) ≠ ∅
+AliasOK(d) ≡ ∀ u ∈ JΓ(d), v ∈ Vₛ(d).
+  ((u,v) ∈ Alias_d ⇔ RepΓ(d,u,v))
+Exitsₛ(d) = ⋃ { Outₛ(d,v) | (u,v) ∈ M_d }
+```
+
+AliasOK 两个方向都要证明。M 等于一张清单不能证明清单完整。Exitsₛ 包括每种映射表示的所有逻辑出口，含错误。核对服务时，投影还须覆盖这些调用的 Obsₛ 中全部带预算观察，保留用量、拒付及回退。仅从 Xₛ 或 Bᵣ 的入口预拒绝产生的出口归相应入口核对。只要 M 可达，共用出口仍在范围内。用标签区分入口类型，不适用的坐标显式标为缺席。A8 核对实际接口。
+
+<a id="budget-traces"></a>
+#### 一次调用要多少预算？
+
+假设两次读取分别要扣 2 和 3 个单位，手里只有 4 个。第一次读完，第二次在读之前就停了。调用方看到第二处预算不足，已用 2 个单位，没有收到半份结果。如果第一次读取已经判定必须终止，第二次扣费就不会发生。
+
+**同一次调用，分别推导两遍。** 固定 S、Γ、M、π、成本版本 κ、只依赖已知信息的策略 σ 和给出固定响应的委托环境 e。对必需调用 c = (d,u,v)，从 §8.4 的 (d,v) 根入口开始。Runsₛ(q,c) 取这些绑定下按 §4 得到的全部最大源推导。q = ∞ 时只记录预扣，不按额度截断。q = Q 时按 §§6–7 在动作前实际检查额度。两遍的输入边界相同。轨迹依次记录事件、位置、前后状态和效果，直到首次终止出口。
+
+```text
+Rₛ = { (d,u,v) | u ∈ JΓ(d), (u,v) ∈ M_d }
+Total(q,c) ≡ Runsₛ(q,c) ≠ ∅ ∧
+  (∀ ρ ∈ Runsₛ(q,c). Finite(ρ) ∧ Terminal(ρ))
+Tr(c) = { trace(ρ) | ρ ∈ Runsₛ(∞,c), Finite(ρ), Terminal(ρ) }
+Obsₛ(σ,e,c,Q) = { obs(ρ) | ρ ∈ Runsₛ(Q,c), Finite(ρ), Terminal(ρ) }
+```
+
+Terminal 指规定的成功或终止失败，带预算时包括拒付。恢复后继续执行，停滞不算终止。Total 还检查没有进入这两个集合的路径。obs 取投影 π 之前的 §4.1 出口，包含 §6 诊断、§7 用量和发布效果。计算 Obsₛ 时不调用 Cut。
+
+**逐步算需要多少。** t 的事件从 1 编到 f。即使入口立即拒绝也有终止标记。0 表示尚未发生用量的入口，初始分配也列成事件。事件 i 之前，U 是累计支出，L 是当前占用（含深度），H 是历史峰值。§7 的计费表 κ 给出本次累计预扣增量 a 和新增并发峰值 p。未释放的预留只计一次。无费用的标记增量为零。按顺序用实际扣费及释放更新状态。释放不能冲减已付工作量和历史峰值。
+
+```text
+final(t) = f = length(t)
+Need(t,0) = 0
+req(t,i) = (Uᵢ₋₁ + aᵢ, max(Hᵢ₋₁, Lᵢ₋₁ + pᵢ))
+Need(t,i) = max(Need(t,i−1), req(t,i))             (1 ≤ i ≤ f)
+J(t,Q) = { i ∈ 1..f | Need(t,i) ≰ Q }
+full(t) = (exit(t,f), usage(t,f), publication(t,f))
+denied(t,j,Q) = (ResourceExhausted(site(t,j),dim(t,j,Q)), usage(t,j−1), ∅)
+Cut(t,Q) = full(t)                 if J(t,Q) = ∅
+         = denied(t,min J(t,Q),Q)    otherwise
+```
+
+逐维按 §7 的单位比较并取最大值。denied 使用当前 Q。site 取 j 执行前的阶段、路径和偏移。dim 按固定诊断顺序取 req(t,j) 超过 Q 的首个维度。usage(t,i) 为 (Uᵢ,Hᵢ)。exit 包含 §5.5 所需观察和诊断。publication 是已发布结果，失败时为空。拒付不执行 j，按 §6.3 回退到调用入口帧。提前计入撤销工作，或证明它无须追加扣费。若成本、优先级或撤销规则尚未确定，对应义务保持开放。
+
+```text
+Enoughσ,e(c,Q) ≡ Total(∞,c) ∧ Tr(c) ≠ ∅
+  ∧ (∀ t ∈ Tr(c). Need(t,final(t)) ≤ Q)
+Budget(S,Γ,σ,e,c,Q) ≡ Total(∞,c) ∧ Total(Q,c) ∧ Tr(c) ≠ ∅
   ∧ Obsₛ(σ,e,c,Q) = { Cut(t,Q) | t ∈ Tr(c) }
-  ∧ ∀ o ∈ Obsₛ(σ,e,c,Q). UsageOK(usage(o),Q) ∧ FrameOK(o)
+  ∧ (∀ o ∈ Obsₛ(σ,e,c,Q). UsageOK(usage(o),Q) ∧ FrameOK(o)
+       ∧ (∃! y. π_d(o) = y ∧ ∀ f ∈ F(d). outΓ(f,y) = outₛ(f,o)))
 ```
 
-Tr 固定上述 σ 和 e。Need 按 §16.3 包含前缀峰值和累计用量。full 包括逻辑处置和用量。denied 在首个拒付事件报告 ResourceExhausted，保留已扣费用和诊断位置，不执行该动作，不发布半成品。更早的终止拒绝已使轨迹结束。Obsₛ 从带预算的 §4 规则独立推导。凡承诺某个 Q 足够，还须在该 Q 单独证明 Enough。
+**要补的证明。** 先对齐初态，再对两遍都已付费的前缀归纳。同一历史在 σ、e 和 κ 下必须给出相同选择和预扣。付得起时按 §7.2 更新用量并维持对应，付不起时两边都必须停在同一首个拒付点。反向还要证明每条已付前缀都能按逻辑规则延伸到终止轨迹，包括恢复路径。前缀可延伸性和终止性要独立证明。若策略预知未来响应或看余额换分支，这个推导前提就不成立。与计划层的对应另见 [§16.3](#execution-adequacy)。
+
+#### 哪些调用必须共用一套配置？
+
+先登记服务承诺 T，再检查执行结果。Σ 列出可实现策略，E 列出允许的响应环境，B 列出支持的配置。Q 按调用种类提供对应预算向量。A 根据对外承诺独立列出保证足够的调用与配置对，覆盖所有相关别名。若承诺用阈值表示，列入达到阈值的所有支持项。只有未作此类保证时 A 才能为空。明示承诺的配置若缺失，下面的范围检查就会失败。
 
 ```text
-Service(S,Γ,T) ≡ Policies(T) ≠ ∅ ∧ Envs(T) ≠ ∅
-  ∧ ∀ σ ∈ Policies(T), e ∈ Envs(T).
-      Reach(σ,e,Rₛ,B) ∧ (single(T) ⇒ Uniform(σ,e,Rₛ,B))
-    ∧ ∀ c ∈ Rₛ, Q ∈ B. Budget(S,Γ,σ,e,c,Q)
-        ∧ (promised(T,c,Q) ⇒ Enoughσ,e(c,Q))
+T = (Σ, E, B, κ, mode, A)
+Policies(T) = Σ       Envs(T) = E
+mode ∈ { call, pair, policy, global }
+single(T) ≡ mode ≠ call
+promised(T,c,Q) ≡ (c,Q) ∈ A
+Reach(σ,e,R,B) ≡ R ≠ ∅ ∧ B ≠ ∅ ∧ (∀ c ∈ R. ∃ Q ∈ B. Enoughσ,e(c,Q))
+Uniform(σ,e,R,B) ≡ Reach(σ,e,R,B) ∧ (∃ Q ∈ B. ∀ c ∈ R. Enoughσ,e(c,Q))
+Service(S,Γ,T) ≡ Σ ≠ ∅ ∧ E ≠ ∅ ∧ Rₛ ≠ ∅ ∧ B ≠ ∅ ∧ A ⊆ Rₛ × B
+  ∧ (∀ σ ∈ Σ, e ∈ E.
+       Reach(σ,e,Rₛ,B) ∧ (single(T) ⇒ Uniform(σ,e,Rₛ,B))
+       ∧ (∀ c ∈ Rₛ, Q ∈ B. Budget(S,Γ,σ,e,c,Q)
+           ∧ (promised(T,c,Q) ⇒ Enoughσ,e(c,Q))))
+  ∧ (mode = policy ⇒ (∀ σ ∈ Σ. ∃ Q ∈ B. ∀ e ∈ E, c ∈ Rₛ. Enoughσ,e(c,Q)))
+  ∧ (mode = global ⇒ (∃ Q ∈ B. ∀ σ ∈ Σ, e ∈ E, c ∈ Rₛ. Enoughσ,e(c,Q)))
 ```
 
-A4-COMMON-010 使用声明的源预算范围。A7-COMMON-011 在**每个**固定平台上换成 RequiredCalls（含 Load 和规定拒绝）和真实 PlatformBudgets，按同样的量词核对实际调用绑定和加载调度。若统一配置还须跨环境通用，把该见证移到环境量词外面。跨调用种类的配置按种类给出对应额度。不同平台不能拼成一个。范围为空时不作服务承诺。
+call 允许按调用选预算。pair 要求每个固定的 (σ,e) 下所有调用共用配置。policy 要求同一策略在所有环境中共用配置。global 还要求不同策略共用配置。由对外合同选择承诺范围，尚未选择时不作相应保证。
+
+A4-COMMON-010 查声明的源预算范围。A7-COMMON-011 在每个实际平台上改用 RequiredCalls（含 Load 和规定拒绝）和 PlatformBudgets，按相同的模式、成本版本及保证核对预算与配置共享范围。不同平台不能拼成一个。
 
 ## 6. 拒绝与错误语义
 
@@ -1181,7 +1232,23 @@ j = min { i ≤ f | Needσ(d,u,i) ≰ Q }
 
 若集合非空，恰在 j 返回 ResourceExhausted。按预定次序报告首个不足维度与位置，保留此前已扣费用量，拒付动作不执行，不提交部分结果。若集合为空则到达 f。已经确定的拒绝优先于之后的任何操作。Load 用相同原则核对准入、拒绝和发布，使用单独的加载调度。
 
-**防止预算前提空泛。** RequiredCalls 包括承诺的加载、收发和规定拒绝。d(u) 包含调用种类，PlatformBudgets 是平台实际支持的预算配置集合。要求首式逐调用成立，承诺统一预算时还须满足第二式。各式均按固定策略及委托假设核验，所有充足预算都须履约。
+<a id="schedule-bridge"></a>
+#### 从源轨迹到计划执行 · 待证对应
+
+这里 Runσ 的请求参数是与源表示 v 绑定的计划输入 w。协议请求 u 则出现在 c = (d,u,v) 中。固定 D、σ、e 和 κ，对计划自身不截断的逻辑调度 τ 应用 [§5.5 的前缀算法](#budget-traces)。终点 f 就是 final(τ)。若发现终止错误的检查要付费，保留此次检查的预扣。该错误之后没有事件。
+
+```text
+Needσ(d,w,i) := Need(τ,i)
+PlanObs(d,w,Q) := { project(o) | Runσ(d,w,Q,o) }
+PlanObs(d,w,Q) = Obsₛ(σ,e,c,Q) = { Cut(t,Q) | t ∈ Tr(c) }
+Enoughσ(d,w,Q) ⇔ Enoughσ,e(c,Q)
+```
+
+只有前两行是定义。project 按 §16.4 固定的表示对应保留错误、用量和提交效果。后两行要求 A5 绑定同一份 S，A4 根对应与预算义务成立，A6 双向模拟成立，且满足 §16.3 的执行要求。逐条配对计划调度与源轨迹，并做反查。调度不唯一时 Needσ 逐调度计算，充足性要求对全部调度成立。
+
+入口需求相同。每对可观察的预扣点都要按 §16.4 保持前缀需求和已付用量，包括嵌套峰值的基线换算。归纳得到对应前缀及终止标记上的 Need 相等。内部步骤还须证明任何支持预算都区分不出来。因此两边要么到达相同出口，要么在同一位置首次拒付，且用量和回退相同。按检查点配对，不要求机器指令序号相同。不能另选便宜路径或更换策略。Load 按 §2.5 使用自己的调度。
+
+**防止预算前提空泛。** RequiredCalls 包括承诺的加载、收发和规定拒绝。d(u) 包含调用种类，PlatformBudgets 是平台实际支持的预算配置集合。沿用 §5.5 非空要求。首式逐调用成立，第二式对应 pair。若承诺 policy 或 global，还须应用 §5.5 相应的更强量词。各式均按固定策略及委托假设核验，所有充足预算都须履约。
 
 ```text
 ∀ u ∈ RequiredCalls. ∃ Q ∈ PlatformBudgets. Enoughσ(d(u),u,Q)
