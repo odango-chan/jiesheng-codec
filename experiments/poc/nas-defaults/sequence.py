@@ -324,6 +324,12 @@ if mode=='build':
     print('O-ABLATION',len(candidate),affected)
     remote=[key for key in candidate if key[0].startswith('RemoteUeContext.')]
     assert len(remote)==2
+    for (site,k),v in sorted(candidate.items()):
+        o,_,name=site.partition('.')
+        field=fields.get((o,name))
+        print('P-INPUT',site,k,v,bit(field) if field else '',guards.get((o,name)),(text_format.MessageToString(lens[o,name].length_derivation,as_one_line=True) if (o,name) in lens else ''),default_source(o,name))
+    for o in ('CipheringDataSet','RemoteUeContext','ExtendedProtocolConfigurationOptions','QosRule','SorTransparentContainer','UeParametersUpdateTransparentContainer','ServiceLevelAaParameter','CiotSmallDataContainer','TnanInformation','ExtendedLadnEntry','ExtendedCagInformationListEntry'):
+        print('P-MEMBERS',o,[(f.name,bit(f),group(o,f),f.number) for f in msgs[o].field])
     paired=altered(remote)
     assert paired==['RemoteUeContext']
     print('O-PAIRED-REMOVAL',remote,paired)

@@ -334,6 +334,10 @@ jobs:
           test "$(grep -Ec '^OBS tail [UD]-[01]-0-(50|503f) E-INVALID_LENGTH/' ../o-i.log)" -eq 8
           DELTA=compare ../o-policy ../T/gen/policy.pb ../T/gen/policy.pb "${args[@]}" > ../o-regression.log
           grep '^N-OBS ' ../o-regression.log | sed 's/^N-OBS /N-PROBE /' > ../o-differences.log
+          /usr/bin/python3 -u "../../$P/probes_p.py"
+          for d in policy p-bound; do
+            JOINT=1 JOINTFILE=../T/gen/p.csv ../o-policy "../T/gen/$d.pb" "../T/gen/$d.pb" ../corpus/testdata/nas-codec/samples.csv | tee "../$d-p.log" | sed "s/^/P-$d /"
+          done
           RX_O=../../docs/validation/nas/n-o-policy-adjudication.csv ../o-policy ../T/gen/policy.pb ../T/gen/policy.pb
           /usr/bin/python3 -u "../../$P/check_o_ledger.py" ../../docs/validation/nas ../M/facts-o.in ../cap-differences.log ../o-differences.log
           grep '^L-DIFF' ../o-regression.log | sed 's/L-DIFF/O-COMBINED/'
@@ -420,6 +424,8 @@ jobs:
             trial/ladn-runtime.log
             trial/ladn-cap.log
             trial/cap-regression.log
+            trial/T/gen/p.csv
+            trial/*-p.log
             trial/o-i.log
             trial/o-regression.log
             trial/o-differences.log
