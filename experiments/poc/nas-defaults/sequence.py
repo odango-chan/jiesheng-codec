@@ -41,7 +41,7 @@ if mode=='migrate':
     compile_j(M)
 sys.path.insert(0,str(M/'gen'))
 from nascodec.v1 import nas_options_pb2 as n
-import nas_compact_pb2 as c,nas_links_pb2 as links
+import nas_compact_pb2 as c,nas_links_pb2 as links,nas_scalar_pb2 as scalar
 ds=desc(M)
 rr=rules(ds)
 assert len(rr)==618 and not any(r.HasField('element_layout') or r.HasField('placement') for r in rr)
@@ -56,6 +56,7 @@ def group(o,f):
     return msgs[o].oneof_decl[f.oneof_index].name if f.HasField('oneof_index') and not f.proto3_optional else ''
 def roles(o):
     opts=msgs[o].options
+    if o not in base_roots():return ''
     return '_'.join(k for k,v in [('IE',n.nas_ie),('WIRE',n.nas_wire)] if opts.HasExtension(v))
 def bit(f):
     for d,v in f.options.ListFields():
@@ -72,9 +73,11 @@ def seq(o,split):
                 seen.add(g);yield g,None
         else:yield f.name,f
 def default_guard(o,key,f):
-    if f is not None:return guards.get((o,key),'')
+    if f is not None:return '' if group(o,f) else guards.get((o,key),'')
     ids={guards.get((o,m.name),'') for m in msgs[o].field if group(o,m)==key}
-    return ids.pop() if len(ids)==1 else ''
+    if len(ids)!=1 or '' in ids:return ''
+    rid=ids.pop()
+    return rid if any(a==o and v==rid and group(o,fields[a,k])!=key for (a,k),v in guards.items() if (a,k) in fields) else ''
 def default_length(o,k):
     v=lens.get((o,k))
     if not v:return ''
@@ -84,7 +87,7 @@ def default_source(o,key):
     return next((s for (a,s),r in lens.items() if a==o and ref(r.length_derivation.measured_field)==(o,key)),'')
 def repeat(f):return f is not None and f.label==f.LABEL_REPEATED
 def base_roots():
-    return {short(f.type_name) for f in fields.values() if repeat(f) and f.type_name}
+    return {short(f.type_name) for f in fields.values() if repeat(f) and f.type_name and not any(getattr(v,'decode_only',False) for d,v in f.options.ListFields())}
 def emit(lines):
     return ''.join(l+'\n' for l in sorted(set(lines)))
 def migrate():
@@ -161,6 +164,7 @@ def generate(props):
             o,k=site.split('.');f=fields[o,k]
             tags[short(f.type_name)].append(o+'#'+str(f.number))
     print('M-ROOTS',len(roots),len(publish),len(base_roots()),len(tags))
+    assert len(roots)==205,sorted(roots-set(publish))
     for o in sorted(roots):
         rule=n.NasRuleDefinition(id=id_for(o),kind=n.NAS_RULE_KIND_ELEMENT_LAYOUT,
              spec_ref='Generated structural plan',summary='Sequential traversal for '+o,
