@@ -80,6 +80,12 @@ jobs:
                   assert 'shalltreatalloptionalies' in pp[777] and 'asnotpresent' in pp[777]
                   assert 'unknowniei' in pp[875]
                   assert all('proceduretransactionidentity' in pp[i-1] for i in (1170,1171,1172))
+                  for phrase in ('process the qos rules sequentially','process the qos flow descriptions sequentially','process the mapped eps bearer contexts sequentially','might not detect case 2','other valid qos rule','the resultant qos rule','type 6 ie container information element','too short to contain a complete type 6','information element appearing first','implementation dependent'):
+                      hits=[i+1 for i,t in enumerate(pp) if norm(phrase) in t]
+                      print('R-source',phrase,hits[-10:])
+                      assert hits,phrase
+              if paper=='124007':
+                  assert any('bits234567ofitsieiaresettoone' in t or 'bits23456and7ofitsieiaresettoone' in t for t in pp)
           PY
   relations:
     runs-on: ubuntu-24.04
@@ -387,6 +393,17 @@ jobs:
           if grep -q '^N-OBS ' ../q-0.log; then exit 1; fi
           RX_Q=../../docs/validation/nas/p-q-adjudication.csv ../q ../T/gen/p-bound.pb ../T/gen/p-bound.pb
           /usr/bin/python3 -u "../../$P/result_q.py" ../../docs/validation/nas/p-q-adjudication.csv
+          /usr/bin/python3 -u "../../$P/overlay_r.py"
+          cp "../../$P/driver_r.go" cmd/q/
+          go build -overlay=../T/gen/r.json -o ../r ./cmd/q
+          ACTIVE_Q=1 DELTA=compare ../r ../T/gen/p-bound.pb ../T/gen/p-bound.pb "${args[@]}" ../T/gen/p.csv > ../r-replay.log
+          LC_ALL=C sort ../q-1.log > ../q.sorted
+          LC_ALL=C sort ../r-replay.log | diff -u ../q.sorted -
+          cp ../q-trace.csv ../r-previous.csv
+          RX_R=1 ../r ../T/gen/p-bound.pb ../T/gen/p-bound.pb
+          RX_Q=../../docs/validation/nas/p-q-adjudication.csv ../r ../T/gen/p-bound.pb ../T/gen/p-bound.pb
+          cmp ../q-trace.csv ../r-previous.csv
+          echo 'R-compare active Q and R match on the complete campaign and original traces'
           mv ../historical-base.csv ../base.csv
           grep '^L-DIFF' ../op-direct.log | sed 's/L-DIFF/P-DIRECT/'
           if grep -q '^N-OBS ' ../op-direct.log; then exit 1; fi
@@ -480,6 +497,8 @@ jobs:
             trial/p-regression.log
             trial/q-*.log
             trial/q-trace.csv
+            trial/r-*.csv
+            trial/r-replay.log
             trial/op-direct.log
             trial/T/gen/p.csv
             trial/*-p.log
