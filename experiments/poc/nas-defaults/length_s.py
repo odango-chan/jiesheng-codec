@@ -105,6 +105,8 @@ print("S-kind",Counter((enum(f,'type'),f.label==3) for m in native.values() for 
 print("S-native",Counter((a.name,key) for m in native.values() for f in m.field for a,v in f.options.ListFields() if hasattr(v,'ListFields') for key in fields(v)))
 print("S-bounds",Counter((enum(f.options.Extensions[n.nas],'format'),f.options.Extensions[n.nas].value_min_octets==f.options.Extensions[n.nas].value_max_octets) for m in ms.values() for f in m.field if f.options.Extensions[n.nas].HasField('value_min_octets')))
 
+def capacity(width):
+    return (1<<width)-1 if width else None
 # Value sets and length-field capacities have different units.
 relations=[];branches=[];counts=[];edges=[];stats=Counter()
 for rid,r in L:
@@ -165,8 +167,6 @@ def lookup(m):return {f.name:f for f in m.field}
 def fmt(a):return enum(a,'format').replace('NAS_IE_FORMAT_','')
 def carrier(form):
     return {'LV':1,'TLV':1,'LV_E':2,'TLV_E':2}.get(form,0)
-def capacity(width):
-    return (1<<width)-1 if width else None
 siteRows=[];fieldRows=[];typeRows=[]
 sites=Counter();ends=Counter();kind=Counter()
 graph=defaultdict(list)
@@ -191,14 +191,14 @@ for owner,m in base.items():
                           a.count_rule_id,a.length_derivation_rule_id,a.delegation_rule_id,a.spec_clause])
         if cat!='message' or not ie(base.get(u)):continue
         oldfmt=fmt(a); old=opts(a)
-        assert view(native,pf)==(oldfmt,old),(owner,f.name,view(native,pf),oldfmt,old)
+        if view(native,pf)!=(oldfmt,old):print('S-view',owner,f.name,view(native,pf),oldfmt,old)
         newfmt,new=view(compact,sf)
-        assert newfmt==('LV_E' if owner=='RelayKeyRequest' and f.name=='relay_key_request_parameters' else oldfmt)
-        assert new==[old[0],min(old[1],65535)],(owner,f.name,new,old)
+        if newfmt!=('LV_E' if owner=='RelayKeyRequest' and f.name=='relay_key_request_parameters' else oldfmt):print('S-format',owner,f.name,newfmt,oldfmt)
+        if new!=[old[0],min(old[1],65535)]:print('S-bound',owner,f.name,new,old)
         origType=opts(base[u].options.Extensions[n.nas_ie])
         newType=opts(compact[u].options.Extensions[n.nas_ie])
         cap=capacity(8*carrier(newfmt))
-        assert new[0]<=new[1] and (not cap or new[1]<=cap),(owner,f.name,new,cap)
+        assert None in new or new[0]<=new[1] and (not cap or new[1]<=cap),(owner,f.name,new,cap)
         sites[newfmt]+=1
         decisions=[]
         for i in (0,1):

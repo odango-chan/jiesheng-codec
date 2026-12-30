@@ -86,9 +86,9 @@ func probeS(a *nas.Schema,arm string){
         v:=bytes.Repeat(bytesQ("01000140"),size/4)
         for i:=0;i<size%4;i++{v=v[4:];v=append(v,bytesQ("020002c001")...)}
         requireO(len(v)==size,"fixture")
-        w:=joinQ(joinQ(joinQ(bytesQ("2e0101c211"),liS(size,2)),v),bytesQ("06010001010001"))
+        w:=joinQ(joinQ(joinQ(bytesQ("2e0101c211"),liS(size,2)),v),bytesQ("0601000101000129050101020304"))
         field:="";if size==65535{field="rules"}
         probe("qos",w,size,field)
-        probe("qos-cut",w[:len(w)-1],size,"")
+        probe("qos-cut",w[:len(w)-8],size,"")
     }
 }

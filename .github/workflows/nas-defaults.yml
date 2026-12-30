@@ -450,7 +450,8 @@ jobs:
             LC_ALL=C sort "../s-$arm.log" > ../s.sorted
             if ! diff -u ../q.sorted ../s.sorted > "../s-$arm.diff"; then
               echo "S-changes $arm"
-              head -c 1600 "../s-$arm.diff"
+              grep '^+N-OBS' "../s-$arm.diff" | cut -c 1-245 | sort -u | tail -5
+              grep '^+N-OBS' "../s-$arm.diff" | awk '{print $NF}' | sort | uniq -c | head -15
             else echo "S-replay $arm identical"; fi
           done
           mv ../historical-base.csv ../base.csv
