@@ -254,7 +254,7 @@ class Resolve(Linked):
             assert repeated and d.HasField('min') and d.min==1 and not d.HasField('max')
             u['multiplicity']=c.Slot.REQUIRED_LIST
             self.audit['size']+=1
-        if c.CASE in ext:
+        if hasattr(c,'CASE') and c.CASE in ext:
             assert select or (hasattr(self,"plan") and key in self.plan)
             u['code']=ext.pop(c.CASE)
         if repeated and key in self.same and f.index:

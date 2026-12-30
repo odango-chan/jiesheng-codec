@@ -49,6 +49,8 @@ jobs:
         run: |
           /usr/bin/python3 -u "$P/domains.py" trial
           /usr/bin/python3 -u "$P/project.py" trial H
+          /usr/bin/python3 -u "$P/objects.py" trial
+          /usr/bin/python3 -u "$P/project.py" trial I
       - name: Publish declarations and stubs
         if: always() && hashFiles('trial/G/gen/bits.json') != ''
         uses: actions/upload-artifact@v6
@@ -58,6 +60,8 @@ jobs:
             trial/G/*.in
             trial/H/*.in
             trial/H/gen/sources.csv
+            trial/I/*.in
+            trial/I/gen/*.csv
             trial/G/gen/registry.csv
             trial/G/gen/*.csv
             trial/**/*.proto
@@ -67,12 +71,12 @@ jobs:
             trial/*/decl.csv
       - name: Python definitions
         if: success()
-        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py H
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py I
       - name: Verify navigation from generated group index
         run: /usr/bin/python3 -u "$P/h_nav.py" trial
       - name: Buf definitions
         if: success()
-        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf H
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf I
       - name: Check 94 declarations against G and exercise local domains
         run: /usr/bin/python3 -u "$P/list_domains.py" trial
       - uses: actions/checkout@v5
@@ -101,8 +105,9 @@ jobs:
           cd trial/reference
           gofmt -w cmd/comparew/main.go
           go version
+          git grep -nE 'placementTrailerOctets|INVALID_LENGTH|InvalidLength' -- '*.go' ':!*_test.go' | grep -E 'layout|placement|railer' | head -100 || true
           go build -o ../comparew ./cmd/comparew
-          JOINT=1 JOINTFILE=../G/gen/joint-probes.csv ../comparew ../R/gen/all.pb ../H/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../probes.log
+          JOINT=1 JOINTFILE=../G/gen/joint-probes.csv ../comparew ../R/gen/all.pb ../I/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../probes.log
           grep '^JOINT-RG' ../probes.log
           grep -q '^OBS control 10 exact' ../probes.log
           grep -q '^OBS epco D-35-2-4 D-INVALID_LENGTH' ../probes.log
@@ -116,17 +121,17 @@ jobs:
           done
           /usr/bin/python3 -u "../../$P/verdict.py" ..
           /usr/bin/python3 -u "../../$P/open_rows.py" ..
-          JOINT=1 JOINTFILE=../H/gen/open.csv ../comparew ../R/gen/all.pb ../H/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../open.log
+          JOINT=1 JOINTFILE=../H/gen/open.csv ../comparew ../R/gen/all.pb ../I/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../open.log
           grep '^JOINT-RG' ../open.log
           awk '/^OBS /{split($4,a,"/");print $2,a[1]}' ../open.log | sort | uniq -c
           grep -E '^OBS (t6-control|aa-inline|ep-ctrl|ep-[UD] (35|36|65) )' ../open.log
           grep -q '^OBS aa-inline 160 exact' ../open.log
           grep -q '^OBS aa-inline 161 exact' ../open.log
-          for kind in G H; do
+          for kind in G H I; do
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
           done
-          NEIGHBOURS=../H/gen/neighbours.csv POLICY=../H/gen/policy.csv ../comparew ../R/gen/all.pb ../H/gen/go.pb ../corpus/testdata/nas-codec/samples.csv | tee ../policy.log
+          NEIGHBOURS=../H/gen/neighbours.csv POLICY=../H/gen/policy.csv ../comparew ../R/gen/all.pb ../I/gen/go.pb ../corpus/testdata/nas-codec/samples.csv | tee ../policy.log
           test "$(grep -c '^H-FIX ' ../policy.log)" -eq 30
           grep -q '^H-NEAR op-keep MISSING_MANDATORY' ../policy.log
           test "$(grep -c '^H-NEAR .* true' ../policy.log)" -ge 9
@@ -195,4 +200,4 @@ jobs:
             trial/open.log
             trial/policy.log
             trial/H/gen/*.csv
-            trial/H/gen/open_navigation.py
+            trial/I/gen/open_navigation.py

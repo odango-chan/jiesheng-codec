@@ -4,7 +4,7 @@ from pathlib import Path
 from collections import Counter
 from google.protobuf.descriptor_pb2 import FileDescriptorSet
 from relation_lsp import Client,cache,files
-out=Path(sys.argv[1]).resolve()/'H/gen'
+out=Path(sys.argv[1]).resolve()/'I/gen'
 models={};lines=[];requests=[]
 for fd in FileDescriptorSet.FromString((out/'all.pb').read_bytes()).file:
     if fd.name not in files:continue
@@ -40,5 +40,5 @@ for t,*q in requests:
     if ret!='hit':print('MISS-H',t,q,ret)
     hits[t+'-'+ret]+=1
 cli.close()
-print('H-NAV',hits)
+print('I-NAV',hits)
 assert hits=={'source-hit':34,'member-hit':149,'residual-hit':5}

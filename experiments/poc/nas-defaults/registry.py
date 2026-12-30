@@ -183,6 +183,9 @@ def inspect(out):
     if out.parent.name=='H':
         from domains import derive
         domains=derive(fields,rules,l,c,n,out)
+    if out.parent.name=='I':
+        from objects import derive
+        domains=derive(fields,rules,l,c,n,out)
     class Resolve(b.Resolve):
         def __init__(self):
             super().__init__(out,'X')
