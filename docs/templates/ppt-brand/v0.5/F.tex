@@ -1,0 +1,73 @@
+\documentclass{article}
+\usepackage[template=jiesheng,scheme=jiesheng]{ppt-slides}
+\usetikzlibrary{arrows.meta}
+\IfFontExistsTF{Consolas}{\setmonofont{Consolas}}{}
+
+\hypersetup{pdftitle={结绳技术汇报版式样册},pdfauthor={Jiesheng Codec}}
+\begin{document}
+\null\begin{textblock*}{960bp}(0bp,0bp)\noindent\begin{tikzpicture}[x=1bp,y=-1bp,inner sep=0pt,outer sep=0pt,line join=round]
+\path[use as bounding box] (0,0) rectangle (960,540);
+\node[anchor=west,text=jscangdai] at (26.000,27.000) {\bfseries \fontsize{24bp}{30.0bp}\selectfont 列表解码器负责回滚，单项读取器只报告失败};
+\path[fill=jszhuqing,draw=none] (789.269,39.587) -- (786.660,32.236) -- (784.098,31.327) -- (786.707,38.678) -- cycle;
+\path[fill=jszhuqing,draw=none] (785.311,28.433) -- (785.330,28.486) -- (791.106,29.449) -- (791.234,29.462) -- (791.352,29.458) -- (791.458,29.436) -- (791.550,29.396) -- (791.627,29.340) -- (791.688,29.267) -- (791.732,29.179) -- (791.759,29.077) -- (791.768,28.963) -- (791.760,28.837) -- (791.733,28.701) -- (791.690,28.558) -- (791.336,27.561) -- (788.774,26.652) -- (788.755,26.599) -- (782.979,25.636) -- (782.850,25.622) -- (782.732,25.627) -- (782.627,25.649) -- (782.535,25.688) -- (782.458,25.745) -- (782.397,25.817) -- (782.353,25.905) -- (782.326,26.007) -- (782.317,26.122) -- (782.325,26.248) -- (782.351,26.383) -- (782.395,26.527) -- (782.749,27.524) -- cycle;
+\path[fill=jszhuqing,draw=none] (789.986,23.758) -- (787.378,16.406) -- (784.816,15.497) -- (787.424,22.848) -- cycle;
+\path[fill=jscangdai,draw=none] (775.906,27.878) -- (788.058,32.190) -- (788.201,32.233) -- (788.337,32.260) -- (788.463,32.268) -- (788.577,32.259) -- (788.679,32.232) -- (788.767,32.188) -- (788.840,32.127) -- (788.896,32.050) -- (788.936,31.958) -- (788.958,31.852) -- (788.962,31.735) -- (788.949,31.606) -- (788.619,29.630) -- (786.091,29.208) -- (786.099,29.255) -- (774.997,25.316) -- cycle;
+\path[fill=jscangdai,draw=none] (787.994,25.876) -- (787.986,25.830) -- (799.087,29.769) -- (798.178,27.207) -- (786.027,22.895) -- (785.884,22.851) -- (785.748,22.825) -- (785.622,22.817) -- (785.507,22.826) -- (785.405,22.853) -- (785.318,22.897) -- (785.245,22.958) -- (785.189,23.035) -- (785.149,23.127) -- (785.127,23.232) -- (785.123,23.350) -- (785.136,23.479) -- (785.465,25.455) -- cycle;
+\node[anchor=east,text=jscangdai] at (934.000,28.000) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 结绳\hspace{0.62em}F\hspace{0.62em}中心关系};
+\draw[draw=jsqingci,line width=0.700bp] (26.000,50.000) -- (934.000,50.000);
+\node[anchor=west,text=jsmose] at (26.000,70.000) {\fontsize{11bp}{13.75bp}\selectfont 以列表解码器为中心，区分调用方交来的区间、每次读取的结果、内部暂存项和外部可见的返回值。};
+\draw[draw=jsqingci,line width=0.650bp] (26.000,500.000) -- (934.000,500.000);
+\node[anchor=west,text=jssmoke] at (26.000,516.000) {\fontsize{8bp}{10.0bp}\selectfont 结绳《技术文档设计规范》v1.5\hspace{0.62em}·\hspace{0.62em}简化 TLV 模型，类型与长度各占 1 字节。};
+\node[anchor=east,text=jssmoke] at (899.000,516.000) {\fontsize{8.5bp}{10.625bp}\selectfont Jiesheng\hspace{0.62em}v0.5};
+\node[anchor=east,text=jscangdai] at (934.000,516.000) {\bfseries \fontsize{9bp}{11.25bp}\selectfont 08};
+\path[fill=jsyuebai,draw=jshaiqing,line width=0.900bp] (214.000,108.000) rectangle (398.000,155.000);
+\node[anchor=center,text=jshaiqing] at (306.000,125.000) {\bfseries \fontsize{11bp}{13.75bp}\selectfont 单项读取器 step};
+\node[anchor=center,text=jsmose] at (306.000,138.000) {\fontsize{9bp}{11.25bp}\selectfont 读取一项或报告失败};
+\path[fill=jscangdai,draw=jscangdai,line width=0.900bp] (204.000,232.000) rectangle (408.000,299.000);
+\node[anchor=center,text=jswhite] at (306.000,259.000) {\bfseries \fontsize{12bp}{15.0bp}\selectfont 列表解码器 decode};
+\node[anchor=center,text=jswhite] at (306.000,272.000) {\fontsize{9bp}{11.25bp}\selectfont 保存 s，维护 x，决定是否提交};
+\path[fill=jssuzhi,draw=jscangdai,line width=0.900bp] (217.000,369.000) rectangle (395.000,415.000);
+\node[anchor=center,text=jscangdai] at (306.000,385.500) {\bfseries \fontsize{11bp}{13.75bp}\selectfont 内部暂存列表};
+\node[anchor=center,text=jsmose] at (306.000,398.500) {\fontsize{9bp}{11.25bp}\selectfont 恰好覆盖 [s, x)};
+\path[fill=jswhite,draw=jscangdai,line width=0.900bp] (26.000,244.000) rectangle (131.000,288.000);
+\node[anchor=center,text=jscangdai] at (78.500,259.500) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 调用方};
+\node[anchor=center,text=jsmose] at (78.500,272.500) {\fontsize{9bp}{11.25bp}\selectfont 给定父区间};
+\path[fill=jswhite,draw=jssonglv,line width=0.900bp] (489.000,243.000) rectangle (601.000,289.000);
+\node[anchor=center,text=jssonglv] at (545.000,259.500) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 可见结果};
+\node[anchor=center,text=jsmose] at (545.000,272.500) {\fontsize{9bp}{11.25bp}\selectfont 列表或 None};
+\draw[draw=jscangdai,line width=0.950bp,-{Stealth[length=5bp,width=4.4bp]}] (131.000,266.000) -- (204.000,266.000);
+\node[anchor=center,text=jsmose] at (167.000,252.000) {\fontsize{9bp}{11.25bp}\selectfont b, s, e};
+\draw[draw=jscangdai,line width=1.000bp,-{Stealth[open,length=5bp,width=4.4bp]}] (408.000,266.000) -- (489.000,266.000);
+\node[anchor=center,text=jsmose] at (449.000,252.000) {\fontsize{9bp}{11.25bp}\selectfont 结果与游标};
+\draw[draw=jshaiqing,line width=0.950bp,-{Stealth[length=5bp,width=4.4bp]}] (245.000,232.000) -- (245.000,155.000);
+\node[anchor=east,text=jshaiqing] at (233.000,192.000) {\fontsize{10bp}{12.5bp}\selectfont 传入 b, x, e};
+\draw[draw=jshaiqing,line width=1.000bp,-{Stealth[open,length=5bp,width=4.4bp]},dash pattern=on 4bp off 3bp] (367.000,155.000) -- (367.000,232.000);
+\node[anchor=west,text=jshaiqing] at (380.000,192.000) {\fontsize{10bp}{12.5bp}\selectfont 返回 (item, q) 或 None};
+\draw[draw=jscangdai,line width=0.950bp,-{Stealth[length=5bp,width=4.4bp]}] (247.000,299.000) -- (247.000,369.000);
+\node[anchor=east,text=jssmoke] at (235.000,333.000) {\fontsize{10bp}{12.5bp}\selectfont 成功后追加一项};
+\draw[draw=jszhusha,line width=0.950bp,-{Stealth[length=5bp,width=4.4bp]}] (361.000,299.000) -- (361.000,369.000);
+\node[anchor=west,text=jszhusha] at (375.000,333.000) {\fontsize{10bp}{12.5bp}\selectfont 失败时全部丢弃};
+\node[anchor=west,text=jscangdai] at (639.000,122.000) {\bfseries \fontsize{13bp}{16.25bp}\selectfont 为什么不能由 step 恢复入口？};
+\path[fill=jssuzhi,draw=none,line width=0.650bp] (639.000,153.000) rectangle (695.500,183.000);
+\node[anchor=center,text=jsmose] at (667.250,168.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont 82};
+\path[fill=jscangdai,draw=none,line width=0.650bp] (697.000,153.000) rectangle (753.500,183.000);
+\node[anchor=center,text=jswhite] at (725.250,168.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont 01};
+\path[fill=jscangdai,draw=none,line width=0.650bp] (755.000,153.000) rectangle (811.500,183.000);
+\node[anchor=center,text=jswhite] at (783.250,168.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont 00};
+\path[fill=jschenzhe,draw=none,line width=0.650bp] (813.000,153.000) rectangle (869.500,183.000);
+\node[anchor=center,text=jswhite] at (841.250,168.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont 02};
+\path[fill=jssuzhi,draw=none,line width=0.650bp] (871.000,153.000) rectangle (927.500,183.000);
+\node[anchor=center,text=jsmose] at (899.250,168.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont FF};
+\node[anchor=west,text=jssmoke] at (639.000,202.000) {\fontsize{8.5bp}{10.625bp}\selectfont 可读区间 [1, 4)，只剩一个未读字节 02。};
+\node[anchor=west,text=jsmose] at (639.000,240.000) {\fontsize{10.5bp}{13.125bp}\selectfont 第一项结束后，当前游标已到 3。};
+\node[anchor=west,text=jsmose] at (639.000,259.000) {\fontsize{10.5bp}{13.125bp}\selectfont 第二次调用 step 时，只传入 x = 3 和 e = 4，};
+\node[anchor=west,text=jsmose] at (639.000,278.000) {\fontsize{10.5bp}{13.125bp}\selectfont 以及同一个缓冲区 b。};
+\node[anchor=west,text=jschenzhe] at (639.000,318.000) {\bfseries \fontsize{12bp}{15.0bp}\selectfont 错误位置 3 与恢复位置 1};
+\node[anchor=west,text=jsmose] at (639.000,350.000) {\fontsize{10.5bp}{13.125bp}\selectfont 单项读取器能判断头部不全。};
+\node[anchor=west,text=jsmose] at (639.000,369.000) {\fontsize{10.5bp}{13.125bp}\selectfont 列表解码器保存了原入口 1，因此能丢弃};
+\node[anchor=west,text=jsmose] at (639.000,388.000) {\fontsize{10.5bp}{13.125bp}\selectfont 已完成的第一项并返回 (None, 1)。};
+\draw[draw=jsqingci,line width=0.600bp] (26.000,443.000) -- (934.000,443.000);
+\node[anchor=west,text=jschenzhe] at (26.000,468.000) {\bfseries \fontsize{11bp}{13.75bp}\selectfont 接口边界};
+\node[anchor=west,text=jsmose] at (130.000,468.000) {\fontsize{10.5bp}{13.125bp}\selectfont 逐项发布会让调用方提前看见第一项。若要求整个列表失败时不可见，就把对外提交留在列表层。};
+\end{tikzpicture}\end{textblock*}
+\end{document}

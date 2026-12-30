@@ -1,0 +1,39 @@
+name: Jiesheng presentation sources
+on:
+  push:
+    paths:
+      - 'docs/templates/ppt-brand/**'
+      - 'docs/templates/latex-brand/v1.5/brand-palette.tex'
+      - '.github/workflows/presentation-theme.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Regenerate slides, verify the palette and replay NAS examples
+        working-directory: docs/templates/ppt-brand
+        run: python3 verify.py
+      - name: Check archived PDFs and page counts
+        working-directory: docs/templates/ppt-brand
+        run: |
+          if ! command -v pdfinfo > /dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+          python3 - <<'PY'
+          import subprocess, re
+          from pathlib import Path
+          from verify import DECKS
+          for version, count in DECKS.items():
+              path, = Path(version).glob('Jiesheng-*.pdf')
+              info = subprocess.check_output(['pdfinfo', str(path)], text=True)
+              assert int(re.search(r'^Pages:\s+(\d+)', info, re.M)[1]) == count, path
+              assert re.search(r'^Page size:\s+960 x 540 pts', info, re.M), path
+              print(path, count)
+          PY

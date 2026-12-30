@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="706.667" height="270.000" viewBox="0 0 1060 405" role="img"><title>NAS 和 EAP 的两层长度</title><text x="14" y="42" font-size="32" fill="#344F4A" font-weight="700" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">两层长度的计数范围</text>
+<text x="1044" y="41" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">可选 EAP 信息元素共 7 字节</text>
+<text x="14" y="127" font-size="26" fill="#344F4A" font-weight="700" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">NAS</text>
+<text x="14" y="161" font-size="21" fill="#5C6C65" font-weight="400" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">TLV-E</text>
+<rect x="170" y="80" width="119" height="106" fill="#F3F1E8" />
+<text x="229" y="124" font-size="25" fill="#292E2B" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">T</text>
+<text x="229" y="161" font-size="23" fill="#292E2B" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">78</text>
+<rect x="294" y="80" width="245" height="106" fill="#FAEFE5" />
+<text x="416" y="124" font-size="25" fill="#915531" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">L = 4</text>
+<text x="416" y="161" font-size="23" fill="#292E2B" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">00 04</text>
+<rect x="544" y="80" width="500" height="106" fill="#225D75" />
+<text x="794" y="124" font-size="26" fill="#FFFFFF" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">V 包含完整的 EAP 报文</text>
+<text x="794" y="161" font-size="23" fill="#FFFFFF" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">04　 01　 00　 04</text>
+<path d="M 605 187 L 605 211" fill="none" stroke="#225D75" stroke-width="2.5" stroke-linejoin="round" />
+<path fill="#225D75" d="M 598 210 L 612 210 L 605 222 Z" />
+<path d="M 731 187 L 731 211" fill="none" stroke="#225D75" stroke-width="2.5" stroke-linejoin="round" />
+<path fill="#225D75" d="M 724 210 L 738 210 L 731 222 Z" />
+<path d="M 920 187 L 920 211" fill="none" stroke="#225D75" stroke-width="2.5" stroke-linejoin="round" />
+<path fill="#225D75" d="M 913 210 L 927 210 L 920 222 Z" />
+<text x="14" y="270" font-size="26" fill="#344F4A" font-weight="700" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">EAP</text>
+<text x="14" y="304" font-size="21" fill="#5C6C65" font-weight="400" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">Failure</text>
+<text x="170" y="267" font-size="23" fill="#292E2B" font-weight="400" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">Code 取值 04，表示鉴权失败。</text>
+<text x="170" y="305" font-size="23" fill="#292E2B" font-weight="400" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">Identifier 的值为 01。</text>
+<rect x="544" y="224" width="122" height="106" fill="#E7F1F6" />
+<rect x="670" y="224" width="122" height="106" fill="#E7F1F6" />
+<rect x="796" y="224" width="248" height="106" fill="#FAEFE5" />
+<text x="605" y="268" font-size="23" fill="#225D75" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">Code</text>
+<text x="731" y="268" font-size="22" fill="#225D75" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">Identifier</text>
+<text x="920" y="268" font-size="23" fill="#915531" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">Length = 4</text>
+<text x="605" y="305" font-size="23" fill="#292E2B" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">04</text>
+<text x="731" y="305" font-size="23" fill="#292E2B" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">01</text>
+<text x="920" y="305" font-size="23" fill="#292E2B" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">00 04</text>
+<text x="14" y="381" font-size="23" fill="#5C6C65" font-weight="400" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">EAP-Failure 只有头部。三个字段依次占 1、1、2 字节。</text>
+</svg>

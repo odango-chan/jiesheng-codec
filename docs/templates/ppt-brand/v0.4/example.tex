@@ -1,0 +1,63 @@
+\documentclass{article}
+\usepackage[template=jiesheng,scheme=jiesheng]{ppt-slides}
+\usetikzlibrary{arrows.meta}
+\IfFontExistsTF{Consolas}{\setmonofont{Consolas}}{}
+
+\hypersetup{pdftitle={结绳技术汇报设计规范},pdfauthor={Jiesheng Codec}}
+\begin{document}
+\null\begin{textblock*}{960bp}(0bp,0bp)\noindent\begin{tikzpicture}[x=1bp,y=-1bp,inner sep=0pt,outer sep=0pt,line join=round]
+\path[use as bounding box] (0,0) rectangle (960,540);
+\node[anchor=west,text=jscangdai] at (26.000,27.000) {\bfseries \fontsize{24bp}{30.0bp}\selectfont 什么时候值得保留一张表？};
+\path[fill=jszhuqing,draw=none] (802.269,39.587) -- (799.660,32.236) -- (797.098,31.327) -- (799.707,38.678) -- cycle;
+\path[fill=jszhuqing,draw=none] (798.311,28.433) -- (798.330,28.486) -- (804.106,29.449) -- (804.234,29.462) -- (804.352,29.458) -- (804.458,29.436) -- (804.550,29.396) -- (804.627,29.340) -- (804.688,29.267) -- (804.732,29.179) -- (804.759,29.077) -- (804.768,28.963) -- (804.760,28.837) -- (804.733,28.701) -- (804.690,28.558) -- (804.336,27.561) -- (801.774,26.652) -- (801.755,26.599) -- (795.979,25.636) -- (795.850,25.622) -- (795.732,25.627) -- (795.627,25.649) -- (795.535,25.688) -- (795.458,25.745) -- (795.397,25.817) -- (795.353,25.905) -- (795.326,26.007) -- (795.317,26.122) -- (795.325,26.248) -- (795.351,26.383) -- (795.395,26.527) -- (795.749,27.524) -- cycle;
+\path[fill=jszhuqing,draw=none] (802.986,23.758) -- (800.378,16.406) -- (797.816,15.497) -- (800.424,22.848) -- cycle;
+\path[fill=jscangdai,draw=none] (788.906,27.878) -- (801.058,32.190) -- (801.201,32.233) -- (801.337,32.260) -- (801.463,32.268) -- (801.577,32.259) -- (801.679,32.232) -- (801.767,32.188) -- (801.840,32.127) -- (801.896,32.050) -- (801.936,31.958) -- (801.958,31.852) -- (801.962,31.735) -- (801.949,31.606) -- (801.619,29.630) -- (799.091,29.208) -- (799.099,29.255) -- (787.997,25.316) -- cycle;
+\path[fill=jscangdai,draw=none] (800.994,25.876) -- (800.986,25.830) -- (812.087,29.769) -- (811.178,27.207) -- (799.027,22.895) -- (798.884,22.851) -- (798.748,22.825) -- (798.622,22.817) -- (798.507,22.826) -- (798.405,22.853) -- (798.318,22.897) -- (798.245,22.958) -- (798.189,23.035) -- (798.149,23.127) -- (798.127,23.232) -- (798.123,23.350) -- (798.136,23.479) -- (798.465,25.455) -- cycle;
+\node[anchor=east,text=jscangdai] at (934.000,28.000) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 结绳\hspace{0.62em}技术内容};
+\draw[draw=jsqingci,line width=0.700bp] (26.000,50.000) -- (934.000,50.000);
+\node[anchor=west,text=jsmose] at (26.000,70.000) {\fontsize{11bp}{13.75bp}\selectfont 先确定听众要做什么。看一次解码怎样推进，就沿着字节标注。需要按输入长度查找多组精确数值时，再保留明细表。};
+\draw[draw=jsqingci,line width=0.650bp] (26.000,500.000) -- (934.000,500.000);
+\node[anchor=west,text=jssmoke] at (26.000,516.000) {\fontsize{8bp}{10.0bp}\selectfont 结绳《技术文档设计规范》v1.5\hspace{0.62em}第 4 节。示例为简化 TLV 列表。第 13 页保留按长度分组的完整数据。};
+\node[anchor=east,text=jssmoke] at (899.000,516.000) {\fontsize{8.5bp}{10.625bp}\selectfont Jiesheng\hspace{0.62em}v0.4};
+\node[anchor=east,text=jscangdai] at (934.000,516.000) {\bfseries \fontsize{9bp}{11.25bp}\selectfont 07};
+\node[anchor=west,text=jscangdai] at (26.000,106.000) {\bfseries \fontsize{13bp}{16.25bp}\selectfont 解释组成时，直接画出两种切分};
+\node[anchor=west,text=jshaiqing] at (26.000,145.000) {\bfseries \fontsize{11bp}{13.75bp}\selectfont 一项带两个值字节};
+\path[fill=jscangdai,draw=none,line width=0.650bp] (26.000,166.000) rectangle (113.500,195.000);
+\node[anchor=center,text=jswhite] at (69.750,180.000) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 类型 T};
+\path[fill=jsyuebai,draw=none,line width=0.650bp] (115.000,166.000) rectangle (202.500,195.000);
+\node[anchor=center,text=jsmose] at (158.750,180.000) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 长度 02};
+\path[fill=jshaiqing,draw=none,line width=0.650bp] (204.000,166.000) rectangle (291.500,195.000);
+\node[anchor=center,text=jswhite] at (247.750,180.000) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 值 V};
+\path[fill=jshaiqing,draw=none,line width=0.650bp] (293.000,166.000) rectangle (380.500,195.000);
+\node[anchor=center,text=jswhite] at (336.750,180.000) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 值 V};
+\node[anchor=center,text=jscangdai] at (425.000,180.000) {\bfseries \fontsize{15bp}{18.75bp}\selectfont 27 种};
+\node[anchor=west,text=jsmose] at (26.000,219.000) {\fontsize{10.5bp}{13.125bp}\selectfont 长度固定为 02，类型和两个值字节各可取 00、01 或 02。};
+\node[anchor=west,text=jsmose] at (26.000,235.000) {\fontsize{10.5bp}{13.125bp}\selectfont 三个位置独立取值，共有 3 × 3 × 3 = 27 种。};
+\node[anchor=west,text=jshaiqing] at (26.000,279.000) {\bfseries \fontsize{11bp}{13.75bp}\selectfont 两项都带空值};
+\path[fill=jscangdai,draw=none,line width=0.650bp] (26.000,300.000) rectangle (112.500,329.000);
+\node[anchor=center,text=jswhite] at (69.250,314.000) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 类型 T};
+\path[fill=jsyuebai,draw=none,line width=0.650bp] (114.000,300.000) rectangle (204.500,329.000);
+\node[anchor=center,text=jsmose] at (159.250,314.000) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 长度 00};
+\path[fill=jscangdai,draw=none,line width=0.650bp] (206.000,300.000) rectangle (292.500,329.000);
+\node[anchor=center,text=jswhite] at (249.250,314.000) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 类型 T};
+\path[fill=jsyuebai,draw=none,line width=0.650bp] (294.000,300.000) rectangle (380.500,329.000);
+\node[anchor=center,text=jsmose] at (337.250,314.000) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 长度 00};
+\node[anchor=center,text=jscangdai] at (425.000,314.000) {\bfseries \fontsize{15bp}{18.75bp}\selectfont 9 种};
+\node[anchor=west,text=jsmose] at (26.000,353.000) {\fontsize{10.5bp}{13.125bp}\selectfont 两个长度字段都必须为 00。只有两个类型字节可以变化，};
+\node[anchor=west,text=jsmose] at (26.000,369.000) {\fontsize{10.5bp}{13.125bp}\selectfont 因此共有 3 × 3 = 9 种。};
+\node[anchor=west,text=jscangdai] at (495.000,106.000) {\bfseries \fontsize{13bp}{16.25bp}\selectfont 核对总体时，保留分母和计算过程};
+\node[anchor=west,text=jscangdai] at (495.000,157.000) {\bfseries \fontsize{24bp}{30.0bp}\selectfont 36 / 81 = 44.4\%};
+\node[anchor=west,text=jsmose] at (495.000,198.000) {\fontsize{10.5bp}{13.125bp}\selectfont 长度为 4 的输入共有 3 × 3 × 3 × 3 = 81 个。};
+\node[anchor=west,text=jsmose] at (495.000,214.000) {\fontsize{10.5bp}{13.125bp}\selectfont 左侧两种切分互斥，共接受 27 + 9 = 36 个，拒绝 45 个。};
+\node[anchor=west,text=jschenzhe] at (495.000,262.000) {\bfseries \fontsize{12bp}{15.0bp}\selectfont 哪些数据需要逐行保留？};
+\node[anchor=west,text=jsmose] at (495.000,292.000) {\fontsize{10.5bp}{13.125bp}\selectfont 若评审要查长度 0 到 7 各有多少输入、接受数和拒绝数能否};
+\node[anchor=west,text=jsmose] at (495.000,311.000) {\fontsize{10.5bp}{13.125bp}\selectfont 加回总数，就保留第 13 页的明细表。阅读时先定位长度，};
+\node[anchor=west,text=jsmose] at (495.000,330.000) {\fontsize{10.5bp}{13.125bp}\selectfont 再沿同一行核对分子、分母和比例。};
+\node[anchor=west,text=jsmose] at (495.000,366.000) {\fontsize{10.5bp}{13.125bp}\selectfont 数值列右齐，单位放进列名。表头用月白，数据区用纯白，};
+\node[anchor=west,text=jsmose] at (495.000,382.000) {\fontsize{10.5bp}{13.125bp}\selectfont 行间保留浅横线。续页重复表号、列名和单位。};
+\draw[draw=jsqinghui,line width=0.600bp] (26.000,421.000) -- (934.000,421.000);
+\node[anchor=west,text=jschenzhe] at (26.000,450.000) {\bfseries \fontsize{11bp}{13.75bp}\selectfont 删表前的检查};
+\node[anchor=west,text=jsmose] at (140.000,450.000) {\fontsize{10.5bp}{13.125bp}\selectfont 如果听众能在图上直接找到输入、条件和结果，就不必再抄一张说明表。};
+\node[anchor=west,text=jsmose] at (140.000,470.000) {\fontsize{10.5bp}{13.125bp}\selectfont 若简化后无法复算关键数字，保留原始明细，并在正文点明要核对的那一行。};
+\end{tikzpicture}\end{textblock*}
+\end{document}

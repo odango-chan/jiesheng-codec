@@ -1,0 +1,18 @@
+% !TeX program = xelatex
+\documentclass[aspectratio=169]{beamer}
+\usepackage{fontspec}
+\IfFontExistsTF{Microsoft YaHei}{\setsansfont{Microsoft YaHei}}{%
+\IfFontExistsTF{PingFang SC}{\setsansfont{PingFang SC}}{\setsansfont{FandolHei-Regular.otf}[BoldFont=FandolHei-Bold.otf]}}
+\usecolortheme{Jiesheng}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=0pt,text margin right=0pt}
+\newcommand{\JStext}[6]{\put(#1,#2){\makebox(0,0)[#5]{\color{#4}\fontsize{#3\unitlength}{#3\unitlength}\selectfont #6}}}
+\newcommand{\JSrect}[5]{\put(#1,#2){\color{#5}\rule{#3\unitlength}{#4\unitlength}}}
+\begin{document}
+\begin{frame}[plain]
+\setlength{\unitlength}{0.125mm}
+\begin{picture}(1280,720)
+\input{swatches.tex}
+\end{picture}
+\end{frame}
+\end{document}

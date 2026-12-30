@@ -1,0 +1,114 @@
+% !TeX program = xelatex
+% Build with xelatex -no-shell-escape -halt-on-error Jiesheng-NAS.tex
+% One independent 16:9 page. Copy and rename to make another slide.
+\documentclass{article}
+\input{jiesheng-svg.tex}
+\newcommand{\pagetitle}{NAS 鉴权拒绝消息的字节布局与长度校验}
+\startpage{\pagetitle}
+\layer{heading}
+\headtext{60}{73}{48}{\pine}{\pagetitle}
+\weave
+\block{60}{107}{174}{61}{\pine}
+\strong{147}{147}{26}{\white}{分析结论}
+\block{234}{107}{1626}{61}{\gray}
+\lefttext{259}{147}{26}{\bodyink}{本例中，两处 00 04 都覆盖最后 4 个字节。NAS 的长度只计值区，EAP 的长度包含自身头部。}
+\finishlayer
+
+\layer{wire-layout}
+\strong{328}{212}{24}{\pine}{5GMM 必选头部（3 字节）}
+\strong{688}{212}{24}{\muted}{标签 T}
+\strong{958}{212}{24}{\clay}{长度 L（2 字节）}
+\strong{1498}{212}{24}{\sea}{值 V（4 字节）}
+\octet{0}{\pine}{\white}{7E}{扩展协议鉴别符}
+\octet{1}{\pine}{\white}{00}{备用位与头类型}
+\octet{2}{\pine}{\white}{58}{鉴权拒绝}
+\octet{3}{\paper}{\bodyink}{78}{EAP 消息}
+\octet{4}{\lightclay}{\clay}{00}{高字节}
+\octet{5}{\lightclay}{\clay}{04}{低字节}
+\octet{6}{\lightsea}{\sea}{04}{Code}
+\octet{7}{\lightsea}{\sea}{01}{Identifier}
+\octet{8}{\lightsea}{\sea}{00}{Length 高字节}
+\octet{9}{\lightsea}{\sea}{04}{Length 低字节}
+\finishlayer
+\divider{365}
+
+\layer{nested-length}
+\headtext{60}{417}{32}{\pine}{两层长度的计数范围}
+\righttext{1090}{416}{22}{\muted}{可选 EAP 信息元素共 7 字节}
+\headtext{60}{502}{26}{\pine}{NAS}
+\lefttext{60}{536}{21}{\muted}{TLV-E}
+\block{216}{455}{119}{106}{\paper}
+\strong{275}{499}{25}{\bodyink}{T}
+\midtext{275}{536}{23}{\bodyink}{78}
+\block{340}{455}{245}{106}{\lightclay}
+\strong{462}{499}{25}{\clay}{L = 4}
+\midtext{462}{536}{23}{\bodyink}{00 04}
+\block{590}{455}{500}{106}{\sea}
+\strong{840}{499}{26}{\white}{V 包含完整的 EAP 报文}
+\midtext{840}{536}{23}{\white}{04　 01　 00　 04}
+\down{651}{562}{\sea}
+\down{777}{562}{\sea}
+\down{966}{562}{\sea}
+\headtext{60}{645}{26}{\pine}{EAP}
+\lefttext{60}{679}{21}{\muted}{Failure}
+\lefttext{216}{642}{23}{\bodyink}{Code 取值 04，表示鉴权失败。}
+\lefttext{216}{680}{23}{\bodyink}{Identifier 的值为 01。}
+\block{590}{599}{122}{106}{\lightsea}
+\block{716}{599}{122}{106}{\lightsea}
+\block{842}{599}{248}{106}{\lightclay}
+\strong{651}{643}{23}{\sea}{Code}
+\strong{777}{643}{22}{\sea}{Identifier}
+\strong{966}{643}{23}{\clay}{Length = 4}
+\midtext{651}{680}{23}{\bodyink}{04}
+\midtext{777}{680}{23}{\bodyink}{01}
+\midtext{966}{680}{23}{\bodyink}{00 04}
+\lefttext{60}{756}{23}{\muted}{EAP-Failure 只有头部。三个字段依次占 1、1、2 字节。}
+\finishlayer
+
+\layer{boundary-check}
+\headtext{1150}{417}{32}{\pine}{父容器边界检查}
+\righttext{1860}{416}{22}{\muted}{偏移从 0 开始}
+\lefttext{1150}{481}{25}{\bodyink}{值区从偏移 6 开始，结束位置为 6 + 4 = 10。}
+\lefttext{1150}{542}{22}{\muted}{父区间}
+\midtext{1384}{542}{22}{\muted}{6}
+\midtext{1474}{542}{22}{\muted}{7}
+\midtext{1564}{542}{22}{\muted}{8}
+\midtext{1654}{542}{22}{\muted}{9}
+\midtext{1785}{542}{22}{\muted}{可读长度}
+\newcommand{\readcell}[5]{\block{\atnum{1341+90*#1}}{#2}{86}{61}{#3}
+  \strong{\atnum{1384+90*#1}}{\atnum{#2+40}}{25}{#4}{#5}}
+\headtext{1150}{598}{26}{\green}{[0, 10)}
+\readcell{0}{558}{\lightpine}{\green}{04}
+\readcell{1}{558}{\lightpine}{\green}{01}
+\readcell{2}{558}{\lightpine}{\green}{00}
+\readcell{3}{558}{\lightpine}{\green}{04}
+\strong{1785}{598}{24}{\green}{4 字节}
+\headtext{1150}{681}{26}{\errorink}{[0, 9)}
+\readcell{0}{641}{\lightpine}{\green}{04}
+\readcell{1}{641}{\lightpine}{\green}{01}
+\readcell{2}{641}{\lightpine}{\green}{00}
+\readcell{3}{641}{\lightred}{\errorink}{越界}
+\strong{1785}{681}{24}{\errorink}{3 字节}
+\lefttext{1150}{756}{23}{\muted}{即使缓冲区还有数据，解码器也不能越过父区间。}
+\finishlayer
+\divider{789}
+
+\layer{decode-path}
+\headtext{60}{832}{30}{\pine}{解码顺序}
+\lefttext{265}{831}{23}{\muted}{若消息在必选头部后结束，解码器跳过整个 EAP 信息元素。}
+\stepbox{60}{366}{\lightpine}{\pine}{匹配明文头部}{核对前 3 字节 7E 00 58}
+\flowarrow{430}{481}
+\stepbox{486}{376}{\paper}{\pine}{识别可选字段}{标签 78 表示 EAP 消息}
+\flowarrow{866}{917}
+\stepbox{922}{414}{\lightclay}{\clay}{读取外层长度}{按大端读取 00 04，检查父区间}
+\flowarrow{1340}{1391}
+\stepbox{1396}{464}{\lightsea}{\sea}{解析 EAP 报文}{在值区内核对 EAP 长度和消息类型}
+\finishlayer
+\divider{996}
+\layer{footer}
+\lefttext{60}{1043}{20}{\muted}{结绳技术文档 v1.5《可选字段与嵌套长度》　明文样例，字节值以十六进制表示}
+\righttext{1860}{1043}{21}{\pine}{NAS Codec　　01}
+\finishlayer
+\finishpage
+
+

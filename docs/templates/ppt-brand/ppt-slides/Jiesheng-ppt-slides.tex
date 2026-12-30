@@ -1,0 +1,80 @@
+% !TeX program = xelatex
+\documentclass{article}
+\usepackage[template=jiesheng,scheme=jiesheng]{ppt-slides}
+\newcommand{\zone}[4]{\begin{textblock*}{#3bp}(#1bp,#2bp)\raggedright\JSbody #4\end{textblock*}}
+\newcommand{\hex}[1]{\textcolor{jshaiqing}{\ttfamily #1}}
+\newcommand{\emphval}[1]{\textcolor{jschenzhe}{\bfseries #1}}
+\newcommand{\subline}[1]{\textcolor{jscangdai}{\bfseries #1}}
+\newcommand{\thinrule}{\noindent{\color{jsqinghui}\rule{\linewidth}{0.65bp}}\par}
+\newcommand{\oct}[4]{\node[fill=#2,minimum width=88.8bp,minimum height=30bp,inner sep=0pt] at (#1,0) {\bfseries\color{#3}#4};}
+\begin{document}
+\null
+\zone{26}{17}{908}{%
+{\color{jscangdai}\fontsize{20bp}{24bp}\selectfont\bfseries NAS 鉴权拒绝消息的两层长度校验}\hfill
+{\color{jscangdai}\bfseries 结绳\quad Jiesheng}\par
+\vspace{7bp}
+同一条报文中，两处 \emphval{00 04} 都覆盖最后 4 个字节。外层长度只统计 NAS 信息元素的值区，内层长度包含 EAP 自身的头部。}
+\zone{26}{78}{908}{%
+\begin{tikzpicture}[x=90.8bp,y=1bp,font=\JStab]
+\foreach \x in {0,...,9}{\node[font=\JScaption,text=jssmoke] at (\x,24) {\x};}
+\oct{0}{jscangdai}{white}{7E}
+\oct{1}{jscangdai}{white}{00}
+\oct{2}{jscangdai}{white}{58}
+\oct{3}{jsqinghui}{jsmose}{78}
+\oct{4}{jsyuebai}{jschenzhe}{00}
+\oct{5}{jsyuebai}{jschenzhe}{04}
+\oct{6}{jshaiqing}{white}{04}
+\oct{7}{jshaiqing}{white}{01}
+\oct{8}{jshaiqing}{white}{00}
+\oct{9}{jshaiqing}{white}{04}
+\foreach \x/\txt in {0/扩展协议鉴别符,1/备用位与头类型,2/消息类型,3/EAP 标签,4/长度高字节,5/长度低字节,6/Code,7/Identifier,8/Length 高字节,9/Length 低字节}{
+\node[font=\JScaption,text=jsmose] at (\x,-26) {\txt};}
+\end{tikzpicture}\par
+\vspace{5bp}
+{\JScaption\color{jssmoke}图 1\quad 明文消息共 10 字节。上排是从 0 开始的十进制偏移，中排是十六进制字节值。前 3 字节为必选头部，后 7 字节为可选的 EAP 信息元素。\par}}
+\zone{26}{174}{507}{%
+\JSsection{从外层标签读到内层长度}
+\thinrule
+{\JStab\setlength{\tabcolsep}{4bp}\renewcommand{\arraystretch}{1.44}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lllp{216bp}@{}}
+\subline{偏移区间}&\subline{字段}&\subline{字节值}&\subline{解码含义}\\
+\midrule
+{}[0,3)&5GMM 明文头&\hex{7E 00 58}&消息类型 58 表示鉴权拒绝。\\
+{}[3,4)&NAS 标签 T&\hex{78}&标识 EAP 消息信息元素。\\
+{}[4,6)&NAS 长度 L&\emphval{00 04}&值区占 4 字节，不计标签和长度字段。\\
+{}[6,7)&EAP Code&\hex{04}&Failure 表示鉴权失败。\\
+{}[7,8)&EAP Identifier&\hex{01}&本例的 EAP 标识符为 1。\\
+{}[8,10)&EAP Length&\emphval{00 04}&从 Code 算起，整条 EAP 报文占 4 字节。\\
+\bottomrule
+\end{tabular*}\par}
+\vspace{8bp}
+本例的 EAP-Failure 仅含头部。Code 和 Identifier 各占 1 字节，Length 占 2 字节。}
+\zone{560}{174}{374}{%
+\JSsection{父容器少一个字节会怎样？}
+\thinrule
+值区从偏移 6 开始，外层声明长度为 4。\newline 解码器先检查父区间的剩余空间，再读取 EAP 报文。\par
+\vspace{9bp}
+{\JStab\renewcommand{\arraystretch}{1.55}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llll@{}}
+\subline{父区间}&\subline{剩余字节}&\subline{可读内容}&\subline{外层检查}\\
+\midrule
+{}[0,10)&4&\hex{04 01 00 04}&\textcolor{jssonglv}{\bfseries 完整}\\
+{}[0,9)&3&\hex{04 01 00}&\textcolor{jszhusha}{\bfseries 截断}\\
+\bottomrule
+\end{tabular*}\par}
+\vspace{10bp}
+\subline{边界判断}\quad 当父区间为 [0,9) 时，最后一个可读字节的偏移为 8。即使缓冲区中还有数据，解码器也不能读取偏移 9 的内容。}
+\zone{26}{393}{908}{%
+\JSsection{可选字段缺失与字段截断的区别}
+\thinrule}
+\zone{26}{428}{278}{\subline{仅有必选头部}\hfill\hex{7E 00 58}\par\vspace{5bp}
+消息在偏移 3 结束。EAP 信息元素未出现，明文头部已完整。}
+\zone{333}{428}{278}{\subline{只出现标签}\hfill\hex{7E 00 58 78}\par\vspace{5bp}
+标签后缺少两个长度字节。只检查头部会漏掉截断。}
+\zone{640}{428}{294}{\subline{长度齐全，值区不足}\hfill\hex{... 78 00 04 04 01 00}\par\vspace{5bp}
+外层声明 4 字节，实际可读 3 字节。EAP 长度缺低字节。}
+\zone{26}{493}{908}{\thinrule{\JScaption\color{jssmoke}结绳技术文档 v1.5《可选字段与嵌套长度》\quad 区间包含左端点，不包含右端点。示例仅讨论结构完整性。\hfill NAS Codec\qquad 01\par}}
+\end{document}
+
+
+

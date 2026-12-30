@@ -1,0 +1,52 @@
+\RequirePackage{fix-cm}
+\documentclass{article}
+\usepackage[template=jiesheng,scheme=jiesheng]{ppt-slides}
+\newcommand{\placeJS}[4]{%
+ \begin{textblock*}{#1bp}(#2bp,#3bp)\noindent #4\end{textblock*}}
+
+\begin{document}
+\null
+\placeJS{908}{26}{15}{{\fontsize{20bp}{25bp}\selectfont\bfseries\color{jscangdai}单项读取必须在父区间内结束}}
+\placeJS{908}{26}{42}{{\color{jsqingci}\rule{908bp}{.7bp}}}
+\placeJS{908}{26}{63}{设父区间为 $[s,e)$，游标为 $x$。简化 TLV 头部占两个字节，长度字段只计值区。}
+\placeJS{444}{26}{98}{\JSsection{边界检查}
+\JSbody
+先检查 $e-x\ge 2$，再读取长度 $L$。若 $L>e-x-2$ 则拒绝，否则新游标为 $q=x+2+L$。由长度非负可得
+\[ x+2\le q\le e. \]
+因此零长度项也能使游标向前推进。}
+\placeJS{444}{490}{98}{\JSsection{边界反例}
+\JSbody
+固定 $x=0$，输入为 \texttt{01 02 AA BB}。只改变父区间右端点。\\[6bp]
+{\JStab\begin{tabular*}{444bp}[t]{@{\extracolsep{\fill}}rrl@{}}
+\toprule
+终点 & 可读值字节 & 单步结果\\\midrule
+3 & 1 & {\color{jszhusha}拒绝，不能借用 BB。}\\
+4 & 2 & {\color{jssonglv}接受，返回游标 4。}\\
+\bottomrule\end{tabular*}}\par}
+\placeJS{908}{26}{211}{{\color{jsqinghui}\rule{908bp}{.6bp}}}
+\placeJS{444}{26}{243}{\JSsection{从单项检查到列表提交}
+\JSbody
+列表入口为 $s$，只把成功读取的项加入暂存区。进入每一轮时，暂存项恰好覆盖区间 $[s,x)$。\par
+\medskip
+{\bfseries\color{jssonglv}剩余 0 字节}\quad 所有项均已完整读取，提交列表并返回 $e$。\par
+\medskip
+{\bfseries\color{jszhusha}剩余 1 字节}\quad 头部不全，放弃全部暂存项并返回 $s$。\par
+\medskip
+{\bfseries\color{jscangdai}至少 2 字节}\quad 读取长度。若值区不足，按同一失败规则处理。否则暂存当前项，令 $x=q$，开始下一轮。}
+\placeJS{444}{490}{243}{\JSsection{跟踪一次回滚}
+\JSbody
+输入改为 \texttt{01 00 02}，固定 $s=0$、$e=3$。第一个项的长度为零。\\[8bp]
+{\JStab\renewcommand{\arraystretch}{1.45}\begin{tabular*}{444bp}[t]{@{\extracolsep{\fill}}lrrl@{}}
+\toprule
+阶段 & 游标 & 剩余字节 & 操作\\\midrule
+读取首项 & 0 & 3 & 暂存空值项，游标前进到 2。\\
+检查次项 & 2 & 1 & 仅剩类型字节，不能读取长度。\\
+返回调用方 & 0 & 3 & 清空暂存项，恢复入口。\\
+\bottomrule\end{tabular*}}\par}
+\placeJS{908}{26}{414}{{\color{jsqinghui}\rule{908bp}{.6bp}}}
+\placeJS{908}{26}{437}{{\JSbody\bfseries\color{jschenzhe}结论边界}\quad 只把 $e$ 改成 2，第一项就恰好填满父区间，列表读取成功。底层缓冲区相同，父区间不同，合法的解码结果也会不同。\par
+\smallskip
+\JSbody 此例检查单步安全、循环进展和失败时的可见结果。若提前把第一项写入外部回调，清空暂存区并不能撤销已发生的写入。}
+\placeJS{908}{26}{493}{{\color{jsqingci}\rule{908bp}{.7bp}}}
+\placeJS{908}{26}{511}{{\JScaption\color{jssmoke}结绳技术汇报样式示例。单步性质只适用于本页给定的简化模型。\hfill 01}}
+\end{document}

@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="494.667" height="270.000" viewBox="0 0 742 405" role="img"><title>父容器边界检查</title><text x="14" y="42" font-size="32" fill="#344F4A" font-weight="700" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">父容器边界检查</text>
+<text x="724" y="41" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="end" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">偏移从 0 开始</text>
+<text x="14" y="106" font-size="25" fill="#292E2B" font-weight="400" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">值区从偏移 6 开始，结束位置为 6 + 4 = 10。</text>
+<text x="14" y="167" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">父区间</text>
+<text x="248" y="167" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">6</text>
+<text x="338" y="167" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">7</text>
+<text x="428" y="167" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">8</text>
+<text x="518" y="167" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">9</text>
+<text x="649" y="167" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">可读长度</text>
+<text x="14" y="223" font-size="26" fill="#22604C" font-weight="700" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">[0, 10)</text>
+<rect x="205" y="183" width="86" height="61" fill="#E8F0EB" />
+<text x="248" y="223" font-size="25" fill="#22604C" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">04</text>
+<rect x="295" y="183" width="86" height="61" fill="#E8F0EB" />
+<text x="338" y="223" font-size="25" fill="#22604C" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">01</text>
+<rect x="385" y="183" width="86" height="61" fill="#E8F0EB" />
+<text x="428" y="223" font-size="25" fill="#22604C" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">00</text>
+<rect x="475" y="183" width="86" height="61" fill="#E8F0EB" />
+<text x="518" y="223" font-size="25" fill="#22604C" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">04</text>
+<text x="649" y="223" font-size="24" fill="#22604C" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">4 字节</text>
+<text x="14" y="306" font-size="26" fill="#B94E43" font-weight="700" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">[0, 9)</text>
+<rect x="205" y="266" width="86" height="61" fill="#E8F0EB" />
+<text x="248" y="306" font-size="25" fill="#22604C" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">04</text>
+<rect x="295" y="266" width="86" height="61" fill="#E8F0EB" />
+<text x="338" y="306" font-size="25" fill="#22604C" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">01</text>
+<rect x="385" y="266" width="86" height="61" fill="#E8F0EB" />
+<text x="428" y="306" font-size="25" fill="#22604C" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">00</text>
+<rect x="475" y="266" width="86" height="61" fill="#FAECE9" />
+<text x="518" y="306" font-size="25" fill="#B94E43" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">越界</text>
+<text x="649" y="306" font-size="24" fill="#B94E43" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">3 字节</text>
+<text x="14" y="381" font-size="23" fill="#5C6C65" font-weight="400" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">即使缓冲区还有数据，解码器也不能越过父区间。</text>
+</svg>

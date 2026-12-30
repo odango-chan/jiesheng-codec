@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1218.667" height="122.667" viewBox="0 0 1828 184" role="img"><title>NAS 字节布局</title><text x="282" y="37" font-size="24" fill="#344F4A" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">5GMM 必选头部（3 字节）</text>
+<text x="642" y="37" font-size="24" fill="#5C6C65" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">标签 T</text>
+<text x="912" y="37" font-size="24" fill="#915531" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">长度 L（2 字节）</text>
+<text x="1452" y="37" font-size="24" fill="#225D75" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">值 V（4 字节）</text>
+<rect x="14" y="55" width="176" height="72" fill="#344F4A" />
+<text x="102" y="102" font-size="35" fill="#FFFFFF" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">7E</text>
+<text x="102" y="162" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">扩展协议鉴别符</text>
+<rect x="194" y="55" width="176" height="72" fill="#344F4A" />
+<text x="282" y="102" font-size="35" fill="#FFFFFF" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">00</text>
+<text x="282" y="162" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">备用位与头类型</text>
+<rect x="374" y="55" width="176" height="72" fill="#344F4A" />
+<text x="462" y="102" font-size="35" fill="#FFFFFF" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">58</text>
+<text x="462" y="162" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">鉴权拒绝</text>
+<rect x="554" y="55" width="176" height="72" fill="#F3F1E8" />
+<text x="642" y="102" font-size="35" fill="#292E2B" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">78</text>
+<text x="642" y="162" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">EAP 消息</text>
+<rect x="734" y="55" width="176" height="72" fill="#FAEFE5" />
+<text x="822" y="102" font-size="35" fill="#915531" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">00</text>
+<text x="822" y="162" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">高字节</text>
+<rect x="914" y="55" width="176" height="72" fill="#FAEFE5" />
+<text x="1002" y="102" font-size="35" fill="#915531" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">04</text>
+<text x="1002" y="162" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">低字节</text>
+<rect x="1094" y="55" width="176" height="72" fill="#E7F1F6" />
+<text x="1182" y="102" font-size="35" fill="#225D75" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">04</text>
+<text x="1182" y="162" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">Code</text>
+<rect x="1274" y="55" width="176" height="72" fill="#E7F1F6" />
+<text x="1362" y="102" font-size="35" fill="#225D75" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">01</text>
+<text x="1362" y="162" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">Identifier</text>
+<rect x="1454" y="55" width="176" height="72" fill="#E7F1F6" />
+<text x="1542" y="102" font-size="35" fill="#225D75" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">00</text>
+<text x="1542" y="162" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">Length 高字节</text>
+<rect x="1634" y="55" width="176" height="72" fill="#E7F1F6" />
+<text x="1722" y="102" font-size="35" fill="#225D75" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">04</text>
+<text x="1722" y="162" font-size="22" fill="#5C6C65" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">Length 低字节</text>
+</svg>

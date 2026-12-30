@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1218.667" height="120.000" viewBox="0 0 1828 180" role="img"><title>解码顺序</title><text x="14" y="34" font-size="30" fill="#344F4A" font-weight="700" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">解码顺序</text>
+<text x="219" y="33" font-size="23" fill="#5C6C65" font-weight="400" text-anchor="start" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">若消息在必选头部后结束，解码器跳过整个 EAP 信息元素。</text>
+<rect x="14" y="57" width="366" height="103" fill="#E8F0EB" />
+<text x="197" y="98" font-size="26" fill="#344F4A" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">匹配明文头部</text>
+<text x="197" y="136" font-size="22" fill="#292E2B" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">核对前 3 字节 7E 00 58</text>
+<path d="M 384 108 L 424 108" fill="none" stroke="#5C6C65" stroke-width="2.5" stroke-linejoin="round" />
+<path fill="#5C6C65" d="M 423 101 L 435 108 L 423 115 Z" />
+<rect x="440" y="57" width="376" height="103" fill="#F3F1E8" />
+<text x="628" y="98" font-size="26" fill="#344F4A" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">识别可选字段</text>
+<text x="628" y="136" font-size="22" fill="#292E2B" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">标签 78 表示 EAP 消息</text>
+<path d="M 820 108 L 860 108" fill="none" stroke="#5C6C65" stroke-width="2.5" stroke-linejoin="round" />
+<path fill="#5C6C65" d="M 859 101 L 871 108 L 859 115 Z" />
+<rect x="876" y="57" width="414" height="103" fill="#FAEFE5" />
+<text x="1083" y="98" font-size="26" fill="#915531" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">读取外层长度</text>
+<text x="1083" y="136" font-size="22" fill="#292E2B" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">按大端读取 00 04，检查父区间</text>
+<path d="M 1294 108 L 1334 108" fill="none" stroke="#5C6C65" stroke-width="2.5" stroke-linejoin="round" />
+<path fill="#5C6C65" d="M 1333 101 L 1345 108 L 1333 115 Z" />
+<rect x="1350" y="57" width="464" height="103" fill="#E7F1F6" />
+<text x="1582" y="98" font-size="26" fill="#225D75" font-weight="700" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">解析 EAP 报文</text>
+<text x="1582" y="136" font-size="22" fill="#292E2B" font-weight="400" text-anchor="middle" font-family="Microsoft YaHei, Noto Sans CJK SC, PingFang SC, sans-serif">在值区内核对 EAP 长度和消息类型</text>
+</svg>

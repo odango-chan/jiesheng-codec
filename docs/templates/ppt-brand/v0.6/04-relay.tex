@@ -1,0 +1,97 @@
+\documentclass{article}
+\usepackage[template=jiesheng,scheme=jiesheng]{ppt-slides}
+\usetikzlibrary{arrows.meta}
+\IfFontExistsTF{Consolas}{\setmonofont{Consolas}}{}
+
+\hypersetup{pdftitle={结绳 NAS Codec 技术评审样页},pdfauthor={Jiesheng Codec}}
+\begin{document}
+\null\begin{textblock*}{960bp}(0bp,0bp)\noindent\begin{tikzpicture}[x=1bp,y=-1bp,inner sep=0pt,outer sep=0pt,line join=round]
+\path[use as bounding box] (0,0) rectangle (960,540);
+\node[anchor=west,text=jscangdai] at (26.000,27.000) {\bfseries \fontsize{24bp}{30.0bp}\selectfont Relay Key Request 的两种长度解释在 37 例上报错不同};
+\path[fill=jszhuqing,draw=none] (789.269,39.587) -- (786.660,32.236) -- (784.098,31.327) -- (786.707,38.678) -- cycle;
+\path[fill=jszhuqing,draw=none] (785.311,28.433) -- (785.330,28.486) -- (791.106,29.449) -- (791.234,29.462) -- (791.352,29.458) -- (791.458,29.436) -- (791.550,29.396) -- (791.627,29.340) -- (791.688,29.267) -- (791.732,29.179) -- (791.759,29.077) -- (791.768,28.963) -- (791.760,28.837) -- (791.733,28.701) -- (791.690,28.558) -- (791.336,27.561) -- (788.774,26.652) -- (788.755,26.599) -- (782.979,25.636) -- (782.850,25.622) -- (782.732,25.627) -- (782.627,25.649) -- (782.535,25.688) -- (782.458,25.745) -- (782.397,25.817) -- (782.353,25.905) -- (782.326,26.007) -- (782.317,26.122) -- (782.325,26.248) -- (782.351,26.383) -- (782.395,26.527) -- (782.749,27.524) -- cycle;
+\path[fill=jszhuqing,draw=none] (789.986,23.758) -- (787.378,16.406) -- (784.816,15.497) -- (787.424,22.848) -- cycle;
+\path[fill=jscangdai,draw=none] (775.906,27.878) -- (788.058,32.190) -- (788.201,32.233) -- (788.337,32.260) -- (788.463,32.268) -- (788.577,32.259) -- (788.679,32.232) -- (788.767,32.188) -- (788.840,32.127) -- (788.896,32.050) -- (788.936,31.958) -- (788.958,31.852) -- (788.962,31.735) -- (788.949,31.606) -- (788.619,29.630) -- (786.091,29.208) -- (786.099,29.255) -- (774.997,25.316) -- cycle;
+\path[fill=jscangdai,draw=none] (787.994,25.876) -- (787.986,25.830) -- (799.087,29.769) -- (798.178,27.207) -- (786.027,22.895) -- (785.884,22.851) -- (785.748,22.825) -- (785.622,22.817) -- (785.507,22.826) -- (785.405,22.853) -- (785.318,22.897) -- (785.245,22.958) -- (785.189,23.035) -- (785.149,23.127) -- (785.127,23.232) -- (785.123,23.350) -- (785.136,23.479) -- (785.465,25.455) -- cycle;
+\node[anchor=east,text=jscangdai] at (934.000,28.000) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 结绳\hspace{0.62em}长度冲突};
+\draw[draw=jsqingci,line width=0.700bp] (26.000,50.000) -- (934.000,50.000);
+\node[anchor=west,text=jsmose] at (26.000,70.000) {\fontsize{11bp}{13.75bp}\selectfont 消息表写 LV，Type 6 定义和图示给出两个长度字节。S 提案建议显式绑定 LV-E，保留冲突记录，禁止根据某一次解码成败换宽重试。};
+\draw[draw=jsqingci,line width=0.650bp] (26.000,500.000) -- (934.000,500.000);
+\node[anchor=west,text=jssmoke] at (26.000,516.000) {\fontsize{8bp}{10.0bp}\selectfont S 提案\hspace{0.62em}·\hspace{0.62em}TS 24.501 V19.6.2 §§8.2.34.1、9.11.3.89\hspace{0.62em}·\hspace{0.62em}r-s-relay.csv\hspace{0.62em}·\hspace{0.62em}NI-P22、NI-P23 待证};
+\node[anchor=east,text=jssmoke] at (899.000,516.000) {\fontsize{8.5bp}{10.625bp}\selectfont efc20ba\hspace{0.62em}/\hspace{0.62em}v0.6};
+\node[anchor=east,text=jscangdai] at (934.000,516.000) {\bfseries \fontsize{9bp}{11.25bp}\selectfont 04};
+\node[anchor=west,text=jschenzhe] at (26.000,101.000) {\bfseries \fontsize{11bp}{13.75bp}\selectfont 01};
+\node[anchor=west,text=jscangdai] at (53.000,101.000) {\bfseries \fontsize{12bp}{15.0bp}\selectfont 同一输入，从偏移 4 开始解释};
+\node[anchor=west,text=jschenzhe] at (577.000,101.000) {\bfseries \fontsize{11bp}{13.75bp}\selectfont 02};
+\node[anchor=west,text=jscangdai] at (604.000,101.000) {\bfseries \fontsize{12bp}{15.0bp}\selectfont 换成 LV-E 后，首错分布在哪里？};
+\node[anchor=west,text=jschenzhe] at (26.000,141.000) {\bfseries \fontsize{12bp}{15.0bp}\selectfont LV};
+\path[fill=jschenzhe,draw=none,line width=0.650bp] (94.000,128.000) rectangle (134.500,154.000);
+\node[anchor=center,text=jswhite] at (114.250,141.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont 00};
+\path[fill=jssuzhi,draw=none,line width=0.650bp] (136.000,128.000) rectangle (176.500,154.000);
+\node[anchor=center,text=jsmose] at (156.250,141.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont 21};
+\path[fill=jssuzhi,draw=none,line width=0.650bp] (178.000,128.000) rectangle (218.500,154.000);
+\node[anchor=center,text=jsmose] at (198.250,141.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont …};
+\node[anchor=west,text=jsmose] at (239.000,141.000) {\fontsize{10.5bp}{13.125bp}\selectfont 读 1 字节，L = 0};
+\draw[draw=jschenzhe,line width=1.050bp,-{Stealth[length=5bp,width=4.4bp]}] (342.000,141.000) -- (371.000,141.000);
+\node[anchor=west,text=jszhusha] at (383.000,141.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont 长度非法};
+\node[anchor=west,text=jshaiqing] at (26.000,181.000) {\bfseries \fontsize{12bp}{15.0bp}\selectfont LV-E};
+\path[fill=jshaiqing,draw=none,line width=0.650bp] (94.000,168.000) rectangle (134.500,194.000);
+\node[anchor=center,text=jswhite] at (114.250,181.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont 00};
+\path[fill=jshaiqing,draw=none,line width=0.650bp] (136.000,168.000) rectangle (176.500,194.000);
+\node[anchor=center,text=jswhite] at (156.250,181.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont 21};
+\path[fill=jssuzhi,draw=none,line width=0.650bp] (178.000,168.000) rectangle (218.500,194.000);
+\node[anchor=center,text=jsmose] at (198.250,181.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont …};
+\node[anchor=west,text=jsmose] at (239.000,181.000) {\fontsize{10.5bp}{13.125bp}\selectfont 读 2 字节，L = 33};
+\draw[draw=jshaiqing,line width=1.050bp,-{Stealth[length=5bp,width=4.4bp]}] (342.000,181.000) -- (371.000,181.000);
+\node[anchor=west,text=jshaiqing] at (383.000,181.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont 进入 [6, 39)};
+\node[anchor=west,text=jssmoke] at (26.000,213.000) {\fontsize{8.5bp}{10.625bp}\selectfont LV 的 V 容量为 255，LV-E 为 65,535。两者都是载体上限。};
+\node[anchor=west,text=jscangdai] at (577.000,131.000) {\bfseries \fontsize{16bp}{20.0bp}\selectfont 1};
+\node[anchor=west,text=jscangdai] at (622.000,131.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont 长度缺字节};
+\node[anchor=west,text=jsmose] at (711.000,131.000) {\fontsize{10bp}{12.5bp}\selectfont 偏移 4，只取得 00};
+\node[anchor=west,text=jscangdai] at (577.000,163.000) {\bfseries \fontsize{16bp}{20.0bp}\selectfont 33};
+\node[anchor=west,text=jscangdai] at (622.000,163.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont 正文不完整};
+\node[anchor=west,text=jsmose] at (711.000,163.000) {\fontsize{10bp}{12.5bp}\selectfont 偏移 6，可用 0–32 字节};
+\node[anchor=west,text=jszhusha] at (577.000,195.000) {\bfseries \fontsize{16bp}{20.0bp}\selectfont 3};
+\node[anchor=west,text=jszhusha] at (622.000,195.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont 父区间完整};
+\node[anchor=west,text=jsmose] at (711.000,195.000) {\fontsize{10bp}{12.5bp}\selectfont 身份内部报告 13};
+\node[anchor=west,text=jssmoke] at (577.000,222.000) {\fontsize{8.5bp}{10.625bp}\selectfont 34 个截断前缀 + 1 个原样本 + 2 个追加变体 = 37。};
+\draw[draw=jsqinghui,line width=0.600bp] (26.000,237.000) -- (934.000,237.000);
+\node[anchor=west,text=jschenzhe] at (26.000,256.000) {\bfseries \fontsize{11bp}{13.75bp}\selectfont 03};
+\node[anchor=west,text=jscangdai] at (53.000,256.000) {\bfseries \fontsize{12bp}{15.0bp}\selectfont 放大原样本的 33 字节值区，UIT = 0};
+\node[anchor=east,text=jssmoke] at (934.000,256.000) {\fontsize{9.5bp}{11.875bp}\selectfont 块宽按字节数绘制。父区间右端为 39。};
+\path[fill=jscangdai,draw=none,line width=0.650bp] (26.000,277.000) rectangle (107.000,304.000);
+\node[anchor=center,text=jswhite] at (66.500,290.500) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 业务码 3};
+\path[fill=jshaiqing,draw=none,line width=0.650bp] (108.500,277.000) rectangle (547.000,304.000);
+\node[anchor=center,text=jswhite] at (327.750,290.500) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 随机数 16};
+\path[fill=jscangdai,draw=none,line width=0.650bp] (548.500,277.000) rectangle (574.500,304.000);
+\node[anchor=center,text=jswhite] at (561.500,290.500) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 1};
+\path[fill=jschenzhe,draw=none,line width=0.650bp] (576.000,277.000) rectangle (629.500,304.000);
+\node[anchor=center,text=jswhite] at (602.750,290.500) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 01 02};
+\path[fill=jsyuebai,draw=none,line width=0.650bp] (631.000,277.000) rectangle (932.000,304.000);
+\node[anchor=center,text=jsmose] at (781.500,290.500) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 实际身份内容 11};
+\draw[draw=jscangdai,line width=0.850bp] (26.000,307.000) -- (26.000,315.000) -- (575.000,315.000) -- (575.000,307.000);
+\node[anchor=center,text=jscangdai] at (300.500,327.000) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 固定部分 20 = 3 + 16 + 1，末字节含 UIT};
+\draw[draw=jschenzhe,line width=0.850bp] (577.000,307.000) -- (577.000,315.000) -- (933.000,315.000) -- (933.000,307.000);
+\node[anchor=center,text=jschenzhe] at (755.000,327.000) {\bfseries \fontsize{10bp}{12.5bp}\selectfont 身份区 13 = 内层长度 2 + 内容 11};
+\path[fill=jssuzhi,draw=jscangdai,line width=0.900bp] (26.000,349.000) rectangle (218.000,389.000);
+\node[anchor=center,text=jscangdai] at (122.000,362.500) {\bfseries \fontsize{11bp}{13.75bp}\selectfont 01 02};
+\node[anchor=center,text=jsmose] at (122.000,375.500) {\fontsize{9bp}{11.25bp}\selectfont 声明 258 字节};
+\draw[draw=jscangdai,line width=1.050bp,-{Stealth[length=5bp,width=4.4bp]}] (218.000,369.000) -- (258.000,369.000);
+\path[fill=jssuzhi,draw=jscangdai,line width=0.900bp] (259.000,349.000) rectangle (451.000,389.000);
+\node[anchor=center,text=jscangdai] at (355.000,362.500) {\bfseries \fontsize{11bp}{13.75bp}\selectfont 剩余 11};
+\node[anchor=center,text=jsmose] at (355.000,375.500) {\fontsize{9bp}{11.25bp}\selectfont 缺 247 字节};
+\draw[draw=jscangdai,line width=1.050bp,-{Stealth[length=5bp,width=4.4bp]}] (451.000,369.000) -- (491.000,369.000);
+\path[fill=jssuzhi,draw=jscangdai,line width=0.900bp] (492.000,349.000) rectangle (684.000,389.000);
+\node[anchor=center,text=jscangdai] at (588.000,362.500) {\bfseries \fontsize{11bp}{13.75bp}\selectfont 追加 00 或 FF};
+\node[anchor=center,text=jsmose] at (588.000,375.500) {\fontsize{9bp}{11.25bp}\selectfont 仍在父区间之外};
+\draw[draw=jscangdai,line width=1.050bp,-{Stealth[length=5bp,width=4.4bp]}] (684.000,369.000) -- (724.000,369.000);
+\path[fill=jswhite,draw=jszhusha,line width=0.900bp] (725.000,349.000) rectangle (917.000,389.000);
+\node[anchor=center,text=jszhusha] at (821.000,362.500) {\bfseries \fontsize{11bp}{13.75bp}\selectfont 身份内部失败};
+\node[anchor=center,text=jsmose] at (821.000,375.500) {\fontsize{9bp}{11.25bp}\selectfont 13 不是绝对游标};
+\node[anchor=west,text=jschenzhe] at (26.000,417.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont 定向反例};
+\node[anchor=west,text=jsmose] at (102.000,417.000) {\fontsize{10.5bp}{13.125bp}\selectfont 21 字节不透明值按匹配宽度可往返，换宽即失败。有限回放中成功观测一致，不能推出两种格式的接受域相同。};
+\draw[draw=jsqingci,line width=0.600bp] (26.000,447.000) -- (934.000,447.000);
+\node[anchor=west,text=jschenzhe] at (26.000,471.000) {\bfseries \fontsize{11bp}{13.75bp}\selectfont 加载策略};
+\node[anchor=west,text=jsmose] at (125.000,471.000) {\bfseries \fontsize{10.5bp}{13.125bp}\selectfont Profile 必须先绑定一种前缀宽度。未裁决时拒绝加载。把固定格式内的约束省略，与切换格式的行为变化分开验证。};
+\end{tikzpicture}\end{textblock*}
+\end{document}

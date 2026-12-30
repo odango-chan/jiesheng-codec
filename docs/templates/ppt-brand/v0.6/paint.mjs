@@ -1,0 +1,57 @@
+export async function paint(presentation,pages,start,theme,weave){
+const k=4/3, rgb=x=>x?'#'+theme.palette[x].hex:'none',none={style:'solid',width:0,fill:'none'},box=(x,y,w,h)=>({left:x*k,top:y*k,width:w*k,height:h*k});
+let stats=[];
+for(let [ii,p] of pages.entries()){
+let index=start+ii,s=index<presentation.slides.items.length?presentation.slides.items[index]:presentation.slides.add();s.size={width:1280,height:720};
+for(const a of [...s.shapes.items])a.delete();
+for(const a of [...s.tables.items])a.delete();
+for(const a of [...s.charts.items])a.delete();
+s.background.fill='#FFFFFF';
+let font='Microsoft YaHei',id=0;
+const path=(pts,c,sw,fill='',dash=false,name='线条')=>{
+let xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(.01,Math.max(...xs)-x),h=Math.max(.01,Math.max(...ys)-y);
+let commands=pts.map(([X,Y,m],i)=>({[i&&!m?'lineTo':'moveTo']:{x:X-x,y:Y-y}}));
+if(fill)commands.push({close:{}});
+s.shapes.add({geometry:'custom',name:name+(++id),position:box(x,y,w,h),line:c?{style:dash?'dashed':'solid',fill:rgb(c),width:sw*k}:none,fill:rgb(fill),customPaths:[{width:w,height:h,commands}]})}
+
+for(let row of p.e){
+let [kind,x,y,a,b,c,d,g,h,j]=row;
+if(kind==='plot'){
+const vals=c.map((u,i)=>u),ts={typeface:font,fontSize:13,fill:rgb('mose')};
+s.charts.add('bar',{position:box(x,y,a,b),categories:['继承','角色','方向','暂留','放宽'],series:[{name:'端点数',values:vals,fill:rgb('cangdai')}],barOptions:{direction:'column',grouping:'clustered',gapWidth:60},hasLegend:false,chartLine:none,plotAreaLine:none,xAxis:{textStyle:ts},yAxis:{min:0,max:25,majorUnit:5,numberFormatCode:'0',textStyle:ts,majorGridlines:{style:'solid',width:0.7,fill:rgb('qinghui')}},dataLabels:{showValue:true,position:'outEnd',numberFormatCode:'0',textStyle:ts}});continue}
+if(kind==='ribbon'){path(x,'',0,y,false,'结绳标识');continue}
+if(kind==='r'){s.shapes.add({geometry:'rect',name:'填色 '+(++id),fill:rgb(c),position:box(x,y,a,b),line:d?{style:'solid',width:g*k,fill:rgb(d)}:none});continue}
+if(kind==='p'){
+ path(x,y,a,'',c);
+ if(b){let [u,v]=x[x.length-1],[i,l]=x[x.length-2],f=Math.atan2(v-l,u-i),dx=Math.cos(f),dy=Math.sin(f),sz=5;let q=[[u-dx*sz-dy*2.4,v-dy*sz+dx*2.4],[u,v],[u-dx*sz+dy*2.4,v-dy*sz-dx*2.4]];path(q,b==='full'?'':y,.95,b==='full'?y:'',0,'方向')}
+ continue}
+if(kind==='t'&&h==='m'){
+ let chunk=p.e.filter(a=>a[0]==='t'&&a[8]==='m'&&a[2]===y&&(a[1]<490)===(x<490))
+ if(chunk[0]!==row) continue;
+ let z=s.shapes.add({geometry:'textbox',name:'代码行 '+y,fill:'none',line:none,position:box(x,y-7,350,14)});
+ let phrase='',prev=x;
+ for(let tok of chunk){phrase+=' '.repeat(Math.max(0,Math.round((tok[1]-prev)/5.225)))+tok[3]; prev=tok[1]+tok[3].length*5.225}
+ z.text=phrase;z.text.style={fontSize:'9.5pt',typeface:'Consolas',color:rgb(x<490?'mose':'white'),insets:{left:0,right:0,top:0,bottom:0},alignment:'left',verticalAlignment:'middle',autoFit:'none',wrap:'none'};
+ for(let tok of chunk){let a=z.text.get(tok[3]);a.fill=rgb(tok[5]);if(tok[6])a.bold=true}
+ continue}
+if(kind==='t'){
+ let width=j||Math.ceil([...a].reduce((q,l)=>q+(/[\u2e80-\uffff]/.test(l)?1.02:.69),0)*b)+4;let height=b*1.34;
+ width=Math.min(width,g==='r'?x:g==='c'?2*Math.min(x,960-x):960-x);
+ let z=s.shapes.add({geometry:'textbox',name:b>=20?'Title':b===13?'Panel heading':y===70?'Subtitle':a.slice(0,32),fill:'none',line:none,position:box(x-(g==='l'?0:g==='r'?width:width/2),y-height/2,width,height)});
+ z.text=a;z.text.style={fontSize:b+'pt',typeface:(h==='m'||h==='code')?'Consolas':font,bold:!!d,color:rgb(c),insets:{left:0,right:0,top:0,bottom:0},alignment:g==='l'?'left':g==='r'?'right':'center',verticalAlignment:'middle',autoFit:'none',wrap:'none'};continue}
+if(kind==='tb'){
+ let widths=a,heights=b,vals=c,st=h,total=arr=>arr.reduce((a,b)=>a+b,0);
+ let tab=s.tables.add({rows:vals.length,columns:a.length,...box(x,y,total(a),total(b)),columnWidths:a.map(v=>v*k),values:vals});
+ tab.styleOptions={headerRow:false,bandedRows:false,firstColumn:false};
+ for(let i=0;i<b.length;i++){tab.rows[i].height=b[i]*k;
+ for(let j=0;j<a.length;j++){
+ let cell=tab.getCell(i,j),[color,bold,fill,sz]=st[i+','+j]||[];
+ cell.fill=rgb(fill||(i?'white':'yuebai'));cell.margins={top:0,bottom:0,left:5*k,right:5*k};cell.anchor='center';
+ cell.text.style={typeface:font,fontSize:(sz||g)+'pt',bold:bold===undefined?!i:!!bold,color:rgb(color||(i?'mose':'cangdai')),alignment:d[j]==='c'?'center':d[j]==='r'?'right':'left',verticalAlignment:'middle'};
+ let hr={style:'solid',width:.48*k,fill:rgb('qinghui')},no={style:'solid',width:0,fill:'none'};cell.borders={left:no,right:no,top:i?hr:no,bottom:hr};
+ }}}
+}
+const bullet=t=>({bulletCharacter:'•',marginLeft:228600,indent:-114300,spaceAfter:0,runs:[t]});
+s.speakerNotes.text=[{runs:[{run:'Notes',textStyle:{bold:true}}]},...p.notes.map(bullet),{runs:[]},{runs:[]},{runs:[{run:'Sources',textStyle:{bold:true}}]},bullet(p.src),bullet("版式　"+p.use),...p.files.map(n=>bullet('https://github.com/odango-chan/jiesheng-codec/blob/efc20baedeb824571269781e7a7a58244f35540c/'+n))];
+stats.push([index+1,s.shapes.items.length,s.tables.items.length])
+}return stats}

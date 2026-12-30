@@ -1,0 +1,119 @@
+{
+  "name": "Jiesheng",
+  "version": "0.7",
+  "palette": {
+    "cangdai": {
+      "name": "苍黛",
+      "hex": "344F4A"
+    },
+    "zhuqing": {
+      "name": "竹青",
+      "hex": "789581"
+    },
+    "zheshi": {
+      "name": "赭石",
+      "hex": "B47A55"
+    },
+    "mose": {
+      "name": "墨色",
+      "hex": "292E2B"
+    },
+    "yuebai": {
+      "name": "月白",
+      "hex": "F3F1E8"
+    },
+    "qingci": {
+      "name": "青瓷",
+      "hex": "A5B9A5"
+    },
+    "zhusha": {
+      "name": "朱砂",
+      "hex": "B94E43"
+    },
+    "suzhi": {
+      "name": "素纸",
+      "hex": "FAF9F3"
+    },
+    "qinghui": {
+      "name": "青灰",
+      "hex": "D5DCD3"
+    },
+    "white": {
+      "name": "纯白",
+      "hex": "FFFFFF"
+    },
+    "smoke": {
+      "name": "烟灰",
+      "hex": "5C6C65"
+    },
+    "haiqing": {
+      "name": "海青",
+      "hex": "225D75"
+    },
+    "shenzhu": {
+      "name": "深竹",
+      "hex": "496D57"
+    },
+    "chenzhe": {
+      "name": "沉赭",
+      "hex": "915531"
+    },
+    "shilan": {
+      "name": "石蓝",
+      "hex": "48789C"
+    },
+    "songlv": {
+      "name": "松绿",
+      "hex": "22604C"
+    },
+    "qiuzong": {
+      "name": "秋棕",
+      "hex": "805310"
+    },
+    "qianyu": {
+      "name": "浅玉",
+      "hex": "9DDECF"
+    },
+    "xingse": {
+      "name": "杏色",
+      "hex": "FFC49A"
+    },
+    "tianqing": {
+      "name": "天青",
+      "hex": "AAD4FA"
+    }
+  },
+  "office": {
+    "dk1": "mose",
+    "lt1": "white",
+    "dk2": "cangdai",
+    "lt2": "suzhi",
+    "accent1": "cangdai",
+    "accent2": "zheshi",
+    "accent3": "zhuqing",
+    "accent4": "shilan",
+    "accent5": "haiqing",
+    "accent6": "chenzhe",
+    "hlink": "haiqing",
+    "folHlink": "cangdai"
+  },
+  "roles": {
+    "title": "cangdai",
+    "body": "mose",
+    "caption": "smoke",
+    "number": "chenzhe",
+    "type": "haiqing",
+    "required": "shenzhu",
+    "success": "songlv",
+    "warning": "qiuzong",
+    "error": "zhusha",
+    "pending": "smoke",
+    "info": "haiqing",
+    "grid": "qinghui",
+    "background": "white",
+    "codebg": "mose",
+    "keyword": "qianyu",
+    "literal": "xingse",
+    "typename": "tianqing"
+  }
+}
