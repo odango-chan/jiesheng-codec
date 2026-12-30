@@ -68,3 +68,9 @@ Resolve typed field bindings before emission. If a bytes occurrence has a unique
 The O witness removes the duplicated size from the candidate supplementary input and reconstructs the generated bound through the typed delegation binding. It compares generated plan shapes, publication, and tags with N before using the same reference backend. It does not claim that the remaining 23 facts are minimal, or that moving physical widths into types makes their semantics implicit. See [the execution evidence](../../validation/nas/nas-schema-mapping.md#n-o-audit).
 
 A complete derivation witness compares all emitted rules including readiness, entry bindings and tags. Dropping a fact in isolation measures sensitivity of this generator. A changed plan can still be equivalent under a different schedule. Test correlated fields together when they describe one measurement. Resolve the receive action at the occurrence after validating the outer bound. Keep procedure evidence outside the shared type plan.
+
+## P · Independent lowering (PROPOSED)
+
+Resolve each typed relation before scheduling. Reject a missing target, duplicate measurement owner, competing units or a malformed prefix. A declared length targeting a nested CHOICE controls exactly that child's span. Preserve the enclosing end and resume immediately after the child. Select the active alternative within that bound. During Encode, measure its bytes once and reject any conflicting supplied length.
+
+If the object set has an absent case and each alternative has its own predicate, individual branch checks may implement selection. Preserve a shared outer predicate when present. Reordering still requires unique selection, equivalent errors and equivalent resource accounting. A backend projection unable to represent directional widths is useful only as a comparison control. See the [P evidence](../../validation/nas/nas-schema-mapping.md#o-p-audit).

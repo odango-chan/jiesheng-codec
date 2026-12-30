@@ -127,3 +127,9 @@ message PduAddressExcerpt {
 ```
 
 Candidate contract: indicator 1 is equivalent to address presence; do not apply equivalence automatically to other C fields. Necessity does not imply converse prohibition. Unknown is not false. Dependencies have explicit scope; repeated instances are independent. The excerpt shows object structure only, not complete layout or final options; no compilation or tests were performed.
+
+## 8. Directional framing of two ordered lists (PROPOSED)
+
+Assume one trusted parent end and disjoint key classes. A unit has a key, length and value. Resolve the direction at the use site. Determine membership before selecting the length width. Accept a transition to the second list only on positive membership evidence. Reject a known first-list key after that transition. For an unclassified key, require a common bounded frame across all remaining interpretations. When the profile permits skipping, keep the raw span and leave the phase unchanged. Otherwise stop without committing a partial unit.
+
+A one-octet length may belong to either list. A zero-length value still consumes its header. For example, a unit of the second list with an empty value followed by a first-list key violates order even when both use the same width. Charge each header and value once. Keep local phase and cursor changes tentative until both extent and disposition are known. See [semantic contracts](semantic-contracts.md).

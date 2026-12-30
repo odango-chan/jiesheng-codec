@@ -347,3 +347,9 @@ A semantic fact has one authoring owner. Use SIZE for abstract extent with an ex
 Distinguish derivation from relocation. Remove a supplementary fact only if independent existing inputs uniquely determine it. Preserve support status until the corresponding boundary and domain are proved. Do not remove a declarative predicate when optimizing its execution schedule. The [N→O fact ledger](../../validation/nas/n-o-facts.csv) proposes one actual duplicate removal and 21 relocations (two with open dependencies), plus two retained support facts. No new free-form layout language is proposed.
 
 A bound used for measurement must identify the owner, unit and target. Separate a table's informative range from a normative constraint. Require independent authority for each inferred constraint. For an open type, distinguish the set of admitted keys, the subset selecting a wider length field and the phase transition between lists. The three sets need not coincide. An unknown key can be skipped only with a proven extent.
+
+## P · Typed ownership (PROPOSED)
+
+A component reference identifies a member of one enclosing type. A profile may annotate a field with a measured octet source or a carrier, a CHOICE with its selector encoding, and a SEQUENCE with a bounded prefix or two ordered lists. Keep support metadata on the owning type. Resolve references by declaration identity, including the enclosing type. A numeric field tag here is a source reference. It contributes no wire bits.
+
+The [P witness](../../validation/nas/nas-schema-mapping.md#o-p-audit) uses experimental PB options. Count explicit annotations, embedded tables and generated backend hints separately. Reducing the number of auxiliary files establishes no lower bound on the information a profile must supply.

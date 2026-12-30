@@ -20,5 +20,5 @@
 "ServiceLevelAaParameter.value","shared","","9.11.2.10","INLINE","selection","IN_TAG_OCTET"
 "SorTransparentContainer.ap","guard","-","9.11.3.51","INLINE","presence","CARRIER_SLICE"
 "TnanInformation.ssid_length","width","ONE_OCTET","9.11.3.94","INLINE","carrier","PHYSICAL_WIDTH"
-"UeParametersUpdateTransparentContainer.reg","guard","-","9.11.3.53A","INLINE","presence","SELECTED_LENGTH"
+"UeParametersUpdateTransparentContainer.reg","guard","-","9.11.3.53A","INLINE","presence","CARRIER_SLICE"
 "UnknownAdditionalParameter","status","DELEGATED","10.5.6.3","INLINE","support","SUPPORT_LIMIT"

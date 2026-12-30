@@ -51,6 +51,21 @@ func walk(m protoreflect.Message, hit map[string]bool) {
    return true
  })
 }
+// Restricted to the raw-octet ID alternatives of the P witness. The supplied
+// flag represents the caller's input presence before proto3 scalar erasure.
+func checkedRemoteP(a *nas.Schema,x proto.Message,item protoreflect.Message,supplied bool)([]byte,string) {
+  id:=item.Get(item.Descriptor().Fields().ByName("remote_ue_id")).Message()
+  member:=id.WhichOneof(id.Descriptor().Oneofs().ByName("remote_ue_id"))
+  if member==nil {return nil,"branch"}
+  leaf:=id.Get(member).Message()
+  field:=leaf.Descriptor().Fields().ByNumber(1)
+  if field==nil || field.Kind()!=protoreflect.BytesKind || leaf.Descriptor().Fields().Len()!=1 {return nil,"shape"}
+  count:=len(leaf.Get(field).Bytes())
+  if count>255 {return nil,"overflow"}
+  carrier:=item.Descriptor().Fields().ByName("length_of_remote_ue_id")
+  if supplied && item.Get(carrier).Uint()!=uint64(count) {return nil,"conflict"}
+  return enc(a,x.ProtoReflect().Descriptor().FullName(),marshal(x))
+}
 func main() {
  a,b:=load(os.Args[1]),load(os.Args[2])
  if path:=os.Getenv("RX_O");path!="" {receiverAudit(a,path);return}
@@ -250,7 +265,7 @@ func main() {
      pb:=marshal(dec.Message)
      if row[0]=="remote" {
        // Change only the ID length of the first context. Never reuse a mutated value.
-       for _,mode:=range []string{"absent","conflict"} {
+       for _,mode:=range []string{"absent","conflict","exact","zero"} {
          x:=proto.Clone(dec.Message)
          m:=x.ProtoReflect()
          list:=m.Get(m.Descriptor().Fields().ByName("remote_ue_context_connected")).Message()
@@ -258,7 +273,13 @@ func main() {
          field:=item.Descriptor().Fields().ByName("length_of_remote_ue_id")
          size:=item.Get(field).Uint()
          if size!=uint64(wire[10]) {panic("ID length decode")}
-         if mode=="absent" {item.Clear(field)} else {item.Set(field,protoreflect.ValueOfUint32(uint32(size+1)))}
+         if mode=="absent" || mode=="zero" {item.Clear(field)} else if mode=="conflict" {item.Set(field,protoreflect.ValueOfUint32(uint32(size+1)))}
+         checked,reason:=checkedRemoteP(a,x,item,mode!="absent")
+         if mode=="conflict" || mode=="zero" {
+           if reason!="conflict" || checked!=nil {panic("conflict published")}
+         } else if reason!="" || !bytes.Equal(checked,wire) {panic("measurement failed")}
+         fmt.Println("P-PREFLIGHT",row[1],mode,reason)
+         if mode=="zero" || mode=="exact" {continue}
          got,why:=enc(a,n,marshal(x))
          state:="unexpected"
          if why!="" {state="reject"} else if bytes.Equal(got,wire) {state="derived"}

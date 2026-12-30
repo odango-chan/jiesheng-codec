@@ -1218,3 +1218,9 @@ The NAS examples and their limits are in [N→O validation](../../validation/nas
 Let E contain the raw span, direction, occurrence and any diagnosis. Define a separate projection P(E) into the receiver's semantic view. P may expose the value, mask ignored bits or omit an invalid occurrence. A raw parse that returns a number cannot authorize its publication. A structural error alone cannot authorize recovery.
 
 Omission requires a trusted end e within the parent, a recoverable syntax class and an applicable occurrence rule. Retain E even on omission. Resume at e, charge the consumed span once and leave the suffix unchanged. A failure of framing, budget or admission cannot be converted to absence through this rule. A more specific procedure can still require a response based on E. The generic projection does not commit the procedure outcome.
+
+### Measured child and ordered units (PROPOSED)
+
+For a parent ending at e, let b be the child start and n the declared octet count. Check b ≤ e and n ≤ e − b before constructing the child view. A successful child must consume exactly n octets. Reserve the following fields for the parent. A value explicitly supplied as a measurement must agree with the encoded child size. If the source model cannot distinguish absent from explicit zero, require a separate presence witness or an input model that excludes supplied lengths. Do not infer presence from a scalar default.
+
+For ordered lists distinguish an ignored unit from ignored contents. The former omits the unit. The latter can preserve the indicator while discarding its payload. Preserve the original span and the phase that follows it. Bound checks take priority over any such recovery. See [encoding rules](encoding-rules.md).

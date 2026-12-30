@@ -116,7 +116,10 @@ if len(sys.argv)>2:
     assert before==after and len(after)==89
     for path in ('policy-p.log','p-bound-p.log'):
         tx=Counter(tuple(line.split()[2:4]) for line in (root/path).read_text().splitlines() if line.startswith('P-TX '))
-        assert sum(tx.values())==30
+        assert tx=={('absent','derived'):15,('conflict','derived'):15}
+        checked=Counter(tuple(line.split()[2:]) for line in (root/path).read_text().splitlines() if line.startswith('P-PREFLIGHT '))
+        assert checked=={('absent',):15,('conflict','conflict'):15,('exact',):15,('zero','conflict'):15}
+        print('P-PREFLIGHT-CHECK',path,checked)
         print('P-SENDER',path,tx)
     totals=Counter()
     with (gen/'checks.csv').open('w') as out:

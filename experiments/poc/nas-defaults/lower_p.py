@@ -67,6 +67,26 @@ def lower(ns):
                 else:assert f.type==f.TYPE_BOOL
                 put(site,'guard','')
     table,=tables
+    # Evidence is output only. Resolve each annotation back to its actual owner.
+    ownership={}
+    for (site,kind),value in hints.items():
+        o,_,key=site.partition('.')
+        owner=ms[o]
+        fields={f.name:f for f in owner.field}
+        if kind=='guard' and fields[key].options.HasExtension(w.presence):
+            label=w.Presence.Name(fields[key].options.Extensions[w.presence])
+            row=['INLINE','presence',label]
+        elif kind=='guard':row=['GROUPED','prefix','OCTET_PREFIX']
+        elif kind=='expand':row=['DERIVED','DOMAIN absent + component predicates','BRANCH_SCOPE']
+        elif kind=='lookahead':row=['REPLACED','lists','DIRECTIONAL_FRAME_ONLY']
+        else:
+            typ,scope={'width':('carrier','PHYSICAL_WIDTH'),'from':('octets_by','COUNTED_OCTETS'),
+                       'shared':('selection','IN_TAG_OCTET'),'tag8':('selection','TAG_U8'),
+                       'status':('support','SUPPORT_LIMIT')}[kind]
+            row=['INLINE',typ,scope]
+        assert site not in ownership
+        ownership[site]=row
+    (ns['M']/'gen'/'ownership.json').write_text(json.dumps(ownership,sort_keys=True))
     print('P-LOWER',sorted(hints))
     assert len(hints)==21
     return hints,table
@@ -116,4 +136,13 @@ def compare(ns,plan,pub,tags):
         raw=r['O_value']
         expected=True if raw=='' else '' if raw=='-' else raw
         assert old[r['site'],r['O_kind']]==expected
+    owners=json.loads((gen/'ownership.json').read_text())
+    for r in rows:
+        if r['decision']=='REMOVED':
+            owner,field=r['site'].split('.')
+            step,=[x for x in loaded[owner].element_layout.steps if x.field==field]
+            if r['scope']=='MEASURE_OWNER':assert step.length_derivation_rule_id=='R-LENGTH-REMOTE-UE-ID'
+            else:assert r['scope']=='MEASURE_TARGET' and step.length_from_field=='length_of_remote_ue_id'
+        else:assert owners.pop(r['site'])==[r['decision'],r['P_owner'],r['scope']],r
+    assert not owners
     print('P-LEDGER',len(rows))
