@@ -539,7 +539,7 @@ Under the [semantic contracts][pb-sc], K denotes the consumption endpoint only. 
 2. **A5–A6 · Compilation.** Resolve wire items by rule and use site after removing PB slots. Preserve instance indices, widths, offsets, units and diagnostic origin. Reject admission for dangling references or ambiguous branch reads. Require equivalence of the entire relation for the same Profile. Separate protocol corrections.
 3. **A7–A8 · Delivery.** Measure and write from one stable input. Compare first failure, charges and atomic publication on failure. Check type, presence, branch, order and path in both directions for the agreed PB and X domains. Then check actual generated classes, stubs, reflection, navigation and installed packages. Assess conditional round trips of received projections separately from exact replay.
 
-**Resume here.** Simulated removal leaves 1,563 declarations including 645 implicit-presence scalars, 109 ordinary message fields, 562 optional fields, 94 repeated fields and 153 oneof members. Of these, 7 scalars appear only via the decoder_only path `PduSessionModificationRequest.unknown_information_elements`. Retain them with R. For the other 638, first distinguish uses requiring absence diagnostics from those with specified defaults. Probe a missing lower port limit against explicit zero for the first class. Check empty-class identity for `DeregistrationAcceptUeOriginating`, `DeregistrationAcceptUeTerminated` and `ConfigurationUpdateComplete`. Check unknown tags, payloads and independent boundaries separately. Joint recovery proof, full generation and replay for the new interface remain open.
+**Resume here.** Simulated removal leaves 1,563 declarations including 645 implicit-presence scalars, 109 ordinary message fields, 562 optional fields, 94 repeated fields and 153 oneof members. Of these, 7 scalars appear only via the decoder_only path `PduSessionModificationRequest.unknown_information_elements`. Retain them with R. See the [scalar presence review](#pb-scalar-presence) for the remaining 638. Check empty-class identity for `DeregistrationAcceptUeOriginating`, `DeregistrationAcceptUeTerminated` and `ConfigurationUpdateComplete`. Check unknown tags, payloads and independent boundaries separately. Joint recovery proof, full generation and replay for the new interface remain open.
 
 Reuse VB-P1–P6, BT, LS, JR, ES and NI-P6, NI-P15, NI-P28–31 in the [traceability ledger][pb-trace]. Route in-scope information loss or incorrect disposition to #7 / #10 and authoring-only savings to #34. Retain INCOMPLETE, DELEGATED, SEMANTIC_ONLY and provenance rights limitations. Existing evidence status is unchanged.
 
@@ -556,6 +556,55 @@ Reuse VB-P1–P6, BT, LS, JR, ES and NI-P6, NI-P15, NI-P28–31 in the [traceabi
 [pb-sc]: ../../design/schema/semantic-contracts.md#domain-coverage
 [pb-policy]: ../../design/schema/semantic-contracts.md#execution-adequacy
 [pb-trace]: ../../verification/formal/traceability/TRACEABILITY.md#chain-audit
+
+<a id="pb-scalar-presence"></a>
+### 6.2 Which scalars can callers omit? · Review draft, 2026-12-30
+
+**Proposed policy. Preserve explicit presence for editable scalars.** Establish what callers can express before choosing PB syntax. An implicit default is safe only when omission and an explicit default give the same value, representation choices, output and diagnostics in every permitted context for that direction, entry and parent branch, and the [contract][pb-sc] permits merging them. For a state outside the valid domain, check whether the API promises to detect and reject it. No such merge is approved here. For example, an active mandatory scalar in validated X can be read by value if it has no absent state and the entry has no omission diagnostic. This does not extend to unchecked input for that field. A builder can still set many fields from a complete input.
+
+**Delta.** Reuse the §6.1 projection and the [#28 field ledger][ps-fields]. Select `label=plain`, `group=-`, `callee=0`, `storage_only=0` and exclude hits among the 367 candidates. Owner, tag, name and declared type match for 638/638 across 306 types. Expanding references from 58 messages and 6 standalone entries gives 2,845 and 47 structural positions respectively. Visit a repeated body once. This does not decide reachability. The declarations comprise 209 bool, 192 uint32, 4 uint64, 82 enum fields, 150 bytes and 1 string.
+
+#### Closed send input
+
+Rows count disjoint declarations. Clause numbers refer to [TS 24.501 V19.6.2][ps-ts]. Retain [T][pb-t] and [U1][pb-u] for parent regions and lists. All removals are candidates. Keep [VB][pb-vb] for entries preserving assertions and their rejection behavior.
+
+| Count | Location | Caller input and encoding rules |
+|---:|---|---|
+| 5 | Four `psi_0` fields and `CagInformationListEntry.spare_bit_2` | Write 0 on NAS transmission. The CAG exception for USIM storage does not extend to NAS. See §9.11.3.13, .42, .44, .57 and .18A note 3. |
+| 2 | CPOI and SLAPI | On this version's valid send domain, an included IE or selected parameter arm implies 1. Keep the parent selection even for an empty child. On reception CPOI 0 makes the IE effectively absent. For SLAPI 0 apply the existing [parameter disposition][ps-aa], removing this parameter and retaining valid neighbors. Keep contracted raw observations in R. See §9.11.4.23 and §9.11.2.17. |
+| 7 | Four port flags for [lists 75–78][pb-list] and three `CipheringDataSet` lengths | Use nonempty lists in active send branches and check joint capacity. Measure actual c0, E-UTRA and NR payload octets with limits 16, 15 and 15 respectively. Preserve zero octets and payload presence. The three `length_from_field` references fall outside the original 82 LENGTH_DERIVATION rules. Read received prefixes independently. Do not generalize to list 71. |
+| 75 | PSI 1–15 in the four bitmaps above and Paging Restriction | Accept the complete set of positions coded 1. Explicitly set all remaining positions in the selected bitmap to false. Handle an empty set, an absent parent and a partial raw PB separately. See §9.11.3.77. |
+| 46 | M declarations for 43 dynamic header fields, 1 protected message body and 2 `QosFlowBitRate` fields | Require a value when active. The original [5GMM][ps-mm] and [5GSM][ps-sm] header policy mandates wire emission. An old class cannot recover omitted assignments. Record an interface change if the new entry reports them. |
+| 41 | 37 condition reads or CHOICE sources plus the operation code and E bit of each of `QosFlowDescription` and `MappedEpsBearerContext` | [Condition operands][ps-op] read 38 distinct fields, with 12 discriminator sources, 9 overlapping and 4 port flags already separated. Absence cannot select the zero arm. For QoS Flow modification with the same nonempty list, E=0 extends and E=1 replaces. Count cannot determine E. See §9.11.4.12. |
+| 12 | Fields 6–14 of `FiveGsmCapability` and three tails ending in `spare_octets` | Check group presence first. Spare contents can be zeroed. Preserve caller-selectable length and avoid padding to capacity. |
+| 450 | Remaining 103 bool, 149 integers, 52 enum fields, 145 bytes and 1 string | Conservatively retain explicit presence. Lack of a condition read cannot justify a default. Across the table, 11 integers and 10 bytes fields have a positive local lower bound. Missing and out-of-range errors can differ. Layout, delegation and direction still constrain the others. |
+
+If all first 14 candidates pass the joint review in §6.1, 624 scalars in this delta retain explicit presence, including the 75 positions a builder can populate together. The manual input count and minimality remain separate questions.
+
+#### Three reproducible counterexamples
+
+- **Short form and zero extension.** Both `FiveGsmCapability` sites allow 1–13 value octets. By the figure in §9.11.4.1 and the [existing capacity analysis][ps-cap], fields 6–12 share the second value octet and 13–14 share the third. Of 512 presence patterns, contiguous layout admits three. Both groups are absent, only the first is present, or both are present. Spare tails follow both groups. With implicit scalars alone and no group presence or length, a short form merges with its zero extension. This checks shape only. The SDNAEPC figure/table discrepancy remains open.
+- **All-zero bitmap and absence.** Pack and read back each bitmap by the snapshot's octet and bit coordinates. Each has 32,768 sets, giving 163,840 local round trips without collision. The meaning of 1 varies by table. This checks position mapping alone and grants no validity to particular combinations. Build a fresh complete bitmap to avoid stale bits from merge updates.
+- **Valid zero and prohibited send zero.** With a valid unit fixed, `QosFlowBitRate.value=0` supplies two value octets. An omitted assignment supplies no value. Unit code 0 has its own send restriction. Likewise a missing lower port limit cannot silently become 0. Preserve both states before range checks.
+
+#### Python and X acceptance delta
+
+Following the [presence rules][ps-pres], pair an empty PB fragment with an explicit default fragment for every actual tag. Explicit tags distinguish all 638 pairs. Simulated implicit read/write collapses all 638. This is a scalar representation check. It does not run Python or assume both states are valid NAS messages.
+
+- **A4.** Check both identities on the agreed PB domain and corresponding X. For `read: PB → X` and `write: X → PB`, require `read(write(x)) = x` and `write(read(p)) ≡ p`. Compare type, presence, value, arm and order. Use a presence bit per such field and compose at the same parent, arm and list index. When both states are admitted, a value-only projection maps absence and the explicit default to the same object and has no inverse. Compare first error and path separately for promised rejections. Raw evidence of ignored items stays in R. Effective X alone cannot promise replay.
+- **A5–A6.** Existing proto3 can use `optional`. [Editions][ps-ed] defaults to explicit presence. Check effective features and every intermediary. Distinguish synthetic oneofs from the 35 business oneofs in descriptors. Reject claims of lossless admission on VB-12 style loss. Neither syntax adds presence to bare repeated fields. List 47 still needs a wrapper.
+- **A7–A8.** In [Python][ps-py], check parents, `WhichOneof` and `HasField` before reading. Assign explicit zeros, use a fresh object or `ClearField` for absence, and use `SetInParent` for empty children where needed. Retest generated classes and stubs, `FiveGsRegistrationType.for`, serialization hops, clearing and re-encoding edits. Reuse NI-P6, NI-P15 and VB-P1–P6. New classes and packages remain untested. Migration to Editions remains undecided.
+
+[ps-fields]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/profileplan-fields.csv
+[ps-op]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/condition-operands-v8.csv
+[ps-mm]: ../../../examples/NAS/schema/nas_5gmm.proto#L45
+[ps-sm]: ../../../examples/NAS/schema/nas_5gsm.proto#L55
+[ps-aa]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.md#oc-nas
+[ps-cap]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.md#scalar-nas
+[ps-ts]: https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf
+[ps-pres]: https://protobuf.dev/programming-guides/field_presence/
+[ps-ed]: https://protobuf.dev/editions/features/#field_presence
+[ps-py]: https://protobuf.dev/reference/python/python-generated/
 
 ## 7. Completion criteria
 

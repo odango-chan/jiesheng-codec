@@ -542,7 +542,7 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 2. **A5–A6 · 编译。** 移走 PB 槽后，按规则和使用位置解析线上项，保持实例索引、宽度、偏移、单位和诊断来源。旧字段引用悬空或分支读值不唯一时拒绝准入。目标为同一 Profile 的完整关系等价。协议修正另列。
 3. **A7–A8 · 交付。** 同一稳定输入上测量和写出。比较首错、费用和失败时无部分发布。对约定的 PB 与 X 双向检查类型、存在性、分支、次序及路径。再检验真实生成类、存根、反射、跳转和安装包。接收投影的条件往返与逐字节回放分开验收。
 
-**续审入口。** 模拟移除后余 1,563 个声明，含 645 个隐式存在标量、109 个普通消息字段、562 个 optional、94 个 repeated、153 个 oneof 成员。其中 7 个标量只经 `PduSessionModificationRequest.unknown_information_elements` 的 decoder_only 路径出现，随 R 保留。其余 638 项先区分缺失需诊断与默认值有约定的用法。用端口下界缺失与显式零测试前者。用 `DeregistrationAcceptUeOriginating`、`DeregistrationAcceptUeTerminated` 和 `ConfigurationUpdateComplete` 检查空类的消息身份。对未知分支另查标识符、内容和独立边界。未完成新接口的联合恢复证明、全量生成与回放。
+**续审入口。** 模拟移除后余 1,563 个声明，含 645 个隐式存在标量、109 个普通消息字段、562 个 optional、94 个 repeated、153 个 oneof 成员。其中 7 个标量只经 `PduSessionModificationRequest.unknown_information_elements` 的 decoder_only 路径出现，随 R 保留。其余 638 项见[标量存在性评审](#pb-scalar-presence)。用 `DeregistrationAcceptUeOriginating`、`DeregistrationAcceptUeTerminated` 和 `ConfigurationUpdateComplete` 检查空类的消息身份。对未知分支另查标识符、内容和独立边界。未完成新接口的联合恢复证明、全量生成与回放。
 
 沿用[追溯台账][pb-trace]的 VB-P1–P6、BT、LS、JR、ES 和 NI-P6、NI-P15、NI-P28–31。范围内的信息丢失或错误处置须回到 #7 / #10。仅缩短写法归 #34。保留 INCOMPLETE、DELEGATED、SEMANTIC_ONLY 及来源权利限制。既有证据状态不变。
 
@@ -559,6 +559,55 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 [pb-sc]: ../../design/schema/semantic-contracts.zh-CN.md#domain-coverage
 [pb-policy]: ../../design/schema/semantic-contracts.zh-CN.md#execution-adequacy
 [pb-trace]: ../../verification/formal/traceability/TRACEABILITY.md#chain-audit
+
+<a id="pb-scalar-presence"></a>
+### 6.2 哪些标量可以省填？ · 2026-12-30 评审稿
+
+**建议统一保留可编辑标量的显式存在性。** 先确定调用方能表达什么，再确定 PB 写法。只有在同一方向、入口和父分支下，省略与显式默认值在所有允许的上下文中均有相同的值、可选表示、输出和诊断，且[合同][pb-sc]允许合并时，才可使用隐式默认值。若某状态不在合法域，还须核对是否承诺识别并拒绝它。当前没有一项获准直接合并。例如，若某个激活的必填标量在已验证的 X 中只有值、没有缺失态，且入口不承诺识别漏填，按值读取即可。该结论不适用于同一字段的未校验输入。构造器仍可根据完整输入一次填好多个字段。
+
+**增量范围。** 复用 §6.1 的投影和 [#28 字段表][ps-fields]。筛选 `label=plain`、`group=-`、`callee=0`、`storage_only=0`，排除 367 项中的命中项。按类型、字段号、名称和声明类型匹配 638/638，涉及 306 个类型。58 个消息和 6 个独立入口沿类型引用展开，分别得到 2,845 和 47 个结构位置。重复体只展开一次，未判定路径可达性。共 209 个 bool、192 个 uint32、4 个 uint64、82 个枚举字段、150 个 bytes 和 1 个 string。
+
+#### 封闭发送入口的分组裁决
+
+下表按声明互斥计数。[TS 24.501 V19.6.2][ps-ts] 的条款号用于复核实例。列表与父区仍依 [T][pb-t] 和 [U1][pb-u] 裁决。所有移除项均为候选。保留断言及其拒绝行为的入口仍按 [VB][pb-vb] 处理。
+
+| 项数 | 定位 | 用户输入与编码规则 |
+|---:|---|---|
+| 5 | 四个 `psi_0` 和 `CagInformationListEntry.spare_bit_2` | NAS 发送写 0。CAG 的 USIM 例外不外推到 NAS。见 §9.11.3.13、.42、.44、.57 和 .18A 注 3。 |
+| 2 | CPOI 和 SLAPI | 在本版合法发送域，出现 IE 或选中参数分支即写 1。保留父级选择，即使子消息为空。接收 CPOI 为 0 时按 IE 缺失处理，SLAPI 为 0 时沿用[参数级裁决][ps-aa]，去掉本参数并保留相邻有效参数。按约保留原始观察到 R。见 §9.11.4.23、§9.11.2.17。 |
+| 7 | [列表 75–78][pb-list] 的四个端口存在位和 `CipheringDataSet` 的三个长度 | 对已激活的发送分支取列表非空性，仍检查共同容量。按 c0、E-UTRA 和 NR 载荷的实际字节数测量，上限依次为 16、15、15。保留载荷中的零字节与载荷存在性。三处 `length_from_field` 未计入原 82 条 LENGTH_DERIVATION。接收仍读前缀。不得外推到列表 71。 |
+| 75 | 上述四张 PSI 位图及 Paging Restriction 的 PSI 1–15 | 接受完整的置 1 位置集合。对已选择的位图显式写出其余位置为 false。空集合、父级缺失及原始 PB 只填一部分须分别处理。见 §9.11.3.77。 |
+| 46 | 声明为 M 的 43 个动态头字段、1 个受保护消息正文和 2 个 `QosFlowBitRate` 字段 | 激活后检查必填。[5GMM][ps-mm] 和 [5GSM][ps-sm] 原头部策略规定线上必发。旧类已丢失的漏填信息无法恢复。新入口若报告漏填，须记录接口变化。 |
+| 41 | 37 个条件读值或 CHOICE 来源，外加 `QosFlowDescription` 和 `MappedEpsBearerContext` 各自的操作码与 E 位 | [条件操作数][ps-op]读值 38 项，判别来源 12 项，重合 9 项，已移出 4 个端口位。缺失不得触发零分支。QoS Flow 修改时相同非空列表配 E=0 表示扩展，E=1 表示替换。计数不能决定 E。见 §9.11.4.12。 |
+| 12 | `FiveGsmCapability` 字段 6–14 及三处以 `spare_octets` 结尾的尾部 | 先检查整组存在性。备用内容可清零，若调用方可选长度则保留长度选择。不能用固定容量补满。 |
+| 450 | 余下 103 个 bool、149 个整数、52 个枚举字段、145 个 bytes 和 1 个 string | 保守保留显式存在性。没有条件读取该字段，也不足以认定可以补默认值。全表中 11 个整数和 10 个 bytes 带正下界。它们可分别产生缺失与越界两种诊断。其余项仍受布局、委托及方向约束。 |
+
+前 14 项若全部通过 §6.1 的联合复核，余 624 个标量保留显式存在性，含 75 个可整组构造的位。这个数只覆盖本轮增量。它不代表用户必填数或最小性证明。
+
+#### 三个可以复核的反例
+
+- **短形和全零长形。** 两处 `FiveGsmCapability` 的值长均为 1–13 字节。按 §9.11.4.1 图和[已有容量分析][ps-cap]，字段 6–12 同占第二个值字节，13–14 同占第三个。枚举 512 种存在模式，连续布局只留三种，分别为两组都缺、仅第一组出现、两组都出现。备用尾部只能跟在两组之后。若只有隐式标量且不保留组存在性或长度，短形与追加全零字节的长形会合并。此处只检查形状，SDNAEPC 的图表差异仍未解决。
+- **全零位图与缺失。** 按快照的八位组、位号分别打包再逆读五组位图，每组 32,768 个集合，共 163,840 次局部往返无碰撞。不同表中 1 的业务含义不同。该结果只验证位置映射，不授权全部取值。构造时新建完整位图，避免合并更新留下旧位。
+- **合法零和禁发零。** 固定合法单位，`QosFlowBitRate.value=0` 有两个值字节，漏填没有给出该值。单位编码 0 又有独立的发送限制。类似地，端口下界缺失不能静默补 0。应在值域验证前保留两态。
+
+#### Python 与 X 的验收差异
+
+按[存在性规则][ps-pres]对每个实际字段号构造空 PB 片段和显式默认值片段。638 对均可由显式标记区分，模拟隐式读写后 638 对均合并。该检查覆盖标量表示，未执行 Python，也未假定两态均为合法 NAS 消息。
+
+- **A4。** 只对约定 PB 值域和相应的 X 检查双向恒等。取 `read: PB → X`、`write: X → PB`，要求 `read(write(x)) = x` 和 `write(read(p)) ≡ p`。等价比较类型、存在性、值、分支及顺序。逐字段用存在标记区分缺失和已赋值，再按同一父级、分支和列表索引组合。若两态均在域内且只留标量值，缺失与已赋默认值映到同一对象，逆函数不存在。对承诺拒绝的输入另比首错和路径。忽略项的原始记录留在 R，不能要求仅凭有效 X 重放。
+- **A5–A6。** 现有 proto3 可用 `optional`。[Editions][ps-ed] 默认显式，仍需检查最终生效的特性和全部中转。按描述符区分合成 oneof 与 35 个业务 oneof。出现 VB-12 式丢失时拒绝无损准入。两种语法都不能给裸 repeated 增加存在性，列表 47 仍需包装。
+- **A7–A8。** [Python][ps-py] 先查父级、`WhichOneof` 和 `HasField`，再取值。写入时显式赋零，缺失用新对象或 `ClearField`，空子消息可用 `SetInParent`。需复测生成类及存根、`FiveGsRegistrationType.for`、序列化中转、清除和修改后重编码。沿用 NI-P6、NI-P15 与 VB-P1–P6。未运行新类或交付包，未决定迁移 Editions。
+
+[ps-fields]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/profileplan-fields.csv
+[ps-op]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/condition-operands-v8.csv
+[ps-mm]: ../../../examples/NAS/schema/nas_5gmm.proto#L45
+[ps-sm]: ../../../examples/NAS/schema/nas_5gsm.proto#L55
+[ps-aa]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#oc-nas
+[ps-cap]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#scalar-nas
+[ps-ts]: https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf
+[ps-pres]: https://protobuf.dev/programming-guides/field_presence/
+[ps-ed]: https://protobuf.dev/editions/features/#field_presence
+[ps-py]: https://protobuf.dev/reference/python/python-generated/
 
 ## 7. 完成标准
 
