@@ -160,11 +160,12 @@ def identity(site,t):
 def allows(owner,d,root,edges,x):
     site=edges[0].name if edges else ''
     if owner=='FiveGsMobileIdentity':
+        if site=='five_gs_mobile_identity' and x==4:return False
         if not identity(site,x):return False
         v=ref[edges[0].full_name]
         size=(1,13,11,8,7,9,7,9)[x]+(22 if site=='relay_key_request_parameters' else 0)
         return v.value_min_octets<=size<=v.value_max_octets
-    if owner=='SorTransparentContainer':return x==int(d=='U')
+    if owner in ('SorTransparentContainer','PeipsAssistanceInformationTypeParameter','LpWuspsAssistanceInformationType'):return x==int(d=='U')
     if owner=='PduAddress' and d=='U':return x==2
     if owner=='QosFlowParameter' and d=='U' and x==7:return False
     if owner=='QosRule' and root.endswith('EstablishmentAccept'):return x==1

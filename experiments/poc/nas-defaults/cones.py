@@ -25,11 +25,11 @@ for i,p in product(range(16),range(32)):
     it=tag('RemoteUeId.remote_ue_id',typ,i>>3)
     at=tag('RemoteUeProtocolAndAddressInformation.address_information',proto,p>>4,(p>>3)&1)
     assert it==dict(nai=1,bits=2,imei=3,imeisv=3).get(classify_id(i))
-    assert at==({1:1,17:2,9:3,25:4}.get(p) if proto==1 else {2:5,5:6}.get(proto))
+    assert at==({1:4,17:5,9:6,25:7}.get(p) if proto==1 else {2:8,5:9}.get(proto))
     c[rshape(i,p)]+=1
     if it is None or proto in (3,6,7):continue
     h=3 if i==9 else 0
-    addr={None:0,1:4,2:8,3:8,4:12,5:8,6:6}[at]
+    addr={None:0,4:4,5:8,6:8,7:12,8:8,9:6}[at]
     for n in range(256):
         if it==1: idok=n>0
         else:idok=n==(9 if typ==4 else 8)
@@ -124,6 +124,7 @@ print('FLOWS',a)
 print('ECS',sum(tag('EcsAddress.ecs_address',h&15)!=tag('EcsAddress.ecs_address',h>>4) for h in range(256)))
 
 # Interventions affect one binding and are not part of joint.pb equality.
+from joint import n
 for scope,label in [(n.NAS_CONDITION_SCOPE_BOTH,'necessary'),(n.NAS_CONDITION_SCOPE_ENCODE,'tx')]:
     new=dp.FileDescriptorSet.FromString(data)
     nr=next(fd for fd in new.file if fd.name=='nas_rules.proto')
@@ -148,7 +149,7 @@ assert all(tag('ServiceLevelAaParameter.value',h>>4)==8 for h in range(160,176))
 for t in [0,1]:
     assert tag('PeipsAssistanceInformationTypeParameter.information_value',t)
     assert tag('LpWuspsAssistanceInformationType.value',t)
-for p in [0,1,2,5]:
+for p in [0,1,2,3,5]:
     assert (tag('Non3gppDevice.connection_information',p)!=None)==(p!=0)
 for key in [1,2,3]:
     assert tag('MulticastMbsSessionInformation.multicast_mbs_session_id',key)
