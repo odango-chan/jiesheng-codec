@@ -53,6 +53,7 @@ jobs:
           /usr/bin/python3 -u "$P/project.py" trial I
           /usr/bin/python3 -u "$P/unified.py" trial
           /usr/bin/python3 -u "$P/project.py" trial J
+          /usr/bin/python3 -u "$P/placements.py" trial
       - name: Publish declarations and stubs
         if: always() && hashFiles('trial/G/gen/bits.json') != ''
         uses: actions/upload-artifact@v6
@@ -110,6 +111,7 @@ jobs:
           gofmt -w cmd/comparew/main.go
           go version
           go build -o ../comparew ./cmd/comparew
+          JOINT=1 JOINTFILE=../J/gen/frames.csv ../comparew ../R/gen/all.pb ../J/gen/go.pb ../corpus/testdata/nas-codec/samples.csv | tee ../anchors.log
           JOINT=1 JOINTFILE=../G/gen/joint-probes.csv ../comparew ../R/gen/all.pb ../J/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../probes.log
           grep '^JOINT-RG' ../probes.log
           /usr/bin/python3 -u "../../$P/trial_i.py" ..
@@ -213,6 +215,7 @@ jobs:
           path: |
             trial/probes.log
             trial/i.log
+            trial/anchors.log
             trial/*-necessary6.log
             trial/*Coord.log
             trial/anchor-go.log
