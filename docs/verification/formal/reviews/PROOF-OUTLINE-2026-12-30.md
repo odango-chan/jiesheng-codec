@@ -1,6 +1,6 @@
 # How to establish correctness for Jiesheng Codec
 
-**Method proposed for review**　For supported protocol editions, encoding rules and platforms, the goal is for `load`, `decode` and `encode` in the Python package to **produce only permitted outcomes and deliver every required behavior given sufficient budget.** We distinguish assumptions established by review, goals for machine-checked proof and the scope of delivery tests. Prove sending and receiving separately. Limit round-trip claims to compatible domains.
+**Proof method finalized · 2026-12-30**　For supported protocol editions, encoding rules and platforms, the goal is for `load`, `decode` and `encode` in the Python package to **produce only permitted outcomes and deliver every required behavior given sufficient budget.** We distinguish assumptions established by review, goals for machine-checked proof and the scope of delivery tests. Prove sending and receiving separately. Limit round-trip claims to compatible domains.
 
 ## Proof outline
 
@@ -227,11 +227,11 @@ Use **`layer-scope-serial`**. For example, `A4-NAS-001` denotes the NAS-specific
 
 ## Semantic Contracts issues for later reconciliation
 
-**Record only. Reconcile after the proof method is approved.** These issues concern the relationship between the existing contract and this proposal. No contract definition has changed.
+**These two issues remain open for contract review.** Finalizing the method leaves the existing contract definitions unchanged.
 
-| Location | Current wording and risk | Decision after approval |
+| Location | Current wording and risk | Open contract decision |
 |---|---|---|
 | §2.2, §5, §16.5 | `MeaningSource`, `EncSpec` and `DecSpec` depend on source declarations. `WireAdmissible` and `WireValueAdmissible` derive from source relations. Using them to define mandatory protocol inputs could exclude counterexamples to an incorrect declaration. | Separate the protocol and source contract domains. Specify their correspondence, independent basis and required coverage directions. |
 | §5.1, §16.3–§16.4 | §16.3 requires a corresponding execution for every `PlanEnc` outcome with sufficient budget. This exceeds the requirement to choose any one legal encoding. §16.4 separately requires equivalent source and plan send and receive relations. | Decide whether the abstract executor represents all permitted choices, where deterministic selection occurs and which choices the API must preserve. Implementation refinement cannot replace compiler equivalence. |
 
-This draft reviews the method only. Machine-checked proofs and protocol extensions are future objectives.
+This decision finalizes the A0–A8 proof method and numbering convention. Individual proofs, protocol extensions and migration of previous records remain future work.
