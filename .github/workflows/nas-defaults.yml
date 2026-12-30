@@ -80,7 +80,8 @@ jobs:
                   assert 'shalltreatalloptionalies' in pp[777] and 'asnotpresent' in pp[777]
                   assert 'unknowniei' in pp[875]
                   assert all('proceduretransactionidentity' in pp[i-1] for i in (1170,1171,1172))
-                  for phrase in ('process the qos rules sequentially','process the qos flow descriptions sequentially','process the mapped eps bearer contexts sequentially','might not detect case 2','other valid qos rule','the resultant qos rule','type 6 ie container information element','too short to contain a complete type 6','information element appearing first','implementation dependent'):
+                  assert 'thisindicationisnonnormative' in ''.join(pp[775:787])
+                  for phrase in ('the relay key request parameters is a type 6','process the qos rules sequentially','process the qos flow descriptions sequentially','process the mapped eps bearer contexts sequentially','might not detect case 2','other valid qos rule','the resultant qos rule','type 6 ie container information element','too short to contain a complete type 6','information element appearing first','implementation dependent'):
                       hits=[i+1 for i,t in enumerate(pp) if norm(phrase) in t]
                       print('R-source',phrase,hits[-10:])
                       assert hits,phrase

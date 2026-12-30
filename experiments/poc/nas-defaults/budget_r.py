@@ -127,3 +127,42 @@ depth=4096
 chain=[(True,2,True)]*depth+[(False,2,True)]*depth
 check(chain,(depth,depth*2,depth,depth*2,depth*2,depth,depth))
 print('R-shapes',tested,'injected failures',faults,'chain',depth)
+
+assert len(sites)==427
+expected={
+    ('RelayKeyRequest','relay_key_request_parameters'),
+    ('PduSessionEstablishmentAccept','authorized_qos_rules'),
+    ('ServiceLevelAuthenticationCommand','service_level_aa_container'),
+    ('ServiceLevelAuthenticationComplete','service_level_aa_container'),
+}
+overflow=set()
+with open('../r-widths.csv','w') as fh:
+    wr=csv.writer(fh)
+    wr.writerow('message field declared width effective'.split())
+    for k in roots:
+        for f in types[k].field:
+            opt=f.options.Extensions[n.nas]
+            width={n.NAS_LENGTH_INDICATOR_ONE_OCTET:1,n.NAS_LENGTH_INDICATOR_TWO_OCTETS:2}.get(opt.length_indicator)
+            if not width or not opt.value_max_octets:continue
+            hi=(1<<(8*width))-1
+            cap=min(hi,opt.value_max_octets)
+            wr.writerow((k,f.name,opt.value_max_octets,width,cap))
+            if opt.value_max_octets>hi:
+                assert opt.value_max_octets==65536
+                if k=='RelayKeyRequest':
+                    assert width==1 and opt.format==n.NAS_IE_FORMAT_LV
+                else:assert width==2 and opt.format==n.NAS_IE_FORMAT_LV_E
+                overflow.add((k,f.name))
+                assert cap.to_bytes(width,'big')==b'\xff'*width
+                try:(cap+1).to_bytes(width,'big')
+                except OverflowError:pass
+                else:raise AssertionError('length wrapped')
+assert overflow==expected,overflow
+for k in ('PduSessionEstablishmentAccept','PduSessionModificationCommand','PduSessionModificationRequest'):
+    f,=[f for f in types[k].field if f.type_name.endswith('.RequestedQosRules')]
+    opt=f.options.Extensions[n.nas]
+    if k=='PduSessionEstablishmentAccept':
+        assert opt.format==n.NAS_IE_FORMAT_LV_E and opt.presence==n.NAS_IE_PRESENCE_MANDATORY
+    else:
+        assert opt.iei==122 and opt.format==n.NAS_IE_FORMAT_TLV_E and opt.presence==n.NAS_IE_PRESENCE_OPTIONAL
+print('R-widths',len(overflow),'unrepresentable endpoints')

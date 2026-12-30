@@ -65,3 +65,23 @@ conditionalInner,conditional error in container,diagnosed,UE_IGNORE_STATUS100_NE
 semantic,semantic evidence,procedure reaction first,ELSE_UE_IGNORE_STATUS95_NET_SHOULD_FOLLOW_NORMALLY_NO_STATUS,7.8
 capability,outer 7D,network knows receiver can handle key,GATE_TRANSMISSION,8.2.7.54.1
 namespace,local TLV-E key and length,independent of outer namespace,LOCAL_LOOKUP,9.11.3.98
+E.a1,create DQR=1,default already exists,RELEASE83,6.4.1.3
+E.a2,create rules,default absent from set,RELEASE83,6.4.1.3
+E.a3,create rule and precedence,resulting collision,RELEASE83,6.4.1.3
+E.a4,noncreate rule,default status,DEFAULT_RELEASE83_ELSE_DELETE_RULE83,6.4.1.3
+E.a5,create DQR=0,NB-N1,DELETE_RULE83,6.4.1.3
+E.a6,create rule and DQR,same QRI exists,EITHER_DEFAULT_RELEASE83_ELSE_REPLACE,6.4.1.3
+E.a7,create DQR=0,unstructured,DELETE_RULE83,6.4.1.3
+E.a8,noncreate flow,establishment scope,DELETE_FLOW83,6.4.1.3
+E.a8a,create flow and QFI,same QFI exists,REPLACE_ON_SUCCESS,6.4.1.3
+E.a9,create flow and QFI,NB-N1 and differs from default,DELETE_FLOW83,6.4.1.3
+E.a10,create flow and QFI,unstructured and differs from default,DELETE_FLOW83,6.4.1.3
+E.a11,create DQR=0 and match-all,establishment scope,RELEASE83,6.4.1.3
+E.b1,create with empty list,IP or Ethernet,DEFAULT_RELEASE84_ELSE_DELETE_AFFECTED84,6.4.1.3
+E.b2,create DQR=1 and nonempty list,unstructured,DELETE_FILTERS84,6.4.1.3
+E.b3,coding contradiction or unassigned identifiers,authorized operation syntax diagnosed,DEFAULT_RELEASE84_ELSE_DELETE_AFFECTED84,6.4.1.3
+E.b4,create rule and QFI,GBR by QFI missing flow,DEFAULT_RELEASE84_ELSE_DELETE_AFFECTED84,6.4.1.3
+E.b5,create flow and rate fields,GBR by 5QI or QFI missing GFBR or MFBR,DEFAULT_RELEASE84_ELSE_DELETE_FLOW_AND_RULES84,6.4.1.3
+E.c1,packet filter components,implementation establishes unsatisfiable filter,DEFAULT_RELEASE44_ELSE_DELETE_RULE44,6.4.1.3
+E.d1,create and duplicate packet filter IDs,resultant duplicate,DEFAULT_RELEASE45_ELSE_DELETE_RULE45,6.4.1.3
+E.d2,other filter syntax including reserved component,filter error diagnosed,DEFAULT_RELEASE45_ELSE_DELETE_RULE45,6.4.1.3

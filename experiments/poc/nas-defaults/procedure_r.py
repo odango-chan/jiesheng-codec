@@ -10,7 +10,7 @@ with (root/'q-r-procedure.csv').open() as f:
     rows = list(csv.DictReader(f))
 rules = {r['slot']: r for r in rows}
 slots = [f'a{i}' for i in range(1,19)] + [f'b{i}' for i in range(1,7)] + ['b7A','b7B','b8','c1','d1','d2']
-assert len(rules)==len(rows)==66 and list(rules)[:30]==slots
+assert len(rules)==len(rows)==86 and list(rules)[:30]==slots
 assert all(all(x.values()) for x in rows)
 assert all(rules[x]['authority']=='6.3.2.4' for x in slots)
 
@@ -168,3 +168,42 @@ with open('../r-routing.csv','w') as f:
         totals[owner]+=1
 assert totals=={'UE_6.3.2.4':300,'SMF_6.4.2.4':300,'PROFILE':38}
 print('R-routing',totals)
+
+# Establishment has different dispositions even for the same observed fault.
+# Test the decision after a single guard holds, not guard satisfiability.
+def establish(case,default,new):
+    if case=='a6':
+        return 'RELEASE83' if default or new else 'REPLACE'
+    if case=='a8a':return 'REPLACE'
+    if case in ('a8','a9','a10'):return 'DELETE_FLOW83'
+    if case in ('a5','a7') or case=='a4' and not default:return 'DELETE_RULE83'
+    if case.startswith('a'):return 'RELEASE83'
+    if case=='b2':return 'DELETE_FILTERS84'
+    cause={'b':'84','c':'44','d':'45'}[case[0]]
+    if default:return 'RELEASE'+cause
+    if case=='b5':return 'DELETE_FLOW_AND_RULES84'
+    return ('DELETE_AFFECTED' if case.startswith('b') else 'DELETE_RULE')+cause
+
+ecases=[k for k in rules if k.startswith('E.')]
+assert len(ecases)==20
+with open('../r-establishment.csv','w') as f:
+    wr=csv.writer(f)
+    wr.writerow(['slot','default','new_default','decision'])
+    for k in ecases:
+        for default,new in product((False,True),repeat=2):
+            case=k[2:]
+            # Relevant flags only. DQR is fixed by the guard in these cases.
+            if case in ('a5','a7','a11') and default:continue
+            if case=='b2' and not default:continue
+            if case!='a6' and new:continue
+            outcome=establish(case,default,new)
+            expected=rules[k]['decision']
+            if expected.startswith('EITHER_DEFAULT_'):
+                expected=expected[15:].split('_ELSE_')[int(not (default or new))]
+            elif expected.startswith('DEFAULT_'):
+                expected=expected[8:].split('_ELSE_')[int(not default)]
+            assert outcome==expected.removesuffix('_ON_SUCCESS'),(k,outcome,expected)
+            wr.writerow([k,default,new,outcome])
+assert establish('d1',True,False)=='RELEASE45' and resolve('d1',incoming_duplicate=True)=='REJECT45'
+assert establish('a6',True,False)=='RELEASE83' and resolve('a7',True)=='REJECT83'
+print('R-establishment',len(ecases),'case slots')
