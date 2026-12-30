@@ -9,6 +9,9 @@ for fd in ds.file:
     for m in fd.message_type:
         for f in m.field:
             akey=(m.name,f.name)
+            if akey in [('NsagEntry','nsag_priority'),('QosRule','qos_rule_precedence')]:
+                a=f.options.Extensions[n.nas]
+                a.bit_octet,a.bit_msb,a.bit_width=1,8,8
             if akey==('N3qaiEntry','number_of_n3qai_parameters'):
                 a=f.options.Extensions[n.nas]
                 a.bit_width=8
@@ -20,7 +23,7 @@ for fd in ds.file:
 for fd in ds.file:
     for m in fd.message_type:
         for f in m.field:
-            if (m.name,f.name) in [('PduAddress','smf_ipv6_link_local_address'),('CipheringDataSet','ciphering_key')]:
+            if (m.name,f.name)==('CipheringDataSet','ciphering_key'):
                 a=f.options.Extensions[n.nas]
                 a.bit_octet=1 if m.name=='PduAddress' else 3
                 a.bit_msb=8
@@ -37,3 +40,35 @@ target=gen/'trace.go'
 target.write_text(src)
 changes['Replace'][key]=str(target)
 (gen/'trace.json').write_text(json.dumps(changes))
+
+# Only for the diagnostic engine. The original validator treats every origin as absolute.
+path=Path('schema.go')
+s=path.read_text()
+mark='if err := s.validateValueCoordinates(md); err != nil {'
+assert s.count(mark)==1
+s=s.replace(mark,mark[:-1]+'&& md.Name()!="CipheringDataSet" && md.Name()!="QosRule" && md.Name()!="NsagEntry" {')
+(gen/'schema.go').write_text(s)
+loader={str(path.resolve()):str(gen/'schema.go')}
+(gen/'load.json').write_text(json.dumps({'Replace':loader}))
+changes['Replace'].update(loader)
+for file in ('decode.go','encode.go'):
+    key=str(Path(file).resolve())
+    s=Path(changes['Replace'][key]).read_text()
+    i=s.index('if md.Name()=="NsagEntry" && step.Field=="nsag_priority"')
+    pos='d.cursor+1' if file=='decode.go' else 'e.cursor+1-e.baseOctet'
+    s=s[:i]+'''
+    if md.Name()=="CipheringDataSet" {
+        switch step.Field {
+        case "eutra_pos_sib_length_spare_bits","nr_pos_sib_length_spare_bits","validity_duration":octet=POS
+        case "eutra_pos_sib_length","nr_pos_sib_length":octet=POS-1
+        }
+    }
+    if md.Name()=="QosRule" {
+        switch step.Field {
+        case "qos_rule_precedence","segregation":octet=POS
+        case "qos_flow_identifier":octet=POS-1
+        }
+    }
+    '''.replace('POS',pos)+s[i:]
+    target=gen/('rel_'+file);target.write_text(s);changes['Replace'][key]=str(target)
+(gen/'rel.json').write_text(json.dumps(changes))

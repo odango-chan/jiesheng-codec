@@ -155,6 +155,36 @@ func main() {
    checkEncode(n,pb,"same-input",wire)
   }
  }
+ if os.Getenv("DELTA")!="" {
+  groups:=map[string]map[string]int{}
+  inc:=func(mode,k string){if groups[mode]==nil {groups[mode]=map[string]int{}};groups[mode][k]++}
+  delta:=func(wire []byte,mode string) {
+    x,p:=a.Decode(wire,nas.DecodeOptions{});y,q:=b.Decode(wire,nas.DecodeOptions{})
+    if p==nil {
+      n:=x.Message.ProtoReflect().Descriptor().FullName()
+      pb:=marshal(x.Message)
+      u,r:=enc(a,n,pb);v,s:=enc(b,n,pb)
+      if r!=s || !bytes.Equal(u,v) || (u==nil)!=(v==nil) {inc(mode,"encDiff")} else {inc(mode,"encSame")}
+    }
+    if diagnostic(p)!=diagnostic(q) || (x==nil)!=(y==nil) {
+      inc(mode,"diagDiff");return
+    }
+    if p!=nil {inc(mode,"rejectSame");return}
+    if x.Message.ProtoReflect().Descriptor().FullName()!=y.Message.ProtoReflect().Descriptor().FullName() || !bytes.Equal(marshal(x.Message),marshal(y.Message)){inc(mode,"valueDiff")}else{inc(mode,"valueSame")}
+  }
+  for _,r:=range rows[1:] {
+    wire,err:=hex.DecodeString(r[8]);must(err);delta(wire,"samples")
+    if unique[string(wire)] {continue};unique[string(wire)]=true
+    for i:=0;i<len(wire);i++ {delta(wire[:i],"prefix")}
+    for _,v:=range []byte{0,255}{delta(append(append([]byte{},wire...),v),"append")}
+  }
+  for _,file:=range os.Args[4:] {
+    fp,err:=os.Open(file);must(err);cases,err:=csv.NewReader(fp).ReadAll();must(err);fp.Close()
+    for _,row:=range cases[1:] {wire,err:=hex.DecodeString(row[2]);must(err);delta(wire,file)}
+  }
+  for mode,c:=range groups{fmt.Println("L-DIFF",mode,c)}
+  return
+ }
  if path:=os.Getenv("POLICY");path!=""{fixture(b,path);return}
  if os.Getenv("JOINT")=="1" {
    cases,err:=os.Open(os.Getenv("JOINTFILE"));must(err); defer cases.Close()

@@ -45,3 +45,38 @@ a,b=[get(p,'result.json') for p in (h,j)]
 print('L-RESULT',[x==y for x,y in zip(a,b)])
 assert stubs(h)==stubs(root/'R')
 print('L-EQUAL',len(stubs(h)),len(norm),len(rules),len(changed))
+# Build whole streams before examining former segment membership.
+def flatten(seq):
+    for s in seq:
+        if s.steps:yield from flatten(s.steps)
+        elif s.field:yield s.field
+layouts={r.element_layout.element_message:list(flatten(r.element_layout.steps)) for r in rules if r.HasField('element_layout')}
+assert len(layouts)==205
+def stream(owner,m):
+    fs={f.name:f for f in m.field}
+    seq=layouts.get(owner,list(fs))
+    prev=None;unit=[]
+    for key in seq:
+        if key not in fs:prev=None;unit.append([key]);continue
+        f=fs[key];a=f.options.Extensions[n.nas]
+        if f.HasField('oneof_index') and not f.proto3_optional:
+            group=m.oneof_decl[f.oneof_index].name
+            if not unit or unit[-1]!=[group]:unit.append([group])
+            prev=None;continue
+        start=(a.bit_octet-1)*8+8-a.bit_msb if a.bit_octet and a.bit_width else None
+        if start is not None and start==prev and start%8:unit[-1].append(key)
+        else:unit.append([key])
+        prev=start+a.bit_width if start is not None else None
+    return ['|'.join(x) for x in unit]
+streams={name.split('.')[-1]:stream(name,m) for name,m in msgs.items()}
+rows=[['owner','order','stream_position','previous_block','members','next_block','old_segment','evidence']]
+for r in csv.DictReader((j/'gen/placements.csv').open()):
+    name=r['owner'];seq=streams[name];key=r['members']
+    assert seq.count(key)==1,(seq,key)
+    i=seq.index(key)
+    if int(r['segment'])==1:assert seq[i-1]==r['anchor'],(name,seq)
+    else:assert seq[i-1]==rows[-1][4] and name==rows[-1][0]
+    rows.append([name,'layout' if r['linked_layouts'] else 'declaration',str(i+1),seq[i-1],key,(seq+['END'])[i+1],r['segment'],r['evidence']])
+assert len(rows)==25
+for row in rows:print('L-STREAM',','.join(row))
+with (out/'recovery.csv').open('w',newline='') as fp:csv.writer(fp,lineterminator='\n').writerows(rows)

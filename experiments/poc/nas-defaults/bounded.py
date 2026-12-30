@@ -114,3 +114,10 @@ for k,e,n,t in itertools.product(range(17),range(16),range(16),(b'',B('0000f1100
         expect(dataset,wire[:i],'boundary');cuts+=1
 expect(dataset,unit(17,1,1,b''),'size')
 print('L-SETS',tests,cuts)
+
+with (out/'extra.csv').open('w',newline='') as fp:
+    w=csv.writer(fp);w.writerow(['family','case','wire','scope'])
+    for k,e,n in [(1,1,0),(0,1,1),(2,0,1),(16,1,1)]:
+        for t in [b'',B('0000f110000001')]:
+            for j in (0,1):
+                w.writerow(['set',f'{k}-{e}-{n}-{len(t)}-{j}',(B('7e0042010174')+L(unit(k,e,n,t)+tail*j)).hex(),'structure'])

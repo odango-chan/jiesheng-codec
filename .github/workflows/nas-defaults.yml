@@ -115,10 +115,7 @@ jobs:
           gofmt -w cmd/comparew/main.go
           go version
           go build -o ../comparew ./cmd/comparew
-          if JOINT=1 JOINTFILE=../J/gen/frames.csv ../comparew ../L/gen/native.pb ../L/gen/native.pb ../corpus/testdata/nas-codec/samples.csv > ../native.log 2>&1; then
-            sed -n 's/^OBS /NATIVE /p' ../native.log
-          else head -10 ../native.log; exit 1; fi
-          ../comparew ../R/gen/all.pb ../L/gen/native.pb ../corpus/testdata/nas-codec/samples.csv > ../l-base.log 2>&1 && grep '^REPLAY' ../l-base.log || tail -15 ../l-base.log
+          if ../comparew ../L/gen/native.pb ../L/gen/native.pb ../corpus/testdata/nas-codec/samples.csv > ../native.log 2>&1; then exit 1; else grep 'bit coordinates overlap' ../native.log; fi
           JOINT=1 JOINTFILE=../J/gen/frames.csv ../comparew ../R/gen/all.pb ../J/gen/go.pb ../corpus/testdata/nas-codec/samples.csv | tee ../anchors.log
           JOINT=1 JOINTFILE=../G/gen/joint-probes.csv ../comparew ../R/gen/all.pb ../J/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../probes.log
           grep '^JOINT-RG' ../probes.log
@@ -137,8 +134,17 @@ jobs:
           sed -n -e 's/^OBS /NAMED /p' -e 's/^I-DETAIL /WHYFIX /p' ../named.log
           /usr/bin/python3 -u "../../$P/trace_l.py"
           go build -overlay=../L/gen/trace.json -o ../trace ./cmd/comparew
-          for desc in ../J/gen/fixed.pb ../L/gen/width.pb; do
-            JOINT=1 JOINTFILE=../J/gen/frames.csv ../trace "$desc" "$desc" ../corpus/testdata/nas-codec/samples.csv | sed -n -e '/^L-TRACE/p' -e 's/^OBS /WIDTH /p' -e 's/^I-DETAIL c0/DETAIL c0/p'
+          JOINT=1 JOINTFILE=../J/gen/frames.csv ../trace ../J/gen/fixed.pb ../J/gen/fixed.pb ../corpus/testdata/nas-codec/samples.csv | grep '^L-TRACE'
+          for exe in load rel; do
+            go build -overlay="../L/gen/$exe.json" -o "../$exe" ./cmd/comparew
+            desc=../L/gen/native.pb
+            if [ "$exe" = rel ]; then desc=../L/gen/width.pb; fi
+            echo "L-RUN $exe"
+            JOINT=1 JOINTFILE=../J/gen/frames.csv "../$exe" "$desc" "$desc" ../corpus/testdata/nas-codec/samples.csv > "../$exe.log"
+            sed -n -e "s/^OBS /L-$exe /p" -e '/^L-TRACE/p' "../$exe.log"
+            JOINT=1 JOINTFILE=../L/gen/extra.csv "../$exe" "$desc" "$desc" ../corpus/testdata/nas-codec/samples.csv > "../$exe.extra"
+            sed -n -e "s/^OBS /L-$exe /p" -e '/^I-DETAIL/p' "../$exe.extra"
+            DELTA=1 "../$exe" ../J/gen/go.pb "$desc" ../corpus/testdata/nas-codec/samples.csv ../J/gen/frames.csv ../G/gen/joint-probes.csv ../H/gen/open.csv | grep '^L-DIFF'
           done
           test "$(grep -c '^OBS nsag .* exact' ../relative.log)" -eq 12
           test "$(grep -c '^OBS n3 .* exact' ../relative.log)" -eq 7
