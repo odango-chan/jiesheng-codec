@@ -163,7 +163,7 @@ func main() {
      wire,err:=hex.DecodeString(row[2]);must(err)
      check(wire,"joint")
      dec,err:=a.Decode(wire,nas.DecodeOptions{})
-     if err!=nil && (row[0]=="tail" && row[1]=="U-0-0-0101" || row[0]=="rtp" || row[0]=="cag") {fmt.Println("I-WHY",err);var detail *nas.Error;if errors.As(err,&detail){fmt.Println("I-DETAIL",detail.Message)}}
+     if err!=nil && (row[0]=="tail" && row[1]=="U-0-0-0101" || len(row)==4) {fmt.Println("I-WHY",err);var detail *nas.Error;if errors.As(err,&detail){fmt.Println("I-DETAIL",detail.Message)}}
      if err!=nil {fmt.Println("OBS",row[0],row[1],"D-"+diagnostic(err));continue}
      n:=dec.Message.ProtoReflect().Descriptor().FullName()
      pb:=marshal(dec.Message)

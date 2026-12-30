@@ -131,4 +131,35 @@ for fl in [0,4,8,12]:
         for adjacent in (0,1):
             data=sized(value)+(sized(B('00f12000')) if adjacent else b'')
             add('cag',f'{fl}-{num}-{adjacent}',B('7e00420101')+frame(113,data),expected)
+ra=B('7e00420101');cmd=B('2e0100cb')
+lv=lambda body:bytes([len(body)])+body
+tai=B('070000f110000001')
+for pri in (0,1,255):
+    for tail in (b'',tai):
+        unit=lv(B('01020101')+bytes([pri])+tail)
+        for adjacent in (0,1):
+            add('nsag',f'{pri}-{len(tail)}-{adjacent}',ra+frame(124,unit+adjacent*B('050202010202')),'structure')
+for value in ('0101','0101000001','010100','01010000'):
+    add('demand',value,ra+B('61')+lv(lv(B(value))),'structure' if len(value) in (4,10) else 'short')
+for cnt in (0,1,2,16,17):
+    add('nssrg',str(cnt),ra+frame(112,lv(B('0101')+bytes(range(1,cnt+1)))),'trim' if cnt>16 else 'structure' if cnt else 'short')
+for adjacent in (0,1):
+    for ext in (0,1):
+        group='xladn' if ext else 'ladn'
+        def ladn(ch):return lv(lv(ch))+(B('0101') if ext else b'')+tai
+        add(group,str(adjacent),(B('7e0054') if ext else ra)+frame(120 if ext else 121,ladn(b'a')+adjacent*ladn(b'b')),'structure')
+for size in (0,1,16):
+    # Opaque synthetic octets exercise field boundaries only.
+    add('c0',str(size),ra+frame(116,B('0001')+bytes(16)+lv(bytes(size))+B('00006210100000000100')),'structure')
+for k in [1,2,3]:
+    for flag in (0,8):
+        # Synthetic deletion rule isolates the following address. No session-state claim.
+        head=B('2e0101c2')+bytes([16+k])+sized(B('01000140'))+B('06010001010001')
+        data=bytes([k+flag])+bytes({1:4,2:8,3:12}[k])+(B('fe80')+bytes(13)+B('01') if flag else b'')
+        add('pdu',f'{k}-{flag}',head+B('29')+lv(data),'structure')
+for k in (0,1,2,3):
+    for npar in (0,1,2):
+        add('n3',f'{k}-{npar}',cmd+frame(112,lv(bytes(range(1,k+1)))+bytes([npar])+B('0101090203000001')[:(0,3,8)[npar]]),'probe')
+for tail in ['','01','0101']:
+    add('qos6',tail or 'empty',B('2e0101c9')+frame(122,B('01')+sized(B('c0'+tail))),'structure')
 dump('frames',tests)

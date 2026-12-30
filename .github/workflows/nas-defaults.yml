@@ -114,6 +114,11 @@ jobs:
           JOINT=1 JOINTFILE=../J/gen/frames.csv ../comparew ../R/gen/all.pb ../J/gen/go.pb ../corpus/testdata/nas-codec/samples.csv | tee ../anchors.log
           JOINT=1 JOINTFILE=../G/gen/joint-probes.csv ../comparew ../R/gen/all.pb ../J/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../probes.log
           grep '^JOINT-RG' ../probes.log
+          /usr/bin/python3 -u "../../$P/edges.py"
+          go build -overlay=../J/gen/edges.json -o ../edges ./cmd/comparew
+          JOINT=1 JOINTFILE=../J/gen/frames.csv ../edges ../J/gen/nsag.pb ../J/gen/nsag.pb ../corpus/testdata/nas-codec/samples.csv > ../edges.log
+          sed -n 's/^OBS /EDGE /p' ../edges.log
+          git diff --exit-code -- decode.go encode.go
           /usr/bin/python3 -u "../../$P/trial_i.py" ..
           JOINT=1 JOINTFILE=../I/gen/i.csv ../comparew ../R/gen/all.pb ../J/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../i.log
           grep -E '^(OBS (tail U-0-[01]-|aa-edge U-|q-edge U-)|I-|JOINT-RG)' ../i.log
@@ -216,6 +221,7 @@ jobs:
             trial/probes.log
             trial/i.log
             trial/anchors.log
+            trial/edges.log
             trial/*-necessary6.log
             trial/*Coord.log
             trial/anchor-go.log
