@@ -105,13 +105,23 @@ jobs:
           cd trial/reference
           gofmt -w cmd/comparew/main.go
           go version
-          git grep -nE 'placementTrailerOctets|INVALID_LENGTH|InvalidLength' -- '*.go' ':!*_test.go' | grep -E 'layout|placement|railer' | head -100 || true
           go build -o ../comparew ./cmd/comparew
           JOINT=1 JOINTFILE=../G/gen/joint-probes.csv ../comparew ../R/gen/all.pb ../I/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../probes.log
           grep '^JOINT-RG' ../probes.log
           /usr/bin/python3 -u "../../$P/trial_i.py" ..
           JOINT=1 JOINTFILE=../I/gen/i.csv ../comparew ../R/gen/all.pb ../I/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../i.log
           grep -E '^(OBS (tail U-0-[01]-|aa-edge U-|q-edge U-)|I-|JOINT-RG)' ../i.log
+          /usr/bin/python3 -u "../../$P/effective.py" ..
+          /usr/bin/python3 -u "../../$P/overlay_i.py"
+          for variant in anchor prefix; do go build -overlay="../I/gen/$variant.json" -o "../$variant" ./cmd/comparew; done
+          for engine in comparew anchor prefix; do
+            for rules in go necessary6; do
+              echo "I-INTERVENTION $engine $rules"
+              JOINT=1 JOINTFILE=../I/gen/i.csv "../$engine" "../I/gen/$rules.pb" "../I/gen/$rules.pb" ../corpus/testdata/nas-codec/samples.csv > "../$engine-$rules.log"
+              grep -E '^(OBS tail U-0-0-(nil|01|0101) |OBS q-edge U-010003c00101 |JOINT-RG)' "../$engine-$rules.log"
+            done
+          done
+          git diff --exit-code -- decode.go encode.go placement_segment.go
           grep -q '^OBS control 10 exact' ../probes.log
           grep -q '^OBS epco D-35-2-4 D-INVALID_LENGTH' ../probes.log
           awk '/^OBS /{split($4,a,"/");print $2,a[1]}' ../probes.log | sort | uniq -c
@@ -198,6 +208,9 @@ jobs:
           path: |
             trial/probes.log
             trial/i.log
+            trial/*-necessary6.log
+            trial/anchor-go.log
+            trial/prefix-go.log
             trial/I/gen/*.csv
             trial/necessary.log
             trial/tx.log
