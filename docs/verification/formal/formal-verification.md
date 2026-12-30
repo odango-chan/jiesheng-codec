@@ -34,6 +34,20 @@ We need two independent answers. **What does the standard require?** Read the cl
 </details>
 
 Scope matters. Record the protocol and language editions, role, entry, direction, supported inputs, representation, observable differences, costs, external assumptions and exclusions. Tie each artifact to its exact build. If a premise changes, recheck the claims that use it or prove the change preserves their meaning.
+<details>
+<summary>Symbols used in the argument</summary>
+
+| Symbol | How to read it |
+|---|---|
+| Γ, L, P, T | Protocol scope, language, support Profile and service commitments |
+| t, S, D | Source text with imports, interpreted model and published plan |
+| WF, SourceWF, PlanWF | Expressible in L, supported by P, valid as a plan |
+| u, v, M, π | Protocol request, source request, correspondence, result projection |
+| Allow, Out | Outcomes the standard permits and outcomes the source gives |
+| σ, Q, Runσ | Bound policy, budget and the execution under both |
+| X, K, R | Effective values, end position and retained evidence |
+
+</details>
 
 [Outline](reviews/PROOF-OUTLINE-2026-12-30.md) · [Semantic Contracts](../../design/schema/semantic-contracts.md) · [Obligations and evidence](traceability/TRACEABILITY.md#assurance-map)
 
@@ -98,17 +112,16 @@ For each child, check what it needs on entry and what it leaves on every exit. W
 
 ### How the proof works
 
-Use [§8.4](../../design/schema/semantic-contracts.md#constructor-lift). Write $C(n,k)$ for the contract of node $n$ with continuation $k$. Local checks that the parent rule covers all cases and that adjacent steps fit. Rank rules out an endless loop. Calls lists the children and continuations that can actually run, including recovery. The premises above the line imply the contract below it.
+Take a snapshot $c$ of the current node, the work still pending and the state. For a valid entry, $C_0(c)$ says at least one run exists and every maximal run ends at a permitted exit. [Semantic Contracts §8.4](../../design/schema/semantic-contracts.md#constructor-lift) defines each premise. Local checks one step. Calls lists every possible transfer with its trace prefix $p$ and next state $b$. Rank requires a strict decrease on each transfer.
 
 $$
 \frac{
-\operatorname{Local}(n,k)\qquad
-\operatorname{Rank}(n,k)\qquad
-\forall (m,h)\in\operatorname{Calls}(n,k),\ C(m,h)
-}{C(n,k)}
+ \operatorname{Local}(c)\quad \operatorname{Rank}(c)\quad
+ \forall(p,b)\in\operatorname{Calls}(c),\ C_0(b)
+}{C_0(c)}
 $$
 
-1. Start with a primitive. For a composite node, assume the result for smaller children. Allow any legal parent state, later siblings, delegate responses and remaining budget. Induct first on source height and then on remaining work. Recursive evaluation within the admitted syntax needs a decreasing call rank.
+1. Count the work still pending, including returns and recovery. A loop can revisit the same node. Show that the remaining count or region shrinks, or that a finite phase advances toward its end. Use one well-founded order for ordinary and exceptional paths.
 2. Each rule either exits or calls a smaller child. For **every** child outcome, show its postcondition satisfies the next step’s precondition or the required failure rule. Concatenate traces in order. Adjust offsets and resource peaks to the parent baseline. On return, check untouched bits and restored scope. On failure, unwind to the authorized handler or the root.
 3. Read each derivation backwards to check every step is authorized. Then construct a derivation for each enabled case. If a prefix cannot continue, prove it impossible or show the specified error. This separates existence, all-path safety and termination.
 
@@ -161,25 +174,26 @@ $$
 
 If two requests share a representation, all its outcomes must satisfy both requests. Also start from the public interface and work backwards. For each exposed input, identify its protocol basis or justify its treatment as an extension, invalid input or exclusion. Otherwise an extra entry could accept a forbidden request unnoticed.
 
-### The claim we have to recover
+### Can we express this scope, and can this Profile support it?
 
 MapOK checks the input and output correspondence and the division of responsibility. Reverse is the backward check above. $I_\Gamma$ covers all requests we owe a response to. $J_\Gamma$ is the part assigned to the source. Check the rest, including early rejection, at the designated entry. A4 checks this division and A8 verifies the actual behavior. A required value cannot disappear between the two.
 
-Read $\exists S$ first. Choose the source **once**. Everything below it must hold for that same choice, for both directions and all relevant inputs. WF requires the legal text established in A2. Budget compares the outcome and charges for each supported budget $Q$. Reach checks that a sufficient budget exists at all.
+A language may let you name a delegate that this Profile cannot use. Fix M and π and take both directions. Keep the interpretation environment fixed without assuming loader support. The first claim asks whether one legal text meets the protocol in this scope. The second requires **that same witness** to meet the support rules for Profile P and service commitments T. Neither claim proves that the loader works.
 
 $$
 \begin{aligned}
-\exists S\colon {} &\operatorname{WF}(L,S)\land\operatorname{MapOK}(S,\Gamma)\\
-&{}\land\operatorname{Reverse}(S,\Gamma)\land\operatorname{Reach}(S,\Gamma)\\
-&{}\land\forall d\in\{\mathrm{Encode},\mathrm{Decode}\},\ \forall u\in J_\Gamma(d)\colon\\
-&\quad\bigl(\operatorname{Conforms}(S,\Gamma,d,u)\\
-&\qquad{}\land \forall Q\in\mathrm{Supported},\ \operatorname{Budget}(S,\Gamma,d,u,Q)\bigr).
+F(S) &\equiv \operatorname{WF}(L,S)\land\operatorname{MapOK}(S,\Gamma,M,\pi)\\
+ &\quad\land\operatorname{Reverse}(S,\Gamma,M)\\
+ &\quad\land\forall d,\ u\in J_\Gamma(d).\ \operatorname{Conforms}(S,\Gamma,M,\pi,d,u)\\
+\operatorname{Expressible}(\Gamma,L)&\iff \exists S.\ F(S)\\
+\operatorname{Supported}(\Gamma,L,P,T)&\iff \exists S.\ F(S)\land\operatorname{SourceWF}(P,S)\\
+ &\qquad\qquad\land\operatorname{Service}(S,\Gamma,T).
 \end{aligned}
 $$
 
-**Why check Reach separately?** If no budgets are supported, “for every supported budget” is vacuously true. Fix a feasible policy and its charge schedule before the calls. Check every promised policy, alias and permitted delegate environment. For each required call exhibit a sufficient budget. If the promise is one configuration for all calls, exhibit one that covers them together. A7-COMMON-011 checks real platforms, including Load and mandatory rejections under §16.3.
+**Can the caller actually finish?** Under [Semantic Contracts §5.5](../../design/schema/semantic-contracts.md#domain-coverage), Service checks every supported Q against the first unpaid event (Budget) and separately requires a sufficient budget for each required call (Reach). Empty call or budget sets fail. Two calls needing (2,1) and (1,2) with only those two configurations available pass separately. Neither configuration works for both (Uniform). A4-COMMON-010 checks the declared envelope. A7-COMMON-011 repeats the check on each platform under Semantic Contracts §16.3, including loading and mandatory rejection.
 
-A4-COMMON-010 and A4-COMMON-011 check budget feasibility and the A3 root entry. Do not assume a platform already passed.
+A4-COMMON-011 separately ties each initial state and all its outcomes to the A3 derivations.
 
 ### How to find missing cases · A4-COMMON-003
 
@@ -193,12 +207,21 @@ A4-COMMON-010 and A4-COMMON-011 check budget feasibility and the A3 root entry. 
 
 Suppose a field is optional. Proving the message correct when the field is present says nothing about the absent case. We need the other branch too, unless it is impossible or another proved case already covers it.
 
-![Figure 18 · What goes wrong if a branch is missing?](../../assets/verification/formal/18-branches.svg)
+![Supplementary figure 18 · What goes wrong if a branch is missing?](../../assets/verification/formal/18-branches.svg)
 
-Write $H$ for the assumptions and $G$ for the original goal. Child $i$ has assumptions $H_i$ and goal $G_i$. Prove the following implication for all original variables. Quantify each child’s own variables within that child. Check substitutions, fresh names and the scope of each witness. Derive new assumptions from the parent or prove them separately.
+Fix an arbitrary assignment to the shared variables. Let $\mathcal D=((H_i,G_i))_{i\in I}$ be a finite family of guards and branch goals. **Split** records two proofs. Every parent input reaches a case. Within each case its conclusion recovers the full parent goal. The second formula also requires a proof of each branch goal. Quantify local variables inside the corresponding goal.
 
 $$
-\left(\bigwedge_i (H_i \Rightarrow G_i)\right)\Rightarrow (H \Rightarrow G).
+\begin{aligned}
+\operatorname{Split}(H,G,\mathcal D)\ \iff\
+ &\left(H\Rightarrow\bigvee_{i\in I}H_i\right)\\
+ &{}\land\bigwedge_{i\in I}\left((H\land H_i\land G_i)\Rightarrow G\right).
+\end{aligned}
+$$
+
+$$
+\frac{\operatorname{Split}(H,G,\mathcal D)\qquad
+ \forall i\in I.\ (H\land H_i)\Rightarrow G_i}{H\Rightarrow G}
 $$
 
 | Rule | Required bridge |
@@ -207,12 +230,25 @@ $$
 | Witness | Construct a common representation or outcome, then check all conjuncts on it. Separate witnesses for incompatible conjuncts cannot be combined. Universal inclusion needs an arbitrary result, including failures. |
 | Projection | Prove lossless recombination on shared keys and parent constraints, or retain the full relation. Two lists each fitting alone may overflow together. Independent bits permitting 0 and 1 do not establish that 01 belongs to {00,11}. |
 | Composition | Instantiate A3 at the exact path. Supply child preconditions, the cross-field invariant and every return or failure continuation. A cyclic dependency needs a decreasing induction or a simultaneous invariant with a proved base and step. |
+| Conjunction and disjunction | Prove every conjunct in the same case. For a disjunction establish at least one alternative per covered case. Keep mandatory behavior mandatory. |
+| Quantifiers | Introduce a fresh arbitrary variable for a universal. Supply an existential witness using only earlier variables. Bind S, M, π, policy and any promised common configuration before branching. |
+| Budgets and failures | For arbitrary Q split on sufficient funds or the first denial. Check success, rejection, recovery and failed recovery at every exit. No charge follows a terminal error. |
 
 ### How to put the proof back together · A4-COMMON-005
 
 Pick any input. Find a case that covers it. Use that case to obtain a representation, then take **any** representation and **any** result and apply all the rules that hold for the input. Repeat for the reverse check and for budget behavior. Keep the same source, mappings, assumptions and observations throughout.
 
-Start with the smallest goals. Check their proofs under their stated assumptions. At each parent, apply the saved implication to its children. Induction on proof height returns the original claim. Compare it with the saved formula, allowing only renaming of bound variables. An inductive reference must decrease a checked measure. Counting finished tasks cannot replace this step.
+**Why the rule works.** Assume H. Coverage gives an index i. Its proof gives the entire Gᵢ and the corresponding implication gives G. With no indices, coverage requires a proof that H is impossible. If x can be 0 or 1, the single guard x = 0 fails coverage regardless of its proof.
+
+**Generation and reconstruction.** Start Gen at the unmodified goal. A leaf retains its exact formula and context. For a step, record the parent, substitutions, children, and coverage and bridge obligations from Split. Generate recursively on each child, keeping unproved side conditions and unmatched cases as open leaves. For loops generate base, preservation, progress and all exit obligations. An induction reference must decrease strictly. Induction on the finite proof tree now recovers the saved root up to bound names. Open leaves give only a conditional result.
+
+$$
+\frac{}{\operatorname{Gen}(P,\{P\})}\qquad
+\frac{\forall i.\ \operatorname{Gen}((H\land H_i)\Rightarrow G_i,L_i)}
+{\operatorname{Gen}(H\Rightarrow G,\{\operatorname{Split}(H,G,\mathcal D)\}\cup\bigcup_i L_i)}
+$$
+
+Here P denotes a proposition and L a collection of goals. Gen(P,L) means the obligations L suffice for P. Index occurrences by path even when formulas coincide. The base keeps P open. The step retains Split itself, so dropping a guard never closes a goal. Discharge every leaf, including the side conditions.
 
 <details>
 <summary>Figure 09 · How do we reconstruct the original claim?</summary>
@@ -223,14 +259,14 @@ Start with the smallest goals. Check their proofs under their stated assumptions
 
 A hand proof must show its steps. Name the owner and scope of every trusted external assumption. A solver timeout, an undecided case or an unverified delegate premise leaves dependent claims open. A counterexample can disprove a universal claim. A passing sample covers only that sample.
 
-### What does one successful Schema prove? · A4-COMMON-006
+### Relative expressibility for this Γ · A4-COMMON-006
 
-Yes, within the stated scope. The legal source we just checked is itself the witness. It covers all entries, both directions and valid, invalid and exceptional inputs together. The conclusion applies to this $\Gamma$. It does not extend to every declaration or every protocol. Conversely, if this candidate fails, another spelling or combination might work. A language gap requires ruling out every permitted way of expressing the requirement under the fixed convention.
+The legal source we just checked is itself the witness. It covers all entries, both directions and valid, invalid and exceptional inputs together. The conclusion applies to this $\Gamma$. It does not extend to every declaration or every protocol. Conversely, if this candidate fails, another spelling or combination might work. A language gap requires ruling out every permitted way of expressing the requirement under the fixed convention.
 
 <details>
-<summary>Figure 10 · Why does one legal source show the language is sufficient?</summary>
+<summary>Figure 10 · What can one source show for this scope Γ?</summary>
 
-![Figure 10 · Why does one legal source show the language is sufficient?](../../assets/verification/formal/10-witness.svg)
+![Figure 10 · What can one source show for this scope Γ?](../../assets/verification/formal/10-witness.svg)
 
 </details>
 
@@ -295,9 +331,9 @@ Under [§§2.5–2.6](../../design/schema/semantic-contracts.md#artifact-bridge)
 
 Suppose the declaration allows A and B. The optimized plan permits only A. Even if every test produced A, compilation lost B. For each step below prove both directions. Everything the source permits survives, and the plan introduces no new behavior.
 
-![Figure 12 · Which choices must survive compilation?](../../assets/verification/formal/12-compilation.svg)
+![Figure 12 · Which successes, rejections, recoveries and costs must survive compilation?](../../assets/verification/formal/12-compilation.svg)
 
-For SourceContract → CoreSyntax IR and IR → each ProfilePlan separately construct a forward and reverse derivation simulation under [§16.4](../../design/schema/semantic-contracts.md#compilation-equivalence). Induct on the lowering rule and plan DAG, indexed by occurrence and continuation. Match entry identity, bindings, provenance, outcomes, rejections, recovery, error priority and observable cost prefixes. Optimization must preserve both simulations, including shared nodes, fused checks and policy precomputation. Losing B from {A,B} violates equality even if execution always picks A. A6 transports the A3 meaning without deciding whether it meets Γ.
+For SourceContract → CoreSyntax IR and IR → each ProfilePlan separately construct a forward and reverse derivation simulation under [Semantic Contracts §16.4](../../design/schema/semantic-contracts.md#compilation-equivalence). Induct on the lowering rule and plan DAG, indexed by occurrence and continuation. Match entry identity, bindings, provenance, outcomes, rejections, recovery, error priority and observable cost prefixes. Optimization must preserve both simulations, including shared nodes, fused checks and policy precomputation. Losing B from {A,B} violates equality even if execution always picks A. A6 transports the A3 meaning without deciding whether it meets Γ.
 
 ## A7 · Which result must Rust return?
 
@@ -312,7 +348,7 @@ Consider two steps costing 1 then 2 units. With just 1 unit available, step one 
 
 </details>
 
-Bind the [runtime](../../design/generic-codec/rust-runtime.md#policy-refinement), build, configuration, cost version and realizable policy σ **before** quantifying over calls. Under [§16.3](../../design/schema/semantic-contracts.md#execution-adequacy) prove per-input progress to permitted success or required error with enough resources. With every supported budget compare the first denied precharge, prior detectable errors, peak and cumulative use, rollback and publication. Demonstrate that adequate resources are possible. Do not resolve ambiguous decoding by policy.
+Bind the [runtime](../../design/generic-codec/rust-runtime.md#policy-refinement), build, configuration, cost version and realizable policy σ **before** quantifying over calls. Under [Semantic Contracts §16.3](../../design/schema/semantic-contracts.md#execution-adequacy) prove per-input progress to permitted success or required error with enough resources. With every supported budget compare the first denied precharge, prior detectable errors, peak and cumulative use, rollback and publication. Demonstrate that adequate resources are possible. Do not resolve ambiguous decoding by policy.
 
 Relate buffers, cursor, call frames, masks, facts, loop indices and pending writes to the plan state. Prove initialization, step simulation under the same σ, decreasing silent steps and matching terminal observations on **all** maximal paths. Check Load separately, plus allocation, checked arithmetic, aliasing, panic boundaries, isolation and concurrency. Execution cannot switch to another permitted outcome after seeing a failure. Conditional round trips require compatible domains, normalization and preservation premises in both directions.
 
@@ -345,6 +381,8 @@ X carries effective values, K the endpoint and R required wire evidence and diag
 ![Figure 15 · When can we combine the two arguments?](../../assets/verification/formal/15-delivery.svg)
 
 For each platform trace installed wheel, ABI, dependencies and generated modules to the reviewed build and loaded artifacts. Check FFI lifetime, ownership, exception translation, early rejection, resource limits and atomicity. Follow each call back to the same A4 witness and compose total representation, A5 admission, A6 equivalence and A7 progress and simulation with A4 inclusion. Repeat for each supported schema. A broken link limits the claim to the last evidenced object.
+
+**Delivery composition · A8-COMMON-004 (to prove).** Fix the installation, platform and configuration. If the same supported witness meets A4 and the A5–A8 premises above hold, every promised call terminates safely at every supported budget. With sufficient funds Load publishes or rejects as specified, codec results belong to the corresponding allowed set and early rejections follow their entry contracts. Otherwise retain the first denial and paid prefix. Failure publishes no partial result. Map the actual call through A8 to the fixed A7 policy. A6 equivalence and A5 binding take it back to A4, where inclusion gives the protocol claim.
 
 ## How far does the evidence go?
 
@@ -398,7 +436,7 @@ These enumerations isolate choice and cost separately. They do not cover real co
 
 ## Proof diagrams with ledger references
 
-Figures 00–18 come from the Jiesheng Codec Proof Atlas. The embedded versions use the current terminology. Their numbers locate diagrams only. Expand the following graphs for the corresponding obligation IDs.
+Figures 00–18 come from the Jiesheng Codec Proof Atlas. The embedded versions use the current terminology. Their numbers locate diagrams only. Expand the following graphs for the corresponding obligation IDs. The overview and delivery diagrams show how evidence flows. The A1 diagram also shows open questions. Only the two diagrams marked “selected direct dependencies” use arrows strictly as ledger edges. Read the [ledger](traceability/TRACEABILITY.md#assurance-map) for all prerequisites.
 
 <details>
 <summary>A0–A8 · Overview</summary>
@@ -436,7 +474,7 @@ flowchart LR
 </details>
 
 <details>
-<summary>A3 · Combine the contracts</summary>
+<summary>A3 · Combine the contracts · selected direct dependencies</summary>
 
 ```mermaid
 flowchart TD
@@ -451,21 +489,21 @@ flowchart TD
 </details>
 
 <details>
-<summary>A4 · Reconstruct the claim</summary>
+<summary>A4 · Reconstruct the claim · selected direct dependencies</summary>
 
 ```mermaid
 flowchart TD
- A["A1-COMMON-002 · Active requirements"] --> G["A4-COMMON-003 · Coverage"]
+ A["A1-COMMON-001 · Guard coverage"] --> G["A4-COMMON-003 · Generation"]
  B["A3-COMMON-001 · All exits"] --> G
- M["A4-COMMON-001 · Representation"] --> G
- G --> D["A4-COMMON-004 · Decomposition"]
- D --> O["Open leaves and assumptions"]
- D --> F["Discharged leaves or explicit premises"]
+ M["A3-COMMON-014 · Causal order"] --> G
+ G --> R["A4-COMMON-005 · Reconstruct"]
+ D["A4-COMMON-004 · Split"] --> R
+ P["A1-COMMON-003 · Realizability"] --> R
  T["A4-COMMON-010 · Sufficient budget"] --> R
  I["A4-COMMON-011 · Root entry"] --> R
- F --> R["A4-COMMON-005 · Checked reconstruction"]
+ W["A2-COMMON-002 · Faithful spelling"] --> E
  V["A4-COMMON-002 · Reverse"] --> R
- R --> E["A4-COMMON-006 · Witness"]
+ R --> E["A4-COMMON-006 · One witness"]
 ```
 
 </details>
@@ -488,7 +526,7 @@ flowchart LR
 
 </details>
 
-## 16. Proof and implementation-design boundary
+## Proof and implementation-design boundary
 
 This proof plan grants no implementation authority. Follow the [generic design index](../../design/generic-codec/README.md), repository instructions and the Owner’s explicit decisions.
 

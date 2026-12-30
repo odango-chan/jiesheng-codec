@@ -48,7 +48,7 @@ A0 仅人工记录。A1–A6 待证，A7–A8 后置。A4 的 NAS 008–010 和�
 | A4-COMMON-003 | Exhaustive obligation generation and residuals / 义务生成覆盖及剩余项 | A1-COMMON-001 · A3-COMMON-001 · A3-COMMON-014 | §A4 |
 | A4-COMMON-004 | Sound local decomposition under shared hypotheses / 共享假设下局部分解可靠 | A3-COMMON-001 | §A4 |
 | A4-COMMON-005 | Certified root reconstruction for all inputs / 全输入根命题重建 | A4-COMMON-003 · A4-COMMON-004 · A4-COMMON-002 · A1-COMMON-003 · A4-COMMON-010 · A4-COMMON-011 | §A4 |
-| A4-COMMON-006 | Relative expressiveness by one concrete witness / 单一见证推出相对表达完备 | A4-COMMON-005 · A2-COMMON-002 | #35/A4 |
+| A4-COMMON-006 | Relative expressiveness by one concrete witness / 固定范围下的单一表达见证 | A4-COMMON-005 · A2-COMMON-002 | #35/A4 |
 | A4-COMMON-007 | Public value isomorphism modulo agreed observations / 公开值按约定观察同构 | A4-COMMON-001 | §A8 |
 | A4-COMMON-008 | Explicit difference domains for profile revisions / Profile修订的差异域 | A1-COMMON-001 · A4-COMMON-001 | #34 |
 | A4-COMMON-009 | Historical evidence transfer requires premise simulation / 旧证据迁移须模拟前提 | A0-COMMON-001 | FV-AUD-008 |
@@ -200,316 +200,324 @@ For the chained review, cite the old key with its revision and the exact line pa
 
 ### #28 and M–U1 / 专题命题
 
-302/302 keys, 297 spellings. K = 2 single-source retentions, M = 218 consolidated into shared claims, S = 82 splits (count splits first). Zero lost, retired or unassigned feature keys. The execution replacement above is outside this denominator. PT and Placement are conditional historical cases. NI-P17 stays at the procedure boundary. NI-P23/27/31 require separate treatment of a policy change and a preserving transformation. QC-P1 splits protocol correspondence, admission and specialization. The loop simulation is QC-P6. The two OC families retain different sections.
+302/302 keys, 297 spellings. K = 1 single-source retention, M = 217 assignments to shared claims, S = 84 splits. Count a split first. Of the remaining rows, K has a target used by no other source key. All others are M. No feature key is unassigned or retired. The execution replacement above is separate.
 
-302 个键全部定位，297 种文本。K 单独保留 2，M 多源合并 218，S 拆分 82（优先计拆分），无丢失、停用或未归属的专题键。上面的执行要求替代另计。PT 和 Placement 保留为有前提的历史用例。NI-P17 属过程边界。NI-P23/27/31 区分策略修订和保义转换。QC-P1 拆成协议对应、准入与特化，循环模拟见 QC-P6。两组 OC 按章节区分。
+302 个来源键全部定位，297 种文本。K 单独保留 1，M 多源合并 217，S 拆分 84。先计拆分。剩下的单主号记录里，只有该键使用这个主号的归 K，其他归 M。无未归属或停用的专题键。旧执行要求的替代另计。
+
+**Reading a row.** Look up the pinned line in the indicated revision and language. For a heading follow the named item through its paragraph, with the enclosing assumptions. “Whole” assigns the entire original predicate to the sole target. For splits, item j in the last column assigns that clause to target j, left to right. The phrases index the original clauses, including their negative cases. Apply the original guard, scope, status and test witnesses to every projection. Conjoin them on one shared instance. Any unlisted side condition remains a joint obligation of the row. To reuse evidence, show that the target instances imply the original predicate under its original assumptions. If this fails or is unknown, keep the old obligation open. Counts measure routing only.
+
+**怎样查一行。** 按版本和语种打开固定行号。若指向标题，读到该编号对应的完整段落，并带上共同假设。“全文”把原谓词全部交给唯一主号。拆分时，末列第 j 项对应左起第 j 个主号。短语用来定位原分句，反例也随原文保留。每个分句沿用原守卫、范围、状态和测试见证，必须在同一实例上合取。未单列的附加条件仍由整行共同承担。复用证据前，要在旧前提下证明各主号的对应实例合起来能推出原谓词。推不出或尚未核实时，旧义务继续开放。统计只说明去向。
+
+For example, SP-05 inherits measurement via T3 → A3-COMMON-006 even if the selected key round-trips. For QC-P6 instantiate T8 at **each** injected fault. The four clauses share the same path, budget and failed event. A correct loop counter cannot discharge rollback. PT and Placement remain conditional. The two OC families are keyed by section.
+
+例如，SP-05 即使能用逆键往返，仍须经 T3 → A3-COMMON-006 独立计量长度。QC-P6 要在**每个**注入故障点实例化 T8，四个分句共用路径、预算和失败事件。循环计数正确仍须另查回退。PT、Placement 保持原条件，两组 OC 按章节区分。
 
 Source lines / 来源行号 · §12 = [#28 EN](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/verification/formal/formal-verification.md) / [中文](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/verification/formal/formal-verification.zh-CN.md) · NI = [U1 EN](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/verification/formal/formal-verification.md) / [中文](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/verification/formal/formal-verification.zh-CN.md)
 
-| Revision section + ID / 来源键 | EN / 中文 | K/M/S | Primary IDs / 主号 |
-|---|---|---|---|
-| §12.1 RV-01 | 147 / 146 | S | A7-COMMON-003 · A3-COMMON-002 |
-| §12.1 RV-02 | 148 / 147 | M | A7-COMMON-005 |
-| §12.1 RV-03 | 149 / 148 | M | A3-COMMON-007 |
-| §12.1 RV-04 | 150 / 149 | M | A3-COMMON-017 |
-| §12.1 RV-05 | 151 / 150 | M | A3-COMMON-008 |
-| §12.1 RV-06 | 152 / 151 | M | A3-COMMON-005 |
-| §12.1 RV-07 | 153 / 152 | S | A6-COMMON-001 · A6-COMMON-002 |
-| §12.2 RX-P1 | 177 / 176 | M | A6-COMMON-008 |
-| §12.2 RX-P2 | 178 / 177 | M | A3-COMMON-008 |
-| §12.2 RX-P3 | 179 / 178 | M | A3-COMMON-009 |
-| §12.2 RX-P4 | 180 / 179 | S | A4-NAS-002 · A3-COMMON-009 |
-| §12.2 RX-P5 | 181 / 180 | S | A4-NAS-016 · A3-COMMON-013 |
-| §12.2 RX-P6 | 182 / 181 | M | A7-COMMON-003 |
-| §12.3 SP-01 | 194 / 193 | S | A5-COMMON-004 · A6-COMMON-008 |
-| §12.3 SP-02 | 195 / 194 | M | A3-COMMON-003 |
-| §12.3 SP-03 | 196 / 195 | M | A3-COMMON-014 |
-| §12.3 SP-04 | 197 / 196 | M | A3-COMMON-009 |
-| §12.3 SP-05 | 198 / 197 | S | A3-COMMON-005 · A3-COMMON-013 |
-| §12.3 SP-06 | 199 / 198 | S | A7-COMMON-003 · A7-COMMON-005 |
-| §12.3.1 REL-P1 | 221 / 220 | M | A3-COMMON-016 |
-| §12.3.1 REL-P2 | 222 / 221 | M | A6-COMMON-008 |
-| §12.3.1 REL-P3 | 223 / 222 | M | A3-COMMON-014 |
-| §12.3.1 REL-P4 | 224 / 223 | M | A3-COMMON-005 |
-| §12.3.1 REL-P5 | 225 / 224 | M | A3-COMMON-005 |
-| §12.3.1 REL-P6 | 226 / 225 | M | A7-COMMON-003 |
-| §12.4 QC-P1 | 238 / 237 | S | A4-NAS-003 · A5-COMMON-005 · A6-COMMON-005 · A6-COMMON-001 |
-| §12.4 QC-P2 | 239 / 238 | S | A3-COMMON-003 · A3-COMMON-008 · A4-NAS-013 |
-| §12.4 QC-P3 | 240 / 239 | M | A3-COMMON-008 |
-| §12.4 QC-P4 | 241 / 240 | S | A4-NAS-005 · A3-COMMON-004 · A3-COMMON-008 |
-| §12.4 QC-P5 | 242 / 241 | S | A4-NAS-004 · A3-COMMON-006 · A3-COMMON-013 |
-| §12.4 QC-P6 | 243 / 242 | K | A7-COMMON-006 |
-| §12.5 FM-P1 | 255 / 254 | M | A6-COMMON-001 |
-| §12.5 FM-P2 | 256 / 255 | M | A3-COMMON-007 |
-| §12.5 FM-P3 | 257 / 256 | M | A3-COMMON-017 |
-| §12.5 FM-P4 | 258 / 257 | S | A4-NAS-013 · A3-COMMON-009 · A3-COMMON-017 |
-| §12.5 FM-P5 | 259 / 258 | S | A4-NAS-016 · A3-COMMON-017 · A3-COMMON-013 |
-| §12.5 FM-P6 | 260 / 259 | M | A7-COMMON-003 |
-| §12.5 FM-P7 | 271 / 270 | M | A4-NAS-006 |
-| §12.5 FM-P8 | 273 / 272 | M | A6-COMMON-001 |
-| §12.6 SU-P1 | 287 / 286 | M | A5-COMMON-001 |
-| §12.6 SU-P2 | 288 / 287 | M | A3-COMMON-005 |
-| §12.6 SU-P3 | 289 / 288 | M | A3-COMMON-008 |
-| §12.6 SU-P4 | 290 / 289 | M | A4-COMMON-008 |
-| §12.6 SU-P5 | 291 / 290 | M | A7-COMMON-003 |
-| §12.6 SU-P6 | 292 / 291 | S | A4-COMMON-008 · A6-COMMON-003 · A5-COMMON-001 |
-| §12.7 VB-P1 | 306 / 305 | M | A6-COMMON-001 |
-| §12.7 VB-P2 | 307 / 306 | M | A3-COMMON-006 |
-| §12.7 VB-P3 | 308 / 307 | M | A8-COMMON-001 |
-| §12.7 VB-P4 | 309 / 308 | M | A8-COMMON-001 |
-| §12.7 VB-P5 | 310 / 309 | S | A4-COMMON-007 · A3-COMMON-013 |
-| §12.7 VB-P6 | 311 / 310 | M | A7-COMMON-003 |
-| §12.8 ER-P1 | 323 / 322 | S | A5-COMMON-004 · A6-COMMON-001 · A6-COMMON-004 |
-| §12.8 ER-P2 | 324 / 323 | M | A3-COMMON-012 |
-| §12.8 ER-P3 | 325 / 324 | M | A3-COMMON-011 |
-| §12.8 ER-P4 | 326 / 325 | M | A3-COMMON-011 |
-| §12.8 ER-P5 | 327 / 326 | M | A3-COMMON-012 |
-| §12.8 ER-P6 | 328 / 327 | M | A7-COMMON-005 |
-| §12.9 RA-P1 | 341 / 340 | M | A4-NAS-014 |
-| §12.9 RA-P2 | 342 / 341 | M | A2-COMMON-004 |
-| §12.9 RA-P3 | 343 / 342 | M | A6-COMMON-008 |
-| §12.9 RA-P4 | 344 / 343 | S | A6-COMMON-005 · A6-COMMON-001 |
-| §12.9 RA-P5 | 345 / 344 | M | A4-NAS-014 |
-| §12.9 RA-P6 | 346 / 345 | S | A6-COMMON-006 · A6-COMMON-007 |
-| §12.10 LC-P1 | 359 / 358 | M | A6-COMMON-001 |
-| §12.10 LC-P2 | 360 / 359 | M | A3-COMMON-003 |
-| §12.10 LC-P3 | 361 / 360 | M | A3-COMMON-006 |
-| §12.10 LC-P4 | 362 / 361 | S | A4-NAS-011 · A3-COMMON-008 |
-| §12.10 LC-P5 | 363 / 362 | M | A6-COMMON-004 |
-| §12.11 CS-P1 | 376 / 375 | M | A5-COMMON-004 |
-| §12.11 CS-P2 | 377 / 376 | M | A3-COMMON-004 |
-| §12.11 CS-P3 | 378 / 377 | M | A3-COMMON-008 |
-| §12.11 CS-P4 | 379 / 378 | M | A4-NAS-012 |
-| §12.11 CS-P5 | 380 / 379 | M | A7-COMMON-003 |
-| §12.12 LB-P1 | 391 / 390 | S | A5-COMMON-004 · A5-COMMON-005 · A6-COMMON-005 |
-| §12.12 LB-P2 | 392 / 391 | M | A3-COMMON-006 |
-| §12.12 LB-P3 | 393 / 392 | M | A3-COMMON-008 |
-| §12.12 LB-P4 | 394 / 393 | S | A4-NAS-012 · A3-COMMON-005 · A3-COMMON-013 |
-| §12.12 LB-P5 | 395 / 394 | S | A6-COMMON-006 · A6-COMMON-007 |
-| §12.13 PT-P1 | 414 / 413 | M | A5-COMMON-004 |
-| §12.13 PT-P2 | 415 / 414 | M | A3-COMMON-003 |
-| §12.13 PT-P3 | 416 / 415 | M | A4-NAS-016 |
-| §12.13 PT-P4 | 417 / 416 | S | A4-NAS-002 · A3-COMMON-009 |
-| §12.13 PT-P5 | 418 / 417 | M | A7-COMMON-003 |
-| §12.14 OC-P1 | 459 / 458 | M | A5-COMMON-004 |
-| §12.14 OC-P2 | 460 / 459 | M | A3-COMMON-003 |
-| §12.14 OC-P3 | 461 / 460 | S | A6-COMMON-006 · A6-COMMON-007 |
-| §12.14 OC-P4 | 462 / 461 | M | A6-COMMON-004 |
-| §12.14 OC-P5 | 463 / 462 | M | A3-COMMON-011 |
-| §12.15 MC-P1 | 480 / 479 | M | A3-COMMON-001 |
-| §12.15 MC-P2 | 481 / 480 | S | A3-COMMON-002 · A3-COMMON-010 |
-| §12.15 MC-P3 | 482 / 481 | M | A3-COMMON-016 |
-| §12.15 MC-P4 | 483 / 482 | M | A3-COMMON-010 |
-| §12.15 MC-P5 | 484 / 483 | M | A3-COMMON-001 |
-| §12.16 IR-P1 | 499 / 498 | M | A5-COMMON-004 |
-| §12.16 IR-P2 | 500 / 499 | M | A3-COMMON-007 |
-| §12.16 IR-P3 | 501 / 500 | M | A3-COMMON-006 |
-| §12.16 IR-P4 | 502 / 501 | M | A3-COMMON-017 |
-| §12.16 IR-P5 | 503 / 502 | M | A3-COMMON-001 |
-| §12.16 IR-P6 | 504 / 503 | K | A3-COMMON-018 |
-| §12.17 CL-P1 | 519 / 518 | M | A5-COMMON-004 |
-| §12.17 CL-P2 | 520 / 519 | M | A3-COMMON-006 |
-| §12.17 CL-P3 | 521 / 520 | M | A3-COMMON-017 |
-| §12.17 CL-P4 | 522 / 521 | M | A3-COMMON-008 |
-| §12.17 CL-P5 | 523 / 522 | M | A3-COMMON-001 |
-| §12.17 CL-P6 | 524 / 523 | M | A6-COMMON-003 |
-| §12.18 QM-P1 | 539 / 538 | M | A5-COMMON-004 |
-| §12.18 QM-P2 | 540 / 539 | M | A2-COMMON-004 |
-| §12.18 QM-P3 | 541 / 540 | M | A3-COMMON-005 |
-| §12.18 QM-P4 | 542 / 541 | M | A6-COMMON-004 |
-| §12.18 QM-P5 | 543 / 542 | M | A6-COMMON-009 |
-| §12.19 BR-P1 | 556 / 555 | M | A6-COMMON-001 |
-| §12.19 BR-P2 | 557 / 556 | M | A6-COMMON-003 |
-| §12.19 BR-P3 | 558 / 557 | M | A6-COMMON-004 |
-| §12.19 BR-P4 | 559 / 558 | M | A6-COMMON-009 |
-| §12.19 BR-P5 | 560 / 559 | S | A4-COMMON-008 · A6-COMMON-004 |
-| §12.20 PS-P1 | 573 / 572 | M | A6-COMMON-009 |
-| §12.20 PS-P2 | 574 / 573 | M | A6-COMMON-003 |
-| §12.20 PS-P3 | 575 / 574 | M | A6-COMMON-003 |
-| §12.20 PS-P4 | 576 / 575 | M | A6-COMMON-004 |
-| §12.20 PS-P5 | 577 / 576 | M | A6-COMMON-003 |
-| §12.20 PS-P6 | 578 / 577 | M | A7-COMMON-010 |
-| §12.21 ST-P1 | 591 / 590 | M | A6-COMMON-002 |
-| §12.21 ST-P2 | 592 / 591 | M | A6-COMMON-008 |
-| §12.21 ST-P3 | 593 / 592 | M | A6-COMMON-009 |
-| §12.21 ST-P4 | 594 / 593 | M | A6-COMMON-003 |
-| §12.21 ST-P5 | 595 / 594 | M | A7-COMMON-009 |
-| §12.21 ST-P6 | 596 / 595 | M | A7-COMMON-010 |
-| §12.22 RP-P1 | 607 / 606 | S | A5-COMMON-004 · A6-COMMON-001 |
-| §12.22 RP-P2 | 608 / 607 | M | A6-COMMON-003 |
-| §12.22 RP-P3 | 609 / 608 | M | A3-COMMON-005 |
-| §12.22 RP-P4 | 610 / 609 | M | A3-COMMON-014 |
-| §12.22 RP-P5 | 611 / 610 | M | A6-COMMON-006 |
-| §12.22 RP-P6 | 612 / 611 | M | A6-COMMON-004 |
-| §12.23 AV-P1 | 623 / 622 | S | A2-COMMON-003 · A5-COMMON-004 |
-| §12.23 AV-P2 | 624 / 623 | M | A3-COMMON-007 |
-| §12.23 AV-P3 | 625 / 624 | M | A3-COMMON-007 |
-| §12.23 AV-P4 | 626 / 625 | M | A3-COMMON-014 |
-| §12.23 AV-P5 | 627 / 626 | M | A3-COMMON-014 |
-| §12.23 AV-P6 | 628 / 627 | S | A6-COMMON-009 · A6-COMMON-004 |
-| §12.24 DC-P1 | 639 / 638 | M | A5-COMMON-004 |
-| §12.24 DC-P2 | 640 / 639 | M | A5-COMMON-004 |
-| §12.24 DC-P3 | 641 / 640 | M | A3-COMMON-014 |
-| §12.24 DC-P4 | 642 / 641 | M | A3-COMMON-014 |
-| §12.24 DC-P5 | 643 / 642 | M | A3-COMMON-012 |
-| §12.24 DC-P6 | 644 / 643 | M | A4-COMMON-008 |
-| §12.25 PRS-P1 | 655 / 654 | S | A0-NAS-001 · A4-NAS-013 |
-| §12.25 PRS-P2 | 656 / 655 | S | A4-NAS-013 · A3-COMMON-007 |
-| §12.25 PRS-P3 | 657 / 656 | M | A3-COMMON-009 |
-| §12.25 PRS-P4 | 658 / 657 | M | A4-NAS-006 |
-| §12.25 PRS-P5 | 659 / 658 | S | A4-COMMON-008 · A4-NAS-002 |
-| §12.25 PRS-P6 | 660 / 659 | M | A6-COMMON-003 |
-| §12.26 JS-P1 | 671 / 670 | M | A6-COMMON-001 |
-| §12.26 JS-P2 | 672 / 671 | M | A3-COMMON-005 |
-| §12.26 JS-P3 | 673 / 672 | M | A3-COMMON-015 |
-| §12.26 JS-P4 | 674 / 673 | S | A4-NAS-013 · A3-COMMON-015 |
-| §12.26 JS-P5 | 675 / 674 | M | A4-COMMON-008 |
-| §12.26 JS-P6 | 676 / 675 | S | A6-COMMON-006 · A6-COMMON-007 |
-| §12.27 EX-P1 | 689 / 688 | M | A6-COMMON-001 |
-| §12.27 EX-P2 | 690 / 689 | M | A3-COMMON-015 |
-| §12.27 EX-P3 | 691 / 690 | M | A3-COMMON-008 |
-| §12.27 EX-P4 | 692 / 691 | M | A3-COMMON-014 |
-| §12.27 EX-P5 | 693 / 692 | S | A4-NAS-015 · A3-COMMON-006 · A3-COMMON-008 · A3-COMMON-013 · A7-COMMON-003 · A3-COMMON-009 |
-| §12.27 EX-P6 | 694 / 693 | S | A5-COMMON-004 · A6-COMMON-003 · A6-COMMON-004 |
-| §12.28 RB-P1 | 707 / 706 | M | A2-COMMON-004 |
-| §12.28 RB-P2 | 708 / 707 | M | A6-COMMON-001 |
-| §12.28 RB-P3 | 709 / 708 | M | A6-COMMON-006 |
-| §12.28 RB-P4 | 710 / 709 | M | A6-COMMON-007 |
-| §12.28 RB-P5 | 711 / 710 | M | A6-COMMON-004 |
-| §12.28 RB-P6 | 712 / 711 | M | A7-COMMON-003 |
-| §12.29 SY-P1 | 725 / 724 | M | A8-COMMON-001 |
-| §12.29 SY-P2 | 726 / 725 | M | A2-COMMON-004 |
-| §12.29 SY-P3 | 727 / 726 | M | A6-COMMON-008 |
-| §12.29 SY-P4 | 728 / 727 | M | A6-COMMON-006 |
-| §12.29 SY-P5 | 729 / 728 | M | A6-COMMON-007 |
-| §12.29 SY-P6 | 730 / 729 | M | A6-COMMON-004 |
-| §12.30 IH-P1 | 741 / 740 | M | A8-COMMON-001 |
-| §12.30 IH-P2 | 742 / 741 | M | A2-COMMON-004 |
-| §12.30 IH-P3 | 743 / 742 | M | A3-COMMON-006 |
-| §12.30 IH-P4 | 744 / 743 | M | A6-COMMON-006 |
-| §12.30 IH-P5 | 745 / 744 | M | A6-COMMON-007 |
-| §12.30 IH-P6 | 746 / 745 | M | A6-COMMON-004 |
-| §12.31 PB-P1 | 757 / 756 | S | A5-COMMON-003 · A2-COMMON-004 |
-| §12.31 PB-P2 | 758 / 757 | M | A8-COMMON-001 |
-| §12.31 PB-P3 | 759 / 758 | M | A5-COMMON-001 |
-| §12.31 PB-P4 | 760 / 759 | M | A6-COMMON-006 |
-| §12.31 PB-P5 | 761 / 760 | M | A6-COMMON-007 |
-| §12.31 PB-P6 | 762 / 761 | M | A6-COMMON-004 |
-| §12.32 BT-P1 | 773 / 772 | S | A8-COMMON-001 · A2-COMMON-004 |
-| §12.32 BT-P2 | 774 / 773 | M | A2-COMMON-004 |
-| §12.32 BT-P3 | 775 / 774 | M | A3-COMMON-003 |
-| §12.32 BT-P4 | 776 / 775 | M | A6-COMMON-006 |
-| §12.32 BT-P5 | 777 / 776 | M | A6-COMMON-007 |
-| §12.32 BT-P6 | 778 / 777 | M | A6-COMMON-004 |
-| §12.33 SC-P1 | 789 / 788 | M | A8-COMMON-001 |
-| §12.33 SC-P2 | 790 / 789 | M | A2-COMMON-004 |
-| §12.33 SC-P3 | 791 / 790 | M | A2-COMMON-004 |
-| §12.33 SC-P4 | 792 / 791 | M | A6-COMMON-001 |
-| §12.33 SC-P5 | 793 / 792 | M | A6-COMMON-004 |
-| §12.33 SC-P6 | 794 / 793 | M | A7-COMMON-003 |
-| §12.34 RL-P1 | 805 / 804 | S | A2-COMMON-003 · A8-COMMON-001 |
-| §12.34 RL-P2 | 806 / 805 | M | A6-COMMON-008 |
-| §12.34 RL-P3 | 807 / 806 | M | A6-COMMON-005 |
-| §12.34 RL-P4 | 808 / 807 | M | A6-COMMON-006 |
-| §12.34 RL-P5 | 809 / 808 | M | A6-COMMON-007 |
-| §12.34 RL-P6 | 810 / 809 | M | A6-COMMON-004 |
-| §12.35 FD-P1 | 821 / 820 | S | A2-COMMON-001 · A2-COMMON-004 |
-| §12.35 FD-P2 | 822 / 821 | M | A3-COMMON-006 |
-| §12.35 FD-P3 | 823 / 822 | M | A3-COMMON-008 |
-| §12.35 FD-P4 | 824 / 823 | M | A6-COMMON-006 |
-| §12.35 FD-P5 | 825 / 824 | M | A6-COMMON-007 |
-| §12.35 FD-P6 | 826 / 825 | M | A6-COMMON-004 |
-| §12.36 BK-P1 | 837 / 836 | M | A2-COMMON-001 |
-| §12.36 BK-P2 | 838 / 837 | M | A5-COMMON-004 |
-| §12.36 BK-P3 | 839 / 838 | M | A3-COMMON-015 |
-| §12.36 BK-P4 | 840 / 839 | M | A6-COMMON-005 |
-| §12.36 BK-P5 | 841 / 840 | S | A6-COMMON-006 · A6-COMMON-007 |
-| §12.36 BK-P6 | 842 / 841 | M | A7-COMMON-009 |
-| §12.37 RG-P1 | 853 / 852 | M | A2-COMMON-001 |
-| §12.37 RG-P2 | 854 / 853 | M | A6-COMMON-008 |
-| §12.37 RG-P3 | 855 / 854 | M | A6-COMMON-001 |
-| §12.37 RG-P4 | 856 / 855 | S | A4-NAS-011 · A3-COMMON-008 |
-| §12.37 RG-P5 | 857 / 856 | M | A6-COMMON-004 |
-| §12.37 RG-P6 | 858 / 857 | M | A4-COMMON-008 |
-| §12.38 LS-P1 | 869 / 868 | M | A5-COMMON-004 |
-| §12.38 LS-P2 | 870 / 869 | S | A4-NAS-013 · A3-COMMON-007 · A3-COMMON-009 |
-| §12.38 LS-P3 | 871 / 870 | M | A3-COMMON-008 |
-| §12.38 LS-P4 | 872 / 871 | S | A4-NAS-012 · A3-COMMON-005 |
-| §12.38 LS-P5 | 873 / 872 | S | A4-NAS-002 · A3-COMMON-009 |
-| §12.38 LS-P6 | 874 / 873 | S | A4-COMMON-008 · A6-COMMON-003 |
-| §12.39 CU-P1 | 885 / 884 | M | A2-COMMON-004 |
-| §12.39 CU-P2 | 886 / 885 | M | A6-COMMON-008 |
-| §12.39 CU-P3 | 887 / 886 | M | A3-COMMON-005 |
-| §12.39 CU-P4 | 888 / 887 | M | A3-COMMON-005 |
-| §12.39 CU-P5 | 889 / 888 | S | A4-NAS-002 · A3-COMMON-009 |
-| §12.39 CU-P6 | 890 / 889 | S | A5-COMMON-004 · A3-COMMON-010 |
-| §12.40 JR-P1 | 901 / 900 | S | A2-COMMON-003 · A2-COMMON-004 |
-| §12.40 JR-P2 | 902 / 901 | M | A3-COMMON-015 |
-| §12.40 JR-P3 | 903 / 902 | M | A3-COMMON-003 |
-| §12.40 JR-P4 | 904 / 903 | M | A3-COMMON-008 |
-| §12.40 JR-P5 | 905 / 904 | S | A4-NAS-012 · A3-COMMON-005 · A3-COMMON-013 |
-| §12.40 JR-P6 | 906 / 905 | S | A6-COMMON-006 · A6-COMMON-007 |
-| §12.41 OT-P1 | 917 / 916 | S | A2-COMMON-004 · A4-NAS-012 |
-| §12.41 OT-P2 | 918 / 917 | S | A4-NAS-012 · A3-COMMON-005 |
-| §12.41 OT-P3 | 919 / 918 | M | A3-COMMON-009 |
-| §12.41 OT-P4 | 920 / 919 | S | A4-NAS-002 · A3-COMMON-009 |
-| §12.41 OT-P5 | 921 / 920 | S | A4-NAS-012 · A3-COMMON-005 |
-| §12.41 OT-P6 | 922 / 921 | S | A6-COMMON-003 · A4-COMMON-008 |
-| §12.42 OC-P1 | 933 / 932 | S | A3-COMMON-016 · A4-NAS-012 |
-| §12.42 OC-P2 | 934 / 933 | M | A2-COMMON-004 |
-| §12.42 OC-P3 | 935 / 934 | S | A4-NAS-002 · A3-COMMON-009 |
-| §12.42 OC-P4 | 936 / 935 | S | A4-NAS-012 · A3-COMMON-003 |
-| §12.42 OC-P5 | 937 / 936 | M | A3-COMMON-004 |
-| §12.42 OC-P6 | 938 / 937 | S | A6-COMMON-003 · A4-COMMON-008 |
-| §12.43 UB-P1 | 949 / 948 | M | A3-COMMON-016 |
-| §12.43 UB-P2 | 950 / 949 | M | A2-COMMON-004 |
-| §12.43 UB-P3 | 951 / 950 | M | A2-COMMON-004 |
-| §12.43 UB-P4 | 952 / 951 | M | A3-COMMON-004 |
-| §12.43 UB-P5 | 953 / 952 | M | A3-COMMON-003 |
-| §12.43 UB-P6 | 954 / 953 | S | A6-COMMON-003 · A4-COMMON-008 |
-| §12.44 PE-P1 | 965 / 964 | M | A2-COMMON-004 |
-| §12.44 PE-P2 | 966 / 965 | M | A5-COMMON-004 |
-| §12.44 PE-P3 | 967 / 966 | M | A3-COMMON-003 |
-| §12.44 PE-P4 | 968 / 967 | M | A3-COMMON-008 |
-| §12.44 PE-P5 | 969 / 968 | M | A6-COMMON-007 |
-| §12.44 PE-P6 | 970 / 969 | S | A4-NAS-002 · A3-COMMON-009 · A3-COMMON-012 |
-| §12.45 ES-P1 | 981 / 980 | M | A6-COMMON-001 |
-| §12.45 ES-P2 | 982 / 981 | M | A2-COMMON-004 |
-| §12.45 ES-P3 | 983 / 982 | M | A3-COMMON-006 |
-| §12.45 ES-P4 | 984 / 983 | M | A3-COMMON-008 |
-| §12.45 ES-P5 | 985 / 984 | M | A6-COMMON-003 |
-| §12.45 ES-P6 | 986 / 985 | S | A4-COMMON-008 · A4-NAS-002 · A3-COMMON-009 |
-| U1 NI NI-P1 | 179 / 183 | M | A5-COMMON-004 |
-| U1 NI NI-P2 | 180 / 184 | M | A2-COMMON-004 |
-| U1 NI NI-P3 | 181 / 185 | S | A3-COMMON-006 · A3-COMMON-008 |
-| U1 NI NI-P4 | 182 / 186 | S | A4-NAS-016 · A3-COMMON-009 · A3-COMMON-013 |
-| U1 NI NI-P5 | 183 / 187 | S | A6-COMMON-009 · A6-COMMON-004 |
-| U1 NI NI-P6 | 184 / 188 | M | A8-COMMON-001 |
-| U1 NI NI-P7 | 192 / 196 | M | A2-COMMON-004 |
-| U1 NI NI-P8 | 193 / 197 | S | A4-NAS-016 · A3-COMMON-009 |
-| U1 NI NI-P9 | 194 / 198 | S | A4-COMMON-008 · A3-COMMON-013 |
-| U1 NI NI-P10 | 198 / 202 | S | A3-COMMON-009 · A4-NAS-002 |
-| U1 NI NI-P11 | 204 / 208 | S | A3-COMMON-006 · A6-COMMON-007 · A6-COMMON-006 |
-| U1 NI NI-P12 | 208 / 212 | S | A4-NAS-012 · A7-COMMON-003 · A3-COMMON-008 |
-| U1 NI NI-P13 | 212 / 216 | M | A3-COMMON-009 |
-| U1 NI NI-P14 | 217 / 221 | S | A6-COMMON-004 · A7-COMMON-005 |
-| U1 NI NI-P15 | 218 / 222 | S | A7-COMMON-005 · A8-COMMON-002 |
-| U1 NI NI-P16 | 224 / 228 | M | A4-NAS-006 |
-| U1 NI NI-P17 | 229 / 233 | M | A4-NAS-006 |
-| U1 NI NI-P18 | 230 / 234 | M | A3-COMMON-009 |
-| U1 NI NI-P19 | 231 / 235 | S | A3-COMMON-012 · A7-COMMON-005 |
-| U1 NI NI-P20 | 240 / 244 | M | A3-COMMON-015 |
-| U1 NI NI-P21 | 241 / 245 | S | A6-COMMON-007 · A6-COMMON-004 |
-| U1 NI NI-P22 | 242 / 246 | S | A6-COMMON-006 · A6-COMMON-004 |
-| U1 NI NI-P23 | 243 / 247 | S | A6-COMMON-003 · A4-COMMON-008 |
-| U1 NI NI-P24 | 248 / 252 | M | A3-COMMON-015 |
-| U1 NI NI-P25 | 253 / 257 | M | A3-COMMON-008 |
-| U1 NI NI-P26 | 254 / 258 | S | A4-NAS-002 · A4-NAS-016 · A3-COMMON-009 · A3-COMMON-008 |
-| U1 NI NI-P27 | 255 / 259 | S | A6-COMMON-003 · A4-COMMON-008 · A8-COMMON-001 · A6-COMMON-004 |
-| U1 NI NI-P28 | 260 / 264 | S | A3-COMMON-016 · A6-COMMON-008 |
-| U1 NI NI-P29 | 265 / 269 | M | A3-COMMON-015 |
-| U1 NI NI-P30 | 266 / 270 | S | A4-NAS-002 · A3-COMMON-009 · A3-COMMON-008 |
-| U1 NI NI-P31 | 267 / 271 | S | A6-COMMON-003 · A4-COMMON-008 · A6-COMMON-006 · A6-COMMON-007 |
+| Revision section + ID / 来源键 | EN / 中文 | K/M/S | Primary IDs / 主号 | Clause → owner (in order) / 分句按主号顺序对应 |
+|---|---|---|---|---|
+| §12.1 RV-01 | 147 / 146 | S | A7-COMMON-003 · A3-COMMON-002 | 1. implementation vs bit formula/实现对照位公式 · 2. independent bit law and mask/独立位公式与掩码 |
+| §12.1 RV-02 | 148 / 147 | M | A7-COMMON-005 | whole/全文 |
+| §12.1 RV-03 | 149 / 148 | M | A3-COMMON-007 | whole/全文 |
+| §12.1 RV-04 | 150 / 149 | M | A3-COMMON-017 | whole/全文 |
+| §12.1 RV-05 | 151 / 150 | M | A3-COMMON-008 | whole/全文 |
+| §12.1 RV-06 | 152 / 151 | M | A3-COMMON-005 | whole/全文 |
+| §12.1 RV-07 | 153 / 152 | S | A6-COMMON-001 · A6-COMMON-002 | 1. source to IR per use/逐使用点源到IR · 2. bound node including unsupported exits/绑定节点含不支持出口 |
+| §12.2 RX-P1 | 177 / 176 | M | A6-COMMON-008 | whole/全文 |
+| §12.2 RX-P2 | 178 / 177 | M | A3-COMMON-008 | whole/全文 |
+| §12.2 RX-P3 | 179 / 178 | M | A3-COMMON-009 | whole/全文 |
+| §12.2 RX-P4 | 180 / 179 | S | A4-NAS-002 · A3-COMMON-009 | 1. excess disposition/超额处置 · 2. unchanged prefix and paid skip/前缀不变与付费跳过 |
+| §12.2 RX-P5 | 181 / 180 | S | A4-NAS-016 · A3-COMMON-013 | 1. transmit policy and excess rejection/发送策略与超额拒绝 · 2. canonical projection only/只比较规范投影 |
+| §12.2 RX-P6 | 182 / 181 | M | A7-COMMON-003 | whole/全文 |
+| §12.3 SP-01 | 194 / 193 | S | A5-COMMON-004 · A6-COMMON-008 | 1. conflict rejection/冲突拒绝 · 2. keyed dispatch equality through IR/按键核对源、IR与特化 |
+| §12.3 SP-02 | 195 / 194 | M | A3-COMMON-003 | shared ownership and single advance/共享归属与单次推进 |
+| §12.3 SP-03 | 196 / 195 | S | A3-COMMON-014 · A3-COMMON-006 · A3-COMMON-004 | 1. decide before L/先决策再读L · 2. prove bounds before arithmetic/先判界再计算 · 3. stationary list handoff with fewer phases/换列表时位置不动且阶段递减 |
+| §12.3 SP-04 | 197 / 196 | M | A3-COMMON-009 | DecSpec including skipped facts and offsets/含跳过事实与偏移的接收规格 |
+| §12.3 SP-05 | 198 / 197 | S | A3-COMMON-005 · A3-COMMON-013 · A3-COMMON-006 | 1. inverse or canonical key selects target/逆键或规范键选中目标 · 2. re-encode canonical projection only/重编码只比规范投影 · 3. independently measure L against EncSpec/按发送规格独立计量L |
+| §12.3 SP-06 | 199 / 198 | S | A7-COMMON-003 · A7-COMMON-005 · A7-COMMON-009 | 1. checkpoint simulation/检查点模拟 · 2. inject before charge, consumption and commit, roll back without refund/计费、消费和提交前注入失败并回退不退费 · 3. opposite bindings isolated/相反绑定隔离 |
+| §12.3.1 REL-P1 | 221 / 220 | M | A3-COMMON-016 | whole/全文 |
+| §12.3.1 REL-P2 | 222 / 221 | M | A6-COMMON-008 | whole/全文 |
+| §12.3.1 REL-P3 | 223 / 222 | M | A3-COMMON-014 | whole/全文 |
+| §12.3.1 REL-P4 | 224 / 223 | M | A3-COMMON-005 | whole/全文 |
+| §12.3.1 REL-P5 | 225 / 224 | M | A3-COMMON-005 | whole/全文 |
+| §12.3.1 REL-P6 | 226 / 225 | M | A7-COMMON-003 | whole/全文 |
+| §12.4 QC-P1 | 238 / 237 | S | A4-NAS-003 · A5-COMMON-005 · A6-COMMON-005 · A6-COMMON-001 | 1. count and tail vs clauses/计数和尾部对条文 · 2. admission by direction/分方向准入 · 3. loop and tail specialization/循环与尾部特化 · 4. source to IR by key/按键核对源与IR |
+| §12.4 QC-P2 | 239 / 238 | S | A3-COMMON-003 · A3-COMMON-008 · A4-NAS-013 | 1. disjoint masks/掩码互斥 · 2. count equation and domain/计数等式与取值域 · 3. absent vs selected empty/缺席与选中空列表 |
+| §12.4 QC-P3 | 240 / 239 | M | A3-COMMON-008 | zero exit, reserve suffix, both progress measures/零项出口、预留后缀及两种进展度量 |
+| §12.4 QC-P4 | 241 / 240 | S | A4-NAS-005 · A3-COMMON-004 · A3-COMMON-008 | 1. unique parse both ways/解析唯一且合法分解不误拒 · 2. exact suffix and sibling isolation/后缀交接与同级隔离 · 3. iteration reserves/各轮预留 |
+| §12.4 QC-P5 | 242 / 241 | S | A4-NAS-004 · A3-COMMON-006 · A3-COMMON-013 | 1. direction and presence before narrowing/窄化前核方向与存在 · 2. measure equals write/计量等于实写 · 3. common domain and spare bits/共同域和规范备用位 |
+| §12.4 QC-P6 | 243 / 242 | S | A7-COMMON-006 · A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 | 1. path, parent bound, borrowing, physical count, charges and staged output/路径、父界、借用、物理计数、计费及暂存 · 2. T8 inject before reserve, item read, tail and commit/预留、读项、尾部和提交前注入失败 · 3. T8 sibling isolation/同级隔离 · 4. T8 no partial publication, preserve offset and paid charges/无部分发布、保留偏移和已扣费用 |
+| §12.5 FM-P1 | 255 / 254 | M | A6-COMMON-001 | whole/全文 |
+| §12.5 FM-P2 | 256 / 255 | M | A3-COMMON-007 | whole/全文 |
+| §12.5 FM-P3 | 257 / 256 | M | A3-COMMON-017 | whole/全文 |
+| §12.5 FM-P4 | 258 / 257 | S | A4-NAS-013 · A3-COMMON-009 · A3-COMMON-017 | 1. per-instance presence/逐实例存在 · 2. keep, skip, fail with original index/保留、跳过、失败及原序号 · 3. aggregate checks/聚合检查 |
+| §12.5 FM-P5 | 259 / 258 | S | A4-NAS-016 · A3-COMMON-017 · A3-COMMON-013 | 1. transmit restrictions/发送限制 · 2. rate checks and single contribution/速率检查和单次计入 · 3. common domain/共同域 |
+| §12.5 FM-P6 | 260 / 259 | M | A7-COMMON-003 | whole/全文 |
+| §12.5 FM-P7 | 271 / 270 | M | A4-NAS-006 | whole/全文 |
+| §12.5 FM-P8 | 273 / 272 | M | A6-COMMON-001 | whole/全文 |
+| §12.6 SU-P1 | 287 / 286 | M | A5-COMMON-001 | whole/全文 |
+| §12.6 SU-P2 | 288 / 287 | M | A3-COMMON-005 | whole/全文 |
+| §12.6 SU-P3 | 289 / 288 | M | A3-COMMON-008 | whole/全文 |
+| §12.6 SU-P4 | 290 / 289 | M | A4-COMMON-008 | whole/全文 |
+| §12.6 SU-P5 | 291 / 290 | M | A7-COMMON-003 | whole/全文 |
+| §12.6 SU-P6 | 292 / 291 | S | A4-COMMON-008 · A6-COMMON-003 · A5-COMMON-001 · A6-COMMON-004 | 1. common scope/共同范围 · 2. pair unchanged steps/未变步骤配对 · 3. admission across versions/跨版准入 · 4. compare costs separately/成本另查 |
+| §12.7 VB-P1 | 306 / 305 | M | A6-COMMON-001 | whole/全文 |
+| §12.7 VB-P2 | 307 / 306 | M | A3-COMMON-006 | whole/全文 |
+| §12.7 VB-P3 | 308 / 307 | M | A8-COMMON-001 | whole/全文 |
+| §12.7 VB-P4 | 309 / 308 | M | A8-COMMON-001 | whole/全文 |
+| §12.7 VB-P5 | 310 / 309 | S | A4-COMMON-007 · A3-COMMON-013 | 1. writable normalized values and retained evidence/规范可写值与保留证据 · 2. no history inverse/不反推历史 |
+| §12.7 VB-P6 | 311 / 310 | M | A7-COMMON-003 | whole/全文 |
+| §12.8 ER-P1 | 323 / 322 | S | A5-COMMON-004 · A6-COMMON-001 · A6-COMMON-004 · A5-COMMON-001 | 1. disjoint classification/互斥分类 · 2. identity and permitted outcomes/身份和许可结果 · 3. charge prefixes/计费前缀 · 4. atomic Load publication/原子加载发布 |
+| §12.8 ER-P2 | 324 / 323 | M | A3-COMMON-012 | whole/全文 |
+| §12.8 ER-P3 | 325 / 324 | M | A3-COMMON-011 | whole/全文 |
+| §12.8 ER-P4 | 326 / 325 | M | A3-COMMON-011 | whole/全文 |
+| §12.8 ER-P5 | 327 / 326 | M | A3-COMMON-012 | whole/全文 |
+| §12.8 ER-P6 | 328 / 327 | M | A7-COMMON-005 | whole/全文 |
+| §12.9 RA-P1 | 341 / 340 | M | A4-NAS-014 | whole/全文 |
+| §12.9 RA-P2 | 342 / 341 | M | A2-COMMON-004 | whole/全文 |
+| §12.9 RA-P3 | 343 / 342 | M | A6-COMMON-008 | whole/全文 |
+| §12.9 RA-P4 | 344 / 343 | S | A6-COMMON-005 · A6-COMMON-001 | 1. count, length and tail actions/计数长度与尾动作 · 2. order and region through IR/顺序与区域传至IR |
+| §12.9 RA-P5 | 345 / 344 | M | A4-NAS-014 | whole/全文 |
+| §12.9 RA-P6 | 346 / 345 | S | A6-COMMON-006 · A6-COMMON-007 · A7-COMMON-005 | 1. DecSpec by budget/逐预算接收 · 2. EncSpec by budget/逐预算发送 · 3. first failure, rollback and publication/首错、回退与发布 |
+| §12.10 LC-P1 | 359 / 358 | M | A6-COMMON-001 | whole/全文 |
+| §12.10 LC-P2 | 360 / 359 | M | A3-COMMON-003 | whole/全文 |
+| §12.10 LC-P3 | 361 / 360 | M | A3-COMMON-006 | whole/全文 |
+| §12.10 LC-P4 | 362 / 361 | S | A4-NAS-011 · A3-COMMON-008 | 1. per-operation bounds/逐操作界 · 2. physical count vs send count/物理计数与发送计数 |
+| §12.10 LC-P5 | 363 / 362 | M | A6-COMMON-004 | whole/全文 |
+| §12.11 CS-P1 | 376 / 375 | M | A5-COMMON-004 | whole/全文 |
+| §12.11 CS-P2 | 377 / 376 | M | A3-COMMON-004 | whole/全文 |
+| §12.11 CS-P3 | 378 / 377 | M | A3-COMMON-008 | whole/全文 |
+| §12.11 CS-P4 | 379 / 378 | M | A4-NAS-012 | whole/全文 |
+| §12.11 CS-P5 | 380 / 379 | M | A7-COMMON-003 | whole/全文 |
+| §12.12 LB-P1 | 391 / 390 | S | A5-COMMON-004 · A5-COMMON-005 · A6-COMMON-005 | 1. ownership by branch/分支归属 · 2. units and operand availability/单位及操作数可用 · 3. carrier-specific lowering/按载体降级 |
+| §12.12 LB-P2 | 392 / 391 | M | A3-COMMON-006 | whole/全文 |
+| §12.12 LB-P3 | 393 / 392 | M | A3-COMMON-008 | whole/全文 |
+| §12.12 LB-P4 | 394 / 393 | S | A4-NAS-012 · A3-COMMON-005 · A3-COMMON-013 | 1. directional aliases/方向及别名 · 2. unique send row/发送行唯一 · 3. compatible projection/相容投影 |
+| §12.12 LB-P5 | 395 / 394 | S | A6-COMMON-006 · A6-COMMON-007 · A7-COMMON-005 | 1. decode at thresholds/阈值接收 · 2. encode at thresholds/阈值发送 · 3. first failure and rollback/首错与回退 |
+| §12.13 PT-P1 | 414 / 413 | M | A5-COMMON-004 | whole/全文 |
+| §12.13 PT-P2 | 415 / 414 | M | A3-COMMON-003 | whole/全文 |
+| §12.13 PT-P3 | 416 / 415 | M | A4-NAS-016 | whole/全文 |
+| §12.13 PT-P4 | 417 / 416 | S | A4-NAS-002 · A3-COMMON-009 | 1. depth-specific disposition/按深度处置 · 2. bounded truncation and isolation/截断受界与隔离 |
+| §12.13 PT-P5 | 418 / 417 | M | A7-COMMON-003 | whole/全文 |
+| §12.14 OC-P1 | 459 / 458 | M | A5-COMMON-004 | whole/全文 |
+| §12.14 OC-P2 | 460 / 459 | M | A3-COMMON-003 | whole/全文 |
+| §12.14 OC-P3 | 461 / 460 | S | A6-COMMON-006 · A6-COMMON-007 | 1. read diagnostics and first fault/接收诊断与首错 · 2. write diagnostics and first fault/发送诊断与首错 |
+| §12.14 OC-P4 | 462 / 461 | M | A6-COMMON-004 | whole/全文 |
+| §12.14 OC-P5 | 463 / 462 | M | A3-COMMON-011 | whole/全文 |
+| §12.15 MC-P1 | 480 / 479 | M | A3-COMMON-001 | whole/全文 |
+| §12.15 MC-P2 | 481 / 480 | S | A3-COMMON-002 · A3-COMMON-010 | 1. safe subtraction and byte equality/安全减法与字节相等 · 2. retention and replay limits/保留与回放限制 |
+| §12.15 MC-P3 | 482 / 481 | M | A3-COMMON-016 | whole/全文 |
+| §12.15 MC-P4 | 483 / 482 | M | A3-COMMON-010 | whole/全文 |
+| §12.15 MC-P5 | 484 / 483 | M | A3-COMMON-001 | whole/全文 |
+| §12.16 IR-P1 | 499 / 498 | M | A5-COMMON-004 | whole/全文 |
+| §12.16 IR-P2 | 500 / 499 | M | A3-COMMON-007 | whole/全文 |
+| §12.16 IR-P3 | 501 / 500 | M | A3-COMMON-006 | whole/全文 |
+| §12.16 IR-P4 | 502 / 501 | M | A3-COMMON-017 | whole/全文 |
+| §12.16 IR-P5 | 503 / 502 | M | A3-COMMON-001 | whole/全文 |
+| §12.16 IR-P6 | 504 / 503 | K | A3-COMMON-018 | restricted interface separation or simulation/受限接口区分或模拟 |
+| §12.17 CL-P1 | 519 / 518 | M | A5-COMMON-004 | whole/全文 |
+| §12.17 CL-P2 | 520 / 519 | M | A3-COMMON-006 | whole/全文 |
+| §12.17 CL-P3 | 521 / 520 | M | A3-COMMON-017 | whole/全文 |
+| §12.17 CL-P4 | 522 / 521 | M | A3-COMMON-008 | whole/全文 |
+| §12.17 CL-P5 | 523 / 522 | M | A3-COMMON-001 | whole/全文 |
+| §12.17 CL-P6 | 524 / 523 | M | A6-COMMON-003 | whole/全文 |
+| §12.18 QM-P1 | 539 / 538 | M | A5-COMMON-004 | whole/全文 |
+| §12.18 QM-P2 | 540 / 539 | M | A2-COMMON-004 | whole/全文 |
+| §12.18 QM-P3 | 541 / 540 | M | A3-COMMON-005 | whole/全文 |
+| §12.18 QM-P4 | 542 / 541 | M | A6-COMMON-004 | whole/全文 |
+| §12.18 QM-P5 | 543 / 542 | M | A6-COMMON-009 | whole/全文 |
+| §12.19 BR-P1 | 556 / 555 | M | A6-COMMON-001 | whole/全文 |
+| §12.19 BR-P2 | 557 / 556 | M | A6-COMMON-003 | whole/全文 |
+| §12.19 BR-P3 | 558 / 557 | M | A6-COMMON-004 | whole/全文 |
+| §12.19 BR-P4 | 559 / 558 | M | A6-COMMON-009 | whole/全文 |
+| §12.19 BR-P5 | 560 / 559 | S | A4-COMMON-008 · A6-COMMON-004 | 1. observed cross-version domain/跨版观察范围 · 2. prefixes including exhaustion/含耗尽的计费前缀 |
+| §12.20 PS-P1 | 573 / 572 | M | A6-COMMON-009 | whole/全文 |
+| §12.20 PS-P2 | 574 / 573 | M | A6-COMMON-003 | whole/全文 |
+| §12.20 PS-P3 | 575 / 574 | M | A6-COMMON-003 | whole/全文 |
+| §12.20 PS-P4 | 576 / 575 | M | A6-COMMON-004 | whole/全文 |
+| §12.20 PS-P5 | 577 / 576 | M | A6-COMMON-003 | whole/全文 |
+| §12.20 PS-P6 | 578 / 577 | M | A7-COMMON-010 | whole/全文 |
+| §12.21 ST-P1 | 591 / 590 | M | A6-COMMON-002 | whole/全文 |
+| §12.21 ST-P2 | 592 / 591 | M | A6-COMMON-008 | whole/全文 |
+| §12.21 ST-P3 | 593 / 592 | M | A6-COMMON-009 | whole/全文 |
+| §12.21 ST-P4 | 594 / 593 | M | A6-COMMON-003 | whole/全文 |
+| §12.21 ST-P5 | 595 / 594 | M | A7-COMMON-009 | whole/全文 |
+| §12.21 ST-P6 | 596 / 595 | M | A7-COMMON-010 | whole/全文 |
+| §12.22 RP-P1 | 607 / 606 | S | A5-COMMON-004 · A6-COMMON-001 | 1. dependency closure and rejection/依赖闭包及拒绝 · 2. metadata cannot supply operands/元数据不得提供操作数 |
+| §12.22 RP-P2 | 608 / 607 | M | A6-COMMON-003 | whole/全文 |
+| §12.22 RP-P3 | 609 / 608 | M | A3-COMMON-005 | whole/全文 |
+| §12.22 RP-P4 | 610 / 609 | M | A3-COMMON-014 | whole/全文 |
+| §12.22 RP-P5 | 611 / 610 | M | A6-COMMON-006 | whole/全文 |
+| §12.22 RP-P6 | 612 / 611 | M | A6-COMMON-004 | whole/全文 |
+| §12.23 AV-P1 | 623 / 622 | S | A2-COMMON-003 · A5-COMMON-004 | 1. unique typed producers/唯一类型化来源 · 2. frame binding per use/按使用点绑定帧 |
+| §12.23 AV-P2 | 624 / 623 | M | A3-COMMON-007 | whole/全文 |
+| §12.23 AV-P3 | 625 / 624 | M | A3-COMMON-007 | whole/全文 |
+| §12.23 AV-P4 | 626 / 625 | M | A3-COMMON-014 | whole/全文 |
+| §12.23 AV-P5 | 627 / 626 | M | A3-COMMON-014 | whole/全文 |
+| §12.23 AV-P6 | 628 / 627 | S | A6-COMMON-009 · A6-COMMON-004 | 1. instance and invalidation/实例与失效 · 2. retained charges on all exits/各出口保留费用 |
+| §12.24 DC-P1 | 639 / 638 | M | A5-COMMON-004 | whole/全文 |
+| §12.24 DC-P2 | 640 / 639 | M | A5-COMMON-004 | whole/全文 |
+| §12.24 DC-P3 | 641 / 640 | M | A3-COMMON-014 | whole/全文 |
+| §12.24 DC-P4 | 642 / 641 | M | A3-COMMON-014 | whole/全文 |
+| §12.24 DC-P5 | 643 / 642 | M | A3-COMMON-012 | whole/全文 |
+| §12.24 DC-P6 | 644 / 643 | M | A4-COMMON-008 | whole/全文 |
+| §12.25 PRS-P1 | 655 / 654 | S | A0-NAS-001 · A4-NAS-013 | 1. clause and occurrence/条文与位置 · 2. ancestor activation/祖先守卫 |
+| §12.25 PRS-P2 | 656 / 655 | S | A4-NAS-013 · A3-COMMON-007 | 1. directional exclusions/按方向排除 · 2. guard feasibility with siblings/同级守卫联合可行 |
+| §12.25 PRS-P3 | 657 / 656 | M | A3-COMMON-009 | whole/全文 |
+| §12.25 PRS-P4 | 658 / 657 | M | A4-NAS-006 | whole/全文 |
+| §12.25 PRS-P5 | 659 / 658 | S | A4-COMMON-008 · A4-NAS-002 · A3-COMMON-013 | 1. directional differences/方向差异 · 2. recovery outcomes and consumption/恢复结果与消耗 · 3. compatible inverse only/仅相容域往返 |
+| §12.25 PRS-P6 | 660 / 659 | M | A6-COMMON-003 | whole/全文 |
+| §12.26 JS-P1 | 671 / 670 | M | A6-COMMON-001 | whole/全文 |
+| §12.26 JS-P2 | 672 / 671 | M | A3-COMMON-005 | whole/全文 |
+| §12.26 JS-P3 | 673 / 672 | M | A3-COMMON-015 | whole/全文 |
+| §12.26 JS-P4 | 674 / 673 | S | A4-NAS-013 · A3-COMMON-015 | 1. active vs forbidden/激活与禁止 · 2. attainability and minimal conflict/可达性及极小冲突 |
+| §12.26 JS-P5 | 675 / 674 | M | A4-COMMON-008 | whole/全文 |
+| §12.26 JS-P6 | 676 / 675 | S | A6-COMMON-006 · A6-COMMON-007 | 1. receive fallback and suffix mutation/接收回退和吞后缀变异 · 2. transmit at each budget cut/逐预算截点发送 |
+| §12.27 EX-P1 | 689 / 688 | M | A6-COMMON-001 | wrapper width vs value length before narrowing/窄化前核对外框宽度与值长 |
+| §12.27 EX-P2 | 690 / 689 | M | A3-COMMON-015 | sound upper bounds and witnessed exact set/可靠上界与精确集见证 |
+| §12.27 EX-P3 | 691 / 690 | M | A3-COMMON-008 | count conversion and joint suffix bound/计数转换和共同后缀界 |
+| §12.27 EX-P4 | 692 / 691 | M | A3-COMMON-014 | same decision, charge, exit and return for compatible suffixes/相容后缀的决策、扣费、出口和返回一致 |
+| §12.27 EX-P5 | 693 / 692 | S | A4-NAS-015 · A3-COMMON-006 · A3-COMMON-008 · A3-COMMON-013 · A7-COMMON-003 · A3-COMMON-009 | 1. units at NAS site only/仅NAS使用点的单位 · 2. generic bounded read and measure equals write/通用受界读取与计量等于实写 · 3. count or space decreases/计数或余量递减 · 4. common domain only/仅共同域 · 5. machine arithmetic transfer pending/机器算术迁移待证 · 6. ignore then parse sibling/忽略后解析同级 |
+| §12.27 EX-P6 | 694 / 693 | S | A5-COMMON-004 · A6-COMMON-003 · A6-COMMON-004 | 1. authorization before allocation/先授权再分配 · 2. generated vs explicit guards/生成与显式守卫 · 3. every cut and commit/各截点与提交 |
+| §12.28 RB-P1 | 707 / 706 | M | A2-COMMON-004 | whole/全文 |
+| §12.28 RB-P2 | 708 / 707 | M | A6-COMMON-001 | whole/全文 |
+| §12.28 RB-P3 | 709 / 708 | M | A6-COMMON-006 | whole/全文 |
+| §12.28 RB-P4 | 710 / 709 | M | A6-COMMON-007 | whole/全文 |
+| §12.28 RB-P5 | 711 / 710 | M | A6-COMMON-004 | whole/全文 |
+| §12.28 RB-P6 | 712 / 711 | M | A7-COMMON-003 | whole/全文 |
+| §12.29 SY-P1 | 725 / 724 | M | A8-COMMON-001 | whole/全文 |
+| §12.29 SY-P2 | 726 / 725 | M | A2-COMMON-004 | whole/全文 |
+| §12.29 SY-P3 | 727 / 726 | M | A6-COMMON-008 | whole/全文 |
+| §12.29 SY-P4 | 728 / 727 | M | A6-COMMON-006 | whole/全文 |
+| §12.29 SY-P5 | 729 / 728 | M | A6-COMMON-007 | whole/全文 |
+| §12.29 SY-P6 | 730 / 729 | M | A6-COMMON-004 | whole/全文 |
+| §12.30 IH-P1 | 741 / 740 | M | A8-COMMON-001 | whole/全文 |
+| §12.30 IH-P2 | 742 / 741 | M | A2-COMMON-004 | whole/全文 |
+| §12.30 IH-P3 | 743 / 742 | M | A3-COMMON-006 | whole/全文 |
+| §12.30 IH-P4 | 744 / 743 | M | A6-COMMON-006 | whole/全文 |
+| §12.30 IH-P5 | 745 / 744 | M | A6-COMMON-007 | whole/全文 |
+| §12.30 IH-P6 | 746 / 745 | M | A6-COMMON-004 | whole/全文 |
+| §12.31 PB-P1 | 757 / 756 | S | A5-COMMON-003 · A2-COMMON-004 | 1. extract parameters/提取参数 · 2. preserve omitted vs explicit/保持省略与显式区别 |
+| §12.31 PB-P2 | 758 / 757 | M | A8-COMMON-001 | whole/全文 |
+| §12.31 PB-P3 | 759 / 758 | M | A5-COMMON-001 | whole/全文 |
+| §12.31 PB-P4 | 760 / 759 | M | A6-COMMON-006 | whole/全文 |
+| §12.31 PB-P5 | 761 / 760 | M | A6-COMMON-007 | whole/全文 |
+| §12.31 PB-P6 | 762 / 761 | M | A6-COMMON-004 | whole/全文 |
+| §12.32 BT-P1 | 773 / 772 | S | A8-COMMON-001 · A2-COMMON-004 | 1. host shape/宿主形状 · 2. full code map and Boolean width/完整码表与布尔位宽 |
+| §12.32 BT-P2 | 774 / 773 | M | A2-COMMON-004 | whole/全文 |
+| §12.32 BT-P3 | 775 / 774 | M | A3-COMMON-003 | whole/全文 |
+| §12.32 BT-P4 | 776 / 775 | M | A6-COMMON-006 | whole/全文 |
+| §12.32 BT-P5 | 777 / 776 | M | A6-COMMON-007 | whole/全文 |
+| §12.32 BT-P6 | 778 / 777 | M | A6-COMMON-004 | whole/全文 |
+| §12.33 SC-P1 | 789 / 788 | M | A8-COMMON-001 | whole/全文 |
+| §12.33 SC-P2 | 790 / 789 | M | A2-COMMON-004 | whole/全文 |
+| §12.33 SC-P3 | 791 / 790 | M | A2-COMMON-004 | whole/全文 |
+| §12.33 SC-P4 | 792 / 791 | M | A6-COMMON-001 | whole/全文 |
+| §12.33 SC-P5 | 793 / 792 | M | A6-COMMON-004 | whole/全文 |
+| §12.33 SC-P6 | 794 / 793 | M | A7-COMMON-003 | whole/全文 |
+| §12.34 RL-P1 | 805 / 804 | S | A2-COMMON-003 · A8-COMMON-001 · A5-COMMON-004 | 1. typed owner and linkage/类型化归属与关联 · 2. host identity/宿主身份 · 3. reject broken links before publication/发布前拒绝错误关联 |
+| §12.34 RL-P2 | 806 / 805 | M | A6-COMMON-008 | whole/全文 |
+| §12.34 RL-P3 | 807 / 806 | M | A6-COMMON-005 | whole/全文 |
+| §12.34 RL-P4 | 808 / 807 | M | A6-COMMON-006 | whole/全文 |
+| §12.34 RL-P5 | 809 / 808 | M | A6-COMMON-007 | whole/全文 |
+| §12.34 RL-P6 | 810 / 809 | M | A6-COMMON-004 | whole/全文 |
+| §12.35 FD-P1 | 821 / 820 | S | A2-COMMON-001 · A2-COMMON-004 | 1. deterministic expansion/确定展开 · 2. conflicts and non-equivalent rewrites/冲突与不等价改写 |
+| §12.35 FD-P2 | 822 / 821 | M | A3-COMMON-006 | whole/全文 |
+| §12.35 FD-P3 | 823 / 822 | M | A3-COMMON-008 | whole/全文 |
+| §12.35 FD-P4 | 824 / 823 | M | A6-COMMON-006 | whole/全文 |
+| §12.35 FD-P5 | 825 / 824 | M | A6-COMMON-007 | whole/全文 |
+| §12.35 FD-P6 | 826 / 825 | M | A6-COMMON-004 | whole/全文 |
+| §12.36 BK-P1 | 837 / 836 | M | A2-COMMON-001 | whole/全文 |
+| §12.36 BK-P2 | 838 / 837 | M | A5-COMMON-004 | whole/全文 |
+| §12.36 BK-P3 | 839 / 838 | M | A3-COMMON-015 | whole/全文 |
+| §12.36 BK-P4 | 840 / 839 | M | A6-COMMON-005 | whole/全文 |
+| §12.36 BK-P5 | 841 / 840 | S | A6-COMMON-006 · A6-COMMON-007 | 1. all receive prefixes/全部接收前缀 · 2. all send objects and atomicity/全部发送对象与原子性 |
+| §12.36 BK-P6 | 842 / 841 | M | A7-COMMON-009 | whole/全文 |
+| §12.37 RG-P1 | 853 / 852 | M | A2-COMMON-001 | whole/全文 |
+| §12.37 RG-P2 | 854 / 853 | M | A6-COMMON-008 | whole/全文 |
+| §12.37 RG-P3 | 855 / 854 | M | A6-COMMON-001 | whole/全文 |
+| §12.37 RG-P4 | 856 / 855 | S | A4-NAS-011 · A3-COMMON-008 | 1. presence and limit cases/存在和容量边界 · 2. parent bound and progress/父界与进展 |
+| §12.37 RG-P5 | 857 / 856 | M | A6-COMMON-004 | whole/全文 |
+| §12.37 RG-P6 | 858 / 857 | M | A4-COMMON-008 | whole/全文 |
+| §12.38 LS-P1 | 869 / 868 | M | A5-COMMON-004 | whole/全文 |
+| §12.38 LS-P2 | 870 / 869 | S | A4-NAS-013 · A3-COMMON-007 · A3-COMMON-009 | 1. missing vs explicit empty/缺席与显式空 · 2. active without payload/激活无载荷 · 3. raw vs retained counts/原始与保留计数 |
+| §12.38 LS-P3 | 871 / 870 | M | A3-COMMON-008 | whole/全文 |
+| §12.38 LS-P4 | 872 / 871 | S | A4-NAS-012 · A3-COMMON-005 | 1. reserved codes/备用码处置 · 2. exhaustive dispatch and zero payload/完整分派和无载荷 |
+| §12.38 LS-P5 | 873 / 872 | S | A4-NAS-002 · A3-COMMON-009 | 1. independent directional actions/分方向处置 · 2. bounded ignore without refund/有界忽略不退费 |
+| §12.38 LS-P6 | 874 / 873 | S | A4-COMMON-008 · A6-COMMON-003 | 1. changed domain and exits/变化域与出口 · 2. same-domain observations and inactive paths/同域观察与非激活路径 |
+| §12.39 CU-P1 | 885 / 884 | M | A2-COMMON-004 | whole/全文 |
+| §12.39 CU-P2 | 886 / 885 | M | A6-COMMON-008 | whole/全文 |
+| §12.39 CU-P3 | 887 / 886 | M | A3-COMMON-005 | whole/全文 |
+| §12.39 CU-P4 | 888 / 887 | M | A3-COMMON-005 | whole/全文 |
+| §12.39 CU-P5 | 889 / 888 | S | A4-NAS-002 · A3-COMMON-009 | 1. scope of ignore/忽略范围 · 2. progress, rollback and exact sibling start/进展、回退和同级起点 |
+| §12.39 CU-P6 | 890 / 889 | S | A5-COMMON-004 · A3-COMMON-010 | 1. capability admission/能力准入 · 2. no fallback, error trace and replay/禁止回退、错误轨迹及回放 |
+| §12.40 JR-P1 | 901 / 900 | S | A2-COMMON-003 · A2-COMMON-004 | 1. unique ancestor and operand/唯一祖先与操作数 · 2. ordered expansion and defaults/有序展开与默认值 |
+| §12.40 JR-P2 | 902 / 901 | M | A3-COMMON-015 | whole/全文 |
+| §12.40 JR-P3 | 903 / 902 | M | A3-COMMON-003 | whole/全文 |
+| §12.40 JR-P4 | 904 / 903 | M | A3-COMMON-008 | whole/全文 |
+| §12.40 JR-P5 | 905 / 904 | S | A4-NAS-012 · A3-COMMON-005 · A3-COMMON-013 | 1. direction and raw code/方向与原码 · 2. typed key and payload/类型键与载荷 · 3. reversible subset/可逆子域 |
+| §12.40 JR-P6 | 906 / 905 | S | A6-COMMON-006 · A6-COMMON-007 · A4-COMMON-008 | 1. receive index simulation/接收索引模拟 · 2. send index simulation/发送索引模拟 · 3. revision witness separately/另给修订见证 |
+| §12.41 OT-P1 | 917 / 916 | S | A2-COMMON-004 · A4-NAS-012 | 1. same occurrence, slice and time/实例、位片与时点相同 · 2. independent role evidence/独立角色证据 |
+| §12.41 OT-P2 | 918 / 917 | S | A4-NAS-012 · A3-COMMON-005 | 1. namespace and direction/命名空间与方向 · 2. exclusive cover and aliases/互斥覆盖及别名 |
+| §12.41 OT-P3 | 919 / 918 | M | A3-COMMON-009 | whole/全文 |
+| §12.41 OT-P4 | 920 / 919 | S | A4-NAS-002 · A3-COMMON-009 · A4-NAS-016 | 1. receive omission/接收省略 · 2. raw count, diagnostics and sibling isolation/原始计数、诊断及同级隔离 · 3. send reserved value yields no output/发送保留值无输出 |
+| §12.41 OT-P5 | 921 / 920 | S | A4-NAS-012 · A3-COMMON-005 | 1. independent reserved actions/独立备用处置 · 2. complement excludes known errors/补集排除已知错误 |
+| §12.41 OT-P6 | 922 / 921 | S | A6-COMMON-003 · A4-COMMON-008 | 1. generated declaration simulation/生成声明模拟 · 2. changed cases and preservation elsewhere/变更区域及域外保持 |
+| §12.42 OC-P1 | 933 / 932 | S | A3-COMMON-016 · A4-NAS-012 | 1. membership and unique inverse/成员及唯一反查 · 2. protocol key correspondence/协议键对应 |
+| §12.42 OC-P2 | 934 / 933 | M | A2-COMMON-004 | whole/全文 |
+| §12.42 OC-P3 | 935 / 934 | S | A4-NAS-002 · A3-COMMON-009 | 1. duplicate policy/重复策略 · 2. raw history survives skip/跳过仍留原始历史 |
+| §12.42 OC-P4 | 936 / 935 | S | A4-NAS-012 · A3-COMMON-003 | 1. reserved normalization and send rejection/保留值规范化及拒发 · 2. disjoint bits and sibling frame/位互斥及同级帧 |
+| §12.42 OC-P5 | 937 / 936 | M | A3-COMMON-004 | whole/全文 |
+| §12.42 OC-P6 | 938 / 937 | S | A6-COMMON-003 · A4-COMMON-008 · A4-NAS-006 | 1. bidirectional simulation/双向模拟 · 2. revision outside changed region/修订域外精化 · 3. state belongs to procedure/状态归过程层 |
+| §12.43 UB-P1 | 949 / 948 | M | A3-COMMON-016 | whole/全文 |
+| §12.43 UB-P2 | 950 / 949 | M | A2-COMMON-004 | whole/全文 |
+| §12.43 UB-P3 | 951 / 950 | M | A2-COMMON-004 | whole/全文 |
+| §12.43 UB-P4 | 952 / 951 | M | A3-COMMON-004 | whole/全文 |
+| §12.43 UB-P5 | 953 / 952 | M | A3-COMMON-003 | whole/全文 |
+| §12.43 UB-P6 | 954 / 953 | S | A6-COMMON-003 · A4-COMMON-008 | 1. migration including error atomicity/迁移含错误原子性 · 2. revised multiplicity/修订后的重数 |
+| §12.44 PE-P1 | 965 / 964 | M | A2-COMMON-004 | whole/全文 |
+| §12.44 PE-P2 | 966 / 965 | M | A5-COMMON-004 | whole/全文 |
+| §12.44 PE-P3 | 967 / 966 | M | A3-COMMON-003 | whole/全文 |
+| §12.44 PE-P4 | 968 / 967 | M | A3-COMMON-008 | whole/全文 |
+| §12.44 PE-P5 | 969 / 968 | M | A6-COMMON-007 | whole/全文 |
+| §12.44 PE-P6 | 970 / 969 | S | A4-NAS-002 · A3-COMMON-009 · A3-COMMON-012 | 1. per-key order and limits/逐键顺序和上限 · 2. bounded skip, outer errors and idempotence/有界忽略、外层错误和幂等 · 3. raw charges/原始计费 |
+| §12.45 ES-P1 | 981 / 980 | M | A6-COMMON-001 | whole/全文 |
+| §12.45 ES-P2 | 982 / 981 | M | A2-COMMON-004 | whole/全文 |
+| §12.45 ES-P3 | 983 / 982 | M | A3-COMMON-006 | whole/全文 |
+| §12.45 ES-P4 | 984 / 983 | M | A3-COMMON-008 | whole/全文 |
+| §12.45 ES-P5 | 985 / 984 | M | A6-COMMON-003 | whole/全文 |
+| §12.45 ES-P6 | 986 / 985 | S | A4-COMMON-008 · A4-NAS-002 · A3-COMMON-009 | 1. revised cases and common domain/修订域及共同域 · 2. directional limits/方向上限 · 3. unaffected regions/无关区域 |
+| U1 NI NI-P1 | 179 / 183 | M | A5-COMMON-004 | finite closure and ambiguity rejection/有限闭包与歧义拒绝 |
+| U1 NI NI-P2 | 180 / 184 | M | A2-COMMON-004 | effective call equivalence including provenance/含溯源的有效调用等价 |
+| U1 NI NI-P3 | 181 / 185 | S | A3-COMMON-006 · A3-COMMON-008 | 1. exact region both ways/双向精确区域 · 2. no invented items/不虚构项 |
+| U1 NI NI-P4 | 182 / 186 | S | A4-NAS-016 · A3-COMMON-009 · A3-COMMON-013 | 1. send domain and receive policy/发送域及接收策略 · 2. bounded skip and errors/有界跳过与错误 · 3. exact vs normalized/精确与规范往返 |
+| U1 NI NI-P5 | 183 / 187 | S | A6-COMMON-009 · A6-COMMON-004 | 1. shared vs inline identity and progress/共享与内联身份和进展 · 2. budget and failure atomicity/预算与失败原子性 |
+| U1 NI NI-P6 | 184 / 188 | M | A8-COMMON-001 | actual class, presence and choice identity/实际类、存在性和选择身份 |
+| U1 NI NI-P7 | 192 / 196 | M | A2-COMMON-004 | derive fixed boundary without old layout/独立于旧布局推导定界 |
+| U1 NI NI-P8 | 193 / 197 | S | A4-NAS-016 · A3-COMMON-009 | 1. independent directions and reserved values/独立方向及保留值 · 2. malformation and retained evidence/畸形及保留证据 |
+| U1 NI NI-P9 | 194 / 198 | S | A4-COMMON-008 · A3-COMMON-013 | 1. changed exits, errors and budgets/出口、错误及预算差异 · 2. normalized vs raw/规范与原始关系 |
+| U1 NI NI-P10 | 198 / 202 | S | A3-COMMON-009 · A4-NAS-002 | 1. same offset and residual budget, charge once/原偏移和余量、只计费一次 · 2. optional recovery eligibility and exclusions/可选恢复授权及排除 |
+| U1 NI NI-P11 | 204 / 208 | S | A3-COMMON-006 · A6-COMMON-007 · A6-COMMON-006 | 1. unique measurement/唯一计量 · 2. representable emission or conflict/可表示写出或冲突 · 3. exact decode or atomic failure/精确读取或原子失败 |
+| U1 NI NI-P12 | 208 / 212 | S | A4-NAS-012 · A7-COMMON-003 · A3-COMMON-008 | 1. direction and unsupported keys/方向及不支持键 · 2. error and budget transfer/错误与预算迁移 · 3. phase monotonicity and progress/阶段单调及进展 |
+| U1 NI NI-P13 | 212 / 216 | M | A3-COMMON-009 | proven recovery endpoint and same remaining state/已证恢复终点及同一剩余状态 |
+| U1 NI NI-P14 | 217 / 221 | S | A6-COMMON-004 · A7-COMMON-005 | 1. prefix costs, peaks and fusion/前缀费用、峰值与融合 · 2. first fault location and priority/首错位置和优先级 |
+| U1 NI NI-P15 | 218 / 222 | S | A7-COMMON-005 · A8-COMMON-002 · A7-COMMON-009 · A3-COMMON-013 | 1. inject after staging, recovery and successor, retain work and peaks/暂存、恢复及后继后注入失败并保留工作量和峰值 · 2. publish view and cursor together or whole buffer/视图与游标同时发布或整缓冲发布 · 3. fresh retry isolated/新预算重试隔离 · 4. projection vs replay/投影与回放 |
+| U1 NI NI-P16 | 224 / 228 | M | A4-NAS-006 | unchanged codec observations under session changes/会话变化不改编解码观察 |
+| U1 NI NI-P17 | 229 / 233 | M | A4-NAS-006 | procedure only, prefix snapshots, staged effects, ordered checks, rollback, delayed correction and cross-list dependencies/仅过程层，前缀快照、暂存效果、有序检查、回退、延迟纠正及跨列表依赖 |
+| U1 NI NI-P18 | 230 / 234 | M | A3-COMMON-009 | nested recovery authorization, progress and diagnostics/嵌套恢复授权、进展及诊断 |
+| U1 NI NI-P19 | 231 / 235 | S | A3-COMMON-012 · A7-COMMON-005 | 1. translate peaks and retain ownership/峰值换算与保留归属 · 2. first denied prefix, unwind and no publication/首个拒付前缀、撤销及无发布 |
+| U1 NI NI-P20 | 240 / 244 | M | A3-COMMON-015 | attainable lengths and disjoint reconstruction/可达长度及互斥重建 |
+| U1 NI NI-P21 | 241 / 245 | S | A6-COMMON-007 · A6-COMMON-004 | 1. selected lengths and shared bits once/选中长度及共享位只计一次 · 2. charges and commit/计费和提交 |
+| U1 NI NI-P22 | 242 / 246 | S | A6-COMMON-006 · A6-COMMON-004 | 1. bounded decode, suffix and recovery/受界解码、后缀及恢复 · 2. first denied prefix/首个拒付前缀 |
+| U1 NI NI-P23 | 243 / 247 | S | A6-COMMON-003 · A4-COMMON-008 | 1. fixed-policy omission preserves observations/固定策略下省略保义 · 2. four revision regions, diagnostics and adjacency witness/修订四域、诊断及相邻见证 |
+| U1 NI NI-P24 | 248 / 252 | M | A3-COMMON-015 | remove tested premise and witness maximum/撤除待证前提并见证最大值 |
+| U1 NI NI-P25 | 253 / 257 | M | A3-COMMON-008 | joint guards, ownership and count progress/联合守卫、归属及计数进展 |
+| U1 NI NI-P26 | 254 / 258 | S | A4-NAS-002 · A4-NAS-016 · A3-COMMON-009 · A3-COMMON-008 | 1. skip policy and evidence order/跳过策略与证据顺序 · 2. reject excess send before publication/发布前拒绝超量发送 · 3. first fault and sibling cursor/首错及同级游标 · 4. retained prefix vs physical items/保留前缀与物理项 |
+| U1 NI NI-P27 | 255 / 259 | S | A6-COMMON-003 · A4-COMMON-008 · A8-COMMON-001 · A6-COMMON-004 | 1. fixed corrected Profile expansion/固定修正后Profile的展开 · 2. changed directional domains and exclusions/方向差异域与排除 · 3. Python identity/Python身份 · 4. failure, budget and diagnostics/失败、预算及诊断 |
+| U1 NI NI-P28 | 260 / 264 | S | A3-COMMON-016 · A6-COMMON-008 | 1. unique record or explicit unknown/唯一记录或明确未知 · 2. specialized predicates equivalent/特化谓词等价 |
+| U1 NI NI-P29 | 265 / 269 | M | A3-COMMON-015 | both inclusions with legal predecessors, soundness only for bounds/合法前驱双向包含，上界仅证可靠 |
+| U1 NI NI-P30 | 266 / 270 | S | A4-NAS-002 · A3-COMMON-009 · A3-COMMON-008 | 1. evidence and scope/证据与范围 · 2. cursor isolation and atomicity/游标隔离及原子性 · 3. counts, truncation and monotone cost/计数、截断与成本单调 |
+| U1 NI NI-P31 | 267 / 271 | S | A6-COMMON-003 · A4-COMMON-008 · A6-COMMON-006 · A6-COMMON-007 | 1. same Profile transformation/同Profile转换 · 2. changed policy counterexamples and actions/修订反例与处置 · 3. receive including failure priority/接收含首错 · 4. send including failure priority, Rust pending/发送含首错，Rust待证 |
 
 ---
 

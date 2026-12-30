@@ -16,8 +16,8 @@
 <text x="26" y="470.625" text-anchor="start" fill="#5C6C65" font-size="7.5" font-weight="400">JIESHENG    /    Codec proof plan     ·     Draft     ·     2026-12-30</text>
 <text x="934" y="470.625" text-anchor="end" fill="#5C6C65" font-size="7.5" font-weight="400">Proof obligations, not verified results</text>
 <rect x="26" y="113" width="197" height="68" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
-<text x="124.5" y="142.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Source model S</text>
-<text x="124.5" y="158.115" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">All exits and costs</text>
+<text x="124.5" y="142.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Independent source model S</text>
+<text x="124.5" y="158.115" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">Success, rejection, recovery, cost</text>
 <rect x="263" y="113" width="197" height="68" fill="#EAF1F4" stroke="#789581" stroke-width="0.75"/>
 <text x="361.5" y="142.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">CoreSyntax IR</text>
 <text x="361.5" y="158.115" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">All exits and costs</text>

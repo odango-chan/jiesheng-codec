@@ -663,7 +663,51 @@ MustOKΓ ⊆ AllOKₛ ⊆ SomeOKₛ ⊆ MayOKΓ
 
 The left inclusion follows from representation, nonemptiness and exclusion of failure for required successes. The right follows from authorization of every success. The middle uses nonemptiness. The endpoints coincide only when the protocol settles success versus failure for every input. Even equal sets can hide a wrong value or lost sibling, which still violates §5.5.
 
-**Names used in the plan.** MapOK abbreviates the representation, range, responsibility and projection conditions above. Reverse is the displayed reverse coverage condition. Conforms is the forward conjunction at one delegated-to-source input, including both nonemptiness clauses and universal inclusion. Prove the budget clause separately for each supported budget. These names introduce no independent interpretation.
+#### What the A4 predicates quantify over
+
+Fix Γ, the interface and the representation convention before choosing S. For each direction partition IΓ by responsibility into JΓ and the named other entry domains Bᵣ. Record a disposition and evidence obligation for every excluded source request in Xₛ and every Bᵣ request. The interface inventory supplies the complete alias relation Alias, including requested choices, and the required observation coordinates F. Write in and out for independent readings of those coordinates on the two sides, modulo only the approved equivalences above. Include all §6 exits and, for budgeted observations, §7 usage.
+
+```text
+MapOK(S,Γ,M,π) ≡ ∀ d.
+    IΓ(d) = JΓ(d) ⊎ ⨆ᵣ Bᵣ(d)
+  ∧ Xₛ(d) ⊆ Vₛ(d) ⊆ Uₛ(d)
+  ∧ (∀ z ∈ Xₛ(d) ∪ ⋃ᵣ Bᵣ(d). z ∈ dom(disposition_d))
+  ∧ M_d = Alias_d ⊆ JΓ(d) × (Vₛ(d) ∖ Xₛ(d))
+  ∧ (∀ (u,v) ∈ M_d. inΓ(d,u) = inₛ(d,v))
+  ∧ (∀ o ∈ Exitsₛ(d). ∃! y. π_d(o) = y
+       ∧ ∀ f ∈ F(d). outΓ(f,y) = outₛ(f,o))
+Reverse(S,Γ,M) ≡ ∀ d. Vₛ(d) ∖ Xₛ(d) ⊆ range(M_d)
+Conforms(S,Γ,M,π,d,u) ≡ M(d,u) ≠ ∅ ∧
+  ∀ v ∈ M(d,u). Outₛ(d,v) ≠ ∅ ∧ π_d[Outₛ(d,v)] ⊆ AllowΓ(d,u)
+```
+
+Use tagged domains for distinct entry types. Exitsₛ covers the declared observable exit space, including errors. A coordinate that is inapplicable has an explicit absence tag. The correspondence must be justified independently of success. A8 checks that actual calls implement it.
+
+**Which budget?** Let Rₛ contain exactly the required source calls (d,u,v) with u in JΓ(d) and v in M(d,u), including mandatory rejections. A commitment T fixes a nonempty set of realizable policies, admissible delegate environments, cost version, supported budgets B and whether one budget is promised for all calls. Quantify over every committed policy σ and environment e. Never select σ again per call. For given c in Rₛ, t is the independently derived logical trace of (d,v) in that context. Require a trace and check every permitted trace.
+
+```text
+Reach(σ,e,R,B) ≡ R ≠ ∅ ∧ B ≠ ∅ ∧ ∀ c ∈ R. ∃ Q ∈ B. Enoughσ,e(c,Q)
+Uniform(σ,e,R,B) ≡ Reach(σ,e,R,B) ∧ ∃ Q ∈ B. ∀ c ∈ R. Enoughσ,e(c,Q)
+Enoughσ,e(c,Q) ≡ Tr(c) ≠ ∅ ∧ ∀ t ∈ Tr(c). Need(t,final) ≤ Q
+Cut(t,Q) = full(t)                       if Need(t,final) ≤ Q
+         = denied(t,j)                   otherwise
+j = min { i | Need(t,i) ≰ Q }
+Budget(S,Γ,σ,e,c,Q) ≡ Tr(c) ≠ ∅
+  ∧ Obsₛ(σ,e,c,Q) = { Cut(t,Q) | t ∈ Tr(c) }
+  ∧ ∀ o ∈ Obsₛ(σ,e,c,Q). UsageOK(usage(o),Q) ∧ FrameOK(o)
+```
+
+Tr uses σ and e fixed above. Need includes peak and cumulative prefixes (§16.3). full includes logical disposition and usage. denied returns ResourceExhausted at the first unpaid event, keeping the paid prefix and diagnostic location, without executing that event or publishing partial output. A prior terminal rejection ends the trace. Derive Obsₛ from budgeted §4 rules independently of Cut. Also enforce each promised minimum service level by requiring Enough at each advertised sufficient Q.
+
+```text
+Service(S,Γ,T) ≡ Policies(T) ≠ ∅ ∧ Envs(T) ≠ ∅
+  ∧ ∀ σ ∈ Policies(T), e ∈ Envs(T).
+      Reach(σ,e,Rₛ,B) ∧ (single(T) ⇒ Uniform(σ,e,Rₛ,B))
+    ∧ ∀ c ∈ Rₛ, Q ∈ B. Budget(S,Γ,σ,e,c,Q)
+        ∧ (promised(T,c,Q) ⇒ Enoughσ,e(c,Q))
+```
+
+A4-COMMON-010 uses the declared source envelope. For A7-COMMON-011 apply the same quantifiers to RequiredCalls (including Load and prescribed rejection) and actual PlatformBudgets on **each** fixed platform. Use its load schedule and the actual binding of calls. For a promise shared across environments, move the single configuration witness outside the environment quantifier. A configuration covering multiple call kinds supplies its own budget for each kind. Never pool platforms. An empty scope yields no service claim.
 
 ## 6. Rejection and error semantics
 
@@ -818,6 +862,40 @@ C(n,k) ≡ ∀ a. Pre(n,k,a) ⇒
 ```
 
 For each parent rule require exhaustive guards, frame-compatible entry to every invoked child, transfer from **every** child exit to its rule successor or terminal clause, and well-founded internal steps. Require construction of a derivation for each declared alternative under its own guard and comparison back to the same rule. Inactive paths have no child effects. A failed child never commits. Only a distinct authorized enclosing action may recover. Administrative steps cannot choose an outcome by consulting a future value.
+
+#### The induction step · A3-COMMON-001
+
+Suppose a field returns at bit 11. Starting the next field at bit 8 can satisfy both field contracts in isolation. The parent has to pass **that exit**, including its offset and charges, to the next field.
+
+Fix direction, bindings, delegate assumptions and mode (logical or a given budget). A configuration c = (n,k,a) carries the rule phase, continuation stack and state. Write Entry(c) for Pre(n,k,a), Runs(c) for the runs above with k explicit and Post(c,ρ) for their exit test. C₀(c) is the consequent in C for this state. Decompose §4 at one control transfer. An action either ends with a finite trace t or emits a finite prefix p and goes to b. A call pushes its return point. Return, iteration, local steps, propagation and recovery are transfers too. Pending checks travel in k.
+
+Let Act(c) enumerate the enabled rule instances, including every response and alternative. First(c) independently unfolds the first step of the operational relation, retaining action labels. A stuck state has no step. Link(c,p,b) checks the exact state update, §8.2 frame and §7 charge prefix. On failure it checks rollback before any authorized recovery. The operator · joins traces, translating offsets and peak baselines.
+
+```text
+Calls(c) = { (p,b) | next(p,b) ∈ Act(c) }
+Local(c) ≡ Act(c) = First(c) ≠ ∅
+  ∧ (∀ end(t) ∈ Act(c). Post(c,t))
+  ∧ (∀ (p,b) ∈ Calls(c). Entry(b) ∧ Link(c,p,b)
+       ∧ ∀ ρ. Post(b,ρ) ⇒ Post(c,p·ρ))
+Rank(c) ≡ ∀ (p,b) ∈ Calls(c). μ(b) ≺ μ(c)
+C₀(c) ≡ Runs(c) ≠ ∅ ∧ ∀ ρ ∈ Runs(c). Finite(ρ) ∧ Post(c,ρ)
+```
+
+Equality of steps includes both directions of trace construction. Every end or next followed by any maximal suffix is a run, and every maximal run factors this way. Check this by unfolding the corresponding §4 rule, including failure. An unlisted branch, a guessed future value or a transfer without a rule invalidates Local.
+
+Choose **one** well-founded order and μ for the entire machine. For example, give pending tasks well-founded ranks and order their finite multiset by replacing one rank with finitely many strictly smaller ranks. A sequence must account for its suffix before calling the first child. A loop task can use a lexicographic rank (static nesting level, remaining count or bounded extent, phase). Both the body and the next iteration must be smaller than the task they replace. Charge return work to an explicit pending task. Check each transition, including a zero-width step or a failed recovery. A reset to a larger phase requires a decrease earlier in the tuple. If this ranking fails, exhibit another one or leave Rank open.
+
+**Conditional lifting lemma.** If every entry satisfies Local and Rank, every entry satisfies C₀. Induct on μ. There is a first action. An end has the required postcondition. For each transfer, Entry and strict decrease give a nonempty set of finite, valid suffixes by induction. Prefixing constructs a run for every enabled choice. Conversely, factor any maximal run at its first action. Its suffix is finite by the same induction and Link and the postcondition implication give the parent exit. Quantify over a to recover C(n,k). This argument still requires a Local and Rank proof for each constructor.
+
+#### Root correspondence · A4-COMMON-011
+
+For every mapped (d,v), including malformed requests, construct the initial configuration c₀ and prove Entry(c₀). Let obs extract the full exit, before protocol projection. Use the logical mode first.
+
+```text
+{ obs(ρ) | ρ ∈ Runs(c₀) } = Outₛ(d,v)
+```
+
+Prove ⊆ by inverting the first rule of each finite run and applying the matching §5 or §6 clause to its subderivations. Prove ⊇ by induction on the independent source derivation, exhibiting the enabled action and joining its premises in order, including all recovery and rejection cases. Repeat with precharge events for each Q against the cut relation in §5.5, fixing the same policy on both sides when applicable. C alone cannot justify the reverse inclusion. A missing case leaves this bridge open.
 
 <a id="effective-occurrence"></a>
 #### Occurrences and recovery

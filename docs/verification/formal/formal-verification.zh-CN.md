@@ -34,6 +34,20 @@
 </details>
 
 每次说“正确”，都要能说清楚是哪个协议版本、哪种角色、哪个入口、哪个方向。评审记录还要写明语言版本、支持的输入、表示方法、必须观察的差异、计费规则、外部假设和排除项。涉及具体文件或安装包时，记下对应的构建版本。前提变了，就要复查受影响的结论，或证明这次变动没有改变它们的含义。
+<details>
+<summary>公式里的符号怎么读？</summary>
+
+| 符号 | 含义 |
+|---|---|
+| Γ、L、P、T | 本次协议范围、语言、支持的 Profile 和服务承诺 |
+| t、S、D | 含导入的源文件、解释出的模型、发布的计划 |
+| WF、SourceWF、PlanWF | 语言能否写出、Profile 是否支持、计划是否良构 |
+| u、v、M、π | 协议请求、源端请求、两者的对应、结果投影 |
+| Allow、Out | 标准允许哪些结果、源模型给出哪些结果 |
+| σ、Q、Runσ | 绑定策略、预算、在两者约束下的执行 |
+| X、K、R | 生效的值、终点和保留证据 |
+
+</details>
 
 [简版证明思路](reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md) · [数学定义与语义合同](../../design/schema/semantic-contracts.zh-CN.md) · [证明义务和证据台账](traceability/TRACEABILITY.md#assurance-map)
 
@@ -98,17 +112,16 @@ $$
 
 ### 如何从子项推出父结构的保证
 
-沿用[语义合同 §8.4](../../design/schema/semantic-contracts.zh-CN.md#constructor-lift)。用 $C(n,k)$ 表示节点 $n$ 在后续处理为 $k$ 时应满足的合同。Local 检查父规则是否覆盖所有情况、前后步骤能否接上。Rank 检查循环是否一定结束。Calls 列出可能调用的子项及其后续处理，包括恢复路径。横线上方的条件都成立，才可推出下方的合同。
+把当前节点、接下来要做的事和状态合在一起，记作 $c$。入口合法时，$C_0(c)$ 表示至少有一条推导，且每条最大推导都在合规出口结束。[语义合同 §8.4](../../design/schema/semantic-contracts.zh-CN.md#constructor-lift) 给出了三个前提的定义。Local 检查当前这一步。Calls 列出所有可能的转移，每项包含轨迹前缀 $p$ 和下一配置 $b$。Rank 要求每次转移都严格降低度量。
 
 $$
 \frac{
-\operatorname{Local}(n,k)\qquad
-\operatorname{Rank}(n,k)\qquad
-\forall (m,h)\in\operatorname{Calls}(n,k),\ C(m,h)
-}{C(n,k)}
+ \operatorname{Local}(c)\quad \operatorname{Rank}(c)\quad
+ \forall(p,b)\in\operatorname{Calls}(c),\ C_0(b)
+}{C_0(c)}
 $$
 
-1. 从最小的字段开始。证明组合结构时，先假定较小的子结构已经满足合同。这个假定要允许任意合法的父状态、后续字段、委托响应和剩余预算。先按源结构高度归纳，再按剩余工作量归纳。准入语法内的递归求值还要证明每次调用都让度量变小。
+1. 把返回和恢复也计入剩余工作。循环会回到同一个节点，不能只看树有多高。要检查剩余次数或区域是否变小，或有限阶段是否更接近结束。正常路径和异常路径必须共用一个良基序。
 2. 每条规则要么给出结果，要么调用更小的子项。对**每种**子项结果，证明它满足下一步的前提，或按规定报错。按顺序合并记录，把偏移和资源峰值换算到父级。返回时核对无关位没变、作用域已恢复。失败时逐层撤销，直到获准处理错误的位置或根节点。
 3. 倒过来检查每条推导的第一步有没有规则依据，再正向为每种生效情形构造推导。走到半途无法继续时，必须给出规定的错误，或证明这条路径不可能出现。这样才分别证明有结果、所有路径都安全、所有路径都会结束。
 
@@ -161,25 +174,26 @@ $$
 
 如果两个请求用了同一种表示，这种表示的每个结果就要同时满足两边的要求。还要反过来，从公开接口逐项查回协议。多出来的入口，是扩展、非法输入还是有理由排除？不查这一步，就可能放过协议禁止的请求。
 
-### 最后要证明哪句话？
+### 语言写得出来，这个 Profile 就一定能用吗？
 
 MapOK 检查输入、输出的对应关系和责任分工。Reverse 就是刚才的反查。$I_\Gamma$ 包括所有必须给出处置的请求，其中交给声明处理的部分记作 $J_\Gamma$。其余请求也要有去向，例如某些非法请求必须在入口直接拒绝。A4 查分工，A8 查入口是否真的照做。不能把两边都处理不了的必需值划掉。
 
-读公式时先看最左边的 $\exists S$。**先选定一份声明，再检查两个方向的所有输入。** WF 要求能拿出 A2 所说的合法源文件。Budget 比较每种支持预算 $Q$ 下的处置和用量。Reach 另问一句，究竟有没有一个够用的预算？
+例如，语言允许声明一种委托，当前 Profile 却可能不支持它。固定 M 和 π，方向取发送和接收。此处的语言语义沿用已固定的解释环境，暂不要求加载器支持。第一问只看能不能用一份合法声明满足这个范围的协议要求。第二问还要**同一份声明**满足 Profile P 的支持条件和服务承诺 T。两者都还没有证明加载器真的能读对。
 
 $$
 \begin{aligned}
-\exists S\colon {} &\operatorname{WF}(L,S)\land\operatorname{MapOK}(S,\Gamma)\\
-&{}\land\operatorname{Reverse}(S,\Gamma)\land\operatorname{Reach}(S,\Gamma)\\
-&{}\land\forall d\in\{\mathrm{Encode},\mathrm{Decode}\},\ \forall u\in J_\Gamma(d)\colon\\
-&\quad\bigl(\operatorname{Conforms}(S,\Gamma,d,u)\\
-&\qquad{}\land \forall Q\in\mathrm{Supported},\ \operatorname{Budget}(S,\Gamma,d,u,Q)\bigr).
+F(S) &\equiv \operatorname{WF}(L,S)\land\operatorname{MapOK}(S,\Gamma,M,\pi)\\
+ &\quad\land\operatorname{Reverse}(S,\Gamma,M)\\
+ &\quad\land\forall d,\ u\in J_\Gamma(d).\ \operatorname{Conforms}(S,\Gamma,M,\pi,d,u)\\
+\operatorname{Expressible}(\Gamma,L)&\iff \exists S.\ F(S)\\
+\operatorname{Supported}(\Gamma,L,P,T)&\iff \exists S.\ F(S)\land\operatorname{SourceWF}(P,S)\\
+ &\qquad\qquad\land\operatorname{Service}(S,\Gamma,T).
 \end{aligned}
 $$
 
-**为什么单列 Reach？** 假如支持的预算集合为空，“每种支持预算都通过”在逻辑上仍然成立。为避免这种情况，在调用前先给出可行策略和计费顺序。对每个承诺的策略、每种写法、每种符合合同的委托环境，逐次证明必需调用有够用的预算。如果承诺一套配置能跑全部调用，还要找出同一套配置。A7-COMMON-011 再按 §16.3 核验实际平台，包括加载和规定拒绝。
+**调用真的能完成吗？** [语义合同 §5.5](../../design/schema/semantic-contracts.zh-CN.md#domain-coverage) 中的 Service 对每种支持预算 Q 核对首个拒付点（Budget），并要求每个必需调用都有够用的预算（Reach）。调用集或预算集为空都不通过。假设两个调用分别要 (2,1) 和 (1,2)，平台也只有这两套配置。分别都够用，却找不到一套通用配置（Uniform）。A4-COMMON-010 查声明的预算范围。A7-COMMON-011 再按语义合同 §16.3 逐平台查实，包含加载和规定拒绝。
 
-A4-COMMON-010 和 A4-COMMON-011 分别检查预算可达性与 A3 根入口。这里不能假设平台已经验证通过。
+A4-COMMON-011 另查初态与全部结果是否逐一对应到 A3 推导。
 
 ### 怎样发现漏项 · A4-COMMON-003
 
@@ -193,12 +207,21 @@ A4-COMMON-010 和 A4-COMMON-011 分别检查预算可达性与 A3 根入口。�
 
 假设有个可选字段。证明“字段出现时能读对”，并不能说明“不出现时也能读对”。只有证明它不可能缺席，或已有其他证明完整覆盖缺席的情形，才能少查这一支。
 
-![图 18 · 漏掉一个分支，为什么不能关闭父目标？](../../assets/verification/formal/18-branches.zh-CN.svg)
+![补充图 18 · 漏掉一个分支，为什么不能关闭父目标？](../../assets/verification/formal/18-branches.zh-CN.svg)
 
-把原问题的前提记作 $H$，结论记作 $G$。第 $i$ 个子问题有自己的前提 $H_i$ 和结论 $G_i$。对原问题中任意一组变量，都要证明下面这条推论。子问题新增的变量只在该子问题内量化。核对代换、新变量和见证的适用范围。新增假设必须能从原前提推出，否则另行证明。
+任取一组共享变量的值。$\mathcal D=((H_i,G_i))_{i\in I}$ 是有限组分支条件和子结论。**Split** 要留下两份证明。第一份说明每个满足 $H$ 的输入都落入某个分支。第二份说明在该分支下，子结论足以还原完整的 $G$。还要按第二个式子逐一证明子结论。局部变量只在各自的目标中量化。
 
 $$
-\left(\bigwedge_i (H_i \Rightarrow G_i)\right)\Rightarrow (H \Rightarrow G).
+\begin{aligned}
+\operatorname{Split}(H,G,\mathcal D)\ \iff\
+ &\left(H\Rightarrow\bigvee_{i\in I}H_i\right)\\
+ &{}\land\bigwedge_{i\in I}\left((H\land H_i\land G_i)\Rightarrow G\right).
+\end{aligned}
+$$
+
+$$
+\frac{\operatorname{Split}(H,G,\mathcal D)\qquad
+ \forall i\in I.\ (H\land H_i)\Rightarrow G_i}{H\Rightarrow G}
 $$
 
 | 规则 | 必需的连接证明 |
@@ -207,12 +230,25 @@ $$
 | 见证 | 构造共同表示或结果，再在其上检查全部合取项。不相容的独立见证不可拼接。全称包含要取任意结果，含失败。 |
 | 投影 | 在共享键和共同父区约束下证明无损重组，否则保留完整关系。两张表分别能放下，合起来可能溢出。两位各可取 0 或 1，不能推出 01 属于 {00,11}。 |
 | 组合 | 在精确路径实例化 A3，提供子前提、跨字段不变量及所有返回或失败后继。环依赖须有递减归纳或已证基础及归纳步的联合不变量。 |
+| 合取与析取 | 合取在同一分支里证明全部分量。析取须在每个覆盖区证明至少一个选项。必需行为不能降为任选。 |
+| 量词 | 全称引入任意新变量，存在给出只依赖先前变量的见证。先绑定 S、M、π、策略和约定的统一配置，再分支。 |
+| 预算和失败 | 对任意 Q 分足额和首次拒付。沿每个出口检查成功、拒绝、恢复和恢复失败。先发生的终止错误没有后续扣费。 |
 
 ### 怎样把局部证明拼回去 · A4-COMMON-005
 
 任取一个输入，先找到覆盖它的情形。用这部分的证明说明它至少有一种表示。接着换成**任意一种表示**，证明它有结果，再对**任意一个结果**核对全部生效规则。反查和预算也要分别走完。中途不能换声明、换映射、换假设或换比较标准。
 
-从最小的子问题开始，在各自的前提下检查证明。每往上一层，就把已证子结论代入拆分时保存的推论。按证明树高度归纳，最后拿推回来的式子和最初存下的式子逐项对照，只允许给约束变量改名。用到归纳假设时还要检查度量确实变小。把完成的任务数加起来，替代不了这一步。
+**这条规则为什么成立？** 假定 H 成立。由覆盖性取一个 i，代入该分支的证明得到完整 Gᵢ，再用对应的连接条件推出 G。没有任何分支时，必须证明 H 不可能成立。比如 x 可以取 0 或 1，只列 x = 0 就过不了覆盖检查，哪怕这一支全对。
+
+**生成与重建。** Gen 从原命题开始。叶子原样保存公式和上下文。每次拆分记录父目标、代换、子目标及 Split 的覆盖和连接义务。递归处理子目标，未证的附加条件和未匹配情形都保留为未决叶。循环生成初始、保持、进展和全部出口义务。引用归纳假设必须严格下降。按有限证明树的高度归纳，重建结果与存下的根命题只允许约束变量改名。仍有未决叶时，只能给出带前提的结论。
+
+$$
+\frac{}{\operatorname{Gen}(P,\{P\})}\qquad
+\frac{\forall i.\ \operatorname{Gen}((H\land H_i)\Rightarrow G_i,L_i)}
+{\operatorname{Gen}(H\Rightarrow G,\{\operatorname{Split}(H,G,\mathcal D)\}\cup\bigcup_i L_i)}
+$$
+
+这里 P 代表一个命题，L 代表一组义务。Gen(P,L) 表示证明 L 就能推出 P。即使公式相同，也按路径区分。第一条规则原样留下 P，第二条把 Split 本身也列入义务。删掉一个分支不会自动结案，所有叶子和附加条件都要有证明。
 
 <details>
 <summary>图 09 · 局部证明如何严格推出整体符合性？</summary>
@@ -223,14 +259,14 @@ $$
 
 人工证明要写出别人能复核的步骤。外部假设要带着责任方和适用范围写进结论。求解器超时、分支未决、委托前提没有依据，依赖它们的结论都要保留。一个反例就能推翻全称命题，一个通过的样本却只能说明这个样本。
 
-### 一份声明通过，能说明语言够用吗？ · A4-COMMON-006
+### 固定 Γ 下的相对可表达性 · A4-COMMON-006
 
-在约定的范围内可以。刚才核验的那份合法源文件，本身就是“这门语言写得出来”的证据。它同时覆盖全部入口、收发两个方向，以及合法、非法和异常输入。结论只适用于这次的 $\Gamma$，不能外推到任意声明或别的协议。反过来，一份声明失败，也可能只是选错了写法。要说语言缺少表达能力，还得排除约定下所有允许的写法和组合。
+刚才核验的那份合法源文件，本身就是“这门语言写得出来”的证据。它同时覆盖全部入口、收发两个方向，以及合法、非法和异常输入。结论只适用于这次的 $\Gamma$，不能外推到任意声明或别的协议。反过来，一份声明失败，也可能只是选错了写法。要说语言缺少表达能力，还得排除约定下所有允许的写法和组合。
 
 <details>
-<summary>图 10 · 为什么同一份合法声明就足以证明语言够用？</summary>
+<summary>图 10 · 在给定范围 Γ 内，一份声明能说明什么？</summary>
 
-![图 10 · 为什么同一份合法声明就足以证明语言够用？](../../assets/verification/formal/10-witness.zh-CN.svg)
+![图 10 · 在给定范围 Γ 内，一份声明能说明什么？](../../assets/verification/formal/10-witness.zh-CN.svg)
 
 </details>
 
@@ -295,9 +331,9 @@ $$
 
 假设声明允许甲、乙两种编码，优化后的计划只剩甲。即使所有测试刚好都选了甲，编译仍然丢掉了乙。下图每条双向箭头都要查两遍。原来允许的行为一个都不能少，原来不允许的行为一个也不能多。
 
-![图 12 · 从源模型到执行计划，哪些选择必须保留？](../../assets/verification/formal/12-compilation.zh-CN.svg)
+![图 12 · 从独立源模型到计划，哪些成功、拒绝、恢复和代价必须保留？](../../assets/verification/formal/12-compilation.zh-CN.svg)
 
-依据[§16.4](../../design/schema/semantic-contracts.zh-CN.md#compilation-equivalence)，对 SourceContract → CoreSyntax IR 和 IR → 每个 ProfilePlan 分别构造正反向推导模拟。对降级规则与计划 DAG 归纳，以出现位置及后继为索引。匹配入口身份、绑定、出处、结果、拒绝、恢复、首错和可观察计费前缀。共享节点、融合检查及策略预计算等优化均须保持双向模拟。从 {A,B} 丢掉 B 即使执行总选 A 也违反等价。A6 传递 A3 含义，协议符合性仍归 A4。
+依据[语义合同 §16.4](../../design/schema/semantic-contracts.zh-CN.md#compilation-equivalence)，对 SourceContract → CoreSyntax IR 和 IR → 每个 ProfilePlan 分别构造正反向推导模拟。对降级规则与计划 DAG 归纳，以出现位置及后继为索引。匹配入口身份、绑定、出处、结果、拒绝、恢复、首错和可观察计费前缀。共享节点、融合检查及策略预计算等优化均须保持双向模拟。从 {A,B} 丢掉 B 即使执行总选 A 也违反等价。A6 传递 A3 含义，协议符合性仍归 A4。
 
 ## A7 · Rust 一次调用到底该返回哪一个结果？
 
@@ -312,7 +348,7 @@ $$
 
 </details>
 
-在量化调用**之前**绑定[运行时](../../design/generic-codec/rust-runtime.zh-CN.md#policy-refinement)、构建、配置、成本版本及可实现策略 σ。按[§16.3](../../design/schema/semantic-contracts.zh-CN.md#execution-adequacy)逐输入证明预算充足时达到合法成功或规定错误。对每种支持预算比较首个拒付、此前可判断的错误、峰值及累计用量、回滚与发布。证明充足预算确实可达。策略不能用来猜测歧义解码。
+在量化调用**之前**绑定[运行时](../../design/generic-codec/rust-runtime.zh-CN.md#policy-refinement)、构建、配置、成本版本及可实现策略 σ。按[语义合同 §16.3](../../design/schema/semantic-contracts.zh-CN.md#execution-adequacy)逐输入证明预算充足时达到合法成功或规定错误。对每种支持预算比较首个拒付、此前可判断的错误、峰值及累计用量、回滚与发布。证明充足预算确实可达。策略不能用来猜测歧义解码。
 
 把缓冲区、游标、帧、掩码、事实、循环下标及待提交写入关联到计划状态。证明初始化、同一 σ 下的步骤模拟、静默步递减以及**全部**最大路径的终止观察一致。另核对 Load、分配、受检算术、别名、panic 边界、隔离和并发。不能在失败后改挑另一个允许结果。条件往返要求两方向的域、规范化及保留前提相容。
 
@@ -345,6 +381,8 @@ X 里放生效的值，K 只记读到哪里，R 留下需要保留的原始信�
 ![图 15 · 两条证明路径在什么条件下可以合并？](../../assets/verification/formal/15-delivery.zh-CN.svg)
 
 逐平台将安装 wheel、ABI、依赖及生成模块追到评审构建及加载工件。核验 FFI 生命周期、所有权、异常转换、预拒绝、资源限制及原子性。每次调用追到同一 A4 见证，把表示全覆盖、A5 准入、A6 等价、A7 进展与模拟同 A4 包含组合。每份支持声明分别核验。缺环则结论止于最后有据对象。
+
+**交付合成命题 · A8-COMMON-004（待证）。** 固定安装包、平台和配置。若同一受支持见证满足 A4，且 A5–A8 的上述义务均成立，则每个约定调用在每个支持预算下都安全终止。足额时，加载按准入规则发布或拒绝，收发结果属于对应的允许集，入口预拒绝按其合同返回。不足时保留首次拒付及已付前缀，失败不发布部分结果。推导时从真实调用沿 A8 映射到 A7 固定策略，借 A6 的双向保持及 A5 的绑定回到 A4，再用包含式得到协议结论。
 
 ## 这些证据能说明什么？
 
@@ -398,7 +436,7 @@ X 里放生效的值，K 只记读到哪里，R 留下需要保留的原始信�
 
 ## 按台账编号查证明依赖
 
-图 00–18 取自《结绳 Codec 证明流程图集》，图中文字按本版术语校订。图号只用于查图。需要核对证明义务编号时，展开下列依赖图。
+图 00–18 取自《结绳 Codec 证明流程图集》，图中文字按本版术语校订。图号只用于查图。需要核对证明义务编号时，展开下列依赖图。 总图和交付图表示证据怎样传递，A1 图还画出了未决项。只有标明“部分直接依赖”的两张图严格按台账的直接依赖连线。全部前提见[台账](traceability/TRACEABILITY.md#assurance-map)。
 
 <details>
 <summary>A0–A8 · 总体依赖</summary>
@@ -436,7 +474,7 @@ flowchart LR
 </details>
 
 <details>
-<summary>A3 · 组合合同</summary>
+<summary>A3 · 组合合同 · 部分直接依赖</summary>
 
 ```mermaid
 flowchart TD
@@ -451,21 +489,21 @@ flowchart TD
 </details>
 
 <details>
-<summary>A4 · 重建原命题</summary>
+<summary>A4 · 重建原命题 · 部分直接依赖</summary>
 
 ```mermaid
 flowchart TD
- A["A1-COMMON-002 · 生效要求"] --> G["A4-COMMON-003 · 生成覆盖"]
+ A["A1-COMMON-001 · 守卫覆盖"] --> G["A4-COMMON-003 · 生成覆盖"]
  B["A3-COMMON-001 · 全部出口"] --> G
- M["A4-COMMON-001 · 表示"] --> G
- G --> D["A4-COMMON-004 · 分解"]
- D --> O["未决叶与假设"]
- D --> F["已证叶或显式前提"]
+ M["A3-COMMON-014 · 因果顺序"] --> G
+ G --> R["A4-COMMON-005 · 核验重建"]
+ D["A4-COMMON-004 · 分解"] --> R
+ P["A1-COMMON-003 · 可实现性"] --> R
  T["A4-COMMON-010 · 充足预算"] --> R
  I["A4-COMMON-011 · 根入口"] --> R
- F --> R["A4-COMMON-005 · 核验重建"]
+ W["A2-COMMON-002 · 保真写法"] --> E
  V["A4-COMMON-002 · 反查"] --> R
- R --> E["A4-COMMON-006 · 表达见证"]
+ R --> E["A4-COMMON-006 · 同一见证"]
 ```
 
 </details>
@@ -488,7 +526,7 @@ flowchart LR
 
 </details>
 
-## 16. 证明与实现设计的阶段边界
+## 证明与实现设计的阶段边界
 
 本证明计划不授予实施权限。阶段决策遵循[通用设计索引](../../design/generic-codec/README.zh-CN.md)、仓库指令和 Owner 的明确决定。
 
