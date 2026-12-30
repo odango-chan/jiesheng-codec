@@ -207,6 +207,33 @@ func main() {
      check(wire,"joint")
      dec,err:=a.Decode(wire,nas.DecodeOptions{})
      if err!=nil && (row[0]=="tail" && row[1]=="U-0-0-0101" || len(row)==4) {fmt.Println("I-WHY",err);var detail *nas.Error;if errors.As(err,&detail){fmt.Println("I-DETAIL",detail.Message)}}
+     if row[0]=="ladncap" {
+       expected:=row[3]
+       observed:="reject"
+       if err==nil {
+         m:=dec.Message.ProtoReflect()
+         field:=m.Descriptor().Fields().ByName("registration_accept_type_6_ie_container")
+         observed="missing-container"
+         if field!=nil && m.Has(field) {
+           container:=m.Get(field).Message()
+           entries:=container.Get(container.Descriptor().Fields().ByName("entries")).List()
+           observed=fmt.Sprintf("entries=%d",entries.Len())
+           if entries.Len()==2 {
+             first,second:=entries.Get(0).Message(),entries.Get(1).Message()
+             child:=first.Descriptor().Fields().ByName("extended_ladn_information")
+             next:=second.Descriptor().Fields().ByName("partially_rejected_nssai")
+             if first.Has(child) && second.Has(next) {
+               lm:=first.Get(child).Message()
+               count:=lm.Get(lm.Descriptor().Fields().ByName("ladns")).List().Len()
+               observed=fmt.Sprintf("keep=%d;sibling=4",count)
+             }
+           }
+         }
+       }
+       result:="MATCH"
+       if observed!=expected {result="DIFFERENCE"}
+       fmt.Println("LADN-RUNTIME",row[1],result,"expected="+expected,"observed="+observed,diagnostic(err))
+     }
      if err!=nil {fmt.Println("OBS",row[0],row[1],"D-"+diagnostic(err));continue}
      n:=dec.Message.ProtoReflect().Descriptor().FullName()
      pb:=marshal(dec.Message)

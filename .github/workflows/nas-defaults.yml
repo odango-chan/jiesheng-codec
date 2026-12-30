@@ -252,6 +252,10 @@ jobs:
           test "$(grep -c '^OBS cag 12-0-.* exact' ../frames.csv.policy)" -eq 2
           grep -Fq 'JOINT-RG 103 map[joint-encode-exact:77 joint-encode-ok:77 joint-ok:77 joint-reject:26]' ../frames.csv.policy
           grep -Fq 'JOINT-RG 526 map[joint-encode-exact:14 joint-encode-ok:14 joint-ok:14 joint-reject:512]' ../tmgi.csv.policy
+          /usr/bin/python3 -u "../../$P/ladn_runtime.py" ../M/gen
+          JOINT=1 JOINTFILE=../M/gen/ladn-runtime.csv ../m-policy ../T/gen/policy.pb ../T/gen/policy.pb ../corpus/testdata/nas-codec/samples.csv > ../ladn-runtime.log
+          grep '^LADN-RUNTIME ' ../ladn-runtime.log
+          test "$(grep -c '^LADN-RUNTIME ' ../ladn-runtime.log)" -eq 24
           for kind in J; do
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
@@ -332,6 +336,7 @@ jobs:
             trial/mbs.log
             trial/combined.log
             trial/differences.log
+            trial/ladn-runtime.log
             trial/pairs.log
             trial/paired.log
             trial/*.policy
