@@ -9,8 +9,10 @@ src,dst=trial/'typed-p',trial/'typed-s'
 sys.path.insert(0,str(src/'gen'))
 import nas_compact_pb2 as c,nas_scalar_pb2 as scalar,nas_links_pb2 as links,wire_p_pb2 as w
 from nascodec.v1 import nas_options_pb2 as n
+datasets={}
 def read(d):
     ds=dp.FileDescriptorSet.FromString((d/'gen/all.pb').read_bytes())
+    datasets[d]=ds
     return {m.name:m for f in ds.file if f.name in files for m in f.message_type}
 def cover(m):
     # A closed, octet-aligned product of mandatory scalar regions.
@@ -104,6 +106,7 @@ for name,m in new.items():
         assert t.value_max_octets==65535 and previous.value_max_octets==65536
         previous.value_max_octets=65535
     assert previous==t,name
+(gen/'restored.pb').write_bytes(datasets[dst].SerializeToString())
 from relation_lsp import py,buf
 py(dst,'M')
 buf(dst,'M')
