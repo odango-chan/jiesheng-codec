@@ -550,7 +550,7 @@ Derive `M(X,p)` from the outgoing branch alone. Its result is inactive, an activ
 | inactive | `Absent` | Emit nothing at p. |
 | inactive | `Present(n)` | `InvalidStructuredValue` even for n=0. |
 | active m | `Absent` or `Present(m)` | Emit m once. |
-| active m | `Present(n)`, n ≠ m | `InvalidLength` or `InvalidCount` at p. |
+| active m | `Present(n)`, n ≠ m | At p use `InvalidLength` for lengths, `InvalidCount` for counts and `InvalidStructuredValue` for constants and other computed values. |
 | failure | any | Preserve the first scheduled error. No assertion can repair overflow or an invalid branch. |
 
 Let `Agree(X,H)` require the successful rows at all bound paths. Define `AdapterEnc(a,o,B) ⇔ ∃ X,H. read_a(o) = (X,H) ∧ Agree(X,H) ∧ EncSpec(P,S,C,X,B)` for fixed P,S,C. Use the same selected representation for measurement and emission. This relation specifies accepted bytes. §6 determines first failure, rollback and budget precedence.
@@ -799,7 +799,7 @@ For i < n restrict the next child to at most `R − t − (n−i−1)·a`. Compu
 
 At i=n return pₙ without probing a sibling. The continuation must uniquely interpret [pₙ,R) and exhaust it under the declared policy. An independently declared exact list end must equal pₙ. A parent ceiling alone does not require pₙ=R. Failure restores the owning checkpoint under §4.7.1. The first failing position and charges survive.
 
-**Encode.** Resolve the alternative independently. Count emitted items, validate D and any observable count assertion, then measure each item and the suffix. Check each narrowing conversion and the full parent equation before publishing. An implicit scalar with no presence information cannot establish a caller assertion. A constant zero never discards supplied items.
+**Encode.** Resolve the alternative independently. Count emitted items, validate D and any observable count assertion, then measure each item and the suffix. Check each narrowing conversion and the full parent equation before publishing. An implicit scalar cannot witness an explicit assignment of zero. With §4.4.1 ImplicitAssertion its nonzero getter must be checked against the emitted count. A constant zero never discards supplied items.
 
 <a id="six-layout"></a>
 ### 4.8 Composition without C7 · PROPOSED

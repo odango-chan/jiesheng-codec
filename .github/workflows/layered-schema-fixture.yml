@@ -61,7 +61,7 @@ jobs:
           import re
           from collections import Counter
           from pathlib import Path
-          
+
           base = Path('docs/verification/formal')
           ledger = base/'traceability/TRACEABILITY.md'
           records = ledger.read_text(encoding='utf-8')

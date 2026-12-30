@@ -120,16 +120,35 @@ def generated(home, files, lib):
     assert req.HasField('authentication_parameter_rand') and not req.HasField('eap_message')
     root = mm.AuthenticationRequest.DESCRIPTOR
     spec = root.GetOptions().Extensions[lib.MESSAGE]
+    def assert_implicit(field, supplied, actual, error):
+        if supplied and supplied != actual:
+            raise ValueError(error, field.full_name)
+        return actual
+
+    def diagnostic(call, category, path):
+        try:
+            call()
+        except ValueError as exc:
+            assert exc.args == (category, 'ca.protocol.nas.v1.'+path)
+            return
+        raise AssertionError('missing failure at '+path)
+
     def header(field, supplied):
         role = field.GetOptions().Extensions[lib.M].wire_role
         value = {lib.EPD: spec.extended_protocol_discriminator, lib.MESSAGE_CODE: spec.message_type_code,
                  lib.PLAIN: 0, lib.SPARE: 0}[role]
-        if supplied and value != supplied:
-            raise ValueError('conflicting header')
-        return value
+        return assert_implicit(field, supplied, value, 'InvalidStructuredValue')
     assert [header(root.fields_by_name[d], getattr(req,d)) for d in
             ('extended_protocol_discriminator','security_header_type','spare_half_octet','message_type')] == [126,0,0,86]
-    reject(lambda: header(root.fields_by_name['message_type'], 87))
+    diagnostic(lambda: header(root.fields_by_name['message_type'], 87),
+               'InvalidStructuredValue', 'AuthenticationRequest.message_type')
+    data = ies.OperatorDefinedDnnCriteria(number_of_dnn_pairs=2)
+    data.dnn_pairs.add()
+    count = data.DESCRIPTOR.fields_by_name['number_of_dnn_pairs']
+    diagnostic(lambda: assert_implicit(count, data.number_of_dnn_pairs, len(data.dnn_pairs), 'InvalidCount'),
+               'InvalidCount', 'OperatorDefinedDnnCriteria.number_of_dnn_pairs')
+    data.ClearField('number_of_dnn_pairs')
+    assert assert_implicit(count, data.number_of_dnn_pairs, len(data.dnn_pairs), 'InvalidCount') == 1
     assert header(root.fields_by_name['message_type'], 86) == 86
     from nas_5gsm_ies_pb2 import ServiceLevelDeviceId
     device = ServiceLevelDeviceId.DESCRIPTOR.fields_by_name['device_id']

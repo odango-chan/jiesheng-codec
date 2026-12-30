@@ -562,7 +562,7 @@ Encode 独立计量所选子项和声明的发送余部。按 BoundarySpec 确�
 | 非活动 | `Absent` | p 处不写。 |
 | 非活动 | `Present(n)` | 即使 n=0 也报 `InvalidStructuredValue`。 |
 | 活动 m | `Absent` 或 `Present(m)` | 只写一次 m。 |
-| 活动 m | `Present(n)`，n ≠ m | 在 p 报 `InvalidLength` 或 `InvalidCount`。 |
+| 活动 m | `Present(n)`，n ≠ m | 在 p 按长度报 `InvalidLength`，按计数报 `InvalidCount`，常量和其他计算值不符报 `InvalidStructuredValue`。 |
 | 失败 | 任意 | 保留调度中首个错误。断言不能修复溢出或非法分支。 |
 
 令 `Agree(X,H)` 要求所有绑定路径均满足成功行。固定 P,S,C，定义 `AdapterEnc(a,o,B) ⇔ ∃ X,H. read_a(o) = (X,H) ∧ Agree(X,H) ∧ EncSpec(P,S,C,X,B)`。计量和写出使用同一选定表示。此关系规定可接受字节。首错、回退与预算优先级见 §6。
@@ -813,7 +813,7 @@ p₀ ≤ pᵢ ≤ R                  (n − i)·a + t ≤ R − pᵢ
 
 i=n 时返回 pₙ，不探测后继。后继规则必须唯一解释 [pₙ,R) 并按声明策略消费完毕。若另有精确列表终点，则必须等于 pₙ。只有父上界时不要求 pₙ=R。失败按 §4.7.1 恢复所属检查点。保留首个失败位置与已耗预算。
 
-**Encode。** 独立确定活动分支。统计发送项数，检查 D 和可观察的计数断言，再计量各项及尾部。发布前检查每次窄化转换及完整父长度等式。无存在性信息的隐式标量不能证明调用者提供了断言。常量零不得静默丢弃给定项。
+**Encode。** 独立确定活动分支。统计发送项数，检查 D 和可观察的计数断言，再计量各项及尾部。发布前检查每次窄化转换及完整父长度等式。隐式标量不能证明显式赋零。按 §4.4.1 绑定 ImplicitAssertion 时必须把其非零读值与发送计数比较。常量零不得静默丢弃给定项。
 
 <a id="six-layout"></a>
 ### 4.8 不含 C7 的组合 · 提案

@@ -3,7 +3,7 @@
 # Wire Primitives, Primitive Fields, and Sequence — Engineering Design
 
 **Status:** engineering design proposal; ready for focused review, not frozen  
-**Date:** 2026-12-29  
+**Date:** 2026-12-29<br>
 **Applies to:** generic Codec core; NAS first, PFCP reuse target  
 **Reference evidence:** a historical Go wire implementation and the Jiesheng Rust bit-operation POC. The Go implementation is optional behavior evidence only; this document defines the intended contract independently.
 

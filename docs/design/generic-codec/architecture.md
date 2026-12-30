@@ -3,7 +3,7 @@
 [English](architecture.md) · [简体中文](architecture.zh-CN.md)
 
 **Status:** design baseline, pending review  
-**Date:** 2026-12-29  
+**Date:** 2026-12-29<br>
 **Scope:** protocol-neutral Rust Codec; NAS first, PFCP second
 
 ## 1. Objective
