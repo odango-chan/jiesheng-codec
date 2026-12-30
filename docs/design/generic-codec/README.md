@@ -33,6 +33,7 @@ The Schema Language to Rust implementation and formal-assurance relationship is 
 | Language-to-Rust mapping and concurrent proof obligations | [language-implementation-proof.md](../schema/language-implementation-proof.md) | PROPOSED / cross-cutting design contract |
 | Wire/Primitive/Sequence worked design | [wire-primitives-design.md](wire-primitives-design.md) | WORKED DESIGN / subordinate to semantic contracts |
 | Overall design review | [reviews/generic-design-review-2026-12-28.md](reviews/generic-design-review-2026-12-28.md) | REVIEWED / CHANGES REQUIRED |
+| NAS composition review across seven slices | [reviews/nas-composition-review-2026-12-29.md](reviews/nas-composition-review-2026-12-29.md) | REVIEWED / CHANGES REQUIRED |
 | Documentation consistency audit | [reviews/document-consistency-audit-2026-12-28.md](reviews/document-consistency-audit-2026-12-28.md) | PARTIAL PASS / open items |
 
 ## Ownership boundaries
