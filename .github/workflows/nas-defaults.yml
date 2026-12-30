@@ -43,7 +43,7 @@ jobs:
         with:
           name: nas-relations
           path: |
-            trial/G/registry.in
+            trial/G/*.in
             trial/G/gen/registry.csv
             trial/**/*.proto
             trial/**/*.pyi

@@ -92,6 +92,33 @@ func main() {
   for i:=0;i<len(wire);i++ {check(wire[:i],"prefix")}
   for _,v:=range []byte{0,255} {check(append(append([]byte{},wire...),v),"append")}
  }
+ // Exercise two optional IE placements with distinct absence / clear / mapping cases.
+ for _,head:=range []string{"7e00420101","7e0054"} {
+  for _,tail:=range []string{"","4c00","4c0401010102","4c0100","4c04010101"} {
+   buf,e:=hex.DecodeString(head+tail);must(e)
+   check(buf,"alt")
+   dec,e:=a.Decode(buf,nas.DecodeOptions{})
+   if e!=nil {fmt.Println("ALT",head+tail,diagnostic(e));continue}
+   m:=dec.Message.ProtoReflect()
+   fd:=m.Descriptor().Fields().ByName("alternative_nssai")
+   if fd==nil {panic("wrong root")}
+   count:=-1
+   if m.Has(fd) {
+    sub:=m.Get(fd).Message()
+    count=sub.Get(sub.Descriptor().Fields().ByName("entries")).List().Len()
+   }
+   n:=m.Descriptor().FullName()
+   checkEncode(n,marshal(dec.Message),"alt-enc",buf)
+   encoded,why:=enc(a,n,marshal(dec.Message))
+   fmt.Printf("ALT %x count=%d out=%x %s\n",buf,count,encoded,why)
+   if tail=="" {
+    m.Mutable(fd)
+    checkEncode(n,marshal(dec.Message),"explicit-clear",nil)
+    encoded,why=enc(a,n,marshal(dec.Message))
+    fmt.Printf("CLEAR %s out=%x %s\n",head,encoded,why)
+   }
+  }
+ }
  var names []string
  for n:=range a.Messages() {names=append(names,string(n))}
  sort.Strings(names)

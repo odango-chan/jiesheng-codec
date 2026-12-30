@@ -23,7 +23,52 @@ def catalog(pairs):
     rank=sorted(names.values(),key=lambda x:(not x.startswith(('D_','L_')),x))
     return names,{k:i for i,k in enumerate(rank,1)}
 
+def strip_types(tree,raw):
+    roles=defaultdict(list)
+    removed=0
+    for file in base.files:
+        p=tree/'schema'/file
+        def record(m):
+            nonlocal removed
+            removed+=len(m[0].encode())
+            roles[m[2]].append('IE' if m[1] else 'WIRE')
+            return ''
+        bare=re.sub(r'^    (value_)?layout_rule_id: "([^"]+)"\n',record,p.read_text(),flags=re.M)
+        (tree/(file+'.in')).write_text(bare)
+    assert len(roles)==150 and sum(map(len,roles.values()))==151
+    def annotate(m):
+        tag=roles.get(m[1])
+        return m[0]+('\n    publish: '+('_'.join(sorted(tag))) if tag else '')
+    result=re.sub(r'^    id: "([^"]+)"(?:\n    target: "[^"]+")*\n    kind: NAS_RULE_KIND_ELEMENT_LAYOUT$',annotate,raw,flags=re.M)
+    print('PUBLISH',removed,len(result)-len(raw))
+    return result
+
+def publish(src,root):
+    by_owner={}
+    for block in re.findall(r'^  rules \{([\s\S]*?)^  \}',src,flags=re.M):
+        role=re.search(r'^    publish: (\w+)$',block,re.M)
+        if not role: continue
+        owner=re.search(r'element_message: "ca\.protocol\.nas\.v1\.(\w+)"',block)[1]
+        assert owner not in by_owner and role[1] in ('IE','WIRE','IE_WIRE')
+        by_owner[owner]=(re.search(r'^    id: "([^"]+)"',block,re.M)[1],role[1])
+    assert len(by_owner)==150
+    for file in base.files:
+        def fill(m):
+            body=m[0]
+            if m[1] in by_owner:
+                rid,role=by_owner.pop(m[1])
+                for tag in role.split('_'):
+                    token='option (nascodec.v1.nas_'+tag.lower()+') = {'
+                    assert body.count(token)==1
+                    prop='value_layout_rule_id' if tag=='IE' else 'layout_rule_id'
+                    body=body.replace(token,token+'\n    '+prop+': "'+rid+'"')
+            return body
+        (root/file).write_text(re.sub(r'^message (\w+) \{[\s\S]*?^\}',fill,(root.parent/(file+'.in')).read_text(),flags=re.M))
+    assert not by_owner
+    return re.sub(r'^    publish: \w+\n','',src,flags=re.M)
+
 def generate(src,root):
+    src=publish(src,root)
     # "target" is an authoring-only extension of a Registry row in .in.
     uses=defaultdict(list)
     def take(m):
@@ -101,6 +146,7 @@ def migrate(path):
         p.write_text(re.sub(r'^message (\w+) \{[\s\S]*?^\}',rewrite,p.read_text(),flags=re.M))
     assert not lookup and sum(map(len,targets.values()))==118
     src=re.sub(r'^    id: "([^"]+)"$',lambda m:m[0]+''.join('\n    target: "'+v+'"' for v in targets.get(m[1],[])),raw,flags=re.M)
+    src=strip_types(tree,src)
     (tree/'registry.in').write_text(src)
     generate(src,root)
     assert raw==(root/'nas_rules.proto').read_text()
@@ -183,10 +229,36 @@ def inspect(out):
         refs=[]
         walk(n.NasFieldMetadata.FromString(bytes.fromhex(h)),refs)
         for p,rid in refs: direct[rid].append(fn.split('v1.')[-1]+'@'+p)
+    owners=defaultdict(list)
+    from google.protobuf import message_factory as mf
+    probes=0
+    for f in fields.values():
+        m=f.containing_type
+        if f.index==0:
+            o=m.GetOptions()
+            for ext,prop in ((n.nas_wire,'layout_rule_id'),(n.nas_ie,'value_layout_rule_id')):
+                if o.HasExtension(ext) and (rid:=getattr(o.Extensions[ext],prop)):
+                    assert res.layouts[m.full_name]==rid
+                    owners[rid].append(m.name+'@'+prop)
+        if f.GetOptions().HasExtension(res.common.SIZE):
+            cls=mf.GetMessageClass(m) if hasattr(mf,"GetMessageClass") else mf.MessageFactory().GetPrototype(m)
+            for length in (0,1,2):
+                x=cls()
+                xs=getattr(x,f.name)
+                for _ in range(length): xs.add()
+                try: x.HasField(f.name)
+                except ValueError: pass
+                else: raise AssertionError(f.full_name)
+                y=cls.FromString(x.SerializeToString())
+                assert len(getattr(y,f.name))==length
+                probes+=1
+    assert probes==102 and len(owners)==150 and sum(map(len,owners.values()))==151
+    print('LIST-PB',probes)
+    print('TYPE-JOINS',len(owners),sum(map(len,owners.values())))
     edges=[]
     with (out/'registry.csv').open('w') as fp:
         w=csv.writer(fp,lineterminator='\n')
-        w.writerow(['id','kind','readiness','key','v8_number','extra_targets','field_metadata','outgoing'])
+        w.writerow(['id','kind','readiness','key','v8_number','extra_targets','element_message','publish','field_metadata','outgoing'])
         for r in rules:
             k=labels[r.id].lower()
             prop={'conditional':'condition','delegated_structure':'delegated'}.get(k,k)
@@ -197,7 +269,7 @@ def inspect(out):
             for p,t in refs: assert labels[t]==('CONDITIONAL' if p=='condition' else p.upper())
             key=names[r.id]
             rec=[r.id,labels[r.id],n.NasRuleReadiness.Name(r.readiness).removeprefix('NAS_RULE_READINESS_'),key,rank[key],
-                 '|'.join(t for t,v in sites.items() if v==rank[key]),'|'.join(sorted(direct[r.id])),'|'.join(p+'='+a for p,a in refs)]
+                 '|'.join(t for t,v in sites.items() if v==rank[key]),r.element_layout.element_message,'|'.join(owners[r.id]),'|'.join(sorted(direct[r.id])),'|'.join(p+'='+a for p,a in refs)]
             w.writerow(rec)
             print('REGROW',','.join(map(str,rec)))
     print('REGISTRY',len(names),len(edges),len(set((a,z) for a,p,z in edges)),sum(map(len,direct.values())),Counter(labels[r] for r in names if not direct[r]))
@@ -231,6 +303,10 @@ def main(path):
         assert stubs('R')==stubs(k)
         print('EQUAL',k,len(stubs(k)),(out/'all.pb').stat().st_size)
         base.boundaries(data('R','result.json')[4],raw[4])
+        def meta(k):
+            ds=b.dp.FileDescriptorSet.FromString((path/k/'gen/all.pb').read_bytes())
+            return {m.name:m.options.SerializeToString(deterministic=True) for p in ds.file if p.name in base.files for m in p.message_type}
+        assert meta('K')==meta(k)
         assert data('K','keymap.json').items()<=data(k,'keymap.json').items()
 if __name__=='__main__':
     path=Path(sys.argv[1]).resolve()
