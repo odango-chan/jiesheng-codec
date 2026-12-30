@@ -17,10 +17,12 @@
 | A0 → A1 | Clause review, independent input partition, feasible outcomes. Human extraction remains an assumption. / 条文评审、独立输入划分、处置可行性。人工提取仍为假设。 |
 | A2 → A3 | Interpret declarations and derive outcomes, using T2–T4 for composition. / 解释声明并推导结果。组合使用 T2–T4。 |
 | A4 · F07, T5/T6 dependencies / 关联 | Check both directions of representation, nonempty outcomes and inclusion. [ABBA](../formal-verification.md#abba-domain) is a framing comparison only. / 核对双向表示、结果非空和包含。[ABBA](../formal-verification.zh-CN.md#abba-domain) 仅比对外框。 |
-| A5 → A6 | T1 admission and rejection, T0 preservation in two steps. / T1 准入与拒绝，T0 两步保持。 |
-| A7 → A8 | T5/T6 execution on source domains, T8 Rust binding, then Python and artifact evidence. / T5/T6 源域执行、T8 Rust 绑定，再核对 Python 及制品。 |
+| A5 → A6 | T1 admission and rejection. T0 preserves full relations both ways, metadata and observable budget prefixes at each step. / T1 准入与拒绝。T0 逐步双向保持完整关系、元数据及可观察预算前缀。 |
+| A7 → A8 | T5/T6 per-input execution. T8 simulates the bound policy, then check each caller choice and artifact. / T5/T6 逐输入执行。T8 模拟已绑定策略，再核对调用方选择与制品。 |
 
-The finite example in §2.1 adds no proof credit. Keep §16.3 choice strength open. / §2.1 的有限示例不提升证明状态。§16.3 选择强度仍待决。
+[Choice audit](../formal-verification.md#choice-proof) · [选择审计](../formal-verification.zh-CN.md#choice-proof) · [Contract](../../../design/schema/semantic-contracts.md#execution-adequacy) · [合同](../../../design/schema/semantic-contracts.zh-CN.md#execution-adequacy)
+
+**Proposed / 提案.** Replaces the per-result execution obligation in §16.3 at dd13aa14. Preserve §16.4 equivalence. Recheck any dependency on reachability of all alternatives. Finite checks in §§2.1 and 7.2 confer no proof credit. / 修订 dd13aa14 的 §16.3 逐结果执行义务，保留 §16.4 等价要求。复查依赖全部候选可达的命题。§2.1 和 §7.2 的有限核验不提升证明状态。
 
 ## Historical A0–A5 routing at 173f7e2b / 旧版归属
 

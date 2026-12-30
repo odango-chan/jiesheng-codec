@@ -291,6 +291,8 @@ Decode/Encode 每次调用创建独立 CallState，包括 Cursor、当前 Messag
 
 result 为 `Loaded(D)` 或 `LoadError(error, sourceLocation)`。
 
+LoadSpec 表示未被预算截断的逻辑处置。实际加载必须在充足预算下实现该处置。所有预算下的拒付、错误优先级和发布另按 [§16.3](#execution-adequacy) 核对。
+
 **Load 健全性：**
 
 ```
@@ -586,7 +588,7 @@ DispatchSpec 定义 Selector 提取、Selector 值域、唯一注册表映射，
 6. B 符合 SourceContract 的规范线上格式语义；
 7. 若 Profile 要求规范化输出，则满足 Canonicalization 规则。
 
-EncSpec 是关系，不一定是函数：声明可能允许同一值有多种字节编码。若实现选择一种规范编码，则 `CanonEnc(P,S,C,X,B)` 是 EncSpec 的独立子关系。
+`EncSpec` 可以允许多种编码。若源合同规定规范形式，`CanonEnc` 独立给出必须遵守的限制，源和计划均应用该限制。若合同授权实现任选，具体选择只约束 [§16.3 的执行](#execution-adequacy)，不能据此缩小源关系。
 
 ### 5.2 Decode 规格
 
@@ -617,14 +619,13 @@ ExecDec(P,D,C,Q,B,X,K,R,Qused)
 `ExecEnc(...) → EncSpec(...)`  
 `ExecDec(...) → DecSpec(...)`
 
-相对于 §16.5 的源端成功域，在预算充足时要求引擎完备。两式仅适用于从同一 S 正确加载的 D 及对应的内部事实。
+以下为 [§16.3](#execution-adequacy) 在源端成功域上的推论。固定从 S 正确加载的 D、对应内部事实和已获授权的策略 σ。入口和请求选择随输入传递。Enoughσ 表示到达规定终点所需的预算充足。
 
-```
-WireValueAdmissible(P,S,C,X) ∧ BudgetSufficientEnc(...)
- → ∃B,Qused. ExecEnc(...) ∧ EncSpec(...)
-
-WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
- → ∃X,K,R,Qused. ExecDec(...) ∧ DecSpec(...)
+```text
+WireValueAdmissible(P,S,C,X) ∧ Enoughσ(Encode,X,Q)
+  ⇒ ∃ B,U. ExecEnc(P,D,C,Q,X,B,U) ∧ EncSpec(P,S,C,X,B)
+WireAdmissible(P,S,C,B) ∧ Enoughσ(Decode,B,Q)
+  ⇒ ∃ X,K,R,U. ExecDec(P,D,C,Q,B,X,K,R,U) ∧ DecSpec(P,S,C,B,X,K,R)
 ```
 
 受支持 Runtime Profile、良构 Plan 和资源范围之外不主张完备性。
@@ -681,7 +682,7 @@ M 由接口和字段对应关系预先固定，须逐项证明其忠实且覆盖
         π[Outₛ(d,v)] ⊆ AllowΓ(d,u)
 ```
 
-处置归属由 Γ 预定。各层的局部结论分别记录，只有核验真实入口后才可主张交付符合性。若成功是唯一允许的处置，非空和包含共同保证成功。若必须拒绝，同理保证指定拒绝。若允许两种等价编码且未承诺可选，给出其中一种即可。此处不改变 §16.3–§16.4 的执行与编译义务。
+处置归属由 Γ 预定。各层的局部结论分别记录，只有核验真实入口后才可主张交付符合性。若成功是唯一允许的处置，非空和包含共同保证成功。若必须拒绝，同理保证指定拒绝。若允许两种等价编码且未承诺可选，给出其中一种即可。执行与编译分别适用 §16.3 和 §16.4。
 
 **预算。** 上式先检查逻辑收发语义。另对每个约定的单次调用预算 Q，按预先约定的计费、预扣及 §6.3 优先级比较带用量的观察。预算充足时应保持逻辑处置。必须证明所需资源界可达，或报告无法满足的支持承诺。预算不足时核对首个失败点、已计费用量、终止及无部分提交。不得从运行成功倒推充足，也不得用资源上限删除 IΓ 中的输入。
 
@@ -715,17 +716,18 @@ MustOKΓ ⊆ AllOKₛ ⊆ SomeOKₛ ⊆ MayOKΓ
 ### 6.2 必须接受域与必须拒绝域
 
 以下 A、R、U 描述源和引擎合同。它们不能定义 §5.4 的协议输入域。对每个方向分别定义。
-- A(u)：必须成功的输入；
-- R(u)：必须拒绝的输入；
-- U(u)：超出 Runtime 支持范围，或无法从 Schema/当前输入推导线上执行所需事实的输入。此类线上解释由 Load/Decode/Encode 明确拒绝，不通过调用方 Context 补齐。SEMANTIC_ONLY 适用性元数据不是缺失的线上事实，本身不会使输入变成 unsupported。
+- A(d,u)：必须成功的输入；
+- R(d,u)：必须拒绝的输入；
+- U(d,u)：超出 Runtime 支持范围，或无法从 Schema/当前输入推导线上执行所需事实的输入。此类线上解释由 Load/Decode/Encode 明确拒绝，不通过调用方 Context 补齐。SEMANTIC_ONLY 适用性元数据不是缺失的线上事实，本身不会使输入变成 unsupported。
 
 A 与 R 不相交。U 不得静默接受。合同必须声明 U 属于强制拒绝还是定理范围之外；公共 API 通常应拒绝不支持的必需语义。
 
-下式的 R 按 §6.3 已确定本次调用首先应报告的失败。若更早的预扣失败，须按资源规则报告。逻辑拒绝义务仍单独核验。
+对 §16.5 已分类的源端输入，A 由对应成功域给出，R 由必须拒绝关系给出。d 表示方向，u 表示该方向上的完整输入。这里 R 表示逻辑拒绝，与 Decode 结果中的保留信息按位置区分。按 [§16.3](#execution-adequacy) 核对充足预算。若到达首错前预扣失败，按 §6.3 报告耗尽。
 
-```
-∀u. A(u) ∧ BudgetSufficient(u) → Success
-∀u. R(u) → Failure(requiredClass, requiredStage)
+```text
+∀ d,u,Q. A(d,u) ∧ Enoughσ(d,u,Q) ⇒ Success
+∀ d,u,Q. R(d,u) ⇒ ¬Success
+∀ d,u,Q. R(d,u) ∧ Enoughσ(d,u,Q) ⇒ Failure(requiredClass,requiredStage)
 ```
 
 永远拒绝的实现不满足完备性；接受所有输入的实现不满足健全性。
@@ -825,15 +827,7 @@ Inv(D,C,R,state) :=
 
 ### 8.3 通用 Plan 正确性定理
 
-对 Profile P 中满足 PlanWF 的任意有限 Plan D：
-
-```
-∀P,D,C,Q,X,B.
- ProfileOK(P) ∧ PlanWF(P,D) ∧ ExecutionEnvWF(P,D,C)
- ∧ BudgetSufficient(Q,D,C,X,B)
- → ExecEnc/ExecDec 满足独立规格、
-   RejectSpec、ResourceSpec 和 Frame 不变量
-```
+固定 Profile P、任意有限良构计划 D、合法派生的 C 和可实现的获准策略。对每个已分类输入和每个受支持预算，证明 [§16.3](#execution-adequacy) 的执行义务。健全性、安全、终止、资源界和 Frame 不变量始终成立。仅对到达成功或规定拒绝的义务附加相应的预算充足前提。
 
 通过对 D 做结构归纳证明，使用局部构造器定理和组合引理。Repeat 和 Delegate 需要额外的良基/接口前提。
 
@@ -891,7 +885,7 @@ T0-Sound 和 T0-Complete 即 §2.5 的定理。T0-Reject 证明未知必需选�
 
 ### T8 — Rust 精化
 
-对固定 Rust 源码版本，证明其模拟抽象 Encode/Decode 关系、错误映射、安全性、预算记账和所有声明公共路径的终止性。
+固定 Rust 版本、配置和策略。对 Load 证明准入、拒绝和发布符合约定。对 Encode/Decode 证明每条具体路径精化 §16.3 的同策略执行，含错误、预算、安全和终止。
 
 依赖：T0–T7、Rust 表示关系、选定的验证方法和 TCB。
 
@@ -1050,9 +1044,9 @@ MeaningSource(P,S) = {
 }
 ```
 
-ResourceBound 是 §7.1 七个资源维度的上限元组。它必须记录单位，以及每个分量属于累计、峰值还是输入/输出范围。只有单位和记账模式明确时，边界才有意义。
+ResourceBound 是 §7.1 各计费维度的上限元组。它必须记录单位，以及每个分量属于累计、峰值还是输入/输出范围。只有单位和记账模式明确时，边界才有意义。
 
-这些字段是关系，不是可执行回调。它们由P 下的 S 及其类型化选项推导。记号 C × X × B → Prop 表示关系签名，不表示由实现计算 Boolean 的全函数。
+这些字段是关系，不是可执行回调。它们由 P 下的 S 及其类型化选项推导。记号 C × X × B → Prop 表示关系签名，不表示由实现计算 Boolean 的全函数。
 
 ### 16.2 Plan 指称语义
 
@@ -1071,55 +1065,79 @@ MeaningPlan(P,D) 包含 Wire Send/Receive、Load/Send/Receive Reject 和 Resourc
 - ExecEnc/ExecDec：抽象解释器如何执行 Plan；
 - RustRun：具体 Rust 程序实际做什么。
 
-### 16.3 操作性执行关系
+<a id="execution-adequacy"></a>
+### 16.3 逐输入完备性与确定性执行
 
-定义 `ExecEnc(P,D,C,Q,X,B,U)` 和 `ExecDec(P,D,C,Q,B,X,K,R,U)`，其中 U 是实际抽象资源用量。这些关系是 §4.1 执行状态上的小步或大步操作语义。
+**提案 · 2026-12-30。** 采用 [#28 的逐输入原则](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/design/schema/semantic-contracts.zh-CN.md#execution-adequacy)，按 [#35](https://github.com/odango-chan/jiesheng-codec/pull/35) 区分 A6 与 A7。旧公式对每个 PlanEnc 或 PlanDec 结果要求存在执行。若同一输入允许 A 和 B，而执行器固定产生 A，旧式在预算充足时对 B 为假。V1 采用按调用检查的合同。
 
-成功规则由构造器判断推导；失败规则产生类型化阶段/错误/观察结果。不能把操作关系简单缩写为 PlanEnc/PlanDec；二者等价必须作为定理证明。
+**固定什么。** 固定 P、良构计划 D、绑定及成本版本。方向 d 为 Encode 或 Decode。输入 u 包含约定入口、值或有界线缆、调用方有权指定的选择及相应存在性。只使用合法派生的 C。对每个合规委托环境分别证明，比较时保持相同的交互前提和响应。若外部响应可变，唯一性只对固定响应成立。不能预知未来响应或要求调用方提供 Context。
 
-解释器健全性：
+**谁有权选择。** 令 Perm(d,u) 为 PlanEnc 允许的 B 或 PlanDec 允许的 (X,K,R) 集合。恢复成功须满足规定的后继、终点和报告。逐层保留下表中的区别。
 
+| 情形 | 约束 |
+|---|---|
+| 调用方能指定分支或编码 | 将选择纳入 u。分别覆盖缺席、显式值及非法组合。指定 B 时只允许满足该请求的结果 |
+| 合同规定唯一规范形式 | §5.1 在源端即应用 CanonEnc。A6 原样保持其约束 |
+| 合同授权实现任选 | 事先固定一个合法策略 σ，适用于所有输入。可以只产生一种获准编码。A6 仍须保留全部允许结果 |
+| Decode 有多个冲突解释 | 依 §16.5 由线缆及声明的判别规则消歧。仍有歧义则按规定拒绝。σ 不能猜分支 |
+
+**执行关系。** σ 是版本化的确定性决策规则，只能读取决策点已获得的事实。必须在承诺的域上有定义且可实现。策略可以由实现选择，若合同已指定则受其约束。先确定策略再量化输入，禁止为每个测试输出倒选策略。选择的语义归属在 A7。可在编译时预计算策略，但须证明 §16.4 仍成立。
+
+由 §4 的构造器转移和 §§6–7 的计费与失败规则推导 Runσ(d,u,Q,o)。o 是一次调用的终止观察，含结果、错误、消费、保留、用量及提交效果。ExecEnc 和 ExecDec 是 Runσ 的成功投影。禁止直接从 Perm 挑选答案来定义执行。记 Success(o,y) 为成功且结果为 y，FrameOK 为边界、所有权和失败原子性成立，RequiredFailure 为符合规定的首错、阶段、路径、偏移及回退。A、R 是 §6.2 的逻辑必成和必拒分类。Enoughσ 见下文。
+
+```text
+∀ d,u,Q. ∃! o. Runσ(d,u,Q,o)
+∀ d,u,Q,o. Runσ(d,u,Q,o) ⇒ UsageOK(usage(o),Q) ∧ FrameOK(o)
+∀ d,u,Q,o,y. Runσ(d,u,Q,o) ∧ Success(o,y) ⇒ y ∈ Perm(d,u)
+∀ d,u,Q. A(d,u) ∧ Enoughσ(d,u,Q)
+           ⇒ ∃ o,y. Runσ(d,u,Q,o) ∧ Success(o,y) ∧ y ∈ Perm(d,u)
+∀ d,u,Q,o. R(d,u) ∧ Runσ(d,u,Q,o) ⇒ ¬∃ y. Success(o,y)
+∀ d,u,Q,o. R(d,u) ∧ Enoughσ(d,u,Q) ∧ Runσ(d,u,Q,o)
+             ⇒ RequiredFailure(d,u,o)
 ```
-ExecEnc(P,D,C,Q,X,B,U)
- → PlanEnc(P,D,C,X,B) ∧ UsageOK(U,Q)
 
-ExecDec(P,D,C,Q,B,X,K,R,U)
- → PlanDec(P,D,C,B,X,K,R) ∧ UsageOK(U,Q)
+上述条件还须结合逐步策略符合性。令 h 为已到达的抽象历史，Enabled(h) 为此处允许的动作。对每个需要策略的决策点，须证明 σ(h) 属于 Enabled(h)，且每条执行都采取该动作。每次决策仍须保留合规的后续路径。只检查最终结果属于 Perm，不能排除执行偏离策略。
+
+量词覆盖已分类调用及所有受支持预算。对声明为不支持的调用按 §6.2 处理。唯一终止观察仍可能与发散路径并存，须另以 §7.4 证明每条最大执行路径终止。若承诺同一输入的结果跨调用稳定，还须证明隔离和策略一致。若未来另设可枚举全部结果的解释器，须另证逐结果可达性及各自的预算条件。
+
+**预算与首错。** 先按独立的逻辑计费规则推到成功提交或规定的首个终止错误 f。获准恢复继续计费。Needσ(d,u,i) 是到事件 i 为止覆盖所有前缀所需的逐维最大额度，含预留、峰值与检查本身。固定输入范围。费用按 §7 的单位计算。预算仅在预扣处截断该调度，不得用执行结果或另一个更便宜的候选定义充足性。
+
+```text
+Enoughσ(d,u,Q) ⇔ Needσ(d,u,f) ≤ Q
+j = min { i ≤ f | Needσ(d,u,i) ≰ Q }
 ```
 
-解释器完备性：
+若集合非空，恰在 j 返回 ResourceExhausted。按预定次序报告首个不足维度与位置，保留此前已扣费用量，拒付动作不执行，不提交部分结果。若集合为空则到达 f。已经确定的拒绝优先于之后的任何操作。Load 用相同原则核对准入、拒绝和发布，使用单独的加载调度。
 
+**防止预算前提空泛。** RequiredCalls 包括承诺的加载、收发和规定拒绝。d(u) 包含调用种类，PlatformBudgets 是平台实际支持的预算配置集合。要求首式逐调用成立，承诺统一预算时还须满足第二式。各式均按固定策略及委托假设核验，所有充足预算都须履约。
+
+```text
+∀ u ∈ RequiredCalls. ∃ Q ∈ PlatformBudgets. Enoughσ(d(u),u,Q)
+∃ Q ∈ PlatformBudgets. ∀ u ∈ RequiredCalls. Enoughσ(d(u),u,Q)
 ```
-PlanEnc(P,D,C,X,B) ∧ BudgetSufficientEnc(P,D,C,Q,X,B)
- → ∃U. ExecEnc(P,D,C,Q,X,B,U)
 
-PlanDec(P,D,C,B,X,K,R) ∧ BudgetSufficientDec(P,D,C,Q,B)
- → ∃U. ExecDec(P,D,C,Q,B,X,K,R,U)
+例如两种合法输出各需 2、4 个单位。策略固定第二种时，预算 3 触发耗尽。若接口承诺 3 即可完成，策略不合格，不能修改支持域来消除反例。若未来允许按剩余额度选择，须独立定义选择规则、消费和可完成性，再证明相应的预算性质。
+
+**Rust 精化。** 在选定版本、配置、策略及表示映射下，每条具体路径都须安全终止，投影到同一输入和预算下的 Runσ 观察。允许内部步骤不同。不得在每次比较时重选 σ。若策略固定 A 而 Rust 返回另一个合法 B，仍违反此次精化。改用 B 须重新绑定策略并验证相关承诺。
+
+<a id="compilation-equivalence"></a>
+### 16.4 编译的可观察等价
+
+**A6 的比较对象。** 对同一版本、受支持入口、方向、选择请求和输入范围，分别检查源模型到 IR、IR 到 Plan、每一步优化前后。用独立核验的表示映射对齐值、字段身份、坐标和可达内部事实。以下用相同字母表示对齐后的对象。对所有对应的 C 比较完整关系。任何一侧多一个分支或少一个结果都会破坏等价。
+
+```text
+∀ C,X,B.     SourceWireEnc(P,S,C,X,B)     ⇔ PlanEnc(P,D,C,X,B)
+∀ C,B,X,K,R. SourceWireDec(P,S,C,B,X,K,R) ⇔ PlanDec(P,D,C,B,X,K,R)
 ```
 
-完备性以声明支持 Runtime Profile、良构 Plan、引擎派生的执行事实环境和充足预算为前提；预算不足时不要求执行成功。
+两式是各步等价合成后的成功分量。逐步比较仍须包括下列内容。
 
-### 16.4 精确可观察等价
+- **选择与恢复。** 保持可请求的输入、默认值、规范形式及授权策略范围。源允许 {A,B} 时，计划只允许 {A} 即使现有执行从不产生 B 也不等价。实现可共享节点或预计算固定策略，须能独立说明计划仍指称原关系。恢复须保留忽略范围、后继行为、精确终点和报告。
+- **拒绝与检查。** 双向保持拒绝域、强制检查的效果、首错类别、阶段、路径、位置和提交边界。抽象错误可经固定的类别映射比较。优化可以消除检查指令，前提是证明该检查的全部可观察效果不变。
+- **元数据。** 保留每条 SEMANTIC_ONLY 规则及绑定的身份、表达式、作用域、存在性关系和规范引用。基础 Codec 不执行过程条件。
+- **资源。** 对同一成本版本及每个受支持预算，固定同一获准策略和委托条件，比较 §16.3 的逻辑观察，包括完成或首次拒付、已计费前缀及回退。内部物理开销只在合同明确不观察且不改变上述行为时允许按界精化。逐维验证实际用量 ≤ PlanUsageBound ≤ DeclaredProfileLimit，固定单位和聚合方式。单有上界不推出全预算等价。
 
-`ObsEq(MeaningSource(P,S), MeaningPlan(P,D))` 表示在相同 Profile 和合同版本下，以下各项全部成立。Encode/Decode 等价只针对线上格式语义；基础 Codec 不执行协议适用性条件。
-
-**Encode 等价：**
-
-`∀C,X,B. SourceWireEnc(P,S,C,X,B) ↔ PlanEnc(P,D,C,X,B)`
-
-**Decode 等价：**
-
-`∀C,B,X,K,R. SourceWireDec(P,S,C,B,X,K,R) ↔ PlanDec(P,D,C,B,X,K,R)`
-
-**Semantic-only 元数据保留：** S 中每条 SEMANTIC_ONLY 规则及 Binding 都必须在 D 中保留相同的稳定规则/字段身份、类型化表达式、Scope、Presence Relation 和规范引用。保留不代表执行该条件，也不代表已经完成协议符合性校验。
-
-**拒绝等价：** 对每种线缆级源/操作非法类别，源关系与 Plan 关系必须在强制拒绝类别、阶段以及合同可观察的位置/消耗行为上保持一致。更高层 SEMANTIC_ONLY 适用性失败不属于该拒绝等价关系。若协议未规定精确错误标签，Profile 可以定义抽象错误类别，但映射必须稳定并有文档记录。
-
-**资源等价：** Plan 可以使用保守实现预算，但不得削弱协议/Profile 的硬限制。若源层无法定义精确资源等价，T0 必须明确改为精化不等式：
-
-`PlanUsageBound(P,D,input) ≤ DeclaredProfileLimit(P,S,input)`
-
-必须固定不等式方向和单位。若不显式排除范围，就不能从 ObsEq 中省略资源主张。
+仅当源合同规定特定策略时才按该策略比较。若授权多种策略，则逐一固定策略，对照各步前后的行为，不能用两边恰好返回相同字节代替关系证明。具体 Rust 构建只需对其绑定的合法策略履行 §16.3。
 
 ### 16.5 源端可接受域与拒绝域
 
@@ -1153,7 +1171,7 @@ WireAdmissible(P,S,C,B) → ¬∃e. MustRejectDec(P,S,C,B,e)
 T2–T4 支撑构造语义与组合。T0、T1 核对加载保持与拒绝。T8 绑定 Rust。T5/T6 的源端结论分为两步。
 
 1. **Plan 充分性。** 从 S 加载的 PlanEnc/PlanDec 与独立源关系一致。
-2. **Interpreter 充分性。** 在预算充足时，ExecEnc/ExecDec 实现 PlanEnc/PlanDec。
+2. **执行充分性。** 每个必需输入在充足预算下执行到规定处置，所有预算下均遵守 §16.3。
 
 这样可以避免仅因执行器和 Oracle 共用从实现推导的定义，就声称定理已被“证明”。
 
@@ -1167,9 +1185,9 @@ T2–T4 支撑构造语义与组合。T0、T1 核对加载保持与拒绝。T8 �
 | Load 保持 | 源语义等于规范 Plan 语义 | 结构字段名复制 |
 | 构造器指称 | 每个 CoreSyntax 节点都有 PlanEnc/PlanDec 含义 | 仅声明归纳构造器 |
 | 组合 | 父 Plan 指称是子指称的合法组合 | 没有 Plan 映射的列表拼接引理 |
-| Interpreter 正确性 | Exec 模拟 Plan 指称 | Rust 源码精化 |
+| 解释器正确性 | 每次调用终止，观察获准且必需处置不遗漏 | 每个允许结果均须产生 |
 | 协议充分性 | 固定声明按 §5.5 覆盖 Γ 的必需行为且无越权结果 | 仅通过 Profile 准入或重新证明整个引擎 |
-| Rust 精化 | 具体 Rust 观察模拟 Exec | 差分测试或 Kani 有界检查 |
+| Rust 精化 | 每条具体路径模拟固定策略的执行 | 仅检查结果属于计划允许集 |
 
 ## 17. 本次修订的数学自审
 

@@ -31,11 +31,11 @@ Follow the [final outline in #35](https://github.com/odango-chan/jiesheng-codec/
 | A3 · Abstract semantics | Establish composition using T2–T4. Derive send, receive, rejection, recovery and costs separately from the same source model |
 | A4 · Instance conformance | Compare A0–A1 expectations against A2–A3 results. Establish each condition in §5.5. Preserve missing mappings and extra restrictions |
 | A5 · Load admission | Check source files, DescriptorSet and actual extraction against A2. Verify support, rejection stage and no partial plan publication |
-| A6 · Compilation preservation | T0 checks source model to IR and IR to Plan separately. Optimization preserves observable relations both ways and required metadata. Together A5 and A6 cover one load |
-| A7 · Rust refinement | Bind execution, termination, errors and budgets to actual revision, configuration, symbols and trust assumptions. Implementation limits cannot shrink protocol inputs |
+| A6 · Compilation preservation | T0 establishes equivalence of full permitted relations both ways at each step. Preserve required metadata, errors, recovery and budget observations. A5 and A6 cover one load |
+| A7 · Rust refinement | Establish abstract execution per input under a fixed policy, then relate every Rust path to it. Check revision, configuration, termination, errors and costs |
 | A8 · Interface and artifacts | Check Python/FFI representation, early rejection, exceptions and lifetime. Bind each platform wheel to ABI, dependencies, build and installation checks |
 
-**Composition.** Start from any promised call and recover the A8 representation or prescribed early rejection. Trace A7, A6 and A5 to the very same supported declaration checked at A4. Observation preservation and transitivity of inclusion exclude unauthorized outcomes. Separately establish an outcome by total representation, successful admission, progress, termination and complete delivery paths. Inclusion alone admits a diverging implementation. Match versions, directions, observations, delegation assumptions and one-call budgets throughout. The choice obligation in Semantic Contracts §16.3 remains a separate review.
+**Composition.** Start from any promised call and recover the A8 representation or prescribed early rejection. Trace A7, A6 and A5 to the very same supported declaration checked at A4. Observation preservation and transitivity of inclusion exclude unauthorized outcomes. Separately establish an outcome by total representation, successful admission, progress, termination and complete delivery paths. Inclusion alone admits a diverging implementation. Match versions, directions, observations, delegation assumptions and one-call budgets throughout. See [§7.1](#choice-proof) for multiple outcomes.
 
 <a id="language-adequacy"></a>
 #### How one declaration witnesses expressiveness
@@ -91,7 +91,7 @@ Both are source success relations. Γ independently determines protocol expectat
 
 | Obligation | Required conclusion |
 |---|---|
-| T0 — Load fidelity and completeness | Every well-formed supported source must yield I and then D. Each stage preserves semantics and required metadata. |
+| T0 — Load fidelity and completeness | With sufficient budget every well-formed supported source must yield I and then D. Preserve full meaning both ways and required metadata in both steps. |
 | T1 — Well-formedness and rejection | Invalid references, ambiguous boundaries, contradictory layouts, and unsupported required semantics are rejected at the specified point. |
 | T2 — Primitive reads/writes | Bit/byte operations have correct endian/bit-order interpretation, checked bounds, non-overlapping write preservation, and explicit cursor movement. |
 | T3 — Layout composition | Sequence, choice, shared bits, repeated and nested layouts preserve regions, order, scope, boundaries, and progress. |
@@ -99,11 +99,11 @@ Both are source success relations. Γ independently determines protocol expectat
 | T5 — Decode correctness and completeness | Check DecSpec, required success, recovery and rejection on source inputs. Separately check all protocol receive obligations at A4, including inputs the declaration fails to accept. |
 | T6 — Encode correctness and completeness | Check EncSpec, required success and prohibited-value rejection on source inputs. A4 separately checks representation of required protocol values and authorization of every output. |
 | T7 — Conditional round-trip and canonicalization | Prove only round-trip properties justified by send/receive domain compatibility; define canonicalization independently where byte identity is not guaranteed. |
-| T8 — Rust refinement, safety, and termination | Every Rust entry point and reachable branch corresponds to the model; all paths terminate within the stated resource contract and remain memory/bounds safe. |
+| T8 — Rust refinement, safety and termination | Verify actual loading. Each send and receive path refines execution under the bound policy. All paths terminate safely, preserving charges and failure atomicity. |
 
 Discharge T0 in two steps. For SourceContract(S) → I, prove faithful lowering and IR well-formedness. For I → D, prove valid Profile and message bindings and a valid static plan. Both steps preserve the independent send and receive relations. T1 requires explicit rejection at the specified stage when a required option is lost or a binding is ambiguous. No partial plan may be published.
 
-Execution completeness in T5 and T6 assumes the prescribed sufficient budget. Check exhaustion for both. Track independent A4 comparison separately from T0 equivalence in the [ledger](traceability/TRACEABILITY.md#assurance-map).
+For T5/T6 prove success or required rejection per input with sufficient budget. Check soundness, safety, progress and first denied charges across budgets. Track A4 conformance, A6 equivalence and A7 refinement separately in the [ledger](traceability/TRACEABILITY.md#assurance-map).
 
 ## 4. Correctness is not only round-trip
 
@@ -111,7 +111,7 @@ Separate Decode soundness, Decode completeness, Encode soundness, Encode complet
 
 Do not claim Encode(Decode(b)) = b for non-unique encodings or where receive-side skipping loses information. Do not claim Decode(Encode(x)) = x without defining value normalization and presence/default semantics.
 
-For each input u and direction, define the set A(u) of permitted successful observations and the set E(u) of permitted failures independently. Must-succeed inputs cannot be rejected because the current implementation fails; must-reject inputs cannot be accepted. Observations include contract-visible values/bytes, consumption boundary, retained information, error category, and permitted side effects.
+Separate the source success and rejection obligations of Semantic Contracts §6.2, the allowed results of §16.3 and the protocol expectations of §5.4 per direction. Check values or bytes, consumption boundary, retained information, errors and authorized effects.
 
 Resource budgets are contract inputs, not post-hoc descriptions. Specify input/output size, nesting depth, repeated count, and intermediate allocation limits.
 
@@ -148,6 +148,38 @@ Forward references require specified pre-read, shadow-value, or deferred-check s
 For an operation input u, distinguish source meaning, IR meaning, plan meaning and Rust observations RunRust(D,u). T0 covers both Load steps. T1 covers rejection. T2–T7 establish model properties. T8 requires Rust refinement, safety and termination.
 
 Identify trusted components explicitly, including Protobuf DescriptorSet parsing and Lean/Rust interchange if outside the proved core. Do not silently assume generated Protobuf code preserves custom options.
+
+<a id="choice-proof"></a>
+### 7.1 Proving correctness with multiple allowed outcomes
+
+Apply [Semantic Contracts §16.3](../../design/schema/semantic-contracts.md#execution-adequacy) and [§16.4](../../design/schema/semantic-contracts.md#compilation-equivalence). Fix the complete request u, declaration version and delegation assumptions. Suppose A and B are distinct observable alternatives.
+
+| Claim | Proof method | Refutation |
+|---|---|---|
+| A4 · Conformance | Check required inputs and all results under §2.1. Where the protocol grants discretion, a declaration may allow only A | The caller can specify B but the map erases the choice |
+| A5–A6 · T0/T1 | Check actual extraction and admission. Prove inclusion both ways for every result at each step, preserving rejection, recovery, charging and metadata | Source allows A and B but the plan allows only A, even if A round-trips |
+| A7 · T5/T6 | Fix a lawful policy. Induct over constructors for step invariants. Prove termination of all paths by a well-founded measure and prescribed disposition by budget prefixes | One execution succeeds while others diverge, wrongly reject or lose siblings |
+| A7 · T8 | Pin source, configuration and policy. Relate initial states, steps, final states and commit points. Exclude infinite stuttering in extra internal steps | The bound policy fixes A yet Rust returns legal B |
+| A8 · Delivery | Check choice, absence, exceptions and artifact identity per actual entry. An existing value or branch may express a choice | Python converts request B to default A |
+
+**Derivation.** Take any mandatory success request and sufficient budget. A4 gives representation and authorized source outcomes. A5 assures actual admission of that source. A6 preserves the allowed relation both ways. A7 proves a permitted result under the fixed policy and preservation of that observation on every concrete Rust path. A8 returns through the verified map, giving an authorized outcome and a completed call. For required rejection use the first-error and no-publication proofs. For insufficient budget prove the first denied precharge. Caller selection of B is a distinct request with its own obligation. No call has to emit every candidate.
+
+**Interacting choices.** Two fields each permitting 0 and 1 can produce 01 when chosen independently, even if the whole value permits only 00 and 11. Prove that each choice retains a compliant continuation and uses only facts available at decision time. Decode ambiguity cannot become implementation discretion. In [ABBA](#abba-domain), replacing a received nonzero value by zero violates retention regardless of sending conventions.
+
+### 7.2 Finite counterexample checks
+
+**Choice.** Take three outcomes A, B and C. Each source and plan set ranges over seven nonempty subsets. Fix one input and sufficient budget. Abstract policy and Rust each return one of three results. Classify 7 × 7 × 3 × 3 = 441 cases by first failure.
+
+| Check | Cases | Interpretation |
+|---|---:|---|
+| Different source and plan sets | 378 | In 36 cases both executions return the same shared member, concealing the defect in an output comparison |
+| Policy result outside plan | 27 | Compilation equivalence alone cannot validate policy |
+| Rust differs from bound policy | 24 | In 12 cases the Rust result still belongs to the plan set |
+| All three pass | 12 | Nine have multiple allowed results and fail the old per-result reachability obligation |
+
+**Budget.** Two precharges cost 1–4 units each, giving 16 schedules. Compare ordered pairs under initial budgets 0–8. Observe completion or the first denied step and the amount charged. Of 256 pairs, 16 coincide throughout, 28 have equal totals but differ observably and 212 have unequal totals. Observations differ in 1,528 of 2,304 comparisons. At budget 1, schedules (1,2) and (2,1) deny steps two and one, with prior charges 1 and 0 respectively.
+
+These enumerations isolate choice and cost separately. They do not cover real code, all inputs, multidimensional composition, delegation or concurrency. Also review exact fit, one unit short, simultaneous deficits, static faults before precharge, charging after recovery, unavailable platform budgets and rollback.
 
 ## 8. Reuse existing Lean work
 

@@ -294,6 +294,8 @@ Use a relation rather than defining source meaning by implementation behavior:
 
 where result is Loaded(D) or LoadError(error, sourceLocation).
 
+LoadSpec describes the logical disposition before budget truncation. Actual loading must realize it with sufficient budget. Check denied charges, precedence and publication for all budgets under [§16.3](#execution-adequacy).
+
 Load soundness:
 
     ∀P,S,D.
@@ -559,7 +561,7 @@ EncSpec(P,S,C,X,B) holds iff:
 6. B is permitted by the normative wire meaning of the source contract;
 7. canonicalization rules are satisfied if the profile requires canonical output.
 
-EncSpec is a relation, not necessarily a function: a declaration may permit multiple byte encodings. If implementation chooses one canonical encoding, CanonEnc(P,S,C,X,B) is a separately specified subrelation of EncSpec.
+`EncSpec` may admit multiple encodings. A mandated canonical form is an independently specified `CanonEnc` restriction applied at both source and plan. Under implementation discretion, a concrete choice binds [execution under §16.3](#execution-adequacy) without narrowing the source relation.
 
 ### 5.2 Decode specification
 
@@ -588,13 +590,14 @@ Soundness:
     ExecEnc(...) → EncSpec(...)
     ExecDec(...) → DecSpec(...)
 
-Engine completeness relative to the source success domains in §16.5 and sufficient budgets requires a correctly loaded D from the same S and corresponding internal facts.
+The following are corollaries of [§16.3](#execution-adequacy) on source success domains. Fix D correctly loaded from S, matching internal facts and an authorized policy σ. Entry and requested choices travel with the input. Enoughσ denotes sufficient budget to reach the prescribed endpoint.
 
-    WireValueAdmissible(P,S,C,X) ∧ BudgetSufficientEnc(...)
-      → ∃B,Qused. ExecEnc(...) ∧ EncSpec(...)
-
-    WireAdmissible(P,S,C,B) ∧ BudgetSufficientDec(...)
-      → ∃X,K,R,Qused. ExecDec(...) ∧ DecSpec(...)
+```text
+WireValueAdmissible(P,S,C,X) ∧ Enoughσ(Encode,X,Q)
+  ⇒ ∃ B,U. ExecEnc(P,D,C,Q,X,B,U) ∧ EncSpec(P,S,C,X,B)
+WireAdmissible(P,S,C,B) ∧ Enoughσ(Decode,B,Q)
+  ⇒ ∃ X,K,R,U. ExecDec(P,D,C,Q,B,X,K,R,U) ∧ DecSpec(P,S,C,B,X,K,R)
+```
 
 Completeness is not claimed outside the frozen supported Runtime Profile, well-formed plan, engine-derived execution environment, and resource domain.
 
@@ -650,7 +653,7 @@ Let Vₛ(d) contain all requests the interface can submit to S for this scope, e
         π[Outₛ(d,v)] ⊆ AllowΓ(d,u)
 ```
 
-Γ fixes the assignment in advance. Record local conclusions separately. Delivered conformance also requires verification of actual entries. If success is the only allowed disposition, nonemptiness and inclusion force success. The same argument forces prescribed rejection. Where two equivalent encodings are permitted without a caller choice, one suffices. The execution and compilation obligations of §§16.3–16.4 are unchanged.
+Γ fixes the assignment in advance. Record local conclusions separately. Delivered conformance also requires verification of actual entries. If success is the only allowed disposition, nonemptiness and inclusion force success. The same argument forces prescribed rejection. Where two equivalent encodings are permitted without a caller choice, one suffices. Sections 16.3 and 16.4 govern execution and compilation respectively.
 
 **Budget.** First check logical send and receive behavior above. Separately compare usage-bearing observations for each contracted one-call budget Q under predeclared charging, precharge and §6.3 precedence. Sufficient budgets must preserve logical disposition. Show the required bound is attainable or report the unmet support promise. With insufficient budget check the first failure point, usage to failure, termination and no partial publication. Neither infer sufficiency from success nor remove inputs from IΓ using a resource limit.
 
@@ -684,16 +687,19 @@ Each error records stage (Load, Encode, Decode, Delegate), stable source/node id
 ### 6.2 Must-accept and must-reject domains
 
 A, R and U below belong to the source and engine contracts. They cannot define the protocol inputs of §5.4. Define them separately in each direction.
-- A(u): inputs that must succeed;
-- R(u): inputs that must reject;
-- U(u): inputs outside Runtime support or whose wire-required facts cannot be derived from the Schema/current input. Such wire interpretations are explicitly rejected by Load/Decode/Encode; they are not repaired with caller-supplied Context. SEMANTIC_ONLY applicability metadata is not a missing wire fact and does not by itself make an input unsupported.
+- A(d,u): inputs that must succeed;
+- R(d,u): inputs that must reject;
+- U(d,u): inputs outside Runtime support or whose wire-required facts cannot be derived from the Schema/current input. Such wire interpretations are explicitly rejected by Load/Decode/Encode; they are not repaired with caller-supplied Context. SEMANTIC_ONLY applicability metadata is not a missing wire fact and does not by itself make an input unsupported.
 
 A and R are disjoint. U is not silently accepted. The contract states whether U is mandatory rejection or outside the theorem's quantified scope; public API should normally reject unsupported required semantics.
 
-In the failure law below, R reflects the first reportable failure for this call under §6.3. An earlier failed precharge requires the resource error. Check logical rejection separately.
+For classified source inputs under §16.5, A is the corresponding success domain and R comes from mandatory rejection. Here d is the direction and u the complete input in that direction. R denotes logical rejection, distinct by position from retained Decode information. Apply [§16.3](#execution-adequacy) for sufficient budgets. A denied precharge before the first fault triggers exhaustion under §6.3.
 
-    ∀u. A(u) ∧ BudgetSufficient(u) → Success
-    ∀u. R(u) → Failure(requiredClass, requiredStage)
+```text
+∀ d,u,Q. A(d,u) ∧ Enoughσ(d,u,Q) ⇒ Success
+∀ d,u,Q. R(d,u) ⇒ ¬Success
+∀ d,u,Q. R(d,u) ∧ Enoughσ(d,u,Q) ⇒ Failure(requiredClass,requiredStage)
+```
 
 An implementation that always rejects fails completeness. An implementation that accepts every input fails soundness.
 
@@ -793,13 +799,7 @@ This is the central reusable composition lemma for Sequence, BoundedRegion, Nest
 
 ### 8.3 Generic plan correctness theorem
 
-For every finite Plan D whose nodes are in profile P and satisfy PlanWF:
-
-    ∀P,D,C,Q,X,B.
-      ProfileOK(P) ∧ PlanWF(P,D) ∧ ExecutionEnvWF(P,D,C)
-      ∧ BudgetSufficient(Q,D,C,X,B)
-      → ExecEnc/ExecDec satisfies independent specs,
-        RejectSpec, ResourceSpec, and frame invariants
+Fix a Profile P, any finite well-formed D, legitimately derived C and a realizable authorized policy. For every classified input and supported budget prove [§16.3](#execution-adequacy). Soundness, safety, termination, resource bounds and frame invariants hold throughout. Only completion at success or prescribed rejection carries the respective budget sufficiency premise.
 
 Prove by structural induction over D, using local constructor theorems and composition lemmas. Repeat and Delegate add explicit well-founded/interface premises.
 
@@ -857,7 +857,7 @@ Dependencies: T5, T6, explicit normalization and canonicalization relation.
 
 ### T8 — Rust refinement
 
-For a pinned Rust source revision, prove simulation of abstract Encode/Decode relations, error mapping, safety, budget accounting, and termination for every claimed public path.
+Fix the Rust revision, configuration and policy. For Load establish admission, rejection and publication. For Encode/Decode prove every concrete path refines §16.3 under that policy, including errors, budgets, safety and termination.
 
 Dependencies: T0–T7, Rust representation relations, selected verification method and TCB.
 
@@ -1013,7 +1013,7 @@ Define MeaningSource(P,S) as a semantic record:
       resourceBound : C × InputShape × ResourceBound → Prop
     }
 
-ResourceBound is a tuple of upper limits in the seven declared resource dimensions in §7.1. It records units and whether each component is cumulative, peak, or an input/output extent. A bound is meaningful only together with its unit and accounting mode.
+ResourceBound is a tuple of upper limits in the accounting dimensions in §7.1. It records units and whether each component is cumulative, peak, or an input/output extent. A bound is meaningful only together with its unit and accounting mode.
 
 The fields are relations, not executable callbacks. They are derived from S under P and its typed options. The notation C × X × B → Prop is a relation signature, not a total function returning a Boolean computed by the implementation.
 
@@ -1030,59 +1030,79 @@ This is a crucial separation:
 - ExecEnc/ExecDec state how the abstract interpreter executes that plan.
 - RustRun states what the concrete Rust program does.
 
-### 16.3 Operational execution relation
+<a id="execution-adequacy"></a>
+### 16.3 Per-input completeness and deterministic execution
 
-Define ExecEnc(P,D,C,Q,X,B,U) and ExecDec(P,D,C,Q,B,X,K,R,U), where U is actual abstract resource usage. These are small-step or big-step operational relations over the execution states in §4.1.
+**Proposed · 2026-12-30.** Apply [the per-input principle from #28](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/design/schema/semantic-contracts.md#execution-adequacy) with the A6 and A7 distinction in [#35](https://github.com/odango-chan/jiesheng-codec/pull/35). The previous formulas required an execution for each PlanEnc or PlanDec result. If one input allows A and B while execution always produces A, the former obligation for B fails with ample budget. V1 checks each call.
 
-Their successful rules are derived from the constructor judgments. Their failure rules produce a typed stage/error/observation. The operational relation must not be defined as PlanEnc or PlanDec by abbreviation; their equivalence is a theorem.
+**Fixed parameters.** Fix P, a well-formed D, bindings and cost version. Direction d is Encode or Decode. Input u includes the agreed entry, value or bounded wire, caller-controlled choices and their presence. Use only legitimately derived C. Prove the claims for each conforming delegate environment under matching interaction assumptions and responses. With variable external responses, uniqueness is conditional on fixed responses. No future response may be anticipated and callers supply no Context.
 
-Interpreter soundness:
+**Choice authority.** Let Perm(d,u) contain B allowed by PlanEnc or (X,K,R) allowed by PlanDec. Successful recovery must respect required siblings, endpoint and reporting. Preserve these distinctions across layers.
 
-    ExecEnc(P,D,C,Q,X,B,U)
-      → PlanEnc(P,D,C,X,B) ∧ UsageOK(U,Q)
+| Case | Constraint |
+|---|---|
+| Caller can specify branch or encoding | Include the choice in u. Cover absence, explicit values and illegal combinations separately. A request for B permits only results honoring it |
+| Contract requires one canonical form | Apply CanonEnc at source under §5.1. A6 preserves the restriction |
+| Contract grants implementation discretion | Fix a lawful policy σ in advance across inputs. One authorized encoding can suffice. A6 still preserves every permitted result |
+| Decode has conflicting interpretations | Use wire evidence and declared discriminators under §16.5. Reject residual ambiguity as specified. σ cannot guess a branch |
 
-    ExecDec(P,D,C,Q,B,X,K,R,U)
-      → PlanDec(P,D,C,B,X,K,R) ∧ UsageOK(U,Q)
+**Execution relation.** σ is a versioned deterministic decision rule using only facts available at the decision. It must be defined and realizable over the promised domain. The implementation may choose the policy within any contractual constraints. Fix it before quantifying over inputs. Never choose a policy after seeing a test result. Selection belongs semantically to A7. Precomputation during compilation requires proof of §16.4.
 
-Interpreter completeness:
+Derive Runσ(d,u,Q,o) from §4 transitions and §§6–7 charging and failure rules. The terminal observation o includes result, error, consumption, retention, usage and publication effects. ExecEnc and ExecDec are its successful projections. Never define execution by picking an answer directly from Perm. Success(o,y) denotes success with result y. FrameOK covers boundaries, ownership and failure atomicity. RequiredFailure checks the prescribed first error, stage, path, offset and rollback. A and R are the logical required-success and required-rejection classes of §6.2. Enoughσ is defined below.
 
-    PlanEnc(P,D,C,X,B) ∧ BudgetSufficientEnc(P,D,C,Q,X,B)
-      → ∃U. ExecEnc(P,D,C,Q,X,B,U)
+```text
+∀ d,u,Q. ∃! o. Runσ(d,u,Q,o)
+∀ d,u,Q,o. Runσ(d,u,Q,o) ⇒ UsageOK(usage(o),Q) ∧ FrameOK(o)
+∀ d,u,Q,o,y. Runσ(d,u,Q,o) ∧ Success(o,y) ⇒ y ∈ Perm(d,u)
+∀ d,u,Q. A(d,u) ∧ Enoughσ(d,u,Q)
+           ⇒ ∃ o,y. Runσ(d,u,Q,o) ∧ Success(o,y) ∧ y ∈ Perm(d,u)
+∀ d,u,Q,o. R(d,u) ∧ Runσ(d,u,Q,o) ⇒ ¬∃ y. Success(o,y)
+∀ d,u,Q,o. R(d,u) ∧ Enoughσ(d,u,Q) ∧ Runσ(d,u,Q,o)
+             ⇒ RequiredFailure(d,u,o)
+```
 
-    PlanDec(P,D,C,B,X,K,R) ∧ BudgetSufficientDec(P,D,C,Q,B)
-      → ∃U. ExecDec(P,D,C,Q,B,X,K,R,U)
+Also prove stepwise policy compliance. Let h be a reachable abstract history and Enabled(h) its allowed actions. At each policy decision require σ(h) to belong to Enabled(h) and every execution to take that action. Each decision must retain a compliant continuation. Final membership in Perm alone does not exclude policy drift.
 
-The completeness theorem is relative to the declared supported Runtime Profile, well-formed plan, engine-derived execution environment, and sufficient budget. It does not say that execution must succeed when the budget is insufficient.
+Quantify over classified calls and all supported budgets. Handle declared unsupported calls under §6.2. A unique terminal observation can coexist with divergence. Separately prove termination of every maximal execution under §7.4. Promised stability across calls requires isolation and policy consistency. A future interpreter claiming to enumerate every alternative needs separate reachability and cost proofs per result.
 
-### 16.4 Exact observational equivalence
+**Budget and first error.** Derive a logical schedule independently through successful commit or the required first terminal fault f. Authorized recovery continues charging. Needσ(d,u,i) is the componentwise maximum required to admit every prefix through event i, including reservations, peaks and checks. Fix the input extent. Use §7 units. Budget only truncates this schedule at precharge. Neither observed execution nor a cheaper alternative defines sufficiency.
 
-ObsEq(MeaningSource(P,S), MeaningPlan(P,D)) means all of the following, with the same profile and contract version. Encode/Decode equivalence is wire-level only; protocol-applicability conditions are not evaluated by the base Codec.
+```text
+Enoughσ(d,u,Q) ⇔ Needσ(d,u,f) ≤ Q
+j = min { i ≤ f | Needσ(d,u,i) ≰ Q }
+```
 
-**Encode equivalence**
+If the set is nonempty, return ResourceExhausted precisely at j. Report the first deficient dimension in the specified order and its site. Retain prior charges, skip the denied action and publish no partial result. Otherwise reach f. A determined rejection precedes any later action. Apply the same principle to Load admission, rejection and publication using the separate loading schedule.
 
-    ∀C,X,B.
-      SourceWireEnc(P,S,C,X,B) ↔ PlanEnc(P,D,C,X,B)
+**Nonvacuous budgets.** RequiredCalls includes promised loading, sending, reception and mandatory rejection. d(u) includes the operation kind. PlatformBudgets denotes supported platform budget configurations. The first law applies per call. A uniform promise additionally requires the second. Fix policy and delegation assumptions for both. Every sufficient budget must meet the obligation.
 
-**Decode equivalence**
+```text
+∀ u ∈ RequiredCalls. ∃ Q ∈ PlatformBudgets. Enoughσ(d(u),u,Q)
+∃ Q ∈ PlatformBudgets. ∀ u ∈ RequiredCalls. Enoughσ(d(u),u,Q)
+```
 
-    ∀C,B,X,K,R.
-      SourceWireDec(P,S,C,B,X,K,R) ↔ PlanDec(P,D,C,B,X,K,R)
+Suppose two legal outputs cost 2 and 4 units. Under a policy selecting the second, budget 3 exhausts. If the interface promises completion at 3, the policy fails. Shrinking the domain cannot repair the claim. Future selection based on remaining budget requires independent choice, cost and feasibility rules with corresponding budget proofs.
 
-**Rejection equivalence**
+**Rust refinement.** For a fixed revision, configuration, policy and representation mapping, every concrete path must terminate safely and project to the Runσ observation for the same input and budget. Internal steps may differ. Never reselect σ per comparison. Rust returning legal B under a policy fixed to A violates that refinement. Switching to B requires rebinding the policy and verifying the affected promises.
 
-For each wire-level source and operation invalid class, the source and plan relations agree on mandatory rejection class, stage, and contract-visible location/consumption behavior. Higher-level SEMANTIC_ONLY applicability failures are outside this rejection equivalence. If the protocol does not prescribe an exact error label, the profile may define an abstract error class, but the mapping must be stable and documented.
+<a id="compilation-equivalence"></a>
+### 16.4 Observational equivalence of compilation
 
-**Semantic metadata preservation**
+**A6 comparison.** Check source model to IR, IR to Plan and each optimization separately for the same version, supported entry, direction, requested choice and input bounds. Align values, field identities, coordinates and reachable internal facts through independently verified representation maps. The same letters below denote corresponding objects. Compare full relations for all related C. An extra branch or missing result on either side breaks equivalence.
 
-Every SEMANTIC_ONLY rule and binding in S is preserved in D with the same stable rule/field identity, typed expression, scope, presence relation, and normative reference. Preservation does not imply evaluation or protocol-conformance approval.
+```text
+∀ C,X,B.     SourceWireEnc(P,S,C,X,B)     ⇔ PlanEnc(P,D,C,X,B)
+∀ C,B,X,K,R. SourceWireDec(P,S,C,B,X,K,R) ⇔ PlanDec(P,D,C,B,X,K,R)
+```
 
-**Resource equivalence**
+These are the success components after composing the steps. Each step also requires the following checks.
 
-The plan may have a conservative implementation budget, but it must not weaken any protocol/profile hard bound. If exact resource equivalence is not meaningful at the source level, T0 must state a refinement inequality instead:
+- **Choice and recovery.** Preserve requestable inputs, defaults, canonical forms and the permitted policy space. If the source allows {A,B}, a plan allowing only {A} fails even when current execution never produces B. Sharing nodes or precomputing a fixed policy requires an independent account of why the plan still denotes the original relation. Preserve the ignored region, subsequent behavior, exact endpoint and reporting on recovery.
+- **Rejections and checks.** Preserve rejection domains, effects of mandatory checks, first error class, stage, path, position and publication boundary both ways. Compare abstract errors through fixed class maps. Removing a check instruction requires preservation of every observable effect of that check.
+- **Metadata.** Preserve identity, expression, scope, presence relation and normative reference for each SEMANTIC_ONLY rule and binding. The base Codec does not execute procedure conditions.
+- **Resources.** For the same cost version and each supported budget, fix the same authorized policy and delegate assumptions. Compare §16.3 logical observations including completion or first denied charge, charged prefix and rollback. Bound refinement applies only to explicitly unobservable physical costs that cannot alter those behaviors. Check actual usage ≤ PlanUsageBound ≤ DeclaredProfileLimit per dimension with fixed units and aggregation. A bound alone cannot establish equivalence for every budget.
 
-    PlanUsageBound(P,D,input) ≤ DeclaredProfileLimit(P,S,input)
-
-The inequality direction and units must be fixed. Resource claims cannot be omitted from ObsEq without an explicit scope exclusion.
+Restrict comparison to one policy only if the source contract prescribes it. For multiple authorized policies, compare both sides under each matching policy. Coincidentally identical bytes cannot establish relational equivalence. A concrete Rust build need only meet §16.3 for its bound, authorized policy.
 
 ### 16.5 Source admissibility and rejection domains
 
@@ -1112,7 +1132,7 @@ The [proof plan](../../verification/formal/formal-verification.md#assurance-laye
 T2–T4 support constructor meaning and composition. T0 and T1 check Load preservation and rejection. T8 binds Rust. The source results of T5/T6 have two steps.
 
 1. **Plan adequacy.** PlanEnc/PlanDec agree with the independent source relations for a plan loaded from S.
-2. **Interpreter adequacy.** ExecEnc/ExecDec implement PlanEnc/PlanDec under sufficient budgets.
+2. **Execution adequacy.** Every required input reaches its prescribed disposition with sufficient budget. Section 16.3 applies at all budgets.
 
 This prevents a theorem from being “proved” merely because the executor and its oracle share the same implementation-derived definition.
 
@@ -1126,9 +1146,9 @@ The theorem ledger must distinguish at least these families:
 | Load preservation | Source meaning equals normalized-plan meaning | Structural field-name copying |
 | Constructor denotation | Each CoreSyntax node has a defined PlanEnc/PlanDec meaning | Merely declaring an inductive constructor |
 | Composition | Parent plan denotation is the lawful composition of child denotations | A list append lemma with no plan mapping |
-| Interpreter correctness | Exec simulates the Plan denotation | Rust source refinement |
+| Interpreter correctness | Every call terminates with authorized observations and all required dispositions covered | Generating every allowed alternative |
 | Protocol adequacy | A fixed declaration covers required behavior under Γ with no unauthorized outcomes by §5.5 | Profile admission alone or reproving the entire engine |
-| Rust refinement | Concrete Rust observations simulate Exec | Differential tests or Kani bounded checks |
+| Rust refinement | Every concrete path simulates execution under the fixed policy | Checking only membership in the plan's allowed set |
 
 ## 17. Mathematical self-review of this amendment
 
