@@ -119,6 +119,20 @@ func main() {
    }
   }
  }
+ // Plain list type + AP. Fixed-size delegated octets are opaque placeholders.
+ for _,tail:=range []string{"00","010000","030000","01000400020104","010004000201","04000100","040003010000","040003020000","080003010000","080003020000"} {
+   suffix,e:=hex.DecodeString(tail);must(e)
+   body:=append(append([]byte{0x14},make([]byte,18)...),suffix...)
+   buf:=append([]byte{0x7e,0,0x42,1,1,0x73,0,byte(len(body))},body...)
+   check(buf,"sor")
+   dec,e:=a.Decode(buf,nas.DecodeOptions{})
+   if e!=nil {fmt.Println("SOR",tail,diagnostic(e));continue}
+   n:=dec.Message.ProtoReflect().Descriptor().FullName()
+   pb:=marshal(dec.Message)
+   checkEncode(n,pb,"sor-enc",buf)
+   encoded,why:=enc(a,n,pb)
+   fmt.Printf("SOR %s exact=%v out=%x %s\n",tail,bytes.Equal(buf,encoded),encoded,why)
+ }
  var names []string
  for n:=range a.Messages() {names=append(names,string(n))}
  sort.Strings(names)

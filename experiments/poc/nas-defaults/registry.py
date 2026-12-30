@@ -303,10 +303,30 @@ def main(path):
         assert stubs('R')==stubs(k)
         print('EQUAL',k,len(stubs(k)),(out/'all.pb').stat().st_size)
         base.boundaries(data('R','result.json')[4],raw[4])
-        def meta(k):
-            ds=b.dp.FileDescriptorSet.FromString((path/k/'gen/all.pb').read_bytes())
-            return {m.name:m.options.SerializeToString(deterministic=True) for p in ds.file if p.name in base.files for m in p.message_type}
+        def meta(variant):
+            # Load each descriptor pool separately. The two owner defaults
+            # moved to Registry targets. All remaining owner metadata must agree.
+            return subprocess.check_output([sys.executable,'-c',"""
+import sys,json,importlib
+sys.path.insert(0,sys.argv[1])
+import nas_compact_pb2 as c
+from nascodec.v1 import nas_options_pb2
+result={}
+moved=[]
+for fn in sys.argv[2:]:
+    for m in importlib.import_module(fn[:-6]+'_pb2').DESCRIPTOR.message_types_by_name.values():
+        opts=m.GetOptions()
+        if opts.HasExtension(c.DEFAULTS) and opts.Extensions[c.DEFAULTS].HasField('bind'):
+            assert len(opts.Extensions[c.DEFAULTS].ListFields())==1
+            moved.append(m.name)
+            opts.ClearExtension(c.DEFAULTS)
+        result[m.full_name]=opts.SerializeToString(deterministic=True).hex()
+assert sorted(moved)==(['PlmnIdentity','RegistrationWaitRange'] if sys.argv[1].endswith('/K/gen') else [])
+assert len(result)==461
+print(json.dumps(result,sort_keys=True))
+""",str(path/variant/'gen'),*base.files])
         assert meta('K')==meta(k)
+        print('OWNER-METADATA 461')
         assert data('K','keymap.json').items()<=data(k,'keymap.json').items()
 if __name__=='__main__':
     path=Path(sys.argv[1]).resolve()
