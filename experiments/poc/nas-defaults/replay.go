@@ -177,7 +177,7 @@ func main() {
     if base[2]=="" {
       pb,err:=hex.DecodeString(base[5]);must(err)
       v,s:=enc(a,protoreflect.FullName(base[4]),pb)
-      if base[7]!=s || base[6]!=hex.EncodeToString(v) || base[8]!=fmt.Sprint(v==nil){inc(mode,"encDiff")}else{inc(mode,"encSame")}
+      if base[7]!=s || base[6]!=hex.EncodeToString(v) || base[8]!=fmt.Sprint(v==nil){inc(mode,"encDiff"); fmt.Println("N-ENC-WHY",mode,row[1],base[6],base[7],hex.EncodeToString(v),s)}else{inc(mode,"encSame")}
     }
     if row[2]!=base[2] || row[3]!=base[3] {inc(mode,"diagDiff");if mode=="samples" {fmt.Println("L-CHANGE",base[2],"=>",row[2])};if base[2]=="" {inc(mode,"lost")} else if p==nil {inc(mode,"gain")} else {inc(mode,"changedError")};return}
     if p!=nil {inc(mode,"rejectSame");return}
