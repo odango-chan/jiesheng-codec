@@ -155,6 +155,24 @@ func main() {
    checkEncode(n,pb,"same-input",wire)
   }
  }
+ if os.Getenv("JOINT")=="1" {
+   cases,err:=os.Open(os.Getenv("JOINTFILE"));must(err); defer cases.Close()
+   inputs,err:=csv.NewReader(cases).ReadAll();must(err)
+   for _,row:=range inputs[1:]{
+     wire,err:=hex.DecodeString(row[2]);must(err)
+     check(wire,"joint")
+     dec,err:=a.Decode(wire,nas.DecodeOptions{})
+     if err!=nil {fmt.Println("OBS",row[0],row[1],"D-"+diagnostic(err));continue}
+     n:=dec.Message.ProtoReflect().Descriptor().FullName()
+     pb:=marshal(dec.Message)
+     checkEncode(n,pb,"joint-encode",wire)
+     v,why:=enc(a,n,pb)
+     state:="exact"
+     if why!="" {state="E-"+why} else if !bytes.Equal(wire,v) {state=fmt.Sprintf("changed-%x",v)}
+     fmt.Println("OBS",row[0],row[1],state)
+   }
+   fmt.Println("JOINT-RG",len(inputs)-1,counters);return
+ }
  for _,r:=range rows[1:] {
   wire,err:=hex.DecodeString(r[8]);must(err)
   sample++

@@ -44,6 +44,8 @@ jobs:
         run: |
           /usr/bin/python3 -u "$P/choice.py" trial G
           /usr/bin/python3 -u "$P/sor_regions.py" trial
+      - name: Generate reserved, direction and boundary probes
+        run: /usr/bin/python3 -u "$P/joint_vectors.py" trial
       - name: Publish declarations and stubs
         if: always() && hashFiles('trial/G/gen/bits.json') != ''
         uses: actions/upload-artifact@v6
@@ -52,7 +54,7 @@ jobs:
           path: |
             trial/G/*.in
             trial/G/gen/registry.csv
-            trial/G/gen/choices.csv
+            trial/G/gen/*.csv
             trial/**/*.proto
             trial/**/*.pyi
             trial/**/bits.json
@@ -93,6 +95,11 @@ jobs:
           gofmt -w cmd/comparew/main.go
           go version
           go build -o ../comparew ./cmd/comparew
+          JOINT=1 JOINTFILE=../G/gen/joint-probes.csv ../comparew ../R/gen/all.pb ../G/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../probes.log
+          grep '^JOINT-RG' ../probes.log
+          awk '/^OBS /{split($4,a,"/");print $2,a[1]}' ../probes.log | sort | uniq -c
+          grep -E '^OBS (control|suci|epco|count) ' ../probes.log
+          grep -E '^OBS remote (1|9|10)-(0|1|2|4|5|9|17|25) ' ../probes.log
           for kind in G; do
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
@@ -150,3 +157,8 @@ jobs:
           grep -q '^PROBE 00030909 D-' ../receive.log
           grep -q '^PROBE 0002010900020102 D-TRUNCATED' ../receive.log
           git diff --exit-code -- message.go layout_oneof.go layout_nested.go
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: joint-results
+          path: trial/probes.log
