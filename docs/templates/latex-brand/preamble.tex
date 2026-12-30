@@ -73,11 +73,6 @@
 \newcommand{\jslogofull}{%
   \raisebox{\dimexpr 0.34em-0.5\height\relax}{\includegraphics[height=0.86cm]{brand-lockup.pdf}}%
 }
-% 页脚微型标：按 8pt 数字的大写高度（约 0.36em 半高）垂直居中
-\newcommand{\jslogomicro}{%
-  \raisebox{\dimexpr 0.36em-0.5\height\relax}{\includegraphics[height=0.38cm]{brand-micro.pdf}}%
-}
-
 \newcommand{\jsheaderleft}[1]{%
   {\sffamily\fontsize{9pt}{11pt}\selectfont
     \jslogofull
@@ -85,8 +80,7 @@
     \bfseries\color{jscangdai}#1}%
 }
 \newcommand{\jsfooter}{%
-  {\sffamily\fontsize{8pt}{10pt}\selectfont\color{ink}%
-    \jslogomicro\hspace{4pt}\thepage\,/\,\pageref*{LastPage}}%
+  {\sffamily\fontsize{8pt}{10pt}\selectfont\color{ink}\thepage\,/\,\pageref*{LastPage}}%
 }
 
 \pagestyle{fancy}

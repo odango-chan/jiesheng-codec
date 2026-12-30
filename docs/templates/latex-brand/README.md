@@ -1,6 +1,6 @@
 # 结绳 LaTeX 品牌模板（归档）
 
-本目录是 `language-design.zh-CN.md` LaTeX 试排成果的**可复用归档**：原生 TikZ 图 + 结绳品牌视觉（页眉字标、页脚微型标）+《结绳技术文档色谱（精简评审版）》20 色体系。页面背景纯白；浅色代码块用素纸 `#FAF9F3`，深色代码高亮用墨色 `#292E2B`（可选主题）。
+本目录是 `language-design.zh-CN.md` LaTeX 试排成果的**可复用归档**：原生 TikZ 图 + 结绳品牌视觉（页眉组合字标 + 居中页码）+《结绳技术文档色谱（精简评审版）》20 色体系。页面背景纯白；浅色代码块用素纸 `#FAF9F3`，深色代码高亮用墨色 `#292E2B`（可选主题）。
 
 - 归档分支：`archive/latex-brand-template-20261229`
 - 示例源文档快照：`src/docs/design/schema/language-design.zh-CN.md`（来自 `origin/dev`，不覆盖仓库其它文档）
@@ -64,7 +64,7 @@ wsl.exe -d Ubuntu-26.04 -- bash /mnt/c/Users/z00587616/Documents/ConnectionAgent
 2. 标题处理：首行 H1 → YAML `title`；其余标题上提一级 → 完整目录。
 3. Mermaid 块与 4 张 SVG 图片 → 原生 TikZ `figure` 块（`\diagram...` + `\resizebox` + `\caption`）。
 4. 文档内相对链接 → GitHub `dev` 链接。
-5. 复制 `diagrams.tex`、`brand-palette.tex`、`brand-assets/lockup.pdf`、`brand-assets/micro.pdf` 到编译目录。
+5. 复制 `diagrams.tex`、`brand-palette.tex`、`brand-assets/lockup.pdf` 到编译目录。
 6. `pandoc` 用 `brand.theme` + `-H preamble.tex` 输出 tex，`xelatex` 跑 3 遍稳定目录与总页数。
 
 `build/` 中的结果路径：`build/docs/design/schema/language-design.zh-CN.pdf`。
@@ -118,7 +118,7 @@ wsl.exe -d Ubuntu-26.04 -- bash /mnt/c/Users/z00587616/Documents/ConnectionAgent
 - 页面保持纯白 `#FFFFFF`；月白/素纸只用于局部：素纸作浅色代码块底与浅填充，月白作局部衬底与色阶。
 - 代码高亮遵循精简评审版：浅色素纸底（字段/变量/标点墨色，关键字/属性/宏苍黛加粗，类型/函数海青，字符串/数值/常量沉赭，注释烟灰斜体）；深色版为 `brand-dark.theme`（墨色底 + 浅玉/天青/杏色/青瓷）。
 - 标题苍黛；图注/次级说明烟灰；链接海青且带下划线；状态色：通过松绿、信息海青、警告秋棕、失败朱砂、待验/未知烟灰；数据系列顺序为苍黛→赭石→竹青→石蓝。
-- 页眉字标高度约 0.86 cm（克制），首页页眉只保留字标；页脚是微型双交织彩色标 + 页码。
+- 页眉字标高度约 0.86 cm（克制），首页页眉只保留字标；页脚只保留居中页码（`N / 总页数`），不再并排微型标（`brand-assets/micro.pdf` 仍保留供其它载体复用）。
 - TikZ 图只使用 20 色令牌（不派生新 HEX）：卡片/浅填充为素纸或白，核心描边苍黛，连接线/轴烟灰；5GMM 位布局按苍黛/烟灰/深竹+竹青/沉赭+赭石分字段；Option 分层按苍黛/竹青/赭石/石蓝系列描边。
 - 图片 `[H]` 固定 + 代码块 `minipage` 不跨页，部分页面底部会留白；长表格跨页重复表头。
 - 品牌包 v0.5.0 声明：候选稿，非最终定稿；商标/同名冲突复核未做。本归档沿用该状态。
