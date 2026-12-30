@@ -375,6 +375,17 @@ jobs:
           cp ../base.csv ../historical-base.csv
           DELTA=record ../o-policy ../T/gen/policy.pb ../T/gen/policy.pb "${args[@]}" ../T/gen/p.csv
           DELTA=compare ../o-policy ../T/gen/p-bound.pb ../T/gen/p-bound.pb "${args[@]}" ../T/gen/p.csv > ../op-direct.log
+          mkdir -p cmd/q
+          cp cmd/comparew/receiver_o.go cmd/q/
+          cp "../../$P/driver_q.go" cmd/q/
+          /usr/bin/python3 "../../$P/overlay_q.py"
+          go build -overlay=../T/gen/q.json -o ../q ./cmd/q
+          for active in 0 1; do
+            ACTIVE_Q="$active" DELTA=compare ../q ../T/gen/p-bound.pb ../T/gen/p-bound.pb "${args[@]}" ../T/gen/p.csv > "../q-$active.log"
+            grep '^L-DIFF' "../q-$active.log" | sed "s/L-DIFF/Q-$active/"
+          done
+          if grep -q '^N-OBS ' ../q-0.log; then exit 1; fi
+          RX_Q=../../docs/validation/nas/p-q-adjudication.csv ../q ../T/gen/p-bound.pb ../T/gen/p-bound.pb
           mv ../historical-base.csv ../base.csv
           grep '^L-DIFF' ../op-direct.log | sed 's/L-DIFF/P-DIRECT/'
           if grep -q '^N-OBS ' ../op-direct.log; then exit 1; fi
@@ -466,6 +477,8 @@ jobs:
             trial/cap-regression.log
             trial/typed-p/gen/checks.csv
             trial/p-regression.log
+            trial/q-*.log
+            trial/q-trace.csv
             trial/op-direct.log
             trial/T/gen/p.csv
             trial/*-p.log
