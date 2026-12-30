@@ -37,7 +37,7 @@ def framed(f,v,cap):
     return k,n+w+size
 def bounds(f,k,v):
     # Sibling is physically available, but outside the supplied end on every cut.
-    after=b'\x03\x00\x00' if f=='T6' else b'\xa0' if f=='AA' else B('00410001a0') if f in ('U','D') else B('010109')
+    after=b'\x03\x00\x00' if f=='T6' else b'\xa1' if f=='AA' else B('00410001a1') if f in ('U','D') else B('010109')
     buf=v+after
     assert framed(f,buf,len(buf))==(k,len(v))
     assert framed(f,after,len(after))[1]==len(after)
@@ -49,13 +49,15 @@ def bounds(f,k,v):
 stats=Counter()
 for d,head in [('U',mo),('D',mt)]:
     counts=Counter()
+    add('ep-ctrl-'+d,'A1',head+unit(123,B('8000410001a1')))
+    add('ep-ctrl-'+d,'A0',head+unit(123,B('8000410001a0')))
     for k in range(65536):
         counts[epclass(d,k)]+=1
         part=unit(k,b'x',width(d,k),2)
         bounds(d,k,part)
         # Force additional-parameter context with a known first container.
         if k in codes[d]['ids'] or k in (0x8021,0xc021,0xc023,0xc223,0xff00,0xffff,0x1234):
-            add('ep-'+d,k,head+unit(123,b'\x80'+B('00410001a0')+part+B('00410001a0')))
+            add('ep-'+d,k,head+unit(123,b'\x80'+B('00410001a1')+part+B('00410001a1')))
     print('H-EPCO',d,counts)
 with (root/'G/gen/choices.csv').open() as fp:choices=list(csv.DictReader(fp))
 residual={r['choice']:int(r['hits']) for r in choices if r['predicate']=='otherwise'}
@@ -90,7 +92,7 @@ for k in range(256):
     stats['AA-width-'+str(w)]+=1
     v=unit(k,b'x',w) if w else byte(k)
     bounds('AA',k,v)
-    add('aa-'+str(w),k,mo+unit(114,v+B('a0')))
+    add('aa-'+str(w),k,mo+unit(114,v+B('a1')))
 for b in [B('030000'),B('040000'),B('030000040000'),B('030000030000'),B('040000030000'),B('80000201'),B('7e0000'),B('7f0000'),B('010000040000')]:
     add('t6-control',b.hex(),ra+unit(125,b))
 for k in range(160,176):add('aa-inline',k,mo+unit(114,byte(k)))
@@ -113,6 +115,7 @@ with (out/'policy.csv').open('w',newline='') as fp:
 
 # Exercise the policies with neighbouring defined keys and other outer roles.
 controls=[('op-delete',mo+unit(122,B('01000140'))),('op-keep',mo+unit(122,B('010001c0')))]
+controls.append(('op-keep-tail',mo+unit(122,B('010003c00101'))))
 for code,addr in [(0,b''),(4,b''),(1,bytes(4)),(2,bytes(8)),(5,bytes(6))]:
     payload=B('0108614065782e6e6574')+byte(code)+addr
     controls.append(('remote-'+str(code),B('2e0100da')+unit(118,byte(1,len(payload))+payload)))
@@ -121,3 +124,36 @@ for v,tail in [(0,b''),(1,bytes(16)),(2,bytes(17))]:
 with (out/'neighbours.csv').open('w',newline='') as fp:
     w=csv.writer(fp);w.writerow(['key','wire'])
     for name,v in controls:w.writerow([name,v.hex()])
+
+# Per received raw octet, normalized logical key 0x0A is a high nibble only.
+# TS 24.501 9.11.2.17: the low bit is SLAPI, bits 2..4 spare.
+aa=Counter()
+for v in range(256):
+    if v>>4==10:aa['defined-bit' if v&1 else 'reserved-bit']+=1
+    elif v in {16,32,48,64,80,112}:aa['other-known']+=1
+    else:aa['unlisted']+=1
+assert aa=={'defined-bit':8,'reserved-bit':8,'unlisted':234,'other-known':6}
+print('H-AA',aa)
+# Exercise a bounded receiver after the type 6 namespace has been established.
+def embedded(buf):
+    staged=[];seen=set();last=0
+    while buf:
+        k,n=framed('T6',buf,len(buf))
+        if k&254==126:return 'required',[]
+        if k in {1,2,3,4} and k not in seen and k>=last:
+            last=k;seen.add(k)
+            lo,hi={1:(15,1787),2:(17,38611),3:(3,808),4:(3,808)}[k]
+            if lo<=n<=hi:staged.append((k,buf[3:n]))
+        buf=buf[n:]
+    return 'ok',staged
+ctrl=unit(3,b'')
+for k in range(256):
+    if k in (1,2,3,4):continue
+    assert embedded(unit(k,b'x')+ctrl)==(('required',[]) if k in {126,127} else ('ok',[(3,b'')]))
+assert embedded(ctrl+ctrl)==embedded(ctrl)
+assert embedded(unit(4,b'')+ctrl)==embedded(unit(4,b''))
+assert embedded(unit(1,b'')+ctrl)==embedded(ctrl)
+try:embedded(ctrl+B('ff000201'))
+except EOFError:pass
+else:raise AssertionError
+print('H-T6 projected=252 controls=4')

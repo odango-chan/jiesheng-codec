@@ -119,13 +119,17 @@ jobs:
           JOINT=1 JOINTFILE=../H/gen/open.csv ../comparew ../R/gen/all.pb ../H/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../open.log
           grep '^JOINT-RG' ../open.log
           awk '/^OBS /{split($4,a,"/");print $2,a[1]}' ../open.log | sort | uniq -c
-          grep '^OBS t6-control' ../open.log
+          grep -E '^OBS (t6-control|aa-inline|ep-ctrl|ep-[UD] (35|36|65) )' ../open.log
+          grep -q '^OBS aa-inline 160 exact' ../open.log
+          grep -q '^OBS aa-inline 161 exact' ../open.log
           for kind in G H; do
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
           done
           NEIGHBOURS=../H/gen/neighbours.csv POLICY=../H/gen/policy.csv ../comparew ../R/gen/all.pb ../H/gen/go.pb ../corpus/testdata/nas-codec/samples.csv | tee ../policy.log
           test "$(grep -c '^H-FIX ' ../policy.log)" -eq 30
+          grep -q '^H-NEAR op-keep MISSING_MANDATORY' ../policy.log
+          test "$(grep -c '^H-NEAR .* true' ../policy.log)" -ge 9
       - name: Isolate two list domains outside equivalence
         run: |
           cd trial/reference
