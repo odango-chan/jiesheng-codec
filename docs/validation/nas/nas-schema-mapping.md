@@ -548,3 +548,22 @@ Target: [TS 24.501 V19.6.2](https://www.etsi.org/deliver/etsi_ts/124500_124599/1
 Python 3.12.3/protobuf 4.21.12 generated 461 model classes and 1,930 fields. M/L/T stub AST equivalence covers 501 classes including support declarations; all 1,930 normalized field entries are compared. Actual Pyright queries hit 461 classes, 1,929 fields and one keyword access shim (`for`). Buf hit all 427 message sites and 618 Registry rows; group-index navigation is checked separately. The M source directory contains the N facts; T is a compatibility projection for testing only. These checks do not establish production Python/Rust package behavior.
 
 Language and compilation proposal: [language](../../design/schema/language-design.md), [compilation](../../design/schema/compilation-design.md), [semantics](../../design/schema/semantic-contracts.md). Proof plan: [NI-P1–P6](../../verification/formal/formal-verification.md). Retain the 24 facts as candidates until individually justified against source clauses; do not claim that 204 inferred facts are already normatively proved. Independent review, exact receiver policies, unsupported-domain closure and resource/diagnostic refinement remain open.
+
+### Second-pass disposition of retained facts
+
+The 24 explicit rows in the fact ledger now carry focused clause-mirror review notes. The number 24 is a count of the current sidecar input, not a minimality theorem or a demand for 24 new language features. Keep the information, not the historical syntax.
+
+- Four length widths and one fixed SIZE belong to carrier/value type declarations. This relocates information; it does not remove it.
+- Three ciphering length links should be typed LENGTH relations to the actual following values. The fourth source fact (Remote UE ID) and the scalar override expose competing representations of one length carrier. Reconcile ownership before eliminating either.
+- Shared CIoT/AA octets, tags and two expansions require a unique bit partition or selector/object-set mapping, not a manual program-entry binding.
+- Six guards should become typed occurrence presence or branch/phase relations. A guard scheduling switch is not the same as the condition's meaning.
+- ePCO's width table must not substitute for container-membership and phase dispatch; unknown alternatives require an independent bounded policy.
+- INCOMPLETE and DELEGATED describe the Profile support domain, not abstract type syntax. Preserve the two status facts until independently discharged.
+
+The 144 inferred facts rely on existing typed source metadata, including IE/WIRE framing roles and use positions; ASN.1 abstract types alone cannot determine NAS encoding roles. The closure inferred 23 local scheduling adjustments in the generated backend. Neither the generated compatibility projection nor its message-name-specific test overlays should be included in the normative Runtime. No further reduction beyond 24 has been validated.
+
+### Receive quota intervention
+
+[Run 52684501061](https://github.com/odango-chan/jiesheng-codec/actions/runs/52684501061) (head `5c04cf9d57d3bff23340312984cff23e2a205c17`) cross-checked 24 real Registration Accept/Type-6 paths against the independent LADN oracle: 22 matched; the ninth entry was retained and malformed bytes after eight caused unexpected rejection. The eighth truncated record was correctly rejected. The [24-row receiver ledger](m-n-ladn-receiver.csv) records before and after observations.
+
+[Run 52685041704](https://github.com/odango-chan/jiesheng-codec/actions/runs/52685041704) (head `a0e435aaf40c01e5bb6fcd4de16a3e07c1151f18`) verifies the isolated bounded-remainder intervention: 24/24 matched, a ninth transmit item was rejected, and the preceding 416-observation ledger still matched exactly after full regression. The policy is configured for this independently bounded occurrence in the test overlay. It is not production Runtime code or evidence of generic resource correctness. The whole supported domain and the other receiver policies remain open.

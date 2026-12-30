@@ -553,3 +553,22 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 Python 3.12.3/protobuf 4.21.12 生成 461 个模型类、1,930 个字段。M/L/T 的 stub AST 等价包含 501 个类（含支持声明）；比对全部 1,930 个规范化字段。Pyright 真实查询命中 461 类、1,929 字段和 1 个关键字访问 shim（`for`）。Buf 命中全部 427 个消息使用位置、618 个 Registry 行；另有分组索引跳转测试。M 源目录包含 N 事实，T 仅为测试兼容投影。这些检查不能证明生产 Python/Rust 包行为。
 
 语言与编译提案：[语言](../../design/schema/language-design.zh-CN.md)、[编译](../../design/schema/compilation-design.zh-CN.md)、[语义](../../design/schema/semantic-contracts.zh-CN.md)。证明方案：[NI-P1–P6](../../verification/formal/formal-verification.zh-CN.md)。24 条事实保留为候选，等待逐条协议论证；不能声称 204 条推导事实已获规范证明。独立评审、精确接收政策、不支持域闭合及资源与诊断精化仍未完成。
+
+### 24 条保留事实二次裁决
+
+事实清单的 24 条显式记录均已附重点条款镜像复核意见。24 是当前补充输入数量，不是最小性定理，也不表示必须新增 24 种语言特性。保留信息，不保留历史语法。
+
+- 4 个长度宽度和 1 个固定 SIZE 归入载体或值类型声明。这是迁移信息，不是取消信息。
+- 3 个 Ciphering 长度来源应表达为指向实际后续值的类型化 LENGTH 关系。第 4 个来源（Remote UE ID）与 scalar 覆盖揭示同一长度载体的竞争表达。先收敛权威定义，再删除旧事实。
+- CIoT/AA 共用八位组、标签以及 2 个展开需要唯一比特分区或 Selector/对象集映射，而非手写程序入口绑定。
+- 6 个 guard 应归入类型化使用位置存在性或分支/阶段关系。Guard 调度开关不等于条件含义。
+- ePCO 的宽度表不能代替容器成员关系与阶段分派；未知分支需要独立有界政策。
+- INCOMPLETE 与 DELEGATED 描述 Profile 支持域，而非抽象类型语法。独立解决之前保留两条状态事实。
+
+144 条推导依赖既有类型化源元数据，包含 IE/WIRE 外框角色和使用位置；仅凭 ASN.1 抽象类型不能决定 NAS 线上角色。生成后端闭包推导了 23 项局部调度修正。生成的兼容投影及按消息名标识的测试 Overlay 均不应进入规范 Runtime。目前尚无低于 24 条的已验证方案。
+
+### 接收上限干预验证
+
+[CI 52684501061](https://github.com/odango-chan/jiesheng-codec/actions/runs/52684501061)（提交 `5c04cf9d57d3bff23340312984cff23e2a205c17`）将 24 个实际 Registration Accept/Type-6 路径和独立 LADN oracle 对照。22 项匹配；第 9 条错误保留；前 8 条后的畸形余部错误导致拒绝。第 8 条截断被正确拒绝。[24 条接收清单](m-n-ladn-receiver.csv)记录整改前后观测。
+
+[CI 52685041704](https://github.com/odango-chan/jiesheng-codec/actions/runs/52685041704)（提交 `a0e435aaf40c01e5bb6fcd4de16a3e07c1151f18`）验证隔离的有界余部干预：24/24 匹配，第 9 条发送被拒绝；全量回归后此前 416 条差异仍逐项完全匹配。测试 Overlay 对此独立定界使用位置配置政策，不属于生产 Runtime，也不表示通用资源正确性已证明。完整支持域和其他接收政策仍开放。
