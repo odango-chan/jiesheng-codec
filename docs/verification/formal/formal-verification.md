@@ -13,6 +13,19 @@ Prove generic Codec semantics once, then show that source descriptors are faithf
 
 Go is a reference and differential-test target only. It is not the formal specification and does not define Lean semantics.
 
+<a id="joint-adequacy-review"></a>
+### Proof outline for review
+
+**Goal.** For the agreed NAS edition and Codec scope, show that the Language can express the requirements and the current Schema expresses them correctly.
+
+1. **Establish scope from the standard (A0).** Start with message tables, IE definitions and receive rules. Check citations, omissions and exclusions in the existing mapping. Scope completeness requires independent review.
+2. **Show how basic structures compose (A1).** Use the meanings in Semantic Contracts. Establish correctness for the basic constructs, then show that composition preserves it under the stated premises. Use structural induction over CoreSyntax to extend the argument to whole messages.
+3. **Use the actual Schema as a witness (A2 → A1).** Check each rule against its source and verify that the rules hold together in the same Schema. If this declaration meets the requirements, at least one expression exists that meets them. No second NAS model is needed.
+
+**Why check composition?** Suppose LV must be followed by one octet. In `01 AA BB`, the sibling receives `BB`. In `02 AA BB`, the LV fits in isolation but leaves no octet for the sibling. Individually valid fields can still form an invalid message.
+
+**Only this reasoning is under review.** The conclusion is limited to the checked scope. A3–A5 separately address compilation, Rust and Python delivery.
+
 <a id="assurance-layers"></a>
 ### 1.1 Assurance scope A0–A5
 
