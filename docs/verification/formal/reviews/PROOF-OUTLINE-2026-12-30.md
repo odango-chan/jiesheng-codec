@@ -9,7 +9,7 @@
 For NAS, start from TS 24.501 (messages, IEs and directional behavior) and TS 24.007 (general L3 encoding rules). Fix the editions and the responsibilities of the public Codec.
 
 - **Clause coverage.** Review applicability section by section in both root standards. Include table notes, exceptions, annexes and procedural clauses affecting encoding or decoding. Record the direction, conditions and expected behavior of each applicable requirement. Justify exclusions. For delegated behavior, identify the boundary and the obligations retained by the Codec.
-- **Reference closure.** Follow internal and cross-standard references from applicable clauses, resolving the target edition and conditions of use. For example, a rule for IEIs may have different exceptions at message level and inside a container. Preserve cycles in the reference graph and expand only new clauses or conditions until no new items emerge.
+- **Reference closure.** Follow internal and cross-standard references from applicable clauses, resolving the target edition and conditions of use. Preserve cycles in the reference graph and expand only new clauses or conditions until no new items emerge.
 
 Cross-check structure and behavior. Enumerate finite categories explicitly defined by the standards. Check inferred categories against the clauses individually. Keep unclassified requirements open.
 
@@ -28,11 +28,11 @@ First prove correct values, bit order and bounds for primitive fields. Assume ea
 
 Structural induction explains how existing constructs compose. Also locate the declarations for each protocol requirement, verify the premises at every occurrence and check for erroneous acceptance, rejection or transmission. If a rule appears only in the Schema, check its protocol or API basis before admitting it as a requirement.
 
-If **one Schema satisfies all requirements and their combinations for every applicable input**, that Schema conforms. Its existence also establishes expressive completeness for that scope. A failed candidate rules out only that candidate.
+If **one Schema satisfies all requirements and their combinations for every applicable input**, that Schema conforms. Its existence also establishes expressive completeness for that scope. A failed candidate rules out only that candidate. PFCP and NGAP can reuse proofs under the same premises. Each protocol still needs its own coverage review.
 
-## 3. How does the argument reach the public API?
+## 3. Which claims need human review, machine-checked proof or engineering validation?
 
-The arrows show logical dependencies. The work can proceed in parallel.
+The arrows show logical dependencies. Machine-checked proofs are future objectives. Only the method is under review.
 
 ```mermaid
 flowchart TD
@@ -45,8 +45,17 @@ flowchart TD
     E -->|Interface preserves behavior| F["Python package conforms"]
 ```
 
-- **Loading and compilation**　Every valid supported Schema must load. Reject contradictions and unsupported required rules as specified. Preserve meaning and required metadata from source through the intermediate representation to the optimized ProfilePlan.
-- **Rust implementation**　Match loading and execution steps to abstract rules. Prove correct reads, writes, budget charges, error handling and safe termination on every path. On failure, including budget exhaustion, check the first error, offset and budget consumed. Publish no partial result.
-- **Python delivery**　Verify that PyO3 conversions preserve values, presence, selected branches and exception meaning in both directions. Check wheel provenance per platform and verify the public API after installation.
+| Evidence | Claim and limits |
+|---|---|
+| Independent human review | Confirm scope, editions, interpretation, exceptions, exclusions and reasons for delegation. Check that the formal rules faithfully capture the standard. |
+| Automated checks | Check reference closure, bidirectional mappings, gaps and conflicts. Passing every check on an inventory cannot by itself rule out clauses omitted from it. |
+| Machine-checked proof · Model | Prove primitive and composition properties for all applicable inputs. Verify that the actual Schema meets the premises. Prove that sending, receiving, rejection and recovery meet the formalized requirements. |
+| Machine-checked proof · Compilation | Prove the acceptance and rejection conditions for loading. Preserve meaning and required metadata from source through the intermediate representation to the optimized ProfilePlan. |
+| Machine-checked proof · Rust | Separately prove that the pinned loading and execution code follows the model, terminates safely, charges the budget correctly, reports the correct first error and offset and commits no partial result on failure or exhaustion. |
+| Engineering validation · Python delivery | Review and test values, presence, selected branches, exceptions and lifetimes in both directions between Python and Rust via PyO3. Verify wheel provenance per platform and exercise the public API after installation. |
 
-With matching versions, input domains, delegation assumptions and per-call budgets, trace each outcome back to its justification and each required behavior forward to delivery. PFCP and NGAP may reuse composition proofs under the same premises. Each needs independent coverage review and proofs for additional rules.
+For example, reviewers determine from the standard whether to ignore a malformed IE locally or reject the whole message. A machine-checked proof must establish that disposition for every input satisfying the premises. Installation tests cover only the cases exercised.
+
+**What can wait?** Proof of the Go reference implementation and other language versions outside the delivery scope can wait. Code-level proofs of the Python wrapper and PyO3 binding can wait if they only convert interface data. Their interface behavior still needs validation. Any logic affecting protocol decisions belongs in the core proof scope. Toolchain, runtime and external delegate internals can remain outside the proof if trust assumptions are explicit and versions and boundary behavior are checked.
+
+Combine claims only when versions, input domains, delegation assumptions and per-call budgets match. **A machine-checked proof of Rust does not automatically cover a Python package supported only by review and tests.**
