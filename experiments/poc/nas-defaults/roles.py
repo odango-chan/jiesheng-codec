@@ -72,7 +72,7 @@ def schedule(api,props):
     # occurrences still use IE coordinates and must not take the list path.
     for o in roots & base():
         if ie(o):pub.pop(o,None)
-    extra=grouping(n,ms,rr,short,group)
+    extra={k:v for k,v in grouping(n,ms,rr,short,group).items() if k[0].split('.')[0] in roots}
     from collections import Counter
     assert Counter(k for site,k in extra)=={'joint':9,'guard':5},extra
     for o in roots:

@@ -91,3 +91,23 @@ for dir,wide in [('up',{0x41,0x51,0x56}),('down',{0x23,0x24,0x30,0x31,0x32,0x41,
 def domain(op,n):return n==0 if op in (2,6) else 0<=n<=15 if op in (1,4) else 1<=n<=15 if op in (3,5) else False
 assert [sum(domain(op,n) for n in range(16)) for op in range(8)]==[0,16,1,15,16,15,1,0]
 print('N-COUNT',64,128)
+
+# Independent 9.11.3.96 partial receiver. The next IE must survive.
+def ladn(raw):
+    end=3+int.from_bytes(raw[1:3],'big')
+    if end>len(raw):raise ValueError('parent')
+    cursor=3;count=0
+    while cursor<end and count<8:
+        for lo,hi in [(1,100),(1,8),(7,112)]:
+            if cursor+1>end:raise ValueError('header')
+            k=raw[cursor];cursor+=1
+            if not lo<=k<=hi or k>end-cursor:raise ValueError('child')
+            cursor+=k
+        count+=1
+    return [str(count),str(end-cursor),raw[end:].hex()]
+vectors=list(csv.reader(Path(__file__).with_name('ladn_n.csv').open()))[1:]
+for _,case,w,*expected in vectors:
+    try:actual=ladn(B(w))
+    except ValueError as e:actual=['reject',str(e),'uncommitted']
+    assert actual==expected,(case,actual,expected)
+print('N-LADN',len(vectors))
