@@ -27,6 +27,7 @@
 \usepackage{titlesec}
 \usepackage{caption}
 \usepackage{float}
+\usepackage{tcolorbox}
 
 % ---- 标题层级：以字重、留白和苍黛建立秩序 ----
 \titleformat{\section}{\Large\bfseries\color{jscangdai}}{}{0em}{}[\vspace{3pt}{\color{jszhuqing}\titlerule[0.5pt]}]
@@ -53,11 +54,24 @@
 
 % ---- 表格（长表重复表头由 longtable 负责）----
 \arrayrulecolor{jsqinghui}
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.16}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.22}
 \AtBeginEnvironment{longtable}{\small}
 \setlength{\LTpre}{8pt}
 \setlength{\LTpost}{8pt}
+
+% 表格：表头素纸底；上下边线烟灰、内线青灰
+\let\jsbooktoprule\toprule
+\let\jsbookmidrule\midrule
+\let\jsbookbottomrule\bottomrule
+\renewcommand{\toprule}{%
+  \arrayrulecolor{jssmoke}\jsbooktoprule
+  \arrayrulecolor{jsqinghui}\rowcolor{jssuzhi}%
+}
+\renewcommand{\midrule}{\arrayrulecolor{jsqinghui}\jsbookmidrule}
+\renewcommand{\bottomrule}{%
+  \arrayrulecolor{jssmoke}\jsbookbottomrule\arrayrulecolor{jsqinghui}%
+}
 
 % 避免长行溢出
 \setlength{\emergencystretch}{3em}
@@ -100,7 +114,17 @@
   \renewcommand{\headrulewidth}{0.4pt}%
 }
 
-% ---- 代码块：素纸底（由 brand.theme 的 background-color 决定）+ 不跨页 ----
+% ---- 代码块：素纸底（由 brand.theme 的 background-color 决定）+ 4pt 圆角 + 不跨页 ----
 \AtBeginEnvironment{Shaded}{\small}
-\BeforeBeginEnvironment{Shaded}{\par\noindent\begin{minipage}{\linewidth}}
-\AfterEndEnvironment{Shaded}{\end{minipage}\par}
+\renewenvironment{Shaded}{%
+  \begin{tcolorbox}[
+    colback=shadecolor,
+    colframe=shadecolor,
+    boxrule=0pt,
+    arc=4pt,
+    boxsep=0pt,
+    left=10pt, right=10pt,
+    top=7pt, bottom=7pt,
+    before skip=8pt, after skip=8pt
+  ]%
+}{\end{tcolorbox}}

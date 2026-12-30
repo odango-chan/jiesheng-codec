@@ -18,10 +18,10 @@
 % 1) ASN.1 抽象类型（2. 基础语义与 ASN.1 映射）
 \newcommand{\diagramASNOne}{%
 \begin{tikzpicture}[x=1pt,y=-1pt]
-  \fill[white, rounded corners=8pt] (0,0) rectangle (720,670);
+  \fill[white, rounded corners=4pt] (0,0) rectangle (720,670);
 
   % Schema 表示
-  \filldraw[rounded corners=6pt, fill=dgcard, draw=dgborder, line width=0.6pt]
+  \filldraw[rounded corners=4pt, fill=dgcard, draw=dgborder, line width=0.6pt]
     (24,18) rectangle (696,102);
   \node[dbase, dgbig] at (360,42) {Schema 表示};
   \node[dbase, dgsub] at (360,70) {标准 Protobuf 语法与对象结构};
@@ -31,7 +31,7 @@
     (360,110) -- (360,127);
 
   % 抽象语法
-  \filldraw[rounded corners=6pt, fill=white, draw=dgstroke, line width=0.8pt]
+  \filldraw[rounded corners=4pt, fill=white, draw=dgstroke, line width=0.8pt]
     (24,136) rectangle (696,394);
   \node[dbase, dgbig] at (360,162) {抽象语法};
   \node[dbase, dgsub] at (360,184) {ASN.1 类型体系};
@@ -48,9 +48,9 @@
     (360,402) -- (360,419);
 
   % 抽象约束 / 编码规则
-  \filldraw[rounded corners=6pt, fill=white, draw=dgborder, line width=0.6pt]
+  \filldraw[rounded corners=4pt, fill=white, draw=dgborder, line width=0.6pt]
     (24,428) rectangle (352,516);
-  \filldraw[rounded corners=6pt, fill=white, draw=dgborder, line width=0.6pt]
+  \filldraw[rounded corners=4pt, fill=white, draw=dgborder, line width=0.6pt]
     (368,428) rectangle (696,516);
   \node[dbase, dgboxtitle] at (188,452) {抽象约束};
   \node[dbase, dgsub] at (188,475) {SIZE · OPTIONAL · DEFAULT};
@@ -64,16 +64,16 @@
   \node[dbase, dgboxtitle] at (360,553) {协议 Profile};
 
   % NAS / PFCP / GTP
-  \filldraw[rounded corners=6pt, fill=dgfill, draw=dgstroke, line width=0.8pt]
+  \filldraw[rounded corners=4pt, fill=dgfill, draw=dgstroke, line width=0.8pt]
     (24,572) rectangle (240,629);
   \node[dbase, dgboxtitle, text=dgtext] at (132,590) {NAS};
   \node[dbase, dgsmall, text=dgtext] at (132,612) {第一优先级};
 
-  \filldraw[rounded corners=6pt, fill=dgcard, draw=dgborder, line width=0.6pt]
+  \filldraw[rounded corners=4pt, fill=dgcard, draw=dgborder, line width=0.6pt]
     (252,572) rectangle (468,629);
   \node[dbase, dgboxtitle] at (360,601) {PFCP};
 
-  \filldraw[rounded corners=6pt, fill=dgcard, draw=dgborder, line width=0.6pt]
+  \filldraw[rounded corners=4pt, fill=dgcard, draw=dgborder, line width=0.6pt]
     (480,572) rectangle (696,629);
   \node[dbase, dgboxtitle] at (588,601) {GTP};
 
@@ -84,22 +84,22 @@
 % 2) 普通 5GMM Header 位布局（替代 Mermaid block-beta）
 \newcommand{\diagramGmmHeader}{%
 \begin{tikzpicture}[x=1pt,y=-1pt]
-  \fill[white, rounded corners=8pt] (0,0) rectangle (720,200);
+  \fill[white, rounded corners=4pt] (0,0) rectangle (720,200);
 
   % 位布局按 05 图表章节的字段配色：苍黛 / 烟灰 / 深竹+竹青 / 沉赭+赭石
-  \filldraw[rounded corners=6pt, fill=dgfill, draw=jscangdai, line width=1pt]
+  \filldraw[rounded corners=4pt, fill=dgfill, draw=jscangdai, line width=1pt]
     (40,18) rectangle (680,66);
   \node[dbase, dgwire] at (360,42) {EPD · 8 bits};
 
-  \filldraw[rounded corners=6pt, fill=dgcard, draw=jssmoke, line width=1pt]
+  \filldraw[rounded corners=4pt, fill=dgcard, draw=jssmoke, line width=1pt]
     (40,76) rectangle (344,124);
   \node[dbase, dgwire, text=jssmoke] at (192,100) {Spare · 4 bits};
 
-  \filldraw[rounded corners=6pt, fill=dgcard, draw=jszhuqing, line width=1pt]
+  \filldraw[rounded corners=4pt, fill=dgcard, draw=jszhuqing, line width=1pt]
     (376,76) rectangle (680,124);
   \node[dbase, dgwire, text=jsshenzhu] at (528,100) {Security header type · 4 bits};
 
-  \filldraw[rounded corners=6pt, fill=dgcard, draw=jszheshi, line width=1pt]
+  \filldraw[rounded corners=4pt, fill=dgcard, draw=jszheshi, line width=1pt]
     (40,134) rectangle (680,182);
   \node[dbase, dgwire, text=jschenzhe] at (360,158) {Message type · 8 bits};
 \end{tikzpicture}%
@@ -108,10 +108,10 @@
 % 3) SIZE 与 LENGTH 对比（2.5 约束与编码参数）
 \newcommand{\diagramSizeLength}{%
 \begin{tikzpicture}[x=1pt,y=-1pt]
-  \fill[white, rounded corners=8pt] (0,0) rectangle (720,310);
+  \fill[white, rounded corners=4pt] (0,0) rectangle (720,310);
 
   % SIZE 卡片
-  \filldraw[rounded corners=6pt, fill=white, draw=dgborder, line width=0.6pt]
+  \filldraw[rounded corners=4pt, fill=white, draw=dgborder, line width=0.6pt]
     (20,12) rectangle (700,147);
   \node[dbase, dgboxtitle] at (360,37) {SIZE：值大小约束};
   \foreach \i in {0,...,15}{%
@@ -124,15 +124,15 @@
   \node[dbase, dgsmall] at (360,132) {不自动生成长度字段};
 
   % LENGTH 卡片
-  \filldraw[rounded corners=6pt, fill=white, draw=dgborder, line width=0.6pt]
+  \filldraw[rounded corners=4pt, fill=white, draw=dgborder, line width=0.6pt]
     (20,158) rectangle (700,298);
   \node[dbase, dgboxtitle] at (360,182) {LENGTH：线上长度编码};
 
-  \filldraw[rounded corners=5pt, fill=dgwarm, draw=dgwarmborder, line width=0.6pt]
+  \filldraw[rounded corners=4pt, fill=dgwarm, draw=dgwarmborder, line width=0.6pt]
     (40,197) rectangle (140,233);
   \node[dbase, dgbody] at (90,215) {L};
 
-  \filldraw[rounded corners=5pt, fill=dgfill, draw=dgstroke, line width=0.6pt]
+  \filldraw[rounded corners=4pt, fill=dgfill, draw=dgstroke, line width=0.6pt]
     (146,197) rectangle (676,233);
   \node[dbase, dgbody] at (411,215) {Value};
 
@@ -145,7 +145,7 @@
 % 4) Option 分层（2.7 公共数值约束与 Option 分层）
 \newcommand{\diagramTypeOptions}{%
 \begin{tikzpicture}[x=1pt,y=-1pt]
-  \fill[white, rounded corners=8pt] (0,0) rectangle (720,410);
+  \fill[white, rounded corners=4pt] (0,0) rectangle (720,410);
   \node[dbase, dgboxtitle] at (360,28) {抽象类型 Option};
 
   \foreach \txt [count=\i from 0] in {BOOLEAN, INTEGER, ENUMERATED, BIT\_STRING, OCTET\_STRING, SEQUENCE, SEQUENCE\_OF, CHOICE}{%
@@ -158,17 +158,17 @@
     \node[dbase, dgchip] at (\cx,\cy) {\txt};
   }
 
-  \filldraw[rounded corners=6pt, fill=dgcard, draw=jszhuqing, line width=0.8pt]
+  \filldraw[rounded corners=4pt, fill=dgcard, draw=jszhuqing, line width=0.8pt]
     (24,164) rectangle (696,228);
   \node[dbase, dgboxtitle] at (360,184) {公共约束};
   \node[dbase, dgsub] at (360,206) {VALUE · RANGE · SIZE};
 
-  \filldraw[rounded corners=6pt, fill=dgwarm, draw=jszheshi, line width=0.8pt]
+  \filldraw[rounded corners=4pt, fill=dgwarm, draw=jszheshi, line width=0.8pt]
     (24,244) rectangle (696,308);
   \node[dbase, dgboxtitle] at (360,264) {独立编码参数};
   \node[dbase, dgsub] at (360,286) {BITS · LENGTH · COUNT · SELECTOR · BOUNDARY};
 
-  \filldraw[rounded corners=6pt, fill=dgcard, draw=jsshilan, line width=0.8pt]
+  \filldraw[rounded corners=4pt, fill=dgcard, draw=jsshilan, line width=0.8pt]
     (24,324) rectangle (696,388);
   \node[dbase, dgboxtitle] at (360,344) {NAS Profile};
   \node[dbase, dgsub] at (360,366) {M / C / O · T / L / V};
@@ -178,9 +178,9 @@
 % 5) 类型分层（2.10 分层类型定义与作者扩展原则）
 \newcommand{\diagramTypeLayers}{%
 \begin{tikzpicture}[x=1pt,y=-1pt]
-  \fill[white, rounded corners=8pt] (0,0) rectangle (720,390);
+  \fill[white, rounded corners=4pt] (0,0) rectangle (720,390);
 
-  \filldraw[rounded corners=6pt, fill=dgfill, draw=dgstroke, line width=0.8pt]
+  \filldraw[rounded corners=4pt, fill=dgfill, draw=dgstroke, line width=0.8pt]
     (24,14) rectangle (696,86);
   \node[dbase, dgboxtitle] at (360,40) {L3 · 协议类型与消息};
   \node[dbase, dgsub] at (360,64) {NasKeySetIdentifier · RegistrationRequest};
@@ -188,7 +188,7 @@
   \draw[dgarrow, line width=1pt, -{Stealth[length=4.5pt, width=4.5pt]}]
     (360,90) -- (360,106);
 
-  \filldraw[rounded corners=6pt, fill=dgfill, draw=dgstroke, line width=0.8pt]
+  \filldraw[rounded corners=4pt, fill=dgfill, draw=dgstroke, line width=0.8pt]
     (24,110) rectangle (696,182);
   \node[dbase, dgboxtitle] at (360,136) {L2 · 作者可扩展的复用类型};
   \node[dbase, dgsub] at (360,160) {Boolean · UInt3 · UInt8 · Spare4};
@@ -196,7 +196,7 @@
   \draw[dgarrow, line width=1pt, -{Stealth[length=4.5pt, width=4.5pt]}]
     (360,186) -- (360,202);
 
-  \filldraw[rounded corners=6pt, fill=dgcard, draw=dgborder, line width=0.6pt]
+  \filldraw[rounded corners=4pt, fill=dgcard, draw=dgborder, line width=0.6pt]
     (24,206) rectangle (696,278);
   \node[dbase, dgboxtitle] at (360,232) {L1 · 基础语义与编码规则};
   \node[dbase, dgsub] at (360,256) {INTEGER · BITS · SIZE · RANGE};
@@ -204,7 +204,7 @@
   \draw[dgarrow, line width=1pt, -{Stealth[length=4.5pt, width=4.5pt]}]
     (360,282) -- (360,298);
 
-  \filldraw[rounded corners=6pt, fill=dgcard, draw=dgborder, line width=0.6pt]
+  \filldraw[rounded corners=4pt, fill=dgcard, draw=dgborder, line width=0.6pt]
     (24,302) rectangle (696,374);
   \node[dbase, dgboxtitle] at (360,328) {L0 · 原生 Protobuf};
   \node[dbase, dgsub] at (360,352) {bool · uint32 · bytes · message · oneof};
