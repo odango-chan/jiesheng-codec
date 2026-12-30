@@ -138,6 +138,13 @@ Model an information object class after [X.681](https://www.itu.int/rec/T-REC-X.
 
 Resolve static rule references at load. A dynamic open type also needs an instance selector, a bounded payload and an unknown-value policy. Byte carriers and similar names cannot establish type association. Relation indexes and publication roles are project design choices. Under [X.680 §51.5.4](https://www.itu.int/rec/T-REC-X.680-202102-I/en), count elements for `SEQUENCE OF` and octets for octet strings. Distinguish no elements, one empty element and an absent parent.
 
+<a id="rp-types"></a>
+### 2.8 Container and selector domains · PROPOSED
+
+Under [X.680 §51.5.4](https://www.itu.int/rec/T-REC-X.680-202102-I/en), the size unit for `SEQUENCE OF` is an element. Keep raw count, retained count, wire bytes and procedure action distinct. Discarding every item cannot itself trigger clear.
+
+A defined branch without payload may use a semantic unit value. It adds no public type or extra octets. The table must distinguish this from no match, absence and incomplete contracts. An external span function must say whether it includes the selector header.
+
 ## 3. Composite types
 
 | Type | Execution rule | Load check |

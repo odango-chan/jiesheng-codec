@@ -511,3 +511,10 @@ Suppressing an alias removes only the projected sibling name. Retain the count c
 Establish a valid boundary after [activation](semantic-contracts.md#rg-contract). Distinguish wire count, logical cardinality, items read and items retained. Interpret count codes by branch first. Even an ignored suffix must stay inside a verified parent boundary. Charge resources for skipped bytes. Never rewrite the raw value from the retained count.
 
 Preserve optional parent presence. Measure absence, explicit empty values and nonempty sequences separately before encode commit. Empty values still carry the relevant header or indicator. An empty list alone cannot justify ignoring the IE. Leave storage and timer effects to protocol procedures. See the [34 decisions](../../validation/nas/nas-schema-mapping.md#rg-size).
+
+<a id="rp-wire"></a>
+### 7.14 Item progress and external boundaries · PROPOSED
+
+Validate the enclosing region and interpret the count or terminator first. Distinguish count code from cardinality. A count bounds iterations. Each variable item still needs an independent boundary. A container-end loop requires wire cursor progress on every successful iteration. The item header can provide that progress for a payload-free branch.
+
+For an independently delimited unknown item, skip only the authorized region and charge it. A known parent end cannot make the whole remainder one unknown child. Verify available input before checked arithmetic and range tests. Preserve existing error precedence and atomic commit on failure.

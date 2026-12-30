@@ -443,3 +443,10 @@ Given a [closed module](language-design.md#rg-author) and pinned imports, load i
 4. Resolve typed foreign keys for each ordered step. Deduplicate edges only for reachability. Preserve explicit steps and condition operands. Check the source map. During migration compare an independent legacy projection item by item. Report even same-kind substitutions. Publish atomically after all checks.
 
 The [experiment](../../validation/nas/nas-schema-mapping.md#rg-nas) extracts targets and publication roles once from K. Generation consumes enriched rows and stripped modules. The trial uses short names in one package and fixed formatting. Production design requires syntax trees and source spans.
+
+<a id="rp-load"></a>
+### 9.30 Conditional support domains · PROPOSED
+
+[Reference closure](#rg-load) includes unselected paths. Check every reference, kind, operand availability and recursion bound at load. Distinguish missing references from registered incomplete contracts. Only a partial-support policy may publish plans containing incomplete paths.
+
+Record the entry guard, independent evidence, first dependent operation and failure location for each incomplete occurrence. Evidence must precede that operation and be independent of the isolated child. With proof, check capability after selection and before first dependence. Otherwise reject at the earliest undecidable region. Never exempt an entire subtree or rule name. Shared plans retain per-occurrence guards. Cached decisions cannot cross paths.

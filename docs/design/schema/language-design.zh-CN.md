@@ -2,7 +2,7 @@
 
 定义语言命名、ASN.1 映射、Protobuf 表达及作者扩展。类型执行合同见[类型体系](type-system.zh-CN.md)；Language 到 Rust 实现设计及形式化义务的映射见[对应关系设计](language-implementation-proof.zh-CN.md)。迁移阶段保留原章节编号。
 
-[推荐 Schema 语法总览 · U 提案](#scalar-author) · [规则关联与 CHOICE · V 提案](#rel-author) · [取消 NAS.F · W 提案](#field-author) · [规则键与 SIZE · K 提案](#keys-author) · [Registry 单一来源 · G 提案](#rg-author)
+[推荐 Schema 语法总览 · U 提案](#scalar-author) · [规则关联与 CHOICE · V 提案](#rel-author) · [取消 NAS.F · W 提案](#field-author) · [规则键与 SIZE · K 提案](#keys-author) · [Registry 单一来源 · G 提案](#rg-author) · [列表激活](#rp-author)
 
 <a id="asn1-principle"></a>
 
@@ -800,6 +800,15 @@ repeated ExtendedCagIdWithAdditionalInfo additional_info_items = 9 [(NAS.C) = {}
 第一例由目标选择外部域。第二例由元素类型和分段关系恢复布局与尾部。保留条件角色和激活后的条数。没有唯一目标时拒绝猜测。`Owner#*` 只在冻结的直接成员集内展开。新增成员须复核。保留值来源、别名例外与选择器。
 
 建议采用[生成索引](compilation-design.zh-CN.md#rg-load)。若要求从字段直接跳到规则，先保留 K 的编辑视图。G 的 [IDE 实测](../../validation/nas/nas-schema-mapping.zh-CN.md#rg-tests)覆盖生成行到枚举。字段到源行需要额外的定义提供器。
+
+<a id="rp-author"></a>
+### 2.6.26 列表激活与无载荷分支 · 提案
+
+`repeated` 声明值容器。`SIZE` 约束已激活的元素数。父消息存在、指示位或操作码决定是否激活。若空列表表示清除，应保留可选父消息或独立指示位。生成类中不能用列表真假代替父级存在位。
+
+在[选择表](type-system.zh-CN.md#rp-types)中区分有载荷、已定义且无载荷、保留值和已知但不支持的分支。无载荷时保留选择码，允许对应的载荷 oneof 未设置。编码拒绝多余载荷。保留值的接收动作单独声明。禁止用任意未命中来推断无载荷。
+
+例如，父级缺席、已出现但有 0 项、已出现且有 1 项但该项只有头，三种取值均可区分。见[全量审计](../../validation/nas/nas-schema-mapping.zh-CN.md#rp-nas)。
 
 ### 2.7 公共数值约束与 Option 分层
 

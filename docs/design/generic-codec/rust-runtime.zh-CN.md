@@ -550,6 +550,11 @@ Decode 保持先取得父区授权再访问。Encode 独立测量活动内容，
 
 Python 适配器先读父消息或指示位，再取序列。重复容器本身没有 presence。Rust 设计须在提交前保留父级存在位、区域剩余量和原始计数。失败不发布部分值。见 [RG-P1–P6](../../verification/formal/formal-verification.zh-CN.md#rg-proof)。
 
+<a id="rp-runtime"></a>
+### 10.27 路径与计数槽位 · 提案
+
+按[编译设计](../schema/compilation-design.zh-CN.md#rp-load)，类型计划共享引用图。运行实例分别保存父级存在位、选择结果、边界、原始计数与已保留计数。按需检查所选外部能力。无载荷分支不分配虚构字节。局部忽略只丢弃受影响的暂存值，保留已耗预算。编码在测量时核对分支与值的相容性。Python 从父消息读取存在位，禁止在重复字段上调用 `HasField`。见 [RP-P1–P6](../../verification/formal/formal-verification.zh-CN.md#rp-proof)。
+
 ## 11. 整体工程设计验收（不是 Lean 验收）
 
 本地 Rust 切片不是整体实现门禁。只有满足以下条件，完整通用设计才可进入实现：

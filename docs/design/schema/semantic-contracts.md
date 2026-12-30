@@ -1518,6 +1518,13 @@ Let `A` denote a reached active list and `n` its regional item count. Evaluate t
 
 [Migration equivalence](../../verification/formal/formal-verification.md#rg-proof) retains the old domain. Protocol amendments must identify newly accepted inputs and expected outcomes separately. On the remaining common domain compare values, bytes, remainder, failure prefix, error order, budget and commit state.
 
+<a id="rp-contract"></a>
+#### 16.4.21 Activation, retention and local failure · PROPOSED
+
+Fix direction, parent region, selector evidence, external contracts and budget. Let `n` count actual items and `k` retained items. Successful decode satisfies `0 ≤ k ≤ n`. Where an empty sequence triggers clear, require parent presence and `n = 0`. The fact that `k = 0` is insufficient. Encode checks input cardinality against the send domain. Receive skips cannot widen it.
+
+Claim observational preservation under inactive substitution only if both plans have equal selection, boundaries and cost on this path and the substituted child is never read or executed. Replacing early rejection with entry into a local path changes support and diagnostics. Record these differences separately from migration equivalence.
+
 ### 16.5 Admissible and rejected domains
 
 Define:

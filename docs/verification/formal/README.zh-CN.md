@@ -16,6 +16,8 @@
 
 [精简 PB 及 ASN.1 关系](formal-verification.zh-CN.md#syntax-proof) · [字段对照](../../validation/nas/nas-schema-mapping.zh-CN.md#syntax-nas)
 
+[列表与不完整路径](formal-verification.zh-CN.md#rp-proof) · [实例证据](../../validation/nas/nas-schema-mapping.zh-CN.md#rp-tests)
+
 [Registry 与列表存在性](formal-verification.zh-CN.md#rg-proof) · [NAS 反例](../../validation/nas/nas-schema-mapping.zh-CN.md#rg-tests)
 
 [规则键、大小域与顺序](formal-verification.zh-CN.md#keys-proof) · [NAS 证据](../../validation/nas/nas-schema-mapping.zh-CN.md#keys-tests)

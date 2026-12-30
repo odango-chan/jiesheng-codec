@@ -2,7 +2,7 @@
 
 Define naming, ASN.1 mapping, Protobuf representation and author extensibility. See [Type system](type-system.md) for execution contracts and [Language–Rust–formal assurance correspondence](language-implementation-proof.md) for the mapping into implementation and proof obligations. Original section identifiers are retained during migration.
 
-[Recommended Schema syntax · proposal U](#scalar-author) · [Rule links and CHOICE · proposal V](#rel-author) · [Removing NAS.F · W proposal](#field-author) · [Rule keys and SIZE · K proposal](#keys-author) · [Single-source Registry · G proposal](#rg-author)
+[Recommended Schema syntax · proposal U](#scalar-author) · [Rule links and CHOICE · proposal V](#rel-author) · [Removing NAS.F · W proposal](#field-author) · [Rule keys and SIZE · K proposal](#keys-author) · [Single-source Registry · G proposal](#rg-author) · [Active lists](#rp-author)
 
 <a id="asn1-principle"></a>
 
@@ -800,6 +800,15 @@ repeated ExtendedCagIdWithAdditionalInfo additional_info_items = 9 [(NAS.C) = {}
 The first example selects an external domain by target. The second recovers layout and trailer from element type and segment membership. Preserve the conditional role and active item count. Reject ambiguous targets. Expand `Owner#*` over frozen direct members only. Review new members. Preserve origin, alias exceptions and selectors.
 
 Adopt the [generated index](compilation-design.md#rg-load) for review. Keep K as the editing view where direct field navigation matters. G's [IDE tests](../../validation/nas/nas-schema-mapping.md#rg-tests) cover generated rows to enum members. Field-to-source navigation needs a definition provider.
+
+<a id="rp-author"></a>
+### 2.6.26 Active lists and branches without payloads · PROPOSED
+
+`repeated` declares a value container. `SIZE` constrains the active item count. Parent presence, a flag or an operation activates the list. Where an empty list clears state, retain an optional parent or independent indicator. Generated classes cannot substitute list truthiness for parent presence.
+
+Distinguish payload, defined payload-free, reserved and known unsupported branches in the [selection table](type-system.md#rp-types). A payload-free branch retains its code and allows an unset payload oneof. Reject surplus encode input. Declare the receive action for reserved codes separately. An arbitrary lookup miss cannot establish a payload-free branch.
+
+For example, distinguish absence, presence with 0 items and presence with 1 header-only item. See the [full audit](../../validation/nas/nas-schema-mapping.md#rp-nas).
 
 ### 2.7 Shared numeric constraints and option layering
 
