@@ -1,21 +1,29 @@
-# 从 NAS 协议要求到交付行为，正确性如何证明？
+# 结绳 Codec 的正确性如何证明？
 
-**简版 · 方法待评审**　[English](PROOF-OUTLINE-2026-12-30.md) · [讨论基线 #33](https://github.com/odango-chan/jiesheng-codec/blob/b6dae024b615f23ed3bcf33e2706a140f5c7f634/docs/verification/formal/formal-verification.zh-CN.md#assurance-layers)
+**简版 · 方法待评审**　[English](PROOF-OUTLINE-2026-12-30.md) · [项目架构](../../../design/repository/repository-architecture.zh-CN.md) · [详细方案 #33](https://github.com/odango-chan/jiesheng-codec/blob/b6dae024b615f23ed3bcf33e2706a140f5c7f634/docs/verification/formal/formal-verification.zh-CN.md#assurance-layers)
 
-我们希望证明，在约定的协议版本、支持范围和资源条件下，用户交给 Codec 的合法输入能得到协议要求的结果，异常输入也能按规定处理。
+**目标。** 对每个承诺支持的协议版本、编码规则和平台，用户安装 Python 包后，调用 `load` 能加载合法且受支持的 Schema 或按约定拒绝错误输入。预算充足时，`decode` 和 `encode` 应分别满足接收与发送要求。异常和预算耗尽也须按合同处理。
 
-## 一条证明思路
+## 同一套引擎，如何覆盖不同协议？
 
-**先确定要求。** 从标准的消息表出发，沿引用核对 IE 定义、表注和接收规则。把出处、争议和范围裁决记在已有映射里。再从 Schema 反查依据。只看已写出的字段，发现不了漏写的要求。对条文是否读全、读对，仍需独立评审。
+从各协议的标准出发，在已有映射上核对来源、遗漏及排除项。用实际 Schema 表达要求，按 [Semantic Contracts](../../../design/schema/semantic-contracts.zh-CN.md) 解释其含义。先证明基本构造的性质，再按 [CoreSyntax](../../../design/generic-codec/grammar-coverage.zh-CN.md) 结构归纳，证明满足前提的组合仍保持这些性质。
 
-**用真实 Schema 给出构造。** 以 LV-E 为例，协议规定用两个字节指示值的字节数。先核对该位置是否要求 LV-E，再看实际声明能否准确表达长度的宽度和计量范围。复用 [Semantic Contracts](../../../design/schema/semantic-contracts.zh-CN.md) 解释声明的含义，无需另建一套 NAS 模型。
+| 协议 | 用什么问题检验通用规则 |
+|---|---|
+| NAS · 首先验证 | LV-E 的长度只计值时，能否恰好停在下一个字段前？ |
+| PFCP · 后续验证 | 分组 IE 内的重复子项能否在父边界内结束，并把游标交还给同级项？ |
+| NGAP · 后续验证 | 对选定的 PER 编码规则，能否根据标识选择开放类型，并正确处理对齐与边界？ |
 
-**从字段推到整条消息。** 先证明基本构造的行为，再证明组合时每个子项的出口满足后继的入口条件。按 [CoreSyntax](../../../design/generic-codec/grammar-coverage.zh-CN.md) 的结构归纳，将规则用于同一份 Schema，逐处核对前提。发送和接收分开验证，覆盖必需行为、禁止行为和异常恢复。
+逐处核对组合前提，检查所有要求能否在同一份 Schema 中同时成立。若成立，就既验证了这份 Schema 符合协议，也给出了语言能表达这些要求的见证（A0–A2）。**通用定理可以在前提相同时复用。每个协议的覆盖范围和符合性都要独立核对。** 新编码规则引入的行为须补证。表中是验证问题，尚无跨协议通过结论。
 
-> 假设 LV-E 后还必须有一个字节。输入 `00 01 AA BB` 时，值为 `AA`，后继取得 `BB`。改为 `00 02 AA BB`，长度与剩余字节数相符，后继却无字节可读。仅检查 LV-E 会漏掉这个错误。
+## 如何把结论带到用户手中？
 
-**由此得到两个结论。** 若同一份良构 Schema 同时满足范围内的全部要求，就证明了这份 Schema 符合协议，也给出了语言能够表达这些要求的实例。通用组合规则解释了结论为何成立。有限样本通过不能替代这一步，也不能推出对任意协议都充分。
+| 架构边界 | 需要建立的联系 |
+|---|---|
+| 加载与编译合同（A3） | 从自描述 SchemaSource 到 CoreSyntax IR、ProfilePlan，逐步保持语义及必要元数据。 |
+| Rust Core 实现（A4） | 指定版本的加载和执行代码遵守合同，核对值、字节、消费边界、错误和资源行为。 |
+| Python 公共 API ↔ 私有 PyO3 绑定 ↔ Rust Core（A5） | 双向转换保留值、存在性、分支及错误含义。在各目标平台核对 wheel 的构建来源，安装后从公共 API 验证。 |
 
-**把结论传到交付物。** 证明编译到 IR、ProfilePlan 后语义保持，证明指定版本的 Rust 执行符合计划，再核对 Python 接口和实际安装的制品是否保持相同的值、消费边界和错误行为。各步的版本、支持域和假设必须相容。缺少哪一步，结论就停在已验证的位置。
+例如，若调用方省略长度时应自动推导，显式传零时应校验，而绑定把两者都转成零，Rust 即使完全正确也无法恢复这个区别。交付结论只能覆盖各环节证据一致的范围。
 
-**本次评审只需判断**，从独立协议依据（A0），到同一次论证得到的语言充分性与 Schema 符合性（A1、A2），再到编译、实现与交付（A3–A5），哪一步还缺少成立的前提？
+**评审问题**　 从协议要求到已安装的 Python 包，哪一步还缺少推导依据？
