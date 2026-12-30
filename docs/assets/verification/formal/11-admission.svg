@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720" viewBox="0 0 960 480" font-family="Microsoft YaHei,Noto Sans CJK SC,PingFang SC,Arial,sans-serif">
+<title>Did the loader read what the author wrote?</title>
+<rect x="0" y="0" width="960" height="480" fill="#FFFFFF" stroke="none" stroke-width="0.7"/>
+<polygon points="784.269,39.587 781.66,32.236 779.098,31.327 781.707,38.678" fill="#789581"/>
+<polygon points="780.311,28.433 780.33,28.486 786.106,29.449 786.234,29.462 786.352,29.458 786.458,29.436 786.55,29.396 786.627,29.34 786.688,29.267 786.732,29.179 786.759,29.077 786.768,28.963 786.76,28.837 786.733,28.701 786.69,28.558 786.336,27.561 783.774,26.652 783.755,26.599 777.979,25.636 777.85,25.622 777.732,25.627 777.627,25.649 777.535,25.688 777.458,25.745 777.397,25.817 777.353,25.905 777.326,26.007 777.317,26.122 777.325,26.248 777.351,26.383 777.395,26.527 777.749,27.524" fill="#789581"/>
+<polygon points="784.986,23.758 782.378,16.406 779.816,15.497 782.424,22.848" fill="#789581"/>
+<polygon points="770.906,27.878 783.058,32.19 783.201,32.233 783.337,32.26 783.463,32.268 783.577,32.259 783.679,32.232 783.767,32.188 783.84,32.127 783.896,32.05 783.936,31.958 783.958,31.852 783.962,31.735 783.949,31.606 783.619,29.63 781.091,29.208 781.099,29.255 769.997,25.316" fill="#344F4A"/>
+<polygon points="782.994,25.876 782.986,25.83 794.087,29.769 793.178,27.207 781.027,22.895 780.884,22.851 780.748,22.825 780.622,22.817 780.507,22.826 780.405,22.853 780.318,22.897 780.245,22.958 780.189,23.035 780.149,23.127 780.127,23.232 780.123,23.35 780.136,23.479 780.465,25.455" fill="#344F4A"/>
+<text x="26" y="34" text-anchor="start" fill="#344F4A" font-size="20" font-weight="700">Did the loader read what the author wrote?</text>
+<text x="934" y="30.5" text-anchor="end" fill="#344F4A" font-size="10" font-weight="700">JIESHENG   /   A5    ·    11</text>
+<polyline points="26,51 934,51" fill="none" stroke="#A5B9A5" stroke-width="0.9"/>
+<text x="26" y="73.675" text-anchor="start" fill="#292E2B" font-size="10.5" font-weight="400">Compare generated artifacts and actual parsing with A2 and the static premises of A3. Keep message-dependent checks at runtime.</text>
+<rect x="26" y="420" width="908" height="35" fill="#EDF2EE" stroke="#A5B9A5" stroke-width="0.7"/>
+<text x="40" y="441" text-anchor="start" fill="#344F4A" font-size="10" font-weight="700">Check</text>
+<text x="88" y="441" text-anchor="start" fill="#344F4A" font-size="10" font-weight="400">Admit valid supported sources under adequate budgets. Reject other required cases at the specified stage without partial publication.</text>
+<text x="26" y="470.625" text-anchor="start" fill="#5C6C65" font-size="7.5" font-weight="400">JIESHENG    /    Codec proof plan     ·     Draft     ·     2026-12-30</text>
+<text x="934" y="470.625" text-anchor="end" fill="#5C6C65" font-size="7.5" font-weight="400">Proof obligations, not verified results</text>
+<text x="28" y="124.5" text-anchor="start" fill="#344F4A" font-size="10" font-weight="700">Reference</text>
+<rect x="142" y="100" width="181.5" height="42" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="232.75" y="124.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Source and imports</text>
+<rect x="345.5" y="100" width="181.5" height="42" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="436.25" y="124.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">A2 meaning</text>
+<polygon points="345.5,121 340.5,123.4 341.8,121 340.5,118.6" fill="#344F4A"/>
+<polyline points="323.5,121 342.7,121" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="549" y="100" width="181.5" height="42" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="639.75" y="124.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Types, options and presence</text>
+<polygon points="549,121 544,123.4 545.3,121 544,118.6" fill="#344F4A"/>
+<polyline points="527,121 546.2,121" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="752.5" y="100" width="181.5" height="42" fill="#EAF1F4" stroke="#225D75" stroke-width="0.75"/>
+<text x="843.25" y="124.29" text-anchor="middle" fill="#225D75" font-size="9.4" font-weight="400">Source model S</text>
+<polygon points="752.5,121 747.5,123.4 748.8,121 747.5,118.6" fill="#344F4A"/>
+<polyline points="730.5,121 749.7,121" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<text x="28" y="214.5" text-anchor="start" fill="#344F4A" font-size="10" font-weight="700">Toolchain</text>
+<rect x="142" y="190" width="181.5" height="42" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="232.75" y="214.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">.proto</text>
+<rect x="345.5" y="190" width="181.5" height="42" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="436.25" y="214.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Compiler version</text>
+<polygon points="345.5,211 340.5,213.4 341.8,211 340.5,208.6" fill="#344F4A"/>
+<polyline points="323.5,211 342.7,211" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="549" y="190" width="181.5" height="42" fill="#EAF1F4" stroke="#225D75" stroke-width="0.75"/>
+<text x="639.75" y="214.29" text-anchor="middle" fill="#225D75" font-size="9.4" font-weight="400">DescriptorSet</text>
+<polygon points="549,211 544,213.4 545.3,211 544,208.6" fill="#344F4A"/>
+<polyline points="527,211 546.2,211" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="752.5" y="190" width="181.5" height="42" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="843.25" y="214.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Parsed model</text>
+<polygon points="752.5,211 747.5,213.4 748.8,211 747.5,208.6" fill="#344F4A"/>
+<polyline points="730.5,211 749.7,211" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<polygon points="637,190 634.6,185 637,186.3 639.4,185" fill="#225D75"/>
+<polyline points="637,142 637,187.2" fill="none" stroke="#225D75" stroke-width="0.9"/>
+<polygon points="843,190 840.6,185 843,186.3 845.4,185" fill="#225D75"/>
+<polyline points="843,142 843,187.2" fill="none" stroke="#225D75" stroke-width="0.9"/>
+<text x="695" y="168.94" text-anchor="middle" fill="#225D75" font-size="8.4" font-weight="400">Options</text>
+<text x="883" y="168.94" text-anchor="middle" fill="#225D75" font-size="8.4" font-weight="400">Meaning</text>
+<polygon points="481,270 478.6,265 481,266.3 483.4,265" fill="#344F4A"/>
+<polyline points="843,232 843,255 481,255 481,267.2" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="328" y="270" width="306" height="37" fill="#EAF1F4" stroke="#225D75" stroke-width="0.75"/>
+<text x="481" y="291.79" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">A3 static premises and support boundaries</text>
+<polyline points="481,307 481,321" fill="none" stroke="#344F4A" stroke-width="0.8"/>
+<polyline points="163,321 797,321" fill="none" stroke="#344F4A" stroke-width="0.8"/>
+<polygon points="163,335 160.6,330 163,331.3 165.4,330" fill="#344F4A"/>
+<polyline points="163,321 163,332.2" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<polygon points="480,335 477.6,330 480,331.3 482.4,330" fill="#344F4A"/>
+<polyline points="480,321 480,332.2" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<polygon points="797,335 794.6,330 797,331.3 799.4,330" fill="#344F4A"/>
+<polyline points="797,321 797,332.2" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="26" y="335" width="274" height="57" fill="#EDF2EE" stroke="#789581" stroke-width="0.75"/>
+<text x="163" y="358.79" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Legal and supported</text>
+<text x="163" y="374.615" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">Proceed to A6 with dynamic checks</text>
+<rect x="343" y="335" width="274" height="57" fill="#FAF9F3" stroke="#789581" stroke-width="0.75"/>
+<text x="480" y="358.79" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Conflict or invalid reference</text>
+<text x="480" y="374.615" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">Reject at the detectable stage</text>
+<rect x="660" y="335" width="274" height="57" fill="#FAF9F3" stroke="#789581" stroke-width="0.75"/>
+<text x="797" y="358.79" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Missing required capability</text>
+<text x="797" y="374.615" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">Report unsupported</text>
+</svg>

@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720" viewBox="0 0 960 480" font-family="Microsoft YaHei,Noto Sans CJK SC,PingFang SC,Arial,sans-serif">
+<title>局部合同怎样推到完整消息？</title>
+<rect x="0" y="0" width="960" height="480" fill="#FFFFFF" stroke="none" stroke-width="0.7"/>
+<polygon points="784.269,39.587 781.66,32.236 779.098,31.327 781.707,38.678" fill="#789581"/>
+<polygon points="780.311,28.433 780.33,28.486 786.106,29.449 786.234,29.462 786.352,29.458 786.458,29.436 786.55,29.396 786.627,29.34 786.688,29.267 786.732,29.179 786.759,29.077 786.768,28.963 786.76,28.837 786.733,28.701 786.69,28.558 786.336,27.561 783.774,26.652 783.755,26.599 777.979,25.636 777.85,25.622 777.732,25.627 777.627,25.649 777.535,25.688 777.458,25.745 777.397,25.817 777.353,25.905 777.326,26.007 777.317,26.122 777.325,26.248 777.351,26.383 777.395,26.527 777.749,27.524" fill="#789581"/>
+<polygon points="784.986,23.758 782.378,16.406 779.816,15.497 782.424,22.848" fill="#789581"/>
+<polygon points="770.906,27.878 783.058,32.19 783.201,32.233 783.337,32.26 783.463,32.268 783.577,32.259 783.679,32.232 783.767,32.188 783.84,32.127 783.896,32.05 783.936,31.958 783.958,31.852 783.962,31.735 783.949,31.606 783.619,29.63 781.091,29.208 781.099,29.255 769.997,25.316" fill="#344F4A"/>
+<polygon points="782.994,25.876 782.986,25.83 794.087,29.769 793.178,27.207 781.027,22.895 780.884,22.851 780.748,22.825 780.622,22.817 780.507,22.826 780.405,22.853 780.318,22.897 780.245,22.958 780.189,23.035 780.149,23.127 780.127,23.232 780.123,23.35 780.136,23.479 780.465,25.455" fill="#344F4A"/>
+<text x="26" y="34" text-anchor="start" fill="#344F4A" font-size="20" font-weight="700">局部合同怎样推到完整消息？</text>
+<text x="934" y="30.5" text-anchor="end" fill="#344F4A" font-size="10" font-weight="700">结绳   /   A3    ·    06</text>
+<polyline points="26,51 934,51" fill="none" stroke="#A5B9A5" stroke-width="0.9"/>
+<text x="26" y="73.675" text-anchor="start" fill="#292E2B" font-size="10.5" font-weight="400">对 A2 的源结构做归纳。每条规则同时说明适用前提、允许的全部出口和必须存在的处置。运行时检查传到后续层。</text>
+<rect x="26" y="420" width="908" height="35" fill="#EDF2EE" stroke="#A5B9A5" stroke-width="0.7"/>
+<text x="40" y="441" text-anchor="start" fill="#344F4A" font-size="10" font-weight="700">要证</text>
+<text x="88" y="441" text-anchor="start" fill="#344F4A" font-size="10" font-weight="400">每个实际使用位置都能给出子项证明和连接前提时，才可用父项定理。产出根节点的行为关系及其明确假设。</text>
+<text x="26" y="470.625" text-anchor="start" fill="#5C6C65" font-size="7.5" font-weight="400">JIESHENG    /    Codec 验证方案     ·     讨论稿     ·     2026-12-30</text>
+<text x="934" y="470.625" text-anchor="end" fill="#5C6C65" font-size="7.5" font-weight="400">讨论中的证明目标，尚未完成机器证明</text>
+<rect x="26" y="177" width="143" height="85" fill="#FAF9F3" stroke="#789581" stroke-width="0.75"/>
+<text x="97.5" y="206.79" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">基本字段与子项</text>
+<text x="97.5" y="222.615" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">值、位序、精确边界</text>
+<text x="97.5" y="238.615" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">拒绝、恢复和代价</text>
+<rect x="201" y="95" width="128.11" height="34" fill="#EDF2EE" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="265.055" y="115.115" text-anchor="middle" fill="#344F4A" font-size="8.899999999999999" font-weight="400">组合规则</text>
+<rect x="329.11" y="95" width="233.94" height="34" fill="#EAF1F4" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="446.08" y="115.115" text-anchor="middle" fill="#225D75" font-size="8.899999999999999" font-weight="400">待证明的连接前提</text>
+<rect x="563.05" y="95" width="194.95" height="34" fill="#EAF1F4" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="660.525" y="115.115" text-anchor="middle" fill="#225D75" font-size="8.899999999999999" font-weight="400">父项获得的保证</text>
+<rect x="201" y="129" width="128.11" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="265.055" y="149.045" text-anchor="middle" fill="#344F4A" font-size="8.7" font-weight="400">SEQUENCE</text>
+<rect x="329.11" y="129" width="233.94" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="446.08" y="149.045" text-anchor="middle" fill="#292E2B" font-size="8.7" font-weight="400">出口对上下一入口，位归属兼容</text>
+<rect x="563.05" y="129" width="194.95" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="660.525" y="149.045" text-anchor="middle" fill="#292E2B" font-size="8.7" font-weight="400">顺序、环境和终点保持</text>
+<rect x="201" y="163" width="128.11" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="265.055" y="183.045" text-anchor="middle" fill="#344F4A" font-size="8.7" font-weight="400">CHOICE</text>
+<rect x="329.11" y="163" width="233.94" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="446.08" y="183.045" text-anchor="middle" fill="#292E2B" font-size="8.7" font-weight="400">选择依据已知，含未知或歧义处置</text>
+<rect x="563.05" y="163" width="194.95" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="660.525" y="183.045" text-anchor="middle" fill="#292E2B" font-size="8.7" font-weight="400">分支正确或按约定拒绝</text>
+<rect x="201" y="197" width="128.11" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="265.055" y="217.045" text-anchor="middle" fill="#344F4A" font-size="8.7" font-weight="400">SEQUENCE OF</text>
+<rect x="329.11" y="197" width="233.94" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="446.08" y="217.045" text-anchor="middle" fill="#292E2B" font-size="8.7" font-weight="400">初始不变量、归纳步、递减度量</text>
+<rect x="563.05" y="197" width="194.95" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="660.525" y="217.045" text-anchor="middle" fill="#292E2B" font-size="8.7" font-weight="400">次数正确、边界保持、终止</text>
+<rect x="201" y="231" width="128.11" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="265.055" y="251.045" text-anchor="middle" fill="#344F4A" font-size="8.7" font-weight="400">条件与跨项约束</text>
+<rect x="329.11" y="231" width="233.94" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="446.08" y="251.045" text-anchor="middle" fill="#292E2B" font-size="8.7" font-weight="400">先决事实可得，延迟断言在提交前完成</text>
+<rect x="563.05" y="231" width="194.95" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="660.525" y="251.045" text-anchor="middle" fill="#292E2B" font-size="8.7" font-weight="400">存在性和联合约束成立</text>
+<rect x="201" y="265" width="128.11" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="265.055" y="285.045" text-anchor="middle" fill="#344F4A" font-size="8.7" font-weight="400">嵌套、委托</text>
+<rect x="329.11" y="265" width="233.94" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="446.08" y="285.045" text-anchor="middle" fill="#292E2B" font-size="8.7" font-weight="400">子区、父作用域、委托合同与错误映射</text>
+<rect x="563.05" y="265" width="194.95" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="660.525" y="285.045" text-anchor="middle" fill="#292E2B" font-size="8.7" font-weight="400">不越界，退出后恢复父状态</text>
+<rect x="201" y="299" width="128.11" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="265.055" y="319.045" text-anchor="middle" fill="#344F4A" font-size="8.7" font-weight="400">分派等其他构造</text>
+<rect x="329.11" y="299" width="233.94" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="446.08" y="319.045" text-anchor="middle" fill="#292E2B" font-size="8.7" font-weight="400">逐种确认语义与所有出口</text>
+<rect x="563.05" y="299" width="194.95" height="34" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="660.525" y="319.045" text-anchor="middle" fill="#292E2B" font-size="8.7" font-weight="400">未覆盖的构造保留为缺口</text>
+<rect x="788" y="177" width="146" height="85" fill="#EAF1F4" stroke="#225D75" stroke-width="0.75"/>
+<text x="861" y="206.79" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">组合合同</text>
+<text x="861" y="222.615" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">成功、拒绝、恢复</text>
+<text x="861" y="238.615" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">保留信息与成本</text>
+<polygon points="201,219 196,221.4 197.3,219 196,216.6" fill="#344F4A"/>
+<polyline points="169,219 198.2,219" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<polygon points="788,219 783,221.4 784.3,219 783,216.6" fill="#344F4A"/>
+<polyline points="758,219 785.2,219" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<polygon points="98,262 100.4,267 98,265.7 95.6,267" fill="#225D75"/>
+<polyline points="861,262 861,358 98,358 98,264.8" fill="none" stroke="#225D75" stroke-width="0.9"/>
+<text x="480" y="348.29" text-anchor="middle" fill="#225D75" font-size="9.4" font-weight="400">已证子结构的合同可用于更大的父结构</text>
+<text x="480" y="396.36" text-anchor="middle" fill="#344F4A" font-size="9.6" font-weight="400">重复的归纳步还要覆盖零次、提前失败、非法尾部以及正常退出。</text>
+</svg>

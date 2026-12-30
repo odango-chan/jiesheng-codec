@@ -1,87 +1,116 @@
-# Jiesheng Codec · Detailed proof plan
+# How to verify Jiesheng Codec
 
-**PROPOSED · Owner review.** This plan explains how to derive a claim and when to withhold it. [Outline](reviews/PROOF-OUTLINE-2026-12-30.md) fixes the layers. [Semantic Contracts](../../design/schema/semantic-contracts.md) owns all meanings. [Ledger](traceability/TRACEABILITY.md#assurance-map) owns identifiers, assumptions and evidence. A number identifies a question, never proof status.
+**Detailed proof plan · Draft for review**
 
 <a id="joint-adequacy-review"></a>
 <a id="assurance-layers"></a>
-## 1.1 What must meet at delivery
+## 1.1 A round trip can hide the same mistake twice
 
-Fix a claim record with protocol and Language editions, roles, directions, entry points, support, representation convention, observations, costs, external assumptions and exclusions. Bind each concrete artifact when it enters the argument. A change invalidates every dependent use until equivalence or renewed evidence is shown. Analyze Encode and Decode independently. A decoder and encoder with the same reversed bit order can round-trip the wrong bytes.
+Suppose the standard puts a flag in the high bit. Both the encoder and decoder use the low bit. Set the flag and clear all other bits. Our encoder writes `01` and our decoder reads the flag as set. The test passes. A peer expecting `80` reads the flag as clear.
 
-```mermaid
-flowchart TD
- H["A0-NAS-001 · Human review"] --> P["A1-NAS-001 · Protocol relation"]
- S["A2-COMMON-001 · Declaration"] --> C["A3-COMMON-001 · Source composition"]
- P --> W["A4-COMMON-006 · One witness"]
- C --> W
- S --> L["A5-COMMON-001 · Admission"]
- C --> E["A6-COMMON-001 · Equivalence"]
- C --> L
- L --> E
- E --> R["A7-COMMON-003 · Rust simulation"]
- R --> D["A8-COMMON-004 · Delivered claim"]
- W --> D
-```
+| Who reads the byte? | Which bit? | Flag read from `0000 0001` |
+|---|---|---|
+| Our decoder | Rightmost | **1** |
+| Peer following the standard | Leftmost | **0** |
 
-A1–A7 give statements suitable for mathematical or machine checking. A0 interpretation, unresolved external assumptions, audited build facts and platform tests stay visible in the conclusion. A4 can fail even if every compilation and execution check passes. A declaration accepting only A omits required B even when its own success domain is implemented exactly.
+We need two independent answers. **What does the standard require?** Read the clauses without consulting the Schema. **What does the Schema say?** Apply the language rules without correcting the declaration to match our expectations. Compare the two at A4. Then follow that same declaration all the way to the Python package.
 
-**How to read the evidence.** A0–A8 and the numbering rule follow #35. The ledger preserves #28, #32 and M–U1 as scoped evidence, including failures. Recheck a reused theorem against the exact premises, data model, observation and axiom inventory. A local Lean lemma, an allowlist entry or a Go test cannot close a Rust claim. Use #6 for the generic basis, #7 for actual mappings, #10 for whole-design review, #31 for implementation refinement and #34 for spelling only. The old A0–A5 labels apply only at the cited revisions.
+![Figure 00 · What does a correctness proof have to show?](../../assets/verification/formal/00-overview.svg)
 
-## A0 · Human evidence and scope
+**Reading the diagrams.** Start on the left for the protocol and in the middle for the declaration. The two meet at A4. The right column follows the implementation. For a concrete example, jump to [the last byte of a QoS rule](#qos-walkthrough). For the proof itself, see [how the local checks fit together](#coverage-proof).
 
-For NAS start with TS 24.501 V19.6.2 and the applicable pinned edition of TS 24.007. Record that edition and any amendments before relying on them. Separate NAS 2.4.0 Registry v8 from NEWNAS 2.2.0 v6 in the [snapshot manifest](../../../examples/README.md). Neither inventory fixes the protocol universe.
+<details>
+<summary>Figure 01 · Three claims that need different evidence</summary>
 
-Start a worklist at each promised role, procedure, message, direction and standalone entry. Follow normative references through tables, notes, IE definitions, shared encodings, defaults, exceptions and error procedures. Key visits by edition, clause and applicability context. Revisit a cycle when its context grows. Close only at a fixed point or a justified boundary. On the existing mapping record provenance, applicability, obligation, owner of delegated content, exclusions, conflicts and reasons. A second reader retraces from the roots independently and checks every exclusion and reverse citation. Unresolved applicable edges block the affected claim. Machines can check recorded edges, coverage and version consistency. They cannot certify that readers found every natural-language requirement.
+![Figure 01 · Three claims that need different evidence](../../assets/verification/formal/01-claims.svg)
 
-## A1 · Independent protocol specification
+</details>
 
-Use [§5.4](../../design/schema/semantic-contracts.md#independent-domains). From the reviewed record Γ, partition all candidate inputs by responsibility before choosing S. Include missing, malformed, overlong, duplicate, forbidden and exceptional cases, including requests requiring an entry error. Preserve unspecified and unresolved cells separately. For each rule give a trigger and an observable predicate. A duty restricts outcomes to those satisfying it, a prohibition removes outcomes, and permission admits alternatives within the remaining constraints. Apply an exception only to the named rule on its justified guard. Split on caller choices. Do not use parsing success, examples, Go behavior or a second copy of the Schema as the oracle.
+<details>
+<summary>Figure 02 · What can the two models share?</summary>
 
-```mermaid
-flowchart LR
- A["A0-COMMON-001 · Reviewed clauses"] --> B["A1-COMMON-001 · Guards and complement"]
- B --> C["A1-COMMON-002 · Joint outcome"]
- C --> D["A1-COMMON-003 · Uniform strategy"]
- B --> X["Open gap or conflict"]
- C --> X
- D --> X
-```
+![Figure 02 · What can the two models share?](../../assets/verification/formal/02-independence.svg)
 
-Prove the disjunction of cells covers the domain, and test intersections before removing any overlap. On each cell quantify over every input and construct **one observation satisfying every active rule**. Pairwise intersections of {a,b}, {b,c}, {a,c} are nonempty while the triple intersection is empty. Return the conflicting rules and a witness to A0. For online decisions prove a single admissible strategy exists on indistinguishable prefixes, respecting memory, ordering, commitments and external information. Two completions requiring different immediate choices from the same available facts refute that strategy. Per-input nonemptiness alone proves no causal implementation. The strategy witnesses feasibility and leaves all authorized alternatives in the specification.
+</details>
 
-For each rule claimed applicable, exhibit a triggering input after exception and priority resolution, including a witness for each effective exception. Otherwise prove unreachability independently and revisit the scope at A0, or leave the obligation open. A universal default can conceal a special case guarded by x=2 on a one-bit domain.
+Scope matters. Record the protocol and language editions, role, entry, direction, supported inputs, representation, observable differences, costs, external assumptions and exclusions. Tie each artifact to its exact build. If a premise changes, recheck the claims that use it or prove the change preserves their meaning.
 
-## A2 · From spelling to interpretation
+[Outline](reviews/PROOF-OUTLINE-2026-12-30.md) · [Semantic Contracts](../../design/schema/semantic-contracts.md) · [Obligations and evidence](traceability/TRACEABILITY.md#assurance-map)
+
+## A0 · How do we find a rule the Schema omitted?
+
+A search starting from the Schema will never find a missing message. For NAS, begin with TS 24.501 V19.6.2 and the applicable edition of TS 24.007. Record exact editions and amendments before citing them. Keep the [two snapshots](../../../examples/README.md) separate. NAS 2.4.0 uses Registry v8. NEWNAS 2.2.0 uses v6.
+
+1. For each role, procedure and entry, follow the message table to the information element (IE), its format, table notes, exceptions and error handling. Inspect normative references in turn. A rule about sending cannot by itself determine what a receiver must reject.
+2. Track edition, clause and context together. Revisit a citation if its applicability grows. Stop when no further applicable clause appears or a documented boundary applies. Record each source, decision, exclusion, conflict and delegated responsibility on the existing mapping.
+3. A second reader starts from the standards and checks every exclusion. Trace back from each requirement to its source as well. A disputed clause leaves the corresponding conclusion open. A machine can check links and coverage in the recorded set. People remain responsible for what the text means and whether any requirement was missed.
+
+<details>
+<summary>Figure 03 · Where does the list of requirements come from?</summary>
+
+![Figure 03 · Where does the list of requirements come from?](../../assets/verification/formal/03-clauses.svg)
+
+</details>
+
+## A1 · Can one input require both acceptance and rejection?
+
+Consider two illustrative rules. Accept when the first bit is 0. Reject when the second bit is 0. The four cases in figure 04 expose two different problems. For `00` both rules fire and disagree. For `11` neither tells us what to do. Only `01` and `10` have a clear answer.
+
+![Figure 04 · Can one result satisfy every active rule?](../../assets/verification/formal/04-rules.svg)
+
+Use the reviewed protocol scope $\Gamma$ from [§5.4](../../design/schema/semantic-contracts.md#independent-domains). Before choosing a declaration, assign responsibility for possible requests. Include absent, malformed, overlong, duplicate and prohibited inputs, recoverable errors and requests the public entry must reject. Distinguish an explicit exclusion, silence in the standard and a decision still pending.
+
+**Coverage.** For each rule record when it applies and which results it permits. Split on caller choices. Check overlaps and the uncovered remainder. After resolving justified priorities and exceptions, exhibit an input that activates each applicable rule and exception. Otherwise prove it unreachable from independent premises and revisit A0, or leave it open. A default can mask a condition such as x=2 on a single bit.
+
+**Consistency.** A duty requires a result, a prohibition rules one out, and a permission leaves a choice within the other constraints. An exception changes only its named rule where it applies. One outcome must satisfy all remaining rules. The sets $\{a,b\}$, $\{b,c\}$ and $\{a,c\}$ overlap in pairs but share no element. Send the conflicting rules and input back to A0.
+
+**Feasibility.** If two messages look identical up to the decision point but require opposite choices now, no online strategy can handle both without more information. Exhibit one strategy that respects the available facts, memory, order and earlier decisions for every input. Keep the other authorized choices in the specification. The Schema, Go implementation and samples cannot supply the expected answer.
+
+## A2 · What does a three-bit declaration promise?
+
+In figure 05 the field has type `uint32` and an explicit width of three bits. A2 reads the declaration. A3 determines how many bits to consume and what value they represent. A5 checks whether the tool actually read the option. If the protocol requires four bits, all three checks can pass and A4 still fails.
+
+<details>
+<summary>Figure 05 · Can an author write the intended structure?</summary>
+
+![Figure 05 · Can an author write the intended structure?](../../assets/verification/formal/05-spelling.svg)
+
+</details>
 
 Read [Language](../../design/schema/language-design.md), [types](../../design/schema/type-system.md), [encoding](../../design/schema/encoding-rules.md) and [grammar coverage](../../design/generic-codec/grammar-coverage.md) together. For each promised construct exhibit a legal spelling. Induct on declarations and the import graph. Resolve names by scope and type, distinguish absence from explicit defaults, apply only declared inheritance and override precedence, and check units, ordered members, references and cycles. Prove any two valid derivations agree up to irrelevant naming. Equal-priority conflicts without a rule have no unique interpretation. Carry source positions into the use graph. An abbreviation needs equality after expansion. Minimal spelling belongs to #34. Actual extraction belongs to A5.
 
 Require existence as well as uniqueness modulo the stated equivalence. For every legal author-facing abstract combination a, construct a legal spelling t by structural induction in its binding environment and prove that interpreting t yields a. For example, a list wrapped as a CHOICE arm must distinguish active empty from inactive without introducing wire bytes. Establish rejection criteria for illegal combinations separately.
 
-```text
-Legal_L(t) ⇒ ∃! S. Interpret_L(t,S)
-WF(L,S) ≡ ∃ t. Legal_L(t) ∧ Interpret_L(t,S)
-```
+$$
+\begin{aligned}
+\operatorname{Legal}_L(t) &\Rightarrow \exists!\,S\colon \operatorname{Interpret}_L(t,S) \\
+\operatorname{WF}(L,S) &\iff \exists t\colon \operatorname{Legal}_L(t)\land \operatorname{Interpret}_L(t,S)
+\end{aligned}
+$$
 
-## A3 · Constructor lifting
+## A3 · Where should the next field start?
 
-Use [§8.4](../../design/schema/semantic-contracts.md#constructor-lift). For an interpreted node n and continuation k write Local for the rule premises there. Calls ranges over all enabled child occurrences with their induced continuations, including handlers. Rank decreases on recursive calls or internal back edges. Compare the parent rule with the assembly of its child derivations in both directions.
+Take `01 AA BB`. The first byte gives the length of the value and a mandatory field follows it. A length of one leaves `BB` for the next field. Change the first byte to `02`. Reading two bytes still fits in the buffer, but the next field has disappeared. A proof about the length field alone misses the error.
 
-```text
-Local(n,k) ∧ Rank(n,k) ∧ (∀ (m,h) ∈ Calls(n,k). C(m,h))
-  ⇒ C(n,k)
-```
+![Figure 06 · How do local contracts cover the entire message?](../../assets/verification/formal/06-composition.svg)
 
-```mermaid
-flowchart TD
- P["A3-COMMON-002 · Primitive"] --> F["A3-COMMON-003 · Frame"]
- F --> T["A3-COMMON-004 · Continuation"]
- R["A3-COMMON-008 · Repeat rank"] --> G["A3-COMMON-009 · Recovery"]
- T --> C["A3-COMMON-001 · Root contract"]
- G --> C
- B["A3-COMMON-012 · Paid prefix"] --> C
-```
+For each child, check what it needs on entry and what it leaves on every exit. Where does reading resume? Which values are available? What has already been charged? On failure, which changes must be undone? The parent must have an answer for every allowed child outcome.
 
-**Proof.** Generalize over the parent frame, pending siblings, authorized environment responses and remaining budget. Induct on source height, then on remaining local work. For recursive semantic calls use a well-founded call rank within the admitted syntax. At entry an exhaustive rule gives an exit or a smaller call. Substitute its Post into the next Pre for every outcome. Concatenate ordered traces, translating offsets and live resource baselines. At return apply the frame lemma. At failure unwind to the designated handler or root. Inverting the first rule of any derivation excludes invented alternatives. Conversely build the derivation for each enabled case by extending its prefix with a compatible continuation. A dead prefix must have a specified error or be proved impossible. This gives nonemptiness, all-path safety and termination separately.
+### How the proof works
+
+Use [§8.4](../../design/schema/semantic-contracts.md#constructor-lift). Write $C(n,k)$ for the contract of node $n$ with continuation $k$. Local checks that the parent rule covers all cases and that adjacent steps fit. Rank rules out an endless loop. Calls lists the children and continuations that can actually run, including recovery. The premises above the line imply the contract below it.
+
+$$
+\frac{
+\operatorname{Local}(n,k)\qquad
+\operatorname{Rank}(n,k)\qquad
+\forall (m,h)\in\operatorname{Calls}(n,k),\ C(m,h)
+}{C(n,k)}
+$$
+
+1. Start with a primitive. For a composite node, assume the result for smaller children. Allow any legal parent state, later siblings, delegate responses and remaining budget. Induct first on source height and then on remaining work. Recursive evaluation within the admitted syntax needs a decreasing call rank.
+2. Each rule either exits or calls a smaller child. For **every** child outcome, show its postcondition satisfies the next step’s precondition or the required failure rule. Concatenate traces in order. Adjust offsets and resource peaks to the parent baseline. On return, check untouched bits and restored scope. On failure, unwind to the authorized handler or the root.
+3. Read each derivation backwards to check every step is authorized. Then construct a derivation for each enabled case. If a prefix cannot continue, prove it impossible or show the specified error. This separates existence, all-path safety and termination.
 
 | Rule | Local proof at each use |
 |---|---|
@@ -93,57 +122,84 @@ flowchart TD
 | SEQUENCE OF, count | Track physical occurrences, complete parses and the effective ordered projection separately. Decrease remaining count, region or a bounded marker measure. Verify stop ownership, zero, last, excess, malformed tail and empty elements. |
 | Delegate, opaque | Check range, capability and response type. Assume only the stated termination, effect and cost bounds. Preserve unknown data as required. Cover unavailable and failing delegates. |
 
-For an ignored occurrence between siblings compare the suffix at the **original** endpoint after charging the attempted work. Preserve earlier siblings and raw ordering without publishing ignored facts. If the parent itself is incomplete the local recovery premise may fail. If the suffix fails, undo the whole uncommitted result while retaining mandated diagnostics and paid work. Reparse after deleting the occurrence changes both offsets and budget. A6 later reasons about the plan graph and A7 about concrete steps. Neither induction supplies a missing source lemma.
+**Ignoring an item still costs work.** Suppose the receiver may skip an invalid IE between two valid ones. Resume at its original verified endpoint with the remaining budget. Keep earlier values and raw order, but publish no facts from the ignored value. A truncated parent may remove the very boundary that makes a skip safe. If the next field fails, roll back uncommitted results while retaining required diagnostics and charges. Deleting the bad bytes and parsing again changes both offsets and cost.
 
 At the root prove Pre for the initial state of every mapped request, including malformed input. The entry invariant requires a valid call frame, never successful parsing. Project the valid terminal derivations onto exactly Outₛ in both directions at logical cost, and onto the budgeted observations for each Q. Prove separately that no maximal path is stuck or infinite. A vacuous Pre or a single successful path cannot establish this bridge.
+
+A3 reasons about source structure. A6 separately checks the plan graph and A7 checks execution steps. Neither can supply a missing A3 premise.
 
 <a id="language-adequacy"></a>
 <a id="single-witness"></a>
 <a id="coverage-proof"></a>
-## A4 · From obligations back to the root
+## A4 · Does one Schema work for all required inputs?
 
-**State the target before generating checks.** Fix Γ, Language L, runtime profile, support, directions, budget contract and the representation convention. Bind M and π to the same candidate by that convention before examining outcomes. Use [§§5.4–5.5](../../design/schema/semantic-contracts.md#domain-coverage). WF denotes A2 well-formedness. Budget denotes the separate §5.5 budget comparison, with reachability checked separately. For the fixed candidate prove the bracket first.
+Suppose one declaration handles ordinary messages but rejects a duplicate IE that must be ignored. Another handles duplicates but misreads an ordinary message. Both tests could pass if we switch declarations between tests. Which one could we ship? Neither.
 
-```text
-∃ S. [ WF(L,S) ∧ MapOK(S,Γ) ∧ Reverse(S,Γ) ∧ Reach(S,Γ)
-       ∧ ∀ d ∈ {Encode, Decode}. ∀ u ∈ JΓ(d).
-           Conforms(S,Γ,d,u) ∧ ∀ Q ∈ Supported. Budget(S,Γ,d,u,Q) ]
-```
+**Keep one source throughout.** Fix the language version $L$, protocol scope $\Gamma$, runtime profile, supported entries, directions, representation and cost contract. Keep the actual text $t$ (labeled $s$ in the diagrams), its imports and the model $S$ that A2 assigns to it. Before seeing the results, agree on how to represent inputs and compare outputs.
 
-Account for all of IΓ, including requests assigned to entry rejection outside JΓ. Verify this assignment independently at A4 and its realization at A8. No mandatory value may disappear there. For every required input find a representation. For **each** alias show a nonempty outcome set and check **every** outcome against **all** active requirements. If several inputs map to the same request the shared outcomes must satisfy all of them. Reverse starts from the independent public inventory, including extensions with their own dispositions. No success filter is admissible.
+![Figure 07 · What if one request has several representations?](../../assets/verification/formal/07-mapping.svg)
 
-```mermaid
-flowchart TD
- A["A1-COMMON-002 · Active requirements"] --> G["A4-COMMON-003 · Coverage"]
- B["A3-COMMON-001 · All exits"] --> G
- M["A4-COMMON-001 · Representation"] --> G
- G --> D["A4-COMMON-004 · Decomposition"]
- D --> O["Open leaves and assumptions"]
- D --> F["Discharged leaves or explicit premises"]
- T["A4-COMMON-010 · Sufficient budget"] --> R
- I["A4-COMMON-011 · Root entry"] --> R
- F --> R["A4-COMMON-005 · Checked reconstruction"]
- V["A4-COMMON-002 · Reverse"] --> R
- R --> E["A4-COMMON-006 · Witness"]
-```
+### Three checks for a single request
 
-Retain one legal source text t and import closure witnessing WF throughout. For Reach range over every required source call and alias under the fixed support promise. Exhibit and fix an admissible causal policy and its cost schedule before the calls, for each policy promised, and cover all contracted delegate environments without looking ahead. For each such call prove there exists a sufficient supported budget under its independent charge schedule. If a common configuration is promised, exhibit one budget sufficient for all calls and environments in that promise. The universal Budget check alone passes on an empty set. A7-COMMON-011 must realize the same commitments with actual platform budgets, including Load and required rejections under §16.3. A4 never assumes the platform proof.
+Let $d$ be the direction and $u$ a protocol request assigned to the source. $M(d,u)$ lists every agreed representation of that request. For a representation $v$, $\operatorname{Out}_S(d,v)$ contains all results of the source rules. The projection $\pi$ keeps the distinctions that the protocol requires, including errors, order and the exact endpoint.
 
-**A4-COMMON-010 · A4-COMMON-011** Check budget existence and the A3 root-entry bridge before closing the generated cases.
+| Question | Failure even if other tests pass |
+|---|---|
+| Can the caller express this request? | A required value has no representation. |
+| Does every representation lead to an outcome? | The usual spelling works but the rules give no answer for an alias. |
+| Is every outcome permitted? | The value is correct but the decoder consumed the next field. |
 
-### A4-COMMON-003 · Generation coverage
+Read these three lines in the same order. Together they state Conforms for a single input under [§5.5](../../design/schema/semantic-contracts.md#domain-coverage).
 
-1. Derive a checklist from the **syntax of the root formula**, including both existential witnesses, universal exclusions, direction, cost and reverse goals. Independently enumerate A1 rules and complements, and A2 use paths from each root, tagging branch, enclosing region, selector, occurrence index, continuation, error and recovery exit. A shared type may have different uses. Represent arbitrary iterations by an indexed invariant with base, step and exit.
-2. Join on compatible contexts while retaining unmatched requirements and extra uses. Generate obligations for every reachable joint guard and exit, including missing representations, empty derivations, invalid inputs, alternate spellings, budget cuts and handler failure. A missing path is a residual goal. Do not take an inner join of successful traces.
-3. Independently check an origin for each generated sequent and a child or explicit residual for each source rule premise. Prove coverage by induction on formula formation and A3 rule cases. Leaves account for all atoms. At branches prove guard disjunction, at sequences include each predecessor exit, at loops check invariant initiation, preservation and every stop. Check the dual traversal from public requests. Retain the unsplit parent whenever this certificate is incomplete.
+$$
+\begin{aligned}
+M(d,u)&\ne\varnothing,\\
+\forall v\in M(d,u),\quad \operatorname{Out}_S(d,v)&\ne\varnothing,\\
+\forall v\in M(d,u),\quad \pi[\operatorname{Out}_S(d,v)]&\subseteq\operatorname{Allow}_\Gamma(d,u).
+\end{aligned}
+$$
 
-### A4-COMMON-004 · Sound decomposition
+If two requests share a representation, all its outcomes must satisfy both requests. Also start from the public interface and work backwards. For each exposed input, identify its protocol basis or justify its treatment as an extension, invalid input or exclusion. Otherwise an extra entry could accept a forbidden request unnoticed.
 
-For each sequent with hypotheses H and goal G record a rule and children. Require a proof of the implication below, universally closed over the original variables. Each child implication includes its own quantified variables. Check substitutions, freshness and witness scope. New hypotheses require evidence from the parent context or a separate premise.
+### The claim we have to recover
 
-```text
-(⋀ᵢ (Hᵢ ⇒ Gᵢ)) ⇒ (H ⇒ G)
-```
+MapOK checks the input and output correspondence and the division of responsibility. Reverse is the backward check above. $I_\Gamma$ covers all requests we owe a response to. $J_\Gamma$ is the part assigned to the source. Check the rest, including early rejection, at the designated entry. A4 checks this division and A8 verifies the actual behavior. A required value cannot disappear between the two.
+
+Read $\exists S$ first. Choose the source **once**. Everything below it must hold for that same choice, for both directions and all relevant inputs. WF requires the legal text established in A2. Budget compares the outcome and charges for each supported budget $Q$. Reach checks that a sufficient budget exists at all.
+
+$$
+\begin{aligned}
+\exists S\colon {} &\operatorname{WF}(L,S)\land\operatorname{MapOK}(S,\Gamma)\\
+&{}\land\operatorname{Reverse}(S,\Gamma)\land\operatorname{Reach}(S,\Gamma)\\
+&{}\land\forall d\in\{\mathrm{Encode},\mathrm{Decode}\},\ \forall u\in J_\Gamma(d)\colon\\
+&\quad\bigl(\operatorname{Conforms}(S,\Gamma,d,u)\\
+&\qquad{}\land \forall Q\in\mathrm{Supported},\ \operatorname{Budget}(S,\Gamma,d,u,Q)\bigr).
+\end{aligned}
+$$
+
+**Why check Reach separately?** If no budgets are supported, “for every supported budget” is vacuously true. Fix a feasible policy and its charge schedule before the calls. Check every promised policy, alias and permitted delegate environment. For each required call exhibit a sufficient budget. If the promise is one configuration for all calls, exhibit one that covers them together. A7-COMMON-011 checks real platforms, including Load and mandatory rejections under §16.3.
+
+A4-COMMON-010 and A4-COMMON-011 check budget feasibility and the A3 root entry. Do not assume a platform already passed.
+
+### How to find missing cases · A4-COMMON-003
+
+![Figure 08 · How do we know no obligation went missing?](../../assets/verification/formal/08-generation.svg)
+
+1. Save the exact claim before splitting it. Mark where it asks for a witness and where it says “every”. Include reverse, error and cost checks. Separately list the protocol rules and their complements, then walk the declaration from each entry. Record the path, branch, enclosing region, selector, occurrence, successor and each exit. A shared type may play different roles at two positions.
+2. Match the two lists without dropping unmatched rows. Check combinations of conditions that can occur together, including error paths, aliases, budget cuts and recovery failures. If either side lacks a match, create an open question there. Matching only successful parses would erase the very cases we need to find.
+3. Check both directions of the split. Every child needs an origin, and every premise of a parent needs a child or an explicit open goal. Induct on the formula and on A3 rules. Cover every atomic condition, the union of all branches and every exit of the preceding item. For a loop use an indexed invariant, proving its initial case, step and every exit. Repeat from the interface side. Keep the unsplit goal when coverage is incomplete.
+
+### When does a split preserve the claim? · A4-COMMON-004
+
+Suppose a field is optional. Proving the message correct when the field is present says nothing about the absent case. We need the other branch too, unless it is impossible or another proved case already covers it.
+
+![Figure 18 · What goes wrong if a branch is missing?](../../assets/verification/formal/18-branches.svg)
+
+Write $H$ for the assumptions and $G$ for the original goal. Child $i$ has assumptions $H_i$ and goal $G_i$. Prove the following implication for all original variables. Quantify each child’s own variables within that child. Check substitutions, fresh names and the scope of each witness. Derive new assumptions from the parent or prove them separately.
+
+$$
+\left(\bigwedge_i (H_i \Rightarrow G_i)\right)\Rightarrow (H \Rightarrow G).
+$$
 
 | Rule | Required bridge |
 |---|---|
@@ -152,74 +208,177 @@ For each sequent with hypotheses H and goal G record a rule and children. Requir
 | Projection | Prove lossless recombination on shared keys and parent constraints, or retain the full relation. Two lists each fitting alone may overflow together. Independent bits permitting 0 and 1 do not establish that 01 belongs to {00,11}. |
 | Composition | Instantiate A3 at the exact path. Supply child preconditions, the cross-field invariant and every return or failure continuation. A cyclic dependency needs a decreasing induction or a simultaneous invariant with a proved base and step. |
 
-### A4-COMMON-005 · Reconstruction
+### How to put the proof back together · A4-COMMON-005
 
-Replay the proof graph bottom up. For a leaf check its proof in the stated context. For an internal node apply the saved implication to reconstructed children. Induction on graph height yields the original sequent, comparing the final conclusion to the independently saved root up to bound names. Inductive back edges require their own checked rank. For any input take a covering cell, obtain the common witnesses, then specialize the universal argument at an arbitrary representation and result. Repeat in reverse from every exposed source request and replay the cost cases. A count of discharged leaves proves none of these implications.
+Pick any input. Find a case that covers it. Use that case to obtain a representation, then take **any** representation and **any** result and apply all the rules that hold for the input. Repeat for the reverse check and for budget behavior. Keep the same source, mappings, assumptions and observations throughout.
 
-A human proof needs inspectable steps. Trusted external premises remain in the conclusion with their owner and domain. An undecided branch, solver timeout, unproved exclusion or missing delegate contract leaves every dependent conclusion open. Solvers need not decide the language. A checked counterexample refutes the affected claim. A finite sample supports only that sample.
+Start with the smallest goals. Check their proofs under their stated assumptions. At each parent, apply the saved implication to its children. Induction on proof height returns the original claim. Compare it with the saved formula, allowing only renaming of bound variables. An inductive reference must decrease a checked measure. Counting finished tasks cannot replace this step.
 
-### A4-COMMON-006 · Relative expressiveness
+<details>
+<summary>Figure 09 · How do we reconstruct the original claim?</summary>
 
-Introduce the existential using the same checked S for all entries, valid and invalid inputs, exceptions and both directions. This proves expressibility for Γ under the declared boundary. It does not quantify over other standards or promise that every legal S conforms. Failure of this S refutes this witness only. To claim a language gap exclude every permitted encoding of the requirement under the fixed convention.
+![Figure 09 · How do we reconstruct the original claim?](../../assets/verification/formal/09-reconstruction.svg)
+
+</details>
+
+A hand proof must show its steps. Name the owner and scope of every trusted external assumption. A solver timeout, an undecided case or an unverified delegate premise leaves dependent claims open. A counterexample can disprove a universal claim. A passing sample covers only that sample.
+
+### What does one successful Schema prove? · A4-COMMON-006
+
+Yes, within the stated scope. The legal source we just checked is itself the witness. It covers all entries, both directions and valid, invalid and exceptional inputs together. The conclusion applies to this $\Gamma$. It does not extend to every declaration or every protocol. Conversely, if this candidate fails, another spelling or combination might work. A language gap requires ruling out every permitted way of expressing the requirement under the fixed convention.
+
+<details>
+<summary>Figure 10 · Why does one legal source show the language is sufficient?</summary>
+
+![Figure 10 · Why does one legal source show the language is sufficient?](../../assets/verification/formal/10-witness.svg)
+
+</details>
 
 **Reusable result.** A new message using only established constructors supplies its own A0–A4 evidence and proves every use-site premise. Instantiate the same generic loading, compilation and runtime theorems only where versions, observations, resources and trust assumptions agree. A new wire rule invalidates affected instances until the rule and dependent paths are justified.
 
-### A4-NAS-003 · QoS Rules worked path
+<a id="qos-walkthrough"></a>
+### QoS Rules · Who owns the last byte? · A4-NAS-003
+
+The six bytes below come from QC-04. Should `09` be a second filter identifier or the precedence P? Both readings reach the end of the buffer. Only one respects the count.
+
+$$
+\underbrace{\mathtt{01}}_{\mathrm{QRI}}\quad
+\underbrace{\mathtt{00\ 03}}_{L=3}\quad
+\underbrace{\mathtt{A1}}_{\mathrm{op}=5,\ n=1}\quad
+\underbrace{\mathtt{03}}_{\mathrm{ID}}\quad
+\underbrace{\mathtt{09}}_{P=9}
+$$
+
+| Byte offset | Bytes | Reading under the count rule |
+|---|---|---|
+| 0 | `01` | Rule identifier |
+| 1–2 | `00 03` | The body occupies three bytes, offsets 3 through 5. |
+| 3 | `A1` | Operation 5 selects the identifier list. The count is one. |
+| 4 | `03` | This is the only identifier. Stop the list here. |
+| 5 | `09` | One byte remains. Under the table-only reading it is P. |
 
 [Existing audit](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.md#qos-cases) · [QosRule](../../../examples/NAS/schema/nas_5gsm_ies.proto#L1031-L1176) · [Registry](../../../examples/NAS/schema/nas_rules.proto#L1601-L1743). Use byte offsets from the IE value and half-open intervals. This is a conditional structural example.
 
-1. **A0 → A1.** Read TS 24.501 table 9.11.4.13.1, note 1, filter rules, use-site directions and applicable procedures independently. Partition by operation, count n, filter kind, remaining bytes and validity. Under the audited structural reading, operations 1,3,4 select full filters, 5 selects identifiers and 2,6 have no list. Test zero separately for 3 and 5. Distinguish an active empty list from no list. Distinguish Precedence P alone, P followed by the QFI octet Q, neither, and the invalid Q-only shape. Keep higher procedure restrictions open.
-2. **A2 → A3.** Resolve rule ID, two-byte big-endian length L, shared control bits, alternatives #6/#7 and tail #8–10. The pinned wrappers use container end. Binding just the outer filter loop to n is a candidate correction. Never assume the correction in a proof about the snapshot. The inner component loop still ends at its own length.
-3. **A4-NAS-005.** Under the count binding, prove by induction that after i complete items the cursor equals 4 plus the sum of their widths, never exceeds 3+L and leaves room for the required suffix. Base i=0 follows from the control byte after verifying L≥1 and the full frame. For the step check child width against remaining capacity before adding, consume exactly that width and decrease n−i. For identifiers the width is one. With QC-04, `01 00 03 A1 03 09`, n=1, item [4,5) leaves [5,6) for P. A loop to region end could steal P. In QC-05 changing the component length from 1 to 2 at offset 5 would cross endpoint 7. Reject that child before reading the next rule. Message recovery requires its own authorization.
-4. **A4-NAS-004 → A4-NAS-001.** Independently measure the transmit list and tail, reject a sixteenth item before narrowing and check direction-specific reserved bits. Recombine with selector, parent length, sibling, failure, mapping and budget cases. If all other cells close, reconstruction yields the root for that one version. Here the source allows 6 of 24 tail combinations against 14 under the limited table reading. The eight differences and zero-count cases prevent an unconditional conclusion pending procedure review.
+**A0–A1. Read the table before the Schema.** Check TS 24.501 table 9.11.4.13.1, note 1, filter rules, direction and procedure. Under the audited structural interpretation, operations 1, 3 and 4 select full filters, 5 selects identifiers, and 2 and 6 have no list. Check zero separately for 3 and 5. A selected empty list differs from an inactive list. For the tail distinguish no byte, P alone, P followed by the QFI octet Q, and the invalid shape Q alone.
 
-**Replaying the local proof.** Restrict the root to the identifier branch with an available complete frame, a permitted count, a valid prefix and a fixed tail policy. Do not assume the correct split. Generate children for the shared control byte, every index below n, exit at n, tail guard, error exits and budget cuts. The induction in step 3 gives a unique list end 4+n. For L=3 and n=1 the remainder is one byte, so under the table-only reading the sole successful tail is P. The Decode representation is the unchanged slice. Its projection must contain the identifier followed by P, no Q, and K=6. With an independently allowed send value the measured body is 1+1+1=3. Reject the sibling case with fewer than n identifier bytes by the pre-read bound, without claiming that all message-level failures are terminal. A source forcing both P and Q on that one-byte remainder leaves an explicit failed inclusion whenever only success is permitted. The certificate therefore reconstructs this conditional cell for the corrected rules and retains the snapshot mismatch. It cannot close the other branches by analogy.
+**A2–A3. Read the actual declaration.** Locate the rule identifier, two-byte big-endian length $L$, shared control bits, list fields #6/#7 and tail fields #8–10. The snapshot wrappers stop at the end of the container. That rule can consume the `09`. The candidate correction stops only the outer list after $n$ items. The inner component loop still follows its own length. Keep the two versions separate.
 
-## A5 · Actual admission
+**A4-NAS-005. Prove where the list ends.** Assume a complete frame, legal count, valid prefix and fixed tail policy. Let $w_j$ be the width of item $j$, $p_i$ the cursor after $i$ items and $r_i$ the minimum space still required by the rest of the rule. On every valid prefix show
 
-Apply [§§2.5–2.6](../../design/schema/semantic-contracts.md#artifact-bridge) and [Compilation Design](../../design/schema/compilation-design.md). First relate pinned imports, options, defaults, descriptors and the generated DescriptorSet to A2. Loss of a width option may yield another valid artifact. Demand evidence at generation when the reader cannot distinguish them. Check actual parsing against all observable bytes and metadata, including raw corruption. Prove support closure, unambiguous count references, units and static checks. Classify every load independently. Outcomes must be nonempty. Every outcome of an admitted logical load publishes a complete well-formed plan. Every mandatory rejection has the prescribed diagnostic and publishes nothing, even transiently. Check resource denial separately.
+$$
+p_i=4+\sum_{j=1}^{i}w_j,\qquad p_i+r_i\le 3+L,\qquad 0\le i\le n.
+$$
+
+- Verify $L\ge 1$ and the enclosing bounds before reading the control byte. The list starts at offset 4. Before each item check its width and the required suffix against the remaining space. Advance by exactly that width. The remaining count $n-i$ decreases.
+- Identifiers are one byte each. The list therefore ends at $4+n=5$. The body ends at $3+L=6$. This leaves exactly one byte for P. The receiver must retain identifier 3, P=9, no Q and endpoint $K=6$. If the requirement permits only success but the declaration demands both P and Q, its rejection violates the permitted outcome set.
+- If fewer than $n$ identifier bytes remain, reject before reading past the bound. In QC-05 increasing the component length at offset 5 from one to two crosses endpoint 7. A byte from the next rule cannot repair it. Decide message recovery independently.
+
+**A4-NAS-004 → A4-NAS-001. Reassemble the claim.** If sending this value is allowed, measure the control, identifier and P independently. Their widths add up to $1+1+1=3$. Reject a sixteenth item before narrowing the count. Check reserved bits by direction. Recombine the selector, parent length, tail, neighboring rules, failures, mapping and budgets. This proves only the conditional case above. Of 24 tail combinations, the snapshot admits 6 and the limited table reading admits 14. The eight differences and zero counts still require procedure review.
+
+## A5 · Did the loader see the three-bit option?
+
+If generation loses the three-bit option, the resulting DescriptorSet could be identical to the artifact of another legal source. The loader cannot distinguish two identical files. Check the original source, imports, tool version and generated artifact together. Then compare the reader’s actual interpretation with A2, including malformed data and every visible option.
+
+<details>
+<summary>Figure 11 · Did the loader read what the author wrote?</summary>
+
+![Figure 11 · Did the loader read what the author wrote?](../../assets/verification/formal/11-admission.svg)
+
+</details>
+
+Under [§§2.5–2.6](../../design/schema/semantic-contracts.md#artifact-bridge) and [Compilation Design](../../design/schema/compilation-design.md), check dependencies, units, support and count references. Every logical load must have an outcome. For an admitted source every outcome must publish a complete well-formed plan. Where rejection is required, every outcome must give the specified error without publishing a partial plan, even briefly. Check budget denial separately.
 
 **A5-COMMON-006** For each A3 use prove that SourceWF(P,S) implies the static parts of Local and Rank under the registered assumptions. For each dynamic guard identify the check before the dependent effect and its failure exit. A6 preserves these checks and A7 executes them. Reject an exhaustion loop admitting zero progress without another valid rank. V1 rejects recursive schema cycles. Bounded iteration does not authorize a recursive declaration.
 
 <a id="choice-proof"></a>
-## A6 · Preserve the full relation
+## A6 · May the compiler discard a legal choice?
+
+Suppose the declaration allows A and B. The optimized plan permits only A. Even if every test produced A, compilation lost B. For each step below prove both directions. Everything the source permits survives, and the plan introduces no new behavior.
+
+![Figure 12 · Which choices must survive compilation?](../../assets/verification/formal/12-compilation.svg)
 
 For SourceContract → CoreSyntax IR and IR → each ProfilePlan separately construct a forward and reverse derivation simulation under [§16.4](../../design/schema/semantic-contracts.md#compilation-equivalence). Induct on the lowering rule and plan DAG, indexed by occurrence and continuation. Match entry identity, bindings, provenance, outcomes, rejections, recovery, error priority and observable cost prefixes. Optimization must preserve both simulations, including shared nodes, fused checks and policy precomputation. Losing B from {A,B} violates equality even if execution always picks A. A6 transports the A3 meaning without deciding whether it meets Γ.
 
-```mermaid
-flowchart LR
- G["A5-COMMON-002 · Generator"] --> L["A5-COMMON-003 · Reader"]
- L --> A["A5-COMMON-001 · Load"]
- A --> I["A6-COMMON-001 · Source ↔ IR"]
- I --> P["A6-COMMON-002 · IR ↔ Plan"]
- P --> S["A7-COMMON-003 · Fixed policy"]
- S --> F["A8-COMMON-002 · FFI"]
- F --> M["A8-COMMON-005 · Actual mapping"]
- M --> W["A8-COMMON-004 · Installed calls"]
- K["A8-COMMON-003 · Build evidence"] --> W
-```
+## A7 · Which result must Rust return?
 
-## A7 · Rust refinement
+If the choice belongs to the caller, a request for B must still produce B. If the choice belongs to the implementation, it may consistently choose A. Fix the policy before the call. A failed attempt does not authorize switching policies, and ambiguity on Decode is not permission to guess.
+
+Consider two steps costing 1 then 2 units. With just 1 unit available, step one runs and step two is denied. Swap the costs and step one is denied instead. The total cost is still 3. The first error and the amount already charged differ.
+
+<details>
+<summary>Figure 13 · How do we know Rust follows the chosen policy and stops?</summary>
+
+![Figure 13 · How do we know Rust follows the chosen policy and stops?](../../assets/verification/formal/13-execution.svg)
+
+</details>
 
 Bind the [runtime](../../design/generic-codec/rust-runtime.md#policy-refinement), build, configuration, cost version and realizable policy σ **before** quantifying over calls. Under [§16.3](../../design/schema/semantic-contracts.md#execution-adequacy) prove per-input progress to permitted success or required error with enough resources. With every supported budget compare the first denied precharge, prior detectable errors, peak and cumulative use, rollback and publication. Demonstrate that adequate resources are possible. Do not resolve ambiguous decoding by policy.
 
 Relate buffers, cursor, call frames, masks, facts, loop indices and pending writes to the plan state. Prove initialization, step simulation under the same σ, decreasing silent steps and matching terminal observations on **all** maximal paths. Check Load separately, plus allocation, checked arithmetic, aliasing, panic boundaries, isolation and concurrency. Execution cannot switch to another permitted outcome after seeing a failure. Conditional round trips require compatible domains, normalization and preservation premises in both directions.
 
 <a id="delivery-audit"></a>
-## A8 · Python and delivery
+## A8 · What does a Python caller actually see?
 
-Load, Decode and Encode are the public calls. For the promised generated PB domain prove read(write(x)) = x and write(read(p)) ≡ p, modulo only authorized representation differences. Check message and field identity, presence, explicit zero, empty bytes and messages, ordered lists, active empty versus absent, CHOICE, and caller-selected encodings. Keep required invalid-input diagnostics outside this isomorphism. A4 checks the abstract map. A8 checks the actual classes, version, adapter and stable input across measurement and writing.
+Suppose the Python adapter swaps 1 and 2 when reading a field and swaps them back when writing it. A round trip still passes. But a request to encode 1 reaches Rust as 2. This is the high-bit example again, this time at the interface.
 
-**A4-NAS-008 · A4-NAS-009 · A4-NAS-010** [Mapping §§6.1–6.2](../../validation/nas/nas-schema-mapping.md#pb-scalar-presence) keeps 367 candidates separate from 14 additional candidates (5+2+7). The 638 pairs break down as 14+75+46+41+12+450. The simulated collapse of absence and explicit defaults supplies counterexamples to an unrestricted inverse. The remaining 624 is conditional. No deletion is approved. Require joint recovery, no lost choices or diagnostics, and distinguish the seven decoder-only observations. X carries effective values, K the endpoint and R required evidence. Human Readable display and original wire replay are separate claims.
+![Figure 14 · Which Python package does the evidence cover?](../../assets/verification/formal/14-python.svg)
+
+**A8-COMMON-005.** For Load, Decode and Encode check each actual request against $M$ and each outcome against $\pi$. Include recovery, diagnostics, the exact endpoint $K$, retained evidence $R$ and prescribed rejection at the entry. Where a plan has several entries, show which one is bound or how the bytes select it. If neither distinguishes two requests, leave that claim open. Do not assume extra caller context.
+
+For a supported Python Protobuf object $p$ and an effective structured value $x$ in $X$, check both conversions as well. Equality on the Python side allows only the differences explicitly authorized by the interface.
+
+$$
+\begin{aligned}
+\operatorname{read}(\operatorname{write}(x)) &= x,\\
+\operatorname{write}(\operatorname{read}(p)) &\equiv p.
+\end{aligned}
+$$
+
+Check message and field identity, missing versus explicit zero, empty bytes or messages, order, inactive versus active empty lists, CHOICE arms and caller options. Check required errors outside the valid domain separately. A4 checks the abstract correspondence. A8 checks the real generated classes, version, adapter and the stability of the input between measurement and writing.
+
+**A4-NAS-008 · A4-NAS-009 · A4-NAS-010** [Mapping §§6.1–6.2](../../validation/nas/nas-schema-mapping.md#pb-scalar-presence) keeps 367 candidates separate from 14 additional candidates (5+2+7). The 638 pairs break down as 14+75+46+41+12+450. The simulated collapse of absence and explicit defaults supplies counterexamples to an unrestricted inverse. The figure of 624 applies only if all 14 additional candidates pass together. No deletion is approved. Require joint recovery, no lost choices or diagnostics, and distinguish the seven decoder-only observations.
+
+X carries effective values, K the endpoint and R required wire evidence and diagnostics. A human-readable view may show an ignored duplicate even when re-encoding X omits it. Display does not establish byte-for-byte replay.
+
+### When can we make a claim about the installed package?
+
+![Figure 15 · When can we combine the two arguments?](../../assets/verification/formal/15-delivery.svg)
 
 For each platform trace installed wheel, ABI, dependencies and generated modules to the reviewed build and loaded artifacts. Check FFI lifetime, ownership, exception translation, early rejection, resource limits and atomicity. Follow each call back to the same A4 witness and compose total representation, A5 admission, A6 equivalence and A7 progress and simulation with A4 inclusion. Repeat for each supported schema. A broken link limits the claim to the last evidenced object.
 
-**A8-COMMON-005** Prove each actual request transformation belongs to the prebound M and each exit realizes π on its specified domain. Check success, recovery, K, R, diagnostics and the assigned entry rejections separately. Two adapters swapping 1 and 2 in both directions satisfy both inverse laws while violating M. For multiple entries require either a uniquely bound entry or proved wire dispatch. If identical bytes can denote two distinct entry requests without such a distinction, withhold the affected delivery claim. No caller Context is inferred.
+## How far does the evidence go?
 
-### Retained design checks · finite evidence
+![Figure 16 · What evidence has to be checked again?](../../assets/verification/formal/16-evidence.svg)
+
+**How to read the evidence.** A0–A8 and the numbering rule follow #35. The ledger preserves #28, #32 and M–U1 as scoped evidence, including failures. Recheck a reused theorem against the exact premises, data model, observation and axiom inventory. A local Lean lemma, an allowlist entry or a Go test cannot close a Rust claim. Use #6 for the generic basis, #7 for actual mappings, #10 for whole-design review, #31 for implementation refinement and #34 for spelling only. The old A0–A5 labels apply only at the cited revisions.
+
+<a id="abba-domain"></a>
+### A4-NAS-007 · NAS instance audit · ABBA in Authentication Request
+
+<details>
+<summary>Figure 17 · Why check the same ABBA type in three places?</summary>
+
+![Figure 17 · Why check the same ABBA type in three places?](../../assets/verification/formal/17-abba.svg)
+
+</details>
+
+**Scope.** Only this occurrence in TS 24.501 V19.6.2. Assume the remaining message, entry, parent bounds and budget meet their preconditions. Fragments start at the length octet. Zero-based octet endpoints point just past the fragment.
+
+| Evidence | Independent finding |
+|---|---|
+| A0–A1 · [Table 8.2.1.1.1](https://itecspec.com/3gpp/24.501/s/8.2.1.1) and [§9.11.3.10](https://itecspec.com/3gpp/24.501/s/9.11.3.10) | Mandatory LV here. The full Type 4 IE occupies 4–257 octets. Subtract one IEI and one length octet for 2–255 value octets. This occurrence omits the IEI, so the endpoint is one plus the value length. Notes 1 and 2 call for using the received length and contents |
+| A0–A1 · [§5.4.1.3.2](https://itecspec.com/3gpp/24.501/s/5.4.1.3.2) | In this release the sending network in this procedure must use `02 00 00`. That does not restrict reception to the same fragment |
+| A2–A3 · [NAS 2.4.0](../../../examples/README.md) · [occurrence](../../../examples/NAS/schema/nas_5gmm.proto#L147-L158) · [type](../../../examples/NAS/schema/nas_5gmm_ies.proto#L2755-L2776) · [Registry v8](../../../examples/NAS/schema/nas_rules.proto#L24564-L24576) | The occurrence specifies mandatory LV, one length octet and 2–255 value octets. The type delegates the bytes and the rule marks a known boundary. This supports framing review only. Runtime fidelity and procedure enforcement need separate evidence |
+
+**Directional A4 counterexamples.** On reception, `02 00 01` and `03 00 00 00` require the original two and three value octets with local endpoints 3 and 4 respectively. Changing the receive maximum to 2 loses the latter. Zeroing a nonzero value violates the outcome constraint even with an unchanged success domain. If the parent ends after `03 00 00`, the value is incomplete. Normal reception no longer applies and no byte may be borrowed. Check the precise diagnostic separately under applicable error rules.
+
+**Limits.** Static comparison supports the framing and length range here. TS 33.501 content interpretation, whole-message disposition and execution remain unproved. A claim of procedural send conformance requires identifying and verifying the layer enforcing the constant. The generic Codec's ability to encode that value alone cannot close this obligation.
+
+### Finite checks from the earlier review
+
+The small examples below test whether the proposed criteria detect mistakes. A passing count is not a proof about every message.
 
 **Finite counterexample check.** Take three observations `success A, success B, rejection`. There are seven nonempty permission sets. Each of two ordered representation slots is absent or carries one of eight outcome subsets. An empty subset represents a present input with no derivation. Classify by the first failed condition of §5.5. Of 567 combinations, 7 lack representation, 119 have an empty outcome set, 324 have unauthorized outcomes and 117 pass. All passing cases satisfy the four-set inclusions in §5.5. In 24 other cases all four sets coincide despite unauthorized outcomes, such as returning B when A was prescribed. This enumeration tests only those finite criteria. Mapping fidelity, real protocols and implementations remain separate obligations.
-
 
 **Choice.** Take three outcomes A, B and C. Each source and plan set ranges over seven nonempty subsets. Fix one input and sufficient budget. Abstract policy and Rust each return one of three results. Classify 7 × 7 × 3 × 3 = 441 cases by first failure.
 
@@ -237,20 +396,97 @@ These enumerations isolate choice and cost separately. They do not cover real co
 - Two candidates independently pass or fail forward and reverse checks. Each passing set has four possibilities, giving 16 pairs. Separate existential tests accept nine pairs. A common witness exists for seven. In the other two, different candidates cover opposite directions.
 - Fix sufficient budget. For valid and mandatory-rejection inputs enumerate the eight subsets of equivalent plan, incorrect plan and prescribed rejection. The three previous §2.5 formulas alone accept six cases. The new conditions admit two. The four differences are simultaneous success and rejection for a valid source and three ways a rejected source can also publish plans.
 
-<a id="abba-domain"></a>
-### A4-NAS-007 · NAS instance audit · ABBA in Authentication Request
+## Proof diagrams with ledger references
 
-**Scope.** Only this occurrence in TS 24.501 V19.6.2. Assume the remaining message, entry, parent bounds and budget meet their preconditions. Fragments start at the length octet. Zero-based octet endpoints point just past the fragment.
+Figures 00–18 come from the Jiesheng Codec Proof Atlas. The embedded versions use the current terminology. Their numbers locate diagrams only. Expand the following graphs for the corresponding obligation IDs.
 
-| Evidence | Independent finding |
-|---|---|
-| A0–A1 · [Table 8.2.1.1.1](https://itecspec.com/3gpp/24.501/s/8.2.1.1) and [§9.11.3.10](https://itecspec.com/3gpp/24.501/s/9.11.3.10) | Mandatory LV here. The full Type 4 IE occupies 4–257 octets. Subtract one IEI and one length octet for 2–255 value octets. This occurrence omits the IEI, so the endpoint is one plus the value length. Notes 1 and 2 call for using the received length and contents |
-| A0–A1 · [§5.4.1.3.2](https://itecspec.com/3gpp/24.501/s/5.4.1.3.2) | In this release the sending network in this procedure must use `02 00 00`. That does not restrict reception to the same fragment |
-| A2–A3 · [NAS 2.4.0](../../../examples/README.md) · [occurrence](../../../examples/NAS/schema/nas_5gmm.proto#L147-L158) · [type](../../../examples/NAS/schema/nas_5gmm_ies.proto#L2755-L2776) · [Registry v8](../../../examples/NAS/schema/nas_rules.proto#L24564-L24576) | The occurrence specifies mandatory LV, one length octet and 2–255 value octets. The type delegates the bytes and the rule marks a known boundary. This supports framing review only. Runtime fidelity and procedure enforcement need separate evidence |
+<details>
+<summary>A0–A8 · Overview</summary>
 
-**Directional A4 counterexamples.** On reception, `02 00 01` and `03 00 00 00` require the original two and three value octets with local endpoints 3 and 4 respectively. Changing the receive maximum to 2 loses the latter. Zeroing a nonzero value violates the outcome constraint even with an unchanged success domain. If the parent ends after `03 00 00`, the value is incomplete. Normal reception no longer applies and no byte may be borrowed. Check the precise diagnostic separately under applicable error rules.
+```mermaid
+flowchart TD
+ H["A0-NAS-001 · Human review"] --> P["A1-NAS-001 · Protocol relation"]
+ S["A2-COMMON-001 · Declaration"] --> C["A3-COMMON-001 · Source composition"]
+ P --> W["A4-COMMON-006 · One witness"]
+ C --> W
+ S --> L["A5-COMMON-001 · Admission"]
+ C --> E["A6-COMMON-001 · Equivalence"]
+ C --> L
+ L --> E
+ E --> R["A7-COMMON-003 · Rust simulation"]
+ R --> D["A8-COMMON-004 · Delivered claim"]
+ W --> D
+```
 
-**Limits.** Static comparison supports the framing and length range here. TS 33.501 content interpretation, whole-message disposition and execution remain unproved. A claim of procedural send conformance requires identifying and verifying the layer enforcing the constant. The generic Codec's ability to encode that value alone cannot close this obligation.
+</details>
+
+<details>
+<summary>A1 · Check the rules</summary>
+
+```mermaid
+flowchart LR
+ A["A0-COMMON-001 · Reviewed clauses"] --> B["A1-COMMON-001 · Guards and complement"]
+ B --> C["A1-COMMON-002 · Joint outcome"]
+ C --> D["A1-COMMON-003 · Uniform strategy"]
+ B --> X["Open gap or conflict"]
+ C --> X
+ D --> X
+```
+
+</details>
+
+<details>
+<summary>A3 · Combine the contracts</summary>
+
+```mermaid
+flowchart TD
+ P["A3-COMMON-002 · Primitive"] --> F["A3-COMMON-003 · Frame"]
+ F --> T["A3-COMMON-004 · Continuation"]
+ R["A3-COMMON-008 · Repeat rank"] --> G["A3-COMMON-009 · Recovery"]
+ T --> C["A3-COMMON-001 · Root contract"]
+ G --> C
+ B["A3-COMMON-012 · Paid prefix"] --> C
+```
+
+</details>
+
+<details>
+<summary>A4 · Reconstruct the claim</summary>
+
+```mermaid
+flowchart TD
+ A["A1-COMMON-002 · Active requirements"] --> G["A4-COMMON-003 · Coverage"]
+ B["A3-COMMON-001 · All exits"] --> G
+ M["A4-COMMON-001 · Representation"] --> G
+ G --> D["A4-COMMON-004 · Decomposition"]
+ D --> O["Open leaves and assumptions"]
+ D --> F["Discharged leaves or explicit premises"]
+ T["A4-COMMON-010 · Sufficient budget"] --> R
+ I["A4-COMMON-011 · Root entry"] --> R
+ F --> R["A4-COMMON-005 · Checked reconstruction"]
+ V["A4-COMMON-002 · Reverse"] --> R
+ R --> E["A4-COMMON-006 · Witness"]
+```
+
+</details>
+
+<details>
+<summary>A5–A8 · Follow the build</summary>
+
+```mermaid
+flowchart LR
+ G["A5-COMMON-002 · Generator"] --> L["A5-COMMON-003 · Reader"]
+ L --> A["A5-COMMON-001 · Load"]
+ A --> I["A6-COMMON-001 · Source ↔ IR"]
+ I --> P["A6-COMMON-002 · IR ↔ Plan"]
+ P --> S["A7-COMMON-003 · Fixed policy"]
+ S --> F["A8-COMMON-002 · FFI"]
+ F --> M["A8-COMMON-005 · Actual mapping"]
+ M --> W["A8-COMMON-004 · Installed calls"]
+ K["A8-COMMON-003 · Build evidence"] --> W
+```
+
+</details>
 
 ## 16. Proof and implementation-design boundary
 

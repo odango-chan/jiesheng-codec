@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720" viewBox="0 0 960 480" font-family="Microsoft YaHei,Noto Sans CJK SC,PingFang SC,Arial,sans-serif">
+<title>Rust 如何在获准的选择中执行并终止？</title>
+<rect x="0" y="0" width="960" height="480" fill="#FFFFFF" stroke="none" stroke-width="0.7"/>
+<polygon points="784.269,39.587 781.66,32.236 779.098,31.327 781.707,38.678" fill="#789581"/>
+<polygon points="780.311,28.433 780.33,28.486 786.106,29.449 786.234,29.462 786.352,29.458 786.458,29.436 786.55,29.396 786.627,29.34 786.688,29.267 786.732,29.179 786.759,29.077 786.768,28.963 786.76,28.837 786.733,28.701 786.69,28.558 786.336,27.561 783.774,26.652 783.755,26.599 777.979,25.636 777.85,25.622 777.732,25.627 777.627,25.649 777.535,25.688 777.458,25.745 777.397,25.817 777.353,25.905 777.326,26.007 777.317,26.122 777.325,26.248 777.351,26.383 777.395,26.527 777.749,27.524" fill="#789581"/>
+<polygon points="784.986,23.758 782.378,16.406 779.816,15.497 782.424,22.848" fill="#789581"/>
+<polygon points="770.906,27.878 783.058,32.19 783.201,32.233 783.337,32.26 783.463,32.268 783.577,32.259 783.679,32.232 783.767,32.188 783.84,32.127 783.896,32.05 783.936,31.958 783.958,31.852 783.962,31.735 783.949,31.606 783.619,29.63 781.091,29.208 781.099,29.255 769.997,25.316" fill="#344F4A"/>
+<polygon points="782.994,25.876 782.986,25.83 794.087,29.769 793.178,27.207 781.027,22.895 780.884,22.851 780.748,22.825 780.622,22.817 780.507,22.826 780.405,22.853 780.318,22.897 780.245,22.958 780.189,23.035 780.149,23.127 780.127,23.232 780.123,23.35 780.136,23.479 780.465,25.455" fill="#344F4A"/>
+<text x="26" y="34" text-anchor="start" fill="#344F4A" font-size="20" font-weight="700">Rust 如何在获准的选择中执行并终止？</text>
+<text x="934" y="30.5" text-anchor="end" fill="#344F4A" font-size="10" font-weight="700">结绳   /   A7    ·    13</text>
+<polyline points="26,51 934,51" fill="none" stroke="#A5B9A5" stroke-width="0.9"/>
+<text x="26" y="73.675" text-anchor="start" fill="#292E2B" font-size="10.5" font-weight="400">先固定策略 σ、计划、环境和计费版本，再对每次调用证明。选择只能使用当时可见的信息，并保留合规的后续路径。</text>
+<rect x="26" y="420" width="908" height="35" fill="#EDF2EE" stroke="#A5B9A5" stroke-width="0.7"/>
+<text x="40" y="441" text-anchor="start" fill="#344F4A" font-size="10" font-weight="700">要证</text>
+<text x="88" y="441" text-anchor="start" fill="#344F4A" font-size="10" font-weight="400">对所有支持预算保证安全和终止。预算充足时履行必需行为，耗尽时报告首个拒付点且不提交部分结果。</text>
+<text x="26" y="470.625" text-anchor="start" fill="#5C6C65" font-size="7.5" font-weight="400">JIESHENG    /    Codec 验证方案     ·     讨论稿     ·     2026-12-30</text>
+<text x="934" y="470.625" text-anchor="end" fill="#5C6C65" font-size="7.5" font-weight="400">讨论中的证明目标，尚未完成机器证明</text>
+<text x="28" y="119.5" text-anchor="start" fill="#344F4A" font-size="10" font-weight="700">抽象步骤</text>
+<rect x="142" y="95" width="181.5" height="42" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="232.75" y="119.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">计划和状态 h</text>
+<rect x="345.5" y="95" width="181.5" height="42" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="436.25" y="119.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">确定允许动作</text>
+<polygon points="345.5,116 340.5,118.4 341.8,116 340.5,113.6" fill="#344F4A"/>
+<polyline points="323.5,116 342.7,116" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="549" y="95" width="181.5" height="42" fill="#EAF1F4" stroke="#225D75" stroke-width="0.75"/>
+<text x="639.75" y="119.29" text-anchor="middle" fill="#225D75" font-size="9.4" font-weight="400">策略 σ(h) 与预扣</text>
+<polygon points="549,116 544,118.4 545.3,116 544,113.6" fill="#344F4A"/>
+<polyline points="527,116 546.2,116" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="752.5" y="95" width="181.5" height="42" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="843.25" y="119.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">后继状态或失败</text>
+<polygon points="752.5,116 747.5,118.4 748.8,116 747.5,113.6" fill="#344F4A"/>
+<polyline points="730.5,116 749.7,116" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<text x="28" y="202.5" text-anchor="start" fill="#344F4A" font-size="10" font-weight="700">实际代码</text>
+<rect x="142" y="178" width="181.5" height="42" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="232.75" y="202.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Rust 入口状态</text>
+<rect x="345.5" y="178" width="181.5" height="42" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="436.25" y="202.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">分支、循环和借用</text>
+<polygon points="345.5,199 340.5,201.4 341.8,199 340.5,196.6" fill="#344F4A"/>
+<polyline points="323.5,199 342.7,199" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="549" y="178" width="181.5" height="42" fill="#EAF1F4" stroke="#225D75" stroke-width="0.75"/>
+<text x="639.75" y="202.29" text-anchor="middle" fill="#225D75" font-size="9.4" font-weight="400">执行与资源记账</text>
+<polygon points="549,199 544,201.4 545.3,199 544,196.6" fill="#344F4A"/>
+<polyline points="527,199 546.2,199" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="752.5" y="178" width="181.5" height="42" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="843.25" y="202.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">可观察结果</text>
+<polygon points="752.5,199 747.5,201.4 748.8,199 747.5,196.6" fill="#344F4A"/>
+<polyline points="730.5,199 749.7,199" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<polygon points="233,137 235.4,142 233,140.7 230.6,142" fill="#225D75"/>
+<polyline points="233,178 233,139.8" fill="none" stroke="#225D75" stroke-width="0.9"/>
+<polygon points="436,137 438.4,142 436,140.7 433.6,142" fill="#225D75"/>
+<polyline points="436,178 436,139.8" fill="none" stroke="#225D75" stroke-width="0.9"/>
+<polygon points="639,137 641.4,142 639,140.7 636.6,142" fill="#225D75"/>
+<polyline points="639,178 639,139.8" fill="none" stroke="#225D75" stroke-width="0.9"/>
+<polygon points="842,137 844.4,142 842,140.7 839.6,142" fill="#225D75"/>
+<polyline points="842,178 842,139.8" fill="none" stroke="#225D75" stroke-width="0.9"/>
+<text x="277" y="159.94" text-anchor="middle" fill="#225D75" font-size="8.4" font-weight="400">初始对应</text>
+<text x="480" y="159.94" text-anchor="middle" fill="#225D75" font-size="8.4" font-weight="400">逐步模拟</text>
+<text x="683" y="159.94" text-anchor="middle" fill="#225D75" font-size="8.4" font-weight="400">不可预知未来</text>
+<text x="886" y="159.94" text-anchor="middle" fill="#225D75" font-size="8.4" font-weight="400">观察保持</text>
+<polyline points="842,220 842,241" fill="none" stroke="#344F4A" stroke-width="0.8"/>
+<polyline points="163,241 842,241" fill="none" stroke="#344F4A" stroke-width="0.8"/>
+<polygon points="163,262 160.6,257 163,258.3 165.4,257" fill="#344F4A"/>
+<polyline points="163,241 163,259.2" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<polygon points="480,262 477.6,257 480,258.3 482.4,257" fill="#344F4A"/>
+<polyline points="480,241 480,259.2" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<polygon points="797,262 794.6,257 797,258.3 799.4,257" fill="#344F4A"/>
+<polyline points="797,241 797,259.2" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="26" y="262" width="274" height="60" fill="#EAF1F4" stroke="#789581" stroke-width="0.75"/>
+<text x="163" y="287.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">预算充足且必须成功</text>
+<text x="163" y="303.115" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">返回获准结果，提交完整值</text>
+<rect x="343" y="262" width="274" height="60" fill="#FAF9F3" stroke="#789581" stroke-width="0.75"/>
+<text x="480" y="287.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">预算充足且必须拒绝</text>
+<text x="480" y="303.115" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">匹配阶段、类型、路径和偏移</text>
+<rect x="660" y="262" width="274" height="60" fill="#FAF9F3" stroke="#789581" stroke-width="0.75"/>
+<text x="797" y="287.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">预算先耗尽</text>
+<text x="797" y="303.115" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">在首个拒付点安全终止</text>
+<rect x="26" y="356" width="908" height="34" fill="#FFFFFF" stroke="#A5B9A5" stroke-width="0.7"/>
+<text x="480" y="376.5" text-anchor="middle" fill="#344F4A" font-size="10" font-weight="400">进展证明    结构递归减少层级，循环减少剩余计数或剩余区域。所有失败路径均核对原子性。</text>
+</svg>
