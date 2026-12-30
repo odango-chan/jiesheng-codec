@@ -126,4 +126,12 @@ for r in before:
 print('U1-directed-total',len(after),len(changed))
 for r in after[:8]:print('U1-growth',*r.values())
 assert len(cases)==len(after)==83
+expected={('definitions',264),('definitions',8200),('reg-6400',2)}
+expected.update(('device',k) for k in (1,63,64,127))
+expected.update(('nssai-21-'+str(s),k) for s in (1,8) for k in (9,16))
+assert len(changed)==11 and set(changed)==expected
+for key in changed:
+    assert cases[key]['status']==('exact' if key[0] in ('device','reg-6400') else 'changed')
+assert all(r['grown'].startswith('E-INVALID_LENGTH') for r in after[:7])
 assert compare(cmd,'directional')
+

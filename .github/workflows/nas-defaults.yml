@@ -468,6 +468,7 @@ jobs:
           done
           /usr/bin/python3 -u "../../$P/result_s.py"
           /usr/bin/python3 -u "../../$P/joint_t.py"
+          /usr/bin/python3 -u "../../$P/domains_u1.py"
           /usr/bin/python3 -u "../../$P/result_t.py" "${args[@]}" ../T/gen/p.csv
           /usr/bin/python3 -u "../../$P/overlay_u1.py"
           go build -overlay=../T/gen/u1.json -o ../u1 ./cmd/q

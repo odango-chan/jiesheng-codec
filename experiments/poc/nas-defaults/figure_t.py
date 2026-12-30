@@ -35,3 +35,27 @@ with tempfile.TemporaryDirectory() as tmp:
     left,split,right=lines
     assert left<header[0][0]<split<header[1][0]<header[-1][0]<right
     print('T-figure',num,header,lines,'one spare bit, seven length bits')
+
+# Anchor each U1 list and site in the body of the hash-pinned edition.
+import csv
+docs=Path('docs/validation/nas')
+def rows(name):
+    with (docs/name).open(encoding='utf-8-sig') as f:
+        return list(csv.DictReader(f))
+entries=rows('t-u1-lists.csv')
+sites=[r for r in rows('s-t-endpoints.csv') if r['decision'] not in ('inherit','widen')]
+assert len(entries)==94 and len(sites)==28
+clauses={r['clause'] for r in entries if r['clause'].startswith('9.')}
+assert len(clauses)==41
+for r in sites:
+    for v in r.values():
+        if re.fullmatch(r'9\.11\.\d+\.\d+[A-Z]?',v):clauses.add(v)
+        if re.fullmatch(r'8\.\d+\.\d+\.1\.1',v):clauses.add(v[:-2])
+body=[re.sub(r'(9\.11\.3\.\d+) +([ABC])\b',r'\1\2',p) for p in pages]
+locations={}
+for c in sorted(clauses|{'7.7.1'}):
+    rx=re.compile(r'^\s*'+re.escape(c)+r'\s+\S',re.M|re.I)
+    hits=[i+1 for i,p in enumerate(body) if i>150 and rx.search(p)]
+    if hits:locations[c]=hits
+print('U1-anchors',len(locations),'missing',sorted(clauses-set(locations)),locations)
+assert clauses<=locations.keys()
