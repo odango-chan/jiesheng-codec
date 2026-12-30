@@ -24,6 +24,8 @@
 
 [SY-P1–P6](../../verification/formal/formal-verification.zh-CN.md#syntax-proof) · [书写](language-design.zh-CN.md#syntax-author) → [展开](compilation-design.zh-CN.md#ld-syntax) → [执行](../generic-codec/rust-runtime.zh-CN.md#syntax-runtime) → [字段证据](../../validation/nas/nas-schema-mapping.zh-CN.md#syntax-nas)
 
+[BK-P1–P6](../../verification/formal/formal-verification.zh-CN.md#keys-proof) · [K 声明](language-design.zh-CN.md#keys-author) → [类型](type-system.zh-CN.md#keys-types) → [顺序](encoding-rules.zh-CN.md#keys-wire) → [键目录](compilation-design.zh-CN.md#keys-load) → [语义](semantic-contracts.zh-CN.md#keys-contract) → [执行](../generic-codec/rust-runtime.zh-CN.md#keys-runtime) → [NAS 证据](../../validation/nas/nas-schema-mapping.zh-CN.md#keys-nas)
+
 [FD-P1–P6](../../verification/formal/formal-verification.zh-CN.md#field-proof) · [W 声明](language-design.zh-CN.md#field-author) → [类型](type-system.zh-CN.md#field-types) → [边界](encoding-rules.zh-CN.md#field-wire) → [展开](compilation-design.zh-CN.md#field-load) → [语义](semantic-contracts.zh-CN.md#field-contract) → [执行](../generic-codec/rust-runtime.zh-CN.md#field-runtime) → [逐字段证据](../../validation/nas/nas-schema-mapping.zh-CN.md#field-nas)
 
 [RL-P1–P6](../../verification/formal/formal-verification.zh-CN.md#rel-proof) · [语法](language-design.zh-CN.md#rel-author) → [测量](encoding-rules.zh-CN.md#rel-encoding) → [关系](semantic-contracts.zh-CN.md#rel-contract) → [加载](compilation-design.zh-CN.md#ld-rel) → [运行时](../generic-codec/rust-runtime.zh-CN.md#rel-runtime) → [证据](../../validation/nas/nas-schema-mapping.zh-CN.md#rel-tests)

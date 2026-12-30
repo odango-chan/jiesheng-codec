@@ -497,3 +497,10 @@ Count selects an encoded list or a constant. An alternate list can have another 
 A [binding](language-design.md#field-author) identifies the domain owner. The current position and authorized end delimit the available region. Require fixed width, explicit length or a unique remainder before delegation. Members sharing a domain consume their own masks. Account for a record-wide span once. Retain separate spare-bit rules where a carrier exceeds the value width.
 
 Decode checks parent extent and remaining budget before each consumption and verifies progress. An unknown end cannot absorb a successor. Encode independently measures active members and output extent. Check explicit counts, transforms, aliases and short tails. Reject outside the supported domain when no executable boundary exists. Decode-only storage emits no bytes.
+
+<a id="keys-wire"></a>
+### 7.12 Order and alias after a counter · PROPOSED
+
+In a [versioned module](language-design.md#keys-author), omit an order override only when the list immediately follows a conditional counter in the same owner, the counter has explicit positive order n and both the unique COUNT target and repeated step identify that pair. Check scope and guards. Require representable, conflict-free n + 1 and agreement with the old order during migration. Without an anchor keep the existing order rule. Reject conflicting evidence. Neither field tags nor arm count supplies an anchor.
+
+Suppressing an alias removes only the projected sibling name. Retain the count constraint, active region and stop rule. Decode checks parent, count and progress at each step. Encode independently measures the active list and checks any supplied count. Decode-only storage emits nothing. Measure outer width and member masks separately without double charging.

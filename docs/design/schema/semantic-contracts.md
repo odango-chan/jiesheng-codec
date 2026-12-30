@@ -1502,6 +1502,13 @@ Fix version, direction, guard, use path and parent region. Let E denote [Load ex
 
 If E agrees at each reachable use and child plans, order, error priority and charge points agree, require DecSpec(V) = DecSpec(W) and separately EncSpec(V) = EncSpec(W) under every equal budget. Observe decoded values, presence, end and disposition. Observe the accepted input domain and encoded bits for supplied inputs. For both compare first error, path, remaining resources and visible state on failure. Compare corresponding locations through the source map. Text offsets may vary. Metadata agreement checks only some premises.
 
+<a id="keys-contract"></a>
+#### 16.4.19 Observable equivalence after key substitution · PROPOSED
+
+Fix support domain, version, direction and occurrence path. Let R map original IDs to rule bodies and readiness. Let N map valid symbols to original IDs. For every reference k require R(N(k)) to select the same row as the original reference, including its full target and boundary. Distinguish unbound and bound but unready. A key alone never changes origin. Retain role, guards, list restrictions, order, aliases, outer span and direction in the [field projection](#field-contract).
+
+Given equal occurrence projections and composition order, and child plans preserving the state relation, require separate simulations of Decode for each input prefix and Encode for each supplied structure. Compare authorization, value or output bits, end, disposition, first error and budget at each step. Preserve the specified visible state on failure. Two catalogues may assign the same number to different rules. Equal widths cannot justify sharing their evaluation results.
+
 ### 16.5 Admissible and rejected domains
 
 Define:

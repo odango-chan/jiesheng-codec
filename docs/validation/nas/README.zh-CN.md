@@ -30,6 +30,8 @@
 
 [保留语法](nas-schema-mapping.zh-CN.md#syntax-nas) · [PB 示例](nas-schema-mapping.zh-CN.md#syntax-pb) · [653 条规则](syntax-rules-v8.csv) · [1,930 条声明](syntax-declarations-v8.csv)
 
+[W 扩展审计](nas-schema-mapping.zh-CN.md#keys-nas) · [五种声明对照](binding-options-v8.csv) · [CI 与重放](nas-schema-mapping.zh-CN.md#keys-tests)
+
 [移除 NAS.F](nas-schema-mapping.zh-CN.md#field-nas) · [230 个位置](field-options-v8.csv) · [差分与覆盖](nas-schema-mapping.zh-CN.md#field-tests)
 
 [规则审计](nas-schema-mapping.zh-CN.md#rel-nas) · [字段](rel-fields-v8.csv) · [选择组](rel-choices-v8.csv) · [关联](rel-links-v8.csv) · [边界](rel-extents-v8.csv) · [码域](rel-domains-v8.csv)

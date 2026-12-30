@@ -124,6 +124,13 @@ A type field in [X.681](https://www.itu.int/rec/T-REC-X.681-202102-I/en) clause 
 
 Under [X.680](https://www.itu.int/rec/T-REC-X.680-202102-I/en) clauses 26 and 51.5, `SEQUENCE SIZE (1..MAX) OF T` constrains the member count of an active list. Intersect type and occurrence constraints. SIZE on T applies to each element separately. Distinguish absence, an empty list and a zero-length element. If the host merges the first two, require independent presence evidence or reject mappings that depend on the distinction. A type-level source default is separate from ASN.1 component DEFAULT.
 
+<a id="keys-types"></a>
+### 2.6 Key types and constraint units · PROPOSED
+
+Following [X.681 §14.2](https://www.itu.int/rec/T-REC-X.681-202102-I/en) and [X.682 §10.7](https://www.itu.int/rec/T-REC-X.682-202102-I/en), interpret rule keys through an information object set's associated table. A row carries the original ID, kind, payload contract or layout target and readiness. A static key selects one row. Dynamic open types also need an instance selector, a unique applicable type and an authorized region. Enum numbers never enter NAS wire data. Origin belongs to the occurrence. Distinguish an absent binding, absent source and unknown payload.
+
+Apply [X.680 §51.5.4](https://www.itu.int/rec/T-REC-X.680-202102-I/en) and [list constraints](#field-types) after identifying the parent type and size unit. Count elements for an active list. Let [a,b] be the type interval and [p,q] the occurrence interval. Use [max(a,p),min(b,q)]. Reject inverted results. Inherit the parent upper bound when omitted. Keep explicit zero distinct from omission. The trial verifies only the legacy required-list marker mapping. Never derive byte length, count encoding, iteration termination or inactive list presence from that marker.
+
 ## 3. Composite types
 
 | Type | Execution rule | Load check |

@@ -536,6 +536,13 @@ Decode 保持先取得父区授权再访问。Encode 独立测量活动内容，
 
 读写仅使用已检查的索引和当前父区。不得按规则字符串再次派发。受限域进入既定拒绝出口。解码借用有界切片。编码在验证后提交暂存结果。两者均保留失败扣费和发布边界。见 [FD-P5–P6](../../verification/formal/formal-verification.zh-CN.md#field-proof)。
 
+<a id="keys-runtime"></a>
+### 10.25 规则索引与出现槽 · 提案
+
+[加载器](../schema/compilation-design.zh-CN.md#keys-load)把已核对的符号解析为带种类的不可变规则引用。共享计划按已验证的目录身份隔离。出现槽独立保存来源、别名、大小域、顺序及授权范围。Python 的业务消息仍读写原生类和 repeated 容器。生成的键枚举只服务于选项模块。宿主不得将枚举序号写入协议消息。
+
+执行时直接使用已解析的引用。查找本身不读线缆。解码逐步核对边界和进展，编码先测量再提交。维护原来规定的错误路径、扣费和回滚。见 [BK-P6](../../verification/formal/formal-verification.zh-CN.md#keys-proof)。
+
 ## 11. 整体工程设计验收（不是 Lean 验收）
 
 本地 Rust 切片不是整体实现门禁。只有满足以下条件，完整通用设计才可进入实现：

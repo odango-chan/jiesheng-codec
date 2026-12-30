@@ -2,7 +2,7 @@
 
 Define naming, ASN.1 mapping, Protobuf representation and author extensibility. See [Type system](type-system.md) for execution contracts and [Language–Rust–formal assurance correspondence](language-implementation-proof.md) for the mapping into implementation and proof obligations. Original section identifiers are retained during migration.
 
-[Recommended Schema syntax · proposal U](#scalar-author) · [Rule links and CHOICE · proposal V](#rel-author) · [Removing NAS.F · W proposal](#field-author)
+[Recommended Schema syntax · proposal U](#scalar-author) · [Rule links and CHOICE · proposal V](#rel-author) · [Removing NAS.F · W proposal](#field-author) · [Rule keys and SIZE · K proposal](#keys-author)
 
 <a id="asn1-principle"></a>
 
@@ -734,6 +734,42 @@ bytes fqdn = 5 [(NAS.BIND) = "R-DELEGATED-FQDN", (NAS.CASE) = 4, (NAS.SOURCE) = 
 | Composition and exceptions | Combine `NAS.CASE` with WIRE, BIND or SOURCE. Preserve code zero. `NAS.ORDER`, `NAS.LAYOUT`, `NAS.DECODE_ONLY` and `NAS.VALUE_BITS` specify order, singular layout, decode-only storage and outer value width respectively. `NAS.PREFIX_REPETITION = UNSET` retains unspecified repetition on the prefix. |
 
 This is a limited mapping of [open types and constraints](type-system.md#field-types). Declaration defaults never supply missing protocol values. Select one syntax version. Reject legacy F and duplicate authorities across separate options and M/C/O. Extension numbers are experimental. Retain V as a control.
+
+<a id="keys-author"></a>
+### 2.6.24 K · Rule keys by kind and common SIZE · PROPOSED
+
+[W](#field-author) gives individual exceptions separate extensions. K preserves native fields, M/C/O and CHOICE SELECT and CASE. Limit the trial to closed, versioned modules. These [compiled excerpts](../../validation/nas/nas-schema-mapping.md#keys-nas) omit imports and message metadata. The last three lines belong in their original messages.
+
+```protobuf
+message Abba {
+  bytes value = 1 [(NAS.BIND) = D_ABBA];
+}
+
+message OperatorDefinedDnnCriteria {
+  uint32 number_of_dnn_pairs = 1 [(WIRE) = { at: 1 bits: 8 lo: 1 hi: 255 }];
+  repeated OperatorDefinedDnnValue dnn_pairs = 2 [(SIZE).min = 1];
+}
+
+// Tmgi
+bytes mbms_service_id = 2 [(WIRE) = { at: 2 bits: 24 }, (NAS.BIND) = D_TMGI, (NAS.SOURCE) = WIRE];
+
+// ReceivedMbsInformation
+Tmgi tmgi = 8 [(NAS.BIND) = L_MBS_TMGI_SESSION_ID_LAYOUT];
+
+// RemoteUeContextList
+repeated RemoteUeContext remote_ue_contexts = 2 [(WIRE).counter_alias = false];
+```
+
+| W declarations | K rule |
+|---|---|
+| DEFAULT_BIND, DEFAULT_SOURCE, PREFIX_REPETITION | Use `.bind`, `.source` and `.prefix_repetition` under the owner's `NAS.DEFAULTS`. Keep these dimensions independent. They apply only to eligible direct members. |
+| BIND, LAYOUT | Use `NAS.BIND` for a generated rule key. Inside a presence option use the same enum in `bind`. D_ denotes delegation and L_ layout. Check actual rule content and target type. A use needing both explicit links lies outside the single-key syntax. Keep its previous version. |
+| SOURCE | Override origin independently, even without a binding. Keep source inside M/C/O. Reject duplicate authorities for the same property. |
+| MIN_ITEMS | Use `(SIZE).min = 1` on a repeated field. Only this form enters the v8 trial. For conditional presence evaluate activity before applying size. |
+| ORDER | Omit list order under the [adjacent count conditions](encoding-rules.md#keys-wire). Retain the explicit order on the preceding counter. |
+| LOCAL_COUNTER, DECODE_ONLY, VALUE_BITS | Use `WIRE.counter_alias`, `WIRE.decode_only` and `WIRE.value_bits`. Preserve false, decode-only status and outer span. Keep arbitrary rule references out of WIRE. |
+
+For example, `option (NAS.DEFAULTS).bind = D_PLMN_IDENTITY;` shares one rule among six digits. The generator owns the symbols. Recompile options and consumers when switching versions. Never mix legacy extension numbers.
 
 ### 2.7 Shared numeric constraints and option layering
 

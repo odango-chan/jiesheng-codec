@@ -520,6 +520,13 @@ After [Load expansion](../schema/compilation-design.md#field-load), share immuta
 
 Use checked indexes and the active parent region for I/O. Never redispatch by rule string. Unsupported uses take the specified rejection path. Decode borrows a bounded slice. Encode commits staged output after validation. Preserve failure charges and publication boundaries in both directions. See [FD-P5–P6](../../verification/formal/formal-verification.md#field-proof).
 
+<a id="keys-runtime"></a>
+### 10.25 Rule indexes and occurrence slots · PROPOSED
+
+The [loader](../schema/compilation-design.md#keys-load) resolves checked symbols into immutable rule references tagged by kind. Partition shared plans by validated catalogue identity. Retain origin, alias, size domain, order and authorized region in each occurrence slot. Python application messages keep native classes and repeated containers. Generated key enums belong to option modules only. The host must never encode an enum ordinal in a protocol message.
+
+Execute resolved references directly. Lookup consumes no wire data. Decode checks bounds and progress incrementally. Encode measures before commit. Preserve the specified diagnostic path, charges and rollback. See [BK-P6](../../verification/formal/formal-verification.md#keys-proof).
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

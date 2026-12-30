@@ -2,7 +2,7 @@
 
 定义语言命名、ASN.1 映射、Protobuf 表达及作者扩展。类型执行合同见[类型体系](type-system.zh-CN.md)；Language 到 Rust 实现设计及形式化义务的映射见[对应关系设计](language-implementation-proof.zh-CN.md)。迁移阶段保留原章节编号。
 
-[推荐 Schema 语法总览 · U 提案](#scalar-author) · [规则关联与 CHOICE · V 提案](#rel-author) · [取消 NAS.F · W 提案](#field-author)
+[推荐 Schema 语法总览 · U 提案](#scalar-author) · [规则关联与 CHOICE · V 提案](#rel-author) · [取消 NAS.F · W 提案](#field-author) · [规则键与 SIZE · K 提案](#keys-author)
 
 <a id="asn1-principle"></a>
 
@@ -734,6 +734,42 @@ bytes fqdn = 5 [(NAS.BIND) = "R-DELEGATED-FQDN", (NAS.CASE) = 4, (NAS.SOURCE) = 
 | 组合与例外 | `NAS.CASE` 可与 WIRE、BIND、SOURCE 合用，零码必须保留。`NAS.ORDER`、`NAS.LAYOUT`、`NAS.DECODE_ONLY`、`NAS.VALUE_BITS` 分别描述顺序、单值布局、仅解码存储、外层值位数。`NAS.PREFIX_REPETITION = UNSET` 保留前缀未指定的重数。 |
 
 这是对[开放类型和约束](type-system.zh-CN.md#field-types)的有限映射。默认值属于声明展开，不能补造缺失的协议值。一次只选一个语法版本。禁止混入旧 F 或让独立选项和 M/C/O 重复主张同一事实。扩展编号为试验用途。保留 V 作为对照。
+
+<a id="keys-author"></a>
+### 2.6.24 K · 按规则种类解析的键与公共 SIZE · 提案
+
+[W](#field-author) 将每种例外拆成独立扩展。K 保留原生字段和 M/C/O，沿用 CHOICE 的 SELECT 与 CASE。只在闭合、版本固定的模块内试用。以下摘自[全量编译](../../validation/nas/nas-schema-mapping.zh-CN.md#keys-nas)。省略导入和消息元数据。后三行分别位于原消息内。
+
+```protobuf
+message Abba {
+  bytes value = 1 [(NAS.BIND) = D_ABBA];
+}
+
+message OperatorDefinedDnnCriteria {
+  uint32 number_of_dnn_pairs = 1 [(WIRE) = { at: 1 bits: 8 lo: 1 hi: 255 }];
+  repeated OperatorDefinedDnnValue dnn_pairs = 2 [(SIZE).min = 1];
+}
+
+// Tmgi
+bytes mbms_service_id = 2 [(WIRE) = { at: 2 bits: 24 }, (NAS.BIND) = D_TMGI, (NAS.SOURCE) = WIRE];
+
+// ReceivedMbsInformation
+Tmgi tmgi = 8 [(NAS.BIND) = L_MBS_TMGI_SESSION_ID_LAYOUT];
+
+// RemoteUeContextList
+repeated RemoteUeContext remote_ue_contexts = 2 [(WIRE).counter_alias = false];
+```
+
+| W 的声明 | K 的规则 |
+|---|---|
+| DEFAULT_BIND、DEFAULT_SOURCE、PREFIX_REPETITION | 在所属消息的 `NAS.DEFAULTS` 下分别写 `.bind`、`.source`、`.prefix_repetition`。三个维度独立。只作用于当前类型的适用成员。 |
+| BIND、LAYOUT | `NAS.BIND` 引用已生成的规则键。存在性选项内部使用同一枚举的 `bind` 属性。D_ 代表委托，L_ 代表布局。须检查实际规则内容及目标类型。若同一位置同时需要两类显式引用，当前单键语法不能表达，保留旧版本。 |
+| SOURCE | 独立覆盖值来源。无绑定也可使用。保留 M/C/O 的 source 属性。禁止同时从两个位置指定同一属性。 |
+| MIN_ITEMS | 在 repeated 字段写 `(SIZE).min = 1`。仅此形式进入当前 v8 试验。与条件存在性并用时，先求活动性再应用大小约束。 |
+| ORDER | 满足[相邻计数条件](encoding-rules.zh-CN.md#keys-wire)时省略列表顺序。前置计数器的显式顺序保留。 |
+| LOCAL_COUNTER、DECODE_ONLY、VALUE_BITS | 使用 `WIRE.counter_alias`、`WIRE.decode_only` 和 `WIRE.value_bits`。保留 false、仅解码属性及外层跨度。不得把 WIRE 作为任意规则引用入口。 |
+
+例如 `option (NAS.DEFAULTS).bind = D_PLMN_IDENTITY;` 使六个数字引用同一规则。键名由生成器维护。切换版本需重编译选项与使用模块。禁止混用旧扩展号。
 
 ### 2.7 公共数值约束与 Option 分层
 

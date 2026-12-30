@@ -827,6 +827,22 @@ Establish the [expansion contract](../../design/schema/semantic-contracts.md#fie
 
 [Finite evidence](../../validation/nas/nas-schema-mapping.md#field-tests) covers selected inputs. The shared Go engine may accept the same erroneous interpretation on both sides. Tests do not prove external protocols, all invalid inputs, cross-version loading or Rust refinement.
 
+<a id="keys-proof"></a>
+### 12.36 Rule keys, size domains and order · BK-P1–P6 · PROPOSED
+
+Target [observable equivalence after rule key substitution](../../design/schema/semantic-contracts.md#keys-contract). Fix the complete original registry, option version, import closure and support domain. Compare original IDs against reconstruction from candidate descriptors. Establish catalogue and occurrence lemmas, induct over ordered layout and bounded repetition, then simulate the shared plan. All obligations are open.
+
+| Obligation | Goal and falsification |
+|---|---|
+| BK-P1 · T0–T1 | Prove injective naming and stable restriction of full-catalogue numbers to any subset. Change punctuation, duplicate symbols, swap numbers and add unused keys. Recheck catalogue changes. |
+| BK-P2 · T1–T3 | Compare row identity, kind, scope, external boundary and readiness. Put a layout key in a domain slot. Substitute a wrong rule with matching kind and width. Detect the latter through an independent migration inventory. |
+| BK-P3 · T2–T4 | Prove SIZE intersection equals predicate conjunction per guard. Distinguish inactivity, empty lists, zero-length elements, explicit zero and upper-bound overflow. Establish the profile premise relating required status to active nonemptiness separately. |
+| BK-P4 · T2–T5 | Prove that counter, repeated step and list pair within one instance. Establish unique order continuation without overflow. Insert a field, change a guard, disable an alias and delete a parent layout reference. |
+| BK-P5 · T3–T6 | Preserve Decode and Encode independently for arbitrary input prefixes and supplied structures. Check overrun, conflicting counts, error priority, publication atomicity and every charge. |
+| BK-P6 · T6–T8 | Prove cache separation by catalogue and effective occurrence. Trace host presence and diagnostic locations. Interleave versions and overrides. Review runtime refinement independently. |
+
+[Finite tests](../../validation/nas/nas-schema-mapping.md#keys-tests) cover a specific snapshot and counterexamples. Keep the open assumptions of [FD-P1–P6](#field-proof). Compilation, navigation and same-engine comparisons cannot establish protocol conformance.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.
