@@ -88,6 +88,29 @@ jobs:
               if paper=='124007':
                   assert any('bits234567ofitsieiaresettoone' in t or 'bits23456and7ofitsieiaresettoone' in t for t in pp)
           PY
+  editions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions: {}
+    steps:
+      - name: Compare Relay Key Request framing across ETSI editions
+        run: |
+          if ! command -v pdftotext >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y poppler-utils; fi
+          for v in 18.14.00 19.06.02 19.08.00; do
+            file="$RUNNER_TEMP/$v.pdf"
+            curl -fsSL --max-time 80 --retry 1 "https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/${v}_60/ts_124501v${v//./}p.pdf" -o "$file"
+            sha256sum "$file"
+            pdftotext -layout "$file" - | python3 -c '
+          import re,sys
+          pp=[" ".join(t.lower().split()) for t in sys.stdin.read().split("\f")]
+          for i,t in enumerate(pp):
+              if "relay key request parameters" in t:
+                  for m in re.finditer(r"\bm\s+(lv(?:-e)?)\s+([0-9–-]+)",t):
+                      print("S-edition",sys.argv[1],i+1,"row",m.groups())
+                  if "9.11.3.89" in t and "type 6 information element" in t:
+                      print("S-edition",sys.argv[1],i+1,"type",re.findall(r"relay key request parameters (?:is|are) a type (\d)",t))
+          ' "$v"
+          done
   relations:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -369,6 +392,7 @@ jobs:
           DELTA=compare ../o-policy ../T/gen/policy.pb ../T/gen/policy.pb "${args[@]}" > ../o-regression.log
           grep '^N-OBS ' ../o-regression.log | sed 's/^N-OBS /N-PROBE /' > ../o-differences.log
           /usr/bin/python3 -u "../../$P/probes_p.py"
+          /usr/bin/python3 -u "../../$P/length_s.py"
           for d in policy p-bound; do
             JOINT=1 JOINTFILE=../T/gen/p.csv ../o-policy "../T/gen/$d.pb" "../T/gen/$d.pb" ../corpus/testdata/nas-codec/samples.csv | tee "../$d-p.log" | sed "s/^/P-$d /"
           done
