@@ -21,3 +21,25 @@ for name in ('encode.go','decode.go'):
     target.write_text(src)
     changes[str(Path(name).resolve())]=str(target)
 (gen/'edges.json').write_text(json.dumps({'Replace':changes}))
+# Relative origin after a bounded variable block. Distinct from an absolute field coordinate.
+for name in ('encode.go','decode.go'):
+    source=Path(changes[str(Path(name).resolve())]).read_text()
+    token='octet := int(*f.Meta.BitOctet)'+(' + d.baseOctet' if name=='decode.go' else '')
+    i=source.index(token,source.index('case layoutStepField:'))+len(token)
+    pos='d.cursor+1' if name=='decode.go' else 'e.cursor+1-e.baseOctet'
+    source=source[:i]+'\n if md.Name()=="NsagEntry" && step.Field=="nsag_priority" {octet='+pos+'}'+source[i:]
+    target=gen/('relative_'+name)
+    target.write_text(source)
+    changes[str(Path(name).resolve())]=str(target)
+(gen/'relative.json').write_text(json.dumps({'Replace':changes}))
+for fd in ds.file:
+    for m in fd.message_type:
+        for f in m.field:
+            akey=(m.name,f.name)
+            if akey==('N3qaiEntry','number_of_n3qai_parameters'):
+                a=f.options.Extensions[n.nas]
+                a.bit_width=8
+            if akey in [('PduAddress','smf_ipv6_link_local_address'),('CipheringDataSet','ciphering_key')]:
+                a=f.options.Extensions[n.nas]
+                a.value_min_octets=a.value_max_octets=16
+(gen/'relative.pb').write_bytes(ds.SerializeToString())

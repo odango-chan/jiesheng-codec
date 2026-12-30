@@ -118,6 +118,12 @@ jobs:
           go build -overlay=../J/gen/edges.json -o ../edges ./cmd/comparew
           JOINT=1 JOINTFILE=../J/gen/frames.csv ../edges ../J/gen/nsag.pb ../J/gen/nsag.pb ../corpus/testdata/nas-codec/samples.csv > ../edges.log
           sed -n 's/^OBS /EDGE /p' ../edges.log
+          go build -overlay=../J/gen/relative.json -o ../relative ./cmd/comparew
+          JOINT=1 JOINTFILE=../J/gen/frames.csv ../relative ../J/gen/relative.pb ../J/gen/relative.pb ../corpus/testdata/nas-codec/samples.csv > ../relative.log
+          sed -n -e 's/^OBS /REL /p' -e 's/^I-DETAIL /RELWHY /p' ../relative.log
+          test "$(grep -c '^OBS rtp .*double exact' ../anchors.log)" -eq 4
+          test "$(grep -c '^OBS cag .* exact' ../edges.log)" -eq 14
+          grep -q '^OBS nssrg 17 exact' ../anchors.log
           git diff --exit-code -- decode.go encode.go
           /usr/bin/python3 -u "../../$P/trial_i.py" ..
           JOINT=1 JOINTFILE=../I/gen/i.csv ../comparew ../R/gen/all.pb ../J/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../i.log
@@ -222,6 +228,7 @@ jobs:
             trial/i.log
             trial/anchors.log
             trial/edges.log
+            trial/relative.log
             trial/*-necessary6.log
             trial/*Coord.log
             trial/anchor-go.log

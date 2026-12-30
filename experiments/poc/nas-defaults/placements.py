@@ -148,7 +148,7 @@ for adjacent in (0,1):
         group='xladn' if ext else 'ladn'
         def ladn(ch):return lv(lv(ch))+(B('0101') if ext else b'')+tai
         add(group,str(adjacent),(B('7e0054') if ext else ra)+frame(120 if ext else 121,ladn(b'a')+adjacent*ladn(b'b')),'structure')
-for size in (0,1,16):
+for size in (0,1,2,16):
     # Opaque synthetic octets exercise field boundaries only.
     add('c0',str(size),ra+frame(116,B('0001')+bytes(16)+lv(bytes(size))+B('00006210100000000100')),'structure')
 for k in [1,2,3]:
@@ -162,4 +162,37 @@ for k in (0,1,2,3):
         add('n3',f'{k}-{npar}',cmd+frame(112,lv(bytes(range(1,k+1)))+bytes([npar])+B('0101090203000001')[:(0,3,8)[npar]]),'probe')
 for tail in ['','01','0101']:
     add('qos6',tail or 'empty',B('2e0101c9')+frame(122,B('01')+sized(B('c0'+tail))),'structure')
+# Compare size after parsing, separated from the raw value.
+def take(s,n):
+    if len(s)<n:raise ValueError('boundary')
+    return s[:n],s[n:]
+def cut(s):
+    h,s=take(s,2)
+    return take(s,int.from_bytes(h,'big'))
+def classify(s):
+    frame,rest=cut(s[5:])
+    assert not rest
+    while frame:
+        item,frame=cut(frame)
+        qri,item=take(item,1)
+        if not item:continue
+        flag,item=take(item,1)
+        if flag[0]&16:ext,item=take(item,2)
+        if flag[0]&32:
+            body,item=cut(item)
+            n=0
+            while body:
+                h,body=take(body,2);items,body=take(body,h[1]);n+=1
+            if n!=1:raise ValueError('size')
+        if item:raise ValueError('boundary')
+    return 'valid'
+for fam,name,data,expected in tests[1:]:
+    if fam=='rtp':
+        try:result=classify(B(data))
+        except ValueError as e:result=str(e)
+        assert result==expected,(name,result)
+    if fam=='nssrg' and int(name)>0:
+        b=B(data)[8:]
+        assert b[0]==len(b)-1
+        assert len(b[3:][:16])==min(16,int(name))
 dump('frames',tests)
