@@ -179,11 +179,16 @@ def inspect(out):
             assert t not in sites and (t in fields or t.endswith('#*') and t[:-1]+'1' in fields)
             sites[t]=row.key
     assert len(sites)==118
+    domains=None
+    if out.parent.name=='H':
+        from domains import derive
+        domains=derive(fields,rules,l,c,n,out)
     class Resolve(b.Resolve):
         def __init__(self):
             super().__init__(out,'X')
             self.k='K'
             self.flag='G'
+            if domains is not None:self.plan=domains
             self.targets_seen=set()
             self.added=Counter()
         def __call__(self,o,c,f):
@@ -210,7 +215,11 @@ def inspect(out):
                 else:
                     assert not slot.HasField('bind')
                     slot.bind=sites[t]
-            return super().__call__(opt,c,f)
+            role,u=super().__call__(opt,c,f)
+            if domains is not None and key in domains:
+                assert not set(u).intersection(domains[key])
+                u.update(domains[key])
+            return role,u
     res=Resolve()
     packed.inspect(out,'G',res)
     assert res.targets_seen==set(sites)
@@ -275,7 +284,7 @@ def inspect(out):
             rec=[r.id,labels[r.id],n.NasRuleReadiness.Name(r.readiness).removeprefix('NAS_RULE_READINESS_'),key,rank[key],
                  '|'.join(t for t,v in sites.items() if v==rank[key]),r.element_layout.element_message,'|'.join(owners[r.id]),'|'.join(sorted(direct[r.id])),'|'.join(p+'='+a for p,a in refs)]
             w.writerow(rec)
-            print('REGROW',','.join(map(str,rec)))
+            if domains is None: print('REGROW',','.join(map(str,rec)))
     print('REGISTRY',len(names),len(edges),len(set((a,z) for a,p,z in edges)),sum(map(len,direct.values())),Counter(labels[r] for r in names if not direct[r]))
     assert len(edges)==300 and len(set((a,z) for a,p,z in edges))==291
     roots={rid for rid in names if direct[rid] or owners[rid]}

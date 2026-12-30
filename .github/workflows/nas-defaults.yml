@@ -1,4 +1,4 @@
-name: NAS joint CHOICE audit
+name: NAS open types and selector audit
 on:
   push:
     branches: [audit/nas-pb-defaults-20261229]
@@ -45,6 +45,10 @@ jobs:
           /usr/bin/python3 -u "$P/sor_regions.py" trial
       - name: Generate reserved, direction and boundary probes
         run: /usr/bin/python3 -u "$P/cones.py" trial G
+      - name: Compile without SELECT and compare complete public and normalized contracts
+        run: |
+          /usr/bin/python3 -u "$P/domains.py" trial
+          /usr/bin/python3 -u "$P/project.py" trial H
       - name: Publish declarations and stubs
         if: always() && hashFiles('trial/G/gen/bits.json') != ''
         uses: actions/upload-artifact@v6
@@ -52,6 +56,8 @@ jobs:
           name: nas-relations
           path: |
             trial/G/*.in
+            trial/H/*.in
+            trial/H/gen/sources.csv
             trial/G/gen/registry.csv
             trial/G/gen/*.csv
             trial/**/*.proto
@@ -61,10 +67,10 @@ jobs:
             trial/*/decl.csv
       - name: Python definitions
         if: always() && hashFiles('trial/G/gen/bits.json') != ''
-        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py G
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py H
       - name: Buf definitions
         if: always() && hashFiles('trial/G/gen/bits.json') != ''
-        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf G
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf H
       - name: Check 94 declarations against G and exercise local domains
         run: /usr/bin/python3 -u "$P/list_domains.py" trial
       - uses: actions/checkout@v5
@@ -94,7 +100,7 @@ jobs:
           gofmt -w cmd/comparew/main.go
           go version
           go build -o ../comparew ./cmd/comparew
-          JOINT=1 JOINTFILE=../G/gen/joint-probes.csv ../comparew ../R/gen/all.pb ../G/gen/joint.pb ../corpus/testdata/nas-codec/samples.csv > ../probes.log
+          JOINT=1 JOINTFILE=../G/gen/joint-probes.csv ../comparew ../R/gen/all.pb ../H/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../probes.log
           grep '^JOINT-RG' ../probes.log
           grep -q '^OBS control 10 exact' ../probes.log
           grep -q '^OBS epco D-35-2-4 D-INVALID_LENGTH' ../probes.log

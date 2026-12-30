@@ -199,7 +199,7 @@ class Resolve(Linked):
         mo=f.containing_type.GetOptions()
         defaults=mo.Extensions[c.DEFAULTS] if mo.HasExtension(c.DEFAULTS) else c.Defaults()
         g=f.containing_oneof
-        select=g is not None and g.GetOptions().HasExtension(c.SELECT)
+        select=False if hasattr(self,'plan') else g is not None and g.GetOptions().HasExtension(c.SELECT)
         ext={d:v for d,v in opts.ListFields() if d.is_extension}
         if any(d in ext for d in (c.M,c.C,c.O)):
             extra=None
@@ -255,7 +255,7 @@ class Resolve(Linked):
             u['multiplicity']=c.Slot.REQUIRED_LIST
             self.audit['size']+=1
         if c.CASE in ext:
-            assert select
+            assert select or (hasattr(self,"plan") and key in self.plan)
             u['code']=ext.pop(c.CASE)
         if repeated and key in self.same and f.index:
             prev=f.containing_type.fields[f.index-1]
