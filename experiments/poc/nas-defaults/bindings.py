@@ -174,7 +174,7 @@ class Resolve(Linked):
         rules=nas_rules_pb2.DESCRIPTOR.GetOptions().Extensions[n.nas_file].rules
         self.catalog={r.id:r for r in rules if r.HasField('delegated') or r.HasField('element_layout')}
         self.table=index((rid,r.HasField('element_layout')) for rid,r in self.catalog.items())
-        assert len(self.table)==320
+        assert len(self.table)==(333 if out.parent.name=="T" else 320)
         if k!='X':
             assert len(c.Rules.Key.keys())==(118 if k=='K' else 102)
             assert all(s in self.table for s in c.Rules.Key.keys()[1:])
@@ -191,7 +191,7 @@ class Resolve(Linked):
         for r in rules:
             if r.HasField('element_layout'):
                 descend(r.element_layout.element_message,r.element_layout.steps)
-        assert sum(map(len,self.singular.values()))==48
+        assert sum(map(len,self.singular.values()))==(75 if out.parent.name=="T" else 48),len(self.singular)
         self.audit=Counter()
 
     def __call__(self,opts,c,f):
