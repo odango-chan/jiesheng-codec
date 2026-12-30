@@ -1,3 +1,41 @@
+def grouping(n,ms,rr,short,group):
+    # Joint block = scheduling only. Preserve all component predicates.
+    from collections import defaultdict
+    def reads(x,owner):
+        if x.HasField('operand'):
+            f=x.operand.field
+            return {f.field} if f.field and (not f.message or short(f.message)==owner) else set()
+        result=set()
+        for d,v in x.ListFields():
+            if d.message_type and hasattr(v,'operands'):
+                for child in v.operands:result.update(reads(child,owner))
+        return result
+    edits={}
+    for r in rr:
+        owners=defaultdict(dict)
+        for b in r.condition.bindings:
+            owners[short(b.field.message)][b.field.field]=b
+        for o,by in owners.items():
+            if o not in ms or len(by)<2:continue
+            fs=ms[o].field;order={f.name:i for i,f in enumerate(fs)}
+            if not set(by)<=order.keys():continue
+            if any(group(o,fs[order[k]]) for k in by):continue
+            ops=[b.expression.operand for b in by.values()]
+            keys={op.field.field for op in ops}
+            if (len(keys)==len(by) and keys<=order.keys()
+                and all(fs[order[k]].type==fs[0].TYPE_BOOL and order[k]<min(order[v] for v in by) for k in keys)
+                and all(list(op.integer_values)==[1] and op.operator==n.NAS_CONDITION_OPERATOR_EQUALS for op in ops)):
+                for k in by:edits[o+'.'+k,'guard']=''
+                continue
+            for a,b in zip(fs,fs[1:]):
+                if a.name not in by or b.name not in by:continue
+                u,v=by[a.name],by[b.name]
+                if u.expression==v.expression or u.scope!=v.scope or u.presence_relation!=v.presence_relation:continue
+                lhs,rhs=reads(u.expression,o),reads(v.expression,o)
+                if lhs & rhs or b.name in lhs or a.name in rhs:
+                    edits[o+'.'+b.name,'joint']=True
+    return edits
+
 """N. Only type/use relations and properties of the new input enter scheduling."""
 def schedule(api,props):
     n,ms,fs,base,rep,group,short,bit,lens,counts,rr=api
@@ -34,7 +72,9 @@ def schedule(api,props):
     # occurrences still use IE coordinates and must not take the list path.
     for o in roots & base():
         if ie(o):pub.pop(o,None)
-    extra={}
+    extra=grouping(n,ms,rr,short,group)
+    from collections import Counter
+    assert Counter(k for site,k in extra)=={'joint':9,'guard':5},extra
     for o in roots:
         for f,t in edges(o):
             if not rep(f) and ie(t) and t in base():extra[o+'.'+f.name,'atomic']=True

@@ -150,8 +150,11 @@ def migrate():
             if t=='REPEATED_ELEMENT':
                 if s.terminator_values:facts.append(site+'lookahead '+str(s.terminator_width_octets)+' '+','.join(map(str,s.terminator_values)))
                 if s.count_rule_id!=counts.get((o,k),''):facts.append(site+'counter '+(s.count_rule_id or '-'))
+    from roles import grouping
+    schedule_edits=grouping(n,msgs,rr,short,group)
     def keep(x):
         site,k,*v=x.split()
+        if (site,k) in schedule_edits:return False
         if k in ('role','entry','bind','atomic','counter'):return False
         if k=='scalar' and 0<bit(fields[tuple(site.split('.'))])<8:return False
         if k=='width' and lens[tuple(site.split('.'))].length_derivation.length_width_rule_id:return False

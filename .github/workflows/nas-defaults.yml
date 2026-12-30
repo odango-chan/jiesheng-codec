@@ -219,14 +219,17 @@ jobs:
           go build -overlay=../T/gen/mbs.json -o ../m-bounds ./cmd/comparew
           JOINT=1 JOINTFILE=../M/gen/tmgi.csv ../m-bounds ../T/gen/mbs.pb ../T/gen/mbs.pb ../corpus/testdata/nas-codec/samples.csv > ../mbs.log
           grep -E '^OBS tmgi [UD]-[36]-|^JOINT-RG' ../mbs.log | sed 's/^/N-BOUNDS /'
-          for v in fold suffix both; do
-            echo "N-VARIANT $v"
-            DELTA=compare ../rel "../T/gen/$v.pb" "../T/gen/$v.pb" "${args[@]}" > "../$v.nlog"
-            grep -E '^N-ENC-WHY|^L-DIFF' "../$v.nlog" | cut -c1-290 | head -20 || true
+          DELTA=compare ../rel ../T/gen/pairs.pb ../T/gen/pairs.pb "${args[@]}" > ../pairs.log
+          DELTA=compare ../m-bounds ../T/gen/width.pb ../T/gen/width.pb "${args[@]}" > ../paired.log
+          for v in mt pairs paired; do
+            grep -E '^N-ENC-WHY|^L-DIFF' "../$v.log" | sed "s/L-DIFF/N-$v/"
+            test "$(grep -c '^L-DIFF' "../$v.log")" -eq 9
           done
-          grep '^L-DIFF' ../mt.log | sed 's/L-DIFF/N-DIFF/'
-          test "$(grep -c '^L-DIFF' ../mt.log)" -eq 9
-          if grep -E 'diagDiff|encDiff|valueDiff' ../mt.log; then exit 1; fi
+          if grep -E 'diagDiff|encDiff|valueDiff' ../pairs.log; then exit 1; fi
+          grep -q '^N-ENC-WHY ../H/gen/open.csv 7e004201017d0006010000040000 7e004201017d000701000100040000  7e004201017d0006010000040000 ' ../paired.log
+          test "$(grep -c '^N-ENC-WHY' ../paired.log)" -eq 1
+          if grep -E 'diagDiff|valueDiff' ../paired.log; then exit 1; fi
+          grep -q '^JOINT-RG 526 map\[joint-encode-exact:14 joint-encode-ok:14 joint-ok:14 joint-reject:512\]' ../mbs.log
           /usr/bin/python3 -u "../../$P/policy_m.py"
           go build -overlay=../T/gen/policy.json -o ../m-policy ./cmd/comparew
           for file in ../I/gen/i.csv ../J/gen/frames.csv; do
@@ -317,6 +320,9 @@ jobs:
             trial/rel.log
             trial/mt.log
             trial/tmgi.log
+            trial/mbs.log
+            trial/pairs.log
+            trial/paired.log
             trial/*.policy
             trial/*.extra
             trial/*-necessary6.log
