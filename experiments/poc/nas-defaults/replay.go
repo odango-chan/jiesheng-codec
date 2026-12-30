@@ -162,6 +162,7 @@ func main() {
   var wr *csv.Writer
   var rd *csv.Reader
   if record {fp,err:=os.Create("../base.csv");must(err);defer fp.Close();wr=csv.NewWriter(fp)} else {fp,err:=os.Open("../base.csv");must(err);defer fp.Close(); rd=csv.NewReader(fp)}
+  label:=""
   delta:=func(wire []byte,mode string) {
     x,p:=a.Decode(wire,nas.DecodeOptions{})
     row:=[]string{mode,hex.EncodeToString(wire),diagnostic(p),fmt.Sprint(x==nil),"","","","",""}
@@ -177,11 +178,11 @@ func main() {
     if base[2]=="" {
       pb,err:=hex.DecodeString(base[5]);must(err)
       v,s:=enc(a,protoreflect.FullName(base[4]),pb)
-      if base[7]!=s || base[6]!=hex.EncodeToString(v) || base[8]!=fmt.Sprint(v==nil){inc(mode,"encDiff"); fmt.Println("N-ENC-WHY",mode,row[1],base[6],base[7],hex.EncodeToString(v),s)}else{inc(mode,"encSame")}
+      if base[7]!=s || base[6]!=hex.EncodeToString(v) || base[8]!=fmt.Sprint(v==nil){inc(mode,"encDiff"); fmt.Println("N-OBS",label,"E",row[1],"old="+base[6]+base[7],"new="+hex.EncodeToString(v)+s); fmt.Println("N-ENC-WHY",mode,row[1],base[6],base[7],hex.EncodeToString(v),s)}else{inc(mode,"encSame")}
     }
-    if row[2]!=base[2] || row[3]!=base[3] {inc(mode,"diagDiff");if mode=="samples" {fmt.Println("L-CHANGE",base[2],"=>",row[2])};if base[2]=="" {inc(mode,"lost")} else if p==nil {inc(mode,"gain")} else {inc(mode,"changedError")};return}
+    if row[2]!=base[2] || row[3]!=base[3] {inc(mode,"diagDiff");fmt.Println("N-OBS",label,"D",row[1],"old="+base[2],"new="+row[2]);if mode=="samples" {fmt.Println("L-CHANGE",base[2],"=>",row[2])};if base[2]=="" {inc(mode,"lost")} else if p==nil {inc(mode,"gain")} else {inc(mode,"changedError")};return}
     if p!=nil {inc(mode,"rejectSame");return}
-    if row[4]!=base[4] || row[5]!=base[5]{inc(mode,"valueDiff")}else{inc(mode,"valueSame")}
+    if row[4]!=base[4] || row[5]!=base[5]{inc(mode,"valueDiff");fmt.Println("N-OBS",label,"V",row[1],"old="+base[5],"new="+row[5])}else{inc(mode,"valueSame")}
   }
   for _,r:=range rows[1:] {
     wire,err:=hex.DecodeString(r[8]);must(err);delta(wire,"samples")
@@ -191,7 +192,7 @@ func main() {
   }
   for _,file:=range os.Args[4:] {
     fp,err:=os.Open(file);must(err);cases,err:=csv.NewReader(fp).ReadAll();must(err);fp.Close()
-    for _,row:=range cases[1:] {wire,err:=hex.DecodeString(row[2]);must(err);delta(wire,file)}
+    for _,row:=range cases[1:] {wire,err:=hex.DecodeString(row[2]);must(err);label=row[0]+"~"+row[1];delta(wire,file)}
   }
   if record {wr.Flush();must(wr.Error())}
   for mode,c:=range groups{fmt.Println("L-DIFF",mode,c)}

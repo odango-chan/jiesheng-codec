@@ -235,6 +235,9 @@ jobs:
           go build -overlay=../T/gen/policy.json -o ../m-policy ./cmd/comparew
           DELTA=compare ../m-policy ../T/gen/policy.pb ../T/gen/policy.pb "${args[@]}" > ../combined.log
           grep '^L-DIFF' ../combined.log | sed 's/L-DIFF/N-COMBINED/'
+          grep '^N-OBS ' ../combined.log | sed 's/^N-OBS /N-PROBE /' > ../differences.log
+          test "$(wc -l < ../differences.log)" -eq 416
+          cat ../differences.log
           for file in ../I/gen/i.csv ../J/gen/frames.csv ../M/gen/tmgi.csv; do
             JOINT=1 JOINTFILE="$file" ../m-policy ../T/gen/policy.pb ../T/gen/policy.pb ../corpus/testdata/nas-codec/samples.csv > "../$(basename "$file").policy"
             grep -E '^OBS (qos6 |cag |tail [UD]-[01]-0-|q-edge )|^JOINT-RG' "../$(basename "$file").policy" | sed 's/^/M-POLICY /'
@@ -327,6 +330,7 @@ jobs:
             trial/tmgi.log
             trial/mbs.log
             trial/combined.log
+            trial/differences.log
             trial/pairs.log
             trial/paired.log
             trial/*.policy
