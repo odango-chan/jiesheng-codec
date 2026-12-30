@@ -45,6 +45,13 @@ Scope matters. Record the protocol and language editions, role, entry, direction
 | u, v, M, π | Protocol request, source request, correspondence, result projection |
 | Allow, Out | Outcomes the standard permits and outcomes the source gives |
 | σ, Q, Runσ | Bound policy, budget and the execution under both |
+| Rₛ | Required source calls. R alone denotes retained evidence |
+| Tr, Need, final | Uncut traces, minimum prefix budget and terminal event index |
+| Cut, full, denied | Expected outcome at a budget, either a full exit or the first denial |
+| Obsₛ, Budget | Independently budgeted exits and their comparison with the expected set |
+| T, single, promised | Commitment, whether calls share a configuration, and advertised sufficient pairs |
+| Reach, Uniform, Service | Sufficient funds per call, one configuration per policy/environment pair and fulfilment of all commitments |
+| Expressible, Supported | A witness in scope, and a witness also meeting Profile and service requirements |
 | X, K, R | Effective values, end position and retained evidence |
 
 </details>
@@ -193,6 +200,8 @@ $$
 
 **Can the caller actually finish?** Under [Semantic Contracts §5.5](../../design/schema/semantic-contracts.md#domain-coverage), Service checks every supported Q against the first unpaid event (Budget) and separately requires a sufficient budget for each required call (Reach). Empty call or budget sets fail. Two calls needing (2,1) and (1,2) with only those two configurations available pass separately. Neither configuration works for both (Uniform). A4-COMMON-010 checks the declared envelope. A7-COMMON-011 repeats the check on each platform under Semantic Contracts §16.3, including loading and mandatory rejection.
 
+**Change the delegate environment.** Even a single call might need (2,1) in one environment and (1,2) in another. With the two configurations above, Uniform holds separately in each environment. If one policy promises to keep the same configuration across environments, choose it before checking both. Neither works. [Semantic Contracts §5.5](../../design/schema/semantic-contracts.md#budget-traces) defines the cost calculation and quantifier order. [Semantic Contracts §16.3](../../design/schema/semantic-contracts.md#schedule-bridge) gives the obligation for plan execution.
+
 A4-COMMON-011 separately ties each initial state and all its outcomes to the A3 derivations.
 
 ### How to find missing cases · A4-COMMON-003
@@ -248,7 +257,7 @@ $$
 {\operatorname{Gen}(H\Rightarrow G,\{\operatorname{Split}(H,G,\mathcal D)\}\cup\bigcup_i L_i)}
 $$
 
-Here P denotes a proposition and L a collection of goals. Gen(P,L) means the obligations L suffice for P. Index occurrences by path even when formulas coincide. The base keeps P open. The step retains Split itself, so dropping a guard never closes a goal. Discharge every leaf, including the side conditions.
+Here P denotes a proposition and L a collection of goals. Gen(P,L) means the obligations L suffice for P. Index occurrences by path even when formulas coincide. The base keeps P open. The step retains Split itself, so dropping a guard never closes a goal. Discharge every leaf, including the side conditions. These two rules justify splitting implications. For another formula use True ⇒ P or ordinary logical rules. This establishes no complete automatic procedure for all true goals.
 
 <details>
 <summary>Figure 09 · How do we reconstruct the original claim?</summary>

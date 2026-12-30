@@ -1014,7 +1014,7 @@ MapOK(S,Γ,M,π) ≡ ∀ d.
     IΓ(d) = JΓ(d) ⊎ ⨆ᵣ Bᵣ(d)
   ∧ Xₛ(d) ⊆ Vₛ(d) ⊆ Uₛ(d)
   ∧ (∀ z ∈ Xₛ(d) ∪ ⋃ᵣ Bᵣ(d). z ∈ dom(disposition_d))
-  ∧ M_d = Alias_d ⊆ JΓ(d) × (Vₛ(d) ∖ Xₛ(d))
+  ∧ AliasOK(d) ∧ M_d = Alias_d ⊆ JΓ(d) × (Vₛ(d) ∖ Xₛ(d))
   ∧ (∀ (u,v) ∈ M_d. inΓ(d,u) = inₛ(d,v))
   ∧ (∀ o ∈ Exitsₛ(d). ∃! y. π_d(o) = y
        ∧ ∀ f ∈ F(d). outΓ(f,y) = outₛ(f,o))
@@ -1023,33 +1023,84 @@ Conforms(S,Γ,M,π,d,u) ≡ M(d,u) ≠ ∅ ∧
   ∀ v ∈ M(d,u). Outₛ(d,v) ≠ ∅ ∧ π_d[Outₛ(d,v)] ⊆ AllowΓ(d,u)
 ```
 
-Use tagged domains for distinct entry types. Exitsₛ covers the declared observable exit space, including errors. A coordinate that is inapplicable has an explicit absence tag. The correspondence must be justified independently of success. A8 checks that actual calls implement it.
-
-**Which budget?** Let Rₛ contain exactly the required source calls (d,u,v) with u in JΓ(d) and v in M(d,u), including mandatory rejections. A commitment T fixes a nonempty set of realizable policies, admissible delegate environments, cost version, supported budgets B and whether one budget is promised for all calls. Quantify over every committed policy σ and environment e. Never select σ again per call. For given c in Rₛ, t is the independently derived logical trace of (d,v) in that context. Require a trace and check every permitted trace.
+**Alias and exit scope · A4-COMMON-001.** Before evaluating M, derive RepΓ(d,u,v) from the independently reviewed interface clauses for field identity, units, presence, exposed choices and all allowed spellings. For Decode require the same bytes, start and bound. For Encode require the same typed request before wire construction. Preserve evidence of the inventory and its exclusions.
 
 ```text
-Reach(σ,e,R,B) ≡ R ≠ ∅ ∧ B ≠ ∅ ∧ ∀ c ∈ R. ∃ Q ∈ B. Enoughσ,e(c,Q)
-Uniform(σ,e,R,B) ≡ Reach(σ,e,R,B) ∧ ∃ Q ∈ B. ∀ c ∈ R. Enoughσ,e(c,Q)
-Enoughσ,e(c,Q) ≡ Tr(c) ≠ ∅ ∧ ∀ t ∈ Tr(c). Need(t,final) ≤ Q
-Cut(t,Q) = full(t)                       if Need(t,final) ≤ Q
-         = denied(t,j)                   otherwise
-j = min { i | Need(t,i) ≰ Q }
-Budget(S,Γ,σ,e,c,Q) ≡ Tr(c) ≠ ∅
+AliasOK(d) ≡ ∀ u ∈ JΓ(d), v ∈ Vₛ(d).
+  ((u,v) ∈ Alias_d ⇔ RepΓ(d,u,v))
+Exitsₛ(d) = ⋃ { Outₛ(d,v) | (u,v) ∈ M_d }
+```
+
+Prove both directions of AliasOK. Equality of M and a list cannot certify the list. Exitsₛ includes every logical exit of every mapped representation, including errors. For each service check extend the projection to all tagged budgeted observations in Obsₛ for those calls, preserving usage, denial and rollback. An exit reached only from Xₛ or an early rejection in Bᵣ stays with its designated entry. A shared exit remains in scope when reachable from M. Tag entry types and mark inapplicable coordinates absent. A8 checks the actual interface.
+
+<a id="budget-traces"></a>
+#### How much does a call need?
+
+Suppose two reads cost 2 and 3 units. A budget of 4 pays for the first read. The second stops before reading. The caller sees a denial at the second position, 2 units used and no published value. If the first read already determined a terminal error, there is no second charge.
+
+**Two independent derivations.** Fix S, Γ, M, π, cost version κ, a causal policy σ and a delegate environment e with fixed responses. For a required call c = (d,u,v), start §8.4 at the root for (d,v). Runsₛ(q,c) denotes all maximal §4 source derivations at these bindings. With q = ∞ record each precharge without enforcing a limit. With q = Q enforce §§6–7 before the action. The input extent is unchanged. The trace includes the ordered events, positions, pre/post states and effects through the first terminal exit.
+
+```text
+Rₛ = { (d,u,v) | u ∈ JΓ(d), (u,v) ∈ M_d }
+Total(q,c) ≡ Runsₛ(q,c) ≠ ∅ ∧
+  (∀ ρ ∈ Runsₛ(q,c). Finite(ρ) ∧ Terminal(ρ))
+Tr(c) = { trace(ρ) | ρ ∈ Runsₛ(∞,c), Finite(ρ), Terminal(ρ) }
+Obsₛ(σ,e,c,Q) = { obs(ρ) | ρ ∈ Runsₛ(Q,c), Finite(ρ), Terminal(ρ) }
+```
+
+Terminal means a specified success or terminal failure, including denial in budgeted mode. A recovered error continues the run. A stuck state is never terminal. Total checks even paths absent from the two sets. obs is the §4.1 exit including §6 diagnostics, §7 usage and publication, before π. Compute Obsₛ without invoking Cut.
+
+**Prefix requirement.** Number the events of t from 1 through f, including an explicit terminal marker even for an immediate rejection. Number 0 denotes entry with zero usage. Charge any required initial allocation as an event. Before event i, U is cumulative spending, L is live occupancy (including depth), and H is high water. The §7 schedule κ specifies the incremental precharge a and additional concurrent peak p, including outstanding reservations exactly once. A noncharging marker adds zero. Fold actual debits and releases in order to obtain the next state. A release cannot reduce paid work or a high-water mark.
+
+```text
+final(t) = f = length(t)
+Need(t,0) = 0
+req(t,i) = (Uᵢ₋₁ + aᵢ, max(Hᵢ₋₁, Lᵢ₋₁ + pᵢ))
+Need(t,i) = max(Need(t,i−1), req(t,i))             (1 ≤ i ≤ f)
+J(t,Q) = { i ∈ 1..f | Need(t,i) ≰ Q }
+full(t) = (exit(t,f), usage(t,f), publication(t,f))
+denied(t,j,Q) = (ResourceExhausted(site(t,j),dim(t,j,Q)), usage(t,j−1), ∅)
+Cut(t,Q) = full(t)                 if J(t,Q) = ∅
+         = denied(t,min J(t,Q),Q)    otherwise
+```
+
+All comparisons and maxima are componentwise in the units of §7. Here denied is evaluated at the displayed Q. site is the stage, path and offset before j. dim is the first component with req(t,j) above Q in the fixed diagnostic order. usage(t,i) is (Uᵢ,Hᵢ). exit includes all §5.5 observations and diagnostics. publication is the committed result, empty on failure. Denial unwinds the call to its entry frame under §6.3 without executing j. Account for any rollback work in advance or prove it requires no further debit. An undefined cost, priority or rollback rule leaves the obligation open.
+
+```text
+Enoughσ,e(c,Q) ≡ Total(∞,c) ∧ Tr(c) ≠ ∅
+  ∧ (∀ t ∈ Tr(c). Need(t,final(t)) ≤ Q)
+Budget(S,Γ,σ,e,c,Q) ≡ Total(∞,c) ∧ Total(Q,c) ∧ Tr(c) ≠ ∅
   ∧ Obsₛ(σ,e,c,Q) = { Cut(t,Q) | t ∈ Tr(c) }
-  ∧ ∀ o ∈ Obsₛ(σ,e,c,Q). UsageOK(usage(o),Q) ∧ FrameOK(o)
+  ∧ (∀ o ∈ Obsₛ(σ,e,c,Q). UsageOK(usage(o),Q) ∧ FrameOK(o)
+       ∧ (∃! y. π_d(o) = y ∧ ∀ f ∈ F(d). outΓ(f,y) = outₛ(f,o)))
 ```
 
-Tr uses σ and e fixed above. Need includes peak and cumulative prefixes (§16.3). full includes logical disposition and usage. denied returns ResourceExhausted at the first unpaid event, keeping the paid prefix and diagnostic location, without executing that event or publishing partial output. A prior terminal rejection ends the trace. Derive Obsₛ from budgeted §4 rules independently of Cut. Also enforce each promised minimum service level by requiring Enough at each advertised sufficient Q.
+**Prefix argument to discharge.** Relate initial states, then induct on the common paid prefix. The same history enables the same choices and precharge under σ, e and κ. An affordable event preserves the relation and updates usage by §7.2. Otherwise both sides must stop at the same first unpaid event. In the reverse direction extend each paid prefix along the logical rules, including recovery, to a terminal trace. Prove prefix extension and termination independently. A strategy using a future response or switching on remaining funds breaks the premise. The plan correspondence is a separate obligation in [§16.3](#execution-adequacy).
+
+#### Who shares the same configuration?
+
+Record T before checking any outcomes. Σ lists realizable policies, E the admissible response environments and B the supported configurations. Each Q supplies the applicable vector for the call kind. A is the independently advertised set of sufficient call/configuration pairs. Include every covered alias. A promise stated as a threshold contributes every supported pair meeting it. A can be empty only when no such guarantee is made. A missing advertised configuration fails the domain check.
 
 ```text
-Service(S,Γ,T) ≡ Policies(T) ≠ ∅ ∧ Envs(T) ≠ ∅
-  ∧ ∀ σ ∈ Policies(T), e ∈ Envs(T).
-      Reach(σ,e,Rₛ,B) ∧ (single(T) ⇒ Uniform(σ,e,Rₛ,B))
-    ∧ ∀ c ∈ Rₛ, Q ∈ B. Budget(S,Γ,σ,e,c,Q)
-        ∧ (promised(T,c,Q) ⇒ Enoughσ,e(c,Q))
+T = (Σ, E, B, κ, mode, A)
+Policies(T) = Σ       Envs(T) = E
+mode ∈ { call, pair, policy, global }
+single(T) ≡ mode ≠ call
+promised(T,c,Q) ≡ (c,Q) ∈ A
+Reach(σ,e,R,B) ≡ R ≠ ∅ ∧ B ≠ ∅ ∧ (∀ c ∈ R. ∃ Q ∈ B. Enoughσ,e(c,Q))
+Uniform(σ,e,R,B) ≡ Reach(σ,e,R,B) ∧ (∃ Q ∈ B. ∀ c ∈ R. Enoughσ,e(c,Q))
+Service(S,Γ,T) ≡ Σ ≠ ∅ ∧ E ≠ ∅ ∧ Rₛ ≠ ∅ ∧ B ≠ ∅ ∧ A ⊆ Rₛ × B
+  ∧ (∀ σ ∈ Σ, e ∈ E.
+       Reach(σ,e,Rₛ,B) ∧ (single(T) ⇒ Uniform(σ,e,Rₛ,B))
+       ∧ (∀ c ∈ Rₛ, Q ∈ B. Budget(S,Γ,σ,e,c,Q)
+           ∧ (promised(T,c,Q) ⇒ Enoughσ,e(c,Q))))
+  ∧ (mode = policy ⇒ (∀ σ ∈ Σ. ∃ Q ∈ B. ∀ e ∈ E, c ∈ Rₛ. Enoughσ,e(c,Q)))
+  ∧ (mode = global ⇒ (∃ Q ∈ B. ∀ σ ∈ Σ, e ∈ E, c ∈ Rₛ. Enoughσ,e(c,Q)))
 ```
 
-A4-COMMON-010 uses the declared source envelope. For A7-COMMON-011 apply the same quantifiers to RequiredCalls (including Load and prescribed rejection) and actual PlatformBudgets on **each** fixed platform. Use its load schedule and the actual binding of calls. For a promise shared across environments, move the single configuration witness outside the environment quantifier. A configuration covering multiple call kinds supplies its own budget for each kind. Never pool platforms. An empty scope yields no service claim.
+In call mode a budget may vary by call. In pair mode it must work for all calls at one fixed (σ,e). In policy mode it also spans all environments for that policy. In global mode even the policy cannot change the configuration. These are alternatives for specifying a guarantee. Choose the mode from the external contract. If unknown, leave the guarantee open.
+
+A4-COMMON-010 checks the declared source envelope. A7-COMMON-011 repeats the budget and sharing checks on each platform with actual RequiredCalls, including Load and mandatory rejection, and PlatformBudgets. Preserve the same mode, cost version and advertised guarantees. Never pool platforms.
 
 ## 6. Rejection and error semantics
 
@@ -1463,7 +1514,23 @@ j = min { i ≤ f | Needσ(d,u,i) ≰ Q }
 
 If the set is nonempty, return ResourceExhausted precisely at j. Report the first deficient dimension in the specified order and its site. Retain prior charges, skip the denied action and publish no partial result. Otherwise reach f. A determined rejection precedes any later action. Apply the same principle to Load admission, rejection and publication using the separate loading schedule.
 
-**Nonvacuous budgets.** RequiredCalls includes promised loading, sending, reception and mandatory rejection. d(u) includes the operation kind. PlatformBudgets denotes supported platform budget configurations. The first law applies per call. A uniform promise additionally requires the second. Fix policy and delegation assumptions for both. Every sufficient budget must meet the obligation.
+<a id="schedule-bridge"></a>
+#### From a source trace to a plan execution · obligation
+
+Here the request argument of Runσ is the plan input w bound to source representation v, not the protocol request u in c = (d,u,v). Use the [§5.5 prefix calculation](#budget-traces) on the plan’s own unbounded schedule τ at fixed D, σ, e and κ. Its terminal index f is final(τ). The precharge history includes the check for the terminal fault when it costs work. No event follows that fault.
+
+```text
+Needσ(d,w,i) := Need(τ,i)
+PlanObs(d,w,Q) := { project(o) | Runσ(d,w,Q,o) }
+PlanObs(d,w,Q) = Obsₛ(σ,e,c,Q) = { Cut(t,Q) | t ∈ Tr(c) }
+Enoughσ(d,w,Q) ⇔ Enoughσ,e(c,Q)
+```
+
+Only the first two lines are definitions. project uses the fixed §16.4 representation correspondence, retaining errors, usage and commitment. The last two lines require the same S bound by A5, the A4 root and budget obligations, A6 simulation in both directions and §16.3 execution adequacy. Compare each plan schedule with its matched source trace and conversely. When schedules are not unique use Needσ per schedule and require sufficiency on all of them.
+
+At entry the requirements agree. At each matched observable precharge, §16.4 must preserve both the prefix requirement and the paid usage, including baseline translations for nested peaks. Induction gives equal Need at matched prefixes and at the final markers. Silent steps require proof that no budget can distinguish them. Thus either both sides reach the same exit or the first denial agrees in position, usage and rollback. Match by checkpoint, not raw instruction number. A cheaper unmatched alternative or a change of policy cannot supply the witness. Load uses its own schedule under §2.5.
+
+**Nonvacuous budgets.** RequiredCalls includes promised loading, sending, reception and mandatory rejection. d(u) includes the operation kind. PlatformBudgets denotes supported platform budget configurations. Require nonempty sets as in §5.5. The first law applies per call. The second is the pair condition. For policy or global mode also apply the stronger §5.5 quantifiers. Fix policy and delegation assumptions for both. Every sufficient budget must meet the obligation.
 
 ```text
 ∀ u ∈ RequiredCalls. ∃ Q ∈ PlatformBudgets. Enoughσ(d(u),u,Q)
