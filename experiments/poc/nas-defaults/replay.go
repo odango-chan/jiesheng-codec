@@ -56,6 +56,53 @@ func main() {
  f,e:=os.Open(os.Args[3]);must(e);defer f.Close()
  rows,e:=csv.NewReader(f).ReadAll();must(e)
  if len(rows)!=409 || rows[0][8]!="plain_hex" {panic("corpus")}
+ // Isolate one SOR rule in a Registration Accept, plus sibling and tail controls.
+ if os.Getenv("CHOICE")=="1" {
+   probe:=func(rules string) string {
+     payload,err:=hex.DecodeString(rules);must(err)
+     body:=append(append([]byte{0x14},make([]byte,18)...),1,0,byte(len(payload)))
+     body=append(body,payload...)
+     buf:=append([]byte{0x7e,0,0x42,1,1,0x73,0,byte(len(body))},body...)
+     dec,e:=a.Decode(buf,nas.DecodeOptions{})
+     if e!=nil { return "D-"+diagnostic(e) }
+     n:=dec.Message.ProtoReflect().Descriptor().FullName()
+     encoded,why:=enc(a,n,marshal(dec.Message))
+     if why!="" {return "E-"+why}
+     if !bytes.Equal(encoded,buf){return fmt.Sprintf("normalized-%x",encoded)}
+     if rules=="00020104" {
+       var corrupt func(protoreflect.Message)
+       changed:=false
+       corrupt=func(m protoreflect.Message) {
+         if m.Descriptor().Name()=="SorCmciRule" {
+           m.Set(m.Descriptor().Fields().ByName("snssai_sst"),protoreflect.ValueOfUint32(1))
+           changed=true;return
+         }
+         m.Range(func(f protoreflect.FieldDescriptor,v protoreflect.Value)bool{
+           if f.Message()!=nil {
+             if f.IsList(){for i:=0;i<v.List().Len();i++ {corrupt(v.List().Get(i).Message())}} else {corrupt(v.Message())}
+           }
+           return true
+         })
+       }
+       corrupt(dec.Message.ProtoReflect())
+       if !changed {panic("missing rule")}
+       _,err:=enc(a,n,marshal(dec.Message))
+       fmt.Println("MISMATCH",err)
+       if err=="" {panic("accepted inconsistent PB")}
+     }
+     return "exact"
+   }
+   counts:=map[string]int{}
+   for i:=0;i<256;i++ {
+     out:=probe(fmt.Sprintf("000201%02x",i))
+     counts[out]++
+   }
+   fmt.Println("CODES",counts)
+   for _,v:=range []string{"00020104","000201ff","00020100","00020109","0003010201","0003010200","00020102","0006010301020304","00050101020161","00030104aa","0002010400020105","00030109aa00020104","0002010200020104","0004010201aa00020104","0003010400020105","000101","00030104","000201040003010201"} {
+      fmt.Println("PROBE",v,probe(v))
+   }
+   return
+ }
  unique:=map[string]bool{}
  seen:=map[protoreflect.FullName]bool{}
  counters:=map[string]int{}
