@@ -860,18 +860,18 @@ Target [reference closure and active domains](../../design/schema/semantic-contr
 [Finite evidence](../../validation/nas/nas-schema-mapping.md#rg-tests) cannot cover every input. For early failures, first prove isolation of incomplete branches. Then check local semantics and whole messages separately.
 
 <a id="rp-proof"></a>
-### 12.38 Lists and incomplete paths · RP-P1–P6 · PROPOSED
+### 12.38 Lists and incomplete paths · LS-P1–P6 · PROPOSED
 
 Use the [activation and retention contract](../../design/schema/semantic-contracts.md#rp-contract). Fix module, direction, input domain, external contracts and budget. First prove reference and selection properties. Induct over regions and iteration. Simulate encode measurement, writing and decode separately. All obligations remain open.
 
 | Obligation | Goal and falsification |
 |---|---|
-| RP-P1 · T0–T2 | Close all static references. Defer capability checks only until first dependence. Place the same incomplete child on selected and unselected paths and compare failure sites. |
-| RP-P2 · T2–T4 | Distinguish absence, explicit empty, payload-free items and all ignored. Construct equal retained counts with different raw counts. |
-| RP-P3 · T2–T5 | Each successful item advances or consumes a finite count. Check shared first octets, unconsumed markers, cuts and overflow. Falsify uniqueness with two partitions of identical bytes. |
-| RP-P4 · T3–T6 | Selector partitions are total and disjoint. Legal payload-free cases cannot read another octet. Apply prescribed handling of spare codes only inside independent bounds. |
-| RP-P5 · T4–T7 | Verify send domains separately from receive actions. Local skips cannot cross parents or refund costs. Check empty, excess and clear encode preconditions. |
-| RP-P6 · T5–T8 | Compare values, bytes, remainder, errors, budgets and commits on common domains. List newly successful cases and changed failures separately on extended domains. Check noninterference under inactive substitution. |
+| LS-P1 · T0–T2 | Close all static references. Defer capability checks only until first dependence. Place the same incomplete child on selected and unselected paths and compare failure sites. |
+| LS-P2 · T2–T4 | Distinguish absence, explicit empty, payload-free items and all ignored. Construct equal retained counts with different raw counts. |
+| LS-P3 · T2–T5 | Each successful item advances or consumes a finite count. Check shared first octets, unconsumed markers, cuts and overflow. Falsify uniqueness with two partitions of identical bytes. |
+| LS-P4 · T3–T6 | Selector partitions are total and disjoint. Legal payload-free cases cannot read another octet. Apply prescribed handling of spare codes only inside independent bounds. |
+| LS-P5 · T4–T7 | Verify send domains separately from receive actions. Local skips cannot cross parents or refund costs. Check empty, excess and clear encode preconditions. |
+| LS-P6 · T5–T8 | Compare values, bytes, remainder, errors, budgets and commits on common domains. List newly successful cases and changed failures separately on extended domains. Check noninterference under inactive substitution. |
 
 [Instance evidence](../../validation/nas/nas-schema-mapping.md#rp-tests) separates clause review, finite models and reference execution. A manually limited ancestor set cannot prove general path isolation.
 

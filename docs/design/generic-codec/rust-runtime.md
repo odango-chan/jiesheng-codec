@@ -537,7 +537,7 @@ The Python adapter reads parent presence or indicators before the sequence. Repe
 <a id="rp-runtime"></a>
 ### 10.27 Path and count slots · PROPOSED
 
-Under the [compilation design](../schema/compilation-design.md#rp-load), type plans share the reference graph. Instances keep parent presence, selection, limit, raw count and retained count separately. Check selected external capabilities on demand. A payload-free branch allocates no dummy bytes. A local skip discards only affected staged values and retains resource charges. Encode checks branch compatibility during measurement. Python reads parent presence and never calls `HasField` on a repeated field. See [RP-P1–P6](../../verification/formal/formal-verification.md#rp-proof).
+Under the [compilation design](../schema/compilation-design.md#rp-load), type plans share the reference graph. Instances keep parent presence, selection, limit, raw count and retained count separately. Check selected external capabilities on demand. A payload-free branch allocates no dummy bytes. A local skip discards only affected staged values and retains resource charges. Encode checks branch compatibility during measurement. Python reads parent presence and never calls `HasField` on a repeated field. See [LS-P1–P6](../../verification/formal/formal-verification.md#rp-proof).
 
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
