@@ -12,6 +12,7 @@ def migrate():
     src=(j/'registry.in').read_text()
     src,count=re.subn(r'^  rules \{\n(?:(?!^  \}).)*?kind: NAS_RULE_KIND_PLACEMENT.*?^  \}\n','',src,flags=re.M|re.S)
     assert count==10 and 'NAS_RULE_KIND_PLACEMENT' not in src
+    src=src.replace(' and by the placement rule R-5GMM-CIPHERING-DATA-SET-TRAILER','')
     (h/'registry.in').write_text(src)
     p=h/'schema/nas_compact.proto'
     p.write_text(re.sub(r'optional string tail = (\d+);',r'reserved \1;',p.read_text()))
@@ -23,7 +24,7 @@ def stubs(p):
     return {(f,x.name):ast.dump(x) for f in files for x in ast.parse((p/'gen'/(f[:-6]+'_pb2.pyi')).read_text()).body if isinstance(x,ast.ClassDef)}
 def get(p,k):return json.loads((p/'gen'/k).read_text())
 ds=dp.FileDescriptorSet.FromString((out/'all.pb').read_bytes())
-rules,=[f.options.Extensions[n.nas_file].rules for f in ds.file if f.name.endswith('nas_rules.proto')]
+rules=[r for fd in ds.file if fd.options.HasExtension(n.nas_file) for r in fd.options.Extensions[n.nas_file].rules]
 msgs={fd.package+'.'+m.name:m for fd in ds.file if fd.name in files for m in fd.message_type}
 norm=get(h,'norm.json')
 for name,m in msgs.items():
@@ -41,6 +42,6 @@ for key in changed:
     assert a.SerializeToString(deterministic=True).hex()==norm[key],key
 assert len(changed)==27
 a,b=[get(p,'result.json') for p in (h,j)]
-print("L-RESULT",str(a)[:200])
+print('L-RESULT',[x==y for x,y in zip(a,b)])
 assert stubs(h)==stubs(root/'R')
 print('L-EQUAL',len(stubs(h)),len(norm),len(rules),len(changed))
