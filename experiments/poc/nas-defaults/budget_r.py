@@ -166,3 +166,34 @@ for k in ('PduSessionEstablishmentAccept','PduSessionModificationCommand','PduSe
     else:
         assert opt.iei==122 and opt.format==n.NAS_IE_FORMAT_TLV_E and opt.presence==n.NAS_IE_PRESENCE_OPTIONAL
 print('R-widths',len(overflow),'unrepresentable endpoints')
+
+# A call with live ancestors and a retained sibling. Split immediately
+# before the delegate, supply residual limits, then compare with inline work.
+# Parent scratch 4, earlier child allocated 3 and retained 1.
+prefix=[(True,4,True),(True,3,True),(False,3,True)]
+close=[(False,4,True)]
+base=(2,3,2,7,5,1)
+def merged(used):
+    return tuple(base[i]+used[i] for i in range(4))+(max(7,5+used[4]),max(2,1+used[5]))
+calls=0
+for k in sorted(types):
+    for mode in (0,1):
+        inner=[(True,3,True)]+list(schedule(k,mode))+[(False,3,True)]
+        value=combine([effect(k,mode)],3,True)
+        need=merged(value)
+        for axis in range(-1,6):
+            limit=list(need)
+            limit[1]+=1 # outer close
+            if axis>=0:limit[axis]-=1
+            if axis==1:limit[1]-=1 # fail inside delegate
+            budget=tuple(x-y for x,y in zip(limit,base))
+            held,usage,pos=execute(inner,budget)
+            result,observed,cut=execute(prefix+inner+close,limit)
+            if axis==-1:
+                assert result==2+held and pos is None and cut is None
+                assert observed==tuple(x+(i==1) for i,x in enumerate(merged(usage)))
+            else:
+                assert result is held is None and cut==len(prefix)+pos
+                assert observed==merged(usage)
+            calls+=1
+print('R-delegates',calls,'residual limit and inline comparisons')
