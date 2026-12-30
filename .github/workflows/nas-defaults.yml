@@ -37,6 +37,9 @@ jobs:
         run: /usr/bin/python3 -u "$P/relation_vectors.py" trial G
       - name: Audit sources, cardinality and external domains
         run: /usr/bin/python3 -u "$P/field_vectors.py" trial
+      - name: Project candidate options into the historical v8 reference contract
+        run: |
+          for kind in G; do /usr/bin/python3 -u "$P/project.py" trial "$kind"; done
       - name: Enumerate every real choice and exercise Python presence
         run: /usr/bin/python3 -u "$P/choice.py" trial G
       - name: Publish declarations and stubs
@@ -59,9 +62,6 @@ jobs:
       - name: Buf definitions
         if: always() && hashFiles('trial/G/gen/bits.json') != ''
         run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf G
-      - name: Project candidate options into the historical v8 reference contract
-        run: |
-          for kind in G; do /usr/bin/python3 -u "$P/project.py" trial "$kind"; done
       - name: Check 94 declarations against G and exercise local domains
         run: /usr/bin/python3 -u "$P/list_domains.py" trial
       - uses: actions/checkout@v5
