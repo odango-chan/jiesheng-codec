@@ -2,6 +2,18 @@
 
 [English](README.en.md)
 
+## 论文与技术报告 0.8
+
+[长报告](report.zh-CN.tex) 与 [短论文](article.zh-CN.tex) 使用同一个样式包。长报告沿用 0.7 的正文。短论文以容器解码的终止性为例。两种版式各有一份独立的英文源文件。
+
+按下方说明安装依赖。运行 `PATH=/usr/bin:$PATH bash build.sh report`，输出在 `build/specimen/`。文件名前缀 `report` 表示长报告，`article` 表示短论文。后缀 `zh-CN` 与 `en` 标识语言。该命令还检查多页目录和正文起始页码。使用 XeLaTeX 编译自己的文档时，建议运行三次以解析目录、书目和交叉引用。
+
+- 用 `\usepackage[zh]{jiesheng-report}` 或 `[en]`。先用 `\JSsetup{短标题}{版本}`，再用 `\JSmetadata{题名}{副题}{署名}{日期}{关键词}`。署名是示例项目名，发布前按实际贡献填写。
+- 长报告按顺序调用 `\JSreportcover`、`JSabstract` 环境、可选的 `\JSfrontblock{符号表}`、`\JScontents` 和 `\JSmainmatter`。独立封面不显示页码，前置页用罗马数字，正文从 1 起算。用 `\renewcommand{\JScoverart}{}` 可取消三色线稿。
+- 短论文调用 `\JSarticle` 和 `JScompactabstract` 环境，然后直接写正文。关键词自动取自元数据。无需重置页码。
+- 目录自动列出两级标题，附录使用 `\appendix`。在 `JSreferences` 中写 `\bibitem`，用 `\cite` 引用。示例书目只列出先前的规范和示例源码。若外部读者没有仓库访问权，可随文分发源码包。
+- 修改规范的共享正文时，同步更新 `chapters.zh-CN.tex` 与 `chapters.en.tex`。单独写作时，可复制样例并替换正文。在生成目录以外保留自有源文件。样张是项目排版提案，投稿须另核对目标期刊的格式要求。
+
 ## 长文发布版 0.7
 
 用 [中文版](publication.zh-CN.tex) 或 [英文版](publication.en.tex) 排长篇技术文档。两份样张的前三节给出规范，后三节展示一个简化的 TLV 模型。第 4 节定义输入与流程，第 5 节给出手工证明，第 6 节列出反例和有限检验。示例不构成项目的 NAS 规则或机器验证结果。

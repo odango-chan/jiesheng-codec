@@ -1,0 +1,74 @@
+\documentclass[11pt]{article}
+\usepackage[en]{jiesheng-report}
+\input{specimen.tex}
+\input{paper-figures.tex}
+\JSsetup{Technical typography}{v0.8 Review draft}
+\JSmetadata{Technical typography}{A report format for design and formal verification}{Jiesheng Codec}{30 December 2026}{technical writing, formal verification, TLV, loop invariant, page design}
+\begin{document}
+\JSreportcover
+\begin{JSabstract}
+Readers of a long protocol specification move between interface contracts, derivations and implementation evidence. We examine how to fit more text on a page while keeping type readable, and how to connect a theorem with its assumptions, proof and reproducible boundary cases.
+
+The single-column layout numbers definitions, lemmas, theorems and proof obligations in one sequence per section. Equations, figures and tables have separate counters. A small type-length-value (TLV) decoder illustrates the approach. We prove termination, uniqueness on success and preservation of observable state on failure.
+
+The same 16,480 non-space characters took 13 pages in the standard profile and 10 in the long-form profile. This comparison covers continuous prose only. For the decoding example, 3,280 short byte strings in two layouts produced 6,560 results. All agreed with an independent partition oracle.
+
+The proof covers the simplified model. Enumeration uses a bounded alphabet and length. Neither establishes conformance for every NAS variant or a production implementation.
+\end{JSabstract}
+\JSfrontblock{Notation and abbreviations}
+\begin{JSdata}
+\begin{tabularx}{\linewidth}{P{30mm}Y}
+\rowcolor{jssuzhi}\JSth{Symbol}&\JSth{Meaning}\\\hline
+\JScell{TLV}&Type, length, value. Type and length take one byte each here.\\\hline
+\JScell{$b,\ |b|$}&Input bytes and their count.\\\hline
+\JScell{$[s,e)$}&Parent interval, including $s$ and excluding $e$.\\\hline
+\JScell{$x,\ q$}&Current cursor and position after a successful read.\\\hline
+\JScell{$r,\ \ell$}&Remaining parent bytes and the declared value length.\\\hline
+\JScell{$A,\ E(A)$}&Staged fields and their concatenated wire representation.\\\hline
+\JScell{$D(b,s,e)$}&Observable outcome, including the returned position.\\\hline
+\end{tabularx}
+\end{JSdata}
+\JSfrontblock{Reading paths}
+Start with \JShead{type} for typography. For the proof, check the guards in \JSfig{flow} and then read \JSref{Theorem}{thm:total}. See \JSref{Appendix}{app:rep} to reproduce the checks.
+\JScontents
+\JSmainmatter
+\section{Page and type hierarchy}\label{type}
+This report reuses the text, chart and code styles of the long-form profile~\cite{previous}. Short articles can place the title, author, abstract and keywords above the first section.
+\subsection{Cover and preliminary pages}
+Use 34 pt type on 44 pt leading for the cover title. Add the subtitle, author, edition and date. Omit the cover folio. Use lowercase Roman numerals for the abstract and contents. Restart at 1 for the body. The total includes appendices and references.
+
+State the question, method, findings and limits. Expand abbreviations on first use. Add a symbol table if needed. Link the first two levels of headings and page numbers in the contents.
+\subsection{Geometry and navigation}
+Use a 170 × 253 mm column on A4. Margins are 23 mm above, 21 mm below and 20 mm on either side. Leave 3 mm below the 10 mm header. The footer baseline is 10 mm below the column. Show title and section above, project, edition and folio below.
+\input{chapters.en.tex}
+\clearpage
+\appendix
+\section{Reproduction and scope of evidence}\label{app:rep}
+The layout benchmark measures capacity. The manual proof establishes properties of the simplified model. Finite enumeration checks the sample program on a specified domain.
+\subsection{Building the specimens}
+Install XeLaTeX and the fonts listed in the README. Run these commands in the source directory. Multiple passes build the contents and resolve references for both languages and formats.
+\begin{JSCode}{Shell}
+bash build.sh report
+python3 measure.py
+python3 check_model.py
+\end{JSCode}
+The script \texttt{measure.py} repeats five Chinese paragraphs 40 times in identical order. It counts only the test prose. The cover, abstract, contents, figures, tables and this appendix are excluded. Fonts and line-breaking rules may change the page count.
+\subsection{Tracing claims to checks}
+\begingroup\captionof{table}{Claims, arguments and observable checks.}\label{tab:evidence}
+\begin{JSdata}
+\begin{tabularx}{\linewidth}{P{37mm}P{32mm}Y}
+\hline\rowcolor{jssuzhi}\JSth{Claim}&\JSth{Argument}&\JSth{Observation}\\\hline
+\JScell{Bounded reads}&\JSref{Lemma}{lem:step}&No outside byte completes the value in \JSfig{bytes}.\\\hline
+\JScell{Termination}&\JSref{Theorem}{thm:total}&Each success consumes at least two bytes.\\\hline
+\JScell{Atomic failure}&\JSref{Obligation}{po:atomic}&The final case in \JStab{tab:cases} returns to entry.\\\hline
+\JScell{Round trips}&\JSref{Corollary}{cor:roundtrip}&Successful results encode to the input slice.\\\hline
+\end{tabularx}
+\end{JSdata}\endgroup
+The script~\cite{modelcheck} places the same word in two layouts, alone and between extra bytes. Both use the logical parent interval. This detects some uses of the wrong buffer end. It cannot prove the absence of all out-of-bounds reads.
+\subsection{Citing results}
+Cite the edition and object number for a theorem or table. Include the script version, input domain and oracle for experiments. Preserve the interval convention in \JSref{Definition}{def:interval} and the one-byte length assumption when quoting the proof.
+\begin{JSreferences}
+\bibitem{previous} Jiesheng Codec. \JSlink{https://github.com/odango-chan/jiesheng-codec/blob/a5c907d06fc1830f98ed9d93d4b5f6f34832356f/docs/templates/latex-brand/publication.en.tex}{Technical typography}. Long-form draft 0.7, 2026.
+\bibitem{modelcheck} Jiesheng Codec. \JSlink{https://github.com/odango-chan/jiesheng-codec/blob/a5c907d06fc1830f98ed9d93d4b5f6f34832356f/docs/templates/latex-brand/check_model.py}{Finite checks for a small TLV model}. Python source, commit \texttt{a5c907d}, 2026.
+\end{JSreferences}
+\end{document}

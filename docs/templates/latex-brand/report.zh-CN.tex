@@ -1,0 +1,74 @@
+\documentclass[11pt]{article}
+\usepackage[zh]{jiesheng-report}
+\input{specimen.tex}
+\input{paper-figures.tex}
+\JSsetup{技术文档排版规范}{v0.8 评审稿}
+\JSmetadata{技术文档排版规范}{长篇设计与形式化验证的论文式样张}{Jiesheng Codec}{2026 年 12 月 30 日}{技术写作、形式化验证、TLV、循环不变量、版面设计}
+\begin{document}
+\JSreportcover
+\begin{JSabstract}
+长篇协议设计文档需要让读者在接口约定、数学推导与实现证据之间来回查阅。本文研究两个排版问题。如何在保持可读字号的同时提高每页的信息量？如何让读者从一条定理找到它的前提、证明和可复现的边界用例？
+
+本文采用单栏版心，将定义、引理、定理和证明义务按节统一编号。公式、插图和表格各自计数。正文以一类简化的类型、长度、值（TLV）序列为例，给出有界解码流程，证明循环终止、成功解码的唯一性及失败时对外状态不变。
+
+相同的 16,480 个非空白字符在标准版中占 13 页，在长文版中占 10 页。该对比只统计连续正文。另对 3,280 个短字节串分别在两种缓冲区布局下解码，6,560 次结果均与独立的切分判定器一致。
+
+证明以简化模型为限。枚举只覆盖特定字母表和长度范围。两者均未验证实际 NAS 协议的全部变体或生产实现。
+\end{JSabstract}
+\JSfrontblock{符号与缩略语}
+\begin{JSdata}
+\begin{tabularx}{\linewidth}{P{30mm}Y}
+\rowcolor{jssuzhi}\JSth{记号}&\JSth{含义}\\\hline
+\JScell{TLV}&类型、长度、值。样例中的类型和长度各占一个字节。\\\hline
+\JScell{$b,\ |b|$}&输入字节串及其字节数。\\\hline
+\JScell{$[s,e)$}&父容器区间。包含起点 $s$，不包含终点 $e$。\\\hline
+\JScell{$x,\ q$}&当前内部游标与成功读取一项后的下一位置。\\\hline
+\JScell{$r,\ \ell$}&容器剩余字节数与当前值的声明长度。\\\hline
+\JScell{$A,\ E(A)$}&临时字段列表及其按原顺序拼接的字节表示。\\\hline
+\JScell{$D(b,s,e)$}&调用方看见的结果，包括成功或失败时返回的位置。\\\hline
+\end{tabularx}
+\end{JSdata}
+\JSfrontblock{阅读路径}
+查排版规格可从\JShead{type}开始。核对证明时，先看\JSfig{flow} 的两个检查，再读\JSref{定理}{thm:total}。复现实验请查阅\JSref{附录}{app:rep}。
+\JScontents
+\JSmainmatter
+\section{长文的版心与层级}\label{type}
+本规范沿用长文版的正文、图表和代码样式~\cite{previous}。长报告可以单独装订，短论文可直接从标题、署名、摘要和关键词进入正文。
+\subsection{封面与前置页}
+独立封面列出题名、副题、编写者、版本与日期。题名用 34 pt，基线距 44 pt。封面不显示页码。摘要和目录使用小写罗马数字，正文从阿拉伯数字 1 开始。页脚总数包括附录和参考文献。
+
+摘要说明问题、方法、结果与适用范围。首次出现的缩写应展开。符号较多时可附简表。目录列至二级标题，标题和页码都可跳转。三级标题留给正文内部定位。
+\subsection{页面几何与导航}
+A4 单栏版心为 170 × 253 mm。上边距 23 mm，下边距 21 mm，左右各 20 mm。页眉高 10 mm，下方留 3 mm。页脚基线距版心下沿 10 mm。页眉列短文档名与章节，页脚列项目、版本与页码。
+\input{chapters.zh-CN.tex}
+\clearpage
+\appendix
+\section{复现说明与证据范围}\label{app:rep}
+本附录区分三种证据。排版实测回答一页能容纳多少内容。手工证明解释简化模型为何满足所述性质。有限枚举核对样例程序在给定输入域上的行为。
+\subsection{重建样张}
+在源码目录按说明安装 XeLaTeX 和字体。运行下列命令构建两种语言的报告和短论文样张。脚本会多次排版，生成目录并解析交叉引用。
+\begin{JSCode}{Shell}
+bash build.sh report
+python3 measure.py
+python3 check_model.py
+\end{JSCode}
+\texttt{measure.py} 将五段中文重复 40 次，按完全相同的顺序分别排版。结果只计算测试正文。封面、摘要、目录、图表和本附录均不计入。字体版本或断行规则变化时，页数可能不同。
+\subsection{从结论定位到检验}
+\begingroup\captionof{table}{主张、论证位置及检验范围。}\label{tab:evidence}
+\begin{JSdata}
+\begin{tabularx}{\linewidth}{P{31mm}P{34mm}Y}
+\hline\rowcolor{jssuzhi}\JSth{主张}&\JSth{论证位置}&\JSth{可以检查的现象}\\\hline
+\JScell{读取不越界}&\JSref{引理}{lem:step}&\JSfig{bytes} 中的外部字节不会补齐短值。\\\hline
+\JScell{终止与唯一性}&\JSref{定理}{thm:total}&每次成功读取至少消耗两个字节。\\\hline
+\JScell{失败原子性}&\JSref{证明义务}{po:atomic}&\JStab{tab:cases} 最后一例返回入口位置。\\\hline
+\JScell{双向往返}&\JSref{推论}{cor:roundtrip}&成功项重新编码后等于原输入区间。\\\hline
+\end{tabularx}
+\end{JSdata}\endgroup
+验证脚本~\cite{modelcheck} 以两种方式放置同一字节串。一次使用独立缓冲区，另一次在首尾添加额外字节。两次都以逻辑父区间为准。该测试可以发现部分误用物理缓冲区边界的问题。它无法证明任意代码都不会读取区间外的字节。
+\subsection{对外引用}
+引用定理或表格时，给出文档版本和对象编号。引用实验时，同时注明脚本版本、输入范围和判定方法。摘录本样张的证明时应保留\JSref{定义}{def:interval} 的区间约定和单字节长度假设。
+\begin{JSreferences}
+\bibitem{previous} Jiesheng Codec. \JSlink{https://github.com/odango-chan/jiesheng-codec/blob/a5c907d06fc1830f98ed9d93d4b5f6f34832356f/docs/templates/latex-brand/publication.zh-CN.tex}{《技术文档排版规范》}。长文发布版提案 0.7，2026 年。
+\bibitem{modelcheck} Jiesheng Codec. \JSlink{https://github.com/odango-chan/jiesheng-codec/blob/a5c907d06fc1830f98ed9d93d4b5f6f34832356f/docs/templates/latex-brand/check_model.py}{简化 TLV 模型的有限输入对照检验}。Python 源码，提交 \texttt{a5c907d}，2026 年。
+\end{JSreferences}
+\end{document}

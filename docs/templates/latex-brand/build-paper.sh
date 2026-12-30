@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 dest="$PWD/build/specimen"
 mkdir -p "$dest/brand-assets"
-cp jiesheng{,-paper}.sty brand-palette.tex specimen.tex paper-figures.tex publication.{zh-CN,en}.tex paper-starter.tex "$dest/"
+cp jiesheng{,-paper}.sty brand-palette.tex specimen.tex paper-figures.tex chapters.{zh-CN,en}.tex publication.{zh-CN,en}.tex paper-starter.tex "$dest/"
 cp brand-assets/lockup.pdf "$dest/brand-assets/"
 python3 prepare_fonts.py "$dest"
 (

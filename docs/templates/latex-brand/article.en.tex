@@ -1,0 +1,32 @@
+\documentclass[11pt]{article}
+\usepackage[en]{jiesheng-report}
+\JSsetup{Termination of container decoding}{v0.8 Article specimen}
+\JSmetadata{When container decoding terminates}{A finite bound from the remaining length}{Jiesheng Codec}{30 December 2026}{bounded decoding, loop invariant, termination}
+\begin{document}
+\JSarticle
+\begin{JScompactabstract}
+A field can have an empty value. A decoder that advances only by the value length may stall on that field. We show that a decoder consuming at least two bytes per successful step takes at most half the initial remaining length in successful steps. This claim concerns termination only.
+\end{JScompactabstract}
+\section{Question and assumptions}
+Let $b$ be a byte string, $s$ the entry position and $e$ the exclusive parent end, with $0\le s\le e\le |b|$. The cursor $x$ starts at $s$. Each iteration exits or reads one field in finite time. A field contains one type byte, one length byte and $\ell$ value bytes.
+\begin{JSdefinition}[Remaining length]\label{def:r}
+For $s\le x\le e$, define the nonnegative integer $r(x)=e-x$.
+\end{JSdefinition}
+\section{Termination and bound}
+Commit when $x=e$. Fail if $e-x<2$ or if the declared length $\ell>e-x-2$. Evaluate the second check only after passing the first one.
+\begin{JStheorem}[Termination]\label{thm:stop}
+If each successful read updates the cursor to $x'=x+2+\ell$, the loop terminates after at most $\lfloor(e-s)/2\rfloor$ successful reads.
+\end{JStheorem}
+\begin{JSproof}
+Passing both checks gives $0\le\ell\le e-x-2$. By \JSref{Definition}{def:r},
+\begin{equation}\label{eq:decrease}
+ 0\le r(x')=r(x)-2-\ell\le r(x)-2 .
+\end{equation}
+Each advance consumes at least two bytes. After $k$ advances, the remaining length is between zero and $e-s-2k$. Thus $2k\le e-s$. Each iteration finishes in finite time and infinitely many advances are impossible. The loop terminates.
+\end{JSproof}
+\section{Counterexample and conclusion}
+\begin{JScounterexample}[Omitting the header]
+Set $b=$ \texttt{01 00}, $s=0$ and $e=2$. With the incorrect update $x'=x+\ell$, each iteration reads zero at the same position, violating~\eqref{eq:decrease}.
+\end{JScounterexample}
+The bound in \JSref{Theorem}{thm:stop} is tight. A sequence of $k$ empty values occupies $2k$ bytes and takes $k$ advances. The argument does not address uniqueness or error recovery.
+\end{document}

@@ -1,0 +1,32 @@
+\documentclass[11pt]{article}
+\usepackage[zh]{jiesheng-report}
+\JSsetup{容器解码的终止条件}{v0.8 短论文样张}
+\JSmetadata{容器解码的终止条件}{用剩余长度证明有限步终止}{Jiesheng Codec}{2026 年 12 月 30 日}{有界解码、循环不变量、终止性}
+\begin{document}
+\JSarticle
+\begin{JScompactabstract}
+可变长字段的值可以为空。若解码循环把值长度当作唯一的推进量，空值就可能让游标停在原处。本文从父区间的剩余长度出发，证明每轮至少消费两个字节时，循环成功推进的次数不超过初始剩余字节数的一半。该结论只涉及终止性。
+\end{JScompactabstract}
+\section{问题与前提}
+设 $b$ 为字节串，$s$ 为入口，$e$ 为父区间右端点，$0\le s\le e\le |b|$。游标 $x$ 从 $s$ 开始，每轮在有限时间内退出或读取一个字段。字段含一个类型字节、一个长度字节和 $\ell$ 个值字节。
+\begin{JSdefinition}[剩余长度]\label{def:r}
+当 $s\le x\le e$ 时，定义 $r(x)=e-x$。其值为非负整数。
+\end{JSdefinition}
+\section{终止性与上界}
+当 $x=e$ 时提交。若 $e-x<2$ 或读出的长度 $\ell>e-x-2$，立即退出并报错。第二项检查只在第一项通过后执行。
+\begin{JStheorem}[有限步终止]\label{thm:stop}
+假设每次读取成功都将游标更新为 $x'=x+2+\ell$。循环必然终止，且成功读取的字段数至多为 $\lfloor(e-s)/2\rfloor$。
+\end{JStheorem}
+\begin{JSproof}
+检查通过时，$0\le\ell\le e-x-2$。由\JSref{定义}{def:r}，
+\begin{equation}\label{eq:decrease}
+ 0\le r(x')=r(x)-2-\ell\le r(x)-2 .
+\end{equation}
+每次推进至少消耗两个字节。成功推进 $k$ 次后，剩余长度介于零和 $e-s-2k$ 之间。故 $2k\le e-s$。每轮在有限时间内结束，且无法无限次推进，所以循环终止。
+\end{JSproof}
+\section{反例和结论}
+\begin{JScounterexample}[漏计字段头]
+设 $b=$ \texttt{01 00}，$s=0$，$e=2$。若误把更新式写成 $x'=x+\ell$，则每轮都会从同一位置读出零长度，式~\eqref{eq:decrease} 不再成立。
+\end{JScounterexample}
+\JSref{定理}{thm:stop} 的上界可以达到。连续放置 $k$ 个空值字段恰好占用 $2k$ 字节，循环成功推进 $k$ 次。该论证不涉及解码唯一性或错误恢复。
+\end{document}

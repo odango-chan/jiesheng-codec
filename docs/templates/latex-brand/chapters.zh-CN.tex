@@ -1,0 +1,239 @@
+\subsection{字族与间距}
+中文用 Noto Sans CJK SC，西文用 Inter，代码用 \texttt{JetBrains Mono}，数学用 Latin Modern Math。正文两端对齐，段间留白，首行顶格。
+\begingroup\captionof{table}{字号、基线距与段落附加间距，单位为 pt。}\label{tab:type}
+\begin{JSdata}
+\begin{tabularx}{\linewidth}{Yrrrrl}
+\hline\rowcolor{jssuzhi}\JSth{角色}&\JSth{字号}&\JSth{行距}&\JSth{段前}&\JSth{段后}&\JSth{字重或用途}\\\hline
+\JScell{\ifdefined\JSmainmatter 短论文标题\else 文档标题\fi}&25&31&0&5&粗体\\\hline
+\JScell{一级标题}&18&23&16&8&粗体\\\hline
+\JScell{二级标题}&14&19&12&6&粗体\\\hline
+\JScell{三级标题}&12&17&8&4&粗体\\\hline
+\JScell{四级标题}&10.5&15.5&6&0&行内粗体\\\hline
+\JScell{正文、命题与证明}&10.5&15.5&0&4&常规\\\hline
+\JScell{表格、流程图节点}&10&15&0&0&常规或粗体\\\hline
+\JScell{代码}&9.5&13.5&0&0&等宽\\\hline
+\JScell{题注、页眉与页脚}&9&13&0&0&常规\\\hline
+\end{tabularx}\end{JSdata}\endgroup
+\subsubsection{标题如何连接论证}
+前三层标题编号，第四层只点明本段讨论的条件。独立章节可以从新页开始。连续的论证允许跨页，避免把长证明放入整块不可分页的边框。
+\paragraph{阅读顺序}先定义符号和前提，再给出命题。证明后列出反例、可复现实验和仍需验证的假设。
+
+\JSstrip{容量实测}{完全相同的 16,480 个非空白字符，按 200 段中文连续排版。0.6 版为 13 页，本版为 10 页。测试不含图表、标题或手动分页。可用 \texttt{measure.py} 复测。}
+\clearpage
+\section{色谱与图表}\label{palette}
+白底上苍黛、竹青和赭石的对比度分别为 8.89:1、3.27:1 和 3.59:1。竹青和赭石用于图形，小字换用深竹和沉赭。白底正文至少 4.5:1，必要图形与相邻底色至少 3:1。
+\begingroup\captionof{table}{基础色谱。局部衬底只用于表头、色阶与代码。}
+\begin{JSdata}
+\renewcommand{\tone}[4]{\rule[-6.5pt]{0pt}{19.5pt}\chip{#1}&\textbf{#2}&\texttt{\##3}&#4\\\hline}
+\begin{tabularx}{\linewidth}{@{}P{14mm}P{32mm}P{23mm}Y@{}}
+\palettehead{样本}{色名}{HEX}{用途}
+\tone{jscangdai}{苍黛}{344F4A}{标题、主线、浅底关键字}
+\tone{jszhuqing}{竹青}{789581}{次级节点与第三组数据}
+\tone{jszheshi}{赭石}{B47A55}{重点节点与第二组数据}
+\tone{jsmose}{墨色}{292E2B}{正文与深色代码底}
+\tone{jsyuebai}{月白}{F3F1E8}{色阶中点和局部衬底}
+\tone{jsqingci}{青瓷}{A5B9A5}{深底注释与顺序色阶}
+\tone{jszhusha}{朱砂}{B94E43}{失败状态与错误标记}
+\tone{jssuzhi}{素纸}{FAF9F3}{表头与浅色代码底}
+\tone{jsqinghui}{青灰}{D5DCD3}{弱分隔线与辅助网格}
+\tone{jswhite}{纯白}{FFFFFF}{页面、图片与图表画布}
+\tone{jssmoke}{烟灰}{5C6C65}{图注、页眉页脚、轴线}
+\tone{jshaiqing}{海青}{225D75}{链接、类型与函数名}
+\tone{jsshenzhu}{深竹}{496D57}{次级小字}
+\tone{jschenzhe}{沉赭}{915531}{强调文字与浅底字面量}
+\tone{jsshilan}{石蓝}{48789C}{需要第四组数据时启用}
+\tone{jssonglv}{松绿}{22604C}{通过与验证成功}
+\tone{jsqiuzong}{秋棕}{805310}{警告与风险提示}
+\tone{jsqianyu}{浅玉}{9DDECF}{深底关键字、宏与属性}
+\tone{jsxingse}{杏色}{FFC49A}{深底字符串、常量与数值}
+\tone{jstianqing}{天青}{AAD4FA}{深底类型与函数名}
+\end{tabularx}\end{JSdata}\endgroup
+\subsection{状态、系列与色阶}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}YY@{}}
+\statuscell{jssuccess}{通过}{字体已嵌入}&\statuscell{jsinfo}{信息}{使用标准间距}\\[4pt]
+\statuscell{jswarning}{警告}{标题过长}&\statuscell{jserror}{失败}{存在缺字}\\[4pt]
+\statuscell{jspending}{待验}{等待校对}&\statuscell{jsunknown}{未知}{未提供数据}
+\end{tabularx}\par}
+\newcommand{\fourth}{备选}
+\noindent\begin{minipage}{.455\linewidth}\scaleplot{主系列}{比较组}{辅助组}\end{minipage}\hfill
+\begin{minipage}{.48\linewidth}\small
+顺序\hfill\scaleup\par\vspace{10pt}
+差值\hfill\scaleout
+\end{minipage}
+\begingroup\captionof{figure}{苍黛、赭石、竹青依次使用，石蓝备用。色阶保留数值，差值显示正负号。超过四组优先拆图。}\endgroup
+\clearpage
+\section{表格、插图与数学排版}\label{fig}
+\subsection{框线和留白}
+表题在上，图题在下。普通表格省略竖线，位图和字段边界可以用完整网格。长表续页重复列名和单位。图框、节点与代码都用直角，图中已有边界时省略外框。
+\begingroup\captionof{table}{构件的默认尺寸，先列上下，再列左右，单位为 pt。}
+\begin{JSdata}
+\begin{tabularx}{\linewidth}{Yrl}
+\hline\rowcolor{jssuzhi}\JSth{构件}&\JSth{内边距或净距}&\JSth{线宽}\\\hline
+\JScell{表格单元格}&3 × 6&横线 0.75\\\hline
+\JScell{流程节点}&3 × 6&轮廓 1.5\\\hline
+\JScell{节点间距}&18&连线 1\\\hline
+\JScell{图框与代码正文}&9 × 9&外框 0.75\\\hline
+\JScell{代码标题}&3 × 9&底线 0.75\\\hline
+\end{tabularx}\end{JSdata}\endgroup
+\subsection{区分判断、分支与回路}
+主路径从左到右，判断框用赭石并写出谓词。分支在线旁标明“是”或“否”。失败用虚线框和明确的动作，循环从外侧返回。缩小图形时保留边上的文字，必要时拆图。见\JSfig{flow}。
+\subsection{公式、命题与证明}
+变量用斜体，算子名与单位用正体。短关系如 $s\le x\le e$ 随文排。独立公式居中，编号靠右。多行推导按关系符对齐，同一步推导只给一个编号。行间公式上下各留约 5 pt。
+\begin{equation}\label{eq:space}
+\begin{aligned}
+H_{\mathrm{text}} &= 297\,\mathrm{mm}-23\,\mathrm{mm}-21\,\mathrm{mm} =253\,\mathrm{mm},\\
+W_{\mathrm{text}} &= 210\,\mathrm{mm}-2\times20\,\mathrm{mm} =170\,\mathrm{mm}.
+\end{aligned}
+\end{equation}
+定义、引理、定理、推论与反例按节共用一个编号序列。公式、表和图各自计数，引用时保留对象名。证明以沉赭色“证明”起笔，末尾用空心方块收束。正文和数学符号均用墨色。
+\subsection{代码与印刷}
+浅底用于印刷，深底用于屏幕。关键字加粗，函数与类型用蓝色，常量和字符串用暖色，注释用斜体。两种模式下最小文字对比度分别为 5.26:1 和 6.63:1。
+\begin{JSCode}[language=Python,emph={remaining}]{Python\quad / \quad \JStext{素纸}{Paper}}
+def remaining(x, e):
+    return e - x  # bytes inside the parent
+\end{JSCode}
+\begin{JSNight}[language=Python,emph={remaining}]{Python\quad / \quad \JStext{墨色}{Ink}}
+def remaining(x, e):
+    return e - x  # bytes inside the parent
+\end{JSNight}
+\subsection{从引用回到证据}
+把标签放在编号对象上。正文说明引用的目的。例如，\JSref{定理}{thm:total} 回答解码何时成功，\JSref{证明义务}{po:atomic} 说明失败时如何处理，\JStab{tab:cases} 给出可重放的输入。三者的验证范围不同。
+\clearpage
+\section{父容器边界内的 TLV 解码}\label{model}
+\JSstrip{验证问题}{即使缓冲区后面还有字节，解码器能否保证只读取当前容器？如果最后一项不完整，调用方会不会收到前面已读出的字段？}
+以下模型只讨论一类简化的 TLV 序列。每项由一个类型字节、一个长度字节和若干值字节组成。所有类型都可接受。允许空值、重复类型和空序列。这里的证明只覆盖该模型。
+\subsection{输入与可见状态}
+\begin{JSdefinition}[\JStext{有效区间}{Valid interval}]\label{def:interval}
+设 $b$ 为不可变字节串，$s$ 和 $e$ 为自然数且 $0\le s\le e\le |b|$。父容器占用半开区间 $[s,e)$，内部游标 $x$ 初值为 $s$。切片 $b[i:j]$ 含位置 $i$，不含 $j$。
+\end{JSdefinition}
+
+外部接口只有两种结果。成功返回有序的字段列表与结束位置 $e$。失败只返回错误与入口位置 $s$。临时列表 $A$ 对调用方不可见。假设内存充足，且所有偏移量都能表示。
+\begin{JSdefinition}[\JStext{线缆表示}{Wire representation}]\label{def:enc}
+记 $\langle n\rangle$ 为数值 $n$ 的单字节表示，$\Vert$ 表示拼接。对于 $0\le t\le255$、$0\le |v|\le255$ 的字段，定义
+\begin{equation}\label{eq:enc}
+ E(t,v)=\langle t\rangle\Vert\langle |v|\rangle\Vert v,\qquad
+ E(A)=E(t_1,v_1)\Vert\cdots\Vert E(t_{|A|},v_{|A|}),\qquad E([\,])=\varepsilon .
+\end{equation}
+\end{JSdefinition}
+\subsection{先检查头，再取长度}
+每轮先判断 $x=e$，相等就提交。否则，按下列顺序检查。仅当第一行成立时才读取第二行的长度字节，第二行成立后才计算 $q$。
+\begin{equation}\label{eq:guard}
+\begin{aligned}
+r &= e-x,                 & r &\ge 2,\\
+\ell &= b_{x+1},          & \ell &\le r-2,\\
+q &= x+2+\ell,            & v &= b[x+2:q].
+\end{aligned}
+\end{equation}
+\begin{minipage}{\linewidth}
+\begin{JSframe}\centering\JSflow\end{JSframe}
+\captionof{figure}{每轮只处理一项。两个失败出口都丢弃临时列表并恢复入口位置。}\label{flow}
+\end{minipage}
+\paragraph{实现约束}式~\eqref{eq:guard} 使用减法检查剩余空间。先算 $x+2+\ell$ 再检查上界，在定宽整数上可能先发生溢出。若 $e$ 可表示且两个检查通过，所有非负中间和都不超过 $e$。
+\subsection{成功与失败的分界}
+成功读取一项只会向 $A$ 追加 $(b_x,v)$ 并更新 $x$。若 $x<e$，继续执行\JSfig{flow}。空值仍消耗两个头字节。余下一个字节时无法构成头，整个序列失败。
+
+\paragraph{可见结果}用 $D(b,s,e)$ 表示解码结果。成功保留字段顺序与重复次数，失败不携带局部列表。
+\begin{equation}\label{eq:result}
+D(b,s,e)=\begin{cases}
+(\mathrm{ok},A,e) & \text{到达提交点},\\
+(\mathrm{err},s) & \text{任一检查失败}.
+\end{cases}
+\end{equation}
+\Needspace{11\baselineskip}
+\section{从局部检查到整体性质}\label{proof}
+先证明单步读取安全且向前推进，再说明循环如何覆盖整个容器。最后单独讨论失败的可见效果。
+\begin{JSlemma}[\JStext{单步边界}{One-step bound}]\label{lem:step}
+若 $s\le x<e$ 且式~\eqref{eq:guard} 的两个检查通过，则本步所有读取都在 $[x,e)$ 内，且 $x+2\le q\le e$。
+\end{JSlemma}
+\begin{JSproof}
+由 $r\ge2$ 得 $x+1<e$，故类型和长度可读。长度是无符号字节，且 $\ell\le r-2$，因此
+\begin{equation}\label{eq:bound}
+ x+2 \le x+2+\ell \le x+2+(e-x-2)=e .
+\end{equation}
+值区 $[x+2,q)$ 落在父区间内。即使 $\ell=0$，游标也至少前进两字节。
+\end{JSproof}
+\begin{JSinvariant}[\JStext{前缀恰好覆盖}{Exact prefix}]\label{inv:cover}
+每轮开始时，临时字段列表按原顺序恰好表示已经消费的前缀。
+\begin{equation}\label{eq:inv}
+ s\le x\le e,\qquad E(A)=b[s:x],\qquad
+ x-s=\sum_{i=1}^{|A|}(2+|v_i|).
+\end{equation}
+\end{JSinvariant}
+\begin{JSproof}
+初始时 $A$ 为空且 $x=s$，空和为零。假设式~\eqref{eq:inv} 成立。记 $A'$ 为本轮追加一项后的列表。由\JSref{引理}{lem:step} 和式~\eqref{eq:enc}，
+\begin{equation}\label{eq:join}
+\begin{aligned}
+ E(A') &= E(A)\Vert E(b_x,b[x+2:q])\\
+       &= b[s:x]\Vert b[x:q] = b[s:q].
+\end{aligned}
+\end{equation}
+游标与总长度都增加 $2+\ell$，故更新后等式仍成立。失败路径不再进入循环。
+\end{JSproof}
+\begin{JStheorem}[\JStext{终止与精确解码}{Termination and exact decoding}]\label{thm:total}
+对任一有效区间，解码必终止。它成功当且仅当存在合法列表 $A$ 使 $E(A)=b[s:e]$。成功时该列表唯一，最终游标为 $e$。
+\end{JStheorem}
+\begin{JSproof}
+\textbf{终止。}取自然数 $e-x$ 为递减量。每次回到循环头至少减少 2，因此成功读取的项数不超过 $\lfloor(e-s)/2\rfloor$。检查失败立即退出。
+
+\textbf{必要性。}提交点满足 $x=e$。将其代入式~\eqref{eq:inv}，得到 $E(A)=b[s:e]$。
+
+\textbf{充分性与唯一性。}对合法列表的项数归纳。空表只编码为空串，任何非空表至少有两个字节。非空时前两个字节唯一给出类型和长度。合法性保证两个检查通过，随后 $\ell$ 个字节唯一给出值，下一项起点只能是 $q$。对余下列表应用归纳假设即可。
+\end{JSproof}
+\begin{JScorollary}[\JStext{外部字节无关性}{Independence from surrounding bytes}]\label{cor:outside}
+固定 $s,e$。两个有效输入若在 $[s,e)$ 内逐字节相同，则返回的字段或错误及可见游标相同。
+\end{JScorollary}
+\begin{JSproof}
+成功时由\JSref{定理}{thm:total} 的唯一性得到结论。失败时两个输入都没有合法分解，按式~\eqref{eq:result} 返回相同错误和 $s$。
+\end{JSproof}
+\begin{JSobligation}[\JStext{失败原子性}{Atomic failure}]\label{po:atomic}
+每个失败出口都必须满足可见游标仍为 $s$，并且没有发布临时字段。
+\end{JSobligation}
+\begin{JSproof}
+在本模型中，只有 $x=e$ 执行提交。其余步骤只修改局部变量。头不足和值越界都直接返回错误与 $s$，且不暴露 $A$。如果实现引入外部回调，这一步需要重新证明。
+\end{JSproof}
+
+\begin{JScorollary}[双向往返]\label{cor:roundtrip}
+合法列表编码再解码保持字段顺序、重复次数和值。成功解码再编码精确重建父区间内的字节。
+\end{JScorollary}
+\begin{JSproof}
+取 $b=E(A)$，以 $[0,|b|)$ 为区间。\JSref{定理}{thm:total} 保证成功且解唯一。反方向将提交条件 $x=e$ 代入式~\eqref{eq:inv} 即得。若另行归一化重复字段，第一条结论可能失效。
+\end{JSproof}
+\Needspace{11\baselineskip}
+\section{反例与可复现检验}\label{tests}
+\begin{JScounterexample}[\JStext{误用缓冲区末尾}{Using the buffer end}]\label{bad:limit}
+取 $s=0$，$e=3$，输入为 \texttt{01 02 AA BB}。长度声明为 2，父容器内实际只剩 1 字节。若按 $|b|$ 检查，解码器会把容器外的 \texttt{BB} 读入值区。
+\end{JScounterexample}
+\begin{minipage}{\linewidth}
+\centering\JSbytes\par
+\captionof{figure}{上方为偏移量与字段角色。赭石竖线标出不可跨越的右端点。}\label{bytes}
+\end{minipage}
+\subsection{从公式核对执行顺序}
+以下函数来自随附的 \texttt{check\_model.py}。变量 $p$ 表示当前 $x$。返回 \texttt{None} 表示本项失败，外层循环负责恢复入口位置。
+\begin{JSCode}[language=Python,emph={step}]{Python\quad / \quad \JStext{单步读取}{Single step}}
+def step(b, p, e):
+    if e - p < 2:
+        return None
+    size = b[p + 1]
+    if size > e - p - 2:
+        return None
+    q = p + 2 + size
+    return (b[p], b[p + 2:q]), q
+\end{JSCode}
+\begin{minipage}{\linewidth}
+\begingroup\captionof{table}{边界用例。入口均为零，失败时无可见字段。}\label{tab:cases}
+\begin{JSdata}
+\begin{tabularx}{\linewidth}{lrrY}
+\hline\rowcolor{jssuzhi}\JSth{输入（十六进制）}&\JSth{$e$}&\JSth{返回位置}&\JSth{结果与原因}\\\hline
+\JScell{\texttt{01 00}}&0&0&成功，父区间为空\\\hline
+\JScell{\texttt{01 00}}&2&2&成功，单个空值\\\hline
+\JScell{\texttt{01 01 7F 02 00}}&5&5&成功，两项恰好覆盖\\\hline
+\JScell{\texttt{01 02 AA BB}}&3&0&失败，值越过父边界\\\hline
+\JScell{\texttt{01 00 02}}&3&0&失败，第二项头不完整\\\hline
+\end{tabularx}\end{JSdata}\endgroup
+\end{minipage}
+\subsection{有限枚举与证明范围}
+按字母表 $\{0,1,2\}$ 枚举长度 0 至 7 的全部 $\sum_{k=0}^{7}3^k=3\,280$ 个串。独立判定器枚举切分点，用每段的实际长度核对声明值。每串先单独解码，再加一个前缀字节和三个尾随字节，平移父区间后重试。
+
+按原串计，1,102 个成功，2,178 个失败。两种布局共 6,560 次执行，结果均与判定器一致。成功项重新编码后与原串相同。运行 \texttt{python3 check\_model.py} 可复现。
+
+\paragraph{证据边界}上述定理是针对简化模型的手工证明。有限枚举没有覆盖完整字节域。实际 NAS 编码变体、资源预算、错误优先级和生产实现的等价性仍需分别论证。

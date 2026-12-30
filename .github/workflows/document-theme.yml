@@ -26,6 +26,8 @@ jobs:
         run: PATH=/usr/bin:$PATH bash build.sh
       - name: Check publication layout and proof pagination
         run: PATH=/usr/bin:$PATH bash build.sh paper
+      - name: Check report front matter, citations and long contents
+        run: PATH=/usr/bin:$PATH bash build.sh report
       - uses: actions/upload-artifact@v4
         with:
           name: jiesheng-theme
@@ -33,4 +35,6 @@ jobs:
             docs/templates/latex-brand/build/specimen/theme.*.pdf
             docs/templates/latex-brand/build/specimen/publication.*.pdf
             docs/templates/latex-brand/build/specimen/paper-starter.pdf
+            docs/templates/latex-brand/build/specimen/report.*.pdf
+            docs/templates/latex-brand/build/specimen/article.*.pdf
           if-no-files-found: error

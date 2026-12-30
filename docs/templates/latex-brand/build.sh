@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+if [[ ${1:-} == report ]]; then exec bash build-report.sh; fi
 if [[ ${1:-} == paper ]]; then exec bash build-paper.sh; fi
 if [[ ${1:-} == archive ]]; then exec bash build-archive.sh; fi
 dest="$PWD/build/specimen"

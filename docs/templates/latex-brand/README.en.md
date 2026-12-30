@@ -2,6 +2,18 @@
 
 [中文版](README.md)
 
+## Reports and articles 0.8
+
+The [report](report.en.tex) and [short article](article.en.tex) share one package. The report reuses the 0.7 body. The article studies decoder termination. Both have separate Chinese source files.
+
+Install the dependencies below and run `PATH=/usr/bin:$PATH bash build.sh report`. Outputs appear under `build/specimen/`. Choose the prefix `report` or `article` and the locale `zh-CN` or `en`. The command also tests a multi-page table of contents and the transition to body numbering. Run XeLaTeX three times on your own documents to resolve contents, citations and references.
+
+- Load `\usepackage[en]{jiesheng-report}` or `[zh]`. Set `\JSsetup{short title}{edition}` followed by `\JSmetadata{title}{subtitle}{author}{date}{keywords}`. The example credits the project. Set authorship to reflect actual contributions before release.
+- For a report, use `\JSreportcover`, the `JSabstract` environment, optional `\JSfrontblock{Notation}`, `\JScontents` and `\JSmainmatter` in order. The cover has no printed number. Roman front matter precedes body page 1. Disable the vector artwork with `\renewcommand{\JScoverart}{}`.
+- For an article, use `\JSarticle`, then `JScompactabstract`, then the body. Keywords come from metadata. Keep continuous numbering.
+- Contents list two levels automatically. Use `\appendix`, add `\bibitem` entries in `JSreferences` and cite with `\cite`. The sample references the earlier guide and model code. Include the sources for readers without repository access.
+- Edit `chapters.en.tex` and `chapters.zh-CN.tex` together for shared guide changes. For new work, copy a specimen and replace the body. Keep master sources outside the generated directory. Check target journal requirements separately.
+
 ## Publication profile 0.7
 
 The [Chinese](publication.zh-CN.tex) and [English](publication.en.tex) editions start with three sections of typography rules. Sections 4–6 give a small TLV model and flowchart, a manual proof, counterexamples and finite checks. The example makes no claims of machine verification or NAS conformance.

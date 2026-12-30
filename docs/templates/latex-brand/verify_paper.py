@@ -12,7 +12,7 @@ palette=dict(re.findall(r'\\definecolor\{(\w+)\}\{HTML\}\{(\w+)\}', (root/'brand
 for lang in ['zh-CN','en']:
     base='publication.'+lang
     pdf=base+'.pdf'
-    src=(folder/(base+'.tex')).read_text()
+    src=(folder/('chapters.'+lang+'.tex')).read_text()
     assert inspect.getsource(check_model.step).strip() in src
     assert len(palette)==20 and dict(re.findall(r'\\tone\{(\w+)\}\{[^}]+\}\{(\w+)\}',src))==palette
     assert re.search(r'Page size:\s+595\.\d+ x 841\.\d+ pts',run('pdfinfo',pdf))
