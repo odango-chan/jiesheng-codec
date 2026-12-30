@@ -1,10 +1,19 @@
-name: NAS Registry projection
+name: NAS repetition and incomplete paths
 on:
   push:
     branches: [audit/nas-pb-defaults-20261229]
 permissions:
   contents: read
 jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: odango-chan/nas-codec
+          ref: 3cadb1057beb3359c482086eae0d3fa986ab2e21
+          persist-credentials: false
+      - run: git grep -nE 'checkIEExecutable|checkRuleExecutable|ErrIncompleteRule' -- '*.go' ':!*_test.go'
   relations:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

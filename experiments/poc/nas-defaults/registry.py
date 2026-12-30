@@ -240,7 +240,11 @@ def inspect(out):
                 if o.HasExtension(ext) and (rid:=getattr(o.Extensions[ext],prop)):
                     assert res.layouts[m.full_name]==rid
                     owners[rid].append(m.name+'@'+prop)
-        if f.GetOptions().HasExtension(res.common.SIZE):
+        if f.label==f.LABEL_REPEATED:
+            assert f.message_type
+            meta=n.NasFieldMetadata.FromString(bytes.fromhex(norm[f.full_name]))
+            assert (meta.repetition==n.NAS_IE_REPETITION_REPEATED_REQUIRED)==f.GetOptions().HasExtension(res.common.SIZE)
+            print('REPEATED',f.full_name,meta.repetition,meta.element_layout_rule_id,meta.count_source_field)
             cls=mf.GetMessageClass(m) if hasattr(mf,"GetMessageClass") else mf.MessageFactory().GetPrototype(m)
             for length in (0,1,2):
                 x=cls()
@@ -252,7 +256,7 @@ def inspect(out):
                 y=cls.FromString(x.SerializeToString())
                 assert len(getattr(y,f.name))==length
                 probes+=1
-    assert probes==102 and len(owners)==150 and sum(map(len,owners.values()))==151
+    assert probes==282 and len(owners)==150 and sum(map(len,owners.values()))==151
     print('LIST-PB',probes)
     print('TYPE-JOINS',len(owners),sum(map(len,owners.values())))
     edges=[]
