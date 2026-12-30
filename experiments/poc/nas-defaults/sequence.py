@@ -39,7 +39,7 @@ if mode=='migrate':
     write_registry(M,re.sub(r'^  rules \{\n[\s\S]*?^  \}\n',strip,read_registry(L),flags=re.M))
     assert len(removed)==205
     compile_j(M)
-sys.path.insert(0,str(M/'gen'))
+sys.path.insert(0,str((T if mode=='verify' else M)/'gen'))
 from nascodec.v1 import nas_options_pb2 as n
 import nas_compact_pb2 as c,nas_links_pb2 as links,nas_scalar_pb2 as scalar
 ds=desc(M)
@@ -132,7 +132,7 @@ def migrate():
             if t=='DISCRIMINATOR_OCTET':facts.append(site+'tag8');continue
             f=fields.get((o,k))
             if g and prev and prev[0]==g and (prev[1]==predkey(o,k))==pending:
-                facts.append(site+(' separate' if pending else ' joint'))
+                facts.append(site+('separate' if pending else 'joint'))
             pending=False;prev=(g,predkey(o,k))
             if s.shares_discriminator_octet:facts.append(site+'shared')
             if s.octets:facts.append(site+'size '+str(s.octets))
@@ -273,6 +273,7 @@ def verify():
             for f in m.field:
                 f.ClearField('options')
                 f.options.Extensions[n.nas].ParseFromString(bytes.fromhex(norm[P+m.name+'.'+f.name]))
+    assert b.IsInitialized()
     (T/'gen/native.pb').write_bytes(b.SerializeToString())
     def meta(ds):
         out={}

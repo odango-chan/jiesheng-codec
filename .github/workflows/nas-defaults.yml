@@ -61,6 +61,7 @@ jobs:
           /usr/bin/python3 -u "$P/sequence.py" trial migrate
           /usr/bin/python3 -u "$P/sequence.py" trial build
           /usr/bin/python3 -u "$P/sequence.py" trial verify
+          /usr/bin/python3 -u "$P/counterexamples.py" trial
       - name: Publish declarations and stubs
         if: always() && hashFiles('trial/G/gen/bits.json') != ''
         uses: actions/upload-artifact@v6
@@ -290,6 +291,8 @@ jobs:
             trial/native.log
             trial/load.log
             trial/rel.log
+            trial/mt.log
+            trial/*.policy
             trial/*.extra
             trial/*-necessary6.log
             trial/*Coord.log
