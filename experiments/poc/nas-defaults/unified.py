@@ -106,6 +106,10 @@ extend google.protobuf.FileOptions { repeated Domain DOMAIN = 58207; }
     def sizes(t):
         sources=sum((t/(f+'.in')).stat().st_size for f in files)
         return sources,(t/'registry.in').stat().st_size,sources+(t/'registry.in').stat().st_size,sum(p.stat().st_size for p in (t/'schema').glob('*.proto')),(t/'gen/all.pb').stat().st_size
+    if h.name=='L':
+        print('L-COST',sizes(path/'J'),sizes(h),flush=True)
+        subprocess.run([sys.executable,'-u',str(Path(__file__).with_name('registry.py')),str(out),'L'],check=True)
+        return
     print('J-COST',sizes(g),sizes(h),flush=True)
     print('J-DOMAINS',domains)
     subprocess.run([sys.executable,'-u',str(Path(__file__).with_name('registry.py')),str(out),'J'],check=True)

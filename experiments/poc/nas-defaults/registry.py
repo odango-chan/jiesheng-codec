@@ -19,7 +19,7 @@ def catalog(pairs):
         key=symbol(rid,kind)
         if rid in names or key in names.values(): raise ValueError(rid)
         names[rid]=key
-    assert len(names)==833
+    assert len(names) in (823,833)
     rank=sorted(names.values(),key=lambda x:(not x.startswith(('D_','L_')),x))
     return names,{k:i for i,k in enumerate(rank,1)}
 
@@ -165,14 +165,16 @@ def inspect(out):
     rules=nas_rules_pb2.DESCRIPTOR.GetOptions().Extensions[n.nas_file].rules
     labels={r.id:n.NasRuleKind.Name(r.kind).removeprefix('NAS_RULE_KIND_') for r in rules}
     names,rank=catalog(labels.items())
-    assert len(rules)==len(labels)==833
+    bare=out.parent.name=='L'
+    total=823 if bare else 833
+    assert len(rules)==len(labels)==total
     assert dict(c.Rules.Key.items())==dict(rank,NO_RULE=0)
     fields={m.name+'#'+str(f.number):f for fn in base.files
             for m in importlib.import_module(fn[:-6]+'_pb2').DESCRIPTOR.message_types_by_name.values() for f in m.fields}
     assert len(fields)==1930
     table={v:k for k,v in names.items()}
     rows=l.DESCRIPTOR.GetOptions().Extensions[l.ROW]
-    assert len(rows)==833 and {r.key for r in rows}==set(rank.values())
+    assert len(rows)==total and {r.key for r in rows}==set(rank.values())
     sites={}
     for row in rows:
         for t in row.target:
@@ -183,7 +185,7 @@ def inspect(out):
     if out.parent.name=='H':
         from domains import derive
         domains=derive(fields,rules,l,c,n,out)
-    if out.parent.name in ('I','J'):
+    if out.parent.name in ('I','J','L'):
         from objects import derive
         domains=derive(fields,rules,l,c,n,out)
     class Resolve(b.Resolve):
@@ -224,7 +226,17 @@ def inspect(out):
                 u.update(domains[key])
             return role,u
     res=Resolve()
-    packed.inspect(out,'G',res)
+    if bare:
+        res.rule_total=total
+        base.inspect(out,True,res)
+        norm={}
+        for key,v in json.loads((out/'result.json').read_text())[3].items():
+            a=n.NasFieldMetadata.FromString(bytes.fromhex(v))
+            if a.HasField('bit_octet') and a.HasField('bit_width') and not a.HasField('bit_msb'):a.bit_msb=8
+            assert not a.placement_rule_id and not a.variable_position
+            norm[key]=a.SerializeToString(deterministic=True).hex()
+        (out/'norm.json').write_text(json.dumps(norm))
+    else:packed.inspect(out,'G',res)
     assert res.targets_seen==set(sites)
     print('JOINED G',res.audit,res.added)
     norm=json.loads((out/'norm.json').read_text())
@@ -291,11 +303,11 @@ def inspect(out):
     print('REGISTRY',len(names),len(edges),len(set((a,z) for a,p,z in edges)),sum(map(len,direct.values())),Counter(labels[r] for r in names if not direct[r]))
     assert len(edges)==300 and len(set((a,z) for a,p,z in edges))==291
     roots={rid for rid in names if direct[rid] or owners[rid]}
-    assert len(roots)==819 and roots|{t for r,p,t in edges if r in roots}==set(names)
+    assert len(roots)==total-14 and roots|{t for r,p,t in edges if r in roots}==set(names)
     for rid in names:
         reduced=set(names)-{rid}
         assert not roots.issubset(reduced) or any(r in reduced and t not in reduced for r,p,t in edges)
-    assert sum(len(x) for x in direct.values())==858
+    assert sum(len(x) for x in direct.values())==(831 if bare else 858)
     print('CLOSURE missing-row witnesses',len(names))
     # Same PB type and same kind cannot detect a misplaced external contract.
     field=fields['Abba#1']

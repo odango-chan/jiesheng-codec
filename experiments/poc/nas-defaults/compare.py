@@ -68,7 +68,7 @@ def observations(candidate, files, adapter=None):
             key=(a.message_type_code,a.message_name,a.primary_iei,a.iei_width_bits)
             assert key not in alias
             alias[key]=(a.alternate_iei,r.id)
-    assert (len(rules),len(targets),len(alias))==(833,489,8)
+    assert (len(rules),len(targets),len(alias))==(getattr(adapter,'rule_total',833),489,8)
     projection, sites = {}, {}
     if candidate:
         import nas_compact_pb2 as c

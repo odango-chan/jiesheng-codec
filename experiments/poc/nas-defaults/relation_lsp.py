@@ -131,7 +131,7 @@ def buf(root,k):
             if m and m[1] in types:
                 tgt,idx=types[m[1]]
                 test('site' if re.search(r'form: |\(NAS\.[MCO]\)(?:\.| = )(?!INNER)[A-Z]',line) else 'type',m.start(1),m[1],tgt,idx)
-            if k in 'XYZKGHIJ':
+            if k in 'XYZKGHIJL':
                 lib=path/'nas_compact.proto'
                 def exact(group,match,src,marker):
                     first=cache[src].index(marker)
@@ -148,7 +148,7 @@ def buf(root,k):
             if public:
                 lib=path/'nas_scalar.proto'
                 test('public',public.start(1),public[1],lib)
-                if k in 'XYZKGHIJ':
+                if k in 'XYZKGHIJL':
                     for param in re.compile(r'(?:\.| )([a-z]\w*)(?:: | = )').finditer(line.split(', (NAS.')[0],public.end()):
                         exact('parameter',param,lib,'message Size {' if public[1]=='SIZE' else 'message WireSpec {')
                 else:
@@ -170,14 +170,14 @@ def buf(root,k):
                     test('key',line.index('[(NAS.')+6+a.start(1),a[1])
             form=re.search(r'(?:form: |\(NAS\.[MCO]\)(?:\.| = ))([A-Z][A-Z_4]+|V)\b',line)
             if form and form[1]!='INNER': test('form',form.start(1),form[1])
-    if k in 'GHIJ':
+    if k in 'GHIJL':
         p=path/'nas_links.proto'
         c.opens(p,'protobuf')
         lib=path/'nas_compact.proto'
         for i,line in enumerate(cache[p]):
             m=re.search(r'key: ([A-Za-z_]\w*)',line)
             if m: exact('row',m,lib,'  enum Key {')
-        assert counts['row-hit']==833 and counts['symbol-hit']==0
+        assert counts['row-hit']==(823 if k=='L' else 833) and counts['symbol-hit']==0
     c.close()
     print('LSP',k,'buf',dict(counts),flush=True)
     if k=='K': assert counts['symbol-hit']==119 and counts['default-hit']==4

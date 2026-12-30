@@ -94,7 +94,7 @@ def derive(fields,rules,lib,c,n,out,check=True):
     for a in lib.DESCRIPTOR.GetOptions().Extensions[lib.DOMAIN]:
         assert a.group in groups and a.group not in domain
         domain[a.group]=a
-    unified=out.parent.name=='J'
+    unified=out.parent.name in ('J','L')
     assert len(domain)==(13 if unified else 9) and len(groups)==35
     parents=defaultdict(set)
     for f in fields.values():
