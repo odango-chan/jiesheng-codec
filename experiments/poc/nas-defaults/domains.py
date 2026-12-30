@@ -77,7 +77,9 @@ extend google.protobuf.FileOptions { repeated Domain DOMAIN = 58207; }
     def stubs(k):
         return {(n,node.name):ast.dump(node) for n in files for node in ast.parse((path/k/'gen'/(n[:-6]+'_pb2.pyi')).read_text()).body if isinstance(node,ast.ClassDef)}
     assert data('R','norm.json')==data('H','norm.json')
-    assert data('H','result.json')[:5]==data('G','result.json')[:5]
+    a,b,c=[data(x,'result.json') for x in 'HGR']
+    assert a[:3]==c[:3] and a[4]==c[4] and a[3:]==b[3:]
+    assert sum(v!=b[2][k] for k,v in a[2].items())==10
     assert data('G','bits.json')==data('H','bits.json')
     assert stubs('R')==stubs('H')
     print('H-EQUAL',len(stubs('H')),len(data('H','norm.json')))

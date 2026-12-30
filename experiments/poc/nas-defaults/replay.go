@@ -155,6 +155,7 @@ func main() {
    checkEncode(n,pb,"same-input",wire)
   }
  }
+ if path:=os.Getenv("POLICY");path!=""{fixture(b,path);return}
  if os.Getenv("JOINT")=="1" {
    cases,err:=os.Open(os.Getenv("JOINTFILE"));must(err); defer cases.Close()
    inputs,err:=csv.NewReader(cases).ReadAll();must(err)
@@ -241,4 +242,59 @@ func main() {
  sort.Strings(keys)
  for _,k:=range keys {fmt.Println("POPULATED",k)}
  fmt.Println("REPLAY",len(rows)-1,len(unique),len(seen),counters)
+}
+
+// Audited Profile rules on typed PB values. Not a change to the Go reference.
+func reserved(m protoreflect.Message) string {
+ name:=string(m.Descriptor().Name())
+ read:=func(k protoreflect.Name) int {return int(m.Get(m.Descriptor().Fields().ByName(k)).Enum())}
+ switch name {
+ case "QosRule": if x:=read("rule_operation_code"); x==0 || x==7{return name}
+ case "RemoteUeProtocolAndAddressInformation": if x:=read("protocol_used"); x==3 || x==6 || x==7{return name}
+ case "Ipv4v6ConnectionInformation": if read("ipv6_address_or_prefix_presence")==3{return name}
+ }
+ why:=""
+ m.Range(func(f protoreflect.FieldDescriptor,v protoreflect.Value)bool{
+  if f.Message()==nil{return true}
+  if f.IsList(){l:=v.List();for i:=0;i<l.Len()&&why=="";i++ {why=reserved(l.Get(i).Message())}} else {why=reserved(v.Message())}
+  return why==""
+ })
+ return why
+}
+func safeSend(a *nas.Schema,m proto.Message)([]byte,string){
+ if why:=reserved(m.ProtoReflect());why!=""{return nil,"reserved-"+why}
+ return enc(a,m.ProtoReflect().Descriptor().FullName(),marshal(m))
+}
+func scopedReceive(m proto.Message)(proto.Message,string) {
+ clone:=proto.Clone(m)
+ x:=clone.ProtoReflect()
+ roles:=map[protoreflect.Name][]protoreflect.Name{
+ "PduSessionModificationRequest":{"requested_qos_rules","non_3gpp_device_information"},
+ "RemoteUeReport":{"remote_ue_context_connected","remote_ue_context_disconnected"}}
+ changed:=""
+ for _,k:=range roles[x.Descriptor().Name()]{
+   fd:=x.Descriptor().Fields().ByName(k)
+   if x.Has(fd)&&reserved(x.Get(fd).Message())!=""{x.Clear(fd);changed+=string(k)}
+ }
+ return clone,changed
+}
+func fixture(a *nas.Schema,path string){
+ f,e:=os.Open(path);must(e);defer f.Close()
+ rows,e:=csv.NewReader(f).ReadAll();must(e)
+ unwrap:=func(s string)[]byte{b,e:=hex.DecodeString(s);must(e);return b}
+ for _,r:=range rows[1:]{
+  for i:=2;i<=3;i++{
+    wire:=unwrap(r[i]); expected:=unwrap(r[4]);if i==2{expected=expected[:4]}
+    d,e:=a.Decode(wire,nas.DecodeOptions{});must(e)
+    orig:=marshal(d.Message)
+    if out,why:=safeSend(a,d.Message);len(out)!=0||why!="reserved-"+r[0]{panic(r)}
+    clean,changed:=scopedReceive(d.Message)
+    if changed!=r[5]||!bytes.Equal(orig,marshal(d.Message)){panic(r)}
+    ctrl,e:=a.Decode(expected,nas.DecodeOptions{});must(e)
+    if !bytes.Equal(marshal(clean),marshal(ctrl.Message)){panic(fmt.Sprintf("mismatch %v",r))}
+    sent,why:=safeSend(a,clean)
+    if why!=""||!bytes.Equal(sent,expected){panic(fmt.Sprintf("send %v %s %x",r,why,sent))}
+    fmt.Printf("H-FIX %s %s %d %s %x %x\n",r[0],r[1],i,changed,wire,sent)
+  }
+ }
 }

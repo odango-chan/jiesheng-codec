@@ -113,10 +113,17 @@ jobs:
             grep -E '^OBS flow ' "../$mode.log"
           done
           /usr/bin/python3 -u "../../$P/verdict.py" ..
+          /usr/bin/python3 -u "../../$P/open_rows.py" ..
+          JOINT=1 JOINTFILE=../H/gen/open.csv ../comparew ../R/gen/all.pb ../H/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../open.log
+          grep '^JOINT-RG' ../open.log
+          awk '/^OBS /{split($4,a,"/");print $2,a[1]}' ../open.log | sort | uniq -c
+          grep '^OBS t6-control' ../open.log
           for kind in G H; do
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
           done
+          POLICY=../H/gen/policy.csv ../comparew ../R/gen/all.pb ../H/gen/go.pb ../corpus/testdata/nas-codec/samples.csv | tee ../policy.log
+          test "$(grep -c '^H-FIX ' ../policy.log)" -eq 30
       - name: Isolate two list domains outside equivalence
         run: |
           cd trial/reference
@@ -179,3 +186,6 @@ jobs:
             trial/necessary.log
             trial/tx.log
             trial/disposition.csv
+            trial/open.log
+            trial/policy.log
+            trial/H/gen/*.csv
