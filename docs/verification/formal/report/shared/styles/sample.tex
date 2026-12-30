@@ -1,13 +1,14 @@
 % Report-local presentation helpers. The visual system itself is Jiesheng v1.5.
 \usepackage{array}
+\usepackage{xltabular}
 \usetikzlibrary{patterns,calc,positioning}
 
 \newcommand{\rsource}[2]{\href{#1}{\textcolor{jshaiqing}{#2}}}
 \newcommand{\rbytes}[1]{\texttt{#1}}
-\newcommand{\rfigref}[1]{图~\ref{#1}}
-\newcommand{\rtabref}[1]{表~\ref{#1}}
-\newcommand{\reqref}[1]{式~(\ref{#1})}
-\newcommand{\rref}[1]{命题~\ref{#1}}
+\newcommand{\rfigref}[1]{\JSL{图}{Figure}~\ref{#1}}
+\newcommand{\rtabref}[1]{\JSL{表}{Table}~\ref{#1}}
+\newcommand{\reqref}[1]{\JSL{式}{Equation}~(\ref{#1})}
+\newcommand{\rref}[1]{\JSL{命题}{Proposition}~\ref{#1}}
 \setlength{\emergencystretch}{1.5em}
 
 \newcommand{\reportfigure}[3]{%

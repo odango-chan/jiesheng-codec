@@ -1,0 +1,74 @@
+\section{What Does a Schema Declaration Mean?}
+
+Chapter 4 fixed inputs and permitted outcomes from the protocol side. The other side asks what a Schema itself says. A reader may assume that “the field is a three-bit integer'' is already determined by looking at the declaration. The program that actually reads it may instead see a type with no width option, or may interpret “three bits'' as three bits inside an octet. A2 aims to determine the interpretation of every legal declaration under the language rules, without making that meaning depend on a particular loader implementation. The interpretation must be unambiguous and must not omit abstract constructs the language promises to authors.
+
+\subsection{One field, three different questions}
+
+Consider a field declared in the current scope:
+\begin{JSCode}{A field with a wire width}
+uint32 code = 1 [(BITS) = 3];
+\end{JSCode}
+Here \texttt{1} is the field number, \texttt{uint32} is the Protobuf host type that stores the value, and \texttt{(BITS) = 3} is a typed option describing the wire width. The name \texttt{code} identifies the field. The following statements appear to be about one thing, but belong to different levels.
+
+Table~\ref{tab:three-levels} relates A2, A3, and A5. A2 interprets what the author wrote: under the name and option rules, the field denotes an unsigned integer of width three. A3 derives its behaviour: whenever the parent supplies a starting position and enough region, it reads or writes three bits with values 0 to 7 and advances by three bits on success. A5 then checks the real tool: after the descriptor is generated and loaded, does the loader actually recover this field, its type, and the width option, and does it check their validity?
+
+\begin{reporttable}{Three levels of question about the same field}{tab:three-levels}
+\begingroup\footnotesize
+\begin{tabularx}{\linewidth}{L{12mm}L{29mm}Z L{37mm}}
+\hline
+\JSth{Level}&\JSth{Question}&\JSth{Answer for this example}&\JSth{Typical error}\\\hline
+A2&What was written?&\texttt{code} is an unsigned integer of width three; field number \texttt{1} identifies it in a structured value.&An abbreviation and a qualified name resolve to different options but are treated as one declaration.\\\hline
+A3&What is its behaviour?&With enough region, values are 0 to 7; one read or write consumes exactly three bits and advances the cursor by three.&A neighbouring bit field is padded to an octet boundary, or a field chooses an absolute position for itself.\\\hline
+A5&What did the tool actually read?&The loader recovers the field, type, and \texttt{(BITS)=3} from the artifact and checks them.&Generation drops the option, or the loader ignores it and assumes the host width.\\\hline
+\end{tabularx}
+\endgroup
+\end{reporttable}
+
+Even when all three levels are correct, the field may still violate the protocol. If the protocol requires four bits at this position, the declared width of three is a choice made by the author. A2, A3, and A5 show that the choice is interpreted and executed consistently; A4 compares it with the protocol and rejects it. Keeping this distinction prevents “the language interprets the declaration correctly'' from being mistaken for “the declaration matches the protocol''.
+
+\subsection{From a Protobuf declaration to a typed wire meaning}
+
+The Jiesheng language reuses Protobuf \texttt{message}, \texttt{enum}, \texttt{oneof}, \texttt{repeated}, and explicit presence to describe structured values, and uses typed custom options to describe the wire format. Protobuf describes what a value looks like, which fields exist, and whether a caller can represent absence, an explicit zero, or repetition; it is not the wire encoding of NAS or another protocol standard. A \texttt{uint32} host type does not determine wire width, and a field number is not a bit offset.
+
+A2 first fixes the language version, imports, namespaces, and option definitions. Legality is not merely whether a line looks like Protobuf. Every name must resolve to a unique type or option, units must be explicit, enumerations must have an interpretable mapping, repetition and choice must not contradict one another, and two options must not impose incompatible requirements on the same semantic parameter without a stated priority. For every abstract composition the language offers to authors, there must also be at least one legal spelling that expresses it; only nodes private to a compiler need no additional source syntax.
+
+Beyond primitive values, the language's constructors fall into groups. Basic reading and writing covers fixed-width or fixed-length primitives, bit ranges inside a shared octet, and explicitly typed lengths. Bounding covers length, parent regions, and exact completion policies. Layout covers order, choice and dispatch, and bounded repetition. Presence covers field occurrence, wire conditions, and conditions retained only as protocol metadata without execution by the base Codec. Outer boundaries include nested messages, opaque byte regions, and delegation to another Codec. These names carry different responsibilities and cannot be replaced by one implementation merely because each processes bytes. Sections 3 and 4 of the \emph{Semantic Contracts} give the precise definitions; this report uses only what the argument requires.
+
+Presence is especially easy for a host language to hide behind a default value. In the Jiesheng semantics, a field can be absent or present with value zero. Explicit zero, the empty byte string, and the empty message are all present. A Protobuf default does not automatically become a NAS wire default, and a loader may not guess a width, byte order, presence rule, or padding not stated by the declaration. If a field's wire occurrence depends on an earlier decoded fact, that condition must be derivable from the declaration, the current input, and internal facts already obtained. Protocol state that only a caller could supply is not a wire condition of the base Codec.
+
+\subsection{What was written: uniqueness of interpretation}
+
+Let $s$ denote a source file together with its imports, and $S$ the source model obtained under fixed language rules. Write $\operatorname{Legal}_{\mathcal L}(s)$ for “$s$ is a legal declaration in language version $\mathcal L$'', and $\operatorname{Interpret}_{\mathcal L}(s,S)$ for “$s$ is interpreted as $S$ by the rules of $\mathcal L$''. The first requirement of A2 is that legal text has an interpretation and that it is unique up to agreed equivalences such as renaming:
+\begin{equation}
+\label{eq:a2-unique}
+\operatorname{Legal}_{\mathcal L}(s)
+\ \Longrightarrow\
+\exists!\,S.\ \operatorname{Interpret}_{\mathcal L}(s,S).
+\end{equation}
+Uniqueness does not mean that one idea may have only one textual spelling. A qualified name and an abbreviation, an import alias, or an agreed expansion may refer to the same model; A2 requires that they produce the same type, reference, and option meaning. If two legal spellings can be interpreted differently in width, order, presence, or failure handling, the difference is not style: it is an ambiguity of interpretation, to be resolved by language rules or rejected at load time. Conversely, a declaration that is contradictory, unparsable, or depends on an unsupported required semantics must not be forced into some model.
+
+The definition also ties well-formedness to the existence of a legal source:
+\begin{equation}
+\label{eq:a2-wf}
+\operatorname{WF}(\mathcal L,S)
+\ \Longleftrightarrow\
+\exists s.\ \bigl(\operatorname{Legal}_{\mathcal L}(s)\land
+\operatorname{Interpret}_{\mathcal L}(s,S)\bigr).
+\end{equation}
+Thus well-formedness is not an accident of what a particular loader happens to accept; it is determined by the legal spellings and their interpretations in the language. How a DescriptorSet stores the information belongs to A5. A2 neither fixes a storage format nor defines language meaning by today's parser behaviour.
+
+\subsection{What can be written: faithful expression of constructs}
+
+Uniqueness alone is insufficient. If the language omits a combination promised to authors, an intended protocol structure may have no faithful expression. The second requirement of A2 is that for every legal abstract combination $a$ open to authors in a binding environment, there is a legal text $s$ with $\operatorname{Interpret}_{\mathcal L}(s)=a$. A proof usually proceeds by structural induction: give a spelling for each primitive type, then show how sequence, choice, repetition, and nesting compose the spellings of their children without introducing extra bits, presence, or error rules.
+
+Suppose, for example, that an author wants to express “a list of exactly $n$ items inside a bounded region''. The language needs a termination basis for the list and a way to distinguish the count from the region endpoint. Combining both into one option would force the user to choose between “read until the region ends'' and “read a fixed number of items'', although the protocol may require both statements at once. Similarly, to distinguish “no list was selected'' from “an empty list was selected'', the type and presence system must allow both states. If one spelling could express only a single empty list, the missing distinction would belong to A2's expressive requirement, rather than being patched later by a runtime flag.
+
+Incompleteness of expression and lack of implementation are different facts. A2 defines the abstract semantics and legal spellings of constructs the language offers. A5 checks whether a particular loader accepts them; A6 checks whether compilation preserves them. A constructor absent from the A2 grammar cannot be invented by a Rust implementer. A legal constructor rejected by a loader may simply be outside that loader's scope, or may rely on an unsupported optional semantics; the reasons must be stated.
+
+\subsection{Which semantics must the declaration make explicit?}
+
+A declaration that is to guide loading and execution must give one source for every semantic parameter affecting wire output: width, signedness, scalar byte order, order of bits inside an octet, the unit and width of a length or count, region inclusion, a field's presence condition, a selector, and failure-boundary handling. None may be silently supplied by a host type or a runtime environment. The semantic contracts place these parameters in typed options, constructors, and the Profile contract, where loading can check them.
+
+Several boundaries deserve emphasis. First, a field number is not a bit offset. Second, the length of a length prefix, the body size denoted by its value, and whether the body includes a trailing field are three different facts; the integer 3 at those three positions can mean different byte counts. Third, presence is not value magnitude: explicit zero, empty bytes, and an empty message are present, not absent. Fourth, a branch may not reinterpret bits already consumed by a selector unless the language explicitly permits shared ownership. Fifth, unknown or unsupported required semantics must be rejected, not treated as a default branch or no-op.
+
+Not all of these boundaries are established by A2 alone. A2 fixes the meaning of legal spellings and the structures available to authors; A3 proves the read, write, rejection, and recovery behaviour of each constructor under its region and resource rules; A5 checks that the actual loader recovers the A2 model from source or artifact. The next chapter follows A3 and asks how the local guarantee of one field is handed on to the rest of a message.

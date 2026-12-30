@@ -8,6 +8,13 @@
 
 [证明方法定稿](reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md) · [A0–A8 证明方案](formal-verification.zh-CN.md#assurance-layers) · [输入域覆盖](formal-verification.zh-CN.md#coverage-proof) · [编译等价与执行精化](formal-verification.zh-CN.md#choice-proof) · [既有义务](traceability/TRACEABILITY.md#assurance-map) · [全链路核验](formal-verification.zh-CN.md#delivery-audit)
 
+## 技术报告
+
+- [从报文到证明](report/README.zh-CN.md)：[中文 PDF](report/out/jiesheng-codec-formal-verification.zh-CN.pdf)、[英文 PDF](report/out/jiesheng-codec-formal-verification.en.pdf)，以及[构建与维护说明](report/README.zh-CN.md)。
+- 本次审阅版本的[质量检查记录](report/QA-2026-12-31.zh-CN.md)。
+
+报告用于讲解已接受的方法，不建立新的义务定义，也不改变证明状态。
+
 ## 建议阅读顺序
 
 1. [形式化模型与证明义务](formal-verification.zh-CN.md)

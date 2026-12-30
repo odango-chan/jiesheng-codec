@@ -1,0 +1,61 @@
+\section{What Do We Mean by ``Correct''?}
+
+The sentence “this Codec is correct” has no testable content unless it says about what object, over which inputs, and against which observations. An implementation may terminate safely while decoding a field wrongly. It may execute a perfectly valid plan derived from a Schema that does not conform to the protocol. It may also pass a conformance comparison yet be installed as a wheel built from another revision. This chapter separates those statements and introduces the common form used throughout the report. A0--A8 are not nine synonyms for correctness; they are nine places with different objects, premises, and evidence.
+
+\subsection{Five things every claim must make clear}
+
+Return to the single flag bit. If the only question is whether encoding followed by decoding recovers the input, the defective implementation is correct: it writes 1 to the least significant bit and reads that same bit back. If the question instead asks whether the decoder accepts every legal message and rejects every forbidden one, the answer may differ, because the protocol defines the flag by the most significant bit. If the question asks how much was charged before a failure with budget 4, the implementation may have no answer at all. All three sentences use “correct''; none checks the same object.
+
+This report treats every correctness claim as a combination of five parts: the \textbf{object} (which Schema, plan, implementation, or package), the \textbf{scope} (protocol version, direction, entry point, platform, and configuration), the \textbf{premises} (which inputs fall under the promise and which external conditions must hold), the \textbf{observation} (what is compared: values, presence, order, endpoints, errors, usage), and the \textbf{requirements} (which outcomes are permitted and which behaviours must occur). Omit one and the result can be read much more strongly than intended.
+
+For example, “encoding loses no field” concerns only field values; it does not show that the wire bytes are right. “Decoding does not crash under a tight budget” concerns safety and termination; it does not show that the call completes a required task when the budget is sufficient. “The Schema has one successful parse'' shows existence of one path, not that every input which must be accepted succeeds. A complete claim must state both the permitted and the required: no result may leave the permitted set, and an implementation may not reject everything that was required to succeed.
+
+\subsection{Inputs, observations, and permitted outcomes}
+
+Let the object of a claim receive an input within a fixed scope. The direction determines the shape of the input: decoding receives bounded bytes and a region; encoding receives a structured value and any caller choices; loading receives source descriptors, options, and a support contract. An input may have an applicability premise. A protocol requires success only under some conditions, for example when a field value is legal in that version. When the premise fails, this layer may require rejection or may hand the input to another layer; the two cases must not be merged.
+
+Call an observable outcome of one invocation a “result''. A result is wider than a function's return value. A decoding outcome may include the structured value, field presence, repeated-item order, the exact consumed endpoint, information retained without taking effect, error class and offset, and usage. An encoding outcome may include wire bytes and, on failure, whether any partial output was published. Two programs returning the same integer are not observationally equal if one also consumed two extra bytes.
+
+A typical safety requirement says that every possible result lies in the permitted set. If the protocol requires success for some class of inputs, no failure belongs to that set. If it requires rejection, no success belongs there. If it allows several equivalent encodings, an implementation that selects one permitted form as promised satisfies the requirement. Alongside safety there is a required-behaviour condition: with sufficient budget, an input that must succeed has to succeed; an input that must be rejected has to fail with the specified class and stage. An implementation that safely does nothing cannot pass. More basically, execution must terminate and resource use must fit the budget, or stop at the first unaffordable action as specified.
+
+The same form is instantiated differently at different layers. For a protocol specification, the permitted set comes from clauses. For a Schema, permitted outcomes come from its declaration and the language. For a plan, permitted behaviour comes from the source model and the equivalence requirement. For Rust and Python, values, errors, lifetimes, and invocation scope must also be mapped back to the previous objects. The form of the argument is common; the objects and observations are not interchangeable.
+
+\subsection{What each of A0--A8 asks}
+
+A0--A8 divide the work into nine layers. Table~\ref{tab:layers} states the principal object and question of each, together with the chapter that develops it. It is an index, not an ordering that must be followed, and not a claim that no evidence exists at a layer. Research can proceed in parallel; a conclusion at one layer may be used only for its object, version, and premises.
+
+\begin{reporttable}{The object and question of each layer A0--A8}{tab:layers}
+\begingroup\footnotesize
+\begin{tabularx}{\linewidth}{L{10mm}L{43mm}Z L{15mm}}
+\hline
+\JSth{Layer}&\JSth{Object}&\JSth{Principal question}&\JSth{Chapter}\\\hline
+A0&Standards, references, and interpretations&Were all requirements found, and are source, applicability, and responsibility recorded?&4\\\hline
+A1&Independent protocol specification&Are inputs, triggers, and permitted outcomes covered and consistent, and decidable with available information?&4\\\hline
+A2&Language spelling and source model&What does a legal declaration mean, and can every promised abstract structure be written faithfully?&5\\\hline
+A3&Constructors and source structure&How does the result of one subcomponent feed the parent, including all exits, failures, and budgets?&6\\\hline
+A4&One declaration against protocol requirements&Does every agreed representation have a result, and is every result permitted? Is one declaration enough?&7, 10\\\hline
+A5&Actual artifact and loader&Did the loader read the right types and options, admit valid inputs, and reject the required ones as specified?&8\\\hline
+A6&Source model, IR, plans, and optimisations&Does every step preserve all observable behaviour without adding or removing choices?&8\\\hline
+A7&Rust at a fixed revision and configuration&Does every path refine the plan under one fixed policy, safely, with budget accounting and rollback?&9\\\hline
+A8&Python API, binding, and artifact&Does a real call reach the verified model, and does the installed package come from the verified build?&9, 10\\\hline
+\end{tabularx}
+\endgroup
+\end{reporttable}
+
+A0 and A1 work on the protocol side; A2 and A3 work on the Schema side. A4 compares them under the same representations, direction, and observations. A5 to A8 ask whether the toolchain reads, compiles, executes, and delivers that same declaration. This division explains why proving a generic constructor correct is not the same as proving a particular protocol message covered. A constructor theorem may hold for every finite plan, while the claim for a message still depends on whether that message uses only those constructs and whether its widths, presence conditions, and mapping are right.
+
+\subsection{What different kinds of evidence can establish}
+
+Human review, automated checks, machine proof, and engineering validation often appear in one report, but they support different conclusions. Human review can establish that the scope, clause decisions, and specification correspond to the standard; it can also identify an assumption as external. Automated checks can detect broken references, incomplete inventories, or contradictions between recorded items, but cannot notice a source clause that was never entered. A machine proof can establish a universal property within explicit formal premises and domain; the formalisation must itself be faithful, and its axioms, assumptions, and tool versions must remain visible. Engineering validation can give execution evidence for particular artifacts, bindings, packages, and test vectors; finite samples cannot establish a universal property.
+
+These forms are not substitutes. A program that passes a bounded test suite can fail on an untested combination; a theorem in an abstract model may omit allocation, overflow, or conversion in the real program. Conversely, a reviewed clause is not a machine proof, and a machine proof cannot show that the standard was read correctly when it was formalised. Whenever this report states a conclusion, it identifies the kind of evidence and its scope rather than presenting one kind as another.
+
+\subsection{How claims compose}
+
+A4 can verify that a declaration conforms to a protocol scope, and A5--A8 can verify that a toolchain implements that declaration. Joining the two requires conditions that are easy to omit: A4 verified the same $S$ that is loaded and delivered; language version, protocol version, direction, input domain, interface mapping, budget, cost model, and external assumptions agree. Changing any condition may limit the original result to its old object.
+
+This is why “each layer has something correct'' does not imply “the product is correct''. Declaration $S_1$ may conform to the protocol but not be supported by a Profile, while $S_2$ is supported but not conforming; a report that cites each layer without binding them to one object can make every local statement true and still fail to identify a product that satisfies both. The formulas later in the report use one existential quantifier for exactly this reason. This chapter only explains where the combination condition comes from.
+
+The report describes a proof method and the structure of its arguments. Acceptance of that method is a design decision; it does not by itself prove a mathematical statement or establish that the current program satisfies it. Each definition, lemma, and obligation is marked with its status. Any final conclusion must place a concrete object under the complete set of conditions.
+
+The next chapter begins at the left end: how to derive a specification from protocol clauses without consulting the Schema under test. Only after that step is sound can the permitted set used in later comparisons be independent of the program.

@@ -1,6 +1,6 @@
 \section{两个字段都读对，整条消息为什么还可能读错}
 
-样章一得到了一条基本区分：协议允许哪些结果，要由协议条文独立确定；Schema 会产生哪些结果，要由语言规则独立推导。要完成第二项推导，我们还不能只看单个字段。真实消息由多个部分依次组成，前一部分读到哪里，直接决定后一部分从哪里开始。本章用长度字段、内容字段和后继字段之间的交接，说明一种常见却容易被局部测试漏掉的错误：每个字段单独看都完成了自己的读取，合在一起却发生重复读取、越界或部分提交。
+第一章得到了一条基本区分：协议允许哪些结果，要由协议条文独立确定；Schema 会产生哪些结果，要由语言规则独立推导。前几章说明了一份声明的含义和它的来源。要完成行为推导，我们还不能只看单个字段。真实消息由多个部分依次组成，前一部分读到哪里，直接决定后一部分从哪里开始。本章用长度字段、内容字段和后继字段之间的交接，说明一种常见却容易被局部测试漏掉的错误：每个字段单独看都完成了自己的读取，合在一起却发生重复读取、越界或部分提交。
 
 \subsection{一个字段做到什么，才算做完}
 
@@ -35,6 +35,19 @@
 
 同样的推理适用于编码方向。编码器往前写入一个字段时，当前位置会增加；后继字段必须从增加后的位置写，并受父区域上界约束。输入输出方向改变了值的来源，位置、区域、费用和失败提交这些责任却同样存在。本章下面的公式以解码为例，编码方向使用对应方向的出口条件。
 
+\subsection{共享一个字节时，谁拥有哪几位}
+
+同一个字节经常包含几个逻辑字段。假设高四位属于字段 A，低四位属于字段 B。A 写入 \rbytes{1010} 时，只应改变高四位；B 随后写入 \rbytes{1100} 时，只应改变低四位。正确结果是 \rbytes{1010 1100}。如果 B 的做法是“先清空整个字节，再把自己的四位写进去”，结果会变成 \rbytes{0000 1100}。A 之前写对的高四位被 B 抹掉了。单独测试 B 时，若缓冲区初值为零，B 仍会读回 \rbytes{1100}，错误照样可能通过测试。
+
+\rfigref{fig:shared} 从上往下画出这个过程。第一行是零初值。第二行 A 写入高四位，低四位保持为零。第三行 B 只改自己的低四位，两段互不影响。第四行展示错误做法：B 的清零范围从低四位扩到了整个字节，高四位由 \rbytes{1010} 变成 \rbytes{0000}。图中的浅色区域分别标出两个字段拥有的位，红色虚线框标出被误改的高四位。
+
+读图时注意，A 和 B 并不需要读取彼此的值；它们只需要知道自己的写入范围，并把范围外的位原样保留。父结构必须在区域说明中把这两个四位范围分清。若两个字段声明了对同一位的写所有权，必须在加载时证明它们通过显式共享掩码或选择关系协调；否则应拒绝。编码器也不能用“最后写的人覆盖前面的值”来掩盖冲突。
+
+\Needspace{78mm}
+\reportfigure{\FigShared}{两个四位字段共享一个字节。写入低四位时保留高四位，是字段间互不干扰的一部分；这种保证不能由单个字段在零缓冲区上的测试推出。}{fig:shared}
+
+这就是 A3 中常说的\textbf{区域隔离}：一个子结构只读自己的区域、只写属于它的位，不修改父区域里未分配给它的位；退出时，父结构的游标、值环境、事实和资源用量按约定恢复。达到这一点，两个局部正确的字段才有资格组合。读同一个共享位时，也要区分“显式别名或选择器允许观察”与“两个写入者悄悄覆盖”；前者要写明所有权和消费规则，后者应在加载或写入前被拒绝。
+
 \subsection{为什么局部保证可以组合，又为什么不会自动成立}
 
 为了把每个字段的证明接到整条消息上，需要写清楚“当前这一步究竟要证明什么”。固定方向、已经解释好的出现位置和后续工作，令 $c$ 表示当前配置：它包含当前正在检查的规则、尚待处理的后续事项和执行状态。把在规则允许下，从 $c$ 出发一直执行到无法继续所得到的轨迹集合记作 $\operatorname{Runs}(c)$；这样的轨迹称为\textbf{最大推导}，它可以终止于成功，也可以终止于规定的错误、拒付或恢复失败。设 $\operatorname{Post}(c,\rho)$ 表示轨迹 $\rho$ 的出口满足当前目标。则当前配置需要证明的命题是
@@ -48,12 +61,31 @@
 \end{equation}
 这里有两个量词方向，含义不同。$\operatorname{Runs}(c)\ne\emptyset$ 要求至少存在一条可执行的推导；对每条最大推导，又要求它有限，并且结束在规定出口。只有第一条，可能放过其他分支上的停滞和错误结果；只有“成功的那一条轨迹满足出口”，也不足以说明所有合法选择都安全。$C_0(c)$ 把存在一条路和每一条路都合规同时写了出来。
 
-直接对一条很长的执行逐条检查，既繁琐也不会形成可复用的证明。注意，当前配置执行一步后，要么直接到达出口，要么留下一个有限的动作前缀 $p$，进入下一配置 $b$。把所有这样的首次转移记作
+直接对一条很长的执行逐条检查，既繁琐也不会形成可复用的证明。注意，当前配置执行一步后，要么直接到达出口，要么留下一个有限的动作前缀 $p$，进入下一配置 $b$。记 $\operatorname{Act}(c)$ 为所有守卫生效的规则实例允许的动作，$\operatorname{First}(c)$ 为按操作语义从 $c$ 展开的第一步；把 $\operatorname{next}(p,b)$ 记作“执行一步后留下前缀 $p$ 并进入 $b$”的关系，并定义
 \[
   \operatorname{Calls}(c)
-  =\{(p,b)\mid \text{按规则执行一步后留下前缀 }p\text{ 并进入 }b\}.
+  =\{(p,b)\mid \operatorname{next}(p,b)\in\operatorname{Act}(c)\}.
 \]
-$\operatorname{Local}(c)$ 是当前配置的局部检查：本步存在合法动作；所有直接结束的动作满足 $\operatorname{Post}$；对每次首次转移 $(p,b)$，后继满足入口条件 $\operatorname{Entry}(b)$，前缀与状态更新之间有正确的连接关系 $\operatorname{Link}(c,p,b)$，且若 $b$ 的每条最大推导都满足父结构的出口，那么在前面接上 $p$ 之后也满足父结构的出口。$\operatorname{Link}$ 同时检查游标、区域、已提交的事实和资源用量，不能只看返回值。最后，令 $\mu$ 是一个良基度量，表示当前剩余工作的某种大小，$\operatorname{Rank}(c)$ 表示每次首次转移都使度量严格变小：
+$\operatorname{Local}(c)$ 检查当前配置的规则和连接。要求规则实例的首步与操作语义完全一致，不能有规则之外的动作，也不能漏掉可执行的动作；直接结束的动作必须满足出口；每次首次转移都要满足后继的入口、前缀与状态更新的连接，以及把后继出口接回父出口。把这些写成定义：
+\begin{equation}
+\label{eq:local}
+\begin{aligned}
+\operatorname{Local}(c)\ \equiv\
+& \operatorname{Act}(c)=\operatorname{First}(c)\ne\emptyset\\
+&{}\land \bigl(\forall \operatorname{end}(t)\in\operatorname{Act}(c).\
+  \operatorname{Post}(c,t)\bigr)\\
+&{}\land
+ \Bigl(\forall (p,b)\in\operatorname{Calls}(c).\
+  \operatorname{Entry}(b)\land\operatorname{Link}(c,p,b)\\
+&\qquad\qquad
+  \land\ \forall \rho.\
+  \operatorname{Post}(b,\rho)\Rightarrow
+  \operatorname{Post}(c,p\cdot\rho)\Bigr).
+\end{aligned}
+\end{equation}
+这里 $\operatorname{Act}(c)=\operatorname{First}(c)\ne\emptyset$ 一方面保证当前至少能走一步，另一方面保证对任意从 $c$ 出发的最大推导，其首步都在 $\operatorname{Act}(c)$ 中：它要么已经在一个直接出口结束，要么就是某个 $(p,b)\in\operatorname{Calls}(c)$ 前缀。少了这个等式，下面“按第一步拆开任意最大推导”的逆向方向就没有依据。$\operatorname{Link}$ 同时检查游标、区域、已提交的事实和资源用量，不能只看返回值。
+
+最后，令 $\mu$ 是一个良基度量，表示当前剩余工作的某种大小，$\operatorname{Rank}(c)$ 表示每次首次转移都使度量严格变小：
 \[
   \operatorname{Rank}(c)
   \ \equiv\
@@ -62,19 +94,39 @@ $\operatorname{Local}(c)$ 是当前配置的局部检查：本步存在合法动
 \]
 这里的“良基”意味着不存在无限下降的链。对有限的重复次数，可以用剩余次数或剩余区域；对一个带恢复的结构，必须把返回、下一轮和恢复都记成仍需完成的工作，不能只计算语法树的深度。
 
-\begin{JSproposition}[组合归纳]\label{prop:composition}
+把图~\ref{fig:handoff} 的交接代入这些对象：读完 A 后，当前配置 $c$ 可以看作记录“游标 11、尚待读 B”以及现有区域和预算；$\operatorname{Runs}(c)$ 是从这里按规则走到不能继续的所有轨迹；$\operatorname{Local}(c)$ 要检查 B 的入口是否接受游标 11、走到下一步时状态是否连接正确；$\operatorname{Rank}(c)$ 还要指出每次转移后哪项剩余工作严格减少。若父结构实际交来的是游标 8，B 的入口条件就不满足，局部检查不会把它当作合法调用。这样，“入口必须由父结构正确建立”不再只是一句提醒，而成为 $C_0$ 和单步提升中的一项条件。
+
+\begin{JSproposition}[单步提升]\label{prop:composition}
 任取配置 $c$。若 $\operatorname{Local}(c)$ 与 $\operatorname{Rank}(c)$ 成立，并且对每个 $(p,b)\in\operatorname{Calls}(c)$ 都有 $C_0(b)$，则 $C_0(c)$ 成立。
 \end{JSproposition}
 
 \begin{JSproof}
-对 $\mu(c)$ 作良基归纳。归纳假设是：对所有满足 $\mu(b)\prec\mu(c)$ 的配置 $b$，$C_0(b)$ 成立。
+先证 $\operatorname{Runs}(c)$ 非空。由 $\operatorname{Local}(c)$ 和 $\operatorname{Act}(c)=\operatorname{First}(c)\ne\emptyset$，当前至少有一个合法首步。若它直接结束，就得到一条最大推导；若它属于某个首次转移 $(p,b)\in\operatorname{Calls}(c)$，由假设 $C_0(b)$ 给出 $b$ 的一条有限最大推导，前面接上 $p$ 就得到从 $c$ 出发的一条推导。两种情形都说明集合非空。
 
-先证 $\operatorname{Runs}(c)$ 非空。由 $\operatorname{Local}(c)$，当前至少有一个合法首步。若它直接结束，就得到一条最大推导；若它转移到某个 $(p,b)$，由归纳假设 $C_0(b)$ 给出 $b$ 的一条有限最大推导，前面接上 $p$ 就得到从 $c$ 出发的一条推导。两种情形都说明集合非空。
-
-再证每条最大推导都有限且满足 $\operatorname{Post}$。任取 $\rho\in\operatorname{Runs}(c)$，按第一步把它拆开。如果第一步直接结束，局部检查给出 $\operatorname{Post}(c,\rho)$。如果第一步留下前缀 $p$ 并进入 $b$，那么由 $\operatorname{Rank}(c)$ 有 $\mu(b)\prec\mu(c)$；由 $C_0(b)$ 的归纳结论，后继部分有限且满足 $\operatorname{Post}(b,\cdot)$；$\operatorname{Link}$ 的前向条件把它们接成一条有限轨迹并给出 $\operatorname{Post}(c,\rho)$。反方向也要检查：每条从 $c$ 出发的最大推导，必能按第一步拆成上述两种情形；否则就会有一条没有规则依据的首步，或一条不能从后继拼回父出口的轨迹，两者都与 $\operatorname{Local}$ 或归纳假设矛盾。因此所有最大推导都被覆盖。
+再证每条最大推导都有限且满足 $\operatorname{Post}$。任取 $\rho\in\operatorname{Runs}(c)$，按第一步把它拆开。由 $\operatorname{Local}(c)$ 的 $\operatorname{Act}(c)=\operatorname{First}(c)$，这条首步只能属于 $\operatorname{Act}(c)$。如果它直接结束，局部检查给出 $\operatorname{Post}(c,\rho)$。如果它留下某个前缀 $p$ 并进入 $b$，则 $(p,b)\in\operatorname{Calls}(c)$；由假设 $C_0(b)$，其后继部分有限且满足 $\operatorname{Post}(b,\cdot)$，再由 $\operatorname{Link}$ 的蕴含式接成一条有限轨迹并得到 $\operatorname{Post}(c,\rho)$。反过来，从任一直接出口或任一 $(p,b)$ 出发，利用相应的 $\operatorname{Post}$ 与 $C_0(b)$ 都能拼出满足条件的最大推导。两个方向合起来覆盖了 $\operatorname{Runs}(c)$ 的全部元素。
 \end{JSproof}
 
+这个单步判断没有用到 $\operatorname{Rank}(c)$；保留它是为了标明可递归的结构。从根配置 $c_0$ 得到总保证时，先假设每个满足入口条件的配置都满足 $\operatorname{Local}$ 和 $\operatorname{Rank}$（这些局部条件对根可达的配置仍须逐构造器证明）。然后对 $\mu$ 作良基归纳：任取入口条件下的配置 $c$，并假设所有满足入口条件且 $\mu(b)\prec\mu(c)$ 的配置 $b$ 都已有 $C_0(b)$。由 $\operatorname{Local}(c)$，每个首次转移的目标 $b$ 仍满足入口条件；由 $\operatorname{Rank}(c)$，它满足 $\mu(b)\prec\mu(c)$。于是单步提升给出 $C_0(c)$。这样才在这一前提下得到“入口条件成立的所有配置都满足 $C_0$”的结论，而不是把这个全称命题当作单步证明的现成归纳假设。
+
 这个证明并没有检查某个具体构造器是否真的满足 $\operatorname{Local}$ 和 $\operatorname{Rank}$。它证明的是：只要这些局部前提成立，父结构的责任就可以从子结构继承。对基本字段、顺序、选择、重复、长度区域和嵌套，仍要分别给出 $\operatorname{Rank}$ 的度量，并逐项证明 $\operatorname{Local}$。循环会回到同一个节点，恢复会从失败中继续，返回还会把工作交回调用者；这些步骤都必须出现在同一个度量中，不能因为“逻辑上已经成功过一次”就从证明里消失。
+
+不同构造器的局部检查内容并不相同。\rtabref{tab:constructors} 摘出每一类在结构归纳中必须先证明的要点。它不是完整合同，只用来帮助读者理解：同一个“组合正确”的结论，在每一行都要由不同的局部事实证明。
+
+\begin{reporttable}{组合证明对各类构造器提出的局部检查}{tab:constructors}
+\begingroup\footnotesize
+\begin{tabularx}{\linewidth}{L{30mm}Z}
+\hline
+\JSth{构造器族}&\JSth{进入父结构归纳前必须证明的要点}\\\hline
+基本字段与共享位&按位宽和检查过的算术读写；读写值一致；不越过本区域；相邻位不变；失败不提交。\\\hline
+顺序与嵌套&每个子项从上一项精确返回的游标开始；退出子区域时恢复父作用域和边界；尾部按声明处理。\\\hline
+选择与分派&选择值在需要时可用、分支互不歧义或按优先级选择；选择位只消费一次；未知选择值和未命中分支有规定处置。\\\hline
+存在性与条件&区分缺席、出现且默认、未知和不允许；条件只依赖声明可用的内部事实；缺席不消耗子项区域。\\\hline
+长度与区域&单位只换算一次；检查乘加不溢出；为必需后继保留空间；子项在准确子区域内执行并交回精确终点。\\\hline
+重复与计数&初始和每轮都推进剩余计数、区域或阶段度量；覆盖零次、末项、超额、空元素和残尾；保留实例顺序与身份。\\\hline
+委托与不透明区&边界和接口类型匹配；只依赖被声明并已检查的委托假设；失败、消耗量和剩余区域按合同返回。\\\hline
+\end{tabularx}
+\endgroup
+\end{reporttable}
 
 \subsection{失败发生在第几步，也是必须交出的结果}
 
@@ -85,28 +137,30 @@ $\operatorname{Local}(c)$ 是当前配置的局部检查：本步存在合法动
 先看图的水平轴。每个单位画成等长的一段，预算 $Q=4$ 对应 4 个单位处的竖线。上排的 A 用 2，落在竖线左侧；如果接着执行 B，总共需要 5，最后 1 个单位落到斜线区。下排先执行 B，用 3；再执行 A 也会到达 5，超过相同的预算。两排的总需求都是 5，但第二排停下来的位置更靠右，已经扣去的资源也从 2 变成了 3。
 
 \Needspace{78mm}
-\reportfigure{\FigBudget}{同样的两次读取，因先后次序不同，会停在不同的操作、留下不同的已用资源。预算不足不是“结果失败”四个字可以概括的状态。}{fig:budget}
+\reportfigure{\FigBudget}{同样的两次读取，因先后次序不同，会停在不同操作之前，并留下不同的已用资源。预算不足不是“结果失败”四个字可以概括的状态。}{fig:budget}
 
 把这一例子写成较小的数学形式。这里只计算一种资源，没有并发占用、峰值和释放，作为教学简化。设一条有限轨迹 $t$ 的操作依次需要 $a_1,\ldots,a_f$ 个单位，令
 \[
   \operatorname{Need}(t,i)=a_1+\cdots+a_i,\qquad
-  J(t,Q)=\min\{\,i\mid \operatorname{Need}(t,i)>Q\,\}.
+  \operatorname{Den}(t,Q)=\{\,i\mid \operatorname{Need}(t,i)>Q\,\}.
 \]
-若没有这样的 $i$，轨迹能按 $Q$ 完整执行；若存在，记 $j=J(t,Q)$，则截断结果
+若 $\operatorname{Den}(t,Q)$ 为空，轨迹能按 $Q$ 完整执行；否则记 $j=\min\operatorname{Den}(t,Q)$，第 $j$ 步不执行，之前已扣的量作为用量。把两种情况合在一起，截断结果
 \begin{equation}
 \label{eq:cut}
   \operatorname{Cut}(t,Q)=
   \begin{cases}
     \bigl(\operatorname{exit}(t),\operatorname{usage}(t),\operatorname{publication}(t)\bigr),
-      & J(t,Q)=\emptyset,\\[1pt]
+      & \operatorname{Den}(t,Q)=\emptyset,\\[1pt]
     \bigl(\operatorname{ResourceExhausted}\text{ 在第 }j\text{ 步},
       \operatorname{usage}(t,j-1),\emptyset\bigr),
       & \text{否则}.
   \end{cases}
 \end{equation}
-在顺序 A、B 中，$a_1=2$、$a_2=3$，所以 $\operatorname{Need}(t,1)=2$、$\operatorname{Need}(t,2)=5$，$J(t,4)=2$。截断结果报告第 2 步预算不足，使用量为第 1 步后的 2，发布内容为空。交换顺序得到 $a_1=3$、$a_2=2$；$J$ 仍是 2，但使用量变成 3，失败点是 A 而不是 B。
+在顺序 A、B 中，$a_1=2$、$a_2=3$，所以 $\operatorname{Need}(t,1)=2$、$\operatorname{Need}(t,2)=5$，$\operatorname{Den}(t,4)=\{2\}$。截断结果报告第 2 步预算不足，使用量为第 1 步后的 2，发布内容为空。交换顺序得到 $a_1=3$、$a_2=2$；$\operatorname{Den}$ 仍只含第 2 步，但使用量变成 3，失败点是 A 而不是 B。
 
-完整语义合同还要同时记录多维资源、峰值占用与释放，因此那里的 $\operatorname{Need}$ 是逐维比较和取最大值，不能简单化为上面的前缀和。本册只取这个可手算的特例，用来说明三件事：预算是操作前的约束；不足时要先停止再处理后来的错误；失败的轨迹也有必须核对的观察结果。若把这些观察抹成同一个“失败”，编译器或执行器即使改变了失败位置，也可能被误认为仍然正确。
+完整语义合同还要同时记录多维资源、峰值占用与释放，因此那里的 $\operatorname{Need}$ 是逐维比较和取最大值，不能简单化为上面的前缀和。本章只取这个可手算的特例，用来说明三件事：预算是操作前的约束；不足时要先停止再处理后来的错误；失败的轨迹也有必须核对的观察结果。若把这些观察抹成同一个“失败”，编译器或执行器即使改变了失败位置，也可能被误认为仍然正确。
+
+一个允许跳过坏项的例子能说明失败与计量为什么同属状态。假设两个合法信息元素之间夹着一个按协议可以忽略的坏项。接收方仍须从可独立确定的原终点继续，用剩余预算读取后一个信息元素；已经读到的值、原始顺序和前面的扣费都要保留，坏值不能影响后面的判断。直接删掉坏字节再从那里解析，会让后继字段的位置和费用一起改变。若坏项的长度已经越过父边界，连合法终点都无法确定，就不能套用这种局部恢复，必须按提前规定的方式失败。
 
 \subsection{这一章建立了什么，还没有证明什么}
 

@@ -1,0 +1,250 @@
+\section{When Does One Schema Meet the Protocol?}
+
+Chapter 6 explained how to derive every possible result of a complete Schema. The two sides can now be brought together: the protocol supplies a permitted set, and the Schema supplies its actual result set. To establish conformance, every input that must be handled has to have a result under every agreed representation, and every result must be permitted. The most common mistake here is not in a symbol but in the form of the requirement. A project may have many Schemas that each pass some tests, while the user eventually loads one. This chapter first distinguishes “a Schema exists for each requirement'' from “one Schema satisfies all requirements'', and then states the mathematical conditions.
+
+\subsection{A spelling for each requirement is not one delivered spelling}
+
+Suppose there are two receive requirements. Requirement $\mathcal R_1$ says that an ordinary message must be parsed correctly. Requirement $\mathcal R_2$ says that when an information element is repeated, the receiver must retain or ignore it as the protocol requires rather than reject the whole message. Candidate A handles ordinary messages but rejects a repetition that should be allowed. Candidate B handles repetition but misreads a field in an ordinary message. A test suite can use A for $\mathcal R_1$ and B for $\mathcal R_2$ and mark both green. The user can receive only one Schema; neither candidate qualifies. Table~\ref{tab:twoschema} records the situation.
+
+\begin{reporttable}{Two candidates that each pass only one requirement}{tab:twoschema}
+\begin{tabularx}{\linewidth}{L{22mm}ZZ}
+\hline
+& $\mathcal R_1$: ordinary message & $\mathcal R_2$: repeated item\\\hline
+A & pass & fail\\\hline
+B & fail & pass\\\hline
+\end{tabularx}
+\end{reporttable}
+
+Let $\mathcal R$ be the set of requirements, $\mathcal S$ the set of Schema candidates, and $\operatorname{Sat}(s,r)$ the statement “Schema $s$ satisfies requirement $r$''. The following two propositions differ only in the order of quantifiers:
+\begin{equation}
+\label{eq:quant}
+\forall r\in\mathcal R,\ \exists s\in\mathcal S,\ \operatorname{Sat}(s,r)
+\qquad\text{and}\qquad
+\exists s\in\mathcal S,\ \forall r\in\mathcal R,\ \operatorname{Sat}(s,r).
+\end{equation}
+The left says that for each requirement there is some Schema satisfying it; different requirements may be satisfied by different Schemas. The right chooses one Schema first and requires it to satisfy all. In the two-row example the left holds and the right fails. Quantifier order changes who may choose what: on the left the witness $s$ may depend on the current requirement $r$, while on the right the same witness must serve all requirements.
+
+Here a \textbf{witness} is an actual candidate object. To prove an existential proposition true, it is enough to exhibit one object satisfying the condition. To refute it, one must establish that no object in the stated scope satisfies the condition, not merely fail to find one. Table~\ref{tab:twoschema} refutes only the inference from the left to the right; it does not show that a language cannot express a protocol. To prove the latter, every well-formed spelling under a fixed language version would have to be excluded. A4 keeps these questions separate: a failed candidate excludes only that candidate; a successful candidate for the whole scope gives the existential witness.
+
+The protocol side also needs a stable target. If tests choose a different Schema for each message, they are not testing the one product the user encounters. Every universal quantifier below therefore lies inside “the same Schema''.
+
+\subsection{Putting both result sets into one comparison}
+
+Fix a protocol scope $\Gamma$ and a language version $\mathcal L$, including its encoding rules. Treat the two directions separately. When $d=\mathrm{Encode}$, $u$ is a protocol input value; when $d=\mathrm{Decode}$, $u$ is a byte string and an allowed region. Let $I_\Gamma(d)$ be the inputs for which this layer is responsible. Let $J_\Gamma(d)$ be the subset assigned to the Schema; the remaining inputs are handled by named entry points and require their own disposition evidence. This chapter first checks the Schema-handled subset.
+
+The protocol side has already supplied $\operatorname{Allow}_\Gamma(d,u)$ independently. The Schema side needs two tables fixed in advance. The first is an input relation: $M(d,u)$ is the set of Schema inputs $v$ to which the interface may map $u$. The second is a result mapping: $\pi$ converts each Schema result into a protocol-observable result. Neither is chosen at run time. Both belong to the interface semantics: $M$ determines which spellings count as the same request, and $\pi$ determines which differences may be ignored.
+
+For a direction $d$, request $u$, and candidate Schema $S$, let $\operatorname{Out}_S(d,v)$ be all results obtained from representation $v$ under the language rules. Say that $S$ is \textbf{conformant} for $d,u$ under $(\Gamma,M,\pi)$ precisely when
+\begin{equation}
+\label{eq:conform}
+\begin{aligned}
+\operatorname{Conforms}(S,\Gamma,M,\pi,d,u)\ \equiv\
+& M(d,u)\ne\emptyset\\
+&{}\land\ \forall v\in M(d,u).\
+   \operatorname{Out}_S(d,v)\ne\emptyset\\
+&{}\land\ \forall v\in M(d,u).\
+   \pi\bigl[\operatorname{Out}_S(d,v)\bigr]\subseteq
+   \operatorname{Allow}_\Gamma(d,u).
+\end{aligned}
+\end{equation}
+Here $\pi[\cdot]$ denotes the image of a set under the result mapping. The three clauses say that the request has at least one agreed spelling; every agreed spelling has at least one result; and every result obtained from any such spelling is permitted after mapping.
+
+The first clause is essential. If an interface claims to support a protocol value but no Schema input represents it, the user cannot submit that value. The second requires every representation to produce something; an empty outcome set means the Schema has no rule for that spelling. The third is strongest: it is not enough that some outcome is permitted. Every possible outcome must be. If an ambiguous decoding can follow several legal branches, one permitted-looking branch does not save a Schema when another branch leaves the permitted set. Conversely, if the protocol allows two encodings and the Schema retains both, the inclusion holds whenever both are permitted.
+
+Formula~\eqref{eq:conform} answers only three questions for one fixed $d,u$. It does not say whether the interface omits a legal alias, how responsibility is divided between Schema inputs and named entries, or whether the result mapping $\pi$ is defined on every exit and preserves all observation coordinates. Those are separate interface-level conditions, not consequences of the three clauses.
+
+Let $U_S(d)$ be the Schema-side candidate input domain, $V_S(d)$ the inputs that the interface contract makes submittable to $S$, and $X_S(d)$ the part of that domain independently classified as outside this claim and justified elsewhere. The inputs owned by this protocol layer split into $J_\Gamma(d)$ for $S$ and groups $B_r(d)$ for named entries; let $\operatorname{disp}_d$ record the dispositions of excluded and delegated inputs. Let $M_d=\{(u,v)\mid v\in M(d,u)\}$ be a relation, $\operatorname{Alias}_d$ the interface's alias relation, $\operatorname{Rep}_\Gamma(d,u,v)$ the independently reviewed relation “$u$ and $v$ are legal spellings of the same request'', $\mathcal F(d)$ the required observation coordinates, and $\operatorname{Exits}_S(d)=\bigcup\{\operatorname{Out}_S(d,v)\mid (u,v)\in M_d\}$ all exits of all agreed spellings. The forward interface condition is
+\begin{align}
+\label{eq:mapok}
+\operatorname{MapOK}(S,\Gamma,M,\pi)\equiv
+\forall d.\ \bigl(
+& I_\Gamma(d)=J_\Gamma(d)\uplus\bigsqcup_r B_r(d)\\
+&\land X_S(d)\subseteq V_S(d)\subseteq U_S(d)\\
+&\land
+  \bigl(\forall z\in X_S(d)\cup\bigcup_r B_r(d).\
+  z\in\operatorname{dom}(\operatorname{disp}_d)\bigr)\\
+&\land \operatorname{AliasOK}(d)\land M_d=\operatorname{Alias}_d\\
+&\land M_d\subseteq J_\Gamma(d)\times(V_S(d)\setminus X_S(d))\\
+&\land \forall(u,v)\in M_d.\
+  \operatorname{in}_\Gamma(d,u)=\operatorname{in}_S(d,v)\\
+&\land \forall o\in\operatorname{Exits}_S(d).\
+  \exists! y.\ \bigl(\pi_d(o)=y\\
+&\qquad\land \forall f\in\mathcal F(d).\
+  \operatorname{out}_\Gamma(f,y)=\operatorname{out}_S(f,o)\bigr)
+\bigr).
+\end{align}
+Here $\operatorname{AliasOK}(d)$ requires that, for every $u\in J_\Gamma(d)$ and $v\in V_S(d)$, $(u,v)\in\operatorname{Alias}_d$ precisely when $\operatorname{Rep}_\Gamma(d,u,v)$; $\operatorname{in}$ denotes the input coordinates read on each side and $\operatorname{out}$ the value of an observation coordinate. Read line by line: the first line partitions this layer's inputs between $S$ and named entries; the second places the submittable domain inside the candidate domain; the third requires a recorded disposition for each excluded or delegated item; the fourth and fifth align the alias table with the independent equivalence and require the range of $M_d$ to avoid $X_S(d)$, so excluded items are not mapped to the Schema (they may still lie in the submittable domain $V_S(d)$ and be handled by named entries); the sixth requires matching input coordinates for each pair of spellings; the final two lines together require one unique $\pi$ result for every exit and agreement of that result on every required observation coordinate.
+
+The public interface must also be checked in reverse:
+\begin{equation}
+\label{eq:reverse}
+\operatorname{Reverse}(S,\Gamma,M)\equiv
+\forall d.\quad
+V_S(d)\setminus X_S(d)\subseteq\operatorname{range}(M_d).
+\end{equation}
+Every input the interface may actually submit and has not independently excluded corresponds to some protocol request. A forward-only check misses requests the interface accepts additionally: such a request can produce behaviour the protocol never authorised, yet escape comparison because it is absent from $M_d$. Formula~\eqref{eq:conform} is the per-request $\operatorname{Conforms}$; input correspondence, partition, aliases, exits, and observations belong to $\operatorname{MapOK}$ and $\operatorname{Reverse}$. Formula~\eqref{eq:F} requires $\operatorname{WF}$, $\operatorname{MapOK}$, $\operatorname{Reverse}$, and all single-request instances of $\operatorname{Conforms}$; $\operatorname{MapOK}$ must not be treated as another name for the clauses in \eqref{eq:conform}.
+
+One convenient-looking implementation must also be rejected. Suppose a Python adapter assembles the whole protocol message, then passes an opaque \texttt{bytes} field to a Schema containing only that field. The bytes may be produced correctly, but this proves pass-through, not protocol layout. If layout, lengths, conditions, and error handling were computed outside the Schema, they are outside its semantics. A4 cannot credit that external computation as proof of the language construct. Any layout and constraints that the report claims to verify must be expressed by Schema constructs, or explicitly recorded as an external delegation with an independent contract.
+
+\subsection{How one declaration becomes the witness for all requirements}
+
+Let $\operatorname{WF}(\mathcal L,S)$ say that $S$ is well formed in language version $\mathcal L$. After fixing $\mathcal L$, $\Gamma$, $M$, and $\pi$, define
+\begin{equation}
+\label{eq:F}
+\begin{aligned}
+F(S)\ \equiv\ 
+&\operatorname{WF}(\mathcal L,S)
+\ \land\ \operatorname{MapOK}(S,\Gamma,M,\pi)\\
+&\land\ \operatorname{Reverse}(S,\Gamma,M)\\
+&\land\ \forall d.\ \forall u\in J_\Gamma(d).\
+  \operatorname{Conforms}(S,\Gamma,M,\pi,d,u).
+\end{aligned}
+\end{equation}
+$F(S)$ says that this $S$ is legal, its input and result correspondence is proved correct, the interface neither omits nor adds behaviour, and in both directions every protocol input assigned to it satisfies \eqref{eq:conform}. Define relative expressiveness and support as
+\begin{align}
+\operatorname{Expressible}(\Gamma,\mathcal L)
+  &\iff \exists S.\ F(S),\label{eq:expressible}\\
+\operatorname{Supported}(\Gamma,\mathcal L,P,T)
+  &\iff \exists S.\ \bigl(F(S)\land\operatorname{SourceWF}(P,S)
+  \land\operatorname{Service}(S,\Gamma,T)\bigr).\label{eq:supported}
+\end{align}
+Here $P$ is a Runtime Profile and $T$ is a service commitment. $\operatorname{SourceWF}(P,S)$ requires that $P$ support the declaration. $\operatorname{Service}(S,\Gamma,T)$ imposes budget, policy, and progress requirements on the same declaration. Section~\ref{sec:budget} gives the budget definitions; for now the important point is that the $S$ bound by the quantifier is one object.
+
+Formula~\eqref{eq:expressible} is the claim that, for fixed $\Gamma$ and $\mathcal L$, at least one legal Schema covers every requirement. To prove it true, exhibit a legal $S$ and prove $F(S)$. This $S$ is a witness to the existential. It has two consequences. On one hand, an actual declaration satisfying every requirement shows that the scope is not a mere aspiration. On the other hand, the conclusion is relative to this $\Gamma$ and $\mathcal L$; it does not say that the language can express every protocol. If no candidate is found in some scope, that shows only those candidates failed. To conclude that none exists, one must exclude every spelling allowed in the scope.
+
+Formula~\eqref{eq:supported} must not be read as two independent existential claims. The same $S$ has to pass protocol conformance, be accepted by $P$, and satisfy the budget and service constraints in $T$. Candidate $S_1$ might conform to the protocol but not be supported by $P$; candidate $S_2$ might be supported by $P$ but not conform. Combining their witnesses does not produce the declaration a user needs. The single-witness obligation is \texttt{A4-COMMON-006}. Even when $F(S)$ holds, the actual loader still has to be shown to read this $S$; that is A5.
+
+Scope matters here. $F(S)$ has already fixed the language semantics as $\mathcal L$, the protocol scope as $\Gamma$, and representation and comparison as $M,\pi$. Changing any of them requires rechecking the affected conditions. Whether a real execution has enough budget is not a fact visible from these set relations either. Formula~\eqref{eq:supported} states an obligation at the declaration level; per-call execution on a platform belongs to A7.
+
+\subsection{Budget sufficiency and service commitments}
+
+The logical part of conformance assumed unlimited resources. A real invocation also faces finite budgets. For a fixed policy $\sigma$ and delegation environment $e$, let $\xi$ be a required call. Call $Q$ \textbf{sufficient} for $\xi$, written $\operatorname{Enough}_{\sigma,e}(\xi,Q)$, when every maximal execution terminates, all of them complete within $Q$, and the set of such executions is nonempty. The quantifier is not restricted to the traces that happen to terminate; stalled or divergent maximal runs would violate this condition. The exact definition, together with the truncation operator $\operatorname{Cut}$, appears in Section~\ref{sec:budget}; here the predicate is enough to expose two quantifier patterns.
+
+Let $R_s$ be the set of required calls and $\mathcal B$ a set of supported budgets or budget vectors. \textbf{Reachability} says that every required call has at least one sufficient budget:
+\begin{equation}
+\label{eq:reach}
+\operatorname{Reach}(\sigma,e,R_s,\mathcal B)
+\ \equiv\
+R_s\ne\emptyset\ \land\ \mathcal B\ne\emptyset\ \land\
+\forall \xi\in R_s.\ \exists Q\in\mathcal B.\
+\operatorname{Enough}_{\sigma,e}(\xi,Q).
+\end{equation}
+\textbf{Uniformity} requires one and the same budget to suffice for every required call:
+\begin{equation}
+\label{eq:uniform}
+\operatorname{Uniform}(\sigma,e,R_s,\mathcal B)
+\ \equiv\
+\operatorname{Reach}(\sigma,e,R_s,\mathcal B)\ \land\
+\exists Q\in\mathcal B.\ \forall \xi\in R_s.\
+\operatorname{Enough}_{\sigma,e}(\xi,Q).
+\end{equation}
+Again only the order of quantifiers changes. Take two resources and two calls $\xi_1,\xi_2$ requiring $(2,1)$ and $(1,2)$; suppose the platform supports exactly those two configurations. Call $\xi_1$ can use the first and $\xi_2$ the second, so reachability holds. No single configuration covers both, so uniformity fails. Replacing calls by environments gives a further quantification when one policy must work across environments without changing its budget. A service contract must state its commitment: a budget chosen per call, shared under one policy and environment, shared across environments, or shared even across policies. An unstated commitment cannot be added later.
+
+The project's service commitment $T$ records $\Sigma$, $E$, $\mathcal B$, the cost model, the sharing mode, and a set $A$ of promised call-budget pairs. $\operatorname{Service}(S,\Gamma,T)$ checks reachability for each agreed policy and environment, uniformity where sharing is promised, and sufficiency for each promised pair $(\xi,Q)$. Thus the same $S$ in \eqref{eq:supported} must not only satisfy the protocol logically but also meet these commitments over its declared budget range. The authoritative definition is in the semantic contracts. \texttt{A4-COMMON-010} checks the declaration-side budget range; \texttt{A7-COMMON-011} later checks the actual platform's required calls, including Load, sends and receives, and mandatory rejection.
+
+\subsection{QoS Rules: who owns the last byte?}
+
+Turn to the project's QoS Rules example. The six-byte fragment comes from case QC-04, used by the final proof plan as a receive example for A4. The byte ownership below starts from the existing A0--A1 structural review. This chapter does not re-audit the 3GPP text; the exact source and premises remain those of the proof plan and original audit.
+
+The bytes are
+\[
+  \rbytes{01}\quad\rbytes{00 03}\quad\rbytes{0xA1}\quad\rbytes{03}\quad\rbytes{09}.
+\]
+To distinguish the control octet from verification layer A1, the hexadecimal byte is written \rbytes{0xA1}.
+In the accepted structural interpretation, offset 0 is the QoS Rule Identifier (QRI). The two big-endian octets at offsets 1 and 2 form the length field $L=3$, which bounds three body bytes from offset 3 through 5. The byte at offset 3, \rbytes{0xA1}, is the control octet: its operation code is 5 and its count is $n=1$. The control octet selects an identifier list; the count bounds the number of list items, while $L$ bounds only the whole body. The first list item at offset 4 is \rbytes{03}. Is \rbytes{09} at offset 5 a second list item or the precedence field after the list? The original plan writes P; to avoid confusion with Runtime Profile $P$, this report writes $\mathrm{Prio}$. The tail may also contain the QoS Flow Identifier (QFI), which the original plan sometimes abbreviates as Q; this report writes $\mathrm{QFI}$, so it is distinct from budget $Q$.
+
+Figure~\ref{fig:qos} keeps the two constraints separate. Begin with the six octets across the top. QRI, the length field, and the control octet have their declared positions. Next follow the $L=3$ brace, which encloses offsets 3, 4, and 5 in one body. Finally compare the two readings. The upper reading uses count $n=1$: after reading \rbytes{03}, the list stops and \rbytes{09} is left for $\mathrm{Prio}$. The lower reading lets the list run to the end of its container, so \rbytes{09} also becomes an item; that violates $n=1$ and leaves no position for $\mathrm{Prio}$.
+
+\Needspace{88mm}
+\reportfigure{\FigQoS}{The same six-octet fragment. Length $L=3$ bounds the body; count $n=1$ bounds the number of items. Together they decide who owns \rbytes{09}.}{fig:qos}
+
+The control byte \rbytes{0xA1} is \rbytes{1010 0001}: the first three bits \rbytes{101} give operation code 5; the fourth bit is the DQR (default QoS rule) flag, which is 0 here and takes no part in the item count; the low four bits \rbytes{0001} give count 1. Length and count answer different questions here. Length 3 places offsets 3 through 5 inside the body, while count 1 permits only one item. The decisive comparison is between offsets 4 and 6. In the upper reading, \rbytes{03} is the only item, so the list ends at 5; $\mathrm{Prio}$ then starts at 5, and the body ends at 6, which is $3+L$. In the lower reading, both \rbytes{03} and \rbytes{09} become list items, although the count permits only one, and no byte remains at offset 5 for $\mathrm{Prio}$. If a Schema describes the list as “continue to the end of the outer region'', it may consume one byte after the count is already satisfied. The resulting list length and tail structure do not match the protocol.
+
+More formally, let $w_j$ be the width in octets of item $j$, $p_i$ the position after $i$ items, and $r_i$ the minimum number of octets still required for the remaining list and tail. To show that the list neither stops early nor consumes its successor, every legal prefix must satisfy
+\begin{equation}
+\label{eq:qos-boundary}
+p_i=4+\sum_{j=1}^{i}w_j,\qquad
+p_i+r_i\le 3+L,\qquad
+0\le i\le n.
+\end{equation}
+The first equation advances the position: the list body starts at offset 4, and reading one item advances by that item's width. The second protects the suffix: position plus remaining needs cannot pass the body endpoint. The third protects the count: the list may contain zero through $n$ items.
+
+For this example, $L=3$, $n=1$, each identifier has $w_j=1$, and the tail needs at least one octet for $\mathrm{Prio}$. At $i=0$, $p_0=4$, and at least one identifier plus $\mathrm{Prio}$ are still required, so $r_0=2$ and $p_0+r_0=6$. After one item, $p_1=5$ and only $\mathrm{Prio}$ remains, so $r_1=1$ and the sum is still 6. Since $i=1$ has reached $n$, the list must stop. The count upper bound is already the direct reason to stop after the first item. If one formally tries $i=2$, then $p_2=6$ while at least one byte is still needed for $\mathrm{Prio}$, so $r_2=1$ and $p_2+r_2=7>6$; at the same time $i>n$. Both the suffix inequality and the count bound reject that out-of-domain reading, so \rbytes{09} cannot be item 2. If fewer than $n$ identifier octets fit, the decoder must reject before reading beyond the endpoint; it may not borrow bytes from the next rule or the next region.
+
+Equation~\eqref{eq:qos-boundary} also states an obligation still to be proved. The final plan records “QoS count and tail correspondence'' as \texttt{A4-NAS-003} and “receive partition and sibling isolation'' as \texttt{A4-NAS-005}. This chapter explains how to read the condition; it does not establish it for every legal prefix, every tail class, and every recovery path.
+
+Many remaining judgments depend on A0--A1 review of the clauses. The original audit counted 24 tail combinations: the snapshot permits 6, and the table and note interpretation permits 14. The eight differences and the zero-count cases still need review against the procedure and direction. Empty and explicit-zero lists, and the ordering of $\mathrm{Prio}$ and $\mathrm{QFI}$ in the tail, cannot be decided by counting bytes. Sending also needs a separate check of direction-specific values, the control byte, and spare bits. If the procedure requires a receiver to accept this input while a Schema requires $\mathrm{Prio}$ and $\mathrm{QFI}$ together, a local receive-side conclusion cannot show conformance.
+
+Conformance for this six-byte input therefore has a concrete target: under the correct count, decoding yields rule identifier \rbytes{03}, precedence 9, no $\mathrm{QFI}$, and exact endpoint 6; every agreed representation and every result must satisfy that observation. A Schema that consumes \rbytes{09} into the list, or requires a $\mathrm{QFI}$ that is not there, has at least one result outside $\operatorname{Allow}_\Gamma(d,u)$. Whether a correct Schema exists and satisfies every input is a question about $F$ in \eqref{eq:F}; one passing example cannot replace it.
+
+\subsection{Splitting a global claim into checkable obligations}
+
+The global claim of \eqref{eq:F} ranges over both directions and every input assigned to the Schema. A proof cannot begin with “we sampled some messages'', nor may a split quietly discard a failure branch. The final plan uses two kinds of rule: one describes how to generate subclaims, and the other records why each split preserves the original claim.
+
+Consider a finite split. Let $H$ be shared premises and $G$ the claim to prove. Partition the current situation into finitely many cases; write $H_i$ for the additional condition of a case and $G_i$ for the local claim to prove there. Let $\mathcal D=((H_i,G_i))_{i\in I}$. Define
+\begin{equation}
+\label{eq:split}
+\begin{aligned}
+\operatorname{Split}(H,G,\mathcal D)\ \equiv\
+&\Bigl(H\Rightarrow\bigvee_{i\in I}H_i\Bigr)\\
+&{}\land\
+\bigwedge_{i\in I}
+  \Bigl((H\land H_i\land G_i)\Rightarrow G\Bigr).
+\end{aligned}
+\end{equation}
+The first conjunct says every input satisfying $H$ falls into at least one case. The second says that for each case, the common premise, that case's condition, and its local conclusion suffice to restore the full $G$. Proving each case on its own is not enough; one must also prove coverage by $H$ and that the local conclusions restore the parent.
+
+This yields the direct rule
+\begin{equation}
+\label{eq:split-rule}
+\frac{
+  \operatorname{Split}(H,G,\mathcal D)
+  \qquad
+  \forall i\in I.\ (H\land H_i)\Rightarrow G_i
+}{
+  H\Rightarrow G
+}.
+\end{equation}
+The proof is short. Take any input satisfying $H$; coverage places it in some $H_i$, the proof for that branch gives $G_i$, and the second conjunct turns $H_i$ and $G_i$ into $G$. The choice of a branch may depend on the input and need not use one uniform proof method.
+
+Take the optional field of Chapter 6. If $G$ requires the permitted result both when the field is present and when it is absent, there must be at least those two cases. A proof that handles presence does not cover absence. One may omit the absence case only after proving that absence is impossible in the current scope, otherwise coverage fails. The QoS example requires further splits by direction, entry, count, and tail; “\rbytes{09} is $\mathrm{Prio}$'' is one leaf, not the whole tree.
+
+Now define obligation generation. To avoid confusion with Runtime Profile $P$ and language version $\mathcal L$, this report writes $\Phi$ for the proposition and $\mathcal O$ for a set of obligations. $\operatorname{Gen}(\Phi,\mathcal O)$ means that proving every obligation in $\mathcal O$ establishes $\Phi$. There are two rules: one keeps the proposition as an obligation, and one records a split.
+\begin{equation}
+\label{eq:gen}
+\frac{}{\operatorname{Gen}(\Phi,\{\Phi\})}
+\qquad\qquad
+\frac{
+  \forall i\in I.\
+  \operatorname{Gen}\bigl((H\land H_i)\Rightarrow G_i,\mathcal O_i\bigr)
+}{
+  \operatorname{Gen}\Bigl(
+    H\Rightarrow G,\
+    \{\operatorname{Split}(H,G,\mathcal D)\}
+    \cup\bigcup_{i\in I}\mathcal O_i
+  \Bigr)
+}.
+\end{equation}
+The base rule says that $\Phi$ itself is the obligation to prove $\Phi$. The step rule says that proving $H\Rightarrow G$ creates obligations for each branch and also records the split itself; the split obligation cannot be omitted. Subclaims may be split again by the same rule, yielding a finite proof tree.
+
+\Needspace{86mm}
+\reportfigure{\FigGen}{The structure of one obligation split. A root claim is replaced by subclaims; the Split condition is recorded at the same time to ensure coverage and restoration. Every box is still an unproved obligation.}{fig:gen}
+
+Read the figure from the claim at the top. The solid lines split the claim into two subclaims, which may themselves be split. The dashed line marks $\operatorname{Split}$, which states no new protocol fact; it records the coverage and connection that every split must prove. The note below the diagram states the boundary: none of the boxes is asserted true. Only after every leaf is proved and every internal Split is established may the root claim be reconstructed.
+
+Reconstruction can be proved by induction on the height of the finite proof tree. A leaf supplies its proposition directly. At an internal node, the results for the children together with the node's Split restore the parent by \eqref{eq:split-rule}. If leaves or additional conditions remain open, the result must retain them as premises. The same formula reaching the tree by different paths remains distinct obligations; a proof of one path cannot replace another.
+
+These rules form the basis of exhaustive generation, sound decomposition, and root reconstruction in A4: \texttt{A4-COMMON-003}, \texttt{A4-COMMON-004}, and \texttt{A4-COMMON-005}. They apply only to splitting implications. Other propositions can first be written in the form $\mathrm{True}\Rightarrow\Phi$, or handled by ordinary logic. The rule does not provide an algorithm that decides all true propositions, nor does it prove the leaves automatically. Coverage of branches, termination, and whether tail rules have been reviewed in A0 still require individual checks.
+
+\subsection{What this chapter establishes and what it does not}
+
+This chapter has turned “one Schema conforms to the protocol'' into checkable conditions. The protocol side must supply permitted results before the declaration is inspected. Every protocol input must have an agreed representation, each representation must have a result, and every result must lie in the permitted set after $\pi$. Mapping, reverse coverage, and a single existential witness for the whole scope are checked together. Only then does one get a declaration that satisfies every requirement.
+
+The QoS example shows how these conditions appear at the byte level. Length $L=3$ permits \rbytes{09} to lie in the body, while count $n=1$ forbids making it a second list item; together they assign \rbytes{09} to P and endpoint 6. This is an analysis of one conditional input. Counts, tails, directions, and the whole input domain remain obligations recorded under \texttt{A4-NAS-003}, \texttt{A4-NAS-004}, \texttt{A4-NAS-005}, and the aggregate \texttt{A4-NAS-001}.
+
+\begin{JSobligation}[Overall conformance and the single witness in A4]
+\label{obl:a4}
+To claim that one Schema conforms within a scope, one must exhibit that $S$ and prove every conjunct of $F(S)$. To claim that a Runtime Profile supports it, the same $S$ must also satisfy $\operatorname{SourceWF}(P,S)$ and the service commitment. This chapter gives those statements and the obligation structure needed to check them. It does not complete the proof for an actual NAS Schema. In particular, a local interpretation of one six-byte example cannot justify all QoS Rules, all NAS, or the delivered product.
+\end{JSobligation}
+
+From protocol clauses to declared conformance, the argument has become one chain: independently determine what the protocol permits, explain what the Schema says, prove conformance over all representations and outcomes, and bind all requirements to one existential declaration. The chapters that follow continue along the toolchain: whether the loader and compiler preserve that declaration, and whether Rust and Python execute and deliver it.

@@ -1,0 +1,70 @@
+name: Formal report PDF
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'docs/verification/formal/report/**'
+      - 'docs/templates/latex-brand/v1.5/**'
+      - '.github/workflows/formal-report-pdf.yml'
+  push:
+    branches: [dev, main]
+    paths:
+      - 'docs/verification/formal/report/**'
+      - 'docs/templates/latex-brand/v1.5/**'
+      - '.github/workflows/formal-report-pdf.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: formal-report-pdf-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-pdfs:
+    name: Build Chinese and English PDFs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install TeX Live and Poppler
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            texlive-xetex \
+            texlive-latex-recommended \
+            texlive-lang-chinese \
+            texlive-latex-extra \
+            texlive-pictures \
+            texlive-science \
+            texlive-fonts-recommended \
+            poppler-utils
+
+      - name: Build both editions
+        run: python docs/verification/formal/report/build.py --lang all
+
+      - name: Check PDF files
+        run: |
+          set -eu
+          for edition in zh-CN en; do
+            pdf="docs/verification/formal/report/out/jiesheng-codec-formal-verification.${edition}.pdf"
+            test -s "$pdf"
+            pdfinfo "$pdf" | grep -E '^(Pages|Page size):'
+          done
+
+      - name: Upload PDFs
+        uses: actions/upload-artifact@v4
+        with:
+          name: formal-report-pdfs
+          path: |
+            docs/verification/formal/report/out/jiesheng-codec-formal-verification.zh-CN.pdf
+            docs/verification/formal/report/out/jiesheng-codec-formal-verification.en.pdf
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,462 @@
+% Shared vector figures. Coordinates are millimetres.
+% Every visible word is selected by \JSL, so both reports use the same geometry.
+% All colours come from brand-palette.tex; both colours and shapes carry meaning.
+
+\newcommand{\FigFlag}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  % The eight written bits of 01. The first and last cells are the two reads.
+  \node[rsbit,fill=jsyuebai,draw=jszheshi,line width=.95pt]
+    at (23,50) {\rbytes{0}};
+  \foreach \x in {37,51,65,79,93,107}
+    {\node[rsbit,fill=white] at (\x,50) {\rbytes{0}};}
+  \node[rsbit,fill=jsqinghui,draw=jscangdai,line width=1.1pt]
+    at (121,50) {\rbytes{1}};
+
+  \node[rsmark] (std) at (23,63)
+    {\JSL{协议从最高位读}{Protocol reads the high bit}};
+  \node[rsmark] (impl) at (121,63)
+    {\JSL{当前解码器从最低位读}{Decoder reads the low bit}};
+  \draw[rsarrow] (std.south) -- (23,57.2);
+  \draw[rsarrow] (impl.south) -- (121,57.2);
+
+  \node[rstiny] at (23,41) {\JSL{读到 0}{reads 0}};
+  \node[rstiny] at (121,41) {\JSL{读到 1}{reads 1}};
+
+  \node[rssoft,text width=50mm] at (36,25)
+    {\JSL{协议要求：标志为 1 时写\\[1pt]\rbytes{1000 0000}（即 \rbytes{80}）}%
+      {Required for flag 1:\\[1pt]\rbytes{1000 0000} (i.e. \rbytes{80})}};
+  \node[rssoft,text width=43mm] at (111,25)
+    {\JSL{当前实现写成\\[1pt]\rbytes{0000 0001}（即 \rbytes{01}）}%
+      {Current implementation:\\[1pt]\rbytes{0000 0001} (i.e. \rbytes{01})}};
+\end{tikzpicture}}
+
+\newcommand{\FigMap}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark] at (23,73) {\JSL{协议与条文}{Protocol and clauses}};
+  \node[rsmark] at (72,73) {\JSL{Schema 与语言}{Schema and language}};
+  \node[rsmark] at (121,73) {\JSL{实际交付}{Delivered implementation}};
+
+  \node[rsmain,text width=34mm] (proto) at (23,55)
+    {\textbf{A0}\quad \JSL{提取协议要求}{Extract protocol requirements}\\[1pt]
+     \textbf{A1}\quad \JSL{写独立规格}{write independent specification} $\Gamma$};
+  \node[rsmain,text width=39mm] (schema) at (72,55)
+    {\textbf{A2}\quad \JSL{解释声明}{Interpret the declaration}\\[1pt]
+     \textbf{A3}\quad \JSL{推导声明允许的行为}{derive permitted behavior}};
+  \node[rsmain,text width=32mm] (deliver) at (121,55)
+    {\textbf{A5}\quad \JSL{加载准入}{Load admission}\\[1pt]
+     \textbf{A6}\quad \JSL{编译保持}{Compilation fidelity}\\[1pt]
+     \textbf{A7}\quad \JSL{Rust 执行}{Rust execution}\\[1pt]
+     \textbf{A8}\quad \JSL{Python 与制品}{Python and artifacts}};
+
+  \node[rsfocus,text width=55mm] (a4) at (72,30)
+    {\textbf{A4}\quad \JSL{对照}{Comparison}\\[2pt]
+     {\small \JSL{同一份 $S$、同一 $\Gamma$、同一方向与比较标准}%
+       {Same $S$, same $\Gamma$, direction and comparison standard}}};
+
+  \draw[rsdash] (proto.south) -- (23,30) -- (a4.west);
+  \draw[rsarrow] (schema.south) -- (a4.north);
+  \draw[rsdot] (a4.east) -- (111,30) -- (111,44);
+
+  \node[rsfaint,text width=128mm] at (72,12)
+    {\JSL{只有 A4 核验的 $S$ 与实际交付使用的是同一份声明，且范围、假设和预算一致，两边的结论才能接起来。}%
+      {The A4-verified $S$ and the delivered declaration must be the same, with matching scope, assumptions and budgets before the claims can be joined.}};
+
+  \draw[rsdash] (2,1) -- (10,1);
+  \node[rslegend] at (12,1) {\JSL{协议侧定义}{Protocol-defined}};
+  \draw[rsarrow] (46,1) -- (54,1);
+  \node[rslegend] at (56,1) {\JSL{按语言推导}{Derived from the schema}};
+  \draw[rsdot] (87,1) -- (95,1);
+  \node[rslegend] at (97,1) {\JSL{同一份 $S$ 的约束范围}{Scope of the same $S$}};
+\end{tikzpicture}}
+
+\newcommand{\FigHandoff}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  % Light guides for bit offsets 8 and 11.
+  \draw[rsgrid,dashed] (82,8) -- (82,68);
+  \draw[rsgrid,dashed] (104.5,8) -- (104.5,68);
+  \draw[rsgrid,dashed] (127,8) -- (127,68);
+
+  % Row A: bits 0..10. Its last three bits are tinted.
+  \fill[jsyuebai] (22,54) rectangle (104.5,62);
+  \fill[jszheshi!18] (82,54) rectangle (104.5,62);
+  \draw[rsgrid] (22,54) grid[step=7.5] (142,62);
+  \draw[jscangdai,line width=.9pt] (22,54) rectangle (104.5,62);
+  \node[anchor=west,font=\sffamily\small,text=jscangdai] at (0,58)
+    {\JSL{字段 A}{Field A}};
+  \node[font=\sffamily\small,text=jscangdai] at (63.25,58)
+    {\JSL{A 读 11 位}{A reads 11 bits}};
+
+  % Row B, correct start: bits 11..13.
+  \draw[rsgrid] (22,32) grid[step=7.5] (142,40);
+  \fill[jszhuqing!30] (104.5,32) rectangle (127,40);
+  \draw[rsgrid] (22,32) grid[step=7.5] (142,40);
+  \draw[jszhuqing,line width=.9pt] (104.5,32) rectangle (127,40);
+  \node[anchor=west,font=\sffamily\small,text=jscangdai] at (0,36)
+    {\JSL{B：正确}{B: correct}};
+  \node[font=\sffamily\small,text=jscangdai] at (115.75,36) {B};
+
+  % Row B, wrong start: bits 8..10, overlapping A.
+  \fill[white] (82,10) rectangle (104.5,18);
+  \fill[pattern=north east lines,pattern color=jszheshi]
+    (82,10) rectangle (104.5,18);
+  \draw[rsgrid] (22,10) grid[step=7.5] (142,18);
+  \draw[jszheshi,dashed,line width=.9pt] (82,10) rectangle (104.5,18);
+  \node[anchor=west,font=\sffamily\small,text=jscangdai] at (0,14)
+    {\JSL{B：错误}{B: wrong}};
+  \node[font=\sffamily\small,text=jschenzhe] at (93.25,14)
+    {\JSL{B 又读}{B again}};
+
+  % Offsets and brackets.
+  \draw[<->,>=Stealth,draw=jschenzhe,line width=.5pt] (22,69) -- (104.5,69);
+  \node[rstiny,anchor=south] at (63.25,69.5)
+    {\JSL{A 结束后，游标应在这里}{After A, the cursor belongs here}};
+  \draw[<->,>=Stealth,draw=jszheshi,line width=.5pt] (104.5,45) -- (127,45);
+  \node[rstiny,anchor=south] at (115.75,45.5)
+    {\JSL{从位 11 开始，读 3 位}{B starts at bit 11, reads 3 bits}};
+  \draw[<->,>=Stealth,draw=jszheshi,line width=.5pt] (82,23) -- (104.5,23);
+  \node[rstiny,anchor=south] at (93.25,23.5)
+    {\JSL{仍从位 8 开始，重复读 3 位}{Still starts at bit 8, re-reads 3 bits}};
+
+  \node[rstiny,anchor=east] at (19,6) {\JSL{位偏移}{Bit offset}};
+  \node[rstiny] at (82,6) {8};
+  \node[rstiny] at (104.5,6) {11};
+  \node[rstiny] at (127,6) {14};
+  \node[rstiny,anchor=west,text width=138mm,align=left] at (0,0)
+    {\JSL{淡赭底：A 已读过的末三位；斜线：B 又读了一遍。}%
+      {Light tint: last three bits read by A; hatching: read again by B.}};
+\end{tikzpicture}}
+
+\newcommand{\FigBudget}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  % Two schedules. One unit is 20 mm; Q=4 is the vertical line at x=102.
+  \node[rsmark,anchor=west] at (0,75)
+    {\JSL{先 A 后 B：分别需要 $2$、$3$ 个单位，预算 $Q=4$}%
+      {A then B: costs $2$ and $3$ units; budget $Q=4$}};
+  \node[rstiny,anchor=west] at (0,66)
+    {\JSL{停：A 已扣 $2$，B 未开始}%
+      {Stop: A has paid $2$; B has not started}};
+  \filldraw[fill=jsqinghui,draw=jscangdai,line width=.65pt] (22,48) rectangle (62,60);
+  \node[font=\sffamily\small,text=jscangdai] at (42,54)
+    {\JSL{A：已用 2}{A: paid 2}};
+  \filldraw[fill=jsyuebai,draw=jszheshi,dashed,line width=.65pt] (62,48) rectangle (122,60);
+  \fill[pattern=north east lines,pattern color=jszheshi] (102,48) rectangle (122,60);
+  \draw[jszheshi,dashed,line width=.65pt] (62,48) rectangle (122,60);
+  \node[font=\sffamily\small,text=jscangdai] at (82,54)
+    {\JSL{B：需要 3}{B: needs 3}};
+  \node[rstiny] at (112,44) {\JSL{超出 1}{over by 1}};
+  \draw[rsarrow] (62,64.3) -- (62,60.4);
+  \fill[jssmoke] (62,60) circle (1pt);
+
+  \node[rsmark,anchor=west] at (0,40)
+    {\JSL{先 B 后 A：分别需要 $3$、$2$ 个单位，预算仍是 $Q=4$}%
+      {B then A: costs $3$ and $2$ units; budget still $Q=4$}};
+  \node[rstiny,anchor=west] at (0,31)
+    {\JSL{停：B 已扣 $3$，A 未开始}%
+      {Stop: B has paid $3$; A has not started}};
+  \filldraw[fill=jsqinghui,draw=jscangdai,line width=.65pt] (22,16) rectangle (82,28);
+  \node[font=\sffamily\small,text=jscangdai] at (52,22)
+    {\JSL{B：已用 3}{B: paid 3}};
+  \filldraw[fill=jsyuebai,draw=jszheshi,dashed,line width=.65pt] (82,16) rectangle (122,28);
+  \fill[pattern=north east lines,pattern color=jszheshi] (102,16) rectangle (122,28);
+  \draw[jszheshi,dashed,line width=.65pt] (82,16) rectangle (122,28);
+  \node[font=\sffamily\small,text=jscangdai] at (92,22)
+    {\JSL{A：需要 2}{A: needs 2}};
+  \node[rstiny] at (112,12) {\JSL{超出 1}{over by 1}};
+  \draw[rsarrow] (82,29.3) -- (82,28.4);
+  \fill[jssmoke] (82,28) circle (1pt);
+
+  \draw[dashed,draw=jschenzhe,line width=.8pt] (102,8) -- (102,69);
+  \node[rstiny,anchor=west] at (103,8) {$Q=4$};
+
+  \filldraw[fill=jsqinghui,draw=jscangdai,line width=.5pt] (2,1) rectangle (9,5);
+  \node[rslegend] at (11,3) {\JSL{已执行}{already paid}};
+  \draw[fill=jsyuebai,draw=jszheshi,dashed,line width=.5pt] (31,1) rectangle (38,5);
+  \node[rslegend] at (40,3) {\JSL{若继续所需}{needed if continued}};
+  \fill[pattern=north east lines,pattern color=jszheshi] (79,1) rectangle (86,5);
+  \draw[jszheshi,dashed,line width=.5pt] (79,1) rectangle (86,5);
+  \node[rslegend] at (88,3) {\JSL{超过预算的部分}{above the budget}};
+\end{tikzpicture}}
+
+\newcommand{\FigQoS}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  % Six octets. Cells are 20 mm wide, starting at x=18.
+  \node[rsbit,minimum width=20mm,minimum height=14mm,fill=jsqinghui!60]
+    at (28,62) {\rbytes{01}};
+  \node[rsbit,minimum width=20mm,minimum height=14mm,fill=jssuzhi]
+    at (48,62) {\rbytes{00}};
+  \node[rsbit,minimum width=20mm,minimum height=14mm,fill=jssuzhi]
+    at (68,62) {\rbytes{03}};
+  \node[rsbit,minimum width=20mm,minimum height=14mm,fill=jsyuebai]
+    at (88,62) {\rbytes{0xA1}};
+  \node[rsbit,minimum width=20mm,minimum height=14mm,fill=jszhuqing!28]
+    at (108,62) {\rbytes{03}};
+  \node[rsbit,minimum width=20mm,minimum height=14mm,fill=jssuzhi,
+    draw=jszheshi,line width=1.05pt] at (128,62) {\rbytes{09}};
+
+  \draw[jszheshi,line width=.65pt] (78,73) -- (78,71.5) -- (138,71.5) -- (138,73);
+  \node[rstiny,anchor=south] at (108,73)
+    {\JSL{$L=3$：正文覆盖偏移 3、4、5 三个字节}%
+      {$L=3$: the body covers offsets 3, 4 and 5}};
+
+  \node[rstiny] at (28,49) {QRI};
+  \node[rstiny] at (58,49) {\JSL{长度 $L=3$}{length $L=3$}};
+  \node[rstiny,text width=20mm] at (88,49)
+    {\JSL{操作码 5\\计数 $n=1$}{opcode 5\\count $n=1$}};
+  \node[rstiny] at (108,49) {\JSL{标识 03}{identifier 03}};
+  \node[rstiny,text width=21mm] at (128,49)
+    {\JSL{\rbytes{09}：$\mathrm{Prio}$，\\还是第 2 项？}{\rbytes{09}: $\mathrm{Prio}$,\\or item 2?}};
+
+  \draw[rsgrid] (18,43) -- (138,43);
+
+  % Correct reading: one list item, then Prio.
+  \node[rsmark,anchor=west] at (18,36)
+    {\JSL{按计数 $n=1$ 读}{Read with count $n=1$}};
+  \filldraw[fill=jszhuqing!32,draw=jszhuqing,line width=.6pt] (98,24) rectangle (118,30);
+  \filldraw[fill=jsyuebai,draw=jscangdai,line width=.6pt] (118,24) rectangle (138,30);
+  \node[font=\sffamily\footnotesize,text=jscangdai] at (108,27)
+    {\JSL{03：第 1 项}{03: item 1}};
+  \node[font=\sffamily\footnotesize,text=jscangdai] at (128,27)
+    {\JSL{09：$\mathrm{Prio}$}{09: $\mathrm{Prio}$}};
+  \node[rstiny,anchor=west] at (18,18)
+    {\JSL{读满一项即停；列表终点为 5，正文终点为 6，最后的 09 归 $\mathrm{Prio}$。}%
+      {Stop after one item: list ends at 5, body ends at 6; the last 09 is $\mathrm{Prio}$.}};
+
+  % Wrong reading: consume to the container end.
+  \node[rsmark,anchor=west] at (18,11)
+    {\JSL{若按容器终点读列表}{Read the list to the container end}};
+  \fill[white] (98,0) rectangle (138,6);
+  \fill[pattern=north east lines,pattern color=jszheshi] (98,0) rectangle (138,6);
+  \draw[jszheshi,dashed,line width=.7pt] (98,0) rectangle (138,6);
+  \node[fill=white,inner sep=1pt,font=\sffamily\footnotesize,text=jscangdai] at (118,3)
+    {\JSL{03、09 都被算作列表项}{03 and 09 both taken as list items}};
+  \node[rstiny,anchor=west] at (18,-5)
+    {\JSL{这会把 09 判成第 2 项，违反 $n=1$；随后没有字节留给 $\mathrm{Prio}$。}%
+      {This makes 09 item 2, violating $n=1$, and leaves no byte for $\mathrm{Prio}$.}};
+\end{tikzpicture}}
+
+\newcommand{\FigGen}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \tikzset{rstodo/.style={rsbase,draw=jscangdai,line width=.75pt,
+    fill=white,dashed}}
+  \node[rstodo,text width=42mm] (root) at (48,79)
+    {$H\Rightarrow G$\\[1pt]{\footnotesize \JSL{待证的整体主张}{Claim to prove}}};
+  \node[rsfocus,text width=42mm] (split) at (117,79)
+    {\textbf{Split}$(H,G,\mathcal D)$\\[1pt]
+     {\footnotesize \JSL{分支覆盖全部情况；\\[1pt]每条分支都足以还原 $G$}%
+       {Cases cover all inputs;\\[1pt]each case suffices to restore $G$}}};
+  \draw[rsdash] (root.east) -- (split.west);
+  \node[rstiny,anchor=south] at (84.5,83)
+    {\JSL{同时产生的附加义务}{Additional obligation generated with every split}};
+
+  \node[rstodo,text width=45mm] (h1) at (27,47)
+    {$(H\land H_1)\Rightarrow G_1$\\[1pt]{\footnotesize \JSL{子义务 1}{Subclaim 1}}};
+  \node[rstodo,text width=45mm] (h2) at (82,47)
+    {$(H\land H_2)\Rightarrow G_2$\\[1pt]{\footnotesize \JSL{子义务 2}{Subclaim 2}}};
+  \draw[rsarrow] (root.south) -- (48,62);
+  \draw[rsline] (27,62) -- (82,62);
+  \draw[rsarrow] (27,62) -- (h1.north);
+  \draw[rsarrow] (82,62) -- (h2.north);
+
+  \draw[rsarrow] (3,26) -- (12,26);
+  \node[rslegend] at (14,26) {\JSL{拆成子义务}{splits the claim}};
+  \draw[rsdash] (69,26) -- (78,26);
+  \node[rslegend] at (80,26) {\JSL{拆分本身也要证明}{the split itself must be proved}};
+\end{tikzpicture}}
+
+\newcommand{\FigLoad}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rssoft,text width=25mm] (std) at (22,59)
+    {\JSL{协议条文}{Protocol clauses}};
+  \node[rsmain,text width=31mm] (src) at (65,59)
+    {\JSL{Schema 源文件}{Schema source}\\[1pt]
+     {\footnotesize \JSL{消息、字段与选项}{Messages, fields and options}}};
+  \node[rsmain,text width=34mm] (desc) at (116,59)
+    {DescriptorSet\\[1pt]
+     {\footnotesize \JSL{生成的类型描述与选项值}{Generated type descriptors and option values}}};
+  \node[rsmain,text width=31mm] (source) at (24,28)
+    {\JSL{源模型}{Source model}\\[1pt]
+     {\footnotesize SourceContract: \JSL{保留声明含义}{the declared meaning retained}}};
+  \node[rsmain,text width=28mm] (ir) at (76,28)
+    {CoreSyntax IR\\[1pt]
+     {\footnotesize \JSL{规范化，仍不可执行}{normalised; not yet executable}}};
+  \node[rsfocus,text width=28mm] (plan) at (120,28)
+    {ProfilePlan\\[1pt]
+     {\footnotesize \JSL{不可变的执行计划}{immutable executable plan}}};
+
+  \draw[rsdash] (std.east) -- (src.west);
+  \draw[rsarrow] (src.east) -- (desc.west);
+  \draw[rsarrow] (desc.south) -- (116,42) -- (44,42) -- (44,35);
+  \draw[rsarrow] (source.east) -- (ir.west);
+  \draw[rsarrow] (ir.east) -- (plan.west);
+
+  \foreach \x/\n in {42/1,89.5/2}
+    {\node[circle,draw=jszheshi,fill=white,line width=.45pt,
+       inner sep=.7pt,font=\sffamily\scriptsize,text=jschenzhe] at (\x,59) {\n};}
+  \node[circle,draw=jszheshi,fill=white,line width=.45pt,
+    inner sep=.7pt,font=\sffamily\scriptsize,text=jschenzhe] at (80,42) {3};
+  \foreach \x/\n in {51.5/4,98/5}
+    {\node[circle,draw=jszheshi,fill=white,line width=.45pt,
+       inner sep=.7pt,font=\sffamily\scriptsize,text=jschenzhe] at (\x,28) {\n};}
+
+  \node[circle,draw=jszheshi,fill=white,line width=.45pt,
+    inner sep=.7pt,font=\sffamily\scriptsize,text=jschenzhe] at (2,12) {1};
+  \node[rslegend] at (5,12) {\JSL{人依据条文编写}{authored from clauses}};
+  \node[circle,draw=jszheshi,fill=white,line width=.45pt,
+    inner sep=.7pt,font=\sffamily\scriptsize,text=jschenzhe] at (55,12) {2};
+  \node[rslegend] at (58,12) {\JSL{Protobuf 生成}{Protobuf generation}};
+  \node[circle,draw=jszheshi,fill=white,line width=.45pt,
+    inner sep=.7pt,font=\sffamily\scriptsize,text=jschenzhe] at (96,12) {3};
+  \node[rslegend] at (104,12) {\JSL{解析、读取与准入}{parsed, read and admitted}};
+
+  \node[circle,draw=jszheshi,fill=white,line width=.45pt,
+    inner sep=.7pt,font=\sffamily\scriptsize,text=jschenzhe] at (2,2) {4};
+  \node[rslegend] at (5,2) {\JSL{降级}{lowering}};
+  \node[circle,draw=jszheshi,fill=white,line width=.45pt,
+    inner sep=.7pt,font=\sffamily\scriptsize,text=jschenzhe] at (25,2) {5};
+  \node[rslegend] at (28,2)
+    {\JSL{实例化与静态检查}{instantiation and static checks}};
+\end{tikzpicture}}
+
+\newcommand{\FigCall}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsfocus,text width=43mm] (plan) at (72,80)
+    {ProfilePlan\\[1pt]
+     {\footnotesize \JSL{Load 成功后不再修改，可供多次调用共享}%
+       {Read-only after Load; shared by calls}}};
+
+  \node[rssoft,text width=29mm] (din) at (21,56)
+    {\JSL{Decode 输入}{Decode input}\\[1pt]
+     {\footnotesize \JSL{有界字节与区域}{bounded bytes and region}}};
+  \node[rssoft,text width=30mm] (ein) at (21,20)
+    {\JSL{Encode 输入}{Encode input}\\[1pt]
+     {\footnotesize \JSL{结构值、存在状态及调用方选择}{structured value, presence and caller choices}}};
+
+  \node[rsmain,text width=45mm,minimum height=38mm] (run) at (72,38)
+    {\JSL{Rust 执行器}{Rust executor}\\[2pt]
+     {\footnotesize \JSL{每次调用独立的 CallState\\[1pt]游标、区域、可用事实、预算、临时值}%
+       {a per-call CallState:\\[1pt]cursor, region, facts, budget, temporaries}}};
+
+  \node[rssoft,text width=31mm] (dout) at (123,56)
+    {\JSL{Decode 输出}{Decode output}\\[1pt]
+     {\footnotesize \JSL{值、精确终点 $K$、保留信息 $R$，或规定错误}%
+       {value, exact end $K$, retained $R$, or specified error}}};
+  \node[rssoft,text width=31mm] (eout) at (123,20)
+    {\JSL{Encode 输出}{Encode output}\\[1pt]
+     {\footnotesize \JSL{字节；失败不发布部分结果}{bytes; no partial output on failure}}};
+
+  \draw[rsdash] (plan.south) -- (72,57);
+  \node[rslegend,anchor=west] at (75,68) {\JSL{只读计划}{read-only plan}};
+  \draw[rsarrow] (din.east) -- (run.west);
+  \draw[rsarrow] (run.east) -- (dout.west);
+  \draw[rsarrow] (ein.east) -- (run.west);
+  \draw[rsarrow] (run.east) -- (eout.west);
+  \node[rslegend,anchor=center,text width=130mm,align=center] at (72,4)
+    {\JSL{两个方向使用同一份计划，但各有自己的输入、结果与调用状态。}%
+      {Both directions share the plan but have separate inputs, results and call state.}};
+\end{tikzpicture}}
+
+\newcommand{\FigShared}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  % Two four-bit fields share one octet.
+  \node[rsmark] at (63,69) {\JSL{高四位：字段 A}{High nibble: field A}};
+  \node[rsmark] at (113,69) {\JSL{低四位：字段 B}{Low nibble: field B}};
+
+  \node[anchor=east,font=\sffamily\small,text=jscangdai] at (34,55)
+    {\JSL{初值}{initial}};
+  \node[anchor=east,font=\sffamily\small,text=jscangdai] at (34,41)
+    {\JSL{A 写入 1010}{A writes 1010}};
+  \node[anchor=east,font=\sffamily\small,text=jscangdai] at (34,27)
+    {\JSL{B 写入 1100，正确}{B writes 1100, correct}};
+  \node[anchor=east,font=\sffamily\small,text=jscangdai] at (34,13)
+    {\JSL{B 清零整字节后写入}{B clears the octet, then writes}};
+
+  % Row 0
+  \foreach \i/\v in {0/0,1/0,2/0,3/0,4/0,5/0,6/0,7/0}
+    {\node[rsbit,minimum width=12.5mm,minimum height=8.5mm,fill=white]
+      at ({38+(\i+0.5)*12.5},55) {\rbytes{\v}};}
+  % Row 1
+  \foreach \i/\v/\fc in {0/1/jsyuebai,1/0/jsyuebai,2/1/jsyuebai,3/0/jsyuebai,
+                         4/0/white,5/0/white,6/0/white,7/0/white}
+    {\node[rsbit,minimum width=12.5mm,minimum height=8.5mm,fill=\fc]
+      at ({38+(\i+0.5)*12.5},41) {\rbytes{\v}};}
+  % Row 2
+  \foreach \i/\v/\fc in {0/1/jsyuebai,1/0/jsyuebai,2/1/jsyuebai,3/0/jsyuebai,
+                         4/1/jszhuqing!30,5/1/jszhuqing!30,6/0/jszhuqing!30,7/0/jszhuqing!30}
+    {\node[rsbit,minimum width=12.5mm,minimum height=8.5mm,fill=\fc]
+      at ({38+(\i+0.5)*12.5},27) {\rbytes{\v}};}
+  % Row 3: the high nibble was cleared.
+  \foreach \i/\v/\fc in {0/0/white,1/0/white,2/0/white,3/0/white,
+                         4/1/jszhuqing!30,5/1/jszhuqing!30,6/0/jszhuqing!30,7/0/jszhuqing!30}
+    {\node[rsbit,minimum width=12.5mm,minimum height=8.5mm,fill=\fc]
+      at ({38+(\i+0.5)*12.5},13) {\rbytes{\v}};}
+  \draw[jszheshi,line width=.9pt,dashed]
+    (37.4,8.4) rectangle (88.6,17.6);
+
+  \draw[jschenzhe,line width=.55pt,dashed] (88,5) -- (88,37);
+  \node[font=\sffamily\footnotesize,text=jschenzhe,align=center,text width=58mm] at (105,5)
+    {\JSL{高四位本不属于 B，\\清空整字节会把 A 的 1010 一起擦掉。}%
+      {The high nibble is not B's; clearing the whole octet also erases A's 1010.}};
+\end{tikzpicture}}
+
+\newcommand{\FigArtifact}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmain,text width=28mm] (src) at (22,58)
+    {\JSL{源文件与导入}{Source and imports}\\[1pt]
+     {\footnotesize \JSL{选项定义、类型和条款出处}{option definitions, types and clause provenance}}};
+  \node[rsmain,text width=31mm] (desc) at (72,58)
+    {DescriptorSet\\[1pt]
+     {\footnotesize \JSL{生成的类型、字段、选项与来源}{generated types, fields, options and provenance}}};
+  \node[rsmain,text width=28mm] (act) at (122,58)
+    {\JSL{实际源模型 $S'$}{Actual source model $S'$}\\[1pt]
+     {\footnotesize \JSL{加载器真正读到的内容}{what the loader actually read}}};
+
+  \draw[rsarrow] (src.east) -- (desc.west);
+  \node[rslegend,above=0.7mm] at (46.25,59) {\JSL{生成}{generation}};
+  \draw[rsarrow] (desc.east) -- (act.west);
+  \node[rslegend,above=0.7mm] at (97.75,59) {\JSL{解析}{parsing}};
+
+  \node[draw=jszheshi,line width=.7pt,fill=jsyuebai,dashed,
+    text width=27mm,align=center,font=\sffamily\footnotesize,text=jschenzhe]
+    (loss) at (46.25,32)
+    {\JSL{选项可能在生成前丢失；\\工件本身未必保留原意。}%
+      {Options may be lost before generation; the artifact may not retain the source meaning.}};
+  \draw[rsdash] (46.25,58) -- (loss.north);
+
+  \node[draw=jszheshi,line width=.7pt,fill=jsyuebai,dashed,
+    text width=31mm,align=center,font=\sffamily\footnotesize,text=jschenzhe]
+    (read) at (97.75,32)
+    {\JSL{加载器可能漏读或误读选项；\\接受还是拒绝另由准入判定。}%
+      {The loader may miss or misread an option; admission is decided separately.}};
+  \draw[rsdash] (97.75,58) -- (read.north);
+
+  \node[rsfaint,text width=132mm] at (72,12)
+    {\JSL{相同工件可能来自不同源文件。结论必须绑定源文件、工具版本与工件，或者明确只针对这一份工件。}%
+      {One artifact may come from different sources. A claim must bind the source, tool versions and artifact, or be limited to this artifact alone.}};
+\end{tikzpicture}}
+
+\newcommand{\FigEquiv}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmain,text width=28mm] (src) at (22,52)
+    {\JSL{源模型 $S$}{Source model $S$}\\[1pt]
+     {\footnotesize \JSL{声明的独立含义}{independent meaning of the declaration}}};
+  \node[rsmain,text width=25mm] (ir) at (72,52)
+    {CoreSyntax IR\\[1pt]{\footnotesize \JSL{规范化的表达}{normalised representation}}};
+  \node[rsfocus,text width=29mm] (plan) at (122,52)
+    {ProfilePlan $D$\\[1pt]{\footnotesize \JSL{可执行计划}{executable plan}}};
+
+  \draw[rsarrow,{Stealth[length=2mm]}-{Stealth[length=2mm]}]
+    (src.east) -- node[rslegend,above=0.6mm]
+      {\JSL{保持与反映}{preserve and reflect}} (ir.west);
+  \draw[rsarrow,{Stealth[length=2mm]}-{Stealth[length=2mm]}]
+    (ir.east) -- node[rslegend,above=0.6mm]
+      {\JSL{保持与反映}{preserve and reflect}} (plan.west);
+
+  \node[rslegend,anchor=west] at (2,27)
+    {\JSL{每个双向箭头要同时证明三件事：}{Every two-way arrow must establish three things:}};
+  \node[rslegend,anchor=west] at (10,17)
+    {\JSL{不收走合法结果；不增加原模型不允许的结果；失败后的错误、恢复与用量前缀仍能对应。}%
+      {No legal result is removed; no result outside the source model is added; failure, recovery and cost prefixes still correspond.}};
+  \node[rsfaint,text width=132mm] at (72,4)
+    {\JSL{这里比较的是可观察行为，不是语法树、共享方式或内部实现布局。协议符合性仍由 A4 判定。}%
+      {This compares observable behaviour, not syntax trees, sharing or internal layout. Protocol conformance is still judged by A4.}};
+\end{tikzpicture}}

@@ -1,0 +1,64 @@
+\section{A Worked Example: How Far Does a QoS Rules Fragment Travel?}
+
+Chapter 7 used six octets to explain the local condition of A4, and Chapter 9 stated the delivery claim from a plan to an installed package. This chapter places the same fragment back among those questions and states, layer by layer, which judgments have support and which remain obligations. The point is not to replace the protocol proof with one example. It is to test whether the reader can separate, on a concrete message, a checked fact from a derived conclusion and from a proposition still to be proved.
+
+\subsection{First narrow the claim}
+
+The original audit concerned a structural fragment of the NAS QoS Rules information element. The six octets of case QC-04 are
+\[
+  \rbytes{01}\quad\rbytes{00 03}\quad\rbytes{0xA1}\quad\rbytes{03}\quad\rbytes{09}.
+\]
+To turn this into a definite claim, fix the protocol edition, use site, direction, entry point, and context. Different procedures or roles may impose different tail constraints on the same structure, and a sender may be subject to restrictions that a receiver need not apply. Without fixing these conditions, different quantifiers and premises prevent comparison. The report uses the conditional analysis already recorded in the final plan. It did not perform a new full protocol audit; it asks only how this fragment behaves under the reviewed local structure.
+
+In what follows, “the fragment'' always means these six bytes in QC-04, not a new object of proof or a standalone protocol message. The fragment occurs as one QoS rule inside a larger rule list. The enclosing QoS Rules region, the number of rules, and neighbouring rules still depend on the complete message context. Here “complete'' means only that this rule has not been truncated inside its own boundary; it does not mean the whole Protocol Data Unit (PDU) session message has been processed.
+
+\subsection{From clauses to checkable requirements}
+
+In the recorded A0--A1 structural review, three groups of conditions are needed. The first concerns framing: the outer length and rule boundary contain the three body octets of this fragment, and the parent region really supplies them. The second concerns the control octet: \rbytes{0xA1} has operation code 5, DQR 0, and low nibble 1, so it chooses an identifier list with exactly one item. The third concerns the tail: under the table and notes for this use site, the octets after the list are interpreted as the precedence field $\mathrm{Prio}$. In the current local structure, $\mathrm{Prio}$ cannot be re-read as a second identifier.
+
+Within this local scope, decoding should yield identifier \rbytes{03}, precedence 9, no $\mathrm{QFI}$, and exact endpoint $K=6$. “No $\mathrm{QFI}$'' does not mean a QFI is never meaningful; it means these six octets, under the determined tail branch, leave no position for one. If the procedure requires the receiver to accept the fragment and a Schema rejects it, the Schema violates a required behaviour. If the procedure forbids some tail combination, the corresponding input premise must be excluded. This is A1's role: it determines both the permitted outcomes and the inputs promised success.
+
+One number must retain its original status. The audit counted 24 tail combinations: the snapshot admitted 6 and the limited table-and-note reading admitted 14. The eight combinations on which those two interpretations differ, and the zero-count cases, still need checking against the procedure, direction, and exceptions. These figures come from the bounded analysis in the original audit, not from a new run performed here. They cannot simply be turned into the whole protocol's permitted set.
+
+\subsection{The meaning of one declaration and its local derivation}
+
+On the Schema side, A2 must establish that a declaration expresses this structure unambiguously: rule identifier, two-byte length, the shared control octet, a count-bounded identifier list, and the tail. Host types, field numbers, and Protobuf defaults do not replace wire semantics. Suppose a declaration ties list length only to the outer body endpoint and does not make the item count a stop condition. A2 could still give that declaration a unique interpretation; the resulting behaviour is not the protocol's. A3 and A4 then expose different consequences.
+
+Assume a declaration that unambiguously says this: starting at offset 4, read items one by one, the number of items is given by the count, each item's width comes from its type, and after the required count the cursor goes to the tail. For that assumed declaration, A3 must prove that every read stays in the parent, that the position obeys \eqref{eq:qos-boundary}, that the count reaches exactly $n=1$ at the right point, that enough region remains for the suffix, and that the tail starts at the returned cursor. The conclusion is still conditional on a complete parent, a legal count, a legal prefix, and a tail rule fixed from the protocol side. If the length were 1, leaving no room even for the identifier, decoding would have to reject before reading out of range rather than borrow a byte from the next rule.
+
+Between “the tail required by the protocol'' and “the tail the declaration parses'' there may also be a recovery policy. If a bad item may be ignored, the receiver still continues at the independently determined end offset and retains sibling results, original order, and incurred usage. Deleting the bad bytes and restarting parsing changes positions and costs. If a Schema leaves no observable outcome for a supported recovery, its outcome set may lack a case the protocol requires. The local guarantees and budget accounting of Chapter 6 exist to verify that aspect too.
+
+\subsection{One successful input does not certify the declaration}
+
+Even for the single input \rbytes{01 00 03 0xA1 03 09}, A4 asks more than “this run produced the right value''. For the fixed declaration, every agreed representation must have a result, and every result after $\pi$ must lie in $\operatorname{Allow}_\Gamma(d,u)$. If an ambiguous branch reads \rbytes{09} as a second identifier or forces a $\mathrm{QFI}$ that is absent, that result breaks the inclusion. If the declaration has no rule for a spelling that the agreed equivalence should recognise, the empty outcome set breaks conformance as well.
+
+Over all QoS Rules, the proof must cover different operation codes, zero counts, an empty list versus no list, tail combinations, insufficient length, recovery, invalid values, and isolation from neighbouring rules. These are the inputs covered by the universal quantifier of A4, not one sample. \texttt{A4-NAS-003} concerns count and tail correspondence, \texttt{A4-NAS-004} send-side measurement and restrictions, and \texttt{A4-NAS-005} receive-side partition and sibling isolation. They combine through \texttt{A4-NAS-001} with the other evidence for the same pinned snapshot. Each is an obligation. One counterexample can eliminate the current candidate; it cannot establish that the language as a whole lacks the needed expressive power.
+
+\subsection{What is still missing on the way to delivery}
+
+Moving the fragment into the real toolchain raises the same layer-specific questions. A5 must show that the actual loader reads the same count, width, presence condition, and list model from the supported source descriptor. If a generator dropped a relevant option, a plan that faithfully implements the wrong model still does not represent the original declaration. A6 must show that the source model, IR, and plan agree on permitted item counts, tail parsing, errors, and budget prefixes. A7 must show, at a fixed Rust revision, configuration, and policy, that every call makes only a plan-permitted choice, and that a short budget fails at the same first denial, with the same usage and no partial result. A8 must show that Python conversion, FFI calls, and the installed wheel all use that build. Table~\ref{tab:qos-status} places these requirements beside the current state of evidence.
+
+\begin{reporttable}{Requirements and current evidentiary boundary for the QoS Rules fragment}{tab:qos-status}
+\begingroup\footnotesize
+\begin{tabularx}{\linewidth}{L{10mm}L{54mm}Z}
+\hline
+\JSth{Layer}&\JSth{What must be proved for this fragment}&\JSth{What this report can state}\\\hline
+A0--A1&Relevant edition, clauses, direction, exceptions, and permitted outcomes have sources; the input domain is complete and consistent.&A local audit and the original plan's conditional record exist; no full protocol audit was repeated here.\\\hline
+A2&Widths, order, count, presence, and other meanings in the declaration are unambiguous.&The language design tells us what to check; this does not replace review of the declaration.\\\hline
+A3&The list advances left to right, reaches count $n$, and leaves the cursor at the tail; failure and recovery follow contract.&Equation~\eqref{eq:qos-boundary} and its reading are explained; all constructors and recovery are not proved here.\\\hline
+A4&The declaration conforms over every agreed representation, every outcome, and both directions.&One conditional input and a local structure are analysed; \texttt{A4-NAS-001} and related claims remain open.\\\hline
+A5--A6&The actual loader reads the declaration, and the compiled plan preserves content, choice, and failure behaviour.&The necessary checks are identified; this report provides no complete evidence for this NAS instance.\\\hline
+A7--A8&Rust execution is correct under a fixed policy and budget; the real Python call and wheel match that build.&These are delivery-layer obligations, recorded as deferred or open; the report cannot claim the product is correct on this basis.\\\hline
+\end{tabularx}
+\endgroup
+\end{reporttable}
+
+The last two columns are far apart: one states proof requirements, the other what may currently be asserted as evidence. The report cannot turn the first into the second. In the current ledger, A0 is human evidence, A1--A6 are still to be settled, and A7--A8 are deferred. An exposition, however clear, does not change those statuses. To judge a concrete product version, a reader must continue along its actual artifacts rather than infer a result from this table or a six-byte example.
+
+\subsection{Where an error first becomes visible}
+
+The same mistake produces different symptoms at different layers, which is why proof is divided. Suppose the protocol permits \rbytes{09} as $\mathrm{Prio}$, but a Schema treats the host type as 32 bits. Its width interpretation fails at A2 or A3. If the intended width is right but generation drops the count option, the defect appears at A5. If the plan retains the correct option but an optimisation always reads a list as one fixed item, the defect is at A6. If the abstract plan permits several outcomes and Rust always selects one that is forbidden, the defect is at A7. If Python swaps identifier and precedence before the core sees them, it is at A8. Each layer may pass a local test while the root cause differs.
+
+For this QoS fragment, the most direct known risk concerns the stop condition of the list and its count: reading to the container end would absorb the final \rbytes{09} as a list item. Even if outer length prevents out-of-bounds access, that reading changes the structure of identifier, precedence, and tail. The result is a concrete direction for checking, not a rejection of all QoS Rules implementations and certainly not a proof that the language lacks expressive power. “The language is insufficient'' requires excluding every candidate spelling in the fixed scope. “This layer is correct'' requires covering its inputs and outcomes. Neither conclusion follows from the example alone.
+
+This chapter has followed the fragment from clauses to a plan and toward delivery, marking where the available chain of evidence ends. Rather than introduce another message, the next chapter returns to the opening questions and gathers what has been established into an explicit statement of scope, conditions, and remaining obligations.

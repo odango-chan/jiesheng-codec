@@ -1,0 +1,104 @@
+\section{从计划到 Rust 和 Python：交付需要证明什么}
+
+一份计划在数学上允许某种行为，不等于某个平台上的程序会做出同样的事。Rust 执行器可能选错合法分支，在预算不足时晚一步停止，或者在失败后留下部分输出；Python 绑定可能把值转换两次，安装包也可能包含不是被核验版本编译出的库。A7 和 A8 把这些具体对象接回前面的抽象模型：A7 对固定的 Rust 实现说明它怎样精化计划，A8 对用户实际导入的模块、wheel 和平台配置说明调用怎样到达这个实现。
+
+\subsection{A7：固定版本、配置和策略之后的执行}
+
+A7 的对象是一次实际调用：固定修订、构建选项、运行环境和成本版本。计划可能允许一个解码输入有多个合法分支，编码也可能按协议允许的选择产生不同字节。执行器不能等看到结果再挑一种解释，也不能在失败后改用另一个合法分支来掩盖第一次失败。在量化调用之前，必须先固定策略 $\sigma$ 和委托环境 $e$：对同一输入和进度，策略决定走哪条获准路径；若接口授权调用方选择，这个选择也属于输入，不能被策略覆盖。
+
+在这个固定策略下，A7 要对每条实现路径证明三步关系：初始化时，Rust 的缓冲区、游标、区域和事实与计划的初态相符；执行每一步时，只作计划在该策略下允许的动作，并保持对应的值、边界、写入所有权和预算记录；结束时，得到的成功值、错误、恢复、精确终点和可观察用量，属于同一策略下计划语义给出的结果。这里既包括正常结束，也包括拒付、恢复和恢复失败；不能只对“成功的样例”证明模拟。
+
+要实现这个模拟，抽象计划里的对象必须在 Rust 中有明确对应：字节和缓冲区对应有界切片，位置和区域对应带检查的游标，值和字段身份对应保持存在性的结构，计划的规则、条件和选择对应具体的分支，预算对应逐维计数。循环还应提供严格下降的度量，或用另一个说明进展的方式证明不存在无限执行。并发调用的可变状态必须各自独立；共享的计划和缓存不能成为隐藏的事实来源。Rust 自身的内存安全、整数溢出、数组越界、分配失败和 panic 边界也要作为实现义务检查，因为这些故障会改变调用是返回一个结果还是根本没有调用结果。
+
+\subsection{预算：从“最终会失败”到具体哪一步}
+
+\label{sec:budget}
+第六章已经用两笔读取的简化例子说明：预算不足时，停止的位置和此前用掉的额度也是结果。这里给出可以用于 A4 服务和 A7 执行的记账形式。固定一份源模型、策略和委托环境，取一条不截断的有限执行轨迹 $t$，它的动作按发生顺序编号为 $1,\ldots,f$。动作 $i$ 之前，记累计已用为 $\operatorname{Used}_{i-1}$，当前占用为 $\operatorname{Occ}_{i-1}$，历史峰值为 $\operatorname{Peak}_{i-1}$；根据固定的成本版本和策略，动作 $i$ 会新增用量 $a_i$ 和并发占用增量 $d_i$。对 $1\le i\le f$，定义
+\begin{equation}
+\label{eq:need-full}
+\begin{aligned}
+\operatorname{Need}(t,0)&=0,\\
+\operatorname{Need}(t,i)&=\max\!\left(
+  \operatorname{Need}(t,i-1),\
+  \bigl(\operatorname{Used}_{i-1}+a_i,\
+        \max(\operatorname{Peak}_{i-1},\operatorname{Occ}_{i-1}+d_i)\bigr)
+\right).
+\end{aligned}
+\end{equation}
+这里的 $\max$ 按资源维度逐项比较。$\operatorname{Need}(t,i)$ 是完成前 $i$ 个动作所需的预算向量：只看某一步要多少不够，还必须包含此前累计的用量和曾经达到的峰值。若所有维度都不超过预算 $Q$，记 $\operatorname{Need}(t,i)\le Q$；否则记作不满足。令
+\begin{equation}
+\label{eq:denial}
+\operatorname{Den}(t,Q)=\{\,i\in\{1,\ldots,f\}\mid \operatorname{Need}(t,i)\not\le Q\,\}.
+\end{equation}
+若 $\operatorname{Den}(t,Q)$ 为空，整条轨迹可以在 $Q$ 内完成，记完整结果为 $\operatorname{full}(t)$，其中包含出口、最终用量和发布效果。若不是空集，令 $j=\min\operatorname{Den}(t,Q)$；第 $j$ 个动作并未执行，结果记录该位置的 \texttt{ResourceExhausted}、按固定诊断顺序取出的首个不足维度、动作前的累计用量，以及空的发布结果。把两种情况合在一起，记作 $\operatorname{Cut}(t,Q)$：
+\begin{equation}
+\label{eq:cut-multi}
+\operatorname{Cut}(t,Q)=
+\begin{cases}
+\operatorname{full}(t), & \operatorname{Den}(t,Q)=\emptyset,\\
+\left(\begin{aligned}
+&\operatorname{ResourceExhausted},\operatorname{site}(t,j),\\
+&\operatorname{dim}(t,j,Q),\operatorname{usage}(t,j-1),\emptyset
+\end{aligned}\right), & \text{否则}.
+\end{cases}
+\end{equation}
+这里 $\operatorname{site}(t,j)$ 是执行第 $j$ 个动作前的阶段、路径和偏移，$\operatorname{usage}(t,j-1)$ 是此前的累计用量与峰值。若多个资源维度同时不足，按预先固定的顺序报告其中第一个；不能把不同维度的不足压成同一个拒付观察。第六章的式~\eqref{eq:cut}只保留单资源、无峰值时的记忆概括；这里的 $\operatorname{Need}$ 才是多维累计与峰值。
+
+有了这个截断，Budget 关系比较两遍推导。固定源模型、协议范围、映射、成本版本、策略和环境，取一个必需调用 $\xi$ 及预算 $Q$。记 $\operatorname{Runs}_S(q,\xi)$ 为在额度 $q$ 下从 $\xi$ 的根入口得到的最大源推导集合，定义总性
+\[
+  \operatorname{Total}(q,\xi)\ \equiv\
+  \operatorname{Runs}_S(q,\xi)\ne\emptyset
+  \ \land\
+  \forall\rho\in\operatorname{Runs}_S(q,\xi).\
+  \bigl(\operatorname{Finite}(\rho)\land\operatorname{Terminal}(\rho)\bigr).
+\]
+第一遍不设额度上限，$\operatorname{Tr}(\xi)$ 收集所有有限且终止的轨迹；第二遍按 $Q$ 执行，$\operatorname{Obs}_S(\sigma,e,\xi,Q)$ 是在相同策略和环境下实际观察到的结果集合。两遍都要求 $\operatorname{Total}(\infty,\xi)$ 与 $\operatorname{Total}(Q,\xi)$，且 $\operatorname{Tr}(\xi)\ne\emptyset$。不能以截断替代这些条件，也不能只统计恰好已经终止的路径。然后要求预算受限的观察恰好等于把每条不截断轨迹按 $Q$ 截断后得到的结果，并且每个观察都符合用量约束、区域隔离和结果映射。可用集合等式表示其中最关键的一项：
+\begin{equation}
+\label{eq:budget-obs}
+\operatorname{Obs}_S(\sigma,e,\xi,Q)
+=
+\bigl\{\operatorname{Cut}(t,Q)\mid t\in\operatorname{Tr}(\xi)\bigr\}.
+\end{equation}
+这条等式不只比较成功输出，也把失败位置、累计用量、峰值、回退和“尚未执行的下一步”放在一起比较。如果某个实现将预算检查从动作前挪到动作后，它可能仍有相同的最终成功值，但会在一个本不该执行的动作上多扣资源，或把首次不足放到更晚的位置；两边的观察就不再相等。
+
+如果每个支持预算下这些条件都成立，称该调用在策略与环境下的执行符合预算。若一次调用的所有不截断最大执行都终止，且都在 $Q$ 内完成，那么这个 $Q$ 对该调用是\textbf{足够的}。正式定义为
+\begin{equation}
+\label{eq:enough}
+\operatorname{Enough}_{\sigma,e}(\xi,Q)
+\ \equiv\
+\operatorname{Total}(\infty,\xi)\ \land\
+\operatorname{Tr}(\xi)\ne\emptyset\ \land\
+\forall t\in\operatorname{Tr}(\xi).\
+\operatorname{Need}\bigl(t,\operatorname{final}(t)\bigr)\le Q,
+\end{equation}
+其中 $\operatorname{final}(t)=|t|$ 是轨迹最后一个动作的编号。它比“至少有一次执行能完成”更强：所有按同一策略可能发生的执行都要完成，不能因为某条最大执行发散或停滞就把它排除在统计之外。一个平台若承诺对某调用提供预算 $Q$，就要证明这样的 $Q$ 确实存在且覆盖全部必需路径；承诺的预算不足时，则仍须安全终止并按式~\eqref{eq:budget-obs} 观察首次拒付、首次不足维度及此前用量，不能以预算不够为由删除一个本来必须处理的协议输入。A7-COMMON-011 用实际平台的必需调用表和预算表重新核对这一点，其中也包含加载和规定拒绝。
+
+\subsection{请求怎样到达 Rust，结果怎样回到 Python}
+
+Python 是公开接口。用户调用 \texttt{load}、\texttt{decode}、\texttt{encode} 时，实际可能经过 Python 对象、绑定层参数转换、Rust 入口、Protobuf 动态消息和结果构造。A8 要证明这些转换没有改变请求和可观察结果。一个简单的反例是：绑定层读值时把 1 和 2 对调，写回时又对调一次；本地往返照样得到原值，但用户要求编码 1 时，Rust 收到的已是 2。往返一致无法发现两个方向同时犯的错，必须把每次转换分别对照输入映射 $M$ 和结果映射 $\pi$。
+
+对 Load，A8 检查 Python 传下的描述符、选项和限制是否正是 A5 核验的输入，加载结果或异常是否按合同交付。对 Decode，检查用户提供的字节、区域和预算是否被完整传入；返回的结构化值是否保留字段出现状态、分支、顺序、重数、精确终点和保留信息；错误是否保持类别、阶段和偏移。对 Encode，检查调用方的字段值、显式选择和存在性是否进入正确的 Schema 输入，输出的字节是否来自被核验的计划，失败时是否确实没有向用户发布部分字节。若一个计划有多个消息入口，A8 还要说明实际调用绑定的是哪一个入口，或者线上哪些位能够决定入口；两者都做不到时，不能对这一入口给出完整保证。
+
+设 $x$ 是约定范围内的结构化有效值，$p$ 是 Python 侧符合接口约定的 Protobuf 对象。$\operatorname{write}\colon X\to PB$ 把结构化值写成绑定的 Python 表示；$\operatorname{read}\colon PB\to X$ 把 Python 对象读回结构化值。仅允许接口合同明确许可的表示差异时，要同时检查
+\begin{equation}
+\label{eq:round-read-write}
+\operatorname{read}(\operatorname{write}(x))=x,
+\qquad
+\operatorname{write}(\operatorname{read}(p))\equiv p.
+\end{equation}
+第一式检查结构化值经过 Python 表示后仍保留全部选择；第二式检查用户可见对象经过 Rust/结构化层往返后仍与原对象等价。两个式子都要在已经列明的范围内理解：没有字段、字段显式为默认值、空字节串与空消息、列表没有选中与选中了空列表、oneof 分支以及调用方指定的选择，不能在不声明的等价关系下被合并。若两个对象在所有协议维护者关心的观察上都相同、仅在与观察无关的表示上不同，才可以使用等价符号；不能因为它们在某个 Python 序列化函数里看起来一样就合并。
+
+\subsection{安装包与最终合成命题}
+
+Python 调用还可能在到达已验证的 Rust 库之前走一段机器决定的路。A8 要求逐平台核对 wheel 的源码、依赖、ABI、构建设置和随包生成模块，把它们追到实际被验证的 Rust 构建和加载工件。若平台 A 的 wheel 使用了另一个编译器或依赖版本，不能拿平台 B 的测试和证明代替。解释器版本、FFI 生命周期、所有权、异常转换、预拒绝、资源限制、并发调用和失败时的原子性，都要在真实入口上检查。实际模块若在进入核心前就改变了值或接受了未被计划覆盖的输入，错误仍然会发生，即使核心实现完全正确。
+
+到此可以写出交付层面的合成命题。它把 A4 关于声明的结论与 A5–A8 关于加载、编译、执行和交付的结论放在同一个安装包、平台和配置中。
+
+\begin{JSobligation}[A8-COMMON-004 · 交付结论（待证）]
+\label{obl:delivery}
+固定一个安装包、目标平台和调用配置，并要求 A4 核验的声明 $S$ 与 A8 所追溯到的那份受支持声明为同一份。若在相应版本、方向、输入域、预算、策略、成本版本和外部假设下，A4 的符合性结论与 A5、A6、A7、A8 的各项义务均成立，则对每个约定调用、每个受支持预算：执行安全终止；预算充足时，Load 按准入规则发布或拒绝，Encode 和 Decode 的结果属于对应允许集，入口处的预先拒绝按其合同返回；预算不足时，保留首次拒付位置、此前已付用量，且不发布部分结果。
+\end{JSobligation}
+
+这个命题是一个待证的合成目标，不是本报告已经完成的工作。它的证明方向是：从 Python 的一次实际调用出发，经 A8 的输入映射进入 A7 固定的策略，沿 A7 的模拟到实际计划的每一步，再借 A6 的双向保持和 A5 的源模型绑定回到 A4 所核验的同一份 $S$，最后用 A4 的允许集得到协议结论。任何一步缺失，结论只能停在最后一个有证据的对象上：可以证明某个计划正确而未证明实际加载器，可以证明 Rust 核心正确而未证明 wheel，也可以证明源码符合协议而未证明生成的工件。
+
+A8 也不把此前所有内容自动扩展到任意协议、平台或实现。改变协议范围、语言版本、Profile、方向、输入映射、成本规则、构建配置或平台，都会改变相应量词和假设；复用旧证据前必须证明前提仍然成立，或者重新证明受影响的部分。把这些条件逐项落实之后，才有一个关于真实安装包的、范围明确的结论；本章并没有证明某个程序已经正确。
