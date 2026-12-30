@@ -500,6 +500,63 @@ Only a verified source-schema defect or proven expressiveness gap can justify a 
 
 Any justified Schema correction must be proposed separately. Keep the vendored snapshot unchanged until an explicit, provenance-recorded refresh is approved.
 
+<a id="pb-value-review"></a>
+### 6.1 Can generated classes carry X directly? · Review draft, 2026-12-30
+
+**Proposed for review.** Evaluate one business `.proto` for both Python generated classes and the structure of typed values X on the [pinned #33 snapshot][pb-base]. Start with the closed input interface. Callers supply independent choices and content. Encoding rules supply the remaining wire fields. Actual received values must remain observable. No snapshot change, generation of replacement classes or interface migration approval has occurred.
+
+#### What earlier evidence covers
+
+| Existing work | Delta under review |
+|---|---|
+| [#28 NAS-R07, VB-01–13][pb-vb] distinguished shared readback slots, checked assertions and closed inputs | Removing slots changes generated classes. An interface accepting an incorrect length and returning a specific diagnostic cannot automatically be equated with a closed input. If assertions are promised, preserve the Checked path or reject this rewrite. |
+| [Ordered layout M][pb-m] and [receive audits N–R][pb-r] retained business fields and separated structure, receive evidence and procedure decisions | Reuse layout and recovery rules. Rebind rule identity, scope and error paths after removing fields. The public Codec gains no external Context. |
+| [Parent limits in T][pb-t] and [the 94 lists and checks in U1][pb-u] covered branches, recovery and generation tools | Retain row numbers and unresolved cases. U1's 14,017 decode and 1,957 same-input encode comparisons and Pyright / Buf results apply only to the tested structures. Recheck changed entry points, fields and stubs. |
+
+#### Can all 367 candidates move together?
+
+Deduplicate by owner type and field number. Of 461 structures with 1,930 declarations, 176 structures contain candidates. The 367 comprise 152 fixed header fields, 46 spare half octets, 10 internal constants, 28 counts, 82 lengths, 17 branch selectors and 32 presence bits. The measure set includes VB's 109 derived markers plus [Non3gppDevice field 2][pb-device]. Read its 6 bits on receive and calculate the identifier size in octets on send. Probe 63 and 64 before packing.
+
+**A static order exists.** Start with retained branches, explicit presence and lists. Connect candidate activation operands and measurement sources. Expand named measurements over the target subtree. For the remaining lengths, follow subsequent encoding order in the element and nested declarations. Keep distinct candidate-to-candidate dependencies. Use the payload branch to select the shared SOR or UPU variant and check the remaining shared bits for consistency. For 177 edges, four rounds remove 322, 29, 13 and 3 nodes with no cycle left. The last lengths cover the QoS Rule, SOR SNPN SI LS and Extended CAG entry.
+
+This graph covers send-side declaration dependencies only. Of 231 executable condition bindings, 108 read candidates, 19 target them and 5 do both. Recheck the union of 122 bindings. Decode must still frame from wire evidence. Never infer the received count from the recovered effective list. Acyclicity does not establish complete guards, unique boundaries or fit within the parent for every reachable value.
+
+#### Evidence needed to distinguish inputs
+
+| Reused case | Distinctions to preserve in generated classes and encoding rules |
+|---|---|
+| [List 47][pb-list], SOR update with List Type 1 | One parent choice governs header and payload. An optional message distinguishes absence from a present empty list. Hold other bits fixed. Each AP state admits absence or 0–16 entries in the structural projection. Flattening to bare repeated collapses 36 states to 34. With AP = 1, absence emits no length and a present empty list emits zero. This check leaves U1's GAD delegation limitation open. |
+| [Lists 71 and 74–78][pb-list], cross-level CHOICE | Retain the parent Session Type even when every device requests suspension. Each present child must agree. For 75–78 derive indicators from nonempty send lists subject to T's shared capacity. These four fall outside the 367. Active zero for 71 remains open. |
+| [List 55][pb-list], Extended CAG | With the same ordinary ID, no additional item and both representations permitted, entry contents can occupy 8 or 10 octets. LCI survives the 367 removals. Preserve one representation choice if caller-selectable. A separate discrepancy remains. M's additional-only experiment allows zero ordinary list length. U1 uses the snapshot minimum of 4 with LCI = 1. Resolve scope before comparing implementations. |
+| [Branch paths][pb-jr] and [bit ownership][pb-bt] | Screen 889 complete local coordinates for overlaps involving candidates. Of 43 pairs, mutually exclusive readings separate 30 in mobile identity and 1 in SOR. Distinct placement segments account for 12. For all 8 mobile identity variants, active masks in the first octet are disjoint and cover `0xFF`. Actual addresses, consumption and continuation still require proof for dynamic segments. |
+| VB-02, 07, 10 and NI-P30 | The delete rule `01 00 01 40` carries an explicit zero count and ends at K = 32 bits. Send measurement cannot repair a malformed received prefix. Editing SOR from one entry to two leaves the original observation at 5 and emits length 10. Re-encoding must not automatically reinstate ignored items. Exact replay requires sufficient original evidence. |
+
+#### Acceptance conditions for a single definition
+
+Under the [semantic contracts][pb-sc], K denotes the consumption endpoint only. R holds required original observations and diagnostics. Caller-requestable representations travel with the input. Apply the [existing division of responsibility][pb-policy] for canonical forms and authorized policies. A new legal message must be constructible without an earlier R.
+
+1. **A0–A4 · Representation.** Fix version, direction, entry and supported domain. Map from independent protocol requirements. Exhibit a PB representation for each required input. Preserve a distinction whenever equal projections would collapse different promised choices, observations or rejections. Check the disposition of every submittable value in reverse. Check all applicable constraints jointly on one declaration. Preserve the full permitted set for authorized implementation choices. Exhibit a collision on removing each retained choice. Claim irreducibility only within the agreed representation.
+2. **A5–A6 · Compilation.** Resolve wire items by rule and use site after removing PB slots. Preserve instance indices, widths, offsets, units and diagnostic origin. Reject admission for dangling references or ambiguous branch reads. Require equivalence of the entire relation for the same Profile. Separate protocol corrections.
+3. **A7–A8 · Delivery.** Measure and write from one stable input. Compare first failure, charges and atomic publication on failure. Check type, presence, branch, order and path in both directions for the agreed PB and X domains. Then check actual generated classes, stubs, reflection, navigation and installed packages. Assess conditional round trips of received projections separately from exact replay.
+
+**Resume here.** Simulated removal leaves 1,563 declarations including 645 implicit-presence scalars, 109 ordinary message fields, 562 optional fields, 94 repeated fields and 153 oneof members. Of these, 7 scalars appear only via the decoder_only path `PduSessionModificationRequest.unknown_information_elements`. Retain them with R. For the other 638, first distinguish uses requiring absence diagnostics from those with specified defaults. Probe a missing lower port limit against explicit zero for the first class. Check empty-class identity for `DeregistrationAcceptUeOriginating`, `DeregistrationAcceptUeTerminated` and `ConfigurationUpdateComplete`. Check unknown tags, payloads and independent boundaries separately. Joint recovery proof, full generation and replay for the new interface remain open.
+
+Reuse VB-P1–P6, BT, LS, JR, ES and NI-P6, NI-P15, NI-P28–31 in the [traceability ledger][pb-trace]. Route in-scope information loss or incorrect disposition to #7 / #10 and authoring-only savings to #34. Retain INCOMPLETE, DELEGATED, SEMANTIC_ONLY and provenance rights limitations. Existing evidence status is unchanged.
+
+[pb-base]: https://github.com/odango-chan/jiesheng-codec/tree/727aa335165579c0a9ac661bba09ca1212dad959/examples/NAS/schema
+[pb-vb]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.md#value-cases
+[pb-m]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.md#es-nas
+[pb-r]: https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.md#q-r-audit
+[pb-t]: https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.md#t-joint
+[pb-u]: https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.md#u1-domain
+[pb-device]: ../../../examples/NAS/schema/nas_5gsm_ies.proto#L3228
+[pb-list]: https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/t-u1-lists.csv
+[pb-jr]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.md#jr-nas
+[pb-bt]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.md#bit-nas
+[pb-sc]: ../../design/schema/semantic-contracts.md#domain-coverage
+[pb-policy]: ../../design/schema/semantic-contracts.md#execution-adequacy
+[pb-trace]: ../../verification/formal/traceability/TRACEABILITY.md#chain-audit
+
 ## 7. Completion criteria
 
 This mapping is complete when:

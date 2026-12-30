@@ -503,6 +503,63 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 
 任何合理的 Schema 修正都必须单独提出和评审。在明确批准并记录来源之前，保持仓库内固定副本不变。
 
+<a id="pb-value-review"></a>
+### 6.1 生成类能否直接承载 X？ · 2026-12-30 评审稿
+
+**提案，待评审。** 在 [#33 的固定快照][pb-base] 上，评估用一份业务 `.proto` 同时定义 Python 生成类与类型化值 X 的结构。建议先评审「封闭输入」这一种入口。调用方只提供独立选择和内容，编码规则负责其余线上字段。仍须能观察实际接收值。尚未修改快照、生成新类或批准接口迁移。
+
+#### 旧证据能支持什么
+
+| 已有工作 | 本次只追踪的差异 |
+|---|---|
+| [#28 NAS-R07，VB-01–13][pb-vb] 已区分共享只读槽、可校验断言和封闭输入 | 移除槽会改变生成类。原来能提交错误长度并获得专门诊断的入口，不能直接宣称与封闭输入等价。若承诺保留断言，沿用 Checked 路径或拒绝此次改写。 |
+| [M 有序布局][pb-m] 与 [N–R 接收审计][pb-r] 保留业务字段，分开核对结构、接收证据和过程决定 | 复用布局与恢复规则。字段移走后须重新绑定规则身份、作用域和错误路径。公共 Codec 不新增外部 Context。 |
+| [T 的父区约束][pb-t]、[U1 的 94 个列表和验证范围][pb-u] 已覆盖分支、恢复和生成工具 | 沿用原行号和未决状态。U1 的 14,017 次解码、1,957 次同输入编码比较及 Pyright / Buf 结果只适用于受测结构。原入口、字段及存根改变后需重新核对。 |
+
+#### 367 项能否一起移走
+
+按所属类型和字段号去重。461 个结构、1,930 个声明中，176 个结构涉及候选。固定头 152、备用半字节 46、内部定值 10、计数 28、长度 82、分支选择值 17、存在位 32。合计 367。沿用 VB 的 109 个派生标记，另计 [Non3gppDevice 字段 2][pb-device]。其 6 位值在接收时读取，发送时从标识符字节数计算。63 与 64 是打包边界。
+
+**静态检查可排出顺序。** 以保留的分支、显式存在状态和列表为输入。为候选连接激活条件的操作数与测量来源。命名测量沿目标子树展开，其余沿当前元素后续编码顺序及嵌套声明展开。仅保留候选之间的不同依赖对。SOR、UPU 以载荷分支确定共同选择，其他共享位再检查一致性。177 条边分四轮消去 322、29、13、3 项，无残环。末轮为 QoS Rule、SOR SNPN SI LS 和 Extended CAG 条目长度。
+
+该图只检查发送侧声明依赖。231 个可执行条件绑定中，108 个读取候选，19 个以候选为目标，交集 5 个。改写须复核并集 122 个绑定。解码时仍按线上证据定界，不能用恢复后的有效列表倒推原计数。图中无环不能证明守卫完备、边界唯一或所有可达值均能装入父区。
+
+#### 能区分两种输入的最小证据
+
+| 复用的案例 | 生成类和编码规则必须保留的区别 |
+|---|---|
+| [列表 47][pb-list]，SOR 更新，List Type 为 1 | 同一父级选择控制头和载荷。列表缺失和显式空列表须用可选子消息区分。固定其他位，AP 两态各有缺失或 0–16 项。36 种结构投影压平成裸 repeated 后仅余 34 种。AP 为 1 时，前者没有长度，后者写零。此检查不解除 U1 的 GAD 委托限制。 |
+| [列表 71、74–78][pb-list]，跨层 CHOICE | 所有设备都暂停时，仍须知道父级 Session Type。每个出现的子分支均须与它相符。75–78 可由非空发送列表决定存在位，仍沿用 T 的共同容量约束。这四项未计入 367。71 的活动零项仍未决。 |
+| [列表 55][pb-list]，Extended CAG | 同一普通 ID、无附加项且允许两种表示时，条目内容可长 8 或 10 字节。367 项保留 LCI。若调用方可选，须保留一次表示选择。另有一处分歧，M 的仅附加列表实验允许普通列表长零，U1 按快照给 LCI 为 1 的普通列表设下界 4。先裁决支持域，再比较实现。 |
+| [分支路径][pb-jr] 与 [位归属][pb-bt] | 对 889 个完整局部坐标声明筛查涉及候选的重叠。43 对中，移动身份 30 对、SOR 1 对由互斥解释分开，另外 12 对使用不同定位段。移动身份 8 种首字节的活动掩码均无交叠且并集为 `0xFF`。动态段仍须证明实际地址、消费和后继。 |
+| VB-02、07、10 和 NI-P30 | 删除规则 `01 00 01 40` 的计数零确实出现，K 为 32 位。错误前缀不能被发送测量修复。SOR 从一项改两项，原观察仍为 5，新长度为 10。忽略项不因重编码自动复活。原样重放另需足够的原始证据。 |
+
+#### 同一份定义的验收条件
+
+按[语义合同][pb-sc]，K 只表示消耗终点。用 R 保留合同要求的原始观察与诊断。可请求的表示选择随输入传递。规范形式与授权策略沿用[既有分工][pb-policy]。不得依赖旧 R 才能新建合法消息。
+
+1. **A0–A4 · 表达。** 在同一版本、方向、入口和支持域中，从独立协议要求建立映射。对每个必需输入给出 PB 表达。若两个输入投影相同而承诺的选择、结果或拒绝不同，保留区别。反向检查每个可提交值的处置。对同一份声明联合检查全部适用约束。实现获准任选时保留完整允许集。对剩余选择给出删去后发生碰撞的实例，只主张约定表示下不可再删。
+2. **A5–A6 · 编译。** 移走 PB 槽后，按规则和使用位置解析线上项，保持实例索引、宽度、偏移、单位和诊断来源。旧字段引用悬空或分支读值不唯一时拒绝准入。目标为同一 Profile 的完整关系等价。协议修正另列。
+3. **A7–A8 · 交付。** 同一稳定输入上测量和写出。比较首错、费用和失败时无部分发布。对约定的 PB 与 X 双向检查类型、存在性、分支、次序及路径。再检验真实生成类、存根、反射、跳转和安装包。接收投影的条件往返与逐字节回放分开验收。
+
+**续审入口。** 模拟移除后余 1,563 个声明，含 645 个隐式存在标量、109 个普通消息字段、562 个 optional、94 个 repeated、153 个 oneof 成员。其中 7 个标量只经 `PduSessionModificationRequest.unknown_information_elements` 的 decoder_only 路径出现，随 R 保留。其余 638 项先区分缺失需诊断与默认值有约定的用法。用端口下界缺失与显式零测试前者。用 `DeregistrationAcceptUeOriginating`、`DeregistrationAcceptUeTerminated` 和 `ConfigurationUpdateComplete` 检查空类的消息身份。对未知分支另查标识符、内容和独立边界。未完成新接口的联合恢复证明、全量生成与回放。
+
+沿用[追溯台账][pb-trace]的 VB-P1–P6、BT、LS、JR、ES 和 NI-P6、NI-P15、NI-P28–31。范围内的信息丢失或错误处置须回到 #7 / #10。仅缩短写法归 #34。保留 INCOMPLETE、DELEGATED、SEMANTIC_ONLY 及来源权利限制。既有证据状态不变。
+
+[pb-base]: https://github.com/odango-chan/jiesheng-codec/tree/727aa335165579c0a9ac661bba09ca1212dad959/examples/NAS/schema
+[pb-vb]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#value-cases
+[pb-m]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#es-nas
+[pb-r]: https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#q-r-audit
+[pb-t]: https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#t-joint
+[pb-u]: https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#u1-domain
+[pb-device]: ../../../examples/NAS/schema/nas_5gsm_ies.proto#L3228
+[pb-list]: https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/t-u1-lists.csv
+[pb-jr]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#jr-nas
+[pb-bt]: https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#bit-nas
+[pb-sc]: ../../design/schema/semantic-contracts.zh-CN.md#domain-coverage
+[pb-policy]: ../../design/schema/semantic-contracts.zh-CN.md#execution-adequacy
+[pb-trace]: ../../verification/formal/traceability/TRACEABILITY.md#chain-audit
+
 ## 7. 完成标准
 
 满足以下条件时，映射工作才算完成：
