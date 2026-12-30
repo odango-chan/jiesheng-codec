@@ -144,7 +144,9 @@ jobs:
             sed -n -e "s/^OBS /L-$exe /p" -e '/^L-TRACE/p' "../$exe.log"
             JOINT=1 JOINTFILE=../L/gen/extra.csv "../$exe" "$desc" "$desc" ../corpus/testdata/nas-codec/samples.csv > "../$exe.extra"
             sed -n -e "s/^OBS /L-$exe /p" -e '/^I-DETAIL/p' "../$exe.extra"
-            DELTA=1 "../$exe" ../J/gen/go.pb "$desc" ../corpus/testdata/nas-codec/samples.csv ../J/gen/frames.csv ../G/gen/joint-probes.csv ../H/gen/open.csv | grep '^L-DIFF'
+            if [ "$exe" = rel ]; then sed -n '/^I-DETAIL/p' ../rel.log | sort | uniq -c | head -25; fi
+            /usr/bin/python3 -u "../../$P/trial_i.py" ..
+            DELTA=1 "../$exe" ../J/gen/go.pb "$desc" ../corpus/testdata/nas-codec/samples.csv ../J/gen/frames.csv ../G/gen/joint-probes.csv ../H/gen/open.csv ../I/gen/i.csv | grep '^L-DIFF'
           done
           test "$(grep -c '^OBS nsag .* exact' ../relative.log)" -eq 12
           test "$(grep -c '^OBS n3 .* exact' ../relative.log)" -eq 7
@@ -255,6 +257,9 @@ jobs:
             trial/relative.log
             trial/named.log
             trial/native.log
+            trial/load.log
+            trial/rel.log
+            trial/*.extra
             trial/*-necessary6.log
             trial/*Coord.log
             trial/anchor-go.log

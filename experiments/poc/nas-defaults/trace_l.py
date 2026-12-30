@@ -46,7 +46,7 @@ path=Path('schema.go')
 s=path.read_text()
 mark='if err := s.validateValueCoordinates(md); err != nil {'
 assert s.count(mark)==1
-s=s.replace(mark,mark[:-1]+'&& md.Name()!="CipheringDataSet" && md.Name()!="QosRule" && md.Name()!="NsagEntry" {')
+s=s.replace(mark,mark[:-1]+'&& md.Name()!="CipheringDataSet" && md.Name()!="QosRule" && md.Name()!="NsagEntry" && md.Name()!="LadnInformationEntry" {')
 (gen/'schema.go').write_text(s)
 loader={str(path.resolve()):str(gen/'schema.go')}
 (gen/'load.json').write_text(json.dumps({'Replace':loader}))
@@ -57,13 +57,13 @@ for file in ('decode.go','encode.go'):
     i=s.index('if md.Name()=="NsagEntry" && step.Field=="nsag_priority"')
     pos='d.cursor+1' if file=='decode.go' else 'e.cursor+1-e.baseOctet'
     s=s[:i]+'''
-    if md.Name()=="CipheringDataSet" {
+    if !placementSegmentMode && md.Name()=="CipheringDataSet" {
         switch step.Field {
         case "eutra_pos_sib_length_spare_bits","nr_pos_sib_length_spare_bits","validity_duration":octet=POS
         case "eutra_pos_sib_length","nr_pos_sib_length":octet=POS-1
         }
     }
-    if md.Name()=="QosRule" {
+    if !placementSegmentMode && md.Name()=="QosRule" {
         switch step.Field {
         case "qos_rule_precedence","segregation":octet=POS
         case "qos_flow_identifier":octet=POS-1
