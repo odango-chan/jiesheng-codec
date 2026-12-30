@@ -1,6 +1,8 @@
-> **Scope:** Rust-facing API, ownership, error, resource, and refinement mapping only. The normative wire and constructor semantics are owned by [semantic-contracts.md](semantic-contracts.md). This document maps the proposed engineering contracts to Rust; it must not invent or redefine protocol behavior.
+> **Scope:** Rust-facing API, ownership, error, resource, and refinement mapping only. The normative wire and constructor semantics are owned by [semantic-contracts.md](../schema/semantic-contracts.md). This document maps the proposed engineering contracts to Rust; it must not invent or redefine protocol behavior.
 
 # Rust Runtime Design
+
+[Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 · A7-COMMON-006 · A7-COMMON-007 · A7-COMMON-008 · A7-COMMON-009 · A7-COMMON-010
 
 **Status:** design baseline, pending review  
 **Date:** 2026-12-28
@@ -138,6 +140,11 @@ pub fn encode(
 ```
 
 These signatures are illustrative, not frozen. No caller-supplied DecodeContext or EncodeContext is part of the V1 API. The execution fact environment is owned by CallState and derived from the plan and current operation. Limits distinguish configured ceilings from actual usage. Decode returns consumed length/bit position and retained information required by the framing contract; the exact public result type must be chosen before implementing partial-message or concatenated-stream use cases.
+
+<a id="policy-refinement"></a>
+**A7 choice and execution.** Apply [Semantic Contracts §16.3](../schema/semantic-contracts.md#execution-adequacy). Bind the authorized policy and cost version to the checked plan or build configuration. Isolate per-call state. For choices expressed by MessageValue under an existing interface, preserve branch, explicit zero and absence. Do not invent an argument to repair a representation gap. Decode uses wire discriminators and cannot guess from hash iteration order.
+
+Verify returns, errors and rollback at each exit. For failed precharge check the denied action, location and prior charges including recovered children. Pin the policy before comparing concrete Rust outputs. Testing membership of a single result in the allowed set cannot establish policy consistency.
 
 ### 8.3 Internal execution pattern
 

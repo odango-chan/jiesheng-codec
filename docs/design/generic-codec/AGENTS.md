@@ -47,7 +47,7 @@ Before editing, read:
 5. `derivation-and-instantiation.md`.
 6. `schema-contract.md`.
 7. `grammar-coverage.md`.
-8. `semantic-contracts.md`.
+8. `../schema/semantic-contracts.md`.
 9. `rust-runtime.md`.
 10. `wire-primitives-design.md`.
 11. `reviews/generic-design-review-2026-12-28.md`.
@@ -261,6 +261,14 @@ Work through the design in this order:
 The design is not ready for implementation until every required item is either fully specified or explicitly excluded with a justified boundary, all blocking/high findings are resolved, the complete document set is consistent, and the Owner accepts the overall design.
 
 Lean theorem completion is not required for this engineering design gate. Do not overfit the design to Lean syntax. Keep the mathematical definitions precise enough to guide implementation and permit later formalization.
+
+## 13.1 Language V1 convergence
+
+Treat finite expressibility, unambiguous composition, independent semantic contracts and deterministic compilation as the Language acceptance criteria. Use NAS/NEWNAS and PFCP evidence according to the approved scope. No requirement to eliminate every redundant occurrence constraint, SIZE, explicit bound, or duplicate declaration. Such authoring changes are non-blocking if a correct explicit expression already exists.
+
+At the end of the current audit round, consolidate findings by failure of expressibility, generic semantics/compilation, protocol-profile correctness, or authoring convenience. Preserve exact evidence and justified exclusions. Resolve in-scope correctness blockers before review. Defer purely textual simplification. Freeze only after the overall review and Owner decision. After freeze, reopen Language only for a demonstrated expressiveness gap or semantic counterexample.
+
+Use A0–A8 as defined in `../../verification/formal/formal-verification.md` and preserve existing traceability IDs. Keep A1 requirements independent of A2–A3 source semantics. Apply Semantic Contracts §§5.4–5.5 at A4 before composing with A5–A8. Do not duplicate the Schema in a protocol model.
 
 ## 14. Required status language
 

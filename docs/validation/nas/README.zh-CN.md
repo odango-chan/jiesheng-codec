@@ -10,6 +10,8 @@
 - [INCOMPLETE 规则影响审计](incomplete-rule-impact-audit.zh-CN.md)：Registry v8 三条不完整规则的准确嵌套消息/字段路径及条件覆盖范围。
 - [Delegated Structure 清单](delegated-structure-inventory.zh-CN.md)：Registry v8 就绪状态/边界计数，以及 115 条 Delegated Structure 规则的 123 个字段级引用。
 
+[生成类与 X 的联合评审稿](nas-schema-mapping.zh-CN.md#pb-value-review) · 复用 M–U1 的证据，核对移除派生字段后的接口变化。
+
 ## 证据索引
 
 [规则](schema-rules-v8.csv) · [字段](schema-fields-v8.csv) · [入口路径](schema-paths-v8.csv) · [第 8 项读表说明](nas-schema-mapping.zh-CN.md)

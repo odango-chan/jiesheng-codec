@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720" viewBox="0 0 960 480" font-family="Microsoft YaHei,Noto Sans CJK SC,PingFang SC,Arial,sans-serif">
+<title>漏掉一个分支，为什么不能关闭父目标？</title>
+<rect x="0" y="0" width="960" height="480" fill="#FFFFFF" stroke="none" stroke-width="0.7"/>
+<polygon points="784.269,39.587 781.66,32.236 779.098,31.327 781.707,38.678" fill="#789581"/>
+<polygon points="780.311,28.433 780.33,28.486 786.106,29.449 786.234,29.462 786.352,29.458 786.458,29.436 786.55,29.396 786.627,29.34 786.688,29.267 786.732,29.179 786.759,29.077 786.768,28.963 786.76,28.837 786.733,28.701 786.69,28.558 786.336,27.561 783.774,26.652 783.755,26.599 777.979,25.636 777.85,25.622 777.732,25.627 777.627,25.649 777.535,25.688 777.458,25.745 777.397,25.817 777.353,25.905 777.326,26.007 777.317,26.122 777.325,26.248 777.351,26.383 777.395,26.527 777.749,27.524" fill="#789581"/>
+<polygon points="784.986,23.758 782.378,16.406 779.816,15.497 782.424,22.848" fill="#789581"/>
+<polygon points="770.906,27.878 783.058,32.19 783.201,32.233 783.337,32.26 783.463,32.268 783.577,32.259 783.679,32.232 783.767,32.188 783.84,32.127 783.896,32.05 783.936,31.958 783.958,31.852 783.962,31.735 783.949,31.606 783.619,29.63 781.091,29.208 781.099,29.255 769.997,25.316" fill="#344F4A"/>
+<polygon points="782.994,25.876 782.986,25.83 794.087,29.769 793.178,27.207 781.027,22.895 780.884,22.851 780.748,22.825 780.622,22.817 780.507,22.826 780.405,22.853 780.318,22.897 780.245,22.958 780.189,23.035 780.149,23.127 780.127,23.232 780.123,23.35 780.136,23.479 780.465,25.455" fill="#344F4A"/>
+<text x="26" y="34" text-anchor="start" fill="#344F4A" font-size="20" font-weight="700">漏掉一个分支，为什么不能关闭父目标？</text>
+<text x="934" y="30.5" text-anchor="end" fill="#344F4A" font-size="10" font-weight="700">结绳   /   A4    ·    18</text>
+<polyline points="26,51 934,51" fill="none" stroke="#A5B9A5" stroke-width="0.9"/>
+<text x="26" y="73.675" text-anchor="start" fill="#292E2B" font-size="10.5" font-weight="400">以一个可见条件 H 为例。父目标要求域 D 内所有输入都满足同一谓词 Q。Q 保留表示、结果非空和全部生效约束。</text>
+<rect x="26" y="420" width="908" height="35" fill="#EDF2EE" stroke="#A5B9A5" stroke-width="0.7"/>
+<text x="40" y="441" text-anchor="start" fill="#344F4A" font-size="10" font-weight="700">要证</text>
+<text x="88" y="441" text-anchor="start" fill="#344F4A" font-size="10" font-weight="400">任取 u ∈ D，按 H 是否成立应用对应子证明。若省略一支，必须另证该支不可达或被其他已证情况完整覆盖。</text>
+<text x="26" y="470.625" text-anchor="start" fill="#5C6C65" font-size="7.5" font-weight="400">JIESHENG    /    Codec 验证方案     ·     讨论稿     ·     2026-12-30</text>
+<text x="934" y="470.625" text-anchor="end" fill="#5C6C65" font-size="7.5" font-weight="400">讨论中的证明目标，尚未完成机器证明</text>
+<rect x="244" y="93" width="472" height="38" fill="#EAF1F4" stroke="#225D75" stroke-width="0.75"/>
+<text x="480" y="115.64" text-anchor="middle" fill="#344F4A" font-size="10.4" font-weight="400">父目标    对任意 u ∈ D，证明 Q(u)</text>
+<polyline points="480,131 480,144" fill="none" stroke="#344F4A" stroke-width="0.8"/>
+<polyline points="240,144 720,144" fill="none" stroke="#344F4A" stroke-width="0.8"/>
+<polygon points="240,157 237.6,152 240,153.3 242.4,152" fill="#344F4A"/>
+<polyline points="240,144 240,154.2" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<polygon points="720,157 717.6,152 720,153.3 722.4,152" fill="#344F4A"/>
+<polyline points="720,144 720,154.2" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="26" y="157" width="428" height="49" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="240" y="177" text-anchor="middle" fill="#344F4A" font-size="10" font-weight="400">任意 u ∈ D 且 H(u)    ⇒    Q(u)</text>
+<text x="240" y="192.825" text-anchor="middle" fill="#5C6C65" font-size="9.5" font-weight="400">所有未用于分组的条件仍在 Q 中</text>
+<polygon points="240,231 237.6,226 240,227.3 242.4,226" fill="#344F4A"/>
+<polyline points="240,206 240,228.2" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="26" y="231" width="428" height="48" fill="#EDF2EE" stroke="#789581" stroke-width="0.75"/>
+<text x="240" y="258.36" text-anchor="middle" fill="#344F4A" font-size="9.6" font-weight="400">左支证明    满足 Q 的所有分量</text>
+<rect x="506" y="157" width="428" height="49" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="720" y="177" text-anchor="middle" fill="#344F4A" font-size="10" font-weight="400">任意 u ∈ D 且 ¬H(u)    ⇒    Q(u)</text>
+<text x="720" y="192.825" text-anchor="middle" fill="#5C6C65" font-size="9.5" font-weight="400">所有未用于分组的条件仍在 Q 中</text>
+<polygon points="720,231 717.6,226 720,227.3 722.4,226" fill="#344F4A"/>
+<polyline points="720,206 720,228.2" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="506" y="231" width="428" height="48" fill="#FAF9F3" stroke="#789581" stroke-width="0.75"/>
+<text x="720" y="250.36" text-anchor="middle" fill="#344F4A" font-size="9.6" font-weight="400">右支证明    满足 Q 的所有分量</text>
+<text x="720" y="266.185" text-anchor="middle" fill="#5C6C65" font-size="9.1" font-weight="400">若右支不可达，提交不可达证明</text>
+<polyline points="240,279 240,291.5" fill="none" stroke="#344F4A" stroke-width="0.8"/>
+<polyline points="720,279 720,291.5" fill="none" stroke="#344F4A" stroke-width="0.8"/>
+<polyline points="240,291.5 720,291.5" fill="none" stroke="#344F4A" stroke-width="0.8"/>
+<polygon points="480,304 477.6,299 480,300.3 482.4,299" fill="#344F4A"/>
+<polyline points="480,291.5 480,301.2" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="163" y="304" width="634" height="37" fill="#EAF1F4" stroke="#225D75" stroke-width="0.75"/>
+<text x="480" y="326.14" text-anchor="middle" fill="#344F4A" font-size="10.4" font-weight="400">核验覆盖和两支证明，按原目标重建    ∀ u ∈ D，Q(u)</text>
+<rect x="26" y="365" width="908" height="34" fill="#FFFFFF" stroke="#A5B9A5" stroke-width="0.7"/>
+<text x="480" y="385.5" text-anchor="middle" fill="#915531" font-size="10" font-weight="400">删除右支，且没有其他覆盖证据    →    “H 不成立”仍是开放目标    →    父目标不能通过</text>
+</svg>

@@ -10,6 +10,8 @@
 - [INCOMPLETE rule impact audit](incomplete-rule-impact-audit.md): exact nested message/field paths and conditional coverage impact for all three Registry v8 incomplete rules.
 - [Delegated Structure inventory](delegated-structure-inventory.md): Registry v8 readiness/boundary counts and the 123 field-level references to 115 delegated-structure rules.
 
+[Generated classes and X — review draft](nas-schema-mapping.md#pb-value-review) · Reuses M–U1 evidence to assess interface changes after removing derived fields.
+
 ## Evidence indexes
 
 [Rules](schema-rules-v8.csv) · [Fields](schema-fields-v8.csv) · [Origin paths](schema-paths-v8.csv) · [Step 8 reading guide](nas-schema-mapping.md)

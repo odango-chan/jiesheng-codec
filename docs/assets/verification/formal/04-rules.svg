@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720" viewBox="0 0 960 480" font-family="Microsoft YaHei,Noto Sans CJK SC,PingFang SC,Arial,sans-serif">
+<title>Can one result satisfy every active rule?</title>
+<rect x="0" y="0" width="960" height="480" fill="#FFFFFF" stroke="none" stroke-width="0.7"/>
+<polygon points="784.269,39.587 781.66,32.236 779.098,31.327 781.707,38.678" fill="#789581"/>
+<polygon points="780.311,28.433 780.33,28.486 786.106,29.449 786.234,29.462 786.352,29.458 786.458,29.436 786.55,29.396 786.627,29.34 786.688,29.267 786.732,29.179 786.759,29.077 786.768,28.963 786.76,28.837 786.733,28.701 786.69,28.558 786.336,27.561 783.774,26.652 783.755,26.599 777.979,25.636 777.85,25.622 777.732,25.627 777.627,25.649 777.535,25.688 777.458,25.745 777.397,25.817 777.353,25.905 777.326,26.007 777.317,26.122 777.325,26.248 777.351,26.383 777.395,26.527 777.749,27.524" fill="#789581"/>
+<polygon points="784.986,23.758 782.378,16.406 779.816,15.497 782.424,22.848" fill="#789581"/>
+<polygon points="770.906,27.878 783.058,32.19 783.201,32.233 783.337,32.26 783.463,32.268 783.577,32.259 783.679,32.232 783.767,32.188 783.84,32.127 783.896,32.05 783.936,31.958 783.958,31.852 783.962,31.735 783.949,31.606 783.619,29.63 781.091,29.208 781.099,29.255 769.997,25.316" fill="#344F4A"/>
+<polygon points="782.994,25.876 782.986,25.83 794.087,29.769 793.178,27.207 781.027,22.895 780.884,22.851 780.748,22.825 780.622,22.817 780.507,22.826 780.405,22.853 780.318,22.897 780.245,22.958 780.189,23.035 780.149,23.127 780.127,23.232 780.123,23.35 780.136,23.479 780.465,25.455" fill="#344F4A"/>
+<text x="26" y="34" text-anchor="start" fill="#344F4A" font-size="20" font-weight="700">Can one result satisfy every active rule?</text>
+<text x="934" y="30.5" text-anchor="end" fill="#344F4A" font-size="10" font-weight="700">JIESHENG   /   A1    ·    04</text>
+<polyline points="26,51 934,51" fill="none" stroke="#A5B9A5" stroke-width="0.9"/>
+<text x="26" y="73.675" text-anchor="start" fill="#292E2B" font-size="10.5" font-weight="400">Derive conditions and permitted observations from reviewed clauses. Keep inputs independent of Schema success.</text>
+<rect x="26" y="420" width="908" height="35" fill="#EDF2EE" stroke="#A5B9A5" stroke-width="0.7"/>
+<text x="40" y="441" text-anchor="start" fill="#344F4A" font-size="10" font-weight="700">Check</text>
+<text x="88" y="441" text-anchor="start" fill="#344F4A" font-size="10" font-weight="400">Show rule coverage, a common outcome and a feasible decision using only available facts. Check each required rule can fire.</text>
+<text x="26" y="470.625" text-anchor="start" fill="#5C6C65" font-size="7.5" font-weight="400">JIESHENG    /    Codec proof plan     ·     Draft     ·     2026-12-30</text>
+<text x="934" y="470.625" text-anchor="end" fill="#5C6C65" font-size="7.5" font-weight="400">Proof obligations, not verified results</text>
+<rect x="26" y="96" width="210.5" height="42" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="131.25" y="112.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Reviewed clauses</text>
+<text x="131.25" y="128.115" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">Role, direction, scope</text>
+<rect x="258.5" y="96" width="210.5" height="42" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="363.75" y="112.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Independent inputs</text>
+<text x="363.75" y="128.115" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">Normal, rejected, recovered</text>
+<polygon points="258.5,117 253.5,119.4 254.8,117 253.5,114.6" fill="#344F4A"/>
+<polyline points="236.5,117 255.7,117" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="491" y="96" width="210.5" height="42" fill="#EAF1F4" stroke="#225D75" stroke-width="0.75"/>
+<text x="596.25" y="112.29" text-anchor="middle" fill="#225D75" font-size="9.4" font-weight="400">Active set E(u)</text>
+<text x="596.25" y="128.115" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">Exceptions and priorities</text>
+<polygon points="491,117 486,119.4 487.3,117 486,114.6" fill="#344F4A"/>
+<polyline points="469,117 488.2,117" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="723.5" y="96" width="210.5" height="42" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="828.75" y="112.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Permitted outcomes</text>
+<text x="828.75" y="128.115" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">One result satisfies all rules</text>
+<polygon points="723.5,117 718.5,119.4 719.8,117 718.5,114.6" fill="#344F4A"/>
+<polyline points="701.5,117 720.7,117" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="26" y="160" width="413" height="196" fill="#FAF9F3" stroke="#A5B9A5" stroke-width="0.7"/>
+<text x="38" y="178.535" text-anchor="start" fill="#344F4A" font-size="10.1" font-weight="700">Example   /   Both conditions matter</text>
+<polyline points="38,189 427,189" fill="none" stroke="#D5DCD3" stroke-width="0.65"/>
+<rect x="39" y="201" width="69.66" height="27" fill="#EDF2EE" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="73.83" y="217.755" text-anchor="middle" fill="#344F4A" font-size="9.299999999999999" font-weight="400">Bits</text>
+<rect x="108.66" y="201" width="92.88" height="27" fill="#EAF1F4" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="155.1" y="217.755" text-anchor="middle" fill="#225D75" font-size="9.299999999999999" font-weight="400">Accept</text>
+<rect x="201.54" y="201" width="92.88" height="27" fill="#EAF1F4" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="247.98" y="217.755" text-anchor="middle" fill="#225D75" font-size="9.299999999999999" font-weight="400">Reject</text>
+<rect x="294.42" y="201" width="131.58" height="27" fill="#EAF1F4" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="360.21" y="217.755" text-anchor="middle" fill="#225D75" font-size="9.299999999999999" font-weight="400">Result</text>
+<rect x="39" y="228" width="69.66" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="73.83" y="244.685" text-anchor="middle" fill="#344F4A" font-size="9.1" font-weight="400">00</text>
+<rect x="108.66" y="228" width="92.88" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="155.1" y="244.685" text-anchor="middle" fill="#292E2B" font-size="9.1" font-weight="400">Yes</text>
+<rect x="201.54" y="228" width="92.88" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="247.98" y="244.685" text-anchor="middle" fill="#292E2B" font-size="9.1" font-weight="400">Yes</text>
+<rect x="294.42" y="228" width="131.58" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="360.21" y="244.685" text-anchor="middle" fill="#292E2B" font-size="9.1" font-weight="400">Conflict</text>
+<rect x="39" y="255" width="69.66" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="73.83" y="271.685" text-anchor="middle" fill="#344F4A" font-size="9.1" font-weight="400">01</text>
+<rect x="108.66" y="255" width="92.88" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="155.1" y="271.685" text-anchor="middle" fill="#292E2B" font-size="9.1" font-weight="400">Yes</text>
+<rect x="201.54" y="255" width="92.88" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="247.98" y="271.685" text-anchor="middle" fill="#292E2B" font-size="9.1" font-weight="400">No</text>
+<rect x="294.42" y="255" width="131.58" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="360.21" y="271.685" text-anchor="middle" fill="#292E2B" font-size="9.1" font-weight="400">Must accept</text>
+<rect x="39" y="282" width="69.66" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="73.83" y="298.685" text-anchor="middle" fill="#344F4A" font-size="9.1" font-weight="400">10</text>
+<rect x="108.66" y="282" width="92.88" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="155.1" y="298.685" text-anchor="middle" fill="#292E2B" font-size="9.1" font-weight="400">No</text>
+<rect x="201.54" y="282" width="92.88" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="247.98" y="298.685" text-anchor="middle" fill="#292E2B" font-size="9.1" font-weight="400">Yes</text>
+<rect x="294.42" y="282" width="131.58" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="360.21" y="298.685" text-anchor="middle" fill="#292E2B" font-size="9.1" font-weight="400">Must reject</text>
+<rect x="39" y="309" width="69.66" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="73.83" y="325.685" text-anchor="middle" fill="#344F4A" font-size="9.1" font-weight="400">11</text>
+<rect x="108.66" y="309" width="92.88" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="155.1" y="325.685" text-anchor="middle" fill="#292E2B" font-size="9.1" font-weight="400">No</text>
+<rect x="201.54" y="309" width="92.88" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="247.98" y="325.685" text-anchor="middle" fill="#292E2B" font-size="9.1" font-weight="400">No</text>
+<rect x="294.42" y="309" width="131.58" height="27" fill="#FFFFFF" stroke="#D5DCD3" stroke-width="0.5"/>
+<text x="360.21" y="325.685" text-anchor="middle" fill="#292E2B" font-size="9.1" font-weight="400">Open case</text>
+<rect x="461" y="160" width="473" height="196" fill="#EAF1F4" stroke="#A5B9A5" stroke-width="0.7"/>
+<text x="473" y="178.535" text-anchor="start" fill="#225D75" font-size="10.1" font-weight="700">Three checks at A1</text>
+<polyline points="473,189 922,189" fill="none" stroke="#D5DCD3" stroke-width="0.65"/>
+<rect x="474" y="202" width="60" height="36" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="504" y="223.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Coverage</text>
+<polygon points="552,220 547,222.4 548.3,220 547,217.6" fill="#344F4A"/>
+<polyline points="534,220 549.2,220" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="552" y="202" width="368" height="36" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="736" y="215.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">E(u) is nonempty</text>
+<text x="736" y="231.115" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">An uncovered input needs a decision</text>
+<rect x="474" y="252" width="60" height="36" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="504" y="273.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Consistency</text>
+<polygon points="552,270 547,272.4 548.3,270 547,267.6" fill="#344F4A"/>
+<polyline points="534,270 549.2,270" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="552" y="252" width="368" height="36" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="736" y="265.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">A common outcome exists</text>
+<text x="736" y="281.115" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">Separate witnesses may conflict</text>
+<rect x="474" y="302" width="60" height="36" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="504" y="323.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">Feasibility</text>
+<polygon points="552,320 547,322.4 548.3,320 547,317.6" fill="#344F4A"/>
+<polyline points="534,320 549.2,320" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="552" y="302" width="368" height="36" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="736" y="315.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">One strategy can continue from each prefix</text>
+<text x="736" y="331.115" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">No future facts or missing context</text>
+<rect x="26" y="365" width="908" height="34" fill="#FFFFFF" stroke="#A5B9A5" stroke-width="0.7"/>
+<text x="480" y="385.5" text-anchor="middle" fill="#344F4A" font-size="10" font-weight="400">Check all active constraints on every input u. A partition cannot drop the conditions it did not use to form its cells.</text>
+</svg>

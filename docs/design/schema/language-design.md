@@ -1,6 +1,17 @@
 # Schema language design
 
+[Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A2-COMMON-001 · A2-COMMON-002 · A2-COMMON-003 · A2-COMMON-004
+
 Define naming, ASN.1 mapping, Protobuf representation and author extensibility. See [Type system](type-system.md) for execution contracts and [Language–Rust–formal assurance correspondence](language-implementation-proof.md) for the mapping into implementation and proof obligations. Original section identifiers are retained during migration.
+
+<a id="language-v1-convergence"></a>
+## 0. Language V1 convergence and scope
+
+The Language must express the declared protocol requirement domain without ambiguity. It must provide composable semantics and deterministic compilation. A correct explicit declaration is sufficient. A shorter equivalent spelling is an authoring improvement, not a Language acceptance condition.
+
+Classify findings as expressiveness gaps, generic semantic/compilation defects, protocol-profile defects, or authoring-only improvements. Resolve the in-scope correctness blockers or state justified support exclusions. Defer authoring-only changes. Keep syntax counts, declaration counts, semantic coverage and physical plan size separate.
+
+Review the complete Language, Type System, Encoding Rules, Semantic Contracts, Compilation Design and Runtime contracts before requesting V1 freeze. NAS evidence supports NAS-scoped adequacy; other protocol claims require their own evidence. Freeze requires independent overall review and explicit Owner acceptance. Reopen frozen syntax or semantics only for an evidenced expressiveness gap or semantic counterexample. See [A0 evidence and A1–A8 claims](../../verification/formal/formal-verification.md#assurance-layers). See [how A4 witnesses expressiveness](../../verification/formal/formal-verification.md#language-adequacy).
 
 ## 1. Option naming and scope
 

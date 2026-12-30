@@ -5,7 +5,7 @@ Applies to every file under `docs/**`. This file supplements the repository root
 ## Ownership and location
 
 - All human-facing documentation belongs under `docs/`.
-- The generic Codec engineering design is owned by `docs/design/generic-codec/`. Repository/package/workspace/tooling architecture is owned by `docs/design/repository/`. Formal proof methods are owned by `docs/verification/formal/`. Protocol-instance and runtime validation are owned by `docs/validation/`.
+- The generic Codec engineering design is owned by `docs/design/generic-codec/` and `docs/design/schema/`. The normative semantics live in `docs/design/schema/semantic-contracts.md`. Repository/package/workspace/tooling architecture is owned by `docs/design/repository/`. Formal proof methods are owned by `docs/verification/formal/`. Protocol-instance and runtime validation are owned by `docs/validation/`.
 - Every technical topic has exactly one canonical owner document. The document registers in `docs/design/generic-codec/README.md`, `docs/design/repository/README.md`, `docs/verification/formal/README.md`, and `docs/validation/README.md` are authoritative for their respective scopes.
 - `README.md` files are indexes. They summarize navigation and status; they do not duplicate technical contracts.
 - `docs/experiments/poc/` contains human-facing POC reports. POC source code belongs under `experiments/poc/`, never under `docs/` or production source directories.
@@ -46,6 +46,12 @@ Do not create Chinese copies of `AGENTS.md` or other operational instruction fil
 - Mark decisions as proposed, reviewed, accepted, or unresolved.
 - Do not repeat a definition owned by another document. Link to it.
 - Preserve detailed derivations and evidence. Simplify duplication, not substance.
+
+## Convergence reporting
+
+- Report Language constructs, Schema authoring declarations, supported protocol semantics, and physical Plan size as separate measures. Do not sum unlike measures or use authoring reduction as an engineering freeze gate.
+- Keep A0 source evidence, A1–A8 claims and their scoped composition aligned with the formal plan. Cite A0 on existing mappings without duplicating Schema fields. Classify existing obligations in the canonical traceability ledger rather than creating a parallel series for each authoring experiment.
+- Record the exact supported scope, assumptions, changed domains, evidence kind, and unresolved blockers. Preserve prior evidence, including failed tests and superseded candidates. Separate intentional protocol corrections from semantics-preserving normalization.
 
 ## Review gate
 

@@ -1,6 +1,8 @@
-> **职责范围：** 本文只负责 Rust API、所有权、错误、资源和精化映射。线上格式和构造器语义由 [semantic-contracts.md](semantic-contracts.md) 唯一负责。本文将当前提出的工程合同映射到 Rust，不得自行创造或重新定义协议行为。
+> **职责范围：** 本文只负责 Rust API、所有权、错误、资源和精化映射。线上格式和构造器语义由 [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) 唯一负责。本文将当前提出的工程合同映射到 Rust，不得自行创造或重新定义协议行为。
 
 # Rust Runtime 设计
+
+[当前证明义务](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 · A7-COMMON-006 · A7-COMMON-007 · A7-COMMON-008 · A7-COMMON-009 · A7-COMMON-010
 
 **状态：** 设计基线，待评审  
 **日期：** 2026-12-28
@@ -156,6 +158,11 @@ pub fn encode(
 ```
 
 公共接口应尽量保持小。V1 不设置调用方提供的 DecodeContext/EncodeContext；执行事实环境由 CallState 拥有，并从 Plan 和当前操作派生。Limits 必须区分配置上限和实际用量。Decode 必须返回封装合同要求的消费长度/Bit 位置和保留信息。支持部分消息或拼接流的精确公共结果类型，必须在实现这些用例前确定。
+
+<a id="policy-refinement"></a>
+**A7 的选择与执行。** 沿用[语义合同 §16.3](../schema/semantic-contracts.zh-CN.md#execution-adequacy)。将获准策略及成本版本绑定到受检计划或构建配置，调用状态独立。若已有接口通过 MessageValue 表达选择，须逐项保留分支、显式零和缺席。不得为修复映射缺口自行增加参数。Decode 使用线缆判别证据，不能依靠哈希遍历顺序猜测。
+
+验证每个出口的返回值、错误和回退。预扣失败时核对拒付动作、位置及之前的费用，包含已恢复的子节点。绑定具体 Rust 路径时，先固定策略再比较输出。单测某次返回值属于允许集不能证明策略一致性。
 
 ### 9.3 内部执行模式
 

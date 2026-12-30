@@ -1,5 +1,7 @@
 # Language、Rust 实现设计与形式化保障的对应关系
 
+[当前证明义务](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A3-COMMON-001 · A4-COMMON-005 · A4-COMMON-006 · A8-COMMON-004
+
 **状态：** 工作设计合同，候选稿，尚未冻结。
 
 ## 1. 核心决策
@@ -94,12 +96,12 @@ Rust 设计不是形式化工作的下游文书。每种表示和操作都隐含
 形式化工作与语义设计、Rust 设计同步启动，不需要等全部设计完成后才开始。随着设计推进，保障范围逐层扩展：
 
 - **特性级模型：** 新类型/Option/构造器设计时定义数学域和关系，尽早暴露歧义与反例。
-- **Load/编译模型：** 说明 DescriptorSet 元数据何时保持、规范化、拒绝或编译进 Plan。
-- **执行模型：** 独立定义 EncSpec 和 DecSpec、精确消费、错误、资源预算和组合。
-- **Rust 精化模型：** 针对每个实现切片，将 Rust 状态转换和输出关联到独立模型。可以增量建立，不代表整个 Codec 已经证明。
+- **Load 与编译模型。** A5 区分源码与工件对应失败、实际读取错误和准入拒绝。A6 检查所有发布计划。见[联合核验](../../verification/formal/formal-verification.zh-CN.md#delivery-audit)。
+- **执行模型。** 由转移规则推导[固定策略下的执行](semantic-contracts.zh-CN.md#execution-adequacy)，核对逐输入完备性、拒绝、恢复与首个拒付点。编译阶段另证[完整关系等价](semantic-contracts.zh-CN.md#compilation-equivalence)。
+- **Rust 精化模型。** 按修订和配置将每条具体路径映射到同策略的抽象执行。逐切片记录适用范围和未验证路径。
 - **协议实例符合性：** 证明 NAS 源条款及消息字段映射到受支持构造并满足其假设。使用既有构造的新消息需要实例符合性证据，不需要重新证明通用引擎。
 
-整体保障链：源语义 → Load/Plan 保持性 → 抽象执行正确性 → Rust 精化 → NAS 实例符合性。每个箭头都是独立义务。仅有往返测试不能证明这条链。
+采用 [A0–A8](../../verification/formal/formal-verification.zh-CN.md#assurance-layers)。A0 记录条文，A1 独立确定协议要求。A2 解释声明，A3 推导组合语义。A4 按[语义合同 §5.5](semantic-contracts.zh-CN.md#domain-coverage)核对实际声明。A5 验证准入，A6 验证编译保持，A7 验证 Rust 精化，A8 验证 Python/FFI 和制品。仅组合前提匹配的结论。往返不能单独证明符合性。
 
 ## 8. 增量工作流程
 

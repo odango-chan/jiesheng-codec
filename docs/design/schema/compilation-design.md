@@ -1,5 +1,7 @@
 # Compilation and loading design
 
+[Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A5-COMMON-001 · A5-COMMON-002 · A5-COMMON-003 · A5-COMMON-004 · A5-COMMON-005 · A6-COMMON-001 · A6-COMMON-002 · A6-COMMON-003 · A6-COMMON-004 · A6-COMMON-005
+
 This document organizes how Schema declarations become executable descriptions: parsing, static checks, Descriptor construction, Load, and error ownership. This is a migration draft, not a frozen implementation contract.
 
 
@@ -52,3 +54,12 @@ Protobuf field numbers are not protocol bit offsets or IE identifiers unless a p
 The frontend must preserve field identity/path, scalar/message/enum type, numeric constraints, explicit presence, optionality, repeated cardinality, oneof membership, meaningful declaration/layout order, custom options, and provenance (source file, message, field, rule ID, contract version, protocol clause).
 
 If the descriptor API cannot expose a required custom option without loss, Load fails or the frontend is extended. It must not silently ignore the option.
+
+Use [artifact correspondence](semantic-contracts.md#artifact-bridge) to distinguish generation loss from extraction failure. When two sources produce the same legal artifact, the loader can check only that artifact. Verify [rejection and no publication](semantic-contracts.md#load-totality) for all detectable errors.
+
+<a id="choice-preservation"></a>
+### 9.1 Preserving choices during Load
+
+Check each step under [Semantic Contracts §16.4](semantic-contracts.md#compilation-equivalence). A5 verifies that actual extraction distinguishes absence, defaults and explicit choices. A6 traces each legal outcome from source to IR, IR to plan and across optimization. Check for extra results in reverse. A precomputed preferred encoding needs independent evidence for representation of the original relation and agreement of the precomputation with the specified policy. Keeping only the preference with no way to recover full meaning loses declaration information.
+
+Check error precedence, recovery and commit boundaries under identical bindings and budgets. Changing the observable first denied action breaks equivalence even if ample budgets yield equal bytes. See [§16.3](semantic-contracts.md#execution-adequacy) for execution obligations.

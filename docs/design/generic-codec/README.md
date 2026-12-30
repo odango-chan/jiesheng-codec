@@ -13,7 +13,7 @@ The Schema Language to Rust implementation and formal-assurance relationship is 
 2. [End-to-end derivation and instantiation](derivation-and-instantiation.md)
 3. [Schema Language and Descriptor contract](schema-contract.md)
 4. [CoreSyntax grammar, lowering, and source coverage](grammar-coverage.md)
-5. [Generic semantic contracts](semantic-contracts.md)
+5. [Generic semantic contracts](../schema/semantic-contracts.md)
 6. [Rust runtime refinement design](rust-runtime.md)
 7. [Wire/Primitive/Sequence worked design](wire-primitives-design.md)
 8. [NAS validation](../../validation/nas/README.md)
@@ -28,7 +28,7 @@ The Schema Language to Rust implementation and formal-assurance relationship is 
 | Requirement extraction, derivation, and bidirectional traceability | [derivation-and-instantiation.md](derivation-and-instantiation.md) | PROPOSED / overall review pending |
 | Versioned Schema Language, Descriptor, Options, Registry, provenance | [schema-contract.md](schema-contract.md) | PROPOSED / reconcile with local examples |
 | CoreSyntax Grammar/IR, source lowering, grammar coverage | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / gaps open |
-| Typed domains, constructors, composition, rejection, resources, EncSpec/DecSpec | [semantic-contracts.md](semantic-contracts.md) | PROPOSED / review required |
+| Typed domains, constructors, composition, rejection, resources, EncSpec/DecSpec | [semantic-contracts.md](../schema/semantic-contracts.md) | PROPOSED / review required |
 | Rust API, ownership, errors, resources, refinement mapping | [rust-runtime.md](rust-runtime.md) | PROPOSED / no implementation authorization |
 | Language-to-Rust mapping and concurrent proof obligations | [language-implementation-proof.md](../schema/language-implementation-proof.md) | PROPOSED / cross-cutting design contract |
 | Wire/Primitive/Sequence worked design | [wire-primitives-design.md](wire-primitives-design.md) | WORKED DESIGN / subordinate to semantic contracts |

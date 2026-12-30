@@ -10,7 +10,7 @@
 2. [整体推导与实例化](derivation-and-instantiation.zh-CN.md)
 3. [Schema Language 与 Descriptor 合同](schema-contract.zh-CN.md)
 4. [CoreSyntax 语法、转换与源覆盖](grammar-coverage.zh-CN.md)
-5. [通用语义合同](semantic-contracts.zh-CN.md)
+5. [通用语义合同](../schema/semantic-contracts.zh-CN.md)
 6. [Rust Runtime 精化设计](rust-runtime.zh-CN.md)
 7. [Wire/Primitive/Sequence 工程示例](wire-primitives-design.zh-CN.md)
 8. [NAS 验证](../../validation/nas/README.zh-CN.md)
@@ -25,7 +25,7 @@
 | 需求提取、整体推导和双向追踪 | [derivation-and-instantiation.md](derivation-and-instantiation.md) | 提案 / 等待整体评审 |
 | 版本化 Schema Language、Descriptor、Options、Registry 和来源 | [schema-contract.md](schema-contract.md) | 提案 / 需结合本地示例统一 |
 | CoreSyntax Grammar/IR、源转换和语法覆盖 | [grammar-coverage.md](grammar-coverage.md) | 提案 / 缺口未关闭 |
-| 类型域、构造器、组合、拒绝、资源、EncSpec/DecSpec | [semantic-contracts.md](semantic-contracts.md) | 提案 / 待评审 |
+| 类型域、构造器、组合、拒绝、资源、EncSpec/DecSpec | [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) | 提案 / 待评审 |
 | Rust API、所有权、错误、资源和精化映射 | [rust-runtime.md](rust-runtime.md) | 提案 / 未授权实施 |
 | Wire/Primitive/Sequence 工程示例 | [wire-primitives-design.md](wire-primitives-design.md) | 工程示例 / 从属于语义合同 |
 | 整体设计评审 | [reviews/generic-design-review-2026-12-28.zh-CN.md](reviews/generic-design-review-2026-12-28.zh-CN.md) | 已评审 / 要求修改 |

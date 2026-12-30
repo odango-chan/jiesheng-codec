@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720" viewBox="0 0 960 480" font-family="Microsoft YaHei,Noto Sans CJK SC,PingFang SC,Arial,sans-serif">
+<title>两条证明路径在什么条件下可以合并？</title>
+<rect x="0" y="0" width="960" height="480" fill="#FFFFFF" stroke="none" stroke-width="0.7"/>
+<polygon points="784.269,39.587 781.66,32.236 779.098,31.327 781.707,38.678" fill="#789581"/>
+<polygon points="780.311,28.433 780.33,28.486 786.106,29.449 786.234,29.462 786.352,29.458 786.458,29.436 786.55,29.396 786.627,29.34 786.688,29.267 786.732,29.179 786.759,29.077 786.768,28.963 786.76,28.837 786.733,28.701 786.69,28.558 786.336,27.561 783.774,26.652 783.755,26.599 777.979,25.636 777.85,25.622 777.732,25.627 777.627,25.649 777.535,25.688 777.458,25.745 777.397,25.817 777.353,25.905 777.326,26.007 777.317,26.122 777.325,26.248 777.351,26.383 777.395,26.527 777.749,27.524" fill="#789581"/>
+<polygon points="784.986,23.758 782.378,16.406 779.816,15.497 782.424,22.848" fill="#789581"/>
+<polygon points="770.906,27.878 783.058,32.19 783.201,32.233 783.337,32.26 783.463,32.268 783.577,32.259 783.679,32.232 783.767,32.188 783.84,32.127 783.896,32.05 783.936,31.958 783.958,31.852 783.962,31.735 783.949,31.606 783.619,29.63 781.091,29.208 781.099,29.255 769.997,25.316" fill="#344F4A"/>
+<polygon points="782.994,25.876 782.986,25.83 794.087,29.769 793.178,27.207 781.027,22.895 780.884,22.851 780.748,22.825 780.622,22.817 780.507,22.826 780.405,22.853 780.318,22.897 780.245,22.958 780.189,23.035 780.149,23.127 780.127,23.232 780.123,23.35 780.136,23.479 780.465,25.455" fill="#344F4A"/>
+<text x="26" y="34" text-anchor="start" fill="#344F4A" font-size="20" font-weight="700">两条证明路径在什么条件下可以合并？</text>
+<text x="934" y="30.5" text-anchor="end" fill="#344F4A" font-size="10" font-weight="700">结绳   /   合成    ·    15</text>
+<polyline points="26,51 934,51" fill="none" stroke="#A5B9A5" stroke-width="0.9"/>
+<text x="26" y="73.675" text-anchor="start" fill="#292E2B" font-size="10.5" font-weight="400">对固定版本和责任范围，从任意承诺的公开调用出发。分别证明结果没有越权，以及所有必需调用都得到规定处置。</text>
+<rect x="26" y="420" width="908" height="35" fill="#EDF2EE" stroke="#A5B9A5" stroke-width="0.7"/>
+<text x="40" y="441" text-anchor="start" fill="#344F4A" font-size="10" font-weight="700">要证</text>
+<text x="88" y="441" text-anchor="start" fill="#344F4A" font-size="10" font-weight="400">只有两条路径的声明、版本、方向、观察、接口、委托与预算一致时，才可合并。实际主张受最弱证据限制。</text>
+<text x="26" y="470.625" text-anchor="start" fill="#5C6C65" font-size="7.5" font-weight="400">JIESHENG    /    Codec 验证方案     ·     讨论稿     ·     2026-12-30</text>
+<text x="934" y="470.625" text-anchor="end" fill="#5C6C65" font-size="7.5" font-weight="400">讨论中的证明目标，尚未完成机器证明</text>
+<rect x="26" y="96" width="432" height="163" fill="#FAF9F3" stroke="#A5B9A5" stroke-width="0.7"/>
+<text x="38" y="114.535" text-anchor="start" fill="#344F4A" font-size="10.1" font-weight="700">A0–A4   声明符合协议</text>
+<polyline points="38,125 446,125" fill="none" stroke="#D5DCD3" stroke-width="0.65"/>
+<rect x="502" y="96" width="432" height="163" fill="#EAF1F4" stroke="#A5B9A5" stroke-width="0.7"/>
+<text x="514" y="114.535" text-anchor="start" fill="#225D75" font-size="10.1" font-weight="700">A5–A8   制品满足声明合同</text>
+<polyline points="514,125 922,125" fill="none" stroke="#D5DCD3" stroke-width="0.65"/>
+<rect x="40" y="143" width="120" height="44" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="100" y="168.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">独立规格 Γ</text>
+<rect x="182" y="143" width="120" height="44" fill="#EAF1F4" stroke="#225D75" stroke-width="0.75"/>
+<text x="242" y="168.29" text-anchor="middle" fill="#225D75" font-size="9.4" font-weight="400">对照 S 的行为</text>
+<polygon points="182,165 177,167.4 178.3,165 177,162.6" fill="#344F4A"/>
+<polyline points="160,165 179.2,165" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="324" y="143" width="120" height="44" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="384" y="168.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">A4 符合性</text>
+<polygon points="324,165 319,167.4 320.3,165 319,162.6" fill="#344F4A"/>
+<polyline points="302,165 321.2,165" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="516" y="143" width="120" height="44" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="576" y="168.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">准入与等价</text>
+<rect x="658" y="143" width="120" height="44" fill="#EAF1F4" stroke="#225D75" stroke-width="0.75"/>
+<text x="718" y="168.29" text-anchor="middle" fill="#225D75" font-size="9.4" font-weight="400">执行与精化</text>
+<polygon points="658,165 653,167.4 654.3,165 653,162.6" fill="#344F4A"/>
+<polyline points="636,165 655.2,165" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="800" y="143" width="120" height="44" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="860" y="168.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">接口及制品</text>
+<polygon points="800,165 795,167.4 796.3,165 795,162.6" fill="#344F4A"/>
+<polyline points="778,165 797.2,165" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<text x="242" y="223.22" text-anchor="middle" fill="#344F4A" font-size="9.2" font-weight="400">覆盖、非空、全部结果允许、反向核验</text>
+<text x="718" y="223.22" text-anchor="middle" fill="#344F4A" font-size="9.2" font-weight="400">真实路径、制品身份、预算与保障边界</text>
+<polyline points="242,259 242,270.5" fill="none" stroke="#344F4A" stroke-width="0.8"/>
+<polyline points="718,259 718,270.5" fill="none" stroke="#344F4A" stroke-width="0.8"/>
+<polyline points="242,270.5 718,270.5" fill="none" stroke="#344F4A" stroke-width="0.8"/>
+<polygon points="480,282 477.6,277 480,278.3 482.4,277" fill="#344F4A"/>
+<polyline points="480,270.5 480,279.2" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="250" y="282" width="460" height="35" fill="#EDF2EE" stroke="#789581" stroke-width="0.75"/>
+<text x="480" y="303" text-anchor="middle" fill="#344F4A" font-size="10" font-weight="400">核对同一份声明和同一组公共假设</text>
+<polyline points="480,317 480,328" fill="none" stroke="#344F4A" stroke-width="0.8"/>
+<polyline points="242,328 718,328" fill="none" stroke="#344F4A" stroke-width="0.8"/>
+<polygon points="242,339 239.6,334 242,335.3 244.4,334" fill="#344F4A"/>
+<polyline points="242,328 242,336.2" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<polygon points="718,339 715.6,334 718,335.3 720.4,334" fill="#344F4A"/>
+<polyline points="718,328 718,336.2" fill="none" stroke="#344F4A" stroke-width="0.9"/>
+<rect x="26" y="339" width="432" height="54" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="242" y="361.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">任意公开结果   →   执行   →   源行为   →   协议允许</text>
+<text x="242" y="377.115" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">排除禁止行为</text>
+<rect x="502" y="339" width="432" height="54" fill="#FFFFFF" stroke="#789581" stroke-width="0.75"/>
+<text x="718" y="361.29" text-anchor="middle" fill="#344F4A" font-size="9.4" font-weight="400">每项必需请求   →   表示、加载、终止、交付</text>
+<text x="718" y="377.115" text-anchor="middle" fill="#5C6C65" font-size="8.9" font-weight="400">排除遗漏、无结果或不当拒绝</text>
+</svg>

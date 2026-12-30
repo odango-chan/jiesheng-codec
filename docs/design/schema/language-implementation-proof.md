@@ -1,5 +1,7 @@
 # Language, Rust implementation design, and formal assurance
 
+[Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A3-COMMON-001 · A4-COMMON-005 · A4-COMMON-006 · A8-COMMON-004
+
 **Status:** Working design contract; proposed, not frozen.
 
 ## 1. Core decision
@@ -94,12 +96,12 @@ For each claim define preconditions, postconditions, invariants, failure behavio
 Formalization starts alongside semantic and Rust design, not after all design work is finished.
 
 - **Feature model:** define domains and relations for a new type/option/constructor; expose ambiguity and counterexamples early.
-- **Load/compiler model:** state when DescriptorSet metadata is preserved, normalized, rejected or compiled into a plan.
-- **Execution model:** define independent EncSpec and DecSpec, exact consumption, errors, budgets and composition.
-- **Rust refinement model:** relate each implemented slice's Rust state transitions and outputs to the independent model. Incremental refinement is possible; it does not imply the whole Codec is proved.
+- **Load and compilation model.** A5 distinguishes source-to-artifact mismatch, extraction failure and admission rejection. A6 checks all published plans. See [joint checks](../../verification/formal/formal-verification.md#delivery-audit).
+- **Execution model.** Derive [fixed-policy execution](semantic-contracts.md#execution-adequacy) from transitions. Check per-input completeness, rejection, recovery and first denied charge. Separately prove [full compilation equivalence](semantic-contracts.md#compilation-equivalence).
+- **Rust refinement model.** Map every concrete path to abstract execution under the same policy for a fixed revision and configuration. Record scope and unverified paths per slice.
 - **Protocol conformance:** show NAS source clauses and message fields map to supported constructs and satisfy their assumptions. A new message using existing constructs needs instance-conformance evidence, not a new generic-engine proof.
 
-The assurance chain is Source meaning → Load/Plan preservation → abstract execution correctness → Rust refinement → NAS instance conformance. Each arrow is a distinct obligation. Round-trip tests alone do not establish the chain.
+Use [A0–A8](../../verification/formal/formal-verification.md#assurance-layers). A0 records clauses and A1 fixes independent requirements. A2 interprets declarations and A3 derives composition. A4 checks the actual declaration under [Semantic Contracts §5.5](semantic-contracts.md#domain-coverage). A5 checks admission, A6 compilation preservation, A7 Rust refinement and A8 Python/FFI and artifacts. Compose matching claims only. Round trips alone cannot establish conformance.
 
 ## 8. Incremental feature workflow
 
