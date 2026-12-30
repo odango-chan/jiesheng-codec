@@ -105,3 +105,25 @@ def compare(cmd,label):
     for line in sorted(new-old)[:10]:print('U1-change',line[:180])
     return old==new
 assert compare(['../s',pb,pb],'projected')
+
+# Allow the entire type window on receive. Encode tests cardinality separately.
+for row in rows:
+    if row[2]=='ALLOWED':
+        lookup(active[row[0]],row[1]).options.Extensions[n.nas].value_max_octets=144
+rx='../u1-directional.pb'
+Path(rx).write_bytes(ds.SerializeToString())
+cmd=['../u1',rx,rx]
+subprocess.run(cmd,env=dict(os.environ,RX_S='u1'),check=True)
+after=table('../s-u1.csv')
+cases={(r['case'],int(r['length'])):r for r in after}
+before=table('../s-t-seven.csv')
+changed=[]
+for r in before:
+    new=cases[r['case'],int(r['length'])]
+    if new!=r:
+        print('U1-directed',r['case'],r['length'],r['status'][:24],new['status'][:50])
+        changed.append((r['case'],int(r['length'])))
+print('U1-directed-total',len(after),len(changed))
+for r in after[:8]:print('U1-growth',*r.values())
+assert len(cases)==len(after)==83
+assert compare(cmd,'directional')

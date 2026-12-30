@@ -118,8 +118,12 @@ assert bound==19
 for f in files:
     stub=f[:-6]+'_pb2.pyi'
     def syntax(path):
-        return ast.dump(ast.parse((path/'gen'/stub).read_text()))
-    assert syntax(src)==syntax(dst)
-print('U1-stubs identical')
+        tree=ast.parse((path/'gen'/stub).read_text())
+        for node in tree.body[:]:
+            if isinstance(node,ast.Import) and len(node.names)==1 and node.names[0].name=='wire_p_pb2':
+                tree.body.remove(node)
+        return ast.dump(tree)
+    assert syntax(src)==syntax(dst),stub
+print('U1-stubs identical excluding wire_p_pb2 import')
 py(dst,'M')
 buf(dst,'M')

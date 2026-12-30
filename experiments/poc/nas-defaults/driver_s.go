@@ -35,7 +35,21 @@ func probeS(a *nas.Schema,arm string){
             b,x:=a.Encode(d.Message,nas.EncodeOptions{})
             if x!=nil{requireO(b==nil,"partial encode");status="E-"+diagnostic(x)}else if !bytes.Equal(b,w){status="changed"}
             if field!=""{
-                if field=="rules"{
+                if field=="u1"{
+                    p:=d.Message.ProtoReflect()
+                    grew:=false
+                    p.Range(func(fd pr.FieldDescriptor,val pr.Value)bool{
+                        if fd.Message()!=nil && (fd.Message().Name()=="OperatorDefinedAccessCategoryDefinitions"||fd.Name()=="allowed_nssai"){
+                            q:=val.Message()
+                            q.Range(func(child pr.FieldDescriptor,item pr.Value)bool{
+                                if child.IsList(){ls:=item.List();ls.Append(ls.Get(0));grew=true;return false}
+                                return true
+                            })
+                        }
+                        return !grew
+                    })
+                    requireO(grew,"missing list")
+                }else if field=="rules"{
                     p:=d.Message.ProtoReflect()
                     q:=p.Get(p.Descriptor().Fields().ByName("authorized_qos_rules")).Message()
                     q.Range(func(fd pr.FieldDescriptor,val pr.Value)bool{
@@ -51,7 +65,31 @@ func probeS(a *nas.Schema,arm string){
         fmt.Fprintf(f,"%s,%d,%s,%s\n",tag,n,status,grown)
         if field!=""||n<=4||n==21||tag[:2]=="su"||tag=="qos" {fmt.Println("S-probe",arm,tag,n,status,grown)}
     }
-    if arm=="t-wide"||arm=="t-projected"||arm=="t-seven" {
+    if arm=="u1"{
+        for _,count:=range []int{8,9,16}{
+            for _,num:=range []int{1,8}{
+                item:=append([]byte{byte(num)},bytes.Repeat([]byte{1},num)...)
+                val:=bytes.Repeat(item,count)
+                w:=joinQ(joinQ([]byte{21,byte(len(val))},val),bytesQ("31020102"))
+                raw:=joinQ(bytesQ("7e0054"),w)
+                probe(fmt.Sprintf("tail-%d",num),raw,count,"u1")
+                d,err:=a.Decode(raw,nas.DecodeOptions{});must(err)
+                back,err:=a.Encode(d.Message,nas.EncodeOptions{});must(err)
+                want:=joinQ(joinQ([]byte{21,byte(8*len(item))},bytes.Repeat(item,8)),bytesQ("31020102"))
+                requireO(bytes.Equal(back,joinQ(bytesQ("7e0054"),want)),"NSSAI prefix or sibling")
+            }
+        }
+        for _,count:=range []int{32,33}{
+            val:=bytes.Repeat(bytesQ("0700000402010101"),count)
+            w:=joinQ(joinQ(joinQ(bytesQ("7e005476"),liS(len(val),2)),val),bytesQ("31020102"))
+            key:="";if count==32{key="u1"}
+            probe("quota",w,count,key)
+            d,err:=a.Decode(w,nas.DecodeOptions{});must(err)
+            back,err:=a.Encode(d.Message,nas.EncodeOptions{});must(err)
+            if count==33 {requireO(bytes.Equal(back,bytesQ("7e005431020102")),"optional rollback")}
+        }
+    }
+    if arm=="t-wide"||arm=="t-projected"||arm=="t-seven"||arm=="u1" {
         var defs []byte
         for i:=0;i<32;i++{
             defs=append(defs,255,byte(i),byte(i),252,2,50)

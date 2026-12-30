@@ -469,6 +469,8 @@ jobs:
           /usr/bin/python3 -u "../../$P/result_s.py"
           /usr/bin/python3 -u "../../$P/joint_t.py"
           /usr/bin/python3 -u "../../$P/result_t.py" "${args[@]}" ../T/gen/p.csv
+          /usr/bin/python3 -u "../../$P/overlay_u1.py"
+          go build -overlay=../T/gen/u1.json -o ../u1 ./cmd/q
           /usr/bin/python3 -u "../../$P/result_u1.py" "${args[@]}" ../T/gen/p.csv
           mv ../historical-base.csv ../base.csv
           grep '^L-DIFF' ../op-direct.log | sed 's/L-DIFF/P-DIRECT/'
@@ -570,6 +572,7 @@ jobs:
             trial/s-t-seven.pb
             trial/u1-*.pb
             trial/u1-*.csv
+            trial/s-u1.csv
             trial/u1-*.log
             trial/s-*.diff
             trial/s-*.log
