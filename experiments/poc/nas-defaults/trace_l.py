@@ -54,6 +54,10 @@ changes['Replace'].update(loader)
 for file in ('decode.go','encode.go'):
     key=str(Path(file).resolve())
     s=Path(changes['Replace'][key]).read_text()
+    if file=='decode.go':
+        mark='if applies && !satisfied {'
+        ix=s.index(mark,s.index('processedOneofs'))+len(mark)
+        s=s[:ix]+'\n if md.Name()=="PduAddress" && fd.Name()=="smf_ipv6_link_local_address" {continue}\n'+s[ix:]
     i=s.index('if md.Name()=="NsagEntry" && step.Field=="nsag_priority"')
     pos='d.cursor+1' if file=='decode.go' else 'e.cursor+1-e.baseOctet'
     s=s[:i]+'''

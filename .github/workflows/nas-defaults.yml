@@ -145,8 +145,7 @@ jobs:
             JOINT=1 JOINTFILE=../L/gen/extra.csv "../$exe" "$desc" "$desc" ../corpus/testdata/nas-codec/samples.csv > "../$exe.extra"
             sed -n -e "s/^OBS /L-$exe /p" -e '/^I-DETAIL/p' "../$exe.extra"
             if [ "$exe" = rel ]; then sed -n '/^I-DETAIL/p' ../rel.log | sort | uniq -c | head -25; fi
-            /usr/bin/python3 -u "../../$P/trial_i.py" ..
-            DELTA=1 "../$exe" ../J/gen/go.pb "$desc" ../corpus/testdata/nas-codec/samples.csv ../J/gen/frames.csv ../G/gen/joint-probes.csv ../H/gen/open.csv ../I/gen/i.csv | grep '^L-DIFF'
+
           done
           test "$(grep -c '^OBS nsag .* exact' ../relative.log)" -eq 12
           test "$(grep -c '^OBS n3 .* exact' ../relative.log)" -eq 7
@@ -178,6 +177,14 @@ jobs:
           done
           /usr/bin/python3 -u "../../$P/verdict.py" ..
           /usr/bin/python3 -u "../../$P/open_rows.py" ..
+          args=(../corpus/testdata/nas-codec/samples.csv ../J/gen/frames.csv ../G/gen/joint-probes.csv ../H/gen/open.csv ../I/gen/i.csv ../L/gen/extra.csv)
+          DELTA=record ../comparew ../J/gen/go.pb ../J/gen/go.pb "${args[@]}"
+          for exe in load rel; do
+            desc=../L/gen/native.pb
+            if [ "$exe" = rel ]; then desc=../L/gen/width.pb; fi
+            echo "L-CROSS $exe"
+            DELTA=compare "../$exe" "$desc" "$desc" "${args[@]}" | grep '^L-DIFF'
+          done
           JOINT=1 JOINTFILE=../H/gen/open.csv ../comparew ../R/gen/all.pb ../J/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../open.log
           grep '^JOINT-RG' ../open.log
           awk '/^OBS /{split($4,a,"/");print $2,a[1]}' ../open.log | sort | uniq -c

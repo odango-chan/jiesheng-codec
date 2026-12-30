@@ -158,19 +158,29 @@ func main() {
  if os.Getenv("DELTA")!="" {
   groups:=map[string]map[string]int{}
   inc:=func(mode,k string){if groups[mode]==nil {groups[mode]=map[string]int{}};groups[mode][k]++}
+  record:=os.Getenv("DELTA")=="record"
+  var wr *csv.Writer
+  var rd *csv.Reader
+  if record {fp,err:=os.Create("../base.csv");must(err);defer fp.Close();wr=csv.NewWriter(fp)} else {fp,err:=os.Open("../base.csv");must(err);defer fp.Close(); rd=csv.NewReader(fp)}
   delta:=func(wire []byte,mode string) {
-    x,p:=a.Decode(wire,nas.DecodeOptions{});y,q:=b.Decode(wire,nas.DecodeOptions{})
+    x,p:=a.Decode(wire,nas.DecodeOptions{})
+    row:=[]string{mode,hex.EncodeToString(wire),diagnostic(p),fmt.Sprint(x==nil),"","","","",""}
     if p==nil {
-      n:=x.Message.ProtoReflect().Descriptor().FullName()
-      pb:=marshal(x.Message)
-      u,r:=enc(a,n,pb);v,s:=enc(b,n,pb)
-      if r!=s || !bytes.Equal(u,v) || (u==nil)!=(v==nil) {inc(mode,"encDiff")} else {inc(mode,"encSame")}
+      row[4]=string(x.Message.ProtoReflect().Descriptor().FullName())
+      row[5]=hex.EncodeToString(marshal(x.Message))
+      if record {u,r:=enc(a,protoreflect.FullName(row[4]),marshal(x.Message));row[6],row[7],row[8]=hex.EncodeToString(u),r,fmt.Sprint(u==nil)}
     }
-    if diagnostic(p)!=diagnostic(q) || (x==nil)!=(y==nil) {
-      inc(mode,"diagDiff");return
+    if record {must(wr.Write(row));return}
+    base,err:=rd.Read();must(err)
+    if row[0]!=base[0] || row[1]!=base[1]{panic("order")}
+    if base[2]=="" {
+      pb,err:=hex.DecodeString(base[5]);must(err)
+      v,s:=enc(a,protoreflect.FullName(base[4]),pb)
+      if base[7]!=s || base[6]!=hex.EncodeToString(v) || base[8]!=fmt.Sprint(v==nil){inc(mode,"encDiff")}else{inc(mode,"encSame")}
     }
+    if row[2]!=base[2] || row[3]!=base[3] {inc(mode,"diagDiff");return}
     if p!=nil {inc(mode,"rejectSame");return}
-    if x.Message.ProtoReflect().Descriptor().FullName()!=y.Message.ProtoReflect().Descriptor().FullName() || !bytes.Equal(marshal(x.Message),marshal(y.Message)){inc(mode,"valueDiff")}else{inc(mode,"valueSame")}
+    if row[4]!=base[4] || row[5]!=base[5]{inc(mode,"valueDiff")}else{inc(mode,"valueSame")}
   }
   for _,r:=range rows[1:] {
     wire,err:=hex.DecodeString(r[8]);must(err);delta(wire,"samples")
@@ -182,6 +192,7 @@ func main() {
     fp,err:=os.Open(file);must(err);cases,err:=csv.NewReader(fp).ReadAll();must(err);fp.Close()
     for _,row:=range cases[1:] {wire,err:=hex.DecodeString(row[2]);must(err);delta(wire,file)}
   }
+  if record {wr.Flush();must(wr.Error())}
   for mode,c:=range groups{fmt.Println("L-DIFF",mode,c)}
   return
  }
