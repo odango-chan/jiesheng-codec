@@ -9,48 +9,46 @@
 
 ## 1. Objective
 
-Prove generic Codec semantics once, then show that source descriptors are faithfully represented by normalized plans, supported constructs implement independent semantics, composition preserves properties, Rust refines the model, and NAS/PFCP descriptors satisfy generic and protocol-specific conformance obligations.
+Establish protocol requirements and verify that the actual declaration expresses them together. Reuse generic constructor results under their premises. Separately check preservation through compilation, Rust and Python delivery.
 
 Go is a reference and differential-test target only. It is not the formal specification and does not define Lean semantics.
 
 <a id="joint-adequacy-review"></a>
-### Proof outline for review
+### Proof outline and audit finding
 
-**Goal.** For the agreed NAS edition and Codec scope, show that the Language can express the requirements and the current Schema expresses them correctly.
+Follow the [final outline in #35](https://github.com/odango-chan/jiesheng-codec/blob/4baa4cb3113a393439c9baf6a839e8092ff7b0a4/docs/verification/formal/reviews/PROOF-OUTLINE-2026-12-30.md). **These are proposed cross-protocol obligations.** [Semantic Contracts §§5.4–5.5](../../design/schema/semantic-contracts.md#independent-domains) alone defines the inputs, outcomes and coverage relation.
 
-1. **Establish scope from the standard (A0).** Start with message tables, IE definitions and receive rules. Check citations, omissions and exclusions in the existing mapping. Scope completeness requires independent review.
-2. **Show how basic structures compose (A1).** Use the meanings in Semantic Contracts. Establish correctness for the basic constructs, then show that composition preserves it under the stated premises. Use structural induction over CoreSyntax to extend the argument to whole messages.
-3. **Use the actual Schema as a witness (A2 → A1).** Check each rule against its source and verify that the rules hold together in the same Schema. If this declaration meets the requirements, at least one expression exists that meets them. No second NAS model is needed.
-
-**Why check composition?** Suppose LV must be followed by one octet. In `01 AA BB`, the sibling receives `BB`. In `02 AA BB`, the LV fits in isolation but leaves no octet for the sibling. Individually valid fields can still form an invalid message.
-
-**Only this reasoning is under review.** The conclusion is limited to the checked scope. A3–A5 separately address compilation, Rust and Python delivery.
+**Why the old premise falls short.** Suppose the standard requires receiving A and B. A declaration accepts only A and the engine implements it faithfully. WireAdmissible in Semantic Contracts §16.5 contains just A, so §5.3 source completeness holds. A4 still fails on B. A missing representation, no derivation and a wrong rejection violate representation coverage, nonempty outcomes and inclusion respectively. Conversely, accepting a prohibited C also violates inclusion. Compilation preservation and round trips cannot supply this check.
 
 <a id="assurance-layers"></a>
-### 1.1 Assurance scope A0–A5
+### 1.1 A0–A8 dependencies and evidence
 
-A0 identifies the basis for a claim. A1–A5 identify what must be established. These labels organize concurrent design work under §16. They add no project phases.
-
-**A0 · Source evidence on the same mapping.** Link the applicable edition and clause, table or row from the existing requirement or Schema mapping. Reuse a shared reference for ordinary cases. When sources conflict or leave a material ambiguity, record the decision and its rationale or leave the question open. A reviewer must be able to check the expectation independently of the Schema, generator and implementation. Reading a standard remains a review assumption. A0 has no separate protocol model, field inventory, proof family or acceptance gate.
-
-**Example.** A table and an IE definition appear to disagree about LV versus LV-E. A0 points to both and the decision, if any. A1 asks whether the Language can distinguish the two encodings. A2 checks the actual declaration at this occurrence against that evidence. Write the effective format, parameters and constraints once in the Schema. A3 checks that lowering preserves this choice. Even a perfect round trip with the same wrong prefix width on both sides leaves the A2 question open.
-
-| Claim | Scope and acceptance condition |
+| Layer | Question to discharge |
 |---|---|
-| A1 · Language adequacy | For each required pattern and combination in the declared scope, exhibit a well-formed expression with the intended meaning. Show unambiguous composition, progress and bounds. Give a witness and a discriminating boundary or rejection case. NAS evidence alone cannot establish adequacy for all protocols. |
-| A2 · Profile conformance | For this pinned Schema and Profile, check required coverage and absence of unauthorized behavior against A0 in each direction. Distinguish must, may, reject, ignore, recover and delegate. Check omissions as well as extra restrictions. Record exclusions and unresolved cases explicitly. A possible correct Schema does not establish that this one is correct. |
-| A3 · Compilation correctness | T0 covers SourceContract(S) → I and I → D separately, including option and metadata fidelity. Require successful Load for every supported well-formed source and preservation of its allowed and required behavior through optimization. T1 rejects malformed or unsupported required semantics at the prescribed point without publishing a partial plan. |
-| A4 · Rust refinement | Under T8 bind the abstract contracts to actual symbols, revision, configuration and trusted components. Relate initial states, steps and results. Establish safety, progress, termination, isolation and atomic failure. A concrete choice must be permitted and fulfill all required behavior. |
-| A5 · Delivered interface | Relate Python calls, values, exceptions and lifetimes across the FFI to the verified scope of A4. Distinguish absent, explicit zero, empty and selected alternatives. Bind each claimed wheel to source, dependencies, build flags, ABI and platform. Test the installed artifact. Build provenance and platform tests remain distinct from semantic proofs. |
+| A0 · Requirements | Pin edition, entry, role, direction, clauses and reference closure. Check omissions from clauses and provenance from mappings. Independently review exclusions and conflicts. Retain human assumptions |
+| A1 · Protocol specification | Establish rule coverage, joint consistency and realizability. Use only the protocol, public interface and justified responsibilities |
+| A2 · Declaration interpretation | Check legal spelling, defaults, precedence, unique meaning and author access to promised constructs for a fixed language version |
+| A3 · Abstract semantics | Establish composition using T2–T4. Derive send, receive, rejection, recovery and costs separately from the same source model |
+| A4 · Instance conformance | Compare A0–A1 expectations against A2–A3 results. Establish each condition in §5.5. Preserve missing mappings and extra restrictions |
+| A5 · Load admission | Check source files, DescriptorSet and actual extraction against A2. Verify support, rejection stage and no partial plan publication |
+| A6 · Compilation preservation | T0 checks source model to IR and IR to Plan separately. Optimization preserves observable relations both ways and required metadata. Together A5 and A6 cover one load |
+| A7 · Rust refinement | Bind execution, termination, errors and budgets to actual revision, configuration, symbols and trust assumptions. Implementation limits cannot shrink protocol inputs |
+| A8 · Interface and artifacts | Check Python/FFI representation, early rejection, exceptions and lifetime. Bind each platform wheel to ABI, dependencies, build and installation checks |
 
-**Composition.** For the same P, source, direction, input domain, delegate assumptions and one-call Q, check Encode and Decode independently. Every success must be permitted. With sufficient budget all mandatory cases must succeed. Check required rejection and recovery, including budget exhaustion where applicable. Compare the contractual observations at each boundary, including presence, bytes or justified canonicalization, exact k and unit, retained evidence, first error and offset, logical charges through failure and absence of partial publication. Internal c supplies no caller Context. Exclude procedures and opaque delegate internals unless separately justified. §4 limits round-trip claims.
-
-An end-to-end conclusion for a delivered artifact depends on A0 evidence and compatible A1–A5 results over the claimed scope. Identify gaps instead of silently shrinking that scope. Record each change against the [existing obligations](traceability/TRACEABILITY.md#assurance-map) and recheck affected dependents. A shorter spelling belongs in [#34](https://github.com/odango-chan/jiesheng-codec/issues/34). A rewrite still needs A3 preservation. A changed protocol decision reopens A2.
+**Composition.** Start from any promised call and recover the A8 representation or prescribed early rejection. Trace A7, A6 and A5 to the very same supported declaration checked at A4. Observation preservation and transitivity of inclusion exclude unauthorized outcomes. Separately establish an outcome by total representation, successful admission, progress, termination and complete delivery paths. Inclusion alone admits a diverging implementation. Match versions, directions, observations, delegation assumptions and one-call budgets throughout. The choice obligation in Semantic Contracts §16.3 remains a separate review.
 
 <a id="language-adequacy"></a>
-#### A1 · How to establish Language adequacy
+#### How one declaration witnesses expressiveness
 
-Fix a Language version L and the required pattern families R, including whole compositions. For **every** r in R there must exist **one** well-formed declaration e in L that meets r for **all** admissible parameters, inputs and required directions under the stated assumptions. Parameters may vary as declared. Choosing a different declaration after seeing each input reverses the quantifiers. A2 checks a particular submitted declaration.
+Fix language version L, encoding rules, Γ and representation conventions. Let R contain all required pattern families and their compositions. Check each family, then establish **one well-formed S satisfying every input and direction of the whole R simultaneously**. Separate family witnesses may conflict in a single message. Never choose a declaration after seeing the input. An actual S passing A4 gives the existential witness for the checked protocol scope only.
+
+Write WF(L) for well-formed declarations in L. Let Conforms denote the scoped source obligations of §5.5. The required quantifier order is
+
+```text
+∃ S ∈ WF(L). ∀ d ∈ {Encode, Decode}. ∀ u ∈ JΓ(d). Conforms(S, Γ, d, u)
+```
+
+Universally check reverse and entry obligations separately. The six questions below retain [historical ledger](traceability/TRACEABILITY.md#assurance-map) keys A1.1–A1.6. In order their current homes are A0–A1, A2, A3, A3, A4 and A4.
 
 | Review question | Evidence and possible refutation |
 |---|---|
@@ -61,22 +59,33 @@ Fix a Language version L and the required pattern families R, including whole co
 | A1.5 · Does the expression have the required meaning? | Use T5 and T6 separately at the abstract level. Check permitted results, mandatory coverage, rejection, recovery, exact consumption and costs. Include negative cases. T7 only applies on its compatible domain. An always-reject relation can satisfy success soundness vacuously. |
 | A1.6 · Does the argument cover R? | Map every family to a witness and every required composition to applicable rules with discharged premises. Use structural induction and the progress measure for arbitrary nesting or repetition in scope. List unclassified cases and missing premises. Finite examples support only their checked domain. |
 
-A1.1 fixes the target. A1.2 supplies the base cases, A1.3 and A1.4 justify the induction steps, and A1.5 checks the resulting behavior. A1.6 checks that those derivations cover the target. One failed spelling refutes that candidate. A Language gap requires ruling out the permitted alternatives or showing a missing semantic rule. Keep an unresolved search open. Minimality is a separate question.
+One failed spelling refutes that candidate. A Language gap requires ruling out the permitted alternatives or showing a missing semantic rule. Keep an unresolved search open. Minimality is a separate question.
 
-**Worked composition.** In a synthetic sequence the first octet of a value selects a branch. The branch consumes that octet and a sibling follows the value. A typed CHOICE alone covers only A1.2. Under [the selector contract](../../design/schema/encoding-rules.md), inspect within bounds without advancing, consume once in the branch, then return at the exact end. If the selector is unavailable on an empty value, the sibling cannot supply it. For Encode the selected branch must determine a consistent selector. Check both directions and the empty case before generalizing to nested sequences. This tests a composition rule without defining a second NAS Schema.
+**Worked composition.** In a synthetic sequence the first octet of a value selects a branch. The branch consumes that octet and a sibling follows the value. A typed CHOICE alone covers only historical A1.2. Under [the selector contract](../../design/schema/encoding-rules.md), inspect within bounds without advancing, consume once in the branch, then return at the exact end. If the selector is unavailable on an empty value, the sibling cannot supply it. For Encode the selected branch must determine a consistent selector. Check both directions and the empty case before generalizing to nested sequences. This tests a composition rule without defining a second NAS Schema.
 
 ## 2. Independent specifications
 
 Fix the following notation for the [semantic contracts](../../design/schema/semantic-contracts.md) and [Rust runtime design](../../design/generic-codec/rust-runtime.md).
 
 - P fixes the language and Profile versions, supported constructors, value domains, call rules and charging rules. Q is the budget for one call.
-- S is the source DescriptorSet with typed options and protocol metadata. I is the lowered CoreSyntax IR. D is the immutable ProfilePlan instantiated from I.
+- S is the source contract interpreted by the language. A5 separately checks source files, the DescriptorSet with options and actual parsing. I is the lowered CoreSyntax IR. D is the immutable ProfilePlan instantiated from I.
 - x is a structured value and b is a bounded wire sequence. k is the exact end position in the declared unit. r denotes information to retain or report.
 - c denotes internal facts derived from the source, plan, current input and progress. The V1 caller supplies no protocol Context. The base Codec retains SEMANTIC_ONLY metadata without evaluating it.
 
 **EncSpec(P,S,c,x,b)** permits sending x as b. **DecSpec(P,S,c,b,x,k,r)** permits receiving b as x with end position k and retained or reported information r.
 
-Derive each relation from the Schema and protocol semantics independently of Rust and Go. Neither implementation control flow nor observed output defines the expected result. A receive rule may permit a representation that the sender cannot generate. Q bounds execution and the completeness claim.
+Both are source success relations. Γ independently determines protocol expectations. Q bounds a single execution and cannot select the protocol scope.
+
+<a id="coverage-proof"></a>
+### 2.1 Establishing coverage
+
+1. **Account for scope (A0).** On existing mappings record edition, clause, guard, direction, responsible layer, permitted observations and reasons for exclusions. Give a reachability witness or an unreachability argument for each requirement. Reference closure establishes only that no new references remain. Complete extraction and faithful interpretation of prose require independent review.
+2. **Check jointly (A1).** Partition by guards, including overlaps and complements. If a zero first bit requires acceptance and a zero second bit requires rejection, `00` conflicts and `11` is uncovered. Individual witnesses cannot establish joint consistency. For all inputs indistinguishable at a decision, check for a common feasible strategy with viable continuations. If only external procedure state distinguishes them, justify a layer boundary or report an interface gap. Keep the public Codec free of Context.
+3. **Derive independently (A2–A3).** Pin the declaration, imports and encoding rules. Induct over constructor preconditions and postconditions, checking parent bounds, consumption, scope, sibling entry and decreasing measures. If one octet must follow an LV, `01 AA BB` leaves BB and `02 AA BB` exhausts the parent. Check both success and error paths. Mutate candidate lengths, selectors or presence conditions. Protocol inputs, guards and expectations must remain unchanged.
+4. **Exclude counterexamples per cell (A4).** Search separately for required inputs without representation, representations without outcomes, any unauthorized result and unjustified source inputs in reverse. One witness refutes the corresponding claim. Exhaust finite domains. For symbolic partitions prove coverage and unsatisfiability of each counterexample condition. Use induction for arbitrary depth. Timeouts, unexplained delegation, shared unverified computations and sampling cannot establish universal claims.
+5. **Combine.** Take any input. Coverage places it in an applicable cell. Nonempty representation and outcomes in that cell provide a disposition. Apply inclusion to every result of every representation. Generalize over all cells. Check early entry rejection and reverse mapping separately. Concurrent constraints on one input must hold on the same outcome. Check first error and exhaustion under the agreed budget and record the scope affected by unresolved cases.
+
+**Finite counterexample check.** Take three observations `success A, success B, rejection`. There are seven nonempty permission sets. Each of two ordered representation slots is absent or carries one of eight outcome subsets. An empty subset represents a present input with no derivation. Classify by the first failed condition of §5.5. Of 567 combinations, 7 lack representation, 119 have an empty outcome set, 324 have unauthorized outcomes and 117 pass. All passing cases satisfy the four-set inclusions in §5.5. In 24 other cases all four sets coincide despite unauthorized outcomes, such as returning B when A was prescribed. This enumeration tests only those finite criteria. Mapping fidelity, real protocols and implementations remain separate obligations.
 
 ## 3. Proof obligations T0–T8
 
@@ -87,14 +96,14 @@ Derive each relation from the Schema and protocol semantics independently of Rus
 | T2 — Primitive reads/writes | Bit/byte operations have correct endian/bit-order interpretation, checked bounds, non-overlapping write preservation, and explicit cursor movement. |
 | T3 — Layout composition | Sequence, choice, shared bits, repeated and nested layouts preserve regions, order, scope, boundaries, and progress. |
 | T4 — Rule interpretation | Conditions, presence, references, lengths, counts, and consistency rules follow independent contracts; unknown facts fail closed. |
-| T5 — Decode correctness and completeness | Every successful Decode satisfies DecSpec; every input required to be accepted within budget is accepted; required-invalid inputs are rejected. |
-| T6 — Encode correctness and completeness | Every successful Encode satisfies EncSpec; every admissible value with a permitted representation is encoded within budget; prohibited values are rejected. |
+| T5 — Decode correctness and completeness | Check DecSpec, required success, recovery and rejection on source inputs. Separately check all protocol receive obligations at A4, including inputs the declaration fails to accept. |
+| T6 — Encode correctness and completeness | Check EncSpec, required success and prohibited-value rejection on source inputs. A4 separately checks representation of required protocol values and authorization of every output. |
 | T7 — Conditional round-trip and canonicalization | Prove only round-trip properties justified by send/receive domain compatibility; define canonicalization independently where byte identity is not guaranteed. |
 | T8 — Rust refinement, safety, and termination | Every Rust entry point and reachable branch corresponds to the model; all paths terminate within the stated resource contract and remain memory/bounds safe. |
 
 Discharge T0 in two steps. For SourceContract(S) → I, prove faithful lowering and IR well-formedness. For I → D, prove valid Profile and message bindings and a valid static plan. Both steps preserve the independent send and receive relations. T1 requires explicit rejection at the specified stage when a required option is lost or a binding is ambiguous. No partial plan may be published.
 
-The obligations link the source contract, model and Rust execution. Record their dependencies.
+Execution completeness in T5 and T6 assumes the prescribed sufficient budget. Check exhaustion for both. Track independent A4 comparison separately from T0 equivalence in the [ledger](traceability/TRACEABILITY.md#assurance-map).
 
 ## 4. Correctness is not only round-trip
 
@@ -155,6 +164,21 @@ Maintain a theorem ledger: theorem, exact source commit, assumptions, construct,
 For each NAS/PFCP descriptor, independently map standard clauses to metadata, establish well-formedness/support, show required paths are represented, and verify legal/illegal examples. Corpus replay and field assertions are conformance evidence, not substitutes for proofs.
 
 A new message using existing constructors does not require reproving the engine. A new constructor or changed constructor semantics does.
+
+<a id="abba-domain"></a>
+### 9.1 NAS instance audit · ABBA in Authentication Request
+
+**Scope.** Only this occurrence in TS 24.501 V19.6.2. Assume the remaining message, entry, parent bounds and budget meet their preconditions. Fragments start at the length octet. Zero-based octet endpoints point just past the fragment.
+
+| Evidence | Independent finding |
+|---|---|
+| A0–A1 · [Table 8.2.1.1.1](https://itecspec.com/3gpp/24.501/s/8.2.1.1) and [§9.11.3.10](https://itecspec.com/3gpp/24.501/s/9.11.3.10) | Mandatory LV here. The full Type 4 IE occupies 4–257 octets. Subtract one IEI and one length octet for 2–255 value octets. This occurrence omits the IEI, so the endpoint is one plus the value length. Notes 1 and 2 call for using the received length and contents |
+| A0–A1 · [§5.4.1.3.2](https://itecspec.com/3gpp/24.501/s/5.4.1.3.2) | In this release the sending network in this procedure must use `02 00 00`. That does not restrict reception to the same fragment |
+| A2–A3 · [NAS 2.4.0](../../../examples/README.md) · [occurrence](../../../examples/NAS/schema/nas_5gmm.proto#L147-L158) · [type](../../../examples/NAS/schema/nas_5gmm_ies.proto#L2755-L2776) · [Registry v8](../../../examples/NAS/schema/nas_rules.proto#L24564-L24576) | The occurrence specifies mandatory LV, one length octet and 2–255 value octets. The type delegates the bytes and the rule marks a known boundary. This supports framing review only. Runtime fidelity and procedure enforcement need separate evidence |
+
+**Directional A4 counterexamples.** On reception, `02 00 01` and `03 00 00 00` require the original two and three value octets with local endpoints 3 and 4 respectively. Changing the receive maximum to 2 loses the latter. Zeroing a nonzero value violates the outcome constraint even with an unchanged success domain. If the parent ends after `03 00 00`, the value is incomplete. Normal reception no longer applies and no byte may be borrowed. Check the precise diagnostic separately under applicable error rules.
+
+**Limits.** Static comparison supports the framing and length range here. TS 33.501 content interpretation, whole-message disposition and execution remain unproved. A claim of procedural send conformance requires identifying and verifying the layer enforcing the constant. The generic Codec's ability to encode that value alone cannot close this obligation.
 
 ## 10. Current status and next formal gate
 

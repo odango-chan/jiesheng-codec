@@ -99,7 +99,7 @@ Rust 设计不是形式化工作的下游文书。每种表示和操作都隐含
 - **Rust 精化模型：** 针对每个实现切片，将 Rust 状态转换和输出关联到独立模型。可以增量建立，不代表整个 Codec 已经证明。
 - **协议实例符合性：** 证明 NAS 源条款及消息字段映射到受支持构造并满足其假设。使用既有构造的新消息需要实例符合性证据，不需要重新证明通用引擎。
 
-采用 [A0–A5](../../verification/formal/formal-verification.zh-CN.md#assurance-layers)。A0 在 A2 的 Schema 映射上直接引用协议依据。A1 验证语言充分性，A2 核对选定 Profile，A3 验证编译，A4 验证 Rust 精化，A5 验证 Python/FFI 和制品交付。仅组合条件相符的结论。往返测试不足以证明符合性。
+采用 [A0–A8](../../verification/formal/formal-verification.zh-CN.md#assurance-layers)。A0 记录条文，A1 独立确定协议要求。A2 解释声明，A3 推导组合语义。A4 按[语义合同 §5.5](semantic-contracts.zh-CN.md#domain-coverage)核对实际声明。A5 验证准入，A6 验证编译保持，A7 验证 Rust 精化，A8 验证 Python/FFI 和制品。仅组合前提匹配的结论。往返不能单独证明符合性。
 
 ## 8. 增量工作流程
 

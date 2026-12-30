@@ -4,7 +4,7 @@
 
 本目录负责研究如何证明通用 Codec 设计满足正确性要求，不重新定义 Codec 的构造器或 Runtime 语义。证明义务与语言、Rust 实现设计并行推导，见[语言、Rust 与形式化保证的对应关系](../../design/schema/language-implementation-proof.zh-CN.md)。
 
-[证明思路（评审稿）](formal-verification.zh-CN.md#joint-adequacy-review) · [A0 证据和 A1–A5 验证命题](formal-verification.zh-CN.md#assurance-layers) · [既有义务归类](traceability/TRACEABILITY.md#assurance-map)
+[A0–A8 证明方案](formal-verification.zh-CN.md#assurance-layers) · [输入域覆盖](formal-verification.zh-CN.md#coverage-proof) · [既有义务](traceability/TRACEABILITY.md#assurance-map)
 
 ## 建议阅读顺序
 

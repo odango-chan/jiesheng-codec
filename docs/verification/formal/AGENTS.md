@@ -24,12 +24,14 @@ Define how properties of the generic Codec design are stated, decomposed, and ev
 
 Follow §1.1 of `formal-verification.md` and the assurance map in `traceability/TRACEABILITY.md`.
 
-- A0 records source evidence on the same requirement or A2 mapping. Reuse citations. Document material conflicts, decisions and remaining uncertainty. Do not build another protocol model, field catalogue or approval stage.
-- A1 shows that required patterns have well-formed expressions and compose unambiguously. Apply A1.1–A1.6. Fix the requirement domain independently, derive composition under explicit premises and check one expression per family across all required inputs. Distinguish a failed candidate from a Language limitation.
-- A2 checks a pinned Schema/Profile against A0 in each direction. Keep occurrence details here. Record gaps and exclusions.
-- A3 proves source-to-IR and IR-to-plan preservation, explicit rejection and optimization fidelity.
-- A4 binds Rust state and traces to abstract contracts at a pinned revision and configuration.
-- A5 connects the public Python API, FFI and installed wheel to the relevant Rust build and platform.
+- A0 records source evidence on existing mappings, with material conflicts, decisions and uncertainty.
+- A1 fixes the protocol inputs and obligations independently. Check coverage, consistency and realizability without duplicating the Schema.
+- A2 checks declaration interpretation and expressibility of author-facing constructs. A3 checks abstract semantics and composition.
+- A4 applies Semantic Contracts §§5.4–5.5 to a pinned declaration in each direction. Keep missing representations, unauthorized observations and exclusions visible. One candidate failure does not establish a Language gap.
+- A5 checks actual extraction, admission and rejection. A6 checks source-to-IR and IR-to-plan preservation and optimization fidelity.
+- A7 binds Rust state and traces to abstract contracts at a pinned revision and configuration.
+- A8 connects the public Python API, FFI and installed wheel to the relevant Rust build and platform.
+- Retain legacy A0–A5 labels with their source revision. Follow the proposition when assigning current responsibility.
 
 Compose only matching domains, assumptions, observations and evidence. Retain T0–T8, F01–F08 and feature IDs. Qualify collisions by source revision and section. Record primary claim, dependencies, affected scope and status. Recheck affected claims after change. Keep authoring-only work in #34. Require preservation for any adopted rewrite. Apply §16 to proof and production work.
 

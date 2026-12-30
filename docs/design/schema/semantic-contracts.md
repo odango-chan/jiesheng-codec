@@ -185,7 +185,7 @@ A descriptor field number is not a wire offset or protocol IE identifier unless 
 
 ### 2.2 Independent source meaning
 
-MeaningSource(P,S) is an independently defined interpretation of normative protocol clauses and the reviewed source contract. It separates two different contracts:
+MeaningSource(P,S) interprets S using only P's language, typed options and encoding rules. Clause references provide traceability. Preserve what the declaration says even when it contradicts the standard, for comparison in [§5.5](#domain-coverage). Distinguish two components.
 
 **Wire meaning**, which is the domain of the base structural Codec:
 - wire-encodable structured values and their permitted wire representations;
@@ -202,7 +202,7 @@ MeaningSource(P,S) is an independently defined interpretation of normative proto
 
 A higher-level protocol-conformance component may interpret this metadata against its own procedure-state model. That component and its state are outside the generic Codec API and outside the base Codec's Encode/Decode correctness relation. Do not conflate wire-decodability with full protocol-semantic validity.
 
-MeaningSource must not call Load, Rust, Go, or test fixtures to decide protocol meaning. Fixtures are witnesses to the independently stated relation.
+Source meaning is independent of actual Load, Rust, Go and fixtures. See [§5.4](#independent-domains) for the separate independence of protocol requirements.
 
 ### 2.3 Source well-formedness and support
 
@@ -397,7 +397,7 @@ or a typed failure:
 
     ... ⊢ enc/dec ⇓ Failure(stage,error,observation,Q')
 
-These relations describe the formal engine, not Rust. Independent protocol relations EncSpec and DecSpec are defined in §5.
+These relations describe the formal engine. Sections 5.1–5.2 define source successes. Sections 5.4–5.5 define independent protocol requirements and conformance.
 
 An execution is valid only when the active region is well-formed and within its parent, all references are typed and in scope, all reads/writes are within the active region, the budget is sufficient before the next charge, and each successful child returns the exact boundary required by its parent.
 
@@ -544,7 +544,9 @@ DispatchSpec defines selector extraction, selector domain, unique registry mappi
 
 Dispatch may normalize to Choice only if selector read, errors, boundaries, and observations are equivalent. Unknown selectors fail closed.
 
-## 5. Independent protocol specifications
+## 5. Source specifications and independent protocol requirements
+
+`EncSpec` and `DecSpec` denote `sendWire` and `receiveWire` in §16.1, also written `SourceWireEnc` and `SourceWireDec`. They describe successful outcomes allowed by the declaration. Section 5.4 independently determines what the protocol requires.
 
 ### 5.1 Encode specification
 
@@ -552,12 +554,12 @@ EncSpec(P,S,C,X,B) holds iff:
 1. X is well-typed for S and satisfies wire-level send-side value constraints;
 2. required/forbidden field and oneof conditions required by the wire contract hold;
 3. every scalar, enum, length, count and discriminator value is permitted;
-4. B has protocol-defined field order, bit/byte interpretation, reserved bits and boundaries;
+4. B has source-defined field order, bit/byte interpretation, reserved bits and boundaries;
 5. derived lengths/counts agree with encoded content;
 6. B is permitted by the normative wire meaning of the source contract;
 7. canonicalization rules are satisfied if the profile requires canonical output.
 
-EncSpec is a relation, not necessarily a function: a protocol may permit multiple byte encodings. If implementation chooses one canonical encoding, CanonEnc(P,S,C,X,B) is a separately specified subrelation of EncSpec.
+EncSpec is a relation, not necessarily a function: a declaration may permit multiple byte encodings. If implementation chooses one canonical encoding, CanonEnc(P,S,C,X,B) is a separately specified subrelation of EncSpec.
 
 ### 5.2 Decode specification
 
@@ -586,7 +588,7 @@ Soundness:
     ExecEnc(...) → EncSpec(...)
     ExecDec(...) → DecSpec(...)
 
-Completeness, relative to explicit admissible domains and sufficient budgets:
+Engine completeness relative to the source success domains in §16.5 and sufficient budgets requires a correctly loaded D from the same S and corresponding internal facts.
 
     WireValueAdmissible(P,S,C,X) ∧ BudgetSufficientEnc(...)
       → ∃B,Qused. ExecEnc(...) ∧ EncSpec(...)
@@ -595,6 +597,70 @@ Completeness, relative to explicit admissible domains and sufficient budgets:
       → ∃X,K,R,Qused. ExecDec(...) ∧ DecSpec(...)
 
 Completeness is not claimed outside the frozen supported Runtime Profile, well-formed plan, engine-derived execution environment, and resource domain.
+
+<a id="independent-domains"></a>
+### 5.4 Protocol and source input domains
+
+**Proposed · 2026-12-30.** Let Γ fix the reviewed protocol edition, applicable references and decisions, role, entry, promised scope, interface and delegation boundaries. Γ denotes the protocol specification of [#35](https://github.com/odango-chan/jiesheng-codec/pull/35). P here always denotes the Runtime Profile. Direction d ranges over Encode and Decode. Fix Γ before evaluating a candidate S. Both sides use the mathematical objects and units of §1 and derive their constraints independently.
+
+| Direction | Protocol candidates UΓ(d) | Source candidates Uₛ(d) |
+|---|---|---|
+| Decode | All finite byte strings and regions submittable at this entry, including empty, truncated, unknown, overrun, duplicate and mandatory recovery cases | The same bytes and region. Expose a missing entry or branch as a gap or actual rejection. Never filter on parse success |
+| Encode | Candidate structured values described by the protocol and interface, including required values, prohibited combinations and invalid requests with promised diagnostics. Retain absence, explicit zero, branch, order and requested choices | Requests expressible under S's types, presence and input contract, including submittable constraint violations. Check unrepresentable protocol values at the mapping boundary |
+| Load (separate) | Separately classify valid, contradictory and unsupported sources by the language and interface contracts | A5 checks actual entry and diagnostics. Load success cannot select the send or receive obligations |
+
+**Protocol (A0–A1).** Account for every part of UΓ(d) as a local obligation, another layer's responsibility, unspecified, justified exclusion or unresolved. Record scope, reasons and sources, including any interface rule filling a gap. Delegation retains local framing, handoff, errors and retention duties. Unresolved in-scope cases block the affected claim. Let IΓ(d) contain the inputs requiring local disposition, including mandatory rejection. Report the partition of UΓ alongside IΓ.
+
+For each u ∈ IΓ(d), use independent guards Hᵢ(u) to identify effective rules. Resolve documented exceptions and precedence first. Intersect the remaining constraints to obtain the allowed observations AllowΓ(d,u). Require at least one effective rule and a nonempty intersection. An uncovered input is a gap. Required success excludes rejection. Required rejection constrains the stage and error. Local recovery constrains the effect of the bad value, siblings, endpoint and reporting. Keep all authorized alternatives. Include caller-controlled choices in the input and cover each choice.
+
+Let EΓ(d,u) contain the rules effective after precedence, and Allowedᵢ(d,u) the observations allowed by rule i. Let JΓ(d) be the part of IΓ(d) preassigned by Γ to the source model. The designated entry must supply evidence for the rest.
+
+```text
+∀ d ∈ {Encode, Decode}, u ∈ IΓ(d):
+    EΓ(d,u) ≠ ∅
+    AllowΓ(d,u) = ⋂ { Allowedᵢ(d,u) | i ∈ EΓ(d,u) }
+    AllowΓ(d,u) ≠ ∅
+```
+
+**Source (A2–A3).** For v ∈ Uₛ(d), derive Outₛ(d,v) from P, S and v by the language and encoding rules. Include all successes, local recoveries, rejections and explicit unsupported outcomes. Success uses §§5.1–5.2 and rejection uses §§6 and 16.5. C contains only internal facts derived by rule from this input. Never select a favorable C or filter results with Γ. Leave a missing derivation empty. The source, compiled artifacts, execution traces, samples and source-derived boundaries cannot determine IΓ, Hᵢ or AllowΓ. Independently justify shared computations against the clauses. Changing S under fixed Γ must leave all three invariant.
+
+<a id="domain-coverage"></a>
+### 5.5 Coverage across domains and outcome constraints
+
+**Representation.** Fix an input relation M(d,u,v) and observation projection π. Write M(d,u) for all corresponding v. Decode preserves bytes, start, limit and units. Encode changes representation only. It cannot prebuild the wire for the Schema or collapse inputs requiring incompatible results. In reverse, account for every source request claimed as supported by a corresponding protocol input covering its meaning or an independently justified extension, invalid request or exclusion. Omitting a reachable extra behavior from M cannot exempt it from review.
+
+Fix M from the interface and field correspondence before comparison. Prove fidelity and coverage of all contracted aliases. If one v represents multiple u, its results must satisfy their requirements simultaneously. M must preserve every choice exposed by the interface.
+
+Let Vₛ(d) contain all requests the interface can submit to S for this scope, enumerated independently from the interface contract. Let Xₛ(d) contain independently classified requests outside this protocol claim with separate disposition evidence. Check that M ranges within Vₛ(d) and excludes Xₛ(d), then establish reverse coverage.
+
+```text
+∀ d ∈ {Encode, Decode}, v ∈ Vₛ(d) ∖ Xₛ(d):
+    ∃ u ∈ JΓ(d). M(d,u,v)
+```
+
+**Observations.** Define π on every outcome. Preserve all bytes or justified equivalences, values and presence, branches, order, multiplicity, exact endpoint K and unit, retained R, recovery, first error stage and offset, and failure atomicity required by Γ. Erase only justified representation differences. Never decode again, invent fields or discard errors after comparison. For invalid requests that the interface must reject before reaching the source model, separately require the responsible entry to prove rejection without publication. This exception cannot excuse an unrepresentable required value.
+
+**Conformance (A4).** For each direction and input assigned to the source model, π[T] denotes the pointwise image of T. A scoped conformance claim requires all of the following together with the reverse check and separate entry obligations above.
+
+```text
+∀ d ∈ {Encode, Decode}, u ∈ JΓ(d):
+    M(d,u) ≠ ∅
+    ∀ v ∈ M(d,u):
+        Outₛ(d,v) ≠ ∅
+        π[Outₛ(d,v)] ⊆ AllowΓ(d,u)
+```
+
+Γ fixes the assignment in advance. Record local conclusions separately. Delivered conformance also requires verification of actual entries. If success is the only allowed disposition, nonemptiness and inclusion force success. The same argument forces prescribed rejection. Where two equivalent encodings are permitted without a caller choice, one suffices. The execution and compilation obligations of §§16.3–16.4 are unchanged.
+
+**Budget.** First check logical send and receive behavior above. Separately compare usage-bearing observations for each contracted one-call budget Q under predeclared charging, precharge and §6.3 precedence. Sufficient budgets must preserve logical disposition. Show the required bound is attainable or report the unmet support promise. With insufficient budget check the first failure point, usage to failure, termination and no partial publication. Neither infer sufficiency from success nor remove inputs from IΓ using a resource limit.
+
+**Admissibility corollary.** Fix one direction and restrict to inputs assigned to the source model. MustOKΓ contains inputs allowing only success. MayOKΓ contains those allowing at least one success. SomeOKₛ contains protocol inputs with a success for some corresponding representation. AllOKₛ requires at least one representation, at least one result per representation and only successes for all of them. Replacing success by rejection of a specified class gives the analogous law.
+
+```text
+MustOKΓ ⊆ AllOKₛ ⊆ SomeOKₛ ⊆ MayOKΓ
+```
+
+The left inclusion follows from representation, nonemptiness and exclusion of failure for required successes. The right follows from authorization of every success. The middle uses nonemptiness. The endpoints coincide only when the protocol settles success versus failure for every input. Even equal sets can hide a wrong value or lost sibling, which still violates §5.5.
 
 ## 6. Rejection and error semantics
 
@@ -617,12 +683,14 @@ Each error records stage (Load, Encode, Decode, Delegate), stable source/node id
 
 ### 6.2 Must-accept and must-reject domains
 
-For each direction define:
+A, R and U below belong to the source and engine contracts. They cannot define the protocol inputs of §5.4. Define them separately in each direction.
 - A(u): inputs that must succeed;
 - R(u): inputs that must reject;
 - U(u): inputs outside Runtime support or whose wire-required facts cannot be derived from the Schema/current input. Such wire interpretations are explicitly rejected by Load/Decode/Encode; they are not repaired with caller-supplied Context. SEMANTIC_ONLY applicability metadata is not a missing wire fact and does not by itself make an input unsupported.
 
 A and R are disjoint. U is not silently accepted. The contract states whether U is mandatory rejection or outside the theorem's quantified scope; public API should normally reject unsupported required semantics.
+
+In the failure law below, R reflects the first reportable failure for this call under §6.3. An earlier failed precharge requires the resource error. Check logical rejection separately.
 
     ∀u. A(u) ∧ BudgetSufficient(u) → Success
     ∀u. R(u) → Failure(requiredClass, requiredStage)
@@ -824,9 +892,9 @@ T2 and T4 may be developed in parallel after base domains are fixed. T3 consumes
 ## 10. No-per-message proof rule and conformance workflow
 
 For a new message M that uses only already-proved constructors:
-1. pin its normative protocol clauses and version;
+1. pin normative clauses, edition and the independent inputs and dispositions of §5.4,
 2. add its DescriptorSet/custom-option instance and provenance;
-3. run generated SourceWF/ProfileOK checks;
+3. run SourceWF/ProfileOK checks and separately check both directions of representation and all outcomes under §5.5,
 4. run Load and verify the actual normalized plan against the formal plan relation;
 5. run independent positive, negative, malformed, and boundary conformance vectors;
 6. record descriptor instance and evidence in the single traceability ledger.
@@ -906,6 +974,7 @@ The design is not ready to freeze until a reviewer can answer yes to all:
 - [ ] Every domain has a precise type, unit, identity, and well-formedness condition.
 - [ ] Every coordinate conversion has domain/codomain, inverse/bounds laws, and no implicit frame mixing.
 - [ ] Source meaning is independent of Load and runtime behavior.
+- [ ] Mutating S preserves protocol inputs, guards and expected observations. Evidence covers forward and reverse checks, rejection and recovery in §5.5.
 - [ ] Load soundness, completeness, and rejection are separate and non-vacuous.
 - [ ] Actual DescriptorSet extraction and custom-option preservation are in the proof chain.
 - [ ] CoreSyntax is minimal, finite, typed, and constructor semantics are complete.
@@ -928,13 +997,13 @@ The design is not ready to freeze until a reviewer can answer yes to all:
 
 ## 16. Relational closure: source meaning, plan meaning, and execution
 
-The earlier sections name three semantic layers. They must remain distinct; otherwise Load preservation and interpreter correctness can collapse into a circular statement.
+Distinguish the protocol requirements of §5.4, source meaning, plan meaning and execution. Check conformance and compilation preservation separately.
 
 ### 16.1 Source denotation
 
 Define MeaningSource(P,S) as a semantic record:
 
-    SourceMeaning(P,S) = {
+    MeaningSource(P,S) = {
       sendWire : C × X × B → Prop,
       receiveWire : C × B × X × K × R → Prop,
       semanticMetadata : TypedSemanticOnlyMetadata(S),
@@ -946,7 +1015,7 @@ Define MeaningSource(P,S) as a semantic record:
 
 ResourceBound is a tuple of upper limits in the seven declared resource dimensions in §7.1. It records units and whether each component is cumulative, peak, or an input/output extent. A bound is meaningful only together with its unit and accounting mode.
 
-The fields are relations, not executable callbacks. They are derived from the normative clauses and accepted typed options. The notation C × X × B → Prop is a relation signature, not a total function returning a Boolean computed by the implementation.
+The fields are relations, not executable callbacks. They are derived from S under P and its typed options. The notation C × X × B → Prop is a relation signature, not a total function returning a Boolean computed by the implementation.
 
 ### 16.2 Plan denotation
 
@@ -955,7 +1024,8 @@ Define PlanEnc(P,D,C,X,B), PlanDec(P,D,C,B,X,K,R), PlanReject(P,D,C,input,error)
 MeaningPlan(P,D) contains the wire send/receive, load/send/receive rejection, and resource relations, plus the preserved typed semantic-only metadata. Its execution relations are defined recursively over the finite wire-plan syntax and wire-executable condition semantics. Semantic-only metadata is preserved by a separate lossless mapping; it is not converted into an executable plan node. MeaningPlan is not defined by invoking the Rust interpreter, Go implementation, or the operational Exec relations.
 
 This is a crucial separation:
-- MeaningSource states what the protocol/source contract permits.
+- AllowΓ states what the protocol and interface permit.
+- MeaningSource states what the source permits.
 - MeaningPlan states what the normalized generic language means.
 - ExecEnc/ExecDec state how the abstract interpreter executes that plan.
 - RustRun states what the concrete Rust program does.
@@ -1014,14 +1084,14 @@ The plan may have a conservative implementation budget, but it must not weaken a
 
 The inequality direction and units must be fixed. Resource claims cannot be omitted from ObsEq without an explicit scope exclusion.
 
-### 16.5 Admissible and rejected domains
+### 16.5 Source admissibility and rejection domains
 
-Define:
+The following predicates are existential projections of source success only. A source theorem can hold despite a missing mandatory protocol branch. Check protocol coverage separately under [§5.5](#domain-coverage).
 
     WireValueAdmissible(P,S,C,X) := ∃B. SourceWireEnc(P,S,C,X,B)
     WireAdmissible(P,S,C,B) := ∃X,K,R. SourceWireDec(P,S,C,B,X,K,R)
 
-Define MustRejectEnc(P,S,C,X,e) and MustRejectDec(P,S,C,B,e) independently from the successful relations. They identify values/wires that the normative contract requires the Codec to reject with class e or a permitted refinement of e.
+Define MustRejectEnc(P,S,C,X,e) and MustRejectDec(P,S,C,B,e) independently for inputs the source contract requires rejecting with class e or a permitted refinement. Lack of a success derivation supplies no rejection evidence.
 
 Required consistency laws:
 
@@ -1030,35 +1100,19 @@ Required consistency laws:
 
 If the normative protocol intentionally permits overlapping interpretations, the source contract must define a deterministic wire-derived discriminator or an explicit protocol adapter rule that makes the domains disjoint. V1 does not resolve wire ambiguity using caller-supplied context or selectors. If the input cannot determine a unique interpretation under the declared encoding rules, Decode rejects it as ambiguous; the implementation must not guess.
 
-For every input outside both the admissible and must-reject domains, the profile must explicitly classify it as unsupported, unspecified, or outside the theorem scope. It cannot be silently treated as admissible.
+For every input outside both the admissible and must-reject domains, the profile must explicitly classify it as unsupported, unspecified, or outside the theorem scope. It cannot be silently treated as admissible. Source classification cannot change Γ. A required protocol case remains a conformance gap.
 
 ### 16.6 Full proof chain
 
-The mathematical correctness argument is the composition of three independent bridges:
+The [proof plan](../../verification/formal/formal-verification.md#assurance-layers) tracks two relations separately.
 
-    SourceContract S
-       |  T0: Load + source/plan preservation
-       v
-    Normalized Plan D
-       |  T2–T4: constructor denotation and composition
-       v
-    MeaningPlan(P,D)
-       |  interpreter soundness/completeness
-       v
-    ExecEnc / ExecDec
-       |  T8: Rust simulation/refinement
-       v
-    Rust observations
+1. **A0–A4.** Derive Γ from clauses and source meaning from declarations. Establish protocol conformance by §5.5.
+2. **A5–A8.** For that same declaration, check actual loading and admission, §16.4 equivalence from source through IR to Plan, abstract execution and Rust refinement, Python interface and delivered artifacts. Faithful compilation can preserve a wrong declaration.
 
-At the same time, protocol adequacy proves:
+T2–T4 support constructor meaning and composition. T0 and T1 check Load preservation and rejection. T8 binds Rust. The source results of T5/T6 have two steps.
 
-    MeaningPlan(P,D) ≈ MeaningSource(P,S)
-
-and MeaningSource is independently related to the normative protocol clauses.
-
-T5/T6 therefore have two explicit subclaims:
-1. Plan adequacy: PlanEnc/PlanDec agree with the independent source/protocol relations for a plan loaded from S.
-2. Interpreter adequacy: ExecEnc/ExecDec implement PlanEnc/PlanDec under sufficient budgets.
+1. **Plan adequacy.** PlanEnc/PlanDec agree with the independent source relations for a plan loaded from S.
+2. **Interpreter adequacy.** ExecEnc/ExecDec implement PlanEnc/PlanDec under sufficient budgets.
 
 This prevents a theorem from being “proved” merely because the executor and its oracle share the same implementation-derived definition.
 
@@ -1068,12 +1122,12 @@ The theorem ledger must distinguish at least these families:
 
 | Family | Mathematical statement | Must not be confused with |
 |---|---|---|
-| Source semantics | MeaningSource follows normative clauses and accepted options | Descriptor parser output |
+| Source semantics | MeaningSource interprets S by the language rules | Protocol expectations or actual parser output |
 | Load preservation | Source meaning equals normalized-plan meaning | Structural field-name copying |
 | Constructor denotation | Each CoreSyntax node has a defined PlanEnc/PlanDec meaning | Merely declaring an inductive constructor |
 | Composition | Parent plan denotation is the lawful composition of child denotations | A list append lemma with no plan mapping |
 | Interpreter correctness | Exec simulates the Plan denotation | Rust source refinement |
-| Protocol adequacy | A concrete NAS/PFCP descriptor maps into the supported profile | A bespoke proof of the whole engine per message |
+| Protocol adequacy | A fixed declaration covers required behavior under Γ with no unauthorized outcomes by §5.5 | Profile admission alone or reproving the entire engine |
 | Rust refinement | Concrete Rust observations simulate Exec | Differential tests or Kani bounded checks |
 
 ## 17. Mathematical self-review of this amendment

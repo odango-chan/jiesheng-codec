@@ -6,9 +6,25 @@
 **Authority:** this is the single cross-artifact requirement/theorem ledger required by docs/verification/formal/AGENTS.md. Extend this file; do not create parallel T0–T8/F01–F08 trackers.
 
 <a id="assurance-map"></a>
-## A0–A5 · Existing obligation map / 既有义务归属
+## A0–A8 · Input coverage / 输入覆盖
 
-[Plan](../formal-verification.md#assurance-layers) · [中文方案](../formal-verification.zh-CN.md#assurance-layers) · [A1 derivation](../formal-verification.md#language-adequacy) · [A1 论证](../formal-verification.zh-CN.md#language-adequacy)
+[Plan §2.1](../formal-verification.md#coverage-proof) · [方案 §2.1](../formal-verification.zh-CN.md#coverage-proof) · [Contract §5.5](../../../design/schema/semantic-contracts.md#domain-coverage) · [合同 §5.5](../../../design/schema/semantic-contracts.zh-CN.md#domain-coverage)
+
+**Proposed / 提案 · #35 at 4baa4cb3.** Track each claim by layer, scope and serial, retaining its original source key. No new serials allocated. / 按层次、范围和流水号追踪命题，保留原来源键。本次不分配新号。
+
+| Current responsibility / 当前归属 | Evidence and limits / 证据及边界 |
+|---|---|
+| A0 → A1 | Clause review, independent input partition, feasible outcomes. Human extraction remains an assumption. / 条文评审、独立输入划分、处置可行性。人工提取仍为假设。 |
+| A2 → A3 | Interpret declarations and derive outcomes, using T2–T4 for composition. / 解释声明并推导结果。组合使用 T2–T4。 |
+| A4 · F07, T5/T6 dependencies / 关联 | Check both directions of representation, nonempty outcomes and inclusion. [ABBA](../formal-verification.md#abba-domain) is a framing comparison only. / 核对双向表示、结果非空和包含。[ABBA](../formal-verification.zh-CN.md#abba-domain) 仅比对外框。 |
+| A5 → A6 | T1 admission and rejection, T0 preservation in two steps. / T1 准入与拒绝，T0 两步保持。 |
+| A7 → A8 | T5/T6 execution on source domains, T8 Rust binding, then Python and artifact evidence. / T5/T6 源域执行、T8 Rust 绑定，再核对 Python 及制品。 |
+
+The finite example in §2.1 adds no proof credit. Keep §16.3 choice strength open. / §2.1 的有限示例不提升证明状态。§16.3 选择强度仍待决。
+
+## Historical A0–A5 routing at 173f7e2b / 旧版归属
+
+The labels through the end of this historical map (before §1) refer to [the original plan](https://github.com/odango-chan/jiesheng-codec/blob/173f7e2b357a5288773d39ab32366d75f8d64d38/docs/verification/formal/formal-verification.md). Reclassify by proposition when revisited. / 下文至第 1 节前按[原版方案](https://github.com/odango-chan/jiesheng-codec/blob/173f7e2b357a5288773d39ab32366d75f8d64d38/docs/verification/formal/formal-verification.zh-CN.md)理解。复查时按命题重新归类。
 
 **Proposed routing only.** A0 is the existing source citation and any necessary decision on the same mapping. It has no separate obligation column. Assign one primary review question per entry. Retain every original claim, dependency, counterexample and status in its pinned source. The table adds no proof credit. Apply §4 to change status.
 
@@ -247,7 +263,7 @@ The T5/T6 contracts also include explicit must-reject obligations: malformed/tru
 ## 7. Detailed semantic-contract design baseline — 2026-12-28
 
 - Jiesheng design PR #1 remains Draft/Open and unmerged.
-- Current detailed semantic proposal: [docs/design/generic-codec/semantic-contracts.md](../../../design/generic-codec/semantic-contracts.md).
+- Current detailed semantic proposal: [docs/design/schema/semantic-contracts.md](../../../design/schema/semantic-contracts.md).
 - Exact branch: `design/rust-generic-codec-20261228`.
 - Exact PR head at this ledger update: `8ae5f45892c4a1ae763004071f05a52d393a20e3`.
 - The proposal defines bounded wire/value domains, typed identities and presence, coordinate frames, SourceContract/Load relations, candidate CoreSyntax, constructor-level Encode/Decode semantics, independent protocol denotations, operational execution relations, rejection, resource/progress, composition, no-per-message theorem, and counterexample classifications.

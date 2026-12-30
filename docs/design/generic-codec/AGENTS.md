@@ -268,7 +268,7 @@ Treat finite expressibility, unambiguous composition, independent semantic contr
 
 At the end of the current audit round, consolidate findings by failure of expressibility, generic semantics/compilation, protocol-profile correctness, or authoring convenience. Preserve exact evidence and justified exclusions. Resolve in-scope correctness blockers before review. Defer purely textual simplification. Freeze only after the overall review and Owner decision. After freeze, reopen Language only for a demonstrated expressiveness gap or semantic counterexample.
 
-Use A0–A5 as defined in `../../verification/formal/formal-verification.md` and preserve the existing traceability IDs. Use A0 citations on A2 mappings. Separate A1 expressibility, A2 declarations, A3 compilation, A4 Rust behavior and A5 Python delivery. Do not duplicate the Schema in a protocol model.
+Use A0–A8 as defined in `../../verification/formal/formal-verification.md` and preserve existing traceability IDs. Keep A1 requirements independent of A2–A3 source semantics. Apply Semantic Contracts §§5.4–5.5 at A4 before composing with A5–A8. Do not duplicate the Schema in a protocol model.
 
 ## 14. Required status language
 

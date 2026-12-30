@@ -99,7 +99,7 @@ Formalization starts alongside semantic and Rust design, not after all design wo
 - **Rust refinement model:** relate each implemented slice's Rust state transitions and outputs to the independent model. Incremental refinement is possible; it does not imply the whole Codec is proved.
 - **Protocol conformance:** show NAS source clauses and message fields map to supported constructs and satisfy their assumptions. A new message using existing constructs needs instance-conformance evidence, not a new generic-engine proof.
 
-Use [A0–A5](../../verification/formal/formal-verification.md#assurance-layers). A0 cites protocol evidence directly on the A2 Schema mapping. A1 addresses Language adequacy, A2 the selected Profile, A3 compilation, A4 Rust refinement and A5 Python/FFI and artifact delivery. Compose matching claims only. Round trips alone cannot establish conformance.
+Use [A0–A8](../../verification/formal/formal-verification.md#assurance-layers). A0 records clauses and A1 fixes independent requirements. A2 interprets declarations and A3 derives composition. A4 checks the actual declaration under [Semantic Contracts §5.5](semantic-contracts.md#domain-coverage). A5 checks admission, A6 compilation preservation, A7 Rust refinement and A8 Python/FFI and artifacts. Compose matching claims only. Round trips alone cannot establish conformance.
 
 ## 8. Incremental feature workflow
 

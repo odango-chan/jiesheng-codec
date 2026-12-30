@@ -50,7 +50,7 @@ Do not create Chinese copies of `AGENTS.md` or other operational instruction fil
 ## Convergence reporting
 
 - Report Language constructs, Schema authoring declarations, supported protocol semantics, and physical Plan size as separate measures. Do not sum unlike measures or use authoring reduction as an engineering freeze gate.
-- Keep A0 source evidence, A1–A5 claims and their scoped composition aligned with the formal plan. Cite A0 on existing mappings without duplicating Schema fields. Classify existing obligations in the canonical traceability ledger rather than creating a parallel series for each authoring experiment.
+- Keep A0 source evidence, A1–A8 claims and their scoped composition aligned with the formal plan. Cite A0 on existing mappings without duplicating Schema fields. Classify existing obligations in the canonical traceability ledger rather than creating a parallel series for each authoring experiment.
 - Record the exact supported scope, assumptions, changed domains, evidence kind, and unresolved blockers. Preserve prior evidence, including failed tests and superseded candidates. Separate intentional protocol corrections from semantics-preserving normalization.
 
 ## Review gate
