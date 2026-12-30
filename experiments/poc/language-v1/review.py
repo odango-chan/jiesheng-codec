@@ -1,4 +1,4 @@
-"""Finite author review of the Language V1 proposal. Run from repository root."""
+"""PROTOTYPE — NOT CONTRACT. Finite author review of the Language V1 proposal. Run from repository root."""
 from collections import Counter
 from itertools import product
 from pathlib import Path
@@ -43,6 +43,13 @@ def evidence():
         key = pin, section, name
         assert key not in assignment and needs == LAYERS[layer] and focus, line
         assignment[key] = layer
+    # Keep all historical finding outcomes and proof statuses even where the
+    # wording of T0/T8 has been reconciled with the new proof plan.
+    for line in previous(ledger).splitlines():
+        hit = re.match(r'^\| (T[0-8] \||F0[1-8] —|FV-AUD-\d{3} —)', line)
+        if hit:
+            matches = [s for s in table.splitlines() if s.startswith(hit[0])]
+            assert len(matches) == 1 and matches[0].split('|')[-2] == line.split('|')[-2], hit[0]
     expected = {('H', '§2', f'T{i}') for i in range(9)}
     expected.update(('H', '§6.1', f'F{i:02}') for i in range(1, 9))
     expected.update(('H', '§3', f'FV-AUD-{i:03}') for i in range(1, 11))
@@ -169,6 +176,81 @@ def lists():
     print('candidate partitions', splits, 'count, discard, quota cases', count)
 
 
+def expected_observation(items, send, cap):
+    """Mathematical fixture. Select the earliest event by index and precedence."""
+    failures = []
+    if cap < len(items):
+        failures.append((cap, 0, 'quota', cap))
+    for i, (key, _) in enumerate(items):
+        if key == 'E':
+            failures.append((i, 1, 'unknown', i + 1))
+        if send and key == 'B' and any(k == 'B' for k, _ in items[:i]):
+            failures.append((i, 1, 'duplicate', i + 1))
+    if failures:
+        i, _, kind, used = min(failures)
+        return kind, 8 * i, used, (), ()
+    if send:
+        data = tuple((160 if k == 'A' else 176) + v for k, v in items)
+        return 'ok', 8 * len(items), len(items), data, ()
+    positions = [i for i, (k, _) in enumerate(items) if k == 'B']
+    ignored = tuple(positions[1:])
+    kept = tuple(item for i, item in enumerate(items) if i not in ignored)
+    return 'ok', 8 * len(items), len(items), kept, ignored
+
+
+def indexed_observation(inputs, send, cap, index):
+    output, ignored = [], []
+    seen, used = set(), 0
+    for i, item in enumerate(inputs):
+        if used == cap:
+            return 'quota', i * 8, used, (), ()
+        used += 1
+        key, value = item if send else divmod(item, 16)
+        row = index.get(key)
+        if row is None:
+            return 'unknown', i * 8, used, (), ()
+        target, repeat, recover = row
+        if not repeat and key in seen:
+            if not recover:
+                return 'duplicate', i * 8, used, (), ()
+            ignored.append(i)
+            continue
+        seen.add(key)
+        output.append(target * 16 + value if send else (target, value))
+    return 'ok', len(inputs) * 8, used, tuple(output), tuple(ignored)
+
+
+def directional():
+    # Synthetic C1/C2/C4/C6 example. The third symbol has no object row.
+    source = [('A', 10, True, False), ('B', 11, False, True)]
+    decode = {tag: (name, many, first) for name, tag, many, first in source}
+    encode = {name: (tag, many, False) for name, tag, many, _ in source}
+    assert len(source) == len(decode) == len(encode)
+    alphabet = [(('A', 0), 0xA0), (('A', 1), 0xA1), (('B', 0), 0xB0),
+                (('B', 1), 0xB1), (('E', 0), 0xE0)]
+    counts = Counter()
+    for n in range(5):
+        for sample in product(alphabet, repeat=n):
+            typed = tuple(p[0] for p in sample)
+            raw = tuple(p[1] for p in sample)
+            for cap in range(5):
+                for send in (False, True):
+                    obs = indexed_observation(typed if send else raw, send, cap,
+                                              encode if send else decode)
+                    assert obs == expected_observation(typed, send, cap), (typed, send, cap)
+                    counts[send, obs[0]] += 1
+    received = indexed_observation((0xB0, 0xB1), False, 2, decode)
+    assert received == ('ok', 16, 2, (('B', 0),), (1,))
+    duplicate = (('B', 0), ('B', 1))
+    assert indexed_observation(duplicate, True, 2, encode) == ('duplicate', 8, 2, (), ())
+    # Mutating the send index to reuse the receive policy must be detectable.
+    wrong = dict(encode, B=(11, False, True))
+    assert indexed_observation(duplicate, True, 2, wrong) != expected_observation(duplicate, True, 2)
+    assert indexed_observation((0xB0, 0xE0), False, 1, decode) == ('quota', 8, 1, (), ())
+    for send in (False, True):
+        print('encode' if send else 'decode', {k: n for (s, k), n in counts.items() if s == send})
+
+
 if __name__ == '__main__':
     if not __debug__:
         sys.exit('Run without Python optimization')
@@ -177,3 +259,4 @@ if __name__ == '__main__':
     ownership()
     admission()
     lists()
+    directional()

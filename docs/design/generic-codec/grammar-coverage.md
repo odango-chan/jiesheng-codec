@@ -260,6 +260,10 @@ This is author-side review for [#6](https://github.com/odango-chan/jiesheng-code
 | C4 + C10 | A supported selector can stop a Restricted call before an unavailable child. | Under Full the missing required child prevents Load. A cut behind the missing child does too. Under a legal cut there is no sibling resume. |
 | C2 + C6 + message edge | Two charged items fit quota two. | With quota one refuse the second before mutation. Restore the entry state, keep the first charge. |
 
+**PROTOTYPE — NOT CONTRACT.** In a synthetic octet language A repeats, B retains the first item on reception and E is unknown. Use A0, A1, B0, B1 and E0. Receiving B0 B1 retains explicit zero, reports ignored index 1 and ends at bit 16. Sending the corresponding two values fails at bit 8. Reusing the receive policy would lose that refusal. Charge before inspecting each item. With quota one, B0 E0 fails for resources at bit 8. With quota two it fails there for unknown key. Neither failure publishes a prefix. Usage is one and two respectively.
+
+For all lengths zero through four and quotas zero through four, compare an independent earliest-event definition to direction-specific table dispatch. Observe retained order, ignored positions, output, first error, bit position and charges. The negative control must detect substituting the receive policy on send. This checks selected observations relevant to RV-05, RX-P3–4 and ER-P2. It executes no concrete Rust code and makes no claim about any real protocol's duplicate policy.
+
 **Disposition.** Keep explicit declarations when sufficient. No new form is justified by these witnesses. Check [scope admission](../schema/compilation-design.md#v1-closure) and the [review register](../schema/language-implementation-proof.md#v1-review). A [bounded control model](../../../experiments/poc/language-v1/review.py) exercises representative cases. It does not check every path, target implementation or protocol. Independent review, phase acceptance and freeze remain outstanding.
 
 ## 7. From local lemmas to the whole design
