@@ -2,13 +2,25 @@
 
 [中文版](README.md)
 
-## Dense specification profile 0.9
+## Bilingual technical reports 1.0
 
-[The specification package](jiesheng-spec.sty) is intended for short sections, lists and obligation tables. Use `\usepackage[en]{jiesheng-spec}` or `[zh]`. Body type is 10/13.5 pt with 3 pt paragraph spacing. The `regular` option restores 10.5/15.5 pt with 4 pt spacing. Both use a 170 mm measure and the report cover and abstract. Call `\JScontents` before `\JSmainmatter` to enable return links.
+Use `\usepackage[en]{jiesheng-spec}` or `[zh]`. Start the body with `\JSmainmatter`. A4 pages use a centered 440 TeX pt measure (154.64 mm), 27.68 mm side margins, 23 mm above and 19 mm below. The header rule and footer share the text edges.
+
+| Setting | Chinese | English |
+|---|---|---|
+| Body | Noto Sans CJK SC, 11/17 pt | Inter, 10.5/14.5 pt |
+| Paragraphs | Two-character indent, 2 pt gap | Flush left, 3 pt gap, slight variation at the right edge |
+| Lists | 10.5/14.5 pt | 10/14 pt |
+| Obligation matrix | 9.25/12 pt | 9/11.8 pt |
+
+- Heading sizes are 15/19, 12.5/16.5 and 11.5/15 pt. The Chinese measure fits 40 full-width characters, or 38 on an indented first line. Mixed scripts and punctuation change the actual count.
+- Use `\JSinlinecontents` for a short index below the abstract or `\JScontents` for a separate multilevel index. Sections flow continuously. `\JSspecsection{id}{title}` reserves room for a heading and the first lines. Leave a blank line after lists and tables before starting a new paragraph.
+- A top-level `JSwide` environment extends an illustration, table or listing by 7.68 mm on each side. Size graphics to the local `\linewidth`. Use `JSCode` inside it for breakable listings. For a multipage longtable instead call `\JSwideLT` inside a group, sizing columns and padding to total `\JSwidewidth`. See the [bilingual bit diagram, listings and test vectors](wide-body.tex).
+- The `regular` control retains the 170 mm measure and 10.5/15.5 pt body. Earlier profiles below keep their own settings.
 
 The worked proof plan renders the two [pinned source editions](https://github.com/odango-chan/jiesheng-codec/tree/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/verification/formal) separately. The abstract and navigation are editorial additions. Reconcile differences in sections 2, 3, 12 and 16 against the semantic contract before release. The specimen preserves the historical proof and engineering status.
 
-Run `PATH=/usr/bin:$PATH bash build.sh spec source` here. The download includes the Markdown pair in `source`. In a repository checkout, replace `source` with the absolute path of the pinned revision’s `docs/verification/formal` folder. Only the adapter and front matter are maintained on the template branch. The adapter checks the input revisions and writes `build/specimen/formal.zh-CN.pdf`, `formal.en.pdf` and corresponding `regular.*.pdf` control editions. It handles these two sources offline. For another revision, review source identity, abstract, headings and table structure first.
+Run `PATH=/usr/bin:$PATH bash build.sh spec source` here. The download includes the Markdown pair in `source`. In a repository checkout, replace `source` with the absolute path of the pinned revision’s `docs/verification/formal` folder. Only the adapter and front matter are maintained on the template branch. The adapter checks the input revisions and writes `build/specimen/formal.zh-CN.pdf`, `formal.en.pdf`, `wide.pdf` and corresponding `regular.*.pdf` control editions. It handles these two sources offline. For another revision, review source identity, abstract, headings and table structure first.
 
 Checks cover 16 sections, nine obligations, folios, running rules and footer edges. Review identifiers, formulae, citations, dates and status by eye before publication. Font versions can change the layout.
 

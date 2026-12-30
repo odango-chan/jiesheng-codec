@@ -2,13 +2,25 @@
 
 [English](README.en.md)
 
-## 密集技术规范 0.9
+## 双语技术报告 1.0
 
-[密集版样式](jiesheng-spec.sty) 适合多节、长列表和证明义务表。用 `\usepackage[zh]{jiesheng-spec}` 或 `[en]`。正文 10/13.5 pt，段距 3 pt。增加 `regular` 选项可恢复 10.5/15.5 pt 与 4 pt 段距。两种配置均固定 170 mm 版心，封面和摘要沿用技术报告版。调用 `\JScontents` 后再调用 `\JSmainmatter`，内页可返回目录。
+使用 `\usepackage[zh]{jiesheng-spec}` 或 `\usepackage[en]{jiesheng-spec}`。正文从 `\JSmainmatter` 开始。A4 单栏宽 440 TeX pt（154.64 mm），左右各约 27.68 mm，上 23 mm、下 19 mm。页眉线和页脚按正文宽度对齐。
+
+| 参数 | 中文 | 英文 |
+|---|---|---|
+| 正文 | Noto Sans CJK SC，11/17 pt | Inter，10.5/14.5 pt |
+| 段落 | 首行缩进两个汉字，段间 2 pt | 顶格，段间 3 pt，允许行末略有参差 |
+| 列表 | 10.5/14.5 pt | 10/14 pt |
+| 证明义务表 | 9.25/12 pt | 9/11.8 pt |
+
+- 标题依次为 15/19、12.5/16.5、11.5/15 pt。中文每行容纳 40 个全角字，首行约 38 字。混排与标点压缩会改变实际字数。
+- 在正文之前选用 `\JSinlinecontents` 将短目录排入摘要页，或用 `\JScontents` 单独容纳多级长目录。章节用 `\JSspecsection{标识}{标题}` 连续排版，仅为标题和开头几行留空间。段落与列表、表格之间留一个空行，避免后续新段失去缩进。
+- 只为需要空间的图、表和代码使用顶层 `JSwide` 环境，两侧各扩约 7.68 mm。插入图片时按环境内的 `\linewidth` 限宽。可跨页代码在其中使用 `JSCode`。跨页长表单独在分组内先用 `\JSwideLT`，列宽和列间距之和取 `\JSwidewidth`。参见 [双语位图、代码与测试向量](wide-body.tex)。
+- 旧的 `regular` 选项保留 170 mm 版心与 10.5/15.5 pt 正文供对照。以下 0.8 及更早的入口仍沿用各自的样式。
 
 《形式化模型与证明义务》试排使用 [固定修订的原稿](https://github.com/odango-chan/jiesheng-codec/tree/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/verification/formal)。中英文各自排印。原稿以该修订为准。前置摘要和导航为编辑所加。第 2、3、12、16 节有版本差异，发布前须对照语义合同核对。试排不更新证明或工程状态。
 
-在本目录运行 `PATH=/usr/bin:$PATH bash build.sh spec source`。下载包中的 `source` 含两份原始 Markdown。使用仓库时，以该提交中 `docs/verification/formal` 的绝对路径代替 `source`。模板分支仅保存适配脚本和编辑摘要。脚本检查原稿版本，生成 `build/specimen/formal.zh-CN.pdf` 与 `formal.en.pdf`，并为两种语言生成相同内容的 `regular.*.pdf` 对照样张。这是专用于这组原稿的离线转换脚本。换稿需复核源版本、摘要、标题和表格结构。
+在本目录运行 `PATH=/usr/bin:$PATH bash build.sh spec source`。下载包中的 `source` 含两份原始 Markdown。使用仓库时，以该提交中 `docs/verification/formal` 的绝对路径代替 `source`。模板分支仅保存适配脚本和编辑摘要。脚本检查原稿版本，生成 `build/specimen/formal.zh-CN.pdf` 、`formal.en.pdf` 和 `wide.pdf`，并为两种语言生成相同内容的 `regular.*.pdf` 对照样张。这是专用于这组原稿的离线转换脚本。换稿需复核源版本、摘要、标题和表格结构。
 
 校验覆盖 16 节、9 项证明义务、页码、页眉横线和页脚边界。正式发布时还应人工检查代码断行、公式、引文目标、原稿日期与状态。不同字体版本可能改变行数与分页。
 

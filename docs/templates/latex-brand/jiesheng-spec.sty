@@ -1,38 +1,72 @@
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{jiesheng-spec}[2026/12/30 Dense specification profile]
+\ProvidesPackage{jiesheng-spec}[2026/12/30 Jiesheng bilingual specification v1.0]
 \newif\ifJSregular
 \DeclareOption{regular}{\JSregulartrue}
 \DeclareOption*{\PassOptionsToPackage{\CurrentOption}{jiesheng-report}}
 \ProcessOptions\relax
 \RequirePackage{jiesheng-report}
 \RequirePackage{multicol}
+\setmonofont{JetBrains Mono}[RawFeature={-calt,-liga}]
+% The measure is 40 ideographic advances at 11 TeX pt. Head, foot and body share it.
+\newlength{\JSbleed}
+\newlength{\JSwidewidth}
 \ifJSregular\else
-\renewcommand{\normalsize}{\JSfont{10}{13.5}\abovedisplayskip=5pt plus 1pt minus 1pt
- \belowdisplayskip=5pt plus 1pt minus 1pt\abovedisplayshortskip=2pt\belowdisplayshortskip=4pt}
-\renewcommand{\JSpara}{\parskip=3pt plus .4pt minus .3pt\parindent=0pt}
+\geometry{hmargin=\dimexpr(\paperwidth-440pt)/2\relax,top=23mm,bottom=19mm,footskip=9mm}
+\fancyhfoffset{0pt}\setlength{\headwidth}{\textwidth}
+\renewcommand{\JScoverart}{\resizebox{\linewidth}{!}{\JSweave}}
+\renewcommand{\normalsize}{\ifJSzh\JSfont{11}{17}\else\JSfont{10.5}{14.5}\fi
+ \abovedisplayskip=5pt plus 1pt minus 1pt\belowdisplayskip=5pt plus 1pt minus 1pt
+ \abovedisplayshortskip=2pt\belowdisplayshortskip=4pt}
 \renewcommand{\small}{\JSfont{9.5}{13}}
+\renewcommand{\JSpara}{\parskip=4pt\parindent=0pt}
 \titleformat{\section}{\JSheading{15}{19}}{\JSlabel{\thesection}}{.6em}{}
 \titleformat{\subsection}{\JSheading{12.5}{16.5}}{\JSlabel{\thesubsection}}{.6em}{}
-\titleformat{\subsubsection}{\JSheading{11}{15}}{\thesubsubsection}{.6em}{}
-\titleformat{\paragraph}[runin]{\normalfont\bfseries\color{jscangdai}\JSfont{10}{13.5}}{}{0pt}{}
-\titlespacing*{\section}{0pt}{9pt plus 1pt minus 1pt}{2pt}
-\titlespacing*{\subsection}{0pt}{6pt}{1pt}
-\titlespacing*{\subsubsection}{0pt}{4pt}{0pt}
-\setlist{itemsep=1pt,parsep=0pt,topsep=1.5pt,partopsep=0pt}
+\titleformat{\subsubsection}{\JSheading{11.5}{15}}{\thesubsubsection}{.6em}{}
+\titleformat{\paragraph}[runin]{\normalfont\bfseries\color{jscangdai}\normalsize}{}{0pt}{}
+\titlespacing{\section}{0pt}{7pt plus 1pt minus 1pt}{2pt}
+\titlespacing{\subsection}{0pt}{6pt}{1pt}
+\titlespacing{\subsubsection}{0pt}{4pt}{0pt}
+\setlist{itemsep=.5pt,parsep=0pt,topsep=1.5pt,partopsep=0pt}
 \renewcommand{\JSstrut}{\rule[-6pt]{0pt}{18pt}}
 \fi
+\setlength{\JSwidewidth}{170mm}
+\setlength{\JSbleed}{\dimexpr(\JSwidewidth-\textwidth)/2\relax}
+% A list, not a box: listings can break across pages. Use at top level only.
+\newenvironment{JSwide}{\par\begin{list}{}{\leftmargin=-\JSbleed\rightmargin=-\JSbleed
+ \itemindent=0pt\listparindent=0pt\labelwidth=0pt\labelsep=.45em\topsep=0pt
+ \partopsep=0pt\parsep=0pt\itemsep=0pt}\item\relax}{\end{list}\par}
+\newcommand{\JSwideLT}{\setlength{\LTleft}{-\JSbleed}\setlength{\LTright}{-\JSbleed}}
+\newcommand{\JSlistfont}{\ifJSregular\else\ifJSzh\JSfont{10.5}{14.5}\else\JSfont{10}{14}\fi\fi}
+\newcommand{\JSbodytype}{\normalsize
+ \ifJSregular\JSpara\else
+ \ifJSzh\settowidth{\parindent}{汉字}\parskip=2pt plus .3pt minus .6pt\hyphenpenalty=1500
+ \xeCJKsetup{CJKecglue={\hskip .16em plus .07em minus .06em},PunctStyle=kaiming}
+ \else\parindent=0pt\parskip=3pt plus .5pt minus .5pt\frenchspacing
+ \rightskip=0pt plus 1.2em\hyphenpenalty=350\tolerance=1700\spaceskip=.265em plus .09em minus .085em\fi
+ \fi}
 \brokenpenalty=10000
 \setlength{\multicolsep}{4pt}
 \setlength{\columnsep}{14pt}
 \setlength{\LTpre}{3pt}
 \setlength{\LTpost}{3pt}
-\newcommand{\JSspecsection}[2]{\par\Needspace{5\baselineskip}\section{#2}\label{sec:#1}}
+\newcommand{\JSspecsection}[2]{\par\ifJSzh\Needspace{3.5\baselineskip}\else\Needspace{4.5\baselineskip}\fi\section{#2}\label{sec:#1}}
 \newcommand{\JSrowpad}{\rule{0pt}{12pt}}
-% In a specification a page may straddle several sections. Offer direct navigation
-% rather than labelling the entire page with the first heading after a page break.
 \fancypagestyle{jsspec}{\fancyhf{}
  \fancyhead[L]{{\JSminor\color{jscangdai}\bfseries\JSshort}}
  \fancyhead[R]{{\JSminor\hyperlink{jscontents.1}{\JStext{返回目录}{Back to contents}}}}
  \fancyfoot[L]{{\JSminor Jiesheng Codec\hspace{9pt}\JSedition}}\fancyfoot[R]{\JSfooter}}
-\renewcommand{\JSmainmatter}{\clearpage\pagenumbering{arabic}\pagestyle{jsspec}}
+\renewcommand{\JSmainmatter}{\clearpage\pagenumbering{arabic}\pagestyle{jsspec}\JSbodytype}
+% A short report can put the section index on the abstract page.
+% Use JScontents instead if subsections or a long index are needed.
+\newcommand{\JSinlinecontents}{%
+ \par\pdfbookmark[1]{\contentsname}{jscontents}\JSfrontblock{\contentsname}%
+ \begingroup\parskip=0pt\columnsep=18pt\setcounter{tocdepth}{1}
+ \renewcommand{\numberline}[1]{\makebox[19pt][l]{\JSlabel{##1}}}%
+ \renewcommand*\l@section[2]{\par\noindent
+  \begin{minipage}{\linewidth}\ifJSzh\JSfont{10}{15.5}\else\JSfont{9.5}{12.5}\fi
+  \rightskip=14pt plus 1fil\parfillskip=-14pt\hangindent=19pt
+  \noindent##1\nobreak\hfill\makebox[14pt][r]{##2}\par
+  \vspace{3pt}{\color{jsqinghui}\hrule height .5pt}\end{minipage}\par
+  \ifJSzh\vskip 13pt\else\vskip 6pt\fi}
+ \begin{multicols}{2}\@starttoc{toc}\end{multicols}\endgroup}
 \endinput
