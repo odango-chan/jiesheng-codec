@@ -94,7 +94,7 @@ For each claim define preconditions, postconditions, invariants, failure behavio
 Formalization starts alongside semantic and Rust design, not after all design work is finished.
 
 - **Feature model:** define domains and relations for a new type/option/constructor; expose ambiguity and counterexamples early.
-- **Load/compiler model:** state when DescriptorSet metadata is preserved, normalized, rejected or compiled into a plan.
+- **Load and compilation model.** A5 distinguishes source-to-artifact mismatch, extraction failure and admission rejection. A6 checks all published plans. See [joint checks](../../verification/formal/formal-verification.md#delivery-audit).
 - **Execution model.** Derive [fixed-policy execution](semantic-contracts.md#execution-adequacy) from transitions. Check per-input completeness, rejection, recovery and first denied charge. Separately prove [full compilation equivalence](semantic-contracts.md#compilation-equivalence).
 - **Rust refinement model.** Map every concrete path to abstract execution under the same policy for a fixed revision and configuration. Record scope and unverified paths per slice.
 - **Protocol conformance:** show NAS source clauses and message fields map to supported constructs and satisfy their assumptions. A new message using existing constructs needs instance-conformance evidence, not a new generic-engine proof.

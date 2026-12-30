@@ -94,7 +94,7 @@ Rust 设计不是形式化工作的下游文书。每种表示和操作都隐含
 形式化工作与语义设计、Rust 设计同步启动，不需要等全部设计完成后才开始。随着设计推进，保障范围逐层扩展：
 
 - **特性级模型：** 新类型/Option/构造器设计时定义数学域和关系，尽早暴露歧义与反例。
-- **Load/编译模型：** 说明 DescriptorSet 元数据何时保持、规范化、拒绝或编译进 Plan。
+- **Load 与编译模型。** A5 区分源码与工件对应失败、实际读取错误和准入拒绝。A6 检查所有发布计划。见[联合核验](../../verification/formal/formal-verification.zh-CN.md#delivery-audit)。
 - **执行模型。** 由转移规则推导[固定策略下的执行](semantic-contracts.zh-CN.md#execution-adequacy)，核对逐输入完备性、拒绝、恢复与首个拒付点。编译阶段另证[完整关系等价](semantic-contracts.zh-CN.md#compilation-equivalence)。
 - **Rust 精化模型。** 按修订和配置将每条具体路径映射到同策略的抽象执行。逐切片记录适用范围和未验证路径。
 - **协议实例符合性：** 证明 NAS 源条款及消息字段映射到受支持构造并满足其假设。使用既有构造的新消息需要实例符合性证据，不需要重新证明通用引擎。

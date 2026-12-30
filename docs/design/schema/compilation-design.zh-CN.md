@@ -53,6 +53,8 @@ flowchart LR
 
 如果 Descriptor API 无法无损读取必要的自定义选项，Load 必须失败，或扩展前端能力。不得静默忽略。
 
+按[源文件与工件的对应要求](semantic-contracts.zh-CN.md#artifact-bridge)区分生成前丢失与读取失败。两个源产生相同的合法工件时，加载器只能核验现有工件。对所有可检测的错误核验[拒绝及无发布](semantic-contracts.zh-CN.md#load-totality)。
+
 <a id="choice-preservation"></a>
 ### 9.1 加载时保留选择
 

@@ -53,6 +53,8 @@ The frontend must preserve field identity/path, scalar/message/enum type, numeri
 
 If the descriptor API cannot expose a required custom option without loss, Load fails or the frontend is extended. It must not silently ignore the option.
 
+Use [artifact correspondence](semantic-contracts.md#artifact-bridge) to distinguish generation loss from extraction failure. When two sources produce the same legal artifact, the loader can check only that artifact. Verify [rejection and no publication](semantic-contracts.md#load-totality) for all detectable errors.
+
 <a id="choice-preservation"></a>
 ### 9.1 Preserving choices during Load
 

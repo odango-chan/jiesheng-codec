@@ -30,7 +30,7 @@ Three kinds of statements are distinct:
 2. Assumption/precondition: restricts a theorem's quantified domain and must be independently justified.
 3. Theorem obligation: a proposition to be proved; writing it here is not evidence that it has been proved.
 
-No semantic definition may be weakened to a trivially true predicate, an empty admissible domain, an all-zero cost, or an operation that always rejects. Every major relation must have a successful witness and a rejected witness.
+Never substitute a tautology, artificially restricted inputs, fictitious zero cost or unconditional rejection for the specification. Give applicable success and rejection witnesses for major relations. Where a result class is independently impossible, prove unreachability and record the basis without inventing contrary behavior.
 
 Let S be a source contract, D a normalized plan, C the per-call internal execution fact environment, X a typed value, B a wire value, Q a resource budget, and O an observable outcome. C is created and populated by the engine from S, D, the current input/value, and execution progress; it is never supplied by the public caller.
 
@@ -206,7 +206,7 @@ Source meaning is independent of actual Load, Rust, Go and fixtures. See [§5.4]
 
 ### 2.3 Source well-formedness and support
 
-Define SourceWF as a conjunction of separately defined static predicates:
+Language well-formedness checks syntax and abstract constructs against language rules. SourceWF(P,S) additionally requires P to support the required semantics. Establish the following static criteria independently of actual loading.
 
     SourceWF(P,S) :=
       IdentityWF(S)
@@ -292,29 +292,27 @@ Use a relation rather than defining source meaning by implementation behavior:
 
     LoadSpec(P,S,D,result)
 
-where result is Loaded(D) or LoadError(error, sourceLocation).
+where result is Loaded(D) or LoadError(e).
 
 LoadSpec describes the logical disposition before budget truncation. Actual loading must realize it with sufficient budget. Check denied charges, precedence and publication for all budgets under [§16.3](#execution-adequacy).
 
-Load soundness:
+<a id="load-totality"></a>
+**Totality and exclusivity.** Fix a valid Profile P. InScope(P,S) covers all candidates reaching source checks, including contradictory and unsupported ones. Determine SourceWF independently under §2.3. RejectSource includes contradictions, unsupported required constructs, unknown wire-affecting options and other prescribed rejections. Prove exclusive and exhaustive classification (⊕). Never infer rejection rules from loader returns. Section 2.6 checks raw artifacts that fail before a candidate exists.
 
-    ∀P,S,D.
-      ProfileOK(P) ∧ SourceWF(P,S) ∧ LoadSpec(P,S,D,Loaded(D))
-      → PlanWF(P,D) ∧ ObsEq(MeaningSource(P,S), MeaningPlan(P,D))
+Let Outcomes(P,S) collect every possible result for the same logical load, including every possible published plan and all failures. It projects LoadSpec existentially over its plan argument. Use an absent plan marker on failure. The failure observation e includes stage, class, available location and externally visible publication trace. A returned error alone cannot rule out earlier publication. RequiredLoadError checks the first fault. NoPublication excludes partial publication. All laws below use this scope.
 
-Load completeness:
+```text
+∀ P,S. ProfileOK(P) ∧ InScope(P,S) ⇒
+    (SourceWF(P,S) ⊕ RejectSource(P,S)) ∧ Outcomes(P,S) ≠ ∅
 
-    ∀P,S.
-      ProfileOK(P) ∧ SourceWF(P,S)
-      → ∃D. LoadSpec(P,S,D,Loaded(D))
-           ∧ ObsEq(MeaningSource(P,S), MeaningPlan(P,D))
+∀ P,S,D. ProfileOK(P) ∧ InScope(P,S) ∧ Loaded(D) ∈ Outcomes(P,S) ⇒
+    SourceWF(P,S) ∧ PlanWF(P,D) ∧ ObsEq(MeaningSource(P,S), MeaningPlan(P,D))
 
-Load rejection:
+∀ P,S,e. ProfileOK(P) ∧ InScope(P,S) ∧ LoadError(e) ∈ Outcomes(P,S) ⇒
+    RejectSource(P,S) ∧ RequiredLoadError(P,S,e) ∧ NoPublication(e)
+```
 
-    ∀P,S.
-      RequiredUnsupported(P,S) ∨ ContradictorySource(S)
-      ∨ UnknownWireAffectingOption(S)
-      → LoadSpec(P,S,_,LoadError(requiredErrorClass,_))
+Thus a valid source yields at least one plan and every result is an equivalent plan. A required rejection can yield only prescribed failures. Multiple physical layouts are possible. One correct layout cannot excuse unchecked exits. Separately prove safe termination of actual loading at every budget, prescribed disposition with sufficient budget, and first denied charge with no publication on exhaustion.
 
 ObsEq is observational equivalence, not descriptor-tree equality. It compares:
 1. Encode admissible domains and permitted wire results;
@@ -326,14 +324,12 @@ Load completeness is relative to SourceWF and the finite supported profile. It d
 
 ### 2.6 Actual DescriptorSet bridge
 
-For a real protocol instance, the evidence chain is:
+<a id="artifact-bridge"></a>
+**Independent interpretation and actual reading.** Pin source, imports, option definitions, generator version, arguments and actual DescriptorSet. Use A2 language interpretation as the expectation. Check preservation of all relevant distinctions in the artifact, then agreement of actual parsing and static checks with that source contract. A DescriptorSet alone supports a claim about that artifact only. A digest identifies the artifact.
 
-    source DescriptorSet bytes/digest
-      → parsed source representation
-      → formal SourceContract S
-      → actual loader output D_actual
-      → formal normalized plan D
-      → proof/check that D_actual represents D
+- Detectable corruption, invalid references or ambiguity must be rejected at the specified stage without publication.
+- If a generator loses an option yet emits the same artifact as another legal source, the artifact alone cannot distinguish intent. This defeats source-to-artifact fidelity. The loader cannot guess. Without a trusted generation assumption or independent verification, the source-level claim stays open.
+- For every actual published plan, derive the expected semantics from independently interpreted S. Check S → I, I → D and representation of D by the actual plan. Never derive the expected plan from actual output.
 
 A manually authored Lean snapshot proves only facts about that snapshot. It is not Load evidence. Extraction/parsing must preserve custom options and provenance and be reproducible from the pinned source artifact.
 
@@ -401,7 +397,7 @@ or a typed failure:
 
 These relations describe the formal engine. Sections 5.1–5.2 define source successes. Sections 5.4–5.5 define independent protocol requirements and conformance.
 
-An execution is valid only when the active region is well-formed and within its parent, all references are typed and in scope, all reads/writes are within the active region, the budget is sufficient before the next charge, and each successful child returns the exact boundary required by its parent.
+The active region must be well-formed and inside its parent. References must be typed and in scope. Confine accesses to the active region. Successful children return the precise required boundary. A charged action requires successful precharge. Denial is itself a valid terminal transition checked under §16.3. Insufficient budget cannot exclude that execution.
 
 ### 4.2 Primitive fixed-width field
 
@@ -643,7 +639,7 @@ Let Vₛ(d) contain all requests the interface can submit to S for this scope, e
 
 **Observations.** Define π on every outcome. Preserve all bytes or justified equivalences, values and presence, branches, order, multiplicity, exact endpoint K and unit, retained R, recovery, first error stage and offset, and failure atomicity required by Γ. Erase only justified representation differences. Never decode again, invent fields or discard errors after comparison. For invalid requests that the interface must reject before reaching the source model, separately require the responsible entry to prove rejection without publication. This exception cannot excuse an unrepresentable required value.
 
-**Conformance (A4).** For each direction and input assigned to the source model, π[T] denotes the pointwise image of T. A scoped conformance claim requires all of the following together with the reverse check and separate entry obligations above.
+**Conformance (A4).** For each direction and input assigned to the source model, π[T] denotes the pointwise image of T. Check representation fidelity, reverse coverage above and the conditions below jointly for the same S and prebound M and π. A4 checks responsibility boundaries and interface premises. A8 separately verifies actual entry behavior. A4 assumes no successful loading or delivery.
 
 ```text
 ∀ d ∈ {Encode, Decode}, u ∈ JΓ(d):
@@ -809,15 +805,15 @@ This is the no-per-message theorem. It quantifies over arbitrary finite plans in
 
 ### T0 — Source-to-plan preservation
 
-T0-Sound and T0-Complete are the theorems in §2.5. T0-Reject establishes fail-closed handling of unknown required options and unsupported source constructs.
+T0-Sound and T0-Complete use the results in §2.5 and stepwise equivalence in §16.4. Route the historical T0-Reject claim to T1 and retain its name for traceability.
 
 Dependencies: source model, typed custom options, descriptor extraction bridge, PlanWF, MeaningSource, MeaningPlan.
 
 ### T1 — Well-formedness and support
 
-Prove every successful Load result is PlanWF; every accepted plan node is in ProfileOK; every unsupported or contradictory required node is rejected; and no semantic metadata is silently discarded.
+Prove exclusive and exhaustive input classification. Check required options and support. Reject detectable invalid inputs under §§2.5–2.6 without partial publication. T0 checks plan well-formedness and metadata preservation on success.
 
-Dependencies: T0, static constructor validators, scope/reference/condition well-formedness.
+Dependencies include independent language admission rules, artifact interpretation and well-formedness criteria for scope, references and conditions.
 
 ### T2 — Primitive operations
 
@@ -827,15 +823,15 @@ Dependencies: §1 domains and Primitive.
 
 ### T3 — Layout composition
 
-Prove Sequence, BoundedRegion, Placement, Nested and Repeat preserve local semantics, frame, boundaries, ownership and progress.
+Prove preservation of local semantics, frames, ownership and progress for Sequence, Choice, BoundedRegion, Placement, Nested, Repeat and delegation boundaries.
 
-Dependencies: T2, constructor local theorems, region algebra, progress measure.
+Dependencies: T2, T4, constructor local theorems, region algebra, progress measure.
 
 ### T4 — Rule semantics
 
 Prove deterministic typed condition evaluation, availability and scope, direction-specific presence, length/count derivation, reference resolution and fail-closed unknown handling.
 
-Dependencies: typed values and engine-derived execution environment, T1, expression evaluator.
+Dependencies include typed values, abstract fact availability and expression semantics. T1 checks static premises at instantiation. Prove runtime availability separately.
 
 ### T5 — Decode
 
@@ -859,35 +855,18 @@ Dependencies: T5, T6, explicit normalization and canonicalization relation.
 
 Fix the Rust revision, configuration and policy. For Load establish admission, rejection and publication. For Encode/Decode prove every concrete path refines §16.3 under that policy, including errors, budgets, safety and termination.
 
-Dependencies: T0–T7, Rust representation relations, selected verification method and TCB.
+Dependencies follow the claim. Use T0 and T1 for loading, adding T5 for reception and T6 for sending. Bind representation relations, verification method and trusted base throughout. Add T7 only for a claimed round trip.
 
-### Dependency graph
+### Dependencies
 
-    standards + DescriptorSet
-              |
-             T0
-              |
-             T1
-              |
-        +-----+-----+
-        |           |
-       T2          T4
-        |           |
-        +-----+-----+
-              |
-             T3
-              |
-        +-----+-----+
-        |           |
-       T5          T6
-        |           |
-        +-----+-----+
-              |
-             T7
-              |
-             T8
+| Use | Prerequisite |
+|---|---|
+| A3 · Abstract composition | T2 and the abstract rules of T4 can proceed in parallel. T3 uses both. Induct over the structure interpreted at A2, listing premises explicitly |
+| A4 · Instance check | Verify composition premises and independent requirements for one source declaration. No actual Load, Plan or Rust success is assumed |
+| A5–A6 · Loading and preservation | T1 checks admission against independent static rules. Under these premises T0 preserves A3 meaning. Refine the checker implementation separately |
+| A7 · Execution | T5 and T6 connect source, plan and execution in their own direction. T8 checks concrete paths. Derive T7 only from compatible results in both directions |
 
-T2 and T4 may be developed in parallel after base domains are fixed. T3 consumes both. T5 and T6 are independent direction-specific results and may be proved in parallel after constructor semantics are stable. T7 is derived only after both are established. T8 is tied to exact Rust paths and cannot be inferred from Lean-only results.
+A3 abstract results use declared premises only. T1 establishes them for an actual extraction and cannot define them retrospectively. Abstract model evidence alone gives no Rust proof credit.
 
 ## 10. No-per-message proof rule and conformance workflow
 
@@ -980,7 +959,7 @@ The design is not ready to freeze until a reviewer can answer yes to all:
 - [ ] CoreSyntax is minimal, finite, typed, and constructor semantics are complete.
 - [ ] Every constructor has Encode, Decode, cursor/region, failure, resource, progress, and composition rules.
 - [ ] Encode and Decode specifications are independent over explicit admissible domains.
-- [ ] Must-accept and must-reject domains are disjoint and have witnesses.
+- [ ] Required success and rejection are disjoint. Each applicable class has a witness and each empty class has independent unreachability evidence.
 - [ ] Error precedence and atomicity are explicit.
 - [ ] Resource usage distinguishes additive, peak, and input/output dimensions.
 - [ ] Every recursive/repeated path has a well-founded progress measure.

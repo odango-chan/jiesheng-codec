@@ -26,6 +26,25 @@
 
 **Proposed / 提案.** Replaces the per-result execution obligation in §16.3 at dd13aa14. Preserve §16.4 equivalence. Recheck any dependency on reachability of all alternatives. Finite checks in §§2.1 and 7.2 confer no proof credit. / 修订 dd13aa14 的 §16.3 逐结果执行义务，保留 §16.4 等价要求。复查依赖全部候选可达的命题。§2.1 和 §7.2 的有限核验不提升证明状态。
 
+<a id="chain-audit"></a>
+## A0–A8 · Consistency review / 整体一致性复核
+
+[Joint checks](../formal-verification.md#delivery-audit) · [联合核验](../formal-verification.zh-CN.md#delivery-audit) · [Load](../../../design/schema/semantic-contracts.md#load-totality) · [加载](../../../design/schema/semantic-contracts.zh-CN.md#load-totality)
+
+**Source check · 2026-12-30.** Checked all 302 keys below against the pinned English and Chinese texts. The historical columns contain 83, 45, 147, 19 and 8 entries respectively. There are 297 distinct ID strings. Count OC-P1–OC-P5 separately in §12.14 and §12.42. This verifies references only. Preserve the original key and evidence. For new claims use one primary layer per proposition and record dependencies separately. Do not infer current ownership by shifting column numbers.
+
+**来源核对。** 下表 302 个键均可在固定中英文来源中定位。旧五列分别有 83、45、147、19、8 项，共 297 种编号文本。§12.14 与 §12.42 的 OC-P1–OC-P5 分开计数。此次全量检查仅验证引用。保留原键和证据。新命题按主层归属并另记依赖，不按列号平移。
+
+| Source keys / 来源键 | Recheck before reuse / 复用前复核 |
+|---|---|
+| PR #28 §12.3 SP-01–06 · §12.3.1 REL-P1–P6 | Keep selector and relation distinct. Check A3 uniqueness and consumption, A4 direction, A5 extraction, A6 key preservation and A7 execution separately. / 分开保留选择器和关系。分别核对 A3 唯一性及消费、A4 方向、A5 读取、A6 键保持和 A7 执行。 |
+| PR #28 §12.6 SU-P1, SU-P4, SU-P6 | T1 classifies support. T0 checks all published plans. A restricted profile needs its own A4 scope. / T1 判定支持范围，T0 核对全部发布计划。受限 Profile 独立确定 A4 范围。 |
+| PR #28 §12.7 VB-P3–P6 · U1 NI-P6, NI-P15 | Check every public representation, absence and zero, then failure publication and rollback. Generated class identity alone cannot establish A8. / 逐项核验公开表示、缺席与零，再核对失败发布和回退。仅生成类身份不足以证明 A8。 |
+| PR #28 §12.8 ER-P1–P6 · U1 NI-P19 | Preserve all options at A6. Check the fixed policy, first denied charge, delegation and recovery at A7. / A6 保留全部允许选项。A7 核对固定策略、首个拒付、委托与恢复。 |
+| U1 NI-P17, NI-P23, NI-P27, NI-P31 | Separate procedure state and profile changes from semantics-preserving compilation. Recheck affected A0–A4 premises first. / 过程状态、Profile 变更与保义编译分开裁决，先复查受影响的 A0–A4 前提。 |
+
+**Still open / 仍待核实。** Full claim-by-claim migration, actual generation and loading evidence, Rust binding, wheel provenance and platform runs remain open. The checks in §§2.1 and 7.2–7.3 are finite design counterexamples only. / 逐命题迁移、实际生成与加载证据、Rust 绑定、wheel 来源和平台运行仍待完成。§2.1 和 §7.2–7.3 只提供有限设计反例。
+
 ## Historical A0–A5 routing at 173f7e2b / 旧版归属
 
 The labels through the end of this historical map (before §1) refer to [the original plan](https://github.com/odango-chan/jiesheng-codec/blob/173f7e2b357a5288773d39ab32366d75f8d64d38/docs/verification/formal/formal-verification.md). Reclassify by proposition when revisited. / 下文至第 1 节前按[原版方案](https://github.com/odango-chan/jiesheng-codec/blob/173f7e2b357a5288773d39ab32366d75f8d64d38/docs/verification/formal/formal-verification.zh-CN.md)理解。复查时按命题重新归类。
@@ -119,7 +138,7 @@ A1 的抽象性质还须配合覆盖论证。T1 的良构规则来自 A1。A2 �
 | ID | Obligation / intended claim | Design source | Legacy mapping (provisional) | Existing Lean evidence | Rust target | Current status |
 |---|---|---|---|---|---|---|
 | T0 | Load fidelity and completeness. SourceContract(S) → CoreSyntax IR I preserves meaning and metadata and establishes well-formedness. I → immutable ProfilePlan D preserves both directions under valid bindings and a valid static plan. | docs/design/schema/compilation-design.md §9, docs/design/schema/semantic-contracts.md §5, docs/verification/formal/formal-verification.md §§2, 3, 7 | F06 candidate; confirm against theorem inventory | No source DescriptorSet model, Load relation, or source-to-plan preservation theorem identified in audited CodecModel | descriptor / contract / load — NOT_IMPLEMENTED | BLOCKED — semantic bridge absent |
-| T1 | Well-formedness, support classification, and fail-closed rejection | docs/design/generic-codec/schema-contract.md §§2–8; docs/verification/formal/formal-verification.md §§3–5 | F06 candidate; confirm exact mapping | CodecModel WF/support predicates are placeholders; existing registry/validation lemmas are abstract and not yet cross-mapped | load / error — NOT_IMPLEMENTED | BLOCKED — no non-vacuous unified contract |
+| T1 | Exhaustive admission and rejection, including no publication. Separate artifact fidelity failures from detectable input errors. | docs/design/schema/semantic-contracts.md §§2.3–2.6, docs/design/generic-codec/schema-contract.md §§2–8; docs/verification/formal/formal-verification.md §§3–5 | F06 candidate; confirm exact mapping | CodecModel WF/support predicates are placeholders; existing registry/validation lemmas are abstract and not yet cross-mapped | load / error — NOT_IMPLEMENTED | BLOCKED — no non-vacuous unified contract |
 | T2 | Primitive reads/writes, bit/byte order, bounds, cursor and neighboring-bit preservation | docs/verification/formal/formal-verification.md §5; docs/design/generic-codec/rust-runtime.md §§2–4 | F01 candidate | Abstract bit/byte, field, ByteArray, and Go-like byte-loop theorems exist in NAS Lean chain; exact theorem inventory and assumptions still need crosswalk | wire — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only; no Rust refinement |
 | T3 | Layout composition, regions, sequence, choice, repeated/nested layout and Placement | docs/design/generic-codec/schema-contract.md §§2, 4–6; docs/verification/formal/formal-verification.md §§3, 5 | F03/F05/F06 candidates | Abstract append, field-list, Placement, scope, and selected CIoT lemmas exist; complete constructor composition not established | layout / placement — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only |
 | T4 | Conditions, presence, references, lengths/counts and scope interpretation | docs/design/generic-codec/schema-contract.md §§3–4; docs/verification/formal/formal-verification.md §§3, 5 | F02/F04/F05 candidates | Abstract condition/presence, length/count, readiness and scope lemmas exist; unified semantics and all assumptions not reconciled | rules / value — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only |
@@ -165,7 +184,7 @@ A CI run on a different SHA does not update the current row. A proof in an abstr
 2. Close the design of typed source/value/wire domains and the CoreSyntax constructor inventory.
 3. Replace placeholder Load/WF/support semantics and define the DescriptorSet-to-plan relation.
 4. Define independent non-vacuous EncSpec, DecSpec, RejectSpec, and ResourceSpec.
-5. Only after the design gate is reviewed, implement a small Rust vertical slice and prove its refinement.
+5. Implementation requires independent whole-design review, explicit Owner acceptance and separate authorization under the current formal plan §16.
 
 No action in this ledger authorizes merging, releasing, modifying NAS Go/Schema, or starting a production Rust implementation.
 
@@ -261,7 +280,7 @@ The no-per-message rule is explicit: the main generic theorem quantifies over ev
 These are theorem contracts for review, not accepted/frozen Lean declarations. No T0–T8 status is upgraded by writing them.
 
 
-The T5/T6 contracts also include explicit must-reject obligations: malformed/truncated/out-of-region/ambiguous Decode inputs and prohibited/ill-typed/out-of-range Encode values must return the specified error category and stage, with no successful partial value/output and with declared error precedence.
+For current T5/T6 review, distinguish required terminal rejection from authorized local recovery. On a mandatory rejection with adequate prefix budget, verify prescribed error, stage and no partial publication. An earlier failed precharge follows Semantic Contracts §16.3.
 
 
 ## 7. Detailed semantic-contract design baseline — 2026-12-28

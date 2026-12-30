@@ -40,15 +40,22 @@ Follow the [final outline in #35](reviews/PROOF-OUTLINE-2026-12-30.md). **These 
 <a id="language-adequacy"></a>
 #### How one declaration witnesses expressiveness
 
-Fix language version L, encoding rules, Γ and representation conventions. Let R contain all required pattern families and their compositions. Check each family, then establish **one well-formed S satisfying every input and direction of the whole R simultaneously**. Separate family witnesses may conflict in a single message. Never choose a declaration after seeing the input. An actual S passing A4 gives the existential witness for the checked protocol scope only.
+<a id="single-witness"></a>
+**A3 to A4.** A3 proves a conditional statement. If each child satisfies its contract and the handoff, branching, boundary, progress and scope premises hold, the parent meets its composition contract. At A4 instantiate every reachable occurrence of the same A2 source model with its actual parameters. Discharge the premises on every path. Compare the complete root outcomes with A1. Shared type results are reusable. Occurrence premises remain necessary.
 
-Write WF(L) for well-formed declarations in L. Let Conforms denote the scoped source obligations of §5.5. The required quantifier order is
+**Composition counterexample.** Two items independently allow lengths 1 or 2. Their parent must consume exactly 3 units with no overhead. Two lengths of 2 pass individually and overrun together. If the protocol requires both (1,2) and (2,1), a safe declaration allowing only the former misses the latter. A3 supplies the composition condition for the first problem. A4 detects the second gap.
+
+**Bind one declaration.** Establish independent A0–A1 scope and consistency first. Fix language version L, encoding rules and representation conventions. WF(L) denotes language well-formedness only. Under [Semantic Contracts §5.5](../../design/schema/semantic-contracts.md#domain-coverage), MapOK checks input correspondence, projection fidelity and responsibility boundaries for this declaration. Reverse checks reverse coverage. Conforms checks nonempty representation, nonempty results and authorization of all results for one input. Bind the maps to S using the same conventions independently of execution outcomes.
 
 ```text
-∃ S ∈ WF(L). ∀ d ∈ {Encode, Decode}. ∀ u ∈ JΓ(d). Conforms(S, Γ, d, u)
+∃ S ∈ WF(L).
+    MapOK(S,Γ) ∧ Reverse(S,Γ) ∧
+    (∀ d ∈ {Encode, Decode}. ∀ u ∈ JΓ(d). Conforms(S,Γ,d,u))
 ```
 
-Universally check reverse and entry obligations separately. The six questions below retain [historical ledger](traceability/TRACEABILITY.md#assurance-map) keys A1.1–A1.6. In order their current homes are A0–A1, A2, A3, A3, A4 and A4.
+For a particular candidate substitute that candidate throughout. Another existential witness cannot establish its conformance. A8 separately checks early rejections preassigned to the interface by Γ. An empty source scope with only interface work cannot establish protocol expressiveness. If a declaration is expressible but unsupported at runtime, retain the expressiveness result and stop short of a delivery claim.
+
+The six [historical ledger](traceability/TRACEABILITY.md#assurance-map) keys A1.1–A1.6 correspond in order to A0–A1, A2, A3, A3, A4 and A4 today.
 
 | Review question | Evidence and possible refutation |
 |---|---|
@@ -56,7 +63,7 @@ Universally check reverse and entry obligations separately. The six questions be
 | A1.2 · Can the author state the distinctions? | Give typed expressions for values, presence, framing, constraints and references. Use independent primitive meanings (T2). If two cases need disjoint outcomes but every allowed expression identifies them, exhibit that pair as an expressiveness gap. |
 | A1.3 · Can they coexist? | Apply T3 to sequence, choice, repetition, nesting and shared regions. Show that every exit satisfies the next entry, each bit has the intended owner and the parent scope is restored. Two individually correct children can consume the same octet twice. |
 | A1.4 · Can each decision be made in time? | Use T4 and §6. For each direction check the scope, source and availability of selectors, counts, lengths and guards. Show a decreasing measure or a bounded decision rule. A branch located by its own unknown length needs independent evidence or a defined resolution. Rejecting an ambiguous declaration alone does not express a required case. |
-| A1.5 · Does the expression have the required meaning? | Use T5 and T6 separately at the abstract level. Check permitted results, mandatory coverage, rejection, recovery, exact consumption and costs. Include negative cases. T7 only applies on its compatible domain. An always-reject relation can satisfy success soundness vacuously. |
+| A1.5 · Does the expression have the required meaning? | Check source send and receive obligations independently, then pass them to T5 and T6. Check permitted results, mandatory coverage, rejection, recovery, exact consumption and costs. Include negative cases. T7 only applies on its compatible domain. An always-reject relation can satisfy success soundness vacuously. |
 | A1.6 · Does the argument cover R? | Map every family to a witness and every required composition to applicable rules with discharged premises. Use structural induction and the progress measure for arbitrary nesting or repetition in scope. List unclassified cases and missing premises. Finite examples support only their checked domain. |
 
 One failed spelling refutes that candidate. A Language gap requires ruling out the permitted alternatives or showing a missing semantic rule. Keep an unresolved search open. Minimality is a separate question.
@@ -101,7 +108,7 @@ Both are source success relations. Γ independently determines protocol expectat
 | T7 — Conditional round-trip and canonicalization | Prove only round-trip properties justified by send/receive domain compatibility; define canonicalization independently where byte identity is not guaranteed. |
 | T8 — Rust refinement, safety and termination | Verify actual loading. Each send and receive path refines execution under the bound policy. All paths terminate safely, preserving charges and failure atomicity. |
 
-Discharge T0 in two steps. For SourceContract(S) → I, prove faithful lowering and IR well-formedness. For I → D, prove valid Profile and message bindings and a valid static plan. Both steps preserve the independent send and receive relations. T1 requires explicit rejection at the specified stage when a required option is lost or a binding is ambiguous. No partial plan may be published.
+T0 checks S → I and I → D separately. T1 rejects detectable errors and ambiguity at the specified stage. If option loss during generation cannot be detected from the bytes, expose the gap in A5 source correspondence. Never publish a partial plan on rejection.
 
 For T5/T6 prove success or required rejection per input with sufficient budget. Check soundness, safety, progress and first denied charges across budgets. Track A4 conformance, A6 equivalence and A7 refinement separately in the [ledger](traceability/TRACEABILITY.md#assurance-map).
 
@@ -133,11 +140,11 @@ Prove each generic constructor and its composition rule:
 
 Each proof states preconditions, success relation, cursor/region effect, value-environment effect, failure behavior, progress/resource measure, Encode theorem, Decode theorem, composition theorem, and unsupported cases.
 
-A theorem about abstract list append is reusable only after the concrete plan constructor and Rust execution path are connected to that abstraction.
+Reuse an abstract list lemma at A3 after checking its premises. Applying it to a concrete plan requires A6 correspondence. Extending it to Rust additionally requires A7 refinement.
 
 ## 6. Composition and induction
 
-Use structural induction over the normalized plan and explicit decreasing measures for recursion/repetition. Where Layout and Rule evaluation mutually depend, use a lexicographic measure such as remaining plan depth and remaining finite work.
+At A3 induct over the source structure interpreted at A2. Separately prove source-to-plan preservation at A6. At A7 induct over the actual plan and steps. Use decreasing measures for recursion and repetition. For mutually dependent layout and rule evaluation prove strict decrease of a lexicographic measure such as depth and finite work remaining.
 
 Prove that predecessor outputs satisfy successor preconditions; the successor starts at the exact predecessor boundary; regions do not corrupt other owners; parent boundary/scope are restored; every branch progresses, terminates, or returns a permitted error.
 
@@ -162,7 +169,7 @@ Apply [Semantic Contracts §16.3](../../design/schema/semantic-contracts.md#exec
 | A7 · T8 | Pin source, configuration and policy. Relate initial states, steps, final states and commit points. Exclude infinite stuttering in extra internal steps | The bound policy fixes A yet Rust returns legal B |
 | A8 · Delivery | Check choice, absence, exceptions and artifact identity per actual entry. An existing value or branch may express a choice | Python converts request B to default A |
 
-**Derivation.** Take any mandatory success request and sufficient budget. A4 gives representation and authorized source outcomes. A5 assures actual admission of that source. A6 preserves the allowed relation both ways. A7 proves a permitted result under the fixed policy and preservation of that observation on every concrete Rust path. A8 returns through the verified map, giving an authorized outcome and a completed call. For required rejection use the first-error and no-publication proofs. For insufficient budget prove the first denied precharge. Caller selection of B is a distinct request with its own obligation. No call has to emit every candidate.
+**Derivation.** Take any mandatory success request and sufficient budget. A4 gives representation and authorized source outcomes. Separately establish support, artifact fidelity and sufficient Load budget. A5 and A6 together ensure successful actual loading and preservation of the allowed relation both ways. A7 proves a permitted result under the fixed policy and preservation of that observation on every concrete Rust path. A8 returns through the verified map, giving an authorized outcome and a completed call. For required rejection use the first-error and no-publication proofs. For insufficient budget prove the first denied precharge. Caller selection of B is a distinct request with its own obligation. No call has to emit every candidate.
 
 **Interacting choices.** Two fields each permitting 0 and 1 can produce 01 when chosen independently, even if the whole value permits only 00 and 11. Prove that each choice retains a compliant continuation and uses only facts available at decision time. Decode ambiguity cannot become implementation discretion. In [ABBA](#abba-domain), replacing a received nonzero value by zero violates retention regardless of sending conventions.
 
@@ -180,6 +187,29 @@ Apply [Semantic Contracts §16.3](../../design/schema/semantic-contracts.md#exec
 **Budget.** Two precharges cost 1–4 units each, giving 16 schedules. Compare ordered pairs under initial budgets 0–8. Observe completion or the first denied step and the amount charged. Of 256 pairs, 16 coincide throughout, 28 have equal totals but differ observably and 212 have unequal totals. Observations differ in 1,528 of 2,304 comparisons. At budget 1, schedules (1,2) and (2,1) deny steps two and one, with prior charges 1 and 0 respectively.
 
 These enumerations isolate choice and cost separately. They do not cover real code, all inputs, multidimensional composition, delegation or concurrency. Also review exact fit, one unit short, simultaneous deficits, static faults before precharge, charging after recovery, unavailable platform budgets and rollback.
+
+<a id="delivery-audit"></a>
+### 7.3 Joint checks from declaration to installed package
+
+**Audit disposition · proposed.** Both paths meet at the same declaration. For a delivery claim pin protocol edition, entry and direction, source and imports, artifact, source model, runtime capabilities, cost version, platform and delegation assumptions. Establish identity and semantic correspondence at every generation, extraction, compilation and delivery step. Digests identify artifacts only. If the product loads multiple declarations, each declaration claimed conformant needs its own A4 evidence.
+
+| Interface | Counterexample to exclude | Required evidence |
+|---|---|---|
+| A0–A1 → A4 | A rule never fires or a missing declaration is excluded as unsupported | Independent scope, guard coverage, joint realizability, unresolved items and delegated responsibilities |
+| A2–A3 → A4 | Each requirement has a spelling but the spellings cannot coexist | A [single witness](#single-witness) and all occurrence premises |
+| A2 → A5 | Generation loses an option and produces another legal source's artifact | [§2.6 artifact correspondence](../../design/schema/semantic-contracts.md#artifact-bridge). Separate source and artifact assurance |
+| A5 → A6 | One valid input can produce a correct plan or fail | [§2.5 exclusive outcomes](../../design/schema/semantic-contracts.md#load-totality). Preserve relations both ways on all successful exits and publish nothing on failures |
+| A6 → A7 | Only a handwritten plan or retrospectively chosen policy works | Check representation and implementation of each actual published plan. Fix a lawful policy and cost contract before quantifying calls and budgets |
+| A4 and A8 | A4 checks one declaration while the installed wheel loads another, or the binding loses a choice | Relate the artifact to its build, configuration and loaded input. Check input maps, projections, errors and lifetime per call |
+
+**Delivery in both directions.** For every required request prove availability of a public representation or prescribed early rejection. For every reachable interface representation and execution path also prove correspondence to that request, use of the same verified plan and authorized observations. One correct Python representation can hide a broken alias. For pre-call rejection check stage, diagnostics and no publication without assuming Rust was invoked. Verify one-call budgets for loading and for each send and receive separately. One successful load cannot establish budget availability for every call.
+
+**Counterexample checks.** These finite checks examine the previous formulas only. They exercise no real loader.
+
+- Two candidates independently pass or fail forward and reverse checks. Each passing set has four possibilities, giving 16 pairs. Separate existential tests accept nine pairs. A common witness exists for seven. In the other two, different candidates cover opposite directions.
+- Fix sufficient budget. For valid and mandatory-rejection inputs enumerate the eight subsets of equivalent plan, incorrect plan and prescribed rejection. The three previous §2.5 formulas alone accept six cases. The new conditions admit two. The four differences are simultaneous success and rejection for a valid source and three ways a rejected source can also publish plans.
+
+**Evidence boundary.** Record human A0 interpretation, generator assumptions, abstract theorems, code proofs, build provenance and platform tests separately. Stop each claim at the last evidenced object if a link is missing. A Rust proof cannot establish a machine proof of a Python package by itself. No implementation, protocol-wide or release acceptance follows here.
 
 ## 8. Reuse existing Lean work
 
@@ -238,7 +268,7 @@ No proof source or runtime implementation is changed by this audit.
 
 ## 12. Synchronizing design, Schema, proofs, Rust, and tests
 
-For each stable requirement or constructor ID, use one [traceability row](traceability/TRACEABILITY.md). Link the protocol version and clause, DescriptorSet option, design section, CoreSyntax constructor, independent Load, Encode, Decode, rejection and resource contracts, Lean claims and assumptions, Rust module and function, and test IDs.
+Use one [traceability row](traceability/TRACEABILITY.md) per claim under the final convention. A requirement or constructor can link multiple claims, each with one primary layer. Link the protocol version and clause, DescriptorSet option, design section, CoreSyntax constructor, independent Load, Encode, Decode, rejection and resource contracts, Lean claims and assumptions, Rust module and function, and test IDs.
 
 After a proposal and a compatibility decision, iterate on the [Language, semantics, Rust design and proof obligations](../../design/schema/language-implementation-proof.md) together. Derive preconditions, postconditions and invariants from representations, ownership, transitions, errors and resource limits. Feed counterexamples back into all affected designs.
 
