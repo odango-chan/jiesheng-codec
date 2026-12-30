@@ -59,6 +59,8 @@ jobs:
       - name: Project candidate options into the historical v8 reference contract
         run: |
           for kind in G; do /usr/bin/python3 -u "$P/project.py" trial "$kind"; done
+      - name: Check 94 declarations against G and exercise local domains
+        run: /usr/bin/python3 -u "$P/list_domains.py" trial
       - uses: actions/checkout@v5
         with:
           repository: odango-chan/nas-codec
