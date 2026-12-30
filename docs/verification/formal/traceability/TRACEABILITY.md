@@ -1,11 +1,509 @@
 # Formal Verification Traceability Ledger
 
+**PROPOSED · Owner review / 待评审** · #33 · [Plan](../formal-verification.md#assurance-layers) · [方案](../formal-verification.zh-CN.md#assurance-layers) · [Contracts](../../../design/schema/semantic-contracts.md#constructor-lift) · [合同](../../../design/schema/semantic-contracts.zh-CN.md#constructor-lift)
+
+<a id="assurance-map"></a>
+## A0–A8 · Current propositions / 当前命题
+
+Under [#35](../reviews/PROOF-OUTLINE-2026-12-30.md), each row is one quantified claim. Apply it to **every** attached case with its original guards, direction, parameters, observations, negatives and witnesses. A merge takes their conjunction. A split assigns each projection to its own row, retaining joint compatibility at the original use. Search either column of the source index for the inverse. Keep retired IDs reserved. Section labels A0–A8 refer to the plan, numeric semantic clauses to Contracts. #33 evidence is pinned to [8cccdf15](https://github.com/odango-chan/jiesheng-codec/tree/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs). NAS §§6.1–6.2 refer to the [mapping](../../../validation/nas/nas-schema-mapping.md).
+
+按[定稿](../reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md)逐命题编号。每行全称量化到下表关联的**每个**来源用例，沿用原前提、方向、参数、观察、反例和见证。合并取合取，拆分按列示性质分担，并在原使用点核验联合相容性。按主号反查全部来源，停用号不复用。A0–A8 指方案，数学节号指合同。NAS §§6.1–6.2 见[映射](../../../validation/nas/nas-schema-mapping.zh-CN.md)。
+
+**Status by row / 逐行状态** · A0 HUMAN evidence only. A1–A6 OPEN, A7–A8 DEFERRED. NAS 008–010 at A4 and candidate rewrites remain UNDECIDED. Restricted basis separation is conditional, outside the freeze criterion. Every historical result keeps its original status **only in its original scope**. For reuse prove the premise and observation bridge, including version, options, trust, resource model and failure domain. No automatic transfer. Dependencies are direct lemma inputs, with applicable use-site premises inherited from the source. The aggregate NAS row also needs every adopted candidate and any additional in-scope use.
+
+A0 仅人工记录。A1–A6 待证，A7–A8 后置。A4 的 NAS 008–010 和候选改写仍待裁决。限定接口下的区分性不作冻结门槛。历史状态只在原范围有效。复用须证明前提与观察对应，含版本、选项、信任、资源模型及失败域。下表列直接引理依赖，另继承原使用点前提。NAS 汇总还须包含所有采用的候选及其他范围内位置。
+
+| Primary / 主号 | Required property / 待证性质 | Uses / 依赖 | Origin / 依据 |
+|---|---|---|---|
+| A0-COMMON-001 | Provenance, independent decisions and trust register / 人工出处、独立裁决与信任记录 | — | FV-AUD-010 |
+| A0-NAS-001 | Root editions, closure and exclusions reviewed / 根版本、闭包与排除复核 | — | #35/A0 |
+| A1-COMMON-001 | Exhaustive responsibility and trigger partition / 责任域与触发条件覆盖 | A0-COMMON-001 | #35/A1 |
+| A1-COMMON-002 | Joint satisfiability of active rules / 生效规则联合可满足 | A1-COMMON-001 | #35/A1 |
+| A1-COMMON-003 | Uniform realizability under information constraints / 信息约束下统一可实现 | A1-COMMON-002 | #35/A1 |
+| A1-NAS-001 | NAS direction and exception model passes A1 / NAS收发及例外规格通过A1 | A0-NAS-001 · A1-COMMON-003 | §A1 |
+| A2-COMMON-001 | Unique typed interpretation including defaults and overrides / 类型、默认及覆盖唯一解释 | — | §A2 |
+| A2-COMMON-002 | Promised constructs have legal spellings / 承诺构造有合法写法 | A2-COMMON-001 | #35/A2 |
+| A2-COMMON-003 | Lexical names, typed paths and dependency resolution / 词法名、类型路径及依赖解析 | — | §A2 |
+| A2-COMMON-004 | Abbreviation expansion preserves full declarations / 简写展开保持完整声明 | A2-COMMON-001 · A2-COMMON-003 | #34 |
+| A3-COMMON-001 | Constructor lifting and root composition / 构造提升与根组合 | A3-COMMON-002 · A3-COMMON-003 · A3-COMMON-004 · A3-COMMON-005 · A3-COMMON-006 · A3-COMMON-007 · A3-COMMON-008 · A3-COMMON-009 · A3-COMMON-010 · A3-COMMON-011 · A3-COMMON-012 · A3-COMMON-017 | T3 |
+| A3-COMMON-002 | Primitive value, cursor and checked arithmetic / 原语值、游标与受检算术 | A2-COMMON-001 | T2 |
+| A3-COMMON-003 | Shared mask ownership and frame isolation / 共享掩码归属及帧隔离 | A3-COMMON-002 | F03 |
+| A3-COMMON-004 | Sequence, nesting and continuation handoff / 顺序、嵌套与后继交接 | A3-COMMON-003 | T3 |
+| A3-COMMON-005 | Typed dispatch, inverse and unique consumer / 类型分派、逆选择及唯一消费 | A2-COMMON-003 | T4 |
+| A3-COMMON-006 | Length, guarded subregions and measured extent / 长度、受保护子区与计量 | A3-COMMON-002 | F02 |
+| A3-COMMON-007 | Presence, scope and fact availability / 存在、作用域与事实可用 | A2-COMMON-003 | F04 |
+| A3-COMMON-008 | Repeat count, progress and physical termination / 重复计数、进展与物理终止 | A3-COMMON-006 | F05 |
+| A3-COMMON-009 | Effective projection and bounded recovery / 有效投影及有界恢复 | A3-COMMON-008 | T5 |
+| A3-COMMON-010 | Delegated and opaque frame contract / 委托与不透明区合同 | A3-COMMON-006 | §A3 |
+| A3-COMMON-011 | First failure and transaction rollback / 首错与事务回退 | A3-COMMON-003 | F08 |
+| A3-COMMON-012 | Prefix accounting and well-founded work / 前缀计费与工作量良基性 | A3-COMMON-002 | FV-AUD-006 |
+| A3-COMMON-013 | Conditional round trips on compatible projections / 相容投影条件往返 | A3-COMMON-001 | T7 |
+| A3-COMMON-014 | Causal dependency scheduling and unique decisions / 因果依赖调度及唯一决策 | A3-COMMON-007 · A3-COMMON-005 | T4 |
+| A3-COMMON-015 | Joint size bounds and attainable extrema / 联合大小界及极值可达 | A3-COMMON-008 · A3-COMMON-006 | §A3 |
+| A3-COMMON-016 | Object membership and executable lookup correspondence / 对象成员与可执行查询对应 | A3-COMMON-005 | REL |
+| A3-COMMON-017 | Ordered checks and bounded match aggregation / 有序检查与有界匹配汇总 | A3-COMMON-007 | RV |
+| A3-COMMON-018 | Restricted basis separation conditional on interfaces / 限定接口下的构造区分 | A3-COMMON-001 | IR-P6 |
+| A4-COMMON-001 | Faithful total representation and observation projection / 表示及观察投影保真 | A1-COMMON-001 · A2-COMMON-001 | §5.5 |
+| A4-COMMON-002 | Reverse coverage of all exposed requests / 公开请求反向覆盖 | A4-COMMON-001 | §5.5 |
+| A4-COMMON-003 | Exhaustive obligation generation and residuals / 义务生成覆盖及剩余项 | A1-COMMON-001 · A3-COMMON-001 · A3-COMMON-014 | §A4 |
+| A4-COMMON-004 | Sound local decomposition under shared hypotheses / 共享假设下局部分解可靠 | A3-COMMON-001 | §A4 |
+| A4-COMMON-005 | Certified root reconstruction for all inputs / 全输入根命题重建 | A4-COMMON-003 · A4-COMMON-004 · A4-COMMON-002 · A1-COMMON-003 | §A4 |
+| A4-COMMON-006 | Relative expressiveness by one concrete witness / 单一见证推出相对表达完备 | A4-COMMON-005 · A2-COMMON-002 | #35/A4 |
+| A4-COMMON-007 | Public value isomorphism modulo agreed observations / 公开值按约定观察同构 | A4-COMMON-001 | §A8 |
+| A4-COMMON-008 | Explicit difference domains for profile revisions / Profile修订的差异域 | A1-COMMON-001 · A4-COMMON-001 | #34 |
+| A4-COMMON-009 | Historical evidence transfer requires premise simulation / 旧证据迁移须模拟前提 | A0-COMMON-001 | FV-AUD-008 |
+| A4-NAS-001 | Joint pinned NAS witness across entries / 固定NAS跨入口联合见证 | A1-NAS-001 · A4-COMMON-005 · A4-NAS-002 · A4-NAS-003 · A4-NAS-004 · A4-NAS-005 · A4-NAS-006 · A4-NAS-007 · A4-NAS-011 · A4-NAS-012 · A4-NAS-013 · A4-NAS-014 · A4-NAS-015 · A4-NAS-016 | #7 |
+| A4-NAS-002 | Duplicate, unknown and recovery dispositions / 重复、未知及恢复处置 | A1-NAS-001 · A3-COMMON-009 | #28/R01 |
+| A4-NAS-003 | QoS count and tail correspondence / QoS计数和尾部对应 | A1-NAS-001 · A3-COMMON-008 | #28/R04 |
+| A4-NAS-004 | QoS transmit measurement and restrictions / QoS发送计量及限制 | A1-NAS-001 · A3-COMMON-006 | #28/R04 |
+| A4-NAS-005 | QoS receive partition and sibling isolation / QoS接收划分及同级隔离 | A1-NAS-001 · A3-COMMON-004 | #28/R04 |
+| A4-NAS-006 | Procedure evidence and excluded state boundary / 过程证据与排除状态边界 | A1-NAS-001 · A3-COMMON-007 | U1 |
+| A4-NAS-007 | ABBA directional framing / ABBA方向外框 | A1-NAS-001 · A3-COMMON-006 | #33 |
+| A4-NAS-008 | Joint recovery of 367 candidates / 367项联合恢复 | A4-COMMON-007 · A3-COMMON-014 | NAS§6.1 |
+| A4-NAS-009 | Additional 14 derivations under shared constraints / 额外14项共同约束下的推导 | A4-NAS-008 | NAS§6.2 |
+| A4-NAS-010 | Distinguish 638 scalar presence pairs by context / 按上下文区分638对存在态 | A4-COMMON-007 · A1-NAS-001 | NAS§6.2 |
+| A4-NAS-011 | Capacity and list domains per use / 按使用点核验容量和列表域 | A1-NAS-001 · A3-COMMON-015 | U1 |
+| A4-NAS-012 | Selector, direction and reserved value binding / 选择、方向及保留值绑定 | A1-NAS-001 · A3-COMMON-005 | #28 |
+| A4-NAS-013 | Path-sensitive presence and procedure projection / 路径存在及过程投影 | A1-NAS-001 · A3-COMMON-007 | #28 |
+| A4-NAS-014 | Registry coverage, readiness and metadata / 注册表覆盖、就绪与元数据 | A1-NAS-001 · A2-COMMON-001 | #28 |
+| A4-NAS-015 | Extent units and wrapping at each use / 各位置长度单位与外框 | A1-NAS-001 · A3-COMMON-006 | U1 |
+| A4-NAS-016 | Directional admissibility and normalization / 收发准入与规范化 | A1-NAS-001 · A3-COMMON-013 | U1 |
+| A5-COMMON-001 | Exhaustive exclusive admission with atomic rejection / 准入穷尽排他与拒绝原子性 | A5-COMMON-003 · A5-COMMON-004 | T1 |
+| A5-COMMON-002 | Descriptor generation preserves source and imports / 工件生成保持源及导入 | A2-COMMON-001 | §2.6 |
+| A5-COMMON-003 | Actual extraction preserves observable options / 实际提取保持可见选项 | A2-COMMON-001 | §2.6 |
+| A5-COMMON-004 | Support closure, references and static rejection / 能力闭包、引用及静态拒绝 | A2-COMMON-003 | T1 |
+| A5-COMMON-005 | Count binding and unit checks / 计数绑定及单位检查 | A2-COMMON-003 | #28/R04 |
+| A6-COMMON-001 | Source to IR full equivalence / 源到IR完整等价 | A2-COMMON-001 · A3-COMMON-001 | T0 |
+| A6-COMMON-002 | IR to every published plan full equivalence / IR到每份发布计划完整等价 | A6-COMMON-001 · A5-COMMON-001 | T0 |
+| A6-COMMON-003 | Optimization preserves all paths and provenance / 优化保持全部路径及出处 | A6-COMMON-002 | T0 |
+| A6-COMMON-004 | Observable charge prefixes preserved / 可观察计费前缀保持 | A3-COMMON-012 | T0 |
+| A6-COMMON-005 | Count loop and tail specialization faithful / 计数循环及尾部特化保真 | A5-COMMON-005 · A3-COMMON-008 | T0 |
+| A6-COMMON-006 | Decode trace simulation including recovery / 接收轨迹模拟含恢复 | A6-COMMON-002 | T0 |
+| A6-COMMON-007 | Encode measurement and emission simulation / 发送计量与写出模拟 | A6-COMMON-002 | T0 |
+| A6-COMMON-008 | Lookup specialization preserves bindings / 索引特化保持绑定 | A6-COMMON-002 · A3-COMMON-016 | T0 |
+| A6-COMMON-009 | Sharing preserves occurrence identity and exits / 共享保留出现身份与出口 | A6-COMMON-002 | T0 |
+| A7-COMMON-001 | Per-input policy decoding with required rejection / 固定策略逐输入解码及拒绝 | A6-COMMON-002 | T5 |
+| A7-COMMON-002 | Per-input policy encoding with required rejection / 固定策略逐输入编码及拒绝 | A6-COMMON-002 | T6 |
+| A7-COMMON-003 | Concrete Rust simulates bound strategy / Rust模拟绑定策略 | A7-COMMON-001 · A7-COMMON-002 | #31 |
+| A7-COMMON-004 | Termination, isolation and memory safety / 终止、隔离与内存安全 | A3-COMMON-012 | #31 |
+| A7-COMMON-005 | Error priority, budgets and failure atomicity / 错误优先级、预算与失败原子性 | A3-COMMON-011 · A6-COMMON-004 | #31 |
+| A7-COMMON-006 | Runtime loop frames simulate physical iterations / 运行期循环帧模拟物理迭代 | A6-COMMON-005 | #31 |
+| A7-COMMON-007 | Execution round trip under compatible policies / 相容策略执行往返 | A7-COMMON-001 · A7-COMMON-002 · A3-COMMON-013 | T7 |
+| A7-COMMON-008 | Concrete load refines all admission exits / 具体加载精化准入出口 | A5-COMMON-001 · A6-COMMON-002 | T8 |
+| A7-COMMON-009 | Immutable plan, cache and invocation isolation / 不可变计划、缓存与调用隔离 | A7-COMMON-004 | T8 |
+| A7-COMMON-010 | Target storage and allocation bounds / 目标存储与分配上界 | A7-COMMON-004 | T8 |
+| A8-COMMON-001 | Generated PB and adapter preserve choices and presence / 生成类和适配保留选择与存在性 | A4-COMMON-007 | #33 |
+| A8-COMMON-002 | Call, early rejection, exception and lifetime fidelity / 调用、预拒绝、异常与生命周期 | A7-COMMON-003 · A7-COMMON-005 | §A8 |
+| A8-COMMON-003 | Platform installation binds reviewed artifacts / 平台安装绑定评审工件 | A5-COMMON-002 | §A8 |
+| A8-COMMON-004 | Delivered calls meet the matching scoped root / 交付调用满足对应范围根命题 | A4-COMMON-005 · A8-COMMON-001 · A8-COMMON-002 · A8-COMMON-003 · A7-COMMON-004 · A7-COMMON-008 | §A8 |
+
+<a id="chain-audit"></a>
+## Source index / 来源索引
+
+**81** propositions. COMMON / NAS by layer A0–A8 / 按层分布为 1/1, 3/1, 4/0, 18/0, 9/16, 5/0, 9/0, 10/0, 4/0. PFCP and NGAP have no assigned instance in this baseline / 本基线无已分配的 PFCP、NGAP 实例。
+
+#32 §§2, 3, 6 below retain T, FV-AUD and F evidence. Old layers at 173f7e2b denote routing only. Old A1.1–6 route respectively to A0–1, A2, A3, A3, A4, A4. The dd13aa14 per-result execution requirement is superseded by per-input adequacy. Keep full compilation equivalence. #33 numeric plan references here and in the historical record use the pre-rewrite baseline.
+
+#32 下文 §§2、3、6 保留 T、FV-AUD、F 证据。173f7e2b 旧层仅为分类，旧 A1.1–6 依次转至 A0–1、A2、A3、A3、A4、A4。dd13aa14 的逐结果执行要求由逐输入履约替代，编译仍须完整等价。此处及历史记录的 #33 旧节号按改写前版本读取。
+
+| Legacy / 旧键 | Current / 现主号 |
+|---|---|
+| T0 | A6-COMMON-001 · A6-COMMON-002 · A6-COMMON-003 · A6-COMMON-004 |
+| T1 | A5-COMMON-002 · A5-COMMON-003 · A5-COMMON-004 · A5-COMMON-001 |
+| T2 | A3-COMMON-002 · A3-COMMON-003 |
+| T3 | A3-COMMON-001 · A3-COMMON-004 · A3-COMMON-008 · A3-COMMON-006 · A3-COMMON-010 |
+| T4 | A2-COMMON-001 · A2-COMMON-003 · A3-COMMON-014 · A3-COMMON-007 · A3-COMMON-005 |
+| T5 | A7-COMMON-001 |
+| T6 | A7-COMMON-002 |
+| T7 | A3-COMMON-013 · A7-COMMON-007 |
+| T8 | A7-COMMON-008 · A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 |
+| F01 | A3-COMMON-002 |
+| F02 | A3-COMMON-006 |
+| F03 | A3-COMMON-003 |
+| F04 | A3-COMMON-007 · A3-COMMON-005 |
+| F05 | A3-COMMON-004 · A3-COMMON-008 · A2-COMMON-003 |
+| F06 | A6-COMMON-008 · A6-COMMON-001 · A6-COMMON-002 |
+| F07 | A3-COMMON-013 · A4-COMMON-001 |
+| F08 | A3-COMMON-011 · A3-COMMON-012 · A3-COMMON-002 |
+| FV-AUD-001 | A1-COMMON-001 · A3-COMMON-001 · A4-COMMON-005 |
+| FV-AUD-002 | A5-COMMON-001 · A6-COMMON-001 · A6-COMMON-002 |
+| FV-AUD-003 | A7-COMMON-003 |
+| FV-AUD-004 | A2-COMMON-001 · A4-COMMON-001 |
+| FV-AUD-005 | A1-COMMON-001 · A3-COMMON-011 · A5-COMMON-001 · A7-COMMON-001 · A7-COMMON-002 |
+| FV-AUD-006 | A3-COMMON-012 · A7-COMMON-004 · A7-COMMON-005 |
+| FV-AUD-007 | A3-COMMON-001 |
+| FV-AUD-008 | A4-COMMON-009 |
+| FV-AUD-009 | A4-COMMON-009 · A7-COMMON-003 |
+| FV-AUD-010 | A0-COMMON-001 · A4-COMMON-009 |
+| A0 | A0-COMMON-001 · A0-NAS-001 |
+| A1 | A1-COMMON-001 · A1-COMMON-002 · A1-COMMON-003 · A2-COMMON-002 · A2-COMMON-001 · A3-COMMON-001 · A4-COMMON-006 |
+| A2 | A4-COMMON-001 · A4-COMMON-002 · A4-COMMON-005 · A4-NAS-001 |
+| A3 | A5-COMMON-001 · A6-COMMON-001 · A6-COMMON-002 |
+| A4 | A7-COMMON-003 · A7-COMMON-008 |
+| A5 | A8-COMMON-001 · A8-COMMON-002 · A8-COMMON-003 |
+| dd13aa14/§16.3 | A7-COMMON-001 · A7-COMMON-002 |
+| #33/§2.1 | A4-COMMON-001 · A4-COMMON-002 · A4-COMMON-005 |
+| #33/§7.2 | A6-COMMON-004 · A7-COMMON-001 · A7-COMMON-002 · A7-COMMON-003 |
+| #33/§7.3 | A4-COMMON-006 · A5-COMMON-001 · A8-COMMON-004 |
+| #33/§9.1 | A4-NAS-007 |
+
+### Lean · Evidence only / 仅历史证据
+
+[Signatures](../inventories/LEAN-THEOREM-INVENTORY.md) · [Matrix](../inventories/THEOREM-ASSUMPTION-MATRIX.md) · [Family review](../inventories/THEOREM-FAMILY-RECONCILIATION.md). Join by module + declaration at nas-codec e87ce8ad. Each number is a **row position** in matrix §3 (1-based, header excluded). Follow all candidate F rows above and the matrix's T column separately. Keep the ten family restrictions, exact binders, 357 allowlisted and 18 other declarations. The three placeholders go only to FV-AUD-001. Go behavior and local CIoT examples cannot establish Rust or full NAS claims.
+
+按模块及声明关联。数字是矩阵 §3 数据行序位，从 1 起，分别经候选 F 和原 T 列查上表。保留十族限制、原前提、357 条名单内与 18 条名单外的区别。三个占位声明只归 FV-AUD-001。Go 行为和 CIoT 局部例子不能证明 Rust 或完整 NAS。
+
+| Candidate / 候选 | n | Matrix rows / 矩阵行 |
+|---|---:|---|
+| F04 | 45 | 1, 2, 3, 4, 5, 6, 7, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338 |
+| F02 | 12 | 8, 9, 205, 206, 207, 208, 209, 210, 211, 212, 229, 236 |
+| F02,F07 | 23 | 10, 11, 12, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123 |
+| F02,F08 | 30 | 13, 14, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228 |
+| F07 | 17 | 15, 16, 17, 18, 19, 20, 21, 22, 23, 250, 251, 252, 253, 254, 373, 374, 375 |
+| F07,F08 | 8 | 24, 25, 244, 245, 246, 247, 248, 249 |
+| F06,F07 | 10 | 26, 27, 28, 29, 30, 31, 32, 33, 37, 38 |
+| F01,F07 | 6 | 34, 35, 36, 255, 256, 257 |
+| F05,F07 | 1 | 39 |
+| placeholder | 3 | 40, 41, 42 |
+| F06 | 35 | 60, 61, 62, 63, 64, 65, 66, 168, 169, 170, 171, 237, 238, 239, 240, 241, 242, 243, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355 |
+| F08,F02 | 9 | 67, 68, 69, 70, 71, 72, 73, 74, 75 |
+| F08 | 24 | 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103 |
+| F02,F03 | 4 | 88, 89, 90, 91 |
+| F04,F07 | 9 | 124, 125, 126, 127, 128, 129, 130, 258, 259 |
+| F01 | 37 | 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167 |
+| F05 | 32 | 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366 |
+| F02,F04 | 6 | 230, 231, 232, 233, 234, 235 |
+| F03 | 20 | 260, 261, 262, 263, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317 |
+| F01,F03 | 42 | 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 367, 368, 369, 370 |
+| F01,F08 | 2 | 371, 372 |
+
+### #28 and M–U1 / 专题命题
+
+302/302 keys, 297 spellings. K = 6 single-source retentions, M = 248 consolidated into shared claims, S = 48 splits (count splits first). Zero lost, retired or unassigned feature keys. The execution replacement above is outside this denominator. PT and Placement are conditional historical cases. NI-P17 stays at the procedure boundary. NI-P23/27/31 require separate treatment of a policy change and a preserving transformation. QC-P1 splits protocol correspondence, admission and specialization. The loop simulation is QC-P6. The two OC families retain different sections.
+
+302 个键全部定位，297 种文本。K 单独保留 6，M 多源合并 248，S 拆分 48（优先计拆分），无丢失、停用或未归属的专题键。上面的执行要求替代另计。PT 和 Placement 保留为有前提的历史用例。NI-P17 属过程边界。NI-P23/27/31 区分策略修订和保义转换。QC-P1 拆成协议对应、准入与特化，循环模拟见 QC-P6。两组 OC 按章节区分。
+
+Source lines / 来源行号 · §12 = [#28 EN](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/verification/formal/formal-verification.md) / [中文](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/verification/formal/formal-verification.zh-CN.md) · NI = [U1 EN](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/verification/formal/formal-verification.md) / [中文](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/verification/formal/formal-verification.zh-CN.md)
+
+| Revision section + ID / 来源键 | EN / 中文 | K/M/S | Primary IDs / 主号 |
+|---|---|---|---|
+| §12.1 RV-01 | 147 / 146 | M | A7-COMMON-003 |
+| §12.1 RV-02 | 148 / 147 | M | A7-COMMON-005 |
+| §12.1 RV-03 | 149 / 148 | M | A3-COMMON-007 |
+| §12.1 RV-04 | 150 / 149 | M | A3-COMMON-017 |
+| §12.1 RV-05 | 151 / 150 | M | A3-COMMON-008 |
+| §12.1 RV-06 | 152 / 151 | M | A3-COMMON-005 |
+| §12.1 RV-07 | 153 / 152 | S | A6-COMMON-001 · A6-COMMON-002 |
+| §12.2 RX-P1 | 177 / 176 | M | A6-COMMON-008 |
+| §12.2 RX-P2 | 178 / 177 | M | A3-COMMON-008 |
+| §12.2 RX-P3 | 179 / 178 | M | A3-COMMON-009 |
+| §12.2 RX-P4 | 180 / 179 | M | A4-NAS-002 |
+| §12.2 RX-P5 | 181 / 180 | M | A4-NAS-016 |
+| §12.2 RX-P6 | 182 / 181 | M | A7-COMMON-003 |
+| §12.3 SP-01 | 194 / 193 | S | A5-COMMON-004 · A6-COMMON-008 |
+| §12.3 SP-02 | 195 / 194 | M | A3-COMMON-003 |
+| §12.3 SP-03 | 196 / 195 | M | A3-COMMON-014 |
+| §12.3 SP-04 | 197 / 196 | M | A3-COMMON-009 |
+| §12.3 SP-05 | 198 / 197 | S | A3-COMMON-005 · A3-COMMON-013 |
+| §12.3 SP-06 | 199 / 198 | S | A7-COMMON-003 · A7-COMMON-005 |
+| §12.3.1 REL-P1 | 221 / 220 | M | A3-COMMON-016 |
+| §12.3.1 REL-P2 | 222 / 221 | M | A6-COMMON-008 |
+| §12.3.1 REL-P3 | 223 / 222 | M | A3-COMMON-014 |
+| §12.3.1 REL-P4 | 224 / 223 | M | A3-COMMON-005 |
+| §12.3.1 REL-P5 | 225 / 224 | M | A3-COMMON-005 |
+| §12.3.1 REL-P6 | 226 / 225 | M | A7-COMMON-003 |
+| §12.4 QC-P1 | 238 / 237 | S | A4-NAS-003 · A5-COMMON-005 · A6-COMMON-005 |
+| §12.4 QC-P2 | 239 / 238 | S | A3-COMMON-003 · A3-COMMON-008 · A4-NAS-013 |
+| §12.4 QC-P3 | 240 / 239 | M | A3-COMMON-008 |
+| §12.4 QC-P4 | 241 / 240 | K | A4-NAS-005 |
+| §12.4 QC-P5 | 242 / 241 | K | A4-NAS-004 |
+| §12.4 QC-P6 | 243 / 242 | K | A7-COMMON-006 |
+| §12.5 FM-P1 | 255 / 254 | M | A6-COMMON-001 |
+| §12.5 FM-P2 | 256 / 255 | M | A3-COMMON-007 |
+| §12.5 FM-P3 | 257 / 256 | M | A3-COMMON-017 |
+| §12.5 FM-P4 | 258 / 257 | M | A4-NAS-013 |
+| §12.5 FM-P5 | 259 / 258 | M | A4-NAS-016 |
+| §12.5 FM-P6 | 260 / 259 | M | A7-COMMON-003 |
+| §12.5 FM-P7 | 271 / 270 | M | A4-NAS-006 |
+| §12.5 FM-P8 | 273 / 272 | M | A6-COMMON-001 |
+| §12.6 SU-P1 | 287 / 286 | M | A5-COMMON-001 |
+| §12.6 SU-P2 | 288 / 287 | M | A3-COMMON-005 |
+| §12.6 SU-P3 | 289 / 288 | M | A3-COMMON-008 |
+| §12.6 SU-P4 | 290 / 289 | M | A4-COMMON-008 |
+| §12.6 SU-P5 | 291 / 290 | M | A7-COMMON-003 |
+| §12.6 SU-P6 | 292 / 291 | S | A4-COMMON-008 · A6-COMMON-003 |
+| §12.7 VB-P1 | 306 / 305 | M | A6-COMMON-001 |
+| §12.7 VB-P2 | 307 / 306 | M | A3-COMMON-006 |
+| §12.7 VB-P3 | 308 / 307 | M | A8-COMMON-001 |
+| §12.7 VB-P4 | 309 / 308 | M | A8-COMMON-001 |
+| §12.7 VB-P5 | 310 / 309 | S | A4-COMMON-007 · A3-COMMON-013 |
+| §12.7 VB-P6 | 311 / 310 | M | A7-COMMON-003 |
+| §12.8 ER-P1 | 323 / 322 | S | A5-COMMON-004 · A6-COMMON-001 |
+| §12.8 ER-P2 | 324 / 323 | M | A3-COMMON-012 |
+| §12.8 ER-P3 | 325 / 324 | M | A3-COMMON-011 |
+| §12.8 ER-P4 | 326 / 325 | M | A3-COMMON-011 |
+| §12.8 ER-P5 | 327 / 326 | M | A3-COMMON-012 |
+| §12.8 ER-P6 | 328 / 327 | M | A7-COMMON-005 |
+| §12.9 RA-P1 | 341 / 340 | M | A4-NAS-014 |
+| §12.9 RA-P2 | 342 / 341 | M | A2-COMMON-004 |
+| §12.9 RA-P3 | 343 / 342 | M | A6-COMMON-008 |
+| §12.9 RA-P4 | 344 / 343 | S | A6-COMMON-005 · A6-COMMON-001 |
+| §12.9 RA-P5 | 345 / 344 | M | A4-NAS-014 |
+| §12.9 RA-P6 | 346 / 345 | S | A6-COMMON-006 · A6-COMMON-007 |
+| §12.10 LC-P1 | 359 / 358 | M | A6-COMMON-001 |
+| §12.10 LC-P2 | 360 / 359 | M | A3-COMMON-003 |
+| §12.10 LC-P3 | 361 / 360 | M | A3-COMMON-006 |
+| §12.10 LC-P4 | 362 / 361 | M | A4-NAS-011 |
+| §12.10 LC-P5 | 363 / 362 | M | A6-COMMON-004 |
+| §12.11 CS-P1 | 376 / 375 | M | A5-COMMON-004 |
+| §12.11 CS-P2 | 377 / 376 | M | A3-COMMON-004 |
+| §12.11 CS-P3 | 378 / 377 | M | A3-COMMON-008 |
+| §12.11 CS-P4 | 379 / 378 | M | A4-NAS-012 |
+| §12.11 CS-P5 | 380 / 379 | M | A7-COMMON-003 |
+| §12.12 LB-P1 | 391 / 390 | S | A5-COMMON-004 · A5-COMMON-005 |
+| §12.12 LB-P2 | 392 / 391 | M | A3-COMMON-006 |
+| §12.12 LB-P3 | 393 / 392 | M | A3-COMMON-008 |
+| §12.12 LB-P4 | 394 / 393 | M | A4-NAS-012 |
+| §12.12 LB-P5 | 395 / 394 | S | A6-COMMON-006 · A6-COMMON-007 |
+| §12.13 PT-P1 | 414 / 413 | M | A5-COMMON-004 |
+| §12.13 PT-P2 | 415 / 414 | M | A3-COMMON-003 |
+| §12.13 PT-P3 | 416 / 415 | M | A4-NAS-016 |
+| §12.13 PT-P4 | 417 / 416 | M | A4-NAS-002 |
+| §12.13 PT-P5 | 418 / 417 | M | A7-COMMON-003 |
+| §12.14 OC-P1 | 459 / 458 | M | A5-COMMON-004 |
+| §12.14 OC-P2 | 460 / 459 | M | A3-COMMON-003 |
+| §12.14 OC-P3 | 461 / 460 | S | A6-COMMON-006 · A6-COMMON-007 |
+| §12.14 OC-P4 | 462 / 461 | M | A6-COMMON-004 |
+| §12.14 OC-P5 | 463 / 462 | M | A3-COMMON-011 |
+| §12.15 MC-P1 | 480 / 479 | M | A3-COMMON-001 |
+| §12.15 MC-P2 | 481 / 480 | K | A3-COMMON-002 |
+| §12.15 MC-P3 | 482 / 481 | M | A3-COMMON-016 |
+| §12.15 MC-P4 | 483 / 482 | M | A3-COMMON-010 |
+| §12.15 MC-P5 | 484 / 483 | M | A3-COMMON-001 |
+| §12.16 IR-P1 | 499 / 498 | M | A5-COMMON-004 |
+| §12.16 IR-P2 | 500 / 499 | M | A3-COMMON-007 |
+| §12.16 IR-P3 | 501 / 500 | M | A3-COMMON-006 |
+| §12.16 IR-P4 | 502 / 501 | M | A3-COMMON-017 |
+| §12.16 IR-P5 | 503 / 502 | M | A3-COMMON-001 |
+| §12.16 IR-P6 | 504 / 503 | K | A3-COMMON-018 |
+| §12.17 CL-P1 | 519 / 518 | M | A5-COMMON-004 |
+| §12.17 CL-P2 | 520 / 519 | M | A3-COMMON-006 |
+| §12.17 CL-P3 | 521 / 520 | M | A3-COMMON-017 |
+| §12.17 CL-P4 | 522 / 521 | M | A3-COMMON-008 |
+| §12.17 CL-P5 | 523 / 522 | M | A3-COMMON-001 |
+| §12.17 CL-P6 | 524 / 523 | M | A6-COMMON-003 |
+| §12.18 QM-P1 | 539 / 538 | M | A5-COMMON-004 |
+| §12.18 QM-P2 | 540 / 539 | M | A2-COMMON-004 |
+| §12.18 QM-P3 | 541 / 540 | M | A3-COMMON-005 |
+| §12.18 QM-P4 | 542 / 541 | M | A6-COMMON-004 |
+| §12.18 QM-P5 | 543 / 542 | M | A6-COMMON-009 |
+| §12.19 BR-P1 | 556 / 555 | M | A6-COMMON-001 |
+| §12.19 BR-P2 | 557 / 556 | M | A6-COMMON-003 |
+| §12.19 BR-P3 | 558 / 557 | M | A6-COMMON-004 |
+| §12.19 BR-P4 | 559 / 558 | M | A6-COMMON-009 |
+| §12.19 BR-P5 | 560 / 559 | S | A4-COMMON-008 · A6-COMMON-004 |
+| §12.20 PS-P1 | 573 / 572 | M | A6-COMMON-009 |
+| §12.20 PS-P2 | 574 / 573 | M | A6-COMMON-003 |
+| §12.20 PS-P3 | 575 / 574 | M | A6-COMMON-003 |
+| §12.20 PS-P4 | 576 / 575 | M | A6-COMMON-004 |
+| §12.20 PS-P5 | 577 / 576 | M | A6-COMMON-003 |
+| §12.20 PS-P6 | 578 / 577 | M | A7-COMMON-010 |
+| §12.21 ST-P1 | 591 / 590 | M | A6-COMMON-002 |
+| §12.21 ST-P2 | 592 / 591 | M | A6-COMMON-008 |
+| §12.21 ST-P3 | 593 / 592 | M | A6-COMMON-009 |
+| §12.21 ST-P4 | 594 / 593 | M | A6-COMMON-003 |
+| §12.21 ST-P5 | 595 / 594 | M | A7-COMMON-009 |
+| §12.21 ST-P6 | 596 / 595 | M | A7-COMMON-010 |
+| §12.22 RP-P1 | 607 / 606 | S | A5-COMMON-004 · A6-COMMON-001 |
+| §12.22 RP-P2 | 608 / 607 | M | A6-COMMON-003 |
+| §12.22 RP-P3 | 609 / 608 | M | A3-COMMON-005 |
+| §12.22 RP-P4 | 610 / 609 | M | A3-COMMON-014 |
+| §12.22 RP-P5 | 611 / 610 | M | A6-COMMON-006 |
+| §12.22 RP-P6 | 612 / 611 | M | A6-COMMON-004 |
+| §12.23 AV-P1 | 623 / 622 | S | A2-COMMON-003 · A5-COMMON-004 |
+| §12.23 AV-P2 | 624 / 623 | M | A3-COMMON-007 |
+| §12.23 AV-P3 | 625 / 624 | M | A3-COMMON-007 |
+| §12.23 AV-P4 | 626 / 625 | M | A3-COMMON-014 |
+| §12.23 AV-P5 | 627 / 626 | M | A3-COMMON-014 |
+| §12.23 AV-P6 | 628 / 627 | S | A6-COMMON-009 · A6-COMMON-004 |
+| §12.24 DC-P1 | 639 / 638 | M | A5-COMMON-004 |
+| §12.24 DC-P2 | 640 / 639 | M | A5-COMMON-004 |
+| §12.24 DC-P3 | 641 / 640 | M | A3-COMMON-014 |
+| §12.24 DC-P4 | 642 / 641 | M | A3-COMMON-014 |
+| §12.24 DC-P5 | 643 / 642 | M | A3-COMMON-012 |
+| §12.24 DC-P6 | 644 / 643 | M | A4-COMMON-008 |
+| §12.25 PRS-P1 | 655 / 654 | S | A0-NAS-001 · A4-NAS-013 |
+| §12.25 PRS-P2 | 656 / 655 | M | A4-NAS-013 |
+| §12.25 PRS-P3 | 657 / 656 | M | A3-COMMON-009 |
+| §12.25 PRS-P4 | 658 / 657 | M | A4-NAS-006 |
+| §12.25 PRS-P5 | 659 / 658 | S | A4-COMMON-008 · A4-NAS-002 |
+| §12.25 PRS-P6 | 660 / 659 | M | A6-COMMON-003 |
+| §12.26 JS-P1 | 671 / 670 | M | A6-COMMON-001 |
+| §12.26 JS-P2 | 672 / 671 | M | A3-COMMON-005 |
+| §12.26 JS-P3 | 673 / 672 | M | A3-COMMON-015 |
+| §12.26 JS-P4 | 674 / 673 | M | A4-NAS-013 |
+| §12.26 JS-P5 | 675 / 674 | M | A4-COMMON-008 |
+| §12.26 JS-P6 | 676 / 675 | S | A6-COMMON-006 · A6-COMMON-007 |
+| §12.27 EX-P1 | 689 / 688 | M | A6-COMMON-001 |
+| §12.27 EX-P2 | 690 / 689 | M | A3-COMMON-015 |
+| §12.27 EX-P3 | 691 / 690 | M | A3-COMMON-008 |
+| §12.27 EX-P4 | 692 / 691 | M | A3-COMMON-014 |
+| §12.27 EX-P5 | 693 / 692 | K | A4-NAS-015 |
+| §12.27 EX-P6 | 694 / 693 | S | A5-COMMON-004 · A6-COMMON-003 |
+| §12.28 RB-P1 | 707 / 706 | M | A2-COMMON-004 |
+| §12.28 RB-P2 | 708 / 707 | M | A6-COMMON-001 |
+| §12.28 RB-P3 | 709 / 708 | M | A6-COMMON-006 |
+| §12.28 RB-P4 | 710 / 709 | M | A6-COMMON-007 |
+| §12.28 RB-P5 | 711 / 710 | M | A6-COMMON-004 |
+| §12.28 RB-P6 | 712 / 711 | M | A7-COMMON-003 |
+| §12.29 SY-P1 | 725 / 724 | M | A8-COMMON-001 |
+| §12.29 SY-P2 | 726 / 725 | M | A2-COMMON-004 |
+| §12.29 SY-P3 | 727 / 726 | M | A6-COMMON-008 |
+| §12.29 SY-P4 | 728 / 727 | M | A6-COMMON-006 |
+| §12.29 SY-P5 | 729 / 728 | M | A6-COMMON-007 |
+| §12.29 SY-P6 | 730 / 729 | M | A6-COMMON-004 |
+| §12.30 IH-P1 | 741 / 740 | M | A8-COMMON-001 |
+| §12.30 IH-P2 | 742 / 741 | M | A2-COMMON-004 |
+| §12.30 IH-P3 | 743 / 742 | M | A3-COMMON-006 |
+| §12.30 IH-P4 | 744 / 743 | M | A6-COMMON-006 |
+| §12.30 IH-P5 | 745 / 744 | M | A6-COMMON-007 |
+| §12.30 IH-P6 | 746 / 745 | M | A6-COMMON-004 |
+| §12.31 PB-P1 | 757 / 756 | S | A5-COMMON-003 · A2-COMMON-004 |
+| §12.31 PB-P2 | 758 / 757 | M | A8-COMMON-001 |
+| §12.31 PB-P3 | 759 / 758 | M | A5-COMMON-001 |
+| §12.31 PB-P4 | 760 / 759 | M | A6-COMMON-006 |
+| §12.31 PB-P5 | 761 / 760 | M | A6-COMMON-007 |
+| §12.31 PB-P6 | 762 / 761 | M | A6-COMMON-004 |
+| §12.32 BT-P1 | 773 / 772 | S | A8-COMMON-001 · A2-COMMON-004 |
+| §12.32 BT-P2 | 774 / 773 | M | A2-COMMON-004 |
+| §12.32 BT-P3 | 775 / 774 | M | A3-COMMON-003 |
+| §12.32 BT-P4 | 776 / 775 | M | A6-COMMON-006 |
+| §12.32 BT-P5 | 777 / 776 | M | A6-COMMON-007 |
+| §12.32 BT-P6 | 778 / 777 | M | A6-COMMON-004 |
+| §12.33 SC-P1 | 789 / 788 | M | A8-COMMON-001 |
+| §12.33 SC-P2 | 790 / 789 | M | A2-COMMON-004 |
+| §12.33 SC-P3 | 791 / 790 | M | A2-COMMON-004 |
+| §12.33 SC-P4 | 792 / 791 | M | A6-COMMON-001 |
+| §12.33 SC-P5 | 793 / 792 | M | A6-COMMON-004 |
+| §12.33 SC-P6 | 794 / 793 | M | A7-COMMON-003 |
+| §12.34 RL-P1 | 805 / 804 | S | A2-COMMON-003 · A8-COMMON-001 |
+| §12.34 RL-P2 | 806 / 805 | M | A6-COMMON-008 |
+| §12.34 RL-P3 | 807 / 806 | M | A6-COMMON-005 |
+| §12.34 RL-P4 | 808 / 807 | M | A6-COMMON-006 |
+| §12.34 RL-P5 | 809 / 808 | M | A6-COMMON-007 |
+| §12.34 RL-P6 | 810 / 809 | M | A6-COMMON-004 |
+| §12.35 FD-P1 | 821 / 820 | S | A2-COMMON-001 · A2-COMMON-004 |
+| §12.35 FD-P2 | 822 / 821 | M | A3-COMMON-006 |
+| §12.35 FD-P3 | 823 / 822 | M | A3-COMMON-008 |
+| §12.35 FD-P4 | 824 / 823 | M | A6-COMMON-006 |
+| §12.35 FD-P5 | 825 / 824 | M | A6-COMMON-007 |
+| §12.35 FD-P6 | 826 / 825 | M | A6-COMMON-004 |
+| §12.36 BK-P1 | 837 / 836 | M | A2-COMMON-001 |
+| §12.36 BK-P2 | 838 / 837 | M | A5-COMMON-004 |
+| §12.36 BK-P3 | 839 / 838 | M | A3-COMMON-015 |
+| §12.36 BK-P4 | 840 / 839 | M | A6-COMMON-005 |
+| §12.36 BK-P5 | 841 / 840 | S | A6-COMMON-006 · A6-COMMON-007 |
+| §12.36 BK-P6 | 842 / 841 | M | A7-COMMON-009 |
+| §12.37 RG-P1 | 853 / 852 | M | A2-COMMON-001 |
+| §12.37 RG-P2 | 854 / 853 | M | A6-COMMON-008 |
+| §12.37 RG-P3 | 855 / 854 | M | A6-COMMON-001 |
+| §12.37 RG-P4 | 856 / 855 | M | A4-NAS-011 |
+| §12.37 RG-P5 | 857 / 856 | M | A6-COMMON-004 |
+| §12.37 RG-P6 | 858 / 857 | M | A4-COMMON-008 |
+| §12.38 LS-P1 | 869 / 868 | M | A5-COMMON-004 |
+| §12.38 LS-P2 | 870 / 869 | M | A4-NAS-013 |
+| §12.38 LS-P3 | 871 / 870 | M | A3-COMMON-008 |
+| §12.38 LS-P4 | 872 / 871 | M | A4-NAS-012 |
+| §12.38 LS-P5 | 873 / 872 | M | A4-NAS-002 |
+| §12.38 LS-P6 | 874 / 873 | S | A4-COMMON-008 · A6-COMMON-003 |
+| §12.39 CU-P1 | 885 / 884 | M | A2-COMMON-004 |
+| §12.39 CU-P2 | 886 / 885 | M | A6-COMMON-008 |
+| §12.39 CU-P3 | 887 / 886 | M | A3-COMMON-005 |
+| §12.39 CU-P4 | 888 / 887 | M | A3-COMMON-005 |
+| §12.39 CU-P5 | 889 / 888 | M | A4-NAS-002 |
+| §12.39 CU-P6 | 890 / 889 | S | A5-COMMON-004 · A3-COMMON-010 |
+| §12.40 JR-P1 | 901 / 900 | S | A2-COMMON-003 · A2-COMMON-004 |
+| §12.40 JR-P2 | 902 / 901 | M | A3-COMMON-015 |
+| §12.40 JR-P3 | 903 / 902 | M | A3-COMMON-003 |
+| §12.40 JR-P4 | 904 / 903 | M | A3-COMMON-008 |
+| §12.40 JR-P5 | 905 / 904 | M | A4-NAS-012 |
+| §12.40 JR-P6 | 906 / 905 | S | A6-COMMON-006 · A6-COMMON-007 |
+| §12.41 OT-P1 | 917 / 916 | S | A2-COMMON-004 · A4-NAS-012 |
+| §12.41 OT-P2 | 918 / 917 | M | A4-NAS-012 |
+| §12.41 OT-P3 | 919 / 918 | M | A3-COMMON-009 |
+| §12.41 OT-P4 | 920 / 919 | M | A4-NAS-002 |
+| §12.41 OT-P5 | 921 / 920 | M | A4-NAS-012 |
+| §12.41 OT-P6 | 922 / 921 | S | A6-COMMON-003 · A4-COMMON-008 |
+| §12.42 OC-P1 | 933 / 932 | S | A3-COMMON-016 · A4-NAS-012 |
+| §12.42 OC-P2 | 934 / 933 | M | A2-COMMON-004 |
+| §12.42 OC-P3 | 935 / 934 | M | A4-NAS-002 |
+| §12.42 OC-P4 | 936 / 935 | M | A4-NAS-012 |
+| §12.42 OC-P5 | 937 / 936 | M | A3-COMMON-004 |
+| §12.42 OC-P6 | 938 / 937 | S | A6-COMMON-003 · A4-COMMON-008 |
+| §12.43 UB-P1 | 949 / 948 | M | A3-COMMON-016 |
+| §12.43 UB-P2 | 950 / 949 | M | A2-COMMON-004 |
+| §12.43 UB-P3 | 951 / 950 | M | A2-COMMON-004 |
+| §12.43 UB-P4 | 952 / 951 | M | A3-COMMON-004 |
+| §12.43 UB-P5 | 953 / 952 | M | A3-COMMON-003 |
+| §12.43 UB-P6 | 954 / 953 | S | A6-COMMON-003 · A4-COMMON-008 |
+| §12.44 PE-P1 | 965 / 964 | M | A2-COMMON-004 |
+| §12.44 PE-P2 | 966 / 965 | M | A5-COMMON-004 |
+| §12.44 PE-P3 | 967 / 966 | M | A3-COMMON-003 |
+| §12.44 PE-P4 | 968 / 967 | M | A3-COMMON-008 |
+| §12.44 PE-P5 | 969 / 968 | M | A6-COMMON-007 |
+| §12.44 PE-P6 | 970 / 969 | M | A4-NAS-002 |
+| §12.45 ES-P1 | 981 / 980 | M | A6-COMMON-001 |
+| §12.45 ES-P2 | 982 / 981 | M | A2-COMMON-004 |
+| §12.45 ES-P3 | 983 / 982 | M | A3-COMMON-006 |
+| §12.45 ES-P4 | 984 / 983 | M | A3-COMMON-008 |
+| §12.45 ES-P5 | 985 / 984 | M | A6-COMMON-003 |
+| §12.45 ES-P6 | 986 / 985 | S | A4-COMMON-008 · A4-NAS-002 |
+| U1 NI NI-P1 | 179 / 183 | M | A5-COMMON-004 |
+| U1 NI NI-P2 | 180 / 184 | M | A2-COMMON-004 |
+| U1 NI NI-P3 | 181 / 185 | S | A3-COMMON-006 · A3-COMMON-008 |
+| U1 NI NI-P4 | 182 / 186 | M | A4-NAS-016 |
+| U1 NI NI-P5 | 183 / 187 | S | A6-COMMON-009 · A6-COMMON-004 |
+| U1 NI NI-P6 | 184 / 188 | M | A8-COMMON-001 |
+| U1 NI NI-P7 | 192 / 196 | M | A2-COMMON-004 |
+| U1 NI NI-P8 | 193 / 197 | M | A4-NAS-016 |
+| U1 NI NI-P9 | 194 / 198 | M | A4-COMMON-008 |
+| U1 NI NI-P10 | 198 / 202 | S | A3-COMMON-009 · A4-NAS-002 |
+| U1 NI NI-P11 | 204 / 208 | S | A3-COMMON-006 · A6-COMMON-007 |
+| U1 NI NI-P12 | 208 / 212 | S | A4-NAS-012 · A7-COMMON-003 |
+| U1 NI NI-P13 | 212 / 216 | M | A3-COMMON-009 |
+| U1 NI NI-P14 | 217 / 221 | S | A6-COMMON-004 · A7-COMMON-005 |
+| U1 NI NI-P15 | 218 / 222 | M | A7-COMMON-005 |
+| U1 NI NI-P16 | 224 / 228 | M | A4-NAS-006 |
+| U1 NI NI-P17 | 229 / 233 | M | A4-NAS-006 |
+| U1 NI NI-P18 | 230 / 234 | M | A3-COMMON-009 |
+| U1 NI NI-P19 | 231 / 235 | M | A3-COMMON-012 |
+| U1 NI NI-P20 | 240 / 244 | M | A3-COMMON-015 |
+| U1 NI NI-P21 | 241 / 245 | M | A6-COMMON-007 |
+| U1 NI NI-P22 | 242 / 246 | M | A6-COMMON-006 |
+| U1 NI NI-P23 | 243 / 247 | S | A6-COMMON-003 · A4-COMMON-008 |
+| U1 NI NI-P24 | 248 / 252 | M | A3-COMMON-015 |
+| U1 NI NI-P25 | 253 / 257 | M | A3-COMMON-008 |
+| U1 NI NI-P26 | 254 / 258 | S | A4-NAS-002 · A4-NAS-016 |
+| U1 NI NI-P27 | 255 / 259 | S | A6-COMMON-003 · A4-COMMON-008 · A8-COMMON-001 |
+| U1 NI NI-P28 | 260 / 264 | S | A3-COMMON-016 · A6-COMMON-008 |
+| U1 NI NI-P29 | 265 / 269 | M | A3-COMMON-015 |
+| U1 NI NI-P30 | 266 / 270 | M | A4-NAS-002 |
+| U1 NI NI-P31 | 267 / 271 | S | A6-COMMON-003 · A4-COMMON-008 |
+
+---
+
+## Archive at 8cccdf15 / 以下为旧版记录
+
+All routing, open migration notes, plan section numbers and actions below describe their dated baselines only. / 以下旧归属、待迁移说明、方案节号和行动项仅描述当时基线。
+
+### Formal Verification Traceability Ledger
+
 **Status:** initial audit baseline; not an acceptance record  
 **Evidence baseline:** 2026-12-28  
 **Proof-plan alignment:** 2026-12-30 · Claims clarified in §§2–3, 7, 10, 12 and 16. Proof and implementation status unchanged.  
 **Authority:** this is the single cross-artifact requirement/theorem ledger required by docs/verification/formal/AGENTS.md. Extend this file; do not create parallel T0–T8/F01–F08 trackers.
 
-<a id="assurance-map"></a>
+
 ## A0–A8 · Input coverage / 输入覆盖
 
 [Plan §2.1](../formal-verification.md#coverage-proof) · [方案 §2.1](../formal-verification.zh-CN.md#coverage-proof) · [Contract §5.5](../../../design/schema/semantic-contracts.md#domain-coverage) · [合同 §5.5](../../../design/schema/semantic-contracts.zh-CN.md#domain-coverage)
@@ -26,7 +524,7 @@
 
 **Proposed / 提案.** Replaces the per-result execution obligation in §16.3 at dd13aa14. Preserve §16.4 equivalence. Recheck any dependency on reachability of all alternatives. Finite checks in §§2.1 and 7.2 confer no proof credit. / 修订 dd13aa14 的 §16.3 逐结果执行义务，保留 §16.4 等价要求。复查依赖全部候选可达的命题。§2.1 和 §7.2 的有限核验不提升证明状态。
 
-<a id="chain-audit"></a>
+
 ## A0–A8 · Consistency review / 整体一致性复核
 
 [Joint checks](../formal-verification.md#delivery-audit) · [联合核验](../formal-verification.zh-CN.md#delivery-audit) · [Load](../../../design/schema/semantic-contracts.md#load-totality) · [加载](../../../design/schema/semantic-contracts.zh-CN.md#load-totality)

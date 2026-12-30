@@ -1,5 +1,7 @@
 # Formal Verification Framework
 
+[Current obligations](traceability/TRACEABILITY.md#assurance-map) · A4-COMMON-003 · A4-COMMON-004 · A4-COMMON-005
+
 **Status:** PROPOSED · NOT A PROOF RESULT.
 
 This directory owns the method for proving properties of the generic Codec design. It does not redefine constructors or runtime semantics. Formal obligation discovery proceeds concurrently with Language and Rust implementation design; see the [Language–Rust–formal assurance crosswalk](../../design/schema/language-implementation-proof.md).

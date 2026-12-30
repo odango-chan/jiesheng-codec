@@ -5,6 +5,8 @@
 
 # Generic Codec Semantic Contracts — Detailed Mathematical Definition
 
+[Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A3-COMMON-001 · A3-COMMON-009 · A4-COMMON-005
+
 **Status:** detailed design amendment; proposed, not frozen  
 **Date:** 2026-12-28  
 **Scope:** protocol-neutral Codec semantics; NAS first, PFCP second  
@@ -500,7 +502,7 @@ Each iteration returns a strictly greater cursor position, consumes one remainin
 
 Decode returns an ordered list of values and unique InstancePath indices. Encode requires the number of values to agree with declared count/length rules. A maximum count and resource budget are checked before allocating or iterating.
 
-Required theorem: induction on remaining count/region measure proves termination and parent-boundary preservation; successful iteration count equals produced/decoded instance count; no duplicate instance identity exists.
+Required theorem: induction on remaining count/region measure proves termination and parent-boundary preservation; count completions on the declared basis, with equality to effective list size only for one retained value per completion (§8.4); no duplicate instance identity exists.
 
 ### 4.8 Placement (historical baseline; replacement pending)
 
@@ -661,6 +663,8 @@ MustOKΓ ⊆ AllOKₛ ⊆ SomeOKₛ ⊆ MayOKΓ
 
 The left inclusion follows from representation, nonemptiness and exclusion of failure for required successes. The right follows from authorization of every success. The middle uses nonemptiness. The endpoints coincide only when the protocol settles success versus failure for every input. Even equal sets can hide a wrong value or lost sibling, which still violates §5.5.
 
+**Names used in the plan.** MapOK abbreviates the representation, range, responsibility and projection conditions above. Reverse is the displayed reverse coverage condition. Conforms is the forward conjunction at one delegated-to-source input, including both nonemptiness clauses and universal inclusion. Prove the budget clause separately for each supported budget. These names introduce no independent interpretation.
+
 ## 6. Rejection and error semantics
 
 ### 6.1 Error algebra
@@ -800,6 +804,29 @@ Fix a Profile P, any finite well-formed D, legitimately derived C and a realizab
 Prove by structural induction over D, using local constructor theorems and composition lemmas. Repeat and Delegate add explicit well-founded/interface premises.
 
 This is the no-per-message theorem. It quantifies over arbitrary finite plans in the supported language, not a list of known message names.
+
+<a id="constructor-lift"></a>
+### 8.4 Source composition / parameterized contract
+
+**Proposed.** For either direction fix the interpreted occurrence n, its lexical environment and parent continuation k. A state a carries the §4.1 components relevant to the direction, with source bindings in place of D before lowering. Include instance path, physical position, pending effects, diagnostics and §7 accounting. A trace records ordered decisions, effects and attempted charges, including denial. The logical relation omits budget truncation. For each Q use the same charging rules up to the first denial.
+
+Let Pre be the declared entry invariant. Let Runs contain all maximal derivations of §4 under the declared environment, including delegated responses. Post checks the matching exit clause, §8.2 frame, resource prefix, and either a continuation-ready state or a terminal failure under §6. A stuck derivation has no valid exit. The contract is a property to prove. It adds no outcome to §5.
+
+```text
+C(n,k) ≡ ∀ a. Pre(n,k,a) ⇒
+  Runs(n,a) ≠ ∅ ∧ ∀ ρ ∈ Runs(n,a). Finite(ρ) ∧ Post(n,k,a,ρ)
+```
+
+For each parent rule require exhaustive guards, frame-compatible entry to every invoked child, transfer from **every** child exit to its rule successor or terminal clause, and well-founded internal steps. Require construction of a derivation for each declared alternative under its own guard and comparison back to the same rule. Inactive paths have no child effects. A failed child never commits. Only a distinct authorized enclosing action may recover. Administrative steps cannot choose an outcome by consulting a future value.
+
+<a id="effective-occurrence"></a>
+#### Occurrences and recovery
+
+At each repeated use distinguish the ordered wire evidence W, complete structural parses and effective values X. Bind aliases and rank by the declared identity, scope and counting basis. A bounded ignored occurrence may advance physical position without producing a value. Preserve its specified observations in R. Publish only facts authorized by the disposition. A duplicate cannot silently replace a prior value. Unknown, unsupported, malformed and absent cases require separate rules. K records the exact endpoint in the declared unit. R does not supply missing application input.
+
+An enclosing recovery rule requires independently established bounds within an available parent, a matching use, error and priority, and permission to resume. Roll back provisional writes, facts and values. Preserve prior siblings, required evidence, paid work and peaks. Resume at the certified endpoint with the original input and remaining budget. A short child inside a complete region differs from a truncated parent. Never borrow from a sibling, treat exhaustion as an ignored item, or infer a boundary from successful reparsing. Without these premises propagate the failure to the next authorized handler or root. Recovery itself can fail.
+
+A readable rendering may label effective values and retained observations separately. It cannot create facts or imply byte replay. Re-encoding uses the admitted transmit value and requested choices. A byte identity requires a separate lossless or canonical-domain theorem. No particular recovery policy, rendering API or new input mode is selected here.
 
 ## 9. T0–T8 theorem statements and dependency order
 

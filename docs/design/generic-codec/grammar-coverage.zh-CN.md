@@ -1,5 +1,7 @@
 # 通用 Codec 语法、转换与证明方案
 
+[当前证明义务](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A3-COMMON-001 · A3-COMMON-002 · A3-COMMON-008
+
 PROPOSED · 2026-12-29
 
 ## 当前候选设计与历史基线的关系

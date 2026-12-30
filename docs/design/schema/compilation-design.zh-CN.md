@@ -1,5 +1,7 @@
 # 编译与加载设计
 
+[当前证明义务](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A5-COMMON-001 · A5-COMMON-002 · A5-COMMON-003 · A5-COMMON-004 · A5-COMMON-005 · A6-COMMON-001 · A6-COMMON-002 · A6-COMMON-003 · A6-COMMON-004 · A6-COMMON-005
+
 本篇整理 Schema 声明从源文件进入可执行描述的流程，涵盖解析、静态检查、Descriptor 构造、Load 与错误归属。本文是设计迁移稿，未冻结实现合同。
 
 

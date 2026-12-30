@@ -1,5 +1,7 @@
 # Language、Rust 实现设计与形式化保障的对应关系
 
+[当前证明义务](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A3-COMMON-001 · A4-COMMON-005 · A4-COMMON-006 · A8-COMMON-004
+
 **状态：** 工作设计合同，候选稿，尚未冻结。
 
 ## 1. 核心决策

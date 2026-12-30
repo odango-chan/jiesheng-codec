@@ -1,5 +1,7 @@
 # Schema language design
 
+[Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A2-COMMON-001 · A2-COMMON-002 · A2-COMMON-003 · A2-COMMON-004
+
 Define naming, ASN.1 mapping, Protobuf representation and author extensibility. See [Type system](type-system.md) for execution contracts and [Language–Rust–formal assurance correspondence](language-implementation-proof.md) for the mapping into implementation and proof obligations. Original section identifiers are retained during migration.
 
 <a id="language-v1-convergence"></a>

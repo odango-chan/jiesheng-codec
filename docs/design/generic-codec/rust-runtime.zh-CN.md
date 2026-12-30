@@ -2,6 +2,8 @@
 
 # Rust Runtime 设计
 
+[当前证明义务](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 · A7-COMMON-006 · A7-COMMON-007 · A7-COMMON-008 · A7-COMMON-009 · A7-COMMON-010
+
 **状态：** 设计基线，待评审  
 **日期：** 2026-12-28
 

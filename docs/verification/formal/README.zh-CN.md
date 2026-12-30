@@ -1,5 +1,7 @@
 # 形式化验证框架
 
+[当前证明义务](traceability/TRACEABILITY.md#assurance-map) · A4-COMMON-003 · A4-COMMON-004 · A4-COMMON-005
+
 **状态：** 提案 · 不代表已经获得证明结果。
 
 本目录负责研究如何证明通用 Codec 设计满足正确性要求，不重新定义 Codec 的构造器或 Runtime 语义。证明义务与语言、Rust 实现设计并行推导，见[语言、Rust 与形式化保证的对应关系](../../design/schema/language-implementation-proof.zh-CN.md)。

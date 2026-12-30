@@ -1,5 +1,7 @@
 # Existing NAS Schema Mapping Plan
 
+[Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A4-NAS-003 · A4-NAS-004 · A4-NAS-005 · A4-NAS-008 · A4-NAS-009 · A4-NAS-010
+
 [Grammar, lowering and proof design](../../design/generic-codec/grammar-coverage.md)
 
 **Status:** contract, rule links and layout inventory checked. Clause-level review pending  

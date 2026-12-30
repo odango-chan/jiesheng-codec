@@ -1,5 +1,7 @@
 # Generic Codec grammar, lowering and proof design
 
+[Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A3-COMMON-001 · A3-COMMON-002 · A3-COMMON-008
+
 PROPOSED · 2026-12-29
 
 ## Current candidate versus historical baseline

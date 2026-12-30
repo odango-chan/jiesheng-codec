@@ -1,5 +1,7 @@
 # Compilation and loading design
 
+[Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A5-COMMON-001 · A5-COMMON-002 · A5-COMMON-003 · A5-COMMON-004 · A5-COMMON-005 · A6-COMMON-001 · A6-COMMON-002 · A6-COMMON-003 · A6-COMMON-004 · A6-COMMON-005
+
 This document organizes how Schema declarations become executable descriptions: parsing, static checks, Descriptor construction, Load, and error ownership. This is a migration draft, not a frozen implementation contract.
 
 

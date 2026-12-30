@@ -1,5 +1,7 @@
 # Language, Rust implementation design, and formal assurance
 
+[Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A3-COMMON-001 · A4-COMMON-005 · A4-COMMON-006 · A8-COMMON-004
+
 **Status:** Working design contract; proposed, not frozen.
 
 ## 1. Core decision

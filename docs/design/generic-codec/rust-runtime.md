@@ -2,6 +2,8 @@
 
 # Rust Runtime Design
 
+[Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 · A7-COMMON-006 · A7-COMMON-007 · A7-COMMON-008 · A7-COMMON-009 · A7-COMMON-010
+
 **Status:** design baseline, pending review  
 **Date:** 2026-12-28
 

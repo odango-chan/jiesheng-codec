@@ -1,5 +1,7 @@
 # 现有 NAS Schema 映射方案
 
+[当前证明义务](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A4-NAS-003 · A4-NAS-004 · A4-NAS-005 · A4-NAS-008 · A4-NAS-009 · A4-NAS-010
+
 [通用语法、转换与证明方案](../../design/generic-codec/grammar-coverage.zh-CN.md)
 
 **状态：** 已核对合同、规则引用和布局清单，逐条协议语义仍待复核  

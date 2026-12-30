@@ -1,5 +1,7 @@
 # Schema 语言设计
 
+[当前证明义务](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A2-COMMON-001 · A2-COMMON-002 · A2-COMMON-003 · A2-COMMON-004
+
 定义语言命名、ASN.1 映射、Protobuf 表达及作者扩展。类型执行合同见[类型体系](type-system.zh-CN.md)；Language 到 Rust 实现设计及形式化义务的映射见[对应关系设计](language-implementation-proof.zh-CN.md)。迁移阶段保留原章节编号。
 
 <a id="language-v1-convergence"></a>
