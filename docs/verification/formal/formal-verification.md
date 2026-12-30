@@ -1,9 +1,9 @@
-> **Scope:** Proof plan only. The normative mathematical meanings of CoreSyntax, constructors, state transitions, composition, rejection, resources, EncSpec and DecSpec are owned by [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). This document defines proof goals, assumptions, dependencies, evidence requirements, and acceptance criteria. Its summaries do not create a second semantic definition.
+> **Scope:** Proof plan only. The normative mathematical meanings of CoreSyntax, constructors, state transitions, composition, rejection, resources, EncSpec and DecSpec are owned by [semantic-contracts.md](../../design/schema/semantic-contracts.md). This document defines proof goals, assumptions, dependencies, evidence requirements, and acceptance criteria. Its summaries do not create a second semantic definition.
 
 # Formal Model and Proof Obligations
 
 **Status:** design baseline, pending review  
-**Date:** 2026-12-28  
+**Date:** 2026-12-30  
 **Optional future proof assistant:** Lean 4 (not a current engineering gate)  
 **Implementation target:** Rust
 
@@ -15,18 +15,22 @@ Go is a reference and differential-test target only. It is not the formal specif
 
 ## 2. Independent specifications
 
-Let P be a fixed language/Profile version, supported constructor set, value domain, call contract, and resource budget; S a source DescriptorSet plus typed custom options and protocol metadata; I the CoreSyntax IR produced by lossless lowering; D the instantiated ProfilePlan; x a structured value; b wire bytes; c explicit per-call context.
+Fix the following notation for the [semantic contracts](../../design/schema/semantic-contracts.md) and [Rust runtime design](../../design/generic-codec/rust-runtime.md).
 
-- **EncSpec(P,S,c,x,b):** the protocol description permits sending value x as bytes b.
-- **DecSpec(P,S,c,b,x,k,r):** the protocol description permits receiving bytes b as value x, consuming exactly k units and retaining r as required.
+- P fixes the language and Profile versions, supported constructors, value domains, call rules and charging rules. Q is the budget for one call.
+- S is the source DescriptorSet with typed options and protocol metadata. I is the lowered CoreSyntax IR. D is the immutable ProfilePlan instantiated from I.
+- x is a structured value and b is a bounded wire sequence. k is the exact end position in the declared unit. r denotes information to retain or report.
+- c denotes internal facts derived from the source, plan, current input and progress. The V1 caller supplies no protocol Context. The base Codec retains SEMANTIC_ONLY metadata without evaluating it.
 
-These relations are defined from the reviewed Schema language and protocol semantics. They do not call Rust/Go functions, copy implementation control flow, or use implementation output as expected answers. Encode and Decode are independent and need not be inverses over all inputs.
+**EncSpec(P,S,c,x,b)** permits sending x as b. **DecSpec(P,S,c,b,x,k,r)** permits receiving b as x with end position k and retained or reported information r.
+
+Derive each relation from the Schema and protocol semantics independently of Rust and Go. Neither implementation control flow nor observed output defines the expected result. A receive rule may permit a representation that the sender cannot generate. Q bounds execution and the completeness claim.
 
 ## 3. Proof obligations T0–T8
 
 | Obligation | Required conclusion |
 |---|---|
-| T0 — Load fidelity and completeness | Every well-formed supported SourceContract lowers to I and instantiates to D; both stages preserve source semantics and required metadata, or reject explicitly. |
+| T0 — Load fidelity and completeness | Every well-formed supported source must yield I and then D. Each stage preserves semantics and required metadata. |
 | T1 — Well-formedness and rejection | Invalid references, ambiguous boundaries, contradictory layouts, and unsupported required semantics are rejected at the specified point. |
 | T2 — Primitive reads/writes | Bit/byte operations have correct endian/bit-order interpretation, checked bounds, non-overlapping write preservation, and explicit cursor movement. |
 | T3 — Layout composition | Sequence, choice, shared bits, repeated and nested layouts preserve regions, order, scope, boundaries, and progress. |
@@ -36,9 +40,9 @@ These relations are defined from the reviewed Schema language and protocol seman
 | T7 — Conditional round-trip and canonicalization | Prove only round-trip properties justified by send/receive domain compatibility; define canonicalization independently where byte identity is not guaranteed. |
 | T8 — Rust refinement, safety, and termination | Every Rust entry point and reachable branch corresponds to the model; all paths terminate within the stated resource contract and remain memory/bounds safe. |
 
-The Load proof boundary is explicit: SourceContract(S) is lowered to I, then instantiated as D = ProfilePlan. Prove lowering fidelity and well-formedness separately from Profile/message binding and static-plan validity. EncSpec/DecSpec remain independent semantic relations; the executable plan must preserve the source relation through both Load stages.
+Discharge T0 in two steps. For SourceContract(S) → I, prove faithful lowering and IR well-formedness. For I → D, prove valid Profile and message bindings and a valid static plan. Both steps preserve the independent send and receive relations. T1 requires explicit rejection at the specified stage when a required option is lost or a binding is ambiguous. No partial plan may be published.
 
-These obligations form one dependency graph from source contract to model semantics to Rust execution, not unrelated module checklists.
+The obligations link the source contract, model and Rust execution. Record their dependencies.
 
 ## 4. Correctness is not only round-trip
 
@@ -46,7 +50,7 @@ Separate Decode soundness, Decode completeness, Encode soundness, Encode complet
 
 Do not claim Encode(Decode(b)) = b for non-unique encodings or where receive-side skipping loses information. Do not claim Decode(Encode(x)) = x without defining value normalization and presence/default semantics.
 
-For each input and direction, independently define A(u), permitted successful observations, and E(u), permitted failures. Must-succeed inputs cannot be rejected because the current implementation fails; must-reject inputs cannot be accepted. Observations include contract-visible values/bytes, consumption boundary, retained information, error category, and permitted side effects.
+For each input u and direction, define the set A(u) of permitted successful observations and the set E(u) of permitted failures independently. Must-succeed inputs cannot be rejected because the current implementation fails; must-reject inputs cannot be accepted. Observations include contract-visible values/bytes, consumption boundary, retained information, error category, and permitted side effects.
 
 Resource budgets are contract inputs, not post-hoc descriptions. Specify input/output size, nesting depth, repeated count, and intermediate allocation limits.
 
@@ -80,12 +84,7 @@ Forward references require specified pre-read, shadow-value, or deferred-check s
 
 ## 7. Source-to-plan and Rust refinement
 
-The chain has three independently defined layers:
-1. source semantics ⟦S⟧src;
-2. normalized-plan semantics ⟦D⟧plan;
-3. Rust observations RunRust(D,u).
-
-T0 establishes source-to-plan preservation. T2–T7 establish generic model properties. T8 establishes Rust simulation/refinement and safe termination.
+For an operation input u, distinguish source meaning, IR meaning, plan meaning and Rust observations RunRust(D,u). T0 covers both Load steps. T1 covers rejection. T2–T7 establish model properties. T8 requires Rust refinement, safety and termination.
 
 Identify trusted components explicitly, including Protobuf DescriptorSet parsing and Lean/Rust interchange if outside the proved core. Do not silently assume generated Protobuf code preserves custom options.
 
@@ -109,7 +108,7 @@ A new message using existing constructors does not require reproving the engine.
 
 Useful local Lean proofs exist, but the generic top-level model, complete constructor semantics, source-to-plan theorem, and Rust refinement are not closed. PR #152 is a consolidation Draft and explicitly marks CodecModel.lean as a skeleton.
 
-Engineering-design closure is tracked separately in GitHub Issues #5–#10. This proof-plan document does not own or duplicate that task sequence. Formal proof development is deferred until the Owner accepts the complete engineering design, unless the Owner separately authorizes a bounded assurance experiment. Lean remains optional and is not an engineering-design acceptance gate.
+Issues #5–#10 track engineering design. Derive obligations and counterexamples during design. Section 16 distinguishes this work from formal proof development and production implementation.
 
 No Rust implementation is formally verified until T8 is discharged for the declared supported scope.
 
@@ -120,6 +119,7 @@ Proof planning and proof-specific instructions are maintained under `docs/verifi
 - [Formal proof instructions](AGENTS.md) define the scope and evidence rules for this proof-plan area.
 - [Generic design instructions](../../design/generic-codec/AGENTS.md) define the engineering semantic-owner hierarchy and the project-wide implementation gate.
 - [AUDIT-2026-12-28.md](reviews/AUDIT-2026-12-28.md) records the dedicated review of the current design and NAS proof baseline.
+- The [traceability ledger](traceability/TRACEABILITY.md) records T0–T8, provisional F01–F08 mappings, abstract evidence, missing Rust implementations and audit closure criteria.
 
 The 2026-12-28 audit decision is **NOT READY FOR FORMAL-DESIGN FREEZE — MAJOR CHANGES REQUIRED**. The key blocker is that the consolidated `CodecModel.lean` remains a type/contract skeleton: important semantics, support predicates, costs, and Rust refinement relations are placeholders. Existing kernel-checked Lean theorems remain valid evidence for their stated abstract models, but they do not close the whole Codec proof.
 
@@ -130,21 +130,21 @@ No proof source or runtime implementation is changed by this audit.
 
 ## 12. Synchronizing design, Schema, proofs, Rust, and tests
 
-Formal correctness depends on all artifacts describing the same contract. For each stable requirement/constructor ID, maintain one traceability row linking protocol clause/version, source DescriptorSet option, design-document section, CoreSyntax constructor, independent Load/Enc/Dec/Reject/Resource semantics, Lean theorem and assumptions, Rust module/function, and test IDs.
+For each stable requirement or constructor ID, use one [traceability row](traceability/TRACEABILITY.md). Link the protocol version and clause, DescriptorSet option, design section, CoreSyntax constructor, independent Load, Encode, Decode, rejection and resource contracts, Lean claims and assumptions, Rust module and function, and test IDs.
 
-Semantic changes follow an iterative, concurrent design loop: proposal and compatibility decision → Language contract + independent mathematical semantics + Rust implementation design → derived proof obligations and counterexamples → implementation slice (only after its applicable engineering gate) → tests and exact-head CI → cross-artifact review and ledger update. Rust implementation design is not deferred until formalization is complete; it proceeds alongside Language and semantic design. Each proposed Rust representation, state transition, ownership rule, error path and resource bound can generate new mathematical obligations. Formalization can in turn expose ambiguity and send both designs back for revision. If/when Lean is used, update its independent model and obligations without making unrelated Lean work a prerequisite for a bounded Rust slice. An explicitly authorized experiment may precede the design only when clearly marked PROTOTYPE — NOT CONTRACT; experimental behavior must not become an accepted semantic oracle.
+After a proposal and a compatibility decision, iterate on the [Language, semantics, Rust design and proof obligations](../../design/schema/language-implementation-proof.md) together. Derive preconditions, postconditions and invariants from representations, ownership, transitions, errors and resource limits. Feed counterexamples back into all affected designs.
 
-A successful test or Rust/Go match cannot resolve a disagreement in the specification. If docs, Schema, Lean, Rust, or tests disagree, stop and classify the drift; resolve it against the protocol standard and accepted Schema contract, then update every affected artifact. Code-only refactors must show that observable behavior is unchanged.
+For example, a slice can extend past its parent region. A valid slice index alone cannot justify a read. Record the parent end, the check before access, the failure cursor and a truncated test case under the same ID.
 
-The required PR checklist, authority order, compatibility rules, and artifact ownership map are defined in [AGENTS.md](../../design/generic-codec/AGENTS.md) §12. The traceability ledger is an extension of the theorem ledger, not a second tracker.
+Apply §16 before implementation. Then test the authorized change, run CI on the exact commit, review all artifacts and update the ledger. If Lean is used, synchronize the independent model and affected obligations. Unrelated Lean work does not block an authorized change.
 
+If artifacts disagree, stop and classify the discrepancy. Resolve it against the applicable standard and accepted Schema contract. Update all affected artifacts. Passing tests or matching Go cannot settle a conflict. A refactor must preserve observations.
 
-The initial cross-artifact ledger is maintained in [formal-verification/TRACEABILITY.md](traceability/TRACEABILITY.md). It records the T0–T8 baseline, provisional F01–F08 crosswalk, existing abstract proof evidence, explicit NOT_IMPLEMENTED Rust mappings, and audit-finding closure conditions. The F-unit mapping is provisional and must not be presented as proof completion.
-
+Follow [the synchronization rules](../../design/generic-codec/AGENTS.md) §12 for authority, ownership, compatibility and PR checks. The ledger extends the theorem register. Its T0–T8 baseline records provisional F01–F08 links, scoped evidence, NOT_IMPLEMENTED Rust mappings and closure criteria. A link alone establishes no proof.
 
 ## 13. Historical Core model proposal (superseded)
 
-The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.
+The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.
 
 This is a review proposal, not frozen Lean semantics. The reconciled legacy proof crosswalk is maintained in [formal-verification/TRACEABILITY.md](traceability/TRACEABILITY.md); the F01–F08 assets are reusable only within their explicitly proved abstract domains.
 
@@ -159,15 +159,15 @@ The review is author-side, not an independent third-party review. The CoreSyntax
 
 ## 15. Link to the normative mathematical semantic contracts
 
-The normative mathematical definitions are owned by [semantic-contracts.md](../../design/generic-codec/semantic-contracts.md). This document derives proof obligations from those definitions; it does not reproduce their domains, constructor rules, or operational semantics. Any semantic change must trigger an explicit impact review of the affected T0–T8 obligations and assumptions.
+The normative mathematical definitions are owned by [semantic-contracts.md](../../design/schema/semantic-contracts.md). This document derives proof obligations from those definitions; it does not reproduce their domains, constructor rules, or operational semantics. Any semantic change must trigger an explicit impact review of the affected T0–T8 obligations and assumptions.
 
 
 ## 16. Proof and implementation-design boundary
 
-This file is a proof plan, not an engineering task list or production implementation authorization. Engineering-design completion and acceptance are governed by [the generic design index](../../design/generic-codec/README.md), the repository Agent instructions, and the Owner's explicit decision.
+This proof plan grants no implementation authority. Follow the [generic design index](../../design/generic-codec/README.md), repository instructions and the Owner’s explicit decisions.
 
-Rust implementation design and feature-level formalization proceed alongside Language and mathematical semantic design. They share the same stable requirement IDs and traceability ledger. Rust design is expected to expose concrete representations, ownership, state transitions, errors and resource behavior; each creates claims to formalize. Formal analysis is expected to challenge those claims with preconditions, postconditions, invariants and counterexamples. Neither view may silently resolve an ambiguity in the other.
+**Design.** Develop the Language, independent semantics, Rust design and feature-level obligations in parallel under shared IDs. Neither code nor a proof model may silently settle a specification ambiguity.
 
-This concurrent design work does not authorize production implementation. A bounded Rust implementation slice still requires the applicable engineering design gate and explicit Owner authorization. Existing Lean artifacts remain historical or scoped evidence until their assumptions and domains are shown to match the accepted semantic contracts.
+**Formal proof.** Formal proof development normally follows Owner acceptance of the complete design. Earlier bounded assurance experiments need separate explicit approval and the label **PROTOTYPE — NOT CONTRACT**. Experimental behavior cannot define the contract. Reuse Lean evidence only after matching its assumptions and domain to the accepted semantics.
 
-Lean completion is not required to accept engineering design. Conversely, design acceptance does not imply that any T0–T8 theorem has been proved or that Rust refines the model.
+**Production.** Even a small production slice requires reconciliation of the complete generic design, independent review, explicit Owner acceptance and explicit authorization to implement. Lean completion is optional for design acceptance. Acceptance alone proves neither T0–T8 nor Rust refinement.
