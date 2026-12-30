@@ -567,3 +567,36 @@ The 144 inferred facts rely on existing typed source metadata, including IE/WIRE
 [Run 52684501061](https://github.com/odango-chan/jiesheng-codec/actions/runs/52684501061) (head `5c04cf9d57d3bff23340312984cff23e2a205c17`) cross-checked 24 real Registration Accept/Type-6 paths against the independent LADN oracle: 22 matched; the ninth entry was retained and malformed bytes after eight caused unexpected rejection. The eighth truncated record was correctly rejected. The [24-row receiver ledger](m-n-ladn-receiver.csv) records before and after observations.
 
 [Run 52685041704](https://github.com/odango-chan/jiesheng-codec/actions/runs/52685041704) (head `a0e435aaf40c01e5bb6fcd4de16a3e07c1151f18`) verifies the isolated bounded-remainder intervention: 24/24 matched, a ninth transmit item was rejected, and the preceding 416-observation ledger still matched exactly after full regression. The policy is configured for this independently bounded occurrence in the test overlay. It is not production Runtime code or evidence of generic resource correctness. The whole supported domain and the other receiver policies remain open.
+
+<a id="n-o-audit"></a>
+
+## N→O: fact ownership and directional observation review
+
+**Status: candidate; not accepted or proved.** Baseline N head 4948bd3150e61ecef4e5890da56c008c1396c11a. Run 52685441240 failed before tests during dependency installation (exit 124), not on a Codec assertion. O experiment commit [2845d330](https://github.com/odango-chan/jiesheng-codec/commit/2845d330e0f7fa9a58d4c1a54d45b8114475c003), [CI #93](https://github.com/odango-chan/jiesheng-codec/actions/runs/52686530844): pending at time of writing. The prior #91 remains the successful N evidence.
+
+### 24 facts
+
+The [24-row ownership ledger](n-o-facts.csv) names the target owner and counterexample or open obligation for every row. One duplicate size is independently present in the fixed-octet delegated rule R-DELEGATED-URSP-CC-ID-VALUE (TS 24.501 figure 9.11.4.38.2). Remove it from the candidate supplementary file and derive it from the unique linked boundary. This yields a 23-fact candidate (205 of 228 inferred, 89.91% reduction), subject to actual CI. The other 21 facts are proposed relocations (19 direct, two with open table/conflict dependencies); the remaining two are support metadata. Physical carrier width does not follow from a SIZE maximum. Do not claim zero supplemental semantics or total minimality.
+
+### All 416 observed differences
+
+The [row-level ledger](n-o-policy-adjudication.csv) retains exact original probe ID, operation, bytes, both observed results, clause and disposition. The wire evidence is extracted from each probe's respective local length, operation and flags. The populations are observations, not independent protocol rules; one probe can have different Decode, Encode and value observations.
+
+| Disposition | Observations | Independent justification / limit |
+|---|---:|---|
+| Operation 6 count contradiction | 360 | 9.11.4.13 operation 6 requires count zero and empty list; invalidity supported, diagnostic priority/offset unresolved. |
+| Modification prefix | 19 | 9.11.4.13 precedence and QFI carrier rules plus note 1; exact bounded prefix, do not assume procedure validity. |
+| Reserved precedence RX | 8 | 4 previous success-to-reject and 4 changed error observations for count zero; numeric value remains representable. No automatic receiver rejection establishes protocol truth. O structural receive preserves value 80; procedure disposition open. |
+| Reserved precedence TX | 4 | Reserved sending exclusion retained as candidate; exact diagnosis is internal. |
+| QFI zero | 4 | Distinguish encoded zero and direction-dependent sending obligation; network sender must not send zero; procedure-level error processing separately scoped. |
+| DL spare | 4 | Two value and two encode differences. Direction determines semantic bit; raw retention separate. |
+| MBS/TMGI extent | 8 | 9.11.4.31 and 24.008 10.5.6.13: 3/6-byte identity and paired 4/16-byte addresses; local successor structurally supported. |
+| MBS destination truncation | 4 | Parent contains one byte less than first complete item; structurally invalid, internal error coordinate pending. |
+| CAG empty ordinary with additional list | 2 | 9.11.3.86 distinct list indicators and 32-bit item widths support structural gain. |
+| CAG both empty | 2 | Note 2 specifies canonical entry length 4 for no allowed identifiers; probe length 6, LCI=1, CAILI=0, ordinary length zero. Receiver disposition not settled from sender obligation. |
+| LADN empty | 1 | 9.11.3.96 permits zero entries; Type-6 occurrence-table minimum in 8.2.7.54.1 needs reconciliation, so IE-level fix is not a complete message-conformance ruling. |
+| **Total** | **416** | Full identity coverage, not unconditional closure. |
+
+Source baseline: [ETSI TS 124 501 V19.6.2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf). Clause bodies accessed through version-labeled mirrors for [QoS](https://itecspec.com/3gpp/24.501/s/9.11.4.13), [CAG](https://itecspec.com/3gpp/24.501/s/9.11.3.86), [MBS](https://itecspec.com/3gpp/24.501/s/9.11.4.31), [TMGI v19.5.0](https://itecspec.com/3gpp/24.008/s/10.5.6.13), [LADN](https://itecspec.com/3gpp/24.501/s/9.11.3.96), [Type-6 occurrence](https://itecspec.com/3gpp/24.501/s/8.2.7.54.1), [general errors](https://itecspec.com/3gpp/24.501/s/7.1) and [UE modification errors](https://itecspec.com/3gpp/24.501/s/6.3.2.4). Official PDF body could not be obtained at this stage. The UE procedure involves session state; the structural engine does not choose its response. A versioned review of receiver-side precedence 80, two CAG cases, Type-6 occurrence lengths, exact diagnostics/resource behavior, external object-set and unsupported boundaries remains required.
+
+O is an isolated Go overlay on the prior cap experiment. It leaves the original 416 gate intact and compares O against the same full corpus and synthetic probes. The O gate requires changes confined to reserved precedence probes, keeps nonzero operation-6 count rejects, checks all eight isolated reserved RX cases, and keeps TX exclusion. This is directional structural policy evidence, not a general permission to accept reserved values. The source snapshots and production code remain unchanged. Full protocol semantic equivalence still requires an independent complete oracle, both directions and resource/error contracts across all supported inputs.

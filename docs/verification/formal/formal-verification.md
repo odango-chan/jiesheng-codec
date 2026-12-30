@@ -184,3 +184,13 @@ PROPOSED. The contract owner is [language](../../design/schema/language-design.m
 - NI-P6 (adapter): preserve public class/field identity, presence and CHOICE; check generated declarations and actual definition targets independently of wire equivalence.
 
 For each obligation record assumptions, supported domain, counterexamples and evidence. Test 0/1/2/8/9 entries, nested truncation and following siblings, opposite directions, and fixed-width children adjacent to variable bounded regions. Use independent versioned standard requirements; the historical Go engine is not the oracle. The 416 observed differences are partitioned in the ledger and do not prove policy correctness. No mechanized proof or Rust refinement result is claimed.
+
+## Single-owner and directional refinement (NI-P7–P9)
+
+PROPOSED. Extends NI-P1–P6 without redefining the [semantic contract](../../design/schema/semantic-contracts.md).
+
+- NI-P7 (T0–T3): for a well-formed source with a unique typed fixed boundary, replacing a duplicate extent by derivation preserves the normalized consumption and provenance. Test missing, conflicting, changed and non-fixed bounds. The old layout must not be an input to the derivation.
+- NI-P8 (T5, T6, T8): prove sender and structural receiver refinements separately against their respective domains. A sender exclusion alone cannot prove receiver rejection. Preserve structural evidence for procedure-level processing. Reserved value, spare normalization, illegal count, and incomplete field are distinct cases.
+- NI-P9 (T1, T3, T7, T8): for each observable mismatch, check structural outcome, value/presence, region end, normalized/raw relation, rejection phase/code/offset, budget consumption and failure atomicity independently. A count contradiction can justify invalidity without proving error priority. Test co-invalid cases, following siblings, exact and short budgets, and omitted versus explicitly zero carriers.
+
+The [416-row ledger](../../validation/nas/n-o-policy-adjudication.csv) provides finite witnesses and unresolved conditions. It does not prove receiver procedure conformance, diagnostic equivalence, total domain equality or implementation refinement. A successful CI is necessary evidence for this POC but not proof completion.

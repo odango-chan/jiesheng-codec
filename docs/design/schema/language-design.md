@@ -337,3 +337,11 @@ Derive the entry set and occurrence bindings from message framing, list element 
 Retain an explicit typed fact where the source does not uniquely determine the wire effect: nonlocal length carrier, shared selector octet, non-default length width, tagged dispatch, lookahead, explicit expansion, exceptional presence, unsupported or delegated domain. These are candidate semantic facts, not a requirement to retain their old spellings. Never infer sender or receiver policy from SIZE alone.
 
 See [the full NAS M→N inventory](../../validation/nas/nas-schema-mapping.md#m-n-audit). This is PROPOSED; the number of generated plans is not the number of author-written declarations.
+
+## Redundant facts versus missing semantics (candidate O)
+
+PROPOSED. X.680 (2021) clauses 49 and 51 constrain abstract values and component presence; X.682 describes table/component relations; X.692 separates encoding controls. These are conceptual precedents, not a claim that NAS uses BER/PER/ECN. See [X.680](https://www.itu.int/rec/T-REC-X.680-202102-I/en), [X.682](https://www.itu.int/rec/T-REC-X.682-202102-I/en), [X.692](https://www.itu.int/rec/T-REC-X.692-202102-I/en).
+
+A semantic fact has one authoring owner. Use SIZE for abstract extent with an explicit unit, typed LENGTH/COUNT for measurements, and a selector object set for type and framing. Put the physical carrier width, bit ownership and tag representation in encoding rules. A numerical range does not determine the width of its carrier. Two encodings of the same subtype may have different widths. A selector key range does not determine whether the key is supplied by a sibling or a new wire octet.
+
+Distinguish derivation from relocation. Remove a supplementary fact only if independent existing inputs uniquely determine it. Preserve support status until the corresponding boundary and domain are proved. Do not remove a declarative predicate when optimizing its execution schedule. The [N→O fact ledger](../../validation/nas/n-o-facts.csv) proposes one actual duplicate removal and 21 relocations (two with open dependencies), plus two retained support facts. No new free-form layout language is proposed.
