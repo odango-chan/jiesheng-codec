@@ -109,6 +109,9 @@ jobs:
           go build -o ../comparew ./cmd/comparew
           JOINT=1 JOINTFILE=../G/gen/joint-probes.csv ../comparew ../R/gen/all.pb ../I/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../probes.log
           grep '^JOINT-RG' ../probes.log
+          /usr/bin/python3 -u "../../$P/trial_i.py" ..
+          JOINT=1 JOINTFILE=../I/gen/i.csv ../comparew ../R/gen/all.pb ../I/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../i.log
+          grep -E '^(OBS (tail U-0-[01]-|aa-edge U-|q-edge U-)|I-|JOINT-RG)' ../i.log
           grep -q '^OBS control 10 exact' ../probes.log
           grep -q '^OBS epco D-35-2-4 D-INVALID_LENGTH' ../probes.log
           awk '/^OBS /{split($4,a,"/");print $2,a[1]}' ../probes.log | sort | uniq -c
@@ -194,6 +197,8 @@ jobs:
           name: joint-results
           path: |
             trial/probes.log
+            trial/i.log
+            trial/I/gen/*.csv
             trial/necessary.log
             trial/tx.log
             trial/disposition.csv

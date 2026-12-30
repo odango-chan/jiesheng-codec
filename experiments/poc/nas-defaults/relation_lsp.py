@@ -175,7 +175,7 @@ def buf(root,k):
         c.opens(p,'protobuf')
         lib=path/'nas_compact.proto'
         for i,line in enumerate(cache[p]):
-            m=re.search(r'key: (\w+)',line)
+            m=re.search(r'key: ([A-Za-z_]\w*)',line)
             if m: exact('row',m,lib,'  enum Key {')
         assert counts['row-hit']==833 and counts['symbol-hit']==0
     c.close()
