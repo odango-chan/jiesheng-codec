@@ -24,7 +24,8 @@ for mode in ['pairs']:
     print('N-VARIANT',mode,changes)
     (g/(mode+'.pb')).write_bytes(ds.SerializeToString())
 ds=load()
-widths={'source_ipv4_address':4,'destination_ipv4_address':4,'source_ipv6_address':16,'destination_ipv6_address':16,'mbs_start_time':6,'mbs_backoff_timer':1}
+widths={key.split('.')[1]:int(value) for key,value in (line.split() for line in Path(__file__).with_name('widths_n.in').read_text().splitlines())}
+assert len(widths)==6
 for f in messages(ds)['ReceivedMbsInformation'].field:
     if f.name in widths:
         a=f.options.Extensions[n.nas]

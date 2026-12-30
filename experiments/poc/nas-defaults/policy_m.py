@@ -5,8 +5,8 @@ import sys,csv,json
 gen=Path('../T/gen').resolve()
 sys.path.insert(0,str(gen))
 from nascodec.v1 import nas_options_pb2 as n
-ds=FileDescriptorSet.FromString((gen/'width.pb').read_bytes())
-changes=json.loads((gen/'rel.json').read_text())
+ds=FileDescriptorSet.FromString((gen/'mbs.pb').read_bytes())
+changes=json.loads((gen/'mbs.json').read_text())
 changed=[]
 for fd in ds.file:
     for m in fd.message_type:

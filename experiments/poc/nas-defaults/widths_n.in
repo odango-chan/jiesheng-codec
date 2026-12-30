@@ -1,0 +1,6 @@
+ReceivedMbsInformation.source_ipv4_address 4
+ReceivedMbsInformation.destination_ipv4_address 4
+ReceivedMbsInformation.source_ipv6_address 16
+ReceivedMbsInformation.destination_ipv6_address 16
+ReceivedMbsInformation.mbs_start_time 6
+ReceivedMbsInformation.mbs_backoff_timer 1

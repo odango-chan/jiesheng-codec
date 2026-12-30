@@ -79,6 +79,7 @@ jobs:
             trial/M/gen/plan.json
             trial/L/*.in
             experiments/poc/nas-defaults/widths.in
+            experiments/poc/nas-defaults/widths_n.in
             trial/L/gen/*.csv
             trial/I/gen/*.csv
             trial/J/gen/*.csv
@@ -232,7 +233,9 @@ jobs:
           grep -q '^JOINT-RG 526 map\[joint-encode-exact:14 joint-encode-ok:14 joint-ok:14 joint-reject:512\]' ../mbs.log
           /usr/bin/python3 -u "../../$P/policy_m.py"
           go build -overlay=../T/gen/policy.json -o ../m-policy ./cmd/comparew
-          for file in ../I/gen/i.csv ../J/gen/frames.csv; do
+          DELTA=compare ../m-policy ../T/gen/policy.pb ../T/gen/policy.pb "${args[@]}" > ../combined.log
+          grep '^L-DIFF' ../combined.log | sed 's/L-DIFF/N-COMBINED/'
+          for file in ../I/gen/i.csv ../J/gen/frames.csv ../M/gen/tmgi.csv; do
             JOINT=1 JOINTFILE="$file" ../m-policy ../T/gen/policy.pb ../T/gen/policy.pb ../corpus/testdata/nas-codec/samples.csv > "../$(basename "$file").policy"
             grep -E '^OBS (qos6 |cag |tail [UD]-[01]-0-|q-edge )|^JOINT-RG' "../$(basename "$file").policy" | sed 's/^/M-POLICY /'
           done
@@ -243,6 +246,8 @@ jobs:
           grep -q '^OBS tail D-0-0-0141 changed-' ../i.csv.policy
           test "$(grep -c '^OBS qos6 .* exact' ../frames.csv.policy)" -eq 3
           test "$(grep -c '^OBS cag 12-0-.* exact' ../frames.csv.policy)" -eq 2
+          grep -Fq 'JOINT-RG 103 map[joint-encode-exact:77 joint-encode-ok:77 joint-ok:77 joint-reject:26]' ../frames.csv.policy
+          grep -Fq 'JOINT-RG 526 map[joint-encode-exact:14 joint-encode-ok:14 joint-ok:14 joint-reject:512]' ../tmgi.csv.policy
           for kind in J; do
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
@@ -321,6 +326,7 @@ jobs:
             trial/mt.log
             trial/tmgi.log
             trial/mbs.log
+            trial/combined.log
             trial/pairs.log
             trial/paired.log
             trial/*.policy
