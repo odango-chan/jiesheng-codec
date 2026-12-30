@@ -63,7 +63,7 @@ jobs:
           ' "$ts"
           done
           curl -fsSL --max-time 75 --retry 2 'https://www.etsi.org/deliver/etsi_ts/124100_124199/124193/19.05.00_60/ts_124193v190500p.pdf' -o "$RUNNER_TEMP/24193.pdf"
-          sha256sum "$RUNNER_TEMP/24193.pdf"
+          echo "36c7a84afdfff7244a1082d11f3ddfc1228ed4801f7f4e3f48a3a850f13bbb94  $RUNNER_TEMP/24193.pdf" | sha256sum -c -
           python3 - "$RUNNER_TEMP" <<'PY'
           import sys,re,subprocess
           def norm(s):return re.sub('[^a-z0-9]','',s.lower())
@@ -75,9 +75,12 @@ jobs:
                   print('Q-source',paper,term,hits[-15:])
                   assert hits,term
               if paper=='24501':
-                  for i,t in enumerate(pp):
-                      if 'uepolicy' in t and 'proceduretransactionidentity' in t:
-                          print('Q-PTI',i+1,[s.strip()[:96] for s in pages[i].splitlines() if re.search('^D\\.|transaction identity|message type',s,re.I)][:7])
+                  for i in (1189,874,875,876,778,779):
+                      t=" ".join(pages[i-1].split())
+                      for pat in ('too short to contain','service-level-AA container is','unforeseen IE','unknown IE','syntactically incorrect optional','IEI IE','IEI Information','comprehension required'):
+                          j=t.lower().find(pat.lower())
+                          if j>=0:print('Q-context', i, t[j:j+290])
+                  assert all('proceduretransactionidentity' in pp[i-1] for i in (1170,1171,1172))
           PY
   relations:
     runs-on: ubuntu-24.04
