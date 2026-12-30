@@ -604,7 +604,7 @@ Completeness is not claimed outside the frozen supported Runtime Profile, well-f
 <a id="independent-domains"></a>
 ### 5.4 Protocol and source input domains
 
-**Proposed · 2026-12-30.** Let Γ fix the reviewed protocol edition, applicable references and decisions, role, entry, promised scope, interface and delegation boundaries. Γ denotes the protocol specification of [#35](https://github.com/odango-chan/jiesheng-codec/pull/35). P here always denotes the Runtime Profile. Direction d ranges over Encode and Decode. Fix Γ before evaluating a candidate S. Both sides use the mathematical objects and units of §1 and derive their constraints independently.
+**Proposed · 2026-12-30.** Let Γ fix the reviewed protocol edition, applicable references and decisions, role, entry, promised scope, interface and delegation boundaries. Γ denotes the protocol specification of [#35](../../verification/formal/reviews/PROOF-OUTLINE-2026-12-30.md). P here always denotes the Runtime Profile. Direction d ranges over Encode and Decode. Fix Γ before evaluating a candidate S. Both sides use the mathematical objects and units of §1 and derive their constraints independently.
 
 | Direction | Protocol candidates UΓ(d) | Source candidates Uₛ(d) |
 |---|---|---|
@@ -1033,7 +1033,7 @@ This is a crucial separation:
 <a id="execution-adequacy"></a>
 ### 16.3 Per-input completeness and deterministic execution
 
-**Proposed · 2026-12-30.** Apply [the per-input principle from #28](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/design/schema/semantic-contracts.md#execution-adequacy) with the A6 and A7 distinction in [#35](https://github.com/odango-chan/jiesheng-codec/pull/35). The previous formulas required an execution for each PlanEnc or PlanDec result. If one input allows A and B while execution always produces A, the former obligation for B fails with ample budget. V1 checks each call.
+**Proposed · 2026-12-30.** Apply [the per-input principle from #28](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/design/schema/semantic-contracts.md#execution-adequacy) with the A6 and A7 distinction in [#35](../../verification/formal/reviews/PROOF-OUTLINE-2026-12-30.md). The previous formulas required an execution for each PlanEnc or PlanDec result. If one input allows A and B while execution always produces A, the former obligation for B fails with ample budget. V1 checks each call.
 
 **Fixed parameters.** Fix P, a well-formed D, bindings and cost version. Direction d is Encode or Decode. Input u includes the agreed entry, value or bounded wire, caller-controlled choices and their presence. Use only legitimately derived C. Prove the claims for each conforming delegate environment under matching interaction assumptions and responses. With variable external responses, uniqueness is conditional on fixed responses. No future response may be anticipated and callers supply no Context.
 

@@ -16,7 +16,7 @@ Go 仅作为参考和差分测试目标。它不是形式化规格，也不定�
 <a id="joint-adequacy-review"></a>
 ### 证明思路与审计结论
 
-按 [#35 定稿](https://github.com/odango-chan/jiesheng-codec/blob/4baa4cb3113a393439c9baf6a839e8092ff7b0a4/docs/verification/formal/reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md) 组织。**本次提出适用于各协议的证明义务。** [语义合同 §5.4–§5.5](../../design/schema/semantic-contracts.zh-CN.md#independent-domains) 唯一定义两侧输入、结果和覆盖关系。
+按 [#35 定稿](reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md) 组织。**本次提出适用于各协议的证明义务。** [语义合同 §5.4–§5.5](../../design/schema/semantic-contracts.zh-CN.md#independent-domains) 唯一定义两侧输入、结果和覆盖关系。
 
 **旧前提为何不够。** 假设条文要求接收 A、B。声明只接收 A，引擎忠实实现该声明。语义合同 §16.5 的 WireAdmissible 只有 A，§5.3 的源端完备性成立。A4 仍在 B 上失败。若 B 没有源表示、没有推导、被错误拒绝，分别违反表示非空、结果非空、结果包含。反过来，声明多接受禁止的 C，也违反包含。编译保持和往返均无法补足这项检查。
 

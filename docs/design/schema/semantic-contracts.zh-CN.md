@@ -633,7 +633,7 @@ WireAdmissible(P,S,C,B) ∧ Enoughσ(Decode,B,Q)
 <a id="independent-domains"></a>
 ### 5.4 协议输入域和源输入域
 
-**提案 · 2026-12-30。** 令 Γ 表示经评审的协议版本、适用引用与裁决、角色、入口、支持承诺、接口和委托边界。Γ 对应 [#35](https://github.com/odango-chan/jiesheng-codec/pull/35) 中的协议规格。本文的 P 始终指 Runtime Profile。方向 d 分别取 Encode、Decode。先固定 Γ，再评估候选 S。两侧共用 §1 的数学对象和单位，各自确定约束。
+**提案 · 2026-12-30。** 令 Γ 表示经评审的协议版本、适用引用与裁决、角色、入口、支持承诺、接口和委托边界。Γ 对应 [#35](../../verification/formal/reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md) 中的协议规格。本文的 P 始终指 Runtime Profile。方向 d 分别取 Encode、Decode。先固定 Γ，再评估候选 S。两侧共用 §1 的数学对象和单位，各自确定约束。
 
 | 方向 | 协议侧候选输入 UΓ(d) | 源侧候选输入 Uₛ(d) |
 |---|---|---|
@@ -1068,7 +1068,7 @@ MeaningPlan(P,D) 包含 Wire Send/Receive、Load/Send/Receive Reject 和 Resourc
 <a id="execution-adequacy"></a>
 ### 16.3 逐输入完备性与确定性执行
 
-**提案 · 2026-12-30。** 采用 [#28 的逐输入原则](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/design/schema/semantic-contracts.zh-CN.md#execution-adequacy)，按 [#35](https://github.com/odango-chan/jiesheng-codec/pull/35) 区分 A6 与 A7。旧公式对每个 PlanEnc 或 PlanDec 结果要求存在执行。若同一输入允许 A 和 B，而执行器固定产生 A，旧式在预算充足时对 B 为假。V1 采用按调用检查的合同。
+**提案 · 2026-12-30。** 采用 [#28 的逐输入原则](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/design/schema/semantic-contracts.zh-CN.md#execution-adequacy)，按 [#35](../../verification/formal/reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md) 区分 A6 与 A7。旧公式对每个 PlanEnc 或 PlanDec 结果要求存在执行。若同一输入允许 A 和 B，而执行器固定产生 A，旧式在预算充足时对 B 为假。V1 采用按调用检查的合同。
 
 **固定什么。** 固定 P、良构计划 D、绑定及成本版本。方向 d 为 Encode 或 Decode。输入 u 包含约定入口、值或有界线缆、调用方有权指定的选择及相应存在性。只使用合法派生的 C。对每个合规委托环境分别证明，比较时保持相同的交互前提和响应。若外部响应可变，唯一性只对固定响应成立。不能预知未来响应或要求调用方提供 Context。
 

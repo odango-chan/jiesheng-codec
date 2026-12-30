@@ -10,7 +10,9 @@
 
 [Plan §2.1](../formal-verification.md#coverage-proof) · [方案 §2.1](../formal-verification.zh-CN.md#coverage-proof) · [Contract §5.5](../../../design/schema/semantic-contracts.md#domain-coverage) · [合同 §5.5](../../../design/schema/semantic-contracts.zh-CN.md#domain-coverage)
 
-**Proposed / 提案 · #35 at 4baa4cb3.** Track each claim by layer, scope and serial, retaining its original source key. No new serials allocated. / 按层次、范围和流水号追踪命题，保留原来源键。本次不分配新号。
+[Final outline](../reviews/PROOF-OUTLINE-2026-12-30.md) · [定稿](../reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md) · [#35 · 4baa4cb3](https://github.com/odango-chan/jiesheng-codec/commit/4baa4cb3113a393439c9baf6a839e8092ff7b0a4) · [dev · 11cf2aaa](https://github.com/odango-chan/jiesheng-codec/commit/11cf2aaaed8eb8f92fb4eea6c1fafafdf0534f4e)
+
+**Proposed routing / 归属提案。** Track each claim by layer, scope and serial, retaining its original source key. No new serials allocated. / 按层次、范围和流水号追踪命题，保留原来源键。本次不分配新号。
 
 | Current responsibility / 当前归属 | Evidence and limits / 证据及边界 |
 |---|---|

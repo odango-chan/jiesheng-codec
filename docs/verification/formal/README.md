@@ -4,7 +4,7 @@
 
 This directory owns the method for proving properties of the generic Codec design. It does not redefine constructors or runtime semantics. Formal obligation discovery proceeds concurrently with Language and Rust implementation design; see the [Language–Rust–formal assurance crosswalk](../../design/schema/language-implementation-proof.md).
 
-[A0–A8 proof plan](formal-verification.md#assurance-layers) · [Input coverage](formal-verification.md#coverage-proof) · [Compilation and refinement](formal-verification.md#choice-proof) · [Existing obligations](traceability/TRACEABILITY.md#assurance-map)
+[Final proof outline](reviews/PROOF-OUTLINE-2026-12-30.md) · [A0–A8 proof plan](formal-verification.md#assurance-layers) · [Input coverage](formal-verification.md#coverage-proof) · [Compilation and refinement](formal-verification.md#choice-proof) · [Existing obligations](traceability/TRACEABILITY.md#assurance-map)
 
 ## Reading order
 

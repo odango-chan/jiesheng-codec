@@ -16,7 +16,7 @@ Go is a reference and differential-test target only. It is not the formal specif
 <a id="joint-adequacy-review"></a>
 ### Proof outline and audit finding
 
-Follow the [final outline in #35](https://github.com/odango-chan/jiesheng-codec/blob/4baa4cb3113a393439c9baf6a839e8092ff7b0a4/docs/verification/formal/reviews/PROOF-OUTLINE-2026-12-30.md). **These are proposed cross-protocol obligations.** [Semantic Contracts §§5.4–5.5](../../design/schema/semantic-contracts.md#independent-domains) alone defines the inputs, outcomes and coverage relation.
+Follow the [final outline in #35](reviews/PROOF-OUTLINE-2026-12-30.md). **These are proposed cross-protocol obligations.** [Semantic Contracts §§5.4–5.5](../../design/schema/semantic-contracts.md#independent-domains) alone defines the inputs, outcomes and coverage relation.
 
 **Why the old premise falls short.** Suppose the standard requires receiving A and B. A declaration accepts only A and the engine implements it faithfully. WireAdmissible in Semantic Contracts §16.5 contains just A, so §5.3 source completeness holds. A4 still fails on B. A missing representation, no derivation and a wrong rejection violate representation coverage, nonempty outcomes and inclusion respectively. Conversely, accepting a prohibited C also violates inclusion. Compilation preservation and round trips cannot supply this check.
 
