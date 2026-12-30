@@ -52,6 +52,8 @@ assert len(fields)==1930
 lens={ref(r.length_derivation.length_field):r for r in rr if r.HasField('length_derivation')}
 counts={ref(r.count.list_field):r.id for r in rr if r.HasField('count')}
 guards={ref(b.field):r.id for r in rr for b in r.condition.bindings}
+pred={ref(b.field):(b.scope,b.presence_relation,b.expression.SerializeToString(deterministic=True)) for r in rr for b in r.condition.bindings}
+def predkey(o,k):return pred.get((o,k),('choice',k))
 def group(o,f):
     return msgs[o].oneof_decl[f.oneof_index].name if f.HasField('oneof_index') and not f.proto3_optional else ''
 def roles(o):
@@ -119,20 +121,26 @@ def migrate():
         split={group(o,f) for f in msgs[o].field if group(o,f) and f.name in keys}
         for g in split:facts.append(o+'.'+g+' expand')
         assert [k for k,f in seq(o,split)]==[s.field for s,g in items if s.field and kind(s)!='DISCRIMINATOR_OCTET'],o
+        prev=None
         for s,g in items:
+            if kind(s)=='CONDITIONAL_BLOCK':
+                pending=True;continue
             k=s.field
             if not k:continue
             site=o+'.'+k+' '
             t=kind(s)
             if t=='DISCRIMINATOR_OCTET':facts.append(site+'tag8');continue
             f=fields.get((o,k))
+            if g and prev and prev[0]==g and (prev[1]==predkey(o,k))==pending:
+                facts.append(site+(' separate' if pending else ' joint'))
+            pending=False;prev=(g,predkey(o,k))
             if s.shares_discriminator_octet:facts.append(site+'shared')
             if s.octets:facts.append(site+'size '+str(s.octets))
             if default_guard(o,k,f)!=g:facts.append(site+'guard '+(g or '-'))
             if s.length_from_field!=default_source(o,k):facts.append(site+'from '+(s.length_from_field or '-'))
             if t=='LENGTH_FIELD':
                 v=n.NasLengthIndicator.Name(s.length_width).removeprefix('NAS_LENGTH_INDICATOR_') if s.length_width else ''
-                if v!=default_length(o,k):facts.append(site+'width '+(v or '-'))
+                if v and v!=default_length(o,k):facts.append(site+'width '+(v or '-'))
             elif (o,k) in lens:facts.append(site+'scalar')
             if f and f.type_name and not repeat(f) and f.type==f.TYPE_MESSAGE:
                 default=short(f.type_name) in layout
@@ -178,9 +186,10 @@ def generate(props):
         for key,f in seq(o,split):
             site=o+'.'+key
             g=get(site,'guard',default_guard(o,key,f))
-            if g!=last and g:
+            sig=(g,predkey(o,key))
+            if g and (not last or g!=last[0] or get(site,'separate') or (sig!=last and not get(site,'joint'))):
                 b=add(el.steps,'CONDITIONAL_BLOCK');b.condition_rule_id=g;nested=b.steps
-            last=g
+            last=sig
             dest=nested if g else el.steps
             if f is None:
                 if get(site,'tag8'):add(dest,'DISCRIMINATOR_OCTET',key).octets=1
@@ -227,7 +236,7 @@ def test_backend(plan,publish,tags):
     write_registry(T,s[:i]+''.join(blocks)+s[i:])
     compile_j(T)
 def shapes(plan):
-    return {o:[(kind(s),s.field,g,s.length_width,s.length_derivation_rule_id,s.element_layout_rule_id,
+    return {o:[(kind(s),s.field,g,s.length_width or (n.NasLengthIndicator.Value('NAS_LENGTH_INDICATOR_'+default_length(o,s.field)) if s.length_derivation_rule_id and default_length(o,s.field) else 0),s.length_derivation_rule_id,s.element_layout_rule_id,
             s.count_rule_id,s.termination,list(s.terminator_values),s.terminator_width_octets,
             s.length_from_field,s.shares_discriminator_octet,s.octets,s.delegation_rule_id) for s,g in flat(r.element_layout.steps)]
         for o,r in plan.items()}
@@ -283,7 +292,27 @@ def verify():
     assert p==q,[k for k in p if p[k]!=q.get(k)][:10]
     assert stubs(M)==stubs(L)==stubs(T)
     print('M-EQUAL',len(stubs(M)),len(norm),len(x),sum(map(len,x.values())))
-    shutil.copyfile(L/'gen/streams.json',T/'gen/streams.json')
+    tm={P+m.name:m for fd in b.file if fd.name in files for m in fd.message_type}
+    layouts={P+o:[s.field for s,g in flat(r.element_layout.steps) if s.field] for o,r in new.items()}
+    out=T/'gen'
+    def stream(owner,m):
+        fs={f.name:f for f in m.field}
+        seq=layouts.get(owner,list(fs))
+        prev=None;unit=[]
+        for key in seq:
+            if key not in fs:prev=None;unit.append([key]);continue
+            f=fs[key];a=f.options.Extensions[n.nas]
+            if f.HasField('oneof_index') and not f.proto3_optional:
+                group=m.oneof_decl[f.oneof_index].name
+                if not unit or unit[-1]!=[group]:unit.append([group])
+                prev=None;continue
+            start=(a.bit_octet-1)*8+8-a.bit_msb if a.bit_octet and a.bit_width else None
+            if start is not None and start==prev and start%8:unit[-1].append(key)
+            else:unit.append([key])
+            prev=start+a.bit_width if start is not None else None
+        return ['|'.join(x) for x in unit]
+    streams={name.split('.')[-1]:stream(name,m) for name,m in tm.items()}
+    (out/'streams.json').write_text(json.dumps(streams))
     rows=[['owner','status','steps','clause','sequence']]
     for o,r in old.items():
         clause=re.search(r'clause ([0-9A-Za-z.]+)',r.spec_ref)[1]

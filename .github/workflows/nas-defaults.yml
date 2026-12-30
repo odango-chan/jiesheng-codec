@@ -209,6 +209,12 @@ jobs:
           DELTA=record ../rel ../L/gen/width.pb ../L/gen/width.pb "${args[@]}" > ../ml.log
           DELTA=compare ../rel ../T/gen/width.pb ../T/gen/width.pb "${args[@]}" > ../mt.log
           grep '^L-DIFF' ../mt.log | sed 's/L-DIFF/M-DIFF/'
+          /usr/bin/python3 -u "../../$P/policy_m.py"
+          go build -overlay=../T/gen/policy.json -o ../m-policy ./cmd/comparew
+          for file in ../I/gen/i.csv ../J/gen/frames.csv; do
+            JOINT=1 JOINTFILE="$file" ../m-policy ../T/gen/policy.pb ../T/gen/policy.pb ../corpus/testdata/nas-codec/samples.csv > "../$(basename "$file").policy"
+            grep -E '^OBS (qos6 |cag |tail [UD]-[01]-0-|q-edge )|^JOINT-RG' "../$(basename "$file").policy" | sed 's/^/M-POLICY /'
+          done
           for kind in J; do
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
