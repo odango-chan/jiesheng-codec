@@ -363,7 +363,7 @@ PlanNode :=
 
 ```text
 TailEdge = (site, PlanNode)
-CheckOp = ScalarTest | AtMostOne | AdjacentPairs | FollowedBy | Threshold
+CheckOp = ScalarTest | ComponentsTest | AtMostOne | AdjacentPairs | FollowedBy | Threshold
 RepeatSpec = (stop, minimum, occurrencePolicy, terminalPolicy)
 stop = FixedCount | DerivedCount | RegionExhaustion | ExplicitTerminator
 occurrencePolicy = Strict(limits) | Classified(frame, ranks, events)
@@ -552,6 +552,8 @@ Encode 独立计量所选子项和声明的发送余部。按 BoundarySpec 确�
 
 - 对共享回读槽，`OutputOnly` 在任何取值下均给出 `H[p] = Absent`。不访问其取值器。封闭的输入记录没有这个可写键。试图加入该键属于结构错误，即使值相等。
 - `Checked` 将缺失映射为无断言，将每次显式赋值含零映射为类型化断言。必须有独立的存在性证据。无法观察存在性属于绑定缺陷。无法表示该区别的绑定在 [Load](compilation-design.zh-CN.md#ld-v) 拒绝。
+
+带版本的库只可在合同允许零与省略等价的隐式无符号标量或非负枚举槽绑定 **ImplicitAssertion**。读取零映射到 H[p] = Absent，其他可表示的 n 映射到 Present(n)。这是值约定，不能凭空获得存在性。必须有独立常量或推导，沿用下方一致性表。若须能断言零、已有存在性或会丢失选择，则 Load 拒绝这种绑定。常量直接给出 M。接收按自身域和恢复规则保留观察载体。原生 DERIVE 仍用原有模式。
 
 只从发送分支计算 `M(X,p)`。结果为非活动、活动且可表示的值 m，或类型化失败。长度适用 §4.4，计数适用 §4.7.2。若二者绑定同一列表，先检查计数再检查外层长度。非活动时没有线缆槽。活动的零仍拥有规定的位。
 
@@ -1080,7 +1082,7 @@ Cut(t,Q) = full(t)                 if J(t,Q) = ∅
          = denied(t,min J(t,Q),Q)    otherwise
 ```
 
-逐维按 §7 的单位比较并取最大值。denied 使用当前 Q。site 取 j 执行前的阶段、路径和偏移。dim 按固定诊断顺序取 req(t,j) 超过 Q 的首个维度。usage(t,i) 为 (Uᵢ,Hᵢ)。exit 包含 §5.5 所需观察和诊断。publication 是已发布结果，失败时为空。拒付不执行 j，按 §6.3 回退到调用入口帧。提前计入撤销工作，或证明它无须追加扣费。若成本、优先级或撤销规则尚未确定，对应义务保持开放。
+逐维按 §7 的单位比较并取最大值。denied 使用当前 Q。site 保留 j 执行前 §6.1 的诊断身份，包括阶段、带索引路径、稳定所有者和来源出现项、执行相位、适用的行号及测试序号、有定义的偏移。相同游标上的两个拒付仍可区分。dim 按固定诊断顺序取 req(t,j) 超过 Q 的首个维度。usage(t,i) 为 (Uᵢ,Hᵢ)。exit 包含 §5.5 所需观察和诊断。publication 是已发布结果，失败时为空。拒付不执行 j，按 §6.3 回退到调用入口帧。提前计入撤销工作，或证明它无须追加扣费。若成本、优先级或撤销规则尚未确定，对应义务保持开放。
 
 ```text
 Enoughσ,e(c,Q) ≡ Total(∞,c) ∧ Tr(c) ≠ ∅
@@ -1637,3 +1639,5 @@ T2–T4 支撑构造语义与组合。T0、T1 核对加载保持与拒绝。T8 �
 令 E 为声明到 §§3–4 类型化参数的带版本[部分展开](compilation-design.zh-CN.md#protocol-expand)。歧义或必要证据缺失在发布前拒绝。成功时，各方向声明关系取 E 的对应关系并恢复来源。协议义务仍按 §§5.4–5.5 与独立域比较。
 
 已启用的 [SEND](type-system.zh-CN.md) 收窄在子项完成固有检查后、返回父项前增加局部发送退出谓词。按源码顺序，在尝试每行和每个测试前收费。行内依次按列表顺序检查 present、absent，再检查选择码、clear、下限、上限和首八位组。遇到首个假测试或真行时短路。无匹配行在使用处产生终止性发送约束失败。无行不增加操作。按 §16.3 预算拒付优先。接收不增加此谓词和费用。不得把这项变化当作旧发送域的保持性定理。
+
+**ComponentsTest** 是封闭的 C2 ExitCheck。每个使用点将 SEND 绑定为有限行向量，投影类型见类型合同。操作数为 X 中已完成的直接子槽。读取仅包括存在性、对象枚举编号、布尔值、逻辑投影项数、存储八位组数和首个存储八位组。所需成员缺席或读取空串首项时，该测试为假。事实尚不可得是调度缺陷。禁止线缆探测、用户回调、列表扫描和嵌套程序。每次尝试行和每次尝试谓词均按 §7 绑定的资源向量与出现身份，在读取前预扣一次逻辑访问。无匹配时按通常的 C2 约束失败回退。例中每次收费一单位，第一行首测失败，预算为二时第二行预扣失败。两行边界相同，合并查找仍须指明第二行。

@@ -98,7 +98,7 @@ def library():
     b, c = tail.split('}', 1)
     b = re.sub(r'(?m)^  NasIePresence presence = 5;', '  reserved 5;', b)
     b = re.sub(r'(?m)^  (Nas\w+ \w+ = \d+;)', r'  optional \1', b)
-    src = a + 'message Component {' + b + '}' + c
+    src = a + 'message Component {\n  optional bool utf8 = 41;' + b + '}' + c
     src = src.replace(
         'NAS_WIRE_ROLE_OPTIONAL_IE = 4;', 'NAS_WIRE_ROLE_OPTIONAL_IE = 4;\n  EPD = 5;\n  MESSAGE_CODE = 6;\n  PLAIN = 7;')
     src = src.replace('uint32 message_type_code = 5;', 'optional uint32 message_type_code = 5;')
@@ -223,11 +223,13 @@ def component(a, pos, ie, new, trace, key, index):
             x.wire_role = new.MESSAGE_CODE
         elif name == 'security_header_type' and owner != 'SecurityProtected5gsNasMessage':
             x.wire_role = new.PLAIN
-    for key, value in defaults(x, pos, ie, key, index).items():
-        if x.HasField(key) and getattr(x, key) == value:
-            x.ClearField(key)
-        elif key == 'repetition' and not x.HasField(key):
+    for fact, value in defaults(x, pos, ie, key, index).items():
+        if x.HasField(fact) and getattr(x, fact) == value:
+            x.ClearField(fact)
+        elif fact == 'repetition' and not x.HasField(fact):
             x.repetition = 0
+    if key == 'ca.protocol.nas.v1.ServiceLevelDeviceId.device_id':
+        x.utf8 = True
     text = plain(x)
     if not text and not a.presence:
         return ''
@@ -274,7 +276,10 @@ def expand(options, pos, ie, new, old, trace, key, index):
     tag, x = hits[0]
     if x.HasField('format') and (not tag or not x.format):
         raise ValueError('unclassified or empty format')
-    a = old.NasFieldMetadata.FromString(x.SerializeToString())
+    payload = new.Component()
+    payload.CopyFrom(x)
+    payload.ClearField('utf8')
+    a = old.NasFieldMetadata.FromString(payload.SerializeToString())
     a.presence = tag
     for key, value in defaults(x, pos, ie, key, index).items():
         if not x.HasField(key):
@@ -418,6 +423,8 @@ def verify(src, dst, old, new, trace):
                 metrics[m.name][1] += sum(len(row.ListFields()) for row in rows)
                 dd.options.ClearExtension(new.SEND)
                 ext, short = next(((k,v) for k,v in dd.options.ListFields() if k.is_extension), (None, new.Component()))
+                assert short.utf8 == (d.type == d.TYPE_STRING)
+                assert not short.HasField('utf8') or short.utf8
                 tags[ext.name if ext else 'bare'] += 1
                 if owner in roots:
                     assert short.HasField('format') or short.decoder_only
@@ -487,7 +494,8 @@ def main(out):
         for m in f.message_type:
             if m.options.HasExtension(old.nas_message):
                 write(pkg/'entry'/(m.name+'.proto'), 'syntax = "proto3";\npackage '+f.package+';\n'
-                      'import "core/options.proto";\nimport public "'+f.name+'";\nimport public "nas_rules.proto";\n'
+                      'import "core/options.proto";\nimport public "nas_5gmm.proto";\n'
+                      'import public "nas_5gsm.proto";\nimport public "nas_rules.proto";\n'
                       'option (codec.PROFILE) = {VERSION:"RC1" ROOT:".'+f.package+'.'+m.name+'" RESTRICTED:true};\n')
     names = sorted(p.relative_to(pkg).as_posix() for p in pkg.rglob('*.proto'))
     target = compile_set([pkg], names, out, 'python')

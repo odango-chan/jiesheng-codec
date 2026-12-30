@@ -10,6 +10,8 @@
 - A3-COMMON-001 / A4-NAS-001 / A4-COMMON-008 · Recheck SEND as a local exit, each changed domain independently and every restricted alternative. Equal length does not authorize a different identity. Actual instance conformance remains open. / 复查局部退出 SEND，各变化域和受限分支独立核对。等长不授权另一身份。实际实例符合性待查。
 - A6-COMMON-003 / A7-COMMON-011 / A8-COMMON-004 · Compare traces before optimizing away defaults or indexing tests. Keep first unpaid event, scope and all caller observations. Generated classes alone leave these obligations open. / 消除缺省或索引测试前比较轨迹。保持首个拒付、作用域和所有调用方观察。仅有生成类不能关闭这些义务。
 
+- A4-COMMON-008 / A5-COMMON-001 / A6-COMMON-003 / A8-COMMON-004 · Review delta from 5b69e58. Verify each root closure separately. Preserve the zero equivalence class only for ImplicitAssertion. Check strict UTF-8 octets, selected failure sites and ComponentsTest ordinals at each cut. These checks leave proof and production behavior open. / 自 5b69e58 的复核修订。逐根验证闭包。仅对 ImplicitAssertion 保持零等价类。每次截断均核验严格 UTF-8 八位组、选定失败位置及 ComponentsTest 序号。证明和生产行为仍待核对。
+
 ## #6 · RC1 applicability / RC1 适用性
 
 [Matrix](../../../design/generic-codec/grammar-coverage.md#support) · [矩阵](../../../design/generic-codec/grammar-coverage.zh-CN.md#support) · [A2–A8](../../../design/schema/language-implementation-proof.md) · [影响](../../../design/schema/language-implementation-proof.zh-CN.md)

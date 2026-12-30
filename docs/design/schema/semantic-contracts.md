@@ -364,7 +364,7 @@ See [the minimum and its assumptions](#minimal-core) for message edges, byte seq
 
 ```text
 TailEdge = (site, PlanNode)
-CheckOp = ScalarTest | AtMostOne | AdjacentPairs | FollowedBy | Threshold
+CheckOp = ScalarTest | ComponentsTest | AtMostOne | AdjacentPairs | FollowedBy | Threshold
 RepeatSpec = (stop, minimum, occurrencePolicy, terminalPolicy)
 stop = FixedCount | DerivedCount | RegionExhaustion | ExplicitTerminator
 occurrencePolicy = Strict(limits) | Classified(frame, ranks, events)
@@ -540,6 +540,8 @@ Fix the versioned adapter a, operation, use site and indexed path p. Write `read
 
 - `OutputOnly` gives `H[p] = Absent` for every value in a shared readback slot. Do not consult its getter. A closed input record has no such writable key. Attempting to add the key is a shape error, including when its value matches.
 - `Checked` maps absence to no assertion and every explicit assignment, including zero, to a typed assertion. This requires independent presence evidence. Missing presence capability is a binding defect. Reject an incapable binding at [Load](compilation-design.md#ld-v).
+
+A versioned library may bind **ImplicitAssertion** only to an implicit unsigned scalar or a nonnegative enum slot where zero and omission are contractually indistinguishable. Map getter 0 to H[p] = Absent, every other representable n to Present(n). This is a value convention. It creates no presence evidence. Require an independent constant or derivation and use the same agreement table below. Reject this binding at Load if zero must be assertable, if presence exists or if a choice would be lost. A constant supplies M directly. Preserve the observed receive carrier under its own domain and recovery rules. Native DERIVE retains its existing modes.
 
 Derive `M(X,p)` from the outgoing branch alone. Its result is inactive, an active representable value m, or a typed failure. For a length apply §4.4. For a count apply §4.7.2. When both bind the same list, check count before the containing length. Inactive means no wire slot. An active zero still owns its prescribed bits.
 
@@ -1064,7 +1066,7 @@ Cut(t,Q) = full(t)                 if J(t,Q) = ∅
          = denied(t,min J(t,Q),Q)    otherwise
 ```
 
-All comparisons and maxima are componentwise in the units of §7. Here denied is evaluated at the displayed Q. site is the stage, path and offset before j. dim is the first component with req(t,j) above Q in the fixed diagnostic order. usage(t,i) is (Uᵢ,Hᵢ). exit includes all §5.5 observations and diagnostics. publication is the committed result, empty on failure. Denial unwinds the call to its entry frame under §6.3 without executing j. Account for any rollback work in advance or prove it requires no further debit. An undefined cost, priority or rollback rule leaves the obligation open.
+All comparisons and maxima are componentwise in the units of §7. Here denied is evaluated at the displayed Q. site retains the §6.1 diagnostic identity before j, including stage, indexed path, stable owner and source occurrence, phase, row and test ordinal where applicable and offset when defined. Two denied tests at the same cursor can differ. dim is the first component with req(t,j) above Q in the fixed diagnostic order. usage(t,i) is (Uᵢ,Hᵢ). exit includes all §5.5 observations and diagnostics. publication is the committed result, empty on failure. Denial unwinds the call to its entry frame under §6.3 without executing j. Account for any rollback work in advance or prove it requires no further debit. An undefined cost, priority or rollback rule leaves the obligation open.
 
 ```text
 Enoughσ,e(c,Q) ≡ Total(∞,c) ∧ Tr(c) ≠ ∅
@@ -1612,3 +1614,5 @@ The theorem ledger must distinguish at least these families:
 Let E be the partial, versioned [expansion](compilation-design.md#protocol-expand) from declarations to typed parameters of §§3–4. On ambiguity or missing necessary evidence reject before publication. Otherwise the declared relation in each direction is the relation of E with source provenance restored. This does not define protocol obligations. Compare against the independent domain under §§5.4–5.5.
 
 An active [SEND](type-system.md) refinement adds a local send exit predicate on the completed child, after intrinsic checks and before returning to its parent. In source order charge each attempted row and each attempted test before use. Within a row check present then absent in listed order, selector, clear, minimum, maximum, first octet. Stop at the first false test or true row. No matching row gives a terminal send constraint failure at the use. No rows add no work. Budget denial takes precedence under §16.3. Receive adds neither this predicate nor these charges. Forbid treating this change as a preservation theorem for the old send domain.
+
+**ComponentsTest** is a closed C2 ExitCheck. Bind SEND once per use to a finite vector of rows with the typed projections in the type contract. Operands are completed immediate child slots in X. Presence, decoded enum number, Boolean value, logical projected item count, stored octet count and the first stored octet are the entire read set. A missing required operand or empty first-octet access makes that test false. An unavailable fact is a scheduling defect. No wire probe, user callback, list scan or nested program is permitted. Reserve one logical test visit per attempted row and per attempted predicate before its read, with the bound resource vector of §7 and occurrence identity. A no-match exit uses the normal C2 constraint failure and rollback. For example, under equal one-unit costs the second alternative fails its row precharge with budget two if the first row fails its first test. Both rows have the same boundary. A combined lookup must still identify row two.

@@ -60,6 +60,45 @@ def check_rows(files, lib, messages):
     return sites
 
 
+def cuts(files, lib, sites, ies):
+    reg = {r.id:r for r in files['nas_rules.proto'].options.Extensions[lib.MODULE].rules}
+    delay = reg['R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT'].element_layout
+    assert [s.id for s in delay.steps][:5] == [
+        'delay-budget-value','packet-filter-present','qfi-present','qfi-block','packet-filter-block']
+    assert delay.steps[3].steps[0].id == 'number-of-qfis'
+    # Restricted trace controls for a prefix ending immediately after the flags.
+    def first_event(data):
+        assert len(data) == 3
+        for s in delay.steps[3:5]:
+            if s.id == 'qfi-block' and data[2] & 2:
+                return ('truncated', s.steps[0].id)
+            if s.id == 'packet-filter-block' and data[2] & 1:
+                return ('unsupported', s.id)
+        return ('continue', None)
+    assert first_event(bytes.fromhex('000103')) == ('truncated','number-of-qfis')
+    assert first_event(bytes.fromhex('000101')) == ('unsupported','packet-filter-block')
+    assert first_event(bytes.fromhex('000100')) == ('continue',None)
+    comp = reg['R-PACKET-FILTER-COMPONENT-ELEMENT'].element_layout
+    assert (comp.steps[0].id, comp.steps[0].octets) == ('type',1)
+    # Unit-cost restriction of ComponentsTest. Arm two succeeds after arm one misses.
+    obj = ies.FiveGsMobileIdentity(type_of_identity=7)
+    obj.eui64.eui64 = bytes(8)
+    def visits():
+        for i,r in enumerate(sites['SecurityModeComplete.non_imeisv_pei'],1):
+            yield i,'row'
+            yield i,'present'
+            key, = r.present
+            if not obj.HasField(key):
+                continue
+            yield i,'selector'
+            if getattr(obj,r.selector) == r.code:
+                return
+    order = list(visits())
+    assert order == [(1,'row'),(1,'present'),(2,'row'),(2,'present'),(2,'selector')]
+    assert order[2] == (2,'row')
+    print('Conditional cuts and distinct SEND row identities OK')
+
+
 def generated(home, files, lib):
     messages = {}
     for file in sorted((home/'python').rglob('*_pb2.py')):
@@ -70,6 +109,10 @@ def generated(home, files, lib):
     import nas_5gmm_ies_pb2 as ies
     import nas_common_ies_pb2 as shared
 
+    cuts(files, lib, sites, ies)
+    reg = mm.RegistrationRequest()
+    setattr(reg.five_gs_registration_type, 'for', True)
+    assert getattr(reg.five_gs_registration_type, 'for')
     req = mm.AuthenticationRequest()
     req.ng_ksi.nas_key_set_identifier = 3
     req.abba.value = b'\x00\x00'
@@ -87,6 +130,40 @@ def generated(home, files, lib):
     assert [header(root.fields_by_name[d], getattr(req,d)) for d in
             ('extended_protocol_discriminator','security_header_type','spare_half_octet','message_type')] == [126,0,0,86]
     reject(lambda: header(root.fields_by_name['message_type'], 87))
+    assert header(root.fields_by_name['message_type'], 86) == 86
+    from nas_5gsm_ies_pb2 import ServiceLevelDeviceId
+    device = ServiceLevelDeviceId.DESCRIPTOR.fields_by_name['device_id']
+    assert device.GetOptions().Extensions[lib.COMPONENT].utf8
+    limits = ServiceLevelDeviceId.DESCRIPTOR.GetOptions().Extensions[lib.IE]
+    def text_octets(raw):
+        if not limits.value_min_octets <= len(raw) <= limits.value_max_octets:
+            raise ValueError('text width')
+        return raw.decode('utf8', errors='strict')
+    assert text_octets(b'\xc3\xa9') == 'é'
+    assert len(text_octets(b'a'*255)) == 255
+    for raw in (b'', b'\xc0\x80', b'\xed\xa0\x80', b'a'*256, b'\xc3'):
+        reject(lambda: text_octets(raw))
+    from google.protobuf.message_factory import GetMessageClass
+    total = Counter()
+    for name, m in messages.items():
+        if not name.startswith('.ca.protocol.nas.v1.'):
+            continue
+        for d in m.fields:
+            for k, opt in d.GetOptions().ListFields():
+                if k.is_extension and getattr(opt, 'value_source', None) == 'derived':
+                    cls = GetMessageClass(m)
+                    obj = cls()
+                    setattr(obj, d.name, 0)
+                    assert bool(obj.ListFields()) == d.has_presence
+                    assert bool(opt.count_rule_id) != bool(opt.length_derivation_rule_id)
+                    total[d.has_presence] += 1
+    assert total == {False:98, True:11}
+    def agree(present, implicit, supplied, actual):
+        h = None if (implicit and supplied == 0) or (not implicit and not present) else supplied
+        return h is None or h == actual
+    assert agree(True, True, 0, 3) and not agree(True, False, 0, 3)
+    assert agree(True, True, 3, 3) and not agree(True, True, 4, 3)
+    print('Header, explicit UTF-8 and 98 implicit / 11 optional derivations OK')
     assert req.message_type == 0  # PB does not run the codec.
     a = ies.FiveGsMobileIdentity(type_of_identity=5)
     a.imei_or_imeisv.identity_digits = bytes(8)
@@ -124,10 +201,41 @@ def generated(home, files, lib):
     print('Generated imports, presence, empty, order, edits, 19 SEND sites and equal-size counterexample OK')
 
 
+def reference_targets(x, refs, layouts):
+    if x.DESCRIPTOR.name == 'NasFieldReference' and x.message:
+        refs.append(x.message+'.'+x.field)
+    if x.DESCRIPTOR.name == 'NasElementLayoutRule':
+        layouts.append(x.element_message)
+    for key, value in x.ListFields():
+        if key.message_type:
+            for item in value if key.is_repeated else [value]:
+                reference_targets(item, refs, layouts)
+
+
+def closed(files, lib, canonical):
+    catalog = {f.name:f for f in files}
+    modules = [f.options.Extensions[lib.MODULE] for f in files if f.options.HasExtension(lib.MODULE)]
+    reg, = [m for m in modules if m.rules]
+    assert reg.rules_registry_version == 8 and reg.rules == canonical
+    index = bindings(catalog, lib.MODULE)
+    owners = {f.package+'.'+m.name:m for f in files if f.options.HasExtension(lib.MODULE)
+              for m in f.message_type}
+    targets = {name+'.'+d.name for name,m in owners.items() for d in m.field}
+    missing = index.keys() - targets
+    if missing:
+        raise ValueError('missing condition target '+min(missing))
+    refs, layouts = [], []
+    reference_targets(reg, refs, layouts)
+    assert (len(index),len(refs),len(layouts)) == (489,775,205)
+    assert set(refs) <= targets and set(layouts) <= owners.keys()
+    assert len(owners) == 461 and len(targets) == 1930
+
+
 def closures(home, lib):
     from core import options_pb2 as core
     src = home/'src'
     roots = set()
+    canonical = read(home/'python.pb')['nas_rules.proto'].options.Extensions[lib.MODULE].rules
     target = home/'profiles'
     target.mkdir()
     for path in sorted((src/'entry').glob('*.proto')):
@@ -142,6 +250,11 @@ def closures(home, lib):
         assert profile.ROOT == '.ca.protocol.nas.v1.'+path.stem
         assert profile.ROOT in types({f.name:f for f in files}, lib.MESSAGE)
         assert sum(len(f.options.Extensions[lib.MODULE].rules) for f in files) == 833
+        closed(files, lib, canonical)
+        if path.stem == 'AuthenticationRequest':
+            reject(lambda: closed([f for f in files if f.name != 'nas_5gsm.proto'], lib, canonical))
+        if path.stem == 'PduSessionEstablishmentRequest':
+            reject(lambda: closed([f for f in files if f.name != 'nas_5gmm.proto'], lib, canonical))
         roots.add(profile.ROOT)
     assert len(roots) == 58
     print('58 independent entry closures OK')
@@ -302,6 +415,16 @@ def main(home):
     # in a separate interpreter to avoid sharing its public enum with the candidate.
     subprocess.run([sys.executable, str(HERE/'edits.py'), str(home)], check=True)
     study(home)
+    import re
+    body = (home/'src/nas_5gmm.proto').read_text(encoding='utf8')
+    for stem in ('design/schema/language-design', 'validation/nas/nas-schema-mapping'):
+        for suffix in ('.md','.zh-CN.md'):
+            doc = (HERE.parents[2]/'docs'/(stem+suffix)).read_text(encoding='utf8')
+            blocks = re.findall(r'```proto\n(.*?)```', doc.split('<a id="joint-')[-1], re.S)
+            assert blocks
+            for block in blocks:
+                assert '\n'.join('  '+line for line in block.strip().splitlines()) in body
+    print('Bilingual joint examples match the compiled source')
     costs(home)
     with TemporaryDirectory() as tmp:
         other = Path(tmp)/'rebuild'
