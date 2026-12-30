@@ -320,10 +320,13 @@ if mode=='build':
         changes=altered([key])
         print('O-DROP',*key,changes)
         affected+=bool(changes)
+    assert affected==len(candidate)
     print('O-ABLATION',len(candidate),affected)
     remote=[key for key in candidate if key[0].startswith('RemoteUeContext.')]
     assert len(remote)==2
-    print('O-PAIRED-REMOVAL',remote,altered(remote))
+    paired=altered(remote)
+    assert paired==['RemoteUeContext']
+    print('O-PAIRED-REMOVAL',remote,paired)
     print('O-FACTS',len(candidate),(M/'facts-o.in').stat().st_size,'PLAN-EQUAL',len(plan))
     t=shapes(plan);print('M-STEPS',len(plan),sum(map(len,t.values())))
     (M/'gen/plan.json').write_text(json.dumps(t,sort_keys=True))

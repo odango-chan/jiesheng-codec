@@ -560,7 +560,7 @@ The 24 explicit rows in the fact ledger now carry focused clause-mirror review n
 - ePCO's width table must not substitute for container-membership and phase dispatch; unknown alternatives require an independent bounded policy.
 - INCOMPLETE and DELEGATED describe the Profile support domain, not abstract type syntax. Preserve the two status facts until independently discharged.
 
-The 144 inferred facts rely on existing typed source metadata, including IE/WIRE framing roles and use positions; ASN.1 abstract types alone cannot determine NAS encoding roles. The closure inferred 23 local scheduling adjustments in the generated backend. Neither the generated compatibility projection nor its message-name-specific test overlays should be included in the normative Runtime. No further reduction beyond 24 has been validated.
+The 144 inferred facts rely on existing typed source metadata, including IE/WIRE framing roles and use positions; ASN.1 abstract types alone cannot determine NAS encoding roles. The closure inferred 23 local scheduling adjustments in the generated backend. Neither the generated compatibility projection nor its message-name-specific test overlays should be included in the normative Runtime. The subsequent O experiment tests a separate fixed-extent inference.
 
 ### Receive quota intervention
 
@@ -570,33 +570,58 @@ The 144 inferred facts rely on existing typed source metadata, including IE/WIRE
 
 <a id="n-o-audit"></a>
 
-## N→O: fact ownership and directional observation review
+## N→O fact ownership and directional decisions
 
-**Status: candidate; not accepted or proved.** Baseline N head 4948bd3150e61ecef4e5890da56c008c1396c11a. Run 52685441240 failed before tests during dependency installation (exit 124), not on a Codec assertion. O experiment commit [2845d330](https://github.com/odango-chan/jiesheng-codec/commit/2845d330e0f7fa9a58d4c1a54d45b8114475c003), [CI #93](https://github.com/odango-chan/jiesheng-codec/actions/runs/52686530844): pending at time of writing. The prior #91 remains the successful N evidence.
+**PROPOSED, finite experiment.** N baseline `4948bd31`. Fixed Schema 73b5a7c and Go reference 3cadb105. Test declaration reduction, diagnostic decoding and the receive view independently. The latter two do not affect the reduction count. [Structural and differential replay](https://github.com/odango-chan/jiesheng-codec/actions/runs/52687296452) · [Removal and reception experiments](https://github.com/odango-chan/jiesheng-codec/actions/runs/52688355450).
 
-### 24 facts
+### Independence of the 24 facts
 
-The [24-row ownership ledger](n-o-facts.csv) names the target owner and counterexample or open obligation for every row. One duplicate size is independently present in the fixed-octet delegated rule R-DELEGATED-URSP-CC-ID-VALUE (TS 24.501 figure 9.11.4.38.2). Remove it from the candidate supplementary file and derive it from the unique linked boundary. This yields a 23-fact candidate (205 of 228 inferred, 89.91% reduction), subject to actual CI. The other 21 facts are proposed relocations (19 direct, two with open table/conflict dependencies); the remaining two are support metadata. Physical carrier width does not follow from a SIZE maximum. Do not claim zero supplemental semantics or total minimality.
+The [fact ledger](n-o-facts.csv) records each original value, clause, proposed owner and counterexample. Remove only the duplicate SIZE on ConnectionCapabilityIdentifier.identifier. TS 24.501 figure 9.11.4.38.2 assigns one octet per identifier. Reconstruct it from the list element type, sole byte-string field and linked R-DELEGATED-URSP-CC-ID-VALUE. Missing or non-fixed bounds yield no inference. Conflicting bindings, unknown extent and zero width fail. Changing the delegated extent to two changes the inference to two.
 
-### All 416 observed differences
+| Input | Supplementary facts | Normalized text bytes |
+|---|---:|---:|
+| M | 228 | 9,043 |
+| N | 24 | 1,137 |
+| O | 23 | 1,088 |
 
-The [row-level ledger](n-o-policy-adjudication.csv) retains exact original probe ID, operation, bytes, both observed results, clause and disposition. The wire evidence is extracted from each probe's respective local length, operation and flags. The populations are observations, not independent protocol rules; one probe can have different Decode, Encode and value observations.
+The reduction from M is 205 facts (89.91%) and 87.97% of text bytes. From N it is one fact (4.17%) and 4.31% of bytes. Count only supplementary inputs. Relocation into types or encoding rules earns no deletion credit. O and N have equal generated rules, publication and bindings across 218 plans and 932 steps. Each of 23 individual removals changes at least one generated rule. Removing both Remote UE declarations together also changes the plan. This measures dependence in the current generator.
 
-| Disposition | Observations | Independent justification / limit |
-|---|---:|---|
-| Operation 6 count contradiction | 360 | 9.11.4.13 operation 6 requires count zero and empty list; invalidity supported, diagnostic priority/offset unresolved. |
-| Modification prefix | 19 | 9.11.4.13 precedence and QFI carrier rules plus note 1; exact bounded prefix, do not assume procedure validity. |
-| Reserved precedence RX | 8 | 4 previous success-to-reject and 4 changed error observations for count zero; numeric value remains representable. No automatic receiver rejection establishes protocol truth. O structural receive preserves value 80; procedure disposition open. |
-| Reserved precedence TX | 4 | Reserved sending exclusion retained as candidate; exact diagnosis is internal. |
-| QFI zero | 4 | Distinguish encoded zero and direction-dependent sending obligation; network sender must not send zero; procedure-level error processing separately scoped. |
-| DL spare | 4 | Two value and two encode differences. Direction determines semantic bit; raw retention separate. |
-| MBS/TMGI extent | 8 | 9.11.4.31 and 24.008 10.5.6.13: 3/6-byte identity and paired 4/16-byte addresses; local successor structurally supported. |
-| MBS destination truncation | 4 | Parent contains one byte less than first complete item; structurally invalid, internal error coordinate pending. |
-| CAG empty ordinary with additional list | 2 | 9.11.3.86 distinct list indicators and 32-bit item widths support structural gain. |
-| CAG both empty | 2 | Note 2 specifies canonical entry length 4 for no allowed identifiers; probe length 6, LCI=1, CAILI=0, ordinary length zero. Receiver disposition not settled from sender obligation. |
-| LADN empty | 1 | 9.11.3.96 permits zero entries; Type-6 occurrence-table minimum in 8.2.7.54.1 needs reconciliation, so IE-level fix is not a complete message-conformance ruling. |
-| **Total** | **416** | Full identity coverage, not unconditional closure. |
+- 19 facts can move to explicit type or encoding relations. They cover four measurement sources, four physical widths, six presence conditions, two shared octets, two branch scopes and one tag. Abstract SIZE, declaration order and key ranges cannot recover these facts alone.
+- Two more have unresolved dependencies. Under §9.11.4.29, octet 7 delimits the Remote UE ID beginning at octet 8. Check ID formats and successors before unifying length ownership. §9.11.4.6 refers to TS 24.008 §10.5.6.3A and hence §10.5.6.3. Figure 10.5.136 gives eight downlink keys with two-octet lengths. Only 0041, 0051 and 0056 (hex) use them uplink. 0023 cannot define a bidirectional transition. Validate length width, list membership and unknown skipping independently.
+- Retain two support facts. ASN.1 types cannot determine INCOMPLETE or DELEGATED.
 
-Source baseline: [ETSI TS 124 501 V19.6.2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf). Clause bodies accessed through version-labeled mirrors for [QoS](https://itecspec.com/3gpp/24.501/s/9.11.4.13), [CAG](https://itecspec.com/3gpp/24.501/s/9.11.3.86), [MBS](https://itecspec.com/3gpp/24.501/s/9.11.4.31), [TMGI v19.5.0](https://itecspec.com/3gpp/24.008/s/10.5.6.13), [LADN](https://itecspec.com/3gpp/24.501/s/9.11.3.96), [Type-6 occurrence](https://itecspec.com/3gpp/24.501/s/8.2.7.54.1), [general errors](https://itecspec.com/3gpp/24.501/s/7.1) and [UE modification errors](https://itecspec.com/3gpp/24.501/s/6.3.2.4). Official PDF body could not be obtained at this stage. The UE procedure involves session state; the structural engine does not choose its response. A versioned review of receiver-side precedence 80, two CAG cases, Type-6 occurrence lengths, exact diagnostics/resource behavior, external object-set and unsupported boundaries remains required.
+### Decisions for 416 observations
 
-O is an isolated Go overlay on the prior cap experiment. It leaves the original 416 gate intact and compares O against the same full corpus and synthetic probes. The O gate requires changes confined to reserved precedence probes, keeps nonzero operation-6 count rejects, checks all eight isolated reserved RX cases, and keeps TX exclusion. This is directional structural policy evidence, not a general permission to accept reserved values. The source snapshots and production code remain unchanged. Full protocol semantic equivalence still requires an independent complete oracle, both directions and resource/error contracts across all supported inputs.
+The [observation ledger](n-o-policy-adjudication.csv) retains original keys, bytes, prior and N results. tx and rx judge the same input separately. kind identifies the original observation. status flags interpretive decisions. STRUCTURE_OK covers field structure only. rx denotes the generic optional IE view after independent framing. Under TS 24.501 §§7.1, 7.7.1 and TS 24.007 §11.4.2 a reserved value or a violation of value syntax makes the IE syntactically incorrect. Treat a bounded invalid optional IE as absent. An outer overrun cannot use that recovery. For nested Type 6, §7.7.3.1 limits recovery to the affected inner optional IE.
+
+| Clause and case | Observations | Transmission | Evidence and generic receive view |
+|---|---:|---|---|
+| §9.11.4.13 nonzero operation 6 count | 360 | Require zero | Preserve count fault and omit 7A. Of these, 120 also carry 80 and 30 also carry DL QFI zero. Count once |
+| Modification tail and note 1 | 19 | Allow 0/1/2 octet prefixes. The second requires the first | Stop at the current rule end without borrowing from the next |
+| Reserved precedence 80 | 8 D + 4 E | Prohibit | Keep number as evidence only and omit 7A |
+| QFI zero | 4 | Network must not send. No matching UL prohibition in this field clause | Unassigned. Preserve zero and presence. Check flow context separately |
+| DL bit 7, TS 24.007 §11.1.4 | 4 | Send zero | Mask spare bit and preserve evidence. UL means segregation |
+| §9.11.4.31 and TS 24.008 §10.5.6.13 | 8 | TMGI value length 3 or 6. With IPAE send a pair of 4 or 16 byte addresses | Ignore IPAT when IPAE is clear. Preserve next item |
+| MBS destination short by one byte | 4 | Prohibit incomplete pair | Outer extent complete, inner value truncated. Omit optional 71 |
+| §9.11.3.86 empty ordinary list with additional IDs | 2 | Check LCI, CAILI and lengths separately | Keep valid additional list |
+| Both lists empty, entry length 6 | 2 | Note 2 requires length 4 | Interpret as syntax fault and omit 71. LCI selects a defined length field, so we do not classify it as surplus trailing octets. This is a profile interpretation |
+| §9.11.3.96 empty LADN | 1 | Encode explicit empty as 01 0000 | Preserve empty value and sibling 04 0000 |
+
+Column 6 in §8.1 gives informative lengths. The 15–1787 indication in §8.2.7.54.1 cannot by itself exclude empty values. §9.11.3.96 explicitly permits 0–8 entries and a minimum of three octets. Check inclusion under §8.2.7.54.2 separately. An empty list need not satisfy an obligation to provide valid service areas.
+
+7A is optional in §§8.3.7.1 and 8.3.9.1. Apply §§6.4.2.2 and 6.4.2.4 to existing rules and network handling for UL requests. For DL commands apply §6.3.2.4 in order. Retain evidence for b(2), b(5) and note 5A. A nonzero count alone does not prove actual filter presence. The generic view cannot decide cause #84 or commit other IEs in the command.
+
+### Validation and limits
+
+- Structural control uses the N-pairs wrapper folding experiment. All 13,928 decodes and 1,897 same-input encodes matched the reference, including matching failures. This control reproduces the historical empty-value defect. The complete policy differs from the reference.
+- The original 416 comprise 370 diagnostic changes, 29 decode gains, four losses, 11 encode changes and two value changes. O diagnostic decoding against the same reference gives 306, 33, zero, 11 and two, totaling 352. Of 128 changed observations, 64 converge to the reference. The 352 count does not measure outstanding protocol defects.
+- The 416 observations cover 407 distinct messages. The generic view omits an IE in 374, retains it in 31 and masks a spare bit in two. Cutting one outer byte per row leaves no safe skip boundary. A real 7B ePCO following each of 368 invalid QoS decode cases re-encodes unchanged after omitting 7A. The 256 precedence values × two directions × two DQR settings × two tail lengths give 2,048 tests. Eight reserved cases fail transmission. The remaining 2,040 round-trip exactly. The projection re-parses a buffer. In-place recovery, budget and error offsets remain unproved.
+- All 58 message types load. Python generation covers 461 classes and 1,930 fields. Pyright reaches 461 classes, 1,929 fields and one keyword adapter. Buf reaches 427 occurrences and 618 row targets. Among 408 external samples, 339 round-trip exactly, three normalize, 19 fail encoding and 47 fail decoding. The 8,442 prefixes and 598 append cases agree with the reference. Full Schema coverage does not exhaust inputs or procedure states. See [proof obligations](../../verification/formal/formal-verification.md).
+
+### Pinned standards
+
+CI verifies SHA-256 and clause anchors in these official PDFs. Page numbers use PDF order. Anchors fix the evidence. The table above records the interpretation.
+
+- [ETSI TS 124 501 V19.6.2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf) · PDF 653, 778–780, 802, 821, 849, 853, 1022, 1030–1031, 1071–1072, 1076, 1098–1099, 1113 · `7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a`
+- [ETSI TS 124 007 V19.5.0](https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf) · PDF 119 · `708502ece5dc2233593f1bcf253e458c9c86b63bf02f561a88083018981ba3dd`
+- [ETSI TS 124 008 V19.5.0](https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/19.05.00_60/ts_124008v190500p.pdf) · PDF 658, 660, 682, 707 · `2bb9cc2a0292561771223812b39ed3a2b88adfa0e60de52acab7d9ae8cb1060e`

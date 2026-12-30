@@ -194,3 +194,9 @@ PROPOSED. Extends NI-P1–P6 without redefining the [semantic contract](../../de
 - NI-P9 (T1, T3, T7, T8): for each observable mismatch, check structural outcome, value/presence, region end, normalized/raw relation, rejection phase/code/offset, budget consumption and failure atomicity independently. A count contradiction can justify invalidity without proving error priority. Test co-invalid cases, following siblings, exact and short budgets, and omitted versus explicitly zero carriers.
 
 The [416-row ledger](../../validation/nas/n-o-policy-adjudication.csv) provides finite witnesses and unresolved conditions. It does not prove receiver procedure conformance, diagnostic equivalence, total domain equality or implementation refinement. A successful CI is necessary evidence for this POC but not proof completion.
+
+### NI-P10 (T3, T5–T8) · Optional occurrence recovery
+
+Fix a direction, occurrence and a finite parent. Suppose a validated envelope splits the input into prefix u, optional span x and suffix v. Assume adequate budget, no higher-priority fault and an applicable recovery rule. If x has an eligible syntax fault, prove that projection omits precisely x. Preserve the reason, original span and occurrence for later procedure checks. Compare continuation with decoding v at its original offset, with the same residual budget. Count x once. Prove no read or write outside the authorized region. A missing end, an unsupported rule, an exhausted budget or a mandatory occurrence must not use this lemma.
+
+Test the [NAS witness](../../validation/nas/nas-schema-mapping.md#n-o-audit) with a following IE, an outer cut and co-invalid values. Distinguish physical byte equality, projected value equality and procedure equivalence. The finite harness re-parses a projected buffer. It establishes neither original cursor and budget preservation nor a general implementation theorem. These obligations remain open.

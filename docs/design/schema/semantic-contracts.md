@@ -1212,3 +1212,9 @@ For an explicitly ignored spare field, define a semantic projection and a distin
 Within a proven region, an optional trailing carrier may be absent only at a valid prefix boundary. All bit slices of a present carrier share presence. If the second carrier requires the first, enforce the implication. Reject a truncated carrier or an ambiguous boundary before consuming a sibling. For multiple simultaneously invalid conditions, choose a stable, documented error priority and offset. A protocol that specifies invalidity but not an internal diagnostic does not settle this implementation contract.
 
 The NAS examples and their limits are in [N→O validation](../../validation/nas/nas-schema-mapping.md#n-o-audit). Do not encode specific NAS field names in the generic core.
+
+### Bounded receive projection
+
+Let E contain the raw span, direction, occurrence and any diagnosis. Define a separate projection P(E) into the receiver's semantic view. P may expose the value, mask ignored bits or omit an invalid occurrence. A raw parse that returns a number cannot authorize its publication. A structural error alone cannot authorize recovery.
+
+Omission requires a trusted end e within the parent, a recoverable syntax class and an applicable occurrence rule. Retain E even on omission. Resume at e, charge the consumed span once and leave the suffix unchanged. A failure of framing, budget or admission cannot be converted to absence through this rule. A more specific procedure can still require a response based on E. The generic projection does not commit the procedure outcome.
