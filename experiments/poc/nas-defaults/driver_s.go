@@ -52,6 +52,21 @@ func probeS(a *nas.Schema,arm string){
         if field!=""||n<=4||n==21||tag[:2]=="su"||tag=="qos" {fmt.Println("S-probe",arm,tag,n,status,grown)}
     }
     if arm=="t-wide"||arm=="t-projected" {
+        var defs []byte
+        for i:=0;i<32;i++{
+            defs=append(defs,255,byte(i),byte(i),252,2,50)
+            for k:=1;k<=50;k++{
+                n:=i*50+k
+                defs=append(defs,4,1,0,byte(n>>8),byte(n))
+            }
+        }
+        for _,body:=range [][]byte{defs[:256],defs[:8191],defs,joinQ(defs,bytesQ("0700000402010101"))}{
+            probe("definitions",joinQ(joinQ(bytesQ("7e005476"),liS(len(body),2)),body),len(body),"")
+        }
+        for _,size:=range []int{1,63,64,127,128}{
+            val:=joinQ([]byte{1,byte(size+1),byte(size)},bytes.Repeat([]byte{'a'},size))
+            probe("device",joinQ(joinQ(bytesQ("2e0101c97c"),liS(len(val),2)),val),size,"")
+        }
         for _,h:=range []string{"7e006c01","7e005878"}{
             for _,n:=range []int{3,4,5,1499,1500,1501}{
                 v:=make([]byte,n);v[0]=1;v[1]=1

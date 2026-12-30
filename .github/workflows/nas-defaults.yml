@@ -128,7 +128,7 @@ jobs:
         run: |
           sudo timeout 75s apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=10 -o Acquire::https::Timeout=10 update -q || echo 'Use existing package index'
           for attempt in 1 2; do
-            if sudo timeout 150s apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 install -y protobuf-compiler python3-protobuf; then break; fi
+            if sudo timeout 150s apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 install -y protobuf-compiler python3-protobuf poppler-utils; then break; fi
             if [ "$attempt" -eq 2 ]; then exit 1; fi
             sudo timeout 20s dpkg --configure -a || true
           done
@@ -176,6 +176,8 @@ jobs:
           /usr/bin/python3 -u "$P/source_p.py" trial
           /usr/bin/python3 -u "$P/sequence.py" trial typed
           /usr/bin/python3 -u "$P/source_s.py" trial
+          /usr/bin/python3 -u "$P/source_t.py" trial
+          /usr/bin/python3 -u "$P/figure_t.py"
           /usr/bin/python3 -u "$P/epco_p.py" trial
           /usr/bin/python3 -u "$P/sequence.py" trial build
           /usr/bin/python3 -u "$P/sequence.py" trial verify
@@ -199,6 +201,7 @@ jobs:
             trial/typed-p/gen/*.pyi
             trial/typed-s/gen/*.pb
             trial/typed-s/gen/*.pyi
+            trial/typed-t/gen/*.pb
             trial/M/*.in
             trial/M/gen/*.csv
             trial/M/gen/plan.json
@@ -460,6 +463,8 @@ jobs:
             else echo "S-replay $arm identical"; fi
           done
           /usr/bin/python3 -u "../../$P/result_s.py"
+          /usr/bin/python3 -u "../../$P/joint_t.py"
+          /usr/bin/python3 -u "../../$P/result_t.py" "${args[@]}" ../T/gen/p.csv
           mv ../historical-base.csv ../base.csv
           grep '^L-DIFF' ../op-direct.log | sed 's/L-DIFF/P-DIRECT/'
           if grep -q '^N-OBS ' ../op-direct.log; then exit 1; fi
@@ -556,6 +561,7 @@ jobs:
             trial/r-*.csv
             trial/r-replay.log
             trial/s-*.csv
+            trial/s-t.pb
             trial/s-*.diff
             trial/s-*.log
             trial/op-direct.log

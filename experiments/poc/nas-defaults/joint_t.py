@@ -43,11 +43,11 @@ def under(owner):
 # Each cap below assumes an active octet-progressing branch. Unmodelled
 # siblings cost zero in this relaxation. Never assume a successful delegate.
 widths={3:17,4:2,7:2,8:2,10:3,11:6,12:4,13:9,14:9,15:12,16:12,17:3,
-        23:16,26:9,27:4,28:3,30:5,35:7,36:3,37:6,39:4,41:2,42:10,44:2,
-        47:5,48:16,49:7,53:3,55:4,56:12,58:3,59:3,62:4,64:2,66:3,67:2,
+        23:16,26:9,27:4,28:3,29:14,30:8,31:21,32:17,33:3,35:7,36:3,37:6,39:4,41:2,42:10,44:2,
+        47:5,48:16,49:7,53:3,55:4,56:12,57:10,58:3,59:3,62:4,64:2,66:3,67:2,
         74:2,75:4,76:4,77:4,78:4,81:8,83:6,84:2}
 # Additional local inequalities. Port projections assume a nonempty ID.
-local={1:252,2:250,3:250,4:250,75:248,76:232,77:248,78:248}
+local={1:252,2:250,3:250,4:250,31:255,32:251,75:248,76:232,77:248,78:248}
 paths=defaultdict(list)
 def visit(owner,parts,cap,stack,guards,lists,scope):
     assert owner not in stack
@@ -121,7 +121,7 @@ for k,r in listed.items():
     if r['class']=='D':flags.append('receive-disposition')
     if any(refs[x]['readiness']=='INCOMPLETE' for x in dependencies):flags.append('incomplete-child')
     if i in (70,71):flags.append('incomplete-layout')
-    if i==27:flags.append('zero-conflict')
+    if i==27:flags.append('zero-clear-or-positive')
     lists.append([i,name(k),r['clause'],r['gate'],r['active_items'],meta[k]['SIZE'],r['count_rule'],
                   r['framing'],count(k,'message'),count(k,'IE'),cap,widths.get(i,1) if i!=94 else '',
                   local.get(i),limit,'|'.join(map(name,nested(k,listed))),
@@ -181,7 +181,6 @@ assert sums('LADN',ladn,8,True)=={0,*range(10,1713)}
 assert sums('PLMN',{3},85,True)==set(range(0,256,3))
 assert sums('reactivation-pairs',{2},256,False)==set(range(2,513,2))
 assert max(sums('alternative-positive',{x+y for x in ss for y in ss},8,False))==144
-write('domains','projection count min max cardinality gaps',sizes)
 print('T-TAI',len(t),sorted(set(range(7,113))-t))
 # Independent wire witnesses. The aggregate TAI cap concerns identities,
 # even when consecutive identities do not consume additional octets.
@@ -242,3 +241,84 @@ for width in (6,7):
         assert device(raw[:-1],width)=='outer'
         assert device(raw+b'\0',width)=='outer'
         print('T-id',width,size,device(raw,width))
+
+# TS 24.501 9.11.3.38. Each positive witness uses SST + SD. Category
+# and precedence are distinct. No opaque OS identifier is needed.
+def definition(i):
+    item=b''.join(bytes([4,1])+int(1+i*50+k).to_bytes(3,'big') for k in range(50))
+    criteria=bytes([2,50])+item
+    body=bytes([i,i,len(criteria)])+criteria
+    assert len(criteria)==252 and len(body)==255
+    return bytes([len(body)])+body
+
+def check_definitions(raw):
+    end=len(raw)
+    pos=items=0
+    while pos<end:
+        if items==32:return 'excess'
+        stop=pos+1+raw[pos]
+        if stop>end or stop-pos<6:return 'short'
+        if raw[pos+2]&128 or raw[pos+3]!=stop-pos-4 or raw[pos+4]!=2:return 'branch'
+        k=raw[pos+5]
+        pos+=6
+        if k==0:return 'empty'
+        for _ in range(k):
+            if pos>=stop or raw[pos] not in (1,4):return 'child'
+            pos+=raw[pos]+1
+        if pos!=stop:return 'mismatch'
+        items+=1
+    return 'exact'
+
+blob=b''.join(definition(i) for i in range(32))
+assert len(blob)==8192 and check_definitions(blob)=='exact'
+assert check_definitions(blob+bytes.fromhex('0700000402010101'))=='excess'
+assert check_definitions(blob[:-1])=='short'
+assert check_definitions(blob[:5]+bytes([51])+blob[6:])=='child'
+assert all(check_definitions(blob[:end])==('exact' if end%256==0 else 'short') for end in range(8193))
+print('T-definitions',len(blob),8320-len(blob),8193)
+# TS 23.003 9.1/9.1.1. One label has a length and at least one character.
+assert 5+83*3<=255<5+84*3
+assert 2+2+min(t)==11
+print('T-DNN','APN conditional pair ceiling',83,'LADN first nonempty',11)
+
+# Joint physical and logical count limits. Charge the outer indicator only
+# once. Keep the full cross product of attainable window totals up to 251.
+assert int(types['SnssaiTimeValidityInformation']['S_Vmax'])==255
+assert fields['SnssaiTimeValidityEntry','length']['lower']=='20'
+assert fields['SnssaiTimeValidityWindow','length_of_time_window']['lower']=='16'
+assert int(types['SnssaiLocationValidityInformation']['S_Vmax'])==38608
+assert int(types['PartialNssai']['S_Vmax'])==805
+assert int(types['OperatorDefinedAccessCategoryDefinitions']['S_Vmax'])==8320
+assert fields['Non3gppDevice','length_of_non_3gpp_device_identifier']['bit_width']=='6'
+def bounded(label,items,n,limit):
+    row={0}
+    union=set()
+    for k in range(1,n+1):
+        row={x+y for x in row for y in items if x+y<=limit}
+        union.update(row)
+        sizes.append([label,k,min(row,default=''),max(row,default=''),len(row),'|'.join(map(str,sorted(set(range(min(row),max(row)+1))-row))) if row else ''])
+    return union
+windows=bounded('windows',{17,18,26},15,251)
+entry={2+x+w for x in ss for w in windows if 2+x+w<=255}
+times=bounded('time-entries',entry,16,255)
+assert min(times)==21 and max(times)==255
+assert [r[1] for r in sizes if r[0]=='time-entries' and not r[4]]==[13,14,15,16]
+assert [r[1] for r in sizes if r[0]=='windows' and not r[4]]==[15]
+def time_entry(i,sd):
+    sid=bytes([4,1,0,0,i]) if sd else bytes([1,i])
+    window=bytes([16])+(1<<32).to_bytes(8,'big')+(2<<32).to_bytes(8,'big')
+    body=sid+bytes([len(window)])+window
+    return bytes([len(body)])+body
+assert len(b''.join(time_entry(i,i==12) for i in range(1,13)))==255
+assert len(b''.join(time_entry(i,False) for i in range(1,14)))==273
+partial_tai=set.union(*tai[1:16])
+assert max(sums('partial',{s+1+v for s in ss for v in partial_tai},7,True))==805
+assert max(sums('extended-ladn',{x+y for x in ladn for y in ss},8,True))==1784
+assert max(sums('on-demand',{1+x+y for x in ss for y in (0,3)},16,False))==208
+assert max(sums('snpn',{9},15,False))==135
+assert max(sums('ladn-indication',set(range(2,102)),8,True))==808
+cells=b''.join((i<<4).to_bytes(5,'big')+bytes.fromhex('00f110') for i in range(1,301))
+body=bytes.fromhex('080100000101000002012c')+cells
+assert len(body)==2411 and 16*(len(body)+2)==38608
+print('T-time',len(times),max(times),'location',len(body),'partial-tai',max(partial_tai))
+write('domains','projection count min max cardinality gaps',sizes)
