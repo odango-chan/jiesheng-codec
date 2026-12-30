@@ -175,6 +175,7 @@ jobs:
           /usr/bin/python3 -u "$P/sequence.py" trial migrate
           /usr/bin/python3 -u "$P/source_p.py" trial
           /usr/bin/python3 -u "$P/sequence.py" trial typed
+          /usr/bin/python3 -u "$P/source_s.py" trial
           /usr/bin/python3 -u "$P/epco_p.py" trial
           /usr/bin/python3 -u "$P/sequence.py" trial build
           /usr/bin/python3 -u "$P/sequence.py" trial verify
@@ -196,6 +197,8 @@ jobs:
             trial/typed-p/gen/*.json
             trial/typed-p/gen/*.pb
             trial/typed-p/gen/*.pyi
+            trial/typed-s/gen/*.pb
+            trial/typed-s/gen/*.pyi
             trial/M/*.in
             trial/M/gen/*.csv
             trial/M/gen/plan.json
