@@ -19,13 +19,22 @@ message IntegerOptions {
   }
 }
 message BitStringOptions { SizeConstraint SIZE = 1; }
-message EnumeratedOptions { bool REJECT_UNKNOWN = 1; }
+message EnumeratedOptions { optional bool REJECT_UNKNOWN = 1; }
 message Count { oneof source { uint32 PREFIX_BITS = 1; uint64 FIXED = 2; string FIELD_REF = 3; } }
 message SequenceOfOptions {
   SizeConstraint SIZE = 1;
-  oneof termination { Count COUNT = 2; bool END = 3; }
+  oneof termination { Count COUNT = 2; bool END = 3; Marker MARKER = 4; }
+  optional uint64 MAX_PHYSICAL = 5;
+  optional uint32 FINISH_BELOW_BITS = 6;
+  optional bool ALLOW_EMPTY = 7;
+  repeated CountRow MAP = 8;
+  optional string LOGICAL = 9;
 }
-message ChoiceOptions { uint32 BIT_OFFSET = 1; uint32 BIT_WIDTH = 2; }
+message ChoiceOptions { optional uint32 BIT_OFFSET = 1;
+  optional uint32 BIT_WIDTH = 2;
+  optional string TABLE = 3;
+  repeated Expr KEY = 4;
+  optional uint32 PREFIX_BITS = 5; }
 extend google.protobuf.FieldOptions {
   BooleanOptions BOOLEAN = 51004;
   IntegerOptions INTEGER = 51005;
@@ -36,3 +45,85 @@ extend google.protobuf.FieldOptions {
 extend google.protobuf.EnumOptions { EnumeratedOptions ENUMERATED = 51009; }
 extend google.protobuf.EnumValueOptions { uint64 WIRE_VALUE = 51010; }
 extend google.protobuf.OneofOptions { ChoiceOptions CHOICE = 51011; }
+
+// RC1 design fixture. Extension numbers are local to this experiment.
+message BitValue { bytes data = 1; uint64 bit_length = 2; }
+message Marker { optional uint32 WIDTH = 1; optional uint64 VALUE = 2; optional bool PARENT = 3; }
+message CountRow { optional uint64 CODE = 1; optional uint64 PHYSICAL = 2; optional uint64 LOGICAL = 3; }
+message Probe { optional uint32 OFFSET = 1; optional uint32 WIDTH = 2; }
+message Expr {
+  enum Op { EQ = 0; LT = 1; AND = 2; OR = 3; NOT = 4; ADD = 5; SUB = 6;
+    MUL = 7; DIV_EXACT = 8; MASK = 9; IF = 10; }
+  oneof term {
+    string REF = 1; string PRESENT = 2; uint64 U = 3; sint64 S = 4; bool B = 5;
+    Op OP = 6; Probe PEEK = 7; bool REMAINING_BITS = 8; Match MATCH = 9;
+  }
+  repeated Expr ARG = 10;
+}
+message Match { optional string PATH = 1; Expr TEST = 2; optional uint64 CAP = 3; optional bool ABSENT_EMPTY = 4; }
+message Check {
+  enum Phase { BOTH = 0; SEND = 1; RECEIVE = 2; }
+  enum Kind { TEST = 0; AT_MOST_ONE = 1; ADJACENT_PAIRS = 2; FOLLOWED_BY = 3; }
+  optional string ID = 1;
+  optional Phase PHASE = 2;
+  optional Kind KIND = 3;
+  Expr TEST_EXPR = 4;
+  repeated string SLOT = 5;
+  optional uint64 A = 6; optional uint64 B = 7;
+  optional bool PHYSICAL = 8;
+}
+message Frame {
+  enum Unit { OCTETS = 0; BITS = 1; }
+  oneof source { uint64 FIXED = 1; uint32 PREFIX_BITS = 2; Expr LENGTH = 3; bool REST = 4; }
+  optional Unit UNIT = 5;
+  optional uint64 INCLUDED_BITS = 6;
+  optional uint64 RESERVE_BITS = 7;
+  optional bool IGNORE_SUFFIX = 8;
+}
+message Guard { Expr SEND = 1; Expr RECEIVE = 2; }
+message Derivation {
+  oneof value { string MEASURE_BITS = 1; string MEASURE_OCTETS = 2; string COUNT = 3; Expr COMPUTE = 4; }
+  optional bool OUTPUT_ONLY = 5;
+}
+message Layout {
+  optional bool LITTLE_ENDIAN = 1;
+  optional bool LSB_FIRST = 2;
+  optional uint32 GROUP_BITS = 3;
+  optional uint64 AT_BIT = 4;
+}
+message Row {
+  enum Action { VALUE = 0; EMPTY = 1; SKIP = 2; DENY = 3; UNSUPPORTED = 4; }
+  optional string ID = 1;
+  repeated uint64 KEY = 2;
+  optional bool OTHERWISE = 3;
+  oneof target { uint32 MEMBER = 4; string ENTRY = 5; }
+  Frame FRAME = 6;
+  optional Action ACTION = 7;
+  optional bool RECEIVE_ONLY = 8;
+  optional uint64 LIMIT = 9;
+  optional bool FIRST = 10;
+  optional string SKIP_ON_RANGE = 11;
+  repeated uint64 MASK = 12;
+  optional uint32 PRIORITY = 13;
+}
+message ObjectSet {
+  optional string NAME = 1;
+  repeated uint32 WIDTH = 2;
+  repeated Row ROW = 3;
+}
+message Profile {
+  optional string VERSION = 1;
+  optional string ROOT = 2;
+  ChoiceOptions DISPATCH = 3;
+  repeated ObjectSet SET = 4;
+  optional bool RESTRICTED = 5;
+}
+extend google.protobuf.FileOptions { Profile PROFILE = 51012; }
+extend google.protobuf.FieldOptions {
+  Frame FRAME = 51013;
+  Guard WHEN = 51014;
+  Derivation DERIVE = 51015;
+  Layout LAYOUT = 51016;
+  string DELEGATE = 51017;
+}
+extend google.protobuf.MessageOptions { repeated Check CHECK = 51018; }
