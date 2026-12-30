@@ -1,0 +1,29 @@
+\documentclass[fontset=none]{ctexart}
+\usepackage{book}
+\renewcommand{\JSgenre}{设计规范}
+\JSsetup{技术文档设计规范}{从一个 NAS 消息到一份形式化验证报告}{设计规范\quad v1.4}
+\begin{document}
+\color{jsmose}
+\JScover{图解版\quad v1.4}{2026 年 12 月 30 日}
+\JSfront{摘要}{abstract}
+一条鉴权拒绝消息只有三个必选字节。加入可选的 EAP 消息后，本例扩展到十个字节。如果只列字段名，读者看不出哪两个字段共用一个字节，也很难判断长度值 \texttt{00 04} 是否把标签算了进去。
+
+本规范用同一组数据展示三种读法。结构图交代先后和可选性，位域图标出共享边界，按比例绘制的字节带解释长度。后面的代码、定理和反例说明每种证据可以支持什么结论。
+\plate{lead}{同一条消息的三种视图。每行解决一个具体问题。}
+\topic{按任务阅读}
+\noindent\hd{写文档}\quad 先看第 1 至 4 节。用版心图确定边线，再看真实跨页表格如何续排。
+
+\noindent\hd{画图与配色}\quad 第 5 至 8 节给出色值、灰度对照、状态标记和实测图表。第 9 至 12 节把同一条 NAS 消息从线缆字节画到代码。
+
+\noindent\hd{写证明}\quad 第 13 至 16 节沿着一次越界检查展开。附录 A 用另一个共享字节说明，读取结果相同并不保证原始字节相同。
+\strip{示例边界}{鉴权拒绝消息用于说明版式。证明章节单独定义简化的 TLV 语言。附录只讨论低四位取值。三者各有前提，不能相互替代。}
+\JScontents\JSmain
+\typeout{JSmetrics: \the\textwidth, \the\baselineskip, \the\parindent, \the\parskip}
+\input{layout.tex}
+\input{colour.tex}
+\input{protocol.tex}
+\input{proof.tex}
+\clearpage\appendix\JSgroup{附录}
+\input{example.tex}
+\label{JSlast}
+\end{document}

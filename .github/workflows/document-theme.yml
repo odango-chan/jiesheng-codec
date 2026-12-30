@@ -37,10 +37,13 @@ jobs:
           sparse-checkout: docs/verification/formal
       - name: Render the bilingual plan and verify running margins
         run: PATH=/usr/bin:$PATH bash build.sh spec "$GITHUB_WORKSPACE/proof-input/docs/verification/formal"
+      - name: Build v1.4 guide and compare the full Chinese and English reports
+        run: PATH=/usr/bin:$PATH bash build.sh v1.4
       - uses: actions/upload-artifact@v4
         with:
           name: jiesheng-theme
           path: |
+            docs/templates/latex-brand/v1.4/build/*.pdf
             docs/templates/latex-brand/build/specimen/theme.*.pdf
             docs/templates/latex-brand/build/specimen/publication.*.pdf
             docs/templates/latex-brand/build/specimen/paper-starter.pdf

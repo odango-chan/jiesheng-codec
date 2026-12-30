@@ -2,7 +2,13 @@
 
 [中文版](README.md)
 
-## Bilingual technical reports 1.0
+## Current edition · 1.4
+
+[Template and build notes](v1.4/README.md) · [Illustrated guide](v1.4/pdf/guide.pdf) · [Chinese report](v1.4/pdf/report.pdf) · [English report](v1.4/pdf/report.en.pdf) · [Side by side](v1.4/pdf/compare.pdf)
+
+Start with `v1.4/report.en.tex` or `v1.4/report.tex`. Run `bash build.sh v1.4` in this directory to build and check the full set. The following sections document earlier releases.
+
+## Archive · Bilingual technical reports 1.0
 
 Use `\usepackage[en]{jiesheng-spec}` or `[zh]`. Start the body with `\JSmainmatter`. A4 pages use a centered 440 TeX pt measure (154.64 mm), 27.68 mm side margins, 23 mm above and 19 mm below. The header rule and footer share the text edges.
 

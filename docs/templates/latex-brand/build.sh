@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+if [[ ${1:-} == v1.4 ]]; then exec bash v1.4/build.sh; fi
 if [[ ${1:-} == spec ]]; then shift; exec bash build-spec.sh "$@"; fi
 if [[ ${1:-} == report ]]; then exec bash build-report.sh; fi
 if [[ ${1:-} == paper ]]; then exec bash build-paper.sh; fi

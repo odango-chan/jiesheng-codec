@@ -1,0 +1,127 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{jiesheng40}[2026/12/30 CTeX report, 40 ideographs]
+\newif\ifJSenglish
+\DeclareOption{en}{\JSenglishtrue}
+\DeclareOption{zh}{\JSenglishfalse}
+\ProcessOptions\relax
+\newcommand{\JSL}[2]{\ifJSenglish#2\else#1\fi}
+\RequirePackage{geometry,graphicx,fancyhdr}
+\geometry{a4paper,textwidth=40\ccwd,hcentering,top=28mm,bottom=24mm,headheight=14.2mm,headsep=6mm,footskip=11mm}
+\RequirePackage[table]{xcolor}
+\input{brand-palette.tex}
+\RequirePackage{amsmath}
+\RequirePackage{amsthm,array,tabularx,longtable,multicol,enumitem,needspace}
+\input{jiesheng-fonts.tex}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta}
+\RequirePackage{tcolorbox}
+\tcbuselibrary{skins,breakable,listings}
+\RequirePackage{caption}
+\RequirePackage[unicode,bookmarksnumbered,bookmarksopen,linktoc=all,hidelinks]{hyperref}
+\input{weave.tex}
+% Preserve ctexart spacing. Keep the title hierarchy in serif.
+\ctexset{section={format+={\color{jscangdai}},numberformat={\color{jschenzhe}}},
+subsection={format+={\color{jscangdai}}},subsubsection={format+={\color{jscangdai}}}}
+\newcommand{\JSsetup}[3]{\def\JStitle{#1}\def\JSsubtitle{#2}\def\JSrevision{#3}
+\hypersetup{pdftitle={#1},pdfauthor={Jiesheng Codec},pdfsubject={#2}}}
+\newcommand{\JSlogo}{\includegraphics[height=8mm]{brand-assets/lockup.pdf}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\raisebox{-2.55mm}[0pt][0pt]{\JSlogo}}
+\fancyhead[R]{\raisebox{-0.55mm}[0pt][0pt]{\small\sffamily\color{jscangdai}\JStitle}}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{jsqingci}\rule{\headwidth}{.50pt}}}
+\newcommand{\JSgenre}{\JSL{技术报告}{Technical report}}
+\newcommand{\JScoverTitle}{\JStitle}
+\newcommand{\JSfolio}{\thepage}
+\fancyfoot[L]{\small\sffamily\color{jssmoke}Jiesheng Codec\quad \textcolor{jsqingci}{/}\quad\JSrevision}
+\fancyfoot[R]{\small\sffamily\color{jscangdai}\JSfolio}
+\newcommand{\JSrule}{\par{\color{jsqinghui}\hrule height .6pt}\par}
+\newcommand{\JScover}[2]{%
+ \pagenumbering{Alph}\thispagestyle{empty}\thispdfpagelabel{Cover}
+ \pdfbookmark[1]{\JSL{封面}{Cover}}{cvr}
+ \begingroup\raggedright
+ \includegraphics[height=15mm]{brand-assets/lockup.pdf}\hfill
+ {\color{jscangdai}\sffamily\bfseries \JSgenre}\par
+ \vspace{6mm}\JSrule\vspace{\stretch{1.08}}
+ {\fontsize{30bp}{40bp}\selectfont\color{jscangdai}\bfseries\JScoverTitle\par}
+ \vspace{4mm}{\zihao{4}\color{jssmoke}\JSsubtitle\par}
+ \vspace{\stretch{.78}}\resizebox{\linewidth}{!}{\JSweave}\par
+ \vspace{\stretch{1.18}}\JSrule\vspace{5mm}
+ {\color{jscangdai}\large\bfseries Jiesheng Codec\hfill\textcolor{jschenzhe}{#1}\par}
+ \vspace{2mm}{\color{jssmoke}#2\hfill\JSrevision\par}
+ \endgroup\clearpage\pagenumbering{roman}}
+\newcommand{\JSfront}[2]{\pdfbookmark[1]{#1}{#2}\noindent{\zihao{2}\bfseries\color{jscangdai}#1\par}\vspace{6mm}}
+\newcommand{\JSmain}{\clearpage\pagenumbering{arabic}\renewcommand{\JSfolio}{\thepage\enspace\textcolor{jsqingci}{/}\enspace\pageref*{JSlast}}}
+% Single-column contents, with editorial groups independent of section numbers.
+\setcounter{tocdepth}{1}
+\newcommand{\JScontents}{\clearpage\JSfront{\JSL{目录}{Contents}}{contents}\@starttoc{toc}}
+\newcommand{\JSgroup}[1]{\addtocontents{toc}{\protect\JSband{#1}}}
+\newcommand{\JSband}[1]{\par\addvspace{12pt}\Needspace{4\baselineskip}%
+ \noindent{\color{jschenzhe}\small\sffamily\bfseries #1}\hspace{1em}%
+ {\color{jsqinghui}\leaders\hrule height 3.6pt depth -3.05pt\hfill\kern0pt}\par\nobreak\vskip4pt}
+\renewcommand{\l@section}[2]{\par\begingroup
+ \leavevmode\def\numberline##1{\makebox[2.35em][l]{\color{jsshenzhu}\bfseries ##1}}%
+ \strut #1\hfill\makebox[2em][r]{\color{jscangdai}\bfseries #2}\par\endgroup\vskip 8pt}
+\newcommand{\JSth}[1]{\textcolor{jscangdai}{\sffamily\bfseries #1}}
+\newcommand{\JSlabel}[1]{\textcolor{jschenzhe}{\bfseries #1}}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\JStable}{\arrayrulecolor{jsqinghui}\setlength{\tabcolsep}{6pt}\renewcommand{\arraystretch}{1.23}\setlength{\extrarowheight}{2pt}}
+\DeclareCaptionFont{JSink}{\color{jscangdai}}
+\DeclareCaptionFont{JSmute}{\color{jssmoke}}
+\captionsetup{font={small,sf,JSmute},labelfont={bf,JSink},labelsep=quad}
+% Theorem statements share a section counter and remain in upright body type.
+\newtheoremstyle{jsplain}{.7\baselineskip}{.4\baselineskip}{\normalfont}{}{\bfseries\color{jscangdai}}{}{\newline}
+ {\thmname{#1}\thmnumber{\enspace\textcolor{jschenzhe}{#2}}\thmnote{\quad #3}}
+\theoremstyle{jsplain}
+\newtheorem{JSdefinition}{\JSL{定义}{Definition}}[section]
+\newtheorem{JSlemma}[JSdefinition]{\JSL{引理}{Lemma}}
+\newtheorem{JStheorem}[JSdefinition]{\JSL{定理}{Theorem}}
+\newtheorem{JScorollary}[JSdefinition]{\JSL{推论}{Corollary}}
+\newtheorem{JSproposition}[JSdefinition]{\JSL{命题}{Proposition}}
+\newtheorem{JSinvariant}[JSdefinition]{\JSL{不变量}{Invariant}}
+\newtheorem{JSexample}[JSdefinition]{\JSL{例}{Example}}
+\newtheorem{JScounterexample}[JSdefinition]{\JSL{反例}{Counterexample}}
+\newtheorem{JSobligation}[JSdefinition]{\JSL{证明义务}{Obligation}}
+\renewcommand{\qedsymbol}{\textcolor{jscangdai}{\hbox{\vrule\vbox{\hrule width .65em\vskip .6em\hrule}\vrule}}}
+\newenvironment{JSproof}[1][\JSL{证明}{Proof}]{\par\pushQED{\qed}\normalfont
+ \noindent{\color{jschenzhe}\bfseries #1}\nobreak\hspace{.9em}\ignorespaces}
+ {\popQED\par}
+\newcommand{\JScodefont}{\small\ttfamily}
+\newcommand{\JSinset}{8pt}
+\newcommand{\JSY}{4pt}
+\newcommand{\JSX}{8pt}
+\newcommand{\JSbefore}{8pt}
+\tikzset{js/node/.style={rectangle,draw=jscangdai,line width=1.5pt,
+  inner xsep=\JSX,inner ysep=\JSY,font=\small\sffamily\bfseries,text=jscangdai,align=center},
+  js/key/.style={js/node,draw=jszheshi,text=jschenzhe},
+  js/optional/.style={js/node,dashed,draw=jssmoke,text=jsmose},
+  js/arrow/.style={-{Stealth[length=4pt]},draw=jsaxis,line width=1.5pt}}
+\tcbset{js/code/.style={enhanced,breakable,sharp corners,boxrule=.75pt,boxsep=0pt,
+ left=\JSinset,right=\JSinset,top=\JSinset,bottom=\JSinset,toptitle=\JSY,bottomtitle=\JSY,
+ before skip=\JSbefore,after skip=6pt,colframe=jsqinghui,colback=jssuzhi,colbacktitle=jssuzhi,
+ coltitle=jscangdai,coltext=jsmose,fonttitle=\small\sffamily\bfseries,fontupper=\JScodefont,
+ pad at break*=6pt},js/dark/.style={colframe=jssmoke,colback=jsmose,colbacktitle=jsmose,
+ coltitle=jsqinghui,coltext=jssuzhi}}
+\lstdefinestyle{js}{basicstyle=\JScodefont,columns=fullflexible,keepspaces=true,
+ showstringspaces=false,breaklines=true,breakatwhitespace=false,aboveskip=0pt,belowskip=0pt,
+ keywordstyle=\bfseries\color{jscangdai},commentstyle=\itshape\color{jssmoke},
+ stringstyle=\color{jschenzhe},emphstyle=\color{jshaiqing},literate=*{uint32}{{{\color{jscangdai}\bfseries uint32}}}6{u8}{{{\color{jscangdai}\bfseries u8}}}2{0}{{{\color{JSliteral}0}}}1{1}{{{\color{JSliteral}1}}}1{2}{{{\color{JSliteral}2}}}1{3}{{{\color{JSliteral}3}}}1{4}{{{\color{JSliteral}4}}}1{5}{{{\color{JSliteral}5}}}1{6}{{{\color{JSliteral}6}}}1{7}{{{\color{JSliteral}7}}}1{8}{{{\color{JSliteral}8}}}1{9}{{{\color{JSliteral}9}}}1}
+\lstdefinestyle{jsnight}{style=js,basicstyle=\JScodefont\color{jssuzhi},
+ keywordstyle=\bfseries\color{jsqianyu},commentstyle=\itshape\color{jsqingci},
+ stringstyle=\color{jsxingse},emphstyle=\color{jstianqing}}
+\colorlet{JSliteral}{jschenzhe}
+\newtcblisting{JSCode}[2][]{js/code,title={#2},listing only,listing options={style=js,#1}}
+\newtcblisting{JSNight}[2][]{js/code,js/dark,before upper={\colorlet{JSliteral}{jsxingse}},title={#2},listing only,listing options={style=jsnight,#1}}
+
+\ifJSenglish
+  \ctexset{figurename=Figure,tablename=Table}
+  \AtBeginDocument{%
+    \setlength{\parindent}{0pt}\setlength{\parskip}{3pt plus .5pt minus .5pt}%
+    \setlength{\emergencystretch}{1.8em}
+    \renewcommand{\figurename}{Figure}\renewcommand{\tablename}{Table}%
+    \renewcommand{\contentsname}{Contents}%
+    \clubpenalty=7000 \widowpenalty=7000
+    \setlist{topsep=4pt,parsep=1.5pt,itemsep=2pt}
+    \renewcommand{\baselinestretch}{1}\fontsize{10.5bp}{14.25bp}\selectfont
+  }
+\fi

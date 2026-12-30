@@ -2,7 +2,13 @@
 
 [English](README.en.md)
 
-## 双语技术报告 1.0
+## 当前版本 · 1.4
+
+[规范与双语模板](v1.4/README.md) · [图解规范](v1.4/pdf/guide.pdf) · [中文报告](v1.4/pdf/report.pdf) · [English report](v1.4/pdf/report.en.pdf) · [双语对照](v1.4/pdf/compare.pdf)
+
+新文稿请从 `v1.4/report.tex` 或 `v1.4/report.en.tex` 开始。在本目录运行 `bash build.sh v1.4` 构建全部样稿并校验。以下各节保留旧版参数和命令。
+
+## 历史版本 · 双语技术报告 1.0
 
 使用 `\usepackage[zh]{jiesheng-spec}` 或 `\usepackage[en]{jiesheng-spec}`。正文从 `\JSmainmatter` 开始。A4 单栏宽 440 TeX pt（154.64 mm），左右各约 27.68 mm，上 23 mm、下 19 mm。页眉线和页脚按正文宽度对齐。
 

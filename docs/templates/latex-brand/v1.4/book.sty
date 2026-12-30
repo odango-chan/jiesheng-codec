@@ -1,0 +1,51 @@
+\ProvidesPackage{book}[2026/12/30 Jiesheng illustrated guide]
+\DeclareOption{en}{\PassOptionsToPackage{en}{jiesheng40}}
+\DeclareOption{zh}{\PassOptionsToPackage{zh}{jiesheng40}}
+\ProcessOptions\relax
+\RequirePackage{jiesheng40}
+\captionsetup{hypcap=false}
+\usetikzlibrary{calc,patterns,shapes.geometric,positioning}
+\newcommand{\NewPlate}[2]{\expandafter\newcommand\csname JSplate#1\endcsname{#2}}
+\newcommand{\useplate}[1]{\csname JSplate#1\endcsname}
+\newcommand{\plate}[2]{\par\addvspace{11pt plus 4pt minus 2pt}\noindent
+\begin{minipage}{\linewidth}\centering\useplate{#1}\par\captionof{figure}{#2}\label{fig:#1}\end{minipage}\par\addvspace{10pt plus 3pt minus 2pt}}
+\newcommand{\sheet}[1]{\clearpage\section{#1}}
+\newcommand{\topic}[1]{\subsection*{#1}}
+\newcommand{\hd}[1]{{\bfseries\color{jscangdai}#1}}
+\newcommand{\note}[1]{\par\smallskip\noindent{\small\color{jssmoke}#1\par}}
+\newcommand{\strip}[2]{\par\addvspace{12pt}\noindent\begin{minipage}{\linewidth}
+\begin{tcolorbox}[enhanced,sharp corners,boxrule=0pt,frame hidden,colback=jssuzhi,boxsep=0pt,left=10pt,right=10pt,top=7pt,bottom=7pt,borderline west={2pt}{0pt}{jszheshi},before skip=0pt,after skip=0pt]
+\textcolor{jschenzhe}{\sffamily\bfseries #1}\quad #2\end{tcolorbox}
+\end{minipage}\par}
+\newcommand{\tabstart}[1]{\par\addvspace{10pt}\begingroup\JStable\small\captionof{table}{#1}\nopagebreak\noindent\ignorespaces}
+\newcommand{\tabend}{\par\endgroup\addvspace{9pt}}
+\newcommand{\cell}[1]{\texttt{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\hrow}{\hline\rowcolor{jsyuebai}}
+\newcommand{\rowend}{\\\hline}
+\newcommand{\JStext}[2]{\JSL{#1}{#2}}
+\newcommand{\JSref}[2]{#1~\ref{#2}}
+\newcommand{\JSfig}[1]{\JSL{图}{Figure}~\ref{#1}}
+\newcommand{\JSstrip}{\strip}
+\newcommand{\JScell}[1]{#1}
+\newenvironment{JSdata}{\JStable\small}{}
+\newcommand{\bl}{\color{jshaiqing}}
+\newcommand{\brand}{\color{jscangdai}}
+\newcommand{\och}{\color{jschenzhe}}
+\newcommand{\dimlabel}{\color{jschenzhe}\sffamily\small}
+\tikzset{plate/.style={x=1mm,y=1mm,font=\sffamily\small,text=jsmose,inner sep=0pt},
+lbl/.style={text=jssmoke,font=\sffamily\footnotesize},
+val/.style={font=\small\ttfamily,text=jscangdai},
+ttl/.style={font=\small\sffamily\bfseries,text=jscangdai},
+box/.style={draw=jscangdai,line width=.75pt,align=center,inner xsep=2mm,inner ysep=1.4mm,text=jscangdai,font=\small\sffamily\bfseries},
+key/.style={box,draw=jszheshi,fill=jssuzhi,text=jschenzhe},
+opt/.style={box,draw=jssmoke,dashed,text=jssmoke},
+arr/.style={-{Stealth[length=2mm]},draw=jssmoke,line width=.75pt},
+tag/.style={font=\footnotesize\sffamily,text=jsmose,fill=white,inner sep=1.6pt},
+dim/.style={{Stealth[length=1.25mm]}-{Stealth[length=1.25mm]},draw=jschenzhe,line width=.45pt},
+gridline/.style={draw=jsqinghui,line width=.6pt}}
+\input{guide-plates.tex}
+\input{report-plates.tex}
+\newcommand{\ProofLemma}{\ref{lem:step}}
+\newcommand{\ProofInv}{\ref{inv:cover}}
+\newcommand{\ProofTotal}{\ref{thm:total}}

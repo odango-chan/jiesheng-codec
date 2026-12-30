@@ -1,0 +1,45 @@
+\documentclass[fontset=none]{ctexart}
+\usepackage{book}
+\JSsetup{形式化模型与证明义务}{通用编解码器的证明计划与证据要求}{图解版\quad v1.4}
+\begin{document}
+\color{jsmose}
+\JScover{设计基线}{2026 年 12 月 28 日}
+\JSfront{摘要}{abstract}
+通用编解码器需要回答两个问题。源描述符在生成执行计划时是否保留了语义？执行器在有效和无效输入上，是否都满足独立定义的收发合同？只检查编码和解码能否往返，无法排除两个方向同时出现相互抵消的错误。
+
+本文将验证目标分为 T0–T8 九项义务。首先检查加载、良构性与拒绝行为，再按构造器建立读写、布局和规则解释的性质，并通过组合与归纳连接到编解码正确性。最后单独检查 Rust 精化、安全与终止。每个协议实例仍须提供描述符与协议条款的一致性证据。
+
+按原稿记录，顶层模型及其到 Rust 的精化仍待闭合。已有 Lean 定理只能在各自假设和定义域内复用。本文给出证明计划和评审边界，不宣称已经完成上述证明。
+
+\medskip
+\noindent\textcolor{jscangdai}{\bfseries 关键词}\quad 通用编解码器、独立规格、证明义务、结构归纳、Rust 精化
+
+\subsection*{原稿范围与状态}
+\textbf{职责范围：} 本文仅定义证明目标、假设、依赖、证据要求和验收标准。CoreSyntax、构造器、状态转换、组合、拒绝、资源以及 EncSpec/\allowbreak{}DecSpec 的规范数学含义由 \href{https://github.com/odango-chan/jiesheng-codec/blob/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/design/generic-codec/semantic-contracts.md}{\textcolor{jshaiqing}{semantic-contracts.md}} 唯一负责。本文中的摘要不构成第二套语义定义。\par
+
+\medskip
+\begingroup\JStable\noindent
+\begin{tabularx}{\linewidth}{P{33mm}X}
+\hline
+\JSth{状态}&设计基线，待评审\\\hline
+\JSth{日期}&2026-12-28\\\hline
+\JSth{未来可选证明助手}&Lean 4（不是当前工程门禁）\\\hline
+\JSth{实现目标}&Rust\\\hline
+\end{tabularx}\par\endgroup
+
+\subsection*{阅读说明}
+本报告保留原稿全部 16 节。图解与算例为本版增补。审计与证明状态以原稿日期为准。第 2 节中的 $c$ 沿用该版记号，不代表当前公共接口。附录 A 讨论共享字节，附录 B 演示有界读取。两例均不计入 \mbox{T0–T8} 的证明进度。
+
+\medskip
+\noindent\href{https://github.com/odango-chan/jiesheng-codec/blob/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/verification/formal/formal-verification.zh-CN.md}{\textcolor{jshaiqing}{查看原稿}}\quad{\small\ttfamily 9b825fa3c61c2a7cc7b39a11663bb8852c2178a5}
+\JScontents
+\JSmain
+\typeout{JSmetrics: \the\textwidth, \the\baselineskip, \the\parindent, \the\parskip}
+\input{sections.tex}
+\clearpage
+\appendix
+\JSgroup{附录}
+\input{example.tex}
+\input{bounded.tex}
+\label{JSlast}
+\end{document}
