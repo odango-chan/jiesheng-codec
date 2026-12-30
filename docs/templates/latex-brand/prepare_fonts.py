@@ -12,6 +12,8 @@ for weight in ("Regular", "Bold"):
     from fontTools.ttLib import TTCollection
     name = "NotoSansCJKsc-" + weight
     out = target / (name + ".otf")
+    if out.exists() and out.stat().st_mtime >= max(src.stat().st_mtime, pathlib.Path(__file__).stat().st_mtime):
+        continue
     collection = TTCollection(src, lazy=True)
     face = next(font for font in collection.fonts if font["name"].getDebugName(6) == name)
     # The collection shares a CFF Name INDEX across locales. Keep the extracted

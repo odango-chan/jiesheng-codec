@@ -2,7 +2,8 @@
 from pathlib import Path
 import re
 import subprocess
-import sys
+import ast
+import inspect
 
 root = Path(__file__).resolve().parent
 build = root / "build" / "specimen"
@@ -29,7 +30,7 @@ for bg, fg, minimum in [
         assert (b+.05)/(a+.05)>=minimum,(name,bg)
 for lang in ("zh-CN","en"):
     path=build/("theme."+lang)
-    source=path.with_suffix("."+lang+".tex").read_text()
+    source=Path(str(path)+".tex").read_text()
     pdf=str(path)+".pdf"
     rows=re.findall(r'\\tone\{(\w+)\}\{[^}]+\}\{(\w+)\}',source)
     assert len(rows)==20 and dict(rows)==swatches
@@ -46,7 +47,5 @@ for lang in ("zh-CN","en"):
     assert ('续' if lang=='zh-CN' else 'continued') in ''.join(pages)
     assert len(re.findall(r'\\begin\{JS(?:Code|Night)\}',source))==2
     for code in re.findall(r'\\begin\{JS(?:Code|Night)\}.*?\n(.*?)\\end\{JS(?:Code|Night)\}',source,re.S):
-        import ast
-        import inspect
         assert ast.dump(ast.parse(code))==ast.dump(ast.parse(inspect.getsource(luminance)))
     print(lang, len(pages), 'pages, embedded fonts, continued table, colour register and listings OK')

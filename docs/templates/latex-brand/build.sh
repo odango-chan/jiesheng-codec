@@ -19,3 +19,4 @@ for lang in zh-CN en; do
   pdfinfo "theme.$lang.pdf" | grep -E 'Page size|Pages:'
 done
 python3 ../../verify.py
+python3 ../../test_pages.py

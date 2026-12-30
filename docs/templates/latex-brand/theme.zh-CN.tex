@@ -44,7 +44,7 @@
 \JSlabel{页边距}\par
 上 28 mm，下 24 mm。\\左、右各 23 mm。
 
-\JSlabel{运行页眉}\par
+\JSlabel{页眉区域}\par
 高度 10 mm，距正文 5 mm。
 
 \JSlabel{页脚基线}\par
@@ -57,7 +57,7 @@
 内页页脚左侧放项目名和版本，右侧显示当前页与总页数。首页只保留页码。页眉页脚均为 9 pt，基线距 13 pt。长文档名应提供短标题。
 \clearpage
 \section{文字与层级}\label{type}
-正文采用左对齐起行、两端对齐的连续段落。中文用 Noto Sans CJK SC，英文与数字用 Inter。文件名、命令和代码用 \texttt{JetBrains Mono}。
+正文两端对齐，首行与左边界对齐。中文用 Noto Sans CJK SC，英文与数字用 Inter。文件名、命令和代码用 \texttt{JetBrains Mono}。
 \subsection{用字号与留白组织层级}
 正文用 11 pt 字号和 17 pt 基线距。相邻正文段之间留 6 pt，不加首行缩进。下一段用同一设置排版，可以直接检查段落之间的距离。
 
@@ -134,7 +134,7 @@
 顺序\hfill\scaleup\par\vspace{10pt}
 差值\hfill\scaleout
 \end{minipage}
-\JSnote{\JSlabel{图 2}\quad 用线型和标记区分系列。色阶保留数值，差值显示正负号。超过四组优先拆图。}
+\JSnote{\JSlabel{图 2}\quad 苍黛、赭石、竹青依次使用，石蓝备用。色阶保留数值，差值显示正负号。超过四组优先拆图。}
 \clearpage
 \section{表格与插图}\label{fig}
 文档使用直角边框，不加阴影。以 3 pt 为间距单位，对应屏幕样板中的 4 px。线宽单独设置。这里以真实组件展示正文表格、图框和网格表的差异。
@@ -153,7 +153,7 @@
 \subsection{让线条表达关系}
 \begin{JSframe}
 \centering
-\begin{tikzpicture}[node distance=24pt]
+\begin{tikzpicture}[node distance=\JSgap]
 \node[js/node,minimum width=30mm] (a) {起草};
 \node[js/key,minimum width=30mm,right=of a] (b) {校样};
 \node[js/optional,minimum width=30mm,right=of b] (c) {可选复核};
@@ -194,7 +194,9 @@ def luminance(rgb):
 \end{JSNight}
 \JSnote{长代码允许跨页。折行只改变显示，复制执行时仍以源文件为准。}
 \subsection{语法色与字重}
-标识符和标点沿用代码正文色。关键字加粗，类型与函数用蓝色，字符串与常量用暖色，注释用斜体。类型与函数由语言词表或作者显式指定。
+标识符和标点沿用代码正文色。关键字加粗，类型与函数用蓝色，字符串和数值用暖色，注释用斜体。类型与函数由语言词表或作者显式指定。
+{\small\noindent\textbf{浅底}\quad 变量用素纸上的墨色，注释用烟灰。五组前景色最低对比度为 5.26:1。\par
+\textbf{深底}\quad 变量用墨色上的素纸，注释用青瓷。五组前景色最低对比度为 6.63:1。\par}
 \subsection{交付前检查}
 \begin{itemize}
 \item 核对目录跳转、章节页眉和总页数。长表跨页后应重复表头与单位。

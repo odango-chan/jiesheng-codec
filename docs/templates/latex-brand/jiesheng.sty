@@ -86,24 +86,32 @@
  justification=raggedright,singlelinecheck=false,skip=6pt}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
-\newcommand{\JStablefont}{\small\setlength{\tabcolsep}{9pt}\setlength{\arrayrulewidth}{.75pt}%
+\newcommand{\JSX}{9pt}
+\newcommand{\JSY}{6pt}
+\newcommand{\JSinset}{12pt}
+\newcommand{\JSgap}{24pt}
+\newcommand{\JSbefore}{12pt}
+\newcommand{\JScompact}{%
+  \renewcommand{\JSX}{6pt}\renewcommand{\JSY}{3pt}%
+  \renewcommand{\JSinset}{9pt}\renewcommand{\JSgap}{18pt}\renewcommand{\JSbefore}{6pt}}
+\newcommand{\JStablefont}{\small\setlength{\tabcolsep}{\JSX}\setlength{\arrayrulewidth}{.75pt}%
   \arrayrulecolor{jsqinghui}\renewcommand{\arraystretch}{1}\setlength{\extrarowheight}{0pt}}
-\newcommand{\JSstrut}{\rule[-10.5pt]{0pt}{27pt}}
+\newcommand{\JSstrut}{\rule[\dimexpr-4.5pt-\JSY\relax]{0pt}{\dimexpr15pt+\JSY+\JSY\relax}}
 \newcommand{\JSth}[1]{\JSstrut\textcolor{jscangdai}{\textbf{#1}}}
 \newcommand{\JShline}{\hline}
 \newcommand{\JScell}[1]{\JSstrut #1}
 \newenvironment{JSdata}{\par\begingroup\JStablefont}{\par\endgroup}
 \newenvironment{JSframe}{\begin{tcolorbox}[sharp corners,boxrule=.75pt,boxsep=0pt,
-  left=12pt,right=12pt,top=12pt,bottom=12pt,colframe=jsqinghui,colback=jswhite,
-  before skip=12pt,after skip=6pt]}{\end{tcolorbox}}
+  left=\JSinset,right=\JSinset,top=\JSinset,bottom=\JSinset,colframe=jsqinghui,colback=jswhite,
+  before skip=\JSbefore,after skip=6pt]}{\end{tcolorbox}}
 \tikzset{js/node/.style={rectangle,draw=jscangdai,line width=1.5pt,
-  inner xsep=9pt,inner ysep=6pt,font=\small\bfseries,text=jscangdai,align=center},
+  inner xsep=\JSX,inner ysep=\JSY,font=\small\bfseries,text=jscangdai,align=center},
   js/key/.style={js/node,draw=jszheshi,text=jschenzhe},
   js/optional/.style={js/node,dashed,draw=jssmoke,text=jsmose},
   js/arrow/.style={-{Stealth[length=4pt]},draw=jsaxis,line width=1.5pt}}
 \tcbset{js/code/.style={enhanced,breakable,sharp corners,boxrule=.75pt,boxsep=0pt,
- left=12pt,right=12pt,top=12pt,bottom=12pt,toptitle=6pt,bottomtitle=6pt,
- before skip=12pt,after skip=6pt,colframe=jsqinghui,colback=jssuzhi,colbacktitle=jssuzhi,
+ left=\JSinset,right=\JSinset,top=\JSinset,bottom=\JSinset,toptitle=\JSY,bottomtitle=\JSY,
+ before skip=\JSbefore,after skip=6pt,colframe=jsqinghui,colback=jssuzhi,colbacktitle=jssuzhi,
  coltitle=jscangdai,coltext=jsmose,fonttitle=\small\bfseries,fontupper=\JScodefont,
  pad at break*=6pt},js/dark/.style={colframe=jssmoke,colback=jsmose,colbacktitle=jsmose,
  coltitle=jsqinghui,coltext=jssuzhi}}

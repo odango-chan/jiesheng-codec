@@ -15,7 +15,7 @@
 \vspace{10pt}
 Start a design note, interface contract or validation report with its scope and assumptions. Use the running head to locate the section, the caption to identify the subject and the table header to establish units.
  
-This guide uses its own styles for headings, text, tables, diagrams and code. The entries below link to the corresponding sections. Page numbers follow the compiled document.
+This guide uses its own styles for headings, text, tables, diagrams and code. The entries below link to each section. Page numbers follow the compiled document.
 
 \vspace{14pt}
 {\JSheading{16}{22}Contents\par}
@@ -134,7 +134,7 @@ Use ink on white, smoke for captions, and sea blue with an underline for links s
 Order\hfill\scaleup\par\vspace{10pt}
 Delta\hfill\scaleout
 \end{minipage}
-\JSnote{\JSlabel{Fig. 2}\quad Pair strokes with markers. Label each step and show signs. Split charts above four series.}
+\JSnote{\JSlabel{Fig. 2}\quad Use Cangdai, ochre and bamboo first. Reserve blue for a fourth series. Label each step.}
 \clearpage
 \section{Tables and figures}\label{fig}
 Use square edges without shadows. The spacing unit is 3 pt, the print counterpart of the 4 px screen unit. Set stroke weights separately. The examples below show where extra rules carry information.
@@ -153,7 +153,7 @@ Use square edges without shadows. The spacing unit is 3 pt, the print counterpar
 \subsection{Give each line a purpose}
 \begin{JSframe}
 \centering
-\begin{tikzpicture}[node distance=24pt]
+\begin{tikzpicture}[node distance=\JSgap]
 \node[js/node,minimum width=30mm] (a) {Draft};
 \node[js/key,minimum width=30mm,right=of a] (b) {Proof};
 \node[js/optional,minimum width=30mm,right=of b] (c) {Extra review};
@@ -195,6 +195,8 @@ def luminance(rgb):
 \JSnote{Long listings can break across pages. Use the source file when copying wrapped lines.}
 \subsection{Syntax and emphasis}
 Keep identifiers and punctuation in the base colour. Use bold keywords, blue types and functions, warm literals and italic comments. Identify functions through the language definition or an explicit list.
+{\small\noindent\textbf{Light}\quad Ink on paper, smoke for comments. Minimum contrast 5.26:1.\par
+\textbf{Dark}\quad Paper on ink, celadon for comments. Minimum contrast 6.63:1.\par}
 \subsection{Before release}
 \begin{itemize}
 \item Check links, running heads and page counts. Repeat units and headings on continued tables.
