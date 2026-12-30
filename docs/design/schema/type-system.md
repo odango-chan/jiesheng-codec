@@ -177,6 +177,11 @@ An [object set](language-design.md#oc-author) binds protocol keys to members. Pa
 
 [Single order](language-design.md#pe-author) preserves field roles. An optional `SEQUENCE OF` can require `SIZE(1)` when present. Absence and an explicit empty list are distinct states. A retention cap does not constrain raw scan length. Scope retention to the governing key and current instance. Never infer wire width from an integer value range.
 
+<a id="es-types"></a>
+### 2.15 Structural types and entry roles · PROPOSED
+
+A type can be an IE value, nested structure or repeated element. Equal shape does not establish equal regions or delegation. Distinguish independent entry, inline interpretation, atomic value and external delegation. Reuse shape through type references. Add only underdetermined roles or boundaries at use sites. List SIZE constrains cardinality alone. See [compilation](compilation-design.md#es-load).
+
 ## 3. Composite types
 
 | Type | Execution rule | Load check |

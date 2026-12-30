@@ -505,3 +505,16 @@ Build a guarded control flow graph in [single order](language-design.md#pe-autho
 Let `G` be current reachability. Propagate path conditions along zero-consumption edges. Record the first possible consumer per path. If `G ∧ path ∧ consumes` is satisfiable, the list cannot claim the shared remainder. Require a verified local length, a measurable finite count or an independently resolved child region. Apply the same requirement to unknown results. Never use a successor's unknown position to justify its predecessor's length.
 
 Check disjoint masks and coverage per local origin. Coalesce adjacent masks only within one carrier with the same activation and proven bounds. Retain separate spare-bit rules. Admit execution only with proven boundaries and widths.
+
+<a id="es-load"></a>
+### 9.37 Compiling regions from declarations · PROPOSED
+
+Generate a structured intermediate representation from the [type program](language-design.md#es-author).
+
+1. Resolve qualified types, entry roles, protocol direction and real groups. Field identifiers serve only as join keys. Reject order ambiguity when import loses order.
+2. Index length, count and presence bindings. Check units, origin, owner, availability phase and scope. A count terminates a list only in its instance. A parent use cannot establish a child type default.
+3. Traverse declarations. Resolve the key and payload boundary for CHOICE. For a list select a finite count, verified independent end or justified lookahead marker. Matching a marker consumes nothing. Validate remainder use by [successor analysis](#pe-load).
+4. Determine branches from binding targets, scope, presence relation and expression. One rule can contain mutually exclusive expressions. Joint evaluation across distinct expressions requires evidence. Retain each member's own condition check.
+5. Check shared masks, closed bounds, progress and first failure location. Deny execution on paths missing evidence. Preserve provenance for types, fields and clauses. Include effective constraints and entry role in cache keys.
+
+Check missing declarations, duplicate overrides, wrong targets and unused constraints separately. Never fill gaps from a historical program.

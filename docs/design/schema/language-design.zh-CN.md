@@ -876,6 +876,15 @@ domain QosFlowParameter.value type=QosFlowParameterIdentifier otherwise=15 map=3
 
 取消 `Placement`、尾部锚点、段号和回调。无需重建旧规则。保留条件、长度来源、计数来源、位掩码及委托边界。固定宽度优先使用已有类型或使用位置约束。缺少宽度时必须补充证据。参见 [NAS 实例](../../validation/nas/nas-schema-mapping.zh-CN.md#pe-nas)。
 
+<a id="es-author"></a>
+### 2.6.33 M · 从类型生成顺序程序 · 提案
+
+在 [L](#pe-author) 的单一顺序上取消显式 `ELEMENT_LAYOUT`。作者只写类型和影响线缆解释的事实。结构遵循 [X.680](https://www.itu.int/rec/T-REC-X.680-202102-I/en) 的 SEQUENCE、SEQUENCE OF 和 CHOICE。约束借鉴 [X.682](https://www.itu.int/rec/T-REC-X.682-202102-I/en)。各协议定义自己的传输语法。
+
+按声明顺序遍历成员。真实 CHOICE 占一个位置。列表引用元素类型。作用域末端隐含返回。保留入口角色、独立定界、位共享和分组求值等不可由类型唯一确定的事实。它们以类型或使用位置为键，不形成另一份顺序清单。禁止引用生成步骤编号。
+
+以 [NAS](../../validation/nas/nas-schema-mapping.zh-CN.md#es-nas) 为例，`ProtocolDescriptionEntry` 的头扩展与载荷列表各有独立守卫。无需作者写出步骤或结束标记。编译器仍需生成两次条件判断。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。

@@ -1577,6 +1577,15 @@ Given a verified interval `[p,E)`, disabled steps act as identity. An enabled ca
 
 Let `R` be the decoded structure and `P(R)` the result of receive disposition. Verify the skip extent before applying policy. Account for bytes scanned and skipped. Excluding ignored items from a retention quota requires specification support. Require value round trips only on the shared canonical send domain. A lossy projection cannot recover the input bytes. See [obligations](../../verification/formal/formal-verification.md#pe-proof).
 
+<a id="es-contract"></a>
+#### 16.4.28 Observational equivalence for generated programs · ES · PROPOSED
+
+Let `D` be resolved declarations, `A` protocol facts and `C(D,A)` the generated program. Reference semantics interprets types directly. Compose subinterpreters using the [region contract](#pe-contract). Require equal observations for identical inputs, directions and budgets on paths with sufficient evidence.
+
+Read observations include structure, alternatives, presence, unconsumed suffix and resource use. Write observations include measurement, bytes and resource use. Failure observations include category, first source, offset and absence of partial commits. Allow bijective renaming of generated symbols. Normalize omitted widths only where independent evidence supplies the same width. Preserve distinct scopes, receive dispositions and errors.
+
+If the same input admits two local partitions, require independent boundary evidence or mark the path unsupported. Shortest, longest and first success cannot establish uniqueness. See [verification](../../verification/formal/formal-verification.md#es-proof).
+
 ### 16.5 Admissible and rejected domains
 
 Define:

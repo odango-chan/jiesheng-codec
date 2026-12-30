@@ -876,6 +876,15 @@ Declare one order per sequence. A complete layout owns the order. Otherwise use 
 
 Remove `Placement`, trailer anchors, segment numbers and callbacks. No reconstruction of old rules is required. Keep guards, length and count sources, bit masks and delegation bounds. Prefer existing type or use-site constraints for fixed widths. Require evidence for missing widths. See [NAS instances](../../validation/nas/nas-schema-mapping.md#pe-nas).
 
+<a id="es-author"></a>
+### 2.6.33 M · Deriving ordered programs from types · PROPOSED
+
+Extend [L](#pe-author) by removing explicit `ELEMENT_LAYOUT`. Authors provide types and facts affecting wire interpretation. Use SEQUENCE, SEQUENCE OF and CHOICE from [X.680](https://www.itu.int/rec/T-REC-X.680-202102-I/en). Draw constraint concepts from [X.682](https://www.itu.int/rec/T-REC-X.682-202102-I/en). Each protocol specifies its transfer syntax.
+
+Traverse members in declaration order. A real CHOICE occupies one position. A list references its element type. Scope exit implies return. Retain entry roles, independent bounds, bit sharing and joint evaluation where types do not determine them uniquely. Key these facts by type or use site. They cannot introduce a second order. Forbid references to generated step numbers.
+
+In [NAS](../../validation/nas/nas-schema-mapping.md#es-nas), `ProtocolDescriptionEntry` has independent guards on the header extension and payload list. Authors omit steps and end markers. The compiler still emits two conditional tests.
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

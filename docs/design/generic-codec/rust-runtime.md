@@ -573,6 +573,13 @@ Rust measurement, writing and reading traverse one [guarded plan](../schema/comp
 
 No trailer scheduler or old rule export is needed. Keep NAS type-name branches out of the runtime. Diagnostic interventions on the validation branch isolate counterexamples only.
 
+<a id="es-runtime"></a>
+### 10.34 Structural traversal program · PROPOSED, NOT_IMPLEMENTED
+
+The Rust loader compiles [resolved types and constraints](../schema/compilation-design.md#es-load) into shared subplans. Authors provide no instructions. Reading, measurement and writing share role, selection and region descriptors. Keep output positions separate from input evidence. Allocate length, count, lookahead and budget state per invocation. Map provenance to a type or use site. Charge skipped child regions too.
+
+Reject unresolved dependencies at compile time. Preserve precise causes for independently isolated unsupported paths. Never guess skip lengths from NAS type names. The experimental Go backend serves differential testing only. Rust need not generate historical rule tables.
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

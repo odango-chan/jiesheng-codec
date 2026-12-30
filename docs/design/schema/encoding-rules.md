@@ -558,3 +558,10 @@ Use [logical block completion](#oc-wire). Apply the contiguous prefix rule only 
 Lengths typically measure octets. COUNT measures elements. SIZE constrains units of its own type. Check inclusion, bias, alignment and parent limits first. Deriving a count from a fixed stride requires exact division. Check variable items individually. Keep an end per nesting level.
 
 An absent predecessor transfers control directly to the next guard. Skip permitted trailing extensions only within their independently delimited child region. Ignoring cannot repair a length beyond the parent. See [receive projection](semantic-contracts.md#pe-contract).
+
+<a id="es-wire"></a>
+### 7.21 Wire evidence for implicit traversal · PROPOSED
+
+[Generated order](language-design.md#es-author) establishes precedence only. Resolve the length value, physical width of its field and measured region separately. A length slice can constrain a successor without occupying a separate octet. Reuse a declared whole-octet width only when no dynamic width selection applies.
+
+External discriminators, shared carriers and separate type octets have distinct origins. Before lookahead, check the read width. Compare only keys admitted for the direction. Return the entire candidate header to the successor at list exit. Skipping an unknown key requires independent length.

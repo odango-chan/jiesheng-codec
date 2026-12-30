@@ -971,6 +971,22 @@ The [semantics](../../design/schema/semantic-contracts.md#pe-contract) assume a 
 
 [Finite instances](../../validation/nas/nas-schema-mapping.md#pe-tests) test specific premises only. Later refine Rust plan construction, measurement, reading and writing to these relations.
 
+<a id="es-proof"></a>
+### 12.45 Implicit structural compilation · ES-P1–P6 · PROPOSED
+
+Target [observational equivalence](../../design/schema/semantic-contracts.md#es-contract). Assume a resolved finite type graph, verified region facts and unique roles. All obligations remain open. Retain resource, atomicity and suffix requirements from [PE](#pe-proof).
+
+| Obligation | Method and counterexample |
+|---|---|
+| ES-P1 | Induct on ordered members. Prove exactly one visit per declaration and only the active CHOICE member. Swapping tags and swapping declarations should have different effects. |
+| ES-P2 | Induct on guard paths. Compare true, false and unknown states. Equal rule identities do not imply equal binding expressions. Joint groups preserve member predicates. |
+| ES-P3 | Prove shared length units, widths and regions for reading, measuring and writing. Eliminate explicit widths only with equal independent evidence. Test shared nibbles and directional widths. |
+| ES-P4 | Induct on remaining extent or finite count. Prove progress and unique partition. Lookahead must preserve the successor header. Two partitions of one payload refute inferring list end solely from self-delimiting items. |
+| ES-P5 | Simulate type interpretation with the generated program on a common valid domain. Compare error source, offset, budgets and state on failure. Renaming must preserve the reference graph. |
+| ES-P6 | Treat specification corrections as a separate relation. Prove local skip, retention caps and direction decisions preserve unrelated regions. Use both common-input differentials and positive and negative correction cases. |
+
+The [NAS experiment](../../validation/nas/nas-schema-mapping.md#es-tests) supplies finite evidence only. Rust plan construction, optimization and execution still require refinement proofs.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.
