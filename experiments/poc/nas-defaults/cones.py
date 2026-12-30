@@ -107,12 +107,13 @@ for op,count,tail in product(range(8),range(16),range(4)):
     if op in (0,7):q['reserved']+=1;continue
     if op in (2,6) and count: q['bad-count']+=1;continue
     if (op==1 and tail!=3) or (op==2 and tail):q['bad-tail']+=1;continue
-    if not count and op in (3,5):q['zero-open']+=1;continue
+    if not count and op in (3,5):q['bad-zero']+=1;continue
     assert tagid==({5:6,1:7,3:7,4:7}.get(op))
     # Witness lengths for one-octet IDs or a three-octet filter per item.
     size=1+count*(1 if op==5 else 3)+tail.bit_count()
     assert size<=65535
     q['structural']+=1
+assert q['bad-zero']==8 and q['structural']==205
 print('RULES',q)
 a=Counter()
 for op,e,count in product(range(8),range(2),range(64)):

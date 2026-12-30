@@ -34,7 +34,7 @@ rid={path(x.field):r.id for r in V.values() for x in r.condition.bindings}
 tot=Counter()
 # Remove all primary source triples except explicit exceptions.
 # Type 6 keeps its namespace and omitted owner as given. No implicit tie break.
-keep={}
+keep={};origins={}
 for key,g in groups.items():
     deps=[];owner=g.containing_type.full_name
     for f in g.fields:
@@ -45,6 +45,7 @@ for key,g in groups.items():
         deps.append({clause(owner,x.operand)[0] for x in parts})
     common=set.intersection(*deps) if deps else set()
     assert len(common)<=1
+    origins[key]='registry' if common and owner!=P+'Type6IeContainerEntry' else 'explicit'
     if not common or owner==P+'Type6IeContainerEntry':
         keep[key]=source(got[g.fields[0].full_name])
         tot['kept']+=len(keep[key])
@@ -192,9 +193,9 @@ for key,ps in sorted(paths.items()):
             if any(f.containing_type.name=='Type6IeContainerEntry' for f in edges):route='T6'
             if owner=='QosRule': route='Q-'+route
             routed[route]+=1;branches[route]+=1
-    summary.append([key,dirs2['U'],dirs2['D'],dirs2['I'],len(groups[key].fields),orig,active,mr,domains[key],sum(branches.values())])
-write('joint','choice up down standalone members explicit projected tags_per_path_sum reserved reserved_sites',summary)
-print('PROJECT',list(map(sum,zip(*(r[1:] for r in summary)))),routed)
+    summary.append([key,dirs2['U'],dirs2['D'],dirs2['I'],len(groups[key].fields),orig,active,mr,domains[key],sum(branches.values()),origins[key],len(keep[key])])
+write('joint','choice up down standalone members explicit projected tags_per_path_sum reserved reserved_sites source source_attributes',summary)
+print('PROJECT',list(map(sum,zip(*(r[1:10] for r in summary)))),routed)
 # TS 24.008 10.5.6.3.1. Compare every registry width with an independent table.
 width=V['R-EPCO-CONTAINER-LENGTH-WIDTH'].length_width
 for direction,ids in [(n.NAS_MESSAGE_DIRECTION_MS_TO_NETWORK,{65,81,86}),(n.NAS_MESSAGE_DIRECTION_NETWORK_TO_MS,{35,36,48,49,50,65,81,86})]:
