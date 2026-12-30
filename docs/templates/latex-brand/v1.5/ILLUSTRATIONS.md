@@ -34,6 +34,14 @@
 | 41 | \JSsamples | 配色和灰度 / Colour and gray |
 | 42 | \JSkey | 线型 / Line styles |
 
+## 长文中的用法 / Report usage
+
+规范和图册中的 \JSnas 保留字节带。中英文长文第 9 节用 \JSnasTimeline 画图 11，紧接着由图 12 解释同一消息的字节布局。两种视图共用生命线、箭头和消息标签。
+
+附录 B 将剩余字节数写成 $r=e-x$。图 19 的互斥条件和图 22 的长度界沿用此记号。终止性使用递减的字节数，合法输入的完整性按剩余项数归纳。图 20、21 和 25 用同一个输入 01 00 02 对照边界与失败回滚。
+
+The complete NAS diagram adds a byte strip to the timeline. In the reports, figures 11 and 12 separate the two views. Figures 19–25 connect state transitions, alternatives, proof dependencies and rollback. Section and figure references use the numbering of their own publication.
+
 ## 设计与校阅
 
 - 所有图使用毫米坐标，原点位于左上角。样式 jsbox 定义直角边框。jsedge 表示正向动作，jsreply 表示返回，jsdecline 表示失败转移，jsfail 表示错误返回。避免只用颜色区分语义。

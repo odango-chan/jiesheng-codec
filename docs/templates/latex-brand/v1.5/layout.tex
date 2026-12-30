@@ -15,7 +15,7 @@ A4 纸高 297 mm，上下各留 28 和 24 mm，正文区高 245 mm。页脚基�
 \begin{tabularx}{\linewidth}{Yrrrl}
 \hrow\JSth{角色}&\JSth{字号}&\JSth{段前}&\JSth{段后}&\JSth{字形与对齐}\rowend
 封面标题&30&—&—&宋体半粗，左对齐\rowend
-一级标题&15&3.5 ex&2.3 ex&宋体半粗，居中\rowend
+一级标题&15&3.5 ex&2.3 ex&宋体半粗，左对齐\rowend
 二级标题&12&3.25 ex&1.5 ex&宋体半粗，左对齐\rowend
 三级标题&10.5&3.25 ex&1.5 ex&宋体半粗，左对齐\rowend
 正文与证明&10.5&0&0&宋体常规，两端对齐\rowend
@@ -24,14 +24,14 @@ A4 纸高 297 mm，上下各留 28 和 24 mm，正文区高 245 mm。页脚基�
 \end{tabularx}\tabend
 \noindent 一个 ex 取决于当前西文字体的小写 x 高度。标题间距允许少量弹性，页首省去段前留白。中文正文基线距约为 16.38 点，首行缩进两个汉字。段间保持默认弹性，不额外空一行。
 \subsection{从一个真实标题看层级}
-当一节同时介绍报文格式和接收规则时，二级标题可以区分这两个问题。\mbox{\texttt{message\_type}} 是字段名，$b_i$ 是第 $i$ 个字节。两者即使出现在同一句中，也要让读者看出区别。
+中英文各级标题共用版心左边界。有编号时从编号起排，无编号时从首字起排。附录沿用同一规则。\mbox{\texttt{message\_type}} 是字段名，$b_i$ 是第 $i$ 个字节。两者即使出现在同一句中，也要让读者看出区别。
 \subsubsection{长度从哪里开始计算}
 示例中的长度值是 4。它只计入随后的四个值字节。把一个标签字节和两个长度字节加回去，才得到七个字节的完整信息元素。
 \topic{英文段落与标识符}
 \noindent\textbf{Length of the value.} The length field covers the four value octets. The tag adds one octet and the length field adds two. The complete element therefore occupies seven octets.
 
 独立英文段落可以顶格起笔。行内短标识符尽量保持完整，较长路径优先在斜杠处换行。正文里的编号跟着对象走，例如图~\ref{fig:pagegrid}，避免只剩数字落在下一行。
-\strip{目录层级}{长报告的纸面目录收录一级标题，按任务分组。页码和标题都能跳转。封面不印页码，前置页使用罗马数字，正文从 1 开始，附录延续正文页码。}
+\strip{目录层级}{长报告的目录按任务分组，收录一级标题。插图较多时，另列带跳转的插图索引。封面不印页码，前置页使用罗马数字，正文从 1 开始，附录延续正文页码。}
 
 \sheet{方框、留白与尺寸标注}
 外框与节点之间的距离、节点与文字之间的距离要分别标注。前者保护图的轮廓，后者保证字形不贴线。尺寸从边框内沿量到下一层边界，不能把描边算进文字留白。

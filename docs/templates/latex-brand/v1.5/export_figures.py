@@ -12,11 +12,13 @@ for main in ('report','report.en','guide'):
 '''
     if main == 'report.en':
         src=src.replace(r'\usepackage{book}',r'\usepackage[en]{book}')
+    if main.startswith('report'):
+        src+=r'\renewcommand{\JSplatesequence}{\JSnasTimeline}'+'\n'
     for cmd,lab in (('ProofLemma','lem:step'),('ProofInv','inv:cover'),('ProofTotal','thm:total')):
         num=re.search(r'\\newlabel\{'+lab+r'\}\{\{([^}]+)\}',aux)[1]
         src+=r'\renewcommand{\%s}{%s}'%(cmd,num)+'\n'
     plates=re.findall(r'\\newlabel\{fig:([a-z]+)\}\{\{(\d+)\}\{([a-z0-9]+)\}',aux)
-    assert plates
+    assert len(plates)==(43 if main=='guide' else 28)
     for slug,n,page in plates:
         src+=r'\begin{preview}\color{jsmose}\useplate{'+slug+r'}\end{preview}'+'\n'
     src+=r'\end{document}'

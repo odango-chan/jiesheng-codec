@@ -1,6 +1,8 @@
 \documentclass[fontset=none]{ctexart}
 \usepackage{book}
-\JSsetup{形式化模型与证明义务}{通用编解码器的证明计划与证据要求}{图解版\quad v1.5}
+\JSsetup{形式化模型与证明义务}{通用编解码器的证明计划与证据要求}{长文图解版\quad v1.5}
+\input{casework.tex}
+\input{caseproof.tex}
 \begin{document}
 \color{jsmose}
 \JScover{设计基线}{2026 年 12 月 28 日}
@@ -28,12 +30,12 @@
 \end{tabularx}\par\endgroup
 
 \subsection*{阅读说明}
-本报告保留原稿全部 16 节。图解与算例为本版增补。审计与证明状态以原稿日期为准。第 2 节中的 $c$ 沿用该版记号，不代表当前公共接口。附录 A 讨论共享字节，附录 B 演示有界读取。两例均不计入 \mbox{T0–T8} 的证明进度。
+本报告保留原稿全部 16 节。中英文原稿在第 2、3、12、16 节的表述有差异，分别按各自版本排印。图解与算例为本版增补。审计与证明状态以原稿日期为准。第 2 节中的 $c$ 沿用该版记号，不代表当前公共接口。附录 A 讨论共享字节，附录 B 演示有界读取。两例均不计入 \mbox{T0–T8} 的证明进度。
 
 \medskip
 \noindent\href{https://github.com/odango-chan/jiesheng-codec/blob/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/verification/formal/formal-verification.zh-CN.md}{\textcolor{jshaiqing}{查看原稿}}\quad{\small\ttfamily 9b825fa3c61c2a7cc7b39a11663bb8852c2178a5}
 \JScontents
-\JSmain
+\input{index.tex}\JSmain
 \typeout{JSmetrics: \the\textwidth, \the\baselineskip, \the\parindent, \the\parskip}
 \input{sections.tex}
 \clearpage

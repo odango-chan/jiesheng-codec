@@ -28,16 +28,14 @@ q &= x+2+\ell,            & v &= b[x+2:q].
 \begin{JSexample}[Two boundaries in the same buffer]
 Let $s=1$, $x=4$, $e=10$ and $|b|=12$. The remaining space $r=6$ leaves at most four bytes for the value. If $\ell=4$, then $q=10$ and the item ends exactly at the boundary. If $\ell=5$, the decoder must reject the item even though the buffer has room.
 \end{JSexample}
-
-\clearpage\topic{Rejection and rollback}
-\plate{decode}{Check space before reading the length. Both rejection paths share one exit.}
+\clearpage\JSstatecase
 Only $x=e$ permits a commit. One remaining byte fails the header check. An empty value still advances the cursor by two bytes. Check remaining space before addition to avoid overflowing an intermediate offset.
+\JSguardcase
+\clearpage
 \topic{One complete item followed by a truncated item}
 Take \texttt{01 00 02} in $[0,3)$. The first item has an empty value. Its header advances the private cursor to 2. The type \texttt{02} is visible, but the length byte is missing.
-\plate{rollback}{Private state appears to the left of the dashed line. The caller never sees the staged list.}
+\JSsamecase
 \hd{Change the boundary}\quad With $e=2$ the decoder commits after the first item. It returns one field with an empty value and position 2. The enclosing layer decides what to do with \texttt{02}.
-\strip{Implementation}{Discarding the list cannot retract a notification already sent. Defer notifications until commit or define an explicit contract for partial success.}
-
 \clearpage\topic{From one step to the complete interval}\label{proof}
 First establish safety and progress for one item. Then lift the result to a whole interval. Treat observable failure separately.
 \begin{JSlemma}[\JStext{单步边界}{One-step bound}]\label{lem:step}
@@ -77,7 +75,10 @@ Decoding terminates on every valid interval. It succeeds if and only if a legal 
 
 \textbf{Completeness and uniqueness.} Induct on the list size. Only the empty list encodes to the empty string. Otherwise the first two bytes fix the type and length. Legality guarantees both guards. The next $\ell$ bytes fix the value and $q$ is the only possible next position. Apply induction to the remaining list.
 \end{JSproof}
-\plate{deps}{The step bound supports two arguments. The length byte separately determines the unique split.}
+\par\medskip
+\noindent\hd{\JSL{代入检验}{A concrete check}}\quad
+\JSL{取 \texttt{01 01 7F 02 00}。第一项占三个字节，第二项占两个。式~\eqref{eq:inv} 给出的长度和为 $3+2=5$，递减量依次是 $5,2,0$。两项均合法，所以在位置 5 提交。}{For \texttt{01 01 7F 02 00} the first item occupies three bytes and the second occupies two. In~\eqref{eq:inv} the lengths sum to $3+2=5$. The measure takes values $5,2,0$. Both items are valid, so the list commits at offset 5.}
+\JSdependencycase
 \clearpage\topic{Tracking the invariant}
 The first item occupies three bytes and the second two. The vertical line marks the next unread byte. An empty second value still needs a two-byte header. The first complete item remains private.
 \plate{advance}{The cursor moves from 0 to 3 to 5. Shading marks the prefix staged in the private list.}
@@ -87,24 +88,27 @@ For fixed $s,e$, valid inputs equal on $[s,e)$ yield identical fields or failure
 \begin{JSproof}
 Uniqueness in \JSref{Theorem}{thm:total} handles success. On failure neither string has a legal decomposition and the interface returns the same error and $s$.
 \end{JSproof}
+\JSprivatecase
+\plate{rollback}{Private state appears to the left of the dashed line. The caller never sees the staged list.}
 \begin{JSobligation}[\JStext{失败原子性}{Atomic failure}]\label{po:atomic}
 On every failure exit the visible cursor must remain $s$ and no staged field may have escaped.
 \end{JSobligation}
 \begin{JSproof}
 Only $x=e$ commits. All other steps update private variables. Both guards fail with an error and $s$ without exposing $A$. External callbacks would require a new proof.
 \end{JSproof}
+\JSlanecase
+\strip{Implementation}{Discarding the list cannot retract a notification already sent. Defer notifications until commit or define an explicit contract for partial success.}
 \begin{JSproposition}[Empty sequence versus empty value]
 An empty list and a list containing one empty value have different encodings.
 \end{JSproposition}
 \begin{JSproof}
 By~\eqref{eq:enc}, the first length is zero and the second is $2+0=2$. Different lengths imply different strings. Even when the type is zero, \texttt{00 00} represents one field.
 \end{JSproof}
-\topic{From loop to implementation}
+\clearpage\topic{Counterexample and reproducible check}\label{tests}
 If a decoder uses the slice length as a bound, establish that the slice covers exactly the parent. A slice that also contains a following field can pass every runtime index check while violating the region contract.
 
 The next example varies the parent end while keeping the actual buffer length fixed. This isolates the effect of selecting the wrong bound.
 
-\clearpage\topic{Counterexample and reproducible check}\label{tests}
 \begin{JScounterexample}[\JStext{误用缓冲区末尾}{Using the buffer end}]\label{bad:limit}
 Take $s=0$, $e=3$ and \texttt{01 02 AA BB}. The length is two but only one value byte remains in the parent. A check against $|b|$ would consume the external byte \texttt{BB}.
 \end{JScounterexample}

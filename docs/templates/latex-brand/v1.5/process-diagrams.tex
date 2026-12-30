@@ -16,7 +16,7 @@
 \path[use as bounding box](0,0)rectangle(144,130);
 \fill[jscangdai](42,2)circle(1.55);
 \draw[jsedge](42,3.55)--node[jscondition,right=1mm]{$x\gets s$}(42,13);
-\node[jsstate] (cursor) at (42,20.5){\JSL{检查游标}{Check cursor}\\[1mm]\JSsub{$h=e-x$}};
+\node[jsstate] (cursor) at (42,20.5){\JSL{检查游标}{Check cursor}\\[1mm]\JSsub{$r=e-x$}};
 \node[jsstate] (head) at (42,53.5){\JSL{检查头部}{Check header}\\[1mm]\JSsub{\JSL{需要两个字节}{Two bytes needed}}};
 \node[jsstate] (value) at (42,86.5){\JSL{检查值区}{Check value}\\[1mm]\JSsub{$\ell=b[x+1]$}};
 \node[jsstate,jsfocus] (stage) at (42,119.5){\JSL{暂存一项}{Stage one item}\\[1mm]\JSsub{$x\gets x+2+\ell$}};
@@ -24,12 +24,12 @@
 \node[jsstate,jsreject] (abort) at (120,70){\JSL{丢弃暂存}{Discard staged items}\\[1mm]\JSsub{\JSL{报错并返回 $s$}{Fail and return $s$}}};
 \foreach \y/\col in {20.5/jscangdai,70/jszhusha}{
 \draw[draw=\col,line width=.42pt](97.6,\y-6.4)rectangle(142.4,\y+6.4);}
-\draw[jsedge](cursor)--node[jscondition]{$h=0$}(commit);
-\draw[jsedge](cursor)--node[jscondition]{$h>0$}(head);
-\draw[jsedge](head)--node[jscondition]{$h\ge 2$}(value);
-\draw[jsedge](value)--node[jscondition]{$\ell\le h-2$}(stage);
-\draw[jsdecline](head.east)--node[jscondition,text=jszhusha]{$h<2$}(120,53.5)--(abort.north);
-\draw[jsdecline](value.east)--node[jscondition,text=jszhusha]{$\ell>h-2$}(120,86.5)--(abort.south);
+\draw[jsedge](cursor)--node[jscondition]{$r=0$}(commit);
+\draw[jsedge](cursor)--node[jscondition]{$r>0$}(head);
+\draw[jsedge](head)--node[jscondition]{$r\ge 2$}(value);
+\draw[jsedge](value)--node[jscondition]{$\ell\le r-2$}(stage);
+\draw[jsdecline](head.east)--node[jscondition,text=jszhusha]{$r<2$}(120,53.5)--(abort.north);
+\draw[jsdecline](value.east)--node[jscondition,text=jszhusha]{$\ell>r-2$}(120,86.5)--(abort.south);
 \draw[jsedge](stage.west)--(5,119.5)--node[jscondition,rotate=90]{\JSL{下一项}{Next item}}(5,20.5)--(cursor.west);
 \draw[jsguide](85,104)--(143,104);
 \node[jsminor,anchor=west] at(85,110){$s$\quad\JSL{入口游标}{Entry cursor}};
@@ -62,15 +62,15 @@
 \newcommand{\JSpremises}{%
 \begin{tikzpicture}[jsmap]
 \path[use as bounding box](0,0)rectangle(144,130);
-\node[jsfact] (header)at (23,10){\JSL{头部可读}{Readable header}\\[1mm]\JSsub{$h\ge 2$}};
-\node[jsfact] (size)at(72,10){\JSL{长度受限}{Value fits}\\[1mm]\JSsub{$0\le\ell\le h-2$}};
+\node[jsfact] (header)at (23,10){\JSL{头部可读}{Readable header}\\[1mm]\JSsub{$r\ge 2$}};
+\node[jsfact] (size)at(72,10){\JSL{长度受限}{Value fits}\\[1mm]\JSsub{$0\le\ell\le r-2$}};
 \node[jsfact] (split)at(121,10){\JSL{首项切分唯一}{Unique first split}\\[1mm]\JSsub{\JSL{长度来自头部}{Length from header}}};
 \node[jsfact,jsfocus,minimum width=60mm](step)at(47.5,42){\JSL{单步安全且前进}{Safe step with progress}\\[1mm]\JSsub{$x+2\le q\le e$}};
 \draw[jsedge](header.south)--(23,26)--(33,26)--(33,33.5);
 \draw[jsedge](size.south)--(72,26)--(62,26)--(62,33.5);
 \node[jsfact](rank)at(23,76){\JSL{度量严格下降}{Decreasing measure}\\[1mm]\JSsub{$e-q<e-x$}};
 \node[jsfact](prefix)at(72,76){\JSL{前缀覆盖保持}{Prefix preserved}\\[1mm]\JSsub{$[s,x)\cup[x,q)=[s,q)$}};
-\node[jsfact](unique)at(121,76){\JSL{合法输入无遗漏}{No valid input lost}\\[1mm]\JSsub{\JSL{对剩余长度归纳}{Induct on bytes left}}};
+\node[jsfact](unique)at(121,76){\JSL{合法输入无遗漏}{No valid input lost}\\[1mm]\JSsub{\JSL{对剩余项数归纳}{Induct on items left}}};
 \draw[jsedge](33,50.5)--(33,59)--(23,59)--(rank.north);
 \draw[jsedge](62,50.5)--(62,59)--(72,59)--(prefix.north);
 \draw[jsedge](step.east)--(107,42)--(107,67.5);

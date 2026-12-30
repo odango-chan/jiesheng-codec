@@ -6,6 +6,8 @@
 
 [Template and build notes](v1.5/README.md) · [Illustrated guide](v1.5/pdf/guide.pdf) · [Chinese report](v1.5/pdf/report.pdf) · [English report](v1.5/pdf/report.en.pdf) · [Side by side](v1.5/pdf/compare.pdf)
 
+Section numbers and subsection headings align with the left text margin. The guide contains 43 figures. Both reports run to 28 pages. All 16 sections, two appendices and 28 figures appear on matching pages. See the [edition notes](v1.5/README.md#english) for source differences.
+
 Start with `v1.5/report.en.tex` or `v1.5/report.tex`. Run `bash build.sh v1.5` in this directory to build and check the full set. The following sections document earlier releases.
 
 [Illustration components](v1.5/ILLUSTRATIONS.md) · [English plates](v1.5/pdf/atlas.en.pdf) · [Chinese plates](v1.5/pdf/atlas.pdf) · [Grayscale](v1.5/pdf/atlas.gray.pdf)

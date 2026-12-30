@@ -113,7 +113,9 @@ These equalities establish coverage. If a step can consume zero bytes, a separat
 \begin{JSexample}[Count and boundary]
 A list declares two items and the first exhausts the parent. If every item requires two header bytes, the input is truncated. If an empty item is legal, a decreasing count can still prove progress.
 \end{JSexample}
+\JSforwardcase
 \Needspace{7\baselineskip}
+\clearpage
 \section{Source-to-plan and Rust refinement}
 Three independently defined layers make it possible to state precisely what each transformation preserves.
 \plate{refine}{Solid arrows represent proof obligations. The lower row identifies observations at each layer.}
@@ -122,8 +124,9 @@ Three independently defined layers make it possible to state precisely what each
 T0 establishes source-to-plan preservation. T2–T7 establish generic model properties. T8 establishes Rust simulation/\allowbreak{}refinement and safe termination.\par
 Identify trusted components explicitly, including Protobuf DescriptorSet parsing and Lean/\allowbreak{}Rust interchange if outside the proved core. Do not silently assume generated Protobuf code preserves custom options.\par
 \hd{Checking an option}\quad Pick a nondefault bit width. Check that the parser retains it and that the plan reads exactly that width. Faithful execution cannot recover an option lost before the plan was built.
+\JSloadcase\JSapicase
 \Needspace{7\baselineskip}
-\section{Reuse existing Lean work}
+\clearpage\section{Reuse existing Lean work}
 Existing Lean modules and theorem PRs are proof assets, not a completed top-level proof:\par\nopagebreak[4]
 \begingroup
 \begin{itemize}[leftmargin=1.6em]
@@ -151,12 +154,15 @@ A new message using existing constructors does not require reproving the engine.
 \plate{instance}{Each protocol supplies its own evidence. A shared proof requires identical constructor semantics.}
 Check the constructor ID, premises and instance parameters. For a length prefix, identify the unit, inclusion of headers, maximum length and behavior on truncation.
 \Needspace{14\baselineskip}
+\clearpage
 \begin{JSexample}[What does a correct length establish?]
 An NAS Authentication Reject has a three-byte mandatory header in this example. The optional field has a one-byte tag, two length bytes and four value bytes. Verify the tag position, length coverage and final cursor separately.
 \end{JSexample}
+\JSsequencecase
 \plate{lengths}{The length \texttt{00 04} covers the value. The optional field occupies seven bytes.}
 Keep \texttt{7E 00 58 78 00 04} and append only three bytes. The decoder must detect the short value before reading four bytes.
 \Needspace{7\baselineskip}
+\clearpage
 \section{Current status and next formal gate}
 Useful local Lean proofs exist, but the generic top-level model, complete constructor semantics, source-to-plan theorem, and Rust refinement are not closed. PR \#152 is a consolidation Draft and explicitly marks CodecModel.lean as a skeleton.\par
 Engineering-design closure is tracked separately in GitHub Issues \#5–\#10. This proof-plan document does not own or duplicate that task sequence. Formal proof development is deferred until the Owner accepts the complete engineering design, unless the Owner separately authorizes a bounded assurance experiment. Lean remains optional and is not an engineering-design acceptance gate.\par
@@ -174,8 +180,9 @@ Proof planning and proof-specific instructions are maintained under {\ttfamily\s
 
 The 2026-12-28 audit decision is \textbf{NOT READY FOR FORMAL-DESIGN FREEZE — MAJOR CHANGES REQUIRED}. The key blocker is that the consolidated {\ttfamily\small CodecModel.lean} remains a type/\allowbreak{}contract skeleton: important semantics, support predicates, costs, and Rust refinement relations are placeholders. Existing kernel-checked Lean theorems remain valid evidence for their stated abstract models, but they do not close the whole Codec proof.\par
 The audit also identifies the missing source DescriptorSet $\rightarrow$ normalized-plan preservation proof, insufficient value-domain typing, missing rejection/\allowbreak{}resource contracts, incomplete constructor semantics, and the missing T0–T8 $\leftrightarrow$ F01–F08 crosswalk. These are design/\allowbreak{}proof gaps, not failures of the existing Lean CI.\par
-No proof source or runtime implementation is changed by this audit.\par
+No proof source or runtime implementation is changed by this audit.\par\JSauditcase
 \Needspace{7\baselineskip}
+\clearpage
 \section{Synchronizing design, Schema, proofs, Rust, and tests}
 Formal correctness depends on all artifacts describing the same contract. For each stable requirement/\allowbreak{}constructor ID, maintain one traceability row linking protocol clause/\allowbreak{}version, source DescriptorSet option, design-document section, CoreSyntax constructor, independent Load/\allowbreak{}Enc/\allowbreak{}Dec/\allowbreak{}Reject/\allowbreak{}Resource semantics, Lean theorem and assumptions, Rust module/\allowbreak{}function, and test IDs.\par
 Semantic changes follow an iterative, concurrent design loop: proposal and compatibility decision $\rightarrow$ Language contract + independent mathematical semantics + Rust implementation design $\rightarrow$ derived proof obligations and counterexamples $\rightarrow$ implementation slice (only after its applicable engineering gate) $\rightarrow$ tests and exact-head CI $\rightarrow$ cross-artifact review and ledger update. \par Rust implementation design is not deferred until formalization is complete; it proceeds alongside Language and semantic design. Each proposed Rust representation, state transition, ownership rule, error path and resource bound can generate new mathematical obligations. Formalization can in turn expose ambiguity and send both designs back for revision. \par If Lean is used, update its independent model and obligations without making unrelated Lean work a prerequisite for a bounded Rust slice. An explicitly authorized experiment may precede the design only when clearly marked PROTOTYPE — NOT CONTRACT; experimental behavior must not become an accepted semantic oracle.\par
@@ -183,6 +190,7 @@ A successful test or Rust/\allowbreak{}Go match cannot resolve a disagreement in
 The required PR checklist, authority order, compatibility rules, and artifact ownership map are defined in \href{https://github.com/odango-chan/jiesheng-codec/blob/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/design/generic-codec/AGENTS.md}{\textcolor{jshaiqing}{AGENTS.md}} §12. The traceability ledger is an extension of the theorem ledger, not a second tracker.\par
 The initial cross-artifact ledger is maintained in \href{https://github.com/odango-chan/jiesheng-codec/blob/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/verification/formal/traceability/TRACEABILITY.md}{\textcolor{jshaiqing}{formal-verification/\allowbreak{}TRACEABILITY.md}}. It records the T0–T8 baseline, provisional F01–F08 crosswalk, existing abstract proof evidence, explicit NOT\_\allowbreak{}IMPLEMENTED Rust mappings, and audit-finding closure conditions. The F-unit mapping is provisional and must not be presented as proof completion.\par
 \plate{trace}{One identifier links six kinds of evidence. A link alone cannot establish completeness.}
+\clearpage\JSledgercase
 
 \JSgroup{Historical evidence and proof scope}
 \Needspace{7\baselineskip}

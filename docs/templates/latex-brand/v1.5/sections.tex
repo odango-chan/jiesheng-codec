@@ -109,7 +109,9 @@ Go 仅作为参考和差分测试目标。它不是形式化规格，也不定�
 \begin{JSexample}[计数与边界各约束什么]
 若列表声明两项，第一项读完时已经到达父区间终点，就要检查第二项是否允许零长。若每项至少有两个头部字节，余量为零意味着输入截断。若允许空项，仍可用剩余计数证明循环向前推进。
 \end{JSexample}
+\JSforwardcase
 \Needspace{12\baselineskip}
+\clearpage
 \section{Source-to-Plan 与 Rust 精化}
 
 \noindent 证据链包含三个独立定义的层次。分别写出源语义、规范化计划的语义与实现的观察结果，才能指明每一段保持的性质。
@@ -117,8 +119,9 @@ Go 仅作为参考和差分测试目标。它不是形式化规格，也不定�
 T0 建立源到 Plan 的保持性。T2–T7 建立通用模型性质。T8 建立 Rust 模拟/\allowbreak{}精化和安全终止。\par
 明确识别可信组件，包括 Protobuf DescriptorSet 解析，以及若位于证明核心之外的 Lean/\allowbreak{}Rust 交换。不能默认为生成的 Protobuf 代码会保留自定义选项。\par
 \noindent\hd{如何核对选项}\quad 从同一份源描述中挑出一项非默认位宽，先核对解析后的选项是否仍在，再核对计划中相应的读取宽度。若解析时已丢失该项，后续运行即使忠实执行计划，也无法弥补源到计划的缺口。
+\JSloadcase\JSapicase
 \Needspace{10\baselineskip}
-\section{复用已有 Lean 工作}
+\clearpage\section{复用已有 Lean 工作}
 已有 Lean 模块和定理 PR 是证明资产，不代表顶层证明已经完成：\par\nopagebreak[3]
 \begingroup
 \begin{itemize}[topsep=4pt,itemsep=3pt,parsep=0pt]
@@ -145,13 +148,16 @@ T0 建立源到 Plan 的保持性。T2–T7 建立通用模型性质。T8 建立
 \plate{instance}{两份协议各自提供条款、描述符与样例。只有使用同一语义的构造器，才可共享已有证明。}
 \noindent 复用时应给出构造器标识、适用条件和实例参数。若两个协议都用长度前缀，仍要分别说明长度的单位、是否包含头部、最大值与截断时的行为。
 \Needspace{16\baselineskip}
+\clearpage
 \begin{JSexample}[把“长度正确”拆成可核对的断言]
 NAS 鉴权拒绝消息的必选头部占三个字节。本例中，附加字段的标签、长度、值各占一、二、四字节。须核对标签位置、长度覆盖范围和最终游标。
 \end{JSexample}
+\JSsequencecase
 \plate{lengths}{同一示例的两种布局。长度字节 \texttt{00 04} 表示值长，整个可选字段占七字节。}
 
 \noindent 保留前六字节 \texttt{7E 00 58 78 00 04}，只追加三个值字节。声明为四字节，余量只有三字节。读取前应先识别截断。
 \Needspace{9\baselineskip}
+\clearpage
 \section{当前状态与下一道形式化门禁}
 已有有价值的本地 Lean 证明，但通用顶层模型、完整构造器语义、source-to-plan 定理和 Rust 精化尚未闭合。PR \#152 是整合 Draft，并明确将 CodecModel.lean 标记为骨架。\par
 工程设计的收敛顺序由 GitHub Issue \#5–\#10 单独跟踪。本文只负责证明计划，不拥有也不重复工程设计任务清单。除非 Owner 单独授权开展有明确边界的保证性实验，否则应在 Owner 接受完整工程设计后再开展正式证明工作。Lean 仍是可选工具，不是工程设计验收门槛。\par
@@ -170,7 +176,8 @@ NAS 鉴权拒绝消息的必选头部占三个字节。本例中，附加字段�
 \begingroup\emergencystretch=2em 2026-12-28 审计裁决为 \textbf{NOT READY FOR FORMAL-DESIGN FREEZE —\newline MAJOR CHANGES REQUIRED}。主要阻断是整合后的 {\ttfamily\small CodecModel.lean} 仍是类型/\allowbreak{}合同骨架：重要语义、支持谓词、成本和 Rust 精化关系仍为占位内容。\par\endgroup
 已有 Kernel 检查通过的 Lean 定理，对其声明的抽象模型仍是有效证据，但不能据此宣称整个 Codec 证明已完成。\par
 审计还指出缺少源 DescriptorSet $\rightarrow$ 规范化 Plan 的保持性证明、值域类型不足、拒绝/\allowbreak{}资源合同缺失、构造器语义不完整，以及 T0–T8 与 F01–F08 对照缺失。这些是设计/\allowbreak{}证明缺口，不是现有 Lean CI 失败。\par
-本次审计没有修改证明源码或 Runtime 实现。\par
+本次审计没有修改证明源码或 Runtime 实现。\par\JSauditcase
+\clearpage
 \section{设计、Schema、证明、Rust 和测试同步}
 形式化正确性依赖所有工件描述同一合同。对每个稳定需求/\allowbreak{}构造器 ID，维护一行追踪记录，关联协议条款/\allowbreak{}版本、源 DescriptorSet 选项、设计文档章节、CoreSyntax 构造器、独立 Load/\allowbreak{}Enc/\allowbreak{}Dec/\allowbreak{}Reject/\allowbreak{}Resource 语义、Lean 定理及假设、Rust 模块/\allowbreak{}函数和测试 ID。\par
 语义变更遵循设计优先顺序：\par\nopagebreak[3]
@@ -180,6 +187,7 @@ NAS 鉴权拒绝消息的必选头部占三个字节。本例中，附加字段�
 所需 PR 清单、权威顺序、兼容性规则和工件归属由 Agent 说明规定。追踪台账是定理台账的扩展，不是第二套跟踪系统。\par
 初始跨工件台账记录 T0–T8 基线、临时 F01–F08 对照、现有抽象证明证据、明确标记 NOT\_\allowbreak{}IMPLEMENTED 的 Rust 映射，以及审计发现的关闭条件。F 单元映射仍是临时的，不能表述为证明完成。\par
 \plate{trace}{以同一标识关联六类证据。连线表示可追溯关系，不能据此推断某项证据已经齐备。}
+\clearpage\JSledgercase
 
 \JSgroup{历史依据与证明边界}
 \section{历史 Core Model 方案（已被取代）}
@@ -190,7 +198,6 @@ NAS 鉴权拒绝消息的必选头部占三个字节。本例中，附加字段�
 
 
 \noindent\href{https://github.com/odango-chan/jiesheng-codec/blob/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/verification/formal/inventories/LEAN-THEOREM-INVENTORY.md}{\textcolor{jshaiqing}{Lean 定理清单}}记录 NAS 整合提交中 88 个模块的全部 375 条定理声明，对比 357 项显式公理审计清单，并识别出 18 项遗漏。
-\plate{inventory}{按声明条数等比例绘制。4.8\% 是清单遗漏比例，不能用作证明失败率。}
 
 
 \noindent\href{https://github.com/odango-chan/jiesheng-codec/blob/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/verification/formal/reviews/REVIEW-2026-12-28.md}{\textcolor{jshaiqing}{第二轮评审}}记录对 Byte 域健全性、通用/\allowbreak{}协议依赖方向、Descriptor-to-Load 证据、CoreSyntax 闭合、通用无逐消息定理范围、Rust 精化方法和审计覆盖的复核发现。
@@ -198,6 +205,8 @@ NAS 鉴权拒绝消息的必选头部占三个字节。本例中，附加字段�
 \endgroup
 
 \noindent 该评审是作者侧评审，不是第三方独立评审。CoreSyntax 设计仍为 \textcolor{jschenzhe}{\mbox{CHANGES REQUIRED}}。\par
+\clearpage
+\plate{inventory}{按声明条数等比例绘制。4.8\% 是清单遗漏比例，不能用作证明失败率。}
 \section{指向规范数学语义合同}
 规范性数学定义由 \href{https://github.com/odango-chan/jiesheng-codec/blob/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/design/generic-codec/semantic-contracts.zh-CN.md}{\textcolor{jshaiqing}{semantic-contracts.md}} 唯一负责。本文从这些定义导出证明义务，不重复定义值域、构造器规则或操作语义。任何语义变更都必须明确评估受影响的 T0–T8 义务及其假设。\par
 \section{证明阶段边界}

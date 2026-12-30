@@ -44,9 +44,12 @@
 \draw[jscall](106,98)--(89.5,98);\draw[jscall](54.5,98)--(38,98);
 \draw[jsguide](6,85.5)--(43,85.5) (101,85.5)--(138,85.5);
 \end{tikzpicture}}
-\newcommand{\JSnas}{%
+\newcommand{\JSnas}{\JSnasView{138}}
+% When the next figure already supplies the byte layout, show only the timeline.
+\newcommand{\JSnasTimeline}{\JSnasView{94}}
+\newcommand{\JSnasView}[1]{%
 \begin{tikzpicture}[jsmap]
-\path[use as bounding box](0,0)rectangle(144,138);
+\path[use as bounding box](0,0)rectangle(144,#1);
 \JSactor{15}{\JSL{网络侧}{Network}\\[-.2mm]{\footnotesize AMF}}{94}
 \JSactor{53}{\JSL{发送端}{Sender}\\[-.2mm]{\footnotesize Encoder}}{94}
 \JSactor{91}{\JSL{接收端}{Receiver}\\[-.2mm]{\footnotesize Decoder}}{94}
@@ -62,6 +65,7 @@
 \node[jslabel,fill=jssuzhi,inner xsep=1.5mm]at(72,56.8){\JSL{下行 NAS 消息}{Downlink NAS message}};
 \draw[jscall](127.95,70)--node[jsmsg]{\JSL{解码字节串}{Decode bytes}}(92.05,70);
 \draw[jsreply](92.05,84)--node[jsmsg,text=jssmoke]{\JSL{返回结构值}{Return value}}(127.95,84);
+\ifnum#1>94\relax
 \draw[jsguide](0,99)--(144,99);
 \node[jstitle,anchor=west] at(0,106){\JSL{线上字节}{Wire bytes}};
 \node[jslabel,anchor=east]at(144,106){\JSL{偏移量从 0 开始}{Zero-based offsets}};
@@ -77,6 +81,7 @@
 \foreach \l/\r/\cap in {0/43.2/{\JSL{必选头}{Header}},43.2/57.6/T,57.6/86.4/L,86.4/144/{V\enspace EAP-Failure}}{
 \draw[draw=jszhuqing,line width=.55pt](\l+.4,128)--(\l+.4,130)--(\r-.4,130)--(\r-.4,128);
 \node[jslabel]at({(\l+\r)/2},134.5){\cap};}
+\fi
 \end{tikzpicture}}
 \newcommand{\JSalt}{%
 \begin{tikzpicture}[jsmap]

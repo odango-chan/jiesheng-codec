@@ -8,27 +8,12 @@
 \includegraphics[page=#1,width=.5\paperwidth,height=297mm]{report.pdf}%
 \includegraphics[page=#2,width=.5\paperwidth,height=297mm]{report.en.pdf}\par}
 \begin{document}
-\pair{1}{1}{Cover}
-\pair{2}{2}{Abstract}
-\pair{3}{3}{Contents}
-\pair{4}{4}{Independent specifications}
-\pair{5}{5}{T0–T8}
-\pair{6}{6}{Round trip}
-\pair{7}{7}{Constructors}
-\pair{8}{8}{Composition and refinement}
-\pair{9}{9}{Protocol instances}
-\pair{10}{10}{Audit status}
-\pair{11}{11}{Traceability}
-\clearpage\noindent\pdfbookmark[1]{Source differences and inventory}{review}%
-\noindent\includegraphics[width=.5\paperwidth,height=297mm]{review-note.pdf}%
-\includegraphics[page=12,width=.5\paperwidth,height=297mm]{report.en.pdf}\par
-\pair{12}{13}{Design and implementation}
-\pair{13}{14}{A. Shared octet}
-\pair{14}{15}{Protobuf and Rust}
-\pair{15}{16}{B. Bounded TLV}
-\pair{16}{17}{Rejection and rollback}
-\pair{17}{18}{Induction}
-\pair{18}{19}{Cursor invariant}
-\pair{19}{20}{Counterexamples}
-\pair{20}{21}{Finite checks}
+\newcount\spreadnumber
+\spreadnumber=1
+\loop
+  \edef\renderpair{\noexpand\pair{\the\spreadnumber}{\the\spreadnumber}{\the\spreadnumber}}
+  \renderpair
+  \advance\spreadnumber by 1
+\ifnum\spreadnumber<29
+\repeat
 \end{document}

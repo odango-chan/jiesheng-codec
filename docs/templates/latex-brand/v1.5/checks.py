@@ -25,13 +25,13 @@ from itertools import product
 def walk(b,s,e):
     x,items=s,[]
     while True:
-        h=e-x
-        if h==0:
+        r=e-x
+        if r==0:
             return items,e
-        if h<2:
+        if r<2:
             return None,s
         length=b[x+1]
-        if length>h-2:
+        if length>r-2:
             return None,s
         q=x+2+length
         assert x+2<=q<=e

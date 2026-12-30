@@ -1,7 +1,9 @@
 \documentclass[fontset=none]{ctexart}
 \usepackage[en]{book}
-\JSsetup{Formal Model and Proof Obligations}{Proof strategy and evidence for the generic codec}{Illustrated edition\quad v1.5}
+\JSsetup{Formal Model and Proof Obligations}{Proof strategy and evidence for the generic codec}{Illustrated report\quad v1.5}
 \renewcommand{\JScoverTitle}{Formal Model and\\Proof Obligations}
+\input{casework.tex}
+\input{caseproof.tex}
 \begin{document}
 \color{jsmose}
 \JScover{Design baseline}{28 December 2026}
@@ -30,7 +32,7 @@ All 16 sections follow the English source. Its notation, including $c$, and audi
 
 \medskip
 \href{https://github.com/odango-chan/jiesheng-codec/blob/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/verification/formal/formal-verification.md}{\textcolor{jshaiqing}{Source}}\quad{\small\ttfamily 9b825fa3c61c2a7cc7b39a11663bb8852c2178a5}
-\JScontents\JSmain
+\JScontents\input{index.tex}\JSmain
 \input{sections.en.tex}
 \clearpage\appendix
 \JSgroup{Appendices}

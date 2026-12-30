@@ -1,0 +1,42 @@
+\renewcommand{\JSplatesequence}{\JSnasTimeline}
+\newcommand{\JSforwardcase}{%
+\topic{\JSL{前向引用何时可解}{Resolving a forward reference}}
+\JSL{考虑一个假想的容器。末字节给出前面数据的字节数 $n$。若父区间 $[s,e)$ 已独立确定，且 $s<e$，就可以预读 $b[e-1]$。预读不推进主游标。}{Consider a hypothetical container whose last byte gives the number $n$ of preceding payload bytes. If the parent fixes $[s,e)$ independently and $s<e$, the decoder can inspect $b[e-1]$ without advancing its main cursor.}
+\plate{forward}{\JSL{已知终点时可从右端取数。失去独立终点后，两步操作相互等待。}{A known end anchors the read. Without it the two operations depend on each other.}}
+\JSL{图中 $n=e-s-1=3$，校验通过。把末字节改为 \texttt{02}，位置仍可确定，但长度不匹配。反过来，若唯一定位计数字节的办法就是先跳过 $n$ 个字节，计划必须给出其他独立依据或由 T1 拒绝。}{Here $n=e-s-1=3$. Replacing the last byte with \texttt{02} leaves its position known but makes the count wrong. If locating the count itself requires skipping $n$ bytes, the plan needs another independent anchor or T1 must reject it.}
+}
+\newcommand{\JSloadcase}{%
+\plate{dataflow}{\JSL{加载阶段构造计划，执行阶段分别调用两个方向。计划复用本身不保证往返。}{Loading builds a reusable plan. Sharing it gives no round-trip guarantee.}}
+}
+\newcommand{\JSapicase}{%
+\clearpage
+\topic{\JSL{T8 在哪里观察实现}{Where T8 observes the implementation}}
+\JSL{同一份计划可以被两个调用入口复用。下面以一种 Python 绑定方案为例，检查哪些行为能由 Rust 核心统一保证，哪些还需要适配层给出证据。图中的接口只说明职责。}{Two entry points can reuse a plan. This proposed Python binding illustrates what the Rust core can establish and which observations also require evidence at the adapter boundary. The interfaces show responsibilities only.}
+\plate{components}{\JSL{调用关系示意。适配层把语言对象转换为公共接口的输入，并向调用方转交结果。}{The adapter translates objects into core inputs and returns the result to its caller.}}
+\noindent\hd{\JSL{相同输入的判断标准}{Matching inputs}}\quad
+\JSL{比较两端之前，先固定计划、字节、父区间和预算。若绑定把 $[0,3)$ 扩成整个四字节缓冲区，即使核心两次都正确，返回结果也可能不同。}{Fix the plan, bytes, parent range and budget. If the adapter widens $[0,3)$ to a four-byte buffer, the core can be correct on both calls and still produce different results.}
+\par\medskip
+\noindent\hd{\JSL{比较失败路径}{Failure path}}\quad
+\JSL{对照附录 B 的合同，除了错误，还要核对入口游标和已发布字段。若适配层已经逐项回调，核心的回滚证明无法撤销这些外部效果。}{Under the contract in Appendix B, compare the error, visible cursor and published fields. Rollback in the core cannot retract a callback that the adapter has already delivered.}}
+\newcommand{\JSsequencecase}{%
+\plate{sequence}{\JSL{AMF 向 UE 发送鉴权拒绝消息。两条虚线均为本地返回，省略传输与安全封装。}{The AMF sends one rejection to the UE. Dashed replies are local. Transport and security wrapping are omitted.}}
+\noindent\hd{\JSL{业务拒绝与解码失败}{Two meanings of rejection}}\quad
+\JSL{这里的拒绝由网络侧发出。终端侧仍可成功解码并得到结构值。把消息名中的 Reject 直接当作解析错误，会把合法输入归入错误集合。}{The network rejects authentication. The device can still decode the message successfully. Classifying the word Reject as a parser error would put a legal input in the failure set.}}
+\newcommand{\JSledgercase}{%
+\topic{\JSL{把一条长度约束写进台账}{Tracing one length constraint}}
+\JSL{沿用第 9 节的十个字节。保持缓冲区不变，只改父区间终点 $e$。在已确认头部完整后，外层长度约束可以写成下面的分支。}{Keep all ten bytes from Section 9 and vary only the parent end $e$. Once the full header has been checked, the outer length condition splits into two cases.}
+\plate{drift}{\JSL{缓冲区都有十字节。右侧末字节属于父区间之外，不能计入余量。}{Both buffers hold ten bytes. On the right the last byte lies outside the parent.}}
+\noindent\hd{\JSL{追踪示例}{Example record}}\quad
+\JSL{记录外层长度的单位、值区起点和上界来源。T0 核对加载后是否保留这些参数，T5 检查接收结果，T8 检查实现是否在取值前使用同一个上界。若只记录“长度为 4”，两次输入无法区分。}{Record the length unit, the value start and the source of the upper bound. T0 checks that loading preserves those facts, T5 checks the receive outcome and T8 checks that the runtime uses the same end before reading. A record of length four alone cannot distinguish these cases.}}
+
+\newcommand{\JSauditcase}{%
+\par\medskip
+\noindent\hd{\JSL{从审计裁决回到证明义务}{Reading the audit against the obligations}}\par
+\begingroup\JStable\small\noindent
+\begin{tabularx}{\linewidth}{P{22mm}Y Y}
+\hrow\JSth{\JSL{目标}{Target}}&\JSth{\JSL{仍须回答的问题}{Open question}}&\JSth{\JSL{可核对的证据}{Evidence to inspect}}\rowend
+T0 / T1&\JSL{选项丢失时在哪一层拒绝？}{Where is a lost option rejected?}&\JSL{源选项、降级结果、绑定错误}{Source option, lowered form and binding error}\rowend
+T5 / T6&\JSL{必收和必发的输入各有哪些？}{Which inputs must each direction accept?}&\JSL{分方向的定义域与拒绝条件}{Domains and rejection conditions by direction}\rowend
+T8&\JSL{错误出口是否也满足资源上限？}{Do error exits respect the budget?}&\JSL{逐分支对应关系和资源度量}{Branch correspondence and resource measures}\rowend
+\end{tabularx}\par\endgroup
+}
