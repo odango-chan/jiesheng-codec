@@ -51,6 +51,41 @@ func probeS(a *nas.Schema,arm string){
         fmt.Fprintf(f,"%s,%d,%s,%s\n",tag,n,status,grown)
         if field!=""||n<=4||n==21||tag[:2]=="su"||tag=="qos" {fmt.Println("S-probe",arm,tag,n,status,grown)}
     }
+    if arm=="t-wide"||arm=="t-projected" {
+        for _,h:=range []string{"7e006c01","7e005878"}{
+            for _,n:=range []int{3,4,5,1499,1500,1501}{
+                v:=make([]byte,n);v[0]=1;v[1]=1
+                if n>=4{copy(v[2:],liS(n,2))}
+                if n>=5{v[4]=1}
+                w:=joinQ(joinQ(bytesQ(h),liS(n,2)),v)
+                key:="";if n==1500{key="value"}
+                probe("eap-"+h,w,n,key)
+                probe("cut-"+h,w[:len(w)-1],n,"")
+            }
+        }
+        for _,h:=range []string{"2e0100d8","2e0100d9"}{
+            for _,v:=range []string{"","a1","a1a1","70000101","400101","40010170000101"}{
+                raw:=bytesQ(v)
+                probe("aa-"+h+"-"+v,joinQ(joinQ(bytesQ(h),liS(len(raw),2)),raw),len(raw),"")
+            }
+        }
+        for _,v:=range []string{"790000","79000100","6400","640100","6300","630100","63020000","6303000000"}{
+            probe("reg-"+v,bytesQ("7e00420101"+v),len(v)/2,"")
+        }
+        for _,k:=range []int{1,8,9,16}{
+            for _,num:=range []int{1,8}{
+                var val []byte
+                for i:=1;i<=k;i++{
+                    part:=bytes.Repeat([]byte{byte(i)},num)
+                    val=append(val,byte(num));val=append(val,part...)
+                }
+                for _,tag:=range []byte{21,49}{
+                    probe(fmt.Sprintf("nssai-%d-%d",tag,num),joinQ(bytesQ("7e0054"),joinQ([]byte{tag,byte(len(val))},val)),k,"")
+                }
+            }
+        }
+        return
+    }
     for _,width:=range []int{1,2}{
         for _,size:=range []int{20,21,22,254,255,256,257,65534,65535,65536}{
             li:=liS(size,width)

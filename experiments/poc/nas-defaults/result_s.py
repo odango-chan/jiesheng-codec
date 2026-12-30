@@ -88,3 +88,7 @@ for arm in ('reference','lv','wide','aa','directed'):
     suci='suci2' if wide else 'suci1'
     assert [cases[suci,k][0] for k in (12,13,14)]==['D-TRAILING_OCTETS','exact','D-INVALID_LENGTH']
     assert cases['suci1' if wide else 'suci2',13][0].startswith('D-')
+
+# Run after the independent S controls with the directed AA overlay.
+import subprocess, sys
+subprocess.run([sys.executable, str(Path(__file__).with_name('result_t.py'))], check=True)

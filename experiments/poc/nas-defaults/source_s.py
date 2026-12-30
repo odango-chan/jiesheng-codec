@@ -110,3 +110,5 @@ for name,m in new.items():
 from relation_lsp import py,buf
 py(dst,'M')
 buf(dst,'M')
+
+subprocess.run([sys.executable, str(Path(__file__).with_name('source_t.py')), str(trial)], check=True)
