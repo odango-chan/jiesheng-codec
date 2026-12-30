@@ -66,10 +66,10 @@ jobs:
             trial/**/keymap.json
             trial/*/decl.csv
       - name: Python definitions
-        if: always() && hashFiles('trial/G/gen/bits.json') != ''
+        if: success()
         run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py H
       - name: Buf definitions
-        if: always() && hashFiles('trial/G/gen/bits.json') != ''
+        if: success()
         run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf H
       - name: Check 94 declarations against G and exercise local domains
         run: /usr/bin/python3 -u "$P/list_domains.py" trial
@@ -113,7 +113,7 @@ jobs:
             grep -E '^OBS flow ' "../$mode.log"
           done
           /usr/bin/python3 -u "../../$P/verdict.py" ..
-          for kind in G; do
+          for kind in G H; do
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
           done

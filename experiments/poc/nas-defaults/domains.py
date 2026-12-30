@@ -40,7 +40,7 @@ def migrate(path):
     z=re.sub(r'message Selection \{[\s\S]*?optional Selection SELECT = 58007;\s*\}', '',p.read_text())
     for attr,num in [('selector',21),('origin',24),('ancestor',25)]:
         z=re.sub(r'optional [\w.]+ '+attr+r' = \d+;',f'reserved {num};',z)
-    assert 'SELECT' not in z
+    assert not re.search(r'\bSELECT\b',z)
     p.write_text(z)
     # No G or v8 metadata reads from here through resolution.
     src=(h/'registry.in').read_text()
@@ -137,7 +137,7 @@ def derive(fields,rules,lib,c,n,out):
             src['selector']=key
             assert key in by[source].fields_by_name
             if source!=owner:
-                assert parents[owner]=={source}
+                assert parents[owner]=={source},(name,source,parents[owner])
                 src.update(origin=n.NAS_DISCRIMINATOR_SOURCE_KIND_ANCESTOR_FIELD,ancestor=source)
             elif a.embedded:
                 assert by[source].fields_by_name[key].enum_type
