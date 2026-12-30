@@ -1,9 +1,9 @@
-> **Scope:** Worked engineering design for the Wire/Primitive/Sequence slice. Normative semantics are owned by [semantic-contracts.md](semantic-contracts.md). This document supplies concrete representations, worked traces, Rust-oriented mapping, and test cases. It must not introduce a conflicting definition; reconcile any discrepancy against the semantic owner.
+> **Scope:** Worked engineering design for the Wire/Primitive/Sequence slice. Normative semantics are owned by [semantic-contracts.md](../schema/semantic-contracts.md). This document supplies concrete representations, worked traces, Rust-oriented mapping, and test cases. It must not introduce a conflicting definition; reconcile any discrepancy against the semantic owner.
 
 # Wire Primitives, Primitive Fields, and Sequence — Engineering Design
 
 **Status:** engineering design proposal; ready for focused review, not frozen  
-**Date:** 2026-12-28  
+**Date:** 2026-12-29  
 **Applies to:** generic Codec core; NAS first, PFCP reuse target  
 **Reference evidence:** a historical Go wire implementation and the Jiesheng Rust bit-operation POC. The Go implementation is optional behavior evidence only; this document defines the intended contract independently.
 
@@ -188,7 +188,7 @@ A Region is a half-open interval [start,end) in absolute BitPos. A valid region 
 
 A Cursor is (pos, active_region_id). It is valid iff region.start <= pos <= region.end.
 
-A successful read of w bits changes pos to pos+w. A failed read does not change pos. A successful low-level write at an explicit BitPos does not itself change a semantic cursor. The layout parent supplies the address: Sequence supplies its current cursor; Placement supplies a statically validated positioned region. The Primitive semantic node does not carry an independent absolute offset. This keeps low-level wire addressing separate from layout addressing.
+A successful read of w bits changes pos to pos+w. A failed read does not change pos. A successful low-level write at an explicit BitPos does not itself change a semantic cursor. The layout parent supplies the address: Sequence supplies its current cursor within the active region. The Primitive semantic node does not carry an independent absolute offset. This keeps low-level wire addressing separate from layout addressing.
 
 The runtime must distinguish:
 - cursor consumption: the next sequential child starts at the previous child's end;
@@ -209,7 +209,7 @@ Given children c1..cn and initial cursor p0:
 
 An absent conditional child may consume zero bits, but its condition must already be resolved according to the Presence contract. This does not permit an unbounded repetition with zero progress.
 
-Sequence child order is semantic wire order. Each child receives exactly the predecessor's returned cursor. A sequential Primitive starts at that cursor and returns cursor + width. An absent Presence child returns the same cursor. If the source describes fields at independently fixed offsets, gaps, or an order that differs from execution order, Load must normalize them to Placement, not force them into Sequence. The parent cursor after Sequence is the final child cursor, subject to the Sequence tail policy; Exact requires equality with region.end, while any permitted remainder must be represented explicitly.
+Sequence child order is semantic wire order. Each child receives exactly the predecessor's returned cursor. A sequential Primitive starts at that cursor and returns cursor + width. A C4 absence decision returns the same cursor. If the source describes fields at independently fixed offsets, gaps, or an order that differs from execution order, Load requires proof of cursor equality, complete coverage and preserved action order. Otherwise reject. The parent cursor after Sequence is the final child cursor, subject to the Sequence tail policy; Exact requires equality with region.end, while any permitted remainder must be represented explicitly.
 
 Failure behavior:
 - a child error stops the sequence;
@@ -224,7 +224,7 @@ The first implementation should use a staged output buffer or a writer checkpoin
 
 Proposed internal API (names are illustrative):
 
-    struct BitPos(usize);
+    struct BitPos(u64);
 
     struct Region {
         start: BitPos,
@@ -281,7 +281,7 @@ The Rust design adopts these externally useful semantics, but strengthens the co
 - write width/value/bounds are validated before mutation;
 - zero-width numeric fields are rejected at Load;
 - the initial numeric width is explicitly capped at 64 bits;
-- Sequence and positioned Placement access are separate concepts.
+- Low-level bit positions cannot override the semantic cursor.
 
 Go behavior is not treated as proof of protocol correctness. Where the Go implementation is ambiguous or unchecked, this design contract takes precedence after protocol review.
 
@@ -298,7 +298,7 @@ Go behavior is not treated as proof of protocol correctness. Where the Go implem
 | WIRE-007 | Write disjoint A/B in reverse order | same 0xB2 |
 | WIRE-008 | Read width 1 at final valid bit | success |
 | WIRE-009 | Read width 2 at final valid bit | Truncated/OutOfRegion |
-| WIRE-010 | Width 0 | Load rejects descriptor / primitive rejects invalid width |
+| WIRE-010 | Numeric width 0 | Load rejects descriptor / primitive rejects invalid width |
 | WIRE-011 | Width 65 numeric | UnsupportedWidth; no truncation |
 | WIRE-012 | Width 64 with u64::MAX | success |
 | WIRE-013 | Width 3 with value 8 | ValueOutOfRange; output unchanged |
@@ -337,7 +337,7 @@ Not included yet:
 - wide numeric fields greater than 64 bits;
 - variable-length byte strings and length prefixes;
 - conditional Presence and forward dependencies;
-- Repeat, Nested, Placement, Dispatch, OpaqueBytes, Delegate;
+- Repeat, message edges, entry Choice, C1 byte sequences, Delegate;
 - actual DescriptorSet-to-plan compilation;
 - NAS message end-to-end adapter.
 
@@ -399,8 +399,8 @@ The source-to-runtime mapping for this slice is:
 | custom option carrying source octet/bit coordinate | checked conversion to absolute BitPos during Load | validated BitPos |
 | numeric Protobuf field with declared width | Primitive(FieldId, Unsigned(width), coordinate, bit order) | u64 value plus width metadata |
 | fixed ordered V fields with adjacent cursor boundaries | Sequence(children, tail policy) | immutable child plan list |
-| fixed fields sharing an octet but having distinct bit intervals | Placement or a positioned fixed-layout plan | prevalidated absolute bit intervals |
-| byte-aligned fixed-width byte field | Primitive(Bytes, fixed octet count) | borrowed/owned byte slice |
+| fixed subfields in a shared octet | C1 with C2 or one bounded shared view | disjoint masks and one advance |
+| Byte-aligned byte field | [C1 bytes](../schema/semantic-contracts.md#minimal-core) with checked octet count | Borrowed or owned slice, including a permitted empty sequence |
 | unknown wire-affecting option | Load rejection | LoadError |
 
 The final row is important: the DescriptorPool successfully exposing a custom option does not by itself prove that the option is understood. Every recognized option value must map to one typed plan parameter; unknown values fail closed.
@@ -462,7 +462,7 @@ The logical model for this slice is coherent enough to guide implementation. The
 The low-level wire API is intentionally position-based: read_bits/write_bits receive an absolute BitPos or bounded region. The semantic Primitive is not independently positioned.
 
 - Under Sequence, the parent passes its current cursor as the Primitive start; the child returns the exact end cursor.
-- Under Placement, the parent passes the segment's validated absolute start and region; the child does not mutate the Sequence cursor merely because it was written/read at that location.
+- A borrowed view preserves the cursor and cannot claim another write.
 - The same Primitive value codec can therefore be reused in both contexts without embedding a second, potentially conflicting offset in PrimitiveSpec.
 
 This rule is synchronized with semantic-contracts.md §§3.3, 4.2 and 4.3.
@@ -470,7 +470,7 @@ This rule is synchronized with semantic-contracts.md §§3.3, 4.2 and 4.3.
 
 ## 18. Sequence worked execution contract
 
-This section makes the Sequence cursor behavior concrete enough to implement without confusing it with Placement.
+Use the [ordered layout contract](../schema/semantic-contracts.md#six-layout).
 
 ### 18.1 Minimal plan shape
 
@@ -480,7 +480,7 @@ A sequential plan contains:
 - a terminal policy;
 - no child-owned absolute start offset.
 
-A child receives the cursor returned by its predecessor. For a fixed-width Primitive of width w, the child start is the incoming cursor and its successful end is incoming cursor + w. A Presence child whose resolved condition is No returns the same cursor. A positioned field is not a direct sequential child; it is executed through Placement with its own validated segment region.
+A child receives the cursor returned by its predecessor. For a fixed-width Primitive of width w, the child start is the incoming cursor and its successful end is incoming cursor + w. A C4 result whose resolved condition is No returns the same cursor. Reject an independent seek.
 
 ### 18.2 Worked success: two fields in one octet
 
@@ -516,14 +516,14 @@ Parent Region: [0,4). Plan:
 
     Sequence(
       Primitive(A, Unsigned(3)),
-      Presence(condition = No, child = Primitive(B, Unsigned(5))),
+      Choice(guard = No, branches = [Primitive(B, Unsigned(5))], result = Presence),
       Primitive(C, Unsigned(1)),
       ExactEnd
     )
 
-If A reads 101, its cursor becomes 3. Presence(No) returns Absent and cursor remains 3. C therefore reads bit position 3 and returns cursor 4. It does not skip five bits merely because the absent child's maximum width is five.
+If A reads 101, its cursor becomes 3. C4(No) returns Absent and cursor remains 3. C therefore reads bit position 3 and returns cursor 4. It does not skip five bits merely because the absent child's maximum width is five.
 
-This example is valid only because the condition deciding No is already available from a declared earlier field or invocation fact. If it is Unknown, the Sequence fails at the Presence node; it does not guess No.
+This example is valid only because the condition deciding No is already available from a declared earlier field or invocation fact. If it is Unknown, the Sequence fails at the C4 guard; it does not guess No.
 
 ### 18.4 Failure and parent commit
 
@@ -541,17 +541,19 @@ For Encode, the root output buffer is private to the call. If any descendant fai
 Sequence terminal policy is one of:
 - ExactEnd: final cursor must equal parent.end;
 - ReturnRemainder: return the exact unconsumed region to the parent; legal only when the parent declares how it will consume/retain it;
-- ExplicitRemainder(child): execute the declared remainder child over [finalCursor,parent.end), and require that child to satisfy its own exact boundary contract.
+- ExplicitRemainder: execute the declared remainder child over [finalCursor,parent.end), and require that child to satisfy its own exact boundary contract.
 
 At the root, ReturnRemainder is not silently accepted: the public message/framing API must either expose the remainder explicitly or reject it under the root framing contract.
 
 ### 18.6 Rust-facing execution interface
 
-Illustrative internal interfaces:
+The illustrative interface keeps [the tail edge and ordered checks](../schema/semantic-contracts.md#closure) visible to graph validation.
 
     struct SequencePlan {
         children: Vec<PlanNode>,
         tail: SequenceTailPolicy,
+        tail_edge: Option<TailEdge>,
+        checks: Vec<ExitCheck>,
     }
 
     struct DecodeOutcome {
@@ -576,12 +578,12 @@ This interface is illustrative; concrete Rust lifetimes and ownership should be 
 | ID | Scenario | Expected |
 |---|---|---|
 | SEQ-001 | 3-bit A followed by 5-bit B in [0,8) | starts 0 then 3; ends 8 |
-| SEQ-002 | Presence(No) between A and C | absent child consumes 0; C starts at A's end |
-| SEQ-003 | Presence(Unknown) | fail; do not treat as absent |
+| SEQ-002 | C4(No) between A and C | absent child consumes 0; C starts at A's end |
+| SEQ-003 | C4(Unknown) | fail; do not treat as absent |
 | SEQ-004 | second child crosses parent end | Sequence failure; no successful partial result |
 | SEQ-005 | ExactEnd with final cursor before parent.end | TailPolicy error |
 | SEQ-006 | ReturnRemainder | exact remainder returned to parent, never silently dropped |
 | SEQ-007 | ExplicitRemainder child consumes exact remainder | success at parent.end |
-| SEQ-008 | positioned child appears directly in Sequence | Load rejects or normalizes it under Placement |
+| SEQ-008 | child overrides the incoming cursor | Reject at Load |
 | SEQ-009 | Encode child failure | no public partial output |
 | SEQ-010 | disjoint sibling bit writes | order-independent result and unchanged unowned bits |

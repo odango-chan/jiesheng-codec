@@ -9,13 +9,13 @@
 
 ## Design scope
 
-NAS is the primary design target. ASN.1 informs type and semantic naming, but NAS does not use BER. PFCP, GTP and PER are outside the current acceptance scope.
+NAS is the first target. Apply the [Language design principle](../schema/language-design.md#asn1-principle) across all source families. ASN.1 governs the meaning of reused terms within the declared subset. NAS framing comes from the Profile. PFCP, GTP and PER remain outside this acceptance scope.
 
 - [Generic execution semantics](semantic-contracts.md)
 - [Grammar coverage and lowering](grammar-coverage.md)
 - [NAS examples, Placement replacement and full audit](../../validation/nas/nas-schema-mapping.md)
 
-The audit baseline is Schema 2.4.0 / Registry v8 (833 rules and 669 message field occurrences). Nested delegation boundaries, condition operand availability and final full mapping dispositions remain open. Candidate mappings are not verified conclusions. Placement remains a legacy-input mapping concept under audit, not a required new-language constructor. Production implementation and design freeze remain deferred.
+The audit baseline is Schema 2.4.0 / Registry v8 (833 rules and 669 message field occurrences). Nested delegation boundaries, condition operand availability and final full mapping dispositions remain open. Candidate mappings are not verified conclusions. Old Schemas serve as audit fixtures only. No compatibility frontend, converter or Placement option is required. Production implementation and design freeze remain deferred.
 
 **Part I: Schema authoring language**
 
@@ -134,6 +134,8 @@ Sections 2–8 define the source language. The table specifies semantic informat
 
 Add a constructor only for reusable wire semantics that existing constructors cannot express compositionally.
 
+The [finite object set proposal](../schema/language-design.md#object-sets) changes the way selection is declared. A versioned adapter may derive rows from message options, discriminators and typed Registry predicates. Retain original rule IDs and source locations. A direct object set and a derived table may be compared during migration. Only one may govern execution. Never infer a row from notes, message names or field order. A rule that constrains length, recovery or applicability retains its own contract.
+
 ## 11. Load contract for conditions and presence
 
 ### 11.1 One declaration, separate decisions
@@ -165,17 +167,19 @@ For fields covered by the shorthand, Load requires exactly one class and one exp
 
 Every rule defines unit, width/range, origin, prefix/header/trailer inclusion, enclosing boundary, overflow behavior, zero/max behavior, and whether terminal omission is allowed.
 
+[LD-V](../schema/compilation-design.md#ld-v) separates the observed wire value, its derivation and the Encode role of the object slot. Retain conflicting annotations with their provenance. Resolve them in a reviewed binding before admission. A wire field may have no writable object slot.
+
 A nested region receives an explicit bounded region. It cannot read/write beyond its parent. Count- and marker-driven repetition require a strict progress argument. A repeated step that can succeed without consuming input or reducing a finite count must be rejected or otherwise bounded by a proved rule.
 
 ## 13. Layout lowering acceptance criteria
 
-Section 8 defines Placement replacement. This section specifies Load acceptance criteria for layout lowering.
+Apply [LD-PT](../schema/compilation-design.md#ld-placement) to new declarations. Reject a required legacy positioning construct as UnsupportedRequiredConstruct at Load. Never ignore it or attempt conversion.
 
 Load must establish unique boundaries, complete branches, exactly-once field execution, order, non-overlapping ownership and Encode/Decode boundary correspondence. Reject ambiguity. Never scan remaining bytes to guess trailers.
 
 See [NAS mapping](../../validation/nas/nas-schema-mapping.md) for individual mappings and audit status.
 
-## 14. Oneof and shared discriminator
+## 14. CHOICE, Protobuf oneof and shared discriminators
 
 Distinguish the structured value's selected alternative from the wire discriminator. Specify discriminator bits, shared-octet ownership, legal absent/zero alternatives, unknown alternative behavior, branch boundaries, Encode selection, and Decode selection/consumption.
 
@@ -188,6 +192,8 @@ Delegation is allowed only with a known handoff boundary. Specify exact region, 
 ## 16. Load outcomes
 
 Load returns either an immutable plan with a supported-construct manifest and source provenance, or a typed error identifying source location and failed contract. Static contradictions and unsupported required constructs are rejected during Load. Dynamic facts are checked at Decode/Encode, with proof that the check precedes use.
+
+Apply [LD-U](../schema/compilation-design.md#ld-u) to the source-bound coverage declaration. Include the operation and use-site partition in the manifest. Load cannot infer a smaller contract from runtime capabilities.
 
 ## 17. Required design artifacts
 
@@ -280,6 +286,8 @@ NAS is the first real-world conformance fixture. It helps discover missing gener
 ## 23. Schema Language contract boundary
 
 The Schema Language is a versioned source-description contract. It consists of the accepted Protobuf Descriptor subset, typed Custom Options, Registry schemas and reference rules, Profile declarations, provenance metadata, and compatibility rules. It is not identical to any one protocol Schema instance and is not the CoreSyntax grammar.
+
+Apply the [vocabulary audit](../schema/language-design.md#asn1-audit) to each change. A documentation rename leaves descriptor identities and source versions untouched. A changed option name, attachment point or meaning requires explicit compatibility analysis and a versioned source mapping. Preserve object presence, wire order, units, diagnostics and receiver policy. Check [admission](../schema/compilation-design.md#constraint-admission) before accepting the translation.
 
 The contract must specify:
 - accepted Protobuf field types, cardinalities, explicit-presence forms, oneof and nesting rules;

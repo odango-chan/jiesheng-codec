@@ -1,6 +1,6 @@
 # NAS INCOMPLETE 规则影响范围审计——Registry v8
 
-**结论：** 已完成固定版本中三条 `INCOMPLETE` 规则的影响路径映射。默认不将任何一条规则扩大为整条消息失败。只有实际遇到受影响的嵌套线缆路径时，才执行 fail-closed。
+**状态。** 已映射三条 `INCOMPLETE` 规则。[§7](#support-cases) 区分整个声明范围的 Load 拒绝和显式受限合同内的局部分支判定。尚未认证运行时支持。
 
 ## 1. 固定基线
 
@@ -15,7 +15,7 @@
 | 规则 | 分类 | 准确影响路径 | 实际影响 |
 |---|---|---|---|
 | `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT` | 已知线缆边界缺口 | `PduSessionModificationRequest.non_3gpp_delay_budget.delay_budgets[].packet_filters` | 仅 PFPI=1 的 Packet Filter 分支不完整。当前源规则要求该分支 fail-closed。IE 中其他字段（包括有计数的 QFI 列表）不会因此变成不完整。 |
-| `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT` | 前向兼容缺口，不是已知 0xC9 协议要求 | 当组件类型未知时的 `QosRule.packet_filters.packet_filters[].components[]`；也可能出现在上面的 Non-3GPP Delay Budget 路径 | 已知组件类型仍有类型化定义。未知类型无法从类型表推导 Value 宽度。只有外层 PacketFilter 内容边界明确时，才能将剩余内容作为 Opaque Tail 保留；否则停止解析并 fail-closed。 |
+| `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT` | 扩展处置 | `QosRule.packet_filters.packet_filters[].components[]` 及延迟预算过滤器路径 | 缺失组件宽度时无法单独提取。独立的有界残尾提案见 §3.2。 |
 | `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION` | 已找到确定性的静态长度映射；等待源 Registry 更新 | `RegistrationAccept.sor_transparent_container.update_data.additional_parameters.sor_snpn_si_ls` → 本地化 SNPN/GIN Info List → `SorSnpnInfo.location_assistance_information.geographical_area_descriptions.descriptions[].shape_description` | 仅影响嵌套 Geographical Area Description 分支。TS 24.501 的非特定引用按 Release 19 解析为 TS 23.032 V19.0.0；其类型表可根据首字节确定固定/公式长度。Vendored Registry 在映射和测试合入前仍标记该规则为 INCOMPLETE。 |
 
 ## 3. 逐条结论
@@ -35,7 +35,7 @@
 
 当多个 Delay Budget Entry 连续编码时，无法区分一个 Entry 中 Packet Filter List 的结束位置和下一个 Entry 的起始位置。源数据将其记录为 `C-NON-3GPP-DELAY-BUDGET-PF-LIST-BOUNDARY`。
 
-**处理结论：** 当 PFPI 分支选择 Packet Filter 时，按照当前 Registry 规则 fail-closed。不能将整个 `PduSessionModificationRequest` 标记为 unsupported。不能猜测该列表一直延伸到外层 IE 末尾。
+缺口位于 PFPI=1 分支。必需闭包包含该缺口时阻断整个 Load 请求。若已准入明确排除项，则在标志处停止。不得用外层 IE 终点充当过滤器列表终点。
 
 源侧探测记录包含一个外层长度有效、PFPI=1 的向量。108-rule 0xC9 子集将其拒绝为 `INCOMPLETE_RULE`。这证明了声明的 fail-closed 行为，不代表生产 Codec 已完整实现。
 
@@ -62,7 +62,9 @@ Type Octet 决定组件格式。对于当前 Schema 未建模的组件类型，�
 - 在 QoS Rule 中，外层 `PacketFilter` 有 `length_of_packet_filter_contents`。它能确定整个 Packet Filter Contents 的边界。未来若要保留未知类型，可以将其 Type Octet 和该有界 Contents 的剩余字节作为一个 Opaque Tail 保存，然后停止解析该 PacketFilter 中后续组件。不能假装 Opaque Tail 就是某个具有独立边界的组件 Value。
 - 在 Non-3GPP Delay Budget 分支中，外层 List/Entry 没有每项 Length 或 Count。因此，另一个 `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT` 缺口会阻止安全确定 List 边界。
 
-**处理结论：** 已知组件类型不受影响。未知组件类型仍不支持，除非 Runtime 接受并实现有界 Opaque Tail 保留合同。不能把它扩大成所有 QoS Rules 或所有 PacketFilter List 都失败。
+对于未来获授权的有界残尾，令 t 为已保存的类型起点，E 为已验证的过滤器内容终点。精确保留 `[t,E)` 及来源与范围，已读类型只计一次。只能从 E 恢复。禁止编辑残尾内部或声称知道其中的组件数。重发须有独立的无损发送绑定且外层约束不变。
+
+先按当前版本规定处置。未来原样保留方案须同时具备显式授权和已证过滤器终点。单有运行时能力无法确立任一前提。其他类型化分支分别处理。
 
 ### 3.3 `R-5GMM-SOR-GAD-SHAPE-DESCRIPTION`
 
@@ -126,7 +128,7 @@ Registry 中的三条 INCOMPLETE 规则不意味着三条完整 NAS 消息都不
 - Unknown Packet Filter Component 是前向兼容情况，只影响未知组件类型；已知类型化组件不受影响。
 - SOR 缺口，是 Registration Accept 的 SOR Update Data Payload 中一个深层嵌套的 Optional 分支。Registration Complete 的固定确认形式不受影响。
 
-因此，正确的覆盖口径应是 **消息 + 字段路径 + 选择条件**，而不是整条消息的二元 supported/unsupported 标签。
+按源版本、入口、引用点、传输方向、操作、分支和规定结果统计覆盖。分别报告类型化、原样、委托、静态不可达、排除及未决项。跨版本保留原始分母。
 
 ## 5. 剩余决策
 
@@ -137,4 +139,45 @@ Registry 中的三条 INCOMPLETE 规则不意味着三条完整 NAS 消息都不
 
 ## 6. 证据边界
 
-本报告将 Registry 规则引用映射到具体 Descriptor 消息/字段路径，并记录准确的条件范围。它没有重新推导每一条规范条款，没有确定引用的 TS 23.032 Release，也不声称 Runtime 已支持任何这些路径。固定来源 Registry 中的三条规则仍保持 `INCOMPLETE`。
+§3.3 已确定引用版本。源集成和测试仍待完成。三条规则保留 v8 就绪状态。下列检查仅用源投影和合成片段。
+
+<a id="support-cases"></a>
+
+## 7. NAS-R06 · 范围及分支见证 · 提案
+
+### 7.1 从引用到判定
+
+按就绪状态从 [833 条源规则](../../../examples/NAS/schema/nas_rules.proto)取出 §2 的三个精确规则 ID。按[路径清单](schema-paths-v8.csv)的规则列连接，排除路径文本中的附带提及。共有 7 个来源与规则组合，涉及 6 个消息字段。这是这些来源的结构可达上界，不能据此计算消息通过率。
+
+| 规则与结构组合数 | 受限版本判定提案 | 范围扩大反例 |
+|---|---|---|
+| [§3.1 · 1](../../../examples/NAS/schema/nas_rules.proto#L818-L869) | 单独验证条目前缀。在 QFI 块前绑定[标志](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2990-L3060)。PFPI 置位即停止。 | 原就绪状态标记整条条目规则。新绑定须论证拆分，否则包含该入口的请求在 Load 拒绝。 |
+| [§3.2 · 4](../../../examples/NAS/schema/nas_rules.proto#L2577-L2589) | 三个直接 QoS Rules 引用点在有界过滤器内先判类型再读值。明确排除的扩展返回 `Unsupported`。保留备用码规定的拒绝或恢复。 | 第四条路径位于 PFPI 之后，先命中的终止生效。直接过滤器的 `20 01 01` 走类型化全匹配。未来未知类型后跟 `01` 不能据此从 `01` 重新解析。 |
+| [§3.3 · 2](../../../examples/NAS/schema/nas_rules.proto#L8563-L8575) | Registration Accept 进入有效 GAD 条目后获取[类型字节](../../../examples/NAS/schema/nas_5gmm_ies.proto#L8713-L8735)。即使类型为 `00`，也在排除的形状主体前停止。 | [17 字节确认](../../../examples/NAS/schema/nas_5gmm.proto#L2927-L2940)须证明确认绑定。共享类型或长度本身不能激活更新数据。源更新后以 `53` 和 `5F` 复测 18 和 90 字节主体。 |
+
+**SU-01。** 请求完整类型化 C9 及无关的受支持入口。缺失 PFPI 覆盖使整个请求失败。在新源中显式移除 C9 后，其余检查通过即可准入另一入口。选择器放在缺失列表之后，即使范围受限也拒绝。逐项变异检查 [LD-U](../../design/schema/compilation-design.zh-CN.md#ld-u)。
+
+### 7.2 C9 片段判据
+
+假定外层消息合法、预算充分，取上行首次处理项。十六进制从 IEI 开始，起点为位 0。终点不含该位。终止位置指判定字节起始位，不表示已提交游标。见[图](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1111)和[表](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1112)。假设已具备 §7.1 的受限前缀合同。
+
+| ID | 输入 | 外层接收处置前的局部观察 |
+|---|---|---|
+| SU-02 | IE 缺失 | 不读标志，不命中排除项。 |
+| SU-03 | `73 00 05 00 02 02 01 01` | 一个 QFI 1，终点 64。 |
+| SU-04 | `73 00 06 00 02 01 20 01 01` | 位 40 返回 `Unsupported`。不进入过滤器。 |
+| SU-05 | `73 00 08 00 02 03 01 01 20 01 01` | 两标志置位。计数前停止于位 40。 |
+| SU-06 | `73 00 0B 00 02 02 01 01 00 04 01 20 01 01` | 索引 1 在位 80 终止。索引 0 也须丢弃。 |
+| SU-07 | `73 00 05 00 02 02 02 01` | 要求两个 QFI，只容一个。首个越界位 64。沿用已有边界及接收规则。 |
+| SU-08 | `73 00 06 00 02 01 20 01` | 输入在位 64 结束，未达到外框声明终点。截断先于标志。 |
+| SU-09 | `73 00 0A 00 02 02 01 01 00 04 02 01 02` | 两条，QFI 分别为 1 和 2，终点 104。 |
+
+**SU-10。** 独立绑定 Encode。SU-03 计量总长 8 字节。请求 SU-04 的一致过滤器分支时在主体计量前失败。标志与分支冲突报值错误。另立不含 Encode 的范围，验证 Decode 成功未授予 Encode 入口。
+
+**SU-11。** 固定有效长度，改变 [EPS 容器](../../../examples/NAS/schema/nas_5gmm.proto#L1123-L1136)内容。根据 [§7.5.2](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=777) 保留两组字节，不做内部诊断。破坏外层长度须诊断外框。其他委托失败不能选取此策略。
+
+**SU-12。** 保留[最小长度冲突](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2951-L2963)。[表 8.3.7.1.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=849) 总长从 6 字节开始。[§9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) 从 8 开始。仅就下限检查，将值长 3 和 4 标为争议。源对照保留 v8 下限 3。不得由此推断条目合法或静默加严。
+
+### 7.3 静态证据及限制
+
+对标志字节 f 和候选计数 n 分别遍历 0..255，将位提取与低两位四种情况 `[3, stop, 4+n, stop]` 比较。65,536 组中有 32,768 组终止。每个继续组合取可用大小 `w−1, w, w+1`，对比逐项消费及计算宽度 w。98,304 次局部容纳性比较均一致。SU-03–09 片段算术与表一致。计数缺失时 n 仅为占位。高位备用位、计数合法性、QFI 值及完整消息均在本次投影之外。见[证明方案](../../verification/formal/formal-verification.zh-CN.md#support-proof)。

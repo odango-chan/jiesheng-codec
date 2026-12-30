@@ -23,7 +23,7 @@ The reasoning must run in the opposite direction:
 5. Instantiate concrete message definitions into ProfilePlans.
 6. Independently define and validate the Encode/Decode behavior of those ProfilePlans.
 
-Until sufficiency is established, C1–C11 are a **candidate constructor set**, not an accepted complete grammar. Completed inventory mapping does not establish grammar sufficiency. Defining each constructor locally does not establish correctness of all compositions.
+Until sufficiency is established, C1–C4, C6 and C10 are a **candidate constructor set**, not an accepted complete grammar. Completed inventory mapping does not establish grammar sufficiency. Defining each constructor locally does not establish correctness of all compositions.
 
 ## 2. Design objects and terminology
 
@@ -227,7 +227,7 @@ A lowering must not merge distinct valid source semantics into one target behavi
 
 ## 7. Stage E: Derive and review generic CoreSyntax
 
-### 7.1 Candidate C1–C11
+### 7.1 Candidate C1–C4, C6 and C10
 
 The current candidates are listed below. This is a review starting point, not an accepted sufficiency result.
 
@@ -236,14 +236,13 @@ The current candidates are listed below. This is a review starting point, not an
 | C1 | Primitive | Atomic bit/octet/value representation |
 | C2 | Sequence | Ordered composition and state threading |
 | C3 | BoundedRegion | Length, regions, and boundaries |
-| C4 | Choice | Branch selection |
-| C5 | Presence | Conditional occurrence |
+| C4 | Choice | Branch selection and optional results |
 | C6 | Repeat | Lists, counts, and repetition |
-| C7 | Placement | Positioning, shared bits, and region ownership |
-| C8 | Nested | Nested structures and instance scopes |
-| C9 | OpaqueBytes | Retention of uninterpreted bytes |
 | C10 | Delegate | External structural delegation |
-| C11 | Dispatch | Message/IE identification and dispatch |
+
+See [the reduction criteria](../schema/semantic-contracts.md#minimal-core). C7 layout follows ordered composition. C8 becomes a typed call edge, C9 a C1 value type and C11 an entry C4. None survives as executable input.
+
+See [the structural audit](../schema/semantic-contracts.md#basis) for C5, active regions and the limits on exit checks. Presence remains a value distinction.
 
 Whether these constructs should be split, merged, parameterized, or extended must be decided from requirements and composition counterexamples.
 
@@ -265,7 +264,7 @@ A requirement without a precise answer must not be marked covered.
 
 ### 7.3 Do not add counts across abstraction layers
 
-The current NAS inventory contains seven outer-frame formats, nine rule kinds, nine declared Layout step kinds, and eleven candidate CoreSyntax constructors. These belong to different abstraction layers. They are not thirty parallel grammar forms, and comparing their counts cannot prove sufficiency.
+The current NAS inventory contains seven outer-frame formats, nine rule kinds, nine declared Layout step kinds, and eleven historical CoreSyntax constructors. These belong to different abstraction layers. They are not thirty parallel grammar forms, and comparing their counts cannot prove sufficiency.
 
 ## 8. Stage F: Instantiate a ProfilePlan from CoreSyntax IR
 
@@ -273,7 +272,7 @@ The current NAS inventory contains seven outer-frame formats, nine rule kinds, n
 
 CoreSyntax defines generic constructor kinds, parameter types, and composition rules. It may contain reusable subplans or templates.
 
-The normative structure, lifecycle, and invariants of ProfilePlan are defined in [semantic-contracts.md](semantic-contracts.md) §2.4. The following list summarizes the bindings required by the instantiation workflow; it does not define a second ProfilePlan contract.
+The normative structure, lifecycle, and invariants of ProfilePlan are defined in [semantic-contracts.md](../schema/semantic-contracts.md) §2.4. The following list summarizes the bindings required by the instantiation workflow; it does not define a second ProfilePlan contract.
 
 For one concrete protocol Profile, instantiation binds at least:
 
@@ -283,11 +282,11 @@ For one concrete protocol Profile, instantiation binds at least:
 - concrete length, count, and boundary sources;
 - concrete conditions and fact references;
 - concrete Scope and repeated-instance identities;
-- concrete Placement coordinates, segments, and ownership;
+- derived cursor positions, mask partitions and scope ownership;
 - unknown/opaque-data policies;
 - source provenance and Profile/Schema/Registry versions.
 
-ProfilePlan immutability and per-call state isolation are normatively specified in [semantic-contracts.md](semantic-contracts.md) §2.4.
+ProfilePlan immutability and per-call state isolation are normatively specified in [semantic-contracts.md](../schema/semantic-contracts.md) §2.4.
 
 ### 8.2 Instantiation procedure
 
@@ -301,9 +300,9 @@ For a message definition, the conceptual procedure is:
 6. Bind Choice and Selector sources for branches/oneofs.
 7. Bind Presence and fact dependencies for conditional fields.
 8. Bind Repeat, Count, termination, and order policy for lists/repeated IEs.
-9. Build Nested structures and isolated Scopes.
-10. Build Placement for positioned fields, shared octets, and segments.
-11. Represent unknown/uninterpreted payloads using OpaqueBytes or bounded Delegate.
+9. Bind message edges with isolated scopes.
+10. Check ordered C1–C4 and C6 composition. Exclude unsupported positions before instantiation.
+11. Represent unknown/uninterpreted payloads using C1 bytes or bounded Delegate.
 12. Run static checks and emit an immutable ProfilePlan with provenance.
 
 This is the conceptual lowering order. It does not require the in-memory ProfilePlan to use the same tree shape. Dependency graphs, pre-reads, and branch layouts must be defined by the semantic contracts.
@@ -329,8 +328,8 @@ Select at least one fixed ordered message, one message with length/condition/rep
 Only after ProfilePlan instantiation is defined should its execution behavior be specified.
 
 - **LoadSpec:** which source descriptions are supported, how ProfilePlans are produced, and when Load rejects.
-- **DecSpec:** for bounded wire input and context, which structured values, consumed boundary, and retained information are permitted.
-- **EncSpec:** for structured values and context, which values are send-admissible and which wire outputs are permitted.
+- **DecSpec:** for bounded wire input and internally derived facts, which structured values, consumed boundary, and retained information are permitted.
+- **EncSpec:** for structured values and internally derived facts, which values are send-admissible and which wire outputs are permitted.
 - **RejectSpec:** the stage at which invalid, ambiguous, unsupported, truncated, and contradictory inputs are rejected.
 - **ResourceSpec:** per-stage limits, cumulative usage, high-water marks, progress, and termination.
 
@@ -352,7 +351,7 @@ The current grammar inventory also records:
 | Outer frames | 7 formats | Also grouped into five categories and nine legal combinations; outer wire structure |
 | Rules | 9 kinds, 833 definitions | Rule kinds and rule instances |
 | Layout | 9 declared step kinds | 905 recursive steps across 205 layouts; seven kinds observed |
-| CoreSyntax | 11 candidates | Generic grammar hypothesis, not yet proven sufficient |
+| CoreSyntax | 6 candidates, C5/C7/C8/C9/C11 retired | Sufficiency remains open |
 
 These counts span different layers and must not be added. They describe inventory scope. They do not show that every protocol clause has been reviewed or that all 833 rules are executable.
 
@@ -376,12 +375,12 @@ Existing mappings are **candidate lowering relations**, not sufficiency conclusi
 | V/fixed-width fields | Primitive, with Sequence supplying the Cursor when ordered | Bit order, value domain, Presence, exact consumption |
 | TV/TLV/LV outer formats | Primitive + Sequence + BoundedRegion, composed per concrete format | Identifier/length ownership, units, prefix inclusion, tail policy |
 | ONE_OF_VARIANT | Choice | Selector source, branch exclusivity, unknown-branch policy |
-| CONDITIONAL / CONDITIONAL_BLOCK | Presence + Condition, possibly a scope-exit assertion | Fact source, direction, unknown dependency, cross-field consistency |
-| REPEATED_ELEMENT | Repeat, possibly composed with Nested/Dispatch | Ordering, reordering, duplicates, count/termination, unknown retention |
-| PLACEMENT | Placement | Activation conditions, bit ownership, shared octets, gaps, directional differences |
-| Nested messages/IEs | Nested + Scope | Parent boundary, referenced instance identity, recursive termination |
-| DELEGATED_STRUCTURE | OpaqueBytes or Delegate plus explicit boundary | Whether inner values are understood, error/resource contract, exact retention |
-| Message/IE identification and aliases | Dispatch | Key uniqueness, alias normalization, independent receive/send mapping |
+| CONDITIONAL / CONDITIONAL_BLOCK | C4 + Condition, possibly a scope-exit assertion | Fact source, direction, unknown dependency, cross-field consistency |
+| REPEATED_ELEMENT | Repeat, possibly composed with message edge/C4 | Ordering, reordering, duplicates, count/termination, unknown retention |
+| PLACEMENT evidence | C1–C4 and C6 | Activation conditions, bit ownership, shared octets, gaps, directional differences |
+| Nested messages/IEs | message edge + Scope | Parent boundary, referenced instance identity, recursive termination |
+| DELEGATED_STRUCTURE | C1 bytes or Delegate plus explicit boundary | Whether inner values are understood, error/resource contract, exact retention |
+| Message/IE identification and aliases | C4 | Key uniqueness, alias normalization, independent receive/send mapping |
 
 For example, TLV must not be permanently defined as a new generic constructor, nor should all TLVs be assumed to have identical semantics. For each concrete NAS format, verify identifier width, length width, measured region, IE content, boundaries, and directional behavior before choosing constructors and parameters.
 
@@ -435,7 +434,7 @@ The complete design may be submitted for overall acceptance only when all of the
 3. Schema-language capability and concrete NAS Schema correctness have been reviewed separately.
 4. Every wire-relevant source option, field metadata item, rule, and Layout step has exactly one disposition.
 5. Each source structure has an explicit Schema-to-CoreSyntax lowering contract.
-6. C1–C11 have been re-derived from requirements and composition counterexamples and adjusted where necessary.
+6. C1–C4, C6 and C10 have been re-derived from requirements and composition counterexamples and adjusted where necessary.
 7. Optional IE collections, cross-field consistency, unknown retention, reordering, and repetition have explicit contracts.
 8. Representative messages have complete Schema-to-CoreSyntax-to-ProfilePlan instantiations.
 9. Load, Encode, Decode, Reject, and Resource contracts are coherent.
@@ -443,7 +442,7 @@ The complete design may be submitted for overall acceptance only when all of the
 11. English/Chinese documents, terminology, equations, counts, and evidence agree.
 12. An independent overall review passes and the Owner explicitly accepts the design.
 
-Before this list is met, do not claim C1–C11 are sufficient, NAS is fully supported, the generic Codec is proved correct, or Rust production implementation may begin.
+Before this list is met, do not claim C1–C4, C6 and C10 are sufficient, NAS is fully supported, the generic Codec is proved correct, or Rust production implementation may begin.
 
 ## 15. Document ownership and dependencies
 
@@ -455,7 +454,7 @@ This document is the sole owner of the end-to-end derivation workflow from proto
 | [Schema Contract](schema-contract.md) | Descriptor, options, provenance, Load inputs, normalization constraints | Defines Schema input contract |
 | [Grammar Coverage](grammar-coverage.md) | Source counts, rule/step inventories, lowering coverage | Supplies detailed inventory |
 | [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md) | Per-item mapping, disposition, and readiness for pinned NAS source | Supplies protocol-instance evidence |
-| [Semantic Contracts](semantic-contracts.md) | CoreSyntax types, constructor semantics, composition, independent relations | Defines exact target syntax meaning |
+| [Semantic Contracts](../schema/semantic-contracts.md) | CoreSyntax types, constructor semantics, composition, independent relations | Defines exact target syntax meaning |
 | [NAS Framing](../../validation/nas/nas-framing.md) | NAS framing facts, boundaries, and examples | Supplies outer-frame facts |
 | [Formal Verification](../../verification/formal/formal-verification.md) | Proof obligations derived from the normative semantic definitions | Defines later proof plan |
 | [Rust Runtime](rust-runtime.md) | Mapping engineering contracts to Rust APIs/state | Defines implementation refinement |
@@ -468,19 +467,19 @@ This document does not copy the complete definitions or inventories owned by the
 
 ### Three distinct objects
 
-The object definitions and invariants are owned by [semantic-contracts.md](semantic-contracts.md) §§2.4 and 3. This section uses the objects only to identify the derivation boundaries:
+The object definitions and invariants are owned by [semantic-contracts.md](../schema/semantic-contracts.md) §§2.4 and 3. This section uses the objects only to identify the derivation boundaries:
 
 | Object | Role in this workflow | Normative owner |
 |---|---|---|
-| CoreSyntax Grammar | Language accepted by lowering | [Semantic Contracts §3](semantic-contracts.md) |
-| CoreSyntax IR | Output of Schema-to-CoreSyntax lowering | [Semantic Contracts §2.4](semantic-contracts.md) |
-| ProfilePlan | Final Load result after instantiation and static checks | [Semantic Contracts §2.4](semantic-contracts.md) |
+| CoreSyntax Grammar | Language accepted by lowering | [Semantic Contracts §3](../schema/semantic-contracts.md) |
+| CoreSyntax IR | Output of Schema-to-CoreSyntax lowering | [Semantic Contracts §2.4](../schema/semantic-contracts.md) |
+| ProfilePlan | Final Load result after instantiation and static checks | [Semantic Contracts §2.4](../schema/semantic-contracts.md) |
 
 Load is the only public loading operation. Its internal stages are Descriptor frontend, Source Contract validation, Schema-to-CoreSyntax-IR lowering, and IR-to-ProfilePlan instantiation. Public Load returns only Loaded(ProfilePlan) or a typed LoadError. IR may be exported for diagnostics, audit, and tests, but is not a second public API.
 
 ### ProfilePlan granularity
 
-V1 loads one ProfilePlan for the selected Profile. The exact contents, shared-subplan rules, CallState isolation, DAG constraint, and recursive-Schema policy are normatively defined in [semantic-contracts.md](semantic-contracts.md) §2.4. The derivation workflow must bind every selected message entry and shared reference before Load succeeds.
+V1 loads one ProfilePlan for the selected Profile. The exact contents, shared-subplan rules, CallState isolation, DAG constraint, and recursive-Schema policy are normatively defined in [semantic-contracts.md](../schema/semantic-contracts.md) §2.4. The derivation workflow must bind every selected message entry and shared reference before Load succeeds.
 
 ### Internal Load-stage contract
 

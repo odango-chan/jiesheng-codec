@@ -214,7 +214,7 @@ Resolve disagreements using standards, independently reviewed Schema metadata, a
 
 ## 11. Document organization and language
 
-The complete protocol-neutral engineering design belongs in `docs/design/generic-codec/`. Protocol-specific validation plans and results belong in `docs/validation/`. Formal proof goals, mathematical models, and proof strategies belong in `docs/verification/formal/`. Historical evidence and machine-generated inventories remain under `references/formal-verification/`.
+The complete protocol-neutral engineering design belongs in `docs/design/generic-codec/`. Protocol-specific validation plans and results belong in `docs/validation/`. Formal proof goals, mathematical models, and proof strategies belong in `docs/verification/formal/`. Consult the validation and formal verification registers for inventory locations.
 
 Human-facing design files use paired files:
 - English canonical file: default filename, no `.en` suffix.
@@ -244,7 +244,7 @@ When the implementation phase is eventually authorized, design changes must prec
 
 ## 13. Review process and exit criteria
 
-Work through the design in this order:
+Use the following as coverage checks. Iterate Language, mathematical semantics, Rust design, and formal obligations together for each stable feature ID. The order below does not serialize design work. Independent whole-design review and explicit Owner authorization remain mandatory before production implementation.
 
 1. Confirm the complete construct inventory.
 2. Complete each constructor contract.
@@ -321,7 +321,7 @@ Never create a new design document merely to avoid editing an existing owner. Ne
 - Formal proof methods and obligations belong under `docs/verification/formal/`.
 - Protocol-instance and runtime validation belong under `docs/validation/`.
 - All human-facing documentation belongs under `docs/`.
-- Historical audits, imported reference material, theorem inventories, Lean artifacts, and traceability evidence belong under `references/`.
+- Use the current evidence owners in `docs/AGENTS.md` for project-authored inventories, reviews, and traceability.
 - Pinned protocol Schema source examples belong under `examples/`.
 - Do not place current normative design contracts under `references/`.
 - Do not require another repository to read, build, or validate the pinned NAS and NEWNAS example inputs.

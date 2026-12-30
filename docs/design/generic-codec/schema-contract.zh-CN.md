@@ -9,13 +9,13 @@
 
 ## 设计范围
 
-本设计以 NAS 为首要目标。类型及语义命名参考 ASN.1，但 NAS 编码不采用 BER。PFCP、GTP 和 PER 不在本阶段验收范围内。
+NAS 是首要目标。所有源声明类别均遵循 [Language 设计原则](../schema/language-design.zh-CN.md#asn1-principle)。在声明的子集内，复用术语的含义以 ASN.1 为依据。NAS 分帧由 Profile 给出。PFCP、GTP 和 PER 仍在本阶段验收范围之外。
 
 - [通用执行语义](semantic-contracts.zh-CN.md)
 - [语法覆盖与转换](grammar-coverage.zh-CN.md)
 - [NAS 实例、Placement 替代与全量审计](../../validation/nas/nas-schema-mapping.zh-CN.md)
 
-当前审计基线为 Schema 2.4.0 / Registry v8（833 条规则、669 个消息字段出现位置）。嵌套委托边界、条件操作数可用时点和全量映射裁决尚未完成。不得将候选映射视为已验证结论。Placement 仅保留为旧输入的待审计映射概念，不代表新语法必须提供该构造器。暂不启动生产实现或冻结设计。
+当前审计基线为 Schema 2.4.0 / Registry v8（833 条规则、669 个消息字段出现位置）。嵌套委托边界、条件操作数可用时点和全量映射裁决尚未完成。不得将候选映射视为已验证结论。旧 Schema 仅用作审计样本。无需兼容前端、转换器或 Placement 选项。暂不启动生产实现或冻结设计。
 
 **第一部分：Schema 编写语言**
 
@@ -134,6 +134,8 @@ RAND 的 V 固定为 16 octets，TV 不添加长度字段。候选正例为 21 �
 
 仅当现有构造器无法组合表达可复用的线缆语义时，才新增构造器。
 
+[有限对象集提案](../schema/language-design.zh-CN.md#object-sets)调整选择关系的声明方式。版本化适配器可从消息选项、判别值和类型化 Registry 谓词推导行。保留原规则 ID 和源位置。迁移时可比较直接声明的对象集与推导表。只有一份可决定执行。禁止从注释、消息名或字段顺序推断行。长度、恢复和适用性规则各自保留原合同。
+
 ## 11. 条件与存在性的 Load 合同
 
 ### 11.1 一处声明，分别判断
@@ -165,17 +167,19 @@ RAND 的 V 固定为 16 octets，TV 不添加长度字段。候选正例为 21 �
 
 每条规则都必须定义单位、宽度/范围、起点、是否包含前缀/头部/尾部、父级边界、溢出行为、零值/最大值行为，以及是否允许省略终止项。
 
+[LD-V](../schema/compilation-design.zh-CN.md#ld-v) 区分线缆观察值、派生规则及对象槽的 Encode 角色。保留存在分歧的注解及其出处，在准入前通过经评审的绑定解决。线缆字段可以没有可写对象槽。
+
 嵌套区域必须获得显式有界区域，不能越过父级读写。计数和标记驱动的重复必须有严格进度论证。如果重复步骤可能在既不消费输入、也不减少有限计数的情况下成功，则必须拒绝，或由其他已论证规则加以约束。
 
 ## 13. 布局转换的验收条件
 
-第 8 节定义 Placement 替代设计。本节仅规定 Load 对布局转换的验收条件。
+对新声明应用 [LD-PT](../schema/compilation-design.zh-CN.md#ld-placement)。Load 对必需的旧定位构造报 UnsupportedRequiredConstruct，不得忽略或尝试转换。
 
 Load 必须确定唯一边界、完整分支、恰好一次的字段执行、顺序、非重叠所有权和 Encode/Decode 边界对应关系。无法确定时拒绝。不得扫描剩余字节猜测尾部字段。
 
 逐项映射及审计状态见 [NAS 映射](../../validation/nas/nas-schema-mapping.zh-CN.md)。
 
-## 14. Oneof 和共享 Discriminator
+## 14. CHOICE、Protobuf oneof 与共享判别值
 
 必须区分结构化值选择的分支和线缆上的 Discriminator。需要明确 Discriminator 位、共享八位组所有权、合法的缺失/零值分支、未知分支行为、分支边界、Encode 选择，以及 Decode 选择和消费规则。
 
@@ -188,6 +192,8 @@ Load 必须确定唯一边界、完整分支、恰好一次的字段执行、顺
 ## 16. Load 结果
 
 Load 返回不可变 ProfilePlan（包含支持构造器清单和源来源信息），或返回类型化错误（指出源位置和失败合同）。
+
+按 [LD-U](../schema/compilation-design.zh-CN.md#ld-u) 检查绑定于源的覆盖声明。清单保留操作及引用点分区。Load 不能从运行时能力反推更小的合同。
 
 静态矛盾及不支持的必要构造器必须在 Load 阶段拒绝。动态事实在 Decode/Encode 阶段检查，并确保检查发生在使用之前。
 
@@ -288,6 +294,8 @@ NAS 是第一个真实世界符合性实例。它用于发现通用语义缺口�
 ## 23. Schema Language 合同边界
 
 Schema Language 是有版本的源描述合同。它由受支持的 Protobuf Descriptor 子集、类型化 Custom Options、Registry Schema 与引用规则、Profile 声明、来源元数据和兼容性规则组成。它不等同于某一个协议 Schema 实例，也不等同于 CoreSyntax Grammar。
+
+每次变更均进行[术语审查](../schema/language-design.zh-CN.md#asn1-audit)。文档改名不改变描述符身份和源版本。选项名称、挂载位置或含义改变时，须显式分析兼容性并提供版本化源映射。保留对象存在性、线上顺序、单位、诊断和接收策略。接受转换前检查[准入条件](../schema/compilation-design.zh-CN.md#constraint-admission)。
 
 该合同必须明确：
 - 允许的 Protobuf 字段类型、基数、显式 Presence 形式、oneof 和嵌套规则；

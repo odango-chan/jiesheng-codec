@@ -4,16 +4,20 @@
 
 This directory owns the protocol-neutral engineering design of the generic Codec. It defines what the engine is, how Schema descriptions become executable plans, and how the engine behaves. It is the primary design authority.
 
-## Reading order
+## Joint design review
 
-The Schema Language to Rust implementation and formal-assurance relationship is defined in the [crosswalk](../schema/language-implementation-proof.md). Language design, Rust design and feature-level formalization proceed iteratively in parallel; this does not itself authorize production implementation.
+Start with the [seven review questions](../schema/language-implementation-proof.md) and the [feature ledger](../../verification/formal/traceability/TRACEABILITY.md#codec-review). Follow each ID across all four views. The numbered list below is a reference index.
+
+[Language](../schema/language-design.md) · [Types](../schema/type-system.md) · [Encoding](../schema/encoding-rules.md) · [Compilation](../schema/compilation-design.md) · [Python / Rust](../repository/repository-architecture.md)
+
+## Reading order
 
 
 1. [Architecture](architecture.md)
 2. [End-to-end derivation and instantiation](derivation-and-instantiation.md)
 3. [Schema Language and Descriptor contract](schema-contract.md)
 4. [CoreSyntax grammar, lowering, and source coverage](grammar-coverage.md)
-5. [Generic semantic contracts](semantic-contracts.md)
+5. [Generic semantic contracts](../schema/semantic-contracts.md)
 6. [Rust runtime refinement design](rust-runtime.md)
 7. [Wire/Primitive/Sequence worked design](wire-primitives-design.md)
 8. [NAS validation](../../validation/nas/README.md)
@@ -26,9 +30,13 @@ The Schema Language to Rust implementation and formal-assurance relationship is 
 |---|---|---|
 | Goals, lifecycle, architecture, stage gates | [architecture.md](architecture.md) | DESIGN BASELINE / overall review pending |
 | Requirement extraction, derivation, and bidirectional traceability | [derivation-and-instantiation.md](derivation-and-instantiation.md) | PROPOSED / overall review pending |
-| Versioned Schema Language, Descriptor, Options, Registry, provenance | [schema-contract.md](schema-contract.md) | PROPOSED / reconcile with local examples |
-| CoreSyntax Grammar/IR, source lowering, grammar coverage | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / gaps open |
-| Typed domains, constructors, composition, rejection, resources, EncSpec/DecSpec | [semantic-contracts.md](semantic-contracts.md) | PROPOSED / review required |
+| Versioned source contract, Descriptor, Options, Registry, provenance | [schema-contract.md](schema-contract.md) | PROPOSED / reconcile with local examples |
+| Language principles, vocabulary and authoring | [Language design](../schema/language-design.md#asn1-principle) | Design direction / option bindings proposed |
+| Type representations and value restrictions | [Type system](../schema/type-system.md) | PROPOSED |
+| Wire declarations and composition | [Encoding rules](../schema/encoding-rules.md) | PROPOSED |
+| Declaration checks and plan admission | [Compilation and loading](../schema/compilation-design.md) | PROPOSED |
+| CoreSyntax source lowering and grammar coverage | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / gaps open |
+| CoreSyntax Grammar/IR, typed domains, constructors, composition, rejection, resources, EncSpec/DecSpec | [semantic-contracts.md](../schema/semantic-contracts.md) | PROPOSED / review required |
 | Rust API, ownership, errors, resources, refinement mapping | [rust-runtime.md](rust-runtime.md) | PROPOSED / no implementation authorization |
 | Language-to-Rust mapping and concurrent proof obligations | [language-implementation-proof.md](../schema/language-implementation-proof.md) | PROPOSED / cross-cutting design contract |
 | Wire/Primitive/Sequence worked design | [wire-primitives-design.md](wire-primitives-design.md) | WORKED DESIGN / subordinate to semantic contracts |
@@ -40,9 +48,9 @@ The Schema Language to Rust implementation and formal-assurance relationship is 
 - This directory owns the generic Codec engineering design and its protocol-neutral semantic contracts.
 - Protocol-specific facts, mappings, and conformance results belong under [docs/validation/](../../validation/README.md).
 - Mathematical proof goals, proof obligations, and proof strategy belong under [docs/verification/formal/](../../verification/formal/README.md).
-- The semantic contract is the sole owner of CoreSyntax Grammar/IR, ProfilePlan, typed domains, constructor execution, composition, rejection, resource semantics, and independent Encode/Decode relations.
+- The grammar audit owns source coverage. The Schema semantic contract owns the mathematical meaning of the grammar, IR and execution.
 - Review reports record findings and dispositions. They do not create alternative normative definitions.
-- Historical inventories, theorem artifacts, and imported evidence remain under `references/formal-verification/`.
+- Historical proof evidence is indexed in [verification](../../verification/formal/README.md).
 
 ## Local protocol inputs
 
