@@ -24,7 +24,7 @@ Read the [type table](type-system.md), [encoding rules](encoding-rules.md) and [
 <a id="support-authoring"></a>
 ## Which options go where
 
-Use the codec package. Short names work only when protoc resolves the same extension. Capitalized names below refer to descriptor members. A required parameter below is a Language condition even if proto3 can omit it.
+For explicit common declarations use the codec package. Short names work only when protoc resolves the same extension. Capitalized names below refer to descriptor members. A required parameter below is a Language condition even if proto3 can omit it.
 
 | Host / 宿主 | Extension → type | Rule |
 |---|---|---|
@@ -55,4 +55,67 @@ Use EMPTY only in local tables. Independent retained fields must recover the ent
 
 ## Scope
 
-The eight types borrow ASN.1 value, SIZE, range, component and object-set concepts. EMPTY models a selected singleton. An open value uses a finite table. No automatic BER/PER, implicit string conversion, map, recursive value type, floating point, arbitrary callback, seek or procedure-state lookup. Preserve semantic-only protocol requirements on the mapping as metadata. They cannot choose consumption. Historical M/C/O, Placement and layout programs are evidence for mapping, not additional RC1 extensions. See [history](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/design/schema/language-design.md).
+The eight types borrow ASN.1 value, SIZE, range, component and object-set concepts. EMPTY models a selected singleton. An open value uses a finite table. No automatic BER/PER, implicit string conversion, map, recursive value type, floating point, arbitrary callback, seek or procedure-state lookup. Preserve semantic-only protocol requirements on the mapping as metadata. They cannot choose consumption. The NAS library binds M/C/O explicitly. Historical Placement and layout programs require checked expansion. See [history](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/design/schema/language-design.md).
+
+<a id="joint-author"></a>
+## Read a NAS table
+
+```proto
+Abba abba = 7 [(M) = {format: LV}];
+optional AuthenticationParameterRand authentication_parameter_rand = 8 [(O) = {iei: 0x21 format: TV}];
+optional AuthenticationParameterAutn authentication_parameter_autn = 9 [(O) = {iei: 0x20 format: TLV}];
+optional EapMessage eap_message = 10 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
+```
+
+These four fields are consecutive lines in the generated AuthenticationRequest. Import `nas_rc1.proto` from `ca.protocol.nas.v1`. The parent `ca.protocol.nas` supplies M/C/O, the format and the IEI. LV-E and TLV-E use underscores in identifiers. The EAP site narrows its maximum. RAND inherits 16 octets. Its conditional citation stays on the unique registry binding. The O is intentional. See [build, values and limits](../../validation/nas/nas-schema-mapping.md#joint-nas).
+
+We compared two declarations for these same PB objects. Repeating width, length, source and condition ID on each field made edits local but introduced competing facts. Binding formats and typed definitions once also works for the nested mobile identity. Use the latter. A shared rule must expose its binding, expansion and diagnostics. The [common descriptor](../generic-codec/fixtures/layered/core/options.proto) stays available for explicit descriptions and the [protocol library](encoding-rules.md#library) supplies named combinations. The compiler consumes one unambiguous declaration for each fact.
+
+<a id="principles"></a>
+## Design principles · joint candidate
+
+Owner directions Q1 B and Q2 B+C favor ASN.1 vocabulary alongside native PB and named types. Q3 B favors explicit imports and parent packages. Q4 prefers each standard's terms. Q5 minimizes caller input while preserving observable facts and authorized choices. Brevity and actual NAS authoring are reviewed with the Language on the same commit. Spelling and scope remain proposed pending Owner review.
+
+| ID | Decision |
+|---|---|
+| P01 | Pin the release, entry, role and direction. State the required success, rejection and recovery independently of the implementation. |
+| P02 | Reuse qualified decisions. Reopen affected premises on evidence, conflict or an uncovered case. Keep failures. |
+| P03 | Share execution. Version each protocol library. NAS first, PFCP as a portability check. Never branch on protocol names in the engine. |
+| P04 | Prefer X.680 types and constraints, X.681 object sets, X.682 component relations and X.683 parameters. Specify the used subset. No implicit BER/PER. |
+| P05 | Use standard protoc, imports, options and generated classes. Resolve real and synthetic groups separately. Field numbers identify members. |
+| P06 | Separate value, constraint, representation and occurrence. Name units, endpoints and physical versus logical counts. |
+| P07 | Retain the eight [type domains](type-system.md). Count type expressions, extensions, uses and plan nodes separately. |
+| P08 | Keep intrinsic facts on reusable types. Intersect use constraints. Reject empty intersections. Justify every wrapper. |
+| P09 | Follow the protocol tables. Prefer local names when resolution is unique. Keep useful explicit terms. |
+| P10 | One authority per fact. Infer only from timely, independent and unique premises. Preserve valid choices and observations. |
+| P11 | Remove mechanical repetition. Count library, registry, tools, navigation and API costs. Compare errors, recovery, charges and atomicity too. |
+| P12 | Separate authoring from lowering and per-call state. Keep Load, Decode and Encode. No procedure context at the boundary. |
+| P13 | Pin evidence, versions and policy. Require a unique interpretation or reject. Preserve all permitted outcomes. |
+| P14 | Protect ownership, progress, successors, first error and denial, rollback and commit across every optimization. |
+| P15 | Use real cases and distinguishing controls. Separate compilation, finite checks, review, acceptance, implementation and proof. |
+
+<a id="option-decisions"></a>
+## Decisions on the 18 common extensions
+
+Retain their distinct responsibilities. A library may supply them by expansion. The count is incidental. The table uses Options hosts, a positive and a distinguishing negative, then the relevant constructor or assurance layer. Check the exact [declarations](../../../experiments/poc/nas-rc1/study.proto) and the [ledger](../../verification/formal/traceability/TRACEABILITY.md#assurance-map). Rejection occurs at the earliest stage with evidence, including a value check at run time. Apply the presence and collision rules above to every row.
+
+| Option | Host | PB or ASN.1 basis and decision | Allow / distinguish or reject | Duty |
+|---|---|---|---|---|
+| PROFILE | File | Pin version and entry once. No traffic inference. | ROOT / ROOT + DISPATCH | A2 A5 |
+| SEQUENCE | Message | PB product gives order. Keep explicit frame for checks and empty products. | true / false | C2 A3 |
+| BITS | Field | PB integer width is storage. Give wire width unless bound by library. | 3 / 0 | C1 A2 |
+| OCTET_STRING | Field | SIZE counts octets. Infer in an octet-only library slot. | 16 / BIT_STRING too | C1 A2 |
+| BOOLEAN | Field | Use bool directly. Retain fixed truth only as needed. | VALUE false / received 1 | C1 A3 |
+| INTEGER | Field | Retain signed interpretation or a narrower subtype. | u3 MAX 6 / 8 | C1 A3 |
+| BIT_STRING | Field | Give logical bit count. PB bytes alone loses padding identity. | 3 bits A0 / A1 | C1 A3 |
+| ENUMERATED | Enum | Require unknown policy. An open PB enum gives storage only. | REJECT_UNKNOWN true / false alone | C1 A2 |
+| SEQUENCE_OF | Field | Use repeated for the list. Retain termination, limits and projection. | COUNT 2 / no stop | C6 A3 |
+| CASE | Field | Inline CHOICE label, independent of PB number. Omit with a table. | 0 / duplicate | C4 A5 |
+| WIRE_VALUE | EnumValue | Keep explicit code when no total library mapping exists. | 0 / collision | C1 A6 |
+| CHOICE | Oneof | Real sum plus selection. Synthetic presence never dispatches. | one key / two sources | C4 A3 |
+| FRAME | Field | Separate extent from SIZE. Protocol terms bind common prefixes. | u8 length 255 / 256 | C3 A3 |
+| WHEN | Field | Independent guards. Derive only from executable conditions. | earlier flag / late read | C4 A3 |
+| DERIVE | Field | Use for unique equations. Keep observed carriers and assertions. | physical 4 / kept 2 substituted | C1 A6 |
+| LAYOUT | Field | Group physical accesses. PB order alone cannot partition shared units. | 3+5 / 3+4 in 8 | C2 A3 |
+| DELEGATE | Field | Use for real bounded external calls. Preserve opaque data directly otherwise. | exact return / short return | C10 A5 |
+| CHECK | Message | Ordered exit assertion on completed facts. Keep separate from activation. | echo equal / mismatch | C2 A6 |

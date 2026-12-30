@@ -3,6 +3,9 @@ on:
   push:
     branches: [dev, design/language-v1-rc1]
     paths:
+      - 'experiments/poc/nas-rc1/**'
+      - 'docs/design/schema/**'
+      - 'docs/validation/nas/nas-schema-mapping*.md'
       - 'docs/design/generic-codec/fixtures/layered/**'
       - '.github/workflows/layered-schema-fixture.yml'
   workflow_dispatch:
@@ -125,3 +128,13 @@ jobs:
           PY
           protoc -I/tmp/layered -Idocs/design/generic-codec/fixtures/layered -I/usr/include --include_imports --descriptor_set_out=/tmp/layered/authors.pb language-design.proto type-system.proto
           echo 'Both author examples compiled'
+  joint-nas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - run: python -m grpc_tools.protoc --version
+      - run: python -B experiments/poc/nas-rc1/check.py "$RUNNER_TEMP/nas-author"

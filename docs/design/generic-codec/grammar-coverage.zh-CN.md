@@ -95,3 +95,7 @@ A3 数字为[台账](../../verification/formal/traceability/TRACEABILITY.md#assu
 逐活动路径取唯一前驱返回值作锚点，空块沿用原游标。每个活动段归给下一槽或显式备用位，按[§4.4.4](../schema/semantic-contracts.zh-CN.md#placement-invariant)归纳。要求精确子返回或声明余量。汇合时仅互斥守卫可复用位。禁止第二写者、静默空洞及重置游标。接收可借用受界视图，发送用实际写集合核验同一划分。只有四位输入时，整字节原子访问不能拆成两次收费读取。GROUP_BITS 保留一次取得。
 
 [十条布局](../../validation/nas/placement-vectors.json)含 24 段和 27 个字段。[L 与 M](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#pe-nas)支持有序构造。未发现必需的独立跳转。两字节内无计数列表和未定的一字节可选后缀有两种切法，锚点不能选定，须有独立证据。全部路径等价、QoS、SI6LLA 和 CE-18 留给 #7。新旧调度可能在首次预算拒付处分歧。
+
+## 联合候选检查
+
+[库展开](../schema/compilation-design.zh-CN.md#protocol-expand)改变作者声明义务。上面的矩阵仍适用于每次展开。带标签出现项组合 C4 选择、C3 内容和 C2 后继。过程适用条件绑定不能选择 C4 路径。共享半字节的固定位视图不增加读取。SEND 行提供有守卫的 C2 退出检查，不能选择接收分支。在分组边界内，子项消费长度正确但退出检查失败，父项仍不能部分发布。改写后继续应用原有放置、单值、首个拒付和完整窗口检查。协议术语本身不增加核心形式。

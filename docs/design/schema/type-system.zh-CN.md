@@ -38,3 +38,9 @@ repeated uint32 xs = 6 [(codec.BITS)=8, (codec.SEQUENCE_OF).COUNT.FIXED=2];
 派生字段未标 OUTPUT_ONLY 时按 Checked 处理，须能观察存在性，显式零也比较。OutputOnly 不读取调用方的值。不得静默删除可写字段。见[§4.4.1](semantic-contracts.zh-CN.md#value-bridge)及[638 项](../../validation/nas/nas-schema-mapping.zh-CN.md#pb-scalar-presence)。
 
 [EMPTY 单值](semantic-contracts.zh-CN.md#unit-send)由独立键和未设置的组共同表示。例中键用必需的 optional uint32，缺席拒绝，显式零可选中单值。只要选中载荷成员，即使为零也与该行冲突。隐式标量仍遵循上面的默认值规则。
+
+## 使用点类型约束
+
+[Batch](../../../experiments/poc/nas-rc1/study.proto) 给出两个各 1–8 项的列表。每个 token 为 16 八位组，每个 word 为 16 位。八位计数拥有物理前缀。缺少串种类和唯一协议库绑定的裸 bytes 没有线上域。固定布尔值使用 BOOLEAN.VALUE。示例中的具名 Boolean 为单值，增加 PB 的 .value 访问，不增加线上外框。只有需要该限制与 PB 存在性时才复用这一包装。
+
+NAS SEND 把 WITH COMPONENTS 专门用于消息出现位置。行内合取，行间析取，无行不加测试。仅解析直接成员。present/absent 需要可观察存在性的单值成员。selector/code 需要枚举及已分配编号。clear 需要布尔值为假。member 为 bytes 或 repeated，分别按八位组或项计量。min_size/max_size 含端点。first_octet 在 0–255 内，要求非空字节值。必须有测试、成对参数、兼容宿主、各谓词内路径唯一且交集可满足。发布前检查已启用的发送子项。保留输入和原接收关系。这是有范围的发送收窄。即使伪造选择码 5，九八位组的 EUI-64 也不能满足 IMEISV 使用点。

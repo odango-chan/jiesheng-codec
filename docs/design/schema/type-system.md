@@ -38,3 +38,9 @@ An unguarded implicit scalar supplies its value even when zero. A required messa
 A derived field is Checked unless OUTPUT_ONLY. Checked needs explicit presence and compares a supplied zero. OutputOnly reads no caller value. Do not silently discard writable fields. See [§4.4.1](semantic-contracts.md#value-bridge) and the [638 cases](../../validation/nas/nas-schema-mapping.md#pb-scalar-presence).
 
 An [EMPTY singleton](semantic-contracts.md#unit-send) is represented by a separate key together with an unset group. For a required optional uint32 key, absence fails and explicit zero can select the singleton. A selected payload, even zero, conflicts with that row. Implicit scalars retain the default rules above.
+
+## Typed constraints at a use
+
+[Batch](../../../experiments/poc/nas-rc1/study.proto) gives two lists of 1–8 values. Each token has 16 octets, each word 16 bits. The eight-bit count owns a physical prefix. Without a string kind or an unambiguous library binding, bare bytes has no wire domain. A fixed bool uses BOOLEAN.VALUE. Boolean in the study is a named singleton with a PB .value access, no extra wire wrapper. Reuse that wrapper only if this restriction and PB presence are wanted.
+
+NAS SEND specializes WITH COMPONENTS on a message use. A row is a conjunction, rows are alternatives, no rows add no test. Resolve immediate members only. Require observable singular presence for present/absent, an enum plus an assigned number for selector/code, a bool for clear (false), bytes or repeated for member (octets or items), inclusive min_size/max_size and a nonempty byte value for first_octet (0–255). Require a test, paired parameters, compatible hosts, unique paths within each predicate and a satisfiable intersection. Check the active outgoing child before publication. Preserve its input and the original receive relation. This is a scoped send refinement. A nine-octet EUI-64 cannot satisfy the IMEISV use even if a forged selector says 5.

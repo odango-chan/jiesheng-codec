@@ -620,3 +620,55 @@ This mapping is complete when:
 - the mapping is consistent with architecture.md, schema-contract.md, semantic-contracts.md, and protocol-roadmap.md.
 
 This is a design deliverable. It does not authorize Rust implementation.
+
+<a id="joint-nas"></a>
+## Joint NAS author edition · RC1 PROPOSED
+
+From repository root use Python 3.14, the pinned tools (libprotoc 35.1), and a fresh destination. Read the [author guide](../../design/schema/language-design.md#joint-author), [binding](../../design/schema/encoding-rules.md#library) and [expansion](../../design/schema/compilation-design.md#protocol-expand).
+
+```sh
+python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+python -B experiments/poc/nas-rc1/check.py ../nas-author
+```
+
+Start in `src/nas_5gmm.proto` at AuthenticationRequest. Read `src/nas_5gmm_ies.proto` for RAND and `src/nas_rules.proto` for the condition. The [generator](../../../experiments/poc/nas-rc1/build.py) imports only the repository snapshot (source `73b5a7cba27c92217933cec87d414cf408812888`, 2.4.0, TS 24.501 V19.6.2, Registry v8) and common option definitions as project inputs. Its explicit migration decisions and these pinned inputs reproduce the edition. The snapshot remains read-only. Edit the resulting source in a separate tree for experiments. Rebuilding creates a new tree. Keep redistribution under review. NEWNAS stays separate.
+
+For a single root use `src/entry/AuthenticationRequest.proto` and `profiles/AuthenticationRequest.pb`. `python.pb` is a combined inventory only. Add the generated `python/` directory to the Python import path in a fresh process. This object demonstrates assignment, with no execution or complete procedural validity claim.
+
+```python
+from nas_5gmm_pb2 import AuthenticationRequest
+req = AuthenticationRequest()
+req.ng_ksi.nas_key_set_identifier = 3
+req.abba.value = b'\x00\x00'
+req.authentication_parameter_rand.value = bytes(range(16))
+```
+
+**Header contract.** EPD and MESSAGE_CODE use the enclosing MESSAGE constants. PLAIN and SPARE emit zero. For these implicit PB scalars the candidate treats zero as no assertion, checks nonzero input against the derived value and retains received facts. An implicit explicit zero cannot be distinguished. This is an interface decision relative to the original raw object. No field was deleted. HEADER (session, transaction, protected security type, MAC and sequence where applicable) remains caller-supplied. No implicit derivation from names at run time. Encode derives the tag and prefix from occurrence and actual content. Decoding observes actual data. No authorization to guess an omitted procedure fact or silently drop a checked assertion. Preserve explicit optional zero and selected empty arms.
+
+**Defaults.** The protocol binding derives row role from framing (tagged optional area or imperative part) except explicit header and spare roles. Header and spare content defaults to one octet of storage and wire source. Shared views take their declared bits. Explicit extents still apply. IE and framed field repetition default to single, explicit unspecified is retained on four headers. Inner components default to wire, or delegated with a delegation ID. `inherit` leaves the source to its enclosing layout and adds no new producer. Reject unresolved ownership. For message counts count M and O rows separately, exclude C and the decoder-only unknown container. Inherit specification and version from MODULE. `sources.json` preserves documentary field citations by qualified path. No boundaries depend on this index or note text.
+
+**Independent scope changes.** [U1](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.md#u1-domain) motivates 19 send-site predicates. Retain numeric bounds. Add visible component tests to the outgoing interface. Check the identity arm and selector together. Keep IPv6 interface selection, SOR acknowledgement, unmapped slice components, list sizes, restriction bytes and EAP Request code on their respective sites. These are necessary local checks. Complete procedure validity and exact feasible sizes still need independent evidence. Do not generalize to reception.
+
+```proto
+optional FiveGsMobileIdentity imeisv = 5 [(O) = {iei: 0x77 format: TLV_E value_min_octets: 9 value_max_octets: 9}, (SEND) = {present:"imei_or_imeisv" selector:"type_of_identity" code:5}];
+```
+
+**Readiness.** Retain [258 procedure-only rules](semantic-only-condition-audit.md) as metadata. Preserve the [three incomplete source records](incomplete-rule-impact-audit.md). At the selected PFPI=1 delay entry with no independent end, or an unknown packet-filter component with no approved opaque-tail rule, stop as Unsupported before consuming an unbounded body. Known alternatives remain separate. For SOR, BOUNDARY supplies the TS 23.032 V19.0.0 §7.3 table 2a content width excluding the first octet. Index by its upper nibble. For code 5 use six times the low nibble for 3–15 points. Reject other counts and reserved codes before access. Check the parent extent. This refinement settles a length only. Keep the complete first octet and separate external validity.
+
+**Length conflicts.** Keep all [four citations](nas-framing.md#conflicts). Under the restricted candidate, follow the table's single LV octet for Relay Key Request, intersect the stated bounds with 255 and reject 256. Never try a second width. For the three extended forms cap at 65535. Shorter lengths still require every child and protocol check. This proposes a deterministic table-first scope, leaving standards reconciliation open. The two-octet protected test payload requires independent evidence of Test Mode Control. A length alone cannot authorize it.
+
+### Finite evidence and cost
+
+The [check](../../../experiments/poc/nas-rc1/check.py) reconstructs twice. All 69 source files compile. Each of 58 entry closures has one root and 833 ordered rules. Two builds agree on 200 artifacts. Preserve 37 mobility messages, one protected envelope, 20 session messages, 177 IE definitions and 427 typed IE uses. Of 670 root fields, 669 are table rows. The other is the decoder-only unknown container. The envelope's raw tail is a row outside the 427. Type edges reach 435 of 461 messages. The remaining 26, including six IE definitions, remain in `library-only.json` and compile without invented entry points. Compare all 1,930 fields after inverse expansion, retaining PB identity and the original v8 rule payloads. The 1,323 rule references include citations and reach all 833 IDs. No dangling ID, 489 unique condition targets. This checks structure, not execution of each payload. See `SHA256SUMS` for the actual build.
+
+| Field options, populated members | Snapshot | RC1 |
+|---|---:|---:|
+| AuthenticationRequest | 113 | 41 |
+| RegistrationRequest | 591 | 175 |
+| FiveGsMobileIdentity | 138 | 78 |
+| NasKeySetIdentifier | 10 | 6 |
+| Total | 14045 | 6779 |
+
+Count top-level populated payload members once per field, including classification and SEND predicates. Exclude both editions' five documentary keys. Count a repeated key once per payload. These are declarations, not time saved. All 1,930 original field annotations become 1,875 primary annotations plus 20 SEND rows. 55 fields are bare. No extra PB wrapper or access hop. For RAND read the row, IE and registry in three files as before. A new ordinary RAND use needs its PB declaration, classification, format, tag and any independent applicability binding. No second length or binding ID. A nested choice still needs the discriminator and the referenced condition. The expensive cross-file lookup remains for the predicate, now by owner and member. EAP has 22 uses. Changing its shared maximum from 1501 to 1500 changes one inherited endpoint. Changing only the AuthenticationRequest format from TLV_E to TLV changes one prefix, with 256 now unrepresentable. Both edits are in-memory controls.
+
+LF bytes (snapshot → candidate) for seven business files 1,282,378 → 608,749, registry 1,173,503 → 1,173,900, options including common library and value enum 53,479 → 22,111. Add 14,550 entry bytes and 415,816 documentary index bytes. Inventory descriptors 1,253,971 → 1,017,095. The command also reports generator and check size. Summation must distinguish generated costs from author edits. These figures do not count plans. Revision-specific checks include group identities, source zero versus absence, imports, equal-length alternatives, two-layer SIZE, 256 shape selectors, EAP edits and ambiguous binding rejection. No full wire, A4 instance, Rust, FFI or proof result follows.

@@ -1605,3 +1605,10 @@ The theorem ledger must distinguish at least these families:
 | Interpreter correctness | Every call terminates with authorized observations and all required dispositions covered | Generating every allowed alternative |
 | Protocol adequacy | A fixed declaration covers required behavior under Γ with no unauthorized outcomes by §5.5 | Profile admission alone or reproving the entire engine |
 | Rust refinement | Every concrete path simulates execution under the fixed policy | Checking only membership in the plan's allowed set |
+
+<a id="expansion-domain"></a>
+## Protocol library specialization of S
+
+Let E be the partial, versioned [expansion](compilation-design.md#protocol-expand) from declarations to typed parameters of §§3–4. On ambiguity or missing necessary evidence reject before publication. Otherwise the declared relation in each direction is the relation of E with source provenance restored. This does not define protocol obligations. Compare against the independent domain under §§5.4–5.5.
+
+An active [SEND](type-system.md) refinement adds a local send exit predicate on the completed child, after intrinsic checks and before returning to its parent. In source order charge each attempted row and each attempted test before use. Within a row check present then absent in listed order, selector, clear, minimum, maximum, first octet. Stop at the first false test or true row. No matching row gives a terminal send constraint failure at the use. No rows add no work. Budget denial takes precedence under §16.3. Receive adds neither this predicate nor these charges. Forbid treating this change as a preservation theorem for the old send domain.

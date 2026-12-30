@@ -72,3 +72,6 @@ Classify changes correctly. A new message/field expressed by existing descriptio
 
 NAS and NEWNAS must be loaded as separate SourceContracts. The pinned NEWNAS snapshot is Schema 2.2.0 / Registry v6 for NewNAS 6G UL/DL Cooperation Protocol v0.5; the pinned NAS snapshot is Schema 2.4.0 / Registry v8 for 3GPP TS 24.501 V19.6.2. Their Options, common types, and Registries must never be mixed. See examples/README.md for exact provenance and include roots.
 
+## Selecting a joint RC1 input
+
+Use one [NAS entry](../../validation/nas/nas-schema-mapping.md#joint-nas) and its transitive imports. The common vocabulary and the pinned library form one versioned family. The generator emits an all-files inventory for audit only. Reject it as a Load request because it has 58 PROFILE owners. One valid request has one root, one registry and no legacy option import. A retained NasIeFormat **value enum** preserves the public type of the unknown IE observation. Do not load the historic and candidate generated modules into one global descriptor pool. A new source path, extension family or generated import requires a distinct artifact identity even with identical PB field numbers.

@@ -72,3 +72,6 @@ Schema Language 是有版本的源描述合同。它由受支持的 Protobuf Des
 
 NAS 与 NEWNAS 必须作为不同 SourceContract 隔离加载。固定 NEWNAS 快照为 NewNAS 6G UL/DL Cooperation Protocol v0.5 的 Schema 2.2.0 / Registry v6；固定 NAS 快照为 3GPP TS 24.501 V19.6.2 的 Schema 2.4.0 / Registry v8。不得混用两者的 Options、公共类型或 Registry。精确来源和 include root 见 examples/README.md。
 
+## 选择联合 RC1 输入
+
+选一个 [NAS 入口](../../validation/nas/nas-schema-mapping.zh-CN.md#joint-nas)及传递导入。公共词汇与固定库构成同一个版本族。生成器输出的全文件清单只用于审计，其中有 58 个 PROFILE 所有者，作为 Load 请求须拒绝。合法请求有一个根、一个注册表，且不导入旧选项。保留 NasIeFormat **值枚举**以维持未知 IE 观察的公开类型。历史和候选生成模块不能进入同一全局描述符池。源路径、扩展族或生成导入变化后，即使 PB 编号相同也需要独立制品身份。

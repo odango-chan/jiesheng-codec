@@ -625,3 +625,55 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 这是设计交付物，不授权启动 Rust 实现。
 
 英文源提交 [ae2d8f0e](https://github.com/odango-chan/jiesheng-codec/commit/ae2d8f0e73fa926cfa7ed9e9bc2e99e21c59281c)。
+
+<a id="joint-nas"></a>
+## NAS 作者稿联合候选 · RC1 PROPOSED
+
+在仓库根使用 Python 3.14、固定工具（libprotoc 35.1）和全新目标目录。先看[作者指南](../../design/schema/language-design.zh-CN.md#joint-author)、[绑定](../../design/schema/encoding-rules.zh-CN.md#library)和[展开](../../design/schema/compilation-design.zh-CN.md#protocol-expand)。
+
+```sh
+python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+python -B experiments/poc/nas-rc1/check.py ../nas-author
+```
+
+从 `src/nas_5gmm.proto` 的 AuthenticationRequest 开始。RAND 见 `src/nas_5gmm_ies.proto`，条件见 `src/nas_rules.proto`。[生成器](../../../experiments/poc/nas-rc1/build.py)的项目输入仅为仓库快照（来源 `73b5a7cba27c92217933cec87d414cf408812888`、2.4.0、TS 24.501 V19.6.2、Registry v8）及公共选项定义。显式迁移裁决与固定输入共同重建本版。快照只读。在独立目录试改生成源码。重建写入新目录。再分发状态仍待复核。NEWNAS 独立保留。
+
+单根使用 `src/entry/AuthenticationRequest.proto` 和 `profiles/AuthenticationRequest.pb`。`python.pb` 仅为合并清单。新进程把生成的 `python/` 目录加入 Python 导入路径。下面演示对象赋值，不声称已执行或已满足完整过程要求。
+
+```python
+from nas_5gmm_pb2 import AuthenticationRequest
+req = AuthenticationRequest()
+req.ng_ksi.nas_key_set_identifier = 3
+req.abba.value = b'\x00\x00'
+req.authentication_parameter_rand.value = bytes(range(16))
+```
+
+**头部合同**　EPD 和 MESSAGE_CODE 读取所属 MESSAGE 常量。PLAIN 和 SPARE 发送零。对这些隐式 PB 标量，候选把零视为不作断言，非零输入与推导值比较，接收保留观察。显式写入隐式标量的零无法区分。这是相对于原始对象的接口裁决。未删除字段。HEADER（适用的会话、事务、保护头类型、MAC、序号）仍由调用方提供。运行时不按名字推导。发送从使用位置与实际内容推出标签和前缀，接收观察真实数据。不猜测缺失过程事实，不静默丢弃可检查断言。保留 optional 显式零和已选空分支。
+
+**缺省**　除明确的头部和备用角色外，协议绑定从外框确定带标签可选区或命令区。头部与备用缺省占一八位组存储，值来自线上。共享视图按声明位数，显式跨度仍生效。IE 与带外框字段缺省为单次，四个头字段保留显式未指定。内部成员默认来自线上，有委托 ID 时默认委托。`inherit` 交所在布局决定来源，不增加生产者。拒绝未解决的所有权。消息计数分别统计 M 与 O 表行，排除 C 和仅接收的未知项容器。规范和版本继承 MODULE。`sources.json` 按限定路径保存字段说明及出处。边界不依赖索引或说明文字。
+
+**范围变化单列**　[U1](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#u1-domain)提供 19 个发送位置的依据。保留数字边界，新增可见的发送组件检查。身份分支和选择值联合检查。IPv6 接口选择、SOR 确认、无映射切片组件、列表大小、限制字节及 EAP Request 码均在各自位置绑定。这些只是必要的局部检查。完整过程合法性和精确可行长度仍需独立证据。不得推广到接收。
+
+```proto
+optional FiveGsMobileIdentity imeisv = 5 [(O) = {iei: 0x77 format: TLV_E value_min_octets: 9 value_max_octets: 9}, (SEND) = {present:"imei_or_imeisv" selector:"type_of_identity" code:5}];
+```
+
+**就绪状态**　保留 [258 条过程条件](semantic-only-condition-audit.zh-CN.md)为元数据。保留[三条原始不完整记录](incomplete-rule-impact-audit.zh-CN.md)。选中缺独立终点的 PFPI=1 时延项，或无已批准原样尾部规则的未知包过滤组件，在消费无界内容前以 Unsupported 停止。已知分支单独处理。SOR 由 BOUNDARY 给出 TS 23.032 V19.0.0 §7.3 表 2a 的内容长度，不含首八位组。按高半字节索引。码 5 取低半字节的点数乘六，允许 3–15 点。其他点数及保留码在访问前拒绝。核对父边界。此细化仅解决长度。保留完整首八位组，外部合法性另查。
+
+**长度冲突**　保留[四项出处](nas-framing.zh-CN.md#conflicts)。受限候选对 Relay Key Request 采用表中单八位组 LV，原边界与 255 取交集，拒绝 256。不得试第二种宽度。三处扩展格式上限为 65535。较短长度仍须通过各子项和协议检查。这是表优先的确定性范围提案，标准冲突仍待协调。保护封装的两八位组测试载荷须独立证明属于 Test Mode Control，长度本身不能授权。
+
+### 有限证据与成本
+
+[检查器](../../../experiments/poc/nas-rc1/check.py)重建两次。全部 69 个源码文件可编译。58 个入口闭包各有一个根和 833 条有序规则。两次构建的 200 个产物一致。保留 37 个移动性消息、一个保护封装、20 个会话消息、177 个 IE 定义和 427 个具名 IE 出现项。670 个根字段中有 669 个表行，另一项是仅接收的未知容器。封装原样尾部计表行，未计入 427。按类型边可达 461 个消息类型中的 435 个。其余 26 个含六个 IE，记录在 `library-only.json` 中并一起编译，不虚构入口。反展开比较全部 1,930 个字段，保留 PB 身份和原 v8 规则载荷。1,323 次规则引用含出处，覆盖全部 833 个编号。无悬空 ID，条件目标 489 个且唯一。这里只检查结构，尚未逐条执行载荷。实际构建摘要见 `SHA256SUMS`。
+
+| 字段选项已填成员 | 快照 | RC1 |
+|---|---:|---:|
+| AuthenticationRequest | 113 | 41 |
+| RegistrationRequest | 591 | 175 |
+| FiveGsMobileIdentity | 138 | 78 |
+| NasKeySetIdentifier | 10 | 6 |
+| 总数 | 14045 | 6779 |
+
+每字段统计载荷顶层已填成员，包括分类和 SEND 谓词。两版均排除五个说明键。重复键按每个载荷一次。数字反映声明量，未测工时。原有 1,930 个字段标注变为 1,875 个主标注加 20 行 SEND。55 个字段裸写。无新增 PB 包装或访问层。RAND 仍查表行、IE 和规则表三个文件。新增普通 RAND 使用点只需 PB 声明、分类、格式、标签和独立适用条件绑定。无需重复长度或绑定 ID。嵌套选择仍要判别依据和条件。谓词仍需跨文件查找，改按宿主与成员定位。EAP 有 22 个位置，把公共上限从 1501 改至 1500 仅改变一个继承端点。仅把 AuthenticationRequest 的 TLV_E 改为 TLV 只改变一个前缀，256 随即无法表示。两次修改均为内存对照。
+
+LF 字节数（快照 → 候选）分别为七个业务文件 1,282,378 → 608,749，注册表 1,173,503 → 1,173,900，含公共库与值枚举的选项 53,479 → 22,111。另计入口 14,550 字节和说明索引 415,816 字节。清单描述符 1,253,971 → 1,017,095。命令还报告生成器与检查器大小。合计时区分生成成本和作者改动。未统计计划。版本检查包含组身份、源零值与缺席、导入、等长分支、双层 SIZE、256 个形状选择值、EAP 改写和歧义绑定拒绝。不能据此推断完整线缆行为、A4 实例、Rust、FFI 或证明结果。

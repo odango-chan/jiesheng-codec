@@ -2,6 +2,14 @@
 
 **PROPOSED · Owner review / 待评审** · #33 · [Plan](../formal-verification.md#assurance-layers) · [方案](../formal-verification.zh-CN.md#assurance-layers) · [Contracts](../../../design/schema/semantic-contracts.md#constructor-lift) · [合同](../../../design/schema/semantic-contracts.zh-CN.md#constructor-lift)
 
+## Joint author edition · 联合作者稿
+
+[Rebuild](../../../validation/nas/nas-schema-mapping.md#joint-nas) · [重建](../../../validation/nas/nas-schema-mapping.zh-CN.md#joint-nas) · [Expansion](../../../design/schema/semantic-contracts.md#expansion-domain) · [展开](../../../design/schema/semantic-contracts.zh-CN.md#expansion-domain)
+
+- A2-COMMON-004 / A5-COMMON-001 · Fix v8 bindings and absence. Reconstruct the meaning under each owner. Reject an M+O collision even when protoc accepts it. Finite descriptor evidence only. / 固定 v8 绑定和缺席，按宿主还原意义。即使 protoc 接受也拒绝 M+O 冲突。仅有有限描述符证据。
+- A3-COMMON-001 / A4-NAS-001 / A4-COMMON-008 · Recheck SEND as a local exit, each changed domain independently and every restricted alternative. Equal length does not authorize a different identity. Actual instance conformance remains open. / 复查局部退出 SEND，各变化域和受限分支独立核对。等长不授权另一身份。实际实例符合性待查。
+- A6-COMMON-003 / A7-COMMON-011 / A8-COMMON-004 · Compare traces before optimizing away defaults or indexing tests. Keep first unpaid event, scope and all caller observations. Generated classes alone leave these obligations open. / 消除缺省或索引测试前比较轨迹。保持首个拒付、作用域和所有调用方观察。仅有生成类不能关闭这些义务。
+
 ## #6 · RC1 applicability / RC1 适用性
 
 [Matrix](../../../design/generic-codec/grammar-coverage.md#support) · [矩阵](../../../design/generic-codec/grammar-coverage.zh-CN.md#support) · [A2–A8](../../../design/schema/language-implementation-proof.md) · [影响](../../../design/schema/language-implementation-proof.zh-CN.md)
