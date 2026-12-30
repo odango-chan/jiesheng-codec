@@ -138,7 +138,7 @@ def inspect(out):
             super().__init__(out,'X')
             self.k='K'
             self.flag='G'
-            self.used=set()
+            self.targets_seen=set()
             self.added=Counter()
         def __call__(self,o,c,f):
             key=f.containing_type.full_name,f.name
@@ -159,7 +159,7 @@ def inspect(out):
                     slot.bind=rank[names[self.layouts[f.message_type.full_name]]]
                     self.added['repeat']+=1
             if t in sites:
-                self.used.add(t)
+                self.targets_seen.add(t)
                 if slot is None: opt.Extensions[c.BIND]=sites[t]
                 else:
                     assert not slot.HasField('bind')
@@ -167,7 +167,7 @@ def inspect(out):
             return super().__call__(opt,c,f)
     res=Resolve()
     packed.inspect(out,'G',res)
-    assert res.used==set(sites)
+    assert res.targets_seen==set(sites)
     print('JOINED G',res.audit,res.added)
     norm=json.loads((out/'norm.json').read_text())
     direct=defaultdict(list)
