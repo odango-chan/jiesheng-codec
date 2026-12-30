@@ -532,3 +532,10 @@ Resolve parent region, namespace and message direction first. An inactive parent
 When the key selects the length width, resolve key and direction before reading length. Let R be the remaining extent. Check header width h against R before testing `L ≤ R − h`. Interpret the payload within an independent item end. Check item count, progress and parent end. Ignore only up to a proven boundary. Propagate a diagnostic without an independent item end. Never scan for a guessed next item.
 
 On send, solve all slice constraints before writing the shared header once. Conflicting assignments, key/member mismatch and length overflow fail before output commit. See the [instance](../../validation/nas/nas-schema-mapping.md#jr-nas).
+
+<a id="ot-wire"></a>
+### 7.17 Independent framing of open items · PROPOSED
+
+Distinguish three kinds of evidence. A complete shared header can fix the whole item width. A checked length field can supply an item end. A parent end alone bounds only its parent region. In the last case never assign the remaining bytes to an unknown child.
+
+Interpret the initial octet in its namespace before selecting width, checking length and applying [disposition](semantic-contracts.md#ot-contract). Reserved or unknown diagnostics may be recorded early. A known disposition cannot bypass boundary checks. Counted lists advance by raw items. Discarding one never increases the pending count. Truncation consumes no sibling region.

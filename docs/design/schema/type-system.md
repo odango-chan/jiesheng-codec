@@ -157,6 +157,11 @@ Keep the raw key, receive interpretation and public member distinct. The raw key
 
 Model inactive parent, selected unit, receive ignore, reserved and unsupported separately. Only the first two allow a declared absence of a child value. Ignored objects stay outside the effective value. Reservation classifies a code. Its disposition still depends on the region. Unsupported cases keep a capability diagnostic. See the [joint contract](semantic-contracts.md#jr-contract).
 
+<a id="ot-types"></a>
+### 2.11 Open type carriers · PROPOSED
+
+The type field in the [object set](language-design.md#ot-author) supplies the value type once the key is known. Known branches keep static members. Unrecognized bounded content enters a raw carrier only when declared. This carrier preserves namespace, raw key and bounded bytes. Public membership alone grants no encoding authority. An unset oneof cannot distinguish reserved, ignored and valid unit outcomes.
+
 ## 3. Composite types
 
 | Type | Execution rule | Load check |

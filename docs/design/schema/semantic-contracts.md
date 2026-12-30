@@ -1549,6 +1549,15 @@ Quantify within the supported domain. An inactive instance reads no key. An acti
 
 Encoding first checks the transmit domain and inverse key evidence. Decoding keeps the raw key and interpretation. Require byte round trips only in the faithful domain with complete evidence and no ignores or normalization. Otherwise verify effective values and dispositions separately. Neither ignore nor failure may commit partial children.
 
+<a id="ot-contract"></a>
+#### 16.4.24 Open types and disposition · OT · PROPOSED
+
+Fix an active instance under [joint selection](#jr-contract). Let D be representable keys in this object set, K defined keys, R reserved keys and X other explicitly forbidden or specially handled keys. Resolve overlaps first. Open candidates are at most `D ∖ (K ∪ R ∪ X)`. Defined keys lacking current support remain in K. Return a capability diagnostic or perform the specified receive action under an explicit contract.
+
+Let p start the item and e be its end established independently from a trusted header and parent region. Skip only with authority and `p < e ≤ parentEnd`. A successful skip sets the cursor to e, omits the item from the effective value and preserves raw diagnostics. Without e propagate to the region owning an independent boundary. Never infer e by speculative parsing of a sibling.
+
+Reserved keys cannot become unit rows. Reject on send without output commit. Select receive disposition by role. For a whole optional region discard all its staged members. Preserve siblings and costs incurred. Declaration migration must preserve complete observations on identical inputs. Record inputs affected by disposition changes separately.
+
 ### 16.5 Admissible and rejected domains
 
 Define:

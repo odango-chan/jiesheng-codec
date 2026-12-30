@@ -907,6 +907,22 @@ Use the instance semantics of the [joint contract](../../design/schema/semantic-
 
 [Finite experiments](../../validation/nas/nas-schema-mapping.md#jr-tests) cover only the listed projections and samples. Remaining work includes delegation contracts, per-path witnesses or unsatisfiability certificates, budget boundaries and failure paths. All six proofs remain open.
 
+<a id="ot-proof"></a>
+### 12.41 Open types and source omission · OT-P1–P6 · PROPOSED
+
+Use the [open type contract](../../design/schema/semantic-contracts.md#ot-contract). Fix Profile revision, object set, direction, external capabilities and budget. Assume trusted input supplies reviewed protocol roles. Prove source refinement first, then induct over bounded regions and lists. Compare cursor, effective value, raw diagnostics, output bytes and cost.
+
+| Obligation | Goal and counterexample |
+|---|---|
+| OT-P1 | On every active path source omission preserves instance, slice and read time. A unique field can still bind the wrong role. Require independent protocol evidence |
+| OT-P2 | For each namespace and direction, key classes are disjoint and exhaustive. Separate logical keys from wire aliases. A direction change cannot inherit the previous row |
+| OT-P3 | Only a proven boundary permits local skip. Varying arbitrary bytes after a fixed region cannot affect its result. Test an unknown component followed by a recognizable identifier |
+| OT-P4 | Dropping an optional region on receive yields the effective value for its absence. Raw counts, cost and diagnostics may differ. Prove siblings unchanged. Separately prove no send output for reserved keys |
+| OT-P5 | Unsupported, reserved and unknown dispatch obey separate contracts. Prove the complement cannot absorb known errors or authorize sending raw contents |
+| OT-P6 | Compare original and generated declarations first. For policy revisions state the difference domain and preservation outside it. Verify failure order, rollback and resource limits independently for decode and encode |
+
+[Finite validation](../../validation/nas/nas-schema-mapping.md#ot-tests) covers only the listed snapshot, control domains and probes. General expressions, arbitrary nesting, all budgets and protocol procedures remain unproved.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

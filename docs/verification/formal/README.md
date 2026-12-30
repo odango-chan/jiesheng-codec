@@ -16,6 +16,8 @@ This directory owns the method for proving properties of the generic Codec desig
 
 [Compact PB and ASN.1 relations](formal-verification.md#syntax-proof) · [Field comparison](../../validation/nas/nas-schema-mapping.md#syntax-nas)
 
+[Open types](formal-verification.md#ot-proof) · [Instance evidence](../../validation/nas/nas-schema-mapping.md#ot-tests)
+
 [Joint selection](formal-verification.md#jr-proof) · [Instance evidence](../../validation/nas/nas-schema-mapping.md#jr-tests)
 
 [Unit and miss](formal-verification.md#cu-proof) · [Instance evidence](../../validation/nas/nas-schema-mapping.md#cu-tests)

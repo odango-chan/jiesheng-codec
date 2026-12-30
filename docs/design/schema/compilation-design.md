@@ -469,3 +469,16 @@ Inputs are the typed Registry, occurrence graph and public members. Outputs are 
 4. Intersect by site, direction and operation. Check slices, lengths, counts and parents before deciding overlap and emptiness. Prune only proven contradictions. Carry unknowns and dependencies into the capability report. Keep reverse indexes from original paths to rows, rules and fields.
 
 The [experiment](../../validation/nas/nas-schema-mapping.md#jr-nas) recovered source attributes. It did not synthesize protocol dispositions from predicates.
+
+<a id="ot-load"></a>
+### 9.33 Generating selectors and reverse indexes · PROPOSED
+
+After [joint selection](#jr-load), resolve sources by evidence class. Retain rules, types and occurrence paths for each derivation. Check set agreement without search-order overrides.
+
+1. Guard intersection supplies the primary source. Keep additional predicates. Embedded namespaces need independent evidence.
+2. When a length derivation references a width rule, reuse its source only under a common-key contract for that region, a single field across width cases and a unique target group. Equal widths cannot establish a shared key.
+3. Fuse an adjacent discriminator octet and value step for the same group into one wire read. A parent end cannot establish item length.
+4. A typed association requires exactly one matching field available in advance on each reachable path. Repeated ancestors require instance qualification. Qualify types when short names collide.
+5. Resolve the candidate set to one source. Reject missing evidence, conflicts, duplicate codes, fallback tags outside the group and known codes entering the complement. Equal codes in opposite directions can coexist. Preserve omission states in legacy projections.
+
+See [instance data](../../validation/nas/nas-schema-mapping.md#ot-nas). The experiment covers a fixed snapshot. General expression equivalence remains outside its scope.

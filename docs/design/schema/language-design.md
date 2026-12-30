@@ -832,6 +832,21 @@ Model columns after X.681 information object classes. A row records namespace, u
 
 Declare each unique Registry association once. Generate reverse references and selection indexes. Keep explicit declarations to resolve ambiguity. Omitting a selector must preserve public `oneof`, field numbers, class names and type navigation. See [generation gates](compilation-design.md#jr-load).
 
+<a id="ot-author"></a>
+### 2.6.29 H · Open types bound by object sets · PROPOSED
+
+[Earlier V](#rel-author) places a selector on the oneof. The [H experiment](../../validation/nas/nas-schema-mapping.md#ot-nas) moves deterministic associations into the Registry. In this module remove `NAS.SELECT` and member source attributes. Keep `oneof`, independent member numbers and `NAS.CASE`. No new PB keyword is needed.
+
+Use [X.681](https://www.itu.int/rec/T-REC-X.681-202102-I/en) information object classes to organize the key domain, key, payload type, framing contract and direction. Use [X.682](https://www.itu.int/rec/T-REC-X.682-202102-I/en) component relations to associate controlling fields and open type in one instance. Choose the object set by namespace, role and direction before key lookup. Direction comes from a protocol message or explicit entry binding. Never infer it from calling Encode or Decode.
+
+Reuse the V QosFlowParameter example. Remove its common selector line and retain all members. Add this line to the experimental Registry input.
+
+```text
+domain QosFlowParameter.value type=QosFlowParameterIdentifier code_kind=QOS_FLOW_PARAMETER_ID otherwise=15
+```
+
+Here type binds a unique controlling enum type. The code_kind supports legacy descriptor projection. The otherwise tag identifies a candidate carrier. This line uses the experimental input format. Member name, order and empty options cannot create an undeclared fallback. Ambiguity requires explicit qualification. See [load rules](compilation-design.md#ot-load).
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.

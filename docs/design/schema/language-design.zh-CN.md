@@ -832,6 +832,21 @@ repeated ExtendedCagIdWithAdditionalInfo additional_info_items = 9 [(NAS.C) = {}
 
 Registry 已唯一确定的关联只写一次。编译器生成反向引用和选择索引。保留显式声明以消除歧义。省略选择器不能改变公开的 `oneof`、字段号、类名或类型跳转。见[生成条件](compilation-design.zh-CN.md#jr-load)。
 
+<a id="ot-author"></a>
+### 2.6.29 H · 由对象集绑定开放类型 · 提案
+
+[早期 V](#rel-author) 在 oneof 上写选择器。[H 实验](../../validation/nas/nas-schema-mapping.zh-CN.md#ot-nas)将确定性关联归入 Registry。对于同一模块，作者删除 `NAS.SELECT` 和成员上的来源属性。保留 `oneof`、独立的成员编号和 `NAS.CASE`。无需新增 PB 关键字。
+
+采用 [X.681](https://www.itu.int/rec/T-REC-X.681-202102-I/en) 的信息对象类组织键域、键值、载荷类型、定界合同和方向。按 [X.682](https://www.itu.int/rec/T-REC-X.682-202102-I/en) 组件关系在同一实例上关联控制字段与开放类型。先按命名空间、角色和方向选择对象集，再用键选行。方向来自协议消息或明确的入口绑定。不得由调用 Encode 或 Decode 推断。
+
+沿用 V 的 QosFlowParameter 示例。删去公共选择器行，保留全部成员。实验的 Registry 输入增加以下一行。
+
+```text
+domain QosFlowParameter.value type=QosFlowParameterIdentifier code_kind=QOS_FLOW_PARAMETER_ID otherwise=15
+```
+
+这里 type 绑定唯一的控制枚举类型。code_kind 供旧描述符投影。otherwise 指定候选载体。该行属于实验输入格式。未声明的回退不因成员名、顺序或空选项自动产生。多解时要求显式限定关联。参见[加载规则](compilation-design.zh-CN.md#ot-load)。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。

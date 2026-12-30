@@ -3284,6 +3284,88 @@ Python 独立分帧模型对 1,024 个发送组合接受 9 个，拒绝 1,015 �
 * 对比 R 和重建的 G，1,653 个定向探针中 325 个解码成功且原样重编码，1,328 个拒绝。消息类型、确定性 PB 值、编码结果和结构化诊断无差异。408 条语料含 299 种输入，361 条解码成功，342 条编码成功，339 条逐字节还原。另比对 8,442 个前缀和 598 个追加样本。迁移未见差异。
 * [JR-P1–P6](../../verification/formal/formal-verification.zh-CN.md#jr-proof) 仍开放。优先拆分 EPCO 行、SUCI 接收解释和 QoS 发送限制。保留 Remote 标志、ECS 位序、中继长度与外部载荷待决项。等价性仅针对声明重建，协议修订另设验收域。
 
+<a id="ot-nas"></a>
+### 4.1.50 H · 消除显式 SELECT 与开放类型定界 · 提案及有限验证
+
+沿用[联合审计](#jr-nas)的固定输入。R 是原始快照，G 是上轮 Registry 投影，H 是[无选择器声明的候选写法](../../design/schema/language-design.zh-CN.md#ot-author)。先保持 v8 行为，再单独检验协议修订。条号默认使用 TS 24.501 V19.6.2。TS 24.007 和 TS 24.008 使用 V19.5.0。
+
+#### 全量声明与可恢复信息
+
+G 有 10 条 SELECT，涉及 77 个成员。与上轮 8 组例外只重合 7 组。两个 IPv6 选择和 N3QAI 已有条件证据。Type 6 的 5 个成员仍各自声明内嵌来源。H 从 25 组的成员删除 92 个来源属性，另删除全部 10 条 SELECT 及扩展定义。保留 57 个 CASE。
+
+[35 组证据](choice-sources-v8.csv)逐组列出来源、旧类型分类、回退号与成员数。28 组从条件交集取得字段，其中 Type 6 仍需内嵌命名空间标记。2 组来自长度宽度关联，1 组来自判别八位组步骤，4 组需显式绑定枚举类型。
+
+| 原 8 组 | 来源证据及限制 |
+|---|---|
+| AdditionalParameter | 长度派生指向宽度规则。16 个方向行读取 container_identifier。先区分协议与容器 |
+| ServiceLevelAaParameter | 宽度规则读取 parameter_type。A- 的值与键共享头 |
+| PacketFilterComponent | 布局先读 1 个判别八位组，再进入同组。无同级字段 |
+| Type6IeContainerEntry | 条件交集得到 iei。明确内嵌作用域，并保留旧所属消息属性的缺省态 |
+| QosFlowParameter | 绑定 QosFlowParameterIdentifier。07H 的方向条件独立 |
+| MulticastMbsSessionInformation | 绑定 MulticastMbsSessionIdType。§9.11.4.30 低 2 位为标识类型，位 3–4 为操作。不能按宽度选字段 |
+| ServiceLevelAaServerAddress | 绑定 ServerAddressType。§9.11.2.12 的备用值有接收动作 |
+| Non3gppDevice | 绑定直接父实例的 Non3gppPduSessionType。不可跨设备列表查找 |
+
+H 将 11 行 domain 注入同一 Registry 输入。保留 4 个类型关联、1 个命名空间标记、9 个旧分类和 5 个回退目标。各行可含多列。这些信息计入成本。原 833 条规则不变。生成的链接文件使用文件选项承载关联。实验只支持固定的单包与已检查表达式片段。不能由原始 833 条规则无条件推导所有语义。
+
+| 计量，字节 | G | H | H − G |
+|---|---:|---:|---:|
+| 消息与 IE 输入 | 528,540 | 524,283 | −4,257 |
+| Registry 输入 | 1,180,429 | 1,181,436 | +1,007 |
+| 上述输入合计 | 1,708,969 | 1,705,719 | −3,250 |
+| 生成的 schema 目录 PB 源文件 | 1,857,734 | 1,854,618 | −3,116 |
+| 含导入的描述符集 | 1,049,234 | 1,047,791 | −1,443 |
+
+消息输入的差额为 SELECT 的 1,400 与成员属性的 2,857。合计净省 0.19%，含原注释。各层口径独立。不计编译器代码。收益主要是取消重复来源。保留 [V 示例](../../design/schema/language-design.zh-CN.md#rel-author)供迁移对照。
+
+#### 五个回退成员与独立边界
+
+[成员表](choices-v8.csv)给出逻辑域。5 个回退共 66,503 个逻辑命中。下表区分候选载体与协议接收动作。Type 6 另有显式补集。
+
+| 组 | 回退命中 | 边界与修订 |
+|---|---:|---|
+| AdditionalParameter | 65,533 | 按方向和标识取长度宽度。仅已确认的容器域内才可按项忽略不支持的内容。下行 0023H、0024H 必须脱离指示分支 |
+| PacketFilterComponent | 231 | [§9.11.4.13](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.13) 定义 25 个码，其余保留。禁止独立跳过未知组件 |
+| QosFlowParameter | 249 | [§9.11.4.12](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.12) 定义 01–07。长度 1 字节。不支持的参数按项丢弃，仍消耗原始计数 |
+| ServiceLevelAaParameter | 249 | [§9.11.2.10](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.10) 的 A- 覆盖 16 个头。完整八位组只有 234 个未列出值。先按 IEI 形状定界 |
+| N3qaiParameter | 241 | [§9.11.4.36](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.36) 定义 01–0F。按 1 字节内容长度丢弃不支持的参数，保持同一 QFI 列表内后继参数 |
+
+**EPCO。** 按 [TS 24.008 §10.5.6.3A](https://itecspec.com/3gpp/rel-19/24.008/s/10.5.6.3a) 与[表 10.5.154](https://itecspec.com/3gpp/rel-19/24.008/s/10.5.6.3.1)，每方向有 69 个单列的容器码。上行 23 个保留，另有 0004H 不支持。下行 11 个保留。FF00H–FFFFH 共 256 个运营商码。另列 C021H、C023H、C223H、8021H 四个协议标识。模型中剩余 65,207 个未列出值，不能据此判定它们都是容器或保留值。协议项固定用 1 字节长度。容器宽度见[方向表](#jr-nas)。阶段未知时不得试读两种长度后择优。
+
+**包过滤器。** 过滤器长度覆盖全部组件。已知码中 24 种值长度固定，91H 由项数和内部长度决定。01H 匹配全部时必须独占长度 1 的过滤器。构造保留标识后接 40H 和两个字节的样本。231 个样本均报不支持。40H 可能只是未知数据。不得假设它开启端口字段。错误上交给过滤器及其所属规则。按 §6.4.1.3 和 §6.3.2.4 区分过滤器语法与规则语法。
+
+**AA。** 按 [TS 24.007 §11.2.4](https://itecspec.com/3gpp/rel-19/24.007/s/11.2.4) 的 5GS 形状建模，未列出值有 112 个单八位组、107 个短长度和 15 个扩展长度。此处只证明几何边界。仍需核对 §7.6.1 和 §9.11.2.10 的处置范围。A- 的低 4 位不属于标识。[§9.11.2.17](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.17) 要求位 2–4 发送置零，位 1 的零值保留。16 个头中 8 个最低位为零。A0 是额外的保留位反例。正常发送对照用 A1。
+
+**Type 6。** [§9.11.3.98](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.98) 允许内部 IEI 使用 00–FF，统一为 TLV-E。按[表 8.2.7.54.1.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.7.54.1)，01、02、03、04 的总长分别为 15–1787、17–38611、3–808、3–808。即使 IEI 高位为 1 也要读双字节长度。
+
+[§7.6.4](https://itecspec.com/3gpp/rel-19/24.501/s/7.6) 与 [TS 24.007 §11.2.5](https://itecspec.com/3gpp/rel-19/24.007/s/11.2.5) 将 252 个补集值拆成 250 个有界忽略和 2 个必须理解的 IEI（7E、7F）。后者上交 §7.5。7C、7D 另有旧版本兼容条件。重复未授权时仅处理首次。非必须理解的乱序项忽略。已知项语法错误按 §7.7.3.1 仅撤销该可选项。修订 R-TYPE-6-IE-CONTAINER-VARIANT 的统一忽略说明。保留原始内容不代表允许重发。
+
+#### 15 个保留键的处置试验
+
+[逐键清单](choice-policy-v8.csv)给出条文、外层字段、从零开始的偏移、原始八位组、输入、发送判定、接收投影及带相邻 IE 的对照。键为十进制。十六进制报文均为构造样本。
+
+| 控制域 | 位置 | 条文与判断 |
+|---|---|---|
+| 操作 0、7 | 上行修改请求 7A | §9.11.4.13 位 6–8 明确保留。操作 2、6 才有零过滤器的特定规则。不得把保留操作解释为省略列表 |
+| 协议 3、6、7 × 4 个标志对 | 上行 Remote UE Report 76 | [§9.11.4.29](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.29) 低 3 位已决定保留。键按协议、UDP、TCP 排列。位 4、5 的争议不改变这 12 个结论。协议 0、4 才明确省略地址 |
+| I6APPI = 3 | 上行修改请求 7C | [§9.11.4.41](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.41) 双栈控制位 4–5 的 11 保留。00 无值，01 地址，10 前缀 |
+
+* [TS 24.007 §11.4.2](https://itecspec.com/3gpp/rel-19/24.007/s/11.4.2) 将保留值归入语法错误。[§8.3.7](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.7) 和 [§8.3.19](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.19) 将这些位置列为 O。按 [§7.7.1](https://itecspec.com/3gpp/rel-19/24.501/s/7.7) 的一般规则在有效视图撤销整个可选 IE。保留诊断供过程层处理。§6.4.2.4 的拒绝原因不由静态键直接生成。下行授权规则及必需 IE 必须另判。
+* 参考实现原样往返全部 15 个。隔离适配器遍历已解码的枚举字段，发送前拒绝且无输出。接收时复制消息并清除错误 IE。分别使用原报文和带相邻 IE 的报文。30 次验证均与缺失该 IE 的对照值及字节一致，原对象未改。该实验仅处理已成功解码的样本，未实现通用解码器内的失败恢复。
+* 11 个相邻键对照中 9 个原样通过。操作 6 无尾时参考实现报缺少优先级，带两个尾字节时报长度错误。两者均未到达适配器。另发现 A0 在独立 AA 与两个方向的 EPCO 均原样通过。A2–AF 重编码成 A0 或 A1。该位域问题不计入前述 15 个，也未在适配器中修复。
+
+<a id="ot-tests"></a>
+
+#### 实验复核
+
+[CI](https://github.com/odango-chan/jiesheng-codec/actions/runs/52661623232) · [PB / CSV](https://github.com/odango-chan/jiesheng-codec/actions/runs/52661623232/artifacts/18203447771) · [Go / IDE](https://github.com/odango-chan/jiesheng-codec/actions/runs/52661623232/artifacts/18203023805) · [domains.py](https://github.com/odango-chan/jiesheng-codec/blob/8aa14da428be0785d36bc8d38bd830e25dcc2ce4/experiments/poc/nas-defaults/domains.py) · [open_rows.py](https://github.com/odango-chan/jiesheng-codec/blob/8aa14da428be0785d36bc8d38bd830e25dcc2ce4/experiments/poc/nas-defaults/open_rows.py) · [h_nav.py](https://github.com/odango-chan/jiesheng-codec/blob/8aa14da428be0785d36bc8d38bd830e25dcc2ce4/experiments/poc/nas-defaults/h_nav.py) · [replay.go](https://github.com/odango-chan/jiesheng-codec/blob/8aa14da428be0785d36bc8d38bd830e25dcc2ce4/experiments/poc/nas-defaults/replay.go)
+
+1. 直接比较 R 与 H 的类、字段、oneof 形状及字段存在性。G 与 H 的结构比较恰有 10 个消息的 oneof 选项变化。1,930 个标准化字段、501 个存根类语法树一致。拒绝 8 种错误合同。把 MBS 的枚举换成同宽 MbsOperation 仍可解析，但改变 3 个来源。需要条文对照检查语义角色。
+2. Pyright 定位 461 个类、1,929 个字段及 1 个关键字适配入口。生成索引另测 34 个来源字段、149 个普通成员及 5 个回退成员。线缆八位组没有 PB 字段。Buf 定位 427 个 IE 位置和 833 个规则键。未验证从 Registry 字符串直接跳转。
+3. 定界模型检查 132,048 对相邻项和 527,270 次截断。EPCO 部分假定已进入容器阶段。Type 6 模型另测 252 个补集键及重复、乱序、过短和截断。Go 对附带 03 的全部补集项原样往返，包括 7E、7F。另一个过短 01 后接 04 的样本发生重编码变化。
+4. [开放项结果](choice-open-v8.csv)覆盖 1,388 个探针，280 个解码成功，265 个字节往返，1,108 个拒绝。全部 249 个未知流参数报选择失败，241 个 N3QAI 探针报不支持。EPCO 两方向各 76 个中间项形状探针均拒绝。固定内容不等于合法载荷。另有 4 个单项对照。拒绝类别不能单独证明错误根因。
+5. 同一参考引擎下，R 与 H 的新增探针、前轮 1,653 个探针、408 条原始语料、8,442 个前缀与 598 个追加样本未见迁移差异。原始语料仍有 47 个解码失败、19 个编码失败，339 个原样往返。对比包括消息类型、确定性 PB 值、编码结果和结构化错误。政策实验独立计量。[OT-P1–P6](../../verification/formal/formal-verification.zh-CN.md#ot-proof) 仍开放。
+
 ## 5. NAS 到 CoreSyntax 的映射交付物
 
 需要形成机器可读映射矩阵和人工可读设计报告。

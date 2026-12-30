@@ -551,6 +551,11 @@ ProfilePlan shares predicates, slices, framing plans and child types. A site ref
 
 CallState keeps raw header, interpreted key, item end and checkpoint by parent instance and list index. Siblings cannot inherit selection state. Read and charge once. On ignore discard staged children and retain costs incurred. Preserve the first failure location on overrun. Recovery requires a verified independent boundary. Generated Python classes still expose the original members. Reverse indexes locate declarations and generation evidence. See [proof obligations](../../verification/formal/formal-verification.md#jr-proof).
 
+<a id="ot-runtime"></a>
+### 10.30 Executing open items · PROPOSED, NOT_IMPLEMENTED
+
+Extend [shared indexes](#jr-runtime). Store object set reference, key acquisition, boundary source and disposition table in the plan. Track item end, raw count and effective count per instance in call state. Publish staged values after their owning region completes. Ignore rolls back values while retaining byte and work charges. Check reserved domains and carrier permissions during send measurement. Ordinary encoding does not recover ignored items from diagnostics. See [proof plan](../../verification/formal/formal-verification.md#ot-proof).
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:
