@@ -62,6 +62,7 @@ jobs:
           /usr/bin/python3 -u "$P/sequence.py" trial build
           /usr/bin/python3 -u "$P/sequence.py" trial verify
           /usr/bin/python3 -u "$P/counterexamples.py" trial
+          /usr/bin/python3 -u "$P/cases_n.py" trial
       - name: Publish declarations and stubs
         if: always() && hashFiles('trial/G/gen/bits.json') != ''
         uses: actions/upload-artifact@v6
@@ -207,10 +208,14 @@ jobs:
           grep -q '^OBS aa-inline 160 exact' ../open.log
           grep -q '^OBS aa-inline 161 exact' ../open.log
           echo "N differential"
+          args+=(../M/gen/tmgi.csv)
+          JOINT=1 JOINTFILE=../M/gen/tmgi.csv ../rel ../T/gen/width.pb ../T/gen/width.pb ../corpus/testdata/nas-codec/samples.csv > ../tmgi.log
+          grep -E '^OBS tmgi [UD]-([0-9]( |-|$))|^JOINT-RG' ../tmgi.log
+          awk '/^OBS tmgi /{split($4,a,"/");print $2,a[1]}' ../tmgi.log | sort | uniq -c
           DELTA=record ../rel ../L/gen/width.pb ../L/gen/width.pb "${args[@]}" > ../ml.log
           DELTA=compare ../rel ../T/gen/width.pb ../T/gen/width.pb "${args[@]}" > ../mt.log
           grep '^L-DIFF' ../mt.log | sed 's/L-DIFF/N-DIFF/'
-          test "$(grep -c '^L-DIFF' ../mt.log)" -eq 8
+          test "$(grep -c '^L-DIFF' ../mt.log)" -eq 9
           if grep -E 'diagDiff|encDiff|valueDiff' ../mt.log; then exit 1; fi
           /usr/bin/python3 -u "../../$P/policy_m.py"
           go build -overlay=../T/gen/policy.json -o ../m-policy ./cmd/comparew
@@ -301,6 +306,7 @@ jobs:
             trial/load.log
             trial/rel.log
             trial/mt.log
+            trial/tmgi.log
             trial/*.policy
             trial/*.extra
             trial/*-necessary6.log

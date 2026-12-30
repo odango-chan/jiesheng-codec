@@ -328,6 +328,10 @@ def verify():
         m=n.NasFieldMetadata.FromString(p[k])
         assert m.element_layout_rule_id==id_for(short(ff.type_name))
         m.ClearField('element_layout_rule_id')
+        val=n.NasFieldMetadata.FromString(q[k])
+        print('N-TMGI-META',str(m),str(val))
+        assert not m.value_source and val.value_source=='wire'
+        m.value_source=val.value_source
         assert m.SerializeToString(deterministic=True)==q[k]
     assert stubs(M)==stubs(L)==stubs(T)
     print('M-EQUAL',len(stubs(M)),len(norm),len(x),sum(map(len,x.values())))
