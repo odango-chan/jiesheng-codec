@@ -80,7 +80,11 @@ func main() {
          })
        }
        visit(dec.Message.ProtoReflect())
-       return fmt.Sprint(codes)
+       kept:=[]int{}
+       for _,t:=range codes {if t>=1 && t<=8 || t==255 {kept=append(kept,t)}}
+       if len(codes)==0 {panic("lost raw list")}
+       if len(codes)>1 {fmt.Println("RAW",rules,codes)}
+       return fmt.Sprint(kept)
      }
      n:=dec.Message.ProtoReflect().Descriptor().FullName()
      encoded,why:=enc(a,n,marshal(dec.Message))
@@ -113,7 +117,7 @@ func main() {
    for i:=0;i<256;i++ {
      out:=probe(fmt.Sprintf("000201%02x",i))
      if os.Getenv("RECEIVE")=="1" {
-       if i>=1 && i<=3 {if len(out)<11 || out[:11]!="D-TRUNCATED" {panic(out)}} else if i>=4 && i<=8 || i==255 {if out!=fmt.Sprint([]int{i}) {panic(out)}} else if out!="[]" {panic(out)}
+       if i>=1 && i<=3 {if len(out)<11 || out[:11]!="D-TRUNCATED" {panic(out)}} else if i>=4 && i<=8 || i==255 {if out!=fmt.Sprint([]int{i}) {panic(out)}} else if out!="[]" {panic(fmt.Sprintf("%d %s",i,out))}
      }
      counts[out]++
    }

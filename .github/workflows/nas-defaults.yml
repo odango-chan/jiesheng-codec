@@ -142,6 +142,7 @@ jobs:
           cd trial/reference
           go build -overlay=../receive.json -o ../receive ./cmd/comparew
           CHOICE=1 RECEIVE=1 ../receive ../G/gen/sst.pb ../G/gen/sst.pb ../corpus/testdata/nas-codec/samples.csv | tee ../receive.log
+          grep -Fx 'RAW 0002010400030109aa00020105 [4 9 5]' ../receive.log
           grep -Fx 'PROBE 0002010400030109aa00020105 [4 5]' ../receive.log
           grep -Fx 'PROBE 00030104aa00020105 [4 5]' ../receive.log
           grep -Fx 'PROBE 0004010201aa00020105 [2 5]' ../receive.log
