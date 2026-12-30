@@ -91,6 +91,18 @@ for fmt in range(4,8):
         assert view==suci(0,scheme)
         add('normalized',f'{fmt}-{scheme}',view)
         add('original',f'{fmt}-{scheme}',raw)
+for label,op in [('no-packet',B('010003300101')),('del',B('01000140')),('zero',B('01000100')),('seven',B('010001e0'))]:
+    header=accept[:5]+length(op,2)+accept[-7:]+B('29050101020304')
+    add('accept',label,header)
+    for k in (1,7):add('accept-flow',label+'-'+str(k),header+tlve(121,byte(1,32,65,k,1,80 if k==7 else 9)))
+small=byte(1)+length(b'a@b')+byte(0)
+big=byte(1)+length(b'a@ex.net')+byte(0)
+for a,b in [(small,big),(big,small),(big,big)]:
+    add('list',f'{len(a)}-{len(b)}',B('2e0100da')+tlve(118,byte(2)+length(a)+length(b)))
+for d,code in product((103,104),(4,6)):
+    for t in range(2):
+        v=byte(t)+bytes(16 if t else 18)
+        add('transport',f'{d}-{code}-{t}',byte(126,0,d,code)+length(v,2))
 base=Path(sys.argv[1])/'G'/'gen'
 for name,head,data in [('joint-probes',['family','key','wire'],rows),('reserved',['clause','owner','key','scope','wire'],reserved)]:
     with (base/(name+'.csv')).open('w',newline='') as out:

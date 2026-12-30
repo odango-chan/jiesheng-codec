@@ -44,7 +44,7 @@ jobs:
         run: |
           /usr/bin/python3 -u "$P/sor_regions.py" trial
       - name: Generate reserved, direction and boundary probes
-        run: /usr/bin/python3 -u "$P/joint.py" trial G
+        run: /usr/bin/python3 -u "$P/cones.py" trial G
       - name: Publish declarations and stubs
         if: always() && hashFiles('trial/G/gen/bits.json') != ''
         uses: actions/upload-artifact@v6
@@ -101,6 +101,12 @@ jobs:
           awk '/^OBS /{split($4,a,"/");print $2,a[1]}' ../probes.log | sort | uniq -c
           grep -E '^OBS (control|suci|epco|count|op|frame|flow|content) ' ../probes.log
           grep -E '^OBS remote (1|9|10)-(0|1|2|4|5|9|17|25) ' ../probes.log
+          grep -E '^OBS (accept|list|transport|accept-flow) ' ../probes.log
+          for mode in necessary tx; do
+            JOINT=1 JOINTFILE=../G/gen/joint-probes.csv ../comparew "../G/gen/$mode.pb" "../G/gen/$mode.pb" ../corpus/testdata/nas-codec/samples.csv > "../$mode.log"
+            grep -E '^OBS flow ' "../$mode.log"
+          done
+          /usr/bin/python3 -u "../../$P/verdict.py" ..
           for kind in G; do
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
@@ -162,4 +168,8 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: joint-results
-          path: trial/probes.log
+          path: |
+            trial/probes.log
+            trial/necessary.log
+            trial/tx.log
+            trial/disposition.csv
