@@ -106,3 +106,9 @@ jobs:
             grep -E '^(SOR |REPLAY |CLEAR )' "../$mode.log"
           done
           git diff --exit-code -- message.go
+          grep -q '^SOR 010000 MISSING_MANDATORY' ../go.log
+          grep -q '^SOR 030000 MISSING_MANDATORY' ../go.log
+          for suffix in 00 010000 030000; do grep -q "^SOR $suffix exact=true" ../relax.log; done
+          grep -q '^SOR 010004000201 INVALID_LENGTH' ../relax.log
+          grep -q '^SOR 080018.* INCOMPLETE_RULE.*SOR-GAD-SHAPE' ../relax.log
+          for typ in 04 05 06 07 08 ff; do grep -q "^SOR 010004000201$typ ONEOF_SELECTION" ../relax.log; done

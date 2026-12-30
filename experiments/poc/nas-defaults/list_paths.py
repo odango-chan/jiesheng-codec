@@ -63,7 +63,7 @@ assert sorted(parses(sample))==[(7,7),(14,)]
 print('DELAY-WITNESS',sample.hex(),parses(sample))
 
 # Isolate a single cause. Keep the original files, readiness bits and all
-# actual execution checks. Only two ancestors postpone their GAD preflight.
+# actual execution checks. Only named ancestors postpone their GAD preflight.
 path=Path('message.go').resolve()
 start='func (s *Schema) checkIEExecutable('
 before,after=path.read_text().split(start)
@@ -72,7 +72,10 @@ assert after.split('\n}',1)[0].count(needle)==1
 inject='''
         if r.ID == "R-5GMM-SOR-GAD-SHAPE-DESCRIPTION" &&
             (md.FullName() == "ca.protocol.nas.v1.SorUpdateData" ||
-             md.FullName() == "ca.protocol.nas.v1.SorAdditionalParameters") {
+             md.FullName() == "ca.protocol.nas.v1.SorAdditionalParameters" ||
+             md.FullName() == "ca.protocol.nas.v1.SorSnpnSiLs" ||
+             md.FullName() == "ca.protocol.nas.v1.SorSnpnInfoList" ||
+             md.FullName() == "ca.protocol.nas.v1.SorGinInfoList") {
             continue
         }
 '''
