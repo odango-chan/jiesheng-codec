@@ -6,7 +6,7 @@
 
 规范共 36 页，含 25 节、附录 A 和 43 幅图。中英文一级标题以编号对齐二级标题的左边缘，未编号的标题从首字起排。字号、段前段后、40 字版心和页眉位置保持不变。第 2 节展示实排层级。
 
-两份长文各 28 页。封面、摘要、目录与插图索引之后是 16 节和两篇附录。两版章节、图号和图所在页一致。下表使用 PDF 阅读器页码。正文页码从第 5 页开始。原稿差异见[独立校阅说明](pdf/review-note.pdf)。
+两份长文各 28 页。封面、摘要、目录与插图索引之后是 16 节和两篇附录。两版章节、图号和图所在页一致。下表使用 PDF 阅读器页码。正文页码从第 5 页开始。四处修订的依据见[独立校阅说明](pdf/review-note.pdf)。
 
 | PDF 页 | 重点内容 | 图号 |
 |---|---|---|
@@ -48,16 +48,16 @@ python3 export_figures.py
 | sections、example、bounded 的两套 .tex 文件 | 16 节正文、共享八位组、父容器内的 TLV 解码 |
 | casework.tex、caseproof.tex、fieldwork.tex | 中英文图解、配套推理和边界示例 |
 | index.tex、compare.py、compare.tex | 插图索引与 28 个同页配对的跨页 |
-| review-note.tex | 独立校阅说明，保留四处原稿差异 |
+| review-note.tex | 独立校阅说明，列出原稿的四处差异、裁决和设计依据 |
 | check_example.py、check_model.py、check_colours.py | 取位穷举、有限 TLV 判定器对照、色彩对比度复算 |
 
 两版共用 40 个汉字宽的 A4 版心、几何边界、图表和代码样式。中文保留 CTeX 正文基线和两字缩进。英文正文采用 Source Serif 4，10.5 bp 字号、14.25 bp 基线距，段首顶格、段间 3 pt。公式用 STIX Two Math，等宽字用 Latin Modern Mono。页眉使用通栏青瓷细线。图形和表格以正文宽度为基准。
 
 ## 文稿基线
 
-original/ 保留 [固定提交中的两份原稿](https://github.com/odango-chan/jiesheng-codec/tree/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/verification/formal)。正文按各自原稿排印并调整了数学记号、标点和断行，附加图例和两篇教学算例。原稿的日期、历史接口记号和审计裁决均按当时版本解读。有限枚举不计入项目证明进度。
+original/ 保存[中英文原稿的固定修订](https://github.com/odango-chan/jiesheng-codec/tree/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal)，见 [PR #32](https://github.com/odango-chan/jiesheng-codec/pull/32)。两版同时更新第 2、3、12、16 节。第 7 节按两步加载重绘图 7。第 10 节指向统一的阶段边界。第 12 节新增非零起点的读取反例。
 
-两份原稿在第 2、3、12、16 节有差异，涉及中间表示、加载、Rust 设计与形式化的协作，以及阶段授权。对外作为等价文本发布前应先核对原稿。对照稿保留原始差异。单行本提供可点击的目录和交叉引用。
+模板版本仍为 v1.5。原稿修订日为 2026-12-30。历史审计的证据基线仍为 2026-12-28。教学算例不计入 T0–T8 的证明进度。其他审计分支上的专项工作保留在各自分支。
 
 ## English
 
@@ -65,6 +65,6 @@ Run the build command above in this directory with Bash, Python 3, Poppler and X
 
 Copy report.en.tex for a new English manuscript. Keep the front matter, main matter and final JSlast label. Replace the chapter and appendix inputs. Compile your file three times with XeLaTeX. The fixed page checks and spread mapping apply only to the supplied specimens.
 
-The report covers all 16 sections of the English baseline. The illustrations and two worked appendices are editorial additions. Sections 2, 3, 12 and 16 differ between the source manuscripts. The English version elaborates on lowering, loading, concurrent Rust design and formalization, and the authorization boundary. The separate editions retain their source positions. Both reports have 28 pages and 28 numbered illustrations. The section numbers, subsection headings and text block share the same left edge. The two appendices start on PDF pages 18 and 20. The review note is a separate sheet.
+Both reports follow the same 16-section proof plan at 7571f84. Sections 2, 3, 12 and 16 now agree on internal facts, the two Load steps, concurrent design and authorization. Sections 7 and 10 apply those decisions. The worked appendices are editorial additions. Historical audit findings keep their original dates and evidence status. Both reports have 28 pages and 28 numbered illustrations. The section numbers, subsection headings and text block share the same left edge. The two appendices start on PDF pages 18 and 20. The review note is a separate sheet.
 
 Install PyMuPDF to reproduce the linked edition with bilingual bookmarks. Without that optional package, the build uses compare.tex for a static side-by-side edition with one bookmark per spread. Update the entries in index.tex or remove that input when adapting a specimen.

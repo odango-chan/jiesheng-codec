@@ -5,7 +5,7 @@
 \input{caseproof.tex}
 \begin{document}
 \color{jsmose}
-\JScover{设计基线}{2026 年 12 月 28 日}
+\JScover{设计基线}{2026 年 12 月 30 日}
 \JSfront{摘要}{abstract}
 通用编解码器需要回答两个问题。源描述符在生成执行计划时是否保留了语义？执行器在有效和无效输入上，是否都满足独立定义的收发合同？只检查编码和解码能否往返，无法排除两个方向同时出现相互抵消的错误。
 
@@ -17,23 +17,22 @@
 \noindent\textcolor{jscangdai}{\bfseries 关键词}\quad 通用编解码器、独立规格、证明义务、结构归纳、Rust 精化
 
 \subsection*{原稿范围与状态}
-\textbf{职责范围：} 本文仅定义证明目标、假设、依赖、证据要求和验收标准。CoreSyntax、构造器、状态转换、组合、拒绝、资源以及 EncSpec/\allowbreak{}DecSpec 的规范数学含义由 \href{https://github.com/odango-chan/jiesheng-codec/blob/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/design/generic-codec/semantic-contracts.md}{\textcolor{jshaiqing}{semantic-contracts.md}} 唯一负责。本文中的摘要不构成第二套语义定义。\par
+\textbf{职责范围：} 本文仅定义证明目标、假设、依赖、证据要求和验收标准。CoreSyntax、构造器、状态转换、组合、拒绝、资源以及 EncSpec/\allowbreak{}DecSpec 的规范数学含义由 \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/schema/semantic-contracts.zh-CN.md}{\textcolor{jshaiqing}{semantic-contracts.md}} 唯一负责。本文中的摘要不构成第二套语义定义。\par
 
 \medskip
 \begingroup\JStable\noindent
 \begin{tabularx}{\linewidth}{P{33mm}X}
 \hline
 \JSth{状态}&设计基线，待评审\\\hline
-\JSth{日期}&2026-12-28\\\hline
+\JSth{日期}&2026-12-30\\\hline
 \JSth{未来可选证明助手}&Lean 4（不是当前工程门禁）\\\hline
 \JSth{实现目标}&Rust\\\hline
 \end{tabularx}\par\endgroup
 
 \subsection*{阅读说明}
-本报告保留原稿全部 16 节。中英文原稿在第 2、3、12、16 节的表述有差异，分别按各自版本排印。图解与算例为本版增补。审计与证明状态以原稿日期为准。第 2 节中的 $c$ 沿用该版记号，不代表当前公共接口。附录 A 讨论共享字节，附录 B 演示有界读取。两例均不计入 \mbox{T0–T8} 的证明进度。
-
+本报告依据 2026 年 12 月 30 日对齐的双语证明计划排印，共 16 节。第 2 节区分内部事实与调用预算，第 3、7 节分别追踪加载的两步，第 12、16 节区分并行设计与实施授权。历史审计按各自日期解读。图解和两篇附录为教学算例，不计入 T0–T8 的证明进度。
 \medskip
-\noindent\href{https://github.com/odango-chan/jiesheng-codec/blob/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/verification/formal/formal-verification.zh-CN.md}{\textcolor{jshaiqing}{查看原稿}}\quad{\small\ttfamily 9b825fa3c61c2a7cc7b39a11663bb8852c2178a5}
+\noindent\href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/formal-verification.zh-CN.md}{\textcolor{jshaiqing}{查看原稿}}\quad{\small\ttfamily 7571f84ce755e4ef913ff89332dc7cd06dcecf6a}
 \JScontents
 \input{index.tex}\JSmain
 \typeout{JSmetrics: \the\textwidth, \the\baselineskip, \the\parindent, \the\parskip}

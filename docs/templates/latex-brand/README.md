@@ -6,7 +6,7 @@
 
 [规范与双语模板](v1.5/README.md) · [图解规范](v1.5/pdf/guide.pdf) · [中文报告](v1.5/pdf/report.pdf) · [English report](v1.5/pdf/report.en.pdf) · [双语对照](v1.5/pdf/compare.pdf)
 
-一级标题编号、二级标题和正文共用版心左界。完整规范含 43 幅图。中英文长文各 28 页，16 节、两篇附录和 28 幅编号插图逐页对应。两份原稿的四处差异见[校阅说明](v1.5/pdf/review-note.pdf)。
+一级标题编号、二级标题和正文共用版心左界。完整规范含 43 幅图。中英文长文各 28 页，16 节、两篇附录和 28 幅编号插图逐页对应。四处修订的依据和新旧对照见[校阅说明](v1.5/pdf/review-note.pdf)。
 
 新文稿请从 `v1.5/report.tex` 或 `v1.5/report.en.tex` 开始。在本目录运行 `bash build.sh v1.5` 构建全部样稿并校验。以下各节保留旧版参数和命令。
 

@@ -11,7 +11,7 @@
 }
 \NewPlate{contract}{
 \begin{tikzpicture}[formal]
-\foreach \yy/\a/\b/\c/\d/\e in {30/\JSL{发送}{Send}/{\JSL{结构值 $x$}{Value $x$}}/EncSpec/{\JSL{字节 $b$}{Bytes $b$}}/\JSL{允许的线上表示}{permitted encoding},6/\JSL{接收}{Read}/{\JSL{字节 $b$}{Bytes $b$}}/DecSpec/{\JSL{结构值 $x$}{Value $x$}}/\JSL{消耗 $k$ 与保留 $r$}{consume $k$, retain $r$}}{
+\foreach \yy/\a/\b/\c/\d/\e in {30/\JSL{发送}{Send}/{\JSL{结构值 $x$}{Value $x$}}/EncSpec/{\JSL{字节 $b$}{Bytes $b$}}/\JSL{允许的线上表示}{permitted encoding},6/\JSL{接收}{Read}/{\JSL{字节 $b$}{Bytes $b$}}/DecSpec/{\JSL{结构值 $x$}{Value $x$}}/\JSL{终点 $k$ 与保留 $r$}{end $k$, retain $r$}}{
 \node[jsmark,anchor=west]at(0,\yy){\a};
 \node[soft,minimum width=27mm](s)at(31,\yy){\b};
 \node[jsunit,minimum width=32mm](m)at(76,\yy){$\mathrm{\c}$};
@@ -74,13 +74,13 @@
 \end{tikzpicture}}
 \NewPlate{refine}{
 \begin{tikzpicture}[formal]
-\foreach \x/\id/\s/\t in {19/s/\JSL{源语义}{Source}/{$⟦S⟧_{\mathrm{src}}$},72/d/\JSL{计划语义}{Plan}/{$⟦D⟧_{\mathrm{plan}}$},125/r/\JSL{Rust 观察结果}{Rust observations}/{$\mathrm{RunRust}(D,u)$}}{
-\node[jsunit,minimum width=36mm,minimum height=17mm](\id)at(\x,24){\s\\[1mm]\t};}
-\draw[flow](s)--node[above=1mm,jsmark]{T0}(d);
-\draw[flow](d)--node[above=1mm,jsmark]{T8}(r);
-\foreach \x/\lab in {19/\JSL{选项与元数据}{Options and metadata},72/\JSL{成功与拒绝条件}{Success and rejection},125/\JSL{边界与资源效果}{Bounds and resources}}{
-\draw[aux](\x,15.5)--(\x,7);\node[ttl]at(\x,2){\lab};}
+\foreach \x/\id/\lab/\sym in {14/s/\JSL{源合同}{Source}/S,52/i/CoreSyntax/I,90/d/ProfilePlan/D,129/r/Rust/{\mathrm{RunRust}(D,u)}}{
+\node[jsunit,minimum width=27mm,minimum height=16mm](\id)at(\x,23){\lab\\[1mm]$\sym$};}
+\foreach \a/\b/\c in {s/i/T0,i/d/T0,d/r/T8}{\draw[flow](\a)--node[above=1mm,jsmark]{\c}(\b);}
+\foreach \x/\lab in {14/\JSL{选项与来源}{Provenance},52/\JSL{良构性}{Well-formed IR},90/\JSL{绑定与边界}{Bindings},129/\JSL{结果与资源}{Observations}}{
+\draw[aux](\x,15)--(\x,6);\node[ttl]at(\x,2){\lab};}
 \end{tikzpicture}}
+
 \NewPlate{instance}{
 \begin{tikzpicture}[formal]
 \node[soft,minimum width=34mm](a)at(18,26){NAS \JSL{条款}{clauses}};

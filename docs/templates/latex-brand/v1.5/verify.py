@@ -72,3 +72,29 @@ for job, n in [('guide',36), ('atlas',9), ('atlas.en',9), ('atlas.gray',9), ('re
     labels.append(re.findall(r'\\newlabel\{([^}]+)\}\{\{([^}]+)\}',aux))
 check(labels[0]==labels[1], 'Cross-reference labels differ between languages')
 print('PASS | matching labels, 16 sections, 2 appendices, 28 figures, 5 tables, 8 equations')
+
+# Check both print editions against the pinned bilingual manuscript, independently of pagination.
+def check_manuscript():
+    import hashlib
+    baseline = '7571f84ce755e4ef913ff89332dc7cd06dcecf6a'
+    targets = []
+    for language, suffix, blob in [
+        ('', '.zh-CN.md', 'be933a66c1ec0c507e4c9f9a45e457e5c83b737b'),
+        ('.en', '.md', '734c8dcb03ea026f4e96842f5c38d1d86f88d1c6'),
+    ]:
+        name = 'formal-verification' + suffix
+        manuscript = (out.parent / 'original' / name).read_text(encoding='utf8')
+        data = manuscript.encode('utf8')
+        header = ('blob %d\0' % len(data)).encode('ascii')
+        check(hashlib.sha1(header + data).hexdigest() == blob, (name, 'pinned Git blob'))
+        source = read('report' + language + '.tex')
+        check(baseline + '/docs/verification/formal/' + name in source, (name, 'source link'))
+        check(re.findall(r'^## (\d+)\. ', manuscript, re.M) == [str(i) for i in range(1,17)], (name, 'sections'))
+        targets.append({s.replace('.zh-CN.md','.md') for s in re.findall(r'\]\(([^)]+)\)', manuscript)})
+        body = read('sections' + language + '.tex').replace(r'\_', '_')
+        for token in ['CoreSyntax IR','ProfilePlan','SEMANTIC_ONLY','PROTOTYPE — NOT CONTRACT','NOT_IMPLEMENTED']:
+            check(token in manuscript and token in body, (name, token))
+    check(targets[0] == targets[1], 'Different bilingual manuscript link targets')
+    print('PASS | source revision, 16 manuscript sections and bilingual reference targets')
+
+check_manuscript()

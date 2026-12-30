@@ -40,3 +40,14 @@ T5 / T6&\JSL{必收和必发的输入各有哪些？}{Which inputs must each dir
 T8&\JSL{错误出口是否也满足资源上限？}{Do error exits respect the budget?}&\JSL{逐分支对应关系和资源度量}{Branch correspondence and resource measures}\rowend
 \end{tabularx}\par\endgroup
 }
+
+% A concrete trace of the contract in section 12. Offsets count bytes from zero.
+\newcommand{\JSboundarycheck}{%
+\par\medskip\noindent\hd{\JSL{一个下标合法、读取越界的反例}{A valid index outside the parent}}\par\smallskip
+\noindent\JSL{取附录 B 的单字节长度格式。在偏移 1 开始读取 \texttt{01 02 AA BB}。缓冲区前面另有一个字节，总长为 5。只改变父区间的右端点。}{Use Appendix B's one-byte length. A five-byte buffer contains one prefix byte followed by \texttt{01 02 AA BB}. Start at offset 1 and vary only the parent end.}\par\smallskip
+\begingroup\JStable\small\noindent
+\begin{tabularx}{\linewidth}{P{22mm}P{34mm}Y}
+\hrow\JSth{\JSL{父区间}{Parent}}&\JSth{\JSL{可读值字节}{Available value}}&\JSth{\JSL{合同要求}{Required outcome}}\rowend
+$[1,5)$&\texttt{AA BB}&\JSL{成功。消费 4 字节，结束位置 $k=5$。}{Read four bytes and finish at $k=5$.}\rowend
+$[1,4)$&\texttt{AA}&\JSL{值截断。拒绝并恢复到 1，不读取 \texttt{BB}。}{Reject truncation. Restore position 1 without reading \texttt{BB}.}\rowend
+\end{tabularx}\par\endgroup}
