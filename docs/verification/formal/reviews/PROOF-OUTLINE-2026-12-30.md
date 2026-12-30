@@ -1,29 +1,48 @@
 # How do we establish correctness for Jiesheng Codec?
 
-**Brief · Method proposed for review**　[中文](PROOF-OUTLINE-2026-12-30.zh-CN.md) · [Project architecture](../../../design/repository/repository-architecture.md) · [Detailed plan #33](https://github.com/odango-chan/jiesheng-codec/blob/b6dae024b615f23ed3bcf33e2706a140f5c7f634/docs/verification/formal/formal-verification.md#assurance-layers)
+**Proposed method for review**　Derive expectations from the protocol. Use one Schema to show that the language can express the requirements together and that the actual declarations do so correctly. Then show that compilation, Rust execution and Python delivery preserve them.
 
-**Goal.** For every supported protocol edition, encoding rule and platform, users of the installed Python package should be able to call `load` to accept a valid supported Schema or reject invalid input as specified. Given sufficient budget, `decode` and `encode` must meet the receive and send requirements respectively. Errors and budget exhaustion must also follow the contract.
+**Working backwards, justify every observed result. Working forwards, account for every required behavior.**
 
-## How can one engine cover different protocols?
+## 1　What makes a call correct? (A0)
 
-Start from each standard and use the existing mapping to check sources, omissions and exclusions. Express the requirements in the actual Schema and interpret it through [Semantic Contracts](../../../design/schema/semantic-contracts.md). Establish properties of basic constructs, then use structural induction over [CoreSyntax](../../../design/generic-codec/grammar-coverage.md) to show that compositions preserve those properties when their premises hold.
+Fix the protocol edition, encoding rules and supported scope. Start with message tables, information element definitions and receive rules. Independently review ambiguities, omissions and exclusions. A Schema declares message structure and encoding and decoding rules. Reviewing only existing declarations would miss requirements omitted entirely.
 
-| Protocol | Question that tests the generic rules |
+| Public API | What must hold for every in-scope input given sufficient budget? |
 |---|---|
-| NAS · first target | When LV-E counts only the value, does consumption stop exactly before the next field? |
-| PFCP · future target | Do repeated children of a grouped IE finish within the parent boundary and return the cursor to the sibling? |
-| NGAP · future target | Under the selected PER rules, can an identifier select the open type while respecting alignment and boundaries? |
+| `load` | Every valid, supported Schema must load. Reject contradictory declarations or unsupported required semantics at the prescribed stage without publishing a partial plan. |
+| `decode` | Every message requiring acceptance must yield a permitted structured value and end at the exact bit or byte position. Reject, ignore or recover locally as prescribed, retaining required information. |
+| `encode` | Every required input value must yield a permitted byte string. Reject values forbidden for transmission. |
 
-Check composition premises at every occurrence and verify the requirements jointly in one Schema. If established, this shows that the Schema conforms and witnesses that the Language can express those requirements (A0–A2). **Reuse generic theorems where their premises hold. Check coverage and conformance independently for each protocol.** New behavior introduced by an encoding rule needs additional justification. The table poses questions and makes no claim of cross-protocol acceptance.
+If both encoder and decoder mistake a two-byte length for a one-byte length, short messages may still round-trip. A receiver may also have to tolerate representations a sender must never produce. Prove each direction independently against the protocol.
 
-## How does the argument reach users?
+## 2　How do we prove that fields compose into correct messages? (A1–A2)
 
-| Architecture boundary | Required correspondence |
+Consider a simplified message consisting of a one-byte length `L`, a value of `L` bytes and one mandatory trailing byte. Let `n` be the total size in bytes. The length and value occupy `1 + L` bytes, and the trailer occupies exactly one. **The length is valid if and only if `n − 1 − L = 1`.**
+
+| Input | Result derived from the rule |
 |---|---|
-| Load and compilation contracts (A3) | Preserve meaning and required metadata at each step from self-describing SchemaSource through CoreSyntax IR to ProfilePlan. |
-| Rust Core implementation (A4) | The pinned loader and execution code follow the contracts for values, bytes, consumption boundaries, errors and resource behavior. |
-| Public Python API ↔ private PyO3 binding ↔ Rust Core (A5) | Preserve values, presence, alternatives and error meaning across both conversions. Verify wheel provenance for each target platform and exercise the public API after installation. |
+| Decode `01 AA BB` | The value is `AA`, leaving exactly `BB` for the trailer. |
+| Decode `02 AA BB` | The value fits, but the trailer is missing. Reject the entire message. |
+| Encode value `AA` and trailer `BB` | Suppose an omitted length is derived from the value. The result is `01 AA BB`. An explicit `00` conflicts with the value size and must be rejected. |
 
-For example, suppose an omitted length must be derived and an explicit zero must be checked. If the binding converts both to zero, even a correct Rust implementation cannot recover the distinction. Limit the delivery claim to the scope supported by compatible evidence across all boundaries.
+**Generic rules (A1).** The core grammar (CoreSyntax) organizes declarations into a tree. Each node has specified inputs, outcomes and bounds. Use structural induction. First prove that primitive fields read and write the right bits, stay within bounds and end precisely. Assume each child satisfies its rules and show that each way of combining children preserves these properties.
 
-**Review question.** Where does the argument from protocol requirements to the installed Python package still need justification?
+- In sequences and nested structures, each exit must meet the next entry conditions. Here exactly one byte must remain. Restore the parent bounds and scope on exit from a child region.
+- A CHOICE needs sufficient information at the decision point to select its branch. A SEQUENCE OF needs a strictly decreasing measure, such as the remaining item count, and must stop at the prescribed boundary.
+
+**Actual declarations (A2).** Check the premises at every occurrence. Check the same Schema against each requirement for all applicable inputs and directions. If it supplies every required behavior and permits only authorized outcomes, it both conforms and demonstrates that the language can express the scope. A failed candidate rules out only that candidate.
+
+## 3　How does the argument reach the installed Python package? (A3–A5)
+
+| Boundary | Method |
+|---|---|
+| A3 Loading and compilation | From source declarations to the intermediate representation and then to the execution plan (ProfilePlan), show that every translation and optimization preserves send and receive rules, rejection conditions and required metadata. |
+| A4 Rust engine | Relate the pinned loader and executor step by step to the loading rules and plan semantics. Prove that every read, write, branch and budget charge is permitted, all paths terminate safely and calls requiring success succeed given sufficient budget. |
+| A5 Python delivery | Verify that conversions in both directions through the private PyO3 binding preserve values, field presence, selected alternatives and error meaning. For each Windows, macOS and Linux target, verify the wheel’s source, dependencies and build configuration, then test the public API after installation. |
+
+If Python passes both an omitted length and an explicit `00` as zero, Rust receives identical inputs but must succeed for one and reject the other. **This pair alone disproves correctness at the delivery boundary.**
+
+**Conditions for the conclusion.** Fix matching versions, input domains, delegation assumptions and per-call budgets. Each Python result must correspond to a Rust execution, then to behavior permitted by the plan and the Schema, and ultimately to an outcome allowed by the protocol or API. In the other direction, preserve all required behavior at every step. On failure, including budget exhaustion, check the first error, offset and budget consumed. Publish no partial result. Installation tests cover only the cases exercised.
+
+**Limits of reuse.** First check NAS lengths and field boundaries. Later, PFCP grouped information elements can reuse nesting and repetition proofs under the same premises. NGAP using PER needs additional proofs for open type selection and alignment. Review coverage independently for each protocol. The claim excludes higher-level procedures and the internals of external delegates.
