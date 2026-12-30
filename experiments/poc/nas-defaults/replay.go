@@ -279,6 +279,17 @@ func scopedReceive(m proto.Message)(proto.Message,string) {
  return clone,changed
 }
 func fixture(a *nas.Schema,path string){
+ neighbours,e:=os.Open(os.Getenv("NEIGHBOURS"));must(e);defer neighbours.Close()
+ good,e:=csv.NewReader(neighbours).ReadAll();must(e)
+ for _,row:=range good[1:]{
+    v,e:=hex.DecodeString(row[1]);must(e)
+    d,e:=a.Decode(v,nas.DecodeOptions{})
+    if e!=nil{fmt.Println("H-NEAR",row[0],diagnostic(e));continue}
+    clean,changed:=scopedReceive(d.Message)
+    if changed!=""||!proto.Equal(clean,d.Message)||reserved(d.Message.ProtoReflect())!=""{panic(row)}
+    out,why:=safeSend(a,clean)
+    fmt.Println("H-NEAR",row[0],bytes.Equal(out,v),why)
+ }
  f,e:=os.Open(path);must(e);defer f.Close()
  rows,e:=csv.NewReader(f).ReadAll();must(e)
  unwrap:=func(s string)[]byte{b,e:=hex.DecodeString(s);must(e);return b}

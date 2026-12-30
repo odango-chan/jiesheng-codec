@@ -110,3 +110,14 @@ with (out/'policy.csv').open('w',newline='') as fp:
         else:field='remote_ue_context_connected';sibling=unit(112,B('010b0108614065782e6e657400'))
         combined=v[:4]+sibling+v[4:] if name=='Ipv4v6ConnectionInformation' else v+sibling
         w.writerow([name,r['key'],v.hex(),combined.hex(),(v[:4]+sibling).hex(),field])
+
+# Exercise the policies with neighbouring defined keys and other outer roles.
+controls=[('op-delete',mo+unit(122,B('01000140'))),('op-keep',mo+unit(122,B('010001c0')))]
+for code,addr in [(0,b''),(4,b''),(1,bytes(4)),(2,bytes(8)),(5,bytes(6))]:
+    payload=B('0108614065782e6e6574')+byte(code)+addr
+    controls.append(('remote-'+str(code),B('2e0100da')+unit(118,byte(1,len(payload))+payload)))
+for v,tail in [(0,b''),(1,bytes(16)),(2,bytes(17))]:
+    controls.append(('ip-'+str(v),mo+unit(124,byte(3,3+len(tail),1,97,v<<3)+tail)))
+with (out/'neighbours.csv').open('w',newline='') as fp:
+    w=csv.writer(fp);w.writerow(['key','wire'])
+    for name,v in controls:w.writerow([name,v.hex()])

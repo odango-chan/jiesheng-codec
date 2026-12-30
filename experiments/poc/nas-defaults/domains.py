@@ -86,7 +86,7 @@ extend google.protobuf.FileOptions { repeated Domain DOMAIN = 58207; }
 def single(values):
     if len(values)!=1:raise ValueError(str(values))
     return next(iter(values))
-def derive(fields,rules,lib,c,n,out):
+def derive(fields,rules,lib,c,n,out,check=True):
     by={f.containing_type.full_name:f.containing_type for f in fields.values()}
     groups={m.name+'.'+g.name:g for m in by.values() for g in m.oneofs if len(g.fields)>1}
     domain={}
@@ -161,7 +161,37 @@ def derive(fields,rules,lib,c,n,out):
         counts[reason]+=1
         proof.append([name,reason,source.removeprefix(P)+'.'+key,a.type,a.code_kind,a.otherwise or '',int(a.embedded),len(g.fields),len(codes)])
     assert len(plan)==154
+    if not check:return plan
     print('H-PLAN',counts,len(plan))
+    from types import SimpleNamespace
+    for fault in ['enum','residual','guard','width','wire','duplicate','missing','code-kind']:
+        rows=[lib.Domain.FromString(x.SerializeToString()) for x in domain.values()]
+        v={a.group.split('.')[0]:a for a in rows}
+        rr=[type(r).FromString(r.SerializeToString()) for r in rules]
+        if fault=='enum':v['Non3gppDevice'].type='QosFlowParameterIdentifier'
+        if fault=='residual':v['QosFlowParameter'].otherwise=3
+        if fault=='duplicate':rows.append(rows[0])
+        if fault=='missing':rows.remove(v['N3qaiParameter'])
+        if fault=='code-kind':v['AdditionalParameter'].code_kind='MISSING_DOMAIN'
+        for r in rr:
+            if fault=='wire' and r.element_layout.element_message==P+'PacketFilterComponent':
+                r.element_layout.steps[0].octets=2
+            if fault=='width' and r.id=='R-EPCO-CONTAINER-LENGTH-WIDTH':
+                r.length_width.cases[0].discriminator_field='length'
+            if fault=='guard' and r.id=='R-TYPE-6-IE-CONTAINER-VARIANT':
+                r.condition.bindings[0].expression.operand.field.field='length'
+        fake=SimpleNamespace(Domain=lib.Domain,DOMAIN=lib.DOMAIN,DESCRIPTOR=SimpleNamespace(GetOptions=lambda:SimpleNamespace(Extensions={lib.DOMAIN:rows})))
+        try:derive(fields,rr,fake,c,n,out,False)
+        except (AssertionError,ValueError) as e:print('H-NEG',fault,type(e).__name__)
+        else:raise RuntimeError(fault)
+    # Distinguish a valid but wrong assignment from a malformed contract.
+    bad=[lib.Domain.FromString(x.SerializeToString()) for x in domain.values()]
+    next(a for a in bad if a.group.startswith('MulticastMbsSessionInformation.')).type='MbsOperation'
+    fake.DESCRIPTOR.GetOptions=lambda:SimpleNamespace(Extensions={lib.DOMAIN:bad})
+    swapped=derive(fields,rules,fake,c,n,out,False)
+    diff=[k for k in plan if plan[k]!=swapped[k]]
+    assert len(diff)==3
+    print('H-WRONG-ENUM',len(diff))
     rows=[['choice','evidence','resolved','enum_contract','v8_kind','fallback_tag','embedded','members','case_options']]+proof
     with (out/'sources.csv').open('w',newline='') as fp:csv.writer(fp,lineterminator='\n').writerows(rows)
     for row in rows:print('H-SOURCE',','.join(map(str,row)))
