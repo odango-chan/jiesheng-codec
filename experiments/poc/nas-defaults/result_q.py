@@ -25,10 +25,13 @@ def verify(log, active):
     assert seen==changes
     if active:
         expected=Counter(r['wire'] for r in rows)
-        for r in read('../../docs/validation/nas/n-o-policy-adjudication.csv'):
-            if r['disposition']=='COUNT_CONTRADICTION' and r['wire_hex'].endswith('503f'):
-                expected[r['wire_hex']]+=1
-        assert sum(expected.values())==398 and seen==expected, (seen-expected,expected-seen)
+        # Ten suffixes span the full count grid. Five were absent from L/P deltas.
+        for header in ('2e0101c9','2e0100cb'):
+            for op in (0xc0,0xd0):
+                for count in range(1,16):
+                    for tail in ('503f','0101','0141','0181','ff3f'):
+                        expected[header+'7a0006010003'+format(op+count,'02x')+tail]+=1
+        assert sum(expected.values())==638 and seen==expected, (list((seen-expected).items())[:2],list((expected-seen).items())[:2])
     else:
         assert not seen
 

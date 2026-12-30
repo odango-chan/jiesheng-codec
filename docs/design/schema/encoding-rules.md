@@ -133,3 +133,9 @@ Candidate contract: indicator 1 is equivalent to address presence; do not apply 
 Assume one trusted parent end and disjoint key classes. A unit has a key, length and value. Resolve the direction at the use site. Determine membership before selecting the length width. Accept a transition to the second list only on positive membership evidence. Reject a known first-list key after that transition. For an unclassified key, require a common bounded frame across all remaining interpretations. When the profile permits skipping, keep the raw span and leave the phase unchanged. Otherwise stop without committing a partial unit.
 
 A one-octet length may belong to either list. A zero-length value still consumes its header. For example, a unit of the second list with an empty value followed by a first-list key violates order even when both use the same width. Charge each header and value once. Keep local phase and cursor changes tentative until both extent and disposition are known. See [semantic contracts](semantic-contracts.md).
+
+## 9. Recovery scope after dispatch (PROPOSED)
+
+After §8 has located a unit, consult the rule for the selected type and direction. Distinguish four actions. Keep a valid value. Keep an indicator while ignoring its contents. Discard a bounded embedded message. Omit the enclosing optional occurrence on an applicable syntax fault. Each action needs separate evidence. An unsupported key with a defined skip rule differs from a supported key carrying malformed data.
+
+For an ignored embedded message, continue with the next unit in the same list. Check that unit independently. A malformed successor can invalidate the pending enclosing value. A length extending beyond the parent cannot borrow from the next occurrence. See [error selection](semantic-contracts.md) and the [two-fault examples](../../validation/nas/nas-schema-mapping.md#p-q-audit).

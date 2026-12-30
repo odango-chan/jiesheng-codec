@@ -15,7 +15,7 @@ func numberQ(s string)int{x,e:=strconv.Atoi(s);must(e);return x}
 func joinQ(a,b []byte)[]byte{return append(bytes.Clone(a),b...)}
 
 // Structural eligibility of this finite experiment only. Outside it use P.
-// Includes the 60 count contradictions without an L/P diagnostic delta.
+// Includes the 300 count contradictions without an L/P diagnostic delta.
 func eligibleQ(w []byte)int{
     if len(w)<11{return 0}
     if bytes.HasPrefix(w,bytesQ("7e0042010171")) && boundO(w,5)==len(w) &&
