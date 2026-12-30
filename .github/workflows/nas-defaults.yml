@@ -256,6 +256,15 @@ jobs:
           JOINT=1 JOINTFILE=../M/gen/ladn-runtime.csv ../m-policy ../T/gen/policy.pb ../T/gen/policy.pb ../corpus/testdata/nas-codec/samples.csv > ../ladn-runtime.log
           grep '^LADN-RUNTIME ' ../ladn-runtime.log
           test "$(grep -c '^LADN-RUNTIME ' ../ladn-runtime.log)" -eq 24
+          /usr/bin/python3 -u "../../$P/ladn_cap.py"
+          go build -overlay=../T/gen/cap.json -o ../m-cap ./cmd/comparew
+          JOINT=1 JOINTFILE=../M/gen/ladn-runtime.csv ../m-cap ../T/gen/policy.pb ../T/gen/policy.pb ../corpus/testdata/nas-codec/samples.csv > ../ladn-cap.log
+          grep -E '^LADN-(RUNTIME|SEND) ' ../ladn-cap.log
+          test "$(grep -c '^LADN-RUNTIME .* MATCH ' ../ladn-cap.log)" -eq 24
+          grep -q '^LADN-SEND ninth INVALID_LENGTH/' ../ladn-cap.log
+          DELTA=compare ../m-cap ../T/gen/policy.pb ../T/gen/policy.pb "${args[@]}" > ../cap-regression.log
+          grep '^N-OBS ' ../cap-regression.log | sed 's/^N-OBS /N-PROBE /' > ../cap-differences.log
+          /usr/bin/python3 "../../$P/check_n_ledger.py" ../M/facts.in ../cap-differences.log ../../docs/validation/nas
           for kind in J; do
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
@@ -337,6 +346,8 @@ jobs:
             trial/combined.log
             trial/differences.log
             trial/ladn-runtime.log
+            trial/ladn-cap.log
+            trial/cap-regression.log
             trial/pairs.log
             trial/paired.log
             trial/*.policy

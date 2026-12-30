@@ -226,6 +226,16 @@ func main() {
                lm:=first.Get(child).Message()
                count:=lm.Get(lm.Descriptor().Fields().ByName("ladns")).List().Len()
                observed=fmt.Sprintf("keep=%d;sibling=4",count)
+                 if row[1]=="8" {
+                   clone:=proto.Clone(dec.Message)
+                   cm:=clone.ProtoReflect()
+                   ce:=cm.Get(field).Message().Get(container.Descriptor().Fields().ByName("entries")).List().Get(0).Message()
+                   cl:=ce.Get(child).Message()
+                   ll:=cl.Mutable(lm.Descriptor().Fields().ByName("ladns")).List()
+                   ll.Append(ll.Get(0))
+                   _,why:=enc(a,cm.Descriptor().FullName(),marshal(clone))
+                   fmt.Println("LADN-SEND ninth",why)
+                 }
              }
            }
          }
