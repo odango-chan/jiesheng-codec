@@ -19,3 +19,19 @@ for fd in ds.file:
             f.options.Extensions[n.nas].ParseFromString(bytes.fromhex(fields.pop(k)))
 assert not fields
 (out/'go.pb').write_bytes(ds.SerializeToString(deterministic=True))
+
+# Independent counterfactual. Never feed this descriptor back to the G equality test.
+if sys.argv[-1]=='G':
+    changed=set()
+    for fd in ds.file:
+        if fd.name not in files: continue
+        for m in fd.message_type:
+            for fld in m.field:
+                key=m.name+'.'+fld.name
+                if key not in ('AlternativeNssai.entries','SorCmci.rules'): continue
+                opt=fld.options.Extensions[n.nas]
+                assert opt.repetition==n.NAS_IE_REPETITION_REPEATED_REQUIRED
+                opt.repetition=n.NAS_IE_REPETITION_REPEATED_OPTIONAL
+                changed.add(key)
+    assert len(changed)==2
+    (out/'relax.pb').write_bytes(ds.SerializeToString(deterministic=True))

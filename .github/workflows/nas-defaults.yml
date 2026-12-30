@@ -90,3 +90,8 @@ jobs:
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
           done
+      - name: Isolate two list domains outside equivalence
+        run: |
+          cd trial/reference
+          ../comparew ../G/gen/relax.pb ../G/gen/relax.pb ../corpus/testdata/nas-codec/samples.csv > ../relax.log
+          grep -E '^(ALT |SOR |CLEAR |REPLAY )' ../relax.log

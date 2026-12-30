@@ -273,6 +273,23 @@ def inspect(out):
             w.writerow(rec)
             print('REGROW',','.join(map(str,rec)))
     print('REGISTRY',len(names),len(edges),len(set((a,z) for a,p,z in edges)),sum(map(len,direct.values())),Counter(labels[r] for r in names if not direct[r]))
+    assert len(edges)==300 and len(set((a,z) for a,p,z in edges))==291
+    roots={rid for rid in names if direct[rid] or owners[rid]}
+    assert len(roots)==819 and roots|{t for r,p,t in edges if r in roots}==set(names)
+    for rid in names:
+        reduced=set(names)-{rid}
+        assert not roots.issubset(reduced) or any(r in reduced and t not in reduced for r,p,t in edges)
+    assert sum(len(x) for x in direct.values())==858
+    print('CLOSURE missing-row witnesses',len(names))
+    # Same PB type and same kind cannot detect a misplaced external contract.
+    field=fields['Abba#1']
+    r=Resolve()
+    original=sites['Abba#1']
+    sites['Abba#1']=rank['D_TMGI']
+    _,wrong=r(field.GetOptions(),c,field)
+    sites['Abba#1']=original
+    assert wrong['delegate']!=n.NasFieldMetadata.FromString(bytes.fromhex(norm[field.full_name])).delegation_rule_id
+    print('SWAP Abba#1',wrong['delegate'])
     assert len(edges)==300
     (out/'keymap.json').write_text(json.dumps(rank,sort_keys=True))
 
