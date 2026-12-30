@@ -39,3 +39,11 @@ for mode in ('decode','encode'):
     src=src[:j]+'\n if '+guard+' && '+clause+' { continue }\n'+src[j:]
 replace(file,src)
 snapshot('prefix')
+# Independently supply the missing coordinates in the first trailer segment.
+for mode in ['go','necessary6']:
+    ds=FileDescriptorSet.FromString((gen/(mode+'.pb')).read_bytes())
+    field,=[f for fd in ds.file for m in fd.message_type if m.name=='QosRule' for f in m.field if f.name=='qos_rule_precedence']
+    meta=field.options.Extensions[n.nas]
+    assert not meta.HasField('bit_width')
+    meta.bit_octet,meta.bit_msb,meta.bit_width=1,8,8
+    (gen/(mode+'Coord.pb')).write_bytes(ds.SerializeToString())

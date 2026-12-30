@@ -163,5 +163,4 @@ for k,key,wire in list(csv.reader((out/'i.csv').open()))[1:]:
     rows.append([k,key,wire,before,state,val.hex()])
 print('I-EFFECT',counts)
 with (out/'tails.csv').open('w',newline='') as fp:csv.writer(fp,lineterminator='\n').writerows(rows)
-for r in rows:
-    if r[0]!='tail' or r[1].split('-')[2]=='0':print('I-TAIL',','.join(r))
+for r in rows:print('I-TAIL',','.join(r))

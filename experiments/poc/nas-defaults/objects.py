@@ -154,7 +154,9 @@ def derive(fields,rules,lib,c,n,out,check=True):
         members={f.number for f in g.fields}
         rows={r.member:r.key for r in a.rows}
         assert set(rows)<=members and len(rows)==len(a.rows)==len(set(rows.values()))
-        assert all(x<=65535 for x in rows.values())
+        if rows:
+            bits=8 if key=='$octet' else 16 if name=='AdditionalParameter.value' else 8
+            assert all(x<1<<bits for x in rows.values())
         if a.type:
             assert set(rows.values())<=set(by[source].fields_by_name[key].enum_type.values_by_number)
         codes=set();other=[]
@@ -190,7 +192,7 @@ def derive(fields,rules,lib,c,n,out,check=True):
         if fault=='lost':del t[0]
         if fault=='duplicate-tag':t[0].member=t[1].member
         if fault=='otherwise':t[0].member=99
-        if fault=='overflow':t[0].key=65536
+        if fault=='overflow':t[0].key=256
         if fault=='enum':v['QosFlowParameter'].rows[0].key=222
         if fault=='swap':t[0].key,t[1].key=t[1].key,t[0].key
         fake=SimpleNamespace(Domain=lib.Domain,DOMAIN=lib.DOMAIN,DESCRIPTOR=SimpleNamespace(GetOptions=lambda:SimpleNamespace(Extensions={lib.DOMAIN:rows})))

@@ -115,10 +115,10 @@ jobs:
           /usr/bin/python3 -u "../../$P/overlay_i.py"
           for variant in anchor prefix; do go build -overlay="../I/gen/$variant.json" -o "../$variant" ./cmd/comparew; done
           for engine in comparew anchor prefix; do
-            for rules in go necessary6; do
+            for rules in go necessary6 goCoord necessary6Coord; do
               echo "I-INTERVENTION $engine $rules"
               JOINT=1 JOINTFILE=../I/gen/i.csv "../$engine" "../I/gen/$rules.pb" "../I/gen/$rules.pb" ../corpus/testdata/nas-codec/samples.csv > "../$engine-$rules.log"
-              grep -E '^(OBS tail U-0-0-(nil|01|0101) |OBS q-edge U-010003c00101 |JOINT-RG)' "../$engine-$rules.log"
+              grep -E '^(I-DETAIL|OBS tail U-0-0-(nil|01|0101) |OBS q-edge U-010003c00101 |JOINT-RG)' "../$engine-$rules.log"
             done
           done
           git diff --exit-code -- decode.go encode.go placement_segment.go
@@ -209,6 +209,7 @@ jobs:
             trial/probes.log
             trial/i.log
             trial/*-necessary6.log
+            trial/*Coord.log
             trial/anchor-go.log
             trial/prefix-go.log
             trial/I/gen/*.csv
