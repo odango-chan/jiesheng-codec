@@ -44,13 +44,14 @@ jobs:
             trial/**/*.proto
             trial/**/*.pyi
             trial/**/bits.json
+            trial/**/keymap.json
             trial/*/decl.csv
       - name: Python definitions
         if: always() && hashFiles('trial/Y/gen/bits.json') != ''
-        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py YK
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py XYZK
       - name: Buf definitions
         if: always() && hashFiles('trial/Y/gen/bits.json') != ''
-        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf K
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf KYZX
       - name: Project candidate options into the historical v8 reference contract
         run: |
           for kind in X Y Z K; do /usr/bin/python3 -u "$P/project.py" trial "$kind"; done
