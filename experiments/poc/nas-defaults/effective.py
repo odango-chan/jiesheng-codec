@@ -8,7 +8,7 @@ sys.path.insert(0,str(out))
 import nas_5gsm_ies_pb2 as pb
 B=bytes.fromhex
 groups={r['choice'].split('.')[0] for r in csv.DictReader((out/'sources.csv').open())}
-policy=Path(__file__).with_name('actions.csv')
+policy=root/'J/gen/actions.csv'
 actions={}
 for row in csv.DictReader(policy.open()):
     k=(row['group'],row['domain'])
@@ -163,4 +163,4 @@ for k,key,wire in list(csv.reader((out/'i.csv').open()))[1:]:
     rows.append([k,key,wire,before,state,val.hex()])
 print('I-EFFECT',counts)
 with (out/'tails.csv').open('w',newline='') as fp:csv.writer(fp,lineterminator='\n').writerows(rows)
-for r in rows:print('I-TAIL',','.join(r))
+assert len(rows)==793

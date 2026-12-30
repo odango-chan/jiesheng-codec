@@ -51,6 +51,8 @@ jobs:
           /usr/bin/python3 -u "$P/project.py" trial H
           /usr/bin/python3 -u "$P/objects.py" trial
           /usr/bin/python3 -u "$P/project.py" trial I
+          /usr/bin/python3 -u "$P/unified.py" trial
+          /usr/bin/python3 -u "$P/project.py" trial J
       - name: Publish declarations and stubs
         if: always() && hashFiles('trial/G/gen/bits.json') != ''
         uses: actions/upload-artifact@v6
@@ -61,7 +63,9 @@ jobs:
             trial/H/*.in
             trial/H/gen/sources.csv
             trial/I/*.in
+            trial/J/*.in
             trial/I/gen/*.csv
+            trial/J/gen/*.csv
             trial/G/gen/registry.csv
             trial/G/gen/*.csv
             trial/**/*.proto
@@ -71,12 +75,12 @@ jobs:
             trial/*/decl.csv
       - name: Python definitions
         if: success()
-        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py I
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial py J
       - name: Verify navigation from generated group index
         run: /usr/bin/python3 -u "$P/h_nav.py" trial
       - name: Buf definitions
         if: success()
-        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf I
+        run: /usr/bin/python3 -u "$P/relation_lsp.py" trial buf J
       - name: Check 94 declarations against G and exercise local domains
         run: /usr/bin/python3 -u "$P/list_domains.py" trial
       - uses: actions/checkout@v5
@@ -106,10 +110,10 @@ jobs:
           gofmt -w cmd/comparew/main.go
           go version
           go build -o ../comparew ./cmd/comparew
-          JOINT=1 JOINTFILE=../G/gen/joint-probes.csv ../comparew ../R/gen/all.pb ../I/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../probes.log
+          JOINT=1 JOINTFILE=../G/gen/joint-probes.csv ../comparew ../R/gen/all.pb ../J/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../probes.log
           grep '^JOINT-RG' ../probes.log
           /usr/bin/python3 -u "../../$P/trial_i.py" ..
-          JOINT=1 JOINTFILE=../I/gen/i.csv ../comparew ../R/gen/all.pb ../I/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../i.log
+          JOINT=1 JOINTFILE=../I/gen/i.csv ../comparew ../R/gen/all.pb ../J/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../i.log
           grep -E '^(OBS (tail U-0-[01]-|aa-edge U-|q-edge U-)|I-|JOINT-RG)' ../i.log
           /usr/bin/python3 -u "../../$P/effective.py" ..
           /usr/bin/python3 -u "../../$P/overlay_i.py"
@@ -135,17 +139,17 @@ jobs:
           done
           /usr/bin/python3 -u "../../$P/verdict.py" ..
           /usr/bin/python3 -u "../../$P/open_rows.py" ..
-          JOINT=1 JOINTFILE=../H/gen/open.csv ../comparew ../R/gen/all.pb ../I/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../open.log
+          JOINT=1 JOINTFILE=../H/gen/open.csv ../comparew ../R/gen/all.pb ../J/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../open.log
           grep '^JOINT-RG' ../open.log
           awk '/^OBS /{split($4,a,"/");print $2,a[1]}' ../open.log | sort | uniq -c
           grep -E '^OBS (t6-control|aa-inline|ep-ctrl|ep-[UD] (35|36|65) )' ../open.log
           grep -q '^OBS aa-inline 160 exact' ../open.log
           grep -q '^OBS aa-inline 161 exact' ../open.log
-          for kind in G H I; do
+          for kind in G H I J; do
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
           done
-          NEIGHBOURS=../H/gen/neighbours.csv POLICY=../H/gen/policy.csv ../comparew ../R/gen/all.pb ../I/gen/go.pb ../corpus/testdata/nas-codec/samples.csv | tee ../policy.log
+          NEIGHBOURS=../H/gen/neighbours.csv POLICY=../H/gen/policy.csv ../comparew ../R/gen/all.pb ../J/gen/go.pb ../corpus/testdata/nas-codec/samples.csv | tee ../policy.log
           test "$(grep -c '^H-FIX ' ../policy.log)" -eq 30
           grep -q '^H-NEAR op-keep MISSING_MANDATORY' ../policy.log
           test "$(grep -c '^H-NEAR .* true' ../policy.log)" -ge 9
@@ -214,10 +218,11 @@ jobs:
             trial/anchor-go.log
             trial/prefix-go.log
             trial/I/gen/*.csv
+            trial/J/gen/*.csv
             trial/necessary.log
             trial/tx.log
             trial/disposition.csv
             trial/open.log
             trial/policy.log
             trial/H/gen/*.csv
-            trial/I/gen/open_navigation.py
+            trial/J/gen/open_navigation.py

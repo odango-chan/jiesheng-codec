@@ -94,7 +94,8 @@ def derive(fields,rules,lib,c,n,out,check=True):
     for a in lib.DESCRIPTOR.GetOptions().Extensions[lib.DOMAIN]:
         assert a.group in groups and a.group not in domain
         domain[a.group]=a
-    assert len(domain)==9 and len(groups)==35
+    unified=out.parent.name=='J'
+    assert len(domain)==(13 if unified else 9) and len(groups)==35
     parents=defaultdict(set)
     for f in fields.values():
         if f.message_type:parents[f.message_type.full_name].add(f.containing_type.full_name)
@@ -110,6 +111,13 @@ def derive(fields,rules,lib,c,n,out,check=True):
                     and b.presence_relation==n.NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
                     and b.scope==n.NAS_CONDITION_SCOPE_BOTH):
                     equal[key]=op.integer_values[0]
+                if (unified and op.operator==n.NAS_CONDITION_OPERATOR_IN and len(op.enum_values)==1
+                    and not op.integer_values and op.kind==n.NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+                    and b.presence_relation==n.NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
+                    and b.scope==n.NAS_CONDITION_SCOPE_BOTH and key[0] in by
+                    and key[0] in (P+'Type6IeContainerEntry',P+'LpWuspsAssistanceInformationType')):
+                    t=by[op.field.message or key[0]].fields_by_name[op.field.field].enum_type
+                    equal[key]=t.values_by_name[op.enum_values[0]].number
             elif e.WhichOneof('node')=='all_of':parts=list(e.all_of.operands)
             else:continue
             reads[key]={(x.operand.field.message or key[0],x.operand.field.field) for x in parts if x.WhichOneof('node')=='operand' and x.operand.kind==n.NAS_CONDITION_OPERAND_KIND_FIELD_VALUE}
@@ -205,6 +213,9 @@ def derive(fields,rules,lib,c,n,out,check=True):
             print('I-SWAP two differences')
     with (out/'sources.csv').open('w',newline='') as fp:
         csv.writer(fp,lineterminator='\n').writerows([['choice','evidence','resolved','enum_contract','fallback_tag','embedded','members','rows']]+proof)
+    if unified:
+        from unified import verify
+        verify(groups,domain,fields,keys,facts,plan,out)
     from legacy_v8 import project,KIND
     audit=[['choice','tag','member','selector','wire_key','source','v8_kind']]+[r+[KIND[r[0]]] for r in facts if r[0] in KIND]
     assert len(audit)==58 and sum(r[5]=='set' for r in facts)==53
