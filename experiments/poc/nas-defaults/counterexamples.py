@@ -76,3 +76,40 @@ for row in cases:
 assert len(rows)==59
 for row in rows:print('M-RX',','.join(row))
 with (gen/'rx.csv').open('w',newline='') as fp:csv.writer(fp,lineterminator='\n').writerows(rows)
+
+# NSSRG association by HPLMN key, with a separate namespace for unmapped values.
+def resolve(key):
+    if len(key) in (1,4):return ('local',key)
+    if len(key)==2:return ('mapped',key[1:])
+    if len(key) in (5,8):return ('mapped',key[4:])
+    raise ValueError('reserved')
+def quotas(wire):
+    r=b.Region(wire);seen={}
+    while r:
+        rec=r.child(1)
+        key=resolve(rec.child(1).rest())
+        if not rec:raise ValueError('empty')
+        old=seen.get(key,b'')
+        seen[key]=old+rec.take(min(len(rec),16-len(old)))
+        rec.rest()
+    return seen
+def pair(k,v):return b.lv(b.lv(B(k))+v)
+v=quotas(pair('0102',bytes(range(15)))+pair('0304050602',B('eeff'))+pair('02',B('22'))+pair('0102030402010203',B('33'))+pair('02010203',B('44')))
+assert v=={('mapped',B('02')):bytes(range(15))+B('ee'),('local',B('02')):B('22'),('mapped',B('02010203')):B('33'),('local',B('02010203')):B('44')}
+for n in range(256):
+    try:resolve(bytes(n))
+    except ValueError:assert n not in (1,2,4,5,8)
+    else:assert n in (1,2,4,5,8)
+print('M-MAPPED',len(v),256)
+# PCO framing. Wide-length membership does not decide list membership.
+wide={35,36,48,49,50,65,81,86};up={65,81,86}
+def widths(x,u):return 2 if x in (up if u else wide) else 1
+assert widths(1,True)==1 and 1 not in wide
+assert sum(widths(k,True)!=widths(k,False) for k in range(65536))==5
+for uplink in [False,True]:
+    r=b.Region(B('0001000023')+bytes(widths(35,uplink))+B('00410000'))
+    for expected in [1,35,65]:
+        assert r.num(2)==expected
+        assert not r.child(widths(expected,uplink))
+    r.end()
+print('M-PCO',65536,5)

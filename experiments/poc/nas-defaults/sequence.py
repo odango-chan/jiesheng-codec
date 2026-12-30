@@ -38,6 +38,7 @@ if mode=='migrate':
         removed.append(m[0]);return ''
     write_registry(M,re.sub(r'^  rules \{\n[\s\S]*?^  \}\n',strip,read_registry(L),flags=re.M))
     assert len(removed)==205
+    print('M-PROSE',sum(len(l.encode()) for b in removed for l in b.splitlines(keepends=True) if re.match(r'^\s*(summary|spec_ref|notes|readiness_note):',l)))
     compile_j(M)
 sys.path.insert(0,str((T if mode=='verify' else M)/'gen'))
 from nascodec.v1 import nas_options_pb2 as n
@@ -264,6 +265,9 @@ def verify():
         if x.get(k)!=y.get(k):
             print('M-DIFFSTEP',k,str([v for v in x.get(k,[]) if v not in y.get(k,[])])[:450],str([v for v in y.get(k,[]) if v not in x.get(k,[])])[:450])
     assert x==y and len(x)==205 and sum(map(len,x.values()))==905
+    def tree(steps):
+        return [(kind(s),s.field,s.condition_rule_id,tree(s.steps)) for s in steps]
+    assert all(tree(old[k].element_layout.steps)==tree(new[k].element_layout.steps) for k in x)
     assert all(old[k].readiness==new[k].readiness for k in x)
     def get(d,k):return json.loads((d/'gen'/k).read_text())
     norm=get(T,'norm.json')

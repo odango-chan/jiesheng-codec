@@ -11,6 +11,11 @@ changed=[]
 for fd in ds.file:
     for m in fd.message_type:
         for f in m.field:
+            if (m.name,f.name)==('QosRule','qos_flow_identifier'):
+                a=f.options.Extensions[n.nas]
+                assert a.value_min==1
+                a.value_min=0
+                changed.append(f.name)
             if (m.name,f.name)==('ExtendedCagInformationListEntry','length_of_cag_id_list'):
                 a=f.options.Extensions[n.nas]
                 assert a.value_min==4
@@ -22,7 +27,7 @@ for fd in ds.file:
                 for b in r.condition.bindings:
                     b.presence_relation=n.NAS_CONDITION_PRESENCE_RELATION_NECESSARY_ONLY
                     changed.append(b.field.field)
-assert len(changed)==4
+assert len(changed)==5
 (gen/'policy.pb').write_bytes(ds.SerializeToString())
 for mode in ('decode','encode'):
     name=mode+'.go'
@@ -60,6 +65,22 @@ for mode in ('decode','encode'):
                 return &Error{Code:ErrInvalidLength,Field:step.Field,Offset:d.cursor,Message:"ordinary CAG stride or empty entry"}
             }
 '''+s[ix:]
+    # Numeric direction enum verified against the loaded schema below.
+    assert n.NAS_MESSAGE_DIRECTION_NETWORK_TO_MS==2 and n.NAS_MESSAGE_DIRECTION_MS_TO_NETWORK==1
+    token='if err := s.setScalar(msg, f.Desc, v)' if mode=='decode' else 'if err := validateScalarRange(f, v)'
+    begin=s.index('case layoutStepField:',s.index('func (s *Schema) '+mode+'LayoutStepsMode'))
+    ix=s.index(token,begin)
+    deny='return '+('false,' if mode=='encode' else '')+'&Error{Code:ErrInvalidLength,Field:step.Field,Offset:-1,Message:"invalid QoS value"}'
+    check='''
+        if md.Name()=="QosRule" {
+            if step.Field=="qos_rule_precedence" && v==80 {DENY}
+            if ctx.direction==2 {
+                if step.Field=="segregation" {v=0}
+                TX
+            }
+        }
+    '''.replace('TX','if (step.Field=="qos_rule_identifier" || step.Field=="qos_flow_identifier") && v==0 {DENY}' if mode=='encode' else '').replace('DENY',deny)
+    s=s[:ix]+check+s[ix:]
     target=gen/('policy_'+name);target.write_text(s)
     changes['Replace'][k]=str(target)
 (gen/'policy.json').write_text(json.dumps(changes))

@@ -210,6 +210,8 @@ jobs:
           DELTA=record ../rel ../L/gen/width.pb ../L/gen/width.pb "${args[@]}" > ../ml.log
           DELTA=compare ../rel ../T/gen/width.pb ../T/gen/width.pb "${args[@]}" > ../mt.log
           grep '^L-DIFF' ../mt.log | sed 's/L-DIFF/M-DIFF/'
+          test "$(grep -c '^L-DIFF' ../mt.log)" -eq 8
+          if grep -E 'diagDiff|encDiff|valueDiff' ../mt.log; then exit 1; fi
           /usr/bin/python3 -u "../../$P/policy_m.py"
           go build -overlay=../T/gen/policy.json -o ../m-policy ./cmd/comparew
           for file in ../I/gen/i.csv ../J/gen/frames.csv; do
