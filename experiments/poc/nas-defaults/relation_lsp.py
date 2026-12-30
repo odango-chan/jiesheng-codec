@@ -103,7 +103,7 @@ def py(root,k):
         if result!='hit' and counts[typ+'-'+result]<2: print('MISS',k,typ,v,result)
         counts[typ+'-'+result]+=1
     c.close()
-    print('LSP',k,'pyright',dict(counts),flush=True)
+    print('LSP',root.name,'pyright',dict(counts),flush=True)
     assert counts['class-hit']==461 and counts['field-hit']==1929 and counts['shim-hit']==1
 
 def buf(root,k):
@@ -144,12 +144,16 @@ def buf(root,k):
                 if k=='Z' and '(NAS.BIND)' in line:
                     for hit in re.finditer(r'(?:\.| )((?:key|source))(?:: | = )',line):
                         exact('binding',hit,lib,'message Binding {')
+            for option in re.finditer(r'\(wirep\.(\w+)\)',line):
+                target=path/'wire_p.proto'
+                idx,=[j for j,ln in enumerate(cache[target]) if ' '+option[1]+' = 583' in ln]
+                test('wirep',option.start(1),option[1],target,idx)
             public=re.search(r'\((BITS|WIRE|SIZE)\)',line)
             if public:
                 lib=path/'nas_scalar.proto'
                 test('public',public.start(1),public[1],lib)
                 if k in 'XYZKGHIJLM':
-                    for param in re.compile(r'(?:\.| )([a-z]\w*)(?:: | = )').finditer(line.split(', (NAS.')[0],public.end()):
+                    for param in re.compile(r'(?:\.| )([a-z]\w*)(?:: | = )').finditer(line.split(', (NAS.')[0].split(', (wirep.')[0],public.end()):
                         exact('parameter',param,lib,'message Size {' if public[1]=='SIZE' else 'message WireSpec {')
                 else:
                     for param in re.finditer(r'\b([a-z]\w*): ',line):
@@ -179,7 +183,8 @@ def buf(root,k):
             if m: exact('row',m,lib,'  enum Key {')
         assert counts['row-hit']==(618 if k=='M' else 823 if k=='L' else 833) and counts['symbol-hit']==0
     c.close()
-    print('LSP',k,'buf',dict(counts),flush=True)
+    print('LSP',root.name,'buf',dict(counts),flush=True)
+    if root.name=='typed-p':assert counts['wirep-hit']==17,counts
     if k=='K': assert counts['symbol-hit']==119 and counts['default-hit']==4
     if k in 'YZ': assert counts['symbol-hit']==101 and counts['default-hit']==4
     if k=='V': assert counts['public-hit']==446 and counts['select-hit']>0
@@ -188,3 +193,5 @@ def buf(root,k):
 if __name__=='__main__':
     for k in (sys.argv[3] if len(sys.argv)>3 else ('RABC' if sys.argv[2]=='py' else 'ABC')):
         globals()[sys.argv[2]](Path(sys.argv[1]).resolve()/k,k)
+        if k=='M':
+            globals()[sys.argv[2]](Path(sys.argv[1]).resolve()/'typed-p',k)

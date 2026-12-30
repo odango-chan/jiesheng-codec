@@ -13,13 +13,25 @@ shutil.copytree(src/'schema',root)
 shutil.copytree(src/'nascodec',dst/'nascodec')
 shutil.copyfile(home/'wire_p.proto',root/'wire_p.proto')
 rows=list(csv.DictReader((home/'epco_n.csv').open()))
-def item(r):
-    def width(d):return {1:'U8',2:'U16'}[int(r[d+'_octets'])]
-    def assigned(d):return {'assigned':'true','reserved':'false'}[r[d]]
-    return ('    container { key: 0x'+r['key']+' up: '+width('up')+' down: '+width('down')+
-            ' up_assigned: '+assigned('up')+' down_assigned: '+assigned('down')+' }')
-# Migrate the existing directional object set. Never read its historical marker.
-tables='lists) = {\n    first: 2 second: 3 protocol: [0xc021,0xc023,0xc223,0x8021] operator_start: 0xff00\n'+'\n'.join(map(item,rows))+'\n  }'
+def codepoints(seq):
+    return '['+','.join('0x%04x'%i for i in sorted(seq))+']'
+def emit_table():
+    from itertools import groupby
+    keys=[int(r['key'],16) for r in rows]
+    assert len(keys)==len(set(keys))==69
+    lines=['lists) = {','    first: 2 second: 3 protocol: [0xc021,0xc023,0xc223,0x8021] operator_start: 0xff00']
+    for _,group in groupby(enumerate(sorted(keys)),lambda p:p[1]-p[0]):
+        span=[v for i,v in group]
+        lines.append('    domain { lo: 0x%04x hi: 0x%04x }'%(span[0],span[-1]))
+    for d in ('up','down'):
+        wide=[k for k,r in zip(keys,rows) if r[d+'_octets']=='2']
+        reserved=[k for k,r in zip(keys,rows) if r[d]=='reserved']
+        lines.append('    '+d+' { wide: '+codepoints(wide)+' reserved: '+codepoints(reserved))
+        # Only these five UL empty-content checks are exercised in this trial.
+        if d=='up':lines.append('      empty: [1,0x23,0x24,0x31,0x32] unsupported: 4')
+        lines.append('    }')
+    return '\n'.join(lines+['  }'])
+tables=emit_table()
 message={
     'ExtendedProtocolConfigurationOptions':tables,
     'QosRule':'prefix) = { octet { field: 8 } octet { field: [9,10] } }',

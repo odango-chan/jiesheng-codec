@@ -33,7 +33,7 @@ def lower(ns):
             assert rank[a.second]==rank[a.first]+1 and repeat(ref[a.first]) and repeat(ref[a.second])
             tables.append(a)
             # Lossy control for the old Go instruction. Native execution uses both tables.
-            down=sorted(x.key for x in a.container if x.down==w.U16)
+            down=sorted(a.down.wide)
             put(o+'.'+ref[a.first].name,'lookahead','2 '+','.join(map(str,down)))
         for g in m.oneof_decl:
             key=o+'.'+g.name

@@ -17,14 +17,16 @@ message Lists {
   required uint32 second = 2;
   repeated uint32 protocol = 3;
   required uint32 operator_start = 4;
-  repeated Container container = 5;
-  message Container {
-    required uint32 key = 1;
-    required Width up = 2;
-    required Width down = 3;
-    required bool up_assigned = 4;
-    required bool down_assigned = 5;
+  repeated Range domain = 5;
+  message Range { required uint32 lo = 1; required uint32 hi = 2; }
+  message Cases {
+    repeated uint32 wide = 1;
+    repeated uint32 reserved = 2;
+    repeated uint32 empty = 3;
+    repeated uint32 unsupported = 4;
   }
+  required Cases up = 6;
+  required Cases down = 7;
 }
 extend google.protobuf.MessageOptions {
   optional Support support = 58301;
