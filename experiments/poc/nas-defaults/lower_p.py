@@ -97,12 +97,12 @@ def publish(ns,plan,pub,tags,table):
 
 def compare(ns,plan,pub,tags):
     from google.protobuf import text_format
-    gen=ns['root']/'P'/'gen'
+    gen=ns['root']/'typed-p'/'gen'
     loaded={o:text_format.Parse(s,ns['n'].NasRuleDefinition()) for o,s in json.loads((gen/'rules.json').read_text()).items()}
     assert loaded.keys()==plan.keys()
     assert json.loads((gen/'bindings.json').read_text())==[pub,tags]
     diff=[o for o in loaded if loaded[o]!=plan[o]]
     print('P-RULE-DELTA',diff)
     assert diff==['RemoteUeContext']
-    assert ns['stubs'](ns['M'])==ns['stubs'](ns['root']/'P')
+    assert ns['stubs'](ns['M'])==ns['stubs'](ns['root']/'typed-p')
     print('P-STUBS identical')

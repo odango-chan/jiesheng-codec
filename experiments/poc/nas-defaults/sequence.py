@@ -10,7 +10,7 @@ root=Path(sys.argv[1]).resolve()
 L,M,T=[root/name for name in 'LMT']
 P='ca.protocol.nas.v1.'
 mode=sys.argv[2]
-if mode=='typed':M=root/'P'
+if mode=='typed':M=root/'typed-p'
 def copy(src,dst):
     for sub in ('schema','nascodec'):shutil.copytree(src/sub,dst/sub)
     for f in files:shutil.copyfile(src/(f+'.in'),dst/(f+'.in'))

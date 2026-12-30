@@ -18,7 +18,7 @@ c.kind=n.NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
 c.length_derivation_rule_id=length.id
 c.length_width=n.NAS_LENGTH_INDICATOR_ONE_OCTET
 steps['remote_ue_id'].length_from_field=c.field
-actual=text_format.Parse(json.loads(Path('../P/gen/rules.json').read_text())['RemoteUeContext'],n.NasRuleDefinition())
+actual=text_format.Parse(json.loads(Path('../typed-p/gen/rules.json').read_text())['RemoteUeContext'],n.NasRuleDefinition())
 # Compare the independent adapter against the actual typed lowering.
 for field in ('length_of_remote_ue_id','remote_ue_id'):
     proposed,=[s for s in actual.element_layout.steps if s.field==field]

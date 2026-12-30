@@ -137,10 +137,10 @@ jobs:
             trial/H/gen/sources.csv
             trial/I/*.in
             trial/J/*.in
-            trial/P/schema/*.proto
-            trial/P/gen/*.json
-            trial/P/gen/*.pb
-            trial/P/gen/*.pyi
+            trial/typed-p/schema/*.proto
+            trial/typed-p/gen/*.json
+            trial/typed-p/gen/*.pb
+            trial/typed-p/gen/*.pyi
             trial/M/*.in
             trial/M/gen/*.csv
             trial/M/gen/plan.json

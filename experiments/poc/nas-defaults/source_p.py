@@ -7,7 +7,7 @@ from compare import files
 
 home=Path(__file__).parent
 base=Path(sys.argv[1]).resolve()
-src,dst=base/'M',base/'P'
+src,dst=base/'M',base/'typed-p'
 root=dst/'schema'
 shutil.copytree(src/'schema',root)
 shutil.copytree(src/'nascodec',dst/'nascodec')
