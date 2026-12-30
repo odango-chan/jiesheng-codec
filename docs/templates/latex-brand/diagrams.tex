@@ -10,7 +10,7 @@
   dgboxtitle/.style={font=\sffamily\bfseries\fontsize{16.5pt}{20pt}\selectfont, text=ink},
   dgsub/.style={font=\sffamily\fontsize{12.5pt}{15pt}\selectfont, text=ink},
   dgsmall/.style={font=\sffamily\fontsize{11pt}{13pt}\selectfont, text=muted},
-  dgchip/.style={font=\sffamily\bfseries\fontsize{12.5pt}{15pt}\selectfont, text=ink},
+  dgchip/.style={font=\sffamily\bfseries\fontsize{12.5pt}{15pt}\selectfont, text=jscangdai},
   dgbody/.style={font=\sffamily\fontsize{13pt}{16pt}\selectfont, text=ink},
   dgwire/.style={font=\sffamily\bfseries\fontsize{16pt}{19pt}\selectfont, text=dgtext},
 }
@@ -86,21 +86,22 @@
 \begin{tikzpicture}[x=1pt,y=-1pt]
   \fill[white, rounded corners=8pt] (0,0) rectangle (720,200);
 
-  \filldraw[rounded corners=6pt, fill=dgfill, draw=dgstroke, line width=0.8pt]
+  % 位布局按 05 图表章节的字段配色：苍黛 / 烟灰 / 深竹+竹青 / 沉赭+赭石
+  \filldraw[rounded corners=6pt, fill=dgfill, draw=jscangdai, line width=1pt]
     (40,18) rectangle (680,66);
   \node[dbase, dgwire] at (360,42) {EPD · 8 bits};
 
-  \filldraw[rounded corners=6pt, fill=dgcard, draw=dgborder, line width=0.6pt]
+  \filldraw[rounded corners=6pt, fill=dgcard, draw=jssmoke, line width=1pt]
     (40,76) rectangle (344,124);
-  \node[dbase, dgwire, text=ink] at (192,100) {Spare · 4 bits};
+  \node[dbase, dgwire, text=jssmoke] at (192,100) {Spare · 4 bits};
 
-  \filldraw[rounded corners=6pt, fill=dgfill, draw=dgstroke, line width=0.8pt]
+  \filldraw[rounded corners=6pt, fill=dgcard, draw=jszhuqing, line width=1pt]
     (376,76) rectangle (680,124);
-  \node[dbase, dgwire] at (528,100) {Security header type · 4 bits};
+  \node[dbase, dgwire, text=jsshenzhu] at (528,100) {Security header type · 4 bits};
 
-  \filldraw[rounded corners=6pt, fill=dgfill, draw=dgstroke, line width=0.8pt]
+  \filldraw[rounded corners=6pt, fill=dgcard, draw=jszheshi, line width=1pt]
     (40,134) rectangle (680,182);
-  \node[dbase, dgwire] at (360,158) {Message type · 8 bits};
+  \node[dbase, dgwire, text=jschenzhe] at (360,158) {Message type · 8 bits};
 \end{tikzpicture}%
 }
 
@@ -152,21 +153,22 @@
     \pgfmathsetmacro{\row}{int(\i/4)}%
     \pgfmathsetmacro{\cx}{105+\col*170}%
     \pgfmathsetmacro{\cy}{68+\row*52}%
-    \fill[dgfill, rounded corners=4pt] (\cx-81,\cy-22) rectangle (\cx+81,\cy+22);
+    \filldraw[fill=dgfill, draw=jscangdai, line width=0.6pt, rounded corners=4pt]
+      (\cx-81,\cy-22) rectangle (\cx+81,\cy+22);
     \node[dbase, dgchip] at (\cx,\cy) {\txt};
   }
 
-  \filldraw[rounded corners=6pt, fill=dgcard, draw=dgborder, line width=0.6pt]
+  \filldraw[rounded corners=6pt, fill=dgcard, draw=jszhuqing, line width=0.8pt]
     (24,164) rectangle (696,228);
   \node[dbase, dgboxtitle] at (360,184) {公共约束};
   \node[dbase, dgsub] at (360,206) {VALUE · RANGE · SIZE};
 
-  \filldraw[rounded corners=6pt, fill=dgwarm, draw=dgborder, line width=0.6pt]
+  \filldraw[rounded corners=6pt, fill=dgwarm, draw=jszheshi, line width=0.8pt]
     (24,244) rectangle (696,308);
   \node[dbase, dgboxtitle] at (360,264) {独立编码参数};
   \node[dbase, dgsub] at (360,286) {BITS · LENGTH · COUNT · SELECTOR · BOUNDARY};
 
-  \filldraw[rounded corners=6pt, fill=dgcard, draw=dgborder, line width=0.6pt]
+  \filldraw[rounded corners=6pt, fill=dgcard, draw=jsshilan, line width=0.8pt]
     (24,324) rectangle (696,388);
   \node[dbase, dgboxtitle] at (360,344) {NAS Profile};
   \node[dbase, dgsub] at (360,366) {M / C / O · T / L / V};

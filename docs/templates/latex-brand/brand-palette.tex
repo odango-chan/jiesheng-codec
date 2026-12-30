@@ -1,32 +1,84 @@
 % =====================================================================
-% 结绳品牌色令牌（文档导言区与 SVG 导出共用；使用前需已加载 xcolor）
+% 结绳技术文档色谱 · 精简评审版（20 色）
+% 来源：结绳-技术文档色谱-精简评审版.html（2026-12-30 采用）
+% 文档导言区与 TikZ / SVG 导出共用；使用前需已加载 xcolor
+% 页面画布统一纯白；月白/素纸只用于局部
 % =====================================================================
-% 品牌核心色
-\definecolor{jscangdai}{HTML}{344F4A}   % 苍黛：标题 / 主标 / 关键结构
-\definecolor{jszhuqing}{HTML}{789581}   % 竹青：次级强调 / 连接 / 细线
-\definecolor{jszheshi}{HTML}{B47A55}    % 赭石：少量暖色强调
-\definecolor{jsyuebai}{HTML}{F3F1E8}    % 月白：代码块底色
-\definecolor{jsmose}{HTML}{292E2B}      % 墨色：正文
-\definecolor{jsqingci}{HTML}{A5B9A5}    % 青瓷
-\definecolor{jszhusha}{HTML}{B94E43}    % 朱砂
-\definecolor{jssuzhi}{HTML}{FAF9F3}     % 素纸
-\definecolor{jsqinghui}{HTML}{D5DCD3}   % 青灰：分隔 / 表格线
-\definecolor{jszhuqingdark}{HTML}{526B58} % 竹青深色文字变体（5.15:1）
-\definecolor{jszheshidark}{HTML}{815538}  % 赭石深色文字变体（5.64:1）
+% ---- 品牌骨架 9 色 + 纯白 ----
+\definecolor{jscangdai}{HTML}{344F4A}   % 苍黛：主标题、主线、核心结构
+\definecolor{jszhuqing}{HTML}{789581}   % 竹青：次级结构、选中标记
+\definecolor{jszheshi}{HTML}{B47A55}    % 赭石：关键节点、重点标记
+\definecolor{jsmose}{HTML}{292E2B}      % 墨色：正文、代码、深色代码底
+\definecolor{jsyuebai}{HTML}{F3F1E8}    % 月白：局部衬底、顺序/发散色阶
+\definecolor{jsqingci}{HTML}{A5B9A5}    % 青瓷：辅助填充、色阶
+\definecolor{jszhusha}{HTML}{B94E43}    % 朱砂：失败、错误
+\definecolor{jssuzhi}{HTML}{FAF9F3}     % 素纸：浅色代码块底
+\definecolor{jsqinghui}{HTML}{D5DCD3}   % 青灰：弱分隔、网格
+\definecolor{jswhite}{HTML}{FFFFFF}     % 纯白：文档与图表画布
 
-% 文档样式兼容名
+% ---- 文字与图表 5 色 ----
+\definecolor{jssmoke}{HTML}{5C6C65}     % 烟灰：次级说明、图注、图轴、行号、待验/未知
+\definecolor{jshaiqing}{HTML}{225D75}   % 海青：链接、类型、函数、信息
+\definecolor{jsshenzhu}{HTML}{496D57}   % 深竹：必选字段小字、成功/链接语义的深色文字
+\definecolor{jschenzhe}{HTML}{915531}   % 沉赭：强调小字、字符串、数值、常量
+\definecolor{jsshilan}{HTML}{48789C}    % 石蓝：图表第四系列
+
+% ---- 状态专色 2（成功=松绿，警告=秋棕；信息复用海青，失败复用朱砂）----
+\definecolor{jssonglv}{HTML}{22604C}    % 松绿：通过 / 成功
+\definecolor{jsqiuzong}{HTML}{805310}   % 秋棕：警告
+
+% ---- 深底代码 3 色 ----
+\definecolor{jsqianyu}{HTML}{9DDECF}    % 浅玉：深底关键字、属性与宏
+\definecolor{jsxingse}{HTML}{FFC49A}    % 杏色：深底字符串、数值与常量
+\definecolor{jstianqing}{HTML}{AAD4FA}  % 天青：深底类型、函数与方法
+
+% ---- 语义别名 ----
 \colorlet{ink}{jsmose}
 \colorlet{accent}{jscangdai}
-\definecolor{muted}{HTML}{627367}
-\definecolor{codebg}{HTML}{F3F1E8}
-\definecolor{shadecolor}{HTML}{F3F1E8}
+\colorlet{muted}{jssmoke}
+\colorlet{codebg}{jssuzhi}
+% shadecolor 由 Pandoc 高亮主题的 background-color 自动定义（brand.theme=素纸 / brand-dark.theme=墨色）
+\colorlet{jslink}{jshaiqing}
+\colorlet{jssecondary}{jssmoke}
+\colorlet{jssuccess}{jssonglv}
+\colorlet{jsinfo}{jshaiqing}
+\colorlet{jswarning}{jsqiuzong}
+\colorlet{jserror}{jszhusha}
+\colorlet{jspending}{jssmoke}
+\colorlet{jsunknown}{jssmoke}
 
-% TikZ 图派生色（改品牌令牌即可全局跟随）
-\colorlet{dgfill}{jszhuqing!14!white}
-\colorlet{dgstroke}{jszhuqing}
+% ---- 图表 / 协议结构系列 ----
+\colorlet{jsseries1}{jscangdai}   % 第 1 组
+\colorlet{jsseries2}{jszheshi}    % 第 2 组
+\colorlet{jsseries3}{jszhuqing}   % 第 3 组
+\colorlet{jsseries4}{jsshilan}    % 第 4 组
+\colorlet{jsaxis}{jssmoke}        % 坐标轴、箭头
+\colorlet{jsgrid}{jsqinghui}      % 辅助网格
+
+% 顺序色阶（低 → 高）
+\colorlet{jsseq1}{jsyuebai}
+\colorlet{jsseq2}{jsqinghui}
+\colorlet{jsseq3}{jsqingci}
+\colorlet{jsseq4}{jsshenzhu}
+\colorlet{jsseq5}{jscangdai}
+
+% 发散色阶（负 → 正）
+\colorlet{jsdiv1}{jschenzhe}
+\colorlet{jsdiv2}{jsxingse}
+\colorlet{jsdiv3}{jsyuebai}
+\colorlet{jsdiv4}{jsqingci}
+\colorlet{jsdiv5}{jscangdai}
+
+% ---- TikZ 图派生语义（只引用上述 20 色，不引入新 HEX）----
+\colorlet{dgfill}{jssuzhi}        % 局部浅填充：素纸
+\colorlet{dgstroke}{jscangdai}    % 核心结构描边：苍黛
 \colorlet{dgtext}{jscangdai}
 \colorlet{dgcard}{jssuzhi}
 \colorlet{dgborder}{jsqinghui}
-\colorlet{dgwarm}{jszheshi!15!white}
-\colorlet{dgwarmborder}{jszheshi!85!white}
-\colorlet{dgarrow}{jszhuqing}
+\colorlet{dgwarm}{jsyuebai}       % 暖色局部衬底：月白
+\colorlet{dgwarmborder}{jszheshi}
+\colorlet{dgarrow}{jssmoke}       % 箭头/连接线：烟灰
+\colorlet{dgmuted}{jssmoke}
+\colorlet{dgsecondary}{jszhuqing}
+\colorlet{dgaccent}{jszheshi}
+\colorlet{dgtertiary}{jsshilan}

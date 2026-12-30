@@ -40,10 +40,16 @@
 \let\brandoldmaketitle\maketitle
 \renewcommand{\maketitle}{{\color{jscangdai}\brandoldmaketitle}}
 
+% 链接：海青（#225D75）并始终带下划线（评审版规定；PDF 无访问历史状态）
+\AtBeginDocument{%
+  \let\jsoldhref\href
+  \renewcommand{\href}[2]{\jsoldhref{#1}{\underline{#2}}}%
+}
+
 % ---- 图片 / 图题 ----
 \floatplacement{figure}{H}
 \setkeys{Gin}{width=\linewidth,keepaspectratio}
-\captionsetup{font=small,labelfont={bf,color=jscangdai},textfont={color=ink},labelsep=quad}
+\captionsetup{font=small,labelfont={bf,color=jssmoke},textfont={color=jssmoke},labelsep=quad}
 
 % ---- 表格（长表重复表头由 longtable 负责）----
 \arrayrulecolor{jsqinghui}
@@ -93,7 +99,7 @@
   \renewcommand{\headrulewidth}{0.4pt}%
 }
 
-% ---- 代码块：月白底 + 不跨页 ----
+% ---- 代码块：素纸底（由 brand.theme 的 background-color 决定）+ 不跨页 ----
 \AtBeginEnvironment{Shaded}{\small}
 \BeforeBeginEnvironment{Shaded}{\par\noindent\begin{minipage}{\linewidth}}
 \AfterEndEnvironment{Shaded}{\end{minipage}\par}

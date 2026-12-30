@@ -29,8 +29,8 @@ pandoc language-design.zh-CN.md \
   --toc --toc-depth=2 \
   --highlight-style="$THEME" \
   -V colorlinks=true \
-  -V linkcolor=jszhuqingdark \
-  -V urlcolor=jszhuqingdark \
+  -V linkcolor=jshaiqing \
+  -V urlcolor=jshaiqing \
   -H "$PREAMBLE"
 
 for pass in 1 2 3; do
