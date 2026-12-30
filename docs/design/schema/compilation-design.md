@@ -84,3 +84,12 @@ At Load, bind a recoverable error class to a use, a proven end and a publication
 Bind presence, framing, local table, ordinal limits, evidence retention and recovery scope at the use. Share the type body. Verify effective length against the representable length domain before building the child schedule. Surface a conflicting declared endpoint and require an explicit choice for a contradictory width. Do not probe alternative widths after failure.
 
 Lower nested calls to bounded frames with a checkpoint, pending fields and ownership of live storage. Preserve the evidence order separately from the selected error. Expose observations to the consumer after the parse outcome is fixed. Protocol responses, timers and state transitions cannot feed back into shared decoding. A lowering which changes the first failing charge or loses evidence requires a new refinement argument. See [contract](semantic-contracts.md#ordered-reception).
+
+<a id="bound-inference"></a>
+### Inference and conflict handling (S, proposed)
+
+Keep the source interval, occurrence override, encoding capacity and enclosing residual as separate facts. Preserve provenance, unit and direction. At Load, bind a unique encoding form. A disagreement on prefix width needs an explicit profile decision or a failed binding. Length magnitude, decode success and available bytes cannot resolve it. Never retry with another width.
+
+Reconstruct omitted limits from the chosen type. For an explicitly closed product, a partition of the entire bit span by mandatory fields and fixed regions yields one exact size. Require a zero origin, adjacent coverage, known widths and octet alignment. Reject overlaps and gaps. Do not extrapolate from an observed prefix. Keep branch-specific bounds until guards are resolved. At a join retain the union or mark an interval as conservative. Keep a tighter use constraint unless both directional domains prove it redundant.
+
+Propagate [measurement](encoding-rules.md#length-measurement) through named targets and independent regions. Reject inconsistent hard bounds. Record an informative excess separately. A compiler may omit a redundant runtime test only if its failure point, charges and evidence are unreachable or preserved. The Rust plan can share a value body while each call stores the chosen form, residual expression and source reference. Generated Python types retain the same field identities.

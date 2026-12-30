@@ -160,3 +160,19 @@ These are expressibility gaps, not established Codec defects. Revise candidate o
 
 Obligations remain open. NAS expressiveness also requires independent protocol mappings and transmit/receive equivalence evidence.
 
+<a id="length-domain"></a>
+### Units and attainable sizes (S, proposed)
+
+A constraint selects abstract values. The encoding rule maps a selected value to occupied bits. A use binds a form and a containing region. Keep these three inputs separate.
+
+| ASN.1 construct | Information available before encoding | Additional evidence for wire size |
+| --- | --- | --- |
+| BOOLEAN, INTEGER range, ENUMERATED | Values and alternatives | Representation, mapping and field width |
+| BIT STRING, OCTET STRING | SIZE in bits or octets | Alignment, padding and sharing |
+| SEQUENCE OF | SIZE in elements | Count mapping, progress and element sizes |
+| SEQUENCE | Components and presence | Order, guards, shared bits and extension boundary |
+| CHOICE | One selected alternative | Selector ownership and alternative framing |
+
+Use X.680 (02/2021) §§51.4, 51.5.4 and 51.8 for range, SIZE and inner constraints. Keep X.682 relations with their governing objects. An integer range of 0..255 permits a two-octet representation. A SIZE of 2 elements can consume 3 octets when their sizes are 1 and 2.
+
+For each direction, take the union over reachable selections. Sum disjoint spans only within a feasible selection. For example, the alternatives of lengths 1 and 3 leave a hole at 2. Their interval is a safe bound only. A shared selector is charged once. Preserve the distinction between absent and present with zero content. A delegated or extensible suffix needs a size contract before an exact maximum can be inferred. See [wire measurement](encoding-rules.md#length-measurement).

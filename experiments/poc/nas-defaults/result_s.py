@@ -44,6 +44,19 @@ for arm in ('reference','lv','wide','aa','directed'):
         assert diag.startswith({'short-li':'TRUNCATED/4/','short-body':'TRUNCATED/6/','inner':'INVALID_LENGTH/13/'}[phase])
     with open('../s-'+arm+'-errors.csv','w',newline='') as file:
         out=csv.writer(file);out.writerow(['hex','phase','length','available','LV','LV-E']);out.writerows(changes)
+    with open('../../docs/validation/nas/r-s-relay.csv') as fh:
+        expected=list(csv.DictReader(fh))
+    assert len(expected)==len(changes)
+    for r,(wire,phase,declared,available,before,after) in zip(expected,changes):
+        assert int(r['wire_bytes'])*2==len(wire) and wire.endswith(r['append_hex'])
+        for fmt,diagnostic in (('LV',before),('LV_E',after)):
+            assert diagnostic.split('/')[:2]==[r[fmt+'_error'],r[fmt+'_offset']]
+        raw=bytes.fromhex(wire)
+        if phase=='short-li':assert r['declared']=='' and int(r['available'])==len(raw)-4
+        elif phase=='short-body':assert (int(r['declared']),int(r['available']))==(declared,available)
+        else:
+            ident=raw[26:6+declared]
+            assert (int(r['declared']),int(r['available']))==(int.from_bytes(ident[:2],'big'),len(ident)-2)
     print('S-delta',arm,Counter(row[1] for row in changes),Counter(row[-1] for row in changes))
 for arm in ('reference','lv','wide','aa','directed'):
     with open('../s-'+arm+'.csv') as fh:rows=list(csv.DictReader(fh))
@@ -71,3 +84,7 @@ for arm in ('reference','lv','wide','aa','directed'):
         assert cases['qos',n][0]=='exact',(n,cases['qos',n])
         assert cases['qos-cut',n][0]=='D-TRUNCATED'
     assert cases['qos',65535][1]=='E-INVALID_LENGTH'
+    assert len(rows)==90
+    suci='suci2' if wide else 'suci1'
+    assert [cases[suci,k][0] for k in (12,13,14)]==['D-TRAILING_OCTETS','exact','D-INVALID_LENGTH']
+    assert cases['suci1' if wide else 'suci2',13][0].startswith('D-')

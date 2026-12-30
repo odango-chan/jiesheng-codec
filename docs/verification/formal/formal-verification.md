@@ -231,3 +231,15 @@ Assume a finite admitted plan, deterministic direction, disjoint bounded frames,
 * NI-P19 (T2–T8). Use the same induction for Decode and Encode separately. For a leaf, check the reservation and ownership transfer. At a call, subtract cumulative usage, current live bytes and active depth from their respective limits. Apply the child hypothesis to the residual limits. Lift its peaks by the live baseline and depth. Merge its retained ownership before the next sibling. At failure substitute the executed prefix, unwind and prove equality of the first failed charge and absence of publication. This argument extends to any finite height if each child decreases the well-founded measure. A resource cap alone does not prove progress of zero-width loops.
 
 The [R tests](../../validation/nas/nas-schema-mapping.md#q-r-audit) provide counterexample searches. Guarded outcomes assume the diagnosis. Runtime allocator identity, evidence storage, all delegate contracts, state-machine reachability and the general induction remain unproved.
+
+<a id="length-s"></a>
+### S · Size refinement (proposed, open)
+
+Assume a finite selected layout, unique framing, progress, faithful scalar mappings, checked arithmetic and stated delegate contracts. Use the [inference rules](../../design/schema/compilation-design.md#bound-inference). Interpret lengths mathematically before narrowing. The proof parameter includes the chosen profile and direction.
+
+* NI-P20. Prove coverage by induction on the abstract type. Lift primitive sizes to disjoint bit spans. Combine feasible products, union alternatives and iterate the count relation. Bound all attainable sizes. Claim an exact endpoint only with a witness. For a closed product prove that the reconstructed partition has no omissions, overlaps or extensions.
+* NI-P21. For Encode, prove that each selected determinant represents the specified measure. Reserve the enclosing suffix and account for shared bits once. Compare output, first error, charges and publication with the explicit plan. Include capacity plus one, a gap in a union and a nested value that fits alone but exceeds its parent.
+* NI-P22. For Decode, induct on bounded reads. Preserve prefix width, declared end, cursor, evidence, first failing charge and recovery scope. Distinguish a short indicator, a short outer body and an invalid child of a complete parent. Prove identical ordered values or identical failure with no partial publication.
+* NI-P23. Split constraint erasure from profile substitution. Require observational equality under fixed framing and fixed receive policy. For changed framing partition the input into both-success, both-fail and each one-sided domain. One differing diagnostic refutes strong equivalence. A one-way adjacency implication requires a separate witness with the second component alone.
+
+The [NAS audit](../../validation/nas/nas-schema-mapping.md#s-length-audit) exercises finite instances. It does not settle conflicting normative sources, delegate validity or unbounded refinement. No mechanized proof is claimed.
