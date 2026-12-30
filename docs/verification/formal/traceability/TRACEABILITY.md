@@ -2,6 +2,14 @@
 
 **PROPOSED · Owner review / 待评审** · #33 · [Plan](../formal-verification.md#assurance-layers) · [方案](../formal-verification.zh-CN.md#assurance-layers) · [Contracts](../../../design/schema/semantic-contracts.md#constructor-lift) · [合同](../../../design/schema/semantic-contracts.zh-CN.md#constructor-lift)
 
+## #6 · RC1 applicability / RC1 适用性
+
+[Matrix](../../../design/generic-codec/grammar-coverage.md#support) · [矩阵](../../../design/generic-codec/grammar-coverage.zh-CN.md#support) · [A2–A8](../../../design/schema/language-implementation-proof.md) · [影响](../../../design/schema/language-implementation-proof.zh-CN.md)
+
+- A2-COMMON-001…004 and A5-COMMON-001…006 apply to the pinned RC1 vocabulary. Earlier option fixtures establish only unchanged observations. Recheck defaults, group order, table resolution, aliases and absence. / 固定 RC1 词汇后，旧选项实验仅支持未变观察。重查默认、组顺序、表解析、别名与缺席。
+- A3-COMMON-001…018 retain their guards. Instantiate 003–010, 014–017 with ordered ownership, exit checks and physical rank. Revisit 011–012 and A6-COMMON-001…009 for changed rejection or charge prefixes. The four-bit short read, malformed first alias and extra lookup still distinguish schedules. / 保留原前提。按有序归属、退出检查和物理序位实例化，拒绝或计费前缀变化须复核。四位短读、首别名畸形和额外查表仍可区分调度。
+- A4-COMMON-006 requires joint coverage. A4-NAS, A7 and A8 stay open at the original scope. No new primary claim, reassignment, transfer of proof or change to T/F, Lean assumptions, counterexamples or failures. / 联合覆盖仍待核验。实例、实现和交付维持原范围。无新主号、改派、证明迁移或历史证据变更。
+
 <a id="assurance-map"></a>
 ## A0–A8 · Current propositions / 当前命题
 

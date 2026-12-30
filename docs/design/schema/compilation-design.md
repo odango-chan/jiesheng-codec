@@ -1,64 +1,46 @@
-# Compilation and loading design
+# RC1 · Admission and deterministic compilation
 
-[Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A5-COMMON-001 · A5-COMMON-002 · A5-COMMON-003 · A5-COMMON-004 · A5-COMMON-005 · A6-COMMON-001 · A6-COMMON-002 · A6-COMMON-003 · A6-COMMON-004 · A6-COMMON-005
-
-This document organizes how Schema declarations become executable descriptions: parsing, static checks, Descriptor construction, Load, and error ownership. This is a migration draft, not a frozen implementation contract.
-
-
-## 8. Placement replacement design and audit boundary
-
-Placement is a legacy Schema mechanism for layouts of logically non-contiguous fields, not an independent protocol value type. The candidate language favors explicit wire order, local boundaries and conditions. Object order may differ from wire order, but mapping must be explicit and unique.
-
-| Legacy responsibility | Candidate expression |
-|---|---|
-| Fixed field position | Sequence and explicit width |
-| Trailer after variable block | Sequence, Length, Boundary |
-| Operation-selected block | Choice, Selector |
-| Conditional trailer | Wire Condition and Presence Requirement |
-| Shared octet | Contiguous bit fields and unique consumption |
-
-The previous audit recorded 10 Placement rules, 24 segments and 27 target fields. Inventory does not establish complete replacement. Map each legacy layout to its candidate layout and retain unresolved QoS trailer and Extended LADN questions.
-
-![Placement replacement structure](../../assets/protocols/nas/placement-replacement.svg)
+**PROPOSED.** [Source boundary](../generic-codec/schema-contract.md) · [Types](type-system.md) · [Grammar](../generic-codec/grammar-coverage.md). The following are internal stages of one Load. Failure publishes nothing.
 
 ```mermaid
 flowchart LR
- A[Legacy Placement] --> B[Explicit wire sequence]
- B --> C[Bounded variable block]
- C --> D[Conditional trailer]
- D --> E[Exact local end]
- classDef wire fill:#d1fae5,stroke:#0d9488,color:#064e3b
- class B,C,D,E wire
+  A[.proto + imports] --> B[FileDescriptorSet]
+  B --> C[SourceContract]
+  C --> D[CoreSyntax IR]
+  D --> E[ProfilePlan]
+  C --> F[LoadError]
+  D --> F
+  E --> G[CallState]
 ```
 
-### 8.1 Replacement acceptance contract
+<a id="ld-v"></a>
+## 1. From declaration to S
 
-For each supported legacy layout, compare independent protocol evidence, legacy and candidate field mappings, bit order, lengths, predicates and error boundaries. Check expected Encode bytes and Decode fields independently; round-trip agreement is insufficient. Historical synthetic checks are not production Codec tests. Do not mark incomplete mappings as passed.
+Pin the root file, ordered include roots, exact import bytes, option descriptors, generator version and flags. Check source-only conflicts before generation. Compile with imports. Check matching package, type, extendee, extension number, wire type, cardinality and version before decoding option values. Retain raw slices, source paths, omitted versus explicit values, synthetic oneofs and repeated order. Reject duplicate logical keys, unresolved imports or symbols, option collisions, unknown codec fields at any depth and lost required evidence. Only classified unrelated metadata may pass through. See [A5 artifact boundary](semantic-contracts.md#artifact-bridge).
 
-### 8.2 Review entry
+For §2.1 take the exact artifact identity and import closure as sourceId, the nonempty PROFILE file package as protocolId, the pinned codec option family as encodingRuleId, VERSION as semantic version and the ordered SET records in that closure as the registry revision under sourceId. Key provenance by file path, qualified owner, field number or group name and nested option path with occurrence. Keep matching clause references if supplied, otherwise leave clauseMap empty and protocol conformance pending. Do not infer a Profile from traffic.
 
-Seven topics now have candidate design descriptions, but option declarations, compilable examples, the full expressiveness audit and whole-design consistency review remain incomplete. Do not freeze syntax, remove legacy Placement execution paths or start production implementation. See the [NAS mapping ledger](../../validation/nas/nas-schema-mapping.md) and [Issue #25](https://github.com/odango-chan/jiesheng-codec/issues/25).
+## 2. Normalize without executing
 
-**Part II: Descriptor, Load and acceptance contracts**
+Resolve a closed symbol graph. Reject value recursion, duplicate IDs and noncontiguous real arms. Type-check all declarations, then specialize by use site. Treat a pure CHOICE as one slot. Expand constraints and intersect at that slot. Keep references to shared definitions plus typed bindings. Apply the [matrix](../generic-codec/grammar-coverage.md#support) from inside out. Start with the element, wrap repetition, then its field FRAME and finally WHEN. Put row framing outside the chosen member. A DERIVE carrier stays a C1 slot. Grouped slots share one acquisition. Append ordered checks to C2. Fail on conflicting owners.
 
-## 9. Source inputs
+Build separate graphs for receive and send (activation, measurement, emission, verification). Edges mean requires before use. Carry path guards, occurrence identity, units, ownership and fact availability through joins. Distinguish a limit from an exact end. A received prefix is an independent fact, its later verification is a sink. Send may count a supplied list before writing its carrier. A cycle through an unchosen branch is harmless only with an infeasibility witness. Missing producers fail even in an acyclic graph.
 
-The initial source format is:
-- Protobuf FileDescriptorSet for structured message/value definitions;
-- versioned typed custom options for wire-specific metadata;
-- protocol registry/descriptor metadata required to identify messages and rules;
-- explicit protocol profile and contract version.
+<a id="ld-u"></a>
+## 3. Prove the static premises or reject
 
-Protobuf field numbers are not protocol bit offsets or IE identifiers unless a protocol contract explicitly says so. Protobuf serialization is not NAS/PFCP wire encoding.
+Apply [Full or Restricted](semantic-contracts.md#support-domain). Validate all required caller paths, including failures and recoveries. Check effective partitions, inverse keys, selector access before dependent framing, and joint satisfiability of presence, case, size, count, units, sibling reserves and ownership. Demand a feasible witness per promised case or a checked unreachable classification. A deliberate denial is a disposition. It cannot substitute for promised success. Require nonempty supported budgets, bounded arithmetic, progress, interface limits and rollback storage.
 
-The frontend must preserve field identity/path, scalar/message/enum type, numeric constraints, explicit presence, optionality, repeated cardinality, oneof membership, meaningful declaration/layout order, custom options, and provenance (source file, message, field, rule ID, contract version, protocol clause).
+For a reference decision procedure, split finite guards and numeric domains, intersect interval and mask constraints, then check residual combinations over the fixed bounded Profile using finite enumeration if needed. Summarize repetitions with checked invariants or unroll to the certified bound. Treat external results by their finite contract. Never test only sampled packets. Unknown required proof fails admission. Exhausted Load resources report denial separately. Validity of an actual incoming length, data-dependent fit and live budget checks remain scheduled operations.
 
-If the descriptor API cannot expose a required custom option without loss, Load fails or the frontend is extended. It must not silently ignore the option.
+## 4. Instantiate once
 
-Use [artifact correspondence](semantic-contracts.md#artifact-bridge) to distinguish generation loss from extraction failure. When two sources produce the same legal artifact, the loader can check only that artifact. Verify [rejection and no publication](semantic-contracts.md#load-totality) for all detectable errors.
+Produce a finite immutable DAG. Use dependency order, then bytewise UTF-8 file and owner name, numeric source index and phase index to break ties, never reorder wire slots, checks or operand visits. Traverse definitions before uses, assign stable indices and keep source back-pointers. Bind entry edges into DispatchTable and MessageEntry, precompute masks, effective row domains, inverses and exact or checked dynamic bounds. Share a template only for identical static parameters. Preserve caller bindings, transaction points and costs per use. The support manifest is the projection of the verified cases. Publish once after all checks.
+
+For the packet, resolve #9 before #2 by source position. Save their joint mask. The flag feeds both guards, the bounded body owns its count, the selected item row owns L, the completed body returns to echo, and CHECK consumes no bits. On send measure active descendants in dependency order, left to right for siblings. Record the selected row, spans and any external measurement token. Emit in wire order, checking every measured return. Charge actual work in each phase. Run exit assertions once after the tail and before commit. No measured output or temporary child result escapes failure.
 
 <a id="choice-preservation"></a>
-### 9.1 Preserving choices during Load
+## 5. Preserving choices during Load
 
 Check each step under [Semantic Contracts §16.4](semantic-contracts.md#compilation-equivalence). A5 verifies that actual extraction distinguishes absence, defaults and explicit choices. A6 traces each legal outcome from source to IR, IR to plan and across optimization. Check for extra results in reverse. A precomputed preferred encoding needs independent evidence for representation of the original relation and agreement of the precomputation with the specified policy. Keeping only the preference with no way to recover full meaning loses declaration information.
 

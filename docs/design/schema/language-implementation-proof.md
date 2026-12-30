@@ -4,6 +4,16 @@
 
 **Status:** Working design contract; proposed, not frozen.
 
+## RC1 · What changes for assurance
+
+The [support matrix](../generic-codec/grammar-coverage.md#support) connects each requirement to its declaration, source facts, abstract rule, IR, plan and A3 instance. Apply the [single ledger](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) without changing evidence grades.
+
+**A2.** Induct over the finite declaration graph. Scalar cases have unique host, width and constraint. Resolve references in their use-site environments. At a product preserve one order, at a sum one effective partition, at a list one physical stop and one projection. Ambiguity or missing alternatives fail admission. Conversely choose fresh legal PB names and tags, realize leaves with the type table, wrap products and lists as messages, and attach guards, frames, row sets and checks at the owning occurrence. Use a wrapper when PB forbids a repeated arm. Preserve its identity and cost in the original requirement or prove transparency. A legal witness also needs the fixed imports, host capacity, extension presence and simultaneous compatibility of all constraints. A successful example alone does not establish A2-COMMON-002.
+
+**A3–A4.** Start with independent requests including malformed inputs, every permitted recovery, all supported budgets and promised service. Fix one declaration, import closure, direction, representation M and projection π. In [the packet](../generic-codec/grammar-coverage.md#packet) split first on group availability, guard and frame, then count and each effective row. Keep a complement for missing evidence, invalid values, truncation, overflow, denial and failure during recovery. Gen carries these obligations, including the final echo. Split requires coverage and a reconstruction implication for both directions under the same bindings. Apply [§8.5](semantic-contracts.md#constructor-lift) at each transition. Join W, X, K, R, masks and paid prefixes, then compare the entire result sets under `5.4–5.5. A branch that can send a list and a separate branch that can signal empty do not jointly represent a required selected empty list. Require Reach separately and Uniform where promised. Open leaves remain open.
+
+**A5–A8.** Recheck extraction for the explicit RC1 options. Recheck projection, scheduling, sharing and charged failures at both lowering steps. Bind Rust to one preselected policy per input domain. Actual PB objects must preserve explicit defaults, selected arms, repeated order and wrapper presence. Compare each real request and result to the prebound mapping, including exclusions and diagnostics. R cannot restore deleted writable input. Keep [367 candidates, the extra 14 and 638 scalar cases](../../validation/nas/nas-schema-mapping.md#pb-value-review) conditional. No blanket removal, replay or ABI claim.
+
 ## 1. Core decision
 
 Language design, Rust implementation design, and formalization are concurrent views of one evolving contract, not three sequential projects.
@@ -127,11 +137,3 @@ Use the existing Formal Traceability Ledger as the shared index; do not create c
 
 This document authorizes coordinated design work and formal-obligation discovery, not production code implementation, semantic freeze, merge, release or proof-completion claims. Rust implementation design may proceed now in parallel with Language and mathematical design. Production implementation remains subject to the repository's existing engineering gate and explicit Owner authorization. Lean is a means to discharge selected obligations, not a prerequisite for discussing or designing them.
 
-## 11. Immediate work
-
-1. Reconcile the eight-type Language candidate with historical CoreSyntax and current Descriptor fixtures.
-2. Map each option to a loss-preserving source model, normalized IR node and immutable ProfilePlan node.
-3. Review Rust Runtime types/modules against the mapping; identify missing or over-generalized abstractions.
-4. Derive feature-level formal definitions and counterexamples from those mappings.
-5. Start with primitives, bounds, presence, Sequence, Repeat and Choice; then map NAS framing and delegated payloads.
-6. Update the shared traceability ledger before claiming any feature complete.

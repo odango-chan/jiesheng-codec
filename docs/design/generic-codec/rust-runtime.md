@@ -76,7 +76,7 @@ Optimize after correctness boundaries are explicit: benchmark checked wire primi
 6. shared bits and discriminator/oneof;
 7. condition/presence engine;
 8. repeated/nested scope;
-9. Placement and message dispatch;
+9. ordered masks and C4 entry selection,
 10. NAS adapter and real DescriptorSet conformance;
 11. PFCP adapter after NAS generic boundaries stabilize.
 
@@ -186,13 +186,13 @@ A checkpoint/rollback mechanism may be used internally, but the public API must 
 | Sequence | layout | ordered child execution and cursor threading |
 | BoundedRegion | layout/wire | checked prefix, child region and tail policy |
 | Choice | layout/rules | deterministic selector and branch execution |
-| Presence | rules/value | direction-specific condition and Absent/Present |
+| C5 → C4 | rules/value | direction-specific condition and Absent/Present |
 | Repeat | layout/budget | finite termination and per-instance identity |
-| Placement | placement/wire | anchor resolution, segment ownership and exact coverage |
-| Nested | layout/value | child scope, message identity and parent restoration |
-| OpaqueBytes | layout/value | exact bounded raw-byte preservation |
+| C2 + C1 | layout/wire | continuation cursor, segment ownership and exact coverage |
+| C8 → edge | layout/value | child scope, message identity and parent restoration |
+| C9 → C1 | layout/value | exact bounded raw-byte preservation |
 | Delegate | adapter | bounded interface and error/budget reconciliation |
-| Dispatch | profile/load/layout | registry validation and message-plan selection |
+| C11 → C4 | profile/load/layout | registry validation and message-plan selection |
 
 ### 8.5 Rust-specific safety and performance rules
 
@@ -217,7 +217,7 @@ The following is a dependency order for completing and reviewing Runtime design.
 5. **Variable region:** add one length-prefixed bounded child with overflow and truncation tests.
 6. **Presence/Choice:** only after a real Schema example closes condition availability and selector semantics.
 7. **Repeat/Nested:** add finite bounds and scope tests.
-8. **Placement:** implement only after anchor, overlap, gap, and conditional ownership policies have concrete accepted/rejected examples.
+8. **Ordered layout** Check continuations, overlaps, holes and guarded ownership against the [matrix](grammar-coverage.md#composition).
 9. **NAS source mapping:** map the existing full NAS DescriptorSet and representative real messages to the complete generic design. Record independent field and byte expectations.
 10. **PFCP source inventory:** independently map PFCP framing and IE semantics. Identify reuse and genuine generic gaps before design freeze. PFCP adapter implementation follows only after the whole-design gate.
 
