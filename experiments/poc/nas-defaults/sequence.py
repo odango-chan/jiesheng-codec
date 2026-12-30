@@ -163,16 +163,18 @@ def migrate():
             if repeat(fields[o,key]):return False
             if v!=['-'] and (o,v[0]) in lens and [f.name for f in msgs[o].field[-2:]]==[v[0],key]:return False
         return True
-    (M/'facts.in').write_text(emit(filter(keep,facts)))
+    kept=list(filter(keep,facts))
+    (M/'facts-o.in').write_text(emit(l for l in kept if l.split()[1]!='size'))
+    (M/'facts.in').write_text(emit(kept))
     print('N-FACTS',len(emit(filter(keep,facts)).splitlines()),(M/'facts.in').stat().st_size)
     for l in sorted(facts):print('N-ROW',int(keep(l)),l)
     print('M-FACTS',len(facts),Counter(x.split()[1] for x in facts),len(emit(facts).encode()))
     for x in sorted(facts):print('M-FACT',x)
 if mode=='migrate':
     migrate();sys.exit()
-def facts():
+def facts(name='facts.in'):
     props={}
-    for line in (M/'facts.in').read_text().splitlines():
+    for line in (M/name).read_text().splitlines():
         site,k,*v=line.split()
         assert (site,k) not in props
         props[site,k]=' '.join(v) if v and v!=['-'] else '' if v else True
@@ -253,31 +255,35 @@ def shapes(plan):
             s.length_from_field,s.shares_discriminator_octet,s.octets,s.delegation_rule_id) for s,g in flat(r.element_layout.steps)]
         for o,r in plan.items()}
 if mode=='build':
-    original=facts()
     # O witness: eliminate only duplicate fixed extent. Recover it from the
     # independently bound delegation rule, not from the removed layout fact.
     from registry import catalog
     names,rank=catalog((r.id,n.NasRuleKind.Name(r.kind).removeprefix('NAS_RULE_KIND_')) for r in rr)
     rules_by_key={rank[names[r.id]]:r for r in rr}
     rows=links.DESCRIPTOR.GetOptions().Extensions[links.ROW]
-    candidate={k:v for k,v in original.items() if k[1]!='size'}
-    assert len(original)==24 and len(candidate)==23
-    (M/'facts-o.in').write_text(emit(l for l in (M/'facts.in').read_text().splitlines() if l.split()[1]!='size'))
+    candidate=facts('facts-o.in')
     derived={}
-    for site,k in original.keys()-candidate.keys():
-        o,f=site.split('.')
-        field=fields[o,f]
+    # Discover the site from the element type and rule targets alone.
+    for o in sorted(base_roots()):
+        if len(msgs[o].field)!=1:continue
+        field=msgs[o].field[0]
+        if field.type!=field.TYPE_BYTES or repeat(field) or bit(field):continue
+        site,k=o+'.'+field.name,'size'
         targets={o+'#'+str(field.number),o+'#*'}
         matches=[rules_by_key[row.key] for row in rows if targets.intersection(row.target)
                  and rules_by_key[row.key].HasField('delegated')]
+        if not matches:continue
         assert len(matches)==1,(site,matches)
+        if matches[0].delegated.boundary!=n.NAS_DELEGATION_BOUNDARY_FIXED_OCTETS:continue
         d=matches[0].delegated
         assert d.boundary_known and d.boundary==n.NAS_DELEGATION_BOUNDARY_FIXED_OCTETS and d.fixed_octets>0
         assert field.type==field.TYPE_BYTES and not bit(field)
         derived[site,k]=str(d.fixed_octets)
         print('O-DERIVE',site,matches[0].id,d.fixed_octets)
-    assert original=={**candidate,**derived}
     plan,publish,tags=generate({**candidate,**derived})
+    original=facts()
+    assert len(original)==24 and len(candidate)==23 and len(derived)==1
+    assert original=={**candidate,**derived},derived
     baseline,base_publish,base_tags=generate(original)
     assert shapes(plan)==shapes(baseline) and publish==base_publish and tags==base_tags
     print('O-FACTS',len(candidate),(M/'facts-o.in').stat().st_size,'PLAN-EQUAL',len(plan))

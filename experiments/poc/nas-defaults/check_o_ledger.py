@@ -27,17 +27,51 @@ def obs(path):
         out[tuple(p[1:4])]=p[4]
     return out
 a,b=obs(oldlog),obs(newlog)
-for key in a.keys()|b.keys():
-    if a.get(key)==b.get(key):continue
-    ident,kind,wire=key
-    assert ident.startswith('tail~') and ident.rsplit('-',1)[-1] in ('50','503f'),(key,a.get(key),b.get(key))
-    raw=bytes.fromhex(wire);count=raw[10]&15
-    if count and kind=='D':
-        assert key in b and b[key].split(' new=',1)[1],(key,b.get(key))
+# Observe each execution independently. A missing delta alone gives no outcome.
+def results(filename):
+    states={}
+    for line in Path(filename).read_text().splitlines():
+        if not line.startswith("OBS "):continue
+        _,family,ident,result=line.split(" ",3)
+        key=family+'~'+ident
+        assert key not in states,key
+        states[key]=result
+    return states
+states=results('../o-i.log')
+expected_o=dict(a)
+cnt=Counter()
 for r in o:
-    if r['disposition']!='RESERVED_RX':continue
     key=(r['probe_id'],r['kind'],r['wire_hex'])
-    if r['observation']=='DECODE_LOSS':assert key not in b,(key,b[key])
-    else:assert b[key].endswith(' new='),(key,b[key])
-print('O-LEDGER',len(o),'row identities;','explicit facts',len(expected),'remaining differences',len(b))
+    wire=bytes.fromhex(key[2])
+    family=r['family']
+    if family not in ('tail','q-edge','qos','qos6'):continue
+    assert wire[:4] in (bytes.fromhex('2e0101c9'),bytes.fromhex('2e0100cb'))
+    assert wire[4]==122 and int.from_bytes(wire[5:7],'big')==len(wire)-7
+    end=10+int.from_bytes(wire[8:10],'big')
+    assert wire[10]>>5==6 and 11<=end<=len(wire)
+    count=wire[10]&15
+    suffix=wire[11:end]
+    assert len(suffix)<=2 and wire[end:] in (b'',bytes.fromhex('02000140'))
+    if count:
+        assert r['disposition']=='COUNT_CONTRADICTION' and key[1]=='D'
+        diagnostic='INVALID_LENGTH/'+str(end-7)+'/R-COUNT-QOSRULE-PACKET-FILTERS//number_of_packet_filters//ca.protocol.nas.v1.QosRule'
+        assert states[key[0]]=='D-'+diagnostic,(key,states[key[0]])
+        if diagnostic==r['old_result']:
+            del expected_o[key]
+            cnt['count_equal_reject']+=1
+        else:
+            expected_o[key]='old='+r['old_result']+' new='+diagnostic
+            cnt['count_different_reject']+=1
+    elif suffix[:1]==b'P':
+        assert states[key[0]]=='E-INVALID_LENGTH/-1///qos_rule_precedence//'
+        if key[1]=='D':
+            if not r['old_result']:del expected_o[key]
+            else:expected_o[key]='old='+r['old_result']+' new='
+            cnt['reserved_rx_preserved']+=1
+        else:
+            assert key[1]=='E'
+            cnt['reserved_tx_rejected']+=1
+assert expected_o==b,[(k,expected_o.get(k),b.get(k)) for k in expected_o.keys()|b.keys() if expected_o.get(k)!=b.get(k)][:5]
+assert len(b)==352 and cnt==dict(count_equal_reject=60,count_different_reject=300,reserved_rx_preserved=8,reserved_tx_rejected=4),cnt
+print('O-LEDGER',len(o),'row identities; explicit facts',len(expected),'remaining differences',len(b),cnt)
 print('O-DELTA',sum(a.get(k)!=b.get(k) for k in a.keys()|b.keys()))

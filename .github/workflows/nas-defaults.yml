@@ -5,6 +5,31 @@ on:
 permissions:
   contents: read
 jobs:
+  source-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions: {}
+    steps:
+      - name: Verify public ETSI edition and clause anchors without archiving the publication
+        run: |
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get -o Acquire::Retries=2 update -qq
+            sudo apt-get install -y poppler-utils
+          fi
+          curl -fsSL --max-time 75 --retry 2 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o "$RUNNER_TEMP/24501.pdf"
+          sha256sum "$RUNNER_TEMP/24501.pdf"
+          pdftotext -layout "$RUNNER_TEMP/24501.pdf" - | python3 -c '
+          import sys,re
+          pp=[" ".join(t.lower().split()) for t in sys.stdin.read().split("\f")]
+          assert "19.6.2" in pp[0]
+          for pattern in ("the value 80", "without modifying packet filters", "precedence value field shall", "shall not set the qfi", "spare bits", "length of entry contents field shall be 4", "if more than 8 ladns", "15-1787", "ip address existence", "reserved value", "received mbs information", "m+2 shall not", "connection capability identifier 1"):
+              print("SOURCE",pattern,[i+1 for i,page in enumerate(pp) if pattern in page][:40])
+          for i,page in enumerate(pp):
+              if "extended ladn information" in page and "tlv-e" in page:
+                  print("OCCURRENCE",i+1,re.findall(r"extended ladn information.{0,105}?tlv-e\s+([0-9–-]+)",page))
+          for pattern in ("the value 80", "if more than 8 ladns","shall not set the qfi","length of entry contents field shall be 4"):
+              assert any(pattern in page for page in pp),pattern
+          '
   relations:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
