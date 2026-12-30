@@ -1,0 +1,39 @@
+syntax = "proto2";
+package wirep;
+
+import "google/protobuf/descriptor.proto";
+
+// Experimental typed encoding relations. Component references are PB field numbers.
+enum Width { U8 = 1; U16 = 2; }
+enum Selection { IN_TAG_OCTET = 1; TAG_U8 = 2; }
+enum Support { PARTIAL = 1; EXTERNAL = 2; }
+enum Presence { CARRIER_SLICE = 1; SELECTED_LENGTH = 2; }
+message Prefix {
+  repeated Carrier octet = 1;
+  message Carrier { repeated uint32 field = 1; }
+}
+message Lists {
+  required uint32 first = 1;
+  required uint32 second = 2;
+  repeated uint32 protocol = 3;
+  required uint32 operator_start = 4;
+  repeated Container container = 5;
+  message Container {
+    required uint32 key = 1;
+    required Width up = 2;
+    required Width down = 3;
+    required bool up_assigned = 4;
+    required bool down_assigned = 5;
+  }
+}
+extend google.protobuf.MessageOptions {
+  optional Support support = 58301;
+  optional Prefix prefix = 58302;
+  optional Lists lists = 58303;
+}
+extend google.protobuf.OneofOptions { optional Selection selection = 58304; }
+extend google.protobuf.FieldOptions {
+  optional uint32 octets_by = 58305;
+  optional Width carrier = 58306;
+  optional Presence presence = 58307;
+}

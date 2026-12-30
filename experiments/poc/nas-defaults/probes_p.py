@@ -2,6 +2,8 @@
 import csv,sys
 from pathlib import Path
 from google.protobuf.descriptor_pb2 import FileDescriptorSet
+from google.protobuf import text_format
+import json
 g=Path('../T/gen').resolve()
 sys.path.insert(0,str(g))
 from nascodec.v1 import nas_options_pb2 as n
@@ -16,6 +18,15 @@ c.kind=n.NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
 c.length_derivation_rule_id=length.id
 c.length_width=n.NAS_LENGTH_INDICATOR_ONE_OCTET
 steps['remote_ue_id'].length_from_field=c.field
+actual=text_format.Parse(json.loads(Path('../P/gen/rules.json').read_text())['RemoteUeContext'],n.NasRuleDefinition())
+# Compare the independent adapter against the actual typed lowering.
+for field in ('length_of_remote_ue_id','remote_ue_id'):
+    proposed,=[s for s in actual.element_layout.steps if s.field==field]
+    print('P-BOUND',text_format.MessageToString(proposed,as_one_line=True))
+    assert proposed.kind==steps[field].kind and proposed.length_from_field==steps[field].length_from_field
+    assert proposed.length_width==steps[field].length_width
+    if proposed.length_derivation_rule_id:assert proposed.length_derivation_rule_id==length.id
+    steps[field].CopyFrom(proposed)
 (g/'p-bound.pb').write_bytes(ds.SerializeToString())
 def lv(value,width=1):return len(value).to_bytes(width,'big')+value
 B=bytes.fromhex

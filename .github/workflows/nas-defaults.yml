@@ -120,6 +120,8 @@ jobs:
       - name: Compile N from field types and use sites
         run: |
           /usr/bin/python3 -u "$P/sequence.py" trial migrate
+          /usr/bin/python3 -u "$P/source_p.py" trial
+          /usr/bin/python3 -u "$P/sequence.py" trial typed
           /usr/bin/python3 -u "$P/sequence.py" trial build
           /usr/bin/python3 -u "$P/sequence.py" trial verify
           /usr/bin/python3 -u "$P/counterexamples.py" trial
@@ -135,6 +137,10 @@ jobs:
             trial/H/gen/sources.csv
             trial/I/*.in
             trial/J/*.in
+            trial/P/schema/*.proto
+            trial/P/gen/*.json
+            trial/P/gen/*.pb
+            trial/P/gen/*.pyi
             trial/M/*.in
             trial/M/gen/*.csv
             trial/M/gen/plan.json

@@ -10,6 +10,7 @@ root=Path(sys.argv[1]).resolve()
 L,M,T=[root/name for name in 'LMT']
 P='ca.protocol.nas.v1.'
 mode=sys.argv[2]
+if mode=='typed':M=root/'P'
 def copy(src,dst):
     for sub in ('schema','nascodec'):shutil.copytree(src/sub,dst/sub)
     for f in files:shutil.copyfile(src/(f+'.in'),dst/(f+'.in'))
@@ -43,6 +44,7 @@ if mode=='migrate':
 sys.path.insert(0,str((T if mode=='verify' else M)/'gen'))
 from nascodec.v1 import nas_options_pb2 as n
 import nas_compact_pb2 as c,nas_links_pb2 as links,nas_scalar_pb2 as scalar
+if mode=='typed':import wire_p_pb2
 ds=desc(M)
 rr=rules(ds)
 assert len(rr)==618 and not any(r.HasField('element_layout') or r.HasField('placement') for r in rr)
@@ -254,14 +256,16 @@ def shapes(plan):
             s.count_rule_id,s.termination,list(s.terminator_values),s.terminator_width_octets,
             s.length_from_field,s.shares_discriminator_octet,s.octets,s.delegation_rule_id) for s,g in flat(r.element_layout.steps)]
         for o,r in plan.items()}
-if mode=='build':
+if mode in ('build','typed'):
     # O witness: eliminate only duplicate fixed extent. Recover it from the
     # independently bound delegation rule, not from the removed layout fact.
     from registry import catalog
     names,rank=catalog((r.id,n.NasRuleKind.Name(r.kind).removeprefix('NAS_RULE_KIND_')) for r in rr)
     rules_by_key={rank[names[r.id]]:r for r in rr}
     rows=links.DESCRIPTOR.GetOptions().Extensions[links.ROW]
-    candidate=facts('facts-o.in')
+    import lower_p
+    if mode=='typed':candidate,table=lower_p.lower(globals())
+    else:candidate=facts('facts-o.in')
     def fixed_extent(bindings):
         if not bindings:return None
         if len(bindings)!=1:raise ValueError("ambiguous delegation")
@@ -299,6 +303,10 @@ if mode=='build':
         alt.delegated.boundary=0
         assert fixed_extent([alt]) is None
     plan,publish,tags=generate({**candidate,**derived})
+    if mode=='typed':
+        lower_p.publish(globals(),plan,publish,tags,table)
+        sys.exit()
+    lower_p.compare(globals(),plan,publish,tags)
     original=facts()
     assert len(original)==24 and len(candidate)==23 and len(derived)==1
     assert original=={**candidate,**derived},derived
@@ -324,12 +332,6 @@ if mode=='build':
     print('O-ABLATION',len(candidate),affected)
     remote=[key for key in candidate if key[0].startswith('RemoteUeContext.')]
     assert len(remote)==2
-    for (site,k),v in sorted(candidate.items()):
-        o,_,name=site.partition('.')
-        field=fields.get((o,name))
-        print('P-INPUT',site,k,v,bit(field) if field else '',guards.get((o,name)),(text_format.MessageToString(lens[o,name].length_derivation,as_one_line=True) if (o,name) in lens else ''),default_source(o,name))
-    for o in ('CipheringDataSet','RemoteUeContext','ExtendedProtocolConfigurationOptions','QosRule','SorTransparentContainer','UeParametersUpdateTransparentContainer','ServiceLevelAaParameter','CiotSmallDataContainer','TnanInformation','ExtendedLadnEntry','ExtendedCagInformationListEntry'):
-        print('P-MEMBERS',o,[(f.name,bit(f),group(o,f),f.number) for f in msgs[o].field])
     paired=altered(remote)
     assert paired==['RemoteUeContext']
     print('O-PAIRED-REMOVAL',remote,paired)
