@@ -168,6 +168,7 @@ func main() {
     if p==nil {
       row[4]=string(x.Message.ProtoReflect().Descriptor().FullName())
       row[5]=hex.EncodeToString(marshal(x.Message))
+      if !record && mode=="samples" {u,r:=enc(a,protoreflect.FullName(row[4]),marshal(x.Message));if r!="" {inc(mode,"sendErr")} else if bytes.Equal(u,wire){inc(mode,"exact")} else {inc(mode,"changed")}}
       if record {u,r:=enc(a,protoreflect.FullName(row[4]),marshal(x.Message));row[6],row[7],row[8]=hex.EncodeToString(u),r,fmt.Sprint(u==nil)}
     }
     if record {must(wr.Write(row));return}
@@ -178,7 +179,7 @@ func main() {
       v,s:=enc(a,protoreflect.FullName(base[4]),pb)
       if base[7]!=s || base[6]!=hex.EncodeToString(v) || base[8]!=fmt.Sprint(v==nil){inc(mode,"encDiff")}else{inc(mode,"encSame")}
     }
-    if row[2]!=base[2] || row[3]!=base[3] {inc(mode,"diagDiff");return}
+    if row[2]!=base[2] || row[3]!=base[3] {inc(mode,"diagDiff");if base[2]=="" {inc(mode,"lost")} else if p==nil {inc(mode,"gain")} else {inc(mode,"changedError")};return}
     if p!=nil {inc(mode,"rejectSame");return}
     if row[4]!=base[4] || row[5]!=base[5]{inc(mode,"valueDiff")}else{inc(mode,"valueSame")}
   }

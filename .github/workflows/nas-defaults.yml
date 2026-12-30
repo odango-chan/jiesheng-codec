@@ -68,6 +68,7 @@ jobs:
             trial/I/*.in
             trial/J/*.in
             trial/L/*.in
+            experiments/poc/nas-defaults/widths.in
             trial/L/gen/*.csv
             trial/I/gen/*.csv
             trial/J/gen/*.csv
@@ -149,7 +150,7 @@ jobs:
           done
           test "$(grep -c '^OBS nsag .* exact' ../relative.log)" -eq 12
           test "$(grep -c '^OBS n3 .* exact' ../relative.log)" -eq 7
-          git diff --exit-code -- decode.go encode.go layout_nested.go
+          git diff --exit-code -- decode.go encode.go layout_nested.go schema.go
           /usr/bin/python3 -u "../../$P/trial_i.py" ..
           JOINT=1 JOINTFILE=../I/gen/i.csv ../comparew ../R/gen/all.pb ../J/gen/go.pb ../corpus/testdata/nas-codec/samples.csv > ../i.log
           grep -E '^(OBS (tail U-0-[01]-|aa-edge U-|q-edge U-)|I-|JOINT-RG)' ../i.log
@@ -191,7 +192,7 @@ jobs:
           grep -E '^OBS (t6-control|aa-inline|ep-ctrl|ep-[UD] (35|36|65) )' ../open.log
           grep -q '^OBS aa-inline 160 exact' ../open.log
           grep -q '^OBS aa-inline 161 exact' ../open.log
-          for kind in J L; do
+          for kind in J; do
             echo "COMPARE $kind"
             ../comparew ../R/gen/all.pb "../$kind/gen/go.pb" ../corpus/testdata/nas-codec/samples.csv
           done

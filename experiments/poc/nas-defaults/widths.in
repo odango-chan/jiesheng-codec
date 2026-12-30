@@ -1,0 +1,5 @@
+PduAddress.smf_ipv6_link_local_address 16
+CipheringDataSet.ciphering_key 16
+NsagEntry.nsag_priority 1
+QosRule.qos_rule_precedence 1
+N3qaiEntry.number_of_n3qai_parameters 1

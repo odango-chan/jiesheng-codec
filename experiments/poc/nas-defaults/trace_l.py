@@ -5,19 +5,23 @@ gen=Path('../L/gen').resolve()
 sys.path.insert(0,str(gen))
 from nascodec.v1 import nas_options_pb2 as n
 ds=FileDescriptorSet.FromString((gen/'native.pb').read_bytes())
+facts={k:int(v) for k,v in [ln.split() for ln in Path(__file__).with_name("widths.in").read_text().splitlines()]}
+assert len(facts)==5
+print('L-WIDTH',Path(__file__).with_name("widths.in").stat().st_size)
 for fd in ds.file:
     for m in fd.message_type:
         for f in m.field:
             akey=(m.name,f.name)
             if akey in [('NsagEntry','nsag_priority'),('QosRule','qos_rule_precedence')]:
                 a=f.options.Extensions[n.nas]
-                a.bit_octet,a.bit_msb,a.bit_width=1,8,8
+                a.bit_octet,a.bit_msb,a.bit_width=1,8,8*facts.pop('.'.join(akey))
             if akey==('N3qaiEntry','number_of_n3qai_parameters'):
                 a=f.options.Extensions[n.nas]
-                a.bit_width=8
+                a.bit_width=8*facts.pop('.'.join(akey))
             if akey in [('PduAddress','smf_ipv6_link_local_address'),('CipheringDataSet','ciphering_key')]:
                 a=f.options.Extensions[n.nas]
-                a.value_min_octets=a.value_max_octets=16
+                a.value_min_octets=a.value_max_octets=facts.pop(".".join(akey))
+assert not facts
 (gen/'relative.pb').write_bytes(ds.SerializeToString())
 # Compare named octet bounds against fixed bit coordinates for the two parent paths.
 for fd in ds.file:
@@ -27,7 +31,7 @@ for fd in ds.file:
                 a=f.options.Extensions[n.nas]
                 a.bit_octet=1 if m.name=='PduAddress' else 3
                 a.bit_msb=8
-                a.bit_width=128
+                a.bit_width=a.value_max_octets*8
 (gen/'width.pb').write_bytes(ds.SerializeToString())
 
 changes=json.loads(Path('../J/gen/named.json').read_text())
@@ -58,6 +62,10 @@ for file in ('decode.go','encode.go'):
         mark='if applies && !satisfied {'
         ix=s.index(mark,s.index('processedOneofs'))+len(mark)
         s=s[:ix]+'\n if md.Name()=="PduAddress" && fd.Name()=="smf_ipv6_link_local_address" {continue}\n'+s[ix:]
+    else:
+        mark='fd := f.Desc'
+        ix=s.index(mark,s.index('processedOneofs'))+len(mark)
+        s=s[:ix]+'\n if md.Name()=="PduAddress" && fd.Name()=="smf_ipv6_link_local_address" && !msg.Has(fd) && !msg.Get(md.Fields().ByName("si6lla")).Bool() {continue}\n'+s[ix:]
     i=s.index('if md.Name()=="NsagEntry" && step.Field=="nsag_priority"')
     pos='d.cursor+1' if file=='decode.go' else 'e.cursor+1-e.baseOctet'
     s=s[:i]+'''
@@ -75,4 +83,16 @@ for file in ('decode.go','encode.go'):
     }
     '''.replace('POS',pos)+s[i:]
     target=gen/('rel_'+file);target.write_text(s);changes['Replace'][key]=str(target)
+key=str(Path('layout_nested.go').resolve())
+s=Path(changes['Replace'][key]).read_text()
+ix=s.index('if md.Name()=="LadnInformationEntry"')
+s=s[:ix]+'''
+    if md.Name()=="CipheringDataSet" && (
+       (step.Field=="c0" && step.LengthFromField=="c0_length") ||
+       (step.Field=="eutra_pos_sib_applicability" && step.LengthFromField=="eutra_pos_sib_length") ||
+       (step.Field=="nr_pos_sib_applicability" && step.LengthFromField=="nr_pos_sib_length") ||
+       (step.Field=="tais_list" && step.LengthFromField=="length_of_tais_list") ||
+       step.Field=="validity_start_time") {continue}
+    '''+s[ix:]
+target=gen/'nested.go';target.write_text(s);changes['Replace'][key]=str(target)
 (gen/'rel.json').write_text(json.dumps(changes))
