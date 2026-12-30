@@ -19,7 +19,8 @@ def add(family,k,v):
 def reserve(n,owner,key,v):
     c='9.11.'+n
     reserved.append([c,owner,str(key),'IE' if n=='3.53A' else 'message',v.hex()])
-    if n!='3.53A': add('res-'+n+'-'+owner,str(key),v)
+    if n=='3.53A': add('upu-wrapper',key,B('7e006806')+length(v,2))
+    else: add('res-'+n+'-'+owner,str(key),v)
 def suci(fmt=0,scheme=0):
     v=byte((fmt<<4)|1)+B('00f110f0ff')+byte(scheme,0)+B('21436587f9')
     return B('7e005c')+length(v,2)
