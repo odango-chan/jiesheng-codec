@@ -847,6 +847,17 @@ domain QosFlowParameter.value type=QosFlowParameterIdentifier code_kind=QOS_FLOW
 
 这里 type 绑定唯一的控制枚举类型。code_kind 供旧描述符投影。otherwise 指定候选载体。该行属于实验输入格式。未声明的回退不因成员名、顺序或空选项自动产生。多解时要求显式限定关联。参见[加载规则](compilation-design.zh-CN.md#ot-load)。
 
+<a id="oc-author"></a>
+### 2.6.30 I · 以信息对象集关联成员 · 提案
+
+[H](#ot-author) 删除选择来源的重复声明。I 进一步删除 `NAS.CASE` 扩展和作者侧 `code_kind`。保留原生 `oneof`。采用 [X.681](https://www.itu.int/rec/T-REC-X.681-202102-I/en) 的信息对象集和 [X.682](https://www.itu.int/rec/T-REC-X.682-202102-I/en) 的表约束与组件关系思想。以下是 Registry 输入示例。
+
+```text
+domain Non3gppDevice.connection_information type=Non3gppPduSessionType map=4:1,5:2,6:3,7:5
+```
+
+左项是组内 PB 字段号，右项是十进制协议键。以字段号解析成员及开放类型。最后一项选择以太网。变更声明顺序不应改变映射。单值条件已唯一确定键时省略映射。旧分类只在兼容导出时补回。见[逐项计量](../../validation/nas/nas-schema-mapping.zh-CN.md#oc-nas)。
+
 ### 2.7 公共数值约束与 Option 分层
 
 INTEGER 的抽象值域与线上位宽独立。候选整数约束复用固定值与闭区间结构；有符号和无符号值域分别表达，避免 uint64 上界被 sint64 截断。BOOLEAN 仅需布尔固定值；ENUMERATED 使用枚举成员约束，不自动把枚举编号当作线上编码。

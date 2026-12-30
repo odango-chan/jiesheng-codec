@@ -923,6 +923,22 @@ Use the [open type contract](../../design/schema/semantic-contracts.md#ot-contra
 
 [Finite validation](../../validation/nas/nas-schema-mapping.md#ot-tests) covers only the listed snapshot, control domains and probes. General expressions, arbitrary nesting, all budgets and protocol procedures remain unproved.
 
+<a id="oc-proof"></a>
+### 12.42 Object sets, dispositions and empty branches · OC-P1–P6 · PROPOSED
+
+Extend the [observational contract](../../design/schema/semantic-contracts.md#oc-contract) under the parent, direction and framing assumptions of [OT](#ot-proof). All obligations remain open.
+
+| ID | Property and counterexample |
+|---|---|
+| OC-P1 | Partition reachable keys. Prove ownership, uniqueness and reversible lookup. Swapping legal keys requires independent protocol correspondence evidence |
+| OC-P2 | Singleton substitution preserves all guards. Zero is a valid key. Reordering or removing legacy kinds preserves selection. Export restores option presence |
+| OC-P3 | Separate classification, payload and action. Bound ignores. Check duplicates against raw history. An ignored first occurrence cannot revive a later duplicate |
+| OC-P4 | Separate shared header keys, reserved values and spare bits. Prove idempotence, effective value preservation, no output on rejection and sibling stability |
+| OC-P5 | Every active block ends exactly once, even with zero count and no member. Prove unique trailer prefixes, length conservation and atomic truncation |
+| OC-P6 | Prove two-way simulation of compatibility and refinement on unchanged domains for protocol revisions separately. Compare error priority, budgets and rollback. Delegate state to procedures |
+
+[Finite experiments](../../validation/nas/nas-schema-mapping.md#oc-tests) supply counterexamples and regression inputs. General proofs and runtime conformance remain open.
+
 ## 13. Historical Core model proposal (superseded)
 
 The archived [Core Model proposal](history/core-model-design-2026-12-28.md) is retained for history only. The current normative typed-domain and independent-semantics design is [semantic-contracts.md](../../design/schema/semantic-contracts.md). This proof-plan document must be reconciled against that current owner, not the archived proposal.

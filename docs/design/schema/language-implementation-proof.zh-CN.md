@@ -24,6 +24,8 @@
 
 [SY-P1–P6](../../verification/formal/formal-verification.zh-CN.md#syntax-proof) · [书写](language-design.zh-CN.md#syntax-author) → [展开](compilation-design.zh-CN.md#ld-syntax) → [执行](../generic-codec/rust-runtime.zh-CN.md#syntax-runtime) → [字段证据](../../validation/nas/nas-schema-mapping.zh-CN.md#syntax-nas)
 
+[OC-P1–P6](../../verification/formal/formal-verification.zh-CN.md#oc-proof) · [成员关联](language-design.zh-CN.md#oc-author) → [载荷形式](type-system.zh-CN.md#oc-types) → [分帧](encoding-rules.zh-CN.md#oc-wire) → [编译](compilation-design.zh-CN.md#oc-load) → [语义](semantic-contracts.zh-CN.md#oc-contract) → [执行](../generic-codec/rust-runtime.zh-CN.md#oc-runtime) → [NAS 证据](../../validation/nas/nas-schema-mapping.zh-CN.md#oc-nas)
+
 [OT-P1–P6](../../verification/formal/formal-verification.zh-CN.md#ot-proof) · [对象集](language-design.zh-CN.md#ot-author) → [开放类型](type-system.zh-CN.md#ot-types) → [分帧](encoding-rules.zh-CN.md#ot-wire) → [编译](compilation-design.zh-CN.md#ot-load) → [语义](semantic-contracts.zh-CN.md#ot-contract) → [执行](../generic-codec/rust-runtime.zh-CN.md#ot-runtime) → [NAS 证据](../../validation/nas/nas-schema-mapping.zh-CN.md#ot-nas)
 
 [JR-P1–P6](../../verification/formal/formal-verification.zh-CN.md#jr-proof) · [联合选择](language-design.zh-CN.md#jr-author) → [证据](type-system.zh-CN.md#jr-types) → [分帧](encoding-rules.zh-CN.md#jr-wire) → [编译](compilation-design.zh-CN.md#jr-load) → [语义](semantic-contracts.zh-CN.md#jr-contract) → [执行](../generic-codec/rust-runtime.zh-CN.md#jr-runtime) → [NAS 证据](../../validation/nas/nas-schema-mapping.zh-CN.md#jr-nas)

@@ -539,3 +539,10 @@ On send, solve all slice constraints before writing the shared header once. Conf
 Distinguish three kinds of evidence. A complete shared header can fix the whole item width. A checked length field can supply an item end. A parent end alone bounds only its parent region. In the last case never assign the remaining bytes to an unknown child.
 
 Interpret the initial octet in its namespace before selecting width, checking length and applying [disposition](semantic-contracts.md#ot-contract). Reserved or unknown diagnostics may be recorded early. A known disposition cannot bypass boundary checks. Counted lists advance by raw items. Discarding one never increases the pending count. Truncation consumes no sibling region.
+
+<a id="oc-wire"></a>
+### 7.18 Trailers after empty branches · PROPOSED
+
+A logical block can end after a consumed member or after establishing that no member applies. Either path triggers trailer processing exactly once. Require an active parent, a resolved choice, consistent count and independent boundary. Limit the current element by its length first. Never borrow from the next element.
+
+Read optional segments as a contiguous prefix. A later segment implies the earlier one. Measure using explicit presence on send. Preserve explicit zero. A necessary condition only restricts admissibility. Require additional evidence if the residual length cannot determine a unique prefix. See [operation 6](../../validation/nas/nas-schema-mapping.md#oc-qos).

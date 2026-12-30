@@ -556,6 +556,11 @@ CallState keeps raw header, interpreted key, item end and checkpoint by parent i
 
 Extend [shared indexes](#jr-runtime). Store object set reference, key acquisition, boundary source and disposition table in the plan. Track item end, raw count and effective count per instance in call state. Publish staged values after their owning region completes. Ignore rolls back values while retaining byte and work charges. Check reserved domains and carrier permissions during send measurement. Ordinary encoding does not recover ignored items from diagnostics. See [proof plan](../../verification/formal/formal-verification.md#ot-proof).
 
+<a id="oc-runtime"></a>
+### 10.31 Object tables and block completion · PROPOSED, NOT_IMPLEMENTED
+
+Reuse the shared indexes for [open items](#ot-runtime). Compile forward key and reverse member tables. Keep legacy kinds in the exporter. Call frames retain active bounds, raw occurrence history and trailer progress. Empty branches create no synthetic member. Schedule trailers only on first completion of the logical block. Check remaining length before reading. Discard staged output on failure while retaining resource charges. Reuse the same decision for measurement and writing. See [wire rules](../schema/encoding-rules.md#oc-wire).
+
 ## 11. Whole-design engineering acceptance (not Lean acceptance)
 
 A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:

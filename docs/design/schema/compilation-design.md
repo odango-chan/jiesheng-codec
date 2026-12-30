@@ -482,3 +482,10 @@ After [joint selection](#jr-load), resolve sources by evidence class. Retain rul
 5. Resolve the candidate set to one source. Reject missing evidence, conflicts, duplicate codes, fallback tags outside the group and known codes entering the complement. Equal codes in opposite directions can coexist. Preserve omission states in legacy projections.
 
 See [instance data](../../validation/nas/nas-schema-mapping.md#ot-nas). The experiment covers a fixed snapshot. General expression equivalence remains outside its scope.
+
+<a id="oc-load"></a>
+### 9.34 Compiling object rows and compatibility projections · PROPOSED
+
+Resolve the [source](#ot-load) for each active parent instance. Restrict by namespace, direction, key and guard. Check types, widths, member ownership, disjoint keys, complements and framing evidence within that scope. Recover keys from reachable branches with an equivalence over a single equality read. Preserve remaining operands of composite guards. Reject unexplained gaps and overlaps. Reverse lookup uses the member and the same scope.
+
+Freeze selection before exporting historical kinds by qualified group. A missing kind required by a target version blocks that export only. Swapping legal keys can still pass structural checks. Check the independent protocol table and the prior projection separately. The [experiment](../../validation/nas/nas-schema-mapping.md#oc-tests) covers one package and a recognized condition fragment.

@@ -1558,6 +1558,13 @@ Let p start the item and e be its end established independently from a trusted h
 
 Reserved keys cannot become unit rows. Reject on send without output commit. Select receive disposition by role. For a whole optional region discard all its staged members. Preserve siblings and costs incurred. Declaration migration must preserve complete observations on identical inputs. Record inputs affected by disposition changes separately.
 
+<a id="oc-contract"></a>
+#### 16.4.25 Observational equivalence for object rows · OC · PROPOSED
+
+Let `resolve(scope,key)` return a unique object row or an explicit disposition. Establish the boundary before applying the action. Local ignore retains consumption, raw count, occurrence history and budget charges. Withdraw the effective item. Report an unresolved boundary to the ancestor that owns it. Never guess a synchronization point from later bytes.
+
+Compatibility compares type, value, presence, consumption, output and structured errors. Prove normalization idempotence and sibling isolation separately for receive changes. Require canonical encoding only for effective values satisfying send preconditions. See [proof obligations](../../verification/formal/formal-verification.md#oc-proof).
+
 ### 16.5 Admissible and rejected domains
 
 Define:

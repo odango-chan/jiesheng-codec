@@ -24,6 +24,8 @@
 
 [SY-P1–P6](../../verification/formal/formal-verification.md#syntax-proof) · [Authoring](language-design.md#syntax-author) → [elaboration](compilation-design.md#ld-syntax) → [execution](../generic-codec/rust-runtime.md#syntax-runtime) → [field evidence](../../validation/nas/nas-schema-mapping.md#syntax-nas)
 
+[OC-P1–P6](../../verification/formal/formal-verification.md#oc-proof) · [Member bindings](language-design.md#oc-author) → [Payload forms](type-system.md#oc-types) → [Framing](encoding-rules.md#oc-wire) → [Compilation](compilation-design.md#oc-load) → [Semantics](semantic-contracts.md#oc-contract) → [Execution](../generic-codec/rust-runtime.md#oc-runtime) → [NAS evidence](../../validation/nas/nas-schema-mapping.md#oc-nas)
+
 [OT-P1–P6](../../verification/formal/formal-verification.md#ot-proof) · [Object sets](language-design.md#ot-author) → [Open types](type-system.md#ot-types) → [Framing](encoding-rules.md#ot-wire) → [Compilation](compilation-design.md#ot-load) → [Semantics](semantic-contracts.md#ot-contract) → [Execution](../generic-codec/rust-runtime.md#ot-runtime) → [NAS evidence](../../validation/nas/nas-schema-mapping.md#ot-nas)
 
 [JR-P1–P6](../../verification/formal/formal-verification.md#jr-proof) · [Joint selection](language-design.md#jr-author) → [Evidence](type-system.md#jr-types) → [Framing](encoding-rules.md#jr-wire) → [Compilation](compilation-design.md#jr-load) → [Semantics](semantic-contracts.md#jr-contract) → [Execution](../generic-codec/rust-runtime.md#jr-runtime) → [NAS evidence](../../validation/nas/nas-schema-mapping.md#jr-nas)

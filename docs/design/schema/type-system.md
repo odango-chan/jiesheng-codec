@@ -162,6 +162,11 @@ Model inactive parent, selected unit, receive ignore, reserved and unsupported s
 
 The type field in the [object set](language-design.md#ot-author) supplies the value type once the key is known. Known branches keep static members. Unrecognized bounded content enters a raw carrier only when declared. This carrier preserves namespace, raw key and bounded bytes. Public membership alone grants no encoding authority. An unset oneof cannot distinguish reserved, ignored and valid unit outcomes.
 
+<a id="oc-types"></a>
+### 2.12 Member types and disposition · PROPOSED
+
+An [object set](language-design.md#oc-author) binds protocol keys to members. Payloads can be typed values, selected zero-octet values or explicit absence of a member. The first two have member identity. Absence still needs a legal key and parent evidence. Ignore is a receive action. Unknown, reserved, spare and comprehension-required are classifications. Preserve diagnostic slices separately. A fallback field cannot grant send permission.
+
 ## 3. Composite types
 
 | Type | Execution rule | Load check |

@@ -847,6 +847,17 @@ domain QosFlowParameter.value type=QosFlowParameterIdentifier code_kind=QOS_FLOW
 
 Here type binds a unique controlling enum type. The code_kind supports legacy descriptor projection. The otherwise tag identifies a candidate carrier. This line uses the experimental input format. Member name, order and empty options cannot create an undeclared fallback. Ambiguity requires explicit qualification. See [load rules](compilation-design.md#ot-load).
 
+<a id="oc-author"></a>
+### 2.6.30 I · Binding members through information object sets · PROPOSED
+
+[H](#ot-author) removes repeated selector sources. I removes the `NAS.CASE` extension and author-side `code_kind`. Keep native `oneof`. Adapt information object sets from [X.681](https://www.itu.int/rec/T-REC-X.681-202102-I/en) and table and component relation constraints from [X.682](https://www.itu.int/rec/T-REC-X.682-202102-I/en). This example is Registry input.
+
+```text
+domain Non3gppDevice.connection_information type=Non3gppPduSessionType map=4:1,5:2,6:3,7:5
+```
+
+The left side is a group-local PB field number. The right side is a decimal protocol key. Resolve the member and open type by field number. The last entry selects Ethernet. Declaration order must have no effect. Omit a mapping when a singleton condition determines the key uniquely. Restore historical kinds only on compatibility export. See [per-entry measurements](../../validation/nas/nas-schema-mapping.md#oc-nas).
+
 ### 2.7 Shared numeric constraints and option layering
 
 INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.
