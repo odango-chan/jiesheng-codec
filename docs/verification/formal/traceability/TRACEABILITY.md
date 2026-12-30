@@ -15,18 +15,19 @@
 **归类提案。** A0 直接复用映射中的出处及必要裁决，不单设义务列。每项按首要评审问题归类。原命题、依赖、反例和状态以固定来源为准。本表不提升证明状态。变更状态遵循第 4 节。
 
 - #32 · §§2–3, 6 below / 下文第 2、3、6 节 · [Ledger / 台账](https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/traceability/TRACEABILITY.md)
-- #28 · §§12.1–12.45 · 265 entries / 条 · [EN](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/verification/formal/formal-verification.md) · [中文](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/verification/formal/formal-verification.zh-CN.md)
+- #28 · §§12.1–12.45 · 271 entries / 条 · [EN](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/verification/formal/formal-verification.md) · [中文](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/verification/formal/formal-verification.zh-CN.md)
 - U1 · NI-P1–NI-P31 · 31 entries / 条 · [EN](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/verification/formal/formal-verification.md) · [中文](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/verification/formal/formal-verification.zh-CN.md)
 
-Key each feature by (revision, section, ID). OC-P1 through OC-P5 in §12.14 (ordered composition) and §12.42 (object sets) are distinct. Use the NI heading or paragraph for U1. The 296 entries have 291 distinct ID strings. Do not deduplicate by spelling.
+Key each feature by (revision, section, ID). OC-P1 through OC-P5 in §12.14 (ordered composition) and §12.42 (object sets) are distinct. Use the NI heading or paragraph for U1. The 302 entries have 297 distinct ID strings. Do not deduplicate by spelling.
 
-特性按（修订、章节、编号）定位。第 12.14 节的有序组合与第 12.42 节的对象集各有 OC-P1 至 OC-P5。U1 按 NI 标题或段落定位。296 条记录有 291 种编号文本，不得按同名合并。
+特性按（修订、章节、编号）定位。第 12.14 节的有序组合与第 12.42 节的对象集各有 OC-P1 至 OC-P5。U1 按 NI 标题或段落定位。302 条记录有 297 种编号文本，不得按同名合并。
 
 | Source / 来源 | A1 · Language / 语言 | A2 · Profile | A3 · Compile / 编译 | A4 · Rust | A5 · Delivery / 交付 |
 |---|---|---|---|---|---|
 | #28 §12.1 | RV-03, RV-04, RV-05, RV-06 | — | RV-07 | RV-01, RV-02 | — |
 | #28 §12.2 | RX-P2, RX-P3 | RX-P4, RX-P5 | RX-P1 | RX-P6 | — |
-| #28 §12.3 | REL-P3, REL-P4, REL-P5 | — | REL-P1, REL-P2 | REL-P6 | — |
+| #28 §12.3 | SP-02, SP-03, SP-04, SP-05 | — | SP-01 | SP-06 | — |
+| #28 §12.3.1 | REL-P3, REL-P4, REL-P5 | — | REL-P1, REL-P2 | REL-P6 | — |
 | #28 §12.4 | QC-P2, QC-P3 | QC-P4, QC-P5 | QC-P1 | QC-P6 | — |
 | #28 §12.5 | FM-P2, FM-P3 | FM-P4, FM-P5, FM-P7 | FM-P1, FM-P8 | FM-P6 | — |
 | #28 §12.6 | SU-P2, SU-P3 | SU-P4 | SU-P1, SU-P6 | SU-P5 | — |
