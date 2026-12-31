@@ -7,7 +7,7 @@
 **状态：** 设计基线，待评审  
 **日期：** 2026-12-31
 
-[一次调用](#runtime-flow) · [值模型](#value-model) · [物理表示](#value-storage) · [有序块与借用](#rank-layout) · [私有构造](#builder) · [字节所有权](#payload) · [格式化输出与三种协议示例](#formatted-output) · [展示事件表](#detail-layout) · [生命期与预算](#lifetime) · [冻结前评审](#freeze-review)
+[一次调用](#runtime-flow) · [值模型](#value-model) · [物理表示](#value-storage) · [有序块与借用](#rank-layout) · [私有构造](#builder) · [字节所有权](#payload) · [格式化输出与三种协议示例](#formatted-output) · [展示事件表](#detail-layout) · [生命期与预算](#lifetime) · [冻结前评审](#freeze-review) · [公共接口](#public-api)
 
 ## 1. 角色与生命周期
 
@@ -138,7 +138,7 @@ Load 边界可使用动态反射并绑定稳定句柄。热路径不重复按字
 
 ### 9.2 待评审的操作合同
 
-公共 Python Codec 持有准入计划。Rust 显式接收不可变句柄。下表规定提案义务，具体签名、异常类型和释放方法留给 #9 与 #13。调用方不提供 Profile 或协议 Context，不增设 Parse 或 Validate 步骤。限额和可选展示偏好不能补入缺失的线缆事实。
+公共 Python Codec 持有准入计划。Rust 显式接收不可变句柄。下表列出核心义务。#9 与 #13 的 Python 调用、错误族与生命期提案见[公共接口](#public-api)。调用方不提供 Profile 或协议 Context，不增设 Parse 或 Validate 步骤。限额和可选展示偏好不能补入缺失的线缆事实。
 
 | 操作 | 必需输入与成功结果 | 拒绝与生命期 |
 |---|---|---|
@@ -345,7 +345,7 @@ AuthenticationRequest  SEQUENCE
 | PFCP · Session Establishment Request | 偏移 0 的 `0x21` 分位展示标志。两个 Create PDR 组的 T/L 头起于 52、212。长度为 156、157，对应 V 区 `[56,212)`、`[216,373)`。嵌套 PDR ID 的值区为 `[60,62)`、`[220,222)`。保留两条父路径和各自的嵌套 TLV。 | 按 IE 类型建唯一键会合并两组。把四字节头算入 V 会错移第二组边界。 |
 | NGAP · initialUEMessage | 保留 `initiatingMessage` 的 CHOICE、首字节掩码 `000-----` 和 `---00000`、偏移 1 的 procedureCode、偏移 2 的 criticality，以及开放值和按序排列的 protocolIEs。各项展示 id、criticality、value。本例 NAS-PDU 长度位于 17，载荷为 `[18,63)`。若已获授权的嵌套结果存在，局部位 0 映射到根位 144。否则保持不透明字节。 | 将首字节全部归给 CHOICE，把对齐位解释为字段，或假设每个 NAS-PDU 都有解码子树。 |
 
-[验证方案](../../verification/formal/formal-verification.zh-CN.md#output-proof) · 公共结果类型、披露策略、分配上限和序列化版本留给 #9、#43 和 #13 评审。尚未实现或冻结格式。
+[验证方案](../../verification/formal/formal-verification.zh-CN.md#output-proof) · [公共投影](#public-api)、披露策略、分配上限和序列化版本留给 #9、#43 和 #13 评审。尚未实现或冻结格式。
 
 <a id="value-storage"></a>
 ## 18. X 的物理表示 · 设计评审
@@ -589,3 +589,71 @@ b 为跳过位图前缀后的第一个数据字，m 为存在向量，最低位�
 本轮案例维持 Schema Language 与 Semantic Contracts。现有[声明规则](../schema/encoding-rules.zh-CN.md#match-authoring)和[检查基准](../schema/semantic-contracts.zh-CN.md#basis)可表达两项 [NAS 检查](../../validation/nas/nas-schema-mapping.zh-CN.md#freeze-witness)。仍需将索引绑定贯穿完整计划，核对实际调度顺序。已批准要求无法无损声明时回改 Language。固定声明与策略后，若必需观察、错误位置或费用前缀仍有冲突，再回改 Semantic Contracts。降低或 PB 映射缺陷先由对应层修正。
 
 #7 退出前须裁决范围并闭合独立反查，含 [NEWNAS 限制](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/newnas/newnas-schema-mapping.zh-CN.md#phase3-exit)。随后 #8 独立评估 PFCP。#9 与 #43 收口操作签名、错误投影、所有权和可执行限额后，交 #10 独立评审并由 Owner 明确验收。实施另需授权。具体 A7 执行、已安装 A8 工件、实测和互通留作[验证方案](../../verification/formal/formal-verification.zh-CN.md#freeze-proof)的后续证据。
+
+<a id="public-api"></a>
+
+## 25. Python 调用方可以保留、编辑和发送什么 · #9 / #43
+
+**提案，未实现。** Rust 服从第 9.2–9.3 节的操作合同。本节选择一种公共接口形状，交 #13 联合评审。以下名称表示候选操作与类型。分发与原生集成归[包架构](../repository/repository-architecture.zh-CN.md)负责。Python 类名、格式版本和分配上限均未冻结。
+
+调用方可能只需要值，也可能编辑生成消息后还要核对原始报文。裸 PB 无法承载原位置及全部忽略项。每次解码都创建两份表示还会强制发生 PB 转换。因此 Decode 返回一份不可变快照。可编辑对象和展示文档按需单独取得。
+
+### 25.1 操作与结果
+
+| 候选调用 | 成功结果 | 边界 |
+|---|---|---|
+| `load(schema_source, limits=None)` | 绑定一份准入修订的 `Codec`，可只读查询入口、操作、限制及适配能力 | 源提供描述符闭包和版本化合同。Load 检查所有承诺的绑定。替换失败保留原句柄。 |
+| `codec.decode(message_bytes, limits=None, *, capture=off)` | `DecodedMessage` 含 `value`（类型化 X）、`consumed_bits`（K）、`observations`（必需 R）及 `capture_status` | 恰好一条有界消息。入口由 ROOT 或声明的线缆判定给出。无需预期 PB 类或方向提示。不返回成功前缀。 |
+| `codec.encode(value, limits=None)` | 完整不可变 `bytes` | 接受相容的类型化 X 或准入的生成消息。由绑定身份与声明键确定发送入口。禁止逐个试编码。不交付部分输出。 |
+| `decoded.to_pb(T, *, limits=None)` | 所请求生成类 T 的新可编辑实例 | T 仅核对已选结果。转换不选择解码分支。与快照和其他导出对象均无可变共享。 |
+| `decoded.format(view, *, limits=None)` | `ViewResult` 含状态、种类、格式版本，仅成功时携带完整文档 | 只读本快照。格式化与 PB 导出均不再次执行编解码。 |
+
+后两项是结果投影。off、detail、wire 和第 25.3 节的视图名均表示选项。X 可查入口和类型、有序子项、存在性、选择身份、精确叶值及列表逻辑下标。即使采集关闭，R 仍提供承诺的观察与恢复诊断。只有存在实际线缆坐标时才给出位置。物理出现下标与保留值下标分开。快照本身、PB 序列化字节、字典、JSON 文档或转储不隐式进入 Encode。调用方须明确传值。接收得到的 X 仍要满足发送规则。
+
+要用生成类查看接收值，先调用 `codec.decode(message_bytes)`，再调用 `decoded.to_pb(T)`。后者的返回类型为 T，供生成字段的类型存根使用。编辑后把该实例传给 `codec.encode(value)`。若要逐位核对，原 Decode 选择 `capture=wire`，再请求 `decoded.format(dump)`。它描述的仍是接收报文。要查看新发送的报文，需对新字节另行调用。任何方法都不隐式解码两次。
+
+### 25.2 直接绑定生成类
+
+将生成类型绑定到已核验的描述符及导入、选项解释、字段号、存在性、oneof 归属、角色表、使用点和支持修订。仅同名不足以匹配。若允许的输入无法区分两个发送入口，不承诺该联合绑定。显式不支持切点与绑定不匹配分开。只有预先声明较小范围时，缺少 PB 支持才允许保留只支持类型化值的计划。不得静默移除必需映射。
+
+- **导出供编辑。** 保留绑定承诺的每个独立选择和值。初始无断言。不把接收长度、物理计数或备用位投为可写断言。观察留在 R 中。T 无法保真承载当前 X 时转换失败，不构造替代值。导出成功不承诺可发送。
+- **直接发送。** 新建 T 无需先解码。对调用方输入只取一次稳定快照。按[值映射合同](../schema/semantic-contracts.zh-CN.md#value-bridge)，Input 进入 X。共享 OutputOnly 不读取取值器。封闭记录拒绝额外键。Checked 在 H 中保留显式零。只有获准的 ImplicitAssertion 可把零解释为无断言。测量至写出期间固定 X、H 与选定表示。不得为使发送成功而清除断言。
+- **失败边界。** 核对类和载体形状时不执行协议规则。暂存存在性与原始类型化值。分支、长度、计数和断言交由核心在规定步骤裁决。转换器不得用后续冲突抢在较早的核心拒付之前报错。准入前排除会合并必需区别的绑定。见 [NAS 用例](../../validation/nas/nas-schema-mapping.zh-CN.md#public-api-cases)。
+
+### 25.3 采集与文档选择
+
+本提案选用[第 23 节](#lifetime)的可重复查看策略。Decode 前选择 `off`、`detail`（出现项、角色及区间）或 `wire`（另保留获准展示的报文后备）。采集状态为 `off`、`complete` 或 `limited`。无法隔离或完成所请求的采集时，核心成功后报告 `limited`。无效选项报参数错误。采集不授予披露权限。
+
+| 视图 | 所请求投影需要的证据 | 发布文档 |
+|---|---|---|
+| `value_json`、`value_tree` | X 与类型绑定 | 不带线缆结论的有序 JSON 或可读树 |
+| `detail_json`、`detail_tree` | 另需匹配的出现、外框及处置证据 | 包含获准物理观察的 JSON 或树 |
+| `dump` | 匹配的线缆观察、位片段与可见单元的稳定字节 | 按[第 17 节](#formatted-output)生成结构化报文转储 |
+
+先核对视图与版本，再确定获准投影。若已有 X、K、R 足够，无需可选证据。否则，所需且已请求的采集因无法隔离或资源耗尽而缺失时报 `limited`，未请求或不可能取得时报 `unavailable`。快照不匹配属于视图错误。在视图限额内私下渲染。渲染耗尽报 `limited`。仅 `complete` 携带文本。按含转义的最终 UTF-8 表示计费。不得追加截断尾标记、降级视图或补造证据。放宽渲染限额可以重试已有证据，不能找回丢失的采集。
+
+文档种类各自分版，与 Schema 修订分开。种类、版本和状态放在正文外，纯 JSON 仍是 JSON。请求未支持版本时拒绝。序列化前对别名、派生摘要和重叠字节统一应用批准的可见性策略。未分类数据默认隐藏。脱敏视图完整不表示可访问底层类型化结果。PB 或 X 的访问不能靠渲染器把关。
+
+例如，X 和 R 缺少所需出现记录与位记录时，关闭采集仍可成功生成值树，转储则不可用。详情采集可以提供带外框的树，但仍可能缺少转储字节。线缆采集耗尽存储时，即使渲染预算充足，转储仍报受限。线缆采集完整后也可能遇到渲染限额。以上各项均保持原采集状态。
+
+视图指定种类，可选版本。省略版本时按绑定修订使用该种类公布的默认版本。即使无正文，`ViewResult` 也报告选定版本。库后续升级不得改变留存快照的默认设置。
+
+### 25.4 限额、所有权与失败
+
+**限额。** 省略限额时使用按操作和修订公布的有限默认值。负值、未知维度或超出配置上限的请求在边界拒绝。零是实际限额。Decode 分开核心、输入暂存与可选采集额度。导出与渲染另设限额。禁止挪用核心保护预留。合法但很小的核心限额进入[有序预扣](../schema/semantic-contracts.zh-CN.md#charge-contract)。保留实际不足的维度与阶段。核心之前的容量拒绝不能伪造为核心扣费。
+
+**缓冲区。** 建议至少支持不可变 `bytes`。连续一维无符号八位组 `memoryview` 或 `bytearray` 在解析前先做有界稳定复制，除非已证明所有者不可变且生命期充分。其他布局直接拒绝，不自动摊平。只读视图也可能有可变后备。无法保证独占访问或一致快照时拒绝不稳定来源。不得依赖再次读取可变 PB 字段。原生执行期间不回调 Python。具体 GIL 策略及实测复制上限留给 #13。
+
+**释放。** 各次调用独立持有计划版本。并发调用不共享可变调用、采集或渲染状态。释放 Codec 只解除其引用。换版后，存活的调用、快照或依赖值仍持有所需所有者。末个引用释放对应留存。独立 PB、文档和字节在快照释放后仍有效。没有隐式最近结果，不要求手动关闭，也不承诺垃圾立即回收。按第 23 节核算留存所有者。消费式视图或 PB 与文档联合交付须另立显式合同。
+
+**建议在 `CodecError` 下区分以下 Python 错误。** 保持操作、阶段和代码稳定。按定义携带来源或入口身份、注明下标基准的实例路径、位偏移及不足维度。位置未定义不同于位零。不得暴露内部节点 ID、借用指针、任意异常文本和原始载荷。类型化原因可携带获准且有界的委托原因。清理时保留原先选定的故障。
+
+| 错误族 | 首个责任阶段 | 公共效果 |
+|---|---|---|
+| `ArgumentError`、`BindingError` | 请求形状无效、类不匹配、载体不稳定或暂存拒绝 | 前置检查失败不进入核心。导出失败不交付 PB。 |
+| `LoadError` | 描述符、必需选项、支持域或绑定准入 | 不发布新计划或缓存项。 |
+| `DecodeError`、`EncodeError` | 核心选定错误，含 Unsupported、委托违约或 ResourceExhausted | 保留代码和位置。不发布部分核心结果。规定的恢复留在结果中。 |
+| 核心成功后的 `BindingError` | 公共结果构造失败 | 丢弃未发布对象，释放私有所有者，报告交付失败。不归咎于报文，不重试核心。 |
+| `ViewError` | 视图或版本无效、证据不一致或渲染故障 | 不交付文档。正常缺证据及视图额度耗尽不抛此异常。 |
+
+已发布快照不因后续投影失败而失效。进入可变操作前保障失败路径。不承诺宿主终止或解释器已无法交付异常时仍可恢复。验收前 #13 须明确支持的后端版本、类型存根、同步策略和目标限额。#43 须确认披露规则及文档兼容性。按[验证方案](../../verification/formal/formal-verification.zh-CN.md#public-api-proof)核对。

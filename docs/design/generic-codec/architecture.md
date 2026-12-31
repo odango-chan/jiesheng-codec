@@ -110,6 +110,8 @@ flowchart TD
 
 Arrows show successful data dependencies. The dotted path is optional. The [Value Model](rust-runtime.md#value-model) separates effective content X, endpoint K and required observations R. Preserve K and R alongside the PB projection when promised. A caller can also construct a fresh send directly. The [formatter](rust-runtime.md#formatted-output) is downstream of Decode. It has no authority to select a branch, retry a failed parse, change a result or supply Encode input. No extra public lifecycle operation or protocol Context is introduced.
 
+The [public API proposal](rust-runtime.md#public-api) returns one immutable snapshot. Export a fresh generated object for editing or format a view of the original. A new generated message can enter Encode directly. The typed result, optional evidence and exported object have distinct lifetimes.
+
 **Scheduling · 2026-12-31.** Under #9 and #43 the Runtime architecture, Value Model and presentation design may proceed during #7. #8 keeps its own prerequisites. Close #9 only after Phases 1–4 and reconciliation with both protocol reviews. The whole-design gate in §12 remains in force.
 
 ## 5. Source description and execution plan

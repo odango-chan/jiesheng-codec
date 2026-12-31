@@ -894,6 +894,32 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 
 **受限切点。** PFPI=1 且无独立终点时，先取得前序 QFI 证据。截断的 `00 01 03` 不能由较晚的不支持切点归类。未知包过滤组件无获准边界时读完类型即停。不能吞掉余量或禁用已支持的兄弟分支。[NEWNAS OI-01–07](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/newnas/newnas-schema-mapping.zh-CN.md#phase3-exit)单独裁决。尤其 L=6 且载荷显式为空不同于缺失，有界单项交接不能授权重组或 NAS 恢复。
 
+<a id="public-api-cases"></a>
+
+### 6.10 生成对象必须保留什么 · #44
+
+**[候选 API](../../design/generic-codec/rust-runtime.zh-CN.md#public-api) 的验收示例。** 第 6.1–6.2 节的固定 v8 证据与 [P07 修订](#freeze-witness)分列。以下为预期观察，未执行生成类或已安装的 Wheel。
+
+**入口反例。** [#39 的 222ac3c2](https://github.com/odango-chan/jiesheng-codec/blob/222ac3c2045eb2ab67a5f594ab9471e4dfa0c93e/experiments/poc/phase3/support_scope.py)将已声明要求关联到使用路径，区分 123 个 NAS 委托位置与 115 条委托规则。[样例检查](https://github.com/odango-chan/jiesheng-codec/actions/runs/52912395365)核对了这些关联。选择仅作为类型库遍历起点的 IE 生成类。即便描述符有效且清单中存在路径，也没有因此取得公共 Encode 根资格。须有已绑定入口。委托类型共享时，公共诊断要指向调用路径，不能只给出共享规则。该关联只提供追踪证据，未证明执行。
+
+| 输入或动作 | 预期观察 | 应检出的反例 |
+|---|---|---|
+| [ABBA 片段](../../design/generic-codec/rust-runtime.zh-CN.md#formatted-output)含两个内容字节。导出两个可编辑对象，在准入域内把一个改为三个字节。 | 原位置 [32,40) 的 L 仍为 2。第二个对象不变。长度为派生且无断言时新测量值为 3。 | 用已编辑 PB 重算旧转储，或把 2 偷带进新断言。 |
+| 第 6.1 节列表 47，同一选择下缺席与已出现空列表 | 用有存在性的容器保留两态。AP 对应活动零长度时仍写长度。 | 裸 repeated 把 36 种结构投影压为 34 种。若承诺两态则拒绝该绑定。 |
+| P07，收到 `78 00 00` 与省略 78 | 保留显式空与缺席。编辑对象也须区分。 | 把同一空列表放进 7D/01 当作删除发送。拒绝该发送。 |
+| 第 6.9 节已定界 7D 内的 `01(0), 01(13), 03` | 定界投影仅保留 03。必需恢复事实独立保存。有获准证据时详细视图可区分两次 01。 | 从 PB 补造物理列表，或编辑后复活重复项。 |
+
+**为什么要保留 H。** 对构造的 Checked 长度槽独立改变派生状态和断言。假设载体有效、预算充分且无更早故障。短横线表示无断言。下表给出[第 4.4.1 节](../../design/schema/semantic-contracts.zh-CN.md#value-bridge)的局部判定，不为已有 NAS 字段指定该角色。
+
+| 派生长度 / H | – | 0 | 2 | 3 |
+|---|---|---|---|---|
+| 非活动 | 不写 | InvalidStructuredValue | InvalidStructuredValue | InvalidStructuredValue |
+| 0 | 0 | 0 | InvalidLength | InvalidLength |
+| 2 | 2 | InvalidLength | 2 | InvalidLength |
+| 3 | 3 | InvalidLength | InvalidLength | 3 |
+
+7 格成功，含非活动不写。6 格报 InvalidLength，3 格报 InvalidStructuredValue。抹除全部 H 会改变 9 格裁决。仅把显式零当成无断言也会改变 3 格。在比较动作前拒付并重复上述用例。若无更早已确定的错误，应先报该拒付。矩阵仅检查局部关系，不能证明某条消息可达全部组合。
+
 ## 7. 完成标准
 
 满足以下条件时，映射工作才算完成：

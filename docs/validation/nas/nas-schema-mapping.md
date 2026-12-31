@@ -891,6 +891,32 @@ The 429 differences rule out relying on filtered X or PB alone. Carry the requir
 
 **Restricted cuts.** For PFPI=1 with no independent endpoint, require the preceding QFI evidence first. Truncated `00 01 03` cannot be classified by a later unsupported cut. Stop at an unknown packet-filter component after its type if no boundary is authorized. Do not swallow the remainder or disable supported siblings. Keep [NEWNAS OI-01–07](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/newnas/newnas-schema-mapping.md#phase3-exit) separate. In particular L=6 with present empty payload differs from absence, and a bounded single-entry handoff cannot authorize reassembly or NAS recovery.
 
+<a id="public-api-cases"></a>
+
+### 6.10 What must a generated object preserve? · #44
+
+**Acceptance examples for the [proposed API](../../design/generic-codec/rust-runtime.md#public-api).** Retain the fixed v8 evidence in §6.1–6.2 separately from the [P07 revision](#freeze-witness). The following are expected observations. No generated class or installed wheel was exercised.
+
+**Entry counterexample.** [#39 at 222ac3c2](https://github.com/odango-chan/jiesheng-codec/blob/222ac3c2045eb2ab67a5f594ab9471e4dfa0c93e/experiments/poc/phase3/support_scope.py) joins declared requirements to use paths and distinguishes 123 NAS handoff sites from 115 delegation rules. The [fixture check](https://github.com/odango-chan/jiesheng-codec/actions/runs/52912395365) verifies those links. Select a generated IE class known only as a library seed. A valid descriptor and a path in this inventory still confer no public Encode root. Require a bound entry. For a shared delegated type, report the invoking path in the public diagnostic rather than a shared rule alone. The join supplies traceability, not execution evidence.
+
+| Input or action | Expected observation | Counterexample to reject |
+|---|---|---|
+| [ABBA excerpt](../../design/generic-codec/rust-runtime.md#formatted-output) with two content octets. Export two editable objects and change one to three octets within its admitted domain. | The original L at bits [32,40) stays 2. The second object remains unchanged. For a derived length without assertion the new measure is 3. | Recompute the old dump from edited PB or silently carry 2 into its new assertions. |
+| §6.1 list 47 under the same selector, absent versus present empty | Keep both states through a presence-bearing container. The AP case with an active zero length still emits its length. | A bare repeated field collapses 36 structural projections to 34. Reject that binding if both states are promised. |
+| P07, received `78 00 00` versus omitted 78 | Preserve explicit empty versus absent. An editor must retain this distinction. | Import the same empty list into 7D/01 and send it as deletion. Reject that send. |
+| Bounded 7D with `01(0), 01(13), 03` under §6.9 | Only 03 survives the framing projection. Preserve required recovery facts independently. With approved evidence the detailed view can distinguish both 01 occurrences. | Recreate the lost physical list from PB or restore a duplicate after editing. |
+
+**Why H matters.** In a synthetic Checked length slot vary the derived state and assertion independently. Assume a valid carrier, adequate budget and no earlier fault. A dash denotes absence. The table gives the local decision under [§4.4.1](../../design/schema/semantic-contracts.md#value-bridge). It does not assign this role to an existing NAS field.
+
+| Derived length / H | – | 0 | 2 | 3 |
+|---|---|---|---|---|
+| Inactive | No write | InvalidStructuredValue | InvalidStructuredValue | InvalidStructuredValue |
+| 0 | 0 | 0 | InvalidLength | InvalidLength |
+| 2 | 2 | InvalidLength | 2 | InvalidLength |
+| 3 | 3 | InvalidLength | InvalidLength | 3 |
+
+7 cells succeed, including the inactive no-write case. 6 yield InvalidLength and 3 InvalidStructuredValue. Erasing all H flips 9 decisions. Treating only explicit zero as absent flips 3. Repeat the same cells with a denial immediately before comparison. If no earlier fault is established, that refusal wins. This matrix checks the local relation only. It does not establish that all cells are reachable in any single message.
+
 ## 7. Completion criteria
 
 This mapping is complete when:

@@ -7,7 +7,7 @@
 **Status:** design baseline, pending review  
 **Date:** 2026-12-31
 
-[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output) · [Detail records](#detail-layout) · [Lifetime and budgets](#lifetime) · [Freeze review](#freeze-review)
+[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output) · [Detail records](#detail-layout) · [Lifetime and budgets](#lifetime) · [Freeze review](#freeze-review) · [Public API](#public-api)
 
 ## 1. Role and lifecycle
 
@@ -120,7 +120,7 @@ Use `usize` only at the memory/slice boundary. Keep semantic units explicit and 
 
 ### 9.2 Operation contracts for review
 
-The public Python Codec holds the admitted plan. Rust receives an explicit immutable handle. The table fixes proposed obligations, leaving concrete signatures, exception types and release methods to #9 and #13. No caller-supplied Profile, protocol Context, Parse or Validate step. Limits and optional presentation preferences cannot supply a missing wire fact.
+The public Python Codec holds the admitted plan. Rust receives an explicit immutable handle. The table states core obligations. See [Public API](#public-api) for the proposed Python calls, error families and lifetime rules under #9 and #13. No caller-supplied Profile, protocol Context, Parse or Validate step. Limits and optional presentation preferences cannot supply a missing wire fact.
 
 | Operation | Required inputs and successful result | Rejection and lifetime |
 |---|---|---|
@@ -330,7 +330,7 @@ The PFCP and NGAP cases below use the 2026-12-29 example dumps only as presentat
 | PFCP · Session Establishment Request | Octet `0x21` at offset 0 splits flags. Two Create PDR groups have T/L headers at 52 and 212. Their V ranges are `[56,212)` and `[216,373)` for lengths 156 and 157. Nested PDR ID values occupy `[60,62)` and `[220,222)`. Preserve both parent paths and each nested TLV. | Keying by IE type merges the groups. Including the four header octets in V shifts the second boundary. |
 | NGAP · initialUEMessage | Preserve the `initiatingMessage` CHOICE, first-octet masks `000-----` and `---00000`, procedureCode at 1, criticality at 2, then the open value and ordered protocolIEs with id, criticality and value. In this dump NAS-PDU has a length at 17 and payload `[18,63)`. When an authorized nested result exists, its local bit 0 maps to root bit 144. Otherwise retain opaque octets. | Assigning the entire first octet to CHOICE, interpreting alignment bits as a field or assuming every NAS-PDU has a decoded subtree. |
 
-[Verification plan](../../verification/formal/formal-verification.md#output-proof) · Open for review under #9, #43 and #13 are the exact public result shape, exposure policy, allocation ceilings and serialization version. No implementation or format freeze.
+[Verification plan](../../verification/formal/formal-verification.md#output-proof) · Review the [public projections](#public-api), disclosure rules, allocation ceilings and serialization version under #9, #43 and #13. No implementation or format freeze.
 
 <a id="value-storage"></a>
 ## 18. Physical representation of X · design review
@@ -574,3 +574,71 @@ For concurrency, take the union of live allocation identities across calls and r
 Keep Schema Language and Semantic Contracts unchanged for these cases. The [authoring rules](../schema/encoding-rules.md#match-authoring) and [check basis](../schema/semantic-contracts.md#basis) can express the two [NAS checks](../../validation/nas/nas-schema-mapping.md#freeze-witness). Carry the indexed bindings through the complete plan and verify the scheduled order. Reopen Language if an approved requirement has no lossless declaration. Reopen Semantic Contracts if one fixed declaration and policy still admit conflicting required observations, error sites or charge prefixes. A defective lowering or PB mapping goes back to its owner first.
 
 Before #7 exits, obtain scope decisions and close the independent reverse map, including the [NEWNAS restrictions](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/newnas/newnas-schema-mapping.md#phase3-exit). Then assess PFCP independently in #8. Reconcile operation signatures, error projections, ownership and enforceable limits in #9 and #43 before independent #10 review and explicit Owner acceptance. Implementation needs separate authorization. Keep concrete A7 execution, installed A8 artifacts, measurements and interoperability as later evidence in the [verification plan](../../verification/formal/formal-verification.md#freeze-proof).
+
+<a id="public-api"></a>
+
+## 25. What can the Python caller keep, edit and send? · #9 / #43
+
+**Proposed for review. No implementation.** The operation contracts in §9.2–9.3 govern Rust. This section selects one public shape for review with #13. Names below denote proposed operations and types. The [package boundary](../repository/repository-architecture.md) owns distribution and native integration. No Python class, format version or allocation ceiling is frozen.
+
+A caller may only want the value. Another may need to inspect the wire after editing a generated message. A bare PB cannot carry the original positions or every ignored occurrence. Eagerly creating both representations also forces PB conversion on every Decode. Return one immutable snapshot. Request an independent editable object or a document only when needed.
+
+### 25.1 Operations and results
+
+| Proposed call | Successful result | Boundary |
+|---|---|---|
+| `load(schema_source, limits=None)` | `Codec` bound to one admitted revision, with read-only entry, operation, restriction and adapter capabilities | The source supplies the descriptor closure and versioned contracts. Load checks every promised binding. A failed replacement leaves existing handles intact. |
+| `codec.decode(message_bytes, limits=None, *, capture=off)` | `DecodedMessage` with `value` (typed X), `consumed_bits` (K), `observations` (required R) and `capture_status` | Exactly one bounded message. Entry comes from ROOT or the declared wire decision. No expected PB class or direction hint. No successful prefix. |
+| `codec.encode(value, limits=None)` | Complete immutable `bytes` | Accept a compatible typed X or an admitted generated message. Resolve the send entry from bound identity and declared keys. Do not try candidate encoders. No partial output. |
+| `decoded.to_pb(T, *, limits=None)` | Fresh editable instance of the requested generated class T | T checks the result already selected. Conversion never selects a Decode branch. No alias to the snapshot or another export. |
+| `decoded.format(view, *, limits=None)` | `ViewResult` with status, kind, format version and a complete document only on success | Reads this snapshot. Neither this method nor PB export runs another Codec operation. |
+
+The last two calls are result projections. The names off, detail, wire and the view kinds in §25.3 denote options, not source code. X exposes its entry and type, ordered children, presence, choice identity, exact leaves and logical list indices. R exposes the promised observations and recovery diagnostics even when capture is off. Keep actual wire coordinates only where defined. Index physical occurrences separately from retained values. A snapshot, PB serialization, dictionary, JSON document or dump is not an implicit Encode input. Pass the value explicitly. A received X still has to satisfy send rules.
+
+A caller inspecting a received generated message can use `codec.decode(message_bytes)` followed by `decoded.to_pb(T)`. The second operation has result type T, suitable for the generated field stubs. After editing, pass that instance to `codec.encode(value)`. For bit-level inspection choose `capture=wire` on the original Decode and request `decoded.format(dump)`. It still describes the received bytes. To inspect the new transmission use a separate call on the new bytes. No method implicitly decodes twice.
+
+### 25.2 Direct generated-class binding
+
+Bind the generated type to a verified descriptor and imports, option interpretation, field numbers, presence, oneof membership, role table, use and supported revision. A matching name alone is insufficient. Where two send entries cannot be distinguished by the allowed input, do not advertise that joint binding. Keep explicit unsupported cuts distinct from a binding mismatch. Missing PB support can leave a typed-only plan usable only when that smaller scope was declared in advance. Never silently remove a required mapping.
+
+- **Export for editing.** Carry every independent choice and value that the binding promises. Start with absent assertions. Do not project received lengths, physical counts or spare bits into writable assertions. Preserve observations in R. If T cannot carry this X faithfully, fail conversion without constructing a substitute value. Successful export makes no sendability claim.
+- **Direct send.** A newly constructed T needs no prior Decode. Snapshot the caller's input once. Under the [value bridge](../schema/semantic-contracts.md#value-bridge), Input contributes X. Do not read a shared OutputOnly getter. A closed record rejects an extra key. Checked preserves explicit zero in H. Only an admitted ImplicitAssertion can interpret zero as no assertion. Keep X, H and selected representation stable through measurement and emission. Never clear an assertion to make a send succeed.
+- **Failure boundary.** Check class and carrier shape without executing protocol rules. Stage presence and raw typed values. Defer branch, length, count and assertion verdicts to the scheduled core step. A converter must not report a later mismatch ahead of an earlier core refusal. Reject bindings that would collapse mandatory distinctions before admitting them. See the [NAS cases](../../validation/nas/nas-schema-mapping.md#public-api-cases).
+
+### 25.3 Capture and document selection
+
+Use the reusable lifetime in [§23](#lifetime) for this proposal. Request `off`, `detail` (occurrences, roles and ranges) or `wire` (also retain authorized input for wire display) before Decode. Capture reports `off`, `complete` or `limited`. Failure to isolate or finish requested capture yields `limited` on core success. An invalid option is an argument error. Capture never grants disclosure rights.
+
+| View | Evidence required by the requested projection | Published document |
+|---|---|---|
+| `value_json`, `value_tree` | X and its type binding | Ordered JSON or readable tree without wire claims |
+| `detail_json`, `detail_tree` | Above plus matching occurrence, framing and disposition evidence | JSON or tree with approved physical observations |
+| `dump` | Matching wire observations, bit fragments and stable bytes for the visible cells | Structured protocol dump following [§17](#formatted-output) |
+
+Validate the view and version, then determine the approved projection. Where existing X, K and R suffice, no optional evidence is required. Otherwise report `limited` when a requested capture could not be isolated or ran out of resources, `unavailable` when the evidence was never requested or cannot exist. A mismatched snapshot is a view error. Render privately under the view limits. Return `limited` on render exhaustion. Only `complete` carries text. Count the final UTF-8 representation including escaping. Never append a truncated suffix, downgrade a view or regenerate evidence. A larger render allowance can retry retained evidence but cannot repair lost capture.
+
+Version each document kind independently of the schema revision. Keep kind, version and status outside the text so pure JSON stays JSON. Reject unsupported requested versions. Apply the approved visibility policy before serialization, including aliases, derived summaries and overlapping bytes. Default to hiding unclassified data. A redacted complete view says nothing about access to the underlying typed result. Never use a renderer as the access check for PB or X.
+
+For example, suppose X and R lack the required occurrence and bit records. A value tree can succeed with capture off. A dump is unavailable with capture off. A detail request can provide a framed tree but still lack the bytes for a dump. If a wire request ran out of capture storage, the dump is limited even when the render budget is ample. A complete wire capture can still encounter a render limit. Keep the original capture status in all cases.
+
+The view specifies a kind and optionally a version. An omitted version selects the published default for that kind on the bound revision. Each `ViewResult` reports the selected version even without text. A later library upgrade cannot change the defaults of a retained snapshot.
+
+### 25.4 Limits, ownership and failure
+
+**Limits.** Omitted limits select finite published defaults for the operation and revision. Reject negative, unknown or above-ceiling requests at the boundary. Zero is a real limit. Decode options separate core, input staging and optional capture allowances. Export and rendering have their own limits. No transfer from a protected core reservation. A valid small core limit reaches the [ordered precharge](../schema/semantic-contracts.md#charge-contract). Retain the actual failing dimension and stage. Capacity refusal before the core is not a simulated core charge.
+
+**Buffers.** Propose immutable `bytes` as the minimum input. A contiguous one-dimensional unsigned octet `memoryview` or `bytearray` requires a bounded stable copy before parsing unless the immutable owner and its lifetime are proved. Reject other layouts without flattening. Even a read-only view can have a mutable owner. Reject an unstable source if exclusive access or a coherent snapshot cannot be secured. Never depend on a second read of mutable PB fields. Keep the private native call independent of Python callbacks. Leave the exact GIL strategy and measured copy ceilings to #13.
+
+**Release.** Each call holds the plan generation independently. Simultaneous calls share no mutable call, capture or rendering state. Dropping the Codec releases its reference. A live call, snapshot or dependent value keeps its owners alive even after a reload. The last reference releases the corresponding retention. Detached PB, documents and bytes survive release of the snapshot. No implicit latest result, manual close or promise of immediate garbage collection. Account for retained owners as in §23. A consuming view or joint PB-plus-document operation needs a separate explicit contract.
+
+**Python failure families proposed under `CodecError`.** Keep a stable operation, stage and code. Include source or entry identity, indexed path with index basis, bit offset and deficient dimension when defined. Missing position differs from bit zero. Omit private node IDs, borrowed pointers, arbitrary exception text and raw payload. A typed cause may carry a bounded approved delegate reason. Keep the originally selected fault through cleanup.
+
+| Family | First responsible stage | Public effect |
+|---|---|---|
+| `ArgumentError`, `BindingError` | Invalid request shape, incompatible class, unstable carrier or staging refusal | No core entry on preflight failure. A failed export publishes no PB. |
+| `LoadError` | Descriptor, required option, support or binding admission | No new plan or cache publication. |
+| `DecodeError`, `EncodeError` | The core selects a failure including Unsupported, delegate breach or ResourceExhausted | Preserve the code and location. Publish no partial core result. A prescribed recovery stays in the result. |
+| `BindingError` after core success | Construction of the public result fails | Discard the unpublished object, release private owners and report delivery failure. Never claim the wire failed or retry the core. |
+| `ViewError` | Invalid view/version, inconsistent evidence or rendering fault | No document. Neither normal unavailability nor an exhausted view allowance raises this exception. |
+
+A successfully published snapshot survives subsequent projection failures. Bind a protected failure path before entering mutable work. Do not promise recovery from host termination or an exhausted interpreter incapable of delivering an exception. Before acceptance #13 must specify supported backend versions, stubs, synchronization and target limits. #43 must fix disclosure rules and document compatibility. Check these against the [verification plan](../../verification/formal/formal-verification.md#public-api-proof).
