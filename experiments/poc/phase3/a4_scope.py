@@ -249,7 +249,11 @@ def restricted(a, pairs):
     assert steps[4].steps[0].element_layout_rule_id == "R-PACKET-FILTER-LIST-LAYOUT"
     assert steps[3].condition_rule_id == a.fact(delay, "number_of_qfis").condition_rule_id
     assert a.fact(delay, "non_3gpp_delay_budget_value").bit_width == 16
-    assert a.fact(delay, "number_of_qfis").bit_width == 8
+    count_field = a.fact(delay, "number_of_qfis")
+    assert count_field.bit_width == 8 and count_field.value_source == "derived"
+    count = a.rules[count_field.count_rule_id].count
+    assert count.default_source == rc.NAS_COUNT_SOURCE_ENCODED_ELEMENT_COUNT
+    assert count.list_field.field == "qfis" and (count.min_count, count.max_count) == (0, 255)
 
     def admit(owner, op, mode, declarations):
         # Checks these two availability obligations only. All references have
@@ -342,9 +346,14 @@ def restricted(a, pairs):
                         return stop("Short", event)
                     item = int.from_bytes(raw[pos:pos+width], "big")
                 else:
-                    if event not in value or (event == "qfi" and i >= len(value[event])):
+                    if event == "count":
+                        item = len(value.get("qfis", ()))
+                    elif event == "qfi":
+                        item = value["qfis"][i].get("qfi")
+                    else:
+                        item = value.get(event)
+                    if item is None:
                         return stop("Missing", event)
-                    item = value[event][i] if event == "qfi" else value[event]
                     if not 0 <= item < 256**width:
                         return stop("Invalid", event)
                 pos += width
@@ -367,16 +376,20 @@ def restricted(a, pairs):
         ("", {}, [("type", 0)], 0, "Short"),
         ("000101", {"delay": 1, "flags": 1}, base+[("pfpi", 3), (DELAY, 3)], 3, "Unsupported"),
         ("000100", {"delay": 1, "flags": 0}, base+[("pfpi", 3)], 3, "Continue"),
-        ("000103", {"delay": 1, "flags": 3}, base+[("count", 3)], 3, "Short"),
-        ("0001030101", {"delay": 1, "flags": 3, "count": 1, "qfi": [1]},
+        ("000103", {"delay": 1, "flags": 3, "qfis": [{}]*256}, base+[("count", 3)], 3, "Short"),
+        ("0001030101", {"delay": 1, "flags": 3, "qfis": [{"qfi": 1}]},
          q+[("pfpi", 5), (DELAY, 5)], 5, "Unsupported"),
-        ("0001020101", {"delay": 1, "flags": 2, "count": 1, "qfi": [1]}, q+[("pfpi", 5)], 5, "Continue"),
-        ("0001030201", {"delay": 1, "flags": 3, "count": 2, "qfi": [1]}, q+[("qfi", 5)], 5, "Short")]
+        ("0001020101", {"delay": 1, "flags": 2, "qfis": [{"qfi": 1}]}, q+[("pfpi", 5)], 5, "Continue"),
+        ("0001030201", {"delay": 1, "flags": 3, "qfis": [{"qfi": 1}, {}]}, q+[("qfi", 5)], 5, "Short")]
     tests = 0
     for raw, fields, trace, end, kind in cases:
         for p in ((PF,) if trace[0][0] == "delay" else QOS):
             for op in OPS:
                 code = "Missing" if kind == "Short" and op == "encode" else kind
+                if raw == "000103" and op == "encode":
+                    # Decode lacks the count octet. Encode fails at the same
+                    # event because the derived count would exceed 255.
+                    code = "Invalid"
                 for b in range(len(trace)+1):
                     failure = b < len(trace)
                     name, at = trace[b if failure else -1]
@@ -386,6 +399,9 @@ def restricted(a, pairs):
                     if code == "Unsupported":
                         assert execute(p, op, bytes.fromhex(raw+"fe01"), dict(fields, value=object()), b) == expected
                     tests += 1
+    # A present empty list derives zero without reading an element.
+    empty = {"delay": 1, "flags": 3, "qfis": []}
+    assert execute(PF, "encode", None, empty, 5)[:6] == ("Unsupported", PF, "encode", DELAY, 4, 5)
     assert tests == 118
     assert execute(QOS[0], "encode", None, {"type": 256}, 4)[0] == "Invalid"
     print("Restricted: 3 Full exclusions per direction, 8 site/operation cuts, 48 load negatives,",
