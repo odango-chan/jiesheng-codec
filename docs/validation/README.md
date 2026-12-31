@@ -21,7 +21,7 @@ This directory records how concrete protocol instances and runtime behavior are 
 |---|---|
 | Bidirectional wire coverage | Partial. [NAS](nas/nas-schema-mapping.md#nas-acceptance) and [NEWNAS](newnas/newnas-schema-mapping.md#a4-acceptance) reviewers own missing independent requirements and approval of restricted domains. |
 | Option retention or rejection | Reproduced for both fixed Python inputs. Compiler review must verify the selected parser and its failure paths. |
-| Source, IR and plan witnesses | [NAS local bindings](nas/nas-schema-mapping.md#phase3-witness) and [NEWNAS local bindings](newnas/newnas-schema-mapping.md#phase3-witness) checked. Compiler review still owns full reachability, relative scopes, first errors and budget traces. |
+| Source, IR and plan witnesses | Declaration paths and selected charge traces checked for [NAS](nas/nas-schema-mapping.md#compilation-audit) and [NEWNAS](newnas/newnas-schema-mapping.md#compilation-audit). Compiler review retains guarded paths, complete plans, recovery and all first-error and budget behavior. |
 | Open items and evidence owners | Protocol owners decide conflicts. Delegate and integration owners supply value vectors, peer captures and reassembly evidence. See the two A4 reviews. |
 | Matrices, gaps and provenance | Retain the linked mappings, [pins](../../experiments/poc/phase3/pins.json) and per-run source and plan artifacts. Remaining omissions follow the coverage row. |
 

@@ -840,3 +840,30 @@ Two singular message extensions can yield one visible field in Python. The byte 
 | §9.11.4.13 and [QoS decision](#a4-repair) | C1 reads operation and count from their actual slices. Two C6 bindings retain distinct list owners. Check all 256 octets for list selection and selected count. | Use the corrected count rule. An absent list cannot establish whole-rule success or trailer validity. |
 
 Check root reachability, ordered edges, constructors and arguments in both directions. Eight mutations cover an orphan IR node, extra plan slot, invalid index, changed order, lost binding, lost root, joint constructor drift and false origin. The reported eight slots measure this projection only. [Admission and compilation](../../design/schema/compilation-design.md#ld-u) still require full guarded scope and orphan analysis, supported exits, recovery, first-error and charged-prefix preservation. No new Generic Gap is established by these samples. Treat the source defects, delegated values and unsupported branches as recorded in the A4 decisions.
+
+<a id="compilation-audit"></a>
+
+### RC1 declaration paths and bounded execution comparisons
+
+Reuse the [pinned inputs and local witnesses](#phase3-witness). This adds structural evidence for A5-COMMON-004 and A6-COMMON-001/002/009. The A4 admission domain stays fixed. See `scope-review.json` in `phase3-NAS-RC1` and the [checker](../../../experiments/poc/phase3/scope_review.py).
+
+**Counting unit.** Expand PB type references per entry, counting each CHOICE arm and list element type once. Include non-wire declarations. Compare the multiset of path, owning type and field number with a reverse traversal from shared slot roots. Check order, real oneof, child types and rule references. Five negative controls change a field number, order, group, child index or rule edge. All fail. No type is orphaned and no path is missing in this graph. Physical plan size and executable reachability are separate questions.
+
+| Scope | RC1 observations | Decision |
+|---|---|---|
+| 461 types, 1,930 fields | 58 message roots reach 435 types and 5,873 field paths. Six independent IE entries add 26 types and 82 paths. Totals are 1,839 type occurrences and 5,955 paths. | The 26 match the library inventory. Standalone entries confer no message routes. |
+| Rules and layouts | Message closure references 795 rules. Independent entries add 38. Across 205 layouts and 905 steps check 606 fields, 30 groups and 24 length references. | The 833 include citations and metadata. References confer no execution authority. |
+| Conditions | 489 targets. Of 314 field references, 212 are relative and 102 named. Expansion yields 719 local, 52 ancestor, 53 child and 12 other branches under a common ancestor, totalling 836. | Resolve the nearest applicable owner on the call path. Reject absent or ambiguous candidates. All have structural locations. |
+| Discriminators | 726 field sources include 691 siblings, 30 ancestors and five embedded IEIs. A further 104 use wire type octets. | Check owner relations per path. Wire evidence has no synthetic PB provider. |
+
+**Read timing.** Compare encoding order at the first divergence. Metadata contributes 27 earlier and 11 later reads, all unscheduled. The other reads comprise 790 earlier and eight later. Earlier still requires guard and readiness evidence. For the latter, check 36 assignments against actual RC1 directions, expressions and layouts. Reuse the M–U1 and #28 protocol decisions.
+
+| Later source | Comparison | Scheduling constraint |
+|---|---|---|
+| RegistrationRequest and ControlPlaneServiceRequest, one each | #28 rows 104 and 120. Four cases per message. On send only, container presence requires type presence. | Check supplied presence during measurement. This implication permits type alone and adds no receive missing-field error. |
+| IPHC configuration, four | §9.11.4.24. Four assignments check co-presence of the additional type and container. Type occupies value octet 4. | Obtain an independent value end before locating the extension after three fixed octets. Entry cannot depend on reading the future container. With only a type byte left, distinguishing an empty container from absence requires delegate evidence. |
+| Standalone EcsAddress, two | §9.11.4.34. Eight block assignments and 16 comparisons for EAMI, ESPILI and the two children inside a selected block. | Unspecified address hands the rest up. Otherwise first delimit the address and spatial validity contents. Use the remaining region for block detection, read children by flags and recheck co-presence. Never default flags from an absent block. |
+
+**First error and rollback.** The A6-COMMON-004/006 [budget comparison](../../../experiments/poc/phase3/charge_cuts.py) reuses the §9.11.4.13 structural projection. At offsets 0 and 3, follow a valid rule by one of two success cases or seven faults. Append valid bytes outside the parent. Count only filter visits and rule staging. Sweep limits from zero to one above demand. Of 72 cases, 36 deny at the predicted bit, 28 return the structural error and eight commit both rules. Failures expose no partial value. The observed end stays within the parent. See `charge-cuts.json`.
+
+Atomic failure in the selected parser and full compiler, guarded availability, delegation, recovery, all charge events and measurement versus emission remain open. These finite checks leave proof status unchanged.

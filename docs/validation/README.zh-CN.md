@@ -21,7 +21,7 @@
 |---|---|
 | 线缆项双向覆盖 | 部分完成。[NAS](nas/nas-schema-mapping.zh-CN.md#nas-acceptance) 和 [NEWNAS](newnas/newnas-schema-mapping.zh-CN.md#a4-acceptance) 评审方负责剩余独立要求与受限范围确认。 |
 | 选项保留或拒绝 | 两套固定输入已用 Python 复现。编译评审仍须验证选定解析器及失败路径。 |
-| 来源、IR 和计划见证 | 已检查 [NAS 局部绑定](nas/nas-schema-mapping.zh-CN.md#phase3-witness)与 [NEWNAS 局部绑定](newnas/newnas-schema-mapping.zh-CN.md#phase3-witness)。编译评审仍负责全域可达性、相对作用域、首错及预算轨迹。 |
+| 来源、IR 和计划见证 | 已核对 [NAS](nas/nas-schema-mapping.zh-CN.md#compilation-audit) 与 [NEWNAS](newnas/newnas-schema-mapping.zh-CN.md#compilation-audit) 的声明路径和局部计费轨迹。编译评审仍须验证受守卫路径、完整计划、恢复与全部首错及预算行为。 |
 | 未决事项与证据责任方 | 协议方裁决冲突。委托和集成方补值域向量、对端抓包及重组证据。详见两份 A4 评审。 |
 | 矩阵、缺口与来源 | 保留所链映射、[输入摘要](../../experiments/poc/phase3/pins.json)和每次运行的来源及计划工件。剩余遗漏按覆盖项跟进。 |
 

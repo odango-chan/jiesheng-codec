@@ -98,3 +98,19 @@ The `phase3-NEWNAS` artifact contains schema.pb and source-spans.json. [Raw insp
 | §§5.1–5.4 | Preserve the key, inner length, four C4 member identities, C2 field order and flags, and C1 payload remainder. Compare 14 windows against the existing frame projection. Check the raw subtype, second entry, outer cut, truncated and complete unknowns, wrong ID, empty list and invalid flags. | Delegate application bytes. The downlink error arm can be structurally represented even where procedure use is excluded. No fragmented delivery follows. |
 
 The reverse walk rejects all eight graph mutations described in the NAS evidence. Full parser and compilation behavior remain unverified. Keep [all seven draft restrictions](#a4-acceptance) and the [offline coverage limits](#fragment-coverage).
+
+<a id="compilation-audit"></a>
+
+### RC1 declaration paths and C4 charge prefixes
+
+Reuse [raw spans and local witnesses](#phase3-witness). In `phase3-NEWNAS`, `scope-review.json` checks the candidate in reverse by the [same method](../nas/nas-schema-mapping.md#compilation-audit). The A5-COMMON-004 and A6-COMMON-001/002/009 structural comparison covers two entries, eight business types, 28 fields, 17 type occurrences and 70 field paths. No path is missing or type orphaned. All five slot mutations fail. Only eight dedicated rules are referenced. The 488 imports remain inventory. All five named condition reads have earlier local providers. Two layouts have six steps with three field and one group references. Check C4 sources separately in object sets.
+
+**A6-COMMON-004/007/008.** Following the [original row schedule](../../design/schema/semantic-contracts.md#probe-order), the [checker](../../../experiments/poc/phase3/charge_cuts.py) compares a linear scan with a masked index. Project only comparisons and send inverse events at each fixed site. The index retains hit depth. Sweep budgets from zero through one above the complete trace. Compare paid prefix, first denial, status and returned target.
+
+| v0.5 source | Inputs | Check |
+|---|---|---|
+| §3.3 | 256 message IDs under each of two fixed directional prefixes | Retain original row identity even for a shared root. The complement adds no comparison after all ordinary misses. |
+| §§4.5, 5.1–5.4 | All 65,536 raw AP keys | Receive checks 769 hits and 64,767 misses. Send retains the key. Request both the matching and a wrong arm on hits and intent on misses. A failed inverse stops there. Success triggers one forward check. |
+| Evidence boundary | Missing, −1 and 65,536 in both directions | Stop before any row or inverse event. |
+
+`charge-cuts.json` records 595,213 budget comparisons with 330,495 denials, 130,550 unsupported receives, 131,072 inverse failures, 12 evidence failures and 3,084 successes. Counts include multiple limits per input. Other resources are sufficient. Full 32-bit dispatch, all evidence and nesting costs, actual emission and cross-message reassembly remain outside this check. Retain [OI-01 through OI-07](#a4-acceptance) and existing proof status.
