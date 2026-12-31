@@ -6,8 +6,13 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget"]
-REQUIRED = {"Frames.bad_envelope", "Frames.guarded_product", "Residuals.empty_window_control",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns"]
+REQUIRED = {"Returns.actual_return", "Returns.checked_handoff", "Returns.no_successor", "Returns.before_commit", "Returns.later_carrier",
+            "Prefixes.success_iff", "Prefixes.denied_iff", "Prefixes.peak_control",
+            "Marker.seek_iff", "Marker.final_probe", "Marker.marker_controls",
+            "Counted.walk_exact", "Counted.prefix_reserve", "Counted.counted_controls",
+            "Types.slot_exact", "Types.faithful_list", "Types.slot_controls",
+            "Frames.bad_envelope", "Frames.guarded_product", "Residuals.empty_window_control",
             "Residuals.checked_handoff", "Budget.grant", "Budget.atomic_denial", "Budget.within", "Budget.simultaneous",
             "Assertions.span_exact", "Assertions.all_ready", "Assertions.directional_example",
             "Imports.bindings_stable", "Imports.route_exact", "Imports.import_controls",
