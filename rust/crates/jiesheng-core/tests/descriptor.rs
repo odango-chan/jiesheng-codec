@@ -5890,13 +5890,6 @@ fn c6_size_constraint_rejects_bad_and_conflicting_shapes_at_load() {
         (
             base.replace(
                 "SIZE: { RANGE: { MIN: 1 MAX: 2 } }",
-                "SIZE: { RANGE: { MAX: 2 } }",
-            ),
-            Code::UnsupportedRequiredConstruct,
-        ),
-        (
-            base.replace(
-                "SIZE: { RANGE: { MIN: 1 MAX: 2 } }",
                 "SIZE: { RANGE: { MIN: 3 MAX: 2 } }",
             ),
             Code::InvalidSource,
@@ -6784,4 +6777,49 @@ fn c4_prefix_table_masked_rows_select_unique_domains_and_encode_canonically() {
     let encoded = encode_plan(&plan, &second, limits).unwrap();
     assert_eq!(encoded.bytes, vec![0x04, 0x42]);
     assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+}
+
+#[test]
+fn c6_size_range_defaults_missing_bounds() {
+    let base = sized_count_scalar_source();
+    let max_only = base.replace(
+        "SIZE: { RANGE: { MIN: 1 MAX: 2 } }",
+        "SIZE: { RANGE: { MAX: 2 } }",
+    );
+    let (bytes, plan) = authoring_plan(&max_only);
+    let message = plan.contract.message("prz.SizedCase").unwrap();
+    let values = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x00, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::repeated(values, Vec::new())))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 22);
+
+    let error = decode_plan(&plan, &[0x03, 0x11, 0x22, 0x33], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 12);
+
+    let min_only = base.replace(
+        "SIZE: { RANGE: { MIN: 1 MAX: 2 } }",
+        "SIZE: { RANGE: { MIN: 2 } }",
+    );
+    let (bytes, plan) = authoring_plan(&min_only);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x02, 0x11, 0x22, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 40);
+
+    let error = decode_plan(&plan, &[0x01, 0x11, 0x33], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 12);
 }

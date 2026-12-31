@@ -4137,30 +4137,54 @@ fn lower_repeated_scalar(
                                             ),
                                         ));
                                     };
-                                    let min = bounds.iter().find_map(|field| {
-                                        (field.name == "MIN").then_some(match field.value {
-                                            DecodedValue::Uint64(value) => Some(value),
-                                            _ => None,
-                                        })?
-                                    });
-                                    let max = bounds.iter().find_map(|field| {
-                                        (field.name == "MAX").then_some(match field.value {
-                                            DecodedValue::Uint64(value) => Some(value),
-                                            _ => None,
-                                        })?
-                                    });
-                                    let (Some(min), Some(max)) = (min, max) else {
-                                        return Err(plan_error(
-                                            artifact,
-                                            budget,
-                                            Phase::Lower,
-                                            Code::UnsupportedRequiredConstruct,
-                                            format!(
-                                                "{}.SEQUENCE_OF.SIZE.RANGE",
-                                                contract_field.full_name
-                                            ),
-                                        ));
-                                    };
+                                    let mut min = 0u64;
+                                    let mut max = u64::MAX;
+                                    for bound in bounds {
+                                        match bound.name.as_str() {
+                                            "MIN" => match bound.value {
+                                                DecodedValue::Uint64(value) => min = value,
+                                                _ => {
+                                                    return Err(plan_error(
+                                                        artifact,
+                                                        budget,
+                                                        Phase::Lower,
+                                                        Code::InvalidSource,
+                                                        format!(
+                                                            "{}.SEQUENCE_OF.SIZE.RANGE.MIN",
+                                                            contract_field.full_name
+                                                        ),
+                                                    ));
+                                                }
+                                            },
+                                            "MAX" => match bound.value {
+                                                DecodedValue::Uint64(value) => max = value,
+                                                _ => {
+                                                    return Err(plan_error(
+                                                        artifact,
+                                                        budget,
+                                                        Phase::Lower,
+                                                        Code::InvalidSource,
+                                                        format!(
+                                                            "{}.SEQUENCE_OF.SIZE.RANGE.MAX",
+                                                            contract_field.full_name
+                                                        ),
+                                                    ));
+                                                }
+                                            },
+                                            other => {
+                                                return Err(plan_error(
+                                                    artifact,
+                                                    budget,
+                                                    Phase::Lower,
+                                                    Code::UnsupportedRequiredConstruct,
+                                                    format!(
+                                                        "{}.SEQUENCE_OF.SIZE.RANGE.{other}",
+                                                        contract_field.full_name
+                                                    ),
+                                                ));
+                                            }
+                                        }
+                                    }
                                     if min > max {
                                         return Err(plan_error(
                                             artifact,
