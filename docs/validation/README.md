@@ -7,15 +7,15 @@ This directory records how concrete protocol instances and runtime behavior are 
 | Target | Scope | Current location/status |
 |---|---|---|
 | NAS | Pinned Schema mapping, framing facts, rule readiness, protocol conformance evidence | [nas/](nas/README.md) |
-| NEWNAS | Independent Schema-contract and lowering/conformance check | [newnas/](newnas/README.md) · pinned snapshot and v0.5 RC1 candidate checked separately, instance acceptance pending |
-| PFCP | Independent second-protocol inventory and generic reuse/gap analysis | [pfcp/](pfcp/README.md) · not yet started |
+| NEWNAS | Independent Schema-contract and lowering/conformance check | [newnas/](newnas/README.md) · pinned snapshot and v0.5 RC1 candidate checked separately, single-message structure accepted |
+| PFCP | Independent second-protocol inventory and generic reuse/gap analysis | [pfcp/](pfcp/README.md) · [#8 in progress](pfcp/pfcp-schema-mapping.md) |
 | Runtime | Rust implementation tests, resource behavior, and performance evidence after implementation is authorized | [runtime/](runtime/README.md) · no production runtime yet |
 
 <a id="phase3-review"></a>
 
 ## Phase 3 · Final exit review
 
-[Issue #7](https://github.com/odango-chan/jiesheng-codec/issues/7) · [Draft #39](https://github.com/odango-chan/jiesheng-codec/pull/39) · **Recommend acceptance within the listed scope.** All five criteria are met for the NAS and NEWNAS lists below. Acceptance of #7 within those limits awaits confirmation. This does not grant full conformance, independent #10 approval or Owner sign-off.
+[Issue #7](https://github.com/odango-chan/jiesheng-codec/issues/7) · [#39](https://github.com/odango-chan/jiesheng-codec/pull/39) · [dev a3561bf5](https://github.com/odango-chan/jiesheng-codec/commit/a3561bf5e01bfa77fcb71779a4722d547c0aeb0c) · **Accepted within scope. #7 is closed.** The five criteria below apply to the NAS and NEWNAS support lists. The lists preserve the recommendations at merge. Full conformance, independent #10 review and overall sign-off remain separate.
 
 | Original #7 criterion | Finding | Evidence and remaining action |
 |---|---|---|
@@ -33,7 +33,7 @@ This directory records how concrete protocol instances and runtime behavior are 
 
 **Review boundary.** Reuse the independently reviewed clauses and counterexamples in M–U1, #28 and #39. Complete only the missing links. This verdict excludes actual execution, delegate semantics and cross-message procedures. Revisit affected items only on version, binding or scope changes or a counterexample.
 
-**Before design sign-off.** #7 checks the design and representative witnesses for A5 admission and both A6 preservation steps. Guard availability, boundaries, error order, recovery, charging and failure atomicity need definite contracts. The 18,075 structural traces and 192,264 refusal thresholds in [NAS](nas/nas-schema-mapping.md#guarded-review) and [NEWNAS](newnas/newnas-schema-mapping.md#guarded-review) support only their projections. #8 PFCP starts after acceptance of #7. Overall sign-off also needs #9 engineering contracts, #10 independent review and explicit Owner acceptance. Early #9 authorization covers only architecture, Value Model and #43 output data model design. Implementation needs separate Owner authorization.
+**Before design sign-off.** #7 checks the design and representative witnesses for A5 admission and both A6 preservation steps. Guard availability, boundaries, error order, recovery, charging and failure atomicity need definite contracts. The 18,075 structural traces and 192,264 refusal thresholds in [NAS](nas/nas-schema-mapping.md#guarded-review) and [NEWNAS](newnas/newnas-schema-mapping.md#guarded-review) support only their projections. #8 PFCP started after acceptance of #7. Overall sign-off also needs #9 engineering contracts, #10 independent review and explicit Owner acceptance. Early #9 authorization covers only architecture, Value Model and #43 output data model design. Implementation needs separate Owner authorization.
 
 **Later acceptance.** Verify the selected parser, actual compilation and execution, recovery at arbitrary repetition and depth, rereads, delegate reservation and settlement, diagnostics, first error and every budget prefix during implementation. Track A7 Rust and A8 Python under #31. Verify peers, external value domains and procedures during interoperability testing. Revisit affected A4–A6 findings if evidence changes accepted bytes or outcomes.
 

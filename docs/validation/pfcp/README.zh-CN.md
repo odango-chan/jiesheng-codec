@@ -1,16 +1,11 @@
 # PFCP 验证
 
-**状态：** 尚未开始 · 不宣称已有覆盖率或复用结论。
+**进行中** · [#8](https://github.com/odango-chan/jiesheng-codec/issues/8) · [Draft #45](https://github.com/odango-chan/jiesheng-codec/pull/45) · [第三阶段验收](../README.zh-CN.md#phase3-review)
 
-PFCP 是独立的第二协议验证目标。其清单必须依据适用的 PFCP 标准和固定版本的 PFCP Schema/源基线建立。不得从 NAS 元数据推断 PFCP 行为，也不得假设 NAS 专属合同可以直接迁移。
+[PFCP Schema 映射](pfcp-schema-mapping.zh-CN.md)是本协议的验证记录，维护版本、独立条文、声明、跨协议复用判断与未决项。
 
-## 计划交付物
+- [首轮范围与来源](pfcp-schema-mapping.zh-CN.md#inputs)
+- [要求、声明和计划合同](pfcp-schema-mapping.zh-CN.md#matrix)
+- [正反例与证据边界](pfcp-schema-mapping.zh-CN.md#witnesses)
 
-- 固定 PFCP 源文件和 Schema 来源。
-- 独立的消息、IE、外框、长度、分组、重复和条件清单。
-- 映射到现有 CoreSyntax 构造器，并明确全部前提。
-- 通用能力缺口和不支持边界。
-- 跨协议比较，说明哪些通用合同确实可以复用。
-- 可供评审的符合性证据。
-
-通用设计由[通用 Codec 总体设计](../../design/generic-codec/README.zh-CN.md)负责。PFCP 专属发现和结论放在本目录。目前不宣称已经完成 PFCP 覆盖验证。
+通用合同归[设计目录](../../design/generic-codec/README.zh-CN.md)。当前没有完整 PFCP 支持或运行时符合性结论。
