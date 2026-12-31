@@ -2,10 +2,12 @@
 //!
 //! Complete read diagnostics stay inline on the allocation-free failure path.
 #![allow(clippy::result_large_err)]
+// Nested option inspection is written as direct matches on the decoded shape.
+#![allow(clippy::collapsible_if)]
 use jiesheng_core::budget::{Dimension, Limits};
 use jiesheng_core::descriptor::{
-    DescriptorGeneration, DescriptorLimits, FieldKind, FileDescriptor, Label, MessageDescriptor,
-    PresenceKind, Syntax, read_descriptor,
+    DecodedValue, DescriptorGeneration, DescriptorLimits, FieldDescriptor, FieldKind,
+    FileDescriptor, Label, MessageDescriptor, PresenceKind, Syntax, read_descriptor,
 };
 use jiesheng_core::error::{Code, Phase};
 use std::fs;
@@ -682,4 +684,393 @@ fn doc_defaults_are_not_conflated_with_presence() {
     assert_eq!(message.fields[0].default_value.as_deref(), Some(""));
     assert_eq!(message.fields[1].default_value, None);
     assert_eq!(message.fields[0].presence, PresenceKind::Explicit);
+}
+
+fn walk_fields<'a>(messages: &'a [MessageDescriptor], out: &mut Vec<&'a FieldDescriptor>) {
+    for message in messages {
+        out.extend(message.fields.iter());
+        walk_fields(&message.nested_messages, out);
+    }
+}
+
+fn all_fields(set: &jiesheng_core::descriptor::DescriptorSet) -> Vec<&FieldDescriptor> {
+    let mut fields = Vec::new();
+    for file in &set.files {
+        walk_fields(&file.messages, &mut fields);
+    }
+    fields
+}
+
+fn presence_of(
+    field: &FieldDescriptor,
+) -> Option<(i32, Option<String>, jiesheng_core::descriptor::Span)> {
+    for option in &field.options.decoded {
+        if option.extension.ends_with(".nas") {
+            if let DecodedValue::Message { fields, .. } = &option.value {
+                for nested in fields {
+                    if nested.name == "presence" {
+                        if let DecodedValue::Enum { number, name, .. } = &nested.value {
+                            return Some((*number, name.clone(), nested.span));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+#[test]
+fn typed_nas_presence_options_keep_m_o_values_and_their_artifact_bytes() {
+    let bytes = nas_descriptor();
+    let set = read_lenient(bytes).unwrap();
+    let mut mandatory = None;
+    let mut optional = None;
+    for field in all_fields(&set) {
+        if let Some((number, name, span)) = presence_of(field) {
+            match number {
+                1 if mandatory.is_none() => mandatory = Some((field.full_name.clone(), name, span)),
+                2 if optional.is_none() => optional = Some((field.full_name.clone(), name, span)),
+                _ => {}
+            }
+            if mandatory.is_some() && optional.is_some() {
+                break;
+            }
+        }
+    }
+    let (mandatory_name, mandatory_name_text, mandatory_span) = mandatory.expect("M option");
+    let (optional_name, optional_name_text, optional_span) = optional.expect("O option");
+    assert_eq!(
+        mandatory_name_text.as_deref(),
+        Some("NAS_IE_PRESENCE_MANDATORY")
+    );
+    assert_eq!(
+        optional_name_text.as_deref(),
+        Some("NAS_IE_PRESENCE_OPTIONAL")
+    );
+    assert_eq!(span_len(mandatory_span), 1);
+    assert_eq!(span_len(optional_span), 1);
+    assert_eq!(bytes[mandatory_span.start as usize], 1);
+    assert_eq!(bytes[optional_span.start as usize], 2);
+
+    let mut swapped = bytes.to_vec();
+    swapped.swap(mandatory_span.start as usize, optional_span.start as usize);
+    let swapped_set = read_lenient(&swapped).unwrap();
+    let swapped_fields = all_fields(&swapped_set);
+    let find = |name: &str| {
+        swapped_fields
+            .iter()
+            .find(|field| field.full_name == name)
+            .copied()
+            .unwrap()
+    };
+    let (number, name, _) = presence_of(find(&mandatory_name)).unwrap();
+    assert_eq!(number, 2);
+    assert_eq!(name.as_deref(), Some("NAS_IE_PRESENCE_OPTIONAL"));
+    let (number, name, _) = presence_of(find(&optional_name)).unwrap();
+    assert_eq!(number, 1);
+    assert_eq!(name.as_deref(), Some("NAS_IE_PRESENCE_MANDATORY"));
+}
+
+fn span_len(span: jiesheng_core::descriptor::Span) -> u64 {
+    span.end - span.start
+}
+
+fn examples_nas_descriptor() -> &'static [u8] {
+    static BYTES: OnceLock<Vec<u8>> = OnceLock::new();
+    BYTES.get_or_init(|| {
+        let root = repo_root().join("examples/NAS");
+        let dir = temp_dir("examples-nas");
+        let output = dir.join("nas.pb");
+        let mut sources = Vec::new();
+        fn walk(dir: &Path, root: &Path, out: &mut Vec<String>) {
+            let mut entries: Vec<PathBuf> = fs::read_dir(dir)
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .collect();
+            entries.sort();
+            for entry in entries {
+                if entry.is_dir() {
+                    walk(&entry, root, out);
+                } else if entry.extension().and_then(|value| value.to_str()) == Some("proto") {
+                    out.push(
+                        entry
+                            .strip_prefix(root)
+                            .unwrap()
+                            .to_string_lossy()
+                            .replace('\\', "/"),
+                    );
+                }
+            }
+        }
+        walk(&root, &root, &mut sources);
+        assert_eq!(sources.len(), 69);
+        run_protoc(&[root], &sources, &output);
+        let bytes = fs::read(&output).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+        bytes
+    })
+}
+
+fn send_codes(field: &FieldDescriptor) -> Vec<u32> {
+    let mut codes = Vec::new();
+    for option in &field.options.decoded {
+        if option.extension.ends_with(".SEND") {
+            if let DecodedValue::Message { fields, .. } = &option.value {
+                if let Some(code) = fields.iter().find(|nested| nested.name == "code") {
+                    if let DecodedValue::Uint32(value) = code.value {
+                        codes.push(value);
+                    }
+                }
+            }
+        }
+    }
+    codes
+}
+
+fn send_presents(field: &FieldDescriptor) -> Vec<String> {
+    let mut presents = Vec::new();
+    for option in &field.options.decoded {
+        if option.extension.ends_with(".SEND") {
+            if let DecodedValue::Message { fields, .. } = &option.value {
+                for nested in fields {
+                    if nested.name == "present" {
+                        if let DecodedValue::String(value) = &nested.value {
+                            presents.push(value.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    presents
+}
+
+#[test]
+fn repeated_send_options_preserve_declared_order() {
+    let bytes = examples_nas_descriptor();
+    let set = read_lenient(bytes).unwrap();
+    assert!(set.files.len() > 60);
+    let all = all_fields(&set);
+    eprintln!(
+        "presence counts: explicit={} implicit={} legacy={} repeated={}",
+        all.iter()
+            .filter(|f| f.presence == PresenceKind::Explicit)
+            .count(),
+        all.iter()
+            .filter(|f| f.presence == PresenceKind::Implicit)
+            .count(),
+        all.iter()
+            .filter(|f| f.presence == PresenceKind::LegacyRequired)
+            .count(),
+        all.iter()
+            .filter(|f| f.presence == PresenceKind::Repeated)
+            .count()
+    );
+    let field = all_fields(&set)
+        .into_iter()
+        .find(|field| field.name == "non_imeisv_pei")
+        .expect("non_imeisv_pei field");
+    assert_eq!(send_codes(field), vec![6, 7]);
+    assert_eq!(
+        send_presents(field),
+        vec!["mac_address".to_string(), "eui64".to_string()]
+    );
+    let send_options: Vec<_> = field
+        .options
+        .decoded
+        .iter()
+        .filter(|option| option.extension.ends_with(".SEND"))
+        .collect();
+    assert_eq!(send_options.len(), 2);
+    assert!(send_options[0].key_span.start < send_options[1].key_span.start);
+}
+
+fn field_descriptor(
+    name: &str,
+    number: u32,
+    label: u64,
+    kind: u64,
+    type_name: Option<&str>,
+    extendee: Option<&str>,
+    options: Option<&[u8]>,
+) -> Vec<u8> {
+    let mut out = string_field(1, name);
+    if let Some(extendee) = extendee {
+        out.extend(string_field(2, extendee));
+    }
+    out.extend(varint_field(3, u64::from(number)));
+    out.extend(varint_field(4, label));
+    out.extend(varint_field(5, kind));
+    if let Some(type_name) = type_name {
+        out.extend(string_field(6, type_name));
+    }
+    if let Some(options) = options {
+        out.extend(length_field(8, options));
+    }
+    out
+}
+
+fn message_descriptor(name: &str, fields: &[Vec<u8>]) -> Vec<u8> {
+    let mut out = string_field(1, name);
+    for field in fields {
+        out.extend(length_field(2, field));
+    }
+    out
+}
+
+fn handcrafted_file(fields: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    let mut out = string_field(1, "u.proto");
+    out.extend(string_field(2, "u"));
+    out.extend(string_field(12, "proto3"));
+    out.extend(length_field(
+        4,
+        &message_descriptor(
+            "Opt",
+            &[field_descriptor("known", 1, 1, 5, None, None, None)],
+        ),
+    ));
+    for (name, options) in fields {
+        out.extend(length_field(
+            4,
+            &message_descriptor(
+                name,
+                &[field_descriptor("x", 1, 1, 5, None, None, Some(options))],
+            ),
+        ));
+    }
+    out.extend(length_field(
+        7,
+        &field_descriptor(
+            "opt",
+            50_001,
+            1,
+            11,
+            Some(".u.Opt"),
+            Some(".google.protobuf.FieldOptions"),
+            None,
+        ),
+    ));
+    out
+}
+
+fn descriptor_proto_set() -> Vec<u8> {
+    compile_inline(
+        &[(
+            "base.proto",
+            "syntax = \"proto3\"; import \"google/protobuf/descriptor.proto\"; package base; message Base { int32 x = 1; }\n",
+        )],
+        &["base.proto"],
+    )
+}
+
+fn append_file(set: &mut Vec<u8>, file: &[u8]) {
+    set.extend(length_field(1, file));
+}
+
+fn option_message<'a>(
+    field: &'a FieldDescriptor,
+    extension: &str,
+) -> Option<&'a [jiesheng_core::descriptor::DecodedField]> {
+    field.options.decoded.iter().find_map(|option| {
+        if option.extension == extension {
+            if let DecodedValue::Message { fields, .. } = &option.value {
+                return Some(fields.as_slice());
+            }
+        }
+        None
+    })
+}
+
+#[test]
+fn typed_custom_options_keep_explicit_zero_and_reject_unknown_nested_fields() {
+    let base = descriptor_proto_set();
+    let zero_payload = varint_field(1, 0);
+    let empty_payload = Vec::new();
+    let field_options = |name: &str| -> Vec<u8> {
+        if name == "Mzero" {
+            length_field(50_001, &zero_payload)
+        } else {
+            length_field(50_001, &empty_payload)
+        }
+    };
+    let file = handcrafted_file(&[
+        ("Mzero", field_options("Mzero")),
+        ("Mabsent", field_options("Mabsent")),
+    ]);
+    let mut bytes = base.clone();
+    append_file(&mut bytes, &file);
+    let set = read_lenient(&bytes).unwrap();
+    let fields = all_fields(&set);
+    let zero = fields
+        .iter()
+        .find(|field| field.name == "x" && field.full_name.starts_with("u.Mzero"))
+        .unwrap();
+    let absent = fields
+        .iter()
+        .find(|field| field.name == "x" && field.full_name.starts_with("u.Mabsent"))
+        .unwrap();
+    let zero_fields = option_message(zero, "u.opt").unwrap();
+    assert_eq!(zero_fields.len(), 1);
+    assert_eq!(zero_fields[0].name, "known");
+    assert_eq!(zero_fields[0].value, DecodedValue::Int32(0));
+    let absent_fields = option_message(absent, "u.opt").unwrap();
+    assert!(absent_fields.is_empty());
+
+    let unknown_payload = varint_field(99, 1);
+    let unknown_options = length_field(50_001, &unknown_payload);
+    let unknown_file = handcrafted_file(&[("Munknown", unknown_options)]);
+    let mut unknown = base;
+    append_file(&mut unknown, &unknown_file);
+    let error = read_lenient(&unknown).unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+    assert_eq!(error.origin, jiesheng_core::descriptor::Origin::Source);
+    assert!(error.path.contains("u.Opt"));
+    assert!(error.path.contains("99"));
+}
+
+#[test]
+fn duplicated_singular_custom_options_are_contradictory() {
+    let base = descriptor_proto_set();
+    let payload = varint_field(1, 3);
+    let mut options = length_field(50_001, &payload);
+    options.extend(length_field(50_001, &payload));
+    // Duplicate at the FieldDescriptorProto field-options level.
+    let file = {
+        let mut out = string_field(1, "d.proto");
+        out.extend(string_field(2, "d"));
+        out.extend(string_field(12, "proto3"));
+        out.extend(length_field(
+            4,
+            &message_descriptor(
+                "Opt",
+                &[field_descriptor("known", 1, 1, 5, None, None, None)],
+            ),
+        ));
+        out.extend(length_field(
+            7,
+            &field_descriptor(
+                "opt",
+                50_001,
+                1,
+                11,
+                Some(".d.Opt"),
+                Some(".google.protobuf.FieldOptions"),
+                None,
+            ),
+        ));
+        out.extend(length_field(
+            4,
+            &message_descriptor(
+                "M",
+                &[field_descriptor("x", 1, 1, 5, None, None, Some(&options))],
+            ),
+        ));
+        out
+    };
+    let mut bytes = base;
+    append_file(&mut bytes, &file);
+    let error = read_lenient(&bytes).unwrap_err();
+    assert_eq!(error.code, Code::ContradictoryOption);
+    assert_eq!(error.origin, jiesheng_core::descriptor::Origin::Source);
 }

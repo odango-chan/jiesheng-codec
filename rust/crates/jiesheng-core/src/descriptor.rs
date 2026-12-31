@@ -13,6 +13,7 @@
 use crate::budget::{Budget, BudgetFailure, Demand, Dimension, Limits};
 use crate::error::{Code, Phase};
 use std::cell::Cell;
+use std::collections::BTreeMap;
 
 /// Structural ceilings from `repository-architecture.md` B-F3.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -92,6 +93,53 @@ pub struct OptionOccurrence {
     pub path: String,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DecodedField {
+    pub number: u32,
+    pub name: String,
+    pub value: DecodedValue,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DecodedOption {
+    pub extension: String,
+    pub number: u32,
+    pub extendee: String,
+    pub value: DecodedValue,
+    pub key_span: Span,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum DecodedValue {
+    Bool(bool),
+    Int32(i32),
+    Int64(i64),
+    Uint32(u32),
+    Uint64(u64),
+    Sint32(i32),
+    Sint64(i64),
+    Fixed32(u32),
+    Fixed64(u64),
+    Sfixed32(i32),
+    Sfixed64(i64),
+    Float(u32),
+    Double(u64),
+    String(String),
+    Bytes(Vec<u8>),
+    Enum {
+        type_name: String,
+        number: i32,
+        name: Option<String>,
+    },
+    Message {
+        type_name: String,
+        fields: Vec<DecodedField>,
+    },
+    List(Vec<DecodedValue>),
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FieldPresence {
     Explicit,
@@ -165,8 +213,12 @@ impl FeatureSet {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct OptionsBag {
     pub raw: Option<Span>,
+    pub path: String,
+    pub extendee: String,
+    pub feature_field: u32,
     pub features: FeatureSet,
     pub occurrences: Vec<OptionOccurrence>,
+    pub decoded: Vec<DecodedOption>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -756,13 +808,15 @@ pub fn read_descriptor(
                 error.budget = budget;
                 return Err(error);
             }
-            Ok(DescriptorSet {
+            let mut set = DescriptorSet {
                 artifact: artifact.to_string(),
                 bytes: bytes.to_vec(),
                 files,
                 budget,
                 limits: structural,
-            })
+            };
+            set.resolve_custom_options()?;
+            Ok(set)
         }
         Err(mut error) => {
             error.budget = budget;
@@ -998,6 +1052,7 @@ impl<'a> Parse<'a> {
                         50,
                         &format!("{path}.options"),
                         &format!("{path}.options"),
+                        "google.protobuf.FileOptions",
                     )?;
                 }
                 9 if field.wire_type == 2 => {
@@ -1241,6 +1296,7 @@ impl<'a> Parse<'a> {
                         12,
                         &format!("{path}.options"),
                         path,
+                        "google.protobuf.MessageOptions",
                     )?;
                 }
                 8 if field.wire_type == 2 => {
@@ -1446,6 +1502,7 @@ impl<'a> Parse<'a> {
                         21,
                         &format!("{path}.options"),
                         path,
+                        "google.protobuf.FieldOptions",
                     )?;
                 }
                 9 if field.wire_type == 0 => {
@@ -1553,6 +1610,7 @@ impl<'a> Parse<'a> {
                         1,
                         &format!("{path}.options"),
                         path,
+                        "google.protobuf.OneofOptions",
                     )?;
                 }
                 _ => {
@@ -1609,6 +1667,7 @@ impl<'a> Parse<'a> {
                         7,
                         &format!("{path}.options"),
                         path,
+                        "google.protobuf.EnumOptions",
                     )?;
                 }
                 4..=6 => {}
@@ -1665,6 +1724,7 @@ impl<'a> Parse<'a> {
                         2,
                         &format!("{path}.options"),
                         path,
+                        "google.protobuf.EnumValueOptions",
                     )?;
                 }
                 _ => {
@@ -1720,6 +1780,7 @@ impl<'a> Parse<'a> {
                         34,
                         &format!("{path}.options"),
                         path,
+                        "google.protobuf.ServiceOptions",
                     )?;
                 }
                 _ => {
@@ -1775,6 +1836,7 @@ impl<'a> Parse<'a> {
                         35,
                         &format!("{path}.options"),
                         path,
+                        "google.protobuf.MethodOptions",
                     )?;
                 }
                 5 if field.wire_type == 0 => {
@@ -1817,12 +1879,16 @@ impl<'a> Parse<'a> {
         feature_field: u32,
         path: &str,
         parent_path: &str,
+        extendee: &'static str,
     ) -> Result<OptionsBag, DescriptorError> {
         let mut bag = OptionsBag {
             raw: Some(Span {
                 start: base,
                 end: base + bytes.len() as u64,
             }),
+            path: parent_path.to_string(),
+            extendee: extendee.to_string(),
+            feature_field,
             ..OptionsBag::default()
         };
         let mut wire = Wire::new(bytes, base);
@@ -2056,4 +2122,804 @@ fn resolve_presence(
             FieldPresence::LegacyRequired => PresenceKind::LegacyRequired,
         },
     }
+}
+
+struct Report<'a> {
+    artifact: &'a str,
+    data: &'a [u8],
+    budget: Budget,
+}
+
+impl Report<'_> {
+    fn error(
+        &self,
+        code: Code,
+        origin: Origin,
+        phase: Phase,
+        path: impl Into<String>,
+        offset: Option<u64>,
+        dimension: Option<Dimension>,
+    ) -> DescriptorError {
+        DescriptorError {
+            code,
+            origin,
+            phase,
+            artifact: self.artifact.to_string(),
+            path: path.into(),
+            byte_offset: offset,
+            dimension,
+            budget: self.budget,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct FieldMeta {
+    number: u32,
+    name: String,
+    kind: FieldKind,
+    label: Label,
+    type_name: Option<String>,
+}
+
+#[derive(Clone, Debug, Default)]
+struct MessageMeta {
+    fields: BTreeMap<u32, FieldMeta>,
+}
+
+#[derive(Clone, Debug, Default)]
+struct EnumMeta {
+    values: BTreeMap<i32, String>,
+}
+
+#[derive(Clone, Debug)]
+struct ExtensionMeta {
+    full_name: String,
+    field: FieldMeta,
+}
+
+#[derive(Clone, Debug, Default)]
+struct Catalog {
+    messages: BTreeMap<String, MessageMeta>,
+    enums: BTreeMap<String, EnumMeta>,
+    extensions: BTreeMap<(String, u32), ExtensionMeta>,
+}
+
+fn normalized_type(name: &str) -> String {
+    name.strip_prefix('.').unwrap_or(name).to_string()
+}
+
+fn field_meta(field: &FieldDescriptor, report: &Report) -> Result<FieldMeta, DescriptorError> {
+    let number = u32::try_from(field.number).map_err(|_| {
+        report.error(
+            Code::InvalidSource,
+            Origin::Source,
+            Phase::Index,
+            format!("{}.number", field.full_name),
+            Some(field.span.start),
+            None,
+        )
+    })?;
+    if number == 0 {
+        return Err(report.error(
+            Code::InvalidSource,
+            Origin::Source,
+            Phase::Index,
+            format!("{}.number", field.full_name),
+            Some(field.span.start),
+            None,
+        ));
+    }
+    Ok(FieldMeta {
+        number,
+        name: field.name.clone(),
+        kind: field.kind,
+        label: field.label,
+        type_name: field.type_name.as_deref().map(normalized_type),
+    })
+}
+
+fn add_message(
+    message: &MessageDescriptor,
+    catalog: &mut Catalog,
+    report: &Report,
+) -> Result<(), DescriptorError> {
+    if catalog.messages.contains_key(&message.full_name) {
+        return Err(report.error(
+            Code::InvalidSource,
+            Origin::Source,
+            Phase::Index,
+            format!("message[{}]", message.full_name),
+            Some(message.span.start),
+            None,
+        ));
+    }
+    let mut fields = BTreeMap::new();
+    for field in &message.fields {
+        let meta = field_meta(field, report)?;
+        if fields.insert(meta.number, meta).is_some() {
+            return Err(report.error(
+                Code::InvalidSource,
+                Origin::Source,
+                Phase::Index,
+                format!("message[{}].field[{}]", message.full_name, field.number),
+                Some(field.span.start),
+                None,
+            ));
+        }
+    }
+    catalog
+        .messages
+        .insert(message.full_name.clone(), MessageMeta { fields });
+    for nested in &message.nested_messages {
+        add_message(nested, catalog, report)?;
+    }
+    for nested in &message.nested_enums {
+        add_enum(nested, catalog, report)?;
+    }
+    Ok(())
+}
+
+fn add_enum(
+    enumeration: &EnumDescriptor,
+    catalog: &mut Catalog,
+    report: &Report,
+) -> Result<(), DescriptorError> {
+    if catalog.enums.contains_key(&enumeration.full_name) {
+        return Err(report.error(
+            Code::InvalidSource,
+            Origin::Source,
+            Phase::Index,
+            format!("enum[{}]", enumeration.full_name),
+            Some(enumeration.span.start),
+            None,
+        ));
+    }
+    let mut values = BTreeMap::new();
+    for value in &enumeration.values {
+        values
+            .entry(value.number)
+            .or_insert_with(|| value.name.clone());
+    }
+    catalog
+        .enums
+        .insert(enumeration.full_name.clone(), EnumMeta { values });
+    Ok(())
+}
+
+fn add_extension(
+    field: &FieldDescriptor,
+    catalog: &mut Catalog,
+    report: &Report,
+) -> Result<(), DescriptorError> {
+    let extendee = field.extendee.as_deref().ok_or_else(|| {
+        report.error(
+            Code::InvalidSource,
+            Origin::Source,
+            Phase::Index,
+            format!("extension[{}]", field.full_name),
+            Some(field.span.start),
+            None,
+        )
+    })?;
+    let meta = field_meta(field, report)?;
+    let key = (normalized_type(extendee), meta.number);
+    if catalog.extensions.contains_key(&key) {
+        return Err(report.error(
+            Code::ContradictoryOption,
+            Origin::Source,
+            Phase::Index,
+            format!("extension[{}]", field.full_name),
+            Some(field.span.start),
+            None,
+        ));
+    }
+    catalog.extensions.insert(
+        key,
+        ExtensionMeta {
+            full_name: field.full_name.clone(),
+            field: meta,
+        },
+    );
+    Ok(())
+}
+
+fn build_catalog(files: &[FileDescriptor], report: &Report) -> Result<Catalog, DescriptorError> {
+    let mut catalog = Catalog::default();
+    for file in files {
+        for message in &file.messages {
+            add_message(message, &mut catalog, report)?;
+        }
+        for enumeration in &file.enums {
+            add_enum(enumeration, &mut catalog, report)?;
+        }
+        for extension in &file.extensions {
+            add_extension(extension, &mut catalog, report)?;
+        }
+        for message in &file.messages {
+            add_message_extensions(message, &mut catalog, report)?;
+        }
+    }
+    Ok(catalog)
+}
+
+fn add_message_extensions(
+    message: &MessageDescriptor,
+    catalog: &mut Catalog,
+    report: &Report,
+) -> Result<(), DescriptorError> {
+    for extension in &message.extensions {
+        add_extension(extension, &mut *catalog, report)?;
+    }
+    for nested in &message.nested_messages {
+        add_message_extensions(nested, catalog, report)?;
+    }
+    Ok(())
+}
+
+impl DescriptorSet {
+    fn resolve_custom_options(&mut self) -> Result<(), DescriptorError> {
+        let report = Report {
+            artifact: &self.artifact,
+            data: &self.bytes,
+            budget: self.budget,
+        };
+        let catalog = build_catalog(&self.files, &report)?;
+        for file in &mut self.files {
+            resolve_bag(&mut file.options, &catalog, &report, 0, 64)?;
+            for extension in &mut file.extensions {
+                resolve_bag(&mut extension.options, &catalog, &report, 0, 64)?;
+            }
+            for enumeration in &mut file.enums {
+                resolve_enum(enumeration, &catalog, &report)?;
+            }
+            for service in &mut file.services {
+                resolve_bag(&mut service.options, &catalog, &report, 0, 64)?;
+                for method in &mut service.methods {
+                    resolve_bag(&mut method.options, &catalog, &report, 0, 64)?;
+                }
+            }
+            for message in &mut file.messages {
+                resolve_message(message, &catalog, &report)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn resolve_message(
+    message: &mut MessageDescriptor,
+    catalog: &Catalog,
+    report: &Report,
+) -> Result<(), DescriptorError> {
+    resolve_bag(&mut message.options, catalog, report, 0, 64)?;
+    for field in &mut message.fields {
+        resolve_bag(&mut field.options, catalog, report, 0, 64)?;
+    }
+    for extension in &mut message.extensions {
+        resolve_bag(&mut extension.options, catalog, report, 0, 64)?;
+    }
+    for enumeration in &mut message.nested_enums {
+        resolve_enum(enumeration, catalog, report)?;
+    }
+    for nested in &mut message.nested_messages {
+        resolve_message(nested, catalog, report)?;
+    }
+    Ok(())
+}
+
+fn resolve_enum(
+    enumeration: &mut EnumDescriptor,
+    catalog: &Catalog,
+    report: &Report,
+) -> Result<(), DescriptorError> {
+    resolve_bag(&mut enumeration.options, catalog, report, 0, 64)?;
+    for value in &mut enumeration.values {
+        resolve_bag(&mut value.options, catalog, report, 0, 64)?;
+    }
+    Ok(())
+}
+
+fn resolve_bag(
+    bag: &mut OptionsBag,
+    catalog: &Catalog,
+    report: &Report,
+    depth: u32,
+    max_depth: u32,
+) -> Result<(), DescriptorError> {
+    bag.decoded.clear();
+    if bag.extendee.is_empty() {
+        return Ok(());
+    }
+    let Some(extendee) = catalog.messages.get(&bag.extendee) else {
+        return Ok(());
+    };
+    let mut counts: BTreeMap<u32, Vec<&OptionOccurrence>> = BTreeMap::new();
+    for occurrence in &bag.occurrences {
+        counts
+            .entry(occurrence.number)
+            .or_default()
+            .push(occurrence);
+    }
+    for (number, occurrences) in &counts {
+        if occurrences.len() < 2 {
+            continue;
+        }
+        let label = extendee
+            .fields
+            .get(number)
+            .map(|field| field.label)
+            .or_else(|| {
+                catalog
+                    .extensions
+                    .get(&(bag.extendee.clone(), *number))
+                    .map(|extension| extension.field.label)
+            });
+        if label.is_some_and(|label| label != Label::Repeated) {
+            let occurrence = occurrences[1];
+            return Err(report.error(
+                Code::ContradictoryOption,
+                Origin::Source,
+                Phase::Index,
+                occurrence.path.clone(),
+                Some(occurrence.key_span.start),
+                None,
+            ));
+        }
+    }
+    for occurrence in &bag.occurrences {
+        if occurrence.number == bag.feature_field {
+            continue;
+        }
+        if extendee.fields.contains_key(&occurrence.number) {
+            continue;
+        }
+        let Some(extension) = catalog
+            .extensions
+            .get(&(bag.extendee.clone(), occurrence.number))
+        else {
+            return Err(report.error(
+                Code::InvalidSource,
+                Origin::Source,
+                Phase::Index,
+                occurrence.path.clone(),
+                Some(occurrence.key_span.start),
+                None,
+            ));
+        };
+        let value = decode_field_value(
+            &extension.field,
+            occurrence.wire_type,
+            &report.data[occurrence.value_span.start as usize..occurrence.value_span.end as usize],
+            occurrence.value_span.start,
+            catalog,
+            report,
+            depth,
+            max_depth,
+        )?;
+        bag.decoded.push(DecodedOption {
+            extension: extension.full_name.clone(),
+            number: occurrence.number,
+            extendee: bag.extendee.clone(),
+            value,
+            key_span: occurrence.key_span,
+            span: occurrence.value_span,
+        });
+    }
+    Ok(())
+}
+
+fn is_packable(kind: FieldKind) -> bool {
+    !matches!(
+        kind,
+        FieldKind::String | FieldKind::Bytes | FieldKind::Message | FieldKind::Group
+    )
+}
+
+fn read_packed_varint(
+    data: &[u8],
+    pos: &mut usize,
+    base: u64,
+    report: &Report,
+) -> Result<u64, DescriptorError> {
+    let mut wire = Wire::new(data, base);
+    wire.pos = *pos;
+    let value = wire.varint().map_err(|error| {
+        report.error(
+            Code::InvalidSource,
+            Origin::Reader,
+            Phase::Index,
+            "packed option",
+            Some(error.offset),
+            None,
+        )
+    })?;
+    *pos = wire.pos;
+    Ok(value)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn decode_field_value(
+    field: &FieldMeta,
+    wire_type: u8,
+    payload: &[u8],
+    base: u64,
+    catalog: &Catalog,
+    report: &Report,
+    depth: u32,
+    max_depth: u32,
+) -> Result<DecodedValue, DescriptorError> {
+    if depth > max_depth {
+        return Err(report.error(
+            Code::UnsupportedRequiredConstruct,
+            Origin::Source,
+            Phase::Index,
+            format!("option[{}]", field.name),
+            Some(base),
+            None,
+        ));
+    }
+    if field.label == Label::Repeated && wire_type == 2 && is_packable(field.kind) {
+        let mut position = 0usize;
+        let mut values = Vec::new();
+        while position < payload.len() {
+            let value = match field.kind {
+                FieldKind::Double | FieldKind::Fixed64 | FieldKind::Sfixed64 => {
+                    let end = position + 8;
+                    let bytes = payload.get(position..end).ok_or_else(|| {
+                        report.error(
+                            Code::InvalidSource,
+                            Origin::Reader,
+                            Phase::Index,
+                            "packed option",
+                            Some(base + position as u64),
+                            None,
+                        )
+                    })?;
+                    let mut raw = [0u8; 8];
+                    raw.copy_from_slice(bytes);
+                    position = end;
+                    decode_fixed_value(
+                        field.kind,
+                        u64::from_le_bytes(raw),
+                        catalog,
+                        field,
+                        report,
+                        base,
+                    )?
+                }
+                FieldKind::Float | FieldKind::Fixed32 | FieldKind::Sfixed32 => {
+                    let end = position + 4;
+                    let bytes = payload.get(position..end).ok_or_else(|| {
+                        report.error(
+                            Code::InvalidSource,
+                            Origin::Reader,
+                            Phase::Index,
+                            "packed option",
+                            Some(base + position as u64),
+                            None,
+                        )
+                    })?;
+                    let mut raw = [0u8; 4];
+                    raw.copy_from_slice(bytes);
+                    position = end;
+                    decode_fixed_value(
+                        field.kind,
+                        u64::from(u32::from_le_bytes(raw)),
+                        catalog,
+                        field,
+                        report,
+                        base,
+                    )?
+                }
+                _ => {
+                    let value = read_packed_varint(payload, &mut position, base, report)?;
+                    decode_varint_value(field.kind, value, catalog, field).ok_or_else(|| {
+                        report.error(
+                            Code::InvalidSource,
+                            Origin::Source,
+                            Phase::Index,
+                            format!("option[{}]", field.name),
+                            Some(base),
+                            None,
+                        )
+                    })?
+                }
+            };
+            values.push(value);
+        }
+        return Ok(DecodedValue::List(values));
+    }
+    decode_one(
+        field, wire_type, payload, base, catalog, report, depth, max_depth,
+    )
+}
+
+fn decode_fixed_value(
+    kind: FieldKind,
+    raw: u64,
+    catalog: &Catalog,
+    field: &FieldMeta,
+    report: &Report,
+    base: u64,
+) -> Result<DecodedValue, DescriptorError> {
+    let value = match kind {
+        FieldKind::Double => DecodedValue::Double(raw),
+        FieldKind::Fixed64 => DecodedValue::Fixed64(raw),
+        FieldKind::Sfixed64 => DecodedValue::Sfixed64(raw as i64),
+        FieldKind::Float => DecodedValue::Float(raw as u32),
+        FieldKind::Fixed32 => DecodedValue::Fixed32(raw as u32),
+        FieldKind::Sfixed32 => DecodedValue::Sfixed32(raw as u32 as i32),
+        _ => {
+            return Err(report.error(
+                Code::InvalidSource,
+                Origin::Reader,
+                Phase::Index,
+                format!("option[{}]", field.name),
+                Some(base),
+                None,
+            ));
+        }
+    };
+    let _ = catalog;
+    Ok(value)
+}
+
+fn decode_varint_value(
+    kind: FieldKind,
+    value: u64,
+    catalog: &Catalog,
+    field: &FieldMeta,
+) -> Option<DecodedValue> {
+    let value = match kind {
+        FieldKind::Bool => DecodedValue::Bool(value != 0),
+        FieldKind::Int32 => DecodedValue::Int32(value as i64 as i32),
+        FieldKind::Int64 => DecodedValue::Int64(value as i64),
+        FieldKind::Uint32 => DecodedValue::Uint32(u32::try_from(value).ok()?),
+        FieldKind::Uint64 => DecodedValue::Uint64(value),
+        FieldKind::Sint32 => {
+            let zigzag = ((value >> 1) as i64) ^ -((value & 1) as i64);
+            DecodedValue::Sint32(i32::try_from(zigzag).ok()?)
+        }
+        FieldKind::Sint64 => {
+            let zigzag = ((value >> 1) as i64) ^ -((value & 1) as i64);
+            DecodedValue::Sint64(zigzag)
+        }
+        FieldKind::Enum => {
+            let type_name = field
+                .type_name
+                .clone()
+                .unwrap_or_else(|| "unknown".to_string());
+            let number = value as i64 as i32;
+            let name = catalog
+                .enums
+                .get(&type_name)
+                .and_then(|meta| meta.values.get(&number).cloned());
+            DecodedValue::Enum {
+                type_name,
+                number,
+                name,
+            }
+        }
+        _ => return None,
+    };
+    Some(value)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn decode_one(
+    field: &FieldMeta,
+    wire_type: u8,
+    payload: &[u8],
+    base: u64,
+    catalog: &Catalog,
+    report: &Report,
+    depth: u32,
+    max_depth: u32,
+) -> Result<DecodedValue, DescriptorError> {
+    let invalid = |path: &str| {
+        report.error(
+            Code::InvalidSource,
+            Origin::Reader,
+            Phase::Index,
+            path.to_string(),
+            Some(base),
+            None,
+        )
+    };
+    match field.kind {
+        FieldKind::Bool
+        | FieldKind::Int32
+        | FieldKind::Int64
+        | FieldKind::Uint32
+        | FieldKind::Uint64
+        | FieldKind::Sint32
+        | FieldKind::Sint64
+        | FieldKind::Enum => {
+            if wire_type != 0 {
+                return Err(invalid(&format!("option[{}]", field.name)));
+            }
+            let mut wire = Wire::new(payload, base);
+            let value = wire
+                .varint()
+                .map_err(|error| report_error(report, error, &field.name))?;
+            decode_varint_value(field.kind, value, catalog, field)
+                .ok_or_else(|| invalid(&format!("option[{}]", field.name)))
+        }
+        FieldKind::Double | FieldKind::Fixed64 | FieldKind::Sfixed64 => {
+            if wire_type != 1 || payload.len() != 8 {
+                return Err(invalid(&format!("option[{}]", field.name)));
+            }
+            let mut raw = [0u8; 8];
+            raw.copy_from_slice(payload);
+            decode_fixed_value(
+                field.kind,
+                u64::from_le_bytes(raw),
+                catalog,
+                field,
+                report,
+                base,
+            )
+        }
+        FieldKind::Float | FieldKind::Fixed32 | FieldKind::Sfixed32 => {
+            if wire_type != 5 || payload.len() != 4 {
+                return Err(invalid(&format!("option[{}]", field.name)));
+            }
+            let mut raw = [0u8; 4];
+            raw.copy_from_slice(payload);
+            decode_fixed_value(
+                field.kind,
+                u64::from(u32::from_le_bytes(raw)),
+                catalog,
+                field,
+                report,
+                base,
+            )
+        }
+        FieldKind::String => {
+            if wire_type != 2 {
+                return Err(invalid(&format!("option[{}]", field.name)));
+            }
+            let text = std::str::from_utf8(payload).map_err(|_| {
+                report.error(
+                    Code::InvalidSource,
+                    Origin::Reader,
+                    Phase::Index,
+                    format!("option[{}]", field.name),
+                    Some(base),
+                    None,
+                )
+            })?;
+            Ok(DecodedValue::String(text.to_string()))
+        }
+        FieldKind::Bytes => {
+            if wire_type != 2 {
+                return Err(invalid(&format!("option[{}]", field.name)));
+            }
+            Ok(DecodedValue::Bytes(payload.to_vec()))
+        }
+        FieldKind::Message => {
+            if wire_type != 2 {
+                return Err(invalid(&format!("option[{}]", field.name)));
+            }
+            let type_name = field
+                .type_name
+                .clone()
+                .ok_or_else(|| invalid(&format!("option[{}]", field.name)))?;
+            decode_message(
+                &type_name,
+                payload,
+                base,
+                catalog,
+                report,
+                depth + 1,
+                max_depth,
+            )
+        }
+        FieldKind::Group => Err(report.error(
+            Code::UnsupportedRequiredConstruct,
+            Origin::Source,
+            Phase::Index,
+            format!("option[{}]", field.name),
+            Some(base),
+            None,
+        )),
+    }
+}
+
+fn report_error(report: &Report, error: WireError, name: &str) -> DescriptorError {
+    report.error(
+        Code::InvalidSource,
+        Origin::Reader,
+        Phase::Index,
+        format!("option[{name}]"),
+        Some(error.offset),
+        None,
+    )
+}
+
+fn decode_message(
+    type_name: &str,
+    bytes: &[u8],
+    base: u64,
+    catalog: &Catalog,
+    report: &Report,
+    depth: u32,
+    max_depth: u32,
+) -> Result<DecodedValue, DescriptorError> {
+    if depth > max_depth {
+        return Err(report.error(
+            Code::UnsupportedRequiredConstruct,
+            Origin::Source,
+            Phase::Index,
+            format!("option[{type_name}]"),
+            Some(base),
+            None,
+        ));
+    }
+    let message = catalog.messages.get(type_name).ok_or_else(|| {
+        report.error(
+            Code::InvalidSource,
+            Origin::Source,
+            Phase::Index,
+            format!("option[{type_name}]"),
+            Some(base),
+            None,
+        )
+    })?;
+    let mut wire = Wire::new(bytes, base);
+    let mut fields = Vec::new();
+    let mut seen = BTreeMap::new();
+    while let Some(field) = wire
+        .next()
+        .map_err(|error| report_error(report, error, type_name))?
+    {
+        let Some(meta) = message.fields.get(&field.number) else {
+            return Err(report.error(
+                Code::InvalidSource,
+                Origin::Source,
+                Phase::Index,
+                format!("option[{type_name}].field[{}]", field.number),
+                Some(field.key_span.start),
+                None,
+            ));
+        };
+        if meta.label != Label::Repeated {
+            let count = seen.entry(field.number).or_insert(0usize);
+            *count += 1;
+            if *count > 1 {
+                return Err(report.error(
+                    Code::ContradictoryOption,
+                    Origin::Source,
+                    Phase::Index,
+                    format!("option[{type_name}].field[{}]", field.number),
+                    Some(field.key_span.start),
+                    None,
+                ));
+            }
+        }
+        let value = decode_field_value(
+            meta,
+            field.wire_type,
+            report
+                .data
+                .get(field.value_span.start as usize..field.value_span.end as usize)
+                .unwrap_or(&[]),
+            field.value_span.start,
+            catalog,
+            report,
+            depth,
+            max_depth,
+        )?;
+        fields.push(DecodedField {
+            number: field.number,
+            name: meta.name.clone(),
+            value,
+            span: field.value_span,
+        });
+    }
+    Ok(DecodedValue::Message {
+        type_name: type_name.to_string(),
+        fields,
+    })
 }
