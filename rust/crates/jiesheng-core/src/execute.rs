@@ -379,6 +379,17 @@ fn decode_bool_expr<'root, 'p>(
             }
             Ok(decode_check_present(*field, fields))
         }
+        BoolExpr::If {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            if decode_bool_expr(call, site, condition, fields)? {
+                decode_bool_expr(call, site, then_branch, fields)
+            } else {
+                decode_bool_expr(call, site, else_branch, fields)
+            }
+        }
         BoolExpr::Or(children) => {
             for child in children {
                 if decode_bool_expr(call, site, child, fields)? {
@@ -417,6 +428,17 @@ fn encode_bool_expr<'root, 'p>(
                 return Err(exec_error(&diagnostic, budget));
             }
             Ok(encode_check_present(*field, values))
+        }
+        BoolExpr::If {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            if encode_bool_expr(call, site, condition, values, bit)? {
+                encode_bool_expr(call, site, then_branch, values, bit)
+            } else {
+                encode_bool_expr(call, site, else_branch, values, bit)
+            }
         }
         BoolExpr::Or(children) => {
             for child in children {

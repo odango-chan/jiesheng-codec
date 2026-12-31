@@ -153,6 +153,11 @@ pub enum GuardExpr {
 pub enum BoolExpr {
     Comparison(Box<CheckTest>),
     Present(crate::value::FieldId),
+    If {
+        condition: Box<BoolExpr>,
+        then_branch: Box<BoolExpr>,
+        else_branch: Box<BoolExpr>,
+    },
     Or(Vec<BoolExpr>),
     And(Vec<BoolExpr>),
     Not(Box<BoolExpr>),

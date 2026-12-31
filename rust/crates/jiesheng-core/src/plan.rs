@@ -3543,6 +3543,11 @@ fn parse_check_expr(
 enum ParsedCheckExpr {
     Test(Box<CheckTest>),
     Present(crate::value::FieldId),
+    If {
+        condition: Box<ParsedCheckExpr>,
+        then_branch: Box<ParsedCheckExpr>,
+        else_branch: Box<ParsedCheckExpr>,
+    },
     Or(Vec<ParsedCheckExpr>),
     And(Vec<ParsedCheckExpr>),
     Not(Box<ParsedCheckExpr>),
@@ -3678,6 +3683,32 @@ fn parse_check_tree(
             scalar_fields,
             presence_fields,
         )?))),
+        10 if args.len() == 3 => Ok(ParsedCheckExpr::If {
+            condition: Box::new(parse_check_tree(
+                artifact,
+                budget,
+                contract_message,
+                args[0],
+                scalar_fields,
+                presence_fields,
+            )?),
+            then_branch: Box::new(parse_check_tree(
+                artifact,
+                budget,
+                contract_message,
+                args[1],
+                scalar_fields,
+                presence_fields,
+            )?),
+            else_branch: Box::new(parse_check_tree(
+                artifact,
+                budget,
+                contract_message,
+                args[2],
+                scalar_fields,
+                presence_fields,
+            )?),
+        }),
         _ => Err(plan_error(
             artifact,
             budget,
@@ -3707,7 +3738,7 @@ fn append_same_operator(op: i32, tree: ParsedCheckExpr, out: &mut Vec<CheckTest>
 fn flatten_check_tree(tree: ParsedCheckExpr) -> Option<ExitCheckOp> {
     match tree {
         ParsedCheckExpr::Test(test) => Some(ExitCheckOp::Comparison(*test)),
-        ParsedCheckExpr::Present(_) => None,
+        ParsedCheckExpr::Present(_) | ParsedCheckExpr::If { .. } => None,
         ParsedCheckExpr::Not(child) => match *child {
             ParsedCheckExpr::Test(test) => Some(ExitCheckOp::Not(*test)),
             _ => None,
@@ -3743,6 +3774,15 @@ fn parsed_bool_expr(tree: ParsedCheckExpr) -> BoolExpr {
     match tree {
         ParsedCheckExpr::Test(test) => BoolExpr::Comparison(test),
         ParsedCheckExpr::Present(field) => BoolExpr::Present(field),
+        ParsedCheckExpr::If {
+            condition,
+            then_branch,
+            else_branch,
+        } => BoolExpr::If {
+            condition: Box::new(parsed_bool_expr(*condition)),
+            then_branch: Box::new(parsed_bool_expr(*then_branch)),
+            else_branch: Box::new(parsed_bool_expr(*else_branch)),
+        },
         ParsedCheckExpr::Not(child) => BoolExpr::Not(Box::new(parsed_bool_expr(*child))),
         ParsedCheckExpr::Or(children) => {
             BoolExpr::Or(children.into_iter().map(parsed_bool_expr).collect())
