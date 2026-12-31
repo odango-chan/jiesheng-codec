@@ -47,9 +47,7 @@ theorem assigned (xs : List (Int × List Tree)) (ys : List (Int × Nat)) :
       rw [assign] at h
       unfold assignedValue at h
       split at h
-      · rename_i v he
-        subst ts
-        obtain ⟨tail,ht,rfl⟩ := (Codebooks.mapped _ _ _).mp h
+      · obtain ⟨tail,ht,rfl⟩ := (Codebooks.mapped _ _ _).mp h
         rw [List.map_cons,ih _ ht]
         rfl
       · contradiction
