@@ -7601,3 +7601,82 @@ fn c5_arithmetic_guard_uses_checked_unsigned_arithmetic() {
     assert_eq!(encoded.bytes, vec![0x23, 0x00, 0x42]);
     assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 36);
 }
+
+fn prefix_priority_source() -> &'static str {
+    r#"syntax = "proto3";
+package ppp;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".ppp.PriorityPrefix"
+  SET: {
+    NAME: "prioprefix" WIDTH: 8
+    ROW: { ID: "a" KEY: 3 MASK: 7 PRIORITY: 20 MEMBER: 2 }
+    ROW: { ID: "b" KEY: 4 MASK: 7 PRIORITY: 10 MEMBER: 3 }
+  }
+};
+message PriorityPrefix {
+  option (codec.SEQUENCE) = true;
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "prioprefix" PREFIX_BITS: 8 };
+    uint32 a = 2 [(codec.BITS) = 8];
+    uint32 b = 3 [(codec.BITS) = 8];
+  }
+}
+"#
+}
+
+#[test]
+fn c4_prefix_table_priority_is_admitted_only_with_disjoint_domains() {
+    let (bytes, plan) = authoring_plan(prefix_priority_source());
+    let message = plan.contract.message("ppp.PriorityPrefix").unwrap();
+    let (a, b) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x0B, 0x42], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::uint(8, 0x42).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 24);
+
+    let decoded = decode_plan(&plan, &[0x14, 0x42], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::uint(8, 0x42).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 23);
+
+    let mut first = EncodeInput::new();
+    first.insert(a, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &first, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+
+    let mut second = EncodeInput::new();
+    second.insert(b, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &second, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x04, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 24);
+
+    let overlap = prefix_priority_source().replace(
+        "ROW: { ID: \"b\" KEY: 4 MASK: 7 PRIORITY: 10 MEMBER: 3 }",
+        "ROW: { ID: \"b\" KEY: 3 MASK: 3 PRIORITY: 10 MEMBER: 3 }",
+    );
+    let bytes = compile_authoring(&overlap);
+    let mut store = PlanStore::default();
+    let error = store
+        .load(
+            "bad.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}

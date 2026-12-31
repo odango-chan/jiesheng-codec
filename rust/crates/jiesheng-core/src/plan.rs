@@ -2614,8 +2614,7 @@ fn lower_table_choice(
             || prefix != table.width
             || table.columns.len() != 1
             || table.rows.iter().any(|row| {
-                row.priority.is_some()
-                    || (row.member.is_some() && row.skip)
+                (row.member.is_some() && row.skip)
                     || (row.member.is_none() && !row.skip && row.frame_prefix_bits.is_some())
             })
         {
@@ -2626,6 +2625,29 @@ fn lower_table_choice(
                 Code::UnsupportedRequiredConstruct,
                 format!("{}.CHOICE.PREFIX_BITS", oneof.name),
             ));
+        }
+        let priority_mode = table
+            .rows
+            .iter()
+            .any(|row| !row.otherwise && row.priority.is_some());
+        if priority_mode {
+            let ordinary: Vec<_> = table.rows.iter().filter(|row| !row.otherwise).collect();
+            for index in 0..ordinary.len() {
+                for other in &ordinary[index + 1..] {
+                    let first = ordinary[index];
+                    let first_mask = first.mask.unwrap_or(0);
+                    let other_mask = other.mask.unwrap_or(0);
+                    if ((first.case ^ other.case) & first_mask & other_mask) == 0 {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            format!("{}.CHOICE.PREFIX_BITS", oneof.name),
+                        ));
+                    }
+                }
+            }
         }
         (
             Vec::new(),
