@@ -653,6 +653,8 @@ PE-P6 input accounting for the keyed repeat family uses [InputBudget](../../../.
 | NI-P24 | `ActualSizes.independent`, `ActualSizes.deletion`, `ActualSizes.length_word`, `ActualSizes.maximum` | Remove the tested premise first. A nonempty upper projection has an attaining placement under the other premises. |
 | NI-P29 | `WireShapes.drain_iff`, `WireShapes.fills_iff`, `WireShapes.projection`, `IndexedSizes.trials_iff` | Exhaustion uses positive progress and a decreasing remaining region. |
 
+**A2-COMMON-003 and A3-COMMON-005/016 (PARTIAL).** [BranchFacts](../../../../formal/lean/BranchFacts.lean) propagates positive evidence from an evaluated branch. [ReadingRank](../../../../formal/lean/ReadingRank.lean) orders completed sibling positions with a common path prefix. General static implication and measurement schedules need additional evidence. [BoundRows](../../../../formal/lean/BoundRows.lean) specializes masked columns while keeping every billable visit in source order. It distinguishes missing components, unavailable keys and missing rows, and uses the same physical occurrence for the reference and payload. The executable payload check requires the independent child contract for the selected row. Structure now uses Dynamic.frame_split so an unfunded boundary cannot enter the child.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 

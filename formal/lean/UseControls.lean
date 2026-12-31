@@ -93,4 +93,18 @@ theorem guard_required :
     (checked (guarded true) (schedule 1 1) evidence).isSome = true ∧
     (checked (guarded false) (schedule 1 1) evidence).isSome = false := by decide
 
+def conditionalRead (positive : Bool) : Input :=
+  let i := guarded false
+  let test : Vocabulary.Tree := .node [(2,.atom (.name "../n"))]
+  let ref : Vocabulary.Tree := .node [(1,.atom (.name "../n"))]
+  let one : Vocabulary.Tree := .node [(3,.atom (.unsigned 1))]
+  let choice : Vocabulary.Tree := .node [(6,.atom (.code 10)),(10,test),
+    (10,if positive then ref else one),(10,if positive then one else ref)]
+  let replacement := {boundary with value := ⟨51013,.node [(3,choice)]⟩}
+  {i with requests := i.requests.map (fun x => if x.spelling = 8 then replacement else x)}
+
+theorem selected_branch :
+    (checked (conditionalRead true) (schedule 1 1) evidence).isSome = true ∧
+    (checked (conditionalRead false) (schedule 1 1) evidence).isSome = false := by decide
+
 end UseControls

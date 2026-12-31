@@ -25,7 +25,8 @@ theorem positive :
     normal occurrence = some (.mandatory,1,8,⟨.octets,2,2⟩,some false,some clause,none) ∧
     normal {occurrence with explicitOrder := some 6} =
       some (.mandatory,6,8,⟨.octets,2,2⟩,some false,some clause,none) ∧
-    normal {occurrence with explicitOrder := some 0} = none := by decide
+    normal {occurrence with explicitOrder := some 0} = none := by
+  exact ⟨rfl,rfl,rfl⟩
 
 theorem conflicts :
     normal {occurrence with marks := [mark,⟨origin,.framed .optional .lv args⟩]} = none ∧
@@ -37,7 +38,8 @@ theorem conflicts :
     normal {occurrence with marks := [⟨origin,.framed .mandatory .lv
       {args with identifier := some 1}⟩]} = none ∧
     normal {occurrence with marks := [⟨origin,.framed .mandatory .lv
-      {args with upper := some 1}⟩]} = none := by decide
+      {args with upper := some 1}⟩]} = none := by
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem mutation :
     row {book with definitions := [ruleData,ruleData]} pos occurrence = none ∧
@@ -57,7 +59,8 @@ theorem fixed_extent :
     boundary [ruleData,ruleData] true 19 = none ∧
     boundary [{ruleData with whole := ⟨.octets,2,3⟩}] true 27 = none ∧
     boundary [{ruleData with whole := ⟨.octets,3,3⟩}] true 27 =
-      some (3,27,ruleData.source,some clause) := by decide
+      some (3,27,ruleData.source,some clause) := by
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem position_order :
     let a : MessageSlots.Field := ⟨8,7,"a".toList,.arm 5⟩

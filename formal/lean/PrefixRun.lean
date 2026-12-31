@@ -154,7 +154,7 @@ theorem sound (bs : Bytes) (a : Shape) (p cap : Nat) (s : Data) (x : Output)
       subst x
       have low := (extent l).1
       have high := (extent r).1
-      exact ⟨.pair l r,fit,post.trans prev,join _ _ _ _ _ _ mask next (by omega) (by omega)⟩
+      exact ⟨.pair l r,fit,post.trans prev,join s y.data z.data p y.stop z.stop mask next (by omega) (by omega)⟩
     · contradiction
   | box f hu hz a ih =>
     rw [run] at ok
@@ -171,7 +171,7 @@ theorem sound (bs : Bytes) (a : Shape) (p cap : Nat) (s : Data) (x : Output)
       have front : Covers s (mark p f.width s) p w.start := by
         rw [start]
         exact marked _ _ _
-      exact ⟨.box ord start value inc prior limit last tr,by omega,prev,
+      exact ⟨.box ord start value inc prior limit last tr,(show w.stop ≤ cap by omega),prev,
         join _ _ _ _ _ _ front mask (by omega) lo⟩
     · contradiction
 

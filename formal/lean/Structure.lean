@@ -143,9 +143,9 @@ theorem projection (lim : Vector) (p : Node V) : Projects (shape p) (eval lim p)
     exact .seq left right
   | region i spec a ih =>
     intro s t xs hp ok
-    rw [eval,frame] at ok
+    rw [eval,frame_split] at ok
     cases h : endpoint spec s with
-    | none => simp [h] at ok
+    | none => simp [h,never_ok] at ok
     | some q =>
       simp only [h] at ok
       obtain ⟨fit,_,u,ys,hit,_,_,_,rfl⟩ := (granted _ _ _ _ _ _ _ _ _).mp ok

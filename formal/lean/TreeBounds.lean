@@ -58,8 +58,9 @@ theorem interval (n : Nat) (s : Bool) (r : Record) (a b : Option Int)
   cases a with
   | none =>
     cases b with
-    | none => exact .record (by simp [fieldsOf,singular]) (by simp [fieldsOf,arms])
-        (by simp [fieldsOf])
+    | none =>
+      change Typed (n+2) (.obj r) (.node [])
+      exact .record (by simp [singular]) (by simp [arms]) (by simp)
     | some y =>
       apply singleton n.succ r 2 _
       rw [second]
@@ -89,7 +90,8 @@ theorem size (n : Nat) (r : Record) (b : Option BoundRule)
     Typed (n+4) (.obj r) (packSize b) := by
   cases b with
   | none =>
-    exact .record (by simp [packSize,singular]) (by simp [packSize,arms]) (by simp [packSize])
+    change Typed (n+4) (.obj r) (.node [])
+    exact .record (by simp [singular]) (by simp [arms]) (by simp)
   | some b =>
     have limits := within false 0 (2^64-1) b h (by
       intro x lo hi

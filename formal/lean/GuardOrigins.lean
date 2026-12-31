@@ -66,28 +66,36 @@ def literalTrue : Tree → Bool
   | .node [(5,.atom (.boolean true))] => true
   | _ => false
 
+/- Cursor-relative probes cannot establish an identical condition
+   at a different slot. Only pure constants and lexical reads qualify. -/
+def stable : Nat → Tree → Bool
+  | 0,_ => false
+  | _+1,.atom _ => false
+  | n+1,.node cs => cs.all fun p =>
+    if p.1 = 10 then stable n p.2 else decide (p.1 ≤ 6)
+
 def supported (n : Nat) (p : Program) (send : Bool) (under : List Tree) (same : Bool)
     (word : Names.Word) (f : MessageSlots.Field) :=
   !required p f || under.any (asserted word) ||
-  (guards p send f.id).any fun expr => literalTrue expr || (same && under.any (equal n expr))
+  (guards p send f.id).any fun expr => literalTrue expr || (same && (stable n expr && under.any (equal n expr)))
 
 theorem evidence (n : Nat) (p : Program) (send : Bool) (under : List Tree) (same : Bool)
     (word : Names.Word) (f : MessageSlots.Field) (requiredValue : required p f = true)
     (h : supported n p send under same word f = true) :
     (∃ t ∈ under, asserted word t = true) ∨
-      ∃ t ∈ guards p send f.id, literalTrue t = true ∨ same = true ∧ t ∈ under := by
+      ∃ t ∈ guards p send f.id, literalTrue t = true ∨ same = true ∧ stable n t = true ∧ t ∈ under := by
   simp [supported,requiredValue,List.any_eq_true] at h
   rcases h with present | ⟨expr,mem,condition⟩
   · exact Or.inl present
   · refine Or.inr ⟨expr,mem,?_⟩
-    rcases condition with known | ⟨localUse,t,ht,he⟩
+    rcases condition with known | ⟨localUse,immutable,t,ht,he⟩
     · exact Or.inl known
     · rw [equal_sound _ _ _ he]
-      exact Or.inr ⟨localUse,ht⟩
+      exact Or.inr ⟨localUse,immutable,ht⟩
 
 def child (s : SchemaOwners.Source) (p : Program) (id : Nat) :=
   match SchemaReads.element p id with
-  | some (.message t) => s.messages.find? fun m => decide (m.schema.id = t)
+  | some (.message t) => s.messages.find? fun (m : SchemaOwners.Message) => decide (m.schema.id = t)
   | _ => none
 
 def admits (s : SchemaOwners.Source) (p : Program) (send : Bool) (depth : Nat)

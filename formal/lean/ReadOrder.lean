@@ -1,4 +1,4 @@
-import GuardOrigins
+import BranchFacts
 
 namespace ReadOrder
 open MessageSlots ClosureProgram
@@ -96,10 +96,10 @@ def needs (ok : Check) (x : Expressions.Result) :=
     | .field b => ok b
     | _ => true
 
-def formula (ok : Check) (a : Operands.Site) (n : Nat) (t : Vocabulary.Tree) :=
-  (Expressions.analyze a n t).any (needs ok)
+def formula (ok : BranchFacts.Permit) (a : Operands.Site) (n : Nat) (t : Vocabulary.Tree) :=
+  (Expressions.analyze a n t).isSome && BranchFacts.valid ok a n [] t
 
-def boundary (ok : Check) (a : Operands.Site) (n : Nat) (p : FrameRules.Parameters) :=
+def boundary (ok : BranchFacts.Permit) (a : Operands.Site) (n : Nat) (p : FrameRules.Parameters) :=
   match p.source with
   | .length t => formula ok a n t
   | _ => true
@@ -110,8 +110,11 @@ def listInputs (ok : Check) (p : ListOptions.Policy) :=
     | .counted (.viaField b _) => ok b
     | _ => true
 
-def fieldsOK (ok guardOK : Check) (send : Bool) (i : Input) (p : Program) (f : Field) :=
+def fieldsOK (gate : BranchFacts.Permit) (send : Bool) (i : Input) (p : Program) (f : Field) :=
   let d := i.site f.id
+  let conditions := GuardOrigins.guards p send f.id
+  let ok := BranchFacts.grant gate conditions
+  let guardSite := if send then d.guards.send else d.guards.receive
   (field i p.items f).any fun x =>
     match x with
     | .delegated _ =>
@@ -119,13 +122,13 @@ def fieldsOK (ok guardOK : Check) (send : Bool) (i : Input) (p : Program) (f : F
         (boundary ok d.here i.depth)
     | .localBody b =>
       b.boundary.toList.all (boundary ok d.here i.depth) &&
-      b.repetition.toList.all (listInputs ok) &&
-      b.whenGuard.toList.all (fun pair => needs guardOK (if send then pair.1 else pair.2)) &&
+      b.repetition.toList.all (listInputs (ok [])) &&
+      conditions.all (formula gate guardSite i.depth) &&
       b.deriveValue.toList.all fun v => match v.binding with
-        | .computed _ value => needs ok value
+        | .computed t _ => formula ok d.here i.depth t
         | .measured _ id => decide (id ≠ f.id)
 
-def groupOK (ok : Check) (i : Input) (p : Program) (ev : ChoiceUse.Evidence)
+def groupOK (ok : BranchFacts.Permit) (i : Input) (p : Program) (ev : ChoiceUse.Evidence)
     (g : ChoiceUse.Group) :=
   let site := ev.operands g.choice.group
   (ChoiceUse.check i p ev g).any fun b =>
@@ -154,9 +157,8 @@ def message (s : SchemaOwners.Source) (r : CallPaths.Route) (send : Bool)
   let earlier := fun cut under (b : Operands.Binding) =>
     ordered s r m.schema cut b.spelling && GuardOrigins.safe s p send i.depth r m.schema under b
   m.schema.fields.all (fun f =>
-    let check := earlier (some (owner f))
-    fieldsOK (check (GuardOrigins.guards p send f.id)) (check []) send i p f) &&
-  (ChoiceUse.groups m).all (fun g => groupOK (earlier (some g.choice.group) []) i p ev g) &&
+    fieldsOK (earlier (some (owner f))) send i p f) &&
+  (ChoiceUse.groups m).all (fun g => groupOK (earlier (some g.choice.group)) i p ev g) &&
   (CheckPlans.build exits send (MessageRules.checks m.schema p.items)).any (exitsOK (earlier none []))
 
 theorem dependency (ok : Check) (x : Expressions.Result) (h : needs ok x = true)
