@@ -3116,6 +3116,20 @@ fn c4_table_choice_rejects_unsupported_table_shapes_at_load() {
             ),
             Code::InvalidSource,
         ),
+        (
+            base.replace(
+                "ROW: { ID: \"legacy\" KEY: 2 ACTION: EMPTY RECEIVE_ONLY: true }",
+                "ROW: { ID: \"legacy\" KEY: 2 ACTION: SKIP }",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "ROW: { ID: \"data\" KEY: 1 MEMBER: 2 }",
+                "ROW: { ID: \"data\" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
     ];
     for (source, expected) in cases {
         let bytes = compile_authoring(&source);
@@ -4666,4 +4680,130 @@ fn c4_prefixed_table_rejects_unsupported_shapes_at_load() {
             .unwrap_err();
         assert_eq!(error.code, expected);
     }
+}
+
+fn prefix_skip_source() -> &'static str {
+    r#"syntax = "proto3";
+package pps;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pps.PrefixSkip"
+  SET: {
+    NAME: "skipframes" WIDTH: 8
+    ROW: { ID: "a" KEY: 3 MEMBER: 2 }
+    ROW: { ID: "skip4" KEY: 4 ACTION: SKIP FRAME: { PREFIX_BITS: 8 } }
+    ROW: { ID: "other" OTHERWISE: true ACTION: SKIP FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message PrefixSkip {
+  option (codec.SEQUENCE) = true;
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "skipframes" PREFIX_BITS: 8 };
+    uint32 a = 2 [(codec.BITS) = 8];
+  }
+}
+"#
+}
+
+#[test]
+fn c4_prefix_table_skip_row_consumes_only_its_framed_span() {
+    let (bytes, plan) = authoring_plan(prefix_skip_source());
+    let message = plan.contract.message("pps.PrefixSkip").unwrap();
+    let a = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x03, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x42
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 23);
+
+    for wire in [vec![0x04, 0x01, 0xF0], vec![0x09, 0x01, 0xF0]] {
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(24));
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(fields.get(a), None);
+        assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 32);
+    }
+
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 24);
+}
+
+fn fact_skip_source() -> &'static str {
+    r#"syntax = "proto3";
+package pfs;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pfs.FactSkip"
+  SET: {
+    NAME: "skiptable" WIDTH: 8
+    ROW: { ID: "skip" KEY: 1 ACTION: SKIP FRAME: { PREFIX_BITS: 8 } }
+    ROW: { ID: "data" KEY: 2 MEMBER: 2 }
+  }
+};
+message FactSkip {
+  option (codec.SEQUENCE) = true;
+  uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "skiptable" KEY: { REF: "key" } };
+    uint32 value = 2 [(codec.BITS) = 8];
+  }
+}
+"#
+}
+
+#[test]
+fn c4_fact_table_skip_row_decodes_but_has_no_send_inverse() {
+    let (bytes, plan) = authoring_plan(fact_skip_source());
+    let message = plan.contract.message("pfs.FactSkip").unwrap();
+    let (key, value) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x01, 0xF0], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(value), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 33);
+
+    let decoded = decode_plan(&plan, &[0x02, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x42
+        }))
+    );
+
+    let mut good = EncodeInput::new();
+    good.insert(key, Value::uint(8, 2).unwrap());
+    good.insert(value, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &good, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x42]);
+
+    let mut skip = EncodeInput::new();
+    skip.insert(key, Value::uint(8, 1).unwrap());
+    let error = encode_plan(&plan, &skip, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 16);
 }

@@ -34,6 +34,8 @@ struct TableRowSpec {
     otherwise: bool,
     mask: Option<u64>,
     priority: Option<u32>,
+    skip: bool,
+    frame_prefix_bits: Option<u64>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1856,6 +1858,7 @@ fn parse_table_row(
     let mut otherwise = false;
     let mut masks = Vec::new();
     let mut priority = None;
+    let mut frame_prefix_bits = None;
     for field in fields {
         match field.name.as_str() {
             "ID" => match &field.value {
@@ -1952,6 +1955,38 @@ fn parse_table_row(
                     ));
                 }
             },
+            "FRAME" => {
+                let DecodedValue::Message { fields, .. } = &field.value else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("profile.SET.{table_name}.ROW.FRAME"),
+                    ));
+                };
+                for frame_field in fields {
+                    if frame_field.name != "PREFIX_BITS" {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            format!("profile.SET.{table_name}.ROW.FRAME.{}", frame_field.name),
+                        ));
+                    }
+                    let DecodedValue::Uint32(value) = frame_field.value else {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("profile.SET.{table_name}.ROW.FRAME.PREFIX_BITS"),
+                        ));
+                    };
+                    frame_prefix_bits = Some(u64::from(value));
+                }
+            }
             other => {
                 return Err(plan_error(
                     artifact,
@@ -1991,13 +2026,17 @@ fn parse_table_row(
         ));
     }
     let mask = masks.pop();
+    if frame_prefix_bits.is_some_and(|bits| bits == 0 || bits > 64) {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("profile.SET.{table_name}.ROW.FRAME.PREFIX_BITS"),
+        ));
+    }
     if otherwise {
-        if !keys.is_empty()
-            || action != 1
-            || member.is_some()
-            || mask.is_some()
-            || priority.is_some()
-        {
+        if !keys.is_empty() || member.is_some() || mask.is_some() || priority.is_some() {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -2005,6 +2044,19 @@ fn parse_table_row(
                 Code::UnsupportedRequiredConstruct,
                 format!("profile.SET.{table_name}.ROW.OTHERWISE"),
             ));
+        }
+        match action {
+            1 if frame_prefix_bits.is_none() => {}
+            2 if frame_prefix_bits.is_some() => {}
+            _ => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("profile.SET.{table_name}.ROW.ACTION"),
+                ));
+            }
         }
     } else {
         if keys.len() != 1 {
@@ -2017,7 +2069,7 @@ fn parse_table_row(
             ));
         }
         match action {
-            0 if member.is_none() => {
+            0 if member.is_none() || frame_prefix_bits.is_some() => {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -2036,7 +2088,26 @@ fn parse_table_row(
                     format!("profile.SET.{table_name}.ROW.MEMBER"),
                 ));
             }
+            1 if frame_prefix_bits.is_some() => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("profile.SET.{table_name}.ROW.FRAME"),
+                ));
+            }
             1 => {}
+            2 if member.is_some() || frame_prefix_bits.is_none() => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("profile.SET.{table_name}.ROW.FRAME"),
+                ));
+            }
+            2 => {}
             _ => {
                 return Err(plan_error(
                     artifact,
@@ -2057,6 +2128,8 @@ fn parse_table_row(
         otherwise,
         mask,
         priority,
+        skip: action == 2,
+        frame_prefix_bits,
     })
 }
 
@@ -2400,11 +2473,11 @@ fn lower_table_choice(
             || prefix > 64
             || prefix != table.width
             || table.rows.iter().any(|row| {
-                row.otherwise
-                    || row.member.is_none()
-                    || row.receive_only
-                    || row.mask != Some(full_mask)
+                row.receive_only
                     || row.priority.is_some()
+                    || (!row.otherwise && row.mask != Some(full_mask))
+                    || (row.member.is_some() && (row.skip || row.frame_prefix_bits.is_some()))
+                    || (row.member.is_none() && !row.skip && row.frame_prefix_bits.is_some())
             })
         {
             return Err(plan_error(
@@ -2524,9 +2597,12 @@ fn lower_table_choice(
             receive_only: row.receive_only,
             otherwise: row.otherwise,
             mask: row.mask.unwrap_or(0),
+            skip: row.skip,
+            frame_prefix_bits: row.frame_prefix_bits,
         });
     }
-    if arm_specs.len() != members.len() || (prefix_bits.is_some() && rows.len() != members.len()) {
+    let value_rows = rows.iter().filter(|row| row.spec.is_some()).count();
+    if arm_specs.len() != members.len() || (prefix_bits.is_some() && value_rows != members.len()) {
         return Err(plan_error(
             artifact,
             budget,

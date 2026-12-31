@@ -1163,6 +1163,37 @@ fn decode_node<'p, 'root>(
                     Some(start),
                 ));
             };
+            if row.skip {
+                let prefix_bits = row.frame_prefix_bits.ok_or_else(|| {
+                    fail(call, &site, Code::InternalInvariantViolation, Some(start))
+                })?;
+                let skip_site =
+                    ruled_site(plan, &spec.selector_name, &row.row_id, next_event(event));
+                let octets = match call.read_bits(frame, skip_site, prefix_bits) {
+                    Ok(octets) => octets,
+                    Err(diagnostic) => {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                };
+                if let Err(diagnostic) = call.charge_steps(skip_site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                let width_bits = octets.checked_mul(8).ok_or_else(|| {
+                    fail(
+                        call,
+                        &skip_site,
+                        Code::ArithmeticOverflow,
+                        Some(call.cursor_pos()),
+                    )
+                })?;
+                if let Err(diagnostic) = call.skip_bits(frame, skip_site, width_bits) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                return Ok(());
+            }
             let Some(arm) = &row.spec else {
                 return Ok(());
             };
@@ -2421,6 +2452,14 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(start)),
                 ));
             };
+            if row.skip {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(start)),
+                ));
+            }
             if row.receive_only {
                 return Err(fail(
                     call,

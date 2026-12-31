@@ -89,6 +89,8 @@ pub struct TableChoiceArm {
     pub receive_only: bool,
     pub otherwise: bool,
     pub mask: u64,
+    pub skip: bool,
+    pub frame_prefix_bits: Option<u64>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
