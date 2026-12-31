@@ -3932,3 +3932,145 @@ fn c1_integer_and_boolean_constraints_reject_bad_load_shapes() {
         assert_eq!(error.code, expected);
     }
 }
+
+fn enum_mapping_source() -> &'static str {
+    r#"syntax = "proto3";
+package pje;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pje.EnumCase" };
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+  GREEN = 2 [(codec.WIRE_VALUE) = 7];
+}
+message EnumCase {
+  option (codec.SEQUENCE) = true;
+  Color color = 1 [(codec.BITS) = 4];
+  uint32 tail = 2 [(codec.BITS) = 4];
+}
+"#
+}
+
+#[test]
+fn c1_enum_requires_reject_unknown_and_explicit_wire_bijection() {
+    let (bytes, plan) = authoring_plan(enum_mapping_source());
+    let message = plan.contract.message("pje.EnumCase").unwrap();
+    let color_id = plan.contract.enum_by_name("pje.Color").unwrap().id;
+    let (color, tail) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x5A], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(color),
+        Some(&Presence::Present(Value::Enum {
+            enum_id: color_id,
+            number: 1
+        }))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::UInt {
+            width: 4,
+            value: 0x0A
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 14);
+
+    let decoded = decode_plan(&plan, &[0x7A], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(color),
+        Some(&Presence::Present(Value::Enum {
+            enum_id: color_id,
+            number: 2
+        }))
+    );
+
+    let error = decode_plan(&plan, &[0x6A], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 8);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        color,
+        Value::Enum {
+            enum_id: color_id,
+            number: 1,
+        },
+    );
+    input.insert(tail, Value::uint(4, 0x0A).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x5A]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 14);
+
+    let mut unknown = EncodeInput::new();
+    unknown.insert(
+        color,
+        Value::Enum {
+            enum_id: color_id,
+            number: 99,
+        },
+    );
+    unknown.insert(tail, Value::uint(4, 0x0A).unwrap());
+    let error = encode_plan(&plan, &unknown, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+}
+
+#[test]
+fn c1_enum_rejects_missing_policy_mapping_and_range_at_load() {
+    let base = enum_mapping_source();
+    let cases = [
+        (
+            base.replace(
+                "  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };\n",
+                "",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("  GREEN = 2 [(codec.WIRE_VALUE) = 7];", "  GREEN = 2;"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "RED = 1 [(codec.WIRE_VALUE) = 5]",
+                "RED = 1 [(codec.WIRE_VALUE) = 16]",
+            ),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace(
+                "GREEN = 2 [(codec.WIRE_VALUE) = 7]",
+                "GREEN = 2 [(codec.WIRE_VALUE) = 5]",
+            ),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace("Color color = 1 [(codec.BITS) = 4]", "Color color = 1"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}

@@ -272,6 +272,11 @@ fn value_from_raw(spec: &crate::ir::PrimitiveSpec, raw: u64) -> Option<Value> {
             };
             Value::sint(width, value)?
         }
+        PrimitiveType::Enum => {
+            let enum_id = spec.enum_id?;
+            let entry = spec.enum_values.iter().find(|entry| entry.code == raw)?;
+            Value::enum_number(enum_id, entry.number)
+        }
     };
     constraint_allows(spec, &value).then_some(value)
 }
@@ -307,6 +312,19 @@ fn encode_raw_width(spec: &crate::ir::PrimitiveSpec, value: &Value) -> Option<u6
                 } else {
                     Some((*value as u64) & ((1u64 << spec.width) - 1))
                 }
+            }
+        }
+        (PrimitiveType::Enum, Value::Enum { enum_id, number })
+            if Some(*enum_id) == spec.enum_id =>
+        {
+            let entry = spec
+                .enum_values
+                .iter()
+                .find(|entry| entry.number == *number)?;
+            if spec.width == 64 || entry.code < (1u64 << spec.width) {
+                Some(entry.code)
+            } else {
+                None
             }
         }
         _ => None,

@@ -12,6 +12,13 @@ pub enum PrimitiveType {
     Unsigned,
     Signed,
     Boolean,
+    Enum,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EnumWireValue {
+    pub number: i64,
+    pub code: u64,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -32,6 +39,8 @@ pub struct PrimitiveSpec {
     /// Relative assert from the current message origin, if declared.
     pub at_bit: Option<u64>,
     pub constraint: Option<ScalarConstraint>,
+    pub enum_id: Option<crate::value::EnumId>,
+    pub enum_values: Vec<EnumWireValue>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

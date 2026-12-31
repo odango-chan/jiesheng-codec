@@ -373,9 +373,186 @@ fn parse_boolean_constraint(value: &DecodedValue) -> Option<bool> {
     Some(parsed.unwrap_or(false))
 }
 
+fn find_enum<'a>(
+    contract: &'a SourceContract,
+    full_name: &str,
+) -> Option<&'a crate::descriptor::EnumDescriptor> {
+    fn walk_messages<'a>(
+        messages: &'a [MessageDescriptor],
+        full_name: &str,
+    ) -> Option<&'a crate::descriptor::EnumDescriptor> {
+        for message in messages {
+            if let Some(found) = message
+                .nested_enums
+                .iter()
+                .find(|enumeration| enumeration.full_name == full_name)
+            {
+                return Some(found);
+            }
+            if let Some(found) = walk_messages(&message.nested_messages, full_name) {
+                return Some(found);
+            }
+        }
+        None
+    }
+    contract.descriptor.files.iter().find_map(|file| {
+        file.enums
+            .iter()
+            .find(|enumeration| enumeration.full_name == full_name)
+            .or_else(|| walk_messages(&file.messages, full_name))
+    })
+}
+
+fn lower_enum_mapping(
+    artifact: &str,
+    budget: Budget,
+    contract: &SourceContract,
+    contract_field: &ContractField,
+    width: u64,
+) -> Result<(crate::value::EnumId, Vec<crate::ir::EnumWireValue>), DescriptorError> {
+    let Some(TypeRef::Enum(enum_id)) = contract_field.type_ref else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            contract_field.full_name.clone(),
+        ));
+    };
+    let Some(contract_enum) = contract.enum_by_id(enum_id) else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnresolvedReference,
+            contract_field.full_name.clone(),
+        ));
+    };
+    let Some(enumeration) = find_enum(contract, &contract_enum.full_name) else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnresolvedReference,
+            contract_field.full_name.clone(),
+        ));
+    };
+    let mut reject_unknown = false;
+    for option in &enumeration.options.decoded {
+        if option_suffix(&option.extension) != "ENUMERATED" {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_enum.full_name.clone(),
+            ));
+        }
+        let Some(fields) = option_message_fields(option) else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_enum.full_name.clone(),
+            ));
+        };
+        for field in fields {
+            if field.name != "REJECT_UNKNOWN" {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_enum.full_name.clone(),
+                ));
+            }
+            let DecodedValue::Bool(value) = field.value else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_enum.full_name.clone(),
+                ));
+            };
+            reject_unknown = value;
+        }
+    }
+    if !reject_unknown {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_enum.full_name.clone(),
+        ));
+    }
+    let mut values = Vec::new();
+    for value in &enumeration.values {
+        let mut code = None;
+        for option in &value.options.decoded {
+            if option_suffix(&option.extension) != "WIRE_VALUE" || code.is_some() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_enum.full_name.clone(),
+                ));
+            }
+            let DecodedValue::Uint64(value) = option.value else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_enum.full_name.clone(),
+                ));
+            };
+            code = Some(value);
+        }
+        let Some(code) = code else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_enum.full_name.clone(),
+            ));
+        };
+        let number = i64::from(value.number);
+        if (width < 64 && code >= (1u64 << width))
+            || values.iter().any(|entry: &crate::ir::EnumWireValue| {
+                entry.number == number || entry.code == code
+            })
+        {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_enum.full_name.clone(),
+            ));
+        }
+        values.push(crate::ir::EnumWireValue { number, code });
+    }
+    if values.is_empty() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_enum.full_name.clone(),
+        ));
+    }
+    Ok((enum_id, values))
+}
+
 fn lower_primitive(
     artifact: &str,
     budget: Budget,
+    contract: &SourceContract,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
     allow_guard: bool,
@@ -392,7 +569,9 @@ fn lower_primitive(
             contract_field.full_name.clone(),
         ));
     }
-    if contract_field.type_ref.is_some() {
+    if let Some(type_ref) = contract_field.type_ref
+        && (contract_field.kind != FieldKind::Enum || !matches!(type_ref, TypeRef::Enum(_)))
+    {
         return Err(plan_error(
             artifact,
             budget,
@@ -407,6 +586,7 @@ fn lower_primitive(
             PrimitiveType::Signed
         }
         FieldKind::Bool => PrimitiveType::Boolean,
+        FieldKind::Enum => PrimitiveType::Enum,
         _ => {
             return Err(plan_error(
                 artifact,
@@ -647,6 +827,22 @@ fn lower_primitive(
             ));
         }
     };
+    let (enum_id, enum_values) = if primitive == PrimitiveType::Enum {
+        if little_endian || lsb_first {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+        let (enum_id, enum_values) =
+            lower_enum_mapping(artifact, budget, contract, contract_field, width)?;
+        (Some(enum_id), enum_values)
+    } else {
+        (None, Vec::new())
+    };
     if (little_endian || lsb_first) && group_bits.is_some() {
         return Err(plan_error(
             artifact,
@@ -703,6 +899,8 @@ fn lower_primitive(
             },
             at_bit,
             constraint,
+            enum_id,
+            enum_values,
         },
         group_bits,
     ))
@@ -1301,6 +1499,8 @@ fn lower_carrier_spec(
         bit_order: BitOrder::MsbFirst,
         at_bit: None,
         constraint: None,
+        enum_id: None,
+        enum_values: Vec::new(),
     })
 }
 
@@ -1443,6 +1643,8 @@ fn lower_scalar_span_body(
             bit_order: BitOrder::MsbFirst,
             at_bit: None,
             constraint: None,
+            enum_id: None,
+            enum_values: Vec::new(),
         },
         prefix_bits,
         ignore_suffix,
@@ -2015,6 +2217,8 @@ fn lower_table_arm(
         bit_order: BitOrder::MsbFirst,
         at_bit: None,
         constraint: None,
+        enum_id: None,
+        enum_values: Vec::new(),
     })
 }
 
@@ -2482,6 +2686,8 @@ fn lower_inline_choice(
                 bit_order: BitOrder::MsbFirst,
                 at_bit: None,
                 constraint: None,
+                enum_id: None,
+                enum_values: Vec::new(),
             },
         });
     }
@@ -3227,8 +3433,14 @@ fn lower_sequence(
                 field_index += 1;
                 continue;
             }
-            let (spec, group_bits) =
-                lower_primitive(artifact, budget, contract_field, source_field, true)?;
+            let (spec, group_bits) = lower_primitive(
+                artifact,
+                budget,
+                contract,
+                contract_field,
+                source_field,
+                true,
+            )?;
             if group_bits.is_some() || spec.primitive != PrimitiveType::Unsigned {
                 return Err(plan_error(
                     artifact,
@@ -3365,8 +3577,14 @@ fn lower_sequence(
             field_index += 1;
             continue;
         }
-        let (spec, group_bits) =
-            lower_primitive(artifact, budget, contract_field, source_field, false)?;
+        let (spec, group_bits) = lower_primitive(
+            artifact,
+            budget,
+            contract,
+            contract_field,
+            source_field,
+            false,
+        )?;
         if let Some((members, total, target)) = group.as_mut() {
             if group_bits.is_some()
                 || spec.byte_order != ByteOrder::Big
