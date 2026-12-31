@@ -1,7 +1,7 @@
 name: NGAP architecture sources
 on:
   push:
-    branches: [validation/ngap-architecture]
+    branches: [validation/ngap-architecture, dev]
     paths:
       - 'docs/validation/ngap/**'
       - 'experiments/poc/ngap-architecture/**'
@@ -24,7 +24,13 @@ jobs:
           pdfinfo ngap.pdf | grep '^Pages:'
           pdftotext -layout -f 378 -l 635 ngap.pdf ngap.txt
           pdftotext -v
-          python "$GITHUB_WORKSPACE/experiments/poc/ngap-architecture/sources.py"
           curl --retry 2 --max-time 90 -fsSL 'https://www.itu.int/rec/dologin_pub.asp?id=T-REC-X.691-200207-S%21%21PDF-E&lang=e&type=items' -o per.pdf
           sha256sum per.pdf
           pdfinfo per.pdf | grep '^Pages:'
+
+          python "$GITHUB_WORKSPACE/experiments/poc/ngap-architecture/sources.py"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ngap-source-manifest
+          path: ${{ runner.temp }}/ngap-manifest.json
+          if-no-files-found: error
