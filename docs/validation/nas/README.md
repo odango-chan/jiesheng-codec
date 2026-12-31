@@ -4,6 +4,8 @@
 
 [Phase 3 delta](nas-schema-mapping.md#phase3-delta) · [A4 sites and counterexamples](nas-schema-mapping.md#a4-delta) · [Three corrections and reverse coverage](nas-schema-mapping.md#a4-repair) · [Delegated boundaries](delegated-structure-inventory.md#a4-handoff)
 
+[SOR shapes and restricted filter paths](incomplete-rule-impact-audit.md#a4-restricted)
+
 ## Canonical documents
 
 - [NAS Schema mapping](nas-schema-mapping.md): source inventory, readiness, per-item mapping requirements, and minimal-change procedure.

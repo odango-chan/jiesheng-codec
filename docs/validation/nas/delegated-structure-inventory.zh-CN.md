@@ -113,13 +113,13 @@ RAND 使用 `21 FF` 后接另外 15 个值字节时，完整外框为 17 字节�
 <a id="a4-handoff"></a>
 ## 9. #39 · 逐路径核对 RC1 的委托边界
 
-[增量检查](../../../experiments/poc/phase3/a4_delta.py)按宿主和字段反展开 123 个引用。115 个 ID、就绪状态、边界已知标志、委托规范和条款与 §7 一致。保留 §8 的分组。以下路径数按[入口和规则](schema-paths-v8.csv)计，每对只走一条原见证。检查每段类型、重复标记和末端绑定。出现一次不能证明所有运行分支都能到达。
+[增量检查](../../../experiments/poc/phase3/a4_delta.py)按宿主和字段反展开 123 个引用。115 个 ID 与 §7 一致。原始委托规则为 113 条 DELEGATED 和 2 条 INCOMPLETE。修订后仅 SOR 形状改变就绪状态和边界已知标志，并固定委托版本。生成版为 114 条 DELEGATED 和 1 条 INCOMPLETE。按 DELEGATED_STRUCTURE 种类统计，排除同状态的布局规则。保留 §8 的分组。以下路径数按[入口和规则](schema-paths-v8.csv)计，每对只走一条原见证。检查每段类型、重复标记和末端绑定。出现一次不能证明所有运行分支都能到达。
 
 | §8 的未决项 | RC1 结果 | 仍须满足 |
 |---|---|---|
 | 19 个长度界定引用 | 135 条路径。检查链上长度字段反向引用本宿主。例：两种 RemoteUeId 都绑定 RemoteUeContext.length_of_remote_ue_id。 | 分支内扣除已消费前缀。ServiceLevelAaParameter 的长度宽度受所选行控制。不可用整条参数的大小代替剩余 FQDN。 |
 | 9 个余量界定引用 | 19 条路径。其中 5 条取条目或数据集终点，13 条有外层消息前缀，1 条需独立 EcsAddress 终点。 | 先验证父区，再扣除前序字段。PayloadContainerEntry 还须扣除控制字节和可选项。 |
 | 独立入口 | 上述 154 对中，消息 150 对，独立 IE 4 对。TimeDuration 另计，无直接消息位置且未声明上下限。 | 沿用 [M–U1](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md) 的三字节候选。委托版本未固定，只有独立入口给出可信终点时才可交接。 |
-| 两个不完整引用 | SOR 形状涉及 2 对，未知过滤器组件涉及 4 对。 | 复用[影响审计](incomplete-rule-impact-audit.zh-CN.md)。保留尚未接入的外部映射及受限终止点。不得把未知组件吞至父区末尾。 |
+| 源中两个不完整引用 | SOR 形状涉及 2 对，未知过滤器组件涉及 4 对。 | 见[分支裁决](incomplete-rule-impact-audit.zh-CN.md#a4-restricted)。使用已有的形状表。不得把未知组件吞至父区末尾。 |
 
-[表 8.2.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.1.1)、[8.2.19](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.19.1)、[8.2.25](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.25.1)、[8.3.2](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.2.1) 和 [8.3.9](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.9.1) 支持六处 TV-3 的固定取值。[8.2.7](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.7.1)、[8.2.10](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.10.1)、[8.2.25](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.25.1) 和 [8.2.30](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.30.1) 支持四处 TV-1。候选按位置交接。TV-3 每处变化首值字节 256 次，其余字节固定。TV-1 在 bytes 中交接一个高四位为零的八位组，发送拒绝 16–255，按原标签复合。逐处检查错误标签、短父区和后继。八条规则仍写 LENGTH_DELIMITED，均不能据此读长度。此处只验证候选切片，激活前须解决声明冲突。外部值域未审。
+[表 8.2.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.1.1)、[8.2.19](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.19.1)、[8.2.25](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.25.1)、[8.3.2](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.2.1) 和 [8.3.9](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.9.1) 支持六处 TV-3 的固定取值。[8.2.7](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.7.1)、[8.2.10](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.10.1)、[8.2.25](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.25.1) 和 [8.2.30](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.30.1) 支持四处 TV-1。生成版按位置交接。TV-3 每处变化首值字节 256 次，其余字节固定。TV-1 在 bytes 中交接一个高四位为零的八位组，发送拒绝 16–255，按原标签复合。逐处检查错误标签、短父区和后继。八条原始规则均写 LENGTH_DELIMITED。[生成版](../../../experiments/poc/nas-rc1/profile_delta.py)对五条 TV-3 使用 FIXED_OCTETS，对三条 TV-1 使用 NAS 私有的 TV_NIBBLE。每处分别恢复旧长度标志、篡改宽度、添加前缀或更改标签位宽，40 个变异均拒绝。外部值域未审。

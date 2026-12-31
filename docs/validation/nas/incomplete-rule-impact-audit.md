@@ -2,6 +2,8 @@
 
 **Disposition:** impact mapping complete for the three pinned `INCOMPLETE` rules. No rule is treated as a whole-message failure by default. Fail-closed behavior applies only when the affected nested wire path is encountered.
 
+See §7 for [generated corrections and restricted stops](#a4-restricted).
+
 ## 1. Pinned baseline
 
 - Source: `odango-chan/ca-schemas` commit `73b5a7cba27c92217933cec87d414cf408812888`
@@ -128,7 +130,7 @@ The three Registry entries do not mean that three complete NAS messages are unsu
 
 The correct coverage model is therefore **message + field path + selecting condition**, not a binary supported/unsupported label for the whole message.
 
-## 5. Remaining decisions
+## 5. Remaining decisions for the source registry
 
 1. **Delay budget:** keep the PFPI branch fail-closed unless the normative source supplies a deterministic per-entry boundary. No caller Context can repair a missing wire boundary.
 2. **Unknown packet-filter component:** decide whether the generic value model can preserve a bounded opaque tail and stop component parsing at that point. Keep unknown types unsupported until that contract is accepted and tested.
@@ -137,4 +139,20 @@ The correct coverage model is therefore **message + field path + selecting condi
 
 ## 6. Evidence boundary
 
-This report maps Registry rule references to concrete Descriptor message/field paths and records the exact conditional scope. It does not re-derive every normative clause, resolve the cited TS 23.032 release, or claim that a production runtime supports any of these paths. The three rules remain `INCOMPLETE` in the pinned source Registry.
+This report maps Registry rule references to concrete Descriptor message/field paths and records the exact conditional scope. Section 3.3 resolves the TS 23.032 version. This report does not re-derive every clause or claim production runtime support. The three rules remain `INCOMPLETE` in the pinned source Registry.
+
+<a id="a4-restricted"></a>
+## 7. #39 · Local findings for the amended NAS profile
+
+Sections 1–6 retain the v8 source status. The generated profile reuses #28 and M–U1 branch decisions, adding [bindings](../../../experiments/poc/nas-rc1/profile_delta.py) and [cut checks](../../../experiments/poc/phase3/a4_delta.py). Six origin/delegate pairs in the [structural paths](schema-paths-v8.csv) do not imply six actual failures. Evaluate them in trigger order.
+
+| Entry | Selection and earliest evidence | Generated disposition |
+|---|---|---|
+| [RegistrationComplete](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.8.1) | Acknowledgement value of 17 octets. An update needs at least the header, a 16-octet MAC and a two-octet counter, totalling 19. | This pair cannot select an update. No GAD payload preflight. |
+| [RegistrationAccept](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.7.1) | Both localized SNPN and GIN lists in [SOR](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.51) refer to the same Info type. Once location assistance is selected, GADI controls reading the description count. | Change INCOMPLETE to DELEGATED for framing only. Preserve raw type and contents separately. Coordinates and other values remain delegated. |
+| [QoS Rules](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.13) in Establishment Accept, Modification Request and Modification Command | The component type octet. All 25 defined codes match individual declarations. The other 231 reserved codes have no independent value width. | Keep the unknown branch INCOMPLETE. Stop as Unsupported after taking the type and before reading or measuring its unknown value. Never recover as an optional syntax fault or retain the entire remainder. |
+| [Non-3GPP Delay Budget](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.37) in Modification Request | Check the QFI list before acting on PFPI. | Selected PFPI stops earlier at the missing layout boundary. The unknown component is never reached here. Do not import the QoS rule count. |
+
+**SOR.** Reuse §3.3. Each closure joins the existing BOUNDARY by rule ID, version, type rows, widths and point domain. Reject missing table, wrong ID, changed width, duplicate row, missing source or changed minimum points. Of 256 first octets, 173 determine widths and 83 have no applicable width. This measurement does not permit sending nonzero spare bits. Check exact length, short parent and send values one octet short or long. With count 2 and hexadecimal types 53 then 10, one flag octet and one count octet precede entries of 19 and 8 octets. Stop at 29. A short or reserved second entry publishes neither. Skip the count if inactive.
+
+**Filters.** Check all 256 codes and send arms. Explicit unknown cannot impersonate a known code. Missing type fails as short input. Failed precharge retains its budget error. The contents slice FE 01 stops after FE without trying 01 as a new component. Delay entry 00 01 03 lacks a QFI count and fails first as short input. 00 01 03 01 01 stops at offset 5. These checks cover local order and selection. Whole messages, external value domains and execution budget equivalence remain unproved. No opaque-tail contract is introduced.

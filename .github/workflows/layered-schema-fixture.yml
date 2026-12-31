@@ -9,6 +9,7 @@ on:
       - 'docs/validation/newnas/**'
       - 'docs/validation/nas/schema-*-v8.csv'
       - 'docs/validation/nas/delegated-structure-*'
+      - 'docs/validation/nas/incomplete-rule-impact-audit*.md'
       - 'docs/validation/nas/README*.md'
       - 'experiments/poc/nas-rc1/**'
       - 'docs/design/schema/**'
@@ -94,6 +95,7 @@ jobs:
               "docs/design/generic-codec/wire-primitives-design",
               "docs/validation/nas/nas-schema-mapping",
               "docs/validation/nas/delegated-structure-inventory",
+              "docs/validation/nas/incomplete-rule-impact-audit",
               "docs/validation/newnas/newnas-schema-mapping",
               "docs/validation/README",
               "docs/validation/nas/README",

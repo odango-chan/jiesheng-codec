@@ -2,6 +2,8 @@
 
 **结论：** 已完成固定版本中三条 `INCOMPLETE` 规则的影响路径映射。默认不将任何一条规则扩大为整条消息失败。只有实际遇到受影响的嵌套线缆路径时，才执行 fail-closed。
 
+[生成版的修订与受限终止点](#a4-restricted)另见 §7。
+
 ## 1. 固定基线
 
 - 来源：`odango-chan/ca-schemas` 提交 `73b5a7cba27c92217933cec87d414cf408812888`
@@ -128,7 +130,7 @@ Registry 中的三条 INCOMPLETE 规则不意味着三条完整 NAS 消息都不
 
 因此，正确的覆盖口径应是 **消息 + 字段路径 + 选择条件**，而不是整条消息的二元 supported/unsupported 标签。
 
-## 5. 剩余决策
+## 5. 原始 Registry 的剩余决策
 
 1. **Delay Budget：** 除非规范来源给出确定的 Per-entry Boundary，否则 PFPI 分支继续 fail-closed。调用方 Context 无法修复缺失的线上边界。
 2. **Unknown Packet Filter Component：** 决定通用 Value Model 是否支持有界 Opaque Tail 保留，并在该位置停止组件解析。该合同被接受并测试之前，未知类型继续 unsupported。
@@ -137,4 +139,20 @@ Registry 中的三条 INCOMPLETE 规则不意味着三条完整 NAS 消息都不
 
 ## 6. 证据边界
 
-本报告将 Registry 规则引用映射到具体 Descriptor 消息/字段路径，并记录准确的条件范围。它没有重新推导每一条规范条款，没有确定引用的 TS 23.032 Release，也不声称 Runtime 已支持任何这些路径。固定来源 Registry 中的三条规则仍保持 `INCOMPLETE`。
+本报告将 Registry 规则引用映射到具体 Descriptor 消息/字段路径，并记录准确的条件范围。它没有重新推导每一条规范条款，TS 23.032 的版本按 §3.3 确定，也不声称 Runtime 已支持任何这些路径。固定来源 Registry 中的三条规则仍保持 `INCOMPLETE`。
+
+<a id="a4-restricted"></a>
+## 7. #39 · 修订版 NAS Profile 的局部结论
+
+§1–6 保留原始 v8 状态。生成版沿用 #28 和 M–U1 的分支裁决，只补[绑定](../../../experiments/poc/nas-rc1/profile_delta.py)和[切点检查](../../../experiments/poc/phase3/a4_delta.py)。[结构路径](schema-paths-v8.csv)中的六个入口与委托配对并不等于六处实际失败。按触发顺序区分如下。
+
+| 入口 | 选择条件与最早证据 | 生成版处置 |
+|---|---|---|
+| [RegistrationComplete](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.8.1) | 确认值 17 字节。更新至少需要首字节、16 字节 MAC 和两字节计数，共 19 字节。 | 该结构配对无法选中更新，不预检 GAD 载荷。 |
+| [RegistrationAccept](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.7.1) | [SOR](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.51) 本地化 SNPN 与 GIN 列表都可引用同一 Info 类型。在已选中的位置辅助分支按 GADI 判定是否读取描述数。 | 仅定界从 INCOMPLETE 改为 DELEGATED。类型原码和内容分别保留，坐标等内容仍委托。 |
+| 建立接受、修改请求、修改命令中的 [QoS Rules](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.13) | 组件类型八位组。25 个已定义码逐一对应声明，231 个保留码无独立值宽度。 | 未知分支保持 INCOMPLETE。取得类型后、读取或测量未知值前以 Unsupported 停止。不按可选语法错误恢复，不保留整段余量。 |
+| 修改请求的 [Non-3GPP Delay Budget](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.37) | 先检查 QFI 列表，再判断 PFPI。 | 选择 PFPI 时因布局缺少终点更早停止。此处不会触发未知组件。禁止复用 QoS Rule 的计数。 |
+
+**SOR。** 复用 §3.3 的表。每个入口按规则 ID、版本、类型行、宽度和点数域关联现有 BOUNDARY。缺表、错 ID、宽度变化、重复行、缺来源和点数下界变化均拒绝。256 个首字节中，173 个可定界，83 个没有适用宽度。这个划分只用于测量，不授权发送非零备用位。对可定界项检查精确长度、短父区、发送少一字节和多一字节。计数 2、首项 53、次项 10（十六进制）时，标志和计数各一字节，后接 19 与 8 字节，游标停在 29。次项截断或保留码不发布首项。未选中时不读计数。
+
+**过滤器。** 按表检查 256 个码与发送分支，显式 unknown 不得冒充已知码。类型缺失先报短输入，预扣失败保留预算错误。内容切片 FE 01 在 FE 后停止，不尝试将 01 解释为下一组件。延迟项 00 01 03 缺 QFI 数，先报截断。00 01 03 01 01 在偏移 5 停止。这里只检查局部顺序和选择，不证明完整消息、外部值域或实际执行预算等价。未引入 Opaque Tail 合同。

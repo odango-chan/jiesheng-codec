@@ -4,6 +4,8 @@
 
 [第三阶段增量核对](nas-schema-mapping.zh-CN.md#phase3-delta) · [A4 使用位置与反例](nas-schema-mapping.zh-CN.md#a4-delta) · [三项整改与反向覆盖](nas-schema-mapping.zh-CN.md#a4-repair) · [委托边界](delegated-structure-inventory.zh-CN.md#a4-handoff)
 
+[SOR 形状与过滤器受限范围](incomplete-rule-impact-audit.zh-CN.md#a4-restricted)
+
 ## 权威文档
 
 - [NAS Schema 映射](nas-schema-mapping.zh-CN.md)：源清单、规则就绪状态、逐项映射要求和最小修改流程。
