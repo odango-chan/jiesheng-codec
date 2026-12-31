@@ -774,6 +774,36 @@ The last column sums nonempty payload allocations with exact reservations. Per f
 
 **Python projection.** Under the same probe 0 and independent-copy assumption, direct PB export adds 279 field writes and 2,985 bytes copied, even with ideal Decode loans. A second full payload copy via temporaries raises cumulative export traffic to 5,970 bytes. With an owned Decode pool, direct export also totals 5,970 across both stages. A serialized bridge must account separately for framing and parsing. These are conditional copy counts, not measured object allocations or Python runtime guarantees.
 
+<a id="detail-cost"></a>
+### 6.7 What does optional Detail add? · #43 / #44
+
+**Scope.** Price [§22 records](../../design/generic-codec/rust-runtime.md#detail-layout) separately from the committed value, R and payload ownership. Join the [event table study](detail-storage-v8.csv) to [§6.3](#value-cost) by `scope,root,probe`. The same 2,448 structural probes cover 5,946 wire paths. Source declarations and [#28 fields][ps-fields] agree on these counts. These synthetic records price a defined projection of occupied shapes. They are neither execution traces nor an upper bound. [Verification](../../verification/formal/formal-verification.md#detail-proof).
+
+**Frame accounting.** All 669 message sites match the [frame inventory](schema-fields-v8.csv). The 365 T pieces include 35 four-bit TV-1 tags and 330 full tags. The 335 L pieces include 209 one-octet and 126 two-octet lengths. Count a two-octet length once. Of the 669 V pieces, 242 are already leaf pieces and 427 are typed summaries. Never sum the lengths of summaries and their children as consumed bits.
+
+For each probe count O = 1 + U occurrences, including the root and each list item. B = N + L counts parents with children, using the list count L of §6.3. Give each leaf one primary piece. Add one V summary per typed message site and one piece per observed top-level T and L. Thus D = Z + typed occurrences have facts and P = D + t + l pieces. Here lowercase t and l count tag and length roles. Fuse J simple leaves outside real oneof groups. Assume ordinal zero, identity association and no extra facts for them. Repeated fields in this inventory have message elements. Empty structures keep their occurrence.
+
+| Alternative | Exact bytes | Exact nonempty allocations |
+|---|---:|---:|
+| Already sufficient core evidence | 0 additional | 0 |
+| Independent boxed tree | 64 + 64O + 8(O−1) + 16P | O + B + D |
+| Flat table | 64 + 16(O + P) | 1 |
+| Table with Atom | 64 + 16(O + P − J) | 1 |
+
+Each enabled model has a 64-byte inline header. A boxed node uses 16 bytes of metadata and two 24-byte vectors for child pointers and facts. Each edge uses one eight-byte pointer. The flat alternatives store rows in one vector. These are layout hypotheses. The zero row gives equivalent output only when every promised fact can be recovered from the existing snapshot. Never expand mandatory R just to move optional costs out of this table.
+
+| 58 roots | Tree B | Flat B | Atom B | Atom rounded B | Tree exact / Atom growth requests |
+|---|---:|---:|---:|---:|---:|
+| S | 48,472 | 19,760 | 13,456 | 16,512 | 1,098 / 90 |
+| 0 | 353,088 | 128,768 | 86,176 | 116,096 | 8,439 / 205 |
+| L | 308,344 | 114,432 | 77,504 | 109,696 | 7,360 / 199 |
+
+**Reproduction.** Sum one independent result per message root. For `g8` append one row at a time, request eight rows first and double to capacity C. Count `1 + log₂(C/8)` requests. For `packed_move8` add 8C bytes for the prior block if C > 8 and assume immediate retirement. Probe 0 has O = 4,014, P = 3,802 and J = 2,662. Exact savings are 75.6% against the boxed tree and 33.1% against the flat table. The sum of moving allowances is 171,776 bytes. It is not an RSS measurement.
+
+**Limits.** Both tables round to the same capacity in 644 of 2,448 cases. AuthenticationReject probe 0 drops from 15 to 10 rows but both round to 16. RegistrationAccept drops from 1,461 to 973 rows, crossing from 2,048 to 1,024. An extra link or fragment generally adds one row. Expanding an Atom to add one fact costs two extra rows. Reprice nested envelopes, selector references, remapped indices, ignored and unknown occurrences, recovery, wide coordinates and fragments from actual evidence. Budget the capture stack, undo, owner lifetimes, sorting, output and allocator overhead separately. A four-byte index per piece alone would add 15,208 bytes across probe 0, before fragment expansion.
+
+**Recovery control.** The [#39 guarded review](https://github.com/odango-chan/jiesheng-codec/blob/0f36a4988b76b1924e6568466a679586ebe0b8df/docs/validation/nas/nas-schema-mapping.md#guarded-review) retains physical rank for a malformed first 7D item. Its 1,597 compositions split into 620 endpoint handoffs, 976 escalations and one short parent. Never relabel the next item as first. A handoff does not prove downstream success. Preserve only the observations authorized on the actual committed path. This evidence concerns core behavior. None of those cases has been run through a Rust renderer.
+
 ## 7. Completion criteria
 
 This mapping is complete when:

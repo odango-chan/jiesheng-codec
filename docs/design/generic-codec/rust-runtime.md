@@ -7,7 +7,7 @@
 **Status:** design baseline, pending review  
 **Date:** 2026-12-31
 
-[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output)
+[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output) · [Detail records](#detail-layout)
 
 ## 1. Role and lifecycle
 
@@ -294,6 +294,8 @@ Use the existing [value bridge](../schema/semantic-contracts.md#value-bridge). O
 
 ### 17.1 Evidence and lifetime
 
+[Event records and worked examples](#detail-layout)
+
 A formatter sees a read-only projection of a single result. It has no cursor, writer, rule evaluator or delegate. A value view needs only X and the matching type metadata. A wire view additionally requires verified evidence for every displayed claim. Call the optional capture `Detail`. R remains mandatory even with `Detail` off. `Detail` is local to this result. Never join by type name, cached plan index or byte equality.
 
 | Record | Required interpretation |
@@ -491,3 +493,53 @@ Track unique backing capacities over time. If an owner of capacity A would die a
 - **Rendering.** Value JSON can read committed slices directly. A dump needs authorized wire evidence. Wire fragments and X may share storage but have different coordinates and permissions. Check the visibility of overlapping parent, child and hex views before any emission. If a nested NAS payload in NGAP is reassembled, retain a fragment map for wire claims. A PFCP grouped IE does not grant access to all its children. Finish under the output limit before publishing a complete document.
 - **Python PB.** Prefer direct projection into a private generated object. Model an independent destination copy per nonempty byte field. Count an intermediate Python bytes object or PB serialization separately if the chosen binding needs one. After success the generated object must survive result release. A borrowed view, if offered separately, must pin its own dependencies. On import, stabilize the complete editable value and assertions across measurement and write. Neither later mutation nor release may change the encoded snapshot.
 - **Failure.** Extend [§20](#builder) with initialized byte marks and acquired owner references. Undo tentative references before releasing pins or truncating the pool. Keep separately committed recovery evidence valid. A failed formatter or PB export drops only its private state and added references. It cannot invalidate the committed result or release another consumer's owner.
+
+<a id="detail-layout"></a>
+## 22. Does a dump need a second tree? · #43 / #44
+
+**Proposal.** Keep [§17](#formatted-output) as the observation contract. Use the committed value for value-only views. For a requested wire view first identify which facts the core already guarantees. Capture missing occurrence and wire facts in one optional, flat sequence in execution order. A tree is a traversal of that sequence. No second value tree, public event API or second Decode is required. [NAS costs](../../validation/nas/nas-schema-mapping.md#detail-cost) · [Proof obligations](../../verification/formal/formal-verification.md#detail-proof).
+
+### 22.1 Why X, K and R can be insufficient
+
+Consider two permitted orders of equal-length optional fields with the same effective values. If the core contract omits order and locations from R, the same X, K and R admit different dumps. A renderer cannot choose between them without additional evidence. An input owner by itself supplies neither the accepted path nor recovery decisions. Reuse a core fact only when its occurrence, role, coordinates, interpretation and owner lifetime match. A pointer to a matching R entry can replace its payload. The occurrence association still costs space unless the core also guarantees it.
+
+**Off.** No optional table, stack, per-value annotation, input pin or capture allocation. A mode check, result status, shared plan data and mandatory R may still cost resources. A later view request pays its own rendering cost. If the requested facts are missing return `unavailable`. Never re-run a selector, inspect a skipped branch or invoke a delegate to fill a gap.
+
+### 22.2 Candidate physical records
+
+Bind the table to the immutable snapshot of §17.1. Positions are zero-based record indices. Each row has a tagged control word and three unsigned 32-bit words, 16 bytes in the model. Control distinguishes kind and applicable role, disposition and flags. The binding identifies the source use including the selected arm, independently of plan sharing. No raw pointers or duplicated labels.
+
+| Kind | Three words | Meaning |
+|---|---|---|
+| Open | use, physical ordinal, past | The occurrence occupies [index,past). Close by setting the exclusive end. The nearest still open ancestor is its parent. |
+| Piece | coordinate space, start bit, bit count | Attach to the current open occurrence. Preserve order, role and whether the range summarizes children. |
+| Atom | use, start bit, bit count | One kept leaf at ordinal zero, one direct piece in the primary space, no children, extra facts or exceptional mapping. Its end is the next row. |
+| Link | relation, target, argument | Typed reference to a committed selector, effective item, core evidence or nested mapping. References never consume bits. |
+
+Use additional typed rows for diagnostics, each distinct recovery coordinate, ordered mapping segments, large quantities and explicit paths. A wide piece can use two rows, one for space and 64-bit start, one for the 64-bit count and reserved zero. Validate the pair before use. Check end arithmetic, owner bounds, row count, control domains and every reference. The 32-bit bit offset is narrower than [§21](#payload)'s byte address. Never truncate it. Unsupported detail widths or exhausted capture limits disable the whole optional capture with `limited`. A malformed published table is a view error.
+
+### 22.3 Construction and reading
+
+- Append an Open before its descendants. A leaf can be held privately until its final shape is known, then emitted as an Atom or expanded rows. Never shift published targets to fuse rows. An ordinary kept child resolves by parent and use. A list may reuse physical ordinal only with proven identity. For Keep, Ignore, Keep retain physical 0, 1, 2 and effective 0, absent, 1. Record remapping explicitly where needed. Equal values do not identify occurrences.
+- Checkpoint table length, open stack, pending links, owners and any edits to older rows. On rollback undo old edits before truncation. Recreate only authorized recovery facts on the surviving scope. Never reuse an unresolved index across rollback. Precharge closing, cleanup and relocation. Failure of optional capture releases its own state once and disables later recording. A failed root publishes no table.
+- Walk the nested intervals with a depth-bounded stack. At a row index pop all frames ending there before assigning the row. Check a single root covering the table and no crossing intervals. Subtrees can be skipped via `past` after validation. Detailed JSON in X order may need a bounded path index. A dump needs physical order. If piece order differs, sort checked references by space, absolute start and stable row order within each space. Price fragment splitting and any merge of overlapping rows separately. Never globally order unrelated local spaces as if they shared an origin.
+- Resolve authorization before formatting. A summary, selector alias or overlapping parent may only narrow visibility. If any bit of a raw byte is hidden, suppress the whole hex cell and show only authorized bit positions. Keep redaction distinct from the dash for a bit outside a piece. Apply the same policy to names, lengths, diagnostics and derived labels. Charge all emitted UTF-8 bytes and publish only a complete approved document.
+
+### 22.4 Reading the examples back
+
+These are partial projections of [§17](#formatted-output), with no new protocol claims. The NAS excerpt uses a synthetic root for positions 3–6. The collapsed ng_ksi is a leaf only in this projection. An expanded child needs its own rows.
+
+| Index | Record | Projection |
+|---|---|---|
+| 0 | Open · excerpt · 0 · 6 | [0,6) |
+| 1 | Atom · spare · 24 · 4 | 0000---- |
+| 2 | Atom · ng_ksi · 28 · 4 | ----0111 |
+| 3 | Open · abba · 0 · 6 | LV · [3,6) |
+| 4 | Piece · L · primary · 32 · 8 | 02 |
+| 5 | Piece · V · primary · 40 · 16 | 00 00 |
+
+**Budget cut.** The six-row excerpt requires 96 row bytes. With a limit of five rows the capture is discarded. A six-row allowance still needs 128 bytes of row capacity under the eight-row growth model, plus the header and other charges. Check logical record count and physical capacity independently. If only the last input octet is missing, the core's short-region decision takes precedence over either limit.
+
+- **NAS.** Row 5 spans two display octets. With the lower nibble hidden, octet 3 has no raw hex and a combined bit view may show `0000????`. The recovery case stores three bit positions, 84, 88 and 96. The gap is not an accepted value.
+- **PFCP.** Create PDR ordinals 0 and 1 have separate Open rows. Each PDR ID may have ordinal 0 under its own parent. Group V summaries [56,212) and [216,373) in octets contain [60,62) and [220,222) respectively. Swapping the parents fails containment. A group summary cannot authorize a hidden child.
+- **NGAP.** Keep [0,3) and [3,8) distinct. For the authorized contiguous NAS-PDU, local [0,360) maps to root [144,504). As a separate fragmentation test, map local [0,8) to [144,152) and [8,16) to [176,184). Local [4,12) then yields [148,152) and [176,180). The gap must never enter a hex view through that child. Without a verified nested result keep the open payload opaque.

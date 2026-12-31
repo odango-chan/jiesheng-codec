@@ -40,6 +40,15 @@
 
 The [2,448 rows](../../../validation/nas/value-storage-v8.csv) check structural accounting only. No Rust, allocator or wheel evidence. / 2,448 行仅核对结构计量。尚无 Rust、分配器或 wheel 证据。
 
+<a id="detail-cases"></a>
+## Event table · 事件表 · #43 / #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Design](../../../design/generic-codec/rust-runtime.md#detail-layout) · [设计](../../../design/generic-codec/rust-runtime.zh-CN.md#detail-layout) · [Proof](../formal-verification.md#detail-proof) · [义务](../formal-verification.zh-CN.md#detail-proof) · [Counts / 计量](../../../validation/nas/detail-storage-v8.csv)
+
+- A6-COMMON-003 / A6-COMMON-006 / A6-COMMON-009 — Swap PFCP parents, compact an ignored 7D ordinal or reuse a selector across instances. / 交换 PFCP 父项、压掉被忽略的 7D 物理序号或跨实例复用选择依据。
+- A7-COMMON-003 / A7-COMMON-004 / A7-COMMON-005 / A7-COMMON-009 / A7-COMMON-010 / A7-COMMON-011 — Reject crossing intervals and stale references. Cut capture at the close patch and at simultaneous core failure. / 拒绝交叉区间和失效引用。在回填关闭及核心同时失败处切断采集。
+- A8-COMMON-002 / A8-COMMON-005 / A8-COMMON-004 — Expose a hidden nibble through hex or bridge the NGAP fragment gap. Compare installed projections against independent observations. / 通过十六进制列泄露隐藏半字节或拼入 NGAP 分片间隙。按独立观察核对安装包投影。
+
 <a id="output-cases"></a>
 ## Runtime views · 运行时视图 · #9 / #43
 
