@@ -1,5 +1,6 @@
 """NAS-only corrections to the pinned rule payloads. No production runtime."""
 import re
+import editions
 from google.protobuf import text_format
 
 SUCI = "R-5GMM-MOBILE-IDENTITY-SUCI-VARIANT"
@@ -48,7 +49,8 @@ SEND_ONLY = {
     "R-SECMODECMD-REPLAYED-S1-UE-SECURITY-CAPABILITIES",  # 119
     "R-CPSERVICEREQ-PAYLOAD-CONTAINER-TYPE",  # 120
 }
-CHANGED = {*SEND_ONLY, *SESSION_IDS, DL_INFO, CP_INFO, PAIR, LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT, SHAPE, GAD, ENTRY, *TV1, *TV3}
+DURATION = "R-DELEGATED-TIME_DURATION"
+CHANGED = {*editions.PIN, *SEND_ONLY, *SESSION_IDS, DL_INFO, CP_INFO, PAIR, LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT, SHAPE, GAD, ENTRY, *TV1, *TV3}
 
 
 def profile_types(src):
@@ -84,7 +86,18 @@ def require_type(b, lib):
 
 def amend(original, lib):
     rule = lib.NasRuleDefinition.FromString(original.SerializeToString())
-    if rule.id in SEND_ONLY:
+    if rule.id in editions.PIN:
+        delegate = rule.delegated
+        assert delegate.value_domain_delegated and delegate.specification != editions.PIN[rule.id]
+        delegate.specification = editions.PIN[rule.id]
+    if rule.id == DURATION:
+        d = rule.delegated
+        assert d.boundary == lib.NAS_DELEGATION_BOUNDARY_LENGTH_DELIMITED and d.boundary_known
+        d.boundary = lib.NAS_DELEGATION_BOUNDARY_FIXED_OCTETS
+        d.fixed_octets = 3
+        d.boundary_spec_ref = "TS 24.501 9.11.2.19 to TS 24.301 V19.8.0 9.9.3.68, octets 3..5"
+        rule.summary = "Three value octets in seconds. No IEI or LI in the independent value."
+    elif rule.id in SEND_ONLY:
         b, = rule.condition.bindings
         assert b.scope == lib.NAS_CONDITION_SCOPE_BOTH
         b.scope = lib.NAS_CONDITION_SCOPE_ENCODE
@@ -253,7 +266,7 @@ def amend(original, lib):
         rule.summary = ("Create requires both octets, delete forbids both. Modification uses the "
                         "exact trailer size at the counted-list end. QFI shares its octet and requires precedence.")
         rule.condition.context_description = rule.summary
-    else:
+    elif rule.id not in editions.PIN:
         raise ValueError(rule.id)
     return rule
 
@@ -282,4 +295,8 @@ def verify(source, result, lib):
             assert before.id in CHANGED and after == amend(before, lib), before.id
             changes.add(before.id)
     assert changes == CHANGED
-    print("NAS profile: 787 unchanged payloads, 43 structured corrections and 3 summaries:", sorted(changes))
+    edition_only = editions.PIN.keys() - TV3.keys() - TV1 - {DURATION}
+    assert len(changes) == 46+1+len(edition_only)
+    print("NAS profile:", len(result)-len(changes),
+          "unchanged payloads, 44 structured corrections, 3 summaries and", len(edition_only),
+          "edition-only changes,", len(editions.PIN), "pinned references")

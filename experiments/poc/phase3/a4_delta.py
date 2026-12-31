@@ -488,9 +488,9 @@ def boundary_paths():
                 ref = rules[link].length_derivation.length_field
                 assert (ref.message, ref.field) == ("ca.protocol.nas.v1."+owner, name), endpoint
     assert shapes == {"L": 135, "E": 19} and origins == {"message_field": 150, "standalone_ie": 4}
-    # A standalone value without a caller-supplied extent is not self-delimiting.
+    # TS 24.301 9.9.3.68 supplies the standalone extent.
     standalone = ies[".ca.protocol.nas.v1.TimeDuration"]
-    assert not any(standalone.HasField(k) for k in ("value_min_octets", "value_max_octets"))
+    assert (standalone.value_min_octets, standalone.value_max_octets) == (3, 3)
     assert not uses("TimeDuration")
     for m, f, sites in (("SorGeographicalAreaDescription", "shape_description", 2),
                         ("UnknownPacketFilterComponent", "value", 4)):
@@ -561,9 +561,9 @@ def delegated():
         assert r.readiness == getattr(rc, "NAS_RULE_READINESS_" + row["readiness"])
         assert r.delegated.boundary_known == (row["boundary_known"] == "true")
         assert (r.delegated.specification, r.delegated.clause) == (
-            row["delegated_specification"], row["delegated_clause"]), r.id
+            delta.editions.PIN.get(r.id, row["delegated_specification"]), row["delegated_clause"]), r.id
     assert sum(row["readiness"] == "INCOMPLETE" for row in rows) == 2
-    print("Delegation: 123 references, 115 IDs retained, 114 framed, 1 incomplete. No delegated value validation.")
+    print("Delegation: 123 references, 115 IDs retained, 114 framed, 1 incomplete. Value-domain coverage is checked separately.")
 
 
 def tv(a, kind):

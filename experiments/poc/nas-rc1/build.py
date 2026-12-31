@@ -262,6 +262,7 @@ DIRECTIONAL = {
 TYPE_CHANGES = {
     "RelayKeyRequestParameters": ("value_max_octets", 65536, 65535),
     "CipheringKeyData": ("value_min_octets", 31, 30),
+    "UnavailabilityConfiguration": ("value_max_octets", 4, 7),
 }
 
 
@@ -339,6 +340,13 @@ def component(a, pos, ie, new, trace, key, index):
             trace[name] = getattr(x, name)
             x.ClearField(name)
     site = key.removeprefix("ca.protocol.nas.v1.")
+    if site == "RegistrationAccept.unavailability_configuration":
+        assert (a.iei, a.value_min_octets, a.value_max_octets) == (60, 1, 4)
+        trace["owner_source"] = dict(value_max_octets=4)
+        x.value_max_octets = 7
+    if site == "PduSessionIdentity2.pdu_session_identity_2_value":
+        assert a.bit_width == 8 and not a.HasField("value_max") and not a.HasField("value_min")
+        x.value_min, x.value_max = 0, 15
     if site in DIRECTIONAL:
         if (a.presence, a.format, a.value_min_octets, a.value_max_octets) != (
                 2, 7, 31 if site == CKD else 3, 65535):
@@ -396,6 +404,13 @@ def compact(file, path, old, new, ies, trace, index):
         return profile_delta.apply(data, file.options.Extensions[old.nas_file].rules, new) + boundary()
     options = []
     for m in file.message_type:
+        if m.name == "TimeDuration":
+            start = data.index("message TimeDuration {")
+            end = data.index("\n}", start)
+            block = data[start:end]
+            assert block.count('    table: "9.11.2.19.1"') == 1 and "value_min_octets:" not in block
+            data = data[:start]+block.replace('    table: "9.11.2.19.1"',
+                '    table: "9.11.2.19.1"\n    value_min_octets: 3\n    value_max_octets: 3')+data[end:]
         if m.name in TYPE_CHANGES:
             name, before, after = TYPE_CHANGES[m.name]
             # Anchor in this IE only. Never modify text in source conflict records.
@@ -465,7 +480,7 @@ def expand(options, pos, ie, new, old, trace, key, index):
         if not all(a.HasField(k) for k in LIMIT) or a.value_min_octets > a.value_max_octets:
             raise ValueError('empty or missing bounds')
     for key, value in trace.items():
-        if key in ("prefix_source", "figure_source"):
+        if key in ("prefix_source", "figure_source", "owner_source"):
             continue
         assert key in DOC
         setattr(a, key, value)
@@ -594,6 +609,10 @@ def verify(src, dst, old, new, trace):
                 z = type(m.options.Extensions[e]).FromString(y.SerializeToString())
                 if target in ('IE', 'MESSAGE'):
                     z.specification = mod.specification
+                if target == 'IE' and m.name == "TimeDuration":
+                    assert (z.value_min_octets, z.value_max_octets) == (3, 3)
+                    for bound in LIMIT:
+                        z.ClearField(bound)
                 if target == 'IE' and m.name in TYPE_CHANGES:
                     member, original, corrected = TYPE_CHANGES[m.name]
                     assert getattr(z, member) == corrected
@@ -631,6 +650,14 @@ def verify(src, dst, old, new, trace):
                 if "figure_source" in trace[key]:
                     assert m.name+"."+d.name == CKD and x.value_min_octets == 30
                     restored.value_min_octets = trace[key]["figure_source"]["value_min_octets"]
+                if "owner_source" in trace[key]:
+                    assert key == "ca.protocol.nas.v1.RegistrationAccept.unavailability_configuration"
+                    assert x.value_max_octets == 7
+                    restored.value_max_octets = trace[key]["owner_source"]["value_max_octets"]
+                if key == "ca.protocol.nas.v1.PduSessionIdentity2.pdu_session_identity_2_value":
+                    assert (x.value_min, x.value_max) == (0, 15) and x.bit_width == 8
+                    restored.ClearField("value_min")
+                    restored.ClearField("value_max")
                 assert a == restored, (key, a, restored)
                 graph(x, registry, refs)
                 if dd.type == dd.TYPE_MESSAGE:

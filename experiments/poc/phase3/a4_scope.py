@@ -61,6 +61,10 @@ def rows(a):
         ends = r["ts_length"].split("-")
         lo = int(ends[0])-overhead
         hi = int(ends[-1])-overhead if ends[-1] != "n" else None
+        if p == "RegistrationAccept.unavailability_configuration":
+            assert (lo, hi) == (1, 4)
+            assert a.trace["ca.protocol.nas.v1."+p]["owner_source"]["value_max_octets"] == 4
+            hi = 7  # TS 24.301 9.9.3.70, both duration and start time.
         if p == "RegistrationAccept.ciphering_key_data":
             assert lo == 31 and a.trace["ca.protocol.nas.v1."+p]["figure_source"]["value_min_octets"] == 31
             lo = 30  # One non-empty applicability mask. Send still requires 31.
