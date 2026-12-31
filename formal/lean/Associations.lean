@@ -59,7 +59,10 @@ theorem factoring (xs : List (Option Read × Arm α)) (s : Option Read) (ys : Li
       simp only [factor,ok,if_true,Option.some.injEq,Prod.mk.injEq] at h
       obtain ⟨rfl,rfl⟩ := h
       rw [List.map_cons,restore_pairs _ _ he]
-    · simp [factor,List.all_eq_true,he] at h
+    · have bad : ¬ xs.all (fun p => decide (p.1 = t)) = true := by
+        simpa only [List.all_eq_true,decide_eq_true_eq] using he
+      rw [factor,if_neg bad] at h
+      contradiction
 
 def reads (a : Arm α) := a.tests.map Predicate.operand
 
@@ -86,6 +89,7 @@ theorem common_exact (a : Arm α) (rest : List (Arm α)) (k : Read) :
   cases intersection (a :: rest) with
   | nil => simp
   | cons y ys =>
+    change (if ys.all (fun x => decide (x = y)) then some y else none) = some k ↔ _
     constructor
     · intro h
       split at h

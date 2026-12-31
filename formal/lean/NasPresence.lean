@@ -34,4 +34,28 @@ theorem check_presence_biconditional_iff
       present = expr := by
   cases expr <;> cases present <;> simp [checkPresence, relationHolds]
 
+/- A2-COMMON-004 RA-P2 compares complete assignments only. These
+   implications are metadata and never choose a wire operation. -/
+theorem check_presence_necessary_only_absent
+    (expr : Bool) :
+    checkPresence PresenceRelation.necessaryOnly (some expr) false = some true := by
+  cases expr <;> simp [checkPresence, relationHolds]
+
+theorem check_presence_necessary_only_present_iff
+    (expr : Bool) :
+    checkPresence PresenceRelation.necessaryOnly (some expr) true = some true ↔
+      expr = true := by
+  cases expr <;> simp [checkPresence, relationHolds]
+
+theorem check_presence_sufficient_only_true_iff
+    (present : Bool) :
+    checkPresence PresenceRelation.sufficientOnly (some true) present = some true ↔
+      present = true := by
+  cases present <;> simp [checkPresence, relationHolds]
+
+theorem check_presence_sufficient_only_false_optional
+    (present : Bool) :
+    checkPresence PresenceRelation.sufficientOnly (some false) present = some true := by
+  cases present <;> simp [checkPresence, relationHolds]
+
 end PlacementProof

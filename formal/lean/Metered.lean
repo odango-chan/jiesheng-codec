@@ -84,7 +84,7 @@ theorem settles (s : Book) (cap : Vector) (trace : Option (List Event)) :
   | none => exact ⟨no_refund _ _ _,released _ _ _,rfl⟩
   | some u =>
     have ok := (precise (reserve s cap) cap u).mpr (cap_valid _ _ _ h)
-    unfold settle at ok ⊢
+    simp only [settle] at ok ⊢
     split
     · exact ⟨no_refund _ _ _,released _ _ _,rfl⟩
     · contradiction

@@ -1,5 +1,5 @@
 import Counted
-import Budget
+import Transaction
 
 namespace Dynamic
 open Sequences Budget
@@ -191,5 +191,146 @@ theorem frame_bound (lim : Vector) (f : Frame) (child : Action V) :
     simp only [frame,e] at ok
     obtain ⟨lo,hi,cap,eq,_⟩ := invoke_bound _ _ _ _ _ _ _ _ _ ok
     exact ⟨by omega,by omega,eq⟩
+
+/- Transactional evidence includes rejected attempts, child failures and
+   failures after a successful child returned at the wrong endpoint. -/
+theorem invoke_sound (lim : Vector) (e : Event) (q a : Nat) (exactEnd : Bool)
+    (child : Action V) (hc : Transaction.Sound child) :
+    Transaction.Sound (invoke lim e q a exactEnd child) := by
+  constructor
+  · intro s t xs _ ok
+    obtain ⟨lo,hi,cap,eq,_⟩ := invoke_bound _ _ _ _ _ _ _ _ _ ok
+    exact ⟨by omega,by omega,eq⟩
+  · intro s
+    have paid : Transaction.Keeps s.book (narrow s e q).book := by
+      intro d
+      cases h : peak d <;> simp [narrow,commit,h,Nat.le_max_left]
+    have debit := Transaction.chain paid (hc.2 (narrow s e q))
+    unfold invoke
+    split
+    · cases bill : Budget.scan lim s.book (fee e) order with
+      | some => exact Transaction.stable _
+      | none =>
+        cases h : child (narrow s e q) with
+        | fail => rw [h] at debit; exact debit
+        | ok =>
+          rw [h] at debit
+          simp only
+          split
+          · split <;> exact debit
+          · exact debit
+    · exact Transaction.stable _
+
+theorem frame_sound (lim : Vector) (f : Frame) (child : Action V)
+    (hc : Transaction.Sound child) :
+    Transaction.Sound (frame lim f child) := by
+  refine ⟨frame_bound _ _ _,?_⟩
+  intro s
+  unfold frame
+  cases endpoint f s with
+  | none => exact Transaction.stable _
+  | some q => exact (invoke_sound lim (.boundary s.pos) q 0 true child hc).2 s
+
+theorem counted_sound (lim : Vector) (suffix a : Nat) (item : Nat → Action V)
+    (hc : ∀ i, Transaction.Sound (item i)) (n i : Nat) :
+    Transaction.Sound (counted lim suffix a item n i) := by
+  refine ⟨counted_bound _ _ _ _ _ _,?_⟩
+  intro s
+  induction n generalizing i s with
+  | zero =>
+    rw [counted]
+    split <;> exact Transaction.stable _
+  | succ n ih =>
+    rw [counted]
+    cases Counted.ceiling s.pos s.cap suffix n a with
+    | none => exact Transaction.stable _
+    | some q =>
+      have keep := (invoke_sound lim (.instanceAt i s.pos) q a false (item i) (hc i)).2 s
+      simp only
+      cases h : invoke lim (.instanceAt i s.pos) q a false (item i) s with
+      | fail => rw [h] at keep; exact keep
+      | ok u xs =>
+        rw [h] at keep
+        apply Transaction.chain (b := u.book) keep
+        have rest := ih (i+1) u
+        simp only [Sequences.bind]
+        cases t : counted lim suffix a item n (i+1) u <;> rw [t] at rest <;> exact rest
+
+/- A nested item may itself contain repetitions. Each direct occurrence
+   still costs at least one, even if it contributes no bits or is skipped. -/
+theorem instance_debits (lim : Vector) (suffix a : Nat) (item : Nat → Action V)
+    (hc : ∀ i, Transaction.Sound (item i)) (n i : Nat)
+    (s t : State V Book) (xs : List Event)
+    (ok : counted lim suffix a item n i s = .ok t xs) :
+    s.book.current .instances + n ≤ t.book.current .instances := by
+  induction n generalizing i s xs with
+  | zero =>
+    rw [counted] at ok
+    split at ok
+    · obtain ⟨rfl,_⟩ := Result.ok.inj ok
+      exact Nat.le_refl _
+    · contradiction
+  | succ n ih =>
+    rw [counted] at ok
+    split at ok
+    · contradiction
+    · rename_i q eq
+      obtain ⟨u,ys,zs,first,rest,_⟩ := (bind_ok_iff _ _ _ _).mp ok
+      obtain ⟨_,_,v,_,call,_,_,rfl,_⟩ := (granted _ _ _ _ _ _ _ _ _).mp first
+      have entry := ((hc i).2 (narrow s (.instanceAt i s.pos) q) .instances).1 rfl
+      rw [call] at entry
+      change s.book.current .instances + 1 ≤ v.book.current .instances at entry
+      have tail := ih (i+1) _ zs rest
+      change v.book.current .instances + n ≤ t.book.current .instances at tail
+      omega
+
+/- Connect a counted region to the independently checked length and
+   count equations on the very widths returned by actual invocations.
+   Re-emitting the same widths is conditional, not a codec round trip. -/
+theorem framed_count (lim : Vector) (f : Frame) (dom : Counted.Domain)
+    (a n : Nat) (item : Nat → Action V)
+    (hc : ∀ i, Transaction.Sound (item i)) (s t : State V Book) (xs : List Event)
+    (hu : 0 < f.unit) (hn : Counted.allowed dom n = true)
+    (ok : frame lim f (counted lim 0 a item n 0) s = .ok t xs) :
+    s.book.current .steps + 1 ≤ t.book.current .steps ∧
+    s.book.current .instances + n ≤ t.book.current .instances ∧
+    t.pos + f.reserve ≤ s.cap ∧ t.cap = s.cap ∧
+    ∃ ws, ws.length = n ∧ (∀ w ∈ ws, a ≤ w) ∧ t.pos = s.pos + ws.sum ∧
+      Regions.send s.pos f.prior f.inc f.unit f.limit s.cap f.reserve ws (some f.len) =
+        some f.len ∧ Counted.outgoing dom true (some ws) (some n) = some n := by
+  cases ep : endpoint f s with
+  | none => simp [frame,ep] at ok
+  | some q =>
+    simp only [frame,ep] at ok
+    obtain ⟨_,_,u,ys,call,_,he,rfl,_⟩ := (granted _ _ _ _ _ _ _ _ _).mp ok
+    have fin := he rfl
+    have steps := ((counted_sound lim 0 a item hc n 0).2
+      (narrow s (.boundary s.pos) q) .steps).1 rfl
+    rw [call] at steps
+    have occ := instance_debits _ _ _ _ hc _ _ _ _ _ call
+    obtain ⟨_,ws,trace⟩ := reads _ _ _ _ _ _ _ _ _ call
+    obtain ⟨len,lower,_,pos⟩ := (Counted.walk_exact _ _ _ _ _ _ _).mp trace
+    change u.pos = s.pos + ws.sum at pos
+    unfold endpoint at ep
+    obtain ⟨hi,hp,hl,_,bound,eq⟩ := (Regions.receive_exact _ _ _ _ _ _ _ _ _ hu).mp ep
+    refine ⟨steps,occ,show u.pos + f.reserve ≤ s.cap by omega,rfl,ws,len,lower,pos,?_,?_⟩
+    · apply (Regions.send_exact _ _ _ _ _ _ _ _ _ _ hu).mpr
+      exact ⟨hi,hp,hl,by omega,by omega,Or.inr rfl⟩
+    · exact (Counted.selected_count _ _ _ _).mpr ⟨len,hn,Or.inr rfl⟩
+
+theorem failed_child (lim : Vector) (e : Event) (q a : Nat) (exactEnd : Bool)
+    (child : Action V) (hc : Transaction.Sound child) (s : State V Book)
+    (d : Fault) (b : Book) (xs : List Event)
+    (fit : s.pos ≤ q ∧ q ≤ s.cap ∧ a ≤ q - s.pos)
+    (paid : Budget.scan lim s.book (fee e) order = none)
+    (bad : child (narrow s e q) = .fail d b xs) :
+    invoke lim e q a exactEnd child s = .fail d b (e :: xs) ∧
+    Transaction.Keeps (commit s.book (fee e)) b ∧
+    unwind s (invoke lim e q a exactEnd child s) = {s with book := b} := by
+  have keep := hc.2 (narrow s e q)
+  rw [bad] at keep
+  have eq : invoke lim e q a exactEnd child s = .fail d b (e :: xs) := by
+    simp only [invoke,if_pos fit,paid,bad]
+  exact ⟨eq,keep,by rw [eq]; rfl⟩
 
 end Dynamic
