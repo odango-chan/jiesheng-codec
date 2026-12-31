@@ -846,6 +846,9 @@ fn decode_node<'p, 'root>(
             };
             let mut selected = None;
             for row in &spec.rows {
+                if row.otherwise {
+                    continue;
+                }
                 let row_site =
                     ruled_site(plan, &spec.selector_name, &row.row_id, next_event(event));
                 if let Err(diagnostic) = call.charge_steps(row_site, 1) {
@@ -856,6 +859,9 @@ fn decode_node<'p, 'root>(
                     selected = Some(row);
                     break;
                 }
+            }
+            if selected.is_none() {
+                selected = spec.rows.iter().find(|row| row.otherwise);
             }
             let Some(row) = selected else {
                 return Err(fail(
@@ -1869,6 +1875,9 @@ fn encode_node<'p, 'root>(
             }
             let mut selected = None;
             for row in &spec.rows {
+                if row.otherwise {
+                    continue;
+                }
                 let row_site =
                     ruled_site(plan, &spec.selector_name, &row.row_id, next_event(event));
                 if let Err(diagnostic) = call.charge_steps(row_site, 1) {
@@ -1879,6 +1888,9 @@ fn encode_node<'p, 'root>(
                     selected = Some(row);
                     break;
                 }
+            }
+            if selected.is_none() {
+                selected = spec.rows.iter().find(|row| row.otherwise);
             }
             let Some(row) = selected else {
                 return Err(fail(

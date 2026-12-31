@@ -3098,6 +3098,27 @@ fn c4_table_choice_rejects_unsupported_table_shapes_at_load() {
             ),
             Code::UnsupportedRequiredConstruct,
         ),
+        (
+            base.replace(
+                "ROW: { ID: \"legacy\" KEY: 2 ACTION: EMPTY RECEIVE_ONLY: true }",
+                "ROW: { ID: \"other\" OTHERWISE: true ACTION: VALUE MEMBER: 2 }",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "ROW: { ID: \"legacy\" KEY: 2 ACTION: EMPTY RECEIVE_ONLY: true }",
+                "ROW: { ID: \"other\" OTHERWISE: true KEY: 2 ACTION: EMPTY }",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "ROW: { ID: \"legacy\" KEY: 2 ACTION: EMPTY RECEIVE_ONLY: true }",
+                "ROW: { ID: \"other\" OTHERWISE: true ACTION: EMPTY } ROW: { ID: \"other2\" OTHERWISE: true ACTION: EMPTY }",
+            ),
+            Code::InvalidSource,
+        ),
     ];
     for (source, expected) in cases {
         let bytes = compile_authoring(&source);
@@ -3112,4 +3133,46 @@ fn c4_table_choice_rejects_unsupported_table_shapes_at_load() {
             .unwrap_err();
         assert_eq!(error.code, expected);
     }
+}
+
+fn table_complement_source() -> String {
+    table_unit_source().replace(
+        "ROW: { ID: \"legacy\" KEY: 2 ACTION: EMPTY RECEIVE_ONLY: true }",
+        "ROW: { ID: \"other\" OTHERWISE: true ACTION: EMPTY }",
+    )
+}
+
+#[test]
+fn c4_table_otherwise_completes_unmatched_keys_without_extra_probe() {
+    let source = table_complement_source();
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("ptc.UnitCase").unwrap();
+    let (key, value) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x02], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(key),
+        Some(&Presence::Present(Value::UInt { width: 8, value: 2 }))
+    );
+    assert_eq!(fields.get(value), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 17);
+
+    let mut complement = EncodeInput::new();
+    complement.insert(key, Value::uint(8, 2).unwrap());
+    let encoded = encode_plan(&plan, &complement, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 18);
+
+    let mut with_value = EncodeInput::new();
+    with_value.insert(key, Value::uint(8, 2).unwrap());
+    with_value.insert(value, Value::uint(8, 0).unwrap());
+    let error = encode_plan(&plan, &with_value, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
 }

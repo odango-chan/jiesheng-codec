@@ -30,6 +30,7 @@ struct TableRowSpec {
     case: u64,
     member: Option<u32>,
     receive_only: bool,
+    otherwise: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1290,6 +1291,7 @@ fn parse_table_row(
     let mut member = None;
     let mut action = 0i32;
     let mut receive_only = false;
+    let mut otherwise = false;
     for field in fields {
         match field.name.as_str() {
             "ID" => match &field.value {
@@ -1351,6 +1353,18 @@ fn parse_table_row(
                     ));
                 }
             },
+            "OTHERWISE" => match field.value {
+                DecodedValue::Bool(value) => otherwise = value,
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("profile.SET.{table_name}.ROW.OTHERWISE"),
+                    ));
+                }
+            },
             other => {
                 return Err(plan_error(
                     artifact,
@@ -1380,52 +1394,65 @@ fn parse_table_row(
             format!("profile.SET.{table_name}.ROW.ID"),
         ));
     }
-    if keys.len() != 1 {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            format!("profile.SET.{table_name}.ROW.KEY"),
-        ));
-    }
-    let case = keys.pop().expect("one key is present");
-    match action {
-        0 if member.is_none() => {
+    if otherwise {
+        if !keys.is_empty() || action != 1 || member.is_some() {
             return Err(plan_error(
                 artifact,
                 budget,
                 Phase::Lower,
                 Code::UnsupportedRequiredConstruct,
-                format!("profile.SET.{table_name}.ROW.MEMBER"),
+                format!("profile.SET.{table_name}.ROW.OTHERWISE"),
             ));
         }
-        0 => {}
-        1 if member.is_some() => {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::InvalidSource,
-                format!("profile.SET.{table_name}.ROW.MEMBER"),
-            ));
-        }
-        1 => {}
-        _ => {
+    } else {
+        if keys.len() != 1 {
             return Err(plan_error(
                 artifact,
                 budget,
                 Phase::Lower,
                 Code::UnsupportedRequiredConstruct,
-                format!("profile.SET.{table_name}.ROW.ACTION"),
+                format!("profile.SET.{table_name}.ROW.KEY"),
             ));
         }
+        match action {
+            0 if member.is_none() => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("profile.SET.{table_name}.ROW.MEMBER"),
+                ));
+            }
+            0 => {}
+            1 if member.is_some() => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("profile.SET.{table_name}.ROW.MEMBER"),
+                ));
+            }
+            1 => {}
+            _ => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("profile.SET.{table_name}.ROW.ACTION"),
+                ));
+            }
+        }
     }
+    let case = keys.pop().unwrap_or(0);
     Ok(TableRowSpec {
         id,
         case,
         member,
         receive_only,
+        otherwise,
     })
 }
 
@@ -1534,6 +1561,7 @@ fn parse_profile_table(
     }
     let mut ids = Vec::new();
     let mut keys = Vec::new();
+    let mut otherwise_count = 0usize;
     for row in &rows {
         if ids.contains(&row.id) {
             return Err(plan_error(
@@ -1545,6 +1573,19 @@ fn parse_profile_table(
             ));
         }
         ids.push(row.id.clone());
+        if row.otherwise {
+            otherwise_count += 1;
+            if otherwise_count > 1 {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("profile.SET.{name}.ROW.OTHERWISE"),
+                ));
+            }
+            continue;
+        }
         if keys.contains(&row.case) || (width < 64 && row.case >= (1u64 << width)) {
             return Err(plan_error(
                 artifact,
@@ -1764,6 +1805,7 @@ fn lower_table_choice(
             row_id: row.id.clone(),
             spec,
             receive_only: row.receive_only,
+            otherwise: row.otherwise,
         });
     }
     if arm_specs.len() != members.len() {

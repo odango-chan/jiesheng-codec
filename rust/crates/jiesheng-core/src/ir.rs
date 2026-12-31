@@ -62,6 +62,7 @@ pub struct TableChoiceArm {
     pub row_id: String,
     pub spec: Option<PrimitiveSpec>,
     pub receive_only: bool,
+    pub otherwise: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
