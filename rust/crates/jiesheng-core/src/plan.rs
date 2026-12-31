@@ -2478,8 +2478,7 @@ fn lower_table_choice(
             || prefix > 64
             || prefix != table.width
             || table.rows.iter().any(|row| {
-                row.receive_only
-                    || row.priority.is_some()
+                row.priority.is_some()
                     || (!row.otherwise && row.mask != Some(full_mask))
                     || (row.member.is_some() && row.skip)
                     || (row.member.is_none() && !row.skip && row.frame_prefix_bits.is_some())

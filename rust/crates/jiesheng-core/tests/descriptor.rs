@@ -4630,13 +4630,6 @@ fn c4_prefixed_table_rejects_unsupported_shapes_at_load() {
         (
             base.replace(
                 "ROW: { ID: \"b\" KEY: 7 MEMBER: 3 }",
-                "ROW: { ID: \"b\" KEY: 7 MEMBER: 3 RECEIVE_ONLY: true }",
-            ),
-            Code::UnsupportedRequiredConstruct,
-        ),
-        (
-            base.replace(
-                "ROW: { ID: \"b\" KEY: 7 MEMBER: 3 }",
                 "ROW: { ID: \"b\" KEY: 7 MASK: 7 MEMBER: 3 }",
             ),
             Code::UnsupportedRequiredConstruct,
@@ -6504,4 +6497,39 @@ fn c5_mixed_boolean_guard_controls_presence_and_short_circuits() {
     let encoded = encode_plan(&plan, &absent, limits).unwrap();
     assert_eq!(encoded.bytes, vec![0x24, 0x42]);
     assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 29);
+}
+
+#[test]
+fn c4_prefix_table_receive_only_row_decodes_but_cannot_send() {
+    let source = prefixed_table_source().replace(
+        "ROW: { ID: \"b\" KEY: 7 MEMBER: 3 }",
+        "ROW: { ID: \"b\" KEY: 7 MEMBER: 3 RECEIVE_ONLY: true }",
+    );
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("ppt.PrefixedTable").unwrap();
+    let (a, b) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x07, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::uint(8, 0x42).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 24);
+
+    let mut first = EncodeInput::new();
+    first.insert(a, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &first, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 24);
+
+    let mut second = EncodeInput::new();
+    second.insert(b, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &second, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
 }
