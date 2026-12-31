@@ -88,10 +88,27 @@ pub enum SequenceTail {
     Exact,
 }
 
-/// Exit checks are not yet lowered. The type is closed and has no admitted
-/// values, so a successful plan cannot silently omit a required check.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub enum ExitCheck {}
+pub enum CheckOperand {
+    Field(PrimitiveSpec),
+    Unsigned(u64),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CheckTest {
+    pub left: CheckOperand,
+    pub right: CheckOperand,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExitCheck {
+    pub id: String,
+    pub path: String,
+    pub send: bool,
+    pub receive: bool,
+    pub references: u64,
+    pub test: CheckTest,
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CheckedNode {

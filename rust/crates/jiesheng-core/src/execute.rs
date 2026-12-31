@@ -12,7 +12,7 @@
 use crate::budget::{Budget, Limits};
 use crate::call::{CallStart, CallState, EventSite};
 use crate::error::{Code, Diagnostic, Operation, Phase};
-use crate::ir::{PrimitiveType, SequenceTail};
+use crate::ir::{CheckOperand, ExitCheck, PrimitiveType, SequenceTail};
 use crate::plan::{NodeId, PlanNode, ProfilePlan};
 use crate::value::{FieldId, FieldMap, Presence, Value};
 use crate::wire::{BitPos, Region, Scalar, with_root};
@@ -145,6 +145,47 @@ fn ruled_site<'p>(
         row: None,
         test_ordinal: None,
         phase: Phase::Execute,
+    }
+}
+
+fn check_site<'p>(plan: &'p ProfilePlan, check: &'p ExitCheck, event: u64) -> EventSite<'p> {
+    EventSite {
+        owner: plan.identity.root.as_str(),
+        use_site: UseSite {
+            root: plan.identity.root.as_str(),
+            path: check.path.as_str(),
+        },
+        path: check.path.as_str(),
+        rule: Some(check.id.as_str()),
+        physical_ordinal: None,
+        event_ordinal: Some(event),
+        row: None,
+        test_ordinal: None,
+        phase: Phase::Execute,
+    }
+}
+
+fn decode_check_operand(operand: &CheckOperand, fields: &FieldMap) -> Option<u64> {
+    match operand {
+        CheckOperand::Field(spec) => match fields.get(spec.field) {
+            Some(Presence::Present(Value::UInt { width, value }))
+                if u64::from(*width) == spec.width =>
+            {
+                Some(*value)
+            }
+            _ => None,
+        },
+        CheckOperand::Unsigned(value) => Some(*value),
+    }
+}
+
+fn encode_check_operand(operand: &CheckOperand, values: &BTreeMap<FieldId, Value>) -> Option<u64> {
+    match operand {
+        CheckOperand::Field(spec) => match values.get(&spec.field) {
+            Some(Value::UInt { width, value }) if u64::from(*width) == spec.width => Some(*value),
+            _ => None,
+        },
+        CheckOperand::Unsigned(value) => Some(*value),
     }
 }
 
@@ -902,7 +943,11 @@ fn decode_node<'p, 'root>(
             fields.insert(arm.field, Presence::Present(value));
             Ok(())
         }
-        PlanNode::Sequence { children, tail } => {
+        PlanNode::Sequence {
+            children,
+            tail,
+            checks,
+        } => {
             let site = root_site(plan, next_event(event));
             if let Err(diagnostic) = call.charge_steps(site, 1) {
                 let budget = call.budget();
@@ -921,6 +966,48 @@ fn decode_node<'p, 'root>(
                 if let Err(diagnostic) = call.exact(frame, site) {
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
+                }
+            }
+            for check in checks {
+                if !check.receive {
+                    continue;
+                }
+                let site = check_site(plan, check, next_event(event));
+                let steps = 1u64.checked_add(check.references).ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(call.cursor_pos()),
+                    )
+                })?;
+                if let Err(diagnostic) = call.charge_steps(site, steps) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                let Some(left) = decode_check_operand(&check.test.left, fields) else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(call.cursor_pos()),
+                    ));
+                };
+                let Some(right) = decode_check_operand(&check.test.right, fields) else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(call.cursor_pos()),
+                    ));
+                };
+                if left != right {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(call.cursor_pos()),
+                    ));
                 }
             }
             Ok(())
@@ -1981,7 +2068,11 @@ fn encode_node<'p, 'root>(
             };
             Ok(())
         }
-        PlanNode::Sequence { children, tail } => {
+        PlanNode::Sequence {
+            children,
+            tail,
+            checks,
+        } => {
             let site = root_site(plan, next_event(event));
             if let Err(diagnostic) = call.charge_steps(site, 1) {
                 let budget = call.budget();
@@ -2000,6 +2091,48 @@ fn encode_node<'p, 'root>(
                 if let Err(diagnostic) = call.charge_steps(site, 1) {
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
+                }
+            }
+            for check in checks {
+                if !check.send {
+                    continue;
+                }
+                let site = check_site(plan, check, next_event(event));
+                let steps = 1u64.checked_add(check.references).ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(*offset)),
+                    )
+                })?;
+                if let Err(diagnostic) = call.charge_steps(site, steps) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                let Some(left) = encode_check_operand(&check.test.left, values) else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(BitOffset(*offset)),
+                    ));
+                };
+                let Some(right) = encode_check_operand(&check.test.right, values) else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(BitOffset(*offset)),
+                    ));
+                };
+                if left != right {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(BitOffset(*offset)),
+                    ));
                 }
             }
             Ok(())

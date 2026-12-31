@@ -12,9 +12,9 @@ use crate::descriptor::{
 };
 use crate::error::{Code, Phase};
 use crate::ir::{
-    CheckedIr, CheckedMessage, CheckedNode, ChoiceArm, GuardCondition, InlineChoiceSpec,
-    OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, SequenceTail,
-    TableChoiceArm, TableChoiceSpec,
+    CheckOperand, CheckTest, CheckedIr, CheckedMessage, CheckedNode, ChoiceArm, ExitCheck,
+    GuardCondition, InlineChoiceSpec, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec,
+    PrimitiveType, SequenceTail, TableChoiceArm, TableChoiceSpec,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -83,6 +83,7 @@ pub enum PlanNode {
     Sequence {
         children: Vec<NodeId>,
         tail: SequenceTail,
+        checks: Vec<ExitCheck>,
     },
 }
 
@@ -2451,6 +2452,337 @@ fn lower_guard(
     }))
 }
 
+fn parse_check_operand(
+    artifact: &str,
+    budget: Budget,
+    contract_message: &ContractMessage,
+    value: &DecodedValue,
+    scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+) -> Result<(CheckOperand, u64), DescriptorError> {
+    let DecodedValue::Message { fields, .. } = value else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_message.full_name.clone(),
+        ));
+    };
+    if fields.len() != 1 {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_message.full_name.clone(),
+        ));
+    }
+    match fields[0].name.as_str() {
+        "REF" => {
+            let DecodedValue::String(name) = &fields[0].value else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            let Some(spec) = scalar_fields.get(name) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            if spec.primitive != PrimitiveType::Unsigned {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            }
+            Ok((CheckOperand::Field(spec.clone()), 1))
+        }
+        "U" => {
+            let DecodedValue::Uint64(value) = fields[0].value else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            Ok((CheckOperand::Unsigned(value), 0))
+        }
+        _ => Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_message.full_name.clone(),
+        )),
+    }
+}
+
+fn parse_check_expr(
+    artifact: &str,
+    budget: Budget,
+    contract_message: &ContractMessage,
+    value: &DecodedValue,
+    scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+) -> Result<(CheckTest, u64), DescriptorError> {
+    let DecodedValue::Message { fields, .. } = value else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_message.full_name.clone(),
+        ));
+    };
+    let mut args = Vec::new();
+    for field in fields {
+        match field.name.as_str() {
+            "OP" => match &field.value {
+                DecodedValue::Enum { number, name, .. }
+                    if *number == 0 || name.as_deref() == Some("EQ") => {}
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_message.full_name.clone(),
+                    ));
+                }
+            },
+            "ARG" => args.push(&field.value),
+            _ => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            }
+        }
+    }
+    if args.len() != 2 {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_message.full_name.clone(),
+        ));
+    }
+    let (left, left_refs) =
+        parse_check_operand(artifact, budget, contract_message, args[0], scalar_fields)?;
+    let (right, right_refs) =
+        parse_check_operand(artifact, budget, contract_message, args[1], scalar_fields)?;
+    match (&left, &right) {
+        (CheckOperand::Field(left), CheckOperand::Field(right)) => {
+            if left.width != right.width {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            }
+        }
+        (CheckOperand::Field(field), CheckOperand::Unsigned(value))
+        | (CheckOperand::Unsigned(value), CheckOperand::Field(field)) => {
+            if field.width < 64 && *value >= (1u64 << field.width) {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            }
+        }
+        (CheckOperand::Unsigned(_), CheckOperand::Unsigned(_)) => {}
+    }
+    Ok((
+        CheckTest { left, right },
+        left_refs.checked_add(right_refs).ok_or_else(|| {
+            plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::ArithmeticOverflow,
+                contract_message.full_name.clone(),
+            )
+        })?,
+    ))
+}
+
+fn lower_checks(
+    artifact: &str,
+    budget: Budget,
+    contract_message: &ContractMessage,
+    values: &[&DecodedValue],
+    scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+) -> Result<Vec<ExitCheck>, DescriptorError> {
+    let mut checks = Vec::new();
+    let mut ids: Vec<String> = Vec::new();
+    for value in values {
+        let DecodedValue::Message { fields, .. } = value else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_message.full_name.clone(),
+            ));
+        };
+        let mut id = None;
+        let mut send = true;
+        let mut receive = true;
+        let mut kind = 0i32;
+        let mut test = None;
+        for field in fields {
+            match field.name.as_str() {
+                "ID" => match &field.value {
+                    DecodedValue::String(value) => id = Some(value.clone()),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            contract_message.full_name.clone(),
+                        ));
+                    }
+                },
+                "PHASE" => match &field.value {
+                    DecodedValue::Enum { number, .. } => match number {
+                        0 => {
+                            send = true;
+                            receive = true;
+                        }
+                        1 => {
+                            send = true;
+                            receive = false;
+                        }
+                        2 => {
+                            send = false;
+                            receive = true;
+                        }
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::UnsupportedRequiredConstruct,
+                                contract_message.full_name.clone(),
+                            ));
+                        }
+                    },
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            contract_message.full_name.clone(),
+                        ));
+                    }
+                },
+                "KIND" => match &field.value {
+                    DecodedValue::Enum { number, .. } => kind = *number,
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            contract_message.full_name.clone(),
+                        ));
+                    }
+                },
+                "TEST_EXPR" => test = Some(&field.value),
+                "SLOT" | "A" | "B" | "PHYSICAL" => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_message.full_name.clone(),
+                    ));
+                }
+                other => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        format!("{}.CHECK.{other}", contract_message.full_name),
+                    ));
+                }
+            }
+        }
+        if kind != 0 {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_message.full_name.clone(),
+            ));
+        }
+        let Some(id) = id else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_message.full_name.clone(),
+            ));
+        };
+        if id.is_empty() || ids.contains(&id) {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_message.full_name.clone(),
+            ));
+        }
+        ids.push(id.clone());
+        let Some(test) = test else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_message.full_name.clone(),
+            ));
+        };
+        let (test, references) =
+            parse_check_expr(artifact, budget, contract_message, test, scalar_fields)?;
+        checks.push(ExitCheck {
+            id: id.clone(),
+            path: format!("{}.CHECK[{id}]", contract_message.full_name),
+            send,
+            receive,
+            references,
+            test,
+        });
+    }
+    Ok(checks)
+}
+
 fn lower_sequence(
     artifact: &str,
     budget: Budget,
@@ -2460,6 +2792,7 @@ fn lower_sequence(
     tables: &BTreeMap<String, TableSpec>,
 ) -> Result<CheckedNode, DescriptorError> {
     let mut ordered = false;
+    let mut check_values = Vec::new();
     for option in &source.options.decoded {
         if option_suffix(&option.extension) == "SEQUENCE" {
             if option.value == DecodedValue::Bool(true) {
@@ -2473,6 +2806,8 @@ fn lower_sequence(
                     contract_message.full_name.clone(),
                 ));
             }
+        } else if option_suffix(&option.extension) == "CHECK" {
+            check_values.push(&option.value);
         } else {
             return Err(plan_error(
                 artifact,
@@ -2795,10 +3130,17 @@ fn lower_sequence(
             contract_message.full_name.clone(),
         ));
     }
+    let checks = lower_checks(
+        artifact,
+        budget,
+        contract_message,
+        &check_values,
+        &scalar_fields,
+    )?;
     Ok(CheckedNode::Sequence {
         children,
         tail: SequenceTail::Exact,
-        checks: Vec::new(),
+        checks,
     })
 }
 
@@ -3186,7 +3528,11 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             });
             id
         }
-        CheckedNode::Sequence { children, tail, .. } => {
+        CheckedNode::Sequence {
+            children,
+            tail,
+            checks,
+        } => {
             let child_ids = children
                 .iter()
                 .map(|child| emit_plan(child, nodes))
@@ -3195,6 +3541,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             nodes.push(PlanNode::Sequence {
                 children: child_ids,
                 tail: *tail,
+                checks: checks.clone(),
             });
             id
         }

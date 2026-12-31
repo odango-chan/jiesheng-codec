@@ -1342,7 +1342,11 @@ fn minimal_authoring_load_builds_c1_c2_plan_and_generations() {
     assert_eq!(plan.nodes.len(), 3);
     let root = plan.root;
     let children = match &plan.nodes[root.0 as usize] {
-        PlanNode::Sequence { children, tail } => {
+        PlanNode::Sequence {
+            children,
+            tail,
+            checks: _,
+        } => {
             assert_eq!(*tail, SequenceTail::Exact);
             children.clone()
         }
@@ -3288,6 +3292,178 @@ fn c4_table_priority_and_masks_reject_invalid_load_shapes() {
         ),
         (
             base.replace("KEY: 160 MASK: 240", "KEY: 161 MASK: 240"),
+            Code::InvalidSource,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}
+
+fn check_pair_source() -> &'static str {
+    r#"syntax = "proto3";
+package pch;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pch.Pair" };
+message Pair {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "equal" TEST_EXPR: { OP: EQ ARG: { REF: "a" } ARG: { REF: "b" } } };
+  uint32 a = 1 [(codec.BITS) = 8];
+  uint32 b = 2 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c2_exit_check_runs_after_tail_and_preserves_paid_failure() {
+    let (bytes, plan) = authoring_plan(check_pair_source());
+    let message = plan.contract.message("pch.Pair").unwrap();
+    let (a, b) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xA3, 0xA3], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xA3
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+
+    let error = decode_plan(&plan, &[0xA3, 0x42], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.path, "pch.Pair.CHECK[equal]");
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 25);
+
+    let mut good = EncodeInput::new();
+    good.insert(a, Value::uint(8, 0xA3).unwrap());
+    good.insert(b, Value::uint(8, 0xA3).unwrap());
+    let encoded = encode_plan(&plan, &good, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xA3, 0xA3]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+
+    let mut bad = EncodeInput::new();
+    bad.insert(a, Value::uint(8, 0xA3).unwrap());
+    bad.insert(b, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.path, "pch.Pair.CHECK[equal]");
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 25);
+}
+
+fn check_phase_source(phase: &str) -> String {
+    format!(
+        r#"syntax = "proto3";
+package pcp;
+import "core/options.proto";
+option (codec.PROFILE) = {{ VERSION: "RC1" ROOT: ".pcp.Value" }};
+message Value {{
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = {{ ID: "send_only" PHASE: {phase} TEST_EXPR: {{ OP: EQ ARG: {{ REF: "value" }} ARG: {{ U: 3 }} }} }};
+  uint32 value = 1 [(codec.BITS) = 8];
+}}
+"#
+    )
+}
+
+#[test]
+fn c2_exit_check_honors_send_and_receive_phases() {
+    for (phase, decode_rejects) in [("SEND", false), ("RECEIVE", true)] {
+        let source = check_phase_source(phase);
+        let (bytes, plan) = authoring_plan(&source);
+        let message = plan.contract.message("pcp.Value").unwrap();
+        let value = message.fields[0].id;
+        let limits = roomy_call(bytes.len());
+
+        if decode_rejects {
+            let error = decode_plan(&plan, &[0x04], limits).unwrap_err();
+            assert_eq!(error.code, Code::InvalidConditionState);
+            assert_eq!(error.bit, Some(BitOffset(8)));
+            assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
+            let decoded = decode_plan(&plan, &[0x03], limits).unwrap();
+            assert_eq!(decoded.end, BitOffset(8));
+            assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 15);
+        } else {
+            let decoded = decode_plan(&plan, &[0x04], limits).unwrap();
+            assert_eq!(decoded.end, BitOffset(8));
+            assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 13);
+        }
+
+        let mut input = EncodeInput::new();
+        input.insert(value, Value::uint(8, 4).unwrap());
+        let result = encode_plan(&plan, &input, limits);
+        if decode_rejects {
+            let encoded = result.unwrap();
+            assert_eq!(encoded.bytes, vec![0x04]);
+            assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 13);
+        } else {
+            let error = result.unwrap_err();
+            assert_eq!(error.code, Code::InvalidConditionState);
+            assert_eq!(error.bit, Some(BitOffset(8)));
+            assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
+        }
+    }
+}
+
+#[test]
+fn c2_exit_check_rejects_unsupported_shapes_at_load() {
+    let base = check_pair_source();
+    let equal = r#"option (codec.CHECK) = { ID: "equal" TEST_EXPR: { OP: EQ ARG: { REF: "a" } ARG: { REF: "b" } } };"#;
+    let cases = [
+        (
+            base.replace("OP: EQ", "OP: LT"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                r#"ARG: { REF: "b" }"#,
+                r#"ARG: { U: 256 }"#,
+            ),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace(
+                "uint32 b = 2 [(codec.BITS) = 8];",
+                "uint32 b = 2 [(codec.BITS) = 16];",
+            ),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace(
+                equal,
+                r#"option (codec.CHECK) = { ID: "equal" KIND: AT_MOST_ONE TEST_EXPR: { OP: EQ ARG: { REF: "a" } ARG: { REF: "b" } } };"#,
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                equal,
+                r#"option (codec.CHECK) = { ID: "equal" TEST_EXPR: { OP: EQ ARG: { REF: "a" } ARG: { REF: "b" } } SLOT: "a" };"#,
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                equal,
+                &format!("{equal}\n  {equal}").replace("option (codec.CHECK) = ", "option (codec.CHECK) = "),
+            ),
             Code::InvalidSource,
         ),
     ];
