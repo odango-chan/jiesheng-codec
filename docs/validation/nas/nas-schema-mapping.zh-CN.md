@@ -4,7 +4,7 @@
 
 [通用语法、转换与证明方案](../../design/generic-codec/grammar-coverage.zh-CN.md)
 
-**状态：** 已核对合同、规则引用和布局清单，逐条协议语义仍待复核  
+**状态。** [#7 最终支持范围](#phase3-exit)已评审。完整协议符合性另验。  
 **本地基线：** `examples/NAS/`，复制自来源提交 73b5a7cba27c92217933cec87d414cf408812888  
 **目的：** 在尽量减少源 Schema 修改的前提下，使用现有 NAS Schema 验证通用 Codec 设计。
 
@@ -385,7 +385,7 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 | 所属类型与 TS 24.501 条款 | 已核对依据与待决项 |
 |---|---|
 | `LadnInformationEntry` §9.11.3.30 | 两个长度前缀各一字节。读完 DNN 后读取 TAI 长度，按该长度消费值部分。 |
-| `ExtendedLadnEntry` §9.11.3.96 | 在 TAI 长度前插入长度及 S-NSSAI。图 9.11.3.96.2 将 TAI 段放在 n+1。表中小标题重复使用 m+1，会与 S-NSSAI 重叠。本轮按图比较，保留图表差异待审。 |
+| `ExtendedLadnEntry` §9.11.3.96 | 在 TAI 长度前插入长度及 S-NSSAI。图 9.11.3.96.2 将 TAI 段放在 n+1。表中小标题重复使用 m+1，会与 S-NSSAI 重叠。按图比较，见[P07 裁决](#p07-exit)。 |
 | `NssrgValuesForSnssai` §9.11.3.82 | 每项八位，止于当前块边界。UE 最多保留 16 项。遇到 17 项时，跳过末项仍要推进到块尾。 |
 | `OnDemandNssaiInformation` §9.11.3.108 | 扣除包含长度的完整内嵌 S-NSSAI。余 0 字节时没有定时器，余 3 字节时能容纳定宽委托的定时器。其他余量无法精确匹配已知布局。Load 需确定该选择规则，Decode 检查实际余量。 |
 | `ProtocolDescriptionEntry` §9.11.4.39 | 长度为 1 时只有规则标识。其他情况下由 PILPI 决定是否带载荷列表。若携带，从含两字节长度前缀的条目起点算，HEIPI 清零时列表长度在偏移 4，置位时在偏移 6。缺失的扩展不占字节。 |
@@ -406,7 +406,7 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 
 | 分组 | [矩阵](placement-vectors.json)中的实例 | 位置判断和剩余工作 |
 |---|---|---|
-| `layout` | P03 LADN、P04 NSSRG、P07 Extended LADN、P10 协议描述 | 已有长度步骤、局部块终点或标志可确定游标。P07 的图表冲突仍待审。P10 的头扩展缺失时取标志字段终点。 |
+| `layout` | P03 LADN、P04 NSSRG、P07 Extended LADN、P10 协议描述 | 已有长度步骤、局部块终点或标志可确定游标。P07 见[后续裁决](#p07-exit)。P10 的头扩展缺失时取标志字段终点。 |
 | `bound` | P05 Extended CAG、P08 按需 NSSAI | P05 在 LCI 置位时用独立列表长度限制第一段重复。否则 CAILI 必须清零，使用条目边界。P08 在完整子项后需要显式声明余量为 0 或 3 的选择。两处均不能从可选字段猜条件。 |
 | `width` | P01 QoS、P02 加密数据集、P06 NSAG、P09 PDU 地址 | 分别为Precedence、密钥、优先级和 SMF 地址补充或独立推导可核验的字节宽度，依次为 1、16、1、16。P02 只有证明前两个字节和密钥无空洞地占满前缀，才能用第 19 字节的固定起点推导宽度。其他条件见下文。 |
 
@@ -462,7 +462,7 @@ protoc -I. -I"$PROTO_INCLUDE" --decode=google.protobuf.FileDescriptorSet opts.pr
 - 905 个步骤含 606 个普通字段目标和 30 个真实 oneof 目标，后者含 29 处分支选择和一处判别字节。24 处长度来源字段均可解析。条件绑定表达式中 306 处字段操作数都能按显式或当前绑定的所属类型定位。是否能在使用时取得值仍需检查。
 - 三条不完整规则可从六个不同的消息字段到达。只在受影响的分支设置保护。见[影响路径审计](incomplete-rule-impact-audit.zh-CN.md)。
 
-**处理方式与正确性分开判断。** 保持源就绪状态不变。258 条 Direct 候选只保留过程元数据。456 条 Normalize 候选依赖类型化绑定和边界。114 条 Delegate 候选包含 113 条结构和一条布局。三条 Unsupported 对应不完整路径。两条 Generic gap 需要裁决 C2 退出时的断言方案，以表达配对和互斥。两者均未要求增加协议专用指令。
+**处理方式与正确性分开判断。** 保持源就绪状态不变。258 条 Direct 候选只保留过程元数据。456 条 Normalize 候选依赖类型化绑定和边界。114 条 Delegate 候选包含 113 条结构和一条布局。三条 Unsupported 对应不完整路径。保留两条 Generic gap 的原始分类，见[RC1 增量裁决](#p07-exit)。两者均未要求增加协议专用指令。
 
 `Defective` 仅表示对特定源关系的候选缺陷判断，标记八条 [TV 边界冲突](delegated-structure-inventory.zh-CN.md)和 P09 上行谓词。其余 824 条在完整正确性上保留 `Unresolved`。复核标签为空不代表通过。尤其需要为条件控制线缆布局的用法提供证据。后续先追踪 28 个嵌套委托引用和独立入口边界，再逐条核对 Encode、Decode 和失败样例。本轮统计不触发源迁移或设计冻结。
 
@@ -664,7 +664,7 @@ optional FiveGsMobileIdentity imeisv = 5 [(O) = {iei: 0x77 format: TLV_E value_m
 
 ### 有限证据与成本
 
-[检查器](../../../experiments/poc/nas-rc1/check.py)重建两次。全部 69 个源码文件可编译。58 个入口闭包各有一个根和 833 条有序规则。两次构建的 200 个产物一致。保留 37 个移动性消息、一个保护封装、20 个会话消息、177 个 IE 定义和 427 个具名 IE 出现项。670 个根字段中有 669 个表行，另一项是仅接收的未知容器。封装原样尾部计表行，未计入 427。按类型边可达 461 个消息类型中的 435 个。其余 26 个含六个 IE，记录在 `library-only.json` 中并一起编译，不虚构入口。反展开比较全部 1,930 个字段，保留 PB 身份和原 v8 规则载荷。1,323 次规则引用含出处，覆盖全部 833 个编号。无悬空 ID，条件目标 489 个且唯一。这里只检查结构，尚未逐条执行载荷。实际构建摘要见 `SHA256SUMS`。
+[检查器](../../../experiments/poc/nas-rc1/check.py)重建两次。全部 69 个源码文件可编译。58 个入口闭包各有一个根和 833 条有序规则。两次构建的 201 个产物一致。保留 37 个移动性消息、一个保护封装、20 个会话消息、177 个 IE 定义和 427 个具名 IE 出现项。670 个根字段中有 669 个表行，另一项是仅接收的未知容器。封装原样尾部计表行，未计入 427。按类型边可达 461 个消息类型中的 435 个。其余 26 个含六个 IE，记录在 `library-only.json` 中并一起编译，不虚构入口。反展开后按[四处来源记录](nas-framing.zh-CN.md#conflicts)恢复四处上限和两处 AA 下限，另还原[两个共享类型和一处位置下限](nas-framing.zh-CN.md#length-decisions)，还原[委托差异](delegated-structure-inventory.zh-CN.md#owner-review)后再比较全部 1,930 个字段，保留 PB 身份，逐条核对[限定的规则差异](#a4-repair)。1,325 次规则引用含出处，覆盖全部 833 个编号。无悬空 ID，条件目标 489 个且唯一。这里只检查结构，尚未逐条执行载荷。实际构建摘要见 `SHA256SUMS`。
 
 | 字段选项已填成员 | 快照 | RC1 |
 |---|---:|---:|
@@ -672,14 +672,304 @@ optional FiveGsMobileIdentity imeisv = 5 [(O) = {iei: 0x77 format: TLV_E value_m
 | RegistrationRequest | 591 | 175 |
 | FiveGsMobileIdentity | 138 | 78 |
 | NasKeySetIdentifier | 10 | 6 |
-| 总数 | 14045 | 6780 |
+| 总数 | 14045 | 6785 |
 
 每字段统计载荷顶层已填成员，包括分类和 SEND 谓词。两版均排除五个说明键。重复键按每个载荷一次。数字反映声明量，未测工时。原有 1,930 个字段标注变为 1,876 个主标注加 20 行 SEND。54 个字段裸写。无新增 PB 包装或访问层。RAND 仍查表行、IE 和规则表三个文件。新增普通 RAND 使用点只需 PB 声明、分类、格式、标签和独立适用条件绑定。无需重复长度或绑定 ID。嵌套选择仍要判别依据和条件。谓词仍需跨文件查找，改按宿主与成员定位。EAP 有 22 个位置，把公共上限从 1501 改至 1500 仅改变一个继承端点。仅把 AuthenticationRequest 的 TLV_E 改为 TLV 只改变一个前缀，256 随即无法表示。两次修改均为内存对照。
 
-LF 字节数（快照 → 候选）分别为七个业务文件 1,282,378 → 608,778，注册表 1,173,503 → 1,173,900，含公共库与值枚举的选项 53,479 → 22,138。另计入口 16,406 字节和说明索引 415,816 字节。清单描述符 1,253,971 → 1,018,182。命令还报告生成器与检查器大小。合计时区分生成成本和作者改动。未统计计划。版本检查包含组身份、源零值与缺席、导入、等长分支、双层 SIZE、256 个形状选择值、EAP 改写和歧义绑定拒绝。不能据此推断完整线缆行为、A4 实例、Rust、FFI 或证明结果。
+LF 字节数（快照 → 补录两条外部版次前的 4e938715）分别为七个业务文件 1,282,378 → 608,929，注册表 1,173,503 → 1,175,870，含公共库与值枚举的选项 53,479 → 22,712。另计入口 16,406 字节和说明索引 416,487 字节。清单描述符 1,253,971 → 1,015,025。命令还报告生成器与检查器大小。合计时区分生成成本和作者改动。未统计计划。版本检查包含组身份、源零值与缺席、导入、等长分支、双层 SIZE、256 个形状选择值、EAP 改写和歧义绑定拒绝。不能据此推断完整线缆行为、A4 实例、Rust、FFI 或证明结果。
 
 ### 复核对照
 
-首版（`5b69e58`）只在合并清单核实全部目标。38 个移动性及封装闭包各缺 105 个目标绑定，20 个会话闭包各缺 296 个。现在每个入口同时导入两个业务模块、规则表和公共词汇，只声明一个 PROFILE。**每个**闭包都比较有序规则载荷，并解析 489 个绑定目标、775 个绝对字段引用和 205 个布局宿主。两次对照分别移去一个业务模块，均须失败。相对引用仍需准入时按上下文核查。
+首版（`5b69e58`）只在合并清单核实全部目标。38 个移动性及封装闭包各缺 105 个目标绑定，20 个会话闭包各缺 296 个。现在每个入口同时导入两个业务模块、规则表和公共词汇，只声明一个 PROFILE。**每个**闭包都比较有序规则载荷，并解析 489 个绑定目标、784 个绝对字段引用和 205 个布局宿主。两次对照分别移去一个业务模块，均须失败。相对引用仍需准入时按上下文核查。
 
 152 个隐式头常量和 46 个备用位采用协议库约定。109 个标记派生载体中 98 个使用 ImplicitAssertion，11 个使用 Checked。SnssaiValue.length_of_snssai_value 省略与读到零形成相同输入。过时的非零长度不能通过方程。Python 的 RegistrationRequest 可用 `setattr(req.five_gs_registration_type, "for", True)` 保留原关键字字段。[服务级设备标识](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.11)明确绑定 UTF-8，1–255 八位组，单个标量 é 占两个。[中继使用位置](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.34)和 [IE 定义](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.89)分别保留出处。受限失败点见协议库绑定。
+
+<a id="phase3-delta"></a>
+## 第三阶段 · RC1 验收后哪些证据仍有效？
+
+**进行中 · #7。** [#36](https://github.com/odango-chan/jiesheng-codec/pull/36) 已在 `43dc15b1` 验收作者稿及组合基线。上文的提案标记保留原评审状态。[来源版本](../../../examples/README.md)及[输入摘要](../../../experiments/poc/phase3/pins.json)固定 NAS 2.4.0 / v8。本次检查以原始输入为准。RC1 合并清单和 [NEWNAS 描述符](../newnas/newnas-schema-mapping.zh-CN.md)各用独立身份。沿用[原台账](../../verification/formal/traceability/TRACEABILITY.md#assurance-map)。
+
+### 按身份和适用范围复用
+
+| 既有证据 | #7 只补查的部分 |
+|---|---|
+| [M–N](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#m-n-audit)、[N–O](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#n-o-audit)、[O–P](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#o-p-audit) | 保留归属、顺序和 23 项类型化裁决。绑定变化时复查所有者、父区域与首错。 |
+| [P–Q](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#p-q-audit)、[Q–R](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#q-r-audit) | 按原始身份保留 338 条诊断和 99 条过程裁决。A4-NAS-002、A4-NAS-006 只重开恢复切点、出现投影和预算有变化的部分。历史 Go 结果不能代替裁决。 |
+| [S](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#s-length-audit)、[T](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#t-joint) | 保留四处前缀冲突与父区上界。S 倾向 Relay Key Request 使用 LV-E。RC1 在该处采用 LV。本见证排除双字节分支，拒绝后不得换宽重试。标准冲突仍待协调。 |
+| [U1 端点](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/t-u1-endpoints.csv)与[列表](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/t-u1-lists.csv) | 按路径和端点方向关联。22 个路径的 28 个端点中，25 个对应 19 个 SEND 使用位置。另三项显式未决。保留 94 个原行号及适用范围（S 43、C 33、B 4、U 8、R 5、E 1）。历史 14,017 次解码及 1,957 次编码对照不能转记为 RC1 结果。 |
+
+三个保留下限涉及 DeregistrationRequestUeOriginating 和 RegistrationRequest 的移动身份，以及 PduSessionEstablishmentRequest 的端口管理信息容器。后续分范围裁决见 [A4 增量](#a4-delta)。SEND 限制不能推出接收拒绝。
+
+### 描述符与映射证据
+
+使用全新 Python 3.14 进程与 [RC1 依赖](../../../experiments/poc/nas-rc1/requirements.txt)。在仓库根执行[检查器](../../../experiments/poc/phase3/check.py)命令 `python -B experiments/poc/phase3/check.py NAS`。libprotoc 35.1 和 protobuf 7.37.1 下，包含导入的描述符集 SHA-256 为 `4f03e8cc7839a8f3a3cc18b3a1e3be673a5ae3148ffc6942fbc16ae0d18fb6c3`。注册表选项序列化后的 SHA-256 为 `d309af80ece750aa70441c55b9a03b050d98f247ed7936203025766caa06699a`。
+
+A5-COMMON-002 与 A5-COMMON-003 的检查覆盖 2,346 个文件、消息及字段宿主上的 2,410 个长度定界选项。未注册时往返，注册后按宿主、编号及载荷逐项复读，结果一致。注册前 DiscardUnknownFields 将其清空。注册后注入字段选项 52063，序列化仍保留，ListFields 不可见。分类完成前保留输入和出现证据。影响线缆的未知选项未分类时，须在发布计划前拒绝。这是 Python 观察。原始字节区间与负控见[后续核对](#phase3-witness)。选定的 Rust 解析器仍需验证。
+
+[字段索引](schema-fields-v8.csv)按文件、路径和字段号双向关联。669 行的格式、M/C/O、顺序、条件编号和已记录标签均匹配。表外只有接收容器 PduSessionModificationRequest.unknown_information_elements（#100）。833 个[规则编号](schema-rules-v8.csv)均匹配种类和就绪状态。四处容量冲突与已有标记一致。双方同时遗漏的协议要求无法由此发现。
+
+### 有界见证与后续工作
+
+| SourceContract | CoreSyntax 与候选 ProfilePlan | 检查或拒绝 |
+|---|---|---|
+| AuthenticationRequest.abba #7，表 8.2.1.1.1，LV，值长 2–255 八位组 | C2 → C3 → C1。在 p 读一个长度八位组，返回 p + 1 + n。发送先测量后写出。 | n 为 2 或 255 时保留后继 0x21。拒绝 n 为 1、父区短一字节或发送 256 八位组。ABBA 分方向检查仍属 A4-NAS-007。 |
+| RelayKeyRequest.relay_key_request_parameters #6，描述符 8.2.34.1.1，原表 8.2.34.1，LV，来源 21–65536 | 相同外框与容量取交集得到 21–255。保留原始冲突及出处。 | 21、255 在结构上可容纳，20、256 不可容纳。委托内容可能进一步收窄范围。 |
+
+本次只做有限长度和游标检查。A4-NAS-001 仍由 NAS Profile 评审者双向核对独立要求，涉及共享字节、QoS、CE-18 和条件恢复。编译评审者负责 A5-COMMON-004、A6-COMMON-001 和 A6-COMMON-002 下的相对作用域及孤立 IR、计划节点检查。未主张运行时支持、再分发许可或证明完成。
+
+<a id="a4-delta"></a>
+## A4 · 570ea14c 的原始反例
+
+**#7 · 有限核对，尚未验收。** [检查器](../../../experiments/poc/phase3/a4_delta.py)复用 #36 的生成目录，读取 python.pb 清单，按真实使用位置展开选项并读取规则。清单仅供核对。A1 来自下列独立条款和既有裁决，A2–A3 来自同版声明。比较对象限于局部结构、守卫和游标。假定父区有效、其他字段满足前提、预算充足。原检查要求复现差异。[修订检查](#a4-repair)要求排除相同反例。
+
+### U1 的三个保留下限
+
+沿用[端点原表](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/t-u1-endpoints.csv)的三条 keep。TS 24.501 V19.6.2 [§8.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.1) 明确第六列长度只供参考。以下数值均为值八位组。分开判断有效发送值的必要下界、可达到的最短值和接收拒绝策略。
+
+| 使用位置 | 新增独立依据 | 裁决 |
+|---|---|---|
+| [注册](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.6.1)与 [UE 发起去注册](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.12.1) 的 five_gs_mobile_identity | [初始注册](https://itecspec.com/3gpp/rel-19/24.501/s/5.5.1.2.2)、[更新](https://itecspec.com/3gpp/rel-19/24.501/s/5.5.1.3.2)、[去注册](https://itecspec.com/3gpp/rel-19/24.501/s/5.5.2.2.1)按场景选择身份。[§9.11.3.4](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.4)中 GUTI、所列 PEI 均超过 4，IMSI 型 SUCI 在方案输出之前已有 8。其余三种 SUCI 用 [NSI](https://itecspec.com/3gpp/rel-19/23.003/s/28.7.3)、[GCI](https://itecspec.com/3gpp/rel-19/23.003/s/28.15.5)、[GLI](https://itecspec.com/3gpp/rel-19/23.003/s/28.16.5) 的 NAI（TS 23.003 V19.6.0）。用户名、分隔符和域名至少占三个八位组，另有首字节。 | 两个 4 均可作所列发送分支的必要下界。未证明 4 可达。保留位置约束。值 `11 61 62 63` 满足长度但缺少 NAI 分隔符。No identity 的一字节形式不适用这些发送选择。不能据此收紧共享类型或推导所有接收处置。 |
+| [建立请求](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.1.1)的 port_management_information_container | [§6.4.1.2](https://itecspec.com/3gpp/rel-19/24.501/s/6.4.1.2)规定传递 DS-TT 提供的内容。[TS 23.502 V19.7.0 §4.3.2.2.1 步骤 1](https://itecspec.com/3gpp/rel-19/23.502/s/4.3.2.2.1)将其关联到端口能力。[TS 24.539 V19.3.0 §5.2.3.1](https://itecspec.com/3gpp/rel-19/24.539/s/5.2.3.1)、[§8.6.1](https://itecspec.com/3gpp/rel-19/24.539/s/8.6.1)及 [§9.3](https://itecspec.com/3gpp/rel-19/24.539/s/9.3)给出能力消息的一字节类型、两字节长度和 k 个双字节名称。 | 能力形状的值长为 3 + 2k，1 ≤ k ≤ 32765。5–65533 的奇数仅为形状候选。6 和 65535 可装入外框但不符合该形状。保留 5。未证明所有建立场景都唯一选择此消息。三个修改位置仍保留 1，不将奇偶约束下推到[公共 IE](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.27)。 |
+
+### A4-NAS-007 · ABBA 与前一字节
+
+[请求](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.1.1)为 M/LV，[结果](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.3.1)和[安全模式命令](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.25.1)为 O/TLV，标签 0x38。[类型](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.10)给出值长 2–255。三处各比较所有 256 个长度码、后继和短一字节父区。检查正常接收保留原值，局部终点分别为 1+n、2+n、2+n。请求第 4 字节低半为 [ngKSI](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.32)，高半为备用。256 种原始字节的切片都从第 5 字节进入 LV。仅检查位置，不表示每种备用位和键值都合法。
+
+[§5.4.1.3.2](https://itecspec.com/3gpp/rel-19/24.501/s/5.4.1.3.2) 的请求发送过程要求 `02 00 00`。结构仍可表示 `02 00 01` 和 `03 00 00 00`，两者须能按原值接收。[结果](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.3.2)和[安全模式命令](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.25.7)遇到 EAP 成功时的包含义务仍由过程层负责。外框比较通过。完整发送符合性须另证过程层实际保证这些条件。
+
+### 沿用 #28 的裁决，只检验 RC1 是否仍受影响
+
+| 义务与原裁决 | RC1 反例 | 处置建议 |
+|---|---|---|
+| A4-NAS-001 · [SUCI](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#cu-nas) | 共享首字节低三位为 1。备用位清零的 `41/51/61/71` 对应 SUPI 格式 4–7。按 [§9.11.3.4](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.4) 接收时按 IMSI 解释，两个原始分支谓词均未命中。 | 在祖先绑定处区分原码和接收解释。保留原码，普通发送域不扩大。 |
+| A4-NAS-002 · [CE-18](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#placement-audit) | [§9.11.3.75](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.75) 的长度 5 应覆盖位置 1–5。RC1 只覆盖 1、5。影响配置更新命令、网络发起去注册请求、注册接受和拒绝。 | SD 守卫候选 {4,5,8} 恢复覆盖。父区只剩 4 时拒绝，禁止借用后继。未验证整组恢复。 |
+| A4-NAS-003、A4-NAS-004、A4-NAS-005 · [QoS](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#qos-cases) | [§9.11.4.13](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.13) 操作 6、过滤器数 0。在建立接受、修改命令及修改请求引用的同一规则中，`01 00 01 C0` 与 `01 00 02 C0 01` 都不满足 RC1 的两个双向守卫。两字节尾为正控。 | 先限定规则终点，再由剩余 0、1、2 字节选择尾部。第二字节不能单独出现。后继 `02 00 01 40` 不提供尾部。该片段只验证边界，不推论完整过程有效。 |
+
+以上为修订前状态。A4-NAS-006 仍沿用 Q–R 的过程边界。A4-NAS-008 至 010 保留既有输入与存在性审计。未变更原始规则、生产实现或通用语法。
+
+<a id="a4-repair"></a>
+## #39 · NAS 实例整改与反向覆盖
+
+**范围。** 以上三项反例固定在 570ea14c。后续以[修订后的 NAS 规则](../../../experiments/poc/nas-rc1/profile_delta.py)和[增量检查](../../../experiments/poc/phase3/a4_delta.py)为准。输入仍为 73b5a7c 的 v8。833 条有序载荷中 721 条逐字节一致。另有 49 条结构修订、四条说明修订和 59 条仅调整版次。委托与 Type 6 增量见[最终评审](#nas-acceptance)。原三项涉及六条结构化修订和一条说明。委托增量涉及八条 TV、一个 SOR 形状绑定和两条布局说明。AA 另修改一个配对规则。[两条路由条件修订](#routing-delta)增加一次类型存在性读取。[其余标签修订](#tagged-closeout)涉及 25 条，增加三次读取。保留原始说明索引用于追溯，不执行其中的旧断言。通用语法和业务 PB 身份不变。每个入口有 489 个条件目标、784 次绝对字段引用和 205 个布局宿主。SUCI 拆分增加目标与祖先读取各一次。[尾部修订](#tail-acceptance)涉及四条规则，增加三个方向目标引用。
+
+| 承接 #28 的义务 | 改动与实测 |
+|---|---|
+| A4-NAS-001 · SUCI | 同一祖先的原码控制分支。发 IMSI 用 0，收 IMSI 接受 0、4–7，NAI 两向为 1–3。两方向各检查 32 个 SUCI 首字节投影。生成的 Python PB 往返保留八种显式格式码，包括零。方向重叠和未指定均拒绝。未验证完整身份内容。 |
+| A4-NAS-002 · CE-18 | SD 改为 {4,5,8}。16 种长度 × 10 个父区切点只在 {1,4,5,8} 精确覆盖且空间充足时通过。撤销 5 会重现缺口。四处可选 TLV 均对照单组 `68 07 00 50 01 02 03 04 05`。长度改为 06 并移去最后一个值字节，条目越界时省略整个可选 IE，停在偏移 8，不借后继。范围限类型 0、计数码 0 的该组恢复。 |
+| A4-NAS-003、A4-NAS-004、A4-NAS-005 · QoS Rules | [QC 见证](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#qos-cases)沿用原编号。操作 1、4 允许 0–15 项，3、5 要求 1–15，2、6 必须零项。只在规则的两个包装调用点绑定 COUNT。P 为优先级，Q 为共享字节。新建要求 PQ，删除无尾，修改允许空、P、PQ。核对 128 种操作与计数、64 种三字段存在性（14 种合法）、32 种接收余量。标识列表在 P 前停止。完整项不得借后继规则。 |
+
+**恢复。** 复用 [Q 的 tail~U-0-1-50](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/p-q-adjudication.csv)。在 `2e0101c97a0005010002c150` 中，首错为计数矛盾，位偏移 84，证据止于字节 11，恢复到 12。附加后继不改变结果。以相同局部内容对照三处使用点。在可信外框内，[可选语法错误](https://itecspec.com/3gpp/rel-19/24.501/s/7.7.1)按缺席处理，[必选错误](https://itecspec.com/3gpp/rel-19/24.501/s/7.5.1)保留为必选错误，[条件错误](https://itecspec.com/3gpp/rel-19/24.501/s/7.7.2)另判。父区不完整时停止。预算和未支持域不转成缺席。子项前或尾部提交前失败不发布暂存规则。A4-NAS-006 仅观察同一 QRI 两种顺序，过程决策沿用 [Q–R](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#q-r-audit)。未重放整套诊断，未验证完整预算等价或网络侧 QFI 取值。
+
+**反查。** 从 TS 24.501 V19.6.2 消息表选取独立期望，按表号、方向、类型、M/O、格式、标签、重数和长度核对。第六列按 §8.1 作参考。身份 10 处（含 [Relay](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.34.1) 嵌套）、CE-18 四处、QoS 三处、ABBA 三处、TV 十处。沿生成类型边反查 36 个入口与规则配对，并与[原路径](schema-paths-v8.csv)比较。删一处、错接一处的负控可区分漏项和多项。身份类型可达不代表每个位置都允许 SUCI。
+
+上述 30 处含两处原始前缀矛盾。[建立接受](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.2.1) 的 QoS 值上限 65536 超过两字节容量。Relay 的 65536 超过当前一字节容量。另查两处 Service-level-AA 位置。[四处容量裁决](nas-framing.zh-CN.md#conflicts)已接入生成版。四项来源均保留。受限 LV 不自动改读 LV-E。[八条 TV 修订](delegated-structure-inventory.zh-CN.md#a4-handoff)通过十处位置核对。[SOR 形状表与未知组件](incomplete-rule-impact-audit.zh-CN.md#a4-restricted)覆盖六个源配对。生成版仍有两条 INCOMPLETE，即一个委托和一个布局。本节只补有限差异。完整独立要求反查、未支持域处置、方向相关值域和实际执行保持仍待证。
+
+<a id="a4-closeout"></a>
+
+## A4 · 独立要求反查与剩余范围
+
+**证据边界。** 沿用 #28 的[原文表行](schema-fields-v8.csv)和[结构关联](schema-paths-v8.csv)，保留 M–U1 的原编号、样本和反例。新增[检查](../../../experiments/poc/phase3/a4_scope.py)将印刷表号与数据行号组成键，从生成描述符独立取得位置。58 张表的 669 个键无重复、遗漏或新增。保留九个表号差异所涉及的 50 行。仅解码的 #100 容器单列。核对方向、顺序、字段号、M/C/O、格式、标签、别名、条件 ID 及 427 个 IE 类型条款。
+
+**长度。** 519 行有限整字节范围含四处已裁决的容量差异。[47 行上限 n](nas-framing.zh-CN.md#open-v19)另按 IE 正文核对。102 行为半字节。保护封装的一行保留测试模式例外。以上合计 669。逐项追踪类型引用和规则依赖得到 2,148 对来源与规则，两个方向差集均为空。这只能发现相对旧清单的漂移。原清单和生成版同时漏掉的条款无法靠集合相等检出。
+
+| 原义务 | 本轮处理 | 验收仍需 |
+|---|---|---|
+| A4-NAS-001、A4-NAS-014、A4-NAS-015 | 完成上述表行和关联核对。区分原始与生成就绪状态。 | [本轮差集](#phase3-exit)已关联。保留结构引用与动态可达的区别。 |
+| A4-NAS-002、A4-NAS-012、A4-NAS-016 | [受限切点](incomplete-rule-impact-audit.zh-CN.md#restricted-preservation)覆盖两条剩余规则。 | 按方向组合重复、未知、恢复与后继。编译评审核对实际保持。 |
+| A4-NAS-003 至 A4-NAS-005、A4-NAS-007 | 沿用 QoS、ABBA 和 Q 的作用域与反例。 | 保持有界结论，补联合执行见证。 |
+| A4-NAS-006、A4-NAS-011、A4-NAS-013 | [AA 下限和过程投影](nas-framing.zh-CN.md#aa-direction)已分离。 | 核对外部值域与版本、过程证据及[Relay 约定](nas-framing.zh-CN.md#length-decisions)的对端互通。 |
+| A4-NAS-008 至 A4-NAS-010 | 沿用 367、14、638 三组结果。 | 仅在映射变化时重查受影响的联合恢复和缺席语义。 |
+
+[NEWNAS 同版核对](../newnas/newnas-schema-mapping.zh-CN.md#reverse-v05)单列。上述结果不关闭 #7，不替代通用义务或 IR 与计划见证。
+
+<a id="routing-delta"></a>
+
+### 开放长度位置的三条可执行条件
+
+47 处中 14 处无条件绑定，30 处只带语义元数据。其余三处都是 Additional information（IEI 0x24）。沿用 [#28 的裁决](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#presence-nas)及[台账](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/presence-audit-v8.csv)第 109、114、122 项。下表类型均为十进制。三处均为 O，发送要求不产生接收缺失错误。
+
+| 位置 | 生成版的发送条件 | 过程证据与限制 |
+|---|---|---|
+| [上行传输](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.10.7) | 保留 3、12 ⇒ 存在。 | 7、11 另看[过程](https://itecspec.com/3gpp/rel-19/24.501/s/5.4.5.2.2)是否提供路由信息。 |
+| [下行传输](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.11.3) | 原双向集合含 7。改为只在发送时检查 3、11、12 ⇒ 存在。 | [§5.4.5.3.2 k 及注 3](https://itecspec.com/3gpp/rel-19/24.501/s/5.4.5.3.2) 中，7 在 AMF 终止时省略，在 LMF 转发时携带对应路由。类型 11 的 m3 规定原因 94，未据此推断可省略，保留消息条款，见[过程边界](#tagged-closeout)。 |
+| [控制面业务请求](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.30.10) | 原双向比较未先检查父字段。改为只在发送时检查存在 ⇒ 本消息有效类型存在且为 7。 | 这是必要条件。不能由 7 推出必带。类型缺失不读取默认零，不借用小数据容器的类型。 |
+
+[增量检查](../../../experiments/poc/phase3/a4_prose.py)从生成绑定读取作用域、关系、目标和四位码集。分别比较 32、32、34 个存在性组合。控制面额外含类型缺失。下行 7 的两种形状均通过公共检查，再用五个过程实例检验省略、提供及路由值替换。公共接口不增加 Context。这里只验证单条关系，未授权保留码，也未关闭其他条件字段的逆向要求。
+
+<a id="tagged-closeout"></a>
+
+### #28 第 93–122 项在生成版的裁决
+
+**差集。** 从当前 58 个根枚举带 IEI 且绑定可执行条件的字段，与 [#28 台账](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/presence-audit-v8.csv)按目标和规则 ID 双向匹配。只取原编号，不重做过程调查。30 处中 27 个 O 均只检查发送，含原有 3 个、前节修订 2 个、本次修订 22 个。接收不因 O 出现或缺失诊断存在性错误。语法错误、过程处置与外部许可仍分开判断。[§11.2.4](https://itecspec.com/3gpp/rel-19/24.007/s/11.2.4) 分别要求 C 的存在和不存在有充分静态条件。
+
+**第 108、113、121 项。** [上行](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.10.2)与[下行](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.11.2)在类型 1、8 要求外层 PDU session ID。[控制面](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.30.5)只由有效类型 8 触发。保留 BOTH，关系改为 SUFFICIENT_ONLY。发送缺失违反条件。接收按 [§7.7.2](https://itecspec.com/3gpp/rel-19/24.501/s/7.7.2) 报条件缺失，后续 UE 与网络处置有别。96 个原始组合有 5 个缺失，另 43 个反向禁止没有独立依据，排除 0、13、14 后为 34 个。去掉反向推断不授权这些发送。另测控制面类型缺失两种形状。[小数据](https://itecspec.com/3gpp/rel-19/24.501/s/5.6.1.2.2) 内的 ID 和[多载荷](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.39)条目不充当外层证据。
+
+**第 97、98 项。** [建立拒绝](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.3.6)与[过程](https://itecspec.com/3gpp/rel-19/24.501/s/6.4.1.4.1)合读。50、51、57、58、61 允许无退避定时器携带重试指示，带定时器分支排除这五值。第 94 项的限制仍适用。[修改拒绝](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.8.2)另有[拥塞分支](https://itecspec.com/3gpp/rel-19/24.501/s/6.4.2.4.2)。26、67、69 在结构层不一律禁带退避定时器。[高优先级及紧急例外](https://itecspec.com/3gpp/rel-19/24.501/s/6.4.2.4.1)在过程层禁止。逐码对照两个分支、原第 100 项及 12 个优先级和紧急组合。保留原因码及指示内容的独立处置。
+
+**第 114 项的类型 11。** [下行发送](https://itecspec.com/3gpp/rel-19/24.501/s/5.4.5.3.2) m2 要求 LMF 路由，m3 退回未转发的 UPP-CMI 并带[原因 94](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.11.4)。m3 没有明确豁免 [§8.2.11.3](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.11.3)。RC1 保留发送必带路由，缺少真实路由时不合成，也不宣称覆盖这类 m3 发送。[接收](https://itecspec.com/3gpp/rel-19/24.501/s/5.4.5.3.3)在原因 94 时向上层报告未授权，路由有无均不改为普通转发。无原因且缺路由的过程行为不在见证内。
+
+**证据。** [检查器](../../../experiments/poc/phase3/a4_prose.py)核对实际作用域和条件树。发送的 MAY 前提仍是受限支持域，未证明反向禁令。保留已知的协议矛盾、独立委托值域、其他嵌套恢复和真实执行保持义务。Actions 的 nas-rc1 工件包含生成源码、Python 类、描述符、58 个入口和 SHA256SUMS。
+
+<a id="nas-acceptance"></a>
+
+## NAS A4 · 声明子集最终验收评审
+
+**结论。** 生成候选通过下列范围的结构检查，完整实例验收仍开放。沿用 [M–U1 清单](#phase3-delta)、#28 第 114 行、重复与乱序规则以及[受限分支](incomplete-rule-impact-audit.zh-CN.md#a4-restricted)。[新增检查](../../../experiments/poc/phase3/a4_acceptance.py)只在实际字段边界组合这些情形。证据来自描述符投影与独立预期，不能推导外部执行或 IR/Plan 保持。
+
+| 问题与条文 | RC1 裁决 | 证据边界 |
+| --- | --- | --- |
+| [委托清单](delegated-structure-inventory.zh-CN.md#owner-review) | 115 条规则、123 个字段对齐。TimeDuration 固定三字节，3C 扩至 V = 7，PSI 码域显式化。 | 标志、应用值、分支绑定和过程仍由委托方核验。宽度未知的过滤组件继续排除。 |
+| [Registration Accept](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.7.54.1)、[未知标签](https://itecspec.com/3gpp/rel-19/24.501/s/7.6.4.1)、[必须理解](https://itecspec.com/3gpp/rel-19/24.007/s/11.2.5) | 发送外层 7D 需事先知道对端能正确处理。其内部独立 TLV-E 表只有 01–04 已知。RC1 将未知分支限定为接收。定界完整的未知 46 连同值内伪标签跳过。遇 7E/7F 按[§7.5](https://itecspec.com/3gpp/rel-19/24.501/s/7.5)上报，之前不发布结果。 | 不把例外表套到其他容器。01 的 P07 见[分位置裁决](#p07-exit)。[IE 定义](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.96)允许零个 LADN 表示删除，此位置表列总长至少 15。本例不据此放行空 01。 |
+| [顺序](https://itecspec.com/3gpp/rel-19/24.501/s/7.6.2)、[重复](https://itecspec.com/3gpp/rel-19/24.501/s/7.6.3)、[局部语法](https://itecspec.com/3gpp/rel-19/24.501/s/7.7.3.1) | 首个 02 畸形仍占首次位置，后一个 02 不补救。正序 03、04 各处理一次，先 04 后 03 只取 04。完整 7D 内的短尾头或残值丢弃，保留有效前缀并从 4B 继续。 | 外层被截断时无可信后继。预算耗尽时停止，不发布中间结果。这里只覆盖单个父区的有限组合。早期合法短格式另需依据。 |
+| [Relay 使用位置](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.34.1)、[共享 IE](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.89)、[CP-PRUK ID](https://www.etsi.org/deliver/etsi_ts/123000_123099/123003/19.08.00_60/ts_123003v190800p.pdf) §28.7.11 | 使用位置保留 [LV 21–255](nas-framing.zh-CN.md#length-decisions)，共享上限 65535。服务码、随机数与 UIT 共 3 + 16 + 1 字节。UIT 0 携带两字节 SUCI 内长。UIT 1 至多剩 235 字节，即使 NAI 自身上限为 254。 | 合成整帧覆盖两种身份及对端宽度不一致。禁止探测、重试或全局切至 LV-E。互通验收须指明采用此 LV 约定的对端版本并提交两分支抓包。标识分配与合法性由外部负责。 |
+| [附加信息](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.11.3)、[下行 m2/m3](https://itecspec.com/3gpp/rel-19/24.501/s/5.4.5.3.2) | 类型 11 保留发送触发条件。m3 退回载荷并携带原因 94，条文未明确豁免 24。发出前由过程层提供可用路由。缺失、为空或超长均不支持发送。 | 不得根据原因 94 虚构路由。这是保守的 Profile 支持边界，公共 Codec 不引入过程上下文。 |
+| [接收](https://itecspec.com/3gpp/rel-19/24.501/s/5.4.5.3.3)、[条目选项](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.39)、[可选项语法](https://itecspec.com/3gpp/rel-19/24.501/s/7.7.1) | 有效 58 5E 即使遇到缺失或畸形的 24 也报告未授权，不作正常转发。两者皆无时不支持转发判定。首次出现即占位。嵌套选项先计数再忽略未知 7E，嵌套原因另有长度字节。 | 三条目分别带路由、缺路由、带原因 94。不从相邻条目或外层借路由。截断时不读下一条。路由存在本身不证明已授权。 |
+
+**完整实例验收证据（[分阶段要求](#phase3-exit)）。** 协议评审需消解所列冲突或明确接受收窄范围。委托方提供值域向量，集成方提供对端证据。编译评审还需验证准入和执行保持上述行为、停止位置、首错与预算。暂不宣告 NAS 全域符合或第三阶段完成。
+
+<a id="phase3-witness"></a>
+
+## 第三阶段 · 建议保留的验收证据
+
+**受限范围已评审，完整验收待定。** 关联[统一评审索引](../README.zh-CN.md#phase3-review)、[A4 边界](#nas-acceptance)与[既有证明义务](../../verification/formal/traceability/TRACEABILITY.md#assurance-map)。固定 v8 输入与修订后的 RC1 作者版分开。后者描述符 SHA-256 为 `28433c3102e0f91b40babd4c5b99bf39a641e5cda2221f13c506f11059cbc55e`。输入、选项族或生成器变更时，按影响范围复核。
+
+**A5-COMMON-002 与 A5-COMMON-003。** [原始字节核对](../../../experiments/poc/phase3/source_spans.py)使用固定 Python 工具链。Actions 工件 `phase3-NAS` 提供原始 schema.pb 和 source-spans.json。每个三元组依次为描述符集内从零开始的标签起点、载荷起点和排他终点。按文件与宿主路径、适用时的 PB 字段号、扩展号及被扩展类型定位。原始出现项与未注册扫描、类型化载荷对照。2,410 处扩展和 833 个有序注册规则区间均一致。不同扩展可属于同一宿主。
+
+两个同名单值消息扩展在 Python 中可能只显示一个字段。因此字节核对独立读取原始输入。11 项负控覆盖重复扩展、嵌套单值重复、外层及嵌套未分类标签、宿主错误、线型错误、值截断、变长整数截断或溢出、零字段号和未解释选项。负控范围限于选项区域，尚未验证通用解析器或未来 Rust 实现对畸形输入的处理。
+
+<a id="atomic-snapshot"></a>
+
+**A5-COMMON-001 · 固定输入的失败原子性。** [完整描述符集检查](../../../experiments/poc/phase3/source_spans.py)使用私有 Python 对象暂存并在最后替换结果。分别在首次加载和已有有效结果时注入七种输入变化。末字节截断、追加未完成的变长整数、文件重复、注册表缺失、未分类选项、末条规则变化和非注册表文件改名分别检查。每套 14 次失败。首次失败不发布，替换失败保留原对象和内容。两轮后均能重新接纳固定输入。见 `source-spans.json` 中的 `atomic_slot`。[初版负控](https://github.com/odango-chan/jiesheng-codec/actions/runs/52905707151)误将末尾的注册表改名，先触发缺注册表。改用其他文件后才覆盖独立摘要漂移。此证据只覆盖两套固定输入的 Python 暂存过程。没有验证生产解析器、并发发布或任意工件的失败原子性。
+
+**A6-COMMON-001 与 A6-COMMON-002。** `phase3-NAS-RC1/plan-witness.json` 的[局部见证](../../../experiments/poc/phase3/plan_witness.py)从八个 v8 字段键关联到生成事实、局部构造器节点和带来源回指的索引槽位。五个根指五个使用位置，不代表五条完整消息。先按字段键比对原始索引，再核实候选摘要后读取绑定。
+
+| 协议要求 | 映射与反查 | 边界 |
+|---|---|---|
+| TS 24.501 §§8.2.1、8.2.3、8.2.25、9.11.3.10 | 位置 7、8、13 直接映射 LV 或 TLV。C3 分别保留标签、边界、顺序及条件引用。无损规范化后共享一个 C1 ABBA 余量节点。核对 12 个长度与位置组合。 | ABBA 值域委托。可选位置的过程元数据仍属外部。 |
+| §9.11.4.13 和 [QoS 裁决](#a4-repair) | C1 按实际位段读取操作和计数。两处 C6 绑定保留各自的列表宿主。遍历 256 个字节核对列表选择与所选计数。 | 使用修订后的计数规则。没有选中列表不能推出整条规则成功或尾部合法。 |
+
+双向检查根可达性、有序边、构造器和参数。八项变异覆盖孤立 IR、额外槽位、非法索引、顺序改变、绑定丢失、根丢失、两层构造器同时漂移和错误回指。八个槽位只计本次投影。[准入与编译](../../design/schema/compilation-design.zh-CN.md#ld-u)仍需全域带守卫作用域和孤立项核对、受支持出口、恢复、首错及计费前缀保持。样例未证实新增通用能力缺口。原始缺陷、委托值域和不支持分支沿用 A4 裁决。
+
+<a id="compilation-audit"></a>
+
+### RC1 全量声明路径与有限执行对照
+
+沿用[固定输入和局部见证](#phase3-witness)。本轮只补 A5-COMMON-004、A6-COMMON-001/002/009 的结构证据，接收域增量单列于[尾部裁决](#tail-acceptance)。见 `phase3-NAS-RC1` 的 `scope-review.json` 和[检查程序](../../../experiments/poc/phase3/scope_review.py)。
+
+**计数单位。** 按 PB 类型引用从各入口展开，CHOICE 每臂和列表元素类型各计一次。字段路径包含非线缆声明。以路径、所属类型和字段号为键，与共享槽位图从入口反查的多重集比较。核对顺序、真实 oneof、子类型和规则引用。改变字段号、顺序、分组、子索引或规则边，五项负控均被拒绝。图中没有孤立类型或遗漏路径。这里不计物理计划大小，也不假定每条路径可以执行。
+
+| 范围 | RC1 实测 | 裁决 |
+|---|---|---|
+| 461 类型，1,930 字段 | 58 个消息入口到达 435 类型、5,873 条字段路径。另 6 个独立 IE 入口补 26 类型、82 条路径。共 1,839 次类型出现，5,955 条路径。 | 后 26 类型与已存库清单一致。独立入口不能据此变为消息路由。 |
+| 规则与布局 | 消息闭包引用 795 条规则，独立入口新增 38 条。205 个布局、903 步，核对 606 个字段、30 处分组和 24 个长度来源引用。 | 833 条包含出处引用和元数据。引用不授予执行权。 |
+| 条件 | 489 个目标。317 次字段引用含相对 215、具名 102。展开后本层 722、祖先 52、子级 53、同一祖先下其他分支 12，共 839 次。 | 在调用路径上查找最近的适用宿主，拒绝缺失或有歧义的候选。全部找到结构位置。 |
+| 判别来源 | 726 次字段来源含同级 691、祖先 30、内嵌 IEI 5。另有 104 次线缆类型字节。 | 逐路径核对宿主关系。线缆证据不虚构 PB 来源。 |
+
+**读取时机。** 比较两条路径首个分叉处的编码顺序。元数据 27 次在前、11 次在后，均不调度。其余 793 次在前、8 次在后，后者均为发送读取。前者仍须证明守卫成立及值已就绪。后者按 RC1 的实际方向、表达式和布局核对以下 36 组，不复审 M–U1 和 #28 已裁决的协议要求。
+
+| 较晚来源 | 对照 | 调度限制 |
+|---|---|---|
+| RegistrationRequest 与 ControlPlaneServiceRequest 各 1 次 | #28 行 104、120。两个消息各 4 组。仅发送时，容器存在要求类型存在。 | 计量时检查输入存在性。该单向规则不禁止只有类型，也不增加接收缺失错误。 |
+| IPHC 配置 4 次 | §9.11.4.24。4 组验证发送类型与容器同现。类型占值第 4 字节。 | 接收先取得独立值区终点，再定位三字节固定部分后的扩展。不能先读未来容器来决定是否进入。仅剩类型字节时按[尾部裁决](#tail-acceptance)保留类型和容器缺席。 |
+| 独立 EcsAddress 2 次 | §9.11.4.34。8 组核对发送指示块条件，16 组核对已选块中的 EAMI、ESPILI 与两子项的关系。 | 未指定地址时余量交上层。已指定时须先界定地址和空间有效性内容，再由剩余区间识别指示块，按标志分别读子项。缺少指示块不能读取默认标志。 |
+
+**首错和回滚。** A6-COMMON-004/006 的[预算对照](../../../experiments/poc/phase3/charge_cuts.py)沿用 §9.11.4.13 的结构投影。在偏移 0、3 先放一条合法规则，第二条从两种成功候选和七种故障中选取，并在父区外追加有效字节。仅计过滤器访问和规则暂存。逐个检查从零到所需预算再多一步的上限。72 组中 36 次在预计位点拒绝计费、28 次返回原结构错误、8 次完整提交。失败均无部分值，观察终点未越过父区。见 `charge-cuts.json`。
+
+仍须在选定解析器和完整编译链上验证失败原子性、受守卫的可用性、委托、恢复、全部计费事件以及发送计量与写出的一致性。上述有限检查不改变证明状态。
+
+<a id="guarded-review"></a>
+
+### A5–A6 · 守卫、计划反查与恢复
+
+**评审范围。** 沿用[上一轮路径](#compilation-audit)、M–U1 的类型与位归属、[#28 的循环分类](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#cycles-nas)和 A4 已裁决的接收策略。固定输入未变，候选采用下列尾部修订。以下检查使用生成的 RC1 候选。A5-COMMON-004/006 与 A6-COMMON-001/002/004/006/009 的证明状态不变。
+
+**声明双向覆盖。** [声明 IR](../../../experiments/poc/phase3/declaration_image.py)记录类型、真实组、值或子调用、重复、原始 PB 选项和展开参数。按出现顺序保留显式默认、重复下标和扩展身份。计划以整数引用调用和参数。由入口反向还原分组和字段，再与 IR 和输入逐项核对。检查 461 个类型、1,930 个字段、35 个真实组、833 条关联规则和 1,023 处直接规则引用。每个参数位置恰好使用一次。九项负控覆盖两类字段参数、规则内容与引用、守卫、读取表、IR 根、入口与索引。见 `phase3-NAS-RC1/declaration-plan.json`。这里的 IR 表达声明绑定。完整 CoreSyntax 求值、每条恢复出口和可发布 ProfilePlan 仍待验证。
+
+**受守卫读取。** [方向检查](../../../experiments/poc/phase3/directional.py)将 801 次非元数据字段读取和 830 次判别取证分开计入同一张表。1,442 次来源结构在前，104 次直接取线缆类型字节，8 次按发送输入求值。其余 77 次包括 57 次条件读取和 20 次选择器读取，分类如下。方向为 BOTH 的引用只计一次。
+
+| 来源 | 次数 | 启用依据及未取得值时的处置 |
+|---|---:|---|
+| SUCI | 50 | 30 次条件、20 次选择器共用本次身份的格式。仅身份类型 1 启用。不得借用同型祖先的另一实例。 |
+| SOR | 10 | 更新分支和头部位的守卫相同。Registration Accept 有 5 次候选。Registration Complete 的 17 字节上限容不下至少 19 字节的更新，排除另 5 次。 |
+| 显式父级存在 | 9 | RTP 标志 4 次、控制面类型 2 次、原因 2 次、请求类型 1 次。先看对应父级是否保留。缺席或已忽略时停止合取求值。 |
+| 可选载荷类型 | 6 | 注册和控制面各 3 次。先取同次调用的有效键。未决时停止，缺失或被忽略时不做类型化解释。0、13、14 不能通过补集进入普通载荷。另对两个必选载体做相同的键检查。 |
+| ECS | 2 | 已知前缀且已选指示块时才读标志。未指定地址不进入该块。 |
+
+在已列前提下，405 个未启用情形跳过。82 个启用情形在仅有其他实例的值时报告不可用，补入本实例显式零后可取值。可取值不表示值合法。另有 72 次键未决或排除、36 次载荷分支对照。未证明所有先行来源在任意恢复后均可取值。
+
+**历史反例已裁决。** [新候选](#tail-acceptance)在接收时分别保留 IPHC 仅类型和 ECS 显式零指示。发送限制继续生效。
+
+**计费。** [前缀检查](../../../experiments/poc/phase3/prefix_review.py)在[预算合同](../../design/schema/semantic-contracts.zh-CN.md#charge-contract)下比较源路径与索引路径。每条声明路径分别投影接收、计量和写出。只计进入、选臂、一次元素尝试和返回。按事件比较身份、增量、累计值和在用峰值。某维需求从 p 增至 q 时，在其他前提满足时，限制位于 [p,q) 会在此步首次失败。每次用 q−1 回放，同时压低后序维度的额度，核对首个失败维度和未变的已付前缀。17,865 条投影、172,089 个事件、190,482 个阈值区间。五项轨迹变异全部检出，含总费用相同而扣费时机不同的反例。
+
+**7D 组合恢复。** 复用 [A4 的独立结果判定](../../../experiments/poc/phase3/a4_acceptance.py)。在 §8.2.7.54.1 下，从长短两种 02、03、04、含伪标签的未知 46、7E、7F 中取一至三项，组合四种尾部，另测一次父区截断。1,597 组中 620 组在已验证终点交接 4B，976 组上抛，1 组截断停止。按物理出现计数。畸形首项仍占用名次，后项不能替换。观察记录与保留值分别处理。逐维回放 38,677 个拒付阈值，另在 15,990 个动作前逐一注入失败，均不返回部分值。本组未执行 4B 正文或 P07。[P07 增量](#p07-exit)单列。见 `directional.json`。
+
+**剩余责任。** 编译评审方须给出选定解析器的原子拒绝和完整构造器调度。还需覆盖实际重复次数、前瞻与重读、委托预留和核账、诊断存储及任意深度恢复。上述成本是投影单位。静态路径不保证可构造整包。没有证据授权扩大 A4 或启动生产实现。
+
+<a id="tail-acceptance"></a>
+
+### IPHC 与 ECS · 接收边界裁决
+
+**结论。** 沿用 [#28 的存在性分析](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#presence-nas)。旧候选 [6fe9f1d2](https://github.com/odango-chan/jiesheng-codec/commit/6fe9f1d27d4e7a52eadb37670ff8e2b5e64b014d) 的两个双向同现关系过强。修订后的 NAS Profile 在独立定界后保留两种接收形状。发送仍取较窄的可逆子集。这是项目对接收结构的裁决，条文未明确要求所有实现发送或接受这两种形状。
+
+| TS 24.501 V19.6.2 依据 | 接收 | 受限发送 |
+|---|---|---|
+| [§9.11.4.24 图及表](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.24)规定有容器时须有类型，容器最多 251 字节。未给出逆向义务。 | 值长 3 时两项缺席。4 时只保留类型。5–255 时保留类型和其后 1–251 字节。例 `66 04 00 00 01 00` 的末字节是显式类型 0，容器缺席。 | 两项缺席或同时提供。存在的容器限 1–251 字节。显式空串会与仅类型产生同一编码，故拒绝。不得凭空补容器。 |
+| [§9.11.4.34 图 1 与表 1](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.34)分别以 EAMI、ESPILI 决定两个子项，未要求至少一位置位。 | IPv4、IPv6、FQDN 的地址和空间范围已独立定位后，有余量才读指示。例值 `00 C0 00 02 01 00` 末字节为显式零指示。省去末字节表示无指示。 | 保留原有子项同现限制。子项各自符合标志。禁止按缺省零访问缺席指示。 |
+
+ECS 仍是独立 IE。沿用表 1 的位序，保留与图 1 相反的记录。地址 15 上交余量，备用地址忽略整项。空间条件边界不明时不得搜索指示字节。以上不决定委托值域、过程义务或整包拒绝。接收专属结构原样送入受限编码时应失败，禁止静默丢弃字段。
+
+**从声明到检查。** [生成修订](../../../experiments/poc/nas-rc1/profile_delta.py)分别拆分两条条件规则的方向，两个布局去掉共用的尾块守卫，保留各叶字段及顺序。`TRAILER_OCTETS` 在每个叶子进入前取当前游标到独立值终点的差。读取 IPHC 类型后重新求余量。ECS 子项先检查地址及指示存在，再读本实例标志。8 次较晚的字段依赖现均限发送。3 个接收余量测试单独计数。它们不以未来字段为来源。未改固定快照、字段号或通用语法。
+
+[索引计划检查](../../../experiments/poc/phase3/tail_review.py)从实际规则读取谓词。四个 IPHC 位置各覆盖 256 个长度码，共 1,024 次。1,012 个合法长度另查截断和后继隔离。发送覆盖 10 组形状。ECS 核对 32 个地址与余量组合、15 个有效结构和 60 个子项截断。三个旧守卫替换均暴露差异。生成 PB 另查零枚举、空字节串、缺席及存在的全零子消息。见 `directional.json` 的 `tails`。未重新裁决 ROHC、PLMN 内容或空间有效性。
+
+旧候选摘要以 `7e6b6fca` 开头。[首次运行](https://github.com/odango-chan/jiesheng-codec/actions/runs/52905263377)的两次构建一致，旧候选摘要阻止了证据混用。复核后只更新 NAS 生成版摘要。原始 v8 与独立 NEWNAS 摘要未变。
+
+<a id="phase3-exit"></a>
+
+### #7 最终支持范围 · NAS
+
+**技术评审完成，建议按本表验收。** 仅覆盖固定 v8 与对应 RC1 作者版的结构映射、受限准入和代表性计划见证。沿用 [M–U1 与 #28](#phase3-delta)、[表行及规则反查](#a4-closeout)和[原反例裁决](#a4-repair)。业务语义、真实执行及对端互通分别验收。历史表格中的未决状态按原版本保留。
+
+| 范围与依据 | 支持的收发行为 | 排除及停止点 |
+|---|---|---|
+| 入口及字段 | 58 个消息根，另 6 个独立 IE 种子。669 行按原表号、行号和方向定位。#100 仅为接收存储。 | 独立 IE 不自动注册为消息。结构可达不代表任一输入可执行。258 条过程条件仅保留元数据。 |
+| [U1 下限](#a4-delta)与 [#28 出现关系](#tagged-closeout) | 沿用 4、4、5 的位置裁决。第 93–122 项中 27 个 O 只检查发送，3 个 C 按正向触发。 | 不把发送下限用作通用接收错误，不补逆命题。未获授权的过程仍由上层决定。 |
+| [Relay 与 m3](#nas-acceptance) | Relay 位置只取 LV 21–255，共享上限 65535。下行类型 11 发送 m3 需要有效路由 24。接收有效原因 94 时报告未授权。 | 禁止探测 LV-E 或换宽重试。路由缺失、为空或超长不支持发送。原因 94 不能生成路由。对端版次和两类身份抓包后验。 |
+| [恢复](#guarded-review)、[P07](#p07-exit)及[尾部](#tail-acceptance) | 首次物理出现占位。按所属容器决定局部忽略、上抛和后继。7D/01 与 78 分开定界。接收保留 IPHC 仅类型和 ECS 显式零指示。 | 外层终点不可信时停止。不得把接收专属形状静默改写后发送。保留两个 C2 局部检查。 |
+| [委托合同](delegated-structure-inventory.zh-CN.md#phase3-contract)和[两条 INCOMPLETE](incomplete-rule-impact-audit.zh-CN.md#a4-restricted) | 仅交接已知区间。SOR 按选中形状定界。保留已支持的过滤组件和不选 PFPI 的分支。 | 三处 QoS 入口读到未知组件类型即停。修改请求的 Delay Budget 先核对 QFI，再在 PFPI=1 时于过滤列表前停。后者不会再次到达未知组件。两个方向均不消费或测量无界部分。 |
+
+**反查例。** [#28 第 114 项](#routing-delta)和 §5.4.5.3.2–3 共用 `DlNasTransport.additional_information`，分别约束发送出现和过程处置。见 `support.obligations` 的 `#28/114` 与 `5.4.5.3.2-3 / 8.2.11.3`。字段 9 的回指保留两项依据。接收缺 24 不构成该 O 字段的存在性错误。完整查询方法见[统一评审](../README.zh-CN.md#phase3-review)。
+
+**两条 Generic gap 的设计处置。** [候选绑定](#p07-exit)已核对以下 [RC1 检查](../../design/schema/semantic-contracts.zh-CN.md#basis)的局部预期。失败交给所属调用的恢复合同。
+
+- §9.11.3.39 · `R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY` 在同一个 PayloadContainer 的 event_notification、multiple_payloads、payload_content 上检查 AtMostOne。全缺席通过互斥检查，两项存在则失败。C4 仍须按有效类型独立选支。缺失的选择证据不能当作补集命中。
+- §9.11.2.10 · `R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING` 按[既有 AA 方向裁决](nas-framing.zh-CN.md#aa-direction)，接收在局部忽略前取同一容器的线序，发送取发出顺序。对 parameter_type 用 FollowedBy。0040 后须紧接 0070。单独 0070 通过此项，末尾 0040 或中隔其他项失败。禁止推导逆向配对或整包拒绝。
+
+**P03 · Placement 设计见证。** 复用 [§9.11.3.30 的原向量](placement-vectors.json)及 [LadnInformationEntry](../../../examples/NAS/schema/nas_5gmm_ies.proto)。SourceContract 保留 `R-5GMM-LADN-INFORMATION-TAI-TRAILER`、ENTRY-LAYOUT 和两条长度来源。C2 依序调用两个 C3。计划中 #1 定界 #2，#2 实际终点是 #3 的唯一锚点，#3 定界 #4 的 TAI 子调用。两段均只推进一次。原向量的 C8 标注按 RC1 消息调用边解释。
+
+- 从偏移 3 放入 `02 01 61 07 00 00 F1 10 00 00 01`，父区排他终点为 14。#2 占 [4,6)，#3 在 6，#4 占 [7,14)。发送由两段实长派生 02、07。
+- 仅改 07 为 08，拟定终点 15 超过 14。在进入 #4 前失败，不能借用后继。把 #3 锚到字段起点或另加一次尾部推进也应检出。
+
+[局部检查](../../../experiments/poc/phase3/plan_witness.py)在 `phase3-NAS-RC1/plan-witness.json` 的 P03 下单列原始和候选摘要、4 个字段键、5 个局部槽位、IR 回指和八项图变异。偏移 0、3 各检查上述一对向量。父区后另放一个字节，确保越界不能靠缓冲区容量通过。仅验证区间及值长，TAI 调用槽只标明被调类型和精确区间。未执行子正文或实际写出。P07 [另行验证](#p07-exit)。[首次运行](https://github.com/odango-chan/jiesheng-codec/actions/runs/52907343906)误从行内读取基址，已改读向量集的公共属性，未改原向量。
+
+<a id="p07-exit"></a>
+
+### P07 与两条 C2 退出检查 · RC1 增量裁决
+
+**位置决定长度。** TS 24.501 V19.6.2 [§9.11.3.96](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.96) 允许零项。TLV-E 的三字节头包含一个标签及两个长度字节。[固定 v8](../../../examples/NAS/schema/nas_5gmm_ies.proto) 的共享类型允许值长 0–1784，嵌入分支未给位置下限。[RC1 生成修订](../../../experiments/poc/nas-rc1/build.py)只在该分支补齐范围，不改类型、字段身份或固定快照。
+
+| 来源与位置 | 准入及发送 | 接收及过程边界 |
+|---|---|---|
+| Registration Accept [表 8.2.7.54.1.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.7.54.1)、[§8.2.7.54.2](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.7.54.2) | 7D 内的 01 对应 Type6IeContainerEntry 字段 3。总长 15–1787，值长 12–1784。不得发送空列表。 | `01 00 00` 不触发删除。按[§7.7.3.1](https://itecspec.com/3gpp/rel-19/24.501/s/7.7.3.1) 忽略已定界的错误可选项，保留首次出现名次，继续下一项。外层截断不交接。是否应提供有效区域由过程层决定。 |
+| Configuration Update Command [表 8.2.19.1.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.19.1)、[§8.2.19.37](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.19.37) | 78 对应字段 57。总长 3–1787。保留 `78 00 00` 的显式空值。 | [§5.4.4.3](https://itecspec.com/3gpp/rel-19/24.501/s/5.4.4.3) 区分删除与缺席。缺席保留旧信息。Codec 不维护 UE 状态。非空时仍须通过条目语法。 |
+
+**布局。** 依图 9.11.3.96.2 和表内两个子 IE 的编码引用，TAI 长度从 n+1 开始。小标题重复的 m+1 会覆盖 S-NSSAI。每项按 DNN、S-NSSAI 和 TAI 值长 d、s、t 占用 `3+d+s+t` 字节。沿用原长度域，单项外框 12–223 字节。区间只给必要条件。不得据此放行非法子长度、DNN、TAI 内容或未授权的 S-NSSAI。
+
+[原 P07 向量](placement-vectors.json)在基址 0 和 3 各查正反例和全部严格前缀。基址 0 时三个值区间依次为 [1,3)、[4,5)、[6,13)。[两处外框](../../../experiments/poc/phase3/a4_acceptance.py)各查值长 0–1785，共 3,572 次。[计划投影](../../../experiments/poc/phase3/prefix_review.py)另查 18 组，保留原 1,597 组统计。12 组交接 4B，6 组遇 7E 上抛。重复、短值、上限、459 个拒付阈值和 192 次动作回滚结果见 `directional.json` 的 `composite.p07`。
+
+**两条历史 Generic gap。** [检查程序](../../../experiments/poc/phase3/exit_checks.py)从声明计划取规则、槽位和回指，结果见 `directional.json` 的 `exits`。两条均已有通用表达。保留 v8 原判及[局部谓词](#phase3-exit)，不增加通用指令。
+
+- [§9.11.3.39](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.39) 与 [§9.11.3.40](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.40) · 互斥规则可无损映射为 AtMostOne。8 个存在掩码中全缺席通过此项。C4 在同次调用另选唯一成员。四个宿主的 12 个双向守卫，按每处 16 个原码与缺席、忽略、未决三种状态交叉 8 个掩码，共 608 组。192 组无有效键，52 组通过局部联合判定。保留码 0、13、14 不得落入委托补集。
+- [表 9.11.2.10.1 注](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.10) · v8 强制反向配对，属于源缺陷。沿用 RC1 已有修正，仅该具名规则绑定 FollowedBy。接收含中间未知码的线序与发送序列分别核对长度 0–4 的 341 和 121 个局部序列。接收 `40 60 70` 在忽略中间项前已失配。不得跨容器续配。这些是参数类型投影，不能判定空容器合法、应用值有效或整包处置。
+
+**复现。** [首轮](https://github.com/odango-chan/jiesheng-codec/actions/runs/52908533228)两次构建的 201 个工件一致，旧摘要 `bd695b52` 阻止混用。只更新 NAS 候选摘要。[下一轮](https://github.com/odango-chan/jiesheng-codec/actions/runs/52908778314)暴露检查误取固定位宽。修正为读取布局步骤的单字节长度，存在显式位宽时另查一致性。保留 #7 受限范围确认和完整执行验证。

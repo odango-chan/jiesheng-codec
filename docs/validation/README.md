@@ -7,9 +7,35 @@ This directory records how concrete protocol instances and runtime behavior are 
 | Target | Scope | Current location/status |
 |---|---|---|
 | NAS | Pinned Schema mapping, framing facts, rule readiness, protocol conformance evidence | [nas/](nas/README.md) |
-| NEWNAS | Independent Schema-contract and lowering/conformance check | [newnas/](newnas/README.md) · plan not yet populated with results |
+| NEWNAS | Independent Schema-contract and lowering/conformance check | [newnas/](newnas/README.md) · pinned snapshot and v0.5 RC1 candidate checked separately, instance acceptance pending |
 | PFCP | Independent second-protocol inventory and generic reuse/gap analysis | [pfcp/](pfcp/README.md) · not yet started |
 | Runtime | Rust implementation tests, resource behavior, and performance evidence after implementation is authorized | [runtime/](runtime/README.md) · no production runtime yet |
+
+<a id="phase3-review"></a>
+
+## Phase 3 · Final exit review
+
+[Issue #7](https://github.com/odango-chan/jiesheng-codec/issues/7) · [Draft #39](https://github.com/odango-chan/jiesheng-codec/pull/39) · **Recommend acceptance within the listed scope.** All five criteria are met for the NAS and NEWNAS lists below. Acceptance of #7 within those limits awaits confirmation. This does not grant full conformance, independent #10 approval or Owner sign-off.
+
+| Original #7 criterion | Finding | Evidence and remaining action |
+|---|---|---|
+| 1 · Bidirectional wire trace | Met within scope | [NAS](nas/nas-schema-mapping.md#phase3-exit) covers 1,930 fields, 5,955 paths and 833 rules. [NEWNAS](newnas/newnas-schema-mapping.md#phase3-exit) covers 28 fields, 70 paths and 8 local rules. Total 6,025 declaration paths. Retain 488 imports for identity only. |
+| 2 · Unknown options | Met within scope | Each version has separate [raw spans and Python rejection evidence](nas/nas-schema-mapping.md#atomic-snapshot). Reject unclassified options. Never borrow extension definitions across versions. |
+| 3 · Real positive and negative witnesses | Representative coverage met | [ABBA, QoS](nas/nas-schema-mapping.md#phase3-witness) and [AP](newnas/newnas-schema-mapping.md#phase3-witness) witness sharing, conditions, repetition, nesting, lengths, counts and delegation boundaries. [P03](nas/nas-schema-mapping.md#phase3-exit) covers the Placement anchor and failure point. |
+| 4 · Open items and evidence owners | Tracking met | Both instance reviews assign protocol, compilation, delegate and integration responsibilities with limits, evidence and status. External acceptance retains its original status. |
+| 5 · Matrix, gaps and provenance | Deliverables met | Retain [input digests](../../experiments/poc/phase3/pins.json), both mappings and gap tables. #39 links source spans, candidate digests and plan artifacts by commit. Keep original defects distinct from candidate repairs. |
+
+**How to verify.** Follow the [check](../../experiments/poc/phase3/support_scope.py) in the same Actions run. Read `support` in `scope-review.json` from `phase3-NAS-RC1` or `phase3-NEWNAS`. Check the separate fixed and candidate digests first.
+
+1. Start from independent clauses and find send and receive dispositions and sites under `obligations`. NAS also uses `origins` for 669 original coordinates plus receive-only #100 and `rule_origins` for 2,148 existing pairs. NEWNAS preserves each original OI status.
+2. Join owner and field under `fields` to the pinned file, PB number and extension number in `source-spans.json` from `phase3-NAS` or `phase3-NEWNAS`. Compare expanded candidate facts with IR, node, group, arm and parameter indices in `declaration-plan.json`. Resolve rules by `rule_index` in that plan only. Indices cannot cross commits.
+3. Follow calls from plan entries back to every field path. Nested fields inherit a message site or standalone entry. No declaration orphans or missing in-scope backreferences remain. Each profile rejects three mutations involving a wrong parameter, a missing obligation link and a wrong delegate. Count paths, clauses and executions separately. Structural reachability cannot establish runtime availability. Equal inventories cannot rule out shared omissions.
+
+**Review boundary.** Reuse the independently reviewed clauses and counterexamples in M–U1, #28 and #39. Complete only the missing links. This verdict excludes actual execution, delegate semantics and cross-message procedures. Revisit affected items only on version, binding or scope changes or a counterexample.
+
+**Before design sign-off.** #7 checks the design and representative witnesses for A5 admission and both A6 preservation steps. Guard availability, boundaries, error order, recovery, charging and failure atomicity need definite contracts. The 18,075 structural traces and 192,264 refusal thresholds in [NAS](nas/nas-schema-mapping.md#guarded-review) and [NEWNAS](newnas/newnas-schema-mapping.md#guarded-review) support only their projections. #8 PFCP starts after acceptance of #7. Overall sign-off also needs #9 engineering contracts, #10 independent review and explicit Owner acceptance. Early #9 authorization covers only architecture, Value Model and #43 output data model design. Implementation needs separate Owner authorization.
+
+**Later acceptance.** Verify the selected parser, actual compilation and execution, recovery at arbitrary repetition and depth, rereads, delegate reservation and settlement, diagnostics, first error and every budget prefix during implementation. Track A7 Rust and A8 Python under #31. Verify peers, external value domains and procedures during interoperability testing. Revisit affected A4–A6 findings if evidence changes accepted bytes or outcomes.
 
 ## Boundary
 

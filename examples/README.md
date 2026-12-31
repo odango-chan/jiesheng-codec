@@ -18,11 +18,12 @@ These are repository-local snapshots of protocol Schema inputs. They are not flo
 - Source: `odango-chan/ca-schemas`
 - Exact source commit: `b29c833f08218cb7d8f8616739a103a0f014f582`
 - Source directory: `packages/ca/protocol/nas/v1`
-- Custom options, shared 5GMM types, and shared rule registry are copied from the same commit.
+- Custom options, shared 5GMM and 5GSM types, and shared rule registry are copied from the same commit.
 - Schema version: `2.2.0`
 - Protocol baseline: NewNAS 6G UL/DL Cooperation Protocol v0.5
 - Registry generation: v6, 496 rules in the shared registry, including eight NewNAS-specific rules. This is not NAS Registry v8.
-- Included files: `nas_newnas.proto`, its exact common-type dependency, the matching custom options, and the complete v6 rule registry.
+- Included files: `nas_newnas.proto`, both common-type files, the matching custom options and the complete v6 registry.
+- #7 dependency repair, same source revision. The unmodified [5GSM dependency](https://github.com/odango-chan/ca-schemas/blob/b29c833f08218cb7d8f8616739a103a0f014f582/packages/ca/protocol/nas/v1/nas_5gsm_common.proto) has Git blob `84245f49f0a8b0cf03f690d63817e9b6c018f10a`. The only local change to [the upstream entry](https://github.com/odango-chan/ca-schemas/blob/b29c833f08218cb7d8f8616739a103a0f014f582/packages/ca/protocol/nas/v1/nas_newnas.proto) is a direct import of that file. The entry blob changes from `bc47ab713f127986477ccb962677c5d18ed218ca` to `051a620b1b8e6619ea5782c78ffbbb8aec83a119`. Both EPD fields now resolve. No field, enum value, version or rule was rewritten. The descriptor dependency set grows. See [input pins](../experiments/poc/phase3/pins.json) and [the original failure](https://github.com/odango-chan/jiesheng-codec/actions/runs/52878337536/job/163700615783).
 
 ## Isolation
 

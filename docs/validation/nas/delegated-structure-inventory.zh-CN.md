@@ -1,6 +1,6 @@
 # NAS Delegated Structure 清单——Registry v8
 
-**结论：** 已复现源清单；全部 Delegated 规则的字节边界逐项复核仍未完成。
+**范围。** 固定 v8 的历史状态见 §1–8。RC1 的[最终委托合同](#phase3-contract)按位置区分交接、受限和拒绝。
 
 ## 1. 固定来源
 
@@ -46,7 +46,7 @@ SOR Shape 规则现在已经找到确定性的 TS 23.032 V19.0.0 长度映射（
 
 对于两条 `INCOMPLETE` 规则，源文件声明边界未知，需要特殊处理：
 
-- Unknown Packet Filter Component：组件自身宽度未知。只有包含它的 PacketFilter Content Length 能确定无歧义的结束位置时，才能保留 Opaque Tail；否则 fail-closed。
+- Unknown Packet Filter Component：组件自身宽度未知。父区终点不能证明组件终点。受限裁决见 §9。
 - SOR GAD Shape Description：适用的 TS 23.032 Release 19 类型表可以根据当前 Shape Header 推导确定长度。这属于源 Registry 修正和测试任务，不是调用方 Context 需求。
 
 ## 4. 字段引用关联
@@ -109,3 +109,53 @@ SOR Shape 规则现在已经找到确定性的 TS 23.032 V19.0.0 长度映射（
 | TV-1，四处 | ImeisvRequest、Non3gppNwProvidedPolicies、ReleaseAssistanceIndication | 只投影共享字节低四位，显式规定这四位在 bytes 字段中的表示。 |
 
 RAND 使用 `21 FF` 后接另外 15 个值字节时，完整外框为 17 字节。若把 FF 当长度，就会要求 255 字节。TV-1 更改低四位时必须保留高位标签。不能把整个带标签字节交给只处理值的委托方。激活前必须解决冲突。优先使用显式的出现位置边界，适用时使用既有固定宽度。这些情况不要求新增编码格式。评审前保持固定副本不变。
+
+<a id="a4-handoff"></a>
+## 9. #39 · 逐路径核对 RC1 的委托边界
+
+[增量检查](../../../experiments/poc/phase3/a4_delta.py)按宿主和字段反展开 123 个引用。115 个 ID 与 §7 一致。原始委托规则为 113 条 DELEGATED 和 2 条 INCOMPLETE。修订后仅 SOR 形状改变就绪状态和边界已知标志，并固定委托版本。生成版为 114 条 DELEGATED 和 1 条 INCOMPLETE。按 DELEGATED_STRUCTURE 种类统计，排除同状态的布局规则。保留 §8 的分组。以下路径数按[入口和规则](schema-paths-v8.csv)计，每对只走一条原见证。检查每段类型、重复标记和末端绑定。出现一次不能证明所有运行分支都能到达。
+
+| §8 的未决项 | RC1 结果 | 仍须满足 |
+|---|---|---|
+| 19 个长度界定引用 | 135 条路径。检查链上长度字段反向引用本宿主。例：两种 RemoteUeId 都绑定 RemoteUeContext.length_of_remote_ue_id。 | 分支内扣除已消费前缀。ServiceLevelAaParameter 的长度宽度受所选行控制。不可用整条参数的大小代替剩余 FQDN。 |
+| 9 个余量界定引用 | 19 条路径。其中 5 条取条目或数据集终点，13 条有外层消息前缀，1 条需独立 EcsAddress 终点。 | 先验证父区，再扣除前序字段。PayloadContainerEntry 还须扣除控制字节和可选项。 |
+| 独立入口 | 上述 154 对中，消息 150 对，独立 IE 4 对。TimeDuration 另计，无直接消息位置且未声明上下限。 | [§10](#owner-review) 已确认原候选。须有三个可用字节。 |
+| 源中两个不完整引用 | SOR 形状涉及 2 对，未知过滤器组件涉及 4 对。 | 见[分支裁决](incomplete-rule-impact-audit.zh-CN.md#a4-restricted)。使用已有的形状表。不得把未知组件吞至父区末尾。 |
+
+[表 8.2.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.1.1)、[8.2.19](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.19.1)、[8.2.25](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.25.1)、[8.3.2](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.2.1) 和 [8.3.9](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.9.1) 支持六处 TV-3 的固定取值。[8.2.7](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.7.1)、[8.2.10](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.10.1)、[8.2.25](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.25.1) 和 [8.2.30](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.30.1) 支持四处 TV-1。生成版按位置交接。TV-3 每处变化首值字节 256 次，其余字节固定。TV-1 在 bytes 中交接一个高四位为零的八位组，发送拒绝 16–255，按原标签复合。逐处检查错误标签、短父区和后继。八条原始规则均写 LENGTH_DELIMITED。[生成版](../../../experiments/poc/nas-rc1/profile_delta.py)对五条 TV-3 使用 FIXED_OCTETS，对三条 TV-1 使用 NAS 私有的 TV_NIBBLE。每处分别恢复旧长度标志、篡改宽度、添加前缀或更改标签位宽，40 个变异均拒绝。后续值域核对见[§10](#owner-review)。
+
+<a id="owner-review"></a>
+
+## 10. RC1 · 委托版次与有效值域
+
+[版本表](../../../experiments/poc/nas-rc1/editions.py)按规则 ID 关联 §7 清单。Actions 工件中的 `delegates.json` 逐条列出原引用、条款、选定版次或分派类别、边界、宽度及字段路径。依据[第 2 章](https://itecspec.com/3gpp/rel-19/24.501/s/2)固定 22 个对照版次，供复核时重现。换版需重查受影响条款，不保证自动跟随新版。
+
+115 条规则、123 个位置中，62 条补齐版次（60 条 3GPP 主规范和下列两条外部引用）。其中 59 条仅变更版本信息，两条同时修订 TV 边界，一条修订 TimeDuration。115 条的值域仍归各自的委托方。114 条声明边界已知，未知过滤组件仍无独立宽度。[检查程序](../../../experiments/poc/phase3/a4_acceptance.py)将每个位置关联到实际生成字段，拒绝丢失引用、版次漂移和绕过委托，另核对 32 个 IE 的值长范围。范围一致只证明可交接的字节区间。
+
+| 协议依据 | RC1 与验收裁决 |
+| --- | --- |
+| [时长](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.19)、[切片定时器](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.108)与 [TS 24.301 V19.8.0](https://www.etsi.org/deliver/etsi_ts/124300_124399/124301/19.08.00_60/ts_124301v190800p.pdf) §9.9.3.68 | TLV 共五字节，秒数占三字节。独立 TimeDuration 固定 V = 3，切片定时器保持同宽。不得直接取调用方全部余量。 |
+| [信息](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.20)、[配置](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.21)、TS 24.301 §§9.9.3.69–70 和 [Registration Accept](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.7.1) | 3C 消息表总长 3–6，委托规范允许 3–9。一个控制字节，每个存在标志再加三字节。类型与使用位置统一按委托规范取 V 1–7，来源中保留原 1–4。精确形状只有 1、4、7。两种 IE 分别使用位 4/5 和 2/3，逐一核对各 256 种首字节。3C 已定界、缺少标志指定的字段且无合法旧版解释时局部忽略，父区截断则停止，多余字节不使 5C 起点前移（[§11.4.2](https://itecspec.com/3gpp/rel-19/24.007/s/11.4.2)）。形状与过程仍需委托方核验。 |
+| [PSI 2](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.41)、[TS 24.007 §11.2.3.1b](https://itecspec.com/3gpp/rel-19/24.007/s/11.2.3.1b)、[IP 头压缩](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.24) | PSI 保留八位原码，有效域补为 0–15。零表示未分配，超过 15 的码保留。MAX_CID 已把 16 位限制为 1–16383。不得将保留码掩成有效码。 |
+| [TS 24.008 V19.5.0](https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/19.05.00_60/ts_124008v190500p.pdf) §10.5.6.13、[TS 23.003 V19.8.0](https://www.etsi.org/deliver/etsi_ts/123000_123099/123003/19.08.00_60/ts_123003v190800p.pdf) §28.4.2 与 [S-NSSAI](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.8) | 核对 PLMN 六个半字节，仅 MNC 第三位可用 F 填充。同时携带映射 SST 和 SD 时，无关联 SD 保留三字节 FFFFFF。零值和缺席均不能替代此八字节布局中的标记。 |
+| [鉴权响应](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.17)和 [TS 33.501 V19.7.0](https://www.etsi.org/deliver/etsi_ts/133500_133599/133501/19.07.00_60/ts_133501v190700p.pdf) §A.4 | 保留 16 字节 RES* 特化，不能把 EPS 响应的全部长度引入此处。检查不涉及鉴权计算。 |
+
+外部验收需要逐使用位置给出实际委托方、版本及正反向量。[TNAN SSID](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.94) 选用 [IEEE 802.11-2024](https://standards.ieee.org/standard/802_11-2024.html)。TMGI 的号码分配参考 [ITU-T E.212 (06/2024)](https://www.itu.int/rec/T-REC-E.212-202406-I/en) 附录 A，数字打包仍依 TS 24.008。版次记录不能证明 SSID 有效或网络号已分配。应用自定义和按选择器分派的条目需提供实际应用或分支合同。保留明确的 RFC 编号和带年份的 IEEE 引用。已知终点不证明未知值的语义合法。继续执行[受限准入](incomplete-rule-impact-audit.zh-CN.md#a4-restricted)。
+
+<a id="phase3-contract"></a>
+
+## 11. #7 最终委托合同
+
+**交付范围。** 对每次出现，调用方先绑定 Profile 版本、方向、宿主、字段及已选分支。以[原清单](delegated-structure-registry-v8.csv)的规则和字段为键，查同一次构建的 `nas-rc1/delegates.json` 取得来源、版次、条款、责任方、定界方式及宽度。再用 `phase3-NAS-RC1/scope-review.json` 的 `support.handoffs` 和 `support.fields` 找到计划参数与实际引用路径。123 个声明展开为 865 条结构路径，含受限和未必选中的分支。规则、字段与调用路径分开计数。
+
+| 交接类别 | 规则 / 字段 | RC1 收发权限 |
+|---|---|---|
+| standard | 103 / 111 | [§10](#owner-review) 固定 22 个 3GPP 版次和两项外部版本，另保留各 RFC 编号及带年份的 IEEE 身份。按各条实际依赖取子集。只交付已定位的值。码点分配、应用合法性和过程许可留给对应规范责任方。 |
+| application | 4 / 4 | OS 应用 ID、AA 载荷、ECS 上层信息及附加信息只保留有界内容和存在性。应用未指定时不解释含义，不代填发送值。 |
+| selected | 3 / 3 | Payload Container、其多载荷条目及 PCO 单元需保留各自有效选择证据。仅在声明允许时交接不透明值。选择依赖未知或未保留时不得猜测类型或落入普通补集。 |
+| unknown | 4 / 4 | Type 6、ePCO、QoS Flow 和 AA 未知项分别遵守各自接收规则。先核对父区及长度。只在获准位置忽略或保留，不从接收行为推出发送许可。7D 中的 7E/7F 仍须上抛。 |
+| stop | 1 / 1 | 未知包过滤组件无独立值宽度。取得类型后、接触未知内容前返回 Unsupported。不得吞掉父区余量。 |
+
+**准入与失败。** 仅准入与上述受限范围相容的调用。缺少影响定界、分派或错误处置的必需合同，或 Profile、规则、版次和绑定不匹配时，Load 不发布该计划。若仅在运行时选中已标记的不支持分支，执行[受限切点](incomplete-rule-impact-audit.zh-CN.md#a4-restricted)。有界原样交接不要求调用外部解析器。需要语义解释时，必须另有匹配该分支和版本的委托实现。
+
+**游标与预算。** 调用方拥有外框和后继。按[§9](#a4-handoff)给出当前值的精确位段或剩余区间，禁止重复消费标签、共享位或前缀。接收核对终点和返回值，发送核对实长、计量和写出一致。执行委托前预留共享预算，返回时核账。越界、超预算或结果不符不得提交部分结果。局部忽略仅适用已定界且明确授权的协议错误。上述是设计合同，实际委托方、值域向量及资源核账另验。

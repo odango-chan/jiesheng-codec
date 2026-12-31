@@ -7,8 +7,8 @@ from tempfile import TemporaryDirectory
 import subprocess
 import sys
 
-from build import (BASE, CORE, FILES, INCLUDE, LIB, HERE, bindings, dp, expand, protoc,
-                   read, send_sites, types, write)
+from build import (BASE, CORE, FILES, INCLUDE, LIB, HERE, bindings, check_prefixes, dp, expand, protoc,
+                   read, send_sites, shape_binding, types, write)
 
 
 def predicate(row, msg):
@@ -110,6 +110,13 @@ def generated(home, files, lib):
     import nas_common_ies_pb2 as shared
 
     cuts(files, lib, sites, ies)
+    for raw in range(8):
+        identity = ies.FiveGsMobileIdentity()
+        assert not identity.HasField("supi_format")
+        identity.supi_format = raw
+        copy = ies.FiveGsMobileIdentity.FromString(identity.SerializeToString())
+        assert copy.HasField("supi_format") and copy.supi_format == raw
+    print("Python PB: all eight explicit SUPI codes preserved, including zero and RX aliases.")
     reg = mm.RegistrationRequest()
     setattr(reg.five_gs_registration_type, 'for', True)
     assert getattr(reg.five_gs_registration_type, 'for')
@@ -150,7 +157,32 @@ def generated(home, files, lib):
     data.ClearField('number_of_dnn_pairs')
     assert assert_implicit(count, data.number_of_dnn_pairs, len(data.dnn_pairs), 'InvalidCount') == 1
     assert header(root.fields_by_name['message_type'], 86) == 86
-    from nas_5gsm_ies_pb2 import ServiceLevelDeviceId
+    from nas_5gsm_ies_pb2 import ServiceLevelDeviceId, IpHeaderCompressionConfiguration, EcsAddress
+    # Explicit zero enum and present empty submessage must survive PB even
+    # though neither receive-only shape is a permitted restricted send.
+    ip = IpHeaderCompressionConfiguration(max_cid=1)
+    ecs = EcsAddress()
+    ecs.ipv4_address.ipv4_address = bytes.fromhex("c0000201")
+    for obj, name in ((ip, "additional_context_parameters_type"), (ecs, "information_indicators")):
+        absent = obj.SerializeToString()
+        assert not obj.HasField(name)
+        if obj is ip:
+            setattr(obj, name, 0)
+        else:
+            getattr(obj, name).SetInParent()
+        present = obj.SerializeToString()
+        assert absent != present
+        recovered = type(obj).FromString(present)
+        assert recovered.HasField(name) and not type(obj).FromString(absent).HasField(name)
+        if obj is ip:
+            assert not recovered.HasField("additional_context_parameters_container")
+            recovered.additional_context_parameters_container = b""
+            assert recovered.HasField("additional_context_parameters_container")
+            assert recovered.SerializeToString() != present
+        else:
+            assert not recovered.HasField("ecs_authentication_methods")
+            assert not recovered.HasField("ecs_supported_plmns_information_list")
+    print("Tail PB: absent, explicit enum 0, empty bytes and present zero indicators are distinct")
     device = ServiceLevelDeviceId.DESCRIPTOR.fields_by_name['device_id']
     assert device.GetOptions().Extensions[lib.COMPONENT].utf8
     limits = ServiceLevelDeviceId.DESCRIPTOR.GetOptions().Extensions[lib.IE]
@@ -231,11 +263,36 @@ def reference_targets(x, refs, layouts):
                 reference_targets(item, refs, layouts)
 
 
+def delegate_contracts(catalog, lib, rules):
+    from profile_delta import DURATION, UNKNOWN6, editions
+    by_id = {r.id:r.delegated for r in rules if r.HasField("delegated")}
+    if by_id.keys() != editions.OWNERS.keys():
+        raise ValueError("delegate owner set")
+    for key, owner in editions.PIN.items():
+        if by_id[key].specification != owner or not by_id[key].value_domain_delegated:
+            raise ValueError("owner mismatch")
+    if [r.id for r in rules if r.HasField("delegated") and
+            (r.delegated.comprehension_required_iei or r.delegated.unknown_receive_only)] != [UNKNOWN6]:
+        raise ValueError("unknown policy leakage")
+    arm = by_id[UNKNOWN6]
+    if not arm.unknown_receive_only or list(arm.comprehension_required_iei) != [126, 127]:
+        raise ValueError("bad comprehension exception")
+    ies = types(catalog, lib.IE)
+    for name, bounds in (("TimeDuration", (3,3)), ("UnavailabilityConfiguration", (1,7))):
+        ie = ies[".ca.protocol.nas.v1."+name]
+        if (ie.value_min_octets, ie.value_max_octets) != bounds:
+            raise ValueError("delegate IE extent")
+    if (by_id[DURATION].boundary, by_id[DURATION].fixed_octets) != (
+            lib.NAS_DELEGATION_BOUNDARY_FIXED_OCTETS, 3):
+        raise ValueError("duration handoff")
+
+
 def closed(files, lib, canonical):
     catalog = {f.name:f for f in files}
     modules = [f.options.Extensions[lib.MODULE] for f in files if f.options.HasExtension(lib.MODULE)]
     reg, = [m for m in modules if m.rules]
     assert reg.rules_registry_version == 8 and reg.rules == canonical
+    shape_binding(catalog, lib)
     index = bindings(catalog, lib.MODULE)
     owners = {f.package+'.'+m.name:m for f in files if f.options.HasExtension(lib.MODULE)
               for m in f.message_type}
@@ -243,9 +300,14 @@ def closed(files, lib, canonical):
     missing = index.keys() - targets
     if missing:
         raise ValueError('missing condition target '+min(missing))
+    check_prefixes(catalog, lib)
+    delegate_contracts(catalog, lib, reg.rules)
     refs, layouts = [], []
     reference_targets(reg, refs, layouts)
-    assert (len(index),len(refs),len(layouts)) == (489,775,205)
+    # SUCI adds a target and an ancestor read. CP guards and the timerless arm add two references each.
+    # Three direction-specific tail targets. Relative tests do not add absolute references.
+    assert (len(index),len(refs),len(layouts)) == (489,784,205), (len(index),len(refs),len(layouts))
+    assert refs.count('ca.protocol.nas.v1.SuciIdentity.suci_imsi') >= 2
     assert set(refs) <= targets and set(layouts) <= owners.keys()
     assert len(owners) == 461 and len(targets) == 1930
 
@@ -270,13 +332,84 @@ def closures(home, lib):
         assert profile.ROOT in types({f.name:f for f in files}, lib.MESSAGE)
         assert sum(len(f.options.Extensions[lib.MODULE].rules) for f in files) == 833
         closed(files, lib, canonical)
+        if path.stem == 'RelayKeyRequest':
+            catalog = {f.name:f for f in files}
+            edits = 0
+            for name, member in (("RegistrationAccept", "ciphering_key_data"),
+                                 ("PduSessionModificationRequest", "non_3gpp_delay_budget")):
+                d, = [d for f in files for m in f.message_type if m.name == name
+                      for d in m.field if d.name == member]
+                use = d.options.Extensions[lib.O]
+                saved = use.SerializeToString()
+                for k, value in list(use.ListFields()):
+                    if k.name in ("send_min_octets", "send_max_octets", "receive_prefix_octets",
+                                  "list_member", "send_max_items", "receive_keep_items"):
+                        for wrong in (None, value+1 if isinstance(value, int) else "other"):
+                            if wrong is None:
+                                use.ClearField(k.name)
+                            else:
+                                setattr(use, k.name, wrong)
+                            reject(lambda: check_prefixes(catalog, lib))
+                            use.ParseFromString(saved)
+                            edits += 1
+            assert edits == 14
+            for owner, key, old in (("RelayKeyRequestParameters", "value_max_octets", 65536),
+                                    ("CipheringKeyData", "value_min_octets", 31)):
+                m, = [m for f in files for m in f.message_type if m.name == owner]
+                ie = m.options.Extensions[lib.IE]
+                value = getattr(ie, key)
+                setattr(ie, key, old)
+                reject(lambda: check_prefixes(catalog, lib))
+                setattr(ie, key, value)
+            print("14 directional mutations and 2 shared IE rollbacks rejected")
+            for name, member in (("RelayKeyRequest", "relay_key_request_parameters"),
+                                 ("PduSessionEstablishmentAccept", "authorized_qos_rules"),
+                                 ("ServiceLevelAuthenticationCommand", "service_level_aa_container"),
+                                 ("ServiceLevelAuthenticationComplete", "service_level_aa_container")):
+                d, = [d for f in files for m in f.message_type if m.name == name
+                      for d in m.field if d.name == member]
+                use = d.options.Extensions[lib.M]
+                saved = use.SerializeToString()
+                if member == "service_level_aa_container":
+                    use.value_min_octets = 3
+                    reject(lambda: check_prefixes(catalog, lib))
+                    use.ParseFromString(saved)
+                for key, value in (("value_max_octets", 65536), ("format", 6 if use.format == 4 else 4),
+                                   ("length_indicator", 2 if use.format == 4 else 1)):
+                    setattr(use, key, value)
+                    reject(lambda: check_prefixes(catalog, lib))
+                    use.ParseFromString(saved)
+            closed(files, lib, canonical)
+            print('14 prefix mutations rejected: AA minimum, raw maximum, swapped format, wrong LI')
+        if path.stem == 'RegistrationAccept':
+            options = next(f.options for f in files if f.name == 'nas_rules.proto')
+            table = options.Extensions[lib.BOUNDARY]
+            original = table.SerializeToString()
+            for mutation in ('missing', 'wrong_id', 'width', 'extra', 'version', 'points'):
+                if mutation == 'missing':
+                    options.ClearExtension(lib.BOUNDARY)
+                elif mutation == 'wrong_id':
+                    table.rule = 'R-DELEGATED-ABBA'
+                elif mutation == 'width':
+                    table.rows[0].fixed += 1
+                elif mutation == 'extra':
+                    table.rows.add().CopyFrom(table.rows[0])
+                elif mutation == 'version':
+                    table.source = ''
+                else:
+                    table.min_points = 2
+                reject(lambda: closed(files, lib, canonical))
+                table = options.Extensions[lib.BOUNDARY]
+                table.ParseFromString(original)
+            closed(files, lib, canonical)
+            print('GAD admission: missing, wrong ID, width, duplicate, source and count controls rejected')
         if path.stem == 'AuthenticationRequest':
             reject(lambda: closed([f for f in files if f.name != 'nas_5gsm.proto'], lib, canonical))
         if path.stem == 'PduSessionEstablishmentRequest':
             reject(lambda: closed([f for f in files if f.name != 'nas_5gmm.proto'], lib, canonical))
         roots.add(profile.ROOT)
     assert len(roots) == 58
-    print('58 independent entry closures OK')
+    print('58 independent entry closures OK, including four mandatory prefix bindings')
 
 
 def reject(call):
@@ -329,6 +462,13 @@ def edits(home, files, lib, old):
     opt.ClearField('iei')
     reject(observe)
     rules = files['nas_rules.proto'].options.Extensions[lib.MODULE].rules
+    suci = next(r for r in rules if r.id == "R-5GMM-MOBILE-IDENTITY-SUCI-VARIANT")
+    rx, = [b for b in suci.condition.bindings if b.field.field == "suci_imsi" and b.scope == 2]
+    for scope in (1, 3, 0):
+        rx.scope = scope
+        reject(lambda: bindings(files, lib.MODULE))
+    rx.scope = 2
+    bindings(files, lib.MODULE)
     conflict = next(r for r in rules if r.condition.bindings)
     extra = rules.add()
     extra.CopyFrom(conflict)
@@ -369,7 +509,7 @@ message Local { bytes a=1 [(M)={format:V}]; }
 def aggregate(home):
     parts = ['src', 'python', 'profiles']
     paths = [p for key in parts for p in (home/key).rglob('*') if p.suffix in ('.proto','.py','.pb')]
-    paths += [home/key for key in ('sources.json','library-only.json','metrics.json','python.pb')]
+    paths += [home/key for key in ('sources.json','library-only.json','metrics.json','delegates.json','python.pb')]
     return {str(p.relative_to(home).as_posix()):sha256(p.read_bytes()).hexdigest() for p in sorted(paths)}
 
 

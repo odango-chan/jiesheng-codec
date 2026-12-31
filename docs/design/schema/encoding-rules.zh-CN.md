@@ -52,3 +52,7 @@ CHECK 要求本地唯一 ID。PHASE 默认 BOTH。KIND 默认 TEST，带布尔 T
 PFCP 分组 IE 可以使用自身术语，在边界内组合或重复完整子项。内容 13 八位组时，6 和 7 恰好填满，6 和 8 越界，6 和 6 留尾。精确退出后恢复父作用域。ASN.1 SEQUENCE OF 数量不能代替这个跨度。这是从[已验收大纲](../../verification/formal/reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md)提取的扩展性检查，不声称覆盖 PFCP。
 
 **v8 受限终止点**　测量与接收保持相同依赖顺序。在 R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT 依次完成 delay-budget-value、packet-filter-present、qfi-present 和 qfi-block，包括计数、所选子项和必要检查。到 packet-filter-block 才检查守卫。真时在此预扣 Unsupported 退出，止于 packet-filter-list 前。假时继续。两个标志均置位的 00 01 03 若缺 QFI 计数，该故障先发生。在 R-PACKET-FILTER-COMPONENT-ELEMENT 预扣并取得类型八位组（发送时解析所请求分支及码）。选择未知项时先预扣 Unsupported，止于调用 R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT 或测量未知载荷前。缺类型在选择前失败。保持更早错误、预扣失败与回退。不能仅凭就绪标签推导终止点。
+
+**NAS 实例特化。** 在 QosRule，外层按所选计数遍历，完整项内部仍以自身内容长度为界。接收先验证本条规则终点，再在列表结束处一次性记录剩余字节数 T。发送从显式尾字段的存在性测量 T，先检查共享字节两视图一致，再校验派生长度。禁止用待断言的长度推导输入存在性。两方向都在同一快照上检查尾字段，禁止用后继补足。此读数及分支计数下限属于 NAS 规则载荷，仅在[所列位置](../../validation/nas/nas-schema-mapping.zh-CN.md#a4-repair)生效。
+
+**NAS TV 委托。** 标签归使用位置。八位标签之后交接固定宽度的值。TV_NIBBLE 将共享字节的低四位零扩展为一个存储八位组。发送要求相同表示。两种情形均不消费长度前缀。见[使用位置核对](../../validation/nas/delegated-structure-inventory.zh-CN.md#a4-handoff)。

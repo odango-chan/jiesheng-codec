@@ -7,9 +7,35 @@
 | 目标 | 范围 | 当前位置/状态 |
 |---|---|---|
 | NAS | 固定 Schema 映射、外框事实、规则就绪状态和协议符合性证据 | [nas/](nas/README.zh-CN.md) |
-| NEWNAS | 独立 Schema 合同、Lowering 和符合性检查 | [newnas/](newnas/README.zh-CN.md) · 尚无验证结果 |
+| NEWNAS | 独立 Schema 合同、Lowering 和符合性检查 | [newnas/](newnas/README.zh-CN.md) · 固定快照与 v0.5 RC1 候选分开验证，实例验收待定 |
 | PFCP | 独立的第二协议清单及通用能力复用/差异分析 | [pfcp/](pfcp/README.zh-CN.md) · 尚未开始 |
 | Runtime | 获准实施后开展 Rust Runtime 测试、资源行为和性能验证 | [runtime/](runtime/README.zh-CN.md) · 当前没有生产 Runtime |
+
+<a id="phase3-review"></a>
+
+## 第三阶段 · 最终退出评审
+
+[Issue #7](https://github.com/odango-chan/jiesheng-codec/issues/7) · [Draft #39](https://github.com/odango-chan/jiesheng-codec/pull/39) · **建议按限定范围验收。** 五项标准在下述 NAS 和 NEWNAS 清单内满足。范围确认后方可关闭 #7。完整协议符合性、#10 独立评审与 Owner 定稿另行处理。
+
+| #7 原标准 | 判断 | 依据和剩余动作 |
+|---|---|---|
+| 1 · 线缆项双向追踪 | 限定范围满足 | [NAS](nas/nas-schema-mapping.zh-CN.md#phase3-exit) 1,930 个字段、5,955 条路径、833 条规则。[NEWNAS](newnas/newnas-schema-mapping.zh-CN.md#phase3-exit) 28 个字段、70 条路径、8 条专属规则。合计 6,025 条声明路径。488 条导入记录仅保留身份。 |
+| 2 · 未知选项 | 受限满足 | 两个独立版本均有[原始区间与 Python 拒绝证据](nas/nas-schema-mapping.zh-CN.md#atomic-snapshot)。未分类选项拒绝。禁止跨版本借用扩展定义。 |
+| 3 · 真实正反例 | 代表性见证满足 | [ABBA、QoS](nas/nas-schema-mapping.zh-CN.md#phase3-witness) 和 [AP](newnas/newnas-schema-mapping.zh-CN.md#phase3-witness) 已见证共享、条件、重复、嵌套、长度、计数与委托边界。[P03](nas/nas-schema-mapping.zh-CN.md#phase3-exit) 补齐 Placement 锚点和失败位置。 |
+| 4 · 未决项责任与证据 | 满足跟踪要求 | 两份实例评审区分协议、编译、委托及集成责任，列明限制、所需证据和状态。外部验收保留原状态。 |
+| 5 · 矩阵、缺口与来源 | 满足交付要求 | 保留[固定输入摘要](../../experiments/poc/phase3/pins.json)、两份映射及缺口表。#39 按提交关联源区间、候选摘要和计划工件。原始缺陷与候选修正分列。 |
+
+**复核路径。** 按[检查程序](../../experiments/poc/phase3/support_scope.py)读取同一次 Actions 构建的 `phase3-NAS-RC1` 或 `phase3-NEWNAS`，在 `scope-review.json` 查 `support`。先校验固定输入和候选摘要。两者服务于不同阶段。
+
+1. 从独立条文进入 `obligations` 的收发处置及字段。NAS 另以 `origins` 关联 669 个原表坐标及仅接收的 #100，以 `rule_origins` 反查 2,148 对既有关系。NEWNAS 逐项保留 OI 的原始状态。
+2. 以 `fields` 的宿主及字段名匹配固定文件、PB 号与扩展号，回到 `phase3-NAS` 或 `phase3-NEWNAS` 的 `source-spans.json`。对照候选展开事实与 `declaration-plan.json` 中的 IR、节点、组、分支和参数索引。规则按 `rule_index` 查同版计划。不得跨提交复用索引。
+3. 从计划入口沿调用边反查全部字段路径。嵌套字段继承消息位置或独立入口。声明图无孤项，范围内无缺失回指。两套各拒绝错参数、丢失义务回指和错委托三项变异。路径数、条文数、运行次数分开计算。结构图不证明动态可达性，旧清单与新清单相等也不能排除二者共同遗漏的协议要求。
+
+**评审边界。** 本次以 M–U1、#28 和 #39 已审条文及反例为独立依据，仅补关联差集。未把真实执行、委托语义或跨消息过程算作通过。后续只在版本、绑定、支持范围改变或出现反例时复核受影响项。
+
+**设计定稿前。** #7 核对 A5 准入及 A6 两步保持的设计和代表性见证。守卫可用性、边界、错误次序、恢复、计费及失败原子性必须有确定合同。[NAS](nas/nas-schema-mapping.zh-CN.md#guarded-review) 与 [NEWNAS](newnas/newnas-schema-mapping.zh-CN.md#guarded-review) 的 18,075 条结构轨迹和 192,264 个拒付阈值仅支持相应投影。#7 验收后才启动 #8 PFCP。整体定稿还需 #9 工程合同、#10 独立评审和 Owner 明确确认。#9 提前授权仅覆盖架构、Value Model 和 #43 输出数据模型设计。实施另需 Owner 授权。
+
+**后续验收。** 实现阶段验证选定解析器、实际编译和执行、任意重数和嵌套下的恢复、重读、委托预留与核账、诊断、首错及所有预算前缀。按 #31 跟踪 A7 Rust 与 A8 Python。互通阶段验证对端、外部值域和过程。若证据改变已声明的可接受字节或结果，回到受影响的 A4–A6，不能沿用原结论。
 
 ## 职责边界
 
