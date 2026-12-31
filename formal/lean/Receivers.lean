@@ -27,44 +27,108 @@ inductive Route where
   | skip (field : Option Nat) (rule reason : Nat)
   | reject (cause : Error)
 
+/- The path identifies the enclosing instance in this direction.
+   The active key and exact subframe distinguish aliased calls. -/
+structure Stamp where
+  path : List Nat
+  index : Nat
+  field : Nat
+  key : Option Nat
+  body : Nat
+  stop : Nat
+  deriving DecidableEq
+
+inductive Location where
+  | fieldStart
+  | unconsumed
+  | atExit
+  deriving DecidableEq
+
+structure LocalEvent where
+  issued : Stamp
+  source : Nat
+  reason : Nat
+  location : Location
+
+inductive BodyFault where
+  | terminal (detail : Error)
+  | localSyntax (event : LocalEvent) (detail : Error)
+
+structure Signature where
+  field : Nat
+  source : Nat
+  reason : Nat
+  code : Nat
+  location : Location
+  deriving DecidableEq
+
 structure Policy where
+  path : List Nat
   known : Option Nat → Option Nat
   unknown : Nat → Option Nat → Route
   limit : Nat → Nat
   excess : Nat → Option (Nat × Nat)
   excessCode : Nat → Nat
-  localRules : List (Nat × Nat × Nat)
+  localRules : List (Signature × Nat)
 
-def lookup (f reason : Nat) : List (Nat × Nat × Nat) → Option Nat
+def stamp (policy : Policy) (i f : Nat) (h : Header) : Stamp :=
+  ⟨policy.path,i,f,h.key,h.body,h.stop⟩
+
+def signature (f : Nat) (e : LocalEvent) (code : Nat) : Signature :=
+  ⟨f,e.source,e.reason,code,e.location⟩
+
+def lookup (key : Signature) : List (Signature × Nat) → Option Nat
   | [] => none
-  | (g,r,id) :: rows => if f = g ∧ reason = r then some id else lookup f reason rows
+  | (other,id) :: rows => if key = other then some id else lookup key rows
 
-theorem listed (f reason id : Nat) (rows : List (Nat × Nat × Nat))
-    (hit : lookup f reason rows = some id) : (f,reason,id) ∈ rows := by
+theorem listed (key : Signature) (id : Nat) (rows : List (Signature × Nat))
+    (hit : lookup key rows = some id) : (key,id) ∈ rows := by
   induction rows with
   | nil => contradiction
   | cons row rows ih =>
-    obtain ⟨g,r,k⟩ := row
+    obtain ⟨other,k⟩ := row
     rw [lookup] at hit
     split at hit
     · rename_i same
-      obtain ⟨rfl,rfl⟩ := same
+      subst other
       obtain rfl := Option.some.inj hit
       simp
     · exact List.mem_cons_of_mem _ (ih hit)
 
-/- Even a mislabelled precharge refusal, missing frame, truncation,
-   bad endpoint or invariant fault is never caught. Child codes use a
-   scoped syntax origin and still need the explicit site table. -/
-def permission (policy : Policy) (f reason : Nat) : Error → Option Nat
-  | .child _ _ => lookup f reason policy.localRules
+/- Only a registered exit diagnostic may name the exclusive end.
+   Child sites still justify the precise offending field start or
+   first unconsumed bit. System errors never enter the syntax table. -/
+def located (h : Header) (kind : Location) (pos : Nat) : Bool :=
+  match kind with
+  | .atExit => decide (pos = h.stop)
+  | _ => decide (h.body ≤ pos ∧ pos < h.stop)
+
+def permission (policy : Policy) (i f : Nat) (h : Header) (e : LocalEvent) :
+    Error → Option Nat
+  | .child pos code =>
+    if e.issued = stamp policy i f h ∧ located h e.location pos = true then
+      lookup (signature f e code) policy.localRules
+    else none
   | _ => none
 
-theorem syntax_only (policy : Policy) (f reason rule : Nat) (d : Error)
-    (ok : permission policy f reason d = some rule) :
-    (∃ p code, d = .child p code) ∧ (f,reason,rule) ∈ policy.localRules := by
-  cases d <;> simp [permission] at ok
-  exact ⟨⟨_,_,rfl⟩,listed _ _ _ _ ok⟩
+def Authorized (policy : Policy) (i f : Nat) (h : Header) (e : LocalEvent)
+    (d : Error) (rule : Nat) : Prop :=
+  e.issued = stamp policy i f h ∧ ∃ pos code, d = .child pos code ∧
+    ((h.body ≤ pos ∧ pos < h.stop ∧ e.location ≠ .atExit) ∨
+      (pos = h.stop ∧ e.location = .atExit)) ∧
+    (signature f e code,rule) ∈ policy.localRules
+
+theorem syntax_only (policy : Policy) (i f : Nat) (h : Header) (e : LocalEvent)
+    (d : Error) (rule : Nat) (ok : permission policy i f h e d = some rule) :
+    Authorized policy i f h e d rule := by
+  cases d <;> rw [permission] at ok <;> try contradiction
+  rename_i pos code
+  split at ok
+  · rename_i guardOk
+    refine ⟨guardOk.1,pos,code,rfl,?_,listed _ _ _ ok⟩
+    have place := guardOk.2
+    cases loc : e.location <;> simp [located,loc] at place ⊢ <;> exact place
+  · contradiction
 
 variable {V A X Y D : Type}
 
@@ -146,7 +210,7 @@ structure Site (V A : Type) where
   header : Nat → Nat → Nat → A → Program Header
   inspect : Nat → Nat → Header → Prefixes.Event
   body : Nat → Nat → Header → A →
-    Funding.Program (Nat × V × A) (Recovery.Fault Error)
+    Funding.Program (Nat × V × A) BodyFault
   evidence : Nat → Item V → Prefixes.Event
   zeroCode : Nat
 
@@ -160,16 +224,16 @@ def skip (site : Site V A) (i p : Nat) (h : Header) (f : Option Nat)
   else .reject (.child p site.zeroCode)
 
 def afterBody (site : Site V A) (i p f : Nat) (h : Header) (a : A) :
-    Except (Recovery.Fault Error) (Nat × V × A) → Program (Receipt V A)
+    Except BodyFault (Nat × V × A) → Program (Receipt V A)
   | .ok (q,v,b) =>
     if q = h.stop then record site i ⟨some f,h.key,p,q,.keep v⟩ b
     else .reject (.trailing q)
   | .error (.terminal d) => .reject d
   | .error (.localSyntax reason d) =>
-    match permission site.policy f reason d with
+    match permission site.policy i f h reason d with
     | none => .reject d
     | some rule =>
-      if p < h.stop then skip site i p h (some f) rule reason a else .reject d
+      if p < h.stop then skip site i p h (some f) rule reason.reason a else .reject d
 
 def dispatch (site : Site V A) (i p : Nat) (h : Header) (a : A) :
     Route → Program (Receipt V A)
@@ -211,22 +275,22 @@ theorem terminal (site : Site V A) (i p f : Nat) (h : Header) (a : A) (d : Error
   simp [dispatch,follow_ref,bad,afterBody,Funding.reference]
 
 theorem local_recovery (site : Site V A) (i p f : Nat) (h : Header) (a : A) (d : Error)
-    (reason : Nat)
+    (reason : LocalEvent)
     (bad : (Funding.reference (site.body i f h a)).2 = .error (.localSyntax reason d))
     (r : Receipt V A) (recover :
       (Funding.reference (dispatch site i p h a (.select f))).2 = .ok r) :
-    ∃ rule, (f,reason,rule) ∈ site.policy.localRules ∧ p < h.stop ∧
-      r.item = ⟨some f,h.key,p,h.stop,.skip rule reason⟩ ∧ r.facts = a ∧
+    ∃ rule, Authorized site.policy i f h reason d rule ∧ p < h.stop ∧
+      r.item = ⟨some f,h.key,p,h.stop,.skip rule reason.reason⟩ ∧ r.facts = a ∧
       (Funding.reference (dispatch site i p h a (.select f))).1 =
         (Funding.reference (site.body i f h a)).1 ++ [site.evidence i r.item] := by
-  cases hit : permission site.policy f reason d with
+  cases hit : permission site.policy i f h reason d with
   | none => simp [dispatch,follow_ref,bad,afterBody,hit,Funding.reference] at recover
   | some rule =>
     by_cases pos : p < h.stop
-    · have eq : (⟨⟨some f,h.key,p,h.stop,.skip rule reason⟩,a⟩ : Receipt V A) = r := by
+    · have eq : (⟨⟨some f,h.key,p,h.stop,.skip rule reason.reason⟩,a⟩ : Receipt V A) = r := by
         simpa [dispatch,follow_ref,bad,afterBody,hit,pos,skip,record,Funding.reference] using recover
       subst r
-      refine ⟨rule,(syntax_only _ _ _ _ _ hit).2,pos,rfl,rfl,?_⟩
+      refine ⟨rule,syntax_only _ _ _ _ _ _ _ hit,pos,rfl,rfl,?_⟩
       simp [dispatch,follow_ref,bad,afterBody,hit,pos,skip,record,Funding.reference]
     · simp [dispatch,follow_ref,bad,afterBody,hit,pos,Funding.reference] at recover
 
@@ -322,8 +386,8 @@ inductive Effect (site : Site V A) (i p : Nat) (h : Header) (a : A) :
       Effect site i p h a (.select f) ⟨⟨some f,h.key,p,h.stop,.keep v⟩,b⟩
   | recover {f reason d rule} :
       (Funding.reference (site.body i f h a)).2 = .error (.localSyntax reason d) →
-      permission site.policy f reason d = some rule → p < h.stop →
-      Effect site i p h a (.select f) ⟨⟨some f,h.key,p,h.stop,.skip rule reason⟩,a⟩
+      permission site.policy i f h reason d = some rule → p < h.stop →
+      Effect site i p h a (.select f) ⟨⟨some f,h.key,p,h.stop,.skip rule reason.reason⟩,a⟩
 
 theorem effect_iff (site : Site V A) (i p : Nat) (h : Header) (a : A)
     (route : Route) (r : Receipt V A) :
@@ -355,7 +419,7 @@ theorem effect_iff (site : Site V A) (i p : Nat) (h : Header) (a : A)
           rw [terminal _ _ _ _ _ _ _ result] at ok
           contradiction
         | localSyntax reason d =>
-          cases hit : permission site.policy f reason d with
+          cases hit : permission site.policy i f h reason d with
           | none => simp [dispatch,follow_ref,result,afterBody,hit,Funding.reference] at ok
           | some rule =>
             by_cases hp : p < h.stop
@@ -583,5 +647,65 @@ theorem failed_count (lim : Vector) (site : Site V A) (suffix a n i : Nat)
             by rw [List.length_cons]; omega,?_⟩
           rw [List.length_cons,show i + (paid.length+1) = i+1+paid.length by omega]
           exact unpaid
+
+theorem outside_rejected (site : Site V A) (i p f : Nat) (h : Header) (a : A)
+    (event : LocalEvent) (pos code : Nat) (bad : h.stop < pos)
+    (fault : (Funding.reference (site.body i f h a)).2 =
+      .error (.localSyntax event (.child pos code))) :
+    Funding.reference (dispatch site i p h a (.select f)) =
+      ((Funding.reference (site.body i f h a)).1,.error (.child pos code)) := by
+  have none : permission site.policy i f h event (.child pos code) = Option.none := by
+    cases e : permission site.policy i f h event (.child pos code) with
+    | none => rfl
+    | some rule =>
+      obtain ⟨_,u,c,eq,loc,_⟩ := syntax_only _ _ _ _ _ _ _ e
+      obtain ⟨rfl,rfl⟩ := Dynamic.Fault.child.inj eq
+      omega
+  simp [dispatch,follow_ref,fault,afterBody,none,Funding.reference]
+
+/- A paid inspection followed by a precisely identified event. The
+   frame and rule table are fixed independently of the reported cause. -/
+def sampleHeader : Header := ⟨some 1,0,8,none⟩
+
+def samplePolicy : Policy where
+  path := [5]
+  known _ := some 2
+  unknown p _ := .reject (.child p 11)
+  limit _ := 1
+  excess _ := none
+  excessCode _ := 12
+  localRules := [(⟨2,41,7,123,.fieldStart⟩,13),(⟨2,43,7,124,.atExit⟩,14)]
+
+def sampleEvent : LocalEvent :=
+  ⟨stamp samplePolicy 0 2 sampleHeader,41,7,.fieldStart⟩
+
+def sampleSite (e : LocalEvent) (pos code : Nat) : Site Nat Nat where
+  policy := samplePolicy
+  header _ _ _ _ := .accept sampleHeader
+  inspect _ p _ := ⟨p,zero,zero,Dynamic.fee (.boundary p)⟩
+  body _ _ _ _ := .reject (.localSyntax e (.child pos code))
+  evidence _ x := ⟨x.start,zero,zero,Dynamic.fee (.boundary x.start)⟩
+  zeroCode := 15
+
+theorem scoped_controls :
+    let check := permission samplePolicy 0 2 sampleHeader
+    let stale := {sampleEvent with issued := {sampleEvent.issued with index := 1}}
+    let atEnd := {sampleEvent with source := 43, location := Location.atExit}
+    check sampleEvent (.child 99 123) = none ∧
+    check sampleEvent (.child 8 123) = none ∧
+    check sampleEvent (.child 0 99) = none ∧
+    check {sampleEvent with source := 42} (.child 0 123) = none ∧
+    check stale (.child 0 123) = none ∧
+    check sampleEvent (.denied 0 .steps) = none ∧
+    check sampleEvent (.child 0 123) = some 13 ∧
+    check atEnd (.child 8 124) = some 14 ∧
+    check atEnd (.child 7 124) = none := by decide
+
+theorem outside_control :
+    let s : State (Store Nat Nat) Book := ⟨0,8,⟨[],0⟩,initial⟩
+    let run := runOne (fun _ => 2) (sampleSite sampleEvent 99 123) 0 s
+    Transaction.publish run = .error (.child 99 123) ∧
+      (Transaction.spent run).current .steps = 1 ∧ (unwind s run).staged = s.staged :=
+  ⟨rfl,rfl,rfl⟩
 
 end Receivers
