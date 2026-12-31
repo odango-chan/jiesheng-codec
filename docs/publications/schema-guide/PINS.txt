@@ -1,0 +1,20 @@
+Publication base and branch point:
+7a735abf5101b7697dfbc9a0894f085fdfcf49d1
+
+Language V1 freeze:
+324353811ead75630206fa61f230cd9049f1f6ea
+
+#7/#39 restricted NAS acceptance:
+a3561bf5e01bfa77fcb71779a4722d547c0aeb0c
+
+Publication governance:
+9db1eaffd852e8167213223cb20b388e1d3dcca5
+
+#54 final reviewed candidate:
+d81f0d287369b4aff1db3630acdd64aa3c27ec20
+
+LaTeX v1.5 theme source:
+ca37b3e7852258c8ec4e16432fc5b0bbcca28a77
+
+PPT v0.9 reference:
+94f053d1a6b6909e30dd362fc9f92ac35fff4088
