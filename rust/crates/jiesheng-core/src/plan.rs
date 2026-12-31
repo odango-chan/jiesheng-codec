@@ -12,10 +12,10 @@ use crate::descriptor::{
 };
 use crate::error::{Code, Phase};
 use crate::ir::{
-    BitStringSpec, CheckOperand, CheckTest, CheckedIr, CheckedMessage, CheckedNode, ChoiceArm,
-    ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr, GuardSpec, InlineChoiceSpec, OctetStringSpec,
-    PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, RepeatTermination, RepeatedScalarSpec,
-    ScalarConstraint, SequenceTail, TableChoiceArm, TableChoiceSpec,
+    BitStringSpec, BoolExpr, CheckOperand, CheckTest, CheckedIr, CheckedMessage, CheckedNode,
+    ChoiceArm, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr, GuardSpec, InlineChoiceSpec,
+    OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, RepeatTermination,
+    RepeatedScalarSpec, ScalarConstraint, SequenceTail, TableChoiceArm, TableChoiceSpec,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -3097,24 +3097,8 @@ fn lower_guard(
         receive_value,
         scalar_fields,
     )?;
-    let send = flatten_guard_tree(send_tree).ok_or_else(|| {
-        plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            format!("{}.WHEN", contract_field.full_name),
-        )
-    })?;
-    let receive = flatten_guard_tree(receive_tree).ok_or_else(|| {
-        plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            format!("{}.WHEN", contract_field.full_name),
-        )
-    })?;
+    let send = guard_expr_from_tree(send_tree);
+    let receive = guard_expr_from_tree(receive_tree);
     Ok(Some(GuardSpec { send, receive }))
 }
 
@@ -3459,6 +3443,33 @@ fn flatten_check_tree(tree: ParsedCheckExpr) -> Option<ExitCheckOp> {
     }
 }
 
+fn parsed_bool_expr(tree: ParsedCheckExpr) -> BoolExpr {
+    match tree {
+        ParsedCheckExpr::Test(test) => BoolExpr::Comparison(test),
+        ParsedCheckExpr::Not(child) => BoolExpr::Not(Box::new(parsed_bool_expr(*child))),
+        ParsedCheckExpr::Or(children) => {
+            BoolExpr::Or(children.into_iter().map(parsed_bool_expr).collect())
+        }
+        ParsedCheckExpr::And(children) => {
+            BoolExpr::And(children.into_iter().map(parsed_bool_expr).collect())
+        }
+    }
+}
+
+fn check_expr_from_tree(tree: ParsedCheckExpr) -> ExitCheckOp {
+    match flatten_check_tree(tree.clone()) {
+        Some(op) => op,
+        None => ExitCheckOp::General(Box::new(parsed_bool_expr(tree))),
+    }
+}
+
+fn guard_expr_from_tree(tree: ParsedCheckExpr) -> GuardExpr {
+    match flatten_guard_tree(tree.clone()) {
+        Some(expr) => expr,
+        None => GuardExpr::General(Box::new(parsed_bool_expr(tree))),
+    }
+}
+
 fn flatten_guard_tree(tree: ParsedCheckExpr) -> Option<GuardExpr> {
     match flatten_check_tree(tree)? {
         ExitCheckOp::Comparison(test) => Some(GuardExpr::Comparison(test)),
@@ -3467,7 +3478,8 @@ fn flatten_guard_tree(tree: ParsedCheckExpr) -> Option<GuardExpr> {
         ExitCheckOp::Not(test) => Some(GuardExpr::Not(test)),
         ExitCheckOp::AtMostOne(_)
         | ExitCheckOp::FollowedBy { .. }
-        | ExitCheckOp::AdjacentPairs { .. } => None,
+        | ExitCheckOp::AdjacentPairs { .. }
+        | ExitCheckOp::General(_) => None,
     }
 }
 
@@ -3672,15 +3684,7 @@ fn lower_checks(
                 };
                 let tree =
                     parse_check_tree(artifact, budget, contract_message, test, scalar_fields)?;
-                flatten_check_tree(tree).ok_or_else(|| {
-                    plan_error(
-                        artifact,
-                        budget,
-                        Phase::Lower,
-                        Code::UnsupportedRequiredConstruct,
-                        path.clone(),
-                    )
-                })?
+                check_expr_from_tree(tree)
             }
             1 => {
                 if a_value.is_some()

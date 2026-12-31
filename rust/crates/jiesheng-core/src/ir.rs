@@ -139,6 +139,15 @@ pub enum GuardExpr {
     Or(Vec<CheckTest>),
     And(Vec<CheckTest>),
     Not(CheckTest),
+    General(Box<BoolExpr>),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum BoolExpr {
+    Comparison(Box<CheckTest>),
+    Or(Vec<BoolExpr>),
+    And(Vec<BoolExpr>),
+    Not(Box<BoolExpr>),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -177,6 +186,7 @@ pub enum ExitCheckOp {
     Or(Vec<CheckTest>),
     And(Vec<CheckTest>),
     Not(CheckTest),
+    General(Box<BoolExpr>),
     AtMostOne(Vec<crate::value::FieldId>),
     FollowedBy {
         list: crate::value::FieldId,

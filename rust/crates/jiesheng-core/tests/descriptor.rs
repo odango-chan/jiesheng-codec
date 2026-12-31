@@ -6352,3 +6352,156 @@ fn c5_less_than_guard_controls_presence_in_both_directions() {
     assert_eq!(encoded.bytes, vec![0x24, 0x42]);
     assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 27);
 }
+
+fn mixed_check_source() -> &'static str {
+    r#"syntax = "proto3";
+package pmix;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmix.Mixed" };
+message Mixed {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = {
+    ID: "mix" TEST_EXPR: {
+      OP: AND
+      ARG: { OP: OR
+        ARG: { OP: EQ ARG: { REF: "a" } ARG: { U: 1 } }
+        ARG: { OP: EQ ARG: { REF: "b" } ARG: { U: 2 } }
+      }
+      ARG: { OP: EQ ARG: { REF: "c" } ARG: { U: 3 } }
+    }
+  };
+  uint32 a = 1 [(codec.BITS) = 8];
+  uint32 b = 2 [(codec.BITS) = 8];
+  uint32 c = 3 [(codec.BITS) = 8];
+}
+"#
+}
+
+fn mixed_guard_scalar_source() -> &'static str {
+    r#"syntax = "proto3";
+package pmg;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmg.MixedGuard" };
+message MixedGuard {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 1 [(codec.BITS) = 3, (codec.LAYOUT).GROUP_BITS = 8];
+  uint32 flags = 2 [(codec.BITS) = 5];
+  optional uint32 extra = 3 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: AND
+      ARG: { OP: OR
+        ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } }
+        ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+      }
+      ARG: { OP: EQ ARG: { REF: "kind" } ARG: { U: 1 } }
+    }
+    RECEIVE: { OP: AND
+      ARG: { OP: OR
+        ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } }
+        ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+      }
+      ARG: { OP: EQ ARG: { REF: "kind" } ARG: { U: 1 } }
+    }
+  }];
+  uint32 tail = 4 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c2_mixed_boolean_tree_short_circuits_with_exact_charging() {
+    let (bytes, plan) = authoring_plan(mixed_check_source());
+    let message = plan.contract.message("pmix.Mixed").unwrap();
+    let (a, b, c) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[1, 0, 3], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 35);
+
+    let decoded = decode_plan(&plan, &[2, 2, 3], limits).unwrap();
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 37);
+
+    let error = decode_plan(&plan, &[2, 1, 3], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.path, "pmix.Mixed.CHECK[mix]");
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 35);
+
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::uint(8, 1).unwrap());
+    input.insert(b, Value::uint(8, 0).unwrap());
+    input.insert(c, Value::uint(8, 3).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![1, 0, 3]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 35);
+
+    let mut bad = EncodeInput::new();
+    bad.insert(a, Value::uint(8, 2).unwrap());
+    bad.insert(b, Value::uint(8, 1).unwrap());
+    bad.insert(c, Value::uint(8, 3).unwrap());
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 35);
+}
+
+#[test]
+fn c5_mixed_boolean_guard_controls_presence_and_short_circuits() {
+    let (bytes, plan) = authoring_plan(mixed_guard_scalar_source());
+    let message = plan.contract.message("pmg.MixedGuard").unwrap();
+    let (kind, flags, extra, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x23, 0x00, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(extra),
+        Some(&Presence::Present(Value::uint(8, 0).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 38);
+
+    let decoded = decode_plan(&plan, &[0x24, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(extra), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 29);
+
+    let decoded = decode_plan(&plan, &[0x01, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(extra), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 31);
+
+    let mut present = EncodeInput::new();
+    present.insert(kind, Value::uint(3, 1).unwrap());
+    present.insert(flags, Value::uint(5, 3).unwrap());
+    present.insert(extra, Value::uint(8, 0).unwrap());
+    present.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &present, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x23, 0x00, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 38);
+
+    let mut absent = EncodeInput::new();
+    absent.insert(kind, Value::uint(3, 1).unwrap());
+    absent.insert(flags, Value::uint(5, 4).unwrap());
+    absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x24, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 29);
+}

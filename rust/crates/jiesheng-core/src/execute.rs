@@ -13,8 +13,8 @@ use crate::budget::{Budget, Limits};
 use crate::call::{CallStart, CallState, EventSite};
 use crate::error::{Code, Diagnostic, Operation, Phase};
 use crate::ir::{
-    CheckOperand, CheckTest, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr, PrimitiveType,
-    RepeatTermination, RepeatedScalarSpec, ScalarConstraint, SequenceTail,
+    BoolExpr, CheckOperand, CheckTest, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr,
+    PrimitiveType, RepeatTermination, RepeatedScalarSpec, ScalarConstraint, SequenceTail,
 };
 use crate::plan::{NodeId, PlanNode, ProfilePlan};
 use crate::value::{FieldId, FieldMap, Presence, Value};
@@ -238,6 +238,7 @@ fn decode_guard_expr<'root, 'p>(
             };
             Ok(passed)
         }
+        GuardExpr::General(expr) => decode_bool_expr(call, site, expr, fields),
         GuardExpr::Or(tests) => {
             for test in tests {
                 charge_check_test(call, site, test)?;
@@ -302,6 +303,7 @@ fn encode_guard_expr<'root, 'p>(
             };
             Ok(passed)
         }
+        GuardExpr::General(expr) => encode_bool_expr(call, site, expr, values, bit),
         GuardExpr::Or(tests) => {
             for test in tests {
                 charge_check_test(call, site, test)?;
@@ -343,6 +345,80 @@ fn decode_check_test(test: &CheckTest, fields: &FieldMap) -> Option<bool> {
         ComparisonOp::Eq => left == right,
         ComparisonOp::Lt => left < right,
     })
+}
+
+fn decode_bool_expr<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    site: EventSite<'p>,
+    expr: &BoolExpr,
+    fields: &FieldMap,
+) -> Result<bool, ExecError> {
+    match expr {
+        BoolExpr::Comparison(test) => {
+            charge_check_test(call, site, test)?;
+            let Some(passed) = decode_check_test(test, fields) else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidConditionState,
+                    Some(call.cursor_pos()),
+                ));
+            };
+            Ok(passed)
+        }
+        BoolExpr::Or(children) => {
+            for child in children {
+                if decode_bool_expr(call, site, child, fields)? {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+        BoolExpr::And(children) => {
+            for child in children {
+                if !decode_bool_expr(call, site, child, fields)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        BoolExpr::Not(child) => Ok(!decode_bool_expr(call, site, child, fields)?),
+    }
+}
+
+fn encode_bool_expr<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    site: EventSite<'p>,
+    expr: &BoolExpr,
+    values: &BTreeMap<FieldId, Value>,
+    bit: BitOffset,
+) -> Result<bool, ExecError> {
+    match expr {
+        BoolExpr::Comparison(test) => {
+            charge_check_test(call, site, test)?;
+            let Some(passed) = encode_check_test(test, values) else {
+                return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
+            };
+            Ok(passed)
+        }
+        BoolExpr::Or(children) => {
+            for child in children {
+                if encode_bool_expr(call, site, child, values, bit)? {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+        BoolExpr::And(children) => {
+            for child in children {
+                if !encode_bool_expr(call, site, child, values, bit)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        BoolExpr::Not(child) => Ok(!encode_bool_expr(call, site, child, values, bit)?),
+    }
 }
 
 fn encode_check_test(test: &CheckTest, values: &BTreeMap<FieldId, Value>) -> Option<bool> {
@@ -1791,6 +1867,16 @@ fn decode_node<'p, 'root>(
                             ));
                         };
                         if passed {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(call.cursor_pos()),
+                            ));
+                        }
+                    }
+                    ExitCheckOp::General(expr) => {
+                        if !decode_bool_expr(call, site, expr, fields)? {
                             return Err(fail(
                                 call,
                                 &site,
@@ -3455,6 +3541,12 @@ fn encode_node<'p, 'root>(
                                 Code::InvalidConditionState,
                                 Some(BitOffset(*offset)),
                             ));
+                        }
+                    }
+                    ExitCheckOp::General(expr) => {
+                        let bit = BitOffset(*offset);
+                        if !encode_bool_expr(call, site, expr, values, bit)? {
+                            return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
                         }
                     }
                     ExitCheckOp::AtMostOne(slots) => {
