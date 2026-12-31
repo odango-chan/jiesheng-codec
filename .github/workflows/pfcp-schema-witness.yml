@@ -12,6 +12,16 @@ on:
 permissions:
   contents: read
 jobs:
+  source-fingerprint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record independent edition fingerprint without retaining the standard
+        run: |
+          curl -fsSL --max-time 60 --retry 2 -o "$RUNNER_TEMP/standard.pdf" 'https://www.etsi.org/deliver/etsi_ts/129200_129299/129244/19.05.00_60/ts_129244v190500p.pdf'
+          file "$RUNNER_TEMP/standard.pdf"
+          sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+          pdftotext -f 1 -l 1 "$RUNNER_TEMP/standard.pdf" - | grep -F '19.5.0'
+          sha256sum "$RUNNER_TEMP/standard.pdf"
   descriptors:
     runs-on: ubuntu-latest
     steps:
