@@ -126,6 +126,24 @@ theorem path_sound {env : Env} {f id : Nat} {ks : List Nat}
     | nil => simp [descend] at ih
     | cons => simp [descend, h, e, ih]
 
+theorem path_complete (env : Env) (f : Nat) (ks : List Nat) (id : Nat)
+    (h : descend env f ks = some id) : Path env f ks id := by
+  induction ks generalizing f with
+  | nil => simp [descend] at h
+  | cons k ks ih =>
+    cases ks with
+    | nil => exact .last h
+    | cons j rest =>
+      cases e : step env f k with
+      | none => simp [descend, e] at h
+      | some mid =>
+        cases edge : env.child mid with
+        | none => simp [descend, e, edge] at h
+        | some next =>
+          apply Path.more e edge
+          apply ih
+          simpa [descend, e, edge] using h
+
 theorem path_unique {env : Env} {f i j : Nat} {ks : List Nat}
     (a : Path env f ks i) (b : Path env f ks j) : i = j :=
   Option.some.inj ((path_sound a).symm.trans (path_sound b))

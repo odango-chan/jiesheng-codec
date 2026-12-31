@@ -84,4 +84,15 @@ theorem octet_owner (fs : List FieldRange) (cover : Covers fs 8)
   ⟨segment_has_unique_owner fs 8 cover disjoint i.val i.isLt,
    go_byte_mask_sets_selected_bit b i x, go_byte_mask_preserves_other_bits b i j x diff⟩
 
+/- C1 adjacent 3 + 5 bits. Check the actual wire in both directions. -/
+theorem shared_octet_controls :
+    let blank := List.replicate 8 false
+    let packed := [true,false,true,false,false,false,true,true]
+    (do
+      let (after, p) ← emit blank 0 3 8 5
+      emit after p 5 8 3) = some (packed,8) ∧
+    takeField packed 0 3 8 = some ([true,false,true],3) ∧
+    takeField packed 3 5 8 = some ([false,false,false,true,true],8) ∧
+    emit blank 0 3 8 8 = none ∧ takeField packed 3 5 7 = none := by decide
+
 end Wire

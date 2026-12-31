@@ -81,8 +81,8 @@ theorem exact_handoff (p bound cap q : Nat) (body tail : List Nat)
   · have e := (walk_exact bound p body bound hp).mpr ⟨by omega, h.symm⟩
     simp [nested, e, h, walk_exact cap bound tail q hc]
   · have bad : walk bound p body ≠ some bound := by
-      rw [walk_exact bound p body bound hp]
-      omega
+      intro success
+      exact h ((walk_exact bound p body bound hp).mp success).2.symm
     cases e : walk bound p body with
     | none => simp [nested, e, h]
     | some r =>
@@ -99,5 +99,17 @@ theorem bounded_sequence (p prior inc scale len cap bound q : Nat) (body tail : 
   obtain ⟨he,ht,hq⟩ := (exact_handoff _ _ _ _ _ _ hp hc).mp ok
   have agree := (length_bridge p prior inc body.sum scale len cap hi hr hu).mp (he.symm ▸ frame)
   exact ⟨agree.2, by omega, by omega⟩
+
+/- Included octet belongs to the parent. Body underfill cannot hand control
+   to a sibling. Empty Exact success does not imply positive progress. -/
+theorem frame_controls :
+    decodeEnd 8 8 8 8 2 24 = some 16 ∧
+    decodeEnd 8 8 9 8 2 24 = none ∧
+    decodeEnd 8 8 8 8 2 15 = none ∧
+    measure 8 7 8 = none ∧
+    nested 8 16 24 [3,0,5] [8] = some 24 ∧
+    nested 8 16 24 [7] [8] = none ∧
+    nested 8 16 24 [9] [] = none ∧
+    nested 8 8 8 [] [] = some 8 := by decide
 
 end Frames
