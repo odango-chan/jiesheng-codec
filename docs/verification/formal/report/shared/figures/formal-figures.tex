@@ -651,8 +651,8 @@
   \node[rsmark,anchor=west] at (2,84)
     {\JSL{从 $L=3,n=1$ 推广到任意 $n,L$}{From $L=3,n=1$ to arbitrary $n,L$}};
   \node[rstiny,anchor=west] at (2,76)
-    {\JSL{仅画固定操作码、固定尾部规则下的一个分支；$n\ge0$。}%
-      {One fixed-opcode, fixed-tail branch only; $n\ge0$.}};
+    {\JSL{仅画固定操作码 5、已核对尾部表下的算术区域；$n\ge0$。}%
+      {Fixed opcode 5 and reviewed tail table: arithmetic region only; $n\ge0$.}};
 
   % Six octets on the left, each 10 mm wide.
   \foreach \i/\v/\fc in {0/01/jsyuebai,1/00/jssuzhi,2/03/jssuzhi,3/0xA1/white,4/03/jszhuqing!30,5/09/jsyuebai}
@@ -670,13 +670,15 @@
   % Prefix invariant and remaining work.
   \node[rstiny,anchor=north] at (62,50)
     {\JSL{正文终点 $3+L=6$}{body end $3+L=6$}};
-  \node[rssoft,text width=61mm,align=left,font=\fontsize{8.2bp}{10.2bp}\selectfont] at (34,30)
-    {\JSL{对 $0\le i\le n$，先证明空间、再推进：}{For $0\le i\le n$, check space before advancing:}\\[1pt]
-     $p_i=4+\sum_{j=1}^{i}w_j=4+i$\\
-     \JSL{$\text{剩余项数}=n-i$}{$\text{remaining items}=n-i$}\\
-     \JSL{$\text{剩余必需字节}=r_i$}{$\text{remaining required bytes}=r_i$}\\
-     {\footnotesize \JSL{每一轮都须 $p_i+r_i\le 3+L$；失败时不得越过父区域读取。}%
-       {Each step needs $p_i+r_i\le 3+L$; on failure no read beyond the parent region.}}};
+  \node[rssoft,text width=62mm,align=left,font=\fontsize{8.2bp}{10.2bp}\selectfont] at (34,30)
+    {\JSL{对 $0\le i\le n$，先查空间、再推进：}{For $0\le i\le n$, check space, then advance:}\\[1pt]
+     \JSL{$p_i=4+i$；剩余项数 $n-i$ 项}{$p_i=4+i$; remaining items $n-i$}\\
+     $r_i=(n-i)+t$\\
+     \JSL{P-only：$t=1\Rightarrow r_i=n-i+1$，且 $r_n=1$}%
+       {P-only: $t=1\Rightarrow r_i=n-i+1$, and $r_n=1$}\\
+     $4+i+(n-i)+1\le 3+L\Rightarrow n\le L-2$\\
+     \JSL{$R=L-1-n$；$R\ge1$ 只保空间，$R=1\Leftrightarrow L=n+2$}%
+       {$R=L-1-n$; $R\ge1$ only gives space; $R=1\Leftrightarrow L=n+2$}};
 
   % (L,n) feasibility plane on the right, separated from the byte axis.
   \draw[rsline] (80,20) -- (128,20);
@@ -691,7 +693,6 @@
   \draw[jszheshi,line width=.75pt] (86,26) -- (128,68);
   \draw[jshaiqing,line width=.75pt] (92,20) -- (128,56);
   \fill[jshaiqing!15] (92,20) -- (128,20) -- (128,56) -- cycle;
-  \fill[jszheshi!14] (92,32) -- (128,68) -- (128,56) -- (92,20) -- cycle;
   \node[rstiny,anchor=east,text=jschenzhe] at (126,64) {$n=L-1$};
   \node[rstiny,anchor=east,text=jshaiqing] at (126,52) {$n=L-2$};
   \fill[jschenzhe] (104,32) circle (1.2pt);
@@ -699,9 +700,11 @@
     {\JSL{\QCfour{}：$L=3,n=1$}{\QCfour{}: $L=3,n=1$}};
   % Region legend under the plane.
   \fill[jshaiqing!15] (80,11) rectangle (86,15);
-  \node[rstiny,anchor=west] at (87,13) {\JSL{列表后仍可留 $\mathrm{Prio}$}{room for $\mathrm{Prio}$}};
-  \fill[jszheshi!14] (110,11) rectangle (116,15);
-  \node[rstiny,anchor=west] at (117,13) {\JSL{列表占满正文}{list fills body}};
+  \node[rstiny,anchor=west] at (87,13) {\JSL{$R\ge1$：按尾部规则}{$R\ge1$: tail rule}};
+  \draw[jszheshi,line width=.75pt] (110,13) -- (116,13);
+  \node[rstiny,anchor=west] at (117,13) {\JSL{$R=0$：无尾部}{$R=0$: no tail}};
+  \node[rstiny,anchor=west,text width=68mm,align=left] at (68,6)
+    {\JSL{$R=1$ 的边界是 $n=L-2$；$R>1$ 的额外字节须另证}{$R=1$ boundary: $n=L-2$; $R>1$ needs a separate proof.}};
 \end{tikzpicture}}
 
 \newcommand{\FigQosTree}{%
@@ -710,14 +713,14 @@
     {\JSL{\QCfour{} 所在族的条件分区：每个叶子都要有证明或明确未决}%
       {Conditional partition for the \QCfour{} family: every leaf needs a proof or a pending mark}};
   \node[rstiny,anchor=west,text width=138mm,align=left] at (2,86)
-    {\JSL{$L$：正文长度；$n$：列表计数；$r=L-1-n$：读满列表后的剩余正文；$H_{\mathrm{QC}}^{\mathrm{fam}}$ 的尾部规则按表分支，$H_{\mathrm{QC}}^{\mathrm{P}}$ 是其中 $r=1$ 的 P-only 示范分支。}%
-      {$L$: body length; $n$: list count; $r=L-1-n$: body left after the list; $H_{\mathrm{QC}}^{\mathrm{fam}}$ branches on table-determined tails, and $H_{\mathrm{QC}}^{\mathrm{P}}$ is its $r=1$ P-only demonstration branch.}};
+    {\JSL{$L$：正文长度；$n$：列表计数；$R=L-1-n$：读满列表后的实际剩余正文；$H_{\mathrm{QC}}^{\mathrm{fam}}$ 的尾部规则按表分支，$H_{\mathrm{QC}}^{\mathrm{P}}$ 是其中 $R=1$ 的 P-only 示范分支。}%
+      {$L$: body length; $n$: list count; $R=L-1-n$: actual body left after the list; $H_{\mathrm{QC}}^{\mathrm{fam}}$ branches on table-determined tails, and $H_{\mathrm{QC}}^{\mathrm{P}}$ is its $R=1$ P-only demonstration branch.}};
 
   \node[rsfocus,text width=43mm] (root) at (30,73)
     {\JSL{$H_{\mathrm{QC}}^{\mathrm{fam}}$：固定版本、过程、角色与接收方向；外框完整；操作码 5；尾部规则按表核对}%
       {$H_{\mathrm{QC}}^{\mathrm{fam}}$: fixed version, procedure, role, receive direction; complete frame; opcode 5; tail rule reviewed from the table}};
   \node[rsmain,text width=34mm] (suff) at (108,63)
-    {\JSL{$L\ge1$ 且 $0\le n\le L-1$：空间足够}{$L\ge1$ and $0\le n\le L-1$: space fits}};
+    {\JSL{$L\ge1$ 且 $0\le n\le L-1$：列表装得下}{$L\ge1$ and $0\le n\le L-1$: list fits}};
   \node[rsmain,text width=27mm] (l1) at (22,50)
     {\JSL{$L<1$ 或控制字节不可读}{$L<1$ or control byte unreadable}\\
      {\footnotesize \JSL{读取前拒绝}{reject before reading}}};
@@ -725,11 +728,11 @@
     {\JSL{$L\ge1$ 且 $n>L-1$}{$L\ge1$ and $n>L-1$}\\
      {\footnotesize \JSL{第 $n$ 项前拒绝}{reject before item $n$}}};
   \node[rsmain,text width=27mm] (l3) at (88,41)
-    {\JSL{$r=0$：列表后无尾部}{$r=0$: no tail}\\
+    {\JSL{$R=0$：列表后无尾部}{$R=0$: no tail}\\
      {\footnotesize \JSL{按表处理}{follow the table}}};
   \node[rsfocus,text width=27mm] (l4) at (123,41)
-    {\JSL{$r\ge1$：按表读尾部}{$r\ge1$: tail by table}\\
-     {\footnotesize \JSL{$r=1$：末字节为 $\mathrm{Prio}$}{$r=1$: last octet is $\mathrm{Prio}$}}};
+    {\JSL{$R\ge1$：按表读尾部}{$R\ge1$: tail by table}\\
+     {\footnotesize \JSL{P-only：$R=1\Rightarrow\mathrm{Prio}$}{P-only: $R=1\Rightarrow\mathrm{Prio}$}}};
 
   % Rejection branches leave the root and terminate; accepted inputs branch only from the guard.
   \draw[rsarrow] (30,65) -- (22,57);
@@ -740,8 +743,8 @@
 
   % The concrete QC-04 P-only point.
   \node[rssoft,text width=46mm] (qc) at (107,19)
-    {\JSL{\QCfour{} 的示范点是 $n=1,L=3,r=1$：列表停在 5，$\mathrm{Prio}$ 从 5 读，终点 6。}%
-      {The \QCfour{} demonstration point is $n=1,L=3,r=1$: list ends at 5, $\mathrm{Prio}$ starts at 5, end 6.}};
+    {\JSL{\QCfour{} 的示范点是 $n=1,L=3,R=1$：列表停在 5，$\mathrm{Prio}$ 从 5 读，终点 6。}%
+      {The \QCfour{} demonstration point is $n=1,L=3,R=1$: list ends at 5, $\mathrm{Prio}$ starts at 5, end 6.}};
   \draw[rsdash] (l4.south) -- (107,30) -- (qc.north);
 
   \node[draw=jschenzhe,fill=jsyuebai,dashed,text width=45mm,

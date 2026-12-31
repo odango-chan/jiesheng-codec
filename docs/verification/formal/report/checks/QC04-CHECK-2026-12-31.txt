@@ -1,0 +1,83 @@
+COMMAND: python3 docs/verification/formal/report/checks/check_qc04.py
+ENVIRONMENT: Python 3.14.4 on linux
+SCOPE: arithmetic and branch instances only; no protocol conformance proof
+
+CASE  L=3, n=1, t=1  QC-04; R=1
+  i=0: p_i=4, r_i=2, p_i+r_i=6, body_end=6
+  i=1: p_i=5, r_i=1, p_i+r_i=6, body_end=6
+  R=L-1-n=1, n<=L-2=True, R==1=True
+PASS  (L,n)=(3,1): r_0=2 and r_1=1
+PASS  (3,1): both prefix sums equal body end 6
+PASS  (3,1): R=1 and L=n+2
+PASS  (3,1): old r_i=1 counterexample at i=0
+
+CASE  L=4, n=2, t=1  n=L-2 boundary; r_1=2 catches the old constant-1 formula
+  i=0: p_i=4, r_i=3, p_i+r_i=7, body_end=7
+  i=1: p_i=5, r_i=2, p_i+r_i=7, body_end=7
+  i=2: p_i=6, r_i=1, p_i+r_i=7, body_end=7
+  R=L-1-n=1, n<=L-2=True, R==1=True
+PASS  (4,2): r_0=3, r_1=2, r_2=1
+PASS  (4,2): i=1 gives 5+2=7 at body end
+PASS  (4,2): R=1
+PASS  (4,2): old r_i=1 counterexample at i=1
+
+CASE  L=4, n=1, t=1  space holds, but actual remainder is two bytes
+  i=0: p_i=4, r_i=2, p_i+r_i=6, body_end=7
+  i=1: p_i=5, r_i=1, p_i+r_i=6, body_end=7
+  R=L-1-n=2, n<=L-2=True, R==1=False
+PASS  (4,1): n<=L-2 holds while R=2
+PASS  (4,1): R==1 fails; extra tail byte is not disposed of by the inequality
+PASS  (4,1): prefix sums are 6<=7
+PASS  (4,1): body end is 7, leaving offsets 5 and 6 after the list
+
+CASE  L=2, n=1, t=1  insufficient list+tail space
+  i=0: p_i=4, r_i=2, p_i+r_i=6, body_end=5
+  i=1: p_i=5, r_i=1, p_i+r_i=6, body_end=5
+  R=L-1-n=0, n<=L-2=False, R==1=False
+PASS  (2,1): n<=L-2 fails
+PASS  (2,1): p_0+r_0 exceeds body end
+
+CASE  L=1, n=0, t=1  no room even for the required tail byte
+  i=0: p_i=4, r_i=1, p_i+r_i=5, body_end=4
+  R=L-1-n=0, n<=L-2=False, R==1=False
+PASS  (1,0): n<=L-2 fails
+PASS  (1,0): p_0+r_0 exceeds body end
+
+CASE  L=2, n=0, t=1  zero count, exact one tail byte arithmetically
+  i=0: p_i=4, r_i=1, p_i+r_i=5, body_end=5
+  R=L-1-n=1, n<=L-2=True, R==1=True
+PASS  (2,0): zero items, R=1
+
+CASE  L=3, n=0, t=1  zero count, two tail bytes
+  i=0: p_i=4, r_i=1, p_i+r_i=5, body_end=6
+  R=L-1-n=2, n<=L-2=True, R==1=False
+PASS  (3,0): space holds, R=2
+
+CASE  L=17, n=15, t=1  number-field count upper boundary, R=1
+  i=0: p_i=4, r_i=16, p_i+r_i=20, body_end=20
+  i=1: p_i=5, r_i=15, p_i+r_i=20, body_end=20
+  i=2: p_i=6, r_i=14, p_i+r_i=20, body_end=20
+  i=3: p_i=7, r_i=13, p_i+r_i=20, body_end=20
+  i=4: p_i=8, r_i=12, p_i+r_i=20, body_end=20
+  i=5: p_i=9, r_i=11, p_i+r_i=20, body_end=20
+  i=6: p_i=10, r_i=10, p_i+r_i=20, body_end=20
+  i=7: p_i=11, r_i=9, p_i+r_i=20, body_end=20
+  i=8: p_i=12, r_i=8, p_i+r_i=20, body_end=20
+  i=9: p_i=13, r_i=7, p_i+r_i=20, body_end=20
+  i=10: p_i=14, r_i=6, p_i+r_i=20, body_end=20
+  i=11: p_i=15, r_i=5, p_i+r_i=20, body_end=20
+  i=12: p_i=16, r_i=4, p_i+r_i=20, body_end=20
+  i=13: p_i=17, r_i=3, p_i+r_i=20, body_end=20
+  i=14: p_i=18, r_i=2, p_i+r_i=20, body_end=20
+  i=15: p_i=19, r_i=1, p_i+r_i=20, body_end=20
+  R=L-1-n=1, n<=L-2=True, R==1=True
+PASS  (17,15): n=15, n=L-2
+PASS  (17,15): R=1
+
+PASS  exhaustive arithmetic over 0<=n<=15, 1<=L<=48: 768 (L,n) pairs; p_i+r_i=n+5 and the stated equivalences hold
+
+SCOPE  Arithmetic/branch instances only.
+SCOPE  Protocol reachability, A0 tail premises, A1 Allow and A4 conformance are not tested.
+SCOPE  Zero-count and upper-bound cases are arithmetic examples unless separately established.
+RESULT: PASS
+EXIT: 0

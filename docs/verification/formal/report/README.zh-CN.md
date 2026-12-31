@@ -1,6 +1,6 @@
 # 形式化验证报告：从报文到证明
 
-[English notes](README.md) · [中文 PDF](out/jiesheng-codec-formal-verification.zh-CN.pdf) · [英文 PDF](out/jiesheng-codec-formal-verification.en.pdf) · [第四轮质量检查记录](QA-2026-12-31-round4.zh-CN.md) · [一页总览](overview/README.zh-CN.md)
+[English notes](README.md) · [中文 PDF](out/jiesheng-codec-formal-verification.zh-CN.pdf) · [英文 PDF](out/jiesheng-codec-formal-verification.en.pdf) · [第五轮质量检查记录](QA-2026-12-31-round5.zh-CN.md) · [第四轮质量检查记录](QA-2026-12-31-round4.zh-CN.md) · [一页总览](overview/README.zh-CN.md)
 
 **状态：** 1.0 版，供审阅的技术报告。本报告解释已接受的 A0–A8 证明方法及其边界，不新增证明，也不改变证明状态。
 
@@ -19,6 +19,7 @@
 | `overview/` | 一页 16:9 证明思路总览的 TikZ 源码、矢量 PDF、PPTX、十分钟讲稿、英文图文对应与后续完整 PPT 章节规划 |
 | `QA-2026-12-31.md`、`QA-2026-12-31.zh-CN.md` | 构建、PDF、逐页检查、双语一致性及评审处理记录 |
 | `QA-2026-12-31-round4.md`、`QA-2026-12-31-round4.zh-CN.md` | 第四轮整改的最终验证、逐页检查、独立评审与 CI 记录 |
+| `QA-2026-12-31-round5.md`、`QA-2026-12-31-round5.zh-CN.md` | 第五轮整改：QC-04 数学纠正、单页重设计、三版对比、独立评审与最终 CI 记录 |
 | `reviews/` | 独立评审报告与最终处理摘要 |
 
 ## 来源与权威依据

@@ -1,203 +1,193 @@
 #!/usr/bin/env python3
-"""Build the 16:9 proof-overview PDF and PPTX from one content definition.
+"""Build the fifth-round 16:9 proof overview PDF and editable PPTX.
 
-The PDF is a single vector TikZ page in the Jiesheng presentation theme.
-The PPTX uses native editable text boxes and shapes on the same 960 x 540 bp
-canvas, so the two outputs can be compared element by element.
+The single scene definition below is rendered twice: as a vector TikZ page
+compiled with XeLaTeX, and as native editable PowerPoint shapes and text on
+the same 960 x 540 bp canvas.  The two renderings share geometry and content;
+only the typography backend differs.
 """
 
 from __future__ import annotations
 
 import shutil
 import subprocess
-import sys
+from dataclasses import dataclass, field
 from pathlib import Path
-
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"
 TEX = HERE / "overview.tex"
 PDF = OUT / "jiesheng-proof-overview.zh-CN.pdf"
 PPTX = OUT / "jiesheng-proof-overview.zh-CN.pptx"
+NOTES_ZH_FILE = HERE / "speaker-notes.zh-CN.md"
+
+TITLE = "如何证明结绳 Codec 在指定范围内符合 NAS 协议？"
+SUBTITLE = (
+    "同一份 Schema S · 两次合成 · 从协议要求到实际交付 ｜ "
+    "主例 QC-04：01 00 03 0xA1 03 09（H_QC^P 局部片段）"
+)
 
 COLORS = {
     "jscangdai": "344F4A",
-    "jshaiqing": "225D75",
+    "jszhuqing": "789581",
     "jszheshi": "B47A55",
-    "jssmoke": "5C6C65",
-    "jsqinghui": "D5DCD3",
-    "jssuzhi": "FAF9F3",
+    "jsmose": "292E2B",
     "jsyuebai": "F3F1E8",
-    "jsshenzhu": "496D57",
+    "jsqingci": "A5B9A5",
+    "jszhusha": "B94E43",
+    "jssuzhi": "FAF9F3",
+    "jsqinghui": "D5DCD3",
     "jswhite": "FFFFFF",
+    "jssmoke": "5C6C65",
+    "jshaiqing": "225D75",
+    "jsshenzhu": "496D57",
+    "jschenzhe": "915531",
+    "jsshilan": "48789C",
+    "jssonglv": "22604C",
 }
 
-SLIDE = {
-    "title": "一份声明，两次合成：如何证明 Schema 在指定范围内符合 NAS",
-    "subtitle": "主例 QC-04：01 00 03 0xA1 03 09 ｜ 固定 H_QC 的局部片段，不是整条 QoS Rules、NAS 或产品证明",
-    "meta": "结绳 01 · Issue #37 · 2026-12-31",
-    "columns": [
-        {
-            "num": "1",
-            "accent": "jshaiqing",
-            "title": "独立协议规格",
-            "subtitle": "A0–A1 · 先固定 Γ，再看候选 S",
-            "rail": "条文 → A0 要求 → A1 输入划分 → Allow_Γ",
-            "rail_tex": r"条文 $\rightarrow$ A0 要求 $\rightarrow$ A1 输入划分 $\rightarrow$ Allow$_\Gamma$",
-            "items": [
-                (
-                    r"$\Gamma$ 先于 $S$ 固定：版本、过程、角色、入口、方向与例外。",
-                    "Γ 先于 S 固定：版本、过程、角色、入口、方向与例外。",
-                ),
-                (
-                    r"$U_\Gamma(d)$ 含 $I_\Gamma(d)$、有据排除、规范未定与未决；$I_\Gamma(d)=J_\Gamma(d)\uplus B_r(d)$。",
-                    "U_Γ(d) 含 I_Γ(d)、有据排除、规范未定与未决；I_Γ(d)=J_Γ(d)⊎B_r(d)。",
-                ),
-                (
-                    r"对 $u\in I_\Gamma(d)$：$\operatorname{Allow}_\Gamma=\bigcap\operatorname{Allowed}_i\ne\varnothing$；QC-04 的 $H_{\mathrm{QC}}^{\mathrm{P}}$ 只允许 $y^\star$。",
-                    "对 u∈I_Γ(d)：Allow_Γ=∩ Allowed_i≠∅；QC-04 的 H_QC^P 只允许 y*。",
-                ),
-            ],
-            "status": "A0 人工证据 · A1 待证",
-        },
-        {
-            "num": "2",
-            "accent": "jsshenzhu",
-            "title": "声明解释与结构组合",
-            "subtitle": "A2–A3 · 同一语言版本 L，对同一份 S",
-            "rail": "s → SourceContract → 构造合同",
-            "rail_tex": r"$s$ $\rightarrow$ SourceContract $\rightarrow$ 构造合同",
-            "items": [
-                (
-                    r"A2：合法写法有唯一解释；A3：构造器给出入口、全部出口、边界、失败与资源。",
-                    "A2：合法写法有唯一解释；A3：构造器给出入口、全部出口、边界、失败与资源。",
-                ),
-                (
-                    r"结构归纳 + 良基 $\mu$：局部合同与子项 $C_0$ 推出父项 $C_0$，覆盖任意有限消息。",
-                    "结构归纳 + 良基 μ：局部合同与子项 C_0 推出父项 C_0，覆盖任意有限消息。",
-                ),
-                (
-                    r"QC-04：$p_i=4+i$，剩 $n-i$ 项，保留 $r_i$；P-only 分支 $r_i=1$，先查空间再读。",
-                    "QC-04：p_i=4+i，剩 n−i 项，保留 r_i；P-only 分支 r_i=1，先查空间再读。",
-                ),
-            ],
-            "status": "S* 为条件模型 · A2–A3 待证",
-        },
-        {
-            "num": "3",
-            "accent": "jszheshi",
-            "title": "第一次合成：A4",
-            "subtitle": "同一个 S、Γ、M、π、方向与输入域",
-            "rail": "u → M → {v} → Out_S → π → Allow_Γ",
-            "rail_tex": r"$u$ $\rightarrow$ $M$ $\rightarrow$ $\{v\}$ $\rightarrow$ $Out_S$ $\rightarrow$ $\pi$ $\rightarrow$ Allow$_\Gamma$",
-            "items": [
-                (
-                    r"Conforms 三条：$M(d,u)\ne\varnothing$；$\forall v\in M$，$\operatorname{Out}_S(d,v)\ne\varnothing$；$\forall v\in M$，$\pi[\operatorname{Out}]\subseteq\operatorname{Allow}_\Gamma$。",
-                    "Conforms 三条：M(d,u)≠∅；∀v∈M，Out_S(d,v)≠∅；∀v∈M，π[Out]⊆Allow_Γ。",
-                ),
-                (
-                    r"$F(S)=\operatorname{WF}\land\operatorname{MapOK}\land\operatorname{Reverse}$\\$\land\forall d,u\ \operatorname{Conforms}$；结果包含仅第三条，V1 歧义纪律为外部前提。",
-                    "F(S)=WF ∧ MapOK ∧ Reverse ∧ ∀d,u Conforms；结果包含仅第三条，V1 歧义纪律为外部前提。",
-                ),
-                (
-                    r"QC-04 示范：$S^\star$ 按计数停止 $\Rightarrow o^\star$ 获准；$S_{\mathrm{end}}$ 把 09 收作第二项 $\Rightarrow$ 第三条失败。",
-                    "QC-04 示范：S* 按计数停止 ⇒ o* 获准；S_end 把 09 收作第二项 ⇒ 第三条失败。",
-                ),
-            ],
-            "status": "单输入示范成立 · 全域 F(S) 待证",
-        },
-        {
-            "num": "4",
-            "accent": "jscangdai",
-            "title": "工具链保持与交付",
-            "subtitle": "A5–A8 · 同一 S 到真实制品",
-            "rail": "S → 工件 → IR → Plan → Rust → wheel",
-            "rail_tex": r"$S$ $\rightarrow$ 工件 $\rightarrow$ IR $\rightarrow$ Plan $\rightarrow$ Rust $\rightarrow$ wheel",
-            "items": [
-                (
-                    r"A5 读同一 $S$：接受得不变量计划，或按规定拒绝且不发布半份计划；A6 双向保持全部可观察行为。",
-                    "A5 读同一 S：接受得不变量计划，或按规定拒绝且不发布半份计划；A6 双向保持全部可观察行为。",
-                ),
-                (
-                    r"A7 固定修订、配置、$\sigma$、$e$、$Q$：精化计划并保留首次拒付与回退；A8 要求 Python/FFI/wheel 同一构建。",
-                    "A7 固定修订、配置、σ、e、Q：精化计划并保留首次拒付与回退；A8 要求 Python/FFI/wheel 同一构建。",
-                ),
-                (
-                    r"依赖：A2/A3 $\rightarrow$ A5，A3 $\rightarrow$ A6；A4 不流经 A5–A8，只在 C2 的交付合成中合并。",
-                    "依赖：A2/A3 → A5，A3 → A6；A4 不流经 A5–A8，只在 C2 的交付合成中合并。",
-                ),
-            ],
-            "status": "A5–A6 待证 · A7–A8 后置 · 无产品结论",
-        },
-    ],
-    "compositions": [
-        {
-            "id": "C1",
-            "accent": "jshaiqing",
-            "title": "第一次合成（A4）",
-            "tex": r"对同一个 $S$，固定 $\Gamma,\mathcal L,M,\pi$、方向与输入域；若 $\operatorname{WF}\land\operatorname{MapOK}\land\operatorname{Reverse}\land\forall d,u\in J_\Gamma(d).\ \operatorname{Conforms}$，则 $S$ 在该范围符合协议。覆盖来自完整分区 $\rightarrow$ 全称/参数化叶子 $\rightarrow$ 每个 Split 的覆盖与还原；这是 A4 的判定式，对具体 $S$ 证明四项合取才是证明目标，不是已证定理。",
-            "plain": "对同一个 S，固定 Γ、L、M、π、方向与输入域；若 WF ∧ MapOK ∧ Reverse ∧ ∀d,u∈J_Γ(d) Conforms，则 S 在该范围符合协议。覆盖来自完整分区 → 全称/参数化叶子 → 每个 Split 的覆盖与还原；这是 A4 的判定式，对具体 S 证明四项合取才是证明目标，不是已证定理。",
-        },
-        {
-            "id": "C2",
-            "accent": "jszheshi",
-            "title": "第二次合成（交付）",
-            "tex": r"A4 的同一 $S$ $+$ A5 读到的同一 $S$ $+$ A6 保持 $+$ A7 精化 $+$ A8 同一构建，且 $\Gamma,\mathcal L,P,M,\pi,T,\sigma,e,\kappa$、输入与预算一致 $\Rightarrow$ A8-COMMON-004 对真实安装包、平台与调用的结论（目标，待证）。任一环缺失，结论停在前一个有证据的对象。",
-            "plain": "A4 的同一 S + A5 读到的同一 S + A6 保持 + A7 精化 + A8 同一构建，且 Γ、L、P、M、π、T、σ、e、κ、输入与预算一致 ⇒ A8-COMMON-004 对真实安装包、平台与调用的结论（目标，待证）。任一环缺失，结论停在前一个有证据的对象。",
-        },
-    ],
-    "assumptions": "前提清单：语言/协议版本 · 方向与入口 · 输入域 · M/π · 预算与成本版本 · 策略/委托环境 · 同一 S 与同一构建",
-    "status_line": "状态：A0 人工证据 · A1–A6 待证 · A7–A8 后置 · A4-NAS-008–A4-NAS-010 待裁决 · Language V1 未冻结",
-    "legend": "图例：定义｜证明义务｜待证｜后置；框为论证位置，不是完成度或已证结果。机器证明、产品实现与协议实例结论均未在本页被宣称完成。",
-}
+# ---------------------------------------------------------------------------
+# Scene primitives
+# ---------------------------------------------------------------------------
 
 
-NOTES_ZH = """# 一页总览演讲备注（约 10 分钟）
-
-## 0. 开场（0:00–0:45）
-
-这一页不是流程图，而是回答一个问题：怎样证明同一份 Schema 在指定范围内符合 NAS。页面上有四个区域和底部两次合成。先说明三次范围收窄：第一，协议输入域先独立确定，不能由待查 Schema 决定；第二，所有输入分成有限条件分支，每个叶子承担一个带变量的全称命题；第三，所有局部结论只在同一 S、同一范围和共同假设下合成。主例是 QC-04 的六个字节，但它只是条件性局部片段。
-
-## 1. 左侧：独立规格（0:45–2:15）
-
-指 Z1。A0 从条文找全要求并记录裁决，A1 把要求写成输入划分与允许观察。看输入条：U_Γ(d) 不只包括交给 Schema 的 I_Γ(d)，还要列出具名入口、有据排除、规范未定和未决；未决不计数。对每个必须处理的 u，生效规则非空，允许集是这些规则允许集的交集且非空。若两条规则都要求接受和拒绝，交集为空，是协议整理问题；若无规则命中，是覆盖缺口。QC-04 的 H_QC 固定版本、过程、角色、方向、尾部规则；在这个分支下，正确读法只允许 y*：QRI 1，IDs=[3]，Prio 9，无 QFI，K=6。强调 A0 只有人工记录，A1 未关闭。
-
-## 2. 中左：声明与组合（2:15–4:00）
-
-指 Z2。A2 看声明写了什么，A3 看组合行为。合法写法唯一解释成 S；局部合同不只是“读对值”，还包括精确游标、区域、失败原子性、用量和恢复。右侧结构归纳：父结构对每个首次转移检查入口、出口、状态连接，并要求良基度量严格下降；每个子项满足 C0，就推出父项 C0。QC-04 的参数化推导展示“从具体数值到参数化结构”：列表从偏移 4 开始，每项一字节，p_i=4+i，剩 n−i 项，r_i 是剩余必需字节；每一步先查空间再读。QC-04 只是 (L,n)=(3,1) 的取值；同一分支的其他 n,L 也覆盖，但不覆盖其他操作码或未裁决尾部。
-
-## 3. 中右：第一次合成 A4（4:00–6:20）
-
-指 Z3。对固定 u 和 S，三条 Conforms：接口至少一种约定表示；每种表示有结果；每个结果经 π 后都在 Allow_Γ 内。不要只记“结果包含”——完整 F(S) 还包含 WF、MapOK、Reverse 和全部方向输入的 Conforms；V1 源端歧义纪律是外部共同前提。QC-04 示范：S* 按计数停止，结果 o* 等于 y*；S_end 把 09 收作第二项，结果落在 Allow 之外，第三条失败；无匹配分支导致 Out=∅，是第二条失败，而不是第三条；接口遗漏表示则 M=∅，是第一条失败。说明 S* 是数学示范模型，不是真实 NAS Schema，因此这里不关闭 A4-NAS 证据。
-
-## 4. 右侧：工具链保持与交付（6:20–8:00）
-
-指 Z4。A5 实际读到同一 S：接受就给不变计划，拒绝就按约定阶段与错误类拒绝，不能发布半份计划；A6 从 SourceContract 到 IR 到计划双向保持全部可观察结果、错误位置、预算前缀，不能删掉合法选择；A7 在固定修订、配置、策略 σ、环境 e 和预算 Q 下检查实现精化计划，并保留首次拒付、用量和回退；A8 检查 Python、FFI、wheel 与 Rust 构建对应同一构建。依赖关系要单独说：A2/A3→A5，A3→A6；A4 的结论不流经 A5–A8，二者只在底部第二次合成处合并。
-
-## 5. 底部：两次合成（8:00–9:20）
-
-指 C1、C2。第一次合成在 A4：同一个 S、Γ、L、M、π 和方向输入域下，四项合取成立，才得到 S 在该范围符合协议。第二次合成：A4 的同一 S 加上 A5–A8 对同一 S 的保持与交付，并且 Γ、L、P、M、π、T、σ、e、κ、输入与预算一致，才得到 A8-COMMON-004 的安装包结论。它是待证目标；任一环缺失，结论只能停在前一个有证据的对象。
-
-## 6. 收束与边界（9:20–10:00）
-
-总结四句话：协议侧独立确定；局部保证通过结构与良基归纳组合；有限证明树靠完整分区、全称叶子和每个 Split 覆盖全部参数化输入；同一份 S 由单一见证承担全部要求。最后读出页面底部前提与状态：A0 人工证据，A1–A6 待证，A7–A8 后置，A4-NAS-008–010 待裁决，Language V1 未冻结；本页不主张 Lean、Rust/Python 或任何产品已经正确。
-"""
-
-# The standalone notes are the single source embedded in the PPTX notes page.
-NOTES_ZH = (HERE / "speaker-notes.zh-CN.md").read_text(encoding="utf-8")
+@dataclass
+class Item:
+    kind: str
+    data: dict[str, Any] = field(default_factory=dict)
 
 
-def tint(hex_color: str, amount: int, base: str = "FFFFFF") -> str:
-    """Blend color with white; amount is percent of the original color."""
-    def rgb(value: str) -> tuple[int, int, int]:
-        return tuple(int(value[i : i + 2], 16) for i in (0, 2, 4))
+class Scene:
+    def __init__(self) -> None:
+        self.items: list[Item] = []
+        self._counter = 0
 
-    a, b = rgb(hex_color), rgb(base)
-    return "".join(f"{round(b[i] * (100 - amount) / 100 + a[i] * amount / 100):02X}" for i in range(3))
+    def _name(self, name: str | None, prefix: str) -> str:
+        self._counter += 1
+        return name or f"{prefix}-{self._counter:03d}"
+
+    def rect(
+        self,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        *,
+        fill: str | None = None,
+        stroke: str | None = None,
+        lw: float = 0.55,
+        dash: str | None = None,
+        name: str | None = None,
+    ) -> None:
+        self.items.append(
+            Item(
+                "rect",
+                {
+                    "x": x,
+                    "y": y,
+                    "w": w,
+                    "h": h,
+                    "fill": fill,
+                    "stroke": stroke,
+                    "lw": lw,
+                    "dash": dash,
+                    "name": self._name(name, "rect"),
+                },
+            )
+        )
+
+    def text(
+        self,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        *,
+        plain: str,
+        tex: str | None = None,
+        size: float = 9.0,
+        color: str = "jscangdai",
+        bold: bool = False,
+        mono: bool = False,
+        align: str = "L",
+        valign: str = "T",
+        name: str | None = None,
+    ) -> None:
+        self.items.append(
+            Item(
+                "text",
+                {
+                    "x": x,
+                    "y": y,
+                    "w": w,
+                    "h": h,
+                    "plain": plain,
+                    "tex": tex,
+                    "size": size,
+                    "color": color,
+                    "bold": bold,
+                    "mono": mono,
+                    "align": align,
+                    "valign": valign,
+                    "name": self._name(name, "text"),
+                },
+            )
+        )
+
+    def line(
+        self,
+        x1: float,
+        y1: float,
+        x2: float,
+        y2: float,
+        *,
+        color: str = "jscangdai",
+        lw: float = 0.7,
+        dash: str | None = None,
+        arrow: bool = False,
+        name: str | None = None,
+    ) -> None:
+        self.polyline(
+            [(x1, y1), (x2, y2)],
+            color=color,
+            lw=lw,
+            dash=dash,
+            arrow=arrow,
+            name=name,
+        )
+
+    def polyline(
+        self,
+        points: list[tuple[float, float]],
+        *,
+        color: str = "jscangdai",
+        lw: float = 0.7,
+        dash: str | None = None,
+        arrow: bool = False,
+        name: str | None = None,
+    ) -> None:
+        self.items.append(
+            Item(
+                "polyline",
+                {
+                    "points": points,
+                    "color": color,
+                    "lw": lw,
+                    "dash": dash,
+                    "arrow": arrow,
+                    "name": self._name(name, "line"),
+                },
+            )
+        )
 
 
-def latex_escape(text: str) -> str:
-    """Escape plain slide text for LaTeX, without touching formula source."""
+# ---------------------------------------------------------------------------
+# Rendering helpers
+# ---------------------------------------------------------------------------
+
+
+def esc(value: str) -> str:
     replacements = {
         "\\": r"\textbackslash{}",
         "&": r"\&",
@@ -210,71 +200,1101 @@ def latex_escape(text: str) -> str:
         "~": r"\textasciitilde{}",
         "^": r"\textasciicircum{}",
     }
-    return "".join(replacements.get(ch, ch) for ch in text)
+    return "".join(replacements.get(ch, ch) for ch in value)
 
 
-def build_tex() -> str:
+def num(value: float) -> str:
+    text = f"{value:.3f}".rstrip("0").rstrip(".")
+    return text or "0"
+
+
+def dash_option(dash: str | None, for_pptx: bool = False) -> str | None:
+    if not dash:
+        return None
+    if for_pptx:
+        return {"dash": "dash", "dot": "round_dot"}.get(dash, dash)
+    return {
+        "dash": "dash pattern=on 4.5bp off 3bp",
+        "dot": "dash pattern=on 1.1bp off 2.3bp",
+    }.get(dash, dash)
+
+
+def tint_hex(spec: str) -> str:
+    if spec.startswith("#"):
+        return spec.lstrip("#").upper()
+    if "!" in spec:
+        base, pct_text = spec.split("!", 1)
+        pct = float(pct_text)
+    else:
+        base, pct = spec, 100.0
+    if base not in COLORS:
+        raise KeyError(f"Unknown colour: {spec}")
+    rgb = tuple(int(COLORS[base][i : i + 2], 16) for i in (0, 2, 4))
+    if pct >= 100:
+        return COLORS[base]
+    blended = tuple(round(255 * (100 - pct) / 100 + c * pct / 100) for c in rgb)
+    return "".join(f"{c:02X}" for c in blended)
+
+
+def tikz_color(spec: str | None) -> str | None:
+    return spec
+
+
+def render_tikz(scene: Scene) -> str:
     lines: list[str] = []
     add = lines.append
-    add(r"""\documentclass{article}
-\usepackage[template=jiesheng,scheme=jiesheng]{ppt-slides}
-\usepackage{amsmath,amssymb}
-\usetikzlibrary{arrows.meta,calc,positioning}
-\hypersetup{pdftitle={一份声明，两次合成：如何证明 Schema 在指定范围内符合 NAS},pdfauthor={Jiesheng Codec}}
-\newcommand{\ovbullet}[1]{\leavevmode\llap{\textcolor{jshaiqing}{\rule[0.45ex]{2.6bp}{2.6bp}}\hspace{4.5bp}}#1\par\vspace{2.7bp}}
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{0pt}
-\begin{document}
-\pdfbookmark[1]{一份声明，两次合成}{overview}
-\thispagestyle{empty}
-\null\begin{textblock*}{960bp}(0bp,0bp)\noindent
-\begin{tikzpicture}[x=1bp,y=-1bp,inner sep=0pt,outer sep=0pt,line join=miter]
-\path[use as bounding box] (0,0) rectangle (960,540);
-""")
-    # Header.
-    add(r"\node[anchor=west,inner sep=0pt,text=jscangdai,font=\fontsize{21bp}{25bp}\selectfont\sffamily\bfseries] at (26,27) {"
-        + latex_escape(SLIDE["title"]) + r"};")
-    add(r"\node[anchor=east,inner sep=0pt,text=jssmoke,font=\fontsize{8.6bp}{10bp}\selectfont] at (934,26) {"
-        + latex_escape(SLIDE["meta"]) + r"};")
-    add(r"\node[anchor=west,inner sep=0pt,text=jssmoke,font=\fontsize{9.4bp}{12bp}\selectfont] at (26,48) {"
-        + latex_escape(SLIDE["subtitle"]) + r"};")
-    add(r"\draw[jscangdai,line width=.65bp] (26,61) -- (934,61);")
-    # Zones.
-    for i, col in enumerate(SLIDE["columns"]):
-        x = 26 + i * 230
-        accent = col["accent"]
-        accent_hex = COLORS[accent]
-        add(f"% ---- Zone {i+1} ----")
-        add(r"\path[draw=" + accent + r",line width=.55bp,fill=white] (" + str(x) + r",72) rectangle (" + str(x + 218) + r",394);")
-        add(r"\fill[" + accent + r"] (" + str(x) + r",72) rectangle (" + str(x + 218) + r",75.5);")
-        add(r"\fill[" + accent + r"] (" + str(x + 10) + r",87) circle (6bp);")
-        add(r"\node[anchor=center,text=white,font=\fontsize{9bp}{10bp}\selectfont\sffamily\bfseries] at (" + str(x + 10) + r",87) {" + col["num"] + r"};")
-        add(r"\node[anchor=west,inner sep=0pt,text=jscangdai,font=\fontsize{14.5bp}{17bp}\selectfont\sffamily\bfseries] at (" + str(x + 21) + r",87) {" + latex_escape(col["title"]) + r"};")
-        add(r"\node[anchor=north west,inner sep=0pt,text=jssmoke,font=\fontsize{9.0bp}{11bp}\selectfont,text width=202bp,align=left] at (" + str(x + 9) + r",98) {" + latex_escape(col["subtitle"]) + r"};")
-        add(r"\path[fill=" + accent + r"!7,draw=" + accent + r"!35,line width=.35bp,rounded corners=1.5bp] (" + str(x + 9) + r",113) rectangle (" + str(x + 209) + r",126);")
-        add(r"\node[anchor=west,inner sep=0pt,text=" + accent + r",font=\fontsize{9.0bp}{10.5bp}\selectfont] at (" + str(x + 13) + r",119.5) {" + col["rail_tex"] + r"};")
-        body = r"\ovbullet{" + r"}\ovbullet{".join(item[0] for item in col["items"]) + r"}"
-        add(r"\node[anchor=north west,inner sep=0pt,text=jscangdai,font=\fontsize{11.4bp}{14.8bp}\selectfont,text width=200bp,align=left] at (" + str(x + 9) + r",133) {" + body + r"};")
-        add(r"\path[draw=" + accent + r"!75,fill=" + accent + r"!8,line width=.45bp,rounded corners=2bp] (" + str(x + 9) + r",367) rectangle (" + str(x + 209) + r",386);")
-        add(r"\node[anchor=west,inner sep=0pt,text=" + accent + r",font=\fontsize{8.6bp}{10bp}\selectfont] at (" + str(x + 14) + r",376.5) {" + latex_escape(col["status"]) + r"};")
-    # Composition bands.
-    y_positions = [(402, 441), (447, 496)]
-    for idx, comp in enumerate(SLIDE["compositions"]):
-        top, bottom = y_positions[idx]
-        accent = comp["accent"]
-        add(f"% ---- {comp['id']} ----")
-        add(r"\path[draw=" + accent + r",line width=.6bp,fill=" + accent + r"!5] (26," + str(top) + r") rectangle (934," + str(bottom) + r");")
-        add(r"\fill[" + accent + r"] (26," + str(top) + r") rectangle (31," + str(bottom) + r");")
-        add(r"\node[anchor=north west,inner sep=0pt,text=" + accent + r",font=\fontsize{10bp}{12bp}\selectfont\sffamily\bfseries] at (39," + str(top + 6) + r") {" + comp["id"] + r"  " + latex_escape(comp["title"]) + r"};")
-        add(r"\node[anchor=north west,inner sep=0pt,text=jscangdai,font=\fontsize{8.8bp}{11.8bp}\selectfont,text width=748bp,align=left] at (164," + str(top + 5) + r") {" + comp["tex"] + r"};")
-    # Footer.
-    add(r"\draw[jsqinghui,line width=.5bp] (26,501) -- (934,501);")
-    add(r"\node[anchor=north west,inner sep=0pt,text=jssmoke,font=\fontsize{8.0bp}{9.6bp}\selectfont,text width=904bp] at (26,504.5) {" + latex_escape(SLIDE["assumptions"]) + r"};")
-    add(r"\node[anchor=north west,inner sep=0pt,text=jscangdai,font=\fontsize{8.0bp}{9.6bp}\selectfont,text width=904bp] at (26,514.5) {" + latex_escape(SLIDE["status_line"]) + r"};")
-    add(r"\node[anchor=north west,inner sep=0pt,text=jssmoke,font=\fontsize{7.6bp}{9.2bp}\selectfont,text width=904bp] at (26,524.5) {" + latex_escape(SLIDE["legend"]) + r"};")
+    add(r"\documentclass{article}")
+    add(r"\usepackage[template=jiesheng,scheme=jiesheng]{ppt-slides}")
+    add(r"\usepackage{amsmath,amssymb}")
+    # Keep mathematical scripts at a projection-readable size even inside
+    # 8-12 pt labels.  Math-bearing labels use integer sizes (see below).
+    add(r"\DeclareMathSizes{8}{8}{8}{8}")
+    add(r"\DeclareMathSizes{9}{9}{8}{8}")
+    add(r"\DeclareMathSizes{10}{10}{8}{8}")
+    add(r"\DeclareMathSizes{11}{11}{8}{8}")
+    add(r"\DeclareMathSizes{12}{12}{8}{8}")
+    add(r"\usetikzlibrary{arrows.meta,calc,positioning}")
+    add(
+        r"\hypersetup{pdftitle={如何证明结绳 Codec 在指定范围内符合 NAS 协议？},"
+        r"pdfauthor={Jiesheng Codec}}"
+    )
+    add(r"\setlength{\parindent}{0pt}")
+    add(r"\setlength{\parskip}{0pt}")
+    add(r"\begin{document}")
+    add(r"\pdfbookmark[1]{如何证明结绳 Codec 在指定范围内符合 NAS 协议？}{overview}")
+    add(r"\thispagestyle{empty}")
+    add(r"\null\begin{textblock*}{960bp}(0bp,0bp)\noindent")
+    add(
+        r"\begin{tikzpicture}[x=1bp,y=-1bp,inner sep=0pt,outer sep=0pt,"
+        r"line join=miter]"
+    )
+    add(r"\path[use as bounding box] (0,0) rectangle (960,540);")
+
+    for item in scene.items:
+        d = item.data
+        if item.kind == "rect":
+            opts: list[str] = []
+            if d["fill"]:
+                opts.append(f"fill={d['fill']}")
+            if d["stroke"]:
+                opts.extend([f"draw={d['stroke']}", f"line width={num(d['lw'])}bp"])
+                if d["dash"]:
+                    opts.append(dash_option(d["dash"]) or "")
+            elif d["dash"]:
+                opts.append(dash_option(d["dash"]) or "")
+            x, y, w, h = d["x"], d["y"], d["w"], d["h"]
+            add(
+                r"\path[" + ",".join(o for o in opts if o) + "] "
+                f"({num(x)},{num(y)}) rectangle ({num(x + w)},{num(y + h)});"
+            )
+        elif item.kind == "polyline":
+            pts = d["points"]
+            if len(pts) == 2:
+                path = f"({num(pts[0][0])},{num(pts[0][1])}) -- ({num(pts[1][0])},{num(pts[1][1])})"
+            else:
+                path = " -- ".join(f"({num(px)},{num(py)})" for px, py in pts)
+            opts = [f"draw={d['color']}", f"line width={num(d['lw'])}bp"]
+            if d["dash"]:
+                opts.append(dash_option(d["dash"]) or "")
+            if d["arrow"]:
+                opts.append("-{Stealth[length=4.6bp,width=3.7bp]}")
+            add(r"\draw[" + ",".join(o for o in opts if o) + "] " + path + ";")
+        elif item.kind == "text":
+            x, y, w, h = d["x"], d["y"], d["w"], d["h"]
+            content = d["tex"] if d["tex"] is not None else esc(d["plain"])
+            size = d["size"]
+            if "$" in content:
+                size = float(round(size))
+            leading = max(size * 1.17, size + 1.0)
+            if d["align"] == "C":
+                anchor = "center"
+                at = f"({num(x + w / 2)},{num(y + h / 2)})"
+                align = "center"
+            elif d["valign"] == "M":
+                if d["align"] == "R":
+                    anchor = "east"
+                    at = f"({num(x + w)},{num(y + h / 2)})"
+                    align = "right"
+                elif d["align"] == "C":
+                    anchor = "center"
+                    at = f"({num(x + w / 2)},{num(y + h / 2)})"
+                    align = "center"
+                else:
+                    anchor = "west"
+                    at = f"({num(x)},{num(y + h / 2)})"
+                    align = "left"
+            else:
+                if d["align"] == "R":
+                    anchor = "north east"
+                    at = f"({num(x + w)},{num(y)})"
+                    align = "right"
+                elif d["align"] == "C":
+                    anchor = "north"
+                    at = f"({num(x + w / 2)},{num(y)})"
+                    align = "center"
+                else:
+                    anchor = "north west"
+                    at = f"({num(x)},{num(y)})"
+                    align = "left"
+            family = r"\ttfamily" if d["mono"] else r"\sffamily"
+            weight = r"\bfseries" if d["bold"] else ""
+            opts = [
+                f"anchor={anchor}",
+                "inner sep=0pt",
+                "outer sep=0pt",
+                f"text={d['color']}",
+                f"font=\\fontsize{{{num(size)}pt}}{{{num(leading)}pt}}\\selectfont"
+                + family
+                + weight,
+                f"text width={num(w)}bp",
+                f"align={align}",
+            ]
+            add(r"\node[" + ",".join(opts) + "] at " + at + " {" + content + "};")
+
     add(r"\end{tikzpicture}\end{textblock*}")
     add(r"\end{document}")
     return "\n".join(lines) + "\n"
+
+
+# ---------------------------------------------------------------------------
+# Scene definition
+# ---------------------------------------------------------------------------
+
+
+def build_scene() -> Scene:
+    s = Scene()
+
+    # Page ground.
+    s.rect(0, 0, 960, 540, fill="jswhite", name="page-ground")
+
+    # Header.
+    s.text(
+        24,
+        12,
+        720,
+        27,
+        plain=TITLE,
+        tex=esc(TITLE),
+        size=21.2,
+        color="jscangdai",
+        bold=True,
+        name="title",
+    )
+    s.text(
+        740,
+        18,
+        196,
+        12,
+        plain="结绳 01 · Issue #37 · 2026-12-31",
+        size=8.4,
+        color="jssmoke",
+        align="R",
+        name="meta",
+    )
+    s.text(
+        24,
+        39,
+        912,
+        13,
+        plain=SUBTITLE,
+        tex=(
+            r"同一份 Schema $S$ · 两次合成 · 从协议要求到实际交付 ｜ "
+            r"主例 \texttt{QC-04}：\texttt{01 00 03 0xA1 03 09}"
+            r"（$H_{\mathrm{QC}}^{\mathrm{P}}$ 局部片段）"
+        ),
+        size=9.6,
+        color="jssmoke",
+        name="subtitle",
+    )
+    s.line(24, 54.5, 936, 54.5, color="jscangdai", lw=0.65, name="header-rule")
+
+    # ------------------------------------------------------------------
+    # Left: A0 protocol extraction and A1 independent specification
+    # ------------------------------------------------------------------
+    s.rect(24, 64, 166, 106, fill="jshaiqing!4", name="A0-bg")
+    s.rect(24, 64, 2.8, 106, fill="jshaiqing", name="A0-accent")
+    s.text(33, 67, 108, 14, plain="A0 提取协议要求", size=12.0, bold=True)
+    s.text(140, 70, 46, 10, plain="人工证据", size=8.4, color="jshaiqing", align="R")
+
+    for yy, label in [(86, "TS 24.501"), (103, "TS 24.007"), (120, "表注 / 例外")]:
+        s.rect(33, yy, 54, 14, fill="jssuzhi", stroke="jsqinghui", lw=0.4)
+        s.text(
+            33,
+            yy,
+            54,
+            14,
+            plain=label,
+            size=8.4,
+            color="jscangdai",
+            align="C",
+            valign="M",
+        )
+    s.line(91, 93, 91, 127, color="jshaiqing", lw=0.55)
+    s.line(91, 93, 95, 93, color="jshaiqing", lw=0.55)
+    s.line(91, 127, 95, 127, color="jshaiqing", lw=0.55)
+    s.line(91, 110, 99, 110, color="jshaiqing", lw=0.55, arrow=True)
+    s.text(101, 86, 84, 10, plain="消息表 / IE 定义", size=8.5)
+    s.text(101, 98, 84, 10, plain="表注 / 例外 / 引用", size=8.5)
+    s.text(101, 110, 84, 10, plain="逐节清点至闭包", size=8.5)
+    s.text(101, 123, 84, 11, plain="人工裁决 → 要求", size=8.5, bold=True)
+    s.text(
+        33,
+        148,
+        148,
+        10,
+        plain="要求清单 → A1 固定 Γ",
+        tex=r"要求清单 $\rightarrow$ A1 固定 $\Gamma$",
+        size=8.6,
+        color="jshaiqing",
+        bold=True,
+        align="C",
+    )
+    s.line(106, 170, 106, 178, color="jscangdai", lw=0.8, arrow=True)
+
+    s.rect(24, 178, 166, 258, fill="jshaiqing!4", name="A1-bg")
+    s.rect(24, 178, 2.8, 258, fill="jshaiqing", name="A1-accent")
+    s.text(
+        33,
+        181,
+        118,
+        13,
+        plain="A1 独立协议规格 Γ",
+        tex=r"A1 独立协议规格 $\Gamma$",
+        size=12.0,
+        bold=True,
+    )
+    s.text(154, 184, 28, 10, plain="待证", size=8.4, color="jszheshi", align="R")
+    s.text(
+        33,
+        196,
+        150,
+        10,
+        plain="先固定 Γ，再比较候选 S",
+        tex=r"先固定 $\Gamma$，再比较候选 $S$",
+        size=8.6,
+        color="jssmoke",
+    )
+
+    # U / I / J / B nested domains.
+    s.rect(33, 211, 148, 70, fill="jswhite", stroke="jshaiqing!45", lw=0.5)
+    s.text(37, 214, 50, 11, plain="U_Γ(d)", tex=r"$U_\Gamma(d)$", size=9.0, bold=True)
+    s.text(91, 215, 86, 10, plain="未决不计覆盖", size=8.4, color="jssmoke", align="R")
+    s.rect(40, 228, 142, 49, fill="jshaiqing!9", stroke="jshaiqing!55", lw=0.45)
+    s.text(45, 231, 44, 11, plain="I_Γ(d)", tex=r"$I_\Gamma(d)$", size=9.0, bold=True)
+    for xx, ww, l1, l2, t1, t2 in [
+        (44, 77, "J_Γ(d)", "交给 Schema", r"$J_\Gamma(d)$", r"交给 Schema"),
+        (125, 52, "B_r(d)", "具名入口", r"$B_r(d)$", r"具名入口"),
+    ]:
+        s.rect(xx, 244, ww, 24, fill="jswhite", stroke="jshaiqing!50", lw=0.4)
+        s.text(
+            xx,
+            245,
+            ww,
+            10,
+            plain=l1,
+            tex=t1,
+            size=8.6,
+            align="C",
+            bold=True,
+        )
+        s.text(xx, 255, ww, 10, plain=l2, tex=t2, size=8.4, align="C")
+
+    s.rect(33, 288, 146, 35, fill="jshaiqing!8", stroke="jshaiqing!50", lw=0.45)
+    s.text(
+        35,
+        290,
+        142,
+        12,
+        plain="Allow_Γ(d,u) = ⋂ Allowed_i ≠ ∅",
+        tex=r"$\operatorname{Allow}_\Gamma(d,u)=\bigcap_i\operatorname{Allowed}_i\ne\varnothing$",
+        size=9.2,
+        bold=True,
+        align="C",
+    )
+    s.text(
+        35,
+        305,
+        142,
+        10,
+        plain="无规则或交集空：协议缺口",
+        size=8.4,
+        color="jssmoke",
+        align="C",
+    )
+    s.line(106, 277, 106, 288, color="jshaiqing", lw=0.65, arrow=True)
+
+    # QC-04 P-only requirement branch.
+    s.rect(30, 334, 152, 78, fill="jshaiqing!10", stroke="jshaiqing!75", lw=0.65)
+    s.text(
+        36,
+        337,
+        142,
+        10,
+        plain="H_QC^P：列表后仅 Prio，且必需",
+        tex=r"$H_{\mathrm{QC}}^{\mathrm{P}}$：列表后仅 $\mathrm{Prio}$，且必需",
+        size=9.4,
+        bold=True,
+        color="jshaiqing",
+    )
+    s.text(
+        36,
+        350,
+        140,
+        9,
+        plain="t=1 · R=1 ⇔ L=n+2",
+        tex=r"$t=1$ · $R=1\Leftrightarrow L=n+2$",
+        size=9.0,
+    )
+    s.text(
+        36,
+        361,
+        140,
+        9,
+        plain="i=n ⇒ r_n=1；R=L−1−n",
+        tex=r"$i=n\Rightarrow r_n=1$；$R=L-1-n$",
+        size=8.8,
+    )
+    s.text(
+        36,
+        373,
+        140,
+        11,
+        plain="Allow_Γ = {y*}",
+        tex=r"$\operatorname{Allow}_\Gamma=\{y^\star\}$",
+        size=9.4,
+        bold=True,
+        color="jshaiqing",
+    )
+    s.text(
+        36,
+        385,
+        140,
+        9,
+        plain="y* = (ok, 1, [3], 9, absent, 6)",
+        tex=r"$y^\star=(\mathrm{ok},1,[3],9,\mathrm{absent},6)$",
+        size=8.4,
+        color="jscangdai",
+    )
+    s.text(
+        36,
+        397,
+        140,
+        10,
+        plain="S* 按此读；S_end 越计数",
+        tex=r"$S^\star$ 按此读；$S_{\mathrm{end}}$ 越计数",
+        size=8.4,
+        color="jschenzhe",
+    )
+    s.line(106, 323, 106, 333, color="jshaiqing", lw=0.65, arrow=True)
+    s.text(112, 320, 76, 10, plain="QC-04 示范", size=8.4, color="jshaiqing")
+    s.text(
+        30,
+        420,
+        152,
+        10,
+        plain="A4-NAS-003/004/005 仍待证",
+        size=8.4,
+        color="jschenzhe",
+        align="C",
+    )
+
+    # A1 Allow enters A4 at the protocol-allow row of process 3.
+    s.polyline(
+        [(179, 300), (197, 300), (197, 342), (204, 342)],
+        color="jshaiqing",
+        lw=0.9,
+        arrow=True,
+        name="A1-Allow-to-A4",
+    )
+
+    # ------------------------------------------------------------------
+    # Top: one Schema S through A2 and A3, with dependency rails to A5/A6
+    # ------------------------------------------------------------------
+    s.text(
+        260,
+        74.5,
+        220,
+        12,
+        plain="同一份 Schema S · 同一语言版本 ℒ",
+        tex=r"同一份 Schema $S$ · 同一语言版本 $\mathcal L$",
+        size=9.4,
+        bold=True,
+        align="C",
+    )
+
+    # Proof-dependency rails.  They sit above A2/A3 so A4 is not used as a hub.
+    s.polyline(
+        [(232, 89), (232, 61), (699, 61), (699, 93), (706, 93)],
+        color="jscangdai",
+        lw=0.9,
+        arrow=True,
+        name="dep-A2A3-A5",
+    )
+    # A3 also shares the A2/A3 -> A5 dependency rail.  The riser at x=500 is
+    # outside the shared-S label and left of the A3 -> A6 horizontal rail.
+    s.line(500, 89, 500, 61, color="jscangdai", lw=0.9)
+    s.rect(440, 56.4, 96, 9.2, fill="jswhite")
+    s.text(
+        440,
+        56.7,
+        96,
+        9,
+        plain="A2/A3 → A5",
+        tex=r"A2/A3 $\rightarrow$ A5",
+        size=8.2,
+        color="jscangdai",
+        align="C",
+    )
+    s.polyline(
+        [(600, 89), (600, 70.5), (702, 70.5), (702, 169), (706, 169)],
+        color="jscangdai",
+        lw=0.9,
+        arrow=True,
+        name="dep-A3-A6",
+    )
+    s.rect(612, 66.0, 76, 9.2, fill="jswhite")
+    s.text(
+        612,
+        66.3,
+        76,
+        9,
+        plain="A3 → A6",
+        tex=r"A3 $\rightarrow$ A6",
+        size=8.2,
+        color="jscangdai",
+        align="C",
+    )
+
+    # A2 panel.
+    s.rect(204, 89, 234, 65, fill="jsshenzhu!4", stroke="jsshenzhu!45", lw=0.5)
+    s.rect(204, 89, 234, 2.4, fill="jsshenzhu")
+    s.text(212, 91.5, 160, 15, plain="A2 声明解释", size=12.0, bold=True)
+    s.text(404, 94.5, 28, 10, plain="待证", size=8.4, color="jszheshi", align="R")
+    s.text(
+        212,
+        104,
+        198,
+        11,
+        plain="s → SourceContract → S",
+        tex=r"$s\rightarrow\mathrm{SourceContract}\rightarrow S$",
+        size=9.2,
+        color="jscangdai",
+    )
+    # 0xA1 = 101 | 0 | 0001.
+    bits = [
+        (212, 44, "101", "op=5"),
+        (256, 20, "0", "DQR"),
+        (276, 56, "0001", "n=1"),
+    ]
+    for xx, ww, bit, label in bits:
+        s.rect(xx, 118, ww, 18, fill="jswhite", stroke="jsshenzhu!65", lw=0.45)
+        s.text(
+            xx,
+            118,
+            ww,
+            18,
+            plain=bit,
+            size=8.8,
+            mono=True,
+            align="C",
+            valign="M",
+        )
+        s.text(
+            xx,
+            138,
+            ww,
+            10,
+            plain=label,
+            size=8.4,
+            color="jsshenzhu",
+            align="C",
+        )
+    s.text(340, 116, 92, 10, plain="字段身份", size=8.4, color="jssmoke")
+    s.text(340, 127.5, 92, 10, plain="位宽 / 选项", size=8.4, color="jssmoke")
+    s.text(340, 139, 92, 10, plain="→ 唯一解释", size=8.4, bold=True, color="jsshenzhu")
+
+    # A3 panel.
+    s.rect(446, 89, 248, 65, fill="jsshenzhu!4", stroke="jsshenzhu!45", lw=0.5)
+    s.rect(446, 89, 248, 2.4, fill="jsshenzhu")
+    s.text(454, 91.5, 200, 15, plain="A3 结构组合与归纳", size=12.0, bold=True)
+    s.text(660, 94.5, 28, 10, plain="待证", size=8.4, color="jszheshi", align="R")
+    for xx, ww, label in [
+        (454, 48, "SEQUENCE"),
+        (506, 42, "CHOICE"),
+        (552, 42, "REPEAT"),
+        (598, 46, "NESTED"),
+    ]:
+        s.rect(xx, 104, ww, 14, fill="jswhite", stroke="jsshenzhu!40", lw=0.35)
+        s.text(
+            xx,
+            104,
+            ww,
+            14,
+            plain=label,
+            size=8.2,
+            color="jsshenzhu",
+            align="C",
+            valign="M",
+        )
+    s.rect(454, 120, 50, 18, fill="jsshenzhu!12", stroke="jsshenzhu!55", lw=0.4)
+    s.text(454, 120, 50, 18, plain="子项 C0", tex=r"子项 $C_0$", size=8.4, align="C", valign="M")
+    s.line(505, 129, 513, 129, color="jscangdai", lw=0.65, arrow=True)
+    s.rect(514, 120, 62, 18, fill="jswhite", stroke="jsshenzhu!40", lw=0.4)
+    s.text(514, 120, 62, 18, plain="首次转移", size=8.4, align="C", valign="M")
+    s.line(577, 129, 585, 129, color="jscangdai", lw=0.65, arrow=True)
+    s.rect(586, 120, 62, 18, fill="jsshenzhu!12", stroke="jsshenzhu!55", lw=0.4)
+    s.text(586, 120, 62, 18, plain="父项 C0", tex=r"父项 $C_0$", size=8.4, align="C", valign="M")
+    s.text(
+        454,
+        140.5,
+        234,
+        9,
+        plain="结构归纳 + 良基 μ↓：局部合同 ∧ 子项 C0 ⇒ 父项 C0",
+        tex=r"结构归纳 + 良基 $\mu\downarrow$：局部合同 $\land$ 子项 $C_0\Rightarrow$ 父项 $C_0$",
+        size=8.2,
+        color="jsshenzhu",
+    )
+
+    # Both A2 and A3 feed the first composition; separate short arrows keep
+    # the shared-S label out of the narrow inter-panel gap.
+    s.line(321, 154, 321, 164, color="jsshenzhu", lw=0.9, arrow=True)
+    s.line(570, 154, 570, 164, color="jsshenzhu", lw=0.9, arrow=True)
+
+    # ------------------------------------------------------------------
+    # Right: A5-A8 toolchain and common preconditions
+    # ------------------------------------------------------------------
+    def pipeline(
+        x: float,
+        y: float,
+        widths: list[float],
+        labels: list[str],
+        *,
+        size: float = 8.0,
+        color: str = "jshaiqing",
+    ) -> None:
+        cx = x
+        for i, (ww, label) in enumerate(zip(widths, labels)):
+            s.rect(cx, y, ww, 16, fill="jswhite", stroke=f"{color}!60", lw=0.4)
+            s.text(cx, y, ww, 16, plain=label, size=size, align="C", valign="M")
+            cx += ww
+            if i < len(widths) - 1:
+                s.line(cx + 0.8, y + 8, cx + 5.2, y + 8, color=color, lw=0.55, arrow=True)
+                cx += 6
+
+    # A5
+    s.rect(706, 64, 230, 58, fill="jswhite", stroke="jshaiqing!38", lw=0.5)
+    s.rect(706, 64, 2.6, 58, fill="jshaiqing")
+    s.text(716, 67, 160, 15, plain="A5 解析与准入", size=12.0, bold=True)
+    s.text(892, 70, 38, 10, plain="待证", size=8.4, color="jszheshi", align="R")
+    pipeline(715, 84, [28, 92, 72], ["S", ".proto / DescriptorSet", "SourceContract"], size=9.0)
+    s.text(716, 104, 210, 10, plain="接受→计划；拒绝→按约定，不发布半份", size=9.6, color="jssmoke")
+
+    # A6
+    s.rect(706, 140, 230, 58, fill="jswhite", stroke="jshaiqing!38", lw=0.5)
+    s.rect(706, 140, 2.6, 58, fill="jshaiqing")
+    s.text(716, 143, 160, 15, plain="A6 编译保持", size=12.0, bold=True)
+    s.text(892, 146, 38, 10, plain="待证", size=8.4, color="jszheshi", align="R")
+    pipeline(714, 160, [78, 42, 78], ["SourceContract", "IR", "ProfilePlan"], size=9.0)
+    s.text(716, 180, 210, 10, plain="双向保持：结果、错误、预算前缀", size=9.6, color="jssmoke")
+
+    # A7
+    s.rect(706, 216, 230, 58, fill="jswhite", stroke="jshaiqing!38", lw=0.5)
+    s.rect(706, 216, 2.6, 58, fill="jscangdai")
+    s.text(716, 219, 170, 15, plain="A7 Rust 实现精化", size=12.0, bold=True)
+    s.text(892, 222, 38, 10, plain="后置", size=8.4, color="jssmoke", align="R")
+    pipeline(715, 236, [74, 52, 72], ["ProfilePlan", "Rust", "执行轨迹"], size=9.0)
+    s.text(716, 256, 210, 10, plain="固定 σ/e/Q：精化、首次拒付、回退", tex=r"固定 $\sigma$/e/Q：精化、首次拒付、回退", size=9.6, color="jssmoke")
+
+    # A8
+    s.rect(706, 292, 230, 58, fill="jswhite", stroke="jshaiqing!38", lw=0.5)
+    s.rect(706, 292, 2.6, 58, fill="jscangdai")
+    s.text(716, 295, 182, 15, plain="A8 Python / wheel 交付", size=12.0, bold=True)
+    s.text(892, 298, 38, 10, plain="后置", size=8.4, color="jssmoke", align="R")
+    pipeline(715, 312, [46, 54, 64], ["Rust", "PyO3", "wheel"], size=9.0)
+    s.text(716, 333, 210, 10, plain="运行时：Python API ⇢ FFI ⇢ Rust", tex=r"运行时：Python API $\rightsquigarrow$ FFI $\rightsquigarrow$ Rust", size=9.6, color="jsshilan")
+
+    # Artifact/implementation conversion between A5-A8: 18 bp gaps keep the
+    # long-dash pattern readable as dashes rather than a short solid tick.
+    for y1, y2 in [(122, 140), (198, 216), (274, 292)]:
+        s.line(821, y1, 821, y2, color="jscangdai", lw=1.1, dash="dash", arrow=True)
+
+    # Common preconditions for the second composition.
+    s.rect(706, 365, 230, 83, fill="jscangdai!4", stroke="jscangdai!55", lw=0.55, dash="dash")
+    s.text(714, 368, 190, 13, plain="第二次合成的共同前提", size=9.8, bold=True)
+    for xx, ww, yy, label, tex in [
+        (713, 104, 385, "同一份受支持 S", r"同一份受支持 $S$"),
+        (821, 106, 385, "Γ · L · P · M · π", r"$\Gamma$ · $\mathcal L$ · $P$ · $M$ · $\pi$"),
+        (713, 92, 403, "T · σ · e · κ", r"$T$ · $\sigma$ · $e$ · $\kappa$"),
+        (809, 118, 403, "方向/输入/预算一致", "方向/输入/预算一致"),
+    ]:
+        s.rect(xx, yy, ww, 15, fill="jswhite", stroke="jscangdai!30", lw=0.35)
+        s.text(xx, yy, ww, 15, plain=label, tex=tex, size=8.8, align="C", valign="M")
+    s.text(
+        713,
+        424,
+        212,
+        10,
+        plain="A4 不流入 A5–A8；只在 C2 汇合",
+        tex=r"A4 不流入 A5--A8；只在 C2 汇合",
+        size=8.8,
+        color="jschenzhe",
+        align="C",
+    )
+    # Visual grouping line without an arrowhead: common preconditions are a
+    # shared input, not a consequence derived from A8.
+    s.line(821, 350, 821, 365, color="jssmoke", lw=0.6)
+
+    # ------------------------------------------------------------------
+    # A4: first composition (the visual centre)
+    # ------------------------------------------------------------------
+    s.rect(204, 164, 490, 284, fill="jshaiqing!4", stroke="jshaiqing", lw=1.05, name="A4-core")
+    s.rect(204, 164, 490, 3.2, fill="jshaiqing", name="A4-top-rule")
+    s.text(
+        214,
+        167,
+        366,
+        17,
+        plain="A4 第一次合成：同一条报文，为什么只有一种解释获准？",
+        tex=r"A4 第一次合成：同一条报文，为什么只有一种解释获准？",
+        size=12.8,
+        bold=True,
+        color="jscangdai",
+    )
+    s.text(
+        590,
+        170,
+        94,
+        10,
+        plain="证明目标 · 待证",
+        size=8.4,
+        color="jszheshi",
+        align="R",
+    )
+
+    # ----- Process 1: one byte axis, two interpretations -----
+    s.text(
+        214,
+        183,
+        230,
+        14,
+        plain="(1) 同一条报文，两种解释",
+        tex="(1) 同一条报文，两种解释",
+        size=12.0,
+        bold=True,
+        color="jshaiqing",
+    )
+    s.text(
+        480,
+        184,
+        198,
+        12,
+        plain="都读到 6，为何 S_end 仍违约？",
+        tex=r"都读到 6，为何 $S_{\mathrm{end}}$ 仍违约？",
+        size=9.6,
+        bold=True,
+        color="jschenzhe",
+        align="R",
+    )
+    s.text(
+        348,
+        195,
+        70,
+        10,
+        plain="列表终点 5",
+        size=8.8,
+        color="jsshenzhu",
+        bold=True,
+        align="R",
+    )
+    s.text(
+        454,
+        195,
+        66,
+        10,
+        plain="正文终点 6",
+        size=8.8,
+        color="jscangdai",
+        bold=True,
+    )
+
+    byte_start = 270
+    byte_w = 30
+    byte_y = 216
+    byte_h = 28
+    offsets = [0, 1, 2, 3, 4, 5]
+    values = ["01", "00", "03", "0xA1", "03", "09"]
+    fills = ["jsyuebai", "jssuzhi", "jssuzhi", "jswhite", "jsshenzhu!12", "jszheshi!13"]
+    for i, (off, value, fill) in enumerate(zip(offsets, values, fills)):
+        x = byte_start + i * byte_w
+        s.text(
+            x,
+            206,
+            byte_w,
+            10,
+            plain=str(off),
+            size=8.4,
+            color="jssmoke",
+            align="C",
+        )
+        s.rect(x, byte_y, byte_w, byte_h, fill=fill, stroke="jshaiqing!45", lw=0.45)
+        s.text(
+            x,
+            byte_y,
+            byte_w,
+            byte_h,
+            plain=value,
+            size=9.2 if value != "0xA1" else 8.8,
+            mono=True,
+            align="C",
+            valign="M",
+        )
+
+    # Shared boundaries: list end at 5, body end at 6.
+    s.line(420, 215, 420, 303, color="jsshenzhu", lw=0.65, dash="dash")
+    s.line(450, 215, 450, 303, color="jscangdai", lw=0.65, dash="dash")
+
+    field_labels = [
+        (0, 1, "QRI"),
+        (1, 2, "长度 L=3"),
+        (3, 1, "控制"),
+        (4, 1, "项1"),
+        (5, 1, "尾"),
+    ]
+    for start, span, label in field_labels:
+        xx = byte_start + start * byte_w
+        s.text(
+            xx,
+            247,
+            span * byte_w,
+            10,
+            plain=label,
+            size=8.4,
+            color="jssmoke",
+            align="C",
+        )
+
+    s.text(460, 211, 224, 11, plain="L=3 · n=1 · R=1", size=9.2, bold=True, color="jshaiqing")
+    s.text(460, 225, 224, 10, plain="列表终点 5 · 正文终点 6", size=8.8, color="jssmoke")
+    s.text(460, 238, 224, 10, plain="09 在两种读法中都到 6", size=8.8, color="jscangdai")
+    s.text(460, 251, 224, 10, plain="但 n=1 只许 1 项", size=8.8, color="jschenzhe")
+
+    # Candidate rows aligned to the same cells for 03 (offset 4) and 09 (offset 5).
+    for ry, label, vals, fill, outline, outcome in [
+        (263, "S* 按计数", ["ID=3", "Prio 9"], "jsshenzhu!13", "jsshenzhu", "K=6 · 符合 n=1"),
+        (284, "S_end 读尽", ["ID=3", "ID2=9"], "jschenzhe!12", "jschenzhe", "K=6 · n=1 已满，缺 Prio"),
+    ]:
+        s.text(
+            288,
+            ry,
+            94,
+            18,
+            plain=label,
+            size=9.0,
+            bold=True,
+            color=outline,
+            align="R",
+            valign="M",
+        )
+        for j, vv in enumerate(vals):
+            xx = 390 + j * 30
+            s.rect(xx, ry, 30, 18, fill=fill, stroke=f"{outline}!65", lw=0.45)
+            s.text(
+                xx,
+                ry,
+                30,
+                18,
+                plain=vv,
+                size=8.8,
+                color=outline,
+                align="C",
+                valign="M",
+            )
+        s.text(458, ry, 224, 18, plain=outcome, size=9.0, color=outline, valign="M")
+
+    s.line(214, 303.5, 684, 303.5, color="jshaiqing!22", lw=0.45)
+
+    # ----- Process 3 (bottom-left, next to A1): comparison with Allow -----
+    s.text(
+        216,
+        305,
+        160,
+        14,
+        plain="(3) 协议与候选对齐",
+        tex="(3) 协议与候选对齐",
+        size=12.0,
+        bold=True,
+        color="jshaiqing",
+    )
+    cols = [(216, 52), (268, 40), (308, 30), (338, 36)]
+    headers = ["来源", "IDs", "Prio", "K"]
+    for (xx, ww), header in zip(cols, headers):
+        s.rect(xx, 321, ww, 11, fill="jsqinghui!25", stroke=None)
+        s.text(xx, 321, ww, 11, plain=header, size=8.8, color="jssmoke", align="C", valign="M")
+    rows = [
+        (333, "jshaiqing!8", "jshaiqing", "Allow y*", ["[3]", "9", "6"]),
+        (353, "jschenzhe!11", "jschenzhe", "o_end", ["[3,9]", "—", "6"]),
+    ]
+    for ry, fill, edge, label, vals in rows:
+        for (xx, ww), val in zip(cols, [label] + vals):
+            s.rect(xx, ry, ww, 18, fill=fill, stroke=f"{edge}!55", lw=0.4)
+            s.text(
+                xx,
+                ry,
+                ww,
+                18,
+                plain=val,
+                size=9.0,
+                color=edge if val in ("[3,9]", "—") else "jscangdai",
+                align="C",
+                valign="M",
+                bold=val in ("[3,9]", "—"),
+            )
+    s.text(
+        216,
+        374,
+        160,
+        10,
+        plain="S*: o*=y*，命中 Allow",
+        tex=r"$S^\star$: $o^\star=y^\star$，命中 $\operatorname{Allow}$",
+        size=9.2,
+        color="jsshenzhu",
+    )
+    s.text(
+        216,
+        385,
+        160,
+        10,
+        plain="S_end: o_end ∉ Allow，第三条失败",
+        tex=r"$S_{\mathrm{end}}$: $o_{\mathrm{end}}\notin\operatorname{Allow}$，第三条失败",
+        size=9.2,
+        color="jschenzhe",
+    )
+
+    # Separator between process 3 and process 2.
+    s.line(379, 305, 379, 395, color="jshaiqing!22", lw=0.45)
+
+    # ----- Process 2 (bottom-right): partition, cursor, arbitrary inputs -----
+    s.text(
+        384,
+        305,
+        220,
+        14,
+        plain="(2) 从一个实例到任意输入",
+        tex="(2) 从一个实例到任意输入",
+        size=12.0,
+        bold=True,
+        color="jshaiqing",
+    )
+    # Conditional partition tree.  The guard L>=1 / control readable is made
+    # explicit; the three leaves therefore cover the branch after that guard.
+    s.rect(428, 317, 82, 22, fill="jssuzhi", stroke="jshaiqing!60", lw=0.5)
+    s.text(428, 318, 82, 10, plain="H_QC^fam", tex=r"$H_{\mathrm{QC}}^{\mathrm{fam}}$", size=8.8, bold=True, align="C")
+    s.text(428, 328, 82, 10, plain="L≥1 · 控制可读", tex=r"$L\ge1$ · 控制可读", size=8.0, align="C")
+
+    leaves = [
+        (384, 56, 343, 21, ["n>L−1", "第n项前拒绝"], [r"$n>L-1$", "第n项前拒绝"], "jswhite", "jsqinghui", "jscangdai"),
+        (444, 42, 343, 21, ["R=0", "按表处理"], [r"$R=0$", "按表处理"], "jswhite", "jsqinghui", "jscangdai"),
+        (490, 68, 342, 29, ["R≥1", "H_QC^P: R=1", "QC-04 (3,1)"], [r"$R\ge1$", r"$H_{\mathrm{QC}}^{\mathrm{P}}$: $R=1$", "QC-04 (3,1)"], "jsshenzhu!11", "jsshenzhu", "jsshenzhu"),
+    ]
+    for lx, lw, ly, lh, lines, texs, fill, stroke, color in leaves:
+        s.rect(lx, ly, lw, lh, fill=fill, stroke=stroke, lw=0.5)
+        step = 9.2 if len(lines) == 3 else 8.8
+        for idx, (line, tex) in enumerate(zip(lines, texs)):
+            s.text(lx, ly + 1.2 + idx * step, lw, step, plain=line, tex=tex, size=8.2, color=color, align="C")
+    s.line(469, 339, 412, 343, color="jshaiqing", lw=0.6, arrow=True)
+    s.line(469, 339, 465, 343, color="jshaiqing", lw=0.6, arrow=True)
+    s.line(469, 339, 524, 342, color="jshaiqing", lw=0.6, arrow=True)
+
+    s.text(384, 373, 174, 10, plain="Split：覆盖 + 每支还原父目标", size=8.8, bold=True)
+    s.text(384, 385, 174, 10, plain="叶子保留 ∀n,L：归纳非抽样，样本≠全称", tex=r"叶子保留 $\forall n,L$：归纳非抽样，样本$\ne$全称", size=8.2, color="jshaiqing")
+
+    # Graphical cursor bar: read items | cursor p_i | remaining items | tail.
+    s.line(560, 305, 560, 395, color="jshaiqing!22", lw=0.45)
+    s.text(565, 307, 125, 10, plain="游标 p_i=4+i；剩 n−i 项", tex=r"游标 $p_i=4+i$；剩 $n-i$ 项", size=8.8, color="jssmoke")
+    for xx, ww, label, fill, tfill in [
+        (565, 34, "已读 i", "jsshenzhu!12", "jsshenzhu"),
+        (599, 51, "剩 n−i", "jswhite", "jscangdai"),
+        (650, 40, "尾 t=1", "jszheshi!12", "jszheshi"),
+    ]:
+        s.rect(xx, 319, ww, 16, fill=fill, stroke=f"{tfill}!55", lw=0.4)
+        s.text(xx, 319, ww, 16, plain=label, size=8.4, color=tfill, align="C", valign="M")
+    s.line(599, 315, 599, 338, color="jszhuqing", lw=0.9)
+
+    s.text(565, 337, 125, 11, plain="r_i=(n−i)+1", tex=r"$r_i=(n-i)+1$", size=10.0)
+    s.text(565, 348, 125, 11, plain="4+i+(n−i)+1≤3+L", tex=r"$4+i+(n-i)+1\le 3+L$", size=9.6)
+    s.text(565, 360, 125, 14, plain="⇒ n≤L−2", tex=r"$\Rightarrow\ n\le L-2$", size=12.0, bold=True, color="jshaiqing")
+    s.text(565, 374, 125, 10, plain="R=L−1−n；R=1⇔L=n+2", tex=r"$R=L-1-n$；$R=1\Leftrightarrow L=n+2$", size=8.4)
+    s.text(565, 386, 125, 10, plain="R≥1 只保空间；获准另证", tex=r"$R\ge1$ 只保空间；获准另证", size=8.8, color="jschenzhe")
+
+    # Bottom technical strip: Conforms, F(S), failure modes and evidence boundary.
+    s.rect(212, 397, 474, 46, fill="jsqinghui!20", name="A4-formula-strip")
+    s.rect(212, 397, 2.2, 46, fill="jshaiqing")
+    s.text(
+        218,
+        399.5,
+        226,
+        10,
+        plain="Conforms：M(d,u)≠∅",
+        tex=r"$\operatorname{Conforms}$：$M(d,u)\ne\varnothing$",
+        size=10.0,
+        color="jscangdai",
+    )
+    s.text(
+        218,
+        413.5,
+        226,
+        10,
+        plain="∧ ∀v∈M. Out_S(d,v)≠∅",
+        tex=r"$\land\ \forall v\in M(d,u).\ \operatorname{Out}_S(d,v)\ne\varnothing$",
+        size=10.0,
+        color="jscangdai",
+    )
+    s.text(
+        218,
+        427.5,
+        226,
+        10,
+        plain="∧ ∀v∈M. π[Out_S(d,v)]⊆Allow_Γ(d,u)",
+        tex=r"$\land\ \forall v\in M(d,u).\ \pi[\operatorname{Out}_S(d,v)]\subseteq\operatorname{Allow}_\Gamma(d,u)$",
+        size=9.8,
+        color="jscangdai",
+    )
+    s.text(
+        452,
+        399.5,
+        230,
+        10,
+        plain="F(S)=WF(L,S) ∧ MapOK(S,Γ,M,π)",
+        tex=r"$F(S)=\operatorname{WF}(\mathcal L,S)\land\operatorname{MapOK}(S,\Gamma,M,\pi)$",
+        size=10.0,
+        color="jscangdai",
+    )
+    s.text(
+        452,
+        413.0,
+        230,
+        10,
+        plain="∧ Reverse(S,Γ,M) ∧ ∀d,u∈J_Γ(d). Conforms",
+        tex=r"$\land\ \operatorname{Reverse}(S,\Gamma,M)\land\forall d,u\in J_\Gamma(d).\ \operatorname{Conforms}$",
+        size=9.6,
+        color="jscangdai",
+    )
+    s.text(
+        452,
+        427.5,
+        230,
+        10,
+        plain="结果包含仅第三条；V1 为前提；S*、S_end 仅示范",
+        tex=r"结果包含仅第三条；V1 为前提；$S^\star$、$S_{\mathrm{end}}$ 仅示范",
+        size=9.0,
+        color="jssmoke",
+    )
+
+    # ------------------------------------------------------------------
+    # C2: second composition (A4 and A5-A8 meet here, not in series)
+    # ------------------------------------------------------------------
+    s.rect(24, 454, 912, 46, fill="jszheshi!6", stroke="jszheshi!75", lw=0.65, name="C2-band")
+    s.rect(24, 454, 4, 46, fill="jszheshi", name="C2-accent")
+    s.text(36, 456.5, 170, 14, plain="C2 第二次合成 · 待证", size=12.0, bold=True, color="jszheshi")
+    s.text(
+        214,
+        454,
+        710,
+        13,
+        plain="A4 同一 S 符合协议（待证） ∧ A5–A8 同一 S 保持·精化·绑定并交付（待证）",
+        tex=r"A4 同一 $S$ 符合协议（待证） $\land$ A5--A8 同一 $S$ 保持·精化·绑定并交付（待证）",
+        size=11.0,
+        bold=True,
+        color="jscangdai",
+    )
+    s.text(
+        214,
+        466.5,
+        712,
+        12,
+        plain=(
+            "共同：同一受支持 S · Γ,ℒ,P,M,π,T,σ,e,κ · 方向/输入/预算/假设一致 "
+            "⇒ A8-COMMON-004（真实安装包·平台·调用，待证）"
+        ),
+        tex=(
+            r"共同：同一受支持 $S$ · $\Gamma,\mathcal L,P,M,\pi,T,\sigma,e,\kappa$ · "
+            r"方向/输入/预算/假设一致 $\Rightarrow$ A8-COMMON-004"
+            r"（真实安装包·平台·调用，待证）"
+        ),
+        size=9.6,
+        color="jscangdai",
+    )
+    s.text(
+        214,
+        478.5,
+        712,
+        10,
+        plain="A4 不流入 A5–A8；两者只在 C2 合成。任一环缺失，结论止于前一个有证据的对象。",
+        size=9.2,
+        color="jssmoke",
+    )
+    s.line(682, 448, 682, 454, color="jscangdai", lw=1.0, arrow=True, name="A4-to-C2")
+    s.line(821, 448, 821, 454, color="jscangdai", lw=1.0, arrow=True, name="right-path-to-C2")
+
+    # ------------------------------------------------------------------
+    # Footer: assumptions, status, legend.
+    # ------------------------------------------------------------------
+    s.line(24, 503, 936, 503, color="jsqinghui", lw=0.5)
+    s.text(
+        24,
+        505.5,
+        912,
+        9,
+        plain=(
+            "前提：同一 S 与语言/协议版本 · 方向与入口 · 范围与预算 · M/π · "
+            "策略/委托环境 · 同一构建"
+        ),
+        tex=(
+            r"前提：同一 $S$ 与语言/协议版本 · 方向与入口 · 范围与预算 · $M/\pi$ · "
+            r"策略/委托环境 · 同一构建"
+        ),
+        size=8.2,
+        color="jssmoke",
+    )
+    s.text(
+        24,
+        515.5,
+        912,
+        9,
+        plain=(
+            "状态：A0 人工证据 · A1–A6 待证 · A7–A8 后置 · "
+            "A4-NAS-008–010 待裁决 · Language V1 未冻结 · 本页为证明目标"
+        ),
+        tex=(
+            r"状态：A0 人工证据 · A1--A6 待证 · A7--A8 后置 · "
+            r"A4-NAS-008--010 待裁决 · Language V1 未冻结 · 本页为证明目标"
+        ),
+        size=8.2,
+        color="jscangdai",
+    )
+    s.text(
+        24,
+        525.5,
+        912,
+        9,
+        plain=(
+            "图例：深色实线箭头=证明依赖 · 蓝色细箭头=步骤/制品流 · 长虚线=制品转换 · ⇢=运行时数据流 · "
+            "绿=获准 / 红=未许可 ｜ S*、S_end 仅示范，不构成真实 Schema/NAS 证据"
+        ),
+        tex=(
+            r"图例：深色实线箭头=证明依赖 · 蓝色细箭头=步骤/制品流 · 长虚线=制品转换 · $\rightsquigarrow$=运行时数据流 · "
+            r"绿=获准 / 红=未许可 ｜ $S^\star$、$S_{\mathrm{end}}$ 仅示范，不构成真实 Schema/NAS 证据"
+        ),
+        size=8.2,
+        color="jssmoke",
+    )
+
+    return s
+
+
+# ---------------------------------------------------------------------------
+# PDF build
+# ---------------------------------------------------------------------------
 
 
 def compile_pdf() -> None:
@@ -286,7 +1306,13 @@ def compile_pdf() -> None:
         log = HERE / f"overview.pass{run}.log"
         with log.open("w", encoding="utf-8") as stream:
             result = subprocess.run(
-                [xelatex, "-no-shell-escape", "-halt-on-error", "-interaction=nonstopmode", "overview.tex"],
+                [
+                    xelatex,
+                    "-no-shell-escape",
+                    "-halt-on-error",
+                    "-interaction=nonstopmode",
+                    "overview.tex",
+                ],
                 cwd=HERE,
                 stdout=stream,
                 stderr=subprocess.STDOUT,
@@ -294,182 +1320,195 @@ def compile_pdf() -> None:
                 encoding="utf-8",
             )
         if result.returncode:
-            tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-40:]
-            raise SystemExit("\n".join(tail) + f"\nOverview XeLaTeX failed on pass {run}.")
+            tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-50:]
+            raise SystemExit(
+                "\n".join(tail) + f"\nOverview XeLaTeX failed on pass {run}."
+            )
     final_log = (HERE / "overview.log").read_text(encoding="utf-8", errors="replace")
     problems = [
         line
         for line in final_log.splitlines()
-        if any(key in line for key in ("Overfull \\hbox", "Overfull \\vbox", "Missing character:", "Reference `", "Rerun to get"))
+        if any(
+            key in line
+            for key in (
+                "Overfull \\hbox",
+                "Overfull \\vbox",
+                "Missing character:",
+                "Reference `",
+                "Rerun to get",
+            )
+        )
     ]
     if problems:
-        raise SystemExit("Overview log check failed:\n" + "\n".join(problems[:20]))
+        raise SystemExit("Overview log check failed:\n" + "\n".join(problems[:30]))
     shutil.copy2(HERE / "overview.pdf", PDF)
     print(f"Built {PDF.relative_to(HERE.parents[3])}")
 
 
-def build_pptx() -> None:
+# ---------------------------------------------------------------------------
+# PPTX build
+# ---------------------------------------------------------------------------
+
+
+def build_pptx(scene: Scene) -> None:
     try:
+        from lxml import etree
         from pptx import Presentation
         from pptx.dml.color import RGBColor
-        from pptx.enum.shapes import MSO_SHAPE
-        from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
-        from pptx.util import Inches, Pt
-    except ImportError as exc:  # pragma: no cover - dependency error path
-        raise SystemExit("python-pptx is required to build the editable PPTX") from exc
+        from pptx.enum.dml import MSO_LINE_DASH_STYLE
+        from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
+        from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
+        from pptx.oxml.ns import qn
+        from pptx.util import Pt
+    except ImportError as exc:  # pragma: no cover
+        raise SystemExit("python-pptx, lxml and Pillow are required") from exc
 
     def xbp(value: float):
+        # 1 bp = 1/72 in (PowerPoint's point grid; the PDF uses big points).
+        from pptx.util import Inches
+
         return Inches(value / 72.0)
 
-    def color(value: str) -> RGBColor:
-        return RGBColor.from_string(value)
+    def rgb(spec: str) -> RGBColor:
+        return RGBColor.from_string(tint_hex(spec))
 
-    def set_font(run, name: str = "Microsoft YaHei", size: float = 9.0, color_hex: str = "344F4A", bold: bool = False):
-        run.font.name = name
+    def set_font(
+        run,
+        *,
+        size: float,
+        color: str,
+        bold: bool,
+        mono: bool,
+    ) -> None:
+        family = "Consolas" if mono else "Microsoft YaHei"
+        run.font.name = family
         run.font.size = Pt(size)
         run.font.bold = bold
-        run.font.color.rgb = color(color_hex)
+        run.font.color.rgb = rgb(color)
         rpr = run._r.get_or_add_rPr()
-        ea = rpr.find("{http://schemas.openxmlformats.org/drawingml/2006/main}ea")
-        if ea is None:
-            ea = rpr.makeelement("{http://schemas.openxmlformats.org/drawingml/2006/main}ea", {})
-            rpr.append(ea)
-        ea.set("typeface", name)
+        for tag in ("a:ea", "a:cs"):
+            node = rpr.find(qn(tag))
+            if node is None:
+                node = etree.SubElement(rpr, qn(tag))
+            node.set("typeface", family)
+
+    def set_arrow(shape) -> None:
+        ln = shape.line._get_or_add_ln()
+        tail = ln.find(qn("a:tailEnd"))
+        if tail is None:
+            tail = etree.SubElement(ln, qn("a:tailEnd"))
+        tail.set("type", "triangle")
+        tail.set("w", "med")
+        tail.set("len", "med")
+
+    def set_dash(shape, dash: str | None) -> None:
+        if not dash:
+            return
+        shape.line.dash_style = (
+            MSO_LINE_DASH_STYLE.ROUND_DOT
+            if dash == "dot"
+            else MSO_LINE_DASH_STYLE.DASH
+        )
 
     prs = Presentation()
     prs.slide_width = xbp(960)
     prs.slide_height = xbp(540)
+    prs._element.sldSz.set("type", "screen16x9")
+    prs.core_properties.title = TITLE
+    prs.core_properties.author = "Jiesheng Codec"
+    prs.core_properties.subject = "Issue #37 round-five one-page proof overview"
     slide = prs.slides.add_slide(prs.slide_layouts[6])
 
-    def pretty(text: str) -> str:
-        """Use Unicode subscripts where available for flat PPTX runs."""
-        return (
-            text.replace("p_i", "pᵢ")
-            .replace("r_i", "rᵢ")
-            .replace("C_0", "C₀")
-            .replace("Out_S", "Outₛ")
-        )
+    for item in scene.items:
+        d = item.data
+        if item.kind == "rect":
+            shp = slide.shapes.add_shape(
+                MSO_SHAPE.RECTANGLE,
+                xbp(d["x"]),
+                xbp(d["y"]),
+                xbp(d["w"]),
+                xbp(d["h"]),
+            )
+            shp.name = d["name"]
+            shp.shadow.inherit = False
+            if d["fill"]:
+                shp.fill.solid()
+                shp.fill.fore_color.rgb = rgb(d["fill"])
+            else:
+                shp.fill.background()
+            if d["stroke"]:
+                shp.line.color.rgb = rgb(d["stroke"])
+                shp.line.width = Pt(d["lw"])
+                set_dash(shp, d["dash"])
+            else:
+                shp.line.fill.background()
+        elif item.kind == "polyline":
+            pts = d["points"]
+            for i in range(len(pts) - 1):
+                (x1, y1), (x2, y2) = pts[i], pts[i + 1]
+                conn = slide.shapes.add_connector(
+                    MSO_CONNECTOR.STRAIGHT,
+                    xbp(x1),
+                    xbp(y1),
+                    xbp(x2),
+                    xbp(y2),
+                )
+                conn.name = f"{d['name']}-seg{i + 1}"
+                conn.line.color.rgb = rgb(d["color"])
+                conn.line.width = Pt(d["lw"])
+                set_dash(conn, d["dash"])
+                if d["arrow"] and i == len(pts) - 2:
+                    set_arrow(conn)
+        elif item.kind == "text":
+            box = slide.shapes.add_textbox(
+                xbp(d["x"]),
+                xbp(d["y"]),
+                xbp(d["w"]),
+                xbp(d["h"]),
+            )
+            box.name = d["name"]
+            frame = box.text_frame
+            frame.clear()
+            frame.word_wrap = False
+            frame.margin_left = 0
+            frame.margin_right = 0
+            frame.margin_top = 0
+            frame.margin_bottom = 0
+            frame.auto_size = MSO_AUTO_SIZE.NONE
+            frame.vertical_anchor = (
+                MSO_ANCHOR.MIDDLE if d["valign"] == "M" else MSO_ANCHOR.TOP
+            )
+            p = frame.paragraphs[0]
+            p.alignment = {
+                "L": PP_ALIGN.LEFT,
+                "C": PP_ALIGN.CENTER,
+                "R": PP_ALIGN.RIGHT,
+            }[d["align"]]
+            p.line_spacing = 1.0
+            p.space_before = Pt(0)
+            p.space_after = Pt(0)
+            run = p.add_run()
+            run.text = d["plain"]
+            set_font(
+                run,
+                size=d["size"],
+                color=d["color"],
+                bold=d["bold"],
+                mono=d["mono"],
+            )
 
-    def add_text(name: str, left: float, top: float, width: float, height: float, text: str,
-                 size: float = 9.0, color_hex: str = "344F4A", bold: bool = False,
-                 align=PP_ALIGN.LEFT, valign=MSO_ANCHOR.TOP, line_spacing: float = 1.12):
-        box = slide.shapes.add_textbox(xbp(left), xbp(top), xbp(width), xbp(height))
-        box.name = name
-        frame = box.text_frame
-        frame.clear()
-        frame.word_wrap = True
-        frame.margin_left = 0
-        frame.margin_right = 0
-        frame.margin_top = 0
-        frame.margin_bottom = 0
-        frame.vertical_anchor = valign
-        p = frame.paragraphs[0]
-        p.alignment = align
-        p.line_spacing = line_spacing
-        p.space_before = Pt(0)
-        p.space_after = Pt(0)
-        run = p.add_run()
-        run.text = pretty(text)
-        set_font(run, size=size, color_hex=color_hex, bold=bold)
-        return box
-
-    def add_rect(name: str, left: float, top: float, width: float, height: float,
-                 fill_hex: str, line_hex: str | None = None, rounded: bool = False,
-                 line_width: float = 0.55):
-        shape_type = MSO_SHAPE.ROUNDED_RECTANGLE if rounded else MSO_SHAPE.RECTANGLE
-        shp = slide.shapes.add_shape(shape_type, xbp(left), xbp(top), xbp(width), xbp(height))
-        shp.name = name
-        shp.fill.solid()
-        shp.fill.fore_color.rgb = color(fill_hex)
-        if line_hex:
-            shp.line.color.rgb = color(line_hex)
-            shp.line.width = Pt(line_width)
-        else:
-            shp.line.fill.background()
-        if rounded:
-            try:
-                shp.adjustments[0] = 0.05
-            except Exception:
-                pass
-        return shp
-
-    # Header.
-    add_text("OV-title", 26, 13, 720, 34, SLIDE["title"], size=21, bold=True)
-    add_text("OV-meta", 760, 18, 174, 18, SLIDE["meta"], size=8.6, color_hex="5C6C65", align=PP_ALIGN.RIGHT)
-    add_text("OV-subtitle", 26, 40, 908, 20, SLIDE["subtitle"], size=9.4, color_hex="5C6C65")
-    add_rect("OV-rule", 26, 60.5, 908, 0.7, "344F4A")
-
-    for i, col in enumerate(SLIDE["columns"]):
-        x = 26 + i * 230
-        accent = COLORS[col["accent"]]
-        add_rect(f"Z{i+1}-panel", x, 72, 218, 322, "FFFFFF", accent, line_width=0.55)
-        add_rect(f"Z{i+1}-top-rule", x, 72, 218, 3.5, accent)
-        badge = slide.shapes.add_shape(MSO_SHAPE.OVAL, xbp(x + 4), xbp(81), xbp(12), xbp(12))
-        badge.name = f"Z{i+1}-badge"
-        badge.fill.solid(); badge.fill.fore_color.rgb = color(accent)
-        badge.line.fill.background()
-        add_text(f"Z{i+1}-num", x + 4, 82.4, 12, 10, col["num"], size=9, color_hex="FFFFFF", bold=True, align=PP_ALIGN.CENTER)
-        add_text(f"Z{i+1}-title", x + 21, 77, 190, 22, col["title"], size=14.5, bold=True)
-        add_text(f"Z{i+1}-subtitle", x + 9, 95, 202, 17, col["subtitle"], size=9.0, color_hex="5C6C65")
-        rail = add_rect(f"Z{i+1}-rail-bg", x + 9, 113, 200, 13, tint(accent, 7), tint(accent, 35), rounded=True, line_width=0.35)
-        add_text(f"Z{i+1}-rail", x + 13, 114.2, 193, 12, col["rail"], size=9.0, color_hex=accent)
-        # Native paragraphs, one bullet per requirement.
-        # One flowing text box per zone keeps wrapped bullets from overlapping.
-        bullet_box = slide.shapes.add_textbox(xbp(x + 10), xbp(132), xbp(198), xbp(232))
-        bullet_box.name = f"Z{i+1}-items"
-        frame = bullet_box.text_frame
-        frame.clear()
-        frame.word_wrap = True
-        frame.margin_left = 0
-        frame.margin_right = 0
-        frame.margin_top = 0
-        frame.margin_bottom = 0
-        for j, (_, plain) in enumerate(col["items"]):
-            para = frame.paragraphs[0] if j == 0 else frame.add_paragraph()
-            para.text = ""
-            para.line_spacing = 1.08
-            para.space_before = Pt(0)
-            para.space_after = Pt(3.2)
-            run = para.add_run()
-            run.text = "▪ " + pretty(plain)
-            set_font(run, size=11.2)
-        add_rect(f"Z{i+1}-status-bg", x + 9, 368, 200, 18, tint(accent, 8), tint(accent, 75), rounded=True, line_width=0.4)
-        add_text(f"Z{i+1}-status", x + 14, 370.2, 192, 14, col["status"], size=8.6, color_hex=accent)
-
-    # Composition bands.
-    bands = [(402, 39), (447, 49)]
-    for idx, comp in enumerate(SLIDE["compositions"]):
-        top, height = bands[idx]
-        accent = COLORS[comp["accent"]]
-        add_rect(f"{comp['id']}-panel", 26, top, 908, height, tint(accent, 5), accent, line_width=0.65)
-        add_rect(f"{comp['id']}-bar", 26, top, 5, height, accent)
-        add_text(f"{comp['id']}-title", 39, top + 5, 125, 28, f"{comp['id']}  {comp['title']}", size=10, color_hex=accent, bold=True)
-        add_text(
-            f"{comp['id']}-body",
-            164,
-            top + 4,
-            748,
-            height - 6,
-            comp["plain"],
-            size=8.0 if comp["id"] == "C2" else 8.3,
-            line_spacing=1.12,
-        )
-
-    add_rect("OV-footer-rule", 26, 500.5, 908, 0.5, "D5DCD3")
-    add_text("OV-assumptions", 26, 503.5, 908, 12, SLIDE["assumptions"], size=8.0, color_hex="5C6C65")
-    add_text("OV-status-line", 26, 513.5, 908, 12, SLIDE["status_line"], size=8.0, color_hex="344F4A")
-    add_text("OV-legend", 26, 523.5, 908, 12, SLIDE["legend"], size=7.6, color_hex="5C6C65")
-
-    slide.notes_slide.notes_text_frame.text = NOTES_ZH
+    notes = NOTES_ZH_FILE.read_text(encoding="utf-8")
+    slide.notes_slide.notes_text_frame.text = notes
     OUT.mkdir(parents=True, exist_ok=True)
     prs.save(PPTX)
     print(f"Built {PPTX.relative_to(HERE.parents[3])}")
 
 
 def main() -> int:
-    TEX.write_text(build_tex(), encoding="utf-8", newline="\n")
+    scene = build_scene()
+    TEX.write_text(render_tikz(scene), encoding="utf-8", newline="\n")
     compile_pdf()
-    build_pptx()
+    build_pptx(scene)
     return 0
 
 

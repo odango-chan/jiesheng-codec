@@ -1,6 +1,6 @@
 # Formal Verification Report: From Messages to Proofs
 
-[中文说明](README.zh-CN.md) · [中文 PDF](out/jiesheng-codec-formal-verification.zh-CN.pdf) · [English PDF](out/jiesheng-codec-formal-verification.en.pdf) · [Fourth-round QA record](QA-2026-12-31-round4.md) · [One-page overview](overview/README.md)
+[中文说明](README.zh-CN.md) · [中文 PDF](out/jiesheng-codec-formal-verification.zh-CN.pdf) · [English PDF](out/jiesheng-codec-formal-verification.en.pdf) · [Fifth-round QA record](QA-2026-12-31-round5.md) · [Fourth-round QA record](QA-2026-12-31-round4.md) · [One-page overview](overview/README.md)
 
 **Status:** Version 1.0, technical report for review. The report explains the accepted A0–A8 proof method and its boundaries. It does not add proofs or change proof status.
 
@@ -19,6 +19,7 @@ This directory is the editable source of the Chinese and English editions of *Fr
 | `overview/` | TikZ source, vector PDF, PPTX, ten-minute notes, English image/text mapping and future full-deck plan for the 16:9 one-page overview |
 | `QA-2026-12-31.md`, `QA-2026-12-31.zh-CN.md` | Build, PDF, page-review, consistency, and review-disposition record |
 | `QA-2026-12-31-round4.md`, `QA-2026-12-31-round4.zh-CN.md` | Fourth-round final verification, page review, independent reviews and CI record |
+| `QA-2026-12-31-round5.md`, `QA-2026-12-31-round5.zh-CN.md` | Fifth round: QC-04 mathematics correction, slide redesign, three-version comparison, independent reviews and final CI |
 | `reviews/` | Independent review reports and the final disposition summary |
 
 ## Provenance and authority
