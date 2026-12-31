@@ -577,7 +577,12 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             let body = spec.max_physical.checked_mul(spec.element.width)?;
             match spec.termination {
                 RepeatTermination::CountPrefix { prefix_bits } => body.checked_add(prefix_bits),
-                RepeatTermination::Marker { width_bits, .. } => body.checked_add(width_bits),
+                RepeatTermination::Marker {
+                    width_bits,
+                    parent: false,
+                    ..
+                } => body.checked_add(width_bits),
+                RepeatTermination::Marker { parent: true, .. } => Some(body),
                 RepeatTermination::End => Some(body),
             }
         }
@@ -1355,7 +1360,11 @@ fn decode_node<'p, 'root>(
                         items.push(value);
                     }
                 }
-                RepeatTermination::Marker { width_bits, value } => loop {
+                RepeatTermination::Marker {
+                    width_bits,
+                    value,
+                    parent,
+                } => loop {
                     let marker_site = named_site(plan, &spec.name, next_event(event));
                     let pos = call.cursor_pos();
                     let relative = match frame.relative_position(pos) {
@@ -1382,7 +1391,9 @@ fn decode_node<'p, 'root>(
                         }
                     };
                     if window == value {
-                        if let Err(diagnostic) = call.read_bits(frame, marker_site, width_bits) {
+                        if !parent
+                            && let Err(diagnostic) = call.read_bits(frame, marker_site, width_bits)
+                        {
                             let budget = call.budget();
                             return Err(exec_error(&diagnostic, budget));
                         }
@@ -2936,7 +2947,9 @@ fn encode_node<'p, 'root>(
                     };
                 }
                 RepeatTermination::End => {}
-                RepeatTermination::Marker { width_bits, value } => {
+                RepeatTermination::Marker {
+                    width_bits, value, ..
+                } => {
                     for index in 0..=items.len() {
                         let window_site = named_site(plan, &spec.name, next_event(event));
                         let window_start = match u64::try_from(index)
@@ -3024,7 +3037,12 @@ fn encode_node<'p, 'root>(
                     }
                 };
             }
-            if let RepeatTermination::Marker { width_bits, value } = spec.termination {
+            if let RepeatTermination::Marker {
+                width_bits,
+                value,
+                parent: false,
+            } = spec.termination
+            {
                 let marker_start = item_offset;
                 if let Err(diagnostic) =
                     call.write_bits(frame, site, frame.relative(marker_start), width_bits, value)

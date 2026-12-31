@@ -5152,7 +5152,7 @@ fn c6_marker_windows_terminate_and_guard_against_early_matches() {
 }
 
 #[test]
-fn c6_marker_rejects_parent_and_bad_marker_shapes_at_load() {
+fn c6_marker_rejects_bad_marker_shapes_at_load() {
     let base = marker_scalar_source();
     let cases = [
         (
@@ -5307,6 +5307,164 @@ fn c6_end_termination_rejects_bad_shapes_at_load() {
             base.replace(
                 "  }];\n}\n",
                 "  }];\n  uint32 tail = 2 [(codec.BITS) = 8];\n}\n",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}
+
+fn parent_marker_source() -> &'static str {
+    r#"syntax = "proto3";
+package prp;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prp.ParentMarkerCase" };
+message ParentMarkerCase {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 values = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    MARKER: { WIDTH: 16 VALUE: 65535 PARENT: true } MAX_PHYSICAL: 3
+  }];
+  uint32 end = 2 [(codec.BITS) = 16, (codec.INTEGER).UNSIGNED_VALUE = 65535];
+}
+"#
+}
+
+#[test]
+fn c6_parent_marker_hands_the_marker_to_its_successor() {
+    let (bytes, plan) = authoring_plan(parent_marker_source());
+    let message = plan.contract.message("prp.ParentMarkerCase").unwrap();
+    let (values, end) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x11, 0x22, 0xFF, 0xFF], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::Repeated {
+            field: values,
+            items: vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()]
+        }))
+    );
+    assert_eq!(
+        fields.get(end),
+        Some(&Presence::Present(Value::uint(16, 0xFFFF).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 88);
+    assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    let decoded = decode_plan(&plan, &[0xFF, 0xFF], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::Repeated {
+            field: values,
+            items: Vec::new()
+        }))
+    );
+    assert_eq!(
+        fields.get(end),
+        Some(&Presence::Present(Value::uint(16, 0xFFFF).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 38);
+
+    let error = decode_plan(&plan, &[0x11, 0x22, 0x33, 0xAA, 0xBB], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 95);
+    assert_eq!(error.budget.usage().get(Dimension::RepeatInstances), 3);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()],
+        ),
+    );
+    input.insert(end, Value::uint(16, 0xFFFF).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x11, 0x22, 0xFF, 0xFF]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 88);
+    assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    let mut empty = EncodeInput::new();
+    empty.insert(values, Value::repeated(values, Vec::new()));
+    empty.insert(end, Value::uint(16, 0xFFFF).unwrap());
+    let encoded = encode_plan(&plan, &empty, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xFF, 0xFF]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 38);
+
+    let mut early = EncodeInput::new();
+    early.insert(end, Value::uint(16, 0xFFFF).unwrap());
+    early.insert(
+        values,
+        Value::repeated(values, vec![Value::uint(8, 0xFF).unwrap()]),
+    );
+    let error = encode_plan(&plan, &early, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 20);
+
+    let mut late = EncodeInput::new();
+    late.insert(end, Value::uint(16, 0xFFFF).unwrap());
+    late.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0xFF).unwrap()],
+        ),
+    );
+    let error = encode_plan(&plan, &late, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 36);
+
+    let mut wrong_successor = EncodeInput::new();
+    wrong_successor.insert(values, Value::repeated(values, Vec::new()));
+    wrong_successor.insert(end, Value::uint(16, 0xFFFE).unwrap());
+    let error = encode_plan(&plan, &wrong_successor, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+}
+
+#[test]
+fn c6_parent_marker_requires_a_matching_fixed_successor_at_load() {
+    let base = parent_marker_source();
+    let cases = [
+        (
+            base.replace("UNSIGNED_VALUE = 65535", "UNSIGNED_VALUE = 65534"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(", (codec.INTEGER).UNSIGNED_VALUE = 65535", ""),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("(codec.BITS) = 16", "(codec.BITS) = 24"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "  uint32 end = 2 [(codec.BITS) = 16, (codec.INTEGER).UNSIGNED_VALUE = 65535];\n",
+                "",
             ),
             Code::UnsupportedRequiredConstruct,
         ),

@@ -3987,10 +3987,13 @@ fn lower_repeated_scalar(
         }
         (None, Some(width_bits), Some(value), None)
             if (1..=64).contains(&width_bits)
-                && marker_parent != Some(true)
                 && (width_bits == 64 || value < (1u64 << width_bits)) =>
         {
-            RepeatTermination::Marker { width_bits, value }
+            RepeatTermination::Marker {
+                width_bits,
+                value,
+                parent: marker_parent == Some(true),
+            }
         }
         (None, None, None, Some(true)) => RepeatTermination::End,
         _ => {
@@ -4462,6 +4465,41 @@ fn lower_sequence(
             Code::InvalidSource,
             contract_message.full_name.clone(),
         ));
+    }
+    for (index, child) in children.iter().enumerate() {
+        let CheckedNode::RepeatedScalar(repeated) = child else {
+            continue;
+        };
+        let RepeatTermination::Marker {
+            width_bits,
+            value,
+            parent: true,
+        } = repeated.termination
+        else {
+            continue;
+        };
+        let valid_successor = matches!(
+            children.get(index + 1),
+            Some(CheckedNode::Primitive(next))
+                if next.primitive == PrimitiveType::Unsigned
+                    && next.width == width_bits
+                    && next.at_bit.is_none()
+                    && next.enum_id.is_none()
+                    && next.constraint
+                        == Some(ScalarConstraint::Unsigned {
+                            min: value,
+                            max: value,
+                        })
+        );
+        if !valid_successor {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                repeated.name.clone(),
+            ));
+        }
     }
     let checks = lower_checks(
         artifact,

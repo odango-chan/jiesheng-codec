@@ -52,8 +52,14 @@ pub struct OctetStringSpec {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RepeatTermination {
-    CountPrefix { prefix_bits: u64 },
-    Marker { width_bits: u64, value: u64 },
+    CountPrefix {
+        prefix_bits: u64,
+    },
+    Marker {
+        width_bits: u64,
+        value: u64,
+        parent: bool,
+    },
     End,
 }
 
