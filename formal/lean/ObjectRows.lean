@@ -145,4 +145,89 @@ theorem same_row (ws : List Nat) (rs : List (Rule X)) (fb : Option (Entry X))
     obtain ⟨fit,chosen⟩ := (lookup_exact _ _ _ _ _).mp hit
     exact ⟨k,e,rfl,fit,chosen,good⟩
 
+/- Erase only payload constraints for the structural probe. Reattach
+   the selected row before testing any payload constraint, even if
+   multiple rows happen to name the same arm. -/
+def bare (r : Rule X) : Row Key Edge :=
+  ⟨r.entry.id,tuple r.tests,r.entry.edge⟩
+
+def table (rs : List (Rule X)) (fb : Option (Entry X)) : Table Key :=
+  ⟨rs.map bare,fb.map Entry.edge⟩
+
+theorem structural (rs : List (Rule X)) (k : Key) :
+    (select k (rs.map bare)).map Row.value = (first k rs).map Entry.edge := by
+  induction rs with
+  | nil => rfl
+  | cons r rs ih =>
+    rw [List.map_cons,select,first,List.map_cons,select]
+    change (if tuple r.tests k then some (bare r) else select k (rs.map bare)).map _ =
+      ((if tuple r.tests k then some (compile r) else select k (rs.map compile)).map _).map _
+    cases tuple r.tests k
+    · exact ih
+    · rfl
+
+theorem transfer (rs : List (Rule X)) (fb : Option (Entry X)) (k : Key) (edge : Edge) :
+    Chosen (table rs fb) k edge ↔ ∃ e, EffectiveRow rs fb k e ∧ e.edge = edge := by
+  rw [← chosen_exact]
+  have h := structural rs k
+  simp only [EffectiveRow,← indexed,← missing,table]
+  cases a : select k (rs.map bare) <;> cases b : first k rs <;>
+    simp [a,b] at h <;> simp [project,h]
+
+theorem candidates (rs : List (Rule X)) (fb : Option (Entry X)) (dom : List Key)
+    (request : Request Key) (evidence : Key → Bool) (k : Key) :
+    k ∈ index (table rs fb) dom request evidence ↔ k ∈ dom ∧ evidence k = true ∧
+      ∃ e, EffectiveRow rs fb k e ∧ permits request k e.edge = true := by
+  rw [index_exact]
+  constructor
+  · rintro ⟨hd,hk,edge,sel,ok⟩
+    obtain ⟨e,he,rfl⟩ := (transfer _ _ _ _).mp sel
+    exact ⟨hd,hk,e,he,ok⟩
+  · rintro ⟨hd,hk,e,he,ok⟩
+    exact ⟨hd,hk,_,(transfer _ _ _ _).mpr ⟨e,he,rfl⟩,ok⟩
+
+theorem paid_choice (rs : List (Rule X)) (fb : Option (Entry X)) (k : Key)
+    (inv : Bool) (n left : Nat) (edge : Edge) :
+    (Forward.forward (table rs fb) k inv n).result = .handoff k edge left ↔
+      (∃ e, EffectiveRow rs fb k e ∧ e.edge = edge) ∧
+      (visits k (rs.map bare)).length + left = n := by
+  rw [Forward.delivered,transfer]
+  rfl
+
+def Send (rs : List (Rule X)) (fb : Option (Entry X)) (dom : List Key)
+    (arm : Arm) (evidence : Key → Bool) (k : Key) (x : X) : Prop :=
+  k ∈ dom ∧ evidence k = true ∧ ∃ e, EffectiveRow rs fb k e ∧
+    permits (.data arm) k e.edge = true ∧ e.accepts x
+
+theorem payload_after_choice (ws : List Nat) (rs : List (Rule X)) (fb : Option (Entry X))
+    (dom : List Key) (arm : Arm) (evidence : Key → Bool) (k : Key) (x : X)
+    (fit : within ws k = true) :
+    Send rs fb dom arm evidence k x ↔
+      k ∈ index (table rs fb) dom (.data arm) evidence ∧
+      Relation ws rs fb (some k) (some x) := by
+  rw [candidates]
+  constructor
+  · rintro ⟨hd,hk,e,h,ok,yes⟩
+    have sel := (lookup_exact ws rs fb k e).mpr ⟨fit,h⟩
+    refine ⟨⟨hd,hk,e,h,ok⟩,(same_row _ _ _ _ _ _ sel).mpr ⟨?_,yes⟩⟩
+    cases a : e.edge.action <;> simp [permits,a] at ok ⊢
+  · rintro ⟨⟨hd,hk,e,h,ok⟩,rel⟩
+    have sel := (lookup_exact ws rs fb k e).mpr ⟨fit,h⟩
+    exact ⟨hd,hk,e,h,ok,((same_row _ _ _ _ _ _ sel).mp rel).2⟩
+
+def row (id a b : Nat) : Rule Nat :=
+  ⟨[⟨a,3⟩,⟨b,3⟩],⟨id,[7,0],none,⟨.value (.member 7 4),true,5⟩,fun v => v = id⟩⟩
+
+theorem crossed :
+    let rs := [row 1 0 0,row 2 1 1]
+    first [0,1] rs = none ∧
+    lookup [2,2] rs (some (row 3 2 2).entry) (some [4,4]) = .malformed ∧
+    ¬ Relation [2,2] rs none (some [0,0]) (some 2) := by
+  refine ⟨rfl,rfl,?_⟩
+  have h : lookup [2,2] [row 1 0 0,row 2 1 1] none (some [0,0]) =
+      .chosen (row 1 0 0).entry := rfl
+  intro rel
+  have bad : 2 = 1 := ((same_row _ _ _ _ _ 2 h).mp rel).2
+  contradiction
+
 end ObjectRows

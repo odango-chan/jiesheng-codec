@@ -182,6 +182,8 @@
 
 **A3-COMMON-016 and A2-COMMON-004 (PARTIAL).** [ObjectRows](../../../../formal/lean/ObjectRows.lean) fixes a resolved binding and proves the priority-aware masked tuple lookup against same-row membership, including checked complement and independent component absence. [Codebooks](../../../../formal/lean/Codebooks.lean) proves the historical BT-P1 polarity and enumeration checks at an already bound port. Static table admission, acquisition and full directional correspondence remain separate.
 
+**A2-COMMON-004 and A3-COMMON-005/016 (PARTIAL).** [Objects](../../../../formal/lean/Objects.lean) relates bound historical exports to known-key partitions. ObjectRows.transfer, candidates and paid_choice connect the typed row to the charged forward and structural inverse. payload_after_choice reattaches the exact row before validation. crossed rejects a mismatched tuple, malformed key before complement and another row's payload even with identical arms. Review of d838d981 confirmed the source fixes for the private span and C6 reserve witnesses. The send guarantee applies to the width-indexed encode binding, not an arbitrary staging function. Run 52975887136 rejected an unused Codebooks simplifier argument.
+
 ### Lean entry points
 
 One navigation anchor per parent. Each anchor is a subresult. The [original rows](#assurance-map) still control dependencies, attached cases and scope. The #28 and M–U1 table contributes 157 keys and 180 A2/A3 assignments. These counts exclude the other source indexes and measure routing only. A partial result keeps its parent open until full review.

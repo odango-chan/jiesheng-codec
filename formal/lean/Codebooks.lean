@@ -42,7 +42,7 @@ theorem boolean_exact (m : BoolMap) (opts : FieldOptions) (b : Option (Option Bo
   | mk c w v i s o =>
     by_cases h : binary m = true ∧ c = .boolean ∧ w = none
     · obtain ⟨hm,rfl,rfl⟩ := h
-      simp [inferBool,hm,mapped,interpretation_exact,legal,spell]
+      simp [inferBool,hm,interpretation_exact,legal,spell]
       <;> simp [eq_comm]
     · have no : ¬ (binary m && decide (c = .boolean ∧ w = none)) = true := by
         simpa only [Bool.and_eq_true,decide_eq_true_eq] using h
