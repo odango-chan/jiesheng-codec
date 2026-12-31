@@ -126,9 +126,8 @@ pub struct TableChoiceArm {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TableChoiceSpec {
-    pub selector: Option<crate::value::FieldId>,
+    pub selectors: Vec<PrimitiveSpec>,
     pub selector_name: String,
-    pub selector_width: u64,
     pub prefix_bits: Option<u64>,
     pub rows: Vec<TableChoiceArm>,
     pub arm_fields: Vec<crate::value::FieldId>,

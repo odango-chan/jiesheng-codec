@@ -39,8 +39,22 @@ struct TableRowSpec {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+struct RawTableRow {
+    id: String,
+    keys: Vec<u64>,
+    member: Option<u32>,
+    receive_only: bool,
+    otherwise: bool,
+    masks: Vec<u64>,
+    priority: Option<u32>,
+    skip: bool,
+    frame_prefix_bits: Option<u64>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 struct TableSpec {
     width: u64,
+    columns: Vec<u64>,
     rows: Vec<TableRowSpec>,
 }
 
@@ -1845,7 +1859,7 @@ fn parse_table_row(
     budget: Budget,
     value: &DecodedValue,
     table_name: &str,
-) -> Result<TableRowSpec, DescriptorError> {
+) -> Result<RawTableRow, DescriptorError> {
     let DecodedValue::Message { fields, .. } = value else {
         return Err(plan_error(
             artifact,
@@ -2021,16 +2035,6 @@ fn parse_table_row(
             format!("profile.SET.{table_name}.ROW.ID"),
         ));
     }
-    if masks.len() > 1 {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            format!("profile.SET.{table_name}.ROW.MASK"),
-        ));
-    }
-    let mask = masks.pop();
     if frame_prefix_bits.is_some_and(|bits| bits == 0 || bits > 64) {
         return Err(plan_error(
             artifact,
@@ -2041,7 +2045,7 @@ fn parse_table_row(
         ));
     }
     if otherwise {
-        if !keys.is_empty() || member.is_some() || mask.is_some() || priority.is_some() {
+        if !keys.is_empty() || member.is_some() || !masks.is_empty() || priority.is_some() {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -2064,15 +2068,6 @@ fn parse_table_row(
             }
         }
     } else {
-        if keys.len() != 1 {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                format!("profile.SET.{table_name}.ROW.KEY"),
-            ));
-        }
         match action {
             0 if member.is_none() => {
                 return Err(plan_error(
@@ -2124,14 +2119,13 @@ fn parse_table_row(
             }
         }
     }
-    let case = keys.pop().unwrap_or(0);
-    Ok(TableRowSpec {
+    Ok(RawTableRow {
         id,
-        case,
+        keys,
         member,
         receive_only,
         otherwise,
-        mask,
+        masks,
         priority,
         skip: action == 2,
         frame_prefix_bits,
@@ -2214,16 +2208,7 @@ fn parse_profile_table(
             "profile.SET.NAME".to_string(),
         ));
     }
-    let width = widths.pop().ok_or_else(|| {
-        plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            format!("profile.SET.{name}.WIDTH"),
-        )
-    })?;
-    if width == 0 || width > 64 || !widths.is_empty() {
+    if widths.is_empty() || widths.iter().any(|width| *width == 0 || *width > 64) {
         return Err(plan_error(
             artifact,
             budget,
@@ -2232,6 +2217,18 @@ fn parse_profile_table(
             format!("profile.SET.{name}.WIDTH"),
         ));
     }
+    let width = widths.iter().try_fold(0u64, |total, width| {
+        total.checked_add(*width).filter(|total| *total <= 64)
+    });
+    let Some(width) = width else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("profile.SET.{name}.WIDTH"),
+        ));
+    };
     if rows.is_empty() {
         return Err(plan_error(
             artifact,
@@ -2241,6 +2238,83 @@ fn parse_profile_table(
             format!("profile.SET.{name}.ROW"),
         ));
     }
+    let columns = widths;
+    let mut packed_rows = Vec::with_capacity(rows.len());
+    for row in rows {
+        if row.otherwise {
+            packed_rows.push(TableRowSpec {
+                id: row.id,
+                case: 0,
+                member: row.member,
+                receive_only: row.receive_only,
+                otherwise: true,
+                mask: None,
+                priority: row.priority,
+                skip: row.skip,
+                frame_prefix_bits: row.frame_prefix_bits,
+            });
+            continue;
+        }
+        if row.keys.len() != columns.len() {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("profile.SET.{name}.ROW.KEY"),
+            ));
+        }
+        if !row.masks.is_empty() && row.masks.len() != columns.len() {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("profile.SET.{name}.ROW.MASK"),
+            ));
+        }
+        let mut case = 0u64;
+        let mut mask = 0u64;
+        for (index, column) in columns.iter().enumerate() {
+            let column_mask = if *column == 64 {
+                u64::MAX
+            } else {
+                (1u64 << *column) - 1
+            };
+            let key = row.keys[index];
+            let field_mask = row.masks.get(index).copied().unwrap_or(column_mask);
+            if (*column < 64 && (key > column_mask || field_mask > column_mask))
+                || key & !field_mask != 0
+            {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("profile.SET.{name}.ROW.MASK"),
+                ));
+            }
+            if *column == 64 {
+                case = key;
+                mask = field_mask;
+            } else {
+                case = (case << *column) | key;
+                mask = (mask << *column) | field_mask;
+            }
+        }
+        packed_rows.push(TableRowSpec {
+            id: row.id,
+            case,
+            member: row.member,
+            receive_only: row.receive_only,
+            otherwise: false,
+            mask: Some(mask),
+            priority: row.priority,
+            skip: row.skip,
+            frame_prefix_bits: row.frame_prefix_bits,
+        });
+    }
+    let mut rows = packed_rows;
     let full_mask = if width == 64 {
         u64::MAX
     } else {
@@ -2340,7 +2414,14 @@ fn parse_profile_table(
     }
     rows.sort_by_key(|row| (row.otherwise, row.priority.unwrap_or(0)));
     if tables
-        .insert(name.clone(), TableSpec { width, rows })
+        .insert(
+            name.clone(),
+            TableSpec {
+                width,
+                columns,
+                rows,
+            },
+        )
         .is_some()
     {
         return Err(plan_error(
@@ -2455,7 +2536,7 @@ fn lower_table_choice(
     tables: &BTreeMap<String, TableSpec>,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
     table_name: &str,
-    key_reference: Option<&str>,
+    key_references: &[String],
     prefix_bits: Option<u64>,
 ) -> Result<CheckedNode, DescriptorError> {
     let Some(table) = tables.get(table_name) else {
@@ -2467,11 +2548,12 @@ fn lower_table_choice(
             format!("{}.CHOICE.TABLE[{table_name}]", oneof.name),
         ));
     };
-    let (selector, selector_name, selector_width, prefix_bits) = if let Some(prefix) = prefix_bits {
-        if key_reference.is_some()
+    let (selectors, selector_name, prefix_bits) = if let Some(prefix) = prefix_bits {
+        if !key_references.is_empty()
             || prefix == 0
             || prefix > 64
             || prefix != table.width
+            || table.columns.len() != 1
             || table.rows.iter().any(|row| {
                 row.priority.is_some()
                     || (row.member.is_some() && row.skip)
@@ -2487,31 +2569,12 @@ fn lower_table_choice(
             ));
         }
         (
-            None,
+            Vec::new(),
             format!("{}.{}", contract_message.full_name, oneof.name),
-            table.width,
             Some(prefix),
         )
     } else {
-        let Some(key_reference) = key_reference else {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                format!("{}.CHOICE.KEY", oneof.name),
-            ));
-        };
-        let Some(selector) = scalar_fields.get(key_reference) else {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                format!("{}.CHOICE.KEY", oneof.name),
-            ));
-        };
-        if selector.primitive != PrimitiveType::Unsigned || selector.width != table.width {
+        if key_references.len() != table.columns.len() {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -2520,12 +2583,33 @@ fn lower_table_choice(
                 format!("{}.CHOICE.KEY", oneof.name),
             ));
         }
-        (
-            Some(selector.field),
-            selector.name.clone(),
-            selector.width,
-            None,
-        )
+        let mut selectors = Vec::with_capacity(key_references.len());
+        for (reference, column) in key_references.iter().zip(&table.columns) {
+            let Some(selector) = scalar_fields.get(reference) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("{}.CHOICE.KEY", oneof.name),
+                ));
+            };
+            if selector.primitive != PrimitiveType::Unsigned || selector.width != *column {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("{}.CHOICE.KEY", oneof.name),
+                ));
+            }
+            selectors.push(selector.clone());
+        }
+        let selector_name = selectors
+            .first()
+            .map(|selector| selector.name.clone())
+            .unwrap_or_default();
+        (selectors, selector_name, None)
     };
     let mut arm_specs: BTreeMap<u32, PrimitiveSpec> = BTreeMap::new();
     let mut arm_width = None;
@@ -2631,9 +2715,8 @@ fn lower_table_choice(
     }
     let arm_fields = arm_specs.values().map(|spec| spec.field).collect();
     Ok(CheckedNode::TableChoice(TableChoiceSpec {
-        selector,
+        selectors,
         selector_name,
-        selector_width,
         prefix_bits,
         rows,
         arm_fields,
@@ -2664,7 +2747,7 @@ fn lower_inline_choice(
     let mut bit_offset = 0u64;
     let mut saw_choice = false;
     let mut table_name = None;
-    let mut key_reference = None;
+    let mut key_references: Vec<String> = Vec::new();
     let mut table_prefix_bits = None;
     let mut inline_selector = false;
     for option in &oneof.options.decoded {
@@ -2767,15 +2850,7 @@ fn lower_inline_choice(
                             format!("{}.CHOICE.KEY", oneof.name),
                         ));
                     };
-                    if key_reference.replace(reference).is_some() {
-                        return Err(plan_error(
-                            artifact,
-                            budget,
-                            Phase::Lower,
-                            Code::UnsupportedRequiredConstruct,
-                            format!("{}.CHOICE.KEY", oneof.name),
-                        ));
-                    }
+                    key_references.push(reference);
                 }
                 other => {
                     return Err(plan_error(
@@ -2799,7 +2874,7 @@ fn lower_inline_choice(
                 oneof.name.clone(),
             ));
         }
-        if key_reference.is_some() && table_prefix_bits.is_some() {
+        if !key_references.is_empty() && table_prefix_bits.is_some() {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -2818,11 +2893,11 @@ fn lower_inline_choice(
             tables,
             scalar_fields,
             &table_name,
-            key_reference.as_deref(),
+            &key_references,
             table_prefix_bits,
         );
     }
-    if key_reference.is_some() || table_prefix_bits.is_some() {
+    if !key_references.is_empty() || table_prefix_bits.is_some() {
         return Err(plan_error(
             artifact,
             budget,

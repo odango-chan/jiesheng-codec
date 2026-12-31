@@ -471,6 +471,45 @@ fn encode_check_operand(operand: &CheckOperand, values: &BTreeMap<FieldId, Value
     }
 }
 
+fn decode_table_selector(selectors: &[crate::ir::PrimitiveSpec], fields: &FieldMap) -> Option<u64> {
+    let mut selector = 0u64;
+    for spec in selectors {
+        let value = match fields.get(spec.field) {
+            Some(Presence::Present(Value::UInt { width, value }))
+                if u64::from(*width) == spec.width =>
+            {
+                *value
+            }
+            _ => return None,
+        };
+        selector = if spec.width == 64 {
+            value
+        } else {
+            (selector << spec.width) | value
+        };
+    }
+    Some(selector)
+}
+
+fn encode_table_selector(
+    selectors: &[crate::ir::PrimitiveSpec],
+    values: &BTreeMap<FieldId, Value>,
+) -> Option<u64> {
+    let mut selector = 0u64;
+    for spec in selectors {
+        let value = match values.get(&spec.field) {
+            Some(Value::UInt { width, value }) if u64::from(*width) == spec.width => *value,
+            _ => return None,
+        };
+        selector = if spec.width == 64 {
+            value
+        } else {
+            (selector << spec.width) | value
+        };
+    }
+    Some(selector)
+}
+
 fn decode_repeated_items(field: FieldId, fields: &FieldMap) -> Option<&[Value]> {
     match fields.get(field) {
         Some(Presence::Present(Value::Repeated {
@@ -1329,28 +1368,20 @@ fn decode_node<'p, 'root>(
                     }
                 }
             } else {
-                if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let selector_steps = match u64::try_from(spec.selectors.len()) {
+                    Ok(steps) => steps,
+                    Err(_) => {
+                        return Err(fail(call, &site, Code::ArithmeticOverflow, Some(start)));
+                    }
+                };
+                if let Err(diagnostic) = call.charge_steps(site, selector_steps) {
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }
-                let Some(selector) = spec.selector else {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::InternalInvariantViolation,
-                        Some(start),
-                    ));
+                let Some(selector) = decode_table_selector(&spec.selectors, fields) else {
+                    return Err(fail(call, &site, Code::InvalidConditionState, Some(start)));
                 };
-                match fields.get(selector) {
-                    Some(Presence::Present(Value::UInt { width, value }))
-                        if u64::from(*width) == spec.selector_width =>
-                    {
-                        *value
-                    }
-                    _ => {
-                        return Err(fail(call, &site, Code::InvalidConditionState, Some(start)));
-                    }
-                }
+                selector
             };
             let mut selected = None;
             for row in &spec.rows {
@@ -2947,33 +2978,30 @@ fn encode_node<'p, 'root>(
                 }
                 row.case
             } else {
-                if let Err(diagnostic) = call.charge_steps(site, 1) {
-                    let budget = call.budget();
-                    return Err(exec_error(&diagnostic, budget));
-                }
-                let Some(selector) = spec.selector else {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::InternalInvariantViolation,
-                        Some(BitOffset(start)),
-                    ));
-                };
-                match values.get(&selector) {
-                    Some(Value::UInt { width, value })
-                        if u64::from(*width) == spec.selector_width =>
-                    {
-                        *value
-                    }
-                    _ => {
+                let selector_steps = match u64::try_from(spec.selectors.len()) {
+                    Ok(steps) => steps,
+                    Err(_) => {
                         return Err(fail(
                             call,
                             &site,
-                            Code::InvalidConditionState,
+                            Code::ArithmeticOverflow,
                             Some(BitOffset(start)),
                         ));
                     }
+                };
+                if let Err(diagnostic) = call.charge_steps(site, selector_steps) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
                 }
+                let Some(selector) = encode_table_selector(&spec.selectors, values) else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                selector
             };
             let inverse_site = ruled_site(plan, &spec.selector_name, "inverse", next_event(event));
             if let Err(diagnostic) = call.charge_steps(inverse_site, 1) {

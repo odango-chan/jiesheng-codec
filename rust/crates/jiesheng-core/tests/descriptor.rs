@@ -6823,3 +6823,140 @@ fn c6_size_range_defaults_missing_bounds() {
     assert_eq!(error.bit, Some(BitOffset(0)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 12);
 }
+
+fn multi_key_table_source() -> &'static str {
+    r#"syntax = "proto3";
+package pmk;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pmk.MultiKey"
+  SET: {
+    NAME: "twokey" WIDTH: 4 WIDTH: 4
+    ROW: { ID: "a" KEY: 1 KEY: 2 MEMBER: 3 }
+    ROW: { ID: "b" KEY: 3 KEY: 4 MEMBER: 4 }
+  }
+};
+message MultiKey {
+  option (codec.SEQUENCE) = true;
+  uint32 x = 1 [(codec.BITS) = 4];
+  uint32 y = 2 [(codec.BITS) = 4];
+  oneof body {
+    option (codec.CHOICE) = {
+      TABLE: "twokey" KEY: { REF: "x" } KEY: { REF: "y" }
+    };
+    uint32 a = 3 [(codec.BITS) = 8];
+    uint32 b = 4 [(codec.BITS) = 8];
+  }
+}
+"#
+}
+
+#[test]
+fn c4_multi_column_ref_key_packs_columns_and_inverts_unique_rows() {
+    let (bytes, plan) = authoring_plan(multi_key_table_source());
+    let message = plan.contract.message("pmk.MultiKey").unwrap();
+    let (x, y, a, b) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x12, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(x),
+        Some(&Presence::Present(Value::uint(4, 1).unwrap()))
+    );
+    assert_eq!(
+        fields.get(y),
+        Some(&Presence::Present(Value::uint(4, 2).unwrap()))
+    );
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::uint(8, 0x42).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 27);
+
+    let decoded = decode_plan(&plan, &[0x34, 0x42], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::uint(8, 0x42).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 28);
+
+    let error = decode_plan(&plan, &[0x56, 0x42], limits).unwrap_err();
+    assert_eq!(error.code, Code::UnknownWireDiscriminator);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 18);
+
+    let mut first = EncodeInput::new();
+    first.insert(x, Value::uint(4, 1).unwrap());
+    first.insert(y, Value::uint(4, 2).unwrap());
+    first.insert(a, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &first, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x12, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 28);
+
+    let mut second = EncodeInput::new();
+    second.insert(x, Value::uint(4, 3).unwrap());
+    second.insert(y, Value::uint(4, 4).unwrap());
+    second.insert(b, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &second, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x34, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 29);
+}
+
+#[test]
+fn c4_multi_column_ref_key_rejects_bad_arity_and_width_at_load() {
+    let base = multi_key_table_source();
+    let cases = [
+        (
+            base.replace(" KEY: { REF: \"y\" }", ""),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("WIDTH: 4 WIDTH: 4", "WIDTH: 60 WIDTH: 8"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("KEY: 1 KEY: 2", "KEY: 1"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("KEY: 1 KEY: 2 MEMBER: 3", "KEY: 1 KEY: 2 MASK: 7 MEMBER: 3"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("KEY: 1 KEY: 2", "KEY: 16 KEY: 2"),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace(
+                "uint32 x = 1 [(codec.BITS) = 4];",
+                "uint32 x = 1 [(codec.BITS) = 5];",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}
