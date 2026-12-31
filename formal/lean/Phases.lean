@@ -48,8 +48,17 @@ theorem independent (bs : Octets.Bytes) (p cap : Nat) (next : Bool)
       (next = true → suffix ≠ none) ∧
       ∃ q, p ≤ q ∧ q+suffix.getD 0 = cap ∧ z = ⟨p,q,none⟩ := by
   rw [openAt]
-  cases next <;> cases suffix <;>
-    simp [Option.map_eq_some_iff,Regions.rest_exact,eq_comm,and_assoc]
+  by_cases h : next = true → suffix ≠ none
+  · have go : ¬ (next && suffix.isNone) = true := by
+      cases next <;> cases suffix <;> simp_all
+    rw [if_neg go,and_iff_right h,Option.map_eq_some_iff]
+    constructor
+    · rintro ⟨q,hit,eq⟩
+      obtain ⟨lo,hi⟩ := (Regions.rest_exact _ _ _ _).mp hit
+      exact ⟨q,lo,hi,eq.symm⟩
+    · rintro ⟨q,lo,hi,eq⟩
+      exact ⟨q,(Regions.rest_exact _ _ _ _).mpr ⟨lo,hi⟩,eq.symm⟩
+  · cases next <;> cases suffix <;> simp_all
 
 variable {X : Type}
 
@@ -119,7 +128,7 @@ theorem final_peek (lim : Vector) (p : ProbeLoop.Plan) (item : Nat → ProbeLoop
     obtain ⟨v,ys,zs,probe,last,_⟩ := (bind_ok_iff _ _ _ _).mp h
     split at last
     · rename_i hit
-      simp [transfer,parent] at last
+      simp [ProbeLoop.transfer,parent] at last
       obtain ⟨rfl,_⟩ := last
       exact ⟨s,ys,probe,hit⟩
     · contradiction
@@ -128,7 +137,7 @@ theorem final_peek (lim : Vector) (p : ProbeLoop.Plan) (item : Nat → ProbeLoop
     obtain ⟨v,ys,zs,probe,last,_⟩ := (bind_ok_iff _ _ _ _).mp h
     split at last
     · rename_i hit
-      simp [transfer,parent] at last
+      simp [ProbeLoop.transfer,parent] at last
       obtain ⟨rfl,_⟩ := last
       exact ⟨s,ys,probe,hit⟩
     · obtain ⟨t,_,bs,_,rest,_⟩ := (bind_ok_iff _ _ _ _).mp last
