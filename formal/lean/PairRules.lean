@@ -122,7 +122,7 @@ theorem projection (facts : Facts) (expression : Site → Expressions.Result →
     (result p = .ok () ↔ Pairs.AllCuts (mode == .adjacent) a b false (xs.map Prod.snd)) ∧
     sites p = r :: sites (pairs r (mode == .adjacent) a b none xs) := by
   simp only [bind,result,sites,known]
-  exact ⟨pass _ _ _ _ _ _,rfl⟩
+  exact ⟨pass _ _ _ _ _ _,True.intro⟩
 
 def source (n : Nat) : Site := ⟨1,2,3,[4],[n],5,none,some 0,some n⟩
 

@@ -49,12 +49,12 @@ def frame (a : Operands.Site) (n : Nat) : Tree → Option Parameters
   | .node xs => FrameRules.load a n xs
   | _ => none
 
-def extract (a : Operands.Site) (n : Nat) (xs : List Child) : Option Row := do
+def extractWith (boundary : Tree → Option Parameters) (xs : List Child) : Option Row := do
   let id ← ListOptions.once ChoiceSources.text (values xs 1)
   let key ← (values xs 2).mapM uint
   let fallback ← optional flag (values xs 3)
   let selected ← target (xs.filter fun x => decide (x.1 = 4 ∨ x.1 = 5))
-  let bound ← optional (frame a n) (values xs 6)
+  let bound ← optional boundary (values xs 6)
   let action ← optional kind (values xs 7)
   let incoming ← optional flag (values xs 8)
   let cap ← optional uint (values xs 9)
@@ -64,6 +64,9 @@ def extract (a : Operands.Site) (n : Nat) (xs : List Child) : Option Row := do
   let priority ← optional uint (values xs 13)
   let checks ← (values xs 14).mapM ChoiceSources.text
   return ⟨id,key,fallback,selected,bound,action,incoming,cap,first,path,mask,priority,checks⟩
+
+def extract (a : Operands.Site) (n : Nat) (xs : List Child) :=
+  extractWith (frame a n) xs
 
 inductive Scope where
   | group (members : List Nat) (repeated : Bool)

@@ -20,7 +20,7 @@ structure Use where
   agree : Nat → Raw → Raw → Bool
 
 def rows (c : Case) : List Row :=
-  (universe c).filterMap fun xs => (estimate c xs).map (fun n => (xs,n))
+  (requests c).filterMap fun xs => (estimate c xs).map (fun n => (xs,n))
 
 def Legal (c : Case) (r : Row) := Shape c r.1 ∧ Writes c r.1 r.2
 

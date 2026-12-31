@@ -1,4 +1,5 @@
 import ChoiceUse
+import OrderedGroups
 
 namespace LinkedSchema
 open ClosureProgram
@@ -43,14 +44,14 @@ structure Schema where
 def interpret (i : Input) (a : ChoiceUse.Evidence) :=
   (load i).bind fun p =>
     let g := graph i.source p
-    if Imports.verified g (ImportRanks.rank g) && dispatch i p then
+    if Imports.verified g (ImportRanks.rank g) && dispatch i p && OrderedGroups.verified i.source p then
       (CheckPlans.annotate (ChoiceUse.check i p a) (ChoiceUse.allGroups i.source)).map
         (Schema.mk p)
     else none
 
 def Admitted (i : Input) (a : ChoiceUse.Evidence) (s : Schema) :=
   Interprets i s.program ∧ ImportRanks.ClosedDAG (graph i.source s.program) ∧
-  dispatch i s.program = true ∧
+  dispatch i s.program = true ∧ OrderedGroups.verified i.source s.program = true ∧
   s.groups.map Prod.fst = ChoiceUse.allGroups i.source ∧
   ∀ x ∈ s.groups, ChoiceUse.check i s.program a x.1 = some x.2
 
@@ -65,12 +66,12 @@ theorem acceptance (i : Input) (a : ChoiceUse.Evidence) (s : Schema) :
     · rename_i good
       simp only [Bool.and_eq_true,ImportRanks.rank_exact] at good
       obtain ⟨gs,hg,rfl⟩ := (Codebooks.mapped _ _ _).mp h
-      exact ⟨(load_exact _ _).mp hp,good.1,good.2,(CheckPlans.aligned _ _ _).mp hg⟩
+      exact ⟨(load_exact _ _).mp hp,good.1.1,good.1.2,good.2,(CheckPlans.aligned _ _ _).mp hg⟩
     · contradiction
-  · rintro ⟨hp,hd,hk,hg,ok⟩
+  · rintro ⟨hp,hd,hk,ho,hg,ok⟩
     have groups := (CheckPlans.aligned (ChoiceUse.check i s.program a)
       (ChoiceUse.allGroups i.source) s.groups).mpr ⟨hg,ok⟩
-    simp [(load_exact _ _).mpr hp,(ImportRanks.rank_exact _).mpr hd,hk,groups]
+    simp [(load_exact _ _).mpr hp,(ImportRanks.rank_exact _).mpr hd,hk,ho,groups]
 
 theorem unique {i : Input} {a : ChoiceUse.Evidence} {s t : Schema}
     (hs : Admitted i a s) (ht : Admitted i a t) : s = t :=

@@ -106,7 +106,7 @@ def model (i : Input) (a : ChoiceUse.Evidence) (s : Schema) :=
   (∀ m ∈ p.messages, MessageRules.Admitted m.1.schema p.items m.2) ∧
   p.slots.map Prod.fst = fields i.source ∧
   (∀ x ∈ p.slots, field i p.items x.1 = some x.2) ∧
-  ImportRanks.ClosedDAG (graph i.source p) ∧ dispatch i p = true ∧
+  ImportRanks.ClosedDAG (graph i.source p) ∧ dispatch i p = true ∧ OrderedGroups.verified i.source p = true ∧
   s.groups.map Prod.fst = ChoiceUse.allGroups i.source ∧
   ∀ x ∈ s.groups, ChoiceUse.check i p a x.1 = some x.2
 

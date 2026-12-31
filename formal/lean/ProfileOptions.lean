@@ -1,4 +1,5 @@
 import ObjectSets
+import SetHeaders
 import NativeFields
 import Headers
 
@@ -114,14 +115,19 @@ structure Profile where
   sets : List Table
   selected : Entry
 
+def validate (c : Context) (file : Nat) (restricted : Bool) (t : Table) :=
+  SetHeaders.admitted (entryVisible c file) restricted t.widths t.source
+
 def extract (c : Context) (n file : Nat) (xs : List Child) :=
   (ListOptions.once ChoiceSources.text (values xs 1)).bind fun version =>
   if version = "RC1" ∧ c.packages file ≠ [] then
     (tables (values xs 4)).bind fun ts =>
     if (ts.map Table.name).Nodup then
       (FrameRules.optional FrameRules.flag (values xs 5)).bind fun limit =>
-        (entry c n file (limit.getD false) ts (values xs 2) (values xs 3)).map
-          (Profile.mk file xs limit ts)
+        if ts.all (validate c file (limit.getD false)) then
+          (entry c n file (limit.getD false) ts (values xs 2) (values xs 3)).map
+            (Profile.mk file xs limit ts)
+        else none
     else none
   else none
 
@@ -131,7 +137,8 @@ theorem identity (c : Context) (n file : Nat) (xs : List Child) (p : Profile)
     ListOptions.once ChoiceSources.text (values xs 1) = some "RC1" ∧
     (p.sets.map Table.name).Nodup ∧ p.sets.map (fun t => Tree.node t.source) = values xs 4 ∧
     FrameRules.optional FrameRules.flag (values xs 5) = some p.restricted ∧
-    entry c n file (p.restricted.getD false) p.sets (values xs 2) (values xs 3) = some p.selected := by
+    entry c n file (p.restricted.getD false) p.sets (values xs 2) (values xs 3) = some p.selected ∧
+    ∀ t ∈ p.sets, validate c file (p.restricted.getD false) t = true := by
   unfold extract at h
   obtain ⟨v,hv,h⟩ := Option.bind_eq_some_iff.mp h
   split at h
@@ -140,9 +147,12 @@ theorem identity (c : Context) (n file : Nat) (xs : List Child) (p : Profile)
     split at h
     · rename_i distinct
       obtain ⟨b,hb,h⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨y,hy,rfl⟩ := (Codebooks.mapped _ _ _).mp h
-      rw [ok.1] at hv
-      exact ⟨rfl,rfl,ok.2,hv,distinct,ordered _ _ ht,hb,hy⟩
+      split at h
+      · rename_i valid
+        obtain ⟨y,hy,rfl⟩ := (Codebooks.mapped _ _ _).mp h
+        rw [ok.1] at hv
+        exact ⟨rfl,rfl,ok.2,hv,distinct,ordered _ _ ht,hb,hy,List.all_eq_true.mp valid⟩
+      · contradiction
     · contradiction
   · contradiction
 
@@ -186,5 +196,20 @@ theorem profile_controls :
     (extract c 4 4 [v,(2,.atom (.name "M"))]).isSome = false ∧
     (extract c 4 4 [(1,.atom (.name "RC2")),r]).isSome = false ∧
     (extract {c with packages := fun _ => []} 4 4 [v,r]).isSome = false := by decide
+
+theorem unused_set :
+    let c : Context := ⟨Imports.diamond,fun _ => [1],[⟨1,("M".toList,[]),7⟩],Operands.demo,[]⟩
+    let v : Child := (1,.atom (.name "RC1"))
+    let r : Child := (2,.atom (.name ".M"))
+    let x : Child := (3,.node [(1,.atom (.name "X")),(2,.atom (.unsigned 0)),
+      (4,.atom (.unsigned 1))])
+    let y : Child := (3,.node [(1,.atom (.name "Y")),(2,.atom (.unsigned 0)),
+      (4,.atom (.unsigned 2))])
+    let t := fun rs => (4,Vocabulary.Tree.node
+      ([(1,.atom (.name "set")),(2,.atom (.unsigned 1))] ++ rs))
+    (extract c 6 4 [v,r,t [x]]).isSome = true ∧
+    (extract c 6 4 [v,r,t [(3,.node [])]]).isSome = false ∧
+    (extract c 6 4 [v,r,t [x,x]]).isSome = false ∧
+    (extract c 6 4 [v,r,t [x,y]]).isSome = false := by decide
 
 end ProfileOptions

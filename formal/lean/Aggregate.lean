@@ -114,7 +114,7 @@ theorem threshold (r : Site) (m : Nat) (test : Predicate V) (f : V → Bool) (xs
     simp [result,sites,le]
     omega
   | some i =>
-    have lt := List.getElem?_eq_some_iff.mp h
+    obtain ⟨lt,_⟩ := List.getElem?_eq_some_iff.mp h
     simp [result,sites]
     omega
 

@@ -1,6 +1,7 @@
 import FrameRules
 import ListOptions
 import TableKeys
+import KeyConstants
 
 namespace ChoiceSources
 open Vocabulary Expressions
@@ -8,9 +9,9 @@ open Vocabulary Expressions
 /- A2-COMMON-001/003. Inline CHOICE and table-key sources.
    Table identity and widths have already been resolved in the
    unique profile. Each arm supplies independent first-carrier
-   evidence. This check handles syntactic unsigned constants;
-   other static arithmetic and runtime values need their own fit
-   checks before matching, also on OTHERWISE paths. -/
+   evidence. Fold constant trees and check each selected arithmetic step.
+   Dynamic values need runtime fit checks before matching,
+   including OTHERWISE paths. -/
 structure Params where
   offset : Option Nat
   width : Option Nat
@@ -96,15 +97,13 @@ theorem inline_exact (p : Params) (arms : List Arm) (w : Nat) :
     simp [inlineWidth,hw,ht,ho,hk,ha,hu,hc,hlo,hhi]
     exact List.all_eq_true.mp ok
 
-def constantFits (w : Nat) : Tree → Bool
-  | .node [(3,.atom (.unsigned v))] => decide (v < 2^w)
-  | _ => true
+def constantFits (w n : Nat) (t : Tree) := KeyConstants.fits w (KeyConstants.evaluate n t)
 
 def keyInputs (a : Operands.Site) (n : Nat) : List Nat → List Tree → Bool
   | [],[] => true
   | w :: ws,t :: ts =>
     if 1 ≤ w ∧ w ≤ 64 then
-      constantFits w t && decide ((analyze a n t).map Result.domain = some Operands.Domain.u) &&
+      constantFits w n t && decide ((analyze a n t).map Result.domain = some Operands.Domain.u) &&
         keyInputs a n ws ts
     else false
   | _,_ => false
@@ -152,6 +151,23 @@ theorem no_double_source (a : Operands.Site) (n : Nat) (s : String) (ws : List N
     (p : Params) (arms : List Arm) (w : Nat)
     (hw : p.owned = some w) (hk : p.keys ≠ []) : tableMode a n s ws p arms = none := by
   simp [tableMode,hw,hk]
+
+theorem static_key (a : Operands.Site) (n w : Nat) (ws : List Nat) (t : Tree) (ts : List Tree)
+    (h : keyInputs a n (w :: ws) (t :: ts) = true) :
+    KeyConstants.evaluate n t = .dynamic ∨
+    ∃ v : Int, KeyConstants.evaluate n t = .integer false v ∧ 0 ≤ v ∧ v < 2^w := by
+  rw [keyInputs] at h
+  split at h
+  · simp only [Bool.and_eq_true] at h
+    exact (KeyConstants.bounded _ _ _).mp h.1.1
+  · contradiction
+
+theorem compound_controls :
+    let one := KeyConstants.literal 1
+    let add := KeyConstants.op 5 [one,one]
+    (analyze Operands.demo 4 add).map Result.domain = some Operands.Domain.u ∧
+    keyInputs Operands.demo 4 [1] [add] = false ∧
+    keyInputs Operands.demo 4 [2] [add] = true := by decide
 
 theorem case_controls :
     let p : Params := ⟨none,some 3,none,[],none⟩

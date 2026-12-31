@@ -87,7 +87,7 @@ theorem lists_iff (c : Case) (n : Nat) (xs : Raw) :
       · rintro ⟨len,h,shape⟩
         exact ⟨x,h,xs,⟨len,shape⟩,rfl,rfl⟩
 
-def universe (c : Case) := c.count.rows.flatMap fun row => lists c row.physical
+def requests (c : Case) := c.count.rows.flatMap fun row => lists c row.physical
 
 def estimate (c : Case) (xs : Raw) : Option Nat :=
   (Projection.prepare c.policy xs (c.layout xs)).bind fun reqs =>
@@ -135,14 +135,14 @@ theorem estimate_iff (c : Case) (xs : Raw) (n : Nat) :
     simp only [estimate,order,Option.bind_some,encoded,if_pos good,eq]
 
 theorem generated (c : Case) (xs : Raw) (n : Nat) (shape : Shape c xs)
-    (ok : Writes c xs n) : xs ∈ universe c := by
+    (ok : Writes c xs n) : xs ∈ requests c := by
   obtain ⟨reqs,tag,out,wrote⟩ := ok
   obtain ⟨_,count,_,_,⟨row,mem,_,target,_⟩,_⟩ :=
     sent _ _ _ _ _ _ _ _ _ _ _ _ c.unique wrote
   exact List.mem_flatMap.mpr ⟨row,mem,(lists_iff _ _ _).mpr
     ⟨count.symm.trans target.symm,shape⟩⟩
 
-def lengths (c : Case) := (universe c).filterMap (estimate c)
+def lengths (c : Case) := (requests c).filterMap (estimate c)
 
 theorem exact_lengths (c : Case) (n : Nat) :
     n ∈ lengths c ↔ ∃ xs, Shape c xs ∧ Writes c xs n := by

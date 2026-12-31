@@ -9,7 +9,7 @@ open OptionTrees ClosureProgram LinkedSchema
    source sites, options and evidence below. -/
 def descriptor : Imports.Graph :=
   ⟨[0],fun _ => [],[⟨0,[1],.profile⟩,⟨0,[2],.sequence⟩,⟨0,[3],.bits⟩,
-    ⟨0,[4],.caseCode⟩,⟨0,[5],.choice⟩]⟩
+    ⟨0,[4],.caseCode⟩,⟨0,[5],.choice⟩,⟨0,[6],.layout⟩]⟩
 
 def root : Request :=
   ⟨0,1,0,.file,1,[],⟨51012,.node [(1,.atom (.name "RC1")),(2,.atom (.name ".pkg.M"))]⟩⟩
@@ -56,5 +56,15 @@ theorem inline_controls :
     (interpret (inlineGroup 1) evidence).isSome = true ∧
     (interpret (inlineGroup 0) evidence).isSome = false ∧
     (interpret (inlineGroup 2) evidence).isSome = false := by decide
+
+def group (w : Nat) : Request :=
+  ⟨0,6,7,.field,6,[],⟨51016,.node [(3,.atom (.unsigned w))]⟩⟩
+
+theorem ordered_groups :
+    let candidate := fun w => {single with requests := single.requests ++ [group w]}
+    (load (candidate 7)).isSome = true ∧
+    (interpret (candidate 7) evidence).isSome = false ∧
+    (interpret (candidate 9) evidence).isSome = false ∧
+    (interpret (candidate 8) evidence).isSome = true := by decide
 
 end ClosureExamples
