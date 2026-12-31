@@ -28,3 +28,7 @@ Use this table to select a task. Follow the owner for definitions, the decision 
 Run `python3 tools/check_docs.py` from the root to check local Markdown destinations, the study and table manifests, and worksheet presence. A failure identifies the source path or missing record. This check cannot establish translation quality or protocol correctness.
 
 For the split review, use `python3 tools/check_docs.py --migration` with full Git history, the two inspected review commits and Git supporting `merge-tree --write-tree`. This compares the original tables, prose and worksheet contents and checks each review independently in a temporary index. It does not update any branch or combine the two reviews with one another.
+
+## Retained integration paths
+
+Keep the current design, NAS and verification destinations while the reviews depend on them. When the affected reviews settle, recompute the path graph, update fixtures and workflow consumers with their owners, then move the connected documents as a unit. Rebuild the two report editions from their integrated build root before changing its location. Preserve the old commit URLs and keep the translation survey available. Publication authoring may use accepted topics independently of that directory work.

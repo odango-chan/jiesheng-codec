@@ -60,6 +60,19 @@ def check_links():
     return checked, broken
 
 
+def inherited_templates():
+    # Only the exact historical files and explicitly surveyed occurrences.
+    # A changed file, another target or any excess occurrences fail normally.
+    tracked = {line.split("\t")[1]: line.split()[1]
+               for line in git("ls-files", "--stage", "--", "docs/templates")}
+    known = Counter()
+    for row in rows("32435381/report-links.tsv"):
+        name = row["incoming_source"]
+        if tracked.get(name) == row["source_blob"]:
+            known[name, row["link"]] += int(row["occurrences"])
+    return known
+
+
 def check_evidence():
     entries = git("ls-files", "--stage", "--", "docs")
     blobs = {line.split("\t")[1]: line.split()[1] for line in entries}
@@ -135,6 +148,11 @@ def project_links(tree):
         data = subprocess.check_output(
             [sys.executable, "-I", str(Path(__file__).resolve()), "--inventory"],
             env=env, cwd=work, text=True)
+        # Report the full set to the differential comparison, even for
+        # historical template files. Also exercise the normal candidate gate.
+        if (work / "docs/engineering/archive/sections.tsv").exists():
+            subprocess.run([sys.executable, "-I", str(Path(__file__).resolve())],
+                           env=env, cwd=work, check=True)
         return Counter(map(tuple, json.loads(data)))
 
 
@@ -147,7 +165,10 @@ if __name__ == "__main__":
     if "--inventory" in sys.argv:
         print(json.dumps(broken))
         sys.exit(0)
-    require(not broken, broken[:5])
+    extra = Counter(broken) - inherited_templates()
+    require(not extra, list(extra.items())[:5])
+    if broken:
+        print("Historical template references still unresolved:", len(broken))
     print("Local destinations checked", count)
     check_evidence()
     if "--migration" in sys.argv:

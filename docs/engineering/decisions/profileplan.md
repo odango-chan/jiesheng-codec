@@ -8,7 +8,7 @@ Use 58 message roots plus six standalone IE roots. The message roots alone reach
 
 `B = 87,220 + 24T + 56F + 16N + 8P`.
 
-The fixed term is the directory and roots, dispatch entries, 833 rules, 291 dependency edges and paired indexes for 2,148 origin/rule associations. Divide bytes by 1,024 for KiB. The estimate excludes actual allocator overhead and per-message execution state.
+The fixed term is the directory and roots, dispatch entries, 833 rules, 291 dependency edges and paired indexes for 2,148 origin/rule associations. The eight-byte literal is separate. The fixed cost is `320 + 8×480 + 8 + 24×(58+365+8) + 24×833 + 4×291 + 24×2,148 = 87,220` bytes. Divide bytes by 1,024 for KiB. The estimate excludes actual allocator overhead and per-message execution state.
 
 | Alternative | T | F | N | P | Bytes | KiB |
 |---|---:|---:|---:|---:|---:|---:|
