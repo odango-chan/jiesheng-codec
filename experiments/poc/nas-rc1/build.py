@@ -27,7 +27,7 @@ NAMES = dict(nas_file='MODULE', nas_message='MESSAGE', nas_ie='IE',
 DOC = ('spec_clause', 'spec_table', 'notes', 'condition_spec_ref', 'spec_delegation')
 LIMIT = ('value_min_octets', 'value_max_octets')
 SCOPE = 'ca.protocol.nas'
-SHAPE = 'R-5GMM-SOR-GAD-SHAPE-DESCRIPTION'
+SHAPE = profile_delta.SHAPE
 SIZES = {0: 6, 1: 7, 3: 10, 8: 8, 9: 13, 10: 12, 11: 12, 12: 17, 13: 12, 14: 17}
 
 
@@ -344,6 +344,28 @@ def shape_length(table, octet):
         return points * row.per_point
 
 
+def shape_binding(files, lib):
+    options = files['nas_rules.proto'].options
+    if not options.HasExtension(lib.BOUNDARY):
+        raise ValueError('missing shape table')
+    table = options.Extensions[lib.BOUNDARY]
+    rows = [(row.code, row.WhichOneof('length'), row.fixed or row.per_point)
+            for row in table.rows if row.HasField('code')]
+    expected = [(code, 'fixed', width) for code, width in SIZES.items()] + [(5, 'per_point', 6)]
+    if (table.rule != SHAPE or table.source != 'TS 23.032 V19.0.0 7.3 table 2a'
+            or (table.min_points, table.max_points) != (3, 15)
+            or len(rows) != len(table.rows) or sorted(rows) != sorted(expected)):
+        raise ValueError('invalid shape table')
+    rule, = [r for r in options.Extensions[lib.MODULE].rules if r.id == table.rule]
+    d = rule.delegated
+    if (rule.readiness != lib.NAS_RULE_READINESS_DELEGATED or not d.boundary_known
+            or d.boundary != lib.NAS_DELEGATION_BOUNDARY_SHAPE_TABLE
+            or not d.value_domain_delegated or d.fixed_octets or d.variant_octets
+            or d.specification != '3GPP TS 23.032 V19.0.0'):
+        raise ValueError('invalid shape binding')
+    return table
+
+
 def graph(x, rules, refs):
     kinds = {'condition': 1, 'element_layout': 2, 'layout': 2, 'value_layout': 2,
              'placement': 3, 'length_width': 4, 'count': 6, 'length_derivation': 7,
@@ -370,10 +392,9 @@ def verify(src, dst, old, new, trace):
     registry = {r.id: r for r in rules}
     assert len(registry) == 833 and '' not in registry
     assert {r.id for r in rules if r.readiness == 4} == {
-        SHAPE, 'R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT', 'R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT'}
+        'R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT', 'R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT'}
     assert sum(r.readiness == 5 and r.kind == 1 for r in rules) == 258
-    table = dst['nas_rules.proto'].options.Extensions[new.BOUNDARY]
-    assert table.rule == SHAPE
+    table = shape_binding(dst, new)
     for b in range(256):
         expected = (6*(b % 16) if 0x53 <= b <= 0x5f else SIZES.get(b//16))
         assert shape_length(table, b) == expected

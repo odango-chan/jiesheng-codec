@@ -16,6 +16,7 @@ home = Path(sys.argv[1]).resolve()
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "nas-rc1"),
                 str(home / "original"), str(home / "bootstrap")]
 import build
+import profile_delta as delta
 from nascodec.v1 import nas_options_pb2 as v8
 import nas_rc1_pb2 as rc
 
@@ -491,10 +492,10 @@ def boundary_paths():
     for m, f, sites in (("SorGeographicalAreaDescription", "shape_description", 2),
                         ("UnknownPacketFilterComponent", "value", 4)):
         key = fact(m, f).delegation_rule_id
-        assert not rules[key].delegated.boundary_known
+        assert rules[key].delegated.boundary_known == (key == delta.SHAPE)
         assert sum(r["rule_id"] == key for r in source) == sites
     print("Nested: 28 references / 154 path witnesses (135 length, 19 residual)."
-          " 150 message pairs, 4 standalone. TimeDuration separate. 2 incomplete / 6 pairs.")
+          " 150 message pairs, 4 standalone. TimeDuration separate. Source: 2 incomplete delegates / 6 pairs.")
 
 
 # Independent Release 19 table rows. Table suffix .1.1 is implicit.
@@ -545,22 +546,34 @@ def delegated():
         if rid:
             actual[owner, name] = rid
     assert actual == expected, actual.items() ^ expected.items()
+    assert sum(r.readiness == rc.NAS_RULE_READINESS_DELEGATED for r in rules.values()) == 114
     for row in rows:
         r = rules[row["rule_id"]]
+        if r.id == delta.SHAPE:
+            assert row["readiness"] == "INCOMPLETE" and row["boundary_known"] == "false"
+            assert build.shape_binding(files, rc).rule == r.id
+            continue
         assert r.readiness == getattr(rc, "NAS_RULE_READINESS_" + row["readiness"])
         assert r.delegated.boundary_known == (row["boundary_known"] == "true")
         assert (r.delegated.specification, r.delegated.clause) == (
             row["delegated_specification"], row["delegated_clause"]), r.id
     assert sum(row["readiness"] == "INCOMPLETE" for row in rows) == 2
-    print("Delegation: 123 references, 115 IDs retained, 2 incomplete. No delegated value validation.")
+    print("Delegation: 123 references, 115 IDs retained, 114 framed, 1 incomplete. No delegated value validation.")
 
 
 def tv(a, kind):
     rule = rules[fact(kind, "value").delegation_rule_id]
-    assert rule.delegated.boundary == rc.NAS_DELEGATION_BOUNDARY_LENGTH_DELIMITED
-    assert not a.length_indicator
-    nibble = a.iei_width_bits == 4
-    size = 1 if nibble else 1+a.value_min_octets
+    d = rule.delegated
+    assert d.boundary_known and d.value_domain_delegated and not d.variant_octets
+    assert a.format == v8.NAS_IE_FORMAT_TV and not a.length_indicator
+    nibble = d.boundary == rc.NAS_DELEGATION_BOUNDARY_TV_NIBBLE
+    if nibble:
+        assert a.iei_width_bits == a.value_bits == 4 and not d.fixed_octets
+        assert a.category == 1 and a.value_min_octets == 1
+    else:
+        assert d.boundary == rc.NAS_DELEGATION_BOUNDARY_FIXED_OCTETS
+        assert a.category == 3 and a.iei_width_bits == 8 and d.fixed_octets == a.value_min_octets
+    size = 1 if nibble else 1+d.fixed_octets
     assert a.value_min_octets == a.value_max_octets
 
     def take(buf, limit):
@@ -588,7 +601,6 @@ def tv(a, kind):
 
 
 def reverse():
-    import profile_delta as delta
     from collections import defaultdict
     by_type, required = defaultdict(set), defaultdict(set)
     targets = {"FiveGsMobileIdentity": [delta.SUCI], "RelayKeyRequestParameters": [delta.SUCI],
@@ -661,7 +673,7 @@ def reverse():
     assert differences((observed - {required_site}) | {unrelated}) == ({required_site}, {unrelated})
     assert len(pairs) == 36
     print("A4 reverse: 30 table sites / 36 structural pairs. Two known prefix conflicts retained.")
-    print("TV: 8 conflicting IDs at 10 sites. 6 x 256 byte and 4 x 16 nibble candidate cuts.")
+    print("TV: 8 corrected IDs at 10 sites. 6 x 256 byte and 4 x 16 nibble cuts.")
 
 
 delegated()

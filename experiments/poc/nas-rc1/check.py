@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 from build import (BASE, CORE, FILES, INCLUDE, LIB, HERE, bindings, dp, expand, protoc,
-                   read, send_sites, types, write)
+                   read, send_sites, shape_binding, types, write)
 
 
 def predicate(row, msg):
@@ -243,6 +243,7 @@ def closed(files, lib, canonical):
     modules = [f.options.Extensions[lib.MODULE] for f in files if f.options.HasExtension(lib.MODULE)]
     reg, = [m for m in modules if m.rules]
     assert reg.rules_registry_version == 8 and reg.rules == canonical
+    shape_binding(catalog, lib)
     index = bindings(catalog, lib.MODULE)
     owners = {f.package+'.'+m.name:m for f in files if f.options.HasExtension(lib.MODULE)
               for m in f.message_type}
@@ -279,6 +280,28 @@ def closures(home, lib):
         assert profile.ROOT in types({f.name:f for f in files}, lib.MESSAGE)
         assert sum(len(f.options.Extensions[lib.MODULE].rules) for f in files) == 833
         closed(files, lib, canonical)
+        if path.stem == 'RegistrationAccept':
+            options = next(f.options for f in files if f.name == 'nas_rules.proto')
+            table = options.Extensions[lib.BOUNDARY]
+            original = table.SerializeToString()
+            for mutation in ('missing', 'wrong_id', 'width', 'extra', 'version', 'points'):
+                if mutation == 'missing':
+                    options.ClearExtension(lib.BOUNDARY)
+                elif mutation == 'wrong_id':
+                    table.rule = 'R-DELEGATED-ABBA'
+                elif mutation == 'width':
+                    table.rows[0].fixed += 1
+                elif mutation == 'extra':
+                    table.rows.add().CopyFrom(table.rows[0])
+                elif mutation == 'version':
+                    table.source = ''
+                else:
+                    table.min_points = 2
+                reject(lambda: closed(files, lib, canonical))
+                table = options.Extensions[lib.BOUNDARY]
+                table.ParseFromString(original)
+            closed(files, lib, canonical)
+            print('GAD admission: missing, wrong ID, width, duplicate, source and count controls rejected')
         if path.stem == 'AuthenticationRequest':
             reject(lambda: closed([f for f in files if f.name != 'nas_5gsm.proto'], lib, canonical))
         if path.stem == 'PduSessionEstablishmentRequest':

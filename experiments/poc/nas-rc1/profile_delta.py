@@ -9,7 +9,15 @@ PRE = "R-QOSRULE-PRECEDENCE"
 QFI = "R-QOSRULE-QFI-OCTET"
 COUNT = "R-COUNT-QOSRULE-PACKET-FILTERS"
 LAYOUT = "R-QOSRULE-LAYOUT"
-CHANGED = {LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT}
+SHAPE = "R-5GMM-SOR-GAD-SHAPE-DESCRIPTION"
+GAD = "R-5GMM-SOR-GAD-LAYOUT"
+ENTRY = "R-5GMM-SOR-GAD-ENTRY-LAYOUT"
+TV3 = {"R-DELEGATED-" + key: n for key, n in {
+    "AUTHENTICATION_PARAMETER_RAND": 16, "EPS_NAS_SECURITY_ALGORITHMS": 1,
+    "TIME_ZONE": 1, "TIME_ZONE_AND_TIME": 7, "GPRS_TIMER": 1}.items()}
+TV1 = {"R-DELEGATED-" + key for key in (
+    "IMEISV_REQUEST", "NON3GPP_NW_PROVIDED_POLICIES", "RELEASE_ASSISTANCE_INDICATION")}
+CHANGED = {LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT, SHAPE, GAD, ENTRY, *TV1, *TV3}
 
 
 def profile_types(src):
@@ -21,12 +29,42 @@ def profile_types(src):
         "NAS_CONDITION_OPERAND_KIND_SEQUENCE_SUCCESSOR = 6;",
         "NAS_CONDITION_OPERAND_KIND_SEQUENCE_SUCCESSOR = 6;\n"
         "  NAS_CONDITION_OPERAND_KIND_TRAILER_OCTETS = 7;").replace(
-        count, count + "\n  optional uint32 min_count = 6;")
+        count, count + "\n  optional uint32 min_count = 6;").replace(
+        "enum NasDelegationBoundary {",
+        "enum NasDelegationBoundary {\n"
+        "  NAS_DELEGATION_BOUNDARY_TV_NIBBLE = 5;\n"
+        "  NAS_DELEGATION_BOUNDARY_SHAPE_TABLE = 6;")
 
 
 def amend(original, lib):
     rule = lib.NasRuleDefinition.FromString(original.SerializeToString())
-    if rule.id == LENGTH:
+    if rule.id in TV1 or rule.id in TV3:
+        d = rule.delegated
+        assert d.boundary == lib.NAS_DELEGATION_BOUNDARY_LENGTH_DELIMITED
+        assert d.boundary_known and d.value_domain_delegated and not d.fixed_octets and not d.variant_octets
+        if rule.id in TV1:
+            d.boundary = lib.NAS_DELEGATION_BOUNDARY_TV_NIBBLE
+            d.note = "Low nibble only. Hand off a single zero-extended octet. The high tag belongs to the caller."
+        else:
+            d.boundary = lib.NAS_DELEGATION_BOUNDARY_FIXED_OCTETS
+            d.fixed_octets = TV3[rule.id]
+            d.note = "Fixed value after the TV tag. No length field."
+    elif rule.id == SHAPE:
+        # The generated file already supplies a versioned, rule-keyed BOUNDARY.
+        # Validate that join in every closure. Never promote the source registry.
+        d = rule.delegated
+        assert rule.readiness == lib.NAS_RULE_READINESS_INCOMPLETE and not d.boundary_known
+        rule.readiness = lib.NAS_RULE_READINESS_DELEGATED
+        rule.readiness_note = "Framing only for defined selector rows. Require the matching BOUNDARY at admission."
+        rule.summary = "Use the raw preceding shape octet to delimit the delegated description."
+        d.boundary = lib.NAS_DELEGATION_BOUNDARY_SHAPE_TABLE
+        d.boundary_known = True
+        d.specification = "3GPP TS 23.032 V19.0.0"
+        d.boundary_spec_ref = "TS 24.501 V19.6.2 fig. 9.11.3.51.11C and TS 23.032 V19.0.0 table 2a, 7.3"
+    elif rule.id in (GAD, ENTRY):
+        rule.summary = ("Counted descriptions. Each entry uses its own shape selector." if rule.id == GAD else
+                        "One raw shape octet followed by the exact description given by BOUNDARY.")
+    elif rule.id == LENGTH:
         rule.summary = "Length excludes the shared header. Endpoints 1, 4, 5, 8 include SD at 4, 5 and 8."
     elif rule.id == SD:
         b, = rule.condition.bindings
@@ -121,4 +159,4 @@ def verify(source, result, lib):
             assert before.id in CHANGED and after == amend(before, lib), before.id
             changes.add(before.id)
     assert changes == CHANGED
-    print("NAS profile: 826 unchanged payloads, 6 binding corrections and 1 summary:", sorted(changes))
+    print("NAS profile: 815 unchanged payloads, 15 structured corrections and 3 summaries:", sorted(changes))
