@@ -77,7 +77,17 @@ message Value {
         subprocess.run(["protoc", "-I.", "--include_imports", *args, *sources], cwd=out, check=True)
     assert len(list(out.glob("*_pb2.pyi"))) == 3
     subprocess.run([sys.executable, "-B", "-c", Path(__file__).read_text(), mode], cwd=out, check=True)
-    subprocess.run([Path("target/release/probe").resolve(), mode, "run.pb", "audit.pb"], cwd=out, check=True)
+    probe = Path("target/debug/probe").resolve()
+    # Keep the known-incompatible library out of the raw reader process.
+    result = subprocess.run([probe, "pool", "run.pb"], cwd=out, capture_output=True, text=True)
+    if mode == "A":
+        result.check_returncode()
+        print("A pool accepted")
+    else:
+        assert result.returncode == 101 and "prost-reflect-0.16.5/src/descriptor/error.rs:782" in result.stderr, result
+        assert "index out of bounds: the len is 1 but the index is 1" in result.stderr, result
+        print(mode, "excluded comparator prost-reflect 0.16.5 panicked in Label::new (error.rs:782)")
+        subprocess.run([probe, mode, "run.pb", "audit.pb"], cwd=out, check=True)
 
 
 if __name__ == "__main__":

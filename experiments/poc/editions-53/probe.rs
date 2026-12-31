@@ -115,17 +115,11 @@ fn inspect(s: &[u8], mode: &str, audit: bool) -> Check<()> {
 
 fn main() {
     let args: Vec<_> = env::args().collect();
-    if args[1] == "--help-probe" { return; }
-    let data = fs::read(&args[2]).unwrap();
-    let pool = DescriptorPool::decode(data.as_slice());
-    if args[1] == "A" {
-        pool.expect("proto3 control");
-        println!("A pool accepted");
+    if args[1] == "pool" {
+        let data = fs::read(&args[2]).unwrap();
+        DescriptorPool::decode(data.as_slice()).expect("descriptor pool");
         return;
     }
-    let error = pool.unwrap_err().to_string();
-    assert!(error.contains("editions"), "{error}");
-    println!("pool refused: {error}");
     for (i, path) in args[2..].iter().enumerate() {
         let data = fs::read(path).unwrap();
         inspect(&data, &args[1], i == 1).unwrap();
