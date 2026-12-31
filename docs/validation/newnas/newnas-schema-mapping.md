@@ -114,3 +114,15 @@ Reuse [raw spans and local witnesses](#phase3-witness). In `phase3-NEWNAS`, `sco
 | Evidence boundary | Missing, −1 and 65,536 in both directions | Stop before any row or inverse event. |
 
 `charge-cuts.json` records 595,213 budget comparisons with 330,495 denials, 130,550 unsupported receives, 131,072 inverse failures, 12 evidence failures and 3,084 successes. Counts include multiple limits per input. Other resources are sufficient. Full 32-bit dispatch, all evidence and nesting costs, actual emission and cross-message reassembly remain outside this check. Retain [OI-01 through OI-07](#a4-acceptance) and existing proof status.
+
+<a id="guarded-review"></a>
+
+### A5–A6 · Guards and multi-item emission
+
+Reuse the [C4 key domain](#compilation-audit) and [NAS declaration and threshold method](../nas/nas-schema-mapping.md#guarded-review). This adds bounded evidence for A5-COMMON-004/006 and A6-COMMON-001/002/004/007/008. See `declaration-plan.json` and `directional.json` in `phase3-NEWNAS`.
+
+- **Declarations.** Recover eight business types, 28 fields, one real group, eight dedicated rules and nine direct rule references in both directions. Preserve the import inventory. Detect nine declaration mutations. Test both message IDs at five reads. All ten agree with the directional tag directories. Permission still does not imply mandatory presence.
+- **Structural charges.** Project 70 paths across receive, measurement and emission for 210 traces with 1,620 events. Replay 1,782 denial thresholds and detect five trace mutations. Separate measurement and emission path counts authorize no double charging.
+- **Multi-item measurement and emission.** For §§4.5 and 5.1–5.4 take masks and original rows from the indexed AP object set. Pair all four arms. Vary the second item across success, missing payload, illegal flags, mismatched member and unknown key. Distinguish explicit empty payload from absence. Add aggregate sizes 65,535 and 65,536. Check inverse, one forward check, measurement and staging per item. Emit the selected arms after all pass. Check every returned end against measurement. Of 82 cases, 17 emit and read back identically and 65 fail. Replay 1,465 denial thresholds. Separately inject failure before 919 actions, including interruption after writing the first item. No partial bytes escape.
+
+The [checker](../../../experiments/poc/phase3/prefix_review.py) executes only this AP list projection. Full message compilation, complete charging, arbitrary multiplicity and cross-message reassembly remain open. Protocol owners retain the seven decisions. Integration owners still need actual §10.2 traces.
