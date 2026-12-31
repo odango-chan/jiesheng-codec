@@ -6,7 +6,7 @@
 
 - Working branch: `impl/rust-engine-overnight-20261231`; Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66), target `dev`.
 - Incremental base: #64 candidate `1dd5e8d4a7a327f9f699b82cb2aeab8ce3aeaf73` (not merged; original #64 branch untouched). Batch 01a baseline `2cc21151ca1c4a61e782c46a3de3f6b679d165e1`; frozen design `eb844ace93828a60fc0056adf5e7bd30dcb2baea`; Language V1 `324353811ead75630206fa61f230cd9049f1f6ea`.
-- Code HEAD at this handover: `75a7ad0`; the records and this handover commit separately.
+- Code HEAD at this handover: `6ee6cb6`; the records and this handover commit separately.
 - No merge, release, tag, permission change, Python delivery or modification of `main`, `dev`, #56, #64 or frozen design.
 
 ## 2. Actual completion
@@ -19,7 +19,7 @@
 | 01f | joint pre-acceptance record | `1753dfd` |
 | 02 | implemented reader + typed options candidate; full SourceContract interpretation partly in 03 | `bf0cc4a`, `e66319b`, `c05666c`, `14f36d6`, `5f4d64c` |
 | 03 | partial: SourceContract and a C1/C2/C7/C9/C3 subset plan | `9bde2a3`, `97cbc9e`, `0a69a24` |
-| 04 | partial: real descriptor Load → Decode/Encode and adversarial cases below | `2744882`, `2d22a59`, `d8d91ca`, `61de6a2`, `b9da199`, `e3c8acf`, `56d7b5d`, `c03d06d`, `0e0fc16`, `e8ea72c`, `40de10a`, `75a7ad0` |
+| 04 | partial: real descriptor Load → Decode/Encode and adversarial cases below | `2744882`, `2d22a59`, `d8d91ca`, `61de6a2`, `b9da199`, `e3c8acf`, `56d7b5d`, `c03d06d`, `0e0fc16`, `e8ea72c`, `40de10a`, `75a7ad0`, `6ee6cb6` |
 | 05 | partial: C4 inline/table/masked/priority/complement choice, C5 direct WHEN guard and table EMPTY/receive-only subsets, C2 local EQ and AT_MOST_ONE exit checks; separate directional C5 guards and guarded bytes child; typed oneof option resolution | `06e9a01`, `9269bab`, `0fd0dec`, `3f6f704`, `9620ecb`, `e858ec5`, `6cd6339`, `98ed14b`, `5414729` |
 | 06 | not started | — |
 
@@ -34,15 +34,15 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 - [value.rs](../../../rust/crates/jiesheng-core/src/value.rs): closed `Value`, `Presence`, `Knowledge`, `FieldMap`, `CheckedAssertion`/`CheckedStore`, `ValueStore`, `InstancePath`, `FactEnvironment`, stable field/use/message/enum IDs.
 - [descriptor.rs](../../../rust/crates/jiesheng-core/src/descriptor.rs): checked `FileDescriptorSet` reader, artifact spans, option envelopes, typed custom-option catalog including real oneof options, edition/feature inheritance, presence, real/synthetic oneofs, import closure and `DescriptorGeneration`.
 - [contract.rs](../../../rust/crates/jiesheng-core/src/contract.rs): `SourceContract`, resolved type references, import closures, message-reference graph, `root_is_acyclic`, `ContractGeneration`, Load resolve accounting.
-- [ir.rs](../../../rust/crates/jiesheng-core/src/ir.rs): `CheckedIr`, `PrimitiveSpec`, `OctetStringSpec`, `PrefixedOctetsSpec`, `AtomicGroup`, message-call, span-assert, `ChoiceArm`/`InlineChoiceSpec`, `TableChoiceSpec`, `GuardCondition`/`GuardSpec`, `GuardedNode`, `CheckOperand`/`CheckTest`/`ExitCheck` nodes with `ExitCheckOp::Eq` and `AtMostOne`, and `ScalarConstraint`.
+- [ir.rs](../../../rust/crates/jiesheng-core/src/ir.rs): `CheckedIr`, `PrimitiveSpec`, `OctetStringSpec`, `PrefixedOctetsSpec`, `AtomicGroup`, message-call, span-assert, `ChoiceArm`/`InlineChoiceSpec`, `TableChoiceSpec`, `GuardCondition`/`GuardSpec`, `GuardedNode`, `CheckOperand`/`CheckTest`/`ExitCheck` nodes with `ExitCheckOp::Eq` and `AtMostOne`, `ScalarConstraint` and `EnumWireValue`.
 - [plan.rs](../../../rust/crates/jiesheng-core/src/plan.rs): `ProfilePlan`, `PlanNode`, `PlanStore`, node emission and Load lowering for the admitted authoring subset; Profile `SET`/`ROW` parsing and table-choice lowering.
-- [execute.rs](../../../rust/crates/jiesheng-core/src/execute.rs): `decode_plan`, `decode_plan_in_region`, `encode_plan`, `encode_plan_at`, explicit `EncodeInput`, `DecodedPlan`, `EncodedPlan`, `ExecError`; inline/table selection, guarded-scalar and guarded-bytes execution with row and inverse event identities, C2 exit checks after children/tail, and scalar domain validation through `value_from_raw`/`encode_raw`.
+- [execute.rs](../../../rust/crates/jiesheng-core/src/execute.rs): `decode_plan`, `decode_plan_in_region`, `encode_plan`, `encode_plan_at`, explicit `EncodeInput`, `DecodedPlan`, `EncodedPlan`, `ExecError`; inline/table selection, guarded-scalar and guarded-bytes execution with row and inverse event identities, C2 exit checks after children/tail, enum wire-code mapping and scalar domain validation through `value_from_raw`/`encode_raw`.
 
 ## 4. C1–C11 actual coverage
 
 | Constructor | State | Evidence / boundary |
 |---|---|---|
-| C1 | partial | Unsigned/signed interpretation, Boolean 1-bit, BITS width 1–64, big/little byte order and MSB/LSB bit order; scalar transfers, coverage and value errors. INTEGER UNSIGNED_VALUE/SIGNED_VALUE and UNSIGNED_RANGE/SIGNED_RANGE plus BOOLEAN.VALUE resolve to `ScalarConstraint` with width bounds/defaults and are enforced at decode and encode before writes. Other scalar/constraint forms (enums, bit strings) are not lowered. |
+| C1 | partial | Unsigned/signed interpretation, Boolean 1-bit, BITS width 1–64, big/little byte order and MSB/LSB bit order; scalar transfers, coverage and value errors. INTEGER UNSIGNED_VALUE/SIGNED_VALUE and UNSIGNED_RANGE/SIGNED_RANGE plus BOOLEAN.VALUE resolve to `ScalarConstraint` with width bounds/defaults and are enforced at decode and encode before writes. Declared enum fields with ENUMERATED.REJECT_UNKNOWN=true, BITS and explicit bijective WIRE_VALUE mappings decode/encode as Value::Enum; unknown wire codes/numbers reject. Bit strings and other scalar/constraint forms are not lowered. |
 | C2 | partial | Sequence with Exact tail, node entry and child transitions; checked output extent; message CHECK with KIND TEST and default EQ over two local unconditional unsigned references or U constants, plus KIND AT_MOST_ONE over at least two distinct local presence slots. BOTH/SEND/RECEIVE are honored. Checks run after children and tail; EQ charges one predicate plus each field reference, AT_MOST_ONE one predicate plus each slot; failure is InvalidConditionState with paid work retained. Other check kinds (adjacent pairs/followed-by), non-EQ operators, parent-scope refs and repeated traversal are not admitted. |
 | C3 | partial | Fixed `FRAME.FIXED`, `FRAME.PREFIX_BITS` for octet bodies and nested messages, `IGNORE_SUFFIX` for scalar SpanCase; REST/LENGTH/INCLUDE/RESERVE and full child-tail policies are not admitted. |
 | C4 | partial | Inline CASE choice over one equal-width scalar arm word, plus a local table selected by an earlier unconditional scalar fact. The table admits VALUE, EMPTY and RECEIVE_ONLY rows with one KEY component, row masks, explicit Priority or Unique-mode mask disjointness, plus one OTHERWISE EMPTY complement without an ordinary row probe; arm membership, equal widths, unique keys, priority completeness and width equality are checked at Load. Decode visits rows in declaration order and encode charges an inverse step then validates the selected writable row. Table prefixes, complement VALUE/SKIP/retention, row frames, skip/reject actions and differing arm widths are not admitted; Priority requires an explicit distinct priority on every ordinary row. |
@@ -56,11 +56,11 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code HEAD `75a7ad0`: 102 tests in debug and 102 in release.
-  - `budget` 10, `call` 12, `descriptor` 52, `error` 7, `records` 13, `value` 8.
+- Local Rust 1.101.0 on code HEAD `6ee6cb6`: 104 tests in debug and 104 in release.
+  - `budget` 10, `call` 12, `descriptor` 54, `error` 7, `records` 13, `value` 8.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code CI at `75a7ad0`: [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53028044313) · [Documentation](https://github.com/odango-chan/jiesheng-codec/actions/runs/53028044369) · [Layered schema](https://github.com/odango-chan/jiesheng-codec/actions/runs/53028044330) — all succeeded.
+- Latest code CI at `6ee6cb6`: [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53029028255) · [Documentation](https://github.com/odango-chan/jiesheng-codec/actions/runs/53029028253) · [Layered schema](https://github.com/odango-chan/jiesheng-codec/actions/runs/53029028264) — all succeeded.
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -72,6 +72,7 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 - 04 execution: RV-01 `A3 ↔ [5,3]`, value 8 rejected at bit 0, 4+4 atomic versus independent fields, 3+5 group, unaligned octet span `A2 46 83`, AT_BIT child-origin and two-origin reuse, RV-02 24/48 origins, fixed/prefix nested calls, A-F2 SpanCase vectors including IGNORE_SUFFIX on/off.
 - 05 inline choice: `AF 42` selects arm `a=175` and `B2 42` selects arm `b=178`, both round-trip; `BIT_OFFSET=2` accepts `2C 42` and rejects stale selector bits; `CF 42` fails as `UnknownWireDiscriminator`; missing/multiple/stale/out-of-range arms reject before output. Table/guard/prefix/unequal-width/duplicate-case forms reject at Load.
 - 05 table choice: a three-row `units` table decodes `00` as EMPTY key 0 with no arm (16 steps), `01 00` as explicit zero on member 2 (26 steps) and `02` as receive-only EMPTY (18 steps); encode emits `00` for key 0 (17 steps) and `01 00` for key 1/value 0 (27 steps). Unknown key `03`, truncated `01`, receive-only send, EMPTY-with-value, missing selected value and untabled key fail with the documented codes at bit 8. Missing table, duplicate key, unknown member, row FRAME, width mismatch and TABLE+BIT_WIDTH reject at Load.
+- C1 enum mappings: Color UNKNOWN=0/RED=1 code5/GREEN=2 code7 with a 4-bit field plus 4-bit tail decodes `5A` as RED+tailA in 14 steps and `7A` as GREEN; unmapped `6A` fails at bit 0 after 8 paid steps. Encode `5A` round-trips in 14 and unknown PB number 99 fails at bit 0 after 4. Missing policy/mapping, duplicate codes, out-of-width codes and missing BITS reject at Load.
 - C1 scalar domains: exact 5, unsigned max 7, signed [-2,2], boolean true and a 7-bit tail decode `05 07 FE FF` in 41 steps and round-trip. Exact 6, limited 8, signed 3 and boolean false fail on decode at bits 0/8/16/24 with 12/21/30/32 paid steps and on encode at paid steps 4/13/22/31 before writes. Out-of-width bounds, inverted ranges, mixed types and multiple constraints reject at Load.
 - 05 guarded bytes: with a prefixed 1–4 octet body guarded by send `flags==3` and receive `flags==1`, decode `01 02 12 34 42` reads the body in 37 steps and `03 42` omits it in 25; encode `01 42` omits in 25 and `03 02 12 34 42` emits in 37. Supplied body under false send and missing body under true send fail at bit 8 after 15 steps.
 - 05 directional guards: send `flags == 3` versus receive `flags == 1` decode `01 55 42` as present in 36 steps and `03 42` as absent in 27; encode `01 42` in 27 and `23 55 42` in 36. False-send supplied value and true-send missing value still fail at bit 8 after 17 steps.
