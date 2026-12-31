@@ -1,6 +1,6 @@
 # 一页 16:9 技术总览 · 讲者备注
 
-**对应页面：** [overview.zh-CN.pdf](../build/overview.zh-CN.pdf)（本地构建产物；矢量版）· [overview.zh-CN.pptx](overview.zh-CN.pptx)（可编辑版）  
+**对应页面：** [overview.zh-CN.pdf](../dist/overview.zh-CN.pdf)（本地构建产物；矢量版）· [overview.zh-CN.pptx](overview.zh-CN.pptx)（可编辑版）  
 **对应正文：** 第 9 章 D07、图 5（列表终点与容器终点的反例）、第 13 章验证边界。  
 **建议时长：** 2 分 20 秒；也可压缩为 60 秒。
 
