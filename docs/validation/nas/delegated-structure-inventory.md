@@ -1,6 +1,6 @@
 # NAS Delegated Structure Inventory — Registry v8
 
-**Disposition:** source inventory reproduced; full byte-boundary review of all delegated rules remains open.
+**Scope.** Sections 1–8 retain v8 history. The [final RC1 contract](#phase3-contract) distinguishes handoff, restriction and rejection by site.
 
 ## 1. Pinned source
 
@@ -141,3 +141,21 @@ Of 115 rules at 123 paths, 62 now have updated edition metadata in the generated
 | [Authentication response](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.17) and [TS 33.501 V19.7.0](https://www.etsi.org/deliver/etsi_ts/133500_133599/133501/19.07.00_60/ts_133501v190700p.pdf) §A.4 | Keep the 16-octet RES* specialization. Do not widen it to every EPS response size. No authentication computation is part of this check. |
 
 External acceptance requires the selected owner, version and positive and negative vectors per use. For [TNAN SSID](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.94) select [IEEE 802.11-2024](https://standards.ieee.org/standard/802_11-2024.html). For TMGI select [ITU-T E.212 (06/2024)](https://www.itu.int/rec/T-REC-E.212-202406-I/en) Annex A for assignment context. TS 24.008 still determines the digit packing. The edition records establish neither SSID validity nor an assigned network. Application-defined and selector-dependent entries require an actual application or branch contract. RFC identifiers and dated IEEE references remain explicit. Unknown values acquire no semantic validation by having a known end. Preserve the [restricted cases](incomplete-rule-impact-audit.md#a4-restricted).
+
+<a id="phase3-contract"></a>
+
+## 11. Final delegation contract for #7
+
+**Scope.** At each occurrence bind the Profile version, direction, owner, field and selected branch. Join the [original inventory](delegated-structure-registry-v8.csv) by rule and field to the same build's `nas-rc1/delegates.json` for source, edition, clause, owners, boundary and width. Follow `support.handoffs` and `support.fields` in `phase3-NAS-RC1/scope-review.json` to the plan parameter and occurrence paths. The 123 declarations expand to 865 structural paths including restricted and potentially inactive branches. Count rules, fields and paths separately.
+
+| Mode | Rules / fields | RC1 send and receive authority |
+|---|---|---|
+| standard | 103 / 111 | [§10](#owner-review) pins 22 3GPP editions and two external versions. Retain numbered RFCs and dated IEEE identities. Use only the dependencies of each rule. Hand off located values only. Standards owners retain code assignment, application validity and procedural permission. |
+| application | 4 / 4 | Preserve bounded content and presence for OS application ID, AA payload, ECS upper-layer information and additional information. Without an application binding, supply neither meaning nor synthetic send values. |
+| selected | 3 / 3 | Retain the effective selector for Payload Container, its multiple-payload entries and PCO units. Hand off opaque content only where declared. Unknown or unavailable selection evidence cannot pick a type or match an ordinary complement. |
+| unknown | 4 / 4 | Unknown Type 6, ePCO, QoS Flow and AA items follow separate receive policies. Check parent and length first. Ignore or retain only as authorized. Reception grants no send permission. Escalate 7E/7F inside 7D. |
+| stop | 1 / 1 | Unknown packet filter components have no independent value width. Return Unsupported after the type and before touching the content. Never consume the parent remainder. |
+
+**Admission and failure.** Admit only calls compatible with the restricted scope. Load publishes no plan when a required framing, dispatch or disposition contract is missing or the Profile, rule, edition and binding disagree. If a declared unsupported branch is selected dynamically, apply the [restricted cuts](incomplete-rule-impact-audit.md#a4-restricted). Bounded pass-through needs no external parser. Semantic interpretation requires a delegate matching the branch and edition.
+
+**Cursor and budget.** The caller owns framing and the successor. Provide the exact bits or remaining region under [§9](#a4-handoff). Never consume tags, shared bits or prefixes twice. Check the end and result on receive. Check size, measurement and actual output together on send. Reserve shared budget before a delegate call and settle it on return. Overrun, exhaustion or inconsistent results cannot commit partial output. Local ignore requires an authorized protocol error with a trusted end. This design leaves actual providers, domain vectors and resource accounting for later verification.

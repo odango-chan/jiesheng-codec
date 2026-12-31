@@ -4,7 +4,7 @@ from hashlib import sha256
 import json
 
 from google.protobuf import descriptor_pb2 as pb
-from prefix_review import arguments
+from prefix_review import arguments, get_fields
 from source_spans import FIXED
 
 
@@ -75,6 +75,14 @@ def nas_scope(a, args, rules):
         conditional = row in (108,113,121)
         bind("#28/"+str(row),[path],"positive trigger" if conditional else "send guard",
              "conditional missing" if conditional else "optional")
+    bind("U1 / 8.2.6.1 / 8.2.12.1", ["RegistrationRequest.five_gs_mobile_identity",
+         "DeregistrationRequestUeOriginating.five_gs_mobile_identity"],
+         "4 is necessary for listed identities, not sufficient", "no new shared IE minimum")
+    bind("U1 / 8.3.1.1 / 6.4.1.2", ["PduSessionEstablishmentRequest.port_management_information_container"],
+         "5 at this site only", "do not infer port semantics from size")
+    bind("9.11.3.51", ["RegistrationAccept.sor_transparent_container",
+         "RegistrationComplete.sor_transparent_container"],
+         "selected shape only", "17-octet ack cannot enter update")
     bind("8.2.34.1 / 9.11.3.89", ["RelayKeyRequest.relay_key_request_parameters"],
          "LV 21..255 only", "LV only, no retry")
     bind("5.4.5.3.2-3 / 8.2.11.3", ["DlNasTransport.additional_information",
@@ -123,6 +131,8 @@ def nas_scope(a, args, rules):
         tx = {"stop":"Unsupported","unknown":"no new transmit authority"}.get(mode,"bounded value only")
         rx = {"stop":"Unsupported","unknown":"owner-specific recovery"}.get(mode,"bounded value only")
         bind(label, row["fields"], tx, rx)
+    assert Counter(v[1] for v in handoffs.values()) == dict(
+        standard=111,application=4,selected=3,unknown=4,stop=1)
     print("Scope delegates",dict(Counter(v[1] for v in handoffs.values())),flush=True)
     return dict(origins=origins, rule_origins=by_rule, obligations=obligations,
                 delegate_key="delegates.json/id", handoffs=handoffs)
@@ -209,7 +219,47 @@ def join(a, nas, source, plan, report):
     assert sum(map(len,occurrences.values())) == report["path_count"]
     for key, loc in fields.items():
         loc.update(paths=occurrences[key], obligations=labels.get(key,[]))
+    # Check the exported reverse links independently of the row order.
+    # For NAS a nested path inherits a message table coordinate or a
+    # separately authorised library seed. NEWNAS is an independent flat map.
+    forward = Counter((label,k) for label,row in out["obligations"].items() for k in row["sites"])
+    if nas:
+        for paths in occurrences.values():
+            for path in paths:
+                first, field, *_ = path.split(".")
+                assert first in report["library_seeds"] or first+"."+field in out["origins"]
+    def verify():
+        reverse = Counter()
+        for k, loc in fields.items():
+            owner, _, groups = plan["nodes"][loc["node"]]
+            idx = groups[loc["group"]][1][loc["arm"]][2]
+            slot = plan["parameters"][idx]
+            assert loc["parameter"] == idx and owner+"."+slot["field"] == k
+            assert slot["number"] == loc["fixed"][1]
+            for label in loc["obligations"]:
+                reverse[label,k] += 1
+        assert reverse == forward
+        for k,(rid,mode) in out["handoffs"].items():
+            assert get_fields(plan["parameters"][fields[k]["parameter"]]["expanded"])["delegation_rule_id"] == rid
+            assert plan["auxiliary"]["rules"][rules[rid]][0] == rid
+            assert mode != "stop" or rid == "R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT"
+    verify()
+    first = next(iter(out["handoffs"]))
+    target = fields[first]
+    for obj, attr, bad in [(target,"parameter",len(fields)),
+                           (target,"obligations",[]),
+                           (out["handoffs"],first,["unbound","application"])]:
+        old, obj[attr] = obj[attr], bad
+        try:
+            verify()
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError("undetected support trace mutation")
+        finally:
+            obj[attr] = old
+    verify()
     print("Support join",len(fields),report["path_count"],len(rules),len(out["obligations"]),
           "handoff paths",sum(len(occurrences[k]) for k in out["handoffs"]),flush=True)
     return dict(snapshot=pin, candidate=report["descriptor"], fields=fields,
-                rule_index=rules, execution_proved=False, **out)
+                rule_index=rules, rejected_trace_mutations=3, execution_proved=False, **out)

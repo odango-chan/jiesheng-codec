@@ -1,6 +1,6 @@
 # NEWNAS · Input closure and bounded mapping
 
-**Phase 3 · #7 · same-revision dependency repaired, complete input compiled.** The [independent snapshot](../../../examples/README.md) remains 2.2.0 / v6. An [independent check](#reverse-v05) against the NewNAS v0.5 draft found two length defects and a selector gap now corrected in the [RC1 candidate](#candidate-v05). See the [A4 verdict](#a4-acceptance) for the restricted subset. A1 and full A4 remain open.
+**Phase 3 · #7 · same-revision dependency repaired, complete input compiled.** The [independent snapshot](../../../examples/README.md) remains 2.2.0 / v6. An [independent check](#reverse-v05) against the NewNAS v0.5 draft found two length defects and a selector gap now corrected in the [RC1 candidate](#candidate-v05). See the [final scope](#phase3-exit) for the restricted subset. A1 and full A4 remain open.
 
 ## Input defect and repair
 
@@ -129,18 +129,22 @@ The [checker](../../../experiments/poc/phase3/prefix_review.py) executes only th
 
 <a id="phase3-exit"></a>
 
-### #7 exit review · Remaining NEWNAS differences
+### Final support scope for #7 · NEWNAS
 
-**Protocol decision pending.** Reuse the [v0.5 revision 34 reverse check](#reverse-v05), [seven original blockers](#a4-acceptance) and [AP plan witnesses](#phase3-witness). Proposed acceptance covers single-message structure and bounded Entry handoff only. Protocol owners must resolve each item or explicitly accept its restriction. Retain table 6 status until then. Full v0.5 conformance requires all seven decisions.
+**Recommend acceptance of single-message structure.** Compare [NewNAS v0.5 revision 34](#reverse-v05) with fixed v6 and the [RC1 candidate](#candidate-v05). Two directional roots, four direction and ID keys. Capability TLV values occupy 1–255 octets. Keep the raw 16-bit AP key. Dispatch three high-byte classes and exact 1000 for 769 structural matches. Check parent and inner lengths before selection. A complete unknown entry is unsupported. Truncation takes precedence as a boundary error.
 
-| Item | Send and receive boundary to settle before #7 | Later evidence if restricted scope is approved |
+All [seven items in table 6](#a4-acceptance) retain protocol status BLOCKING. These decisions delimit the evidence for #7. Protocol approval remains with the draft owners. Tags and flags are hexadecimal.
+
+| Item | RC1 support and stops | Outside the technical verdict for #7 |
 |---|---|---|
-| OI-01 | Decide missing 71 for ID 2 in each direction. Both bare headers pass structural guards. This does not establish §6.2 success. | Real request and response procedures. |
-| OI-02 | Preserve UL 18 as one raw OS octet without default mapping. Supply assignments and disposition first if reserved codes affect admission. | OS interpretation when only raw forwarding is claimed. |
-| OI-03 | Accept only 00, 02 and 04. Reject 06. One flag cannot authorize complete delivery. | Mixed fragments, final fragments and nonzero offsets in procedures. |
-| OI-04 | Fix PTI, payload_id and fragment_offset at 8, 16 and 16 bits. Hand off only the current Entry remainder. Exclude cross-message state and completeness decisions. | Key reuse, offset base, gaps, overlaps, duplicates, timeouts, cleanup and reassembly. |
-| OI-05 | Require a nonempty list. Distinguish explicit empty payload at L=6 from a missing PB field. Reject the latter. | Application permission for empty data, UL fragmentation threshold and fragment count. |
-| OI-06 | Reject duplicates. Confirm restricted stop on unknown or out-of-order input with no prefix publication. Do not import NAS recovery. | Peer exceptions and recovery interoperability. |
-| OI-07 | Preserve `10k + Σ payload_octets ≤ 65535`. Bind any additional protocol cap affecting admission first. | Actual AMF total length accounting and deployment limits. |
+| OI-01 | Apply directional ID guards at the five sites. Both ID 2 bare headers without 71 can round-trip structurally. Neither establishes successful §6.2 request or response. | Mandatory procedure presence and actual delivery. |
+| OI-02 | Preserve all 256 raw OS values as one UL 18 octet without default mapping. | Assignments, reserved codes and peer interpretation. |
+| OI-03 | Accept only 00, 02 and 04 in both directions. Reject 06. A flag alone cannot establish completeness. | Mixed fragments, final fragments and nonzero offsets in procedures. |
+| OI-04 | PTI, payload_id and fragment_offset occupy 8, 16 and 16 bits. Hand off only the current Entry payload remainder. | Cross-message delivery, offset base, key reuse, overlaps, duplicates, gaps, timeouts and cleanup. |
+| OI-05 | Require a nonempty list. Preserve explicit empty at L=6. Reject synthesis from an absent PB payload. | Application permission for empty data, UL size, fragmentation threshold and count. |
+| OI-06 | Send unique ordered IEs. Reject duplicates on receive. Stop on unknown or unordered IEs under the restricted policy without publishing a prefix or importing NAS recovery. | General receive recovery and peer exceptions. |
+| OI-07 | Enforce both lengths. Check `10k + Σ payload_octets ≤ 65535` before writing. Reject the entire staged result on overflow. | Protocol and assembled maxima and AMF deployment limits. |
 
-**Re-review evidence.** For each clause and direction trace the v6 source, RC1 repair or restriction, guard and receive and send outcomes. Reuse [counterexamples and write traces](#guarded-review). Add positive and negative cases only for changes. If cross-message delivery is required, first settle state rules under OI-03 through OI-05 and revisit scope. [Offline interval coverage](#fragment-coverage) checks only supplied fragment sets. Integration acceptance of §10.2 reassembly remains BLOCKED. Real AMF, Handler, registration and session regression remain NOT_RUN. See the [joint review](../README.md#phase3-review).
+**Delegation and reverse lookup.** `R-NEWNAS-APPLICATION-PAYLOAD` authorizes bounded bytes only at `NewNasApContainerEntryBody.payload`. Four arms per direction share this field, preserving eight call paths. Deduct six fixed body octets before handing off L−6 octets. Applications check error direction, text meaning and subtype permissions. The 488 imported rules confer no NAS contract.
+
+In `scope-review.json`, `support.obligations` links the original OI identifiers to `newnas-rc1/a4-review.json` and the affected fields. §§3.1–3.3, 4.2/4.4 and 5.1–5.3 link headers, capabilities and dispatch. All 28 fields have reverse links. For example OI-04, 05 and 07 share payload field 5 for handoff, presence and capacity respectively. [Offline coverage](#fragment-coverage) cannot authorize reassembly. §10.2 remains BLOCKED. Live AMF, Handler, registration and session regression remain NOT_RUN. See the [joint review](../README.md#phase3-review).

@@ -4,7 +4,7 @@
 
 [通用语法、转换与证明方案](../../design/generic-codec/grammar-coverage.zh-CN.md)
 
-**状态：** 已核对合同、规则引用和布局清单，逐条协议语义仍待复核  
+**状态。** [#7 最终支持范围](#phase3-exit)已评审。完整协议符合性另验。  
 **本地基线：** `examples/NAS/`，复制自来源提交 73b5a7cba27c92217933cec87d414cf408812888  
 **目的：** 在尽量减少源 Schema 修改的前提下，使用现有 NAS Schema 验证通用 Codec 设计。
 
@@ -774,7 +774,7 @@ A5-COMMON-002 与 A5-COMMON-003 的检查覆盖 2,346 个文件、消息及字�
 
 | 原义务 | 本轮处理 | 验收仍需 |
 |---|---|---|
-| A4-NAS-001、A4-NAS-014、A4-NAS-015 | 完成上述表行和关联核对。区分原始与生成就绪状态。 | NAS 评审从正文补充表外要求，区分结构引用与可达路径。 |
+| A4-NAS-001、A4-NAS-014、A4-NAS-015 | 完成上述表行和关联核对。区分原始与生成就绪状态。 | [本轮差集](#phase3-exit)已关联。保留结构引用与动态可达的区别。 |
 | A4-NAS-002、A4-NAS-012、A4-NAS-016 | [受限切点](incomplete-rule-impact-audit.zh-CN.md#restricted-preservation)覆盖两条剩余规则。 | 按方向组合重复、未知、恢复与后继。编译评审核对实际保持。 |
 | A4-NAS-003 至 A4-NAS-005、A4-NAS-007 | 沿用 QoS、ABBA 和 Q 的作用域与反例。 | 保持有界结论，补联合执行见证。 |
 | A4-NAS-006、A4-NAS-011、A4-NAS-013 | [AA 下限和过程投影](nas-framing.zh-CN.md#aa-direction)已分离。 | 核对外部值域与版本、过程证据及[Relay 约定](nas-framing.zh-CN.md#length-decisions)的对端互通。 |
@@ -926,15 +926,19 @@ ECS 仍是独立 IE。沿用表 1 的位序，保留与图 1 相反的记录。�
 
 <a id="phase3-exit"></a>
 
-### #7 退出评审 · NAS 剩余差集
+### #7 最终支持范围 · NAS
 
-**范围待确认。** 沿用 [M–U1 与 #28](#phase3-delta)、[独立反查](#a4-closeout)、[A4 裁决](#nas-acceptance)及 [IPHC 与 ECS](#tail-acceptance)。669 行、仅接收的 #100 和 2,148 对关联固定了反查起点。相同清单无法揭示双方共同遗漏的正文要求。保留原正确性状态，按[统一评审](../README.zh-CN.md#phase3-review)区分以下证据。
+**技术评审完成，建议按本表验收。** 仅覆盖固定 v8 与对应 RC1 作者版的结构映射、受限准入和代表性计划见证。沿用 [M–U1 与 #28](#phase3-delta)、[表行及规则反查](#a4-closeout)和[原反例裁决](#a4-repair)。业务语义、真实执行及对端互通分别验收。历史表格中的未决状态按原版本保留。
 
-| 责任方 | #7 验收前 | 后续实现或互通 |
+| 范围与依据 | 支持的收发行为 | 排除及停止点 |
 |---|---|---|
-| NAS 协议评审 | 对照独立正文补表外要求、方向、出现条件和恢复。[P07](#p07-exit) 已分离 7D/01 与 78。保留位置限制及局部恢复。 | 执行多层重复、未知项、上抛与后继隔离。7E/7F 的处置限该表。仅在父区终点可信时交接 4B。 |
-| Profile 与委托方 | 确认 Relay 位置 LV 21–255，禁止试读 LV-E。类型 11 的 m3 缺有效路由 24 时不支持发送，原因 94 不生成路由。按[委托清单](delegated-structure-inventory.zh-CN.md#owner-review)落实版本、边界、值域责任与失败处置。影响分支或宽度的未定值域须补齐或排除。 | Relay 对端版次及 SUCI、CP-PRUK 两分支抓包。外部值域向量、路由授权和 AA 发送过程验证。 |
-| 编译评审 | 保持[两条 INCOMPLETE](incomplete-rule-impact-audit.zh-CN.md#a4-restricted)的受限切点。PFPI=1 缺独立终点或未知包过滤组件无获准边界时，在消费无界内容前停止。保留已知分支。保持下述检查、Placement 和所属调用的恢复边界。 | 在真实计划验证首错、预算前缀、回滚和委托核账。 |
+| 入口及字段 | 58 个消息根，另 6 个独立 IE 种子。669 行按原表号、行号和方向定位。#100 仅为接收存储。 | 独立 IE 不自动注册为消息。结构可达不代表任一输入可执行。258 条过程条件仅保留元数据。 |
+| [U1 下限](#a4-delta)与 [#28 出现关系](#tagged-closeout) | 沿用 4、4、5 的位置裁决。第 93–122 项中 27 个 O 只检查发送，3 个 C 按正向触发。 | 不把发送下限用作通用接收错误，不补逆命题。未获授权的过程仍由上层决定。 |
+| [Relay 与 m3](#nas-acceptance) | Relay 位置只取 LV 21–255，共享上限 65535。下行类型 11 发送 m3 需要有效路由 24。接收有效原因 94 时报告未授权。 | 禁止探测 LV-E 或换宽重试。路由缺失、为空或超长不支持发送。原因 94 不能生成路由。对端版次和两类身份抓包后验。 |
+| [恢复](#guarded-review)、[P07](#p07-exit)及[尾部](#tail-acceptance) | 首次物理出现占位。按所属容器决定局部忽略、上抛和后继。7D/01 与 78 分开定界。接收保留 IPHC 仅类型和 ECS 显式零指示。 | 外层终点不可信时停止。不得把接收专属形状静默改写后发送。保留两个 C2 局部检查。 |
+| [委托合同](delegated-structure-inventory.zh-CN.md#phase3-contract)和[两条 INCOMPLETE](incomplete-rule-impact-audit.zh-CN.md#a4-restricted) | 仅交接已知区间。SOR 按选中形状定界。保留已支持的过滤组件和不选 PFPI 的分支。 | 三处 QoS 入口读到未知组件类型即停。修改请求的 Delay Budget 先核对 QFI，再在 PFPI=1 时于过滤列表前停。后者不会再次到达未知组件。两个方向均不消费或测量无界部分。 |
+
+**反查例。** [#28 第 114 项](#routing-delta)和 §5.4.5.3.2–3 共用 `DlNasTransport.additional_information`，分别约束发送出现和过程处置。见 `support.obligations` 的 `#28/114` 与 `5.4.5.3.2-3 / 8.2.11.3`。字段 9 的回指保留两项依据。接收缺 24 不构成该 O 字段的存在性错误。完整查询方法见[统一评审](../README.zh-CN.md#phase3-review)。
 
 **两条 Generic gap 的设计处置。** [候选绑定](#p07-exit)已核对以下 [RC1 检查](../../design/schema/semantic-contracts.zh-CN.md#basis)的局部预期。失败交给所属调用的恢复合同。
 

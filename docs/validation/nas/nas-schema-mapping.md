@@ -4,7 +4,7 @@
 
 [Grammar, lowering and proof design](../../design/generic-codec/grammar-coverage.md)
 
-**Status:** contract, rule links and layout inventory checked. Clause-level review pending  
+**Status.** [Final scope for #7](#phase3-exit) reviewed. Full protocol conformance remains separate.  
 **Local baseline:** `examples/NAS/`, copied from source commit 73b5a7cba27c92217933cec87d414cf408812888  
 **Purpose:** validate the generic Codec design against the existing NAS Schema while minimizing source changes.
 
@@ -769,7 +769,7 @@ These 30 sites include two source prefix conflicts. The QoS value maximum of 655
 
 | Existing obligation | Evidence this round | Still required |
 |---|---|---|
-| A4-NAS-001, A4-NAS-014, A4-NAS-015 | Table and pair checks above. Separate source and generated readiness. | NAS review of prose outside tables and reachability of structural paths. |
+| A4-NAS-001, A4-NAS-014, A4-NAS-015 | Table and pair checks above. Separate source and generated readiness. | [Scoped differences](#phase3-exit) linked. Keep structural references separate from runtime reachability. |
 | A4-NAS-002, A4-NAS-012, A4-NAS-016 | [Restricted cuts](incomplete-rule-impact-audit.md#restricted-preservation) cover the two remaining rules. | Combine duplicates, unknowns, recovery and successors by direction. Compiler review of execution preservation. |
 | A4-NAS-003 through A4-NAS-005, A4-NAS-007 | Reuse QoS, ABBA and Q scope and controls. | Retain bounded conclusions and add joint execution witnesses. |
 | A4-NAS-006, A4-NAS-011, A4-NAS-013 | Separate [AA minimum and procedure projections](nas-framing.md#aa-direction). | Verify delegated domains and versions, procedure evidence and peer support for the [Relay convention](nas-framing.md#length-decisions). |
@@ -921,15 +921,19 @@ The former candidate digest starts with `7e6b6fca`. In the [initial run](https:/
 
 <a id="phase3-exit"></a>
 
-### #7 exit review · Remaining NAS differences
+### Final support scope for #7 · NAS
 
-**Scope pending.** Reuse [M–U1 and #28](#phase3-delta), the [independent reverse check](#a4-closeout), [A4 rulings](#nas-acceptance) and [IPHC and ECS](#tail-acceptance). The 669 rows, receive-only #100 and 2,148 associations fix the starting set. Equal inventories cannot reveal prose omitted from both. Keep original correctness states and separate evidence per the [joint review](../README.md#phase3-review).
+**Technical review complete. Recommend acceptance within this table.** Covers structural mapping, restricted admission and representative plan witnesses for pinned v8 and its RC1 author output. Reuse [M–U1 and #28](#phase3-delta), [table and rule reverse checks](#a4-closeout) and [prior counterexample rulings](#a4-repair). Business semantics, real execution and peer interoperability have separate acceptance. Preserve historical findings at their original versions.
 
-| Owner | Before #7 acceptance | Later implementation or interoperability |
+| Scope and evidence | Supported send and receive behavior | Exclusions and stopping points |
 |---|---|---|
-| NAS protocol review | Account for independent prose outside tables, directions, occurrence conditions and recovery. [P07](#p07-exit) separates 7D/01 from 78. Preserve site bounds and local recovery. | Execute nested repeats, unknowns, escalation and successor isolation. Limit 7E/7F handling to this table. Hand off to 4B only at a trusted parent end. |
-| Profile and delegate owners | Confirm Relay LV 21–255 at this site without LV-E probing. Type 11 m3 send requires valid route 24. Cause 94 cannot supply it. Bind version, extent, domain ownership and failure policy in the [delegate inventory](delegated-structure-inventory.md#owner-review). Resolve or exclude uncertain domains affecting width or selection. | Record peer revision and captures of both SUCI and CP-PRUK Relay branches. Verify external domain vectors, routing authorization and AA send procedures. |
-| Compilation review | Preserve [both INCOMPLETE cuts](incomplete-rule-impact-audit.md#a4-restricted). Stop before unbounded consumption for PFPI=1 without an independent end or an unknown packet filter component without an approved boundary. Retain known branches. Preserve the checks, Placement and recovery scope below. | Verify first error, budget prefixes, rollback and delegate settlement on the actual plan. |
+| Entries and fields | 58 message roots and 6 standalone IE seeds. Map 669 rows by original caption, row and direction. #100 is receive storage only. | Standalone IEs acquire no message route. Structural reachability cannot establish execution for an input. Retain 258 procedure conditions as metadata only. |
+| [U1 limits](#a4-delta) and [#28 occurrence relations](#tagged-closeout) | Retain site rulings 4, 4 and 5. Of rows 93–122, 27 O fields check send only and 3 C fields use positive triggers. | A send minimum alone cannot imply a general receive error. No converse. Higher layers decide procedure permissions. |
+| [Relay and m3](#nas-acceptance) | Use only LV 21–255 at the Relay site, with shared cap 65535. Downlink type 11 m3 send requires valid route 24. Report unauthorized on valid cause 94 at receive. | No LV-E probing or width retry. Missing, empty or oversized routes exclude send. Cause 94 cannot create a route. Peer edition and both identity captures come later. |
+| [Recovery](#guarded-review), [P07](#p07-exit) and [tails](#tail-acceptance) | The first physical occurrence consumes rank. The owning container determines ignore, escalation and successor. Bound 7D/01 and 78 separately. Retain type-only IPHC and explicit zero ECS indicator on receive. | Stop without a trusted outer end. No silent conversion of receive-only shapes to send. Keep both local C2 checks. |
+| [Delegate contract](delegated-structure-inventory.md#phase3-contract) and [two INCOMPLETE rows](incomplete-rule-impact-audit.md#a4-restricted) | Hand off known spans only. Bound SOR by the selected shape. Preserve supported filter components and paths without PFPI. | At three QoS sites stop after the unknown component type. In Modification Request Delay Budget, check QFIs first and stop before the filter list at PFPI=1. This path never reaches the unknown component. Neither direction consumes or measures unbounded content. |
+
+**Reverse lookup.** [#28 row 114](#routing-delta) and §5.4.5.3.2–3 share `DlNasTransport.additional_information` for the send occurrence and procedural disposition respectively. See `#28/114` and `5.4.5.3.2-3 / 8.2.11.3` in `support.obligations`. Field 9 points to both. Missing 24 on receive does not violate this O field's presence rule. See the [joint review](../README.md#phase3-review) for lookup instructions.
 
 **Design treatment of two Generic gap rows.** [Candidate bindings](#p07-exit) have been checked against the following local [RC1 expectations](../../design/schema/semantic-contracts.md#basis). Refer failure to the owning call’s recovery contract.
 
