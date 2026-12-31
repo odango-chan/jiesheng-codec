@@ -13,7 +13,12 @@ theorem then_ok (p : Program A) (k : A → Program B) (lim : Vector)
     run lim b (OneChoice.bind p k) = (c,.done (.ok x)) ↔
       ∃ m y, run lim b p = (m,.done (.ok y)) ∧ run lim m (k y) = (c,.done (.ok x)) := by
   induction p generalizing b with
-  | done r => cases r <;> simp [OneChoice.bind,run]
+  | done r =>
+    cases r <;> simp [OneChoice.bind,run]
+    constructor
+    · exact fun h => ⟨_,_,⟨rfl,rfl⟩,h⟩
+    · rintro ⟨_,_,⟨rfl,rfl⟩,h⟩
+      exact h
   | action e f ih =>
     simp only [OneChoice.bind,run]
     cases scan lim (Prefixes.release b e.cost) e.cost.demand order with
