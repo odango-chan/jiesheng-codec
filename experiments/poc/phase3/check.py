@@ -424,6 +424,9 @@ def run(which, out):
     assert len(rules) == len(reg.rules) and "" not in rules
     print("registry option", digest(reg.SerializeToString()))
     (verify_nas if which == "NAS" else verify_new)(files, rules, opt)
+    if which == "NEWNAS":
+        import newnas_profile
+        newnas_profile.build(out)
 
 
 if __name__ == "__main__":
