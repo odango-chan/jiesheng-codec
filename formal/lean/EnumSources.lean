@@ -44,7 +44,8 @@ theorem assigned (xs : List (Int × List Tree)) (ys : List (Int × Nat)) :
     | cons x xs ih =>
       intro h
       obtain ⟨i,ts⟩ := x
-      rw [assign,assignedValue] at h
+      rw [assign] at h
+      unfold assignedValue at h
       split at h
       · rename_i v he
         subst ts

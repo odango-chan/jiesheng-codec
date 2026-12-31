@@ -50,7 +50,7 @@ theorem contributions (lim : Budget.Vector) (m : Nat) (d : Direction)
   | input =>
     obtain ⟨xs,rfl,_,_,frame⟩ := receive _ _ _ _ _ _ ok
     refine ⟨xs,rfl,?_,frame⟩
-    change read lim m cs s = _ at ok
+    change GroupRun.read lim m cs s = _ at ok
     unfold read at ok
     split at ok
     · contradiction
