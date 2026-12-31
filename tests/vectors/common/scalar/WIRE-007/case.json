@@ -1,0 +1,165 @@
+{
+  "version": "1",
+  "id": "common/scalar/WIRE-007",
+  "revision": "1",
+  "operation": "primitive",
+  "basis": {
+    "protocol": "common",
+    "message": "scalar",
+    "use": "scalar.AB",
+    "source": "https://github.com/odango-chan/jiesheng-codec/blob/ae60593f43b96acba889660555c86e6d321f46a3/docs/engineering/architecture/wire-primitives-design.md#L298",
+    "revision": "ae60593f43b96acba889660555c86e6d321f46a3",
+    "derivation": "Write low 10010 at 3 then high 101 at 0. Their disjoint union is 10110010. Explicit writes leave the cursor still.",
+    "exclusions": [
+      "metering",
+      "layout",
+      "public projection"
+    ],
+    "mutation": null
+  },
+  "binding": {
+    "root": "scalar",
+    "direction": "encode",
+    "policy": "unsigned-msb-first-big-endian",
+    "costRevision": "1",
+    "extent": "8",
+    "unit": "bit",
+    "limits": {
+      "descriptor_bytes_scanned": "0",
+      "input_octets_consumed": "0",
+      "output_octets_written": "0",
+      "max_nesting_depth": "0",
+      "repeat_instances": "0",
+      "evaluation_steps": "0",
+      "cumulative_allocated_bytes": "0",
+      "peak_live_bytes": "0"
+    },
+    "schema": null,
+    "descriptor": null,
+    "scenario": null,
+    "metered": false
+  },
+  "input": {
+    "initial": {
+      "image": "00",
+      "mask": "00",
+      "cursor": "0",
+      "end": "8",
+      "usage": {
+        "descriptor_bytes_scanned": "0",
+        "input_octets_consumed": "0",
+        "output_octets_written": "0",
+        "max_nesting_depth": "0",
+        "repeat_instances": "0",
+        "evaluation_steps": "0",
+        "cumulative_allocated_bytes": "0",
+        "peak_live_bytes": "0"
+      },
+      "holds": {
+        "descriptor_bytes_scanned": "0",
+        "input_octets_consumed": "0",
+        "output_octets_written": "0",
+        "max_nesting_depth": "0",
+        "repeat_instances": "0",
+        "evaluation_steps": "0",
+        "cumulative_allocated_bytes": "0",
+        "peak_live_bytes": "0"
+      },
+      "live": {
+        "descriptor_bytes_scanned": "0",
+        "input_octets_consumed": "0",
+        "output_octets_written": "0",
+        "max_nesting_depth": "0",
+        "repeat_instances": "0",
+        "evaluation_steps": "0",
+        "cumulative_allocated_bytes": "0",
+        "peak_live_bytes": "0"
+      },
+      "peaks": {
+        "descriptor_bytes_scanned": "0",
+        "input_octets_consumed": "0",
+        "output_octets_written": "0",
+        "max_nesting_depth": "0",
+        "repeat_instances": "0",
+        "evaluation_steps": "0",
+        "cumulative_allocated_bytes": "0",
+        "peak_live_bytes": "0"
+      }
+    },
+    "actions": [
+      {
+        "op": "write",
+        "start": "3",
+        "width": "5",
+        "value": "18",
+        "octet": null,
+        "bitNumberLSB": null,
+        "demand": null
+      },
+      {
+        "op": "write",
+        "start": "0",
+        "width": "3",
+        "value": "5",
+        "octet": null,
+        "bitNumberLSB": null,
+        "demand": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "returns": [
+        null,
+        null
+      ],
+      "state": {
+        "image": "b2",
+        "mask": "ff",
+        "cursor": "0",
+        "end": "8",
+        "usage": {
+          "descriptor_bytes_scanned": "0",
+          "input_octets_consumed": "0",
+          "output_octets_written": "0",
+          "max_nesting_depth": "0",
+          "repeat_instances": "0",
+          "evaluation_steps": "0",
+          "cumulative_allocated_bytes": "0",
+          "peak_live_bytes": "0"
+        },
+        "holds": {
+          "descriptor_bytes_scanned": "0",
+          "input_octets_consumed": "0",
+          "output_octets_written": "0",
+          "max_nesting_depth": "0",
+          "repeat_instances": "0",
+          "evaluation_steps": "0",
+          "cumulative_allocated_bytes": "0",
+          "peak_live_bytes": "0"
+        },
+        "live": {
+          "descriptor_bytes_scanned": "0",
+          "input_octets_consumed": "0",
+          "output_octets_written": "0",
+          "max_nesting_depth": "0",
+          "repeat_instances": "0",
+          "evaluation_steps": "0",
+          "cumulative_allocated_bytes": "0",
+          "peak_live_bytes": "0"
+        },
+        "peaks": {
+          "descriptor_bytes_scanned": "0",
+          "input_octets_consumed": "0",
+          "output_octets_written": "0",
+          "max_nesting_depth": "0",
+          "repeat_instances": "0",
+          "evaluation_steps": "0",
+          "cumulative_allocated_bytes": "0",
+          "peak_live_bytes": "0"
+        }
+      }
+    }
+  },
+  "trace": []
+}

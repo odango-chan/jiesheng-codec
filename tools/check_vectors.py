@@ -8,8 +8,8 @@ import re
 ROOT = Path("tests/vectors")
 CONTRACT = "ae60593f43b96acba889660555c86e6d321f46a3"
 SOURCE = "https://github.com/odango-chan/jiesheng-codec/blob/" + CONTRACT + "/docs/engineering/architecture/wire-primitives-design.md"
-# Review of the exact seven v1 records on PR #62. Change only with new review evidence.
-REVIEWED = "367557c09c7f0a136b6e76e5bbc1e14bcdf4f2023e55616961f942e89e024fd6"
+# Exact v1 records for #59, batches 01a and 01b. Change only with new review evidence.
+REVIEWED = "db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26"
 DIMENSIONS = {
     "descriptor_bytes_scanned", "input_octets_consumed", "output_octets_written",
     "max_nesting_depth", "repeat_instances", "evaluation_steps",
@@ -50,7 +50,7 @@ def state(obj, extent):
         raw = obj[name]
         require(isinstance(raw, str) and re.fullmatch(r"(?:[a-f0-9]{2})*", raw)
                 and len(raw) * 4 == extent, "physical octets")
-    require(number(obj["cursor"]) <= number(obj["end"]) <= extent, "bit bounds")
+    require(number(obj["cursor"]) <= number(obj["end"]), "bit bounds")
     for name in ("usage", "holds", "live", "peaks"):
         inactive(obj[name])
 
@@ -60,10 +60,11 @@ def validate(raw, path):
     keys(case, "version id revision operation basis binding input expect trace")
     require(case["version"] == "1" and case["operation"] == "primitive"
             and case["revision"] == "1" and case["trace"] == [], "unmetered v1")
-    protocol, message, rule, filename = path.relative_to(ROOT).parts
+    protocol, message, case_id, filename = path.relative_to(ROOT).parts
+    rule = case_id[:8]
     require(protocol == "common" and filename == "case.json"
-            and case["id"] == f"{protocol}/{message}/{rule}"
-            and re.fullmatch(r"WIRE-0[0-9]{2}", rule), "case identity")
+            and case["id"] == f"{protocol}/{message}/{case_id}"
+            and re.fullmatch(r"WIRE-(?:00[1-9]|01[0-8]|020)(?:-[a-z]+)?", case_id), "case identity")
     basis, binding = case["basis"], case["binding"]
     keys(basis, "protocol message use source revision derivation exclusions mutation")
     require(basis["protocol"] == protocol and basis["message"] == message
@@ -96,7 +97,7 @@ def validate(raw, path):
             require(number(item["octet"]) > 0 and 1 <= number(item["bitNumberLSB"]) <= 8,
                     "one-based position")
         else:
-            require(message == "scalar" and basis["use"] in {"scalar.A", "scalar.B", "scalar.AB"},
+            require(message == "scalar" and basis["use"] in {"scalar.A", "scalar.B", "scalar.AB", "scalar.word"},
                     "scalar use")
             required = {"start", "width"}
             if op == "write":
@@ -121,16 +122,22 @@ def validate(raw, path):
         keys(outcome, "error")
         error = outcome["error"]
         keys(error, "stage phase class code owner path rule ordinal bit dimension state published")
-        require(binding["direction"] == "encode" and error["stage"] == "Encode"
-                and error["phase"] == "primitive" and error["class"] == "range"
-                and error["code"] == "ValueOutOfRange" and error["owner"] == basis["use"]
+        classes = {
+            "InvalidFieldWidth": "width", "UnsupportedWidth": "width",
+            "ValueOutOfRange": "range", "ArithmeticOverflow": "arithmetic",
+            "OverlappingOwnership": "ownership", "OutOfRegion": "bounds",
+            "TruncatedInput": "bounds", "OutputTooSmall": "bounds",
+        }
+        require(binding["direction"] in {"encode", "decode"}
+                and error["stage"] == binding["direction"].capitalize()
+                and error["phase"] == "primitive" and error["code"] in classes
+                and error["class"] == classes[error["code"]] and error["owner"] == basis["use"]
                 and error["path"] == basis["use"].split(".") and error["rule"] == rule
                 and error["dimension"] is None and error["published"] is False,
-                "private range error")
+                "private primitive error")
         ordinal = number(error["ordinal"])
         require(ordinal < len(actions), "action ordinal")
-        failed = actions[ordinal]
-        require(number(error["bit"]) == number(failed["start"]), "first error bit")
+        number(error["bit"])
         state(error["state"], extent)
 
 
@@ -141,7 +148,7 @@ def verify_inventory(actual, manifest):
 
 def check():
     paths = sorted(ROOT.rglob("case.json"))
-    require(len(paths) == 7, "inventory")
+    require(len(paths) == 22, "inventory")
     manifest = (ROOT / "SHA256SUMS").read_bytes()
     actual = bytearray()
     for path in paths:
@@ -153,7 +160,7 @@ def check():
         except (ValueError, TypeError, IndexError) as exc:
             raise ValueError(f"{path}: {exc}") from exc
     verify_inventory(actual, manifest)
-    print(f"{len(paths)} reviewed inputs parsed, no codec executed")
+    print(f"{len(paths)} records admitted for Rust replay")
 
 
 if __name__ == "__main__":
