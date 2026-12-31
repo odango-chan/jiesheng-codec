@@ -497,3 +497,5 @@ import newnas_acceptance
 newnas_acceptance.run(sys.modules[__name__])
 import plan_witness
 plan_witness.newnas(sys.modules[__name__])
+import scope_review
+scope_review.scan(sys.modules[__name__], False)

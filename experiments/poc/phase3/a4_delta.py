@@ -1043,3 +1043,5 @@ qos()
 
 import plan_witness
 plan_witness.nas(sys.modules[__name__])
+import scope_review
+scope_review.scan(sys.modules[__name__], True)
