@@ -66,7 +66,7 @@ Checking a long execution step by step is both unwieldy and not reusable. After 
   \operatorname{Calls}(c)
   =\{(p,b)\mid \operatorname{next}(p,b)\in\operatorname{Act}(c)\}.
 \]
-$\operatorname{Local}(c)$ checks the current rule and its connections. First steps of rule instances must coincide with the operational first steps: no action outside the rules and no executable action omitted. Direct ending actions must satisfy the exit condition. Each first transition must meet the successor's entry condition, connect prefix and state update, and carry a successor exit back to a parent exit. In symbols:
+$\operatorname{Local}(c)$ checks the current rule and its connections. First steps of rule instances must coincide with the operational first steps: no action outside the rules and no executable action omitted. Direct ending actions must satisfy the exit condition. Each first transition must meet the successor's entry condition, connect prefix and state update, and carry a successor exit back to a parent exit. Three auxiliary predicates need their meanings stated: $\operatorname{Entry}(b)$ says that configuration $b$ satisfies its entry conditions; $\operatorname{end}(t)$ says that action $t$ reaches a terminal exit directly; and $\operatorname{Link}(c,p,b)$ says that the cursor, region, committed facts, and resource usage after prefix $p$ establish exactly the entry conditions of $b$. Their full definitions belong to semantic contracts §8.4; only the meanings used in the proof are repeated here. In symbols:
 \begin{equation}
 \label{eq:local}
 \begin{aligned}

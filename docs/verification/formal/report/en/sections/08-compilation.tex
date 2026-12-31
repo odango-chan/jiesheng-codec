@@ -31,10 +31,10 @@ What counts as observable must be fixed in advance. For a protocol or interface,
 
 For equal direction, input, policy, cost version, and supported budget, maximal derivations of the source model and the plan must therefore produce the same set of observable results after projection. Both directions are needed: every source derivation should have a counterpart in the plan, and every plan derivation should correspond back to the source. Proving forward simulation alone misses spurious choices added by the plan; proving backward simulation alone misses legal paths dropped by the compiler. The same two-way comparison must be made before and after every optimisation.
 
-\Needspace{70mm}
-\reportfigure{\FigEquiv}{Compilation preserves observable behaviour. Every two-way arrow checks success, rejection, recovery, error locations, and charged prefixes; sharing or copying internal nodes is not the equivalence being proved.}{fig:equiv}
-
 The same choice can have different consequences at different layers, which is the easiest point to confuse when reading A6. If the protocol allows A or B at some position and does not give the caller a choice, a Schema that declares only A may still conform. If that Schema explicitly permits both A and B, and the compiler reduces it to A alone, a permitted choice of the source declaration has been lost, so A6 fails. If the plan still permits both but authorises the implementation to choose, a fixed Rust policy that selects A can be a valid refinement; if the caller has a right to demand B, a fixed output of A may violate a required behaviour. These are different judgments: A4 compares protocol and Schema, A6 compares source model and plan, and A7 compares plan and implementation under a fixed policy.
+
+\Needspace{60mm}
+\reportfigure{\FigEquiv}{Compilation preserves observable behaviour. Every two-way arrow checks success, rejection, recovery, error locations, and charged prefixes; sharing or copying internal nodes is not the equivalence being proved.}{fig:equiv}
 
 The same applies to failure. A plan that looks right under abundant budget cannot omit failure paths. Charging earlier, or postponing failure until after another field, changes the first insufficient action and the usage already recorded. The compiler must preserve the declared policies for counts, bounds, and retained capacity, not replace all failed traces with “it will eventually fail''. For nondeterministic plans it must also preserve the choices the source can make under the same binding, and explain whether a precomputation or cache is merely a result under some explicit policy.
 

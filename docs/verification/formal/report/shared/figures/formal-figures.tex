@@ -193,45 +193,87 @@
   \node[rsbit,minimum width=20mm,minimum height=14mm,fill=jssuzhi,
     draw=jszheshi,line width=1.05pt] at (128,62) {\rbytes{09}};
 
-  \draw[jszheshi,line width=.65pt] (78,73) -- (78,71.5) -- (138,71.5) -- (138,73);
-  \node[rstiny,anchor=south] at (108,73)
-    {\JSL{$L=3$：正文覆盖偏移 3、4、5 三个字节}%
-      {$L=3$: the body covers offsets 3, 4 and 5}};
+  % Byte offsets sit above the cells.
+  \node[rstiny,anchor=east] at (14,72.6)
+    {\JSL{偏移}{Offset}};
+  \foreach \x/\n in {28/0,48/1,68/2,88/3,108/4,128/5}
+    {\node[rstiny] at (\x,72.6) {\n};}
 
-  \node[rstiny] at (28,49) {QRI};
-  \node[rstiny] at (58,49) {\JSL{长度 $L=3$}{length $L=3$}};
-  \node[rstiny,text width=20mm] at (88,49)
-    {\JSL{操作码 5\\计数 $n=1$}{opcode 5\\count $n=1$}};
-  \node[rstiny] at (108,49) {\JSL{标识 03}{identifier 03}};
-  \node[rstiny,text width=21mm] at (128,49)
-    {\JSL{\rbytes{09}：$\mathrm{Prio}$，\\还是第 2 项？}{\rbytes{09}: $\mathrm{Prio}$,\\or item 2?}};
+  % The body starts at offset 3 and ends at position 6.
+  \draw[jszheshi,line width=.65pt] (78,74.5) -- (78,76.5) -- (138,76.5) -- (138,74.5);
+  \node[rstiny,anchor=south] at (108,77.2)
+    {\JSL{正文 $L=3$：偏移 3、4、5}{Body $L=3$: offsets 3, 4 and 5}};
+  \draw[jszheshi,line width=.65pt] (138,76.5) -- (138,83.8);
+  \node[rstiny,anchor=south east] at (139.5,84.2)
+    {\JSL{正文终点 6}{Body end 6}};
 
-  \draw[rsgrid] (18,43) -- (138,43);
+  % The count bounds the list to the byte at offset 4.
+  \draw[jszhuqing,line width=.65pt] (98,52.5) -- (98,50.2) -- (118,50.2) -- (118,52.5);
+  \node[rstiny,anchor=north] at (108,49.6)
+    {\JSL{列表 1 项，终点 5}{List: one item, ends at 5}};
 
-  % Correct reading: one list item, then Prio.
-  \node[rsmark,anchor=west] at (18,36)
-    {\JSL{按计数 $n=1$ 读}{Read with count $n=1$}};
-  \filldraw[fill=jszhuqing!32,draw=jszhuqing,line width=.6pt] (98,24) rectangle (118,30);
-  \filldraw[fill=jsyuebai,draw=jscangdai,line width=.6pt] (118,24) rectangle (138,30);
-  \node[font=\sffamily\footnotesize,text=jscangdai] at (108,27)
-    {\JSL{03：第 1 项}{03: item 1}};
-  \node[font=\sffamily\footnotesize,text=jscangdai] at (128,27)
-    {\JSL{09：$\mathrm{Prio}$}{09: $\mathrm{Prio}$}};
-  \node[rstiny,anchor=west] at (18,18)
-    {\JSL{读满一项即停；列表终点为 5，正文终点为 6，最后的 09 归 $\mathrm{Prio}$。}%
-      {Stop after one item: list ends at 5, body ends at 6; the last 09 is $\mathrm{Prio}$.}};
+  % Field names and their values.
+  \node[rstiny] at (28,40) {\JSL{规则标识}{rule ID}};
+  \node[rstiny] at (58,40) {\JSL{长度字段}{length field}};
+  \node[rstiny] at (88,40) {\JSL{控制字节}{control byte}};
+  \node[rstiny] at (108,40) {\JSL{过滤器标识}{filter ID}};
+  \node[rstiny] at (128,40) {\JSL{优先级}{priority}};
+  \node[rstiny] at (28,33.5) {QRI};
+  \node[rstiny] at (58,33.5) {\JSL{大端 \rbytes{00 03} $\to L=3$}{big-endian \rbytes{00 03} $\to L=3$}};
+  \node[rstiny] at (88,33.5) {\JSL{操作码 5，$n=1$}{opcode 5, $n=1$}};
+  \node[rstiny] at (108,33.5) {\JSL{唯一列表项}{only list item}};
+  \node[rstiny] at (128,33.5) {$\mathrm{Prio}=9$};
 
-  % Wrong reading: consume to the container end.
-  \node[rsmark,anchor=west] at (18,11)
-    {\JSL{若按容器终点读列表}{Read the list to the container end}};
-  \fill[white] (98,0) rectangle (138,6);
-  \fill[pattern=north east lines,pattern color=jszheshi] (98,0) rectangle (138,6);
-  \draw[jszheshi,dashed,line width=.7pt] (98,0) rectangle (138,6);
-  \node[fill=white,inner sep=1pt,font=\sffamily\footnotesize,text=jscangdai] at (118,3)
-    {\JSL{03、09 都被算作列表项}{03 and 09 both taken as list items}};
-  \node[rstiny,anchor=west] at (18,-5)
-    {\JSL{这会把 09 判成第 2 项，违反 $n=1$；随后没有字节留给 $\mathrm{Prio}$。}%
-      {This makes 09 item 2, violating $n=1$, and leaves no byte for $\mathrm{Prio}$.}};
+  \node[rstiny,anchor=west,text width=124mm,align=left] at (16,23)
+    {\JSL{\rbytes{01} 是规则标识（QRI）。两个 \rbytes{03} 不同：偏移 2 的 \rbytes{03} 是长度字段的低字节，偏移 4 的 \rbytes{03} 是过滤器标识。}%
+      {\rbytes{01} is the rule identifier (QRI). The two \rbytes{03} values differ: offset 2 is the low byte of the length field; offset 4 is the filter identifier.}};
+\end{tikzpicture}}
+
+\newcommand{\FigQoSReadings}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark] at (34,70)
+    {\JSL{读法一：按计数 $n=1$}{Reading 1: stop at count $n=1$}};
+  \node[rsmark] at (96,70)
+    {\JSL{读法二：把列表读到正文终点}{Reading 2: read the list to the body end}};
+
+  % Correct reading: 03 is the only list item; 09 is the priority.
+  \node[rsbit,minimum width=20mm,minimum height=12mm,fill=jszhuqing!30]
+    at (24,58) {\rbytes{03}};
+  \node[rsbit,minimum width=20mm,minimum height=12mm,fill=jsyuebai]
+    at (44,58) {\rbytes{09}};
+  \draw[jszhuqing,line width=.6pt] (14,51) -- (14,48.5) -- (34,48.5) -- (34,51);
+  \node[rstiny,anchor=north] at (24,47.8)
+    {\JSL{列表：1 项}{List: 1 item}};
+
+  % Wrong reading: both bytes are taken as list items.
+  \node[rsbit,minimum width=20mm,minimum height=12mm,fill=jszhuqing!30]
+    at (86,58) {\rbytes{03}};
+  \node[rsbit,minimum width=20mm,minimum height=12mm,fill=jsyuebai]
+    at (106,58) {\rbytes{09}};
+  \fill[pattern=north east lines,pattern color=jszheshi] (96,52) rectangle (116,64);
+  \node[fill=white,inner sep=.8pt,font=\ttfamily\small,text=jscangdai]
+    at (106,58) {\rbytes{09}};
+  \draw[jszheshi,dashed,line width=.8pt] (76,52) rectangle (116,64);
+  \draw[jszheshi,line width=.6pt] (76,51) -- (76,48.5) -- (116,48.5) -- (116,51);
+  \node[rstiny,anchor=north] at (84,47.8)
+    {\JSL{列表：2 项（错）}{List: 2 items (wrong)}};
+
+  % What each byte is under each reading.
+  \node[rstiny] at (24,40) {\JSL{第 1 项}{item 1}};
+  \node[rstiny] at (44,40) {$\mathrm{Prio}=9$};
+  \node[rstiny] at (86,40) {\JSL{第 1 项}{item 1}};
+  \node[rstiny] at (106,40) {\JSL{第 2 项（错）}{item 2 (wrong)}};
+
+  % Boundary markers: position 5 is the list end, position 6 the body end.
+  \draw[jszhuqing,dashed,line width=.5pt] (34,51) -- (34,31);
+  \node[rstiny,anchor=north] at (34,30.5) {\JSL{列表终点 5}{list end 5}};
+  \draw[jszheshi,dashed,line width=.5pt] (54,51) -- (54,31);
+  \node[rstiny,anchor=north] at (54,30.5) {\JSL{正文终点 6}{body end 6}};
+  \draw[jszheshi,dashed,line width=.5pt] (96,51) -- (96,31);
+  \node[rstiny,anchor=north] at (96,30.5) {\JSL{应在 5 停}{must stop at 5}};
+  \draw[jszheshi,dashed,line width=.5pt] (116,51) -- (116,31);
+  \node[rstiny,anchor=north] at (116,30.5) {\JSL{正文终点 6}{body end 6}};
+
 \end{tikzpicture}}
 
 \newcommand{\FigGen}{%

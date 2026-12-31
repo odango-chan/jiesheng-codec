@@ -13,7 +13,7 @@
 | `zh-CN/main.tex`、`zh-CN/sections/` | 中文正文 |
 | `en/main.tex`、`en/sections/` | 英文正文 |
 | `shared/styles/sample.tex` | 本报告使用的宏、表格列型和图形样式 |
-| `shared/figures/formal-figures.tex` | 全部 11 幅 TikZ 图，图中文字由 `\JSL` 按语言选择 |
+| `shared/figures/formal-figures.tex` | 全部 12 幅 TikZ 图，图中文字由 `\JSL` 按语言选择 |
 | `build.py` | 把固定版本的模板与源码复制到 `build/`，核对字体，用 XeLaTeX 编译三遍，检查日志，并写入 `out/` |
 | `out/` | 编译生成的 PDF；中间 LaTeX 文件由 Git 忽略 |
 | `QA-2026-12-31.md`、`QA-2026-12-31.zh-CN.md` | 构建、PDF、逐页检查、双语一致性及评审处理记录 |

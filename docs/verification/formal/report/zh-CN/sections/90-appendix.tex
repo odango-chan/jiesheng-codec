@@ -31,11 +31,11 @@ $U_\Gamma(d)$&候选输入&某方向、角色和入口下所有可能的输入�
 $I_\Gamma(d)$&本层须处置输入&$U_\Gamma(d)$ 中协议要求本层作出处置的部分。\\\hline
 $J_\Gamma(d)$&交给声明的输入&$I_\Gamma(d)$ 中由源模型处理的输入；其余由具名入口承担。\\\hline
 $M(d,u)$&输入映射&把协议请求 $u$ 对应到 Schema 输入的其他约定表示；既可由多种输入表示，也可由多个请求共用一个表示。\\\hline
-$\operatorname{Out}_S(d,v)$&推导结果集&按 Schema 和语言规则从 $v$ 得到的全部结果，含成功、拒绝、恢复和空集。\\\hline
+$\operatorname{Out}_S(d,v)$&推导结果集&按 Schema 和语言规则从 $v$ 得到的全部结果，含成功、拒绝、恢复和明确的不支持结果；这个集合本身也可能为空。\\\hline
 $\operatorname{Allow}_\Gamma(d,u)$&协议允许集&只由协议侧确定的、针对 $u$ 的全部允许观察结果。\\\hline
 $\pi$&结果映射&把 Schema 结果转换成协议可观察结果，并保留必须比较的差异。\\\hline
 $\operatorname{Conforms}$&单请求符合性&$\operatorname{Out}$ 与 $\operatorname{Allow}$ 在给定 $M,\pi$ 下的三条条件。\\\hline
-$\operatorname{MapOK}$&映射正确性&式 (9)--(16) 要求的分区、子域、别名、输入坐标、退出唯一投影和观察保真等条件；对具体 $S$ 的证明仍待完成。\\\hline
+$\operatorname{MapOK}$&映射正确性&\eqref{eq:mapok} 要求的分区、子域、别名、输入坐标、退出唯一投影和观察保真等条件；对具体 $S$ 的证明仍待完成。\\\hline
 $\operatorname{Reverse}$&反向覆盖&公开接口允许提交的输入能追溯到协议请求，或有明确排除依据。\\\hline
 $F(S)$&候选声明的全部条件&固定 $\Gamma,M,\pi$ 下，对候选 $S$ 的全部合取要求。\\\hline
 $\operatorname{Expressible}$&固定范围内的相对表达能力&存在一份合法声明 $S$ 满足全部 $F(S)$。\\\hline
@@ -55,8 +55,11 @@ $X_S(d)$&独立排除输入&$V_S(d)$ 中已独立归类到本次主张之外、�
 $B_r(d)$&具名入口输入组&$I_\Gamma(d)$ 中由第 $r$ 个具名入口而不是 Schema 处理的输入。\\\hline
 $M_d$&输入映射关系&由 $M$ 导出的 $\{(u,v)\mid v\in M(d,u)\}$。\\\hline
 $\operatorname{Alias}_d$&别名对应&接口允许的同一请求的输入写法关系。\\\hline
+$\operatorname{AliasOK}(d)$&别名正确性&$\operatorname{Alias}_d$ 与独立表示关系 $\operatorname{Rep}_\Gamma$ 双向等价。\\\hline
 $\operatorname{Rep}_\Gamma$&独立表示关系&按协议和接口条款独立确定“两个对象是同一请求的合法写法”的关系。\\\hline
 $\operatorname{Exits}_S(d)$&全部退出集&由 $M_d$ 中任一约定写法产生的 Schema 结果集合。\\\hline
+$\operatorname{disp}_d$&处置登记&记录排除项和具名入口处置的登记表。\\\hline
+$\mathcal F(d)$&观察坐标集&MapOK 中必须逐项比较的观察坐标集合。\\\hline
 $\operatorname{in}_\Gamma,\operatorname{in}_S$&输入坐标&两侧在同一请求中读取的输入坐标，如字节、起点、上界。\\\hline
 $\operatorname{out}_\Gamma,\operatorname{out}_S$&观察坐标&协议侧与 Schema 侧在给定观察坐标 $f$ 上读出的值。\\\hline
 \end{tabularx}
@@ -71,9 +74,9 @@ $\operatorname{out}_\Gamma,\operatorname{out}_S$&观察坐标&协议侧与 Schem
 \hline
 \JSth{记号}&\JSth{读法}&\JSth{在本报告中的含义}\\\hline
 $c$&当前配置&第 6 章中使用的当前规则、后续工作和执行状态的合称。\\\hline
-$\operatorname{Runs}(c)$&最大推导集&从 $c$ 出发按规则执行到不能继续的全部轨迹。\\\hline
+$\operatorname{Runs}(c)$&极大推导集&从 $c$ 出发按规则执行到不能继续的全部轨迹。\\\hline
 $\operatorname{Post}(c,\rho)$&出口条件&轨迹 $\rho$ 的出口满足当前目标，包括失败后的状态。\\\hline
-$C_0(c)$&当前保证&\eqref{eq:c0}：推导集非空，且每条最大推导有限并满足 $\operatorname{Post}$。\\\hline
+$C_0(c)$&当前保证&\eqref{eq:c0}：推导集非空，且每条极大推导有限并满足 $\operatorname{Post}$。\\\hline
 $\operatorname{Calls}(c)$&首次转移&执行首步后留下有限前缀并进入下一配置 $b$ 的那些 $b$ 及对应前缀。\\\hline
 $\operatorname{Act}(c),\operatorname{First}(c)$&规则动作与首步&前者是守卫生效的规则实例允许的动作，后者是操作语义展开的第一步。\\\hline
 $\operatorname{Local}(c)$&局部检查&首步有依据、直接出口合规、每次转移满足入口和状态连接。\\\hline
@@ -96,18 +99,18 @@ $Q$、$q$&预算向量&按资源维度给出的可用额度；$q=\infty$ 表示�
 $\xi$&必需调用&第 7、9 章中的一次调用对象，包括方向、输入和绑定。第 9 章的 $x$ 专指 A8 的结构化有效值。\\\hline
 $R_s$&必需调用集&服务承诺下需要覆盖的调用集合。\\\hline
 $\mathcal B$&支持预算集&平台或声明承诺支持的预算配置集合；与具名入口组 $B_r(d)$ 区分。\\\hline
-$\operatorname{Tr}(\xi)$&逻辑轨迹集&不按预算截断时，一次调用在全部最大轨迹中的有限且终止者。\\\hline
+$\operatorname{Tr}(\xi)$&逻辑轨迹集&不按预算截断时，一次调用在全部极大轨迹中的有限且终止者。\\\hline
 $\operatorname{Obs}_S(\sigma,e,\xi,Q)$&预算内观察集&固定策略和环境下，实际按 $Q$ 执行得到的观察结果。\\\hline
 $\operatorname{Used}_i,\operatorname{Occ}_i,\operatorname{Peak}_i$&累计用量、当前占用、历史峰值&动作 $i$ 之前的三个资源量；峰值不能由释放冲减。\\\hline
 $a_i,d_i$&用量增量、并发占用增量&在固定成本版本和策略下，动作 $i$ 新增的累计用量与并发占用需求（不是释放后的净变化）。\\\hline
 $\operatorname{Need}(t,i)$&前 $i$ 步所需额度&\eqref{eq:need-full}：累计用量与峰值的逐维函数。第 6 章前缀和是教学特例。\\\hline
 $\operatorname{Den}(t,Q)$&预算不足的步骤集&\eqref{eq:denial}：所需额度超过 $Q$ 的全部动作编号；$j=\min\operatorname{Den}(t,Q)$ 是首次不足位置。\\\hline
 $\operatorname{Cut}(t,Q)$&按预算截断&\eqref{eq:cut-multi}：未超额取完整出口；否则记录失败位置、首个不足维度、动作前用量，且不发布结果。\\\hline
-$\operatorname{Enough}_{\sigma,e}(\xi,Q)$&预算足够&\eqref{eq:enough}：所有最大执行终止、轨迹集非空，且每条轨迹末端所需额度不超过 $Q$。\\\hline
+$\operatorname{Enough}_{\sigma,e}(\xi,Q)$&预算足够&\eqref{eq:enough}：所有极大执行终止、轨迹集非空，且每条轨迹末端所需额度不超过 $Q$。\\\hline
 $\operatorname{Budget}$&预算内符合&逻辑轨迹与预算内观察按 $\operatorname{Cut}$ 对应，且用量、区域和结果满足约束。\\\hline
-$\operatorname{Reach}$&可达性&每条必需调用至少有一个够用的支持预算。\\\hline
-$\operatorname{Uniform}$&统一性&存在同一个预算同时对全部必需调用够用。\\\hline
-$\operatorname{Service}$&服务承诺成立&在约定的策略、环境、预算和共享方式下满足相应可达性与统一性。\\\hline
+$\operatorname{Reach}$&可达性&$R_s$ 与 $\mathcal B$ 均非空，且每条必需调用至少有一个够用的支持预算。\\\hline
+$\operatorname{Uniform}$&统一性&$\operatorname{Reach}$ 成立，且存在同一个预算同时对全部必需调用够用。\\\hline
+$\operatorname{Service}$&服务承诺成立&在约定的策略、环境、预算和共享方式下，$\operatorname{Reach}$ 恒需；$\operatorname{Uniform}$ 仅在 \texttt{mode}$\ne$\texttt{call} 时要求，\texttt{policy}/\texttt{global} 另需相应的更强共享；所有支持对满足 $\operatorname{Budget}$，承诺对满足 $\operatorname{Enough}$。\\\hline
 \end{tabularx}
 \endgroup
 \end{reporttable}
@@ -125,7 +128,7 @@ Schema&Schema&用结绳语言书写的声明，不是协议规范。\\\hline
 输入映射&Input mapping&$M$：协议请求与 Schema 表示之间的约定对应。\\\hline
 结果映射&Result projection&$\pi$：Schema 结果到协议观察结果的转换。\\\hline
 允许集合&Allowed set&$\operatorname{Allow}_\Gamma(d,u)$，由协议条文决定。\\\hline
-推导结果集合&Outcome set&$\operatorname{Out}_S(d,v)$，可包含成功、拒绝或恢复结果；也可能为空。\\\hline
+推导结果集合&Outcome set&$\operatorname{Out}_S(d,v)$，可包含成功、拒绝、恢复或明确的不支持结果；也可能为空。\\\hline
 协议符合性&Conformance&固定请求下，表示存在、结果存在且每个结果都获准。\\\hline
 相对表达能力&Relative expressibility&固定 $\Gamma,\mathcal L$ 下存在一份满足全部要求的声明；定稿方案也称表达完备性。\\\hline
 存在见证&Witness&证明存在命题时给出的实际对象；单一声明要对全部要求有效。\\\hline
@@ -141,6 +144,7 @@ Schema&Schema&用结绳语言书写的声明，不是协议规范。\\\hline
 加载准入&Load admission&实际解析、静态检查和决定接受或拒绝的过程。\\\hline
 可观察等价&Observable equivalence&两对象在所有约定观察和预算下的可能结果一致。\\\hline
 实现精化&Implementation refinement&具体实现只产生抽象模型中允许的行为。\\\hline
+共享方式&Service sharing mode&\texttt{call}、\texttt{pair}、\texttt{policy}、\texttt{global}：服务承诺把预算共享要求放在哪个量词范围。\\\hline
 首次预算不足&First denial&按给定预算第一次无法在动作前满足额度检查的位置。\\\hline
 隐性信息丢失&Information loss&生成、读取或转换后无法恢复原声明区别的现象。\\\hline
 \end{tabularx}
@@ -169,7 +173,7 @@ A8&\texttt{A8-COMMON-001}--\texttt{005}&5 / 0&第 9、10 章&后置\\\hline
 \endgroup
 \end{reporttable}
 
-台账将这些主张的总数列为 86 条；其中 A0 为人工记录，A1–A6 尚待证明，A7–A8 后置。表中的“待证”或“后置”不是本报告对项目进度的新判断，而是对固定提交上台账状态的摘录。历史证据、有限机器检查和局部审计只能在各自前提出有效的范围内使用；报告正文引用它们时也按原状态说明。
+台账将这些主张的总数列为 86 条；其中 A0 为人工记录，A1–A6 尚待证明，A7–A8 后置。表中的“待证”或“后置”是对固定提交上台账状态的摘录，不表示本报告对项目进度另作判断。历史证据、有限机器检查和局部审计只能在各自前提出有效的范围内使用；报告正文引用它们时也按原状态说明。
 
 \begin{reporttable}{正文重点讨论的条目与位置}{tab:obligation-map}
 \begingroup\footnotesize
@@ -203,12 +207,12 @@ A8&\texttt{A8-COMMON-001}--\texttt{005}&5 / 0&第 9、10 章&后置\\\hline
 3&定稿证明方案 §A0–A8；证明提纲&说明五要素、证据类型和组合条件。\\\hline
 4&证明提纲 §A0–A1；定稿方案 §A0–A1；语义合同 §5.4&补充输入域、三性与可实现性的解释。\\\hline
 5&证明提纲 §A2；Schema 语言设计；类型体系；语义合同 §1.5、§3&说明解释唯一性、保真写法及语义参数。\\\hline
-6&定稿方案 §A3；语义合同 §1.3、§4、§8.4&保留原样章，增加共享位图、构造器表和恢复计费。\\\hline
-7&定稿方案 §A4；语义合同 §5.5；QoS Rules 节&保留原样章，增加 Reach/Uniform 和服务承诺说明。\\\hline
+6&定稿方案 §A3；语义合同 §1.3、§4、§8.4&把 A3 的组合规则讲成游标交接、共享位、构造器表、失败和恢复计费。\\\hline
+7&定稿方案 §A4；语义合同 §5.5、§16.3、§16.5；QoS Rules 节&从六个字节出发重排 A4 的讲解顺序，并说明调用方选择、确定性执行和服务量词。\\\hline
 8&定稿方案 §A5–A6；语义合同 §§2.5–2.6、§16.4；编译设计&区分生成损失、读取损失和编译两向保持。\\\hline
 9&定稿方案 §A7–A8；语义合同 §16.3；Rust Runtime；实现对应关系&给出预算截断、Rust 模拟、接口转换和交付命题。\\\hline
 10&定稿方案 QoS 节；NAS 映射审计 QC-04；追溯台账&把已有片段按当前证据状态重新串联，不提升证明状态。\\\hline
-11&全部上述来源及追溯台账&归纳结论、适用条件、开放事项和阅读方法。\\\hline
+11&全部上述来源及追溯台账&区分已经确定的方法、未完成的证明、待定的 Profile 参数和待取得的证据。\\\hline
 \end{tabularx}
 \endgroup
 \end{reporttable}

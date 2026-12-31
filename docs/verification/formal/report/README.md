@@ -13,7 +13,7 @@ This directory is the editable source of the Chinese and English editions of *Fr
 | `zh-CN/main.tex`, `zh-CN/sections/` | Chinese manuscript |
 | `en/main.tex`, `en/sections/` | English manuscript |
 | `shared/styles/sample.tex` | Report-local macros, table columns, and figure styles |
-| `shared/figures/formal-figures.tex` | All eleven TikZ figures, with labels selected by `\JSL` |
+| `shared/figures/formal-figures.tex` | All twelve TikZ figures, with labels selected by `\JSL` |
 | `build.py` | Copies the pinned template and sources into `build/`, verifies fonts, compiles three times with XeLaTeX, checks the log, and writes `out/` |
 | `out/` | Built PDFs; intermediate LaTeX files are ignored by Git |
 | `QA-2026-12-31.md`, `QA-2026-12-31.zh-CN.md` | Build, PDF, page-review, consistency, and review-disposition record |
