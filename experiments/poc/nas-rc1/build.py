@@ -229,6 +229,9 @@ PREFIX_SITES = {
 }
 
 
+AA_SITES = {key for key in PREFIX_SITES if key.endswith(".service_level_aa_container")}
+
+
 def prefix_binding(key, ie, fmt):
     expected, conflict = PREFIX_SITES[key]
     if fmt != expected or ie is None:
@@ -258,6 +261,9 @@ def check_prefixes(files, lib):
         use = d.options.Extensions[lib.M]
         width, cap, _ = prefix_binding(key, ie, use.format)
         high = use.value_max_octets if use.HasField("value_max_octets") else ie.value_max_octets
+        low = use.value_min_octets if use.HasField("value_min_octets") else ie.value_min_octets
+        if key in AA_SITES and (low != 1 or ie.value_min_octets != 1):
+            raise ValueError("inconsistent AA structural minimum: "+key)
         if (high != cap or use.HasField("iei")
                 or (use.HasField("length_indicator") and use.length_indicator != width)
                 or (use.HasField("category") and use.category != use.format)):
@@ -278,6 +284,11 @@ def component(a, pos, ie, new, trace, key, index):
             raise ValueError("unexpected prefix source: "+site)
         trace["prefix_source"] = dict(conflict=conflict, value_max_octets=a.value_max_octets)
         x.value_max_octets = cap
+        if site in AA_SITES:
+            if (a.value_min_octets, ie.value_min_octets) != (3, 1):
+                raise ValueError("unexpected AA lower bound: "+site)
+            trace["prefix_source"]["value_min_octets"] = a.value_min_octets
+            x.value_min_octets = ie.value_min_octets
     if not x.format and not x.HasField('value_source'):
         x.value_source = 'inherit'
     if x.wire_role == 1:
@@ -528,6 +539,9 @@ def verify(src, dst, old, new, trace):
                     assert provenance["conflict"] == PREFIX_SITES[site][1]
                     assert x.value_max_octets == 256**x.length_indicator-1
                     restored.value_max_octets = provenance["value_max_octets"]
+                    if site in AA_SITES:
+                        assert x.value_min_octets == 1
+                        restored.value_min_octets = provenance["value_min_octets"]
                 assert a == restored, (key, a, restored)
                 graph(x, registry, refs)
                 if dd.type == dd.TYPE_MESSAGE:

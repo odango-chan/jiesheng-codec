@@ -291,13 +291,17 @@ def closures(home, lib):
                       for d in m.field if d.name == member]
                 use = d.options.Extensions[lib.M]
                 saved = use.SerializeToString()
+                if member == "service_level_aa_container":
+                    use.value_min_octets = 3
+                    reject(lambda: check_prefixes(catalog, lib))
+                    use.ParseFromString(saved)
                 for key, value in (("value_max_octets", 65536), ("format", 6 if use.format == 4 else 4),
                                    ("length_indicator", 2 if use.format == 4 else 1)):
                     setattr(use, key, value)
                     reject(lambda: check_prefixes(catalog, lib))
                     use.ParseFromString(saved)
             closed(files, lib, canonical)
-            print('12 prefix mutations rejected: raw maximum, swapped format, wrong LI')
+            print('14 prefix mutations rejected: AA minimum, raw maximum, swapped format, wrong LI')
         if path.stem == 'RegistrationAccept':
             options = next(f.options for f in files if f.name == 'nas_rules.proto')
             table = options.Extensions[lib.BOUNDARY]

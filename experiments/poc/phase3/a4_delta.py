@@ -904,8 +904,8 @@ def prefix_cuts():
     # field, table, direction, IE clause, LI width, min V, max V
     sites = {relay: (6, "8.2.34", "UE to network", "9.11.3.89", 1, 21, 255),
              qos: (7, "8.3.2", "network to UE", "9.11.4.13", 2, 4, 65535),
-             aa[0]: (5, "8.3.17", "network to UE", "9.11.2.10", 2, 3, 65535),
-             aa[1]: (5, "8.3.18", "UE to network", "9.11.2.10", 2, 3, 65535)}
+             aa[0]: (5, "8.3.17", "network to UE", "9.11.2.10", 2, 1, 65535),
+             aa[1]: (5, "8.3.18", "UE to network", "9.11.2.10", 2, 1, 65535)}
     rows = {r["field_path"]:r for r in prior("schema-fields-v8.csv") if "PREFIX_CAPACITY" in r["review"]}
     assert rows.keys() == sites.keys()
     paths = {(r["origin"], r["rule_id"]) for r in prior("schema-paths-v8.csv")}
@@ -944,6 +944,8 @@ def prefix_cuts():
         assert explicit == (path == relay)
         assert hi == min(ie.value_max_octets, int(rows[path]["length_capacity"]))
         if path in aa:
+            assert src["value_min_octets"] == int(rows[path]["value_min_octets"]) == 3
+            assert not d.options.Extensions[rc.M].HasField("value_min_octets")
             assert ie.value_min_octets == 1 and (path, ie.value_layout_rule_id) in paths
         # Invalid lower bound, carry into the next byte, short LI and parent.
         assert encode(a, bytes(lo-1)) is None and encode(a, bytes(hi+1)) is None
@@ -1002,7 +1004,7 @@ def prefix_cuts():
             v = bytes(19)+b"\x01"+bytes(size)
             assert (identity(v) and encode(use, v) is not None) == (size == max_cp)
 
-    # Only two single-payload shapes. Outer minimum 3 is not a payload witness.
+    # Only two single-payload shapes. Outer minimum 1 is not a payload witness.
     width = rules[fact("ServiceLevelAaParameter", "length").length_width_rule_id].length_width
     cases = {row.when_value:row.width for row in width.cases}
     assert (cases[0x70], cases[0x40]) == (2, 1)
@@ -1012,7 +1014,7 @@ def prefix_cuts():
             for n in (1, limit, limit+1):
                 v = prefix+b"\x70"+n.to_bytes(cases[0x70], "big")+bytes(n)
                 assert (encode(uses_by_path[path], v) is not None) == (n <= limit)
-    print("Prefixes: four source joins, 12 mutations in closure check, exact and truncated parents,"
+    print("Prefixes: four source joins, 14 mutations in closure check, exact and truncated parents,"
           " Session-AMBR successor, Relay LV vs isolated LV-E and two AA payload shapes.")
 
 

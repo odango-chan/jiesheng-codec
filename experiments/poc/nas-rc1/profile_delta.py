@@ -17,7 +17,8 @@ TV3 = {"R-DELEGATED-" + key: n for key, n in {
     "TIME_ZONE": 1, "TIME_ZONE_AND_TIME": 7, "GPRS_TIMER": 1}.items()}
 TV1 = {"R-DELEGATED-" + key for key in (
     "IMEISV_REQUEST", "NON3GPP_NW_PROVIDED_POLICIES", "RELEASE_ASSISTANCE_INDICATION")}
-CHANGED = {LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT, SHAPE, GAD, ENTRY, *TV1, *TV3}
+PAIR = "R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING"
+CHANGED = {PAIR, LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT, SHAPE, GAD, ENTRY, *TV1, *TV3}
 
 
 def profile_types(src):
@@ -38,7 +39,14 @@ def profile_types(src):
 
 def amend(original, lib):
     rule = lib.NasRuleDefinition.FromString(original.SerializeToString())
-    if rule.id in TV1 or rule.id in TV3:
+    if rule.id == PAIR:
+        pair = rule.consistency.sequence_pairing
+        assert list(pair.first_values) == [0x40] and list(pair.second_values) == [0x70]
+        assert pair.one_to_one and pair.adjacent
+        pair.one_to_one = False
+        rule.summary = ("Each payload type requires an immediately following payload. "
+                        "A payload does not require a preceding type.")
+    elif rule.id in TV1 or rule.id in TV3:
         d = rule.delegated
         assert d.boundary == lib.NAS_DELEGATION_BOUNDARY_LENGTH_DELIMITED
         assert d.boundary_known and d.value_domain_delegated and not d.fixed_octets and not d.variant_octets
@@ -159,4 +167,4 @@ def verify(source, result, lib):
             assert before.id in CHANGED and after == amend(before, lib), before.id
             changes.add(before.id)
     assert changes == CHANGED
-    print("NAS profile: 815 unchanged payloads, 15 structured corrections and 3 summaries:", sorted(changes))
+    print("NAS profile: 814 unchanged payloads, 16 structured corrections and 3 summaries:", sorted(changes))
