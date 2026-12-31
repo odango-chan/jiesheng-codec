@@ -275,6 +275,18 @@ for _id, _owners in OWNERS.items():
             for key in _owners[1:])
 
 
+# Pin the undated IEEE reference and the secondary ITU assignment reference.
+# These are edition choices, not proof of SSID semantics or a PLMN assignment.
+EXTERNAL = {
+    "IEEE802.11": ("IEEE Std 802.11-2024", "https://standards.ieee.org/standard/802_11-2024.html"),
+    "E.212": ("ITU-T Rec. E.212 (06/2024)", "https://www.itu.int/rec/T-REC-E.212-202406-I/en"),
+}
+PIN["R-5GMM-TNAN-SSID-DELEGATED"] = EXTERNAL["IEEE802.11"][0]
+PIN["R-DELEGATED-TMGI-MCC-MNC"] = (
+    "3GPP TS 23.003 V19.8.0 / 3GPP TS 24.008 V19.5.0 / " + EXTERNAL["E.212"][0] + " Annex A")
+assert len(PIN) == 62
+
+
 def inventory(before, after, references):
     """Link all pins to actual descriptor fields. Never assert foreign validation."""
     records = []
@@ -297,4 +309,5 @@ def inventory(before, after, references):
                             .values_by_number[dst.boundary].name, width=dst.fixed_octets or None,
                             framing_known=dst.boundary_known, full_value_validation=False))
     return dict(editions={k:dict(version=v, reference=url) for k,(v,url) in SOURCES.items()},
-                unpinned_external=["IEEE802.11", "E.212"], delegates=records)
+                external_editions={k:dict(version=v, reference=url) for k,(v,url) in EXTERNAL.items()},
+                delegates=records)

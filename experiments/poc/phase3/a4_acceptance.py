@@ -14,6 +14,8 @@ def owners(a):
     actual = [(p, r["id"]) for r in ledger["delegates"] for p in r["fields"]]
     assert sorted(actual) == sorted(refs) and len(set(actual)) == 123
     assert len(ledger["delegates"]) == 115 and len(ledger["editions"]) == 22
+    assert {k: v["version"] for k, v in ledger["external_editions"].items()} == {
+        "IEEE802.11": "IEEE Std 802.11-2024", "E.212": "ITU-T Rec. E.212 (06/2024)"}
     for path, key in actual:
         assert a.fact(*path.split(".")).delegation_rule_id == key
     editions = a.delta.editions

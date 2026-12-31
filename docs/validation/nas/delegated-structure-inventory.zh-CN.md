@@ -130,7 +130,7 @@ RAND 使用 `21 FF` 后接另外 15 个值字节时，完整外框为 17 字节�
 
 [版本表](../../../experiments/poc/nas-rc1/editions.py)按规则 ID 关联 §7 清单。Actions 工件中的 `delegates.json` 逐条列出原引用、条款、选定版次或分派类别、边界、宽度及字段路径。依据[第 2 章](https://itecspec.com/3gpp/rel-19/24.501/s/2)固定 22 个对照版次，供复核时重现。换版需重查受影响条款，不保证自动跟随新版。
 
-115 条规则、123 个位置中，60 条在生成合同中补齐主规范版次。其中 57 条仅变更版本信息，两条同时修订 TV 边界，一条修订 TimeDuration。115 条的值域仍归各自的委托方。114 条声明边界已知，未知过滤组件仍无独立宽度。[检查程序](../../../experiments/poc/phase3/a4_acceptance.py)将每个位置关联到实际生成字段，拒绝丢失引用、版次漂移和绕过委托，另核对 32 个 IE 的值长范围。范围一致只证明可交接的字节区间。
+115 条规则、123 个位置中，62 条补齐版次（60 条 3GPP 主规范和下列两条外部引用）。其中 59 条仅变更版本信息，两条同时修订 TV 边界，一条修订 TimeDuration。115 条的值域仍归各自的委托方。114 条声明边界已知，未知过滤组件仍无独立宽度。[检查程序](../../../experiments/poc/phase3/a4_acceptance.py)将每个位置关联到实际生成字段，拒绝丢失引用、版次漂移和绕过委托，另核对 32 个 IE 的值长范围。范围一致只证明可交接的字节区间。
 
 | 协议依据 | RC1 与验收裁决 |
 | --- | --- |
@@ -140,4 +140,4 @@ RAND 使用 `21 FF` 后接另外 15 个值字节时，完整外框为 17 字节�
 | [TS 24.008 V19.5.0](https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/19.05.00_60/ts_124008v190500p.pdf) §10.5.6.13、[TS 23.003 V19.8.0](https://www.etsi.org/deliver/etsi_ts/123000_123099/123003/19.08.00_60/ts_123003v190800p.pdf) §28.4.2 与 [S-NSSAI](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.8) | 核对 PLMN 六个半字节，仅 MNC 第三位可用 F 填充。同时携带映射 SST 和 SD 时，无关联 SD 保留三字节 FFFFFF。零值和缺席均不能替代此八字节布局中的标记。 |
 | [鉴权响应](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.17)和 [TS 33.501 V19.7.0](https://www.etsi.org/deliver/etsi_ts/133500_133599/133501/19.07.00_60/ts_133501v190700p.pdf) §A.4 | 保留 16 字节 RES* 特化，不能把 EPS 响应的全部长度引入此处。检查不涉及鉴权计算。 |
 
-外部验收需要逐使用位置给出实际委托方、版本及正反向量。TNAN SSID 的 IEEE 802.11 和 TMGI 的 ITU-T E.212 附录 A 仍未定版。应用自定义和按选择器分派的条目需提供实际应用或分支合同。保留明确的 RFC 编号和带年份的 IEEE 引用。已知终点不证明未知值的语义合法。继续执行[受限准入](incomplete-rule-impact-audit.zh-CN.md#a4-restricted)。
+外部验收需要逐使用位置给出实际委托方、版本及正反向量。[TNAN SSID](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.94) 选用 [IEEE 802.11-2024](https://standards.ieee.org/standard/802_11-2024.html)。TMGI 的号码分配参考 [ITU-T E.212 (06/2024)](https://www.itu.int/rec/T-REC-E.212-202406-I/en) 附录 A，数字打包仍依 TS 24.008。版次记录不能证明 SSID 有效或网络号已分配。应用自定义和按选择器分派的条目需提供实际应用或分支合同。保留明确的 RFC 编号和带年份的 IEEE 引用。已知终点不证明未知值的语义合法。继续执行[受限准入](incomplete-rule-impact-audit.zh-CN.md#a4-restricted)。
