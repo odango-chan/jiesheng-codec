@@ -93,7 +93,7 @@ def join(record, snapshot, original, options):
     assert digest == FIXED[snapshot][0]
     record["snapshot_fds"] = digest
     assert record["descriptor"] == {
-        "NAS": "7e6b6fcaaf70c405cd131eab6a80446cbeb9fbb5e1f6f82bb8ac274b302f8511",
+        "NAS": "bd695b52608c9483b6783dd5a514b77990fdfb7cf282a41ba135166d3e2fc7fa",
         "NEWNAS": "3c67a81a02c6173e8e83c6bb62474abdbde1f77126f70f5c25207d2cadfeeadd",
     }[snapshot]
     wanted = {f["path"] for f in record["facts"].values()}

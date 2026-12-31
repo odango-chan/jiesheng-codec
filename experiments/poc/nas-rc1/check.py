@@ -157,7 +157,32 @@ def generated(home, files, lib):
     data.ClearField('number_of_dnn_pairs')
     assert assert_implicit(count, data.number_of_dnn_pairs, len(data.dnn_pairs), 'InvalidCount') == 1
     assert header(root.fields_by_name['message_type'], 86) == 86
-    from nas_5gsm_ies_pb2 import ServiceLevelDeviceId
+    from nas_5gsm_ies_pb2 import ServiceLevelDeviceId, IpHeaderCompressionConfiguration, EcsAddress
+    # Explicit zero enum and present empty submessage must survive PB even
+    # though neither receive-only shape is a permitted restricted send.
+    ip = IpHeaderCompressionConfiguration(max_cid=1)
+    ecs = EcsAddress()
+    ecs.ipv4_address.ipv4_address = bytes.fromhex("c0000201")
+    for obj, name in ((ip, "additional_context_parameters_type"), (ecs, "information_indicators")):
+        absent = obj.SerializeToString()
+        assert not obj.HasField(name)
+        if obj is ip:
+            setattr(obj, name, 0)
+        else:
+            getattr(obj, name).SetInParent()
+        present = obj.SerializeToString()
+        assert absent != present
+        recovered = type(obj).FromString(present)
+        assert recovered.HasField(name) and not type(obj).FromString(absent).HasField(name)
+        if obj is ip:
+            assert not recovered.HasField("additional_context_parameters_container")
+            recovered.additional_context_parameters_container = b""
+            assert recovered.HasField("additional_context_parameters_container")
+            assert recovered.SerializeToString() != present
+        else:
+            assert not recovered.HasField("ecs_authentication_methods")
+            assert not recovered.HasField("ecs_supported_plmns_information_list")
+    print("Tail PB: absent, explicit enum 0, empty bytes and present zero indicators are distinct")
     device = ServiceLevelDeviceId.DESCRIPTOR.fields_by_name['device_id']
     assert device.GetOptions().Extensions[lib.COMPONENT].utf8
     limits = ServiceLevelDeviceId.DESCRIPTOR.GetOptions().Extensions[lib.IE]
