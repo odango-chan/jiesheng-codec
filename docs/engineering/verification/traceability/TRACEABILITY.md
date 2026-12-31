@@ -400,6 +400,8 @@ PE-P6 input accounting for the keyed repeat family uses [InputBudget](../../../.
 
 **A2-COMMON-004 and A3-COMMON-005/016 (PARTIAL).** [ConditionsV8](../../../../formal/lean/ConditionsV8.lean) distinguishes omitted direction, conflict and identity drift on versioned conditions. [SealedChoice](../../../../formal/lean/SealedChoice.lean) sends a selected key and its measured branch to charged emission without a table argument. It proves single ownership of prefix components, no re-selection on a child failure and retained key identity for EMPTY. Assumes a loaded partition of physical and saved components and the separate measurement contract of each selected child.
 
+**A2-COMMON-004 and A3-COMMON-015 (PARTIAL).** [RolesV8](../../../../formal/lean/RolesV8.lean) checks competing raw field roles before deriving prefix and size information. [WireShapes](../../../../formal/lean/WireShapes.lean) generates actual fields, count carriers, shared observations and nested regions in a closed family. Exhaustion requires physical progress. The checked list wrapper reader is named readWrapper to distinguish it from a prohibited proof command. No audit rule changed.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 

@@ -75,7 +75,7 @@ def readListTerm (a : Operands.Site) (depth minimum : Nat) (t : Term) :=
     (ListOptions.loadList a depth minimum cs).map (Intent.mk e)
   | _ => none
 
-def admit (a : Operands.Site) (depth minimum : Nat) (w : Wrapper) :=
+def readWrapper (a : Operands.Site) (depth minimum : Nat) (w : Wrapper) :=
   if w.arm.role = .arm w.group ∧
       decode depth w.outer = some (.message w.child,.tableArm) ∧
       body [w.item] [] [] w.marker [] = some (.product [.field w.item] []) then
@@ -89,12 +89,12 @@ theorem child_body (id : Nat) :
 theorem recover (s : Scope) (g : Nat) (types : List Names.Word)
     (a : Operands.Site) (ns : ListAuthor.Naming) (depth minimum : Nat)
     (x : Intent) (h : Valid a ns depth minimum x) (f : Field) (role : f.role = .arm g) :
-    admit a depth minimum (wrap s g types ns f x) = some x := by
+    readWrapper a depth minimum (wrap s g types ns f x) = some x := by
   have arm (id : Nat) : decode depth (emit (.message id) .tableArm) =
       some (.message id,.tableArm) := by rfl
   have item := slot_round depth x.element (repeatUse ns x) h.element rfl h.limits
   have policy := ListAuthor.accepted a ns x.policy depth minimum h.progress h.stop h.refs h.extent
-  unfold admit
+  unfold readWrapper
   rw [if_pos ⟨role,arm _,child_body _⟩]
   change readListTerm a depth minimum (emit x.element (repeatUse ns x)) = some x
   unfold readListTerm
@@ -109,7 +109,7 @@ theorem faithful (s : Scope) (g : Nat) (types : List Names.Word)
     ∃ w, construct s g types ns x = some w ∧ Fits s w.arm ∧ w.arm.role = .arm g ∧
       Names.nameOK w.typeName = true ∧ w.typeName ∉ types ∧
       w.child ∉ w.arm.id :: s.owners ∧ w.item.id ∉ w.child :: w.arm.id :: s.owners ∧
-      admit a depth minimum w = some x := by
+      readWrapper a depth minimum w = some x := by
   obtain ⟨f,hf,role,fit⟩ := allocate s (.arm g) room
   refine ⟨wrap s g types ns f x,?_,fit,role,(fresh _).1,(fresh _).2,
     unused _,unused _,recover s g types _ _ _ _ x h f role⟩
