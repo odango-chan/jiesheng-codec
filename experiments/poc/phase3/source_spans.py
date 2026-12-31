@@ -166,6 +166,72 @@ def mutations(blob, rows, ext, opt):
     return len(cases)
 
 
+def atomic_snapshot(which, blob, opt, reg):
+    """Failure atomicity of a private Python FDS evidence slot, not Load."""
+    from google.protobuf.message import DecodeError
+    published = None
+    target = FIXED[which]
+    def attempt(raw):
+        nonlocal published
+        # ParseFromString can clear the receiver before reporting an error.
+        # Stage in fresh storage. Never register these descriptors globally.
+        try:
+            staged = pb.FileDescriptorSet.FromString(raw)
+        except DecodeError:
+            return "parse"
+        catalog = {f.name:f for f in staged.file}
+        if len(catalog) != len(staged.file):
+            return "duplicate file"
+        if "nas_rules.proto" not in catalog:
+            return "absent registry"
+        try:
+            options, spans_found, _ = locate(raw, opt)
+        except ValueError as exc:
+            return str(exc)
+        metadata = catalog["nas_rules.proto"].options.Extensions[opt.nas_file]
+        if sha256(metadata.SerializeToString()).hexdigest() != target[1]:
+            return "registry"
+        if len(spans_found) != len(reg.rules) or len(options) != target[3]:
+            return "inventory"
+        if sha256(raw).hexdigest() != target[0]:
+            return "snapshot"
+        published = (raw, staged, options, spans_found)
+        return "ok"
+
+    def modified(kind):
+        staged = pb.FileDescriptorSet.FromString(blob)
+        index, = [i for i,f in enumerate(staged.file) if f.name == "nas_rules.proto"]
+        opts = staged.file[index].options
+        if kind == "absent registry":
+            del staged.file[index]
+        elif kind == "registry":
+            opts.Extensions[opt.nas_file].rules[-1].id += "-drift"
+        elif kind == "unclassified":
+            opts.MergeFromString(b"\xfa\xb5\x19\x04\x00\xff\x80\x01")
+        else:
+            assert kind == "snapshot"
+            staged.file[-1].name += ".changed"
+        return staged.SerializeToString()
+
+    cases = [(blob[:-1],"parse"), (blob+b"\x80","parse"), (blob+blob,"duplicate file")]
+    cases.extend((modified(r),r) for r in ("absent registry","unclassified","registry","snapshot"))
+    results = Counter()
+    for phase in ("cold","replace"):
+        old = published
+        before = old[1].SerializeToString() if old else None
+        for raw,reason in cases:
+            actual = attempt(raw)
+            assert actual == reason, (actual,reason)
+            assert published is old
+            if old:
+                assert published[1].SerializeToString() == before
+            results[phase+"/"+actual] += 1
+        assert attempt(blob) == "ok" and published is not old and published[0] == blob
+        assert published[1] == pb.FileDescriptorSet.FromString(blob)
+    print("Atomic snapshot", which, dict(results), flush=True)
+    return results
+
+
 def audit(which, blob, opt, reg, before):
     fds, registry, hosts, count = FIXED[which]
     assert sha256(blob).hexdigest() == fds
@@ -187,7 +253,8 @@ def audit(which, blob, opt, reg, before):
                 fixture_files=json.loads(Path(__file__).with_name("pins.json").read_text())[which],
                 dependencies={x:version(x) for x in ("grpcio-tools", "protobuf")},
                 coordinates="schema.pb zero-based [tag start, payload start, exclusive end]",
-                negative_controls=controls, scope="fixed FDS only", production_admission=False)
+                negative_controls=controls, scope="fixed FDS only", production_admission=False,
+                atomic_slot=atomic_snapshot(which, blob, opt, reg))
 
 
 def publish(which, blob, evidence):
