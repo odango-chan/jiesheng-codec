@@ -4518,3 +4518,152 @@ fn c5_compound_guard_short_circuits_and_controls_presence() {
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
 }
+
+fn prefixed_table_source() -> &'static str {
+    r#"syntax = "proto3";
+package ppt;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".ppt.PrefixedTable"
+  SET: {
+    NAME: "prefixed" WIDTH: 8
+    ROW: { ID: "a" KEY: 3 MEMBER: 2 }
+    ROW: { ID: "b" KEY: 7 MEMBER: 3 }
+  }
+};
+message PrefixedTable {
+  option (codec.SEQUENCE) = true;
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "prefixed" PREFIX_BITS: 8 };
+    uint32 a = 2 [(codec.BITS) = 8];
+    uint32 b = 3 [(codec.BITS) = 8];
+  }
+}
+"#
+}
+
+#[test]
+fn c4_prefixed_table_reads_key_from_wire_and_inverts_unique_member() {
+    let (bytes, plan) = authoring_plan(prefixed_table_source());
+    let message = plan.contract.message("ppt.PrefixedTable").unwrap();
+    let (a, b) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x03, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x42
+        }))
+    );
+    assert_eq!(fields.get(b), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 23);
+
+    let decoded = decode_plan(&plan, &[0x07, 0x42], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x42
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 24);
+
+    let error = decode_plan(&plan, &[0x09, 0x42], limits).unwrap_err();
+    assert_eq!(error.code, Code::UnknownWireDiscriminator);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 14);
+
+    let mut first = EncodeInput::new();
+    first.insert(a, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &first, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 24);
+
+    let mut second = EncodeInput::new();
+    second.insert(b, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &second, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x07, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+
+    let empty = EncodeInput::new();
+    let error = encode_plan(&plan, &empty, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+
+    let mut both = EncodeInput::new();
+    both.insert(a, Value::uint(8, 0x42).unwrap());
+    both.insert(b, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &both, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+}
+
+#[test]
+fn c4_prefixed_table_rejects_unsupported_shapes_at_load() {
+    let base = prefixed_table_source();
+    let cases = [
+        (
+            base.replace(
+                "ROW: { ID: \"b\" KEY: 7 MEMBER: 3 }",
+                "ROW: { ID: \"b\" KEY: 7 MEMBER: 3 RECEIVE_ONLY: true }",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "ROW: { ID: \"b\" KEY: 7 MEMBER: 3 }",
+                "ROW: { ID: \"b\" KEY: 7 MASK: 7 MEMBER: 3 }",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "ROW: { ID: \"b\" KEY: 7 MEMBER: 3 }",
+                "ROW: { ID: \"b\" KEY: 7 PRIORITY: 1 MEMBER: 3 }",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "ROW: { ID: \"b\" KEY: 7 MEMBER: 3 }",
+                "ROW: { ID: \"b\" KEY: 7 MEMBER: 2 }",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "option (codec.CHOICE) = { TABLE: \"prefixed\" PREFIX_BITS: 8 };",
+                "option (codec.CHOICE) = { TABLE: \"prefixed\" PREFIX_BITS: 8 KEY: { REF: \"a\" } };",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("PREFIX_BITS: 8 };", "PREFIX_BITS: 7 };"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}

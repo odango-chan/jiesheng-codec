@@ -521,11 +521,17 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             .checked_add(*prefix_bits)?
             .checked_add(body.width),
         PlanNode::InlineChoice(spec) => Some(spec.arm_width),
-        PlanNode::TableChoice(spec) => spec
-            .rows
-            .iter()
-            .filter_map(|row| row.spec.as_ref().map(|arm| arm.width))
-            .max(),
+        PlanNode::TableChoice(spec) => {
+            let arm = spec
+                .rows
+                .iter()
+                .filter_map(|row| row.spec.as_ref().map(|arm| arm.width))
+                .max();
+            match spec.prefix_bits {
+                Some(prefix) => arm.and_then(|width| prefix.checked_add(width)),
+                None => arm,
+            }
+        }
         PlanNode::GuardedScalar { spec, .. } => Some(spec.width),
         PlanNode::GuardedNode { child, .. } => node_bits(plan, *child),
         PlanNode::Sequence { children, .. } => {
@@ -1098,18 +1104,36 @@ fn decode_node<'p, 'root>(
         PlanNode::TableChoice(spec) => {
             let site = named_site(plan, &spec.selector_name, next_event(event));
             let start = call.cursor_pos();
-            if let Err(diagnostic) = call.charge_steps(site, 1) {
-                let budget = call.budget();
-                return Err(exec_error(&diagnostic, budget));
-            }
-            let selector = match fields.get(spec.selector) {
-                Some(Presence::Present(Value::UInt { width, value }))
-                    if u64::from(*width) == spec.selector_width =>
-                {
-                    *value
+            let selector = if let Some(prefix_bits) = spec.prefix_bits {
+                match call.read_bits(frame, site, prefix_bits) {
+                    Ok(value) => value,
+                    Err(diagnostic) => {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
                 }
-                _ => {
-                    return Err(fail(call, &site, Code::InvalidConditionState, Some(start)));
+            } else {
+                if let Err(diagnostic) = call.charge_steps(site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                let Some(selector) = spec.selector else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(start),
+                    ));
+                };
+                match fields.get(selector) {
+                    Some(Presence::Present(Value::UInt { width, value }))
+                        if u64::from(*width) == spec.selector_width =>
+                    {
+                        *value
+                    }
+                    _ => {
+                        return Err(fail(call, &site, Code::InvalidConditionState, Some(start)));
+                    }
                 }
             };
             let mut selected = None;
@@ -2313,21 +2337,56 @@ fn encode_node<'p, 'root>(
         PlanNode::TableChoice(spec) => {
             let site = named_site(plan, &spec.selector_name, next_event(event));
             let start = *offset;
-            if let Err(diagnostic) = call.charge_steps(site, 1) {
-                let budget = call.budget();
-                return Err(exec_error(&diagnostic, budget));
-            }
-            let selector = match values.get(&spec.selector) {
-                Some(Value::UInt { width, value }) if u64::from(*width) == spec.selector_width => {
-                    *value
-                }
-                _ => {
+            let selector = if spec.prefix_bits.is_some() {
+                let mut supplied = spec.rows.iter().filter(|row| {
+                    row.spec
+                        .as_ref()
+                        .is_some_and(|arm| values.contains_key(&arm.field))
+                });
+                let Some(row) = supplied.next() else {
                     return Err(fail(
                         call,
                         &site,
-                        Code::InvalidConditionState,
+                        Code::MissingRequiredField,
                         Some(BitOffset(start)),
                     ));
+                };
+                if supplied.next().is_some() {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(start)),
+                    ));
+                }
+                row.case
+            } else {
+                if let Err(diagnostic) = call.charge_steps(site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                let Some(selector) = spec.selector else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                match values.get(&selector) {
+                    Some(Value::UInt { width, value })
+                        if u64::from(*width) == spec.selector_width =>
+                    {
+                        *value
+                    }
+                    _ => {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InvalidConditionState,
+                            Some(BitOffset(start)),
+                        ));
+                    }
                 }
             };
             let inverse_site = ruled_site(plan, &spec.selector_name, "inverse", next_event(event));
@@ -2418,26 +2477,47 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(start)),
                 )
             })?;
+            let arm_start = if let Some(prefix_bits) = spec.prefix_bits {
+                if let Err(diagnostic) =
+                    call.write_bits(frame, site, frame.relative(start), prefix_bits, selector)
+                {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                match start.checked_add(prefix_bits) {
+                    Some(offset) => offset,
+                    None => {
+                        return Err(fail(
+                            call,
+                            &arm_site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(start)),
+                        ));
+                    }
+                }
+            } else {
+                start
+            };
             let scalar = Scalar {
                 width: arm.width,
                 bytes: arm.byte_order,
                 bits: arm.bit_order,
             };
             if let Err(diagnostic) =
-                call.write_scalar(frame, arm_site, frame.relative(start), scalar, raw)
+                call.write_scalar(frame, arm_site, frame.relative(arm_start), scalar, raw)
             {
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
             }
             consumed.insert(arm.field);
-            *offset = match start.checked_add(arm.width) {
+            *offset = match arm_start.checked_add(arm.width) {
                 Some(end) => end,
                 None => {
                     return Err(fail(
                         call,
                         &arm_site,
                         Code::ArithmeticOverflow,
-                        Some(BitOffset(start)),
+                        Some(BitOffset(arm_start)),
                     ));
                 }
             };

@@ -2377,7 +2377,8 @@ fn lower_table_choice(
     tables: &BTreeMap<String, TableSpec>,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
     table_name: &str,
-    key_reference: &str,
+    key_reference: Option<&str>,
+    prefix_bits: Option<u64>,
 ) -> Result<CheckedNode, DescriptorError> {
     let Some(table) = tables.get(table_name) else {
         return Err(plan_error(
@@ -2388,24 +2389,73 @@ fn lower_table_choice(
             format!("{}.CHOICE.TABLE[{table_name}]", oneof.name),
         ));
     };
-    let Some(selector) = scalar_fields.get(key_reference) else {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            format!("{}.CHOICE.KEY", oneof.name),
-        ));
+    let full_mask = if table.width == 64 {
+        u64::MAX
+    } else {
+        (1u64 << table.width) - 1
     };
-    if selector.primitive != PrimitiveType::Unsigned || selector.width != table.width {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            format!("{}.CHOICE.KEY", oneof.name),
-        ));
-    }
+    let (selector, selector_name, selector_width, prefix_bits) = if let Some(prefix) = prefix_bits {
+        if key_reference.is_some()
+            || prefix == 0
+            || prefix > 64
+            || prefix != table.width
+            || table.rows.iter().any(|row| {
+                row.otherwise
+                    || row.member.is_none()
+                    || row.receive_only
+                    || row.mask != Some(full_mask)
+                    || row.priority.is_some()
+            })
+        {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("{}.CHOICE.PREFIX_BITS", oneof.name),
+            ));
+        }
+        (
+            None,
+            format!("{}.{}", contract_message.full_name, oneof.name),
+            table.width,
+            Some(prefix),
+        )
+    } else {
+        let Some(key_reference) = key_reference else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("{}.CHOICE.KEY", oneof.name),
+            ));
+        };
+        let Some(selector) = scalar_fields.get(key_reference) else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("{}.CHOICE.KEY", oneof.name),
+            ));
+        };
+        if selector.primitive != PrimitiveType::Unsigned || selector.width != table.width {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("{}.CHOICE.KEY", oneof.name),
+            ));
+        }
+        (
+            Some(selector.field),
+            selector.name.clone(),
+            selector.width,
+            None,
+        )
+    };
     let mut arm_specs: BTreeMap<u32, PrimitiveSpec> = BTreeMap::new();
     let mut arm_width = None;
     let mut rows = Vec::new();
@@ -2476,7 +2526,7 @@ fn lower_table_choice(
             mask: row.mask.unwrap_or(0),
         });
     }
-    if arm_specs.len() != members.len() {
+    if arm_specs.len() != members.len() || (prefix_bits.is_some() && rows.len() != members.len()) {
         return Err(plan_error(
             artifact,
             budget,
@@ -2487,9 +2537,10 @@ fn lower_table_choice(
     }
     let arm_fields = arm_specs.values().map(|spec| spec.field).collect();
     Ok(CheckedNode::TableChoice(TableChoiceSpec {
-        selector: selector.field,
-        selector_name: selector.name.clone(),
-        selector_width: selector.width,
+        selector,
+        selector_name,
+        selector_width,
+        prefix_bits,
         rows,
         arm_fields,
     }))
@@ -2520,6 +2571,7 @@ fn lower_inline_choice(
     let mut saw_choice = false;
     let mut table_name = None;
     let mut key_reference = None;
+    let mut table_prefix_bits = None;
     let mut inline_selector = false;
     for option in &oneof.options.decoded {
         if option_suffix(&option.extension) != "CHOICE" {
@@ -2577,6 +2629,18 @@ fn lower_inline_choice(
                         }
                     }
                 }
+                "PREFIX_BITS" => match field.value {
+                    DecodedValue::Uint32(value) => table_prefix_bits = Some(u64::from(value)),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("{}.CHOICE.PREFIX_BITS", oneof.name),
+                        ));
+                    }
+                },
                 "TABLE" => match &field.value {
                     DecodedValue::String(value) => {
                         if table_name.replace(value.clone()).is_some() {
@@ -2641,7 +2705,7 @@ fn lower_inline_choice(
                 oneof.name.clone(),
             ));
         }
-        let Some(key_reference) = key_reference else {
+        if key_reference.is_some() && table_prefix_bits.is_some() {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -2649,7 +2713,7 @@ fn lower_inline_choice(
                 Code::UnsupportedRequiredConstruct,
                 oneof.name.clone(),
             ));
-        };
+        }
         return lower_table_choice(
             artifact,
             budget,
@@ -2660,10 +2724,11 @@ fn lower_inline_choice(
             tables,
             scalar_fields,
             &table_name,
-            &key_reference,
+            key_reference.as_deref(),
+            table_prefix_bits,
         );
     }
-    if key_reference.is_some() {
+    if key_reference.is_some() || table_prefix_bits.is_some() {
         return Err(plan_error(
             artifact,
             budget,
