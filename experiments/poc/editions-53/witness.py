@@ -40,7 +40,27 @@ def check(mode):
     p.groups.add().ids.append(7)
     assert [list(x.ids) for x in pb.Value.FromString(p.SerializeToString()).groups] == [[7], [7]]
     assert len(pb.Value.DESCRIPTOR.oneofs) == (5 if mode == "A" else 1)
-    print(mode, "generated Python passed")
+    # Local Checked assertion matrix from #44. This tests the object observation,
+    # not the complete Encode strategy.
+    def decision(measured, assertion):
+        if measured is None:
+            return "inactive" if assertion is None else "invalid input"
+        return "emit" if assertion is None or assertion == measured else "invalid length"
+
+    cases = (None, 0, 2, 3)
+    outcomes = []
+    for actual in cases:
+        for h in cases:
+            token = options.Rule()
+            if h is not None:
+                token.value = h
+            seen = options.Rule.FromString(token.SerializeToString())
+            got = seen.value if seen.HasField("value") else None
+            assert got == h
+            outcomes.append((decision(actual, got), decision(actual, None), decision(actual, got or None)))
+    assert sum(a != b for a, b, _ in outcomes) == 9
+    assert sum(a != c for a, _, c in outcomes) == 3
+    print(mode, "generated Python passed, Checked 16 cells and 9/3 negative controls")
 
 
 def run(mode, out):

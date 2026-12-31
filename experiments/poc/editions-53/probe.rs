@@ -113,8 +113,60 @@ fn inspect(s: &[u8], mode: &str, audit: bool) -> Check<()> {
     Ok(())
 }
 
+
+// Compare only the pinned NAS business fields with Python's effective view.
+// Raw spans stay in the borrowed input. This projection skips option bodies.
+fn nas(s: &[u8]) -> Check<()> {
+    if s.len() > 2_000_000 { return Err("budget"); }
+    let mut counts = (0, 0, 0);
+    for f in scan(s)? {
+        if f.tag != 1 || f.kind != 2 { return Err("not a file"); }
+        let file = f.data;
+        if get(file, 2, 2)? != Some(b"ca.protocol.nas.v1") { continue; }
+        let inherited = match (get(file, 12, 2)?, num(file, 14)?) {
+            (Some(b"proto3"), None) => 2,
+            (Some(b"editions"), Some(1000)) => feature(get(file, 8, 2)?.unwrap_or_default(), 50, 1)?,
+            _ => return Err("edition"),
+        };
+        for m in scan(file)?.iter().filter(|v| v.tag == 4) {
+            let name = std::str::from_utf8(get(m.data, 1, 2)?.ok_or("name")?).map_err(|_| "name")?;
+            for d in scan(m.data)?.iter().filter(|v| v.tag == 2) {
+                let field = d.data;
+                let tag = num(field, 3)?.ok_or("tag")?;
+                let opts = get(field, 8, 2)?.unwrap_or_default();
+                let group = num(field, 9)?;
+                let synthetic = num(field, 17)? == Some(1);
+                let direct = feature(opts, 21, inherited)? == 1;
+                let singular = num(field, 4)? != Some(3);
+                let message = num(field, 5)? == Some(11);
+                let present = singular && (group.is_some() || direct || message);
+                let arm = group.is_some() && !synthetic;
+                let mut primary = 0;
+                let mut sends = 0;
+                for item in scan(opts)? {
+                    match (item.tag, item.kind) {
+                        (53213 | 53216..=53218, 2) => { primary += 1; counts.1 += 1; }
+                        (53220, 2) => { sends += 1; counts.2 += 1; }
+                        (21, 2) => (),
+                        _ => return Err("unexpected field option"),
+                    }
+                }
+                if primary > 1 { return Err("duplicate role"); }
+                println!("{name} {tag} {} {} {primary} {sends}", u8::from(present), u8::from(arm));
+                counts.0 += 1;
+            }
+        }
+    }
+    if counts != (1930, 1876, 20) { return Err("coverage"); }
+    Ok(())
+}
+
 fn main() {
     let args: Vec<_> = env::args().collect();
+    if args[1] == "nas" {
+        nas(&fs::read(&args[2]).unwrap()).unwrap();
+        return;
+    }
     if args[1] == "pool" {
         let data = fs::read(&args[2]).unwrap();
         DescriptorPool::decode(data.as_slice()).expect("descriptor pool");

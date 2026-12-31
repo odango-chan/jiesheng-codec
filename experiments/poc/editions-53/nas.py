@@ -38,6 +38,10 @@ def policy(home):
         baseline = {(r["type"], int(r["tag"]), r["field"], r["declared_type"]): r
                     for r in csv.DictReader(f)}
     assert len(baseline) == 1930
+    edges = {}
+    for (owner, _, _, kind), row in baseline.items():
+        if row["callee"] != "0":
+            edges.setdefault(owner, []).append(kind.split(".")[-1])
     fields, changed, roles = {}, [], Counter()
     files = read(home / "python.pb")
     for file in files.values():
@@ -85,7 +89,17 @@ def policy(home):
     assert len({k[0] for k in changed}) == 306
     assert Counter(t if t in ("bool","uint32","uint64","string","bytes") else "enum"
                    for _,_,_,t in changed) == dict(bool=209,uint32=192,uint64=4,string=1,bytes=150,enum=82)
-    print("Reconciled 1930 field identities", roles)
+    by_owner = Counter(row[0] for row in changed)
+
+    def positions(name):
+        return by_owner[name] + sum(positions(child) for child in edges.get(name, ()))
+
+    messages = [p.stem for p in (home / "src/entry").glob("*.proto")]
+    standalone = ["UeParametersUpdateTransparentContainer", "EcsAddress",
+                  "IntraN1ModeNasTransparentContainer", "N1ModeToS1ModeNasTransparentContainer",
+                  "S1ModeToN1ModeNasTransparentContainer", "TimeDuration"]
+    assert (sum(map(positions, messages)), sum(map(positions, standalone))) == (2845, 47)
+    print("Reconciled 1930 field identities and 2845 + 47 structural positions", roles)
     return fields, sorted(changed)
 
 
@@ -163,7 +177,7 @@ def build(home, work, grpc):
         for name in names:
             if name.startswith("entry/"):
                 compile_pb(src, dest / "profiles" / (Path(name).stem + ".pb"), [name], [], grpc)
-        subprocess.run([sys.executable, "-B", __file__, "verify", str(dest)], check=True)
+        subprocess.run([sys.executable, "-B", __file__, "verify", str(dest), *([] if grpc else ["--raw"])], check=True)
         if not grpc:
             again = dest / "again"
             again.mkdir()
@@ -259,6 +273,23 @@ def verify(dest):
         check.closed(list(entry.values()), lib, canonical)
     print(mode, "58 isolated roots, 833 rules, 489 targets, 784 references, 205 layouts each")
     pool = mm.DESCRIPTOR.pool
+    if "--raw" in sys.argv:
+        probe = HERE / "target/debug/probe"
+        rows = subprocess.check_output([probe, "nas", dest/"python.pb"], text=True).splitlines()
+        expected = []
+        for f in files.values():
+            if f.package != "ca.protocol.nas.v1":
+                continue
+            for m in f.message_type:
+                desc = pool.FindMessageTypeByName(f.package + "." + m.name)
+                for field in m.field:
+                    d = desc.fields_by_number[field.number]
+                    arm = d.containing_oneof is not None and not field.proto3_optional
+                    primary = sum(field.options.HasExtension(getattr(lib, n)) for n in PRESENCE)
+                    sends = len(field.options.Extensions[lib.SEND])
+                    expected.append(f"{m.name} {field.number} {int(d.has_presence)} {int(arm)} {primary} {sends}")
+        assert rows == expected and len(rows) == 1930
+        print(mode, "Rust / Python matched all 1930 fields including presence, arms and option counts")
     changes = json.loads((dest.parent/"promoted.json").read_text())
     for owner, tag, member, _ in changes:
         desc = pool.FindMessageTypeByName("ca.protocol.nas.v1." + owner)

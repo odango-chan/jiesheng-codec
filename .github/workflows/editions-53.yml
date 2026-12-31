@@ -1,7 +1,5 @@
 name: Editions carrier study
 on:
-  push:
-    branches: [evaluation/editions-53-nas]
   pull_request:
     branches: [dev]
     paths:
@@ -9,6 +7,9 @@ on:
       - '.github/workflows/editions-53.yml'
       - 'examples/NAS/**'
       - 'tools/check_examples.py'
+      - 'experiments/poc/nas-rc1/**'
+      - 'tests/fixtures/upstream/NAS/**'
+      - 'tests/fixtures/language/layered/core/options.proto'
 permissions:
   contents: read
 jobs:
@@ -40,6 +41,12 @@ jobs:
         run: |
           python -B experiments/poc/nas-rc1/build.py "$RUNNER_TEMP/rc1"
           python -B experiments/poc/editions-53/nas.py "$RUNNER_TEMP/rc1" "$RUNNER_TEMP/nas"
+      - name: Verify nested field types from generated stubs
+        run: |
+          python -m pip install types-protobuf==7.37.0.20261227
+          npm install --prefix "$RUNNER_TEMP/checker" --ignore-scripts --no-audit --no-fund pyright@1.1.414
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B experiments/poc/editions-53/typing_check.py "$RUNNER_TEMP/nas/C"
       - uses: actions/upload-artifact@v4
         with:
           name: nas-edition-2023
