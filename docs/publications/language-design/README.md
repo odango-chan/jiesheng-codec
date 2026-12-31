@@ -52,7 +52,8 @@ Do not merge these layers into a single “complete” claim. In particular:
 | `slides/overview-terms.en.md` | English terms and figure/claim correspondence |
 | `slides/presentation-plan.zh-CN.md` | Plan for a future full presentation (not expanded in this round) |
 | `review/` | Independent review, bilingual consistency and layout review records |
-| `evidence/build-record.md` | Local and clean-CI build record (tool versions, commands, runs) |
+| `evidence/build-record.md` | Local build record and current clean-CI status (tool versions, commands, limits) |
+| `ci/language-design-edition.yml` | Prepared clean-environment workflow source; not yet installed under `.github/workflows/` |
 | `build.sh` | Local/CI build helper; temporary output goes to ignored `build/` |
 | `dist/` | Final PDFs/PPTX copied from a verified build for review convenience |
 
@@ -97,7 +98,7 @@ python3 tools/validate_edition.py
 
 `tools/validate_edition.py` checks page counts, PDF text search, the 16:9 page box, key claim strings, and PPTX editability/notes. Run it with the bundled runtime if system Python lacks `pypdf`/`python-pptx`; it does not replace technical review.
 
-The clean-environment workflow is `.github/workflows/language-design-edition.yml`. It downloads a pinned Tectonic binary, prepares fonts, builds both editions and the overview from the checkout, runs the validation, records the tool versions and uploads the PDFs/PPTX as artifacts. The recorded run and local build are in [`evidence/build-record.md`](evidence/build-record.md).
+The intended clean-environment workflow is stored at [`ci/language-design-edition.yml`](ci/language-design-edition.yml). It downloads a pinned Tectonic binary, prepares fonts, builds both editions and the overview, runs validation, records tool versions and uploads the PDFs/PPTX as artifacts. At this snapshot it is **not** installed under `.github/workflows/`: the GitHub OAuth token available to the session lacks the `workflow` scope, so the push adding that file was rejected by GitHub. An Owner or a session with workflow scope must install the file and run it. The local build is recorded in [`evidence/build-record.md`](evidence/build-record.md); a GitHub Actions clean PDF build run is still pending. The repository's existing Documentation integrity workflow may still run on the Draft PR, but it does not build the LaTeX PDFs.
 
 ## 4. Review and status
 
@@ -125,4 +126,5 @@ Independent review is not yet a human Owner review. The current records and limi
 - #53’s GO C covers the isolated example and a preferred engineering target; production migration remains on hold.
 - Lean Phase 1 is 2/6 reviewed and 4/6 incomplete; local named results do not prove the remaining parent obligations or the six as a complete set.
 - The overview is one page by design. A full presentation is planned, not delivered in this round.
+- The GitHub Actions clean-environment PDF build is pending: the workflow source is prepared, but the session token lacks `workflow` scope to install it. This is an unresolved delivery item, not a completed run.
 - The LaTeX brand template does not exist on the original `dev` baseline; it is added from the pinned commits together with the publication edition. Any later integration review should check that this is the intended shared-template location.

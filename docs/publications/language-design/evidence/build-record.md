@@ -23,13 +23,15 @@
 - A first overview draft had clipped panels and an over-height footer. It was rebuilt with smaller fonts, panel heights and footer positioning; the final rendered page was inspected and all content is inside the page box.
 - Initial builds exposed authoring mistakes (unescaped `#` labels, a bilingual subtitle accidentally passed to single-language decision cards, undefined brand colour names, slide nodes not anchored to the page). All were corrected in committed sources and rebuilt; they are not part of the delivered claims.
 
-## 2. Clean-environment GitHub Actions build
+## 2. Clean-environment GitHub Actions build — pending
 
-The workflow is `.github/workflows/language-design-edition.yml`. It downloads Tectonic 0.15.0 for Linux, prepares the pinned fonts, builds both PDFs and the overview, generates the PPTX, runs `tools/validate_edition.py`, writes a tool summary and uploads the artifacts.
+The prepared workflow source is [`ci/language-design-edition.yml`](../ci/language-design-edition.yml). It downloads Tectonic 0.15.0 for Linux, prepares the pinned fonts, builds both PDFs and the overview, generates the PPTX, validates and uploads artifacts.
 
-- **Workflow run:** to be filled after the Draft PR is opened and the run finishes (see PR checks / `evidence/ci-run.md`).
-- **Artifact name:** `language-design-edition`.
-- **Lint/reference checks:** `python3 tools/check_docs.py` is run locally; the clean workflow can be extended to run it if the repository’s object checks are needed.
+**Current status: not run.** A push adding `.github/workflows/language-design-edition.yml` was rejected by GitHub with “refusing to allow an OAuth App to create or update workflow ... without `workflow` scope”. The available GitHub token has scopes `admin:public_key`, `gist`, `read:org`, `repo` only. An Owner action (install the prepared workflow file or grant `workflow` scope and run it) is required. This record does not claim a clean-CI publication build.
+
+- **Workflow run:** none for the language-design build.
+- **Prepared artifact name:** `language-design-edition`.
+- **What was verified instead:** the local build above and `python3 tools/check_docs.py` at repository root. The repository’s existing Documentation integrity workflow may run on the Draft PR, but it is not a PDF build.
 
 ## 3. Reproduce
 
@@ -47,3 +49,4 @@ The ignored `build/` directory is recreated by `build.sh`. Final review copies a
 - It does not establish protocol conformance, full PFCP/NGAP support, production implementation, Rust refinement or Python delivery.
 - It does not close the remaining Lean obligations; at the cited last fully audited snapshot Phase 1 is 2/6 reviewed and 4/6 incomplete.
 - It does not replace independent technical review, human Owner review, publication approval or merge.
+- It does not claim a GitHub Actions clean PDF build; that remains pending until the prepared workflow is installed and run.

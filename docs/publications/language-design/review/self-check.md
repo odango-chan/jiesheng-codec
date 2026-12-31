@@ -2,7 +2,7 @@
 
 **Nature:** This is the author's own mechanical and layout check. It is not independent review, not a human proofread, and not Owner acceptance.  
 **Date:** 2026-12-31.  
-**Baseline:** publication branch from `dev` `7a735abf5101b7697dfbc9a0894f085fdfcf49d1`; frozen Language V1 `324353811ead7563026fa61f230cd9049f1f6ea`.
+**Baseline:** publication branch from `dev` `eb844ace93828a60fc0056adf5e7bd30dcb2baea`; frozen Language V1 `324353811ead75630206fa61f230cd9049f1f6ea`; frozen Engineering Design V1 `eb844ace93828a60fc0056adf5e7bd30dcb2baea`.
 
 ## Checks actually run
 

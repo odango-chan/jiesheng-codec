@@ -18,7 +18,7 @@ AI-assisted review is genuine independent context separation from the author, bu
 
 - Initial review at dev `7a735ab`: **P0 1, P1 4, P2 7**. The P0 was stale repository status (#10 A/B, #44, #53, #56). The P1s were broken commit-pinned paths, the audit-11 0x7B misidentification, Lean snapshot freshness/labels, and the absent clean-CI record.
 - Follow-up at dev `eb844ace`: **P0 0**. All status statements were refreshed; all `ghsrc` path/commit pairs were repaired and checked (84 instances / 25 unique pairs / 0 invalid). The ePCO 0x7B witness, audit 50 details, audit 53 owner count, RAND/TV example and D05 chapter reference were corrected.
-- Remaining technical follow-up items at that snapshot: A3 denominator, “current” snapshot wording, Lean reuse split and the not-yet-recorded CI run. The A3 denominator is now 3/18; snapshot references are labelled “last fully audited” and the unsupported reuse split was removed. The CI run is recorded in `evidence/build-record.md` after the Draft PR run (see that file).
+- Remaining technical follow-up items at that snapshot: A3 denominator, “current” snapshot wording, Lean reuse split and the not-yet-recorded CI run. The A3 denominator is now 3/18; snapshot references are labelled “last fully audited” and the unsupported reuse split was removed. The GitHub Actions clean PDF build is pending: the prepared workflow is in `ci/language-design-edition.yml`, but the session token lacks `workflow` scope to install it. This is recorded as an unresolved delivery item in `evidence/build-record.md`.
 - No unresolved technical P0/P1 is known after these corrections. The reviewer's historical text is retained above its addenda; do not read an earlier section as the current status.
 
 ### Independent bilingual/layout review
@@ -30,7 +30,7 @@ AI-assisted review is genuine independent context separation from the author, bu
 
 ## Verification entry points
 
-- Build and test: `../evidence/build-record.md` and the GitHub Actions workflow `.github/workflows/language-design-edition.yml`.
+- Build and test: `../evidence/build-record.md` and the prepared workflow `../ci/language-design-edition.yml` (not yet installed).
 - Chapter evidence: `../SOURCES.md` (readable map) and Appendix B of either PDF (complete table).
 - Key decisions: `../DECISIONS.md` and Appendix A of either PDF.
 - Artifacts: `../dist/` (review copies) and the clean-CI workflow artifacts.
