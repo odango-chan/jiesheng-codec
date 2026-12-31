@@ -13,7 +13,7 @@
 use crate::budget::{Budget, BudgetFailure, Demand, Dimension};
 use crate::descriptor::{
     DecodedValue, DescriptorError, DescriptorSet, EnumDescriptor, FieldDescriptor, FieldKind,
-    Label, MessageDescriptor, Origin, PresenceKind, Span,
+    Label, MessageDescriptor, OptionsBag, Origin, PresenceKind, Span,
 };
 use crate::error::{Code, Phase};
 use crate::value::{EnumId, FieldId, MessageId};
@@ -314,8 +314,10 @@ impl Builder {
                 .collect(),
             span: message.span,
         });
+        self.charge_options(&message.options, &format!("message[{}]", message.full_name))?;
         for oneof in &message.oneofs {
             self.event(&format!("oneof[{}]", oneof.name))?;
+            self.charge_options(&oneof.options, &format!("oneof[{}]", oneof.name))?;
         }
         for nested in &message.nested_messages {
             self.declare_message(file, nested)?;
@@ -362,8 +364,13 @@ impl Builder {
                 .collect(),
             span: enumeration.span,
         });
+        self.charge_options(
+            &enumeration.options,
+            &format!("enum[{}]", enumeration.full_name),
+        )?;
         for value in &enumeration.values {
             self.event(&format!("enum_value[{}]", value.name))?;
+            self.charge_options(&value.options, &format!("enum_value[{}]", value.name))?;
         }
         Ok(())
     }
@@ -413,6 +420,17 @@ impl Builder {
                 Some(field.span.start),
             )),
         }
+    }
+
+    fn charge_options(&mut self, options: &OptionsBag, path: &str) -> Result<(), DescriptorError> {
+        for (index, _) in options.occurrences.iter().enumerate() {
+            self.event(&format!("{path}.option[{index}]"))?;
+        }
+        for (index, option) in options.decoded.iter().enumerate() {
+            self.event(&format!("{path}.option[{index}]"))?;
+            self.charge_decoded(&option.value, path)?;
+        }
+        Ok(())
     }
 
     fn build_field(
@@ -477,14 +495,7 @@ impl Builder {
         } else {
             None
         };
-        for (index, occurrence) in field.options.occurrences.iter().enumerate() {
-            self.event(&format!("{path}.option[{index}]"))?;
-            let _ = occurrence;
-        }
-        for (index, option) in field.options.decoded.iter().enumerate() {
-            self.event(&format!("{path}.option[{index}]"))?;
-            self.charge_decoded(&option.value, path)?;
-        }
+        self.charge_options(&field.options, path)?;
         let id = FieldId(self.next_field);
         self.next_field = self.next_field.checked_add(1).ok_or_else(|| {
             source_error(
@@ -614,6 +625,15 @@ impl SourceContract {
             records_live: 0,
         };
         for file in &descriptor.files {
+            builder.charge_options(&file.options, &format!("file[{}]", file.name))?;
+            for service in &file.services {
+                builder.event(&format!("service[{}]", service.name))?;
+                builder.charge_options(&service.options, &format!("service[{}]", service.name))?;
+                for method in &service.methods {
+                    builder.event(&format!("method[{}]", method.name))?;
+                    builder.charge_options(&method.options, &format!("method[{}]", method.name))?;
+                }
+            }
             for message in &file.messages {
                 builder.declare_message(&file.name, message)?;
             }
