@@ -3,7 +3,7 @@
 import json
 from unittest import TestCase
 
-from check_vectors import ROOT, check, validate
+from check_vectors import ROOT, validate, verify_inventory
 
 
 class CorpusTests(TestCase):
@@ -47,4 +47,10 @@ class CorpusTests(TestCase):
     def test_stale_digest_even_for_well_formed_input(self):
         validate(self.raw + b" ", self.path)
         with self.assertRaisesRegex(ValueError, "stale digest"):
-            check(manifest=b"invalid\n")
+            verify_inventory(b"changed", b"original")
+
+    def test_substitution_with_new_digests_needs_review(self):
+        manifest = (ROOT / "SHA256SUMS").read_bytes()
+        other = manifest.replace(b"WIRE-003", b"WIRE-099")
+        with self.assertRaisesRegex(ValueError, "unreviewed inventory"):
+            verify_inventory(other, other)

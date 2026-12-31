@@ -42,11 +42,13 @@ def rust(session):
     session.run("cargo", "fmt", "--all", "--check", external=True)
     session.run("cargo", "clippy", "--locked", "--workspace", "--all-targets",
                 "--", "-D", "warnings", external=True)
-    session.run("cargo", "deny", "--locked", "check", external=True)
-    storage = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")) / "advisory-dbs"
-    db, = [p for p in storage.iterdir() if p.is_dir()]
-    session.run("git", "-C", str(db), "rev-parse", "HEAD", external=True)
-    session.run("date", "-u", "+%FT%TZ", external=True)
+    try:
+        session.run("cargo", "deny", "--locked", "check", external=True)
+    finally:
+        storage = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")) / "advisory-dbs"
+        db, = [p for p in storage.iterdir() if p.is_dir()]
+        session.run("git", "-C", str(db), "rev-parse", "HEAD", external=True)
+        session.run("date", "-u", "+%FT%TZ", external=True)
     session.run("python", "-m", "unittest", "discover", "-s", "tools",
                 "-p", "test_check_vectors.py", "-v", external=True)
     session.run("python", "tools/check_vectors.py", external=True)

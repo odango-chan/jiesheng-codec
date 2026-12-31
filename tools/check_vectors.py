@@ -8,6 +8,8 @@ import re
 ROOT = Path("tests/vectors")
 CONTRACT = "ae60593f43b96acba889660555c86e6d321f46a3"
 SOURCE = "https://github.com/odango-chan/jiesheng-codec/blob/" + CONTRACT + "/docs/engineering/architecture/wire-primitives-design.md"
+# Review of the exact seven v1 records on PR #62. Change only with new review evidence.
+REVIEWED = "367557c09c7f0a136b6e76e5bbc1e14bcdf4f2023e55616961f942e89e024fd6"
 DIMENSIONS = {
     "descriptor_bytes_scanned", "input_octets_consumed", "output_octets_written",
     "max_nesting_depth", "repeat_instances", "evaluation_steps",
@@ -132,11 +134,15 @@ def validate(raw, path):
         state(error["state"], extent)
 
 
-def check(manifest=None):
+def verify_inventory(actual, manifest):
+    require(actual == manifest, "stale digest or path")
+    require(hashlib.sha256(manifest).hexdigest() == REVIEWED, "unreviewed inventory")
+
+
+def check():
     paths = sorted(ROOT.rglob("case.json"))
     require(len(paths) == 7, "inventory")
-    if manifest is None:
-        manifest = (ROOT / "SHA256SUMS").read_bytes()
+    manifest = (ROOT / "SHA256SUMS").read_bytes()
     actual = bytearray()
     for path in paths:
         require(not path.is_symlink(), "symlink")
@@ -146,7 +152,7 @@ def check(manifest=None):
             validate(raw, path)
         except (ValueError, TypeError, IndexError) as exc:
             raise ValueError(f"{path}: {exc}") from exc
-    require(actual == manifest, "stale digest or path")
+    verify_inventory(actual, manifest)
     print(f"{len(paths)} reviewed inputs parsed, no codec executed")
 
 

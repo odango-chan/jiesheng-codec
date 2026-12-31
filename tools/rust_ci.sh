@@ -26,6 +26,22 @@ chmod +x "$work/rustup-init"
 "$work/rustup-init" -y --profile minimal --default-toolchain none --no-modify-path
 rustup set auto-self-update disable
 rustup show active-toolchain
+python - "$work/channel.toml" "$(rustc --print sysroot)/lib/rustlib/multirust-channel-manifest.toml" <<'PY'
+from pathlib import Path
+import sys
+import tomllib
+
+locked, installed = (tomllib.loads(Path(p).read_text())["pkg"] for p in sys.argv[1:])
+for component in ("rustc", "rust-std", "cargo", "clippy-preview", "rustfmt-preview"):
+    def hashes(packages):
+        pkg = packages[component]["target"]["x86_64-unknown-linux-gnu"]
+        return {k: v for k, v in pkg.items() if k.endswith("hash")}
+
+    expected = hashes(locked)
+    if not expected or hashes(installed) != expected:
+        sys.exit(f"Component identity mismatch: {component}")
+    print(component, expected)
+PY
 rustc -vV
 rustc -vV | grep -Fx 'commit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25'
 rustc -vV | grep -Fx 'host: x86_64-unknown-linux-gnu'
@@ -39,5 +55,9 @@ cargo deny --version
 uv --version
 python -VV
 python -c 'import sys; sys.exit(sys.version_info[:3] != (3, 14, 11))'
+cargo update -p serde_json --precise 1.0.157
+echo BEGIN_CARGO_LOCK
+cat Cargo.lock
+echo END_CARGO_LOCK
 uv sync --locked --no-build
 uv run --locked --no-build nox -s rust
