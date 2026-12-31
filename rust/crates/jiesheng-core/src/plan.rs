@@ -12,11 +12,11 @@ use crate::descriptor::{
 };
 use crate::error::{Code, Phase};
 use crate::ir::{
-    BitStringSpec, BoolExpr, CheckOperand, CheckTest, CheckedIr, CheckedMessage, CheckedNode,
-    ChoiceArm, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr, GuardSpec, InlineChoiceSpec,
-    OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, RepeatTermination,
-    RepeatedScalarSpec, ScalarConstraint, SequenceTail, TableChoiceArm, TableChoiceSpec,
-    TableSelector,
+    ArithmeticOp, BitStringSpec, BoolExpr, CheckOperand, CheckTest, CheckedIr, CheckedMessage,
+    CheckedNode, ChoiceArm, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr, GuardSpec,
+    InlineChoiceSpec, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType,
+    RepeatTermination, RepeatedScalarSpec, ScalarConstraint, SequenceTail, TableChoiceArm,
+    TableChoiceSpec, TableSelector,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -3274,12 +3274,12 @@ fn parse_check_operand(
         .iter()
         .any(|field| matches!(field.name.as_str(), "OP" | "ARG"))
     {
-        let mut saw_op = false;
+        let mut arithmetic = None;
         let mut args = Vec::new();
         for field in fields {
             match field.name.as_str() {
                 "OP" => {
-                    if saw_op {
+                    if arithmetic.is_some() {
                         return Err(plan_error(
                             artifact,
                             budget,
@@ -3297,16 +3297,22 @@ fn parse_check_operand(
                             contract_message.full_name.clone(),
                         ));
                     };
-                    if *number != 9 && name.as_deref() != Some("MASK") {
-                        return Err(plan_error(
-                            artifact,
-                            budget,
-                            Phase::Lower,
-                            Code::UnsupportedRequiredConstruct,
-                            contract_message.full_name.clone(),
-                        ));
-                    }
-                    saw_op = true;
+                    arithmetic = match (*number, name.as_deref()) {
+                        (5, _) | (_, Some("ADD")) => Some(ArithmeticOp::Add),
+                        (6, _) | (_, Some("SUB")) => Some(ArithmeticOp::Sub),
+                        (7, _) | (_, Some("MUL")) => Some(ArithmeticOp::Mul),
+                        (8, _) | (_, Some("DIV_EXACT")) => Some(ArithmeticOp::DivExact),
+                        (9, _) | (_, Some("MASK")) => Some(ArithmeticOp::Mask),
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::UnsupportedRequiredConstruct,
+                                contract_message.full_name.clone(),
+                            ));
+                        }
+                    };
                 }
                 "ARG" => args.push(&field.value),
                 _ => {
@@ -3320,7 +3326,7 @@ fn parse_check_operand(
                 }
             }
         }
-        if !saw_op || args.len() != 2 {
+        let (Some(op), true) = (arithmetic, args.len() == 2) else {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -3328,13 +3334,17 @@ fn parse_check_operand(
                 Code::UnsupportedRequiredConstruct,
                 contract_message.full_name.clone(),
             ));
-        }
+        };
         let (left, left_refs) =
             parse_check_operand(artifact, budget, contract_message, args[0], scalar_fields)?;
         let (right, right_refs) =
             parse_check_operand(artifact, budget, contract_message, args[1], scalar_fields)?;
         return Ok((
-            CheckOperand::Mask(Box::new(left), Box::new(right)),
+            CheckOperand::Arithmetic {
+                op,
+                left: Box::new(left),
+                right: Box::new(right),
+            },
             left_refs + right_refs,
         ));
     }
@@ -3467,7 +3477,7 @@ fn parse_check_expr(
     let (right, _right_refs) =
         parse_check_operand(artifact, budget, contract_message, args[1], scalar_fields)?;
     match (&left, &right) {
-        (CheckOperand::Mask(_, _), _) | (_, CheckOperand::Mask(_, _)) => {}
+        (CheckOperand::Arithmetic { .. }, _) | (_, CheckOperand::Arithmetic { .. }) => {}
         (CheckOperand::Field(_), CheckOperand::Field(_)) => {}
         (CheckOperand::Field(field), CheckOperand::Unsigned(value))
         | (CheckOperand::Unsigned(value), CheckOperand::Field(field)) => {

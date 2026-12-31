@@ -13,9 +13,9 @@ use crate::budget::{Budget, Limits};
 use crate::call::{CallStart, CallState, EventSite};
 use crate::error::{Code, Diagnostic, Operation, Phase};
 use crate::ir::{
-    BoolExpr, CheckOperand, CheckTest, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr,
-    PrimitiveType, RepeatTermination, RepeatedScalarSpec, ScalarConstraint, SequenceTail,
-    TableSelector,
+    ArithmeticOp, BoolExpr, CheckOperand, CheckTest, ComparisonOp, ExitCheck, ExitCheckOp,
+    GuardExpr, PrimitiveType, RepeatTermination, RepeatedScalarSpec, ScalarConstraint,
+    SequenceTail, TableSelector,
 };
 use crate::plan::{NodeId, PlanNode, ProfilePlan};
 use crate::value::{FieldId, FieldMap, Presence, Value};
@@ -160,11 +160,17 @@ fn encode_check_present(field: FieldId, values: &BTreeMap<FieldId, Value>) -> bo
     values.contains_key(&field)
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum CheckEvalError {
+    Missing,
+    Arithmetic,
+}
+
 fn check_operand_references(operand: &CheckOperand) -> u64 {
     match operand {
         CheckOperand::Field(_) => 1,
         CheckOperand::Unsigned(_) => 0,
-        CheckOperand::Mask(left, right) => {
+        CheckOperand::Arithmetic { left, right, .. } => {
             check_operand_references(left) + check_operand_references(right)
         }
     }
@@ -195,6 +201,49 @@ fn charge_check_test<'root, 'p>(
         return Err(exec_error(&diagnostic, budget));
     }
     Ok(())
+}
+
+fn eval_decode_test<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    site: EventSite<'p>,
+    test: &CheckTest,
+    fields: &FieldMap,
+) -> Result<bool, ExecError> {
+    charge_check_test(call, site, test)?;
+    match decode_check_test(test, fields) {
+        Ok(passed) => Ok(passed),
+        Err(CheckEvalError::Missing) => Err(fail(
+            call,
+            &site,
+            Code::InvalidConditionState,
+            Some(call.cursor_pos()),
+        )),
+        Err(CheckEvalError::Arithmetic) => Err(fail(
+            call,
+            &site,
+            Code::ArithmeticOverflow,
+            Some(call.cursor_pos()),
+        )),
+    }
+}
+
+fn eval_encode_test<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    site: EventSite<'p>,
+    test: &CheckTest,
+    values: &BTreeMap<FieldId, Value>,
+    bit: BitOffset,
+) -> Result<bool, ExecError> {
+    charge_check_test(call, site, test)?;
+    match encode_check_test(test, values) {
+        Ok(passed) => Ok(passed),
+        Err(CheckEvalError::Missing) => {
+            Err(fail(call, &site, Code::InvalidConditionState, Some(bit)))
+        }
+        Err(CheckEvalError::Arithmetic) => {
+            Err(fail(call, &site, Code::ArithmeticOverflow, Some(bit)))
+        }
+    }
 }
 
 fn repeat_window_bits(
@@ -236,29 +285,13 @@ fn decode_guard_expr<'root, 'p>(
 ) -> Result<bool, ExecError> {
     match expr {
         GuardExpr::Comparison(test) => {
-            charge_check_test(call, site, test)?;
-            let Some(passed) = decode_check_test(test, fields) else {
-                return Err(fail(
-                    call,
-                    &site,
-                    Code::InvalidConditionState,
-                    Some(call.cursor_pos()),
-                ));
-            };
+            let passed = eval_decode_test(call, site, test, fields)?;
             Ok(passed)
         }
         GuardExpr::General(expr) => decode_bool_expr(call, site, expr, fields),
         GuardExpr::Or(tests) => {
             for test in tests {
-                charge_check_test(call, site, test)?;
-                let Some(passed) = decode_check_test(test, fields) else {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::InvalidConditionState,
-                        Some(call.cursor_pos()),
-                    ));
-                };
+                let passed = eval_decode_test(call, site, test, fields)?;
                 if passed {
                     return Ok(true);
                 }
@@ -267,15 +300,7 @@ fn decode_guard_expr<'root, 'p>(
         }
         GuardExpr::And(tests) => {
             for test in tests {
-                charge_check_test(call, site, test)?;
-                let Some(passed) = decode_check_test(test, fields) else {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::InvalidConditionState,
-                        Some(call.cursor_pos()),
-                    ));
-                };
+                let passed = eval_decode_test(call, site, test, fields)?;
                 if !passed {
                     return Ok(false);
                 }
@@ -283,15 +308,7 @@ fn decode_guard_expr<'root, 'p>(
             Ok(true)
         }
         GuardExpr::Not(test) => {
-            charge_check_test(call, site, test)?;
-            let Some(passed) = decode_check_test(test, fields) else {
-                return Err(fail(
-                    call,
-                    &site,
-                    Code::InvalidConditionState,
-                    Some(call.cursor_pos()),
-                ));
-            };
+            let passed = eval_decode_test(call, site, test, fields)?;
             Ok(!passed)
         }
     }
@@ -306,19 +323,13 @@ fn encode_guard_expr<'root, 'p>(
 ) -> Result<bool, ExecError> {
     match expr {
         GuardExpr::Comparison(test) => {
-            charge_check_test(call, site, test)?;
-            let Some(passed) = encode_check_test(test, values) else {
-                return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
-            };
+            let passed = eval_encode_test(call, site, test, values, bit)?;
             Ok(passed)
         }
         GuardExpr::General(expr) => encode_bool_expr(call, site, expr, values, bit),
         GuardExpr::Or(tests) => {
             for test in tests {
-                charge_check_test(call, site, test)?;
-                let Some(passed) = encode_check_test(test, values) else {
-                    return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
-                };
+                let passed = eval_encode_test(call, site, test, values, bit)?;
                 if passed {
                     return Ok(true);
                 }
@@ -327,10 +338,7 @@ fn encode_guard_expr<'root, 'p>(
         }
         GuardExpr::And(tests) => {
             for test in tests {
-                charge_check_test(call, site, test)?;
-                let Some(passed) = encode_check_test(test, values) else {
-                    return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
-                };
+                let passed = eval_encode_test(call, site, test, values, bit)?;
                 if !passed {
                     return Ok(false);
                 }
@@ -338,19 +346,16 @@ fn encode_guard_expr<'root, 'p>(
             Ok(true)
         }
         GuardExpr::Not(test) => {
-            charge_check_test(call, site, test)?;
-            let Some(passed) = encode_check_test(test, values) else {
-                return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
-            };
+            let passed = eval_encode_test(call, site, test, values, bit)?;
             Ok(!passed)
         }
     }
 }
 
-fn decode_check_test(test: &CheckTest, fields: &FieldMap) -> Option<bool> {
+fn decode_check_test(test: &CheckTest, fields: &FieldMap) -> Result<bool, CheckEvalError> {
     let left = decode_check_operand(&test.left, fields)?;
     let right = decode_check_operand(&test.right, fields)?;
-    Some(match test.comparison {
+    Ok(match test.comparison {
         ComparisonOp::Eq => left == right,
         ComparisonOp::Lt => left < right,
     })
@@ -364,15 +369,7 @@ fn decode_bool_expr<'root, 'p>(
 ) -> Result<bool, ExecError> {
     match expr {
         BoolExpr::Comparison(test) => {
-            charge_check_test(call, site, test)?;
-            let Some(passed) = decode_check_test(test, fields) else {
-                return Err(fail(
-                    call,
-                    &site,
-                    Code::InvalidConditionState,
-                    Some(call.cursor_pos()),
-                ));
-            };
+            let passed = eval_decode_test(call, site, test, fields)?;
             Ok(passed)
         }
         BoolExpr::Present(field) => {
@@ -411,10 +408,7 @@ fn encode_bool_expr<'root, 'p>(
 ) -> Result<bool, ExecError> {
     match expr {
         BoolExpr::Comparison(test) => {
-            charge_check_test(call, site, test)?;
-            let Some(passed) = encode_check_test(test, values) else {
-                return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
-            };
+            let passed = eval_encode_test(call, site, test, values, bit)?;
             Ok(passed)
         }
         BoolExpr::Present(field) => {
@@ -444,10 +438,13 @@ fn encode_bool_expr<'root, 'p>(
     }
 }
 
-fn encode_check_test(test: &CheckTest, values: &BTreeMap<FieldId, Value>) -> Option<bool> {
+fn encode_check_test(
+    test: &CheckTest,
+    values: &BTreeMap<FieldId, Value>,
+) -> Result<bool, CheckEvalError> {
     let left = encode_check_operand(&test.left, values)?;
     let right = encode_check_operand(&test.right, values)?;
-    Some(match test.comparison {
+    Ok(match test.comparison {
         ComparisonOp::Eq => left == right,
         ComparisonOp::Lt => left < right,
     })
@@ -470,32 +467,55 @@ fn check_site<'p>(plan: &'p ProfilePlan, check: &'p ExitCheck, event: u64) -> Ev
     }
 }
 
-fn decode_check_operand(operand: &CheckOperand, fields: &FieldMap) -> Option<u64> {
+fn apply_arithmetic(op: ArithmeticOp, left: u64, right: u64) -> Result<u64, CheckEvalError> {
+    match op {
+        ArithmeticOp::Add => left.checked_add(right).ok_or(CheckEvalError::Arithmetic),
+        ArithmeticOp::Sub => left.checked_sub(right).ok_or(CheckEvalError::Arithmetic),
+        ArithmeticOp::Mul => left.checked_mul(right).ok_or(CheckEvalError::Arithmetic),
+        ArithmeticOp::DivExact => {
+            if right == 0 || !left.is_multiple_of(right) {
+                Err(CheckEvalError::Arithmetic)
+            } else {
+                Ok(left / right)
+            }
+        }
+        ArithmeticOp::Mask => Ok(left & right),
+    }
+}
+
+fn decode_check_operand(operand: &CheckOperand, fields: &FieldMap) -> Result<u64, CheckEvalError> {
     match operand {
         CheckOperand::Field(spec) => match fields.get(spec.field) {
             Some(Presence::Present(Value::UInt { width, value }))
                 if u64::from(*width) == spec.width =>
             {
-                Some(*value)
+                Ok(*value)
             }
-            _ => None,
+            _ => Err(CheckEvalError::Missing),
         },
-        CheckOperand::Unsigned(value) => Some(*value),
-        CheckOperand::Mask(left, right) => {
-            Some(decode_check_operand(left, fields)? & decode_check_operand(right, fields)?)
+        CheckOperand::Unsigned(value) => Ok(*value),
+        CheckOperand::Arithmetic { op, left, right } => {
+            let left = decode_check_operand(left, fields)?;
+            let right = decode_check_operand(right, fields)?;
+            apply_arithmetic(*op, left, right)
         }
     }
 }
 
-fn encode_check_operand(operand: &CheckOperand, values: &BTreeMap<FieldId, Value>) -> Option<u64> {
+fn encode_check_operand(
+    operand: &CheckOperand,
+    values: &BTreeMap<FieldId, Value>,
+) -> Result<u64, CheckEvalError> {
     match operand {
         CheckOperand::Field(spec) => match values.get(&spec.field) {
-            Some(Value::UInt { width, value }) if u64::from(*width) == spec.width => Some(*value),
-            _ => None,
+            Some(Value::UInt { width, value }) if u64::from(*width) == spec.width => Ok(*value),
+            _ => Err(CheckEvalError::Missing),
         },
-        CheckOperand::Unsigned(value) => Some(*value),
-        CheckOperand::Mask(left, right) => {
-            Some(encode_check_operand(left, values)? & encode_check_operand(right, values)?)
+        CheckOperand::Unsigned(value) => Ok(*value),
+        CheckOperand::Arithmetic { op, left, right } => {
+            let left = encode_check_operand(left, values)?;
+            let right = encode_check_operand(right, values)?;
+            apply_arithmetic(*op, left, right)
         }
     }
 }
@@ -1860,15 +1880,7 @@ fn decode_node<'p, 'root>(
                 let site = check_site(plan, check, next_event(event));
                 match &check.op {
                     ExitCheckOp::Comparison(test) => {
-                        charge_check_test(call, site, test)?;
-                        let Some(passed) = decode_check_test(test, fields) else {
-                            return Err(fail(
-                                call,
-                                &site,
-                                Code::InvalidConditionState,
-                                Some(call.cursor_pos()),
-                            ));
-                        };
+                        let passed = eval_decode_test(call, site, test, fields)?;
                         if !passed {
                             return Err(fail(
                                 call,
@@ -1881,15 +1893,7 @@ fn decode_node<'p, 'root>(
                     ExitCheckOp::Or(tests) => {
                         let mut satisfied = false;
                         for test in tests {
-                            charge_check_test(call, site, test)?;
-                            let Some(passed) = decode_check_test(test, fields) else {
-                                return Err(fail(
-                                    call,
-                                    &site,
-                                    Code::InvalidConditionState,
-                                    Some(call.cursor_pos()),
-                                ));
-                            };
+                            let passed = eval_decode_test(call, site, test, fields)?;
                             if passed {
                                 satisfied = true;
                                 break;
@@ -1907,15 +1911,7 @@ fn decode_node<'p, 'root>(
                     ExitCheckOp::And(tests) => {
                         let mut satisfied = true;
                         for test in tests {
-                            charge_check_test(call, site, test)?;
-                            let Some(passed) = decode_check_test(test, fields) else {
-                                return Err(fail(
-                                    call,
-                                    &site,
-                                    Code::InvalidConditionState,
-                                    Some(call.cursor_pos()),
-                                ));
-                            };
+                            let passed = eval_decode_test(call, site, test, fields)?;
                             if !passed {
                                 satisfied = false;
                                 break;
@@ -1931,15 +1927,7 @@ fn decode_node<'p, 'root>(
                         }
                     }
                     ExitCheckOp::Not(test) => {
-                        charge_check_test(call, site, test)?;
-                        let Some(passed) = decode_check_test(test, fields) else {
-                            return Err(fail(
-                                call,
-                                &site,
-                                Code::InvalidConditionState,
-                                Some(call.cursor_pos()),
-                            ));
-                        };
+                        let passed = eval_decode_test(call, site, test, fields)?;
                         if passed {
                             return Err(fail(
                                 call,
@@ -3513,17 +3501,10 @@ fn encode_node<'p, 'root>(
                     continue;
                 }
                 let site = check_site(plan, check, next_event(event));
+                let bit = BitOffset(*offset);
                 match &check.op {
                     ExitCheckOp::Comparison(test) => {
-                        charge_check_test(call, site, test)?;
-                        let Some(passed) = encode_check_test(test, values) else {
-                            return Err(fail(
-                                call,
-                                &site,
-                                Code::InvalidConditionState,
-                                Some(BitOffset(*offset)),
-                            ));
-                        };
+                        let passed = eval_encode_test(call, site, test, values, bit)?;
                         if !passed {
                             return Err(fail(
                                 call,
@@ -3536,15 +3517,7 @@ fn encode_node<'p, 'root>(
                     ExitCheckOp::Or(tests) => {
                         let mut satisfied = false;
                         for test in tests {
-                            charge_check_test(call, site, test)?;
-                            let Some(passed) = encode_check_test(test, values) else {
-                                return Err(fail(
-                                    call,
-                                    &site,
-                                    Code::InvalidConditionState,
-                                    Some(BitOffset(*offset)),
-                                ));
-                            };
+                            let passed = eval_encode_test(call, site, test, values, bit)?;
                             if passed {
                                 satisfied = true;
                                 break;
@@ -3562,15 +3535,7 @@ fn encode_node<'p, 'root>(
                     ExitCheckOp::And(tests) => {
                         let mut satisfied = true;
                         for test in tests {
-                            charge_check_test(call, site, test)?;
-                            let Some(passed) = encode_check_test(test, values) else {
-                                return Err(fail(
-                                    call,
-                                    &site,
-                                    Code::InvalidConditionState,
-                                    Some(BitOffset(*offset)),
-                                ));
-                            };
+                            let passed = eval_encode_test(call, site, test, values, bit)?;
                             if !passed {
                                 satisfied = false;
                                 break;
@@ -3586,15 +3551,7 @@ fn encode_node<'p, 'root>(
                         }
                     }
                     ExitCheckOp::Not(test) => {
-                        charge_check_test(call, site, test)?;
-                        let Some(passed) = encode_check_test(test, values) else {
-                            return Err(fail(
-                                call,
-                                &site,
-                                Code::InvalidConditionState,
-                                Some(BitOffset(*offset)),
-                            ));
-                        };
+                        let passed = eval_encode_test(call, site, test, values, bit)?;
                         if passed {
                             return Err(fail(
                                 call,

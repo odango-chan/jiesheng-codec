@@ -168,11 +168,24 @@ pub enum SequenceTail {
     Exact,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ArithmeticOp {
+    Add,
+    Sub,
+    Mul,
+    DivExact,
+    Mask,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CheckOperand {
     Field(PrimitiveSpec),
     Unsigned(u64),
-    Mask(Box<CheckOperand>, Box<CheckOperand>),
+    Arithmetic {
+        op: ArithmeticOp,
+        left: Box<CheckOperand>,
+        right: Box<CheckOperand>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
