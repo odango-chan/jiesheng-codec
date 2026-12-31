@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import subprocess
 import sys
 
-from build import (BASE, CORE, FILES, INCLUDE, LIB, HERE, bindings, dp, expand, protoc,
+from build import (BASE, CORE, FILES, INCLUDE, LIB, HERE, bindings, check_prefixes, dp, expand, protoc,
                    read, send_sites, shape_binding, types, write)
 
 
@@ -244,6 +244,7 @@ def closed(files, lib, canonical):
     reg, = [m for m in modules if m.rules]
     assert reg.rules_registry_version == 8 and reg.rules == canonical
     shape_binding(catalog, lib)
+    check_prefixes(catalog, lib)
     index = bindings(catalog, lib.MODULE)
     owners = {f.package+'.'+m.name:m for f in files if f.options.HasExtension(lib.MODULE)
               for m in f.message_type}
@@ -280,6 +281,23 @@ def closures(home, lib):
         assert profile.ROOT in types({f.name:f for f in files}, lib.MESSAGE)
         assert sum(len(f.options.Extensions[lib.MODULE].rules) for f in files) == 833
         closed(files, lib, canonical)
+        if path.stem == 'RelayKeyRequest':
+            catalog = {f.name:f for f in files}
+            for name, member in (("RelayKeyRequest", "relay_key_request_parameters"),
+                                 ("PduSessionEstablishmentAccept", "authorized_qos_rules"),
+                                 ("ServiceLevelAuthenticationCommand", "service_level_aa_container"),
+                                 ("ServiceLevelAuthenticationComplete", "service_level_aa_container")):
+                d, = [d for f in files for m in f.message_type if m.name == name
+                      for d in m.field if d.name == member]
+                use = d.options.Extensions[lib.M]
+                saved = use.SerializeToString()
+                for key, value in (("value_max_octets", 65536), ("format", 6 if use.format == 4 else 4),
+                                   ("length_indicator", 2 if use.format == 4 else 1)):
+                    setattr(use, key, value)
+                    reject(lambda: check_prefixes(catalog, lib))
+                    use.ParseFromString(saved)
+            closed(files, lib, canonical)
+            print('12 prefix mutations rejected: raw maximum, swapped format, wrong LI')
         if path.stem == 'RegistrationAccept':
             options = next(f.options for f in files if f.name == 'nas_rules.proto')
             table = options.Extensions[lib.BOUNDARY]
@@ -308,7 +326,7 @@ def closures(home, lib):
             reject(lambda: closed([f for f in files if f.name != 'nas_5gmm.proto'], lib, canonical))
         roots.add(profile.ROOT)
     assert len(roots) == 58
-    print('58 independent entry closures OK')
+    print('58 independent entry closures OK, including four mandatory prefix bindings')
 
 
 def reject(call):

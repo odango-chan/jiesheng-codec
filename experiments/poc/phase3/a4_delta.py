@@ -628,9 +628,12 @@ def reverse():
         assert (a.iei if a.HasField("iei") else None) == (None if tag == "-" else int(tag, 16))
         assert a.iei_width_bits == (0 if tag == "-" else 4*len(tag))
         assert a.length_indicator == (0 if form == "TV" else 2 if form.endswith("_E") else 1)
-        assert (a.value_min_octets, a.value_max_octets) == (int(lo), int(hi)), line
-        if a.length_indicator and int(hi) >= 256**a.length_indicator:
+        upper = int(hi)
+        if a.length_indicator and upper >= 256**a.length_indicator:
             conflicts.add(m+"."+f)
+            assert trace["ca.protocol.nas.v1."+m+"."+f]["prefix_source"]["value_max_octets"] == upper
+            upper = 256**a.length_indicator-1
+        assert (a.value_min_octets, a.value_max_octets) == (int(lo), upper), line
         if form == "TV":
             tv(a, kind)
             tv_types.add(kind)
@@ -682,7 +685,7 @@ def reverse():
     unrelated = (delta.SD, "AuthenticationRequest.abba")
     assert differences((observed - {required_site}) | {unrelated}) == ({required_site}, {unrelated})
     assert len(pairs) == 36
-    print("A4 reverse: 30 table sites / 36 structural pairs. Two known prefix conflicts retained.")
+    print("A4 reverse: 30 table sites / 36 structural pairs. Two source overflows separated from generated bounds.")
     print("TV: 8 corrected IDs at 10 sites. 6 x 256 byte and 4 x 16 nibble cuts.")
 
 

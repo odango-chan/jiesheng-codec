@@ -215,6 +215,51 @@ def plain(x):
     return tf.MessageToString(x, as_one_line=True, as_utf8=True).strip()
 
 
+# The only reviewed prefix overflows in the pinned input. A different source
+# or a different width must be reviewed, never repaired by an automatic clamp.
+PREFIX_SITES = {
+    "RelayKeyRequest.relay_key_request_parameters":
+        (4, "C-9.11.3.89-RELAY-KEY-REQUEST-FORMAT"),
+    "PduSessionEstablishmentAccept.authorized_qos_rules":
+        (6, "C-8.3.2-AUTHORIZED-QOS-RULES-LV-E-MAX"),
+    "ServiceLevelAuthenticationCommand.service_level_aa_container":
+        (6, "C-8.3.17-SERVICE-LEVEL-AA-CONTAINER-LV-E-MAX"),
+    "ServiceLevelAuthenticationComplete.service_level_aa_container":
+        (6, "C-8.3.18-SERVICE-LEVEL-AA-CONTAINER-LV-E-MAX"),
+}
+
+
+def prefix_binding(key, ie, fmt):
+    expected, conflict = PREFIX_SITES[key]
+    if fmt != expected or ie is None:
+        raise ValueError("unreviewed prefix format: "+key)
+    marks = [c for c in ie.spec_conflicts if c.id == conflict]
+    if len(marks) != 1 or marks[0].validator_treatment != 2:
+        raise ValueError("missing prefix provenance: "+key)
+    width = {4: 1, 6: 2}[fmt]
+    return width, min(ie.value_max_octets, 256**width-1), conflict
+
+
+def check_prefixes(files, lib):
+    # Read only generated declarations. The source index is never a runtime input.
+    ies = types(files, lib.IE)
+    messages = {m.name:m for f in files.values() for m in f.message_type
+                if m.options.HasExtension(lib.MESSAGE)}
+    for key in PREFIX_SITES:
+        owner, name = key.split(".")
+        d, = [d for d in messages[owner].field if d.name == name]
+        ie = ies[d.type_name]
+        if not d.options.HasExtension(lib.M):
+            raise ValueError("missing mandatory site: "+key)
+        use = d.options.Extensions[lib.M]
+        width, cap, _ = prefix_binding(key, ie, use.format)
+        high = use.value_max_octets if use.HasField("value_max_octets") else ie.value_max_octets
+        if (high != cap or use.HasField("iei")
+                or (use.HasField("length_indicator") and use.length_indicator != width)
+                or (use.HasField("category") and use.category != use.format)):
+            raise ValueError("inconsistent prefix binding: "+key)
+
+
 def component(a, pos, ie, new, trace, key, index):
     x = new.Component.FromString(a.SerializeToString())
     x.DiscardUnknownFields()  # v8 presence moves to the extension identity
@@ -222,6 +267,13 @@ def component(a, pos, ie, new, trace, key, index):
         if x.HasField(name):
             trace[name] = getattr(x, name)
             x.ClearField(name)
+    site = key.removeprefix("ca.protocol.nas.v1.")
+    if site in PREFIX_SITES:
+        width, cap, conflict = prefix_binding(site, ie, a.format)
+        if a.length_indicator != width or a.value_max_octets != 65536 or a.presence != 1:
+            raise ValueError("unexpected prefix source: "+site)
+        trace["prefix_source"] = dict(conflict=conflict, value_max_octets=a.value_max_octets)
+        x.value_max_octets = cap
     if not x.format and not x.HasField('value_source'):
         x.value_source = 'inherit'
     if x.wire_role == 1:
@@ -315,7 +367,11 @@ def expand(options, pos, ie, new, old, trace, key, index):
             raise ValueError('tag or position out of range')
         if not all(a.HasField(k) for k in LIMIT) or a.value_min_octets > a.value_max_octets:
             raise ValueError('empty or missing bounds')
+        if a.length_indicator and a.value_max_octets >= 256**a.length_indicator:
+            raise ValueError('value bound exceeds prefix capacity')
     for key, value in trace.items():
+        if key == "prefix_source":
+            continue
         assert key in DOC
         setattr(a, key, value)
     return a
@@ -412,6 +468,7 @@ def verify(src, dst, old, new, trace):
     assert {r.id for r in rules if r.readiness == 4} == {
         'R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT', 'R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT'}
     assert sum(r.readiness == 5 and r.kind == 1 for r in rules) == 258
+    check_prefixes(dst, new)
     table = shape_binding(dst, new)
     for b in range(256):
         expected = (6*(b % 16) if 0x53 <= b <= 0x5f else SIZES.get(b//16))
@@ -462,7 +519,14 @@ def verify(src, dst, old, new, trace):
                 valid_targets.add(key)
                 a = d.options.Extensions[old.nas]
                 x = expand(dd.options, j, ies.get(dd.type_name), new, old, trace[key], key, index)
-                assert a == x, (key, a, x)
+                restored = type(x).FromString(x.SerializeToString())
+                provenance = trace[key].get("prefix_source")
+                if provenance:
+                    site = m.name+"."+d.name
+                    assert provenance["conflict"] == PREFIX_SITES[site][1]
+                    assert x.value_max_octets == 256**x.length_indicator-1
+                    restored.value_max_octets = provenance["value_max_octets"]
+                assert a == restored, (key, a, restored)
                 graph(x, registry, refs)
                 if dd.type == dd.TYPE_MESSAGE:
                     edges[owner].add(dd.type_name)
@@ -502,7 +566,10 @@ def verify(src, dst, old, new, trace):
         if m not in reached:
             reached.add(m)
             todo.extend(edges[m])
-    assert len(conflicts) == 4
+    assert not conflicts
+    assert {k.removeprefix("ca.protocol.nas.v1.") for k,v in trace.items()
+            if "prefix_source" in v} == PREFIX_SITES.keys()
+    print("Prefix capacities: 4 pinned overflows, 4 source IDs retained, 0 generated overflows")
     assert len(ies.keys() - reached) <= 26
     print('IE definitions outside root graph:', len(ies.keys() - reached))
     assert (len(roots), len(ies), counts['rows'], counts['uses'], sum(tags.values())) == (58,177,669,427,1930)
