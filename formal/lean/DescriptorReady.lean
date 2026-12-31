@@ -150,7 +150,6 @@ theorem generated (env : AuthorFields.Environment) (depth : 4 ≤ env.depth)
   apply primitive _ _ _ he ((same _).trans hu)
   intro t ht
   rw [← eq]
-  unfold AuthorFields.term at ht
   generalize x.placement = u at ht hp
   cases u with
   | repeated p =>

@@ -67,7 +67,7 @@ theorem upper (a : Input V) (sp : Spec V) (ok : Correct a sp) (i : Site)
     rw [List.getElem?_take,if_pos cap,first]
   obtain ⟨lt,_⟩ := List.getElem?_eq_some_iff.mp path
   have bad : ExitTests.test (.below (n+1)) (ps.take m.parameter.cap).length = false := by
-    simp [ExitTests.test,Nat.not_lt_of_ge (Nat.succ_le_of_lt lt)]
+    exact decide_eq_false (Nat.not_lt_of_ge (Nat.succ_le_of_lt lt))
   simp only [Found.assertion,Found.evaluate,result,(sequence _ _).1,seen,Except.bind,
     Found.compare,Found.verdict,bad,Nat.add_sub_cancel,path,Bool.false_eq_true,if_false] <;> rfl
 

@@ -75,7 +75,7 @@ theorem written (r : Site) (cap : Nat) (xs : List Write)
     (s t : PaidEmission.Output) (ts : List Tick)
     (ok : PaidEmission.Written r cap (output xs) s t ts) :
     t.pos = s.pos + (xs.map lengthOf).sum ∧
-    ∀ n x, xs[n]? = some x →
+    ∀ (n : Nat) (x : Write), xs[n]? = some x →
       ∃ (a b : PaidEmission.Output) (ys : List Tick), (positions s.pos xs)[n]? =
         some ⟨some x.field,x.key,a.pos,b.pos,.keep x.value⟩ ∧
         PaidEmission.Written r cap x.value a b ys := by
@@ -88,7 +88,8 @@ theorem written (r : Site) (cap : Nat) (xs : List Write)
     have pos : u.pos = s.pos + lengthOf x :=
       (Emission.measured (PaidEmission.content _ _ _ _ _ _ front)).2.1
     obtain ⟨last,each⟩ := ih u zs back
-    refine ⟨by simp [last,pos,Nat.add_assoc],?_⟩
+    refine ⟨?_,?_⟩
+    · rw [last,pos,List.map_cons,List.sum_cons,Nat.add_assoc]
     intro n y nth
     cases n with
     | zero =>

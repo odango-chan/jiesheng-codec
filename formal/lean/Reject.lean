@@ -17,26 +17,26 @@ def thenBad (good : Rel V) (left right : Bad V) : Bad V := fun s d b xs =>
 
 theorem next (a z : Action V) (good : Rel V) (left right : Bad V)
     (ha : Implements a good) (fa : Rejects a left) (fz : Rejects z right) :
-    Rejects (fun s => bind (a s) z) (thenBad good left right) := by
+    Rejects (fun s => Sequences.bind (a s) z) (thenBad good left right) := by
   intro s d b xs
   unfold Rejects at fa fz
   unfold Implements at ha
   simp only [thenBad,← fa,← fz,← ha]
   cases h : a s with
-  | fail => simp [bind]
+  | fail => simp [Sequences.bind]
   | ok t ys =>
     constructor
     · intro bad
       cases hz : z t with
-      | ok => simp [bind,hz,prepend] at bad
+      | ok => simp [Sequences.bind,hz,prepend] at bad
       | fail u v zs =>
-        simp only [bind,hz,prepend,Result.fail.injEq] at bad
+        simp only [Sequences.bind,hz,prepend,Result.fail.injEq] at bad
         obtain ⟨rfl,rfl,rfl⟩ := bad
         exact Or.inr ⟨t,ys,zs,rfl,hz,rfl⟩
     · rintro (no|⟨u,us,zs,first,second,rfl⟩)
       · contradiction
       · obtain ⟨rfl,rfl⟩ := Result.ok.inj first
-        simp [bind,second,prepend]
+        simp [Sequences.bind,second,prepend]
 
 def FirstDenied (lim : Vector) (b : Book) (a : Demand) (d : Dim) :=
   ∃ before after, order = before ++ d :: after ∧
@@ -99,16 +99,16 @@ theorem call (lim : Vector) (e : Event) (q n : Nat) (exactEnd : Bool)
     | some dim => simp [fit,eq_comm]
     | none =>
       cases answer : op (narrow s e q) with
-      | fail => simp [fit,eq_comm]
+      | fail => simp [fit] <;> grind
       | ok u ys =>
         by_cases valid : s.pos+n ≤ u.pos ∧ u.pos ≤ q ∧ u.cap = q
         · by_cases tail : exactEnd = true ∧ u.pos ≠ q
-          · simp [fit,valid,fault,Valid,tail.1,tail.2,eq_comm,and_assoc,and_comm,and_left_comm]
-          · rw [if_pos valid,if_neg tail]
-            simp [fit,fault,Valid,valid]
+          · simp only [if_pos valid,if_pos tail,fault,Valid,Result.fail.injEq,Result.ok.injEq]
             grind
-        · rw [if_neg valid]
-          simp [fit,fault,Valid,valid,eq_comm,and_assoc,and_comm,and_left_comm]
+          · simp only [if_pos valid,if_neg tail,fault,Valid,Result.ok.injEq]
+            grind
+        · simp only [if_neg valid,fault,Valid,Result.fail.injEq,Result.ok.injEq]
+          grind
   · simp [fit,eq_comm]
 
 def admittedCall (lim : Vector) (e : Event) (q n : Nat) (exactEnd : Bool)

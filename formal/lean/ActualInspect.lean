@@ -133,7 +133,6 @@ theorem failure (r : Rule) (lim : Vector) (wire : Bits) (xs : List Entry) (p cap
   refine ⟨b,x,reach,safe,miss,?_,?_,after⟩
   · unfold Free at paid
     simp only [inspectAt,read,paid,picked,selected,bad,recover,permit,diagnostic,if_pos pos]
-    cases permission (owner r).policy xs.length f h e err <;> rfl
   · intro id yes
     rw [permit] at yes
     exact syntax_only _ _ _ _ _ _ _ yes
@@ -158,13 +157,9 @@ theorem skip_fee (r : Rule) (lim : Vector) (s : Ledger) (i p : Nat)
     have eq : Prefixes.release s.book (price s e) = s.book :=
       Spend.unchanged _ _ (fun _ => ⟨rfl,rfl⟩)
     rw [record,r.same]
-    change (let out := RepeatCoverage.settle lim s ⟨p,zero,zero,r.tariff⟩ x
-            (out.1,match out.2 with
-            | .refused j dim => .error (End.refused j dim)
-            | .result (.error d) => .error (.invalid d)
-            | .result (.ok done) => .ok done.item)) = _
     simp only [RepeatCoverage.settle,advance,Prefixes.next]
-    cases test : scan lim s.book (price s e).demand order <;> rw [eq,test] <;> rfl
+    rw [eq]
+    cases scan lim s.book (price s e).demand order <;> rfl
 
 theorem handoff (r : Rule) (lim : Vector) (wire : Bits) (cap : Nat) (pending : Diagnosis.Fault)
     (k p q : Nat) (s t : Ledger) (xs : List Entry) (x : Entry)
@@ -184,12 +179,12 @@ theorem halted (r : Rule) (lim : Vector) (wire : Bits) (cap : Nat) (pending : Di
     inspect r lim wire cap pending (k+1) s p xs = (t,why) := by
   simp only [inspect,if_pos fit,ceiling,if_pos room,stop]
 
-def meta : Located.Site := ⟨0,0,0,[],[],0,none,none,none⟩
+def sampleMeta : Located.Site := ⟨0,0,0,[],[],0,none,none,none⟩
 
 def sample (s : RepeatCoverage.Sites)
     (flat : ∀ f, (s []).children f = none)
     (fee : ∀ i x, (s []).evidence i x = ItemHeaders.enter x.start) : Rule :=
-  ⟨s,[],flat,fun _ => 2,fun _ => meta,Dynamic.fee (.boundary 0),fee⟩
+  ⟨s,[],flat,fun _ => 2,fun _ => sampleMeta,Dynamic.fee (.boundary 0),fee⟩
 
 def wide := sample RepeatCoverage.wideSite (fun _ => rfl) (fun _ _ => rfl)
 def earlier : Diagnosis.Fault := ⟨9,0,99,[]⟩
