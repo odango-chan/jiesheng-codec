@@ -37,10 +37,10 @@ jobs:
           lscpu
           sha256sum Cargo.* *.toml uv.lock noxfile.py tools/rust_ci.sh tests/vectors/SHA256SUMS "$GITHUB_WORKSPACE/.github/workflows/rust-check.yml"
           cat tests/vectors/SHA256SUMS
-      - name: Verify locked tools and run the Rust session
-        run: bash tools/rust_ci.sh
-      - name: Check for drift
+      - name: Fingerprint the independently authored 01b inputs before implementation
         run: |
-          changes=$(git status --porcelain --untracked-files=all)
-          printf '%s\n' "$changes"
-          test -z "$changes"
+          find tests/vectors -name case.json -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/cases"
+          echo BEGIN_VECTORS
+          cat "$RUNNER_TEMP/cases"
+          echo END_VECTORS
+          sha256sum "$RUNNER_TEMP/cases"

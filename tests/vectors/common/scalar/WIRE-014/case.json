@@ -1,0 +1,166 @@
+{
+  "version": "1",
+  "id": "common/scalar/WIRE-014",
+  "revision": "1",
+  "operation": "primitive",
+  "basis": {
+    "protocol": "common",
+    "message": "scalar",
+    "use": "scalar.word",
+    "source": "https://github.com/odango-chan/jiesheng-codec/blob/ae60593f43b96acba889660555c86e6d321f46a3/docs/engineering/architecture/wire-primitives-design.md#L305",
+    "revision": "ae60593f43b96acba889660555c86e6d321f46a3",
+    "derivation": "An explicit start of 2^64 minus 1 plus one overflows before containment or indexing.",
+    "exclusions": [
+      "metering",
+      "layout",
+      "public projection"
+    ],
+    "mutation": null
+  },
+  "binding": {
+    "root": "scalar",
+    "direction": "encode",
+    "policy": "unsigned-msb-first-big-endian",
+    "costRevision": "1",
+    "extent": "8",
+    "unit": "bit",
+    "limits": {
+      "descriptor_bytes_scanned": "0",
+      "input_octets_consumed": "0",
+      "output_octets_written": "0",
+      "max_nesting_depth": "0",
+      "repeat_instances": "0",
+      "evaluation_steps": "0",
+      "cumulative_allocated_bytes": "0",
+      "peak_live_bytes": "0"
+    },
+    "schema": null,
+    "descriptor": null,
+    "scenario": null,
+    "metered": false
+  },
+  "input": {
+    "initial": {
+      "image": "5a",
+      "mask": "00",
+      "cursor": "0",
+      "end": "8",
+      "usage": {
+        "descriptor_bytes_scanned": "0",
+        "input_octets_consumed": "0",
+        "output_octets_written": "0",
+        "max_nesting_depth": "0",
+        "repeat_instances": "0",
+        "evaluation_steps": "0",
+        "cumulative_allocated_bytes": "0",
+        "peak_live_bytes": "0"
+      },
+      "holds": {
+        "descriptor_bytes_scanned": "0",
+        "input_octets_consumed": "0",
+        "output_octets_written": "0",
+        "max_nesting_depth": "0",
+        "repeat_instances": "0",
+        "evaluation_steps": "0",
+        "cumulative_allocated_bytes": "0",
+        "peak_live_bytes": "0"
+      },
+      "live": {
+        "descriptor_bytes_scanned": "0",
+        "input_octets_consumed": "0",
+        "output_octets_written": "0",
+        "max_nesting_depth": "0",
+        "repeat_instances": "0",
+        "evaluation_steps": "0",
+        "cumulative_allocated_bytes": "0",
+        "peak_live_bytes": "0"
+      },
+      "peaks": {
+        "descriptor_bytes_scanned": "0",
+        "input_octets_consumed": "0",
+        "output_octets_written": "0",
+        "max_nesting_depth": "0",
+        "repeat_instances": "0",
+        "evaluation_steps": "0",
+        "cumulative_allocated_bytes": "0",
+        "peak_live_bytes": "0"
+      }
+    },
+    "actions": [
+      {
+        "op": "write",
+        "start": "18446744073709551615",
+        "width": "1",
+        "value": "1",
+        "octet": null,
+        "bitNumberLSB": null,
+        "demand": null
+      }
+    ]
+  },
+  "expect": {
+    "error": {
+      "stage": "Encode",
+      "phase": "primitive",
+      "code": "ArithmeticOverflow",
+      "bit": "18446744073709551615",
+      "class": "arithmetic",
+      "owner": "scalar.word",
+      "path": [
+        "scalar",
+        "word"
+      ],
+      "rule": "WIRE-014",
+      "ordinal": "0",
+      "dimension": null,
+      "state": {
+        "image": "5a",
+        "mask": "00",
+        "cursor": "0",
+        "end": "8",
+        "usage": {
+          "descriptor_bytes_scanned": "0",
+          "input_octets_consumed": "0",
+          "output_octets_written": "0",
+          "max_nesting_depth": "0",
+          "repeat_instances": "0",
+          "evaluation_steps": "0",
+          "cumulative_allocated_bytes": "0",
+          "peak_live_bytes": "0"
+        },
+        "holds": {
+          "descriptor_bytes_scanned": "0",
+          "input_octets_consumed": "0",
+          "output_octets_written": "0",
+          "max_nesting_depth": "0",
+          "repeat_instances": "0",
+          "evaluation_steps": "0",
+          "cumulative_allocated_bytes": "0",
+          "peak_live_bytes": "0"
+        },
+        "live": {
+          "descriptor_bytes_scanned": "0",
+          "input_octets_consumed": "0",
+          "output_octets_written": "0",
+          "max_nesting_depth": "0",
+          "repeat_instances": "0",
+          "evaluation_steps": "0",
+          "cumulative_allocated_bytes": "0",
+          "peak_live_bytes": "0"
+        },
+        "peaks": {
+          "descriptor_bytes_scanned": "0",
+          "input_octets_consumed": "0",
+          "output_octets_written": "0",
+          "max_nesting_depth": "0",
+          "repeat_instances": "0",
+          "evaluation_steps": "0",
+          "cumulative_allocated_bytes": "0",
+          "peak_live_bytes": "0"
+        }
+      },
+      "published": false
+    }
+  },
+  "trace": []
+}
