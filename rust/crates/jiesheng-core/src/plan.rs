@@ -13,8 +13,8 @@ use crate::descriptor::{
 use crate::error::{Code, Phase};
 use crate::ir::{
     CheckOperand, CheckTest, CheckedIr, CheckedMessage, CheckedNode, ChoiceArm, ExitCheck,
-    GuardCondition, InlineChoiceSpec, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec,
-    PrimitiveType, SequenceTail, TableChoiceArm, TableChoiceSpec,
+    ExitCheckOp, GuardCondition, InlineChoiceSpec, OctetStringSpec, PrefixedOctetsSpec,
+    PrimitiveSpec, PrimitiveType, SequenceTail, TableChoiceArm, TableChoiceSpec,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -2651,6 +2651,7 @@ fn lower_checks(
         let mut receive = true;
         let mut kind = 0i32;
         let mut test = None;
+        let mut slots = Vec::new();
         for field in fields {
             match field.name.as_str() {
                 "ID" => match &field.value {
@@ -2712,7 +2713,19 @@ fn lower_checks(
                     }
                 },
                 "TEST_EXPR" => test = Some(&field.value),
-                "SLOT" | "A" | "B" | "PHYSICAL" => {
+                "SLOT" => match &field.value {
+                    DecodedValue::String(slot) => slots.push(slot.clone()),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            contract_message.full_name.clone(),
+                        ));
+                    }
+                },
+                "A" | "B" | "PHYSICAL" => {
                     return Err(plan_error(
                         artifact,
                         budget,
@@ -2732,7 +2745,7 @@ fn lower_checks(
                 }
             }
         }
-        if kind != 0 {
+        if kind != 0 && kind != 1 {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -2760,24 +2773,86 @@ fn lower_checks(
             ));
         }
         ids.push(id.clone());
-        let Some(test) = test else {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                contract_message.full_name.clone(),
-            ));
+        let path = format!("{}.CHECK[{id}]", contract_message.full_name);
+        let (op, references) = match kind {
+            0 => {
+                if !slots.is_empty() {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        path,
+                    ));
+                }
+                let Some(test) = test else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        path,
+                    ));
+                };
+                let (test, references) =
+                    parse_check_expr(artifact, budget, contract_message, test, scalar_fields)?;
+                (ExitCheckOp::Eq(test), references)
+            }
+            1 => {
+                if test.is_some() || slots.len() < 2 {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        path,
+                    ));
+                }
+                let mut fields = Vec::new();
+                for slot in &slots {
+                    let Some(field) = contract_message
+                        .fields
+                        .iter()
+                        .find(|field| short_field_name(&field.name) == slot.as_str())
+                    else {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            path,
+                        ));
+                    };
+                    if fields.contains(&field.id) {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            path,
+                        ));
+                    }
+                    fields.push(field.id);
+                }
+                (ExitCheckOp::AtMostOne(fields.clone()), fields.len() as u64)
+            }
+            _ => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    path,
+                ));
+            }
         };
-        let (test, references) =
-            parse_check_expr(artifact, budget, contract_message, test, scalar_fields)?;
         checks.push(ExitCheck {
-            id: id.clone(),
-            path: format!("{}.CHECK[{id}]", contract_message.full_name),
+            id,
+            path,
             send,
             receive,
             references,
-            test,
+            op,
         });
     }
     Ok(checks)

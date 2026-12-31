@@ -3481,3 +3481,113 @@ fn c2_exit_check_rejects_unsupported_shapes_at_load() {
         assert_eq!(error.code, expected);
     }
 }
+
+fn at_most_one_source() -> &'static str {
+    r#"syntax = "proto3";
+package patm;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".patm.AtMost" };
+message AtMost {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = {
+    ID: "at_most_one" KIND: AT_MOST_ONE SLOT: "extra" SLOT: "a"
+  };
+  uint32 flags = 1 [(codec.BITS) = 8];
+  optional uint32 extra = 2 [(codec.BITS) = 8, (codec.WHEN) = { SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } } RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } } }];
+  oneof body {
+    option (codec.CHOICE) = { BIT_OFFSET: 0 BIT_WIDTH: 4 };
+    uint32 a = 3 [(codec.CASE) = 10, (codec.BITS) = 8];
+    uint32 b = 4 [(codec.CASE) = 11, (codec.BITS) = 8];
+  }
+}
+"#
+}
+
+#[test]
+fn c2_at_most_one_presence_check_runs_at_exit_in_both_directions() {
+    let (bytes, plan) = authoring_plan(at_most_one_source());
+    let message = plan.contract.message("patm.AtMost").unwrap();
+    let (flags, extra, a) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0xAF], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(extra), None);
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAF
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 33);
+
+    let error = decode_plan(&plan, &[0x03, 0x00, 0xAF], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.path, "patm.AtMost.CHECK[at_most_one]");
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 42);
+
+    let mut pass = EncodeInput::new();
+    pass.insert(flags, Value::uint(8, 1).unwrap());
+    pass.insert(a, Value::uint(8, 0xAF).unwrap());
+    let encoded = encode_plan(&plan, &pass, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xAF]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 29);
+
+    let mut fail = EncodeInput::new();
+    fail.insert(flags, Value::uint(8, 3).unwrap());
+    fail.insert(extra, Value::uint(8, 0).unwrap());
+    fail.insert(a, Value::uint(8, 0xAF).unwrap());
+    let error = encode_plan(&plan, &fail, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.path, "patm.AtMost.CHECK[at_most_one]");
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 38);
+}
+
+#[test]
+fn c2_at_most_one_rejects_bad_slot_sets_at_load() {
+    let base = at_most_one_source();
+    let check = r#"option (codec.CHECK) = {
+    ID: "at_most_one" KIND: AT_MOST_ONE SLOT: "extra" SLOT: "a"
+  };"#;
+    let cases = [
+        (
+            base.replace(check, r#"option (codec.CHECK) = { ID: "at_most_one" KIND: AT_MOST_ONE SLOT: "extra" };"#),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(check, r#"option (codec.CHECK) = { ID: "at_most_one" KIND: AT_MOST_ONE SLOT: "extra" SLOT: "extra" };"#),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace(check, r#"option (codec.CHECK) = { ID: "at_most_one" KIND: AT_MOST_ONE SLOT: "extra" SLOT: "missing" };"#),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(check, r#"option (codec.CHECK) = { ID: "at_most_one" KIND: AT_MOST_ONE SLOT: "extra" SLOT: "a" TEST_EXPR: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } } };"#),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}

@@ -12,7 +12,7 @@
 use crate::budget::{Budget, Limits};
 use crate::call::{CallStart, CallState, EventSite};
 use crate::error::{Code, Diagnostic, Operation, Phase};
-use crate::ir::{CheckOperand, ExitCheck, PrimitiveType, SequenceTail};
+use crate::ir::{CheckOperand, ExitCheck, ExitCheckOp, PrimitiveType, SequenceTail};
 use crate::plan::{NodeId, PlanNode, ProfilePlan};
 use crate::value::{FieldId, FieldMap, Presence, Value};
 use crate::wire::{BitPos, Region, Scalar, with_root};
@@ -146,6 +146,14 @@ fn ruled_site<'p>(
         test_ordinal: None,
         phase: Phase::Execute,
     }
+}
+
+fn decode_check_present(field: FieldId, fields: &FieldMap) -> bool {
+    matches!(fields.get(field), Some(Presence::Present(_)))
+}
+
+fn encode_check_present(field: FieldId, values: &BTreeMap<FieldId, Value>) -> bool {
+    values.contains_key(&field)
 }
 
 fn check_site<'p>(plan: &'p ProfilePlan, check: &'p ExitCheck, event: u64) -> EventSite<'p> {
@@ -985,29 +993,47 @@ fn decode_node<'p, 'root>(
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }
-                let Some(left) = decode_check_operand(&check.test.left, fields) else {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::InvalidConditionState,
-                        Some(call.cursor_pos()),
-                    ));
-                };
-                let Some(right) = decode_check_operand(&check.test.right, fields) else {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::InvalidConditionState,
-                        Some(call.cursor_pos()),
-                    ));
-                };
-                if left != right {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::InvalidConditionState,
-                        Some(call.cursor_pos()),
-                    ));
+                match &check.op {
+                    ExitCheckOp::Eq(test) => {
+                        let Some(left) = decode_check_operand(&test.left, fields) else {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(call.cursor_pos()),
+                            ));
+                        };
+                        let Some(right) = decode_check_operand(&test.right, fields) else {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(call.cursor_pos()),
+                            ));
+                        };
+                        if left != right {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(call.cursor_pos()),
+                            ));
+                        }
+                    }
+                    ExitCheckOp::AtMostOne(slots) => {
+                        let present = slots
+                            .iter()
+                            .filter(|field| decode_check_present(**field, fields))
+                            .count();
+                        if present > 1 {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(call.cursor_pos()),
+                            ));
+                        }
+                    }
                 }
             }
             Ok(())
@@ -2110,29 +2136,47 @@ fn encode_node<'p, 'root>(
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }
-                let Some(left) = encode_check_operand(&check.test.left, values) else {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::InvalidConditionState,
-                        Some(BitOffset(*offset)),
-                    ));
-                };
-                let Some(right) = encode_check_operand(&check.test.right, values) else {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::InvalidConditionState,
-                        Some(BitOffset(*offset)),
-                    ));
-                };
-                if left != right {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::InvalidConditionState,
-                        Some(BitOffset(*offset)),
-                    ));
+                match &check.op {
+                    ExitCheckOp::Eq(test) => {
+                        let Some(left) = encode_check_operand(&test.left, values) else {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(BitOffset(*offset)),
+                            ));
+                        };
+                        let Some(right) = encode_check_operand(&test.right, values) else {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(BitOffset(*offset)),
+                            ));
+                        };
+                        if left != right {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(BitOffset(*offset)),
+                            ));
+                        }
+                    }
+                    ExitCheckOp::AtMostOne(slots) => {
+                        let present = slots
+                            .iter()
+                            .filter(|field| encode_check_present(**field, values))
+                            .count();
+                        if present > 1 {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(BitOffset(*offset)),
+                            ));
+                        }
+                    }
                 }
             }
             Ok(())
