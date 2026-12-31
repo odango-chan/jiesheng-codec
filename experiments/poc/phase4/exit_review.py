@@ -369,6 +369,7 @@ def audit(name, stats):
     plan = bind(ir)
     validate(ir, plan, core)
     projections(name, plan, stats)
+    reverse_options(name, plan)
     # Reject removal, duplication, redirection and inserted plan behavior.
     for edit in (lambda x: x["ops"].pop(), lambda x: x["ops"].append(x["ops"][0]),
                  lambda x: x.update(root=0)):
@@ -398,6 +399,300 @@ def audit(name, stats):
     (OUT / (name+"-trace.json")).write_text(json.dumps(result, indent=2)+"\n")
     return plan
 
+
+def reverse_options(name, plan):
+    # Read effective options from the plan itself, without consulting the
+    # saved source atoms. Reassemble field wrappers and row frames by site.
+    file, profile, types, tables, _, digest = source(name)
+    fields, expected, recovered, hints = {}, {}, {}, {}
+    for typ, m in types.items():
+        for f in m.field:
+            fields[typ+"."+f.name] = f
+        for j, check in enumerate(m.options.Extensions[c.CHECK]):
+            expected[f"{typ}!{j}"] = plain(check)
+        for union in m.oneof_decl:
+            if union.options.HasExtension(c.CHOICE):
+                expected[typ+":"+union.name] = plain(union.options.Extensions[c.CHOICE])
+    for t in profile.SET:
+        for j, r in enumerate(t.ROW):
+            expected[f"{t.NAME}/{j}:{r.ID}"] = dict(plain(r), ACTION=c.Row.Action.Name(r.ACTION))
+    seen = set()
+    for pc, inst, args in paths(plan):
+        tag, src, site = inst["op"], inst["source"], inst["site"]
+        if tag == "root":
+            assert args["root"] == profile.ROOT and args["sha256"] == digest
+        elif tag in ("guard","C3","C6"):
+            key = {"guard":"WHEN","C3":"FRAME","C6":"SEQUENCE_OF"}[tag]
+            if src in fields:
+                wrapper = hints.setdefault(site, {})
+                assert key not in wrapper
+                wrapper[key] = args
+            else:
+                assert tag == "C3" and "FRAME" not in recovered[src]
+                recovered[src]["FRAME"] = args
+        elif tag in ("C1","call"):
+            f = fields[src]
+            opts = deepcopy(args)
+            assert opts.pop("number") == f.number
+            assert opts.pop("presence") == f.proto3_optional
+            if f.proto3_optional:
+                msg = types[src.split(".")[0]]
+                assert opts.pop("synthetic") == msg.oneof_decl[f.oneof_index].name
+            if tag == "call":
+                assert "." + file.package + "." + opts.pop("target") == f.type_name
+            opts.update(hints.pop(site, {}))
+            assert opts == plain(f.options)
+            seen.add(src)
+        elif tag in ("case", "check", "C4"):
+            value = deepcopy(args)
+            if tag == "case":
+                assert src == f"{value.pop('table')}/{value.pop('ordinal')}:{value['ID']}"
+                del value["clause"]
+                if value["ACTION"] == "VALUE":
+                    child = pc + inst["next"][0]
+                    while plan["code"][child]["op"] in ("guard","C3","C6"):
+                        child += plan["code"][child]["next"][0]
+                    assert fields[plan["code"][child]["source"]].number == value["MEMBER"]
+            if src in recovered:
+                assert recovered[src] == value
+            recovered[src] = value
+    assert not hints and seen == set(fields) and expected == recovered
+
+
+def parameters(plan, op, source):
+    params, = [p for _, inst, p in paths(plan)
+               if inst["source"] == source and inst["op"] == op]
+    return params
+
+
+def policy(plan, name):
+    # Compile explicit site bindings for the finite recovery experiment.
+    rows = {}
+    for _, inst, r in paths(plan):
+        if inst["op"] != "case" or r["table"] != name or "KEY" not in r:
+            continue
+        frame = parameters(plan, "C3", inst["source"])
+        assert frame["PREFIX_BITS"] == 16
+        rows[r["KEY"][0]] = (r["ID"], r["LIMIT"], r["FIRST"], r.get("SKIP_ON_CHECK", []))
+    return rows
+
+
+def recovery(plan, stats):
+    # Project already framed PDI child occurrences. Positions below are
+    # relative to the start of the first PDI value. No parsing of PFCP bytes.
+    expected = {21: ("local_fteid", 1, True, ["family", "choose_dependency"]),
+                20: ("source", 1, True, [])}
+    actual = policy(plan, "pdi")
+    assert expected == actual
+    match = parameters(plan, "check", "Pdi!0")["TEST_EXPR"]["ARG"][0]["MATCH"]
+    assert match == {"PATH":"items[]", "TEST":{"PRESENT":"source"}, "CAP":1}
+    probes = {k: [v[0] for v in list(expected.values())[:j+1]]
+              for j, k in enumerate(expected)}
+    bad = (21, 5, "family")
+    good = (21, 1, "")
+    source = (20, 1, "")
+    cases = [
+        ([(19, [bad, good, source]), (10, [good, source])], "ok"),
+        ([(19, [bad, good, source]), (5, [good])], "missing"),
+        ([(13, [bad, good])], "frame"),
+        ([(14, [bad, source])], "ok"),
+        ([(10, [(21, 1, "short"), source])], "short"),
+        ([(10, [(21, 1, "foreign"), source])], "foreign"),
+        ([(18, [(21, 5, "family"), (21, 1, ""), (20, 1, "")])], "frame"),
+        ([(10, [source, good])], "ok"),
+        ([(11, [source, good])], "tail"),
+        ([(19, [good, bad, source])], "ok"),
+    ]
+
+    def project(groups, indexed):
+        rules = actual if indexed else expected
+        trace, staging = [], []
+        note = lambda site, op, **kw: trace.append(event(site, op, **kw))
+        def fail(site, reason):
+            note(site, "abort/"+reason)
+            return reason, [], trace
+        for parent, (end, items) in enumerate(groups):
+            scope = f"pdi[{parent}]"
+            note(scope, "enter", depth=1, alloc=1, live=1)
+            ranks, kept, pos = Counter(), [], 0
+            for seq, (key, size, error) in enumerate(items):
+                site = f"{scope}/{seq}@{pos}"
+                note(site, "attempt", repeats=1)
+                if end-pos < 4:
+                    return fail(site, "frame")
+                note(site, "type", read=2)
+                if indexed:
+                    names = list(rules)
+                    order = [rules[x][0] for x in names[:names.index(key)+1]]
+                else:
+                    order = probes[key]
+                for row in order:
+                    note(site, "probe/"+row)
+                note(site, "bound", read=2)
+                if size > end-pos-4:
+                    return fail(site, "frame")
+                name, cap, first, catch = rules[key]
+                ranks[key] += 1
+                if first and ranks[key] > cap:
+                    note(site, "skip/excess", read=size)
+                else:
+                    note(site, "stage/"+name, read=size, depth=1, live=1, alloc=1)
+                    if error and error not in catch:
+                        return fail(site, error)
+                    if error:
+                        note(site, "rollback/"+error, depth=-1, live=-1)
+                    else:
+                        kept.append(name)
+                        note(site, "keep", depth=-1, live=-1)
+                pos += 4+size
+                note(site, "advance/"+str(pos))
+            if pos != end:
+                return fail(scope, "tail")
+            note(scope, "require_source")
+            if (match["TEST"]["PRESENT"] if indexed else "source") not in kept:
+                return fail(scope, "missing")
+            staging.append(kept)
+            note(scope, "stage-parent", depth=-1, live=-1)
+        note("root", "publish")
+        return "ok", staging, trace
+
+    for groups, verdict in cases:
+        want, kept, oracle = project(groups, False)
+        got, output, trace = project(groups, True)
+        assert got == want == verdict and output == kept
+        assert bool(output) == (got == "ok")
+        if len(groups) == 2 and got == "ok":
+            assert output == [["source"], ["local_fteid", "source"]]
+        assert all(action != "publish" for _, action, _ in trace[:-1])
+        compare(oracle, trace, stats, replay=True)
+    return len(cases)
+
+
+def send(plan, stats):
+    # Bounded ID list after PDR ID. No automatic normalization of retained L.
+    rows = [r for _, inst, r in paths(plan) if inst["op"] == "case"
+            and inst["site"].endswith(".urr") and r["table"] == "association"]
+    assert [(r["ID"], r["ACTION"]) for r in rows] == [
+        ("remove_all","EMPTY"), ("identifier","VALUE")]
+    assert rows[0]["KEY"] == [0] and rows[1]["OTHERWISE"]
+    widths = [r["BITS"] for _, inst, r in paths(plan)
+              if inst["source"] == "Association.identifier" and inst["op"] == "C1"]
+    assert widths == [32,32]
+    cases = [([(0,None), (4,0)], None, "ok"),
+             ([(4,1), (0,None)], 1, "return"),
+             ([(4,1), (5,0)], None, "length"),
+             ([(0,0)], None, "payload"), ([(None,0)], None, "key"),
+             ([(4,None)], None, "payload")]
+    def project(items, faulty, indexed):
+        trace, staged = [], []
+        for i, (length, ident) in enumerate(items):
+            site = f"measure/{i}"
+            trace.append(event(site, "key"))
+            if length is None:
+                return "key", [], trace
+            trace.append(event(site, "inverse"))
+            unit = (length in rows[0]["KEY"]) if indexed else length == 0
+            if unit != (ident is None):
+                return "payload", [], trace
+            trace.append(event(site, "probe/remove_all"))
+            size = 0 if unit else (widths[0]//8 if indexed else 4)
+            trace.append(event(site, "assert-size"))
+            if size != length:
+                return "length", [], trace
+            staged.append(4+size)
+        for i, n in enumerate(staged):
+            trace.append(event(f"write/{i}", "private", write=n, alloc=n, live=n))
+            trace.append(event(f"write/{i}", "confirm"))
+            if i == faulty:
+                return "return", [], trace
+        trace.append(event("root", "publish"))
+        return "ok", staged, trace
+    for items, fault, expected in cases:
+        outcome, delivered, trace = project(items, fault, True)
+        ref, values, oracle = project(items, fault, False)
+        assert outcome == ref == expected
+        assert delivered == values == ([4,8] if expected == "ok" else [])
+        compare(oracle, trace, stats, replay=True)
+    return len(cases)
+
+
+def delegation(plan):
+    # Control only. Mutate a private FieldOptions copy and use a deterministic
+    # test interface. No PFCP type, provider, accepted payload or route added.
+    _, _, types, _, _, _ = source("session")
+    field = types["Vendor"].field[1]
+    assert field.name == "opaque" and not field.options.HasExtension(c.DELEGATE)
+    assert parameters(plan, "C3", "Vendor.opaque") == {"REST":True}
+    assert parameters(plan, "C1", "Vendor.enterprise_id")["BITS"] == 16
+    assert parameters(plan, "C3", "session/1:vendor_probe")["PREFIX_BITS"] == 16
+    assert not any(f.options.HasExtension(c.DELEGATE)
+                   for name in SOURCES for t in source(name)[2].values() for f in t.field)
+    options = deepcopy(field.options)
+    options.Extensions[c.DELEGATE] = "audit.echo@1"
+    contract = dict(binding="audit.echo@1", profile="session", value="octets",
+                    operations=["receive","measure","write"], exact=True, private=True,
+                    reserve=5, retention="bounded", errors="propagate")
+    def admit(binding):
+        if not binding or binding != contract or binding["binding"] != options.Extensions[c.DELEGATE]:
+            raise ValueError("required interface")
+        assert options.Extensions[c.FRAME].REST
+        return ("C10", deepcopy(binding))
+    for invalid in (None, dict(contract,binding="audit.echo@2"), dict(contract,private=False),
+                    dict(contract,operations=["receive"]), dict(contract,reserve=None)):
+        must_fail(lambda: admit(invalid))
+    _, bound = admit(contract)
+    def trial(op, length=5, available=5, budget=7, reported=3, used=2,
+              result="octets", ancestor=True, witness=3):
+        # One scalar work budget. One handoff, reserve before call. Length
+        # includes the enterprise number. Child results are supplied facts.
+        if length < 2 or length > available:
+            return ("frame",0,0,False,False)
+        size = length-2
+        if op == "write" and size != witness:
+            return ("measurement",0,0,False,False)
+        reserve = bound["reserve"]
+        if budget < 1 + reserve:
+            return ("budget",0,0,False,False)
+        if type(used) is not int or not 0 <= used <= reserve:
+            return ("accounting",1,1+reserve,True,False)
+        paid = 1+used
+        if result == "mapped":
+            return ("child",1,paid,False,False)
+        if result != bound["value"] or reported != size:
+            return ("contract",1,paid,False,False)
+        if not ancestor:
+            return ("rollback",1,paid,False,False)
+        return ("ok",1,paid,False,op != "measure")
+    cases = [
+        ({}, ("ok",1,3,False,True)),
+        (dict(length=2,reported=0), ("ok",1,3,False,True)),
+        (dict(length=1), ("frame",0,0,False,False)),
+        (dict(available=4), ("frame",0,0,False,False)),
+        (dict(budget=5), ("budget",0,0,False,False)),
+        (dict(budget=6), ("ok",1,3,False,True)),
+        (dict(reported=2), ("contract",1,3,False,False)),
+        (dict(reported=4), ("contract",1,3,False,False)),
+        (dict(result="bad"), ("contract",1,3,False,False)),
+        (dict(result="mapped"), ("child",1,3,False,False)),
+        (dict(ancestor=False), ("rollback",1,3,False,False)),
+        (dict(used=None), ("accounting",1,6,True,False)),
+        (dict(used=6), ("accounting",1,6,True,False)),
+    ]
+    for op in bound["operations"]:
+        for facts, expected in cases:
+            inputs = dict(facts)
+            if inputs.get("length") == 2:
+                inputs["witness"] = 0
+            assert trial(op, **inputs) == (*expected[:4], expected[4] and op != "measure")
+    assert trial("write", witness=4) == ("measurement",0,0,False,False)
+    return 5, len(cases)*3+1
+
 stats = Counter()
 plans = {name: audit(name, stats) for name in SOURCES}
 print("PFCP-TRACE", dict(stats))
+stats["receive_cases"] = recovery(plans["pdr"], stats)
+stats["send_cases"] = send(plans["update"], stats)
+stats["binding_rejections"], stats["interface_controls"] = delegation(plans["session"])
+assert stats["denied"] == stats["intervals"]
+print("PFCP-EXIT", dict(stats))
+(OUT / "exit.json").write_text(json.dumps(stats, indent=2)+"\n")
