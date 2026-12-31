@@ -400,7 +400,7 @@ def audit(name, stats):
     return plan
 
 
-def reverse_options(name, plan):
+def reverse_options(name, plan, inject=False):
     # Read effective options from the plan itself, without consulting the
     # saved source atoms. Reassemble field wrappers and row frames by site.
     file, profile, types, tables, _, digest = source(name)
@@ -428,8 +428,8 @@ def reverse_options(name, plan):
                 assert key not in wrapper
                 wrapper[key] = args
             else:
-                assert tag == "C3" and "FRAME" not in recovered[src]
-                recovered[src]["FRAME"] = args
+                assert tag == "C3" and "FRAME" not in recovered[src, site]
+                recovered[src, site]["FRAME"] = args
         elif tag in ("C1","call"):
             f = fields[src]
             opts = deepcopy(args)
@@ -453,10 +453,25 @@ def reverse_options(name, plan):
                     while plan["code"][child]["op"] in ("guard","C3","C6"):
                         child += plan["code"][child]["next"][0]
                     assert fields[plan["code"][child]["source"]].number == value["MEMBER"]
-            if src in recovered:
-                assert recovered[src] == value
-            recovered[src] = value
-    assert not hints and seen == set(fields) and expected == recovered
+            # A row definition may have more than one occurrence. Finish
+            # each occurrence's outer frame before comparing to the source.
+            assert (src, site) not in recovered
+            recovered[src, site] = value
+    assert not hints and seen == set(fields)
+    assert {src for src, _ in recovered} == set(expected)
+    for (src, site), value in recovered.items():
+        assert expected[src] == value, (src, site)
+    if name == "update" and not inject:
+        assert {site.rsplit(".", 1)[-1] for src, site in recovered
+                if src == "association/1:identifier"} == {"urr", "qer"}
+        for member in ("urr", "qer"):
+            damaged = deepcopy(plan)
+            n, = [i for i in damaged["code"] if i["source"] == "association/1:identifier"
+                  and i["op"] == "C3" and i["site"].endswith("." + member)]
+            # Isolate the mutation from shared pool entries.
+            damaged["pool"].append({"PREFIX_BITS":16})
+            n["arg"] = len(damaged["pool"])-1
+            must_fail(lambda: reverse_options(name, damaged, inject=True))
 
 
 def parameters(plan, op, source):
