@@ -1190,15 +1190,6 @@ fn lower_scalar_span_body(
         ));
     }
     let ignore_suffix = ignore_suffix.unwrap_or(false);
-    if !ignore_suffix {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            contract_field.full_name.clone(),
-        ));
-    }
     Ok((
         PrimitiveSpec {
             field: contract_field.id,

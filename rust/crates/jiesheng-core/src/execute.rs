@@ -353,7 +353,7 @@ fn decode_node<'p, 'root>(
             carrier,
             body,
             prefix_bits,
-            ignore_suffix: _,
+            ignore_suffix,
         } => {
             let carrier_site = field_site(plan, carrier, next_event(event));
             let carrier_start = call.cursor_pos();
@@ -409,12 +409,21 @@ fn decode_node<'p, 'root>(
             };
             if prefix > 1 {
                 let suffix_site = named_site(plan, &body.name, next_event(event));
-                match call.read_octets(frame, suffix_site, prefix - 1) {
-                    Ok(_ignored) => {}
-                    Err(diagnostic) => {
-                        let budget = call.budget();
-                        return Err(exec_error(&diagnostic, budget));
+                if *ignore_suffix {
+                    match call.read_octets(frame, suffix_site, prefix - 1) {
+                        Ok(_ignored) => {}
+                        Err(diagnostic) => {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
                     }
+                } else {
+                    return Err(fail(
+                        call,
+                        &suffix_site,
+                        Code::TrailingInput,
+                        Some(call.cursor_pos()),
+                    ));
                 }
             }
             let measured = prefix_bits

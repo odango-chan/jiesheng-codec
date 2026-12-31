@@ -2507,3 +2507,34 @@ message Bad {
         .unwrap_err();
     assert_eq!(error.code, Code::InvalidSource);
 }
+
+fn span_case_no_ignore_source() -> &'static str {
+    r#"syntax = "proto3";
+package psc2;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".psc2.SpanCase" };
+message SpanCase {
+  option (codec.SEQUENCE) = true;
+  optional uint32 n = 1 [(codec.BITS) = 8, (codec.DERIVE).MEASURE_OCTETS = "body"];
+  uint32 body = 2 [(codec.BITS) = 8, (codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+"#
+}
+
+#[test]
+fn span_case_without_ignore_suffix_rejects_tail_before_assertion() {
+    let (bytes, plan) = authoring_plan(span_case_no_ignore_source());
+    let message = plan.contract.message("psc2.SpanCase").unwrap();
+    let body = message.fields[1].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x02, 0x01, 0x07], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let error = decode_plan(&plan, &[0x02, 0x02, 0x07, 0xFF], limits).unwrap_err();
+    assert_eq!(error.code, Code::TrailingInput);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 29);
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::uint(8, 7).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x01, 0x07]);
+}
