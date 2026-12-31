@@ -2,6 +2,30 @@
 
 **PROPOSED · Owner review / 待评审** · #33 · [Plan](../formal-verification.md#assurance-layers) · [方案](../formal-verification.zh-CN.md#assurance-layers) · [Contracts](../../../design/schema/semantic-contracts.md#constructor-lift) · [合同](../../../design/schema/semantic-contracts.zh-CN.md#constructor-lift)
 
+## Joint author edition · 联合作者稿
+
+[Rebuild](../../../validation/nas/nas-schema-mapping.md#joint-nas) · [重建](../../../validation/nas/nas-schema-mapping.zh-CN.md#joint-nas) · [Expansion](../../../design/schema/semantic-contracts.md#expansion-domain) · [展开](../../../design/schema/semantic-contracts.zh-CN.md#expansion-domain)
+
+- A2-COMMON-004 / A5-COMMON-001 · Fix v8 bindings and absence. Reconstruct the meaning under each owner. Reject an M+O collision even when protoc accepts it. Finite descriptor evidence only. / 固定 v8 绑定和缺席，按宿主还原意义。即使 protoc 接受也拒绝 M+O 冲突。仅有有限描述符证据。
+- A3-COMMON-001 / A4-NAS-001 / A4-COMMON-008 · Recheck SEND as a local exit, each changed domain independently and every restricted alternative. Equal length does not authorize a different identity. Actual instance conformance remains open. / 复查局部退出 SEND，各变化域和受限分支独立核对。等长不授权另一身份。实际实例符合性待查。
+- A6-COMMON-003 / A7-COMMON-011 / A8-COMMON-004 · Compare traces before optimizing away defaults or indexing tests. Keep first unpaid event, scope and all caller observations. Generated classes alone leave these obligations open. / 消除缺省或索引测试前比较轨迹。保持首个拒付、作用域和所有调用方观察。仅有生成类不能关闭这些义务。
+
+- A4-COMMON-008 / A5-COMMON-001 / A6-COMMON-003 / A8-COMMON-004 · Review delta from 5b69e58. Verify each root closure separately. Preserve the zero equivalence class only for ImplicitAssertion. Check strict UTF-8 octets, selected failure sites and ComponentsTest ordinals at each cut. These checks leave proof and production behavior open. / 自 5b69e58 的复核修订。逐根验证闭包。仅对 ImplicitAssertion 保持零等价类。每次截断均核验严格 UTF-8 八位组、选定失败位置及 ComponentsTest 序号。证明和生产行为仍待核对。
+
+## #6 · RC1 applicability / RC1 适用性
+
+[Matrix](../../../design/generic-codec/grammar-coverage.md#support) · [矩阵](../../../design/generic-codec/grammar-coverage.zh-CN.md#support) · [A2–A8](../../../design/schema/language-implementation-proof.md) · [影响](../../../design/schema/language-implementation-proof.zh-CN.md)
+
+- A2-COMMON-001…004 and A5-COMMON-001…006 apply to the pinned RC1 vocabulary. Earlier option fixtures establish only unchanged observations. Recheck defaults, group order, table resolution, aliases and absence. / 固定 RC1 词汇后，旧选项实验仅支持未变观察。重查默认、组顺序、表解析、别名与缺席。
+- A3-COMMON-001…018 retain their guards. Instantiate 003–010, 014–017 with ordered ownership, exit checks and physical rank. Revisit 011–012 and A6-COMMON-001…009 for changed rejection or charge prefixes. The four-bit short read, malformed first alias and extra lookup still distinguish schedules. / 保留原前提。按有序归属、退出检查和物理序位实例化，拒绝或计费前缀变化须复核。四位短读、首别名畸形和额外查表仍可区分调度。
+- A4-COMMON-006 requires joint coverage. A4-NAS, A7 and A8 stay open at the original scope. No new primary claim, reassignment, transfer of proof or change to T/F, Lean assumptions, counterexamples or failures. / 联合覆盖仍待核验。实例、实现和交付维持原范围。无新主号、改派、证明迁移或历史证据变更。
+
+**R1–R3 · OPEN / 待证** · [Obligations](../../../design/schema/language-implementation-proof.md#rc1-recheck) · [义务](../../../design/schema/language-implementation-proof.zh-CN.md#rc1-recheck) · [Controls](../../../design/generic-codec/grammar-coverage.md#rc1-regressions) · [反例](../../../design/generic-codec/grammar-coverage.zh-CN.md#rc1-regressions)
+
+- R1 · A2-COMMON-001, A3-COMMON-005, A6-COMMON-001. Recheck A5-COMMON-003 for retained key presence, singleton inverse and receive-only exclusion. / 复查保留键存在性、单值逆映射与仅接收排除。
+- R2 · A3-COMMON-012, A3-COMMON-016, A6-COMMON-004, A6-COMMON-008. Compare original row prefixes with specialized lookup at every budget cut in both directions. / 双向逐预算截点核对原行前缀与特化查询。
+- R3 · A3-COMMON-006, A3-COMMON-008, A5-COMMON-006, A6-COMMON-005, A6-COMMON-007. Check cross-item windows, bounded handoff and failure at both owners. / 核验跨项窗口、受界移交及两类所有者的失败路径。
+
 <a id="assurance-map"></a>
 ## A0–A8 · Current propositions / 当前命题
 

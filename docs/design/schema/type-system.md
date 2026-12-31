@@ -1,162 +1,50 @@
-# Type system
+# RC1 · Values and representations
 
-Define candidate object semantics, wire semantics and composition contracts for eight core types. Examples specify expected outcomes, not executed Codec tests. Definitions are not frozen.
+[Options](language-design.md) · [Frames](encoding-rules.md) · [Contracts §§1,4](semantic-contracts.md) · PROPOSED
 
-## 1. Primitive types: presence and strings
+A legal value must fit the PB host, the logical domain and the wire capacity. Load rejects inconsistent declarations. Encode checks before publishing. Decode checks after acquiring the owned bits. Width w counts bits. SIZE uses the unit of the value. FIXED selects a singleton. RANGE is inclusive with at least one endpoint. Missing bounds use the domain limits, 0 and 2⁶⁴−1 for sizes. A missing SIZE adds no bound. A bound does not allocate space or prove reachability.
 
-Object presence, abstract value and wire presence are separate decisions. Ordinary proto3 scalars cannot distinguish unset from default; use optional, oneof or presence-bearing message fields when required. The contract determines whether a mandatory default is encodable; false or zero never implies absence.
-
-| Type | Object representation | Abstract constraint | Wire encoding |
-|---|---|---|---|
-| BOOLEAN | bool | VALUE | Explicit 0/1 mapping and width |
-| Fixed BIT STRING | bytes | SIZE (bits) | Logical bits only, no implicit padding |
-| Variable BIT STRING | bytes and logical bit count | SIZE (bits) | Explicit length source or determinate boundary |
-| OCTET STRING | bytes | SIZE (octets) | Fixed width, explicit length or bounded remainder |
-
-The candidate variable bit-string object contains bytes data and uint64 bit_length. bit_length is object metadata, not automatically a wire field. Require data length equal to ceil(bit_length/8) and zero unused low bits. Zero length is allowed only when constraints permit it; an empty object differs from an absent field. Decode derives logical bit count from protocol length or boundary, never trailing zeros.
-
-| Expected vector | Decision |
-|---|---|
-| BOOLEAN false, 1 bit | 0 |
-| BOOLEAN true, 1 bit | 1 |
-| BIT STRING data=A0, bit_length=3 | 101 |
-| BIT STRING data=A0, bit_length=5 | 10100 |
-| BIT STRING data=A1, bit_length=3 | Reject nonzero padding |
-| BIT STRING empty data, bit_length=0 | Valid if SIZE permits |
-| OCTET STRING SIZE=16, actual 15 octets | Reject |
-| OCTET STRING SIZE=16, actual 16 octets | Valid, no automatic length prefix |
-
-Load rejects variable fields without a determinate consumption extent. Decode must not cross parent boundaries; Encode checks logical length, object length and constraints. LENGTH must specify unit, coverage and source; SIZE does not generate LENGTH. These are candidate semantics and expected vectors, not executed runtime checks.
-
-## 2. Primitive types: enums and integers
-
-Open Protobuf enums permit undeclared int32 object values, but this does not make unknown NAS wire codes valid enum object values. See [Protobuf Enum Behavior](https://protobuf.dev/programming-guides/enum/).
-
-| Case | Candidate handling |
-|---|---|
-| Known wire code | Recover the object enum using explicit mapping |
-| Missing WIRE_VALUE | Load rejects encodable members; explicitly exclude object-only placeholders |
-| Duplicate wire code or object number | Load rejects in the minimal subset to avoid inverse ambiguity |
-| Unknown wire code | Apply explicit protocol receive rules; never implicitly map to zero |
-| Lossless unknown preservation | Use an explicit raw numeric branch or integer object representation; never cast directly to enum |
-| Mapping exceeds width | Load rejects |
-
-If object number 1 maps to wire 5, unknown wire 1 cannot be stored directly as object number 1: re-encoding would produce 5. REJECT_UNKNOWN=false is insufficient to define preservation. The current fixture checks only the reject-policy declaration. Define unknown policy and object representation explicitly rather than relying on Protobuf open enums.
-
-Integer encoding is independent of Protobuf serialization. The candidate fixed-width subset supports unsigned binary and two's complement; signed representation must be explicit, not inferred from sint32 ZigZag. For width w, the unsigned domain is [0, 2^w−1], and the two's complement domain is [−2^(w−1), 2^(w−1)−1]. Load checks width 1–64, native object capacity, endpoint presence and order, and containment of the constraint domain in the encoding domain. Arbitrary precision is outside this subset.
-
-| Example | Expected |
-|---|---|
-| Unsigned 3 bits, value 7 | 111 |
-| Unsigned 3 bits, value 8 | Encode rejects |
-| Two's complement 4 bits, value −3 | 1101 |
-| Two's complement 4 bits, value −9 | Encode rejects |
-| Unsigned 3 bits, RANGE 0–8 | Load rejects |
-
-These are candidate contracts and expected vectors, not executed runtime tests. Preserve NAS-specific receive handling of reserved values; transmit and receive rules may differ.
-
-## 3. Composite types
-
-| Type | Execution rule | Load check |
+| Type | Host and interpretation | Boundary |
 |---|---|---|
-| SEQUENCE | Execute ordered members in declaration order; consume conditional members only when true | Dependencies available before use; determinate boundaries |
-| SEQUENCE_OF | Repeat elements using explicit Count or local end boundary | Unambiguous termination; progress for uncounted loops |
-| CHOICE | Read selector within local bounds and execute the unique matching branch | Unique representable CASE, available selector, explicit consumption ownership |
+| BOOLEAN | bool, BITS 1. false ↔ 0, true ↔ 1. Optional BOOLEAN.VALUE restricts both ways. | VALUE false rejects 1. |
+| INTEGER | uint32/64 use unsigned binary. int32/64 and sint32/64 require SIGNED_VALUE or SIGNED_RANGE, selecting two’s complement. BITS 1…host width. | Four bits encode −3 as 1101. −9 fails. Three unsigned bits with MAX 8 fail Load. |
+| ENUMERATED | Declared enum with ENUMERATED.REJECT_UNKNOWN true. BITS 1…64. Bijection between unique PB numbers and explicitly assigned fitting WIRE_VALUE codes. | Object 1 → code 5. Reject unmapped code 1 and unknown PB numbers. |
+| BIT STRING | BIT_STRING with SIZE.FIXED n on bytes. Variable length uses codec.BitValue with bit_length n and bytes data, plus a bounded extent. | A0 at n=3 emits 101. A1 fails padding. |
+| OCTET STRING | bytes with OCTET_STRING. SIZE counts octets. Fixed or independently framed. Opaque content stays exact. | Empty is valid at FIXED 0. Odd bit remainder fails. |
+| SEQUENCE | Message product in source order, including each real oneof as one position. Empty marked messages are singleton values, lowering to empty C2 with identity, scope and checks. | A higher tag can precede a lower one. No implicit padding. |
+| SEQUENCE OF | repeated T with SEQUENCE_OF. Element constraints apply per item. SIZE counts active projected values. | COUNT 1 may keep zero after authorized skip. SIZE.RANGE.MIN 1 then fails. |
+| CHOICE | Real oneof with CHOICE. Tagged sum, including a selected default. Explicit EMPTY row retains a separate key. | Neither an unset required group nor an unexpected payload for EMPTY is legal. |
 
-SEQUENCE declaration order is independent of Protobuf field numbers. NAS optional tagged IE dispatch order is defined by the NAS profile, not forced into declaration order. An unresolved condition is not false. Children cannot cross parent boundaries.
+For unsigned integers the domain is [0,2ʷ−1]. For signed use [−2^(w−1),2^(w−1)−1]. Send x modulo 2ʷ only after checking. When the top bit is set subtract 2ʷ on signed receive. INTEGER selects exactly one matching singleton or range. Unsigned without INTEGER uses the entire width. Reserved codes require explicit DENY, EMPTY, receive-only or raw rows where a distinction is needed. REJECT_UNKNOWN false alone cannot express preservation. Store exactly ceil(n/8) bytes for a bit string, MSB first with unused low bits zero. The count member is object metadata.
 
-SEQUENCE_OF SIZE constrains element count and does not generate Count. Count prefixes, field references, fixed counts and bounded end are candidate termination sources. Zero count executes no elements. When both count and length bounds exist, satisfy both; exhaustion cannot silently accept a short count. Zero-width elements are permitted only with finite resource-bounded counts. Remainder loops must make positive progress on every iteration.
+## Field fragments
 
-CHOICE selectors may come from previously parsed fields or bounded lookahead. Lookahead consumes no bits; the branch consumes the shared selector field. An independent selector prefix is consumed by the outer structure, not again by the branch. Encode checks agreement between selected object branch and selector. Unknown branches follow explicit protocol rules; never guess or skip an indeterminate width.
+```protobuf
+bool f = 1 [(codec.BITS)=1, (codec.BOOLEAN).VALUE=false];
+sint32 i = 2 [(codec.BITS)=4, (codec.INTEGER).SIGNED_RANGE={MIN:-8 MAX:7}];
+bytes b = 3 [(codec.BIT_STRING).SIZE.FIXED=3];
+codec.BitValue v = 4 [(codec.BIT_STRING).SIZE.RANGE={MAX:31},
+                      (codec.FRAME)={PREFIX_BITS:8 UNIT:BITS}];
+bytes o = 5 [(codec.OCTET_STRING).SIZE.FIXED=0];
+repeated uint32 xs = 6 [(codec.BITS)=8, (codec.SEQUENCE_OF).COUNT.FIXED=2];
+```
 
-| Candidate vector | Expected |
-|---|---|
-| SEQUENCE: field numbers 10, 2; values A, B, four bits each | AB, declaration order |
-| Count=0, empty list | Valid if SIZE permits |
-| Count=2, only one complete element | Decode rejects |
-| Count=1, object list has two elements | Encode rejects explicit count disagreement |
-| Bounded list element consumes no bits | Load rejects non-progress loop |
-| CHOICE lookahead low three bits=1, CASE=1 | Select branch, consume once |
-| Object CASE=2, explicit selector=1 | Encode rejects |
-| Unknown CASE without determinate boundary | No guessing branch width |
+See [enum and inline choice](../generic-codec/fixtures/layered/nas/core_examples.proto) and [nested sequences](../generic-codec/fixtures/layered/packet.proto). The older library fixtures are declaration fragments without a Profile root. The eight names distinguish domains or composition. Length, presence, an external call and a nullary case add no new payload domain.
 
-These are candidate execution contracts, not runtime test results. All eight core types now have initial semantic refinements. Next reconcile option declarations with contracts and unify the NAS profile. This does not establish full NAS expressiveness.
+## Presence at the PB boundary
 
-## 4. Reusable type library
+An unguarded implicit scalar supplies its value even when zero. A required message or optional input needs presence. Synthetic optional oneofs only carry presence. A true arm is present even with zero, empty bytes or an empty message. Guarded singular inputs require observable presence. A repeated container cannot distinguish absent from active empty. Use an optional wrapper or an independent flag when that observation matters. On inactive lists require zero supplied items. On active lists apply SIZE even at zero. Preserve the guard or wrapper in X.
 
-The library belongs to the author reuse layer and adds no core constructors. See [bits.proto](../generic-codec/fixtures/layered/common/bits.proto) for candidate Bit1–Bit8 definitions. Authors may define any supported width without mandatory predefined types.
+A native DERIVE field is Checked unless OUTPUT_ONLY. Checked needs explicit presence and compares a supplied zero. OutputOnly reads no caller value. Do not silently discard writable fields. See [§4.4.1](semantic-contracts.md#value-bridge) and the [638 cases](../../validation/nas/nas-schema-mapping.md#pb-scalar-presence).
 
-| Type | Abstract semantics | Example |
-|---|---|---|
-| Boolean | Boolean value | true |
-| Bit3 | Three-bit string | 101 |
-| UInt3 | Unsigned integer | 5 |
-| Octets16 | Fixed octet string | 16 octets |
-| Spare4 | Protocol spare bits | NAS profile-defined |
+An [EMPTY singleton](semantic-contracts.md#unit-send) is represented by a separate key together with an unset group. For a required optional uint32 key, absence fails and explicit zero can select the singleton. A selected payload, even zero, conflicts with that row. Implicit scalars retain the default rules above.
 
-Candidate fixed BIT STRING object representation: N logical bits occupy ceil(N/8) bytes, MSB-first and left aligned, with zero unused low bits in the last byte. Bit3 value 101 is A0, not 05. Only three logical bits are written to the wire, without object padding. Reject incorrect object length or nonzero padding. Variable-length strings require an independent logical length; byte length is insufficient. This object contract awaits review; CI checks declarations only, not codec execution.
+## Typed constraints at a use
 
-## 5. Declaration checks and coverage
+[Batch](../../../experiments/poc/nas-rc1/study.proto) gives two lists of 1–8 values. Each token has 16 octets, each word 16 bits. The eight-bit count owns a physical prefix. Without a string kind or an unambiguous library binding, bare bytes has no wire domain. A fixed bool uses BOOLEAN.VALUE. Boolean in the study is a named singleton with a PB .value access, no extra wire wrapper. Reuse that wrapper only if this restriction and PB presence are wanted.
 
-[CI 52438361936](https://github.com/odango-chan/jiesheng-codec/actions/runs/52438361936) checks Bit1–Bit8; [CI 52438483582](https://github.com/odango-chan/jiesheng-codec/actions/runs/52438483582) checks the unified eight-type [examples](../generic-codec/fixtures/layered/nas/core_examples.proto). Both passed compilation and descriptor checks, not runtime correctness.
+NAS SEND specializes WITH COMPONENTS on a message use. A row is a conjunction, rows are alternatives, no rows add no test. Resolve immediate members only. Require observable singular presence for present/absent, an enum plus an assigned number for selector/code, a bool for clear (false), bytes or repeated for member (octets or items), inclusive min_size/max_size and a nonempty byte value for first_octet (0–255). Require a test, paired parameters, compatible hosts, unique paths within each predicate and a satisfiable intersection. Check the active outgoing child before publication. Preserve its input and the original receive relation. This is a scoped send refinement. A nine-octet EUI-64 cannot satisfy the IMEISV use even if a forged selector says 5.
 
-| Type | Checked declaration | Open contract |
-|---|---|---|
-| BOOLEAN | Explicit false presence | Wire mapping and absent objects |
-| INTEGER | Unsigned range | Signed encoding, range/width compatibility |
-| ENUMERATED | Explicit mapping | Unknown values, duplicate or missing mappings |
-| BIT_STRING | Fixed SIZE | Variable logical length, bit order |
-| OCTET_STRING | Fixed SIZE | Variable length and boundaries |
-| SEQUENCE | Explicit declaration | Order, conditions and boundary composition |
-| SEQUENCE_OF | Count prefix | Termination, progress, count consistency |
-| CHOICE | Selector and CASE | Selector availability, unknown branches, consumption ownership |
+**NAS adapter.** Apply §4.4.1 ImplicitAssertion to EPD, MESSAGE_CODE, PLAIN and SPARE and to implicit uint32 value_source "derived" carriers with a unique count or length binding. For an optional derived field use Checked. An incoming value remains observable. Clear a stale nonzero assertion before requesting recomputation. Keep every ordinary input unchanged. A supplied 0 on an optional field asserts zero. Binding an implicit field where that distinction is required is an error.
 
-Enum example: object number 0 maps to wire 000; object number 1 maps to WIRE_VALUE 5, or 101 (3 bits). Object numbers do not determine wire codes. Load must distinguish absent mappings from explicit zero. Unknown values require protocol-defined handling; do not reject all reserved values by default.
-
-Fixed Bit3 examples: A0, E0 and 00 are valid; A1 (nonzero padding), 05 (not left aligned) and A000 (wrong length) are invalid. These are expected results under the candidate object contract, not executed Codec tests.
-
-Close these contracts before adding core types. Prioritize enum unknown values and signed integers, then lengths and boundaries, selectors and the NAS profile.
-
-## 6. Option consistency review
-
-Compare the current [options.proto](../generic-codec/fixtures/layered/core/options.proto) against Sections 1–3. Passing CI establishes compilation of existing declarations, not expressibility of open contracts.
-
-![Core option coverage](../../assets/schema/core-option-coverage.svg)
-
-| Type | Declared | Open contract |
-|---|---|---|
-| BOOLEAN | VALUE + BITS | Presence and mapping |
-| INTEGER | VALUE / RANGE + BITS | Explicit signed representation |
-| ENUMERATED | WIRE_VALUE / REJECT_UNKNOWN | Unknown-value policy |
-| BIT_STRING | SIZE | Variable bit-count binding |
-| OCTET_STRING | SIZE | LENGTH / BOUNDARY |
-| SEQUENCE | SEQUENCE | Conditions and local bounds |
-| SEQUENCE_OF | SIZE / COUNT / END | Independent length bound |
-| CHOICE | BIT_OFFSET / BIT_WIDTH / CASE | Source and consumption ownership |
-
-Remediation principles:
-
-1. Keep the eight core types; add no parallel constructors.
-2. Add an independent integer representation parameter; do not infer wire two's complement from a Protobuf scalar.
-3. REJECT_UNKNOWN alone is insufficient. Distinguish rejection, protocol mapping and explicit raw representation; the latter two require object contracts.
-4. Keep LENGTH and BOUNDARY independent of the SEQUENCE_OF termination oneof so count and length constraints can coexist.
-5. Distinguish CHOICE field reference, independent prefix and bounded lookahead; specify consumption ownership and avoid duplicate CASE declarations.
-6. Distinguish explicit zero from absent BITS, WIRE_VALUE and CASE using descriptor presence; zero width is invalid. END=false and SEQUENCE=false are not valid enabling declarations.
-
-These are expressibility gaps, not established Codec defects. Revise candidate options and positive/negative CI fixtures before the NAS profile. Do not change production code or freeze definitions.
-
-## 7. Proof obligation index
-
-| Type | Obligation |
-|---|---|
-| BOOLEAN | T-Bool: presence and value mapping |
-| INTEGER | T-Int: encoding domain, value domain and mapping |
-| ENUMERATED | T-Enum: explicit mapping and unknown values |
-| BIT_STRING | T-Bits: logical bit count and padding |
-| OCTET_STRING | T-Octets: length and bounds |
-| SEQUENCE | T-Seq: order, conditions and bound composition |
-| SEQUENCE_OF | T-List: count, termination and progress |
-| CHOICE | T-Choice: unique selection and consumption ownership |
-
-Obligations remain open. NAS expressiveness also requires independent protocol mappings and transmit/receive equivalence evidence.
-
+The only string adapter in this edition is explicit COMPONENT utf8 true on a singular string. Project Unicode scalar sequences to OCTET STRING using shortest-form UTF-8, no normalization or BOM insertion. Invert strictly after a bounded C1 read, preserving all valid scalars including an initial BOM. Reject missing, false, incompatible or duplicate adapters at Load. Reject invalid, surrogate, overlong, incomplete or out-of-range sequences as value failures. Measure encoded octets before writing. Precharge input visits and bounded output storage before conversion. Publish nothing on failure.

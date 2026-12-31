@@ -1,340 +1,121 @@
-# Schema language design
-
-[Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A2-COMMON-001 · A2-COMMON-002 · A2-COMMON-003 · A2-COMMON-004
-
-Define naming, ASN.1 mapping, Protobuf representation and author extensibility. See [Type system](type-system.md) for execution contracts and [Language–Rust–formal assurance correspondence](language-implementation-proof.md) for the mapping into implementation and proof obligations. Original section identifiers are retained during migration.
+# Language V1 RC1 · Writing a Schema
 
 <a id="language-v1-convergence"></a>
-## 0. Language V1 convergence and scope
+**PROPOSED · #6.** Write proto3 values and attach typed options. A field number identifies a member. The bits on the wire follow the declaration and its framing rules. One descriptor closure describes one Profile. Load, Decode and Encode remain the public operations.
 
-The Language must express the declared protocol requirement domain without ambiguity. It must provide composable semantics and deterministic compilation. A correct explicit declaration is sufficient. A shorter equivalent spelling is an authoring improvement, not a Language acceptance condition.
+## Start with one byte
 
-Classify findings as expressiveness gaps, generic semantic/compilation defects, protocol-profile defects, or authoring-only improvements. Resolve the in-scope correctness blockers or state justified support exclusions. Defer authoring-only changes. Keep syntax counts, declaration counts, semantic coverage and physical plan size separate.
-
-Review the complete Language, Type System, Encoding Rules, Semantic Contracts, Compilation Design and Runtime contracts before requesting V1 freeze. NAS evidence supports NAS-scoped adequacy; other protocol claims require their own evidence. Freeze requires independent overall review and explicit Owner acceptance. Reopen frozen syntax or semantics only for an evidenced expressiveness gap or semantic counterexample. See [A0 evidence and A1–A8 claims](../../verification/formal/formal-verification.md#assurance-layers). See [how A4 witnesses expressiveness](../../verification/formal/formal-verification.md#language-adequacy).
-
-## 1. Option naming and scope
-
-Candidate convention: uppercase protocol options and framing names (BITS, M, C, O, TLV, LV_E); snake_case business fields. With definitions in package nas and messages in nas or a child package, prefer unqualified names after explicit import, e.g. `(BITS)` and `(M).TLV`. Other packages use qualified names. No custom syntax sugar.
-
-CI verified: protoc 3.21.12; uppercase BITS and M.TLV; qualified/unqualified descriptor byte equality in nas and nas.fivegmm; unrelated package rejection. [CI evidence](https://github.com/odango-chan/jiesheng-codec/actions/runs/52433002744).
-
-This result covers only the minimal POC, not the complete option catalog or editor semantic highlighting.
-
-## 2. Fundamental semantics and ASN.1 mapping
-
-Use ITU-T X.680 terminology for abstract types. Protobuf supplies object structure and language bindings. Type options supply semantics absent from native constructs. The protocol profile interprets encoding parameters. Naming alignment does not imply BER or PER encoding.
-
-| ASN.1 type | Protobuf representation | Candidate type option | Encoding parameter examples |
-|---|---|---|---|
-| BOOLEAN | bool | BOOLEAN | BITS |
-| INTEGER | uint32 / int32 / uint64 | INTEGER | BITS, range |
-| ENUMERATED | enum | ENUMERATED | BITS, numeric mapping |
-| BIT STRING | bytes | BIT_STRING | SIZE, bit order |
-| OCTET STRING | bytes | OCTET_STRING | SIZE |
-| NULL | empty message | NULL | profile-defined |
-| SEQUENCE | message | SEQUENCE | DECLARATION_ORDER |
-| SEQUENCE OF | repeated | SEQUENCE_OF | COUNT, BOUNDARY |
-| CHOICE | oneof | CHOICE | SELECTOR, CASE |
-| SET | message | SET | pending |
-| SET OF | repeated | SET_OF | pending |
-
-NULL, SET and SET_OF are terminology reservations, not current support commitments. Tagged optional NAS fields are not automatically ASN.1 SET. SIZE constrains abstract value size; it is not a wire LENGTH prefix. OPTIONAL, DEFAULT and M/C/O describe distinct abstract presence, default and protocol occurrence semantics. CONDITION, DELEGATE, BOUNDARY and T/L/V are encoding or protocol extensions, not ASN.1 basic types.
-
-The existing [compilation fixture](../generic-codec/fixtures/nas_options.proto) remains evidence for the previous syntax. The revised naming has not been compiled. Older option examples below are transitional and will be replaced, not a parallel normative syntax.
-
-![ASN.1 abstract types](../../assets/schema/asn1-schema-layers.svg)
-
-### 2.1 Authoring rules
-
-Use standard Protobuf message, enum, oneof, repeated and explicit presence. Describe wire framing through typed nas custom options. Field numbers are not bit offsets. T/V/TV/LV/TLV/LV-E/TLV-E are framing combinations, not value types. M/C/O classify protocol occurrences, not object cardinality.
-
-### 2.2 Example: plain 5GMM header
-
-**Plain 5GMM header bit layout**
-
-```mermaid
-block-beta
-columns 8
-EPD["EPD · 8 bits"]:8
-Spare["Spare · 4 bits"]:4 SHT["Security header type · 4 bits"]:4
-MT["Message type · 8 bits"]:8
-classDef wire fill:#d1fae5,stroke:#0d9488,color:#064e3b
-class EPD,SHT,MT wire
+```protobuf
+syntax = "proto3";
+package sample;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".sample.Header" };
+message Header {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 9 [(codec.BITS) = 3, (codec.LAYOUT).GROUP_BITS = 8];
+  uint32 flags = 2 [(codec.BITS) = 5];
+}
 ```
 
-The header fields are defined as follows.
+Write 5 as 101 and 3 as 00011. The result is A3. Receive the group once, then extract both fields. Value 8 cannot fit in kind. Changing flags to four bits leaves a hole. Load rejects the layout. A spare bit needs an explicit field, for example BOOLEAN with VALUE false and BITS 1.
+
+Read the [type table](type-system.md), [encoding rules](encoding-rules.md) and [admission procedure](compilation-design.md). The [option descriptor](../generic-codec/fixtures/layered/core/options.proto) fixes the exact member types, numbers, repetition and oneof alternatives. Its extension numbers are experimental. Pin this declaration with all imports. The [complete packet](../generic-codec/fixtures/layered/packet.proto) compiles with that same import root.
+
+<a id="support-authoring"></a>
+## Which options go where
+
+For explicit common declarations use the codec package. Short names work only when protoc resolves the same extension. Capitalized names below refer to descriptor members. A required parameter below is a Language condition even if proto3 can omit it.
+
+| Host / 宿主 | Extension → type | Rule |
+|---|---|---|
+| FileOptions | PROFILE → Profile | Exactly once across the closure. VERSION = "RC1" and either ROOT (absolute message) or DISPATCH (entry ChoiceOptions). SET declares reusable tables. RESTRICTED defaults false. |
+| MessageOptions | SEQUENCE → bool, CHECK → repeated Check | true for ordered messages. A pure choice wrapper (one real group and no other slots) may omit SEQUENCE and then lowers directly to C4. With the marker it also has a C2 frame. CHECK belongs to a sequence and runs in source order. |
+| FieldOptions | BITS → uint32, BOOLEAN → BooleanOptions, INTEGER → IntegerOptions, BIT_STRING → BitStringOptions, OCTET_STRING → OctetStringOptions | Width and at most one matching scalar constraint. Exactly one string kind on bytes. |
+| FieldOptions | SEQUENCE_OF → SequenceOfOptions, CASE → uint64 | First exactly on repeated fields. Second only on inline choice arms. |
+| FieldOptions | FRAME → Frame, WHEN → Guard, DERIVE → Derivation, LAYOUT → Layout, DELEGATE → string | Local boundary, presence, value source, physical layout, versioned external interface respectively. |
+| OneofOptions | CHOICE → ChoiceOptions | Required on real groups only. |
+| EnumOptions / EnumValueOptions | ENUMERATED → EnumeratedOptions / WIRE_VALUE → uint64 | One policy per enum, one code per value. |
+
+No package defaults. Importable message and enum definitions carry their own constraints. A use adds outer framing, guards or list bounds. Intersect constraints, never replace an inner width. No last-wins rule. Reject false structural tags, empty required alternatives, duplicate assignments (including aggregate plus leaf), unknown codec options, inapplicable parameters and simultaneous sources for one fact. Identifiers and references must be nonempty. END, REST and REMAINING_BITS select their alternatives only with true. Omitted flags are false unless a rule requires presence. Explicit zero and false remain present. Optional parameters without a stated default contribute no rule.
+
+Resolve PB names through the fixed imports and descriptor identities. In strings use exact file-visible absolute type names with leading dot, unique Profile table names and case-sensitive proto field names. A path starts at the enclosing message, ascends one lexical message for each leading ../ and descends via dots through unique singular members. Only declared paths import facts, at each actual use. No parent at a root, implicit lookup, list indexing, previous iteration or catch-all search. Guard optional and branch reads. A child exports its completed value and specified observations only.
+
+<a id="object-sets"></a>
+## Object sets and choices
+
+For inline CHOICE give BIT_WIDTH (1–64), BIT_OFFSET (default 0 from the next wire bit) and distinct fitting CASE values. Peek inside the independently bounded first carrier owned by every selected arm. Each arm must consume those bits. On send compare with the actual carrier. A missing arm, an unmatched code or an arm that would read the next sibling fails.
+
+For a table use TABLE and exactly one key source. PREFIX_BITS owns one unsigned prefix and requires exactly one column of identical width (1–64). Alternatively supply KEY expressions in column order, using already available facts, static constants or bounded PEEK views. Require one unsigned expression per column. Reject wrong arity, type or impossible constants at Load. Reject a dynamic result outside its column before matching, including OTHERWISE. Never truncate. In the latter mode the caller or selected arm owns the bits. Never combine with inline CASE. Entry DISPATCH uses a table with ENTRY targets, static or wire evidence only and unique selection. The root type constrains send. A protocol direction is a fixed use-site fact (a constant column or distinct table), independent of the operation.
+
+ObjectSet requires NAME, nonempty WIDTH (1–64 per unsigned column) and ROW. Each row needs a unique ID and a fitting KEY tuple, or a single OTHERWISE per table. Optional MASK has the same arity, defaults to all ones and matches x & mask = key, with zero outside the mask in key. Local tables either have disjoint predicates or distinct PRIORITY on every ordinary row, lowest first. Subtract earlier domains before checking reachability. OTHERWISE matches only the complete complement. No match rejects.
+
+VALUE (default) names exactly one MEMBER by group field number or ENTRY by absolute name. Optional row FRAME wraps the selected body once. EMPTY has no target or body and requires an independently retained key with unset oneof. DENY rejects. UNSUPPORTED terminates an explicitly restricted branch before its missing dependency. SKIP requires a checked frame in the enclosing occurrence policy. Non-value actions have no target. To preserve unknowns use an explicit bounded bytes member with retained key. RECEIVE_ONLY prohibits sending that row. LIMIT, FIRST and local failure mappings apply only to VALUE members inside a repeated pure-choice wrapper. SKIP uses the same wrapper. DENY, UNSUPPORTED and EMPTY have no FRAME or occurrence policy. EMPTY must use a retained KEY source, never a consumed prefix alone. Require at least one executable target per table and a unique reachable sending key per writable request. Resolve aliases to the same slot before rank. Require a unique writable key for each sending request, including any supplied key. Recheck the forward lookup. Never guess from the first row.
+
+Use EMPTY only in local tables. Independent retained fields must recover the entire key. Apply field presence rules even at key zero. On send verify the retained key. A writable EMPTY emits only the original fields, with no additional tag and with oneof unset. Decode may retain a receive-only EMPTY. See the [singleton inverse](semantic-contracts.md#unit-send).
+
+## Scope
+
+The eight types borrow ASN.1 value, SIZE, range, component and object-set concepts. EMPTY models a selected singleton. An open value uses a finite table. No automatic BER/PER, implicit string conversion, map, recursive value type, floating point, arbitrary callback, seek or procedure-state lookup. Preserve semantic-only protocol requirements on the mapping as metadata. They cannot choose consumption. The NAS library binds M/C/O explicitly. Historical Placement and layout programs require checked expansion. See [history](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/design/schema/language-design.md).
+
+<a id="joint-author"></a>
+## Read a NAS table
 
 ```proto
-message Plain5gmmHeader {
-  uint32 extended_protocol_discriminator = 1 [(BITS) = 8];
-  uint32 spare = 2 [(BITS) = 4];
-  uint32 security_header_type = 3 [(BITS) = 4];
-  uint32 message_type = 4 [(BITS) = 8];
-}
+Abba abba = 7 [(M) = {format: LV}];
+optional AuthenticationParameterRand authentication_parameter_rand = 8 [(O) = {iei: 0x21 format: TV}];
+optional AuthenticationParameterAutn authentication_parameter_autn = 9 [(O) = {iei: 0x20 format: TLV}];
+optional EapMessage eap_message = 10 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
 ```
 
-The wire occupies three octets. The second octet has spare in its high nibble and security header type in its low nibble. The profile must still declare fixed-value constraints for EPD, spare and security header type; this example omits those constraints. Complete compilable examples for the other types remain open.
+These four fields are consecutive lines in the generated AuthenticationRequest. Import `nas_rc1.proto` from `ca.protocol.nas.v1`. The parent `ca.protocol.nas` supplies M/C/O, the format and the IEI. LV-E and TLV-E use underscores in identifiers. The EAP site narrows its maximum. RAND inherits 16 octets. Its conditional citation stays on the unique registry binding. The O is intentional. See [build, values and limits](../../validation/nas/nas-schema-mapping.md#joint-nas).
 
+We compared two declarations for these same PB objects. Repeating width, length, source and condition ID on each field made edits local but introduced competing facts. Binding formats and typed definitions once also works for the nested mobile identity. Use the latter. A shared rule must expose its binding, expansion and diagnostics. The [common descriptor](../generic-codec/fixtures/layered/core/options.proto) stays available for explicit descriptions and the [protocol library](encoding-rules.md#library) supplies named combinations. The compiler consumes one unambiguous declaration for each fact.
 
-### 2.3 Semantic parameters and checks
+<a id="principles"></a>
+## Design principles · joint candidate
 
-The table specifies information required for each semantic family. A type, field option or profile may supply a parameter, but its source must be unambiguous. These are design requirements, not implemented option declarations. Load must not guess undeclared wire behavior.
+Owner directions Q1 B and Q2 B+C favor ASN.1 vocabulary alongside native PB and named types. Q3 B favors explicit imports and parent packages. Q4 prefers each standard's terms. Q5 minimizes caller input while preserving observable facts and authorized choices. Brevity and actual NAS authoring are reviewed with the Language on the same commit. Spelling and scope remain proposed pending Owner review.
 
-| Semantics | Required information | Error and boundary coverage |
-|---|---|---|
-| Boolean / Integer / Enumerated | Width, signedness, numeric mapping | Unknown enum, range, zero presence |
-| Bits / Octets | Bit count or length source, bit order | Truncation, padding, parent boundary |
-| Sequence | Field order, termination | Overlap, omission, trailing data |
-| Choice / Selector | Selector source, branch mapping, consumption ownership | Unknown selector, conflict, overrun |
-| SequenceOf / Count | Element type, count source, termination | Zero count, no progress, count mismatch |
-| Length / Boundary | Unit, width, inclusion, parent boundary | Overflow, truncation, remainder |
-| Presence / Condition | M/C/O, recognition, predicate scope and purpose | Absence, unknown, forward dependency |
-| Constraint | Operands, relation, direction, check point | Violation, unavailable operand |
-| Delegate | Region, profile, local parameters, consumption contract | Unbounded, unsupported, consumption mismatch |
-
-Defaults apply only when specified by the versioned contract. Protobuf defaults do not automatically become NAS wire defaults. Condition, length and selector dependencies must be available before use. Sections 3–8 define composition; sections 9–16 define Load checks.
-
-### 2.4 ASN.1 type coverage and support scope
-
-The catalog follows X.680 terminology without claiming complete ASN.1 implementation. Priorities below follow NAS needs; the full protocol audit determines actual requirements.
-
-| Family | Types | Current scope |
-|---|---|---|
-| Basic values | BOOLEAN, INTEGER, ENUMERATED, BIT STRING, OCTET STRING | Define first |
-| Composition | SEQUENCE, SEQUENCE OF, CHOICE | Define first |
-| Other composition | SET, SET OF | Reserve; tagged unordered IEs are not automatically SET |
-| Other basic values | NULL, REAL, OBJECT IDENTIFIER, RELATIVE-OID | No current support commitment |
-| Strings | UTF8String, NumericString, PrintableString, IA5String, VisibleString, BMPString, UniversalString, etc. | No new constructor yet; analyze actual character sets and encoding contracts |
-| Time | UTCTime, GeneralizedTime, TIME and date/time types | No new constructor yet; NAS time fields do not automatically use ASN.1 time encoding |
-| Special types | EXTERNAL, EMBEDDED PDV, CHARACTER STRING, OID-IRI, RELATIVE-OID-IRI | Defer |
-| Open types | Value types selected by a type identifier or context | Analyze explicit Selector or bounded Delegate only; no external procedure state |
-
-### 2.5 Constraints and encoding parameters
-
-| ASN.1 concept | Candidate representation | Boundary |
-|---|---|---|
-| Single value, value range | VALUE, RANGE | Does not determine wire width |
-| SIZE | SIZE | Bits for BIT STRING, octets for OCTET STRING, elements for collections |
-| OPTIONAL, DEFAULT | Native presence and explicit default contract | Distinct from M/C/O; defaults do not automatically determine wire omission |
-| WITH COMPONENTS | Structured field constraints | Separate from conditional presence; define check point |
-| FROM, PATTERN | Alphabet and pattern constraints | Defer until required by a protocol |
-| Extension markers, set operations, table constraints | Reserve semantic mappings | No commitment to complete X.680/X.682 support |
-
-BITS, LENGTH, COUNT, SELECTOR and BOUNDARY are encoding parameters. SIZE does not generate a length prefix. COUNT is not automatically a collection size constraint. Constraint violation and indeterminate boundary are distinct errors. Do not introduce synonymous options for the same semantics. Review concrete option types and field names together before compilation.
-
-![SIZE versus LENGTH](../../assets/schema/size-length-comparison.svg)
-
-Example: RAND has a fixed value size of 16 octets; TV framing does not generate L. A hypothetical TLV field may use an 8-bit length prefix and constrain the value to 4–16 octets. Lengths 3 and 17 are representable by the prefix but violate SIZE. This TLV is synthetic, not a specific NAS IE. COUNT and collection SIZE differ similarly: the former defines wire count, the latter constrains cardinality.
-
-### 2.6 ASN.1 standards and shared SIZE constraint
-
-| Standard | Design reference |
+| ID | Decision |
 |---|---|
-| X.680 | Abstract types and subtype constraints |
-| X.681 | Information objects and open types |
-| X.682 | General constraints and component relations |
-| X.683 | Parameterization and reuse |
-| X.690 | BER/CER/DER encoding |
-| X.691 | PER encoding |
+| P01 | Pin the release, entry, role and direction. State the required success, rejection and recovery independently of the implementation. |
+| P02 | Reuse qualified decisions. Reopen affected premises on evidence, conflict or an uncovered case. Keep failures. |
+| P03 | Share execution. Version each protocol library. NAS first, PFCP as a portability check. Never branch on protocol names in the engine. |
+| P04 | Prefer X.680 types and constraints, X.681 object sets, X.682 component relations and X.683 parameters. Specify the used subset. No implicit BER/PER. |
+| P05 | Use standard protoc, imports, options and generated classes. Resolve real and synthetic groups separately. Field numbers identify members. |
+| P06 | Separate value, constraint, representation and occurrence. Name units, endpoints and physical versus logical counts. |
+| P07 | Retain the eight [type domains](type-system.md). Count type expressions, extensions, uses and plan nodes separately. |
+| P08 | Keep intrinsic facts on reusable types. Intersect use constraints. Reject empty intersections. Justify every wrapper. |
+| P09 | Follow the protocol tables. Prefer local names when resolution is unique. Keep useful explicit terms. |
+| P10 | One authority per fact. Infer only from timely, independent and unique premises. Preserve valid choices and observations. |
+| P11 | Remove mechanical repetition. Count library, registry, tools, navigation and API costs. Compare errors, recovery, charges and atomicity too. |
+| P12 | Separate authoring from lowering and per-call state. Keep Load, Decode and Encode. No procedure context at the boundary. |
+| P13 | Pin evidence, versions and policy. Require a unique interpretation or reject. Preserve all permitted outcomes. |
+| P14 | Protect ownership, progress, successors, first error and denial, rollback and commit across every optimization. |
+| P15 | Use real cases and distinguishing controls. Separate compilation, finite checks, review, acceptance, implementation and proof. |
 
-Under [X.680 (2021) §51.5.2–51.5.4](https://www.itu.int/rec/T-REC-X.680-202102-I/en), the parent type determines the SIZE unit.
+<a id="option-decisions"></a>
+## Decisions on the 18 common extensions
 
-| Type | SIZE unit |
-|---|---|
-| BIT STRING | bit |
-| OCTET STRING | octet |
-| SEQUENCE OF / SET OF | element |
-| Character String | character, not octet |
+Retain their distinct responsibilities. A library may supply them by expansion. The count is incidental. The table uses Options hosts, a positive and a distinguishing negative, then the relevant constructor or assurance layer. Check the exact [declarations](../../../experiments/poc/nas-rc1/study.proto) and the [ledger](../../verification/formal/traceability/TRACEABILITY.md#assurance-map). Rejection occurs at the earliest stage with evidence, including a value check at run time. Apply the presence and collision rules above to every row.
 
-The shared constraint currently proposes only fixed sizes and closed intervals. Zero is valid; both range endpoints must be explicitly present, with MIN no greater than MAX. Full ASN.1 set operations are deferred. LENGTH still requires an encoding unit. The logical bit count of BIT STRING cannot be inferred solely from its bytes container length.
-
-Candidate definitions (not compiled):
-
-```protobuf
-message SizeRange {
-  optional uint64 MIN = 1;
-  optional uint64 MAX = 2;
-}
-message SizeConstraint {
-  oneof constraint {
-    uint64 FIXED = 1;
-    SizeRange RANGE = 2;
-  }
-}
-message OctetStringOptions {
-  SizeConstraint SIZE = 1;
-}
-// FieldOptions extension, provisional number.
-extend google.protobuf.FieldOptions {
-  OctetStringOptions OCTET_STRING = 50011;
-}
-```
-
-```protobuf
-message AuthenticationParameterRand {
-  bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
-}
-message VariableValue {
-  bytes value = 1 [(OCTET_STRING).SIZE.RANGE = { MIN: 4 MAX: 16 }];
-}
-```
-
-RAND is a real NAS example; VariableValue is synthetic. No second shorthand for fixed size is proposed. Existing BITS/OCTETS fixtures remain until coordinated migration and CI verification.
-
-### 2.7 Shared numeric constraints and option layering
-
-INTEGER's abstract domain is independent of wire width. Candidate integer constraints reuse fixed-value and closed-interval shapes. Signed and unsigned domains remain distinct to avoid truncating uint64 bounds to sint64. BOOLEAN needs only a Boolean fixed value. ENUMERATED constrains enum members; enum numbers are not automatically wire codes.
-
-```protobuf
-message SignedRange {
-  optional sint64 MIN = 1;
-  optional sint64 MAX = 2;
-}
-message UnsignedRange {
-  optional uint64 MIN = 1;
-  optional uint64 MAX = 2;
-}
-message IntegerConstraint {
-  oneof constraint {
-    sint64 SIGNED_VALUE = 1;
-    uint64 UNSIGNED_VALUE = 2;
-    SignedRange SIGNED_RANGE = 3;
-    UnsignedRange UNSIGNED_RANGE = 4;
-  }
-}
-```
-
-![Option layering](../../assets/schema/type-option-architecture.svg)
-
-| Type option | Abstract constraints | Independent encoding parameters |
-|---|---|---|
-| BOOLEAN | VALUE | BITS, Boolean code mapping |
-| INTEGER | VALUE / RANGE | BITS, signed representation, bit order |
-| ENUMERATED | Member set | BITS, explicit code mapping |
-| BIT_STRING | SIZE | Bit order, logical bit count |
-| OCTET_STRING | SIZE | LENGTH, BOUNDARY |
-| SEQUENCE | Component constraints | Order, local boundary |
-| SEQUENCE_OF | SIZE | COUNT, LENGTH, BOUNDARY |
-| CHOICE | Branch constraints | SELECTOR, CASE |
-
-Example: QFI has a 6-bit wire width. This represents 0–63 but does not establish that all values are protocol-valid. The abstract admissible domain requires independent protocol evidence. Synthetic negative examples: an unsigned 8-bit field with RANGE 4–16 can represent 3, but it violates the constraint; 256 cannot be encoded. Missing or reversed endpoints must be rejected at Load. This candidate covers only 64-bit integers, not the full ASN.1 INTEGER domain. Not compiled.
-
-### 2.8 Native Protobuf and type option responsibilities
-
-Do not duplicate structures already expressed by native syntax. Type options supplement protocol abstract semantics; encoding parameters remain independent. These are candidate decisions, not implemented features.
-
-| Type | Native representation | Additional semantics |
-|---|---|---|
-| BOOLEAN | bool | Fixed value and code mapping only when needed |
-| INTEGER | int32/int64/uint32/uint64/sint32/sint64 | Protocol domain, wire width and signed representation |
-| ENUMERATED | enum | Explicit wire code mapping and unknown-value policy |
-| BIT_STRING | bytes or shared wrapper | Logical bit count and trailing padding |
-| OCTET_STRING | bytes | SIZE constraint; no redundant type declaration when unconstrained |
-| SEQUENCE | message | Explicit wire order and field layout |
-| SEQUENCE_OF | repeated | SIZE and wire termination |
-| CHOICE | oneof | Selector and branch code mapping |
-
-Native field numbers do not define wire order, IEI or selector values. Native repeated does not generate NAS Count. Native bytes does not generate NAS Length. Protobuf defaults are not protocol defaults. A message is not automatically a SEQUENCE; distinguish wrappers from message containers.
-
-### 2.9 Basic type candidate examples
-
-The following excerpts illustrate target syntax; unified option declarations have not been compiled. BITS is an independent encoding parameter, not duplicated inside INTEGER or BOOLEAN options. A shared Boolean wrapper is reusable but not mandatory for every bool field.
-
-```protobuf
-message Boolean {
-  bool value = 1 [(BITS) = 1];
-}
-message NasKeySetIdentifier {
-  Boolean tsc = 1;
-  uint32 key_set_identifier = 2 [(BITS) = 3];
-}
-message AuthenticationParameterRand {
-  bytes value = 1 [(OCTET_STRING).SIZE.FIXED = 16];
-}
-```
-
-The NAS KSI excerpt contains a 1-bit TSC and a 3-bit identifier. The Boolean wrapper adds no NAS length or tag; 0/1 encoding is assumed here, pending the complete profile contract. RAND values of 15 or 17 octets violate SIZE. KSI value 8 exceeds the 3-bit representation; width alone does not establish protocol applicability of 0–7. These are structural excerpts, not complete NAS messages.
-
-### 2.10 Layered type definitions and author extensibility
-
-Keep core semantics minimal. Schema authors may freely define, compose and reuse types without mandatory predefined wrappers. A new type reducible to supported core semantics requires no Codec change.
-
-![Type layers](../../assets/schema/schema-type-layers.svg)
-
-| Layer | Responsibility | Owner |
-|---|---|---|
-| L0 | Standard native Protobuf syntax | Protobuf |
-| L1 | Core options, constraints and encoding contracts | Codec |
-| L2 | Reusable types such as Boolean and UInt3 | Schema authors or shared libraries |
-| L3 | Protocol types and messages | Protocol schema authors |
-
-Core options and reusable types must reside in separate files. Shared libraries are optional; authors may supply their own. The following layout is illustrative, not mandatory for every author.
-
-```text
-schema/
-  core/
-    options.proto
-    constraints.proto
-  common/
-    types.proto
-  nas/
-    options.proto
-    types.proto
-    messages.proto
-```
-
-```protobuf
-// common/types.proto (excerpt)
-message Boolean {
-  bool value = 1 [(BITS) = 1];
-}
-message UInt3 {
-  uint32 value = 1 [(BITS) = 3];
-}
-// nas/types.proto (excerpt)
-message NasKeySetIdentifier {
-  Boolean tsc = 1;
-  UInt3 key_set_identifier = 2;
-}
-```
-
-Wrapper messages are not true typedefs. Python access remains ksi.key_set_identifier.value. Lower wrappers using explicit layout contracts, never name or single-field heuristics. Wrapping adds no implicit NAS tag, length or padding; explicitly declared encoding still applies. Load checks references, finite expansion, boundaries and constraint composition; reject unsupported or indeterminate layouts. Reuse must not introduce external procedure Context. Examples omit package/import; actual cross-package references follow standard Protobuf resolution. Not compiled.
-
-### 2.11 Layered type POC and minimal layout semantics
-
-[CI 52437163817](https://github.com/odango-chan/jiesheng-codec/actions/runs/52437163817) passed at commit 5019bea. The isolated fixture checks cross-file references, option resolution, nested wrapper references, SIZE.FIXED and Python object access. This does not establish NAS codec correctness.
-
-WRAPPER and a single-field SEQUENCE can have identical wire layouts. If the object retains nesting and no extra flattening or conversion semantics are required, a separate WRAPPER constructor is unnecessary. The simplification candidate uses explicit SEQUENCE throughout; a wrapper is an ordinary author-defined single-field message. Do not infer layout from field count. Removing WRAPPER requires a comparative fixture and semantic contract review; the current POC retains it.
-
-### 2.12 Separate file responsibilities from namespaces
-
-Organize files by responsibility and packages by type visibility; they need not correspond. Reusable types and protocol definitions may occupy separate files in the same package. Prefer standard Protobuf name resolution and concise type names in protocol fields. Cross-file references still require explicit imports; importing a file does not import a namespace. Do not duplicate shared types or introduce syntax sugar to avoid qualification.
-
-Candidate shared layout: core options and cross-protocol reusable types occupy package codec in separate files; NAS, PFCP and GTP occupy child packages of codec. Authors may define additional types in their own packages. Use fully qualified names when resolving collisions. Final package organization depends on CI verification.
-
-```protobuf
-// common/types.proto
-package codec;
-// Boolean and UInt3 definitions
-
-// nas/types.proto
-package codec.nas;
-import "common/types.proto";
-message NasKeySetIdentifier {
-  Boolean tsc = 1;
-  UInt3 key_set_identifier = 2;
-}
-```
-
-This name-resolution excerpt omits syntax, core option imports and layout declarations; CI for this candidate is pending.
-
-### 2.13 Unified core type option candidate
-
-Parent-package short-name resolution (CI 52437773952) and the direct SEQUENCE option (CI 52437894178) passed. Separate WRAPPER and LAYOUT are no longer current candidates. Reusable types use explicit SEQUENCE and retain object nesting.
-
-See [core/options.proto](../generic-codec/fixtures/layered/core/options.proto) for the eight candidate declarations. BOOLEAN, INTEGER, BIT_STRING, OCTET_STRING and SEQUENCE_OF use FieldOptions; ENUMERATED uses EnumOptions and WIRE_VALUE uses EnumValueOptions; SEQUENCE uses MessageOptions; CHOICE uses OneofOptions and CASE uses FieldOptions. BITS remains independent of type constraints. Complete examples and CI checks are pending. Unknown enum policy, variable BIT STRING logical length, signed encoding, boundaries and the full Choice selector contract remain open.
-
-### 2.14–2.19 Type semantics and review
-
-Moved to [Type system](type-system.md), the authoritative source for these sections.
+| Option | Host | PB or ASN.1 basis and decision | Allow / distinguish or reject | Duty |
+|---|---|---|---|---|
+| PROFILE | File | Pin version and entry once. No traffic inference. | ROOT / ROOT + DISPATCH | A2 A5 |
+| SEQUENCE | Message | PB product gives order. Keep explicit frame for checks and empty products. | true / false | C2 A3 |
+| BITS | Field | PB integer width is storage. Give wire width unless bound by library. | 3 / 0 | C1 A2 |
+| OCTET_STRING | Field | SIZE counts octets. Infer in an octet-only library slot. | 16 / BIT_STRING too | C1 A2 |
+| BOOLEAN | Field | Use bool directly. Retain fixed truth only as needed. | VALUE false / received 1 | C1 A3 |
+| INTEGER | Field | Retain signed interpretation or a narrower subtype. | u3 MAX 6 / 8 | C1 A3 |
+| BIT_STRING | Field | Give logical bit count. PB bytes alone loses padding identity. | 3 bits A0 / A1 | C1 A3 |
+| ENUMERATED | Enum | Require unknown policy. An open PB enum gives storage only. | REJECT_UNKNOWN true / false alone | C1 A2 |
+| SEQUENCE_OF | Field | Use repeated for the list. Retain termination, limits and projection. | COUNT 2 / no stop | C6 A3 |
+| CASE | Field | Inline CHOICE label, independent of PB number. Omit with a table. | 0 / duplicate | C4 A5 |
+| WIRE_VALUE | EnumValue | Keep explicit code when no total library mapping exists. | 0 / collision | C1 A6 |
+| CHOICE | Oneof | Real sum plus selection. Synthetic presence never dispatches. | one key / two sources | C4 A3 |
+| FRAME | Field | Separate extent from SIZE. Protocol terms bind common prefixes. | u8 length 255 / 256 | C3 A3 |
+| WHEN | Field | Independent guards. Derive only from executable conditions. | earlier flag / late read | C4 A3 |
+| DERIVE | Field | Use for unique equations. Keep observed carriers and assertions. | physical 4 / kept 2 substituted | C1 A6 |
+| LAYOUT | Field | Group physical accesses. PB order alone cannot partition shared units. | 3+5 / 3+4 in 8 | C2 A3 |
+| DELEGATE | Field | Use for real bounded external calls. Preserve opaque data directly otherwise. | exact return / short return | C10 A5 |
+| CHECK | Message | Ordered exit assertion on completed facts. Keep separate from activation. | echo equal / mismatch | C2 A6 |

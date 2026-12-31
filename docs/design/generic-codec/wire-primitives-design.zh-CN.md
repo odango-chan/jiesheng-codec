@@ -1,9 +1,9 @@
-> **职责范围：** 本文是 Wire/Primitive/Sequence 切片的工程示例设计。规范语义由 [semantic-contracts.md](semantic-contracts.md) 唯一负责。本文提供具体表示、执行轨迹、Rust 映射和测试用例。不得引入冲突定义；发现差异时必须回到语义权威文档统一。
+> **职责范围：** 本文是 Wire/Primitive/Sequence 切片的工程示例设计。规范语义由 [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) 唯一负责。本文提供具体表示、执行轨迹、Rust 映射和测试用例。不得引入冲突定义；发现差异时必须回到语义权威文档统一。
 
 # Wire Primitive、Primitive 字段与 Sequence——工程设计
 
 **状态：** 工程设计提案；可开展专项评审，尚未冻结  
-**日期：** 2026-12-28  
+**日期：** 2026-12-29<br>
 **适用范围：** 通用 Codec Core；先 NAS，PFCP 作为复用目标  
 **参考证据：** 历史 Go Wire 实现和结绳 Rust 位操作 POC。Go 实现仅作为可选行为证据；本文独立定义目标合同。
 
@@ -193,7 +193,7 @@ Region 是绝对 BitPos 上的左闭右开区间 [start,end)。有效 Region 满
 
 Cursor 是 `(pos, active_region_id)`。有效条件为 region.start <= pos <= region.end。
 
-成功读取 w 位后，pos 变为 pos+w。失败读取不改变 pos。在显式 BitPos 上成功执行的底层写入本身不推进语义 Cursor。地址由布局父节点提供：Sequence 提供当前 Cursor；Placement 提供静态验证过的定位 Region。Primitive 语义节点不携带独立绝对 offset。这样可以将底层 Wire 寻址与布局寻址分开。
+成功读取 w 位后，pos 变为 pos+w。失败读取不改变 pos。在显式 BitPos 上成功执行的底层写入本身不推进语义 Cursor。地址由布局父节点提供：Sequence 提供当前 Cursor，并受活动区域约束。Primitive 语义节点不携带独立绝对 offset。这样可以将底层 Wire 寻址与布局寻址分开。
 
 Runtime 必须区分：
 - **Cursor 消耗：** 下一个顺序子节点从前一个子节点终点开始；
@@ -214,7 +214,7 @@ Sequence 是连续、有序组合，不是用于乱序或独立定位字段的�
 
 不存在的条件子节点可以消耗 0 Bit，但其条件必须已经按 Presence 合同解析。这不允许无界且零进展的重复。
 
-Sequence 子节点顺序就是线上语义顺序。每个子节点精确接收前驱返回的 Cursor。顺序 Primitive 从该 Cursor 开始，返回 cursor + width。Absent Presence 子节点返回相同 Cursor。若源描述字段具有独立固定 offset、存在 Gap 或执行顺序与线上顺序不同，Load 必须将其规范化为 Placement，不能强行放入 Sequence。Sequence 后父 Cursor 是最终子 Cursor，并受尾部策略约束：Exact 要求等于 region.end；任何允许的 remainder 都必须显式表示。
+Sequence 子节点顺序就是线上语义顺序。每个子节点精确接收前驱返回的 Cursor。顺序 Primitive 从该 Cursor 开始，返回 cursor + width。C4 缺席分支返回相同 Cursor。若源描述字段具有独立固定 offset、存在 Gap 或执行顺序与线上顺序不同，Load 须证明游标相等、覆盖完整且动作顺序保持，否则拒绝。Sequence 后父 Cursor 是最终子 Cursor，并受尾部策略约束：Exact 要求等于 region.end；任何允许的 remainder 都必须显式表示。
 
 失败行为：
 - 子节点错误会终止 Sequence；
@@ -230,7 +230,7 @@ Sequence 子节点顺序就是线上语义顺序。每个子节点精确接收�
 建议内部 API（名称仅示意）：
 
 ```rust
-struct BitPos(usize);
+struct BitPos(u64);
 
 struct Region {
     start: BitPos,
@@ -288,7 +288,7 @@ Rust 设计采用这些有用的外部语义，但强化合同：
 - 写入前校验宽度/值/边界；
 - Load 拒绝零宽度数值字段；
 - 首个数值宽度明确限制为 64 位；
-- Sequence 与定位 Placement 访问是不同概念。
+- 底层位位置不能覆盖语义游标。
 
 Go 行为不能作为协议正确性的证明。Go 实现存在歧义或缺少检查时，经协议评审后以本文合同为准。
 
@@ -305,7 +305,7 @@ Go 行为不能作为协议正确性的证明。Go 实现存在歧义或缺少�
 | WIRE-007 | 反向顺序写入不相交 A/B | 仍为 0xB2 |
 | WIRE-008 | 在最后一个有效 Bit 读取 width 1 | 成功 |
 | WIRE-009 | 在最后一个有效 Bit 读取 width 2 | Truncated/OutOfRegion |
-| WIRE-010 | width 0 | Load 拒绝 Descriptor/Primitive 拒绝无效宽度 |
+| WIRE-010 | 数值宽度 0 | Load 拒绝 Descriptor/Primitive 拒绝无效宽度 |
 | WIRE-011 | 数值 width 65 | UnsupportedWidth；不得截断 |
 | WIRE-012 | width 64，值 u64::MAX | 成功 |
 | WIRE-013 | width 3，值 8 | ValueOutOfRange；输出不变 |
@@ -344,7 +344,7 @@ Go 行为不能作为协议正确性的证明。Go 实现存在歧义或缺少�
 - 大于 64 位的宽数值字段；
 - 变长字节串和长度前缀；
 - 条件 Presence 和前向依赖；
-- Repeat、Nested、Placement、Dispatch、OpaqueBytes、Delegate；
+- Repeat、消息边、入口 Choice、C1 字节序列、Delegate；
 - 实际 DescriptorSet-to-Plan 编译；
 - NAS 消息端到端适配器。
 
@@ -405,8 +405,8 @@ Load 错误针对无效静态布局/Profile 元数据。Runtime 错误针对实�
 | 携带源 Octet/Bit 坐标的自定义选项 | Load 时检查并转换为绝对 BitPos | 已验证 BitPos |
 | 声明宽度的数值 Protobuf 字段 | Primitive(FieldId, Unsigned(width), coordinate, bit order) | u64 值及宽度元数据 |
 | 固定顺序且 Cursor 边界相邻的 V 字段 | Sequence(children, tail policy) | 不可变子 Plan 列表 |
-| 共享 Octet 但 Bit 区间不同的固定字段 | Placement 或定位固定布局 Plan | 预验证绝对 Bit 区间 |
-| 字节对齐的固定宽度字节字段 | Primitive(Bytes, fixed octet count) | 借用/拥有的字节 Slice |
+| 共享八位组中的固定子字段 | C1 配合 C2 或单个有界共享视图 | 掩码互斥且只推进一次 |
+| 字节对齐的字节字段 | [C1 字节序列](../schema/semantic-contracts.zh-CN.md#minimal-core)与已检查的八位组数 | 借用或拥有的切片，含获准的空序列 |
 | 未知线上影响选项 | Load 拒绝 | LoadError |
 
 最后一行很重要：DescriptorPool 能暴露一个自定义选项，不代表系统理解了它。每个已识别选项值都必须映射到一个类型化 Plan 参数；未知值 fail closed。
@@ -468,14 +468,14 @@ write_bits(output, region, start, width=3, value=8)
 底层 Wire API 有意采用位置寻址：read_bits/write_bits 接收绝对 BitPos 或有界 Region。语义 Primitive 不独立定位。
 
 - 在 Sequence 下，父节点将当前 Cursor 传给 Primitive 作为起点；子节点返回精确终点 Cursor。
-- 在 Placement 下，父节点传入 Segment 已验证的绝对起点和 Region；仅仅因为在该位置读/写，不会推进 Sequence Cursor。
+- 借用视图保持游标且无权再次写入。
 - 因此同一个 Primitive 值 Codec 可以在两种上下文复用，而不必在 PrimitiveSpec 中嵌入第二个可能冲突的 offset。
 
 该规则与 semantic-contracts.md §§3.3、4.2、4.3 同步。
 
 ## 18. Sequence 具体执行合同
 
-本节将 Sequence Cursor 行为具体化，避免与 Placement 混淆。
+使用[有序布局合同](../schema/semantic-contracts.zh-CN.md#six-layout)。
 
 ### 18.1 最小 Plan 形状
 
@@ -485,7 +485,7 @@ write_bits(output, region, start, width=3, value=8)
 - 一个终止策略；
 - 不含子节点自有绝对起始 offset。
 
-子节点接收前驱返回的 Cursor。宽度为 w 的固定 Primitive 从输入 Cursor 开始，成功终点为输入 Cursor+w。条件已解析为 No 的 Presence 子节点返回相同 Cursor。定位字段不是直接顺序子节点；它通过 Placement 和自身已验证 Segment Region 执行。
+子节点接收前驱返回的 Cursor。宽度为 w 的固定 Primitive 从输入 Cursor 开始，成功终点为输入 Cursor+w。条件已解析为 No 的 C4 分支返回相同 Cursor。拒绝独立跳转。
 
 ### 18.2 成功示例：同一 Octet 的两个字段
 
@@ -524,15 +524,15 @@ Encode 使用相同 Cursor 起点和写入所有权：
 ```
 Sequence(
   Primitive(A, Unsigned(3)),
-  Presence(condition = No, child = Primitive(B, Unsigned(5))),
+  Choice(guard = No, branches = [Primitive(B, Unsigned(5))], result = Presence),
   Primitive(C, Unsigned(1)),
   ExactEnd
 )
 ```
 
-若 A 读取 101，Cursor 变为 3。Presence(No) 返回 Absent，Cursor 仍为 3。因此 C 读取 Bit 位置 3，返回 Cursor 4。不能因为不存在子节点的最大宽度为 5，就跳过 5 位。
+若 A 读取 101，Cursor 变为 3。C4(No) 返回 Absent，Cursor 仍为 3。因此 C 读取 Bit 位置 3，返回 Cursor 4。不能因为不存在子节点的最大宽度为 5，就跳过 5 位。
 
-该示例仅在决定 No 的条件已由声明的前置字段或调用事实提供时有效。若条件为 Unknown，Sequence 在 Presence 节点失败，不得猜测 No。
+该示例仅在决定 No 的条件已由声明的前置字段或调用事实提供时有效。若条件为 Unknown，Sequence 在 C4 守卫失败，不得猜测 No。
 
 ### 18.4 失败与父级提交
 
@@ -550,18 +550,20 @@ Encode 时，Root 输出缓冲区属于本次调用私有状态。任何后代�
 Sequence 终止策略只能是：
 - ExactEnd：最终 Cursor 必须等于 parent.end；
 - ReturnRemainder：将精确未消费 Region 返回父节点；仅当父节点声明如何消费/保留时合法；
-- ExplicitRemainder(child)：在 [finalCursor,parent.end) 上执行声明的 remainder 子节点，并要求它满足自身精确边界合同。
+- ExplicitRemainder：在 [finalCursor,parent.end) 上执行声明的 remainder 子节点，并要求它满足自身精确边界合同。
 
 Root 上不能静默接受 ReturnRemainder：公共消息/framing API 必须显式暴露 remainder，或按 Root framing 合同拒绝。
 
 ### 18.6 面向 Rust 的执行接口
 
-示意内部接口：
+以下示意接口使[尾部边和有序检查](../schema/semantic-contracts.zh-CN.md#closure)在图校验时可见。
 
 ```rust
 struct SequencePlan {
     children: Vec<PlanNode>,
     tail: SequenceTailPolicy,
+    tail_edge: Option<TailEdge>,
+    checks: Vec<ExitCheck>,
 }
 
 struct DecodeOutcome {
@@ -587,12 +589,12 @@ fn decode_sequence(
 | ID | 场景 | 预期 |
 |---|---|---|
 | SEQ-001 | [0,8) 中先 3-bit A，再 5-bit B | 起点 0、3；终点 8 |
-| SEQ-002 | A 与 C 之间有 Presence(No) | 不存在子节点消耗 0；C 从 A 终点开始 |
-| SEQ-003 | Presence(Unknown) | 失败；不得视为 Absent |
+| SEQ-002 | A 与 C 之间有 C4(No) | 不存在子节点消耗 0；C 从 A 终点开始 |
+| SEQ-003 | C4(Unknown) | 失败；不得视为 Absent |
 | SEQ-004 | 第二个子节点越过父 Region | Sequence 失败；不产生成功的部分结果 |
 | SEQ-005 | ExactEnd，但最终 Cursor 早于 parent.end | TailPolicy 错误 |
 | SEQ-006 | ReturnRemainder | 精确 remainder 返回父节点，绝不静默丢弃 |
 | SEQ-007 | ExplicitRemainder 子节点精确消费 remainder | 在 parent.end 成功 |
-| SEQ-008 | 定位子节点直接出现在 Sequence 中 | Load 拒绝或规范化到 Placement |
+| SEQ-008 | 子项覆盖传入游标 | Load 拒绝 |
 | SEQ-009 | Encode 子节点失败 | 不产生公共部分输出 |
 | SEQ-010 | 兄弟 Bit 写入不相交 | 结果与顺序无关，未拥有 Bit 保持不变 |

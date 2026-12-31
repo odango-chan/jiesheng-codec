@@ -95,7 +95,7 @@ Load 边界可以使用动态反射。热 Decode/Encode 路径可以使用编译
 6. 共享 Bit 和 Discriminator/oneof；
 7. Condition/Presence 引擎；
 8. Repeat/Nested Scope；
-9. Placement 和消息 Dispatch；
+9. 有序掩码与 C4 入口选择；
 10. NAS 适配器和真实 DescriptorSet 一致性；
 11. NAS 通用边界稳定后再做 PFCP 适配器。
 
@@ -124,7 +124,7 @@ Load 边界可以使用动态反射。热 Decode/Encode 路径可以使用编译
 | Cursor | `Cursor { pos, region }` | 每次读取前检查 Region |
 | FieldId | 稳定的源/消息/字段身份 | 不与运行时重复索引混淆 |
 | InstancePath | 小型拥有型路径或栈局部路径 | 区分重复实例 |
-| Presence | `Absent | Present(T)` | Present(default) 与 Absent 不同 |
+| Presence | `Absent \| Present(T)` | Present(default) 与 Absent 不同 |
 | Knowledge | CallState 内部显式 enum | NotYetAvailable/矛盾不能转成 false；不存在调用方缺失状态 |
 | ProfilePlan | 不可变拥有型图，必要时由 `Arc<ProfilePlan>` 共享 | 不存每次调用的可变 Cursor/事实环境 |
 | CallState | 每次调用派生的事实环境、Cursor、Budget 和临时值 | 并发调用隔离；不接收调用方协议 Context |
@@ -204,13 +204,13 @@ struct EncodeState<'a> {
 | Sequence | layout | 有序子节点执行和 Cursor 传递 |
 | BoundedRegion | layout/wire | 前缀、子 Region 和尾部策略检查 |
 | Choice | layout/rules | 确定性 Selector 和分支执行 |
-| Presence | rules/value | 方向相关条件和 Absent/Present |
+| C5 → C4 | rules/value | 方向相关条件和 Absent/Present |
 | Repeat | layout/budget | 有限终止和每实例身份 |
-| Placement | placement/wire | Anchor 解析、Segment 所有权和精确覆盖 |
-| Nested | layout/value | 子 Scope、消息身份和父状态恢复 |
-| OpaqueBytes | layout/value | 精确有界原始字节保留 |
+| C2 + C1 | layout/wire | 后继游标、段归属、精确覆盖 |
+| C8 → edge | layout/value | 子 Scope、消息身份和父状态恢复 |
+| C9 → C1 | layout/value | 精确有界原始字节保留 |
 | Delegate | adapter | 有界接口及错误/预算对账 |
-| Dispatch | profile/load/layout | 注册表校验和消息 ProfilePlan 选择 |
+| C11 → C4 | profile/load/layout | 注册表校验和消息 ProfilePlan 选择 |
 
 ### 9.5 Rust 特有安全与性能规则
 
@@ -235,7 +235,7 @@ struct EncodeState<'a> {
 5. **变长 Region：** 增加一个带长度前缀的有界子节点，并测试溢出和截断。
 6. **Presence/Choice：** 只有真实 Schema 示例关闭了条件可用性和 Selector 语义后才加入。
 7. **Repeat/Nested：** 增加有限边界和 Scope 测试。
-8. **Placement：** Anchor、重叠、Gap 和条件所有权策略有具体接受/拒绝示例后才实现。
+8. **有序布局** 按[组合矩阵](grammar-coverage.zh-CN.md#composition)检查后继、重叠、空洞和条件归属。
 9. **NAS 源映射：** 将现有完整 NAS DescriptorSet 和代表性真实消息映射到完整通用设计，记录独立字段/字节预期。
 10. **PFCP 源清单：** 独立映射 PFCP framing 和 IE 语义；设计冻结前识别复用和真实通用缺口。只有整体门禁通过后才实施 PFCP Adapter。
 

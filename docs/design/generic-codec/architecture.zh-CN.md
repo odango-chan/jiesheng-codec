@@ -3,7 +3,7 @@
 [English](architecture.md) · [简体中文](architecture.zh-CN.md)
 
 **状态：** 设计基线，待评审  
-**日期：** 2026-12-28  
+**日期：** 2026-12-29<br>
 **范围：** 协议无关的 Rust Codec；优先 NAS，其次 PFCP
 
 ## 1. 目标
@@ -33,7 +33,9 @@ Jiesheng 是由协议描述驱动的通用二进制编解码引擎。它加载�
 
 输出：由源描述唯一标识且 Runtime 支持的协议/编码规则 Profile 对应的不可变 ProfilePlan，或类型化 Load 错误。调用方不单独传入 Profile 选择器。若源描述无法无歧义地标识兼容 Profile，Load 必须失败。
 
-Load 必须保留字段身份、类型、存在性、顺序和影响线缆格式的元数据。它解析静态引用和作用域，编译布局及 wire-executable 条件、长度/计数规则、分发和 Placement 计划；将 SEMANTIC_ONLY 条件作为类型化、不可执行的元数据保留；拒绝矛盾、歧义、不完整和不受支持的必要线缆构造。若线缆布局构造引用 SEMANTIC_ONLY 规则，则源描述无效。不得静默丢弃可能影响线缆语义的未知元数据。
+Load 必须保留字段身份、类型、存在性、顺序和影响线缆格式的元数据。它解析静态引用和作用域，编译布局及 wire-executable 条件、长度/计数规则、分发和有序游标调度；将 SEMANTIC_ONLY 条件作为类型化、不可执行的元数据保留；拒绝矛盾、歧义、不完整和不受支持的必要线缆构造。若线缆布局构造引用 SEMANTIC_ONLY 规则，则源描述无效。不得静默丢弃可能影响线缆语义的未知元数据。
+
+[NAS-R06](../schema/semantic-contracts.zh-CN.md#support-domain) 对声明范围实行整体准入。受限版本必须在 Load 时公开排除项。调用命中时终止且无输出。父范围须另行论证。
 
 
 
@@ -41,7 +43,9 @@ Load 必须保留字段身份、类型、存在性、顺序和影响线缆格式
 
 Load 是唯一公共加载操作。内部依次完成：Descriptor 前端保真解析 → SourceContract 校验 → Schema 到 CoreSyntax IR 的无损 Lowering → IR 到 ProfilePlan 的实例化和静态检查。对外只返回 Loaded(ProfilePlan) 或类型化 LoadError。CoreSyntax IR 是内部中间表示，不是独立公共 API。
 
-V1 的 ProfilePlan 覆盖一个完整协议 Profile，包含 DispatchTable、多个 MessageEntry、共享不可变 NodeTable 和来源元数据。消息入口可以引用共享嵌套子计划，不为每个消息重复编译同一结构。每次 Decode/Encode 创建独立 CallState；不得将 Cursor、事实环境、重复索引或资源记账写入共享 ProfilePlan。对象定义以 [语义合同 §2.4](semantic-contracts.zh-CN.md) 为准。
+V1 的 ProfilePlan 覆盖一个完整协议 Profile，包含 DispatchTable、多个 MessageEntry、共享不可变 NodeTable 和来源元数据。消息入口可以引用共享嵌套子计划，不为每个消息重复编译同一结构。每次 Decode/Encode 创建独立 CallState；不得将 Cursor、事实环境、重复索引或资源记账写入共享 ProfilePlan。对象定义以 [语义合同 §2.4](../schema/semantic-contracts.zh-CN.md) 为准。
+
+根入口也遵循[六类构造合同](../schema/semantic-contracts.zh-CN.md#minimal-core)。多入口 Profile 的根 C4 以 DispatchTable 为索引。各分支指定 MessageEntry 和类型化调用边。根选择与局部选择遵循同一规则。所需方向取自已验证的计划数据或可用证据。只有 C10 可调用外部 Codec。
 
 ### Decode
 
@@ -70,7 +74,7 @@ Encode 独立检查发送方向的线缆可编码性，但不声称完成更高�
 | Descriptor 前端 | 无语义损失地读取 Protobuf Descriptor 和自定义选项 |
 | 合同规范化器 | 将源元数据转换为协议无关的 CoreSyntax |
 | Load 检查器 | 检查良构性、支持范围、引用、歧义和静态边界 |
-| Plan 编译器 | 将 CoreSyntax IR 实例化为 ProfilePlan，生成 MessageEntry 及预计算的 Dispatch/Placement 信息 |
+| Plan 编译器 | 将 CoreSyntax IR 实例化为 ProfilePlan，生成 MessageEntry 及预计算的 分发和掩码 信息 |
 | Wire Primitives | 提供有检查的位/字节访问、偏移、长度和有界 Cursor |
 | Layout 解释器 | 执行 Sequence、固定/变长字段、Choice、重复和嵌套区域 |
 | Rule 引擎 | 处理条件、存在性、计数、长度推导和作用域引用 |
@@ -102,7 +106,7 @@ Encode 独立检查发送方向的线缆可编码性，但不声称完成更高�
 
 ## 7. 协议适配层
 
-**第一阶段：NAS。** NAS 涉及位级头部、共享八位组、IE 封装、条件存在、oneof/Discriminator、长度/计数推导、嵌套/重复结构、Placement、安全封装和方向规则。NAS 适配层将适用的 3GPP 语义和版本化 NAS 选项映射到通用构造器。它不得在核心中增加 NAS 专用解析器。
+**第一阶段：NAS。** NAS 涉及位级头部、共享八位组、IE 封装、条件存在、oneof/Discriminator、长度/计数推导、嵌套/重复结构、有序尾段、安全封装和方向规则。NAS 适配层将适用的 3GPP 语义和版本化 NAS 选项映射到通用构造器。它不得在核心中增加 NAS 专用解析器。
 
 **第二阶段：PFCP。** PFCP 独立映射消息封装、IE 类型/长度、分组/重复 IE、条件规则和协议专属语义。只有构造器语义和假设一致时，才复用通用定理。NAS 字段约束和 Descriptor 事实不得直接迁移到 PFCP。
 
@@ -127,6 +131,14 @@ odango-chan/nas-codec 中的 Go 实现用于检查现有行为、发现边界情
 架构和 Rust 实现属于同一条可追溯合同，不能成为两套独立描述。语义变化必须先更新对应设计和验证要求，再进行实现；也可以在同一 PR 中同步更新。每项需求/构造器必须关联源 Schema 选项、CoreSyntax 语义、Rust 模块/函数和测试。Lean 映射属于可选后续证据。
 
 如果实现与设计不一致，不得默认实现正确。应依据协议标准和已接受的源合同解决冲突，独立更新语义模型，再对齐 Rust 和测试。只有证明不改变行为的重构才允许仅修改代码。每个 PR 必须说明需求 ID、文档章节、Rust 路径、测试/证明证据和兼容性决策。参见 [通用 Codec 设计 Agent 指南](AGENTS.md) §12。
+
+### 11.1 并行设计与整体验收
+
+按[特性](../schema/language-implementation-proof.zh-CN.md)联合审查作者意图、数学关系、Rust 状态与证明义务。任一视角出现冲突，就重开受影响的记录及其调用方。在权威合同里修订，旧证据仍绑定原版本。
+
+本提案将 #6 组合、#7 源保真、#8 独立复用和 #9 Runtime 精化视为可互相反馈的设计工作。原来的串行排期作为历史记录。#10 仍要求完整证据和独立评审。可讨论的提案可以保留能用反例区分的选项。验收前须处理全部阻断项。
+
+[Python 对象](../repository/repository-architecture.zh-CN.md)持有已加载的计划句柄。单条有界消息使用 `codec.decode(binary)` 或 `codec.encode(value)`。[Rust 设计](rust-runtime.zh-CN.md)显式传递句柄和限制。[编译设计](../schema/compilation-design.zh-CN.md)从版本化源确定 Profile。两种操作都不接收外部过程状态。
 
 ## 12. 整体设计门禁
 
@@ -173,4 +185,3 @@ NAS Schema 是符合性测试输入，不是通用语言本身。PFCP 必须独�
 参考：[本地 NAS Schema 副本](../../../examples/NAS/README.md)及[来源登记表](../../../examples/README.md)。
 
 英文源提交 [1a98e879](https://github.com/odango-chan/jiesheng-codec/commit/1a98e87939c15b7a207353a6d0d1c5cf35f6541b)。
-

@@ -4,6 +4,8 @@
 
 This directory owns the protocol-neutral engineering design of the generic Codec. It defines what the engine is, how Schema descriptions become executable plans, and how the engine behaves. It is the primary design authority.
 
+[Write an RC1 Schema](../schema/language-design.md) · [Packet and composition matrix](grammar-coverage.md#composition) · [Assurance impact](../schema/language-implementation-proof.md)
+
 ## Reading order
 
 The Schema Language to Rust implementation and formal-assurance relationship is defined in the [crosswalk](../schema/language-implementation-proof.md). Language design, Rust design and feature-level formalization proceed iteratively in parallel; this does not itself authorize production implementation.
@@ -26,8 +28,9 @@ The Schema Language to Rust implementation and formal-assurance relationship is 
 |---|---|---|
 | Goals, lifecycle, architecture, stage gates | [architecture.md](architecture.md) | DESIGN BASELINE / overall review pending |
 | Requirement extraction, derivation, and bidirectional traceability | [derivation-and-instantiation.md](derivation-and-instantiation.md) | PROPOSED / overall review pending |
-| Versioned Schema Language, Descriptor, Options, Registry, provenance | [schema-contract.md](schema-contract.md) | PROPOSED / reconcile with local examples |
-| CoreSyntax Grammar/IR, source lowering, grammar coverage | [grammar-coverage.md](grammar-coverage.md) | PROPOSED / gaps open |
+| Descriptor, registry version and source boundary | [source contract](schema-contract.md) | RC1 PROPOSED |
+| Author syntax / type constraints / encoding parameters / compilation steps | [Language](../schema/language-design.md) / [types](../schema/type-system.md) / [encoding](../schema/encoding-rules.md) / [compilation](../schema/compilation-design.md) | RC1 PROPOSED |
+| Constructor decisions, coverage and composition matrix | [matrix](grammar-coverage.md) | RC1 PROPOSED |
 | Typed domains, constructors, composition, rejection, resources, EncSpec/DecSpec | [semantic-contracts.md](../schema/semantic-contracts.md) | PROPOSED / review required |
 | Rust API, ownership, errors, resources, refinement mapping | [rust-runtime.md](rust-runtime.md) | PROPOSED / no implementation authorization |
 | Language-to-Rust mapping and concurrent proof obligations | [language-implementation-proof.md](../schema/language-implementation-proof.md) | PROPOSED / cross-cutting design contract |
@@ -42,7 +45,7 @@ The Schema Language to Rust implementation and formal-assurance relationship is 
 - Mathematical proof goals, proof obligations, and proof strategy belong under [docs/verification/formal/](../../verification/formal/README.md).
 - The semantic contract is the sole owner of CoreSyntax Grammar/IR, ProfilePlan, typed domains, constructor execution, composition, rejection, resource semantics, and independent Encode/Decode relations.
 - Review reports record findings and dispositions. They do not create alternative normative definitions.
-- Historical inventories, theorem artifacts, and imported evidence remain under `references/formal-verification/`.
+- Historical inventories, theorem artifacts, and imported evidence remain under [docs/verification/formal](../../verification/formal/README.md).
 
 ## Local protocol inputs
 

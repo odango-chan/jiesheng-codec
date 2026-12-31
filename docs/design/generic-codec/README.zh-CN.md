@@ -4,6 +4,8 @@
 
 本目录负责通用 Codec 的协议无关工程设计。它定义引擎是什么、Schema 如何转换为可执行计划，以及引擎应如何工作。本目录是总体设计的主要权威位置。
 
+[从 RC1 写法开始](../schema/language-design.zh-CN.md) · [报文与组合矩阵](grammar-coverage.zh-CN.md#composition) · [证明影响](../schema/language-implementation-proof.zh-CN.md)
+
 ## 建议阅读顺序
 
 1. [总体架构](architecture.zh-CN.md)
@@ -22,12 +24,14 @@
 | 主题 | 唯一权威文档 | 状态 |
 |---|---|---|
 | 目标、生命周期、架构、阶段门禁 | [architecture.zh-CN.md](architecture.zh-CN.md) | 设计基线 / 等待整体评审 |
-| 需求提取、整体推导和双向追踪 | [derivation-and-instantiation.md](derivation-and-instantiation.md) | 提案 / 等待整体评审 |
-| 版本化 Schema Language、Descriptor、Options、Registry 和来源 | [schema-contract.md](schema-contract.md) | 提案 / 需结合本地示例统一 |
-| CoreSyntax Grammar/IR、源转换和语法覆盖 | [grammar-coverage.md](grammar-coverage.md) | 提案 / 缺口未关闭 |
+| 需求提取、整体推导和双向追踪 | [derivation-and-instantiation.md](derivation-and-instantiation.zh-CN.md) | 提案 / 等待整体评审 |
+| Descriptor、注册表版本与输入边界 | [源合同](schema-contract.zh-CN.md) | RC1 提案 |
+| 作者语法 / 类型约束 / 编码参数 / 编译步骤 | [语言](../schema/language-design.zh-CN.md) / [类型](../schema/type-system.zh-CN.md) / [编码](../schema/encoding-rules.zh-CN.md) / [编译](../schema/compilation-design.zh-CN.md) | RC1 提案 |
+| Language、Rust 和证明义务的关联 | [对应关系](../schema/language-implementation-proof.zh-CN.md) | 提案 |
+| 构造裁决、覆盖与组合矩阵 | [矩阵](grammar-coverage.zh-CN.md) | RC1 提案 |
 | 类型域、构造器、组合、拒绝、资源、EncSpec/DecSpec | [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) | 提案 / 待评审 |
-| Rust API、所有权、错误、资源和精化映射 | [rust-runtime.md](rust-runtime.md) | 提案 / 未授权实施 |
-| Wire/Primitive/Sequence 工程示例 | [wire-primitives-design.md](wire-primitives-design.md) | 工程示例 / 从属于语义合同 |
+| Rust API、所有权、错误、资源和精化映射 | [rust-runtime.md](rust-runtime.zh-CN.md) | 提案 / 未授权实施 |
+| Wire/Primitive/Sequence 工程示例 | [wire-primitives-design.md](wire-primitives-design.zh-CN.md) | 工程示例 / 从属于语义合同 |
 | 整体设计评审 | [reviews/generic-design-review-2026-12-28.zh-CN.md](reviews/generic-design-review-2026-12-28.zh-CN.md) | 已评审 / 要求修改 |
 | 文档一致性审查 | [reviews/document-consistency-audit-2026-12-28.md](reviews/document-consistency-audit-2026-12-28.md) | 部分通过 / 尚有开放项 |
 
@@ -38,7 +42,7 @@
 - 数学证明目标、证明义务和证明策略放在 [docs/verification/formal/](../../verification/formal/README.zh-CN.md)。
 - 语义合同是 CoreSyntax Grammar/IR、ProfilePlan、类型域、构造执行、组合、拒绝、资源语义及独立 Encode/Decode 关系的唯一权威定义。
 - 评审报告记录问题和处置，不形成另一套规范定义。
-- 历史清单、定理工件和导入证据仍位于 `references/formal-verification/`。
+- 历史清单、定理工件和导入证据仍位于 [docs/verification/formal](../../verification/formal/README.md)。
 
 ## 本地协议输入
 

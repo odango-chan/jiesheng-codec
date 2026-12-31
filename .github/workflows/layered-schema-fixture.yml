@@ -1,21 +1,27 @@
 name: Layered schema fixture
 on:
   push:
-    branches: [dev]
+    branches: [dev, design/language-v1-rc1]
     paths:
+      - 'experiments/poc/nas-rc1/**'
+      - 'docs/design/schema/**'
+      - 'docs/validation/nas/nas-schema-mapping*.md'
       - 'docs/design/generic-codec/fixtures/layered/**'
       - '.github/workflows/layered-schema-fixture.yml'
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   compile:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler python3-protobuf
+      - run: sudo apt-get update -o Acquire::Retries=1 && sudo apt-get install -y protobuf-compiler python3-protobuf
       - working-directory: docs/design/generic-codec/fixtures/layered
         run: |
+          protoc --version
           mkdir -p /tmp/layered
-          protoc -I. -I/usr/include --python_out=/tmp/layered --descriptor_set_out=/tmp/layered/schema.pb --include_imports core/options.proto common/types.proto common/bits.proto nas/types.proto nas/core_examples.proto
+          protoc -I. -I/usr/include --python_out=/tmp/layered --descriptor_set_out=/tmp/layered/schema.pb --include_imports core/options.proto common/types.proto common/bits.proto nas/types.proto nas/core_examples.proto packet.proto
           PYTHONPATH=/tmp/layered /usr/bin/python3 - <<'PY'
           from core import options_pb2 as o
           from common import types_pb2 as c
@@ -46,3 +52,89 @@ jobs:
           assert k.key_set_identifier.value == 3
           print('Layered descriptor and Python object checks passed')
           PY
+          PYTHONPATH=/tmp/layered /usr/bin/python3 check_rc1.py /tmp/layered/schema.pb
+      - name: Check RC1 documents and compile author examples
+        if: github.ref == 'refs/heads/design/language-v1-rc1'
+        run: |
+          /usr/bin/python3 - <<'PY'
+          # Structural checks only. The matrix and proof claims require review.
+          import re
+          from collections import Counter
+          from pathlib import Path
+
+          base = Path('docs/verification/formal')
+          ledger = base/'traceability/TRACEABILITY.md'
+          records = ledger.read_text(encoding='utf-8')
+          claims = re.findall(r'^\| (A\d-(?:COMMON|NAS)-\d{3}) \|', records, re.M)
+          sources = re.findall(r'^\|[^|]*\|[^|]*\| ([SKM]) \|', records, re.M)
+          assert len(claims) == len(set(claims)) == 86
+          assert Counter(sources) == {'S':84, 'K':1, 'M':217}
+          assert 'SP-05' in records and 'QC-P6' in records
+          print('86 unique primary claims and 302 source assignments')
+          paths = [ledger]
+          pairs = [
+              "docs/design/schema/language-design",
+              "docs/design/schema/type-system",
+              "docs/design/schema/encoding-rules",
+              "docs/design/schema/compilation-design",
+              "docs/design/schema/semantic-contracts",
+              "docs/design/generic-codec/grammar-coverage",
+              "docs/design/schema/language-implementation-proof",
+              "docs/design/generic-codec/schema-contract",
+              "docs/design/generic-codec/README",
+              "docs/design/generic-codec/architecture",
+              "docs/design/generic-codec/derivation-and-instantiation",
+              "docs/design/generic-codec/rust-runtime",
+              "docs/design/generic-codec/wire-primitives-design",
+              "docs/validation/nas/nas-schema-mapping"
+          ]
+          for stem in pairs:
+              pair = [Path(stem+suffix) for suffix in ('.md','.zh-CN.md')]
+              paths.extend(pair)
+              en, zh = (p.read_text(encoding='utf-8') for p in pair)
+              for pattern in (r'^#+ ', r'<a id="[^"]+"', r'A\d-(?:COMMON|NAS)-\d{3}'):
+                  assert re.findall(pattern,en,re.M) == re.findall(pattern,zh,re.M), (stem,pattern)
+              if stem.endswith(('grammar-coverage','language-design','type-system','compilation-design')):
+                  assert re.findall(r'```([^\n]*)\n([\s\S]*?)```',en) == re.findall(r'```([^\n]*)\n([\s\S]*?)```',zh)
+              if stem.endswith('grammar-coverage'):
+                  for doc in (en,zh):
+                      assert re.findall(r'^\| C(\d+) [A-Z][a-zA-Z]+ \|',doc,re.M) == [str(i) for i in range(1,12)]
+              if stem.endswith('semantic-contracts'):
+                  for formula in ('Sequence(List PlanNode','Bits(logicalLength, List Octet)','b + u·L','q=b+u·L','Act(c) = First(c)','Entry(b) ∧ Link(c,p,b)'):
+                      assert formula in en and formula in zh, formula
+          print('Bilingual structure, RC1 examples, selected formulas OK',len(pairs))
+          count = 0
+          for path in paths:
+              source = path.read_text(encoding='utf-8')
+              targets = re.findall(r'\]\(([^\s)]+)\)',source) + re.findall(r'^\[[^\]]+\]:\s+(\S+)',source,re.M)
+              for target in targets:
+                  if ':' in target:
+                      continue
+                  name, _, anchor = target.partition('#')
+                  dest = path.parent/name if name else path
+                  assert dest.exists(), (path,target)
+                  if re.fullmatch(r'L[0-9]+(?:-L[0-9]+)?',anchor):
+                      assert max(map(int,re.findall(r'\d+',anchor))) <= len(dest.read_bytes().splitlines())
+                  elif anchor:
+                      assert ('id="'+anchor+'"') in dest.read_text(encoding='utf-8'), (path,target)
+                  count += 1
+          print('Resolved local links',count)
+          for name in ('language-design','type-system'):
+              source = Path('docs/design/schema/'+name+'.md').read_text(encoding='utf-8')
+              example = re.search(r'```protobuf\n([\s\S]+?)```',source)[1]
+              if name == 'type-system':
+                  example = 'syntax="proto3"; package demo; import "core/options.proto"; message Fields { option (codec.SEQUENCE)=true;\n' + example + '}\n'
+              Path('/tmp/layered/'+name+'.proto').write_text(example,encoding='utf-8')
+          PY
+          protoc -I/tmp/layered -Idocs/design/generic-codec/fixtures/layered -I/usr/include --include_imports --descriptor_set_out=/tmp/layered/authors.pb language-design.proto type-system.proto
+          echo 'Both author examples compiled'
+  joint-nas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - run: python -m grpc_tools.protoc --version
+      - run: python -B experiments/poc/nas-rc1/check.py "$RUNNER_TEMP/nas-author"

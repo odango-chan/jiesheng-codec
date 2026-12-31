@@ -1,129 +1,54 @@
-# 编码规则
+# RC1 · 从值到位，再从位取值
 
-本篇定义选择器、计数、长度、边界与条件的编码合同。抽象类型定义见[类型体系](type-system.zh-CN.md)。NAS 示例暂保留作为设计依据，不代表通用规则依赖 NAS。原章节编号暂保留。
+**提案。** [参数类型](../generic-codec/fixtures/layered/core/options.proto) · [抽象执行 §§3–8](semantic-contracts.zh-CN.md#closure)。偏移从零起，区间左闭右开。大小和位置均为受检的无符号 64 位数。
 
-## 5. Choice 与 Selector
+## 顺序与所有权
 
-Choice 表示互斥的值结构。Selector 表示线上选择分支的依据。二者独立定义。标准 Protobuf oneof 表达对象互斥关系，但不会自动生成线上 Selector。
+每个槽从前项返回位开始。LAYOUT.AT_BIT 断言相对消息入口的位置。无符号前缀和标量默认最高位在前。仅标量可用 LITTLE_ENDIAN 反转整八位组顺序，宽度须为八的倍数。随后 LSB_FIRST 反转各线上八位组或最后短组内的位。接收按逆序还原。字节串即使不对齐也保持顺序。无自动取整。ROOT 和 DISPATCH 按 Exact 耗尽整个输入。完整编码含入口前缀须为整八位组。静态无法对齐的根在 Load 拒绝，动态不对齐值在 Encode 发布前拒绝，尾随输入在 Decode 拒绝。三位根要补五个显式备用位。内部字段可在任意位结束。
 
-以 5GS Mobile Identity 为例，首个值八位组的低三位为 identity type。SUCI（1）、5G-GUTI（2）、IMEI（3）对应不同结构。以下只展示三个分支，不是完整身份类型集合。
+首标量的 GROUP_BITS 将相邻无守卫、单值、定宽标量组成恰好指定宽度的组（1–64）。禁止组内嵌组、前缀、依赖和单独外框。按声明顺序划分整个字，含显式备用位。预检整组访问，一次取得或组装，按顺序校验成员。视图读取标量转换前的线上位。PEEK 以偏移 d、宽度 w（1–64）在已证所有者内读 [p+d,p+d+w)，不推进。不得通过后继探测缺席或空正文。
 
-```proto
-message MobileIdentityExcerpt {
-  oneof identity {
-    Suci suci = 1;
-    FiveGGuti guti = 2;
-    Imei imei = 3;
-  }
-}
-```
+<a id="child-extent"></a>
+## 为子项定界
 
-```mermaid
-flowchart TD
-  A["Bounded Mobile Identity V"] --> B["Inspect low 3 bits of first octet"]
-  B --> C{"Identity type"}
-  C -->|1| D["SUCI"]
-  C -->|2| E["5G-GUTI"]
-  C -->|3| F["IMEI"]
-  C -->|Other| G["Profile-defined handling"]
-  D --> H["Check branch boundary"]
-  E --> H
-  F --> H
-  classDef val fill:#d1fae5,stroke:#0d9488,color:#064e3b
-  class D,E,F val
-```
+FRAME 选择 FIXED、PREFIX_BITS（1–64）、LENGTH（可用的无符号表达式）或 REST true。UNIT 默认 OCTETS，也可为 BITS。p 为所属前缀之后的起点。长度为 L，单位为 u 位，b = p − INCLUDED_BITS（默认计入零位）。计入段须是同一外框已核验的连续前段。子终点 e = b + L·u，须满足 p ≤ e ≤ 父终点减受保护后缀。REST 改用精确父终点减 RESERVE_BITS（默认 0，仅用于 REST），恰好预留独立确定的后缀。REST 不计前段。先检查再乘减。
 
-| 合同 | 要求 |
-|---|---|
-| Selector | 局部起始八位组低三位；不越过父边界 |
-| Decode | 安全预读选择值；仅执行选定分支 |
-| Encode | 从 oneof 分支确定选择值；与分支内部字段一致 |
-| 共享八位组 | 预读不消费；由分支布局唯一消费 |
-| 未知类型 | 由协议 Profile 明确处理；不得猜测结构 |
-| 边界 | 分支不得越过父区域；按声明检查剩余字节 |
+发送测量选中子项，加计入位，要求整除且可表示。写一次前缀或校验给出的长度。REST 使用实测正文并检查独立固定的总量。接收先查包含，再进入 [p,e)，要求精确返回，从 e 继续。IGNORE_SUFFIX true 允许在接收完整自定界前段后计费、记录并丢弃余量至 e。禁用于发送或子项失败。无 FRAME 时要求定长、自定界或唯一拥有有界余量。变长串消费其精确分配。repeated 的 FRAME 包整个列表，含自有计数。
 
-上述 oneof 只展示标准 Protobuf 对象结构。Selector 的类型化 Option 拼写尚未冻结，不能把字段编号 1/2/3 当作线上选择值。缺失首字节、选择值与对象分支冲突、分支越界均为候选负例。尚未执行编译或测试。
+DERIVE 用于无符号载体。MEASURE_BITS 或 MEASURE_OCTETS 指向本层一个字段的发送跨度，含该字段自有前缀。COUNT 指本层列表物理数。COMPUTE 给类型化表达式。四选一。接收先发布观察到的载体，在目标完成时、作用域提交前校验等式。过滤列表使用 W，不用 X 长度。发送先定激活、计数和子大小，再算外长。写出沿用相同选择和跨度，不符即拒绝。派生前缀不得递归决定自身测量。
 
-## 6. SequenceOf、Count、Length 与 Boundary
+DELEGATE 在独立定界的单值载荷上引用固定版本接口。Profile 须按[§4.11](semantic-contracts.zh-CN.md#v1-active)绑定值类型、操作、测量、错误、保留、限额和事务保证。只替换本地正文。竞争的本地正文编码或必需合同缺失均拒绝。
 
-SequenceOf 表达同类型元素的有序集合。Count 限制元素数量，Length 限制编码长度，Boundary 限制可访问区域。数量和字节数不能互相替代。Protobuf repeated 仅表达对象集合，不自动生成线上计数或长度。
+## 停止与投影
 
-以 NAS QoS Rules 为例，外层 IE 长度限定规则列表，每条 QoS Rule 有独立长度，规则操作码和 Packet Filter Count 共享一个八位组。操作码决定 Packet Filter 的具体结构及尾部字段适用性。
+终止方式恰选一个。COUNT 选 FIXED、无符号 PREFIX_BITS（1–64）或指向可用无符号标量的 FIELD_REF。恰读规定的物理项数后返回下一位。可选 MAP 行同时给 CODE、PHYSICAL、LOGICAL。每码唯一映射，每个可发数对唯一逆码。列表的 LOGICAL 指独立无符号字段，逻辑数另有含义时必填。无 MAP 时码即物理数。FIELD_REF 发送时断言码值。缺行拒绝。物理、逻辑界与投影后 SIZE 分查。
 
-![QoS Rules 嵌套结构](../../assets/protocols/nas/qos-rules-layout.zh-CN.svg)
+END true 耗尽精确区域。仅 END 可用 FINISH_BELOW_BITS t 处置已授权、非空且短于 t 的残尾，0 < t ≤ 已证最小项宽。记录并计费，不产生项。MARKER 要求 WIDTH 1–64、可容纳的 VALUE 和独立 MAX_PHYSICAL。只在项边界前瞻，标记须完整，发送按[完整窗口](semantic-contracts.zh-CN.md#marker-window)排除每个项起点的提前命中，跨项和跨入标记均检查，单独的短前缀相等不构成冲突。仅消费或写出一次，PARENT true 时交给必需且匹配的后继。达到上限仍查标记。短缺、缺失或额外项均拒绝。
 
-```mermaid
-flowchart TD
- A["QoS Rules IE value boundary"] --> B["Repeat rules until outer end"]
- B --> C["Rule identifier · 1 octet"]
- C --> D["Rule length · 2 octets"]
- D --> E["Bounded rule body"]
- E --> F["Operation · DQR · Filter count"]
- F --> G["Operation-selected packet filter layout"]
- G --> H["Conditional precedence / QFI trailer"]
- H --> I["Check exact rule end"]
- I --> B
- classDef bound fill:#d1fae5,stroke:#0d9488,color:#064e3b
- class A,E,I bound
-```
+MAX_PHYSICAL 与推导物理界取交。须由计数，或精确区域和正进展取得有限界。MAX_PHYSICAL 为含端点的次数上限，含跳过项。仅有限 COUNT 配 ALLOW_EMPTY true 可迭代零宽项。顺序沿用 PB 列表。用只含一个 CHOICE 的重复包装表示乱序带键项。其有序列表即 X。保留项按字段号稳定分组得到槽视图。单值视图要求 LIMIT 1。两种视图共用身份，不能另有可写副本。规范顺序可用退出检查核对拟发顺序，或按顺序声明各固定槽。
 
-```proto
-message QosRulesExcerpt {
-  repeated QosRule rules = 1;
-}
-message QosRule {
-  uint32 identifier = 1 [(BITS) = 8];
-  QosRuleBody body = 2;
-}
-message QosRuleBody {
-  uint32 operation = 1 [(BITS) = 3];
-  bool dqr = 2 [(BITS) = 1];
-  repeated PacketFilter filters = 3;
-  optional uint32 precedence = 4;
-  optional uint32 qfi = 5;
-}
-```
+LIMIT 限制每个父列表中成员的物理序位，缺省仅受列表界约束。FIRST true 要求上限且只在接收时跳过超额项，否则超额失败。SKIP_ON_RANGE 给从成员名起的精确标量路径，如 beta.value。只捕获完整定界项中该值的接收越界。SKIP_ON_CHECK 列出直接选中消息上适用接收的互异 CHECK ID。仅该退出点的假值可跳过此项。按使用点、成员、外框、阶段及 ID 解析。依赖错误、越界与拒付上抛。未映射即上抛。别名策略须一致。未知 SKIP、超额跳过和两种局部恢复都要求正且独立的跨度。先定界再排名，先分类再进入值，随后保留或仅撤销该项。不得重试。见[出现语义](semantic-contracts.zh-CN.md#receive-policy)。
 
-示例只表达候选对象结构。Rule length 和四位 Filter Count 作为派生线缆字段的 Option 尚未冻结；尾部 QFI 八位组还包含其他位，示例未完整定义。不得将此片段直接用于编解码。
+<a id="match-authoring"></a>
+## 条件与退出检查
 
-| 合同 | 要求 |
-|---|---|
-| 外层重复 | 每条规则严格前进；在 IE 终点停止 |
-| Rule length | 两字节长度限定规则体，不包含规则 ID 和长度字段 |
-| Filter Count | 四位计数；按操作码解释元素形状及合法数量 |
-| 尾部 | 按操作和局部边界确定，不扫描猜测 |
-| Encode | 派生计数和长度必须可表示，并与对象一致 |
-| Decode | 子区域不得越界；精确消费或按明确协议规则处理剩余 |
+WHEN 同时要求 SEND 和 RECEIVE 布尔表达式。首次依赖访问前判定。真要求存在，假禁止出现且不消费。真实分支仅由选择控制。未知不能当假。后置比较只有不改变先前消费时才能推迟到 CHECK。
 
-负例：规则长度超过父区域、计数要求的元素不足、重复不前进、派生长度溢出。QoS 修改操作的尾字段争议仍保留为待裁决项，不在本章预设结论。未执行测试。
+Expr 为有限树。叶子为 U、S、B、REF、PRESENT、PEEK（WIDTH 必填，OFFSET 默认零）、精确区域上的 REMAINING_BITS true 或仅退出时可用的 MATCH。REF 读已完成标量（枚举取映射后的无符号码），PRESENT 读已证激活状态。整数提升到同符号 64 位，不隐式变号。仅 OP 带有序 ARG。NOT 取一个布尔值。IF 取布尔条件和两个同型分支。AND、OR 短路。EQ 比同型标量，LT 比同型整数。ADD、SUB、MUL、DIV_EXACT 对同型整数运算。MASK 为无符号按位与。其余运算均为二元。自左向右，只算选中 IF 分支。溢出、非整除及除零拒绝。发送用线上视图须有独立测量证据，不得通过产生证据的选择本身前瞻。
 
-## 7. Condition 与 Constraint
+CHECK 要求本地唯一 ID。PHASE 默认 BOTH。KIND 默认 TEST，带布尔 TEST_EXPR。AT_MOST_ONE 取至少两个互异存在槽 SLOT 路径。ADJACENT_PAIRS 与 FOLLOWED_BY 取一个列表 SLOT、互异无符号 A、B，每项有一个无符号键。PHYSICAL 选择完整分帧接收键，缺省读保留键。发送读拟发键。MATCH 给向下 PATH（每次重复标 []）、相对每个到达消息的全定义布尔 TEST 和正 CAP。仅 ABSENT_EMPTY 允许缺席可选集合贡献零。封顶计数只用于饱和后仍能判定的测试。禁止嵌套 MATCH。按声明顺序应用[§4.3](semantic-contracts.zh-CN.md#match-count)。
 
-Condition 决定已声明的条件关系。Constraint 限定允许的值、长度、数量或字段关系。只有线缆布局条件可以决定是否执行字段布局。M/C/O 是协议分类，不等同于谓词。
+<a id="library"></a>
+## 带版本的协议库绑定
 
-| 规则 | 合同 |
-|---|---|
-| Wire Condition | 读取目标之前确定条件；依赖必须可用 |
-| Presence Requirement | 明确必要、禁止或等价关系 |
-| Constraint | 检查值域及关系，不隐式移动游标 |
-| Semantic-only | 保留过程适用性元数据，不引入外部 Context |
+协议库为同一套构造提供类型化参数。将描述符、规则数据和版本固定在闭包中。扩展身份包括包、宿主、编号、基数和载荷描述符。公共声明与库不能同时提供同一事实。必要绑定无法表达、检查或调度时拒绝该 Profile。既有参数的新组合只需声明和证据。新关系要说明展开并论证保持性。只有允许组合都无法表达的可区分行为才能重开核心。
 
-以 PDU Address 为例，SI6LLA 指示 IPv6 link-local address 是否存在。该地址为 16 octets。方向适用性与线缆存在性分开定义。
+[NAS 版本](../../validation/nas/nas-schema-mapping.zh-CN.md#joint-nas)绑定以下规则，53210–53220 为实验编号。MODULE 携带文件身份及跨导入唯一的 v8 注册表。MESSAGE 标识入口。IE 命名复用内容。STRUCTURE 描述局部布局。ENVELOPE 绑定保护封装。BOUNDARY 只细化所指外部宽度。字段最多选择 M、C、O、COMPONENT 之一，另可写零至多个 SEND 约束。按精确绑定解析条件。保留分类，独立采用 [NAS 外框](../../validation/nas/nas-framing.zh-CN.md)。表行必须有一个分类和一种格式。内部分类可以没有外框。内部裸字段等价于空 COMPONENT。条件引用和 PB 存在性均不改变分类。
 
-```mermaid
-flowchart TD
- A[Read SI6LLA] --> B{Indicator}
- B -->|1| C[Read 16 octets within boundary]
- B -->|0| D[No address field]
- C --> E[Check structural constraints]
- D --> E
-```
+- V 给内容，T 只有标签，TV 两者都有。LV 与 TLV 用一八位组长度，LV_E 与 TLV_E 用网络序双八位组长度。标签在长度之前。展开为 C1 所有权、C2 顺序、精确 C3 和适用的 C4 标签选择。共享半字节归同一八位组所有者。类型 1 的 TV 把四位 IEI 和四位值合并。普通 TV 的 IEI 为八位。前缀计内容八位组。物理容量更小时仍保留原声明边界。
+- 内部值按 PB 积或真实分支解释。原样 bytes 缺省为八位组域。枚举在双射且能容纳时按编号原值。标量须有确定宽度。布局步骤在声明作用域内绑定守卫、有计数或边界的重复、固定区域、放置、检查及退出。重复字段仍须唯一终止和投影。真实 oneof 仍须互斥且有所有者的判别依据。缺必要事实则拒绝。原样委托且跨度已知只需 C1。实际外部操作需要 C10。
+- 布局、计数、长度、替代标签、放置、一致性、条件和委托 ID 分别解析到匹配种类。替代 IEI 的引用选替代标签规则。只有输入及时可得的可执行谓词能决定消费。过程适用条件保留为元数据。不能只凭分类推导接收恢复。绝不执行说明文字。
 
-```proto
-message PduAddressExcerpt {
-  bool si6lla = 1 [(BITS) = 1];
-  optional bytes ipv6_link_local_address = 2;
-}
-```
+PFCP 分组 IE 可以使用自身术语，在边界内组合或重复完整子项。内容 13 八位组时，6 和 7 恰好填满，6 和 8 越界，6 和 6 留尾。精确退出后恢复父作用域。ASN.1 SEQUENCE OF 数量不能代替这个跨度。这是从[已验收大纲](../../verification/formal/reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md)提取的扩展性检查，不声称覆盖 PFCP。
 
-候选合同：指示为 1 与地址存在等价；其他 C 字段不得自动采用等价关系。必要条件不意味着反向禁止。未知条件不能当作假。条件依赖须具有明确作用域，重复实例独立。示例仅展示对象结构，未定义完整布局或最终 Option，未编译测试。
+**v8 受限终止点**　测量与接收保持相同依赖顺序。在 R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT 依次完成 delay-budget-value、packet-filter-present、qfi-present 和 qfi-block，包括计数、所选子项和必要检查。到 packet-filter-block 才检查守卫。真时在此预扣 Unsupported 退出，止于 packet-filter-list 前。假时继续。两个标志均置位的 00 01 03 若缺 QFI 计数，该故障先发生。在 R-PACKET-FILTER-COMPONENT-ELEMENT 预扣并取得类型八位组（发送时解析所请求分支及码）。选择未知项时先预扣 Unsupported，止于调用 R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT 或测量未知载荷前。缺类型在选择前失败。保持更早错误、预扣失败与回退。不能仅凭就绪标签推导终止点。

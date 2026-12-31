@@ -1,129 +1,54 @@
-# Encoding rules
+# RC1 · From values to bits and back
 
-Define encoding contracts for selectors, counts, lengths, boundaries and conditions. Abstract types are defined in [Type system](type-system.md). NAS examples remain as design evidence, not dependencies of the generic rules. Original section identifiers are retained temporarily.
+**PROPOSED.** [Parameter types](../generic-codec/fixtures/layered/core/options.proto) · [Abstract execution §§3–8](semantic-contracts.md#closure). All offsets are zero-based. Intervals exclude the right endpoint. Use checked unsigned 64-bit sizes and positions.
 
-## 5. Choice and Selector
+## Order and ownership
 
-Choice describes mutually exclusive value structures. Selector supplies the wire evidence for branch selection. Define them independently. Standard Protobuf oneof expresses object exclusivity but does not generate a wire selector automatically.
+Each slot starts at its predecessor’s returned bit. LAYOUT.AT_BIT asserts a relative position from message entry. For unsigned prefixes and scalar words transmit most significant bit first. For scalar fields only, LITTLE_ENDIAN reverses whole octets of a multiple-of-eight width. Then LSB_FIRST reverses bits in each transmitted octet or the final shorter chunk. Undo in reverse order. Byte strings keep order even when unaligned. No automatic rounding. ROOT and DISPATCH consume the entire input with Exact. The complete encoding, including any entry prefix, must be octet-aligned. Reject a statically impossible root at Load, a misaligned dynamic value at Encode before publication and trailing input at Decode. A three-bit root needs five explicit spare bits. Internal fields may end at any bit.
 
-For 5GS Mobile Identity, the low three bits of the first value octet identify the identity type. SUCI (1), 5G-GUTI (2) and IMEI (3) have distinct structures. The following illustrates three branches, not the complete identity-type set.
+GROUP_BITS on the first scalar groups consecutive unguarded, single, fixed-width scalar fields of exactly that total width (1–64). No nested group, prefix, internal dependency or separate frame. Partition the word in source order including explicit spares. Preflight the entire access, acquire or assemble once and validate members left to right. Views use transmitted bits before scalar conversion. A non-advancing PEEK at offset d of width w (1–64) reads [p+d,p+d+w) inside a proved owner. Do not probe a missing or empty body through a sibling.
 
-```proto
-message MobileIdentityExcerpt {
-  oneof identity {
-    Suci suci = 1;
-    FiveGGuti guti = 2;
-    Imei imei = 3;
-  }
-}
-```
+<a id="child-extent"></a>
+## Bounding a child
 
-```mermaid
-flowchart TD
-  A["Bounded Mobile Identity V"] --> B["Inspect low 3 bits of first octet"]
-  B --> C{"Identity type"}
-  C -->|1| D["SUCI"]
-  C -->|2| E["5G-GUTI"]
-  C -->|3| F["IMEI"]
-  C -->|Other| G["Profile-defined handling"]
-  D --> H["Check branch boundary"]
-  E --> H
-  F --> H
-  classDef val fill:#d1fae5,stroke:#0d9488,color:#064e3b
-  class D,E,F val
-```
+FRAME selects FIXED, PREFIX_BITS (1–64), LENGTH (available unsigned expression) or REST true. Default UNIT is OCTETS, otherwise BITS. Let p be the start after any owned prefix. For length L and unit u in bits, b = p − INCLUDED_BITS (default zero included). Require the included span to be the verified contiguous preceding part of this envelope. Child end e = b + L·u must satisfy p ≤ e ≤ parent end minus protected suffix. REST instead sets e to the exact parent end less RESERVE_BITS (default 0, REST only). Reserve exactly the independently known suffix. No included bits with REST. Check before multiplication or subtraction.
 
-| Contract | Requirement |
-|---|---|
-| Selector | Low three bits of local first octet; remain within parent boundary |
-| Decode | Safely inspect selector; execute only the selected branch |
-| Encode | Derive selector from oneof branch; agree with internal branch fields |
-| Shared octet | Inspection does not consume; branch layout consumes exactly once |
-| Unknown type | Explicit protocol profile handling; never guess structure |
-| Boundary | Branch stays within parent; check remainder as declared |
+Encode measures the selected child, adds included bits and requires exact divisibility and fit. Emit a prefix once or verify the supplied length. REST consumes the measured body and checks any independently fixed total. Decode enters [p,e) only after containment, requires exact return, then resumes at e. IGNORE_SUFFIX true permits a complete self-delimiting receive prefix followed by charged, recorded discard to e. No use on send or after child failure. Without FRAME, require a fixed extent, a self-delimiting child or unique ownership of a bounded remainder. A variable string consumes its exact allocation. A repeated field’s FRAME surrounds the entire list including an owned count.
 
-The oneof above illustrates standard Protobuf object structure only. Typed Selector option spelling is not frozen. Field numbers 1/2/3 must not be interpreted as wire selector values. Missing first octet, selector/object disagreement and branch overrun are candidate negative cases. Compilation and tests have not been executed.
+DERIVE attaches to an unsigned carrier. MEASURE_BITS or MEASURE_OCTETS names a single local field’s emitted span including its own prefixes. COUNT names a local list’s physical count. COMPUTE supplies a typed expression. Require exactly one. On receive publish the observed carrier, check the equation once the target completes, before scope commit. For a filtered list use W, never the length of X. On send resolve activation, count and child sizes before the outer length. Use the same choices and measured extents when emitting. Reject mismatches. A derived prefix cannot recursively determine its own measurement.
 
-## 6. SequenceOf, Count, Length and Boundary
+DELEGATE names a pinned interface on an independently framed singular payload. The Profile must bind value type, operations, measurement, errors, retention, limits and transaction guarantees under [§4.11](semantic-contracts.md#v1-active). This replaces the local body only. Reject competing local body encodings or an unavailable required contract.
 
-SequenceOf describes an ordered collection of elements of the same type. Count limits element cardinality, Length limits encoded size, and Boundary limits accessible regions. Element counts and octet counts are not interchangeable. Protobuf repeated describes an object collection, not an automatic wire count or length.
+## Stop and project
 
-In NAS QoS Rules, the outer IE length bounds the rule list. Each QoS Rule has its own length. The operation code and Packet Filter Count share an octet. The operation code determines packet-filter structure and trailer applicability.
+Choose exactly one termination. COUNT selects FIXED, unsigned PREFIX_BITS (1–64) or FIELD_REF to an available unsigned scalar. Read exactly that many physical items, returning the next bit. Optional MAP rows give CODE, PHYSICAL and LOGICAL together. Each code has one image and each permitted sending pair has one code. LOGICAL on the list names an independent unsigned field, required for distinct logical counts. Without MAP the code is the physical count. FIELD_REF asserts the code on send. Reject a missing row. Check physical and logical bounds separately from SIZE after projection.
 
-![QoS Rules nested wire layout](../../assets/protocols/nas/qos-rules-layout.svg)
+END true exhausts an exact region. Only END permits FINISH_BELOW_BITS t for an authorized nonempty residual shorter than t, with 0 < t ≤ certified minimum item width. Record and charge it, produce no item. MARKER requires WIDTH 1–64, fitting VALUE and an independent MAX_PHYSICAL. Probe only at item boundaries, require a complete marker, on send exclude early hits at every item start using [full windows](semantic-contracts.md#marker-window) across items and into the marker. A matching short prefix alone is legal. Consume or emit once unless PARENT true assigns it to a mandatory matching successor. Probe even at the count limit. Reject short, missing or extra items.
 
-```mermaid
-flowchart TD
- A["QoS Rules IE value boundary"] --> B["Repeat rules until outer end"]
- B --> C["Rule identifier · 1 octet"]
- C --> D["Rule length · 2 octets"]
- D --> E["Bounded rule body"]
- E --> F["Operation · DQR · Filter count"]
- F --> G["Operation-selected packet filter layout"]
- G --> H["Conditional precedence / QFI trailer"]
- H --> I["Check exact rule end"]
- I --> B
- classDef bound fill:#d1fae5,stroke:#0d9488,color:#064e3b
- class A,E,I bound
-```
+Intersect MAX_PHYSICAL with any inferred physical bound. Require a finite bound from count or exact region and positive progress. MAX_PHYSICAL is an inclusive count, including skipped occurrences. Only finite COUNT with ALLOW_EMPTY true may iterate a zero-width item. Repeat order is PB order. Use a repeated wrapper with a single CHOICE to model unordered tagged occurrences. Its ordered list is X. Group kept members by field number for the stable slot view. A singleton view requires LIMIT 1. The order and group views share identities. No second writable copy. For canonical order validate the proposed sequence with exit checks or represent distinct fixed slots in sequence order.
 
-```proto
-message QosRulesExcerpt {
-  repeated QosRule rules = 1;
-}
-message QosRule {
-  uint32 identifier = 1 [(BITS) = 8];
-  QosRuleBody body = 2;
-}
-message QosRuleBody {
-  uint32 operation = 1 [(BITS) = 3];
-  bool dqr = 2 [(BITS) = 1];
-  repeated PacketFilter filters = 3;
-  optional uint32 precedence = 4;
-  optional uint32 qfi = 5;
-}
-```
+LIMIT caps a member’s physical rank per parent list. Default unlimited within the list bound. FIRST true requires a limit and skips excess on receive only. Without FIRST excess fails. SKIP_ON_RANGE names the exact member-relative scalar path starting with the member, such as beta.value. Catch only that decoded value’s range violation in a completely framed item. SKIP_ON_CHECK lists distinct IDs of receive-applicable CHECKs on the directly selected message. Only a false result at that exact exit site may skip this item. Resolve by use, member, frame, phase and ID. Dependency errors, containment failures and budget denial propagate. No mapping means propagation. Aliases must agree on policy. Unknown SKIP, excess and either local recovery require a positive independent span. Frame before ranking, classify before opening a value, then Keep or roll back just that item. Never retry. See [occurrence semantics](semantic-contracts.md#receive-policy).
 
-This excerpt describes candidate object structure only. Options for the derived wire rule length and four-bit Filter Count are not frozen; the QFI trailer octet also contains other bits not fully defined here. Do not use this excerpt directly for encoding or decoding.
+<a id="match-authoring"></a>
+## Conditions and exit checks
 
-| Contract | Requirement |
-|---|---|
-| Outer repetition | Each rule makes strict progress; stop at IE end |
-| Rule length | Two-octet length bounds the body, excluding rule ID and length field |
-| Filter Count | Four-bit count; operation determines element shape and legal cardinality |
-| Trailer | Determine from operation and local boundary, never scan to guess |
-| Encode | Derived count and length must be representable and agree with object |
-| Decode | Child cannot exceed parent; consume exactly or apply explicit remainder policy |
+WHEN requires SEND and RECEIVE Boolean expressions. Decide before the first dependent access. True requires presence, false forbids it and consumes nothing. A real arm is controlled only by its choice. Missing knowledge cannot act as false. Defer a later comparison to CHECK only when it cannot change earlier consumption.
 
-Negative cases: rule length exceeds parent, insufficient elements for count, repetition without progress, derived length overflow. The disputed trailer cases for QoS modification remain open; this section does not prejudge them. Tests have not been executed.
+Expr is a finite tree. Leaves are U, S, B, REF, PRESENT, PEEK (required WIDTH, OFFSET defaults zero), REMAINING_BITS true on a known exact region, or exit-only MATCH. REF reads a completed scalar (enum as mapped unsigned code), PRESENT reads proven activation. Promote integers to signed or unsigned 64 bits without implicit sign conversion. OP alone takes ordered ARG children. NOT takes one Boolean. IF takes a Boolean and two like-typed branches. AND, OR short-circuit. EQ compares like scalars, LT like integers. ADD, SUB, MUL, DIV_EXACT use like integers. MASK is unsigned bitwise AND. All remaining operators are binary. Evaluate left to right, only the selected IF arm. Reject overflow, nonexact division and zero divisor. For send, wire views require independent measured evidence. No peeking through a decision that creates that evidence.
 
-## 7. Condition and Constraint
+CHECK requires a locally unique ID. PHASE defaults BOTH. KIND defaults TEST with Boolean TEST_EXPR. AT_MOST_ONE takes at least two distinct presence SLOT paths. ADJACENT_PAIRS and FOLLOWED_BY take one list SLOT, distinct unsigned A,B and a single unsigned key per occurrence. PHYSICAL selects framed receive keys instead of kept keys. Send uses intended keys. MATCH uses downward PATH with [] per repeat, a total Boolean TEST relative to each reached message and positive CAP. ABSENT_EMPTY alone lets an absent optional collection contribute zero. Use capped counts only for saturation-safe tests. No nested MATCH. Apply [§4.3](semantic-contracts.md#match-count) in declaration order.
 
-Condition defines a declared predicate relation. Constraint limits values, lengths, counts or field relations. Only a wire-layout condition controls execution of a field layout. M/C/O are protocol classifications, not predicates.
+<a id="library"></a>
+## Versioned library bindings
 
-| Rule | Contract |
-|---|---|
-| Wire Condition | Resolve before target; dependencies must be available |
-| Presence Requirement | Declare necessity, prohibition or equivalence |
-| Constraint | Check domains and relations without implicit cursor movement |
-| Semantic-only | Preserve procedure applicability metadata without external Context |
+A protocol library supplies typed parameters to the same constructors. Pin its descriptor, rule data and edition in the closure. An extension identity includes the package, extendee, number, cardinality and payload descriptor. Reject simultaneous common and library sources for one fact. Reject a profile when a required binding cannot be expressed, checked or scheduled. New combinations of existing parameters require only declarations and evidence. A new relation needs a specified expansion and preservation argument. Reopen the core only for a distinguishing behavior no permitted combination can express.
 
-In PDU Address, SI6LLA indicates whether the IPv6 link-local address is present. The address is 16 octets. Direction applicability and wire presence are separate.
+The [NAS edition](../../validation/nas/nas-schema-mapping.md#joint-nas) binds the following rules. Its numbers 53210–53220 are experimental. MODULE carries the file identity and a single v8 registry across imports. MESSAGE identifies an entry. IE names reusable content. STRUCTURE describes local layout. ENVELOPE binds protected framing. BOUNDARY refines only its identified external width. Each field has at most one of M, C, O or COMPONENT plus zero or more SEND constraints. Resolve conditions by exact binding. Preserve classification and use [NAS framing](../../validation/nas/nas-framing.md) independently. For a table row require one classification and one format. A nested classification need not have a frame. An unmarked inner field is an empty COMPONENT. Neither condition references nor PB presence reclassify a row.
 
-```mermaid
-flowchart TD
- A[Read SI6LLA] --> B{Indicator}
- B -->|1| C[Read 16 octets within boundary]
- B -->|0| D[No address field]
- C --> E[Check structural constraints]
- D --> E
-```
+- V supplies content, T a tag alone, TV both. LV and TLV prefix content with one length octet, LV_E and TLV_E with two in network order. A tag precedes that prefix. Expand to C1 ownership, C2 order, exact C3 and C4 tag selection where applicable. Shared halves use a single octet owner. Type 1 TV combines a four-bit IEI with four value bits. Ordinary TV has an eight-bit IEI. A prefix measures content octets. Retain the declared bounds even if physical capacity is smaller.
+- A nested value defaults to a PB product or a real alternative, an octet domain for opaque bytes, numeric identity for a bijective fitting enum, and a fixed-width scalar only with a proved width. Layout steps bind guards, counted or bounded repetition, fixed regions, placements, checks and exits in their declared scopes. A repeated field still needs a unique stop and projection. A real oneof still needs a disjoint discriminator with an owner. Reject missing facts. An opaque delegation with a known span needs only C1. An actual external action needs C10.
+- Resolve each layout, count, length, alternate tag, placement, consistency, condition and delegation ID against the matching payload kind. Alternate IEI references select alternate-tag rules. Only executable predicates with available inputs can consume bits. Keep applicability-only conditions as metadata. A presence class alone gives no receive recovery. Never evaluate a note as a program.
 
-```proto
-message PduAddressExcerpt {
-  bool si6lla = 1 [(BITS) = 1];
-  optional bytes ipv6_link_local_address = 2;
-}
-```
+A PFCP grouped IE would use its own vocabulary and a bounded product or repetition of complete children. With 13 content octets, spans 6 and 7 fit. 6 and 8 cross the end, 6 and 6 leave a tail. Restore the parent after the exact exit. An ASN.1 SEQUENCE OF count cannot replace this extent. This is a portability control from the [accepted outline](../../verification/formal/reviews/PROOF-OUTLINE-2026-12-30.md), with no PFCP coverage claim.
 
-Candidate contract: indicator 1 is equivalent to address presence; do not apply equivalence automatically to other C fields. Necessity does not imply converse prohibition. Unknown is not false. Dependencies have explicit scope; repeated instances are independent. The excerpt shows object structure only, not complete layout or final options; no compilation or tests were performed.
+**Restricted v8 cut points.** Use the same ordered dependencies for measurement and receive. In R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT, first finish delay-budget-value, packet-filter-present, qfi-present and qfi-block, including count, selected children and required checks. Only at packet-filter-block evaluate its guard. On true, precharge the Unsupported exit there before packet-filter-list. On false continue. A truncated QFI count in 00 01 03 with both flags set fails earlier. In R-PACKET-FILTER-COMPONENT-ELEMENT precharge and acquire the type octet (on send resolve the requested arm and code). At the unknown selection precharge Unsupported before calling R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT or measuring any unknown payload. A missing type fails before selection. Preserve earlier faults, failed precharges and rollback. No cut is inferred from readiness alone.

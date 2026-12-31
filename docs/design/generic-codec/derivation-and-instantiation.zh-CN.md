@@ -23,7 +23,7 @@
 5. 将具体消息定义实例化为 ProfilePlan；
 6. 独立定义并验证 ProfilePlan 的 Encode/Decode 行为。
 
-因此，C1–C11 在完成充分性论证前只能称为**候选构造集合**。统计映射完成不等于语法充分，构造器各自有定义也不等于整体组合正确。
+因此，C1–C4、C6、C10 在完成充分性论证前只能称为**候选构造集合**。统计映射完成不等于语法充分，构造器各自有定义也不等于整体组合正确。
 
 ## 2. 设计对象与术语
 
@@ -228,7 +228,7 @@ Load 不得通过猜测、丢弃未知字段、静默采用默认值或放宽条
 
 ## 7. 阶段 E：推导并审查通用 CoreSyntax
 
-### 7.1 候选 C1–C11
+### 7.1 候选 C1–C4、C6、C10
 
 当前候选集合如下。该表是审查起点，不是已接受的充分性结论。
 
@@ -237,18 +237,17 @@ Load 不得通过猜测、丢弃未知字段、静默采用默认值或放宽条
 | C1 | Primitive | 基础位/字节/数值表示 |
 | C2 | Sequence | 顺序组合和状态传递 |
 | C3 | BoundedRegion | 长度、区域和边界 |
-| C4 | Choice | 分支选择 |
-| C5 | Presence | 条件出现 |
+| C4 | Choice | 分支选择与可选结果 |
 | C6 | Repeat | 列表、计数和重复 |
-| C7 | Placement | 定位、共享位和区域所有权 |
-| C8 | Nested | 嵌套结构和实例作用域 |
-| C9 | OpaqueBytes | 不解释字节的保留 |
 | C10 | Delegate | 外部结构委托 |
-| C11 | Dispatch | 消息/IE 识别和分派 |
+
+见[精简判据](../schema/semantic-contracts.zh-CN.md#minimal-core)。C7 布局由有序组合承接，C8 成为类型化调用边，C9 成为 C1 值类型，C11 成为入口 C4。四者均不再作为可执行输入。
+
+C5、主动定界及退出检查的限制见[结构审计](../schema/semantic-contracts.zh-CN.md#basis)。保留值层的存在性区别。
 
 这些构造是否应拆分、合并、参数化或增加，必须由需求和组合反例决定。
 
-例如，跨字段一致性可能是 Sequence 作用域出口处的零消费断言，不一定是独立的线上布局构造。可选 IE 集合也不能仅凭 Repeat + Dispatch 就认定已解决；还必须明确乱序、重复、未知项、原始顺序保留和结构字段投影。
+例如，跨字段一致性可能是 Sequence 作用域出口处的零消费断言，不一定是独立的线上布局构造。可选 IE 集合也不能仅凭 Repeat + C4 就认定已解决；还必须明确乱序、重复、未知项、原始顺序保留和结构字段投影。
 
 ### 7.2 充分性必须回答的问题
 
@@ -266,7 +265,7 @@ Load 不得通过猜测、丢弃未知字段、静默采用默认值或放宽条
 
 ### 7.3 不要把不同层次的数量相加
 
-当前 NAS 盘点中的 7 种外框、9 类规则、9 种 Layout 步骤和 11 个候选 CoreSyntax 构造，属于不同抽象层次。它们不是 30 种并列语法，也不能通过数量对比证明充分性。
+当前 NAS 盘点中的 7 种外框、9 类规则、9 种 Layout 步骤和 11 个历史 CoreSyntax 构造，属于不同抽象层次。它们不是 30 种并列语法，也不能通过数量对比证明充分性。
 
 ## 8. 阶段 F：从 CoreSyntax IR 实例化为 ProfilePlan
 
@@ -274,7 +273,7 @@ Load 不得通过猜测、丢弃未知字段、静默采用默认值或放宽条
 
 CoreSyntax 定义通用构造的种类、参数类型和组合规则。它可以包含可复用的子计划或模板。
 
-ProfilePlan 的规范结构、生命周期和不变量由 [semantic-contracts.md](semantic-contracts.zh-CN.md) §2.4 唯一负责。以下清单只总结实例化流程必须完成的绑定，不构成第二份 ProfilePlan 合同。
+ProfilePlan 的规范结构、生命周期和不变量由 [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) §2.4 唯一负责。以下清单只总结实例化流程必须完成的绑定，不构成第二份 ProfilePlan 合同。
 
 针对一个具体协议 Profile，实例化至少绑定：
 
@@ -284,11 +283,11 @@ ProfilePlan 的规范结构、生命周期和不变量由 [semantic-contracts.md
 - 具体长度、计数和边界来源；
 - 具体条件表达式及事实引用；
 - 具体 Scope 和重复实例身份；
-- 具体 Placement 坐标、段和所有权；
+- 推导的游标位置、掩码划分和作用域归属；
 - 未知/不透明数据策略；
 - 来源追踪和 Profile/Schema/Registry 版本。
 
-ProfilePlan 的不可变性和每次调用状态隔离由 [semantic-contracts.md](semantic-contracts.zh-CN.md) §2.4 规范性定义。
+ProfilePlan 的不可变性和每次调用状态隔离由 [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) §2.4 规范性定义。
 
 ### 8.2 实例化流程
 
@@ -302,9 +301,9 @@ ProfilePlan 的不可变性和每次调用状态隔离由 [semantic-contracts.md
 6. 为分支/oneof 绑定 Choice 和 Selector 来源；
 7. 为条件字段绑定 Presence 及其事实依赖；
 8. 为列表和重复 IE 绑定 Repeat、Count、终止规则及顺序策略；
-9. 为嵌套值建立 Nested 和独立 Scope；
-10. 为定位字段、共享字节和分段建立 Placement；
-11. 为未知/不解释负载建立 OpaqueBytes 或有界 Delegate；
+9. 为嵌套值建立消息边和独立作用域；
+10. 检查 C1–C4、C6 有序组合。实例化前排除不支持的位置。
+11. 为未知/不解释负载建立 C1 字节序列 或有界 Delegate；
 12. 执行静态检查并输出带来源信息的不可变 ProfilePlan。
 
 以上是转换步骤的概念顺序，不要求运行时 ProfilePlan 必须以相同树形顺序存储。实际依赖图、预读和分支布局必须在语义合同中定义。
@@ -330,8 +329,8 @@ ProfilePlan 的不可变性和每次调用状态隔离由 [semantic-contracts.md
 ProfilePlan 实例化完成后，才讨论其执行行为。
 
 - **LoadSpec：** 哪些源描述受支持，如何生成 ProfilePlan，何时拒绝。
-- **DecSpec：** 给定有界 Wire 输入和上下文，允许产生什么结构化值、消费终点及保留信息。
-- **EncSpec：** 给定结构化值和上下文，哪些值可发送、允许产生什么 Wire 输出。
+- **DecSpec：** 给定有界 Wire 输入和内部派生事实，允许产生什么结构化值、消费终点及保留信息。
+- **EncSpec：** 给定结构化值和内部派生事实，哪些值可发送、允许产生什么 Wire 输出。
 - **RejectSpec：** 非法、歧义、不支持、截断和矛盾输入在哪个阶段拒绝。
 - **ResourceSpec：** 每阶段的限制、累计用量、峰值、进展和终止行为。
 
@@ -353,7 +352,7 @@ Decode 不能从“还剩字节”推断可选字段存在。Encode 不能仅凭
 | 外框 | 7 种格式 | 另归为 5 类、9 种合法组合；属于外层 Wire 结构 |
 | 规则 | 9 类、833 条 | 规则种类与规则实例数 |
 | Layout | 9 个声明步骤种类 | 205 个 Layout 中共 905 个递归步骤；当前观察到 7 种步骤 |
-| CoreSyntax | 11 个候选构造 | 通用语法假设，尚未证明充分 |
+| CoreSyntax | 6 个候选构造，C5/C7/C8/C9/C11 停用 | 充分性待证 |
 
 这些数字跨越不同层次，不能相加。统计说明盘点范围，不代表协议条款已经逐条复核，也不代表 833 条规则均可执行。
 
@@ -366,7 +365,7 @@ Decode 不能从“还剩字节”推断可选字段存在。Encode 不能仅凭
 - 完整 NAS 二进制 Decode/Encode Runtime 尚未实现；
 - rights_status 仍为 review-required。
 
-详细数量、引用关系和规则/步骤映射由 [Grammar Coverage](grammar-coverage.md) 及其源清单负责；NAS 每条源定义的处置和就绪状态由 [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md) 负责。本文不复制其逐条明细。
+[语法覆盖](grammar-coverage.zh-CN.md#support)负责构造矩阵。固定清单与处置见 [NAS 映射](../../validation/nas/nas-schema-mapping.zh-CN.md)。
 
 ## 11. 现有 NAS 映射表应如何阅读
 
@@ -377,12 +376,12 @@ Decode 不能从“还剩字节”推断可选字段存在。Encode 不能仅凭
 | V/固定宽度字段 | Primitive，按顺序时由 Sequence 提供 Cursor | 位序、值域、Presence、精确消耗 |
 | TV/TLV/LV 等外层格式 | Primitive + Sequence + BoundedRegion，按具体格式组合 | 标识/长度所有权、长度单位、前缀是否计入、尾部策略 |
 | ONE_OF_VARIANT | Choice | Selector 来源、分支互斥、未知分支策略 |
-| CONDITIONAL / CONDITIONAL_BLOCK | Presence + Condition，必要时加作用域出口断言 | 事实来源、方向、未知依赖、跨字段一致性 |
-| REPEATED_ELEMENT | Repeat，可能组合 Nested/Dispatch | 顺序、乱序、重复、计数/终止、未知项保留 |
-| PLACEMENT | Placement | 激活条件、位所有权、共享字节、Gap 和方向差异 |
-| 嵌套消息/IE | Nested + Scope | 父边界、引用实例身份、递归终止 |
-| DELEGATED_STRUCTURE | OpaqueBytes 或 Delegate，外加明确边界 | 是否真正理解内部值、错误/资源合同、原样保留 |
-| 消息/IE 识别及别名 | Dispatch | 键唯一性、别名归一、接收和发送映射是否独立 |
+| CONDITIONAL / CONDITIONAL_BLOCK | C4 + Condition，必要时加作用域出口断言 | 事实来源、方向、未知依赖、跨字段一致性 |
+| REPEATED_ELEMENT | Repeat，可能组合 消息边/C4 | 顺序、乱序、重复、计数/终止、未知项保留 |
+| PLACEMENT 证据 | C1–C4、C6 | 激活条件、位所有权、共享字节、Gap 和方向差异 |
+| 嵌套消息/IE | 消息边 + Scope | 父边界、引用实例身份、递归终止 |
+| DELEGATED_STRUCTURE | C1 字节序列 或 Delegate，外加明确边界 | 是否真正理解内部值、错误/资源合同、原样保留 |
+| 消息/IE 识别及别名 | C4 | 键唯一性、别名归一、接收和发送映射是否独立 |
 
 例如，TLV 不能被永久定义为一个新的通用构造器，也不能不加区分地宣称所有 TLV 都是完全相同的组合。必须对具体 NAS 格式核对标识宽度、长度宽度、长度测量范围、IE 内容、边界和方向行为，再选择构造及参数。
 
@@ -419,7 +418,7 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 | Schema → CoreSyntax | 转换无损、确定、类型正确；不支持项明确拒绝 |
 | CoreSyntax → ProfilePlan | 消息身份、参数、引用、Scope、边界和来源绑定正确 |
 | CoreSyntax 组合 | 组合保持边界、所有权、事实可用性、进展和资源不变量 |
-| ProfilePlan → DecSpec/EncSpec | 两个方向分别满足独立协议合同 |
+| ProfilePlan → DecSpec/EncSpec | 双向保持声明行为（A6），在 A4 比较独立协议要求。 |
 | 规格 → Rust | Rust 状态转换精化抽象合同 |
 | 规格 → 测试/证明 | 正向、负向、边界、组合和必要的形式化义务覆盖声明范围 |
 
@@ -436,7 +435,7 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 3. Schema 描述语言能力与具体 NAS Schema 正确性分别审查；
 4. 所有线上相关源选项、字段元数据、规则和 Layout 均有唯一处置；
 5. 每类源结构有明确的 Schema → CoreSyntax 转换合同；
-6. C1–C11 已经由需求和组合反例重新论证，必要时调整；
+6. C1–C4、C6、C10 已经由需求和组合反例重新论证，必要时调整；
 7. 可选 IE 集合、跨字段一致性、未知信息保留、乱序和重复等组合问题有明确合同；
 8. 代表性消息完成 Schema → CoreSyntax → ProfilePlan 的逐层实例化；
 9. Load、Encode、Decode、Reject、Resource 合同彼此一致；
@@ -444,7 +443,7 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 11. 中英文文档、术语、公式、数量和证据互相一致；
 12. 独立整体评审通过，Owner 明确接受。
 
-本清单完成前，不能声称 C1–C11 已充分、NAS 已完整支持、通用 Codec 已证明正确，或可以开始 Rust 正式实现。
+本清单完成前，不能声称 C1–C4、C6、C10 已充分、NAS 已完整支持、通用 Codec 已证明正确，或可以开始 Rust 正式实现。
 
 ## 15. 文档职责与依赖
 
@@ -454,9 +453,9 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 |---|---|---|
 | [Architecture](architecture.md) | 目标、生命周期、组件和阶段门禁 | 提供系统边界 |
 | [Schema Contract](schema-contract.md) | Descriptor、选项、来源、Load 输入和规范化约束 | 定义 Schema 输入合同 |
-| [Grammar Coverage](grammar-coverage.md) | 源分类数量、规则/步骤清单和 Lowering 统计 | 提供完整分类明细 |
+| [Grammar Coverage](grammar-coverage.md) | 构造与组合覆盖 | 提供联合前提 |
 | [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md) | 固定 NAS 源实例的逐项映射、处置和就绪状态 | 提供协议实例证据 |
-| [Semantic Contracts](semantic-contracts.md) | CoreSyntax 类型、构造器语义、组合及独立关系 | 定义目标语法的精确含义 |
+| [Semantic Contracts](../schema/semantic-contracts.zh-CN.md) | CoreSyntax 类型、构造器语义、组合及独立关系 | 定义目标语法的精确含义 |
 | [NAS Framing](../../validation/nas/nas-framing.md) | NAS 外框、边界和具体示例 | 提供外框事实 |
 | [Formal Verification](../../verification/formal/formal-verification.md) | 从规范语义定义导出证明义务 | 定义后续证明计划 |
 | [Rust Runtime](rust-runtime.md) | 接受后的合同如何映射到 Rust API/状态 | 定义实现精化 |
@@ -469,19 +468,19 @@ PFCP 必须从适用标准和自己的 Schema/元数据独立提取需求。对�
 
 ### 三层对象
 
-这些对象的规范定义和不变量由 [semantic-contracts.md](semantic-contracts.zh-CN.md) §§2.4、3 唯一负责。本节只用它们说明推导流程中的边界：
+这些对象的规范定义和不变量由 [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) §§2.4、3 唯一负责。本节只用它们说明推导流程中的边界：
 
 | 对象 | 在本流程中的作用 | 规范定义位置 |
 |---|---|---|
-| CoreSyntax Grammar | Lowering 所接受的语言 | [语义合同 §3](semantic-contracts.zh-CN.md) |
-| CoreSyntax IR | Schema-to-CoreSyntax Lowering 的输出 | [语义合同 §2.4](semantic-contracts.zh-CN.md) |
-| ProfilePlan | 实例化和静态检查后的 Load 最终结果 | [语义合同 §2.4](semantic-contracts.zh-CN.md) |
+| CoreSyntax Grammar | Lowering 所接受的语言 | [语义合同 §3](../schema/semantic-contracts.zh-CN.md) |
+| CoreSyntax IR | Schema-to-CoreSyntax Lowering 的输出 | [语义合同 §2.4](../schema/semantic-contracts.zh-CN.md) |
+| ProfilePlan | 实例化和静态检查后的 Load 最终结果 | [语义合同 §2.4](../schema/semantic-contracts.zh-CN.md) |
 
 ### ProfilePlan 粒度
 
 Load 是唯一公共加载操作。内部阶段依次为 Descriptor 前端、Source Contract 校验、Schema→CoreSyntax IR、IR→ProfilePlan。对外只返回 Loaded(ProfilePlan) 或类型化 LoadError。IR 可供诊断、审计和测试导出，但不是第二个公共 API。
 
-V1 为选定 Profile 加载一个 ProfilePlan。其具体内容、共享子计划规则、CallState 隔离、DAG 限制和递归 Schema 策略均由 [semantic-contracts.md](semantic-contracts.zh-CN.md) §2.4 唯一负责。推导流程必须在 Load 成功前完成所有选定消息入口和共享引用的绑定。
+V1 为选定 Profile 加载一个 ProfilePlan。其具体内容、共享子计划规则、CallState 隔离、DAG 限制和递归 Schema 策略均由 [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) §2.4 唯一负责。推导流程必须在 Load 成功前完成所有选定消息入口和共享引用的绑定。
 
 ### Load 内部阶段合同
 
@@ -522,7 +521,7 @@ NEWNAS 是第二个 Schema 实例验证对象，不替代 NAS，也不等同于 
 
 ## 15.6 双向完整性检查
 
-追踪不只检查“每条已提取需求是否找到 Schema/ProfilePlan”，还必须反向检查：标准适用范围内的规范性要求是否全部提取；Schema 是否遗漏、误译或无依据增加线上语义；是否存在没有规范依据的源描述、冲突或多余默认；每个 CoreSyntax IR 节点能否追溯到源描述或明确派生规则；IR 到 ProfilePlan 的消息入口、参数、作用域、共享子结构和边界是否正确绑定；Decode/Encode 是否分别满足协议允许域、输出域和拒绝域。
+追踪不只检查“每条已提取需求是否找到 Schema/ProfilePlan”，还必须反向检查：标准适用范围内的规范性要求是否全部提取；Schema 是否遗漏、误译或无依据增加线上语义；是否存在没有规范依据的源描述、冲突或多余默认；从 Schema 到 CoreSyntax IR 的转换是否确定、无损且类型正确；每个 CoreSyntax IR 节点能否追溯到源描述或明确派生规则；IR 到 ProfilePlan 的消息入口、参数、作用域、共享子结构和边界是否正确绑定；Decode/Encode 是否分别满足协议允许域、输出域和拒绝域。
 
 完整追踪键为：Requirement ID → Standard Clause → Schema Source → Lowering Rule → CoreSyntax IR Node → ProfilePlan/MessageEntry → EncSpec/DecSpec → Rust Contract → Tests/Proof。反向检查必须报告孤立源项、孤立 IR 节点、未覆盖需求和无依据派生项。
 

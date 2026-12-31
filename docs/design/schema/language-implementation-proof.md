@@ -4,6 +4,26 @@
 
 **Status:** Working design contract; proposed, not frozen.
 
+## RC1 · What changes for assurance
+
+The [support matrix](../generic-codec/grammar-coverage.md#support) connects each requirement to its declaration, source facts, abstract rule, IR, plan and A3 instance. Apply the [single ledger](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) without changing evidence grades.
+
+**A2.** Induct over the finite declaration graph. Scalar cases have unique host, width and constraint. Resolve references in their use-site environments. At a product preserve one order, at a sum one effective partition, at a list one physical stop and one projection. Ambiguity or missing alternatives fail admission. Conversely choose fresh legal PB names and tags, realize leaves with the type table, wrap products and lists as messages, and attach guards, frames, row sets and checks at the owning occurrence. Use a wrapper when PB forbids a repeated arm. Preserve its identity and cost in the original requirement or prove transparency. A legal witness also needs the fixed imports, host capacity, extension presence and simultaneous compatibility of all constraints. A successful example alone does not establish A2-COMMON-002.
+
+**A3–A4.** Start with independent requests including malformed inputs, every permitted recovery, all supported budgets and promised service. Fix one declaration, import closure, direction, representation M and projection π. In [the packet](../generic-codec/grammar-coverage.md#packet) split first on group availability, guard and frame, then count and each effective row. Keep a complement for missing evidence, invalid values, truncation, overflow, denial and failure during recovery. Gen carries these obligations, including the final echo. Split requires coverage and a reconstruction implication for both directions under the same bindings. Apply [§8.5](semantic-contracts.md#constructor-lift) at each transition. Join W, X, K, R, masks and paid prefixes, then compare the entire result sets under §§5.4–5.5. A branch that can send a list and a separate branch that can signal empty do not jointly represent a required selected empty list. Require Reach separately and Uniform where promised. Open leaves remain open.
+
+**A5–A8.** Recheck extraction for the explicit RC1 options. Recheck projection, scheduling, sharing and charged failures at both lowering steps. Bind Rust to one preselected policy per input domain. Actual PB objects must preserve explicit defaults, selected arms, repeated order and wrapper presence. Compare each real request and result to the prebound mapping, including exclusions and diagnostics. R cannot restore deleted writable input. Keep [367 candidates, the extra 14 and 638 scalar cases](../../validation/nas/nas-schema-mapping.md#pb-value-review) conditional. No blanket removal, replay or ABI claim.
+
+<a id="rc1-recheck"></a>
+
+### Local proof obligations for R1–R3 · open
+
+Fix the same source artifact, direction, site, cost version and available evidence. For every admitted binding, input and supported budget, discharge the following under the [semantic contracts](semantic-contracts.md#closure) separately for source to IR, IR to plan and each optimization. Compose under §8.5 preserving the continuation, transaction and first denial.
+
+- **R1 · A3-COMMON-005, A6-COMMON-001.** Split absent key, explicit zero, other keys and payload selection. Prove singleton transmission iff an independent key selects writable EMPTY and the group is unset. Preserve CaseId, zero body advance and one key write. Receive also admits receive-only rows. Distinguish missing key from zero through actual PB presence.
+- **R2 · A3-COMMON-012, A6-COMMON-004, A6-COMMON-008.** Induct over original row prefixes. For complete keys show index depth equals first hit rank or the ordinary row count on miss. At each cut compare paid events, first denied row, path, position and suppressed effects. Include failed inverse queries with no forward check. Comparing final winners alone is insufficient.
+- **R3 · A3-COMMON-008, A6-COMMON-005, A6-COMMON-007.** For items with compatible send and receive boundaries induct on physical index to show absence of early hits iff the first stop is at the intended end. Split ownership to prove cursor return, single transfer and coverage. Separately prove bounded peeks and rollback on shortage, excess, collision or denial. [Finite controls](../generic-codec/grammar-coverage.md#rc1-regressions) leave proof grades unchanged.
+
 ## 1. Core decision
 
 Language design, Rust implementation design, and formalization are concurrent views of one evolving contract, not three sequential projects.
@@ -127,11 +147,6 @@ Use the existing Formal Traceability Ledger as the shared index; do not create c
 
 This document authorizes coordinated design work and formal-obligation discovery, not production code implementation, semantic freeze, merge, release or proof-completion claims. Rust implementation design may proceed now in parallel with Language and mathematical design. Production implementation remains subject to the repository's existing engineering gate and explicit Owner authorization. Lean is a means to discharge selected obligations, not a prerequisite for discussing or designing them.
 
-## 11. Immediate work
+## Joint edition obligations
 
-1. Reconcile the eight-type Language candidate with historical CoreSyntax and current Descriptor fixtures.
-2. Map each option to a loss-preserving source model, normalized IR node and immutable ProfilePlan node.
-3. Review Rust Runtime types/modules against the mapping; identify missing or over-generalized abstractions.
-4. Derive feature-level formal definitions and counterexamples from those mappings.
-5. Start with primitives, bounds, presence, Sequence, Repeat and Choice; then map NAS framing and delegated payloads.
-6. Update the shared traceability ledger before claiming any feature complete.
+For fixed source, direction, active path and policy, prove [expansion](semantic-contracts.md#expansion-domain) functional or explicitly rejected. Reconstruct all supplied and inherited facts with units and occurrence provenance at A2. At A3 show preservation of child exit order, ownership and rollback. At A4 reassess any changed domain independently, especially the SEND refinements, implicit headers and shape-width binding. A5 rejects conflicting owners and unresolvable references. A6 compares full outcome sets and each charged prefix before and after indexing under the same sharing scope. A7 needs actual bindings and A8 requires the matching descriptor pool and packaged call behavior. The [author build](../../validation/nas/nas-schema-mapping.md#joint-nas) gives finite evidence only.

@@ -1,0 +1,21 @@
+syntax = "proto3";
+package codec.study;
+import "core/options.proto";
+
+option (PROFILE) = { VERSION:"RC1" ROOT:".codec.study.Batch" };
+message Batch {
+  option (SEQUENCE) = true;
+  repeated bytes tokens = 1 [(OCTET_STRING).SIZE.FIXED=16,
+      (SEQUENCE_OF)={SIZE:{RANGE:{MIN:1 MAX:8}} COUNT:{PREFIX_BITS:8} MAX_PHYSICAL:8}];
+  repeated bytes words = 2 [(BIT_STRING).SIZE.FIXED=16,
+      (SEQUENCE_OF)={SIZE:{RANGE:{MIN:1 MAX:8}} COUNT:{PREFIX_BITS:8} MAX_PHYSICAL:8}];
+}
+message Boolean {
+  option (SEQUENCE) = true;
+  bool value = 1 [(BITS)=1, (BOOLEAN).VALUE=false];
+}
+message Flags {
+  option (SEQUENCE) = true;
+  bool enabled = 1 [(BITS)=1];
+  Boolean reserved = 2;
+}

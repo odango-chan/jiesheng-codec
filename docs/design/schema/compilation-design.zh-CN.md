@@ -1,65 +1,60 @@
-# 编译与加载设计
+# RC1 · 准入与确定性编译
 
-[当前证明义务](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A5-COMMON-001 · A5-COMMON-002 · A5-COMMON-003 · A5-COMMON-004 · A5-COMMON-005 · A6-COMMON-001 · A6-COMMON-002 · A6-COMMON-003 · A6-COMMON-004 · A6-COMMON-005
-
-本篇整理 Schema 声明从源文件进入可执行描述的流程，涵盖解析、静态检查、Descriptor 构造、Load 与错误归属。本文是设计迁移稿，未冻结实现合同。
-
-
-## 8. Placement 替代设计与审计边界
-
-Placement 是旧 Schema 中描述非连续逻辑字段布局的机制，不是独立的协议值类型。候选语言优先使用显式线缆顺序、局部边界和条件组合。对象字段顺序与线缆顺序可以不同，但映射必须明确且唯一。
-
-| 旧机制承担的职责 | 候选表达 |
-|---|---|
-| 固定字段位置 | Sequence 与明确位宽 |
-| 变长块之后的尾字段 | Sequence、Length、Boundary |
-| 按操作选择块结构 | Choice、Selector |
-| 条件尾字段 | Wire Condition 与 Presence Requirement |
-| 共享八位组 | 连续位字段及唯一消费规则 |
-
-既有阶段审计记录了 10 条 Placement 规则、24 个 Segment、27 个目标字段。该盘点不等于全部替代已证明。必须逐条建立旧布局到新布局的映射，并保留尚未裁决的 QoS 尾字段及 Extended LADN 问题。
-
-![Placement 替代结构](../../assets/protocols/nas/placement-replacement.zh-CN.svg)
+**提案。** [源边界](../generic-codec/schema-contract.zh-CN.md) · [类型](type-system.zh-CN.md) · [语法](../generic-codec/grammar-coverage.zh-CN.md)。下列阶段均在一次 Load 内完成，失败不发布。
 
 ```mermaid
 flowchart LR
- A[Legacy Placement] --> B[Explicit wire sequence]
- B --> C[Bounded variable block]
- C --> D[Conditional trailer]
- D --> E[Exact local end]
- classDef wire fill:#d1fae5,stroke:#0d9488,color:#064e3b
- class B,C,D,E wire
+  A[.proto + imports] --> B[FileDescriptorSet]
+  B --> C[SourceContract]
+  C --> D[CoreSyntax IR]
+  D --> E[ProfilePlan]
+  C --> F[LoadError]
+  D --> F
+  E --> G[CallState]
 ```
 
-### 8.1 替代验收合同
+<a id="ld-v"></a>
+## 1. 从声明到 S
 
-对每个已支持的旧布局，比较独立协议依据、旧布局与新布局的字段映射、位序、长度、条件及错误边界。分别核对 Encode 的目标字节与 Decode 的目标字段；往返一致不足以证明正确。历史合成检查不是生产 Codec 测试。未完成的映射不得标为通过。
+固定根文件、有序导入根、准确导入字节、选项描述符、生成器版本及参数。生成前查仅源码可见的冲突。编译时包含导入。解读选项前核对包、类型、扩展宿主、扩展号、线上类型、基数和版本。保留原始切片、源路径、缺省与显式值、合成 oneof、重复顺序。逻辑键重复、导入或符号未解、选项冲突、各层未知 Codec 字段和必需证据丢失均拒绝。仅已分类的无关元数据可透传。见 [A5 工件边界](semantic-contracts.zh-CN.md#artifact-bridge)。
 
-### 8.2 评审入口
+按 §2.1，以精确工件身份和导入闭包为 sourceId，PROFILE 所在文件的非空包名为 protocolId，固定 codec 选项族为 encodingRuleId，VERSION 为语义版本，闭包内有序 SET 记录为 sourceId 下的注册表版本。按文件路径、限定所有者、字段号或组名、含出现序号的嵌套选项路径关联来源。有条文出处则保留，缺失时 clauseMap 为空，协议符合性待核。禁止从流量猜 Profile。
 
-七个主题已具备候选设计说明，但 Option 声明、可编译实例、全量表达能力审计及整体一致性评审尚未完成。暂不冻结语法，不删除旧 Placement 执行路径，不启动生产实现。参见 [NAS 映射台账](../../validation/nas/nas-schema-mapping.zh-CN.md) 和 [Issue #25](https://github.com/odango-chan/jiesheng-codec/issues/25)。
+## 2. 规范化，不执行
 
-**第二部分：Descriptor、Load 与验收合同**
+解析闭合符号图。拒绝值递归、重复 ID、真实组成员不连续。先检查全部声明的类型，再按使用点特化。纯 CHOICE 占一个槽。展开约束，在槽上取交。保留共享定义引用和类型化绑定。由内向外应用[矩阵](../generic-codec/grammar-coverage.zh-CN.md#support)。从元素开始，依次外包重复、字段 FRAME、WHEN。行外框包在选中成员外。C2 可为空积。被调序列返回实际游标，外框 C3 在子项检查后核对精确范围。根 C2 须在自身退出断言前检查 Exact。显式余量字段为真实末子项。保留用普通 bytes 槽。仅明确的 IGNORE_SUFFIX 开关生成外框丢弃。DERIVE 载体仍是 C1 槽。分组槽共用一次取值。C2 末尾附有序检查。归属冲突即失败。
 
-## 9. 源输入
+分别建立接收和发送图（激活、测量、写出、验证）。边表示使用前必须具备。汇合时保留路径守卫、出现身份、单位、所有权及事实可用性。上界与精确终点有别。收到的前缀是独立事实，稍后验证为终点。发送可在写载体前统计给定列表。仅有不可行证据时才能排除未选分支中的环。即使图无环，缺生产者也失败。
 
-初始源格式包括：
-- 用于结构化消息和值定义的 Protobuf FileDescriptorSet；
-- 用于线缆元数据的版本化类型化自定义选项；
-- 用于识别消息和规则的协议注册表/Descriptor 元数据；
-- 显式协议 Profile 和合同版本。
+<a id="ld-u"></a>
+## 3. 建立静态前提，否则拒绝
 
-除非协议合同明确规定，否则 Protobuf 字段编号不是协议位偏移或 IE 标识。Protobuf 序列化也不是 NAS/PFCP 线缆编码。
+采用[完整或受限域](semantic-contracts.zh-CN.md#support-domain)。验证所有必需调用路径，含失败和恢复。核验有效分区、逆键、先于依赖外框的选择器访问，以及存在性、分支、大小、计数、单位、同级预留和归属的联合可满足性。承诺分支要有可行见证或经核验的不可达分类。明示拒绝是处置，不能替代承诺成功。要求预算域非空、算术受界、保证进展、接口有限额且可存储回滚信息。
 
-前端必须保留字段身份/路径、标量/消息/枚举类型、数值约束、显式存在性、可选性、重复基数、oneof 成员关系、有意义的声明/布局顺序、自定义选项和来源信息（源文件、消息、字段、规则 ID、合同版本、协议条款）。
+参考判定过程按有限守卫和数域分区，求区间与掩码约束交集。剩余组合必要时在固定有界 Profile 内有限枚举。重复用已核验不变量概括，或展开至已证上界。外部结果按有限接口合同处理。不能只查样例。不能建立必需前提时拒绝准入。Load 资源耗尽单报拒付。实收长度合法性、依赖数据的容量和实时预算检查仍保留为执行步骤。
 
-如果 Descriptor API 无法无损读取必要的自定义选项，Load 必须失败，或扩展前端能力。不得静默忽略。
+## 4. 一次实例化
 
-按[源文件与工件的对应要求](semantic-contracts.zh-CN.md#artifact-bridge)区分生成前丢失与读取失败。两个源产生相同的合法工件时，加载器只能核验现有工件。对所有可检测的错误核验[拒绝及无发布](semantic-contracts.zh-CN.md#load-totality)。
+生成有限不可变 DAG。先按依赖，再按 UTF-8 文件名和所有者名字节序、数字声明下标、阶段下标破同序。不得重排线上槽、检查和操作数访问。先访定义再访使用，分配稳定索引并保留来源回指。把入口边绑定到 DispatchTable 和 MessageEntry，预计算掩码、有效行域、逆映射以及精确或动态受检边界。仅静态参数相同才共享模板。逐使用点保留调用绑定、事务点和费用。支持清单是已核验分支的投影。全部检查通过才一次发布。
+
+以报文为例，按声明位置先 #9 后 #2，保存联合掩码。标志供两向守卫使用。受界正文拥有计数，选中项行拥有 L，正文返回后才到 echo，CHECK 不消费位。发送按依赖顺序测量激活后代，同级从左至右。记录选行、跨度和外部测量凭据。按线序写出，逐项核对实测返回。各阶段据实计费。退出断言在尾部之后、提交之前执行一次。失败不泄漏测量输出或临时子结果。
+
+按[单值关系](semantic-contracts.zh-CN.md#unit-send)保留 EMPTY 的 CaseId、独立键绑定和无子项结果。拒绝入口 EMPTY、不可恢复的键和丢失必需存在性的适配。按[规范调度](semantic-contracts.zh-CN.md#probe-order)在消除重叠或生成索引之前固定原行序列和收费位置。索引附命中深度，未命中保留全部普通行的费用。逐预算截点核对逆查询和正向回查。为[标记窗口](semantic-contracts.zh-CN.md#marker-window)保留物理项起点、窗口访问上界及唯一标记所有者，给起点和暂存位预留受界空间。缺少跨项证据或父级交接证明时不得发布。
 
 <a id="choice-preservation"></a>
-### 9.1 加载时保留选择
+## 5. 加载时保留选择
 
 按[语义合同 §16.4](semantic-contracts.zh-CN.md#compilation-equivalence)逐步核验。A5 检查实际读取能否区分缺席、默认和显式选择。A6 追踪每个合法结果从源到 IR、从 IR 到计划及优化前后的对应，反向检查多出的结果。若计划预先算出首选编码，须分别给出原关系的表示依据和预计算等于指定策略的证据。只保存首选结果且无法恢复完整含义会丢失声明信息。
 
 在相同绑定和预算下检查错误优先级、恢复和提交边界。若优化改变可观察的首次拒付动作，即使充足预算下字节相同也不得称为等价。实际执行的履约条件见[§16.3](semantic-contracts.zh-CN.md#execution-adequacy)。
+
+<a id="protocol-expand"></a>
+## 准入前的协议库展开
+
+使用[协议库](encoding-rules.zh-CN.md#library)时，扩展族与完整有序 MODULE 规则进入 encodingRuleId 和注册表身份。按精确的族读选项，检查宿主和真实组，先索引定义与绑定，再应用缺省。导入顺序没有优先权。不同规则重复绑定产生歧义。即使索引共享行也保留各输入出现项。显式覆盖及其来源均保留。
+
+NAS 作者稿按绝对宿主和成员定位 v8 条件绑定。没有匹配不加条件。唯一匹配时显式 ID 必须一致。同级引用由声明得出所属类型。顺序按描述符从一开始，真实组只算一次。例外保留显式位置。V 或 TV 的四位值对应类型 1，V 可从 bit_width 推出。其他 V/TV 为类型 3。T 为类型 2，短长度与扩展长度分别为类型 4、6。按规定推出标签和前缀位宽。不一致、多个分类、依赖过晚及悬空引用均拒绝。带标签行恰有一个 IEI，无标签行不能写。IE 边界、使用点各显式端点和容量独立取交集。较宽的局部引用不能扩张类型。
+
+每个归一化事实保留来源路径、提供模块、展开规则和解析出的类型或行。原始描述符另存。解释完成才形成 SourceContract，按 §2 将线上操作降至 IR，按 §3 验证前提后才能计划，使用前绑定版本。语法完整仍可能准入失败。作者稿检查器只验证有限投影和选定错误，不声称已获得 ProfilePlan 规模或执行结果。
+
+NAS 适配器在对象投影时展开隐式载体（§4.4.1），把各检查常量或测量方程绑定在 C1 槽。显式 UTF-8 绑定有界 C1 八位组投影。SEND 在特定子项退出处降为 ComponentsTest。IR 和绑定后的计划均须保持每个尝试行和谓词的顺序及来源身份。不能把检查施加于共享 IE 的所有位置，也不能事后用线缆 REF 实现。非 IMEISV 的 PEI 和 IMEISV 接受不同的已完成分支集合。

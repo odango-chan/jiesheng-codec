@@ -1,239 +1,18 @@
-> **Scope:** Source Descriptor/options/provenance contract and Load input boundary. Constructor execution and runtime semantics are owned by [semantic-contracts.md](semantic-contracts.md); do not duplicate or redefine them here.
+# RC1 · Schema and Descriptor input contract
 
-# Schema Language, Descriptor, and Load Input Contract
+**PROPOSED.** The versioned source boundary is the [author language](../schema/language-design.md), its [type constraints](../schema/type-system.md) and [encoding parameters](../schema/encoding-rules.md). [Compilation](../schema/compilation-design.md) specifies extraction and admission. [Semantic Contracts](../schema/semantic-contracts.md) define S and its meaning. The sole public Load takes the closed FileDescriptorSet bytes. A valid file alone does not establish a supported root.
 
-[English](schema-contract.md) · [简体中文](schema-contract.zh-CN.md)
-
-**Status:** design baseline, pending review  
-**Date:** 2026-12-29
-
-## Design scope
-
-NAS is the primary design target. ASN.1 informs type and semantic naming, but NAS does not use BER. PFCP, GTP and PER are outside the current acceptance scope.
-
-- [Generic execution semantics](semantic-contracts.md)
-- [Grammar coverage and lowering](grammar-coverage.md)
-- [NAS examples, Placement replacement and full audit](../../validation/nas/nas-schema-mapping.md)
-
-The audit baseline is Schema 2.4.0 / Registry v8 (833 rules and 669 message field occurrences). Nested delegation boundaries, condition operand availability and final full mapping dispositions remain open. Candidate mappings are not verified conclusions. Placement remains a legacy-input mapping concept under audit, not a required new-language constructor. Production implementation and design freeze remain deferred.
-
-**Part I: Schema authoring language**
-
-This part defines Schema authoring rules. Examples are design drafts; compilation and protocol tests remain pending except for the stated CI checks.
-
-## 1–2. Schema language and type system
-
-See [Language design](../schema/language-design.md) and [Type system](../schema/type-system.md).
-
-## 3. Common types and reuse
-
-**Registration Request shared octet (example at end of section)**
-
-```mermaid
-block-beta
-columns 8
-TSC["TSC"] KSI["Key set ID · 3 bits"]:3 FOR["FOR"] RT["Registration type · 3 bits"]:3
-NG["ngKSI"]:4 REG["5GS registration type"]:4
-classDef wire fill:#d1fae5,stroke:#0d9488,color:#064e3b
-class TSC,KSI,NG wire
+```sh
+cd docs/design/generic-codec/fixtures/layered
+protoc -I. -I/usr/include --include_imports --descriptor_set_out=/tmp/packet.pb packet.proto
 ```
 
-Standard Protobuf has no scalar type aliases. Common types can use message wrappers or enums. Declare wire width on internal fields or through typed occurrence options. A wrapper message does not automatically add a NAS length prefix.
+Here /usr/include provides google/protobuf/descriptor.proto. A release manifest must identify that dependency too. Reject conflicting include roots. Multiple library modules may share a package, with one Profile owner, one option vocabulary and one closed object-set namespace. Retain declaration order and presence at every layer, including zero-valued option arms. Reject source conflicts before protoc can merge them. Classify missing evidence at its first observable stage. Never consult a generated Python class for an absent wire rule.
 
-| Type | Source representation | Wire contract |
-|---|---|---|
-| Boolean | bool or common message | Explicit width and truth mapping |
-| Spare | Common fixed-width message | Fixed transmit value; independent receive policy |
-| Integer | uint32/uint64 or common message | Width, range, signedness |
-| Enumerated | enum | Numeric mapping and unknown-value policy |
-| Bits | bytes or integer | Bit count, order and trailing padding |
-| Octets | bytes | Fixed or bounded length |
+## Existing inputs
 
-Type definitions:
+The [library fixtures](fixtures/layered/) show layered reuse. The [pinned snapshots](../../../examples/README.md) are separate historical contracts. Keep NAS 2.4.0 v8 and NEWNAS 2.2.0 v6 in different closures. No implicit import of legacy M/C/O, rule numbers, placement coordinates or registry defaults. See the [prior contract and examples](https://github.com/odango-chan/jiesheng-codec/blob/a7241b06b2739ab7da7ec9769ac1e8b14a1e2d72/docs/design/generic-codec/schema-contract.md).
 
-```proto
-message Boolean {
-  bool value = 1 [(BITS) = 1];
-}
-message Spare4 {
-  uint32 value = 1 [(BITS) = 4];
-}
-message NasKeySetIdentifier {
-  Boolean tsc = 1;
-  uint32 key_set_identifier = 2 [(BITS) = 3];
-}
-message RegistrationTypeAndKsi {
-  NasKeySetIdentifier ng_ksi = 1;
-  Boolean follow_on_request = 2;
-  uint32 registration_type = 3 [(BITS) = 3];
-}
-```
-
-The final structure illustrates the Registration Request shared octet: ngKSI in the high nibble and registration type (including FOR) in the low nibble. Expand wrapper types in internal field order. Spare4 transmit-zero constraints, receive policy and explicit bool presence rules remain to be specified. This example has not been compiled with protoc and does not change the production Schema.
-
-## 4. NAS framing and occurrence classification
-
-**T/L/V framing (V width depends on the IE)**
-
-![NAS T/L/V](../../assets/protocols/nas/nas-tlv-layout.svg)
-
-T identifies type, L gives length, and V carries the value. Framing belongs to a field occurrence, not its reusable value type. The same value type may use different framing in different messages.
-
-| Format | T | L | V boundary |
-|---|---|---|---|
-| V | None | None | Fixed width or explicit local layout |
-| TV-1 | High nibble | None | Low nibble |
-| TV | 1 octet | None | Known fixed width |
-| LV | None | 1 octet | L octets |
-| TLV | 1 octet | 1 octet | L octets |
-| LV-E | None | 2 octets | L octets |
-| TLV-E | 1 octet | 2 octets | L octets |
-
-L excludes T and L itself. Extended lengths use network byte order. The IE contract limits legal lengths; prefix capacity alone does not establish validity. Normalization must distinguish TV-1 from ordinary TV.
-
-M, C and O classify protocol occurrences. M is not Protobuf required; C does not imply prohibition when its predicate is false; O may carry a condition reference. Define wire recognition separately from logical relations.
-
-Candidate shorthand examples (Mobile Identity in Registration Request and RAND in Authentication Request, shown separately, not complete messages):
-
-```proto
-message RegistrationRequestExcerpt {
-  MobileIdentity mobile_identity = 1 [(M).LV_E = true];
-}
-message AuthenticationRequestExcerpt {
-  AuthenticationParameterRand rand = 1 [(O) = { TV: 0x21 }];
-}
-```
-
-RAND has a fixed 16-octet V; TV adds no length field. A candidate positive vector is 21 followed by 16 value octets; a missing value octet must be rejected. Mobile Identity LV-E bounds its child region with a two-octet length. Types and extension declarations must be defined with the final profile; compilation and protocol tests have not been run. The condition chapter owns concrete C predicate syntax; no additional option is invented here.
-
-## 5–7. Encoding rules
-
-Moved to [Encoding rules](../schema/encoding-rules.md).
-
-## 8–9. Compilation and loading
-
-Moved to [Compilation and loading design](../schema/compilation-design.md).
-
-## 10. CoreSyntax lowering
-
-Sections 2–8 define the source language. The table specifies semantic information required after Load, not a second source language or execution constructor catalog. See [semantic-contracts.md](semantic-contracts.md) for execution semantics.
-
-| Family | Required concepts |
-|---|---|
-| Primitive | fixed-width bits, octets, bounded integers, byte sequences |
-| Sequence | ordered steps and explicit end |
-| Length | fixed, prefixed, derived, bounded child region |
-| Count | fixed, field-derived, marker/end-bounded repetition |
-| Choice | oneof/alternative selection and discriminator |
-| Presence | occurrence class, object presence and wire evidence |
-| Condition | typed predicates, dependency sources and execution purpose |
-| Scope | current instance, parent/ancestor, repeated instance identity |
-| Nested | child message/value layout with parent boundary |
-| Delegate | bounded payload handoff with explicit contract |
-| Dispatch | deterministic message/IE selection |
-
-Add a constructor only for reusable wire semantics that existing constructors cannot express compositionally.
-
-## 11. Load contract for conditions and presence
-
-### 11.1 One declaration, separate decisions
-
-A protocol table classifies an information element at one occurrence. Protobuf describes whether the object can distinguish absence from zero. The wire layout identifies the actual occurrence. All three facts can describe the same field.
-
-| Question | Evidence retained at Load | Invalid inference |
-|---|---|---|
-| How does the protocol classify it? | Preserve occurrence Presence, version and clause. Expand shorthand only under an explicit source contract. | Neither `optional`, a tag nor a condition reference determines the class. |
-| When is inclusion required or prohibited? | Record sender and receiver evidence, predicate, logical relation and scope separately. | Requiring a field when a condition holds does not establish that it is forbidden otherwise. |
-| How is it recognized? | Record the fixed position, tag, selector or bounded layout decision. | A logical relation supplies no length and grants no permission to read the next octet. |
-| Who evaluates it? | Record purpose, readiness and dependency sources. | Neither `EXECUTABLE` nor `BOTH` alone creates a layout branch. |
-
-### 11.2 Lowering and rejection
-
-Preserve the typed expression, target path, rule identity and dependency availability point. Record message direction separately from Encode/Decode scope. The base Codec executes only rules with an explicit wire purpose and facts derivable from the current message or value. Preserve `SEMANTIC_ONLY` in full. It reads no external state, moves no cursor and selects no branch.
-
-Distinguish absence, present zero, unknown, malformed and contradictory states. Unknown cannot stand for false. Load rejects a mapping if the object cannot represent a required distinction. Forward dependencies require a specified safe pre-read or shadow value. Only checks that do not affect parsing may wait until before commit. Load rejects a plan if framing remains ambiguous or depends on procedure state.
-
-[Lowering §6.1](grammar-coverage.md) maps conditional relations. [Execution §4.6](semantic-contracts.md) owns presence decisions. [NAS mapping §4.1.3](../../validation/nas/nas-schema-mapping.md) gives protocol instances.
-
-### 11.3 Candidate shorthand for a classified field
-
-A versioned source profile may combine a presence class, framing and a rule reference in a typed field option. Normalize them into the separate decisions of §11.1. Use the declared extension identity and type. No new runtime operation follows from the spelling.
-
-For fields covered by the shorthand, Load requires exactly one class and one explicit framing alternative. Reject conflicting declarations, empty alternatives and unresolved references. Preserve explicit zero separately from absence. The profile specifies which classes require a reference. References alone never select a class. Keep the candidate isolated from existing source contracts under §23.
-
-## 12. Load contract for lengths, counts, and boundaries
-
-Every rule defines unit, width/range, origin, prefix/header/trailer inclusion, enclosing boundary, overflow behavior, zero/max behavior, and whether terminal omission is allowed.
-
-A nested region receives an explicit bounded region. It cannot read/write beyond its parent. Count- and marker-driven repetition require a strict progress argument. A repeated step that can succeed without consuming input or reducing a finite count must be rejected or otherwise bounded by a proved rule.
-
-## 13. Layout lowering acceptance criteria
-
-Section 8 defines Placement replacement. This section specifies Load acceptance criteria for layout lowering.
-
-Load must establish unique boundaries, complete branches, exactly-once field execution, order, non-overlapping ownership and Encode/Decode boundary correspondence. Reject ambiguity. Never scan remaining bytes to guess trailers.
-
-See [NAS mapping](../../validation/nas/nas-schema-mapping.md) for individual mappings and audit status.
-
-## 14. Oneof and shared discriminator
-
-Distinguish the structured value's selected alternative from the wire discriminator. Specify discriminator bits, shared-octet ownership, legal absent/zero alternatives, unknown alternative behavior, branch boundaries, Encode selection, and Decode selection/consumption.
-
-Shared-octet ownership uses explicit bit ranges and bit order. Updating one range preserves all disjoint ranges.
-
-## 15. Delegated payloads
-
-Delegation is allowed only with a known handoff boundary. Specify exact region, required profile and parameters derived from the current value or region (no external procedure state), consumed-byte ownership, error propagation, resource accounting, and raw-byte retention/re-emission requirements. Unsupported or unbounded delegation is rejected.
-
-## 16. Load outcomes
-
-Load returns either an immutable plan with a supported-construct manifest and source provenance, or a typed error identifying source location and failed contract. Static contradictions and unsupported required constructs are rejected during Load. Dynamic facts are checked at Decode/Encode, with proof that the check precedes use.
-
-## 17. Required design artifacts
-
-Before freezing the source contract:
-1. constructor-by-constructor grammar and typed parameters;
-2. inventory of NAS-required constructs and source representations;
-3. separate PFCP preliminary inventory;
-4. source-to-plan preservation relation;
-5. positive/negative examples for each constructor;
-6. unsupported forms and rejection points;
-7. Rust-facing representation contract and a complete acceptance-test specification for the declared scope. Tests are executed after implementation is authorized. An optional Lean representation may be added later; it is not a design-freeze or Rust-start gate.
-
-A protocol descriptor is an instance of the generic language. If NAS and PFCP need different meanings for a construct, split it or parameterize its semantics explicitly; do not hide the difference in profile-specific runtime branches.
-
-## 18. Schema, design, and runtime synchronization
-
-The versioned DescriptorSet and typed custom options are the source representation of the accepted Schema contract; generated artifacts are derived and must be reproducible. For each wire-affecting option, maintain a stable requirement/construct ID and map it to:
-- the protocol clause and contract version;
-- the source descriptor field/extension/registry entry;
-- the normalized CoreSyntax constructor and its static well-formedness rules;
-- independent Encode/Decode/Reject/Resource semantics;
-- the logical invariants and review evidence (optional Lean theorem mapping may be added later);
-- the Rust loader/compiler and execution functions;
-- positive, negative, malformed, and boundary test IDs.
-
-A Schema change that alters wire meaning requires a design and semantic-model review before runtime implementation. A Rust branch that interprets an option not documented here is a contract defect, not an implicit extension. Unknown wire-affecting options must fail closed until explicitly specified. Update this mapping whenever the descriptor format, option names/types, defaults, or normalization rules change.
-
-## 19. Detailed Load and normalization contract
-
-The constructor grammar and its complete direction-specific mathematical semantics are specified in [semantic-contracts.md](semantic-contracts.md) §§1–4. That document defines typed identities and values, explicit presence/knowledge states, coordinate frames, bounded regions, Load preservation, and per-constructor Encode/Decode/rejection/resource behavior.
-
-The Schema contract remains the authority for what source metadata must be represented. The semantic companion explains how accepted source constructs are interpreted by the generic model. Neither document permits an implementation branch to introduce undocumented wire semantics. Both remain proposals pending independent review.
-
-## 20. Worked example: Wire and contiguous layout
-
-The low-level design contract is [Wire Primitives, Primitive Fields, and Sequence](wire-primitives-design.md). It defines the NAS source bit-coordinate conversion, canonical internal BitPos, bounded reads/writes, the initial 1..=64-bit numeric field profile, shared-octet ownership, cursor transitions, Sequence tail behavior, Rust API shape, and WIRE-001..WIRE-020 acceptance cases.
-
-The NAS source coordinate and internal coordinate are deliberately different types. Schema coordinates are one-based octet plus LSB-numbered bit 1..8; the normalized ProfilePlan uses zero-based absolute MSB-first BitPos. Convert once during Load and retain provenance. Do not let Rust runtime code reinterpret source coordinates on every access.
-
-## 21. Whole-design acceptance versus optional formalization
-
-A locally complete constructor is not an implementation gate. Rust implementation starts only after the complete generic design is coherent, cross-document consistent, independently reviewed, and accepted by the Owner.
-
-Lean definitions and T0–T8 theorem proofs are optional future assurance. They are not prerequisites for completing or reviewing the engineering design. The source-to-plan mapping remains mandatory: every wire-affecting option must have a typed meaning or fail closed.
-
-A new NAS/PFCP message that uses already-supported constructs requires Schema conformance evidence. It does not require a new hand-written proof of the entire engine.
 
 ## 22. Existing NAS Schema baseline and change minimization
 
@@ -261,7 +40,7 @@ This is a structurally comprehensive Schema, not a completed Codec runtime. The 
 
 The generic design must be tested against the existing Schema before changing that Schema. Create a source-to-CoreSyntax mapping for every wire-affecting custom option, message/field metadata item, and rule payload in the 833-rule registry. Include conditions, external-context dependencies, layout steps, length/count derivation, Placement, delegation, consistency, fixed/spare/shared bit regions, discriminators, and direction-specific rules.
 
-Classify each item as: (1) directly represented; (2) represented after deterministic, lossless Load normalization; (3) requiring a new generic construct or precise extension; (4) intentionally delegated with known boundary; (5) explicitly unsupported/incomplete and rejected fail-closed; or (6) a verified Schema defect.
+Use [derivation §15.3](derivation-and-instantiation.md) for both independent axes. Defective and Generic gap can coexist.
 
 Do not infer support from the existence of an option field or successful Load. A rule kind is supported only when its Load, Decode, Encode, rejection, resource, and composition semantics are defined.
 
@@ -293,3 +72,6 @@ Classify changes correctly. A new message/field expressed by existing descriptio
 
 NAS and NEWNAS must be loaded as separate SourceContracts. The pinned NEWNAS snapshot is Schema 2.2.0 / Registry v6 for NewNAS 6G UL/DL Cooperation Protocol v0.5; the pinned NAS snapshot is Schema 2.4.0 / Registry v8 for 3GPP TS 24.501 V19.6.2. Their Options, common types, and Registries must never be mixed. See examples/README.md for exact provenance and include roots.
 
+## Selecting a joint RC1 input
+
+Use one [NAS entry](../../validation/nas/nas-schema-mapping.md#joint-nas) and its transitive imports. The common vocabulary and the pinned library form one versioned family. The generator emits an all-files inventory for audit only. Reject it as a Load request because it has 58 PROFILE owners. One valid request has one root, one registry and no legacy option import. A retained NasIeFormat **value enum** preserves the public type of the unknown IE observation. Do not load the historic and candidate generated modules into one global descriptor pool. A new source path, extension family or generated import requires a distinct artifact identity even with identical PB field numbers.
