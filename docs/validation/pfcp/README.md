@@ -1,6 +1,6 @@
 # PFCP validation
 
-**Scoped technical review passed, acceptance pending** · [#8](https://github.com/odango-chan/jiesheng-codec/issues/8) · [Draft #45](https://github.com/odango-chan/jiesheng-codec/pull/45) · [Phase 3 acceptance](../README.md#phase3-review)
+**Accepted in scope, #8 closed** · [#8](https://github.com/odango-chan/jiesheng-codec/issues/8) · [#45 merged into dev](https://github.com/odango-chan/jiesheng-codec/pull/45) · [80f10a41](https://github.com/odango-chan/jiesheng-codec/commit/80f10a41e955a16e1d85321f3c848adb4c304bb1) · [Phase 3 acceptance](../README.md#phase3-review)
 
 [PFCP Schema mapping](pfcp-schema-mapping.md) owns the protocol-specific versions, independent clauses, declarations, cross-protocol reuse decisions and open findings.
 
