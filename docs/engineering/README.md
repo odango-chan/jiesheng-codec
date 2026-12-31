@@ -20,6 +20,8 @@ Use the owner column for the first read. Follow the evidence in the last column 
 
 ## Where to change a definition
 
+The generic register uses “this directory” for the wider design area. Follow its **Sole owner** column for the file to edit. Only Semantic Contracts defines the meaning of CoreSyntax, ProfilePlan and observable execution. Grammar Coverage records composition evidence. The formal ledger records claim status. Neither defines a second contract.
+
 | Question | Owner | Recheck when changing it |
 |---|---|---|
 | What crosses the public boundary? | [Architecture](../design/generic-codec/architecture.md) · [requirements and trace](../design/generic-codec/derivation-and-instantiation.md) | [Design register](../design/generic-codec/README.md), [roadmap](../protocol-roadmap.md) |
@@ -37,9 +39,9 @@ Use the owner column for the first read. Follow the evidence in the last column 
 - [Feasibility experiments](validation/poc/README.md) · [decision records](decisions/README.md) · [historical studies](archive/README.md)
 - [Bilingual editions](../publications/README.md) · [sources by question](decisions/edition-sources.md) · [migration survey](archive/32435381/README.md) · [engineering instructions](AGENTS.md)
 
-Run `python3 tools/check_docs.py` from the root to check local Markdown destinations, the study and table manifests, worksheet presence and the reading routes from publication topics to studies and raw tables. A failure identifies the source path or missing record. This check cannot establish translation quality or protocol correctness.
+Run `python3 tools/check_docs.py` from the root to check local Markdown destinations and the indexed Git objects for all 55 studies, 127 tables and 54 worksheets. Stage evidence changes before running the object checks. The publication catalogue must lead through the decision index to the edition source map. Each study needs a direct entry there. Each archived CSV needs a direct citation in a study. A failure identifies the source path or missing record. This check cannot establish translation quality or protocol correctness.
 
-For the split review, use `python3 tools/check_docs.py --migration` with full Git history, the two inspected review commits and Git supporting `merge-tree --write-tree`. This compares the original tables, prose, worksheet contents, retained Chinese texts and their link destinations and checks each review independently in a temporary index. It does not update any branch or combine the two reviews with one another.
+For the split review, use `python3 tools/check_docs.py --migration` with full Git history, the two inspected review commits and Git supporting `merge-tree --write-tree`. This compares original tables and reconstructs study, worksheet and derivation excerpts with their expected link destinations. It uses the source revision and path to distinguish tables with identical filenames. It checks each review independently in a temporary index. It does not update any branch or combine the two reviews with one another.
 
 ## Retained integration paths
 

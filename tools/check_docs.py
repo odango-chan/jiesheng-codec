@@ -3,6 +3,7 @@ import csv
 import json
 from collections import Counter
 import os
+import posixpath
 import sys
 import tempfile
 import re
@@ -73,6 +74,38 @@ def inherited_templates():
     return known
 
 
+def check_routes(tables, sections):
+    """Require direct reading routes even when every remaining link resolves."""
+    def links(name):
+        source = Path(name)
+        text = source.read_text(encoding="utf-8")
+        return {os.path.normpath(source.parent / unquote(t.split("#")[0])).replace(os.sep, "/")
+                for t in re.findall(r"\]\(([^\s)]+)\)", text) if ":" not in t}
+
+    decisions = "docs/engineering/decisions/README.md"
+    index = "docs/engineering/decisions/edition-sources.md"
+    require(decisions in links("docs/publications/README.md"), decisions)
+    require(index in links(decisions), index)
+    studies = {row["extract"] for row in sections}
+    missing = studies - links(index)
+    require(not missing, ("unindexed studies", sorted(missing)))
+    missing = {row["archive"] for row in tables} - set().union(*map(links, studies))
+    require(not missing, ("uncited tables", sorted(missing)))
+
+
+def check_workbook(blobs):
+    original = {row["path"]: row["blob"] for row in rows("32435381/files.tsv")}
+    # These two sheets alone changed relative links. The full migration test
+    # independently reproduces both changes from the original contents.
+    relinked = {"08.md": "4ba24966462b3df3642458775eb87250aa3c579e",
+                "10.md": "6bfebe6ad73cd69da8eb45b6d8fa15d13c3a0eff"}
+    for index in range(54):
+        name = f"{index:02}.md"
+        path = (ARCHIVE / "nas-workbook" / name).as_posix()
+        expected = relinked.get(name, original["docs/validation/nas/inventory/" + name])
+        require(blobs.get(path) == expected, ("changed worksheet", path))
+
+
 def check_evidence():
     entries = git("ls-files", "--stage", "--", "docs")
     blobs = {line.split("\t")[1]: line.split()[1] for line in entries}
@@ -85,10 +118,27 @@ def check_evidence():
     for row in sections:
         filename = row["extract"]
         require(blobs.get(filename) == row["blob"], filename)
-    sheets = ARCHIVE / "nas-workbook"
-    for index in range(54):
-        require((sheets / f"{index:02}.md").is_file(), f"worksheet {index}")
-    print("Preserved 127 table blobs, 55 section blobs and 54 worksheets")
+    check_workbook(blobs)
+    check_routes(tables, sections)
+    print("Verified edition routes, 127 table blobs, 55 section blobs and 54 worksheet blobs")
+
+
+def excerpt(text, revision, source, destination, local):
+    """Replay the historical export. Preserve link identity as well as prose."""
+    def rewrite(match):
+        target = match[1]
+        if ":" in target or target.startswith("//"):
+            return match[0]
+        path, sep, anchor = target.partition("#")
+        absolute = posixpath.normpath(posixpath.join(posixpath.dirname(source), path)) if path else source
+        key = (revision, absolute, anchor)
+        if key in local:
+            url = posixpath.relpath(local[key], posixpath.dirname(destination))
+        else:
+            url = f"https://github.com/odango-chan/jiesheng-codec/blob/{revision}/{absolute}"
+        return f"]({url}{sep}{anchor})"
+
+    return re.sub(r"\]\(([^\s)]+)\)", rewrite, text).rstrip("\n")
 
 
 def check_consolidation(base):
@@ -102,7 +152,7 @@ def check_consolidation(base):
             [(183, 197), (230, 249), (338, 385), (466, 494), (520, 524)], "derivation ranges")
     for a, b, body in cuts:
         old = "\n".join(original[int(a) - 1:int(b)])
-        require(strip_links(old) == strip_links(body), (derivation, a, b))
+        require(excerpt(old, base, derivation, "", {}) == body.rstrip("\n"), (derivation, a, b))
 
     # Check explicit technical surfaces. This cannot prove equivalence of prose.
     owners = (
@@ -142,25 +192,39 @@ def check_migration():
     for path, blob in old.items():
         require(git("rev-parse", f"{base}:{path}") == [blob], path)
         require(Path(moved.get(path, path)).is_file(), path)
+    local = {}
     for row in rows("tables.tsv"):
         require(git("rev-parse", row["revision"] + ":" + row["source"]) == [row["blob"]],
                 row["archive"])
+        local[row["revision"], row["source"], ""] = row["archive"]
 
+    # Build the cross-reference map from the originals before following forward links.
     sources = {}
-    for row in rows("sections.tsv"):
-        key = row["revision"] + ":" + row["source"]
+    studies = list(rows("sections.tsv"))
+    for row in studies:
+        rev, path = row["revision"], row["source"]
+        key = rev + ":" + path
         if key not in sources:
             sources[key] = git("show", key)
         start, end = int(row["first_line"]) - 1, int(row["last_line"])
-        original = "\n".join(sources[key][start:end])
-        saved = Path(row["extract"]).read_text(encoding="utf-8").split("\n", 2)[2]
-        require(strip_links(saved) == strip_links(original), row["extract"])
+        row["body"] = "\n".join(sources[key][start:end])
+        for anchor in re.findall(r'<a id="([^"]+)"', row["body"]):
+            require((rev, path, anchor) not in local, ("ambiguous source", key, anchor))
+            local[rev, path, anchor] = row["extract"]
+    for row in studies:
+        rev, path, name = row["revision"], row["source"], row["extract"]
+        saved = Path(name).read_text(encoding="utf-8")
+        header, _, body = saved.partition("\n\n")
+        url = f"/blob/{rev}/{path}#L{row['first_line']}-L{row['last_line']})"
+        require(url in header and excerpt(row["body"], rev, path, name, local) == body.rstrip("\n"),
+                ("study text or destination", name))
     for before, after in moved.items():
-        original = "\n".join(git("show", f"{base}:{before}"))
         if re.search(r"/inventory/\d\d\.md$", before):
-            require(strip_links(original) == strip_links(Path(after).read_text(encoding="utf-8")),
-                    before)
-    print("Verified baseline paths, original tables, study text and workbook contents")
+            original = "\n".join(git("show", f"{base}:{before}"))
+            for target in ("framing.md", "docs.md#registration"):
+                original = original.replace(f"]({target})", f"](../../../validation/nas/inventory/{target})")
+            require(original.rstrip("\n") == Path(after).read_text(encoding="utf-8").rstrip("\n"), before)
+    print("Verified baseline paths, original tables, study and workbook contents and destinations")
     changed = set(git("diff", "--name-only", base, "HEAD"))
     for number, head in reviews.items():
         incoming = set(git("diff", "--name-only", f"{base}...{head}"))
@@ -194,10 +258,6 @@ def project_links(tree):
             subprocess.run([sys.executable, "-I", str(Path(__file__).resolve())],
                            env=env, cwd=work, check=True)
         return Counter(map(tuple, json.loads(data)))
-
-
-def strip_links(text):
-    return re.sub(r"\]\([^\s)]+\)", "]()", text).rstrip("\n")
 
 
 if __name__ == "__main__":
