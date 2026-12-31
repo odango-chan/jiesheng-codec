@@ -344,6 +344,24 @@ def shape_length(table, octet):
         return points * row.per_point
 
 
+def tv_bits(a, rule, lib):
+    # Check both independently supplied declarations before handing off a value.
+    d = rule.delegated
+    if (not d.boundary_known or not d.value_domain_delegated or d.variant_octets
+            or rule.readiness != lib.NAS_RULE_READINESS_DELEGATED
+            or a.format != 3 or a.length_indicator
+            or not a.HasField("iei") or a.value_min_octets != a.value_max_octets):
+        raise ValueError("TV framing mismatch")
+    if d.boundary == lib.NAS_DELEGATION_BOUNDARY_TV_NIBBLE:
+        if (a.category, a.iei_width_bits, a.value_bits, a.value_min_octets, d.fixed_octets) == (1, 4, 4, 1, 0):
+            return 4
+    elif d.boundary == lib.NAS_DELEGATION_BOUNDARY_FIXED_OCTETS:
+        if (a.category == 3 and a.iei_width_bits == 8 and not a.HasField("value_bits")
+                and d.fixed_octets == a.value_min_octets > 0):
+            return 8*d.fixed_octets
+    raise ValueError("TV value width mismatch")
+
+
 def shape_binding(files, lib):
     options = files['nas_rules.proto'].options
     if not options.HasExtension(lib.BOUNDARY):

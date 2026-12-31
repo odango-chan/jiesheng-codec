@@ -565,18 +565,26 @@ def delegated():
 
 def tv(a, kind):
     rule = rules[fact(kind, "value").delegation_rule_id]
-    d = rule.delegated
-    assert d.boundary_known and d.value_domain_delegated and not d.variant_octets
-    assert a.format == v8.NAS_IE_FORMAT_TV and not a.length_indicator
-    nibble = d.boundary == rc.NAS_DELEGATION_BOUNDARY_TV_NIBBLE
-    if nibble:
-        assert a.iei_width_bits == a.value_bits == 4 and not d.fixed_octets
-        assert a.category == 1 and a.value_min_octets == 1
-    else:
-        assert d.boundary == rc.NAS_DELEGATION_BOUNDARY_FIXED_OCTETS
-        assert a.category == 3 and a.iei_width_bits == 8 and d.fixed_octets == a.value_min_octets
-    size = 1 if nibble else 1+d.fixed_octets
-    assert a.value_min_octets == a.value_max_octets
+    width = build.tv_bits(a, rule, rc)
+    nibble = width == 4
+    size = (a.iei_width_bits + width)//8
+    assert size == (1 if nibble else 1+a.value_min_octets)
+    for mutation in ("old_length", "width", "prefix", "tag"):
+        copy = type(rule).FromString(rule.SerializeToString())
+        use = type(a).FromString(a.SerializeToString())
+        if mutation == "old_length":
+            copy.delegated.boundary = rc.NAS_DELEGATION_BOUNDARY_LENGTH_DELIMITED
+        elif mutation == "width":
+            copy.delegated.fixed_octets += 1
+        elif mutation == "prefix":
+            use.length_indicator = 1
+        else:
+            use.iei_width_bits = 8 if nibble else 4
+        try:
+            build.tv_bits(use, copy, rc)
+        except ValueError:
+            continue
+        raise AssertionError((kind, mutation))
 
     def take(buf, limit):
         if size > limit or limit > len(buf) or buf[0] >> (4 if nibble else 0) != a.iei:
@@ -782,8 +790,110 @@ def sor_shapes():
           " following field and rollback checked. Ack excludes update. No coordinate validation.")
 
 
+def restricted_components():
+    # Independent TS 24.501 table 9.11.4.13.1. Compare selectors and targets,
+    # not the external combinations or values within known component arms.
+    known = {
+        0x01: "match_all", 0x10: "ipv4_remote_address", 0x11: "ipv4_local_address",
+        0x21: "ipv6_remote_address_prefix", 0x23: "ipv6_local_address_prefix",
+        0x30: "protocol_identifier_next_header", 0x40: "single_local_port", 0x41: "local_port_range",
+        0x50: "single_remote_port", 0x51: "remote_port_range", 0x60: "security_parameter_index",
+        0x70: "type_of_service_traffic_class", 0x80: "flow_label", 0x81: "destination_mac_address",
+        0x82: "source_mac_address", 0x83: "c_tag_vid", 0x84: "s_tag_vid", 0x85: "c_tag_pcp_dei",
+        0x86: "s_tag_pcp_dei", 0x87: "ethertype", 0x88: "destination_mac_address_range",
+        0x89: "source_mac_address_range", 0x8A: "extended_c_tag_pcp_dei",
+        0x8B: "extended_s_tag_pcp_dei", 0x91: "rtp_multiplexed_media_identification_information"}
+    owner = "PacketFilterComponent"
+    arms = {}
+    for d in messages[owner].field:
+        a = fact(owner, d.name)
+        if d.name == "unknown":
+            assert not a.HasField("discriminator") and d.type_name.endswith(".UnknownPacketFilterComponent")
+            continue
+        assert a.HasField("discriminator") and a.discriminator not in arms
+        arms[a.discriminator] = d.name
+    assert arms == known
+    unknown = rules[fact("UnknownPacketFilterComponent", "value").delegation_rule_id]
+    assert unknown.readiness == rc.NAS_RULE_READINESS_INCOMPLETE and not unknown.delegated.boundary_known
+    assert fact("UnknownPacketFilterComponent", "type_identifier").bit_width == 8
+    steps = rules["R-PACKET-FILTER-COMPONENT-ELEMENT"].element_layout.steps
+    assert steps[0].kind == rc.NAS_LAYOUT_STEP_KIND_DISCRIMINATOR_OCTET and steps[0].octets == 1
+    assert steps[1].kind == rc.NAS_LAYOUT_STEP_KIND_ONE_OF_VARIANT
+
+    def select(buf, limit, budget):
+        # Logical charge points only. Position reports evidence, not a commit.
+        if not budget:
+            return "BUDGET", 0
+        if limit < 1 or not buf:
+            return "SHORT", 0
+        tag = buf[0]
+        if tag in arms:
+            return arms[tag], 1
+        if budget < 2:
+            return "BUDGET", 1
+        return "UNSUPPORTED", 1
+
+    for code in range(256):
+        raw = bytes([code, 1, 0x30, 0xff])
+        assert select(raw, 4, 2) == (known.get(code, "UNSUPPORTED"), 1)
+        assert select(raw, 0, 2) == ("SHORT", 0)
+        assert select(raw, 4, 0) == ("BUDGET", 0)
+        if code not in known:
+            assert select(raw, 1, 1) == ("BUDGET", 1)
+            assert select(raw, 1, 2) == select(raw, 4, 2)
+    # A known component with no data and a reserved type can share the same
+    # enclosing extent. No unknown arm can masquerade as a known transmit type.
+    def resolve(name, explicit=None):
+        if name == "unknown":
+            if explicit is None or not 0 <= explicit < 256 or explicit in arms:
+                return "INVALID"
+            return "UNSUPPORTED"
+        return next(k for k, v in arms.items() if v == name)
+
+    for code in range(256):
+        if code in known:
+            assert resolve(known[code]) == code and resolve("unknown", code) == "INVALID"
+        else:
+            assert resolve("unknown", code) == "UNSUPPORTED"
+    assert resolve("unknown", 256) == "INVALID"
+    for m, f in uses("RequestedQosRules"):
+        assert recover(fact(m, f), 6, 7, select(b"\xfe\x01", 2, 2)[0]) == ("UNSUPPORTED", None)
+
+    # The fourth path is stopped earlier. Never specialize this list with the
+    # unrelated QoS rule count. QFI truncation, when present, precedes PFPI.
+    delay = "Non3gppDelayBudgetEntry"
+    qfi = boolean_guard(delay, "number_of_qfis", "qfi_present")
+    pf = boolean_guard(delay, "packet_filters", "packet_filter_present")
+    assert (pf, qfi) == (1, 2)
+    item = rules["R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT"]
+    order = list(item.element_layout.steps)
+    assert item.readiness == rc.NAS_RULE_READINESS_INCOMPLETE
+    assert [s.id for s in order] == ["delay-budget-value", "packet-filter-present", "qfi-present",
+                                     "qfi-block", "packet-filter-block", "end"]
+    assert order[3].steps[1].count_rule_id == fact(delay, "number_of_qfis").count_rule_id
+    assert not order[4].steps[0].count_rule_id and order[4].steps[0].field == "packet_filters"
+
+    def prefix(buf):
+        if len(buf) < 3:
+            return "SHORT", len(buf)
+        end = 3
+        if buf[2] & qfi:
+            if end == len(buf) or end+1+buf[end] > len(buf):
+                return "SHORT_QFI", len(buf)
+            end += 1+buf[end]
+        return ("UNSUPPORTED" if buf[2] & pf else "NEXT"), end
+
+    for h, result in (("000100", ("NEXT", 3)), ("00010101", ("UNSUPPORTED", 3)),
+                      ("0001020101", ("NEXT", 5)), ("000103", ("SHORT_QFI", 3)),
+                      ("0001030201", ("SHORT_QFI", 5)), ("0001030101fe01", ("UNSUPPORTED", 5))):
+        assert prefix(bytes.fromhex(h)) == result
+    print("Components: 25 typed selectors, 231 reserved, no opaque-tail consumption."
+          " Three QoS uses and the earlier PFPI stop with QFI precedence checked.")
+
+
 delegated()
 sor_shapes()
+restricted_components()
 boundary_paths()
 reverse()
 abba()
