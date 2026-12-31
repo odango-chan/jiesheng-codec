@@ -4,6 +4,8 @@ on:
     branches: [dev, validation/phase4-pfcp]
     paths:
       - 'experiments/poc/phase4/**'
+      - 'experiments/poc/phase3/declaration_image.py'
+      - 'experiments/poc/phase3/prefix_review.py'
       - 'docs/validation/pfcp/**'
       - 'docs/design/generic-codec/fixtures/layered/core/options.proto'
       - 'experiments/poc/nas-rc1/requirements.txt'
@@ -47,7 +49,8 @@ jobs:
               --python_out="$out" core/options.proto "$name.proto"
           done
           PYTHONPATH="$out" python -B experiments/poc/phase4/check.py "$out"
-          sha256sum experiments/poc/phase4/*.proto docs/design/generic-codec/fixtures/layered/core/options.proto > "$out/INPUTS"
+          PYTHONPATH="$out" python -B experiments/poc/phase4/exit_review.py "$out"
+          sha256sum experiments/poc/phase4/*.py experiments/poc/phase3/{declaration_image,prefix_review}.py experiments/poc/phase4/*.proto docs/design/generic-codec/fixtures/layered/core/options.proto > "$out/INPUTS"
           cd "$out"
           sha256sum *.pb *.json > SHA256SUMS
       - uses: actions/upload-artifact@v4
