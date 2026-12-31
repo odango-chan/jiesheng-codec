@@ -5804,3 +5804,137 @@ fn c6_field_ref_count_rejects_unavailable_and_non_unsigned_references_at_load() 
         assert_eq!(error.code, expected);
     }
 }
+
+fn sized_count_scalar_source() -> &'static str {
+    r#"syntax = "proto3";
+package prz;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prz.SizedCase" };
+message SizedCase {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 values = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4 SIZE: { RANGE: { MIN: 1 MAX: 2 } }
+  }];
+  uint32 tail = 2 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c6_size_constraint_bounds_counted_scalar_lists_before_iteration() {
+    let (bytes, plan) = authoring_plan(sized_count_scalar_source());
+    let message = plan.contract.message("prz.SizedCase").unwrap();
+    let (values, tail) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x02, 0x11, 0x22, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::Repeated {
+            field: values,
+            items: vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()]
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 40);
+    assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    for input in [&[0x00u8, 0x33][..], &[0x03, 0x11, 0x22, 0x33][..]] {
+        let error = decode_plan(&plan, input, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidCount);
+        assert_eq!(error.bit, Some(BitOffset(0)));
+        assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 12);
+        assert_eq!(error.budget.usage().get(Dimension::RepeatInstances), 0);
+    }
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()],
+        ),
+    );
+    input.insert(tail, Value::uint(8, 0x33).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x11, 0x22, 0x33]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 40);
+    assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    for items in [0usize, 3] {
+        let mut wrong = EncodeInput::new();
+        wrong.insert(
+            values,
+            Value::repeated(
+                values,
+                (0..items)
+                    .map(|value| Value::uint(8, value as u64).unwrap())
+                    .collect(),
+            ),
+        );
+        wrong.insert(tail, Value::uint(8, 0x33).unwrap());
+        let error = encode_plan(&plan, &wrong, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidCount);
+        assert_eq!(error.bit, Some(BitOffset(0)));
+        assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+        assert_eq!(error.budget.usage().get(Dimension::RepeatInstances), 0);
+    }
+}
+
+#[test]
+fn c6_size_constraint_rejects_bad_and_conflicting_shapes_at_load() {
+    let base = sized_count_scalar_source();
+    let fixed = base.replace("SIZE: { RANGE: { MIN: 1 MAX: 2 } }", "SIZE: { FIXED: 2 }");
+    let bytes = compile_authoring(&fixed);
+    PlanStore::default()
+        .load(
+            "fixed-size.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    let cases = [
+        (
+            base.replace(
+                "SIZE: { RANGE: { MIN: 1 MAX: 2 } }",
+                "SIZE: { RANGE: { MAX: 2 } }",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "SIZE: { RANGE: { MIN: 1 MAX: 2 } }",
+                "SIZE: { RANGE: { MIN: 3 MAX: 2 } }",
+            ),
+            Code::InvalidSource,
+        ),
+        (
+            fixed_count_scalar_source().replace(
+                "(codec.SEQUENCE_OF).COUNT.FIXED = 2",
+                "(codec.SEQUENCE_OF) = { COUNT: { FIXED: 1 } SIZE: { FIXED: 2 } }",
+            ),
+            Code::ContradictoryOption,
+        ),
+        (
+            marker_scalar_source().replace("MAX_PHYSICAL: 3", "MAX_PHYSICAL: 3 SIZE: { FIXED: 1 }"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}

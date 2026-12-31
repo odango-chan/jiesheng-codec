@@ -75,6 +75,7 @@ pub struct RepeatedScalarSpec {
     pub field: crate::value::FieldId,
     pub name: String,
     pub max_physical: u64,
+    pub size: Option<(u64, u64)>,
     pub termination: RepeatTermination,
     pub element: PrimitiveSpec,
 }

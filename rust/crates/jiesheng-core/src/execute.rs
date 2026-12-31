@@ -1329,7 +1329,11 @@ fn decode_node<'p, 'root>(
                             return Err(exec_error(&diagnostic, budget));
                         }
                     };
-                    if count > spec.max_physical {
+                    if count > spec.max_physical
+                        || spec
+                            .size
+                            .is_some_and(|(min, max)| count < min || count > max)
+                    {
                         return Err(fail(call, &site, Code::InvalidCount, Some(field_start)));
                     }
                     for _ in 0..count {
@@ -1363,6 +1367,12 @@ fn decode_node<'p, 'root>(
                     }
                 }
                 RepeatTermination::FixedCount { count } => {
+                    if spec
+                        .size
+                        .is_some_and(|(min, max)| count < min || count > max)
+                    {
+                        return Err(fail(call, &site, Code::InvalidCount, Some(field_start)));
+                    }
                     for _ in 0..count {
                         let item_site = named_site(plan, &spec.name, next_event(event));
                         if let Err(diagnostic) = call.charge_repeat_step(item_site) {
@@ -1408,7 +1418,11 @@ fn decode_node<'p, 'root>(
                             ));
                         }
                     };
-                    if count > spec.max_physical {
+                    if count > spec.max_physical
+                        || spec
+                            .size
+                            .is_some_and(|(min, max)| count < min || count > max)
+                    {
                         return Err(fail(call, &site, Code::InvalidCount, Some(field_start)));
                     }
                     for _ in 0..count {
@@ -3031,6 +3045,17 @@ fn encode_node<'p, 'root>(
                         Some(BitOffset(start)),
                     ));
                 }
+            }
+            if spec
+                .size
+                .is_some_and(|(min, max)| count < min || count > max)
+            {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidCount,
+                    Some(BitOffset(start)),
+                ));
             }
             let mut item_offset = start;
             match spec.termination {

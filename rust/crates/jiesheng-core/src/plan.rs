@@ -3776,6 +3776,7 @@ fn lower_repeated_scalar(
     let mut marker_value = None;
     let mut marker_parent = None;
     let mut end = None;
+    let mut size = None;
     let mut max_physical = None;
     for option in &source.options.decoded {
         match option_suffix(&option.extension) {
@@ -3953,6 +3954,117 @@ fn lower_repeated_scalar(
                                 }
                             }
                         }
+                        "SIZE" => {
+                            if size.is_some() {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.SEQUENCE_OF.SIZE", contract_field.full_name),
+                                ));
+                            }
+                            let DecodedValue::Message {
+                                fields: constraint, ..
+                            } = &field.value
+                            else {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.SEQUENCE_OF.SIZE", contract_field.full_name),
+                                ));
+                            };
+                            if constraint.len() != 1 {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.SEQUENCE_OF.SIZE", contract_field.full_name),
+                                ));
+                            }
+                            match constraint[0].name.as_str() {
+                                "FIXED" => match constraint[0].value {
+                                    DecodedValue::Uint64(value) => size = Some((value, value)),
+                                    _ => {
+                                        return Err(plan_error(
+                                            artifact,
+                                            budget,
+                                            Phase::Lower,
+                                            Code::InvalidSource,
+                                            format!(
+                                                "{}.SEQUENCE_OF.SIZE.FIXED",
+                                                contract_field.full_name
+                                            ),
+                                        ));
+                                    }
+                                },
+                                "RANGE" => {
+                                    let DecodedValue::Message { fields: bounds, .. } =
+                                        &constraint[0].value
+                                    else {
+                                        return Err(plan_error(
+                                            artifact,
+                                            budget,
+                                            Phase::Lower,
+                                            Code::InvalidSource,
+                                            format!(
+                                                "{}.SEQUENCE_OF.SIZE.RANGE",
+                                                contract_field.full_name
+                                            ),
+                                        ));
+                                    };
+                                    let min = bounds.iter().find_map(|field| {
+                                        (field.name == "MIN").then_some(match field.value {
+                                            DecodedValue::Uint64(value) => Some(value),
+                                            _ => None,
+                                        })?
+                                    });
+                                    let max = bounds.iter().find_map(|field| {
+                                        (field.name == "MAX").then_some(match field.value {
+                                            DecodedValue::Uint64(value) => Some(value),
+                                            _ => None,
+                                        })?
+                                    });
+                                    let (Some(min), Some(max)) = (min, max) else {
+                                        return Err(plan_error(
+                                            artifact,
+                                            budget,
+                                            Phase::Lower,
+                                            Code::UnsupportedRequiredConstruct,
+                                            format!(
+                                                "{}.SEQUENCE_OF.SIZE.RANGE",
+                                                contract_field.full_name
+                                            ),
+                                        ));
+                                    };
+                                    if min > max {
+                                        return Err(plan_error(
+                                            artifact,
+                                            budget,
+                                            Phase::Lower,
+                                            Code::InvalidSource,
+                                            format!(
+                                                "{}.SEQUENCE_OF.SIZE.RANGE",
+                                                contract_field.full_name
+                                            ),
+                                        ));
+                                    }
+                                    size = Some((min, max));
+                                }
+                                _ => {
+                                    return Err(plan_error(
+                                        artifact,
+                                        budget,
+                                        Phase::Lower,
+                                        Code::UnsupportedRequiredConstruct,
+                                        format!("{}.SEQUENCE_OF.SIZE", contract_field.full_name),
+                                    ));
+                                }
+                            }
+                        }
                         "END" => match field.value {
                             DecodedValue::Bool(value) => end = Some(value),
                             _ => {
@@ -4095,6 +4207,31 @@ fn lower_repeated_scalar(
             )
         })?,
     };
+    if size.is_some()
+        && matches!(
+            termination,
+            RepeatTermination::Marker { .. } | RepeatTermination::End
+        )
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    if let (RepeatTermination::FixedCount { count }, Some((min, max))) = (termination, size)
+        && (count < min || count > max)
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::ContradictoryOption,
+            contract_field.full_name.clone(),
+        ));
+    }
     if width == 0 || width > 64 {
         return Err(plan_error(
             artifact,
@@ -4108,6 +4245,7 @@ fn lower_repeated_scalar(
         field: contract_field.id,
         name: contract_field.full_name.clone(),
         max_physical,
+        size,
         termination,
         element: PrimitiveSpec {
             field: contract_field.id,
