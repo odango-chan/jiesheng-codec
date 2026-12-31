@@ -230,6 +230,24 @@ pub struct Budget {
     high: HighWater,
 }
 
+/// The reversible part of a budget. Rollback restores outstanding holds and
+/// current live occupancy; cumulative usage and historical peaks persist.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BudgetCheckpoint {
+    holds: Holds,
+    live: Live,
+}
+
+impl BudgetCheckpoint {
+    pub const fn holds(&self) -> Holds {
+        self.holds
+    }
+
+    pub const fn live(&self) -> Live {
+        self.live
+    }
+}
+
 impl Budget {
     pub const fn new(limits: Limits) -> Self {
         Self {
@@ -259,6 +277,24 @@ impl Budget {
 
     pub const fn high_water(&self) -> HighWater {
         self.high
+    }
+
+    /// Capture the reversible holds and live occupancy. Usage and high-water
+    /// marks are deliberately not part of the checkpoint.
+    pub const fn checkpoint(&self) -> BudgetCheckpoint {
+        BudgetCheckpoint {
+            holds: self.holds,
+            live: self.live,
+        }
+    }
+
+    /// Restore the reversible holds and live occupancy. Cumulative usage and
+    /// attained peaks are preserved. The checkpoint must come from this same
+    /// ledger; restoring cannot invalidate a limit because the recorded state
+    /// was previously admitted.
+    pub fn restore(&mut self, checkpoint: BudgetCheckpoint) {
+        self.holds = checkpoint.holds;
+        self.live = checkpoint.live;
     }
 
     /// Check all eight dimensions before mutating anything, then reserve the

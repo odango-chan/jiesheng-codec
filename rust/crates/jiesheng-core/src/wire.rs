@@ -172,7 +172,7 @@ impl<'r> Frame<'r> {
         region: Region,
         run: impl FnOnce(&mut Self) -> Result<T>,
     ) -> Result<T> {
-        self.enter(region, true, run)
+        self.enter(region, true, run)?
     }
 
     /// Narrow a bound without rebasing the message's coordinates.
@@ -181,14 +181,25 @@ impl<'r> Frame<'r> {
         region: Region,
         run: impl FnOnce(&mut Self) -> Result<T>,
     ) -> Result<T> {
-        self.enter(region, false, run)
+        self.enter(region, false, run)?
+    }
+
+    /// Enter a child occurrence whose closure carries a caller-defined error.
+    /// The frame identity, origin, bound and region are restored on both
+    /// exits; only frame entry/validation failures are wire errors.
+    pub fn child_scope<T>(
+        &mut self,
+        region: Region,
+        run: impl FnOnce(&mut Self) -> T,
+    ) -> Result<T> {
+        self.enter(region, true, run)
     }
 
     fn enter<T>(
         &mut self,
         region: Region,
         rebase: bool,
-        run: impl FnOnce(&mut Self) -> Result<T>,
+        run: impl FnOnce(&mut Self) -> T,
     ) -> Result<T> {
         self.region.check_child(region)?;
         let serial = self
@@ -205,7 +216,7 @@ impl<'r> Frame<'r> {
         self.region = region;
         let result = run(self);
         (self.owner, self.origin, self.region, self.bound) = parent;
-        result
+        Ok(result)
     }
 
     pub fn relative(&self, offset: u64) -> Coord<'r> {
@@ -256,7 +267,7 @@ impl<'r> Frame<'r> {
         })
     }
 
-    fn check_cursor(&self, cursor: Cursor<'r>) -> Result<()> {
+    pub fn check_cursor(&self, cursor: Cursor<'r>) -> Result<()> {
         if cursor.owner != self.owner || cursor.bound != self.bound {
             return Err(Fault::StaleFrame.unlocated());
         }

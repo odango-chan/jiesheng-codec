@@ -1,0 +1,871 @@
+//! Per-invocation access, coverage and transaction state.
+//!
+//! A frozen diagnostic is deliberately kept inline. The first-denial and
+//! unwind path must not allocate, so returning the complete diagnostic by
+//! value is preferred over boxing it.
+#![allow(clippy::result_large_err)]
+//!
+//! `CallState` binds the checked wire primitives and frame stack to one
+//! budget, one first-error slot and private output staging. Every transfer
+//! preflights containment, charges its exact transfer event and only then
+//! reads or writes. Input and output coverage count physical octets once per
+//! direction; paid work is charged for every access. Coverage survives
+//! rollback while uncommitted output bytes, ownership masks and live
+//! occupancy are restored. The cumulative budget and historical peaks never
+//! roll back.
+
+use crate::budget::{
+    Budget, BudgetCheckpoint, BudgetFailure, Demand, Dimension, Holds, Limits, Live,
+};
+use crate::error::{Code, Diagnostic, FirstError, Operation, Phase, Stage};
+use crate::wire::{
+    BitPos, Coord, Cursor, Fault, Frame, Octet, Region, Scalar, WireError, WriteMap,
+};
+use crate::{ErrorBit, UseSite};
+
+const ROOT_SCRATCH_BYTES: u64 = 4_096;
+const FRAME_BYTES: u64 = 128;
+
+/// The immutable identity supplied for a scheduled event. The caller owns the
+/// event ordinal and original decision identity.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EventSite<'a> {
+    pub owner: &'a str,
+    pub use_site: UseSite<'a>,
+    pub path: &'a str,
+    pub rule: Option<&'a str>,
+    pub physical_ordinal: Option<u64>,
+    pub event_ordinal: Option<u64>,
+    pub row: Option<u64>,
+    pub test_ordinal: Option<u64>,
+    pub phase: Phase,
+}
+
+impl<'a> EventSite<'a> {
+    pub const fn new(owner: &'a str, use_site: UseSite<'a>, path: &'a str, phase: Phase) -> Self {
+        Self {
+            owner,
+            use_site,
+            path,
+            rule: None,
+            physical_ordinal: None,
+            event_ordinal: None,
+            row: None,
+            test_ordinal: None,
+            phase,
+        }
+    }
+}
+
+/// Setup of one root call. The root call event and its incoming message edge
+/// are charged here, before any caller code runs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CallStart<'a> {
+    pub operation: Operation,
+    pub limits: Limits,
+    pub output_staging_octets: usize,
+    pub cursor: BitPos,
+    pub entry: EventSite<'a>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct Coverage {
+    bits: Vec<u8>,
+    octets: u64,
+}
+
+impl Coverage {
+    fn new(octets: u64) -> Option<Self> {
+        let bytes = octets / 8 + u64::from(!octets.is_multiple_of(8));
+        let bytes = usize::try_from(bytes).ok()?;
+        let mut bits = Vec::new();
+        bits.try_reserve_exact(bytes).ok()?;
+        bits.resize(bytes, 0);
+        Some(Self { bits, octets })
+    }
+
+    fn is_covered(&self, octet: u64) -> bool {
+        if octet >= self.octets {
+            return false;
+        }
+        let Ok(index) = usize::try_from(octet / 8) else {
+            return false;
+        };
+        self.bits
+            .get(index)
+            .is_some_and(|byte| byte & (0x80 >> (octet % 8)) != 0)
+    }
+
+    fn count_new(&self, start: u64, end: u64) -> u64 {
+        let (first, last) = octet_range(start, end);
+        let mut count = 0;
+        for octet in first..last {
+            if !self.is_covered(octet) {
+                count += 1;
+            }
+        }
+        count
+    }
+
+    fn mark(&mut self, start: u64, end: u64) -> bool {
+        let (first, last) = octet_range(start, end);
+        if last > self.octets {
+            return false;
+        }
+        for octet in first..last {
+            let Ok(index) = usize::try_from(octet / 8) else {
+                return false;
+            };
+            let Some(byte) = self.bits.get_mut(index) else {
+                return false;
+            };
+            *byte |= 0x80 >> (octet % 8);
+        }
+        true
+    }
+}
+
+fn octet_range(start: u64, end: u64) -> (u64, u64) {
+    if end <= start {
+        return (0, 0);
+    }
+    let first = start / 8;
+    let last = (end - 1) / 8 + 1;
+    (first, last)
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct UndoEntry {
+    index: usize,
+    image: u8,
+    owner: u8,
+}
+
+struct OutputStaging {
+    image: Vec<u8>,
+    owner: Vec<u8>,
+    coverage: Coverage,
+    staging_bits: u64,
+    extent: u64,
+    undo: Vec<UndoEntry>,
+}
+
+impl OutputStaging {
+    fn new(octets: usize) -> Option<Self> {
+        let mut image = Vec::new();
+        image.try_reserve_exact(octets).ok()?;
+        image.resize(octets, 0);
+        let mut owner = Vec::new();
+        owner.try_reserve_exact(octets).ok()?;
+        owner.resize(octets, 0);
+        let octets = u64::try_from(octets).ok()?;
+        Some(Self {
+            image,
+            owner,
+            coverage: Coverage::new(octets)?,
+            staging_bits: octets.checked_mul(8)?,
+            extent: 0,
+            undo: Vec::new(),
+        })
+    }
+}
+
+/// A reversible checkpoint. It restores the cursor, output extent, uncommitted
+/// output bytes and ownership masks, and budget holds/live occupancy. It never
+/// restores cumulative usage, attained peaks, first-touch coverage or a frozen
+/// error.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Checkpoint<'root> {
+    cursor: Cursor<'root>,
+    output_extent: u64,
+    undo_len: usize,
+    budget: BudgetCheckpoint,
+}
+
+/// One invocation's checked access and transaction state.
+pub struct CallState<'root, 'ctx> {
+    cursor: Cursor<'root>,
+    operation: Operation,
+    budget: Budget,
+    first: FirstError<'ctx>,
+    input: &'ctx [Octet],
+    input_coverage: Coverage,
+    output: OutputStaging,
+    entry: EventSite<'ctx>,
+    entry_budget: BudgetCheckpoint,
+    committed: bool,
+}
+
+impl<'root, 'ctx> CallState<'root, 'ctx> {
+    /// Allocate the call's coverage and private staging and charge the root
+    /// call event followed by its incoming message edge. Any failure returns
+    /// before a `CallState` exists.
+    pub fn new(
+        frame: &Frame<'root>,
+        input: &'ctx [Octet],
+        start: CallStart<'ctx>,
+    ) -> Result<Self, Diagnostic<'ctx>> {
+        let fail = |code, bit, dimension| {
+            make_diagnostic(start.operation, &start.entry, code, bit, dimension)
+        };
+        let cursor = frame
+            .cursor(start.cursor)
+            .map_err(|error| wire_diagnostic(start.operation, &start.entry, error))?;
+        let entry_budget = Budget::new(start.limits).checkpoint();
+        let mut budget = Budget::new(start.limits);
+        for demand in [
+            root_call_demand().map_err(|_| fail(Code::InternalInvariantViolation, None, None))?,
+            message_call_demand()
+                .map_err(|_| fail(Code::InternalInvariantViolation, None, None))?,
+        ] {
+            let reservation = budget.precharge(demand).map_err(|failure| {
+                budget_diagnostic(start.operation, &start.entry, failure, None)
+            })?;
+            if budget.settle(reservation, demand).is_err() {
+                return Err(fail(Code::InternalInvariantViolation, None, None));
+            }
+        }
+        let output = OutputStaging::new(start.output_staging_octets)
+            .ok_or_else(|| fail(Code::InternalInvariantViolation, None, None))?;
+        let input_octets = u64::try_from(input.len())
+            .map_err(|_| fail(Code::InternalInvariantViolation, None, None))?;
+        let input_coverage = Coverage::new(input_octets)
+            .ok_or_else(|| fail(Code::InternalInvariantViolation, None, None))?;
+        Ok(Self {
+            cursor,
+            operation: start.operation,
+            budget,
+            first: FirstError::new(),
+            input,
+            input_coverage,
+            output,
+            entry: start.entry,
+            entry_budget,
+            committed: false,
+        })
+    }
+
+    pub const fn operation(&self) -> Operation {
+        self.operation
+    }
+
+    pub const fn cursor(&self) -> Cursor<'root> {
+        self.cursor
+    }
+
+    pub fn cursor_pos(&self) -> BitPos {
+        self.cursor.pos()
+    }
+
+    pub const fn budget(&self) -> Budget {
+        self.budget
+    }
+
+    pub fn frozen_error(&self) -> Option<&Diagnostic<'ctx>> {
+        self.first.frozen()
+    }
+
+    pub fn input_covered(&self, octet: u64) -> bool {
+        self.input_coverage.is_covered(octet)
+    }
+
+    pub fn output_covered(&self, octet: u64) -> bool {
+        self.output.coverage.is_covered(octet)
+    }
+
+    pub fn staged_output(&self) -> &[Octet] {
+        &self.output.image
+    }
+
+    pub fn ownership_masks(&self) -> &[Octet] {
+        &self.output.owner
+    }
+
+    pub const fn output_extent_bits(&self) -> u64 {
+        self.output.extent
+    }
+
+    /// Allocated capacity of the private output image. The sibling mask and
+    /// coverage buffers share the same preallocated length.
+    pub fn staged_capacity(&self) -> usize {
+        self.output.image.capacity()
+    }
+
+    /// Number of retained undo records for committed but still reversible
+    /// writes.
+    pub fn undo_len(&self) -> usize {
+        self.output.undo.len()
+    }
+
+    pub fn undo_capacity(&self) -> usize {
+        self.output.undo.capacity()
+    }
+
+    pub const fn is_committed(&self) -> bool {
+        self.committed
+    }
+
+    /// Visible only after an explicit successful root commit. A failed call
+    /// publishes nothing.
+    pub fn published_output(&self) -> Option<&[Octet]> {
+        if !self.committed {
+            return None;
+        }
+        let bytes = self.output.extent / 8 + u64::from(!self.output.extent.is_multiple_of(8));
+        let bytes = usize::try_from(bytes).ok()?;
+        self.output.image.get(..bytes)
+    }
+
+    pub const fn checkpoint(&self) -> Checkpoint<'root> {
+        Checkpoint {
+            cursor: self.cursor,
+            output_extent: self.output.extent,
+            undo_len: self.output.undo.len(),
+            budget: self.budget.checkpoint(),
+        }
+    }
+
+    /// Explicitly undo to a checkpoint. Paid work, coverage and historical
+    /// peaks remain. A frozen first error remains the first error.
+    pub fn rollback(&mut self, checkpoint: Checkpoint<'root>) -> Result<(), Diagnostic<'ctx>> {
+        if checkpoint.undo_len > self.output.undo.len()
+            || checkpoint.output_extent > self.output.staging_bits
+        {
+            let entry = self.entry;
+            return Err(self.record(&entry, Code::InternalInvariantViolation, None, None));
+        }
+        self.restore(checkpoint);
+        Ok(())
+    }
+
+    /// Explicit root commit. Only a commit without a frozen error releases the
+    /// root occupancy, clears undo records and makes the private output
+    /// visible. A failed call publishes nothing.
+    pub fn commit(&mut self) -> Result<(), Diagnostic<'ctx>> {
+        if let Some(error) = self.first.frozen() {
+            return Err(*error);
+        }
+        if self.committed {
+            return Ok(());
+        }
+        let entry = self.entry;
+        let expected = root_live_expectation();
+        if expected != Some(self.budget.live()) || self.budget.holds() != Holds::ZERO {
+            return Err(self.record(&entry, Code::InternalInvariantViolation, None, None));
+        }
+        self.budget.restore(self.entry_budget);
+        self.output.undo.clear();
+        self.committed = true;
+        Ok(())
+    }
+
+    /// Read a scalar at the current cursor and advance it.
+    pub fn read_scalar(
+        &mut self,
+        frame: &Frame<'root>,
+        site: EventSite<'ctx>,
+        scalar: Scalar,
+    ) -> Result<u64, Diagnostic<'ctx>> {
+        self.begin(&site)?;
+        let cursor = self.cursor;
+        self.read_transfer(frame, &site, cursor, scalar, true)
+    }
+
+    /// Read a bit field of width 1..=64 at the current cursor.
+    pub fn read_bits(
+        &mut self,
+        frame: &Frame<'root>,
+        site: EventSite<'ctx>,
+        width: u64,
+    ) -> Result<u64, Diagnostic<'ctx>> {
+        self.read_scalar(frame, site, Scalar::unsigned(width))
+    }
+
+    /// Peek at an explicit coordinate without moving the cursor. Work and
+    /// first-touch coverage are charged exactly as for a read.
+    pub fn peek_scalar(
+        &mut self,
+        frame: &Frame<'root>,
+        site: EventSite<'ctx>,
+        coord: Coord<'root>,
+        scalar: Scalar,
+    ) -> Result<u64, Diagnostic<'ctx>> {
+        self.begin(&site)?;
+        let start = match frame.to_abs(coord, 0) {
+            Ok(start) => start,
+            Err(error) => {
+                let (code, bit) = wire_failure(error);
+                return Err(self.record(&site, code, bit, None));
+            }
+        };
+        let cursor = match frame.cursor(start) {
+            Ok(cursor) => cursor,
+            Err(error) => {
+                let (code, bit) = wire_failure(error);
+                return Err(self.record(&site, code, bit, None));
+            }
+        };
+        self.read_transfer(frame, &site, cursor, scalar, false)
+    }
+
+    /// Advance over a span without reading a value. Width zero is a no-op
+    /// that still validates the cursor.
+    pub fn skip_bits(
+        &mut self,
+        frame: &Frame<'root>,
+        site: EventSite<'ctx>,
+        width: u64,
+    ) -> Result<(), Diagnostic<'ctx>> {
+        self.begin(&site)?;
+        if width == 0 {
+            if let Err(error) = frame.check_cursor(self.cursor) {
+                let (code, bit) = wire_failure(error);
+                return Err(self.record(&site, code, bit, None));
+            }
+            return Ok(());
+        }
+        let (start, next) = match frame.preflight_bits(self.input, self.cursor, width) {
+            Ok(span) => span,
+            Err(error) => {
+                let (code, bit) = wire_failure(error);
+                return Err(self.record(&site, code, bit, None));
+            }
+        };
+        let new_octets = self.input_coverage.count_new(start.0, next.pos().0);
+        let demand = match transfer_demand(width, new_octets, Dimension::InputOctetsConsumed) {
+            Ok(demand) => demand,
+            Err(_) => {
+                return Err(self.record(&site, Code::ArithmeticOverflow, Some(start), None));
+            }
+        };
+        self.charge(&site, demand, Some(start))?;
+        if !self.input_coverage.mark(start.0, next.pos().0) {
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(start), None));
+        }
+        self.cursor = next;
+        Ok(())
+    }
+
+    /// Write a scalar at an explicit coordinate. The layout cursor is not
+    /// advanced. Width, value domain, containment, ownership, budget and
+    /// private staging are checked before any byte or mask changes.
+    pub fn write_scalar(
+        &mut self,
+        frame: &Frame<'root>,
+        site: EventSite<'ctx>,
+        coord: Coord<'root>,
+        scalar: Scalar,
+        value: u64,
+    ) -> Result<(), Diagnostic<'ctx>> {
+        self.begin(&site)?;
+        let (start, end) = match frame.preflight_write(coord, scalar, value, BitPos(u64::MAX)) {
+            Ok(span) => span,
+            Err(error) => {
+                let (code, bit) = wire_failure(error);
+                return Err(self.record(&site, code, bit, None));
+            }
+        };
+
+        {
+            let map = match WriteMap::new(&mut self.output.image, &mut self.output.owner) {
+                Ok(map) => map,
+                Err(error) => {
+                    let (code, bit) = wire_failure(error);
+                    return Err(self.record(&site, code, bit, None));
+                }
+            };
+            if let Err(error) = map.check_unowned(start, end) {
+                let (code, bit) = wire_failure(error);
+                return Err(self.record(&site, code, bit, None));
+            }
+        }
+
+        let new_octets = self.output.coverage.count_new(start.0, end.0);
+        let demand = match transfer_demand(scalar.width, new_octets, Dimension::OutputOctetsWritten)
+        {
+            Ok(demand) => demand,
+            Err(_) => {
+                return Err(self.record(&site, Code::ArithmeticOverflow, Some(start), None));
+            }
+        };
+        let reservation = match self.budget.precharge(demand) {
+            Ok(reservation) => reservation,
+            Err(failure) => {
+                let (code, dimension) = budget_failure(failure);
+                return Err(self.record(&site, code, Some(start), dimension));
+            }
+        };
+        if end.0 > self.output.staging_bits {
+            let _ = self.budget.release(reservation);
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(start), None));
+        }
+
+        let (first, last) = octet_range(start.0, end.0);
+        let (Ok(first), Ok(last)) = (usize::try_from(first), usize::try_from(last)) else {
+            let _ = self.budget.release(reservation);
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(start), None));
+        };
+        let Some(count) = last.checked_sub(first) else {
+            let _ = self.budget.release(reservation);
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(start), None));
+        };
+        if self.output.undo.try_reserve(count).is_err() {
+            let _ = self.budget.release(reservation);
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(start), None));
+        }
+        let undo_before = self.output.undo.len();
+        for index in first..last {
+            self.output.undo.push(UndoEntry {
+                index,
+                image: self.output.image[index],
+                owner: self.output.owner[index],
+            });
+        }
+        if self.budget.settle(reservation, demand).is_err() {
+            self.output.undo.truncate(undo_before);
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(start), None));
+        }
+
+        let written = match WriteMap::new(&mut self.output.image, &mut self.output.owner) {
+            Ok(mut map) => map.claim(start, end, scalar, value),
+            Err(error) => Err(error),
+        };
+        if let Err(error) = written {
+            self.revert_undo(undo_before);
+            let (code, bit) = wire_failure(error);
+            return Err(self.record(&site, code, bit, None));
+        }
+        if !self.output.coverage.mark(start.0, end.0) {
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(start), None));
+        }
+        if end.0 > self.output.extent {
+            self.output.extent = end.0;
+        }
+        Ok(())
+    }
+
+    /// Write a bit field of width 1..=64 at an explicit coordinate.
+    pub fn write_bits(
+        &mut self,
+        frame: &Frame<'root>,
+        site: EventSite<'ctx>,
+        coord: Coord<'root>,
+        width: u64,
+        value: u64,
+    ) -> Result<(), Diagnostic<'ctx>> {
+        self.write_scalar(frame, site, coord, Scalar::unsigned(width), value)
+    }
+
+    /// Enter a child message region with a protected checkpoint. The child
+    /// call event is charged and the child's live depth and frame bytes are
+    /// released on both exits. A successful child remains reversible by its
+    /// ancestors: its output undo records are retained, and only its returned
+    /// cursor is propagated to the parent.
+    pub fn with_child<T>(
+        &mut self,
+        frame: &mut Frame<'root>,
+        region: Region,
+        site: EventSite<'ctx>,
+        run: impl FnOnce(&mut CallState<'root, 'ctx>, &mut Frame<'root>) -> Result<T, Diagnostic<'ctx>>,
+    ) -> Result<T, Diagnostic<'ctx>> {
+        self.begin(&site)?;
+        let checkpoint = self.checkpoint();
+        let demand = match message_call_demand() {
+            Ok(demand) => demand,
+            Err(_) => {
+                return Err(self.record(&site, Code::InternalInvariantViolation, None, None));
+            }
+        };
+        let reservation = match self.budget.precharge(demand) {
+            Ok(reservation) => reservation,
+            Err(failure) => {
+                let (code, dimension) = budget_failure(failure);
+                return Err(self.record(&site, code, None, dimension));
+            }
+        };
+        if self.budget.settle(reservation, demand).is_err() {
+            return Err(self.record(&site, Code::InternalInvariantViolation, None, None));
+        }
+
+        let result = match frame.child_scope(region, |frame| {
+            match frame.cursor(region.start()) {
+                Ok(cursor) => self.cursor = cursor,
+                Err(error) => {
+                    let (code, bit) = wire_failure(error);
+                    return Err(self.record(&site, code, bit, None));
+                }
+            }
+            run(self, frame)
+        }) {
+            Ok(result) => result,
+            Err(error) => {
+                let (code, bit) = wire_failure(error);
+                let error = self.record(&site, code, bit, None);
+                self.restore(checkpoint);
+                return Err(error);
+            }
+        };
+
+        match result {
+            Ok(value) => {
+                let end = self.cursor.pos();
+                if !self.child_return_is_balanced(checkpoint, demand) {
+                    let error = self.record(&site, Code::InternalInvariantViolation, None, None);
+                    self.restore(checkpoint);
+                    return Err(error);
+                }
+                self.budget.restore(checkpoint.budget);
+                match frame.cursor(end) {
+                    Ok(cursor) => {
+                        self.cursor = cursor;
+                        Ok(value)
+                    }
+                    Err(error) => {
+                        let (code, bit) = wire_failure(error);
+                        let error = self.record(&site, code, bit, None);
+                        self.restore(checkpoint);
+                        Err(error)
+                    }
+                }
+            }
+            Err(error) => {
+                self.first.freeze(error);
+                let frozen = self.first.frozen().copied().unwrap_or(error);
+                self.restore(checkpoint);
+                Err(frozen)
+            }
+        }
+    }
+
+    fn begin(&mut self, site: &EventSite<'ctx>) -> Result<(), Diagnostic<'ctx>> {
+        if let Some(error) = self.first.frozen() {
+            return Err(*error);
+        }
+        if self.committed {
+            return Err(self.record(site, Code::InternalInvariantViolation, None, None));
+        }
+        Ok(())
+    }
+
+    fn charge(
+        &mut self,
+        site: &EventSite<'ctx>,
+        demand: Demand,
+        bit: ErrorBit,
+    ) -> Result<(), Diagnostic<'ctx>> {
+        let reservation = match self.budget.precharge(demand) {
+            Ok(reservation) => reservation,
+            Err(failure) => {
+                let (code, dimension) = budget_failure(failure);
+                return Err(self.record(site, code, bit, dimension));
+            }
+        };
+        if let Err(failure) = self.budget.settle(reservation, demand) {
+            let (code, dimension) = budget_failure(failure);
+            return Err(self.record(site, code, bit, dimension));
+        }
+        Ok(())
+    }
+
+    fn read_transfer(
+        &mut self,
+        frame: &Frame<'root>,
+        site: &EventSite<'ctx>,
+        cursor: Cursor<'root>,
+        scalar: Scalar,
+        advance: bool,
+    ) -> Result<u64, Diagnostic<'ctx>> {
+        let (start, next) = match frame.preflight_read(self.input, cursor, scalar) {
+            Ok(span) => span,
+            Err(error) => {
+                let (code, bit) = wire_failure(error);
+                return Err(self.record(site, code, bit, None));
+            }
+        };
+        let new_octets = self.input_coverage.count_new(start.0, next.pos().0);
+        let demand = match transfer_demand(scalar.width, new_octets, Dimension::InputOctetsConsumed)
+        {
+            Ok(demand) => demand,
+            Err(_) => {
+                return Err(self.record(site, Code::ArithmeticOverflow, Some(start), None));
+            }
+        };
+        self.charge(site, demand, Some(start))?;
+        let value = match frame.read(self.input, cursor, scalar) {
+            Ok((value, _)) => value,
+            Err(error) => {
+                let (_, bit) = wire_failure(error);
+                return Err(self.record(
+                    site,
+                    Code::InternalInvariantViolation,
+                    bit.or(Some(start)),
+                    None,
+                ));
+            }
+        };
+        if !self.input_coverage.mark(start.0, next.pos().0) {
+            return Err(self.record(site, Code::InternalInvariantViolation, Some(start), None));
+        }
+        if advance {
+            self.cursor = next;
+        }
+        Ok(value)
+    }
+
+    fn child_return_is_balanced(&self, checkpoint: Checkpoint<'root>, child: Demand) -> bool {
+        let Some(expected) = add_live(checkpoint.budget.live(), child) else {
+            return false;
+        };
+        expected == self.budget.live() && checkpoint.budget.holds() == self.budget.holds()
+    }
+
+    fn record(
+        &mut self,
+        site: &EventSite<'ctx>,
+        code: Code,
+        bit: ErrorBit,
+        dimension: Option<Dimension>,
+    ) -> Diagnostic<'ctx> {
+        let fresh = make_diagnostic(self.operation, site, code, bit, dimension);
+        self.first.freeze(fresh);
+        self.first.frozen().copied().unwrap_or(fresh)
+    }
+
+    fn restore(&mut self, checkpoint: Checkpoint<'root>) {
+        self.revert_undo(checkpoint.undo_len);
+        self.output.extent = checkpoint.output_extent;
+        self.cursor = checkpoint.cursor;
+        self.budget.restore(checkpoint.budget);
+    }
+
+    fn revert_undo(&mut self, mark: usize) {
+        while self.output.undo.len() > mark {
+            if let Some(entry) = self.output.undo.pop()
+                && let (Some(image), Some(owner)) = (
+                    self.output.image.get_mut(entry.index),
+                    self.output.owner.get_mut(entry.index),
+                )
+            {
+                *image = entry.image;
+                *owner = entry.owner;
+            }
+        }
+    }
+}
+
+fn make_diagnostic<'a>(
+    operation: Operation,
+    site: &EventSite<'a>,
+    code: Code,
+    bit: ErrorBit,
+    dimension: Option<Dimension>,
+) -> Diagnostic<'a> {
+    Diagnostic {
+        operation,
+        direction: operation.direction(),
+        stage: match operation {
+            Operation::Load => Stage::Load,
+            Operation::Decode => Stage::Decode,
+            Operation::Encode => Stage::Encode,
+        },
+        phase: site.phase,
+        owner: site.owner,
+        use_site: site.use_site,
+        path: site.path,
+        rule: site.rule,
+        physical_ordinal: site.physical_ordinal,
+        event_ordinal: site.event_ordinal,
+        row: site.row,
+        test_ordinal: site.test_ordinal,
+        bit,
+        code,
+        dimension,
+    }
+}
+
+fn wire_diagnostic<'a>(
+    operation: Operation,
+    site: &EventSite<'a>,
+    error: WireError,
+) -> Diagnostic<'a> {
+    let (code, bit) = wire_failure(error);
+    make_diagnostic(operation, site, code, bit, None)
+}
+
+fn budget_failure(failure: BudgetFailure) -> (Code, Option<Dimension>) {
+    match failure {
+        BudgetFailure::Exhausted(dimension) => (Code::ResourceExhausted, Some(dimension)),
+        BudgetFailure::Invariant(_) => (Code::InternalInvariantViolation, None),
+    }
+}
+
+fn budget_diagnostic<'a>(
+    operation: Operation,
+    site: &EventSite<'a>,
+    failure: BudgetFailure,
+    bit: ErrorBit,
+) -> Diagnostic<'a> {
+    let (code, dimension) = budget_failure(failure);
+    make_diagnostic(operation, site, code, bit, dimension)
+}
+
+fn wire_failure(error: WireError) -> (Code, ErrorBit) {
+    let code = match error.fault {
+        Fault::ArithmeticOverflow => Code::ArithmeticOverflow,
+        Fault::OutOfRegion => Code::OutOfRegion,
+        Fault::TruncatedInput => Code::TruncatedInput,
+        Fault::TrailingInput => Code::TrailingInput,
+        Fault::ValueOutOfRange => Code::InvalidStructuredValue,
+        Fault::OverlappingOwnership => Code::ContradictoryOption,
+        Fault::OutputTooSmall
+        | Fault::InvalidDescriptorCoordinate
+        | Fault::InvalidRegion
+        | Fault::InvalidCursor
+        | Fault::StaleFrame
+        | Fault::InvalidFieldWidth
+        | Fault::UnsupportedWidth
+        | Fault::InvalidOrder
+        | Fault::InvalidMap => Code::InternalInvariantViolation,
+    };
+    (code, error.bit)
+}
+
+fn root_call_demand() -> Result<Demand, Dimension> {
+    Demand::ZERO
+        .add(Dimension::EvaluationSteps, 1)?
+        .add(Dimension::CumulativeAllocatedBytes, ROOT_SCRATCH_BYTES)?
+        .add(Dimension::PeakLiveBytes, ROOT_SCRATCH_BYTES)
+}
+
+fn message_call_demand() -> Result<Demand, Dimension> {
+    Demand::ZERO
+        .add(Dimension::EvaluationSteps, 1)?
+        .add(Dimension::MaxNestingDepth, 1)?
+        .add(Dimension::CumulativeAllocatedBytes, FRAME_BYTES)?
+        .add(Dimension::PeakLiveBytes, FRAME_BYTES)
+}
+
+fn transfer_demand(steps: u64, new_octets: u64, dimension: Dimension) -> Result<Demand, Dimension> {
+    Demand::ZERO
+        .add(Dimension::EvaluationSteps, steps)?
+        .add(dimension, new_octets)
+}
+
+fn add_live(base: Live, extra: Demand) -> Option<Live> {
+    let mut values = *base.values();
+    for dimension in Dimension::ALL {
+        if dimension.is_peak() {
+            values[dimension.index()] =
+                values[dimension.index()].checked_add(extra.get(dimension))?;
+        }
+    }
+    Some(Live::new(values))
+}
+
+fn root_live_expectation() -> Option<Live> {
+    let total = root_call_demand()
+        .ok()?
+        .combine(message_call_demand().ok()?)
+        .ok()?;
+    add_live(Live::ZERO, total)
+}

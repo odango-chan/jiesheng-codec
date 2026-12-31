@@ -93,6 +93,38 @@ fn contained(
 }
 
 impl<'r> Frame<'r> {
+    /// Validate a scalar read without reading bits. Metered callers use this
+    /// to precharge against the exact span before touching the input.
+    pub fn preflight_read(
+        &self,
+        input: &[Octet],
+        cursor: Cursor<'r>,
+        scalar: Scalar,
+    ) -> Result<(BitPos, Cursor<'r>)> {
+        self.check_cursor(cursor)?;
+        let start = cursor.pos;
+        scalar.validate(start)?;
+        let end = checked_end(start, scalar.width)?;
+        let physical = capacity(input.len())?;
+        contained(self.region, start, end, physical, Fault::TruncatedInput)?;
+        Ok((start, Cursor { pos: end, ..cursor }))
+    }
+
+    /// Validate an arbitrary-width cursor span without reading bits.
+    pub fn preflight_bits(
+        &self,
+        input: &[Octet],
+        cursor: Cursor<'r>,
+        width: u64,
+    ) -> Result<(BitPos, Cursor<'r>)> {
+        self.check_cursor(cursor)?;
+        let start = cursor.pos;
+        let end = checked_end(start, width)?;
+        let physical = capacity(input.len())?;
+        contained(self.region, start, end, physical, Fault::TruncatedInput)?;
+        Ok((start, Cursor { pos: end, ..cursor }))
+    }
+
     /// The caller retains the old cursor on rejection. No speculative indexing.
     pub fn read(
         &self,
@@ -100,12 +132,9 @@ impl<'r> Frame<'r> {
         cursor: Cursor<'r>,
         scalar: Scalar,
     ) -> Result<(u64, Cursor<'r>)> {
-        self.check_cursor(cursor)?;
-        let start = cursor.pos;
-        scalar.validate(start)?;
-        let end = checked_end(start, scalar.width)?;
+        let (start, next) = self.preflight_read(input, cursor, scalar)?;
         let physical = capacity(input.len())?;
-        contained(self.region, start, end, physical, Fault::TruncatedInput)?;
+        let end = next.pos;
         let mut value = 0;
         for p in start.0..end.0 {
             let pos = BitPos(p);
@@ -116,7 +145,27 @@ impl<'r> Frame<'r> {
                 value |= 1u64 << scalar.significance(p - start.0);
             }
         }
-        Ok((value, Cursor { pos: end, ..cursor }))
+        Ok((value, next))
+    }
+
+    /// Validate a scalar write against an explicit physical bit bound without
+    /// claiming ownership. Metered callers pass their configured output bound
+    /// here and check their private staging separately after reservation.
+    pub fn preflight_write(
+        &self,
+        coord: Coord<'r>,
+        scalar: Scalar,
+        value: u64,
+        physical: BitPos,
+    ) -> Result<(BitPos, BitPos)> {
+        let start = self.absolute_start(coord)?;
+        scalar.validate(start)?;
+        if scalar.width < 64 && value >= (1u64 << scalar.width) {
+            return Err(Fault::ValueOutOfRange.at(start));
+        }
+        let end = checked_end(start, scalar.width)?;
+        contained(self.region, start, end, physical, Fault::OutputTooSmall)?;
+        Ok((start, end))
     }
 
     /// An explicit-position write cannot advance the layout cursor.
@@ -127,14 +176,8 @@ impl<'r> Frame<'r> {
         scalar: Scalar,
         value: u64,
     ) -> Result<()> {
-        let start = self.absolute_start(coord)?;
-        scalar.validate(start)?;
-        if scalar.width < 64 && value >= (1u64 << scalar.width) {
-            return Err(Fault::ValueOutOfRange.at(start));
-        }
-        let end = checked_end(start, scalar.width)?;
         let physical = capacity(output.image.len())?;
-        contained(self.region, start, end, physical, Fault::OutputTooSmall)?;
+        let (start, end) = self.preflight_write(coord, scalar, value, physical)?;
         output.claim(start, end, scalar, value)
     }
 }
@@ -161,6 +204,24 @@ impl<'a> WriteMap<'a> {
         Ok(Self { image, owned })
     }
 
+    /// Check that no bit in [start, end) already has a primary owner. Bits
+    /// beyond the current staging length are unowned. This never mutates.
+    pub fn check_unowned(&self, start: BitPos, end: BitPos) -> Result<()> {
+        for p in start.0..end.0 {
+            let pos = BitPos(p);
+            let Ok(byte) = usize::try_from(pos.0 / 8) else {
+                return Ok(());
+            };
+            let Some(owner) = self.owned.get(byte) else {
+                return Ok(());
+            };
+            if owner & mask(pos) != 0 {
+                return Err(Fault::OverlappingOwnership.at(pos));
+            }
+        }
+        Ok(())
+    }
+
     pub fn first_gap(&self, region: Region) -> Result<Option<BitPos>> {
         let physical = capacity(self.owned.len())?;
         if region.end.0 > physical.0 {
@@ -179,7 +240,10 @@ impl<'a> WriteMap<'a> {
         Ok(None)
     }
 
-    fn claim(&mut self, start: BitPos, end: BitPos, scalar: Scalar, value: u64) -> Result<()> {
+    /// Write a previously validated span. Metered callers preflight the
+    /// coordinate, width, value domain, containment and ownership, reserve
+    /// their private staging and charge the transfer before calling this.
+    pub fn claim(&mut self, start: BitPos, end: BitPos, scalar: Scalar, value: u64) -> Result<()> {
         // At most nine distinct octets for an unaligned 64-bit word.
         // Acquire disjoint byte references and prepare both replacements
         // before the first store. Never use a mutable RangeFrom slice.

@@ -22,7 +22,7 @@ def check_graph(session):
             or core["name"] != "jiesheng-core" or core["publish"] != []
             or core["features"] or core["edition"] != "2024"
             or targets != [
-                ("budget", "test"), ("error", "test"),
+                ("budget", "test"), ("call", "test"), ("error", "test"),
                 ("jiesheng_core", "lib"), ("records", "test")]):
         session.error("Unexpected workspace, feature, publication or target")
     registry = "registry+https://github.com/rust-lang/crates.io-index"

@@ -27,5 +27,6 @@ pub struct UseSite<'a> {
 pub type ErrorBit = Option<BitOffset>;
 
 pub mod budget;
+pub mod call;
 pub mod error;
 pub mod wire;
