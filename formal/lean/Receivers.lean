@@ -1027,7 +1027,7 @@ theorem append_excess (lim : Vector) (site : Site V A) (i f rule reason : Nat)
       (bill,.ok ⟨x,s.staged.facts⟩) := by
     simp only [request,if_pos index,follow_ref,fr,examine,if_pos fit,
       Funding.reference,route,dispatch,skip,if_pos pos,record] <;> rfl
-  intro paid
+  intro _ _ paid
   have ok : runOne lim site i s = .ok t [] := by
     apply (successful _ _ _ _ _ _).mpr
     refine ⟨Prefixes.finish s.book bill,⟨x,s.staged.facts⟩,?_,

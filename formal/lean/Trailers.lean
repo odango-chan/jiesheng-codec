@@ -23,11 +23,11 @@ theorem prefix_iff (ws : List Nat) (r : Nat) (xs : List Nat) :
       cases xs with
       | nil => simp [choose]
       | cons x xs =>
-        simp only [choose,reduceCtorEq,List.forall_mem_cons,List.sum_cons]
-        exact iff_of_false id (by rintro ⟨_,⟨_,_⟩,_⟩; omega)
+        simp only [choose,List.forall_mem_cons,List.sum_cons]
+        exact iff_of_false (by simp) (by rintro ⟨_,⟨_,_⟩,_⟩; omega)
     | succ r =>
       cases xs with
-      | nil => simp [choose]; split <;> simp
+      | nil => simp [choose]
       | cons x xs =>
         rw [choose]
         constructor

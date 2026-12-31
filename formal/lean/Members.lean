@@ -45,7 +45,8 @@ theorem subview (word : List Bool) (c : Cell) (i : Nat) (bits : List Bool) :
       cases e : c.test ((word.drop i).take c.width) with
       | true =>
         simp only [Option.filter,e] at ok
-        exact ⟨fit,(Option.some.inj ok).symm,e⟩
+        obtain rfl := Option.some.inj ok
+        exact ⟨fit,rfl,e⟩
       | false => simp [Option.filter,e] at ok
     · rintro ⟨_,rfl,yes⟩
       simp [Option.filter,yes]
