@@ -163,6 +163,8 @@ def container(a):
     assert rx(wrap(ok), 2) == ("BUDGET", None)
     assert rx(tlv(outer.iei, ok)[:-1]) == ("STOP", None)
     print("A4 composite: 7D/4B malformed first, duplicate, order, embedded tag, residue, 7E/7F, cut, budget")
+    return rx
+
 
 def transport(a):
     dl = "DlNasTransport"
@@ -292,6 +294,7 @@ def relay(a):
 def run(a):
     owners(a)
     unavailability(a)
-    container(a)
+    rx = container(a)
     transport(a)
     relay(a)
+    return rx
