@@ -5675,3 +5675,132 @@ fn c6_fixed_count_list_inside_a_fixed_nested_body() {
     let error = encode_plan(&plan, &short, limits).unwrap_err();
     assert_eq!(error.code, Code::InvalidStructuredValue);
 }
+
+fn referenced_count_scalar_source() -> &'static str {
+    r#"syntax = "proto3";
+package prr;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prr.RefCase" };
+message RefCase {
+  option (codec.SEQUENCE) = true;
+  uint32 count = 1 [(codec.BITS) = 8];
+  repeated uint32 values = 2 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    COUNT: { FIELD_REF: "count" } MAX_PHYSICAL: 4
+  }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c6_field_ref_count_reads_and_asserts_an_earlier_unsigned_scalar() {
+    let (bytes, plan) = authoring_plan(referenced_count_scalar_source());
+    let message = plan.contract.message("prr.RefCase").unwrap();
+    let (count_field, values, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x02, 0x11, 0x22, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(count_field),
+        Some(&Presence::Present(Value::uint(8, 2).unwrap()))
+    );
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::Repeated {
+            field: values,
+            items: vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()]
+        }))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::uint(8, 0x33).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 41);
+    assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    let error = decode_plan(&plan, &[0x05], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 13);
+    assert_eq!(error.budget.usage().get(Dimension::RepeatInstances), 0);
+
+    let mut input = EncodeInput::new();
+    input.insert(count_field, Value::uint(8, 2).unwrap());
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()],
+        ),
+    );
+    input.insert(tail, Value::uint(8, 0x33).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x11, 0x22, 0x33]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 41);
+    assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    let mut mismatch = EncodeInput::new();
+    mismatch.insert(count_field, Value::uint(8, 3).unwrap());
+    mismatch.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()],
+        ),
+    );
+    mismatch.insert(tail, Value::uint(8, 0x33).unwrap());
+    let error = encode_plan(&plan, &mismatch, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 13);
+}
+
+#[test]
+fn c6_field_ref_count_rejects_unavailable_and_non_unsigned_references_at_load() {
+    let base = referenced_count_scalar_source();
+    let cases = [
+        (
+            base.replace("FIELD_REF: \"count\"", "FIELD_REF: \"tail\""),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(" MAX_PHYSICAL: 4", ""),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "uint32 count = 1 [(codec.BITS) = 8];",
+                "sint32 count = 1 [(codec.BITS) = 8];",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "uint32 count = 1 [(codec.BITS) = 8];",
+                "bytes count = 1 [(codec.OCTET_STRING).SIZE.FIXED = 1];",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}

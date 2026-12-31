@@ -3749,6 +3749,7 @@ fn lower_repeated_scalar(
     budget: Budget,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
+    scalar_fields: &BTreeMap<String, PrimitiveSpec>,
 ) -> Result<Option<RepeatedScalarSpec>, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Repeated {
         return Ok(None);
@@ -3770,6 +3771,7 @@ fn lower_repeated_scalar(
     let mut width = None;
     let mut count_prefix_bits = None;
     let mut fixed_count = None;
+    let mut field_ref = None;
     let mut marker_width_bits = None;
     let mut marker_value = None;
     let mut marker_parent = None;
@@ -3846,6 +3848,21 @@ fn lower_repeated_scalar(
                                             ));
                                         };
                                         fixed_count = Some(value);
+                                    }
+                                    "FIELD_REF" => {
+                                        let DecodedValue::String(name) = &count_field.value else {
+                                            return Err(plan_error(
+                                                artifact,
+                                                budget,
+                                                Phase::Lower,
+                                                Code::InvalidSource,
+                                                format!(
+                                                    "{}.SEQUENCE_OF.COUNT.FIELD_REF",
+                                                    contract_field.full_name
+                                                ),
+                                            ));
+                                        };
+                                        field_ref = Some(name.clone());
                                     }
                                     other => {
                                         return Err(plan_error(
@@ -3998,17 +4015,42 @@ fn lower_repeated_scalar(
     let termination = match (
         count_prefix_bits,
         fixed_count,
+        field_ref,
         marker_width_bits,
         marker_value,
         end,
     ) {
-        (Some(prefix_bits), None, None, None, None) if (1..=64).contains(&prefix_bits) => {
+        (Some(prefix_bits), None, None, None, None, None) if (1..=64).contains(&prefix_bits) => {
             RepeatTermination::CountPrefix { prefix_bits }
         }
-        (None, Some(count), None, None, None) if count > 0 => {
+        (None, Some(count), None, None, None, None) if count > 0 => {
             RepeatTermination::FixedCount { count }
         }
-        (None, None, Some(width_bits), Some(value), None)
+        (None, None, Some(name), None, None, None) => {
+            let Some(reference) = scalar_fields.get(&name) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            };
+            if reference.primitive != PrimitiveType::Unsigned {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            RepeatTermination::FieldRef {
+                field: reference.field,
+                width: reference.width,
+            }
+        }
+        (None, None, None, Some(width_bits), Some(value), None)
             if (1..=64).contains(&width_bits)
                 && (width_bits == 64 || value < (1u64 << width_bits)) =>
         {
@@ -4018,7 +4060,7 @@ fn lower_repeated_scalar(
                 parent: marker_parent == Some(true),
             }
         }
-        (None, None, None, None, Some(true)) => RepeatTermination::End,
+        (None, None, None, None, None, Some(true)) => RepeatTermination::End,
         _ => {
             return Err(plan_error(
                 artifact,
@@ -4263,9 +4305,13 @@ fn lower_sequence(
             field_index += 1;
             continue;
         }
-        if let Some(repeated) =
-            lower_repeated_scalar(artifact, budget, contract_field, source_field)?
-        {
+        if let Some(repeated) = lower_repeated_scalar(
+            artifact,
+            budget,
+            contract_field,
+            source_field,
+            &scalar_fields,
+        )? {
             if group.is_some() {
                 return Err(plan_error(
                     artifact,

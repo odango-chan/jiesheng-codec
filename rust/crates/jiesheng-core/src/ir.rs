@@ -58,6 +58,10 @@ pub enum RepeatTermination {
     FixedCount {
         count: u64,
     },
+    FieldRef {
+        field: FieldId,
+        width: u64,
+    },
     Marker {
         width_bits: u64,
         value: u64,

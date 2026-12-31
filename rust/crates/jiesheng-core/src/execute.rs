@@ -578,6 +578,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             match spec.termination {
                 RepeatTermination::CountPrefix { prefix_bits } => body.checked_add(prefix_bits),
                 RepeatTermination::FixedCount { count } => count.checked_mul(spec.element.width),
+                RepeatTermination::FieldRef { .. } => Some(body),
                 RepeatTermination::Marker {
                     width_bits,
                     parent: false,
@@ -1362,6 +1363,54 @@ fn decode_node<'p, 'root>(
                     }
                 }
                 RepeatTermination::FixedCount { count } => {
+                    for _ in 0..count {
+                        let item_site = named_site(plan, &spec.name, next_event(event));
+                        if let Err(diagnostic) = call.charge_repeat_step(item_site) {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                        let item_start = call.cursor_pos();
+                        let scalar = Scalar {
+                            width: spec.element.width,
+                            bytes: spec.element.byte_order,
+                            bits: spec.element.bit_order,
+                        };
+                        let raw = match call.read_scalar(frame, item_site, scalar) {
+                            Ok(raw) => raw,
+                            Err(diagnostic) => {
+                                let budget = call.budget();
+                                return Err(exec_error(&diagnostic, budget));
+                            }
+                        };
+                        let value = value_from_raw(&spec.element, raw).ok_or_else(|| {
+                            fail(
+                                call,
+                                &item_site,
+                                Code::InvalidStructuredValue,
+                                Some(item_start),
+                            )
+                        })?;
+                        items.push(value);
+                    }
+                }
+                RepeatTermination::FieldRef { field, width } => {
+                    let count = match fields.get(field) {
+                        Some(Presence::Present(Value::UInt {
+                            width: actual,
+                            value,
+                        })) if u64::from(*actual) == width => *value,
+                        _ => {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(field_start),
+                            ));
+                        }
+                    };
+                    if count > spec.max_physical {
+                        return Err(fail(call, &site, Code::InvalidCount, Some(field_start)));
+                    }
                     for _ in 0..count {
                         let item_site = named_site(plan, &spec.name, next_event(event));
                         if let Err(diagnostic) = call.charge_repeat_step(item_site) {
@@ -2959,6 +3008,30 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(start)),
                 ));
             }
+            if let RepeatTermination::FieldRef { field, width } = spec.termination {
+                let referenced = match values.get(&field) {
+                    Some(Value::UInt {
+                        width: actual,
+                        value,
+                    }) if u64::from(*actual) == width => *value,
+                    _ => {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InvalidConditionState,
+                            Some(BitOffset(start)),
+                        ));
+                    }
+                };
+                if referenced != count {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidCount,
+                        Some(BitOffset(start)),
+                    ));
+                }
+            }
             let mut item_offset = start;
             match spec.termination {
                 RepeatTermination::CountPrefix { prefix_bits } => {
@@ -2988,7 +3061,9 @@ fn encode_node<'p, 'root>(
                         }
                     };
                 }
-                RepeatTermination::FixedCount { .. } | RepeatTermination::End => {}
+                RepeatTermination::FixedCount { .. }
+                | RepeatTermination::FieldRef { .. }
+                | RepeatTermination::End => {}
                 RepeatTermination::Marker {
                     width_bits, value, ..
                 } => {
