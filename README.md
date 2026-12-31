@@ -4,7 +4,7 @@ Protocol-neutral, Schema-driven binary Codec engine in Rust.
 
 **Protocol order:** NAS first, PFCP second.  
 **Public lifecycle:** Load / Decode / Encode.  
-**Current phase:** complete design and consistency review. Rust implementation is not authorized.
+**Current phase:** [Rust foundation · 01a](docs/engineering/repository/repository-architecture.md#rust-foundation). Only the internal workspace and engineering checks are in scope.
 
 ## [Documentation](docs/README.md)
 
@@ -13,7 +13,7 @@ Protocol-neutral, Schema-driven binary Codec engine in Rust.
 - [Research archive](docs/archive/README.md) · Original studies, historical alternatives and data
 - [Working rules](AGENTS.md) · [Document governance](docs/AGENTS.md) · [Pinned examples](examples/README.md)
 
-Language V1 is [frozen in the accepted scope](https://github.com/odango-chan/jiesheng-codec/issues/10). Engineering readiness remains separate.
+Language V1 is [frozen in the accepted scope](https://github.com/odango-chan/jiesheng-codec/issues/10). The Owner accepted the first engineering design. Follow [#59](https://github.com/odango-chan/jiesheng-codec/issues/59) for implementation and acceptance by batch.
 
 ## References and evidence
 

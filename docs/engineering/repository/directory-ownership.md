@@ -1,6 +1,6 @@
 # Directory Ownership and Artifact Governance
 
-**Status:** Proposed repository-governance contract; review required.  
+**Status:** Repository governance for the accepted design. Implementation currently covers batch 01a.  
 **Scope:** Directory ownership, artifact classification, Git tracking, provenance, generated outputs, and dependency boundaries.  
 **Semantic authority:** Generic semantics remain owned by [Semantic Contracts](../language/semantic-contracts.md). This document does not redefine them.
 
@@ -43,12 +43,12 @@ For every artifact, define its canonical path, owner, classification, Git policy
 | experiments/ | POC Maintainers | POC maintainers — isolated feasibility experiments and their source, fixtures, and reproducibility material | Experimental workspace | Track source and small fixtures; keep generated/run outputs separate; no production dependency | Prohibited |
 | experiments/poc/ | POC Maintainers | POC maintainers — isolated Go/Rust feasibility source and POC-only fixtures | Experimental source/input | Track source and small fixtures; ignore generated outputs by default | Prohibited |
 | python/ (future) | Python Package owner (future) | Public jiesheng_codec Python package | Production source | Create only after architecture and implementation gates | Yes; public package |
-| rust/crates/jiesheng-core/ (future) | Rust Core / Binding owner (future) | Protocol-neutral Rust execution engine | Production source | Create only after gates | Yes |
+| rust/crates/jiesheng-core/ | Rust Core owner | Private data conventions | Internal Rust source | Track authorized source and manifest | Yes |
 | rust/crates/jiesheng-python/ (future) | Rust Core / Binding owner (future) | Private PyO3 binding | Production source | Create only after gates | Built into Python package; not public Rust API |
 | tests/python/ (future) | Python Test owner (future) | Public Python API, packaging/binding boundary, Python-specific behavior tests; may contain Python-only harness fixtures | Test source / local fixture | Track authored tests and minimal language-specific fixtures; must consume shared vectors rather than copy them | Test-only |
 | tests/python/fixtures/ (future) | Python Test owner (future) | Python-only harness setup data; not an independent protocol oracle | Test fixture | Track only when small, stable, and not derivable; generated data stays under target/ | Test-only |
-| tests/vectors/ (future) | Cross-language Conformance owner (future) | Canonical language-neutral wire vectors and independently reviewed expected outcomes shared by Rust and Python tests | Test input/evidence | Track reviewed cases, provenance, exact bytes, and direction-specific expected outcomes; never auto-regenerate expected results from the implementation | Test-only; not loaded at runtime |
-| Crate-local tests/ (future) | Rust Crate Maintainer (future) | Rust crate unit/integration tests and Rust-only harness fixtures | Test source / local fixture | Track authored tests and minimal Rust-only fixtures; consume shared vectors by reference, do not copy them | Test-only |
+| tests/vectors/ | Cross-language Conformance owner | Canonical language-neutral wire vectors and independently reviewed expected outcomes shared by Rust and Python tests | Test input/evidence | Track reviewed cases, provenance, exact bytes, and direction-specific expected outcomes; never auto-regenerate expected results from the implementation | Test-only; not loaded at runtime |
+| Crate-local tests/ | Rust Crate Maintainer | Rust crate unit/integration tests and Rust-only harness fixtures | Test source / local fixture | Track authored tests and minimal Rust-only fixtures; consume shared vectors by reference, do not copy them | Test-only |
 | Crate-local tests/fixtures/ (future) | Rust Crate Maintainer (future) | Rust-only harness setup data; not an independent protocol oracle | Test fixture | Track only when small, stable, and not derivable; generated data stays under target/ | Test-only |
 | benches/ (future) | Performance Engineering owner (future) | Production-engine benchmarks | Benchmark source | Track code/methodology; not transient output | Benchmark-only |
 | experiments/poc/rust/, experiments/poc/go/ | POC Maintainers | Standalone feasibility implementations | Experimental source | Track POC source/manifests | Prohibited |
@@ -58,8 +58,8 @@ For every artifact, define its canonical path, owner, classification, Git policy
 | .github/ | Release / CI Maintainers | Release/CI maintainers — repository automation, issue/PR templates, security and contribution configuration | Repository automation/configuration | Track reviewed configuration; scope each child directory by function | No runtime dependency |
 | .github/workflows/ | Release / CI Maintainers | Release/CI maintainers — CI, validation, packaging, release automation | Automation source | Track workflows; pin actions and toolchains according to the applicable reproducibility tier | CI/release only |
 | .cargo/ (future) | Build / Toolchain owner (future) | Shared Cargo configuration | Build configuration | Track reviewed configuration | Build-time only |
-| Root Cargo.toml, rust-toolchain.toml, rustfmt.toml, deny.toml (future) | Build / Toolchain owner (future) | Rust workspace/toolchain policy | Build/tool configuration | Track pinned or governed configuration | Build-time only |
-| Root pyproject.toml, uv.lock, noxfile.py (future) | Repository Maintainers | Python package/build metadata and developer task environment | Build/tool configuration | Track metadata and lockfile | Build/test-time only |
+| Root Cargo.toml, Cargo.lock, rust-toolchain.toml, rustfmt.toml, deny.toml | Build / Toolchain owner | Rust workspace/toolchain policy | Build/tool configuration | Track pinned or governed configuration | Build-time only |
+| Root pyproject.toml, uv.lock, noxfile.py | Repository Maintainers | Developer task environment only | Build/tool configuration | Track metadata and lockfile | Build/test-time only |
 | target/, .venv/, dist/, build/, caches | Build System owner | Compiler, environment, packaging scratch output | Build artifact/cache | Ignore; regenerate | No |
 | results/, benchmark output, temporary profiles | Test / Benchmark Run owner | Run-specific measurement output | Transient evidence | Do not commit by default; publish CI artifacts with run/commit/environment metadata | No |
 | Generated DescriptorSets | Schema Generation owner | Serialized descriptor data generated from pinned Schema sources | Generated runtime input | Ignore by default; commit only with documented need and approval | Supplied as runtime input bytes; not compiled into the package |
@@ -113,18 +113,18 @@ The library does not accept a schema directory as an implicit source of truth, a
 
 **One canonical oracle, multiple test consumers.** Rust and Python must consume the same language-neutral vector corpus. They must not maintain separate copies of protocol wire inputs or expected protocol outcomes.
 
-- Canonical cross-language vectors belong under `tests/vectors/<protocol>/<message>/<case-id>/`. This path is future-only; do not create it until the vector format and independent review ownership are approved.
+- Canonical cross-language vectors belong under `tests/vectors/<protocol>/<message>/<case-id>/`. Batch 01a uses the [v1 decision](#vector-v1) for unmetered primitives under `common/`. [SHA256SUMS](../../../tests/vectors/SHA256SUMS) binds the exact case bytes with LF endings from [.gitattributes](../../../.gitattributes). Keep the independent inventory digest in the [admission check](../../../tools/check_vectors.py) tied to the reviewed PR record.
 - A vector case must identify its protocol/message, stable case ID, source standard clause or independently reviewed contract, exact Schema snapshot identity/hash where applicable, and relevant generation provenance. Keep raw wire bytes exact and immutable.
 - Keep Decode and Encode assertions directionally independent. A Decode case supplies wire input and independently authored expected field identity, presence, typed value, and consumed boundary (or an explicitly expected error). An Encode case supplies a semantic input and independently authored expected wire bytes (or an explicitly expected error). A Decode→Encode round trip is supplementary only; it is not a substitute for either directional oracle.
 - Expected outcomes must be derived from normative protocol/contract evidence and independently reviewed. Never generate or refresh expected outcomes by running the implementation under test, the historical Go baseline, or a round-trip test. A vector change requires its evidence and review record.
-- The physical manifest/serialization format must reuse the generic Codec's approved language-neutral value model. Do not invent a second semantic type system in the repository-architecture document. Define and version the vector file format in a separate small design decision before creating `tests/vectors/`.
+- The physical manifest/serialization format must reuse the generic Codec's approved language-neutral value model. Do not invent a second semantic type system in the repository-architecture document.
 - Python-specific fixtures belong under `tests/python/fixtures/`; Rust-only fixtures belong under the owning crate's `tests/fixtures/`. These are harness/setup data only. They must not duplicate shared protocol vectors or serve as an independent protocol oracle.
 - Both language test suites read shared vectors from `tests/vectors/` without copying or mutating them. Test runners may materialize temporary derived files under ignored `target/`.
 - POC-only inputs remain under `experiments/poc/fixtures/`. Promoting a POC input requires a separate reviewed change that establishes normative provenance and independently authored expected outcomes; do not symlink or silently reuse POC artifacts as production conformance vectors.
 - Production packages must not load repository test vectors or test fixtures at runtime.
 
 <a id="vector-v1"></a>
-#### 3.3.1 Independent vector format v1 · decision for review (#11, #12, #59)
+#### 3.3.1 Independent vector format v1 · batch 00 decision (#11, #12, #59)
 
 Choose one UTF-8 JSON object in `case.json` per case, without BOM or duplicate keys. One operation and one expected outcome per file. Hash the exact reviewed bytes with SHA-256 in the evidence record. No self-hash. This version describes the test envelope only. Interpret values by the [value bridge](../language/semantic-contracts.md#value-bridge), errors by the [fault contract](../language/semantic-contracts.md#fault-contract) and resources by the [charge contract](../language/semantic-contracts.md#charge-contract).
 
@@ -167,7 +167,7 @@ Apply the [settlement control](../runtime/rust-runtime.md#delegate-settlement) i
 
 **First review set.** Use WIRE-001–009 and 012–016 for bit order, edges, full width, overflow and coordinates. Split WIRE-010/011 by primitive and admission scope. Check WIRE-020 after validation. Carry WIRE-017–019 to Load and complete frame tests. For B2, derive the high three bits from 101 and the low five from 10010. Independently compose A3 from 5 and 3 for RV-01. Include the rejected high value 8 with an unchanged writer. Pin parent versus tighter child limits before choosing a truncation code. For Packet keep the 18-octet receive case distinct from the 12-octet send case and its four refusal or staging cuts. See the [claim bindings](../verification/traceability/TRACEABILITY.md#rust-binding).
 
-The case author supplies the derivation before observing the implementation. A reviewer independent of both the case and the affected implementation recomputes bytes, boundaries, outcome and charges from the cited source. Record reviewer, reviewed digest, decision and revision in the PR evidence. A maintainer checks both consumers against the same bytes and malformed envelopes. Any changed expectation needs a new revision, prior digest, reason and fresh review. Preserve discrepancies for adjudication. Do not refresh a golden result to make a test pass. No vector is created or approved by this decision.
+The case author supplies the derivation before observing the implementation. A reviewer independent of both the case and the affected implementation recomputes bytes, boundaries, outcome and charges from the cited source. Record reviewer, reviewed digest, decision and revision in the PR evidence. A maintainer checks both consumers against the same bytes and malformed envelopes. Any changed expectation needs a new revision, prior digest, reason and fresh review. Preserve discrepancies for adjudication. Do not refresh a golden result to make a test pass. See [PR #62](https://github.com/odango-chan/jiesheng-codec/pull/62) for the separate review of the first seven records.
 
 ### 3.4 Project evidence versus external references
 
@@ -221,7 +221,7 @@ Track authored source, tests, small stable fixtures, documentation, provenance r
 
 Ignore by default compiler output, target/, virtual environments, caches, temporary profiles, generated DescriptorSets, wheel/sdist build output, benchmark scratch files, and run-specific results/ directories.
 
-**Current-baseline qualification:** the reviewed .gitignore currently contains only /target/, /experiments/poc/rust/target/, /experiments/poc/fixtures/*.descriptor.pb, and /results/. The broader ignore categories above are policy requirements for the corresponding build/package workflows; they are not a claim that ignore patterns or those directories already exist. Add patterns with the first authorized toolchain/package change, and verify that no required source artifact is accidentally ignored.
+The [ignore rules](../../../.gitignore) cover Cargo output, developer environments and Python caches as well as existing POC outputs. Extend them when packaging starts.
 
 A generated-artifact exception requires: a concrete consumer and reason regeneration is insufficient; generator/tool versions and source inputs; an owner and update policy; CI drift validation where feasible; and review approval.
 
@@ -261,7 +261,7 @@ Historically, at reviewed baseline dev HEAD 15b28be068dee3da6913c2a201cb842faa65
 
 The existing experiments/poc/fixtures/demo.proto is tracked source. Its generated demo.descriptor.pb is ignored. POC run output under results/ is ignored and may be uploaded as a CI artifact.
 
-In the current layout, [examples](../../../examples/README.md) contains Jiesheng sources. The [upstream register](../../../tests/fixtures/upstream/README.md) identifies the original inputs. The tests/fixtures/ and tools/ paths support design checks only. The [relocation inventory](../../archive/9db1eaff/files.tsv) maps each previous file to its current destination.
+In the current layout, [examples](../../../examples/README.md) contains Jiesheng sources. The [upstream register](../../../tests/fixtures/upstream/README.md) identifies the original inputs. The tools directory also hosts the [01a tool bootstrap](../../../tools/rust_ci.sh) and corpus controls. The [workspace](../../../Cargo.toml) excludes the POC. The [relocation inventory](../../archive/9db1eaff/files.tsv) maps each previous file to its current destination.
 
 The earlier [inventory](../../archive/32435381/README.md) predates the first documentation split. Do not infer that an absent future directory should be created.
 

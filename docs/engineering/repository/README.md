@@ -1,5 +1,7 @@
 # Repository Design
 
+- [Rust foundation · scope and clean replay](repository-architecture.md#rust-foundation)
+
 - [Repository Architecture — Python Distribution and Rust Engine](repository-architecture.md)
 
 - [Directory Ownership and Artifact Governance](directory-ownership.md)

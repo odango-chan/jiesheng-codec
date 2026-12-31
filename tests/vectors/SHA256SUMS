@@ -1,0 +1,7 @@
+a9a60fd5e08576d9e68066aae62448f180ff07b5676eb853c93f9feaef91e79c  tests/vectors/common/coordinate/WIRE-015/case.json
+504026f3dec3498207b7bbca0b978f35d2fbf94ef29ff35ee5708085ecc33706  tests/vectors/common/coordinate/WIRE-016/case.json
+e7ceb3e49b9d2dbd99b8367815dbaefbf9bec60c888f4f2dcf6c69ef0bd75f3b  tests/vectors/common/scalar/WIRE-003/case.json
+256a54b0d04bf51058e8abbd44658bca0f74b043ac5d8ce6724aedf7a4fcebac  tests/vectors/common/scalar/WIRE-004/case.json
+92fcbabef0e9956b894bf1da537baf7ed435bd464bb0f162438d003b8dabb4c8  tests/vectors/common/scalar/WIRE-005/case.json
+e95404227a6258036ba46805d9ad06495b53388c40c13eeb7b3bcc1cffee65ba  tests/vectors/common/scalar/WIRE-006/case.json
+82653c6c1a6e08c714e75e17eaca87c6829ecee8cb73dafca325ddd3cea323e0  tests/vectors/common/scalar/WIRE-013/case.json
