@@ -2911,7 +2911,7 @@ fn c5_direct_guard_rejects_unsupported_conditions_at_load() {
     let receive = "RECEIVE: { OP: EQ ARG: { REF: \"flags\" } ARG: { U: 3 } }";
     let cases = [
         (
-            base.replace("OP: EQ", "OP: LT"),
+            base.replace("OP: EQ", "OP: MUL"),
             Code::UnsupportedRequiredConstruct,
         ),
         (
@@ -3435,7 +3435,7 @@ fn c2_exit_check_rejects_unsupported_shapes_at_load() {
     let equal = r#"option (codec.CHECK) = { ID: "equal" TEST_EXPR: { OP: EQ ARG: { REF: "a" } ARG: { REF: "b" } } };"#;
     let cases = [
         (
-            base.replace("OP: EQ", "OP: LT"),
+            base.replace("OP: EQ", "OP: MUL"),
             Code::UnsupportedRequiredConstruct,
         ),
         (
@@ -6263,4 +6263,92 @@ fn c2_ordered_list_checks_reject_bad_shapes_at_load() {
             .unwrap_err();
         assert_eq!(error.code, expected);
     }
+}
+
+#[test]
+fn c2_less_than_check_compares_unsigned_scalars() {
+    let source = check_pair_source().replace("OP: EQ", "OP: LT");
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pch.Pair").unwrap();
+    let (a, b) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x02], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+
+    for input in [[0x02u8, 0x02], [0x03, 0x02]] {
+        let error = decode_plan(&plan, &input, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidConditionState);
+        assert_eq!(error.bit, Some(BitOffset(16)));
+        assert_eq!(error.path, "pch.Pair.CHECK[equal]");
+        assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 25);
+    }
+
+    let mut good = EncodeInput::new();
+    good.insert(a, Value::uint(8, 1).unwrap());
+    good.insert(b, Value::uint(8, 2).unwrap());
+    let encoded = encode_plan(&plan, &good, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x02]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+
+    let mut bad = EncodeInput::new();
+    bad.insert(a, Value::uint(8, 2).unwrap());
+    bad.insert(b, Value::uint(8, 2).unwrap());
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 25);
+}
+
+#[test]
+fn c5_less_than_guard_controls_presence_in_both_directions() {
+    let source = guarded_scalar_source()
+        .replace("OP: EQ", "OP: LT")
+        .replace("U: 3", "U: 4");
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pgd.Guarded").unwrap();
+    let (kind, flags, extra, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x23, 0x00, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(extra),
+        Some(&Presence::Present(Value::uint(8, 0).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 36);
+
+    let decoded = decode_plan(&plan, &[0x24, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(extra), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 27);
+
+    let mut present = EncodeInput::new();
+    present.insert(kind, Value::uint(3, 1).unwrap());
+    present.insert(flags, Value::uint(5, 3).unwrap());
+    present.insert(extra, Value::uint(8, 0).unwrap());
+    present.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &present, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x23, 0x00, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 36);
+
+    let mut absent = EncodeInput::new();
+    absent.insert(kind, Value::uint(3, 1).unwrap());
+    absent.insert(flags, Value::uint(5, 4).unwrap());
+    absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x24, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 27);
 }

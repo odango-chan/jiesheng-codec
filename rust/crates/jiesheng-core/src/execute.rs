@@ -13,8 +13,8 @@ use crate::budget::{Budget, Limits};
 use crate::call::{CallStart, CallState, EventSite};
 use crate::error::{Code, Diagnostic, Operation, Phase};
 use crate::ir::{
-    CheckOperand, CheckTest, ExitCheck, ExitCheckOp, GuardExpr, PrimitiveType, RepeatTermination,
-    RepeatedScalarSpec, ScalarConstraint, SequenceTail,
+    CheckOperand, CheckTest, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr, PrimitiveType,
+    RepeatTermination, RepeatedScalarSpec, ScalarConstraint, SequenceTail,
 };
 use crate::plan::{NodeId, PlanNode, ProfilePlan};
 use crate::value::{FieldId, FieldMap, Presence, Value};
@@ -226,7 +226,7 @@ fn decode_guard_expr<'root, 'p>(
     fields: &FieldMap,
 ) -> Result<bool, ExecError> {
     match expr {
-        GuardExpr::Eq(test) => {
+        GuardExpr::Comparison(test) => {
             charge_check_test(call, site, test)?;
             let Some(passed) = decode_check_test(test, fields) else {
                 return Err(fail(
@@ -295,7 +295,7 @@ fn encode_guard_expr<'root, 'p>(
     bit: BitOffset,
 ) -> Result<bool, ExecError> {
     match expr {
-        GuardExpr::Eq(test) => {
+        GuardExpr::Comparison(test) => {
             charge_check_test(call, site, test)?;
             let Some(passed) = encode_check_test(test, values) else {
                 return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
@@ -339,13 +339,19 @@ fn encode_guard_expr<'root, 'p>(
 fn decode_check_test(test: &CheckTest, fields: &FieldMap) -> Option<bool> {
     let left = decode_check_operand(&test.left, fields)?;
     let right = decode_check_operand(&test.right, fields)?;
-    Some(left == right)
+    Some(match test.comparison {
+        ComparisonOp::Eq => left == right,
+        ComparisonOp::Lt => left < right,
+    })
 }
 
 fn encode_check_test(test: &CheckTest, values: &BTreeMap<FieldId, Value>) -> Option<bool> {
     let left = encode_check_operand(&test.left, values)?;
     let right = encode_check_operand(&test.right, values)?;
-    Some(left == right)
+    Some(match test.comparison {
+        ComparisonOp::Eq => left == right,
+        ComparisonOp::Lt => left < right,
+    })
 }
 
 fn check_site<'p>(plan: &'p ProfilePlan, check: &'p ExitCheck, event: u64) -> EventSite<'p> {
@@ -1703,7 +1709,7 @@ fn decode_node<'p, 'root>(
                 }
                 let site = check_site(plan, check, next_event(event));
                 match &check.op {
-                    ExitCheckOp::Eq(test) => {
+                    ExitCheckOp::Comparison(test) => {
                         charge_check_test(call, site, test)?;
                         let Some(passed) = decode_check_test(test, fields) else {
                             return Err(fail(
@@ -3361,7 +3367,7 @@ fn encode_node<'p, 'root>(
                 }
                 let site = check_site(plan, check, next_event(event));
                 match &check.op {
-                    ExitCheckOp::Eq(test) => {
+                    ExitCheckOp::Comparison(test) => {
                         charge_check_test(call, site, test)?;
                         let Some(passed) = encode_check_test(test, values) else {
                             return Err(fail(

@@ -13,7 +13,7 @@ use crate::descriptor::{
 use crate::error::{Code, Phase};
 use crate::ir::{
     BitStringSpec, CheckOperand, CheckTest, CheckedIr, CheckedMessage, CheckedNode, ChoiceArm,
-    ExitCheck, ExitCheckOp, GuardExpr, GuardSpec, InlineChoiceSpec, OctetStringSpec,
+    ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr, GuardSpec, InlineChoiceSpec, OctetStringSpec,
     PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, RepeatTermination, RepeatedScalarSpec,
     ScalarConstraint, SequenceTail, TableChoiceArm, TableChoiceSpec,
 };
@@ -3213,11 +3213,20 @@ fn parse_check_expr(
         ));
     };
     let mut args = Vec::new();
+    let mut comparison = ComparisonOp::Eq;
     for field in fields {
         match field.name.as_str() {
             "OP" => match &field.value {
                 DecodedValue::Enum { number, name, .. }
-                    if *number == 0 || name.as_deref() == Some("EQ") => {}
+                    if *number == 0 || name.as_deref() == Some("EQ") =>
+                {
+                    comparison = ComparisonOp::Eq;
+                }
+                DecodedValue::Enum { number, name, .. }
+                    if *number == 1 || name.as_deref() == Some("LT") =>
+                {
+                    comparison = ComparisonOp::Lt;
+                }
                 _ => {
                     return Err(plan_error(
                         artifact,
@@ -3279,12 +3288,16 @@ fn parse_check_expr(
         }
         (CheckOperand::Unsigned(_), CheckOperand::Unsigned(_)) => {}
     }
-    Ok(CheckTest { left, right })
+    Ok(CheckTest {
+        left,
+        right,
+        comparison,
+    })
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum ParsedCheckExpr {
-    Test(CheckTest),
+    Test(Box<CheckTest>),
     Or(Vec<ParsedCheckExpr>),
     And(Vec<ParsedCheckExpr>),
     Not(Box<ParsedCheckExpr>),
@@ -3346,13 +3359,13 @@ fn parse_check_tree(
         }
     }
     match op {
-        0 => Ok(ParsedCheckExpr::Test(parse_check_expr(
+        0 | 1 => Ok(ParsedCheckExpr::Test(Box::new(parse_check_expr(
             artifact,
             budget,
             contract_message,
             value,
             scalar_fields,
-        )?)),
+        )?))),
         2 if args.len() >= 2 => {
             let mut children = Vec::new();
             for arg in args {
@@ -3399,7 +3412,7 @@ fn parse_check_tree(
 fn append_same_operator(op: i32, tree: ParsedCheckExpr, out: &mut Vec<CheckTest>) -> bool {
     match tree {
         ParsedCheckExpr::Test(test) => {
-            out.push(test);
+            out.push(*test);
             true
         }
         ParsedCheckExpr::Or(children) if op == 3 => children
@@ -3414,9 +3427,9 @@ fn append_same_operator(op: i32, tree: ParsedCheckExpr, out: &mut Vec<CheckTest>
 
 fn flatten_check_tree(tree: ParsedCheckExpr) -> Option<ExitCheckOp> {
     match tree {
-        ParsedCheckExpr::Test(test) => Some(ExitCheckOp::Eq(test)),
+        ParsedCheckExpr::Test(test) => Some(ExitCheckOp::Comparison(*test)),
         ParsedCheckExpr::Not(child) => match *child {
-            ParsedCheckExpr::Test(test) => Some(ExitCheckOp::Not(test)),
+            ParsedCheckExpr::Test(test) => Some(ExitCheckOp::Not(*test)),
             _ => None,
         },
         ParsedCheckExpr::Or(children) => {
@@ -3448,7 +3461,7 @@ fn flatten_check_tree(tree: ParsedCheckExpr) -> Option<ExitCheckOp> {
 
 fn flatten_guard_tree(tree: ParsedCheckExpr) -> Option<GuardExpr> {
     match flatten_check_tree(tree)? {
-        ExitCheckOp::Eq(test) => Some(GuardExpr::Eq(test)),
+        ExitCheckOp::Comparison(test) => Some(GuardExpr::Comparison(test)),
         ExitCheckOp::Or(tests) => Some(GuardExpr::Or(tests)),
         ExitCheckOp::And(tests) => Some(GuardExpr::And(tests)),
         ExitCheckOp::Not(test) => Some(GuardExpr::Not(test)),

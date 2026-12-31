@@ -135,7 +135,7 @@ pub struct TableChoiceSpec {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum GuardExpr {
-    Eq(CheckTest),
+    Comparison(CheckTest),
     Or(Vec<CheckTest>),
     And(Vec<CheckTest>),
     Not(CheckTest),
@@ -158,15 +158,22 @@ pub enum CheckOperand {
     Unsigned(u64),
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ComparisonOp {
+    Eq,
+    Lt,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CheckTest {
     pub left: CheckOperand,
     pub right: CheckOperand,
+    pub comparison: ComparisonOp,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ExitCheckOp {
-    Eq(CheckTest),
+    Comparison(CheckTest),
     Or(Vec<CheckTest>),
     And(Vec<CheckTest>),
     Not(CheckTest),
