@@ -156,6 +156,10 @@ def measure_entry(obj):
             v.payload_id.to_bytes(2, "big")+bytes([v.flags])+v.fragment_offset.to_bytes(2, "big")+v.payload)
 
 
+class UnknownEntry(Exception):
+    pass
+
+
 def split_entries(raw):
     pos, result = 0, []
     if not 0 < len(raw) <= 65535:
@@ -169,7 +173,9 @@ def split_entries(raw):
         if n < 6 or end > len(raw):
             return None
         arm = select(ap, key, 16)
-        if arm is None or raw[pos+7] not in flags:
+        if arm is None:
+            raise UnknownEntry(key)
+        if raw[pos+7] not in flags:
             return None
         obj = pb.NewNasApContainerEntry(entry_type=key)
         target = getattr(obj, arm)
@@ -310,7 +316,10 @@ def project(raw):
                 return "SIZE", None
             getattr(m, field).value = data
             continue
-        items = split_entries(data)
+        try:
+            items = split_entries(data)
+        except UnknownEntry:
+            return "UNSUPPORTED", None
         if not items:
             return "ENTRY", None
         m.ap_container.entries.extend(items)
@@ -319,6 +328,9 @@ def project(raw):
 
 def reframe(msg):
     code = msg.message_type
+    if any(not 0 <= x <= 255 for x in (code, msg.message_id, msg.security_header_octet,
+                                       msg.extended_protocol_discriminator)):
+        return None
     raw = bytes([msg.extended_protocol_discriminator, msg.security_header_octet, code, msg.message_id])
     if select(plain, int.from_bytes(raw, "big"), 32) != "."+msg.DESCRIPTOR.full_name:
         return None
@@ -386,8 +398,10 @@ for prefix in (ul, dl):
     assert project(a+b"\x71\x00") == ("SHORT", None)
     assert project(a+framed(one)[:-1]) == ("SHORT", None)
     for invalid in (b"", one+two[:-1], one+b"\0", one+bytes.fromhex("01000005")+bytes(5),
-                    one+entry_bytes(0x1001, b"x"), one+two[:7]+b"\6"+two[8:]):
+                    one+two[:7]+b"\6"+two[8:]):
         assert project(a+framed(invalid)) == ("ENTRY", None)
+    assert project(a+framed(one+entry_bytes(0x1001, b"x"))) == ("UNSUPPORTED", None)
+    assert project(a+framed(one+entry_bytes(0x1001, b"x")[:-1])) == ("ENTRY", None)
     pair = roundtrip(a+framed(one+two))
     assert [x.entry_type for x in pair.ap_container.entries] == [258, 767]
     assert pair.ap_container.entries[0].intent.payload == one[10:]
@@ -403,3 +417,60 @@ assert project(ul+b"\1"+bytes.fromhex("18020000")) == ("SIZE", None)
 assert project(bytes.fromhex("7e02e101")) == ("UNSUPPORTED", None)
 print("NEWNAS RC1: 3 v0.5 vectors and 510 complete capability frames, duplicate/unknown/ID/order,"
       " 2-entry containment, 65525/65526 and no partial publication on error")
+
+
+# §7.1 is an independent procedure check. Preserve the bytes even when
+# the application cannot interpret them as one complete error string.
+def result(obj, downlink):
+    if obj.WhichOneof("body") != "error":
+        return "DATA"
+    if not downlink:
+        return "WRONG_DIRECTION"
+    try:
+        obj.error.payload.decode("utf-8", errors="strict")
+    except UnicodeDecodeError:
+        return "BAD_TEXT"
+    return "ERROR"
+
+
+e = roundtrip(vectors[2]).ap_container.entries[0]
+assert result(e, True) == "ERROR" and result(e, False) == "WRONG_DIRECTION"
+bad = roundtrip(dl+b"\2"+framed(entry_bytes(4096, b"\xff"))).ap_container.entries[0]
+assert result(bad, True) == "BAD_TEXT" and bad.error.payload == b"\xff"
+assert result(roundtrip(vectors[1]).ap_container.entries[0], False) == "DATA"
+# Compare the three independent cap bindings and table invariants under rollback.
+def reject(call):
+    try:
+        call()
+    except AssertionError:
+        return
+    raise AssertionError("unexpectedly accepted a damaged candidate")
+
+
+for msg, field in [("NewNasUlCooperation", "NewNasUeCapability"),
+                   ("NewNasDlCooperation", "NewNasNetworkCapability")]:
+    for index in range(3):
+        use = v6.NasFieldMetadata()
+        use.CopyFrom(types[msg].field[4].options.Extensions[v6.nas])
+        ie = v6.NasIeMetadata()
+        ie.CopyFrom(types[field].options.Extensions[v6.nas_ie])
+        scalar = type(types[field].field[0])()
+        scalar.CopyFrom(types[field].field[0])
+        if index == 2:
+            scalar.options.Extensions[c.OCTET_STRING].SIZE.RANGE.MAX = 1
+        else:
+            (use, ie)[index].value_max_octets = 1
+        reject(lambda: cap_range(use, ie, scalar))
+for index in range(4):
+    t = c.ObjectSet()
+    t.CopyFrom(tables["ap"])
+    if index == 0:
+        t.ROW[1].KEY[0] = 0x0100
+    elif index == 1:
+        t.ROW[0].KEY[0] = 0x0101
+    elif index == 2:
+        t.ROW[-1].ACTION = c.Row.SKIP
+    else:
+        t.ROW[2].MASK[0] = 0x1ffff
+    reject(lambda: table_rows(t, 16))
+print("NEWNAS RC1: six capability rollbacks and four table mutations rejected, error direction and text separated")

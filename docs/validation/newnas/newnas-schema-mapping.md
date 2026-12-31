@@ -1,6 +1,6 @@
 # NEWNAS · Input closure and bounded mapping
 
-**Phase 3 · #7 · same-revision dependency repaired, complete input compiled.** The [independent snapshot](../../../examples/README.md) remains 2.2.0 / v6. An [independent check](#reverse-v05) against the NewNAS v0.5 draft found two length defects and a selector coverage gap. A1 and A4 remain open.
+**Phase 3 · #7 · same-revision dependency repaired, complete input compiled.** The [independent snapshot](../../../examples/README.md) remains 2.2.0 / v6. An [independent check](#reverse-v05) against the NewNAS v0.5 draft found two length defects and a selector gap now corrected in the [RC1 candidate](#candidate-v05). A1 and A4 remain open.
 
 ## Input defect and repair
 
@@ -36,4 +36,21 @@ Source: NewNAS protocol specification v0.5 Draft, revision 34 of 2026-12-15. Rec
 | §§4.5, 5.1–5.3 | Three high-byte classes and exact error code 1000 classify 769 keys. Four exact arms miss 765 keys with a nonzero low byte. Hex 0102 survives PB round-trip but cannot select a current body. | Preserve all 16 bits during classification. Match the error code exactly. Class recognition grants no subtype send permission. The four keys support a restricted witness only. |
 | §§5.4–5.5, 6–7 | An empty payload gives L=6 and a ten-octet entry. Verify empty spans and successors for all four arms. | Permission for empty payloads is unsettled in v0.5. Separate checks must cover error text, direction, procedure correlation and fragmentation. Opaque bytes cannot guarantee these. |
 
-The corrected scope is a SourceContract comparison. Both v6 and upstream remain intact. Profile review must confirm capability ranges, class selection, duplicate handling and support under OI-01 through OI-07. Compiler review must cover nested references, first failure, budget and actual plans.
+<a id="candidate-v05"></a>
+
+## v0.5 candidate and evidence
+
+The [generator](../../../experiments/poc/phase3/newnas_profile.py) uses pinned v6 as a control and reuses [RC1 options](../../design/generic-codec/fixtures/layered/core/options.proto). Retain the 496 rules, PB package, field numbers, types and oneof members. Use a separate output directory and Python descriptor pool. Reversing the bounded delta restores the original entry file descriptor. Upstream and pinned inputs stay unchanged. Both v6 and common options are dependencies. A v6-only loader has no implied support.
+
+| Obligation | Candidate declaration | Checked scope |
+|---|---|---|
+| §§3.1–3.4 | DISPATCH previews the 32-bit plain header. Four exact keys route to two directional roots. The message still owns header octets. Keep the original conditions. | All 256 IDs per direction. Reject duplicates at all five sites. Stop on unknown IE, unknown ID or reordered input in this restricted witness. The latter two choices do not establish general interoperability policy. |
+| §§4.2, 4.4 | Both TLV uses and IE types admit V of 1–255. Bind inner bytes only to the OCTET_STRING SIZE range. Remove the fixed eight-bit slice. | 510 complete frame round-trips including a following UL OS Type. Reject 0, 256, short parents and six single-layer rollbacks. OS Type stays at one. |
+| §§5.1–5.3 | C4 reads the original 16-bit sibling entry_type. Mask 0100, 0200 and 0300 with FF00 and 1000 with FFFF. Remove four old discriminators. Terminate on unmatched keys. | All 65,536 codes. Preserve 769 keys across generated PB round-trips and exclude 64,767. Reject 1,538 absent or mismatched arms and four table mutations. |
+| §§5.4–5.5, 7.1 | A C2 exit check admits only 00, 02 and 04. Check direction and UTF-8 for complete error text at the procedure layer, retaining raw bytes. | All 256 flag values. Even an error carrying OK remains an error. Classification cannot authorize a subtype or establish reassembly. |
+
+**Bounds.** Check L ≥ 6 and contain 4 + L within the parent before body selection. A short unknown item fails its boundary first. A complete unknown item is unsupported. Failure of item two publishes no first item. Advance each prefix, payload and nested length within its own region. L=6 only establishes a bound. The selector never rewrites the low byte. The supplied raw key must match the outgoing arm. Never infer zero subtype bits from an arm name. Send permission remains separate.
+
+**Reproduction.** The NEWNAS command above runs the [probe](../../../experiments/poc/phase3/newnas_checks.py). Compare all three §10.1 vectors byte for byte through plain-frame projection, generated PB round-trip and reframing. Check two entries, apparent headers inside payloads and limits 65,525 and 65,526. The Actions artifact `newnas-rc1` includes the candidate proto, dependencies, descriptor set, Python classes, stubs and SHA256SUMS. Candidate descriptor SHA-256 is `3c67a81a02c6173e8e83c6bb62474abdbde1f77126f70f5c25207d2cadfeeadd`. This is a finite probe without a production Codec.
+
+**Remaining scope.** Profile review covers mandatory presence, OS codes, unknowns, ordering and protocol maxima under OI-01, 02, 06 and 07. OI-03 through 05 concern other flags, reassembly and empty payloads. No later decision is backported. This round supplies no §10.2 cross-message fragmentation or live end-to-end evidence. Compiler review must still cover actual admission, IR and plan preservation.

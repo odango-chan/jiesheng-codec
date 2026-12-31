@@ -1,6 +1,6 @@
 # NEWNAS 验证
 
-**状态：** [独立实例映射](newnas-schema-mapping.zh-CN.md)负责输入修复、描述符见证和未决项。完整快照已编译。
+**状态：** [独立实例映射](newnas-schema-mapping.zh-CN.md)负责输入修复、描述符见证和未决项。固定输入和 [v0.5 修订候选](newnas-schema-mapping.zh-CN.md#candidate-v05)分别编译。
 
 NEWNAS 是第二套 Schema 实例，用于检查不同的 NAS 家族描述合同能否进入同一套协议无关 CoreSyntax，而不要求通用核心增加 NEWNAS 专属分支。
 
