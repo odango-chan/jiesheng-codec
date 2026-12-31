@@ -58,10 +58,9 @@ theorem names_reflected {d : Dictionary} {xs zs : List Word} {ys : List Nat}
       exact congr (congrArg List.cons hx) (ih ht)
 
 def pathRead (d : Dictionary) (c : Lexical.Check) (root : Nat)
-    (calls : List Nat) (s : Word) := do
-  let p ← parse s
-  let ks ← intern d (p.names.1 :: p.names.2)
-  Lexical.lookup c root calls p.up ks
+    (calls : List Nat) (s : Word) :=
+  (parse s).bind fun p => (intern d (p.names.1 :: p.names.2)).bind fun ks =>
+    Lexical.lookup c root calls p.up ks
 
 theorem read_exact (d : Dictionary) (c : Lexical.Check) (root : Nat)
     (calls : List Nat) (s : Word) (i : Nat) (hd : (d.map Prod.fst).Nodup) :

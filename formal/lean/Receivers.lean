@@ -387,6 +387,7 @@ theorem transition_span (site : Site V A) (i p q : Nat) (o : Store V A) (r : Rec
     (ok : Transition site i p q o r) :
     r.item.start = p ∧ p ≤ r.item.stop ∧ r.item.stop ≤ q := by
   obtain ⟨_,h,_,⟨hb,he,hq⟩,eff⟩ := ok
+  generalize classify site.policy p h o.committed = route at eff
   cases eff <;> exact ⟨rfl,Nat.le_trans hb he,hq⟩
 
 theorem admitted (lim : Vector) (site : Site V A) (i : Nat)

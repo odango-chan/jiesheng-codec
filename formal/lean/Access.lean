@@ -131,7 +131,8 @@ theorem refused (lim : Vector) (maxPos : Nat) (j : Job) (s : Entry) (d : Dim)
 theorem result_bounds (maxPos : Nat) (s : Entry) (j : Job)
     (fit : Fits maxPos s j) (inside : s.pos ≤ s.cap) :
     s.pos ≤ (next s j).pos ∧ (next s j).pos ≤ s.cap ∧ (next s j).cap = s.cap := by
-  cases j <;> simp only [Fits,hit,next,advance] at fit ⊢ <;> omega
+  cases j <;> simp only [Fits,hit,next,advance] at fit ⊢ <;>
+    exact ⟨by first | trivial | omega,by first | trivial | omega,True.intro⟩
 
 theorem read_exact (lim : Vector) (maxPos n : Nat) (s t : Entry) (log : List Hit)
     (ok : step lim maxPos (.read n) s = .ok t log) :
