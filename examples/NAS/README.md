@@ -20,9 +20,31 @@ python -m grpc_tools.protoc -Iexamples/NAS --include_imports --descriptor_set_ou
 
 ## Presence and wire roles
 
-A singular field normally has explicit presence. Test it before reading its value. In RegistrationRequest, field 13 can be absent or a present empty child. The O option still describes the optional NAS TV occurrence. M and C keep their original obligations. A bare repeated field cannot express an absent list separately from an empty one.
+Keep three questions separate. Does the protocol require the field on this branch? Can a caller omit a value? Can the generated class tell that the caller assigned zero? The NAS M/C/O option answers the first question. The input contract answers the second. The effective Protobuf presence setting answers the third.
 
-The candidate makes 638 previously implicit business scalars explicit. It leaves 296 header and derivation slots, 7 receive-only scalars, [53 additional business slots](../../experiments/poc/editions-53/exceptions.csv) and 103 helper scalars implicit. The 53 are held at their old API behavior pending review. They are not authorized for deletion. The [rebuild](../../experiments/poc/editions-53/nas.py) emits the full changed-key list. Old classes cannot reconstruct an explicit zero once it has been discarded.
+| Shape | What to write | What to observe |
+|---|---|---|
+| Singular editable scalar in these Edition 2023 files | Use a bare declaration such as `bool pcp_present = 1;` with its existing NAS options. | The inherited default is explicit. Check `HasField` before reading a default. |
+| Same scalar in a file inheriting IMPLICIT | Add `[features.field_presence = EXPLICIT]` if omission matters. In proto3 use `optional` for that scalar. | Otherwise assignment of false collapses into omission. An implicit scalar has no usable `HasField` test. |
+| Singular message | Keep `(O)` on RegistrationRequest tag 13. The message itself carries presence. | Distinguish a present empty child from absence. NAS content validation is separate. |
+| Real oneof or repeated list | Select a real arm directly. Use a wrapper or independent flag for a list if active-empty matters. | Check `WhichOneof` even for a selected zero. Bare repeated lists have no container presence. |
+
+With the candidate's generated modules on the Python path, observe a supplied false and an omitted flag. Both getters return false. These are PB observations only.
+
+```python
+from nas_5gsm_ies_pb2 import ExtendedVlanPcpDeiComponent
+
+v = ExtendedVlanPcpDeiComponent(pcp=0)
+assert v.HasField("pcp") and not v.HasField("pcp_present")
+assert v.pcp_present is False
+v.pcp_present = False
+copy = type(v).FromString(v.SerializeToString())
+assert copy.HasField("pcp_present") and copy.pcp_present is False
+copy.ClearField("pcp_present")
+assert not copy.HasField("pcp_present") and copy.HasField("pcp")
+```
+
+The original 638 and [53 previously held scalars](../../experiments/poc/editions-53/exceptions.csv) now all carry explicit presence, giving 691 changes from proto3. The CSV keeps the historical reasons for review. The [rebuild](../../experiments/poc/editions-53/nas.py) emits all changed keys. The remaining 406 implicit overrides comprise 198 header or spare slots, 98 derived values, 7 receive-only scalars and 103 support fields. Use an implicit override only with a contract permitting the same observations and errors for omission and the default. An old object cannot recover a discarded assignment.
 
 Use the [carrier workflow](../../.github/workflows/editions-53.yml) for all 69 module and stub pairs. Compile every source in the include root for Python. Use a single entry descriptor for each profile. The generated inventory alone has multiple roots. These checks cover the PB carrier only. The isolated Rust reader is a test probe.
 
