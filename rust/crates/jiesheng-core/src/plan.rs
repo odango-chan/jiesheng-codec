@@ -24,6 +24,10 @@ pub struct NodeId(pub u32);
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PlanNode {
     Primitive(PrimitiveSpec),
+    AtomicGroup {
+        members: Vec<PrimitiveSpec>,
+        width: u64,
+    },
     Sequence {
         children: Vec<NodeId>,
         tail: SequenceTail,
@@ -208,7 +212,7 @@ fn lower_primitive(
     budget: Budget,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
-) -> Result<CheckedNode, DescriptorError> {
+) -> Result<(PrimitiveSpec, Option<u64>), DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
         || contract_field.proto3_optional
         || contract_field.real_oneof.is_some()
@@ -248,6 +252,7 @@ fn lower_primitive(
         }
     };
     let mut width = None;
+    let mut group_bits = None;
     for option in &source.options.decoded {
         match option_suffix(&option.extension) {
             "BITS" => {
@@ -261,6 +266,39 @@ fn lower_primitive(
                         Code::InvalidSource,
                         format!("{}.BITS", contract_field.full_name),
                     ));
+                }
+            }
+            "LAYOUT" => {
+                let DecodedValue::Message { fields, .. } = &option.value else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.LAYOUT", contract_field.full_name),
+                    ));
+                };
+                for field in fields {
+                    if field.name != "GROUP_BITS" {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            format!("{}.LAYOUT.{}", contract_field.full_name, field.name),
+                        ));
+                    }
+                    if let DecodedValue::Uint32(value) = field.value {
+                        group_bits = Some(u64::from(value));
+                    } else {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("{}.LAYOUT.GROUP_BITS", contract_field.full_name),
+                        ));
+                    }
                 }
             }
             _ => {
@@ -305,14 +343,28 @@ fn lower_primitive(
             contract_field.full_name.clone(),
         ));
     }
-    Ok(CheckedNode::Primitive(PrimitiveSpec {
-        field: contract_field.id,
-        name: contract_field.full_name.clone(),
-        width,
-        primitive,
-        byte_order: ByteOrder::Big,
-        bit_order: BitOrder::MsbFirst,
-    }))
+    if let Some(group) = group_bits
+        && (group == 0 || group > 64)
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            format!("{}.LAYOUT.GROUP_BITS", contract_field.full_name),
+        ));
+    }
+    Ok((
+        PrimitiveSpec {
+            field: contract_field.id,
+            name: contract_field.full_name.clone(),
+            width,
+            primitive,
+            byte_order: ByteOrder::Big,
+            bit_order: BitOrder::MsbFirst,
+        },
+        group_bits,
+    ))
 }
 
 fn lower_sequence(
@@ -368,13 +420,74 @@ fn lower_sequence(
         ));
     }
     let mut children = Vec::new();
+    let mut group: Option<(Vec<PrimitiveSpec>, u64, u64)> = None;
     for (contract_field, source_field) in contract_message.fields.iter().zip(&source.fields) {
-        children.push(lower_primitive(
+        let (spec, group_bits) = lower_primitive(artifact, budget, contract_field, source_field)?;
+        if let Some((members, total, target)) = group.as_mut() {
+            if group_bits.is_some() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            }
+            *total = total.checked_add(spec.width).ok_or_else(|| {
+                plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::ArithmeticOverflow,
+                    contract_message.full_name.clone(),
+                )
+            })?;
+            if *total > *target {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            }
+            members.push(spec);
+            if *total == *target {
+                let completed = group.take().expect("group is present");
+                children.push(CheckedNode::AtomicGroup {
+                    members: completed.0,
+                    width: completed.2,
+                });
+            }
+        } else if let Some(target) = group_bits {
+            if spec.width == target {
+                children.push(CheckedNode::AtomicGroup {
+                    members: vec![spec],
+                    width: target,
+                });
+            } else if spec.width < target {
+                group = Some((vec![spec.clone()], spec.width, target));
+            } else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            }
+        } else {
+            children.push(CheckedNode::Primitive(spec));
+        }
+    }
+    if group.is_some() {
+        return Err(plan_error(
             artifact,
             budget,
-            contract_field,
-            source_field,
-        )?);
+            Phase::Lower,
+            Code::InvalidSource,
+            contract_message.full_name.clone(),
+        ));
     }
     Ok(CheckedNode::Sequence {
         children,
@@ -626,6 +739,7 @@ impl ProfilePlan {
 fn count_ir(node: &CheckedNode) -> (u64, u64) {
     match node {
         CheckedNode::Primitive(_) => (1, 0),
+        CheckedNode::AtomicGroup { members, .. } => (members.len() as u64, 0),
         CheckedNode::Sequence {
             children,
             tail: _,
@@ -648,6 +762,14 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::Primitive(spec) => {
             let id = NodeId(nodes.len() as u32);
             nodes.push(PlanNode::Primitive(spec.clone()));
+            id
+        }
+        CheckedNode::AtomicGroup { members, width } => {
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::AtomicGroup {
+                members: members.clone(),
+                width: *width,
+            });
             id
         }
         CheckedNode::Sequence { children, tail, .. } => {

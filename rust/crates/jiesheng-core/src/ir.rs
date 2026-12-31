@@ -37,6 +37,10 @@ pub enum ExitCheck {}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CheckedNode {
     Primitive(PrimitiveSpec),
+    AtomicGroup {
+        members: Vec<PrimitiveSpec>,
+        width: u64,
+    },
     Sequence {
         children: Vec<CheckedNode>,
         tail: SequenceTail,

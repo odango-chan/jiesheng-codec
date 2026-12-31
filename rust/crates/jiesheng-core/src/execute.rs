@@ -112,6 +112,10 @@ fn field_site<'p>(
 fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'p> {
     match &plan.nodes[node.0 as usize] {
         PlanNode::Primitive(spec) => field_site(plan, spec, event),
+        PlanNode::AtomicGroup { members, .. } => members
+            .first()
+            .map(|spec| field_site(plan, spec, event))
+            .unwrap_or_else(|| root_site(plan, event)),
         PlanNode::Sequence { .. } => root_site(plan, event),
     }
 }
@@ -182,6 +186,7 @@ fn encode_raw(spec: &crate::ir::PrimitiveSpec, value: &Value) -> Option<u64> {
 fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
     match &plan.nodes[node.0 as usize] {
         PlanNode::Primitive(spec) => Some(spec.width),
+        PlanNode::AtomicGroup { width, .. } => Some(*width),
         PlanNode::Sequence { children, .. } => {
             let mut total = 0u64;
             for child in children {
@@ -230,6 +235,45 @@ fn decode_node<'p, 'root>(
                 )
             })?;
             fields.insert(spec.field, Presence::Present(value));
+            Ok(())
+        }
+        PlanNode::AtomicGroup { members, width } => {
+            let site = node_site(plan, node, next_event(event));
+            let start = call.cursor_pos();
+            let raw = match call.read_bits(frame, site, *width) {
+                Ok(raw) => raw,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            let mut remaining = *width;
+            for member in members {
+                remaining = remaining.checked_sub(member.width).ok_or_else(|| {
+                    fail(call, &site, Code::InternalInvariantViolation, Some(start))
+                })?;
+                let member_site = field_site(plan, member, next_event(event));
+                if let Err(diagnostic) = call.charge_steps(member_site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                let mask = if member.width == 64 {
+                    u64::MAX
+                } else {
+                    (1u64 << member.width) - 1
+                };
+                let member_raw = (raw >> remaining) & mask;
+                let value = value_from_raw(member, member_raw).ok_or_else(|| {
+                    let start = BitOffset(start.0 + (*width - remaining - member.width));
+                    fail(
+                        call,
+                        &member_site,
+                        Code::InternalInvariantViolation,
+                        Some(start),
+                    )
+                })?;
+                fields.insert(member.field, Presence::Present(value));
+            }
             Ok(())
         }
         PlanNode::Sequence { children, tail } => {
@@ -303,6 +347,69 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(*offset)),
                 )
             })?;
+            Ok(())
+        }
+        PlanNode::AtomicGroup { members, width } => {
+            let start = *offset;
+            let group_site = node_site(plan, node, next_event(event));
+            let mut word = 0u64;
+            let mut member_offset = start;
+            for member in members {
+                let member_site = field_site(plan, member, next_event(event));
+                let Some(value) = values.get(&member.field) else {
+                    return Err(fail(
+                        call,
+                        &member_site,
+                        Code::MissingRequiredField,
+                        Some(BitOffset(member_offset)),
+                    ));
+                };
+                if let Err(diagnostic) = call.charge_steps(member_site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                let Some(raw) = encode_raw(member, value) else {
+                    return Err(fail(
+                        call,
+                        &member_site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(member_offset)),
+                    ));
+                };
+                consumed.insert(member.field);
+                word = word.checked_shl(member.width as u32).ok_or_else(|| {
+                    fail(
+                        call,
+                        &member_site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(member_offset)),
+                    )
+                })?;
+                word |= raw;
+                member_offset = member_offset.checked_add(member.width).ok_or_else(|| {
+                    fail(
+                        call,
+                        &member_site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(member_offset)),
+                    )
+                })?;
+            }
+            if member_offset != start.saturating_add(*width) {
+                return Err(fail(
+                    call,
+                    &group_site,
+                    Code::InternalInvariantViolation,
+                    Some(BitOffset(start)),
+                ));
+            }
+            if let Err(diagnostic) =
+                call.write_bits(frame, group_site, frame.relative(start), *width, word)
+            {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            *offset = member_offset;
             Ok(())
         }
         PlanNode::Sequence { children, tail } => {

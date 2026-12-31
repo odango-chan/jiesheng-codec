@@ -1568,3 +1568,208 @@ fn c2_tail_and_c1_containment_report_truncation_trailing_and_budget_denial() {
     assert_eq!(error.budget.usage().get(Dimension::OutputOctetsWritten), 0);
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
 }
+
+fn authoring_plan(source: &str) -> (Vec<u8>, std::sync::Arc<jiesheng_core::plan::ProfilePlan>) {
+    let bytes = compile_authoring(source);
+    let mut store = PlanStore::default();
+    let plan = store
+        .load(
+            "schema.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    (bytes, plan)
+}
+
+fn grouped_source(kind_bits: u32, flags_bits: u32) -> String {
+    format!(
+        r#"syntax = "proto3";
+package pg;
+import "core/options.proto";
+option (codec.PROFILE) = {{ VERSION: "RC1" ROOT: ".pg.Pair" }};
+message Pair {{
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 9 [(codec.BITS) = {kind_bits}, (codec.LAYOUT).GROUP_BITS = 8];
+  uint32 flags = 2 [(codec.BITS) = {flags_bits}];
+}}
+"#
+    )
+}
+
+fn independent_source(a_bits: u32, b_bits: u32) -> String {
+    format!(
+        r#"syntax = "proto3";
+package pi;
+import "core/options.proto";
+option (codec.PROFILE) = {{ VERSION: "RC1" ROOT: ".pi.Pair" }};
+message Pair {{
+  option (codec.SEQUENCE) = true;
+  uint32 a = 1 [(codec.BITS) = {a_bits}];
+  uint32 b = 2 [(codec.BITS) = {b_bits}];
+}}
+"#
+    )
+}
+
+fn first_group(
+    plan: &jiesheng_core::plan::ProfilePlan,
+) -> (Vec<jiesheng_core::ir::PrimitiveSpec>, u64) {
+    let PlanNode::Sequence { children, .. } = &plan.nodes[plan.root.0 as usize] else {
+        panic!("root must be a sequence");
+    };
+    assert_eq!(children.len(), 1);
+    let PlanNode::AtomicGroup { members, width } = &plan.nodes[children[0].0 as usize] else {
+        panic!("child must be an atomic group");
+    };
+    (members.clone(), *width)
+}
+
+#[test]
+fn atomic_group_3_plus_5_reads_and_writes_once() {
+    let (bytes, plan) = authoring_plan(&grouped_source(3, 5));
+    let (members, width) = first_group(&plan);
+    assert_eq!(width, 8);
+    assert_eq!(members.len(), 2);
+    assert_eq!(members[0].width, 3);
+    assert_eq!(members[1].width, 5);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xA3], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    let (kind, flags) = (members[0].field, members[1].field);
+    assert_eq!(
+        fields.get(kind),
+        Some(&Presence::Present(Value::UInt { width: 3, value: 5 }))
+    );
+    assert_eq!(
+        fields.get(flags),
+        Some(&Presence::Present(Value::UInt { width: 5, value: 3 }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 15);
+    assert_eq!(
+        decoded.budget.usage().get(Dimension::InputOctetsConsumed),
+        1
+    );
+
+    let (kind, flags) = (members[0].field, members[1].field);
+    let mut input = EncodeInput::new();
+    input.insert(kind, Value::uint(3, 5).unwrap());
+    input.insert(flags, Value::uint(5, 3).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xA3]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 15);
+    assert_eq!(
+        encoded.budget.usage().get(Dimension::OutputOctetsWritten),
+        1
+    );
+
+    let mut bad = EncodeInput::new();
+    bad.insert(kind, Value::UInt { width: 3, value: 8 });
+    bad.insert(flags, Value::uint(5, 3).unwrap());
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 5);
+    assert_eq!(error.budget.usage().get(Dimension::OutputOctetsWritten), 0);
+}
+
+#[test]
+fn atomic_group_4_plus_4_differs_from_two_independent_fields() {
+    let (group_bytes, group) = authoring_plan(&grouped_source(4, 4));
+    let (members, width) = first_group(&group);
+    assert_eq!(width, 8);
+    assert_eq!(members.len(), 2);
+    let group_limits = roomy_call(group_bytes.len());
+    let group_decoded = decode_plan(&group, &[0xE0], group_limits).unwrap();
+    let Value::Message { fields, .. } = &group_decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(members[0].field),
+        Some(&Presence::Present(Value::UInt {
+            width: 4,
+            value: 14
+        }))
+    );
+    assert_eq!(
+        fields.get(members[1].field),
+        Some(&Presence::Present(Value::UInt { width: 4, value: 0 }))
+    );
+    assert_eq!(
+        group_decoded.budget.usage().get(Dimension::EvaluationSteps),
+        15
+    );
+
+    let (plain_bytes, plain) = authoring_plan(&independent_source(4, 4));
+    let plain_limits = roomy_call(plain_bytes.len());
+    let plain_decoded = decode_plan(&plain, &[0xE0], plain_limits).unwrap();
+    let Value::Message { fields, .. } = &plain_decoded.value else {
+        panic!("message expected");
+    };
+    let pmessage = plain.contract.message("pi.Pair").unwrap();
+    assert_eq!(
+        fields.get(pmessage.fields[0].id),
+        Some(&Presence::Present(Value::UInt {
+            width: 4,
+            value: 14
+        }))
+    );
+    assert_eq!(
+        fields.get(pmessage.fields[1].id),
+        Some(&Presence::Present(Value::UInt { width: 4, value: 0 }))
+    );
+    assert_eq!(
+        plain_decoded.budget.usage().get(Dimension::EvaluationSteps),
+        14
+    );
+
+    let (a, b) = (pmessage.fields[0].id, pmessage.fields[1].id);
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::uint(4, 14).unwrap());
+    input.insert(b, Value::uint(4, 0).unwrap());
+    let encoded = encode_plan(&plain, &input, plain_limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xE0]);
+    let mut bad_group = EncodeInput::new();
+    bad_group.insert(
+        members[0].field,
+        Value::UInt {
+            width: 4,
+            value: 16,
+        },
+    );
+    bad_group.insert(members[1].field, Value::uint(4, 0).unwrap());
+    let error = encode_plan(&group, &bad_group, group_limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 5);
+    assert_eq!(error.budget.usage().get(Dimension::OutputOctetsWritten), 0);
+
+    let mut bad_plain = EncodeInput::new();
+    bad_plain.insert(a, Value::uint(4, 0).unwrap());
+    bad_plain.insert(
+        b,
+        Value::UInt {
+            width: 4,
+            value: 16,
+        },
+    );
+    let error = encode_plan(&plain, &bad_plain, plain_limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(4)));
+    assert_eq!(error.budget.usage().get(Dimension::OutputOctetsWritten), 1);
+
+    let bytes = compile_authoring(&grouped_source(3, 4));
+    let mut store = PlanStore::default();
+    let error = store
+        .load(
+            "hole.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+}
