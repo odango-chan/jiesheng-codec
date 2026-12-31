@@ -150,7 +150,9 @@ def rewrite(source, name, fields, mode):
   // message: a decoded zero must not be mistaken for an absent field. The
   // fixed value 30 of guti_or_stmsi_fixed_bits is never zero, so that field
   // keeps implicit presence.""", """  // for a given type of identity. Preserve presence even for the constant
-  // 30. An omitted guarded field and a supplied invalid zero are distinct.""")
+  // 30. An omitted guarded field and a supplied invalid zero are distinct.""" if mode == "C" else
+                              """  // for a given type of identity. The equivalence control keeps tag 2
+  // implicit. Omission and an invalid zero still collapse in this class.""")
     content = content.replace("proto3 open enums", "Open enums").replace(
         "proto3 requires the first", "an open enum requires the first")
     edits = {}
@@ -420,6 +422,10 @@ def verify(dest):
             assert obj.HasField("pcp") and obj.pcp == 0
             assert obj.HasField("pcp_present") == (flag is not None)
             assert obj.pcp_present == bool(flag)
+            if flag is False:
+                obj.ClearField("pcp_present")
+                assert not obj.HasField("pcp_present") and obj.HasField("pcp")
+                assert obj.pcp_present is False
         ipv6 = sm.Ipv6ConnectionInformation()
         ipv6.ipv6_prefix.SetInParent()
         seen = observe(ipv6, "ipv6_prefix_present", flag)
