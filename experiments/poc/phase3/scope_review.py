@@ -105,7 +105,7 @@ def scan(a, nas):
         return closure({r for k in owners for r in seeds[k]}, dependencies)
     linked_live, linked_all = linked(live), linked(types)
     assert linked_all <= a.rules.keys()
-    print("Graph", len(types), len(fields), len(live), extra, "occurrences",
+    print("Graph", len(types), len(fields), len(live), len(extra), "occurrences",
           sum(map(len, calls.values())), "edges", len(schema_refs), "rules", len(linked_live),
           len(linked_all), "outside", sorted(a.rules.keys()-linked_all)[:4], flush=True)
 
@@ -165,10 +165,156 @@ def scan(a, nas):
     print("Forward", sum(len(calls[k])*len(m.field) for k,m in types.items()),
           "field occurrences", sum(len(calls[k])*len(m.field) for k,m in types.items() if k in live),
           "named contexts", Counter(r[5] for r in reads))
-    report = dict(descriptor=sha256(descriptor.read_bytes()).hexdigest(), roots=roots, library_seeds=extra,
+    assert not unresolved and not missing
+    assert len(bindings) == (489 if nas else 5)
+    assert counts == ({"named": 102, "relative": 212, "local": 719, "peer": 12,
+                       "child": 53, "ancestor": 52} if nas else {"named": 5, "local": 5})
+    expected_rules = set(a.rules) if nas else {r for r in a.rules if r.startswith("R-NEWNAS-")}
+    assert linked_all == expected_rules and len(linked_live) == (795 if nas else 8)
+    assert sum(structural.values()) == (726 if nas else 0)
+    plan, observed = slot_image(types, facts, children, schema_refs, roots, extra, linked_all, dependencies)
+    expected = Counter((".".join(path+(d.name,)), owner, d.number)
+                       for owner, m in types.items() for _, path in calls[owner] for d in m.field)
+    assert expected == observed and len(expected) == (5955 if nas else 70)
+    assert set(expected.values()) == {1}
+    print("Slots", len(expected), "path/owner/field keys, no orphans, 5 mutations rejected")
+    timing = Counter()
+    delayed = Counter()
+    def locate(path):
+        start, *hops = path.split(".")
+        assert start in roots+extra
+        for name in hops[:-1]:
+            start = children[start][name]
+        return start+"."+hops[-1]
+    for rid, ordinal, node, scope, path, mode, provider in reads:
+        binding = a.rules[rid].condition.bindings[ordinal]
+        tgt = locate(path)
+        assert tgt == binding.field.message.removeprefix(PKG)+"."+binding.field.field
+        operand = dict(expressions(binding.expression))[node]
+        ref = operand.field
+        resolved = (ref.message or binding.field.message).removeprefix(PKG)+"."+ref.field
+        assert locate(provider) == resolved
+        src, dst = provider.split("."), path.split(".")
+        assert src[0] == dst[0]
+        cut = next((i for i, (l,r) in enumerate(zip(src, dst)) if l != r), None)
+        if cut is None:
+            order = "same"
+        else:
+            prev = facts[locate(".".join(src[:cut+1]))].encoding_order
+            use = facts[locate(".".join(dst[:cut+1]))].encoding_order
+            order = "earlier" if prev < use else "later" if prev > use else "shared"
+        label = "metadata" if a.rules[rid].readiness == 5 else "active"
+        if label == "active" and order != "earlier":
+            delayed[tgt, resolved, order] += 1
+        timing[label+"_"+order] += 1
+    print("Forward order", dict(timing), "distinct candidates", len(delayed),
+          list(delayed.items())[:6], flush=True)
+    layouts = Counter()
+    def step_check(owner, steps):
+        groups = {x.name for x in types[owner].oneof_decl}
+        for step in steps:
+            layouts["steps"] += 1
+            if step.field:
+                if owner+"."+step.field in fields:
+                    layouts["field"] += 1
+                else:
+                    assert step.field in groups, (owner, step.field)
+                    layouts["oneof"] += 1
+            if step.length_from_field:
+                assert owner+"."+step.length_from_field in fields, (owner, step.length_from_field)
+                layouts["length"] += 1
+            step_check(owner, step.steps)
+    for rid in sorted(linked_all):
+        rule = a.rules[rid]
+        if rule.HasField("element_layout"):
+            layouts["owners"] += 1
+            step_check(rule.element_layout.element_message.removeprefix(PKG), rule.element_layout.steps)
+    print("Backlinks", dict(layouts))
+    report = dict(plan=plan, path_count=len(expected), layouts=layouts, timing=timing,
+                  selectors=structural, pending_order=[[*k, v] for k, v in sorted(delayed.items())],descriptor=sha256(descriptor.read_bytes()).hexdigest(), roots=roots, library_seeds=extra,
                   fields=len(fields), types=len(types), referenced=sorted(linked_live),
                   library_rules=sorted(linked_all-linked_live), unused=sorted(a.rules.keys()-linked_all),
                   reads=reads, counts=counts, refs=schema_refs, complete_execution=False)
     if "PLAN_EVIDENCE" in os.environ:
         dest = Path(os.environ["PLAN_EVIDENCE"])
         (dest/"scope-review.json").write_text(json.dumps(report)+"\n", encoding="utf-8")
+
+
+def slot_image(types, facts, children, refs_by_source, roots, extra, rules, dependencies):
+    """Finite topology only. Parent-relative slots never capture a caller path."""
+    order, code, listed = [], {}, defaultdict(list)
+    for path, _, rid in refs_by_source:
+        listed[path].append(rid)
+
+    def visit(owner):
+        if owner in code:
+            return code[owner]
+        slots = []
+        m = types[owner]
+        for d in m.field:
+            k = owner+"."+d.name
+            child = children[owner].get(d.name)
+            arm = (m.oneof_decl[d.oneof_index].name if d.HasField("oneof_index")
+                   and not d.proto3_optional else None)
+            slots.append([d.number, d.name, facts[k].encoding_order, arm,
+                          visit(child) if child else None, listed[k]])
+        code[owner] = len(order)
+        order.append([owner, slots, listed[owner]])
+        return code[owner]
+
+    starts = [(r, visit(r)) for r in roots+extra]
+    def check(nodes):
+        assert len(nodes) == len(types)
+        seen, rule_ids = set(), set()
+        for i, (owner, slots, links) in enumerate(nodes):
+            assert owner not in seen and owner in types
+            seen.add(owner)
+            assert links == listed[owner]
+            rule_ids.update(links)
+            m = types[owner]
+            assert len(slots) == len(m.field)
+            for d, (number, name, pos, arm, target, ids) in zip(m.field, slots, strict=True):
+                key = owner+"."+d.name
+                assert (number, name, pos) == (d.number, d.name, facts[key].encoding_order)
+                group = None
+                if d.HasField("oneof_index") and not d.proto3_optional:
+                    group = m.oneof_decl[d.oneof_index].name
+                assert arm == group and ids == listed[key]
+                rule_ids.update(ids)
+                if d.type == d.TYPE_MESSAGE:
+                    assert target is not None and 0 <= target < i
+                    assert d.type_name == "."+PKG+nodes[target][0]
+                else:
+                    assert target is None
+        assert closure(rule_ids, dependencies) == rules
+        assert all(nodes[i][0] == r for r, i in starts)
+        assert closure([i for _, i in starts], {
+            i: [s[4] for s in slots if s[4] is not None]
+            for i, (_, slots, _) in enumerate(nodes)}) == set(range(len(nodes)))
+
+    check(order)
+    # Reconstruct occurrence paths by following only plan indices.
+    actual = Counter()
+    def descend(i, path):
+        owner, slots, _ = order[i]
+        for number, name, _, _, target, _ in slots:
+            actual[(".".join(path+(name,)), owner, number)] += 1
+            if target is not None:
+                descend(target, path+(name,))
+    for owner, i in starts:
+        descend(i, (owner,))
+    first = next(s for _, slots, _ in order for s in slots if s[4] is not None)
+    for idx, replacement in [(0, -1), (2, -1), (3, "bogus"), (4, len(order)), (5, ["orphan"])]:
+        old = first[idx]
+        first[idx] = replacement
+        try:
+            check(order)
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError("slot drift")
+        finally:
+            first[idx] = old
+    check(order)
+    return dict(roots=starts[:len(roots)], library=starts[len(roots):], types=order,
+                columns=["pb", "field", "order", "oneof", "callee", "rules"]), actual
