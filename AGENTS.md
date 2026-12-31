@@ -15,7 +15,7 @@ This is the top-level instruction entry point for Jiesheng Codec.
 
 ## Phase gate
 
-The Owner accepted #10 A and B and #59 batch 00. Authorization currently covers [#59 batch 01a](https://github.com/odango-chan/jiesheng-codec/issues/59) only. Keep changes within the private workspace, data conventions, tools, independent vectors and engineering checks. Wire execution, budgeting, error arbitration and subsequent batches require separate authorization. A completed chapter, example or CI run cannot expand that scope.
+The Owner accepted #10 A and B and #59 batches 00 and 01a. The current [#59 authorization](https://github.com/odango-chan/jiesheng-codec/issues/59) extends through 01b only. Limit execution to internal unmetered wire primitives, bounds, frame coordinates and local ownership. Budgeting, first-error arbitration, transactions, public projection and subsequent batches require separate authorization. A completed chapter, example or CI run cannot expand that scope.
 
 Lean formalization proceeds independently. It is not a prerequisite for engineering-design completion.
 

@@ -4,7 +4,7 @@ Protocol-neutral, Schema-driven binary Codec engine in Rust.
 
 **Protocol order:** NAS first, PFCP second.  
 **Public lifecycle:** Load / Decode / Encode.  
-**Current phase:** [Rust foundation · 01a](docs/engineering/repository/repository-architecture.md#rust-foundation). Only the internal workspace and engineering checks are in scope.
+**Current phase:** [Rust wire primitives · 01b](docs/engineering/repository/repository-architecture.md#rust-foundation). The private core supports unmetered numeric fields and local frame checks. The public Codec remains planned.
 
 ## [Documentation](docs/README.md)
 

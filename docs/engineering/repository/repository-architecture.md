@@ -405,7 +405,7 @@ The default PR gate should run the relevant deterministic checks without running
 **Scope (#14, #15, #31, #59).** Documentation checks and the [layered fixture workflow](../../../.github/workflows/layered-schema-fixture.yml) retain their own triggers. Reproduce with `python3 tools/check_docs.py` and the checked-in fixture steps with their stated dependencies and temporary roots.
 
 <a id="rust-foundation"></a>
-#### How do I replay batch 01a?
+#### How do I replay batches 01a and 01b?
 
 The [Rust job](../../../.github/workflows/rust-check.yml) runs on PRs into dev or main, pushes to dev and manual dispatch. From a clean checkout with Docker on Linux x86_64, use the image identity from the job. The following command mounts the checkout and writes disposable caches, a virtual environment and Cargo output. Run it in a disposable clone.
 
@@ -417,7 +417,11 @@ git status --porcelain --untracked-files=all
 
 The [bootstrap](../../../tools/rust_ci.sh) verifies uv, cargo-deny, rustup and the Rust distribution manifest. It compares the installed component records with the pinned hashes. The Python project is tooling only. `uv sync --locked --no-build` installs Nox from the hashed lock. Inside that environment `uv run --locked --no-build nox -s rust` runs the [same session](../../../noxfile.py) in both settings. The graph must contain one private core with no features or runtime or build dependencies. All other packages must come from the locked registry. The advisory check fetches current RustSec data and records its revision and time. A new advisory can change the verdict even for unchanged source.
 
-The [core](../../../rust/crates/jiesheng-core/src/lib.rs) distinguishes absolute zero-based bit offsets, octet counts, half-open spans, stable root and use paths, and optional error locations. A span grants no access. Corpus setup checks the [shared inventory](directory-ownership.md#vector-v1) and malformed records before the [Rust tests](../../../rust/crates/jiesheng-core/tests/records.rs) consume the same bytes in both profiles. Use the full session for acceptance. Running `cargo test` alone omits digest admission and malformed-input checks. A rejected envelope fails setup. A well-formed record requesting 8 in three bits must pass setup with a private range-error expectation at bit zero. The seven cases supply expected observations only. Wire execution belongs to 01b, charges and first-error selection to 01c. No bounded or source claim is registered.
+The [core](../../../rust/crates/jiesheng-core/src/lib.rs) distinguishes absolute zero-based bit offsets, octet counts, half-open spans, stable root and use paths, and optional error locations. A span grants no access. Corpus setup checks the [shared inventory](directory-ownership.md#vector-v1) and malformed records before the [Rust tests](../../../rust/crates/jiesheng-core/tests/records.rs) consume the same bytes in both profiles. Use the full session for acceptance. Running `cargo test` alone omits digest admission and malformed-input checks. A rejected envelope fails setup. A well-formed record requesting 8 in three bits must pass setup with a private range-error expectation at bit zero. The [Rust replay](../../../rust/crates/jiesheng-core/tests/records.rs) now executes 22 unmetered primitive cases, including the seven from 01a, before inspecting each expected branch. Compare the return, exact cursor, bytes and ownership or the private fault, ordinal, absolute bit and unchanged state. No budget or publication machinery is present.
+
+**01b supported scope.** The [wire module](../../../rust/crates/jiesheng-core/src/wire.rs) provides checked positions, regions and cursors. A live root has a distinct lifetime. Entering a child gives it a fresh origin and identity. Narrowing a bound preserves the origin and invalidates foreign cursors. Both exits restore parent access. [Scalar operations](../../../rust/crates/jiesheng-core/src/wire/scalar.rs) implement the [wire contract](../architecture/wire-primitives-design.md) and [encoding orders](../language/encoding-rules.md) for unsigned widths 1–64. The map stages changes to at most nine octets and their masks before committing a single explicit write. [Local tests](../../../rust/crates/jiesheng-core/tests/records/properties.rs) cover both field orders, independent binary numerals, late conflicts, gaps, exact tails and the [RV-02 controls](../runtime/rust-runtime.md#frame-access).
+
+WIRE-017 and WIRE-019 cover local conflict and exact-end observations only. Load admission, complete Sequence behavior, signed and wide numeric forms, variable strings, typed values, metering and public fault projection remain outside this slice. The borrowed byte iterators and frame lifetime discipline need separate library and source correspondence review under [model admission](../verification/formal-verification.md#model-admission). No bounded or source claim is registered.
 
 #### Inputs and lock owners
 
@@ -435,7 +439,7 @@ Outside the 01a inputs above, no generated lock is implied. Before enabling a la
 
 #### Local and CI invocations
 
-Use the same locked Nox session locally and in Actions. Only the Rust row is enabled here, limited to the 01a scope above. The remaining rows describe future sessions. Resolve named inputs from the reviewed manifest and archive the expanded command line. Start with the smallest applicable set, adding consumer checks as their batches arrive.
+Use the same locked Nox session locally and in Actions. Only the Rust row is enabled here, limited to the 01a and 01b scope above. The remaining rows describe future sessions. Resolve named inputs from the reviewed manifest and archive the expanded command line. Start with the smallest applicable set, adding consumer checks as their batches arrive.
 
 | Trigger and matrix | Session and principal commands | Required result |
 |---|---|---|
@@ -468,7 +472,7 @@ For PRs into dev and pushes to dev run affected lanes and downstream consumers. 
 
 Gate each PR on applicable engineering checks and any already registered assurances it touches. An unregistered proof remains open and cannot be reported as passing. Lean completion is independent of engineering design acceptance. Retain the commit and tested tree, commands, locks, image and CPU, manifest digests, vector revisions, negative results, counterexamples, proof disclosures, logs, artifact hashes and review links. Record both PR head and tested merge tree. Preserve durable provenance, reviewed conclusions and reproduction inputs with the claim beyond transient job retention. Follow the transient output rules in Directory Ownership §3.2. Missing records require replay.
 
-**Batch boundary.** Before 01 review the permitted subset, reference cuts, independent vector shape, reviewer responsibilities and negative gate criteria. The Owner authorized only the 01a foundation. Later slices need separate authorization. Require the actual locked builds, counterexample runs, correspondence and axiom checks when qualifying their respective lanes. Keep unqualified paths open. Native minimum-system checks gate the corresponding delivery claims.
+**Batch boundary.** Before 01 review the permitted subset, reference cuts, independent vector shape, reviewer responsibilities and negative gate criteria. The Owner authorized through the 01b primitive slice. Later slices need separate authorization. Require the actual locked builds, counterexample runs, correspondence and axiom checks when qualifying their respective lanes. Keep unqualified paths open. Native minimum-system checks gate the corresponding delivery claims.
 
 #### Native floor preflight · 2026-12-31
 

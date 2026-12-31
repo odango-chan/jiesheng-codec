@@ -78,8 +78,10 @@ fn printed(value: u64, width: usize, bytes: ByteOrder, bits: BitOrder) -> String
 }
 
 fn pack(text: &str) -> Vec<u8> {
-    text.as_bytes()
-        .chunks_exact(8)
+    let (octets, tail) = text.as_bytes().as_chunks::<8>();
+    assert!(tail.is_empty());
+    octets
+        .iter()
         .map(|b| u8::from_str_radix(std::str::from_utf8(b).unwrap(), 2).unwrap())
         .collect()
 }

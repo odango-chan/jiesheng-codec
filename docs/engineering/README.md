@@ -9,7 +9,7 @@ Use this table to select a task. Follow the owner for definitions, the decision 
 
 | Question | Decision to use |
 |---|---|
-| Is the whole engine ready? | [Batch B](https://github.com/odango-chan/jiesheng-codec/pull/58) froze the engineering design. [#59](https://github.com/odango-chan/jiesheng-codec/issues/59) authorizes only [01a infrastructure](repository/repository-architecture.md#rust-foundation). Wire behavior, source refinement and delivery require separate evidence. |
+| Is the whole engine ready? | [Batch B](https://github.com/odango-chan/jiesheng-codec/pull/58) froze the engineering design. [#59](https://github.com/odango-chan/jiesheng-codec/issues/59) authorizes through [01b wire primitives](repository/repository-architecture.md#rust-foundation). Execution plans, charging, source refinement and delivery require separate evidence. |
 | What do the older labels mean? | The generic register mixes batch A rows marked RC1 PROPOSED with overall design status. For those seven language boundaries the pinned #10 A decision controls. A working draft on a different revision cannot expand it. |
 | Which protocols passed? | [#7, #8 and #46](profiles/roadmap.md) accepted different scopes. Keep exclusions and delegated boundaries. |
 | What was proved? | [#33](https://github.com/odango-chan/jiesheng-codec/pull/33) accepted the plan. Follow the [ledger](verification/traceability/TRACEABILITY.md#assurance-map) for each proposition. The historic plan header describes the earlier review stage. |

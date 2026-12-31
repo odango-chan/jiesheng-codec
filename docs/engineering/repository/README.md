@@ -1,6 +1,6 @@
 # Repository Design
 
-- [Rust foundation · scope and clean replay](repository-architecture.md#rust-foundation)
+- [Rust foundation and wire primitives · scope and clean replay](repository-architecture.md#rust-foundation)
 
 - [Repository Architecture — Python Distribution and Rust Engine](repository-architecture.md)
 
