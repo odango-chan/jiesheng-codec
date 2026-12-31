@@ -6,8 +6,12 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve"]
-REQUIRED = {"Reserve.released", "Reserve.cumulative", "Reserve.attained", "Reserve.reconciled", "Reserve.precise", "Reserve.conservative",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate"]
+REQUIRED = {"Delegate.success_iff", "Delegate.unverified", "Delegate.isolated", "Delegate.reply_controls",
+            "Extents.exact_iff", "Extents.witnessed_maximum", "Extents.joint_controls",
+            "Guards.send_presence", "Guards.unknown_stops", "Guards.replay", "Guards.guard_controls",
+            "PlacementProof.check_presence_unknown", "PlacementProof.check_presence_biconditional_iff",
+            "Reserve.released", "Reserve.cumulative", "Reserve.attained", "Reserve.reconciled", "Reserve.precise", "Reserve.conservative",
             "Mapped.sender", "Mapped.receiver", "Mapped.mapped_controls",
             "Headers.select_exact", "Headers.legal_spelling", "Headers.message_controls",
             "Projection.values", "Projection.original_index", "Projection.gaps",

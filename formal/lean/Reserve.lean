@@ -34,7 +34,6 @@ theorem attained (s : Book) (cap usage : Vector) (d : Dim) (live : peak d = true
     (reconcile (reserve s cap) cap usage).high d = max (s.high d) (s.current d + usage d) := by
   have free : handoff d = 0 := by cases d <;> simp [peak,handoff] at *
   simp [reconcile,reserve,commit,request,live,free]
-  omega
 
 theorem reconciled {s : Book} {cap usage lim : Vector}
     (paid : scan lim s (request cap) order = none) (valid : Certified cap usage) (d : Dim) :
