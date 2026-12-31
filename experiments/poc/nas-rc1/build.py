@@ -371,8 +371,6 @@ def expand(options, pos, ie, new, old, trace, key, index):
             raise ValueError('tag or position out of range')
         if not all(a.HasField(k) for k in LIMIT) or a.value_min_octets > a.value_max_octets:
             raise ValueError('empty or missing bounds')
-        if a.length_indicator and a.value_max_octets >= 256**a.length_indicator:
-            raise ValueError('value bound exceeds prefix capacity')
     for key, value in trace.items():
         if key == "prefix_source":
             continue
