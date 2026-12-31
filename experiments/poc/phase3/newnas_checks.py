@@ -495,3 +495,5 @@ print("NEWNAS RC1: six capability rollbacks and four table mutations rejected, e
 
 import newnas_acceptance
 newnas_acceptance.run(sys.modules[__name__])
+import plan_witness
+plan_witness.newnas(sys.modules[__name__])

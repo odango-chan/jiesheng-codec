@@ -1040,3 +1040,6 @@ abba()
 endpoint_delta()
 ce18()
 qos()
+
+import plan_witness
+plan_witness.nas(sys.modules[__name__])
