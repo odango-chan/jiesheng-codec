@@ -50,8 +50,8 @@ theorem handoff (lim : Vector) (m : Plan) (pre : List Phase) (p : Phase) (post :
     rw [partition,plan,List.append_assoc]
   refine ⟨?_,by simp [transfer,parent],Nat.lt_succ_self _,excludes _ _ _ legal⟩
   rw [start,if_pos ⟨parent,legal⟩,order,run_append,(run_ok_iff _ _ _ _).mpr arrive]
+  change prepend xs (run (transfer lim m :: plan lim m post) u) = _
   rw [(Phases.stationary lim m parent u (plan lim m post)).1]
-  rfl
 
 theorem no_return (lim : Vector) (m : Plan) (pre middle post : List Phase)
     (p q : Phase) (same : p.id = q.id) (s : Cursor) :

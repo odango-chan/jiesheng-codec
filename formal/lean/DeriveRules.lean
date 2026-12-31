@@ -29,7 +29,7 @@ def localId (a : Operands.Site) (s : String) :=
 def target (j : Job) (r : Request) (s : String) :=
   let a := j.site
   (localId a s).bind fun k =>
-  (Lexical.stack a.src a.consumer.active a.root a.calls).bind fun fs =>
+  (Lexical.stack (Operands.stackSource a) a.consumer.active a.root a.calls).bind fun fs =>
   fs[0]?.bind fun f =>
     Declarations.step (SourceDecl.environment (measuring j r) a.consumer a.rank) f k
 
@@ -57,7 +57,7 @@ theorem target_exact (j : Job) (r : Request) (s : String) (i : Nat)
     (hd : (j.site.dict.map Prod.fst).Nodup) :
     target j r s = some i ↔
     ∃ k, (Names.nameOK s.toList = true ∧ (s.toList,k) ∈ j.site.dict) ∧
-    ∃ fs, Lexical.Chain j.site.src j.site.consumer.active j.site.root j.site.calls fs ∧
+    ∃ fs, Lexical.Chain (Operands.stackSource j.site) j.site.consumer.active j.site.root j.site.calls fs ∧
     ∃ f, fs[0]? = some f ∧ SourceDecl.candidates j.site.src f k = [i] ∧
     (j.site.rank (j.event r i) < j.site.rank j.site.consumer.event ∧
       ∀ g ∈ (j.site.src.field ⟨i⟩).guards, g ∈ j.site.consumer.active) := by

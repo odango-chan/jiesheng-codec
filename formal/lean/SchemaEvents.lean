@@ -100,11 +100,11 @@ theorem decision_origin {i : Input} {p : Program} {e : Events} {root : Nat} {cal
     ∀ g ∈ (e.activation b.occurrence).guards, g ∈ u.active := by
   simp only [covers,Bool.and_eq_true,decide_eq_true_eq] at ok
   let a := site i p e root calls u
-  change (TextLookup.pathRead a.dict (Operands.present a) root calls word).map
+  change (Operands.activationPath a word).map
     (Operands.decision a) = some b at h
   obtain ⟨id,hi,rfl⟩ := (Codebooks.mapped _ _ _).mp h
   obtain ⟨_,_,_,_,_,_,_,_,hr⟩ :=
-    (TextLookup.read_exact a.dict (Operands.present a) root calls word id ok.1.2.1).mp hi
+    (Operands.activation_exact a word id ok.1.2.1).mp hi
   obtain ⟨decl,guards⟩ := declared_activation (i := i) (p := p) (e := e) hr
   exact ⟨decl,rfl,rfl,guards⟩
 

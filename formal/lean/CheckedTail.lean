@@ -82,7 +82,7 @@ theorem closes (r : Site) (x y : Output)
       else x.data.records ++ [⟨x.stop,r.stop,none⟩] := by
   by_cases fits : x.stop ≤ r.stop
   · by_cases same : x.stop = r.stop
-    · simp [tail,fits,same,Funding.reference] at ok
+    · simp [tail,same,Funding.reference] at ok
       subst y
       exact ⟨fits,same,rfl,rfl,by rw [if_pos same]⟩
     · simp [tail,fits,same,Funding.reference] at ok
@@ -110,8 +110,13 @@ theorem physical (bs : Bytes) (cap p : Nat) (s : Data) (y : Output)
     change ¬ bound first ≤ cap at h
     simp [after,h,Funding.reference] at rest
   change (Funding.reference (after bs cap first)).2 = _ at rest
-  simp only [after,Funding.reference,if_pos (And.intro cut avail)] at rest
+  have guard : bound first ≤ cap ∧ cap ≤ bs.length*8 := ⟨cut,avail⟩
+  simp only [after,Funding.reference,if_pos guard] at rest
+  change (Funding.reference (plug (pass (tail (remainder first)))
+    (required bs (bound first) first first.stop first.data))).2 = .ok y at rest
   obtain ⟨value,req,closed⟩ := passed _ _ _ rest
+  change (Funding.reference (plug (pass (pair first))
+    (octet bs (bound first) first.stop first.data))).2 = .ok value at req
   obtain ⟨z,body,paired⟩ := passed _ _ _ req
   obtain ⟨fit,_,rfl,_⟩ := scalar _ _ _ _ _ body
   have eq : finish first (observed bs first.stop first.data) = value := Except.ok.inj paired

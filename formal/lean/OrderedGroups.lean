@@ -38,7 +38,7 @@ def starts : Nat → List Slot → List Nat
   | offset,x :: xs =>
     let rest := starts (offset + size x) xs
     match x.options.atBit with
-    | some n => n - offset :: rest
+    | some n => (n - offset) :: rest
     | none => rest
 
 def validHead (pos : Option Nat) (x : Slot) (xs : List Slot) :=

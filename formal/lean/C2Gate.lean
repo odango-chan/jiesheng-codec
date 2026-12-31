@@ -54,8 +54,7 @@ def step (lim : Vector) (g : Gate) : Nesting.Task Bits View := fun s =>
 theorem pass (lim : Vector) (g : Gate) (s t : StateAt) (xs : List Dynamic.Event) :
     step lim g s = .ok t xs ↔
       (∀ d, Prefixes.required s.book (bill (sites (plan s g))) d ≤ lim d) ∧
-      result (plan s g) = .ok () ∧ t = {s with book :=
-        Prefixes.finish s.book (bill (sites (plan s g)))} ∧ xs = [] := by
+      result (plan s g) = .ok () ∧ t = {s with book := Prefixes.finish s.book (bill (sites (plan s g)))} ∧ xs = [] := by
   constructor
   · rw [step]
     cases eq : Located.run lim s.book (lower (plan s g)) with
@@ -164,7 +163,7 @@ theorem transition (lim : Vector) (i : Located.Site) (s : StateAt) :
     Spend.unchanged _ _ (fun _ => ⟨rfl,rfl⟩)
   simp only [step,plan,once,lower,Located.run,free]
   have eq : (tick {i with pos := some s.pos}).cost.demand = CallFunds.tariff 1 := rfl
-  rw [eq]
+  simp only [Prefixes.next,free,eq]
   cases scan lim s.book (CallFunds.tariff 1) order <;> rfl
 
 end C2Gate
