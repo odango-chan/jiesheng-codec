@@ -1,6 +1,9 @@
 # RC1 · Values and representations
 
-[Options](language-design.md) · [Frames](encoding-rules.md) · [Contracts §§1,4](semantic-contracts.md) · PROPOSED
+> **Language V1 · FROZEN** · [#10 A](https://github.com/odango-chan/jiesheng-codec/issues/10) · [32435381](https://github.com/odango-chan/jiesheng-codec/blob/324353811ead75630206fa61f230cd9049f1f6ea/docs/design/schema/type-system.md)  
+> Logical types, presence and representation constraints. The physical value representation remains an engineering decision.
+
+[Options](language-design.md) · [Frames](encoding-rules.md) · [Contracts §§1,4](semantic-contracts.md)
 
 A legal value must fit the PB host, the logical domain and the wire capacity. Load rejects inconsistent declarations. Encode checks before publishing. Decode checks after acquiring the owned bits. Width w counts bits. SIZE uses the unit of the value. FIXED selects a singleton. RANGE is inclusive with at least one endpoint. Missing bounds use the domain limits, 0 and 2⁶⁴−1 for sizes. A missing SIZE adds no bound. A bound does not allocate space or prove reachability.
 

@@ -10,7 +10,7 @@
 
 ## 1. Why this document exists
 
-The current design set separately records architecture, Schema input contracts, NAS source inventories, grammar classifications, NAS mappings, CoreSyntax semantics, and formal proof goals. It does not yet present one coherent derivation path connecting them.
+Trace each protocol obligation to the source declaration, meaning, executable binding and acceptance evidence. The [engineering register](../../engineering/README.md) locates each owner.
 
 Earlier work proposed C1–C11 and began defining constructor semantics, composition, and T0–T8 proof goals. That order can make the eleven constructors appear to be fixed premises, with NAS rules subsequently fitted into them.
 
@@ -182,19 +182,7 @@ This is the boundary from protocol description to the generic engine.
 
 ### 6.1 Compiler responsibilities
 
-Load compilation must:
-
-1. Read the DescriptorSet, typed options, Registry, and version information.
-2. Preserve unknown option data and provenance, or reject when relevant information has been lost or cannot be classified.
-3. Establish stable identities for messages, fields, IEs, rules, and repeated instances.
-4. Check types, value domains, rule payloads, and reference targets.
-5. Resolve rule dependencies, direction, Scope, and fact availability.
-6. Lower source descriptions into normalized CoreSyntax.
-7. Check static constraints for boundaries, ownership, branch exclusivity, repeat progress, and resources.
-8. Preserve source locations, standard clauses, Schema versions, and rule IDs.
-9. Produce CoreSyntax IR, then instantiate Profile/message entries into a ProfilePlan; any stage failure returns a typed, source-locatable Load error.
-
-Load must not guess, discard unknown fields, silently apply defaults, or weaken conditions merely to succeed.
+For each requirement, record the declaration, first stage with enough evidence to decide it, normalized occurrence, plan binding and observable failure. Use [Compilation Design §§1–4](../schema/compilation-design.md#ld-v) for the ordered checks and [Semantic Contracts §2.6](../schema/semantic-contracts.md#artifact-bridge) for actual artifact fidelity. Loss of option bytes and rejection of a retained but unknown codec option have [different owning stages](../schema/compilation-design.md#source-rejection).
 
 ### 6.2 Source-item handling
 
@@ -227,26 +215,11 @@ A lowering must not merge distinct valid source semantics into one target behavi
 
 ## 7. Stage E: Derive and review generic CoreSyntax
 
-### 7.1 Candidate C1–C4, C6 and C10
+### 7.1 V1 coverage
 
-The current candidates are listed below. This is a review starting point, not an accepted sufficiency result.
+Use the [constructor matrix](grammar-coverage.md#support) to connect the original eleven needs to the retained six forms. The [reduction argument](../schema/semantic-contracts.md#minimal-core) gives the assumptions. A new case first tests composition under those assumptions. Reopen a frozen contract only through [#10](https://github.com/odango-chan/jiesheng-codec/issues/10).
 
-| Candidate | Constructor | Requirement area currently targeted |
-|---|---|---|
-| C1 | Primitive | Atomic bit/octet/value representation |
-| C2 | Sequence | Ordered composition and state threading |
-| C3 | BoundedRegion | Length, regions, and boundaries |
-| C4 | Choice | Branch selection and optional results |
-| C6 | Repeat | Lists, counts, and repetition |
-| C10 | Delegate | External structural delegation |
-
-See [the reduction criteria](../schema/semantic-contracts.md#minimal-core). C7 layout follows ordered composition. C8 becomes a typed call edge, C9 a C1 value type and C11 an entry C4. None survives as executable input.
-
-See [the structural audit](../schema/semantic-contracts.md#basis) for C5, active regions and the limits on exit checks. Presence remains a value distinction.
-
-Whether these constructs should be split, merged, parameterized, or extended must be decided from requirements and composition counterexamples.
-
-For example, cross-field consistency may be a zero-consumption assertion at a Sequence scope boundary rather than a new wire-layout constructor. An optional IE collection is not solved merely by naming Repeat and Dispatch: ordering, reordering, duplicates, unknown items, original-order retention, and projection into structured fields must also be specified.
+For example, a cross-field check may fit the Sequence exit. A collection of optional IEs still needs ordering, duplicates, unknown-item treatment, original-order retention and a projection. Test those behaviors independently.
 
 ### 7.2 Sufficiency questions
 
@@ -335,58 +308,19 @@ Only after ProfilePlan instantiation is defined should its execution behavior be
 
 Decode must not infer optional presence from remaining bytes. Encode must not infer wire omission from a default structured value. Unknown, absent, present-with-zero, unavailable facts, and malformed states remain distinct.
 
-## 10. Current NAS analysis baseline
+## 10. NAS evidence
 
-The pinned NAS Schema is recorded under `examples/NAS/`. Its source commit is `73b5a7cba27c92217933cec87d414cf408812888`, Schema 2.4.0, Registry v8 (833 rules), 58 messages, and 177 structurally complete IE definitions. DescriptorSet SHA-256:
+Use the [pinned source register](../../../examples/README.md) for input identity and the [NAS mapping](../../validation/nas/nas-schema-mapping.md) for the source census. The old digest in the mapping describes a historical DescriptorSet. The [vendored input](schema-contract.md) contains source files. Establish the generated artifact identity for the exact closure under review. Keep NAS and NEWNAS separate.
 
-`858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca`
+## 11. Reading the NAS mapping
 
-The current grammar inventory also records:
+Start with the [accepted scope](../../validation/README.md#phase3-review), then trace an occurrence to its source clause and [framing facts](../../validation/nas/nas-framing.md). For a TLV, verify tag width, length width, measured region, content and directional boundaries before applying the [composition matrix](grammar-coverage.md#composition). A successful mapping alone cannot certify runtime support.
 
-| Layer | Inventory | Interpretation |
-|---|---:|---|
-| Contract roots | 6 kinds | NAS Schema custom-option entry types, not six CoreSyntax constructors |
-| Messages | 58 | Protocol instances |
-| IE definitions | 177 | Reusable IE definitions |
-| Outer frames | 7 formats | Also grouped into five categories and nine legal combinations; outer wire structure |
-| Rules | 9 kinds, 833 definitions | Rule kinds and rule instances |
-| Layout | 9 declared step kinds | 905 recursive steps across 205 layouts; seven kinds observed |
-| CoreSyntax | 6 candidates, C5/C7/C8/C9/C11 retired | Sufficiency remains open |
-
-These counts span different layers and must not be added. They describe inventory scope. They do not show that every protocol clause has been reviewed or that all 833 rules are executable.
-
-Preserve the known limitations:
-
-- Rule readiness: EXECUTABLE 458, DELEGATED 114, SEMANTIC_ONLY 258, INCOMPLETE 3.
-- Three INCOMPLETE rules still need their protocol boundary/structure issues resolved.
-- The 258 SEMANTIC_ONLY external-context conditions are not resolved wire conditions.
-- Schema structural validation PASS=10017, FAIL=0, SKIP=73, PARTIAL=0 is structural Schema evidence only.
-- A complete NAS binary Decode/Encode Runtime has not been implemented.
-- rights_status remains review-required.
-
-[Grammar Coverage](grammar-coverage.md#support) owns the constructor matrix. Use [NAS Schema Mapping](../../validation/nas/nas-schema-mapping.md) for the pinned inventories and dispositions.
-
-## 11. How to read the current NAS mapping
-
-Existing mappings are **candidate lowering relations**, not sufficiency conclusions:
-
-| NAS source structure | Current generic candidate | Must still be validated |
-|---|---|---|
-| V/fixed-width fields | Primitive, with Sequence supplying the Cursor when ordered | Bit order, value domain, Presence, exact consumption |
-| TV/TLV/LV outer formats | Primitive + Sequence + BoundedRegion, composed per concrete format | Identifier/length ownership, units, prefix inclusion, tail policy |
-| ONE_OF_VARIANT | Choice | Selector source, branch exclusivity, unknown-branch policy |
-| CONDITIONAL / CONDITIONAL_BLOCK | C4 + Condition, possibly a scope-exit assertion | Fact source, direction, unknown dependency, cross-field consistency |
-| REPEATED_ELEMENT | Repeat, possibly composed with message edge/C4 | Ordering, reordering, duplicates, count/termination, unknown retention |
-| PLACEMENT evidence | C1–C4 and C6 | Activation conditions, bit ownership, shared octets, gaps, directional differences |
-| Nested messages/IEs | message edge + Scope | Parent boundary, referenced instance identity, recursive termination |
-| DELEGATED_STRUCTURE | C1 bytes or Delegate plus explicit boundary | Whether inner values are understood, error/resource contract, exact retention |
-| Message/IE identification and aliases | C4 | Key uniqueness, alias normalization, independent receive/send mapping |
-
-For example, TLV must not be permanently defined as a new generic constructor, nor should all TLVs be assumed to have identical semantics. For each concrete NAS format, verify identifier width, length width, measured region, IE content, boundaries, and directional behavior before choosing constructors and parameters.
+[Earlier counts, candidate mappings and alternatives](../../engineering/archive/32435381/derivation.md) retain their original scope.
 
 ## 12. Independent PFCP cross-validation
 
-PFCP is the second protocol sample, not an appendix to the NAS mapping.
+The [#8 assessment](../../engineering/profiles/pfcp/pfcp-schema-mapping.md#exit-review) covers selected reuse cases. Apply this method to new scope under [#47](https://github.com/odango-chan/jiesheng-codec/issues/47).
 
 Extract PFCP requirements independently from its applicable standards and Schema. Repeat the same traceability path:
 
@@ -463,35 +397,9 @@ This document is the sole owner of the end-to-end derivation workflow from proto
 This document does not copy the complete definitions or inventories owned by these documents. If its summary conflicts with an owner document, revise the owner first and then synchronize this document.
 
 
-## 15.1 Unified decision on design objects and Load stages
+## 15.1 Load trace
 
-### Three distinct objects
-
-The object definitions and invariants are owned by [semantic-contracts.md](../schema/semantic-contracts.md) §§2.4 and 3. This section uses the objects only to identify the derivation boundaries:
-
-| Object | Role in this workflow | Normative owner |
-|---|---|---|
-| CoreSyntax Grammar | Language accepted by lowering | [Semantic Contracts §3](../schema/semantic-contracts.md) |
-| CoreSyntax IR | Output of Schema-to-CoreSyntax lowering | [Semantic Contracts §2.4](../schema/semantic-contracts.md) |
-| ProfilePlan | Final Load result after instantiation and static checks | [Semantic Contracts §2.4](../schema/semantic-contracts.md) |
-
-Load is the only public loading operation. Its internal stages are Descriptor frontend, Source Contract validation, Schema-to-CoreSyntax-IR lowering, and IR-to-ProfilePlan instantiation. Public Load returns only Loaded(ProfilePlan) or a typed LoadError. IR may be exported for diagnostics, audit, and tests, but is not a second public API.
-
-### ProfilePlan granularity
-
-V1 loads one ProfilePlan for the selected Profile. The exact contents, shared-subplan rules, CallState isolation, DAG constraint, and recursive-Schema policy are normatively defined in [semantic-contracts.md](../schema/semantic-contracts.md) §2.4. The derivation workflow must bind every selected message entry and shared reference before Load succeeds.
-
-### Internal Load-stage contract
-
-| Stage | Input | Output | Example failure |
-|---|---|---|---|
-| Descriptor frontend | Raw DescriptorSet artifact | Descriptor Graph retaining unknown options and provenance | Unknown extension bytes are lost |
-| [Source Contract validation](../schema/compilation-design.md#source-rejection) | Descriptor Graph, Options, Registry, Profile | Validated SourceContract | Unknown codec subfield, unclassified option, type, version, provenance or source reference mismatch |
-| Lowering | Validated SourceContract | CoreSyntax IR | Cannot lower known semantics losslessly. Never discard them |
-| Instantiation and static checks | IR, Profile, Dispatch/shared structures | ProfilePlan | Plan entry-key collision, unbound plan edge, boundary or ownership conflict |
-| Load return | Result above | Loaded(ProfilePlan) or LoadError | Any stage failure returns no partially executable plan |
-
-Therefore Schema-to-CoreSyntax directly produces IR, not ProfilePlan. IR-to-ProfilePlan is a later internal Load stage. The public lifecycle remains Load/Decode/Encode only.
+Use [Semantic Contracts §2.4](../schema/semantic-contracts.md#plan-objects) for the Grammar, IR and ProfilePlan distinction. Link the requirement to the checked source, IR occurrence and selected plan entry. For rejection, cite the [first observable stage](../schema/compilation-design.md#source-rejection) and show that no partial plan escapes. Verify each use of a shared subplan separately.
 
 ## 15.2 Independent method for protocol-requirement extraction
 
@@ -519,15 +427,13 @@ An item may be both Defective and Generic gap, or Verified and Unsupported. A Ge
 
 ## 15.4 Scope and versioning of the Schema Language
 
-The Schema Language is a versioned description contract, not merely a collection of Protobuf files. It comprises at least a Protobuf Descriptor subset, typed Custom Options, Registry structure/reference rules, Profile declaration, provenance metadata, and compatibility rules. It must define allowed type/cardinality/oneof usage, Option types and defaults, Registry uniqueness and reference resolution, version compatibility, unknown-extension retention, static validation, and generated-artifact identity.
-
-A new protocol message or field that does not change description capability is a Schema Instance change. A reusable Option/Registry semantic change is a Schema Language/Contract change and must be versioned and reviewed. A new CoreSyntax constructor is a generic engine-language change with a higher acceptance bar. Do not collapse these into “add a Schema field.” Detailed source-input contracts remain owned by [Schema Contract](schema-contract.md).
+Classify the change under [Schema Contract §23](schema-contract.md#change-class). Record the affected instance, language rule or constructor and its compatibility impact. For a language change, attach the concrete counterexample or normative source correction to the [freeze ruling](https://github.com/odango-chan/jiesheng-codec/issues/10).
 
 ## 15.5 Independent role of NEWNAS
 
 NEWNAS is a second Schema-instance validation target. It neither replaces NAS nor serves as PFCP. It tests whether a different NAS-family description contract lowers into the same protocol-neutral CoreSyntax without NEWNAS-specific core branches.
 
-The pinned local input is examples/NEWNAS: source commit b29c833f08218cb7d8f8616739a103a0f014f582, Schema 2.2.0, NewNAS 6G UL/DL Cooperation Protocol v0.5, Registry v6 (496 shared registry rules, including eight NEWNAS-specific rules). It must be loaded separately from NAS Schema 2.4.0 / Registry v8. Never mix Options, common types, or registries. The check focuses on Source Contract adaptation and lowering generality. Do not assume semantic equivalence merely because both belong to a NAS family. Snapshot provenance and isolation are owned by examples/README.md.
+The pinned local input is examples/NEWNAS: source commit b29c833f08218cb7d8f8616739a103a0f014f582, Schema 2.2.0, NewNAS 6G UL/DL Cooperation Protocol v0.5, Registry v6 (496 shared registry rules, including eight NEWNAS-specific rules). It must be loaded separately from NAS Schema 2.4.0 / Registry v8. Never mix Options, common types, or registries. The check focuses on Source Contract adaptation and lowering generality. Do not assume semantic equivalence merely because both belong to a NAS family. Check the [local dependency repair](../../../examples/README.md) and [scoped result](../../validation/newnas/newnas-schema-mapping.md#phase3-exit) before reusing the upstream identity.
 
 ## 15.6 Bidirectional completeness checks
 

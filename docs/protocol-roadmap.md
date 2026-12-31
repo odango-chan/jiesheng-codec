@@ -1,9 +1,16 @@
 # Protocol Roadmap — NAS First, PFCP Second
 
-[English](protocol-roadmap.md) · [简体中文](protocol-roadmap.zh-CN.md)
+[Historical Chinese text](protocol-roadmap.zh-CN.md) · [Decision history](https://github.com/odango-chan/jiesheng-codec/blob/324353811ead75630206fa61f230cd9049f1f6ea/docs/protocol-roadmap.md)
 
-**Status:** design baseline, pending review  
-**Date:** 2026-12-28
+**Current scope.** [#10 A](https://github.com/odango-chan/jiesheng-codec/issues/10) froze Language V1 at [32435381](https://github.com/odango-chan/jiesheng-codec/commit/324353811ead75630206fa61f230cd9049f1f6ea). Batch B covers engineering readiness. Production implementation requires a separate Owner decision.
+
+| Target | Accepted evidence | Remaining scope |
+|---|---|---|
+| NAS and NEWNAS | [#7 mapping and declared support](validation/README.md#phase3-review) | Production execution and conformance beyond the reviewed cases |
+| PFCP | [#8 bounded reuse assessment](engineering/profiles/pfcp/pfcp-schema-mapping.md#exit-review) | [#47 full integration](https://github.com/odango-chan/jiesheng-codec/issues/47) |
+| NGAP | [#46 architectural assessment](engineering/profiles/ngap/architecture-assessment.md) | [#48 NGAP and PER](https://github.com/odango-chan/jiesheng-codec/issues/48) |
+
+The milestones below describe delivery criteria. Language acceptance alone does not close R3 or authorize R4.
 
 ## 1. Why this order
 
@@ -25,7 +32,7 @@ For every existing Schema option and rule kind, report source expressibility, no
 
 ### Representative design examples
 
-Choose examples from the existing real DescriptorSet after inventory. Use them to validate the complete design. These examples do not authorize implementation before the whole-design gate. They must include:
+Generate a DescriptorSet from the [pinned source closure](../examples/README.md) and record its identity before choosing examples. Use them to validate the complete design. These examples do not authorize implementation before the whole-design gate. They must include:
 - standards-derived field expectations independent of Go;
 - field-by-field Decode assertions, not only Decode→Encode;
 - Encode byte assertions;
@@ -43,7 +50,7 @@ A full inventory of 58 messages is adapter conformance, not 58 separate proofs o
 
 ## 3. PFCP phase
 
-Complete the PFCP preliminary inventory and reuse/gap analysis during the whole-design phase. Start PFCP adapter implementation only after the whole generic design is accepted and the NAS generic engine boundaries are stable.
+Reuse the #8 findings within their stated assumptions. Start PFCP adapter implementation only after the whole generic design is accepted and the NAS generic engine boundaries are stable.
 
 Independently identify PFCP version and normative clauses; inventory message headers/types, IE type/length framing, grouped/repeated/conditional IEs and vendor extensions; map fields to Protobuf values/custom metadata; identify reusable CoreSyntax constructs and genuine gaps; create PFCP golden vectors and independent field assertions.
 
@@ -69,10 +76,6 @@ NGAP, GTP, SBI, and other protocols are not delivery targets in this phase. They
 
 Each milestone closes with a reviewable artifact, exact commit, tests, known limitations, and a decision to proceed, revise, or block. Code compilation alone does not close a milestone.
 
-## 6. NAS Schema change-control rule
+## 6. NAS Schema change control
 
-The full NAS Schema already exists. The NAS roadmap is therefore a Schema-to-engine mapping and conformance task, not a new Schema authoring task.
-
-The local design baseline is `examples/NAS/`, copied from source commit 73b5a7cba27c92217933cec87d414cf408812888, Schema 2.4.0, Registry v8. Provenance and current limitations are recorded in `examples/README.md` and the Schema Contract.
-
-Do not modify the pinned local source snapshot while the generic design is being completed. First produce the complete mapping and gap report. If a Schema correction is necessary, propose it separately, justify the smallest possible change, and review an explicit snapshot refresh. A generic-engine design gap must not be disguised as a Schema gap.
+Apply the [source change policy](design/generic-codec/schema-contract.md#change-class) and [provenance register](../examples/README.md). Separate a source correction from a refresh of the pinned input. Reopen an accepted scope only on the evidence specified by its ruling. The [original roadmap](https://github.com/odango-chan/jiesheng-codec/blob/324353811ead75630206fa61f230cd9049f1f6ea/docs/protocol-roadmap.md) retains the earlier sequencing and change-control rationale.

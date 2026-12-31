@@ -1,7 +1,10 @@
 # Language V1 RC1 · Writing a Schema
 
+> **Language V1 · FROZEN** · [#10 A](https://github.com/odango-chan/jiesheng-codec/issues/10) · [32435381](https://github.com/odango-chan/jiesheng-codec/blob/324353811ead75630206fa61f230cd9049f1f6ea/docs/design/schema/language-design.md)  
+> Author declarations and extension meanings. The option numbers and RC1 artifact version stay fixed.
+
 <a id="language-v1-convergence"></a>
-**PROPOSED · #6.** Write proto3 values and attach typed options. A field number identifies a member. The bits on the wire follow the declaration and its framing rules. One descriptor closure describes one Profile. Load, Decode and Encode remain the public operations.
+Write proto3 values and attach typed options. A field number identifies a member. The bits on the wire follow the declaration and its framing rules. One descriptor closure describes one Profile. Load, Decode and Encode remain the public operations.
 
 ## Start with one byte
 
@@ -72,9 +75,9 @@ These four fields are consecutive lines in the generated AuthenticationRequest. 
 We compared two declarations for these same PB objects. Repeating width, length, source and condition ID on each field made edits local but introduced competing facts. Binding formats and typed definitions once also works for the nested mobile identity. Use the latter. A shared rule must expose its binding, expansion and diagnostics. The [common descriptor](../generic-codec/fixtures/layered/core/options.proto) stays available for explicit descriptions and the [protocol library](encoding-rules.md#library) supplies named combinations. The compiler consumes one unambiguous declaration for each fact.
 
 <a id="principles"></a>
-## Design principles · joint candidate
+## Design principles · decision history
 
-Owner directions Q1 B and Q2 B+C favor ASN.1 vocabulary alongside native PB and named types. Q3 B favors explicit imports and parent packages. Q4 prefers each standard's terms. Q5 minimizes caller input while preserving observable facts and authorized choices. Brevity and actual NAS authoring are reviewed with the Language on the same commit. Spelling and scope remain proposed pending Owner review.
+Owner directions Q1 B and Q2 B+C favor ASN.1 vocabulary alongside native PB and named types. Q3 B favors explicit imports and parent packages. Q4 prefers each standard's terms. Q5 minimizes caller input while preserving observable facts and authorized choices. The [freeze decision](https://github.com/odango-chan/jiesheng-codec/issues/10) covers the reviewed V1 scope. Route spelling improvements to [#34](https://github.com/odango-chan/jiesheng-codec/issues/34). Keep the original decision codes for traceability.
 
 | ID | Decision |
 |---|---|

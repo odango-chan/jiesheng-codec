@@ -2,9 +2,21 @@
 
 Use this table to select a task. Follow the owner for definitions, the decision record for rationale and the evidence for scope. The technical owners at their existing paths stay live while #38 and #44 are under review. Historical Chinese siblings are available for evidence review. They do not track changes.
 
+<a id="status"></a>
 ## Status and scope
 
-[Language V1](https://github.com/odango-chan/jiesheng-codec/issues/10) was accepted at [32435381](https://github.com/odango-chan/jiesheng-codec/commit/324353811ead75630206fa61f230cd9049f1f6ea) for batch A. The RC1 labels in source records describe their original review. Batch B and production authorization remain separate. [#7](https://github.com/odango-chan/jiesheng-codec/issues/7) covers the declared NAS and NEWNAS subsets. [#33](https://github.com/odango-chan/jiesheng-codec/pull/33) accepted a proof plan. Consult the ledger for the evidence behind each claim.
+**[Language V1 · FROZEN](https://github.com/odango-chan/jiesheng-codec/issues/10)** at [32435381](https://github.com/odango-chan/jiesheng-codec/commit/324353811ead75630206fa61f230cd9049f1f6ea) after independent review and Owner acceptance. Batch A covers declarations, types, encoding rules, CoreSyntax, semantic contracts and the abstract source-to-IR relation. Later edits do not move that baseline. RC1 is still the artifact identifier. Preserve original option numbers and review evidence.
+
+| Question | Decision to use |
+|---|---|
+| Is the whole engine ready? | **Batch B open.** [#9](https://github.com/odango-chan/jiesheng-codec/issues/9) and [#44](https://github.com/odango-chan/jiesheng-codec/pull/44) concern engineering design. Parser choice, physical layout, Rust behavior and Python delivery require their own evidence. No implementation authorization. |
+| What do the older labels mean? | The generic register mixes batch A rows marked RC1 PROPOSED with overall design status. For those seven language boundaries the pinned #10 A decision controls. A working draft on a different revision cannot expand it. |
+| Which protocols passed? | [#7, #8 and #46](../protocol-roadmap.md) accepted different scopes. Keep exclusions and delegated boundaries. |
+| What was proved? | [#33](https://github.com/odango-chan/jiesheng-codec/pull/33) accepted the plan. Follow the [ledger](../verification/formal/traceability/TRACEABILITY.md#assurance-map) for each proposition. The historic plan header describes the earlier review stage. |
+
+## Reading a change
+
+Use the owner column for the first read. Follow the evidence in the last column when a dependency is affected. For example, an unknown option that disappears during extraction and a retained but unclassified option belong to different stages. Check [the artifact bridge](../design/schema/semantic-contracts.md#artifact-bridge), [A-F3 rejection](../design/schema/compilation-design.md#source-rejection) and [the targeted witness](../design/generic-codec/grammar-coverage.md#review-cuts). An unrelated storage comparison can stay in the archive.
 
 ## Where to change a definition
 

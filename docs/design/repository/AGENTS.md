@@ -7,15 +7,9 @@
 
 Define repository ownership, package distribution, Python/Rust boundaries, build/test tooling, and CI. This area does not define Codec wire semantics and does not authorize production implementation.
 
-## Required reading
+## Reading scope
 
-1. Repository root `AGENTS.md`.
-2. `docs/AGENTS.md`.
-3. This directory's `README.md`.
-4. `repository-architecture.md`.
-5. `directory-ownership.md`.
-6. `docs/design/generic-codec/README.md` and `docs/design/schema/semantic-contracts.md`.
-7. `docs/engineering/validation/poc/README.md` and the POC evidence it links to.
+Read the root, docs and engineering instructions, the [engineering register](../../engineering/README.md) and [this register](README.md). For artifact location, migration, provenance or Git policy start with [Directory Ownership](directory-ownership.md). For APIs, build boundaries, bindings or distribution start with [Repository Architecture](repository-architecture.md). Read both when they interact. Follow affected consumers through the generic design, relevant semantic clauses and tests. Read [POC evidence](../../engineering/validation/poc/README.md) for claims about experiments or dependency isolation.
 
 ## Rules
 

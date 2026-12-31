@@ -90,23 +90,44 @@ def check_evidence():
         require((sheets / f"{index:02}.md").is_file(), f"worksheet {index}")
     print("Preserved 127 table blobs, 55 section blobs and 54 worksheets")
 
-    # Use the actual paths. Study numbers and variant letters are not unique keys.
-    guide = ARCHIVE.parent / "decisions/edition-sources.md"
 
-    def destinations(source):
-        text = source.read_text(encoding="utf-8")
-        for target in re.findall(r"\]\(([^\s)]+)\)", text):
-            if ":" not in target:
-                yield (source.parent / target.split("#")[0]).resolve()
+def check_consolidation(base):
+    """Scope of the #51 edit only. Future work follows its own review decision."""
+    derivation = "docs/design/generic-codec/derivation-and-instantiation.md"
+    original = git("show", f"{base}:{derivation}")
+    retained = (ARCHIVE / "32435381/derivation.md").read_text(encoding="utf-8")
+    cuts = re.findall(r"^\[Original lines (\d+)–(\d+)\].*?\n\n(.*?)(?=\n\n---\n\n|\Z)",
+                      retained, re.M | re.S)
+    require([(int(a), int(b)) for a, b, _ in cuts] ==
+            [(183, 197), (230, 249), (338, 385), (466, 494), (520, 524)], "derivation ranges")
+    for a, b, body in cuts:
+        old = "\n".join(original[int(a) - 1:int(b)])
+        require(strip_links(old) == strip_links(body), (derivation, a, b))
 
-    studies = {ROOT / row["extract"] for row in sections}
-    routed = Counter(path for path in destinations(guide) if path in studies)
-    require(studies == routed.keys(), ("unmapped studies", studies - routed.keys()))
-    require(all(n == 1 for n in routed.values()), "duplicate primary reading route")
-    used = {p for study in studies for p in destinations(study)}
-    missing = {ROOT / row["archive"] for row in tables} - used
-    require(not missing, ("unreferenced evidence", missing))
-    print("Edition routes include all 55 studies and reach all 127 data tables")
+    # Check explicit technical surfaces. This cannot prove equivalence of prose.
+    owners = (
+        "docs/design/schema/language-design.md",
+        "docs/design/schema/type-system.md",
+        "docs/design/schema/encoding-rules.md",
+        "docs/design/schema/compilation-design.md",
+        "docs/design/schema/semantic-contracts.md",
+        "docs/design/generic-codec/grammar-coverage.md",
+        "docs/design/generic-codec/schema-contract.md",
+    )
+    signals = (r"^(?:\||    ).+$", r"^```(?!mermaid)[^\n]*\n[\s\S]*?^```$",
+               r"`[^\n`]+`", r"A\d-(?:COMMON|NAS)-\d{3}")
+    for name in owners:
+        prior = "\n".join(git("show", f"{base}:{name}"))
+        current = Path(name).read_text(encoding="utf-8")
+        require("Language V1 · FROZEN" in current[:200] and
+                f"/blob/{base}/{name}" in current[:400], ("freeze scope", name))
+        for pattern in signals:
+            require(re.findall(pattern, prior, re.M) == re.findall(pattern, current, re.M),
+                    ("technical change", name, pattern))
+        anchors = r'<a id="([^"]+)"'
+        require(set(re.findall(anchors, prior)) <= set(re.findall(anchors, current)),
+                ("lost anchor", name))
+    print("Verified 5 archived derivation ranges and 7 language owners")
 
 
 def check_migration():
@@ -114,6 +135,7 @@ def check_migration():
     base = "324353811ead75630206fa61f230cd9049f1f6ea"
     reviews = {"38": "7f63ecfad013fb0c762dc9b3e0eb0693a5dc878a",
                "44": "c3403f21e6af73b58e01c4658f28d7b6fda24fda"}
+    check_consolidation(base)
     old = {row["path"]: row["blob"] for row in rows("32435381/files.tsv")}
     moved = {row["before"]: row["after"] for row in rows("32435381/moves.tsv")}
     require(len(old) == 292, "survey")
@@ -123,26 +145,6 @@ def check_migration():
     for row in rows("tables.tsv"):
         require(git("rev-parse", row["revision"] + ":" + row["source"]) == [row["blob"]],
                 row["archive"])
-
-    # Only the migration job compares to the old bilingual baseline.
-    # Ongoing engineering work has no translation synchronization requirement.
-    originals = {p for p in old if p.endswith(".zh-CN.md")}
-    pairs = list(rows("32435381/translations.tsv"))
-    require(len(pairs) == len(originals) == 39, "legacy pair inventory")
-    register = (ARCHIVE / "32435381/language-review.md").read_text(encoding="utf-8")
-    for row in pairs:
-        english = row["english_at_baseline"]
-        chinese = english.removesuffix(".md") + ".zh-CN.md"
-        originals.remove(chinese)
-        for src in (english, chinese):
-            require(src in old and f"/blob/{base}/{src})" in register, src)
-        # Reconstruct the expected link destinations after the moves.
-        saved = Path(moved.get(chinese, chinese)).read_text(encoding="utf-8")
-        original = "\n".join(git("show", f"{base}:{chinese}"))
-        require(strip_links(original) == strip_links(saved), ("translation text", chinese))
-        require(link_targets(original, chinese, moved) == link_targets(
-            saved, moved.get(chinese, chinese), {}), ("translation links", chinese))
-    print("Verified 39 original translation texts, link targets and 78 pinned sources")
 
     sources = {}
     for row in rows("sections.tsv"):
@@ -192,19 +194,6 @@ def project_links(tree):
             subprocess.run([sys.executable, "-I", str(Path(__file__).resolve())],
                            env=env, cwd=work, check=True)
         return Counter(map(tuple, json.loads(data)))
-
-
-def link_targets(text, source, moved):
-    targets = []
-    for value in re.findall(r"\]\(([^\s)]+)\)", text):
-        if ":" in value:
-            targets.append(value)
-            continue
-        path, _, anchor = value.partition("#")
-        target = Path(source).parent / path if path else Path(source)
-        name = target.resolve().relative_to(ROOT).as_posix()
-        targets.append((moved.get(name, name), anchor))
-    return targets
 
 
 def strip_links(text):

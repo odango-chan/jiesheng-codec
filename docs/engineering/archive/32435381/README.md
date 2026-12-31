@@ -41,3 +41,15 @@ The migration check compares exact multisets of unresolved source and target pai
 [Source pairs and difference review](language-review.md) · [Structural comparison](translations.tsv) covers all 39 English and Chinese Markdown pairs in the pre-split tree. It compares heading counts, ordered explicit anchor IDs, concatenated fenced examples and A-series COMMON/NAS identifiers. All pairwise anchor and claim sequences match. The workbook indexes have different heading counts. The Chinese index carries the full worksheet guide, including numbering disagreements. Retain it. Eight pairs have different fenced content, including localized diagrams, captions, language tags and the use of indentation versus fences.
 
 In Semantic Contracts the Chinese text has 43 fenced blocks and the English text has 31. Several additional blocks correspond to English indented definitions. For §8.1, retain the explicit quantification over all active reads, writes, typed references and lookups in the English source when preparing an edition. This survey cannot establish equivalence of prose or mathematical meaning. No original translation was discarded. Check both pinned texts for the affected scope before any future retirement.
+
+## Derivation history
+
+[Earlier derivation sections](derivation.md) preserve the compiler checklist, constructor candidates, NAS inventory and lowering hypotheses, object boundaries and change classes. The [active workflow](../../../design/generic-codec/derivation-and-instantiation.md) links the owners for these questions. The old counts and historical descriptor digest remain evidence for their original input.
+
+## Reading scope before and after consolidation
+
+A generic-design edit used to start with the four common instructions and registers, the generic instructions and register, and twelve more Markdown files (architecture, derivation, source, matrix, semantics, runtime, worked wire design, original review, NAS mapping, formal index, roadmap and example provenance). The six common files are the root and docs instructions, engineering instructions and register, and generic instructions and register.
+
+Counting complete UTF-8 files once gives 533,691 bytes across 18 files at [fbb5cae1](https://github.com/odango-chan/jiesheng-codec/commit/fbb5cae113cfb5f6dced18745459ae581859e95e) versus 48,651 bytes across six shared files in this review. This compares the common starting set only. Include task-specific owners, dependencies, evidence and fixtures as needed. The comparison excludes Schema inputs, tokenization, model behavior and elapsed time. The complete review still uses the full affected design.
+
+The migration check compares the five excerpts with their original lines and checks the seven language sources against the pinned revision for preserved tables, indented definitions, inline code, non-Mermaid fences, explicit anchors and A-series claim references. The compilation diagram distinguishes generation, Load and per-call execution. These checks do not establish equivalence of all technical prose.

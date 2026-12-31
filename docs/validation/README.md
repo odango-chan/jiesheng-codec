@@ -1,6 +1,6 @@
 # Protocol and Runtime Validation
 
-**Status:** VALIDATION PLAN · evidence maturity is tracked per target.
+**Accepted scopes.** [#7](#phase3-review) covers NAS and NEWNAS mappings, [#8](../engineering/profiles/pfcp/pfcp-schema-mapping.md#exit-review) covers PFCP reuse and [#46](../engineering/profiles/ngap/architecture-assessment.md) covers architectural feasibility. [#10 A](https://github.com/odango-chan/jiesheng-codec/issues/10) froze Language V1. Full protocol interoperability and batch B remain open.
 
 This directory records how concrete protocol instances and runtime behavior are checked against the generic design. It does not define generic Codec semantics and it is not the formal proof framework.
 
@@ -9,14 +9,14 @@ This directory records how concrete protocol instances and runtime behavior are 
 | NAS | Pinned Schema mapping, framing facts, rule readiness, protocol conformance evidence | [nas/](nas/README.md) |
 | NEWNAS | Independent Schema-contract and lowering/conformance check | [newnas/](newnas/README.md) · pinned snapshot and v0.5 RC1 candidate checked separately, single-message structure accepted |
 | PFCP | Independent second-protocol inventory and generic reuse/gap analysis | [pfcp/](../engineering/profiles/pfcp/README.md) · [#8 accepted in scope](../engineering/profiles/pfcp/pfcp-schema-mapping.md#exit-review) |
-| NGAP | ASN.1 and PER architecture challenge, no protocol integration | [#46 proposed architecture assessment](../engineering/profiles/ngap/architecture-assessment.md) |
+| NGAP | ASN.1 and PER architecture challenge, no protocol integration | [#46 accepted architecture assessment](../engineering/profiles/ngap/architecture-assessment.md) |
 | Runtime | Rust implementation tests, resource behavior, and performance evidence after implementation is authorized | [runtime/](../engineering/validation/runtime/README.md) · no production runtime yet |
 
 <a id="phase3-review"></a>
 
 ## Phase 3 · Final exit review
 
-[Issue #7](https://github.com/odango-chan/jiesheng-codec/issues/7) · [#39](https://github.com/odango-chan/jiesheng-codec/pull/39) · [dev a3561bf5](https://github.com/odango-chan/jiesheng-codec/commit/a3561bf5e01bfa77fcb71779a4722d547c0aeb0c) · **Accepted within scope. #7 is closed.** The five criteria below apply to the NAS and NEWNAS support lists. The lists preserve the recommendations at merge. Full conformance, independent #10 review and overall sign-off remain separate.
+[Issue #7](https://github.com/odango-chan/jiesheng-codec/issues/7) · [#39](https://github.com/odango-chan/jiesheng-codec/pull/39) · [dev a3561bf5](https://github.com/odango-chan/jiesheng-codec/commit/a3561bf5e01bfa77fcb71779a4722d547c0aeb0c) · **Accepted within scope. #7 is closed.** The five criteria below apply to the NAS and NEWNAS support lists. The lists preserve the recommendations at merge. Full conformance and overall engineering sign-off remain separate.
 
 | Original #7 criterion | Finding | Evidence and remaining action |
 |---|---|---|
@@ -34,15 +34,15 @@ This directory records how concrete protocol instances and runtime behavior are 
 
 **Review boundary.** Reuse the independently reviewed clauses and counterexamples in M–U1, #28 and #39. Complete only the missing links. This verdict excludes actual execution, delegate semantics and cross-message procedures. Revisit affected items only on version, binding or scope changes or a counterexample.
 
-**Before design sign-off.** #7 checks the design and representative witnesses for A5 admission and both A6 preservation steps. Guard availability, boundaries, error order, recovery, charging and failure atomicity need definite contracts. The 18,075 structural traces and 192,264 refusal thresholds in [NAS](nas/nas-schema-mapping.md#guarded-review) and [NEWNAS](newnas/newnas-schema-mapping.md#guarded-review) support only their projections. #8 PFCP started after acceptance of #7. [#10](https://github.com/odango-chan/jiesheng-codec/issues/10) separately decides language freeze and engineering readiness. Independent language review need not wait for all of #9. #10 must also review the NGAP architecture assessment in [#46](https://github.com/odango-chan/jiesheng-codec/issues/46). Language freeze requires independent ACCEPT and explicit Owner acceptance. Production implementation requires separate authorization.
+**Before design sign-off.** #7 checks the design and representative witnesses for A5 admission and both A6 preservation steps. Guard availability, boundaries, error order, recovery, charging and failure atomicity need definite contracts. The 18,075 structural traces and 192,264 refusal thresholds in [NAS](nas/nas-schema-mapping.md#guarded-review) and [NEWNAS](newnas/newnas-schema-mapping.md#guarded-review) support only their projections. Use the [protocol roadmap](../protocol-roadmap.md) for deferred work and the [engineering register](../engineering/README.md) for current authority.
 
 **Later acceptance.** Verify the selected parser, actual compilation and execution, recovery at arbitrary repetition and depth, rereads, delegate reservation and settlement, diagnostics, first error and every budget prefix during implementation. Track A7 Rust and A8 Python under #31. Verify peers, external value domains and procedures during interoperability testing. Revisit affected A4–A6 findings if evidence changes accepted bytes or outcomes.
 
 ## Boundary
 
 - Protocol input snapshots belong under `examples/`.
-- Protocol-specific validation plans, matrices, reports, extracted inventories, and schema/grammar analysis belong here. This includes the migrated NAS inventory under `docs/validation/nas/inventory/` and grammar records under `docs/validation/nas/grammar/`.
-- Generic constructor semantics belong under `docs/design/generic-codec/`.
+- Protocol-specific validation plans, matrices, reports, extracted inventories, and schema/grammar analysis belong here. The [NAS inventory](nas/inventory/README.md) links the [54 archived worksheets](../engineering/archive/nas-workbook/README.md). The [grammar evidence](nas/grammar/README.md) remains separate.
+- [Semantic Contracts](../design/schema/semantic-contracts.md) owns constructor behavior. The [matrix](../design/generic-codec/grammar-coverage.md#support) records coverage.
 - Mathematical proof goals and formal proof evidence belong under `docs/verification/formal/`. Protocol-specific NAS inventories and grammar mapping are validation inputs under `docs/validation/nas/`.
 
 A Schema structural check, a runtime test, and a formal proof are different evidence types. Never report one as another.

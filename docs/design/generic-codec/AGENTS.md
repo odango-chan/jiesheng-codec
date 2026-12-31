@@ -2,7 +2,7 @@
 
 **Applies to:** `docs/design/generic-codec/**`  
 **Artifact type:** English-only agent instructions. Engineering documents follow the single-source policy in `../../AGENTS.md`.  
-**Status:** working instructions for the design phase. This file does not declare the design accepted or frozen.
+**Status:** working instructions for the design phase. Language V1 is frozen within #10 A. Engineering readiness remains open.
 
 ## 1. Mission and project context
 
@@ -36,27 +36,19 @@ Rust implementation may begin only after all of the following are true:
 
 Until then, work only on design, examples, counterexamples, traceability, and review. Do not create Rust implementation slices or expand runtime code.
 
-## 3. Required reading
+## 3. Select the reading scope
 
-Before editing, read:
+Read the root, docs and engineering instructions, this file, the [engineering register](../../engineering/README.md) and the relevant row in [the generic register](README.md). Check the exact branch, HEAD, PR, decision and relevant CI evidence. Choose the owner and affected dependents before editing. Include the corresponding specialist instructions.
 
-1. Repository root `AGENTS.md`.
-2. `docs/AGENTS.md`.
-3. This directory's `README.md`.
-4. `architecture.md`.
-5. `derivation-and-instantiation.md`.
-6. `schema-contract.md`.
-7. `grammar-coverage.md`.
-8. `../schema/semantic-contracts.md`.
-9. `rust-runtime.md`.
-10. `wire-primitives-design.md`.
-11. `reviews/generic-design-review-2026-12-28.md`.
-12. `../../validation/nas/nas-schema-mapping.md`. Consult earlier translations when recovering evidence.
-13. `../../verification/formal/README.md` for proof-boundary alignment.
-14. `../../protocol-roadmap.md`.
-15. The pinned local Schema and provenance under `examples/`.
+| Task | Start with | Extend the review when |
+|---|---|---|
+| Authoring or type notation | Language or Type System and the relevant fixture | A change affects meaning, generated presence, selectors or lowering |
+| Framing, selection, admission or cost | The relevant Encoding Rules or Compilation section, the affected Semantic Contracts clauses and the matching composition row | A shared dependency, error prefix, recovery boundary or debit changes |
+| Protocol evidence | The affected mapping and its exact pinned input, clause and support decision | A premise, release, input closure, finding or supported domain changes |
+| Runtime or Python design | The affected runtime or repository owner and applicable abstract contract | A value, error, ownership boundary, resource cost or public observation changes |
+| Evidence or publication history | The decision and original section, counterexamples and associated tables | An alternative, source or disposition is missing or inconsistent |
 
-Also inspect the exact current branch, HEAD, PR, and relevant Issue/CI evidence. Do not rely on old conversation summaries as current repository state.
+Follow dependencies in both directions until all affected paths are covered. Include the relevant ledger rows and tests for any semantic impact. For a cross-cutting review or proposed reopening, read the full affected contracts together, including Semantic Contracts §§1–8 and 16. For overall acceptance use the complete §13 process, including architecture, derivation, inputs, all constructors, runtime, protocol evidence, prior findings and unresolved proof obligations. Keep the stage gate unchanged.
 
 ## 4. Design scope
 
@@ -260,7 +252,7 @@ Lean theorem completion is not required for this engineering design gate. Do not
 
 Treat finite expressibility, unambiguous composition, independent semantic contracts and deterministic compilation as the Language acceptance criteria. Use NAS/NEWNAS and PFCP evidence according to the approved scope. No requirement to eliminate every redundant occurrence constraint, SIZE, explicit bound, or duplicate declaration. Such authoring changes are non-blocking if a correct explicit expression already exists.
 
-At the end of the current audit round, consolidate findings by failure of expressibility, generic semantics/compilation, protocol-profile correctness, or authoring convenience. Preserve exact evidence and justified exclusions. Resolve in-scope correctness blockers before review. Defer purely textual simplification. Freeze only after the overall review and Owner decision. After freeze, reopen Language only for a demonstrated expressiveness gap or semantic counterexample.
+Classify new findings under the [root change rules](../../../AGENTS.md). Check the exact #10 A baseline and preserve the original evidence and exclusions. Route spelling-only changes to #34.
 
 Use A0–A8 as defined in `../../verification/formal/formal-verification.md` and preserve existing traceability IDs. Keep A1 requirements independent of A2–A3 source semantics. Apply Semantic Contracts §§5.4–5.5 at A4 before composing with A5–A8. Do not duplicate the Schema in a protocol model.
 
@@ -272,7 +264,7 @@ Use these states precisely:
 - `SPECIFIED`: contract is written but not yet accepted overall;
 - `REVIEWED`: review has been performed; findings may remain;
 - `ACCEPTED`: Owner accepts the design scope and contract;
-- `FROZEN`: complete design is accepted as the implementation baseline;
+- `FROZEN`: the named scope is fixed at an accepted revision. Always state the scope. Language freeze alone does not authorize implementation;
 - `IMPLEMENTED`: code exists;
 - `TESTED`: specified tests ran with recorded evidence;
 - `PROVED`: a stated theorem was checked under recorded assumptions.

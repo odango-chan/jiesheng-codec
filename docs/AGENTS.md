@@ -15,6 +15,10 @@ Applies to every file under `docs/**`. This file supplements the repository root
 - Do not create parallel copies, compatibility stubs, or moved notices unless an external link migration explicitly requires one. Update internal links instead.
 - Prefer repository-local copies for project schemas, examples, and historical artifacts. External project repositories may be cited for immutable provenance only; they must not be runtime, build, or reading dependencies when the source can be vendored. Normative standards remain external references.
 
+## Reading status
+
+Check the [engineering register](engineering/README.md) for scope before interpreting older status labels. The #10 A ruling applies to the seven listed language boundaries at its pinned revision. A chapter can also contain proposed engineering decisions and unproved claims. Use the original artifact identifier for fixture checks. Use the ledger for proof status. Read the corresponding archived text only for provenance or decisions affected by the task.
+
 ## Mandatory change protocol
 
 Before editing:

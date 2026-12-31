@@ -1,6 +1,9 @@
 # RC1 · From values to bits and back
 
-**PROPOSED.** [Parameter types](../generic-codec/fixtures/layered/core/options.proto) · [Abstract execution §§3–8](semantic-contracts.md#closure). All offsets are zero-based. Intervals exclude the right endpoint. Use checked unsigned 64-bit sizes and positions.
+> **Language V1 · FROZEN** · [#10 A](https://github.com/odango-chan/jiesheng-codec/issues/10) · [32435381](https://github.com/odango-chan/jiesheng-codec/blob/324353811ead75630206fa61f230cd9049f1f6ea/docs/design/schema/encoding-rules.md)  
+> The admitted encoding rules and their boundaries. The NGAP study establishes no PER support.
+
+[Parameter types](../generic-codec/fixtures/layered/core/options.proto) · [Abstract execution §§3–8](semantic-contracts.md#closure). All offsets are zero-based. Intervals exclude the right endpoint. Use checked unsigned 64-bit sizes and positions.
 
 ## Order and ownership
 
@@ -60,6 +63,6 @@ A PFCP grouped IE would use its own vocabulary and a bounded product or repetiti
 <a id="future-profiles"></a>
 ## Boundaries for future encoding rule families
 
-**PROPOSED · #46.** RC1 interprets only declared rule families. Preserve the version and rule identity of the [source contract](semantic-contracts.md#closure), typed selection evidence and bounded execution interfaces. Load must reject unsupported families. Never infer rules from value shape, protocol name or input contents, or fall back to another family at runtime. Shared plans must distinguish versions, rule parameters, occurrences and delegate contracts that affect behavior.
+**[Accepted assessment, #46](https://github.com/odango-chan/jiesheng-codec/issues/46).** RC1 interprets only declared rule families. Preserve the version and rule identity of the [source contract](semantic-contracts.md#closure), typed selection evidence and bounded execution interfaces. Load must reject unsupported families. Never infer rules from value shape, protocol name or input contents, or fall back to another family at runtime. Shared plans must distinguish versions, rule parameters, occurrences and delegate contracts that affect behavior.
 
 Current bit coordinates and C3 endpoints apply to contiguous input. An unaligned field implies no padding. A future rule requiring dynamic alignment or fragmentation must specify the alignment origin, padding ownership, length units, mapping from logical coordinates to physical intervals and stepwise charging. Fragments separated by control fields cannot be treated as one contiguous child interval. Verify measurement in each direction, failure locations, recovery and budget preservation under the versioned contract. This reservation adds no RC1 syntax, constructor or supported domain. See the [architecture counterexamples](../../engineering/profiles/ngap/architecture-assessment.md#cases).
