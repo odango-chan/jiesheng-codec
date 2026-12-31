@@ -52,12 +52,22 @@ def condition(owner, name):
     return b.expression
 
 
+def check_pair(owner, low, high, octet):
+    a, b = fact(owner, low), fact(owner, high)
+    assert [(m.bit_octet, m.bit_msb, m.bit_width) for m in (a, b)] == [
+        (octet, 4, 4), (octet, 8, 4)]
+
+
 def abba():
     # Independent TS 24.501 tables 8.2.1, 8.2.3, 8.2.25 and 9.11.3.10.
     sites = {"AuthenticationRequest": b"", "AuthenticationResult": b"\x38",
              "SecurityModeCommand": b"\x38"}
     assert uses("Abba") == {(m, "abba") for m in sites}
     assert rules[fact("Abba", "value").delegation_rule_id].delegated.boundary_known
+    check_pair("AuthenticationRequest", "ng_ksi", "spare_half_octet_2", 4)
+    key = fact("NasKeySetIdentifier", "nas_key_set_identifier")
+    tsc = fact("NasKeySetIdentifier", "tsc")
+    assert (key.bit_msb, key.bit_width, tsc.bit_msb, tsc.bit_width) == (3, 3, 4, 1)
     for owner, tag in sites.items():
         a = fact(owner, "abba")
         assert a.presence == (v8.NAS_IE_PRESENCE_OPTIONAL if tag else v8.NAS_IE_PRESENCE_MANDATORY)
@@ -90,6 +100,26 @@ def abba():
         assert received(tag + b"\x02\x00\x00") == (bytes(2), len(tag) + 3)
         assert received(tag + b"\x03\x00\x00\x00") == (bytes(3), len(tag) + 4)
         assert not field(owner, "abba").options.Extensions[rc.SEND]
+        if not tag:
+            # Shared octet to LV handoff, including raw spares. Bit projection only.
+            for raw in range(256):
+                packet = bytes([0x7e, 0, 0x56, raw, 2, 0, 1, 0x21])
+                at = fact(owner, "ng_ksi").bit_octet - 1
+                observed = packet[at]
+                views = ((observed >> (tsc.bit_msb-1)) & 1, observed & ((1 << key.bit_width)-1))
+                assert views == ((raw >> 3) & 1, raw % 8)
+                assert received(packet[at+1:]) == (b"\x00\x01", 3) and packet[at+4] == 0x21
+            # Only the procedure can impose the release-specific TX constant.
+            def measure(value):
+                if a.value_min_octets <= len(value) <= a.value_max_octets:
+                    return bytes([len(value)]) + value
+                return None
+            assert measure(b"\x00") is None and measure(bytes(256)) is None
+            assert measure(bytes(2)) == b"\x02\x00\x00"
+            for value in (b"\x00\x01", b"\x00\x00\x00"):
+                frame = measure(value)
+                assert frame != b"\x02\x00\x00" and received(frame) == (value, len(frame))
+            print("ABBA shared octet: 256 raw views, following LV and successor aligned.")
     print("ABBA 3 sites x 256 length octets, successor and short cuts matched."
           " Procedure-level send and EAP obligations excluded.")
 
@@ -105,7 +135,8 @@ def endpoint_delta():
     assert len(b"\x11abc") == 4 and b"@" not in b"abc"
     first = fact("FiveGsMobileIdentity", "supi_format")
     kind = fact("FiveGsMobileIdentity", "type_of_identity")
-    assert (first.bit_msb, first.bit_width, kind.bit_msb, kind.bit_width) == (7, 3, 3, 3)
+    assert (first.bit_octet, first.bit_msb, first.bit_width) == (1, 7, 3)
+    assert (kind.bit_octet, kind.bit_msb, kind.bit_width) == (1, 3, 3)
     accepted = {}
     for arm in ("suci_imsi", "suci_nai"):
         f = fact("SuciIdentity", arm)
@@ -175,7 +206,9 @@ def ce18():
     assert exact(masks) == {1, 4, 8} and coverage(masks, 5) == {1, 5}
     candidate = dict(masks, sd=masks["sd"] | {5})
     assert exact(candidate) == {1, 4, 5, 8}
-    assert max(coverage(candidate, 5)) > 4  # four remaining cannot borrow from the sibling
+    for remaining in (4, 5):
+        required = coverage(candidate, 5)
+        assert required.issubset(set(range(1, remaining+1))) == (remaining == 5)
     print("OPEN CE-18: four root uses, missing 2..4 at L=5. Candidate only adds L=5.")
 
 

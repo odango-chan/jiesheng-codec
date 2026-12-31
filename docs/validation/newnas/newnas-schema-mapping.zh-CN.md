@@ -1,16 +1,18 @@
 # NEWNAS · 输入闭包与有界映射
 
-**第三阶段 · #7 · 原始输入受阻，已测试导入见证。** 本文检查[独立的 2.2.0 / v6 快照](../../../examples/README.md)。下列 NewNAS v0.5 条款标号来自 Schema，尚不能独立支持 A1 或 A4。
+**第三阶段 · #7 · 同版依赖已修复，完整输入编译通过。** [独立快照](../../../examples/README.md)仍为 2.2.0 / v6。以下 NewNAS v0.5 条款标号来自 Schema。未取得独立协议原文，不能据此完成 A1 或 A4。
 
-## 复现输入缺陷
+## 输入缺陷与修复
 
-使用[固定摘要](../../../experiments/poc/phase3/pins.json)和[配套依赖](../../../experiments/poc/nas-rc1/requirements.txt)，在仓库根以全新 Python 3.14 进程运行 `python -B experiments/poc/phase3/check.py NEWNAS`。[首次失败记录](https://github.com/odango-chan/jiesheng-codec/actions/runs/52878337536/job/163700615783)。[上行](../../../examples/NEWNAS/schema/nas_newnas.proto#L56)和[下行](../../../examples/NEWNAS/schema/nas_newnas.proto#L185)的 EPD 均引用 ExtendedProtocolDiscriminator。[已导入文件](../../../examples/NEWNAS/schema/nas_5gmm_common.proto)没有定义该类型。两份源码的 Git 对象分别与 b29c833f 的[上游入口](https://github.com/odango-chan/ca-schemas/blob/b29c833f08218cb7d8f8616739a103a0f014f582/packages/ca/protocol/nas/v1/nas_newnas.proto)和[依赖](https://github.com/odango-chan/ca-schemas/blob/b29c833f08218cb7d8f8616739a103a0f014f582/packages/ca/protocol/nas/v1/nas_5gmm_common.proto)一致。[5GSM 文件](https://github.com/odango-chan/ca-schemas/blob/b29c833f08218cb7d8f8616739a103a0f014f582/packages/ca/protocol/nas/v1/nas_5gsm_common.proto)定义了该枚举，但快照未包含，入口也未导入。
+[首次失败](https://github.com/odango-chan/jiesheng-codec/actions/runs/52878337536/job/163700615783)时，上下行均缺少 ExtendedProtocolDiscriminator。固定提交 b29c833f 的[入口](https://github.com/odango-chan/ca-schemas/blob/b29c833f08218cb7d8f8616739a103a0f014f582/packages/ca/protocol/nas/v1/nas_newnas.proto)只导入了选项和 5GMM 公共类型。最初的临时枚举见证仅用于定位问题，描述符摘要为 `372d8d3d7e430bee6b98f7f223581501416885f8ff9b575b3cbd335a8c317b14`，覆盖 37 个选项。
 
-**Schema Defect → 在 Load 前拒绝。** 原始全集没有可用的描述符摘要、IR 或计划。[检查器](../../../experiments/poc/phase3/check.py)要求两处诊断同时出现且没有描述符输出。仅在临时副本中，用最小测试文件导入同版本的三个枚举值。全程不使用 v8 输入。快照维护者须评审同版完整依赖及直接导入，保留来源，并在获准修正后重新验证原始路径。只增加搜索路径无法导入符号。
+[修复](https://github.com/odango-chan/jiesheng-codec/commit/b92f1251f472c7076ba2f3325d2ba596f1c61323)按原始字节引入同一提交的[完整 5GSM 公共文件](../../../examples/NEWNAS/schema/nas_5gsm_common.proto)，[入口](../../../examples/NEWNAS/schema/nas_newnas.proto#L10)仅增加直接导入。未变更协议字段、规则或 v8 快照。使用[固定摘要](../../../experiments/poc/phase3/pins.json)和[配套依赖](../../../experiments/poc/nas-rc1/requirements.txt)，在仓库根以全新 Python 3.14 进程运行 `python -B experiments/poc/phase3/check.py NEWNAS`。
 
-## 仅适用于导入见证
+[检查器](../../../experiments/poc/phase3/check.py)仅在负控中移去该依赖和导入，核对原入口 SHA-256 及第 56、185 行同时失败且无描述符输出。正向检查直接编译仓库文件，核对直接依赖、枚举来源、两处字段类型和生成对象的 EPD 126 往返。[真实编译记录](https://github.com/odango-chan/jiesheng-codec/actions/runs/52879705877/job/163705141685)保留原始日志。
 
-libprotoc 35.1 / protobuf 7.37.1 生成的描述符 SHA-256 为 `372d8d3d7e430bee6b98f7f223581501416885f8ff9b575b3cbd335a8c317b14`，注册表选项序列化后的 SHA-256 为 `20d19036a647194d869f389f457012153315a22d8e9027d86b331c34fa49c85c`。相同的[选项检查](../nas/nas-schema-mapping.zh-CN.md#phase3-delta)保留 37 个宿主的 37 项载荷。496 个规则编号中有 8 个 NEWNAS 专属编号。其余 488 个属于共享清单，不在本见证范围内。入口源码的 8 个消息类型共定义 28 个字段。
+## 修复后的描述符
+
+libprotoc 35.1 / protobuf 7.37.1 下描述符 SHA-256 为 `29131f6a117f0821343d1287800e99e201964328c32f39e29bc46edb75d0985a`。注册表选项摘要保持 `20d19036a647194d869f389f457012153315a22d8e9027d86b331c34fa49c85c`。[选项检查](../nas/nas-schema-mapping.zh-CN.md#phase3-delta)保留 38 个宿主的 38 个选项。496 个规则编号中 8 个为 NEWNAS 专属，其余 488 个属于共享清单。入口源码的 8 个消息类型共 28 个字段。
 
 | SourceContract | CoreSyntax 与候选 ProfilePlan | 范围或反例 |
 |---|---|---|
@@ -21,4 +23,4 @@ libprotoc 35.1 / protobuf 7.37.1 生成的描述符 SHA-256 为 `372d8d3d7e430be
 
 长度检查使用相对 AP 值起点的半开八位组区间。两项长度为 7 和 8 时，载荷区间为 [10,11) 和 [21,23)。父区长度 22 时失败。L = 5 容不下固定正文。单项载荷在双字节外层长度下最多容纳 65,525 个八位组。此数仅表示容量。键 257 在本见证之外。
 
-Profile 评审者仍须独立核对 OI-01 至 OI-07（存在性、OS 编码、标志、重组、空载荷、未知 ID 和上限）、未知选择值、恢复和收发行为。编译评审者在接受计划前须核对全部嵌套引用、逆向覆盖、错误顺序和预算。测试文件和长度投影均不能证明可执行符合性。
+Profile 评审者仍须独立核对 OI-01 至 OI-07（存在性、OS 编码、标志、重组、空载荷、未知 ID 和上限）、未知选择值、恢复和收发行为。编译评审者在接受计划前须核对全部嵌套引用、逆向覆盖、错误顺序和预算。编译测试和长度投影均不能证明可执行符合性。
