@@ -107,6 +107,7 @@ Rust 设计不是形式化工作的下游文书。每种表示和操作都隐含
 | [物理表示](../generic-codec/rust-runtime.zh-CN.md#value-storage) | [存储精化](../../verification/formal/formal-verification.zh-CN.md#storage-proof)保留存在性、索引和已提交前缀 | 旧索引在回退后仍处于界内，却指向另一个实例 |
 | [位图与有序块](../generic-codec/rust-runtime.zh-CN.md#rank-layout) | [前缀计数与借用](../../verification/formal/formal-verification.zh-CN.md#rank-proof)保持分支身份及视图范围 | 缺失项误读后继，或切片跨越两个所有者 |
 | [私有构造](../generic-codec/rust-runtime.zh-CN.md#builder) | [压紧与回退](../../verification/formal/formal-verification.zh-CN.md#builder-proof)保持接受顺序与父状态 | 后缀搬移后，回退仍暴露旧子项 |
+| [字节所有权](../generic-codec/rust-runtime.zh-CN.md#payload) | [切片精化](../../verification/formal/formal-verification.zh-CN.md#payload-proof)在释放过程中保持投影字节 | 共用标签进入 PB 或导出视图比后备存储长寿 |
 | [可选采集](../../verification/formal/formal-verification.zh-CN.md#output-proof) | 消去采集后核心行为一致 | 展示预扣覆盖核心首错 |
 | Checked Arithmetic | 溢出不能改变接受的范围 | 长度乘法回绕 |
 | Transactional Writer | Encode 失败不暴露成功的部分输出 | 后续报错但返回部分字节 |

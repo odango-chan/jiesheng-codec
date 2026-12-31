@@ -737,6 +737,43 @@ Join [builder rows](value-builder-v8.csv) to [§6.4 rows](value-rank-v8.csv) on 
 
 An independent source-subtree calculation checked 19,171 type/probe states and 250,373 demand snapshots against the field walk. Counts and capacities agree with a single reservation for leaf and mask. The sums exclude the same costs as §6.4, including undo space, payloads and Python. They do not measure RSS, elapsed time, allocator calls on a target or the cost of a legal traffic mix.
 
+<a id="payload-cost"></a>
+### 6.6 Which byte fields can share input? · #44
+
+**Result.** No declaration alone licenses an unconditional loan. [§21](../../design/generic-codec/rust-runtime.md#payload) admits an occurrence only after checks. The [inventory](value-payload-v8.csv) matches 180 wire `bytes` declarations to [#28][ps-fields] by owner, tag, field and type. Exclude storage-only `UnknownInformationElement.value`. Count the one `string` declaration separately. The seven inputs and three V8 tables are unchanged between `c1702c10` and [#39 at 6fe9f1d2](https://github.com/odango-chan/jiesheng-codec/blob/6fe9f1d27d4e7a52eadb37670ff8e2b5e64b014d/docs/validation/nas/nas-schema-mapping.md#compilation-audit). Overlay its handoff decisions only. The walks cover every arm and one element per list, including unreachable shapes. [Proof scope](../../verification/formal/formal-verification.md#payload-proof).
+
+| Screen | Declarations | With delegate ID | Paths from 58 / 64 roots |
+|---|---:|---:|---:|
+| Check with nominal width | 78 | 40 | 229 / 237 |
+| Check with equal bounds at direct uses | 12 | 12 | 41 / 41 |
+| Check with further context | 83 | 50 | 384 / 389 |
+| Repack TV-1 | 3 | 3 | 4 / 4 |
+| Apply spare policy | 3 | 0 | 7 / 7 |
+| Exclude unknown width | 1 | 1 | 4 / 4 |
+| Total | 180 | 106 | 669 / 682 |
+
+**Width evidence.** Under `gate=check`, use `nominal_octets` first, then equal bounds at an actual parent use, else leave the size open. The 669 paths here count expanded byte occurrences. The 669-row [message field table](schema-fields-v8.csv) counts all message-level fields.
+
+- Of 66 octet-multiple `bit_width` fields, 47 spell out bit 8 and 15 more specify an octet with [default bit 8](../../../examples/NAS/nascodec/v1/nas_options.proto#L886). Four connection address fields have width only. None proves absolute alignment. Leave `FiveGsmCapability.spare_octets` to [spare handling](#pb-scalar-presence). The other 65 plus one equal octet range on the header MAC, six [registry widths](schema-rules-v8.csv), five TV-3 definitions and TimeDuration give 78. A nominal width is a pricing input, never permission to read beyond a short region.
+- `outer_uses` counts direct message uses of single-field wrappers. `outer_equal` counts matching lower and upper value octet bounds there, excluding TV-1. After nominal widths, 12 wrappers add 41 positions and 100 octets. Do not propagate a site's bound to an arbitrary entry. Never infer size from [numeric bounds](../../../examples/NAS/nascodec/v1/nas_options.proto#L959) or comments. An unpriced row can have a fixed length under a more specific layout.
+- Match all 106 byte references in the [123-row registry](delegated-structure-registry-v8.csv) by owner, field, rule and source line. Of these, 87 say `delegated` and 19 say `wire`. Two other byte arms under `ServiceLevelAaServerAddress` omit the source. Dispatch still controls selection. The `v8_evidence` column preserves the original rule classification. Apply [RC1 boundaries](https://github.com/odango-chan/jiesheng-codec/blob/6fe9f1d27d4e7a52eadb37670ff8e2b5e64b014d/docs/validation/nas/delegated-structure-inventory.md#a4-handoff) and [owner limits](https://github.com/odango-chan/jiesheng-codec/blob/6fe9f1d27d4e7a52eadb37670ff8e2b5e64b014d/docs/validation/nas/delegated-structure-inventory.md#owner-review) at each use. SOR needs the selected shape. [UnknownPacketFilterComponent](https://github.com/odango-chan/jiesheng-codec/blob/6fe9f1d27d4e7a52eadb37670ff8e2b5e64b014d/docs/validation/nas/incomplete-rule-impact-audit.md#a4-restricted) lacks a safe endpoint. Four structural visits imply no right to consume the remaining parent.
+
+**Counterexample.** At the IMEISV Request position, `E5` yields the normalized byte `05` for handoff. Reusing the raw octet would include the tag. For all four TV-1 positions enumerate 256 octets each. The expected tag matches 64 cases and differs in 960. Each match recomposes exactly from the tag and low nibble. On send only 64 of the 1,024 (position, byte) pairs fit four bits. These checks concern the local mapping only. A different tag may select another IE. Keep the received octet for authorized dumps and the projected byte for PB.
+
+#### Payload cost independent of slot capacity
+
+Join [2,448 rows](value-payload-probes-v8.csv) to [§6.5](#builder-cost) on `scope,root,probe`. The source walk and field-ledger walk agree. For sensitivity only assign each unpriced occurrence t bytes. Let B(t) = nominal_B + site_B + t × unpriced + repack. This prices the checked candidates and one normalized byte per TV-1. Omit spare, excluded and text visits, which have separate columns. t = 16 is an artificial workload, even where it violates a field bound. No row certifies a legal packet.
+
+| 58 messages | B(t) | B(16) | Per field / pool / pool after ideal loans |
+|---|---:|---:|---:|
+| S | 71 + 11t | 247 | 16 / 12 / 0 |
+| 0 | 681 + 144t | 2,985 | 279 / 45 / 4 |
+| L (last arm) | 613 + 168t | 3,301 | 282 / 47 / 4 |
+
+The last column sums nonempty payload allocations with exact reservations. Per field counts each occurrence. Pool counts one per nonempty result. Ideal loans assume every checked occurrence passes and the backing is already retained throughout. Only repacking uses the pool. Growth, slot storage, owner metadata, R, Detail, rendering, PB and allocator overhead are extra. For probe 0, borrowing saves at most 2,981 pool bytes under these assumptions. Pinning a separate 4,096-byte backing per nonempty root after all other owners leave would instead retain 45 × 4,096 + 4 = 184,324 bytes versus 2,985 copied. This comparison assumes distinct backings and equal lifetimes.
+
+**Python projection.** Under the same probe 0 and independent-copy assumption, direct PB export adds 279 field writes and 2,985 bytes copied, even with ideal Decode loans. A second full payload copy via temporaries raises cumulative export traffic to 5,970 bytes. With an owned Decode pool, direct export also totals 5,970 across both stages. A serialized bridge must account separately for framing and parsing. These are conditional copy counts, not measured object allocations or Python runtime guarantees.
+
 ## 7. Completion criteria
 
 This mapping is complete when:

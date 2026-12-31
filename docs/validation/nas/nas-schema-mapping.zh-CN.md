@@ -740,6 +740,43 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 
 独立的源声明子树计算以 19,171 个类型与探针状态、250,373 个需求快照复核字段遍历。叶结构和位图合并预留时，计数与容量一致。沿用第 6.4 节的排除项，含撤销空间、载荷与 Python。未实测 RSS、耗时、目标平台分配调用或合法流量分布下的成本。
 
+<a id="payload-cost"></a>
+### 6.6 哪些字节字段可共享输入 · #44
+
+**结论。** 单凭声明不能无条件借用。[第 21 节](../../design/generic-codec/rust-runtime.zh-CN.md#payload)仅在逐次检查后准入。[清单](value-payload-v8.csv)按所属类型、编号、字段与类型匹配 [#28][ps-fields] 的 180 个线缆 `bytes` 声明。排除仅供存储的 `UnknownInformationElement.value`。一个 `string` 声明另计。`c1702c10` 与 [#39 的 6fe9f1d2](https://github.com/odango-chan/jiesheng-codec/blob/6fe9f1d27d4e7a52eadb37670ff8e2b5e64b014d/docs/validation/nas/nas-schema-mapping.zh-CN.md#compilation-audit) 的七份输入和三份 V8 表相同。仅叠加其交接裁决。按全部分支与列表一项展开，含不可达结构。[证明范围](../../verification/formal/formal-verification.zh-CN.md#payload-proof)。
+
+| 筛查分组 | 声明 | 有委托 ID | 58 / 64 根路径 |
+|---|---:|---:|---:|
+| 按名义宽度核验 | 78 | 40 | 229 / 237 |
+| 按直接使用处相等的上下限核验 | 12 | 12 | 41 / 41 |
+| 另取上下文证据核验 | 83 | 50 | 384 / 389 |
+| 重排 TV-1 | 3 | 3 | 4 / 4 |
+| 适用备用内容策略 | 3 | 0 | 7 / 7 |
+| 排除宽度未知项 | 1 | 1 | 4 / 4 |
+| 合计 | 180 | 106 | 669 / 682 |
+
+**宽度证据。** 对 `gate=check` 先取 `nominal_octets`，再取实际父位置相等的上下限，其余留空。这里的 669 条路径是展开后的字节字段出现数。恰好同为 669 行的[消息字段表](schema-fields-v8.csv)统计全部消息层字段。
+
+- 66 个 `bit_width` 为八的倍数的字段中，47 个显式写第 8 位，另 15 个给出字节位置并使用[默认第 8 位](../../../examples/NAS/nascodec/v1/nas_options.proto#L886)。四个连接地址字段仅有宽度。均不证明绝对对齐。`FiveGsmCapability.spare_octets` 交给[备用内容策略](#pb-scalar-presence)。其余 65 个加上一个头部 MAC 等长八位组范围、六个[注册表宽度](schema-rules-v8.csv)、五个 TV-3 定义和 TimeDuration，共 78 个。名义宽度仅用于计价，不允许越过短区域读取。
+- `outer_uses` 统计单字段包装类型的消息层直接使用次数。`outer_equal` 统计其中值字节上下限相同的位置，排除 TV-1。扣除名义宽度后，12 个包装类型增加 41 个位置、100 字节。不得把使用点的界限推广到任意入口。不能从[数值上下限](../../../examples/NAS/nascodec/v1/nas_options.proto#L959)或注释推断尺寸。未计价项在更具体的布局中仍可能定长。
+- 在 [123 行委托清单](delegated-structure-registry-v8.csv)内按所属类型、字段、规则与源行匹配全部 106 个字节引用。其中 87 个标为 `delegated`，19 个标为 `wire`。另有 `ServiceLevelAaServerAddress` 的两个字节分支省略来源，仍由分派选择。`v8_evidence` 保留原始规则分类。逐位置应用 [RC1 边界](https://github.com/odango-chan/jiesheng-codec/blob/6fe9f1d27d4e7a52eadb37670ff8e2b5e64b014d/docs/validation/nas/delegated-structure-inventory.zh-CN.md#a4-handoff)与[委托方限制](https://github.com/odango-chan/jiesheng-codec/blob/6fe9f1d27d4e7a52eadb37670ff8e2b5e64b014d/docs/validation/nas/delegated-structure-inventory.zh-CN.md#owner-review)。SOR 需确定所选形状。[UnknownPacketFilterComponent](https://github.com/odango-chan/jiesheng-codec/blob/6fe9f1d27d4e7a52eadb37670ff8e2b5e64b014d/docs/validation/nas/incomplete-rule-impact-audit.zh-CN.md#a4-restricted) 缺少安全终点。四次结构访问均不能据此消费父区余量。
+
+**反例。** 在 IMEISV Request 位置，`E5` 交接为规范字节 `05`。复用原字节会带入标签。对四个 TV-1 位置各枚举 256 个字节。预期标签匹配 64 例，不匹配 960 例。每个匹配项均可由标签与低半字节准确复合。发送方向 1,024 对（位置，字节）中仅 64 对可用四位表示。此检查仅针对局部映射。其他标签可能选中别的 IE。获准的转储保留接收字节，PB 使用投影字节。
+
+#### 单独计算载荷成本
+
+按 `scope,root,probe` 将 [2,448 行](value-payload-probes-v8.csv)与[第 6.5 节](#builder-cost)连接。源声明与字段表两次遍历结果一致。仅为敏感性分析，每个未计价出现项假设 t 字节。B(t) = nominal_B + site_B + t × unpriced + repack。计入待核验候选和每个 TV-1 的一个规范字节。备用、排除和文本访问单列，未计入。t = 16 是人为负载，可能违反具体字段界限。任何一行都不证明报文合法。
+
+| 58 个消息 | B(t) | B(16) | 逐字段 / 合池 / 理想借用后合池 |
+|---|---:|---:|---:|
+| S | 71 + 11t | 247 | 16 / 12 / 0 |
+| 0 | 681 + 144t | 2,985 | 279 / 45 / 4 |
+| L（末分支） | 613 + 168t | 3,301 | 282 / 47 / 4 |
+
+末列在精确预留下合计非空载荷分配数。逐字段按出现项计，合池按有载荷的结果各计一次。理想借用假定全部待核验项通过且后备存储本来就全程留存，仅重排使用池。另计扩容、槽存储、所有者元数据、R、Detail、渲染、PB 和分配器开销。探针 0 在这些假设下至多节省 2,981 池字节。若其他所有者都已释放，每个有载荷的根仍固定独立的 4,096 字节后备分配，则留存 45 × 4,096 + 4 = 184,324 字节，复制仅需 2,985 字节。此比较假设分配互异且生命期相同。
+
+**Python 投影。** 沿用探针 0 与独立复制假设，即使 Decode 理想借用，直接导出 PB 仍增加 279 次字段写入和 2,985 字节复制。若经临时对象额外完整复制一次，导出累计流量增至 5,970 字节。若 Decode 使用自有池，再直接导出，两阶段合计也为 5,970 字节。序列化中转另计外框和解析。这些是有条件的复制次数，未实测对象分配，也不代表 Python 运行时保证。
+
 ## 7. 完成标准
 
 满足以下条件时，映射工作才算完成：

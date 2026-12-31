@@ -107,6 +107,7 @@ Rust design is a source of proof obligations: every representation and operation
 | [Physical representation](../generic-codec/rust-runtime.md#value-storage) | [Storage refinement](../../verification/formal/formal-verification.md#storage-proof) preserves presence, references and committed prefixes | A stale index remains in bounds after rollback but names another instance |
 | [Mask and ordered block](../generic-codec/rust-runtime.md#rank-layout) | [Rank and borrowing](../../verification/formal/formal-verification.md#rank-proof) preserve arm identity and view bounds | An absent member reads its successor or a slice crosses two owners |
 | [Private construction](../generic-codec/rust-runtime.md#builder) | [Compaction and rollback](../../verification/formal/formal-verification.md#builder-proof) preserve accepted order and parent state | A moved suffix exposes a stale child after rollback |
+| [Byte ownership](../generic-codec/rust-runtime.md#payload) | [Slice refinement](../../verification/formal/formal-verification.md#payload-proof) preserves projected bytes through release | A shared tag leaks into PB or an exported view outlives its backing |
 | [Optional capture](../../verification/formal/formal-verification.md#output-proof) | Erasure preserves core behavior | A display charge masks the first core error |
 | Checked arithmetic | Overflow cannot change accepted extent | Length multiplication wraps |
 | Transactional writer | Failed Encode exposes no successful partial output | Partial bytes returned after late error |

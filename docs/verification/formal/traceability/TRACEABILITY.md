@@ -11,6 +11,15 @@
 - A7-COMMON-004 / A7-COMMON-005 / A7-COMMON-010 / A7-COMMON-011 — [Demand](../../../validation/nas/value-builder-v8.csv). Cross 16 words with live scratch. Refuse growth, move the suffix, then fail an ancestor in separate trials. Check shifted siblings, pins, paid work and peak. / 暂存活跃时越过 16 字。分别试验扩容拒绝、后缀搬移及搬移后祖先失败。核对移位的邻项、所有者固定、已付工作量与峰值。
 - A8-COMMON-001 / A8-COMMON-002 / A8-COMMON-005 — Attempt to resolve a discarded position via JSON, dump or PB after release. Only committed values and authorized observations may survive. / 释放后尝试通过 JSON、转储或 PB 解析丢弃位置。仅已提交值和获准观察可保留。
 
+<a id="payload-cases"></a>
+## Payload ownership · 载荷所有权 · #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Design](../../../design/generic-codec/rust-runtime.md#payload) · [设计](../../../design/generic-codec/rust-runtime.zh-CN.md#payload) · [Proof](../formal-verification.md#payload-proof) · [义务](../formal-verification.zh-CN.md#payload-proof)
+
+- A4-COMMON-007 / A6-COMMON-009 / A7-COMMON-003 — [Inventory](../../../validation/nas/value-payload-v8.csv). Separate TV-1 projection from raw evidence. Reject a missing endpoint before taking a slice. / 区分 TV-1 投影与原始证据。缺少终点时不得取片。
+- A7-COMMON-004 / A7-COMMON-005 / A7-COMMON-010 / A7-COMMON-011 — [Probes](../../../validation/nas/value-payload-probes-v8.csv). Cross the owner split by one byte. Fail during detachment and parent rollback. Check pin counts, capacity overlap and released owners. / 跨越所有者分界一字节。在分离和父级回退时注入失败。核对固定计数、容量重叠与已释放所有者。
+- A8-COMMON-001 / A8-COMMON-002 / A8-COMMON-005 — Compare independent PB after release and hidden fragments across overlapping views. / 比较释放后独立 PB 与重叠视图中的隐藏片段。
+
 <a id="rank-cases"></a>
 ## Ordered blocks · 有序块 · #44
 

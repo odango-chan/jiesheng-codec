@@ -7,7 +7,7 @@
 **Status:** design baseline, pending review  
 **Date:** 2026-12-31
 
-[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Formatted Output and three protocol examples](#formatted-output)
+[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output)
 
 ## 1. Role and lifecycle
 
@@ -466,3 +466,28 @@ The joint candidate requests at least eight words on first nonzero demand and ma
 Checkpoint p, q, parent mask, insertion position, list count, changed older words and byte-owner, R and Detail marks. Before a fallible mutation, secure bounded undo space or keep the change private. On failure restore displaced words and parent metadata, discard new regions and release provisional pins. A failed allocation must leave the prior storage usable. After successful relocation roll back by logical offsets in the current storage. A failed ancestor also discards completed private descendants. Preserve authorized recovery evidence, consumed work and high-water marks. Physical growth grants no extra logical budget or cursor authority.
 
 Only root success publishes references. Nested access, effective JSON and Python PB export see the same committed ordinals under either strategy. A wire dump still follows occurrence evidence, including ignored items. Scratch offsets never enter those interfaces. A smaller builder does not eliminate PB allocations or payload copies.
+
+<a id="payload"></a>
+## 21. Who owns a byte value? · #44
+
+**Decision for review.** Use one bounded byte pool for owned payloads per result. Permit loans from one stable input backing under the conditions below. Keep the eight-byte slice of [§19](#rank-layout) and price the extra owner metadata separately. [NAS inventory and cost](../../validation/nas/nas-schema-mapping.md#payload-cost) · [Proof obligations](../../verification/formal/formal-verification.md#payload-proof).
+
+### 21.1 Admission at an occurrence
+
+1. Bind the plan, snapshot, occurrence and input owner. Resolve the selected branch, effective presence, delegate contract and exact consumed region inside the checked parent. Missing boundaries follow the existing rejection or recovery rule. Copying the parent remainder cannot repair a missing boundary.
+2. A loan requires one contiguous octet interval, absolute bit start and length divisible by eight, and an identity projection to X on the admitted domain. Require immutable backing through the last read and permission to retain it. A read-only handle alone cannot establish this if another writer exists. Freeze unstable input before validation or reject that input contract. Never validate one generation and copy another.
+3. Repack, concatenate or normalize into owned storage when required by the binding. Keep any required original observations in R. Ignored content has no X slice. Validate text separately. An effective empty value sets its membership or arm and uses the canonical empty pair (0,0) without pinning a source. Absence sets no bit.
+
+### 21.2 Addressing and lifetime
+
+Let I be the length of the authorized input window and O the initialized pool length. The input window may pin a much larger allocation. A nonempty pair (d,n) selects input when d < I and n ≤ I − d. Otherwise require d ≥ I, j = d − I ≤ O and n ≤ O − j. Resolve the corresponding owner before reading. Check arithmetic in a wider domain, including the window base, host limits and each 32-bit component. For this compact candidate require I + O ≤ 2³². If that bound cannot be maintained, choose all-owned addressing with I = 0 before publication if it fits, or follow the admitted resource failure path. Rebase every affected reference transactionally. Never reinterpret old offsets under a new split.
+
+For a self-contained result whose input would otherwise be released, prefer copying unless retaining the full backing is explicitly budgeted. For a scoped read or a backing already required by core evidence for the entire result lifetime, prefer eligible loans. Decide for all slices of the same owner together. Never use optional Detail to justify a core loan. No mandatory second Decode. An independent child that outlives its parent must either retain the complete dependency set within budget or detach by copying and rebinding before release.
+
+Track unique backing capacities over time. If an owner of capacity A would die at t₀ but a view survives until t₁, the extra retention is A over that interval, with cost A × (t₁ − t₀) in byte-time units. Compare this with the extra pool capacity and lifetime under copying. Price pins, pool slack, temporary overlap and growth separately. Logical work and error precedence remain those of the admitted plan.
+
+### 21.3 Consumers and rollback
+
+- **Rendering.** Value JSON can read committed slices directly. A dump needs authorized wire evidence. Wire fragments and X may share storage but have different coordinates and permissions. Check the visibility of overlapping parent, child and hex views before any emission. If a nested NAS payload in NGAP is reassembled, retain a fragment map for wire claims. A PFCP grouped IE does not grant access to all its children. Finish under the output limit before publishing a complete document.
+- **Python PB.** Prefer direct projection into a private generated object. Model an independent destination copy per nonempty byte field. Count an intermediate Python bytes object or PB serialization separately if the chosen binding needs one. After success the generated object must survive result release. A borrowed view, if offered separately, must pin its own dependencies. On import, stabilize the complete editable value and assertions across measurement and write. Neither later mutation nor release may change the encoded snapshot.
+- **Failure.** Extend [§20](#builder) with initialized byte marks and acquired owner references. Undo tentative references before releasing pins or truncating the pool. Keep separately committed recovery evidence valid. A failed formatter or PB export drops only its private state and added references. It cannot invalidate the committed result or release another consumer's owner.
