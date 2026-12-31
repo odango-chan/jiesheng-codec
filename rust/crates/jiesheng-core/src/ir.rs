@@ -55,6 +55,9 @@ pub enum RepeatTermination {
     CountPrefix {
         prefix_bits: u64,
     },
+    FixedCount {
+        count: u64,
+    },
     Marker {
         width_bits: u64,
         value: u64,

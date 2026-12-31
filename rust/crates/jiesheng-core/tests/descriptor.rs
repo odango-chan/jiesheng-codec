@@ -5011,7 +5011,7 @@ fn c6_repeated_scalar_rejects_unsupported_forms_at_load() {
             Code::UnsupportedRequiredConstruct,
         ),
         (
-            base.replace("COUNT: { PREFIX_BITS: 8 }", "COUNT: { FIXED: 2 }"),
+            base.replace("COUNT: { PREFIX_BITS: 8 }", "COUNT: { FIELD_REF: \"tail\" }"),
             Code::UnsupportedRequiredConstruct,
         ),
         (
@@ -5482,4 +5482,196 @@ fn c6_parent_marker_requires_a_matching_fixed_successor_at_load() {
             .unwrap_err();
         assert_eq!(error.code, expected);
     }
+}
+
+fn fixed_count_scalar_source() -> &'static str {
+    r#"syntax = "proto3";
+package prf;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prf.FixedCase" };
+message FixedCase {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 values = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF).COUNT.FIXED = 2];
+  uint32 tail = 2 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c6_fixed_count_repeated_scalar_decodes_and_encodes_exact_items() {
+    let (bytes, plan) = authoring_plan(fixed_count_scalar_source());
+    let message = plan.contract.message("prf.FixedCase").unwrap();
+    let (values, tail) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x11, 0x22, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::Repeated {
+            field: values,
+            items: vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()]
+        }))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::uint(8, 0x33).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 32);
+    assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    let error = decode_plan(&plan, &[0x11], limits).unwrap_err();
+    assert_eq!(error.code, Code::TruncatedInput);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 14);
+    assert_eq!(error.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()],
+        ),
+    );
+    input.insert(tail, Value::uint(8, 0x33).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x11, 0x22, 0x33]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 32);
+    assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    for items in [1usize, 3] {
+        let mut wrong = EncodeInput::new();
+        wrong.insert(
+            values,
+            Value::repeated(
+                values,
+                (0..items)
+                    .map(|value| Value::uint(8, value as u64).unwrap())
+                    .collect(),
+            ),
+        );
+        wrong.insert(tail, Value::uint(8, 0x33).unwrap());
+        let error = encode_plan(&plan, &wrong, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidStructuredValue);
+        assert_eq!(error.bit, Some(BitOffset(0)));
+        assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+    }
+}
+
+#[test]
+fn c6_fixed_count_rejects_bad_shapes_and_conflicting_max_at_load() {
+    let base = fixed_count_scalar_source();
+    let allowed = base.replace(
+        "(codec.SEQUENCE_OF).COUNT.FIXED = 2",
+        "(codec.SEQUENCE_OF) = { COUNT: { FIXED: 2 } MAX_PHYSICAL: 3 }",
+    );
+    let bytes = compile_authoring(&allowed);
+    PlanStore::default()
+        .load(
+            "allowed.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    let cases = [
+        (
+            base.replace("COUNT.FIXED = 2", "COUNT.FIXED = 0"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "(codec.SEQUENCE_OF).COUNT.FIXED = 2",
+                "(codec.SEQUENCE_OF) = { COUNT: { FIXED: 2 } MAX_PHYSICAL: 1 }",
+            ),
+            Code::ContradictoryOption,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}
+
+fn fixed_count_nested_source() -> &'static str {
+    r#"syntax = "proto3";
+package prn;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prn.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 header = 1 [(codec.BITS) = 8];
+  Inner inner = 2 [(codec.FRAME) = { FIXED: 16 UNIT: BITS }];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 xs = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF).COUNT.FIXED = 2];
+}
+"#
+}
+
+#[test]
+fn c6_fixed_count_list_inside_a_fixed_nested_body() {
+    let bytes = compile_authoring(fixed_count_nested_source());
+    let plan = PlanStore::default()
+        .load(
+            "fixed-nested.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    let outer = plan.contract.message("prn.Outer").unwrap();
+    let inner = plan.contract.message("prn.Inner").unwrap();
+    let (header, xs) = (outer.fields[0].id, inner.fields[0].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xAB, 0x11, 0x22], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(header),
+        Some(&Presence::Present(Value::uint(8, 0xAB).unwrap()))
+    );
+    assert_eq!(
+        fields.get(xs),
+        Some(&Presence::Present(Value::Repeated {
+            field: xs,
+            items: vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()]
+        }))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(header, Value::uint(8, 0xAB).unwrap());
+    input.insert(
+        xs,
+        Value::repeated(
+            xs,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0x11, 0x22]);
+    assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    let mut short = EncodeInput::new();
+    short.insert(header, Value::uint(8, 0xAB).unwrap());
+    short.insert(xs, Value::repeated(xs, vec![Value::uint(8, 0x11).unwrap()]));
+    let error = encode_plan(&plan, &short, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
 }

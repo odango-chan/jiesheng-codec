@@ -1292,7 +1292,10 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
         } => prefix_bits.checked_add(*region_bits),
         CheckedNode::SpanAssert { .. } | CheckedNode::ScalarSpanAssert { .. } => None,
         CheckedNode::InlineChoice(spec) => Some(spec.arm_width),
-        CheckedNode::RepeatedScalar(_) => None,
+        CheckedNode::RepeatedScalar(spec) => match spec.termination {
+            RepeatTermination::FixedCount { count } => count.checked_mul(spec.element.width),
+            _ => None,
+        },
         CheckedNode::TableChoice(_) => None,
         CheckedNode::GuardedScalar { .. } | CheckedNode::GuardedNode { .. } => None,
         CheckedNode::Sequence { children, .. } => {
@@ -3766,6 +3769,7 @@ fn lower_repeated_scalar(
     }
     let mut width = None;
     let mut count_prefix_bits = None;
+    let mut fixed_count = None;
     let mut marker_width_bits = None;
     let mut marker_value = None;
     let mut marker_parent = None;
@@ -3812,31 +3816,50 @@ fn lower_repeated_scalar(
                                 ));
                             };
                             for count_field in count_fields {
-                                if count_field.name != "PREFIX_BITS" {
-                                    return Err(plan_error(
-                                        artifact,
-                                        budget,
-                                        Phase::Lower,
-                                        Code::UnsupportedRequiredConstruct,
-                                        format!(
-                                            "{}.SEQUENCE_OF.COUNT.{}",
-                                            contract_field.full_name, count_field.name
-                                        ),
-                                    ));
+                                match count_field.name.as_str() {
+                                    "PREFIX_BITS" => {
+                                        let DecodedValue::Uint32(value) = count_field.value else {
+                                            return Err(plan_error(
+                                                artifact,
+                                                budget,
+                                                Phase::Lower,
+                                                Code::InvalidSource,
+                                                format!(
+                                                    "{}.SEQUENCE_OF.COUNT.PREFIX_BITS",
+                                                    contract_field.full_name
+                                                ),
+                                            ));
+                                        };
+                                        count_prefix_bits = Some(u64::from(value));
+                                    }
+                                    "FIXED" => {
+                                        let DecodedValue::Uint64(value) = count_field.value else {
+                                            return Err(plan_error(
+                                                artifact,
+                                                budget,
+                                                Phase::Lower,
+                                                Code::InvalidSource,
+                                                format!(
+                                                    "{}.SEQUENCE_OF.COUNT.FIXED",
+                                                    contract_field.full_name
+                                                ),
+                                            ));
+                                        };
+                                        fixed_count = Some(value);
+                                    }
+                                    other => {
+                                        return Err(plan_error(
+                                            artifact,
+                                            budget,
+                                            Phase::Lower,
+                                            Code::UnsupportedRequiredConstruct,
+                                            format!(
+                                                "{}.SEQUENCE_OF.COUNT.{other}",
+                                                contract_field.full_name
+                                            ),
+                                        ));
+                                    }
                                 }
-                                let DecodedValue::Uint32(value) = count_field.value else {
-                                    return Err(plan_error(
-                                        artifact,
-                                        budget,
-                                        Phase::Lower,
-                                        Code::InvalidSource,
-                                        format!(
-                                            "{}.SEQUENCE_OF.COUNT.PREFIX_BITS",
-                                            contract_field.full_name
-                                        ),
-                                    ));
-                                };
-                                count_prefix_bits = Some(u64::from(value));
                             }
                         }
                         "MARKER" => {
@@ -3972,20 +3995,20 @@ fn lower_repeated_scalar(
             contract_field.full_name.clone(),
         )
     })?;
-    let max_physical = max_physical.ok_or_else(|| {
-        plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            contract_field.full_name.clone(),
-        )
-    })?;
-    let termination = match (count_prefix_bits, marker_width_bits, marker_value, end) {
-        (Some(prefix_bits), None, None, None) if (1..=64).contains(&prefix_bits) => {
+    let termination = match (
+        count_prefix_bits,
+        fixed_count,
+        marker_width_bits,
+        marker_value,
+        end,
+    ) {
+        (Some(prefix_bits), None, None, None, None) if (1..=64).contains(&prefix_bits) => {
             RepeatTermination::CountPrefix { prefix_bits }
         }
-        (None, Some(width_bits), Some(value), None)
+        (None, Some(count), None, None, None) if count > 0 => {
+            RepeatTermination::FixedCount { count }
+        }
+        (None, None, Some(width_bits), Some(value), None)
             if (1..=64).contains(&width_bits)
                 && (width_bits == 64 || value < (1u64 << width_bits)) =>
         {
@@ -3995,7 +4018,7 @@ fn lower_repeated_scalar(
                 parent: marker_parent == Some(true),
             }
         }
-        (None, None, None, Some(true)) => RepeatTermination::End,
+        (None, None, None, None, Some(true)) => RepeatTermination::End,
         _ => {
             return Err(plan_error(
                 artifact,
@@ -4005,6 +4028,30 @@ fn lower_repeated_scalar(
                 contract_field.full_name.clone(),
             ));
         }
+    };
+    let max_physical = match termination {
+        RepeatTermination::FixedCount { count } => match max_physical {
+            Some(max) if max < count => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::ContradictoryOption,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            Some(max) => max,
+            None => count,
+        },
+        _ => max_physical.ok_or_else(|| {
+            plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            )
+        })?,
     };
     if width == 0 || width > 64 {
         return Err(plan_error(
