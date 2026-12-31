@@ -3452,7 +3452,9 @@ fn flatten_guard_tree(tree: ParsedCheckExpr) -> Option<GuardExpr> {
         ExitCheckOp::Or(tests) => Some(GuardExpr::Or(tests)),
         ExitCheckOp::And(tests) => Some(GuardExpr::And(tests)),
         ExitCheckOp::Not(test) => Some(GuardExpr::Not(test)),
-        ExitCheckOp::AtMostOne(_) => None,
+        ExitCheckOp::AtMostOne(_)
+        | ExitCheckOp::FollowedBy { .. }
+        | ExitCheckOp::AdjacentPairs { .. } => None,
     }
 }
 
@@ -3462,6 +3464,7 @@ fn lower_checks(
     contract_message: &ContractMessage,
     values: &[&DecodedValue],
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+    repeated_fields: &BTreeMap<String, RepeatedScalarSpec>,
 ) -> Result<Vec<ExitCheck>, DescriptorError> {
     let mut checks = Vec::new();
     let mut ids: Vec<String> = Vec::new();
@@ -3481,6 +3484,9 @@ fn lower_checks(
         let mut kind = 0i32;
         let mut test = None;
         let mut slots = Vec::new();
+        let mut a_value = None;
+        let mut b_value = None;
+        let mut physical = None;
         for field in fields {
             match field.name.as_str() {
                 "ID" => match &field.value {
@@ -3554,15 +3560,42 @@ fn lower_checks(
                         ));
                     }
                 },
-                "A" | "B" | "PHYSICAL" => {
-                    return Err(plan_error(
-                        artifact,
-                        budget,
-                        Phase::Lower,
-                        Code::UnsupportedRequiredConstruct,
-                        contract_message.full_name.clone(),
-                    ));
-                }
+                "A" => match field.value {
+                    DecodedValue::Uint64(value) => a_value = Some(value),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            contract_message.full_name.clone(),
+                        ));
+                    }
+                },
+                "B" => match field.value {
+                    DecodedValue::Uint64(value) => b_value = Some(value),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            contract_message.full_name.clone(),
+                        ));
+                    }
+                },
+                "PHYSICAL" => match field.value {
+                    DecodedValue::Bool(value) => physical = Some(value),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            contract_message.full_name.clone(),
+                        ));
+                    }
+                },
                 other => {
                     return Err(plan_error(
                         artifact,
@@ -3574,7 +3607,7 @@ fn lower_checks(
                 }
             }
         }
-        if kind != 0 && kind != 1 {
+        if !(0..=3).contains(&kind) {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -3605,7 +3638,8 @@ fn lower_checks(
         let path = format!("{}.CHECK[{id}]", contract_message.full_name);
         let op = match kind {
             0 => {
-                if !slots.is_empty() {
+                if a_value.is_some() || b_value.is_some() || physical.is_some() || !slots.is_empty()
+                {
                     return Err(plan_error(
                         artifact,
                         budget,
@@ -3636,7 +3670,12 @@ fn lower_checks(
                 })?
             }
             1 => {
-                if test.is_some() || slots.len() < 2 {
+                if a_value.is_some()
+                    || b_value.is_some()
+                    || physical.is_some()
+                    || test.is_some()
+                    || slots.len() < 2
+                {
                     return Err(plan_error(
                         artifact,
                         budget,
@@ -3672,6 +3711,75 @@ fn lower_checks(
                     fields.push(field.id);
                 }
                 ExitCheckOp::AtMostOne(fields)
+            }
+            2 | 3 => {
+                if test.is_some() || slots.len() != 1 {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        path,
+                    ));
+                }
+                let (Some(a), Some(b)) = (a_value, b_value) else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        path,
+                    ));
+                };
+                if a == b {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        path,
+                    ));
+                }
+                let Some(repeated) = repeated_fields.get(&slots[0]) else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        path,
+                    ));
+                };
+                let width = repeated.element.width;
+                if width == 0
+                    || width > 64
+                    || repeated.element.primitive != PrimitiveType::Unsigned
+                    || (width < 64 && (a >= (1u64 << width) || b >= (1u64 << width)))
+                {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        path,
+                    ));
+                }
+                if kind == 3 {
+                    ExitCheckOp::FollowedBy {
+                        list: repeated.field,
+                        width,
+                        a,
+                        b,
+                        physical: physical.unwrap_or(false),
+                    }
+                } else {
+                    ExitCheckOp::AdjacentPairs {
+                        list: repeated.field,
+                        width,
+                        a,
+                        b,
+                        physical: physical.unwrap_or(false),
+                    }
+                }
             }
             _ => {
                 return Err(plan_error(
@@ -4718,12 +4826,22 @@ fn lower_sequence(
             ));
         }
     }
+    let mut repeated_fields = BTreeMap::new();
+    for child in &children {
+        if let CheckedNode::RepeatedScalar(repeated) = child {
+            repeated_fields.insert(
+                short_field_name(&repeated.name).to_string(),
+                repeated.clone(),
+            );
+        }
+    }
     let checks = lower_checks(
         artifact,
         budget,
         contract_message,
         &check_values,
         &scalar_fields,
+        &repeated_fields,
     )?;
     Ok(CheckedNode::Sequence {
         children,

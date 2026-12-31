@@ -171,6 +171,20 @@ pub enum ExitCheckOp {
     And(Vec<CheckTest>),
     Not(CheckTest),
     AtMostOne(Vec<crate::value::FieldId>),
+    FollowedBy {
+        list: crate::value::FieldId,
+        width: u64,
+        a: u64,
+        b: u64,
+        physical: bool,
+    },
+    AdjacentPairs {
+        list: crate::value::FieldId,
+        width: u64,
+        a: u64,
+        b: u64,
+        physical: bool,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

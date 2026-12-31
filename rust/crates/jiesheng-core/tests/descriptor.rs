@@ -6070,3 +6070,197 @@ fn c6_size_bounds_marker_and_end_lists_after_termination() {
     assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 23);
     assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 2);
 }
+
+fn followed_by_list_source() -> &'static str {
+    r#"syntax = "proto3";
+package pord;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pord.Ordered" };
+message Ordered {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "follow" KIND: FOLLOWED_BY SLOT: "xs" A: 1 B: 2 };
+  repeated uint32 xs = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4
+  }];
+}
+"#
+}
+
+fn adjacent_pair_list_source() -> &'static str {
+    r#"syntax = "proto3";
+package pord;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pord.Ordered" };
+message Ordered {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = {
+    ID: "adjacent" KIND: ADJACENT_PAIRS SLOT: "xs" A: 1 B: 2 PHYSICAL: true
+  };
+  repeated uint32 xs = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4
+  }];
+}
+"#
+}
+
+#[test]
+fn c2_followed_by_and_adjacent_pairs_check_repeated_scalar_keys() {
+    let (bytes, plan) = authoring_plan(followed_by_list_source());
+    let message = plan.contract.message("pord.Ordered").unwrap();
+    let values = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x03, 0x01, 0x02, 0x02], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::Repeated {
+            field: values,
+            items: vec![
+                Value::uint(8, 1).unwrap(),
+                Value::uint(8, 2).unwrap(),
+                Value::uint(8, 2).unwrap()
+            ]
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 44);
+
+    let error = decode_plan(&plan, &[0x02, 0x01, 0x03], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 34);
+    assert_eq!(error.path, "pord.Ordered.CHECK[follow]");
+
+    let error = decode_plan(&plan, &[0x02, 0x02, 0x01], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 34);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![
+                Value::uint(8, 1).unwrap(),
+                Value::uint(8, 2).unwrap(),
+                Value::uint(8, 2).unwrap(),
+            ],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x01, 0x02, 0x02]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 44);
+
+    let mut bad = EncodeInput::new();
+    bad.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 1).unwrap(), Value::uint(8, 3).unwrap()],
+        ),
+    );
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 34);
+
+    let (bytes, plan) = authoring_plan(adjacent_pair_list_source());
+    let message = plan.contract.message("pord.Ordered").unwrap();
+    let values = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x04, 0x01, 0x02, 0x01, 0x02], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(40));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::Repeated {
+            field: values,
+            items: [1u64, 2, 1, 2]
+                .into_iter()
+                .map(|value| Value::uint(8, value).unwrap())
+                .collect()
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 54);
+
+    let error = decode_plan(&plan, &[0x02, 0x02, 0x01], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 33);
+    assert_eq!(error.path, "pord.Ordered.CHECK[adjacent]");
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![
+                Value::uint(8, 1).unwrap(),
+                Value::uint(8, 2).unwrap(),
+                Value::uint(8, 1).unwrap(),
+                Value::uint(8, 2).unwrap(),
+            ],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x04, 0x01, 0x02, 0x01, 0x02]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 54);
+}
+
+#[test]
+fn c2_ordered_list_checks_reject_bad_shapes_at_load() {
+    let base = followed_by_list_source();
+    let cases = [
+        (
+            base.replace(" SLOT: \"xs\"", " SLOT: \"xs\" SLOT: \"xs\""),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(" A: 1 B: 2", " B: 2"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(" A: 1 B: 2", " A: 1"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(" A: 1 B: 2", " A: 2 B: 2"),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace(" A: 1 B: 2", " A: 256 B: 2"),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace(" SLOT: \"xs\"", " SLOT: \"missing\""),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "SLOT: \"xs\" A: 1 B: 2",
+                "SLOT: \"xs\" A: 1 B: 2 TEST_EXPR: { OP: EQ ARG: { U: 1 } ARG: { U: 2 } }",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}

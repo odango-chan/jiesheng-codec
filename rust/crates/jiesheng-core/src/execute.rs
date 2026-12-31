@@ -389,6 +389,86 @@ fn encode_check_operand(operand: &CheckOperand, values: &BTreeMap<FieldId, Value
     }
 }
 
+fn decode_repeated_items(field: FieldId, fields: &FieldMap) -> Option<&[Value]> {
+    match fields.get(field) {
+        Some(Presence::Present(Value::Repeated {
+            field: actual,
+            items,
+        })) if *actual == field => Some(items.as_slice()),
+        _ => None,
+    }
+}
+
+fn encode_repeated_items(field: FieldId, values: &BTreeMap<FieldId, Value>) -> Option<&[Value]> {
+    match values.get(&field) {
+        Some(Value::Repeated {
+            field: actual,
+            items,
+        }) if *actual == field => Some(items.as_slice()),
+        _ => None,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn check_ordered_keys<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    site: EventSite<'p>,
+    items: Option<&[Value]>,
+    width: u64,
+    a: u64,
+    b: u64,
+    adjacent: bool,
+    _physical: bool,
+    bit: BitOffset,
+) -> Result<(), ExecError> {
+    if let Err(diagnostic) = call.charge_steps(site, 1) {
+        let budget = call.budget();
+        return Err(exec_error(&diagnostic, budget));
+    }
+    let Some(items) = items else {
+        return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
+    };
+    let mut pending = false;
+    for item in items {
+        if let Err(diagnostic) = call.charge_steps(site, 1) {
+            let budget = call.budget();
+            return Err(exec_error(&diagnostic, budget));
+        }
+        let key = match item {
+            Value::UInt {
+                width: actual,
+                value,
+            } if u64::from(*actual) == width => *value,
+            _ => return Err(fail(call, &site, Code::InvalidConditionState, Some(bit))),
+        };
+        if adjacent {
+            if pending {
+                if key == b {
+                    pending = false;
+                } else {
+                    return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
+                }
+            } else if key == b {
+                return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
+            } else if key == a {
+                pending = true;
+            }
+        } else if pending {
+            if key == b {
+                pending = false;
+            } else {
+                return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
+            }
+        } else if key == a {
+            pending = true;
+        }
+    }
+    if pending {
+        return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
+    }
+    Ok(())
+}
+
 fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'p> {
     match &plan.nodes[node.0 as usize] {
         PlanNode::Primitive(spec) => field_site(plan, spec, event),
@@ -1738,6 +1818,27 @@ fn decode_node<'p, 'root>(
                                 Some(call.cursor_pos()),
                             ));
                         }
+                    }
+                    ExitCheckOp::FollowedBy {
+                        list,
+                        width,
+                        a,
+                        b,
+                        physical,
+                    }
+                    | ExitCheckOp::AdjacentPairs {
+                        list,
+                        width,
+                        a,
+                        b,
+                        physical,
+                    } => {
+                        let adjacent = matches!(&check.op, ExitCheckOp::AdjacentPairs { .. });
+                        let items = decode_repeated_items(*list, fields);
+                        let bit = call.cursor_pos();
+                        check_ordered_keys(
+                            call, site, items, *width, *a, *b, adjacent, *physical, bit,
+                        )?;
                     }
                 }
             }
@@ -3375,6 +3476,27 @@ fn encode_node<'p, 'root>(
                                 Some(BitOffset(*offset)),
                             ));
                         }
+                    }
+                    ExitCheckOp::FollowedBy {
+                        list,
+                        width,
+                        a,
+                        b,
+                        physical,
+                    }
+                    | ExitCheckOp::AdjacentPairs {
+                        list,
+                        width,
+                        a,
+                        b,
+                        physical,
+                    } => {
+                        let adjacent = matches!(&check.op, ExitCheckOp::AdjacentPairs { .. });
+                        let items = encode_repeated_items(*list, values);
+                        let bit = BitOffset(*offset);
+                        check_ordered_keys(
+                            call, site, items, *width, *a, *b, adjacent, *physical, bit,
+                        )?;
                     }
                 }
             }
