@@ -6,8 +6,12 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings"]
-REQUIRED = {"Spellings.explicit_witness", "Spellings.spelling_exact", "Spellings.duplicate_width",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve"]
+REQUIRED = {"Reserve.released", "Reserve.cumulative", "Reserve.attained", "Reserve.reconciled", "Reserve.precise", "Reserve.conservative",
+            "Mapped.sender", "Mapped.receiver", "Mapped.mapped_controls",
+            "Headers.select_exact", "Headers.legal_spelling", "Headers.message_controls",
+            "Projection.values", "Projection.original_index", "Projection.gaps",
+            "Spellings.explicit_witness", "Spellings.spelling_exact", "Spellings.duplicate_width",
             "Exhaustion.exact_end", "Exhaustion.no_retry", "Exhaustion.decrease",
             "Forward.delivered", "Forward.singleton", "Forward.refused", "Forward.controls",
             "Recovery.no_permission", "Recovery.denial", "Recovery.skipped_frame",
