@@ -1,0 +1,88 @@
+# Rust first-version overnight handover · candidate
+
+**CANDIDATE · NOT ACCEPTED · WORK REMAINS.** This is the consolidated handover required by [#65](https://github.com/odango-chan/jiesheng-codec/issues/65) section 17. It is not an Owner acceptance, independent review, freeze, release or proof record.
+
+## 1. Branch, HEAD and PR
+
+- Working branch: `impl/rust-engine-overnight-20261231`; Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66), target `dev`.
+- Incremental base: #64 candidate `1dd5e8d4a7a327f9f699b82cb2aeab8ce3aeaf73` (not merged; original #64 branch untouched). Batch 01a baseline `2cc21151ca1c4a61e782c46a3de3f6b679d165e1`; frozen design `eb844ace93828a60fc0056adf5e7bd30dcb2baea`; Language V1 `324353811ead75630206fa61f230cd9049f1f6ea`.
+- Code HEAD at this handover: `40de10a`; the records and this handover commit separately.
+- No merge, release, tag, permission change, Python delivery or modification of `main`, `dev`, #56, #64 or frozen design.
+
+## 2. Actual completion
+
+| Batch | State | Commits |
+|---|---|---|
+| 01c | implemented candidate; independent review pending | `34cda2d`, `ef674be` |
+| 01d | implemented candidate; independent review pending | `2350f62` |
+| 01e | implemented candidate; independent review pending | `1f7aae9` |
+| 01f | joint pre-acceptance record | `1753dfd` |
+| 02 | implemented reader + typed options candidate; full SourceContract interpretation partly in 03 | `bf0cc4a`, `e66319b`, `c05666c`, `14f36d6`, `5f4d64c` |
+| 03 | partial: SourceContract and a C1/C2/C7/C9/C3 subset plan | `9bde2a3`, `97cbc9e`, `0a69a24` |
+| 04 | partial: real descriptor Load → Decode/Encode and adversarial cases below | `2744882`, `2d22a59`, `d8d91ca`, `61de6a2`, `b9da199`, `e3c8acf`, `56d7b5d`, `c03d06d`, `0e0fc16`, `e8ea72c`, `40de10a` |
+| 05 | not started | — |
+| 06 | not started | — |
+
+The implementation is a deliberately narrow, explainable baseline. Unsupported source forms are rejected at Load instead of being represented by placeholders.
+
+## 3. Modules and real symbols
+
+- [budget.rs](../../../rust/crates/jiesheng-core/src/budget.rs): eight-dimensional `Limits`, `Usage`, `Holds`, `Live`, `HighWater`; `Demand`, `Budget`, `Reservation`, `BudgetCheckpoint`, atomic `precharge`, `settle`, `release`, `release_live`.
+- [error.rs](../../../rust/crates/jiesheng-core/src/error.rs): typed `Diagnostic`, `FirstError`, `Operation`, `Direction`, `Stage`, `Phase`, stable `Code` set and dimension attribution.
+- [wire.rs](../../../rust/crates/jiesheng-core/src/wire.rs) and [wire/scalar.rs](../../../rust/crates/jiesheng-core/src/wire/scalar.rs): `Frame`, `Region`, `Cursor`, `Coord`, `Scalar`, `WriteMap`; preflight read/write, arbitrary bit span preflight, `child_scope`, frame-relative offsets and scalar byte/bit orders.
+- [call.rs](../../../rust/crates/jiesheng-core/src/call.rs): `CallState`, `CallStart`, `Checkpoint`, `EventSite`; first-touch input/output coverage, private output/undo, rollback/commit, `read_scalar`/`read_bits`/`read_octets`/`write_scalar`/`write_bits`/`write_octets`, `skip_bits`, `charge_steps`, `exact`, `check_span`, `fail`.
+- [value.rs](../../../rust/crates/jiesheng-core/src/value.rs): closed `Value`, `Presence`, `Knowledge`, `FieldMap`, `CheckedAssertion`/`CheckedStore`, `ValueStore`, `InstancePath`, `FactEnvironment`, stable field/use/message/enum IDs.
+- [descriptor.rs](../../../rust/crates/jiesheng-core/src/descriptor.rs): checked `FileDescriptorSet` reader, artifact spans, option envelopes, typed custom-option catalog, edition/feature inheritance, presence, real/synthetic oneofs, import closure and `DescriptorGeneration`.
+- [contract.rs](../../../rust/crates/jiesheng-core/src/contract.rs): `SourceContract`, resolved type references, import closures, message-reference graph, `root_is_acyclic`, `ContractGeneration`, Load resolve accounting.
+- [ir.rs](../../../rust/crates/jiesheng-core/src/ir.rs): `CheckedIr`, `PrimitiveSpec`, `OctetStringSpec`, `PrefixedOctetsSpec`, `AtomicGroup` and message-call nodes; closed `ExitCheck` with no admitted variants.
+- [plan.rs](../../../rust/crates/jiesheng-core/src/plan.rs): `ProfilePlan`, `PlanNode`, `PlanStore`, node emission and Load lowering for the admitted authoring subset.
+- [execute.rs](../../../rust/crates/jiesheng-core/src/execute.rs): `decode_plan`, `decode_plan_in_region`, `encode_plan`, `encode_plan_at`, explicit `EncodeInput`, `DecodedPlan`, `EncodedPlan`, `ExecError`.
+
+## 4. C1–C11 actual coverage
+
+| Constructor | State | Evidence / boundary |
+|---|---|---|
+| C1 | partial | Unsigned/signed interpretation, Boolean 1-bit, BITS width 1–64, big/little byte order and MSB/LSB bit order; scalar transfers, coverage and value errors. INTEGER/BOOLEAN constraint options beyond the admitted subset are rejected or not lowered. |
+| C2 | partial | Sequence with Exact tail, node entry and child transitions; checked output extent; exit checks are a closed empty type and CHECK options are not lowered. |
+| C3 | partial | Fixed `FRAME.FIXED`, `FRAME.PREFIX_BITS` for octet bodies and nested messages, `IGNORE_SUFFIX` for scalar SpanCase; REST/LENGTH/INCLUDE/RESERVE and full child-tail policies are not admitted. |
+| C4 | not implemented | Choice/dispatch lowering and execution are not present and reject as unsupported. |
+| C5 | not implemented | Projection/presence choice is not separate from ordinary values yet at plan level. |
+| C6 | not implemented | Repeat, count/marker/tail recovery and occurrence projection are absent. |
+| C7 | partial | `LAYOUT.GROUP_BITS` atomic groups with exact total width; default scalar order only for groups. Other placement/partition layouts are not admitted. |
+| C8 | partial | Fixed and prefix nested message calls with C8 step/depth/128-byte accounting; child frames restore parent scope and cursor. General receiver recovery and arbitrary message dispatch are absent. |
+| C9 | partial | Fixed octet spans and octet spans inside a prefixed/ignore body; length in octets, unaligned byte order, coverage and first-touch accounting. General borrow/retention/replay rights and variable byte constraints are not complete. |
+| C10 | not implemented | No delegate contract, reservation/settlement handoff or 7/8-step case. |
+| C11 | not implemented | No entry binding, Unique dispatch, inverse table or C11 static ambiguity path. |
+
+## 5. Tests, vectors and CI
+
+- Local Rust 1.101.0 on code HEAD `40de10a`: 80 tests in debug and 80 in release.
+  - `budget` 10, `call` 12, `descriptor` 30, `error` 7, `records` 13, `value` 8.
+- `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
+- Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
+- Latest code CI at `40de10a`: [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53017335655) · [Documentation](https://github.com/odango-chan/jiesheng-codec/actions/runs/53017335798) · [Layered schema](https://github.com/odango-chan/jiesheng-codec/actions/runs/53017335926) — all succeeded.
+- Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
+
+## 6. Key behavioral evidence
+
+- 01c budget: exact/one-short/zero demands, every increasing prefix, simultaneous deficits and u64 extremes; first error is immutable and bit zero differs from no coordinate.
+- 01d/01e transactions: first-touch coverage survives rollback; uncommitted output/masks, cursor, values, checked entries and facts restore together; paid work and peaks remain.
+- 02 reader: upstream NAS 1,930 fields / 461 message types / 994 implicit / 842 explicit / 94 repeated; authoring NAS 406 implicit; typed M/O swaps, SEND order, explicit zero, single-value conflict and unknown nested options.
+- 03 Load: real NAS reference resolution, imports, acyclic roots, Resolve accounting and failed-generation retention; minimal plan generation and generation counter semantics.
+- 04 execution: RV-01 `A3 ↔ [5,3]`, value 8 rejected at bit 0, 4+4 atomic versus independent fields, 3+5 group, unaligned octet span `A2 46 83`, AT_BIT child-origin and two-origin reuse, RV-02 24/48 origins, fixed/prefix nested calls, A-F2 SpanCase vectors including IGNORE_SUFFIX on/off.
+
+## 7. NAS and profile projection status
+
+Real upstream and authoring NAS descriptors are read and typed options are retained. NAS **execution** is not yet admitted: C4/C5/C6/C10/C11 and full C3 are missing. The 638/459 NAS mapping projections are still not recomputed; the raw basis and presence partition are verified, and the profile-specific projection remains a Load/profile task.
+
+## 8. Dependencies, provenance and proof
+
+- No new runtime or build dependency; the single private core has no features. Only the locked dev test reader `serde_json = "=1.0.157"` remains.
+- The fixed Linux bootstrap fetches and SHA-256 verifies protoc 37.1 and its include tree for descriptor tests; generated DescriptorSets are transient and not committed.
+- No Lean, Kani or Aeneas result was run or changed. #56 and frozen design were untouched. A5–A8 and A7 remain deferred; tests are not PROVED.
+
+## 9. Not done, blockers and next exact starting point
+
+Not done: full C3 frames, C4/C5/C6/C10/C11 lowering/execution, general expression/scope/fact availability, shared bodies/parameter pools/inlining, complete static write-coverage admission, NAS end-to-end validation, batches 05–06, 638/459 projection recomputation, Python and cross-platform delivery.
+
+The next independent work item is batch 05a (C4/C5/C11) after reviewing the C2/C3 intersection, or completion of the remaining C3 frame and C8 call variants. Existing code must continue to reject every unadmitted construct; no claim of NAS support follows from the partial real-descriptor execution slice.
