@@ -525,6 +525,23 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         Ok(())
     }
 
+    /// Charge one repeat instance: one evaluation step and one repeat instance
+    /// in a single atomic demand.
+    pub fn charge_repeat_step(&mut self, site: EventSite<'ctx>) -> Result<(), Diagnostic<'ctx>> {
+        self.begin(&site)?;
+        let bit = self.cursor.pos();
+        let demand = match Demand::ZERO
+            .add(Dimension::EvaluationSteps, 1)
+            .and_then(|demand| demand.add(Dimension::RepeatInstances, 1))
+        {
+            Ok(demand) => demand,
+            Err(_) => {
+                return Err(self.record(&site, Code::ArithmeticOverflow, Some(bit), None));
+            }
+        };
+        self.charge(&site, demand, Some(bit))
+    }
+
     /// Read a fixed octet span at the current cursor. The transfer event is
     /// charged in octets (not bits), adds newly covered input octets and
     /// preserves transmitted byte order even when the span is unaligned.

@@ -14,8 +14,8 @@ use crate::error::{Code, Phase};
 use crate::ir::{
     BitStringSpec, CheckOperand, CheckTest, CheckedIr, CheckedMessage, CheckedNode, ChoiceArm,
     ExitCheck, ExitCheckOp, GuardExpr, GuardSpec, InlineChoiceSpec, OctetStringSpec,
-    PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, ScalarConstraint, SequenceTail,
-    TableChoiceArm, TableChoiceSpec,
+    PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, RepeatedScalarSpec, ScalarConstraint,
+    SequenceTail, TableChoiceArm, TableChoiceSpec,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -84,6 +84,7 @@ pub enum PlanNode {
         spec: PrimitiveSpec,
         guard: GuardSpec,
     },
+    RepeatedScalar(RepeatedScalarSpec),
     GuardedNode {
         guard: GuardSpec,
         child: NodeId,
@@ -1291,6 +1292,7 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
         } => prefix_bits.checked_add(*region_bits),
         CheckedNode::SpanAssert { .. } | CheckedNode::ScalarSpanAssert { .. } => None,
         CheckedNode::InlineChoice(spec) => Some(spec.arm_width),
+        CheckedNode::RepeatedScalar(_) => None,
         CheckedNode::TableChoice(_) => None,
         CheckedNode::GuardedScalar { .. } | CheckedNode::GuardedNode { .. } => None,
         CheckedNode::Sequence { children, .. } => {
@@ -3700,6 +3702,7 @@ fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldI
         CheckedNode::Primitive(spec) | CheckedNode::GuardedScalar { spec, .. } => {
             push_field(out, spec.field);
         }
+        CheckedNode::RepeatedScalar(spec) => push_field(out, spec.field),
         CheckedNode::AtomicGroup { members, .. } => {
             for member in members {
                 push_field(out, member.field);
@@ -3736,6 +3739,194 @@ fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldI
             }
         }
     }
+}
+
+fn lower_repeated_scalar(
+    artifact: &str,
+    budget: Budget,
+    contract_field: &ContractField,
+    source: &crate::descriptor::FieldDescriptor,
+) -> Result<Option<RepeatedScalarSpec>, DescriptorError> {
+    if contract_field.label != crate::descriptor::Label::Repeated {
+        return Ok(None);
+    }
+    if contract_field.proto3_optional
+        || contract_field.real_oneof.is_some()
+        || contract_field.extendee.is_some()
+        || contract_field.type_ref.is_some()
+        || !matches!(contract_field.kind, FieldKind::Uint32 | FieldKind::Uint64)
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    let mut width = None;
+    let mut count_prefix_bits = None;
+    let mut max_physical = None;
+    for option in &source.options.decoded {
+        match option_suffix(&option.extension) {
+            "BITS" => match option.value {
+                DecodedValue::Uint32(value) => width = Some(u64::from(value)),
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.BITS", contract_field.full_name),
+                    ));
+                }
+            },
+            "SEQUENCE_OF" => {
+                let DecodedValue::Message { fields, .. } = &option.value else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.SEQUENCE_OF", contract_field.full_name),
+                    ));
+                };
+                for field in fields {
+                    match field.name.as_str() {
+                        "COUNT" => {
+                            let DecodedValue::Message {
+                                fields: count_fields,
+                                ..
+                            } = &field.value
+                            else {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.SEQUENCE_OF.COUNT", contract_field.full_name),
+                                ));
+                            };
+                            for count_field in count_fields {
+                                if count_field.name != "PREFIX_BITS" {
+                                    return Err(plan_error(
+                                        artifact,
+                                        budget,
+                                        Phase::Lower,
+                                        Code::UnsupportedRequiredConstruct,
+                                        format!(
+                                            "{}.SEQUENCE_OF.COUNT.{}",
+                                            contract_field.full_name, count_field.name
+                                        ),
+                                    ));
+                                }
+                                let DecodedValue::Uint32(value) = count_field.value else {
+                                    return Err(plan_error(
+                                        artifact,
+                                        budget,
+                                        Phase::Lower,
+                                        Code::InvalidSource,
+                                        format!(
+                                            "{}.SEQUENCE_OF.COUNT.PREFIX_BITS",
+                                            contract_field.full_name
+                                        ),
+                                    ));
+                                };
+                                count_prefix_bits = Some(u64::from(value));
+                            }
+                        }
+                        "MAX_PHYSICAL" => match field.value {
+                            DecodedValue::Uint64(value) => max_physical = Some(value),
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!(
+                                        "{}.SEQUENCE_OF.MAX_PHYSICAL",
+                                        contract_field.full_name
+                                    ),
+                                ));
+                            }
+                        },
+                        other => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::UnsupportedRequiredConstruct,
+                                format!("{}.SEQUENCE_OF.{other}", contract_field.full_name),
+                            ));
+                        }
+                    }
+                }
+            }
+            other => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("{}.{other}", contract_field.full_name),
+                ));
+            }
+        }
+    }
+    let width = width.ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        )
+    })?;
+    let count_prefix_bits = count_prefix_bits.ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        )
+    })?;
+    let max_physical = max_physical.ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        )
+    })?;
+    if width == 0 || width > 64 || count_prefix_bits == 0 || count_prefix_bits > 64 {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    Ok(Some(RepeatedScalarSpec {
+        field: contract_field.id,
+        name: contract_field.full_name.clone(),
+        count_prefix_bits,
+        max_physical,
+        element: PrimitiveSpec {
+            field: contract_field.id,
+            name: contract_field.full_name.clone(),
+            width,
+            primitive: PrimitiveType::Unsigned,
+            byte_order: ByteOrder::Big,
+            bit_order: BitOrder::MsbFirst,
+            at_bit: None,
+            constraint: None,
+            enum_id: None,
+            enum_values: Vec::new(),
+        },
+    }))
 }
 
 fn lower_sequence(
@@ -3916,6 +4107,22 @@ fn lower_sequence(
                 ));
             }
             children.push(CheckedNode::GuardedScalar { spec, guard });
+            field_index += 1;
+            continue;
+        }
+        if let Some(repeated) =
+            lower_repeated_scalar(artifact, budget, contract_field, source_field)?
+        {
+            if group.is_some() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            }
+            children.push(CheckedNode::RepeatedScalar(repeated));
             field_index += 1;
             continue;
         }
@@ -4420,6 +4627,7 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
         }
         CheckedNode::SpanAssert { .. } | CheckedNode::ScalarSpanAssert { .. } => (2, 0),
         CheckedNode::InlineChoice(spec) => (spec.arms.len() as u64, 0),
+        CheckedNode::RepeatedScalar(_) => (2, 0),
         CheckedNode::TableChoice(spec) => (spec.rows.len() as u64, 0),
         CheckedNode::GuardedScalar { .. } => (2, 0),
         CheckedNode::GuardedNode { child, .. } => {
@@ -4535,6 +4743,11 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::InlineChoice(spec) => {
             let id = NodeId(nodes.len() as u32);
             nodes.push(PlanNode::InlineChoice(spec.clone()));
+            id
+        }
+        CheckedNode::RepeatedScalar(spec) => {
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::RepeatedScalar(spec.clone()));
             id
         }
         CheckedNode::TableChoice(spec) => {

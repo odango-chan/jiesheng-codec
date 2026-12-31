@@ -51,6 +51,15 @@ pub struct OctetStringSpec {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RepeatedScalarSpec {
+    pub field: crate::value::FieldId,
+    pub name: String,
+    pub count_prefix_bits: u64,
+    pub max_physical: u64,
+    pub element: PrimitiveSpec,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BitStringSpec {
     pub field: FieldId,
     pub name: String,
@@ -192,6 +201,7 @@ pub enum CheckedNode {
         spec: PrimitiveSpec,
         guard: GuardSpec,
     },
+    RepeatedScalar(RepeatedScalarSpec),
     GuardedNode {
         guard: GuardSpec,
         child: Box<CheckedNode>,

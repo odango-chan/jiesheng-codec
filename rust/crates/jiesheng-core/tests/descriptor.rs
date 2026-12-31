@@ -4895,3 +4895,158 @@ fn c4_value_row_frame_rejects_unrepresentable_static_lengths_at_load() {
         assert_eq!(error.code, expected);
     }
 }
+
+fn repeated_scalar_source() -> &'static str {
+    r#"syntax = "proto3";
+package prs;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prs.RepeatCase" };
+message RepeatCase {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 values = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4
+  }];
+  uint32 tail = 2 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c6_count_prefixed_repeated_scalar_decodes_and_encodes() {
+    let (bytes, plan) = authoring_plan(repeated_scalar_source());
+    let message = plan.contract.message("prs.RepeatCase").unwrap();
+    let (values, tail) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x02, 0x11, 0x22, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::Repeated {
+            field: values,
+            items: vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()]
+        }))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x33
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 40);
+    assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    let decoded = decode_plan(&plan, &[0x00, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::Repeated {
+            field: values,
+            items: Vec::new()
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 22);
+    assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 0);
+
+    let error = decode_plan(&plan, &[0x05, 0x11], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 12);
+
+    let error = decode_plan(&plan, &[0x02, 0x11], limits).unwrap_err();
+    assert_eq!(error.code, Code::TruncatedInput);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 22);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()],
+        ),
+    );
+    input.insert(tail, Value::uint(8, 0x33).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x11, 0x22, 0x33]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 40);
+    assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    let mut empty = EncodeInput::new();
+    empty.insert(values, Value::repeated(values, Vec::new()));
+    empty.insert(tail, Value::uint(8, 0x33).unwrap());
+    let encoded = encode_plan(&plan, &empty, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x33]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 22);
+    assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 0);
+
+    let mut excess = EncodeInput::new();
+    excess.insert(
+        values,
+        Value::repeated(
+            values,
+            (0..5).map(|value| Value::uint(8, value).unwrap()).collect(),
+        ),
+    );
+    excess.insert(tail, Value::uint(8, 0x33).unwrap());
+    let error = encode_plan(&plan, &excess, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+}
+
+#[test]
+fn c6_repeated_scalar_rejects_unsupported_forms_at_load() {
+    let base = repeated_scalar_source();
+    let cases = [
+        (
+            base.replace(" COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4", " COUNT: { PREFIX_BITS: 8 }"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("COUNT: { PREFIX_BITS: 8 }", "COUNT: { FIXED: 2 }"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4",
+                "MARKER: { WIDTH: 8 VALUE: 255 } MAX_PHYSICAL: 4",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "(codec.BITS) = 8, (codec.SEQUENCE_OF)",
+                "(codec.BITS) = 8, (codec.INTEGER).UNSIGNED_RANGE = { MAX: 9 }, (codec.SEQUENCE_OF)",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "repeated uint32 values = 1 [(codec.BITS) = 8,",
+                "repeated uint32 values = 1 [",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}
