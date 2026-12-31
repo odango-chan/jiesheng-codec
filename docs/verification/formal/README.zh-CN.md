@@ -10,7 +10,7 @@
 
 ## 建议阅读顺序
 
-1. [形式化模型与证明义务](formal-verification.zh-CN.md) · [格式化输出的非干扰与保真义务](formal-verification.zh-CN.md#output-proof) · [展示事件表](formal-verification.zh-CN.md#detail-proof) · [生命期与预算](formal-verification.zh-CN.md#lifetime-proof) · [冻结前评审](formal-verification.zh-CN.md#freeze-proof) · [公共接口](formal-verification.zh-CN.md#public-api-proof) · [安装绑定](formal-verification.zh-CN.md#binding-proof) · [格式合同](formal-verification.zh-CN.md#format-proof) · [存储精化](formal-verification.zh-CN.md#storage-proof) · [位图寻址](formal-verification.zh-CN.md#rank-proof) · [私有构造](formal-verification.zh-CN.md#builder-proof) · [字节所有权](formal-verification.zh-CN.md#payload-proof)
+1. [形式化模型与证明义务](formal-verification.zh-CN.md) · [格式化输出的非干扰与保真义务](formal-verification.zh-CN.md#output-proof) · [展示事件表](formal-verification.zh-CN.md#detail-proof) · [生命期与预算](formal-verification.zh-CN.md#lifetime-proof) · [冻结前评审](formal-verification.zh-CN.md#freeze-proof) · [公共接口](formal-verification.zh-CN.md#public-api-proof) · [安装绑定](formal-verification.zh-CN.md#binding-proof) · [工件保真](formal-verification.zh-CN.md#descriptor-proof) · [格式合同](formal-verification.zh-CN.md#format-proof) · [存储精化](formal-verification.zh-CN.md#storage-proof) · [位图寻址](formal-verification.zh-CN.md#rank-proof) · [私有构造](formal-verification.zh-CN.md#builder-proof) · [字节所有权](formal-verification.zh-CN.md#payload-proof)
 2. [通用 Codec 语义合同](../../design/schema/semantic-contracts.zh-CN.md)
 3. [通用语法与源转换](../../design/generic-codec/grammar-coverage.zh-CN.md)
 4. [协议实例验证](../../validation/README.zh-CN.md)

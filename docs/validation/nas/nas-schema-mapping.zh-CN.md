@@ -951,6 +951,64 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 
 U1 的 14,017 次 Decode、1,957 次 Encode 比较和以往 Pyright / Buf 证据仅覆盖当时工件。当前 SKILL Studio 行为、GIL 安全性与 Wheel 符合性仍须单独验证。
 
+<a id="descriptor-cases"></a>
+
+### 6.13 PB 边界传递什么 · #13 / #14 / #44
+
+**源码核对与模型算术。** 比较[读取方案](../../design/repository/repository-architecture.zh-CN.md#descriptor-review)时采用[同一验证方案](../../verification/formal/formal-verification.zh-CN.md#descriptor-proof)。沿用 #7 限定裁决。第 6.1–6.12 节的计数保留各自修订。分列 v8 快照、[联合作者候选](#joint-nas)和 [#39 生成路径](https://github.com/odango-chan/jiesheng-codec/blob/a3561bf5e01bfa77fcb71779a4722d547c0aeb0c/experiments/poc/nas-rc1/build.py)。生成清单不能提升为可执行根。
+
+| 输入 | 独立预期 | 反例 |
+|---|---|---|
+| [NAS v8](../../../examples/NAS/nascodec/v1/nas_options.proto) 与 [NEWNAS](../../../examples/NEWNAS/nascodec/v1/nas_options.proto) | NAS 在文件上声明 52210，消息上声明 52211 / 52212 / 52214 / 52215，字段上声明 52213。NEWNAS 也使用 52210–52214。分别核对闭包。 | 共享编号或模块路径不能标识修订。不得从已加载的其他 Profile 补缺失定义。 |
+| [AuthenticationRequest](../../../examples/NAS/schema/nas_5gmm.proto) | 比较消息码 86 及字段 `ng_ksi` 5、`abba` 7、`authentication_parameter_rand` 8。分别定位 ABBA 使用点与叶。 | 保留字段号却丢弃 52213 会丢外框。Python 消息构造成功无法检出此损失。 |
+| [RC1 生成](../../../experiments/poc/nas-rc1/build.py)与[公共词汇](../../design/generic-codec/fixtures/layered/core/options.proto) | 文件 PROFILE 51012 选择入口。检查 MODULE 53210、BOUNDARY 53219、MESSAGE 53212、字段选项 COMPONENT 53213、M/O/C 53216–53218 与有序 SEND 53220。对照该候选的 1,876 个主标注、20 行 SEND 与 54 个裸字段。 | 换入快照选项、漏导业务模块、并用 M 与 O 或合并 SEND 行。逐项比较顺序和受影响的使用点。仅凭裸字段不能判损坏。 |
+
+**SKILL Python。** 核对的 `compile_set` 使用 `--include_imports`、`--python_out` 及描述符输出，未请求 `--pyi_out` 或 `--include_source_info`。仅凭其产物不能证明存根交付或源码区间。生成的导入闭包须配存根，按选定入口核对[工作区用例](#binding-cases)，包括 `abba.value` 的声明符号。`FiveGsRegistrationType.for` 与 Python 关键字冲突。分别验收按名称访问和描述符身份。不承诺点号补全或从字符串字面量跳转。不擅自引入别名或重编号。可选 Schema 跳转还需独立来源区间。
+
+#### Load 与留存
+
+两份历史清单分别为 1,253,971 和 1,018,182 字节。各复制整份一次就分别新增相应载荷字节。相差的 235,789 字节来自修订差异，不能算作库节省。两者都不能界定单入口闭包或反射池。固定第 6.8 节 v8 情景。G = 402,836 加一份留存清单共 1,656,807 字节。再复制整份后为 2,910,778，尚未计索引、池、IR 与 Python。两版 G 加一份清单为 2,059,643。互斥情景不得累加。
+
+仅原始证据延长输入生命期时，比较整块容量与合并不重叠区间后所需容量及重定位元数据。压缩时两者可同时存活。调用方本就保留同一后备时，重叠期切片不新增后备。Rust 池释放后仍须计类表与 Python 模块描述符。
+
+**索引敏感性。** 仅计作者候选的 1,876 + 20 个字段选项顶层出现项。共享文件所有者并复用路径，每项用六个受检 32 位字保存路径 ID、序号、字段号、线型、偏移和长度，占 1,896 × 24 = 45,504 字节。偏移和长度改为 64 位时，同样六项按 32 字节步长计为 60,672 字节。未计嵌套记录、路径、导入、文件及消息选项、步长外填充和向量余量。若事先知道数量，整表精确预留只需一笔申请。计数遍历与完整索引均有成本，须一并核算或在受检上限内扩容。这些数字仅描述建议的辅助表，不代表库布局。
+
+#### 2,448 个结构探针复算
+
+对 [v8 台账](runtime-lifetime-v8.csv)中每个唯一的 `(scope,root,probe)` 按可重复查看策略复算。以字节计，令 B = decode_ret + out_B，P = pb_B，H₀ = max(decode_peak, render)。全部 2,448 行满足 export_B = B + P 和 keep_peak = max(H₀, B + P)。仅做敏感性分析，临时 Rust 动态图 Q 按 P 计，申请 pb_req 次。单份精确预留的 PB 中间缓冲 W 按 ceil(P / 4) 计，申请一次。W 是独立于 NAS 长度的假设占用，并非实测序列化长度。未计扩容及后端暂存。
+
+| 调度 | 导出峰值项，另与 H₀ 取大 | 高于直转的例数 | 最大增量（字节） |
+|---|---|---:|---:|
+| 直转 | B + P | 0 | 0 |
+| Python 解析前释放 Q | B + W + max(Q,P) | 1,813 | 8,077 |
+| 交付前始终保留 Q | B + W + Q + P | 2,385 | 40,385 |
+| 提前释放 Q，但解析时保留两份 W | B + 2W + max(Q,P) | 2,297 | 16,154 |
+
+| 消息 · 探针 0 | 直转 | 早释放 | 晚释放 | 双缓冲 | 申请次数，直转 / 单缓冲 / 双缓冲 |
+|---|---:|---:|---:|---:|---:|
+| AuthenticationReject | 5,360 | 5,360 | 5,492 | 5,360 | 13 / 19 / 20 |
+| AuthenticationRequest | 6,592 | 6,784 | 7,552 | 6,976 | 29 / 46 / 47 |
+| RegistrationAccept | 83,140 | 91,157 | 123,225 | 99,174 | 587 / 1,149 / 1,150 |
+
+对探针 0 的 58 个消息根按独立运行累加申请次数。直转为 3,404。每次加 pb_req 和一笔申请后为 6,125。再加一份缓冲为 6,183。额外一次完整缓冲复制合计 40,337 模型字节。提前释放改变重叠，不改变申请数。AuthenticationReject 说明申请次数增加时峰值仍可不变。改变 Q、W 或 Python 分配策略可能改变排序。不能推断耗时或目标平台分配实况。
+
+<a id="capture-cost"></a>
+
+### 6.14 不导出 PB 的解码 · #43 / #44
+
+对照[可选采集的单次 Decode](../../design/generic-codec/rust-runtime.zh-CN.md#capture-choice)。第 6.8 节各行的 off 取 core_peak，wire 取 decode_peak，wire 后生成转储取 max(decode_peak, render)。off_peak 含 PB 导出，不能用于此比较。申请次数依次取 core_req、decode_req、decode_req + 2。累计申请字节依次取 core_alloc、decode_alloc、decode_alloc + sort_B + out_B。沿用相同输入和容量假设。
+
+| 探针 0 | 关闭峰值（字节） | 线缆采集峰值 | 采集加转储峰值 | 依次申请次数 |
+|---|---:|---:|---:|---|
+| AuthenticationReject | 4,880 | 5,360 | 5,360 | 3 / 6 / 8 |
+| AuthenticationRequest | 5,248 | 5,872 | 5,960 | 7 / 11 / 13 |
+| RegistrationRequest | 11,440 | 19,824 | 32,476 | 13 / 21 / 23 |
+| RegistrationAccept | 18,848 | 35,552 | 54,040 | 15 / 24 / 26 |
+
+58 个独立消息根取探针 0 时，累计申请次数分别为 362 / 625 / 741，累计申请字节为 120,384 / 344,000 / 487,144。全部 2,448 个探针中，采集抬高模型峰值 2,448 例，渲染进一步抬高 820 例。同一复制策略下，提交后只留详情占 core_ret + detail_B。若后备本可释放，wire 另留 4,096 字节。RegistrationAccept 探针 0 的留存量为 off 8,832、detail 25,280、wire 29,376 字节。已由 X 或 R 固定的后备不能重复计算。
+
+以上不含共享 G、解释器交付和任何 PB。文档缓冲仍按第 6.8 节压力假设。不能推断真实转储大小、纯值渲染耗时或吞吐量。测试调度开销时必须固定相同输出需求。数据支持省去不必要的采集，不能证明第二个公共入口更快。
+
 ## 7. 完成标准
 
 满足以下条件时，映射工作才算完成：

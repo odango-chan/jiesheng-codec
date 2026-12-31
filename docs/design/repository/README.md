@@ -5,3 +5,5 @@
 - [Directory Ownership and Artifact Governance](directory-ownership.md)
 
 - [Python and Rust binding, generated types and SKILL Python](repository-architecture.md#python-rust-binding)
+
+- [Descriptor selection, Schema delivery and PB transfer](repository-architecture.md#descriptor-review)

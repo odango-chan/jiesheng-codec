@@ -74,6 +74,20 @@ The [2,448 rows](../../../validation/nas/value-storage-v8.csv) check structural 
 
 Static fixture checks only. Runtime, installed-package and two-run proofs remain open. / 只有样例静态核对。运行时、安装包与双运行证明仍待完成。
 
+<a id="descriptor-cases"></a>
+## Protobuf · 工件与转换 · #13 / #14 / #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Reader](../../../design/repository/repository-architecture.md#descriptor-review) · [读取](../../../design/repository/repository-architecture.zh-CN.md#descriptor-review) · [Plan](../formal-verification.md#descriptor-proof) · [方案](../formal-verification.zh-CN.md#descriptor-proof) · [NAS](../../../validation/nas/nas-schema-mapping.md#descriptor-cases) · [计量](../../../validation/nas/nas-schema-mapping.zh-CN.md#descriptor-cases)
+
+| Existing obligations / 既有义务 | Evidence and rejection / 证据与拒绝 |
+|---|---|
+| A5-COMMON-002 · A5-COMMON-003 · A5-COMMON-004 | Source → generated closure → independent raw and typed checks. Detect dropped options, ambient imports and order loss. / 源到生成闭包再至独立原始与类型核对。检出选项丢失、环境补导入与顺序丢失。 |
+| A5-COMMON-001 · A6-COMMON-001 · A6-COMMON-002 · A6-COMMON-003 · A7-COMMON-008 | Reject before publication or trace plans back after dropping the pool. / 发布前拒绝，或在释放反射池后从计划反查。 |
+| A6-COMMON-004 · A7-COMMON-005 · A7-COMMON-009 · A7-COMMON-010 · A7-COMMON-011 | Compare first refusal, reload overlap, transfer temporaries and capture isolation. / 对照首拒、换版重叠、转换暂存和采集隔离。 |
+| A8-COMMON-001 · A8-COMMON-002 · A8-COMMON-003 · A8-COMMON-005 · A8-COMMON-004 | Independent class, stub, wheel and SKILL Python evidence for the same revision. / 同一修订的类、存根、Wheel 与 SKILL Python 各自举证。 |
+
+Source inspection and capacity arithmetic only. Reader, host and wheel gates remain open. / 仅源码核对与容量算术。读取器、宿主和安装包待验。
+
 <a id="binding-cases"></a>
 ## Python and Rust · Python 与 Rust · #13 / #43 / #44
 

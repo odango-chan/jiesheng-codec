@@ -134,7 +134,7 @@ Rust Core 不得依赖 Python。Python 绑定不得包含 NAS/PFCP 专用逻辑�
 
 仓库使用 Protobuf 表示 Schema/数据模型，不将 Protobuf 当作 NAS/PFCP 线上格式。Descriptor 解析、未知 Option 保留、Option 解释以及转换为 CoreSyntax，均属于通用引擎职责。
 
-Rust Protobuf 技术栈仍需决策。例如 `prost` + `prost-reflect`，或其他能够保留 Descriptor 信息的实现。选择时必须验证自定义 Option、未知字段/Option、源位置、确定性加载和 Python 值互操作要求。POC 使用的依赖不自动成为生产选型。
+[技术评审](#descriptor-review)比较类型化描述符、临时反射与独立原始证据。POC 仅说明其样例行为。
 
 面向运行时的 Descriptor 合同如下：
 
@@ -238,6 +238,62 @@ sequenceDiagram
 解释器中断和不可恢复的分配故障在 Codec 故障裁决之外。清理后保留仍可交付的解释器故障。Rust 重构须在各受支持构建上保持公共导入、类型关系、绑定行为、所有权、状态与结构化故障观察。[格式](../generic-codec/rust-runtime.zh-CN.md#format-decision)单独分版。验收前固定编译器、生成器、运行时后端、解释器、ABI、平台与限额，并提供[安装验证证据](../../verification/formal/formal-verification.zh-CN.md#binding-proof)。
 
 外部约束，不指定版本 · [Python PB](https://protobuf.dev/reference/python/python-generated/) · [Presence](https://protobuf.dev/programming-guides/field_presence/) · [Typing](https://typing.python.org/en/latest/spec/distributing.html) · [memoryview](https://docs.python.org/3/library/stdtypes.html#memoryview.toreadonly) · [PyO3](https://docs.rs/pyo3/latest/pyo3/marker/struct.Python.html) · [CPython](https://docs.python.org/3/c-api/threads.html)
+
+<a id="descriptor-review"></a>
+
+### 4.5 Descriptor 选型与 Schema 交付 · #13 / #14
+
+**以 42532fd1 为基线的设计评审。** 分开三项工作。在 Load 外准备工件。每个版本从原字节提取一次准入源。只在请求时转换单个 Python 值。DECIDED 指沿用的既有要求，PROPOSED 指待评审建议，DEFERRED 指已明确责任人和期限的未决事项。尚未批准生产技术栈。
+
+**DECIDED · 证据。** 沿用[源解释](../schema/semantic-contracts.zh-CN.md#artifact-bridge)、[编译](../schema/compilation-design.zh-CN.md)和[工件归属](directory-ownership.zh-CN.md)。区分确切输入、各未识别出现项的原始编码和支持选项的解释。类型化读取成功只能说明所查事实的解释。[重新序列化](https://protobuf.dev/programming-guides/serialization-not-canonical/)不能通用地判定身份。
+
+#### 4.5.1 候选方案矩阵
+
+以下版本用于定位核对的源码。尚未联测依赖锁。[0.16.5 清单](https://github.com/andrewhickman/prost-reflect/blob/prost-reflect-v0.16.5/prost-reflect/Cargo.toml)允许一系列 0.14 版本。选用前复核实际解析版本。
+
+| 路径 | 描述符与 Option 行为 | 存储、动态能力与裁决 |
+|---|---|---|
+| A · prost / prost-types 0.14.3 | 读取标准 FileDescriptorSet 与已建模的来源信息。[派生解码](https://github.com/tokio-rs/prost/blob/v0.14.3/prost-derive/src/lib.rs)跳过未匹配的标签。[FieldOptions](https://docs.rs/prost-types/0.14.3/prost_types/struct.FieldOptions.html) 的 `uninterpreted_option` 无法找回已经编码的自定义扩展。 | 持有类型化图和重复容器。这条路径没有通用动态选项解析器。PROPOSED 排除单独读取，以及先经此路径再建池。 |
+| B · prost-reflect 0.16.5 | [DescriptorPool::decode](https://docs.rs/prost-reflect/0.16.5/prost_reflect/struct.DescriptorPool.html)从原字节读取已定义扩展。类型化集合构造器的合同不同。[选项解析](https://github.com/andrewhickman/prost-reflect/blob/prost-reflect-v0.16.5/prost-reflect/src/descriptor/build/options.rs)动态解码后重新编码。[未知变长整数](https://github.com/andrewhickman/prost-reflect/blob/prost-reflect-v0.16.5/prost-reflect/src/dynamic/unknown.rs)可变成数值。 | [文件条目](https://github.com/andrewhickman/prost-reflect/blob/prost-reflect-v0.16.5/prost-reflect/src/descriptor/mod.rs)持有内部和 prost 两种表示及索引。另计[选项缓冲](https://github.com/andrewhickman/prost-reflect/blob/prost-reflect-v0.16.5/prost-reflect/src/descriptor/types.rs)和[动态值](https://github.com/andrewhickman/prost-reflect/blob/prost-reflect-v0.16.5/prost-reflect/src/dynamic/fields.rs)。PROPOSED 配独立原始证据，仅用于私有 Load。 |
+| C · rust-protobuf / protobuf 3.7.2 | [描述符选项](https://docs.rs/protobuf/3.7.2/protobuf/descriptor/struct.FieldOptions.html)带特殊字段。[未知字段容器](https://github.com/stepancheg/rust-protobuf/blob/v3.7.2/protobuf/src/unknown.rs)按字段号分组，保存解码数值或自有字节向量。仅凭容器不能还原跨字段顺序与变长整数原写法。 | 计入描述符图、未知项容器与所建反射池。该闭包下的动态查找、扩展定型和来源对应尚未验证。DEFERRED 由 #14 在选型前评估备用路径。 |
+| D · 按固定类型目录选择性提取原始字段 | 读取已知声明时保留区间。需自行覆盖各版描述符、合并规则、嵌套限额、位置与扩展解析。 | 可省去通用池。代价是另一个解析器及等价性义务。DEFERRED 由 #14 在评审中发现 B 无法满足保真或目标上限时再比较。 |
+
+[历史实验](../../experiments/poc/benchmark-results-2026-12-28.md)从 `wire_hint` 51001 读出 `unsigned`。描述符加载 191,762 ns、动态 PB 解码加编码 706.93 ns 是演示样本上的 Rust 中位数。不能推出 Rust 分配次数、NAS 闭包开销、Python 转换开销或库排名。[NAS 对照与计量](../../validation/nas/nas-schema-mapping.zh-CN.md#descriptor-cases)。
+
+#### 4.5.2 PROPOSED · 原始证据与临时反射池
+
+1. 固定单份不可变输入。归一化前核算描述符长度、深度、文件、引用、选项出现数及暂存。建池可能跳过同名文件，须先校验文件身份、闭包和重复声明。固定的描述符定义必须在闭包内。[读取选项](https://github.com/andrewhickman/prost-reflect/blob/prost-reflect-v0.16.5/prost-reflect/src/descriptor/api.rs)在缺定义时可能查全局池。不得由环境状态补足缺依赖。
+2. 独立索引原始选项外框，键含工件、文件、描述符路径、嵌套字段路径、出现序号、字段号、线型和受检字节区间。除值外保留键与长度前缀。仅按核验后的消息类型下钻。不透明字节不展开。切片前先检查畸形长度。单值合并前保留缺席与显式默认值、重复顺序。索引无需二次解码全部已知载荷。
+3. 用同一份字节建立独立新池。每个宿主的选项提取一次。按版本、扩展宿主、全名、编号、类型和基数匹配获准目录。按声明的合并规则对照原始出现项。逻辑重复、冲突、任一深度未知 Codec 字段、未解语义或缺失必需来源均拒绝。仅独立分类为无关的元数据可连同原始证据透传。明确记录源码位置缺失。工件偏移不能冒充源码行号。
+4. 按声明顺序与稳定使用点身份构建源合同。正向追至 IR 与不可变计划，反向追至源。将必需原始区间和来源移入自有存储，或按全额计留后备。计划、Python 类表及错误不得借用池句柄。尽量在发布前释放池、暂存与多余图。替换失败不发布。两次处理须保持规定的首错与计费。内部申请无法设界或故障无法对齐时不得选用。
+
+#### 4.5.3 PROPOSED · 交付与跳转
+
+| 责任方 | 交付物 | 关联条件 |
+|---|---|---|
+| Schema 发布方 | 固定源、有序包含根、导入、选项定义、注册表、生成器与参数。入口专用 DescriptorSet 与统计清单分开。 | 记录各工件确切摘要、依赖版本、Profile、选定根与支持范围。承诺源码位置时保留映射。显式核对[选项留存](https://protobuf.dev/programming-guides/proto2/#option-retention)。仅源码可见的必需执行事实须有评审过的运行时表示，否则生成失败。 |
+| Python 类型发布方 | 从同一源修订生成完整可导入模块闭包，采用 [Python 类和存根输出](https://protobuf.dev/reference/python/python-generated/)。每个公共路径配套 `_pb2.py` 与 `_pb2.pyi`。安装的类型包按需携带[类型元数据](https://typing.python.org/en/latest/spec/distributing.html)。 | 记录模块、限定符号、声明类型、字段号、类身份和[运行时兼容性](https://protobuf.dev/support/cross-version-runtime-guarantee/)。核对从根可达的共享定义。入口执行元数据无须出现在生成消息类上。 |
+| Codec 包 | 类型化门面、私有原生扩展及兼容记录。接收调用方 SchemaSource 和显式获准类绑定。 | 按固定交付记录核对可达字段图。同名、只有存根或成功导入均不能证明根资格。承诺的类不匹配时 Load 拒绝。Core 不生成、不查找、不访问文件系统。 |
+| SKILL Python | 使用工作区解释器和实际解析的生成模块根开展[编辑验收](#python-rust-binding)。 | 分别记录运行时导入与语言服务落点。两者须对应同一修订。静态编辑不要求已加载 Codec。缺存根导致编辑验收失败，线缆处理单独裁决。 |
+
+`--include_imports` 作用于描述符。须显式列出全部 Python 生成输入或指定相容的已安装依赖。门面的 `py.typed` 无法补齐 Schema 存根。分别映射编辑器中的 Python 名与 Protobuf 全限定名。模块或描述符身份冲突且版本不相容时，隔离环境和解释器进程。另建 Rust 池、修改 Python 导入别名或刷新搜索路径都不足以隔离已注册的类。不得静默替换存活 Codec 的绑定。
+
+#### 4.5.4 PROPOSED · 值转换
+
+| 路径 | 数据移动与中间所有者 | 裁决 |
+|---|---|---|
+| 生成 PB ↔ 原生值直转 | Load 按声明类型、字段号与使用点绑定访问。导入时先取存在性和选支，再在附着期间把活动独立值及断言分别读入 X、H。导出从 X 填充新的生成对象。 | 推荐。每次调用省去整份 PB 序列化和 Rust 动态镜像。仍有逐字段解释器工作。字节串取值器可能产生临时对象。须计后端复制与重复项创建。 |
+| PB 字节 ↔ Rust 动态消息 ↔ X | 序列化、留存中间缓冲、解析及遍历。反向先建动态对象并序列化，再由 Python 解析。需要可用描述符图。 | 仅对照。解释器交互较少可能有利于某些结构。仍有缓冲写入、解析及额外对象图。取值器、隐式字段或合并已抹掉的存在性不能恢复。 |
+| Rust 协议生成结构 | 重复声明模型，需要协议专用构建工件，还须映射到 X。 | 排除在通用分发之外。无法改善 Python 类型解析。 |
+| 原生类型化值 | 复用相容的冻结 X。核验发送入口及所提供的断言。 | 无须经 PB 编辑时优先。格式化直接使用已提交快照。 |
+
+直转保留重复值的下标和重复项。真实 oneof 仅访问已选成员。合成存在性不当作用户选支。脱离解释器前固定导入结果。重新附着后再构造 Python 对象。Checked 断言留到已调度的比较点。后端不能核对必需区别或未知字段策略时排除受影响绑定。禁止静默退回序列化。Rust 读取器与 Python 补全相互独立。比较耗时前先核对 X、H、故障、所有权及预算一致。
+
+#### 4.5.5 分发决策与期限
+
+- **PROPOSED · #14。** 沿用第 3.2 节及第 1 节包名。首轮以启用 GIL 的 CPython 分版本 Wheel 和私有 PyO3 扩展为基线。支持的消费方优先使用 Wheel。缺目标包不得以源码构建代替。五个候选平台组合与 m 个解释器次版本需要 5m 次构建。若同一 [abi3](https://pyo3.rs/main/building-and-distribution.html) 基线通过验证，每组合一份时需 5 次构建。两者都要做 5m 次安装验证。私有模块不承诺 ABI。
+- **DEFERRED · #14 打包负责人在 #10 工程评审前。** 固定 Python 下限、后端与生成器范围、PyO3、Maturin、特性和依赖锁。按所需缓冲、生命期、异常和脱离操作验证 abi3。裁决 [manylinux](https://www.maturin.rs/distribution.html) 下限及链接库、Windows 构建和运行依赖、两种 macOS 架构的部署目标、是否需要可复现源码发行包。未列组合视为不支持。实验解释器不代表支持承诺。
+- **PROPOSED · #15 发布前证据。** 每份 Wheel 的摘要和公共版本绑定已审源码、锁定依赖、构建参数、ABI、平台与相容合同版本。Schema 工件单独分版。版本不匹配不得发布。要求在源码树外干净安装并提供[分层证据](../../verification/formal/formal-verification.zh-CN.md#descriptor-proof)。不相容的公共变更须显式分版并评审迁移。
 
 ## 5. 测试与性能基准布局
 

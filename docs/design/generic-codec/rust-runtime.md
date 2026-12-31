@@ -491,6 +491,8 @@ An allocation has an owner identity and generation, capacity and a set of live r
 
 A one-shot view must be selected before consumption. A failed render never publishes a prefix. Retain a still-valid capture for retry only under its admitted lifetime and budget. Explicitly account for an aggregate API that promises all-or-nothing publication of both outputs. Its private output buffers can coexist until both succeed. A generated PB never supplies the only copy of mandatory R.
 
+**Descriptor storage.** Apply the [reader review](../repository/repository-architecture.md#descriptor-review). At each Load step sum capacities of distinct live owners for input, indexed ranges, both file representations, reflection indexes, dynamic option values, IR, new and retained plans, copied evidence and class metadata. Price overlapping Python imports separately where distinct. A small descriptor handle may pin the whole pool. Release temporary handles before declaring the steady state. Reserve the failure path independently. Record copied bytes and requests in addition to capacity. [NAS transfer comparison](../../validation/nas/nas-schema-mapping.md#descriptor-cases).
+
 ### 23.2 Budget preservation
 
 Use the [eight ordered dimensions](../schema/semantic-contracts.md#charge-contract) and [prefix contract](../schema/semantic-contracts.md#budget-traces). Keep three accounts distinct.
@@ -588,6 +590,21 @@ Version each document kind independently of the schema revision. Keep kind, vers
 For example, suppose X and R lack the required occurrence and bit records. A value tree can succeed with capture off. A dump is unavailable with capture off. A detail request can provide a framed tree but still lack the bytes for a dump. If a wire request ran out of capture storage, the dump is limited even when the render budget is ample. A complete wire capture can still encounter a render limit. Keep the original capture status in all cases.
 
 The view specifies a kind and optionally a version. An omitted version selects the published default for that kind on the bound revision. Each `ViewResult` reports the selected version even without text. A later library upgrade cannot change the defaults of a retained snapshot.
+
+<a id="capture-choice"></a>
+
+#### Should human-readable output use a second decoder?
+
+**PROPOSED · one Decode, explicit capture, separate formatting.** Decide the evidence required before reading the wire. Choose the execution path once per call. A second public function with the same work has no demonstrated advantage. Avoid unconditional collection, per-field Python calls and eager strings. Keep one set of decoding rules and one fault order. An internal fast path for off may omit optional instrumentation if equivalence holds.
+
+| Need | Before Decode | After success |
+|---|---|---|
+| Typed values, mandatory observations or later PB | Default off | No optional table, text or PB. Export only on demand. |
+| Value JSON or tree | Default off | Format from X and its binding. Pay for rendering only when requested. |
+| Framing, occurrences and positions | detail | Request detail JSON or tree. Release backing bytes that no owner needs. |
+| Per-bit dump | wire | Keep authorized stable bytes and evidence. Format separately without a PB intermediate. |
+
+An off result cannot promise a future dump. Apply the evidence and status rules above without replay. If sampling for diagnostics, select calls before Decode when wire evidence will be needed. A formatting refusal cannot revoke a successful Decode. The [paired NAS estimates](../../validation/nas/nas-schema-mapping.md#capture-cost) separate work from API naming. Compare dispatch strategies with the same evidence request, including no formatting, before specializing further. Measure native execution, Python delivery and rendering separately.
 
 ### 25.4 Limits, ownership and failure
 

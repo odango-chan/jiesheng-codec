@@ -948,6 +948,64 @@ Apply the [binding review](../../design/repository/repository-architecture.md#py
 
 The U1 comparisons (14,017 Decode and 1,957 Encode) and historical Pyright / Buf evidence cover their own artifacts. They cannot establish current SKILL Studio behavior, GIL safety or wheel conformance.
 
+<a id="descriptor-cases"></a>
+
+### 6.13 What crosses the PB boundary · #13 / #14 / #44
+
+**Source inspection and model arithmetic.** Compare the [reader candidates](../../design/repository/repository-architecture.md#descriptor-review) under the [same verification plan](../../verification/formal/formal-verification.md#descriptor-proof). Reuse the scoped #7 decision. The counts in sections 6.1–6.12 retain their original revisions. Keep the v8 snapshot, the [joint author candidate](#joint-nas) and the [#39 generation path](https://github.com/odango-chan/jiesheng-codec/blob/a3561bf5e01bfa77fcb71779a4722d547c0aeb0c/experiments/poc/nas-rc1/build.py) distinct. Do not promote a generated inventory to an executable root.
+
+| Input | Independent expectation | Negative control |
+|---|---|---|
+| [NAS v8](../../../examples/NAS/nascodec/v1/nas_options.proto) and [NEWNAS](../../../examples/NEWNAS/nascodec/v1/nas_options.proto) | NAS declares 52210 on files, 52211 / 52212 / 52214 / 52215 on messages and 52213 on fields. NEWNAS shares 52210–52214. Verify each closure in isolation. | A shared number or module path does not identify a revision. Never resolve a missing definition from a previously loaded profile. |
+| [AuthenticationRequest](../../../examples/NAS/schema/nas_5gmm.proto) | Compare message code 86 and fields `ng_ksi` 5, `abba` 7 and `authentication_parameter_rand` 8. Resolve the ABBA use and its leaf separately. | Retaining the field numbers while dropping 52213 loses framing. Successful construction of the Python message cannot detect this loss. |
+| [RC1 generation](../../../experiments/poc/nas-rc1/build.py) and [core vocabulary](../../design/generic-codec/fixtures/layered/core/options.proto) | File PROFILE 51012 selects the entry. Check MODULE 53210, BOUNDARY 53219, MESSAGE 53212 and field options COMPONENT 53213, M/O/C 53216–53218 and ordered SEND 53220. Compare the recorded 1,876 primary annotations, 20 SEND rows and 54 bare fields on that candidate. | Substitute snapshot options, drop a business import, collide M and O, or merge SEND rows. Compare each ordered occurrence and affected use. Bare fields alone do not imply corruption. |
+
+**SKILL Python.** The reviewed `compile_set` passes `--include_imports` and `--python_out` with descriptor output. It does not request `--pyi_out` or `--include_source_info`. Its output alone cannot establish either stub delivery or source spans. Pair the generated import closure with stubs and check the [workspace cases](#binding-cases) against the selected entry, including the declaring symbol for `abba.value`. `FiveGsRegistrationType.for` collides with a Python keyword. Test name-based access and descriptor identity separately. Do not promise dot completion or a definition target for a string literal. Do not invent an alias or renumber the field. An optional Schema jump requires an independent source span.
+
+#### Load and retention
+
+The two historical inventories occupy 1,253,971 and 1,018,182 bytes. One redundant full copy adds that many payload bytes respectively. Their difference of 235,789 bytes is a revision difference, not a library saving. Neither size bounds an entry-specific closure or a reflection pool. Hold the §6.8 v8 scenario fixed. G = 402,836 and one retained inventory give 1,656,807 bytes. A second full copy makes 2,910,778 before indexes, pool, IR and Python. Two generations of G and one such inventory give 2,059,643. Do not add these mutually exclusive scenarios.
+
+If only raw evidence keeps the input alive, compare retaining its entire capacity with the capacity of compacted disjoint ranges plus relocation metadata. During compaction both may coexist. If the caller keeps the same backing anyway, a retained slice adds no backing while lifetimes overlap. Measure class tables and Python module descriptors even after releasing the Rust pool.
+
+**Index sensitivity.** For the author candidate, price only the 1,876 + 20 top-level field option occurrences. With a shared file owner and interned paths, six checked 32-bit words per occurrence (path ID, ordinal, field number, wire type, offset, length) cost 1,896 × 24 = 45,504 bytes. With 64-bit offsets and lengths the same six fields cost 60,672 bytes at a 32-byte stride. This excludes nested records, paths, imports, file and message options, padding beyond that stride and vector slack. A single exact reservation would take one request if the count were known. Neither a count pass nor the full index is free. Account for both or grow under a checked cap. These sizes describe the proposed auxiliary table, not a crate layout.
+
+#### Recalculation of 2,448 structural probes
+
+Recompute each unique `(scope,root,probe)` in the [v8 ledger](runtime-lifetime-v8.csv). Use the reusable view schedule. In bytes let B = decode_ret + out_B, P = pb_B and H₀ = max(decode_peak, render). All 2,448 rows satisfy export_B = B + P and keep_peak = max(H₀, B + P). For sensitivity only, price a temporary Rust dynamic graph Q at P with pb_req requests. Price one exact PB transport buffer W at ceil(P / 4) with one request. W is an assumed footprint independent of NAS length. It is not a measured serialization size. No growth or backend scratch is included.
+
+| Schedule | Export peak term, also compare H₀ | Higher than direct | Max increase in bytes |
+|---|---|---:|---:|
+| Direct | B + P | 0 | 0 |
+| Release Q before Python parse | B + W + max(Q,P) | 1,813 | 8,077 |
+| Retain Q until delivery | B + W + Q + P | 2,385 | 40,385 |
+| Release Q early but keep two copies of W through parse | B + 2W + max(Q,P) | 2,297 | 16,154 |
+
+| Message · probe 0 | Direct | Early | Late | Two buffers | Requests, direct / one buffer / two buffers |
+|---|---:|---:|---:|---:|---:|
+| AuthenticationReject | 5,360 | 5,360 | 5,492 | 5,360 | 13 / 19 / 20 |
+| AuthenticationRequest | 6,592 | 6,784 | 7,552 | 6,976 | 29 / 46 / 47 |
+| RegistrationAccept | 83,140 | 91,157 | 123,225 | 99,174 | 587 / 1,149 / 1,150 |
+
+For the 58 message roots at probe 0, sum requests per independent run. Direct uses 3,404. Adding pb_req and one request per run gives 6,125. A second buffer gives 6,183. The extra full buffer copy totals 40,337 modeled bytes. Early release changes overlap, not request count. AuthenticationReject shows a higher request count can leave the peak unchanged. Different Q, W or Python allocation policies can change the ranking. No timing or target allocation claim follows.
+
+<a id="capture-cost"></a>
+
+### 6.14 Decode without a PB export · #43 / #44
+
+Compare [one Decode with optional evidence](../../design/generic-codec/rust-runtime.md#capture-choice). For each §6.8 row use core_peak for off, decode_peak for wire, and max(decode_peak, render) for wire followed by a dump. Do not use off_peak, which includes PB export. Count core_req, decode_req and decode_req + 2 requests respectively. Count cumulative requested bytes as core_alloc, decode_alloc and decode_alloc + sort_B + out_B. Reuse the same input and capacity assumptions.
+
+| Probe 0 | Off peak (bytes) | Wire peak | Wire plus dump peak | Requests in order |
+|---|---:|---:|---:|---|
+| AuthenticationReject | 4,880 | 5,360 | 5,360 | 3 / 6 / 8 |
+| AuthenticationRequest | 5,248 | 5,872 | 5,960 | 7 / 11 / 13 |
+| RegistrationRequest | 11,440 | 19,824 | 32,476 | 13 / 21 / 23 |
+| RegistrationAccept | 18,848 | 35,552 | 54,040 | 15 / 24 / 26 |
+
+For 58 independent message roots at probe 0 the respective totals are 362 / 625 / 741 requests and 120,384 / 344,000 / 487,144 cumulative bytes. Across all 2,448 probes capture raises the modeled peak in 2,448 cases. Rendering raises it further in 820. Under the same copying policy, retaining only detail after commit costs core_ret + detail_B. Wire adds the 4,096-byte backing if otherwise releasable. For RegistrationAccept at probe 0 these retained sizes are 8,832 for off, 25,280 for detail and 29,376 for wire. A backing already pinned by X or R must not be counted twice.
+
+These projections exclude shared G, interpreter delivery and any PB. The document buffer remains the §6.8 stress assumption. No actual dump size, value-only rendering time or throughput is inferred. Compare identical output demands when testing dispatch overhead. The figures support avoiding unnecessary capture. They do not establish a second public entry is faster.
+
 ## 7. Completion criteria
 
 This mapping is complete when:
