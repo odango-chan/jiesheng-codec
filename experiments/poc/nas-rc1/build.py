@@ -99,7 +99,15 @@ def library():
     b, c = tail.split('}', 1)
     b = re.sub(r'(?m)^  NasIePresence presence = 5;', '  reserved 5;', b)
     b = re.sub(r'(?m)^  (Nas\w+ \w+ = \d+;)', r'  optional \1', b)
-    src = a + 'message Component {\n  optional bool utf8 = 41;' + b + '}' + c
+    src = a + '''message Component {
+  optional bool utf8 = 41;
+  // NAS occurrence refinements. Lengths count V only, after list measurement.
+  optional uint32 send_min_octets = 42;
+  optional uint32 send_max_octets = 43;
+  optional uint32 receive_prefix_octets = 44;
+  optional string list_member = 45;
+  optional uint32 send_max_items = 46;
+  optional uint32 receive_keep_items = 47;''' + b + '}' + c
     src = src.replace(
         'NAS_WIRE_ROLE_OPTIONAL_IE = 4;', 'NAS_WIRE_ROLE_OPTIONAL_IE = 4;\n  EPD = 5;\n  MESSAGE_CODE = 6;\n  PLAIN = 7;')
     src = src.replace('uint32 message_type_code = 5;', 'optional uint32 message_type_code = 5;')
@@ -243,11 +251,60 @@ def prefix_binding(key, ie, fmt):
     return width, min(ie.value_max_octets, 256**width-1), conflict
 
 
+CKD = "RegistrationAccept.ciphering_key_data"
+DELAY = "PduSessionModificationRequest.non_3gpp_delay_budget"
+DIRECTIONAL = {
+    CKD: dict(send_min_octets=31, send_max_octets=2672, receive_prefix_octets=2672,
+              list_member="ciphering_data_sets", send_max_items=16, receive_keep_items=16),
+    DELAY: dict(send_min_octets=5),
+}
+# Original values are restored only for the snapshot comparison.
+TYPE_CHANGES = {
+    "RelayKeyRequestParameters": ("value_max_octets", 65536, 65535),
+    "CipheringKeyData": ("value_min_octets", 31, 30),
+}
+
+
+def check_directional(files, lib, ies):
+    seen = set()
+    for file in files.values():
+        for m in file.message_type:
+            for d in m.field:
+                path = m.name+"."+d.name
+                for tag in PRESENCE:
+                    ext = getattr(lib, tag)
+                    if not d.options.HasExtension(ext):
+                        continue
+                    use = d.options.Extensions[ext]
+                    values = {k.name:v for k,v in use.ListFields() if k.name in DIRECTIONAL[CKD]}
+                    if not values:
+                        continue
+                    if tag != "O" or path in seen or values != DIRECTIONAL.get(path):
+                        raise ValueError("unexpected length policy: "+path)
+                    seen.add(path)
+                    ie = ies.get(d.type_name)
+                    owner, code, low, conflicts = (
+                        ("CipheringKeyData", 116, 30,
+                         {"C-9.11.3.18C-CIPHERING-KEY-DATA-"+k+"-LENGTH" for k in ("MIN", "MAX")})
+                        if path == CKD else
+                        ("Non3gppDelayBudget", 115, 3, {"C-NON-3GPP-DELAY-BUDGET-MIN-LENGTH"}))
+                    if (not d.type_name == ".ca.protocol.nas.v1."+owner or ie is None
+                            or (use.format, use.iei) != (7, code)
+                            or (use.HasField("length_indicator") and use.length_indicator != 2)
+                            or (ie.value_min_octets, ie.value_max_octets) != (low, 65535)
+                            or any(use.HasField(k) for k in LIMIT)
+                            or not conflicts <= {c.id for c in ie.spec_conflicts if c.validator_treatment == 2}):
+                        raise ValueError("unreviewed length binding: "+path)
+    if seen != DIRECTIONAL.keys():
+        raise ValueError("missing directional bounds")
+
+
 def check_prefixes(files, lib):
     # Read only generated declarations. The source index is never a runtime input.
     ies = types(files, lib.IE)
     messages = {m.name:m for f in files.values() for m in f.message_type
                 if m.options.HasExtension(lib.MESSAGE)}
+    check_directional(files, lib, ies)
     for key in PREFIX_SITES:
         owner, name = key.split(".")
         if owner not in messages:
@@ -262,6 +319,10 @@ def check_prefixes(files, lib):
         width, cap, _ = prefix_binding(key, ie, use.format)
         high = use.value_max_octets if use.HasField("value_max_octets") else ie.value_max_octets
         low = use.value_min_octets if use.HasField("value_min_octets") else ie.value_min_octets
+        if key == "RelayKeyRequest.relay_key_request_parameters":
+            if (d.type_name != ".ca.protocol.nas.v1.RelayKeyRequestParameters"
+                    or (ie.value_min_octets, ie.value_max_octets, low, high) != (21, 65535, 21, 255)):
+                raise ValueError("inconsistent relay bounds")
         if key in AA_SITES and (low != 1 or ie.value_min_octets != 1):
             raise ValueError("inconsistent AA structural minimum: "+key)
         if (high != cap or use.HasField("iei")
@@ -278,6 +339,15 @@ def component(a, pos, ie, new, trace, key, index):
             trace[name] = getattr(x, name)
             x.ClearField(name)
     site = key.removeprefix("ca.protocol.nas.v1.")
+    if site in DIRECTIONAL:
+        if (a.presence, a.format, a.value_min_octets, a.value_max_octets) != (
+                2, 7, 31 if site == CKD else 3, 65535):
+            raise ValueError("unexpected length source: "+site)
+        for name, value in DIRECTIONAL[site].items():
+            setattr(x, name, value)
+        if site == CKD:
+            trace["figure_source"] = dict(value_min_octets=a.value_min_octets)
+            x.value_min_octets = 30
     if site in PREFIX_SITES:
         width, cap, conflict = prefix_binding(site, ie, a.format)
         if a.length_indicator != width or a.value_max_octets != 65536 or a.presence != 1:
@@ -326,6 +396,16 @@ def compact(file, path, old, new, ies, trace, index):
         return profile_delta.apply(data, file.options.Extensions[old.nas_file].rules, new) + boundary()
     options = []
     for m in file.message_type:
+        if m.name in TYPE_CHANGES:
+            name, before, after = TYPE_CHANGES[m.name]
+            # Anchor in this IE only. Never modify text in source conflict records.
+            start = data.index("message "+m.name+" {")
+            end = data.index("\n}", start)
+            old_line = "\n    "+name+": "+str(before)+"\n"
+            if data[start:end].count(old_line) != 1:
+                raise ValueError("unreviewed type source: "+m.name)
+            data = data[:start]+data[start:end].replace(old_line, old_line.replace(
+                str(before), str(after)))+data[end:]
         for d, pos in slots(m):
             key = '.'.join((file.package, m.name, d.name))
             value = component(d.options.Extensions[old.nas], pos, ies.get(d.type_name),
@@ -355,6 +435,8 @@ def expand(options, pos, ie, new, old, trace, key, index):
     payload = new.Component()
     payload.CopyFrom(x)
     payload.ClearField('utf8')
+    for name in DIRECTIONAL[CKD]:
+        payload.ClearField(name)
     a = old.NasFieldMetadata.FromString(payload.SerializeToString())
     a.presence = tag
     for key, value in defaults(x, pos, ie, key, index).items():
@@ -383,7 +465,7 @@ def expand(options, pos, ie, new, old, trace, key, index):
         if not all(a.HasField(k) for k in LIMIT) or a.value_min_octets > a.value_max_octets:
             raise ValueError('empty or missing bounds')
     for key, value in trace.items():
-        if key == "prefix_source":
+        if key in ("prefix_source", "figure_source"):
             continue
         assert key in DOC
         setattr(a, key, value)
@@ -512,6 +594,10 @@ def verify(src, dst, old, new, trace):
                 z = type(m.options.Extensions[e]).FromString(y.SerializeToString())
                 if target in ('IE', 'MESSAGE'):
                     z.specification = mod.specification
+                if target == 'IE' and m.name in TYPE_CHANGES:
+                    member, original, corrected = TYPE_CHANGES[m.name]
+                    assert getattr(z, member) == corrected
+                    setattr(z, member, original)
                 if target == 'IE' and not z.repetition:
                     z.repetition = 1
                 if target == 'MESSAGE':
@@ -542,6 +628,9 @@ def verify(src, dst, old, new, trace):
                     if site in AA_SITES:
                         assert x.value_min_octets == 1
                         restored.value_min_octets = provenance["value_min_octets"]
+                if "figure_source" in trace[key]:
+                    assert m.name+"."+d.name == CKD and x.value_min_octets == 30
+                    restored.value_min_octets = trace[key]["figure_source"]["value_min_octets"]
                 assert a == restored, (key, a, restored)
                 graph(x, registry, refs)
                 if dd.type == dd.TYPE_MESSAGE:
@@ -615,7 +704,11 @@ def main(out):
     src = read(base)
     compile_set([pkg], ['nas_rc1.proto'], out, 'bootstrap')
     new = import_module('nas_rc1_pb2')
-    ies = types(src, old.nas_ie)
+    ies = {k:type(v).FromString(v.SerializeToString()) for k,v in types(src, old.nas_ie).items()}
+    for owner, (member, before, after) in TYPE_CHANGES.items():
+        ie = ies[".ca.protocol.nas.v1."+owner]
+        assert getattr(ie, member) == before
+        setattr(ie, member, after)
     trace = {}
     for p in FILES:
         write(pkg/p.name, compact(src[p.name], p, old, new, ies, trace, bindings(src, old.nas_file)))

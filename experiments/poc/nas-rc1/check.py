@@ -283,6 +283,34 @@ def closures(home, lib):
         closed(files, lib, canonical)
         if path.stem == 'RelayKeyRequest':
             catalog = {f.name:f for f in files}
+            edits = 0
+            for name, member in (("RegistrationAccept", "ciphering_key_data"),
+                                 ("PduSessionModificationRequest", "non_3gpp_delay_budget")):
+                d, = [d for f in files for m in f.message_type if m.name == name
+                      for d in m.field if d.name == member]
+                use = d.options.Extensions[lib.O]
+                saved = use.SerializeToString()
+                for k, value in list(use.ListFields()):
+                    if k.name in ("send_min_octets", "send_max_octets", "receive_prefix_octets",
+                                  "list_member", "send_max_items", "receive_keep_items"):
+                        for wrong in (None, value+1 if isinstance(value, int) else "other"):
+                            if wrong is None:
+                                use.ClearField(k.name)
+                            else:
+                                setattr(use, k.name, wrong)
+                            reject(lambda: check_prefixes(catalog, lib))
+                            use.ParseFromString(saved)
+                            edits += 1
+            assert edits == 14
+            for owner, key, old in (("RelayKeyRequestParameters", "value_max_octets", 65536),
+                                    ("CipheringKeyData", "value_min_octets", 31)):
+                m, = [m for f in files for m in f.message_type if m.name == owner]
+                ie = m.options.Extensions[lib.IE]
+                value = getattr(ie, key)
+                setattr(ie, key, old)
+                reject(lambda: check_prefixes(catalog, lib))
+                setattr(ie, key, value)
+            print("14 directional mutations and 2 shared IE rollbacks rejected")
             for name, member in (("RelayKeyRequest", "relay_key_request_parameters"),
                                  ("PduSessionEstablishmentAccept", "authorized_qos_rules"),
                                  ("ServiceLevelAuthenticationCommand", "service_level_aa_container"),

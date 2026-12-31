@@ -66,13 +66,14 @@ def open_lengths(a):
             if limits[path] < x.value_max_octets:
                 wider.add(path)
     assert widths == {1: 19, 2: 28} and len(limits) == 7
-    assert narrower == {"PduSessionModificationRequest.non_3gpp_delay_budget"}
+    assert narrower == {"PduSessionModificationRequest.non_3gpp_delay_budget",
+                        "RegistrationAccept.ciphering_key_data"}
     assert higher == {"DeregistrationRequestUeOriginating.five_gs_mobile_identity",
                       "RegistrationRequest.five_gs_mobile_identity", "SecurityModeComplete.non_imeisv_pei"}
     assert wider == {"RegistrationAccept.ciphering_key_data"}
     assert limits[next(iter(wider))] == 2672
     print("A4 open lengths: 47 uses / 21 IE clauses, 19 short and 28 extended,",
-          "7 explicit numeric maxima, 1 tighter, 1 lower-bound conflict and 3 narrower uses")
+          "7 explicit numeric maxima, 1 tighter, 2 send minima and 3 narrower uses")
 
 
 def selected(a):
@@ -136,34 +137,10 @@ def conflicts(a):
     dl = checked("RegistrationAccept", "ciphering_key_data", 116, "C-9.11.3.18C-CIPHERING-KEY-DATA-MAX-LENGTH")
     ul = checked("PduSessionModificationRequest", "non_3gpp_delay_budget", 115,
                  "C-NON-3GPP-DELAY-BUDGET-MIN-LENGTH")
-    assert (dl.value_min_octets, ul.value_min_octets) == (31, 3)
+    assert (dl.value_min_octets, ul.value_min_octets) == (30, 3)
     assert a.fact("CipheringDataSet", "c0_length").bit_octet == 19
     assert a.fact("CipheringDataSet", "length_of_tais_list").value_max == 112
-    # Measured lengths of independently delimited sets, not raw key data.
-    # A complete 17th is evidence of excess. Never infer it from one stray byte.
-    def bound(lengths, available, receive):
-        n = sum(lengths)
-        if n > available or n > dl.value_max_octets or n < dl.value_min_octets:
-            return None
-        if n > 2672:
-            return "REVIEW" if receive else None
-            return None
-        if not receive and len(lengths) > 16:
-            return None
-        return min(len(lengths), 16), n+3
-
-    assert bound([167]*16, 2672, False) == (16, 2675)
-    assert bound([167]*15+[168], 2673, False) is None
-    assert bound([167]*15+[168], 2673, True) == "REVIEW"
-    assert bound([31]*17, 527, False) is None
-    assert bound([31]*17, 527, True) == (16, 530)
-    assert bound([31]*17, 526, True) is None
-    # Only compare structural extent against the conservative transmit subset.
-    # A single unflagged delay entry is 3. A QFI count and one QFI make 5.
-    for n, send in [(3, False), (4, False), (5, True)]:
-        assert ul.value_min_octets <= n <= ul.value_max_octets
-        assert (n+1+ul.length_indicator >= 8) == send
-
+    # Directional cuts and complete data-set boundaries are checked in a4_lengths.
     next_ie = a.fact("RegistrationAccept", "cag_information_list")
     assert (next_ie.iei, next_ie.value_min_octets, next_ie.encoding_order) == (117, 0, dl.encoding_order+1)
     assert not any(x.iei == 70 or any(y.iei == 70 for y in x.alternate_iei)
@@ -201,7 +178,7 @@ def conflicts(a):
     assert observe(block+block+tail[:-1]) is None
     assert observe(block+bytes.fromhex("460574750000")) is None
     assert observe(bytes.fromhex("740020")+bytes(31)) is None
-    print("A4 conflicts: 2672/2673, 16/17, delay 3/5, DL 74/46/75, three parent truncations")
+    print("A4 conflicts: DL 74/46/75, three parent truncations")
 
 
 def routing(a):

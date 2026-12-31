@@ -61,6 +61,9 @@ def rows(a):
         ends = r["ts_length"].split("-")
         lo = int(ends[0])-overhead
         hi = int(ends[-1])-overhead if ends[-1] != "n" else None
+        if p == "RegistrationAccept.ciphering_key_data":
+            assert lo == 31 and a.trace["ca.protocol.nas.v1."+p]["figure_source"]["value_min_octets"] == 31
+            lo = 30  # One non-empty applicability mask. Send still requires 31.
         if p in a.build.AA_SITES:
             assert lo == 3
             lo = 1
