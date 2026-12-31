@@ -37,8 +37,8 @@ theorem rest_exact (p cap suffix q : Nat) :
    remainder. Only an active slot enters here. Nothing is inferred from
    a previous receive. The assertion may be explicitly zero. -/
 def send (p prior inc unit limit cap reserve : Nat) (ws : List Nat)
-    (claim : Option Nat) : Option Nat := do
-  let m ← measure inc ws.sum unit
+    (claim : Option Nat) : Option Nat :=
+  (measure inc ws.sum unit).bind fun m =>
   if inc ≤ prior ∧ prior ≤ p ∧ m ≤ limit ∧ p ≤ cap ∧ reserve ≤ cap - p ∧
       ws.sum ≤ cap - p - reserve ∧ (claim = none ∨ claim = some m)
   then some m else none
@@ -50,7 +50,7 @@ theorem send_exact (p prior inc unit limit cap reserve m : Nat) (ws : List Nat)
       inc + ws.sum = m * unit ∧ (claim = none ∨ claim = some m) := by
   by_cases h : measure inc ws.sum unit = some m
   · have hm := (measure_exact _ _ _ _ hu).mp h
-    simp only [send, h, Option.some_bind]
+    simp only [send, h, Option.bind_some]
     constructor
     · split
       · rename_i ok
@@ -68,8 +68,10 @@ theorem send_exact (p prior inc unit limit cap reserve m : Nat) (ws : List Nat)
       have ne : n ≠ m := by
         intro eq
         exact h (eq ▸ e)
-      simp only [send, e, Option.some_bind]
-      split <;> simp [ne, hm]
+      simp only [send, e, Option.bind_some]
+      split
+      · simp [ne, hm]
+      · simp [hm]
 
 theorem selected_handoff (p prior inc unit limit cap reserve m : Nat) (ws : List Nat)
     (claim : Option Nat) (hu : 0 < unit)
