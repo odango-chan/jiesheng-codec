@@ -41,6 +41,87 @@ def closure(roots, edges):
     return seen
 
 
+def forward_checks(a, facts, delayed):
+    """Check the later-read relations on explicit values, after delimitation."""
+    from itertools import product
+    v = a.v8
+    expected, stats = Counter(), Counter()
+
+    def inspect(rid, owner, names, layout_id=None):
+        bindings = a.rules[rid].condition.bindings
+        assert [b.field.field for b in bindings] == names
+        for b in bindings:
+            assert b.field.message == PKG+owner
+            assert facts[owner+"."+b.field.field].condition_rule_id == rid
+            assert b.scope == (v.NAS_CONDITION_SCOPE_BOTH if layout_id else v.NAS_CONDITION_SCOPE_ENCODE)
+            assert b.presence_relation == (v.NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
+                                           if layout_id else v.NAS_CONDITION_PRESENCE_RELATION_SUFFICIENT_ONLY)
+        if layout_id:
+            steps = a.rules[layout_id].element_layout.steps
+            block, = [s for s in steps if s.condition_rule_id == rid]
+            assert [s.field for s in block.steps] == names
+            assert steps[-2] == block
+        return bindings
+
+    def test(expr, values):
+        kind = expr.WhichOneof("node")
+        if kind in ("all_of", "any_of"):
+            items = [test(e, values) for e in getattr(expr, kind).operands]
+            return all(items) if kind == "all_of" else any(items)
+        assert kind == "operand"
+        op = expr.operand
+        x = values[op.field.field]
+        if op.operator == v.NAS_CONDITION_OPERATOR_PRESENT:
+            assert op.kind == v.NAS_CONDITION_OPERAND_KIND_FIELD_PRESENCE
+            return x
+        assert op.kind == v.NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+        if op.operator == v.NAS_CONDITION_OPERATOR_NOT_EQUALS:
+            assert list(op.enum_values) == ["ECS_ADDRESS_TYPE_UNSPECIFIED"]
+            return x != op.enum_values[0]
+        assert op.operator == v.NAS_CONDITION_OPERATOR_EQUALS and list(op.integer_values) == [1]
+        return x == op.integer_values[0]
+
+    for owner, tag in [("RegistrationRequest", "REGREQ"), ("ControlPlaneServiceRequest", "CPSERVICEREQ")]:
+        t, p = "payload_container_type", "payload_container"
+        b, = inspect("R-"+tag+"-PAYLOAD-CONTAINER-TYPE", owner, [t])
+        expected[owner+"."+t, owner+"."+p, "later"] = 1
+        for has_type, has_payload in product((False, True), repeat=2):
+            ok = not test(b.expression, {p: has_payload}) or has_type
+            assert ok == ((has_type, has_payload) != (False, True))
+            stats["send_trigger"] += 1
+
+    owner = "IpHeaderCompressionConfiguration"
+    t, p = ["additional_context_parameters_"+x for x in ("type", "container")]
+    pair = inspect("R-IPHC-ADDITIONAL-PARAMETERS", owner, [t, p], "R-IPHC-CONFIGURATION-LAYOUT")
+    prefix = facts[owner+"."+t]
+    assert (prefix.bit_octet, prefix.bit_width) == (4, 8)
+    expected[owner+"."+t, owner+"."+p, "later"] = 4
+    for x, y in product((False, True), repeat=2):
+        values = {t: x, p: y}
+        assert [test(b.expression, values) for b in pair] == [y, x]
+        stats["iphc_pair"] += 1
+
+    owner = "EcsAddress"
+    i, m, l = "information_indicators", "ecs_authentication_methods", "ecs_supported_plmns_information_list"
+    group = inspect("R-ECS-OPTIONAL-INFORMATION-PRESENCE", owner, [i, m, l], "R-ECS-ADDRESS-LAYOUT")
+    for f in (m, l):
+        expected[owner+"."+i, owner+"."+f, "later"] = 1
+    for specified, methods, plmns in product((False, True), repeat=3):
+        values = {m: methods, l: plmns, "type_of_ecs_address":
+                  "specified" if specified else "ECS_ADDRESS_TYPE_UNSPECIFIED"}
+        assert test(group[0].expression, values) == (specified and (methods or plmns))
+        stats["ecs_block"] += 1
+        # Only use flag values in a selected block. No default for an absent child.
+        if specified:
+            for eami, espili in product((0, 1), repeat=2):
+                values[m+"_indicator"], values[l+"_indicator"] = eami, espili
+                assert [test(b.expression, values) for b in group[1:]] == [bool(eami), bool(espili)]
+                stats["ecs_flags"] += 1
+    assert delayed == expected
+    print("Forward checks", dict(stats))
+    return stats
+
+
 def scan(a, nas):
     if nas:
         files = [f for f in a.files.values() if f.options.HasExtension(a.rc.MODULE)]
@@ -230,8 +311,14 @@ def scan(a, nas):
             layouts["owners"] += 1
             step_check(rule.element_layout.element_message.removeprefix(PKG), rule.element_layout.steps)
     print("Backlinks", dict(layouts))
-    report = dict(plan=plan, path_count=len(expected), layouts=layouts, timing=timing,
-                  selectors=structural, pending_order=[[*k, v] for k, v in sorted(delayed.items())],descriptor=sha256(descriptor.read_bytes()).hexdigest(), roots=roots, library_seeds=extra,
+    assert layouts == ({"owners": 205, "steps": 905, "field": 606, "oneof": 30, "length": 24}
+                       if nas else {"owners": 2, "steps": 6, "field": 3, "oneof": 1})
+    assert timing == ({"active_earlier": 790, "active_later": 8, "metadata_earlier": 27,
+                       "metadata_later": 11} if nas else {"active_earlier": 5})
+    checks = forward_checks(a, facts, delayed) if nas else {}
+    report = dict(forward_checks=checks, plan=plan, path_count=len(expected), layouts=layouts, timing=timing,
+                  selectors=structural, later_reads=[[*k, v] for k, v in sorted(delayed.items())],
+                  descriptor=sha256(descriptor.read_bytes()).hexdigest(), roots=roots, library_seeds=extra,
                   fields=len(fields), types=len(types), referenced=sorted(linked_live),
                   library_rules=sorted(linked_all-linked_live), unused=sorted(a.rules.keys()-linked_all),
                   reads=reads, counts=counts, refs=schema_refs, complete_execution=False)
