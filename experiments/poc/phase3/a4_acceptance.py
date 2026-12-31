@@ -53,7 +53,7 @@ def owners(a):
             assert bounds(a.ies[".ca.protocol.nas.v1."+name]) == expected, name
     psi = a.fact("PduSessionIdentity2", "pdu_session_identity_2_value")
     assert (psi.bit_width, psi.value_min, psi.value_max) == (8, 0, 15)
-    # TS 24.008 10.5.1.3, TS 23.003. Only MNC digit 3 admits the F filler.
+    # TS 24.008 10.5.6.13, TS 23.003. Only MNC digit 3 admits the F filler.
     digits = "mcc_digit_1 mcc_digit_2 mcc_digit_3 mnc_digit_3 mnc_digit_1 mnc_digit_2".split()
     slots = [a.fact("PlmnIdentity", n) for n in digits]
     for i, f in enumerate(slots):
@@ -63,8 +63,18 @@ def owners(a):
         return all(n < 10 or (i == 3 and n == 15) for i, n in enumerate(ds))
     assert bcd(bytes.fromhex("00f110")) and bcd(bytes.fromhex("001110"))
     assert not bcd(bytes.fromhex("00a110")) and not bcd(bytes.fromhex("00f1f0"))
+    cid = a.fact("IpHeaderCompressionConfiguration", "max_cid")
+    assert (cid.bit_width, cid.value_min, cid.value_max) == (16, 1, 16383)
+    names = ("sst", "sd", "mapped_hplmn_sst", "mapped_hplmn_sd")
+    sn = [a.fact("Snssai", n) for n in names]
+    assert [(f.bit_octet, f.bit_width) for f in sn] == [(1, 8), (2, 24), (5, 8), (6, 24)]
+    for raw, expected in [("01ffffff02000000", (1, 0xffffff, 2, 0)),
+                          ("0100000002fffffe", (1, 0, 2, 0xfffffe))]:
+        v = bytes.fromhex(raw)
+        assert tuple(int.from_bytes(v[f.bit_octet-1:f.bit_octet-1+f.bit_width//8], "big")
+                     for f in sn) == expected
     print("A4 owners: 115/123, three handoff mutations rejected,",
-          sum(len(names.split()) for names in groups.values()), "IE envelopes and PLMN positions")
+          sum(len(names.split()) for names in groups.values()), "IE envelopes, PSI, PLMN, MAX_CID and mapped SD")
 
 
 def unavailability(a):
@@ -128,6 +138,8 @@ def container(a):
             limit -= 1
             if tag in policy.comprehension_required_iei:
                 return "ESCALATE", None
+            if tag == 1:
+                return "P07-outside-witness", None
             if tag not in arms or tag in seen or (seen and tag < max(seen)):
                 continue
             seen.add(tag)
@@ -142,6 +154,7 @@ def container(a):
     for residue in (b"", b"\x02", b"\x02\x00", b"\x02\x00\x03\x01"):
         assert rx(wrap(ok+residue)) == ([3, 4], tail)
     assert rx(wrap(tlv(2)+tlv(2, bytes(14))+ok)) == ([3, 4], tail)
+    assert rx(wrap(tlv(1))) == ("P07-outside-witness", None)
     assert rx(wrap(tlv(4)+tlv(3))) == ([4], tail)
     for tag in (126, 127):
         assert rx(wrap(ok+tlv(tag))) == ("ESCALATE", None)
@@ -157,6 +170,17 @@ def transport(a):
     assert a.enums["FiveGmmCauseValue"]["FIVE_GMM_CAUSE_USER_PLANE_POSITIONING_NOT_AUTHORIZED"] == 94
     guard, = a.rules[route.condition_rule_id].condition.bindings
     assert guard.scope == a.rc.NAS_CONDITION_SCOPE_ENCODE
+    # Conservative supported send subset. A supplied route is a procedure
+    # precondition, its bytes are never inferred from the return cause.
+    def m3_options(route_value):
+        if 11 in guard.expression.operand.integer_values and not route_value:
+            return None
+        if not route.value_min_octets <= len(route_value) <= route.value_max_octets:
+            return None
+        return bytes([route.iei, len(route_value)])+route_value+bytes([cause.iei, 94])
+    assert set(guard.expression.operand.integer_values) == {3, 11, 12}
+    assert all(m3_options(x) is None for x in (None, b"", bytes(256)))
+    assert m3_options(b"\x01") == bytes.fromhex("240101585e")
     enums = a.enums["PayloadContainerOptionalIeType"]
     assert [enums["PAYLOAD_CONTAINER_OPTIONAL_IE_TYPE_"+n] for n in
             ("ADDITIONAL_INFORMATION", "5GMM_CAUSE")] == [route.iei, cause.iei]
@@ -168,7 +192,7 @@ def transport(a):
     def classify(raw, count=None):
         # One UPP-CMI value, never inherit options from a sibling or parent.
         seen, fields, pos = set(), {}, 0
-        while count if count is not None else pos < len(raw):
+        while (count > 0 if count is not None else pos < len(raw)):
             if pos >= len(raw):
                 return "cut"
             tag = raw[pos]
@@ -186,7 +210,7 @@ def transport(a):
                 return "cut"
             if tag not in seen and tag in (route.iei, cause.iei):
                 seen.add(tag)
-                if tag == route.iei and n or tag == cause.iei and n == 1:
+                if (tag == route.iei and n) or (tag == cause.iei and n == 1):
                     fields[tag] = raw[pos:pos+n]
             pos += n
         if count is not None and pos >= len(raw):
@@ -213,6 +237,7 @@ def transport(a):
     r, bad, c = bytes.fromhex("240101"), bytes.fromhex("2400"), bytes.fromhex("585e")
     for prefix in (b"", r, bad, bad+r, r+r):
         assert classify(prefix+c) == "notify-94"
+    assert classify(m3_options(bytes(255))) == "notify-94"
     assert classify(r) == "m2-candidate" and classify(bad+r) == "no-route"
     assert classify(c+b"\x58\x5a") == "notify-94" and classify(b"\x58\x5a"+c) == "other"
     assert classify(b"\x24\x03"+c) == "cut"

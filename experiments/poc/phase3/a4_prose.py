@@ -306,7 +306,7 @@ def transport(a):
             return "forward", route
         return "outside-witness"
 
-    route = b"\\x01"
+    route = b"\x01"
     assert indication(None, route) == ("forward", route)
     assert indication(None, None) == "outside-witness"
     assert indication(94, route) == indication(94, None) == "not-authorized"
