@@ -179,7 +179,7 @@ def main() -> int:
     set_run_font(r, 9.2, "zheshi", bold=True)
     textbox(
         slide, 10.55, 0.69, 2.46, 0.32,
-        [[("V1 freeze  32435381   ·   #54  7a735ab",
+        [[("Language V1 32435381 · #54 7a735ab",
            {"size": 6.8, "color": "smoke", "font": MONO})]],
         margin=0,
     )
@@ -401,7 +401,7 @@ def main() -> int:
     textbox(
         slide, 9.50, 4.99, 3.42, 1.80,
         [[("已接受　", {"size": 7.4, "bold": True, "color": "shenzhu"}),
-          ("V1 32435381　·　#7/#39 a3561bf5\n#54 并入 7a735ab；隔离验证", {"size": 6.9, "color": "mose"})],
+          ("Language V1 32435381　·　#7/#39 a3561bf5\n#54 并入 7a735ab；隔离验证", {"size": 6.4, "color": "mose"})],
          [("未验收　", {"size": 7.4, "bold": True, "color": "zhusha"}),
           ("生产 Descriptor Reader / Runtime\n跨平台 wheel / 完整 IDE；#44 仍 Draft", {"size": 6.9, "color": "mose"})],
          [("本页\n", {"size": 7.3, "bold": True, "color": "cangdai"}),
