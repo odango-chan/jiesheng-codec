@@ -73,12 +73,12 @@ theorem sound (lim : Vector) (p : Node V) : Sound (eval lim p) := by
   | choose _ _ _ _ ih jh =>
     constructor
     · intro s t xs hp ok
-      rw [eval] at ok
+      simp only [eval] at ok
       split at ok
       · exact ih.1 s t xs hp ok
       · exact jh.1 s t xs hp ok
     · intro s
-      rw [eval]
+      simp only [eval]
       split
       · exact ih.2 s
       · exact jh.2 s
@@ -106,8 +106,10 @@ theorem iteration (lim : Vector) (site suffix minimum : Nat)
       obtain ⟨u,ys,zs,head,rest,rfl⟩ := ok
       obtain ⟨fit,_,v,as',hit,good,_,rfl,rfl⟩ := (granted _ _ _ _ _ _ _ _ _).mp head
       have x := child _ _ _ fit.1 hit
-      have y := ih (i+1) _ zs (Nat.le_trans good.2.1 fit.2.1) rest
-      rw [(append _ _).1,(append _ _).2,sites,count,
+      have y := ih (i+1) {v with cap := s.cap} zs (Nat.le_trans good.2.1 fit.2.1) rest
+      rw [(append _ _).1,(append _ _).2,
+        show sites (.instanceAt i s.pos :: as') = sites as' by rfl,
+        show count (.instanceAt i s.pos :: as') = count as' + 1 by rfl,
         show count as' + 1 + count zs = count as' + count zs + 1 by omega]
       exact .more fit.2.1 x y
 
@@ -144,7 +146,7 @@ theorem projection (lim : Vector) (p : Node V) : Projects (shape p) (eval lim p)
       exact .limit fit.2.1 (ih _ _ _ fit.1 hit)
   | choose i test a b ih jh =>
     intro s t xs hp ok
-    rw [eval] at ok
+    simp only [eval] at ok
     split at ok
     · exact .yes (ih _ _ _ hp ok)
     · exact .no (jh _ _ _ hp ok)

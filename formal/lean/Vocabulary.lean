@@ -159,7 +159,7 @@ theorem typed_exact (n : Nat) (k : Kind) (t : Tree) :
     constructor
     · intro h
       cases t with
-      | atom => exact .leaf h
+      | atom => exact .leaf (by simpa only [check] using h)
       | node xs =>
         cases k with
         | obj r =>
@@ -168,7 +168,7 @@ theorem typed_exact (n : Nat) (k : Kind) (t : Tree) :
         | _ => simp [check] at h
     · intro h
       cases h with
-      | leaf hf => exact hf
+      | leaf hf => simpa only [check] using hf
       | record hd ha ht =>
         simp only [check,Bool.and_eq_true,decide_eq_true_eq,List.all_eq_true]
         exact ⟨⟨hd,ha⟩,fun p hp => (ih _ _).mpr (ht p hp)⟩

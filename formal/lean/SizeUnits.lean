@@ -79,7 +79,7 @@ theorem intersection (x : Shape) (a b : Bounds) :
     simp only [admitted,h.1,h.2,true_and,← exactBounds]
     cases Declarations.narrow a.lo a.hi b.lo b.hi with
     | none => simp
-    | some p => cases p <;> simp
+    | some p => cases p <;> simp [and_assoc]
   · rw [accepts,if_neg h]
     exact ⟨by intro he; contradiction, fun he => False.elim (h ⟨he.1.1,he.2.1⟩)⟩
 
