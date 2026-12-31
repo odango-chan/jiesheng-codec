@@ -17,6 +17,7 @@
   - `c03d06d` — derived octet-span assertions for prefixed bodies (A-F2 subset).
   - `0e0fc16` — SpanCase scalar IGNORE_SUFFIX derived assertion.
   - `e8ea72c` — C1 LAYOUT little-endian and LSB-first scalar ordering.
+  - `40de10a` — A-F2 SpanCase tail rejection with IGNORE_SUFFIX=false.
 
 ## Delivered symbols
 
@@ -34,11 +35,11 @@ The minimal plan admits exactly one `PROFILE` with `VERSION = "RC1"` and `ROOT`,
 
 ## Evidence
 
-Local Rust 1.101.0 on `61de6a2` plus this record:
+Local Rust 1.101.0 on code candidate `40de10a` plus this record:
 
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
-- `cargo test --locked -p jiesheng-core --no-default-features` and `--release`: 79 tests in each profile.
-  - `budget` 10, `call` 12, `descriptor` 29, `error` 7, `records` 13, `value` 8.
+- `cargo test --locked -p jiesheng-core --no-default-features` and `--release`: 80 tests in each profile.
+  - `budget` 10, `call` 12, `descriptor` 30, `error` 7, `records` 13, `value` 8.
 - The 22 vector-v1 records and `SHA256SUMS` are unchanged; the authority digest remains `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26`.
 - Tests generate transient descriptors with pinned protoc 37.1 from tracked authoring sources and handcrafted descriptors; the fixed Rust bootstrap verifies the protoc archive and executable permission.
 
@@ -48,6 +49,7 @@ Behavioral evidence:
 - **C1/C2.** A real Load of a 3+5-bit `p.Pair` authoring descriptor decodes `0xA3` to values 5 and 3 with K = 8 bits and re-encodes to `A3`. Root, sequence-entry and transition, transfer and tail-exact steps are accounted. High-three-bit value 8 fails as `InvalidStructuredValue` at bit 0 before output. Empty input fails as `TruncatedInput` at bit 0; an extra byte fails as `TrailingInput` at bit 8; a tight root step allowance refuses before the first child.
 - **C7.** `LAYOUT.GROUP_BITS = 8` produces one 8-bit transfer for 3+5 and 4+4 groups, with separate charged member domain checks. Two independent 4+4 fields take 14 steps while the group takes 15; an invalid high member fails at bit 0 for the group and at bit 4 after the first field for the independent sequence. A 3+4 layout hole is rejected at Load.
 - **C9.** Fixed two-octet fields charge in octets, preserve byte order and coverage. An unaligned 3-bit + 2-octet + 5-bit message encodes and decodes as `A2 46 83` with three input/output octets. A wrong-length value fails at the field start with no output.
+- **A-F2 IGNORE_SUFFIX=false.** With the scalar prefix frame and no ignored suffix, `02 01 07` succeeds; `02 02 07 FF` fails as `TrailingInput` at the child return point bit 24 before any carrier comparison, and sends `02 01 07` for body 7.
 - **C1 scalar order.** 16-bit little-endian `0x1234` encodes as `34 12`; 5-bit LSB-first value 22 with a 3-bit spare encodes as third octet `68`; the reverse decode returns the same values. A 5-bit little-endian declaration is rejected at Load. Atomic groups reject non-default member byte/bit order.
 - **A-F2 SpanCase.** With a scalar body and `IGNORE_SUFFIX=true`, the frozen vectors behave as follows: `03 02 07 FF` succeeds at 32 bits; `02 02 07 FF` fails as `InvalidLength` at bit 0 after the paid body and ignored suffix; `02 01 07` succeeds; `03` fails as `TruncatedInput` at bit 8; `02 02 07` fails as `TruncatedInput` at bit 24 before body access. Send with body=7 derives `02 01 07`; an explicit stale n=3 is rejected at bit 0. The child containment check is performed by the new non-mutating `check_span` before body access.
 - **A-F2 prefixed-octet subset.** A carrier with `DERIVE.MEASURE_OCTETS` targeting the next prefixed octet body asserts the measured span: `03 02 12 34` succeeds, n=2 fails as `InvalidLength` at bit 0 after the paid body, an out-of-range body prefix fails at bit 8 before the compare, a derived send without carrier emits `03 02 12 34`, and a stale explicit n=2 is rejected at bit 0.
@@ -58,17 +60,17 @@ Behavioral evidence:
 
 ## CI evidence
 
-Latest candidate `e8ea72c`:
+Latest candidate `40de10a`:
 
-- [Rust foundation](https://github.com/odango-chan/jiesheng-codec/actions/runs/53016568268)
-- [Documentation integrity](https://github.com/odango-chan/jiesheng-codec/actions/runs/53016568333)
-- [Layered schema fixture](https://github.com/odango-chan/jiesheng-codec/actions/runs/53016568259)
+- [Rust foundation](https://github.com/odango-chan/jiesheng-codec/actions/runs/53017335655)
+- [Documentation integrity](https://github.com/odango-chan/jiesheng-codec/actions/runs/53017335798)
+- [Layered schema fixture](https://github.com/odango-chan/jiesheng-codec/actions/runs/53017335926)
 
 Earlier candidates in this chain: `0e0fc16` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53015779099) · `c03d06d` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53014767818) · `56d7b5d` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53013560994) · `e3c8acf` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53012545393) · `b9da199` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53011274661) · `61de6a2` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53009943630) · `d8d91ca` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53009134587) · `0a69a24` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53006391540) · `2744882` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53007344828) · `2d22a59` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53008277782) · `d8d91ca` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53009134587). Their documentation and schema runs are recorded in the Draft PR handover.
 
 ## Known gaps and risks
 
-- Only C1, C2, a C7 group subset, a C9 fixed-octet subset, a C3 prefixed-octet subset, fixed-frame C8 message calls and runtime AT_BIT assertions are lowered and executed. C4, C5, C6, C10 delegates, C11 dispatch, REST/LENGTH frames and full C3 framing remain unimplemented and must reject rather than execute. The admitted A-F2 subset covers prefixed octet bodies and the scalar IGNORE_SUFFIX SpanCase vectors. Remaining A-F2 variants (IgnoreSuffix disabled, bit-unit carriers and the broader message-level comparison set) are not implemented. AT_BIT is checked at execution; static Load rejection of an impossible AT_BIT placement is not yet implemented.
+- Only C1, C2, a C7 group subset, a C9 fixed-octet subset, a C3 prefixed-octet subset, fixed-frame C8 message calls and runtime AT_BIT assertions are lowered and executed in this record. The C4 inline CHOICE subset is recorded in the batch 05–06 record; C4 table/guard forms, C5, C6, C10 delegates, C11 dispatch, REST/LENGTH frames and full C3 framing remain unimplemented and must reject rather than execute. The admitted A-F2 subset covers prefixed octet bodies and the scalar IGNORE_SUFFIX SpanCase vectors, with tail rejection also covered. Remaining A-F2 variants (bit-unit carriers and the broader message-level comparison set) are not implemented. AT_BIT is checked at execution; static Load rejection of an impossible AT_BIT placement is not yet implemented.
 - No general expression evaluation, scope/availability environment, parameter pool, shared type-body optimization or complete write-ownership static check is present. Exit checks are a closed empty type; no sequence check variant is admitted.
 - `ProfilePlan` currently carries one root entry; nested message entries, effective occurrences, physical ordinals and the full `DispatchTable` are not yet represented. `PlanStore` has no cache or concurrent publication protocol beyond Arc generation retention.
 - The encode sequence no longer asserts a static total width for variable-length children; it verifies the actual written extent is within the reserved region and relies on each node's checked writes. This baseline is not a claim of the full C2/C3 exit schedule.
@@ -76,4 +78,4 @@ Earlier candidates in this chain: `0e0fc16` [Rust](https://github.com/odango-cha
 
 ## Next starting point
 
-Implement the remaining C3 nested-frame and C8 call path (RV-02), then A-F2 assertions/receive extents, followed by the 05 constructor split and 06 NAS validation. Recompute the 638/459 NAS profile projections at the Load/profile stage.
+Continue with the [batch 05–06 record](rust-implementation-batch-05-06.md) for C5/C6/C10/C11, complete the remaining C3/C8 frame variants and bit-unit A-F2 carriers, then run 06 NAS validation. Recompute the 638/459 NAS profile projections at the Load/profile stage.
