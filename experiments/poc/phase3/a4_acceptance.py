@@ -122,6 +122,17 @@ def container(a):
              "partially_allowed_nssai", "partially_rejected_nssai")
     arms = {a.fact(entry, n).discriminator: bounds(a.ies[a.field(entry, n).type_name]) for n in names}
     assert list(arms) == [1, 2, 3, 4] and arms[2][0] == 14 and arms[3] == arms[4] == (0, 805)
+    # The two use sites carry the same value type, with distinct TLV-E limits.
+    arm = a.fact(entry, names[0])
+    update = a.fact("ConfigurationUpdateCommand", names[0])
+    assert a.field(entry, names[0]).type_name == a.field("ConfigurationUpdateCommand", names[0]).type_name
+    assert arms[1] == bounds(update) == (0, 1784) and update.iei == 0x78
+    assert a.uses("Type6IeContainer") == {("RegistrationAccept", "registration_accept_type_6_ie_container")}
+    arms[1] = bounds(arm)
+    assert arms[1] == (12, 1784)
+    for size in range(1786):
+        for limits, minimum in ((arms[1], 15), (bounds(update), 3)):
+            assert (limits[0] <= size <= limits[1]) == (minimum <= size+3 <= 1787)
     def tlv(tag, v=b""):
         return bytes([tag])+len(v).to_bytes(2, "big")+v
     def rx(raw, limit=10):
@@ -140,8 +151,6 @@ def container(a):
             limit -= 1
             if tag in policy.comprehension_required_iei:
                 return "ESCALATE", None
-            if tag == 1:
-                return "P07-outside-witness", None
             if tag not in arms or tag in seen or (seen and tag < max(seen)):
                 continue
             seen.add(tag)
@@ -156,7 +165,13 @@ def container(a):
     for residue in (b"", b"\x02", b"\x02\x00", b"\x02\x00\x03\x01"):
         assert rx(wrap(ok+residue)) == ([3, 4], tail)
     assert rx(wrap(tlv(2)+tlv(2, bytes(14))+ok)) == ([3, 4], tail)
-    assert rx(wrap(tlv(1))) == ("P07-outside-witness", None)
+    # Admission by extent only. Child semantics are checked separately.
+    assert rx(wrap(tlv(1))) == ([], tail)
+    for size in (0, 11, 12, 13, 1784, 1785):
+        expected = [1, 3] if 12 <= size <= 1784 else [3]
+        assert rx(wrap(tlv(1, bytes(size))+tlv(3))) == (expected, tail)
+    assert rx(wrap(tlv(1)+tlv(1, bytes(13))+tlv(3))) == ([3], tail)
+    print("P07 7D/01 vs 78: 3572 framing comparisons, local ignore and successor preservation")
     assert rx(wrap(tlv(4)+tlv(3))) == ([4], tail)
     for tag in (126, 127):
         assert rx(wrap(ok+tlv(tag))) == ("ESCALATE", None)

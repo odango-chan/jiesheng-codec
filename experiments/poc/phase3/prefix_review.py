@@ -163,7 +163,9 @@ def recovery(a, plan, rx):
             d = a.field(*key.split("."))
             if d.type_name in a.ies:
                 ie = a.ies[d.type_name]
-                bounds[x["discriminator"]] = (ie.value_min_octets,ie.value_max_octets)
+                bounds[x["discriminator"]] = (x.get("value_min_octets", ie.value_min_octets),
+                                              x.get("value_max_octets", ie.value_max_octets))
+    assert bounds[1] == (12,1784)
     assert bounds[2][0] == 14 and bounds[3] == bounds[4] == (0,805)
     mandatory = set(a.rules[a.delta.UNKNOWN6].delegated.comprehension_required_iei)
     assert mandatory == {126,127}
@@ -193,17 +195,19 @@ def recovery(a, plan, rx):
             trace.append(event(p,"classify"))
             if k in (126,127):
                 return trace
-            if k not in (2,3,4):
+            if k not in (1,2,3,4):
                 op = "unknown"
             elif k in ranks:
                 op = "duplicate"
             elif any(old > k for old in ranks):
                 op = "order"
+            elif k == 1 and not 15 <= width+3 <= 1787:
+                op = "malformed"
             elif k == 2 and width < 14:
                 op = "malformed"
             else:
                 op = "keep"
-            if k in (2,3,4):
+            if k in (1,2,3,4):
                 ranks.add(k)
             trace.append(event(p,op,read=width,depth=-1,alloc=1,live=1))
             p += width+3
@@ -280,7 +284,15 @@ def recovery(a, plan, rx):
     check(frame(tag,frame(3)+frame(4))[:-1])
     assert {"malformed","duplicate","order","residue","unknown","handoff","keep"} <= actions.keys()
     print("Recovery",dict(stats),dict(actions),flush=True)
-    return dict(stats=stats,events=actions)
+    base = dict(stats=stats,events=actions)
+    stats, actions = Counter(), Counter()
+    # Keep the original 1,597 outcomes separately comparable.
+    for n in (0,11,12,13,1784,1785):
+        for trailer in (frame(3), frame(1,bytes(13))+frame(3), frame(126)):
+            check(frame(tag,frame(1,bytes(n))+trailer)+bytes([nxt,1,0]))
+    assert stats["success"] == 12 and stats["ESCALATE"] == 6
+    print("P07 recovery",dict(stats),dict(actions),flush=True)
+    return dict(**base,p07=dict(stats=stats,events=actions))
 
 def ap_send(a, plan):
     """C6 AP item order, inverse, forward rows, measure and transactional emit."""

@@ -344,6 +344,11 @@ def component(a, pos, ie, new, trace, key, index):
             trace[name] = getattr(x, name)
             x.ClearField(name)
     site = key.removeprefix("ca.protocol.nas.v1.")
+    if site == "Type6IeContainerEntry.extended_ladn_information":
+        # Table 8.2.7.54.1.1 bounds embedded 01, not Configuration Update 78.
+        assert a.discriminator == 1 and not any(a.HasField(k) for k in LIMIT)
+        assert (ie.value_min_octets, ie.value_max_octets) == (0, 1784)
+        x.value_min_octets, x.value_max_octets = 15-3, 1787-3
     if site == "IpHeaderCompressionConfiguration.additional_context_parameters_container":
         assert not any(a.HasField(k) for k in LIMIT)
         # A present value must consume at least one octet. Zero would
@@ -663,6 +668,10 @@ def verify(src, dst, old, new, trace):
                     assert key == "ca.protocol.nas.v1.RegistrationAccept.unavailability_configuration"
                     assert x.value_max_octets == 7
                     restored.value_max_octets = trace[key]["owner_source"]["value_max_octets"]
+                if key == "ca.protocol.nas.v1.Type6IeContainerEntry.extended_ladn_information":
+                    assert (x.value_min_octets, x.value_max_octets) == (12, 1784)
+                    for attr in LIMIT:
+                        restored.ClearField(attr)
                 if key == "ca.protocol.nas.v1.IpHeaderCompressionConfiguration.additional_context_parameters_container":
                     assert (x.value_min_octets, x.value_max_octets) == (1,251)
                     for attr in LIMIT:
