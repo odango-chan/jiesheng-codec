@@ -6,8 +6,12 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice"]
-REQUIRED = {"BitSlice.canonical", "BitSlice.decoded", "BitSlice.encoded", "BitSlice.replay", "BitSlice.recovered", "BitSlice.controls",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision"]
+REQUIRED = {"Decision.hit", "Decision.unique", "Decision.unordered", "Decision.paid", "Decision.denied", "Decision.decided", "Decision.control",
+            "Occurrences.physical_count", "Occurrences.skip_no_promotion", "Occurrences.distinct_indices",
+            "Lexical.stack_exact", "Lexical.type_and_event", "Lexical.typed_controls",
+            "SliceStep.fresh_exact", "SliceStep.no_rebill", "SliceStep.denied", "SliceStep.read_effect", "SliceStep.write_effect",
+            "BitSlice.canonical", "BitSlice.decoded", "BitSlice.encoded", "BitSlice.replay", "BitSlice.recovered", "BitSlice.controls",
             "Expansion.program_exact", "Expansion.all_observations", "Expansion.abbreviation_controls",
             "Scheduled.history", "Scheduled.commit_requires_assertions", "Scheduled.failed_return",
             "Returns.actual_return", "Returns.checked_handoff", "Returns.no_successor", "Returns.before_commit", "Returns.later_carrier",

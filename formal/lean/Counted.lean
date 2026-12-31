@@ -58,18 +58,19 @@ theorem selected_count (d : Domain) (ws : List Nat) (claim : Option Nat) (n : Na
    A zero minimum here requires an independently admitted finite count.
    The checked quotient precedes every actual product in the ceiling. -/
 def ceiling (p cap suffix k a : Nat) : Option Nat :=
-  if p ≤ cap ∧ suffix ≤ cap-p ∧ (a = 0 ∨ k ≤ (cap-p-suffix)/a)
-  then some (cap-suffix-k*a) else none
+  if p ≤ cap ∧ suffix ≤ cap-p then
+    if a = 0 then some (cap-suffix)
+    else if k ≤ (cap-p-suffix)/a then some (cap-suffix-k*a) else none
+  else none
 
 theorem ceiling_exact (p cap suffix k a q : Nat) :
     ceiling p cap suffix k a = some q ↔ p ≤ q ∧ q + k*a + suffix = cap := by
   by_cases ha : a = 0
   · subst a
-    have ready : 0 = 0 ∨ k ≤ (cap-p-suffix)/0 := Or.inl rfl
-    simp only [ceiling,ready,and_true]
+    simp only [ceiling,if_true,Nat.mul_zero]
     split <;> simp <;> omega
-  · simp only [ceiling,Nat.le_div_iff_mul_le (Nat.pos_of_ne_zero ha)]
-    split <;> simp <;> omega
+  · simp only [ceiling,if_neg ha,Nat.le_div_iff_mul_le (Nat.pos_of_ne_zero ha)]
+    (repeat' split) <;> simp <;> omega
 
 def walk (cap suffix a : Nat) : Nat → Nat → List Nat → Option Nat
   | p, 0, [] => if p ≤ cap ∧ suffix ≤ cap-p then some p else none

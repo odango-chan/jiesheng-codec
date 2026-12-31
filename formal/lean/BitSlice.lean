@@ -54,6 +54,7 @@ theorem replace_span (xs pre old post : List Bool) (dst : Bytes)
       have next : stream dst' = (pre ++ [b]) ++ (cs ++ post) := by
         have pos : 8 * goOctetIndex pre.length + (goBitPosition pre.length).val =
             pre.length := (go_byte_coordinate_reconstruct _).symm
+        unfold stream at buf
         unfold stream dst'
         rw [go_byte_array_bits_update_octet _ _ _ _ idx,pos,buf,List.cons_append,set_at]
         simp
@@ -143,6 +144,7 @@ theorem canonical {n : Nat} {v : Bits} (ok : Valid n v) :
   have ext : ∀ x y : Bits, x.logical = y.logical → x.data = y.data → x = y := by
     rintro ⟨a,b⟩ ⟨a',b'⟩
     simp
+    exact fun h₁ h₂ => ⟨h₁,h₂⟩
   exact ext _ _ l d
 
 def decode (bs : Bytes) (p n cap : Nat) : Option (Bits × Nat) :=
