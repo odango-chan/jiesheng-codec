@@ -160,7 +160,8 @@ def export(record):
 def placement_p03(a):
     # Retain the historical source IDs. Project the TAI call boundary only.
     path = Path(__file__).resolve().parents[3] / "docs/validation/nas/placement-vectors.json"
-    row, = [r for r in json.loads(path.read_text(encoding="utf-8"))["rows"] if r["id"] == "P03"]
+    suite = json.loads(path.read_text(encoding="utf-8"))
+    row, = [r for r in suite["rows"] if r["id"] == "P03"]
     owner = row["owner"].split(".")[-1]
     assert a.messages[owner].options.Extensions[a.rc.STRUCTURE].layout_rule_id == row["layout"]
     layout = a.rules[row["layout"]].element_layout
@@ -239,7 +240,7 @@ def placement_p03(a):
     bad, = row["negative"]
     assert bad["reason"] == "tai.overrun"
     results = []
-    for base in row["base_offsets"]:
+    for base in suite["base_offsets"]:
         ok = project(bytes.fromhex(good["hex"]), base)
         fail = project(bytes.fromhex(bad["hex"]), base)
         assert ok == dict(spans=[[base+1, base+3], [base+4, base+11]], measured=[2, 7])
