@@ -94,7 +94,7 @@ theorem handoff (lim : Vector) (s mid : Book) (a : Job V D) (k : V → Job V D)
     obtain ⟨cur,held,_⟩ := first.1 d
     have inside := (bound d).1
     dsimp only at cur held inside
-    unfold residual
+    unfold residual at cur held ⊢
     omega
 
 theorem stopped (lim : Vector) (s t : Book) (a : Job V D) (k : V → Job V D)
