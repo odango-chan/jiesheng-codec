@@ -126,3 +126,21 @@ Reuse the [C4 key domain](#compilation-audit) and [NAS declaration and threshold
 - **Multi-item measurement and emission.** For §§4.5 and 5.1–5.4 take masks and original rows from the indexed AP object set. Pair all four arms. Vary the second item across success, missing payload, illegal flags, mismatched member and unknown key. Distinguish explicit empty payload from absence. Add aggregate sizes 65,535 and 65,536. Check inverse, one forward check, measurement and staging per item. Emit the selected arms after all pass. Check every returned end against measurement. Of 82 cases, 17 emit and read back identically and 65 fail. Replay 1,465 denial thresholds. Separately inject failure before 919 actions, including interruption after writing the first item. No partial bytes escape.
 
 The [checker](../../../experiments/poc/phase3/prefix_review.py) executes only this AP list projection. Full message compilation, complete charging, arbitrary multiplicity and cross-message reassembly remain open. Protocol owners retain the seven decisions. Integration owners still need actual §10.2 traces.
+
+<a id="phase3-exit"></a>
+
+### #7 exit review · Remaining NEWNAS differences
+
+**Protocol decision pending.** Reuse the [v0.5 revision 34 reverse check](#reverse-v05), [seven original blockers](#a4-acceptance) and [AP plan witnesses](#phase3-witness). Proposed acceptance covers single-message structure and bounded Entry handoff only. Protocol owners must resolve each item or explicitly accept its restriction. Retain table 6 status until then. Full v0.5 conformance requires all seven decisions.
+
+| Item | Send and receive boundary to settle before #7 | Later evidence if restricted scope is approved |
+|---|---|---|
+| OI-01 | Decide missing 71 for ID 2 in each direction. Both bare headers pass structural guards. This does not establish §6.2 success. | Real request and response procedures. |
+| OI-02 | Preserve UL 18 as one raw OS octet without default mapping. Supply assignments and disposition first if reserved codes affect admission. | OS interpretation when only raw forwarding is claimed. |
+| OI-03 | Accept only 00, 02 and 04. Reject 06. One flag cannot authorize complete delivery. | Mixed fragments, final fragments and nonzero offsets in procedures. |
+| OI-04 | Fix PTI, payload_id and fragment_offset at 8, 16 and 16 bits. Hand off only the current Entry remainder. Exclude cross-message state and completeness decisions. | Key reuse, offset base, gaps, overlaps, duplicates, timeouts, cleanup and reassembly. |
+| OI-05 | Require a nonempty list. Distinguish explicit empty payload at L=6 from a missing PB field. Reject the latter. | Application permission for empty data, UL fragmentation threshold and fragment count. |
+| OI-06 | Reject duplicates. Confirm restricted stop on unknown or out-of-order input with no prefix publication. Do not import NAS recovery. | Peer exceptions and recovery interoperability. |
+| OI-07 | Preserve `10k + Σ payload_octets ≤ 65535`. Bind any additional protocol cap affecting admission first. | Actual AMF total length accounting and deployment limits. |
+
+**Re-review evidence.** For each clause and direction trace the v6 source, RC1 repair or restriction, guard and receive and send outcomes. Reuse [counterexamples and write traces](#guarded-review). Add positive and negative cases only for changes. If cross-message delivery is required, first settle state rules under OI-03 through OI-05 and revisit scope. [Offline interval coverage](#fragment-coverage) checks only supplied fragment sets. Integration acceptance of §10.2 reassembly remains BLOCKED. Real AMF, Handler, registration and session regression remain NOT_RUN. See the [joint review](../README.md#phase3-review).

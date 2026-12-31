@@ -13,19 +13,23 @@ This directory records how concrete protocol instances and runtime behavior are 
 
 <a id="phase3-review"></a>
 
-## Phase 3 · Joint review
+## Phase 3 · Exit review
 
-[Issue #7](https://github.com/odango-chan/jiesheng-codec/issues/7) · [Draft #39](https://github.com/odango-chan/jiesheng-codec/pull/39). **Freeze proposal only.** Retain the pinned inputs, restricted A4 comparisons and finite Python evidence. Full instance acceptance and phase exit remain open. Keep M–U1 and #28 identities. Recheck changes against their affected paths.
+[Issue #7](https://github.com/odango-chan/jiesheng-codec/issues/7) · [Draft #39](https://github.com/odango-chan/jiesheng-codec/pull/39) · **Keep open.** This self-assessment finds three original criteria met within the stated limits and two partly met. Approval of the restricted scope is pending. Protocol rulings and the independent #10 review remain separate.
 
-| Existing exit criterion | Status and owner |
-|---|---|
-| Bidirectional wire coverage | Partial. [NAS](nas/nas-schema-mapping.md#nas-acceptance) and [NEWNAS](newnas/newnas-schema-mapping.md#a4-acceptance) reviewers own missing independent requirements and approval of restricted domains. |
-| Option retention or rejection | Both fixed inputs passed option checks and [atomic rejection in Python](nas/nas-schema-mapping.md#atomic-snapshot). Production parsing remains open. |
-| Source, IR and plan witnesses | [NAS](nas/nas-schema-mapping.md#guarded-review) and [NEWNAS](newnas/newnas-schema-mapping.md#guarded-review) cover declaration IR, guards, structural charges and selected compositions. Full executable plans and all-path resource preservation remain open. |
-| Open items and evidence owners | Protocol owners decide conflicts. Delegate and integration owners supply value vectors, peer captures and reassembly evidence. See the two A4 reviews. |
-| Matrices, gaps and provenance | Retain the linked mappings, [pins](../../experiments/poc/phase3/pins.json) and per-run source and plan artifacts. Remaining omissions follow the coverage row. |
+| Original #7 criterion | Finding | Evidence and remaining action |
+|---|---|---|
+| 1 · Bidirectional wire trace | Partial | Reverse checks cover 6,025 declaration paths across [NAS](nas/nas-schema-mapping.md#phase3-exit) and [NEWNAS](newnas/newnas-schema-mapping.md#phase3-exit). Protocol owners confirm scope. Mapping reviewers must account for independent requirements outside tables and directional differences, trace each to admission or rejection and leave no unclassified orphans. |
+| 2 · Unknown options | Met within scope | Each version has separate [raw spans and Python rejection evidence](nas/nas-schema-mapping.md#atomic-snapshot). Reject unclassified options. Never borrow extension definitions across versions. |
+| 3 · Real positive and negative witnesses | Partial | [ABBA, QoS](nas/nas-schema-mapping.md#phase3-witness) and [AP](newnas/newnas-schema-mapping.md#phase3-witness) witness sharing, conditions, repetition, nesting, lengths, counts and delegation boundaries. Compilation reviewers still need to connect the P03 Placement pair to the candidate plan and verify the anchor and failure point. |
+| 4 · Open items and evidence owners | Tracking met | Both instance reviews assign protocol, compilation, delegate and integration responsibilities with limits, evidence and status. Criterion 1 remains open. |
+| 5 · Matrix, gaps and provenance | Deliverables met | Retain [input digests](../../experiments/poc/phase3/pins.json), both mappings and gap tables. #39 links source spans, candidate digests and plan artifacts by commit. Keep original defects distinct from candidate repairs. |
 
-**Exit review.** [IPHC and ECS](nas/nas-schema-mapping.md#tail-acceptance) now have separate receive and send decisions. #7 stays open pending full admission and execution evidence, approval of restricted domains and interoperability evidence.
+**Re-review of #7.** Confirm scope, then address only the differences under 1 and 3. Preserve M–U1 and #28 identities, clauses, samples and counterexamples. For each changed or open item, join requirement, source, SourceContract, CoreSyntax IR and ProfilePlan by version, direction and use site. Trace nodes, edges and bindings back. Record derivations, delegate handoffs and the clause, impact, rejection phase and counterexample for each exclusion. Separate source correctness from handling. Indeterminate wire behavior, unjustified narrowing and unclassified omissions block exit. Reopen reviewed items only where inputs, rules or interpretation change.
+
+**Before design sign-off.** #7 checks the design and representative witnesses for A5 admission and both A6 preservation steps. Guard availability, boundaries, error order, recovery, charging and failure atomicity need definite contracts. The 18,075 structural traces and 192,264 refusal thresholds in [NAS](nas/nas-schema-mapping.md#guarded-review) and [NEWNAS](newnas/newnas-schema-mapping.md#guarded-review) support only their projections. #8 PFCP starts after acceptance of #7. Overall sign-off also needs #9 engineering contracts and #10 independent review. Early #9 authorization covers only architecture, Value Model and #43 output data model design. Implementation needs separate Owner authorization.
+
+**Later acceptance.** Verify the selected parser, actual compilation and execution, recovery at arbitrary repetition and depth, rereads, delegate reservation and settlement, diagnostics, first error and every budget prefix during implementation. Track A7 Rust and A8 Python under #31. Verify peers, external value domains and procedures during interoperability testing. Revisit affected A4–A6 findings if evidence changes accepted bytes or outcomes.
 
 ## Boundary
 
