@@ -65,7 +65,7 @@ theorem surfaces (p : Payload) :
 theorem marker_distinct (r : Role) (p : Parameters) :
     recover (.typedArm r .inner p) ≠ recover .empty ∧
     recover (.split (some (r,.inner)) p) ≠ recover (.split none p) :=
-  ⟨by intro h; cases h,by intro h; cases h⟩
+  by constructor <;> intro h <;> cases h
 
 structure Signature where
   version : Nat

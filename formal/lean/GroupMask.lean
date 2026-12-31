@@ -59,8 +59,10 @@ theorem writer {p bit j : Nat} {xs : Parts} (h : Claims (ranges p xs) bit j) :
     | zero =>
       simp [Claims,ranges,owns] at h
       have fit : bit-p < x.length := by omega
+      have found : x[bit-p]? = some (x[bit-p]'fit) :=
+        List.getElem?_eq_some_iff.mpr ⟨fit,rfl⟩
       rw [columns,List.getElem?_append_left (by rw [List.length_map]; exact fit),
-        List.getElem?_map,getElem?_eq_getElem fit]
+        List.getElem?_map,found]
       exact ⟨_,_,rfl,rfl⟩
     | succ j =>
       change Claims (ranges (p+x.length) xs) bit j at h
@@ -80,7 +82,8 @@ theorem owners (p : Nat) (xs : Parts) (bit : Nat) (lo : p ≤ bit)
       (columns xs)[bit-p]? = some c ∧ c[j]? = some (some b) ∧ assemble c = some b := by
   obtain ⟨j,claim,unique⟩ := ownership (layout p xs) lo hi
   obtain ⟨c,b,col,hit⟩ := writer claim
-  have atColumn : ∀ cs bits, Partition cs bits → ∀ i c, cs[i]? = some c →
+  have atColumn : ∀ (cs : List Column) (bits : List Bool), Partition cs bits →
+      ∀ (i : Nat) (c : Column), cs[i]? = some c →
       ∃ a, c.filterMap id = [a] := by
     intro cs
     induction cs with
@@ -132,6 +135,55 @@ theorem acquired {bs out : Bytes} {p cap q : Nat} {xs : Parts}
   rw [view_size] at hb
   rw [view_size,view_size] at size
   exact ⟨⟨hq,by omega,by omega,by omega,away⟩,read,Atomic.saved_exact read⟩
+
+/- One view of an admitted GROUP_BITS member. The access is to the
+   saved word. Comparing the resulting value with the separate scalar
+   specification does not add a second scheduled read or charge. -/
+variable {X : Type}
+
+def member (o : ScalarOrder.Order) (f : Scalars.Field X) (saved : List Bool) (i : Nat) :=
+  (Atomic.view saved i (Scalars.width f)).bind fun bits =>
+    Scalars.value f (ScalarOrder.number o bits)
+
+theorem member_spec {bs : Bytes} {p w cap q : Nat} {saved : List Bool}
+    (access : Wire.takeField (stream bs) p w cap = some (saved,q))
+    (o : ScalarOrder.Order) (f : Scalars.Field X) (i : Nat) (x : X)
+    (order : ScalarOrder.allowed o (Scalars.width f) = true)
+    (fit : i + Scalars.width f ≤ w) :
+    member o f saved i = some x ↔
+      Scalars.read o f bs (p+i) cap = some (x,p+i+Scalars.width f) := by
+  obtain ⟨hc,hb,_,_⟩ := (Wire.take_exact _ _ _ _ _ _).mp access
+  rw [view_size] at hb
+  have sub : p+i+Scalars.width f ≤ bs.length*8 := by omega
+  unfold member
+  rw [Atomic.saved_exact access,if_pos fit,Option.bind_some,
+    ← ByteSpan.saved_slice bs (p+i) _ sub,Scalars.read_spec]
+  constructor
+  · intro h
+    exact ⟨_,(ScalarOrder.get_spec _ _ _ _ _ _ _).mpr ⟨order,by omega,sub,rfl,rfl⟩,h⟩
+  · rintro ⟨n,hw,hv⟩
+    have same := ((ScalarOrder.get_spec _ _ _ _ _ _ _).mp hw).2.2.2.2
+    subst n
+    exact hv
+
+theorem member_inverse (left right : Parts) (o : ScalarOrder.Order) (f : Scalars.Field X)
+    (ok : Types.legal (Scalars.decl f) = true) (x : X) (n : Nat)
+    (hc : Scalars.code f x = some n) :
+    member o f (left ++ ScalarOrder.digits o (Scalars.width f) n :: right).flatten
+      left.flatten.length = some x := by
+  let ds := ScalarOrder.digits o (Scalars.width f) n
+  have size : ds.length = Scalars.width f := ScalarOrder.digits_width _ _ _
+  have view : Atomic.view (left.flatten ++ (ds ++ right.flatten))
+      left.flatten.length (Scalars.width f) = some ds := by
+    unfold Atomic.view
+    rw [if_pos (by rw [List.length_append,List.length_append]; omega),← size]
+    simp
+  change member o f (left ++ (ds :: right)).flatten left.flatten.length = some x
+  unfold member
+  rw [List.flatten_append,List.flatten_cons,view,Option.bind_some]
+  unfold ds
+  rw [ScalarOrder.number_digits _ _ _ (Scalars.fit _ ok _ _ hc)]
+  exact (Scalars.bijection _ ok _ _).mp hc
 
 theorem controls :
     let xs := [[true,false,true],[false,false,false,true,true]]

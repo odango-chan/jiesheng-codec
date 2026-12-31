@@ -63,7 +63,7 @@ theorem no_access (h : Trace f b xs n) (free : without .c1 f) : xs = [] := by
 theorem single (h : Trace f b xs n) (free : without .c2 f) (nonePaid : n = 0) :
     xs.length ≤ 1 := by
   induction h with
-  | access | external | zero => decide
+  | access | external | zero => simp
   | seq => exact False.elim (free.1 rfl)
   | limit _ _ ih => exact ih free.2 nonePaid
   | yes _ ih => exact ih free.2.1 nonePaid
