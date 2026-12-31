@@ -546,7 +546,9 @@ def delegated():
         if rid:
             actual[owner, name] = rid
     assert actual == expected, actual.items() ^ expected.items()
-    assert sum(r.readiness == rc.NAS_RULE_READINESS_DELEGATED for r in rules.values()) == 114
+    delegates = [r for r in rules.values() if r.kind == rc.NAS_RULE_KIND_DELEGATED_STRUCTURE]
+    assert {r.id for r in delegates} == set(expected.values())
+    assert sum(r.readiness == rc.NAS_RULE_READINESS_DELEGATED for r in delegates) == 114
     for row in rows:
         r = rules[row["rule_id"]]
         if r.id == delta.SHAPE:
@@ -676,7 +678,112 @@ def reverse():
     print("TV: 8 corrected IDs at 10 sites. 6 x 256 byte and 4 x 16 nibble cuts.")
 
 
+def boolean_guard(m, name, flag):
+    op = condition(m, name).operand
+    assert op.operator == rc.NAS_CONDITION_OPERATOR_EQUALS and op.field.field == flag
+    assert list(op.integer_values) == [1]
+    a = fact(m, flag)
+    assert a.bit_width == 1
+    return 1 << (a.bit_msb-1)
+
+
+def sor_shapes():
+    # #28's structural pair for RegistrationComplete cannot reach update data.
+    sites = uses("SorTransparentContainer")
+    assert sites == {(m, "sor_transparent_container") for m in ("RegistrationAccept", "RegistrationComplete")}
+    for m, name in sites:
+        a = fact(m, name)
+        assert (a.presence, a.iei, a.format, a.value_min_octets) == (2, 0x73, v8.NAS_IE_FORMAT_TLV_E, 17)
+        assert a.value_max_octets == (17 if m == "RegistrationComplete" else 65535)
+    for branch, code in (("update_data", 0), ("acknowledgement_data", 1)):
+        op = condition("SorTransparentContainer", branch).operand
+        assert op.field.field == "sor_data_type" and op.operator == rc.NAS_CONDITION_OPERATOR_EQUALS
+        assert [enums["SorDataType"][k] for k in op.enum_values] == [code]
+    assert 8 + fact("SorAcknowledgementData", "sor_mac_iue").bit_width == 17*8
+    assert 8 + sum(fact("SorUpdateData", f).bit_width for f in ("sor_mac_iausf", "counter_sor")) == 19*8
+    for arm, flag, items in (("snpns", "clslsi", "snpn_infos"), ("gins", "clglsi", "gin_infos")):
+        name = "ch_controlled_prioritized_list_of_preferred_"+arm+"_for_localized_services"
+        boolean_guard("SorSnpnSiLs", name, flag)
+        owner = field("SorSnpnSiLs", name).type_name.split(".")[-1]
+        assert field(owner, items).type_name.endswith(".SorSnpnInfo")
+    boolean_guard("SorSnpnInfo", "location_assistance_information", "laii")
+    gadi = boolean_guard("SorLocationAssistanceInformation", "geographical_area_descriptions", "gadi")
+    assert gadi == 1
+    typ = "SorGeographicalAreaDescription"
+    raw = fact(typ, "type_of_shape")
+    assert (raw.bit_octet, raw.bit_msb, raw.bit_width) == (1, 8, 8)
+    table = build.shape_binding(files, rc)
+    assert fact(typ, "shape_description").delegation_rule_id == table.rule
+    layout = rules[delta.GAD].element_layout
+    items = layout.steps[1]
+    assert items.count_rule_id == fact(typ+"s", layout.steps[0].field).count_rule_id
+    assert items.element_layout_rule_id == delta.ENTRY
+    assert [s.field for s in rules[delta.ENTRY].element_layout.steps[:2]] == ["type_of_shape", "shape_description"]
+
+    def receive(packet, end):
+        # A location-assistance slice, starting at flags. Later TAIs are separate.
+        if not 1 <= end <= len(packet):
+            return "SHORT", ()
+        if not packet[0] & gadi:
+            return 1, ()
+        if end < 2:
+            return "SHORT", ()
+        j, values = 2, []
+        for _ in range(packet[1]):
+            if j == end:
+                return "SHORT", ()
+            code = packet[j]
+            width = build.shape_length(table, code)
+            if width is None:
+                return "UNSUPPORTED", ()
+            stop = j+1+width
+            if stop > end:
+                return "SHORT", ()
+            values.append((code, packet[j+1:stop]))
+            j = stop
+        return j, tuple(values)
+
+    def measure(entries):
+        if len(entries) > 255:
+            return None
+        n = 2
+        for code, value in entries:
+            if not 0 <= code <= 255 or build.shape_length(table, code) != len(value):
+                return None
+            n += 1+len(value)
+        return n
+
+    # Independent total lengths including type octet, TS 23.032 section 7.3.
+    totals = (7, 8, None, 11, None, None, None, None, 9, 14, 13, 13, 18, 13, 18, None)
+    valid = 0
+    for code in range(256):
+        n = totals[code >> 4]
+        if 0x53 <= code <= 0x5F:
+            n = 1+6*(code & 15)
+        if n is None:
+            assert receive(bytes([1, 1, code, 0]), 3) == ("UNSUPPORTED", ())
+            assert measure([(code, b"")]) is None
+            continue
+        valid += 1
+        payload = bytes(range(n-1))
+        packet = bytes([1, 1, code]) + payload + b"\x7b"
+        assert receive(packet, 2+n) == (2+n, ((code, payload),))
+        assert receive(packet, 1+n) == ("SHORT", ())
+        assert measure([(code, payload)]) == 2+n
+        for wrong in (payload[:-1], payload+b"\x00"):
+            assert measure([(code, wrong)]) is None
+    assert valid == 173 and measure([(0, bytes(6))]*256) is None
+    two = bytes([3, 2, 0x53])+bytes(18)+bytes([0x10])+bytes(7)
+    assert receive(two+b"\xff", len(two)+1) == (29, ((0x53, bytes(18)), (0x10, bytes(7))))
+    assert receive(two, 28) == ("SHORT", ())
+    assert receive(two[:21]+b"\xf0", 22) == ("UNSUPPORTED", ())
+    assert receive(b"\x00\xff", 2) == (1, ())
+    print("GAD: 173 deterministic width projections, 83 rejected. Two localized routes,"
+          " following field and rollback checked. Ack excludes update. No coordinate validation.")
+
+
 delegated()
+sor_shapes()
 boundary_paths()
 reverse()
 abba()
