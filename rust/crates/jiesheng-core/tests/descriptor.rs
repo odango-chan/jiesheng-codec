@@ -4,15 +4,18 @@
 #![allow(clippy::result_large_err)]
 // Nested option inspection is written as direct matches on the decoded shape.
 #![allow(clippy::collapsible_if)]
+use jiesheng_core::BitOffset;
 use jiesheng_core::budget::{Dimension, Limits};
 use jiesheng_core::contract::{ContractGeneration, SourceContract, TypeRef};
 use jiesheng_core::descriptor::{
     DecodedValue, DescriptorGeneration, DescriptorLimits, FieldDescriptor, FieldKind,
     FileDescriptor, Label, MessageDescriptor, PresenceKind, Syntax, read_descriptor,
 };
-use jiesheng_core::error::{Code, Phase};
+use jiesheng_core::error::{Code, Operation, Phase};
+use jiesheng_core::execute::{EncodeInput, decode_plan, encode_plan};
 use jiesheng_core::ir::{PrimitiveType, SequenceTail};
 use jiesheng_core::plan::{PlanNode, PlanStore};
+use jiesheng_core::value::{Presence, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -1414,4 +1417,154 @@ message Pair {
         )
         .unwrap();
     assert_eq!(after.generation, 2);
+}
+
+fn pair_plan() -> (Vec<u8>, std::sync::Arc<jiesheng_core::plan::ProfilePlan>) {
+    let bytes = compile_authoring(pair_source());
+    let mut store = PlanStore::default();
+    let plan = store
+        .load(
+            "pair.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    (bytes, plan)
+}
+
+fn pair_fields(
+    plan: &jiesheng_core::plan::ProfilePlan,
+) -> (jiesheng_core::value::FieldId, jiesheng_core::value::FieldId) {
+    let message = plan.contract.message("p.Pair").unwrap();
+    (message.fields[0].id, message.fields[1].id)
+}
+
+fn roomy_call(bytes: usize) -> Limits {
+    let mut limits = roomy_limits(bytes);
+    limits.set(Dimension::InputOctetsConsumed, 8);
+    limits.set(Dimension::OutputOctetsWritten, 8);
+    for dimension in Dimension::ALL {
+        if limits.get(dimension) < 1000 {
+            limits.set(dimension, 1000);
+        }
+    }
+    limits
+}
+
+#[test]
+fn real_load_decode_and_encode_rv01_3_plus_5_bits() {
+    let (bytes, plan) = pair_plan();
+    let (a, b) = pair_fields(&plan);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xA3], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("decoded root must be a message value");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::UInt { width: 3, value: 5 }))
+    );
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::UInt { width: 5, value: 3 }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 14);
+    assert_eq!(
+        decoded.budget.usage().get(Dimension::InputOctetsConsumed),
+        1
+    );
+    assert_eq!(
+        decoded.budget.usage().get(Dimension::OutputOctetsWritten),
+        0
+    );
+    assert_eq!(
+        decoded
+            .budget
+            .usage()
+            .get(Dimension::CumulativeAllocatedBytes),
+        4_224
+    );
+    assert_eq!(decoded.budget.live().get(Dimension::PeakLiveBytes), 0);
+    assert_eq!(
+        decoded.budget.high_water().get(Dimension::PeakLiveBytes),
+        4_224
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::uint(3, 5).unwrap());
+    input.insert(b, Value::uint(5, 3).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xA3]);
+    assert_eq!(encoded.extent, BitOffset(8));
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 14);
+    assert_eq!(
+        encoded.budget.usage().get(Dimension::OutputOctetsWritten),
+        1
+    );
+    assert_eq!(
+        encoded.budget.usage().get(Dimension::InputOctetsConsumed),
+        0
+    );
+    assert_eq!(encoded.budget.live().get(Dimension::PeakLiveBytes), 0);
+    assert_eq!(
+        encoded.budget.high_water().get(Dimension::PeakLiveBytes),
+        4_224
+    );
+}
+
+#[test]
+fn rv01_high_three_bits_value_8_is_rejected_before_any_output() {
+    let (bytes, plan) = pair_plan();
+    let (a, b) = pair_fields(&plan);
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::UInt { width: 3, value: 8 });
+    input.insert(b, Value::uint(5, 3).unwrap());
+    let error = encode_plan(&plan, &input, roomy_call(bytes.len())).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.operation, Operation::Encode);
+    assert_eq!(error.path, "p.Pair.a");
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+    assert_eq!(error.budget.usage().get(Dimension::OutputOctetsWritten), 0);
+    assert_eq!(error.budget.live().get(Dimension::PeakLiveBytes), 4_224);
+}
+
+#[test]
+fn c2_tail_and_c1_containment_report_truncation_trailing_and_budget_denial() {
+    let (bytes, plan) = pair_plan();
+    let limits = roomy_call(bytes.len());
+    let error = decode_plan(&plan, &[], limits).unwrap_err();
+    assert_eq!(error.code, Code::TruncatedInput);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.operation, Operation::Decode);
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+
+    let error = decode_plan(&plan, &[0xA3, 0x00], limits).unwrap_err();
+    assert_eq!(error.code, Code::TrailingInput);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 14);
+    assert_eq!(error.budget.usage().get(Dimension::InputOctetsConsumed), 1);
+
+    let mut tight = limits;
+    tight.set(Dimension::EvaluationSteps, 2);
+    let error = decode_plan(&plan, &[0xA3], tight).unwrap_err();
+    assert_eq!(error.code, Code::ResourceExhausted);
+    assert_eq!(error.dimension, Some(Dimension::EvaluationSteps));
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 2);
+
+    let (a, b) = pair_fields(&plan);
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::uint(3, 5).unwrap());
+    input.insert(b, Value::uint(5, 3).unwrap());
+    let mut no_output = limits;
+    no_output.set(Dimension::OutputOctetsWritten, 0);
+    let error = encode_plan(&plan, &input, no_output).unwrap_err();
+    assert_eq!(error.code, Code::ResourceExhausted);
+    assert_eq!(error.dimension, Some(Dimension::OutputOctetsWritten));
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::OutputOctetsWritten), 0);
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
 }

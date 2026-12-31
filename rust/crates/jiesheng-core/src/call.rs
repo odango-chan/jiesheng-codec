@@ -483,6 +483,60 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         Ok(())
     }
 
+    /// Charge a plan event that is not a wire transfer, such as a C2 node
+    /// entry, child transition or exit comparison.
+    pub fn charge_steps(
+        &mut self,
+        site: EventSite<'ctx>,
+        steps: u64,
+    ) -> Result<(), Diagnostic<'ctx>> {
+        self.begin(&site)?;
+        let demand = match Demand::ZERO.add(Dimension::EvaluationSteps, steps) {
+            Ok(demand) => demand,
+            Err(_) => {
+                let bit = self.cursor.pos();
+                return Err(self.record(&site, Code::ArithmeticOverflow, Some(bit), None));
+            }
+        };
+        let bit = self.cursor.pos();
+        self.charge(&site, demand, Some(bit))
+    }
+
+    /// Require the current cursor to be exactly at the active frame end. The
+    /// exit comparison is one charged plan step.
+    pub fn exact(
+        &mut self,
+        frame: &Frame<'root>,
+        site: EventSite<'ctx>,
+    ) -> Result<(), Diagnostic<'ctx>> {
+        self.begin(&site)?;
+        let bit = self.cursor.pos();
+        let demand = match Demand::ZERO.add(Dimension::EvaluationSteps, 1) {
+            Ok(demand) => demand,
+            Err(_) => {
+                return Err(self.record(&site, Code::ArithmeticOverflow, Some(bit), None));
+            }
+        };
+        self.charge(&site, demand, Some(bit))?;
+        if let Err(error) = frame.exact(self.cursor) {
+            let (code, bit) = wire_failure(error);
+            return Err(self.record(&site, code, bit, None));
+        }
+        Ok(())
+    }
+
+    /// Freeze an explicit internal diagnostic at the first-error slot and
+    /// return the retained first error.
+    pub fn fail(
+        &mut self,
+        site: &EventSite<'ctx>,
+        code: Code,
+        bit: ErrorBit,
+        dimension: Option<Dimension>,
+    ) -> Diagnostic<'ctx> {
+        self.record(site, code, bit, dimension)
+    }
+
     /// Write a scalar at an explicit coordinate. The layout cursor is not
     /// advanced. Width, value domain, containment, ownership, budget and
     /// private staging are checked before any byte or mask changes.

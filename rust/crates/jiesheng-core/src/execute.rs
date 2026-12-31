@@ -1,0 +1,524 @@
+//! Minimal execution of admitted C1/C2 plans.
+//!
+//! Decode runs the plan's primitive sequence through CallState and returns the
+//! complete X value and K. Encode reads one explicit typed value map, writes
+//! only private staging and publishes bytes after the sequence and tail check
+//! succeed. Unsupported plan constructs are absent because lowering rejects
+//! them before this module can see a plan.
+//!
+//! Diagnostics stay inline on the allocation-free failure path.
+#![allow(clippy::result_large_err)]
+
+use crate::budget::{Budget, Limits};
+use crate::call::{CallStart, CallState, EventSite};
+use crate::error::{Code, Diagnostic, Operation, Phase};
+use crate::ir::{PrimitiveType, SequenceTail};
+use crate::plan::{NodeId, PlanNode, ProfilePlan};
+use crate::value::{FieldId, FieldMap, Presence, Value};
+use crate::wire::{BitPos, Region, with_root};
+use crate::{BitOffset, ErrorBit, UseSite};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DecodedPlan {
+    pub value: Value,
+    pub end: BitOffset,
+    pub budget: Budget,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EncodedPlan {
+    pub bytes: Vec<u8>,
+    pub extent: BitOffset,
+    pub budget: Budget,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct EncodeInput {
+    pub fields: BTreeMap<FieldId, Value>,
+}
+
+impl EncodeInput {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn insert(&mut self, field: FieldId, value: Value) -> Option<Value> {
+        self.fields.insert(field, value)
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExecError {
+    pub code: Code,
+    pub dimension: Option<crate::budget::Dimension>,
+    pub bit: ErrorBit,
+    pub path: String,
+    pub owner: String,
+    pub operation: Operation,
+    pub budget: Budget,
+}
+
+fn exec_error(diagnostic: &Diagnostic<'_>, budget: Budget) -> ExecError {
+    ExecError {
+        code: diagnostic.code,
+        dimension: diagnostic.dimension,
+        bit: diagnostic.bit,
+        path: diagnostic.path.to_string(),
+        owner: diagnostic.owner.to_string(),
+        operation: diagnostic.operation,
+        budget,
+    }
+}
+
+fn root_site<'p>(plan: &'p ProfilePlan, event: u64) -> EventSite<'p> {
+    EventSite {
+        owner: plan.identity.root.as_str(),
+        use_site: UseSite {
+            root: plan.identity.root.as_str(),
+            path: plan.identity.root.as_str(),
+        },
+        path: plan.identity.root.as_str(),
+        rule: None,
+        physical_ordinal: None,
+        event_ordinal: Some(event),
+        row: None,
+        test_ordinal: None,
+        phase: Phase::Execute,
+    }
+}
+
+fn field_site<'p>(
+    plan: &'p ProfilePlan,
+    spec: &'p crate::ir::PrimitiveSpec,
+    event: u64,
+) -> EventSite<'p> {
+    EventSite {
+        owner: plan.identity.root.as_str(),
+        use_site: UseSite {
+            root: plan.identity.root.as_str(),
+            path: spec.name.as_str(),
+        },
+        path: spec.name.as_str(),
+        rule: None,
+        physical_ordinal: None,
+        event_ordinal: Some(event),
+        row: None,
+        test_ordinal: None,
+        phase: Phase::Execute,
+    }
+}
+
+fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'p> {
+    match &plan.nodes[node.0 as usize] {
+        PlanNode::Primitive(spec) => field_site(plan, spec, event),
+        PlanNode::Sequence { .. } => root_site(plan, event),
+    }
+}
+
+fn next_event(event: &mut u64) -> u64 {
+    let value = *event;
+    *event = event.wrapping_add(1);
+    value
+}
+
+fn value_from_raw(spec: &crate::ir::PrimitiveSpec, raw: u64) -> Option<Value> {
+    let width = u32::try_from(spec.width).ok()?;
+    match spec.primitive {
+        PrimitiveType::Unsigned => Value::uint(width, raw),
+        PrimitiveType::Boolean => {
+            if spec.width == 1 {
+                Some(Value::boolean(raw != 0))
+            } else {
+                None
+            }
+        }
+        PrimitiveType::Signed => {
+            let value = if spec.width == 64 {
+                raw as i64
+            } else {
+                let sign = 1u64 << (spec.width - 1);
+                if raw & sign != 0 {
+                    (raw as i64) - (1i64 << spec.width)
+                } else {
+                    raw as i64
+                }
+            };
+            Value::sint(width, value)
+        }
+    }
+}
+
+fn encode_raw(spec: &crate::ir::PrimitiveSpec, value: &Value) -> Option<u64> {
+    match (spec.primitive, value) {
+        (PrimitiveType::Unsigned, Value::UInt { width, value })
+            if u64::from(*width) == spec.width =>
+        {
+            if spec.width == 64 || *value < (1u64 << spec.width) {
+                Some(*value)
+            } else {
+                None
+            }
+        }
+        (PrimitiveType::Boolean, Value::Bool(value)) if spec.width == 1 => Some(u64::from(*value)),
+        (PrimitiveType::Signed, Value::SInt { width, value })
+            if u64::from(*width) == spec.width =>
+        {
+            if spec.width == 64 {
+                Some(*value as u64)
+            } else {
+                let bound = 1i128 << (spec.width - 1);
+                if i128::from(*value) < -bound || i128::from(*value) >= bound {
+                    None
+                } else {
+                    Some((*value as u64) & ((1u64 << spec.width) - 1))
+                }
+            }
+        }
+        _ => None,
+    }
+}
+
+fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
+    match &plan.nodes[node.0 as usize] {
+        PlanNode::Primitive(spec) => Some(spec.width),
+        PlanNode::Sequence { children, .. } => {
+            let mut total = 0u64;
+            for child in children {
+                total = total.checked_add(node_bits(plan, *child)?)?;
+            }
+            Some(total)
+        }
+    }
+}
+
+fn fail<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    site: &EventSite<'p>,
+    code: Code,
+    bit: ErrorBit,
+) -> ExecError {
+    let diagnostic = call.fail(site, code, bit, None);
+    let budget = call.budget();
+    exec_error(&diagnostic, budget)
+}
+
+fn decode_node<'p, 'root>(
+    plan: &'p ProfilePlan,
+    node: NodeId,
+    call: &mut CallState<'root, 'p>,
+    frame: &crate::wire::Frame<'root>,
+    event: &mut u64,
+    fields: &mut FieldMap,
+) -> Result<(), ExecError> {
+    match &plan.nodes[node.0 as usize] {
+        PlanNode::Primitive(spec) => {
+            let site = field_site(plan, spec, next_event(event));
+            let raw = match call.read_bits(frame, site, spec.width) {
+                Ok(raw) => raw,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            let value = value_from_raw(spec, raw).ok_or_else(|| {
+                fail(
+                    call,
+                    &site,
+                    Code::InternalInvariantViolation,
+                    Some(BitOffset(0)),
+                )
+            })?;
+            fields.insert(spec.field, Presence::Present(value));
+            Ok(())
+        }
+        PlanNode::Sequence { children, tail } => {
+            let site = root_site(plan, next_event(event));
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            for child in children {
+                let child_site = node_site(plan, *child, next_event(event));
+                if let Err(diagnostic) = call.charge_steps(child_site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                decode_node(plan, *child, call, frame, event, fields)?;
+            }
+            if matches!(tail, SequenceTail::Exact) {
+                let site = root_site(plan, next_event(event));
+                if let Err(diagnostic) = call.exact(frame, site) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn encode_node<'p, 'root>(
+    plan: &'p ProfilePlan,
+    node: NodeId,
+    call: &mut CallState<'root, 'p>,
+    frame: &crate::wire::Frame<'root>,
+    event: &mut u64,
+    offset: &mut u64,
+    values: &BTreeMap<FieldId, Value>,
+    consumed: &mut BTreeSet<FieldId>,
+) -> Result<(), ExecError> {
+    match &plan.nodes[node.0 as usize] {
+        PlanNode::Primitive(spec) => {
+            let site = field_site(plan, spec, next_event(event));
+            let Some(value) = values.get(&spec.field) else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::MissingRequiredField,
+                    Some(BitOffset(*offset)),
+                ));
+            };
+            let Some(raw) = encode_raw(spec, value) else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(*offset)),
+                ));
+            };
+            consumed.insert(spec.field);
+            if let Err(diagnostic) =
+                call.write_bits(frame, site, frame.relative(*offset), spec.width, raw)
+            {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            *offset = offset.checked_add(spec.width).ok_or_else(|| {
+                fail(
+                    call,
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(BitOffset(*offset)),
+                )
+            })?;
+            Ok(())
+        }
+        PlanNode::Sequence { children, tail } => {
+            let start = *offset;
+            let site = root_site(plan, next_event(event));
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            for child in children {
+                let child_site = node_site(plan, *child, next_event(event));
+                if let Err(diagnostic) = call.charge_steps(child_site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                encode_node(plan, *child, call, frame, event, offset, values, consumed)?;
+            }
+            if matches!(tail, SequenceTail::Exact) {
+                let site = root_site(plan, next_event(event));
+                if let Err(diagnostic) = call.charge_steps(site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                let expected = node_bits(plan, node).ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(*offset)),
+                    )
+                })?;
+                let end = start.checked_add(expected).ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(*offset)),
+                    )
+                })?;
+                if *offset != end {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(*offset)),
+                    ));
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Decode one admitted root plan from a bounded message. A trailing byte or
+/// an exhausted budget is a terminal error and publishes no value.
+pub fn decode_plan(
+    plan: &ProfilePlan,
+    input: &[u8],
+    limits: Limits,
+) -> Result<DecodedPlan, ExecError> {
+    let bits = u64::try_from(input.len())
+        .ok()
+        .and_then(|length| length.checked_mul(8))
+        .ok_or_else(|| ExecError {
+            code: Code::ArithmeticOverflow,
+            dimension: None,
+            bit: None,
+            path: "input".to_string(),
+            owner: plan.identity.root.clone(),
+            operation: Operation::Decode,
+            budget: Budget::new(limits),
+        })?;
+    let region = Region::new(BitPos(0), BitPos(bits)).map_err(|error| ExecError {
+        code: Code::InvalidSource,
+        dimension: None,
+        bit: error.bit,
+        path: "input".to_string(),
+        owner: plan.identity.root.clone(),
+        operation: Operation::Decode,
+        budget: Budget::new(limits),
+    })?;
+    with_root(region, |frame| {
+        let entry = root_site(plan, 0);
+        let mut call = CallState::new(
+            frame,
+            input,
+            CallStart {
+                operation: Operation::Decode,
+                limits,
+                output_staging_octets: 0,
+                cursor: BitPos(0),
+                entry,
+            },
+        )
+        .map_err(|diagnostic| exec_error(&diagnostic, Budget::new(limits)))?;
+        let mut fields = FieldMap::new();
+        let mut event = 1u64;
+        decode_node(plan, plan.root, &mut call, frame, &mut event, &mut fields)?;
+        let end = call.cursor_pos();
+        if let Err(diagnostic) = call.commit() {
+            let budget = call.budget();
+            return Err(exec_error(&diagnostic, budget));
+        }
+        Ok(DecodedPlan {
+            value: Value::message(plan.entry.message, fields),
+            end,
+            budget: call.budget(),
+        })
+    })
+}
+
+/// Encode one admitted root plan from an explicit typed value map. All
+/// writes stay private until the root commit; failure publishes no bytes.
+pub fn encode_plan(
+    plan: &ProfilePlan,
+    input: &EncodeInput,
+    limits: Limits,
+) -> Result<EncodedPlan, ExecError> {
+    let total_bits = node_bits(plan, plan.root).ok_or_else(|| ExecError {
+        code: Code::ArithmeticOverflow,
+        dimension: None,
+        bit: None,
+        path: "plan".to_string(),
+        owner: plan.identity.root.clone(),
+        operation: Operation::Encode,
+        budget: Budget::new(limits),
+    })?;
+    let octets = usize::try_from(total_bits / 8 + u64::from(!total_bits.is_multiple_of(8)))
+        .map_err(|_| ExecError {
+            code: Code::ArithmeticOverflow,
+            dimension: None,
+            bit: None,
+            path: "plan".to_string(),
+            owner: plan.identity.root.clone(),
+            operation: Operation::Encode,
+            budget: Budget::new(limits),
+        })?;
+    let region = Region::new(BitPos(0), BitPos(total_bits)).map_err(|error| ExecError {
+        code: Code::InvalidSource,
+        dimension: None,
+        bit: error.bit,
+        path: "plan".to_string(),
+        owner: plan.identity.root.clone(),
+        operation: Operation::Encode,
+        budget: Budget::new(limits),
+    })?;
+    with_root(region, |frame| {
+        let entry = root_site(plan, 0);
+        let mut call = CallState::new(
+            frame,
+            &[],
+            CallStart {
+                operation: Operation::Encode,
+                limits,
+                output_staging_octets: octets,
+                cursor: BitPos(0),
+                entry,
+            },
+        )
+        .map_err(|diagnostic| exec_error(&diagnostic, Budget::new(limits)))?;
+        let mut event = 1u64;
+        let mut offset = 0u64;
+        let mut consumed = BTreeSet::new();
+        encode_node(
+            plan,
+            plan.root,
+            &mut call,
+            frame,
+            &mut event,
+            &mut offset,
+            &input.fields,
+            &mut consumed,
+        )?;
+        let extra = input
+            .fields
+            .keys()
+            .find(|field| !consumed.contains(field))
+            .copied();
+        if let Some(_field) = extra {
+            let site = root_site(plan, next_event(&mut event));
+            return Err(fail(
+                &mut call,
+                &site,
+                Code::InvalidStructuredValue,
+                Some(BitOffset(0)),
+            ));
+        }
+        if offset != total_bits {
+            let site = root_site(plan, next_event(&mut event));
+            return Err(fail(
+                &mut call,
+                &site,
+                Code::InternalInvariantViolation,
+                Some(BitOffset(offset)),
+            ));
+        }
+        if let Err(diagnostic) = call.commit() {
+            let budget = call.budget();
+            return Err(exec_error(&diagnostic, budget));
+        }
+        let bytes = call
+            .published_output()
+            .map(<[u8]>::to_vec)
+            .ok_or_else(|| ExecError {
+                code: Code::InternalInvariantViolation,
+                dimension: None,
+                bit: Some(BitOffset(offset)),
+                path: plan.identity.root.clone(),
+                owner: plan.identity.root.clone(),
+                operation: Operation::Encode,
+                budget: call.budget(),
+            })?;
+        Ok(EncodedPlan {
+            bytes,
+            extent: BitOffset(offset),
+            budget: call.budget(),
+        })
+    })
+}

@@ -31,6 +31,7 @@ pub mod call;
 pub mod contract;
 pub mod descriptor;
 pub mod error;
+pub mod execute;
 pub mod ir;
 pub mod plan;
 pub mod value;
