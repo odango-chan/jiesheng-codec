@@ -59,11 +59,11 @@ theorem next_rank (f : Nat) (xs : List (Item V)) (x : Item V)
   simp [rank,framed,matchSlot]
 
 theorem skip_no_promotion (f : Nat) (xs : List (Item V)) (x : Item V) (rule reason : Nat)
-    (matchSlot : x.field = some f) (omit : x.action = .skip rule reason) :
+    (matchSlot : x.field = some f) (ignored : x.action = .skip rule reason) :
     rank f (xs ++ [x]) = rank f xs + 1 ∧
     kept (framed f (xs ++ [x])) = kept (framed f xs) := by
   rw [next_rank f xs x matchSlot,stable]
-  simp [framed,matchSlot,kept,omit]
+  simp [framed,matchSlot,kept,ignored]
 
 def first (n f : Nat) (xs : List (Item V)) := kept ((framed f xs).take n)
 

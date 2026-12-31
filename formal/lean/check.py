@@ -6,8 +6,11 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision"]
-REQUIRED = {"Decision.hit", "Decision.unique", "Decision.unordered", "Decision.paid", "Decision.denied", "Decision.decided", "Decision.control",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery"]
+REQUIRED = {"Recovery.no_permission", "Recovery.denial", "Recovery.skipped_frame",
+            "ByteSpan.preserved", "ByteSpan.transmitted", "ByteSpan.controls",
+            "Inverse.chosen_exact", "Inverse.frozen", "Inverse.index_exact", "Inverse.unit_requires_key", "Inverse.send_key", "Inverse.inverse_controls",
+            "Decision.hit", "Decision.unique", "Decision.unordered", "Decision.paid", "Decision.denied", "Decision.decided", "Decision.control",
             "Occurrences.physical_count", "Occurrences.skip_no_promotion", "Occurrences.distinct_indices",
             "Lexical.stack_exact", "Lexical.type_and_event", "Lexical.typed_controls",
             "SliceStep.fresh_exact", "SliceStep.no_rebill", "SliceStep.denied", "SliceStep.read_effect", "SliceStep.write_effect",

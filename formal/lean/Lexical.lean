@@ -55,7 +55,8 @@ theorem stack_exact (s : Source) (active : List Nat) (f : Nat) (calls fs : List 
     induction h with
     | root => rfl
     | enter hm hg he _ ih =>
-      simp [stack,canEnter,hm,List.all_eq_true,hg,he,childOf,ih]
+      simp [stack,canEnter,hm,List.all_eq_true,he,childOf,ih]
+      exact hg
 
 theorem chain_depth {s : Source} {f : Nat} {active calls fs : List Nat}
     (h : Chain s active f calls fs) : fs.length = calls.length + 1 := by
