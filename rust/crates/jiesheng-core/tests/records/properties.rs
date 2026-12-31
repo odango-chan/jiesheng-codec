@@ -380,3 +380,39 @@ fn one_bit_short_for_every_alignment_and_width() {
         }
     }
 }
+
+#[test]
+fn fitting_field_cannot_validate_an_oversized_region() {
+    with_root(region(0, 9), |frame| {
+        let start = frame.cursor(BitPos(0)).unwrap();
+        let one = Scalar::unsigned(1);
+        let read = frame.read(&[0x80], start, one);
+        assert_eq!(read, Err(error(Fault::TruncatedInput, 8)));
+        assert_eq!(start.pos(), BitPos(0));
+        let mut image = [0x80];
+        let mut marks = [0];
+        let mut map = WriteMap::new(&mut image, &mut marks).unwrap();
+        let write = frame.write(&mut map, frame.relative(0), one, 0);
+        assert_eq!(write, Err(error(Fault::OutputTooSmall, 8)));
+        assert_eq!((image, marks), ([0x80], [0]));
+    });
+}
+
+#[test]
+fn separate_nibbles_keep_the_first_transfer_on_second_refusal() {
+    with_root(region(0, 4), |frame| {
+        let start = frame.cursor(BitPos(0)).unwrap();
+        let nibble = Scalar::unsigned(4);
+        let reason = error(Fault::OutOfRegion, 4);
+        let (value, next) = frame.read(&[0xab], start, nibble).unwrap();
+        assert_eq!((value, next.pos()), (10, BitPos(4)));
+        assert_eq!(frame.read(&[0xab], next, nibble), Err(reason));
+        let mut image = [0x5a];
+        let mut marks = [0];
+        let mut map = WriteMap::new(&mut image, &mut marks).unwrap();
+        frame.write(&mut map, frame.relative(0), nibble, 10).unwrap();
+        let second = frame.write(&mut map, frame.relative(4), nibble, 11);
+        assert_eq!(second, Err(reason));
+        assert_eq!((image, marks), ([0xaa], [0xf0]));
+    });
+}

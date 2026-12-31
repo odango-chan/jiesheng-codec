@@ -81,7 +81,9 @@ fn contained(
     if start.0 < region.start.0 {
         return Err(Fault::OutOfRegion.at(start));
     }
-    if end.0 > physical.0 && physical.0 <= region.end.0 {
+    // The entire active region must fit, even if this field alone fits.
+    // At equal bounds a crossing is a physical failure.
+    if region.end.0 > physical.0 || (region.end == physical && end.0 > physical.0) {
         return Err(short.at(physical));
     }
     if end.0 > region.end.0 {
@@ -133,9 +135,6 @@ impl<'r> Frame<'r> {
         let end = checked_end(start, scalar.width)?;
         let physical = capacity(output.image.len())?;
         contained(self.region, start, end, physical, Fault::OutputTooSmall)?;
-        if self.region.end.0 > physical.0 {
-            return Err(Fault::OutputTooSmall.at(physical));
-        }
         output.claim(start, end, scalar, value)
     }
 }
