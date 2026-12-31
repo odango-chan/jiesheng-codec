@@ -410,7 +410,7 @@ The exact custom-option names and coordinate fields must be taken from the pinne
 
 ## 15. Reference implementation audit: reuse behavior, strengthen contracts
 
-The current NAS Go wire.go and Jiesheng Rust POC were inspected as references. They establish useful behavior, but neither is copied as the complete contract.
+The table records observations before the Rust POC correction. Preserve them as regression cases. See §§15.2–16 for the subsequent change and its validation.
 
 | Observation in reference | Assessment | Required Jiesheng contract |
 |---|---|---|
@@ -450,11 +450,13 @@ These POC-level corrections, not production Codec implementation, have been appl
 5. failed write leaves the original output unchanged;
 6. disjoint bit writes commute and preserve neighboring bits.
 
-The existing masked round-trip workload remains useful for throughput, but the new direct negative test is what detects silent value truncation. The expanded tests are committed; exact-head Actions execution is still pending.
+The existing masked round-trip workload remains useful for throughput, but the new direct negative test is what detects silent value truncation. The [isolated POC source](https://github.com/odango-chan/jiesheng-codec/blob/fbb5cae113cfb5f6dced18745459ae581859e95e/experiments/poc/rust/src/lib.rs) contains the expanded tests.
 
 ## 16. Review outcome for this slice
 
-The logical model for this slice is coherent enough to guide implementation. The POC source correction is committed, but not yet validated by CI. First obtain an Actions run for the current PR head and confirm the expanded tests execute. Then add a tiny Sequence executor using only the checked Region-bounded primitives. Only after that should the next design slice cover variable-length bounded regions. The previous successful Actions run predates the source correction and is not evidence for it.
+The [Actions job at fbb5cae1](https://github.com/odango-chan/jiesheng-codec/actions/runs/52926662646/job/163859304820) reports ten Rust tests passed, including value overflow without mutation, zero and oversized width rejection, checked capacity and region bounds. This run establishes the tested POC behavior at that revision. It does not certify a production Codec, complete Sequence execution or general refinement.
+
+The [earlier review](https://github.com/odango-chan/jiesheng-codec/blob/324353811ead75630206fa61f230cd9049f1f6ea/docs/design/generic-codec/wire-primitives-design.md#L443-L457) proposed a small Sequence experiment followed by variable-length regions. Treat that order as historical planning. The [project phase gate](../../../AGENTS.md) governs any implementation.
 
 
 ## 17. Primitive addressing reconciliation

@@ -1,6 +1,9 @@
 # RC1 · Schema and Descriptor input contract
 
-**PROPOSED.** The versioned source boundary is the [author language](../schema/language-design.md), its [type constraints](../schema/type-system.md) and [encoding parameters](../schema/encoding-rules.md). [Compilation](../schema/compilation-design.md) specifies extraction and admission. [Semantic Contracts](../schema/semantic-contracts.md) define S and its meaning. The sole public Load takes the closed FileDescriptorSet bytes. A valid file alone does not establish a supported root.
+> **Language V1 · FROZEN** · [#10 A](https://github.com/odango-chan/jiesheng-codec/issues/10) · [32435381](https://github.com/odango-chan/jiesheng-codec/blob/324353811ead75630206fa61f230cd9049f1f6ea/docs/design/generic-codec/schema-contract.md)  
+> The source boundary for abstract lowering. Artifact packaging and the production reader remain separate engineering decisions.
+
+The versioned source boundary is the [author language](../schema/language-design.md), its [type constraints](../schema/type-system.md) and [encoding parameters](../schema/encoding-rules.md). [Compilation](../schema/compilation-design.md) specifies extraction and admission. [Semantic Contracts](../schema/semantic-contracts.md) define S and its meaning. The sole public Load takes the closed FileDescriptorSet bytes. A valid file alone does not establish a supported root.
 
 ```sh
 cd docs/design/generic-codec/fixtures/layered
@@ -34,7 +37,7 @@ The first real source instance is copied into `examples/NAS/`. Its exact source 
 | Descriptor SHA-256 | Not applicable to the source-only snapshot |
 | Structural verification | PASS 10017 / FAIL 0 / SKIP 73 / PARTIAL 0 |
 
-This is a structurally comprehensive Schema, not a completed Codec runtime. The package records three INCOMPLETE rules and 258 external-context presence conditions marked SEMANTIC_ONLY. Full NAS binary Decode/Encode is not implemented there. Its rights status remains review-required. Historical structural audit data is retained in references/formal-verification. See the local [NAS Schema snapshot](../../../examples/NAS/README.md), [copied source files](../../../examples/NAS/schema/), and [provenance register](../../../examples/README.md).
+This is a structurally comprehensive Schema, not a completed Codec runtime. The package records three INCOMPLETE rules and 258 external-context presence conditions marked SEMANTIC_ONLY. Full NAS binary Decode/Encode is not implemented there. Its rights status remains review-required. The [workbook](../../engineering/archive/nas-workbook/README.md) preserves historical structural evidence. The [validation register](../../validation/README.md#phase3-review) records the accepted mapping scope. See the local [NAS Schema snapshot](../../../examples/NAS/README.md), [copied source files](../../../examples/NAS/schema/), and [provenance register](../../../examples/README.md).
 
 ### 22.2 Mapping before modification
 
@@ -54,8 +57,9 @@ Before proposing a change, document the protocol clause, exact affected descript
 
 ### 22.4 Schema is a conformance fixture, not the generic language
 
-NAS is the first real-world conformance fixture. It helps discover missing generic semantics. It does not define the names or internal structure of the generic engine. The generic model must preserve valid NAS semantics without NAS-specific branches. PFCP must be inventoried independently to test whether the same constructs remain protocol-neutral.
+NAS is the first real-world conformance fixture. It helps discover missing generic semantics. It does not define the names or internal structure of the generic engine. The generic model must preserve valid NAS semantics without NAS-specific branches. The [PFCP assessment](../../engineering/profiles/pfcp/pfcp-schema-mapping.md#exit-review) tests reuse independently within the scope of #8.
 
+<a id="change-class"></a>
 ## 23. Schema Language contract boundary
 
 The Schema Language is a versioned source-description contract. It consists of the accepted Protobuf Descriptor subset, typed Custom Options, Registry schemas and reference rules, Profile declarations, provenance metadata, and compatibility rules. It is not identical to any one protocol Schema instance and is not the CoreSyntax grammar.

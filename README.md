@@ -6,22 +6,18 @@ Protocol-neutral, Schema-driven binary Codec engine in Rust.
 **Public lifecycle:** Load / Decode / Encode.  
 **Current phase:** complete design and consistency review. Rust implementation is not authorized.
 
-## Start here
+## [Documentation](docs/README.md)
 
-- [Design index](docs/design/generic-codec/README.zh-CN.md) · [English](docs/design/generic-codec/README.md)
-- [Document governance](docs/AGENTS.md)
-- [Repository agent instructions](AGENTS.md)
-- [Pinned Schema examples](examples/README.md)
+- [Engineering](docs/engineering/README.md) · Current contracts, decisions, proof obligations and validation
+- [Publications](docs/publications/README.md) · 双语技术系列与出版进度
+- [Research archive](docs/engineering/archive/README.md) · Original studies, historical alternatives and data
+- [Working rules](AGENTS.md) · [Document governance](docs/AGENTS.md) · [Pinned examples](examples/README.md)
 
-## Design
-
-The proposed Python package and Rust workspace structure is documented in [Repository Architecture](docs/design/repository/repository-architecture.zh-CN.md) · [English](docs/design/repository/repository-architecture.md).
-
-All human-facing project documentation lives under `docs/`. The generic engineering design is under `docs/design/generic-codec/`. Formal proof methods are under `docs/verification/formal/`. Protocol and runtime validation are under `docs/validation/`. Each area has a canonical index and explicit ownership boundaries.
+Language V1 is [frozen in the accepted scope](https://github.com/odango-chan/jiesheng-codec/issues/10). Engineering readiness remains separate.
 
 ## References and evidence
 
-Material retained for reference, audit, theorem inventory, and traceability lives under `references/`. It is not a second design source.
+Project evidence is indexed under engineering. Reserve the [reference archive](references/README.md) for external originals requiring retention.
 
 ## Examples
 
@@ -31,9 +27,9 @@ The Go implementation in `odango-chan/nas-codec` is historical/reference evidenc
 
 ## POC
 
-- [POC source and reproduction guide](docs/experiments/poc/README.md)
-- [POC plan](docs/experiments/poc/poc-plan.md)
-- [Benchmark methodology](docs/experiments/poc/benchmark-methodology.md)
+- [POC source and reproduction guide](docs/engineering/validation/poc/README.md)
+- [POC plan](docs/engineering/validation/poc/poc-plan.md)
+- [Benchmark methodology](docs/engineering/validation/poc/benchmark-methodology.md)
 - [Benchmark results](docs/experiments/poc/benchmark-results-2026-12-28.md)
 
 Microbenchmarks are feasibility evidence. They are not end-to-end NAS performance results and are not correctness proofs.

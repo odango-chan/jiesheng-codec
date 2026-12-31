@@ -1,0 +1,36 @@
+owner,group,arms,role,codes,conditions,SELECT
+FiveGsMobileIdentity,identity,7,C,0,7,
+SuciIdentity,suci_content,2,C,0,2,
+SuciImsiContent,scheme_output,2,C,0,2,
+PartialTrackingAreaIdentityList,content,3,C,0,3,
+CiotSmallDataContainer,contents,3,C,0,3,
+OperatorDefinedAccessCategoryCriteriaComponent,criteria_value,3,C,0,3,
+ServiceAreaListPartialList,content,4,C,0,4,
+SorTransparentContainer,bit4_flag,2,C,0,2,
+SorTransparentContainer,bit3_flag,2,C,0,2,
+SorTransparentContainer,bit2_flag,2,C,0,2,
+SorTransparentContainer,payload,2,C,0,2,
+SorCmciRule,criterion_value,3,C,0,3,
+UeParametersUpdateTransparentContainer,bit2_flag,2,C,0,2,
+UeParametersUpdateTransparentContainer,payload,2,C,0,2,
+UeParametersUpdateDataSet,data_set,5,C,0,5,
+PeipsAssistanceInformationTypeParameter,information_value,2,C,0,2,
+RelayKeyRequestParameters,ue_id,2,C,0,2,
+N3iwfIdentifier,identifier_entry,4,C,0,4,
+Type6IeContainerEntry,value,5,C,4,5,
+LpWuspsAssistanceInformationType,value,2,C,2,2,
+AdditionalParameter,value,4,F,3,0,"option (NAS.SELECT) = { selector: ""container_identifier"" code_kind: NAS_DISCRIMINATOR_KIND_ADDITIONAL_PARAMETER_CONTAINER_ID otherwise: 15 };"
+QosRule,packet_filter_list,2,C,0,2,
+PacketFilterComponent,component,26,F,25,0,option (NAS.SELECT) = { origin: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET code_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE otherwise: 99 };
+QosFlowParameter,value,8,F,7,1,"option (NAS.SELECT) = { selector: ""identifier"" code_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID otherwise: 15 };"
+MulticastMbsSessionInformation,multicast_mbs_session_id,3,F,3,0,"option (NAS.SELECT) = { selector: ""type_of_multicast_mbs_session_id"" code_kind: NAS_DISCRIMINATOR_KIND_MULTICAST_MBS_SESSION_ID_TYPE };"
+ServiceLevelAaParameter,value,8,F,7,0,"option (NAS.SELECT) = { selector: ""parameter_type"" code_kind: NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_PARAMETER_TYPE otherwise: 15 };"
+ServiceLevelAaServerAddress,address,4,F,4,0,"option (NAS.SELECT) = { selector: ""address_type"" code_kind: NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_SERVER_ADDRESS_TYPE };"
+Non3gppDevice,connection_information,4,F,4,0,"option (NAS.SELECT) = { selector: ""pdu_session_type"" origin: NAS_DISCRIMINATOR_SOURCE_KIND_ANCESTOR_FIELD ancestor: ""ca.protocol.nas.v1.Non3gppDeviceInformation"" code_kind: NAS_DISCRIMINATOR_KIND_NON_3GPP_PDU_SESSION_TYPE };"
+Ipv6ConnectionInformation,ipv6_address_or_prefix,2,F,2,2,"option (NAS.SELECT) = { selector: ""ipv6_prefix_present"" code_kind: NAS_DISCRIMINATOR_KIND_IPV6_ADDRESS_OR_PREFIX };"
+Ipv4v6ConnectionInformation,ipv6_address_or_prefix,2,F,2,2,"option (NAS.SELECT) = { selector: ""ipv6_address_or_prefix_presence"" code_kind: NAS_DISCRIMINATOR_KIND_IPV6_ADDRESS_OR_PREFIX };"
+PduAddress,pdu_address_information,3,C,0,3,
+RemoteUeId,remote_ue_id,3,C,0,3,
+RemoteUeProtocolAndAddressInformation,address_information,6,C,0,6,
+EcsAddress,ecs_address,4,C,0,4,
+N3qaiParameter,contents,16,F,0,15,"option (NAS.SELECT) = { selector: ""identifier"" guarded: true otherwise: 18 };"

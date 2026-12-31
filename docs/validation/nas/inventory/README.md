@@ -13,7 +13,7 @@ This directory preserves the historical NAS Codec workbook extraction and its su
 ## Reading order
 
 1. Start with the [NAS framing facts](../nas-framing.md) for the seven wire-format families and conversion boundaries.
-2. Use [worksheet 08](08.md) to locate messages.
+2. Use [worksheet 08](../../../engineering/archive/nas-workbook/08.md) to locate messages.
 3. Use [framing.md](framing.md) to inspect the 669 field/framing declarations.
 4. Use [docs.md](docs.md) for the source workbook's format analysis, message distribution, and historical registration-request working notes.
 5. Use the worksheet index in [README.zh-CN.md](README.zh-CN.md) to locate individual topics and their original evidence.

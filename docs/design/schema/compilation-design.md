@@ -1,16 +1,19 @@
 # RC1 · Admission and deterministic compilation
 
-**PROPOSED.** [Source boundary](../generic-codec/schema-contract.md) · [Types](type-system.md) · [Grammar](../generic-codec/grammar-coverage.md). The following are internal stages of one Load. Failure publishes nothing.
+> **Language V1 · FROZEN** · [#10 A](https://github.com/odango-chan/jiesheng-codec/issues/10) · [32435381](https://github.com/odango-chan/jiesheng-codec/blob/324353811ead75630206fa61f230cd9049f1f6ea/docs/design/schema/compilation-design.md)  
+> The abstract mapping from validated source to CoreSyntax. Parser choice, physical scheduling, executable plan layout and compiler conformance remain subject to engineering review.
+
+[Source boundary](../generic-codec/schema-contract.md) · [Types](type-system.md) · [Grammar](../generic-codec/grammar-coverage.md). Generation of the descriptor bytes precedes Load. Load admits the artifact and constructs the plan. CallState belongs to a subsequent invocation. Failure publishes nothing.
 
 ```mermaid
-flowchart LR
-  A[.proto + imports] --> B[FileDescriptorSet]
-  B --> C[SourceContract]
+flowchart TD
+  A[.proto + imports] -->|Generate| B[FileDescriptorSet]
+  B -->|Load| C[SourceContract]
   C --> D[CoreSyntax IR]
   D --> E[ProfilePlan]
   C --> F[LoadError]
   D --> F
-  E --> G[CallState]
+  E -->|Decode or Encode| G[CallState]
 ```
 
 <a id="ld-v"></a>

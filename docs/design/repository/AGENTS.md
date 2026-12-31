@@ -1,21 +1,15 @@
 # Repository Architecture Agent Instructions
 
 **Applies to:** `docs/design/repository/**`  
-**Artifact type:** English-only operational instructions. Human-facing architecture documents use separate English and Chinese files.
+**Artifact type:** English-only operational instructions. Engineering contracts use English Markdown.
 
 ## Mission
 
 Define repository ownership, package distribution, Python/Rust boundaries, build/test tooling, and CI. This area does not define Codec wire semantics and does not authorize production implementation.
 
-## Required reading
+## Reading scope
 
-1. Repository root `AGENTS.md`.
-2. `docs/AGENTS.md`.
-3. This directory's `README.md`.
-4. `repository-architecture.md`.
-5. `directory-ownership.md`.
-6. `docs/design/generic-codec/README.md` and `semantic-contracts.md`.
-7. `docs/experiments/poc/README.md` and the POC evidence it links to.
+Read the root, docs and engineering instructions, the [engineering register](../../engineering/README.md) and [this register](README.md). For artifact location, migration, provenance or Git policy start with [Directory Ownership](directory-ownership.md). For APIs, build boundaries, bindings or distribution start with [Repository Architecture](repository-architecture.md). Read both when they interact. Follow affected consumers through the generic design, relevant semantic clauses and tests. Read [POC evidence](../../engineering/validation/poc/README.md) for claims about experiments or dependency isolation.
 
 ## Rules
 
@@ -28,7 +22,7 @@ Define repository ownership, package distribution, Python/Rust boundaries, build
 - Prefer the smallest crate/package split that preserves clear dependency direction. Do not create one crate per constructor or protocol without demonstrated need.
 - Keep one authoritative configuration per tool. Every CI check must have a documented local command and a clear failure class.
 - Treat Python API, supported interpreter/platform matrix, PyO3 ABI strategy, Protobuf stack, and wheel policy as explicit decisions. Do not silently freeze proposals.
-- Synchronize English and Chinese human-facing documents. Keep this instruction file English-only.
+- Keep bilingual LaTeX editions on their cited baseline. Keep this instruction file English-only.
 - Inspect exact branch, HEAD, PR, and workflow state before changes. Never merge, release, tag, or change repository settings without explicit Owner authorization.
 
 ## Branch workflow

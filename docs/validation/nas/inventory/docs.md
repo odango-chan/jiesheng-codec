@@ -4,7 +4,7 @@
 
 ## 七种格式原表
 
-[结绳｜NAS 协议 Schema 编写与使用指南](https://docs.google.com/document/d/1uV82pjKScGkQQRslrnnb6gqgp6qv6YohzoJIC7BsPWU/edit)。原样保留“当前 Engine”列，时间指原文成稿时。后续[表 06](06.md)、[表 19](19.md)另有 Go 入口记录。这里不判定 Rust 支持状态。
+[结绳｜NAS 协议 Schema 编写与使用指南](https://docs.google.com/document/d/1uV82pjKScGkQQRslrnnb6gqgp6qv6YohzoJIC7BsPWU/edit)。原样保留“当前 Engine”列，时间指原文成稿时。后续[表 06](../../../engineering/archive/nas-workbook/06.md)、[表 19](../../../engineering/archive/nas-workbook/19.md)另有 Go 入口记录。这里不判定 Rust 支持状态。
 
 | 格式 | 线上排列 | IEI / LI 规则 | 3GPP 类别 | 当前 Engine |
 | --- | --- | --- | --- | --- |
@@ -18,7 +18,7 @@
 
 ## 覆盖口径与代表性核对
 
-[结绳｜通用协议编解码器形式化验证方案](https://docs.google.com/document/d/1wKoB5xk0JM5dT6iPrbeSX4DMSQhgbL6YTXd30zG2s5A/edit) 的 E-5、F-1。保留历史结论，后续复核见[表 13](13.md)。
+[结绳｜通用协议编解码器形式化验证方案](https://docs.google.com/document/d/1wKoB5xk0JM5dT6iPrbeSX4DMSQhgbL6YTXd30zG2s5A/edit) 的 E-5、F-1。保留历史结论，后续复核见[表 13](../../../engineering/archive/nas-workbook/13.md)。
 
 | 统计对象 | 数量/分布 | 口径 | 后续动作 |
 | --- | --- | --- | --- |
@@ -177,7 +177,7 @@
 
 ## 附录 C 注册请求
 
-候选行号来自原文 be93b0e。源表引用 TS 24.501 V19.6.2 §8.2.6.1 的转录，正式 PDF 仍待逐项核验。R07、R22、R29、R30、R34 只核对下限。另见[表 11](11.md) 第 23 行，URSP 的 4-n 在当前 Schema 中换算为 4–257。六项的上限均不能从 n 直接推出。
+候选行号来自原文 be93b0e。源表引用 TS 24.501 V19.6.2 §8.2.6.1 的转录，正式 PDF 仍待逐项核验。R07、R22、R29、R30、R34 只核对下限。另见[表 11](../../../engineering/archive/nas-workbook/11.md) 第 23 行，URSP 的 4-n 在当前 Schema 中换算为 4–257。六项的上限均不能从 n 直接推出。
 
 | 行 | IEI | M/O | 格式 | 原表总长 | 候选换算 | 字段 | 候选行 | 73b5a7c 换算 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -234,7 +234,7 @@
 
 ## §3.5 各格式核对任务
 
-[结绳｜02 Schema 表达能力与静态检查](https://docs.google.com/document/d/1js_8Dh8fLQkWgJw6JlxSqoU8YjipvfGSjTK7LZPiVcI/edit)。行号和实现仅指原文候选，详见[证明矩阵](15.md)。
+[结绳｜02 Schema 表达能力与静态检查](https://docs.google.com/document/d/1js_8Dh8fLQkWgJw6JlxSqoU8YjipvfGSjTK7LZPiVcI/edit)。行号和实现仅指原文候选，详见[证明矩阵](../../../engineering/archive/nas-workbook/15.md)。
 
 | 格式 | 原文核对要点 |
 | --- | --- |

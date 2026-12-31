@@ -577,13 +577,12 @@ def main(home):
     import re
     body = (home/'src/nas_5gmm.proto').read_text(encoding='utf8')
     for stem in ('design/schema/language-design', 'validation/nas/nas-schema-mapping'):
-        for suffix in ('.md','.zh-CN.md'):
-            doc = (HERE.parents[2]/'docs'/(stem+suffix)).read_text(encoding='utf8')
-            blocks = re.findall(r'```proto\n(.*?)```', doc.split('<a id="joint-')[-1], re.S)
-            assert blocks
-            for block in blocks:
-                assert '\n'.join('  '+line for line in block.strip().splitlines()) in body
-    print('Bilingual joint examples match the compiled source')
+        doc = (HERE.parents[2]/'docs'/(stem+'.md')).read_text(encoding='utf8')
+        blocks = re.findall(r'```proto\n(.*?)```', doc.split('<a id="joint-')[-1], re.S)
+        assert blocks
+        for block in blocks:
+            assert '\n'.join('  '+line for line in block.strip().splitlines()) in body
+    print('Engineering joint examples match the compiled source')
     costs(home)
     with TemporaryDirectory() as tmp:
         other = Path(tmp)/'rebuild'

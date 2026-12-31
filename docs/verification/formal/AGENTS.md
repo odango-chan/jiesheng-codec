@@ -6,19 +6,11 @@
 
 ## Mission
 
-Define how properties of the generic Codec design are stated, decomposed, and eventually proved. The engineering design is under `docs/design/generic-codec/` and `docs/design/schema/`. The latter owns the normative semantic contracts. Protocol-instance validation is owned by `docs/validation/`.
+Define how properties of the generic Codec design are stated, decomposed, and eventually proved. The engineering design is under `docs/design/generic-codec/` and `docs/design/schema/`. The latter owns the normative semantic contracts. Follow the [validation register](../../validation/README.md) to locate each protocol or runtime evidence owner.
 
-## Required reading
+## Reading scope
 
-1. Repository root `AGENTS.md`.
-2. `docs/AGENTS.md`.
-3. `docs/design/generic-codec/README.md`.
-4. `docs/design/schema/semantic-contracts.md`.
-5. `docs/design/generic-codec/grammar-coverage.md`.
-6. This directory's `README.md`.
-7. The theorem inventory, assumption matrix, and theorem-family reconciliation under `inventories/`.
-8. The canonical traceability ledger under `traceability/`.
-9. Dated reviews/audits and superseded proposals under `reviews/` and `history/`.
+Read the root, docs and engineering instructions and consult the [engineering register](../../engineering/README.md) and [formal register](README.md). For a claim, start with its [ledger entry](traceability/TRACEABILITY.md#assurance-map), plan section and normative owner. Follow its assumptions, dependent claims and affected examples. For a constructor include the [composition row](../../design/generic-codec/grammar-coverage.md#composition) and its [semantic contract](../../design/schema/semantic-contracts.md). Read the theorem inventories for changes to theorem identity, dependencies, axiom scope or proof tooling. Read prior reviews and history for a disputed decision, historical identifier or changed premise. Whole-plan review still covers the complete ledger, inventories, assumptions and unresolved findings.
 
 ## Assurance decomposition
 
@@ -45,4 +37,4 @@ Compose only matching domains, assumptions, observations and evidence. Retain T0
 - Distinguish proposed proof obligations, mechanized proofs, reviewed proofs, and test evidence.
 - Lean is optional future assurance and is not an engineering-design acceptance prerequisite under the current project decision.
 - Do not begin implementation or claim proof completion without explicit evidence and authorization.
-- Human-facing documents require separate English and Chinese files. Agent instructions remain English-only.
+- Use English Markdown for engineering and retain historical evidence in its original language. Use paired LaTeX for publication. Agent instructions remain English-only.

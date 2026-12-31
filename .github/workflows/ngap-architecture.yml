@@ -3,7 +3,7 @@ on:
   push:
     branches: [validation/ngap-architecture, dev]
     paths:
-      - 'docs/validation/ngap/**'
+      - 'docs/engineering/profiles/ngap/**'
       - 'experiments/poc/ngap-architecture/**'
       - '.github/workflows/ngap-architecture.yml'
   workflow_dispatch:

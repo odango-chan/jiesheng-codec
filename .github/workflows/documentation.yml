@@ -1,0 +1,25 @@
+name: Documentation integrity
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'docs/**'
+      - 'README.md'
+      - 'AGENTS.md'
+      - 'tools/check_docs.py'
+      - '.github/workflows/documentation.yml'
+permissions:
+  contents: read
+jobs:
+  references:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event.pull_request.number == 51 && '0' || '1' }}
+      - name: Check engineering and publication navigation
+        run: python3 tools/check_docs.py
+      - name: Verify original evidence and independent review integrations for the split
+        if: github.event.pull_request.number == 51
+        run: python3 tools/check_docs.py --migration

@@ -1,0 +1,100 @@
+slot,wire_evidence,procedure_guard,decision,authority
+a1,modify and DQR=0,target default,REJECT83,6.3.2.4
+a2,modify and DQR=1,target nondefault,REJECT83,6.3.2.4
+a3,create and DQR=1,distinct default exists,REJECT83,6.3.2.4
+a4,delete rule,target default,RELEASE83,6.3.2.4
+a5,create or modify and precedence,collision outside NB-N1,OLD_DEFAULT_RELEASE83_ELSE_REPLACE_THEN_DELETE83,6.3.2.4
+a6,delete filters,IP or Ethernet and resultant empty,DEFAULT_RELEASE83_ELSE_DELETE_AFTER_COMPLETE83,6.3.2.4
+a7,create rule and DQR,identifier exists outside NB-N1,EITHER_DEFAULT_REJECT83_ELSE_REPLACE,6.3.2.4
+a8,modify rule,absent outside NB-N1,REJECT83,6.3.2.4
+a9,nondelete rule and DQR=0,NB-N1,DELETE_RULE_AFTER_COMPLETE83,6.3.2.4
+a10,create and DQR=0,unstructured,DELETE_RULE_AFTER_COMPLETE83,6.3.2.4
+a11,delete rule,absent,IDEMPOTENT_ON_SUCCESS,6.3.2.4
+a12,create flow,identifier exists outside NB-N1,REPLACE_ON_SUCCESS,6.3.2.4
+a13,modify flow,absent outside NB-N1,REJECT83,6.3.2.4
+a14,delete flow,absent,IDEMPOTENT_ON_SUCCESS,6.3.2.4
+a15,nondelete flow QFI,NB-N1 and differs from default,DELETE_FLOW_AFTER_COMPLETE83,6.3.2.4
+a16,create or modify flow QFI,unstructured and differs from default,DELETE_FLOW_AFTER_COMPLETE83,6.3.2.4
+a17,add match-all,resultant default already has match-all,REJECT83,6.3.2.4
+a18,create or add or replace filters,resultant nondefault receives match-all,REJECT83,6.3.2.4
+b1,create or add or replace or delete filters with empty list,IP or Ethernet,REJECT84,6.3.2.4
+b2,delete or operation 6 with observed nonempty list,requires evidence beyond count per note 5A,REJECT84,6.3.2.4
+b3,delete filter ID,missing in original rule,CHECK_CD_THEN_IDEMPOTENT,6.3.2.4
+b4,none,void,VOID,6.3.2.4
+b5,other coding contradiction or unassigned nondelete QRI or flow QFI,authorized operation syntax diagnosed,REJECT84,6.3.2.4
+b6,add or replace nonempty and DQR=1,unstructured,DELETE_FILTERS_AFTER_COMPLETE84,6.3.2.4
+b7A,nondelete rule QFI,resulting GBR by QFI without flow,OTHER_VALID_RULE_CHECK_CD_THEN_RELEASE_OR_DELETE84,6.3.2.4
+b7B,delete flow QFI,resulting GBR rule loses corresponding flow,OTHER_VALID_RULE_CHECK_CD_THEN_RELEASE_OR_DELETE84,6.3.2.4
+b8,create or modify flow and rate fields,resulting GBR by 5QI or QFI missing GFBR or MFBR,DEFAULT_RELEASE_ELSE_OTHER_VALID_CHECK_CD_THEN_DELETE84,6.3.2.4
+c1,packet filter components,implementation establishes unsatisfiable filter,REJECT44,6.3.2.4
+d1,create or add or replace and duplicate filter IDs,resultant duplicate,IN_COMMAND_REJECT45_ELSE_REPLACE,6.3.2.4
+d2,other filter syntax including reserved component,filter error diagnosed,REJECT45,6.3.2.4
+order,ordered rules flows and bearer contexts,each list independently,STAGE_SEQUENTIALLY,6.3.2.3
+mapped,mapped bearer fault,accepted path note 3,DO_NOT_DISCARD_QOS_ON_THIS_ALONE,6.3.2.3
+abort,all IE evidence,rejecting fault note 4,DISCARD_COMMAND,6.3.2.4
+orphan,flow without rule,after all operations outside NB-N1 note 5,NO_ERROR_ON_THIS_ALONE,6.3.2.4
+merge,pending corrective operations,after complete note 6,MAY_COMBINE_CAUSE_BY_UE,6.3.2.4
+capacity,rule flow filter counts,UE capacity decision,REJECT26_NOT_CODEC_BUDGET,6.3.2.4
+requested,requested operation and IDs,UE new or existing,NEW_ZERO_ELSE_EXISTING,6.4.2.2
+smf,request evidence,SMF declines,SMF_REJECT_WITH_REASON,6.4.2.4.1
+precedence,ordered diagnostic evidence,earliest applicable clause first,APPLY_7_IN_ORDER,7.1
+short,message type incomplete,either,IGNORE_MESSAGE,7.2.1
+long,wire extent,access specific limit,ACCESS_POLICY,7.2.2
+ptiUL,unassigned PTI in establishment modification or release request,network,STATUS81,7.3.1
+ptiReserved,reserved PTI,network,IGNORE_MESSAGE,7.3.1
+ptiDL,unmatched assigned PTI in modification command or reject,UE retransmission history,REPEAT_COMPLETE_OR_REJECT_ELSE_STATUS47,7.3.1
+psiUL,unassigned or reserved identity in modification request,network,MODIFICATION_REJECT43,7.3.2
+psiDL,session ID,UE inactive session for command,STATUS43,7.3.2
+type,undefined in direction or unimplemented type,UE or network outside unsolicited exception,UE_STATUS97_NET_IGNORE_SHOULD_STATUS97,7.4
+state,message type,protocol state incompatible,UE_STATUS98_NET_POLICY,7.4
+mandatory,imperative or mandatory fault or required unknown or misplaced,normal path except 7.5.3,UE_STATUS96_NET_TRY_OR_IGNORE_SHOULD_STATUS96,7.5.1
+eps,registration request EPS container,only presence and length,NO_CONTENT_DIAGNOSIS,7.5.2
+mandatoryUE,mandatory fault in establishment accept or release command,UE exception,RELEASE96_OR_RELEASE_COMPLETE96,7.5.3
+mandatoryNet,mandatory fault in establishment modification or release request,network exception,RESPECTIVE_REJECT96,7.5.3
+unknown,local unknown nonrequired key,either,IGNORE_UNIT,7.6.1
+orderOuter,out of order nonrequired,UE shall network should,IGNORE_UNIT,7.6.2
+repeatOuter,wire ordinal and limit,UE shall network should,FIRST_UP_TO_LIMIT,7.6.3
+unknownInner,local unknown nonrequired key,either,IGNORE_UNIT,7.6.4.1
+orderInner,out of order nonrequired,UE shall network should,IGNORE_UNIT,7.6.4.2
+repeatInner,wire ordinal and limit,UE shall network should,FIRST_UP_TO_LIMIT,7.6.4.3
+optional,bounded syntax fault,either,ABSENT_IN_MESSAGE,7.7.1
+conditional,missing unexpected or malformed conditional,diagnosed,UE_IGNORE_STATUS100_NET_TRY_OR_IGNORE_SHOULD_STATUS100,7.7.2
+optionalInner,complete malformed optional child,either,ABSENT_IN_CONTAINER,7.7.3.1
+shortInner,incomplete tail of trusted container,either,RESUME_AFTER_CONTAINER,7.7.3.1
+conditionalInner,conditional error in container,diagnosed,UE_IGNORE_STATUS100_NET_TRY_OR_IGNORE_SHOULD_STATUS100,7.7.3.2
+semantic,semantic evidence,procedure reaction first,ELSE_UE_IGNORE_STATUS95_NET_SHOULD_FOLLOW_NORMALLY_NO_STATUS,7.8
+capability,outer 7D,network knows receiver can handle key,GATE_TRANSMISSION,8.2.7.54.1
+namespace,local TLV-E key and length,independent of outer namespace,LOCAL_LOOKUP,9.11.3.98
+E.a1,create DQR=1,default already exists,RELEASE83,6.4.1.3
+E.a2,create rules,default absent from set,RELEASE83,6.4.1.3
+E.a3,create rule and precedence,resulting collision,RELEASE83,6.4.1.3
+E.a4,noncreate rule,default status,DEFAULT_RELEASE83_ELSE_DELETE_RULE83,6.4.1.3
+E.a5,create DQR=0,NB-N1,DELETE_RULE83,6.4.1.3
+E.a6,create rule and DQR,same QRI exists,EITHER_DEFAULT_RELEASE83_ELSE_REPLACE,6.4.1.3
+E.a7,create DQR=0,unstructured,DELETE_RULE83,6.4.1.3
+E.a8,noncreate flow,establishment scope,DELETE_FLOW83,6.4.1.3
+E.a8a,create flow and QFI,same QFI exists,REPLACE_ON_SUCCESS,6.4.1.3
+E.a9,create flow and QFI,NB-N1 and differs from default,DELETE_FLOW83,6.4.1.3
+E.a10,create flow and QFI,unstructured and differs from default,DELETE_FLOW83,6.4.1.3
+E.a11,create DQR=0 and match-all,establishment scope,RELEASE83,6.4.1.3
+E.b1,create with empty list,IP or Ethernet,DEFAULT_RELEASE84_ELSE_DELETE_AFFECTED84,6.4.1.3
+E.b2,create DQR=1 and nonempty list,unstructured,DELETE_FILTERS84,6.4.1.3
+E.b3,coding contradiction or unassigned identifiers,authorized operation syntax diagnosed,DEFAULT_RELEASE84_ELSE_DELETE_AFFECTED84,6.4.1.3
+E.b4,create rule and QFI,GBR by QFI missing flow,DEFAULT_RELEASE84_ELSE_DELETE_AFFECTED84,6.4.1.3
+E.b5,create flow and rate fields,GBR by 5QI or QFI missing GFBR or MFBR,DEFAULT_RELEASE84_ELSE_DELETE_FLOW_AND_RULES84,6.4.1.3
+E.c1,packet filter components,implementation establishes unsatisfiable filter,DEFAULT_RELEASE44_ELSE_DELETE_RULE44,6.4.1.3
+E.d1,create and duplicate packet filter IDs,resultant duplicate,DEFAULT_RELEASE45_ELSE_DELETE_RULE45,6.4.1.3
+E.d2,other filter syntax including reserved component,filter error diagnosed,DEFAULT_RELEASE45_ELSE_DELETE_RULE45,6.4.1.3
+ptiCompletion,assigned or unassigned PTI in modification complete or release complete or modification command reject,network mismatch,STATUS47,7.3.1
+ptiAuthUL,assigned PTI in session authentication complete or service level authentication complete,network,STATUS81,7.3.1
+ptiRelease,unmatched assigned PTI in release command or release reject,UE accepted command retransmission,REPEAT_RELEASE_COMPLETE_ELSE_STATUS47,7.3.1
+ptiEstablishment,unmatched assigned PTI in establishment accept or reject,UE,STATUS47,7.3.1
+ptiAuthDL,assigned PTI in session authentication command or result or service level authentication command,UE,STATUS81,7.3.1
+ptiUnassignedDL,unassigned PTI in establishment accept or establishment modification or release reject,UE,IGNORE_MESSAGE,7.3.1
+ptiReservedDL,reserved PTI,UE,IGNORE_MESSAGE,7.3.1
+psiRelease,unassigned or reserved identity in release request,network,RELEASE_REJECT43,7.3.2
+psiTransportInitial,reserved identity in UL NAS transport,network initial or initial emergency,DL_TRANSPORT90,7.3.2
+psiTransportOther,unassigned reserved or unmatched identity in UL NAS transport,otherwise per item c2,DL_TRANSPORT90,7.3.2
+psiNetOther,reserved or assigned unmatched identity,network outside items a through c,IGNORE_MESSAGE,7.3.2
+psiInvalidDL,unassigned or reserved identity in 5GSM,UE,IGNORE_MESSAGE,7.3.2
+typeUnsolicited,undefined or unimplemented message type,network state does not foresee unsolicited message for EPD,NETWORK_POLICY,7.4

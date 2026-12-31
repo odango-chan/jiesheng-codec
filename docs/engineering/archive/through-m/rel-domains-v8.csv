@@ -1,0 +1,11 @@
+owner,group,width,arms,known,otherwise,values,encode,unmapped,fallback
+AdditionalParameter,value,16,4,3,15,65536,262144,0,65533
+PacketFilterComponent,component,8,26,25,99,256,6656,0,231
+QosFlowParameter,value,8,8,7,15,256,2048,0,249
+MulticastMbsSessionInformation,multicast_mbs_session_id,2,3,3,None,4,12,1,0
+ServiceLevelAaParameter,value,8,8,7,15,256,2048,0,249
+ServiceLevelAaServerAddress,address,8,4,4,None,256,1024,252,0
+Non3gppDevice,connection_information,3,4,4,None,8,32,4,0
+Ipv6ConnectionInformation,ipv6_address_or_prefix,1,2,2,None,2,4,0,0
+Ipv4v6ConnectionInformation,ipv6_address_or_prefix,2,2,2,None,4,8,2,0
+N3qaiParameter,contents,8,16,15,18,256,4096,0,241

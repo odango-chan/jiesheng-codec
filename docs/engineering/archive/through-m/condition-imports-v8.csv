@@ -1,0 +1,18 @@
+id,binding,target,root,path,provider,mode
+R-QFD-EPS-BEARER-IDENTITY-MO,1,QosFlowParameter.eps_bearer_identity,PduSessionModificationRequest,11.1.5,UE to network,ENTRY
+R-QFD-EPS-BEARER-IDENTITY-MO,1,QosFlowParameter.eps_bearer_identity,PduSessionEstablishmentAccept,18.1.5,network to UE,ENTRY
+R-QFD-EPS-BEARER-IDENTITY-MO,1,QosFlowParameter.eps_bearer_identity,PduSessionModificationCommand,12.1.5,network to UE,ENTRY
+R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT,1,PayloadContainer.event_notification,RegistrationRequest,35,RegistrationRequest.34.1,REQUIRE_OBSERVED
+R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT,1,PayloadContainer.event_notification,UlNasTransport,7,UlNasTransport.5.1,REQUIRED_PREFIX
+R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT,1,PayloadContainer.event_notification,DlNasTransport,7,DlNasTransport.5.1,REQUIRED_PREFIX
+R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT,1,PayloadContainer.event_notification,ControlPlaneServiceRequest,10,ControlPlaneServiceRequest.9.1,REQUIRE_OBSERVED
+R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT,2,PayloadContainer.multiple_payloads,RegistrationRequest,35,RegistrationRequest.34.1,REQUIRE_OBSERVED
+R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT,2,PayloadContainer.multiple_payloads,UlNasTransport,7,UlNasTransport.5.1,REQUIRED_PREFIX
+R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT,2,PayloadContainer.multiple_payloads,DlNasTransport,7,DlNasTransport.5.1,REQUIRED_PREFIX
+R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT,2,PayloadContainer.multiple_payloads,ControlPlaneServiceRequest,10,ControlPlaneServiceRequest.9.1,REQUIRE_OBSERVED
+R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT,3,PayloadContainer.payload_content,RegistrationRequest,35,RegistrationRequest.34.1,REQUIRE_OBSERVED
+R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT,3,PayloadContainer.payload_content,UlNasTransport,7,UlNasTransport.5.1,REQUIRED_PREFIX
+R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT,3,PayloadContainer.payload_content,DlNasTransport,7,DlNasTransport.5.1,REQUIRED_PREFIX
+R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT,3,PayloadContainer.payload_content,ControlPlaneServiceRequest,10,ControlPlaneServiceRequest.9.1,REQUIRE_OBSERVED
+R-PDU-ADDRESS-SMF-LINK-LOCAL-PRESENCE,1,PduAddress.smf_ipv6_link_local_address,PduSessionEstablishmentRequest,21,UE to network,ENTRY
+R-PDU-ADDRESS-SMF-LINK-LOCAL-PRESENCE,1,PduAddress.smf_ipv6_link_local_address,PduSessionEstablishmentAccept,11,network to UE,ENTRY

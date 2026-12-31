@@ -1,6 +1,6 @@
 # NAS Validation
 
-**Status:** mapping baseline exists · clause-level reconciliation and complete conformance remain open.
+**Status.** [#7 accepted within scope](../README.md#phase3-review). Clause-level work outside the declared subset and complete conformance remain open. See [the source register](../../../examples/README.md) before comparing a historical descriptor digest with a new build.
 
 [Phase 3 delta](nas-schema-mapping.md#phase3-delta) · [A4 sites and counterexamples](nas-schema-mapping.md#a4-delta) · [Three corrections and reverse coverage](nas-schema-mapping.md#a4-repair) · [A4 reverse checks and gaps](nas-schema-mapping.md#a4-closeout) · [Delegated boundaries](delegated-structure-inventory.md#a4-handoff)
 

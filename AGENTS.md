@@ -23,7 +23,7 @@ Lean formalization is optional future assurance. It is not a prerequisite for en
 
 - NAS is the first validation target. Optimize the generic Language for sufficient, unambiguous, composable semantics. Do not make minimal NAS authoring size, option count, or character count a freeze criterion.
 - Classify each remaining finding as a Language expressiveness gap, generic semantic/compilation defect, protocol-profile conformance defect, or authoring-only improvement. The first three block acceptance when they affect the declared supported scope and lack a justified disposition. Authoring-only improvements are non-blocking backlog items.
-- Freeze Language V1 only after whole-design review and explicit Owner acceptance. After freeze, reopen it only for an evidenced expressiveness gap or semantic counterexample, not for shorter Schema spelling.
+- [#10 batch A](https://github.com/odango-chan/jiesheng-codec/issues/10) froze Language V1 at [32435381](https://github.com/odango-chan/jiesheng-codec/commit/324353811ead75630206fa61f230cd9049f1f6ea). Retain RC1 identifiers. Reopen only for a reproducible semantic counterexample, expressiveness gap or normative source error. Record version and impact, then recheck the affected paths. Batch B and production authorization remain open.
 - Use A0–A8 in the formal plan. Record A0 evidence on existing mappings. Keep A1 protocol requirements independent of A2 declaration interpretation and A3 composition. A4 compares them for the same Schema. A5 checks admission, A6 compilation, A7 Rust refinement and A8 the delivered Python interface and artifacts. Compose only compatible scoped claims. Preserve legacy IDs and evidence status. CI and bounded checks alone cannot prove them.
 - Keep protocol details in the Schema. Do not create an A0 model, duplicate inventory or additional gate. Route authoring-only work to #34.
 - Design and proof-obligation discovery may proceed concurrently. This does not authorize production implementation or require Lean completion before engineering-design acceptance. See `docs/verification/formal/formal-verification.md`.
@@ -31,7 +31,7 @@ Lean formalization is optional future assurance. It is not a prerequisite for en
 ## Instruction hierarchy
 
 1. This file: repository-wide invariants and phase gate.
-2. `docs/AGENTS.md`: all human-facing documentation and document governance.
+2. `docs/AGENTS.md`: engineering and publication governance. Follow `docs/engineering/AGENTS.md` for all engineering owners and `docs/publications/AGENTS.md` for publications.
 3. `docs/design/generic-codec/AGENTS.md`: specialist generic Codec engineering design and semantic contracts.
 4. `docs/design/repository/AGENTS.md`: specialist repository/package/workspace/tooling architecture.
 5. `docs/verification/formal/AGENTS.md`: specialist formal proof design and proof obligations.
@@ -43,10 +43,12 @@ Read all applicable levels. A narrower instruction adds constraints; it does not
 - `docs/design/generic-codec/`: protocol-neutral engineering design and runtime.
 - `docs/design/schema/`: Language and normative semantics in `semantic-contracts.md`.
 - `docs/design/repository/`: repository/package/workspace/tooling architecture.
-- `docs/experiments/poc/`: human-facing feasibility POC reports; source code remains under `experiments/poc/`.
+- `docs/engineering/`: single-language engineering entry, decisions, protocol studies, validation and archive. Consult its register before navigating the retained paths below.
+- `docs/publications/`: bilingual LaTeX editions from fixed topic baselines. Templates are shared under `docs/templates/` when available.
+- `docs/experiments/poc/`: historical measured results. Methods and planning live under `docs/engineering/validation/poc/`. Source stays under `experiments/poc/`.
 - `docs/verification/formal/`: mathematical models, correctness properties, proof obligations, and proof strategy.
 - `docs/validation/`: protocol-instance and runtime validation plans, matrices, reports, and results.
-- `docs/`: all other human-facing documentation and project records.
+- `docs/`: navigation and shared assets. Existing engineering owners at registered paths remain active. Historical translations have no update obligation.
 - `references/`: transitional archive only. After migration, retain only externally authored original files that require in-repository retention for a concrete licensing, audit, or reproducibility reason. Project-authored inventories, theorem/Lean records, traceability, audits, reviews, and design history belong under their canonical `docs/` owner. Do not add new project-authored material to `references/`.
 - `examples/`: pinned, local, protocol Schema inputs and small executable examples.
 - `python/`: public Python package, only after the package/API design is accepted.

@@ -1,0 +1,29 @@
+path,table,clause,side,T,role,decision,send_projection,note
+ConfigurationUpdateCommand.allowed_nssai,8.2.19.1.1,9.11.3.37,max,72,ALLOWED,derive,2..72 except 67|70|71,RX-first8-in-type-window
+ConfigurationUpdateCommand.five_g_guti,8.2.19.1.1,9.11.3.4,min,11,GUTI,derive,11,five_g_guti
+ConfigurationUpdateCommand.five_g_guti,8.2.19.1.1,9.11.3.4,max,11,GUTI,derive,11,five_g_guti
+DeregistrationRequestUeOriginating.five_gs_mobile_identity,8.2.12.1.1,9.11.3.4,min,4,EXPLICIT,keep,unresolved,identity-set
+DeregistrationRequestUeTerminated.access_technology_utilization_control,8.2.14.1.1,9.11.3.110,min,2,RESTRICTION,conditional,2|3,restriction-present
+NetworkSliceSpecificAuthenticationCommand.s_nssai,8.2.31.1.1,9.11.2.8,max,4,HOME,derive,1|4,home-only-1-or-4
+NetworkSliceSpecificAuthenticationComplete.s_nssai,8.2.32.1.1,9.11.2.8,max,4,HOME,derive,1|4,home-only-1-or-4
+NetworkSliceSpecificAuthenticationResult.s_nssai,8.2.33.1.1,9.11.2.8,max,4,HOME,derive,1|4,home-only-1-or-4
+PduSessionEstablishmentRequest.port_management_information_container,8.3.1.1.1,9.11.4.27,min,5,EXPLICIT,keep,unresolved,TS24.539-selection
+PduSessionEstablishmentRequest.suggested_interface_identifier,8.3.1.1.1,9.11.4.10,min,9,IID,derive,9,IPv6-IID-without-SMF-address
+PduSessionEstablishmentRequest.suggested_interface_identifier,8.3.1.1.1,9.11.4.10,max,9,IID,derive,9,IPv6-IID-without-SMF-address
+RegistrationAccept.access_technology_utilization_control,8.2.7.1.1,9.11.3.110,min,2,RESTRICTION,conditional,2|3,restriction-present
+RegistrationAccept.allowed_nssai,8.2.7.1.1,9.11.3.37,max,72,ALLOWED,derive,2..72 except 67|70|71,RX-first8-in-type-window
+RegistrationAccept.five_g_guti,8.2.7.1.1,9.11.3.4,min,11,GUTI,derive,11,five_g_guti
+RegistrationAccept.five_g_guti,8.2.7.1.1,9.11.3.4,max,11,GUTI,derive,11,five_g_guti
+RegistrationComplete.sor_transparent_container,8.2.8.1.1,9.11.3.51,max,17,ACK,derive,17,ack-only
+RegistrationReject.access_technology_utilization_control,8.2.9.1.1,9.11.3.110,min,2,RESTRICTION,conditional,2|3,restriction-present
+RegistrationRequest.additional_guti,8.2.6.1.1,9.11.3.4,min,11,GUTI,derive,11,additional_guti
+RegistrationRequest.additional_guti,8.2.6.1.1,9.11.3.4,max,11,GUTI,derive,11,additional_guti
+RegistrationRequest.five_gs_mobile_identity,8.2.6.1.1,9.11.3.4,min,4,EXPLICIT,keep,unresolved,identity-set
+RegistrationRequest.requested_nssai,8.2.6.1.1,9.11.3.37,max,72,REQUESTED,derive,2..72 except 67|70|71,no-RX-prefix-inference
+RelayAuthenticationRequest.eap_message,8.2.37.1.1,9.11.2.2,min,5,EAP_REQ,conditional,5..1500 envelope,request-role
+SecurityModeComplete.imeisv,8.2.26.1.1,9.11.3.4,min,9,IMEISV,derive,9,imeisv
+SecurityModeComplete.imeisv,8.2.26.1.1,9.11.3.4,max,9,IMEISV,derive,9,imeisv
+SecurityModeComplete.non_imeisv_pei,8.2.26.1.1,9.11.3.4,min,4,PEI,revise,7|9,MAC-or-EUI64
+ServiceReject.access_technology_utilization_control,8.2.18.1.1,9.11.3.110,min,2,RESTRICTION,conditional,2|3,restriction-present
+ServiceRequest.five_g_s_tmsi,8.2.16.1.1,9.11.3.4,min,7,STMSI,derive,7,five_g_s_tmsi
+ServiceRequest.five_g_s_tmsi,8.2.16.1.1,9.11.3.4,max,7,STMSI,derive,7,five_g_s_tmsi

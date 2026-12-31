@@ -1,0 +1,29 @@
+id,source,line,owner,owner_type,uses,list,item,item_min,domain,budget,upper,excluded,decision,flags,note,first_review
+C1,R-COUNT-QOSRULE-PACKET-FILTERS,1917,E9,QosRule,3,PacketFilterList.packet_filters,E11,3,0..15,,15,0,CASE,NO_REVERSE|CASES,"op2/6:0, op5:IDs, others:filters",0
+C2,R-COUNT-QOS-FLOW-PARAMETERS,1959,E14,QosFlowDescription,3,QosFlowDescription.parameters,E15,2,0..63,,63,0,CASE,CASES,delete:0 other:1..63,0
+C3,R-COUNT-MAPPED-EPS-PARAMETERS,1988,E5,MappedEpsBearerContext,3,MappedEpsBearerContext.eps_parameters,E6,2,0..15,,15,0,CASE,CASES,delete:0 other:case,0
+C4,R-COUNT-RTP-MMII-ENTRIES,2017,FIELD,RtpMultiplexedMediaIdentificationInformation,4,RtpMultiplexedMediaIdentificationInformation.entries,E22,3,0..255,253,84,171,INFER,FIELD_ONLY,"255-1-1, mode minimum",0
+C5,R-COUNT-DELAY-BUDGET-QFIS,2037,E18,Non3gppDelayBudgetEntry,1,Non3gppDelayBudgetEntry.qfis,E19,1,0..255,,255,0,INFER,GUARDED|BLOCKED,incomplete parent,0
+C6,R-COUNT-NON-3GPP-IPV4-PORT-RANGES,2057,E201,Ipv4ConnectionInformation,1,Ipv4ConnectionInformation.ipv4_port_ranges,E21,4,0..255,251,62,193,INFER,GUARDED,255-2-1-1,1
+C7,R-COUNT-NON-3GPP-IPV6-PORT-RANGES,2077,E202,Ipv6ConnectionInformation,1,Ipv6ConnectionInformation.ipv6_port_ranges,E21,4,0..255,235,58,197,INFER,GUARDED,255-2-1-16-1,1
+C8,R-COUNT-NON-3GPP-IPV4V6-IPV4-PORT-RANGES,2097,E203,Ipv4v6ConnectionInformation,1,Ipv4v6ConnectionInformation.ipv4_port_ranges,E21,4,0..255,251,62,193,INFER,GUARDED,"255-2-1-1, shared capacity",1
+C9,R-COUNT-NON-3GPP-IPV4V6-IPV6-PORT-RANGES,2117,E203,Ipv4v6ConnectionInformation,1,Ipv4v6ConnectionInformation.ipv6_port_ranges,E21,4,0..255,251,62,193,INFER,GUARDED,"255-2-1-1, shared capacity",1
+C10,R-COUNT-URSP-CC-IDS,2137,E25,UrspRuleEnforcementReport,2,UrspRuleEnforcementReport.connection_capability_identifiers,E24,1,1..255,254,254,1,RANGE,RANGE_DELTA|POSITIVE_OPTIONAL,255-1; zero receive ignore,0
+C11,R-5GMM-ODACD-DNN-PAIR-COUNT,5326,E67,OperatorDefinedDnnCriteria,2,OperatorDefinedDnnCriteria.dnn_pairs,E68,1,1..255,250,250,5,INFER,,"255-3-2, d>=0",0
+C12,R-5GMM-ODACD-APP-ID-COUNT,5413,E69,OperatorDefinedOsAppCriteria,2,OperatorDefinedOsAppCriteria.app_ids,E70,17,1..255,250,14,241,INFER,,"255-3-2, a>=0",0
+C13,R-5GMM-ODACD-SNSSAI-PAIR-COUNT,5537,E71,OperatorDefinedSnssaiCriteria,2,OperatorDefinedSnssaiCriteria.snssai_pairs,E72,2,1..255,250,125,130,INFER,,"255-3-2, SST only",1
+C14,R-5GMM-PAYLOAD-CONTAINER-EVENT-COUNT,6147,E84,PayloadContainerEventNotification,4,PayloadContainerEventNotification.indicators,E85,2,1..255,,255,0,INFER,,registry bound only,0
+C15,R-5GMM-PAYLOAD-CONTAINER-ENTRY-COUNT,6239,E86,PayloadContainerMultiplePayloads,4,PayloadContainerMultiplePayloads.entries,E87,3,1..255,,255,0,INFER,,registry bound only,0
+C16,R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-COUNT,6316,E87,PayloadContainerEntry,4,PayloadContainerEntry.optional_ies,E88,2,0..15,,15,0,INFER,,registry bound only,0
+C17,R-5GMM-SOR-TIME-PERIOD-COUNT,8298,E110,SorTimeValidityInformation,4,SorTimeValidityInformation.time_periods,E111,16,0..255,,255,0,INFER,,registry bound only,1
+C18,R-5GMM-SOR-GAD-COUNT,8518,E113,SorGeographicalAreaDescriptions,4,SorGeographicalAreaDescriptions.descriptions,E114,1,0..255,,255,0,INFER,,GAD body open,0
+C19,R-5GMM-SOR-TAI-PLMN-COUNT,8604,E115,SorTaiOfPlmnList,4,SorTaiOfPlmnList.tais,E116,7,0..255,,255,0,INFER,,registry bound only,1
+C20,R-5GMM-SOR-TAI-SNPN-COUNT,8677,E117,SorTaiOfSnpnList,4,SorTaiOfSnpnList.tais,E118,13,0..255,,255,0,INFER,,registry bound only,1
+C21,R-5GMM-SOR-TAC-COUNT,8750,E119,SorTacList,12,SorTacList.tacs,E77,3,1..255,,255,0,INFER,,registry bound only,1
+C22,R-5GMM-EXT-CAG-COUNT-TIME-PERIODS,9485,E127,ExtendedCagTimeValidityInformation,5,ExtendedCagTimeValidityInformation.time_periods,E128,16,1..255,,255,0,INFER,,registry bound only,1
+C23,R-COUNT-SNSSAI-LOCATION-VALIDITY-NR-CGIS,10940,E148,SnssaiLocationValidityNsAos,2,SnssaiLocationValidityNsAos.nr_cgis,E149,8,1..300,,300,0,INFER,,registry bound only,1
+C24,R-COUNT-N3QAI-QFIS,11923,E168,N3qaiEntry,2,N3qaiEntry.qfis,E169,1,0..255,,255,0,LINK,NO_REVERSE,registry bound only,0
+C25,R-COUNT-N3QAI-PARAMETERS,11943,E168,N3qaiEntry,2,N3qaiEntry.parameters,E170,2,0..255,,255,0,LINK,WIDTH|NO_REVERSE,8 bits from 9.11.4.36,0
+C26,R-COUNT-RTP-PAYLOAD-TYPES,12470,E176,RtpPayloadInformation,2,RtpPayloadInformation.rtp_payload_types,E177,1,0..255,,255,0,LINK,NO_REVERSE,one RTP entry slice,0
+C27,R-COUNT-REMOTE-UE-CONTEXTS,12810,E178,RemoteUeContextList,2,RemoteUeContextList.remote_ue_contexts,E179,12,1..255,,255,0,LINK,NO_REVERSE|POSITIVE_OPTIONAL,registry bound only,0
+C28,R-COUNT-MBS-SECURITY-KEYS-SETS,13852,E187,MbsSecurityContainer,2,MbsSecurityContainer.mbs_security_keys_sets,E188,24,0..255,,255,0,LINK,NO_REVERSE,registry bound only,0

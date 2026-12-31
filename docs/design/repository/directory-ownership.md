@@ -2,7 +2,7 @@
 
 **Status:** Proposed repository-governance contract; review required.  
 **Scope:** Directory ownership, artifact classification, Git tracking, provenance, generated outputs, and dependency boundaries.  
-**Semantic authority:** Generic Codec semantics remain owned by docs/design/generic-codec/. This document does not redefine them.
+**Semantic authority:** Generic semantics remain owned by [Semantic Contracts](../schema/semantic-contracts.md). This document does not redefine them.
 
 ## 1. Governing rules
 
@@ -19,17 +19,22 @@ For every artifact, define its canonical path, owner, classification, Git policy
 
 | Canonical path | Accountable owner | Purpose | Classification | Git policy | Production dependency |
 |---|---|---|---|---|---|
-| docs/ | Documentation Area owner | Human-facing design, verification, validation, roadmap, and POC documentation; specialized child paths below define narrower ownership | Documentation source tree | Track canonical documents and indexes; no duplicate contracts | No |
-| docs/design/generic-codec/ | Generic Codec Design owner | Generic Codec engineering design and semantic contracts | Normative design source | Track reviewed docs and evidence indexes | No runtime import; implementation conforms to it |
-| docs/design/repository/ | Repository Architecture owner | Repository, package, workspace, build, and tooling architecture | Normative repository design | Track English/Chinese docs and indexes | No |
+| docs/ | Documentation Area owner | Engineering and publication navigation, operational instructions and shared assets | Documentation source tree | Track canonical documents and indexes; no duplicate contracts | No |
+| docs/engineering/ | Engineering topic owners | English Markdown, registered owners, rationale and review evidence | Design and evidence | Track one living definition. Retain previous translations as sources | No |
+| docs/engineering/archive/ | Originating reviewers | Historical arguments, counterexamples, source manifests and immutable measurements | Evidence only | Preserve source commit, blob and original scope | No |
+| docs/publications/ | Edition editors | Bilingual LaTeX books, shared figures, source maps and reviewed PDFs | Publication | Track TeX, sources and approved editions. Exclude intermediate files | No |
+| docs/templates/ | Publication maintainers | Shared brand and build inputs when integrated | Publication assets | Preserve versions and licenses | No |
+| docs/design/schema/ | Language owners | Syntax, semantics and compilation | Design | Track the English contract | No |
+| docs/design/generic-codec/ | Generic Codec Design owner | Generic architecture, constructor coverage and runtime design | Normative design source | Track reviewed docs and evidence indexes | No runtime import; implementation conforms to it |
+| docs/design/repository/ | Repository Architecture owner | Repository, package, workspace, build, and tooling architecture | Normative repository design | Track engineering source and index | No |
 | docs/verification/formal/ | Formal Verification owner | Formal models, properties, proof obligations, proof strategy | Formal-design source | Track plans and reports; distinguish executed proof artifacts | No |
 | docs/validation/ | Protocol Validation owner | Protocol-instance/runtime validation plans, matrices, reports | Validation source/evidence | Track plans and reviewable reports; identify raw-data location | Test/validation only |
-| docs/experiments/poc/ | POC Documentation owner | Human-facing POC reports and reproduction guidance | POC documentation | Track reports/methods with exact baseline | No |
+| docs/engineering/validation/poc/ and docs/experiments/poc/ | POC Documentation owner | POC reports and reproduction guidance | POC documentation | Track reports/methods with exact baseline | No |
 | docs/verification/README.md, docs/validation/README.md, and scoped README.md files | Verification / Validation area owner | Navigation/status indexes for their owning areas | Documentation index | Track; links to canonical owners and must not duplicate contracts | No |
-| docs/protocol-roadmap.md and .zh-CN.md | Architecture / Planning owner | Cross-protocol sequencing and scope roadmap | Project roadmap | Track paired documents; link to semantic and validation owners | No |
+| docs/protocol-roadmap.md | Architecture / Planning owner | Cross-protocol sequencing and scope roadmap | Project roadmap | Track English source and link to semantic and validation owners | No |
 | docs/ other documentation | Documentation area owner | Human-facing project records and guides without a narrower owner | Documentation source | Track and index under nearest owner | No |
 | Root AGENTS.md and docs/**/AGENTS.md | Repository Maintainers / Area Maintainers | Operational instructions and routing rules; English-only | Agent instruction | Track; update only with cross-scope review | No |
-| docs/design/repository/README.md and .zh-CN.md | Repository Architecture owner | Repository-architecture document register | Documentation index | Track paired indexes; navigation only | No |
+| docs/design/repository/README.md | Repository Architecture owner | Repository-architecture document register | Documentation index | Track engineering register, navigation only | No |
 | references/ (transitional) and references/README.md | Repository Archive owner | Transitional mixed historical archive during migration; after migration, only externally authored original materials that cannot be represented by a citation remain here | Transitional mixed archive → external-source archive after migration | No new project-authored analysis or evidence may be added. Preserve provenance, license, source version, and integrity metadata. Remove only after migration and link audit are accepted | No |
 | examples/ | Protocol Input / Example owner | Pinned protocol Schema snapshots and small, reproducible protocol/example inputs; child paths define specific ownership | Example/source input tree | Track pinned source inputs and provenance; keep generated outputs separate | No direct source-code dependency |
 | examples/README.md | Schema Input / Provenance owner | Canonical provenance, version, isolation, and refresh register for vendored Schema snapshots | Source-provenance index | Track; update atomically with any snapshot refresh | No runtime import |
@@ -48,7 +53,7 @@ For every artifact, define its canonical path, owner, classification, Git policy
 | benches/ (future) | Performance Engineering owner (future) | Production-engine benchmarks | Benchmark source | Track code/methodology; not transient output | Benchmark-only |
 | experiments/poc/rust/, experiments/poc/go/ | POC Maintainers | Standalone feasibility implementations | Experimental source | Track POC source/manifests | Prohibited |
 | experiments/poc/fixtures/ | POC Fixture owner | POC-only source fixtures such as demo.proto | Experimental input | Track source; ignore generated DescriptorSet | Prohibited |
-| tools/ (future) | Developer Tooling owner (future) | Maintainer validation, audit, generation utilities | Developer tooling source | Track source and pinned dependencies | No runtime dependency |
+| tools/ | Developer Tooling owner (future) | Maintainer validation, audit, generation utilities | Developer tooling source | Track source and pinned dependencies | No runtime dependency |
 | scripts/ (future) | Developer Tooling owner (future) | Reproducible developer/CI entry points | Developer tooling source | Track scripts and document side effects | No runtime dependency |
 | .github/ | Release / CI Maintainers | Release/CI maintainers — repository automation, issue/PR templates, security and contribution configuration | Repository automation/configuration | Track reviewed configuration; scope each child directory by function | No runtime dependency |
 | .github/workflows/ | Release / CI Maintainers | Release/CI maintainers — CI, validation, packaging, release automation | Automation source | Track workflows; pin actions and toolchains according to the applicable reproducibility tier | CI/release only |
@@ -62,6 +67,12 @@ For every artifact, define its canonical path, owner, classification, Git policy
 | Wheel and sdist files | Release Engineering owner | Python distribution outputs | Release/build artifact | Do not commit to source tree; publish versioned artifacts | Installed by consumers |
 | Root README.md | Repository Maintainers | Repository entry point and navigation | Documentation index | Track; link to canonical indexes and owner documents | No |
 | .gitignore | Repository Maintainers | Ignore rules for generated/build/transient artifacts | Repository configuration | Track; keep aligned with the artifact policy and actual generated paths | No |
+
+### 2.1 Engineering and publication boundary
+
+Use the [engineering register](../../engineering/README.md) to locate canonical English sources and the [publication catalogue](../../publications/README.md) for reader editions. Existing paths required by #38 or #44 remain registered. PFCP and NGAP studies now live under engineering/profiles, runtime validation under engineering/validation. The workbook worksheets and dated formal audit are archived. The older migration in §3.5 records destinations at that time. See the [new path map](../../engineering/archive/32435381/moves.tsv).
+
+Changing a design does not revise a historical publication. Each edition cites its accepted scope, commit, alternatives, evidence and exclusions. Corrections to a definition require an engineering decision. Preserve superseded text, data and counterexamples. Keep previous translations as evidence until their distinct information has been accounted for. Never infer current status from a historical translation.
 
 ## 3. Source, generated, reference, and evidence rules
 
@@ -198,11 +209,11 @@ These are proposals, not instructions to create empty trees:
 
 ## 7. Current repository inventory
 
-At reviewed baseline dev HEAD 15b28be068dee3da6913c2a201cb842faa65d7ea, the top-level structure is organized around .github/, docs/, examples/, experiments/, and references/, with root governance files AGENTS.md, README.md, and .gitignore. The docs tree also contains specialist Agent instruction files; these are operational English-only files, not human-facing bilingual design documents. Area README files are navigation indexes, while examples/README.md is the canonical vendored-Schema provenance register. Production python/, rust/, tests/, benches/, tools/, and scripts/ trees are absent and must remain absent until their gates open.
+Historically, at reviewed baseline dev HEAD 15b28be068dee3da6913c2a201cb842faa65d7ea, the top-level structure is organized around .github/, docs/, examples/, experiments/, and references/, with root governance files AGENTS.md, README.md, and .gitignore. The docs tree also contains specialist Agent instruction files; these are operational English-only files, not human-facing bilingual design documents. Area README files are navigation indexes, while examples/README.md is the canonical vendored-Schema provenance register. Production python/, rust/, tests/, benches/, tools/, and scripts/ trees are absent and must remain absent until their gates open.
 
 The existing experiments/poc/fixtures/demo.proto is tracked source. Its generated demo.descriptor.pb is ignored. POC run output under results/ is ignored and may be uploaded as a CI artifact.
 
-This is a baseline snapshot. Update it when the repository layout changes. Do not infer that an absent future directory should be created.
+The later [inventory](../../engineering/archive/32435381/README.md) precedes this split. The split adds engineering and publication areas and a read-only documentation checker under tools/. Do not infer that an absent future directory should be created.
 
 ## 8. Change protocol
 
@@ -215,7 +226,7 @@ Before adding or moving an artifact:
 
 After the change:
 1. Check local links and references.
-2. Check English/Chinese technical parity.
+2. Check engineering dependencies and publication impact. Compare the two languages for a revised edition.
 3. Check that no prohibited dependency was introduced.
 4. Record exact branch/HEAD, changed paths, commands, results, and NOT RUN items.
 
