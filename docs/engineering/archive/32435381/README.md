@@ -1,6 +1,6 @@
 # Dependency survey before the split
 
-[Source tree](https://github.com/odango-chan/jiesheng-codec/tree/324353811ead75630206fa61f230cd9049f1f6ea) · [Files](files.tsv) · [Local edges](links.tsv)
+[Source tree](https://github.com/odango-chan/jiesheng-codec/tree/324353811ead75630206fa61f230cd9049f1f6ea) · [Files](files.tsv) · [Local edges](links.tsv) · [Relocations](moves.tsv)
 
 This snapshot is historical. Do not append new work here. The file table covers all 292 tracked blobs, including all 161 Markdown files. The 1,618 local link occurrences include inline links, images, local reference definitions and fragments. Counts include repeated targets. Paths in both tables resolve from the original repository root. Literal paths, computed names and workflow selectors need the separate checks below. These tables do not establish translation equivalence.
 

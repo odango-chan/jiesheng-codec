@@ -1,6 +1,6 @@
 # 669 条 NAS 消息内容行的外框转换
 
-[目录](README.zh-CN.md) · [转换规则](../nas-framing.zh-CN.md) · [原表 08](08.md)
+[目录](README.zh-CN.md) · [转换规则](../nas-framing.zh-CN.md) · [原表 08](../../../engineering/archive/nas-workbook/08.md)
 
 依据固定版本的两个消息源文件逐字段提取。源行指字段声明，序号取 encoding_order，主 IEI 用十六进制，高半字节用短横线标记。M/O/C 取 presence。值长和总长按声明换算，以字节计，半字节另标。外框列是本轮推导，未展开别名、内部 Layout 和条件。无格式的 9 项另列。原表 08 的安全封装为 5 个 Header、1 个 Spare。按源码 wire_role 为 4 个 Header、1 个 Spare 和 1 个 Mandatory IE，全量为 195 / 46 / 428。末尾载荷只计一次。
 

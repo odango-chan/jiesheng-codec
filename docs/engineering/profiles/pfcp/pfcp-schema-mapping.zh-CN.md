@@ -12,9 +12,9 @@
 
 按下表条文建立 A0 来源与 A1 要求。用独立编写的两个受限 RC1 示例检查 A2 声明和 A3 组合。它们没有上游 PFCP Schema 身份。会话示例仅取建立请求的 Create PDR 子序列。未覆盖完整会话请求、全部 IE、会话状态或厂商载荷。
 
-[heartbeat.proto](https://github.com/odango-chan/jiesheng-codec/blob/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4/heartbeat.proto) · [pdr.proto](https://github.com/odango-chan/jiesheng-codec/blob/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4/pdr.proto) · [core/options.proto](../../design/generic-codec/fixtures/layered/core/options.proto) · [16a090fd](https://github.com/odango-chan/jiesheng-codec/tree/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4)
+[heartbeat.proto](https://github.com/odango-chan/jiesheng-codec/blob/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4/heartbeat.proto) · [pdr.proto](https://github.com/odango-chan/jiesheng-codec/blob/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4/pdr.proto) · [core/options.proto](../../../design/generic-codec/fixtures/layered/core/options.proto) · [16a090fd](https://github.com/odango-chan/jiesheng-codec/tree/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4)
 
-复用依据为[语言](../../design/schema/language-design.zh-CN.md)、[编码规则](../../design/schema/encoding-rules.zh-CN.md)、[语义合同 §§4.2–4.7](../../design/schema/semantic-contracts.zh-CN.md#closure)及[编译设计](../../design/schema/compilation-design.zh-CN.md)。表中“直接”指已有声明及合同，“参数”指需固定使用位置策略，“待核”指仅有候选或缺少证据。“计划”列给出必须保持的操作，尚未生成生产计划。
+复用依据为[语言](../../../design/schema/language-design.zh-CN.md)、[编码规则](../../../design/schema/encoding-rules.zh-CN.md)、[语义合同 §§4.2–4.7](../../../design/schema/semantic-contracts.zh-CN.md#closure)及[编译设计](../../../design/schema/compilation-design.zh-CN.md)。表中“直接”指已有声明及合同，“参数”指需固定使用位置策略，“待核”指仅有候选或缺少证据。“计划”列给出必须保持的操作，尚未生成生产计划。
 
 <a id="matrix"></a>
 
@@ -43,17 +43,17 @@
 
 - H 的最小结构示例为 `20 01 00 0c 00 00 01 00 00 60 00 04 01 02 03 04`。总长 16，L=12。维持子项跨度，父区可用长度为 11 时越界，13 时余 1。若时间戳值长也增至 5 且有扩展字节，13 可恰好耗尽。没有时间戳时退出检查失败。
 - G 的 PDI 值为 5，完整 PDI 为 9。Create PDR 内容为 6 + 8 + 9 = 23，含头 27。三个子项的六种排列均恰好耗尽。将 PDI 值边界改为 4 或 6，子项不变，则越界或残留。第二个组重新接受首个 ID。同组额外 ID 不能补缺失的 PDI。
-- 沿用[编码规则](../../design/schema/encoding-rules.zh-CN.md)的 13 字节反例，6+7 成功，6+8 越界，6+6 残留。它只检验跨度，不能当作 Create PDR 合法样本。
+- 沿用[编码规则](../../../design/schema/encoding-rules.zh-CN.md)的 13 字节反例，6+7 成功，6+8 越界，6+6 残留。它只检验跨度，不能当作 Create PDR 合法样本。
 
 ### 与第三阶段的差集
 
 | 已审依据 | 本轮复用及差异 |
 |---|---|
-| [M–U1 与 #28](../nas/nas-schema-mapping.zh-CN.md#phase3-delta) | 沿用所有权、使用位置定界和正进展。PFCP 独立指定两个 16 位前缀及长度起点。NAS 的 LV/LV-E 裁决和列表上限不迁移。 |
-| [NAS 接收](../nas/nas-schema-mapping.zh-CN.md#nas-acceptance)与[出现合同](../../design/schema/semantic-contracts.zh-CN.md#receive-policy) | 沿用先定界后排名和局部回滚。PFCP 需分别绑定可重复、超额、意外项和响应例外。 |
-| [NEWNAS AP](../newnas/newnas-schema-mapping.zh-CN.md#candidate-v05)与[支持范围](../newnas/newnas-schema-mapping.zh-CN.md#phase3-exit) | 沿用键所有权和父区检查。PFCP 的分组由所在表决定，企业键在框内。AP 掩码和跨消息约定均不沿用。 |
+| [M–U1 与 #28](../../../validation/nas/nas-schema-mapping.zh-CN.md#phase3-delta) | 沿用所有权、使用位置定界和正进展。PFCP 独立指定两个 16 位前缀及长度起点。NAS 的 LV/LV-E 裁决和列表上限不迁移。 |
+| [NAS 接收](../../../validation/nas/nas-schema-mapping.zh-CN.md#nas-acceptance)与[出现合同](../../../design/schema/semantic-contracts.zh-CN.md#receive-policy) | 沿用先定界后排名和局部回滚。PFCP 需分别绑定可重复、超额、意外项和响应例外。 |
+| [NEWNAS AP](../../../validation/newnas/newnas-schema-mapping.zh-CN.md#candidate-v05)与[支持范围](../../../validation/newnas/newnas-schema-mapping.zh-CN.md#phase3-exit) | 沿用键所有权和父区检查。PFCP 的分组由所在表决定，企业键在框内。AP 掩码和跨消息约定均不沿用。 |
 
-**首轮判断。** 两个投影能直接使用 C1、C2、C3、C4、C6。未发现必须新增语法或改写通用合同的反例。按[现行分层](../../verification/formal/formal-verification.zh-CN.md#assurance-layers)，A4 尚待按同一范围比对独立要求及实际声明，A5 准入和 A6 两步编译保持仍待验证。未计物理计划规模，未开展 A7、A8 或互通验收。
+**首轮判断。** 两个投影能直接使用 C1、C2、C3、C4、C6。未发现必须新增语法或改写通用合同的反例。按[现行分层](../../../verification/formal/formal-verification.zh-CN.md#assurance-layers)，A4 尚待按同一范围比对独立要求及实际声明，A5 准入和 A6 两步编译保持仍待验证。未计物理计划规模，未开展 A7、A8 或互通验收。
 
 <a id="delta"></a>
 
@@ -63,7 +63,7 @@
 
 [ETSI PDF](https://www.etsi.org/deliver/etsi_ts/129200_129299/129244/19.05.00_60/ts_129244v190500p.pdf) · [SHA-256](https://github.com/odango-chan/jiesheng-codec/actions/runs/52915490101/job/163822870935) `43ff0908192aa7d0dc244a4ba5c8e5f3bafad2623c7e4562d5434c940df614ae`
 
-[heartbeat.proto](../../../experiments/poc/phase4/heartbeat.proto) · [pdr.proto](../../../experiments/poc/phase4/pdr.proto) · [update.proto](../../../experiments/poc/phase4/update.proto) · [session.proto](../../../experiments/poc/phase4/session.proto) · [check.py](../../../experiments/poc/phase4/check.py)
+[heartbeat.proto](../../../../experiments/poc/phase4/heartbeat.proto) · [pdr.proto](../../../../experiments/poc/phase4/pdr.proto) · [update.proto](../../../../experiments/poc/phase4/update.proto) · [session.proto](../../../../experiments/poc/phase4/session.proto) · [check.py](../../../../experiments/poc/phase4/check.py)
 
 [b20b5f66](https://github.com/odango-chan/jiesheng-codec/tree/b20b5f66c5e848ebe4c86287e7cd010910ef282a/experiments/poc/phase4/) · [Actions 52915654161](https://github.com/odango-chan/jiesheng-codec/actions/runs/52915654161)
 
@@ -80,7 +80,7 @@
 | `00 51 00 04 00 00 00 00` | identifier 已设置且为 0。保留数值，不判断该 ID 是否已配置 | association.identifier 用 L 定界，C3 包 C1 的 32 位，无第二个前缀。推进 8 |
 | `00 6d 00 00` | qer 的空项只改变 QER 关联 | 同一子结构保留不同父成员身份。不能按共享类型合并 |
 
-**Parameterized** · [单值逆映射](../../design/schema/semantic-contracts.zh-CN.md#unit-send)。键缺失、L=0 带值、L=4 缺值及 L=1–3 短体均失败。接收 L=5 且仅有四字节可用时先报越界。五字节齐全时，旧接收者可保留四字节值并记录被忽略尾部。原 L=5 与四字节发送测量冲突，不能原样重发。明确构造新的 L=4 值可发送，不能暗改保留键。单个空项足以请求移除全部同类关联。空项和值项并存时保留顺序和类型，不推断最后一项获胜，不执行状态更新。混合命令的过程裁决在支持范围外。
+**Parameterized** · [单值逆映射](../../../design/schema/semantic-contracts.zh-CN.md#unit-send)。键缺失、L=0 带值、L=4 缺值及 L=1–3 短体均失败。接收 L=5 且仅有四字节可用时先报越界。五字节齐全时，旧接收者可保留四字节值并记录被忽略尾部。原 L=5 与四字节发送测量冲突，不能原样重发。明确构造新的 L=4 值可发送，不能暗改保留键。单个空项足以请求移除全部同类关联。空项和值项并存时保留顺序和类型，不推断最后一项获胜，不执行状态更新。混合命令的过程裁决在支持范围外。
 
 ### 接收恢复
 
@@ -100,7 +100,7 @@
 | §§8.2.3、8.2.37 · LocalFteid 与 FSeid | 标志 01 在前者取 IPv4，值长 9，在后者取 IPv6，值长 25。双栈分别为 25 和 29。两者都禁止无地址族 | Parameterized · C1 拆位，C4 先判 WHEN，C2 退出检查。前者 CH=1 不带 TEID 或地址，05 长 1，0d 另带 CHOOSE ID，长 2。CHID 要求 CH。后者固定携带 64 位 SEID。不能共享同一掩码 |
 | §8.1.1 · session.vendor_probe，固定测试类型 0x8001 | L=1 不足，2 仅够企业号。10415 禁用。最短 CP 项占 17，扣除 12、17、4、2 后单报文最多剩 65500 字节，65501 越界 | Direct · C3 先框住企业号和正文，C1 保留企业号及原样 REST。其他类型如 0x8002 停止。只检查外框，未认定任何厂商数据有效 |
 
-**Adapter / Delegate** · 同一类型须保留企业号。没有厂商值合同，未调用 C10。解释值时还需固定企业、类型、版次、值域、测量、错误、预算与事务保证。缺必需绑定在 Load 拒绝，短返回不得重试或回退。参见[§4.11](../../design/schema/semantic-contracts.zh-CN.md#v1-active)。[#9](https://github.com/odango-chan/jiesheng-codec/issues/9) 应保持原始跨度、行身份、首错、已付费用及祖先回滚。没有新增公共 Context 或协议分支。
+**Adapter / Delegate** · 同一类型须保留企业号。没有厂商值合同，未调用 C10。解释值时还需固定企业、类型、版次、值域、测量、错误、预算与事务保证。缺必需绑定在 Load 拒绝，短返回不得重试或回退。参见[§4.11](../../../design/schema/semantic-contracts.zh-CN.md#v1-active)。[#9](https://github.com/odango-chan/jiesheng-codec/issues/9) 应保持原始跨度、行身份、首错、已付费用及祖先回滚。没有新增公共 Context 或协议分支。
 
 <a id="reuse"></a>
 
@@ -124,11 +124,11 @@
 
 **技术评审通过，建议按现有范围退出。** 四份受限声明未改动。未发现需要修改 Language V1 或 Semantic Contracts 的通用反例。交给 [#10](https://github.com/odango-chan/jiesheng-codec/issues/10) 的输入是[独立条文与映射](#matrix)、[补充裁决](#delta)、[能力矩阵和扩展规则](#reuse)及下列有限证据。完整 PFCP、NGAP、BER/PER 和真实互通不在结论内。
 
-[67838f2c](https://github.com/odango-chan/jiesheng-codec/commit/67838f2c7c14db596d9900946bf0dfd1a067f7e1) · [Actions 52917430047](https://github.com/odango-chan/jiesheng-codec/actions/runs/52917430047/job/163829232735) · [pfcp-descriptors](https://github.com/odango-chan/jiesheng-codec/actions/runs/52917430047/artifacts/18309667527) · [exit_review.py](../../../experiments/poc/phase4/exit_review.py)
+[67838f2c](https://github.com/odango-chan/jiesheng-codec/commit/67838f2c7c14db596d9900946bf0dfd1a067f7e1) · [Actions 52917430047](https://github.com/odango-chan/jiesheng-codec/actions/runs/52917430047/job/163829232735) · [pfcp-descriptors](https://github.com/odango-chan/jiesheng-codec/actions/runs/52917430047/artifacts/18309667527) · [exit_review.py](../../../../experiments/poc/phase4/exit_review.py)
 
 ### 编译链与反查
 
-按[编译设计 §§1–5](../../design/schema/compilation-design.zh-CN.md#ld-v)和[可观察等价 §16.4](../../design/schema/semantic-contracts.zh-CN.md#compilation-equivalence)核对。沿用 [NAS](../nas/nas-schema-mapping.zh-CN.md#guarded-review) 和 [NEWNAS](../newnas/newnas-schema-mapping.zh-CN.md#guarded-review) 的类型化选项与预算前缀工具。M–U1、#28 和 [#7 支持范围](../README.zh-CN.md#phase3-review)保持原结论，不重做协议审计。
+按[编译设计 §§1–5](../../../design/schema/compilation-design.zh-CN.md#ld-v)和[可观察等价 §16.4](../../../design/schema/semantic-contracts.zh-CN.md#compilation-equivalence)核对。沿用 [NAS](../../../validation/nas/nas-schema-mapping.zh-CN.md#guarded-review) 和 [NEWNAS](../../../validation/newnas/newnas-schema-mapping.zh-CN.md#guarded-review) 的类型化选项与预算前缀工具。M–U1、#28 和 [#7 支持范围](../../../validation/README.zh-CN.md#phase3-review)保持原结论，不重做协议审计。
 
 | 反查入口 | 公开工件中的对应关系 | 失败条件与裁决 |
 |---|---|---|
@@ -143,14 +143,14 @@
 
 - **接收。** 10 组 PDI 场景。假设外层已给定子区、长度和局部事件。完整的错误首项撤销本项并占用排名，超额项仍须先定界。随后可保留 Source Interface。新父实例重置排名。如果第二个父实例缺必选项，前一个的暂存值也不发布。短体、越界、未知检查和残尾分别停止。
 - **发送。** 6 组 Update PDR 标识列表投影。缺键先失败，逆查询验证显式空项或有值成员。计量全部成功后才写私有缓冲。第二项返回长度不符时不交付第一项。原长度 5 与四字节值冲突仍拒绝。
-- **预算。** 16 条投影共 242 个事件。[前缀检查](../../../experiments/poc/phase3/prefix_review.py)在 417 个需求上升处以所需额度减一回放，比较首次拒付的动作、路径、维度和此前已付前缀。采用示例成本。未覆盖任意嵌套、完整解析器访问或实际内存分配。
-- **委托。** 四份声明实际 C10 调用点为零。session.vendor_probe 保留有界原样值。在 Vendor.opaque 私有选项副本上以测试接口隔离检查[§4.11](../../design/schema/semantic-contracts.zh-CN.md#v1-active)。缺绑定、版本不符、非私有输出、操作不全及无预留上限均拒绝。40 个有限对照覆盖收、测、写，含不足额、短返、超返、错误类型、子错误、不可核账和祖先撤销。可信报告只结算一次，不可核账保留预留上界。测试只给定接口报告与单维工作额度，没有调用厂商实现，也未把委托加入 Profile。
+- **预算。** 16 条投影共 242 个事件。[前缀检查](../../../../experiments/poc/phase3/prefix_review.py)在 417 个需求上升处以所需额度减一回放，比较首次拒付的动作、路径、维度和此前已付前缀。采用示例成本。未覆盖任意嵌套、完整解析器访问或实际内存分配。
+- **委托。** 四份声明实际 C10 调用点为零。session.vendor_probe 保留有界原样值。在 Vendor.opaque 私有选项副本上以测试接口隔离检查[§4.11](../../../design/schema/semantic-contracts.zh-CN.md#v1-active)。缺绑定、版本不符、非私有输出、操作不全及无预留上限均拒绝。40 个有限对照覆盖收、测、写，含不足额、短返、超返、错误类型、子错误、不可核账和祖先撤销。可信报告只结算一次，不可核账保留预留上界。测试只给定接口报告与单维工作额度，没有调用厂商实现，也未把委托加入 Profile。
 
 ### 交付判断
 
-[总分层](../../verification/formal/formal-verification.zh-CN.md#assurance-layers)保持不变。A0–A4 以既有条文、四份声明和受限实例为界。A5–A6 增加了上述准入反例与双向结构、事件投影。工件从 protoc 描述符开始，不等同完整源码检查、生产 Load、全错误域等价或形式化证明。A7–A8 未执行。
+[总分层](../../../verification/formal/formal-verification.zh-CN.md#assurance-layers)保持不变。A0–A4 以既有条文、四份声明和受限实例为界。A5–A6 增加了上述准入反例与双向结构、事件投影。工件从 protoc 描述符开始，不等同完整源码检查、生产 Load、全错误域等价或形式化证明。A7–A8 未执行。
 
 - **#8** 的限定挑战、支持分类、双向证据及扩展规则满足技术退出条件。未解决的 Generic Gap 为零。委托提供方、会话状态、所有厂商类型及独立线上 COUNT 前缀仍按[矩阵](#reuse)列为未验证或排除。
 - **[#9](https://github.com/odango-chan/jiesheng-codec/issues/9)** 应保留有序边、位置级绑定、首错与回滚，验证真实资源记账和已选委托。**#10** 可独立评审语言，无需等待 #9 全部完成。#10 还须结合 [#46](https://github.com/odango-chan/jiesheng-codec/issues/46) 的独立 NGAP ASN.1/PER 架构评估。[#47](https://github.com/odango-chan/jiesheng-codec/issues/47) 的完整 PFCP 接入与 [#48](https://github.com/odango-chan/jiesheng-codec/issues/48) 的完整 NGAP 接入均已延期，不是语言冻结前提。只有独立语言裁决 ACCEPT 且 Owner 明确接受后才能冻结。工程实施另行授权。
 
-复核使用[工作流](../../../.github/workflows/pfcp-schema-witness.yml)中固定的四次 protoc 命令和同一临时目录。生成后运行 `PYTHONPATH="$out" python -B experiments/poc/phase4/exit_review.py "$out"`。输入与描述符不一致、反解差异、负控漏检或预算前缀不符均使检查失败。核对 INPUTS、SHA256SUMS、sites.json 和 exit.json。标准版次沿用[已核摘要](#delta)。
+复核使用[工作流](../../../../.github/workflows/pfcp-schema-witness.yml)中固定的四次 protoc 命令和同一临时目录。生成后运行 `PYTHONPATH="$out" python -B experiments/poc/phase4/exit_review.py "$out"`。输入与描述符不一致、反解差异、负控漏检或预算前缀不符均使检查失败。核对 INPUTS、SHA256SUMS、sites.json 和 exit.json。标准版次沿用[已核摘要](#delta)。

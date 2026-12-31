@@ -2,9 +2,9 @@
 
 **提案** · [#46](https://github.com/odango-chan/jiesheng-codec/issues/46) → [#10](https://github.com/odango-chan/jiesheng-codec/issues/10) · [RC1 / dev 80f10a41](https://github.com/odango-chan/jiesheng-codec/commit/80f10a41e955a16e1d85321f3c848adb4c304bb1)
 
-问题是冻结现有语义会不会堵住未来接入。只核对 Initial UE Message 的两层开放类型及少量区分规则的字段。沿用 [#7 验收](../README.zh-CN.md#phase3-review)与 [#8 复用矩阵](../pfcp/pfcp-schema-mapping.zh-CN.md#reuse)。不重做 NAS、NEWNAS、M–U1 或 PFCP 审计。以下编号只用于本文交叉引用。
+问题是冻结现有语义会不会堵住未来接入。只核对 Initial UE Message 的两层开放类型及少量区分规则的字段。沿用 [#7 验收](../../../validation/README.zh-CN.md#phase3-review)与 [#8 复用矩阵](../pfcp/pfcp-schema-mapping.zh-CN.md#reuse)。不重做 NAS、NEWNAS、M–U1 或 PFCP 审计。以下编号只用于本文交叉引用。
 
-**建议给 #10。** 保留[规则族边界](../../design/schema/encoding-rules.zh-CN.md#future-profiles)，明确排除 PER。未发现必须改写 RC1 已支持语义的反例。分片和未知扩展不能无损地塞进当前连续区间及固定值投影。后续须独立版本化，不能通过增加几行对象表就宣称支持。
+**建议给 #10。** 保留[规则族边界](../../../design/schema/encoding-rules.zh-CN.md#future-profiles)，明确排除 PER。未发现必须改写 RC1 已支持语义的反例。分片和未知扩展不能无损地塞进当前连续区间及固定值投影。后续须独立版本化，不能通过增加几行对象表就宣称支持。
 
 ## 来源与证据等级
 
@@ -13,7 +13,7 @@
 
 TS §2 [4] 固定 X.691 版次，§9.5 选 BASIC-PER 对齐变体（下称 APER）。非对齐变体 UPER 只作反例。§9.4 内嵌模块为依据。既有 Structured Protocol Dump 只用于比较前缀。未从示例推导规范，也未回放整包。
 
-[取证流程](../../../.github/workflows/ngap-architecture.yml)与[检查器](../../../experiments/poc/ngap-architecture/sources.py)验证两份 PDF 及 21 个文本锚点。[取证运行](https://github.com/odango-chan/jiesheng-codec/actions/runs/52918934329) 用 pdftotext 26.01.0 的布局模式读取 PDF 第 378–635 页。每对 ASN1START 与 ASN1STOP 之间的文本按空白分词，以单个空格拼接后对 UTF-8 求摘要，保留页眉等抽取痕迹。这些是来源指纹，不能代替 ASN.1 语义解析。抽取器变化时先复核原件和差异。
+[取证流程](../../../../.github/workflows/ngap-architecture.yml)与[检查器](../../../../experiments/poc/ngap-architecture/sources.py)验证两份 PDF 及 21 个文本锚点。[取证运行](https://github.com/odango-chan/jiesheng-codec/actions/runs/52918934329) 用 pdftotext 26.01.0 的布局模式读取 PDF 第 378–635 页。每对 ASN1START 与 ASN1STOP 之间的文本按空白分词，以单个空格拼接后对 UTF-8 求摘要，保留页眉等抽取痕迹。这些是来源指纹，不能代替 ASN.1 语义解析。抽取器变化时先复核原件和差异。
 
 | TS 条款 | 模块 | 起页 | 抽取块 SHA-256 |
 |---|---|---:|---|
@@ -26,7 +26,7 @@ TS §2 [4] 固定 X.691 版次，§9.5 选 BASIC-PER 对齐变体（下称 APER�
 
 ## 双向能力矩阵
 
-左列是独立协议要求。中列是候选值声明，未生成 Schema。右列是由 [Language](../../design/schema/language-design.zh-CN.md)、[语义](../../design/schema/semantic-contracts.zh-CN.md#closure)和[编译合同](../../design/schema/compilation-design.zh-CN.md)核对的 CoreSyntax 责任及候选计划效果。C1、C2、C3、C4、C6、C10 沿用原编号。V 表示仅相应局部语义可复用，M 表示需要 ASN.1 映射，G 表示需新增协议中立能力，P 表示交给 PER 规则族，A 表示交给协议适配或委托，X 表示 RC1 不支持该完整行为。多项可并存。仅来源经自动核对，其余为静态设计评估。
+左列是独立协议要求。中列是候选值声明，未生成 Schema。右列是由 [Language](../../../design/schema/language-design.zh-CN.md)、[语义](../../../design/schema/semantic-contracts.zh-CN.md#closure)和[编译合同](../../../design/schema/compilation-design.zh-CN.md)核对的 CoreSyntax 责任及候选计划效果。C1、C2、C3、C4、C6、C10 沿用原编号。V 表示仅相应局部语义可复用，M 表示需要 ASN.1 映射，G 表示需新增协议中立能力，P 表示交给 PER 规则族，A 表示交给协议适配或委托，X 表示 RC1 不支持该完整行为。多项可并存。仅来源经自动核对，其余为静态设计评估。
 
 | 项与 TS 来源 | 候选 Schema 事实 | CoreSyntax → 规则与计划责任 | 判定 |
 |---|---|---|---|
@@ -55,7 +55,7 @@ TS §2 [4] 固定 X.691 版次，§9.5 选 BASIC-PER 对齐变体（下称 APER�
 ## 准入、执行与退出建议
 
 - **冻结前保留。** 将模块闭包、版本、对象集实例和使用位置追溯到现有源身份及规则身份。规则参数和结果列须可区分。保留精确的位区间、类型化委托和错误顺序。规则族未知、引用无解、键冲突或界限不能证明时拒绝准入。RC1 没有该 PER 规则族。不得以通用回调绕过准入。
-- **后续规则族。** 发送从已选值由内向外测量，计入补位、片头和末尾零长度，再按相同决策写出。接收逐片检查父界、算术及进度，完整后才提交。最后一个长度缺失时不能拿后继补足。若外界无法确定，不得局部恢复。按[预算合同](../../design/schema/semantic-contracts.zh-CN.md#charge-contract)先预扣工作、首次物理覆盖、片段存储与嵌套峰值。重读仍计工作。委托前预留，返回时检查精确消费并结算。预算拒付、截断或委托失败均保持首错和已付用量，不发布部分值或输出。
+- **后续规则族。** 发送从已选值由内向外测量，计入补位、片头和末尾零长度，再按相同决策写出。接收逐片检查父界、算术及进度，完整后才提交。最后一个长度缺失时不能拿后继补足。若外界无法确定，不得局部恢复。按[预算合同](../../../design/schema/semantic-contracts.zh-CN.md#charge-contract)先预扣工作、首次物理覆盖、片段存储与嵌套峰值。重读仍计工作。委托前预留，返回时检查精确消费并结算。预算拒付、截断或委托失败均保持首错和已付用量，不发布部分值或输出。
 - **适配层。** 对已定界但不理解的普通 IE，按 TS §10.3.4.2 区分 reject、ignore、notify。Initial UE Message 没有结果消息。拒绝时终止并触发 Error Indication，通知时忽略该 IE、继续并报告，忽略时继续。过程动作归上层。过程码错误另按 §10.3.4.1。未知扩展、未知 IE、已知值解析失败不可共用兜底。NAS 原始负载不自动选择 NAS 版本或执行第二次解码。
 - **证据界限。** A0 固定来源，A1 仅核对所列要求。A2–A3 是候选映射。未提供可加载 NGAP Schema、A4 符合性、A5–A6 编译或执行保持、A7–A8 实现及交付证据。未统计物理计划规模。上述处置下，本轮未发现未裁决的 V1 范围内阻塞项。[#10](https://github.com/odango-chan/jiesheng-codec/issues/10) 仍须独立复核并由 Owner 确认。如要纳入 PER 或跨片保真，须先重开相应合同。
 - **延期。** [#48](https://github.com/odango-chan/jiesheng-codec/issues/48) 先确定目标版本与完整模块导入、约束解析和扩展策略，再设计版本化 PER、分片、预算与委托合同。之后另行验收全量过程和 IE 双向追踪、参考向量、畸形恢复及 AMF 与 gNB 互通。生产实现仍受工程设计门槛约束。

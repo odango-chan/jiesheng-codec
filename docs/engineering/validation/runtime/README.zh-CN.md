@@ -12,4 +12,4 @@
 - 基于独立样例的差分检查（Go 只能作为补充证据，不能作为规范依据）；
 - 语义等价的 NAS/PFCP 工作负载性能测量。
 
-不要在此目录定义设计合同。Rust API 和所有权设计由 [Rust Runtime 设计](../../design/generic-codec/rust-runtime.zh-CN.md)负责。形式化证明义务由[形式化验证框架](../../verification/formal/README.zh-CN.md)负责。
+不要在此目录定义设计合同。Rust API 和所有权设计由 [Rust Runtime 设计](../../../design/generic-codec/rust-runtime.zh-CN.md)负责。形式化证明义务由[形式化验证框架](../../../verification/formal/README.zh-CN.md)负责。

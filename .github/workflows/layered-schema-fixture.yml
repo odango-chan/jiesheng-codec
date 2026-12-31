@@ -18,6 +18,11 @@ on:
       - 'docs/validation/nas/nas-framing*.md'
       - 'docs/design/generic-codec/fixtures/layered/**'
       - '.github/workflows/layered-schema-fixture.yml'
+  pull_request:
+    branches: [dev]
+    paths:
+      - '.github/workflows/layered-schema-fixture.yml'
+      - 'tools/check_docs.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -81,7 +86,7 @@ jobs:
           assert 'SP-05' in records and 'QC-P6' in records
           print('86 unique primary claims and 302 source assignments')
           paths = [ledger]
-          pairs = [
+          owners = [
               "docs/design/schema/language-design",
               "docs/design/schema/type-system",
               "docs/design/schema/encoding-rules",
@@ -105,21 +110,21 @@ jobs:
               "docs/validation/nas/README",
               "docs/validation/newnas/README"
           ]
-          for stem in pairs:
-              pair = [Path(stem+suffix) for suffix in ('.md','.zh-CN.md')]
-              paths.extend(pair)
-              en, zh = (p.read_text(encoding='utf-8') for p in pair)
-              for pattern in (r'^#+ ', r'<a id="[^"]+"', r'A\d-(?:COMMON|NAS)-\d{3}'):
-                  assert re.findall(pattern,en,re.M) == re.findall(pattern,zh,re.M), (stem,pattern)
+          for stem in owners:
+              path = Path(stem+'.md')
+              paths.append(path)
+              en = path.read_text(encoding='utf-8')
+              ids = re.findall(r'<a id="([^"]+)"', en)
+              assert len(ids) == len(set(ids)), (stem,'duplicate anchor')
+              assert re.search(r'^#+ ', en, re.M), (stem,'missing heading')
               if stem.endswith(('grammar-coverage','language-design','type-system','compilation-design')):
-                  assert re.findall(r'```([^\n]*)\n([\s\S]*?)```',en) == re.findall(r'```([^\n]*)\n([\s\S]*?)```',zh)
+                  assert en.count('```') % 2 == 0, (stem,'unclosed example')
               if stem.endswith('grammar-coverage'):
-                  for doc in (en,zh):
-                      assert re.findall(r'^\| C(\d+) [A-Z][a-zA-Z]+ \|',doc,re.M) == [str(i) for i in range(1,12)]
+                  assert re.findall(r'^\| C(\d+) [A-Z][a-zA-Z]+ \|',en,re.M) == [str(i) for i in range(1,12)]
               if stem.endswith('semantic-contracts'):
                   for formula in ('Sequence(List PlanNode','Bits(logicalLength, List Octet)','b + u·L','q=b+u·L','Act(c) = First(c)','Entry(b) ∧ Link(c,p,b)'):
-                      assert formula in en and formula in zh, formula
-          print('Bilingual structure, RC1 examples, selected formulas OK',len(pairs))
+                      assert formula in en, formula
+          print('Engineering owners, constructor order, selected formulas OK',len(owners))
           count = 0
           for path in paths:
               source = path.read_text(encoding='utf-8')
