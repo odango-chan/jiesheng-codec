@@ -11,6 +11,20 @@
 | PFCP | 独立的第二协议清单及通用能力复用/差异分析 | [pfcp/](pfcp/README.zh-CN.md) · 尚未开始 |
 | Runtime | 获准实施后开展 Rust Runtime 测试、资源行为和性能验证 | [runtime/](runtime/README.zh-CN.md) · 当前没有生产 Runtime |
 
+<a id="phase3-review"></a>
+
+## 第三阶段 · 统一评审
+
+[Issue #7](https://github.com/odango-chan/jiesheng-codec/issues/7) · [Draft #39](https://github.com/odango-chan/jiesheng-codec/pull/39)。**仅提议冻结范围。** 保留固定输入、受限 A4 对照和有限 Python 证据。完整实例验收及阶段退出仍开放。沿用 M–U1 和 #28 原身份，发生变化时只复核受影响路径。
+
+| 既有验收标准 | 状态及责任方 |
+|---|---|
+| 线缆项双向覆盖 | 部分完成。[NAS](nas/nas-schema-mapping.zh-CN.md#nas-acceptance) 和 [NEWNAS](newnas/newnas-schema-mapping.zh-CN.md#a4-acceptance) 评审方负责剩余独立要求与受限范围确认。 |
+| 选项保留或拒绝 | 两套固定输入已用 Python 复现。编译评审仍须验证选定解析器及失败路径。 |
+| 来源、IR 和计划见证 | 已检查 [NAS 局部绑定](nas/nas-schema-mapping.zh-CN.md#phase3-witness)与 [NEWNAS 局部绑定](newnas/newnas-schema-mapping.zh-CN.md#phase3-witness)。编译评审仍负责全域可达性、相对作用域、首错及预算轨迹。 |
+| 未决事项与证据责任方 | 协议方裁决冲突。委托和集成方补值域向量、对端抓包及重组证据。详见两份 A4 评审。 |
+| 矩阵、缺口与来源 | 保留所链映射、[输入摘要](../../experiments/poc/phase3/pins.json)和每次运行的来源及计划工件。剩余遗漏按覆盖项跟进。 |
+
 ## 职责边界
 
 - 协议输入快照放在 `examples/`。

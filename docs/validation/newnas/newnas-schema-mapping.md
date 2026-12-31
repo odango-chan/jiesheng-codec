@@ -81,3 +81,20 @@ The [incremental checks](../../../experiments/poc/phase3/newnas_acceptance.py) u
 4. Construct DL samples of 1499, 1500, 1501, 3000, 3001 and 48001 octets under the §5.5 example policy. The last spans 33 blocks at 1500, outside the scope of the UL limit. Treat 1000 as a downlink error under §7.1. Check split UTF-8 after complete coverage. Invalid text never yields success and text reading OK still signals error.
 
 **Evidence.** The Actions artifact `newnas-rc1` includes `a4-review.json` with the descriptor digest and per-item status. Protocol fragmentation and reassembly under §10.2 remain BLOCKED. Keep the legacy single-entry path and proposed extension in §§9.2–9.3 separate. Prior §10.3.1 samples are unfragmented single entries. Live AMF / Handler success and error paths, large responses, registration and session regressions are NOT_RUN this round. The protocol owner must freeze semantics or explicitly approve the restricted scope. Then use actual fragment vectors and runtime results for acceptance. Real admission, IR and plan preservation remain with A5–A6.
+
+<a id="phase3-witness"></a>
+
+## Phase 3 · Evidence proposed for retention
+
+**Reviewed subset. Full acceptance open.** See the [joint review index](../README.md#phase3-review). Keep the original v6 limits and four exact keys as negative controls. The RC1 comparison uses the corrected capability widths and class selector in [the candidate](#candidate-v05). Treat both as source corrections. They change the admitted domain.
+
+The `phase3-NEWNAS` artifact contains schema.pb and source-spans.json. [Raw inspection](../../../experiments/poc/phase3/source_spans.py) locates 38 options at 38 hosts and 496 ordered rule spans. Eight rules belong to NEWNAS. The other 488 remain in the imported inventory. Apply the [same eleven option-region controls](../nas/nas-schema-mapping.md#phase3-witness) in an independent process with v6 descriptors. A matching extension number does not authorize loading v8 metadata.
+
+[Local plan witnesses](../../../experiments/poc/phase3/plan_witness.py) in plan-witness.json link 14 original field keys to 15 indexed slots under two AP uses. Entry type supplies both the raw scalar and the selector binding. It consumes bytes once. Check the digest against candidate.pb in `newnas-rc1`. The recorded slot count describes this projection only.
+
+| Clauses | Mapping and reverse check | Limit |
+|---|---|---|
+| §§3.3, 4.5 | Keep separate UL and DL ID guards, positions and 71 TLV-E frames. Share the required C6 list bounded by the C3 parent end. | Only selected single-IE windows. A permitted ID cannot settle mandatory presence. |
+| §§5.1–5.4 | Preserve the key, inner length, four C4 member identities, C2 field order and flags, and C1 payload remainder. Compare 14 windows against the existing frame projection. Check the raw subtype, second entry, outer cut, truncated and complete unknowns, wrong ID, empty list and invalid flags. | Delegate application bytes. The downlink error arm can be structurally represented even where procedure use is excluded. No fragmented delivery follows. |
+
+The reverse walk rejects all eight graph mutations described in the NAS evidence. Full parser and compilation behavior remain unverified. Keep [all seven draft restrictions](#a4-acceptance) and the [offline coverage limits](#fragment-coverage).

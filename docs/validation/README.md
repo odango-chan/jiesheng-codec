@@ -11,6 +11,20 @@ This directory records how concrete protocol instances and runtime behavior are 
 | PFCP | Independent second-protocol inventory and generic reuse/gap analysis | [pfcp/](pfcp/README.md) · not yet started |
 | Runtime | Rust implementation tests, resource behavior, and performance evidence after implementation is authorized | [runtime/](runtime/README.md) · no production runtime yet |
 
+<a id="phase3-review"></a>
+
+## Phase 3 · Joint review
+
+[Issue #7](https://github.com/odango-chan/jiesheng-codec/issues/7) · [Draft #39](https://github.com/odango-chan/jiesheng-codec/pull/39). **Freeze proposal only.** Retain the pinned inputs, restricted A4 comparisons and finite Python evidence. Full instance acceptance and phase exit remain open. Keep M–U1 and #28 identities. Recheck changes against their affected paths.
+
+| Existing exit criterion | Status and owner |
+|---|---|
+| Bidirectional wire coverage | Partial. [NAS](nas/nas-schema-mapping.md#nas-acceptance) and [NEWNAS](newnas/newnas-schema-mapping.md#a4-acceptance) reviewers own missing independent requirements and approval of restricted domains. |
+| Option retention or rejection | Reproduced for both fixed Python inputs. Compiler review must verify the selected parser and its failure paths. |
+| Source, IR and plan witnesses | [NAS local bindings](nas/nas-schema-mapping.md#phase3-witness) and [NEWNAS local bindings](newnas/newnas-schema-mapping.md#phase3-witness) checked. Compiler review still owns full reachability, relative scopes, first errors and budget traces. |
+| Open items and evidence owners | Protocol owners decide conflicts. Delegate and integration owners supply value vectors, peer captures and reassembly evidence. See the two A4 reviews. |
+| Matrices, gaps and provenance | Retain the linked mappings, [pins](../../experiments/poc/phase3/pins.json) and per-run source and plan artifacts. Remaining omissions follow the coverage row. |
+
 ## Boundary
 
 - Protocol input snapshots belong under `examples/`.
