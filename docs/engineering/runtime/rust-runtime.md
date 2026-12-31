@@ -337,7 +337,7 @@ If a required case exceeds narrow indices, provide a proved wider path or exclud
 
 **Presence.** A must establish that its reflection path preserves every promised distinction before reading defaults. B and C encode membership by slot and choice by stable arm identity. All three must retain a present empty list independently from absence where required. No internal representation can recover information lost on entry through an implicit PB scalar or bare repeated field. An incapable binding requires a compatible explicit carrier or rejection under §16. Keep assertions H independent from receive evidence R.
 
-**Python PB.** For a direct bridge visit each occupied field and list item once. Bind descriptor and class identities before conversion. A may reuse dynamic field metadata. B and C use plan-bound PB handles. None aliases a generated Python object. Preserve empty selected children, typed zeroes and list order. Import checks submitted keys, case, presence, bounds and assertions before using a stable value for measurement and emission. Export constructs the object privately and publishes it only on success. Charge actual object allocation, buffer copies and binding crossings separately. A PB serialization bridge adds a write and parse of an intermediate PB payload, potentially another sizing pass and a second live object. Verify representability before that path. It cannot carry K, R or Detail implicitly.
+**Python PB.** For a direct bridge visit each occupied field and list item once. Bind descriptor and class identities before conversion. A may reuse dynamic field metadata. B and C use plan-bound PB handles. None aliases a generated Python object. Preserve empty selected children, typed zeroes and list order. Import checks only the admitted carrier shape, type identity and staging limits. Snapshot supplied inputs and assertions as in [§25.2](#direct-import). Keep that snapshot stable through measurement and emission. The core decides protocol bounds, guards and assertion agreement at their scheduled steps. Export constructs the object privately and publishes it only on success. Charge actual object allocation, buffer copies and binding crossings separately. A PB serialization bridge adds a write and parse of an intermediate PB payload, potentially another sizing pass and a second live object. Verify representability before that path. It cannot carry K, R or Detail implicitly.
 
 **Formatted output.** Use a common read-only visitor. A resolves dynamic fields, B traverses slices and C walks links. Stream value JSON and tree projections without constructing another value tree. A wire view joins committed occurrence evidence to logical paths once. An ignored item has no X slot. If declaration order differs from capture order, account for a join index or a bounded sort. Charge emitted UTF-8 bytes and masking independently. Never reconstruct physical coordinates by serializing PB.
 
@@ -569,13 +569,21 @@ The last two calls are result projections. The names off, detail, wire and the v
 
 A caller inspecting a received generated message can use `codec.decode(message_bytes)` followed by `decoded.to_pb(T)`. The second operation has result type T, suitable for the generated field stubs. After editing, pass that instance to `codec.encode(value)`. For bit-level inspection choose `capture=wire` on the original Decode and request `decoded.format(dump)`. It still describes the received bytes. To inspect the new transmission use a separate call on the new bytes. No method implicitly decodes twice.
 
+<a id="typed-send"></a>
+
+**Fresh typed send · proposed scope.** For each entry advertising typed Encode, Load exposes a read-only bound root type through the entry metadata. Its value constructor takes named Input members from that type, recursively including typed children, an explicit case for each selected choice and ordered items. It constructs an immutable X without a prior Decode or a generated class. Preserve omission, supplied defaults, present empty wrappers and representation keys. Bind the revision and entry as part of the value. This is value construction within the existing API. It performs no protocol checks or wire work. For example, given a bound root type T with one Boolean Input named flag, construct T with flag set to false and pass that value to `codec.encode`. T with flag omitted carries a different presence state. Both constructions are independent of receive history.
+
+This closed input supplies no assertions (H is empty). Reject extra keys, including derived assertion or readback slots, as shape errors even when the supplied value matches. Reject incompatible type or entry bindings before core execution. Missing required protocol content, inactive submitted Input and invalid combinations reach the ordinary Encode schedule. The core derives computed values. A caller wanting to assert a computed length must use an admitted assertion-capable binding. A typed-only deployment cannot promise that capability or PB export. Reject an unsatisfied required capability at Load. If the declared scope supports Decode only, do not advertise a send constructor. Passing a compatible decoded X also starts with empty H and never replays R.
+
+<a id="direct-import"></a>
+
 ### 25.2 Direct generated-class binding
 
 Bind the generated type to a verified descriptor and imports, option interpretation, field numbers, presence, oneof membership, role table, use and supported revision. A matching name alone is insufficient. Where two send entries cannot be distinguished by the allowed input, do not advertise that joint binding. Keep explicit unsupported cuts distinct from a binding mismatch. Missing PB support can leave a typed-only plan usable only when that smaller scope was declared in advance. Never silently remove a required mapping.
 
 - **Export for editing.** Carry every independent choice and value that the binding promises. Start with absent assertions. Do not project received lengths, physical counts or spare bits into writable assertions. Preserve observations in R. If T cannot carry this X faithfully, fail conversion without constructing a substitute value. Successful export makes no sendability claim.
-- **Direct send.** A newly constructed T needs no prior Decode. Snapshot the caller's input once. Under the [value bridge](../language/semantic-contracts.md#value-bridge), Input contributes X. Do not read a shared OutputOnly getter. A closed record rejects an extra key. Checked preserves explicit zero in H. Only an admitted ImplicitAssertion can interpret zero as no assertion. Keep X, H and selected representation stable through measurement and emission. Never clear an assertion to make a send succeed.
-- **Failure boundary.** Check class and carrier shape without executing protocol rules. Stage presence and raw typed values. Defer branch, length, count and assertion verdicts to the scheduled core step. A converter must not report a later mismatch ahead of an earlier core refusal. Reject bindings that would collapse mandatory distinctions before admitting them. See the [NAS cases](../profiles/nas/nas-schema-mapping.md#public-api-cases).
+- **Direct send.** A newly constructed T needs no prior Decode. Snapshot the caller's input once. Walk present PB parents, the selected real oneof arm and actual list indices. At each such use record the observed presence and value under the [value bridge](../language/semantic-contracts.md#value-bridge). Input contributes X. Keep every submitted Input and Checked assertion even when its protocol guard will be false. Neither a getter default nor a predicted guard can erase a submission. Do not create children under absent parents. Do not read a shared OutputOnly getter. A closed record rejects an extra key. Checked preserves explicit zero in H. Only an admitted ImplicitAssertion can interpret zero as no assertion. Keep X, H and selected representation stable through measurement and emission. Never clear an assertion to make a send succeed.
+- **Failure boundary.** Check class and carrier shape without executing protocol rules. Stage presence and raw typed values. Defer branch, length, count and assertion verdicts to the scheduled core step. A converter must not report a later mismatch ahead of an earlier core refusal. Reject bindings that would collapse mandatory distinctions before admitting them. See the [NAS cases](../profiles/nas/nas-schema-mapping.md#public-api-cases). If a precharge fails before a stale length comparison, report ResourceExhausted at that action with the paid prefix intact. With sufficient budget, an inactive Checked use with a supplied zero fails with InvalidStructuredValue at the comparison.
 
 ### 25.3 Capture and document selection
 
@@ -747,6 +755,32 @@ The document is one UTF-8 JSON object without a BOM. Reject duplicate member nam
 - **Pieces.** `role` identifies T, L, V, alignment PAD or a concealed MASK. `bits` is a nonempty array of ordered half-open bit pairs in the root frame. A local-only piece must identify its `space`. Never mix incomparable origins. `observed` is an authorized unsigned decimal reading such as a tag or octet length. `summary` true marks an enclosing V covered by descendants, not another physical owner. Order rows by first start in each space, parent before child on ties, then stable occurrence order. Keep disjoint fragments in value order within a piece. Sort their split rows independently for dump output.
 - **Events.** Use `parent`, `use`, `ordinal` and `disposition` in committed physical order. Reference an effective `path` only if it exists. A recovery can add `faultBit`, `evidenceEnd` and `resumeBit` separately. An undefined coordinate is omitted. A permitted optional fact with missing evidence can use `state` equal to `unavailable`. If a required visible fact lacks evidence apply §25.3 to the whole view. Do not manufacture an empty event list to hide a required failure.
 
+<a id="ignored-occurrence"></a>
+
+**Ignored list item with committed framing.** Only an occurrence with an effective path can own an ordinary wire row in detail JSON. For an ignored item, use one event keyed by the authorized parent occurrence, source use and physical ordinal. Use the retained parent's path for `parent`. There is no item `path`. If the approved projection includes verified framing, attach `form` and ordered `pieces` to that event together, using the piece rules above. Never duplicate those pieces in `wire`, retain a rolled-back child or infer inspected data from a resume point. If only disposition is authorized, omit both framing members. Apply §25.3 for missing required evidence and §26.4 for hidden or ambiguous ownership. This clarifies the unreleased candidate. Apply §26.5 to later changes.
+
+Consider a root SEQUENCE with a list named `items` and dispositions Keep, Ignore, Keep. The two retained paths are `items[0]` at physical 0 and `items[1]` at physical 2. Suppose the middle occurrence has a verified tag 33 at [24,32) and length zero at [32,40). Its entire authorized framing appears once in this detail JSON event.
+
+```json
+{"parent":"$","use":"items","ordinal":"1","disposition":"ignored","form":"TLV","pieces":[{"role":"T","bits":[["24","32"]],"observed":"33"},{"role":"L","bits":[["32","40"]],"observed":"0"}]}
+```
+
+The detail tree appends the following event after the effective tree. The dump excerpt begins inside the open `items` list after its first kept item. At depth 2 give the local use and physical ordinal without brackets, then print the authorized pieces at depth 3 in physical order. Its event trailer carries the disposition once, without repeating the pieces. The next kept item still uses `[1] @2`. Neither value view gains a child.
+
+```text
+EVENT $ items @1 ignored TLV T=33[24,32) L=0[32,40)
+```
+
+```text
+                            ..items @1  TLV
+  3>  21  00100001  T         ..type = 33
+  4>  00  00000000  L         ..length = 0 octets
+```
+
+```text
+EVENT $ items @1 ignored
+```
+
 For the separate bounded recovery witness in §17.4, an illustrative `events` member uses a synthetic public use name. The corresponding event line follows the detail tree or dump after the physical rows. Keep the three positions in bits. A gap between the evidence end and resume point is neither an effective value nor proof that its bits were inspected.
 
 ```json
@@ -791,7 +825,7 @@ For the detail tree, print a bare V form just once. Put two spaces before `@`. S
 
 **Labels and evidence.** A header without wire cells consumes no bits. A selected arm can share the selector row, as on NGAP octet 0. The selector remains the only owner of those bits. An OPEN target does not imply another Decode. Give each physical row its role. Put the local interpretation on the final row of a multi-octet piece. Use `type` and `length` for T and L, including the length unit. A framed scalar uses `value` under its frame. Display a direct leaf as `name = value`, including its quoted enum label when authorized. Show only agreed bounded interpretations. Never repeat an aggregate V over its descendants.
 
-**Interrupted scopes.** Keep physical order for disjoint pieces. Reopen the visible ancestor chain from the longest common prefix of occurrence identities and mark a returning header `[continued]`. A reopened header adds no occurrence or charge to the core. Keep the physical ordinal separate from the logical index. Where the two differ, append the authorized physical ordinal. For example, `[1] @2` means the second retained item came from the third physical occurrence. A skipped occurrence has no invented logical index. Link its authorized event to the actual parent and use as in §26.2. If an essential distinction is secret, collapse the protected scope or deny the view. Never move a surviving child to another parent.
+**Interrupted scopes.** Keep physical order for disjoint pieces. Reopen the visible ancestor chain from the longest common prefix of occurrence identities and mark a returning header `[continued]`. A reopened header adds no occurrence or charge to the core. Keep the physical ordinal separate from the logical index. Where the two differ, append the authorized physical ordinal. For example, `[1] @2` means the second retained item came from the third physical occurrence. A skipped occurrence has no invented logical index. Link its authorized event to the actual parent and use as in the [ignored item example](#ignored-occurrence). If an essential distinction is secret, collapse the protected scope or deny the view. Never move a surviving child to another parent.
 
 Only the dump role column uses `*`. The [display mapping](#format-decision) leaves the V and L evidence in detail JSON and the detailed tree unchanged. Suppress protected roles before choosing a glyph.
 
@@ -873,6 +907,8 @@ Each of the 15 blocks is the entire text returned on `complete` for that view (J
 <a id="format-nas"></a>
 
 ### 27.1 NAS · AuthenticationRequest
+
+**Structural display only.** The [direction](../../../tests/fixtures/upstream/NAS/schema/nas_5gmm.proto#L39) is network to UE. The [source IE note](../../../tests/fixtures/upstream/NAS/schema/nas_5gmm_ies.proto#L4823) reserves identifier 7 in this direction. With bits `111`, TSC does not apply. In all five documents `tsc = false` records the raw zero at bit 28 only. Do not use this fixture as a conforming send, a protocol acceptance test or an inference about a security context.
 
 Use all seven octets `7E 00 56 07 02 00 00` from §17.3. Display the ten declared fields, including the three absent optionals. This fixture keeps the header and spare fields visible. Expand the low nibble as the [NAS schema](../../../tests/fixtures/upstream/NAS/schema/nas_5gmm.proto) specifies. The two zero ABBA octets are synthetic data. A missing last octet cannot yield these documents.
 

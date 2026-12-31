@@ -945,11 +945,24 @@ The 429 differences rule out relying on filtered X or PB alone. Carry the requir
 
 7 cells succeed, including the inactive no-write case. 6 yield InvalidLength and 3 InvalidStructuredValue. Erasing all H flips 9 decisions. Treating only explicit zero as absent flips 3. Repeat the same cells with a denial immediately before comparison. If no earlier fault is established, that refusal wins. This matrix checks the local relation only. It does not establish that all cells are reachable in any single message.
 
+<a id="import-order-cases"></a>
+
+#### Direct import and first refusal · #44
+
+Reuse the 16 cells above and the reviewed [Edition 2023 cohort](#editions-presence). The following are local Encode expectations for the [direct bridge](../../runtime/rust-runtime.md#direct-import), subject to the stated parent and earlier decisions. Generated PB observations alone cannot establish these outcomes.
+
+| Inputs varied at a fixed parent and index | Expected scheduled decision |
+|---|---|
+| [Delay entry](../../../../examples/NAS/nas_5gsm_ies.proto#L1285-L1293) with a valid delay, both flags explicitly false, absent packet filters and empty QFIs. Compare missing tag 4 with `number_of_qfis = 0`. | The [guard](../../../../examples/NAS/nas_rules.proto#L1267-L1306) disables the count. Absence gives no assertion and no write. Explicit zero is Checked and must reach the comparison as Present(0), giving InvalidStructuredValue if no earlier refusal. This uses PFPI false and makes no assumption about the active empty list. |
+| [VLAN component](../../../../examples/NAS/nas_5gsm_ies.proto#L779-L782) with both flags false and DEI absent. Omit PCP, then submit `pcp = 0`. | PCP is ordinary Input in X. Preserve the submitted zero. Only the second input violates this [biconditional](../../../../examples/NAS/nas_rules.proto#L1598-L1612). Never erase an inactive submission or turn it into a Checked assertion. |
+| Synthetic measured length 3 and Checked assertion 2. Deny the last required precharge before the comparison, then grant it with other limits sufficient. | First report ResourceExhausted at the earlier action with the original paid prefix. Only the second execution reaches InvalidLength. Neither publishes bytes. |
+| Fresh [typed-only send](../../runtime/rust-runtime.md#typed-send) with the same admitted independent content as a new PB with no assertions. | Both start with empty H. Compare the core outcome under the same policy and core budget. An extra assertion key on the closed typed input fails shape checking, even for zero. |
+
 <a id="format-cases"></a>
 
 ### 6.11 Display boundaries · #43 / #44
 
-Use the [complete NAS fixture](../../runtime/rust-runtime.md#format-nas) from the fixed [AuthenticationRequest](../../../../tests/fixtures/upstream/NAS/schema/nas_5gmm.proto) and [IE declarations](../../../../tests/fixtures/upstream/NAS/schema/nas_5gmm_ies.proto). Keep the three absent optionals in the value but give them no wire row. The two independent nibbles at octet 1 return 0. In octet 3, the high nibble is spare, bit 28 is false and [29,32) is 7. The LV length 2 owns [32,40). The child value alone owns [40,56). Neither the aggregate V nor the enclosing key adds coverage.
+Use the [complete NAS fixture](../../runtime/rust-runtime.md#format-nas) from the fixed [AuthenticationRequest](../../../../tests/fixtures/upstream/NAS/schema/nas_5gmm.proto) and [IE declarations](../../../../tests/fixtures/upstream/NAS/schema/nas_5gmm_ies.proto). Keep the three absent optionals in the value but give them no wire row. The two independent nibbles at octet 1 return 0. In octet 3, the high nibble is spare, bit 28 is false and [29,32) is 7. The LV length 2 owns [32,40). The child value alone owns [40,56). Neither the aggregate V nor the enclosing key adds coverage. As the [pinned IE](../../../../tests/fixtures/upstream/NAS/schema/nas_5gmm_ies.proto#L4823) records, 7 is reserved for this network-to-UE message and TSC is inapplicable. The five display controls preserve raw positions only. Exclude them from protocol success counts.
 
 | Change | Expected result for review |
 |---|---|

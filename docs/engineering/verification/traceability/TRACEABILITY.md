@@ -114,6 +114,8 @@ Capacity comparisons only. No execution, timing or root eligibility claim. / 仅
 | A7-COMMON-004 · A7-COMMON-010 · A8-COMMON-002 | Vary protected bits, length and marker count. Compare public bytes, statuses and failure thresholds. Deny unsafe view classes uniformly. / 改变保护位、长度与标记数。比较公开字节、状态和失败阈值。不安全的视图类别统一拒绝。 |
 | A8-COMMON-003 · A8-COMMON-004 · A8-COMMON-005 | Check 15 documents across installed versions, unsupported-version refusal, duplicate JSON keys and stale cache permissions. / 在安装版本间核对 15 份文档、不支持版本的拒绝、JSON 重复键与失效缓存权限。 |
 
+[Ignored item](../../runtime/rust-runtime.md#ignored-occurrence) · A6-COMMON-009 / A7-COMMON-006 / A8-COMMON-005. Keep ordinal 1 out of the effective list. Check its committed framing once per authorized detail projection and remove it on enclosing rollback. Keep the [NAS raw-bit fixture](../../runtime/rust-runtime.md#format-nas) outside protocol acceptance.
+
 Static fixture checks only. Runtime, installed-package and two-run proofs remain open. / 只有样例静态核对。运行时、安装包与双运行证明仍待完成。
 
 <a id="descriptor-cases"></a>
@@ -151,6 +153,8 @@ Static fixture checks only. Runtime, installed-package and two-run proofs remain
 | Existing obligations / 既有义务 | Acceptance probe / 验收用例 |
 |---|---|
 | A4-COMMON-007 · A8-COMMON-001 · A8-COMMON-005 | Compare the editable projection and direct Checked input using the [16 cells](../../profiles/nas/nas-schema-mapping.md#public-api-cases). Reject a missing entry discriminator. / 按[16 格](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/validation/nas/nas-schema-mapping.zh-CN.md#public-api-cases)分别检查编辑投影和直接带断言输入。拒绝缺少必需入口判据的请求。 |
+| A4-COMMON-007 · A8-COMMON-001 · A8-COMMON-005 | [Staging cases](../../profiles/nas/nas-schema-mapping.md#import-order-cases). Detect loss of an inactive submitted zero independently in X and H. Compare fresh typed and PB inputs with empty H. |
+| A5-COMMON-004 · A8-COMMON-002 · A8-COMMON-005 | [Typed-only](../../runtime/rust-runtime.md#typed-send). Distinguish an impossible binding at Load, a closed input shape error, a wrong entry at use and a scheduled core rejection. |
 | A3-COMMON-011 · A6-COMMON-004 · A7-COMMON-005 · A8-COMMON-002 | Deny the earlier core action before a stale length comparison. Inject failure after commit but before delivery. Do not substitute either error. / 过期长度比较前先拒付核心动作。另在提交后交付前注入故障。两种错误均不得被替换。 |
 | A7-COMMON-004 · A7-COMMON-009 · A7-COMMON-010 · A8-COMMON-002 | Hold an old child across reload. Mutate a detached PB and release callers in reverse order. Check immutable backing, isolation and last-owner release. / 换版时保留旧子项。改动独立 PB，逆序释放调用方引用。核对不可变后备、隔离与末个所有者释放。 |
 | A7-COMMON-005 · A8-COMMON-004 · A8-COMMON-005 | Compare 3 capture requests × 5 views at document limits. Check core invariance, approved disclosure and retry without parsing. / 对比 3 种采集请求 × 5 种视图在文档限额处的结果。核对核心不变、获准披露及无重解析的重试。 |
@@ -739,6 +743,8 @@ Source lines / 来源行号 · §12 = [#28 EN](https://github.com/odango-chan/ji
 
 ## Archive at 8cccdf15 / 以下为旧版记录
 
+[Original verification plan](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.md) · [原版方案](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.zh-CN.md) · [Current assurance map](#assurance-map)
+
 All routing, open migration notes, plan section numbers and actions below describe their dated baselines only. / 以下旧归属、待迁移说明、方案节号和行动项仅描述当时基线。
 
 ### Formal Verification Traceability Ledger
@@ -751,7 +757,7 @@ All routing, open migration notes, plan section numbers and actions below descri
 
 ## A0–A8 · Input coverage / 输入覆盖
 
-[Plan §2.1](../formal-verification.md#coverage-proof) · [方案 §2.1](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#coverage-proof) · [Contract §5.5](../../language/semantic-contracts.md#domain-coverage) · [合同 §5.5](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#domain-coverage)
+[Plan §2.1](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.md#coverage-proof) · [方案 §2.1](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.zh-CN.md#coverage-proof) · [Contract §5.5](../../language/semantic-contracts.md#domain-coverage) · [合同 §5.5](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#domain-coverage)
 
 [Final outline](../reviews/PROOF-OUTLINE-2026-12-30.md) · [定稿](../../../archive/zh-CN/verification/formal/reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md) · [#35 · 4baa4cb3](https://github.com/odango-chan/jiesheng-codec/commit/4baa4cb3113a393439c9baf6a839e8092ff7b0a4) · [dev · 11cf2aaa](https://github.com/odango-chan/jiesheng-codec/commit/11cf2aaaed8eb8f92fb4eea6c1fafafdf0534f4e)
 
@@ -761,18 +767,18 @@ All routing, open migration notes, plan section numbers and actions below descri
 |---|---|
 | A0 → A1 | Clause review, independent input partition, feasible outcomes. Human extraction remains an assumption. / 条文评审、独立输入划分、处置可行性。人工提取仍为假设。 |
 | A2 → A3 | Interpret declarations and derive outcomes, using T2–T4 for composition. / 解释声明并推导结果。组合使用 T2–T4。 |
-| A4 · F07, T5/T6 dependencies / 关联 | Check both directions of representation, nonempty outcomes and inclusion. [ABBA](../formal-verification.md#abba-domain) is a framing comparison only. / 核对双向表示、结果非空和包含。[ABBA](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#abba-domain) 仅比对外框。 |
+| A4 · F07, T5/T6 dependencies / 关联 | Check both directions of representation, nonempty outcomes and inclusion. [ABBA](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.md#abba-domain) is a framing comparison only. / 核对双向表示、结果非空和包含。[ABBA](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.zh-CN.md#abba-domain) 仅比对外框。 |
 | A5 → A6 | T1 admission and rejection. T0 preserves full relations both ways, metadata and observable budget prefixes at each step. / T1 准入与拒绝。T0 逐步双向保持完整关系、元数据及可观察预算前缀。 |
 | A7 → A8 | T5/T6 per-input execution. T8 simulates the bound policy, then check each caller choice and artifact. / T5/T6 逐输入执行。T8 模拟已绑定策略，再核对调用方选择与制品。 |
 
-[Choice audit](../formal-verification.md#choice-proof) · [选择审计](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#choice-proof) · [Contract](../../language/semantic-contracts.md#execution-adequacy) · [合同](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#execution-adequacy)
+[Choice audit](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.md#choice-proof) · [选择审计](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.zh-CN.md#choice-proof) · [Contract](../../language/semantic-contracts.md#execution-adequacy) · [合同](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#execution-adequacy)
 
 **Proposed / 提案.** Replaces the per-result execution obligation in §16.3 at dd13aa14. Preserve §16.4 equivalence. Recheck any dependency on reachability of all alternatives. Finite checks in §§2.1 and 7.2 confer no proof credit. / 修订 dd13aa14 的 §16.3 逐结果执行义务，保留 §16.4 等价要求。复查依赖全部候选可达的命题。§2.1 和 §7.2 的有限核验不提升证明状态。
 
 
 ## A0–A8 · Consistency review / 整体一致性复核
 
-[Joint checks](../formal-verification.md#delivery-audit) · [联合核验](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#delivery-audit) · [Load](../../language/semantic-contracts.md#load-totality) · [加载](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#load-totality)
+[Joint checks](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.md#delivery-audit) · [联合核验](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.zh-CN.md#delivery-audit) · [Load](../../language/semantic-contracts.md#load-totality) · [加载](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#load-totality)
 
 **Source check · 2026-12-30.** Checked all 302 keys below against the pinned English and Chinese texts. The historical columns contain 83, 45, 147, 19 and 8 entries respectively. There are 297 distinct ID strings. Count OC-P1–OC-P5 separately in §12.14 and §12.42. This verifies references only. Preserve the original key and evidence. For new claims use one primary layer per proposition and record dependencies separately. Do not infer current ownership by shifting column numbers.
 
