@@ -6,7 +6,7 @@
 
 - Working branch: `impl/rust-engine-overnight-20261231`; Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66), target `dev`.
 - Incremental base: #64 candidate `1dd5e8d4a7a327f9f699b82cb2aeab8ce3aeaf73` (not merged; original #64 branch untouched). Batch 01a baseline `2cc21151ca1c4a61e782c46a3de3f6b679d165e1`; frozen design `eb844ace93828a60fc0056adf5e7bd30dcb2baea`; Language V1 `324353811ead75630206fa61f230cd9049f1f6ea`.
-- Code HEAD at this handover: `06e9a01`; the records and this handover commit separately.
+- Code HEAD at this handover: `9269bab`; the records and this handover commit separately.
 - No merge, release, tag, permission change, Python delivery or modification of `main`, `dev`, #56, #64 or frozen design.
 
 ## 2. Actual completion
@@ -20,7 +20,7 @@
 | 02 | implemented reader + typed options candidate; full SourceContract interpretation partly in 03 | `bf0cc4a`, `e66319b`, `c05666c`, `14f36d6`, `5f4d64c` |
 | 03 | partial: SourceContract and a C1/C2/C7/C9/C3 subset plan | `9bde2a3`, `97cbc9e`, `0a69a24` |
 | 04 | partial: real descriptor Load → Decode/Encode and adversarial cases below | `2744882`, `2d22a59`, `d8d91ca`, `61de6a2`, `b9da199`, `e3c8acf`, `56d7b5d`, `c03d06d`, `0e0fc16`, `e8ea72c`, `40de10a` |
-| 05 | partial: C4 inline CASE choice subset and typed oneof option resolution | `06e9a01` |
+| 05 | partial: C4 inline CASE choice and C5 direct WHEN guard subsets; typed oneof option resolution | `06e9a01`, `9269bab` |
 | 06 | not started | — |
 
 The implementation is a deliberately narrow, explainable baseline. Unsupported source forms are rejected at Load instead of being represented by placeholders.
@@ -34,7 +34,7 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 - [value.rs](../../../rust/crates/jiesheng-core/src/value.rs): closed `Value`, `Presence`, `Knowledge`, `FieldMap`, `CheckedAssertion`/`CheckedStore`, `ValueStore`, `InstancePath`, `FactEnvironment`, stable field/use/message/enum IDs.
 - [descriptor.rs](../../../rust/crates/jiesheng-core/src/descriptor.rs): checked `FileDescriptorSet` reader, artifact spans, option envelopes, typed custom-option catalog including real oneof options, edition/feature inheritance, presence, real/synthetic oneofs, import closure and `DescriptorGeneration`.
 - [contract.rs](../../../rust/crates/jiesheng-core/src/contract.rs): `SourceContract`, resolved type references, import closures, message-reference graph, `root_is_acyclic`, `ContractGeneration`, Load resolve accounting.
-- [ir.rs](../../../rust/crates/jiesheng-core/src/ir.rs): `CheckedIr`, `PrimitiveSpec`, `OctetStringSpec`, `PrefixedOctetsSpec`, `AtomicGroup`, message-call, span-assert and `ChoiceArm`/`InlineChoiceSpec` nodes; closed `ExitCheck` with no admitted variants.
+- [ir.rs](../../../rust/crates/jiesheng-core/src/ir.rs): `CheckedIr`, `PrimitiveSpec`, `OctetStringSpec`, `PrefixedOctetsSpec`, `AtomicGroup`, message-call, span-assert, `ChoiceArm`/`InlineChoiceSpec` and `GuardCondition` nodes; closed `ExitCheck` with no admitted variants.
 - [plan.rs](../../../rust/crates/jiesheng-core/src/plan.rs): `ProfilePlan`, `PlanNode`, `PlanStore`, node emission and Load lowering for the admitted authoring subset.
 - [execute.rs](../../../rust/crates/jiesheng-core/src/execute.rs): `decode_plan`, `decode_plan_in_region`, `encode_plan`, `encode_plan_at`, explicit `EncodeInput`, `DecodedPlan`, `EncodedPlan`, `ExecError`.
 
@@ -46,7 +46,7 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 | C2 | partial | Sequence with Exact tail, node entry and child transitions; checked output extent; exit checks are a closed empty type and CHECK options are not lowered. |
 | C3 | partial | Fixed `FRAME.FIXED`, `FRAME.PREFIX_BITS` for octet bodies and nested messages, `IGNORE_SUFFIX` for scalar SpanCase; REST/LENGTH/INCLUDE/RESERVE and full child-tail policies are not admitted. |
 | C4 | partial | Inline CASE choice over one equal-width scalar arm word: `CHOICE.BIT_WIDTH`, optional `BIT_OFFSET`, unique case values; decode orders row probes and encode validates supplied arm selector bits. Table selectors, guards, fallback disposition, branch framing and differing arm widths are not admitted. |
-| C5 | not implemented | Projection/presence choice is not separate from ordinary values yet at plan level. |
+| C5 | partial | Direct WHEN guard on an optional scalar with identical SEND/RECEIVE simple EQ over one earlier unconditional unsigned scalar and a constant. False maps to Absent without child read; true requires presence and preserves explicit zero. General result maps, separate directional predicates, compound/guarded expressions, arbitrary guarded children and presence over repeats are not admitted. |
 | C6 | not implemented | Repeat, count/marker/tail recovery and occurrence projection are absent. |
 | C7 | partial | `LAYOUT.GROUP_BITS` atomic groups with exact total width; default scalar order only for groups. Other placement/partition layouts are not admitted. |
 | C8 | partial | Fixed and prefix nested message calls with C8 step/depth/128-byte accounting; child frames restore parent scope and cursor. General receiver recovery and arbitrary message dispatch are absent. |
@@ -56,11 +56,11 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code HEAD `06e9a01`: 84 tests in debug and 84 in release.
-  - `budget` 10, `call` 12, `descriptor` 34, `error` 7, `records` 13, `value` 8.
+- Local Rust 1.101.0 on code HEAD `9269bab`: 87 tests in debug and 87 in release.
+  - `budget` 10, `call` 12, `descriptor` 37, `error` 7, `records` 13, `value` 8.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code CI at `06e9a01`: [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53018943815) · [Documentation](https://github.com/odango-chan/jiesheng-codec/actions/runs/53018943854) · [Layered schema](https://github.com/odango-chan/jiesheng-codec/actions/runs/53018943824) — all succeeded.
+- Latest code CI at `9269bab`: [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53020283571) · [Documentation](https://github.com/odango-chan/jiesheng-codec/actions/runs/53020283581) · [Layered schema](https://github.com/odango-chan/jiesheng-codec/actions/runs/53020283562) — all succeeded.
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -71,10 +71,11 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 - 03 Load: real NAS reference resolution, imports, acyclic roots, Resolve accounting and failed-generation retention; minimal plan generation and generation counter semantics.
 - 04 execution: RV-01 `A3 ↔ [5,3]`, value 8 rejected at bit 0, 4+4 atomic versus independent fields, 3+5 group, unaligned octet span `A2 46 83`, AT_BIT child-origin and two-origin reuse, RV-02 24/48 origins, fixed/prefix nested calls, A-F2 SpanCase vectors including IGNORE_SUFFIX on/off.
 - 05 inline choice: `AF 42` selects arm `a=175` and `B2 42` selects arm `b=178`, both round-trip; `BIT_OFFSET=2` accepts `2C 42` and rejects stale selector bits; `CF 42` fails as `UnknownWireDiscriminator`; missing/multiple/stale/out-of-range arms reject before output. Table/guard/prefix/unequal-width/duplicate-case forms reject at Load.
+- 05 direct guard: after a 3+5 group, `01 42` decodes a false-guarded optional scalar as absent and round-trips in 27 steps; `23 00 42` decodes true-guarded explicit zero as Present and round-trips in 36 steps. False guard with a supplied value fails as `InvalidStructuredValue` at bit 8; true guard with a missing value fails as `MissingRequiredField` at bit 8; truncated `23` fails at bit 8. Differing direction predicates, `LT`, later references and missing RECEIVE reject at Load.
 
 ## 7. NAS and profile projection status
 
-Real upstream and authoring NAS descriptors are read and typed options are retained. NAS **execution** is not yet admitted: only the C4 inline scalar-choice subset exists; C4 table/guard forms, C5/C6/C10/C11 and full C3 are missing. The 638/459 NAS mapping projections are still not recomputed; the raw basis and presence partition are verified, and the profile-specific projection remains a Load/profile task.
+Real upstream and authoring NAS descriptors are read and typed options are retained. NAS **execution** is not yet admitted: only the C4 inline scalar-choice and C5 direct-guard subsets exist; C4 table/guard forms, general C5, C6/C10/C11 and full C3 are missing. The 638/459 NAS mapping projections are still not recomputed; the raw basis and presence partition are verified, and the profile-specific projection remains a Load/profile task.
 
 ## 8. Dependencies, provenance and proof
 
@@ -84,6 +85,6 @@ Real upstream and authoring NAS descriptors are read and typed options are retai
 
 ## 9. Not done, blockers and next exact starting point
 
-Not done: full C3 frames, C4 table/guard forms, C5/C6/C10/C11 lowering/execution, general expression/scope/fact availability, shared bodies/parameter pools/inlining, complete static write-coverage admission, NAS end-to-end validation, batch 06, 638/459 projection recomputation, Python and cross-platform delivery.
+Not done: full C3 frames, C4 table/guard forms, general C5 and C6/C10/C11 lowering/execution, general expression/scope/fact availability, shared bodies/parameter pools/inlining, complete static write-coverage admission, NAS end-to-end validation, batch 06, 638/459 projection recomputation, Python and cross-platform delivery.
 
-The next independent work item is batch 05 C5 table-driven choice and C11 entry dispatch, or C6 repeat if the table semantics need a separate review. Existing code must continue to reject every unadmitted construct; no claim of NAS support follows from the partial real-descriptor execution slice.
+The next independent work item is general C5 result-map/presence projection, C5 table-driven choice and C11 entry dispatch, or C6 repeat if the table semantics need a separate review. Existing code must continue to reject every unadmitted construct; no claim of NAS support follows from the partial real-descriptor execution slice.
