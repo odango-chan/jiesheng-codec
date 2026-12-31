@@ -39,18 +39,36 @@ TLV-E-6 | 108 | `[t,u16be(n),V(n)]` | 先匹配 t，再按 LV-E，消费 3+n | `
 
 <a id="conflicts"></a>
 
-## 3. 四个不可直接执行的上限
+## 3. 四处前缀容量裁决
 
-从 669 行筛出声明最大值超过前缀容量的四项。三种 IE 定义均有 spec_conflicts，处置为 DO_NOT_ENFORCE_PENDING_REVIEW。保留原始表值及冲突 ID。物理容量独立成立，不能推出规范允许所有较短输入。
+**#39 · RC1 受限 Profile。** 沿用 [#28 的外框结论](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#extent-audit) 和 [M–U1 中 S 的宽度比较](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#s-length-audit)，只核对当前生成声明与四个使用位置。TS 24.501 V19.6.2 [§8.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.1) 区分第五列格式和第六列资料性总长。[TS 24.007 V19.5.0](https://itecspec.com/3gpp/rel-19/24.007/s/11.2.1.1.2) 定义长度指示 LI 的字节序和宽度。[§11.2.1.1.4](https://itecspec.com/3gpp/rel-19/24.007/s/11.2.1.1.4) 给出类型 4 和 6 的容量。下表以八位组计。V 不含标签和长度。四处都是必选项，均无 IEI。
 
-出现项 | IE 定义 | 声明值长 | 前缀容量 | 待处理
----|---|---|---|---
-[RelayKeyRequest.relay_key_request_parameters](../../../examples/NAS/schema/nas_5gmm.proto) | [9.11.3.89](../../../examples/NAS/schema/nas_5gmm_ies.proto) | 21–65536 | LV 255 | 消息表 LV 与 IE 条款 Type 6 冲突，先裁决宽度及下限
-[PduSessionEstablishmentAccept.authorized_qos_rules](../../../examples/NAS/schema/nas_5gsm.proto) | [9.11.4.13](../../../examples/NAS/schema/nas_5gsm_ies.proto) | 4–65536 | LV-E 65535 | 分开记录表值和可编码域，IE 最大值 65535
-[ServiceLevelAuthenticationCommand.service_level_aa_container](../../../examples/NAS/schema/nas_5gsm.proto) | [9.11.2.10](../../../examples/NAS/schema/nas_5gsm_ies.proto) | 3–65536 | LV-E 65535 | 分开记录表值和可编码域，IE 最大值 65535
-[ServiceLevelAuthenticationComplete.service_level_aa_container](../../../examples/NAS/schema/nas_5gsm.proto) | [9.11.2.10](../../../examples/NAS/schema/nas_5gsm_ies.proto) | 3–65536 | LV-E 65535 | 分开记录表值和可编码域，IE 最大值 65535
+| 使用位置与原文 | 消息表格式与参考总长 | 固定 v8 的 V | 生成 RC1 的 V | 含 LI 的局部总长 |
+|---|---|---|---|---|
+| [Relay Key Request #6](../../../examples/NAS/schema/nas_5gmm.proto#L8287) · [表 8.2.34.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.34.1) · [IE](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.89) | LV 22–65537 | 21–65536 | 21–255 | 22–256 |
+| [Establishment Accept #7](../../../examples/NAS/schema/nas_5gsm.proto#L1022) · [表 8.3.2.1.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.2.1) · [QoS](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.13) | LV-E 6–65538 | 4–65536 | 4–65535 | 6–65537 |
+| [Service-level Authentication Command #5](../../../examples/NAS/schema/nas_5gsm.proto#L3559) · [表 8.3.17.1.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.17.1) · [AA](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.10) | LV-E 5–65538 | 3–65536 | 3–65535 | 5–65537 |
+| [Service-level Authentication Complete #5](../../../examples/NAS/schema/nas_5gsm.proto#L3652) · [表 8.3.18.1.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.18.1) · [AA](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.10) | LV-E 5–65538 | 3–65536 | 3–65535 | 5–65537 |
 
-建议将表格转录值保留在来源元数据，执行计划单独绑定已裁决的宽度、取值范围和边界来源。若现有字段无法区分两者，修订 Schema。禁止静默截断、自动换宽或把待裁决上限直接下发。宽度未决时阻断相关路径。宽度确定时，即使存在规范冲突也必须拒绝超宽输出。
+### Relay 只按已选宽度取值
+
+[原声明](../../../examples/NAS/schema/nas_5gmm_ies.proto#L12156) 的冲突编号为 C-9.11.3.89-RELAY-KEY-REQUEST-FORMAT。消息表指定 LV。IE 条款指定 Type 6，图 9.11.3.89.1 将 LI 放在第 2、3 字节。原表标题是 8.2.34.1，描述符引用 8.2.34.1.1。保留两者的出处。沿用 RC1 按消息表固定 LV 的选择。S 的 LV-E 属于独立解释，切换会改变线缆合同。规范矛盾本身仍在。
+
+- 相对 LI 起点，`01 00` 后接 256 字节时，LV 的长度 1 低于下限，LV-E 的局部终点是 258。对足够长的 `15 00`，按两种解释分别止于 22 和 5378。仅有 22 字节时后者截断。禁止探测、换宽重试或依据剩余字节反选格式。
+- 固定部分为业务码 3、Nonce 16、含 UIT 的字节 1。按 LV-E 从资料性下限 22 扣掉两个长度字节只剩 20，无法再容纳 UE ID。21 只是 RC1 的外框下限，不证明存在一字节合法身份。
+- UIT 0 保留[内层身份](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.4)的两字节 LI，内容长度须与剩余区域精确一致且类型为 SUCI。LV 最多容纳 233 字节身份内容，S 对照为 65513。UIT 1 的 [CP-PRUK ID](https://www.etsi.org/deliver/etsi_ts/133500_133599/133503/19.02.00_60/ts_133503v190200p.pdf#page=49) 按 [NAI 上限](https://itecspec.com/3gpp/rel-19/23.003/s/28.7.11) 254 与剩余区域求交，分别为 235 和 254。未验证身份语法或实际可达性。
+
+### 三处 LV-E 的边界
+
+[QoS 类型](../../../examples/NAS/schema/nas_5gsm_ies.proto#L988) 的总长 7–65538 包含 IEI，去掉 IEI 后为 6–65537。按本条 LI 停止，再从后继读取 Session-AMBR 自己的 LV。最大值测试使用合成内容，不推论内部规则合法。
+
+[AA 类型](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2539) 的 V 为 1–65535。两处使用仍保留下限 3。[T](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#t-joint) 放宽到 1 的结构实验不改变本轮上限裁决。[下行命令](https://itecspec.com/3gpp/rel-19/24.501/s/6.3.1a.2) 传递所提供的载荷和适用的类型，[上行完成](https://itecspec.com/3gpp/rel-19/24.501/s/6.3.1a.3) 传递上层载荷并按收到的类型回送。单个[载荷](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.13)用 70 标签和两个长度字节，最少还需一个内容字节。仅含它时 V 至少 4，载荷内容最多 65532。若前置三个字节的[载荷类型](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.15)，上限为 65529。额外参数继续占用同一区域。接收下限及过程适用性须独立评审。
+
+### 证据与失败条件
+
+[生成器](../../../experiments/poc/nas-rc1/build.py)仅对列出的四个引用核实冲突 ID、原值和宽度。原始上限与 ID 存入 sources.json 的 prefix_source。保留三个 IE 的 spec_conflicts 及 DO_NOT_ENFORCE_PENDING_REVIEW。Relay 在使用处显式写 255，三处 LV-E 继承 65535。共享 Relay IE 的原始 65536 不授权独立使用。反展开加来源记录可还原原字段。每个入口独立核对四处，禁止将来出现的其他冲突自动套用本裁决。
+
+[检查器](../../../experiments/poc/phase3/a4_delta.py)关联[原行号](schema-fields-v8.csv)和生成描述符，检查上下限、进位、短前缀、短父区、后继和嵌套切点。[入口负控](../../../experiments/poc/nas-rc1/check.py)逐处恢复 65536、交换格式或写错 LI，共 12 个变异均拒绝。固定输入仍有四个冲突记录，生成的消息位置没有超容量上限。范围限外框投影。
 
 ## 4. 证明复用边界
 
@@ -61,7 +79,7 @@ TLV-E-6 | 108 | `[t,u16be(n),V(n)]` | 先匹配 t，再按 LV-E，消费 3+n | `
 依据 TS 24.501 V19.6.2（`24501-j62.docx`）第 8.2、8.3 节下的 58 张消息内容表和固定 DescriptorSet。先按消息条款和标题定位，再将从 1 起算的数据行号与 `encoding_order` 对齐。排除注释行和辅助表。[字段矩阵](schema-fields-v8.csv)同时保留印刷表号与源定位。九张表的标题编号与源记录不同，涉及 50 行。例如第 8.2.24 节 Notification Response 的表号印为 `8.2.2341.1`。保留该差异。
 
 - 669 行的 M/C/O、格式和主 IEI 均一致，包括没有 IEI 及半字节宽度的情况。427 个消息类型字段均匹配 IE 类型条款。62 个字段没有本地条款号，分开保存表格定位和提取出的类型条款。
-- 计入标签、长度前缀和共享字节后，621 行匹配表中数值长度或区间。另有 47 行仅核对开放区间下限。剩下一处 V-tail 在表 8.2.28.1.1 中下限为 3，表注允许 Test Mode Control 消息取 2。例外与通常下限分开记录。仅凭两字节不透明内容无法证明内部类型。即使表值转录一致，§3 的四处前缀容量冲突仍待审。
+- 计入标签、长度前缀和共享字节后，621 行匹配表中数值长度或区间。另有 47 行仅核对开放区间下限。剩下一处 V-tail 在表 8.2.28.1.1 中下限为 3，表注允许 Test Mode Control 消息取 2。例外与通常下限分开记录。仅凭两字节不透明内容无法证明内部类型。§3 单独保留四处原始冲突及生成版裁决。
 - 在每条消息内，将半字节键展开到全部低四位。365 个主键和八个别名形成 898 个消息与首字节配对，未发现碰撞。该检查只验证分派键。
 
 独立外框模型按出现位置和标识分别检查可表示的最小及最大端点，同值去重，包含别名。除共用字节的 V 半字节外，822 次精确切片均匹配。固定长度、已声明长度或低于下限的 821 次少一字节检查均失败。V-tail 的最大长度减一仍在外框范围内。51 对 V 半字节的 13,056 次字节模式重组均一致。测试使用合成值，未验证 IE 内部内容或生产实现。

@@ -14,6 +14,7 @@ on:
       - 'experiments/poc/nas-rc1/**'
       - 'docs/design/schema/**'
       - 'docs/validation/nas/nas-schema-mapping*.md'
+      - 'docs/validation/nas/nas-framing*.md'
       - 'docs/design/generic-codec/fixtures/layered/**'
       - '.github/workflows/layered-schema-fixture.yml'
   workflow_dispatch:
@@ -94,6 +95,7 @@ jobs:
               "docs/design/generic-codec/rust-runtime",
               "docs/design/generic-codec/wire-primitives-design",
               "docs/validation/nas/nas-schema-mapping",
+              "docs/validation/nas/nas-framing",
               "docs/validation/nas/delegated-structure-inventory",
               "docs/validation/nas/incomplete-rule-impact-audit",
               "docs/validation/newnas/newnas-schema-mapping",

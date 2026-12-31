@@ -6,6 +6,8 @@
 
 [SOR shapes and restricted filter paths](incomplete-rule-impact-audit.md#a4-restricted)
 
+[Four prefix decisions](nas-framing.md#conflicts) · RC1 bounds the selected uses and retains the Relay discrepancy.
+
 ## Canonical documents
 
 - [NAS Schema mapping](nas-schema-mapping.md): source inventory, readiness, per-item mapping requirements, and minimal-change procedure.

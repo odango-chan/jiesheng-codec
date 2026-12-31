@@ -6,6 +6,8 @@
 
 [SOR 形状与过滤器受限范围](incomplete-rule-impact-audit.zh-CN.md#a4-restricted)
 
+[四处长度前缀裁决](nas-framing.zh-CN.md#conflicts) · RC1 使用位置已限定容量，保留 Relay 规范分歧。
+
 ## 权威文档
 
 - [NAS Schema 映射](nas-schema-mapping.zh-CN.md)：源清单、规则就绪状态、逐项映射要求和最小修改流程。

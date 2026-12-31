@@ -39,18 +39,36 @@ Examples check framing only. T uses a synthetic description. The LV-E and TLV-E 
 
 <a id="conflicts"></a>
 
-## 3. Four non-executable upper bounds
+## 3. Four prefix capacity decisions
 
-Four declarations exceed prefix capacity among 669 rows. All three IE definitions record spec_conflicts with DO_NOT_ENFORCE_PENDING_REVIEW. Retain the source range and conflict ID. Physical capacity alone cannot authorize every shorter input.
+**#39 · Restricted RC1 profile.** Reuse [#28 framing](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.md#extent-audit) and [S's width comparison in M–U1](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.md#s-length-audit). Check only the current generated declarations at four uses. TS 24.501 V19.6.2 [§8.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.1) separates column five's format from column six's indicative total. [TS 24.007 V19.5.0](https://itecspec.com/3gpp/rel-19/24.007/s/11.2.1.1.2) defines length indicator (LI) width and byte order. [§11.2.1.1.4](https://itecspec.com/3gpp/rel-19/24.007/s/11.2.1.1.4) gives type 4 and 6 capacities. All sizes below are octets. V excludes tag and length. All four uses are mandatory without an IEI.
 
-Occurrence | IE definition | Declared value | Prefix capacity | Action
----|---|---|---|---
-[RelayKeyRequest.relay_key_request_parameters](../../../examples/NAS/schema/nas_5gmm.proto#L8287) | [9.11.3.89](../../../examples/NAS/schema/nas_5gmm_ies.proto#L12156) | 21–65536 | LV 255 | resolve LV vs Type 6 and minimum first
-[PduSessionEstablishmentAccept.authorized_qos_rules](../../../examples/NAS/schema/nas_5gsm.proto#L1022) | [9.11.4.13](../../../examples/NAS/schema/nas_5gsm_ies.proto#L988) | 4–65536 | LV-E 65535 | separate evidence and executable domain, IE max 65535
-[ServiceLevelAuthenticationCommand.service_level_aa_container](../../../examples/NAS/schema/nas_5gsm.proto#L3559) | [9.11.2.10](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2539) | 3–65536 | LV-E 65535 | separate evidence and executable domain, IE max 65535
-[ServiceLevelAuthenticationComplete.service_level_aa_container](../../../examples/NAS/schema/nas_5gsm.proto#L3652) | [9.11.2.10](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2539) | 3–65536 | LV-E 65535 | separate evidence and executable domain, IE max 65535
+| Site and source | Table format and indicative total | Pinned v8 V | Generated RC1 V | Local total with LI |
+|---|---|---|---|---|
+| [Relay Key Request #6](../../../examples/NAS/schema/nas_5gmm.proto#L8287) · [Table 8.2.34.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.34.1) · [IE](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.89) | LV 22–65537 | 21–65536 | 21–255 | 22–256 |
+| [Establishment Accept #7](../../../examples/NAS/schema/nas_5gsm.proto#L1022) · [Table 8.3.2.1.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.2.1) · [QoS](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.13) | LV-E 6–65538 | 4–65536 | 4–65535 | 6–65537 |
+| [Service-level Authentication Command #5](../../../examples/NAS/schema/nas_5gsm.proto#L3559) · [Table 8.3.17.1.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.17.1) · [AA](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.10) | LV-E 5–65538 | 3–65536 | 3–65535 | 5–65537 |
+| [Service-level Authentication Complete #5](../../../examples/NAS/schema/nas_5gsm.proto#L3652) · [Table 8.3.18.1.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.18.1) · [AA](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.10) | LV-E 5–65538 | 3–65536 | 3–65535 | 5–65537 |
 
-Keep transcribed bounds in provenance. Bind the resolved width, domain and boundary source separately in the execution plan. Revise the Schema if it cannot distinguish them. Never truncate, silently widen or execute a disputed upper bound. Block affected paths with unresolved width. Enforce physical representability even under a dispute.
+### Relay uses one selected width
+
+The [source declaration](../../../examples/NAS/schema/nas_5gmm_ies.proto#L12156) records C-9.11.3.89-RELAY-KEY-REQUEST-FORMAT. The message specifies LV. The IE clause specifies type 6 and figure 9.11.3.89.1 places the LI in octets 2 and 3. Keep the original caption 8.2.34.1 and descriptor reference 8.2.34.1.1 distinct. Retain RC1's table-first LV selection. S's LV-E interpretation would change the wire contract. The specification conflict remains.
+
+- From the LI start, `01 00` followed by 256 octets gives LV length 1 below minimum and an LV-E end at 258. With enough input, `15 00` yields ends at 22 and 5378. With only 22 octets the latter truncates. Never sniff, retry another width or select by available bytes.
+- Service code, nonce and UIT octet occupy 3 + 16 + 1 octets. Subtracting two LI octets from the indicative minimum 22 leaves only 20, with no UE ID. The RC1 framing minimum 21 does not establish a legal one-octet identity.
+- UIT 0 keeps the two-octet [inner identity](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.4) LI. Require exact remaining extent and SUCI identity type. LV fits at most 233 identity content octets, versus 65513 in S. UIT 1 intersects the [CP-PRUK ID](https://www.etsi.org/deliver/etsi_ts/133500_133599/133503/19.02.00_60/ts_133503v190200p.pdf#page=49) [NAI limit](https://itecspec.com/3gpp/rel-19/23.003/s/28.7.11) of 254 with the available region, giving 235 and 254 respectively. Identity syntax and reachability remain unchecked.
+
+### Three LV-E limits
+
+The [QoS type](../../../examples/NAS/schema/nas_5gsm_ies.proto#L988) total of 7–65538 includes an IEI. Removing it gives 6–65537. Stop at the current LI limit and read the successor Session-AMBR using its own LV. Synthetic maximum-size data does not establish internal rule validity.
+
+The [AA type](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2539) has V of 1–65535. Both uses retain minimum 3. [T's](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.md#t-joint) structural experiment relaxing this to 1 does not alter the maximum decision. The [downlink command](https://itecspec.com/3gpp/rel-19/24.501/s/6.3.1a.2) conveys the supplied payload and applicable type. The [uplink completion](https://itecspec.com/3gpp/rel-19/24.501/s/6.3.1a.3) conveys the upper-layer payload and echoes the received type when present. One [payload](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.13) uses tag 70 and two LI octets, plus at least one content octet. Alone it requires V of at least 4 and fits at most 65532 content octets. A preceding three-octet [payload type](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.15) reduces that bound to 65529. Additional parameters share this region. Receive minima and procedural applicability require separate review.
+
+### Evidence and failure conditions
+
+The [generator](../../../experiments/poc/nas-rc1/build.py) checks conflict ID, source maximum and width for just these four uses. Store the source maximum and ID in prefix_source in sources.json. Preserve spec_conflicts and DO_NOT_ENFORCE_PENDING_REVIEW on all three IE types. Relay explicitly declares 255 at this use. Three LV-E sites inherit 65535. The shared Relay IE's original 65536 cannot authorize standalone use. Inverse expansion with provenance restores the original fields. Each entry checks all four bindings. Never silently extend this decision to future discrepancies.
+
+The [probe](../../../experiments/poc/phase3/a4_delta.py) joins [source rows](schema-fields-v8.csv) to generated descriptors and checks endpoints, carries, short prefixes, short parents, successors and nested cuts. [Closure controls](../../../experiments/poc/nas-rc1/check.py) restore 65536, swap formats or give the wrong LI at each site. All 12 mutations fail. The pinned input retains four records. Generated message sites have no maximum above prefix capacity. These are framing projections only.
 
 ## 4. Reusable obligations
 
@@ -61,7 +79,7 @@ Use [sheet 30](inventory/30.md) numbering. [Sheet 15](inventory/15.md) differs. 
 Use TS 24.501 V19.6.2 (`24501-j62.docx`), the 58 message-content tables under §§8.2 and 8.3, and the pinned DescriptorSet. Join by message clause and title, then by one-based data-row position against `encoding_order`. Exclude notes and auxiliary tables. Store both the printed caption and the source locator in the [field matrix](schema-fields-v8.csv). Nine printed captions differ from the recorded identifiers, affecting 50 rows. For example, the Notification Response caption reads `8.2.2341.1` under §8.2.24. Keep the discrepancy visible.
 
 - All 669 rows agree on M/C/O, format and primary IEI including absence and nibble width. All 427 message-valued fields match the IE type clause. For 62 fields without a local clause, keep the table locator and extracted type reference separate.
-- 621 rows match the printed numeric size or interval after accounting for tag, prefix and shared octets. A further 47 match only the lower endpoint of an open range. For the remaining V-tail, table 8.2.28.1.1 gives a minimum of 3 and a note allows 2 for Test Mode Control. Keep the exception separate from the ordinary minimum. An opaque two-octet payload does not prove its internal type. The four prefix conflicts in §3 remain open even when the table transcription matches.
+- 621 rows match the printed numeric size or interval after accounting for tag, prefix and shared octets. A further 47 match only the lower endpoint of an open range. For the remaining V-tail, table 8.2.28.1.1 gives a minimum of 3 and a note allows 2 for Test Mode Control. Keep the exception separate from the ordinary minimum. An opaque two-octet payload does not prove its internal type. Section 3 keeps all four original conflicts and the generated decisions separate.
 - Expand each half-octet key over all low nibbles, separately per message. The 365 primary keys and eight aliases produce 898 message/first-octet pairs without collisions. This checks key identity only.
 
 An isolated frame model checked the distinct minimum and maximum representable endpoint per occurrence and key, including aliases. Excluding shared V halves, 822 exact slices matched. All 821 one-byte-short cases with a fixed or declared extent or a minimum violation failed. The V-tail maximum shortened by one remains inside its allowed outer range. For 51 V-half pairs, all 13,056 byte patterns recombined exactly. These tests use synthetic values. They establish neither IE content validity nor production behavior.
