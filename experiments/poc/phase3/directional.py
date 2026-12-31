@@ -58,13 +58,34 @@ def guard_paths(a, report, types, fields, facts, locate, expressions):
         if order in ("guarded", "deferred"):
             risks[("key", locate(source), "-", tuple(guards))] += 1
     print("Guard", dict(stats), len(risks), flush=True)
-    for k,n in risks.most_common(45):
-        print("Access", n, *k)
+    if risks:
+        owners = {g.split(".")[0] for k in risks for g in k[-1]}
+        relevant = {k[0] for k in risks}
+        for k in sorted(facts):
+            if k.split(".")[0] in owners and (k in {g.split("#")[0] for r in risks for g in r[-1]} or
+                    k.startswith(("SorTransparentContainer.", "ProtocolDescriptionEntry."))):
+                f, d = facts[k], fields[k]
+                if f.condition_rule_id:
+                    relevant.add(f.condition_rule_id)
+                print("Info", k, name(f,"presence"), f.condition_rule_id, d.oneof_index if d.HasField("oneof_index") else "-", d.proto3_optional)
+        for r in sorted(relevant-{"key"}):
+            for b in a.rules[r].condition.bindings:
+                def format_expr(e):
+                    k = e.WhichOneof("node")
+                    if k == "operand":
+                        o = e.operand
+                        return [o.field.field, name(o, "kind"), o.operator, list(o.integer_values), list(o.enum_values)[:4]]
+                    if k == "not":
+                        return [k, format_expr(getattr(e,k))]
+                    return [k, *map(format_expr,getattr(e,k).operands)]
+                print("Shape", r, b.field.field, b.scope, b.presence_relation, format_expr(b.expression))
     return records
 
 
 def run(a, nas, report, types, fields, facts, locate, expressions):
     records = guard_paths(a, report, types, fields, facts, locate, expressions)
+    import declaration_image
+    source, plan = declaration_image.image(a, nas, types, facts, report, records)
     if "PLAN_EVIDENCE" in os.environ:
         dest = Path(os.environ["PLAN_EVIDENCE"])
         (dest/"directional.json").write_text(json.dumps(records)+"\n", encoding="utf-8")
