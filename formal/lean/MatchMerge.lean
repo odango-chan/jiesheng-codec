@@ -41,9 +41,13 @@ theorem committed (k : Nat) (test : Predicate V) (f : V → Bool)
       simp [Matches.hits]
     try dsimp only at h ⊢
     rw [join]
-    simp only [merge,result,sites,(sequence _ _).1,(sequence _ _).2,eq,Except.bind,
-      ← Matches.merge_paths,h.1,h.2,List.append_assoc,List.length_cons,List.length_append,n,cost]
-    first | omega | simp_all [Nat.add_assoc,Nat.add_comm,Nat.add_left_comm]
+    constructor
+    · simp only [merge,result,(sequence _ _).1,eq,Except.bind,← Matches.merge_paths]
+      simpa only [List.append_assoc] using h.1
+    · simp only [merge,sites,(sequence _ _).2,eq,← Matches.merge_paths,
+        List.length_cons,List.length_append]
+      rw [n,h.2,cost]
+      omega
 
 def receive (f : Nat) (items : List (Occurrences.Item (Group V))) :=
   (Projection.project f 0 items).map Prod.snd

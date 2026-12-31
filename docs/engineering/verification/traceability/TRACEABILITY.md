@@ -398,6 +398,8 @@ PE-P6 input accounting for the keyed repeat family uses [InputBudget](../../../.
 
 **A2-COMMON-002 and A3-COMMON-008/009/011/012 (PARTIAL).** [ListAuthor](../../../../formal/lean/ListAuthor.lean) prints list policy combinations and [ArmLists](../../../../formal/lean/ArmLists.lean) recovers an active empty list from a fresh message arm. Typed naming, admissible PB ranges and available tags are explicit. [ActualProbe](../../../../formal/lean/ActualProbe.lean) obtains the field and previous values from the classified, paid prefix of an inspection and derives its input demand. Pending.crossing reports the first excluded bit, giving input truncation priority on a tie. RepeatCoverage.program uses the covered family: each skipped span atomically charges all previously unseen physical octets with the disposition record. The earlier nonreading recovery calculation concerns only the record overhead. Composition across all pending inspections and independent review remain open.
 
+**A2-COMMON-004 and A3-COMMON-005/016 (PARTIAL).** [ConditionsV8](../../../../formal/lean/ConditionsV8.lean) distinguishes omitted direction, conflict and identity drift on versioned conditions. [SealedChoice](../../../../formal/lean/SealedChoice.lean) sends a selected key and its measured branch to charged emission without a table argument. It proves single ownership of prefix components, no re-selection on a child failure and retained key identity for EMPTY. Assumes a loaded partition of physical and saved components and the separate measurement contract of each selected child.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 
