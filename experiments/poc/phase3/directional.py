@@ -79,7 +79,7 @@ def dispositions(a, nas, records, locate, facts, expressions):
             if tgt.endswith(".payload_container_type"):
                 assert direction == "ENCODE"
                 return "supplied_presence"
-            assert direction == "BOTH"
+            assert direction == "ENCODE"
             return "iphc_end" if tgt.startswith("IpHeaderCompressionConfiguration.") else "ecs_end"
         if src == "FiveGsMobileIdentity.supi_format":
             assert ".suci." in site or ".suci_identity." in site, site
@@ -122,9 +122,9 @@ def dispositions(a, nas, records, locate, facts, expressions):
                                      "presence_first","effective_key","selected_block"))
     assert (conditional,selectors,guarded) == (57,20,77)
     assert guarded == conditional+selectors
-    assert len(records) == 798+830 == counts["prior"]+counts["wire"]+8+guarded
+    assert len(records) == 801+830 == counts["prior"]+counts["wire"]+8+guarded
     print("Guard classes", dict(counts), "guarded", guarded, flush=True)
-    assert counts == dict(prior=1439,wire=104,identity=50,ack_excluded=5,update=5,
+    assert counts == dict(prior=1442,wire=104,identity=50,ack_excluded=5,update=5,
                           presence_first=9,effective_key=6,selected_block=2,
                           supplied_presence=2,iphc_end=4,ecs_end=2)
     return counts
@@ -216,14 +216,14 @@ def availability(a, nas, plan):
             stats["explicit_zero" if permitted else "inactive"] += 1
 
     if nas:
-        # Preserve the two historical proposals as counterexamples, never
-        # infer a new accepted domain from an independently known end.
+        # Keep both masks excluded on send. Receive has separate bindings.
         for rid, expected, absent in [
                 ("R-IPHC-ADDITIONAL-PARAMETERS","additional_context_parameters_type",
                  ["additional_context_parameters_container"]),
                 ("R-ECS-OPTIONAL-INFORMATION-PRESENCE","information_indicators",
                  ["ecs_authentication_methods","ecs_supported_plmns_information_list"])]:
             row = binding(rid,0)
+            assert row["scope"] == a.rc.NAS_CONDITION_SCOPE_ENCODE
             assert get_fields(row["field"])["field"] == expected
             assert row["presence_relation"] == a.v8.NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
             expr = get_fields(row["expression"])
@@ -236,7 +236,7 @@ def availability(a, nas, plan):
             assert [get_fields(x["field"])["field"] for x in tests] == absent
             # Present block and no leaf violates the actual equivalence.
             assert not any(get_fields(x["field"])["field"] in {expected} for x in tests)
-            stats["excluded_masks"] += 1
+            stats["send_excluded_masks"] += 1
     print("Access probes",dict(stats),flush=True)
     return stats
 

@@ -52,7 +52,13 @@ SEND_ONLY = {
 DURATION = "R-DELEGATED-TIME_DURATION"
 UNKNOWN6 = "R-DELEGATED-UNKNOWN-TYPE-6-IE"
 VARIANT6 = "R-TYPE-6-IE-CONTAINER-VARIANT"
-CHANGED = {UNKNOWN6, VARIANT6, *editions.PIN, *SEND_ONLY, *SESSION_IDS, DL_INFO, CP_INFO, PAIR, LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT, SHAPE, GAD, ENTRY, *TV1, *TV3}
+IPHC = "R-IPHC-ADDITIONAL-PARAMETERS"
+ECS = "R-ECS-OPTIONAL-INFORMATION-PRESENCE"
+IPHC_LAYOUT = "R-IPHC-CONFIGURATION-LAYOUT"
+ECS_LAYOUT = "R-ECS-ADDRESS-LAYOUT"
+TAIL_RULES = {IPHC, ECS, IPHC_LAYOUT, ECS_LAYOUT}
+
+CHANGED = {*TAIL_RULES, UNKNOWN6, VARIANT6, *editions.PIN, *SEND_ONLY, *SESSION_IDS, DL_INFO, CP_INFO, PAIR, LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT, SHAPE, GAD, ENTRY, *TV1, *TV3}
 
 
 def profile_types(src):
@@ -89,6 +95,67 @@ def require_type(b, lib):
     guard.field.message = b.field.message
     guard.field.field = "payload_container_type"
     expr.all_of.operands.add().CopyFrom(original)
+
+
+def split_tail(rule, lib):
+    # The input is already inside an independently delimited IE. Each leaf
+    # observes the unconsumed octets at its own cursor. No parent lookahead.
+    if rule.id in (IPHC_LAYOUT, ECS_LAYOUT):
+        steps = rule.element_layout.steps
+        block = steps[-2]
+        assert block.condition_rule_id == (IPHC if rule.id == IPHC_LAYOUT else ECS)
+        assert steps[-1].kind == lib.NAS_LAYOUT_STEP_KIND_END
+        leaves = list(block.steps)
+        assert len(leaves) == (2 if rule.id == IPHC_LAYOUT else 3)
+        assert all(x.kind == lib.NAS_LAYOUT_STEP_KIND_FIELD for x in leaves)
+        end = steps[-1]
+        del steps[-2:]
+        steps.extend([*leaves, end])
+        rule.summary = ("Apply each conditional tail field at its own cursor after the fixed "
+                        "or selected prefix. Require an independent IE end before access.")
+        return
+    bindings = rule.condition.bindings
+    assert len(bindings) == (2 if rule.id == IPHC else 3)
+    for b in list(bindings):
+        assert b.scope == lib.NAS_CONDITION_SCOPE_BOTH
+        assert b.presence_relation == lib.NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
+        if rule.id == ECS and b.field.field != "information_indicators":
+            # Preserve both tests. Never read a child of an absent indicator.
+            operands = b.expression.all_of.operands
+            assert len(operands) == 2
+            flag, address = list(operands)
+            del operands[:]
+            operands.add().CopyFrom(address)
+            present = operands.add().operand
+            present.kind = lib.NAS_CONDITION_OPERAND_KIND_FIELD_PRESENCE
+            present.operator = lib.NAS_CONDITION_OPERATOR_PRESENT
+            present.field.field = "information_indicators"
+            operands.add().CopyFrom(flag)
+            continue
+        b.scope = lib.NAS_CONDITION_SCOPE_ENCODE
+        rx = bindings.add()
+        rx.CopyFrom(b)
+        rx.scope = lib.NAS_CONDITION_SCOPE_DECODE
+        rx.expression.Clear()
+        if rule.id == ECS:
+            tests = rx.expression.all_of.operands
+            addr = tests.add().operand
+            addr.kind = lib.NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+            addr.operator = lib.NAS_CONDITION_OPERATOR_IN
+            addr.field.field = "type_of_ecs_address"
+            addr.enum_values.extend(["ECS_ADDRESS_TYPE_"+t for t in ("IPV4","IPV6","FQDN")])
+            rem = tests.add().operand
+        else:
+            rem = rx.expression.operand
+        rem.kind = lib.NAS_CONDITION_OPERAND_KIND_TRAILER_OCTETS
+        rem.operator = lib.NAS_CONDITION_OPERATOR_NOT_IN
+        rem.integer_values.append(0)
+    rule.summary = ("Receive the type after three fixed octets if any octets remain, then a "
+                    "nonempty opaque remainder if present. Send only paired fields."
+                    if rule.id == IPHC else
+                    "Receive indicators in the bounded remainder of a known address after validity. "
+                    "Read each indicated child separately. Send indicators only with children.")
+    rule.condition.context_description = rule.summary
 
 
 def amend(original, lib):
@@ -228,6 +295,8 @@ def amend(original, lib):
         domain.insert(1, 5)
         rule.summary = "SD occupies x+2 through x+4 at lengths 4, 5 and 8."
         rule.condition.context_description = rule.summary
+    elif rule.id in TAIL_RULES:
+        split_tail(rule, lib)
     elif rule.id == SUCI:
         imsi, nai = rule.condition.bindings
         assert imsi.field.field == "suci_imsi" and nai.field.field == "suci_nai"
@@ -315,7 +384,7 @@ def verify(source, result, lib):
             changes.add(before.id)
     assert changes == CHANGED
     edition_only = editions.PIN.keys() - TV3.keys() - TV1 - {DURATION}
-    assert len(changes) == 46+3+len(edition_only)
+    assert len(changes) == 46+3+len(TAIL_RULES)+len(edition_only)
     print("NAS profile:", len(result)-len(changes),
-          "unchanged payloads, 45 structured corrections, 4 summaries and", len(edition_only),
+          "unchanged payloads, 49 structured corrections, 4 summaries and", len(edition_only),
           "edition-only changes,", len(editions.PIN), "pinned references")

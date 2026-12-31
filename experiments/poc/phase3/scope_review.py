@@ -48,25 +48,25 @@ def forward_checks(a, facts, delayed):
     expected, stats = Counter(), Counter()
 
     def inspect(rid, owner, names, layout_id=None):
-        bindings = a.rules[rid].condition.bindings
+        bindings = [b for b in a.rules[rid].condition.bindings if b.scope & v.NAS_CONDITION_SCOPE_ENCODE]
         assert [b.field.field for b in bindings] == names
         for b in bindings:
             assert b.field.message == PKG+owner
             assert facts[owner+"."+b.field.field].condition_rule_id == rid
-            assert b.scope == (v.NAS_CONDITION_SCOPE_BOTH if layout_id else v.NAS_CONDITION_SCOPE_ENCODE)
+            assert b.scope == (v.NAS_CONDITION_SCOPE_BOTH if owner == "EcsAddress" and b.field.field != names[0]
+                               else v.NAS_CONDITION_SCOPE_ENCODE)
             assert b.presence_relation == (v.NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
                                            if layout_id else v.NAS_CONDITION_PRESENCE_RELATION_SUFFICIENT_ONLY)
         if layout_id:
             steps = a.rules[layout_id].element_layout.steps
-            block, = [s for s in steps if s.condition_rule_id == rid]
-            assert [s.field for s in block.steps] == names
-            assert steps[-2] == block
+            assert [s.field for s in steps[-1-len(names):-1]] == names
+            assert not any(s.condition_rule_id == rid for s in steps)
         return bindings
 
     def test(expr, values):
         kind = expr.WhichOneof("node")
         if kind in ("all_of", "any_of"):
-            items = [test(e, values) for e in getattr(expr, kind).operands]
+            items = (test(e, values) for e in getattr(expr, kind).operands)
             return all(items) if kind == "all_of" else any(items)
         assert kind == "operand"
         op = expr.operand
@@ -114,6 +114,7 @@ def forward_checks(a, facts, delayed):
         # Only use flag values in a selected block. No default for an absent child.
         if specified:
             for eami, espili in product((0, 1), repeat=2):
+                values[i] = True
                 values[m+"_indicator"], values[l+"_indicator"] = eami, espili
                 assert [test(b.expression, values) for b in group[1:]] == [bool(eami), bool(espili)]
                 stats["ecs_flags"] += 1
@@ -265,7 +266,7 @@ def scan(a, nas):
           "named contexts", Counter(r[5] for r in reads))
     assert not unresolved and not missing
     assert len(bindings) == (489 if nas else 5)
-    assert counts == ({"named": 102, "relative": 212, "local": 719, "peer": 12,
+    assert counts == ({"named": 102, "relative": 215, "local": 722, "peer": 12,
                        "child": 53, "ancestor": 52} if nas else {"named": 5, "local": 5})
     expected_rules = set(a.rules) if nas else {r for r in a.rules if r.startswith("R-NEWNAS-")}
     assert linked_all == expected_rules and len(linked_live) == (795 if nas else 8)
@@ -331,9 +332,9 @@ def scan(a, nas):
             layouts["owners"] += 1
             step_check(rule.element_layout.element_message.removeprefix(PKG), rule.element_layout.steps)
     print("Backlinks", dict(layouts))
-    assert layouts == ({"owners": 205, "steps": 905, "field": 606, "oneof": 30, "length": 24}
+    assert layouts == ({"owners": 205, "steps": 903, "field": 606, "oneof": 30, "length": 24}
                        if nas else {"owners": 2, "steps": 6, "field": 3, "oneof": 1})
-    assert timing == ({"active_earlier": 790, "active_later": 8, "metadata_earlier": 27,
+    assert timing == ({"active_earlier": 793, "active_later": 8, "metadata_earlier": 27,
                        "metadata_later": 11} if nas else {"active_earlier": 5})
     checks = forward_checks(a, facts, delayed) if nas else {}
     report = dict(forward_checks=checks, plan=plan, path_count=len(expected), layouts=layouts, timing=timing,

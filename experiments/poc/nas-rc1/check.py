@@ -280,7 +280,8 @@ def closed(files, lib, canonical):
     refs, layouts = [], []
     reference_targets(reg, refs, layouts)
     # SUCI adds a target and an ancestor read. CP guards and the timerless arm add two references each.
-    assert (len(index),len(refs),len(layouts)) == (489,781,205), (len(index),len(refs),len(layouts))
+    # Three direction-specific tail targets. Relative tests do not add absolute references.
+    assert (len(index),len(refs),len(layouts)) == (489,784,205), (len(index),len(refs),len(layouts))
     assert refs.count('ca.protocol.nas.v1.SuciIdentity.suci_imsi') >= 2
     assert set(refs) <= targets and set(layouts) <= owners.keys()
     assert len(owners) == 461 and len(targets) == 1930

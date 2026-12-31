@@ -177,8 +177,12 @@ def bindings(files, module):
                 seen[key] = seen.get(key, 0) | b.scope
             if index.setdefault(key, r.id) != r.id:
                 raise ValueError('ambiguous condition on '+key)
-    if projected and seen.get('ca.protocol.nas.v1.SuciIdentity.suci_imsi') != 3:
-        raise ValueError('missing directional binding')
+    if projected:
+        for path in ("SuciIdentity.suci_imsi", "EcsAddress.information_indicators",
+                     "IpHeaderCompressionConfiguration.additional_context_parameters_type",
+                     "IpHeaderCompressionConfiguration.additional_context_parameters_container"):
+            if seen.get("ca.protocol.nas.v1."+path) != 3:
+                raise ValueError("missing directional binding: "+path)
     return index
 
 
@@ -340,6 +344,11 @@ def component(a, pos, ie, new, trace, key, index):
             trace[name] = getattr(x, name)
             x.ClearField(name)
     site = key.removeprefix("ca.protocol.nas.v1.")
+    if site == "IpHeaderCompressionConfiguration.additional_context_parameters_container":
+        assert not any(a.HasField(k) for k in LIMIT)
+        # A present value must consume at least one octet. Zero would
+        # serialize identically to absence in the receive-only length-4 case.
+        x.value_min_octets, x.value_max_octets = 1, 251
     if site == "RegistrationAccept.unavailability_configuration":
         assert (a.iei, a.value_min_octets, a.value_max_octets) == (60, 1, 4)
         trace["owner_source"] = dict(value_max_octets=4)
@@ -654,6 +663,10 @@ def verify(src, dst, old, new, trace):
                     assert key == "ca.protocol.nas.v1.RegistrationAccept.unavailability_configuration"
                     assert x.value_max_octets == 7
                     restored.value_max_octets = trace[key]["owner_source"]["value_max_octets"]
+                if key == "ca.protocol.nas.v1.IpHeaderCompressionConfiguration.additional_context_parameters_container":
+                    assert (x.value_min_octets, x.value_max_octets) == (1,251)
+                    for attr in LIMIT:
+                        restored.ClearField(attr)
                 if key == "ca.protocol.nas.v1.PduSessionIdentity2.pdu_session_identity_2_value":
                     assert (x.value_min, x.value_max) == (0, 15) and x.bit_width == 8
                     restored.ClearField("value_min")
