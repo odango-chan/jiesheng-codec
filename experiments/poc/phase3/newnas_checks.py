@@ -147,6 +147,10 @@ def measure_entry(obj):
     if arm is None or obj.WhichOneof("body") != arm:
         return None
     v = getattr(obj, arm)
+    # Optional PB storage carries explicit presence for a mandatory wire
+    # region. Missing input must never manufacture an explicit empty value.
+    if not v.HasField("payload"):
+        return None
     if v.flags not in flags or v.pti > 255 or max(v.payload_id, v.fragment_offset) > 65535:
         return None
     n = 6+len(v.payload)
@@ -422,10 +426,16 @@ print("NEWNAS RC1: 3 v0.5 vectors and 510 complete capability frames, duplicate/
 # §7.1 is an independent procedure check. Preserve the bytes even when
 # the application cannot interpret them as one complete error string.
 def result(obj, downlink):
-    if obj.WhichOneof("body") != "error":
-        return "DATA"
-    if not downlink:
+    arm = obj.WhichOneof("body")
+    if not arm:
+        return "OUTSIDE_COMPLETE"
+    if arm == "error" and not downlink:
         return "WRONG_DIRECTION"
+    v = getattr(obj, arm)
+    if v.flags != 2 or v.fragment_offset or not v.payload:
+        return "OUTSIDE_COMPLETE"
+    if arm != "error":
+        return "DATA"
     try:
         obj.error.payload.decode("utf-8", errors="strict")
     except UnicodeDecodeError:
@@ -474,3 +484,6 @@ for index in range(4):
         t.ROW[2].MASK[0] = 0x1ffff
     reject(lambda: table_rows(t, 16))
 print("NEWNAS RC1: six capability rollbacks and four table mutations rejected, error direction and text separated")
+
+import newnas_acceptance
+newnas_acceptance.run(sys.modules[__name__])
