@@ -1,0 +1,67 @@
+# Rust implementation record · batches 03–04 (partial)
+
+**CANDIDATE · NOT ACCEPTED.** Owner-authorized work under [#65](https://github.com/odango-chan/jiesheng-codec/issues/65) for [#59](https://github.com/odango-chan/jiesheng-codec/issues/59). This is an implementation handover, not an acceptance, independent review, freeze or proof result. Batches 03 and 04 remain incomplete.
+
+- Branch: `impl/rust-engine-overnight-20261231`; Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66), target `dev`.
+- Dependency base: #64 candidate `1dd5e8d4a7a327f9f699b82cb2aeab8ce3aeaf73`; batch 01 at `1753dfd`; batch 02 at `5f4d64c`. No generated DescriptorSet is committed.
+- Commits in this record:
+  - `9bde2a3`, `97cbc9e` — SourceContract assembly, reference graph and resolve accounting.
+  - `0a69a24` — minimal Checked IR, ProfilePlan and PlanStore generation lifecycle.
+  - `2744882` — C1/C2 Decode/Encode execution.
+  - `2d22a59` — C7 LAYOUT atomic groups.
+  - `d8d91ca` — C9 fixed octet spans.
+  - `61de6a2` — C3 prefixed octet regions.
+
+## Delivered symbols
+
+| Module | Symbols |
+|---|---|
+| [contract.rs](../../../rust/crates/jiesheng-core/src/contract.rs) | `SourceContract`, `ContractMessage`, `ContractField`, `ContractEnum`, `ContractExtension`, `ReferenceGraph`, `TypeRef`, `ContractGeneration`, `root_is_acyclic` |
+| [ir.rs](../../../rust/crates/jiesheng-core/src/ir.rs) | `CheckedIr`, `CheckedMessage`, `CheckedNode`, `PrimitiveSpec`, `PrimitiveType`, `OctetStringSpec`, `PrefixedOctetsSpec`, `SequenceTail`, `ExitCheck` (closed, no admitted values yet) |
+| [plan.rs](../../../rust/crates/jiesheng-core/src/plan.rs) | `ProfilePlan`, `PlanNode`, `NodeId`, `PlanIdentity`, `MessageEntry`, `PlanStore`; `load` assigns the next generation only after complete success |
+| [execute.rs](../../../rust/crates/jiesheng-core/src/execute.rs) | `decode_plan`, `encode_plan`, `EncodeInput`, `DecodedPlan`, `EncodedPlan`, `ExecError` |
+| [call.rs](../../../rust/crates/jiesheng-core/src/call.rs) | added `charge_steps`, `exact`, `fail`, `read_octets`, `write_octets` over the 01d CallState |
+
+The SourceContract assigns stable message, enum and field identities in declaration order, resolves message/group/enum references and extension extendees, retains import closures, and builds the message-reference graph. Metadata-only cycles (for example `google.protobuf.descriptor`) are retained; `root_is_acyclic` exposes the reachable acyclicity test. Resolve charges continue the descriptor ledger with one step and 64 record bytes per declaration, reference and option occurrence, then release transient records at publish. `ContractGeneration` retains the previous contract on failure.
+
+The minimal plan admits exactly one `PROFILE` with `VERSION = "RC1"` and `ROOT`, a root message marked `SEQUENCE`, scalar fields carrying `BITS`, bytes fields carrying `OCTET_STRING.SIZE.FIXED`, `LAYOUT.GROUP_BITS` groups whose members sum exactly to the group width, and bytes fields carrying `OCTET_STRING.SIZE.RANGE` with `FRAME.PREFIX_BITS`. Other constructs are rejected before publication. The Load path charges IR and plan build events and a publish step after the SourceContract ledger; failure leaves the current plan and generation counter unchanged.
+
+## Evidence
+
+Local Rust 1.101.0 on `61de6a2` plus this record:
+
+- `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
+- `cargo test --locked -p jiesheng-core --no-default-features` and `--release`: 72 tests in each profile.
+  - `budget` 10, `call` 12, `descriptor` 22, `error` 7, `records` 13, `value` 8.
+- The 22 vector-v1 records and `SHA256SUMS` are unchanged; the authority digest remains `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26`.
+- Tests generate transient descriptors with pinned protoc 37.1 from tracked authoring sources and handcrafted descriptors; the fixed Rust bootstrap verifies the protoc archive and executable permission.
+
+Behavioral evidence:
+
+- **SourceContract.** Real upstream NAS and authoring NAS descriptors resolve all message/group/enum references and extension extendees. Unresolved references fail as `UnresolvedReference`; acyclic roots are admitted and metadata recursion is retained.
+- **C1/C2.** A real Load of a 3+5-bit `p.Pair` authoring descriptor decodes `0xA3` to values 5 and 3 with K = 8 bits and re-encodes to `A3`. Root, sequence-entry and transition, transfer and tail-exact steps are accounted. High-three-bit value 8 fails as `InvalidStructuredValue` at bit 0 before output. Empty input fails as `TruncatedInput` at bit 0; an extra byte fails as `TrailingInput` at bit 8; a tight root step allowance refuses before the first child.
+- **C7.** `LAYOUT.GROUP_BITS = 8` produces one 8-bit transfer for 3+5 and 4+4 groups, with separate charged member domain checks. Two independent 4+4 fields take 14 steps while the group takes 15; an invalid high member fails at bit 0 for the group and at bit 4 after the first field for the independent sequence. A 3+4 layout hole is rejected at Load.
+- **C9.** Fixed two-octet fields charge in octets, preserve byte order and coverage. An unaligned 3-bit + 2-octet + 5-bit message encodes and decodes as `A2 46 83` with three input/output octets. A wrong-length value fails at the field start with no output.
+- **C3 (prefixed octet subset).** `FRAME.PREFIX_BITS = 8` with `SIZE.RANGE { MIN:1, MAX:4 }` reads prefix `02` and payload `12 34`, ends at bit 24 and re-encodes the same bytes. Prefix zero fails as `InvalidLength` at bit 0 without reading a child; an oversized value fails before output.
+
+## CI evidence
+
+Latest candidate `61de6a2`:
+
+- [Rust foundation](https://github.com/odango-chan/jiesheng-codec/actions/runs/53009943630)
+- [Documentation integrity](https://github.com/odango-chan/jiesheng-codec/actions/runs/53009943700)
+- [Layered schema fixture](https://github.com/odango-chan/jiesheng-codec/actions/runs/53009943656)
+
+Earlier candidates in this chain: `0a69a24` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53006391540) · `2744882` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53007344828) · `2d22a59` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53008277782) · `d8d91ca` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53009134587). Their documentation and schema runs are recorded in the Draft PR handover.
+
+## Known gaps and risks
+
+- Only C1, C2, a C7 group subset, a C9 fixed-octet subset and a C3 prefixed-octet subset are lowered and executed. C4, C5, C6, C8 nested calls, C10 delegates, C11 dispatch and full C3 framing remain unimplemented and must reject rather than execute.
+- No general expression evaluation, scope/availability environment, parameter pool, shared type-body optimization or complete write-ownership static check is present. Exit checks are a closed empty type; no sequence check variant is admitted.
+- `ProfilePlan` currently carries one root entry; nested message entries, effective occurrences, physical ordinals and the full `DispatchTable` are not yet represented. `PlanStore` has no cache or concurrent publication protocol beyond Arc generation retention.
+- The encode sequence no longer asserts a static total width for variable-length children; it verifies the actual written extent is within the reserved region and relies on each node's checked writes. This baseline is not a claim of the full C2/C3 exit schedule.
+- Tests are author-derived from the frozen contracts and are not independently signed REVIEWED vectors. No A5–A8 or Lean/Kani/Aeneas evidence is claimed. #56 and the frozen design were not modified.
+
+## Next starting point
+
+Implement the remaining C3 nested-frame and C8 call path (RV-02), then A-F2 assertions/receive extents, followed by the 05 constructor split and 06 NAS validation. Recompute the 638/459 NAS profile projections at the Load/profile stage.
