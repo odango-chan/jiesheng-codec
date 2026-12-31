@@ -20,6 +20,7 @@
   - `40de10a` — A-F2 SpanCase tail rejection with IGNORE_SUFFIX=false.
   - `75a7ad0` — C1 INTEGER/BOOLEAN scalar domain constraints.
   - `6ee6cb6` — C1 enum REJECT_UNKNOWN and WIRE_VALUE bijection.
+  - `714f3ab` — C1 fixed-size bit strings and padding validation.
 
 ## Delivered symbols
 
@@ -37,11 +38,11 @@ The minimal plan admits exactly one `PROFILE` with `VERSION = "RC1"` and `ROOT`,
 
 ## Evidence
 
-Local Rust 1.101.0 on code candidate `6ee6cb6` plus this record:
+Local Rust 1.101.0 on code candidate `714f3ab` plus this record:
 
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
-- `cargo test --locked -p jiesheng-core --no-default-features` and `--release`: 104 tests in each profile.
-  - `budget` 10, `call` 12, `descriptor` 54, `error` 7, `records` 13, `value` 8.
+- `cargo test --locked -p jiesheng-core --no-default-features` and `--release`: 106 tests in each profile.
+  - `budget` 10, `call` 12, `descriptor` 56, `error` 7, `records` 13, `value` 8.
 - The 22 vector-v1 records and `SHA256SUMS` are unchanged; the authority digest remains `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26`.
 - Tests generate transient descriptors with pinned protoc 37.1 from tracked authoring sources and handcrafted descriptors; the fixed Rust bootstrap verifies the protoc archive and executable permission.
 
@@ -52,6 +53,7 @@ Behavioral evidence:
 - **C7.** `LAYOUT.GROUP_BITS = 8` produces one 8-bit transfer for 3+5 and 4+4 groups, with separate charged member domain checks. Two independent 4+4 fields take 14 steps while the group takes 15; an invalid high member fails at bit 0 for the group and at bit 4 after the first field for the independent sequence. A 3+4 layout hole is rejected at Load.
 - **C9.** Fixed two-octet fields charge in octets, preserve byte order and coverage. An unaligned 3-bit + 2-octet + 5-bit message encodes and decodes as `A2 46 83` with three input/output octets. A wrong-length value fails at the field start with no output.
 - **A-F2 IGNORE_SUFFIX=false.** With the scalar prefix frame and no ignored suffix, `02 01 07` succeeds; `02 02 07 FF` fails as `TrailingInput` at the child return point bit 24 before any carrier comparison, and sends `02 01 07` for body 7.
+- **C1 fixed bit strings.** `bytes bits = 1 [(codec.BIT_STRING).SIZE.FIXED = 3]`: `A0` decodes as `Value::Bits { length: 3, bytes: [A0] }` in 6 steps and round-trips. Low-padding `A1` fails as `InvalidStructuredValue` at bit 0 after 5 paid decode steps and before output after 4 encode steps. Encode also rejects a Bits length of 2 and plain Bytes at bit 0 after 4 steps. Range sizes, non-bytes fields, FIXED 0 and mixed OCTET_STRING/BIT_STRING reject at Load.
 - **C1 enum mappings.** A `Color` enum with `ENUMERATED.REJECT_UNKNOWN=true` and explicit WIRE_VALUE codes 0/5/7 for PB numbers 0/1/2 maps a 4-bit field: `5A` decodes RED with tail A in 14 steps, `7A` decodes GREEN, and unmapped `6A` fails as `InvalidStructuredValue` at bit 0 after 8 paid steps. Encode RED+tailA emits `5A` in 14 steps; an unknown PB number 99 fails at bit 0 after 4 paid steps. Missing policy/mapping, duplicate codes, out-of-width codes and missing BITS reject at Load.
 - **C1 INTEGER/BOOLEAN domains.** `UNSIGNED_VALUE`/`SIGNED_VALUE`, `UNSIGNED_RANGE`/`SIGNED_RANGE` and `BOOLEAN.VALUE` lower into `ScalarConstraint`. A message with exact 5, unsigned max 7, signed [-2,2], boolean true and a 7-bit tail decodes `05 07 FE FF` in 41 steps and re-encodes it. Exact 6, limited 8, signed 3 and boolean false fail on decode at bits 0/8/16/24; encode fails at the field start with paid steps 4/13/22/31. Out-of-width bounds, inverted ranges, mismatched constraint types and multiple constraints reject at Load.
 - **C1 scalar order.** 16-bit little-endian `0x1234` encodes as `34 12`; 5-bit LSB-first value 22 with a 3-bit spare encodes as third octet `68`; the reverse decode returns the same values. A 5-bit little-endian declaration is rejected at Load. Atomic groups reject non-default member byte/bit order.
@@ -64,11 +66,11 @@ Behavioral evidence:
 
 ## CI evidence
 
-Latest candidate `6ee6cb6`:
+Latest candidate `714f3ab`:
 
-- [Rust foundation](https://github.com/odango-chan/jiesheng-codec/actions/runs/53029028255)
-- [Documentation integrity](https://github.com/odango-chan/jiesheng-codec/actions/runs/53029028253)
-- [Layered schema fixture](https://github.com/odango-chan/jiesheng-codec/actions/runs/53029028264)
+- [Rust foundation](https://github.com/odango-chan/jiesheng-codec/actions/runs/53030495053)
+- [Documentation integrity](https://github.com/odango-chan/jiesheng-codec/actions/runs/53030495052)
+- [Layered schema fixture](https://github.com/odango-chan/jiesheng-codec/actions/runs/53030495060)
 
 Earlier candidates in this chain: `0e0fc16` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53015779099) · `c03d06d` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53014767818) · `56d7b5d` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53013560994) · `e3c8acf` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53012545393) · `b9da199` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53011274661) · `61de6a2` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53009943630) · `d8d91ca` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53009134587) · `0a69a24` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53006391540) · `2744882` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53007344828) · `2d22a59` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53008277782) · `d8d91ca` [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53009134587). Their documentation and schema runs are recorded in the Draft PR handover.
 
