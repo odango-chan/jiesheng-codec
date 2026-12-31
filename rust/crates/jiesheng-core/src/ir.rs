@@ -4,7 +4,7 @@
 //! source constructs are rejected during lowering instead of being encoded as
 //! placeholders.
 
-use crate::value::FieldId;
+use crate::value::{FieldId, MessageId};
 use crate::wire::{BitOrder, ByteOrder};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -59,6 +59,12 @@ pub enum CheckedNode {
     },
     Octets(OctetStringSpec),
     PrefixedOctets(PrefixedOctetsSpec),
+    MessageCall {
+        message: MessageId,
+        full_name: String,
+        region_bits: u64,
+        body: Box<CheckedNode>,
+    },
     Sequence {
         children: Vec<CheckedNode>,
         tail: SequenceTail,

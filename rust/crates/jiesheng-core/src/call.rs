@@ -921,6 +921,95 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         }
     }
 
+    /// Enter a child message call whose closure carries a caller-defined
+    /// error type. C8 charging, frame restoration, rollback and cursor
+    /// propagation match `with_child`; caller-defined failures are converted
+    /// with `failure` without allocating on this path.
+    pub fn with_child_exec<T, E>(
+        &mut self,
+        frame: &mut Frame<'root>,
+        region: Region,
+        site: EventSite<'ctx>,
+        run: impl FnOnce(&mut CallState<'root, 'ctx>, &mut Frame<'root>) -> Result<T, E>,
+        mut failure: impl FnMut(&Diagnostic<'ctx>, Budget) -> E,
+    ) -> Result<T, E> {
+        if let Some(error) = self.first.frozen() {
+            return Err(failure(error, self.budget));
+        }
+        if self.committed {
+            let error = self.record(&site, Code::InternalInvariantViolation, None, None);
+            return Err(failure(&error, self.budget));
+        }
+        let checkpoint = self.checkpoint();
+        let demand = match message_call_demand() {
+            Ok(demand) => demand,
+            Err(_) => {
+                let error = self.record(&site, Code::InternalInvariantViolation, None, None);
+                return Err(failure(&error, self.budget));
+            }
+        };
+        let reservation = match self.budget.precharge(demand) {
+            Ok(reservation) => reservation,
+            Err(budget_error) => {
+                let (code, dimension) = budget_failure(budget_error);
+                let error = self.record(&site, code, None, dimension);
+                return Err(failure(&error, self.budget));
+            }
+        };
+        if self.budget.settle(reservation, demand).is_err() {
+            let error = self.record(&site, Code::InternalInvariantViolation, None, None);
+            return Err(failure(&error, self.budget));
+        }
+
+        let result = match frame.child_scope(region, |frame| {
+            match frame.cursor(region.start()) {
+                Ok(cursor) => self.cursor = cursor,
+                Err(error) => {
+                    let (code, bit) = wire_failure(error);
+                    let error = self.record(&site, code, bit, None);
+                    return Err(failure(&error, self.budget));
+                }
+            }
+            run(self, frame)
+        }) {
+            Ok(result) => result,
+            Err(error) => {
+                let (code, bit) = wire_failure(error);
+                let error = self.record(&site, code, bit, None);
+                self.restore(checkpoint);
+                return Err(failure(&error, self.budget));
+            }
+        };
+
+        match result {
+            Ok(value) => {
+                let end = self.cursor.pos();
+                if !self.child_return_is_balanced(checkpoint, demand) {
+                    let error = self.record(&site, Code::InternalInvariantViolation, None, None);
+                    self.restore(checkpoint);
+                    return Err(failure(&error, self.budget));
+                }
+                self.budget.restore(checkpoint.budget);
+                match frame.cursor(end) {
+                    Ok(cursor) => {
+                        self.cursor = cursor;
+                        Ok(value)
+                    }
+                    Err(error) => {
+                        let (code, bit) = wire_failure(error);
+                        let error = self.record(&site, code, bit, None);
+                        self.restore(checkpoint);
+                        Err(failure(&error, self.budget))
+                    }
+                }
+            }
+            Err(error) => {
+                self.restore(checkpoint);
+                Err(error)
+            }
+        }
+    }
+
     fn begin(&mut self, site: &EventSite<'ctx>) -> Result<(), Diagnostic<'ctx>> {
         if let Some(error) = self.first.frozen() {
             return Err(*error);

@@ -5,7 +5,7 @@
 #![allow(clippy::result_large_err)]
 
 use crate::budget::{Budget, BudgetFailure, Demand, Dimension, Limits};
-use crate::contract::{ContractField, ContractMessage, SourceContract};
+use crate::contract::{ContractField, ContractMessage, SourceContract, TypeRef};
 use crate::descriptor::{
     DecodedValue, DescriptorError, DescriptorLimits, FieldKind, MessageDescriptor, Origin,
     read_descriptor,
@@ -31,6 +31,12 @@ pub enum PlanNode {
     },
     Octets(OctetStringSpec),
     PrefixedOctets(PrefixedOctetsSpec),
+    MessageCall {
+        message: crate::value::MessageId,
+        full_name: String,
+        region_bits: u64,
+        body: NodeId,
+    },
     Sequence {
         children: Vec<NodeId>,
         tail: SequenceTail,
@@ -597,9 +603,205 @@ fn lower_octets(
     }
 }
 
+fn fixed_bits(node: &CheckedNode) -> Option<u64> {
+    match node {
+        CheckedNode::Primitive(spec) => Some(spec.width),
+        CheckedNode::AtomicGroup { width, .. } => Some(*width),
+        CheckedNode::Octets(spec) => spec.octets.checked_mul(8),
+        CheckedNode::PrefixedOctets(_) => None,
+        CheckedNode::MessageCall { region_bits, .. } => Some(*region_bits),
+        CheckedNode::Sequence { children, .. } => {
+            let mut total = 0u64;
+            for child in children {
+                total = total.checked_add(fixed_bits(child)?)?;
+            }
+            Some(total)
+        }
+    }
+}
+
+fn lower_message_call(
+    artifact: &str,
+    budget: Budget,
+    contract: &SourceContract,
+    contract_field: &ContractField,
+    source: &crate::descriptor::FieldDescriptor,
+) -> Result<CheckedNode, DescriptorError> {
+    if contract_field.label != crate::descriptor::Label::Optional
+        || contract_field.proto3_optional
+        || contract_field.real_oneof.is_some()
+        || contract_field.extendee.is_some()
+        || contract_field.kind != FieldKind::Message
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    let Some(TypeRef::Message(message_id)) = contract_field.type_ref else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    };
+    let mut fixed = None;
+    let mut unit = None;
+    for option in &source.options.decoded {
+        if option_suffix(&option.extension) != "FRAME" {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!(
+                    "{}.{}",
+                    contract_field.full_name,
+                    option_suffix(&option.extension)
+                ),
+            ));
+        }
+        let Some(fields) = option_message_fields(option) else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                format!("{}.FRAME", contract_field.full_name),
+            ));
+        };
+        for field in fields {
+            match field.name.as_str() {
+                "FIXED" => match field.value {
+                    DecodedValue::Uint64(value) => fixed = Some(value),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("{}.FRAME.FIXED", contract_field.full_name),
+                        ));
+                    }
+                },
+                "UNIT" => match field.value {
+                    DecodedValue::Enum { number, .. } => unit = Some(number),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("{}.FRAME.UNIT", contract_field.full_name),
+                        ));
+                    }
+                },
+                other => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        format!("{}.FRAME.{other}", contract_field.full_name),
+                    ));
+                }
+            }
+        }
+    }
+    let fixed = fixed.ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        )
+    })?;
+    let region_bits = match unit.unwrap_or(0) {
+        0 => fixed.checked_mul(8),
+        1 => Some(fixed),
+        _ => {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                format!("{}.FRAME.UNIT", contract_field.full_name),
+            ));
+        }
+    }
+    .ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::ArithmeticOverflow,
+            contract_field.full_name.clone(),
+        )
+    })?;
+    if region_bits == 0 {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    let child = contract.message_by_id(message_id).ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnresolvableDeclaredDependency,
+            contract_field.full_name.clone(),
+        )
+    })?;
+    if contract.root_is_acyclic(&child.full_name) != Some(true) {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            child.full_name.clone(),
+        ));
+    }
+    let child_source = find_message(contract, &child.full_name).ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InternalInvariantViolation,
+            child.full_name.clone(),
+        )
+    })?;
+    let body = lower_sequence(artifact, budget, contract, child, child_source)?;
+    if fixed_bits(&body) != Some(region_bits) {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            child.full_name.clone(),
+        ));
+    }
+    Ok(CheckedNode::MessageCall {
+        message: message_id,
+        full_name: child.full_name.clone(),
+        region_bits,
+        body: Box::new(body),
+    })
+}
+
 fn lower_sequence(
     artifact: &str,
     budget: Budget,
+    contract: &SourceContract,
     contract_message: &ContractMessage,
     source: &MessageDescriptor,
 ) -> Result<CheckedNode, DescriptorError> {
@@ -652,6 +854,25 @@ fn lower_sequence(
     let mut children = Vec::new();
     let mut group: Option<(Vec<PrimitiveSpec>, u64, u64)> = None;
     for (contract_field, source_field) in contract_message.fields.iter().zip(&source.fields) {
+        if contract_field.kind == FieldKind::Message {
+            if group.is_some() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            }
+            children.push(lower_message_call(
+                artifact,
+                budget,
+                contract,
+                contract_field,
+                source_field,
+            )?);
+            continue;
+        }
         if contract_field.kind == FieldKind::Bytes {
             if group.is_some() {
                 return Err(plan_error(
@@ -880,7 +1101,13 @@ impl ProfilePlan {
                 normalized.to_string(),
             )
         })?;
-        let node = lower_sequence(&artifact, contract.budget, contract_message, source)?;
+        let node = lower_sequence(
+            &artifact,
+            contract.budget,
+            &contract,
+            contract_message,
+            source,
+        )?;
         let ir = CheckedIr {
             root: CheckedMessage {
                 message: contract_message.id,
@@ -988,6 +1215,10 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
         CheckedNode::AtomicGroup { members, .. } => (members.len() as u64, 0),
         CheckedNode::Octets(_) => (1, 0),
         CheckedNode::PrefixedOctets(_) => (1, 0),
+        CheckedNode::MessageCall { body, .. } => {
+            let (uses, edges) = count_ir(body);
+            (uses + 1, edges + 1)
+        }
         CheckedNode::Sequence {
             children,
             tail: _,
@@ -1028,6 +1259,22 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::PrefixedOctets(spec) => {
             let id = NodeId(nodes.len() as u32);
             nodes.push(PlanNode::PrefixedOctets(spec.clone()));
+            id
+        }
+        CheckedNode::MessageCall {
+            message,
+            full_name,
+            region_bits,
+            body,
+        } => {
+            let body = emit_plan(body, nodes);
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::MessageCall {
+                message: *message,
+                full_name: full_name.clone(),
+                region_bits: *region_bits,
+                body,
+            });
             id
         }
         CheckedNode::Sequence { children, tail, .. } => {

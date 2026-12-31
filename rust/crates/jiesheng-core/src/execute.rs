@@ -135,6 +135,7 @@ fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'
             .unwrap_or_else(|| root_site(plan, event)),
         PlanNode::Octets(spec) => named_site(plan, &spec.name, event),
         PlanNode::PrefixedOctets(spec) => named_site(plan, &spec.name, event),
+        PlanNode::MessageCall { full_name, .. } => named_site(plan, full_name, event),
         PlanNode::Sequence { .. } => root_site(plan, event),
     }
 }
@@ -211,6 +212,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             .max_octets
             .checked_mul(8)
             .and_then(|bits| spec.prefix_bits.checked_add(bits)),
+        PlanNode::MessageCall { region_bits, .. } => Some(*region_bits),
         PlanNode::Sequence { children, .. } => {
             let mut total = 0u64;
             for child in children {
@@ -236,11 +238,40 @@ fn decode_node<'p, 'root>(
     plan: &'p ProfilePlan,
     node: NodeId,
     call: &mut CallState<'root, 'p>,
-    frame: &crate::wire::Frame<'root>,
+    frame: &mut crate::wire::Frame<'root>,
     event: &mut u64,
     fields: &mut FieldMap,
 ) -> Result<(), ExecError> {
     match &plan.nodes[node.0 as usize] {
+        PlanNode::MessageCall {
+            full_name,
+            region_bits,
+            body,
+            ..
+        } => {
+            let site = named_site(plan, full_name, next_event(event));
+            let start = call.cursor_pos();
+            let end = start
+                .0
+                .checked_add(*region_bits)
+                .ok_or_else(|| fail(call, &site, Code::ArithmeticOverflow, Some(start)))?;
+            let Ok(region) = Region::new(start, BitPos(end)) else {
+                return Err(fail(call, &site, Code::InvalidSource, Some(start)));
+            };
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let call_site = named_site(plan, full_name, next_event(event));
+            call.with_child_exec(
+                frame,
+                region,
+                call_site,
+                |state, child_frame| decode_node(plan, *body, state, child_frame, event, fields),
+                |diagnostic, budget| exec_error(diagnostic, budget),
+            )?;
+            Ok(())
+        }
         PlanNode::Primitive(spec) => {
             let site = field_site(plan, spec, next_event(event));
             let raw = match call.read_bits(frame, site, spec.width) {
@@ -377,13 +408,73 @@ fn encode_node<'p, 'root>(
     plan: &'p ProfilePlan,
     node: NodeId,
     call: &mut CallState<'root, 'p>,
-    frame: &crate::wire::Frame<'root>,
+    frame: &mut crate::wire::Frame<'root>,
     event: &mut u64,
     offset: &mut u64,
     values: &BTreeMap<FieldId, Value>,
     consumed: &mut BTreeSet<FieldId>,
 ) -> Result<(), ExecError> {
     match &plan.nodes[node.0 as usize] {
+        PlanNode::MessageCall {
+            full_name,
+            region_bits,
+            body,
+            ..
+        } => {
+            let site = named_site(plan, full_name, next_event(event));
+            let start = *offset;
+            let end = start.checked_add(*region_bits).ok_or_else(|| {
+                fail(
+                    call,
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(BitOffset(start)),
+                )
+            })?;
+            let Ok(region) = Region::new(BitPos(start), BitPos(end)) else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidSource,
+                    Some(BitOffset(start)),
+                ));
+            };
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let call_site = named_site(plan, full_name, next_event(event));
+            call.with_child_exec(
+                frame,
+                region,
+                call_site,
+                |state, child_frame| {
+                    let mut local = 0u64;
+                    encode_node(
+                        plan,
+                        *body,
+                        state,
+                        child_frame,
+                        event,
+                        &mut local,
+                        values,
+                        consumed,
+                    )?;
+                    if local != *region_bits {
+                        return Err(fail(
+                            state,
+                            &call_site,
+                            Code::InternalInvariantViolation,
+                            Some(BitOffset(start)),
+                        ));
+                    }
+                    Ok(())
+                },
+                |diagnostic, budget| exec_error(diagnostic, budget),
+            )?;
+            *offset = end;
+            Ok(())
+        }
         PlanNode::Primitive(spec) => {
             let site = field_site(plan, spec, next_event(event));
             let Some(value) = values.get(&spec.field) else {

@@ -1942,3 +1942,88 @@ fn c3_prefix_octets_reads_length_then_payload_and_resumes() {
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
     assert_eq!(error.budget.usage().get(Dimension::OutputOctetsWritten), 0);
 }
+
+fn nested_source() -> &'static str {
+    r#"syntax = "proto3";
+package pn;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pn.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 header = 1 [(codec.BITS) = 8];
+  Inner inner = 2 [(codec.FRAME) = { FIXED: 16 UNIT: BITS }];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 a = 1 [(codec.BITS) = 8];
+  uint32 b = 2 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn fixed_nested_message_call_has_its_own_frame_and_returns_to_parent() {
+    let (bytes, plan) = authoring_plan(nested_source());
+    let outer = plan.contract.message("pn.Outer").unwrap();
+    let inner = plan.contract.message("pn.Inner").unwrap();
+    let (header, child_field) = (outer.fields[0].id, outer.fields[1].id);
+    let (a, b) = (inner.fields[0].id, inner.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAB, 0x12, 0x34], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(header),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAB
+        }))
+    );
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x12
+        }))
+    );
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x34
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 36);
+    assert_eq!(
+        decoded.budget.usage().get(Dimension::InputOctetsConsumed),
+        3
+    );
+    assert_eq!(
+        decoded
+            .budget
+            .usage()
+            .get(Dimension::CumulativeAllocatedBytes),
+        4_224 + 128
+    );
+    assert_eq!(decoded.budget.live().get(Dimension::PeakLiveBytes), 0);
+    assert_eq!(
+        decoded.budget.high_water().get(Dimension::PeakLiveBytes),
+        4_352
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(header, Value::uint(8, 0xAB).unwrap());
+    input.insert(a, Value::uint(8, 0x12).unwrap());
+    input.insert(b, Value::uint(8, 0x34).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0x12, 0x34]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 36);
+    assert_eq!(
+        encoded.budget.usage().get(Dimension::OutputOctetsWritten),
+        3
+    );
+    assert_eq!(encoded.budget.live().get(Dimension::PeakLiveBytes), 0);
+    let _ = child_field;
+}
