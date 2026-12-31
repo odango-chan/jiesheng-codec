@@ -56,7 +56,7 @@ theorem split_residue (n m : Nat) :
 
 theorem be_digits (w n : Nat) : be (valueBitsMSB w n) = n % (2 ^ w) := by
   induction w with
-  | zero => simp [valueBitsMSB, be]
+  | zero => exact (Nat.mod_one n).symm
   | succ w ih =>
     rw [valueBitsMSB, be, digits_size, ih, Nat.pow_succ, split_residue]
     have h := Nat.mod_lt (n / 2 ^ w) (by decide : 0 < 2)
