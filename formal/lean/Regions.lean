@@ -50,7 +50,7 @@ theorem send_exact (p prior inc unit limit cap reserve m : Nat) (ws : List Nat)
       inc + ws.sum = m * unit ∧ (claim = none ∨ claim = some m) := by
   by_cases h : measure inc ws.sum unit = some m
   · have hm := (measure_exact _ _ _ _ hu).mp h
-    simp only [send, h, Option.bind_some]
+    simp only [send, h, Option.some_bind]
     constructor
     · split
       · rename_i ok
@@ -68,7 +68,7 @@ theorem send_exact (p prior inc unit limit cap reserve m : Nat) (ws : List Nat)
       have ne : n ≠ m := by
         intro eq
         exact h (eq ▸ e)
-      simp only [send, e, Option.bind_some]
+      simp only [send, e, Option.some_bind]
       split <;> simp [ne, hm]
 
 theorem selected_handoff (p prior inc unit limit cap reserve m : Nat) (ws : List Nat)

@@ -6,8 +6,10 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets"]
-REQUIRED = {"Octets.put_agrees", "Octets.get_agrees", "Octets.unaligned_controls",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences"]
+REQUIRED = {"Sequences.scope_ok", "Sequences.first_failure", "Sequences.rollback", "Sequences.scope_controls",
+            "OptionGroups.binding_exact", "OptionGroups.meaning_exact", "OptionGroups.grouping_controls",
+            "Octets.put_agrees", "Octets.get_agrees", "Octets.unaligned_controls",
             "Regions.selected_handoff", "Regions.short_split", "Regions.directional_controls",
             "Primitive.write_spec", "Primitive.write_after_read", "Primitive.signed_controls",
             "SourceDecl.resolve_source", "SourceDecl.no_cycle", "SourceDecl.scope_controls",
@@ -80,6 +82,7 @@ def check():
     names = []
     with tempfile.TemporaryDirectory() as temp:
         env = dict(os.environ, LEAN_PATH=temp)
+        failures = []
         for module in MODULES:
             path = ROOT / (module + ".lean")
             source = path.read_text(encoding="utf-8")
@@ -91,8 +94,12 @@ def check():
             if not found or len(found) != len(re.findall(r"\btheorem\b", source)):
                 raise SystemExit("Use one named theorem per declaration in " + module)
             names.extend(ns + "." + name for name in found)
-            subprocess.run(["lean", "-DwarningAsError=true", "-o", str(Path(temp) / (module + ".olean")), path.name],
-                           cwd=ROOT, env=env, check=True)
+            build = subprocess.run(["lean", "-DwarningAsError=true", "-o", str(Path(temp) / (module + ".olean")), path.name],
+                           cwd=ROOT, env=env)
+            if build.returncode:
+                failures.append(module)
+        if failures:
+            raise SystemExit(f"Failed Lean modules: {failures}")
         if REQUIRED - set(names) or len(set(names)) != len(names):
             raise SystemExit("Missing required or duplicate theorem")
         check_environment(temp, env, names)
