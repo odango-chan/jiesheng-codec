@@ -1,8 +1,5 @@
 name: Language V1 Lean
 on:
-  push:
-    branches: ['proof/**']
-    paths: ['formal/lean/**', '.github/workflows/language-lean.yml', 'docs/engineering/verification/**']
   pull_request:
     branches: [dev]
     paths: ['formal/lean/**', '.github/workflows/language-lean.yml', 'docs/engineering/verification/**', 'docs/engineering/language/**']
@@ -13,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Install pinned Lean release

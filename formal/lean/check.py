@@ -6,8 +6,9 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse"]
-REQUIRED = {"PlacementProof.segment_has_unique_owner"}
+MODULES = ["NasReuse", "Declarations"]
+REQUIRED = {"PlacementProof.segment_has_unique_owner",
+            "Declarations.interpretation_unique", "Declarations.path_unique"}
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
 
@@ -39,7 +40,6 @@ def check():
             raise SystemExit("Missing required or duplicate theorem")
         audit = Path(temp) / "Audit.lean"
         audit.write_text("".join(f"import {m}\n" for m in MODULES)
-                         + "set_option pp.width 10000\n"
                          + "".join(f"#print axioms {name}\n" for name in names), encoding="utf-8")
         result = subprocess.run(["lean", audit.name], cwd=temp, env=env,
                                 text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
