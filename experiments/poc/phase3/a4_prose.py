@@ -1,0 +1,204 @@
+"""A4 delta for open TS lengths and selected direction/recovery obligations."""
+from collections import Counter
+
+# TS 24.501 V19.6.2 clause, IE, number of open rows, LI octets, minimum
+# *total* length in the tagged IE clause, explicit numeric maximum if given.
+# A dash leaves the bound to the occurrence, reference or content rules.
+# NetworkName and SupportedCodecList use 24.008 §§10.5.3.5a / 10.5.4.32.
+OPEN = """
+3.10 Abba 3 1 4 257
+3.107 Aun3DeviceSecurityKey 1 1 36 -
+3.18A CagInformationList 5 2 3 -
+3.86 ExtendedCagInformationList 5 2 3 -
+3.35 NetworkName 2 1 3 -
+3.83 ListOfPlmnsToBeUsedInDisasterCondition 2 1 2 -
+3.68 UeRadioCapabilityId 3 1 - -
+2.1 AdditionalInformation 3 1 3 -
+3.33 NasMessageContainer 5 2 - -
+3.4 FiveGsMobileIdentity 4 2 4 -
+4.36 N3qai 2 2 9 65538
+4.39 ProtocolDescription 2 2 6 -
+4.38 UrspRuleEnforcementReports 2 1 4 -
+4.37 Non3gppDelayBudget 1 2 8 65538
+4.41 Non3gppDeviceInformation 1 2 7 -
+3.18C CipheringKeyData 1 2 34 2675
+3.51 SorTransparentContainer 1 2 20 -
+3.93 N3iwfIdentifier 1 1 7 -
+3.94 TnanInformation 1 1 3 -
+3.24 EpsNasMessageContainer 1 2 - -
+3.51A SupportedCodecList 1 1 5 -
+"""
+
+
+def open_lengths(a):
+    rows = [r for r in a.prior("schema-fields-v8.csv") if r["table_check"] == "OPEN_MAX"]
+    expected = {}
+    for line in OPEN.strip().splitlines():
+        clause, name, count, width, lo, hi = line.split()
+        expected[name] = ("9.11."+clause, int(count), int(width), lo, hi)
+    assert len(expected) == 21 and len(rows) == 47
+    assert Counter(r["type"] for r in rows) == {name: row[1] for name, row in expected.items()}
+    wider, narrower, higher, limits = set(), set(), set(), {}
+    widths = Counter()
+    for r in rows:
+        path = r["field_path"]
+        m, f = path.split(".")
+        x = a.fact(m, f)
+        ie = a.ies[a.field(m, f).type_name]
+        clause, _, width, lo, hi = expected[r["type"]]
+        assert clause == ie.clause == r["ts_type_clause"] and x.length_indicator == width
+        assert x.value_max_octets == (1 << (8*width))-1
+        widths[width] += 1
+        if lo != "-":
+            minimum = int(lo)-1-width
+            if minimum > x.value_min_octets:
+                narrower.add(path)
+            if minimum < x.value_min_octets:
+                higher.add(path)
+        if hi != "-":
+            limits[path] = int(hi)-1-width
+            if limits[path] < x.value_max_octets:
+                wider.add(path)
+    assert widths == {1: 19, 2: 28} and len(limits) == 7
+    assert narrower == {"PduSessionModificationRequest.non_3gpp_delay_budget"}
+    assert higher == {"DeregistrationRequestUeOriginating.five_gs_mobile_identity",
+                      "RegistrationRequest.five_gs_mobile_identity", "SecurityModeComplete.non_imeisv_pei"}
+    assert wider == {"RegistrationAccept.ciphering_key_data"}
+    assert limits[next(iter(wider))] == 2672
+    print("A4 open lengths: 47 uses / 21 IE clauses, 19 short and 28 extended,",
+          "7 explicit numeric maxima, 1 tighter, 1 lower-bound conflict and 3 narrower uses")
+
+
+def selected(a):
+    # Reconnect #28's P09 counterexample to the current SEND declaration.
+    m = "PduSessionEstablishmentRequest"
+    k = "suggested_interface_identifier"
+    use = a.fact(m, k)
+    successor = a.fact(m, "service_level_aa_container")
+    assert (use.iei, use.value_min_octets, use.value_max_octets) == (41, 9, 9)
+    assert (successor.iei, successor.encoding_order) == (114, use.encoding_order+1)
+    row, = a.field(m, k).options.Extensions[a.rc.SEND]
+    assert (row.selector, row.code, list(row.present), list(row.absent), row.clear) == (
+        "pdu_session_type_value", 2, ["pdu_address_ipv6"], ["smf_ipv6_link_local_address"], "si6lla")
+    flag = a.fact("PduAddress", row.clear)
+    assert (flag.bit_octet, flag.bit_msb, flag.bit_width) == (1, 4, 1)
+    for h in (2, 10):
+        wire = bytes([use.iei, 9, h])+bytes(range(1, 9))+bytes.fromhex("720001a1")
+        assert (wire[2] & 7) == row.code
+        assert (wire[2] & (1 << (flag.bit_msb-1)) == 0) == (h == 2)
+        assert wire[2+wire[1]] == successor.iei
+    # No inversion of the SEND row into a receive recovery rule.
+    assert not a.field("PduSessionEstablishmentAccept", "pdu_address").options.Extensions[a.rc.SEND]
+
+    # §9.11.3.94. One flag octet, an optional TNGF size/value and an SSID
+    # size/value. The explicit 32-octet maximum survives external delegation.
+    length = a.fact("TnanInformation", "ssid_length")
+    assert length.value_max == 32 and length.value_source == "derived"
+    assert a.rules[a.fact("TnanInformation", "ssid").delegation_rule_id].delegated.boundary_known
+    limit = a.fact("RegistrationReject", "tnan_information").value_max_octets
+    assert limit == 255
+    for tngf, ssid, fits in [(0, 33, False), (220, 32, True), (221, 32, False)]:
+        assert (ssid <= length.value_max and 3+tngf+ssid <= limit) == fits
+    # §9.11.3.83. Do not silently round a partial PLMN down.
+    key = a.fact("ListOfPlmnsToBeUsedInDisasterCondition", "plmn_ids").element_layout_rule_id
+    layout = a.rules[key].element_layout
+    assert layout.element_message.endswith(".PlmnIdentity")
+    bits = sum(a.fact("PlmnIdentity", s.field).bit_width for s in layout.steps if s.field)
+    assert bits == 24
+    for owner, name in a.uses("ListOfPlmnsToBeUsedInDisasterCondition"):
+        maximum = a.fact(owner, name).value_max_octets
+        assert [n for n in range(maximum+1) if (8*n) % bits == 0] == list(range(0, 256, 3))
+    # §9.11.3.107. Reuse the key content's bounds without assuming that
+    # every length is valid in the delegated domain.
+    n = a.fact("Aun3DeviceSecurityKey", "length_of_key_content")
+    assert (n.value_min, n.value_max, n.bit_width) == (32, 253, 8)
+    assert (n.value_min+2, n.value_max+2) == (34, 255)
+    print("A4 selected: P09 flag and AA successor, TNAN joint limit, PLMN stride, AUN3 nested width")
+
+
+def conflicts(a):
+    # Explicit conflict IDs remain on the generated types. A structural
+    # projection must not erase these or silently enforce a SEND policy on RX.
+    def checked(m, f, tag, conflict):
+        use = a.fact(m, f)
+        ie = a.ies[a.field(m, f).type_name]
+        assert (use.iei, use.length_indicator, use.presence) == (tag, 2, 2)
+        assert a.rules[use.condition_rule_id].readiness == a.rc.NAS_RULE_READINESS_SEMANTIC_ONLY
+        assert conflict in {c.id for c in ie.spec_conflicts if c.validator_treatment == 2}
+        return use
+
+    dl = checked("RegistrationAccept", "ciphering_key_data", 116, "C-9.11.3.18C-CIPHERING-KEY-DATA-MAX-LENGTH")
+    ul = checked("PduSessionModificationRequest", "non_3gpp_delay_budget", 115,
+                 "C-NON-3GPP-DELAY-BUDGET-MIN-LENGTH")
+    assert (dl.value_min_octets, ul.value_min_octets) == (31, 3)
+    assert a.fact("CipheringDataSet", "c0_length").bit_octet == 19
+    assert a.fact("CipheringDataSet", "length_of_tais_list").value_max == 112
+    # Measured lengths of independently delimited sets, not raw key data.
+    # A complete 17th is evidence of excess. Never infer it from one stray byte.
+    def bound(lengths, available, receive):
+        n = sum(lengths)
+        if n > available or n > dl.value_max_octets or n < dl.value_min_octets:
+            return None
+        if n > 2672:
+            return "REVIEW" if receive else None
+            return None
+        if not receive and len(lengths) > 16:
+            return None
+        return min(len(lengths), 16), n+3
+
+    assert bound([167]*16, 2672, False) == (16, 2675)
+    assert bound([167]*15+[168], 2673, False) is None
+    assert bound([167]*15+[168], 2673, True) == "REVIEW"
+    assert bound([31]*17, 527, False) is None
+    assert bound([31]*17, 527, True) == (16, 530)
+    assert bound([31]*17, 526, True) is None
+    # Only compare structural extent against the conservative transmit subset.
+    # A single unflagged delay entry is 3. A QFI count and one QFI make 5.
+    for n, send in [(3, False), (4, False), (5, True)]:
+        assert ul.value_min_octets <= n <= ul.value_max_octets
+        assert (n+1+ul.length_indicator >= 8) == send
+
+    next_ie = a.fact("RegistrationAccept", "cag_information_list")
+    assert (next_ie.iei, next_ie.value_min_octets, next_ie.encoding_order) == (117, 0, dl.encoding_order+1)
+    assert not any(x.iei == 70 or any(y.iei == 70 for y in x.alternate_iei)
+                   for d in a.messages["RegistrationAccept"].field if (x := a.fact("RegistrationAccept", d.name)))
+    # §§7.6.1, 7.6.3, 7.7.1: bounded local omission, first occurrence
+    # and an unknown non-comprehension-required IE. No value-domain claim.
+    def observe(buf):
+        pos, seen, events = 0, set(), []
+        while pos < len(buf):
+            tag = buf[pos]
+            assert tag in (dl.iei, next_ie.iei, 70)
+            width = 1 if tag == 70 else 2
+            start = pos+1+width
+            end = start+int.from_bytes(buf[pos+1:start], "big")
+            if end > len(buf):
+                return None
+            if tag == 70:
+                action = "IGNORE"
+            elif tag in seen:
+                action = "DUPLICATE"
+            elif tag == dl.iei and end-start < 30:
+                assert a.recover(dl, end, len(buf), "ENTRY_SHORT") == ("OMIT", end)
+                action = "OMIT"
+            else:
+                action = "BOUND"
+            seen.add(tag)
+            events.append((action, end))
+            pos = end
+        return events
+
+    tail = bytes.fromhex("460174750000")
+    block = bytes.fromhex("74001f")+bytes(31)
+    assert observe(block+block+tail) == [("BOUND", 34), ("DUPLICATE", 68), ("IGNORE", 71), ("BOUND", 74)]
+    assert observe(bytes.fromhex("74000100")+tail) == [("OMIT", 4), ("IGNORE", 7), ("BOUND", 10)]
+    assert observe(block+block+tail[:-1]) is None
+    assert observe(block+bytes.fromhex("460574750000")) is None
+    assert observe(bytes.fromhex("740020")+bytes(31)) is None
+    print("A4 conflicts: 2672/2673, 16/17, delay 3/5, DL 74/46/75, three parent truncations")
+
+
+def run(a):
+    open_lengths(a)
+    selected(a)
+    conflicts(a)
