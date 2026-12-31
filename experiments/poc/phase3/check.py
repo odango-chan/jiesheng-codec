@@ -306,7 +306,19 @@ def verify_new(files, rules, opt):
         assert project(65536, [(key, 65532)]) is None
     assert project(23, [(256, 7), (512, 8)]) == [("intent", 10, 11), ("dialog", 21, 23)]
     assert project(22, [(256, 7), (512, 8)]) is None
-    assert project(11, [(257, 7)]) is None  # outside this witness
+    # NewNAS v0.5 §5.3 class recognition is distinct from subtype permission.
+    # Keep the original four exact arms as the control. Preserve both octets.
+    classes = {1: "intent", 2: "dialog", 3: "service"}
+    classified = {k: classes[k >> 8] for k in range(65536) if k >> 8 in classes}
+    classified[0x1000] = "error"
+    assert all(classified[k] == arm for k, arm in selector.items())
+    missing = classified.keys() - selector.keys()
+    assert len(missing) == 765 and 0x0102 in missing and 0x1001 not in classified
+    for k in missing:
+        assert project(11, [(k, 7)]) is None
+        assert int.from_bytes(bytes([k >> 8, k & 255]), "big") == k
+    assert len(classified) == 769 and len(selector) == 4
+    print("v0.5 class projection: 4 exact v6 bindings, 765 nonzero low-byte cases outside exact arms")
     print("v6 AP structural projections: 4 arms, empty payload and successor, exact end, short, tail, sibling, capacity")
     print("v6 NewNAS", len(fields), "fields", len(uses), "guard targets", len(seen), "rules")
 

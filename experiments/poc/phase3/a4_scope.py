@@ -207,5 +207,186 @@ def aa(a, pairs):
     print("AA: 11 direct and 15 nested origins, forward adjacency, 2 x 8 procedure controls")
 
 
+# Declared restricted SourceContract fragment. An exclusion belongs to one
+# occurrence and an operation, not every reference to the incomplete rule.
+UNKNOWN = "R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT"
+DELAY = "R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT"
+ELEMENT = "R-PACKET-FILTER-COMPONENT-ELEMENT"
+QOS = ("PduSessionEstablishmentAccept.authorized_qos_rules",
+       "PduSessionModificationCommand.authorized_qos_rules",
+       "PduSessionModificationRequest.requested_qos_rules")
+PF = "PduSessionModificationRequest.non_3gpp_delay_budget"
+OPS = ("decode", "encode")
+CUTS = {(p, op): (UNKNOWN, ELEMENT, "unassigned", "type", "value")
+        for p in QOS for op in OPS}
+CUTS.update({(PF, op): (DELAY, DELAY, "packet_filter_present", "qfi-block", "packet-filter-block")
+             for op in OPS})
+
+
+def restricted(a, pairs):
+    rc = a.rc
+    incomplete = {k for k, v in a.rules.items() if v.readiness == rc.NAS_RULE_READINESS_INCOMPLETE}
+    assert incomplete == {UNKNOWN, DELAY}
+    affected = {(p, k) for p, k in pairs if k in incomplete}
+    assert affected == {(p, UNKNOWN) for p in (*QOS, PF)} | {(PF, DELAY)}
+    entries = {p.split(".")[0] for p, _ in affected}
+    assert len(entries) == 3
+    known = {a.fact("PacketFilterComponent", d.name).discriminator
+             for d in a.messages["PacketFilterComponent"].field if d.name != "unknown"}
+    assert len(known) == 25
+    delay = "Non3gppDelayBudgetEntry"
+    pf = a.boolean_guard(delay, "packet_filters", "packet_filter_present")
+    qi = a.boolean_guard(delay, "number_of_qfis", "qfi_present")
+    assert a.fact("UnknownPacketFilterComponent", "value").delegation_rule_id == UNKNOWN
+    assert not a.rules[UNKNOWN].delegated.boundary_known
+    steps = a.rules[DELAY].element_layout.steps
+    assert steps[4].condition_rule_id == a.fact(delay, "packet_filters").condition_rule_id
+    assert steps[4].steps[0].element_layout_rule_id == "R-PACKET-FILTER-LIST-LAYOUT"
+    assert steps[3].condition_rule_id == a.fact(delay, "number_of_qfis").condition_rule_id
+    assert a.fact(delay, "non_3gpp_delay_budget_value").bit_width == 16
+    assert a.fact(delay, "number_of_qfis").bit_width == 8
+
+    def admit(owner, op, mode, declarations):
+        # Checks these two availability obligations only. All references have
+        # already been resolved (including the dominated unknown-value edge).
+        need = {p for p, k in affected if p.split(".")[0] == owner}
+        if mode == "full":
+            return None if need else {}
+        active = {p: v for (p, direction), v in declarations.items()
+                  if direction == op and p.split(".")[0] == owner}
+        if mode != "restricted" or active.keys() != need:
+            return None
+        result = {}
+        for p, (body, layout, selector, after, before) in active.items():
+            if (p, body) not in affected:
+                return None
+            seq = [s.id for s in a.rules[layout].element_layout.steps]
+            if (p, DELAY) in affected:
+                if (layout, body, selector) != (DELAY, DELAY, steps[1].field):
+                    return None
+                if (after, before) != (seq[3], seq[4]):
+                    return None
+                result[p] = ("delay", "flags", "count", "qfi", "pfpi", body)
+            else:
+                if (layout, body, selector) != (ELEMENT, UNKNOWN, "unassigned"):
+                    return None
+                if (after, before) != (seq[0], seq[1]):
+                    return None
+                result[p] = (seq[0], "select", body)
+        return result
+
+    programs = {}
+    for owner in entries:
+        for op in OPS:
+            assert admit(owner, op, "full", CUTS) is None
+            plan = admit(owner, op, "restricted", CUTS)
+            assert plan
+            for p, code in plan.items():
+                programs[p, op] = code
+                rest = CUTS.copy()
+                k = p, op
+                body, layout, sel, after, before = rest.pop(k)
+                assert admit(owner, op, "restricted", rest) is None
+                for bad in [(body, layout, sel, before, "end"), (body, layout, "always", after, before),
+                            (body, layout, sel, "start", after), ("absent", layout, sel, after, before),
+                            CUTS[QOS[0] if p == PF else PF, op]]:
+                    assert admit(owner, op, "restricted", {**rest, k: bad}) is None
+    assert programs.keys() == CUTS.keys()
+    assert admit("AuthenticationRequest", "decode", "full", CUTS) == {}
+
+    # Execute only the projected prefix. Decode reads bytes on demand. Encode
+    # measures supplied members before any write. No operation requests a suffix.
+    def execute(p, op, raw, value, budget):
+        pos = spent = 0
+        staged, history = [], []
+
+        def stop(reason, event):
+            staged.clear()
+            return reason, p, op, event, pos, spent, tuple(history), tuple(staged)
+
+        def charge(event):
+            nonlocal spent
+            if spent == budget:
+                return False
+            spent += 1
+            history.append(event)
+            return True
+
+        n = 0
+        for event in programs[p, op]:
+            if event in ("count", "qfi") and not flags & qi:
+                continue
+            if event in incomplete:
+                if not charge(event):
+                    return stop("Budget", event)
+                return stop("Unsupported", event)
+            for i in range(n if event == "qfi" else 1):
+                if not charge(event):
+                    return stop("Budget", event)
+                if event == "select":
+                    if tag in known:
+                        return stop("Continue", event)
+                    continue
+                if event == "pfpi":
+                    if not flags & pf:
+                        return stop("Continue", event)
+                    continue
+                width = 2 if event == "delay" else 1
+                if op == "decode":
+                    if pos+width > len(raw):
+                        return stop("Short", event)
+                    item = int.from_bytes(raw[pos:pos+width], "big")
+                else:
+                    if event not in value or (event == "qfi" and i >= len(value[event])):
+                        return stop("Missing", event)
+                    item = value[event][i] if event == "qfi" else value[event]
+                    if not 0 <= item < 256**width:
+                        return stop("Invalid", event)
+                pos += width
+                staged.append(item)
+                if event == "flags":
+                    flags = item
+                elif event == "type":
+                    tag = item
+                elif event == "count":
+                    n = item
+        raise AssertionError("fall-through")
+
+    # Independent source traces give the next event and its pre-charge cursor.
+    # Include the final Unsupported charge. Failure never publishes staged data.
+    base = [("delay", 0), ("flags", 2)]
+    q = base + [("count", 3), ("qfi", 4)]
+    cases = [
+        ("fe", {"type": 254}, [("type", 0), ("select", 1), (UNKNOWN, 1)], 1, "Unsupported"),
+        ("01", {"type": 1}, [("type", 0), ("select", 1)], 1, "Continue"),
+        ("", {}, [("type", 0)], 0, "Short"),
+        ("000101", {"delay": 1, "flags": 1}, base+[("pfpi", 3), (DELAY, 3)], 3, "Unsupported"),
+        ("000100", {"delay": 1, "flags": 0}, base+[("pfpi", 3)], 3, "Continue"),
+        ("000103", {"delay": 1, "flags": 3}, base+[("count", 3)], 3, "Short"),
+        ("0001030101", {"delay": 1, "flags": 3, "count": 1, "qfi": [1]},
+         q+[("pfpi", 5), (DELAY, 5)], 5, "Unsupported"),
+        ("0001020101", {"delay": 1, "flags": 2, "count": 1, "qfi": [1]}, q+[("pfpi", 5)], 5, "Continue"),
+        ("0001030201", {"delay": 1, "flags": 3, "count": 2, "qfi": [1]}, q+[("qfi", 5)], 5, "Short")]
+    tests = 0
+    for raw, fields, trace, end, kind in cases:
+        for p in ((PF,) if trace[0][0] == "delay" else QOS):
+            for op in OPS:
+                code = "Missing" if kind == "Short" and op == "encode" else kind
+                for b in range(len(trace)+1):
+                    failure = b < len(trace)
+                    name, at = trace[b if failure else -1]
+                    expected = ("Budget" if failure else code, p, op, name, at if failure else end,
+                                b, tuple(k for k, _ in trace[:b]), ())
+                    assert execute(p, op, bytes.fromhex(raw), fields, b) == expected
+                    if code == "Unsupported":
+                        assert execute(p, op, bytes.fromhex(raw+"fe01"), dict(fields, value=object()), b) == expected
+                    tests += 1
+    assert execute(QOS[0], "encode", None, {"type": 256}, 4)[0] == "Invalid"
+    print("Restricted: 3 Full exclusions per direction, 8 site/operation cuts, 48 load negatives,",
+          tests, "prefix observations plus suffix and invalid-tag controls")
+
+
 def run(a):
-    aa(a, paths(a, rows(a)))
+    pairs = paths(a, rows(a))
+    aa(a, pairs)
+    restricted(a, pairs)
