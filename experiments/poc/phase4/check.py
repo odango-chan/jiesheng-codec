@@ -420,3 +420,66 @@ assert spans(65535, [12, 17, 4, 2, 65500]) == "exact"
 assert spans(65535, [12, 17, 4, 2, 65501]) == "overrun"
 print("Session: 512 MP/final octet pairs, scoped recovery and vendor boundaries OK")
 print("RC1: 4 DescriptorSets, 7 tables, 22 row sites")
+
+# Distinguish bounded receive disposal from an inverse send assertion.
+def bounded_prefix(frame, length, available, known):
+    if length > available:
+        return "overrun"
+    if length < known:
+        return "short"
+    if length > known:
+        return "suffix" if frame.IGNORE_SUFFIX else "tail"
+    return "exact"
+
+
+def association_rx(length, available):
+    row = lookup(u, "association", length)
+    if row.ACTION == c.Row.EMPTY:
+        return "remove"
+    width = opt(update.Association.DESCRIPTOR.fields_by_number[row.MEMBER], c.BITS)
+    assert row.FRAME.LENGTH.REF == "length" and width % 8 == 0
+    return bounded_prefix(row.FRAME, length, available, width // 8)
+
+
+assert [association_rx(n, n) for n in range(6)] == [
+    "remove", "short", "short", "short", "exact", "suffix"]
+assert association_rx(5, 4) == "overrun"
+assert not send_shape(update.Association(length=5, identifier=0))
+assert send_shape(update.Association(length=4, identifier=0))
+assert opt(field(update.Group, "kind"), c.BITS) == 16
+assert lookup(u, "updates", 56).FIRST and lookup(u, "updates", 56).LIMIT == 1
+must, = update.Update.DESCRIPTOR.GetOptions().Extensions[c.CHECK]
+assert must.TEST_EXPR.ARG[0].MATCH.TEST.PRESENT == "pdr"
+assert must.TEST_EXPR.ARG[0].MATCH.CAP == must.TEST_EXPR.ARG[1].U == 1
+# No procedure precedence is inferred from this ordered PB projection.
+batch = update.Update()
+batch.items.add(pdr=3)
+batch.items.add().urr.length = 0
+batch.items.add().qer.CopyFrom(update.Association(length=4, identifier=0))
+batch.items.add().urr.CopyFrom(update.Association(length=4, identifier=11))
+restored = update.Update.FromString(batch.SerializeToString())
+assert [i.WhichOneof("body") for i in restored.items] == ["pdr", "urr", "qer", "urr"]
+assert [i.urr.length for i in restored.items if i.HasField("urr")] == [0, 4]
+assert restored.items[2].qer.HasField("identifier")
+assert spans(26, [6, 4, 8, 8]) == "exact"
+
+for cls, row, cases in (
+    (pdr.LocalFteid, local, {1: 9, 2: 21, 3: 25, 5: 1, 7: 1, 13: 2}),
+    (session.FSeid, lookup(s, "session", 57), {1: 25, 2: 13, 3: 29}),
+):
+    for code, n in cases.items():
+        state = flags(cls, code)
+        assert not rejected(cls, state, False)
+        width = 1 + sum(size for _, size in active_widths(cls, state, False))
+        assert width == n
+        assert bounded_prefix(row.FRAME, n, n, width) == "exact"
+        assert bounded_prefix(row.FRAME, n, n - 1, width) == "overrun"
+        assert bounded_prefix(row.FRAME, n - 1, n, width) == "short"
+        assert bounded_prefix(row.FRAME, n + 1, n + 1, width) == "suffix"
+
+# A framed but incomplete optional item cannot use the check-failure route.
+assert bounded_prefix(local.FRAME, 1, 1, 9) == "short"
+assert receive(p, "pdi", [(21, 1, 1, "short_body"), (20, 1, 1, "")]) == ["short_body"]
+assert receive(p, "pdi", [(21, 5, 5, "family"), (21, 2, 1, "")]) == [
+    "rollback_item", "frame_error"]
+print("Bounded receive, retained L=5 send mismatch, mixed IDs and flag lengths OK")
