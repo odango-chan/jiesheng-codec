@@ -21,8 +21,8 @@ The 7-byte baseline uses the same field ordering as the audit witness `AR-E` in 
 
 | Site | Source line | Active metadata | One-octet IEI | Framing of a 2-octet value |
 |---|---|---|---|---|
-| Authentication Request tag 7 | `nas_5gmm.proto:47` | `M`, LV | none | `02 00 00` |
-| Authentication Result tag 8 | `nas_5gmm.proto:101` | `O`, TLV | `0x38` | `38 02 00 00` |
+| Authentication Request field 7 | `nas_5gmm.proto:47` | `M`, LV | none | `02 00 00` |
+| Authentication Result field 8 | `nas_5gmm.proto:101` | `O`, TLV | `0x38` | `38 02 00 00` |
 | Security Mode Command field 13 | `nas_5gmm.proto:851` | `O`, TLV | `0x38` | `38 02 00 00` |
 
 The shared `Abba.value` bytes are identical in all three. Only the occurrence's outer format, tag and presence change. The check is a contract comparison; it is not a production Encode result.
