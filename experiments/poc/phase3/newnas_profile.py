@@ -2,6 +2,8 @@
 from hashlib import sha256
 from pathlib import Path
 import re
+import os
+import shutil
 import subprocess
 import sys
 
@@ -101,3 +103,13 @@ def build(out):
     # Identical business symbols in the two snapshots require distinct pools.
     subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("newnas_checks.py")),
                     str(folder)], check=True)
+    if "NEWNAS_CANDIDATE" in os.environ:
+        dest = Path(os.environ["NEWNAS_CANDIDATE"])
+        shutil.copytree(folder, dest, ignore=shutil.ignore_patterns("__pycache__"))
+        for name in inputs[1:]:
+            origin, = [p/name for p in roots[1:] if (p/name).is_file()]
+            (dest/name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(origin, dest/name)
+        manifest = [sha256(f.read_bytes()).hexdigest()+"  "+f.relative_to(dest).as_posix()
+                    for f in sorted(dest.rglob("*")) if f.is_file()]
+        (dest/"SHA256SUMS").write_text("\n".join(manifest)+"\n", encoding="ascii")

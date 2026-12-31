@@ -251,3 +251,155 @@ for code, cls in ((225, pb.NewNasUlCooperation), (226, pb.NewNasDlCooperation)):
         assert take(framed, n+1) is None
         assert take(framed, 1) is None
 print("NEWNAS RC1: 512 Message ID cases, 510 capability PB/TLV spans, short parent and 0/256 controls")
+
+
+def directory(code):
+    name = "NewNasUlCooperation" if code == 225 else "NewNasDlCooperation"
+    desc = types[name]
+    meta = desc.options.Extensions[v6.nas_message]
+    assert meta.message_type_code == code
+    out = {}
+    for d in desc.field[4:]:
+        x = d.options.Extensions[v6.nas]
+        rule = rules[x.condition_rule_id].condition
+        b, = [b for b in rule.bindings if b.field.field == d.name and b.field.message == file.package+"."+name]
+        assert b.scope == v6.NAS_CONDITION_SCOPE_BOTH
+        assert b.expression.operand.field.field == "message_id"
+        mid, = b.expression.operand.integer_values
+        assert x.iei not in out and x.repetition == v6.NAS_IE_REPETITION_NOT_REPEATED
+        out[x.iei] = (mid, d.name, x)
+    return out
+
+
+directories = {code: directory(code) for code in (225, 226)}
+
+
+def project(raw):
+    # Bounded plain-message witness only. Stage until the last IE is checked.
+    if len(raw) < 4:
+        return "SHORT", None
+    root = select(plain, int.from_bytes(raw[:4], "big"), 32)
+    if root is None:
+        return "UNSUPPORTED", None
+    code, mid = raw[2:4]
+    cls = getattr(pb, root.split(".")[-1])
+    m = cls(extended_protocol_discriminator=raw[0], message_type=code, message_id=mid)
+    seen, order, pos = set(), 4, 4
+    while pos < len(raw):
+        tag = raw[pos]
+        if tag not in directories[code]:
+            return "UNSUPPORTED", None
+        allowed, field, x = directories[code][tag]
+        if tag in seen:
+            return "DUPLICATE", None
+        if allowed != mid:
+            return "ID", None
+        if x.encoding_order <= order:
+            return "UNSUPPORTED", None
+        seen.add(tag)
+        order = x.encoding_order
+        start = pos+1+x.length_indicator
+        if start > len(raw):
+            return "SHORT", None
+        n = int.from_bytes(raw[pos+1:start], "big")
+        if start+n > len(raw):
+            return "SHORT", None
+        data, pos = raw[start:start+n], start+n
+        if tag != 0x71:
+            if not x.value_min_octets <= n <= x.value_max_octets:
+                return "SIZE", None
+            getattr(m, field).value = data
+            continue
+        items = split_entries(data)
+        if not items:
+            return "ENTRY", None
+        m.ap_container.entries.extend(items)
+    return "OK", cls.FromString(m.SerializeToString())
+
+
+def reframe(msg):
+    code = msg.message_type
+    raw = bytes([msg.extended_protocol_discriminator, msg.security_header_octet, code, msg.message_id])
+    if select(plain, int.from_bytes(raw, "big"), 32) != "."+msg.DESCRIPTOR.full_name:
+        return None
+    for tag, (allowed, field, x) in sorted(directories[code].items(), key=lambda pair: pair[1][2].encoding_order):
+        if not msg.HasField(field):
+            continue
+        if msg.message_id != allowed:
+            return None
+        nested = getattr(msg, field)
+        if tag == 0x71:
+            parts = [measure_entry(obj) for obj in nested.entries]
+            if not parts or None in parts:
+                return None
+            data = b"".join(parts)
+        else:
+            data = nested.value
+            if not x.value_min_octets <= len(data) <= x.value_max_octets:
+                return None
+        if len(data) >= 256**x.length_indicator:
+            return None
+        raw += bytes([tag])+len(data).to_bytes(x.length_indicator, "big")+data
+    return raw
+
+
+def framed(value):
+    return b"\x71"+len(value).to_bytes(2, "big")+value
+
+
+def entry_bytes(key, data):
+    return key.to_bytes(2, "big")+(len(data)+6).to_bytes(2, "big")+bytes.fromhex("010001020000")+data
+
+
+def roundtrip(raw):
+    state, m = project(raw)
+    assert state == "OK" and reframe(m) == raw
+    return m
+
+
+ul, dl = bytes.fromhex("7e00e1"), bytes.fromhex("7e00e2")
+cap = bytes.fromhex("100101")
+os = bytes.fromhex("180101")
+intent = entry_bytes(0x0100, b"hello")
+error = entry_bytes(0x1000, b"OK")
+vectors = [ul+b"\1"+cap+os, ul+b"\2"+framed(intent), dl+b"\2"+framed(error)]
+for raw in vectors:
+    roundtrip(raw)
+# Reverse checks use a second entry, a nonzero subtype, and payload bytes
+# resembling a header. Never resynchronize by scanning inside an entry.
+one = entry_bytes(0x0102, bytes.fromhex("10000006ff"))
+two = entry_bytes(0x02ff, b"\0")
+for prefix in (ul, dl):
+    h, a = prefix+b"\1", prefix+b"\2"
+    for n in range(1, 256):
+        piece = bytes([16, n])+bytes(range(n))
+        roundtrip(h+piece+(os if prefix == ul else b""))
+    assert project(h+b"\x10\x00") == ("SIZE", None)
+    assert project(h+b"\x10\x02\xff") == ("SHORT", None)
+    assert project(h+cap+cap) == ("DUPLICATE", None)
+    assert project(h+framed(one)) == ("ID", None)
+    assert project(a+cap) == ("ID", None)
+    assert project(a+framed(one)*2) == ("DUPLICATE", None)
+    assert project(h+cap+bytes.fromhex("120100")) == ("UNSUPPORTED", None)
+    assert project(prefix+b"\3") == ("UNSUPPORTED", None)
+    assert project(prefix[:2]) == ("SHORT", None)
+    assert project(a+b"\x71\x00") == ("SHORT", None)
+    assert project(a+framed(one)[:-1]) == ("SHORT", None)
+    for invalid in (b"", one+two[:-1], one+b"\0", one+bytes.fromhex("01000005")+bytes(5),
+                    one+entry_bytes(0x1001, b"x"), one+two[:7]+b"\6"+two[8:]):
+        assert project(a+framed(invalid)) == ("ENTRY", None)
+    pair = roundtrip(a+framed(one+two))
+    assert [x.entry_type for x in pair.ap_container.entries] == [258, 767]
+    assert pair.ap_container.entries[0].intent.payload == one[10:]
+    pair.ap_container.entries[0].entry_type = 0x0202
+    assert reframe(pair) is None
+    limit = roundtrip(a+framed(entry_bytes(0x0301, bytes(65525))))
+    limit.ap_container.entries[0].service.payload += b"x"
+    assert reframe(limit) is None
+assert project(ul+b"\1"+os+os) == ("DUPLICATE", None)
+assert project(ul+b"\1"+os+cap) == ("UNSUPPORTED", None)
+assert project(dl+b"\1"+os) == ("UNSUPPORTED", None)
+assert project(ul+b"\1"+bytes.fromhex("18020000")) == ("SIZE", None)
+assert project(bytes.fromhex("7e02e101")) == ("UNSUPPORTED", None)
+print("NEWNAS RC1: 3 v0.5 vectors and 510 complete capability frames, duplicate/unknown/ID/order,"
+      " 2-entry containment, 65525/65526 and no partial publication on error")

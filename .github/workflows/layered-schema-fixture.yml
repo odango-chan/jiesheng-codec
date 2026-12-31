@@ -171,3 +171,11 @@ jobs:
       - run: python -m pip install -r experiments/poc/nas-rc1/requirements.txt
       - run: python -m grpc_tools.protoc --version
       - run: python -B experiments/poc/phase3/check.py ${{ matrix.snapshot }}
+        env:
+          NEWNAS_CANDIDATE: ${{ runner.temp }}/newnas-rc1
+      - uses: actions/upload-artifact@v4
+        if: matrix.snapshot == 'NEWNAS'
+        with:
+          name: newnas-rc1
+          path: ${{ runner.temp }}/newnas-rc1/
+          if-no-files-found: error
