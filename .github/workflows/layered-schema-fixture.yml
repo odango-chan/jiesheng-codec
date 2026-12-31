@@ -4,6 +4,8 @@ on:
     branches: [dev, design/language-v1-rc1, validation/phase3-schema-mapping, design/rc1-review-fixes]
     paths:
       - 'experiments/poc/phase3/**'
+      - 'tests/fixtures/upstream/**'
+      - 'tools/check_examples.py'
       - 'examples/NAS/**'
       - 'examples/NEWNAS/**'
       - 'docs/validation/newnas/**'
@@ -23,6 +25,11 @@ on:
     paths:
       - '.github/workflows/layered-schema-fixture.yml'
       - 'tools/check_docs.py'
+      - 'tools/check_examples.py'
+      - 'examples/**'
+      - 'tests/fixtures/upstream/**'
+      - 'experiments/poc/nas-rc1/**'
+      - 'experiments/poc/phase3/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -161,6 +168,8 @@ jobs:
       - run: python -m grpc_tools.protoc --version
       - run: python -B experiments/poc/nas-rc1/check.py "$RUNNER_TEMP/nas-author"
 
+      - name: Recompile all tracked NAS entries
+        run: python -B tools/check_examples.py NAS "$RUNNER_TEMP/nas-author"
       - name: Compare corrected NAS profile with selected A4 obligations
         env:
           PLAN_EVIDENCE: ${{ runner.temp }}/phase3/NAS-RC1
@@ -202,6 +211,9 @@ jobs:
           PLAN_EVIDENCE: ${{ runner.temp }}/phase3/${{ matrix.snapshot }}
           PHASE3_EVIDENCE: ${{ runner.temp }}/phase3
           NEWNAS_CANDIDATE: ${{ runner.temp }}/newnas-rc1
+      - name: Recompile the tracked NEWNAS profile
+        if: matrix.snapshot == 'NEWNAS'
+        run: python -B tools/check_examples.py NEWNAS "$RUNNER_TEMP/newnas-rc1"
       - uses: actions/upload-artifact@v4
         if: matrix.snapshot == 'NEWNAS'
         with:

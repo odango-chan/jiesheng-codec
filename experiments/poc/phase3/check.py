@@ -34,7 +34,7 @@ def check_missing_import(args, dest):
 
 
 def build(which, out):
-    base = ROOT / "examples" / which
+    base = ROOT / "tests/fixtures/upstream" / which
     src = base / "schema"
     inputs = [OPTIONS, *sorted(p.name for p in src.glob("*.proto"))]
     path = out / "schema.pb"
@@ -149,6 +149,7 @@ def verify_nas(files, rules, opt):
             enum = rule.DESCRIPTOR.fields_by_name[attr].enum_type
             label = enum.values_by_number[getattr(rule, attr)].name
             assert label == "NAS_RULE_" + attr.upper() + "_" + row[attr], (rule.id, label, row[attr])
+    # The survey keys use the original logical path, independent of the checkout location.
     roots = {(m.name + "." + f.name, str(f.number), "examples/NAS/schema/" + file.name):
              f.options.Extensions[opt.nas]
              for file in files.values() for m in file.message_type
