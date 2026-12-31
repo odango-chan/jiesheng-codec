@@ -144,6 +144,7 @@ fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'
             .first()
             .map(|arm| field_site(plan, &arm.spec, event))
             .unwrap_or_else(|| root_site(plan, event)),
+        PlanNode::GuardedScalar { spec, .. } => field_site(plan, spec, event),
         PlanNode::Sequence { .. } => root_site(plan, event),
     }
 }
@@ -240,6 +241,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             .checked_add(*prefix_bits)?
             .checked_add(body.width),
         PlanNode::InlineChoice(spec) => Some(spec.arm_width),
+        PlanNode::GuardedScalar { spec, .. } => Some(spec.width),
         PlanNode::Sequence { children, .. } => {
             let mut total = 0u64;
             for child in children {
@@ -754,6 +756,47 @@ fn decode_node<'p, 'root>(
                 )
             })?;
             fields.insert(arm.spec.field, Presence::Present(value));
+            Ok(())
+        }
+        PlanNode::GuardedScalar { spec, guard } => {
+            let site = field_site(plan, spec, next_event(event));
+            let start = call.cursor_pos();
+            if let Err(diagnostic) = call.charge_steps(site, 2) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let reference = match fields.get(guard.reference) {
+                Some(Presence::Present(Value::UInt { width, value }))
+                    if u64::from(*width) == guard.reference_width =>
+                {
+                    *value
+                }
+                _ => {
+                    return Err(fail(call, &site, Code::InvalidConditionState, Some(start)));
+                }
+            };
+            if reference != guard.expected {
+                return Ok(());
+            }
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let scalar = Scalar {
+                width: spec.width,
+                bytes: spec.byte_order,
+                bits: spec.bit_order,
+            };
+            let raw = match call.read_scalar(frame, site, scalar) {
+                Ok(raw) => raw,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            let value = value_from_raw(spec, raw)
+                .ok_or_else(|| fail(call, &site, Code::InternalInvariantViolation, Some(start)))?;
+            fields.insert(spec.field, Presence::Present(value));
             Ok(())
         }
         PlanNode::Sequence { children, tail } => {
@@ -1616,6 +1659,85 @@ fn encode_node<'p, 'root>(
                     return Err(fail(
                         call,
                         &row_site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(start)),
+                    ));
+                }
+            };
+            Ok(())
+        }
+        PlanNode::GuardedScalar { spec, guard } => {
+            let site = field_site(plan, spec, next_event(event));
+            let start = *offset;
+            if let Err(diagnostic) = call.charge_steps(site, 2) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let reference = match values.get(&guard.reference) {
+                Some(Value::UInt { width, value })
+                    if u64::from(*width) == guard.reference_width =>
+                {
+                    *value
+                }
+                _ => {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(BitOffset(start)),
+                    ));
+                }
+            };
+            let supplied = values.get(&spec.field);
+            if reference != guard.expected {
+                if supplied.is_some() {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(start)),
+                    ));
+                }
+                return Ok(());
+            }
+            let Some(value) = supplied else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::MissingRequiredField,
+                    Some(BitOffset(start)),
+                ));
+            };
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let raw = encode_raw(spec, value).ok_or_else(|| {
+                fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(start)),
+                )
+            })?;
+            let scalar = Scalar {
+                width: spec.width,
+                bytes: spec.byte_order,
+                bits: spec.bit_order,
+            };
+            if let Err(diagnostic) =
+                call.write_scalar(frame, site, frame.relative(start), scalar, raw)
+            {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            consumed.insert(spec.field);
+            *offset = match start.checked_add(spec.width) {
+                Some(end) => end,
+                None => {
+                    return Err(fail(
+                        call,
+                        &site,
                         Code::ArithmeticOverflow,
                         Some(BitOffset(start)),
                     ));

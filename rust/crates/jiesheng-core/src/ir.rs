@@ -56,6 +56,14 @@ pub struct InlineChoiceSpec {
     pub arm_width: u64,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct GuardCondition {
+    pub reference: crate::value::FieldId,
+    pub reference_name: String,
+    pub reference_width: u64,
+    pub expected: u64,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SequenceTail {
     Exact,
@@ -100,6 +108,10 @@ pub enum CheckedNode {
         ignore_suffix: bool,
     },
     InlineChoice(InlineChoiceSpec),
+    GuardedScalar {
+        spec: PrimitiveSpec,
+        guard: GuardCondition,
+    },
     Sequence {
         children: Vec<CheckedNode>,
         tail: SequenceTail,

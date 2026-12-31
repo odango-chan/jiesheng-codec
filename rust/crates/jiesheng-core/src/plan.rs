@@ -12,11 +12,12 @@ use crate::descriptor::{
 };
 use crate::error::{Code, Phase};
 use crate::ir::{
-    CheckedIr, CheckedMessage, CheckedNode, ChoiceArm, InlineChoiceSpec, OctetStringSpec,
-    PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, SequenceTail,
+    CheckedIr, CheckedMessage, CheckedNode, ChoiceArm, GuardCondition, InlineChoiceSpec,
+    OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, SequenceTail,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
@@ -56,6 +57,10 @@ pub enum PlanNode {
         ignore_suffix: bool,
     },
     InlineChoice(InlineChoiceSpec),
+    GuardedScalar {
+        spec: PrimitiveSpec,
+        guard: GuardCondition,
+    },
     Sequence {
         children: Vec<NodeId>,
         tail: SequenceTail,
@@ -240,9 +245,10 @@ fn lower_primitive(
     budget: Budget,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
+    allow_guard: bool,
 ) -> Result<(PrimitiveSpec, Option<u64>), DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
-        || contract_field.proto3_optional
+        || (contract_field.proto3_optional && !allow_guard)
         || contract_field.real_oneof.is_some()
         || contract_field.extendee.is_some()
     {
@@ -286,6 +292,7 @@ fn lower_primitive(
     let mut lsb_first = false;
     for option in &source.options.decoded {
         match option_suffix(&option.extension) {
+            "WHEN" if allow_guard => {}
             "BITS" => {
                 if let DecodedValue::Uint32(value) = option.value {
                     width = Some(u64::from(value));
@@ -714,6 +721,7 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
         } => prefix_bits.checked_add(*region_bits),
         CheckedNode::SpanAssert { .. } | CheckedNode::ScalarSpanAssert { .. } => None,
         CheckedNode::InlineChoice(spec) => Some(spec.arm_width),
+        CheckedNode::GuardedScalar { .. } => None,
         CheckedNode::Sequence { children, .. } => {
             let mut total = 0u64;
             for child in children {
@@ -1466,6 +1474,171 @@ fn lower_inline_choice(
     }))
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum GuardArg {
+    Reference(String),
+    Constant(u64),
+}
+
+fn parse_guard_arg(value: &DecodedValue) -> Option<GuardArg> {
+    let DecodedValue::Message { fields, .. } = value else {
+        return None;
+    };
+    if fields.len() != 1 {
+        return None;
+    }
+    match fields[0].name.as_str() {
+        "REF" => match &fields[0].value {
+            DecodedValue::String(reference) => Some(GuardArg::Reference(reference.clone())),
+            _ => None,
+        },
+        "U" => match fields[0].value {
+            DecodedValue::Uint64(constant) => Some(GuardArg::Constant(constant)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn parse_guard_expr(value: &DecodedValue) -> Option<(String, u64)> {
+    let DecodedValue::Message { fields, .. } = value else {
+        return None;
+    };
+    let mut args = Vec::new();
+    for field in fields {
+        match field.name.as_str() {
+            "OP" => match &field.value {
+                DecodedValue::Enum { number, name, .. }
+                    if *number == 0 || name.as_deref() == Some("EQ") => {}
+                _ => return None,
+            },
+            "ARG" => args.push(parse_guard_arg(&field.value)?),
+            _ => return None,
+        }
+    }
+    if args.len() != 2 {
+        return None;
+    }
+    match (&args[0], &args[1]) {
+        (GuardArg::Reference(reference), GuardArg::Constant(constant)) => {
+            Some((reference.clone(), *constant))
+        }
+        (GuardArg::Constant(constant), GuardArg::Reference(reference)) => {
+            Some((reference.clone(), *constant))
+        }
+        _ => None,
+    }
+}
+
+fn short_field_name(name: &str) -> &str {
+    name.rsplit('.').next().unwrap_or(name)
+}
+
+fn lower_guard(
+    artifact: &str,
+    budget: Budget,
+    contract_field: &ContractField,
+    source: &crate::descriptor::FieldDescriptor,
+    scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+) -> Result<Option<GuardCondition>, DescriptorError> {
+    let mut when = None;
+    for option in &source.options.decoded {
+        if option_suffix(&option.extension) == "WHEN" {
+            if when.is_some() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            when = Some(option);
+        }
+    }
+    let Some(option) = when else {
+        return Ok(None);
+    };
+    let DecodedValue::Message { fields, .. } = &option.value else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            contract_field.full_name.clone(),
+        ));
+    };
+    let mut send = None;
+    let mut receive = None;
+    for field in fields {
+        match field.name.as_str() {
+            "SEND" => send = Some(parse_guard_expr(&field.value)),
+            "RECEIVE" => receive = Some(parse_guard_expr(&field.value)),
+            _ => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("{}.WHEN.{}", contract_field.full_name, field.name),
+                ));
+            }
+        }
+    }
+    let (Some(Some(send)), Some(Some(receive))) = (send, receive) else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.WHEN", contract_field.full_name),
+        ));
+    };
+    if send != receive {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.WHEN", contract_field.full_name),
+        ));
+    }
+    let (reference, expected) = send;
+    let Some(spec) = scalar_fields.get(&reference) else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.WHEN", contract_field.full_name),
+        ));
+    };
+    if spec.primitive != PrimitiveType::Unsigned {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.WHEN", contract_field.full_name),
+        ));
+    }
+    if spec.width < 64 && expected >= (1u64 << spec.width) {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            format!("{}.WHEN", contract_field.full_name),
+        ));
+    }
+    Ok(Some(GuardCondition {
+        reference: spec.field,
+        reference_name: reference,
+        reference_width: spec.width,
+        expected,
+    }))
+}
+
 fn lower_sequence(
     artifact: &str,
     budget: Budget,
@@ -1520,6 +1693,7 @@ fn lower_sequence(
         ));
     }
     let mut children = Vec::new();
+    let mut scalar_fields: BTreeMap<String, PrimitiveSpec> = BTreeMap::new();
     let mut group: Option<(Vec<PrimitiveSpec>, u64, u64)> = None;
     let mut field_index = 0usize;
     while field_index < contract_message.fields.len() {
@@ -1562,6 +1736,37 @@ fn lower_sequence(
                 &members,
             )?);
             field_index += members.len();
+            continue;
+        }
+        if let Some(guard) = lower_guard(
+            artifact,
+            budget,
+            contract_field,
+            source_field,
+            &scalar_fields,
+        )? {
+            if group.is_some() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            }
+            let (spec, group_bits) =
+                lower_primitive(artifact, budget, contract_field, source_field, true)?;
+            if group_bits.is_some() || spec.primitive != PrimitiveType::Unsigned {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            children.push(CheckedNode::GuardedScalar { spec, guard });
+            field_index += 1;
             continue;
         }
         if let Some(target) = derive_measure_octets(source_field) {
@@ -1686,7 +1891,8 @@ fn lower_sequence(
             field_index += 1;
             continue;
         }
-        let (spec, group_bits) = lower_primitive(artifact, budget, contract_field, source_field)?;
+        let (spec, group_bits) =
+            lower_primitive(artifact, budget, contract_field, source_field, false)?;
         if let Some((members, total, target)) = group.as_mut() {
             if group_bits.is_some()
                 || spec.byte_order != ByteOrder::Big
@@ -1722,6 +1928,10 @@ fn lower_sequence(
             members.push(spec);
             if *total == *target {
                 let completed = group.take().expect("group is present");
+                for member in &completed.0 {
+                    scalar_fields
+                        .insert(short_field_name(&member.name).to_string(), member.clone());
+                }
                 children.push(CheckedNode::AtomicGroup {
                     members: completed.0,
                     width: completed.2,
@@ -1738,6 +1948,7 @@ fn lower_sequence(
                 ));
             }
             if spec.width == target {
+                scalar_fields.insert(short_field_name(&spec.name).to_string(), spec.clone());
                 children.push(CheckedNode::AtomicGroup {
                     members: vec![spec],
                     width: target,
@@ -1754,6 +1965,7 @@ fn lower_sequence(
                 ));
             }
         } else {
+            scalar_fields.insert(short_field_name(&spec.name).to_string(), spec.clone());
             children.push(CheckedNode::Primitive(spec));
         }
         field_index += 1;
@@ -2032,6 +2244,7 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
         }
         CheckedNode::SpanAssert { .. } | CheckedNode::ScalarSpanAssert { .. } => (2, 0),
         CheckedNode::InlineChoice(spec) => (spec.arms.len() as u64, 0),
+        CheckedNode::GuardedScalar { .. } => (2, 0),
         CheckedNode::Sequence {
             children,
             tail: _,
@@ -2136,6 +2349,14 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::InlineChoice(spec) => {
             let id = NodeId(nodes.len() as u32);
             nodes.push(PlanNode::InlineChoice(spec.clone()));
+            id
+        }
+        CheckedNode::GuardedScalar { spec, guard } => {
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::GuardedScalar {
+                spec: spec.clone(),
+                guard: guard.clone(),
+            });
             id
         }
         CheckedNode::Sequence { children, tail, .. } => {

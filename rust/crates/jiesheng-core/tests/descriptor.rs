@@ -2778,3 +2778,165 @@ fn c4_inline_choice_rejects_unsupported_shapes_at_load() {
         assert_eq!(error.code, expected);
     }
 }
+
+fn guarded_scalar_source() -> String {
+    r#"syntax = "proto3";
+package pgd;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pgd.Guarded" };
+message Guarded {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 1 [(codec.BITS) = 3, (codec.LAYOUT).GROUP_BITS = 8];
+  uint32 flags = 2 [(codec.BITS) = 5];
+  optional uint32 extra = 3 [(codec.BITS) = 8, (codec.WHEN) = { SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } } RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } } }];
+  uint32 tail = 4 [(codec.BITS) = 8];
+}
+"#
+    .to_string()
+}
+
+#[test]
+fn c5_direct_guard_controls_presence_without_consuming_when_false() {
+    let source = guarded_scalar_source();
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pgd.Guarded").unwrap();
+    let (kind, flags, extra, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(extra), None);
+    assert_eq!(
+        fields.get(flags),
+        Some(&Presence::Present(Value::UInt { width: 5, value: 1 }))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x42
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 27);
+
+    let decoded = decode_plan(&plan, &[0x23, 0x00, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(kind),
+        Some(&Presence::Present(Value::UInt { width: 3, value: 1 }))
+    );
+    assert_eq!(
+        fields.get(flags),
+        Some(&Presence::Present(Value::UInt { width: 5, value: 3 }))
+    );
+    assert_eq!(
+        fields.get(extra),
+        Some(&Presence::Present(Value::UInt { width: 8, value: 0 }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 36);
+
+    let mut absent = EncodeInput::new();
+    absent.insert(kind, Value::uint(3, 0).unwrap());
+    absent.insert(flags, Value::uint(5, 1).unwrap());
+    absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 27);
+
+    let mut explicit_zero = EncodeInput::new();
+    explicit_zero.insert(kind, Value::uint(3, 1).unwrap());
+    explicit_zero.insert(flags, Value::uint(5, 3).unwrap());
+    explicit_zero.insert(extra, Value::uint(8, 0).unwrap());
+    explicit_zero.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &explicit_zero, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x23, 0x00, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 36);
+}
+
+#[test]
+fn c5_direct_guard_rejects_wrong_supply_and_truncation() {
+    let source = guarded_scalar_source();
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pgd.Guarded").unwrap();
+    let (kind, flags, extra, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let mut forbidden = EncodeInput::new();
+    forbidden.insert(kind, Value::uint(3, 0).unwrap());
+    forbidden.insert(flags, Value::uint(5, 1).unwrap());
+    forbidden.insert(extra, Value::uint(8, 0).unwrap());
+    forbidden.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &forbidden, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
+
+    let mut missing = EncodeInput::new();
+    missing.insert(kind, Value::uint(3, 1).unwrap());
+    missing.insert(flags, Value::uint(5, 3).unwrap());
+    missing.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &missing, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
+
+    let error = decode_plan(&plan, &[0x23], limits).unwrap_err();
+    assert_eq!(error.code, Code::TruncatedInput);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+}
+
+#[test]
+fn c5_direct_guard_rejects_unsupported_conditions_at_load() {
+    let base = guarded_scalar_source();
+    let receive = "RECEIVE: { OP: EQ ARG: { REF: \"flags\" } ARG: { U: 3 } }";
+    let cases = [
+        (
+            base.replace(
+                receive,
+                "RECEIVE: { OP: EQ ARG: { REF: \"flags\" } ARG: { U: 4 } }",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("OP: EQ", "OP: LT"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("REF: \"flags\"", "REF: \"tail\""),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(receive, ""),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}
