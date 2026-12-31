@@ -1,9 +1,6 @@
 """Prefix equivalence for projected traces. No production cost calibration."""
 from collections import Counter
 from itertools import product
-import json
-import os
-from pathlib import Path
 
 
 def event(site, action, *, read=0, write=0, depth=0, repeats=0, steps=1, alloc=0, live=0):
@@ -270,3 +267,118 @@ def recovery(a, plan, rx):
     assert {"malformed","duplicate","order","residue","unknown","handoff","keep"} <= actions.keys()
     print("Recovery",dict(stats),dict(actions),flush=True)
     return dict(stats=stats,events=actions)
+
+def ap_send(a, plan):
+    """C6 AP item order, inverse, forward rows, measure and transactional emit."""
+    opts = get_fields(plan["auxiliary"]["files"][a.source][0])
+    sets = [get_fields(t) for t in get_fields(opts["PROFILE"])["SET"]]
+    table, = [t for t in sets if t["NAME"] == "ap"]
+    rows = [get_fields(row) for row in table["ROW"] if not get_fields(row).get("OTHERWISE")]
+    variants = {x["MEMBER"]:name for x,name in zip(rows,("intent","dialog","service","error"),strict=True)}
+    assert variants == a.arms
+    stats = Counter()
+
+    def linear(objs):
+        pos, pieces, trace = 0, [], []
+        for j,obj in enumerate(objs):
+            path = (j,pos)
+            trace.append(event(path,"begin",depth=1,repeats=1))
+            trace.append(event(path,"inverse"))
+            arm = obj.WhichOneof("body")
+            if a.expected(obj.entry_type) != arm:
+                return trace,None
+            for key,mask,target in a.ap:
+                trace.append(event(path,target))
+                if obj.entry_type & mask == key:
+                    break
+            assert target == arm
+            trace.append(event(path,"shape"))
+            piece = a.measure_entry(obj)
+            if piece is None or pos+len(piece) > 65535:
+                return trace,None
+            trace.append(event(path,"stage",alloc=1,live=1,depth=-1))
+            pieces.append((path,piece))
+            pos += len(piece)
+        for path,piece in pieces:
+            trace.append(event(path,"emit",write=len(piece),steps=80+len(piece)-10,
+                               alloc=len(piece),live=len(piece)))
+        return trace,b"".join(b for _,b in pieces)
+
+    class Denial(Exception):
+        pass
+
+    def indexed(objs,cut=None):
+        staged, output, trace = [], bytearray(), []
+        def charge(*args,**kw):
+            if len(trace) == cut:
+                raise Denial()
+            trace.append(event(*args,**kw))
+        try:
+            room = 65535
+            for j,obj in enumerate(objs):
+                site = (j,65535-room)
+                charge(site,"begin",repeats=1,depth=1)
+                key = obj.entry_type
+                arm = obj.WhichOneof("body")
+                charge(site,"inverse")
+                if arm not in a.arms.values():
+                    return trace,None
+                depth, row = next((i,r) for i,r in enumerate(rows,1) if variants[r["MEMBER"]] == arm)
+                if key & row["MASK"][0] != row["KEY"][0] or key > 65535:
+                    return trace,None
+                for attempt in rows[:depth]:
+                    charge(site,attempt["ID"])
+                charge(site,"shape")
+                child = getattr(obj,arm)
+                if not child.HasField("payload") or child.flags not in (0,2,4):
+                    return trace,None
+                n = 6+len(child.payload)
+                if room < 4+n or child.pti > 255 or max(child.payload_id,child.fragment_offset) > 65535:
+                    return trace,None
+                charge(site,"stage",depth=-1,alloc=1,live=1)
+                staged.append((site,key,n,child))
+                room -= 4+n
+            for site,key,n,child in staged:
+                assert site[1] == len(output)
+                charge(site,"emit",write=4+n,steps=80+len(child.payload),alloc=4+n,live=4+n)
+                output.extend(key.to_bytes(2,"big")+n.to_bytes(2,"big")+bytes([child.pti]))
+                output.extend(child.payload_id.to_bytes(2,"big")+bytes([child.flags]))
+                output.extend(child.fragment_offset.to_bytes(2,"big")+child.payload)
+                assert len(output) == site[1]+4+n
+            return trace,bytes(output)
+        except Denial:
+            return trace,None
+
+    def check(items):
+        ref, expected = linear(items)
+        actual, value = indexed(items)
+        assert value == expected
+        compare(ref,actual,stats,replay=True)
+        if value is not None:
+            assert a.split_entries(value) == list(items)
+        stats["failed" if value is None else "success"] += 1
+        for i in range(len(ref)):
+            assert indexed(items,i) == (ref[:i],None)
+            stats["rollback"] += 1
+
+    def item(key, data):
+        x, = a.split_entries(a.entry_bytes(key,data))
+        return x
+    for first,second in product((0x01ff,0x0200,0x0307,0x1000),repeat=2):
+        base = item(first,b"abc")
+        for mutation in ("none","missing","flags","other","unknown"):
+            other = item(second,b"")
+            body = getattr(other,other.WhichOneof("body"))
+            if mutation == "missing":
+                body.ClearField("payload")
+            elif mutation == "flags":
+                body.flags = 1
+            elif mutation == "other":
+                other.entry_type = 0x0200 if second == 0x01ff else 0x01ff
+            elif mutation == "unknown":
+                other.entry_type = 0x1001
+            check([base,other])
+    for n in (65515,65516):
+        check([item(0x0100,b""),item(0x0200,bytes(n))])
+    print("Budget AP",dict(stats),flush=True)
+    return stats

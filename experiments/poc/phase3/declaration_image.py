@@ -3,9 +3,7 @@
 These opcodes describe bindings. They are not executable CoreSyntax.
 Occurrence and budget projections explicitly separate unselected edges.
 """
-from collections import Counter
 from copy import deepcopy
-from hashlib import sha256
 import json
 import os
 from pathlib import Path
