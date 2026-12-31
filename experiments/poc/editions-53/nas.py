@@ -27,16 +27,43 @@ def read(path):
     return files
 
 
+# Reviewed independently from #28 identities, the original 638-key delta at
+# 958c2275 and its 53 held roles. These pins describe this candidate only.
+# Do not refresh them from promoted.json. Reconcile changed identities first.
+PRIOR_KEYS = "1550348078155a4b57dfe07fd03892b7ee5d292da280a59e4acb3329de49a1a7"
+REVIEWED_ROLES = "44034e1be3169af65b21223f4620dcf07cde723a631e1870779be1c03e555d32"
+C_KEYS = "e2a6738e3ac85d840b646be76a69035198580d84a1714966588b896534f4be3b"
+
+
+def digest(rows):
+    lines = sorted(",".join(map(str, row)) + "\n" for row in rows)
+    return sha256("".join(lines).encode("ascii")).hexdigest()
+
+
+def reviewed_keys(changed, held):
+    prior = set(changed) - held.keys()
+    return (len(changed) == len(set(changed)) == 691 and len(held) == 53
+            and held.keys() <= set(changed)
+            and digest(prior) == PRIOR_KEYS and digest(changed) == C_KEYS
+            and digest((*k, v) for k, v in held.items()) == REVIEWED_ROLES)
+
+
 def policy(home):
-    """Freeze only the prior implicit slots, never infer by field-name suffix."""
+    """The historical hold list classifies evidence. It no longer suppresses presence."""
     sys.path.insert(0, str(home / "python"))
     import nas_rc1_pb2 as nas
     with (HERE / "exceptions.csv").open(encoding="utf8") as f:
-        exceptions = {(r["owner"], int(r["tag"]), r["name"], r["type"]): r["role"]
-                      for r in csv.DictReader(f)}
+        held = {}
+        for r in csv.DictReader(f):
+            key = (r["owner"], int(r["tag"]), r["name"], r["type"])
+            assert key not in held, key
+            held[key] = r["role"]
+        exceptions = held.copy()
     with LEDGER.open(encoding="utf8") as f:
+        records = list(csv.DictReader(f))
         baseline = {(r["type"], int(r["tag"]), r["field"], r["declared_type"]): r
-                    for r in csv.DictReader(f)}
+                    for r in records}
+        assert len(baseline) == len(records)
     assert len(baseline) == 1930
     edges = {}
     for (owner, _, _, kind), row in baseline.items():
@@ -79,17 +106,23 @@ def policy(home):
                         role = "assertion"
                     else:
                         role = exceptions.pop(full, "promote")
-                    if role == "promote":
                         changed.append(full)
                 fields[(file.name, *key)] = role
                 roles[role] += 1
     assert not baseline and not exceptions
     assert roles == dict(explicit=316, metadata=103, storage=7, header=198,
                          assertion=98, measure=1, fixed=5, selector=17, indicator=30, promote=638), roles
-    assert len({k[0] for k in changed}) == 306
+    assert reviewed_keys(changed, held)
+    # Same owner, type and expansion multiplicity. Only #2 has a wrapper.
+    wrong = held.copy()
+    wrong["Non3gppDelayBudgetEntry", 3, "qfi_present", "bool"] = wrong.pop(
+        ("Non3gppDelayBudgetEntry", 2, "packet_filter_present", "bool"))
+    assert not reviewed_keys(changed, wrong)
+    prior = set(changed) - held.keys()
+    assert len({k[0] for k in prior}) == 306
     assert Counter(t if t in ("bool","uint32","uint64","string","bytes") else "enum"
-                   for _,_,_,t in changed) == dict(bool=209,uint32=192,uint64=4,string=1,bytes=150,enum=82)
-    by_owner = Counter(row[0] for row in changed)
+                   for _,_,_,t in prior) == dict(bool=209,uint32=192,uint64=4,string=1,bytes=150,enum=82)
+    by_owner = Counter(row[0] for row in prior)
 
     def positions(name):
         return by_owner[name] + sum(positions(child) for child in edges.get(name, ()))
@@ -99,7 +132,10 @@ def policy(home):
                   "IntraN1ModeNasTransparentContainer", "N1ModeToS1ModeNasTransparentContainer",
                   "S1ModeToN1ModeNasTransparentContainer", "TimeDuration"]
     assert (sum(map(positions, messages)), sum(map(positions, standalone))) == (2845, 47)
-    print("Reconciled 1930 field identities and 2845 + 47 structural positions", roles)
+    by_owner = Counter(row[0] for row in changed)
+    assert len(by_owner) == 323
+    assert (sum(map(positions, messages)), sum(map(positions, standalone))) == (3024, 50)
+    print("1930 identities, original 638 + reviewed 53, swap rejected, C: 323 owners, 3024 + 50 positions", roles)
     return fields, sorted(changed)
 
 
@@ -108,13 +144,22 @@ def rewrite(source, name, fields, mode):
     # its compiled descriptors below. It is not a general .proto parser.
     content = source.read_text(encoding="utf8")
     content = content.replace('syntax = "proto3";', 'edition = "2023";', 1)
+    # Update the inherited prose at the same time as the source notation.
+    content = content.replace("""  // for a given type of identity. Every field whose wire value can be a legal
+  // zero is proto3 optional so that wire presence survives in the ProtoBuf
+  // message: a decoded zero must not be mistaken for an absent field. The
+  // fixed value 30 of guti_or_stmsi_fixed_bits is never zero, so that field
+  // keeps implicit presence.""", """  // for a given type of identity. Preserve presence even for the constant
+  // 30. An omitted guarded field and a supplied invalid zero are distinct.""")
+    content = content.replace("proto3 open enums", "Open enums").replace(
+        "proto3 requires the first", "an open enum requires the first")
     edits = {}
     for (file, owner, tag, member), role in fields.items():
         if file != name:
             continue
         if mode == "B" and role == "explicit":
             edits[owner, member, tag] = "EXPLICIT"
-        if mode == "C" and role not in ("promote", "explicit"):
+        if mode == "C" and role in ("header", "assertion", "storage", "metadata"):
             edits[owner, member, tag] = "IMPLICIT"
     if mode == "B" and any(file == name for file, *_ in fields):
         content = re.sub(r'(?m)^(package [\w.]+;)', r'\1\noption features.field_presence = IMPLICIT;', content)
@@ -154,6 +199,25 @@ def build(home, work, grpc):
     assert len(names) == 69
     work.mkdir()
     (work / "promoted.json").write_text(json.dumps(changed, indent=1) + "\n")
+    # Reference the unmodified proto3 descriptor, before normalization.
+    baseline = {}
+    for f in read(home / "python.pb").values():
+        if f.name.startswith("google/"):
+            continue
+        assert f.syntax == "proto3"
+        for m in f.message_type:
+            for d in m.field:
+                key = f"{f.package}.{m.name}#{d.number}"
+                assert key not in baseline
+                selected = d.HasField("oneof_index")
+                arm = m.oneof_decl[d.oneof_index].name if selected and not d.proto3_optional else None
+                present = d.label != d.LABEL_REPEATED and (selected or d.type == d.TYPE_MESSAGE)
+                baseline[key] = [d.name, present, arm]
+    expected = {k: v.copy() for k, v in baseline.items()}
+    for owner, number, member, _ in changed:
+        row = expected[f"ca.protocol.nas.v1.{owner}#{number}"]
+        assert row == [member, False, None]
+        row[1] = True
     for mode in ("ABC" if not grpc else "C"):
         dest = work / mode
         src = dest / "src"
@@ -178,6 +242,17 @@ def build(home, work, grpc):
             if name.startswith("entry/"):
                 compile_pb(src, dest / "profiles" / (Path(name).stem + ".pb"), [name], [], grpc)
         subprocess.run([sys.executable, "-B", __file__, "verify", str(dest), *([] if grpc else ["--raw"])], check=True)
+        actual = json.loads((dest / "effective.json").read_text())
+        wanted = expected if mode == "C" else baseline
+        assert actual == wanted, (mode, [k for k in wanted if actual.get(k) != wanted[k]][:5])
+        if mode == "C":
+            # Negative control for an extra change outside the approved delta.
+            bad = actual.copy()
+            key = "ca.protocol.nas.v1.AuthenticationRequest#1"
+            assert not bad[key][1]
+            bad[key] = [bad[key][0], True, None]
+            assert bad != wanted
+        print(mode, "effective presence and real group names match at", len(actual), "business + support fields")
         if not grpc:
             again = dest / "again"
             again.mkdir()
@@ -186,6 +261,11 @@ def build(home, work, grpc):
             assert (dest / "python.pb").read_bytes() == (again / "python.pb").read_bytes()
             for file in py.rglob("*_pb2.py*"):
                 assert file.read_bytes() == (again / file.relative_to(py)).read_bytes()
+            for name in names:
+                if name.startswith("entry/"):
+                    filename = Path(name).stem + ".pb"
+                    compile_pb(src, again / filename, [name], [], False)
+                    assert (dest / "profiles" / filename).read_bytes() == (again / filename).read_bytes()
             metrics = {}
             for suffix, folder in [("proto",src), ("py",py), ("pyi",py), ("pb",dest/"profiles")]:
                 metrics[suffix] = sum(p.stat().st_size for p in folder.rglob("*." + suffix))
@@ -236,7 +316,7 @@ def compare(a, other):
                     del m.oneof_decl[n-len(fake):]
                     synthetic += len(fake)
         mode = path.parent.name
-        assert (synthetic, features) == {"A":(732,0), "B":(0,323), "C":(0,459)}[mode]
+        assert (synthetic, features) == {"A":(732,0), "B":(0,323), "C":(0,406)}[mode]
         return files
 
     x, y = normalized(a/"python.pb"), normalized(other/"python.pb")
@@ -273,6 +353,20 @@ def verify(dest):
         check.closed(list(entry.values()), lib, canonical)
     print(mode, "58 isolated roots, 833 rules, 489 targets, 784 references, 205 layouts each")
     pool = mm.DESCRIPTOR.pool
+    observed = {}
+    for f in files.values():
+        if f.name.startswith("google/"):
+            continue
+        for m in f.message_type:
+            desc = pool.FindMessageTypeByName(f.package + "." + m.name)
+            for d in m.field:
+                live = desc.fields_by_number[d.number]
+                group = live.containing_oneof
+                arm = group.name if group is not None and not d.proto3_optional else None
+                key = f"{desc.full_name}#{d.number}"
+                assert key not in observed
+                observed[key] = [live.name, live.has_presence, arm]
+    (dest / "effective.json").write_text(json.dumps(observed, sort_keys=True, indent=1) + "\n")
     if "--raw" in sys.argv:
         probe = HERE / "target/debug/probe"
         rows = subprocess.check_output([probe, "nas", dest/"python.pb"], text=True).splitlines()
@@ -306,6 +400,34 @@ def verify(dest):
             assert getattr(again, member) == d.default_value
             again.ClearField(member)
         assert again == cls()
+    # Observation witnesses only. No Encode errors or inferred values are
+    # produced by these generated classes.
+    def observe(obj, member, value):
+        if value is not None:
+            setattr(obj, member, value)
+        return type(obj).FromString(obj.SerializeToString())
+
+    for identity_type in (2, 4, 1):
+        name = "guti_or_stmsi_fixed_bits"
+        cases = [observe(ies.FiveGsMobileIdentity(type_of_identity=identity_type), name, n)
+                 for n in (None, 0, 30, 31)]
+        assert len({obj.SerializeToString() for obj in cases}) == (4 if mode == "C" else 3)
+        if mode == "C":
+            assert [o.HasField(name) for o in cases] == [False, True, True, True]
+    for flag in (None, False, True):
+        obj = observe(sm.ExtendedVlanPcpDeiComponent(pcp=0), "pcp_present", flag)
+        if mode == "C":
+            assert obj.HasField("pcp") and obj.pcp == 0
+            assert obj.HasField("pcp_present") == (flag is not None)
+            assert obj.pcp_present == bool(flag)
+        ipv6 = sm.Ipv6ConnectionInformation()
+        ipv6.ipv6_prefix.SetInParent()
+        seen = observe(ipv6, "ipv6_prefix_present", flag)
+        assert seen.WhichOneof("ipv6_address_or_prefix") == "ipv6_prefix"
+        if mode == "C":
+            assert seen.HasField("ipv6_prefix_present") == (flag is not None)
+            assert seen.ipv6_prefix_present == bool(flag)
+    print(mode, "identity 3 x 4 and VLAN / IPv6 flag observations OK")
     p = mm.RegistrationRequest()
     field = "non_current_native_nas_key_set_identifier"
     getattr(p, field).SetInParent()

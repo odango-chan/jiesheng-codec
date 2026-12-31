@@ -15,6 +15,7 @@ on:
       - 'docs/engineering/profiles/nas/incomplete-rule-impact-audit*.md'
       - 'docs/engineering/profiles/nas/README*.md'
       - 'experiments/poc/nas-rc1/**'
+      - 'docs/archive/through-m/profileplan-fields.csv'
       - 'experiments/poc/editions-53/**'
       - 'docs/engineering/language/**'
       - 'docs/engineering/profiles/nas/nas-schema-mapping*.md'
@@ -32,6 +33,7 @@ on:
       - 'docs/engineering/**'
       - 'tests/fixtures/upstream/**'
       - 'experiments/poc/nas-rc1/**'
+      - 'docs/archive/through-m/profileplan-fields.csv'
       - 'experiments/poc/editions-53/**'
       - 'experiments/poc/phase3/**'
   workflow_dispatch:

@@ -8,6 +8,7 @@ on:
       - 'examples/NAS/**'
       - 'tools/check_examples.py'
       - 'experiments/poc/nas-rc1/**'
+      - 'docs/archive/through-m/profileplan-fields.csv'
       - 'tests/fixtures/upstream/NAS/**'
       - 'tests/fixtures/language/layered/core/options.proto'
 permissions:
@@ -52,6 +53,7 @@ jobs:
           name: nas-edition-2023
           path: |
             ${{ runner.temp }}/nas/promoted.json
+            ${{ runner.temp }}/nas/*/effective.json
             ${{ runner.temp }}/nas/C/python/
             ${{ runner.temp }}/nas/C/profiles/
             ${{ runner.temp }}/nas/C/python.pb

@@ -776,9 +776,9 @@ message ExtendedVlanPcpDeiComponent {
       notes: "bits 8..7 are spare and coded as zero"
     }
   };
-  bool pcp_present = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 6 bit_width: 1}];
+  bool pcp_present = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 6 bit_width: 1}];
   uint32 pcp = 2 [(C) = {bit_octet: 1 bit_msb: 4 bit_width: 3}];
-  bool dei_present = 3 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 1}];
+  bool dei_present = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 1}];
   bool dei = 4 [(C) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
 }
 
@@ -807,11 +807,11 @@ message RtpMultiplexedMediaIdentificationInformationEntry {
 
   // First octet of every entry: length of the value part of this entry.
   uint32 length_of_value_part = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" length_derivation_rule_id: "R-LENGTH-RTP-MMII-ENTRY"}];
-  bool ssrc_present = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 1 bit_width: 1}];
-  bool payload_type_present = 3 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 2 bit_width: 1}];
-  bool mid_identification_tag_present = 4 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 3 bit_width: 1}];
-  bool rtp_sdes_header_extension_id_for_mid_present = 5 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 4 bit_width: 1}];
-  bool rtcp_packet_type_present = 6 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 5 bit_width: 1}];
+  bool ssrc_present = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 1 bit_width: 1}];
+  bool payload_type_present = 3 [(COMPONENT) = {bit_octet: 2 bit_msb: 2 bit_width: 1}];
+  bool mid_identification_tag_present = 4 [(COMPONENT) = {bit_octet: 2 bit_msb: 3 bit_width: 1}];
+  bool rtp_sdes_header_extension_id_for_mid_present = 5 [(COMPONENT) = {bit_octet: 2 bit_msb: 4 bit_width: 1}];
+  bool rtcp_packet_type_present = 6 [(COMPONENT) = {bit_octet: 2 bit_msb: 5 bit_width: 1}];
   uint32 ssrc = 7 [(C) = {bit_width: 32}];
   uint32 payload_type = 8 [(C) = {bit_width: 8}];
   MidIdentificationTag mid_identification_tag = 9 [(C) = {}];
@@ -1005,7 +1005,7 @@ message MulticastMbsSessionInformation {
   // Value octet 1: MBS operation in bits 4..3, type of multicast MBS session ID
   // in bits 2..1, bits 8..5 spare.
   MbsOperation mbs_operation = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 2}];
-  MulticastMbsSessionIdType type_of_multicast_mbs_session_id = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 2}];
+  MulticastMbsSessionIdType type_of_multicast_mbs_session_id = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 2}];
 
   oneof multicast_mbs_session_id {
     Tmgi tmgi = 3 [(COMPONENT) = {value_source: "inherit" discriminator: 1 discriminator_kind: NAS_DISCRIMINATOR_KIND_MULTICAST_MBS_SESSION_ID_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "type_of_multicast_mbs_session_id"}];
@@ -1145,7 +1145,7 @@ message ServiceLevelAaServerAddress {
     SERVER_ADDRESS_TYPE_FQDN = 4;
   }
 
-  ServerAddressType address_type = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+  ServerAddressType address_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
 
   oneof address {
     bytes ipv4_address = 2 [(COMPONENT) = {value_source: "inherit" discriminator: 1 discriminator_kind: NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_SERVER_ADDRESS_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "address_type"}];
@@ -1286,7 +1286,7 @@ message Non3gppDelayBudgetEntry {
 
   // Value octet 3: packet filter presence indicator (bit 1) and QoS flow
   // identifier presence indicator (bit 2); bits 3..8 are spare.
-  bool packet_filter_present = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
+  bool packet_filter_present = 2 [(COMPONENT) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
   bool qfi_present = 3 [(COMPONENT) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
   uint32 number_of_qfis = 4 [(C) = {bit_width: 8 value_source: "derived" count_rule_id: "R-COUNT-DELAY-BUDGET-QFIS"}];
   repeated QosFlowIdentifierValue qfis = 5 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-NON-3GPP-DELAY-BUDGET-QFI-ELEMENT" count_source_field: "number_of_qfis" value_source: "inherit"}];
@@ -1387,7 +1387,7 @@ message Non3gppDevice {
 
   // Value octet 2: bits 6..1 length of the non-3GPP device identifier, bits
   // 8..7 spare.
-  uint32 length_of_non_3gpp_device_identifier = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 6 bit_width: 6 length_derivation_rule_id: "R-LENGTH-NON-3GPP-DEVICE-ID"}];
+  uint32 length_of_non_3gpp_device_identifier = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 6 bit_width: 6 length_derivation_rule_id: "R-LENGTH-NON-3GPP-DEVICE-ID"}];
   bytes non_3gpp_device_identifier = 3 [(COMPONENT) = {value_source: "wire" delegation_rule_id: "R-DELEGATED-NON-3GPP-DEVICE-ID"}];
 
   // Connection information is absent when the UE requests to suspend QoS
@@ -1428,7 +1428,7 @@ message Ipv4ConnectionInformation {
   };
 
   // First octet: I4API in bit 1, I4PRPI in bit 2; bits 3..8 spare.
-  bool ipv4_address_present = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool ipv4_address_present = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
   bool ipv4_port_range_present = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
   bytes ipv4_address = 3 [(C) = {bit_width: 32}];
   uint32 number_of_ipv4_port_ranges = 4 [(C) = {bit_width: 8 value_source: "derived" count_rule_id: "R-COUNT-NON-3GPP-IPV4-PORT-RANGES"}];
@@ -1449,7 +1449,7 @@ message Ipv6ConnectionInformation {
   };
 
   // First octet: I6ATI in bit 1, I6PRPI in bit 2; bits 3..8 spare.
-  bool ipv6_prefix_present = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool ipv6_prefix_present = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
   bool ipv6_port_range_present = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
 
   // Exactly one of the IPv6 address and the IPv6 prefix is present; the I6ATI
@@ -1502,7 +1502,7 @@ message Ipv4v6ConnectionInformation {
   // bit 6, bits 7..8 spare.
   Ipv4AddressPresence ipv4_address_presence = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 2}];
   bool ipv4_port_range_present = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 1}];
-  Ipv6AddressOrPrefixPresence ipv6_address_or_prefix_presence = 3 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 2}];
+  Ipv6AddressOrPrefixPresence ipv6_address_or_prefix_presence = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 2}];
   bool ipv6_port_range_present = 4 [(COMPONENT) = {bit_octet: 1 bit_msb: 6 bit_width: 1}];
   bytes ipv4_address = 5 [(C) = {bit_width: 32}];
   uint32 number_of_ipv4_port_ranges = 6 [(C) = {bit_width: 8 value_source: "derived" count_rule_id: "R-COUNT-NON-3GPP-IPV4V6-IPV4-PORT-RANGES"}];
@@ -1536,7 +1536,7 @@ message EthernetConnectionInformation {
   };
 
   // First octet: VTPI in bit 1; bits 2..8 spare.
-  bool vlan_tag_id_present = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool vlan_tag_id_present = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
   bytes mac_address = 2 [(COMPONENT) = {bit_octet: 2 bit_width: 48}];
   uint32 vlan_tag_id = 3 [(C) = {bit_octet: 8 bit_msb: 8 bit_width: 16 delegation_rule_id: "R-DELEGATED-VLAN-TAG-ID"}];
 }
@@ -1621,7 +1621,7 @@ message PduAddress {
   };
 
   // Value octet 1, bits 3..1: PDU session type value.
-  PduAddressSessionType pdu_session_type_value = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3}];
+  PduAddressSessionType pdu_session_type_value = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3}];
 
   // Value octet 1, bit 4: SMF's IPv6 link local address presence indicator.
   bool si6lla = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 1}];
@@ -2347,7 +2347,7 @@ message ReceivedMbsInformation {
   MbsIpAddressType ip_address_type = 4 [(COMPONENT) = {bit_octet: 2 bit_msb: 5 bit_width: 1}];
 
   // Value octet 2, bit 4: MBS security container indication.
-  bool mbs_security_container_indication = 5 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 4 bit_width: 1}];
+  bool mbs_security_container_indication = 5 [(COMPONENT) = {bit_octet: 2 bit_msb: 4 bit_width: 1}];
 
   // Value octet 2, bits 3..2: MBS timer indication.
   MbsTimerIndication mbs_timer_indication = 6 [(COMPONENT) = {bit_octet: 2 bit_msb: 3 bit_width: 2}];
@@ -2462,7 +2462,7 @@ message MbsSecurityKeysSet {
   };
 
   // Bit 1 of octet i+2: MTK indication.
-  bool mtk_indication = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool mtk_indication = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
 
   // 3-octet key domain ID (octets i+3 to i+5), defined in TS 33.246.
   bytes key_domain_id = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 24 value_source: "wire" delegation_rule_id: "R-DELEGATED-MBS-KEY-DOMAIN-ID"}];
@@ -2589,7 +2589,7 @@ message EcsAddress {
   };
 
   // Value octet 1, bits 4..1: type of ECS address (table 9.11.4.34.1).
-  EcsAddressType type_of_ecs_address = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4}];
+  EcsAddressType type_of_ecs_address = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4}];
 
   // Value octet 1, bits 8..5: type of spatial validity condition (table
   // 9.11.4.34.1).

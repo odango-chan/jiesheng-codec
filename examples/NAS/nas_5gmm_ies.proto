@@ -267,12 +267,9 @@ message FiveGsMobileIdentity {
   FiveGsMobileIdentityType type_of_identity = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3}];
 
   // Bits 4 to 8 of value octet 1, type-dependent. Exactly one group is present
-  // for a given type of identity. Every field whose wire value can be a legal
-  // zero is proto3 optional so that wire presence survives in the ProtoBuf
-  // message: a decoded zero must not be mistaken for an absent field. The
-  // fixed value 30 of guti_or_stmsi_fixed_bits is never zero, so that field
-  // keeps implicit presence.
-  uint32 guti_or_stmsi_fixed_bits = 2 [features.field_presence = IMPLICIT, (C) = {bit_octet: 1 bit_msb: 8 bit_width: 5 value_min: 30 value_max: 30}];
+  // for a given type of identity. Preserve presence even for the constant
+  // 30. An omitted guarded field and a supplied invalid zero are distinct.
+  uint32 guti_or_stmsi_fixed_bits = 2 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 5 value_min: 30 value_max: 30}];
   uint32 identity_digit_1 = 3 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 4 value_min: 0 value_max: 15}];
   bool odd_even_indication = 4 [(C) = {bit_octet: 1 bit_msb: 4 bit_width: 1}];
   SupiFormat supi_format = 5 [(C) = {bit_octet: 1 bit_msb: 7 bit_width: 3}];
@@ -607,7 +604,7 @@ message PartialTrackingAreaIdentityList {
       notes: "bit 8 of the first octet is spare and shall be coded as zero"
     }
   };
-  TrackingAreaListType type_of_list = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 7 bit_width: 2}];
+  TrackingAreaListType type_of_list = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 7 bit_width: 2}];
   uint32 number_of_elements = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 5 value_min: 0 value_max: 31}];
 
   oneof content {
@@ -1255,7 +1252,7 @@ message CiotSmallDataContainer {
       validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_SCHEMA_FOLLOWS_TABLE
     }
   };
-  CiotDataContainerDataType data_type = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 3}];
+  CiotDataContainerDataType data_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 3}];
 
   oneof contents {
     CiotControlPlaneUserData control_plane_user_data = 2 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "data_type"}];
@@ -1289,7 +1286,7 @@ message CiotSmsData {
     layout_rule_id: "R-5GMM-CIOT-SMS-DATA-LAYOUT"
     notes: "Bits 5 to 1 of the first value octet are spare zero; the SMS message occupies the remaining value octets."
   };
-  uint32 spare_bits = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 5 value_min: 0 value_max: 0}];
+  uint32 spare_bits = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 5 value_min: 0 value_max: 0}];
   bytes sms_message = 2 [(COMPONENT) = {value_min: 1 value_max: 254}];
 
   reserved 3 to 22;
@@ -1304,7 +1301,7 @@ message CiotLocationServicesMessage {
     notes: "DDX in bits 5 and 4 and spare zero bits 3 to 1 of the first value octet, then the one-octet length of the additional information, the additional information and the location services message payload."
   };
   CiotDownlinkDataExpected ddx = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 2}];
-  uint32 spare_bits = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3 value_min: 0 value_max: 0}];
+  uint32 spare_bits = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3 value_min: 0 value_max: 0}];
   uint32 length_of_additional_information = 3 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 253 length_derivation_rule_id: "R-5GMM-CIOT-ADDITIONAL-INFORMATION-LENGTH"}];
   bytes additional_information = 4 [(COMPONENT) = {value_min: 0 value_max: 253}];
   bytes location_services_message = 5 [(COMPONENT) = {value_min: 0 value_max: 253}];
@@ -1373,10 +1370,10 @@ message CipheringDataSet {
   // The remainder of the data set follows the c0 counter. Its segments are
   // declared by the placement rule R-5GMM-CIPHERING-DATA-SET-TRAILER and its
   // field order by the element layout rule.
-  uint32 eutra_pos_sib_length_spare_bits = 13 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 4 variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER" value_min: 0 value_max: 0}];
+  uint32 eutra_pos_sib_length_spare_bits = 13 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 4 variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER" value_min: 0 value_max: 0}];
   uint32 eutra_pos_sib_length = 5 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4 variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER" value_min: 0 value_max: 15}];
   bytes eutra_pos_sib_applicability = 6 [(COMPONENT) = {variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER" value_min: 0 value_max: 15}];
-  uint32 nr_pos_sib_length_spare_bits = 14 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 4 variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER" value_min: 0 value_max: 0}];
+  uint32 nr_pos_sib_length_spare_bits = 14 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 4 variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER" value_min: 0 value_max: 0}];
   uint32 nr_pos_sib_length = 7 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4 variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER" value_min: 0 value_max: 15}];
   bytes nr_pos_sib_applicability = 8 [(COMPONENT) = {variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER" value_min: 0 value_max: 15}];
   bytes validity_start_time = 9 [(COMPONENT) = {variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER" delegation_rule_id: "R-5GMM-CIPHERING-DATA-SET-VALIDITY-START-TIME"}];
@@ -1978,7 +1975,7 @@ message OperatorDefinedAccessCategoryDefinition {
   };
   uint32 length_of_definition_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 3 value_max: 255 length_derivation_rule_id: "R-5GMM-ODACD-DEFINITION-LENGTH"}];
   uint32 precedence_value = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 255}];
-  bool psac = 3 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 3 bit_msb: 8 bit_width: 1}];
+  bool psac = 3 [(COMPONENT) = {bit_octet: 3 bit_msb: 8 bit_width: 1}];
   uint32 operator_defined_access_category_number = 4 [(COMPONENT) = {bit_octet: 3 bit_msb: 5 bit_width: 5 value_min: 0 value_max: 31}];
   uint32 length_of_criteria = 5 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 4 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-ODACD-CRITERIA-LENGTH"}];
   OperatorDefinedAccessCategoryCriteria criteria = 6;
@@ -2022,7 +2019,7 @@ message OperatorDefinedAccessCategoryCriteriaComponent {
     layout_rule_id: "R-5GMM-ODACD-CRITERIA-COMPONENT-LAYOUT"
     notes: "One-octet criteria type followed by the criteria value selected by that type."
   };
-  OperatorDefinedAccessCategoryCriteriaType criteria_type = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+  OperatorDefinedAccessCategoryCriteriaType criteria_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
 
   oneof criteria_value {
     OperatorDefinedDnnCriteria dnn = 2 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "criteria_type"}];
@@ -2116,7 +2113,7 @@ enum PayloadContainerEventNotificationIndicatorType {
 // 9.11.3.39.1, one-octet type of optional IE field). Other values are unknown
 // IEIs; the receiving entity ignores an optional IE with an unknown type.
 enum PayloadContainerOptionalIeType {
-  // IEI 0x00 is not defined by table 9.11.3.39.1; proto3 open enums require a
+  // IEI 0x00 is not defined by table 9.11.3.39.1; Open enums require a
   // zero value first, and no defined optional IE uses it.
   PAYLOAD_CONTAINER_OPTIONAL_IE_TYPE_RESERVED_0 = 0;
   PAYLOAD_CONTAINER_OPTIONAL_IE_TYPE_PDU_SESSION_ID = 0x12;
@@ -2992,7 +2989,7 @@ message ServiceAreaListPartialList {
     layout_rule_id: "R-5GMM-SERVICE-AREA-LIST-PARTIAL-LAYOUT"
   };
   bool allowed_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 1}];
-  ServiceAreaListTypeOfList type_of_list = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 7 bit_width: 2}];
+  ServiceAreaListTypeOfList type_of_list = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 7 bit_width: 2}];
   uint32 number_of_elements = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 5 value_min: 0 value_max: 31}];
 
   oneof content {
@@ -3172,7 +3169,7 @@ message SorTransparentContainer {
       notes: "bits 8 to 6 of the SOR header octet are spare and coded as zero for both SOR data types"
     }
   };
-  SorDataType sor_data_type = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  SorDataType sor_data_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
   bool ap = 2 [(C) = {bit_octet: 1 bit_msb: 5 bit_width: 1}];
 
   oneof bit4_flag {
@@ -3287,10 +3284,10 @@ message SorAdditionalParameters {
       notes: "bits 8 to 5 of the octet o flags octet are spare and coded as zero"
     }
   };
-  bool si = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool si = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
   bool sscmi = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
-  bool sssi = 3 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 1}];
-  bool sssli = 4 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 1}];
+  bool sssi = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 1}];
+  bool sssli = 4 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 1}];
   SorCmci sor_cmci = 5 [(C) = {}];
   SorSnpnSi sor_snpn_si = 6 [(C) = {}];
   SorSnpnSiLs sor_snpn_si_ls = 7 [(C) = {}];
@@ -3365,8 +3362,8 @@ message SorSnpnSi {
     }
   };
   uint32 length_of_sor_snpn_si_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-SNPN-SI-LENGTH"}];
-  bool clsi = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
-  bool clgi = 3 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
+  bool clsi = 2 [(COMPONENT) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
+  bool clgi = 3 [(COMPONENT) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
   SorSnpnList ch_controlled_prioritized_list_of_preferred_snpns = 4 [(C) = {}];
   SorGinList ch_controlled_prioritized_list_of_gins = 5 [(C) = {}];
   reserved 6 to 25;
@@ -3433,8 +3430,8 @@ message SorSnpnSiLs {
     }
   };
   uint32 length_of_sor_snpn_si_ls_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-SNPN-SI-LS-LENGTH"}];
-  bool clslsi = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
-  bool clglsi = 3 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
+  bool clslsi = 2 [(COMPONENT) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
+  bool clglsi = 3 [(COMPONENT) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
   SorSnpnInfoList ch_controlled_prioritized_list_of_preferred_snpns_for_localized_services = 4 [(C) = {}];
   SorGinInfoList ch_controlled_prioritized_list_of_preferred_gins_for_localized_services = 5 [(C) = {}];
   reserved 6 to 25;
@@ -3486,9 +3483,9 @@ message SorSnpnInfo {
     }
   };
   uint32 length_of_snpn_info = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 10 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-SNPN-INFO-LENGTH"}];
-  bool time_ind = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
-  bool laii = 3 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
-  bool lvii = 4 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 3 bit_msb: 3 bit_width: 1}];
+  bool time_ind = 2 [(COMPONENT) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
+  bool laii = 3 [(COMPONENT) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
+  bool lvii = 4 [(COMPONENT) = {bit_octet: 3 bit_msb: 3 bit_width: 1}];
   SorSnpnIdentity snpn_identity = 5;
   SorTimeValidityInformation time_validity_information = 6 [(C) = {}];
   SorLocationAssistanceInformation location_assistance_information = 7 [(C) = {}];
@@ -3534,9 +3531,9 @@ message SorLocationAssistanceInformation {
       notes: "bits 8 to 4 of the octet s+1 flags octet are spare and coded as zero"
     }
   };
-  bool gadi = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
-  bool taipi = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
-  bool taisi = 3 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 1}];
+  bool gadi = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool taipi = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
+  bool taisi = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 1}];
   SorGeographicalAreaDescriptions geographical_area_descriptions = 4 [(C) = {}];
   SorTaiOfPlmnList tracking_area_information_of_plmns = 5 [(C) = {}];
   SorTaiOfSnpnList tracking_area_information_of_snpns = 6 [(C) = {}];
@@ -3637,7 +3634,7 @@ message SorLocationValidityInformation {
       notes: "bits 8 to 2 of the octet q+1 flags octet are spare and coded as zero"
     }
   };
-  bool taci = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool taci = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
   SorTacList tac_list = 2 [(C) = {}];
   reserved 3 to 22;
 }
@@ -3716,7 +3713,7 @@ message UeParametersUpdateTransparentContainer {
       notes: "bits 8 to 4 of the header octet are spare and coded as zero for both UPU data types"
     }
   };
-  UeParametersUpdateDataType upu_data_type = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  UeParametersUpdateDataType upu_data_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
   bool reg = 2 [(C) = {bit_octet: 1 bit_msb: 3 bit_width: 1}];
 
   oneof bit2_flag {
@@ -3785,7 +3782,7 @@ message UeParametersUpdateDataSet {
       notes: "bits 8 to 5 of the data set type octet are spare and coded as zero"
     }
   };
-  UeParametersUpdateDataSetType data_set_type = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4}];
+  UeParametersUpdateDataSetType data_set_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4}];
   uint32 length_of_data_set = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 65535 length_derivation_rule_id: "R-5GMM-UPU-DATA-SET-LENGTH"}];
   oneof data_set {
     bytes secured_packet = 3 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "data_set_type" delegation_rule_id: "R-5GMM-UPU-SECURED-PACKET"}];
@@ -4661,7 +4658,7 @@ message PeipsAssistanceInformationTypeParameter {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-PEIPS-PARAMETER-LAYOUT"
   };
-  PeipsAssistanceInformationType type_of_information = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 3}];
+  PeipsAssistanceInformationType type_of_information = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 3}];
 
   oneof information_value {
     uint32 paging_subgroup_id = 2 [(C) = {bit_octet: 1 bit_msb: 5 bit_width: 5 value_min: 0 value_max: 7 discriminator_source_kind: SIBLING discriminator_source_field: "type_of_information"}];
@@ -4905,7 +4902,7 @@ message ExtendedCagIdWithAdditionalInfo {
 
   // Value octet 7: bits 7..2 carry SVII, bit 1 carries TVII, bit 8 is spare.
   ExtendedCagValidityInformationIndicator svii = 3 [(COMPONENT) = {bit_octet: 7 bit_msb: 7 bit_width: 6}];
-  bool tvii = 4 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 7 bit_msb: 1 bit_width: 1}];
+  bool tvii = 4 [(COMPONENT) = {bit_octet: 7 bit_msb: 1 bit_width: 1}];
   ExtendedCagTimeValidityInformation time_validity_information = 5 [(C) = {}];
 
   reserved 6 to 25;
@@ -5076,7 +5073,7 @@ message RelayKeyRequestParameters {
   };
   bytes relay_service_code = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 24 delegation_rule_id: "R-5GMM-RELAYKEY-REQUEST-RELAY-SERVICE-CODE-DELEGATED"}];
   bytes nonce_1 = 2 [(COMPONENT) = {bit_octet: 4 bit_msb: 8 bit_width: 128 delegation_rule_id: "R-5GMM-RELAYKEY-REQUEST-NONCE-1-DELEGATED"}];
-  RelayKeyUeIdType ue_id_type = 3 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 20 bit_msb: 1 bit_width: 1}];
+  RelayKeyUeIdType ue_id_type = 3 [(COMPONENT) = {bit_octet: 20 bit_msb: 1 bit_width: 1}];
 
   // UE ID selected by UIT; the selected member occupies the octets after the
   // UIT octet (octet 23+1 to n).
@@ -5218,7 +5215,7 @@ message N3iwfIdentifier {
     value_layout_rule_id: "R-5GMM-N3IWF-IDENTIFIER-LAYOUT"
     notes: "The value part is a one-octet N3IWF identifier type followed by the identifier entry selected by that type: a 4-octet IPv4 address, a 16-octet IPv6 address, an IPv4 address followed by an IPv6 address (20 octets), or an FQDN coded per 3GPP TS 23.003. The table marks all other type values reserved. The 5-octet minimum corresponds to the type octet plus the 4-octet IPv4 address."
   };
-  N3iwfIdentifierType n3iwf_identifier_type = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+  N3iwfIdentifierType n3iwf_identifier_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
 
   oneof identifier_entry {
     bytes ipv4_address = 2 [(C) = {bit_octet: 2 bit_msb: 8 bit_width: 32 discriminator_source_kind: SIBLING discriminator_source_field: "n3iwf_identifier_type"}];
@@ -5268,8 +5265,8 @@ message TnanInformation {
       notes: "bits 8..3 of octet 3 are spare and shall be coded as zero"
     }
   };
-  bool tngf_id_ind = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
-  bool ssid_ind = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
+  bool tngf_id_ind = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool ssid_ind = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
   uint32 tngf_id_length = 3 [(C) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-TNAN-TNGF-ID-LENGTH"}];
   bytes tngf_id = 4 [(C) = {}];
   uint32 ssid_length = 5 [(C) = {value_source: "derived" value_min: 0 value_max: 32 length_derivation_rule_id: "R-5GMM-TNAN-SSID-LENGTH"}];
@@ -5419,9 +5416,9 @@ message Type6IeContainerEntry {
   // TS 24.501 table 8.2.7.54.1.1. The container IEI namespace is independent
   // of the message IEI namespace and any value 00..FF may be encoded; values
   // not listed here are unknown in the container and are ignored by the
-  // receiver per clause 7.6.4.1. proto3 open enums preserve those values.
+  // receiver per clause 7.6.4.1. Open enums preserve those values.
   enum Type6IeContainerIei {
-    // Code 0 is not assigned by table 8.2.7.54.1.1; proto3 requires the first
+    // Code 0 is not assigned by table 8.2.7.54.1.1; an open enum requires the first
     // enum value to be zero. An embedded IEI of 00 is unknown in the container
     // and is ignored per clause 7.6.4.1.
     TYPE_6_IE_CONTAINER_IEI_UNSPECIFIED = 0;
@@ -5855,7 +5852,7 @@ message Aun3DeviceSecurityKey {
 
   // AUN3 device security key type (ASKT), bits 2 and 1 of octet 3. Values 2
   // and 3 are unused; a receiver interprets them as the master session key.
-  // proto3 open enums preserve them, and they are not enumerated.
+  // Open enums preserve them, and they are not enumerated.
   enum Aun3DeviceSecurityKeyType {
     AUN3_DEVICE_SECURITY_KEY_TYPE_MASTER_SESSION_KEY = 0;
     AUN3_DEVICE_SECURITY_KEY_TYPE_KWAGF_KEY = 1;
@@ -6026,7 +6023,7 @@ message LpWuspsAssistanceInformationType {
     UE_PAGING_PROBABILITY_P100 = 20;
   }
 
-  TypeOfInformation type_of_information = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 3}];
+  TypeOfInformation type_of_information = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 3}];
 
   // Exactly one value form is present, selected by the type of information.
   // Both forms occupy the same five bits (bits 5..1) of the same octet.

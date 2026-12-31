@@ -1,7 +1,7 @@
 // CA 5G NAS shared types and enums for the 5GMM family (TS 24.501 V19.6.2).
 //
 // Enum numeric values are 3GPP TS 24.501 wire values unless stated otherwise.
-// proto3 open enums preserve unknown numeric values.
+// Open enums preserve unknown numeric values.
 //
 // Extension/unknown handling convention used by every enum in this file:
 //   * the numeric values are the coded bit patterns of the 3GPP table;
@@ -11,7 +11,7 @@
 //   * values the table marks "reserved" are declared with `reserved`; values
 //     the table says a receiver must interpret as some defined value are not
 //     enumerated and the receiver rule is stated in the enum comment;
-//   * an unknown numeric value is not an error: proto3 open enums keep it
+//   * an unknown numeric value is not an error: Open enums keep it
 //     across decode/encode and the comment states the normative receiver
 //     behaviour where TS 24.501 defines one.
 

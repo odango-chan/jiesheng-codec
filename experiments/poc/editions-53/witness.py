@@ -36,9 +36,11 @@ def check(mode):
     assert p.WhichOneof("arm") is None
     p.empty.SetInParent()
     assert pb.Value.FromString(p.SerializeToString()).WhichOneof("arm") == "empty"
-    p.groups.add().ids.append(7)
-    p.groups.add().ids.append(7)
-    assert [list(x.ids) for x in pb.Value.FromString(p.SerializeToString()).groups] == [[7], [7]]
+    ordered = [[7], [2, 0, 1], [7], [9]]
+    for ids in ordered:
+        p.groups.add().ids.extend(ids)
+    observed = [list(x.ids) for x in pb.Value.FromString(p.SerializeToString()).groups]
+    assert observed == ordered and observed != ordered[::-1]
     assert len(pb.Value.DESCRIPTOR.oneofs) == (5 if mode == "A" else 1)
     # Local Checked assertion matrix from #44. This tests the object observation,
     # not the complete Encode strategy.

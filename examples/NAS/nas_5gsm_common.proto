@@ -2,7 +2,7 @@
 //
 // Enum numeric values are the 3GPP TS 24.501 wire values unless stated
 // otherwise; ProtoBuf enum numbers are therefore protocol facts, not arbitrary
-// identifiers. proto3 open enums preserve unknown numeric values, which is how
+// identifiers. Open enums preserve unknown numeric values, which is how
 // forward-compatible 3GPP code points survive a decode/encode round trip.
 //
 // Spec: 3GPP TS 24.501 V19.6.2, 5GS session management. The official version
