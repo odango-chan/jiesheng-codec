@@ -338,6 +338,13 @@ def edits(home, files, lib, old):
     opt.ClearField('iei')
     reject(observe)
     rules = files['nas_rules.proto'].options.Extensions[lib.MODULE].rules
+    suci = next(r for r in rules if r.id == "R-5GMM-MOBILE-IDENTITY-SUCI-VARIANT")
+    rx, = [b for b in suci.condition.bindings if b.field.field == "suci_imsi" and b.scope == 2]
+    for scope in (1, 3, 0):
+        rx.scope = scope
+        reject(lambda: bindings(files, lib.MODULE))
+    rx.scope = 2
+    bindings(files, lib.MODULE)
     conflict = next(r for r in rules if r.condition.bindings)
     extra = rules.add()
     extra.CopyFrom(conflict)

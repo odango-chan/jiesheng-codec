@@ -162,13 +162,14 @@ def bindings(files, module):
     for r in files['nas_rules.proto'].options.Extensions[module].rules:
         for b in r.condition.bindings:
             key = b.field.message+'.'+b.field.field
-            if projected and r.id == profile_delta.SUCI and b.field.field == 'suci_imsi':
-                if b.scope not in (1, 2) or b.scope in seen.setdefault(key, set()):
+            if projected:
+                # ENCODE=1, DECODE=2 and BOTH=3. Each direction has one owner.
+                if b.scope not in (1, 2, 3) or seen.get(key, 0) & b.scope:
                     raise ValueError('ambiguous scope on '+key)
-                seen[key].add(b.scope)
+                seen[key] = seen.get(key, 0) | b.scope
             if index.setdefault(key, r.id) != r.id:
                 raise ValueError('ambiguous condition on '+key)
-    if projected and list(seen.values()) != [{1, 2}]:
+    if projected and seen.get('ca.protocol.nas.v1.SuciIdentity.suci_imsi') != 3:
         raise ValueError('missing directional binding')
     return index
 

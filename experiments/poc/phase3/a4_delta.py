@@ -403,6 +403,93 @@ def qos():
     print("QoS: all 128 count and 64 presence projections, 14 legal. 32 receive widths checked.")
 
 
+# See delegated-structure-inventory section 9. Length owner or hard ceiling,
+# not a claim that all of that region is the delegated value.
+BOUNDARIES = {
+    "OperatorDefinedOsAppId.os_app_id_value": ("L", "OperatorDefinedOsAppId.os_app_id_length", 2),
+    "PayloadContainer.payload_content": ("E", "outer", 4),
+    "PayloadContainerEntry.payload_container_entry_contents": ("E", "PayloadContainerEntry.length_of_entry", 4),
+    "PayloadContainerOptionalIe.ie_value": ("L", "PayloadContainerOptionalIe.length_of_optional_ie", 4),
+    "SorUpdateData.secured_packet": ("E", "outer", 2),
+    "UeParametersUpdateDataSet.secured_packet": ("E", "UeParametersUpdateDataSet.length_of_data_set", 1),
+    "RelayKeyRequestParameters.cp_pruk_id": ("E", "outer", 1),
+    "RelayKeyResponseParameters.cp_pruk_id": ("E", "outer", 1),
+    "N3iwfIdentifier.fqdn": ("E", "outer", 1),
+    "TnanInformation.ssid": ("L", "TnanInformation.ssid_length", 1),
+    "UnknownType6Ie.contents": ("L", "Type6IeContainerEntry.length", 1),
+    "Aun3DeviceSecurityKey.key_content": ("L", "Aun3DeviceSecurityKey.length_of_key_content", 2),
+    "IpHeaderCompressionConfiguration.additional_context_parameters_container": ("E", "outer", 4),
+    "ProtocolConfigurationOption.contents": ("L", "ProtocolConfigurationOption.length", 15),
+    "UnknownAdditionalParameter.contents": ("L", "AdditionalParameter.length", 15),
+    "EpsParameter.contents": ("L", "EpsParameter.length", 3),
+    "UnknownQosFlowParameter.value": ("L", "QosFlowParameter.length", 3),
+    "ServiceLevelAaServerAddress.fqdn": ("L", "ServiceLevelAaParameter.length", 26),
+    "ServiceLevelAaPayload.payload": ("L", "ServiceLevelAaParameter.length", 26),
+    "UnknownServiceLevelAaParameter.contents": ("L", "ServiceLevelAaParameter.length", 26),
+    "Non3gppDevice.non_3gpp_device_identifier": ("L", "Non3gppDevice.length_of_non_3gpp_device_identifier", 1),
+    "RemoteUeIdNai.nai": ("L", "RemoteUeContext.length_of_remote_ue_id", 2),
+    "RemoteUeIdMobileIdentity.mobile_identity": ("L", "RemoteUeContext.length_of_remote_ue_id", 2),
+    "MbsTaiList.tai_list_contents": ("L", "MbsTaiList.length_of_mbs_tai_list_contents", 2),
+    "EcsFqdnAddress.fqdn_value": ("L", "EcsFqdnAddress.length_of_fqdn_value", 1),
+    "EcsUnspecifiedAddressInformation.upper_layer_information": ("E", "standalone", 1),
+    "EcsGeographicalValidityContents.geographical_service_area": ("L", "EcsGeographicalValidityContents.length_of_spatial_validity_condition_contents", 1),
+    "N3qaiDelegatedParameterContents.parameter_contents": ("L", "N3qaiParameter.length_of_parameter_contents", 2),
+}
+
+
+def boundary_paths():
+    from collections import Counter
+    source = prior("schema-paths-v8.csv")
+    origins = Counter()
+    shapes = Counter()
+    for target, (mode, endpoint, total) in BOUNDARIES.items():
+        rid = fact(*target.split(".")).delegation_rule_id
+        boundary = rules[rid].delegated.boundary
+        assert boundary == (rc.NAS_DELEGATION_BOUNDARY_LENGTH_DELIMITED if mode == "L"
+                            else rc.NAS_DELEGATION_BOUNDARY_ENCLOSING_REMAINING)
+        rows = [r for r in source if r["rule_id"] == rid]
+        assert len(rows) == total
+        for row in rows:
+            path = row["one_structural_path"].split(".")
+            assert row["one_structural_path"].startswith(row["origin"]+".")
+            origins[row["origin_kind"]] += 1
+            shapes[mode] += 1
+            m, *parts = path
+            chain = {}
+            for part in parts:
+                key = part.removesuffix("[]")
+                d = field(m, key)
+                assert (d.label == d.LABEL_REPEATED) == part.endswith("[]"), part
+                chain[m] = key
+                leaf = m+"."+key
+                m = d.type_name.split(".")[-1]
+            assert leaf == target, (leaf, target)
+            if endpoint == "standalone":
+                assert row["origin_kind"] == "standalone_ie" and path[0] == "EcsAddress"
+            elif endpoint == "outer":
+                assert row["origin_kind"] == "message_field"
+                assert fact(path[0], parts[0]).length_indicator in (1, 2)
+            else:
+                owner, name = endpoint.split(".")
+                assert owner in chain and field(owner, name).number != field(owner, chain[owner]).number
+                link = fact(owner, name).length_derivation_rule_id
+                assert link, endpoint
+                ref = rules[link].length_derivation.length_field
+                assert (ref.message, ref.field) == ("ca.protocol.nas.v1."+owner, name), endpoint
+    assert shapes == {"L": 135, "E": 19} and origins == {"message_field": 150, "standalone_ie": 4}
+    # A standalone value without a caller-supplied extent is not self-delimiting.
+    standalone = ies[".ca.protocol.nas.v1.TimeDuration"]
+    assert not any(standalone.HasField(k) for k in ("value_min_octets", "value_max_octets"))
+    assert not uses("TimeDuration")
+    for m, f, sites in (("SorGeographicalAreaDescription", "shape_description", 2),
+                        ("UnknownPacketFilterComponent", "value", 4)):
+        key = fact(m, f).delegation_rule_id
+        assert not rules[key].delegated.boundary_known
+        assert sum(r["rule_id"] == key for r in source) == sites
+    print("Nested: 28 references / 154 path witnesses (135 length, 19 residual)."
+          " 150 message pairs, 4 standalone. TimeDuration separate. 2 incomplete / 6 pairs.")
+
+
 # Independent Release 19 table rows. Table suffix .1.1 is implicit.
 # Owner, field, table, direction, type, IEI, format, min/max value octets.
 # TV-1 uses one storage octet, with only the low four bits for the value.
@@ -564,6 +651,7 @@ def reverse():
 
 
 delegated()
+boundary_paths()
 reverse()
 abba()
 endpoint_delta()
