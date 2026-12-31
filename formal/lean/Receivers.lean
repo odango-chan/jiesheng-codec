@@ -895,7 +895,7 @@ theorem no_catch (lim : Vector) (site : Site V A) (i f : Nat)
     cases allow : permission site.policy i f h event d with
     | none => rfl
     | some rule =>
-      have small := reject.resolve_left (by rw [allow]; contradiction)
+      have small := reject.resolve_left (by simp [allow])
       simp [Nat.not_lt.mpr small,Funding.reference]
   obtain ⟨closed,rejects⟩ := Funding.rejection _ s.book d ref lim
   constructor

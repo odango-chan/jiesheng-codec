@@ -216,6 +216,8 @@
 
 **A2-COMMON-003 and A3-COMMON-007/009 (PARTIAL).** [InstanceReads](../../../../formal/lean/InstanceReads.lean) checks singular reads against an actual indexed invocation stack. Repeated calls take their ordinal from traversal. Receivers.resumes_iff and no_catch distinguish paid, authorized recovery from terminal failure. Its ranked_history and first_projection cover physical histories including fallback, conditional on the scoped selection and frame. Run 52979487905 left the exponent-zero reflexivity goal and reported two unused simplifier entries in Dispatch.
 
+**A3-COMMON-002/006/011 and A2-COMMON-001 (PARTIAL).** [Emission](../../../../formal/lean/Emission.lean) derives measured widths for the selected physical tree independently of the content writes. Writes uses ordered cuts of the real backing octets. The two directions include existence with adequate physical storage and the exact external frame. [FieldRun](../../../../formal/lean/FieldRun.lean) checks typed scalar validation and funding on each side of transfer. [Dotted](../../../../formal/lean/Dotted.lean) combines singular option paths without overriding explicit defaults. Run 52979730240 exposed a missing introduction of a negative hypothesis and a product binder mismatch in InstanceReads.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 

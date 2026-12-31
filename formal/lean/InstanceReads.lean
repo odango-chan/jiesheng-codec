@@ -124,7 +124,7 @@ theorem below (c : Check) (f : Cursor) (ks : List Nat) (t : Target)
       obtain ⟨i,_,hc⟩ := Option.bind_eq_some_iff.mp h
       obtain ⟨child,_,hr⟩ := Option.bind_eq_some_iff.mp hc
       obtain ⟨ps,hp,hz⟩ := ih ⟨child,f.path ++ [(i,0)]⟩ hr
-      exact ⟨(i,0) :: ps,by simpa using hp,by simp [hz]⟩
+      exact ⟨(i,0) :: ps,by simpa using hp,List.forall_mem_cons.mpr ⟨rfl,hz⟩⟩
 
 def fact (c : Check) (t : Target) := Guards.key c t.owner t.field
 
