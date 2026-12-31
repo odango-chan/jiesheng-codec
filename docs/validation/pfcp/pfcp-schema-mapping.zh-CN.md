@@ -4,13 +4,15 @@
 
 ## 目标与输入
 
+[当前裁决与新增声明](#delta) · [跨协议证据](#reuse)。以下首轮记录按原提交保留。
+
 [第四阶段 #8](https://github.com/odango-chan/jiesheng-codec/issues/8) · **进行中**。首轮检查两种结构能否由现有语言直接声明，以及哪些接收策略必须按协议重新绑定。
 
 [TS 29.244 V19.5.0](https://www.etsi.org/deliver/etsi_ts/129200_129299/129244/19.05.00_60/ts_129244v190500p.pdf) · Release 19 · ETSI TS 129 244 V19.5.0 (2026-03) · N4 · [RC1 a3561bf5](https://github.com/odango-chan/jiesheng-codec/commit/a3561bf5e01bfa77fcb71779a4722d547c0aeb0c)
 
 按下表条文建立 A0 来源与 A1 要求。用独立编写的两个受限 RC1 示例检查 A2 声明和 A3 组合。它们没有上游 PFCP Schema 身份。会话示例仅取建立请求的 Create PDR 子序列。未覆盖完整会话请求、全部 IE、会话状态或厂商载荷。
 
-[heartbeat.proto](../../../experiments/poc/phase4/heartbeat.proto) · [pdr.proto](../../../experiments/poc/phase4/pdr.proto) · [core/options.proto](../../design/generic-codec/fixtures/layered/core/options.proto) · [16a090fd](https://github.com/odango-chan/jiesheng-codec/tree/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4)
+[heartbeat.proto](https://github.com/odango-chan/jiesheng-codec/blob/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4/heartbeat.proto) · [pdr.proto](https://github.com/odango-chan/jiesheng-codec/blob/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4/pdr.proto) · [core/options.proto](../../design/generic-codec/fixtures/layered/core/options.proto) · [16a090fd](https://github.com/odango-chan/jiesheng-codec/tree/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4)
 
 复用依据为[语言](../../design/schema/language-design.zh-CN.md)、[编码规则](../../design/schema/encoding-rules.zh-CN.md)、[语义合同 §§4.2–4.7](../../design/schema/semantic-contracts.zh-CN.md#closure)及[编译设计](../../design/schema/compilation-design.zh-CN.md)。表中“直接”指已有声明及合同，“参数”指需固定使用位置策略，“待核”指仅有候选或缺少证据。“计划”列给出必须保持的操作，尚未生成生产计划。
 
@@ -35,7 +37,7 @@
 
 ## 正反例与复用边界
 
-[check.py](../../../experiments/poc/phase4/check.py) · [Actions 52914180007](https://github.com/odango-chan/jiesheng-codec/actions/runs/52914180007) · [pfcp-descriptors](https://github.com/odango-chan/jiesheng-codec/actions/runs/52914180007/artifacts/18308023783)
+[check.py](https://github.com/odango-chan/jiesheng-codec/blob/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4/check.py) · [Actions 52914180007](https://github.com/odango-chan/jiesheng-codec/actions/runs/52914180007) · [pfcp-descriptors](https://github.com/odango-chan/jiesheng-codec/actions/runs/52914180007/artifacts/18308023783)
 
 两个描述符闭包独立编译。脚本检查四张表、六条有类型的行及受限出口，静态核对选项，再以有限算术和序位示例核对下列预期。工件包含各自摘要。有限检查不执行 Load、Decode 或 Encode。
 
@@ -51,4 +53,69 @@
 | [NAS 接收](../nas/nas-schema-mapping.zh-CN.md#nas-acceptance)与[出现合同](../../design/schema/semantic-contracts.zh-CN.md#receive-policy) | 沿用先定界后排名和局部回滚。PFCP 需分别绑定可重复、超额、意外项和响应例外。 |
 | [NEWNAS AP](../newnas/newnas-schema-mapping.zh-CN.md#candidate-v05)与[支持范围](../newnas/newnas-schema-mapping.zh-CN.md#phase3-exit) | 沿用键所有权和父区检查。PFCP 的分组由所在表决定，企业键在框内。AP 掩码和跨消息约定均不沿用。 |
 
-**首轮判断。** 两个投影能直接使用 C1、C2、C3、C4、C6。未发现必须新增语法或改写通用合同的反例。下一步先用零长度和意外项补充双向见证，再核会话头及委托边界。按[现行分层](../../verification/formal/formal-verification.zh-CN.md#assurance-layers)，A4 尚待按同一范围比对独立要求及实际声明，A5 准入和 A6 两步编译保持仍待验证。未计物理计划规模，未开展 A7、A8 或互通验收。
+**首轮判断。** 两个投影能直接使用 C1、C2、C3、C4、C6。未发现必须新增语法或改写通用合同的反例。按[现行分层](../../verification/formal/formal-verification.zh-CN.md#assurance-layers)，A4 尚待按同一范围比对独立要求及实际声明，A5 准入和 A6 两步编译保持仍待验证。未计物理计划规模，未开展 A7、A8 或互通验收。
+
+<a id="delta"></a>
+
+## 第二轮 · 空值、恢复和特殊编码
+
+**裁决。** 受限投影可以复用 RC1。需要在使用位置指定处置。没有证据要求修改通用语言。以下结论替代首轮同项的待核状态，未列范围保持原判。
+
+[ETSI PDF](https://www.etsi.org/deliver/etsi_ts/129200_129299/129244/19.05.00_60/ts_129244v190500p.pdf) · [SHA-256](https://github.com/odango-chan/jiesheng-codec/actions/runs/52915490101/job/163822870935) `43ff0908192aa7d0dc244a4ba5c8e5f3bafad2623c7e4562d5434c940df614ae`
+
+[heartbeat.proto](../../../experiments/poc/phase4/heartbeat.proto) · [pdr.proto](../../../experiments/poc/phase4/pdr.proto) · [update.proto](../../../experiments/poc/phase4/update.proto) · [session.proto](../../../experiments/poc/phase4/session.proto) · [check.py](../../../experiments/poc/phase4/check.py)
+
+[b20b5f66](https://github.com/odango-chan/jiesheng-codec/tree/b20b5f66c5e848ebe4c86287e7cd010910ef282a/experiments/poc/phase4/) · [Actions 52915654161](https://github.com/odango-chan/jiesheng-codec/actions/runs/52915654161)
+
+选择依据来自同一版 N4 条文。删除挑战显式存在，接收挑战有界恢复，两个隧道相关 IE 挑战同名标志的不同布局，厂商项挑战值域及委托边界。复用上文 M–U1、#28、#39 的前提和反例，不导入 NAS 的取值或默认动作。工件 INPUTS 固定四份源声明和原 RC1 选项。SHA256SUMS 固定四个独立描述符集和 sites.json。该索引按实际 oneof、表、行和成员反查下表的计划义务，含跳过和停止出口。它不生成 IR 或执行计划。
+
+### Update PDR 的三种输入
+
+§§5.6.3、7.5.4.2 表 7.5.4.2-1、8.1.2、8.2.36、8.2.54、8.2.75。只取修改请求中类型 9 的一个组，含必需的 PDR ID(56)。URR ID(81) 与 QER ID(109) 共享 Association，分别表示所关联的整组标识。示例为子项的完整十六进制字节。
+
+| 输入 | 实际声明及外层含义 | 计划义务 |
+|---|---|---|
+| 没有该类型 | items 中没有对应成员。原关联不变 | C6 不产生该项。不能生成空项 |
+| `00 51 00 00` | urr.length 显式为 0，payload 未设置。移除该 PDR 的全部 URR 关联 | C4 updates.urr 读类型。C1 独占 L。局部 C4 association.remove_all 选 EMPTY，仍推进 4 |
+| `00 51 00 04 00 00 00 00` | identifier 已设置且为 0。保留数值，不判断该 ID 是否已配置 | association.identifier 用 L 定界，C3 包 C1 的 32 位，无第二个前缀。推进 8 |
+| `00 6d 00 00` | qer 的空项只改变 QER 关联 | 同一子结构保留不同父成员身份。不能按共享类型合并 |
+
+**Parameterized** · [单值逆映射](../../design/schema/semantic-contracts.zh-CN.md#unit-send)。键缺失、L=0 带值、L=4 缺值及 L=1–3 短体均失败。接收 L=5 且仅有四字节可用时先报越界。五字节齐全时，旧接收者可保留四字节值并记录被忽略尾部。原 L=5 与四字节发送测量冲突，不能原样重发。明确构造新的 L=4 值可发送，不能暗改保留键。单个空项足以请求移除全部同类关联。空项和值项并存时保留顺序和类型，不推断最后一项获胜，不执行状态更新。混合命令的过程裁决在支持范围外。
+
+### 接收恢复
+
+| 条文和判别样例 | RC1 绑定 | CoreSyntax → 计划及责任 |
+|---|---|---|
+| §§7.6.1、7.6.9、7.4.2.1 · 新增可选或条件可选项与已知意外项 | heartbeat.future_optional_probe 用 32766 模拟前者，仅为测试键。unexpected_pdr_id 用已知 56。均为 RECEIVE_ONLY、SKIP | Parameterized · C4 保留行身份，C3 先验证完整外框，C6 跳到 e 并继续读 96。前者静默，后者由适配层记录错误。截断均停止 |
+| §§7.4.2.1、8.2.138 · 合法的可选 Source IP Address(192) 未建模 | heartbeat.outside 为 UNSUPPORTED | Unsupported · 在完整键后停止。不是协议拒绝。不得把整个补集都当新增可选项，也不得声称支持任意未知 IE |
+| §§7.2.3.3–4、7.6.10 · 单值重复、合法列表与换序 | timestamp、local_fteid 等绑定 LIMIT 1 和 FIRST。Create PDR 及关联列表不设此上限 | Parameterized · 先定界再按父实例排名。完整超额项跳过，越界不能跳。首项局部忽略后仍占位，这是 RC1 对组合情况的解释，单条重复规则没有单独证明全部错误优先级 |
+| §§7.5.2.2 表 7.5.2.2-2、7.6.8、8.2.3 · PDI 内可选 Local F-TEID(21) | pdi.local_fteid 仅捕获 family、choose_dependency 两个直接退出检查。Traffic Endpoint ID 不在本投影 | Parameterized · 完整定界且语义错误才回滚该项。下一 Source Interface 仍可保留。发送错误、短体、未绑定检查、依赖缺失和预算拒付均上抛。必选 CP F-SEID 的同名 family 不能被捕获 |
+| §§7.6.3、7.6.6–8 · 头部不足、长度不符、必选缺失、语义非法 | 根 Exact、C3、require_* 和 C2 检查分开。备用位不触发接收拒绝 | Adapter · 不足最短头与报文长度矛盾分别处理。请求和响应分流。保留心跳请求在缺项及 IE 长度错误中的回包例外。§7.6.8 的 Echo Request 用词不自行替换。日志、Cause、回包和重传在外层 |
+
+### 特殊编码
+
+| 原文及声明 | 正例与反例 | 计划义务与范围 |
+|---|---|---|
+| §§7.2.1A、7.2.2、7.3、7.5.2.1 · session.Header 与 Body，类型 50，限定无可用对端 SEID | S=1 仍有八字节零 SEID。L=11 越界，12 仅容纳剩余头，缺必选 CP 项。MP=1 高半字节可为 0–15，MP=0 发送高半字节为零，低半字节总发零 | Direct · C1/C2/C3。保留原位，接收仅在 MP=1 时解释优先级。FO=0 单报文。FO=1 串接和会话决策由外层处理 |
+| §§8.2.3、8.2.37 · LocalFteid 与 FSeid | 标志 01 在前者取 IPv4，值长 9，在后者取 IPv6，值长 25。双栈分别为 25 和 29。两者都禁止无地址族 | Parameterized · C1 拆位，C4 先判 WHEN，C2 退出检查。前者 CH=1 不带 TEID 或地址，05 长 1，0d 另带 CHOOSE ID，长 2。CHID 要求 CH。后者固定携带 64 位 SEID。不能共享同一掩码 |
+| §8.1.1 · session.vendor_probe，固定测试类型 0x8001 | L=1 不足，2 仅够企业号。10415 禁用。最短 CP 项占 17，扣除 12、17、4、2 后单报文最多剩 65500 字节，65501 越界 | Direct · C3 先框住企业号和正文，C1 保留企业号及原样 REST。其他类型如 0x8002 停止。只检查外框，未认定任何厂商数据有效 |
+
+**Adapter / Delegate** · 同一类型须保留企业号。没有厂商值合同，未调用 C10。解释值时还需固定企业、类型、版次、值域、测量、错误、预算与事务保证。缺必需绑定在 Load 拒绝，短返回不得重试或回退。参见[§4.11](../../design/schema/semantic-contracts.zh-CN.md#v1-active)。[#9](https://github.com/odango-chan/jiesheng-codec/issues/9) 应保持原始跨度、行身份、首错、已付费用及祖先回滚。没有新增公共 Context 或协议分支。
+
+<a id="reuse"></a>
+
+### 跨协议证据和退出边界
+
+[检查结果](https://github.com/odango-chan/jiesheng-codec/actions/runs/52915654161/job/163823406446)覆盖 7 张表的 22 个行位置，包括停止行。70 组长度与值组合另加缺键，1,024 组两种标志字节与方向，512 组 MP 与末字节。PB 序列化仅核对显式存在和顺序。脚本读取选项、求值有限布尔表达式，并在给定跨度与事件上核对投影。未从二进制流产生故障，未执行生产 Load、完整编译或预算回滚。
+
+| 能力 | NAS / NEWNAS 已验收证据 | PFCP 本轮有限见证及未覆盖项 | NGAP |
+|---|---|---|---|
+| SEQUENCE、嵌套、长度与边界 | NAS 使用位置、NEWNAS AP | 分组、双层 16 位定界。无任意深度结论 | 仅参考 |
+| CHOICE、Selector、条件 | NAS 方向选择、AP 保留键 | 空项、位序、CH 与 CHID。过程状态在外层 | 仅参考 |
+| SEQUENCE OF、重复与计数 | NAS 列表、AP 数量 | END、物理排名与 MATCH 封顶计数。未见证独立线上 COUNT 前缀 | 仅参考 |
+| 未知项与恢复 | NAS 局部恢复、AP 受限停止 | 选定 SKIP、FIRST 与两项检查。未覆盖所有重叠错误 | 未验证 |
+| 委托与编码规则 | NAS 有界接口，外部值域受限 | 企业外框和原样值。C10 有合同，尚无 PFCP 委托见证 | 未验证 |
+
+两种已审协议族各自使用原生线缆规则。NGAP 只有结构参考。BER 与 PER 均未在此验证或实现。新增协议先复用现有合同，再核使用位置参数。协议状态和外部解释归适配层或委托。无法可靠表达时显式停止。只有可重现的跨协议通用反例、影响及兼容性分析经独立评审后，才考虑 V1 扩展或 V2。
+
+**仍开放** · 按[现行分层](../../verification/formal/formal-verification.zh-CN.md#assurance-layers)继续核对有限 A4 及 A5–A6，特别是实际 IR 与计划双向追踪、组合失败及委托拒绝。#8 的工作项编号不替换总计划编号。未发现必须回改 NAS 或 NEWNAS 的 Generic Gap。#8 未退出。

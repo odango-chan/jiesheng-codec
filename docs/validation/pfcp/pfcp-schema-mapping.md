@@ -4,13 +4,15 @@
 
 ## Goal and inputs
 
+[Current findings and declarations](#delta) · [Cross-protocol evidence](#reuse). The first pass below is retained at its original revision.
+
 [Phase 4 #8](https://github.com/odango-chan/jiesheng-codec/issues/8) · **In progress**. Can the existing language express two PFCP structures directly? Which receive policies need protocol-specific bindings?
 
 [TS 29.244 V19.5.0](https://www.etsi.org/deliver/etsi_ts/129200_129299/129244/19.05.00_60/ts_129244v190500p.pdf) · Release 19 · ETSI TS 129 244 V19.5.0 (2026-03) · N4 · [RC1 a3561bf5](https://github.com/odango-chan/jiesheng-codec/commit/a3561bf5e01bfa77fcb71779a4722d547c0aeb0c)
 
 The clauses below supply A0 sources and independent A1 requirements. Two independently authored restricted RC1 examples exercise A2 declarations and A3 composition. Neither represents an upstream PFCP Schema. The session example projects only the Create PDR subsequence of an establishment request. The complete request, full IE catalog, session state and vendor payloads remain outside this pass.
 
-[heartbeat.proto](../../../experiments/poc/phase4/heartbeat.proto) · [pdr.proto](../../../experiments/poc/phase4/pdr.proto) · [core/options.proto](../../design/generic-codec/fixtures/layered/core/options.proto) · [16a090fd](https://github.com/odango-chan/jiesheng-codec/tree/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4)
+[heartbeat.proto](https://github.com/odango-chan/jiesheng-codec/blob/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4/heartbeat.proto) · [pdr.proto](https://github.com/odango-chan/jiesheng-codec/blob/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4/pdr.proto) · [core/options.proto](../../design/generic-codec/fixtures/layered/core/options.proto) · [16a090fd](https://github.com/odango-chan/jiesheng-codec/tree/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4)
 
 Reuse follows the [language](../../design/schema/language-design.md), [encoding rules](../../design/schema/encoding-rules.md), [semantic contracts §§4.2–4.7](../../design/schema/semantic-contracts.md#closure) and [compilation design](../../design/schema/compilation-design.md). Direct means an existing declaration and contract. Parameter means the site needs a policy binding. Open means a candidate or missing evidence. The plan column states required preservation. No production plan has been generated.
 
@@ -35,7 +37,7 @@ Lengths count octets. L is the 16-bit length of the enclosing frame and e its ex
 
 ## Witnesses and reuse limits
 
-[check.py](../../../experiments/poc/phase4/check.py) · [Actions 52914180007](https://github.com/odango-chan/jiesheng-codec/actions/runs/52914180007) · [pfcp-descriptors](https://github.com/odango-chan/jiesheng-codec/actions/runs/52914180007/artifacts/18308023783)
+[check.py](https://github.com/odango-chan/jiesheng-codec/blob/16a090fd8c54395d4bf1d7571f61fd80617cddc2/experiments/poc/phase4/check.py) · [Actions 52914180007](https://github.com/odango-chan/jiesheng-codec/actions/runs/52914180007) · [pfcp-descriptors](https://github.com/odango-chan/jiesheng-codec/actions/runs/52914180007/artifacts/18308023783)
 
 Each descriptor closure compiles separately. The script checks four tables, six typed rows and the restricted exits. It inspects options statically and compares finite arithmetic and rank examples with these expectations. The artifact contains individual digests. These checks do not execute Load, Decode or Encode.
 
@@ -51,4 +53,69 @@ Each descriptor closure compiles separately. The script checks four tables, six 
 | [NAS reception](../nas/nas-schema-mapping.md#nas-acceptance) and [occurrence contract](../../design/schema/semantic-contracts.md#receive-policy) | Reuse framing before rank and local rollback. PFCP needs separate bindings for allowed repetition, excess, unexpected items and response exceptions. |
 | [NEWNAS AP](../newnas/newnas-schema-mapping.md#candidate-v05) and [support scope](../newnas/newnas-schema-mapping.md#phase3-exit) | Reuse key ownership and parent bounds. PFCP groups depend on the enclosing table and the enterprise key lies inside the frame. Neither AP masks nor cross-message conventions carry over. |
 
-**Initial finding.** Both projections use C1, C2, C3, C4 and C6 directly. No counterexample yet requires new syntax or a changed generic contract. Next, test both directions for null and unexpected items before session headers and delegation. Under the [current layers](../../verification/formal/formal-verification.md#assurance-layers), A4 still requires comparison of independent requirements and actual declarations on identical scope. A5 admission and both A6 preservation steps remain unverified. Physical plan size, A7, A8 and interoperability are unassessed.
+**Initial finding.** Both projections use C1, C2, C3, C4 and C6 directly. No counterexample yet requires new syntax or a changed generic contract. Under the [current layers](../../verification/formal/formal-verification.md#assurance-layers), A4 still requires comparison of independent requirements and actual declarations on identical scope. A5 admission and both A6 preservation steps remain unverified. Physical plan size, A7, A8 and interoperability are unassessed.
+
+<a id="delta"></a>
+
+## Second pass · nulls, recovery and special encodings
+
+**Decision.** The restricted projections reuse RC1 with site-specific policies. No evidence requires a generic language change. These findings supersede corresponding open entries in the first pass. Other limits stand.
+
+[ETSI PDF](https://www.etsi.org/deliver/etsi_ts/129200_129299/129244/19.05.00_60/ts_129244v190500p.pdf) · [SHA-256](https://github.com/odango-chan/jiesheng-codec/actions/runs/52915490101/job/163822870935) `43ff0908192aa7d0dc244a4ba5c8e5f3bafad2623c7e4562d5434c940df614ae`
+
+[heartbeat.proto](../../../experiments/poc/phase4/heartbeat.proto) · [pdr.proto](../../../experiments/poc/phase4/pdr.proto) · [update.proto](../../../experiments/poc/phase4/update.proto) · [session.proto](../../../experiments/poc/phase4/session.proto) · [check.py](../../../experiments/poc/phase4/check.py)
+
+[b20b5f66](https://github.com/odango-chan/jiesheng-codec/tree/b20b5f66c5e848ebe4c86287e7cd010910ef282a/experiments/poc/phase4/) · [Actions 52915654161](https://github.com/odango-chan/jiesheng-codec/actions/runs/52915654161)
+
+The same N4 edition supplies the challenges. Deletion tests explicit presence, reception tests bounded recovery, the two tunnel-related IEs test different layouts for similarly named flags, and vendor data tests domain and delegation boundaries. Reuse the M–U1, #28 and #39 premises and counterexamples above without importing NAS values or default actions. Artifact INPUTS pins four sources and the original RC1 options. SHA256SUMS pins four independent descriptor sets and sites.json. This index links actual oneofs, tables, rows and members back to the plan obligations below, including skips and stops. It generates neither IR nor executable plans.
+
+### Three Update PDR inputs
+
+§§5.6.3, 7.5.4.2 Table 7.5.4.2-1, 8.1.2, 8.2.36, 8.2.54, 8.2.75. Project one type 9 group in a modification request with mandatory PDR ID(56). URR ID(81) and QER ID(109) share Association. Each represents its complete list of associated identifiers. Examples show whole child frames in hex.
+
+| Input | Actual declaration and external meaning | Plan obligation |
+|---|---|---|
+| No such type | No corresponding items member. Keep existing associations | C6 creates no occurrence. Do not manufacture a null item |
+| `00 51 00 00` | Explicit urr.length zero, payload unset. Remove all URR associations for this PDR | C4 updates.urr reads the type. C1 alone owns L. Local C4 association.remove_all selects EMPTY. Total progress is still four |
+| `00 51 00 04 00 00 00 00` | identifier is set to zero. Preserve the number without asserting a provisioned ID | association.identifier uses L to bound the 32-bit C1 under C3. No second prefix. Advance eight |
+| `00 6d 00 00` | A qer null item affects only QER associations | Retain distinct parent member identities despite shared child structure |
+
+**Parameterized** · [Unit send relation](../../design/schema/semantic-contracts.md#unit-send). Reject a missing key, L=0 with a value, L=4 without a value and short L=1–3 bodies. With L=5 and only four octets available, fail containment first. With all five available, a legacy receiver can retain the four-octet value and record the discarded suffix. Retained L=5 conflicts with a four-octet send measurement. A newly supplied L=4 value can be sent. Never silently rewrite the retained key. One null item requests removal of all associations of its kind. Preserve type and order when null and valued items coexist. Do not infer last-wins or apply state updates. Procedure resolution of mixed commands is excluded.
+
+### Receive recovery
+
+| Clause and distinguishing case | RC1 binding | CoreSyntax → plan and responsibility |
+|---|---|---|
+| §§7.6.1, 7.6.9, 7.4.2.1 · New optional or conditional-optional vs known unexpected | heartbeat.future_optional_probe uses 32766 solely as a synthetic key for the former. unexpected_pdr_id uses known 56. Both RECEIVE_ONLY and SKIP | Parameterized · C4 preserves row identity, C3 checks the complete frame first, C6 advances to e and continues to 96. Silent for the former. The adapter logs the latter. Truncation stops both |
+| §§7.4.2.1, 8.2.138 · Legal optional Source IP Address(192) omitted | heartbeat.outside is UNSUPPORTED | Unsupported · Stop after the complete key. This is a scope limit. Do not treat the entire complement as new optional items or claim arbitrary unknown coverage |
+| §§7.2.3.3–4, 7.6.10 · Singleton repeats, permitted lists and reordering | timestamp and local_fteid bind LIMIT 1 and FIRST. Create PDR and association lists have no such cap | Parameterized · Frame before ranking per parent. Skip complete excess occurrences only. Locally ignored first items still occupy rank under RC1. The repetition clause alone does not prove all combined error priorities |
+| §§7.5.2.2 Table 7.5.2.2-2, 7.6.8, 8.2.3 · Optional Local F-TEID(21) inside PDI | pdi.local_fteid catches only direct family and choose_dependency exit checks. Traffic Endpoint ID excluded | Parameterized · Roll back this item only on bounded semantic failure. A following Source Interface can survive. Propagate send errors, short bodies, unbound checks, unavailable dependencies and budget refusal. Never catch the identically named family on mandatory CP F-SEID |
+| §§7.6.3, 7.6.6–8 · Short header, inconsistent length, missing mandatory IE and semantic errors | Separate root Exact, C3, require_* and C2 checks. Spare bits do not reject reception | Adapter · Distinguish a short header from inconsistent message length. Split requests and responses. Keep Heartbeat Request response exceptions for missing and invalid-length IEs. Do not silently substitute for Echo Request in §7.6.8. Logging, Cause, replies and retransmission are external |
+
+### Special encodings
+
+| Source and declaration | Witness and counterexample | Plan obligation and scope |
+|---|---|---|
+| §§7.2.1A, 7.2.2, 7.3, 7.5.2.1 · session.Header and Body, type 50 with no peer SEID available | S=1 still carries eight zero SEID octets. L=11 overruns, 12 fits only the remaining header and lacks mandatory CP. MP=1 permits priority 0–15 in the upper nibble. MP=0 sends it as zero. Always send the low nibble as zero | Direct · C1/C2/C3. Retain raw bits. Interpret priority only for MP=1. Single message FO=0. FO=1 bundling and session decisions are external |
+| §§8.2.3, 8.2.37 · LocalFteid and FSeid | Flag 01 selects IPv4 with value length 9 in the former and IPv6 with length 25 in the latter. Dual stack lengths are 25 and 29. Both require at least one family | Parameterized · C1 splits bits, C4 evaluates WHEN before use, C2 checks on exit. For the former CH=1 removes TEID and addresses, 05 has length 1, 0d adds CHOOSE ID for length 2. CHID requires CH. The latter always carries a 64-bit SEID. Do not share a mask |
+| §8.1.1 · session.vendor_probe, fixed test type 0x8001 | L=1 too short, 2 fits the enterprise number alone. Exclude 10415. With a minimal CP item of 17, subtract 12, 17, 4 and 2 to leave at most 65500 octets. 65501 overruns | Direct · C3 bounds enterprise and content first. C1 retains the enterprise number and raw REST. Other types such as 0x8002 stop. Envelope checks confer no vendor payload validity |
+
+**Adapter / Delegate** · Retain the enterprise number even for equal types. No vendor value contract or C10 invocation here. Interpretation would require enterprise, type, version, domain, measurement, errors, budgets and transaction guarantees. Reject missing required bindings at Load. Never retry or fall back on short return. See [§4.11](../../design/schema/semantic-contracts.md#v1-active). [#9](https://github.com/odango-chan/jiesheng-codec/issues/9) must preserve raw spans, row identity, first error, paid charges and ancestor rollback. No new public Context or protocol branch.
+
+<a id="reuse"></a>
+
+### Cross-protocol evidence and exit boundary
+
+[Checks](https://github.com/odango-chan/jiesheng-codec/actions/runs/52915654161/job/163823406446) cover 22 row sites across seven tables including stops. They include 70 length/value combinations plus a missing key, 1,024 flag octet and direction combinations across two types, and 512 MP/final-octet pairs. PB serialization checks explicit presence and order only. The script reads options, evaluates finite Boolean expressions and checks projections over supplied spans and events. It does not derive faults from wire input or execute production Load, full compilation or budget rollback.
+
+| Capability | Accepted NAS / NEWNAS evidence | PFCP bounded witness and exclusions | NGAP |
+|---|---|---|---|
+| SEQUENCE, nesting, length and bounds | NAS sites, NEWNAS AP | Groups and two levels of 16-bit framing. No arbitrary depth claim | Reference only |
+| CHOICE, Selector and conditions | NAS directional selection, AP retained key | Nulls, bit positions, CH and CHID. External procedure state | Reference only |
+| SEQUENCE OF, repetition and count | NAS lists, AP counts | END, physical rank and capped MATCH. Independent wire COUNT prefix untested | Reference only |
+| Unknown items and recovery | NAS local recovery, AP restricted stop | Selected SKIP, FIRST and two checks. Not all overlapping errors | Unverified |
+| Delegation and encoding rules | NAS bounded interface, restricted external domains | Enterprise envelope and raw value. C10 specified without a PFCP delegate witness | Unverified |
+
+Each reviewed family uses native wire rules. NGAP provides a structural reference only. BER and PER are neither validated nor implemented here. Reuse existing contracts first, then assess site parameters. Assign procedure state and external interpretation to adapters or delegates. Stop explicitly if reliable expression is unavailable. Consider a V1 extension or V2 only after independent review of a reproducible cross-protocol counterexample, impact and compatibility analysis.
+
+**Open** · Follow the [current layers](../../verification/formal/formal-verification.md#assurance-layers) for scoped A4 and A5–A6, especially actual bidirectional IR and plan traces, combined failures and delegation refusal. Task labels in #8 do not renumber the overall plan. No Generic Gap requiring NAS or NEWNAS revision was found. #8 remains open.

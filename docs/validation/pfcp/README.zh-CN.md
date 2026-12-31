@@ -4,6 +4,8 @@
 
 [PFCP Schema 映射](pfcp-schema-mapping.zh-CN.md)是本协议的验证记录，维护版本、独立条文、声明、跨协议复用判断与未决项。
 
+- [空项、恢复与特殊编码](pfcp-schema-mapping.zh-CN.md#delta)
+- [跨协议能力矩阵](pfcp-schema-mapping.zh-CN.md#reuse)
 - [首轮范围与来源](pfcp-schema-mapping.zh-CN.md#inputs)
 - [要求、声明和计划合同](pfcp-schema-mapping.zh-CN.md#matrix)
 - [正反例与证据边界](pfcp-schema-mapping.zh-CN.md#witnesses)
