@@ -76,8 +76,9 @@ theorem single_or (xs : Column) (b : Bool) (h : xs.filterMap id = [b]) :
     cases x with
     | none => exact ih (by simpa using h)
     | some a =>
-      simp at h
-      simp [combine,h.1,empty _ h.2]
+      change a :: xs.filterMap id = [b] at h
+      obtain ⟨rfl,ht⟩ := List.cons.inj h
+      simp [combine,empty _ ht]
 
 theorem assemble_exact (xs : Column) (b : Bool) :
     assemble xs = some b ↔ xs.filterMap id = [b] := by
@@ -113,7 +114,7 @@ theorem pack_exact (cs : List Column) (bs : List Bool) :
       cases bs <;> simp [pack,ha,Partition,bad]
     | some b =>
       have hb := (assemble_exact c b).mp ha
-      cases bs <;> simp [pack,ha,Partition,hb,Option.map_eq_some_iff,ih]
+      cases bs <;> simp [pack,ha,Partition,hb,Option.map_eq_some_iff,ih,and_comm]
 
 theorem mask_controls :
     checkContiguous 0 [⟨0,3⟩,⟨0,3⟩] = none ∧
