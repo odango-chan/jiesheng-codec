@@ -7,7 +7,7 @@
 **Status:** design baseline, pending review  
 **Date:** 2026-12-31
 
-[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output) · [Detail records](#detail-layout) · [Lifetime and budgets](#lifetime) · [Freeze review](#freeze-review) · [Public API](#public-api) · [Formats](#format-contract) · [Dump 2.0](#dump-layout) · [Markers](#format-decision) · [Complete examples](#format-examples)
+[C1–C11 responsibilities](#constructor-review) · [Initial view scope](#view-scope) · [One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output) · [Detail records](#detail-layout) · [Lifetime and budgets](#lifetime) · [Freeze review](#freeze-review) · [Public API](#public-api) · [Formats](#format-contract) · [Dump 2.0](#dump-layout) · [Markers](#format-decision) · [Complete examples](#format-examples)
 
 ## 1. Role and lifecycle
 
@@ -39,7 +39,7 @@ Load normalizes, resolves static references, compiles plans, and fails closed. D
 | presentation | [Read-only views](#formatted-output), coordinate projection, visibility and view limits |
 | error | Typed error categories and source/runtime locations |
 | budget | Explicit limits, reservations, usage and peaks |
-| profile | NAS/PFCP metadata adapters; no protocol-specific core branches |
+| profile | Bind profile metadata and contracted delegates at the boundary. Keep protocol-specific branches outside the core. |
 
 Initially these can be modules in one crate. Split into workspace crates only when dependency direction or build isolation requires it.
 
@@ -105,6 +105,7 @@ The following are proposed representations; names may change during implementati
 | Octet | `u8` newtype or validated byte boundary | Values are always 0..=255 by Rust type |
 | Wire | Call-local Decode slice, private Encode buffer | A retained view needs an immutable owner or a copy. Publish only complete output. |
 | BitPos | Checked bit position | Convert to a machine index only at the storage boundary. |
+| Coordinate | `Coord { frame: FrameId, offset: BitCount }` | Bind unit and origin once. Resolve only against the live instance under [frame conversion](#frame-access). |
 | Region | `Region { start: BitPos, end: BitPos }` | Half-open; start <= end <= parent/wire bound |
 | Cursor | `Cursor { pos, region }` | Every read checks region before advancing |
 | FieldId | stable source/message/field identity | Never confused with runtime repeated index |
@@ -149,17 +150,69 @@ Load checks the finite invocation DAG in validation phase and source order. Brea
 | Arbitrate and unwind | Resolve pending protocol diagnostics at their declared point by bound priority, physical position and stable rule. Stop immediately on unsafe access or denied precharge. Freeze the selected fault before undo. Restore cursor, facts, indices, values, evidence, bytes and writer masks. Keep paid work, first-touch coverage and peaks. |
 | Recovery or commit | Only the authorized outer handler at an independently verified boundary can recover a classified event. It pays for recovery. Never recover a budget failure or support cut. A child commit is private to ancestors. Root publication is last. Protect a failure path requiring no fresh allocation or charge. |
 
+<a id="constructor-review"></a>
 ### 9.4 Executable responsibilities and source trace
 
-| RC1 | Owner | Required observation in each applicable direction |
+**PROPOSED · NOT_IMPLEMENTED · #9.** Trace a requirement through its use site even when it has no instruction of its own. The [support matrix](../architecture/grammar-coverage.md#support) owns the source forms and A3 obligations. The six execution forms are C1–C4, C6 and C10. C5 and C11 share C4, C7 resolves ownership in the ordered layout, C8 is a typed edge and C9 uses C1. Keep each source ID through specialization. No extra entry debit follows from a trace label.
+
+For each admitted operation, join the pinned artifact, entry, source path and rule to the IR use, plan edge, direction, phase and original decision order. At run time extend that identity by the instance path and physical ordinal where applicable. Keep the effective index separately. A shared node address cannot stand for a use. A static rejection ends the trace at the source. A plan action without an original source needs its lowering justification.
+
+**Proposed Rust responsibilities.** The names below identify internal operations for review. Each row binds the appropriate typed plan data to an isolated CallState. Decode stages a value or disposition and returns an exclusive bit position. Encode measures against the frozen input and records decisions for private emission. Both follow §9.3. The last column selects additional checks in the [single ledger](../verification/traceability/TRACEABILITY.md#constructor-cases). Read A6.009 as A6-COMMON-009, and likewise for the other layers. Apply the common checks below to every row.
+
+| ID | Load and owner | Decode witness and distinguishing failure | Encode witness and distinguishing failure | Debit or state to inspect · additional obligations |
+|---|---|---|---|---|
+| C1 | `wire::scalar` and `wire::bit_slice` bind width, order, domain and mask. | RV-01 reads A3 as 5 then 3 over widths 3 and 5. A short input fails at the first excluded bit. | Write 5 and 3 to obtain A3. Reject 8 in the high slot. For Bits(3) accept A0 storage and reject A1. | Check bit work, newly covered octets and atomic slice storage. A6.006, A6.007 |
+| C2 | `layout::sequence` binds slots in wire order and `rules::check_exit` binds the ordered folds. | RV-04 accepts adjacent a,b. On the framed-key domain detect the first broken pair in a,c,b even if projection hides c. Preserve the witness. | Emit the packet echo after the body. Reject a conflicting supplied echo at the equality check. Check a zero-width child even with no output. | Charge transitions, visited operands and comparisons. An exit cannot read wire. A6.009 |
+| C3 | `layout::bounded` binds units, prefix ownership, suffix reservation and tail. | RV-02 enters at 16 in [8,48). Prefix 2 returns 40. Prefix 4 crosses the tighter ceiling at 48. | A-F2 emits 02 01 07 after clearing the received assertion. Reject stale 03 at its comparison. | Price extent derivation and tail separately. A denied tail prevents the later receive assertion. A6.006, A6.007 |
+| C4 | `rules::select` binds the selector and structural inverse. `layout::branch` invokes the chosen edge. | R2 selects beta on probe two. With one step left after the key, deny beta at bit 24 before framing. | R1 sends key 0 with no arm as 00 and key 1 with selected zero as 01 00. Reject crossed requests. | For table send charge the inverse and forward visits once during measurement. Reuse the row. A6.008 |
+| C5 | `rules::project` binds the optional C4 result to available wire facts. Reject a flag depending on its own guarded extent. | RV-03 retains a present zero on Yes. No returns the incoming child cursor. A required unavailable fact cannot become No. | Require the value on Yes. Reject even a supplied zero on No. Preserve submitted presence until that check. | Charge actual guard and references. On No keep prior peek charges, with no synthetic probe or child. A8.001 |
+| C6 | `layout::repeat` binds the count domain, decreasing measure, stop rule and recovery boundary. | The packet keeps two of four. RV-05 First(1) consumes the second B without retaining it. Strict fails there. | Emit two retained items in the packet. Reject two outgoing singleton B values. R3 rejects an earlier marker inside proposed items. | Charge attempts including skips. Preserve physical history through recovery. Check tail and stop ownership. A5.005, A6.005, A7.006 |
+| C7 | `placement::partition` resolves spans to C2 and active children. Preserve [group atomicity](#frame-access). `wire::claim` checks the physical write map. | RV-07 resumes after an empty block at its returned anchor. Reject a reachable gap at Load. | RV-01 joins E0 and 1F masks. Reject overlapping primary masks at Load. Check runtime coverage before publication. | Count a shared octet once per direction. Preserve each real operation and undo changed mask words on failure. A6.003, A6.009 |
+| C8 | `layout::call` binds MessageId, imports, exports and continuation. Reject a cyclic value edge. | With successive parent flags 0 and 1 only the second child exports the guarded value. A cached flag from the first parent loses the second child. | Resume at the child's measured end before a sibling byte. Fail the enclosing exit after child success and expose neither child nor bytes. | Reserve the live frame, restore parent scope and ceiling, retain the failing path. A6.009, A7.009 |
+| C9 | `wire::octets` binds checked extent, alignment, retention and replay rights. | RV-07 preserves 00 02 exactly. Deny two octets in a one-octet inner frame before copying. | Replay both bytes including 00. Missing required replay data fails. Present empty remains distinct from absent. | Preserve stipulated logical copy charges even when borrowing. Price actual copies and retained owners separately under [§23](#lifetime). No implicit inner call. A7.010, A8.001 |
+| C10 | `profile::delegate` binds version, type, extent, error and settlement. Reject a missing required binding without invoking it. | RV-07 requires a typed result and exactly two input octets consumed. Reporting success after consuming only one breaches the contract. The extent applies to the input, not the size of the returned object. | Accept an exact bounded output. Reject a short result without retry or opaque fallback. Reuse contracted measurement evidence. | Apply [handoff accounting](#delegate-settlement). Settle once, even on failure. Mark unverifiable usage at the full reserved upper bound and stop. A7.010, A7.011 |
+| C11 | `load::bind_entry` proves Unique dispatch. `rules::select` binds the C4 Entry and continuation. | A short key fails at acquisition. A complete miss follows its declared rule. RV-07 selects Unsupported at a known cut before child access. | For a writable row with unique key 05 emit 05 once after forward confirmation. Distinguish [static ambiguity from missing input](#entry-errors). | Preserve the original probe order and one advancing owner. No body charge at a cut. A5.004, A6.008, A8.005 |
+
+**Common controls.** Use the [composition witnesses](../architecture/grammar-coverage.md#composition), [packet](../architecture/grammar-coverage.md#packet), [R1–R3](../architecture/grammar-coverage.md#rc1-regressions) and [freeze corrections](../architecture/grammar-coverage.md#review-cuts) with their stated scopes. Each fragment has its own assumptions. A generic row does not expand an admitted protocol domain.
+
+- **Load.** `descriptor::extract` → `contract::resolve` → `load::admit` → `plan::build`. Apply A5.001–006 as applicable, A6.001–004 and A7.008–009. Check the [source rejection order](../language/compilation-design.md#source-rejection) with A-F3 before publication. Price scans, temporary state and overlapping generations. Start without a cross-load cache. A rejected replacement leaves existing handles usable.
+- **Execution.** For each use check A6.006 on receive and A6.007 on send. Apply A7.001–005 and A7.009–011. At each scheduled action `budget::precharge` checks all eight dimensions in [contract order](../language/semantic-contracts.md#charge-contract). For a new prefix maximum, test the exact need and one less on that component with others sufficient. At the lower limit deny the first unaffordable action. Also test simultaneous deficits. A plateau cannot isolate a later action by lowering that limit.
+- **Unwind.** `error::freeze` retains stage, code, phase, stable owner, source use, rule, indexed path and, where applicable, row, test ordinal, bit offset and deficient dimension before `layout::restore`. Check child return, recovery and ancestor failure separately. Release live occupancy, retain paid prefixes and peaks. Apply A8.002 and A8.005 at the public boundary. Use A7.007 only for compatible round trips after independent directional checks.
+
+**Joint acceptance example.** Read the packet with its own binding. The body covers [24,136) bits. Four physical items yield two retained values. R explains [80,104) and [104,128). The trailing echo ends at K = 144. On the retained projection the send body occupies eight octets and the complete output occupies twelve. The prefix and count are framing here. Use SpanCase in A-F2 for a separately supplied Checked assertion. Compare the separately specified send bytes. Changing the received echo from 05 to 04 must undo the staged body at scope exit. Replaying all 18 input octets also fails the send comparison even if those bytes decode successfully.
+
+<a id="entry-errors"></a>
+#### C11 · At which stage can the key be resolved?
+
+Apply the [send order](../language/semantic-contracts.md#candidate-keys) to an entry with two writable octet keys 05 and 06 leading to the same type T.
+
+| Evidence | Required outcome | Observable work |
 |---|---|---|
-| C1 | wire/value | Checked scalar, mask or bounded octets including raw C9. Preserve neighboring bits. |
-| C2 | layout/rules | Sequence, continuation and ordered checks over the specified occurrences. Lower C7 to C2 with C1 and prove unique ownership. |
-| C3 | layout/wire | Derive the child bound, admit the access and enforce the owner's tail policy. |
-| C4 | rules/layout | Select or guard, including C5 and C11. Check evidence, priority, no match and probe charges independently for receive and send. |
-| C6 | layout/budget | Prove progress even on skip. Separate physical and effective indices. |
-| C10 | adapter | Check version, extent, reply type and settlement on success, failure and breach. |
-| Message edge (C8) | layout/value | Retain identity, scope, path, charges and actual return point across inlining. |
+| Both keys fit the same request. No distinguishing column or approved canonical representative exists. | `load::bind_entry` rejects the ambiguous binding before publishing any plan. | No trial Encode, even if one body happens to fit. |
+| The admitted binding requires an independent key. An otherwise valid request omits it. | Encode reports `MissingRequiredField`. A supplied key 256 fails its domain with `InvalidStructuredValue`. | Retain earlier charges. Neither reaches the inverse debit, row probes or body. |
+| The key is 05. | Resolve the inverse once, confirm the original forward row and measure the selected body. | Reuse the decision. Only its owner emits the key once after measurement succeeds. |
+
+<a id="frame-access"></a>
+#### C1, C3, C7 and C8 · Frame and access ownership
+
+Use [coordinate frames and units](../language/semantic-contracts.md) and [order and ownership](../language/encoding-rules.md). `placement::partition` binds each offset to a frame kind, source identity and unit. Convert octets to bits with checked arithmetic. Load rejects missing or incompatible bindings. A shared plan retains the relative expression for a dynamic origin.
+
+`layout::call` installs the live message origin and extent in CallState for this occurrence. `layout::bounded` narrows the active region. `wire::to_abs` checks the instance and offset domain, adds the origin once with checked arithmetic and checks the requested span against the active bounds before access. Use an end position only as a boundary. A stale internal frame is an invariant failure. Freeze absolute locations for errors and retained evidence before popping the frame. Restore the parent on both exits. Do not let an escaped handle resolve against a later occurrence.
+
+In RV-02 the parent begins at bit 8. A child message occupies [24,40). After its first octet, `AT_BIT=8` asserts absolute 32 against the returned cursor. It never seeks. Using the parent origin gives 16, inside the parent but outside this child. Reuse the same plan at child origin 48 with extent 16 and expect 56. Check both directions and reject reuse of the previous frame.
+
+For `GROUP_BITS=8`, `wire::scalar` preflights the entire group, precharges the acquisition as one action, then acquires once and validates members left to right. Encode checks the members and assembles one private word with disjoint masks before its single write. Preserve separate scheduled checks and their charges. For a 4+4 split with only four bits inside a tighter inner region, fail containment at the first excluded bit before reading or charging either half. With all eight bits available but insufficient acquisition budget, refuse at the action start. Neither case stages a nibble or changes coverage. Retain any earlier entry charges. Two independent sequential fields can pay for the first nibble before the second fails. Matching final masks alone cannot justify that rewrite.
+
+<a id="delegate-settlement"></a>
+#### C10 · Reserve, execute and settle
+
+For each operation and use, `load::admit` binds the interface revision, exact extent, request and reply types, error map, retention, transaction guarantees and a versioned cost schedule. Require enforceable finite limits, a maximum child demand per dimension and protected settlement and undo. Reject a missing required contract or irreversible visible effect. Allow pure or transactionally staged effects only. Keep any separate measurement charge and reuse its evidence. Apply the [eight dimensions](../language/semantic-contracts.md#charge-contract) independently of physical capacity.
+
+`budget::precharge` admits the handoff and child reservation together. Denial leaves prior usage intact and makes no call. After admission `profile::delegate` invokes once with the reserved bounds. `budget::settle` converts the hold into verified usage once on either exit, releases unused capacity and accounts for child peaks over simultaneous parent occupancy. Stop on unverifiable usage, charge the full reservation as a marked upper bound and release the hold. A bound is never an observed peak.
+
+For a verifiable report, map a contracted rejection using the pinned error map and checked child location. An unverifiable report stops at the handoff regardless of the claimed result. Treat this, a short success or a wrong type as a terminal delegate breach. Freeze the use, path, stage and defined location before unwind. Project the breach through DecodeError or EncodeError. Never skip, retry or fall back to opaque data. Undo staged effects on ancestor failure without refunding work or attained peaks.
+
+**Settlement control.** Assume 4 evaluation steps already paid, 1 for handoff and a hold of 3 for the child. Fund all other requirements, including cleanup. Assume no other outstanding step holds at this event. At a cap of 7 deny the handoff with 4 spent. At 8 a short reply with verified usage 2 leaves 7 spent, releases 1 and publishes nothing. A valid reply followed by ancestor rejection keeps the same 7 plus later paid work. An unverifiable report leaves 8 marked as an upper bound. With a live parent of 4 bytes, a verified additional child peak of 2 and no higher earlier peak, record 6 bytes. Count no reservation twice.
 
 ### 9.5 Rust-specific safety and performance rules
 
@@ -479,7 +532,7 @@ These are partial projections of [§17](#formatted-output), with no new protocol
 <a id="lifetime"></a>
 ## 23. Which allocations coexist at the peak? · #9 / #43 / #44
 
-**Decision for review.** Share an immutable admitted plan. Keep CallState private. Default to value-only Decode. When the caller needs both a finished dump and an independent PB, offer a one-shot consumption policy for optional evidence. Preserve a separate policy for repeated views. Both produce the same approved first document. Only the latter promises another view. Do not silently discard a requested capability to meet a memory target. [NAS estimates](../profiles/nas/nas-schema-mapping.md#lifetime-cost) · [Verification](../verification/formal-verification.md#lifetime-proof).
+**First delivery proposal.** Share an immutable admitted plan and keep CallState private. Default to capture off. Preserve the [reusable snapshot](#view-scope) across every projection, including a failed PB export. Price optional evidence until its last owner releases it. [NAS estimates](../profiles/nas/nas-schema-mapping.md#lifetime-cost) · [Verification](../verification/formal-verification.md#lifetime-proof).
 
 ### 23.1 Ownership at each boundary
 
@@ -490,10 +543,10 @@ An allocation has an owner identity and generation, capacity and a set of live r
 | Load and reload | Count descriptor backing, parsing and IR storage, checked plan and scratch where they overlap. Retire temporary forms only after all bindings and required evidence have stable owners. Keep old plan generations while any call, result or view refers to them. A rejected candidate cannot replace the published plan. |
 | Decode | Count the actual input backing, CallState, checked frames, facts, byte coverage, undo and protected failure storage. Add [joint value storage](#builder), [payload owners](#payload), required R and any isolated [Detail](#detail-layout). Scratch embedded in a value allocation is already counted. Include delegate peaks over the live parent baseline. |
 | Root commit | Transfer X, K, R and successful optional evidence without copying their backing. Release frames, temporary pins and undo. A released scratch range inside a retained allocation does not reduce capacity. Failed roots publish only the specified failure observations. |
-| Render and export | Hold authorized evidence through complete output publication. Release rendering scratch. Under one-shot policy consume Detail after success, then drop an input owner only if no other obligation survives. Retain the finished document while building an independent PB privately. PB failure must leave the committed core and any already published document valid. |
+| Render and export | Release private scratch after the operation. Keep snapshot owners, including Detail and retained input, through subsequent reads. Price a retained document alongside the snapshot and any PB under construction. Failure of either projection leaves earlier publications valid. |
 | Encode | An editable PB is a new input. Stabilize its values and assertions for both passes. Charge any import copy, measured state, writer, ownership coverage and destination. Keep received R and Detail out of the write path. If the original result is still referenced it remains in process memory. |
 
-A one-shot view must be selected before consumption. A failed render never publishes a prefix. Retain a still-valid capture for retry only under its admitted lifetime and budget. Explicitly account for an aggregate API that promises all-or-nothing publication of both outputs. Its private output buffers can coexist until both succeed. A generated PB never supplies the only copy of mandatory R.
+**Deferred ownership study only.** A future explicit one-shot policy could consume Detail after a successful render, releasing an input owner only if its final dependency ends. This alternative still allows PB export. It differs from the [single-document alternative](#single-view), which exposes no reusable value. Neither saving enters the first delivery budget. A failed render never publishes a prefix. Retain a still-valid capture for retry only under its admitted lifetime and budget. Explicitly account for an aggregate API that promises all-or-nothing publication of both outputs. Its private output buffers can coexist until both succeed. A generated PB never supplies the only copy of mandatory R.
 
 **Descriptor storage.** Apply the [reader review](../repository/repository-architecture.md#descriptor-review). At each Load step sum capacities of distinct live owners for input, indexed ranges, both file representations, reflection indexes, dynamic option values, IR, new and retained plans, copied evidence and class metadata. Price overlapping Python imports separately where distinct. A small descriptor handle may pin the whole pool. Release temporary handles before declaring the steady state. Reserve the failure path independently. Record copied bytes and requests in addition to capacity. [NAS transfer comparison](../profiles/nas/nas-schema-mapping.md#descriptor-cases).
 
@@ -539,13 +592,13 @@ For concurrency, take the union of live allocation identities across calls and r
 
 **PB ↔ X.** Check descriptor identity, entry and field roles before applying defaults. Input supplies independent values. OutputOnly has no write authority. Checked validates explicit assertions including zero. Only use ImplicitAssertion under the agreed interpretation of defaults. Reject a binding that merges required distinctions. A VALUE arm with an empty message still selects its oneof. A [local EMPTY row](../language/semantic-contracts.md#unit-send) retains the independent key and unique CaseId, has no BranchId, PB payload or synthetic arm slot, and advances the body by zero. It cannot dispatch a root. Reject a missing key or any supplied payload on that row. Receiving a value need not make it sendable.
 
-**Output.** A required fault or observation cannot depend on Detail. With the same core resources, capture off, exhausted and complete preserve the same core result. Reserve core resources independently. Missing requested evidence yields unavailable, a view limit yields limited under its contract. A view or PB failure cannot revoke a prior publication. Do not replay Decode, silently downgrade a dump, or reuse old positions after edits.
+**Output.** A required fault or observation cannot depend on Detail. With the same core resources, capture off, exhausted and complete preserve the same core result. Reserve core resources independently. Use the [ordered view outcomes](#view-outcomes) for mixed missing evidence and exhausted limits. A view or PB failure cannot revoke a prior publication. Do not replay Decode, silently downgrade a dump, or reuse old positions after edits.
 
 ### 24.3 Freeze boundary
 
 Keep Schema Language and Semantic Contracts unchanged for these cases. The [authoring rules](../language/encoding-rules.md#match-authoring) and [check basis](../language/semantic-contracts.md#basis) can express the two [NAS checks](../profiles/nas/nas-schema-mapping.md#freeze-witness). Carry the indexed bindings through the complete plan and verify the scheduled order. Reopen Language if an approved requirement has no lossless declaration. Reopen Semantic Contracts if one fixed declaration and policy still admit conflicting required observations, error sites or charge prefixes. A defective lowering or PB mapping goes back to its owner first.
 
-Carry the accepted #7 limits forward and assess PFCP independently in #8. Reconcile operation signatures, error projections, ownership and enforceable limits in #9 and #43 before independent #10 review and explicit Owner acceptance. Implementation needs separate authorization. Keep concrete A7 execution, installed A8 artifacts, measurements and interoperability as later evidence in the [verification plan](../verification/formal-verification.md#freeze-proof).
+Carry the accepted #7 limits forward and retain the limited [#8 and #46 findings](../profiles/README.md). Reconcile operation signatures, error projections, ownership and enforceable limits in #9 and #43 before independent #10 review and explicit Owner acceptance. Implementation needs separate authorization. Keep concrete A7 execution, installed A8 artifacts, measurements and interoperability as later evidence in the [verification plan](../verification/formal-verification.md#freeze-proof).
 
 <a id="public-api"></a>
 
@@ -595,11 +648,18 @@ Use the reusable lifetime in [§23](#lifetime) for this proposal. Request `off`,
 | `detail_json`, `detail_tree` | Above plus matching occurrence, framing and disposition evidence | JSON or tree with approved physical observations |
 | `dump` | Matching wire observations, bit fragments and stable bytes for the visible cells | Structured protocol dump following [§17](#formatted-output) |
 
-Validate the view and version, then determine the approved projection. Where existing X, K and R suffice, no optional evidence is required. Otherwise report `limited` when a requested capture could not be isolated or ran out of resources, `unavailable` when the evidence was never requested or cannot exist. A mismatched snapshot is a view error. Render privately under the view limits. Return `limited` on render exhaustion. Only `complete` carries text. Count the final UTF-8 representation including escaping. Never append a truncated suffix, downgrade a view or regenerate evidence. A larger render allowance can retry retained evidence but cannot repair lost capture.
+<a id="view-outcomes"></a>
+**View outcome order.** Validate the request and limits, resolve the exact version and apply [authority checks](#view-publication) before consulting private evidence. Decide the authorized projection first. A mismatched snapshot or inconsistent evidence is a view error. Keep the original capture mode and capture status separately. For a valid projection remove facts already supplied by X, K, R or matching committed evidence from the required set. Decide over the whole remaining set in this order.
+
+1. If any required fact cannot exist or was outside the requested capture mode, return `unavailable`. This takes precedence even if another required record was lost to exhaustion.
+2. If all missing facts were requested but capture could not be isolated or completed within its allowance, return `limited`. An unexplained omission from a supposedly complete capture is inconsistent evidence.
+3. When nothing is missing, render privately even if unrelated capture was limited. Render exhaustion returns `limited`. A rendering fault yields `ViewError`. Only `complete` carries text. Count final UTF-8 bytes including escaping. Never truncate, downgrade, decode again or regenerate evidence. More render space can help only with retained evidence.
+
+Every outcome is provisional until publication.
 
 Version each document kind independently of the schema revision. Keep kind, version and status outside the text so pure JSON stays JSON. Reject unsupported requested versions. Apply the approved visibility policy before serialization, including aliases, derived summaries and overlapping bytes. Default to hiding unclassified data. A redacted complete view says nothing about access to the underlying typed result. Never use a renderer as the access check for PB or X.
 
-For example, suppose X and R lack the required occurrence and bit records. A value tree can succeed with capture off. A dump is unavailable with capture off. A detail request can provide a framed tree but still lack the bytes for a dump. If a wire request ran out of capture storage, the dump is limited even when the render budget is ample. A complete wire capture can still encounter a render limit. Keep the original capture status in all cases.
+For example, suppose X and R lack the required occurrence and bit records. A value tree can succeed with capture off. A dump is unavailable with capture off. With exhausted detail capture, a framed tree missing requested records is limited. A dump also needing uncaptured raw bytes is unavailable even on that same snapshot. Its capture status stays limited. If a wire request ran out of capture storage, the dump is limited even when the render budget is ample. A complete wire capture can still encounter a render limit. Keep the original capture status in all cases.
 
 The view specifies a kind and optionally a version. An omitted version selects the published default for that kind on the bound revision. Each `ViewResult` reports the selected version even without text. A later library upgrade cannot change the defaults of a retained snapshot.
 
@@ -636,15 +696,48 @@ The [single-document comparison](#single-view) changes what a caller requests. I
 | `LoadError` | Descriptor, required option, support or binding admission | No new plan or cache publication. |
 | `DecodeError`, `EncodeError` | The core selects a failure including Unsupported, delegate breach or ResourceExhausted | Preserve the code and location. Publish no partial core result. A prescribed recovery stays in the result. |
 | `BindingError` after core success | Construction of the public result fails | Discard the unpublished object, release private owners and report delivery failure. Never claim the wire failed or retry the core. |
-| `ViewError` | Invalid view/version, inconsistent evidence or rendering fault | No document. Neither normal unavailability nor an exhausted view allowance raises this exception. |
+| `ViewError` | Invalid view/version, denied projection, inconsistent evidence or rendering fault | No document. Neither normal unavailability nor an exhausted view allowance raises this exception. |
 
 A successfully published snapshot survives subsequent projection failures. Bind a protected failure path before entering mutable work. Do not promise recovery from host termination or an exhausted interpreter incapable of delivering an exception. #13 still needs pinned backends, target limits and installed evidence. Confirm deployment policy against the [format decision](#format-decision). Check these against the [verification plan](../verification/formal-verification.md#public-api-proof).
+
+<a id="view-scope"></a>
+#### First delivery scope · #9 / #43
+
+**PROPOSED.** Offer the reusable result in §25.1. A caller wanting only text chooses capture before Decode, formats the snapshot once and releases it. No PB export is required. Keep `decode_view` and `DecodedView` out of the initial public surface, stubs and compatibility promises. The [single-document study](#single-view) remains an alternative for a future request. A hidden switch to that result would lose the right to a second projection. Reconsider it only with a separately typed request, the [equivalence checks](../verification/formal-verification.md#single-view-proof), enforced resource isolation and a demonstrated benefit on supported targets.
+
+| Request | Proposed supported default | Required behavior |
+|---|---|---|
+| `value_json`, `value_tree` | 1.0 each | Read the authorized value projection. An absent optional wire record alone cannot prevent a value view. |
+| `detail_json`, `detail_tree` | 1.0 each | Resolve occurrences, owners and committed dispositions. Never infer missing offsets from an exported value. |
+| `dump` | 2.0 | Use authorized observed bits and their physical order. Reject a request for the earlier 1.0 draft. |
+
+For this proposal each kind supports exactly its listed version. Resolve omission against the snapshot generation. Enforce current restrictions even on older generations. A retired renderer or unsupported exact request fails with `ViewError`. Never select a different version on retry.
+
+<a id="view-publication"></a>
+**Authority and publication.** The deployment owner provisions the approved consumer classes and a versioned policy for each target, entry and view. Use the [trusted binding](../repository/repository-architecture.md#view-handoff). The caller already has permission to hold the core result. Formatting grants no logging-only access to X, K or R. Neither capture, a PB class nor a request can grant rights.
+
+At request admission, intersect the immutable snapshot grant with current permissions and any narrower request. Deny an unapproved class uniformly with a generic `ViewError` before consulting evidence or its availability. Hide unclassified facts. Apply [dependency closure](#format-contract) before checking evidence. If a status, length, error or refusal threshold could distinguish protected data, withhold the entire affected class until the [two-run check](../verification/formal-verification.md#format-proof) is justified.
+
+Authorize every public view outcome again at one publication point, including no-text statuses, cached hits and reportable failures after admission. If authority was revoked or cannot be confirmed, discard the candidate and expose only the same generic denial. Suppress path, cause, evidence status, size and budget details. Preserve the original first fault internally under its own access rules. The core snapshot and earlier publications are unchanged. A later grant cannot widen an existing snapshot.
+
+**Cache scope.** Start without a rendered-document cache. Any later reuse must reapply authorization and reproduce cold status, errors and required limit checks under the current request, including work, temporary storage and final byte ceilings. Bypass the cache if equivalence cannot be established. No cached permission or successful prior render exempts a request.
+
+**Capacity.** Every supported target must publish finite defaults and ceilings per operation and generation. Bind the cost and selection versions, units, supported entry scope and backing owners to that record. Record the supported budget configurations, sharing mode and promised sufficient calls under [§5.5](../language/semantic-contracts.md#budget-traces). Per-call ceilings must be backed by physical admission for concurrent and retained owners or an explicit caller-owned boundary under [§23](#lifetime). Missing or infeasible bounds disqualify the affected capability. A required capability must pass admission. A deployment cannot infer limits from a fixture maximum or silently remove an advertised capability.
+
+| Limit domain | What must fit | Effect of exhaustion for a valid request |
+|---|---|---|
+| Core | Ordered logical demand, live frames and physical capacity for the supported budget, including recovery | Preserve the first core refusal and charged prefix. Publish no snapshot on terminal failure. |
+| Optional capture | Evidence, retained input, temporary pages and undo records within a separate reserve | Keep the core result. Mark requested capture limited. A projection needing no lost evidence remains eligible. |
+| Rendering | Work, private buffers, escaping, indentation, width adjustment and final UTF-8 bytes | Return limited without text. A larger allowance can reuse retained evidence. Never retry Decode. |
+| Binding and delivery | Input staging, retained owners and simultaneous native and Python output allocations | Apply §25.4 at the failing boundary. Never convert delivery failure into a wire rejection or a truncated document. |
+
+Validate request shape and ceilings before the corresponding operation. Omission selects a finite default. Zero authorizes zero units. Within an approved projection distinguish absent evidence from denied work as in §25.3. With other resources sufficient, a complete N-byte document requires at least N output bytes. Do not debit speculative text against final size. Bound its work and live storage separately. The [platform contract](../repository/repository-architecture.md#python-rust-binding) still needs measured and reviewed target values.
 
 <a id="single-view"></a>
 
 ### 25.5 One document without a reusable value · #43 / #44
 
-**PROPOSED.** Keep §25.1 unchanged. Its caller can inspect X, export a PB and request several views later. A caller who chooses one document before Decode can give up those rights. Compare two physical realizations of that narrower request. They must agree on the logical decode, including everything needed to establish X, even if no complete X allocation survives or is ever built. This is still one execution of Decode.
+**DEFERRED for the initial public surface.** Keep §25.1 unchanged. Its caller can inspect X, export a PB and request several views later. A caller who chooses one document before Decode can give up those rights. Compare two physical realizations of that narrower request. They must agree on the logical decode, including everything needed to establish X, even if no complete X allocation survives or is ever built. This is still one execution of Decode.
 
 | | A · snapshot then format | B · prepare the view during Decode |
 |---|---|---|
@@ -652,7 +745,7 @@ A successfully published snapshot survives subsequent projection failures. Bind 
 | Advantage | Handles arbitrary legal order, late decisions, retries on a retained snapshot and multiple consumers. Failed decodes do no rendering. | Can omit value storage, optional event rows and a second traversal. No PB needed on either path. |
 | Risk | Retained values and evidence may overlap the complete output. | Output overlaps input, CallState and unresolved decisions. A late fault can discard nearly a whole document. |
 
-**Request boundary.** For review, `codec.decode_view(message_bytes, view, limits=None)` denotes a typed facade for a single projection. It selects the exact kind, version, disclosure and evidence requirements up front. It does not accept a second capture selector. It returns a proposed `DecodedView` carrying K, required R, capture status and one ViewResult, with no X handle, PB export, later formatting or implicit re-decode. The request requires the same authority for K and R as Decode. A restricted logging consumer needs its own approved projection. The name and public exposure remain open. A can serve this facade without exposing its temporary snapshot. Ordinary Decode never returns a reduced result.
+**Request boundary.** For review, `codec.decode_view(message_bytes, view, limits=None)` denotes a typed facade for a single projection. It selects the exact kind, version, disclosure and evidence requirements up front. It does not accept a second capture selector. It returns a proposed `DecodedView` carrying K, required R, capture status and one ViewResult, with no X handle, PB export, later formatting or implicit re-decode. The request requires the same authority for K and R as Decode. A restricted logging consumer needs its own approved projection. Future exposure requires a separate decision under the [initial scope](#view-scope). A can serve this facade without exposing its temporary snapshot. Ordinary Decode never returns a reduced result.
 
 #### When may a value be discarded?
 
@@ -852,7 +945,7 @@ These ASCII examples total 2047 → 2711 bytes, including the PFCP separator lin
 
 Policy is bound to the snapshot. A request can only narrow it. Treat existence, name, value, discriminator, order, repetition count, extent, diagnostics and raw bits as separate permissions. Missing permission hides the fact. Follow dependencies through aliases, labels, counts, selected branches, parent ranges, checksums and embedded coordinates until no more visible facts become unsafe. A summary never widens a child permission. Remove the unsafe fact or collapse the enclosing structure to one fixed marker. If the promised shape cannot safely be delivered, return a generic ViewError without a document or sensitive reason.
 
-For byte 3 of §27.1, hiding the low nibble hides both `tsc` and the identifier, any composite numeric label and the whole hex cell. If the split itself is public the following excerpt shows three bit rows and a structural header. If not, collapse the hidden half to one mask. Apply the same rule to the rendered explanation, event text, aggregate payloads and any cached document. A cache requires identical snapshot, view, version and effective permissions. Recheck limits on reuse.
+For byte 3 of §27.1, hiding the low nibble hides both `tsc` and the identifier, any composite numeric label and the whole hex cell. If the split itself is public the following excerpt shows three bit rows and a structural header. If not, collapse the hidden half to one mask. Apply the same rule to the rendered explanation, event text, aggregate payloads and any cached document. A cache requires identical snapshot, view, version and effective permissions. Apply the [publication and cache rules](#view-publication) on reuse.
 
 ```text
   3>  XX  0000----  V     ..spare_half_octet_2 = 0
@@ -882,7 +975,7 @@ Use an exact pair of view kind and `major.minor` in the result. The two JSON and
 
 #### #43 review decision · role markers and disclosure
 
-**Ready for independent design review.** Keep the five views and their version candidates in §26.5. The 2.0 draft here supersedes the earlier draft before release. The single `*` in the supplied NGAP dump identifies structural control bits. It has no privacy meaning. Choose the marker from the committed encoding role, never from a protocol name or a guess based on a bit pattern.
+**Proposed for engineering acceptance.** Use the [initial version set and authority](#view-scope) with §26.5. The 2.0 draft here supersedes the earlier draft before release. The single `*` in the supplied NGAP dump identifies structural control bits. It has no privacy meaning. Choose the marker from the committed encoding role, never from a protocol name or a guess based on a bit pattern.
 
 | Evidence | Dump role | Check |
 |---|---|---|

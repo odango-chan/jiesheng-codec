@@ -166,7 +166,16 @@ Check every promised binding at Load. Reject a missing or ambiguous required bin
 
 **Presence before value.** Use the binding to distinguish a field supporting HasField, a real oneof selected by WhichOneof, a repeated sequence and a permitted implicit scalar. Check presence before reading a default. Access to a child alone cannot establish its presence. When exporting a selected empty message explicitly set its presence, for example by SetInParent where supported. Keep list order and duplicates. A wrapper represents an optional list when absent and present-empty differ. Keep explicit Checked zero. Never consult a shared OutputOnly getter. Apply the approved ImplicitAssertion convention only at declared sites. Exclude unclassified PB fields or extensions from the supported mapping unless their disposition is defined and observable. If a backend cannot check a required distinction, reject that binding.
 
-**Single-document proposal.** A [view-only request](../runtime/rust-runtime.md#single-view) fixes the view before Decode. Its proposed DecodedView is distinct from DecodedMessage. It has no value recovery, export or second formatting method. Both routes keep the input owner through its final read. No Python interaction during detached preparation. Attach for one atomic result or error. Account for native text and the Python string while both live. Stubs must expose the narrower result explicitly if adopted.
+**Initial binding scope.** Follow the [view decision](../runtime/rust-runtime.md#view-scope). Expose formatting on DecodedMessage and retain the same typed snapshot after each render. Align the installed module and stubs. Attribute invalid limits to ArgumentError, denied views to ViewError and failed materialization to BindingError. A valid limited or unavailable result carries no text.
+
+<a id="view-handoff"></a>
+**View handoff.** The trusted host binds the consumer identity to its deployment registration and supplies an immutable versioned permission record. Pin the snapshot grant at Decode. Obtain current class and policy from the host's synchronized authority at format entry and publication. Do not accept a caller-selected identity or policy revision from Schema, view options or generated values. Missing identity, unknown policy or loss of authority fails closed for the view. No caller-supplied protocol context is introduced.
+
+Before detaching, bind the candidate to the snapshot generation, principal, class and current authorization revision. Render against immutable data. Reattach and prepare any Python result or reportable exception privately. Include `limited`, `unavailable`, cache hits and delivery failures. The final authorization check and commitment to the caller must be one operation ordered against revocation. Use a native conditional commit against the trusted authority's monotonic revision. A changed revision, identity mismatch or failed check selects the pre-reserved generic denial. Expose no candidate text, status, path, exception chain or private reason on denial. Do not hold an engine lock across Python operations. Do not invoke Python callbacks between commit and handoff.
+
+Revocation ordered before commit wins. A later revocation governs subsequent requests. Preserve the original internal cause through cleanup. Do not replace a completed Decode or disclose a protected diagnostic through exception context. If the host cannot guarantee this ordering, exclude the affected view capability. Apply the [runtime authorization rules](../runtime/rust-runtime.md#view-publication) even when no document was built.
+
+**Deferred single-document proposal.** A [view-only request](../runtime/rust-runtime.md#single-view) fixes the view before Decode. Its proposed DecodedView is distinct from DecodedMessage. It has no value recovery, export or second formatting method. Both routes keep the input owner through its final read. No Python interaction during detached preparation. Attach for one atomic result or error. Account for native text and the Python string while both live. Stubs must expose the narrower result explicitly if adopted.
 
 #### 4.4.2 Type hints and navigation
 
@@ -226,7 +235,7 @@ For a 4096-byte window over 8 MiB, staging adds 4096 payload bytes while the cal
 
 #### 4.4.5 Exceptions and compatibility
 
-Adopt the [public hierarchy](../runtime/rust-runtime.md#public-api) under `CodecError`. Select the first responsible stage. Preserve operation, stage, stable code, authorized path, optional bit offset and exhausted dimension. An absent coordinate differs from bit 0. Exclude raw bytes, native identifiers and uncontrolled exception chains from public diagnostics.
+Adopt the [public hierarchy](../runtime/rust-runtime.md#public-api) under `CodecError`. Select the first responsible stage internally. For an admitted view apply the [publication check](#view-handoff) before exposing any outcome. Preserve operation, stage, stable code, authorized path, optional bit offset and exhausted dimension. An absent coordinate differs from bit 0. Exclude raw bytes, native identifiers and uncontrolled exception chains from public diagnostics.
 
 | First outcome | Python result |
 |---|---|

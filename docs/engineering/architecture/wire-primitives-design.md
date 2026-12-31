@@ -58,7 +58,7 @@ Examples:
 | octet 2, bit 1 | last bit of second octet | 15 |
 | octet 3, bit 5 | bit number 5 under LSB numbering | 19 |
 
-The conversion is a boundary adapter. After Load, all normalized plan offsets are absolute BitPos; execution must not repeatedly reinterpret schema coordinates.
+Convert fixed root positions to absolute BitPos at Load. For a nested or repeated use, normalize its unit and bind its frame at Load. Resolve the absolute BitPos from the live occurrence under the [runtime frame contract](../runtime/rust-runtime.md#frame-access). Execution never reinterprets Schema numbering or caches one occurrence's origin in the shared plan.
 
 ### 2.3 Important naming rule
 
@@ -396,10 +396,10 @@ The source-to-runtime mapping for this slice is:
 
 | Source item | Normalized plan | Rust representation |
 |---|---|---|
-| custom option carrying source octet/bit coordinate | checked conversion to absolute BitPos during Load | validated BitPos |
-| numeric Protobuf field with declared width | Primitive(FieldId, Unsigned(width), coordinate, bit order) | u64 value plus width metadata |
+| custom option carrying source octet/bit coordinate | check units and bind frame during Load | absolute BitPos for fixed root positions, otherwise a typed relative offset resolved at the use |
+| numeric Protobuf field with declared width | Primitive with field identity, unsigned width and bit order at the layout cursor | u64 value plus width metadata |
 | fixed ordered V fields with adjacent cursor boundaries | Sequence(children, tail policy) | immutable child plan list |
-| fixed subfields in a shared octet | C1 with C2 or one bounded shared view | disjoint masks and one advance |
+| fixed subfields in a shared octet | C1 with C2 for sequential fields, one checked acquisition and shared views for an atomic group | disjoint masks and one advance |
 | Byte-aligned byte field | [C1 bytes](../language/semantic-contracts.md#minimal-core) with checked octet count | Borrowed or owned slice, including a permitted empty sequence |
 | unknown wire-affecting option | Load rejection | LoadError |
 
