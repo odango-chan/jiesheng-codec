@@ -12,8 +12,8 @@ use crate::descriptor::{
 };
 use crate::error::{Code, Phase};
 use crate::ir::{
-    CheckedIr, CheckedMessage, CheckedNode, OctetStringSpec, PrimitiveSpec, PrimitiveType,
-    SequenceTail,
+    CheckedIr, CheckedMessage, CheckedNode, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec,
+    PrimitiveType, SequenceTail,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -30,6 +30,7 @@ pub enum PlanNode {
         width: u64,
     },
     Octets(OctetStringSpec),
+    PrefixedOctets(PrefixedOctetsSpec),
     Sequence {
         children: Vec<NodeId>,
         tail: SequenceTail,
@@ -369,12 +370,17 @@ fn lower_primitive(
     ))
 }
 
+enum OctetLowering {
+    Fixed(OctetStringSpec),
+    Prefixed(PrefixedOctetsSpec),
+}
+
 fn lower_octets(
     artifact: &str,
     budget: Budget,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
-) -> Result<OctetStringSpec, DescriptorError> {
+) -> Result<OctetLowering, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
         || contract_field.proto3_optional
         || contract_field.real_oneof.is_some()
@@ -390,86 +396,205 @@ fn lower_octets(
         ));
     }
     let mut fixed = None;
+    let mut range = None;
+    let mut prefix_bits = None;
     for option in &source.options.decoded {
-        if option_suffix(&option.extension) != "OCTET_STRING" {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                format!(
-                    "{}.{}",
-                    contract_field.full_name,
-                    option_suffix(&option.extension)
-                ),
-            ));
-        }
-        let DecodedValue::Message { fields, .. } = &option.value else {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::InvalidSource,
-                format!("{}.OCTET_STRING", contract_field.full_name),
-            ));
-        };
-        let Some(size) = fields.iter().find(|field| field.name == "SIZE") else {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                format!("{}.OCTET_STRING.SIZE", contract_field.full_name),
-            ));
-        };
-        let DecodedValue::Message {
-            fields: constraint, ..
-        } = &size.value
-        else {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::InvalidSource,
-                format!("{}.OCTET_STRING.SIZE", contract_field.full_name),
-            ));
-        };
-        if constraint.len() != 1 || constraint[0].name != "FIXED" {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                format!("{}.OCTET_STRING.SIZE", contract_field.full_name),
-            ));
-        }
-        match constraint[0].value {
-            DecodedValue::Uint64(value) => fixed = Some(value),
+        match option_suffix(&option.extension) {
+            "OCTET_STRING" => {
+                let DecodedValue::Message { fields, .. } = &option.value else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.OCTET_STRING", contract_field.full_name),
+                    ));
+                };
+                let Some(size) = fields.iter().find(|field| field.name == "SIZE") else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        format!("{}.OCTET_STRING.SIZE", contract_field.full_name),
+                    ));
+                };
+                let DecodedValue::Message {
+                    fields: constraint, ..
+                } = &size.value
+                else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.OCTET_STRING.SIZE", contract_field.full_name),
+                    ));
+                };
+                if constraint.len() != 1 {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.OCTET_STRING.SIZE", contract_field.full_name),
+                    ));
+                }
+                match constraint[0].name.as_str() {
+                    "FIXED" => match constraint[0].value {
+                        DecodedValue::Uint64(value) => fixed = Some(value),
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::InvalidSource,
+                                format!("{}.OCTET_STRING.SIZE.FIXED", contract_field.full_name),
+                            ));
+                        }
+                    },
+                    "RANGE" => {
+                        let DecodedValue::Message { fields: bounds, .. } = &constraint[0].value
+                        else {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::InvalidSource,
+                                format!("{}.OCTET_STRING.SIZE.RANGE", contract_field.full_name),
+                            ));
+                        };
+                        let min =
+                            bounds
+                                .iter()
+                                .find(|field| field.name == "MIN")
+                                .and_then(|field| match field.value {
+                                    DecodedValue::Uint64(value) => Some(value),
+                                    _ => None,
+                                });
+                        let max =
+                            bounds
+                                .iter()
+                                .find(|field| field.name == "MAX")
+                                .and_then(|field| match field.value {
+                                    DecodedValue::Uint64(value) => Some(value),
+                                    _ => None,
+                                });
+                        let (Some(min), Some(max)) = (min, max) else {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::UnsupportedRequiredConstruct,
+                                format!("{}.OCTET_STRING.SIZE.RANGE", contract_field.full_name),
+                            ));
+                        };
+                        if min > max {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::InvalidSource,
+                                format!("{}.OCTET_STRING.SIZE.RANGE", contract_field.full_name),
+                            ));
+                        }
+                        range = Some((min, max));
+                    }
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            format!("{}.OCTET_STRING.SIZE", contract_field.full_name),
+                        ));
+                    }
+                }
+            }
+            "FRAME" => {
+                let DecodedValue::Message { fields, .. } = &option.value else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.FRAME", contract_field.full_name),
+                    ));
+                };
+                for field in fields {
+                    if field.name != "PREFIX_BITS" {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            format!("{}.FRAME.{}", contract_field.full_name, field.name),
+                        ));
+                    }
+                    match field.value {
+                        DecodedValue::Uint32(value) => {
+                            let value = u64::from(value);
+                            if value == 0 || value > 64 {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.FRAME.PREFIX_BITS", contract_field.full_name),
+                                ));
+                            }
+                            prefix_bits = Some(value);
+                        }
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::InvalidSource,
+                                format!("{}.FRAME.PREFIX_BITS", contract_field.full_name),
+                            ));
+                        }
+                    }
+                }
+            }
             _ => {
                 return Err(plan_error(
                     artifact,
                     budget,
                     Phase::Lower,
-                    Code::InvalidSource,
-                    format!("{}.OCTET_STRING.SIZE.FIXED", contract_field.full_name),
+                    Code::UnsupportedRequiredConstruct,
+                    format!(
+                        "{}.{}",
+                        contract_field.full_name,
+                        option_suffix(&option.extension)
+                    ),
                 ));
             }
         }
     }
-    let octets = fixed.ok_or_else(|| {
-        plan_error(
+    match (fixed, range, prefix_bits) {
+        (Some(octets), None, None) => Ok(OctetLowering::Fixed(OctetStringSpec {
+            field: contract_field.id,
+            name: contract_field.full_name.clone(),
+            octets,
+        })),
+        (None, Some((min_octets, max_octets)), Some(prefix_bits)) => {
+            Ok(OctetLowering::Prefixed(PrefixedOctetsSpec {
+                field: contract_field.id,
+                name: contract_field.full_name.clone(),
+                prefix_bits,
+                min_octets,
+                max_octets,
+            }))
+        }
+        _ => Err(plan_error(
             artifact,
             budget,
             Phase::Lower,
             Code::UnsupportedRequiredConstruct,
             contract_field.full_name.clone(),
-        )
-    })?;
-    Ok(OctetStringSpec {
-        field: contract_field.id,
-        name: contract_field.full_name.clone(),
-        octets,
-    })
+        )),
+    }
 }
 
 fn lower_sequence(
@@ -537,12 +662,10 @@ fn lower_sequence(
                     contract_message.full_name.clone(),
                 ));
             }
-            children.push(CheckedNode::Octets(lower_octets(
-                artifact,
-                budget,
-                contract_field,
-                source_field,
-            )?));
+            match lower_octets(artifact, budget, contract_field, source_field)? {
+                OctetLowering::Fixed(spec) => children.push(CheckedNode::Octets(spec)),
+                OctetLowering::Prefixed(spec) => children.push(CheckedNode::PrefixedOctets(spec)),
+            }
             continue;
         }
         let (spec, group_bits) = lower_primitive(artifact, budget, contract_field, source_field)?;
@@ -864,6 +987,7 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
         CheckedNode::Primitive(_) => (1, 0),
         CheckedNode::AtomicGroup { members, .. } => (members.len() as u64, 0),
         CheckedNode::Octets(_) => (1, 0),
+        CheckedNode::PrefixedOctets(_) => (1, 0),
         CheckedNode::Sequence {
             children,
             tail: _,
@@ -899,6 +1023,11 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::Octets(spec) => {
             let id = NodeId(nodes.len() as u32);
             nodes.push(PlanNode::Octets(spec.clone()));
+            id
+        }
+        CheckedNode::PrefixedOctets(spec) => {
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::PrefixedOctets(spec.clone()));
             id
         }
         CheckedNode::Sequence { children, tail, .. } => {

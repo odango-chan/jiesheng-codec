@@ -31,6 +31,15 @@ pub struct OctetStringSpec {
     pub octets: u64,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PrefixedOctetsSpec {
+    pub field: FieldId,
+    pub name: String,
+    pub prefix_bits: u64,
+    pub min_octets: u64,
+    pub max_octets: u64,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SequenceTail {
     Exact,
@@ -49,6 +58,7 @@ pub enum CheckedNode {
         width: u64,
     },
     Octets(OctetStringSpec),
+    PrefixedOctets(PrefixedOctetsSpec),
     Sequence {
         children: Vec<CheckedNode>,
         tail: SequenceTail,

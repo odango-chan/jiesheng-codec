@@ -1884,3 +1884,61 @@ fn unaligned_octet_span_matches_independent_bits() {
         3
     );
 }
+
+fn prefixed_octet_source() -> &'static str {
+    r#"syntax = "proto3";
+package pp;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pp.Item" };
+message Item {
+  option (codec.SEQUENCE) = true;
+  bytes data = 1 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 4 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+"#
+}
+
+#[test]
+fn c3_prefix_octets_reads_length_then_payload_and_resumes() {
+    let (bytes, plan) = authoring_plan(prefixed_octet_source());
+    let message = plan.contract.message("pp.Item").unwrap();
+    let data = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x02, 0x12, 0x34], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::Bytes(vec![0x12, 0x34])))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 16);
+    assert_eq!(
+        decoded.budget.usage().get(Dimension::InputOctetsConsumed),
+        3
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(data, Value::Bytes(vec![0x12, 0x34]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x12, 0x34]);
+    assert_eq!(encoded.extent, BitOffset(24));
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 16);
+    assert_eq!(
+        encoded.budget.usage().get(Dimension::OutputOctetsWritten),
+        3
+    );
+
+    let error = decode_plan(&plan, &[0x00, 0x00], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 13);
+
+    let mut too_long = EncodeInput::new();
+    too_long.insert(data, Value::Bytes(vec![1, 2, 3, 4, 5]));
+    let error = encode_plan(&plan, &too_long, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+    assert_eq!(error.budget.usage().get(Dimension::OutputOctetsWritten), 0);
+}
