@@ -2201,3 +2201,80 @@ fn rv02_same_child_plan_reuses_two_frame_origins() {
     assert_eq!(high_encoded.bytes.len(), 8);
     assert_eq!(&high_encoded.bytes[6..], &[0x56, 0x78]);
 }
+
+fn prefixed_message_source() -> &'static str {
+    r#"syntax = "proto3";
+package ppm;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".ppm.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  Inner inner = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 a = 1 [(codec.BITS) = 8];
+  uint32 b = 2 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn prefixed_nested_message_reads_length_and_enters_child_frame() {
+    let (bytes, plan) = authoring_plan(prefixed_message_source());
+    let outer = plan.contract.message("ppm.Outer").unwrap();
+    let inner = plan.contract.message("ppm.Inner").unwrap();
+    let child_field = outer.fields[0].id;
+    let (a, b) = (inner.fields[0].id, inner.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x02, 0x12, 0x34], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x12
+        }))
+    );
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x34
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 35);
+    assert_eq!(
+        decoded.budget.usage().get(Dimension::InputOctetsConsumed),
+        3
+    );
+    assert_eq!(
+        decoded
+            .budget
+            .usage()
+            .get(Dimension::CumulativeAllocatedBytes),
+        4_224 + 128
+    );
+    assert_eq!(decoded.budget.live().get(Dimension::PeakLiveBytes), 0);
+
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::uint(8, 0x12).unwrap());
+    input.insert(b, Value::uint(8, 0x34).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x12, 0x34]);
+    assert_eq!(encoded.extent, BitOffset(24));
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 35);
+    assert_eq!(
+        encoded.budget.usage().get(Dimension::OutputOctetsWritten),
+        3
+    );
+
+    let error = decode_plan(&plan, &[0x01, 0x12, 0x34], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 13);
+    let _ = child_field;
+}

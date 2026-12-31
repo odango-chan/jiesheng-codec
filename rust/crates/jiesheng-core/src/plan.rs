@@ -37,6 +37,14 @@ pub enum PlanNode {
         region_bits: u64,
         body: NodeId,
     },
+    PrefixedMessageCall {
+        message: crate::value::MessageId,
+        full_name: String,
+        prefix_bits: u64,
+        unit_bits: u64,
+        region_bits: u64,
+        body: NodeId,
+    },
     Sequence {
         children: Vec<NodeId>,
         tail: SequenceTail,
@@ -636,6 +644,11 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
         CheckedNode::Octets(spec) => spec.octets.checked_mul(8),
         CheckedNode::PrefixedOctets(_) => None,
         CheckedNode::MessageCall { region_bits, .. } => Some(*region_bits),
+        CheckedNode::PrefixedMessageCall {
+            prefix_bits,
+            region_bits,
+            ..
+        } => prefix_bits.checked_add(*region_bits),
         CheckedNode::Sequence { children, .. } => {
             let mut total = 0u64;
             for child in children {
@@ -677,6 +690,7 @@ fn lower_message_call(
         ));
     };
     let mut fixed = None;
+    let mut prefix_bits = None;
     let mut unit = None;
     for option in &source.options.decoded {
         if option_suffix(&option.extension) != "FRAME" {
@@ -715,6 +729,18 @@ fn lower_message_call(
                         ));
                     }
                 },
+                "PREFIX_BITS" => match field.value {
+                    DecodedValue::Uint32(value) => prefix_bits = Some(u64::from(value)),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("{}.FRAME.PREFIX_BITS", contract_field.full_name),
+                        ));
+                    }
+                },
                 "UNIT" => match field.value {
                     DecodedValue::Enum { number, .. } => unit = Some(number),
                     _ => {
@@ -739,18 +765,18 @@ fn lower_message_call(
             }
         }
     }
-    let fixed = fixed.ok_or_else(|| {
-        plan_error(
+    if fixed.is_some() && prefix_bits.is_some() {
+        return Err(plan_error(
             artifact,
             budget,
             Phase::Lower,
             Code::UnsupportedRequiredConstruct,
             contract_field.full_name.clone(),
-        )
-    })?;
-    let region_bits = match unit.unwrap_or(0) {
-        0 => fixed.checked_mul(8),
-        1 => Some(fixed),
+        ));
+    }
+    let unit_bits = match unit.unwrap_or(0) {
+        0 => 8u64,
+        1 => 1u64,
         _ => {
             return Err(plan_error(
                 artifact,
@@ -760,25 +786,7 @@ fn lower_message_call(
                 format!("{}.FRAME.UNIT", contract_field.full_name),
             ));
         }
-    }
-    .ok_or_else(|| {
-        plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::ArithmeticOverflow,
-            contract_field.full_name.clone(),
-        )
-    })?;
-    if region_bits == 0 {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            contract_field.full_name.clone(),
-        ));
-    }
+    };
     let child = contract.message_by_id(message_id).ok_or_else(|| {
         plan_error(
             artifact,
@@ -807,7 +815,63 @@ fn lower_message_call(
         )
     })?;
     let body = lower_sequence(artifact, budget, contract, child, child_source)?;
-    if fixed_bits(&body) != Some(region_bits) {
+    let Some(body_bits) = fixed_bits(&body) else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            child.full_name.clone(),
+        ));
+    };
+    if let Some(prefix_bits) = prefix_bits {
+        if prefix_bits == 0 || prefix_bits > 64 || body_bits == 0 || body_bits % unit_bits != 0 {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+        let length = body_bits / unit_bits;
+        if prefix_bits < 64 && length >= (1u64 << prefix_bits) {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_field.full_name.clone(),
+            ));
+        }
+        return Ok(CheckedNode::PrefixedMessageCall {
+            message: message_id,
+            full_name: child.full_name.clone(),
+            prefix_bits,
+            unit_bits,
+            region_bits: body_bits,
+            body: Box::new(body),
+        });
+    }
+    let fixed = fixed.ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        )
+    })?;
+    let region_bits = fixed.checked_mul(unit_bits).ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::ArithmeticOverflow,
+            contract_field.full_name.clone(),
+        )
+    })?;
+    if region_bits == 0 || body_bits != region_bits {
         return Err(plan_error(
             artifact,
             budget,
@@ -1241,7 +1305,7 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
         CheckedNode::AtomicGroup { members, .. } => (members.len() as u64, 0),
         CheckedNode::Octets(_) => (1, 0),
         CheckedNode::PrefixedOctets(_) => (1, 0),
-        CheckedNode::MessageCall { body, .. } => {
+        CheckedNode::MessageCall { body, .. } | CheckedNode::PrefixedMessageCall { body, .. } => {
             let (uses, edges) = count_ir(body);
             (uses + 1, edges + 1)
         }
@@ -1298,6 +1362,26 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             nodes.push(PlanNode::MessageCall {
                 message: *message,
                 full_name: full_name.clone(),
+                region_bits: *region_bits,
+                body,
+            });
+            id
+        }
+        CheckedNode::PrefixedMessageCall {
+            message,
+            full_name,
+            prefix_bits,
+            unit_bits,
+            region_bits,
+            body,
+        } => {
+            let body = emit_plan(body, nodes);
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::PrefixedMessageCall {
+                message: *message,
+                full_name: full_name.clone(),
+                prefix_bits: *prefix_bits,
+                unit_bits: *unit_bits,
                 region_bits: *region_bits,
                 body,
             });

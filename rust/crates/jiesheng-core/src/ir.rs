@@ -67,6 +67,14 @@ pub enum CheckedNode {
         region_bits: u64,
         body: Box<CheckedNode>,
     },
+    PrefixedMessageCall {
+        message: MessageId,
+        full_name: String,
+        prefix_bits: u64,
+        unit_bits: u64,
+        region_bits: u64,
+        body: Box<CheckedNode>,
+    },
     Sequence {
         children: Vec<CheckedNode>,
         tail: SequenceTail,
