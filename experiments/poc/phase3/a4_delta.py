@@ -18,6 +18,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "nas-rc1"),
 import build
 import a4_scope
 import a4_prose
+import a4_lengths
 import profile_delta as delta
 from nascodec.v1 import nas_options_pb2 as v8
 import nas_rc1_pb2 as rc
@@ -1023,6 +1024,7 @@ def prefix_cuts():
 prefix_cuts()
 a4_scope.run(sys.modules[__name__])
 a4_prose.run(sys.modules[__name__])
+a4_lengths.run(sys.modules[__name__])
 delegated()
 sor_shapes()
 restricted_components()
