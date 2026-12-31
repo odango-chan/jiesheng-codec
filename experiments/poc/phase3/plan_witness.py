@@ -157,6 +157,100 @@ def export(record):
         (dest/"plan-witness.json").write_text(json.dumps(record, indent=2)+"\n", encoding="utf-8")
 
 
+def placement_p03(a):
+    # Retain the historical source IDs. Project the TAI call boundary only.
+    path = Path(__file__).resolve().parents[3] / "docs/validation/nas/placement-vectors.json"
+    row, = [r for r in json.loads(path.read_text(encoding="utf-8"))["rows"] if r["id"] == "P03"]
+    owner = row["owner"].split(".")[-1]
+    assert a.messages[owner].options.Extensions[a.rc.STRUCTURE].layout_rule_id == row["layout"]
+    layout = a.rules[row["layout"]].element_layout
+    assert layout.element_message == row["owner"]
+    d, body, t, child, end = layout.steps
+    assert end.kind == a.rc.NAS_LAYOUT_STEP_KIND_END
+    assert [a.field(owner, s.field).number for s in (d, body, t, child)] == [1, 2, 3, 4]
+    placement = a.rules[row["rule"]].placement
+    assert placement.kind == a.rc.NAS_PLACEMENT_KIND_TRAILER_AFTER_BLOCK
+    assert placement.after_block == row["anchor"] == body.field
+    assert [s.segment for s in placement.segments] == [1, 2]
+    segments = [[f.field for f in s.fields] for s in placement.segments]
+    assert segments == row["segments"] == [[t.field], [child.field]]
+    assert all(f.message == row["owner"] for s in placement.segments for f in s.fields)
+    assert all(a.fact(owner, s.field).placement_rule_id == row["rule"] for s in (t, child))
+    target = a.field(owner, child.field).type_name
+    assert target == ".ca.protocol.nas.v1.FiveGsTrackingAreaIdentityList"
+
+    def slot(step, op, calls=(), **args):
+        return node(owner, a.field(owner, step.field), "9.11.3.30", op, calls, **args)
+
+    facts = {
+        "entry": slot(t, "sequence", ["dnn", "tai"], order=1, layout=row["layout"],
+                      placement=row["rule"], after=placement.after_block, segments=segments),
+        "value": slot(body, "bytes"),
+        "call": slot(child, "sequence", target=target, extent="exact call boundary only"),
+    }
+    for key, leaf, prefix, value, limits in (("dnn", "value", d, body, (1, 100)),
+                                             ("tai", "call", t, child, (7, 112))):
+        f = a.fact(owner, prefix.field)
+        assert (f.value_min, f.value_max) == limits
+        assert prefix.kind == a.rc.NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
+        assert value.kind == a.rc.NAS_LAYOUT_STEP_KIND_FIELD
+        assert value.length_from_field == prefix.field
+        assert prefix.length_width == 1 and f.bit_width == 8
+        assert prefix.length_derivation_rule_id == f.length_derivation_rule_id
+        rule = a.rules[f.length_derivation_rule_id].length_derivation
+        assert (rule.length_field.message, rule.length_field.field) == (row["owner"], prefix.field)
+        if key == "dnn":
+            assert rule.default_measure == a.rc.NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS
+            assert (rule.measured_field.message, rule.measured_field.field) == (row["owner"], value.field)
+        else:
+            assert rule.default_measure == a.rc.NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+        facts[key] = slot(prefix, "bounded", [leaf], width=prefix.length_width,
+                          lo=f.value_min, hi=f.value_max, rule=f.length_derivation_rule_id)
+    result = witness("NAS RC1 P03", a.home/"python.pb", facts, ["entry"])
+    join(result, "NAS", a.home/"original.pb", a.v8)
+    plan = result["plan"]
+    slots = plan["slots"]
+    root = slots[plan["roots"][0]]
+    first, last = [slots[i] for i in root["calls"]]
+    assert facts[slots[first["calls"][0]]["origin"]]["path"] == owner+"."+root["args"]["after"]
+    assert [facts[k]["path"] for k in (last["origin"], slots[last["calls"][0]]["origin"])] == [
+        owner+"."+name for segment in root["args"]["segments"] for name in segment]
+
+    def project(raw, base):
+        # Sentinel bytes belong to the next entry, outside this parent.
+        data = bytes(base) + raw + b"\xff"
+        pos, limit = base, base + len(raw)
+        spans, measured = [], []
+        for region in (first, last):
+            args = region["args"]
+            assert pos < limit and args["width"] == 1
+            n = data[pos]
+            start = pos + args["width"]
+            assert args["lo"] <= n <= args["hi"]
+            if n > limit - start:
+                return dict(stopped_before=slots[region["calls"][0]]["origin"], at=start)
+            pos = start + n
+            spans.append([start, pos])
+            measured.append(len(data[start:pos]))
+        assert pos == limit
+        return dict(spans=spans, measured=measured)
+
+    good, = row["positive"]
+    bad, = row["negative"]
+    assert bad["reason"] == "tai.overrun"
+    results = []
+    for base in row["base_offsets"]:
+        ok = project(bytes.fromhex(good["hex"]), base)
+        fail = project(bytes.fromhex(bad["hex"]), base)
+        assert ok == dict(spans=[[base+1, base+3], [base+4, base+11]], measured=[2, 7])
+        assert fail == dict(stopped_before="call", at=base+4)
+        results.append(dict(base=base, positive=ok, negative=fail))
+    assert [item["base"] for item in results] == [0, 3]
+    result["checks"] = results
+    print("Phase3 P03", results)
+    return result
+
+
 def nas(a):
     facts, roots = {}, []
     key = a.fact("Abba", "value").delegation_rule_id
@@ -236,6 +330,7 @@ def nas(a):
                     else [("packet_filter_identifiers", m)] if k == 5 and m else [])
         assert selected == expected, octet
     record["checks"] = "3 ABBA callers, 12 lengths, 256 QoS list selections"
+    record["P03"] = placement_p03(a)
     export(record)
 
 
