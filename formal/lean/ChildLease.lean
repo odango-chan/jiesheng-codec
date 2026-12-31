@@ -24,7 +24,7 @@ theorem evidence (cap : Vector) (xs : List Event) (u : Vector) :
   rw [checked]
   split
   · rename_i valid
-    rw [Metered.exact_report,← Spend.verify_exact,valid,true_and]
+    rw [Metered.exact_report,← Spend.verify_exact,valid,eq_self,true_and]
   · rename_i invalid
     have bad := mt (Spend.verify_exact initial xs).mpr invalid
     simp [Metered.account,bad]
@@ -36,7 +36,7 @@ theorem conservative_cut (s : Book) (cap : Vector) (p w : Nat)
     c.book = reconcile (reserve s cap) cap cap ∧ c.calls = 1 := by
   have lost : (sanitize r).evidence = none := bad
   simp only [Delegate.finish,Metered.response,lost,Metered.account,settle]
-  exact ⟨trivial,trivial,trivial,rfl⟩
+  exact ⟨trivial,trivial,trivial,trivial⟩
 
 /- One externally observable handoff request. The internal conversion
    and release are fully covered. They cannot introduce a new cut.

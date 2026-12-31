@@ -134,7 +134,7 @@ theorem write_iff (d : Format) (c : Count) (policy : Sender) (raw : List (Nat ×
             obtain ⟨dst,z⟩ := result
             simp [write,e,n,-List.all_eq_true,good,emit] at h
             obtain ⟨rfl,rfl,rfl,rfl⟩ := h
-            exact ⟨⟨e,n⟩,good,emit⟩
+            exact ⟨⟨rfl,n⟩,good,emit⟩
   · rintro ⟨⟨e,n⟩,good,emit⟩
     simp [write,e,n,-List.all_eq_true,good,emit]
 

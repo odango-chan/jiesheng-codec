@@ -22,12 +22,14 @@ def fields (d : Decl) (ys : List Item) : Source :=
   ⟨d.owner,atOwner ys d.owner .enumerated,
     d.members.map fun p => (p.2,atOwner ys p.1 .wireValue)⟩
 
+def assignedValue (i : Int) (ts : List Tree) (tail : Option (List (Int × Nat))) :=
+  match ts with
+  | [.atom (.unsigned v)] => tail.map (List.cons (i,v))
+  | _ => none
+
 def assign : List (Int × List Tree) → Option (List (Int × Nat))
   | [] => some []
-  | (i,ts) :: rest =>
-    match ts with
-    | [.atom (.unsigned v)] => (assign rest).map (List.cons (i,v))
-    | _ => none
+  | (i,ts) :: rest => assignedValue i ts (assign rest)
 
 def value (p : Int × Nat) : Int × List Tree := (p.1,[.atom (.unsigned p.2)])
 
@@ -42,7 +44,7 @@ theorem assigned (xs : List (Int × List Tree)) (ys : List (Int × Nat)) :
     | cons x xs ih =>
       intro h
       obtain ⟨i,ts⟩ := x
-      rw [assign] at h
+      rw [assign,assignedValue] at h
       split at h
       · rename_i v he
         subst ts
@@ -54,7 +56,7 @@ theorem assigned (xs : List (Int × List Tree)) (ys : List (Int × Nat)) :
     induction ys with
     | nil => rfl
     | cons p ps ih =>
-      rw [List.map_cons,value,assign]
+      rw [List.map_cons,value,assign,assignedValue]
       rw [ih]
       rfl
 
