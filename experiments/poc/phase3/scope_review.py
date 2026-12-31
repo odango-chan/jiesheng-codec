@@ -232,8 +232,16 @@ def scan(a, nas):
     print("Scopes", len(bindings), dict(counts), "unbound", len(unresolved),
           list(unresolved.items())[:10], flush=True)
     structural, missing = Counter(), Counter()
+    selector_paths = []
+    def enum_name(meta, attr):
+        return meta.DESCRIPTOR.fields_by_name[attr].enum_type.values_by_number[getattr(meta, attr)].name
     for key, f in facts.items():
         owner, field = key.split(".")
+        if f.discriminator_source_kind and not f.discriminator_source_field:
+            kind = enum_name(f, "discriminator_source_kind")
+            assert kind.endswith("_WIRE_TYPE_OCTET"), (key, kind)
+            for chain, path in calls[owner]:
+                selector_paths.append([".".join(path+(field,)), kind, None])
         if f.discriminator_source_field:
             dest = f.discriminator_source_message.removeprefix(PKG) or owner
             target = dest+"."+f.discriminator_source_field
@@ -242,7 +250,16 @@ def scan(a, nas):
                 structural[f.discriminator_source_kind] += 1
                 if dest not in chain:
                     missing[(key, target)] += 1
-    print("Selector", dict(structural), "nonlocal", list(missing.items())[:7])
+                    continue
+                kind = enum_name(f, "discriminator_source_kind")
+                j = len(chain)-1-chain[::-1].index(dest)
+                if kind.endswith("_ANCESTOR_FIELD"):
+                    assert j < len(chain)-1
+                else:
+                    assert kind.endswith(("_SIBLING_FIELD", "_EMBEDDED_IEI")) and j == len(chain)-1
+                selector_paths.append([".".join(path+(field,)), kind,
+                                       ".".join(path[:j+1]+(f.discriminator_source_field,))])
+    print("Selector", dict(Counter(row[1] for row in selector_paths)), "nonlocal", list(missing.items())[:7])
     print("Forward", sum(len(calls[k])*len(m.field) for k,m in types.items()),
           "field occurrences", sum(len(calls[k])*len(m.field) for k,m in types.items() if k in live),
           "named contexts", Counter(r[5] for r in reads))
@@ -259,6 +276,9 @@ def scan(a, nas):
     assert expected == observed and len(expected) == (5955 if nas else 70)
     assert set(expected.values()) == {1}
     print("Slots", len(expected), "path/owner/field keys, no orphans, 5 mutations rejected")
+    paths = {path for path, owner, number in observed}
+    assert len(paths) == len(expected)
+    assert all(site in paths and (source is None or source in paths) for site, _, source in selector_paths)
     timing = Counter()
     delayed = Counter()
     def locate(path):
@@ -284,7 +304,7 @@ def scan(a, nas):
             prev = facts[locate(".".join(src[:cut+1]))].encoding_order
             use = facts[locate(".".join(dst[:cut+1]))].encoding_order
             order = "earlier" if prev < use else "later" if prev > use else "shared"
-        label = "metadata" if a.rules[rid].readiness == 5 else "active"
+        label = "metadata" if enum_name(a.rules[rid], "readiness").endswith("_SEMANTIC_ONLY") else "active"
         if label == "active" and order != "earlier":
             delayed[tgt, resolved, order] += 1
         timing[label+"_"+order] += 1
@@ -317,7 +337,8 @@ def scan(a, nas):
                        "metadata_later": 11} if nas else {"active_earlier": 5})
     checks = forward_checks(a, facts, delayed) if nas else {}
     report = dict(forward_checks=checks, plan=plan, path_count=len(expected), layouts=layouts, timing=timing,
-                  selectors=structural, later_reads=[[*k, v] for k, v in sorted(delayed.items())],
+                  selectors=structural, selector_paths=selector_paths,
+                  later_reads=[[*k, v] for k, v in sorted(delayed.items())],
                   descriptor=sha256(descriptor.read_bytes()).hexdigest(), roots=roots, library_seeds=extra,
                   fields=len(fields), types=len(types), referenced=sorted(linked_live),
                   library_rules=sorted(linked_all-linked_live), unused=sorted(a.rules.keys()-linked_all),
