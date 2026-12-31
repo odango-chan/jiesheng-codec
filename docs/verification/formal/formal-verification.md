@@ -396,6 +396,19 @@ X carries effective values, K the endpoint and R required wire evidence and diag
 
 **Future evidence.** After separate implementation authorization, bind each candidate to a build, descriptor, allocator and platform. Replay the same legal, malformed and recovering inputs. Separate cold Load, value-only Decode, retained views, sequential and random lookup, rendering, both PB directions and Encode. Measure capacities, allocation and reallocation counts, peak live bytes, copied bytes, crossing counts and latency distributions. Include one and multiple live results, with capture off, enabled and exhausted. Compare both successes and failures before ranking speed. Static probe totals establish none of these runtime claims.
 
+<a id="rank-proof"></a>
+### Does the bitmap recover the same child? · #44
+
+**Proposed obligations.** Fix the [bound ordinals](../../design/generic-codec/rust-runtime.md#rank-layout) and the [storage cases](traceability/TRACEABILITY.md#rank-cases). The following finite argument applies to one committed block. Applying it to all admitted layouts and real calls remains open.
+
+**Local argument.** List the set positions of the mask in increasing order as i₀ through iₖ₋₁. Require exactly k payload words in that order. Exactly j set positions precede iⱼ, so rank(iⱼ) = j. The map is injective and covers all k words. A clear bit is tested before rank is used as an address. Otherwise an absent position before the next set bit could read that child's value. With k = 0 there is no read. This argument alone says nothing about which bits should have been set.
+
+1. **Binding and composition.** Establish ordered use identity after sharing, source-to-ordinal reversibility and the selected arm at each occurrence. Induct over the committed child structure. Prove block length, child ownership, mask padding and list order. Direct placement additionally needs a proof that projection and recovery preserve every promised slot, or an explicit hole rule. Challenge positions 31/32 and 63/64, a high PB number, a set empty arm and two equal payloads under different parents.
+2. **Transaction.** Insert a tentative lower ordinal after a higher one. Fail after shifting, while allocating a child and just before publication. Show that undo restores prior contents, links, masks and facts even with a reused offset. Retain the specified charges and first diagnostic. Include old and new allocations, scratch, undo space and cleanup in the target bound. An extra pass must not change logical charges, termination or failure order.
+3. **Borrowing.** Relate each exported slice to exactly its admitted immutable byte range for its entire lifetime. Compare with an independent owned copy under the same budget and visibility promises. Release or mutate the source after return, keep an overlapping view, drop R before Detail and try a slice across the owner split. Require stable values or the prescribed rejection. No view may retain a dangling pointer or reveal hidden neighboring bytes. Account for all live owners until their last consumer leaves.
+
+[Structural probes](../../validation/nas/nas-schema-mapping.md#rank-cost) check the finite indexing arithmetic. They cannot prove the full execution, binding lifetime or target memory guarantee.
+
 <a id="output-proof"></a>
 ### Can a detailed dump change the result? · #9 / #43
 

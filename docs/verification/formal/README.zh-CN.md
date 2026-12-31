@@ -10,7 +10,7 @@
 
 ## 建议阅读顺序
 
-1. [形式化模型与证明义务](formal-verification.zh-CN.md) · [格式化输出的非干扰与保真义务](formal-verification.zh-CN.md#output-proof) · [存储精化](formal-verification.zh-CN.md#storage-proof)
+1. [形式化模型与证明义务](formal-verification.zh-CN.md) · [格式化输出的非干扰与保真义务](formal-verification.zh-CN.md#output-proof) · [存储精化](formal-verification.zh-CN.md#storage-proof) · [位图寻址](formal-verification.zh-CN.md#rank-proof)
 2. [通用 Codec 语义合同](../../design/schema/semantic-contracts.zh-CN.md)
 3. [通用语法与源转换](../../design/generic-codec/grammar-coverage.zh-CN.md)
 4. [协议实例验证](../../validation/README.zh-CN.md)

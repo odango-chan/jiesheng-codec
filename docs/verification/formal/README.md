@@ -10,7 +10,7 @@ This directory owns the method for proving properties of the generic Codec desig
 
 ## Reading order
 
-1. [Formal model and proof obligations](formal-verification.md) · [Non-interference and fidelity of formatted views](formal-verification.md#output-proof) · [Storage refinement](formal-verification.md#storage-proof)
+1. [Formal model and proof obligations](formal-verification.md) · [Non-interference and fidelity of formatted views](formal-verification.md#output-proof) · [Storage refinement](formal-verification.md#storage-proof) · [Bitmap addressing](formal-verification.md#rank-proof)
 2. [Generic Codec semantic contracts](../../design/schema/semantic-contracts.md)
 3. [Generic grammar and source lowering](../../design/generic-codec/grammar-coverage.md)
 4. [Protocol-instance validation](../../validation/README.md)

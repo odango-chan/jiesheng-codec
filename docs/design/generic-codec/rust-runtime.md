@@ -7,7 +7,7 @@
 **Status:** design baseline, pending review  
 **Date:** 2026-12-31
 
-[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Formatted Output and three protocol examples](#formatted-output)
+[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Formatted Output and three protocol examples](#formatted-output)
 
 ## 1. Role and lifecycle
 
@@ -408,3 +408,38 @@ If a required case exceeds narrow indices, provide a proved wider path or exclud
 **Formatted output.** Use a common read-only visitor. A resolves dynamic fields, B traverses slices and C walks links. Stream value JSON and tree projections without constructing another value tree. A wire view joins committed occurrence evidence to logical paths once. An ignored item has no X slot. If declaration order differs from capture order, account for a join index or a bounded sort. Charge emitted UTF-8 bytes and masking independently. Never reconstruct physical coordinates by serializing PB.
 
 **Decision for review.** Carry C forward for sequential Decode, rendering and PB export. Keep B as the comparison for small records and random access. Keep A for dynamic integration and as a potential primary store only if it passes the same presence and cost checks. Use one logical contract. Do not introduce automatic layout switching or require PB materialization on every call. Final selection depends on measured peaks, access patterns, adapter costs and the open proof obligations.
+
+<a id="rank-layout"></a>
+## 19. Can the plan replace both cell keys and links? · #44 candidate
+
+**Proposal for the committed value.** In [§18](#value-storage) each cell carries a plan-local key and a sibling link. Both are redundant if a parent identifies an ordered block of children and the plan resolves each position. Keep the plan, entry, occurrence path and immutable result owner bound together. Retain physical order, ignored occurrences, selector evidence and original codes in R or Detail according to §17. Their order can differ from the effective value order. [NAS comparison](../../validation/nas/nas-schema-mapping.md#rank-cost) · [Proof obligations](../../verification/formal/formal-verification.md#rank-proof).
+
+### 19.1 Addressing a child
+
+At Load, bind each value-bearing use to a zero-based ordinal within its parent type. Give each real CHOICE arm its own ordinal. A synthetic presence marker adds no arm. Preserve the binding after sharing or inlining. Width w is the number of such positions in the bound shape. Do not use a PB field number, a wire discriminator or a physical plan node number as the ordinal. Metadata in the plan must determine the interpretation of each 64-bit word without inspecting the numeric value.
+
+| Kind | One word in the parent block |
+|---|---|
+| Scalar | Validated immediate, including all 64 bits when required. Enum identity and signedness come from the binding. |
+| Message | A 32-bit word offset and an inline 32-bit presence mask when w ≤ 32. Otherwise the offset addresses a prefix of ceil(w/64) mask words, with the remaining 32 bits reserved and zero. The root reference lives in the root header. |
+| List | Word offset and element count, 32 bits each. Contiguous element words preserve order. A nested message element carries its own reference. |
+| Octets | Byte offset and byte length, each 32 bits, under the bound byte owner. A fixed bit length can come from the plan. A variable bit count needs a bound companion value or extra storage. |
+
+Let b be the first data word after any mask prefix and m the presence vector, with ordinal zero in its low bit. For ordinal i verify the owner and `0 ≤ i < w`. If m[i] is clear, return absent without reading a value. Otherwise read `b + rank(i)`, where rank counts set bits strictly below i. For list index j check `0 ≤ j < count` and read `base + j`. Check addition, multiplication by eight, containment and conversion before access. Avoid a full-width shift at word boundaries. High padding bits are zero. Lookup takes at most ceil(w/64) mask words per message and one element address per list level. A sequential visitor enumerates set bits once. Do not sum ranks repeatedly for a full traversal.
+
+A present zero, a present empty list and a selected empty arm all occupy a slot, even when their payload word is zero. A zero-size block can use offset zero with no dereference. Ordinary offset zero is also valid for nonempty data. Presence never comes from the offset. Reject two selected arms or missing required choices at the prescribed phase. If an EMPTY case or a caller choice has no unique ordinal, supply a dedicated binding or retain §18. This layout does not eliminate independent information. Every table must fit its checked address domain. A required larger input needs a wider layout, with the same observable behavior.
+
+### 19.2 Building blocks without a second Decode
+
+**Working decision.** Fix the building strategy per bound type at Load. Direct placement is a candidate when all members are plain, with no real choice, optional or repeated member. Verify separately that every successful instance fills every position. The syntactic screen alone cannot establish this. If a position may disappear through recovery or projection, use staging or reserve explicit holes and reprice the block. The committed interpretation must remain unambiguous.
+
+1. Direct placement reserves the final block privately. Otherwise maintain a staging mask and either a slot per declaration or a packed sequence of occupied slots. In the latter, insertion at rank can shift later slots. Stage a child reference separately from the committed presence bit until its exit is accepted. Accumulate surviving list elements in order. Do not reserve received count as effective count without proof.
+2. At an accepted frame exit append the packed sibling block in ordinal order to the result arena. Publish only its reference to the parent. Previously completed descendant blocks can precede it. Release that frame's scratch. Only root success exposes the snapshot. A failed trial cannot leave an ordinal occupied or a visible list item.
+3. Each checkpoint records result and scratch marks, byte-owner marks, parent presence and counts, and pending R and Detail effects. Keep a private delta or log old values before changing any older cell. On rollback undo those changes before truncating new regions. Restoring length alone cannot undo an insertion in the middle. Restore required recovery evidence through the authorized handler. Paid work, peak usage and retained capacity persist. The cursor follows the existing recovery contract.
+4. Never retain a raw pointer across growth. A temporary reference cannot escape its frame. Resolve stable source paths against committed blocks after placement. Neither a Python object nor a dump may retain offsets into freed scratch. Keep physical ordinals independent of packed indices, including when one received list element was ignored.
+
+### 19.3 When can bytes be borrowed?
+
+An unchanged contiguous octet-aligned value may refer to a stable immutable input owner after boundary and interpretation checks. A mutable export, fragmented field, transformed value or repacked bit string requires a bounded copy or separately admitted representation. Validate UTF-8 before exposing text. For a mix of borrowed and copied slices, one option is a checked logical address range for the input followed by a range for owned bytes. No slice crosses the split. Price the additional owner and test the combined bound. A 32-bit offset does not establish that the sum fits. Never discard a bit of the length to store an owner tag without a domain proof.
+
+Compare incremental retained capacity, bytes copied and peak overlap separately. If R already pins the same backing allocation for the full lifetime, charge it once. If a view outlives R, account for the extension. Do not keep an entire mutable Python buffer alive by assumption. Export to a generated PB may still copy. On failure release provisional pins, including those acquired for optional Detail. If capture cannot be isolated from core capacity, decline capture under §17. A borrowed input must not make hidden bytes accessible through sibling or parent views.

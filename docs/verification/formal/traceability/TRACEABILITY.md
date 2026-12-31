@@ -2,6 +2,15 @@
 
 **PROPOSED · Owner review / 待评审** · #33 · [Plan](../formal-verification.md#assurance-layers) · [方案](../formal-verification.zh-CN.md#assurance-layers) · [Contracts](../../../design/schema/semantic-contracts.md#constructor-lift) · [合同](../../../design/schema/semantic-contracts.zh-CN.md#constructor-lift)
 
+<a id="rank-cases"></a>
+## Ordered blocks · 有序块 · #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Design](../../../design/generic-codec/rust-runtime.md#rank-layout) · [设计](../../../design/generic-codec/rust-runtime.zh-CN.md#rank-layout) · [Study](../../../validation/nas/nas-schema-mapping.md#rank-cost) · [计量](../../../validation/nas/nas-schema-mapping.zh-CN.md#rank-cost) · [Proof](../formal-verification.md#rank-proof) · [义务](../formal-verification.zh-CN.md#rank-proof)
+
+- A4-COMMON-007 · A6-COMMON-003 / A6-COMMON-009 · A7-COMMON-003 — Verify ordinal binding, mask membership, compact order and each direct-placement precondition. Mutate bit 64 or confuse a PB number with an ordinal. / 核验序号绑定、位图成员、紧凑顺序及各直接放置前提。变异位 64 或把 PB 编号误作序号。
+- A7-COMMON-004 / A7-COMMON-005 / A7-COMMON-010 / A7-COMMON-011 — Restore a displaced sibling on rollback. Bound growth overlap, owner retention and scratch on each target. / 回退时恢复被搬移的兄弟项。逐平台约束扩容重叠、所有者留存与暂存。
+- A8-COMMON-001 / A8-COMMON-002 / A8-COMMON-005 — Check immutable ownership and visibility through release, reassignment, export and failure. The [table](../../../validation/nas/value-rank-v8.csv) supplies arithmetic evidence only. / 核对释放、重新赋值、导出及失败期间的不可变所有权和可见性。表中仅有算术证据。
+
 <a id="storage-cases"></a>
 ## Physical values · 结构值物理表示 · #44
 

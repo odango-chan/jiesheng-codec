@@ -660,6 +660,47 @@ Probe 0 entails 3,956 non-root visits in a single value traversal. For direct PB
 
 For a display sensitivity case assume 24 bytes per occurrence and 16 per span, excluding backing bytes. With one of each per occupied position, RegistrationAccept adds 31,280 bytes to any layout. This exceeds its exact C structure. Sharing field names through the plan does not eliminate observation cost. Real selectors, split fields, ignored items and masking change these counts. Value-only output requires no such table. Formatting still costs traversal plus the emitted bytes and any sorting or join workspace.
 
+<a id="rank-cost"></a>
+### 6.4 Can we remove the sibling link? · #44 second layout study
+
+**Decision for review.** Prefer [the mask and rank layout](../../design/generic-codec/rust-runtime.md#rank-layout) for immutable results. Keep the linked layout as a construction baseline. A smaller retained snapshot need not have a smaller build peak or fewer allocations. Join [the new table](value-rank-v8.csv) to [§6.3](#value-cost) by `scope, root, probe`. Use the same 2,448 synthetic inputs at `de217257`. These are static capacities. The shared plan, payload backings, R, Detail, execution frames, undo logs, Python objects and allocator overhead remain separate.
+
+**Width.** Of 459 wire types, 455 have at most 32 positions. The exceptions are FiveGmmCapability (80), RegistrationAccept (68), ConfigurationUpdateCommand (51) and RegistrationRequest (50). The dense ordinal for RegistrationAccept.lp_wus_status is 67 even though its PB number is 131. Probe 0 needs both mask words to locate it. Probe S omits it. Distinguish bits 63 and 64 using FiveGmmCapability.a2_x_uu and mcsiu. FiveGsMobileIdentity.no_identity selects a real arm even though NoIdentity has zero fields. Five uint64 leaves preclude reserving a high flag bit merely because other values are narrow.
+
+#### Retained result · bytes for 58 independent roots
+
+| Probe | Linked 16 | Flat 8 | External masks | Inline ≤ 32 | Linked growth | Inline growth |
+|---|---:|---:|---:|---:|---:|---:|
+| S | 11,120 | 11,264 | 8,440 | 7,448 | 13,184 | 8,480 |
+| 0 | 67,008 | 38,336 | 43,736 | 35,408 | 87,936 | 45,824 |
+| L | 58,320 | 34,496 | 38,272 | 31,064 | 80,256 | 41,984 |
+
+For each instance let w be its declared wire width in slots. Sum w into `decl`, ceil(w/64) into `mask_all` and that mask cost only where w > 32 into `spill`. Each result starts at 64 bytes. `C16` adds 16U. The following add eight bytes per word. `flat` uses decl + E + spill words including holes, `external` uses U + mask_all, `rank32` uses U + spill. For `_g` round the total words in each individual arena up to a power of two before summing. `rank_reads` counts the number of mask words for looking up each occupied field once from scratch. It excludes list indexing and plan binding.
+
+In probe 0, 3,956 occupied words and six spill words give 58 × 64 + 8 × 3,962 = 35,408 bytes, **47.2% below C16**. All 2,448 rows shrink at exact capacity. The cut is 47.9% on the probe 0 growth comparison. Only the value area shrinks. Sharing one 402,836-byte plan and 16 probe 0 RegistrationAccept results gives 402,836 + 16 × 6,336 = 504,212 bytes versus 604,052 with C16. If reuse of the current ordinal binding fails and a separate four-byte map is added for all 1,930 declarations, add 7,720 bytes once. That hypothetical map alone exceeds the 6,240-byte saving on a single such result.
+
+#### Staging changes the decision
+
+Reserve a private scratch vector for records that need staging. Count its 24-byte header only when used. For each open frame, a scatter buffer reserves w + ceil(w/64) words. A sorted buffer reserves ceil(w/64) plus the occupied prefix including the current tentative field. Add one open element reference per active list in the single-element probes. Visit in declaration order and take the maximum simultaneous scratch words along the traversal (`temp`, `sorted_temp`). Count the prefix at child entry before it returns. Release the child buffer after appending its block. Reverse insertion could shift up to k(k−1)/2 slots per record with k occupied fields. The sum `shift_max` is a sensitivity bound for one insertion per member, not an observed cost.
+
+The mixed case skips record scratch for 266 definitions containing only plain, non-group fields, including three empty types. Their 618 declaration positions have no holes **in these probes**. Count `direct_words` at each visit. Remaining records use sorted staging (`mixed_temp`, `mixed_shift`). This is a counterfactual until projection, recovery and binding have been checked. `rank32_build`, `sorted_build` and `mixed_build` add the scratch header and exact scratch reservation to exact retained bytes. There is no additional Decode pass in the model.
+
+| Probe | Scatter build | Sorted build | Mixed build | Linked move | Mixed move | Linked / mixed requests |
+|---|---:|---:|---:|---:|---:|---:|
+| S | 16,952 | 13,104 | 10,928 | 17,920 | 15,536 | 233 / 414 |
+| 0 | 50,504 | 48,088 | 45,432 | 130,048 | 80,080 | 353 / 609 |
+| L | 45,408 | 43,000 | 40,576 | 118,528 | 73,744 | 344 / 596 |
+
+For `_move`, let p and q be rounded result and scratch capacities in words. Add floor(max(p,q)/2) words to p + q to allow one old block during a moving doubling. Count 64 bytes plus any scratch header. Use eight-byte words for mask layouts and 16-byte cells with q = 0 for C16. This conservative allowance assumes serialized growth, immediate retirement and no extra attempts. It sums individual envelopes rather than predicting an RSS peak. Each vector requests 0 for zero capacity and 1 + log₂(capacity) otherwise. `requests` uses scatter, `sorted_requests` sorted staging and `mixed_requests` mixed staging.
+
+**Counterexamples.** In S, RegistrationAccept has 73 declared positions across two records but occupies ten. Flat costs 664 bytes, inline 160. Scatter staging raises the latter to 792. The mixed reservation is 240, still above 224 for the retained linked result. With moving growth, 16 of 58 sparse roots have a higher mixed allowance than linked. In probe 0, all 58 have a lower mixed allowance, but total growth requests rise from 353 to 609. For a 32-item PLMN list the contiguous block makes retrieval by index direct. Counting a list word, 32 references and 192 digits gives 64 + 8 × 225 = 1,864 retained bytes. Each item's six digits keep their own ordinals.
+
+#### Payload ownership and checks
+
+Of 180 wire `bytes` declarations, 66 have explicit octet-multiple bit widths. Only 47 of the 66 also specify starting bit 8. One further field is a string. Neither count proves absolute alignment, contiguity or an unchanged projection. For ABBA with two value bytes in a 4,096-byte backing allocation, borrowing alone can retain 4,096 bytes where an exact copy retains two, before headers. If R must keep the entire backing for exactly as long, borrowing adds zero backing bytes. Count by owner lifetime across R, Detail and Python, including delayed release and copies at the boundary.
+
+The field-ledger walk was checked against a subtree calculation from the seven source files. The latter checked membership and prefix rank at 89,077 positions across 19,171 distinct type/probe states, including absent positions. No discrepancy in structural counts or staging reservations was found. The review does not establish semantic eligibility of direct placement, zero-copy coverage or runtime performance.
+
 ## 7. Completion criteria
 
 This mapping is complete when:
