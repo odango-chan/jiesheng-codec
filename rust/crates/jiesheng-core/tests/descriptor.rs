@@ -2278,3 +2278,70 @@ fn prefixed_nested_message_reads_length_and_enters_child_frame() {
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 13);
     let _ = child_field;
 }
+
+fn span_subset_source() -> &'static str {
+    r#"syntax = "proto3";
+package ps;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".ps.Span" };
+message Span {
+  option (codec.SEQUENCE) = true;
+  optional uint32 n = 1 [(codec.BITS) = 8, (codec.DERIVE).MEASURE_OCTETS = "body"];
+  bytes body = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 4 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+"#
+}
+
+#[test]
+fn derive_measure_octets_asserts_owned_span_and_derives_on_send() {
+    let (bytes, plan) = authoring_plan(span_subset_source());
+    let message = plan.contract.message("ps.Span").unwrap();
+    let (n, body) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x03, 0x02, 0x12, 0x34], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(n),
+        Some(&Presence::Present(Value::UInt { width: 8, value: 3 }))
+    );
+    assert_eq!(
+        fields.get(body),
+        Some(&Presence::Present(Value::Bytes(vec![0x12, 0x34])))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+    assert_eq!(
+        decoded.budget.usage().get(Dimension::InputOctetsConsumed),
+        4
+    );
+
+    let mut derived = EncodeInput::new();
+    derived.insert(body, Value::Bytes(vec![0x12, 0x34]));
+    let encoded = encode_plan(&plan, &derived, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x02, 0x12, 0x34]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+    assert_eq!(
+        encoded.budget.usage().get(Dimension::OutputOctetsWritten),
+        4
+    );
+
+    let mut stale = EncodeInput::new();
+    stale.insert(n, Value::uint(8, 2).unwrap());
+    stale.insert(body, Value::Bytes(vec![0x12, 0x34]));
+    let error = encode_plan(&plan, &stale, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+
+    let error = decode_plan(&plan, &[0x02, 0x02, 0x12, 0x34], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 24);
+
+    let error = decode_plan(&plan, &[0x03, 0x05, 0x12, 0x34], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 21);
+}

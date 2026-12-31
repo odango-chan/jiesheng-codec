@@ -45,6 +45,10 @@ pub enum PlanNode {
         region_bits: u64,
         body: NodeId,
     },
+    SpanAssert {
+        carrier: PrimitiveSpec,
+        body: PrefixedOctetsSpec,
+    },
     Sequence {
         children: Vec<NodeId>,
         tail: SequenceTail,
@@ -649,6 +653,7 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
             region_bits,
             ..
         } => prefix_bits.checked_add(*region_bits),
+        CheckedNode::SpanAssert { .. } => None,
         CheckedNode::Sequence { children, .. } => {
             let mut total = 0u64;
             for child in children {
@@ -888,6 +893,116 @@ fn lower_message_call(
     })
 }
 
+fn derive_measure_octets(source: &crate::descriptor::FieldDescriptor) -> Option<String> {
+    for option in &source.options.decoded {
+        if option_suffix(&option.extension) != "DERIVE" {
+            continue;
+        }
+        let Some(fields) = option_message_fields(option) else {
+            continue;
+        };
+        if fields.len() == 1
+            && fields[0].name == "MEASURE_OCTETS"
+            && let DecodedValue::String(target) = &fields[0].value
+        {
+            return Some(target.clone());
+        }
+    }
+    None
+}
+
+fn lower_carrier_spec(
+    artifact: &str,
+    budget: Budget,
+    contract_field: &ContractField,
+    source: &crate::descriptor::FieldDescriptor,
+) -> Result<PrimitiveSpec, DescriptorError> {
+    if contract_field.label != crate::descriptor::Label::Optional
+        || contract_field.real_oneof.is_some()
+        || contract_field.extendee.is_some()
+        || contract_field.type_ref.is_some()
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    let primitive = match contract_field.kind {
+        FieldKind::Uint32 | FieldKind::Uint64 => PrimitiveType::Unsigned,
+        _ => {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+    };
+    let mut width = None;
+    let mut derive = false;
+    for option in &source.options.decoded {
+        match option_suffix(&option.extension) {
+            "BITS" => match option.value {
+                DecodedValue::Uint32(value) => width = Some(u64::from(value)),
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.BITS", contract_field.full_name),
+                    ));
+                }
+            },
+            "DERIVE" => derive = true,
+            _ => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!(
+                        "{}.{}",
+                        contract_field.full_name,
+                        option_suffix(&option.extension)
+                    ),
+                ));
+            }
+        }
+    }
+    let width = width.ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        )
+    })?;
+    if !derive || width == 0 || width > 64 {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    Ok(PrimitiveSpec {
+        field: contract_field.id,
+        name: contract_field.full_name.clone(),
+        width,
+        primitive,
+        byte_order: ByteOrder::Big,
+        bit_order: BitOrder::MsbFirst,
+        at_bit: None,
+    })
+}
+
 fn lower_sequence(
     artifact: &str,
     budget: Budget,
@@ -943,7 +1058,76 @@ fn lower_sequence(
     }
     let mut children = Vec::new();
     let mut group: Option<(Vec<PrimitiveSpec>, u64, u64)> = None;
-    for (contract_field, source_field) in contract_message.fields.iter().zip(&source.fields) {
+    let mut field_index = 0usize;
+    while field_index < contract_message.fields.len() {
+        let contract_field = &contract_message.fields[field_index];
+        let source_field = &source.fields[field_index];
+        if let Some(target) = derive_measure_octets(source_field) {
+            if group.is_some() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            }
+            let Some(next_index) = field_index.checked_add(1) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            let (Some(next_field), Some(next_source)) = (
+                contract_message.fields.get(next_index),
+                source.fields.get(next_index),
+            ) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            if next_field.name != target {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("{}.DERIVE", contract_field.full_name),
+                ));
+            }
+            let carrier = lower_carrier_spec(artifact, budget, contract_field, source_field)?;
+            let body = match lower_octets(artifact, budget, next_field, next_source)? {
+                OctetLowering::Prefixed(spec) => spec,
+                OctetLowering::Fixed(_) => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        next_field.full_name.clone(),
+                    ));
+                }
+            };
+            if body.prefix_bits % 8 != 0 {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    next_field.full_name.clone(),
+                ));
+            }
+            children.push(CheckedNode::SpanAssert { carrier, body });
+            field_index += 2;
+            continue;
+        }
         if contract_field.kind == FieldKind::Message {
             if group.is_some() {
                 return Err(plan_error(
@@ -961,6 +1145,7 @@ fn lower_sequence(
                 contract_field,
                 source_field,
             )?);
+            field_index += 1;
             continue;
         }
         if contract_field.kind == FieldKind::Bytes {
@@ -977,6 +1162,7 @@ fn lower_sequence(
                 OctetLowering::Fixed(spec) => children.push(CheckedNode::Octets(spec)),
                 OctetLowering::Prefixed(spec) => children.push(CheckedNode::PrefixedOctets(spec)),
             }
+            field_index += 1;
             continue;
         }
         let (spec, group_bits) = lower_primitive(artifact, budget, contract_field, source_field)?;
@@ -1036,6 +1222,7 @@ fn lower_sequence(
         } else {
             children.push(CheckedNode::Primitive(spec));
         }
+        field_index += 1;
     }
     if group.is_some() {
         return Err(plan_error(
@@ -1309,6 +1496,7 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
             let (uses, edges) = count_ir(body);
             (uses + 1, edges + 1)
         }
+        CheckedNode::SpanAssert { .. } => (2, 0),
         CheckedNode::Sequence {
             children,
             tail: _,
@@ -1384,6 +1572,14 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 unit_bits: *unit_bits,
                 region_bits: *region_bits,
                 body,
+            });
+            id
+        }
+        CheckedNode::SpanAssert { carrier, body } => {
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::SpanAssert {
+                carrier: carrier.clone(),
+                body: body.clone(),
             });
             id
         }

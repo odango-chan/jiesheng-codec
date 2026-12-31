@@ -75,6 +75,10 @@ pub enum CheckedNode {
         region_bits: u64,
         body: Box<CheckedNode>,
     },
+    SpanAssert {
+        carrier: PrimitiveSpec,
+        body: PrefixedOctetsSpec,
+    },
     Sequence {
         children: Vec<CheckedNode>,
         tail: SequenceTail,
