@@ -121,7 +121,7 @@ def limit (n : Nat) : Vector := fun d => if d = .input then n else 64
 
 def attempt (n : Nat) : Access.Action :=
   run [Access.step (limit n) 16 (.peek 0 2),Access.step (limit n) 16 (.read 2),
-    Access.step (limit n) 16 (.read 8)]
+    Access.step (limit n) 24 (.read 8)]
 
 theorem retry_control :
     let s := exampleState
@@ -134,5 +134,12 @@ theorem retry_control :
     t.book.book.current .steps = 4 ∧
     u.book.current .input = 2 ∧ u.book.current .steps = 6 :=
   ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+
+theorem overflow_before_truncation :
+    let s := exampleState
+    let ops := [Access.step (limit 2) 16 (.peek 0 2), Access.step (limit 2) 16 (.read 2),
+      Access.step (limit 2) 16 (.read 8)]
+    run ops s = .fail (.overflow 9) (unwind s (run ops s)).book
+      [Access.hit 7 (.peek 0 2),Access.hit 7 (.read 2)] := rfl
 
 end WireCycles

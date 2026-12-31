@@ -99,7 +99,7 @@ theorem leaf_ready (a : Site) (l : Leaf) (r : Result)
     subst x
     exact (producer _ _ _ _ hd hb).1
   | probe =>
-    unfold resolve at h
+    rw [resolve] at h
     split at h
     · cases h; simp [Ready]
     · contradiction

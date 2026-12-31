@@ -32,7 +32,7 @@ def get (i w : Nat) := primary limit 24 i (.read w)
 def writer := primary limit 24 3 (.write [true,false,true])
 def pair := Node.pair 0 (get 1 3) (get 2 5)
 def limited := Node.region 0 ⟨0,0,8,2,255,0⟩ (get 1 16)
-def branch := Node.choose 0 (fun s : View => s.1.value.headD false) (get 1 8) (get 2 8)
+def branch := Node.choose 0 (fun s : View => s.1.value.head?) (get 1 8) (get 2 8)
 def counted := Node.many 0 0 8 (fun _ => 1) (get 1 8)
 
 def output : Option Octets.Bytes :=

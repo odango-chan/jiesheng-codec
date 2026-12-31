@@ -51,7 +51,10 @@ def spec (env : Interfaces V) (lim : Vector) : Node V → Rel V
     ∃ u ys zs, spec env lim a s u ys ∧ spec env lim b u t zs ∧ xs = ys ++ zs
   | .region _ f a => inside lim f (spec env lim a)
   | .choose _ test a b => fun s =>
-    if test s.staged then spec env lim a s else spec env lim b s
+    match test s.staged with
+    | none => fun _ _ => False
+    | some true => spec env lim a s
+    | some false => spec env lim b s
   | .many _ suffix a amount body => fun s t xs =>
     ∃ ws : List Nat, ws.length = amount s.staged ∧ (∀ w ∈ ws, a ≤ w) ∧
       s.pos + ws.sum + suffix ≤ s.cap ∧ series lim suffix a (spec env lim body) ws 0 s t xs
@@ -109,8 +112,11 @@ theorem lift (env : Interfaces V) (lim : Vector) (p : Node V) (ok : Linked env p
   | choose _ test a b ih jh =>
     intro s t xs
     cases ht : test s.staged with
-    | true => simpa only [eval,spec,ht,if_true] using ih ok.1 s t xs
-    | false => simpa only [eval,spec,ht,Bool.false_eq_true,if_false] using jh ok.2 s t xs
+    | none => simp [eval,spec,ht]
+    | some bit =>
+      cases bit with
+      | true => simpa only [eval,spec,ht] using ih ok.1 s t xs
+      | false => simpa only [eval,spec,ht] using jh ok.2 s t xs
   | many _ suffix a amount body ih =>
     intro s t xs
     simp only [eval,spec,paid_path,chain lim suffix a _ _ (ih ok)]

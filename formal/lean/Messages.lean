@@ -78,7 +78,7 @@ def build (lim : Vector) (maxPos : Nat) (fields : Nat → Transfer) : Tree → N
   | .field i => WireLedger.primary lim maxPos i (job (fields i))
   | .pair i a b => .pair i (build lim maxPos fields a) (build lim maxPos fields b)
   | .window i f _ a => .region i f (build lim maxPos fields a)
-  | .choose i a b => .choose i (fun s => s.1.value.headD false)
+  | .choose i a b => .choose i (fun s => s.1.value.head?)
       (build lim maxPos fields a) (build lim maxPos fields b)
   | .many i n r w a => .many i r w (fun _ => n) (build lim maxPos fields a)
 
@@ -111,5 +111,19 @@ theorem failure (lim : Vector) (p : Node View) (s : State View Book)
   obtain ⟨denied,undo,keeps,_⟩ := Transaction.abort _
     (Transaction.admitted _ _ ok) _ _ _ _ bad
   exact ⟨denied,undo,keeps⟩
+
+theorem missing_guard (lim : Vector) (maxPos i : Nat) (fields : Nat → Transfer)
+    (a b : Tree) (s : State View Book) (unknown : s.staged.1.value = []) :
+    eval lim (build lim maxPos fields (.choose i a b)) s =
+      .fail (.invalidCondition i s.pos) s.book [] := by
+  simp [build,eval,unknown]
+
+theorem missing_control :
+    let s : State View Book := ⟨0,8,(⟨[0#8],[]⟩,fun _ _ => false),Budget.initial⟩
+    let fields : Nat → Transfer := fun i => .read (if i = 1 then 3 else 8)
+    let lim : Vector := fun _ => 64
+    let p := build lim 8 fields (.choose 0 (.field 1) (.field 2))
+    Transaction.publish (run (Transaction.plan [eval lim p] Fault.trailing) s) =
+      .error (.invalidCondition 0 0) := rfl
 
 end Messages

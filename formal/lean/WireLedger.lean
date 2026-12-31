@@ -22,7 +22,7 @@ theorem inverse (s : State View Book) (u : Access.Entry) :
 
 /- Internal fault tags for this projection only. -/
 def fault : Access.Fault → Dynamic.Fault
-  | .overflow p => .child p 0
+  | .overflow p => .overflow p
   | .truncated p => .short p
   | .region p => .invalidBoundary p
   | .denied p d => .denied p d

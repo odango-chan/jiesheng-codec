@@ -19,6 +19,8 @@ inductive Event where
 inductive Fault where
   | denied (atBit : Nat) (d : Dim)
   | invalidBoundary (atBit : Nat)
+  | invalidCondition (site atBit : Nat)
+  | overflow (atBit : Nat)
   | short (atBit : Nat)
   | trailing (atBit : Nat)
   | invariant (atBit : Nat)

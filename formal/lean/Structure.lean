@@ -43,7 +43,7 @@ inductive Node (V : Type) where
       (log : ∀ s t xs, leaf.eval s = .ok t xs → sites xs = [] ∧ count xs = 0)
   | pair (i : Nat) (a b : Node V)
   | region (i : Nat) (spec : Dynamic.Frame) (a : Node V)
-  | choose (i : Nat) (test : V → Bool) (a b : Node V)
+  | choose (i : Nat) (test : V → Option Bool) (a b : Node V)
   | many (i suffix minimum : Nat) (amount : V → Nat) (a : Node V)
 
 def shape : Node V → Form
@@ -58,7 +58,11 @@ def eval (lim : Vector) : Node V → Action V
   | .primary _ l _ | .external _ l _ => l.eval
   | .pair _ a b => run [eval lim a,eval lim b]
   | .region _ spec a => frame lim spec (eval lim a)
-  | .choose _ test a b => fun s => if test s.staged then eval lim a s else eval lim b s
+  | .choose i test a b => fun s =>
+    match test s.staged with
+    | none => .fail (.invalidCondition i s.pos) s.book []
+    | some true => eval lim a s
+    | some false => eval lim b s
   | .many _ suffix minimum amount a => fun s =>
       counted lim suffix minimum (fun _ => eval lim a) (amount s.staged) 0 s
 
@@ -75,11 +79,13 @@ theorem sound (lim : Vector) (p : Node V) : Sound (eval lim p) := by
     · intro s t xs hp ok
       simp only [eval] at ok
       split at ok
+      · contradiction
       · exact ih.1 s t xs hp ok
       · exact jh.1 s t xs hp ok
     · intro s
       simp only [eval]
       split
+      · exact Transaction.stable _
       · exact ih.2 s
       · exact jh.2 s
   | many _ suffix a amount _ ih =>
@@ -148,6 +154,7 @@ theorem projection (lim : Vector) (p : Node V) : Projects (shape p) (eval lim p)
     intro s t xs hp ok
     simp only [eval] at ok
     split at ok
+    · contradiction
     · exact .yes (ih _ _ _ hp ok)
     · exact .no (jh _ _ _ hp ok)
   | many i suffix a amount p ih =>
