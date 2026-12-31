@@ -37,7 +37,7 @@ theorem atomic (s : Entry) (h : Hit) (cap lim : Vector) (ds : List Dim) :
         need s.book.book (total s h cap) d := by
       simp only [need,prepare,request,total]
       split <;> omega
-    rw [scan,scan,fits_exact,fits_exact,eq,ih]
+    simp only [scan,fits_exact,eq,ih]
 
 def close (s : Entry) (h : Hit) (b : Book) (covered : Bool) : Ledger where
   book :=
