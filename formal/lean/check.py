@@ -6,8 +6,12 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder", "Root", "Partitions", "Lookahead", "Scalars", "Matches", "Project", "Pairs", "RoundTrip", "Publication", "Evidence", "Visits", "Witnesses", "Separation", "Conditional", "Derivation", "Downward", "Exits"]
-REQUIRED = {"Exits.entry_denial", "Exits.pass", "Exits.ordered", "Exits.failed_exit",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder", "Root", "Partitions", "Lookahead", "Scalars", "Matches", "Project", "Pairs", "RoundTrip", "Publication", "Evidence", "Visits", "Witnesses", "Separation", "Conditional", "Derivation", "Downward", "Exits", "Transaction", "Dynamic", "Ranges", "Anchors"]
+REQUIRED = {"Anchors.reset", "Anchors.ordered_preservation", "Anchors.same_masks", "Anchors.low_crossing", "Anchors.packing_controls",
+            "Ranges.exact_row", "Ranges.build_exact", "Ranges.budget_exact", "Ranges.unique_key", "Ranges.range_controls",
+            "Dynamic.granted", "Dynamic.refused", "Dynamic.exact_frame", "Dynamic.counted_bound", "Dynamic.frame_bound",
+            "Transaction.empty_controls", "Transaction.exact_root", "Transaction.abort", "Transaction.compose", "Transaction.safe",
+            "Exits.entry_denial", "Exits.pass", "Exits.ordered", "Exits.failed_exit",
             "Downward.lifted_index", "Downward.subtree_error", "Downward.scaled", "Downward.inactive",
             "Derivation.erase_extent", "Derivation.measure_agrees", "Derivation.mismatch", "Derivation.derivation_controls",
             "Conditional.actual_send", "Conditional.actual_receive", "Conditional.guarded_bounds", "Conditional.step_bound", "Conditional.lifted",
