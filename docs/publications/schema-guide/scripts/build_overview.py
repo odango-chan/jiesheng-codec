@@ -178,8 +178,8 @@ def main() -> int:
     r.text = "Draft  ·  for Owner review"
     set_run_font(r, 9.2, "zheshi", bold=True)
     textbox(
-        slide, 10.55, 0.69, 2.46, 0.32,
-        [[("Language V1 32435381 · #54 7a735ab",
+        slide, 10.55, 0.66, 2.46, 0.38,
+        [[("Language V1 32435381\n#54 d81f0d28 → 7a735ab",
            {"size": 6.8, "color": "smoke", "font": MONO})]],
         margin=0,
     )
@@ -401,9 +401,9 @@ def main() -> int:
     textbox(
         slide, 9.50, 4.99, 3.42, 1.80,
         [[("已接受　", {"size": 7.4, "bold": True, "color": "shenzhu"}),
-          ("Language V1 32435381　·　#7/#39 a3561bf5\n#54 并入 7a735ab；隔离验证", {"size": 6.4, "color": "mose"})],
+          ("Language V1 32435381　·　#7/#39 a3561bf5\n#54 d81f0d28 并入 7a735ab；隔离验证", {"size": 6.4, "color": "mose"})],
          [("未验收　", {"size": 7.4, "bold": True, "color": "zhusha"}),
-          ("生产 Descriptor Reader / Runtime\n跨平台 wheel / 完整 IDE；#44 仍 Draft", {"size": 6.9, "color": "mose"})],
+          ("生产 Descriptor Reader / Runtime\n跨平台 wheel / 完整 IDE；#44 PROPOSED", {"size": 6.9, "color": "mose"})],
          [("本页\n", {"size": 7.3, "bold": True, "color": "cangdai"}),
           ("NAS 字节：合同推演　·　生成类：隔离运行\nPB presence ≠ NAS 合规\n结构成功 ≠ 协议 / 过程合法", {"size": 6.8, "color": "mose"})]],
         margin=0,

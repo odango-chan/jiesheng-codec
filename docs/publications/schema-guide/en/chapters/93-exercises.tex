@@ -4,7 +4,7 @@ The three fields below are not expanded step by step in the main text. Before lo
 
 \subsection*{Exercise 1 · M scalar: PDU session identity in PDU Session Release Request}
 
-At line 438 of the shown NAS 5GSM file, the PDU Session Release Request's PDU session identity has type \texttt{uint32} and option \texttt{(M) = \{format: V wire\_role: HEADER\}}. The file is Edition 2023. Answer:
+At line 437 of the shown NAS 5GSM file, the PDU Session Release Request's PDU session identity has type \texttt{uint32} and option \texttt{(M) = \{format: V wire\_role: HEADER\}}. The file is Edition 2023. Answer:
 
 \begin{enumerate}
 \item Does this source line need \texttt{optional} or a field-level EXPLICIT? Why?
@@ -35,7 +35,7 @@ In \codebreak{RegistrationRequest}, \codebreak{requested_nssai} is PB field 17, 
 \subsection*{Answer 1}
 
 \begin{enumerate}
-\item No. \texttt{pdu\_session\_identity} is a scalar and the current Edition 2023 file inherits EXPLICIT, so the bare declaration already has observable presence. It is not a message type; do not explain it with the message-member rule. This line has no field-level override, and protocol M comes from \texttt{(M)}. If the file later became IMPLICIT and absence vs. 0 still had to be distinguished, a field-level EXPLICIT would be needed.
+\item No. \texttt{pdu\_session\_identity} is a scalar field and the current Edition 2023 file inherits EXPLICIT, so the bare declaration already has observable presence. It is not a message-typed field; do not explain it with the message-member rule. This line has no field-level override, and protocol M comes from \texttt{(M)}. If the file later became IMPLICIT and absence vs. 0 still had to be distinguished, a field-level EXPLICIT would be needed. This also marks the boundary of the 198 implicit fixed header/spare roles in \#54: EPD, security header, message type and spare bits may be determined by the carrier/message type, but that does not make every field located in a header implicit; \texttt{pdu\_session\_identity} and \texttt{procedure\_transaction\_identity} are caller-supplied header scalars and thus remain explicit.
 \item Use \texttt{req.HasField("pdu\_session\_identity")}: false before assignment, true after an explicit value. The getter's default 0 does not prove “filled”. It is M and cannot be omitted just because the getter returns 0; the concrete value domain still follows the field's specification.
 \item It is a header field, second value position after EPD, one octet with \texttt{V-3}. PB field number 2 happens to match that order in this message, but there is no general rule “PB number equals wire offset”.
 \end{enumerate}

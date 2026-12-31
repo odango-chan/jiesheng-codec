@@ -35,7 +35,7 @@ Three facts are independent:
 
 \begin{itemize}
 \item \textbf{Rule length} \codebreak{length_of_qos_rule} is two octets and comes from \texttt{R-LENGTH-QOSRULE}. It counts the octets after its own field: operation octet, actual bytes of the selected filter list, and trailers. For delete-existing it is exactly 1, the operation octet alone.
-\item \textbf{Packet-filter count} \codebreak{number_of_packet_filters} is four bits in the operation octet and comes from \texttt{R-COUNT-QOSRULE-PACKET-FILTERS}. It counts actual items in the selected list, not precedence or QFI. The \textbf{packet-filter content length} is a further, separate field on each filter. Do not add it to the rule length or substitute item count for octet count.
+\item \textbf{Packet-filter count} \codebreak{number_of_packet_filters} is four bits in the operation octet and comes from \texttt{R-COUNT-QOSRULE-PACKET-FILTERS}. It counts actual items in the selected list, not precedence or QFI. The \textbf{packet-filter content length} is a further, separate field on each filter. Do not add its value to the rule length a second time; the content-length field itself and its value are part of the selected list and are already counted by the rule length. Do not substitute item count for octet count.
 \item \textbf{Trailer}: precedence \texttt{P} and the shared \texttt{Q} octet (segregation and QFI). They follow the list. Their absolute offset depends on the list length; the trailer starts only after the list ends.
 \end{itemize}
 

@@ -30,7 +30,7 @@ Previously held scalars & 53 & 5 fixed values, 1 measured length, 17 selectors a
 \hline
 \textbf{New explicit states, total} & \textbf{691} & 638 + 53. These are observable state pairs, not 691 fields that every call must assign.\\
 \hline
-Header and spare bits still implicit & 198 & EPD, message type, security header, spare nibbles and similar values fixed by use site or message profile.\\
+Fixed header and spare roles still implicit & 198 & Fixed roles such as EPD, security header (\texttt{PLAIN}), message type (\texttt{MESSAGE\_CODE}) and spare nibbles; not every header field.\\
 \hline
 Derived values still implicit & 98 & Lengths, counts and values derived from other fields, checked or output by their own rules.\\
 \hline
@@ -49,7 +49,9 @@ Auxiliary metadata & 103 & Helpers of option and rule structures, not NAS busine
 \]
 It does \textbf{not} mean that all 691 fields must be assigned by the caller on every call. A protocol M can still be determined by a fixed header or procedure constant; C applies only when its condition holds; a derived field can be computed by the encoder; O may be omitted. Conversely, when the protocol requires a value on this call and the input contract requires caller data, the caller must supply it even if the Edition 2023 Schema needs no additional presence annotation.
 
-The 406 implicit exceptions cannot be flattened into “the default”. Of them, 198 header/spare slots are determined by message type, use site or fixed-bit constraints; 98 derived values have a measurement or computation source and whether a caller may assert them depends on Checked/OutputOnly; 7 receive-retained fields preserve received content; 103 are auxiliary metadata. Each group needs its own explanation. A total of 406 does not license one common “may omit” conclusion.
+The 406 implicit exceptions cannot be flattened into “the default”. Of them, 198 fixed header/spare roles are determined by message type, use site or fixed-bit constraints; 98 derived values have a measurement or computation source and whether a caller may assert them depends on Checked/OutputOnly; 7 receive-retained fields preserve received content; 103 are auxiliary metadata. Each group needs its own explanation. A total of 406 does not license one common “may omit” conclusion.
+
+In particular, do not treat every header member as implicit. The 198 roles in \#54 are specific: EPD, security header, message type, spare nibbles and similar values fixed by the carrier or message type. In \texttt{PduSessionReleaseRequest}, for example, \texttt{pdu\_session\_identity} and \texttt{procedure\_transaction\_identity} are also in the message header but are caller-supplied variable values, and the current Schema keeps them explicit. Header is a position, not a presence setting; implicitness depends on the field's role, caller duty and effective options.
 
 Put the 11 Checked-derived values back in view: they remain explicit because, when a caller supplies an explicit 0, execution must compare that 0 with the derived value; it cannot silently replace “unassigned” with “I will compute it”. They are not counted in 406, and they are not evidence that all 691 must be caller-assigned.
 
@@ -142,10 +144,10 @@ Must this call provide a value? & Input contract, direction, condition and deriv
 
 The two common caller errors sit exactly at the mismatches in this table. The first is “the Schema did not write \texttt{optional}, so it cannot detect that I left it out”: in Edition 2023 a bare scalar already has explicit presence, and \texttt{HasField} can report whether it was assigned; protocol M/C/O decides whether this call requires it. The second is “I did not write it, the getter returned false, so the protocol permits omission”: for an implicit field, false may mean absent or explicit false; for a field with a C condition, absence and an illegal value are different failures.
 
-Return to 691/406. The 691 pairs are observable states. Some correspond to input duties at M/C/O sites; others correspond to fixed values, selectors, indicators and derived checks. The 406 can remain implicit because the relevant contract permits the observations to merge at those sites. Neither count changes what the caller must provide in a given direction and condition.
+Return to 691/406. The 691 pairs are observable states. Some correspond to input duties at M/C/O sites; others correspond to fixed values, selectors, indicators and derived checks. The carrier retains the 406 as implicit, but each site still needs its own contract permitting the observations to merge; the total is not a blanket permission. Neither count changes what the caller must provide in a given direction and condition.
 
 \subsection{The boundary: this is not runtime acceptance}
 
-What reproduces here is generated-class PB observation and minimal carrier fixtures. NAS M/C/O rules, lengths and procedure conditions come from the accepted scope and contract derivation. The isolated \#54 verification covers generated classes, descriptors and a finite projection on Linux x64, CPython 3.14.11 and protobuf 7.37.1. It does not cover a production descriptor reader, cross-platform wheels, full IDE navigation or an output runtime. \#44 is still a Draft and the production Codec is not accepted.
+What reproduces here is generated-class PB observation and minimal carrier fixtures. NAS M/C/O rules, lengths and procedure conditions come from the accepted scope and contract derivation. The isolated \#54 verification covers generated classes, descriptors and a finite projection on Linux x64, CPython 3.14.11 and protobuf 7.37.1. It does not cover a production descriptor reader, cross-platform wheels, full IDE navigation or an output runtime. \#44 merged into \texttt{dev} at \texttt{23363551} as a PROPOSED design proposal; actual Python/Rust execution, renderer behaviour and formal discharge remain open, and the production Codec is not accepted.
 
 If the carrier changes, a field's Checked/OutputOnly role changes, a condition's scope changes, or a real implementation observes generated classes differently from this text, return to the protocol owner and carrier decision and recheck a minimal three-input set: absent, explicit default and illegal value. Do not change this guide's conclusion first and then make the implementation match it.

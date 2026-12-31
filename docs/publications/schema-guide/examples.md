@@ -9,7 +9,7 @@ All source paths are relative to repository root and are pinned at `7a735abf5101
 | Message table | TS 24.501 V19.6.2 clause 8.2.1, table 8.2.1.1.1; direction network to UE; message type 86 (0x56); EPD 126 (0x7E). |
 | Entry | `examples/NAS/entry/AuthenticationRequest.proto` |
 | Message and occurrences | `examples/NAS/nas_5gmm.proto:31-54` |
-| Reusable types | `Abba` (`nas_5gmm_ies.proto:695-705`), `AuthenticationParameterRand` (`1071-1083`), `AuthenticationParameterAutn` (`1054-1066`), `EapMessage` in `nas_5gmm_ies.proto`; `NasKeySetIdentifier` (`1748-1760`). |
+| Reusable types | `Abba` (`nas_5gmm_ies.proto:694-706`), `AuthenticationParameterRand` (`1071-1083`), `AuthenticationParameterAutn` (`1054-1066`), `EapMessage` in `nas_common_ies.proto`; `NasKeySetIdentifier` (`1748-1760`). |
 | Concrete value | EPD 0x7E; plain security header, zero spare; type 0x56; ngKSI identifier 3, TSC false; mandatory ABBA LV with value `00 00`; optional RAND TV present with 16 bytes `00 11 22 33 44 55 66 77 88 99 AA BB CC DD EE FF`; AUTN and EAP absent. |
 | Wire baseline | `7E 00 56 03 02 00 00` (7 bytes), consistent with the historical bounded AR-E witness and re-derived from the accepted layout rules. |
 | Wire with RAND | `7E 00 56 03 02 00 00 21 00 11 22 33 44 55 66 77 88 99 AA BB CC DD EE FF` (24 bytes). |
@@ -23,7 +23,7 @@ The 7-byte baseline uses the same field ordering as the audit witness `AR-E` in 
 |---|---|---|---|---|
 | Authentication Request tag 7 | `nas_5gmm.proto:47` | `M`, LV | none | `02 00 00` |
 | Authentication Result tag 8 | `nas_5gmm.proto:101` | `O`, TLV | `0x38` | `38 02 00 00` |
-| Security Mode Command tag 13 | `nas_5gmm.proto:851` | `O`, TLV | `0x38` | `38 02 00 00` |
+| Security Mode Command field 13 | `nas_5gmm.proto:851` | `O`, TLV | `0x38` | `38 02 00 00` |
 
 The shared `Abba.value` bytes are identical in all three. Only the occurrence's outer format, tag and presence change. The check is a contract comparison; it is not a production Encode result.
 
@@ -32,7 +32,7 @@ The shared `Abba.value` bytes are identical in all three. Only the occurrence's 
 | Item | Source |
 |---|---|
 | Carrier occurrence | `PduSessionEstablishmentAccept.authorized_qos_rules` (`nas_5gsm.proto:174`, M LV-E); `PduSessionModificationRequest.requested_qos_rules` (`nas_5gsm.proto:66`, O TLV-E IEI 0x7A); `PduSessionModificationCommand.authorized_qos_rules` (`nas_5gsm.proto:354`, O TLV-E IEI 0x7A). |
-| Reusable rules | `RequestedQosRules` (`nas_5gsm_ies.proto:495-525`), `QosRule` (`528-575`), `PacketFilterIdentifiers` (`578-590`), `PacketFilterList` (`647-661`), `PacketFilter` (`595-615`). |
+| Reusable rules | `RequestedQosRules` (`nas_5gsm_ies.proto:495-526`), `QosRule` (`528-563`), `PacketFilterIdentifiers` (`570-575`), `PacketFilterList` (`598-604`), `PacketFilter` (`606-614`). |
 | Operation enum | `nas_5gsm_common.proto:135-144` |
 | Governing rules | `R-QOSRULE-LAYOUT`, `R-QOSRULE-PACKET-FILTER-LIST-VARIANT`, `R-COUNT-QOSRULE-PACKET-FILTERS`, `R-LENGTH-QOSRULE`, `R-QOSRULE-TRAILER-OCTETS`, `R-QOSRULE-PRECEDENCE`, `R-QOSRULE-QFI-OCTET` in `nas_rules.proto`. |
 | Accepted boundary evidence | `docs/engineering/profiles/nas/nas-schema-mapping.md` (A4-NAS-003–005), `docs/engineering/profiles/nas/incomplete-rule-impact-audit.md` (unknown packet-filter components and restricted admission). |
@@ -45,9 +45,9 @@ The unknown packet-filter component branch remains restricted/incomplete in the 
 
 | Case | Generated type and field | Run observed (CPython 3.14.7, protobuf 7.37.1, grpcio-tools 1.86.1) |
 |---|---|---|
-| Registration Request tag 13 unset | `RegistrationRequest.non_current_native_nas_key_set_identifier` | `HasField == False`, PB bytes empty. |
-| Registration Request tag 13 empty child | same | `HasField == True`, PB bytes `6A 00`; the child has no populated values. |
-| Registration Request tag 13 set | `NasKeySetIdentifier(tsc=True, nas_key_set_identifier=5)` | `HasField == True`, PB bytes `6A 04 08 05 10 01`. |
+| Registration Request field 13 unset | `RegistrationRequest.non_current_native_nas_key_set_identifier` | `HasField == False`, PB bytes empty. |
+| Registration Request field 13 empty child | same | `HasField == True`, PB bytes `6A 00`; the child has no populated values. |
+| Registration Request field 13 set | `NasKeySetIdentifier(tsc=True, nas_key_set_identifier=5)` | `HasField == True`, PB bytes `6A 04 08 05 10 01`. |
 | Boolean unset vs. false | `ExtendedVlanPcpDeiComponent.pcp_present` | unset: absent and `False`; set `False`: `HasField == True`, PB `08 00`; round-trip keeps it; `ClearField` returns to absent. |
 | Explicit zero vs. false flag | `ExtendedVlanPcpDeiComponent.pcp` + `pcp_present` | `pcp=0` alone: present, PB `10 00`; with false flag: both present, PB `08 00 10 00`, but rule R-PACKET-FILTER-EXTENDED-VLAN-PCP-DEI makes this contradictory. |
 | Fixed value | `FiveGsMobileIdentity.guti_or_stmsi_fixed_bits` | presence is observable for 30 and 0 (`08 02 10 1E` vs. `08 02 10 00`); under GUTI/S-TMSI the binding requires 30, so the explicit 0 is an Encode input/contract failure, not a presence collapse. |
@@ -70,4 +70,3 @@ The fixture runner in `examples/presence/run_presence_probe.py` regenerates the 
 ## E6 · Exercise cases
 
 The exercises use fields outside the main walkthrough. They are chosen to test transfer: one M scalar occurrence, one O submessage and one conditionally present list. Answers and evidence are in Appendix D; the trial-writing record is under `reviews/`.
-

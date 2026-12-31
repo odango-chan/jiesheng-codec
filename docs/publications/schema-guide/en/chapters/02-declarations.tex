@@ -93,6 +93,8 @@ The current files explicitly say that field numbers are a stable ABI namespace i
 
 Declaration order is not a wire order that stands alone. In Authentication Request, declarations happen to follow the message table. For messages with optional IEs or lists, the use sites, conditions and occurrence-order rules must be read together. A larger field number neither means “later on the wire” nor means “must be set”. Write the type and value first, then bind the order, conditions and format at the use site.
 
+The two message families also use different message-type enum names: 5GMM uses \texttt{Nas5gmmMessageType}, while 5GSM uses \texttt{NasMessageType}. Do not rename a type across files; the entry's import closure must also contain the corresponding definition file.
+
 \subsection{A material choice: where does the outer frame live?}
 
 The conclusion is simple: \textbf{the value body and internal structure belong to the type; outer format, tag, presence and conditions belong to the use site.} The choice deserves an explanation because at least three alternatives compile in protoc.

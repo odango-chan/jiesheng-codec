@@ -35,13 +35,13 @@ ABBA 只有一个值体和一个外层，已经暴露了“类型与使用位置
 
 \begin{itemize}
 \item \textbf{规则长度} \codebreak{length_of_qos_rule} 是两个八位组，来自 \texttt{R-LENGTH-QOSRULE}。它数的是长度字段之后的八位组：操作八位组、所选包过滤列表的实际字节、以及尾部。对于“删除已有规则”操作，长度恰为 1，只有操作八位组。
-\item \textbf{包过滤计数} \codebreak{number_of_packet_filters} 是操作八位组里的 4 bit，来自 \texttt{R-COUNT-QOSRULE-PACKET-FILTERS}。它数选中列表的实际项数，不数优先级和 QFI。\textbf{包过滤内容长度}又是每个包过滤项自己的字段，不能把它和规则长度相加，也不能用项数代替字节数。
+\item \textbf{包过滤计数} \codebreak{number_of_packet_filters} 是操作八位组里的 4 bit，来自 \texttt{R-COUNT-QOSRULE-PACKET-FILTERS}。它数选中列表的实际项数，不数优先级和 QFI。\textbf{包过滤内容长度}又是每个包过滤项自己的字段；它的长度值不能在规则长度里再加一次，但内容长度字段及其值本身已属于所选列表，已经由规则长度计入。也不能用项数代替字节数。
 \item \textbf{尾部}是优先级 \texttt{P} 和共享八位组 \texttt{Q}（segregation 与 QFI）。它们放在列表之后，绝对偏移取决于列表的长度；只有列表结束后，尾部才开始。
 \end{itemize}
 
 \subsection{六种操作决定选哪个列表}
 
-\texttt{QosRuleOperationCode} 的前三个八位组位（值 1--6）决定选中哪个列表变体。下面的表按 \#39 接受的限定范围和当前规则注册表整理；“修改”类操作的尾部是空、只有一个 P、或 P 加 Q；删除没有任何尾部；创建必须同时有 P 和 Q。
+\texttt{QosRuleOperationCode} 位于操作八位组的高三位（值 1--6），决定选中哪个列表变体。下面的表按 \#39 接受的限定范围和当前规则注册表整理；“修改”类操作的尾部是空、只有一个 P、或 P 加 Q；删除没有任何尾部；创建必须同时有 P 和 Q。
 
 \begin{tablebox}{六种 QoS rule 操作的列表、计数和尾部}{qos-ops}
 \JStable\footnotesize

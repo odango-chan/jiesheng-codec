@@ -13,6 +13,12 @@ Publication governance:
 #54 final reviewed candidate:
 d81f0d287369b4aff1db3630acdd64aa3c27ec20
 
+#44 merged as a PROPOSED design proposal (not production acceptance):
+233635514f0dab3eb7bceef84afc3a876cd6a98f
+
+Current dev at final publication check:
+eb844ace93828a60fc0056adf5e7bd30dcb2baea
+
 LaTeX v1.5 theme source:
 ca37b3e7852258c8ec4e16432fc5b0bbcca28a77
 

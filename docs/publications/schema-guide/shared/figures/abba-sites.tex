@@ -10,18 +10,18 @@
 
   % Row 1: LV, no tag.
   \node[anchor=west,font=\sffamily\scriptsize,text=jsmose] at (0,11)
-    {\texttt{AuthenticationRequest} · tag 7 · M · LV};
+    {\texttt{AuthenticationRequest} · field 7 · M · LV};
   \node[t] (a1) at (101,11) {02}; \node[v] (a2) at (109,11) {00}; \node[v] (a3) at (117,11) {00};
 
   % Row 2: TLV with IEI.
   \node[anchor=west,font=\sffamily\scriptsize,text=jsmose] at (0,3)
-    {\texttt{AuthenticationResult} · tag 8 · O · TLV};
+    {\texttt{AuthenticationResult} · field 8 · O · TLV};
   \node[t] (b1) at (93,3) {38}; \node[l] (b2) at (101,3) {02};
   \node[v] (b3) at (109,3) {00}; \node[v] (b4) at (117,3) {00};
 
   % Row 3: TLV with IEI.
   \node[anchor=west,font=\sffamily\scriptsize,text=jsmose] at (0,-5)
-    {\texttt{SecurityModeCommand} · tag 13 · O · TLV};
+    {\texttt{SecurityModeCommand} · field 13 · O · TLV};
   \node[t] (c1) at (93,-5) {38}; \node[l] (c2) at (101,-5) {02};
   \node[v] (c3) at (109,-5) {00}; \node[v] (c4) at (117,-5) {00};
 

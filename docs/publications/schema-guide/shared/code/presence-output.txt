@@ -1,8 +1,8 @@
 [generated-class observations; PB bytes only]
 protobuf 7.37.1; grpcio-tools 1.86.1
-E1 RegistrationRequest tag 13 unset: HasField=false; PB=<empty>
-E1 RegistrationRequest tag 13 empty child: HasField=true; PB=6a00
-E1 RegistrationRequest tag 13 set: HasField=true; PB=6a0408051001
+E1 RegistrationRequest field 13 unset: HasField=false; PB=<empty>
+E1 RegistrationRequest field 13 empty child: HasField=true; PB=6a00
+E1 RegistrationRequest field 13 set: HasField=true; PB=6a0408051001
 E2 pcp_present unset: HasField=false; value=false; PB=<empty>
 E2 pcp_present false: HasField=true; value=false; PB=0800
 E2 pcp_present false round-trip: HasField=true; value=false; PB=0800

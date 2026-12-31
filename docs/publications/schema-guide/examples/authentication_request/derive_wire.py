@@ -37,7 +37,7 @@ def build_authentication_request(
         )
 
     epd = 0x7E
-    security_header_octet = 0x00  # plain (0) in high nibble, spare 0 in low nibble
+    security_header_octet = 0x00  # plain (0) in low nibble, spare 0 in high nibble
     message_type = 0x56          # Authentication Request
     ngksi_octet = (int(tsc) << 3) | ngksi_identifier
 

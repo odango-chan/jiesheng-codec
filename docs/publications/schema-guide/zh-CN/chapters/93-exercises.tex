@@ -4,7 +4,7 @@
 
 \subsection*{题 1 · M 标量：PDU Session Release Request 的 PDU session identity}
 
-在 \codebreak{examples/NAS/nas_5gsm.proto} 第 438 行，PDU Session Release Request 的 PDU session identity 字段类型是 \texttt{uint32}，选项是 \texttt{(M) = \{format: V wire\_role: HEADER\}}。该文件是 Edition 2023。请回答：
+在 \codebreak{examples/NAS/nas_5gsm.proto} 第 437 行，PDU Session Release Request 的 PDU session identity 字段类型是 \texttt{uint32}，选项是 \texttt{(M) = \{format: V wire\_role: HEADER\}}。该文件是 Edition 2023。请回答：
 
 \begin{enumerate}
 \item 源码中的这行需要加 \texttt{optional} 或字段级 EXPLICIT 吗？为什么？
@@ -35,7 +35,7 @@
 \subsection*{答案 1}
 
 \begin{enumerate}
-\item 不需要。\texttt{pdu\_session\_identity} 是标量，当前 Edition 2023 文件继承 EXPLICIT，所以裸声明已有可观察存在性；它不是消息类型，不能拿消息成员的理由来解释。当前这行没有字段级覆盖，协议 M 由 \texttt{(M)} 说明。若文件将来改成 IMPLICIT，而缺失与 0 仍要区分，才需要加字段级 EXPLICIT。
+\item 不需要。\texttt{pdu\_session\_identity} 是标量字段，当前 Edition 2023 文件继承 EXPLICIT，所以裸声明已有可观察存在性；它不是消息类型字段，不能拿消息成员的理由来解释。当前这行没有字段级覆盖，协议 M 由 \texttt{(M)} 说明。若文件将来改成 IMPLICIT，而缺失与 0 仍要区分，才需要加字段级 EXPLICIT。这一点也划清了 \#54 的 198 个隐式固定头/备用角色的边界：EPD、安全头、消息类型和备用位可由载体/消息型确定，不等于所有位于头部的字段都隐式；\texttt{pdu\_session\_identity} 和 \texttt{procedure\_transaction\_identity} 是调用方提供的头部标量，因此仍保持显式。
 \item 用 \texttt{req.HasField("pdu\_session\_identity")}：未赋值时为 false，赋一个显式值后为 true；getter 的默认 0 本身不能证明“已填”。它是 M，不能因为 getter 返回 0 就省略；具体协议值域还要以该字段的规范约束为准。
 \item 它是消息头字段，按表及其 \texttt{wire\_role: HEADER} 位于第 2 个值位置（在 EPD 之后），\texttt{V-3} 为一个八位组。PB 字段号 2 恰好与这个顺序相合，但这是本消息的排布结果，不是一条“PB 号等于线上偏移”的规则。
 \end{enumerate}

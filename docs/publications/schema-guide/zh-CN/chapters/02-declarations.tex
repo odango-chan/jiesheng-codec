@@ -89,9 +89,11 @@ SEQUENCE OF & \texttt{repeated} 加重复标记、元素布局、计数或终止
 
 \subsection{字段号、声明顺序与线上位置}
 
-当前文件明确写着字段号是稳定的 ABI 命名空间，不随 NAS IEI 改变。以 \texttt{AuthenticationRequest} 为例，\texttt{authentication\_parameter\_rand} 的 PB 字段号是 8，线上类型字节是 \texttt{0x21}，取值位置的八位组偏移是 7；三者不是同一概念。\texttt{Abba} 的 PB 字段号是 7，而线上没有 IEI，因为它是必选 LV。
+当前文件明确写着字段号是稳定的 ABI 命名空间，不随 NAS IEI 改变。以 \texttt{AuthenticationRequest} 为例，\texttt{authentication\_parameter\_rand} 的 PB 字段号是 8，线上类型字节是 \texttt{0x21}，值起点的八位组偏移是 8（类型字节在偏移 7）；三者不是同一概念。\texttt{Abba} 的 PB 字段号是 7，而线上没有 IEI，因为它是必选 LV。
 
 声明顺序也不是一个独立于规则的“线上顺序”。对于 Authentication Request，字段声明恰好按消息表的顺序排列；对于带可选 IE 的列表或消息，IE 的使用位置、条件和出现次序规则必须一起读取。一个“字段号更大”的成员不表示它总在更后面，也不表示必须设置。作者应先写清类型和值，再把使用位置的顺序、条件和格式绑定清楚。
+
+两个消息族还使用不同的消息类型枚举名：5GMM 用 \texttt{Nas5gmmMessageType}，5GSM 用 \texttt{NasMessageType}。不要跨文件改写类型名；入口的导入闭包也要随之包含对应的定义文件。
 
 \subsection{一个材料选择：把外层格式放在哪里}
 

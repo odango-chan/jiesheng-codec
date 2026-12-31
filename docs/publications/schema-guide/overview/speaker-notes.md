@@ -8,13 +8,13 @@ Slide: **《结绳 Schema 语言与编写指南》一页技术总览**
 
 这页给第一次写结绳 Schema 的 NAS 工程师。我们只跟踪一条消息：TS 24.501 V19.6.2 第 8.2.1 节的 Authentication Request，方向 network to UE，消息类型码 86，EPD 126。
 
-先声明证据基线。Language V1 冻结在 `32435381`；#7/#39 的限定验收在 `a3561bf5`；当前 Schema 是合并 #54 后的 `7a735ab`，采用 Edition 2023 作为示例载体。#54 是隔离验证：Linux x64、CPython 3.14.11、protobuf 7.37.1，并检查描述符与生成类。生产 Descriptor Reader、完整 IDE 和 Runtime 尚未验收；#44 仍是 Draft。这个边界决定了本页哪些内容可以说“实测”，哪些只能说“合同推演”。
+先声明证据基线。Language V1 冻结在 `32435381`；#7/#39 的限定验收在 `a3561bf5`；#54 最终候选是 `d81f0d28`，合入当前 Schema 的 `7a735ab`，采用 Edition 2023 作为示例载体。#54 是隔离验证：Linux x64、CPython 3.14.11、protobuf 7.37.1，并检查描述符与生成类。生产 Descriptor Reader、完整 IDE 和 Runtime 尚未验收；#44 虽已作为 PROPOSED 设计合入 dev，但实际执行尚未完成。这个边界决定了本页哪些内容可以说“实测”，哪些只能说“合同推演”。
 
 ## 0:40–2:20 · 左侧四层：从规范表到 Schema
 
-先看第一行，规范表。表 8.2.1.1.1 告诉我们：前八个位组是头；ngKSI 和备用位共享第 4 个八位组；ABBA 是必选的 LV；RAND、AUTN、EAP 是可选 IE，分别是 TV、TLV、TLV-E。ABBA 的长度值界是 2–255；RAND 值固定 16 字节。
+先看第一行，规范表。表 8.2.1.1.1 告诉我们：前四个八位组是消息头；ngKSI 和备用位共享第 4 个八位组；ABBA 是必选的 LV；RAND、AUTN、EAP 是可选 IE，分别是 TV、TLV、TLV-E。ABBA 的长度值界是 2–255；RAND 值固定 16 字节。
 
-第二行是当前 Schema。入口文件 `entry/AuthenticationRequest.proto` 固定 RC1、根和范围。消息里，`abba = 7 [(M) = {format: LV}]`；`authentication_parameter_rand = 8 [(O) = {iei: 0x21 format: TV}]`。这里请强调：PB 字段号 7、8 是成员身份，不是线上 IEI。ABBA 在线线上没有 IEI；RAND 的 IEI 是 0x21，不是字段号 8。字段号 7 与 RAND 的 IEI 21 放在一起，就是为了打断“PB 号等于 IEI”的直觉。
+第二行是当前 Schema。入口文件 `entry/AuthenticationRequest.proto` 固定 RC1、根和范围。消息里，`abba = 7 [(M) = {format: LV}]`；`authentication_parameter_rand = 8 [(O) = {iei: 0x21 format: TV}]`。这里请强调：PB 字段号 7、8 是成员身份，不是线上 IEI。ABBA 在线上没有 IEI；RAND 的 IEI 是 0x21，不是字段号 8。字段号 7 与 RAND 的 IEI 21 放在一起，就是为了打断“PB 号等于 IEI”的直觉。
 
 如果听众问“为什么类型里不写 LV 或 TLV”，指向第 3 章：同一个 `Abba` 在 Authentication Request 是 LV，在 Authentication Result 和 Security Mode Command 是 TLV。类型拥有值体，使用位置拥有外框。否则类型共享就会把某处外框写错。
 
@@ -36,7 +36,7 @@ Slide: **《结绳 Schema 语言与编写指南》一页技术总览**
 
 用 `pcp_present` 做最小演示：未赋值时 getter 是 false，`HasField` 也是 false，PB 为空；显式赋 false 后 getter 仍是 false，但 `HasField` 是 true，PB 是 `08 00`；序列化回读保留，`ClearField` 清除。`pcp=0` 时 `HasField("pcp")` 为 true，PB 是 `10 00`；再同时写 `pcp_present=false`，两个成员都“存在”，但 NAS 规则要求 pcp 有意义当且仅当指示位为 1，因此合同拒绝这个组合。PB 能表达，不等于 NAS 合法。
 
-Registration Request 第 13 号字段是消息类型，所以裸声明和 `HasField` 都能报告存在性；它的 IEI 0x0C 和 PB 字段号 13 又不同。还有几个边界：repeated 容器没有 `HasField`；空列表和缺失可能同形；oneof 选中的空臂仍是一个选择；空 RAND 子消息在 PB 中存在，但在 NAS 上不满足 16 字节值宽。
+Registration Request 第 13 号字段是一个 message 字段，所以裸声明和 `HasField` 都能报告存在性；它的 IEI 0x0C 和 PB 字段号 13 又不同。还有几个边界：repeated 容器没有 `HasField`；空列表和缺失可能同形；oneof 选中的空臂仍是一个选择；空 RAND 子消息在 PB 中存在，但在 NAS 上不满足 16 字节值宽。
 
 ## 5:40–6:30 · 收束
 

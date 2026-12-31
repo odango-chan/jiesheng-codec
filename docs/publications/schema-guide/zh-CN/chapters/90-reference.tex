@@ -66,7 +66,7 @@ T/L/V & 在使用位置写 \texttt{format: V/T/TV/LV/TLV/LV\_E/TLV\_E}，必要�
 \texttt{(M)}, \texttt{(O)}, \texttt{(C)}, \texttt{(COMPONENT)} & NAS 出现分类或组件；M/C/O 的格式与 C 的选择器要一起读。第 \ref{ch:declarations}、\ref{ch:composition} 节。\\
 \texttt{format}, \texttt{iei}, \texttt{value\_bits} & 使用位置的格式、IEI 和位宽。第 \ref{ch:tlv} 节。\\
 \texttt{bit\_octet}, \texttt{bit\_msb}, \texttt{bit\_width} & 同一八位组内的位归属。第 \ref{ch:declarations} 节。\\
-\codebreak{value_min}, \codebreak{value_max}, \codebreak{value_min_octets}, \codebreak{value_max_octets} & 值域和下界；可来自类型或本位置，必须取交集。第 \ref{ch:declarations}、\ref{ch:composition} 节。\\
+\codebreak{value_min}, \codebreak{value_max}, \codebreak{value_min_octets}, \codebreak{value_max_octets} & 值域与上下界；可来自类型或本位置，必须取交集。第 \ref{ch:declarations}、\ref{ch:composition} 节。\\
 \codebreak{repetition}, \codebreak{count_source_field}, \codebreak{termination} & 列表的重复、计数来源和终止。第 \ref{ch:composition} 节。\\
 \codebreak{discriminator_source_kind}, \codebreak{discriminator_source_field} & 选择器的来源与绑定字段。第 \ref{ch:declarations}、\ref{ch:composition} 节。\\
 \texttt{value\_source: "derived"} & 派生值（长度、计数、计算）；不要当普通调用方输入。第 \ref{ch:composition}、\ref{ch:errors} 节。\\

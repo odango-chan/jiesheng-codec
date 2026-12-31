@@ -39,7 +39,7 @@ Presence & Edition 2023 defaults to EXPLICIT; explicit scalar states and implici
 \hline
 Generated Python & Assignment, \texttt{HasField}, \texttt{WhichOneof}, \texttt{ClearField}, PB round trip & Chapter~\ref{ch:python}; run recorded, environment in Appendix C.\\
 \hline
-Production runtime & Not run and not accepted; \#44 is still a Draft; no Codec Encode/Decode result & Whole book; not a completion item.\\
+Production runtime & Not run and not accepted; \#44 is a merged PROPOSED design proposal (\texttt{23363551}); no Codec Encode/Decode result & Whole book; not a completion item.\\
 \hline
 \end{tabularx}
 \end{tablebox}
@@ -55,7 +55,7 @@ A runnable example does not establish that a production descriptor reader is acc
 The main text, executable Schema, generated-class examples and exercises all use the accepted NAS example baseline. PFCP and NGAP mark extension boundaries only; they are not parallel tutorials.
 
 \begin{itemize}
-\item \textbf{PFCP} passed the bounded reuse study in \#8. It used finite constructs of the common language as a portability check. Full PFCP integration is deferred to and accepted by \#47. This book contains no PFCP Schema, entry, hex or support claim.
+\item \textbf{PFCP} passed the bounded reuse study in \#8. It used finite constructs of the common language as a portability check. Full PFCP integration is deferred to \#47; that issue is still open and acceptance remains pending. This book contains no PFCP Schema, entry, hex or support claim.
 \item \textbf{NGAP} has an architecture feasibility assessment in \#46. Full integration is deferred to \#48. Feasibility is not support or implementation; this book contains no NGAP Schema example.
 \item \textbf{How a future extension should proceed.} Extract the new protocol's structure independently from its tables, then check whether the accepted common constructs express it. If not, record the smallest counterexample and return it to the owner. Protocol differences belong in a Profile, Encoding Rules Profile, Adapter or Delegate; do not add protocol-name branches to the common core. Acceptance of a new construct, language version and required evidence belong to a new decision.
 \end{itemize}
