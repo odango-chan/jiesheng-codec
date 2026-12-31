@@ -63,6 +63,7 @@ Behavioral evidence:
 - **RV-02 / AT_BIT.** A root/parent/child fixture verifies `AT_BIT=8` against the child origin 24 at absolute 32. The same child plan decodes and encodes at origins 24 and 48 with absolute ends 40 and 64. Nested encode regions are translated through the current frame origin; a regression exposed by this test was fixed before the candidate.
 - **C8 fixed frame.** A real `Outer { header:8 bits, Inner fixed 16 bits }` descriptor decodes and encodes `AB 12 34`, charges 36 steps and 4,352 allocated/peak bytes, releases the child depth and resumes the parent at bit 24. `with_child_exec` keeps C8 one-step/one-depth/128-byte accounting, child frame restoration and parent cursor propagation.
 - **C3 (prefixed octet subset).** `FRAME.PREFIX_BITS = 8` with `SIZE.RANGE { MIN:1, MAX:4 }` reads prefix `02` and payload `12 34`, ends at bit 24 and re-encodes the same bytes. Prefix zero fails as `InvalidLength` at bit 0 without reading a child; an oversized value fails before output.
+- **C3 prefixed octet range defaults (implementation hardening `3485ed46`).** With PREFIX_BITS 8, SIZE.RANGE {MAX:2} accepts an empty payload (`00`) in 14 steps and rejects prefix 3 at bit0 after 13 paid steps; SIZE.RANGE {MIN:2} accepts `02 12 34` in 16 steps and rejects prefix 1 after 13. Missing MIN defaults to 0 and missing MAX is capped by the prefix capacity (2^prefix_bits-1). A missing MAX with PREFIX_BITS 64 rejects at Load as UnsupportedRequiredConstruct. Explicit bounds retain prior behavior.
 
 ## CI evidence
 
