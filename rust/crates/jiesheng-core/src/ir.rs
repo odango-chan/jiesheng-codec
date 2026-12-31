@@ -51,6 +51,14 @@ pub struct OctetStringSpec {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BitStringSpec {
+    pub field: FieldId,
+    pub name: String,
+    pub length_bits: u64,
+    pub octets: u64,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PrefixedOctetsSpec {
     pub field: FieldId,
     pub name: String,
@@ -147,6 +155,7 @@ pub enum CheckedNode {
         width: u64,
     },
     Octets(OctetStringSpec),
+    Bits(BitStringSpec),
     PrefixedOctets(PrefixedOctetsSpec),
     MessageCall {
         message: MessageId,

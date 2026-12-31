@@ -12,9 +12,10 @@ use crate::descriptor::{
 };
 use crate::error::{Code, Phase};
 use crate::ir::{
-    CheckOperand, CheckTest, CheckedIr, CheckedMessage, CheckedNode, ChoiceArm, ExitCheck,
-    ExitCheckOp, GuardCondition, GuardSpec, InlineChoiceSpec, OctetStringSpec, PrefixedOctetsSpec,
-    PrimitiveSpec, PrimitiveType, ScalarConstraint, SequenceTail, TableChoiceArm, TableChoiceSpec,
+    BitStringSpec, CheckOperand, CheckTest, CheckedIr, CheckedMessage, CheckedNode, ChoiceArm,
+    ExitCheck, ExitCheckOp, GuardCondition, GuardSpec, InlineChoiceSpec, OctetStringSpec,
+    PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, ScalarConstraint, SequenceTail,
+    TableChoiceArm, TableChoiceSpec,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -49,6 +50,7 @@ pub enum PlanNode {
         width: u64,
     },
     Octets(OctetStringSpec),
+    Bits(BitStringSpec),
     PrefixedOctets(PrefixedOctetsSpec),
     MessageCall {
         message: crate::value::MessageId,
@@ -911,6 +913,141 @@ enum OctetLowering {
     Prefixed(PrefixedOctetsSpec),
 }
 
+fn lower_bit_string(
+    artifact: &str,
+    budget: Budget,
+    contract_field: &ContractField,
+    source: &crate::descriptor::FieldDescriptor,
+) -> Result<Option<BitStringSpec>, DescriptorError> {
+    if !source
+        .options
+        .decoded
+        .iter()
+        .any(|option| option_suffix(&option.extension) == "BIT_STRING")
+    {
+        return Ok(None);
+    }
+    if contract_field.label != crate::descriptor::Label::Optional
+        || contract_field.real_oneof.is_some()
+        || contract_field.extendee.is_some()
+        || contract_field.type_ref.is_some()
+        || contract_field.kind != FieldKind::Bytes
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    let mut fixed = None;
+    for option in &source.options.decoded {
+        if option_suffix(&option.extension) != "BIT_STRING" {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+        let DecodedValue::Message { fields, .. } = &option.value else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_field.full_name.clone(),
+            ));
+        };
+        let Some(size) = fields.iter().find(|field| field.name == "SIZE") else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        };
+        let DecodedValue::Message { fields, .. } = &size.value else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_field.full_name.clone(),
+            ));
+        };
+        let mut size_fixed = None;
+        for field in fields {
+            match field.name.as_str() {
+                "FIXED" => match field.value {
+                    DecodedValue::Uint64(value) => size_fixed = Some(value),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            contract_field.full_name.clone(),
+                        ));
+                    }
+                },
+                "RANGE" => return Ok(None),
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+            }
+        }
+        let Some(size_fixed) = size_fixed else {
+            return Ok(None);
+        };
+        if fixed.replace(size_fixed).is_some() {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_field.full_name.clone(),
+            ));
+        }
+    }
+    let Some(length_bits) = fixed else {
+        return Ok(None);
+    };
+    if length_bits == 0 {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    let octets = length_bits.checked_add(7).ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::ArithmeticOverflow,
+            contract_field.full_name.clone(),
+        )
+    })? / 8;
+    Ok(Some(BitStringSpec {
+        field: contract_field.id,
+        name: contract_field.full_name.clone(),
+        length_bits,
+        octets,
+    }))
+}
+
 fn lower_octets(
     artifact: &str,
     budget: Budget,
@@ -1140,6 +1277,7 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
         CheckedNode::Primitive(spec) => Some(spec.width),
         CheckedNode::AtomicGroup { width, .. } => Some(*width),
         CheckedNode::Octets(spec) => spec.octets.checked_mul(8),
+        CheckedNode::Bits(spec) => spec.octets.checked_mul(8),
         CheckedNode::PrefixedOctets(_) => None,
         CheckedNode::MessageCall { region_bits, .. } => Some(*region_bits),
         CheckedNode::PrefixedMessageCall {
@@ -3570,6 +3708,11 @@ fn lower_sequence(
                     contract_message.full_name.clone(),
                 ));
             }
+            if let Some(bits) = lower_bit_string(artifact, budget, contract_field, source_field)? {
+                children.push(CheckedNode::Bits(bits));
+                field_index += 1;
+                continue;
+            }
             match lower_octets(artifact, budget, contract_field, source_field, false)? {
                 OctetLowering::Fixed(spec) => children.push(CheckedNode::Octets(spec)),
                 OctetLowering::Prefixed(spec) => children.push(CheckedNode::PrefixedOctets(spec)),
@@ -3941,6 +4084,7 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
         CheckedNode::Primitive(_) => (1, 0),
         CheckedNode::AtomicGroup { members, .. } => (members.len() as u64, 0),
         CheckedNode::Octets(_) => (1, 0),
+        CheckedNode::Bits(_) => (1, 0),
         CheckedNode::PrefixedOctets(_) => (1, 0),
         CheckedNode::MessageCall { body, .. } | CheckedNode::PrefixedMessageCall { body, .. } => {
             let (uses, edges) = count_ir(body);
@@ -3989,6 +4133,11 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::Octets(spec) => {
             let id = NodeId(nodes.len() as u32);
             nodes.push(PlanNode::Octets(spec.clone()));
+            id
+        }
+        CheckedNode::Bits(spec) => {
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::Bits(spec.clone()));
             id
         }
         CheckedNode::PrefixedOctets(spec) => {

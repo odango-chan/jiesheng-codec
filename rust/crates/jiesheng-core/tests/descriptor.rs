@@ -4074,3 +4074,124 @@ fn c1_enum_rejects_missing_policy_mapping_and_range_at_load() {
         assert_eq!(error.code, expected);
     }
 }
+
+fn fixed_bits_source() -> &'static str {
+    r#"syntax = "proto3";
+package pbs;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pbs.BitsCase" };
+message BitsCase {
+  option (codec.SEQUENCE) = true;
+  bytes bits = 1 [(codec.BIT_STRING).SIZE.FIXED = 3];
+}
+"#
+}
+
+#[test]
+fn c1_fixed_bit_string_checks_length_and_low_padding_bits() {
+    let (bytes, plan) = authoring_plan(fixed_bits_source());
+    let message = plan.contract.message("pbs.BitsCase").unwrap();
+    let bits = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xA0], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(bits),
+        Some(&Presence::Present(Value::Bits {
+            length: 3,
+            bytes: vec![0xA0]
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 6);
+
+    let error = decode_plan(&plan, &[0xA1], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 5);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        bits,
+        Value::Bits {
+            length: 3,
+            bytes: vec![0xA0],
+        },
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xA0]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 6);
+
+    for (value, steps) in [
+        (
+            Value::Bits {
+                length: 3,
+                bytes: vec![0xA1],
+            },
+            4,
+        ),
+        (
+            Value::Bits {
+                length: 2,
+                bytes: vec![0xA0],
+            },
+            4,
+        ),
+        (Value::Bytes(vec![0xA0]), 4),
+    ] {
+        let mut bad = EncodeInput::new();
+        bad.insert(bits, value);
+        let error = encode_plan(&plan, &bad, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidStructuredValue);
+        assert_eq!(error.bit, Some(BitOffset(0)));
+        assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), steps);
+    }
+}
+
+#[test]
+fn c1_fixed_bit_string_rejects_unsupported_shapes_at_load() {
+    let base = fixed_bits_source();
+    let cases = [
+        (
+            base.replace(
+                "(codec.BIT_STRING).SIZE.FIXED = 3",
+                "(codec.BIT_STRING).SIZE.RANGE = { MIN: 1 MAX: 8 }",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "bytes bits = 1 [(codec.BIT_STRING).SIZE.FIXED = 3];",
+                "uint32 bits = 1 [(codec.BIT_STRING).SIZE.FIXED = 3];",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("SIZE.FIXED = 3", "SIZE.FIXED = 0"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "(codec.BIT_STRING).SIZE.FIXED = 3",
+                "(codec.BIT_STRING).SIZE.FIXED = 3, (codec.OCTET_STRING).SIZE.FIXED = 1",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}
