@@ -409,6 +409,15 @@ X carries effective values, K the endpoint and R required wire evidence and diag
 
 [Structural probes](../../validation/nas/nas-schema-mapping.md#rank-cost) check the finite indexing arithmetic. They cannot prove the full execution, binding lifetime or target memory guarantee.
 
+<a id="builder-proof"></a>
+### Does private construction refine ordered blocks? · #44
+
+**Proposed.** For the same admitted plan, input and logical budget, compare [§20](../../design/generic-codec/rust-runtime.md#builder) to staging under the same disposition rules. Fix sufficient physical capacity for the success comparison. For a physical refusal check bounded failure separately. Different capacity schedules can fail at different points. [Cases](traceability/TRACEABILITY.md#builder-cases) · [Finite evidence](../../validation/nas/nas-schema-mapping.md#builder-cost).
+
+1. **Local lemma.** Before ordinal i, the first rank(i) words equal the stable filter of positions below i. Every live source from i onward remains intact. A clear bit reads nothing. For a set bit read the initialized source first and write at rank(i) ≤ i. No later source is touched. Induction gives exactly popcount(mask) ordered words, even for the empty mask. Independently prove that accepted occurrences set exactly those bits, that the tail is exclusive and that zero, absent and ignored retain their contracted distinctions.
+2. **Relocation.** Maintain disjoint ranges [0,p) and [C−q,C). Growth to D preserves live front indices and maps each rear index j to D−(C−j). Prove checked sizes, initialization, mask padding, non-aliasing and preservation of every open checkpoint. At close, if t rear words yield u front words, prove u ≤ t or secure additional room first. This bound protects older frames. A separate copy-order argument must protect unread words in the closing frame.
+3. **Composition.** Induct on accepted frame exits. Match staged children by occurrence path, including empty arms and ignored list elements. A failed transition must recover the previous logical parent and private ranges modulo relocation, keeping authorized R, work and peak effects. Inject failure before growth, after a low insertion and after child close but before parent acceptance. Check error priority and cursor behavior. At root compare X, required R, ordered views, formatted observations and PB projection. A discarded suffix must never remain reachable through an exported owner.
+
 <a id="output-proof"></a>
 ### Can a detailed dump change the result? · #9 / #43
 

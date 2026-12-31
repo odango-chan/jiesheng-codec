@@ -701,6 +701,42 @@ Of 180 wire `bytes` declarations, 66 have explicit octet-multiple bit widths. On
 
 The field-ledger walk was checked against a subtree calculation from the seven source files. The latter checked membership and prefix rank at 89,077 positions across 19,171 distinct type/probe states, including absent positions. No discrepancy in structural counts or staging reservations was found. The review does not establish semantic eligibility of direct placement, zero-copy coverage or runtime performance.
 
+<a id="builder-cost"></a>
+### 6.5 Which records can use a private tail? · #44
+
+**Scope.** Reconcile the seven sources with all 1,930 [#28 field rows][ps-fields] by owner, tag, name and declared type. Exclude nine storage-only declarations. Screen the 266 plain, ungrouped definitions from §6.4 against [condition bindings](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/condition-bindings-v8.csv) and [layout steps](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/sequence-steps-v8.csv). This V8 screen does not grant RC1 admission. [Construction contract](../../design/generic-codec/rust-runtime.md#builder) · [Verification](../../verification/formal/formal-verification.md#builder-proof).
+
+| Route | Types | Fields | Child edges | Delegated | Derived | Visits from 58 / 64 entries |
+|---|---:|---:|---:|---:|---:|---:|
+| tail | 225 | 472 | 0 | 87 | 15 | 1,005 / 1,023 |
+| stage | 38 | 146 | 55 | 3 | 13 | 115 / 116 |
+| empty | 3 | 0 | 0 | 0 | 0 | 44 / 44 |
+
+[Per definition](value-placement-v8.csv), `order` lists PB tags in declaration order. `child_tags` and `condition_tags` mark subsets. Visits expand every arm once per path and one list element, adding six standalone entries for 64. `guard` counts direct bindings and `guarded_steps` counts their step references. Delegation, derivation, message roles and #28 inline counts can overlap. For sorting only, `screen` takes the first match in empty, guard, message, delegate, derived, all inline, other. The separate `route` column assumes private placement is available for every nonempty leaf. Recheck §20.1 per use. All definitions outside this screen use staging in the model.
+
+**Presence counterexample.** Only `CipheringDataSet` has a direct condition among these definitions. Steps 14 and 15 refer to the same BOTH biconditional. Tag 11 gives the length. At zero length tag 12 `tais_list` is absent despite its plain PB declaration. With all other positions active the mask is `0x1FFF` instead of `0x3FFF`. Tags 13 and 14 occur earlier in declaration order. Removing just this subtree from RegistrationAccept probe 0 reduces 784 packed words to 768 without changing the rounded result capacity. This is a shape perturbation. Separately, [CPOI and SLAPI](#pb-scalar-presence) are both inline candidates. Zero removes the whole IE in one case and only the parameter in the other. Preserve valid siblings and required R. Neither the absence of a direct guard nor inlining guarantees a surviving slot.
+
+**Hole check.** Across the 225 leaves of width at most 16, enumerate all 362,890 (type, mask) pairs. Compare left compaction of ordinal labels to filtering the original order. They agree on 2,875,349 surviving labels, including 2,512,684 displaced labels. There are 225 empty masks. This tests order and addressing only. It makes no claim that these masks are legal messages.
+
+#### Reproducing the capacity model
+
+Join [builder rows](value-builder-v8.csv) to [§6.4 rows](value-rank-v8.csv) on `scope,root,probe`. Keep the same 2,448 synthetic shapes with no holes in the screened records. The three route counts cover only the screen. `guard_visits` is a subset of `stage_visits`. `prior_*` preserves the earlier mixed hypothesis and its growth rule. Compare split and joint under identical new rules to isolate placement of scratch.
+
+1. Start p = q = 0. Visit in declaration order. For a tail reserve w front words and one rear word in a single demand event, then release that rear word. Empty types add nothing. A staged record opens with m = ceil(w/64) rear words. Add one rear word per occupied position before descending, plus one per list element. Move the element words to the front at list close. At record close simultaneously release m + k rear words and add k live words plus m if w > 32 to the front. `transfer_words` counts list and record transfers, excluding growth, reversal and shifts.
+2. Let P be final p, Q = max q, H = max(p + q). These are `packed_words`, `scratch_words`, `joint_words`. Exact reservations in bytes for these probes are `88 + 8(P + Q)` and `64 + 8H`. The split scratch header costs 24 bytes. For holes outside these probes replace P by max p when sizing the split builder.
+3. Suffix 1 or 8 gives the minimum in words. From zero capacity, each unmet demand issues one request to the next power of two covering both demand and minimum. Drive split by p and q separately, joint by their sum. For each vector let C be final capacity and O the largest displaced capacity, zero if none. Allow one moving growth at a time and immediate retirement. Split `move` is `88 + 8(Cp + Cq + max(Op,Oq))`, joint `64 + 8(C + O)`. Retained bytes are 64 plus eight times Cp or C after releasing split scratch, without trimming.
+
+| Probe / minimum | Requests split → joint | Moving allowance B | Retained B |
+|---|---:|---:|---:|
+| S / 8 | 146 → 84 | 16,432 → 11,136 | 9,024 → 9,472 |
+| 0 / 1 | 545 → 344 | 81,784 → 67,712 | 45,824 → 46,528 |
+| 0 / 8 | 311 → 186 | 81,840 → 67,520 | 45,952 → 46,528 |
+| L / 8 | 304 → 179 | 76,464 → 63,680 | 42,112 → 43,968 |
+
+**Decision.** Sum one call for each of 58 message roots, equally weighted. For 0 / 8 joint saves 40.2% of requests and 17.5% of summed moving allowances but retains 576 more bytes. 7 roots increase on both byte measures. AuthenticationRequest has P = 16 and H = 18, crossing a capacity boundary. Retention rises from 192 to 320 bytes and allowance from 408 to 448. RegistrationAccept has P/Q/H = 784/89/785. Requests fall from 13 to 8 at unchanged retention of 8,256 bytes. Evaluate joint first for construction and keep split as the retention control. No universal winner follows.
+
+An independent source-subtree calculation checked 19,171 type/probe states and 250,373 demand snapshots against the field walk. Counts and capacities agree with a single reservation for leaf and mask. The sums exclude the same costs as §6.4, including undo space, payloads and Python. They do not measure RSS, elapsed time, allocator calls on a target or the cost of a legal traffic mix.
+
 ## 7. Completion criteria
 
 This mapping is complete when:

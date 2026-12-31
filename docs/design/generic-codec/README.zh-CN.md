@@ -30,7 +30,7 @@
 | Language、Rust 和证明义务的关联 | [对应关系](../schema/language-implementation-proof.zh-CN.md) | 提案 |
 | 构造裁决、覆盖与组合矩阵 | [矩阵](grammar-coverage.zh-CN.md) | RC1 提案 |
 | 类型域、构造器、组合、拒绝、资源、EncSpec/DecSpec | [semantic-contracts.md](../schema/semantic-contracts.zh-CN.md) | 提案 / 待评审 |
-| Rust API、所有权、错误、资源、[值模型](rust-runtime.zh-CN.md#value-model)、[物理表示](rust-runtime.zh-CN.md#value-storage)、[有序块](rust-runtime.zh-CN.md#rank-layout)、[格式化输出](rust-runtime.zh-CN.md#formatted-output)及精化映射 | [rust-runtime.md](rust-runtime.zh-CN.md) | 提案 / 未授权实施 |
+| Rust API、所有权、错误、资源、[值模型](rust-runtime.zh-CN.md#value-model)、[物理表示](rust-runtime.zh-CN.md#value-storage)、[有序块](rust-runtime.zh-CN.md#rank-layout)、[私有构造](rust-runtime.zh-CN.md#builder)、[格式化输出](rust-runtime.zh-CN.md#formatted-output)及精化映射 | [rust-runtime.md](rust-runtime.zh-CN.md) | 提案 / 未授权实施 |
 | Wire/Primitive/Sequence 工程示例 | [wire-primitives-design.md](wire-primitives-design.zh-CN.md) | 工程示例 / 从属于语义合同 |
 | 整体设计评审 | [reviews/generic-design-review-2026-12-28.zh-CN.md](reviews/generic-design-review-2026-12-28.zh-CN.md) | 已评审 / 要求修改 |
 | 文档一致性审查 | [reviews/document-consistency-audit-2026-12-28.md](reviews/document-consistency-audit-2026-12-28.md) | 部分通过 / 尚有开放项 |

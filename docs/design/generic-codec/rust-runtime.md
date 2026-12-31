@@ -7,7 +7,7 @@
 **Status:** design baseline, pending review  
 **Date:** 2026-12-31
 
-[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Formatted Output and three protocol examples](#formatted-output)
+[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Formatted Output and three protocol examples](#formatted-output)
 
 ## 1. Role and lifecycle
 
@@ -443,3 +443,26 @@ A present zero, a present empty list and a selected empty arm all occupy a slot,
 An unchanged contiguous octet-aligned value may refer to a stable immutable input owner after boundary and interpretation checks. A mutable export, fragmented field, transformed value or repacked bit string requires a bounded copy or separately admitted representation. Validate UTF-8 before exposing text. For a mix of borrowed and copied slices, one option is a checked logical address range for the input followed by a range for owned bytes. No slice crosses the split. Price the additional owner and test the combined bound. A 32-bit offset does not establish that the sum fits. Never discard a bit of the length to store an owner tag without a domain proof.
 
 Compare incremental retained capacity, bytes copied and peak overlap separately. If R already pins the same backing allocation for the full lifetime, charge it once. If a view outlives R, account for the extension. Do not keep an entire mutable Python buffer alive by assumption. Export to a generated PB may still copy. On failure release provisional pins, including those acquired for optional Detail. If capture cannot be isolated from core capacity, decline capture under §17. A borrowed input must not make hidden bytes accessible through sibling or parent views.
+
+<a id="builder"></a>
+## 20. Building the ordered blocks in one Decode · #44
+
+Keep the [eight-byte result](#rank-layout). Compare two construction strategies with the same visibility contract. Load can rule out a fast path. Only the occurrence binding and execution contract can admit it. A shared or inlined ProfilePlan node does not imply a shared value, mandatory presence or a fixed output count. [NAS evidence](../../validation/nas/nas-schema-mapping.md#builder-cost) · [Proof obligations](../../verification/formal/formal-verification.md#builder-proof).
+
+### 20.1 Placement at a use site
+
+1. **Empty.** Preserve the accepted parent bit, arm or list position even with zero child words. An ignored occurrence contributes no effective member. Keep required receive evidence independently.
+2. **Private tail.** For a nonempty leaf of width w ≤ 32, require one bounded word per possible slot, a final decision per ordinal before close and exclusive use of the result tail. Reserve w words and one temporary mask together. Any payload storage must be separate. Record a bit only for an initialized, accepted value, including explicit zero. On close scan set ordinals from low to high, moving each word to its prefix rank. Drop unused space and the temporary mask after forming the inline reference. A late disposition can still discard the whole private block. Never expose the gaps.
+3. **Staging by default.** If a child, delegate or side effect may append to that tail, or exclusivity is unknown, choose §19.2 before writing. Reserve tentative parent space separately from membership. Descendants can finish first. Close a list with its surviving elements in order. Close a record with any mask prefix followed by its sorted live words. Perform local checks and reserve all required capacity before the final overlap-safe transfer. Release only this frame's scratch. An older frame cannot be overwritten.
+
+### 20.2 One allocation with two live ends
+
+Compare independent vectors with one per-call allocation. Let p count result words from the front, q live scratch words from the back and C capacity. Check `p + q ≤ C`, byte size, offsets and resource limits before use. Address scratch by distance from the end. On growth preserve the prefix and move the live suffix to the new end, including on in-place expansion. Copy only initialized words. Recompute addresses after relocation. If a transfer releases scratch at the same time, prove that destination and unread source cannot interfere, including any order reversal. Otherwise price extra scratch or use the split layout.
+
+The joint candidate requests at least eight words on first nonzero demand and may skip capacity levels. Price retained slack until the last owner releases the result. Split storage releases scratch earlier. Keep both for target review. Count suffix relocation, shifts, pinning and optional trimming separately. No second Decode or compulsory final copy is assumed.
+
+### 20.3 Failure and publication
+
+Checkpoint p, q, parent mask, insertion position, list count, changed older words and byte-owner, R and Detail marks. Before a fallible mutation, secure bounded undo space or keep the change private. On failure restore displaced words and parent metadata, discard new regions and release provisional pins. A failed allocation must leave the prior storage usable. After successful relocation roll back by logical offsets in the current storage. A failed ancestor also discards completed private descendants. Preserve authorized recovery evidence, consumed work and high-water marks. Physical growth grants no extra logical budget or cursor authority.
+
+Only root success publishes references. Nested access, effective JSON and Python PB export see the same committed ordinals under either strategy. A wire dump still follows occurrence evidence, including ignored items. Scratch offsets never enter those interfaces. A smaller builder does not eliminate PB allocations or payload copies.

@@ -2,6 +2,15 @@
 
 **PROPOSED · Owner review / 待评审** · #33 · [Plan](../formal-verification.md#assurance-layers) · [方案](../formal-verification.zh-CN.md#assurance-layers) · [Contracts](../../../design/schema/semantic-contracts.md#constructor-lift) · [合同](../../../design/schema/semantic-contracts.zh-CN.md#constructor-lift)
 
+<a id="builder-cases"></a>
+## Private construction · 私有构造 · #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Design](../../../design/generic-codec/rust-runtime.md#builder) · [设计](../../../design/generic-codec/rust-runtime.zh-CN.md#builder) · [Proof](../formal-verification.md#builder-proof) · [义务](../formal-verification.zh-CN.md#builder-proof)
+
+- A4-COMMON-007 / A6-COMMON-003 / A6-COMMON-009 / A7-COMMON-003 — [Placement](../../../validation/nas/value-placement-v8.csv). Toggle the TAI list guard, ignore CPOI or SLAPI and keep an explicit zero elsewhere. Compare stable order and retained evidence. / 切换 TAI 列表条件，忽略 CPOI 或 SLAPI，在另一位置保留显式零。比较稳定顺序与保留证据。
+- A7-COMMON-004 / A7-COMMON-005 / A7-COMMON-010 / A7-COMMON-011 — [Demand](../../../validation/nas/value-builder-v8.csv). Cross 16 words with live scratch. Refuse growth, move the suffix, then fail an ancestor in separate trials. Check shifted siblings, pins, paid work and peak. / 暂存活跃时越过 16 字。分别试验扩容拒绝、后缀搬移及搬移后祖先失败。核对移位的邻项、所有者固定、已付工作量与峰值。
+- A8-COMMON-001 / A8-COMMON-002 / A8-COMMON-005 — Attempt to resolve a discarded position via JSON, dump or PB after release. Only committed values and authorized observations may survive. / 释放后尝试通过 JSON、转储或 PB 解析丢弃位置。仅已提交值和获准观察可保留。
+
 <a id="rank-cases"></a>
 ## Ordered blocks · 有序块 · #44
 
