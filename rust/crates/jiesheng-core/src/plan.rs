@@ -12,7 +12,8 @@ use crate::descriptor::{
 };
 use crate::error::{Code, Phase};
 use crate::ir::{
-    CheckedIr, CheckedMessage, CheckedNode, PrimitiveSpec, PrimitiveType, SequenceTail,
+    CheckedIr, CheckedMessage, CheckedNode, OctetStringSpec, PrimitiveSpec, PrimitiveType,
+    SequenceTail,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -28,6 +29,7 @@ pub enum PlanNode {
         members: Vec<PrimitiveSpec>,
         width: u64,
     },
+    Octets(OctetStringSpec),
     Sequence {
         children: Vec<NodeId>,
         tail: SequenceTail,
@@ -367,6 +369,109 @@ fn lower_primitive(
     ))
 }
 
+fn lower_octets(
+    artifact: &str,
+    budget: Budget,
+    contract_field: &ContractField,
+    source: &crate::descriptor::FieldDescriptor,
+) -> Result<OctetStringSpec, DescriptorError> {
+    if contract_field.label != crate::descriptor::Label::Optional
+        || contract_field.proto3_optional
+        || contract_field.real_oneof.is_some()
+        || contract_field.extendee.is_some()
+        || contract_field.kind != FieldKind::Bytes
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    let mut fixed = None;
+    for option in &source.options.decoded {
+        if option_suffix(&option.extension) != "OCTET_STRING" {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!(
+                    "{}.{}",
+                    contract_field.full_name,
+                    option_suffix(&option.extension)
+                ),
+            ));
+        }
+        let DecodedValue::Message { fields, .. } = &option.value else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                format!("{}.OCTET_STRING", contract_field.full_name),
+            ));
+        };
+        let Some(size) = fields.iter().find(|field| field.name == "SIZE") else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("{}.OCTET_STRING.SIZE", contract_field.full_name),
+            ));
+        };
+        let DecodedValue::Message {
+            fields: constraint, ..
+        } = &size.value
+        else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                format!("{}.OCTET_STRING.SIZE", contract_field.full_name),
+            ));
+        };
+        if constraint.len() != 1 || constraint[0].name != "FIXED" {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("{}.OCTET_STRING.SIZE", contract_field.full_name),
+            ));
+        }
+        match constraint[0].value {
+            DecodedValue::Uint64(value) => fixed = Some(value),
+            _ => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("{}.OCTET_STRING.SIZE.FIXED", contract_field.full_name),
+                ));
+            }
+        }
+    }
+    let octets = fixed.ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        )
+    })?;
+    Ok(OctetStringSpec {
+        field: contract_field.id,
+        name: contract_field.full_name.clone(),
+        octets,
+    })
+}
+
 fn lower_sequence(
     artifact: &str,
     budget: Budget,
@@ -422,6 +527,24 @@ fn lower_sequence(
     let mut children = Vec::new();
     let mut group: Option<(Vec<PrimitiveSpec>, u64, u64)> = None;
     for (contract_field, source_field) in contract_message.fields.iter().zip(&source.fields) {
+        if contract_field.kind == FieldKind::Bytes {
+            if group.is_some() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            }
+            children.push(CheckedNode::Octets(lower_octets(
+                artifact,
+                budget,
+                contract_field,
+                source_field,
+            )?));
+            continue;
+        }
         let (spec, group_bits) = lower_primitive(artifact, budget, contract_field, source_field)?;
         if let Some((members, total, target)) = group.as_mut() {
             if group_bits.is_some() {
@@ -740,6 +863,7 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
     match node {
         CheckedNode::Primitive(_) => (1, 0),
         CheckedNode::AtomicGroup { members, .. } => (members.len() as u64, 0),
+        CheckedNode::Octets(_) => (1, 0),
         CheckedNode::Sequence {
             children,
             tail: _,
@@ -770,6 +894,11 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 members: members.clone(),
                 width: *width,
             });
+            id
+        }
+        CheckedNode::Octets(spec) => {
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::Octets(spec.clone()));
             id
         }
         CheckedNode::Sequence { children, tail, .. } => {

@@ -24,6 +24,13 @@ pub struct PrimitiveSpec {
     pub bit_order: BitOrder,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OctetStringSpec {
+    pub field: FieldId,
+    pub name: String,
+    pub octets: u64,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SequenceTail {
     Exact,
@@ -41,6 +48,7 @@ pub enum CheckedNode {
         members: Vec<PrimitiveSpec>,
         width: u64,
     },
+    Octets(OctetStringSpec),
     Sequence {
         children: Vec<CheckedNode>,
         tail: SequenceTail,

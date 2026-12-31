@@ -525,6 +525,199 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         Ok(())
     }
 
+    /// Read a fixed octet span at the current cursor. The transfer event is
+    /// charged in octets (not bits), adds newly covered input octets and
+    /// preserves transmitted byte order even when the span is unaligned.
+    pub fn read_octets(
+        &mut self,
+        frame: &Frame<'root>,
+        site: EventSite<'ctx>,
+        octets: u64,
+    ) -> Result<Vec<Octet>, Diagnostic<'ctx>> {
+        self.begin(&site)?;
+        if octets == 0 {
+            if let Err(error) = frame.check_cursor(self.cursor) {
+                let (code, bit) = wire_failure(error);
+                return Err(self.record(&site, code, bit, None));
+            }
+            return Ok(Vec::new());
+        }
+        let width_bits = match octets.checked_mul(8) {
+            Some(bits) => bits,
+            None => {
+                let bit = self.cursor.pos();
+                return Err(self.record(&site, Code::ArithmeticOverflow, Some(bit), None));
+            }
+        };
+        let (start, next) = match frame.preflight_bits(self.input, self.cursor, width_bits) {
+            Ok(span) => span,
+            Err(error) => {
+                let (code, bit) = wire_failure(error);
+                return Err(self.record(&site, code, bit, None));
+            }
+        };
+        let new_octets = self.input_coverage.count_new(start.0, next.pos().0);
+        let demand = match transfer_demand(octets, new_octets, Dimension::InputOctetsConsumed) {
+            Ok(demand) => demand,
+            Err(_) => {
+                return Err(self.record(&site, Code::ArithmeticOverflow, Some(start), None));
+            }
+        };
+        self.charge(&site, demand, Some(start))?;
+        let Some(bytes) = read_bit_span(self.input, start.0, width_bits) else {
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(start), None));
+        };
+        if !self.input_coverage.mark(start.0, next.pos().0) {
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(start), None));
+        }
+        self.cursor = next;
+        Ok(bytes)
+    }
+
+    /// Write a fixed octet span at an explicit coordinate. The transfer event
+    /// is charged in octets and newly covered output octets; bytes are staged
+    /// privately and ownership is checked before any mutation.
+    pub fn write_octets(
+        &mut self,
+        frame: &Frame<'root>,
+        site: EventSite<'ctx>,
+        coord: Coord<'root>,
+        bytes: &[Octet],
+    ) -> Result<(), Diagnostic<'ctx>> {
+        self.begin(&site)?;
+        let octets = match u64::try_from(bytes.len()) {
+            Ok(octets) => octets,
+            Err(_) => {
+                return Err(self.record(&site, Code::ArithmeticOverflow, None, None));
+            }
+        };
+        if octets == 0 {
+            if let Err(error) = frame.to_abs(coord, 0) {
+                let (code, bit) = wire_failure(error);
+                return Err(self.record(&site, code, bit, None));
+            }
+            return Ok(());
+        }
+        let width_bits = match octets.checked_mul(8) {
+            Some(bits) => bits,
+            None => return Err(self.record(&site, Code::ArithmeticOverflow, None, None)),
+        };
+        let start = match frame.to_abs(coord, width_bits) {
+            Ok(start) => start,
+            Err(error) => {
+                let (code, bit) = wire_failure(error);
+                return Err(self.record(&site, code, bit, None));
+            }
+        };
+        let end = match start.0.checked_add(width_bits) {
+            Some(end) => BitPos(end),
+            None => return Err(self.record(&site, Code::ArithmeticOverflow, Some(start), None)),
+        };
+        {
+            let map = match WriteMap::new(&mut self.output.image, &mut self.output.owner) {
+                Ok(map) => map,
+                Err(error) => {
+                    let (code, bit) = wire_failure(error);
+                    return Err(self.record(&site, code, bit, None));
+                }
+            };
+            if let Err(error) = map.check_unowned(start, end) {
+                let (code, bit) = wire_failure(error);
+                return Err(self.record(&site, code, bit, None));
+            }
+        }
+        let new_octets = self.output.coverage.count_new(start.0, end.0);
+        let demand = match transfer_demand(octets, new_octets, Dimension::OutputOctetsWritten) {
+            Ok(demand) => demand,
+            Err(_) => return Err(self.record(&site, Code::ArithmeticOverflow, Some(start), None)),
+        };
+        let reservation = match self.budget.precharge(demand) {
+            Ok(reservation) => reservation,
+            Err(failure) => {
+                let (code, dimension) = budget_failure(failure);
+                return Err(self.record(&site, code, Some(start), dimension));
+            }
+        };
+        if end.0 > self.output.staging_bits {
+            let _ = self.budget.release(reservation);
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(start), None));
+        }
+        let (first, last) = octet_range(start.0, end.0);
+        let (Ok(first), Ok(last)) = (usize::try_from(first), usize::try_from(last)) else {
+            let _ = self.budget.release(reservation);
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(start), None));
+        };
+        let Some(count) = last.checked_sub(first) else {
+            let _ = self.budget.release(reservation);
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(start), None));
+        };
+        if self.output.undo.try_reserve(count).is_err() {
+            let _ = self.budget.release(reservation);
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(start), None));
+        }
+        let undo_before = self.output.undo.len();
+        for index in first..last {
+            self.output.undo.push(UndoEntry {
+                index,
+                image: self.output.image[index],
+                owner: self.output.owner[index],
+            });
+        }
+        if self.budget.settle(reservation, demand).is_err() {
+            self.output.undo.truncate(undo_before);
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(start), None));
+        }
+        let written = {
+            let mut map = match WriteMap::new(&mut self.output.image, &mut self.output.owner) {
+                Ok(map) => map,
+                Err(error) => {
+                    self.revert_undo(undo_before);
+                    let (code, bit) = wire_failure(error);
+                    return Err(self.record(&site, code, bit, None));
+                }
+            };
+            let mut failure = None;
+            for (index, byte) in bytes.iter().enumerate() {
+                let offset = match u64::try_from(index)
+                    .ok()
+                    .and_then(|index| index.checked_mul(8))
+                    .and_then(|bits| start.0.checked_add(bits))
+                {
+                    Some(offset) => BitPos(offset),
+                    None => {
+                        failure = Some(WireError {
+                            fault: Fault::ArithmeticOverflow,
+                            bit: Some(start),
+                        });
+                        break;
+                    }
+                };
+                if let Err(error) = map.claim(
+                    offset,
+                    BitPos(offset.0 + 8),
+                    Scalar::unsigned(8),
+                    u64::from(*byte),
+                ) {
+                    failure = Some(error);
+                    break;
+                }
+            }
+            failure
+        };
+        if let Some(error) = written {
+            self.revert_undo(undo_before);
+            let (code, bit) = wire_failure(error);
+            return Err(self.record(&site, code, bit, None));
+        }
+        if !self.output.coverage.mark(start.0, end.0) {
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(start), None));
+        }
+        if end.0 > self.output.extent {
+            self.output.extent = end.0;
+        }
+        Ok(())
+    }
+
     /// Freeze an explicit internal diagnostic at the first-error slot and
     /// return the retained first error.
     pub fn fail(
@@ -845,6 +1038,25 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
             }
         }
     }
+}
+
+fn read_bit_span(input: &[Octet], start: u64, width: u64) -> Option<Vec<Octet>> {
+    let octets = width / 8;
+    let count = usize::try_from(octets).ok()?;
+    let mut out = Vec::new();
+    out.try_reserve_exact(count).ok()?;
+    for octet in 0..octets {
+        let mut value = 0u8;
+        for bit in 0..8u64 {
+            let position = start.checked_add(octet.checked_mul(8)?)?.checked_add(bit)?;
+            let index = usize::try_from(position / 8).ok()?;
+            let byte = *input.get(index)?;
+            let mask = 0x80u8 >> (position % 8);
+            value = (value << 1) | u8::from(byte & mask != 0);
+        }
+        out.push(value);
+    }
+    Some(out)
 }
 
 fn make_diagnostic<'a>(

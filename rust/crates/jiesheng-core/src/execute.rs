@@ -109,6 +109,23 @@ fn field_site<'p>(
     }
 }
 
+fn named_site<'p>(plan: &'p ProfilePlan, name: &'p str, event: u64) -> EventSite<'p> {
+    EventSite {
+        owner: plan.identity.root.as_str(),
+        use_site: UseSite {
+            root: plan.identity.root.as_str(),
+            path: name,
+        },
+        path: name,
+        rule: None,
+        physical_ordinal: None,
+        event_ordinal: Some(event),
+        row: None,
+        test_ordinal: None,
+        phase: Phase::Execute,
+    }
+}
+
 fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'p> {
     match &plan.nodes[node.0 as usize] {
         PlanNode::Primitive(spec) => field_site(plan, spec, event),
@@ -116,6 +133,7 @@ fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'
             .first()
             .map(|spec| field_site(plan, spec, event))
             .unwrap_or_else(|| root_site(plan, event)),
+        PlanNode::Octets(spec) => named_site(plan, &spec.name, event),
         PlanNode::Sequence { .. } => root_site(plan, event),
     }
 }
@@ -187,6 +205,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
     match &plan.nodes[node.0 as usize] {
         PlanNode::Primitive(spec) => Some(spec.width),
         PlanNode::AtomicGroup { width, .. } => Some(*width),
+        PlanNode::Octets(spec) => spec.octets.checked_mul(8),
         PlanNode::Sequence { children, .. } => {
             let mut total = 0u64;
             for child in children {
@@ -235,6 +254,18 @@ fn decode_node<'p, 'root>(
                 )
             })?;
             fields.insert(spec.field, Presence::Present(value));
+            Ok(())
+        }
+        PlanNode::Octets(spec) => {
+            let site = named_site(plan, &spec.name, next_event(event));
+            let bytes = match call.read_octets(frame, site, spec.octets) {
+                Ok(bytes) => bytes,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            fields.insert(spec.field, Presence::Present(Value::Bytes(bytes)));
             Ok(())
         }
         PlanNode::AtomicGroup { members, width } => {
@@ -347,6 +378,57 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(*offset)),
                 )
             })?;
+            Ok(())
+        }
+        PlanNode::Octets(spec) => {
+            let site = named_site(plan, &spec.name, next_event(event));
+            let Some(value) = values.get(&spec.field) else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::MissingRequiredField,
+                    Some(BitOffset(*offset)),
+                ));
+            };
+            let Value::Bytes(bytes) = value else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(*offset)),
+                ));
+            };
+            if u64::try_from(bytes.len()).ok() != Some(spec.octets) {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(*offset)),
+                ));
+            }
+            if let Err(diagnostic) = call.write_octets(frame, site, frame.relative(*offset), bytes)
+            {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            consumed.insert(spec.field);
+            *offset = offset
+                .checked_add(spec.octets.checked_mul(8).ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(*offset)),
+                    )
+                })?)
+                .ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(*offset)),
+                    )
+                })?;
             Ok(())
         }
         PlanNode::AtomicGroup { members, width } => {

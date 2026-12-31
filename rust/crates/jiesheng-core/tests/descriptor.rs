@@ -1773,3 +1773,114 @@ fn atomic_group_4_plus_4_differs_from_two_independent_fields() {
         .unwrap_err();
     assert_eq!(error.code, Code::InvalidSource);
 }
+
+fn octet_source() -> &'static str {
+    r#"syntax = "proto3";
+package po;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".po.Item" };
+message Item {
+  option (codec.SEQUENCE) = true;
+  bytes data = 1 [(codec.OCTET_STRING) = { SIZE: { FIXED: 2 } }];
+}
+"#
+}
+
+fn unaligned_octet_source() -> &'static str {
+    r#"syntax = "proto3";
+package pu;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pu.Item" };
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 1 [(codec.BITS) = 3];
+  bytes data = 2 [(codec.OCTET_STRING) = { SIZE: { FIXED: 2 } }];
+  uint32 flags = 3 [(codec.BITS) = 5];
+}
+"#
+}
+
+#[test]
+fn fixed_octet_span_charges_octets_and_preserves_byte_order() {
+    let (bytes, plan) = authoring_plan(octet_source());
+    let message = plan.contract.message("po.Item").unwrap();
+    let data = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x12, 0x34], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::Bytes(vec![0x12, 0x34])))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 7);
+    assert_eq!(
+        decoded.budget.usage().get(Dimension::InputOctetsConsumed),
+        2
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(data, Value::Bytes(vec![0x12, 0x34]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x12, 0x34]);
+    assert_eq!(encoded.extent, BitOffset(16));
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 7);
+    assert_eq!(
+        encoded.budget.usage().get(Dimension::OutputOctetsWritten),
+        2
+    );
+
+    let mut short = EncodeInput::new();
+    short.insert(data, Value::Bytes(vec![0x12]));
+    let error = encode_plan(&plan, &short, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+    assert_eq!(error.budget.usage().get(Dimension::OutputOctetsWritten), 0);
+}
+
+#[test]
+fn unaligned_octet_span_matches_independent_bits() {
+    let (bytes, plan) = authoring_plan(unaligned_octet_source());
+    let message = plan.contract.message("pu.Item").unwrap();
+    let kind = message.fields[0].id;
+    let data = message.fields[1].id;
+    let flags = message.fields[2].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xA2, 0x46, 0x83], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(kind),
+        Some(&Presence::Present(Value::UInt { width: 3, value: 5 }))
+    );
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::Bytes(vec![0x12, 0x34])))
+    );
+    assert_eq!(
+        fields.get(flags),
+        Some(&Presence::Present(Value::UInt { width: 5, value: 3 }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 17);
+    assert_eq!(
+        decoded.budget.usage().get(Dimension::InputOctetsConsumed),
+        3
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(kind, Value::uint(3, 5).unwrap());
+    input.insert(data, Value::Bytes(vec![0x12, 0x34]));
+    input.insert(flags, Value::uint(5, 3).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xA2, 0x46, 0x83]);
+    assert_eq!(encoded.extent, BitOffset(24));
+    assert_eq!(
+        encoded.budget.usage().get(Dimension::OutputOctetsWritten),
+        3
+    );
+}
