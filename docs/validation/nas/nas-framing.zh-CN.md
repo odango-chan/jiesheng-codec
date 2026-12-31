@@ -93,3 +93,22 @@ TLV-E-6 | 108 | `[t,u16be(n),V(n)]` | 先匹配 t，再按 LV-E，消费 3+n | `
 独立外框模型按出现位置和标识分别检查可表示的最小及最大端点，同值去重，包含别名。除共用字节的 V 半字节外，822 次精确切片均匹配。固定长度、已声明长度或低于下限的 821 次少一字节检查均失败。V-tail 的最大长度减一仍在外框范围内。51 对 V 半字节的 13,056 次字节模式重组均一致。测试使用合成值，未验证 IE 内部内容或生产实现。
 
 英文源提交 [ae2d8f0e](https://github.com/odango-chan/jiesheng-codec/commit/ae2d8f0e73fa926cfa7ed9e9bc2e99e21c59281c)。
+
+<a id="open-v19"></a>
+
+## 6. 开放长度与正文要求
+
+表中 n 没有给出可发送上限。[反查](../../../experiments/poc/phase3/a4_prose.py)沿用 [#28 的长度裁决](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.zh-CN.md#extent-nas)和 M–U1 的分支结果，将 §5 的 47 行按 21 个类型条款重新关联到生成声明。19 处用单字节 LI，28 处用双字节。下表的 V 不含标签与 LI。
+
+| 正文依据 | 与生成版的差异或适用边界 |
+|---|---|
+| [ABBA](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.10) 三处、[N3QAI](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.36) 两处 | 数值上限分别为 V=255 和 65535，与载体一致。 |
+| [Non-3GPP Delay Budget](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.37) 一处 | 最大 V=65535。正文最小总长 8 给出 V≥5。图中仅时延与标志占 3，使用表为 6–n。保留 C-NON-3GPP-DELAY-BUDGET-MIN-LENGTH。发送取保守子域 V≥5。V=3、4 的结构切点不授权发送，不由此推导接收丢弃。零计数和 PFPI 切点仍按[原裁决](incomplete-rule-impact-audit.zh-CN.md#restricted-preservation)。 |
+| [Ciphering Key Data](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.18c) 一处 | 34–2675 给出 V=31–2672，比 65535 更紧。保留 C-9.11.3.18C-CIPHERING-KEY-DATA-MAX-LENGTH。发送检查总长和最多 16 组。收到超过 16 个完整组时只保留前 16 组，止于本 IE 末尾。不能按 16 乘固定宽度，也不从尾部残字节推定第 17 组。超上限接收与单掩码 30 字节下限分歧仍待裁决。 |
+| 其余 40 处 | 未从此次 IE 正文取得独立数值上限。保留内容、外层和委托约束。三个 5GS 移动身份使用位置比共享下限 1 更窄，沿用 U1 与位置条件。不能统一放宽。 |
+
+后两条冲突的收发判定属于独立参照。生成声明仍保留原冲突记录和结构端点。验收还需将裁决完整绑定至实际计划。2672/2673 与 16/17 的对照输入是测量长度，未证明所有数据集组合都可构造。
+
+**嵌套与委托。** [TNAN](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.94) 的 SSID 最多 32 字节。两项均在时 TNGF ID 长 220 恰可与 32 共存，221 超界。[灾难 PLMN 列表](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.83)按三字节步长，不舍入残尾。[AUN3](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.107) 的内部内容在外框下为 32–253，只验证长度。外引 [Network Name](https://itecspec.com/3gpp/rel-19/24.008/s/10.5.3.5a) 仍受 L3 限制，[Supported Codec List](https://itecspec.com/3gpp/rel-19/24.008/s/10.5.4.32) 上界为 m+3。位图超过两字节时网络忽略多余字节，仍处理下一项。两个外引按 TS 24.008 V19.5.0 核对，委托值域仍独立。
+
+**组合恢复。** Registration Accept 位置 39 与 40 分别为十六进制 74 和 75。第一项重复时忽略后项。完整但过短的可选项局部省略。未知 46 的载荷即使是 74 也只按其 TLV 边界跳过。三种截断均不发布前项。依据 [TS 24.007 §11.2.4](https://itecspec.com/3gpp/rel-19/24.007/s/11.2.4)、[§7.6.1](https://itecspec.com/3gpp/rel-19/24.501/s/7.6.1)、[§7.6.3](https://itecspec.com/3gpp/rel-19/24.501/s/7.6.3) 和 [§7.7.1](https://itecspec.com/3gpp/rel-19/24.501/s/7.7.1)。这里只检查外框。上行仅把历史 P09 的 02/0A 反例接回实际 SEND 和后继 72。[SI6LLA](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.10) 必须清零，错误置位不改变后继位置。未重跑历史枚举。

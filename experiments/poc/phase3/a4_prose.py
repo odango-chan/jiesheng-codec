@@ -208,6 +208,7 @@ def routing(a):
     # #28 presence rows 109/114/122, only the three executable open-length uses.
     rc = a.rc
     cases = 0
+    dl7 = {}
     for owner, required in (("UlNasTransport", {3, 12}), ("DlNasTransport", {3, 11, 12}),
                             ("ControlPlaneServiceRequest", set())):
         use = a.fact(owner, "additional_information")
@@ -241,12 +242,21 @@ def routing(a):
                 actual = (not present or hit) if cp else (not hit or present)
                 want = (not present or key == 7) if cp else (key not in required or present)
                 assert actual == want
+                if owner == "DlNasTransport" and key == 7:
+                    dl7[present] = actual
                 cases += 1
     # Two identical wire selectors with different procedure obligations.
     # §5.4.5.3.2 k, note 3. The common check must accept both shapes.
     assert cases == 98
-    assert {(endpoint, present) for endpoint in ("AMF", "LMF") for present in (False, True)
-            if present == (endpoint == "LMF")} == {("AMF", False), ("LMF", True)}
+    assert dl7 == {False: True, True: True}
+    route = b"\x01\x23"
+    for endpoint, value, expected in (
+        ("AMF", None, True), ("AMF", route, False),
+        ("LMF", None, False), ("LMF", route, True), ("LMF", b"\x01\x24", False),
+    ):
+        # The supplied route is procedure evidence, never a codec argument.
+        procedure = value is None if endpoint == "AMF" else value == route
+        assert (dl7[value is not None] and procedure) == expected
     print("A4 routing: 14 unbound, 30 semantic, 3 executable sites, 98 send projections, no O-field RX guard")
 
 
