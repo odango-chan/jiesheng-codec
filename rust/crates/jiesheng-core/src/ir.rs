@@ -57,6 +57,23 @@ pub struct InlineChoiceSpec {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TableChoiceArm {
+    pub case: u64,
+    pub row_id: String,
+    pub spec: Option<PrimitiveSpec>,
+    pub receive_only: bool,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TableChoiceSpec {
+    pub selector: crate::value::FieldId,
+    pub selector_name: String,
+    pub selector_width: u64,
+    pub rows: Vec<TableChoiceArm>,
+    pub arm_fields: Vec<crate::value::FieldId>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GuardCondition {
     pub reference: crate::value::FieldId,
     pub reference_name: String,
@@ -108,6 +125,7 @@ pub enum CheckedNode {
         ignore_suffix: bool,
     },
     InlineChoice(InlineChoiceSpec),
+    TableChoice(TableChoiceSpec),
     GuardedScalar {
         spec: PrimitiveSpec,
         guard: GuardCondition,

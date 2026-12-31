@@ -2729,7 +2729,7 @@ fn c4_inline_choice_rejects_unsupported_shapes_at_load() {
                 r#"uint32 a = 1 [(codec.CASE) = 10, (codec.BITS) = 8];
     uint32 b = 2 [(codec.CASE) = 11, (codec.BITS) = 8];"#,
             ),
-            Code::UnsupportedRequiredConstruct,
+            Code::UnresolvedReference,
         ),
         (
             inline_choice_variant(
@@ -2923,6 +2923,179 @@ fn c5_direct_guard_rejects_unsupported_conditions_at_load() {
         ),
         (
             base.replace(receive, ""),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}
+
+fn table_unit_source() -> &'static str {
+    r#"syntax = "proto3";
+package ptc;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".ptc.UnitCase"
+  SET: {
+    NAME: "units" WIDTH: 8
+    ROW: { ID: "zero" KEY: 0 ACTION: EMPTY }
+    ROW: { ID: "data" KEY: 1 MEMBER: 2 }
+    ROW: { ID: "legacy" KEY: 2 ACTION: EMPTY RECEIVE_ONLY: true }
+  }
+};
+message UnitCase {
+  option (codec.SEQUENCE) = true;
+  optional uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "units" KEY: { REF: "key" } };
+    uint32 value = 2 [(codec.BITS) = 8];
+  }
+}
+"#
+}
+
+#[test]
+fn c4_table_choice_empty_explicit_zero_and_receive_only() {
+    let (bytes, plan) = authoring_plan(table_unit_source());
+    let message = plan.contract.message("ptc.UnitCase").unwrap();
+    let (key, value) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x00], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(key),
+        Some(&Presence::Present(Value::UInt { width: 8, value: 0 }))
+    );
+    assert_eq!(fields.get(value), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 16);
+
+    let decoded = decode_plan(&plan, &[0x01, 0x00], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::UInt { width: 8, value: 0 }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 26);
+
+    let decoded = decode_plan(&plan, &[0x02], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(value), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 18);
+
+    let mut empty = EncodeInput::new();
+    empty.insert(key, Value::uint(8, 0).unwrap());
+    let encoded = encode_plan(&plan, &empty, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 17);
+
+    let mut data = EncodeInput::new();
+    data.insert(key, Value::uint(8, 1).unwrap());
+    data.insert(value, Value::uint(8, 0).unwrap());
+    let encoded = encode_plan(&plan, &data, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x00]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 27);
+}
+
+#[test]
+fn c4_table_choice_rejects_unknown_keys_and_invalid_supply() {
+    let (bytes, plan) = authoring_plan(table_unit_source());
+    let message = plan.contract.message("ptc.UnitCase").unwrap();
+    let (key, value) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let error = decode_plan(&plan, &[0x03], limits).unwrap_err();
+    assert_eq!(error.code, Code::UnknownWireDiscriminator);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
+
+    let error = decode_plan(&plan, &[0x01], limits).unwrap_err();
+    assert_eq!(error.code, Code::TruncatedInput);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
+
+    let mut receive_only = EncodeInput::new();
+    receive_only.insert(key, Value::uint(8, 2).unwrap());
+    let error = encode_plan(&plan, &receive_only, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 18);
+
+    let mut empty_with_value = EncodeInput::new();
+    empty_with_value.insert(key, Value::uint(8, 0).unwrap());
+    empty_with_value.insert(value, Value::uint(8, 0).unwrap());
+    let error = encode_plan(&plan, &empty_with_value, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 16);
+
+    let mut missing = EncodeInput::new();
+    missing.insert(key, Value::uint(8, 1).unwrap());
+    let error = encode_plan(&plan, &missing, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
+
+    let mut unknown = EncodeInput::new();
+    unknown.insert(key, Value::uint(8, 3).unwrap());
+    let error = encode_plan(&plan, &unknown, limits).unwrap_err();
+    assert_eq!(error.code, Code::UnknownWireDiscriminator);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 18);
+}
+
+#[test]
+fn c4_table_choice_rejects_unsupported_table_shapes_at_load() {
+    let base = table_unit_source();
+    let cases = [
+        (
+            base.replace("TABLE: \"units\"", "TABLE: \"missing\""),
+            Code::UnresolvedReference,
+        ),
+        (
+            base.replace("KEY: 1 MEMBER: 2", "KEY: 0 MEMBER: 2"),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace("MEMBER: 2", "MEMBER: 9"),
+            Code::UnresolvedReference,
+        ),
+        (
+            base.replace(
+                "ROW: { ID: \"legacy\" KEY: 2 ACTION: EMPTY RECEIVE_ONLY: true }",
+                "ROW: { ID: \"legacy\" KEY: 2 ACTION: EMPTY RECEIVE_ONLY: true FRAME: { PREFIX_BITS: 8 } }",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("NAME: \"units\" WIDTH: 8", "NAME: \"units\" WIDTH: 4"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "option (codec.CHOICE) = { TABLE: \"units\" KEY: { REF: \"key\" } };",
+                "option (codec.CHOICE) = { TABLE: \"units\" KEY: { REF: \"key\" } BIT_WIDTH: 4 };",
+            ),
             Code::UnsupportedRequiredConstruct,
         ),
     ];

@@ -14,6 +14,7 @@ use crate::error::{Code, Phase};
 use crate::ir::{
     CheckedIr, CheckedMessage, CheckedNode, ChoiceArm, GuardCondition, InlineChoiceSpec,
     OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, SequenceTail,
+    TableChoiceArm, TableChoiceSpec,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -22,6 +23,20 @@ use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub struct NodeId(pub u32);
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct TableRowSpec {
+    id: String,
+    case: u64,
+    member: Option<u32>,
+    receive_only: bool,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct TableSpec {
+    width: u64,
+    rows: Vec<TableRowSpec>,
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PlanNode {
@@ -57,6 +72,7 @@ pub enum PlanNode {
         ignore_suffix: bool,
     },
     InlineChoice(InlineChoiceSpec),
+    TableChoice(TableChoiceSpec),
     GuardedScalar {
         spec: PrimitiveSpec,
         guard: GuardCondition,
@@ -248,7 +264,6 @@ fn lower_primitive(
     allow_guard: bool,
 ) -> Result<(PrimitiveSpec, Option<u64>), DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
-        || (contract_field.proto3_optional && !allow_guard)
         || contract_field.real_oneof.is_some()
         || contract_field.extendee.is_some()
     {
@@ -721,6 +736,7 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
         } => prefix_bits.checked_add(*region_bits),
         CheckedNode::SpanAssert { .. } | CheckedNode::ScalarSpanAssert { .. } => None,
         CheckedNode::InlineChoice(spec) => Some(spec.arm_width),
+        CheckedNode::TableChoice(_) => None,
         CheckedNode::GuardedScalar { .. } => None,
         CheckedNode::Sequence { children, .. } => {
             let mut total = 0u64;
@@ -738,6 +754,7 @@ fn lower_message_call(
     contract: &SourceContract,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
+    tables: &BTreeMap<String, TableSpec>,
 ) -> Result<CheckedNode, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
         || contract_field.proto3_optional
@@ -887,7 +904,7 @@ fn lower_message_call(
             child.full_name.clone(),
         )
     })?;
-    let body = lower_sequence(artifact, budget, contract, child, child_source)?;
+    let body = lower_sequence(artifact, budget, contract, child, child_source, tables)?;
     let Some(body_bits) = fixed_bits(&body) else {
         return Err(plan_error(
             artifact,
@@ -1215,6 +1232,560 @@ fn lower_scalar_span_body(
     ))
 }
 
+fn collect_uint32(value: &DecodedValue, out: &mut Vec<u64>) -> bool {
+    match value {
+        DecodedValue::Uint32(value) => {
+            out.push(u64::from(*value));
+            true
+        }
+        DecodedValue::List(values) => {
+            for value in values {
+                let DecodedValue::Uint32(value) = value else {
+                    return false;
+                };
+                out.push(u64::from(*value));
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
+fn collect_uint64(value: &DecodedValue, out: &mut Vec<u64>) -> bool {
+    match value {
+        DecodedValue::Uint64(value) => {
+            out.push(*value);
+            true
+        }
+        DecodedValue::List(values) => {
+            for value in values {
+                let DecodedValue::Uint64(value) = value else {
+                    return false;
+                };
+                out.push(*value);
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
+fn parse_table_row(
+    artifact: &str,
+    budget: Budget,
+    value: &DecodedValue,
+    table_name: &str,
+) -> Result<TableRowSpec, DescriptorError> {
+    let DecodedValue::Message { fields, .. } = value else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            format!("profile.SET.{table_name}.ROW"),
+        ));
+    };
+    let mut id = None;
+    let mut keys = Vec::new();
+    let mut member = None;
+    let mut action = 0i32;
+    let mut receive_only = false;
+    for field in fields {
+        match field.name.as_str() {
+            "ID" => match &field.value {
+                DecodedValue::String(value) => id = Some(value.clone()),
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("profile.SET.{table_name}.ROW.ID"),
+                    ));
+                }
+            },
+            "KEY" => {
+                if !collect_uint64(&field.value, &mut keys) {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("profile.SET.{table_name}.ROW.KEY"),
+                    ));
+                }
+            }
+            "MEMBER" => match field.value {
+                DecodedValue::Uint32(value) => member = Some(value),
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("profile.SET.{table_name}.ROW.MEMBER"),
+                    ));
+                }
+            },
+            "ACTION" => match &field.value {
+                DecodedValue::Enum { number, .. } => action = *number,
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("profile.SET.{table_name}.ROW.ACTION"),
+                    ));
+                }
+            },
+            "RECEIVE_ONLY" => match field.value {
+                DecodedValue::Bool(value) => receive_only = value,
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("profile.SET.{table_name}.ROW.RECEIVE_ONLY"),
+                    ));
+                }
+            },
+            other => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("profile.SET.{table_name}.ROW.{other}"),
+                ));
+            }
+        }
+    }
+    let id = id.ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("profile.SET.{table_name}.ROW.ID"),
+        )
+    })?;
+    if id.is_empty() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            format!("profile.SET.{table_name}.ROW.ID"),
+        ));
+    }
+    if keys.len() != 1 {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("profile.SET.{table_name}.ROW.KEY"),
+        ));
+    }
+    let case = keys.pop().expect("one key is present");
+    match action {
+        0 if member.is_none() => {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("profile.SET.{table_name}.ROW.MEMBER"),
+            ));
+        }
+        0 => {}
+        1 if member.is_some() => {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                format!("profile.SET.{table_name}.ROW.MEMBER"),
+            ));
+        }
+        1 => {}
+        _ => {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("profile.SET.{table_name}.ROW.ACTION"),
+            ));
+        }
+    }
+    Ok(TableRowSpec {
+        id,
+        case,
+        member,
+        receive_only,
+    })
+}
+
+fn parse_profile_table(
+    artifact: &str,
+    budget: Budget,
+    value: &DecodedValue,
+    tables: &mut BTreeMap<String, TableSpec>,
+) -> Result<(), DescriptorError> {
+    let DecodedValue::Message { fields, .. } = value else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            "profile.SET".to_string(),
+        ));
+    };
+    let mut name = None;
+    let mut widths = Vec::new();
+    let mut rows = Vec::new();
+    for field in fields {
+        match field.name.as_str() {
+            "NAME" => match &field.value {
+                DecodedValue::String(value) => name = Some(value.clone()),
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        "profile.SET.NAME".to_string(),
+                    ));
+                }
+            },
+            "WIDTH" => {
+                if !collect_uint32(&field.value, &mut widths) {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        "profile.SET.WIDTH".to_string(),
+                    ));
+                }
+            }
+            "ROW" => {
+                let table_name = name.as_deref().unwrap_or("unknown");
+                rows.push(parse_table_row(artifact, budget, &field.value, table_name)?);
+            }
+            other => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("profile.SET.{other}"),
+                ));
+            }
+        }
+    }
+    let name = name.ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            "profile.SET.NAME".to_string(),
+        )
+    })?;
+    if name.is_empty() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            "profile.SET.NAME".to_string(),
+        ));
+    }
+    let width = widths.pop().ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("profile.SET.{name}.WIDTH"),
+        )
+    })?;
+    if width == 0 || width > 64 || !widths.is_empty() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("profile.SET.{name}.WIDTH"),
+        ));
+    }
+    if rows.is_empty() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("profile.SET.{name}.ROW"),
+        ));
+    }
+    let mut ids = Vec::new();
+    let mut keys = Vec::new();
+    for row in &rows {
+        if ids.contains(&row.id) {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                format!("profile.SET.{name}.ROW.ID"),
+            ));
+        }
+        ids.push(row.id.clone());
+        if keys.contains(&row.case) || (width < 64 && row.case >= (1u64 << width)) {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                format!("profile.SET.{name}.ROW.KEY"),
+            ));
+        }
+        keys.push(row.case);
+    }
+    if tables
+        .insert(name.clone(), TableSpec { width, rows })
+        .is_some()
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            format!("profile.SET.{name}.NAME"),
+        ));
+    }
+    Ok(())
+}
+
+fn parse_key_reference(value: &DecodedValue) -> Option<String> {
+    let DecodedValue::Message { fields, .. } = value else {
+        return None;
+    };
+    if fields.len() != 1 || fields[0].name != "REF" {
+        return None;
+    }
+    match &fields[0].value {
+        DecodedValue::String(reference) => Some(reference.clone()),
+        _ => None,
+    }
+}
+
+fn lower_table_arm(
+    artifact: &str,
+    budget: Budget,
+    contract_field: &ContractField,
+    source: &crate::descriptor::FieldDescriptor,
+) -> Result<PrimitiveSpec, DescriptorError> {
+    if contract_field.label != crate::descriptor::Label::Optional
+        || contract_field.proto3_optional
+        || contract_field.real_oneof.is_none()
+        || contract_field.extendee.is_some()
+        || contract_field.type_ref.is_some()
+        || !matches!(contract_field.kind, FieldKind::Uint32 | FieldKind::Uint64)
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    let mut width = None;
+    for option in &source.options.decoded {
+        if option_suffix(&option.extension) != "BITS" {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+        match option.value {
+            DecodedValue::Uint32(value) => width = Some(u64::from(value)),
+            _ => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("{}.BITS", contract_field.full_name),
+                ));
+            }
+        }
+    }
+    let width = width.ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        )
+    })?;
+    if width == 0 || width > 64 {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            contract_field.full_name.clone(),
+        ));
+    }
+    Ok(PrimitiveSpec {
+        field: contract_field.id,
+        name: contract_field.full_name.clone(),
+        width,
+        primitive: PrimitiveType::Unsigned,
+        byte_order: ByteOrder::Big,
+        bit_order: BitOrder::MsbFirst,
+        at_bit: None,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn lower_table_choice(
+    artifact: &str,
+    budget: Budget,
+    contract_message: &ContractMessage,
+    source: &MessageDescriptor,
+    oneof: &crate::descriptor::OneofDescriptor,
+    members: &[usize],
+    tables: &BTreeMap<String, TableSpec>,
+    scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+    table_name: &str,
+    key_reference: &str,
+) -> Result<CheckedNode, DescriptorError> {
+    let Some(table) = tables.get(table_name) else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnresolvedReference,
+            format!("{}.CHOICE.TABLE[{table_name}]", oneof.name),
+        ));
+    };
+    let Some(selector) = scalar_fields.get(key_reference) else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.CHOICE.KEY", oneof.name),
+        ));
+    };
+    if selector.primitive != PrimitiveType::Unsigned || selector.width != table.width {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.CHOICE.KEY", oneof.name),
+        ));
+    }
+    let mut arm_specs: BTreeMap<u32, PrimitiveSpec> = BTreeMap::new();
+    let mut arm_width = None;
+    let mut rows = Vec::new();
+    for row in &table.rows {
+        let spec = if let Some(member) = row.member {
+            if let Some(spec) = arm_specs.get(&member) {
+                Some(spec.clone())
+            } else {
+                let Some(index) = members.iter().copied().find(|index| {
+                    contract_message
+                        .fields
+                        .get(*index)
+                        .and_then(|field| u32::try_from(field.number).ok())
+                        == Some(member)
+                }) else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnresolvedReference,
+                        format!("profile.SET.{table_name}.ROW[{}].MEMBER", row.id),
+                    ));
+                };
+                let contract_field = contract_message.fields.get(index).ok_or_else(|| {
+                    plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        contract_message.full_name.clone(),
+                    )
+                })?;
+                let source_field = source.fields.get(index).ok_or_else(|| {
+                    plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        contract_message.full_name.clone(),
+                    )
+                })?;
+                let spec = lower_table_arm(artifact, budget, contract_field, source_field)?;
+                if let Some(width) = arm_width {
+                    if width != spec.width {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            contract_field.full_name.clone(),
+                        ));
+                    }
+                } else {
+                    arm_width = Some(spec.width);
+                }
+                arm_specs.insert(member, spec.clone());
+                Some(spec)
+            }
+        } else {
+            None
+        };
+        rows.push(TableChoiceArm {
+            case: row.case,
+            row_id: row.id.clone(),
+            spec,
+            receive_only: row.receive_only,
+        });
+    }
+    if arm_specs.len() != members.len() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            oneof.name.clone(),
+        ));
+    }
+    let arm_fields = arm_specs.values().map(|spec| spec.field).collect();
+    Ok(CheckedNode::TableChoice(TableChoiceSpec {
+        selector: selector.field,
+        selector_name: selector.name.clone(),
+        selector_width: selector.width,
+        rows,
+        arm_fields,
+    }))
+}
+
+#[allow(clippy::too_many_arguments)]
 fn lower_inline_choice(
     artifact: &str,
     budget: Budget,
@@ -1222,6 +1793,8 @@ fn lower_inline_choice(
     source: &MessageDescriptor,
     oneof_index: usize,
     members: &[usize],
+    tables: &BTreeMap<String, TableSpec>,
+    scalar_fields: &BTreeMap<String, PrimitiveSpec>,
 ) -> Result<CheckedNode, DescriptorError> {
     let oneof = source.oneofs.get(oneof_index).ok_or_else(|| {
         plan_error(
@@ -1235,6 +1808,9 @@ fn lower_inline_choice(
     let mut bit_width = None;
     let mut bit_offset = 0u64;
     let mut saw_choice = false;
+    let mut table_name = None;
+    let mut key_reference = None;
+    let mut inline_selector = false;
     for option in &oneof.options.decoded {
         if option_suffix(&option.extension) != "CHOICE" {
             return Err(plan_error(
@@ -1261,30 +1837,78 @@ fn lower_inline_choice(
         saw_choice = true;
         for field in fields {
             match field.name.as_str() {
-                "BIT_WIDTH" => match field.value {
-                    DecodedValue::Uint32(value) => bit_width = Some(u64::from(value)),
+                "BIT_WIDTH" => {
+                    inline_selector = true;
+                    match field.value {
+                        DecodedValue::Uint32(value) => bit_width = Some(u64::from(value)),
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::InvalidSource,
+                                format!("{}.CHOICE.BIT_WIDTH", oneof.name),
+                            ));
+                        }
+                    }
+                }
+                "BIT_OFFSET" => {
+                    inline_selector = true;
+                    match field.value {
+                        DecodedValue::Uint32(value) => bit_offset = u64::from(value),
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::InvalidSource,
+                                format!("{}.CHOICE.BIT_OFFSET", oneof.name),
+                            ));
+                        }
+                    }
+                }
+                "TABLE" => match &field.value {
+                    DecodedValue::String(value) => {
+                        if table_name.replace(value.clone()).is_some() {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::InvalidSource,
+                                format!("{}.CHOICE.TABLE", oneof.name),
+                            ));
+                        }
+                    }
                     _ => {
                         return Err(plan_error(
                             artifact,
                             budget,
                             Phase::Lower,
                             Code::InvalidSource,
-                            format!("{}.CHOICE.BIT_WIDTH", oneof.name),
+                            format!("{}.CHOICE.TABLE", oneof.name),
                         ));
                     }
                 },
-                "BIT_OFFSET" => match field.value {
-                    DecodedValue::Uint32(value) => bit_offset = u64::from(value),
-                    _ => {
+                "KEY" => {
+                    let Some(reference) = parse_key_reference(&field.value) else {
                         return Err(plan_error(
                             artifact,
                             budget,
                             Phase::Lower,
-                            Code::InvalidSource,
-                            format!("{}.CHOICE.BIT_OFFSET", oneof.name),
+                            Code::UnsupportedRequiredConstruct,
+                            format!("{}.CHOICE.KEY", oneof.name),
+                        ));
+                    };
+                    if key_reference.replace(reference).is_some() {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            format!("{}.CHOICE.KEY", oneof.name),
                         ));
                     }
-                },
+                }
                 other => {
                     return Err(plan_error(
                         artifact,
@@ -1296,6 +1920,47 @@ fn lower_inline_choice(
                 }
             }
         }
+    }
+    if let Some(table_name) = table_name {
+        if inline_selector || bit_width.is_some() {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                oneof.name.clone(),
+            ));
+        }
+        let Some(key_reference) = key_reference else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                oneof.name.clone(),
+            ));
+        };
+        return lower_table_choice(
+            artifact,
+            budget,
+            contract_message,
+            source,
+            oneof,
+            members,
+            tables,
+            scalar_fields,
+            &table_name,
+            &key_reference,
+        );
+    }
+    if key_reference.is_some() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            oneof.name.clone(),
+        ));
     }
     let bit_width = bit_width.ok_or_else(|| {
         plan_error(
@@ -1645,6 +2310,7 @@ fn lower_sequence(
     contract: &SourceContract,
     contract_message: &ContractMessage,
     source: &MessageDescriptor,
+    tables: &BTreeMap<String, TableSpec>,
 ) -> Result<CheckedNode, DescriptorError> {
     let mut ordered = false;
     for option in &source.options.decoded {
@@ -1734,6 +2400,8 @@ fn lower_sequence(
                 source,
                 oneof,
                 &members,
+                tables,
+                &scalar_fields,
             )?);
             field_index += members.len();
             continue;
@@ -1870,6 +2538,7 @@ fn lower_sequence(
                 contract,
                 contract_field,
                 source_field,
+                tables,
             )?);
             field_index += 1;
             continue;
@@ -2032,6 +2701,7 @@ impl ProfilePlan {
         })?;
         let mut version = None;
         let mut root = None;
+        let mut tables = BTreeMap::new();
         for field in fields {
             match field.name.as_str() {
                 "VERSION" => match &field.value {
@@ -2058,6 +2728,9 @@ impl ProfilePlan {
                         ));
                     }
                 },
+                "SET" => {
+                    parse_profile_table(&artifact, contract.budget, &field.value, &mut tables)?
+                }
                 other => {
                     return Err(plan_error(
                         &artifact,
@@ -2130,6 +2803,7 @@ impl ProfilePlan {
             &contract,
             contract_message,
             source,
+            &tables,
         )?;
         let ir = CheckedIr {
             root: CheckedMessage {
@@ -2244,6 +2918,7 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
         }
         CheckedNode::SpanAssert { .. } | CheckedNode::ScalarSpanAssert { .. } => (2, 0),
         CheckedNode::InlineChoice(spec) => (spec.arms.len() as u64, 0),
+        CheckedNode::TableChoice(spec) => (spec.rows.len() as u64, 0),
         CheckedNode::GuardedScalar { .. } => (2, 0),
         CheckedNode::Sequence {
             children,
@@ -2349,6 +3024,11 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::InlineChoice(spec) => {
             let id = NodeId(nodes.len() as u32);
             nodes.push(PlanNode::InlineChoice(spec.clone()));
+            id
+        }
+        CheckedNode::TableChoice(spec) => {
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::TableChoice(spec.clone()));
             id
         }
         CheckedNode::GuardedScalar { spec, guard } => {

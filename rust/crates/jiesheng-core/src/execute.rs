@@ -126,6 +126,28 @@ fn named_site<'p>(plan: &'p ProfilePlan, name: &'p str, event: u64) -> EventSite
     }
 }
 
+fn ruled_site<'p>(
+    plan: &'p ProfilePlan,
+    name: &'p str,
+    rule: &'p str,
+    event: u64,
+) -> EventSite<'p> {
+    EventSite {
+        owner: plan.identity.root.as_str(),
+        use_site: UseSite {
+            root: plan.identity.root.as_str(),
+            path: name,
+        },
+        path: name,
+        rule: Some(rule),
+        physical_ordinal: None,
+        event_ordinal: Some(event),
+        row: None,
+        test_ordinal: None,
+        phase: Phase::Execute,
+    }
+}
+
 fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'p> {
     match &plan.nodes[node.0 as usize] {
         PlanNode::Primitive(spec) => field_site(plan, spec, event),
@@ -144,6 +166,7 @@ fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'
             .first()
             .map(|arm| field_site(plan, &arm.spec, event))
             .unwrap_or_else(|| root_site(plan, event)),
+        PlanNode::TableChoice(spec) => named_site(plan, &spec.selector_name, event),
         PlanNode::GuardedScalar { spec, .. } => field_site(plan, spec, event),
         PlanNode::Sequence { .. } => root_site(plan, event),
     }
@@ -241,6 +264,11 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             .checked_add(*prefix_bits)?
             .checked_add(body.width),
         PlanNode::InlineChoice(spec) => Some(spec.arm_width),
+        PlanNode::TableChoice(spec) => spec
+            .rows
+            .iter()
+            .filter_map(|row| row.spec.as_ref().map(|arm| arm.width))
+            .max(),
         PlanNode::GuardedScalar { spec, .. } => Some(spec.width),
         PlanNode::Sequence { children, .. } => {
             let mut total = 0u64;
@@ -797,6 +825,75 @@ fn decode_node<'p, 'root>(
             let value = value_from_raw(spec, raw)
                 .ok_or_else(|| fail(call, &site, Code::InternalInvariantViolation, Some(start)))?;
             fields.insert(spec.field, Presence::Present(value));
+            Ok(())
+        }
+        PlanNode::TableChoice(spec) => {
+            let site = named_site(plan, &spec.selector_name, next_event(event));
+            let start = call.cursor_pos();
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let selector = match fields.get(spec.selector) {
+                Some(Presence::Present(Value::UInt { width, value }))
+                    if u64::from(*width) == spec.selector_width =>
+                {
+                    *value
+                }
+                _ => {
+                    return Err(fail(call, &site, Code::InvalidConditionState, Some(start)));
+                }
+            };
+            let mut selected = None;
+            for row in &spec.rows {
+                let row_site =
+                    ruled_site(plan, &spec.selector_name, &row.row_id, next_event(event));
+                if let Err(diagnostic) = call.charge_steps(row_site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                if row.case == selector {
+                    selected = Some(row);
+                    break;
+                }
+            }
+            let Some(row) = selected else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::UnknownWireDiscriminator,
+                    Some(start),
+                ));
+            };
+            let Some(arm) = &row.spec else {
+                return Ok(());
+            };
+            let arm_site = field_site(plan, arm, next_event(event));
+            if let Err(diagnostic) = call.charge_steps(arm_site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let scalar = Scalar {
+                width: arm.width,
+                bytes: arm.byte_order,
+                bits: arm.bit_order,
+            };
+            let raw = match call.read_scalar(frame, arm_site, scalar) {
+                Ok(raw) => raw,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            let value = value_from_raw(arm, raw).ok_or_else(|| {
+                fail(
+                    call,
+                    &arm_site,
+                    Code::InternalInvariantViolation,
+                    Some(start),
+                )
+            })?;
+            fields.insert(arm.field, Presence::Present(value));
             Ok(())
         }
         PlanNode::Sequence { children, tail } => {
@@ -1738,6 +1835,133 @@ fn encode_node<'p, 'root>(
                     return Err(fail(
                         call,
                         &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(start)),
+                    ));
+                }
+            };
+            Ok(())
+        }
+        PlanNode::TableChoice(spec) => {
+            let site = named_site(plan, &spec.selector_name, next_event(event));
+            let start = *offset;
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let selector = match values.get(&spec.selector) {
+                Some(Value::UInt { width, value }) if u64::from(*width) == spec.selector_width => {
+                    *value
+                }
+                _ => {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(BitOffset(start)),
+                    ));
+                }
+            };
+            let inverse_site = ruled_site(plan, &spec.selector_name, "inverse", next_event(event));
+            if let Err(diagnostic) = call.charge_steps(inverse_site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let mut selected = None;
+            for row in &spec.rows {
+                let row_site =
+                    ruled_site(plan, &spec.selector_name, &row.row_id, next_event(event));
+                if let Err(diagnostic) = call.charge_steps(row_site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                if row.case == selector {
+                    selected = Some(row);
+                    break;
+                }
+            }
+            let Some(row) = selected else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::UnknownWireDiscriminator,
+                    Some(BitOffset(start)),
+                ));
+            };
+            if row.receive_only {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(start)),
+                ));
+            }
+            let Some(arm) = &row.spec else {
+                if spec
+                    .arm_fields
+                    .iter()
+                    .any(|field| values.contains_key(field))
+                {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(start)),
+                    ));
+                }
+                return Ok(());
+            };
+            if spec
+                .arm_fields
+                .iter()
+                .any(|field| *field != arm.field && values.contains_key(field))
+            {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(start)),
+                ));
+            }
+            let Some(value) = values.get(&arm.field) else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::MissingRequiredField,
+                    Some(BitOffset(start)),
+                ));
+            };
+            let arm_site = field_site(plan, arm, next_event(event));
+            if let Err(diagnostic) = call.charge_steps(arm_site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let raw = encode_raw(arm, value).ok_or_else(|| {
+                fail(
+                    call,
+                    &arm_site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(start)),
+                )
+            })?;
+            let scalar = Scalar {
+                width: arm.width,
+                bytes: arm.byte_order,
+                bits: arm.bit_order,
+            };
+            if let Err(diagnostic) =
+                call.write_scalar(frame, arm_site, frame.relative(start), scalar, raw)
+            {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            consumed.insert(arm.field);
+            *offset = match start.checked_add(arm.width) {
+                Some(end) => end,
+                None => {
+                    return Err(fail(
+                        call,
+                        &arm_site,
                         Code::ArithmeticOverflow,
                         Some(BitOffset(start)),
                     ));
