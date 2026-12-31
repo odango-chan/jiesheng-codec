@@ -116,7 +116,14 @@ def dispositions(a, nas, records, locate, facts, expressions):
     if not nas:
         assert counts == {"message_id":5}
         return counts
-    print("Guard classes", dict(counts), flush=True)
+    conditional = sum(r[6] == "guarded" and r[3] != "key" for r in records)
+    selectors = sum(r[6] == "guarded" and r[3] == "key" for r in records)
+    guarded = sum(counts[k] for k in ("identity","ack_excluded","update",
+                                     "presence_first","effective_key","selected_block"))
+    assert (conditional,selectors,guarded) == (57,20,77)
+    assert guarded == conditional+selectors
+    assert len(records) == 798+830 == counts["prior"]+counts["wire"]+8+guarded
+    print("Guard classes", dict(counts), "guarded", guarded, flush=True)
     assert counts == dict(prior=1439,wire=104,identity=50,ack_excluded=5,update=5,
                           presence_first=9,effective_key=6,selected_block=2,
                           supplied_presence=2,iphc_end=4,ecs_end=2)

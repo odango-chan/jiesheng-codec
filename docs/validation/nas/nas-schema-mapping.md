@@ -876,7 +876,7 @@ Atomic failure in the selected parser and full compiler, guarded availability, d
 
 **Bidirectional declaration coverage.** The [declaration IR](../../../experiments/poc/phase3/declaration_image.py) records types, real groups, values or calls, repetition, PB options and expanded parameters. Preserve explicit defaults, repeated indices and extension identities in occurrence order. The plan indexes calls and parameters. Recover groups and fields from entries and compare against IR and input. Check 461 types, 1,930 fields, 35 real groups, 833 linked rules and 1,023 direct rule references. Each parameter position is used once. Nine mutations cover both field parameter forms, rule contents and references, guards, reads, IR root, entry and index. See `phase3-NAS-RC1/declaration-plan.json`. This IR represents declaration bindings. Full CoreSyntax evaluation, all recovery exits and a publishable ProfilePlan remain open.
 
-**Guarded reads.** The [directional review](../../../experiments/poc/phase3/directional.py) records 798 non-metadata field reads and 830 discriminator accesses. Of these, 1,439 have structurally earlier sources, 104 use wire type octets and eight retain the deferred decisions. The other 67 follow below. Count each BOTH reference once.
+**Guarded reads.** The [directional review](../../../experiments/poc/phase3/directional.py) records 798 non-metadata field reads and 830 discriminator accesses. Of these, 1,439 have structurally earlier sources, 104 use wire type octets and eight retain the deferred decisions. The remaining 77 comprise 57 condition reads and 20 selector reads. Count each BOTH reference once.
 
 | Source | Count | Activation and unavailable values |
 |---|---:|---|
