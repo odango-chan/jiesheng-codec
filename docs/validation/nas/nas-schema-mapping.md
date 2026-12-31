@@ -927,7 +927,8 @@ Use the [complete NAS fixture](../../design/generic-codec/rust-runtime.md#format
 |---|---|
 | Change the hidden low nibble between two admitted values. Keep the split visible. | Identical public rows under [§26.4](../../design/generic-codec/rust-runtime.md#format-contract), no raw cell or numeric alias. Hide the split too and require a single concealed group. |
 | Delete the last octet of the mandatory ABBA value. | With adequate core budget, truncation at bit 48. No snapshot or dump even if capture would fit. |
-| Keep complete capture but allow only 403 UTF-8 output bytes for the 404-byte dump. | limited with no document. At 404 restore the exact document without decoding again. |
+| Insert the `ng_ksi` header after the high nibble, then hide the low nibble. | Keep octet 3 active. The first hex cell must be `**` before either hidden row is written. The high mask is `0000----`, followed by `----?---` and `-----???`. No copied raw number or leaked label value. |
+| Give the [hierarchical dump](../../design/generic-codec/rust-runtime.md#dump-nas) 591, 592 and 593 output bytes after complete capture. | Only 591 is limited. At 592 and 593 return the exact same 592-byte body. The flat draft's 404 bytes cannot be used for this decision. |
 | Reuse the [bounded QoS recovery](../../design/generic-codec/rust-runtime.md#formatted-output) under its own scope. | Keep first fault 84, evidence end 88 and resume 96 distinct. No rolled-back child or invented value in the gap. Never attach the event to AuthenticationRequest. |
 
 These cases use [the existing obligations](../../verification/formal/formal-verification.md#format-proof). The fixture fixes a display projection, not the complete NAS acceptance domain.

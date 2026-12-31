@@ -7,7 +7,7 @@
 **状态：** 设计基线，待评审  
 **日期：** 2026-12-31
 
-[一次调用](#runtime-flow) · [值模型](#value-model) · [物理表示](#value-storage) · [有序块与借用](#rank-layout) · [私有构造](#builder) · [字节所有权](#payload) · [格式化输出与三种协议示例](#formatted-output) · [展示事件表](#detail-layout) · [生命期与预算](#lifetime) · [冻结前评审](#freeze-review) · [公共接口](#public-api) · [格式 1.0](#format-contract) · [完整示例](#format-examples)
+[一次调用](#runtime-flow) · [值模型](#value-model) · [物理表示](#value-storage) · [有序块与借用](#rank-layout) · [私有构造](#builder) · [字节所有权](#payload) · [格式化输出与三种协议示例](#formatted-output) · [展示事件表](#detail-layout) · [生命期与预算](#lifetime) · [冻结前评审](#freeze-review) · [公共接口](#public-api) · [格式合同](#format-contract) · [分层转储 2.0](#dump-layout) · [完整示例](#format-examples)
 
 ## 1. 角色与生命周期
 
@@ -626,7 +626,7 @@ b 为跳过位图前缀后的第一个数据字，m 为存在向量，最低位�
 
 <a id="format-contract"></a>
 
-## 26. 格式化输出 1.0 · #43 定稿评审
+## 26. 格式化输出 · #43 定稿评审
 
 **待验收候选。** 本轮提交文档结构与排版约定供定稿评审。[第 25 节](#public-api)负责请求、状态与生命期，[第 17 节](#formatted-output)负责证据，[第 22 节](#detail-layout)给出一种存储候选。任何展示文档都不作为 Encode 输入。[完整示例](#format-examples)分别规定一份样例的获准展示范围，不授权发布抓包。
 
@@ -671,22 +671,62 @@ EVENT $ item @0 ignored faultBit=84 evidenceEnd=88 resumeBit=96
 
 **结构树。** 先序遍历，每层缩进两个空格。依次显示标识符或 `[index]`、类别及适用的显式存在性。`->` 表示选中分支或解析目标，`=` 表示叶值，`0x` 表示八位组串，`0b` 表示位串。空字节串止于 `0x`，空列表显示 `[0 items]`，可选缺席行止于 `absent`。`<redacted>` 与 `<unavailable>` 分开。详情在所属行追加 `@ordinal form` 及各角色、可选读数和位区间。汇总区间在角色后加 `+`。独立遮蔽区间与已提交事件在树后单列。即使偏移递减仍保持值顺序。
 
-**转储。** 在八位组边界拆分。每个叶交集依次输出无符号十进制字节偏移和 `>`、两个空格、完整大写十六进制单元或 `**`、两个空格、从最高位开始的八个位置、两个空格、角色、一个空格及路径。共享字节每行重写偏移和十六进制单元。`0` 和 `1` 是获准位，`-` 在本片段之外，`?` 表示片段内被遮蔽的位。部分位获准不能授权整个十六进制单元。多字节 T 或 L 在末行标十进制读数。汇总不重复输出数据行。按空间、字节、首个相交位和稳定行序排列。仅有局部坐标时另起块，标明获准空间标识。
+详细树中纯 V 形式只写一次 V。`@` 前空两格。列表项名称紧跟下标，带引号的枚举标签紧跟数字。各角色间空一格。
 
-纯 V 形式只写一次 V。`@` 前空两格。列表项名称紧跟下标。枚举数字后可跟带引号的标签。各角色间空一格。转储首行为值树根行，可随后声明路径缩写。例如 `@ie0 = initiatingMessage.value.initialUEMessage.protocolIEs[0]` 只替换路径开头完全相符的公开前缀。别名唯一且不递归。此版 NGAP 示例按该规则缩写各可见 `protocolIEs` 下标路径。其他实例可声明自己的固定展示标识。具有获准标签的枚举 V 在末行显示原码及标签。相邻对齐位随所属行定位，不计入类型化值。
+<a id="dump-layout"></a>
 
-**连续遮蔽。** 若范围可公开，所有者及披露决定相同的连续全隐字节合并为一行 `[a,b)>`，取最大对齐区间。此处单位为字节，位列为 `????????`。不得越过公开边界。已公开字段的隐藏内容保留 V 与路径。不透明间隙用 MASK 和最近获准父项。JSON 中独立的 `form` 为 MASK 是出现行结构的唯一例外，只有 `path` 和一个 MASK 片段，无序号，仅表示展示区间。详细树按位列为 `MASK path [start,end)`。若范围也保密，不能显示偏移、区间长度或能反推长度的后续位置。未规定安全投影时拒绝带坐标的视图。
+#### 分层逐位转储 · 2.0 候选
+
+[查看 NAS](#dump-nas) · [对照两组 PFCP](#dump-pfcp) · [跟随 NGAP 选支](#dump-ngap) · [原平铺示例](https://github.com/odango-chan/jiesheng-codec/blob/e3ff71275253345f2cd4ec527427a632d4c3be9e/docs/design/generic-codec/rust-runtime.zh-CN.md#format-examples)
+
+**评审问题。** 顺着报文读一遍，能否同时看清所属实例、实际位和含义？原 NGAP 示例要先展开 `@ie0` 才能区分两处 `criticality`。PFCP 每个头字节都重复组路径。沿用所给样例中的点号提示和独立结构行，每个局部标签前只写两个点，层级每深入一层多缩进两个空格，避免数连续点号。完整路径留在详情 JSON 中供精确定位。无需按协议另设渲染分支。
+
+| 阅读任务 | 平铺路径 | 分层转储 |
+|---|---|---|
+| NAS 字节 3 | 原字节重复三次，缺少显式父行 | 只写一次十六进制。`ng_ksi` 下分列 `tsc` 与三位标识符。 |
+| PFCP 字节 52 与 212 | 从路径下标辨别两处 PDR ID | 两个带下标的组同列对齐，各自展开 T、L、V 和子项。 |
+| NGAP 字节 16 与 17 | 展开别名并辨别两个路径后缀 | 外层长度 46 在 `value` 下，内层长度 45 属于再深一层的 `NAS_PDU`。 |
+
+**左侧证据列。** 使用等宽字体。三个样例从零计的列起点依次为偏移 0、十六进制 6、位掩码 10、角色 20、首层 `..` 26。偏移为右对齐的十进制字节号，宽度 W，后跟 `>`。W 取 3 和当前坐标块最大公开行起点的十进制位数中的较大者。W 增大时，其余列一起右移 W−3。各列之间用两个 ASCII 空格。十六进制宽 2，位掩码宽 8，角色宽 4，左对齐。去除行尾空格。不得用保密范围决定列宽。
+
+**同一字节，多个归属。** 在字节边界拆分。按坐标空间、字节、首个相交位和稳定行序排列。各局部空间先标获准标识。同一字节只在首行显示偏移与十六进制，后续片段的前两列留空，中间允许插入结构行。新字节即使数值相同也必须重写两列。禁止跨空间切换、间隙、遮蔽区间或事件续写。八个位置从最高位开始。`0` 与 `1` 为公开位，`-` 在片段外，`?` 遮蔽片段内的位。PAD 只记对齐，不改变类型化值。
+
+**右侧解释列。** 第一行写根名和类别，中间两个空格。根深度为 0。深度 d ≥ 1 时，标记 `..` 始于第 `26 + (W−3) + 2(d−1)` 列。节点头依次写局部名、两个空格及公开形式或类别，有 TLV 或 LV 时优先显示外框。列表头写列表名及 SEQUENCE OF。元素以逻辑 `[index]` 和类型名开头。后续同级元素若从新字节开始，之前留一个空行。依据已提交的真实父链逐层进入。同层或更浅的标签结束此前的同级作用域。不得由值相同或偏移相邻猜测父子关系。
+
+**标签与证据。** 左栏留空的结构头不消费位。已选分支可借用选择器所在行显示，如 NGAP 字节 0。对应位仍只归选择器。OPEN 目标不代表再次解码。每条物理行都标角色，多字节片段只在末行解释。T 和 L 分别用 `type` 和 `length`，长度带单位。带外框标量在框内用 `value`。直接叶写作 `name = value`，枚举标签获准时加引号附于数值后。只展示合同内有界且获准的解释。外层汇总 V 不重复覆盖后代。
+
+**中断与恢复层次。** 不连续片段保持线序。按出现身份的最长公共前缀退栈，重新展开所需可见祖先。再次打开的结构头加 `[continued]`，不增加核心出现次数或费用。物理序号与逻辑下标分离。两者不同时，若获准则在下标后标实际物理序号。例如 `[1] @2` 表示第二个保留项来自第三次物理出现。跳过项不虚构逻辑下标。按第 26.2 节将获准事件关联到真实父项与使用点。若必要区别须保密，合并保护范围或拒绝视图，不能把保留子项改挂到其他父项。
+
+**连续遮蔽。** 对所有者与披露决定相同的连续全隐字节，取最大对齐区间，显示偏移 a、`**`、`????????` 和 `<redacted> [a,b)`，单位为字节。隐藏值标 V，不透明间隙在最近获准父项下标 MASK。不得跨越公开边界。JSON 的独立 MASK 行含 `path`、`form` 与一个 MASK 片段，无序号。详情树按位列为 `MASK path [start,end)`。若范围保密，隐藏偏移、区间长度和可反推范围的后续位置。未规定安全投影时拒绝带坐标的视图。
+
+**读者要做的判断。** 旧版摘录把两处长度附在以下路径后，要先查前文对 `@ie0` 的定义。
+
+```text
+16>  2E  00101110  L @ie0.value = 46
+17>  2D  00101101  L @ie0.value.NAS_PDU = 45
+```
+
+[新版 NGAP 转储](#dump-ngap)先列 OPEN 容器再给它的长度，进入 OCTETS 子项后再标子项长度。于是 46 包括一个长度字节及 45 个内容字节。PFCP 的字节 221 属于第 [1] 组的 `pdrId`，尽管该子项在组内的物理序号为 0。NAS 高低半字节之间的结构行不消耗新字节。可用这三个问题对照评审，尚未做用户阅读计时实验。
+
+| 样例 | 行数，平铺 → 分层 | UTF-8 字节，平铺 → 分层 | 最长行列数，平铺 → 分层 |
+|---|---:|---:|---:|
+| NAS | 11 → 13 | 404 → 592 | 51 → 65 |
+| PFCP | 26 → 32 | 1007 → 1194 | 45 → 52 |
+| NGAP | 15 → 20 | 636 → 925 | 62 → 62 |
+
+三份 ASCII 样例合计从 2047 增至 2711 字节，含 PFCP 的分隔空行。新增的 664 字节用于展示层次及明确读数。不能由此推断生产内存界或加速效果。选定排版超过限额时返回 `limited`，不交付文档。禁止回退平铺、删缩进、省标签或截断层次。活动祖先栈、公开行起点的列宽预检及输出的每个空格都在 Decode 之外单独计费。新坐标块或重新开始的上下文须先明确所属父项和字节，再允许续行。
 
 ### 26.4 先裁决披露，再排版
 
 策略绑定快照，请求只能收窄。存在性、名称、值、判别量、顺序、次数、范围、诊断和原始位分别授权。未授权即隐藏。沿别名、标签、计数、已选分支、父区间、校验值及内嵌坐标追踪依赖，直到没有新的可见事实变得不安全。汇总不能扩张子项权限。移除不安全事实，或将外层结构合并为一个固定标记。无法安全交付约定形状时，仅返回通用 ViewError，不交付文档或敏感原因。
 
-以第 27.1 节的字节 3 为例，隐藏低半字节时，同时隐藏 `tsc`、标识符、组合数值标签和整个十六进制单元。若分界本身可公开，允许以下三行。否则把隐藏的半字节合为一个遮蔽区。解释文字、事件文本、汇总载荷和缓存文档均执行同一规则。复用缓存须匹配快照、视图、版本与实际权限，重新核对限额。
+以第 27.1 节的字节 3 为例，隐藏低半字节时，同时隐藏 `tsc`、标识符、组合数值标签和整个十六进制单元。若分界本身可公开，允许以下三条位行及一个结构头。否则把隐藏的半字节合为一个遮蔽区。解释文字、事件文本、汇总载荷和缓存文档均执行同一规则。复用缓存须匹配快照、视图、版本与实际权限，重新核对限额。
 
 ```text
-3>  **  0000----  V spare_half_octet_2
-3>  **  ----?---  V ng_ksi.tsc
-3>  **  -----???  V ng_ksi.nas_key_set_identifier
+  3>  **  0000----  V     ..spare_half_octet_2 = 0
+                          ..ng_ksi  SEQUENCE
+          ----?---  V       ..tsc = <redacted>
+          -----???  V       ..nas_key_set_identifier = <redacted>
 ```
 
 叶值的脱敏状态遮蔽 V。其 L、T 和范围须分别裁决，若可推出保密值也要隐藏。脱敏后的完整文档仅相对于获准投影完整。未采到可选证据、已出现的空内容、被遮蔽的内容互不等同。格式化器不能限制已经获准访问 X 或 PB 的调用方。需检查公开状态、输出长度及文字是否泄露。耗时与宿主层面的渠道另行评估，不据此声称恒定时间。
@@ -695,7 +735,7 @@ EVENT $ item @0 ignored faultBit=84 evidenceEnd=88 resumeBit=96
 
 ### 26.5 版本兼容性
 
-结果中按视图种类和 `主版.次版` 精确标识版本。示例目标为 `1.0`。保存文本时另存该二元组。JSON 前不插入元数据行。省略时使用第 25.3 节的绑定默认值。显式版本须精确匹配，否则报 ViewError。不得静默改用相近版本。比较时还要分别固定 Schema、获准投影及策略。
+结果中按视图种类和 `主版.次版` 精确标识版本。两种 JSON 和两种树视图保持 1.0 候选。新转储的缩进、续行和区间语法改变了文本合同，因此单独列为 2.0 候选。原平铺 1.0 草案作为对照。版本号均不表示已发布。请求 1.0 时不得返回 2.0 转储。保存文本时另存该二元组。JSON 前不插入元数据行。省略时使用第 25.3 节的绑定默认值。显式版本须精确匹配，否则报 ViewError。不得静默改用相近版本。比较时还要分别固定 Schema、获准投影及策略。
 
 | 变化 | 裁决 |
 |---|---|
@@ -710,7 +750,7 @@ EVENT $ item @0 ignored faultBit=84 evidenceEnd=88 resumeBit=96
 
 ## 27. 三组展示样例的完整文档
 
-以下 15 个区块分别给出对应视图在 `1.0` 下返回 `complete` 时的全部正文。标题与 Markdown 围栏不属于文档。JSON 缩进便于评审。没有用省略号代替输出。根及获准范围由样例指定。遮蔽区间就是实际展示形式。各区块为人工编写的预期结果，未运行编解码器。用作测试数据前请核对[输入边界](#formatted-output)。
+以下 15 个区块分别给出对应视图（JSON 和树 1.0，转储 2.0）返回 `complete` 时的全部正文。标题与 Markdown 围栏不属于文档。JSON 缩进便于评审。没有用省略号代替输出。根及获准范围由样例指定。遮蔽区间就是实际展示形式。各区块为人工编写的预期结果，未运行编解码器。用作测试数据前请核对[输入边界](#formatted-output)。
 
 [AuthenticationRequest](#format-nas) · [Create PDR](#format-pfcp) · [Initial UE Message](#format-ngap)
 
@@ -823,20 +863,24 @@ AuthenticationRequest SEQUENCE
   eap_message SEQUENCE absent
 ```
 
+<a id="dump-nas"></a>
+
 #### dump
 
 ```text
-AuthenticationRequest SEQUENCE
-0>  7E  01111110  V extended_protocol_discriminator
-1>  00  0000----  V spare_half_octet
-1>  00  ----0000  V security_header_type
-2>  56  01010110  V message_type
-3>  07  0000----  V spare_half_octet_2
-3>  07  ----0---  V ng_ksi.tsc
-3>  07  -----111  V ng_ksi.nas_key_set_identifier
-4>  02  00000010  L abba = 2
-5>  00  00000000  V abba.value
-6>  00  00000000  V abba.value
+AuthenticationRequest  SEQUENCE
+  0>  7E  01111110  V     ..extended_protocol_discriminator = 126
+  1>  00  0000----  V     ..spare_half_octet = 0
+          ----0000  V     ..security_header_type = 0
+  2>  56  01010110  V     ..message_type = 86
+  3>  07  0000----  V     ..spare_half_octet_2 = 0
+                          ..ng_ksi  SEQUENCE
+          ----0---  V       ..tsc = false
+          -----111  V       ..nas_key_set_identifier = 7
+                          ..abba  LV
+  4>  02  00000010  L       ..length = 2 octets
+  5>  00  00000000  V
+  6>  00  00000000  V       ..value = 0x0000
 ```
 
 <a id="format-pfcp"></a>
@@ -938,35 +982,43 @@ MASK createPdr[0] [496,1696)
 MASK createPdr[1] [1776,2984)
 ```
 
+<a id="dump-pfcp"></a>
+
 #### dump
 
 ```text
-SessionEstablishmentRequest SEQUENCE
-0>  21  001-----  V version
-0>  21  ---00001  V flags
-[1,52)>  **  ????????  MASK $
-52>  00  00000000  T createPdr[0]
-53>  01  00000001  T createPdr[0] = 1
-54>  00  00000000  L createPdr[0]
-55>  9C  10011100  L createPdr[0] = 156
-56>  00  00000000  T createPdr[0].pdrId
-57>  38  00111000  T createPdr[0].pdrId = 56
-58>  00  00000000  L createPdr[0].pdrId
-59>  02  00000010  L createPdr[0].pdrId = 2
-60>  00  00000000  V createPdr[0].pdrId
-61>  01  00000001  V createPdr[0].pdrId
-[62,212)>  **  ????????  MASK createPdr[0]
-212>  00  00000000  T createPdr[1]
-213>  01  00000001  T createPdr[1] = 1
-214>  00  00000000  L createPdr[1]
-215>  9D  10011101  L createPdr[1] = 157
-216>  00  00000000  T createPdr[1].pdrId
-217>  38  00111000  T createPdr[1].pdrId = 56
-218>  00  00000000  L createPdr[1].pdrId
-219>  02  00000010  L createPdr[1].pdrId = 2
-220>  00  00000000  V createPdr[1].pdrId
-221>  02  00000010  V createPdr[1].pdrId
-[222,373)>  **  ????????  MASK createPdr[1]
+SessionEstablishmentRequest  SEQUENCE
+  0>  21  001-----  V     ..version = 1
+          ---00001  V     ..flags = 0b00001
+  1>  **  ????????  MASK  ..<redacted> [1,52)
+                          ..createPdr  SEQUENCE OF
+                            ..[0] CreatePDR  TLV
+ 52>  00  00000000  T
+ 53>  01  00000001  T         ..type = 1
+ 54>  00  00000000  L
+ 55>  9C  10011100  L         ..length = 156 octets
+                              ..pdrId  TLV
+ 56>  00  00000000  T
+ 57>  38  00111000  T           ..type = 56
+ 58>  00  00000000  L
+ 59>  02  00000010  L           ..length = 2 octets
+ 60>  00  00000000  V
+ 61>  01  00000001  V           ..value = 1
+ 62>  **  ????????  MASK      ..<redacted> [62,212)
+
+                            ..[1] CreatePDR  TLV
+212>  00  00000000  T
+213>  01  00000001  T         ..type = 1
+214>  00  00000000  L
+215>  9D  10011101  L         ..length = 157 octets
+                              ..pdrId  TLV
+216>  00  00000000  T
+217>  38  00111000  T           ..type = 56
+218>  00  00000000  L
+219>  02  00000010  L           ..length = 2 octets
+220>  00  00000000  V
+221>  02  00000010  V           ..value = 2
+222>  **  ????????  MASK      ..<redacted> [222,373)
 ```
 
 <a id="format-ngap"></a>
@@ -1085,22 +1137,29 @@ NGAP CHOICE -> initiatingMessage  @0 CHOICE V[0,3) PAD[3,8)
 MASK initiatingMessage.value [24,104)
 ```
 
+<a id="dump-ngap"></a>
+
 #### dump
 
 ```text
-NGAP CHOICE -> initiatingMessage
-@ie0 = initiatingMessage.value.initialUEMessage.protocolIEs[0]
-0>  00  000-----  V $
-0>  00  ---00000  PAD $
-1>  0F  00001111  V initiatingMessage.procedureCode
-2>  40  01------  V initiatingMessage.criticality = 1 "ignore"
-2>  40  --000000  PAD initiatingMessage.criticality
-[3,13)>  **  ????????  MASK initiatingMessage.value
-13>  00  00000000  V @ie0.id
-14>  26  00100110  V @ie0.id
-15>  00  00------  V @ie0.criticality = 0 "reject"
-15>  00  --000000  PAD @ie0.criticality
-16>  2E  00101110  L @ie0.value = 46
-17>  2D  00101101  L @ie0.value.NAS_PDU = 45
-[18,63)>  **  ????????  V @ie0.value.NAS_PDU
+NGAP  CHOICE
+  0>  00  000-----  V     ..initiatingMessage  SEQUENCE
+          ---00000  PAD
+  1>  0F  00001111  V       ..procedureCode = 15
+  2>  40  01------  V       ..criticality = 1 "ignore"
+          --000000  PAD
+                            ..value  OPEN
+  3>  **  ????????  MASK      ..<redacted> [3,13)
+                              ..initialUEMessage  SEQUENCE
+                                ..protocolIEs  SEQUENCE OF
+                                  ..[0] IE  SEQUENCE
+ 13>  00  00000000  V
+ 14>  26  00100110  V               ..id = 38
+ 15>  00  00------  V               ..criticality = 0 "reject"
+          --000000  PAD
+                                    ..value  OPEN
+ 16>  2E  00101110  L                 ..length = 46 octets
+                                      ..NAS_PDU  OCTETS
+ 17>  2D  00101101  L                   ..length = 45 octets
+ 18>  **  ????????  V                   ..<redacted> [18,63)
 ```

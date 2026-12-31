@@ -7,7 +7,7 @@
 **Status:** design baseline, pending review  
 **Date:** 2026-12-31
 
-[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output) · [Detail records](#detail-layout) · [Lifetime and budgets](#lifetime) · [Freeze review](#freeze-review) · [Public API](#public-api) · [Format 1.0](#format-contract) · [Complete examples](#format-examples)
+[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output) · [Detail records](#detail-layout) · [Lifetime and budgets](#lifetime) · [Freeze review](#freeze-review) · [Public API](#public-api) · [Formats](#format-contract) · [Dump 2.0](#dump-layout) · [Complete examples](#format-examples)
 
 ## 1. Role and lifecycle
 
@@ -611,7 +611,7 @@ A successfully published snapshot survives subsequent projection failures. Bind 
 
 <a id="format-contract"></a>
 
-## 26. Formatted Output 1.0 · final design review for #43
+## 26. Formatted Output · final design review for #43
 
 **Candidate, pending acceptance.** Fix the document shape and display conventions for review. [§25](#public-api) owns requests, status and lifetime. [§17](#formatted-output) owns the evidence and [§22](#detail-layout) a possible storage layout. None of these documents is an Encode input. The [complete examples](#format-examples) specify one authorized display of each fixture. They do not authorize release of packet captures.
 
@@ -656,22 +656,62 @@ Use UTF-8, LF between lines, no terminal LF, tabs, color codes or trailing space
 
 **Tree.** Use preorder with two spaces per depth. Show identifier or `[index]`, kind and any explicit presence. Use `->` for a selected arm or resolved target, `=` for a leaf, `0x` for octets and `0b` for bits. Empty octets end at `0x`. An empty list displays `[0 items]`. A missing optional ends with `absent`. Use `<redacted>` and `<unavailable>` as distinct markers. Detail appends `@ordinal form` and each role, optional reading and bit range on its owning line. Mark summary ranges with `+` after the role. Put standalone masks and committed events after the tree in separate rows. Keep the value order even if offsets decrease.
 
-**Dump.** Split at octet boundaries. For each leaf intersection print the unsigned decimal octet offset and `>`, two spaces, the full uppercase hex cell or `**`, two spaces, exactly eight positions MSB first, two spaces, role and one space before the path. Repeat the offset and hex cell on every shared row. `0` and `1` are authorized bits, `-` lies outside this piece, `?` conceals a bit inside it. A visible subset cannot authorize the entire hex cell. For a multi-octet T or L put the decimal reading on the last row. Print no duplicate data row for summaries. Sort by space, octet, first intersecting bit and stable row order. If a coordinate remains local, start a separate block with its approved space identifier.
+For the detail tree, print a bare V form just once. Put two spaces before `@`. Show the item name after its index and the quoted enum label after its number. Separate roles by one space.
 
-For a plain V form print V only once. Put two spaces before `@`. Show the item name after its index. Put a quoted enum label after the number. Separate roles by one space. The dump starts with the value tree's root line, followed by any path abbreviations. A declaration such as `@ie0 = initiatingMessage.value.initialUEMessage.protocolIEs[0]` substitutes exactly that public prefix at the start of a path. Aliases are unique and nonrecursive. For this version abbreviate each visible indexed `protocolIEs` path in the NGAP example by the displayed rule. Other profiles can declare their own fixed display identifiers. A V enum with an approved label shows its code and label on its final row. Padding adjacent to a field is aligned by that row but is never part of its typed value.
+<a id="dump-layout"></a>
 
-**Concealed runs.** If extent is public, replace each maximal aligned run of fully hidden octets with the same public owner and disclosure decision by one `[a,b)>` line. The interval is in octets. Its bit cell is `????????`. Do not cross a public boundary. A visible field with hidden content retains role V and its path. For an opaque gap, use role MASK and the nearest approved parent. In JSON a standalone `form` of MASK is the sole exception to the occurrence row shape. It has `path` and one MASK piece, without an ordinal. It represents a display interval only. In the detail tree list it as `MASK path [start,end)` in bits. If even extent is private, do not output offsets, run length or subsequent revealing positions. Deny the coordinate-bearing view unless a safe projection was specified.
+#### Hierarchical dump · 2.0 candidate
+
+[Read NAS](#dump-nas) · [Compare the two PFCP groups](#dump-pfcp) · [Follow the NGAP selection](#dump-ngap) · [Earlier flat examples](https://github.com/odango-chan/jiesheng-codec/blob/e3ff71275253345f2cd4ec527427a632d4c3be9e/docs/design/generic-codec/rust-runtime.md#format-examples)
+
+**Review question.** Can a reader locate the owning instance, the bits and their meaning in one pass? In the earlier NGAP example the reader had to expand `@ie0` to understand two different `criticality` fields. In PFCP the group path repeated on every header octet. We keep the dotted field cues and structural lines of the supplied dumps. Use two visible dots at the start of each local label and two more spaces per level. This avoids counting long runs of dots. Keep full paths in detail JSON for precise lookup. No profile-specific rendering branch is needed.
+
+| Reading task | Flat paths | Indented dump |
+|---|---|---|
+| NAS, octet 3 | Three copies of the raw octet and no explicit parent line | One hex cell. The `ng_ksi` header groups `tsc` and the three-bit identifier below it. |
+| PFCP, octets 52 and 212 | Read a path suffix to distinguish two PDR IDs | Align the two indexed groups. Read T, L and V under the corresponding group and child. |
+| NGAP, octets 16 and 17 | Resolve an alias and distinguish two suffixes | The outer length 46 is under `value`. The inner length 45 belongs to `NAS_PDU` one level deeper. |
+
+**Left columns.** Use a monospaced font. For the three examples the zero-based starts are 0 for the offset field, 6 for hex, 10 for bits, 20 for the role and 26 for the first `..`. Each offset is a right-aligned decimal octet number of width W followed by `>`. W is the larger of 3 and the digits of the largest public row start in that coordinate block. A wider W shifts every later column by W−3. Separate cells by two ASCII spaces. Hex has width 2, bits 8 and role 4, left aligned. Strip trailing spaces. Never use a hidden extent to size a column.
+
+**One byte, several owners.** Split at octet boundaries. Order by coordinate space, octet, first intersecting bit and stable row order. Start each local space with its authorized identifier. On the first row of an octet show its offset and hex cell once. A later part of that same octet leaves both cells blank, even across a structural line. A new octet always repeats both cells, even when equal to the last. No continuation across a space change, gap, masked run or event. The eight positions read MSB first. `0` and `1` are disclosed bits, `-` is outside this piece and `?` conceals a bit inside it. PAD accounts for alignment and never changes a typed value.
+
+**Right column.** Put the root name and kind on the first line, separated by two spaces. The root has depth 0. Put the marker `..` at column `26 + (W−3) + 2(d−1)` for depth d ≥ 1. A node header gives the local name, two spaces and the visible form or kind. Prefer TLV or LV when present. A list header names the list and SEQUENCE OF. Start an element with its logical `[index]` and type name. Put one empty line before a subsequent sibling element starting a new octet. Descend through the actual committed parent chain. Returning to the same or a shallower depth ends prior sibling scopes. Do not infer ancestry from equal values or adjacent offsets.
+
+**Labels and evidence.** A header without wire cells consumes no bits. A selected arm can share the selector row, as on NGAP octet 0. The selector remains the only owner of those bits. An OPEN target does not imply another Decode. Give each physical row its role. Put the local interpretation on the final row of a multi-octet piece. Use `type` and `length` for T and L, including the length unit. A framed scalar uses `value` under its frame. Display a direct leaf as `name = value`, including its quoted enum label when authorized. Show only agreed bounded interpretations. Never repeat an aggregate V over its descendants.
+
+**Interrupted scopes.** Keep physical order for disjoint pieces. Reopen the visible ancestor chain from the longest common prefix of occurrence identities and mark a returning header `[continued]`. A reopened header adds no occurrence or charge to the core. Keep the physical ordinal separate from the logical index. Where the two differ, append the authorized physical ordinal. For example, `[1] @2` means the second retained item came from the third physical occurrence. A skipped occurrence has no invented logical index. Link its authorized event to the actual parent and use as in §26.2. If an essential distinction is secret, collapse the protected scope or deny the view. Never move a surviving child to another parent.
+
+**Concealed runs.** For each maximal aligned run of hidden octets with the same public owner and decision show offset a, `**`, `????????` and `<redacted> [a,b)` in octets. Use V for a hidden value or MASK for an opaque gap under its nearest authorized parent. Do not cross visible boundaries. In JSON a standalone MASK row has `path`, `form` and one MASK piece, without an ordinal. In the detail tree list it as `MASK path [start,end)` in bits. If extent is private, suppress offsets, range length and revealing subsequent positions. Deny the coordinate-bearing view unless a safe projection was specified.
+
+**What changes for a reader?** In the old excerpt the two lengths were attached to the following paths. Understanding `@ie0` required an earlier declaration.
+
+```text
+16>  2E  00101110  L @ie0.value = 46
+17>  2D  00101101  L @ie0.value.NAS_PDU = 45
+```
+
+The [new NGAP dump](#dump-ngap) names the OPEN container before its length and the OCTETS child before its own length. Thus 46 includes one length octet and 45 content octets. In PFCP, the value at octet 221 belongs to `pdrId` in group [1], although that child has physical ordinal 0 within its parent. In NAS the structural line between the high and low nibbles consumes no new octet. Use these three questions for a side-by-side reading review. No user timing study has been run.
+
+| Fixture | Lines, flat → indented | UTF-8 bytes, flat → indented | Longest line in columns, flat → indented |
+|---|---:|---:|---:|
+| NAS | 11 → 13 | 404 → 592 | 51 → 65 |
+| PFCP | 26 → 32 | 1007 → 1194 | 45 → 52 |
+| NGAP | 15 → 20 | 636 → 925 | 62 → 62 |
+
+These ASCII examples total 2047 → 2711 bytes, including the PFCP separator line. The extra 664 bytes buy structure and explicit readings. Do not infer a production memory bound or a speedup. If the selected rendering exceeds its allowance, return `limited` without a document. Do not fall back to flat output, drop indentation, skip labels or cut a scope. Budget the active ancestor stack, width prepass over public row starts and every emitted space separately from Decode. A new coordinate block or context restart must identify its own parent and octet before any continuation.
 
 ### 26.4 Disclosure precedes formatting
 
 Policy is bound to the snapshot. A request can only narrow it. Treat existence, name, value, discriminator, order, repetition count, extent, diagnostics and raw bits as separate permissions. Missing permission hides the fact. Follow dependencies through aliases, labels, counts, selected branches, parent ranges, checksums and embedded coordinates until no more visible facts become unsafe. A summary never widens a child permission. Remove the unsafe fact or collapse the enclosing structure to one fixed marker. If the promised shape cannot safely be delivered, return a generic ViewError without a document or sensitive reason.
 
-For byte 3 of §27.1, hiding the low nibble hides both `tsc` and the identifier, any composite numeric label and the whole hex cell. If the split itself is public the three allowed rows are below. If not, collapse the hidden half to one mask. Apply the same rule to the rendered explanation, event text, aggregate payloads and any cached document. A cache requires identical snapshot, view, version and effective permissions. Recheck limits on reuse.
+For byte 3 of §27.1, hiding the low nibble hides both `tsc` and the identifier, any composite numeric label and the whole hex cell. If the split itself is public the following excerpt shows three bit rows and a structural header. If not, collapse the hidden half to one mask. Apply the same rule to the rendered explanation, event text, aggregate payloads and any cached document. A cache requires identical snapshot, view, version and effective permissions. Recheck limits on reuse.
 
 ```text
-3>  **  0000----  V spare_half_octet_2
-3>  **  ----?---  V ng_ksi.tsc
-3>  **  -----???  V ng_ksi.nas_key_set_identifier
+  3>  **  0000----  V     ..spare_half_octet_2 = 0
+                          ..ng_ksi  SEQUENCE
+          ----?---  V       ..tsc = <redacted>
+          -----???  V       ..nas_key_set_identifier = <redacted>
 ```
 
 The redacted state of a leaf hides V. Its L, T and range need independent disclosure decisions. If they imply a hidden value they cannot be shown. A redacted complete document is complete relative to the permitted projection. Missing optional capture, present empty content and concealed content are different. A formatter cannot restrict a caller already entitled to X or PB. Test the public status, emitted size and text for leaks. Treat timing and host-level channels separately. No constant-time claim follows.
@@ -680,7 +720,7 @@ When a limit or failure could reveal a private fact, deny that entire request cl
 
 ### 26.5 Version compatibility
 
-Use an exact pair of view kind and `major.minor` in the result. The examples target `1.0`. Record the pair alongside saved text. No metadata line precedes JSON. Omission selects the bound default from §25.3. A version request must match exactly or fail with ViewError. Never silently return the nearest version. Compare results only after fixing schema, authorized projection and policy separately.
+Use an exact pair of view kind and `major.minor` in the result. The two JSON and two tree views retain their 1.0 candidates. The new dump is a 2.0 candidate because its indentation, continuation and range syntax change the text contract. The earlier flat 1.0 draft is a comparison baseline. Neither number implies shipment. A request for 1.0 must never receive a 2.0 dump. Record the pair alongside saved text. No metadata line precedes JSON. Omission selects the bound default from §25.3. A version request must match exactly or fail with ViewError. Never silently return the nearest version. Compare results only after fixing schema, authorized projection and policy separately.
 
 | Change | Decision |
 |---|---|
@@ -695,7 +735,7 @@ Use an exact pair of view kind and `major.minor` in the result. The examples tar
 
 ## 27. Complete documents for three display fixtures
 
-Each of the 15 blocks is the entire text returned on `complete` for that view at `1.0`. The headings and Markdown fences are outside the document. JSON indentation is for review. No ellipsis stands for missing output. The root and approved extent belong to the fixture. The masked runs are actual output. The blocks are manually specified expectations, not runtime transcripts. Read [the input boundaries](#formatted-output) before using them as test data.
+Each of the 15 blocks is the entire text returned on `complete` for that view (JSON and trees 1.0, dump 2.0). The headings and Markdown fences are outside the document. JSON indentation is for review. No ellipsis stands for missing output. The root and approved extent belong to the fixture. The masked runs are actual output. The blocks are manually specified expectations, not runtime transcripts. Read [the input boundaries](#formatted-output) before using them as test data.
 
 [AuthenticationRequest](#format-nas) · [Create PDR](#format-pfcp) · [Initial UE Message](#format-ngap)
 
@@ -808,20 +848,24 @@ AuthenticationRequest SEQUENCE
   eap_message SEQUENCE absent
 ```
 
+<a id="dump-nas"></a>
+
 #### dump
 
 ```text
-AuthenticationRequest SEQUENCE
-0>  7E  01111110  V extended_protocol_discriminator
-1>  00  0000----  V spare_half_octet
-1>  00  ----0000  V security_header_type
-2>  56  01010110  V message_type
-3>  07  0000----  V spare_half_octet_2
-3>  07  ----0---  V ng_ksi.tsc
-3>  07  -----111  V ng_ksi.nas_key_set_identifier
-4>  02  00000010  L abba = 2
-5>  00  00000000  V abba.value
-6>  00  00000000  V abba.value
+AuthenticationRequest  SEQUENCE
+  0>  7E  01111110  V     ..extended_protocol_discriminator = 126
+  1>  00  0000----  V     ..spare_half_octet = 0
+          ----0000  V     ..security_header_type = 0
+  2>  56  01010110  V     ..message_type = 86
+  3>  07  0000----  V     ..spare_half_octet_2 = 0
+                          ..ng_ksi  SEQUENCE
+          ----0---  V       ..tsc = false
+          -----111  V       ..nas_key_set_identifier = 7
+                          ..abba  LV
+  4>  02  00000010  L       ..length = 2 octets
+  5>  00  00000000  V
+  6>  00  00000000  V       ..value = 0x0000
 ```
 
 <a id="format-pfcp"></a>
@@ -923,35 +967,43 @@ MASK createPdr[0] [496,1696)
 MASK createPdr[1] [1776,2984)
 ```
 
+<a id="dump-pfcp"></a>
+
 #### dump
 
 ```text
-SessionEstablishmentRequest SEQUENCE
-0>  21  001-----  V version
-0>  21  ---00001  V flags
-[1,52)>  **  ????????  MASK $
-52>  00  00000000  T createPdr[0]
-53>  01  00000001  T createPdr[0] = 1
-54>  00  00000000  L createPdr[0]
-55>  9C  10011100  L createPdr[0] = 156
-56>  00  00000000  T createPdr[0].pdrId
-57>  38  00111000  T createPdr[0].pdrId = 56
-58>  00  00000000  L createPdr[0].pdrId
-59>  02  00000010  L createPdr[0].pdrId = 2
-60>  00  00000000  V createPdr[0].pdrId
-61>  01  00000001  V createPdr[0].pdrId
-[62,212)>  **  ????????  MASK createPdr[0]
-212>  00  00000000  T createPdr[1]
-213>  01  00000001  T createPdr[1] = 1
-214>  00  00000000  L createPdr[1]
-215>  9D  10011101  L createPdr[1] = 157
-216>  00  00000000  T createPdr[1].pdrId
-217>  38  00111000  T createPdr[1].pdrId = 56
-218>  00  00000000  L createPdr[1].pdrId
-219>  02  00000010  L createPdr[1].pdrId = 2
-220>  00  00000000  V createPdr[1].pdrId
-221>  02  00000010  V createPdr[1].pdrId
-[222,373)>  **  ????????  MASK createPdr[1]
+SessionEstablishmentRequest  SEQUENCE
+  0>  21  001-----  V     ..version = 1
+          ---00001  V     ..flags = 0b00001
+  1>  **  ????????  MASK  ..<redacted> [1,52)
+                          ..createPdr  SEQUENCE OF
+                            ..[0] CreatePDR  TLV
+ 52>  00  00000000  T
+ 53>  01  00000001  T         ..type = 1
+ 54>  00  00000000  L
+ 55>  9C  10011100  L         ..length = 156 octets
+                              ..pdrId  TLV
+ 56>  00  00000000  T
+ 57>  38  00111000  T           ..type = 56
+ 58>  00  00000000  L
+ 59>  02  00000010  L           ..length = 2 octets
+ 60>  00  00000000  V
+ 61>  01  00000001  V           ..value = 1
+ 62>  **  ????????  MASK      ..<redacted> [62,212)
+
+                            ..[1] CreatePDR  TLV
+212>  00  00000000  T
+213>  01  00000001  T         ..type = 1
+214>  00  00000000  L
+215>  9D  10011101  L         ..length = 157 octets
+                              ..pdrId  TLV
+216>  00  00000000  T
+217>  38  00111000  T           ..type = 56
+218>  00  00000000  L
+219>  02  00000010  L           ..length = 2 octets
+220>  00  00000000  V
+221>  02  00000010  V           ..value = 2
+222>  **  ????????  MASK      ..<redacted> [222,373)
 ```
 
 <a id="format-ngap"></a>
@@ -1070,22 +1122,29 @@ NGAP CHOICE -> initiatingMessage  @0 CHOICE V[0,3) PAD[3,8)
 MASK initiatingMessage.value [24,104)
 ```
 
+<a id="dump-ngap"></a>
+
 #### dump
 
 ```text
-NGAP CHOICE -> initiatingMessage
-@ie0 = initiatingMessage.value.initialUEMessage.protocolIEs[0]
-0>  00  000-----  V $
-0>  00  ---00000  PAD $
-1>  0F  00001111  V initiatingMessage.procedureCode
-2>  40  01------  V initiatingMessage.criticality = 1 "ignore"
-2>  40  --000000  PAD initiatingMessage.criticality
-[3,13)>  **  ????????  MASK initiatingMessage.value
-13>  00  00000000  V @ie0.id
-14>  26  00100110  V @ie0.id
-15>  00  00------  V @ie0.criticality = 0 "reject"
-15>  00  --000000  PAD @ie0.criticality
-16>  2E  00101110  L @ie0.value = 46
-17>  2D  00101101  L @ie0.value.NAS_PDU = 45
-[18,63)>  **  ????????  V @ie0.value.NAS_PDU
+NGAP  CHOICE
+  0>  00  000-----  V     ..initiatingMessage  SEQUENCE
+          ---00000  PAD
+  1>  0F  00001111  V       ..procedureCode = 15
+  2>  40  01------  V       ..criticality = 1 "ignore"
+          --000000  PAD
+                            ..value  OPEN
+  3>  **  ????????  MASK      ..<redacted> [3,13)
+                              ..initialUEMessage  SEQUENCE
+                                ..protocolIEs  SEQUENCE OF
+                                  ..[0] IE  SEQUENCE
+ 13>  00  00000000  V
+ 14>  26  00100110  V               ..id = 38
+ 15>  00  00------  V               ..criticality = 0 "reject"
+          --000000  PAD
+                                    ..value  OPEN
+ 16>  2E  00101110  L                 ..length = 46 octets
+                                      ..NAS_PDU  OCTETS
+ 17>  2D  00101101  L                   ..length = 45 octets
+ 18>  **  ????????  V                   ..<redacted> [18,63)
 ```

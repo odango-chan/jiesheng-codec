@@ -930,7 +930,8 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 |---|---|
 | 在两个准入值间改变隐藏低半字节，分界公开。 | [第 26.4 节](../../design/generic-codec/rust-runtime.zh-CN.md#format-contract)公开行相同，无原始十六进制单元及数字别名。分界也隐藏时只能显示一个遮蔽组。 |
 | 删去必选 ABBA 值的末字节。 | 核心预算充分时在位 48 截断。即使采集额度充足也无快照及转储。 |
-| 完整采集，404 字节的转储只给 403 个 UTF-8 输出字节。 | limited 且无文档。给足 404 后可取得原文档，不再解码。 |
+| 高半字节后插入 `ng_ksi` 头并隐藏低半字节。 | 当前仍为字节 3。写出两个隐藏行之前，首行十六进制已是 `**`。高位掩码 `0000----` 后接 `----?---`、`-----???`。无重复原码或标签数值泄露。 |
+| 完整采集后给[分层转储](../../design/generic-codec/rust-runtime.zh-CN.md#dump-nas)分别分配 591、592、593 个输出字节。 | 仅 591 报受限。592、593 均交付同一份 592 字节正文。不得沿用平铺草案的 404 字节裁决。 |
 | 在自身范围内复用[有界 QoS 恢复](../../design/generic-codec/rust-runtime.zh-CN.md#formatted-output)。 | 分开首错 84、证据终点 88 和恢复点 96。间隙无回退子项或虚构值。不能将事件挂到 AuthenticationRequest。 |
 
 沿用[已有义务](../../verification/formal/formal-verification.zh-CN.md#format-proof)。样例只固定展示投影，不确定完整 NAS 准入域。

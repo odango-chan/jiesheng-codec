@@ -114,6 +114,8 @@ The [public API proposal](rust-runtime.md#public-api) returns one immutable snap
 
 The [format review](rust-runtime.md#format-contract) separates value order from physical occurrence order. The five views share a disclosure decision. [NAS, PFCP and NGAP examples](rust-runtime.md#format-examples) exercise the output contract without extending the admitted protocol scope.
 
+The [hierarchical dump](rust-runtime.md#dump-layout) takes physical order from committed evidence and local labels from the visible ancestor chain. Never infer the parent from indentation when decoding. Detail JSON keeps the full path.
+
 **Scheduling · 2026-12-31.** Under #9 and #43 the Runtime architecture, Value Model and presentation design may proceed during #7. #8 keeps its own prerequisites. Close #9 only after Phases 1–4 and reconciliation with both protocol reviews. The whole-design gate in §12 remains in force.
 
 ## 5. Source description and execution plan
