@@ -1,0 +1,56 @@
+\section{Deriving generic structure from 5GS NAS messages}
+
+\subsection{A table row is not yet a type}
+A NAS table row says several different things at once: whether a field is mandatory in the message, whether the wire carries an IEI, which V/T/L combination the value uses, what the length bound is, and whether a condition applies to sending or receiving. Packing all of them into one Protobuf scalar loses at least one item immediately. A \texttt{uint32} stores a number but not a wire width. \texttt{optional} records whether the caller supplied a value but says nothing about wire bytes. A field number addresses a PB member; it is not a NAS IEI.
+
+The first question is therefore whether a protocol fact can be written so that the language can check, compose and interpret it independently. If so, is it a fact about value domain, use position, byte ownership or composition?
+
+\subsection{Four kinds of facts}
+\textbf{Value domain.} The acceptable values of a field are restricted jointly by the PB host, the logical domain and the wire capacity. Eight value domains (BOOLEAN, INTEGER, ENUMERATED, BIT STRING, OCTET STRING, SEQUENCE, SEQUENCE OF, CHOICE) preserve different observable structure instead of collapsing to a generic byte string. An unsigned integer ranges over $[0,2^w-1]$; a signed interpretation checks before two's complement; a bit string keeps its logical length and zero unused low bits. Constraints are declared on the definition and intersected at a use. No last-wins rule is allowed.
+
+\textbf{Use position.} One type can occur at many message sites with different framing, presence, bounds and conditions. A declaration records the protocol class with \texttt{M}, \texttt{C}, \texttt{O} or \texttt{COMPONENT}, and the use facts with \texttt{format}, \texttt{iei}, \texttt{FRAME}, \texttt{WHEN} and so on. These are facts about the use, not a silent rewrite of the type. A field number identifies a PB slot. The real selection key combines type, format, direction and namespace. Direction is a static use-site fact; it cannot be inferred from calling Decode rather than Encode.
+
+\textbf{Byte ownership.} T supplies only the tag, V only the content, TV both. LV prefixes content with one length octet; TLV adds a tag; LV\_E and TLV\_E use two network-order octets. These are not new core value domains. They are NAS-library parameters that combine the same primitive access, order, exact boundary and tag selection. A shared half-octet has one acquirer. A tag or length prefix has one advancer. Without an explicit \texttt{FRAME}, a child must have a fixed width, be self-delimiting, or own a unique bounded remainder.
+
+\textbf{Composition.} SEQUENCE continues the cursor in declaration order. CHOICE selects one arm, and that arm's directional read or write semantics ensure the shared span is not consumed twice. SEQUENCE OF repeats under a finite count, terminator or bounded region and retains physical occurrence indices. The returned cursor is the anchor for the next position; no separate Placement node is needed. Fields that share one physical unit use explicit \texttt{LAYOUT} to partition one atomic access into disjoint bit ranges.
+
+\begin{figure}[htbp]\centering
+\input{shared/figures/mapping.tex}
+\caption{Mapping protocol structure to abstract semantics. Facts are first separated into value domain, use position and ownership, then enter executable constructors. This is not automatic translation of a table row into an encoder.}\label{fig:mapping}
+\end{figure}
+
+\subsection{One table, converted step by step}
+Take the four adjacent \texttt{AuthenticationRequest} fields in the frozen language document as the running instance.\begin{JSCode}[title={NAS table rows bound to use positions (excerpt)}]
+Abba abba = 7 [(M) = {format: LV}];
+optional AuthenticationParameterRand authentication_parameter_rand
+  = 8 [(O) = {iei: 0x21 format: TV}];
+optional AuthenticationParameterAutn authentication_parameter_autn
+  = 9 [(O) = {iei: 0x20 format: TLV}];
+optional EapMessage eap_message
+  = 10 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
+\end{JSCode}
+Read the four rows in order. \textbf{First, value.} ABBA is a structured value, RAND is 16 octets, AUTN is another structured value, and EAP is an octet string. PB numbers 7--10 address slots. \textbf{Second, use position.} ABBA is mandatory in the message content and uses LV. RAND is optional at the site identified by IEI 0x21 and TV. AUTN is optional at IEI 0x20 and TLV. EAP is optional at IEI 0x78, TLV\_E and the site's 1500-octet bound. \textbf{Third, ownership.} The LV length octet is derived from the content. TV's tag and value belong to one read. TLV places a length after the tag and before the content. TLV\_E uses two length octets. \textbf{Fourth, composition.} SEQUENCE supplies the order. Optional fields check their tag first and advance nothing on a miss. A length bound confines every child action to the current region. A failed address never retries another candidate.
+
+The most common mistake is to treat \texttt{optional} as optional on the wire. Whether a receiver sees the field is decided by tags, format and actual bytes. PB presence answers whether the caller supplied a value. For a required \texttt{O} field with an IEI, missing, explicit zero and empty must be handled separately on send: a RAND value cannot be called absent because it ``looks like zero,'' and a zero-length ABBA LV is present empty content, not an absent field. This distinction becomes D05 in Chapter 7.
+
+\subsection{From table to support scope: what the numbers establish}
+Using the \issue{39}{\#39} acceptance merged at \texttt{a3561bf5} and the current owner documents, the NAS scope has 58 messages (37 5GMM, one security-protected wrapper, 20 5GSM), 177 structurally complete IE definitions, 224 nested structures and two auxiliary types, 461 type owners in total; 1,930 declaration fields, 669 message-content rows and 427 IE occurrences; 833 Registry v8 rules, 5,955 field paths and 2,148 source--rule pairs. The source workbook has 54 numbered worksheets and 6,508 non-empty cells.
+
+Each number has an explicit denominator and revision. Source verification reports \texttt{PASS=10017}, \texttt{FAIL=0}, \texttt{SKIP=73}, \texttt{PARTIAL=0}: 10,017 of 10,090 records pass (99.28\%), or 100\% excluding the 73 skips. Of 670 root fields, 669 are table rows; the exception is the receive-only unknown container. After the \#39 corrections, 721 of 833 rule payloads remain byte-identical. The other 112 are 49 structural changes, four summary corrections and 59 edition-only changes. The final scope reports 18,075 structural traces and 192,264 refusal thresholds. They support only their stated projections.
+
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{What these numbers support}&Structural coverage, path identity, rule relations, restricted mapping and representative plan witnesses at a pinned snapshot\\
+\JSth{What they do not support}&Full ASN.1/NAS message carriage, all-path correctness of a send/receive runtime, procedure permission, peer interoperability or protocol conformance\\
+\JSth{Gaps not to erase}&Three source INCOMPLETE rules, 258 SEMANTIC\_ONLY conditions, 115 delegated-structure rules, 113 DELEGATED boundaries and two INCOMPLETE ones
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection{From four facts to six structural forms}
+The final CoreSyntax keeps six PlanNode forms: primitive access C1, sequence C2, bounded region C3, choice C4, repeat C6 and external delegate C10. They classify observable actions rather than protocol names. C2 orders siblings and exit checks. C3 establishes a checked local ceiling. C4 uses a typed key to select a branch, an empty result or a rejection. C6 repeats under a finite termination basis. C10 is retained only for a real external effect, after binding interface, measurement, errors and resources. C8's nested message edge remains a typed edge with imports and exports. C9 opaque bytes move into C1. C11 entry dispatch moves into C4.
+
+One consequence is that the language has no positioned selector or standalone Placement node. The predecessor's returned cursor gives the position. C3 and a child's exact return give the region's start and end. A mask plus \texttt{LAYOUT} gives access to a shared bit unit. Chapter 5 reconstructs this decision as D03, including why the more radical proposal to remove every explicit layout was not adopted.
+
+\subsection{What cannot be derived from a NAS table}
+Table rows justify structure, format, position and bounds. They do not justify service-procedure state, timers, a security context or a UE's final association. Those conditions have Registry identities, but they are not wire dependencies of the Codec. They remain SEMANTIC\_ONLY metadata and cannot select a Decode or Encode branch. A higher layer decides whether to call the Codec. This is the subject of D04 in Chapter 6 and the boundary of the claim that the public Codec needs no Context.
+
+Likewise, mapping a table row to a plan does not prove that a real toolchain executes it correctly. Current acceptance covers the Schema package, structural mapping and restricted plan witnesses. Actual Load/Decode/Encode, Rust implementation and Python delivery belong to A5--A8 and remain open or deferred. This edition separates the explainability of a design from the correctness of an implementation; a complete argument for the former does not impersonate the latter.

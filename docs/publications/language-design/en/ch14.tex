@@ -1,0 +1,42 @@
+\section{Conclusion: established, unproved and reopening conditions}
+
+\subsection{The common structure of twelve choices}
+The twelve decisions do not answer ``which spelling is shortest.'' They answer ``who owns which fact, when is it knowable, and what survives failure.'' Composition needs one typed selection and one advancing owner. Byte ownership needs the returned cursor and explicit shared units. Context leaves procedure applicability above the API. Presence separates absence from explicit zero. The shared Selector puts direction and scope into the key. Length and count derive from independent premises. Conditions and recovery occur only at declared sites. Decode and Encode are separate relations. Authoring brevity does not become a freeze threshold. Acceptance is layered by evidence type. Edition 2023 changes only the carrier of the isolated example. Table~\ref{tab:decision-summary} summarizes the results; full candidates and counterexamples are in the chapters and Appendix A.
+
+\begin{table}[htbp]
+\centering\small\JStable
+\caption{Twelve decisions and their decisive observations}\label{tab:decision-summary}
+\begin{tabularx}{\linewidth}{P{7mm}P{31mm}X}
+\hline
+\JSth{ID}&\JSth{Question}&\JSth{Decisive observation, ruling and limit}\\
+\hline
+D01&ASN.1 borrowing&A generic ASN.1 encoding cannot decide NAS tags and lengths; borrow the type, constraint, object-set and parameterization subset, not BER/PER.\\
+D02&Composition&Two readers of shared octet \texttt{A3} consume it twice; one key and one advancing owner, with order and repetition sharing the cursor contract.\\
+D03&Placement&An uncounted list plus suffix admits two cuts; returned cursor replaces Placement, and \texttt{LAYOUT} serves only shared physical units.\\
+D04&Public Context&Executable conditions use internal sources; semantic-only conditions remain metadata; the public Codec takes no caller protocol Context.\\
+D05&Presence&Implicit zero equals missing; Presence is independent, and a PB wrapper is explicit only where observable.\\
+D06&Shared Selector&Direction-dependent ePCO 0x7B/0x0023/0x0024 and object-set scope show that a key cannot be only a number; one C4 with direction and namespace in the key.\\
+D07&Length/\allowbreak Count/\allowbreak Boundary&The QoS suffix shows a parent edge is not a list endpoint; \texttt{FRAME}/\texttt{DERIVE}/\texttt{COUNT} derive from independent premises.\\
+D08&Conditions, repetition, recovery, delegation&P07's empty list is locally legal and site-illegal; frame, classify, roll back locally, never retry.\\
+D09&Decode/Encode&PFCP's empty item and four-byte zero differ by direction; two separate relations, conditional round-trip only on a compatible domain.\\
+D10&Authoring brevity&Only eight of 135 exceptions affect diagnostic slots; no character/option count freeze threshold, and authoring work goes to \#34.\\
+D11&Evidence acceptance&Lean Phase 1 is 2/6 reviewed and 4/6 incomplete; 1,486 named results do not close parent obligations; evidence is layered, Lean is optional and A7/A8 are deferred.\\
+D12&Carrier&Of 691 presence pairs A/B distinguish 0 and C distinguishes 691; \#53 decides GO C for the example and as preferred engineering target; production migration on hold; Language V1 unchanged.\\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{What is established}
+First, the language constructs have explicit sources. Eight value domains preserve different value structure. Six structural forms cover order, boundary, choice, repetition, primitive access and external delegation. Libraries bind M/C/O, format, IEI and conditions at the use position.\par
+Second, the key counterexamples are checkable. Double consumption of a shared octet, two cuts of a two-byte list, container end versus list end, absence versus explicit zero, direction-dependent selectors, a site-illegal empty list, two length sources, a single-state round-trip and the exceptions of reconstruction/default schemes all have fixed declarations, inputs or tables.\par
+Third, the scope of evidence is recorded. NAS has 58 messages, 177 IE definitions, 1,930 fields, 669 table rows and 833 rules; 10,017 of 10,090 source records pass with zero FAIL; there are 258 semantic-only conditions, three INCOMPLETE rules and 115 delegated-structure rules. PFCP has only four restricted declarations; NGAP has only an architecture assessment. Neither expands to complete support.\par
+Fourth, the final design is more reliable in a concrete way: it does not choose a branch after reading, does not use a parent container as a list endpoint, does not make unknown false, and does not let a passing test pose as a proof. These are not adjectives for ``more cautious.'' They are differences in a semantic step, identifiable on one input.
+
+\subsection{What is not proved or not decided}
+The unproved and undecided items are equally explicit. Six Lean Phase 1 obligations have started, with 2/6 reviewed and 4/6 still incomplete. The current ledger has A0 as human evidence, A1--A6 still open and A7--A8 still deferred. A language freeze or engineering-design freeze is not production implementation or product delivery. The last fully audited \#55/\#56 snapshot (00108462) of 178 modules, 1,486 named results and 7,441 environment theorem names does not close the remaining parent rows. The QC-04 correction remains in Draft \#38, unaccepted; A4-NAS-003/004/005 are open.\par
+\#44 merged at \texttt{23363551} and is included in the Engineering Design V1 freeze through \#10 B; its storage, lifetime, capture and format estimates are design commitments, not measurements of installed products. \#53 is closed with native Edition 2023 as GO for the isolated NAS example and as preferred engineering target. Production migration, reader, adapter, packages and installed behaviour remain unverified. Complete PFCP belongs to \#47 and complete NGAP/ASN.1/PER to \#48. This edition performed no protocol integration and changed neither \#38, the frozen contract, the NAS Schema nor product code.
+
+\subsection{What would reopen a conclusion}
+A new reproducible semantic counterexample at a pinned revision goes along the responsible chain: a conflict in composition order or selection keys to the semantic contracts; a conflict between length/count/boundary sources to the encoding rules and Profile; a presence or condition problem to the type and semantic contracts; an external effect to the C10 contract; an inexpressible carrier state back to the \#53/\#54 carrier evaluation. The edition can record the counterexample and its smallest input. It cannot invent a contract.\par
+The conditions can be concrete: one complete key in one scope with two different targets; one input in one direction requiring both parent and branch to advance; a count or length that cannot be derived from timely, independent, unique premises; a condition that must decide consumption from undeclared context; a receive rule and send rule giving an inexpressible difference for one expression; an external call that cannot bind resources, errors and transactions at Load. Without such a condition, a language change is not justified merely because a spelling is inelegant, has more options or matches another encoder.\par
+Ultimately, the contribution is not a Schema shorter than every candidate. It puts language constructs back on the facts they must preserve: value distinction, position ownership, failure location and the strength of evidence. As long as these facts stay fixed, a reader can decide whether a new candidate is genuinely better or only hides the problem earlier.

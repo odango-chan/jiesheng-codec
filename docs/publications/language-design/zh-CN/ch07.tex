@@ -1,0 +1,39 @@
+\section{缺失、显式零值与 Presence}
+
+在大多数装配语言里，缺少一个可选字段可以读成它的默认值零。这个简化在编码表上很快，但在 NAS 上会改变语义：UE 没有提供某个能力比特，与它明确不提供该能力，可能对应不同的过程决定；一个长度为零的列表被选择，与整个列表不存在，也不应被同一规则处理。本章把“值是否存在”从“值等于什么”中分出，并说明最终为什么只要求在可观察的位置保留存在性，而不是给每个字段都加包装。
+
+\begin{figure}[htbp]\centering
+\input{shared/figures/presence.tex}
+\caption{Presence 与线上存在性的四种状态。抽象值、物理跨度、投影和失败位置必须分别记录。}\label{fig:presence}
+\end{figure}
+
+\begin{decisioncard}{D05\quad Presence 是独立的值区分，PB 载体只在可观察处显式化}
+\argproblem
+适用域是 PB 值、线上字段、可选/条件分支、重复列表和派生字段。要满足：缺少一个字段与显式零、显式假或空内容得到不同的值；线上的存在性由标签、格式和条件决定；接收方不把“还有字节”当作字段存在；发送方不把调用者没填的值自动补成零。比较的指标是调用者能观察到的值与字节，而不是 PB 生成的 getter 是否方便。
+
+\argcandidates
+\textbf{A. 使用隐式标量默认值，零即缺失。}这是 proto3 的常规写法，生成类简单，比较也直接。它最有吸引力，因为对很多计数器和长度字段，未设置确实等同于零。\textbf{B. 给每个字段都套上显式存在性包装。}每个值都带一个 has 位或 wrapper，所有调用者都必须写全。它看起来最安全，也能区分缺失与零，但会把“线的选择”与“值的结构”混在一起，并使必需字段看起来是可选的；对重复列表，仅有列表本身仍无法表示“已激活的空列表”与“未激活”。\textbf{C. 以 Presence(A)=Absent 或 Present(A) 为值语义；只在可观察位置保留显式载体，线存在性另行判定。}这是 V1 的方向：可选/条件用 C4 的结果映射，需要独立存在时用可选包装或独立标志；DERIVE 的 Checked/OutputOnly 规则区分调用者是否必须提供该值。
+
+\argtrace
+取一个无守卫的隐式标量：线上没有该字段，或者线上有一个值为 0 的字段。候选 A 的 getter 对两者都返回 0；候选 C 返回 Absent 与 Present(0)，并且线上的有无由标签或条件另行决定。\par
+再取一个可重复字段 \texttt{xs}。若它被一个条件臂选中但计数为零，值是一个已激活的空列表；若该臂没有出现，值是 Absent。候选 B 只凭 repeated 容器不能区分两者：空的和没有的元素都得到空序列。候选 C 用同一个 C4 的结果映射保留选中臂；如果无法从外部条件看出激活状态，使用可选包装或独立的布尔标志。\par
+再看派生字段。\texttt{DERIVE} 附在无符号载体上，恰好给出 \texttt{MEASURE\/COUNT\/COMPUTE} 之一；默认是 Checked，除非显式 OutputOnly。Checked 需要显式存在并比较调用者提供的零；OutputOnly 不读取调用者值。若把一个可写的派生字段当隐式标量，旧的非零断言可能残留：收方要观察收到的值，发方要在请求重新计算前清掉旧断言。这个规则保证“调用者没有提供”和“调用者提供了零”不是同一事实。
+
+\argcounter
+最小反例是 \texttt{optional bool eea7 = 17;} 的两种输入：字段缺失，与字段明确为 false。implicit getter 都给出 false。失败发生在“从值读出存在性”这一步，而不是布尔值计算。审计 42 在 FiveGmmCapability 的 72 个、FiveGsNetworkFeatureSupport 的 20 个和 UeSecurityCapability 的 16 个可选布尔槽位上观察到同一问题，合计 108 个位置需要显式保留。另一个最小控制是已激活空列表：候选 B 的 repeated 容器无法区分它和 Absent，最终必须由守卫或独立标志补充。\par
+这些是真实 NAS 表和静态位置计数，不是运行时测试。它们支持“在这些站点必须保留存在性”，不支持“所有可选字段都必须包装”。反过来，若一个字段既不参与条件选择，也没有可观察的缺失/零差异，强制包装只会增加 API 噪音，不产生新语义。
+
+\argcompute
+在线上，发送和接收各有独立的谓词：\texttt{SendWirePresent} 和 \texttt{RecvWirePresent} 返回 Yes、No 或 Unknown。Yes 要求值 Present 并编码子项；No 要求 Absent 并不写位；Unknown 产生带原因的失败，默认假不是 Unknown。解码时，实际 IEI、标签、判别键和帧决定是否存在；一个被识别但被策略排除的出现仍可能消耗字节，只是在投影时不产生值。重复列表在不活跃时要求调用者提供零项；在活跃时即使 SIZE 为零也应用 SIZE 检查。\par
+一个固定场景是 \texttt{SEMANTIC\_ONLY} 的 NAS 存在性关系表：它是协议适用性元数据，基础 Codec 不执行，不能因为元数据显示“允许空”就改变线上的存在性。\#54 的最终隔离示例有 691 对与 proto3 的状态变化、406 个隐式覆盖（198 个头部/备用位、98 个派生、7 个仅接收、103 个支持性字段）；这个数字是载体评估，不是 Language V1 的语义变化。早先的 638/459 是历史版本，最终结果以 691 为准。
+
+\argruling
+采用候选 C。\texttt{Presence(A)} 只取 \texttt{Absent} 或 \texttt{Present(A)}；present zero、present false 和 present empty 都仍是 Present。\texttt{NotYetAvailable} 不是假，缺失依赖也不是假。PB 的未设置隐式标量仍可读取默认值，但生成值和适配器必须保留可观察的存在性；对需要它的字段使用显式可选包装、合成存在性或独立标志。线上的存在性不由 PB \texttt{optional} 自动决定：一个 PB 可选字段不必是线上可选，反之亦然。派生字段默认 Checked；OutputOnly 不读调用者值；隐式断言必须先清除旧值再要求重新计算。\par
+这条规则与 \#54 的 Edition 2023 评估不冲突。Edition 2023 只在隔离示例中改变了 PB 载体能否表达 691 对缺失/显式状态；它不改变语言中 Presence 的定义，也不把 691 个测试提升为生产合同。
+
+\argboundary
+本决策不把 Protobuf 默认值当作协议真值。它不覆盖 protected envelope 内部的未知内容，也不把全部 NAS 可观察性变成每字段包装。没有外部观察者的中间派生值可以 OutputOnly；只有调用者需要写入或比较的位置才要求 Checked。PFCP 的显式零长度项与四字节零值是另一个实例（第 11 章）：同样说明“缺失、空项、零值”必须分开，但不改变本语言规则。NGAP 的 DEFAULT FALSE 省略属于 PER 规则，未来独立处理。
+
+\argreopen
+若出现一个真实条款，要求在同一方向、同一值域和同一已声明包装下区分两种现有形式无法区分的状态，并且这种差异会改变协议结果，则把字段、两种字节、两种期望值和载体限制交给语言与 Profile 责任文档。若差异只来自所选 PB 载体不能表达，按 \#53/\#54 的载体评估处理，不改 Language V1。若只是因为“所有字段都加 optional 更整齐”，属于书写便利性，不是重开条件。
+\end{decisioncard}

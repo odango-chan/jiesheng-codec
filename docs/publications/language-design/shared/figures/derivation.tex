@@ -1,0 +1,20 @@
+\begin{tikzpicture}[x=1mm,y=1mm,font=\sffamily\scriptsize,node distance=6mm]
+  \tikzset{box/.style={draw=jscangdai,line width=.6pt,rounded corners=1.2mm,align=center,
+    text width=28mm,minimum height=11mm,inner sep=1.6mm,text=jscangdai},
+    stop/.style={draw=jszheshi,dashed,line width=.6pt,rounded corners=1.2mm,align=center,
+    text width=27mm,minimum height=9mm,inner sep=1.4mm,text=jschenzhe},
+    arr/.style={-{Stealth[length=2mm]},draw=jssmoke,line width=.65pt},
+    lab/.style={text=jssmoke,font=\sffamily\scriptsize,align=center}}
+  \node[box] (decl) at (18,0) {\JSL{声明事实}{Declared fact}\\ \texttt{FRAME}\ \texttt{DERIVE}\ \texttt{COUNT}};
+  \node[box] (prem) at (53,0) {\JSL{独立、及时、可知的前提}{Independent, timely, available premises}\\ \JSL{前驱位置 / 计数 / 已选分支}{predecessor / count / selected arm}};
+  \node[box] (calc) at (88,0) {\JSL{检查算术}{Checked arithmetic}\\ $b=p-I$, $e=b+L\cdot u$};
+  \node[box] (cut) at (123,0) {\JSL{子区域与延续}{Child region and continuation}\\ $[p,e)\rightarrow$ \JSL{后续字段}{next field}};
+  \draw[arr] (decl) -- (prem);
+  \draw[arr] (prem) -- (calc);
+  \draw[arr] (calc) -- (cut);
+  \node[stop] (rej) at (53,-18) {\JSL{无唯一前提或来源：Load 拒绝}{No unique premise/source: reject at Load}};
+  \node[stop] (fault) at (88,-18) {\JSL{溢出、越界、不整除：访问前失败}{overflow, out of bounds, nondivisible: fail before access}};
+  \draw[arr,dashed] (prem) -- (rej);
+  \draw[arr,dashed] (calc) -- (fault);
+  \node[lab] at (70,-29) {\JSL{编码先测量并核对；解码先限定区域再检查精确返回。测量不能以被断言的字段为依据视作已输入。}{Encode measures and verifies first; Decode bounds the region, then requires exact return. A measurement cannot treat an asserted carrier as already given.}};
+\end{tikzpicture}

@@ -1,0 +1,30 @@
+\begin{tikzpicture}[x=1mm,y=1mm,font=\sffamily\fontsize{6.0}{7.3}\selectfont]
+  \tikzset{layer/.style={draw=jscangdai,line width=.55pt,rounded corners=1.2mm,align=center,
+    text width=23mm,minimum height=10mm,inner sep=1.2mm,text=jscangdai},
+    open/.style={layer,draw=jssmoke,text=jssmoke,dashed},
+    arr/.style={-{Stealth[length=1.8mm]},draw=jssmoke,line width=.55pt},
+    lab/.style={text=jssmoke,font=\sffamily\fontsize{6.0}{7.3}\selectfont,align=center}}
+  \node[layer] (a0) at (14,0) {A0\\ \JSL{来源与需求}{sources and requirements}\\ \JSL{人工证据}{human evidence}};
+  \node[layer] (a1) at (42,0) {A1\\ \JSL{协议要求一致}{protocol requirements}};
+  \node[layer] (a2) at (70,0) {A2\\ \JSL{声明解释}{declaration meaning}};
+  \node[layer] (a3) at (98,0) {A3\\ \JSL{构造语义}{constructor semantics}};
+  \node[layer] (a4) at (42,-21) {A4\\ \JSL{同一 Schema 比较}{same-Schema comparison}};
+  \node[layer] (a5) at (84,-21) {A5\\ \JSL{加载与准入}{load/admission}};
+  \node[layer] (a6) at (42,-42) {A6\\ \JSL{编译与计划}{compilation and plan}};
+  \node[open] (a7) at (42,-63) {A7\\ \JSL{Rust 精化}{Rust refinement}};
+  \node[open] (a8) at (42,-84) {A8\\ \JSL{Python 交付}{Python delivery}};
+  \draw[arr] (a0) -- (a1);
+  \draw[arr] (a1) -- (a4);
+  \draw[arr] (a2) -- (a4);
+  \draw[arr] (a3) -- (a4);
+  \draw[arr] (a2) -- (a5);
+  \draw[arr] (a3) -- (a5);
+  \draw[arr] (a1) -- (a5);
+  \draw[arr,dashed] (a4) -- (a5);
+  \draw[arr] (a4) -- (a6);
+  \draw[arr] (a5) -- (a6);
+  \draw[arr] (a6) -- (a7);
+  \draw[arr] (a7) -- (a8);
+  \node[lab] at (70,-30) {\JSL{A2/A3 的 Lean 第一阶段：2/6 已复审，4/6 未完成}{Lean Phase 1 on A2/A3: 2/6 reviewed, 4/6 incomplete}};
+  \node[lab] at (101,-63) {\JSL{状态：OPEN · A7/A8 DEFERRED}{status: OPEN · A7/A8 DEFERRED}};
+\end{tikzpicture}

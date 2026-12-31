@@ -1,0 +1,146 @@
+\clearpage\section{父容器边界内的 TLV 解码}\label{model}
+\noindent\hd{验证问题}\quad{即使缓冲区后面还有字节，解码器能否保证只读取当前容器？如果最后一项不完整，调用方会不会收到前面已读出的字段？}
+以下 TLV 模型以一个类型字节和一个长度字节为头，允许任意类型、重复项、空值和空序列。它与第 9 节例子中的双字节长度不同。
+\topic{输入与可见状态}
+\begin{JSdefinition}[\JStext{有效区间}{Valid interval}]\label{def:interval}
+设 $b$ 为不可变字节串，$s$ 和 $e$ 为自然数且 $0\le s\le e\le |b|$。父容器占用半开区间 $[s,e)$，内部游标 $x$ 初值为 $s$。切片 $b[i:j]$ 含位置 $i$，不含 $j$。
+\end{JSdefinition}
+外部接口只有两种结果。成功返回有序的字段列表与结束位置 $e$。失败只返回错误与入口位置 $s$。临时列表 $A$ 对调用方不可见。假设内存充足，且所有偏移量都能表示。
+\begin{JSdefinition}[\JStext{线缆表示}{Wire representation}]\label{def:enc}
+记 $\langle n\rangle$ 为数值 $n$ 的单字节表示，$\Vert$ 表示拼接。对于 $0\le t\le255$、$0\le |v|\le255$ 的字段，定义
+\begin{equation}\label{eq:enc}
+ E(t,v)=\langle t\rangle\Vert\langle |v|\rangle\Vert v,\qquad
+ E(A)=\mathop{\Vert}_{i=1}^{|A|} E(t_i,v_i),\qquad E([\,])=\varepsilon .
+\end{equation}
+\end{JSdefinition}
+\topic{先检查头，再取长度}
+每轮先判断 $x=e$，相等就提交。否则，按下列顺序检查。仅当第一行成立时才读取第二行的长度字节，第二行成立后才计算 $q$。
+\begin{equation}\label{eq:guard}
+\begin{aligned}
+r &= e-x,                 & r &\ge 2,\\
+\ell &= b_{x+1},          & \ell &\le r-2,\\
+q &= x+2+\ell,            & v &= b[x+2:q].
+\end{aligned}
+\end{equation}
+\plate{window}{读到 $x$ 时，只有到 $e$ 为止的剩余空间可以用于当前项。图中各区间未按比例绘制。}
+\begin{JSexample}[同一缓冲区里的两个边界]
+设 $s=1$、$x=4$、$e=10$、$|b|=12$。此时 $r=6$，扣除头部，值区最多可读 4 字节。若 $\ell=4$，则 $q=10$，本步恰好读完。若 $\ell=5$，即使缓冲区能容纳，也必须拒绝。
+\end{JSexample}
+\clearpage\JSstatecase
+\noindent 只有 $x=e$ 才能提交。只剩一个字节时，头部检查失败。若长度为零，游标仍向前移动两个字节。实现中先检查剩余空间，再做加法，防止算出终点后才发现整数越界。
+\JSguardcase
+\clearpage
+\topic{第一项成功，第二项失败}
+取输入 \texttt{01 00 02}，父区间为 $[0,3)$。第一项的长度为零，解码后内部游标到达 2。此时还能看到类型 \texttt{02}，但已经没有空间容纳长度字节。
+\JSsamecase
+\noindent\hd{反向检查}\quad 如果把同一缓冲区的结束位置改为 $e=2$，第一项读完便可提交。此时返回的列表包含一个空值字段，游标为 2。末尾的 \texttt{02} 属于外层，由外层决定如何处理。
+\clearpage\subsection*{从局部检查到整体性质}\label{proof}
+先证明单步读取安全且向前推进，再说明循环如何覆盖整个容器。最后单独讨论失败的可见效果。
+\begin{JSlemma}[\JStext{单步边界}{One-step bound}]\label{lem:step}
+若 $s\le x<e$ 且式~\eqref{eq:guard} 的两个检查通过，则本步所有读取都在 $[x,e)$ 内，且 $x+2\le q\le e$。
+\end{JSlemma}
+\begin{JSproof}
+由 $r\ge2$ 得 $x+1<e$，故类型和长度可读。长度是无符号字节，且 $\ell\le r-2$，因此
+\begin{equation}\label{eq:bound}
+ x+2 \le x+2+\ell \le x+2+(e-x-2)=e .
+\end{equation}
+值区 $[x+2,q)$ 落在父区间内。即使 $\ell=0$，游标也至少前进两字节。
+\end{JSproof}
+\begin{JSinvariant}[\JStext{前缀恰好覆盖}{Exact prefix}]\label{inv:cover}
+每轮开始时，临时字段列表按原顺序恰好表示已经消费的前缀。
+\begin{equation}\label{eq:inv}
+ s\le x\le e,\qquad E(A)=b[s:x],\qquad
+ x-s=\sum_{i=1}^{|A|}(2+|v_i|).
+\end{equation}
+\end{JSinvariant}
+\begin{JSproof}
+初始时 $A$ 为空且 $x=s$，空和为零。假设式~\eqref{eq:inv} 成立。记 $A'$ 为本轮追加一项后的列表。由\JSref{引理}{lem:step} 和式~\eqref{eq:enc}，
+\begin{equation}\label{eq:join}
+\begin{aligned}
+ E(A') &= E(A)\Vert E(b_x,b[x+2:q])\\
+       &= b[s:x]\Vert b[x:q] = b[s:q].
+\end{aligned}
+\end{equation}
+游标与总长度都增加 $2+\ell$，故更新后等式仍成立。失败路径不再进入循环。
+\end{JSproof}
+\begin{JStheorem}[\JStext{终止与精确解码}{Termination and exact decoding}]\label{thm:total}
+对任一有效区间，解码必终止。它成功当且仅当存在合法列表 $A$ 使 $E(A)=b[s:e]$。成功时该列表唯一，最终游标为 $e$。
+\end{JStheorem}
+\begin{JSproof}
+\textbf{终止。}取自然数 $e-x$ 为递减量。每次回到循环头至少减少 2，因此成功读取的项数不超过 $\lfloor(e-s)/2\rfloor$。检查失败立即退出。
+
+\textbf{必要性。}提交点满足 $x=e$。将其代入式~\eqref{eq:inv}，得到 $E(A)=b[s:e]$。
+
+\textbf{充分性与唯一性。}对合法列表的项数归纳。空表只编码为空串，任何非空表至少有两个字节。非空时前两个字节唯一给出类型和长度。合法性保证两个检查通过，随后 $\ell$ 个字节唯一给出值，下一项起点只能是 $q$。对余下列表应用归纳假设即可。
+\end{JSproof}
+\par\medskip
+\noindent\hd{\JSL{代入检验}{A concrete check}}\quad
+\JSL{取 \texttt{01 01 7F 02 00}。第一项占三个字节，第二项占两个。式~\eqref{eq:inv} 给出的长度和为 $3+2=5$，递减量依次是 $5,2,0$。两项均合法，所以在位置 5 提交。}{For \texttt{01 01 7F 02 00} the first item occupies three bytes and the second occupies two. In~\eqref{eq:inv} the lengths sum to $3+2=5$. The measure takes values $5,2,0$. Both items are valid, so the list commits at offset 5.}
+\JSdependencycase
+\clearpage
+\topic{用游标图检查不变量}
+例中第一项长 3 字节，第二项长 2 字节。纵线一直指向下一个未读字节。第二项的值为空，但头部仍占两格。第一个字段已读完时，调用者看不到任何部分结果。
+\plate{advance}{从 0 到 3 再到 5。浅绿色仅表示已读入局部列表的区间。}
+\begin{JScorollary}[\JStext{外部字节无关性}{Independence from surrounding bytes}]\label{cor:outside}
+固定 $s,e$。两个有效输入若在 $[s,e)$ 内逐字节相同，则返回的字段或错误及可见游标相同。
+\end{JScorollary}
+\begin{JSproof}
+成功时由\JSref{定理}{thm:total} 的唯一性得到结论。失败时两个输入都没有合法分解，按接口约定返回相同错误和 $s$。
+\end{JSproof}
+\JSprivatecase
+\plate{rollback}{虚线左侧是私有状态，右侧是调用方可见的结果。最后一行表示临时列表已被丢弃。}
+\begin{JSobligation}[\JStext{失败原子性}{Atomic failure}]\label{po:atomic}
+每个失败出口都必须满足可见游标仍为 $s$，并且没有发布临时字段。
+\end{JSobligation}
+\begin{JSproof}
+在本模型中，只有 $x=e$ 执行提交。其余步骤只修改局部变量。头不足和值越界都直接返回错误与 $s$，且不暴露 $A$。如果实现引入外部回调，这一步需要重新证明。
+\end{JSproof}
+\JSlanecase
+\strip{实现注意}{若在每个字段完成时就向外发送通知，丢弃局部列表无法撤回先前的通知。需要原子性的接口应把通知延迟到提交点，或另行定义部分成功的返回契约。}
+\begin{JSproposition}[空序列与空值可区分]
+空列表与只含一个空值字段的列表，编码结果必不相同。
+\end{JSproposition}
+\begin{JSproof}
+由式~\eqref{eq:enc}，前者的长度为 0，后者的长度为 $2+0=2$。字节串长度不同，因此不可能相等。即使类型字节也是零，\texttt{00 00} 仍表示一个字段。
+\end{JSproof}
+\clearpage\subsection*{反例与可复现检验}\label{tests}
+只有切片与父区间重合，才能用切片长度代替父区间长度。固定缓冲区，只改变父区间上界 $e$，就能观察到索引合法却越过父边界的读取。
+\begin{JScounterexample}[\JStext{误用缓冲区末尾}{Using the buffer end}]\label{bad:limit}
+取 $s=0$，$e=3$，输入为 \texttt{01 02 AA BB}。长度声明为 2，父容器内实际只剩 1 字节。若按 $|b|$ 检查，解码器会把容器外的 \texttt{BB} 读入值区。
+\end{JScounterexample}
+\plate{counter}{赭色竖线是父区间终点。最后一个字节虽然可见，却不属于当前值。}
+\topic{从公式核对执行顺序}
+以下函数来自随附的 \texttt{check\_model.py}。变量 $p$ 表示当前 $x$。返回 \texttt{None} 表示本项失败，外层循环负责恢复入口位置。
+\begin{JSCode}[language=Python,emph={step}]{Python\quad / \quad \JStext{单步读取}{Single step}}
+def step(b, p, e):
+    if e - p < 2:
+        return None
+    size = b[p + 1]
+    if size > e - p - 2:
+        return None
+    q = p + 2 + size
+    return (b[p], b[p + 2:q]), q
+\end{JSCode}
+\par\medskip\noindent\begin{minipage}{\linewidth}
+\captionof{table}{边界用例。入口均为零，失败时无可见字段。}\label{tab:cases}
+\begin{JSdata}
+\begin{tabularx}{\linewidth}{lrrY}
+\hline\rowcolor{jssuzhi}\JSth{输入（十六进制）}&\JSth{$e$}&\JSth{返回位置}&\JSth{结果与原因}\\\hline
+\JScell{\texttt{01 00}}&0&0&成功，父区间为空\\\hline
+\JScell{\texttt{01 00}}&2&2&成功，单个空值\\\hline
+\JScell{\texttt{01 01 7F 02 00}}&5&5&成功，两项恰好覆盖\\\hline
+\JScell{\texttt{01 02 AA BB}}&3&0&失败，值越过父边界\\\hline
+\JScell{\texttt{01 00 02}}&3&0&失败，第二项头不完整\\\hline
+\end{tabularx}\end{JSdata}
+\end{minipage}
+\noindent 最后一行尤其值得测试。第一项已经读完，第二项只剩一个标签。如果此时返回第一项，便违反了失败原子性。下一页用独立切分法同时检查返回值和游标。
+\clearpage\subsection*{有限检验的范围与结果}
+
+按字母表 $\{0,1,2\}$ 枚举长度 0 至 7 的全部 $\sum_{k=0}^{7}3^k=3\,280$ 个串。独立判定器枚举切分点，用每段的实际长度核对声明值。每串先单独解码，再加一个前缀字节和三个尾随字节，平移父区间后重试。
+
+按原串计，1,102 个成功，2,178 个失败。两种布局共 6,560 次执行，结果均与判定器一致。成功项重新编码后与原串相同。运行 \texttt{python3 check\_model.py} 可复现。
+
+\plate{experiment}{切分法给出期望结果，执行路径产生实际结果。比较前先统一父区间。}
+\noindent\hd{证据边界}\quad 上述定理针对简化模型。有限枚举没有覆盖完整字节域。实际 NAS 编码变体、资源预算、错误优先级和生产实现的等价性仍需分别论证。
+\plate{counts}{按输入长度统计。深色条表示成功数占本行总数的比例，整条为 100\%。}
+\noindent 长度为 7 的输入有 $3^7=2\,187$ 个，其中 729 个成功。图中长度为 0 的唯一输入是空串，它对应空列表。附录 A 使用另一组输入，两项检验不能相加计算覆盖率。

@@ -1,0 +1,25 @@
+\begin{tikzpicture}[x=1mm,y=1mm,font=\sffamily\fontsize{6.1}{7.5}\selectfont]
+  \tikzset{state/.style={draw=jscangdai,line width=.55pt,rounded corners=1.4mm,align=left,
+    text width=27mm,minimum height=38mm,inner sep=2mm,text=jsmose,anchor=north},
+    absent/.style={state,draw=jssmoke,dashed},
+    present/.style={state,draw=jscangdai,fill=jssuzhi},
+    ignored/.style={state,draw=jszheshi,fill=jssuzhi},
+    fault/.style={state,draw=jschenzhe}}
+  \node[absent] at (16,0) {\textbf{\normalsize\color{jsmose}\JSL{缺席}{Absent}}\\[2mm]
+    \JSL{线上：没有子项，游标不前进}{wire: no child, cursor unchanged}\\[1mm]
+    \JSL{值：Absent}{value: Absent}\\[1mm]
+    \JSL{Encode 要求 Absent；不写出零位}{Encode requires Absent; emits no zero bits}};
+  \node[present] at (50,0) {\textbf{\normalsize\color{jscangdai}\JSL{显式零 / 假 / 空}{Present zero / false / empty}}\\[2mm]
+    \JSL{线上：子项完整存在，哪怕宽度或长度为 0}{wire: the child exists fully, even at zero width or length}\\[1mm]
+    \JSL{值：Present(0)、Present(false) 或 Present(空)}{value: Present(0), Present(false), Present(empty)}\\[1mm]
+    \JSL{Encode 要求 Present；不能当作缺失}{Encode requires Present; cannot treat it as missing}};
+  \node[ignored] at (84,0) {\textbf{\normalsize\color{jschenzhe}\JSL{已消费但被忽略}{Consumed but ignored}}\\[2mm]
+    \JSL{线上：一个完整、有独立边界的出现}{wire: one complete occurrence with an independent boundary}\\[1mm]
+    \JSL{值：不产出；物理秩仍保留}{value: none; physical rank is retained}\\[1mm]
+    \JSL{恢复只按已登记的局部规则}{recovery only under a registered local rule}};
+  \node[fault] at (118,0) {\textbf{\normalsize\color{jschenzhe}\JSL{失败 / 不可知}{Failure / unknown}}\\[2mm]
+    \JSL{线上的界限缺失、依赖未决或选择不完整}{missing wire bound, unresolved dependency or incomplete key}\\[1mm]
+    \JSL{结果：携带位置的失败，不猜测，不回退到另一分支}{result: located fault; no guess, no fallback to another arm}\\[1mm]
+    \JSL{先失败位置与费用保留}{first failure and charges are kept}};
+  \node[font=\sffamily\tiny,text=jssmoke,align=center] at (67,-44) {\JSL{抽象值只记录 Presence；线上“有没有字节”由独立的方向相关判定给出。二者不能互相替代。}{The abstract value records Presence only; whether bytes exist on the wire is an independent directional decision. Neither replaces the other.}};
+\end{tikzpicture}

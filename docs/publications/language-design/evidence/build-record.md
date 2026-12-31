@@ -1,0 +1,49 @@
+# Build record
+
+## 1. Local build (author)
+
+- **Date:** 2026-12-31 (Asia/Shanghai).
+- **Tree:** publication branch `publication/language-design-20261231`, based on `dev` `eb844ace93828a60fc0056adf5e7bd30dcb2baea` (31 Dec 2026).
+- **Command:** `TECTONIC=$HOME/.local/bin/tectonic bash build.sh all` from `docs/publications/language-design/`.
+- **TeX engine:** Tectonic 0.15.0 (XeTeX; xdvipdfmx producer). The template’s own pinned build uses XeLaTeX; the publication branch uses Tectonic for reproducible clean-environment builds and records the substitution here.
+- **Font preparation:** `prepare_fonts.py` verified all 17 font files against `fonts/MANIFEST.md` after downloading the four pinned Source Han subsets (SHA-256 checked).
+- **Python:** font verification with CPython 3.9.6; PPTX built with the bundled CPython 3.12 runtime, `python-pptx` 1.0.2.
+- **Brand sources:** `docs/templates/latex-brand/v1.5` from commit `ca37b3e7852258c8ec4e16432fc5b0bbcca28a77`; `docs/templates/ppt-brand/v0.9` from commit `94f053d1a6b6909e30dd362fc9f92ac35fff4088`.
+- **Outputs:**
+  - `build/main.zh-CN.pdf` — 45 pages; 20 outline entries; embedded subset fonts; searchable key terms.
+  - `build/main.en.pdf` — 50 pages; 20 outline entries; embedded subset fonts; searchable key terms.
+  - `build/overview.zh-CN.pdf` — 1 page; 453.54 × 255.12 pt (16:9); vector; embedded subset fonts.
+  - `slides/overview.zh-CN.pptx` — 1 slide; 23 native shapes; 683 characters of speaker notes; no bitmap pictures.
+- **Validation:** `python3 tools/validate_edition.py` passed all four artifact checks. `python3 tools/check_docs.py` at repository root passed on the updated tree (3,668 local destinations; edition routes and Git object checks). All `ghsrc` paths were checked against the pinned commits (25 unique pairs, 0 invalid).
+- **Layout check:** rendered pages with PyMuPDF 1.26.5 (system Python) and visually inspected cover, TOC, representative decision cards, all six figure pages, appendix tables and the one-page overview. The overview was iterated until all four panels and footer fit inside the 160×90 mm page. The current status-aware build was re-rendered after the dev `eb844ace` refresh.
+
+### Local warnings and dispositions
+
+- LaTeX overfull/underfull boxes were treated as layout review items, not proof of correctness. The table widths were narrowed by 20 pt (factcards) and the glossary columns rebalanced; the remaining warnings are minor and were visually inspected.
+- A first overview draft had clipped panels and an over-height footer. It was rebuilt with smaller fonts, panel heights and footer positioning; the final rendered page was inspected and all content is inside the page box.
+- Initial builds exposed authoring mistakes (unescaped `#` labels, a bilingual subtitle accidentally passed to single-language decision cards, undefined brand colour names, slide nodes not anchored to the page). All were corrected in committed sources and rebuilt; they are not part of the delivered claims.
+
+## 2. Clean-environment GitHub Actions build
+
+The workflow is `.github/workflows/language-design-edition.yml`. It downloads Tectonic 0.15.0 for Linux, prepares the pinned fonts, builds both PDFs and the overview, generates the PPTX, runs `tools/validate_edition.py`, writes a tool summary and uploads the artifacts.
+
+- **Workflow run:** to be filled after the Draft PR is opened and the run finishes (see PR checks / `evidence/ci-run.md`).
+- **Artifact name:** `language-design-edition`.
+- **Lint/reference checks:** `python3 tools/check_docs.py` is run locally; the clean workflow can be extended to run it if the repository’s object checks are needed.
+
+## 3. Reproduce
+
+```sh
+cd docs/publications/language-design
+TECTONIC=/path/to/tectonic bash build.sh all
+python3 slides/build_overview.py
+python3 tools/validate_edition.py
+```
+
+The ignored `build/` directory is recreated by `build.sh`. Final review copies are placed in `dist/` only after validation. `dist/` artifacts are not evidence of acceptance.
+
+## 4. What this record does not establish
+
+- It does not establish protocol conformance, full PFCP/NGAP support, production implementation, Rust refinement or Python delivery.
+- It does not close the remaining Lean obligations; at the cited last fully audited snapshot Phase 1 is 2/6 reviewed and 4/6 incomplete.
+- It does not replace independent technical review, human Owner review, publication approval or merge.

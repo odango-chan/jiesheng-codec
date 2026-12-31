@@ -1,0 +1,35 @@
+\newcommand{\JSstatecase}{%
+\topic{\JSL{决定提交的状态}{The commit decision}}
+\JSL{每次回到循环入口，都重新计算式~\eqref{eq:guard} 的 $r$。图中的双框是终态。只有暂存成功才回到入口，头部不完整和值越界都会终止本次解码。}{Recompute $r$ in~\eqref{eq:guard} at every loop entry. Double frames mark terminal states. A staged item returns to the loop head. A short header or an overlong value ends the call.}
+\plate{states}{\JSL{各出口条件在本状态内互斥。进入头部检查时已经知道 $r>0$。}{Guards at each state are mutually exclusive. The header check is reached only for $r>0$.}}
+}
+\newcommand{\JSguardcase}{%
+\par\medskip
+\noindent\hd{\JSL{回边为什么落在游标检查上}{Why the loop returns to the cursor test}}\quad
+\JSL{若把回边直接接到头部检查，正好读完的输入会以 $r=0$ 进入该检查并被误拒。最小反例是区间 $[0,2)$ 内的一项 \texttt{01 00}。}{A direct jump to the header check would reject a complete input with $r=0$. The smallest counterexample after a successful read is \texttt{01 00} in $[0,2)$.}
+}
+\newcommand{\JSsamecase}{%
+\plate{alternative}{\JSL{先完成同一次读取，再按 $e$ 选择一个分支。两条返回路径互斥。}{The first read is common. Only one of the two return paths is taken.}}
+\plate{windows}{\JSL{竖线是父区间右端点。上排的 \texttt{02} 在区间之外，下排必须处理它。}{The vertical rule marks the parent end. Only the lower case must process \texttt{02}.}}
+}
+\newcommand{\JSdependencycase}{%
+\clearpage
+\topic{\JSL{把定理的前提逐一拆开}{Tracing the premises of the theorem}}
+\JSL{从\JSref{定理}{thm:total} 向上追溯，三条入边分别给出终止性、已读前缀的正确性和合法输入的完备性。图中省略了\JSref{定义}{def:interval} 的公共前提和空列表基例。}{Read upward from \JSref{Theorem}{thm:total}. Its three incoming edges account for termination, correctness of the consumed prefix and acceptance of every legal input. The diagram assumes \JSref{Definition}{def:interval} and the empty base case.}
+\plate{premises}{\JSL{箭头由前提指向结论。$\ell$ 取自头部，$q$ 由式~\eqref{eq:guard} 唯一确定。}{Arrows point to the claim being supported. The header fixes $\ell$, so~\eqref{eq:guard} fixes $q$.}}
+\noindent\hd{\JSL{去掉长度上界}{Removing the length bound}}\quad
+\JSL{只知道 $r\ge2$ 仍能读出长度，却不能保证值区完整。若 $r=3$、$\ell=2$，游标会前进 4，超过父区间 1 字节。此时递减量 $e-q$ 已不属于自然数，终止证明用到的前提也随之失效。}{The header is readable for $r\ge2$, but the value may not fit. With $r=3$ and $\ell=2$, advancing by four would pass the end by one. The proposed measure $e-q$ would leave the natural numbers, invalidating the termination argument as well.}
+\par\medskip
+\noindent\hd{\JSL{去掉唯一切分}{Removing the unique split}}\quad
+\JSL{若首项允许两个不同的终点，即使每一步都在边界内，也无法从同一个输入唯一确定剩余列表的起点。唯一性依赖长度解释。}{Two possible ends for the first item would leave two possible starts for the suffix, even if both reads were safe. Uniqueness depends on the interpretation of the length field.}
+}
+\newcommand{\JSprivatecase}{%
+\topic{\JSL{出错之前，谁看到了第一项？}{Who could see the first item?}}
+\JSL{回到\JSfig{fig:alternative} 的 $e=3$ 分支。下图逐步记录临时列表 $A$ 和外部观察。第一项读完时，内部游标 $x$ 已经移动，调用方仍未收到任何字段。}{Return to the $e=3$ branch of \JSfig{fig:alternative}. Compare the private list $A$ with observations at the interface. The first read moves $x$ while publishing no field.}
+}
+\newcommand{\JSlanecase}{%
+\clearpage
+\topic{\JSL{谁负责恢复入口位置？}{Who restores the entry cursor?}}
+\JSL{单项读取器报告失败，列表解码器负责丢弃已暂存的项。沿跨栏箭头追踪这条失败路径，可以确定恢复动作应发生在哪次返回之前。}{The item reader reports failure. The list decoder owns the staged fields. Following the handoffs identifies the return that must be preceded by rollback.}
+\plate{lanes}{\JSL{固定 $e=3$。$\varepsilon$ 是空字节串。单项成功只更新中间泳道的临时列表。}{At $e=3$ the first read stages an empty value $\varepsilon$. Only the list decoder sees it.}}
+}

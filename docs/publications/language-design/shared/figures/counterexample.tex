@@ -1,0 +1,31 @@
+\begin{tikzpicture}[x=1mm,y=1mm,font=\sffamily\scriptsize]
+  \tikzset{oct/.style={draw=jssmoke,line width=.4pt,minimum width=7mm,minimum height=6mm,inner sep=0pt,font=\ttfamily\scriptsize,text=jsmose},
+    bad/.style={oct,fill=jssuzhi,draw=jschenzhe},
+    good/.style={oct,fill=white,draw=jscangdai,line width=.8pt},
+    lab/.style={text=jssmoke,font=\sffamily\scriptsize,align=center},
+    arr/.style={-{Stealth[length=2mm]},draw=jschenzhe,line width=.7pt},
+    ok/.style={-{Stealth[length=2mm]},draw=jscangdai,line width=.7pt}}
+  \node[anchor=west,font=\sffamily\scriptsize\bfseries,text=jschenzhe] at (0,12.3) {B\quad \JSL{错误候选：列表运行到规则容器末尾}{Wrong candidate: list runs to the rule container end}};
+  \foreach \i/\v in {0/01,1/00,2/06,3/21,4/20,5/01,6/01,7/01,8/01}{
+    \pgfmathsetmacro{\x}{8+\i*7}
+    \node[bad] at (\x,3) {\v};
+  }
+  \node[lab] at (22,-2) {\JSL{规则入口}{rule entry}};
+  \node[lab] at (57,8.2) {\JSL{列表继续到第 9 个八位组}{list continues to octet 9}};
+  \draw[arr] (61,6) -- (74,6);
+  \node[lab] at (97,3) {\JSL{把 PQ 的字节当作列表项：越界或错误组成}{PQ bytes become items: overrun or wrong composition}};
+
+  \node[anchor=west,font=\sffamily\scriptsize\bfseries,text=jscangdai] at (0,-11.2) {C\quad \JSL{最终构造：计数 + 独立过滤器边界 + 后缀检查}{Final construction: count + independent filter boundary + suffix check}};
+  \foreach \i/\v in {0/01,1/00,2/06,3/21,4/20,5/01,6/01,7/01,8/01}{
+    \pgfmathsetmacro{\x}{8+\i*7}
+    \ifnum\i<7
+      \node[good] at (\x,-20) {\v};
+    \else
+      \node[bad] at (\x,-20) {\v};
+    \fi
+  }
+  \node[lab] at (54,-14.3) {\JSL{过滤器在八位组 7 结束}{filter ends at octet 7}};
+  \draw[ok] (61,-17) -- (72,-17);
+  \node[lab] at (88,-14) {\JSL{PQ 后缀保留在 [7,9)}{PQ trailer kept in [7,9)}};
+  \node[lab] at (88,-26) {\JSL{把计数改为 02：先读下一 QRI 前必须拒绝}{change count to 02: reject before reading the next QRI}};
+\end{tikzpicture}
