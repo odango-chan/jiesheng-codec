@@ -24,16 +24,16 @@ C2 exit-check subset: message `CHECK` options with `KIND TEST` host a default/`E
 
 Masked/priority table mode: a table whose ordinary rows carry `PRIORITY` is Priority mode; every ordinary row must then have a distinct explicit priority, rows are ordered by ascending numeric priority with any `OTHERWISE` last, and overlapping predicate domains are permitted. Without any priority, Unique mode resolves each mask, defaults a missing mask to the full width, rejects key bits outside the mask and proves pairwise disjointness with `((v1 XOR v2) AND m1 AND m2) = 0`. Selection is `(selector AND mask) = case` in both directions. `OTHERWISE` cannot carry `MASK` or `PRIORITY`. Multi-component keys remain rejected.
 
-The admitted C5 subset is a direct guard on an optional scalar. `WHEN` must provide identical `SEND` and `RECEIVE` predicates, each an `EQ` of one earlier unconditional unsigned scalar `REF` and one `U` constant. The reference may be a member of an already completed atomic group. Decode charges and evaluates the reference plus comparison; a false guard maps to Absent without reading a child, and a true guard charges the child entry and reads one scalar, retaining an explicit zero as Present. Encode uses the same predicate: false forbids a supplied value and emits nothing; true requires a value and writes it. Missing reference evidence is `InvalidConditionState`. Differing directional predicates, compound expressions, later or conditionally present references, non-unsigned references and guarded nested call bodies are rejected.
+The admitted C5 subset is a direct guard on an optional scalar. `WHEN` must provide separate `SEND` and `RECEIVE` predicates, each an independent `EQ` of one earlier unconditional unsigned scalar `REF` and one `U` constant; either reference may be a member of an already completed atomic group. Decode charges and evaluates the reference plus comparison using the `RECEIVE` condition: false maps to Absent without reading a child, true charges the child entry and reads one scalar, retaining an explicit zero as Present. Encode evaluates the `SEND` condition: false forbids a supplied value and emits nothing; true requires a value and writes it. Missing reference evidence is `InvalidConditionState`. Compound expressions, later or conditionally present references, non-unsigned references and guarded nested call bodies are rejected.
 
 
 ## Evidence
 
-Local Rust 1.101.0 on code candidate `6cd6339`:
+Local Rust 1.101.0 on code candidate `98ed14b`:
 
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
-- `cargo test --locked -p jiesheng-core --no-default-features` and `--release`: 98 tests in each profile.
-  - `budget` 10, `call` 12, `descriptor` 48, `error` 7, `records` 13, `value` 8.
+- `cargo test --locked -p jiesheng-core --no-default-features` and `--release`: 99 tests in each profile.
+  - `budget` 10, `call` 12, `descriptor` 49, `error` 7, `records` 13, `value` 8.
 - The 22 vector-v1 records and `SHA256SUMS` remain unchanged; the authority digest remains `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26`.
 - Descriptor tests generate transient protobuf output with the pinned protoc 37.1 and tracked authoring sources; no generated set is committed.
 
@@ -58,6 +58,7 @@ Behavioral evidence:
 - **C2 check Load rejection.** A non-EQ operator, constant 256 on an 8-bit field, reference width mismatch (8 versus 16), an unsupported `SLOT` field and duplicate check IDs each fail Load.
 - **C2 AT_MOST_ONE.** A message with slots `extra` (a guarded optional scalar) and `a` (an inline CHOICE arm) plus `CHECK at_most_one`: `01 AF` decodes with `extra` absent and `a` present, succeeds in 33 steps; `03 00 AF` has both present and fails at bit 24 as `InvalidConditionState` after 42 paid steps, with path `patm.AtMost.CHECK[at_most_one]`. Encode succeeds with `01 AF` in 29 steps and fails with both values after 38 steps.
 - **C2 AT_MOST_ONE Load rejection.** One slot, duplicate slots, an unknown slot and AT_MOST_ONE combined with TEST_EXPR each fail Load.
+- **C5 directional guards.** With send `flags == 3` and receive `flags == 1`, decode `01 55 42` reads the guarded field and succeeds in 36 steps, while decode `03 42` omits it in 27. Encode `01 42` omits the field in 27 steps and `23 55 42` emits it in 36 steps. A false-send supplied field and a true-send missing field still fail at bit 8 after 17 paid steps. Differing directional predicates are now admitted instead of rejected.
 - **Option resolution boundary.** Real oneof custom options now enter typed option decoding. Any `CHOICE` field left outside the admitted selector shape rejects; no table or dynamic dispatch is admitted.
 
 ## CI evidence
@@ -71,7 +72,7 @@ Latest candidate `6cd6339`:
 ## Known gaps and risks
 
 - C4 remains partial: table selectors with prefix bits, guards, complement VALUE/SKIP/retention dispositions, row frames and branch-specific widths are not admitted. A complement EMPTY row, row masks, explicit Priority mode and Unique-mode mask disjointness are admitted; Priority requires an explicit distinct priority on every ordinary row. Only an inline selector whose bits belong to an equal-width scalar arm word, or a local table selected by an earlier scalar fact with simple rows, executes.
-- C5 is partial: only an identical direct `EQ` guard over one earlier unconditional unsigned scalar, plus table EMPTY rows, is admitted. There is no general result map, separate send/receive predicates, compound/guarded expressions, presence projection over repeats or arbitrary guarded children, or skip disposition. C6, C10 and C11 remain unimplemented: no prefix/priority/complement table semantics, repeat/marker/tail recovery, delegate reservation/settlement handoff or entry Unique dispatch. The guarded scalar and table choice cannot appear inside a fixed-width nested message call body because they are not fixed width.
+- C5 is partial: only independent direct `EQ` guards over one earlier unconditional unsigned scalar each, plus table EMPTY rows, are admitted. There is no general result map, compound/guarded expressions, presence projection over repeats or arbitrary guarded children, or skip disposition. C6, C10 and C11 remain unimplemented: no prefix/priority/complement table semantics, repeat/marker/tail recovery, delegate reservation/settlement handoff or entry Unique dispatch. The guarded scalar and table choice cannot appear inside a fixed-width nested message call body because they are not fixed width.
 - C2 exit checks are partial: local unsigned EQ tests and local `AT_MOST_ONE` presence checks execute; no repeated traversal, adjacent-pairs, followed-by, count-where or parent-scope references are admitted.
 - Batch 06 NAS validation, the 638/459 profile projection and the remaining C3/C8 frame variants are not started. Existing C1/C2/C7/C9 and A-F2 subsets cover only the cases in the batch 03–04 record.
 - No shared body, parameter pool, inlining, general expression/scope/fact availability or complete static write-ownership admission is present. Tests are contract-derived implementation tests, not independently reviewed vectors. No A5–A8 or Lean/Kani/Aeneas evidence is claimed.
