@@ -1,0 +1,105 @@
+owner,tag,field,type,bits,named,reserved,named_floor,plus_reserved_floor,hold
+FiveGmmCause,1,cause_value,FiveGmmCauseValue,8,0|3|5|6|7|9|10|11|12|13|15|20|21|22|23|24|26|27|28|31|36|43|62|65|67|69|71|72|73|74|75|76|77|78|79|80|81|82|90|91|92|93|94|95|96|97|98|99|100|101|111,,7,7,1
+FiveGsDrxParameters,1,drx_value,FiveGsDrxValue,4,0|1|2|3|4,,3,3,1
+FiveGsIdentityType,1,type_ofidentity,FiveGsIdentityTypeValue,3,0|1|2|3|4|5|6|7,,3,3,0
+FiveGsMobileIdentity,1,type_of_identity,FiveGsMobileIdentityType,3,0|1|2|3|4|5|6|7,,3,3,0
+FiveGsMobileIdentity,5,supi_format,SupiFormat,3,0|1|2|3,,2,2,1
+SuciImsiContent,11,protection_scheme_id,ProtectionSchemeId,4,0|1|2|12|13|14|15,3 to 11,4,4,0
+FiveGsNetworkFeatureSupport,3,emc,FiveGsEmcValue,2,0|1|2|3,,2,2,0
+FiveGsNetworkFeatureSupport,4,emf,FiveGsEmfValue,2,0|1|2|3,,2,2,0
+FiveGsNetworkFeatureSupport,9,restrict_ec,RestrictEcValue,2,0|1|2,3,2,2,0
+FiveGsRegistrationResult,1,five_gs_registration_result_value,FiveGsRegistrationResultValue,3,0|1|2|3,7,2,3,0
+FiveGsRegistrationType,1,five_gs_registration_type_value,FiveGsRegistrationTypeValue,3,0|1|2|3|4|5|6|7,,3,3,0
+PartialTrackingAreaIdentityList,1,type_of_list,TrackingAreaListType,2,0|1|2,3,2,2,0
+FiveGsUpdateType,3,five_gs_pnb_cio_t,FiveGsPnbCiotValue,2,0|1|2,3,2,2,0
+CiotSmallDataContainer,1,data_type,CiotDataContainerDataType,3,0|1|2,,2,2,1
+CiotControlPlaneUserData,1,ddx,CiotDownlinkDataExpected,2,0|1|2,3,2,2,0
+CiotControlPlaneUserData,2,pdu_session_identity,CiotPduSessionIdentity,3,0|1|2|3|4|5|6|7,,3,3,0
+CiotLocationServicesMessage,1,ddx,CiotDownlinkDataExpected,2,0|1|2,3,2,2,0
+ControlPlaneServiceType,1,control_plane_service_typevalue,ControlPlaneServiceTypeValue,3,0|1|2|3,,2,2,1
+DeRegistrationType,1,access_type,DeregistrationAccessTypeValue,2,0|1|2|3,,2,2,0
+MaPduSessionInformation,1,ma_pdu_session_information_value,MaPduSessionInformationValue,4,0|1,,1,1,3
+NasSecurityAlgorithms,1,type_of_integrity_protection_algorithm,FiveGIntegrityProtectionAlgorithm,4,0|1|2|3|4|5|6|7,8 to 15,3,4,0
+NasSecurityAlgorithms,2,type_of_ciphering_algorithm,FiveGCipheringAlgorithm,4,0|1|2|3|4|5|6|7,8 to 15,3,4,0
+NssaiInclusionMode,1,nssai_inclusion_mode,NssaiInclusionModeValue,2,0|1|2|3,,2,2,0
+OperatorDefinedStandardizedAccessCategoryOctet,1,standardized_access_category,OperatorDefinedStandardizedAccessCategory,5,0|1|2|3|4|5|6|7|9|10,8|11 to 31,4,5,0
+OperatorDefinedAccessCategoryCriteriaComponent,1,criteria_type,OperatorDefinedAccessCategoryCriteriaType,8,0|1|2,3 to 255,2,8,0
+PayloadContainerEventNotificationIndicator,1,type_of_event_notification_indicator,PayloadContainerEventNotificationIndicatorType,8,0,1 to 255,1,8,0
+PayloadContainerEntry,3,payload_container_type,PayloadContainerTypeValue,4,0|1|2|3|4|5|6|7|8|9|10|11|12|15,13 to 14,4,4,0
+PayloadContainerOptionalIe,1,type_of_optional_ie,PayloadContainerOptionalIeType,8,0|18|36|88|55|89|128|34|37|240|160,,8,8,0
+PayloadContainerType,1,payload_container_type_value,PayloadContainerTypeValue,4,0|1|2|3|4|5|6|7|8|9|10|11|12|15,13 to 14,4,4,0
+RejectedNssaiEntry,2,cause_value,RejectedNssaiCauseValue,4,0|1|2,3 to 15,2,4,0
+RequestType,1,request_type_value,RequestTypeValue,3,0|1|2|3|4|5|6,7,3,3,0
+ServiceAreaListPartialList,2,type_of_list,ServiceAreaListTypeOfList,2,0|1|2|3,,2,2,0
+ServiceType,1,service_type_value,ServiceTypeValue,4,0|1|2|3|4|5|6,12 to 15,3,4,0
+SorTransparentContainer,1,sor_data_type,SorDataType,1,0|1,,1,1,0
+SorCmciRule,3,criterion_type,SorCmciCriterionType,8,0|1|2|3|4|5|6|7|8|255,,8,8,0
+UeParametersUpdateTransparentContainer,1,upu_data_type,UeParametersUpdateDataType,1,0|1,,1,1,0
+UeParametersUpdateDataSet,1,data_set_type,UeParametersUpdateDataSetType,4,0|1|2|3|4|5,6 to 15,3,4,0
+UeParametersUpdateProtectedHeader,3,upu_data_type,UeParametersUpdateDataType,1,0|1,,1,1,0
+UeRadioCapabilityIdDeletionIndication,1,deletion_request,UeRadioCapabilityIdDeletionRequestValue,3,0|1,,1,1,2
+NbN1ModeDrxParameters,1,nb_n1_mode_drx_value,NbN1ModeDrxValue,4,0|1|2|3|4|5|7,,3,3,1
+ExtendedRejectedNssaiPartialList,1,type_of_list,ExtendedRejectedNssaiTypeOfList,3,0|1,2 to 7,1,3,0
+ExtendedRejectedNssaiRejectedSnssai,2,cause_value,ExtendedRejectedNssaiCauseValue,4,0|1|2|3,4 to 15,2,4,0
+PagingRestriction,1,paging_restriction_type,PagingRestrictionType,4,0|1|2|3|4,5 to 15,3,4,0
+PeipsAssistanceInformationTypeParameter,1,type_of_information,PeipsAssistanceInformationType,3,0|1,2 to 7,1,3,0
+PeipsAssistanceInformationTypeParameter,3,ue_paging_probability,PeipsUePagingProbability,5,0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20,21 to 31,5,5,0
+FiveGsAdditionalRequestResult,1,prd,PagingRestrictionDecisionValue,2,0|1|2,3,2,2,0
+ExtendedCagIdWithAdditionalInfo,3,svii,ExtendedCagValidityInformationIndicator,6,0|1,2 to 63,1,6,0
+RelayKeyRequestParameters,3,ue_id_type,RelayKeyUeIdType,1,0|1,,1,1,0
+N3iwfIdentifier,1,n3iwf_identifier_type,N3iwfIdentifierType,8,0|1|2|3|4,5 to 255,3,8,0
+Type6IeContainerEntry,1,iei,Type6IeContainerIei,8,0|1|2|3|4,,3,3,5
+SnssaiTimeValidityRecurrence,1,recurrence_pattern,RecurrencePattern,4,0|1|2|3|4|5|6|7|8|9,10 to 15,4,4,0
+FeatureAuthorizationIndication,1,mbsrai,MbsrAuthorizationIndication,2,0|1|2,3,2,2,0
+Aun3DeviceSecurityKey,1,askt,Aun3DeviceSecurityKeyType,2,0|1,,1,1,1
+LpWuspsAssistanceInformationType,1,type_of_information,TypeOfInformation,3,0|1,2 to 7,1,3,0
+LpWuspsAssistanceInformationType,3,ue_paging_probability_information,UePagingProbability,5,0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20,,5,5,0
+FiveGsmCapability,4,atsss_steering,AtsssSteering,4,0|1|2|3,4 to 15,2,4,0
+FiveGsmCapability,9,atsss_ll_support,AtsssLlSupport,2,0|1|2,,2,2,0
+FiveGsmCause,1,cause,FiveGsmCauseValue,8,0|8|26|27|28|29|31|32|33|35|36|37|38|39|41|42|43|44|45|46|47|50|51|54|57|58|59|61|67|68|69|70|81|82|83|84|85|86|87|95|96|97|98|99|100|101|111,,7,7,1
+IntegrityProtectionMaximumDataRate,1,uplink,IntegrityProtectionDataRate,8,0|1|255,,8,8,0
+IntegrityProtectionMaximumDataRate,2,downlink,IntegrityProtectionDataRate,8,0|1|255,,8,8,0
+IpHeaderCompressionConfiguration,9,additional_context_parameters_type,IphcAdditionalContextParametersType,8,0|1|2|3|4|5|6|7|8,,4,4,4
+EthernetHeaderCompressionConfiguration,1,cid_length,EthernetHeaderCompressionCidLength,2,0|1|2,,2,2,0
+MappedEpsBearerContext,3,operation_code,EpsBearerOperationCode,2,0|1|2|3,,2,2,0
+EpsParameter,1,identifier,EpsParameterIdentifier,8,0|1|2|3|4|5,,3,3,5
+QosRule,3,rule_operation_code,QosRuleOperationCode,3,0|1|2|3|4|5|6,7,3,3,0
+PacketFilter,1,direction,PacketFilterDirection,2,0|1|2|3,,2,2,0
+QosFlowDescription,2,operation_code,QosFlowOperationCode,3,0|1|2|3,4 to 7,2,3,0
+QosFlowParameter,1,identifier,QosFlowParameterIdentifier,8,0|1|2|3|4|5|6|7,,3,3,5
+QosFlowBitRate,1,unit,BitRateUnitValue,8,0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25,,5,5,3
+MulticastMbsSessionInformation,1,mbs_operation,MbsOperation,2,0|1|2,3,2,2,0
+MulticastMbsSessionInformation,2,type_of_multicast_mbs_session_id,MulticastMbsSessionIdType,2,0|1|2|3,,2,2,0
+ServiceLevelAaParameter,1,parameter_type,ServiceLevelAaParameterType,8,0|16|32|48|64|80|112|10,,7,7,1
+ServiceLevelAaServerAddress,1,address_type,ServerAddressType,8,0|1|2|3|4,,3,3,5
+ServiceLevelAaResponse,1,service_level_aa_result,ServiceLevelAaResult,2,0|1|2|3,,2,2,0
+ServiceLevelAaResponse,2,c2_authorization_result,ServiceLevelAaResult,2,0|1|2|3,,2,2,0
+ServiceLevelAaPayloadTypeIndicator,1,payload_type,ServiceLevelAaPayloadTypeValue,8,0|1|2,,2,2,6
+Non3gppDeviceInformation,1,pdu_session_type,Non3gppPduSessionType,3,0|1|2|3|5,"4, 6 to 7",3,3,0
+Ipv4v6ConnectionInformation,1,ipv4_address_presence,Ipv4AddressPresence,2,0|1|2|3,,2,2,0
+Ipv4v6ConnectionInformation,3,ipv6_address_or_prefix_presence,Ipv6AddressOrPrefixPresence,2,0|1|2|3,,2,2,0
+PduAddress,1,pdu_session_type_value,PduAddressSessionType,3,0|1|2|3,4 to 7,2,3,0
+PduSessionType,1,pdu_session_type_value,PduSessionTypeValue,3,0|1|2|3|4|5,7,3,3,0
+SessionAmbr,1,unit_for_session_ambr_for_downlink,BitRateUnitValue,8,0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25,,5,5,3
+SessionAmbr,3,unit_for_session_ambr_for_uplink,BitRateUnitValue,8,0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25,,5,5,3
+SscMode,1,ssc_mode_value,SscModeValue,3,0|1|2|3,7,2,3,0
+RemoteUeContext,2,remote_ue_id_format,RemoteUeIdFormat,1,0|1,,1,1,0
+RemoteUeContext,3,remote_ue_id_type,RemoteUeIdType,3,0|1|2|3|4,5 to 7,3,3,0
+RemoteUeProtocolAndAddressInformation,3,protocol_used,RemoteUeProtocol,3,0|1|2|4|5,"3, 6 to 7",3,3,0
+ReceivedMbsInformation,1,rejection_cause,MbsRejectionCause,3,0|1|2|3|4|5|6,7,3,3,0
+ReceivedMbsInformation,2,mbs_service_area_indication,MbsServiceAreaIndication,2,0|1|2|3,,2,2,0
+ReceivedMbsInformation,3,mbs_decision,MbsDecision,3,0|1|2|3|4|5,6 to 7,3,3,0
+ReceivedMbsInformation,4,ip_address_type,MbsIpAddressType,1,0|1,,1,1,0
+ReceivedMbsInformation,6,mbs_timer_indication,MbsTimerIndication,2,0|1|2,3,2,2,0
+Rsn,1,rsn,RsnValue,8,0|1,,1,1,7
+EcsAddress,1,type_of_ecs_address,EcsAddressType,4,0|1|2|15,3 to 14,4,4,0
+EcsAddress,2,type_of_spatial_validity_condition,EcsSpatialValidityConditionType,4,0|1|2|3,4 to 15,2,4,0
+N3qaiParameter,1,identifier,N3qaiParameterIdentifier,8,0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15,,4,4,4
+ProtocolDescriptionFlags,3,transport_protocol,ProtocolDescriptionTransportProtocol,4,0|1|2,3 to 15,2,4,0
+RtpHeaderExtensionInformation,1,rtp_header_extension_type,RtpHeaderExtensionType,8,0|1,2 to 255,1,8,0
+RtpPayloadInformation,1,rtp_payload_format,RtpPayloadFormat,8,0|1|2,3 to 255,2,8,0
+AccessType,1,access_type,AccessTypeValue,2,0|1|2,3,2,2,0
+IntraN1ModeNasTransparentContainer,2,type_of_integrity_protection_algorithm,FiveGIntegrityProtectionAlgorithm,4,0|1|2|3|4|5|6|7,8 to 15,3,4,0
+IntraN1ModeNasTransparentContainer,3,type_of_ciphering_algorithm,FiveGCipheringAlgorithm,4,0|1|2|3|4|5|6|7,8 to 15,3,4,0
+S1ModeToN1ModeNasTransparentContainer,2,type_of_integrity_protection_algorithm,FiveGIntegrityProtectionAlgorithm,4,0|1|2|3|4|5|6|7,8 to 15,3,4,0
+S1ModeToN1ModeNasTransparentContainer,3,type_of_ciphering_algorithm,FiveGCipheringAlgorithm,4,0|1|2|3|4|5|6|7,8 to 15,3,4,0

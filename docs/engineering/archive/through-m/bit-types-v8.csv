@@ -1,0 +1,296 @@
+owner,reason,mode,marker,cost,fields,deriv,fix,save,high_blind,low_blind,changed
+AuthenticationRequest,frame,OFF,,715,2,0,0,7,,,1
+AuthenticationResult,frame,OFF,,597,2,0,0,7,,,1
+RegistrationRequest,frame,OFF,,4508,2,0,0,7,,,1
+UlNasTransport,frame,OFF,,1442,2,0,0,7,,,1
+DlNasTransport,frame,OFF,,875,2,0,0,7,,,1
+DeregistrationRequestUeOriginating,frame,OFF,,617,2,0,0,7,,,1
+DeregistrationRequestUeTerminated,frame,OFF,,1564,2,0,0,7,,,1
+ServiceRequest,frame,OFF,,943,2,0,0,7,,,1
+IdentityRequest,frame,OFF,,377,2,0,0,7,,,1
+Notification,frame,OFF,,367,2,0,0,7,,,1
+SecurityModeCommand,frame,OFF,,1207,2,0,0,7,,,1
+ControlPlaneServiceRequest,frame,OFF,,1442,2,0,0,7,,,1
+PduSessionEstablishmentAccept,frame,OFF,,2484,2,0,0,7,,,1
+FiveGmmCapability,ok,LOW,option (NAS.PACK) = LOW;,3326,80,80,3,1864,80,0,80
+FiveGmmCause,ok,OFF,,64,1,0,0,7,0,0,1
+FiveGsDrxParameters,ok,OFF,,66,1,0,1,0,1,0,0
+FiveGsIdentityType,ok,OFF,,81,1,0,1,0,1,0,0
+FiveGsMobileIdentity,choice,OFF,,1476,11,0,0,58,,,8
+FiveGsGutiIdentity,ok,LOW,option (NAS.PACK) = LOW;,523,10,7,0,81,6,3,9
+FiveGsSTmsiIdentity,ok,OFF,,167,3,0,0,14,0,3,2
+SuciImsiContent,choice,OFF,,1009,12,0,1,42,,,6
+FiveGsNetworkFeatureSupport,ok,LOW,option (NAS.PACK) = LOW;,1112,27,27,1,603,27,0,27
+FiveGsRegistrationResult,ok,LOW,option (NAS.PACK) = LOW;,244,5,5,1,137,5,0,5
+FiveGsRegistrationType,ok,LOW,option (NAS.PACK) = LOW;,125,2,2,0,26,2,0,2
+FiveGsTrackingAreaIdentity,ok,LOW,option (NAS.PACK) = LOW;,352,7,6,0,61,6,1,7
+TrackingAreaCode,ok,OFF,,46,1,0,0,7,0,1,1
+PartialTrackingAreaIdentityList,choice,OFF,,461,2,0,1,0,,,0
+FiveGsUpdateType,ok,LOW,option (NAS.PACK) = LOW;,193,4,4,1,76,4,0,4
+Additional5gSecurityInformation,ok,LOW,option (NAS.PACK) = LOW;,52,2,2,1,50,2,0,2
+AdditionalInformationRequested,ok,LOW,option (NAS.PACK) = LOW;,44,1,1,1,13,1,0,1
+AllowedPduSessionStatus,ok,LOW,option (NAS.PACK) = LOW;,277,16,16,30,568,16,0,16
+ConfigurationUpdateIndication,ok,LOW,option (NAS.PACK) = LOW;,50,2,2,1,50,2,0,2
+CagInformationListEntry,rule,OFF,,648,9,0,1,36,,,5
+CagId,ok,OFF,,49,1,0,0,7,0,1,1
+CiotSmallDataContainer,choice,OFF,,359,1,0,0,7,,,1
+CiotControlPlaneUserData,rule,OFF,,232,2,0,0,0,,,0
+CiotSmsData,rule,OFF,,136,1,0,0,0,,,0
+CiotLocationServicesMessage,rule,OFF,,436,3,0,0,7,,,1
+CipheringDataSet,rule,OFF,,1565,8,0,1,35,,,5
+ControlPlaneServiceType,ok,OFF,,102,1,0,1,0,1,0,0
+DeRegistrationType,ok,LOW,option (NAS.PACK) = LOW;,147,3,3,0,63,3,0,3
+LadnDnnValue,rule,OFF,,177,1,0,0,7,,,1
+LadnInformationEntry,rule,OFF,,501,2,0,0,14,,,2
+MicoIndication,ok,LOW,option (NAS.PACK) = LOW;,53,2,2,1,50,2,0,2
+MaPduSessionInformation,ok,OFF,,103,1,0,0,0,1,0,0
+MappedSnssaiContent,rule,OFF,,288,3,0,0,21,,,3
+NasKeySetIdentifier,ok,LOW,option (NAS.PACK) = LOW;,95,2,2,0,26,2,0,2
+NasSecurityAlgorithms,ok,OFF,,200,2,0,0,7,2,0,1
+NetworkSlicingIndication,ok,LOW,option (NAS.PACK) = LOW;,53,2,2,1,50,2,0,2
+SnssaiValue,rule,OFF,,159,1,0,0,7,,,1
+NssaiInclusionMode,ok,OFF,,86,1,0,1,0,1,0,0
+OperatorDefinedAccessCategoryDefinition,rule,OFF,,652,5,0,1,36,,,4
+OperatorDefinedStandardizedAccessCategoryOctet,ok,OFF,,112,1,0,1,0,1,0,0
+OperatorDefinedAccessCategoryCriteriaComponent,choice,OFF,,371,1,0,0,7,,,1
+OperatorDefinedDnnCriteria,rule,OFF,,277,1,0,0,7,,,1
+OperatorDefinedDnnValue,rule,OFF,,161,1,0,0,7,,,1
+OperatorDefinedOsAppCriteria,rule,OFF,,268,1,0,0,7,,,1
+OperatorDefinedOsAppId,rule,OFF,,317,2,0,0,14,,,2
+OperatorDefinedSnssaiCriteria,rule,OFF,,295,1,0,0,7,,,1
+OperatorDefinedSnssaiValue,rule,OFF,,248,3,0,0,21,,,3
+PayloadContainerEventNotification,rule,OFF,,364,1,0,0,7,,,1
+PayloadContainerEventNotificationIndicator,rule,OFF,,325,2,0,0,14,,,2
+PayloadContainerMultiplePayloads,rule,OFF,,286,1,0,0,7,,,1
+PayloadContainerEntry,rule,OFF,,630,3,0,0,14,,,2
+PayloadContainerOptionalIe,rule,OFF,,324,2,0,0,14,,,2
+PayloadContainerType,ok,OFF,,96,1,0,0,0,1,0,0
+PduSessionIdentity2,rule,OFF,,117,1,0,0,7,,,1
+PduSessionReactivationResult,ok,LOW,option (NAS.PACK) = LOW;,277,16,16,30,568,16,0,16
+PduSessionReactivationResultErrorCauseEntry,ok,OFF,,136,2,0,0,14,0,0,2
+PduSessionStatus,ok,LOW,option (NAS.PACK) = LOW;,277,16,16,30,568,16,0,16
+RejectedNssaiEntry,rule,OFF,,327,4,0,0,21,,,3
+RequestType,ok,OFF,,77,1,0,1,0,1,0,0
+ServiceAreaListPartialList,choice,OFF,,629,3,0,0,15,,,1
+ServiceAreaListPlmn,ok,LOW,option (NAS.PACK) = LOW;,306,6,6,0,54,6,0,6
+ServiceAreaListTac,ok,OFF,,65,1,0,0,7,0,1,1
+ServiceType,ok,OFF,,77,1,0,0,0,1,0,0
+SmsIndication,ok,LOW,option (NAS.PACK) = LOW;,37,1,1,1,13,1,0,1
+SorTransparentContainer,choice,OFF,,746,8,0,1,56,,,7
+SorUpdateData,rule,OFF,,509,2,0,0,14,,,2
+SorAcknowledgementData,rule,OFF,,103,1,0,0,7,,,1
+SorPlmnAccessTechnologyList,rule,OFF,,264,1,0,0,7,,,1
+SorPlmnAccessTechnologyEntry,rule,OFF,,224,2,0,0,14,,,2
+SorAdditionalParameters,rule,OFF,,364,4,0,1,32,,,4
+SorCmci,rule,OFF,,232,1,0,0,7,,,1
+SorCmciRule,choice,OFF,,577,3,0,0,21,,,3
+SorCmciDnnCriterion,rule,OFF,,152,1,0,0,7,,,1
+SorCmciSnssaiSstSd,ok,OFF,,123,2,0,0,14,0,1,2
+SorSnpnSi,rule,OFF,,407,3,0,1,23,,,3
+SorSnpnList,rule,OFF,,251,1,0,0,7,,,1
+SorGinList,rule,OFF,,239,1,0,0,7,,,1
+SorSnpnIdentity,rule,OFF,,241,2,0,1,7,,,1
+SorSnpnSiLs,rule,OFF,,481,3,0,1,23,,,3
+SorSnpnInfoList,rule,OFF,,243,1,0,0,7,,,1
+SorGinInfoList,rule,OFF,,241,1,0,0,7,,,1
+SorSnpnInfo,rule,OFF,,618,4,0,1,31,,,4
+SorTimeValidityInformation,rule,OFF,,249,1,0,0,7,,,1
+SorTimePeriod,rule,OFF,,107,1,0,0,7,,,1
+SorLocationAssistanceInformation,rule,OFF,,424,3,0,1,24,,,3
+SorGeographicalAreaDescriptions,rule,OFF,,292,1,0,0,7,,,1
+SorGeographicalAreaDescription,rule,OFF,,176,1,0,0,7,,,1
+SorTaiOfPlmnList,rule,OFF,,237,1,0,0,7,,,1
+SorTaiOfSnpnList,rule,OFF,,237,1,0,0,7,,,1
+SorTacList,rule,OFF,,256,1,0,0,7,,,1
+SorLocationValidityInformation,rule,OFF,,105,1,0,1,8,,,1
+UeParametersUpdateTransparentContainer,choice,OFF,,459,4,0,1,24,,,3
+UeParametersUpdateListData,rule,OFF,,319,2,0,0,14,,,2
+UeParametersUpdateAckData,rule,OFF,,103,1,0,0,7,,,1
+UeParametersUpdateDataSet,choice,OFF,,782,2,0,1,7,,,1
+UeParametersUpdateDisasterRoamingInformation,ok,LOW,option (NAS.PACK) = LOW;,68,3,3,1,87,3,0,3
+UeParametersUpdateRoutingIndicator,ok,LOW,option (NAS.PACK) = LOW;,320,4,4,0,28,4,0,4
+UeParametersUpdateProtectedHeader,ok,HIGH,option (NAS.PACK) = HIGH;,149,3,2,1,33,3,2,3
+UeSecurityCapability,ok,LOW,option (NAS.PACK) = LOW;,1047,32,32,4,920,32,0,32
+UeUsageSetting,ok,LOW,option (NAS.PACK) = LOW;,52,1,1,1,13,1,0,1
+UeStatus,ok,LOW,option (NAS.PACK) = LOW;,66,2,2,1,50,2,0,2
+UplinkDataStatus,ok,LOW,option (NAS.PACK) = LOW;,277,16,16,30,568,16,0,16
+UeRadioCapabilityIdDeletionIndication,ok,OFF,,98,1,0,1,0,1,0,0
+Truncated5gSTmsiConfiguration,ok,OFF,,169,2,0,0,7,2,0,1
+N5gcIndication,ok,LOW,option (NAS.PACK) = LOW;,42,1,1,1,13,1,0,1
+NbN1ModeDrxParameters,ok,OFF,,79,1,0,1,0,1,0,0
+AdditionalConfigurationIndication,ok,LOW,option (NAS.PACK) = LOW;,38,1,1,1,13,1,0,1
+ExtendedRejectedNssaiPartialList,rule,OFF,,415,3,0,1,7,,,1
+ExtendedRejectedNssaiRejectedSnssai,rule,OFF,,517,6,0,0,35,,,5
+PagingRestriction,rule,OFF,,180,1,0,1,0,,,0
+PagingRestrictionPduSessionMasks,rule,OFF,,720,15,0,1,134,,,15
+PeipsAssistanceInformationTypeParameter,choice,OFF,,316,3,0,0,7,,,1
+FiveGsAdditionalRequestResult,ok,OFF,,76,1,0,1,0,1,0,0
+NssrgValuesForSnssai,rule,OFF,,402,2,0,0,14,,,2
+NssrgValue,ok,OFF,,67,1,0,0,7,0,0,1
+RegistrationWaitRange,rule,OFF,,240,2,0,0,14,,,2
+PlmnIdentity,rule,OFF,,567,6,0,0,21,,,3
+ExtendedCagInformationListEntry,rule,OFF,,902,5,0,2,38,,,5
+ExtendedCagId,rule,OFF,,110,1,0,0,7,,,1
+ExtendedCagIdWithAdditionalInfo,rule,OFF,,420,3,0,1,15,,,2
+ExtendedCagTimeValidityInformation,rule,OFF,,295,1,0,0,7,,,1
+ExtendedCagTimePeriod,rule,OFF,,121,1,0,0,7,,,1
+NsagEntry,rule,OFF,,437,2,0,0,14,,,2
+NsagSnssaiList,rule,OFF,,215,1,0,0,7,,,1
+NsagSnssai,rule,OFF,,195,3,0,0,21,,,3
+NsagTaiList,rule,OFF,,173,1,0,0,7,,,1
+ProSeRelayTransactionIdentity,ok,OFF,,95,1,0,0,7,0,0,1
+RelayKeyRequestParameters,choice,OFF,,535,3,0,1,14,,,2
+RelayKeySuciUeId,rule,OFF,,181,1,0,0,7,,,1
+RelayKeyResponseParameters,rule,OFF,,362,2,0,0,14,,,2
+PriorityIndicator,ok,LOW,option (NAS.PACK) = LOW;,52,2,2,1,50,2,0,2
+SnpnIdentity,rule,OFF,,166,1,0,0,7,,,1
+N3iwfIdentifier,choice,OFF,,477,3,0,0,21,,,3
+N3iwfIpv4v6Address,ok,OFF,,109,2,0,0,14,0,2,2
+TnanInformation,rule,OFF,,461,3,0,1,23,,,3
+RanTimingSynchronization,ok,LOW,option (NAS.PACK) = LOW;,41,1,1,1,13,1,0,1
+ExtendedLadnEntry,rule,OFF,,635,1,0,0,7,,,1
+EmbeddedSnssai,rule,OFF,,161,1,0,0,7,,,1
+Type6IeContainerEntry,choice,OFF,,915,2,0,0,14,,,2
+Non3gppAccessPathSwitchingIndication,ok,LOW,option (NAS.PACK) = LOW;,38,1,1,1,13,1,0,1
+SnssaiLocationValidityEntry,rule,OFF,,222,1,0,0,7,,,1
+SnssaiLocationValidityNsAos,rule,OFF,,300,1,0,0,7,,,1
+SnssaiLocationValidityNrCgi,ok,HIGH,option (NAS.PACK) = HIGH;,433,7,6,1,60,6,4,7
+SnssaiTimeValidityEntry,rule,OFF,,235,1,0,0,7,,,1
+SnssaiTimeValidityBlock,rule,OFF,,251,1,0,0,7,,,1
+SnssaiTimeValidityWindow,rule,OFF,,312,3,0,0,21,,,3
+SnssaiTimeValidityRecurrence,ok,OFF,,149,2,0,1,7,2,1,1
+Non3gppPathSwitchingInformation,ok,LOW,option (NAS.PACK) = LOW;,39,1,1,1,13,1,0,1
+PartialNssaiTrackingAreaIdentityList,rule,OFF,,196,1,0,0,7,,,1
+Aun3Indication,ok,LOW,option (NAS.PACK) = LOW;,42,1,1,1,13,1,0,1
+FeatureAuthorizationIndication,rule,OFF,,172,2,0,1,8,,,1
+PayloadContainerInformation,ok,LOW,option (NAS.PACK) = LOW;,37,1,1,1,13,1,0,1
+Aun3DeviceSecurityKey,rule,OFF,,299,2,0,1,7,,,1
+OnDemandNssaiInformation,rule,OFF,,349,1,0,0,7,,,1
+ExtendedFiveGmmCause,ok,LOW,option (NAS.PACK) = LOW;,40,1,1,1,13,1,0,1
+LpWuspsAssistanceInformationType,choice,OFF,,336,3,0,0,7,,,1
+LpWusStatus,ok,LOW,option (NAS.PACK) = LOW;,37,1,1,1,13,1,0,1
+FiveGsmCapability,ok,LOW,option (NAS.PACK) = LOW;,695,15,14,1,446,14,1,14
+FiveGsmCause,ok,OFF,,58,1,0,0,7,0,0,1
+MaxNumberOfSupportedPacketFilters,ok,OFF,,101,1,0,1,7,0,1,1
+AlwaysOnPduSessionRequested,ok,LOW,option (NAS.PACK) = LOW;,65,1,1,1,13,1,0,1
+IntegrityProtectionMaximumDataRate,ok,OFF,,158,2,0,0,14,0,0,2
+IpHeaderCompressionConfiguration,rule,OFF,,792,9,0,1,70,,,9
+EthernetHeaderCompressionConfiguration,ok,OFF,,87,1,0,1,0,1,0,0
+ExtendedProtocolConfigurationOptions,rule,OFF,,301,1,0,2,0,,,0
+ProtocolConfigurationOption,rule,OFF,,284,2,0,0,14,,,2
+AdditionalParameter,choice,OFF,,860,2,0,0,7,,,1
+MappedEpsBearerContext,rule,OFF,,512,5,0,2,29,,,4
+EpsParameter,rule,OFF,,253,2,0,0,14,,,2
+QosRule,choice,OFF,,952,7,0,0,37,,,5
+PacketFilterIdentifier,ok,OFF,,72,1,0,1,0,1,0,0
+PacketFilter,rule,OFF,,382,3,0,0,7,,,1
+Ipv4AddressAndMask,ok,OFF,,113,2,0,0,0,0,2,0
+Ipv6AddressAndPrefixLength,ok,OFF,,111,2,0,0,0,0,1,0
+ProtocolIdentifierComponent,ok,OFF,,73,1,0,0,0,0,0,0
+SinglePortComponent,ok,OFF,,47,1,0,0,0,0,1,0
+PortRangeComponent,ok,OFF,,127,2,0,0,0,0,2,0
+SecurityParameterIndexComponent,ok,OFF,,67,1,0,0,0,0,1,0
+TypeOfServiceAndMask,ok,OFF,,117,2,0,0,0,0,0,0
+FlowLabelComponent,ok,OFF,,78,1,0,1,0,1,1,0
+MacAddressComponent,ok,OFF,,53,1,0,0,0,0,1,0
+MacAddressRangeComponent,ok,OFF,,139,2,0,0,0,0,2,0
+VlanIdentifierComponent,ok,OFF,,68,1,0,1,0,1,1,0
+VlanPcpDeiComponent,ok,HIGH,option (NAS.PACK) = HIGH;,90,2,1,1,12,2,2,1
+ExtendedVlanPcpDeiComponent,ok,LOW,option (NAS.PACK) = LOW;,207,4,1,1,29,4,2,3
+EthertypeComponent,ok,OFF,,52,1,0,0,0,0,1,0
+RtpMultiplexedMediaIdentificationInformation,rule,OFF,,246,1,0,0,0,,,0
+RtpMultiplexedMediaIdentificationInformationEntry,rule,OFF,,758,10,0,1,47,,,6
+MidIdentificationTag,rule,OFF,,127,1,0,0,7,,,1
+UnknownPacketFilterComponent,rule,OFF,,158,1,0,0,0,,,0
+QosFlowDescription,rule,OFF,,444,4,0,3,15,,,2
+QosFlowParameter,choice,OFF,,1220,2,0,0,14,,,2
+FiveQi,ok,OFF,,61,1,0,0,7,0,0,1
+QosFlowBitRate,ok,OFF,,104,2,0,0,14,0,1,2
+AveragingWindow,ok,OFF,,55,1,0,0,7,0,1,1
+EpsBearerIdentityParameter,ok,OFF,,61,1,0,1,7,0,1,1
+MulticastMbsSessionInformation,choice,OFF,,747,2,0,1,0,,,0
+Tmgi,rule,OFF,,309,3,0,0,21,,,3
+SourceSpecificIpMulticastAddressIpv4,ok,OFF,,127,2,0,0,0,0,2,0
+SourceSpecificIpMulticastAddressIpv6,ok,OFF,,130,2,0,0,0,0,2,0
+ServiceLevelAaParameter,choice,OFF,,1587,1,0,0,7,,,1
+ServiceLevelAaServerAddress,choice,OFF,,701,1,0,0,7,,,1
+ServiceLevelAaServerAddressIpv4v6,ok,OFF,,109,2,0,0,0,0,2,0
+ServiceLevelAaResponse,ok,LOW,option (NAS.PACK) = LOW;,170,2,2,1,2,2,0,2
+ServiceLevelAaPayloadTypeIndicator,ok,OFF,,78,1,0,0,7,0,0,1
+ServiceLevelAaPendingIndication,ok,OFF,,95,1,0,0,8,1,0,1
+ServiceLevelAaServiceStatusIndication,ok,LOW,option (NAS.PACK) = LOW;,54,1,1,0,13,1,0,1
+Non3gppDelayBudgetEntry,rule,OFF,,466,4,0,1,23,,,3
+QosFlowIdentifierValue,ok,OFF,,65,1,0,1,0,1,0,0
+UrspRuleEnforcementReport,rule,OFF,,324,1,0,0,7,,,1
+Non3gppDeviceInformation,rule,OFF,,166,1,0,1,0,,,0
+Non3gppDevice,choice,OFF,,1460,2,0,1,7,,,1
+PortRange,ok,OFF,,127,2,0,0,14,0,2,2
+Ipv6AddressAndPrefix,ok,OFF,,111,2,0,0,0,0,1,0
+Ipv4ConnectionInformation,rule,OFF,,436,4,0,1,16,,,2
+Ipv6ConnectionInformation,choice,OFF,,705,4,0,1,16,,,2
+Ipv4v6ConnectionInformation,choice,OFF,,1250,8,0,1,16,,,2
+EthernetConnectionInformation,rule,OFF,,228,3,0,1,15,,,2
+AlwaysOnPduSessionIndication,ok,LOW,option (NAS.PACK) = LOW;,38,1,1,1,13,1,0,1
+AllowedSscMode,ok,LOW,option (NAS.PACK) = LOW;,66,3,3,1,87,3,0,3
+PduAddress,choice,OFF,,552,2,0,1,8,,,1
+PduAddressIpv4Information,ok,OFF,,54,1,0,0,7,0,1,1
+PduAddressIpv6Information,ok,OFF,,62,1,0,0,7,0,1,1
+PduAddressIpv4v6Information,ok,OFF,,116,2,0,0,14,0,2,2
+PduSessionType,ok,OFF,,84,1,0,1,0,1,0,0
+SessionAmbr,ok,OFF,,304,4,0,0,28,0,2,4
+SscMode,ok,OFF,,69,1,0,1,0,1,0,0
+ReattemptIndicator,ok,LOW,option (NAS.PACK) = LOW;,54,2,2,1,50,2,0,2
+FiveGsmNetworkFeatureSupport,ok,LOW,option (NAS.PACK) = LOW;,54,2,2,13,50,2,0,2
+FiveGsmCongestionReattemptIndicator,ok,LOW,option (NAS.PACK) = LOW;,52,2,2,1,50,2,0,2
+ControlPlaneOnlyIndication,ok,LOW,option (NAS.PACK) = LOW;,44,1,1,1,13,1,0,1
+DsTtEthernetPortMacAddress,ok,OFF,,82,1,0,0,7,0,1,1
+UeDsTtResidenceTime,rule,OFF,,140,1,0,0,7,,,1
+RemoteUeContextList,rule,OFF,,221,1,0,0,7,,,1
+RemoteUeContext,rule,OFF,,591,4,0,1,14,,,2
+RemoteUeId64BitString,rule,OFF,,97,1,0,0,7,,,1
+RemoteUeProtocolAndAddressInformation,choice,OFF,,879,3,0,1,16,,,2
+RemoteUeIpv4AddressInformation,ok,OFF,,54,1,0,0,7,0,1,1
+RemoteUeIpv4UdpPortRangeInformation,ok,OFF,,122,2,0,0,14,0,2,2
+RemoteUeIpv4TcpPortRangeInformation,ok,OFF,,122,2,0,0,14,0,2,2
+RemoteUeIpv4UdpTcpPortRangeInformation,ok,OFF,,190,3,0,0,21,0,3,3
+RemoteUeIpv6AddressInformation,ok,OFF,,53,1,0,0,7,0,1,1
+RemoteUeEthernetAddressInformation,ok,OFF,,53,1,0,0,7,0,1,1
+RemoteUePortRange,ok,OFF,,109,2,0,0,14,0,2,2
+ReceivedMbsInformation,rule,OFF,,1268,7,0,1,23,,,3
+MbsTaiList,rule,OFF,,218,1,0,0,7,,,1
+NrCgiList,rule,OFF,,195,1,0,0,7,,,1
+NrCgi,rule,OFF,,216,2,0,1,14,,,2
+MbsSecurityContainer,rule,OFF,,240,1,0,0,7,,,1
+MbsSecurityKeysSet,rule,OFF,,512,6,0,1,43,,,6
+PduSessionPairId,ok,OFF,,73,1,0,0,7,0,0,1
+Rsn,ok,OFF,,47,1,0,0,7,0,0,1
+EcsAddress,choice,OFF,,1064,2,0,0,7,,,1
+EcsIpv4Address,ok,OFF,,54,1,0,0,7,0,1,1
+EcsIpv6Address,ok,OFF,,55,1,0,0,7,0,1,1
+EcsFqdnAddress,rule,OFF,,192,1,0,0,7,,,1
+EcsGeographicalValidityContents,rule,OFF,,273,1,0,0,7,,,1
+EcsTrackingAreaValidityContents,rule,OFF,,228,1,0,0,7,,,1
+EcsCountryWideValidityContents,rule,OFF,,217,1,0,0,7,,,1
+EcsTai,ok,OFF,,111,2,0,0,14,0,2,2
+EcsMcc,ok,LOW,option (NAS.PACK) = LOW;,202,3,3,1,15,3,0,3
+EcsInformationIndicators,ok,LOW,option (NAS.PACK) = LOW;,126,2,2,1,50,2,0,2
+EcsAuthenticationMethods,ok,LOW,option (NAS.PACK) = LOW;,138,3,3,1,87,3,0,3
+EcsSupportedPlmnsInformationList,rule,OFF,,295,1,0,0,7,,,1
+EcsSupportedPlmnInformation,rule,OFF,,317,2,0,0,14,,,2
+EcsEcspInformation,rule,OFF,,187,1,0,0,7,,,1
+N3qaiEntry,rule,OFF,,377,1,0,0,7,,,1
+N3qaiQosFlowIdentifier,ok,OFF,,74,1,0,0,7,0,0,1
+N3qaiParameter,choice,OFF,,1546,2,0,0,14,,,2
+N3qaiArpParameter,ok,OFF,,58,1,0,0,7,0,0,1
+ProtocolDescriptionEntry,rule,OFF,,565,4,0,0,28,,,4
+ProtocolDescriptionFlags,ok,HIGH,option (NAS.PACK) = HIGH;,256,3,2,1,33,3,3,3
+RtpHeaderExtensionInformation,ok,OFF,,162,2,0,0,14,0,0,2
+RtpPayloadInformationList,rule,OFF,,247,1,0,0,7,,,1
+RtpPayloadInformation,rule,OFF,,287,2,0,0,14,,,2
+RtpPayloadType,ok,OFF,,72,1,0,0,7,0,0,1
+EcnMarkingForL4sIndicationEntry,ok,OFF,,75,1,0,0,7,0,0,1
+AccessType,ok,OFF,,69,1,0,1,0,1,0,0
+IntraN1ModeNasTransparentContainer,ok,LOW,option (NAS.PACK) = LOW;,433,7,4,1,90,6,2,6
+N1ModeToS1ModeNasTransparentContainer,ok,OFF,,57,1,0,0,7,0,0,1
+Snssai,rule,OFF,,371,4,0,0,28,,,4
+S1ModeToN1ModeNasTransparentContainer,ok,LOW,option (NAS.PACK) = LOW;,401,6,4,3,59,5,1,5
