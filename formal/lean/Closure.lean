@@ -155,7 +155,7 @@ theorem simulation (lim : Budget.Vector) (m : Nat) (d : Direction) (plan : Tree)
     obtain ⟨rfl,rfl⟩ := Result.ok.inj ok
     exact ⟨rfl,rfl,⟨rfl,cap,phys,rfl,fun _ _ => rfl⟩,fun _ => rfl,by simp [slice]⟩
   | group cs =>
-    rw [exec] at ok
+    simp only [exec] at ok
     split at ok
     · contradiction
     · rename_i u log h
@@ -163,7 +163,7 @@ theorem simulation (lim : Budget.Vector) (m : Nat) (d : Direction) (plan : Tree)
       obtain ⟨rfl,rfl⟩ := Result.ok.inj ok
       simpa [widths] using And.intro (cell_sizes _ _ _ good) frame
   | delegate f =>
-    rw [exec] at ok
+    simp only [exec] at ok
     split at ok
     · split at ok
       · contradiction
@@ -176,7 +176,7 @@ theorem simulation (lim : Budget.Vector) (m : Nat) (d : Direction) (plan : Tree)
     rw [exec] at ok
     obtain ⟨u,as',bs,h,k,rfl⟩ := (bind_ok_iff _ _ _ _).mp ok
     obtain ⟨a,first⟩ := left s u _ cap phys h
-    obtain ⟨ec,⟨_,hc,hp,sz,_⟩,_⟩ := first
+    obtain ⟨ec,⟨_,hc,hp,sz,_⟩,_⟩ := (show Frame d s u as'.flatten from first)
     obtain ⟨b,last⟩ := right u t _ (by omega) (by omega) k
     rw [widths,List.map_append,a,b,List.flatten_append]
     exact ⟨rfl,GroupRun.join d s u t _ _ first last⟩
@@ -190,10 +190,78 @@ theorem simulation (lim : Budget.Vector) (m : Nat) (d : Direction) (plan : Tree)
       · rename_i u ys h
         split at ok
         · obtain ⟨rfl,rfl⟩ := Result.ok.inj ok
-          obtain ⟨len,_,⟨pos,high,bound,sz,away⟩,same,saved⟩ := ih _ _ _ fit.1 phys h
+          obtain ⟨len,_,⟨pos,high,bound,sz,away⟩,same,saved⟩ := ih (inner s q) u ys fit.1 phys h
           exact ⟨len,rfl,⟨pos,Nat.le_trans high fit.2.1,bound,sz,away⟩,same,saved⟩
         · contradiction
     · contradiction
+
+/- Carry each source constraint through the very same nested trace.
+   P is the independently imported interpretation of each external
+   binding, conditional on success of its actual private handoff. -/
+abbrev Model := Foreign → St → St → Prop
+
+def Meaning (d : Direction) (P : Model) : Tree → St → St → Parts → Prop
+  | .absent,s,t,xs => t = s ∧ xs = []
+  | .group cs,s,t,xs => Aligned d cs xs ∧ Frame d s t xs.flatten
+  | .delegate f,s,t,xs => P f s t ∧ xs = [slice t.staged.data s.pos f.site.width] ∧
+      Frame d s t xs.flatten
+  | .seq x y,s,t,xs => ∃ u a b, xs = a ++ b ∧ Meaning d P x s u a ∧ Meaning d P y u t b
+  | .enter q x,s,t,xs => s.pos ≤ q ∧ q ≤ s.cap ∧ t.pos = q ∧ t.cap = s.cap ∧
+      ∃ u, t = {u with cap := s.cap} ∧ Meaning d P x (inner s q) u xs
+
+theorem interpretation (lim : Budget.Vector) (m : Nat) (d : Direction) (P : Model)
+    (external : ∀ f s t log, foreign lim f d s = .ok t log → P f s t)
+    (plan : Tree) (s t : St) (xs : Parts) (ok : exec lim m d plan s = .ok t xs) :
+    Meaning d P plan s t xs := by
+  induction plan generalizing s t xs with
+  | absent =>
+    obtain ⟨rfl,rfl⟩ := Result.ok.inj ok
+    exact ⟨rfl,rfl⟩
+  | group cs =>
+    simp only [exec] at ok
+    split at ok
+    · contradiction
+    · rename_i u log h
+      obtain ⟨ys,rfl,good,frame⟩ := contributions _ _ _ _ _ _ _ h
+      obtain ⟨rfl,rfl⟩ := Result.ok.inj ok
+      simpa [Meaning] using And.intro good frame
+  | delegate f =>
+    simp only [exec] at ok
+    split at ok
+    · split at ok
+      · contradiction
+      · rename_i u log h
+        obtain ⟨rfl,rfl⟩ := Result.ok.inj ok
+        exact ⟨external _ _ _ _ h,rfl,by simpa using (external_frame _ _ _ _ _ _ h).2⟩
+    · contradiction
+  | seq x y left right =>
+    rw [exec] at ok
+    obtain ⟨u,a,b,h,k,rfl⟩ := (bind_ok_iff _ _ _ _).mp ok
+    exact ⟨u,a,b,rfl,left _ _ _ h,right _ _ _ k⟩
+  | enter q x ih =>
+    rw [exec] at ok
+    unfold scopedStep at ok
+    split at ok
+    · rename_i fit
+      split at ok
+      · contradiction
+      · rename_i u ys h
+        split at ok
+        · rename_i stop
+          obtain ⟨rfl,rfl⟩ := Result.ok.inj ok
+          exact ⟨fit.1,fit.2.1,stop,rfl,u,rfl,ih _ _ _ h⟩
+        · contradiction
+    · contradiction
+
+theorem nested_control (lim : Budget.Vector) (m : Nat) (s t : St)
+    (site : FieldRun.Site) (q : Nat) :
+    exec lim m .output (.enter q (.group [Members.fixed site [true]])) s ≠ .ok t [[false]] := by
+  intro ok
+  have proof := interpretation lim m .output (fun _ _ _ => True)
+    (fun _ _ _ _ _ => trivial) _ _ _ _ ok
+  obtain ⟨_,_,_,_,_,_,aligned,_⟩ := proof
+  have bad : some [true] = some [false] := aligned.1.2
+  simp at bad
 
 theorem rollback (lim : Budget.Vector) (m : Nat) (d : Direction) (x y : Tree)
     (s u : St) (xs ys : Parts) (e : Error) (b : Ledger)

@@ -67,7 +67,7 @@ theorem local_source (d : Family) (wire : TypedBody.Bits) (path : Path)
     | none => simp [localBody,mode,Funding.reference] at bad
     | some make =>
       simp only [localBody,mode,adapt_ref] at bad
-      split at bad <;> contradiction
+      split at bad <;> simp at bad
 
 def Sound (d : Family) (wire : TypedBody.Bits) (sites : Path → Local) : Prop :=
   ∀ path cap count p out es, Walk (sites path) cap (minimum d path) count 0 p [] out es →
@@ -109,7 +109,7 @@ theorem layer_sound (d : Family) (wire : TypedBody.Bits) (sub : Option (Path →
           simp only [localBody,mode,adapt_ref] at ok
           split at ok
           · rename_i data ret
-            obtain ⟨q',values,unit⟩ := data
+            obtain ⟨q',values,_⟩ := data
             obtain ⟨rfl,eq⟩ := Prod.mk.inj (Except.ok.inj ok)
             have sameValue : Value.fields values = v := (Prod.mk.inj eq).1
             subst v
@@ -160,7 +160,7 @@ theorem advance (cap p k : Nat) (xs : List Entry) (out : ResultList) (x : Entry)
   obtain ⟨low,high,items,eq,len,contig,widths⟩ := ih
   refine ⟨by omega,high,x :: items,by simpa using eq,by simp [len],?_,?_⟩
   · simp [Mapped.contiguous,start,Nat.le_of_lt pos,contig]
-  · change out.1 = p + ((x.stop-x.start :: MappedRun.widths items).sum)
+  · change out.1 = p + (((x.stop-x.start) :: MappedRun.widths items).sum)
     rw [List.sum_cons]
     omega
 
@@ -169,12 +169,16 @@ theorem progress (d : Family) (wire : TypedBody.Bits) (path : Path)
     (tr : Trace d wire path cap p k xs out) : Progress cap p k xs out := by
   induction tr with
   | done fit => exact ⟨Nat.le_refl _,fit,[],by simp,rfl,rfl,rfl⟩
-  | ignored frame _ _ ih =>
-    exact advance _ _ _ _ _ _ ih rfl (Nat.lt_of_lt_of_le frame.2.1 frame.2.2.1)
-  | kept frame _ _ _ _ ih =>
-    exact advance _ _ _ _ _ _ ih rfl (Nat.lt_of_lt_of_le frame.2.1 frame.2.2.1)
-  | nested frame _ _ _ _ _ ih =>
-    exact advance _ _ _ _ _ _ ih rfl (Nat.lt_of_lt_of_le frame.2.1 frame.2.2.1)
+  | @ignored path p cap xs k h field rule reason out frame _ _ ih =>
+    exact advance cap p k xs out ⟨field,h.key,p,h.stop,.skip rule reason⟩ ih rfl
+      (Nat.lt_of_lt_of_le frame.2.1 frame.2.2.1)
+  | @kept path p cap xs k h f v out frame _ _ _ _ ih =>
+    exact advance cap p k xs out ⟨some f,h.key,p,h.stop,.keep (.fields v)⟩ ih rfl
+      (Nat.lt_of_lt_of_le frame.2.1 frame.2.2.1)
+  | @nested path p cap xs k h f count entries out frame _ _ _ _ _ ih =>
+    exact advance cap p k xs out
+      ⟨some f,h.key,p,h.stop,.keep (.children (nextPath path xs.length f) entries)⟩ ih rfl
+      (Nat.lt_of_lt_of_le frame.2.1 frame.2.2.1)
 
 theorem retained (xs ys : List Entry) :
     Occurrences.excluded (xs ++ ys) = Occurrences.excluded xs ++ Occurrences.excluded ys := by
@@ -203,7 +207,7 @@ theorem authorized (d : Family) (wire : TypedBody.Bits) (depth : Nat) (path : Pa
   obtain ⟨es,hist,_,_⟩ := (funded _ _ _ _ _ _ _ _ _ _ _).mp ok
   have tr := all_depths d wire depth path cap count p out es hist
   have prog := progress _ _ _ _ _ _ _ _ tr
-  obtain ⟨_,_,items,eq,len,_⟩ := prog
+  obtain ⟨items,eq,len,_⟩ := prog.2.2
   have size : out.2.length = count := by rw [eq,List.nil_append,len]
   have keep := retains (plan d wire depth path p cap count) lim b
   unfold plan at keep

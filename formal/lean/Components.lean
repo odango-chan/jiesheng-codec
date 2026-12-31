@@ -30,7 +30,7 @@ theorem complete (word : List Bool) (cs : List Column) (k : Key) :
   induction cs generalizing k with
   | nil => cases k <;> simp [key,Corresponds]
   | cons c cs ih =>
-    cases k <;> simp [key,Option.bind_eq_some_iff,Option.map_eq_some_iff,Corresponds,← ih,and_assoc]
+    cases k <;> simp [key,Option.bind_eq_some_iff,Option.map_eq_some_iff,Corresponds,← ih]
 
 theorem member (d : Direction) (pre post : Spec) (c : Members.Cell)
     (xs : GroupMask.Parts) (good : Aligned d (pre ++ c :: post) xs) (pos : 0 < c.width) :

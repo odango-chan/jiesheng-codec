@@ -96,7 +96,7 @@ theorem separate (i : Input) (ys : List Item) (f : MessageSlots.Field)
   · rename_i ok
     split at h
     · obtain ⟨_,_,he⟩ := Option.bind_eq_some_iff.mp h
-      split at he <;> contradiction
+      split at he <;> simp at he
     · rename_i u hu
       obtain ⟨x,hx,eq⟩ := (Codebooks.mapped _ _ _).mp h
       have e : x = c := by injection eq

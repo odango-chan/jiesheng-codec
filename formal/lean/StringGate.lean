@@ -57,7 +57,7 @@ theorem fixed_value (x : Bits) (n : Nat) (width : Int) (opts : Types.FieldOption
     ((Types.interpretation_exact _ _).mp decl).1
   have eq := sizes (.packed n (count n) (low n) 0) _ none ok rfl
   change accepts .bits n _ _ = true ↔ _ at eq
-  simp only [amount,Contains,endpoints,Types.limits] at eq
+  simp only [unitOf,amount,Contains,endpoints,Types.limits] at eq
   have bound := domain _ ok
   simp only [endpoints,Types.limits] at bound
   rw [eq]
@@ -134,7 +134,7 @@ theorem accepted (j : Job) (n : Nat) (r v : Rule) (lim : Budget.Vector) (s t : E
     · rw [good valid] at ok
       refine ⟨valid.1,valid.2,?_⟩
       cases e : step lim CheckedWire.maximum (action j n) s <;> rw [e] at ok
-      · exact ok
+      · simpa only [lift,Sequences.Result.ok.injEq] using ok
       · contradiction
     · rw [bad valid] at ok
       contradiction
