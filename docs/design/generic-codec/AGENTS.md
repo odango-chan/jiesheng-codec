@@ -1,7 +1,7 @@
 # Generic Codec Design Agent Instructions
 
 **Applies to:** `docs/design/generic-codec/**`  
-**Artifact type:** English-only agent instructions. Human-facing design documents follow the bilingual policy in `../../AGENTS.md`.  
+**Artifact type:** English-only agent instructions. Engineering documents follow the single-source policy in `../../AGENTS.md`.  
 **Status:** working instructions for the design phase. This file does not declare the design accepted or frozen.
 
 ## 1. Mission and project context
@@ -51,7 +51,7 @@ Before editing, read:
 9. `rust-runtime.md`.
 10. `wire-primitives-design.md`.
 11. `reviews/generic-design-review-2026-12-28.md`.
-12. `../../validation/nas/nas-schema-mapping.md` and its Chinese counterpart.
+12. `../../validation/nas/nas-schema-mapping.md`. Consult earlier translations when recovering evidence.
 13. `../../verification/formal/README.md` for proof-boundary alignment.
 14. `../../protocol-roadmap.md`.
 15. The pinned local Schema and provenance under `examples/`.
@@ -214,15 +214,9 @@ Resolve disagreements using standards, independently reviewed Schema metadata, a
 
 ## 11. Document organization and language
 
-The complete protocol-neutral engineering design belongs in `docs/design/generic-codec/`. Protocol-specific validation plans and results belong in `docs/validation/`. Formal proof goals, mathematical models, and proof strategies belong in `docs/verification/formal/`. Historical evidence and machine-generated inventories remain under `references/formal-verification/`.
+Use the [engineering register](../../engineering/README.md) for active owners, decisions and historical evidence. Keep one living English Markdown contract per topic. Follow the publication instructions for bilingual LaTeX. Keep original-language evidence, including failed alternatives.
 
-Human-facing design files use paired files:
-- English canonical file: default filename, no `.en` suffix.
-- Chinese counterpart: same basename with `.zh-CN.md`.
-
-Agent instruction files are English-only. Do not create a Chinese counterpart for this file.
-
-Use short, direct sentences. Put background, purpose, scope, assumptions, and definitions before detailed rules. Keep equations and examples equivalent across the English and Chinese design documents.
+Use short, direct sentences. Put scope, assumptions and definitions before rules. Preserve equations, examples and their limitations.
 
 ## 12. Cross-document synchronization
 
@@ -235,7 +229,7 @@ At minimum, check:
 - semantic contracts ↔ Rust runtime;
 - constructor contracts ↔ composition matrix;
 - generic design ↔ NAS/PFCP roadmap;
-- all canonical English files ↔ their Chinese counterparts;
+- affected decisions ↔ evidence and publication impact;
 - design requirements ↔ the traceability ledger.
 
 Do not duplicate full contracts across documents. Assign each topic one canonical owner document and link to it from other documents.
@@ -311,25 +305,25 @@ Before any documentation change:
 1. Read the repository root `AGENTS.md` and `docs/AGENTS.md`.
 2. Read this file and the document register in `README.md`.
 3. Identify the single canonical owner document for the topic.
-4. List all dependent documents and language counterparts that may be affected.
+4. List all dependent documents and edition baselines that may be affected.
 5. If the topic has no owner, or two documents claim ownership, stop. Update the register and obtain an explicit ownership decision before drafting.
 
 After any documentation change:
 1. Update the canonical owner first.
-2. Update affected dependents and the Chinese counterpart in the same change when meaning changes.
+2. Update affected engineering dependents in the same change when meaning changes.
 3. Check for duplicate definitions, conflicting symbols, stale counts, stale source commits, inconsistent status labels, and broken relative links.
-4. Re-read the final versions. Do not claim synchronization unless both language versions were compared.
-5. Report: owner document, changed files, dependents checked, counterpart status, unresolved conflicts, and validations actually run.
+4. Re-read the final versions. Check publication impact without silently revising a pinned edition.
+5. Report: owner document, changed files, dependents checked, publication impact, unresolved conflicts, and validations actually run.
 
 Never create a new design document merely to avoid editing an existing owner. Never copy a technical contract into a review, index, mapping, or evidence file. Those files may summarize it briefly and link to the owner.
 
 ## 17. Directory boundaries
 
-- Protocol-neutral engineering design and semantic contracts belong under `docs/design/generic-codec/`.
+- The registered design owners include `docs/design/generic-codec/` and `docs/design/schema/`. Only the latter owns semantic contracts.
 - Formal proof methods and obligations belong under `docs/verification/formal/`.
-- Protocol-instance and runtime validation belong under `docs/validation/`.
+- Follow the validation register for protocol and runtime evidence.
 - All human-facing documentation belongs under `docs/`.
-- Historical audits, imported reference material, theorem inventories, Lean artifacts, and traceability evidence belong under `references/`.
+- Project evidence remains under its engineering owner or archive. Reserve `references/` for external originals.
 - Pinned protocol Schema source examples belong under `examples/`.
 - Do not place current normative design contracts under `references/`.
 - Do not require another repository to read, build, or validate the pinned NAS and NEWNAS example inputs.
@@ -346,6 +340,6 @@ Before declaring a documentation task complete, check:
 - Schema baseline commit, schema version, and registry generation are explicit;
 - local links resolve within this repository;
 - external links are used only for provenance or standards that cannot be copied;
-- English and Chinese counterparts carry equivalent technical content, or the missing counterpart is explicitly marked.
+- engineering changes identify publication impact and each revised publication is technically equivalent in both languages.
 
 This checklist is a required gate. Passing the checklist does not itself mean the design is accepted or frozen.

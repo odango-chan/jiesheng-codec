@@ -2,7 +2,9 @@
 
 This directory contains historical feasibility experiments only. It is not production Codec source and must not be imported by the future Python package or Rust workspace.
 
-## Contents
+[Method](benchmark-methodology.md) · [Plan](poc-plan.md) · [Recorded results](../../../experiments/poc/benchmark-results-2026-12-28.md)
+
+## Contents of [the isolated source directory](../../../../experiments/poc/)
 
 - `rust/`: standalone Rust microbenchmark and DescriptorSet-loading experiment.
 - `go/`: equivalent Go comparison baseline.

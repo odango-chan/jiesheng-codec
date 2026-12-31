@@ -4,12 +4,12 @@ Applies to every file under `docs/**`. This file supplements the repository root
 
 ## Ownership and location
 
-- All human-facing documentation belongs under `docs/`.
-- The generic Codec engineering design is owned by `docs/design/generic-codec/` and `docs/design/schema/`. The normative semantics live in `docs/design/schema/semantic-contracts.md`. Repository/package/workspace/tooling architecture is owned by `docs/design/repository/`. Formal proof methods are owned by `docs/verification/formal/`. Protocol-instance and runtime validation are owned by `docs/validation/`.
+- Route work through `engineering/README.md` or `publications/README.md`. Engineering rules also govern the registered design, verification, validation, experiment and roadmap files outside `engineering/`. The existing #38 report subtree follows its own build and publication review until integrated.
+- The generic Codec engineering design is owned by `docs/design/generic-codec/` and `docs/design/schema/`. The normative semantics live in `docs/design/schema/semantic-contracts.md`. Repository/package/workspace/tooling architecture is owned by `docs/design/repository/`. Formal proof methods are owned by `docs/verification/formal/`. Protocol-instance and runtime validation follow the validation register, including moved studies under `docs/engineering/`.
 - Every technical topic has exactly one canonical owner document. The document registers in `docs/design/generic-codec/README.md`, `docs/design/repository/README.md`, `docs/verification/formal/README.md`, and `docs/validation/README.md` are authoritative for their respective scopes.
 - `README.md` files are indexes. They summarize navigation and status; they do not duplicate technical contracts.
-- `docs/experiments/poc/` contains human-facing POC reports. POC source code belongs under `experiments/poc/`, never under `docs/` or production source directories.
-- Project-authored research, inventories, theorem matrices, Lean inventories, traceability records, audits, reviews, and design-history documents belong under the appropriate `docs/verification/`, `docs/validation/`, or `docs/design/` owner. Historical status does not make project-authored material an external reference.
+- `docs/engineering/validation/poc/` owns POC methods and links the original measured report under `docs/experiments/poc/`. POC source code belongs under `experiments/poc/`, never under `docs/` or production source directories.
+- Project-authored research, inventories, theorem matrices, Lean inventories, traceability records, audits, reviews, and design-history documents belong under the responsible engineering owner or its indexed archive. Historical status does not make project-authored material an external reference.
 - `references/` is reserved for externally authored original files that must be retained in-repository for licensing, audit, or reproducibility reasons. Cite ordinary external standards and web sources by stable identifier/URL instead of copying them without a concrete retention rationale.
 - The current top-level `references/` tree is transitional. Do not add new project-authored material there. Existing project-authored records are migrated only through a separately reviewed, history-preserving change after the ownership policy is accepted; do not delete evidence.
 - Do not create parallel copies, compatibility stubs, or moved notices unless an external link migration explicitly requires one. Update internal links instead.
@@ -25,14 +25,14 @@ Before editing:
 
 After editing:
 1. Update every affected dependent document in the same change.
-2. Synchronize the Chinese counterpart when technical meaning changes. Agent instructions remain English-only.
+2. Record the engineering impact on decisions, claims, evidence and future editions. Synchronize both languages within a publication revision.
 3. Check definitions, symbols, units, constructor names, status labels, source baselines, examples, cross-references, and relative links.
-4. Report changed files, owner document, dependents checked, counterpart status, unresolved conflicts, and validations actually run.
+4. Report changed files, owner document, dependents checked, edition impact, unresolved conflicts, and validations actually run.
 5. Do not claim consistency merely because the checklist was completed; record any unresolved item.
 
 ## Language policy
 
-Human-facing design documents use separate English and Chinese files. English uses the default filename. Chinese uses the sibling `.zh-CN.md` suffix. They must be technically equivalent, not one a summary of the other.
+Use one English Markdown source per living engineering topic. Preserve original-language evidence and earlier `.zh-CN.md` files as historical records. Never infer that they describe the latest English revision. Inspect both versions before retiring, excerpting or resolving conflicting evidence. Record unique facts before removal. Do not translate every engineering change. Author complete bilingual LaTeX editions when the corresponding topic is accepted. Keep published editions on their cited revision.
 
 Do not create Chinese copies of `AGENTS.md` or other operational instruction files.
 

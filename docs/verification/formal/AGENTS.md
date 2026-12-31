@@ -18,7 +18,7 @@ Define how properties of the generic Codec design are stated, decomposed, and ev
 6. This directory's `README.md`.
 7. The theorem inventory, assumption matrix, and theorem-family reconciliation under `inventories/`.
 8. The canonical traceability ledger under `traceability/`.
-9. Dated reviews/audits and superseded proposals under `reviews/` and `history/`.
+9. Dated reviews/audits and superseded proposals under `reviews/`, `history/` and `../../engineering/archive/formal/`.
 
 ## Assurance decomposition
 
@@ -45,4 +45,4 @@ Compose only matching domains, assumptions, observations and evidence. Retain T0
 - Distinguish proposed proof obligations, mechanized proofs, reviewed proofs, and test evidence.
 - Lean is optional future assurance and is not an engineering-design acceptance prerequisite under the current project decision.
 - Do not begin implementation or claim proof completion without explicit evidence and authorization.
-- Human-facing documents require separate English and Chinese files. Agent instructions remain English-only.
+- Use English Markdown for engineering and retain historical evidence in its original language. Use paired LaTeX for publication. Agent instructions remain English-only.
