@@ -315,9 +315,114 @@ def transport(a):
           "two absent outer type cases, UPP-CMI m2/m3")
 
 
+def tagged(a):
+    # Project only seq, target and source rule from #28 presence-audit-v8.csv
+    # (76a9f9b9). No repetition of the historical procedure survey.
+    rc = a.rc
+    expected = """
+93 PduSessionEstablishmentAccept.pdu_address R-PDUSESSESTACC-PDU-ADDRESS
+94 PduSessionEstablishmentReject.back_off_timer_value R-PDUSESSESTREJ-BACK-OFF-TIMER-VALUE
+95 PduSessionEstablishmentReject.allowed_ssc_mode R-PDUSESSESTREJ-ALLOWED-SSC-MODE
+96 PduSessionEstablishmentReject.five_gsm_congestion_re_attempt_indicator R-PDUSESSESTREJ-FIVE-GSM-CONGESTION-RE-ATTEMPT-INDICATOR
+97 PduSessionEstablishmentReject.re_attempt_indicator R-PDUSESSESTREJ-RE-ATTEMPT-INDICATOR
+98 PduSessionModificationReject.back_off_timer_value R-PDUSESSMODREJ-BACK-OFF-TIMER-VALUE
+99 PduSessionModificationReject.five_gsm_congestion_re_attempt_indicator R-PDUSESSMODREJ-FIVE-GSM-CONGESTION-RE-ATTEMPT-INDICATOR
+100 PduSessionModificationReject.re_attempt_indicator R-PDUSESSMODREJ-RE-ATTEMPT-INDICATOR
+101 PduSessionReleaseCommand.five_gsm_congestion_re_attempt_indicator R-PDUSESSRELCMD-FIVE-GSM-CONGESTION-RE-ATTEMPT-INDICATOR
+102 RegistrationRequest.five_gmm_capability R-REGREQ-FIVE-GMM-CAPABILITY
+103 RegistrationRequest.ue_security_capability R-REGREQ-UE-SECURITY-CAPABILITY
+104 RegistrationRequest.payload_container_type R-REGREQ-PAYLOAD-CONTAINER-TYPE
+105 RegistrationRequest.requested_t3512_value R-REGREQ-REQUESTED-T3512-VALUE
+106 RegistrationReject.lower_bound_timer_value R-REGREJ-LOWER-BOUND-TIMER-VALUE
+107 RegistrationReject.extended_five_gmm_cause R-REGREJ-EXTENDED-FIVE-GMM-CAUSE
+108 UlNasTransport.pdu_session_id R-ULNASTRANSPORT-PDU-SESSION-ID
+109 UlNasTransport.additional_information R-ULNASTRANSPORT-ADDITIONAL-INFORMATION
+110 UlNasTransport.ma_pdu_session_information R-ULNASTRANSPORT-MA-PDU-SESSION-INFORMATION
+111 UlNasTransport.non_3gpp_access_path_switching_indication R-ULNASTRANSPORT-NON-3GPP-ACCESS-PATH-SWITCHING-INDICATION
+112 UlNasTransport.payload_container_information R-ULNASTRANSPORT-PAYLOAD-CONTAINER-INFORMATION
+113 DlNasTransport.pdu_session_id R-DLNASTRANSPORT-PDU-SESSION-ID
+114 DlNasTransport.additional_information R-DLNASTRANSPORT-ADDITIONAL-INFORMATION
+115 DlNasTransport.back_off_timer_value R-DLNASTRANSPORT-BACK-OFF-TIMER-VALUE
+116 DlNasTransport.lower_bound_timer_value R-DLNASTRANSPORT-LOWER-BOUND-TIMER-VALUE
+117 DeregistrationRequestUeTerminated.lower_bound_timer_value R-DEREGREQUETERM-LOWER-BOUND-TIMER-VALUE
+118 ServiceReject.lower_bound_timer_value R-SERVICEREJ-LOWER-BOUND-TIMER-VALUE
+119 SecurityModeCommand.replayed_s1_ue_security_capabilities R-SECMODECMD-REPLAYED-S1-UE-SECURITY-CAPABILITIES
+120 ControlPlaneServiceRequest.payload_container_type R-CPSERVICEREQ-PAYLOAD-CONTAINER-TYPE
+121 ControlPlaneServiceRequest.pdu_session_id R-CPSERVICEREQ-PDU-SESSION-ID
+122 ControlPlaneServiceRequest.additional_information R-CPSERVICEREQ-ADDITIONAL-INFORMATION
+"""
+    sites = {}
+    for line in expected.strip().splitlines():
+        row, path, key = line.split()
+        sites[path] = int(row), key
+    seen = set()
+    for m in a.messages.values():
+        if not m.options.HasExtension(rc.MESSAGE):
+            continue
+        for d in m.field:
+            f = a.fact(m.name, d.name)
+            if not f.HasField("iei") or not f.condition_rule_id:
+                continue
+            r = a.rules[f.condition_rule_id]
+            if r.readiness != rc.NAS_RULE_READINESS_EXECUTABLE:
+                continue
+            path = m.name+"."+d.name
+            row, key = sites[path]
+            assert key == r.id
+            b, = r.condition.bindings
+            assert b.field.message+"."+b.field.field == "ca.protocol.nas.v1."+path
+            if row in (108, 113, 121):
+                assert f.presence == 3 and b.scope == rc.NAS_CONDITION_SCOPE_BOTH
+            else:
+                assert f.presence == 2 and b.scope == rc.NAS_CONDITION_SCOPE_ENCODE
+            seen.add(path)
+    assert seen == sites.keys() and len(seen) == 30
+
+    def binding(row):
+        key, = [k for i,k in sites.values() if i == row]
+        b, = a.rules[key].condition.bindings
+        assert b.presence_relation == rc.NAS_CONDITION_PRESENCE_RELATION_NECESSARY_ONLY
+        return b.expression
+
+    codes = a.enums["FiveGsmCauseValue"]
+    def match(op, code):
+        assert op.field.message.endswith(".FiveGsmCause") and op.field.field == "cause"
+        assert op.operator in (rc.NAS_CONDITION_OPERATOR_IN, rc.NAS_CONDITION_OPERATOR_NOT_IN)
+        return (code in {codes[v] for v in op.enum_values}) == (op.operator == rc.NAS_CONDITION_OPERATOR_IN)
+
+    def paired(expr, timer, code):
+        has, test = (x.operand for x in expr.all_of.operands)
+        assert has.field.field == "back_off_timer_value"
+        assert has.operator in (rc.NAS_CONDITION_OPERATOR_PRESENT, rc.NAS_CONDITION_OPERATOR_ABSENT)
+        return (timer == (has.operator == rc.NAS_CONDITION_OPERATOR_PRESENT)) and match(test, code)
+
+    ordinary, special = binding(97).any_of.operands
+    timerless = {50, 51, 57, 58, 61}
+    congestion = {26, 67, 69}
+    for code in range(256):
+        for timer in (False, True):
+            a1 = paired(ordinary, timer, code)
+            a2 = paired(special, timer, code)
+            assert a1 == (timer and code not in {26, 28, 39, 46, 54, 67, 68, 69} | timerless)
+            assert a2 == (not timer and code in timerless)
+            assert not (a1 and a2)
+            if code in timerless:
+                assert not match(binding(94).operand, code)
+            assert paired(binding(100), timer, code) == (
+                timer and code not in {26, 37, 44, 45, 46, 59, 67, 69, 83, 84, 87})
+        assert match(binding(98).operand, code) == (code not in {37, 44, 45, 46, 59, 83, 84, 87})
+    for code in congestion:
+        for high, emergency, allowed in ((False, False, True), (True, False, False),
+                                        (False, True, False), (True, True, False)):
+            assert (match(binding(98).operand, code) and not high and not emergency) == allowed
+    print("A4 tagged: 27 O send-only and 3 C positive triggers, timerless 5, congestion 3,",
+          "paired timer guards, 12 procedure projections")
+
+
 def run(a):
     open_lengths(a)
     selected(a)
     routing(a)
     transport(a)
+    tagged(a)
     conflicts(a)

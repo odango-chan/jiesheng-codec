@@ -22,7 +22,33 @@ DL_INFO = "R-DLNASTRANSPORT-ADDITIONAL-INFORMATION"
 CP_INFO = "R-CPSERVICEREQ-ADDITIONAL-INFORMATION"
 CP_ID = "R-CPSERVICEREQ-PDU-SESSION-ID"
 SESSION_IDS = {CP_ID, "R-ULNASTRANSPORT-PDU-SESSION-ID", "R-DLNASTRANSPORT-PDU-SESSION-ID"}
-CHANGED = {*SESSION_IDS, DL_INFO, CP_INFO, PAIR, LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT, SHAPE, GAD, ENTRY, *TV1, *TV3}
+# Remaining O bindings in the #28 ledger (93..122). The three C rules
+# and two previously corrected O rules have their own amendments below.
+SEND_ONLY = {
+    "R-PDUSESSESTACC-PDU-ADDRESS",  # 93
+    "R-PDUSESSESTREJ-BACK-OFF-TIMER-VALUE",  # 94
+    "R-PDUSESSESTREJ-ALLOWED-SSC-MODE",  # 95
+    "R-PDUSESSESTREJ-FIVE-GSM-CONGESTION-RE-ATTEMPT-INDICATOR",  # 96
+    "R-PDUSESSESTREJ-RE-ATTEMPT-INDICATOR",  # 97
+    "R-PDUSESSMODREJ-BACK-OFF-TIMER-VALUE",  # 98
+    "R-PDUSESSMODREJ-FIVE-GSM-CONGESTION-RE-ATTEMPT-INDICATOR",  # 99
+    "R-PDUSESSMODREJ-RE-ATTEMPT-INDICATOR",  # 100
+    "R-PDUSESSRELCMD-FIVE-GSM-CONGESTION-RE-ATTEMPT-INDICATOR",  # 101
+    "R-REGREQ-PAYLOAD-CONTAINER-TYPE",  # 104
+    "R-REGREQ-REQUESTED-T3512-VALUE",  # 105
+    "R-REGREJ-LOWER-BOUND-TIMER-VALUE",  # 106
+    "R-REGREJ-EXTENDED-FIVE-GMM-CAUSE",  # 107
+    "R-ULNASTRANSPORT-MA-PDU-SESSION-INFORMATION",  # 110
+    "R-ULNASTRANSPORT-NON-3GPP-ACCESS-PATH-SWITCHING-INDICATION",  # 111
+    "R-ULNASTRANSPORT-PAYLOAD-CONTAINER-INFORMATION",  # 112
+    "R-DLNASTRANSPORT-BACK-OFF-TIMER-VALUE",  # 115
+    "R-DLNASTRANSPORT-LOWER-BOUND-TIMER-VALUE",  # 116
+    "R-DEREGREQUETERM-LOWER-BOUND-TIMER-VALUE",  # 117
+    "R-SERVICEREJ-LOWER-BOUND-TIMER-VALUE",  # 118
+    "R-SECMODECMD-REPLAYED-S1-UE-SECURITY-CAPABILITIES",  # 119
+    "R-CPSERVICEREQ-PAYLOAD-CONTAINER-TYPE",  # 120
+}
+CHANGED = {*SEND_ONLY, *SESSION_IDS, DL_INFO, CP_INFO, PAIR, LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT, SHAPE, GAD, ENTRY, *TV1, *TV3}
 
 
 def profile_types(src):
@@ -58,7 +84,42 @@ def require_type(b, lib):
 
 def amend(original, lib):
     rule = lib.NasRuleDefinition.FromString(original.SerializeToString())
-    if rule.id in SESSION_IDS:
+    if rule.id in SEND_ONLY:
+        b, = rule.condition.bindings
+        assert b.scope == lib.NAS_CONDITION_SCOPE_BOTH
+        b.scope = lib.NAS_CONDITION_SCOPE_ENCODE
+        if rule.id == "R-PDUSESSESTREJ-RE-ATTEMPT-INDICATOR":
+            # §6.4.1.4.1 adds an independent permission without a timer.
+            timerless = ["FIVE_GSM_CAUSE_PDU_SESSION_TYPE_"+name+"_ONLY_ALLOWED"
+                         for name in ("IPV4", "IPV6", "IPV4V6", "UNSTRUCTURED", "ETHERNET")]
+            prior = lib.NasConditionExpression()
+            prior.CopyFrom(b.expression)
+            timer, cause = prior.all_of.operands
+            assert timer.operand.operator == lib.NAS_CONDITION_OPERATOR_PRESENT
+            assert cause.operand.operator == lib.NAS_CONDITION_OPERATOR_NOT_IN
+            b.expression.Clear()
+            arms = b.expression.any_of.operands
+            arms.add().CopyFrom(prior)
+            arms[0].all_of.operands[1].operand.enum_values.extend(timerless)
+            other = arms.add().all_of.operands
+            other.add().CopyFrom(timer)
+            other[0].operand.operator = lib.NAS_CONDITION_OPERATOR_ABSENT
+            other.add().CopyFrom(cause)
+            other[1].operand.operator = lib.NAS_CONDITION_OPERATOR_IN
+            other[1].operand.enum_values[:] = timerless
+            rule.summary = ("Send with an eligible timer or without a timer for 50/51/57/58/61 "
+                            "under 6.4.1.4.1. Other process requirements still apply.")
+            rule.condition.context_description = rule.summary
+        elif rule.id == "R-PDUSESSMODREJ-BACK-OFF-TIMER-VALUE":
+            # §6.4.2.4.1/.2: congestion has its own process gate.
+            op = b.expression.operand
+            assert op.operator == lib.NAS_CONDITION_OPERATOR_NOT_IN
+            for suffix in ("", "_FOR_SPECIFIC_SLICE_AND_DNN", "_FOR_SPECIFIC_SLICE"):
+                op.enum_values.remove("FIVE_GSM_CAUSE_INSUFFICIENT_RESOURCES"+suffix)
+            rule.summary = ("Permit the separate 26/67/69 congestion branch structurally. "
+                            "The procedure excludes priority and emergency cases under 6.4.2.4.1.")
+            rule.condition.context_description = rule.summary
+    elif rule.id in SESSION_IDS:
         # #28 rows 108, 113, 121. Same positive trigger in both directions.
         # An O field has no missing diagnosis. These three are C.
         b, = rule.condition.bindings
@@ -221,4 +282,4 @@ def verify(source, result, lib):
             assert before.id in CHANGED and after == amend(before, lib), before.id
             changes.add(before.id)
     assert changes == CHANGED
-    print("NAS profile: 809 unchanged payloads, 21 structured corrections and 3 summaries:", sorted(changes))
+    print("NAS profile: 787 unchanged payloads, 43 structured corrections and 3 summaries:", sorted(changes))
