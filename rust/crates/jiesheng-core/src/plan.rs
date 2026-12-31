@@ -281,6 +281,8 @@ fn lower_primitive(
     let mut width = None;
     let mut group_bits = None;
     let mut at_bit = None;
+    let mut little_endian = false;
+    let mut lsb_first = false;
     for option in &source.options.decoded {
         match option_suffix(&option.extension) {
             "BITS" => {
@@ -329,6 +331,30 @@ fn lower_primitive(
                                     Phase::Lower,
                                     Code::InvalidSource,
                                     format!("{}.LAYOUT.AT_BIT", contract_field.full_name),
+                                ));
+                            }
+                        },
+                        "LITTLE_ENDIAN" => match field.value {
+                            DecodedValue::Bool(value) => little_endian = value,
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.LAYOUT.LITTLE_ENDIAN", contract_field.full_name),
+                                ));
+                            }
+                        },
+                        "LSB_FIRST" => match field.value {
+                            DecodedValue::Bool(value) => lsb_first = value,
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.LAYOUT.LSB_FIRST", contract_field.full_name),
                                 ));
                             }
                         },
@@ -386,6 +412,24 @@ fn lower_primitive(
             contract_field.full_name.clone(),
         ));
     }
+    if (little_endian || lsb_first) && group_bits.is_some() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.LAYOUT", contract_field.full_name),
+        ));
+    }
+    if little_endian && (width % 8 != 0 || primitive == PrimitiveType::Boolean) {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            format!("{}.LAYOUT.LITTLE_ENDIAN", contract_field.full_name),
+        ));
+    }
     if group_bits.is_some() && at_bit.is_some() {
         return Err(plan_error(
             artifact,
@@ -412,8 +456,16 @@ fn lower_primitive(
             name: contract_field.full_name.clone(),
             width,
             primitive,
-            byte_order: ByteOrder::Big,
-            bit_order: BitOrder::MsbFirst,
+            byte_order: if little_endian {
+                ByteOrder::Little
+            } else {
+                ByteOrder::Big
+            },
+            bit_order: if lsb_first {
+                BitOrder::LsbFirst
+            } else {
+                BitOrder::MsbFirst
+            },
             at_bit,
         },
         group_bits,
@@ -1345,7 +1397,11 @@ fn lower_sequence(
         }
         let (spec, group_bits) = lower_primitive(artifact, budget, contract_field, source_field)?;
         if let Some((members, total, target)) = group.as_mut() {
-            if group_bits.is_some() {
+            if group_bits.is_some()
+                || spec.byte_order != ByteOrder::Big
+                || spec.bit_order != BitOrder::MsbFirst
+                || spec.at_bit.is_some()
+            {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -1381,6 +1437,15 @@ fn lower_sequence(
                 });
             }
         } else if let Some(target) = group_bits {
+            if spec.byte_order != ByteOrder::Big || spec.bit_order != BitOrder::MsbFirst {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            }
             if spec.width == target {
                 children.push(CheckedNode::AtomicGroup {
                     members: vec![spec],

@@ -15,7 +15,7 @@ use crate::error::{Code, Diagnostic, Operation, Phase};
 use crate::ir::{PrimitiveType, SequenceTail};
 use crate::plan::{NodeId, PlanNode, ProfilePlan};
 use crate::value::{FieldId, FieldMap, Presence, Value};
-use crate::wire::{BitPos, Region, with_root};
+use crate::wire::{BitPos, Region, Scalar, with_root};
 use crate::{BitOffset, ErrorBit, UseSite};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -543,7 +543,12 @@ fn decode_node<'p, 'root>(
                 }
             }
             let site = field_site(plan, spec, next_event(event));
-            let raw = match call.read_bits(frame, site, spec.width) {
+            let scalar = Scalar {
+                width: spec.width,
+                bytes: spec.byte_order,
+                bits: spec.bit_order,
+            };
+            let raw = match call.read_scalar(frame, site, scalar) {
                 Ok(raw) => raw,
                 Err(diagnostic) => {
                     let budget = call.budget();
@@ -1194,8 +1199,13 @@ fn encode_node<'p, 'root>(
                 ));
             };
             consumed.insert(spec.field);
+            let scalar = Scalar {
+                width: spec.width,
+                bytes: spec.byte_order,
+                bits: spec.bit_order,
+            };
             if let Err(diagnostic) =
-                call.write_bits(frame, site, frame.relative(*offset), spec.width, raw)
+                call.write_scalar(frame, site, frame.relative(*offset), scalar, raw)
             {
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));

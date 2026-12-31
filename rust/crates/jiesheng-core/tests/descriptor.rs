@@ -2419,3 +2419,91 @@ fn span_case_af2_accepts_rejects_and_derives_assertions() {
     assert_eq!(error.bit, Some(BitOffset(0)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
 }
+
+fn ordered_scalar_source() -> &'static str {
+    r#"syntax = "proto3";
+package pbo;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pbo.Order" };
+message Order {
+  option (codec.SEQUENCE) = true;
+  uint32 little = 1 [(codec.BITS) = 16, (codec.LAYOUT) = { LITTLE_ENDIAN: true }];
+  uint32 lsb = 2 [(codec.BITS) = 5, (codec.LAYOUT) = { LSB_FIRST: true }];
+  uint32 spare = 3 [(codec.BITS) = 3];
+}
+"#
+}
+
+#[test]
+fn c1_little_endian_and_lsb_first_use_wire_orders() {
+    let (bytes, plan) = authoring_plan(ordered_scalar_source());
+    let message = plan.contract.message("pbo.Order").unwrap();
+    let (little, lsb, spare) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x34, 0x12, 0x68], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(little),
+        Some(&Presence::Present(Value::UInt {
+            width: 16,
+            value: 0x1234
+        }))
+    );
+    assert_eq!(
+        fields.get(lsb),
+        Some(&Presence::Present(Value::UInt {
+            width: 5,
+            value: 22
+        }))
+    );
+    assert_eq!(
+        fields.get(spare),
+        Some(&Presence::Present(Value::UInt { width: 3, value: 0 }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 31);
+    assert_eq!(
+        decoded.budget.usage().get(Dimension::InputOctetsConsumed),
+        3
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(little, Value::uint(16, 0x1234).unwrap());
+    input.insert(lsb, Value::uint(5, 22).unwrap());
+    input.insert(spare, Value::uint(3, 0).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x34, 0x12, 0x68]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 31);
+    assert_eq!(
+        encoded.budget.usage().get(Dimension::OutputOctetsWritten),
+        3
+    );
+
+    let invalid = compile_authoring(
+        r#"syntax = "proto3";
+package pbi;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pbi.Bad" };
+message Bad {
+  option (codec.SEQUENCE) = true;
+  uint32 x = 1 [(codec.BITS) = 5, (codec.LAYOUT) = { LITTLE_ENDIAN: true }];
+}
+"#,
+    );
+    let mut store = PlanStore::default();
+    let error = store
+        .load(
+            "bad.pb",
+            &invalid,
+            roomy_limits(invalid.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+}
