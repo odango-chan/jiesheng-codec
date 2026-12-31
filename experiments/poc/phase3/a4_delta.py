@@ -894,6 +894,129 @@ def restricted_components():
           " Three QoS uses and the earlier PFPI stop with QFI precedence checked.")
 
 
+def prefix_cuts():
+    # A1 expectations for four mandatory message rows. Actual carriers come
+    # from the compiled RC1 extensions, never the pinned CSV or this fixture.
+    relay = "RelayKeyRequest.relay_key_request_parameters"
+    qos = "PduSessionEstablishmentAccept.authorized_qos_rules"
+    aa = ("ServiceLevelAuthenticationCommand.service_level_aa_container",
+          "ServiceLevelAuthenticationComplete.service_level_aa_container")
+    # field, table, direction, IE clause, LI width, min V, max V
+    sites = {relay: (6, "8.2.34", "UE to network", "9.11.3.89", 1, 21, 255),
+             qos: (7, "8.3.2", "network to UE", "9.11.4.13", 2, 4, 65535),
+             aa[0]: (5, "8.3.17", "network to UE", "9.11.2.10", 2, 3, 65535),
+             aa[1]: (5, "8.3.18", "UE to network", "9.11.2.10", 2, 3, 65535)}
+    rows = {r["field_path"]:r for r in prior("schema-fields-v8.csv") if "PREFIX_CAPACITY" in r["review"]}
+    assert rows.keys() == sites.keys()
+    paths = {(r["origin"], r["rule_id"]) for r in prior("schema-paths-v8.csv")}
+    uses_by_path = {}
+
+    def encode(a, data):
+        n = len(data)
+        if not a.value_min_octets <= n <= a.value_max_octets:
+            return None
+        return n.to_bytes(a.length_indicator, "big") + data
+
+    def cut(a, buf, end):
+        width = a.length_indicator
+        if not width <= end <= len(buf):
+            return "SHORT_PREFIX"
+        n = int.from_bytes(buf[:width], "big")
+        if not a.value_min_octets <= n <= a.value_max_octets:
+            return "BAD_LENGTH"
+        return width+n if n <= end-width else "SHORT_VALUE"
+
+    successor = bytes.fromhex("06010001010001")
+    for path, (num, section, direction, clause, w, lo, hi) in sites.items():
+        m, f = path.split(".")
+        d, a = field(m, f), fact(m, f)
+        uses_by_path[path] = a
+        ie = ies[d.type_name]
+        meta = messages[m].options.Extensions[rc.MESSAGE]
+        assert (d.number, meta.table, meta.direction, ie.clause) == (num, section+".1.1", direction, clause)
+        assert a.presence == 1 and not a.HasField("iei") and a.repetition == 1
+        assert (a.format, a.category, a.length_indicator) == ((4, 4, 1) if w == 1 else (6, 6, 2))
+        assert (a.value_min_octets, a.value_max_octets) == (lo, hi)
+        src = trace["ca.protocol.nas.v1."+path]["prefix_source"]
+        assert src["value_max_octets"] == int(rows[path]["value_max_octets"]) == 65536
+        assert src["conflict"] in {c.id for c in ie.spec_conflicts}
+        explicit = d.options.Extensions[rc.M].HasField("value_max_octets")
+        assert explicit == (path == relay)
+        assert hi == min(ie.value_max_octets, int(rows[path]["length_capacity"]))
+        if path in aa:
+            assert ie.value_min_octets == 1 and (path, ie.value_layout_rule_id) in paths
+        # Invalid lower bound, carry into the next byte, short LI and parent.
+        assert encode(a, bytes(lo-1)) is None and encode(a, bytes(hi+1)) is None
+        assert cut(a, bytes(w-1), w-1) == "SHORT_PREFIX"
+        assert cut(a, (lo-1).to_bytes(w, "big")+bytes(lo), w+lo) == "BAD_LENGTH"
+        for n in {lo, 255, hi} | ({256} if w == 2 else set()):
+            value = bytes(n)
+            raw = encode(a, value)
+            assert raw == n.to_bytes(w, "big")+value
+            packet = raw+successor
+            assert cut(a, packet, len(packet)) == w+n
+            assert cut(a, packet, w+n-1) == "SHORT_VALUE"
+            if path == qos:
+                next_ie = fact(m, "session_ambr")
+                assert next_ie.encoding_order == a.encoding_order+1
+                assert cut(next_ie, packet[w+n:], len(successor)) == len(successor)
+
+    # S's alternative is a counterfactual only. Never attempt it on RC1 failure.
+    a = uses_by_path[relay]
+    alt = type(a).FromString(a.SerializeToString())
+    alt.format, alt.category, alt.length_indicator, alt.value_max_octets = 6, 6, 2, 65535
+    for head, n, lv, lve in (("0100", 258, "BAD_LENGTH", 258),
+                             ("1500", 22, 22, "SHORT_VALUE"),
+                             ("1500", 5378, 22, 5378)):
+        blob = bytes.fromhex(head)+bytes(n-2)
+        assert cut(a, blob, n) == lv and cut(alt, blob, n) == lve
+
+    owner = "RelayKeyRequestParameters"
+    assert [(fact(owner, k).bit_octet, fact(owner, k).bit_width)
+            for k in ("relay_service_code", "nonce_1", "ue_id_type")] == [(1, 24), (4, 128), (20, 1)]
+    assert fact(owner, "ue_id_type").bit_msb == 1
+    for arm, code in (("suci", 0), ("cp_pruk_id", 1)):
+        op = condition(owner, arm).operand
+        assert op.field.field == "ue_id_type" and [enums["RelayKeyUeIdType"][k] for k in op.enum_values] == [code]
+    inner = fact("RelayKeySuciUeId", "length")
+    assert inner.bit_width == 16 and inner.length_derivation_rule_id == "R-5GMM-RELAYKEY-REQUEST-SUCI-LENGTH"
+    assert rules[fact(owner, "cp_pruk_id").delegation_rule_id].delegated.boundary == (
+        rc.NAS_DELEGATION_BOUNDARY_ENCLOSING_REMAINING)
+
+    # Use lengths only. The synthetic body is not a valid-identity assertion.
+    def identity(v):
+        if len(v) <= 20:
+            return False
+        if v[19] & 1:
+            return len(v)-20 <= 254
+        return (len(v) >= 23 and int.from_bytes(v[20:22], "big") == len(v)-22
+                and v[22] & 7 == 1)
+
+    assert not identity(bytes(20)) and not identity(bytes(22))
+    for use, max_suci, max_cp in ((a, 233, 235), (alt, 65513, 254)):
+        for size in (max_suci, max_suci+1):
+            v = bytes(20)+size.to_bytes(2, "big")+b"\x01"+bytes(size-1)
+            assert (identity(v) and encode(use, v) is not None) == (size == max_suci)
+            assert not identity(v[:-1]) and not identity(v+b"\x01")
+        for size in (max_cp, max_cp+1):
+            v = bytes(19)+b"\x01"+bytes(size)
+            assert (identity(v) and encode(use, v) is not None) == (size == max_cp)
+
+    # Only two single-payload shapes. Outer minimum 3 is not a payload witness.
+    width = rules[fact("ServiceLevelAaParameter", "length").length_width_rule_id].length_width
+    cases = {row.when_value:row.width for row in width.cases}
+    assert (cases[0x70], cases[0x40]) == (2, 1)
+    assert ies[".ca.protocol.nas.v1.ServiceLevelAaPayload"].value_min_octets == 1
+    for path in aa:
+        for prefix, limit in ((b"", 65532), (bytes.fromhex("400101"), 65529)):
+            for n in (1, limit, limit+1):
+                v = prefix+b"\x70"+n.to_bytes(cases[0x70], "big")+bytes(n)
+                assert (encode(uses_by_path[path], v) is not None) == (n <= limit)
+    print("Prefixes: four source joins, 12 mutations in closure check, exact and truncated parents,"
+          " Session-AMBR successor, Relay LV vs isolated LV-E and two AA payload shapes.")
+
+
+prefix_cuts()
 delegated()
 sor_shapes()
 restricted_components()
