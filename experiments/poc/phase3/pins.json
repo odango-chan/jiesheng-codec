@@ -1,0 +1,19 @@
+{
+  "NAS": {
+    "nascodec/v1/nas_options.proto": "77adc380ea31f0c61de6b2ed217c012bc88f77d7f2518b9f887ac781a4b204da",
+    "nas_5gmm.proto": "bdd1927a700ec9f6331db17bb9b10bb856b487a8bc734938108f09567821fffb",
+    "nas_5gmm_common.proto": "84d6e6ece06a3633539a514ea4e73c9cbd8505aa88628b244c6c1822dd587397",
+    "nas_5gmm_ies.proto": "501fb83c98a743fb268f072ac9ec1de5a29a2facb46c8b13c825ff61f3582c67",
+    "nas_5gsm.proto": "223160c8c155e1d027e6f2c0b62f56179ce5dc04a28106123bf366b07092493c",
+    "nas_5gsm_common.proto": "db1a95dd2669a8fcfb46f7e6f78815804fb8e0cb80d8b8e2c00b224e960d6fcc",
+    "nas_5gsm_ies.proto": "4d439231d62714c0f23171887f51dcc1799d9adc239a410d3b60b97a5c8b9a00",
+    "nas_common_ies.proto": "640bfefe928afde1c546a4b34eba2cf7efceabceb04f61bbf95fa2d322df061d",
+    "nas_rules.proto": "632bc6c8bf9135f8cfa33a9e95363d636ef40f913e7993a78c284251e19e9647"
+  },
+  "NEWNAS": {
+    "nascodec/v1/nas_options.proto": "f4a6ba8994c59977828deb3460bb8630188a7f47e559306ac357c6ccd0aa79c9",
+    "nas_5gmm_common.proto": "e5e54390b015d9ed47e1fb8f6e3efb39de90e7f5936772c84372c8564fbfa3e2",
+    "nas_newnas.proto": "853bd8151756788a62f3f2a65cede13255df9831534fdbbddd96eb4f2f2440d1",
+    "nas_rules.proto": "ab9b87ab22d02fc6216e0ebead43d3d63e44cfaf7277acd838d215bb7c189fae"
+  }
+}

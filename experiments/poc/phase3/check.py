@@ -1,6 +1,9 @@
 """Phase 3 descriptor probes. Run one snapshot per process. No Codec runtime."""
 import csv
+import subprocess
 import sys
+import json
+import shutil
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,18 +23,53 @@ def digest(data):
     return sha256(data).hexdigest()
 
 
+def check_missing_import(args, dest):
+    # A different failure must not satisfy this negative control.
+    probe = subprocess.run([sys.executable, "-m", "grpc_tools.protoc", *args[1:]],
+                           capture_output=True, text=True)
+    lines = [l.split("nas_newnas.proto:")[-1] for l in probe.stderr.splitlines() if l]
+    assert probe.returncode and not dest.exists() and lines == [
+        f'{n}:3: "ExtendedProtocolDiscriminator" is not defined.' for n in (56, 185)
+    ], (probe.returncode, lines)
+    print("RAW REJECTED", *lines)
+
+
 def build(which, out):
     base = ROOT / "examples" / which
     src = base / "schema"
     inputs = [OPTIONS, *sorted(p.name for p in src.glob("*.proto"))]
     path = out / "schema.pb"
+    pins = json.loads(Path(__file__).with_name("pins.json").read_text())[which]
+    assert set(inputs) == pins.keys()
     for name in inputs:
         data = ((base if name == OPTIONS else src) / name).read_bytes()
+        assert digest(data) == pins[name], name
         print("source", which, name, digest(data))
     args = ["protoc", "-I" + str(base), "-I" + str(src),
             "-I" + str(Path(grpc_tools.__file__).parent / "_proto"),
             "--include_imports", "--descriptor_set_out=" + str(path),
             "--python_out=" + str(out), *inputs]
+    if which == "NEWNAS":
+        check_missing_import(args, path)
+        # Only an isolated witness. Enum excerpt from ca-schemas b29c833f,
+        # packages/ca/protocol/nas/v1/nas_5gsm_common.proto, blob 84245f49.
+        src = shutil.copytree(src, out / "overlay")
+        args[2] = "-I" + str(src)
+        (src / "epd_witness.proto").write_text('''syntax = "proto3";
+package ca.protocol.nas.v1;
+enum ExtendedProtocolDiscriminator {
+  EXTENDED_PROTOCOL_DISCRIMINATOR_UNSPECIFIED = 0;
+  EXTENDED_PROTOCOL_DISCRIMINATOR_5GSM = 0x2E;  // 46, 5GS session management
+  EXTENDED_PROTOCOL_DISCRIMINATOR_5GMM = 0x7E;  // 126, 5GS mobility management
+}
+''', encoding="utf-8")
+        p = src / "nas_newnas.proto"
+        imp = 'import "nas_5gmm_common.proto";'
+        assert p.read_bytes().count(imp.encode()) == 1
+        p.write_bytes(p.read_bytes().replace(imp.encode(), (imp + '\nimport "epd_witness.proto";').encode()))
+        inputs.append("epd_witness.proto")
+        args.append(inputs[-1])
+        print("ALL FURTHER NEWNAS RESULTS APPLY ONLY TO THE IMPORT WITNESS")
     if protoc.main(args):
         raise ValueError("descriptor generation failed")
     blob = path.read_bytes()
@@ -125,6 +163,8 @@ def verify_nas(files, rules, opt):
     keys = {(r["field_path"], r["field_number"], r["source"]) for r in rows}
     assert len(keys) == len(rows) == 669 and keys <= roots.keys(), sorted(keys - roots.keys())[:3]
     extra, = roots.keys() - keys
+    assert extra == ("PduSessionModificationRequest.unknown_information_elements", "100",
+                     "examples/NAS/schema/nas_5gsm.proto")
     print("v8 bidirectional identity", len(keys), "table rows", len(rules), "rules; outside table", extra)
     abba = next(v for k, v in roots.items() if k[0] == "AuthenticationRequest.abba")
     assert (abba.format, abba.value_min_octets, abba.value_max_octets) == (opt.NAS_IE_FORMAT_LV, 2, 255)
