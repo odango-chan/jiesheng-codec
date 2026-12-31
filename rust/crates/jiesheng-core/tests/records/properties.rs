@@ -191,7 +191,10 @@ fn frame_origins_narrowing_and_stale_occurrences() {
             root.child(region(start, start + 16), |child| {
                 let at = child.relative(8);
                 let cursor = child.cursor(BitPos(start))?;
-                assert_eq!(child.to_abs(parent, 1).unwrap_err().fault, Fault::StaleFrame);
+                assert_eq!(
+                    child.to_abs(parent, 1).unwrap_err().fault,
+                    Fault::StaleFrame
+                );
                 let stale = child.read(&[0; 8], parent_cursor, Scalar::unsigned(1));
                 assert_eq!(stale.unwrap_err().fault, Fault::StaleFrame);
                 if let Some((prev, prev_cursor)) = old {
@@ -235,7 +238,10 @@ fn frame_origins_narrowing_and_stale_occurrences() {
         assert_eq!(failed, Err(error(Fault::OutOfRegion, 36)));
         assert_eq!(root.to_abs(parent, 8), Ok(BitPos(16)));
         assert_eq!(root.region(), region(8, 64));
-        assert_eq!(root.child(region(8, 65), |_| Ok(())), Err(error(Fault::OutOfRegion, 64)));
+        assert_eq!(
+            root.child(region(8, 65), |_| Ok(())),
+            Err(error(Fault::OutOfRegion, 64))
+        );
     });
 }
 
@@ -249,14 +255,26 @@ fn coordinates_overflow_and_end_boundaries() {
     }
     let limit = u64::MAX / 8;
     assert_eq!(schema_offset(limit + 1, 1), Ok(u64::MAX));
-    assert_eq!(schema_offset(limit + 2, 8).unwrap_err().fault, Fault::ArithmeticOverflow);
+    assert_eq!(
+        schema_offset(limit + 2, 8).unwrap_err().fault,
+        Fault::ArithmeticOverflow
+    );
     assert_eq!(bit_count(OctetCount(limit)), Ok(u64::MAX - 7));
-    assert_eq!(bit_count(OctetCount(limit + 1)).unwrap_err().fault, Fault::ArithmeticOverflow);
-    assert_eq!(Region::new(BitPos(2), BitPos(1)), Err(error(Fault::InvalidRegion, 2)));
+    assert_eq!(
+        bit_count(OctetCount(limit + 1)).unwrap_err().fault,
+        Fault::ArithmeticOverflow
+    );
+    assert_eq!(
+        Region::new(BitPos(2), BitPos(1)),
+        Err(error(Fault::InvalidRegion, 2))
+    );
     with_root(region(8, u64::MAX), |frame| {
         let last = frame.relative(u64::MAX - 8);
         assert_eq!(frame.to_abs(last, 0), Ok(BitPos(u64::MAX)));
-        assert_eq!(frame.to_abs(last, 1), Err(error(Fault::ArithmeticOverflow, u64::MAX)));
+        assert_eq!(
+            frame.to_abs(last, 1),
+            Err(error(Fault::ArithmeticOverflow, u64::MAX))
+        );
         assert_eq!(
             frame.to_abs(frame.relative(u64::MAX), 0),
             Err(error(Fault::ArithmeticOverflow, 8))
@@ -270,7 +288,10 @@ fn coordinates_overflow_and_end_boundaries() {
     with_root(region(0, 0), |frame| {
         let start = frame.cursor(BitPos(0)).unwrap();
         frame.exact(start).unwrap();
-        assert_eq!(frame.to_abs(frame.relative(0), 1), Err(error(Fault::OutOfRegion, 0)));
+        assert_eq!(
+            frame.to_abs(frame.relative(0), 1),
+            Err(error(Fault::OutOfRegion, 0))
+        );
         assert_eq!(
             frame.read(&[], start, Scalar::unsigned(1)),
             Err(error(Fault::TruncatedInput, 0))
@@ -311,4 +332,49 @@ fn invalid_scalar_and_storage_rejections_preserve_state() {
             assert_eq!((image, mask), ([octet], [0x1f]));
         }
     });
+}
+
+// Re-entering the same physical region must not revive a prior cursor.
+#[test]
+fn equal_bounds_do_not_reuse_access_rights() {
+    with_root(region(0, 8), |frame| {
+        let entry = frame.cursor(BitPos(0)).unwrap();
+        let pos = frame.relative(4);
+        let stale = frame
+            .bounded(region(0, 8), |scope| scope.cursor(BitPos(0)))
+            .unwrap();
+        frame
+            .bounded(region(0, 8), |scope| {
+                assert_eq!(scope.to_abs(pos, 1)?, BitPos(4));
+                for foreign in [entry, stale] {
+                    let read = scope.read(&[0], foreign, Scalar::unsigned(1));
+                    assert_eq!(read.unwrap_err().fault, Fault::StaleFrame);
+                }
+                Ok(())
+            })
+            .unwrap();
+        assert!(frame.read(&[0], entry, Scalar::unsigned(1)).is_ok());
+        assert!(frame.read(&[0], stale, Scalar::unsigned(1)).is_err());
+    });
+}
+
+#[test]
+fn one_bit_short_for_every_alignment_and_width() {
+    for offset in 0..8 {
+        for width in 1..=64 {
+            let limit = offset + width - 1;
+            with_root(region(0, limit), |frame| {
+                let cursor = frame.cursor(BitPos(offset)).unwrap();
+                let scalar = Scalar::unsigned(width);
+                let reason = error(Fault::OutOfRegion, limit);
+                assert_eq!(frame.read(&[0; 9], cursor, scalar), Err(reason));
+                let mut image = [0xff; 9];
+                let mut mask = [0; 9];
+                let mut map = WriteMap::new(&mut image, &mut mask).unwrap();
+                let refused = frame.write(&mut map, frame.relative(offset), scalar, 0);
+                assert_eq!(refused, Err(reason));
+                assert_eq!((image, mask), ([0xff; 9], [0; 9]));
+            });
+        }
+    }
 }

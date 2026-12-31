@@ -127,7 +127,7 @@ pub struct Coord<'root> {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Cursor<'root> {
     owner: Instance<'root>,
-    region: Region,
+    bound: u64,
     pos: BitPos,
 }
 
@@ -145,6 +145,7 @@ pub fn with_root<T>(region: Region, run: impl for<'r> FnOnce(&mut Frame<'r>) -> 
             serial: 0,
             brand: PhantomData,
         },
+        bound: 0,
         last_serial: 0,
         origin: region.start,
         region,
@@ -153,6 +154,7 @@ pub fn with_root<T>(region: Region, run: impl for<'r> FnOnce(&mut Frame<'r>) -> 
 
 pub struct Frame<'root> {
     owner: Instance<'root>,
+    bound: u64,
     last_serial: u64,
     origin: BitPos,
     region: Region,
@@ -170,19 +172,7 @@ impl<'r> Frame<'r> {
         region: Region,
         run: impl FnOnce(&mut Self) -> Result<T>,
     ) -> Result<T> {
-        self.region.check_child(region)?;
-        let serial = self
-            .last_serial
-            .checked_add(1)
-            .ok_or(Fault::ArithmeticOverflow.at(region.start))?;
-        let parent = (self.owner, self.origin, self.region);
-        self.owner.serial = serial;
-        self.last_serial = serial;
-        self.origin = region.start;
-        self.region = region;
-        let result = run(self);
-        (self.owner, self.origin, self.region) = parent;
-        result
+        self.enter(region, true, run)
     }
 
     /// Narrow a bound without rebasing the message's coordinates.
@@ -191,11 +181,30 @@ impl<'r> Frame<'r> {
         region: Region,
         run: impl FnOnce(&mut Self) -> Result<T>,
     ) -> Result<T> {
+        self.enter(region, false, run)
+    }
+
+    fn enter<T>(
+        &mut self,
+        region: Region,
+        rebase: bool,
+        run: impl FnOnce(&mut Self) -> Result<T>,
+    ) -> Result<T> {
         self.region.check_child(region)?;
-        let parent = self.region;
+        let serial = self
+            .last_serial
+            .checked_add(1)
+            .ok_or(Fault::ArithmeticOverflow.at(region.start))?;
+        let parent = (self.owner, self.origin, self.region, self.bound);
+        self.last_serial = serial;
+        self.bound = serial;
+        if rebase {
+            self.owner.serial = serial;
+            self.origin = region.start;
+        }
         self.region = region;
         let result = run(self);
-        self.region = parent;
+        (self.owner, self.origin, self.region, self.bound) = parent;
         result
     }
 
@@ -242,13 +251,13 @@ impl<'r> Frame<'r> {
         }
         Ok(Cursor {
             owner: self.owner,
-            region: self.region,
+            bound: self.bound,
             pos,
         })
     }
 
     fn check_cursor(&self, cursor: Cursor<'r>) -> Result<()> {
-        if cursor.owner != self.owner || cursor.region != self.region {
+        if cursor.owner != self.owner || cursor.bound != self.bound {
             return Err(Fault::StaleFrame.unlocated());
         }
         Ok(())
