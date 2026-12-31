@@ -248,10 +248,14 @@ def run(a, nas, report, types, fields, facts, locate, expressions):
     source, plan = declaration_image.image(a, nas, types, facts, report, records)
     import prefix_review
     access = availability(a, nas, plan)
+    tails = {}
+    if nas:
+        import tail_review
+        tails = tail_review.run(a, plan)
     costs = prefix_review.paths(source, plan, report)
     composite = prefix_review.recovery(a, plan, a.container_oracle) if nas else prefix_review.ap_send(a, plan)
     if "PLAN_EVIDENCE" in os.environ:
         dest = Path(os.environ["PLAN_EVIDENCE"])
         (dest/"directional.json").write_text(json.dumps(dict(
             descriptor=report["descriptor"], guards=records, classes=decisions,
-            access=access, paths=costs, composite=composite, executable=False))+"\n", encoding="utf-8")
+            access=access, tails=tails, paths=costs, composite=composite, executable=False))+"\n", encoding="utf-8")
