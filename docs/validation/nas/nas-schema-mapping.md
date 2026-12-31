@@ -917,6 +917,21 @@ The 429 differences rule out relying on filtered X or PB alone. Carry the requir
 
 7 cells succeed, including the inactive no-write case. 6 yield InvalidLength and 3 InvalidStructuredValue. Erasing all H flips 9 decisions. Treating only explicit zero as absent flips 3. Repeat the same cells with a denial immediately before comparison. If no earlier fault is established, that refusal wins. This matrix checks the local relation only. It does not establish that all cells are reachable in any single message.
 
+<a id="format-cases"></a>
+
+### 6.11 Display boundaries · #43 / #44
+
+Use the [complete NAS fixture](../../design/generic-codec/rust-runtime.md#format-nas) from the fixed [AuthenticationRequest](../../../examples/NAS/schema/nas_5gmm.proto) and [IE declarations](../../../examples/NAS/schema/nas_5gmm_ies.proto). Keep the three absent optionals in the value but give them no wire row. The two independent nibbles at octet 1 return 0. In octet 3, the high nibble is spare, bit 28 is false and [29,32) is 7. The LV length 2 owns [32,40). The child value alone owns [40,56). Neither the aggregate V nor the enclosing key adds coverage.
+
+| Change | Expected result for review |
+|---|---|
+| Change the hidden low nibble between two admitted values. Keep the split visible. | Identical public rows under [§26.4](../../design/generic-codec/rust-runtime.md#format-contract), no raw cell or numeric alias. Hide the split too and require a single concealed group. |
+| Delete the last octet of the mandatory ABBA value. | With adequate core budget, truncation at bit 48. No snapshot or dump even if capture would fit. |
+| Keep complete capture but allow only 403 UTF-8 output bytes for the 404-byte dump. | limited with no document. At 404 restore the exact document without decoding again. |
+| Reuse the [bounded QoS recovery](../../design/generic-codec/rust-runtime.md#formatted-output) under its own scope. | Keep first fault 84, evidence end 88 and resume 96 distinct. No rolled-back child or invented value in the gap. Never attach the event to AuthenticationRequest. |
+
+These cases use [the existing obligations](../../verification/formal/formal-verification.md#format-proof). The fixture fixes a display projection, not the complete NAS acceptance domain.
+
 ## 7. Completion criteria
 
 This mapping is complete when:

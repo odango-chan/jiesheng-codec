@@ -7,7 +7,7 @@
 **状态：** 设计基线，待评审  
 **日期：** 2026-12-31
 
-[一次调用](#runtime-flow) · [值模型](#value-model) · [物理表示](#value-storage) · [有序块与借用](#rank-layout) · [私有构造](#builder) · [字节所有权](#payload) · [格式化输出与三种协议示例](#formatted-output) · [展示事件表](#detail-layout) · [生命期与预算](#lifetime) · [冻结前评审](#freeze-review) · [公共接口](#public-api)
+[一次调用](#runtime-flow) · [值模型](#value-model) · [物理表示](#value-storage) · [有序块与借用](#rank-layout) · [私有构造](#builder) · [字节所有权](#payload) · [格式化输出与三种协议示例](#formatted-output) · [展示事件表](#detail-layout) · [生命期与预算](#lifetime) · [冻结前评审](#freeze-review) · [公共接口](#public-api) · [格式 1.0](#format-contract) · [完整示例](#format-examples)
 
 ## 1. 角色与生命周期
 
@@ -295,45 +295,9 @@ Runtime 设计必须对照 `examples/` 下固定的本地 NAS 和 NEWNAS Schema 
 
 **视图选择。** 值 JSON 与值树按 X 遍历，无需采集。详细 JSON 与详细树将生效项通过逻辑路径连接到物理实例，单列获准显示的忽略项。逐位 Dump 还需要实际位片段。按请求区分 `complete`、`unavailable`、`limited` 和视图错误。遮蔽是单个可见性决定，完整性相对于批准的视图判断。只有值时请求 Dump 应报告详情不可用，不能静默退回值树。
 
-### 17.3 同一字段的三种投影
+### 17.3 如何阅读 AuthenticationRequest 示例
 
-下例是按 [NAS 2.4.0 / v8 快照](../../../examples/README.md)中 [AuthenticationRequest](../../../examples/NAS/schema/nas_5gmm.proto) 构造的可展示片段。`7E 00 56 07 02 00 00` 仅用于检查布局，不主张鉴权过程合法。JSON 和结构树摘取 ABBA，Dump 多显示前一字节。
-
-**JSON 提案。** 使用有序子项数组、显式存在性、所选分支和带类型叶值。精确整数用十进制字符串，八位组串用大写十六进制，位串另存位长。纯值 JSON 省略线缆部分。详细 JSON 按出现实例附加证据。隐藏、缺失、不可用分别标记。本提案只规定展示投影，不承诺接收 JSON 输入。
-
-```json
-{
-  "kind": "SEQUENCE",
-  "name": "AuthenticationRequest",
-  "children": [{
-    "name": "abba", "presence": "present",
-    "wire": {
-      "ordinal": 0, "form": "LV",
-      "pieces": [
-        {"role": "L", "bits": [[32, 40]], "observedOctets": "2"},
-        {"role": "V", "bits": [[40, 56]], "hex": "0000"}
-      ]
-    }
-  }]
-}
-```
-
-**结构树与逐位报文展示**
-
-```text
-AuthenticationRequest  SEQUENCE
-  abba[0]  LV
-    L  2 octets     [32,40)
-    V  00 00        [40,56)
-
-3>  07  0000----    spare
-        ----0111    ng_ksi
-4>  02  00000010  L abba[0]  2 octets
-5>  00  00000000  V abba[0]
-6>  00  00000000  V
-```
-
-字节 3 的两个掩码分别覆盖 `[24,28)` 和 `[28,32)`，各位恰好一次。接收时观察到的 L 独立于下次发送。删去最后一个字节后，值区只有八位可用。展示层不能补足另八位，也不能宣称 LV 完整。
+以 [NAS 2.4.0 / v8](../../../examples/README.md) 的合成结构样例 `7E 00 56 07 02 00 00` 为例。[五份完整文档](#format-nas)取代早期将外框嵌入值节点的摘录。初稿未分开两种顺序，也未展开低半字节。[1.0](#format-contract) 将类型化节点与线缆行分开。[第 22.4 节](#detail-layout)的六条记录仍用于局部存储示意，不能用其大小估算五份完整文档。
 
 ### 17.4 评审反例
 
@@ -556,7 +520,9 @@ b 为跳过位图前缀后的第一个数据字，m 为存在向量，最低位�
 
 ## 24. Rust 总体架构冻结前评审 · #44
 
-**保留提案，暂不冻结。** [#39 的 835d9cc4](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/README.zh-CN.md#phase3-review) 自评 #7 第 2–5 项在所列范围内满足，第 1 项部分满足。5,955 条 NAS 和 70 条 NEWNAS 声明路径、18,075 条投影轨迹与 192,264 个拒付阈值尚不能证明独立要求的反向覆盖。同一清单来回核对仍会遗漏双方都没记录的要求。固定输入、候选修订与本评审分别记录。
+**范围更新。** [#39 的 af86ecf5](https://github.com/odango-chan/jiesheng-codec/blob/af86ecf5f3cddad55129eabcffd08353a4a30eb2/docs/validation/README.zh-CN.md#phase3-review) 已验收并合入 dev。#7 按 NAS 受限结构与委托交接、NEWNAS 单消息结构与有界条目的范围关闭。下文保留当时的评审证据，不重开 #7，也不据此认定渲染器通过验证。
+
+**保留提案，暂不冻结。** [#39 的 835d9cc4](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/README.zh-CN.md#phase3-review) 自评 #7 第 2–5 项在所列范围内满足，第 1 项在该修订中部分满足。5,955 条 NAS 和 70 条 NEWNAS 声明路径、18,075 条投影轨迹与 192,264 个拒付阈值尚不能证明独立要求的反向覆盖。同一清单来回核对仍会遗漏双方都没记录的要求。固定输入、候选修订与本评审分别记录。
 
 **[7760673d](https://github.com/odango-chan/jiesheng-codec/blob/7760673deaf01b502dcc8af2e20b206e9cf91c7b/experiments/poc/phase3/exit_checks.py) 的增量。** 修订候选通过[Schema 检查](https://github.com/odango-chan/jiesheng-codec/actions/runs/52908920063)。按四个调用位置分别索引三条内容守卫。7D/01 与 78 共用正文时，长度界留在使用边上。7D 见证中，完成定界的首项即使未贡献值，也可能已占用判重位置。若随子项回退这条事实，就可能接受不获准的替代项。由外层帧保留该处置，直到自身提交或回退。这只适用于所列范围，不能推广为统一判重策略。
 
@@ -588,7 +554,7 @@ b 为跳过位图前缀后的第一个数据字，m 为存在向量，最低位�
 
 本轮案例维持 Schema Language 与 Semantic Contracts。现有[声明规则](../schema/encoding-rules.zh-CN.md#match-authoring)和[检查基准](../schema/semantic-contracts.zh-CN.md#basis)可表达两项 [NAS 检查](../../validation/nas/nas-schema-mapping.zh-CN.md#freeze-witness)。仍需将索引绑定贯穿完整计划，核对实际调度顺序。已批准要求无法无损声明时回改 Language。固定声明与策略后，若必需观察、错误位置或费用前缀仍有冲突，再回改 Semantic Contracts。降低或 PB 映射缺陷先由对应层修正。
 
-#7 退出前须裁决范围并闭合独立反查，含 [NEWNAS 限制](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/newnas/newnas-schema-mapping.zh-CN.md#phase3-exit)。随后 #8 独立评估 PFCP。#9 与 #43 收口操作签名、错误投影、所有权和可执行限额后，交 #10 独立评审并由 Owner 明确验收。实施另需授权。具体 A7 执行、已安装 A8 工件、实测和互通留作[验证方案](../../verification/formal/formal-verification.zh-CN.md#freeze-proof)的后续证据。
+沿用 #7 的已验收限制，由 #8 独立评估 PFCP。#9 与 #43 收口操作签名、错误投影、所有权和可执行限额后，交 #10 独立评审并由 Owner 明确验收。实施另需授权。具体 A7 执行、已安装 A8 工件、实测和互通留作[验证方案](../../verification/formal/formal-verification.zh-CN.md#freeze-proof)的后续证据。
 
 <a id="public-api"></a>
 
@@ -657,3 +623,484 @@ b 为跳过位图前缀后的第一个数据字，m 为存在向量，最低位�
 | `ViewError` | 视图或版本无效、证据不一致或渲染故障 | 不交付文档。正常缺证据及视图额度耗尽不抛此异常。 |
 
 已发布快照不因后续投影失败而失效。进入可变操作前保障失败路径。不承诺宿主终止或解释器已无法交付异常时仍可恢复。验收前 #13 须明确支持的后端版本、类型存根、同步策略和目标限额。#43 须确认披露规则及文档兼容性。按[验证方案](../../verification/formal/formal-verification.zh-CN.md#public-api-proof)核对。
+
+<a id="format-contract"></a>
+
+## 26. 格式化输出 1.0 · #43 定稿评审
+
+**待验收候选。** 本轮提交文档结构与排版约定供定稿评审。[第 25 节](#public-api)负责请求、状态与生命期，[第 17 节](#formatted-output)负责证据，[第 22 节](#detail-layout)给出一种存储候选。任何展示文档都不作为 Encode 输入。[完整示例](#format-examples)分别规定一份样例的获准展示范围，不授权发布抓包。
+
+### 26.1 一份投影，两种顺序
+
+请求只绑定一次已提交的快照、入口、修订、视图种类、版本与披露策略。先确定允许公开的事实，含结构本身，再检查这些事实所需的证据。按下表组织逻辑投影，无需在内存中再建一棵树。
+
+| 视图 | 内容与顺序 | 排除项 |
+|---|---|---|
+| `value_json`、`value_tree` | 同一份获准 X，按声明顺序，保留生效列表下标与已选分支。 | 物理序号、原始外框、K、恢复历史与偏移。 |
+| `detail_json`、`detail_tree` | 同一份值加有序出现、外框、片段及获准事件。忽略项单列。 | 未提交子项及猜测的线缆事实。 |
+| `dump` | 按线序排列获准物理叶与外框。用路径表达层次。 | 容器、派生值或别名新增的位归属。 |
+
+计划节点可以共享，展示实例必须分开。第 27.1 节中，值里的标识符在 `tsc` 前，线缆上则是 `tsc` 在前。不能互换两种顺序。物理序号在父实例的使用点内编号，不能当作全局 IE 编号。
+
+### 26.2 JSON 合同
+
+文档为单个无 BOM 的 UTF-8 JSON 对象。拒绝重复成员名、非有限数、未配对代理项和无效引用。对象键顺序与无意义空白不影响语义，数组顺序有意义。种类、版本和状态由结果在正文外承载。以下键名区分大小写。
+
+- **值。** 根为节点。可见节点含 `name` 和 `kind`。名称是绑定内稳定的展示标识。SEQUENCE 使用有序 `children`，SEQUENCE OF 使用有序 `items`，下标从零开始。CHOICE 用 `arm` 标明分支，VALUE 含一个选中子项。OPEN 用 `target` 标明已解析目标，携带一个获准子项。未经确认的解释保留为不透明 OCTETS。不隐式嵌套解码。
+- **存在性。** 可见的可选使用点须给 `presence`，取 `absent` 或 `present`。缺席项无内容。必选项隐含已出现。已出现的空字节串用空字符串 `hex`，空列表用空 `items` 数组。选中的空消息仍有空 `children` 数组。EMPTY 行只有 `caseId`，无分支或子项。独立键留在自身字段。约定展示范围外的字段没有行，不能据此推断缺席。
+- **叶值。** INTEGER 和 ENUM 的 `value` 用精确十进制字符串。ENUM 可用 `label` 解释该数。未知原码保留数字，不虚构标签。BOOLEAN 用 JSON 布尔值，TEXT 用 JSON 字符串。OCTETS 的 `hex` 按字节顺序使用大写偶数位十六进制。BITS 的 `value` 为二进制字符串，十进制 `bitLength` 等于位数。全部整数含端点及序号均用十进制字符串，不带前导零和正号，零写作 `0`。派生注解的 `origin` 为 `derived`，没有物理片段。内容遮蔽节点只保留获准身份、类别、适用时的存在性及 `state` 为 `redacted` 的标记。禁止用 null 混淆这些状态。
+- **详情。** 顶层恰含 `value`、`wire`、`events`。首项为同等授权的完整值文档，另两项为数组，允许为空。每个线缆行含 `path`、局部物理 `ordinal`、`form` 及有序 `pieces`。单独的 `$` 指根，否则从根下的子项名起，以点分隔，用方括号给出从零开始的列表下标。列表元素用下标代替类型名。使用由字母、数字及下划线组成且以字母或下划线开头的稳定 ASCII 标识符。绑定视图时拒绝有歧义的别名。PB 字段号及内部指针均不能充当路径。
+- **片段。** `role` 区分 T、L、V、对齐 PAD 与遮蔽 MASK。`bits` 是非空的有序半开位区间对数组，默认根坐标系。仅局部定位时必须标明 `space`。禁止混排不同原点。`observed` 为获准的无符号十进制读数，如标签或按八位组计的长度。`summary` 为真表示外层 V 由后代覆盖，不增加物理所有者。各空间按首次起点排序，同点父先于子，其余按稳定出现顺序。片段内不连续区间保留值顺序，转储拆行后另按位置排序。
+- **事件。** 按已提交物理顺序给出 `parent`、`use`、`ordinal` 和 `disposition`。存在生效项时才可引用对应 `path`。恢复可分别附加 `faultBit`、`evidenceEnd`、`resumeBit`。无定义的坐标省略。获准的可选事实缺证据时可用 `state` 为 `unavailable`。必需可见事实缺证据时按第 25.3 节处理整个视图。不得虚构空事件列表掩盖必需失败。
+
+第 17.4 节独立的有界恢复见证可用以下 `events` 成员片段，使用合成的公开使用点名。对应事件行追加在详细树或转储的物理记录之后。三个位置均按位记录。证据终点与恢复点之间的间隙既不是生效值，也不证明读过其中的位。
+
+```json
+[{"parent":"$","use":"item","ordinal":"0","disposition":"ignored","faultBit":"84","evidenceEnd":"88","resumeBit":"96"}]
+```
+
+```text
+EVENT $ item @0 ignored faultBit=84 evidenceEnd=88 resumeBit=96
+```
+
+第 22.4 节分片样例的 `bits` 为 `[["148","152"],["176","180"]]`。共八位，不能读作连续 32 位。间隙不进入逻辑值，保留其自身物理归属。
+
+### 26.3 结构树与转储排版
+
+采用 UTF-8，行间仅用 LF，末行无换行，不加制表符、颜色控制码或行尾空格。文档内部不自动折行或截断。自由文本按单行 JSON 字符串加引号。转义控制字符、行分隔符及双向文本控制符。标签只能作为数据，不得注入字段、行或缩进层级。
+
+**结构树。** 先序遍历，每层缩进两个空格。依次显示标识符或 `[index]`、类别及适用的显式存在性。`->` 表示选中分支或解析目标，`=` 表示叶值，`0x` 表示八位组串，`0b` 表示位串。空字节串止于 `0x`，空列表显示 `[0 items]`，可选缺席行止于 `absent`。`<redacted>` 与 `<unavailable>` 分开。详情在所属行追加 `@ordinal form` 及各角色、可选读数和位区间。汇总区间在角色后加 `+`。独立遮蔽区间与已提交事件在树后单列。即使偏移递减仍保持值顺序。
+
+**转储。** 在八位组边界拆分。每个叶交集依次输出无符号十进制字节偏移和 `>`、两个空格、完整大写十六进制单元或 `**`、两个空格、从最高位开始的八个位置、两个空格、角色、一个空格及路径。共享字节每行重写偏移和十六进制单元。`0` 和 `1` 是获准位，`-` 在本片段之外，`?` 表示片段内被遮蔽的位。部分位获准不能授权整个十六进制单元。多字节 T 或 L 在末行标十进制读数。汇总不重复输出数据行。按空间、字节、首个相交位和稳定行序排列。仅有局部坐标时另起块，标明获准空间标识。
+
+纯 V 形式只写一次 V。`@` 前空两格。列表项名称紧跟下标。枚举数字后可跟带引号的标签。各角色间空一格。转储首行为值树根行，可随后声明路径缩写。例如 `@ie0 = initiatingMessage.value.initialUEMessage.protocolIEs[0]` 只替换路径开头完全相符的公开前缀。别名唯一且不递归。此版 NGAP 示例按该规则缩写各可见 `protocolIEs` 下标路径。其他实例可声明自己的固定展示标识。具有获准标签的枚举 V 在末行显示原码及标签。相邻对齐位随所属行定位，不计入类型化值。
+
+**连续遮蔽。** 若范围可公开，所有者及披露决定相同的连续全隐字节合并为一行 `[a,b)>`，取最大对齐区间。此处单位为字节，位列为 `????????`。不得越过公开边界。已公开字段的隐藏内容保留 V 与路径。不透明间隙用 MASK 和最近获准父项。JSON 中独立的 `form` 为 MASK 是出现行结构的唯一例外，只有 `path` 和一个 MASK 片段，无序号，仅表示展示区间。详细树按位列为 `MASK path [start,end)`。若范围也保密，不能显示偏移、区间长度或能反推长度的后续位置。未规定安全投影时拒绝带坐标的视图。
+
+### 26.4 先裁决披露，再排版
+
+策略绑定快照，请求只能收窄。存在性、名称、值、判别量、顺序、次数、范围、诊断和原始位分别授权。未授权即隐藏。沿别名、标签、计数、已选分支、父区间、校验值及内嵌坐标追踪依赖，直到没有新的可见事实变得不安全。汇总不能扩张子项权限。移除不安全事实，或将外层结构合并为一个固定标记。无法安全交付约定形状时，仅返回通用 ViewError，不交付文档或敏感原因。
+
+以第 27.1 节的字节 3 为例，隐藏低半字节时，同时隐藏 `tsc`、标识符、组合数值标签和整个十六进制单元。若分界本身可公开，允许以下三行。否则把隐藏的半字节合为一个遮蔽区。解释文字、事件文本、汇总载荷和缓存文档均执行同一规则。复用缓存须匹配快照、视图、版本与实际权限，重新核对限额。
+
+```text
+3>  **  0000----  V spare_half_octet_2
+3>  **  ----?---  V ng_ksi.tsc
+3>  **  -----???  V ng_ksi.nas_key_set_identifier
+```
+
+叶值的脱敏状态遮蔽 V。其 L、T 和范围须分别裁决，若可推出保密值也要隐藏。脱敏后的完整文档仅相对于获准投影完整。未采到可选证据、已出现的空内容、被遮蔽的内容互不等同。格式化器不能限制已经获准访问 X 或 PB 的调用方。需检查公开状态、输出长度及文字是否泄露。耗时与宿主层面的渠道另行评估，不据此声称恒定时间。
+
+若触限或失败可能泄露私有事实，除非已对允许的全部变化确认披露安全，否则对整类请求统一拒绝。读取缓存正文前先执行权限撤销。固定格式默认值不能保留旧权限。
+
+### 26.5 版本兼容性
+
+结果中按视图种类和 `主版.次版` 精确标识版本。示例目标为 `1.0`。保存文本时另存该二元组。JSON 前不插入元数据行。省略时使用第 25.3 节的绑定默认值。显式版本须精确匹配，否则报 ViewError。不得静默改用相近版本。比较时还要分别固定 Schema、获准投影及策略。
+
+| 变化 | 裁决 |
+|---|---|
+| 新增不影响既有解释的可选 JSON 说明成员 | 升次版。须明确请求该版本或由对应默认值选中。读方仅可忽略注明为可选的新增项。 |
+| 改名、删除、标量类型、顺序语义、新增必需类别、缺席解释、角色、单位或遮蔽标记变更 | 升主版。未知必需语义拒绝处理。 |
+| 树缩进、列分隔、位序、区间约定或换行变化 | 对应文本种类升主版。仅在安全且受支持时保留旧版。 |
+| 安全修正、策略收窄或旧版停用 | 不能为兼容恢复不安全披露。应用当前限制或拒绝。Schema 或语言环境变化本身不选择其他格式。 |
+
+[验证及定稿条件](../../verification/formal/formal-verification.zh-CN.md#format-proof) · [NAS 核对](../../validation/nas/nas-schema-mapping.zh-CN.md#format-cases)
+
+<a id="format-examples"></a>
+
+## 27. 三组展示样例的完整文档
+
+以下 15 个区块分别给出对应视图在 `1.0` 下返回 `complete` 时的全部正文。标题与 Markdown 围栏不属于文档。JSON 缩进便于评审。没有用省略号代替输出。根及获准范围由样例指定。遮蔽区间就是实际展示形式。各区块为人工编写的预期结果，未运行编解码器。用作测试数据前请核对[输入边界](#formatted-output)。
+
+[AuthenticationRequest](#format-nas) · [Create PDR](#format-pfcp) · [Initial UE Message](#format-ngap)
+
+<a id="format-nas"></a>
+
+### 27.1 NAS · AuthenticationRequest
+
+使用第 17.3 节的全部七字节 `7E 00 56 07 02 00 00`，展示十个声明字段，含三个缺席可选项。本样例允许显示头和备用字段。按 [NAS Schema](../../../examples/NAS/schema/nas_5gmm.proto) 展开低半字节。ABBA 的两个零字节为合成数据。若少最后一个字节，不能生成这些文档。
+
+#### value_json
+
+```json
+{
+  "name":"AuthenticationRequest","kind":"SEQUENCE","children":[
+    {"name":"extended_protocol_discriminator","kind":"ENUM","value":"126"},
+    {"name":"security_header_type","kind":"ENUM","value":"0"},
+    {"name":"spare_half_octet","kind":"INTEGER","value":"0"},
+    {"name":"message_type","kind":"ENUM","value":"86"},
+    {"name":"ng_ksi","kind":"SEQUENCE","children":[
+      {"name":"nas_key_set_identifier","kind":"INTEGER","value":"7"},
+      {"name":"tsc","kind":"BOOLEAN","value":false}
+    ]},
+    {"name":"spare_half_octet_2","kind":"INTEGER","value":"0"},
+    {"name":"abba","kind":"SEQUENCE","children":[
+      {"name":"value","kind":"OCTETS","hex":"0000"}
+    ]},
+    {"name":"authentication_parameter_rand","kind":"SEQUENCE","presence":"absent"},
+    {"name":"authentication_parameter_autn","kind":"SEQUENCE","presence":"absent"},
+    {"name":"eap_message","kind":"SEQUENCE","presence":"absent"}
+  ]
+}
+```
+
+#### value_tree
+
+```text
+AuthenticationRequest SEQUENCE
+  extended_protocol_discriminator ENUM = 126
+  security_header_type ENUM = 0
+  spare_half_octet INTEGER = 0
+  message_type ENUM = 86
+  ng_ksi SEQUENCE
+    nas_key_set_identifier INTEGER = 7
+    tsc BOOLEAN = false
+  spare_half_octet_2 INTEGER = 0
+  abba SEQUENCE
+    value OCTETS = 0x0000
+  authentication_parameter_rand SEQUENCE absent
+  authentication_parameter_autn SEQUENCE absent
+  eap_message SEQUENCE absent
+```
+
+#### detail_json
+
+```json
+{
+  "value":{
+    "name":"AuthenticationRequest","kind":"SEQUENCE","children":[
+      {"name":"extended_protocol_discriminator","kind":"ENUM","value":"126"},
+      {"name":"security_header_type","kind":"ENUM","value":"0"},
+      {"name":"spare_half_octet","kind":"INTEGER","value":"0"},
+      {"name":"message_type","kind":"ENUM","value":"86"},
+      {"name":"ng_ksi","kind":"SEQUENCE","children":[
+        {"name":"nas_key_set_identifier","kind":"INTEGER","value":"7"},
+        {"name":"tsc","kind":"BOOLEAN","value":false}
+      ]},
+      {"name":"spare_half_octet_2","kind":"INTEGER","value":"0"},
+      {"name":"abba","kind":"SEQUENCE","children":[
+        {"name":"value","kind":"OCTETS","hex":"0000"}
+      ]},
+      {"name":"authentication_parameter_rand","kind":"SEQUENCE","presence":"absent"},
+      {"name":"authentication_parameter_autn","kind":"SEQUENCE","presence":"absent"},
+      {"name":"eap_message","kind":"SEQUENCE","presence":"absent"}
+    ]
+  },
+  "wire":[
+    {"path":"extended_protocol_discriminator","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["0","8"]]}]},
+    {"path":"spare_half_octet","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["8","12"]]}]},
+    {"path":"security_header_type","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["12","16"]]}]},
+    {"path":"message_type","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["16","24"]]}]},
+    {"path":"spare_half_octet_2","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["24","28"]]}]},
+    {"path":"ng_ksi","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["28","32"]],"summary":true}]},
+    {"path":"ng_ksi.tsc","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["28","29"]]}]},
+    {"path":"ng_ksi.nas_key_set_identifier","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["29","32"]]}]},
+    {"path":"abba","ordinal":"0","form":"LV","pieces":[
+      {"role":"L","bits":[["32","40"]],"observed":"2"},
+      {"role":"V","bits":[["40","56"]],"summary":true}]},
+    {"path":"abba.value","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["40","56"]]}]}
+  ],
+  "events":[]
+}
+```
+
+#### detail_tree
+
+```text
+AuthenticationRequest SEQUENCE
+  extended_protocol_discriminator ENUM = 126  @0 V[0,8)
+  security_header_type ENUM = 0  @0 V[12,16)
+  spare_half_octet INTEGER = 0  @0 V[8,12)
+  message_type ENUM = 86  @0 V[16,24)
+  ng_ksi SEQUENCE  @0 V+[28,32)
+    nas_key_set_identifier INTEGER = 7  @0 V[29,32)
+    tsc BOOLEAN = false  @0 V[28,29)
+  spare_half_octet_2 INTEGER = 0  @0 V[24,28)
+  abba SEQUENCE  @0 LV L=2[32,40) V+[40,56)
+    value OCTETS = 0x0000  @0 V[40,56)
+  authentication_parameter_rand SEQUENCE absent
+  authentication_parameter_autn SEQUENCE absent
+  eap_message SEQUENCE absent
+```
+
+#### dump
+
+```text
+AuthenticationRequest SEQUENCE
+0>  7E  01111110  V extended_protocol_discriminator
+1>  00  0000----  V spare_half_octet
+1>  00  ----0000  V security_header_type
+2>  56  01010110  V message_type
+3>  07  0000----  V spare_half_octet_2
+3>  07  ----0---  V ng_ksi.tsc
+3>  07  -----111  V ng_ksi.nas_key_set_identifier
+4>  02  00000010  L abba = 2
+5>  00  00000000  V abba.value
+6>  00  00000000  V abba.value
+```
+
+<a id="format-pfcp"></a>
+
+### 27.2 PFCP · Session Establishment Request
+
+获准窗口止于第二组后的字节位置 373。保留原示例的首字节标志、起于 52 和 212 的两个 Grouped IE 头与两个 PDR ID 头。ID 内容换成合成值 1 和 2。隐藏标志后的前段及各组剩余内容。两组终点为 56 + 156 = 212 和 216 + 157 = 373。各组 V 包含嵌套头，均不含本组头。此为展示样例，不据此推断完整报文长度或 PFCP 入口支持。
+
+#### value_json
+
+```json
+{
+  "name":"SessionEstablishmentRequest","kind":"SEQUENCE","children":[
+    {"name":"version","kind":"INTEGER","value":"1"},
+    {"name":"flags","kind":"BITS","value":"00001","bitLength":"5"},
+    {"name":"createPdr","kind":"SEQUENCE OF","items":[
+      {"name":"CreatePDR","kind":"SEQUENCE","children":[
+        {"name":"pdrId","kind":"INTEGER","value":"1"}
+      ]},
+      {"name":"CreatePDR","kind":"SEQUENCE","children":[
+        {"name":"pdrId","kind":"INTEGER","value":"2"}
+      ]}
+    ]}
+  ]
+}
+```
+
+#### value_tree
+
+```text
+SessionEstablishmentRequest SEQUENCE
+  version INTEGER = 1
+  flags BITS = 0b00001
+  createPdr SEQUENCE OF
+    [0] CreatePDR SEQUENCE
+      pdrId INTEGER = 1
+    [1] CreatePDR SEQUENCE
+      pdrId INTEGER = 2
+```
+
+#### detail_json
+
+```json
+{
+  "value":{
+    "name":"SessionEstablishmentRequest","kind":"SEQUENCE","children":[
+      {"name":"version","kind":"INTEGER","value":"1"},
+      {"name":"flags","kind":"BITS","value":"00001","bitLength":"5"},
+      {"name":"createPdr","kind":"SEQUENCE OF","items":[
+        {"name":"CreatePDR","kind":"SEQUENCE","children":[
+          {"name":"pdrId","kind":"INTEGER","value":"1"}
+        ]},
+        {"name":"CreatePDR","kind":"SEQUENCE","children":[
+          {"name":"pdrId","kind":"INTEGER","value":"2"}
+        ]}
+      ]}
+    ]
+  },
+  "wire":[
+    {"path":"version","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["0","3"]]}]},
+    {"path":"flags","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["3","8"]]}]},
+    {"path":"$","form":"MASK","pieces":[{"role":"MASK","bits":[["8","416"]]}]},
+    {"path":"createPdr[0]","ordinal":"0","form":"TLV","pieces":[
+      {"role":"T","bits":[["416","432"]],"observed":"1"},
+      {"role":"L","bits":[["432","448"]],"observed":"156"},
+      {"role":"V","bits":[["448","1696"]],"summary":true}]},
+    {"path":"createPdr[0].pdrId","ordinal":"0","form":"TLV","pieces":[
+      {"role":"T","bits":[["448","464"]],"observed":"56"},
+      {"role":"L","bits":[["464","480"]],"observed":"2"},
+      {"role":"V","bits":[["480","496"]]}]},
+    {"path":"createPdr[0]","form":"MASK","pieces":[{"role":"MASK","bits":[["496","1696"]]}]},
+    {"path":"createPdr[1]","ordinal":"1","form":"TLV","pieces":[
+      {"role":"T","bits":[["1696","1712"]],"observed":"1"},
+      {"role":"L","bits":[["1712","1728"]],"observed":"157"},
+      {"role":"V","bits":[["1728","2984"]],"summary":true}]},
+    {"path":"createPdr[1].pdrId","ordinal":"0","form":"TLV","pieces":[
+      {"role":"T","bits":[["1728","1744"]],"observed":"56"},
+      {"role":"L","bits":[["1744","1760"]],"observed":"2"},
+      {"role":"V","bits":[["1760","1776"]]}]},
+    {"path":"createPdr[1]","form":"MASK","pieces":[{"role":"MASK","bits":[["1776","2984"]]}]}
+  ],
+  "events":[]
+}
+```
+
+#### detail_tree
+
+```text
+SessionEstablishmentRequest SEQUENCE
+  version INTEGER = 1  @0 V[0,3)
+  flags BITS = 0b00001  @0 V[3,8)
+  createPdr SEQUENCE OF
+    [0] CreatePDR SEQUENCE  @0 TLV T=1[416,432) L=156[432,448) V+[448,1696)
+      pdrId INTEGER = 1  @0 TLV T=56[448,464) L=2[464,480) V[480,496)
+    [1] CreatePDR SEQUENCE  @1 TLV T=1[1696,1712) L=157[1712,1728) V+[1728,2984)
+      pdrId INTEGER = 2  @0 TLV T=56[1728,1744) L=2[1744,1760) V[1760,1776)
+MASK $ [8,416)
+MASK createPdr[0] [496,1696)
+MASK createPdr[1] [1776,2984)
+```
+
+#### dump
+
+```text
+SessionEstablishmentRequest SEQUENCE
+0>  21  001-----  V version
+0>  21  ---00001  V flags
+[1,52)>  **  ????????  MASK $
+52>  00  00000000  T createPdr[0]
+53>  01  00000001  T createPdr[0] = 1
+54>  00  00000000  L createPdr[0]
+55>  9C  10011100  L createPdr[0] = 156
+56>  00  00000000  T createPdr[0].pdrId
+57>  38  00111000  T createPdr[0].pdrId = 56
+58>  00  00000000  L createPdr[0].pdrId
+59>  02  00000010  L createPdr[0].pdrId = 2
+60>  00  00000000  V createPdr[0].pdrId
+61>  01  00000001  V createPdr[0].pdrId
+[62,212)>  **  ????????  MASK createPdr[0]
+212>  00  00000000  T createPdr[1]
+213>  01  00000001  T createPdr[1] = 1
+214>  00  00000000  L createPdr[1]
+215>  9D  10011101  L createPdr[1] = 157
+216>  00  00000000  T createPdr[1].pdrId
+217>  38  00111000  T createPdr[1].pdrId = 56
+218>  00  00000000  L createPdr[1].pdrId
+219>  02  00000010  L createPdr[1].pdrId = 2
+220>  00  00000000  V createPdr[1].pdrId
+221>  02  00000010  V createPdr[1].pdrId
+[222,373)>  **  ????????  MASK createPdr[1]
+```
+
+<a id="format-ngap"></a>
+
+### 27.3 NGAP · initialUEMessage
+
+保留原示例的位 3 分界、procedureCode 15、criticality 1 以及字节 17 处的 NAS-PDU 长度。合成列表只展示一个 IE。偏移 13–16 及该处 IE 元数据为示意替换。开放值共 46 字节，含内层长度。45 个内容字节占 [18,63)。此处范围公开、内容隐藏。没有嵌套 NAS 结果。OPEN 解析到 NAS_PDU 仅识别八位组串类型。禁止从首字节猜测内层报头或给嵌套位位置重复加 144。
+
+#### value_json
+
+```json
+{
+  "name":"NGAP","kind":"CHOICE","arm":"initiatingMessage","children":[
+    {"name":"initiatingMessage","kind":"SEQUENCE","children":[
+      {"name":"procedureCode","kind":"INTEGER","value":"15"},
+      {"name":"criticality","kind":"ENUM","value":"1","label":"ignore"},
+      {"name":"value","kind":"OPEN","target":"initialUEMessage","children":[
+        {"name":"initialUEMessage","kind":"SEQUENCE","children":[
+          {"name":"protocolIEs","kind":"SEQUENCE OF","items":[
+            {"name":"IE","kind":"SEQUENCE","children":[
+              {"name":"id","kind":"INTEGER","value":"38"},
+              {"name":"criticality","kind":"ENUM","value":"0","label":"reject"},
+              {"name":"value","kind":"OPEN","target":"NAS_PDU","children":[
+                {"name":"NAS_PDU","kind":"OCTETS","state":"redacted"}
+              ]}
+            ]}
+          ]}
+        ]}
+      ]}
+    ]}
+  ]
+}
+```
+
+#### value_tree
+
+```text
+NGAP CHOICE -> initiatingMessage
+  initiatingMessage SEQUENCE
+    procedureCode INTEGER = 15
+    criticality ENUM = 1 "ignore"
+    value OPEN -> initialUEMessage
+      initialUEMessage SEQUENCE
+        protocolIEs SEQUENCE OF
+          [0] IE SEQUENCE
+            id INTEGER = 38
+            criticality ENUM = 0 "reject"
+            value OPEN -> NAS_PDU
+              NAS_PDU OCTETS = <redacted>
+```
+
+#### detail_json
+
+```json
+{
+  "value":{
+    "name":"NGAP","kind":"CHOICE","arm":"initiatingMessage","children":[
+      {"name":"initiatingMessage","kind":"SEQUENCE","children":[
+        {"name":"procedureCode","kind":"INTEGER","value":"15"},
+        {"name":"criticality","kind":"ENUM","value":"1","label":"ignore"},
+        {"name":"value","kind":"OPEN","target":"initialUEMessage","children":[
+          {"name":"initialUEMessage","kind":"SEQUENCE","children":[
+            {"name":"protocolIEs","kind":"SEQUENCE OF","items":[
+              {"name":"IE","kind":"SEQUENCE","children":[
+                {"name":"id","kind":"INTEGER","value":"38"},
+                {"name":"criticality","kind":"ENUM","value":"0","label":"reject"},
+                {"name":"value","kind":"OPEN","target":"NAS_PDU","children":[
+                  {"name":"NAS_PDU","kind":"OCTETS","state":"redacted"}
+                ]}
+              ]}
+            ]}
+          ]}
+        ]}
+      ]}
+    ]
+  },
+  "wire":[
+    {"path":"$","ordinal":"0","form":"CHOICE","pieces":[
+      {"role":"V","bits":[["0","3"]]},
+      {"role":"PAD","bits":[["3","8"]]}]},
+    {"path":"initiatingMessage.procedureCode","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["8","16"]]}]},
+    {"path":"initiatingMessage.criticality","ordinal":"0","form":"V","pieces":[
+      {"role":"V","bits":[["16","18"]]},
+      {"role":"PAD","bits":[["18","24"]]}]},
+    {"path":"initiatingMessage.value","form":"MASK","pieces":[{"role":"MASK","bits":[["24","104"]]}]},
+    {"path":"initiatingMessage.value.initialUEMessage.protocolIEs[0].id","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["104","120"]]}]},
+    {"path":"initiatingMessage.value.initialUEMessage.protocolIEs[0].criticality","ordinal":"0","form":"V","pieces":[
+      {"role":"V","bits":[["120","122"]]},
+      {"role":"PAD","bits":[["122","128"]]}]},
+    {"path":"initiatingMessage.value.initialUEMessage.protocolIEs[0].value","ordinal":"0","form":"OPEN","pieces":[
+      {"role":"L","bits":[["128","136"]],"observed":"46"},
+      {"role":"V","bits":[["136","504"]],"summary":true}]},
+    {"path":"initiatingMessage.value.initialUEMessage.protocolIEs[0].value.NAS_PDU","ordinal":"0","form":"LV","pieces":[
+      {"role":"L","bits":[["136","144"]],"observed":"45"},
+      {"role":"V","bits":[["144","504"]]}]}
+  ],
+  "events":[]
+}
+```
+
+#### detail_tree
+
+```text
+NGAP CHOICE -> initiatingMessage  @0 CHOICE V[0,3) PAD[3,8)
+  initiatingMessage SEQUENCE
+    procedureCode INTEGER = 15  @0 V[8,16)
+    criticality ENUM = 1 "ignore"  @0 V[16,18) PAD[18,24)
+    value OPEN -> initialUEMessage
+      initialUEMessage SEQUENCE
+        protocolIEs SEQUENCE OF
+          [0] IE SEQUENCE
+            id INTEGER = 38  @0 V[104,120)
+            criticality ENUM = 0 "reject"  @0 V[120,122) PAD[122,128)
+            value OPEN -> NAS_PDU  @0 OPEN L=46[128,136) V+[136,504)
+              NAS_PDU OCTETS = <redacted>  @0 LV L=45[136,144) V[144,504)
+MASK initiatingMessage.value [24,104)
+```
+
+#### dump
+
+```text
+NGAP CHOICE -> initiatingMessage
+@ie0 = initiatingMessage.value.initialUEMessage.protocolIEs[0]
+0>  00  000-----  V $
+0>  00  ---00000  PAD $
+1>  0F  00001111  V initiatingMessage.procedureCode
+2>  40  01------  V initiatingMessage.criticality = 1 "ignore"
+2>  40  --000000  PAD initiatingMessage.criticality
+[3,13)>  **  ????????  MASK initiatingMessage.value
+13>  00  00000000  V @ie0.id
+14>  26  00100110  V @ie0.id
+15>  00  00------  V @ie0.criticality = 0 "reject"
+15>  00  --000000  PAD @ie0.criticality
+16>  2E  00101110  L @ie0.value = 46
+17>  2D  00101101  L @ie0.value.NAS_PDU = 45
+[18,63)>  **  ????????  V @ie0.value.NAS_PDU
+```

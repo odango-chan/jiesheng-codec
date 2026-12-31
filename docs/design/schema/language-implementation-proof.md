@@ -112,6 +112,7 @@ Rust design is a source of proof obligations: every representation and operation
 | [Lifetime and admission](../generic-codec/rust-runtime.md#lifetime) | [Owner and prefix obligations](../../verification/formal/formal-verification.md#lifetime-proof) separate capacity from logical charges | A loan extends raw retention or changes first refusal |
 | [Freeze review](../generic-codec/rust-runtime.md#freeze-review) | [A0–A8](../../verification/formal/formal-verification.md#freeze-proof) binds each layer to its evidence | A physical check reads filtered values or an excluded path executes |
 | [Public API](../generic-codec/rust-runtime.md#public-api) | [Request and delivery](../../verification/formal/formal-verification.md#public-api-proof) check X and H separately | Treating explicit zero as absent, or reporting failed delivery as a wire error |
+| [Format 1.0](../generic-codec/rust-runtime.md#format-contract) | [Cross-view obligations](../../verification/formal/formal-verification.md#format-proof) check both orders, disclosure and version selection | Hidden bits inferred from a parent or a size threshold |
 | [Optional capture](../../verification/formal/formal-verification.md#output-proof) | Erasure preserves core behavior | A display charge masks the first core error |
 | Checked arithmetic | Overflow cannot change accepted extent | Length multiplication wraps |
 | Transactional writer | Failed Encode exposes no successful partial output | Partial bytes returned after late error |

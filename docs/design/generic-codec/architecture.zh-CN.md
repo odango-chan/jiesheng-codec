@@ -112,6 +112,8 @@ flowchart TD
 
 [公共接口提案](rust-runtime.zh-CN.md#public-api)返回一份不可变快照。可导出新的生成对象供编辑，也可格式化查看原结果。新建生成消息可以直接进入 Encode。类型化结果、可选证据及导出对象分别管理生命期。
 
+[格式评审](rust-runtime.zh-CN.md#format-contract)分开值顺序与物理出现顺序。五种视图共用披露裁决。[NAS、PFCP 与 NGAP 示例](rust-runtime.zh-CN.md#format-examples)仅核对输出合同，不扩大协议准入范围。
+
 **排期 · 2026-12-31。** 根据 #9 和 #43，可在 #7 期间提前设计 Runtime 架构、值模型及展示方式。#8 保留自身前置条件。Phase 1–4 验收并核对两轮协议评审后才能收口 #9。第 12 节的整体设计门禁保持不变。
 
 ## 5. 源描述与执行计划

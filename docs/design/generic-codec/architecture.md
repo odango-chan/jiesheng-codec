@@ -112,6 +112,8 @@ Arrows show successful data dependencies. The dotted path is optional. The [Valu
 
 The [public API proposal](rust-runtime.md#public-api) returns one immutable snapshot. Export a fresh generated object for editing or format a view of the original. A new generated message can enter Encode directly. The typed result, optional evidence and exported object have distinct lifetimes.
 
+The [format review](rust-runtime.md#format-contract) separates value order from physical occurrence order. The five views share a disclosure decision. [NAS, PFCP and NGAP examples](rust-runtime.md#format-examples) exercise the output contract without extending the admitted protocol scope.
+
 **Scheduling · 2026-12-31.** Under #9 and #43 the Runtime architecture, Value Model and presentation design may proceed during #7. #8 keeps its own prerequisites. Close #9 only after Phases 1–4 and reconciliation with both protocol reviews. The whole-design gate in §12 remains in force.
 
 ## 5. Source description and execution plan

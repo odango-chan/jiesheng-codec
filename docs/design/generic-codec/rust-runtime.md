@@ -7,7 +7,7 @@
 **Status:** design baseline, pending review  
 **Date:** 2026-12-31
 
-[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output) · [Detail records](#detail-layout) · [Lifetime and budgets](#lifetime) · [Freeze review](#freeze-review) · [Public API](#public-api)
+[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output) · [Detail records](#detail-layout) · [Lifetime and budgets](#lifetime) · [Freeze review](#freeze-review) · [Public API](#public-api) · [Format 1.0](#format-contract) · [Complete examples](#format-examples)
 
 ## 1. Role and lifecycle
 
@@ -280,45 +280,9 @@ Use [Wire coordinates](wire-primitives-design.md). Every piece lists absolute ha
 
 **View selection.** Value JSON and value trees walk X without capture. Detailed JSON and trees join effective items to physical occurrences by logical path and list authorized ignored occurrences separately. A bit dump additionally needs actual bit pieces. Distinguish `complete`, `unavailable`, `limited` and a view error for the requested projection. Redaction is a visibility decision per item. Judge completeness against the approved view. A dump requested from values alone must report unavailable detail rather than silently substitute a value tree.
 
-### 17.3 Three projections of the same field
+### 17.3 Reading the AuthenticationRequest example
 
-The following is an authorized, synthetic slice of [AuthenticationRequest](../../../examples/NAS/schema/nas_5gmm.proto) from the [NAS 2.4.0 / v8 snapshot](../../../examples/README.md). Use `7E 00 56 07 02 00 00` only to exercise layout. No claim about a valid authentication procedure follows. The JSON and tree excerpts focus on ABBA. The dump includes its preceding octet.
-
-**JSON proposal.** Use ordered child arrays, explicit presence, selected alternative and typed leaves. Encode exact integers as decimal strings and octets as uppercase hex. Keep bit length for bit strings. Value-only JSON omits the wire section. Detailed JSON attaches evidence by occurrence. Hidden, absent and unavailable are distinct states. This is a display projection, with no JSON input commitment.
-
-```json
-{
-  "kind": "SEQUENCE",
-  "name": "AuthenticationRequest",
-  "children": [{
-    "name": "abba", "presence": "present",
-    "wire": {
-      "ordinal": 0, "form": "LV",
-      "pieces": [
-        {"role": "L", "bits": [[32, 40]], "observedOctets": "2"},
-        {"role": "V", "bits": [[40, 56]], "hex": "0000"}
-      ]
-    }
-  }]
-}
-```
-
-**Tree and Structured Protocol Dump**
-
-```text
-AuthenticationRequest  SEQUENCE
-  abba[0]  LV
-    L  2 octets     [32,40)
-    V  00 00        [40,56)
-
-3>  07  0000----    spare
-        ----0111    ng_ksi
-4>  02  00000010  L abba[0]  2 octets
-5>  00  00000000  V abba[0]
-6>  00  00000000  V
-```
-
-The two masks at octet 3 cover `[24,28)` and `[28,32)` once. The L observed on receipt is independent of the next send. Removing the final octet leaves only eight available value bits. The renderer cannot supply the missing eight or claim a complete LV.
+Use `7E 00 56 07 02 00 00` as a synthetic structural example for [NAS 2.4.0 / v8](../../../examples/README.md). The [five complete documents](#format-nas) replace the initial excerpt that placed framing inside a value node. That draft did not distinguish the two orders or expand the low nibble. In [1.0](#format-contract), keep the typed node independent of its wire rows. The six records in [§22.4](#detail-layout) remain a smaller storage illustration. Do not use their size as the cost of all five documents.
 
 ### 17.4 Counterexamples for review
 
@@ -541,7 +505,9 @@ For concurrency, take the union of live allocation identities across calls and r
 
 ## 24. Rust architecture before freeze · #44
 
-**Keep the design under review.** [#39 at 835d9cc4](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/README.md#phase3-review) reports scoped evidence for #7 criteria 2–5. Criterion 1 remains partial. Its 5,955 NAS and 70 NEWNAS declaration paths, 18,075 projected traces and 192,264 refusal thresholds do not establish reverse coverage from independent requirements. A shared omission survives a round trip through the same inventory. Keep the fixed inputs, candidate revisions and this review distinct.
+**Scope update.** [#39 at af86ecf5](https://github.com/odango-chan/jiesheng-codec/blob/af86ecf5f3cddad55129eabcffd08353a4a30eb2/docs/validation/README.md#phase3-review) was accepted and merged into dev. #7 closed for restricted NAS structures and delegate handoff, and single-message NEWNAS structures with bounded entries. The earlier review below records the evidence at that time. It does not reopen #7 or certify the renderer.
+
+**Keep the design under review.** [#39 at 835d9cc4](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/README.md#phase3-review) reports scoped evidence for #7 criteria 2–5. Criterion 1 was partial at that revision. Its 5,955 NAS and 70 NEWNAS declaration paths, 18,075 projected traces and 192,264 refusal thresholds do not establish reverse coverage from independent requirements. A shared omission survives a round trip through the same inventory. Keep the fixed inputs, candidate revisions and this review distinct.
 
 **Update from [7760673d](https://github.com/odango-chan/jiesheng-codec/blob/7760673deaf01b502dcc8af2e20b206e9cf91c7b/experiments/poc/phase3/exit_checks.py).** [Schema checks](https://github.com/odango-chan/jiesheng-codec/actions/runs/52908920063) pass for the revised candidate. Index the three content guards separately at each of four callers. For the 7D/01 and 78 uses of the same body, keep bounds on the incoming edge. In the 7D witness a fully framed first occurrence can occupy the duplicate slot even when it contributes no value. Rolling back that fact with the child would admit an unauthorized replacement. Keep the disposition in the enclosing frame until its own commit or rollback. This is a scoped example, never a universal duplicate policy.
 
@@ -573,7 +539,7 @@ For concurrency, take the union of live allocation identities across calls and r
 
 Keep Schema Language and Semantic Contracts unchanged for these cases. The [authoring rules](../schema/encoding-rules.md#match-authoring) and [check basis](../schema/semantic-contracts.md#basis) can express the two [NAS checks](../../validation/nas/nas-schema-mapping.md#freeze-witness). Carry the indexed bindings through the complete plan and verify the scheduled order. Reopen Language if an approved requirement has no lossless declaration. Reopen Semantic Contracts if one fixed declaration and policy still admit conflicting required observations, error sites or charge prefixes. A defective lowering or PB mapping goes back to its owner first.
 
-Before #7 exits, obtain scope decisions and close the independent reverse map, including the [NEWNAS restrictions](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/newnas/newnas-schema-mapping.md#phase3-exit). Then assess PFCP independently in #8. Reconcile operation signatures, error projections, ownership and enforceable limits in #9 and #43 before independent #10 review and explicit Owner acceptance. Implementation needs separate authorization. Keep concrete A7 execution, installed A8 artifacts, measurements and interoperability as later evidence in the [verification plan](../../verification/formal/formal-verification.md#freeze-proof).
+Carry the accepted #7 limits forward and assess PFCP independently in #8. Reconcile operation signatures, error projections, ownership and enforceable limits in #9 and #43 before independent #10 review and explicit Owner acceptance. Implementation needs separate authorization. Keep concrete A7 execution, installed A8 artifacts, measurements and interoperability as later evidence in the [verification plan](../../verification/formal/formal-verification.md#freeze-proof).
 
 <a id="public-api"></a>
 
@@ -642,3 +608,484 @@ The view specifies a kind and optionally a version. An omitted version selects t
 | `ViewError` | Invalid view/version, inconsistent evidence or rendering fault | No document. Neither normal unavailability nor an exhausted view allowance raises this exception. |
 
 A successfully published snapshot survives subsequent projection failures. Bind a protected failure path before entering mutable work. Do not promise recovery from host termination or an exhausted interpreter incapable of delivering an exception. Before acceptance #13 must specify supported backend versions, stubs, synchronization and target limits. #43 must fix disclosure rules and document compatibility. Check these against the [verification plan](../../verification/formal/formal-verification.md#public-api-proof).
+
+<a id="format-contract"></a>
+
+## 26. Formatted Output 1.0 · final design review for #43
+
+**Candidate, pending acceptance.** Fix the document shape and display conventions for review. [§25](#public-api) owns requests, status and lifetime. [§17](#formatted-output) owns the evidence and [§22](#detail-layout) a possible storage layout. None of these documents is an Encode input. The [complete examples](#format-examples) specify one authorized display of each fixture. They do not authorize release of packet captures.
+
+### 26.1 One projection, two orders
+
+Bind the request to one committed snapshot, entry, revision, view kind, version and disclosure policy. First decide which facts may be revealed, including structure. Then check the evidence needed for those facts. Build the following logical projection, without requiring a second tree in memory.
+
+| View | Content and order | Excluded |
+|---|---|---|
+| `value_json`, `value_tree` | The same permitted X in declaration order, with effective list indices and selected arms. | Physical ordinals, raw framing, K, recovery history and offsets. |
+| `detail_json`, `detail_tree` | The same value plus ordered occurrences, framing, pieces and permitted events. Keep ignored occurrences separate. | Uncommitted children and guessed wire facts. |
+| `dump` | Authorized physical leaves and framing in wire order. Use paths to carry hierarchy. | Additional bit ownership for containers, derived values or aliases. |
+
+A plan node can be shared. Its displayed occurrence cannot. In §27.1 the key identifier precedes `tsc` in the value, while `tsc` precedes it on the wire. Neither order may be substituted for the other. A physical ordinal is scoped to its parent and use. It is never a global IE number.
+
+### 26.2 JSON contract
+
+The document is one UTF-8 JSON object without a BOM. Reject duplicate member names, non-finite numbers, unpaired surrogates and invalid references. Object key order and insignificant whitespace do not carry meaning. Array order does. The result carries kind, version and status outside the text. Use the exact case of the following keys.
+
+- **Value.** The root is a node. Each visible node has `name` and `kind`. Names are stable display identifiers within a binding. A SEQUENCE has ordered `children`. A SEQUENCE OF has ordered `items`, indexed from zero. A CHOICE names `arm` and has one selected child for VALUE. OPEN names the resolved `target` and carries one authorized child. Without a confirmed interpretation retain opaque OCTETS. No implicit nested decoding.
+- **Presence.** A visible optional use requires `presence` equal to `absent` or `present`. An absent use has no content. Mandatory uses imply present. Present empty bytes use `hex` equal to the empty string. Empty lists use an empty `items` array. A selected empty message still has an empty `children` array. An EMPTY row has `caseId` and no arm or child. Retain the independent key at its own field. A field outside an agreed display scope has no row and cannot be inferred absent.
+- **Leaves.** INTEGER and ENUM use `value` as an exact decimal string. An optional ENUM `label` interprets that number. An unknown code retains the number without a fabricated label. BOOLEAN uses a JSON Boolean, TEXT a JSON string. OCTETS uses uppercase even-length `hex` in byte order. BITS uses a binary `value` and decimal `bitLength` equal to its digit count. All integer quantities including endpoints and ordinals use decimal strings, no leading zeros or plus sign, zero written `0`. A derived annotation has `origin` equal to `derived` and no piece. A hidden content node retains only authorized identity, kind, presence if applicable and `state` equal to `redacted`. Never use null for these distinctions.
+- **Detail.** Exactly `value`, `wire` and `events` at the top level. The first is the entire value document under the same authorization. The other two are arrays, empty when appropriate. Each wire row has `path`, local physical `ordinal`, `form` and ordered `pieces`. A path starts at the root (`$` alone), otherwise uses child names separated by dots and zero-based list indices in brackets. Items use their index in place of their type name. Use stable ASCII identifiers composed of letters, digits and underscores starting with a letter or underscore. Reject ambiguous aliases when binding the view. No PB field number or private pointer is a path.
+- **Pieces.** `role` identifies T, L, V, alignment PAD or a concealed MASK. `bits` is a nonempty array of ordered half-open bit pairs in the root frame. A local-only piece must identify its `space`. Never mix incomparable origins. `observed` is an authorized unsigned decimal reading such as a tag or octet length. `summary` true marks an enclosing V covered by descendants, not another physical owner. Order rows by first start in each space, parent before child on ties, then stable occurrence order. Keep disjoint fragments in value order within a piece. Sort their split rows independently for dump output.
+- **Events.** Use `parent`, `use`, `ordinal` and `disposition` in committed physical order. Reference an effective `path` only if it exists. A recovery can add `faultBit`, `evidenceEnd` and `resumeBit` separately. An undefined coordinate is omitted. A permitted optional fact with missing evidence can use `state` equal to `unavailable`. If a required visible fact lacks evidence apply §25.3 to the whole view. Do not manufacture an empty event list to hide a required failure.
+
+For the separate bounded recovery witness in §17.4, an illustrative `events` member uses a synthetic public use name. The corresponding event line follows the detail tree or dump after the physical rows. Keep the three positions in bits. A gap between the evidence end and resume point is neither an effective value nor proof that its bits were inspected.
+
+```json
+[{"parent":"$","use":"item","ordinal":"0","disposition":"ignored","faultBit":"84","evidenceEnd":"88","resumeBit":"96"}]
+```
+
+```text
+EVENT $ item @0 ignored faultBit=84 evidenceEnd=88 resumeBit=96
+```
+
+For the fragmented example in §22.4 the `bits` array is `[["148","152"],["176","180"]]`. It contains eight bits, not a continuous 32-bit read. Keep the gap out of the logical value and retain its own physical owner.
+
+### 26.3 Tree and dump typography
+
+Use UTF-8, LF between lines, no terminal LF, tabs, color codes or trailing spaces. Never wrap or truncate within a document. Quote free text as JSON strings on one line. Escape control characters, line separators and directional controls. Labels are data. They cannot inject a new field, row or indentation level.
+
+**Tree.** Use preorder with two spaces per depth. Show identifier or `[index]`, kind and any explicit presence. Use `->` for a selected arm or resolved target, `=` for a leaf, `0x` for octets and `0b` for bits. Empty octets end at `0x`. An empty list displays `[0 items]`. A missing optional ends with `absent`. Use `<redacted>` and `<unavailable>` as distinct markers. Detail appends `@ordinal form` and each role, optional reading and bit range on its owning line. Mark summary ranges with `+` after the role. Put standalone masks and committed events after the tree in separate rows. Keep the value order even if offsets decrease.
+
+**Dump.** Split at octet boundaries. For each leaf intersection print the unsigned decimal octet offset and `>`, two spaces, the full uppercase hex cell or `**`, two spaces, exactly eight positions MSB first, two spaces, role and one space before the path. Repeat the offset and hex cell on every shared row. `0` and `1` are authorized bits, `-` lies outside this piece, `?` conceals a bit inside it. A visible subset cannot authorize the entire hex cell. For a multi-octet T or L put the decimal reading on the last row. Print no duplicate data row for summaries. Sort by space, octet, first intersecting bit and stable row order. If a coordinate remains local, start a separate block with its approved space identifier.
+
+For a plain V form print V only once. Put two spaces before `@`. Show the item name after its index. Put a quoted enum label after the number. Separate roles by one space. The dump starts with the value tree's root line, followed by any path abbreviations. A declaration such as `@ie0 = initiatingMessage.value.initialUEMessage.protocolIEs[0]` substitutes exactly that public prefix at the start of a path. Aliases are unique and nonrecursive. For this version abbreviate each visible indexed `protocolIEs` path in the NGAP example by the displayed rule. Other profiles can declare their own fixed display identifiers. A V enum with an approved label shows its code and label on its final row. Padding adjacent to a field is aligned by that row but is never part of its typed value.
+
+**Concealed runs.** If extent is public, replace each maximal aligned run of fully hidden octets with the same public owner and disclosure decision by one `[a,b)>` line. The interval is in octets. Its bit cell is `????????`. Do not cross a public boundary. A visible field with hidden content retains role V and its path. For an opaque gap, use role MASK and the nearest approved parent. In JSON a standalone `form` of MASK is the sole exception to the occurrence row shape. It has `path` and one MASK piece, without an ordinal. It represents a display interval only. In the detail tree list it as `MASK path [start,end)` in bits. If even extent is private, do not output offsets, run length or subsequent revealing positions. Deny the coordinate-bearing view unless a safe projection was specified.
+
+### 26.4 Disclosure precedes formatting
+
+Policy is bound to the snapshot. A request can only narrow it. Treat existence, name, value, discriminator, order, repetition count, extent, diagnostics and raw bits as separate permissions. Missing permission hides the fact. Follow dependencies through aliases, labels, counts, selected branches, parent ranges, checksums and embedded coordinates until no more visible facts become unsafe. A summary never widens a child permission. Remove the unsafe fact or collapse the enclosing structure to one fixed marker. If the promised shape cannot safely be delivered, return a generic ViewError without a document or sensitive reason.
+
+For byte 3 of §27.1, hiding the low nibble hides both `tsc` and the identifier, any composite numeric label and the whole hex cell. If the split itself is public the three allowed rows are below. If not, collapse the hidden half to one mask. Apply the same rule to the rendered explanation, event text, aggregate payloads and any cached document. A cache requires identical snapshot, view, version and effective permissions. Recheck limits on reuse.
+
+```text
+3>  **  0000----  V spare_half_octet_2
+3>  **  ----?---  V ng_ksi.tsc
+3>  **  -----???  V ng_ksi.nas_key_set_identifier
+```
+
+The redacted state of a leaf hides V. Its L, T and range need independent disclosure decisions. If they imply a hidden value they cannot be shown. A redacted complete document is complete relative to the permitted projection. Missing optional capture, present empty content and concealed content are different. A formatter cannot restrict a caller already entitled to X or PB. Test the public status, emitted size and text for leaks. Treat timing and host-level channels separately. No constant-time claim follows.
+
+When a limit or failure could reveal a private fact, deny that entire request class uniformly unless disclosure safety has been established across all permitted variations. Apply policy revocation before serving cached text. A pinned format default cannot preserve an obsolete permission.
+
+### 26.5 Version compatibility
+
+Use an exact pair of view kind and `major.minor` in the result. The examples target `1.0`. Record the pair alongside saved text. No metadata line precedes JSON. Omission selects the bound default from §25.3. A version request must match exactly or fail with ViewError. Never silently return the nearest version. Compare results only after fixing schema, authorized projection and policy separately.
+
+| Change | Decision |
+|---|---|
+| New optional descriptive JSON member with no effect on existing interpretation | New minor. Require an explicit version request or bound default. A reader may ignore only documented optional additions. |
+| Rename, removal, scalar type, order semantics, new required kind, interpretation of absence, role, unit or redaction token | New major. Unknown mandatory semantics fail closed. |
+| Tree indentation, column separators, bit order, range convention or line endings change | New major for that text kind. Keep the old renderer only while safe and supported. |
+| Security correction, policy tightening or retired renderer | Never restore unsafe disclosure for compatibility. Apply current restrictions or refuse. A schema or locale change alone does not select another format. |
+
+[Verification and decision gates](../../verification/formal/formal-verification.md#format-proof) · [NAS checks](../../validation/nas/nas-schema-mapping.md#format-cases)
+
+<a id="format-examples"></a>
+
+## 27. Complete documents for three display fixtures
+
+Each of the 15 blocks is the entire text returned on `complete` for that view at `1.0`. The headings and Markdown fences are outside the document. JSON indentation is for review. No ellipsis stands for missing output. The root and approved extent belong to the fixture. The masked runs are actual output. The blocks are manually specified expectations, not runtime transcripts. Read [the input boundaries](#formatted-output) before using them as test data.
+
+[AuthenticationRequest](#format-nas) · [Create PDR](#format-pfcp) · [Initial UE Message](#format-ngap)
+
+<a id="format-nas"></a>
+
+### 27.1 NAS · AuthenticationRequest
+
+Use all seven octets `7E 00 56 07 02 00 00` from §17.3. Display the ten declared fields, including the three absent optionals. This fixture keeps the header and spare fields visible. Expand the low nibble as the [NAS schema](../../../examples/NAS/schema/nas_5gmm.proto) specifies. The two zero ABBA octets are synthetic data. A missing last octet cannot yield these documents.
+
+#### value_json
+
+```json
+{
+  "name":"AuthenticationRequest","kind":"SEQUENCE","children":[
+    {"name":"extended_protocol_discriminator","kind":"ENUM","value":"126"},
+    {"name":"security_header_type","kind":"ENUM","value":"0"},
+    {"name":"spare_half_octet","kind":"INTEGER","value":"0"},
+    {"name":"message_type","kind":"ENUM","value":"86"},
+    {"name":"ng_ksi","kind":"SEQUENCE","children":[
+      {"name":"nas_key_set_identifier","kind":"INTEGER","value":"7"},
+      {"name":"tsc","kind":"BOOLEAN","value":false}
+    ]},
+    {"name":"spare_half_octet_2","kind":"INTEGER","value":"0"},
+    {"name":"abba","kind":"SEQUENCE","children":[
+      {"name":"value","kind":"OCTETS","hex":"0000"}
+    ]},
+    {"name":"authentication_parameter_rand","kind":"SEQUENCE","presence":"absent"},
+    {"name":"authentication_parameter_autn","kind":"SEQUENCE","presence":"absent"},
+    {"name":"eap_message","kind":"SEQUENCE","presence":"absent"}
+  ]
+}
+```
+
+#### value_tree
+
+```text
+AuthenticationRequest SEQUENCE
+  extended_protocol_discriminator ENUM = 126
+  security_header_type ENUM = 0
+  spare_half_octet INTEGER = 0
+  message_type ENUM = 86
+  ng_ksi SEQUENCE
+    nas_key_set_identifier INTEGER = 7
+    tsc BOOLEAN = false
+  spare_half_octet_2 INTEGER = 0
+  abba SEQUENCE
+    value OCTETS = 0x0000
+  authentication_parameter_rand SEQUENCE absent
+  authentication_parameter_autn SEQUENCE absent
+  eap_message SEQUENCE absent
+```
+
+#### detail_json
+
+```json
+{
+  "value":{
+    "name":"AuthenticationRequest","kind":"SEQUENCE","children":[
+      {"name":"extended_protocol_discriminator","kind":"ENUM","value":"126"},
+      {"name":"security_header_type","kind":"ENUM","value":"0"},
+      {"name":"spare_half_octet","kind":"INTEGER","value":"0"},
+      {"name":"message_type","kind":"ENUM","value":"86"},
+      {"name":"ng_ksi","kind":"SEQUENCE","children":[
+        {"name":"nas_key_set_identifier","kind":"INTEGER","value":"7"},
+        {"name":"tsc","kind":"BOOLEAN","value":false}
+      ]},
+      {"name":"spare_half_octet_2","kind":"INTEGER","value":"0"},
+      {"name":"abba","kind":"SEQUENCE","children":[
+        {"name":"value","kind":"OCTETS","hex":"0000"}
+      ]},
+      {"name":"authentication_parameter_rand","kind":"SEQUENCE","presence":"absent"},
+      {"name":"authentication_parameter_autn","kind":"SEQUENCE","presence":"absent"},
+      {"name":"eap_message","kind":"SEQUENCE","presence":"absent"}
+    ]
+  },
+  "wire":[
+    {"path":"extended_protocol_discriminator","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["0","8"]]}]},
+    {"path":"spare_half_octet","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["8","12"]]}]},
+    {"path":"security_header_type","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["12","16"]]}]},
+    {"path":"message_type","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["16","24"]]}]},
+    {"path":"spare_half_octet_2","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["24","28"]]}]},
+    {"path":"ng_ksi","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["28","32"]],"summary":true}]},
+    {"path":"ng_ksi.tsc","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["28","29"]]}]},
+    {"path":"ng_ksi.nas_key_set_identifier","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["29","32"]]}]},
+    {"path":"abba","ordinal":"0","form":"LV","pieces":[
+      {"role":"L","bits":[["32","40"]],"observed":"2"},
+      {"role":"V","bits":[["40","56"]],"summary":true}]},
+    {"path":"abba.value","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["40","56"]]}]}
+  ],
+  "events":[]
+}
+```
+
+#### detail_tree
+
+```text
+AuthenticationRequest SEQUENCE
+  extended_protocol_discriminator ENUM = 126  @0 V[0,8)
+  security_header_type ENUM = 0  @0 V[12,16)
+  spare_half_octet INTEGER = 0  @0 V[8,12)
+  message_type ENUM = 86  @0 V[16,24)
+  ng_ksi SEQUENCE  @0 V+[28,32)
+    nas_key_set_identifier INTEGER = 7  @0 V[29,32)
+    tsc BOOLEAN = false  @0 V[28,29)
+  spare_half_octet_2 INTEGER = 0  @0 V[24,28)
+  abba SEQUENCE  @0 LV L=2[32,40) V+[40,56)
+    value OCTETS = 0x0000  @0 V[40,56)
+  authentication_parameter_rand SEQUENCE absent
+  authentication_parameter_autn SEQUENCE absent
+  eap_message SEQUENCE absent
+```
+
+#### dump
+
+```text
+AuthenticationRequest SEQUENCE
+0>  7E  01111110  V extended_protocol_discriminator
+1>  00  0000----  V spare_half_octet
+1>  00  ----0000  V security_header_type
+2>  56  01010110  V message_type
+3>  07  0000----  V spare_half_octet_2
+3>  07  ----0---  V ng_ksi.tsc
+3>  07  -----111  V ng_ksi.nas_key_set_identifier
+4>  02  00000010  L abba = 2
+5>  00  00000000  V abba.value
+6>  00  00000000  V abba.value
+```
+
+<a id="format-pfcp"></a>
+
+### 27.2 PFCP · Session Establishment Request
+
+The authorized window ends at octet 373, immediately after the second group. Keep the first flag octet, the two Grouped IE headers at 52 and 212 and both PDR ID headers from the supplied example. Replace their ID contents with synthetic 1 and 2. The prefix after the flags and the remainder of each group are concealed. The two displayed groups end at 56 + 156 = 212 and 216 + 157 = 373. The group V includes each nested header. Neither V includes its own header. This is a presentation fixture, not a claim about total packet length or a supported PFCP entry.
+
+#### value_json
+
+```json
+{
+  "name":"SessionEstablishmentRequest","kind":"SEQUENCE","children":[
+    {"name":"version","kind":"INTEGER","value":"1"},
+    {"name":"flags","kind":"BITS","value":"00001","bitLength":"5"},
+    {"name":"createPdr","kind":"SEQUENCE OF","items":[
+      {"name":"CreatePDR","kind":"SEQUENCE","children":[
+        {"name":"pdrId","kind":"INTEGER","value":"1"}
+      ]},
+      {"name":"CreatePDR","kind":"SEQUENCE","children":[
+        {"name":"pdrId","kind":"INTEGER","value":"2"}
+      ]}
+    ]}
+  ]
+}
+```
+
+#### value_tree
+
+```text
+SessionEstablishmentRequest SEQUENCE
+  version INTEGER = 1
+  flags BITS = 0b00001
+  createPdr SEQUENCE OF
+    [0] CreatePDR SEQUENCE
+      pdrId INTEGER = 1
+    [1] CreatePDR SEQUENCE
+      pdrId INTEGER = 2
+```
+
+#### detail_json
+
+```json
+{
+  "value":{
+    "name":"SessionEstablishmentRequest","kind":"SEQUENCE","children":[
+      {"name":"version","kind":"INTEGER","value":"1"},
+      {"name":"flags","kind":"BITS","value":"00001","bitLength":"5"},
+      {"name":"createPdr","kind":"SEQUENCE OF","items":[
+        {"name":"CreatePDR","kind":"SEQUENCE","children":[
+          {"name":"pdrId","kind":"INTEGER","value":"1"}
+        ]},
+        {"name":"CreatePDR","kind":"SEQUENCE","children":[
+          {"name":"pdrId","kind":"INTEGER","value":"2"}
+        ]}
+      ]}
+    ]
+  },
+  "wire":[
+    {"path":"version","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["0","3"]]}]},
+    {"path":"flags","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["3","8"]]}]},
+    {"path":"$","form":"MASK","pieces":[{"role":"MASK","bits":[["8","416"]]}]},
+    {"path":"createPdr[0]","ordinal":"0","form":"TLV","pieces":[
+      {"role":"T","bits":[["416","432"]],"observed":"1"},
+      {"role":"L","bits":[["432","448"]],"observed":"156"},
+      {"role":"V","bits":[["448","1696"]],"summary":true}]},
+    {"path":"createPdr[0].pdrId","ordinal":"0","form":"TLV","pieces":[
+      {"role":"T","bits":[["448","464"]],"observed":"56"},
+      {"role":"L","bits":[["464","480"]],"observed":"2"},
+      {"role":"V","bits":[["480","496"]]}]},
+    {"path":"createPdr[0]","form":"MASK","pieces":[{"role":"MASK","bits":[["496","1696"]]}]},
+    {"path":"createPdr[1]","ordinal":"1","form":"TLV","pieces":[
+      {"role":"T","bits":[["1696","1712"]],"observed":"1"},
+      {"role":"L","bits":[["1712","1728"]],"observed":"157"},
+      {"role":"V","bits":[["1728","2984"]],"summary":true}]},
+    {"path":"createPdr[1].pdrId","ordinal":"0","form":"TLV","pieces":[
+      {"role":"T","bits":[["1728","1744"]],"observed":"56"},
+      {"role":"L","bits":[["1744","1760"]],"observed":"2"},
+      {"role":"V","bits":[["1760","1776"]]}]},
+    {"path":"createPdr[1]","form":"MASK","pieces":[{"role":"MASK","bits":[["1776","2984"]]}]}
+  ],
+  "events":[]
+}
+```
+
+#### detail_tree
+
+```text
+SessionEstablishmentRequest SEQUENCE
+  version INTEGER = 1  @0 V[0,3)
+  flags BITS = 0b00001  @0 V[3,8)
+  createPdr SEQUENCE OF
+    [0] CreatePDR SEQUENCE  @0 TLV T=1[416,432) L=156[432,448) V+[448,1696)
+      pdrId INTEGER = 1  @0 TLV T=56[448,464) L=2[464,480) V[480,496)
+    [1] CreatePDR SEQUENCE  @1 TLV T=1[1696,1712) L=157[1712,1728) V+[1728,2984)
+      pdrId INTEGER = 2  @0 TLV T=56[1728,1744) L=2[1744,1760) V[1760,1776)
+MASK $ [8,416)
+MASK createPdr[0] [496,1696)
+MASK createPdr[1] [1776,2984)
+```
+
+#### dump
+
+```text
+SessionEstablishmentRequest SEQUENCE
+0>  21  001-----  V version
+0>  21  ---00001  V flags
+[1,52)>  **  ????????  MASK $
+52>  00  00000000  T createPdr[0]
+53>  01  00000001  T createPdr[0] = 1
+54>  00  00000000  L createPdr[0]
+55>  9C  10011100  L createPdr[0] = 156
+56>  00  00000000  T createPdr[0].pdrId
+57>  38  00111000  T createPdr[0].pdrId = 56
+58>  00  00000000  L createPdr[0].pdrId
+59>  02  00000010  L createPdr[0].pdrId = 2
+60>  00  00000000  V createPdr[0].pdrId
+61>  01  00000001  V createPdr[0].pdrId
+[62,212)>  **  ????????  MASK createPdr[0]
+212>  00  00000000  T createPdr[1]
+213>  01  00000001  T createPdr[1] = 1
+214>  00  00000000  L createPdr[1]
+215>  9D  10011101  L createPdr[1] = 157
+216>  00  00000000  T createPdr[1].pdrId
+217>  38  00111000  T createPdr[1].pdrId = 56
+218>  00  00000000  L createPdr[1].pdrId
+219>  02  00000010  L createPdr[1].pdrId = 2
+220>  00  00000000  V createPdr[1].pdrId
+221>  02  00000010  V createPdr[1].pdrId
+[222,373)>  **  ????????  MASK createPdr[1]
+```
+
+<a id="format-ngap"></a>
+
+### 27.3 NGAP · initialUEMessage
+
+Keep the supplied split at bit 3, procedureCode 15, criticality 1 and the NAS-PDU length at octet 17. Show a single IE in a synthetic list. Offsets 13–16 and the IE metadata there are illustrative replacements. The open value spans 46 octets, including the inner length. The 45 content octets occupy [18,63). Their extent is public here, the contents are not. There is no nested NAS result. OPEN to NAS_PDU identifies the octet-string type only. Do not assume a header from its first byte or add 144 twice to nested bit positions.
+
+#### value_json
+
+```json
+{
+  "name":"NGAP","kind":"CHOICE","arm":"initiatingMessage","children":[
+    {"name":"initiatingMessage","kind":"SEQUENCE","children":[
+      {"name":"procedureCode","kind":"INTEGER","value":"15"},
+      {"name":"criticality","kind":"ENUM","value":"1","label":"ignore"},
+      {"name":"value","kind":"OPEN","target":"initialUEMessage","children":[
+        {"name":"initialUEMessage","kind":"SEQUENCE","children":[
+          {"name":"protocolIEs","kind":"SEQUENCE OF","items":[
+            {"name":"IE","kind":"SEQUENCE","children":[
+              {"name":"id","kind":"INTEGER","value":"38"},
+              {"name":"criticality","kind":"ENUM","value":"0","label":"reject"},
+              {"name":"value","kind":"OPEN","target":"NAS_PDU","children":[
+                {"name":"NAS_PDU","kind":"OCTETS","state":"redacted"}
+              ]}
+            ]}
+          ]}
+        ]}
+      ]}
+    ]}
+  ]
+}
+```
+
+#### value_tree
+
+```text
+NGAP CHOICE -> initiatingMessage
+  initiatingMessage SEQUENCE
+    procedureCode INTEGER = 15
+    criticality ENUM = 1 "ignore"
+    value OPEN -> initialUEMessage
+      initialUEMessage SEQUENCE
+        protocolIEs SEQUENCE OF
+          [0] IE SEQUENCE
+            id INTEGER = 38
+            criticality ENUM = 0 "reject"
+            value OPEN -> NAS_PDU
+              NAS_PDU OCTETS = <redacted>
+```
+
+#### detail_json
+
+```json
+{
+  "value":{
+    "name":"NGAP","kind":"CHOICE","arm":"initiatingMessage","children":[
+      {"name":"initiatingMessage","kind":"SEQUENCE","children":[
+        {"name":"procedureCode","kind":"INTEGER","value":"15"},
+        {"name":"criticality","kind":"ENUM","value":"1","label":"ignore"},
+        {"name":"value","kind":"OPEN","target":"initialUEMessage","children":[
+          {"name":"initialUEMessage","kind":"SEQUENCE","children":[
+            {"name":"protocolIEs","kind":"SEQUENCE OF","items":[
+              {"name":"IE","kind":"SEQUENCE","children":[
+                {"name":"id","kind":"INTEGER","value":"38"},
+                {"name":"criticality","kind":"ENUM","value":"0","label":"reject"},
+                {"name":"value","kind":"OPEN","target":"NAS_PDU","children":[
+                  {"name":"NAS_PDU","kind":"OCTETS","state":"redacted"}
+                ]}
+              ]}
+            ]}
+          ]}
+        ]}
+      ]}
+    ]
+  },
+  "wire":[
+    {"path":"$","ordinal":"0","form":"CHOICE","pieces":[
+      {"role":"V","bits":[["0","3"]]},
+      {"role":"PAD","bits":[["3","8"]]}]},
+    {"path":"initiatingMessage.procedureCode","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["8","16"]]}]},
+    {"path":"initiatingMessage.criticality","ordinal":"0","form":"V","pieces":[
+      {"role":"V","bits":[["16","18"]]},
+      {"role":"PAD","bits":[["18","24"]]}]},
+    {"path":"initiatingMessage.value","form":"MASK","pieces":[{"role":"MASK","bits":[["24","104"]]}]},
+    {"path":"initiatingMessage.value.initialUEMessage.protocolIEs[0].id","ordinal":"0","form":"V","pieces":[{"role":"V","bits":[["104","120"]]}]},
+    {"path":"initiatingMessage.value.initialUEMessage.protocolIEs[0].criticality","ordinal":"0","form":"V","pieces":[
+      {"role":"V","bits":[["120","122"]]},
+      {"role":"PAD","bits":[["122","128"]]}]},
+    {"path":"initiatingMessage.value.initialUEMessage.protocolIEs[0].value","ordinal":"0","form":"OPEN","pieces":[
+      {"role":"L","bits":[["128","136"]],"observed":"46"},
+      {"role":"V","bits":[["136","504"]],"summary":true}]},
+    {"path":"initiatingMessage.value.initialUEMessage.protocolIEs[0].value.NAS_PDU","ordinal":"0","form":"LV","pieces":[
+      {"role":"L","bits":[["136","144"]],"observed":"45"},
+      {"role":"V","bits":[["144","504"]]}]}
+  ],
+  "events":[]
+}
+```
+
+#### detail_tree
+
+```text
+NGAP CHOICE -> initiatingMessage  @0 CHOICE V[0,3) PAD[3,8)
+  initiatingMessage SEQUENCE
+    procedureCode INTEGER = 15  @0 V[8,16)
+    criticality ENUM = 1 "ignore"  @0 V[16,18) PAD[18,24)
+    value OPEN -> initialUEMessage
+      initialUEMessage SEQUENCE
+        protocolIEs SEQUENCE OF
+          [0] IE SEQUENCE
+            id INTEGER = 38  @0 V[104,120)
+            criticality ENUM = 0 "reject"  @0 V[120,122) PAD[122,128)
+            value OPEN -> NAS_PDU  @0 OPEN L=46[128,136) V+[136,504)
+              NAS_PDU OCTETS = <redacted>  @0 LV L=45[136,144) V[144,504)
+MASK initiatingMessage.value [24,104)
+```
+
+#### dump
+
+```text
+NGAP CHOICE -> initiatingMessage
+@ie0 = initiatingMessage.value.initialUEMessage.protocolIEs[0]
+0>  00  000-----  V $
+0>  00  ---00000  PAD $
+1>  0F  00001111  V initiatingMessage.procedureCode
+2>  40  01------  V initiatingMessage.criticality = 1 "ignore"
+2>  40  --000000  PAD initiatingMessage.criticality
+[3,13)>  **  ????????  MASK initiatingMessage.value
+13>  00  00000000  V @ie0.id
+14>  26  00100110  V @ie0.id
+15>  00  00------  V @ie0.criticality = 0 "reject"
+15>  00  --000000  PAD @ie0.criticality
+16>  2E  00101110  L @ie0.value = 46
+17>  2D  00101101  L @ie0.value.NAS_PDU = 45
+[18,63)>  **  ????????  V @ie0.value.NAS_PDU
+```

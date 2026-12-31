@@ -58,6 +58,20 @@ The [2,448 rows](../../../validation/nas/value-storage-v8.csv) check structural 
 - A7-COMMON-004 / A7-COMMON-009 / A7-COMMON-010 / A7-COMMON-011 — Overlap two plan generations and live exports. Compare exact physical fit with one byte short. Charge aliases once and moving blocks twice during overlap. / 两版计划与未释放导出共存。比较刚好满足与少一字节。别名计一次，搬移重叠时新旧块各计一次。
 - A8-COMMON-002 / A8-COMMON-005 — Retain a view after one-shot rendering, fail PB export and mutate a later send object. Verify promised release, visibility and input stability on each target. / 一次性渲染后仍持有视图，令 PB 导出失败并修改后续发送对象。逐平台核验释放承诺、可见性与输入稳定性。
 
+<a id="format-cases"></a>
+## Formatted Output 1.0 · 格式化输出定稿评审 · #43 / #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Documents](../../../design/generic-codec/rust-runtime.md#format-examples) · [完整文档](../../../design/generic-codec/rust-runtime.zh-CN.md#format-examples) · [Plan](../formal-verification.md#format-proof) · [方案](../formal-verification.zh-CN.md#format-proof)
+
+| Obligations / 义务 | Mutation and acceptance criterion / 变异与验收判据 |
+|---|---|
+| A6-COMMON-006 · A6-COMMON-009 · A7-COMMON-003 | Swap PFCP parents, count an enclosing V twice or shift the NGAP origin twice. Reject each inconsistent map. / 交换 PFCP 父项、重复计外层 V 或两次平移 NGAP 原点。逐项拒绝错误映射。 |
+| A7-COMMON-005 · A7-COMMON-006 | Substitute resume bit 96 for fault 84, publish a rolled-back value or change core refusal on capture exhaustion. Detect all three. / 以恢复位 96 替代首错 84、发布回退值或在采集耗尽时改变核心拒付。三项均须检出。 |
+| A7-COMMON-004 · A7-COMMON-010 · A8-COMMON-002 | Vary protected bits, length and marker count. Compare public bytes, statuses and failure thresholds. Deny unsafe view classes uniformly. / 改变保护位、长度与标记数。比较公开字节、状态和失败阈值。不安全的视图类别统一拒绝。 |
+| A8-COMMON-003 · A8-COMMON-004 · A8-COMMON-005 | Check 15 documents across installed versions, unsupported-version refusal, duplicate JSON keys and stale cache permissions. / 在安装版本间核对 15 份文档、不支持版本的拒绝、JSON 重复键与失效缓存权限。 |
+
+Static fixture checks only. Runtime, installed-package and two-run proofs remain open. / 只有样例静态核对。运行时、安装包与双运行证明仍待完成。
+
 <a id="public-api-cases"></a>
 ## Public API · 公共接口 · #9 / #43 / #44
 

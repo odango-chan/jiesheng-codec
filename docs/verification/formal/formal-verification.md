@@ -471,7 +471,7 @@ X carries effective values, K the endpoint and R required wire evidence and diag
 | A1 | Enumerate independent triggers in both directions. Give joint witnesses or justified exclusions and show decisions use available facts. |
 | A2 | Expand options, defaults and overrides uniquely. Check path, owner, key, projection and binding types before lowering. |
 | A3 | Compose the six responsibilities and message edges. Prove ordered checks, tail ownership, termination, recovery, first fault and atomic charges locally. |
-| A4 | Reconstruct each certified root against independent requirements. Compare public observations, exact endpoint, sufficient budgets and rejection domains. #39 leaves reverse coverage open. |
+| A4 | Reconstruct each certified root against independent requirements. Compare public observations, exact endpoint, sufficient budgets and rejection domains. Apply #39 only within the accepted #7 scope. |
 | A5 | Show extraction preserves raw occurrences and imports, admission closes all paths including cuts, and rejection publishes nothing. |
 | A6 | Relate source to IR then IR to every published plan in both directions. Include shared uses, inlining, measure/write, recovery and charge prefixes. |
 | A7 | Simulate a fixed strategy in Rust, including cold and warm Load, concurrency, bounded storage, reachable limits and failure paths. Derive round trips only under compatible policies. |
@@ -480,6 +480,26 @@ X carries effective values, K the endpoint and R required wire evidence and diag
 **Induction.** Fix one admitted revision, policy, direction, operation and input. Derive the reference schedule independently through final commit or the first terminal decision. At each boundary relate the active use, bounds, cursor, facts, physical and effective indices, pending diagnostics, private writes, owners, reservations and evidence. An optimized step may group internal work only if every observable intermediate refusal is reproducible. On a child success propagate q. On a recovered skip restore the child, then commit one authorized interval and exactly the prescribed enclosing facts, including any physical duplicate marker. On terminal failure freeze the diagnostic, unwind to entry and retain prior charges. Apply the same relation to candidate publication at Load.
 
 **Budget oracle.** Follow [§7](../../design/schema/semantic-contracts.md#charge-contract) and check descriptor bytes, input octets, output octets, depth, repeat instances, evaluation steps, cumulative allocation and peak live bytes in that order. Depth and live bytes are peaks. For each new positive prefix maximum test equality and one unit less, holding other limits sufficient. For simultaneous deficits choose the first dimension at the earliest violating step. With used = 4, held = 2, delta = 3 in evaluation steps and limits of 8 steps and 0 allocated bytes, a joint request also allocating 1 byte fails on steps. At 9 steps it fails on allocation. Neither action changes state or counters. At 9 and 1 it fits given zero prior allocation and sufficient remaining dimensions. Keep physical capacity and view limits separate.
+
+<a id="format-proof"></a>
+### Formatted Output 1.0 · review obligations for #43
+
+**Proposed, not proved.** Apply the [document contract](../../design/generic-codec/rust-runtime.md#format-contract), [examples](../../design/generic-codec/rust-runtime.md#format-examples), [NAS controls](../../validation/nas/nas-schema-mapping.md#format-cases) and [ledger](traceability/TRACEABILITY.md#format-cases). Retain the [core non-interference obligation](#output-proof). A faithful value can still disclose a secret or attach the wrong span.
+
+1. **A6 → A7.** Independently derive the permitted occurrence set from source uses and the committed trace. Relate the wire row and the value path separately after sharing and rollback. Require exact coverage once per authorized physical bit, including padding and concealed bands. Exclude summary and reference edges from the count. For fragmented pieces compare the ordered origin map as well as the set of bits. Equal coverage alone permits swapped fragments.
+2. **A7 → A8.** Fix snapshot, kind, version, policy, budget and binding. Compare parsed JSON objects with a duplicate-key rejecting reader. Check array order exactly. Check tree and dump as UTF-8 bytes with no implicit terminal newline. Erasing detail yields the authorized value. Reconstruct each visible bit from the dump and compare with its authorized input owner. Validate hidden cells against policy, never against a fabricated zero. Confirm that incorrect evidence is rejected before publication.
+3. **Two-run confidentiality.** Hold all public facts equal in two committed snapshots, including explicitly released existence and extent. Vary only protected contents. With identical public requests and limits the observable response must agree in status, code, kind, version, text and byte count. Repeat after changing a hidden length when length is private. A coordinate difference, number of markers, threshold failure or exception identifying the changed field is a counterexample. If private work or capture volume could distinguish the runs, require a safe bounded projection or deny the entire affected request class uniformly before rendering. Never branch the denial on the secret. This compares views, excluding access to X itself, time and host channels.
+4. **Compatibility and resource boundary.** Replay each supported version with a pinned consumer. Reject an unknown major, unsupported exact minor or unrecognized mandatory member. Vary defaults across reload without changing retained snapshots. Revoke access before retrying a cached view. For rendered size N test N−1, N and N+1. Only the first lacks output space. Account for escape expansion, line separators, aliases, masks and all staging. Repeat with capture failure, malformed mappings and an independently failing core. No partial document or implicit retry is allowed.
+
+**Static review of the literal blocks.** Sizes below count the exact printed bodies including JSON whitespace. These JSON sizes are fixture observations only. Recompute N from the actual serialization. Visible plus concealed counts include only the named window. The checks do not run a renderer or prove an installed artifact.
+
+| Fixture | Visible + hidden bits | Value JSON / tree (B) | Detail JSON / tree (B) | Dump (B) |
+|---|---:|---:|---:|---:|
+| NAS | 56 + 0 | 917 / 445 | 2114 / 588 | 404 |
+| PFCP | 168 + 2816 | 501 / 207 | 1987 / 504 | 1007 |
+| NGAP | 64 + 440 | 896 / 397 | 2319 / 608 | 636 |
+
+**Decision.** Retain 1.0 for independent review. Before freeze agree on the disclosure authority, safe denial classes, published version support and limits with #9 and #13. Retain the accepted #7 limits and check #8 independently. Later verify renderer behavior, installed targets and actual resource bounds. PFCP and NGAP fixtures establish no protocol acceptance.
 
 <a id="output-proof"></a>
 ### Can a detailed dump change the result? · #9 / #43

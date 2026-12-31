@@ -920,6 +920,21 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 
 7 格成功，含非活动不写。6 格报 InvalidLength，3 格报 InvalidStructuredValue。抹除全部 H 会改变 9 格裁决。仅把显式零当成无断言也会改变 3 格。在比较动作前拒付并重复上述用例。若无更早已确定的错误，应先报该拒付。矩阵仅检查局部关系，不能证明某条消息可达全部组合。
 
+<a id="format-cases"></a>
+
+### 6.11 展示边界 · #43 / #44
+
+使用固定 [AuthenticationRequest](../../../examples/NAS/schema/nas_5gmm.proto) 与 [IE 声明](../../../examples/NAS/schema/nas_5gmm_ies.proto)的[完整 NAS 样例](../../design/generic-codec/rust-runtime.zh-CN.md#format-nas)。值中保留三个缺席可选项，不产生线缆行。字节 1 的两个独立半字节均为 0。字节 3 的高半字节为备用，位 28 为假，[29,32) 为 7。LV 长度 2 占 [32,40)。只有子值拥有 [40,56)。汇总 V 与外层键均不重复计覆盖。
+
+| 变异 | 待验收预期 |
+|---|---|
+| 在两个准入值间改变隐藏低半字节，分界公开。 | [第 26.4 节](../../design/generic-codec/rust-runtime.zh-CN.md#format-contract)公开行相同，无原始十六进制单元及数字别名。分界也隐藏时只能显示一个遮蔽组。 |
+| 删去必选 ABBA 值的末字节。 | 核心预算充分时在位 48 截断。即使采集额度充足也无快照及转储。 |
+| 完整采集，404 字节的转储只给 403 个 UTF-8 输出字节。 | limited 且无文档。给足 404 后可取得原文档，不再解码。 |
+| 在自身范围内复用[有界 QoS 恢复](../../design/generic-codec/rust-runtime.zh-CN.md#formatted-output)。 | 分开首错 84、证据终点 88 和恢复点 96。间隙无回退子项或虚构值。不能将事件挂到 AuthenticationRequest。 |
+
+沿用[已有义务](../../verification/formal/formal-verification.zh-CN.md#format-proof)。样例只固定展示投影，不确定完整 NAS 准入域。
+
 ## 7. 完成标准
 
 满足以下条件时，映射工作才算完成：
