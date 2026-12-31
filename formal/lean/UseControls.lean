@@ -72,4 +72,25 @@ theorem one_witness :
 
 theorem both_required : accepted true 1 1 = false := by decide
 
+def selfBoundary : Request :=
+  {boundary with value := ⟨51013,.node [(3,.node [(1,.atom (.name "data"))])]⟩}
+
+def selfRead : Input :=
+  let i := input false
+  {i with requests := i.requests.dropLast ++ [selfBoundary]}
+
+theorem self_refused :
+    (checked selfRead (schedule 1 1) evidence).isSome = false := by decide
+
+def guarded (flag : Bool) : Input :=
+  let i := input false
+  let g := {graph with declarations := graph.declarations ++ [⟨0,[9],.whenGuard⟩]}
+  let cond : Vocabulary.Tree := .node [(5,.atom (.boolean flag))]
+  let guard : Request := ⟨0,9,7,.field,9,[],⟨51014,.node [(1,cond),(2,cond)]⟩⟩
+  {i with source := {i.source with graph := g}, requests := i.requests ++ [guard]}
+
+theorem guard_required :
+    (checked (guarded true) (schedule 1 1) evidence).isSome = true ∧
+    (checked (guarded false) (schedule 1 1) evidence).isSome = false := by decide
+
 end UseControls

@@ -77,9 +77,9 @@ theorem boundary (lim : Vector) (f : Dynamic.Frame) (op : Action V) (r : Rel V)
     fun _ => Regions.receive_exact _ _ _ _ _ _ _ _ _ hu
   constructor
   · intro ok
-    rw [frame] at ok
+    rw [frame_split] at ok
     cases e : endpoint f s with
-    | none => simp [e] at ok
+    | none => simp [e,never_ok] at ok
     | some q =>
       simp only [e] at ok
       obtain ⟨_,paid,u,ys,runChild,good,exactEnd,returnEq,logEq⟩ :=
@@ -88,7 +88,7 @@ theorem boundary (lim : Vector) (f : Dynamic.Frame) (op : Action V) (r : Rel V)
       exact ⟨q,u,ys,a,b,c,d,g,k,paid,(h _ _ _).mp runChild,exactEnd rfl,
         good.2.2,returnEq,logEq⟩
   · rintro ⟨q,u,ys,a,b,c,d,g,k,paid,runChild,pos,cap,returnEq,logEq⟩
-    rw [frame,(bound q).mpr ⟨a,b,c,d,g,k⟩]
+    rw [frame_split,(bound q).mpr ⟨a,b,c,d,g,k⟩]
     exact (granted _ _ _ _ _ _ _ _ _).mpr
       ⟨⟨d,by omega,Nat.zero_le _⟩,paid,u,ys,(h _ _ _).mpr runChild,
        ⟨by omega,by omega,cap⟩,fun _ => pos,returnEq,logEq⟩

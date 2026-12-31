@@ -91,24 +91,25 @@ structure Binding where
   activation : Bool
   event : Nat
   domain : Domain
+  spelling : Word
   deriving DecidableEq
 
-def value (a : Site) (i : Nat) (t : Domain) : Binding :=
+def value (a : Site) (s : Word) (i : Nat) (t : Domain) : Binding :=
   let d := a.src.field ⟨i⟩
-  ⟨i,d.location,false,d.producer,t⟩
+  ⟨i,d.location,false,d.producer,t,s⟩
 
-def decision (a : Site) (i : Nat) : Binding :=
-  ⟨i,(a.src.field ⟨i⟩).location,true,(a.activation i).event,.b⟩
+def decision (a : Site) (s : Word) (i : Nat) : Binding :=
+  ⟨i,(a.src.field ⟨i⟩).location,true,(a.activation i).event,.b,s⟩
 
 def bind (a : Site) (s : Word) (activation : Bool) : Option Binding :=
   if activation then
-    (activationPath a s).map (decision a)
-  else (descend a s).bind fun i => (scalar a i).map (value a i)
+    (activationPath a s).map (decision a s)
+  else (descend a s).bind fun i => (scalar a i).map (value a s i)
 
 theorem ref_exact (a : Site) (s : Word) (b : Binding) (hd : (a.dict.map Prod.fst).Nodup) :
     bind a s false = some b ↔
-      ∃ i, Completed a s i ∧ ∃ t, scalar a i = some t ∧ value a i t = b := by
-  change ((descend a s).bind fun i => (scalar a i).map (value a i)) = some b ↔ _
+      ∃ i, Completed a s i ∧ ∃ t, scalar a i = some t ∧ value a s i t = b := by
+  change ((descend a s).bind fun i => (scalar a i).map (value a s i)) = some b ↔ _
   simp only [Option.bind_eq_some_iff,complete _ _ _ hd,Codebooks.mapped]
 
 theorem producer (a : Site) (s : Word) (b : Binding) (act : Bool)
@@ -121,10 +122,23 @@ theorem producer (a : Site) (s : Word) (b : Binding) (act : Bool)
     obtain ⟨_,_,_,_,_,_,_,_,hr⟩ := hc
     exact ⟨(value_available hr).1,rfl,rfl⟩
   | true =>
-    change (activationPath a s).map (decision a) = some b at h
+    change (activationPath a s).map (decision a s) = some b at h
     obtain ⟨i,hi,rfl⟩ := (Codebooks.mapped _ _ _).mp h
     obtain ⟨_,_,_,_,_,_,_,_,hr⟩ := (activation_exact _ _ _ hd).mp hi
     exact ⟨(Lexical.type_and_event hr).2,rfl,rfl⟩
+
+theorem spelling (a : Site) (s : Word) (b : Binding) (act : Bool)
+    (h : bind a s act = some b) : b.spelling = s := by
+  cases act with
+  | false =>
+    change ((descend a s).bind fun i => (scalar a i).map (value a s i)) = some b at h
+    obtain ⟨i,_,m⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨_,_,rfl⟩ := (Codebooks.mapped _ _ _).mp m
+    rfl
+  | true =>
+    change (activationPath a s).map (decision a s) = some b at h
+    obtain ⟨_,_,rfl⟩ := (Codebooks.mapped _ _ _).mp h
+    rfl
 
 theorem rejects_container (a : Site) (s : Word) (i : Nat)
     (hi : descend a s = some i)
@@ -140,8 +154,8 @@ def demo : Site :=
    fun t => if t = 3 then some (.signed 32 4 true (.fixed (-1))) else none⟩
 
 theorem operand_controls :
-    bind demo "child.value".toList false = some ⟨2,[9,2],false,0,.s⟩ ∧
-    bind demo "child".toList true = some ⟨0,[9],true,0,.b⟩ ∧
+    bind demo "child.value".toList false = some ⟨2,[9,2],false,0,.s,"child.value".toList⟩ ∧
+    bind demo "child".toList true = some ⟨0,[9],true,0,.b,"child".toList⟩ ∧
     bind demo "child".toList false = none ∧ bind demo "items".toList false = none ∧
     bind {demo with consumer := ⟨[],1⟩} "child.value".toList false = none ∧
     bind {demo with consumer := ⟨[],1⟩} "child".toList true ≠ none ∧
@@ -151,7 +165,7 @@ def repeatedDemo : Site :=
   {demo with calls := [1],types := fun t => if t = 1 then some (.message 1) else demo.types t}
 
 theorem traversed_only :
-    bind repeatedDemo "value".toList false = some ⟨2,[9,2],false,0,.s⟩ ∧
+    bind repeatedDemo "value".toList false = some ⟨2,[9,2],false,0,.s,"value".toList⟩ ∧
     (bind repeatedDemo "../child".toList true).isSome = true ∧
     bind repeatedDemo "../items.value".toList false = none ∧
     bind repeatedDemo "../items.value".toList true = none ∧

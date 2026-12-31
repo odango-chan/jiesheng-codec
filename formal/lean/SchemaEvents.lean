@@ -101,7 +101,7 @@ theorem decision_origin {i : Input} {p : Program} {e : Events} {root : Nat} {cal
   simp only [covers,Bool.and_eq_true,decide_eq_true_eq] at ok
   let a := site i p e root calls u
   change (Operands.activationPath a word).map
-    (Operands.decision a) = some b at h
+    (Operands.decision a word) = some b at h
   obtain ⟨id,hi,rfl⟩ := (Codebooks.mapped _ _ _).mp h
   obtain ⟨_,_,_,_,_,_,_,_,hr⟩ :=
     (Operands.activation_exact a word id ok.1.2.1).mp hi

@@ -180,7 +180,7 @@ theorem expression_controls :
     let z : Tree := .node [(3,.atom (.unsigned 0))]
     let eq : Child := (6,.atom (.code 0))
     analyze demo 3 (.node [eq,(10,x),(10,y)]) =
-      some ⟨.b,[.field ⟨2,[9,2],false,0,.s⟩]⟩ ∧
+      some ⟨.b,[.field ⟨2,[9,2],false,0,.s,"child.value".toList⟩]⟩ ∧
     analyze demo 3 (.node [eq,(10,x),(10,z)]) = none ∧
     analyze demo 3 (.node [(7,.node [(2,.atom (.unsigned 3))])]) =
       some ⟨.u,[.probe 0 3]⟩ ∧

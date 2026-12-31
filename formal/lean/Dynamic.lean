@@ -116,10 +116,60 @@ structure Frame where
 def endpoint (f : Frame) (s : State V Book) :=
   Regions.receive s.pos f.prior f.inc f.unit f.len f.limit s.cap f.reserve
 
+def failedDerivation (lim : Vector) (s : State V Book) : Result V Book Fault Event :=
+  match Budget.scan lim s.book (fee (.boundary s.pos)) order with
+  | some d => .fail (.denied s.pos d) s.book [.boundary s.pos]
+  | none => .fail (.invalidBoundary s.pos) (commit s.book (fee (.boundary s.pos)))
+      [.boundary s.pos]
+
+/- A C3 boundary is a paid derivation even when its endpoint is
+   invalid. Inspection uses the old book, exactly one debit is
+   committed. The check in invoke is the same pure budget test. -/
 def frame (lim : Vector) (f : Frame) (child : Action V) : Action V := fun s =>
-  match endpoint f s with
-  | none => .fail (.invalidBoundary s.pos) s.book []
-  | some bound => invoke lim (.boundary s.pos) bound 0 true child s
+  match Budget.scan lim s.book (fee (.boundary s.pos)) order with
+  | some d => .fail (.denied s.pos d) s.book [.boundary s.pos]
+  | none =>
+    match endpoint f s with
+    | none => .fail (.invalidBoundary s.pos) (commit s.book (fee (.boundary s.pos)))
+        [.boundary s.pos]
+    | some bound => invoke lim (.boundary s.pos) bound 0 true child s
+
+theorem precharge (lim : Vector) (f : Frame) (child : Action V) (s : State V Book) (d : Dim)
+    (denied : Budget.scan lim s.book (fee (.boundary s.pos)) order = some d) :
+    frame lim f child s = .fail (.denied s.pos d) s.book [.boundary s.pos] := by
+  rw [frame,denied]
+
+theorem frame_split (lim : Vector) (f : Frame) (child : Action V) (s : State V Book) :
+    frame lim f child s =
+      match endpoint f s with
+      | none => failedDerivation lim s
+      | some bound => invoke lim (.boundary s.pos) bound 0 true child s := by
+  cases h : endpoint f s with
+  | none =>
+    cases pay : Budget.scan lim s.book (fee (.boundary s.pos)) order <;>
+      simp only [frame,h,failedDerivation,pay]
+  | some q =>
+    have pos : 0 < f.unit := by
+      apply Classical.byContradiction
+      intro bad
+      have zero : f.unit = 0 := by omega
+      simp [endpoint,Regions.receive,Frames.decodeEnd,zero] at h
+    have eq := (Regions.receive_exact _ _ _ _ _ _ _ _ _ pos).mp h
+    have fit : s.pos ≤ q ∧ q ≤ s.cap ∧ 0 ≤ q - s.pos := by omega
+    cases pay : Budget.scan lim s.book (fee (.boundary s.pos)) order with
+    | none => simp only [frame,pay,h]
+    | some d => simp only [frame,pay,invoke,if_pos fit]
+
+theorem never_ok (lim : Vector) (s t : State V Book) (xs : List Event) :
+    failedDerivation lim s ≠ .ok t xs := by
+  unfold failedDerivation
+  split <;> simp
+
+theorem paid_invalid (lim : Vector) (f : Frame) (child : Action V) (s : State V Book)
+    (paid : ∀ d, need s.book (fee (.boundary s.pos)) d ≤ lim d) (bad : endpoint f s = none) :
+    frame lim f child s = .fail (.invalidBoundary s.pos) (commit s.book (fee (.boundary s.pos)))
+      [.boundary s.pos] := by
+  simp only [frame,(grant _ _ _).mpr paid,bad]
 
 theorem exact_frame (lim : Vector) (f : Frame) (child : Action V)
     (s t : State V Book) (xs : List Event) (hu : 0 < f.unit)
@@ -129,9 +179,9 @@ theorem exact_frame (lim : Vector) (f : Frame) (child : Action V)
     ∃ u ys, child (narrow s (.boundary s.pos) t.pos) = .ok u ys ∧
       u.pos = t.pos ∧ u.cap = t.pos ∧ t.book = u.book ∧ xs = .boundary s.pos :: ys := by
   cases e : endpoint f s with
-  | none => simp [frame,e] at ok
+  | none => simp [frame_split,e,never_ok] at ok
   | some bound =>
-    simp only [frame,e] at ok
+    simp only [frame_split,e] at ok
     obtain ⟨_,_,u,ys,h,g,he,rfl,hx⟩ := (granted _ _ _ _ _ _ _ _ _).mp ok
     have endEq := he rfl
     subst bound
@@ -189,9 +239,9 @@ theorem frame_bound (lim : Vector) (f : Frame) (child : Action V) :
     Bounded (frame lim f child) := by
   intro s t xs _ ok
   cases e : endpoint f s with
-  | none => simp [frame,e] at ok
+  | none => simp [frame_split,e,never_ok] at ok
   | some q =>
-    simp only [frame,e] at ok
+    simp only [frame_split,e] at ok
     obtain ⟨lo,hi,cap,eq,_⟩ := invoke_bound _ _ _ _ _ _ _ _ _ ok
     exact ⟨by omega,by omega,eq⟩
 
@@ -229,9 +279,14 @@ theorem frame_sound (lim : Vector) (f : Frame) (child : Action V)
     Transaction.Sound (frame lim f child) := by
   refine ⟨frame_bound _ _ _,?_⟩
   intro s
-  unfold frame
+  rw [frame_split]
   cases endpoint f s with
-  | none => exact Transaction.stable _
+  | none =>
+    simp only [failedDerivation]
+    split
+    · exact Transaction.stable _
+    · intro d
+      cases h : peak d <;> simp [Transaction.spent,commit,h,Nat.le_max_left]
   | some q => exact (invoke_sound lim (.boundary s.pos) q 0 true child hc).2 s
 
 theorem counted_sound (lim : Vector) (suffix a : Nat) (item : Nat → Action V)
@@ -302,9 +357,9 @@ theorem framed_count (lim : Vector) (f : Frame) (dom : Counted.Domain)
       Regions.send s.pos f.prior f.inc f.unit f.limit s.cap f.reserve ws (some f.len) =
         some f.len ∧ Counted.outgoing dom true (some ws) (some n) = some n := by
   cases ep : endpoint f s with
-  | none => simp [frame,ep] at ok
+  | none => simp [frame_split,ep,never_ok] at ok
   | some q =>
-    simp only [frame,ep] at ok
+    simp only [frame_split,ep] at ok
     obtain ⟨_,_,u,ys,call,_,he,rfl,_⟩ := (granted _ _ _ _ _ _ _ _ _).mp ok
     have fin := he rfl
     have steps := ((counted_sound lim 0 a item hc n 0).2
@@ -440,9 +495,9 @@ theorem paid_frame_iff (lim : Vector) (f : Frame) (hu : 0 < f.unit)
   constructor
   · intro ok
     cases e : endpoint f s with
-    | none => simp [frame,e] at ok
+    | none => simp [frame_split,e,never_ok] at ok
     | some q =>
-      simp only [frame,e] at ok
+      simp only [frame_split,e] at ok
       obtain ⟨_,pay,u,ys,call,_,he,ret,ev⟩ := (granted _ _ _ _ _ _ _ _ _).mp ok
       obtain ⟨ws,len,lo,_,calls⟩ := (paid_path _ _ _ _ _ _ _ _ _).mp call
       have fin := (call_endpoint _ _ _ _ _ _ _ _ _ calls).1
@@ -460,7 +515,7 @@ theorem paid_frame_iff (lim : Vector) (f : Frame) (hu : 0 < f.unit)
     obtain ⟨pos,cap⟩ := call_endpoint _ _ _ _ _ _ _ _ _ calls
     change u.pos = s.pos + ws.sum at pos
     change u.cap = s.pos + ws.sum at cap
-    rw [frame,ep]
+    rw [frame_split,ep]
     apply (granted _ _ _ _ _ _ _ _ _).mpr
     refine ⟨by omega,pay,u,ys,?_,⟨by omega,by omega,cap⟩,fun _ => pos,rfl,rfl⟩
     exact (paid_path _ _ _ _ _ _ _ _ _).mpr ⟨ws,len,lo,Nat.le_refl _,calls⟩

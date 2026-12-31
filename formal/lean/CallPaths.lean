@@ -11,20 +11,48 @@ structure Route where
   root : Nat
   calls : List Nat
   frame : Nat
+  dispatch : Option (String × ObjectRows.Key)
   deriving DecidableEq
 
-def roots (i : Input) (p : Program) : List Nat :=
-  match p.entry.selected with
-  | .root d => [d.identity]
-  | .dispatch _ t =>
-    t.source.filterMap fun row =>
-      match row.target with
-      | some (.entry s) =>
-        (TextLookup.typeName i.source.graph (ImportRanks.rank i.source.graph) p.entry.file
-          (i.source.messages.map SchemaOwners.declaration) s.toList).map TextLookup.Decl.identity
-      | _ => none
+structure Entry where
+  root : Nat
+  dispatch : Option (String × ObjectRows.Key)
+  deriving DecidableEq
 
-def extend (r : Route) (id t : Nat) : Route := ⟨r.root,r.calls ++ [id],t⟩
+def hitsKey (ws : List Nat) (k : ObjectRows.Key) (row : RowOptions.Row) :=
+  match TableKeys.ordinary ws row.key row.mask with
+  | some ts => ObjectRows.tuple ts k
+  | none => false
+
+def entry (i : Input) (p : Program) (t : ObjectSets.Table) (k : ObjectRows.Key) :=
+  let selected := t.ordered.find? (hitsKey t.widths k) <|> t.otherwiseRows.head?
+  selected.bind fun row =>
+    match row.target with
+    | some (.entry s) =>
+      (TextLookup.typeName i.source.graph (ImportRanks.rank i.source.graph) p.entry.file
+        (i.source.messages.map SchemaOwners.declaration) s.toList).map
+          fun d => Entry.mk d.identity (some (row.id,k))
+    | _ => none
+
+def roots (i : Input) (p : Program) : List Entry :=
+  match p.entry.selected with
+  | .root d => [⟨d.identity,none⟩]
+  | .dispatch _ t => (KeySpace.domain t.widths).filterMap (entry i p t)
+
+theorem dispatched {i : Input} {p : Program} {mode : ChoiceSources.KindOf}
+    {t : ObjectSets.Table} (h : p.entry.selected = .dispatch mode t)
+    {k : ObjectRows.Key} (ok : ObjectRows.within t.widths k = true)
+    {e : Entry} (selected : entry i p t k = some e) : e ∈ roots i p := by
+  unfold roots
+  rw [h]
+  exact List.mem_filterMap.mpr ⟨k,(KeySpace.covers _ _).mpr ok,selected⟩
+
+theorem distinct_keys (root : Nat) (id : String) (a b : ObjectRows.Key) (diff : a ≠ b) :
+    Entry.mk root (some (id,a)) ≠ Entry.mk root (some (id,b)) := by
+  intro eq
+  exact diff (Prod.mk.inj (Option.some.inj (Entry.mk.inj eq).2)).2
+
+def extend (r : Route) (id t : Nat) : Route := ⟨r.root,r.calls ++ [id],t,r.dispatch⟩
 
 def children (s : SchemaOwners.Source) (p : Program) (r : Route) : List Route :=
   s.messages.flatMap fun m => if m.schema.id = r.frame then
@@ -42,7 +70,7 @@ def grow (s : SchemaOwners.Source) (p : Program) : Nat → Route → List Route
   | 0,r => [r]
   | n+1,r => r :: (children s p r).flatMap (grow s p n)
 
-def start (id : Nat) : Route := ⟨id,[],id⟩
+def start (id : Entry) : Route := ⟨id.root,[],id.root,id.dispatch⟩
 
 def enumerate (i : Input) (p : Program) :=
   (roots i p).flatMap fun id => grow i.source p i.source.messages.length (start id)
@@ -52,7 +80,7 @@ def closed (i : Input) (p : Program) (visited : List Route) :=
   visited.all fun r => (children i.source p r).all fun d => decide (d ∈ visited)
 
 inductive Required (i : Input) (p : Program) : Route → Prop where
-  | entry {id : Nat} : id ∈ roots i p → Required i p (start id)
+  | entry {id : Entry} : id ∈ roots i p → Required i p (start id)
   | child {r d : Route} :
     Required i p r → d ∈ children i.source p r → Required i p d
 
