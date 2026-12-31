@@ -49,6 +49,15 @@ The [2,448 rows](../../../validation/nas/value-storage-v8.csv) check structural 
 - A7-COMMON-003 / A7-COMMON-004 / A7-COMMON-005 / A7-COMMON-009 / A7-COMMON-010 / A7-COMMON-011 — Reject crossing intervals and stale references. Cut capture at the close patch and at simultaneous core failure. / 拒绝交叉区间和失效引用。在回填关闭及核心同时失败处切断采集。
 - A8-COMMON-002 / A8-COMMON-005 / A8-COMMON-004 — Expose a hidden nibble through hex or bridge the NGAP fragment gap. Compare installed projections against independent observations. / 通过十六进制列泄露隐藏半字节或拼入 NGAP 分片间隙。按独立观察核对安装包投影。
 
+<a id="lifetime-cases"></a>
+## Runtime lifetime · 运行时生命期 · #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Design](../../../design/generic-codec/rust-runtime.md#lifetime) · [设计](../../../design/generic-codec/rust-runtime.zh-CN.md#lifetime) · [Proof](../formal-verification.md#lifetime-proof) · [义务](../formal-verification.zh-CN.md#lifetime-proof) · [Schedules / 调度](../../../validation/nas/runtime-lifetime-v8.csv)
+
+- A6-COMMON-004 / A6-COMMON-006 / A7-COMMON-005 — Move the first charge without changing totals. Deny a child reservation, fail settlement or recover after reread. Check first failure, peaks and cleanup. / 保持总量但移动首次扣费。拒付子预留、结算失败或重读后恢复。检查首错、峰值与清理。
+- A7-COMMON-004 / A7-COMMON-009 / A7-COMMON-010 / A7-COMMON-011 — Overlap two plan generations and live exports. Compare exact physical fit with one byte short. Charge aliases once and moving blocks twice during overlap. / 两版计划与未释放导出共存。比较刚好满足与少一字节。别名计一次，搬移重叠时新旧块各计一次。
+- A8-COMMON-002 / A8-COMMON-005 — Retain a view after one-shot rendering, fail PB export and mutate a later send object. Verify promised release, visibility and input stability on each target. / 一次性渲染后仍持有视图，令 PB 导出失败并修改后续发送对象。逐平台核验释放承诺、可见性与输入稳定性。
+
 <a id="output-cases"></a>
 ## Runtime views · 运行时视图 · #9 / #43
 

@@ -7,7 +7,7 @@
 **Status:** design baseline, pending review  
 **Date:** 2026-12-31
 
-[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output) · [Detail records](#detail-layout)
+[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output) · [Detail records](#detail-layout) · [Lifetime and budgets](#lifetime)
 
 ## 1. Role and lifecycle
 
@@ -543,3 +543,32 @@ These are partial projections of [§17](#formatted-output), with no new protocol
 - **NAS.** Row 5 spans two display octets. With the lower nibble hidden, octet 3 has no raw hex and a combined bit view may show `0000????`. The recovery case stores three bit positions, 84, 88 and 96. The gap is not an accepted value.
 - **PFCP.** Create PDR ordinals 0 and 1 have separate Open rows. Each PDR ID may have ordinal 0 under its own parent. Group V summaries [56,212) and [216,373) in octets contain [60,62) and [220,222) respectively. Swapping the parents fails containment. A group summary cannot authorize a hidden child.
 - **NGAP.** Keep [0,3) and [3,8) distinct. For the authorized contiguous NAS-PDU, local [0,360) maps to root [144,504). As a separate fragmentation test, map local [0,8) to [144,152) and [8,16) to [176,184). Local [4,12) then yields [148,152) and [176,180). The gap must never enter a hex view through that child. Without a verified nested result keep the open payload opaque.
+
+<a id="lifetime"></a>
+## 23. Which allocations coexist at the peak? · #9 / #43 / #44
+
+**Decision for review.** Share an immutable admitted plan. Keep CallState private. Default to value-only Decode. When the caller needs both a finished dump and an independent PB, offer a one-shot consumption policy for optional evidence. Preserve a separate policy for repeated views. Both produce the same approved first document. Only the latter promises another view. Do not silently discard a requested capability to meet a memory target. [NAS estimates](../../validation/nas/nas-schema-mapping.md#lifetime-cost) · [Verification](../../verification/formal/formal-verification.md#lifetime-proof).
+
+### 23.1 Ownership at each boundary
+
+An allocation has an owner identity and generation, capacity and a set of live references. Account for its capacity once, including unused space. Separate live inline storage from heap requests. At a moving growth, admit the entire new capacity while the old one is still live. Retire the old allocation only after successful transfer. The maximum over time of these simultaneous capacities is the physical model peak. Summing each component's own maximum is generally only an allowance.
+
+| Boundary | Live owners and release conditions |
+|---|---|
+| Load and reload | Count descriptor backing, parsing and IR storage, checked plan and scratch where they overlap. Retire temporary forms only after all bindings and required evidence have stable owners. Keep old plan generations while any call, result or view refers to them. A rejected candidate cannot replace the published plan. |
+| Decode | Count the actual input backing, CallState, checked frames, facts, byte coverage, undo and protected failure storage. Add [joint value storage](#builder), [payload owners](#payload), required R and any isolated [Detail](#detail-layout). Scratch embedded in a value allocation is already counted. Include delegate peaks over the live parent baseline. |
+| Root commit | Transfer X, K, R and successful optional evidence without copying their backing. Release frames, temporary pins and undo. A released scratch range inside a retained allocation does not reduce capacity. Failed roots publish only the specified failure observations. |
+| Render and export | Hold authorized evidence through complete output publication. Release rendering scratch. Under one-shot policy consume Detail after success, then drop an input owner only if no other obligation survives. Retain the finished document while building an independent PB privately. PB failure must leave the committed core and any already published document valid. |
+| Encode | An editable PB is a new input. Stabilize its values and assertions for both passes. Charge any import copy, measured state, writer, ownership coverage and destination. Keep received R and Detail out of the write path. If the original result is still referenced it remains in process memory. |
+
+A one-shot view must be selected before consumption. A failed render never publishes a prefix. Retain a still-valid capture for retry only under its admitted lifetime and budget. Explicitly account for an aggregate API that promises all-or-nothing publication of both outputs. Its private output buffers can coexist until both succeed. A generated PB never supplies the only copy of mandatory R.
+
+### 23.2 Budget preservation
+
+Use the [eight ordered dimensions](../schema/semantic-contracts.md#charge-contract) and [prefix contract](../schema/semantic-contracts.md#budget-traces). Keep three accounts distinct.
+
+1. **Core.** For a cumulative dimension check used + held + delta. For a peak dimension check max(high, live + held + delta). Apply checked comparisons in contract order before any effect. Denial changes no part of that action. Preserve prior work, first-touch coverage and peaks on rollback. Count a held delegate reservation once and reconcile on both exits. Protect cleanup before mutation. If reconciliation fails follow the conservative stop rule. Scope input length independently of consumption.
+2. **Physical admission.** Bound every simultaneous allocation, including temporary duplication, native stack, allocator overhead, old generations and outstanding consumer handles. A reservation limits admission even before physical allocation. Converting a reservation to a live block must not count both. An allocation request count, a sum of requested capacities and the live peak answer different questions. None substitutes for a versioned logical charge. In particular, a borrowed C1 byte sequence cannot erase a stipulated copy charge without a new cost agreement or a proof of equal logical observations.
+3. **Optional and downstream work.** Protect core capacity first. Limit capture, rendering and binding work independently within the shared physical ceiling. Decline optional capture before starting if isolation is impossible. If its reservation runs out during execution, discard optional state and preserve core behavior. A retained Python object can outlive all Codec calls. A process bound therefore needs an admitted limit on outstanding ownership or an explicit boundary to caller-owned memory.
+
+For concurrency, take the union of live allocation identities across calls and retained results at each instant. Count a cached plan once per generation. Do not add a second full input for an alias in Detail. Distinct input copies, PB destinations and old plans remain distinct even when their bytes agree. A per-call limit alone cannot bound the number of retained results.
