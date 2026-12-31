@@ -6580,3 +6580,70 @@ fn c2_cross_width_unsigned_references_compare_after_numeric_promotion() {
     assert_eq!(error.bit, Some(BitOffset(24)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 33);
 }
+
+fn cross_width_guard_scalar_source() -> &'static str {
+    r#"syntax = "proto3";
+package pcw;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pcw.CrossGuard" };
+message CrossGuard {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 1 [(codec.BITS) = 3, (codec.LAYOUT).GROUP_BITS = 8];
+  uint32 flags = 2 [(codec.BITS) = 5];
+  optional uint32 extra = 3 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: LT ARG: { REF: "flags" } ARG: { REF: "kind" } }
+    RECEIVE: { OP: LT ARG: { REF: "flags" } ARG: { REF: "kind" } }
+  }];
+  uint32 tail = 4 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c5_cross_width_guard_compares_unsigned_fields_after_promotion() {
+    let (bytes, plan) = authoring_plan(cross_width_guard_scalar_source());
+    let message = plan.contract.message("pcw.CrossGuard").unwrap();
+    let (kind, flags, extra, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x41, 0x00, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(extra),
+        Some(&Presence::Present(Value::uint(8, 0).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 37);
+
+    let decoded = decode_plan(&plan, &[0x42, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(extra), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 28);
+
+    let mut present = EncodeInput::new();
+    present.insert(kind, Value::uint(3, 2).unwrap());
+    present.insert(flags, Value::uint(5, 1).unwrap());
+    present.insert(extra, Value::uint(8, 0).unwrap());
+    present.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &present, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x41, 0x00, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 37);
+
+    let mut absent = EncodeInput::new();
+    absent.insert(kind, Value::uint(3, 2).unwrap());
+    absent.insert(flags, Value::uint(5, 2).unwrap());
+    absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x42, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 28);
+}
