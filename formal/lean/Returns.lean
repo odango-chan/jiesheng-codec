@@ -161,9 +161,9 @@ theorem later_carrier :
     let rs : List Binding := [⟨1,0,8⟩]
     let program := fun n => schedule rs 0 [field 24 0,field 8 n,field 8 7]
     run (program 2) s = .fail (.inr (.invalidLength 24)) 0
-      [.inl 0,.inl 24,.inr (.attempt 24),.inr (.compareSpan 24)] ∧
-    run (program 2) {s with book := 0} = .fail (.inr (.exhausted 24)) 0
-      [.inl 0,.inl 24,.inr (.attempt 24)] ∧
+      [.inl 0,.inl 24,.inr (.attempt 32),.inr (.compareSpan 24)] ∧
+    run (program 2) {s with book := 0} = .fail (.inr (.exhausted 32)) 0
+      [.inl 0,.inl 24,.inr (.attempt 32)] ∧
     (unwind s (run (program 3) s)).pos = 40 ∧
     (unwind s (run (program 2) s)).pos = 0 := by
   exact ⟨rfl,rfl,rfl,rfl⟩

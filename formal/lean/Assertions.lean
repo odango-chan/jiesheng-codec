@@ -54,22 +54,22 @@ variable {V : Type}
 
 def check (x : Span) : Step V Nat Fault Event := fun s =>
   match s.book with
-  | 0 => .fail (.exhausted x.site) 0 [.attempt x.site]
+  | 0 => .fail (.exhausted s.pos) 0 [.attempt s.pos]
   | n+1 =>
-    let events := [Event.attempt x.site, Event.compareSpan x.site]
+    let events := [Event.attempt s.pos, Event.compareSpan x.site]
     if verify x then .ok {s with book := n} events
     else .fail (.invalidLength x.site) n events
 
 theorem refusal_first (x : Span) (s : State V Nat) (empty : s.book = 0)
     (rest : List (Step V Nat Fault Event)) :
-    run (check x :: rest) s = .fail (.exhausted x.site) 0 [.attempt x.site] := by
+    run (check x :: rest) s = .fail (.exhausted s.pos) 0 [.attempt s.pos] := by
   simp [run,check,empty,Sequences.bind]
 
 theorem mismatch_first (x : Span) (s : State V Nat) (n : Nat) (paid : s.book = n+1)
     (hu : 0 < x.unit) (bad : x.stop ≠ x.start + x.observed * x.unit)
     (rest : List (Step V Nat Fault Event)) :
     run (check x :: rest) s =
-      .fail (.invalidLength x.site) n [.attempt x.site,.compareSpan x.site] := by
+      .fail (.invalidLength x.site) n [.attempt s.pos,.compareSpan x.site] := by
   have ne := mt (span_exact x hu).mp bad
   simp [run,check,paid,ne,Sequences.bind]
 
@@ -88,7 +88,7 @@ theorem all_ready (xs : List Span) (s : State V Nat) :
     | succ n =>
       by_cases pass : verify x = true
       · have step : check x s = .ok {s with book := n}
-            [.attempt x.site,.compareSpan x.site] := by simp [check,h,pass]
+            [.attempt s.pos,.compareSpan x.site] := by simp [check,h,pass]
         simp only [List.map_cons,run,step,Sequences.bind,prepend_ok,ih]
         simp [pass]
       · simp [run,check,h,pass,Sequences.bind]
@@ -99,10 +99,10 @@ theorem directional_example :
     let s : State Nat Nat := ⟨32,40,7,1⟩
     verify rx = true ∧ verify {rx with observed := 2} = false ∧
     verify tx = false ∧ verify {tx with observed := 2} = true ∧
-    run [check rx,check tx] s = .fail (.exhausted 0) 0
-      [.attempt 0,.compareSpan 0,.attempt 0] ∧
+    run [check rx,check tx] s = .fail (.exhausted 32) 0
+      [.attempt 32,.compareSpan 0,.attempt 32] ∧
     run [check tx,check rx] s = .fail (.invalidLength 0) 0
-      [.attempt 0,.compareSpan 0] := by
+      [.attempt 32,.compareSpan 0] := by
   exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 end Assertions

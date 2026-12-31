@@ -224,6 +224,65 @@
 
 **A2-COMMON-001/003 and A3-COMMON-002/003/004/006/009 (PARTIAL).** [NativeFields](../../../../formal/lean/NativeFields.lean) connects resolved native payloads to slot rules. [Members](../../../../formal/lean/Members.lean) validates saved group members in order. [Trailers](../../../../formal/lean/Trailers.lean) checks the unique positive-width prefix of a trailer at the returned cursor, including empty and truncated inputs. Decomposition.sibling covers both successful and failed parses within an exact physical ceiling. Receivers.sibling resumes at the actual stop after recovery. TypedBody checks independence for count and end loops. Run 52980415138 required direct extraction of the Option bind and the outgoing endpoint, and a Boolean case split.
 
+**Independent review checkpoint.** [5a269bf4](https://github.com/odango-chan/jiesheng-codec/commit/5a269bf4fe84c4d05b388d51fcb6fe6b233cbd2f) passed [Lean](https://github.com/odango-chan/jiesheng-codec/actions/runs/52981204970), [docs](https://github.com/odango-chan/jiesheng-codec/actions/runs/52981204980) and [schema](https://github.com/odango-chan/jiesheng-codec/actions/runs/52981204982). The kernel checked 1,155 named results within 5,864 environment proofs in 134 modules. That replay precedes the two observation corrections below.
+
+**A3-COMMON-006 · independent review findings at b950bfb6.** The previous Envelope.read specification characterized success but let the prefix operation look at a reserved byte before rejection. A single 00 octet, width 8 and reserve 8 exposes the error. Envelope.front_exact and protected_suffix now require the prefix itself to fit before acquisition. The A-F2 example also conflated a refused comparison at the slot return (bit 32) with the invalid length at the carrier (bit 24). Assertions.refusal_first, mismatch_first and Returns.later_carrier now separate those sites. Recheck pending. Run 52980993163 showed an unreduced empty projection on a nonmatching alias.
+
+**A2-COMMON-001/003 and A3-COMMON-002/003/004/012 (PARTIAL).** [TableKeys](../../../../formal/lean/TableKeys.lean) checks masked columns against reachable domains. [ChoiceSources](../../../../formal/lean/ChoiceSources.lean) and [RowOptions](../../../../formal/lean/RowOptions.lean) distinguish sources, defaults, complements and action guards. [ObjectSets](../../../../formal/lean/ObjectSets.lean) checks binding, priority ordering and disjointness on the supplied domain. [CheckedWire](../../../../formal/lean/CheckedWire.lean) checks integer conversion and address arithmetic before accessing arbitrary octets. [GroupRun](../../../../formal/lean/GroupRun.lean) composes saved words, field validation, writes and aborts. [Nesting](../../../../formal/lean/Nesting.lean) charges a live frame with existing reservations, calls the child with explicit imports, then releases depth on success or failure. Value storage has its own lifetime. Run 52980733541 found two local let binders in the excess proof, a member equality needing substitution and a trailer base case with a nonempty list. All three have regression coverage.
+
+### A3-COMMON-008/009 · Repeat and local recovery (PARTIAL)
+
+Read the following against the existing source index below and the frozen [Repeat contract](../../language/semantic-contracts.md#receive-policy). The 32 entries from #28 and ten from U1 retain their original M/S split. Only the generic clauses routed to 008 or 009 are in scope. No protocol rule, lowering or production implementation is inferred from these results. These are new proofs using the existing generic frame, transaction and budget bridges. Prior NAS code does not supply a general scoped failure source or a V1 physical ledger.
+
+For one admitted direction, enclosing instance and available region, [Receivers](../../../../formal/lean/Receivers.lean) handles externally classified and funded child programs. A matching tag does not establish that a real check failed. [TypedBody](../../../../formal/lean/TypedBody.lean) derives the first failed check from the registered sequence of positive-width fields, exact-end tests and exit cardinalities. `actual_source` starts from a selected Skip in an actual result. `first_iff` and `origin` identify its table row, start and failed condition. Other bodies need their own source derivation. Framing, legal releases, new coverage, pending higher-priority evidence and physical diagnostic storage are use-site obligations. [MappedRun](../../../../formal/lean/MappedRun.lean) also composes the count row in both directions through decode_iff and send. Independent review remains pending for this composition.
+
+| Existing source | Mechanized evidence | Remaining boundary |
+|---|---|---|
+| RV-05 | `Counted.domain_exact`, `Dynamic.paid_path`, `EndLoop.complete`, `ProbeLoop.positions` | Bind the chosen stop policy, direction and owner to the full source. |
+| RX-P2 | `MappedRun.spans`, `MappedRun.end_partition`, `EndLoop.history`, `EndLoop.complete`, `TypedBody.end_equal` | Positive minimum, checked available cap and certified terminal threshold. |
+| RX-P3 | `Receivers.selected_rank`, `Receivers.first_projection`, `Projection.original_index` | Aliases must resolve in this instance. Start each child with fresh history. |
+| RX-P4 | `Receivers.append_excess`, `Occurrences.skip_no_promotion` | The new frame must fit and no later higher-priority or exit rule may reject. |
+| SP-04 | `Receivers.effect_iff`, `TypedBody.actual_source`, `Pairs.pairing` | Full directional DecSpec and forward pairing over all active continuations remain open. |
+| QC-P2 | `Counted.domain_exact`, `Counted.selected_count`, `Counted.counted_controls` | Identity mapping only for early projected SIZE. Masks route separately. |
+| QC-P3 | `Counted.prefix_reserve`, `Dynamic.paid_path`, `Exhaustion.decrease` | Minimum and finite physical count must be admitted. |
+| QC-P4 | `Counted.walk_exact`, `Dynamic.paid_frame_iff`, `TypedBody.count_equal` | Requires actual framed returns and a separately resolved suffix. |
+| FM-P4 | `Projection.original_index`, `Receivers.failed_count`, `Receivers.locate_paid` | Aggregate diagnosis belongs to 017. |
+| SU-P3 | `MappedRun.spans`, `Receivers.no_catch`, `TypedBody.first_iff` | Full flag precedence and delayed co-errors still need source-specific derivations. |
+| LC-P4 | `EndLoop.complete`, `Mapped.sender`, `Projection.prepare_iff` | Bind directional domains and measured emitted widths. |
+| CS-P3 | `MappedRun.correspondence`, `Mapped.sender` | Code, logical units and physical cardinality are separate. Group masks and retained-value checks are separate evidence. |
+| LB-P3 | `Dynamic.framed_count`, `EndLoop.advanced`, `TypedBody.end_equal` | Requires deterministic item windows and known successor ownership. |
+| PT-P4 | `Receivers.syntax_only`, `TypedBody.request_equal` | Path and subframe stamps separate scopes. Nested retention caps and aggregate truncation need composition. |
+| CL-P4 | `Receivers.ranked_history`, `EndLoop.complete`, `Projection.prepare_iff` | Outgoing order consumes each slot queue in sequence. The typed surface must validate its identities. |
+| PRS-P3 | `Occurrences.stable`, `Receivers.append_excess`, `Exits.ordered` | Link all static diagnostics exclusively to effective facts and fixed profile. |
+| EX-P3 | `MappedRun.siblings`, `MappedRun.impossible`, `MappedRun.correspondence` | A shared 15-bit cap cannot fit two independently feasible eight-bit minima. |
+| EX-P5 | `Dynamic.call_endpoint`, `Exhaustion.decrease`, `Receivers.sibling` | Width agreement, machine overflow and round trips route separately. |
+| FD-P3 | `Counted.counted_controls`, `Mapped.mapped_controls`, `ProbeLoop.positions`, `Projection.prepare_iff` | Required status and active nonemptiness need the profile. |
+| RG-P4 | `Counted.ceiling_exact`, `EndLoop.advanced`, `ProbeLoop.limiting_miss` | Bind limits and presence checks per site. |
+| LS-P2 | `Occurrences.physical_count`, `Projection.gaps`, `Receivers.recovered_control` | A zero retained count alone does not identify absence or an empty active list. |
+| LS-P3 | `Dynamic.paid_path`, `ProbeLoop.positions`, `Regions.stride_ambiguity` | Do not infer a unique end from self-delimitation. |
+| LS-P5 | `Receivers.resumes_iff`, `Receivers.abort_count`, `Projection.prepare_iff` | Recovery does not extend send permission. |
+| CU-P5 | `Receivers.sibling`, `EndLoop.abort`, `TypedBody.count_equal` | The continuation uses the same absolute offset, source and post-charge environment. |
+| JR-P4 | `Counted.ceiling_exact`, `Receivers.strict_unknown`, `TypedBody.end_equal` | Resolve the length width and distinguish physical truncation before admission. |
+| OT-P3 | `TypedBody.item_equal`, `TypedBody.count_equal`, `TypedBody.end_equal`, `Receivers.unknown_no_rank` | Independence is for fixed descriptor, facts, coverage costs and all budgets. |
+| OT-P4 | `Receivers.unknown_skip`, `Receivers.sibling`, `Projection.send_projection` | Higher-level interpretations of absence and reserved keys require their own policy. |
+| OC-P3 (§12.42) | `Receivers.no_promotion`, `Receivers.first_projection` | The initial alias consumes its raw rank even when no value survives. |
+| PE-P4 | `Regions.receive_exact`, `Regions.short_split`, `Counted.walk_exact` | A corrupt internal length need not preserve a previous partition. |
+| PE-P6 | `Receivers.repeatable`, `Receivers.failed_count`, `EndLoop.abort` | Idempotence applies to the per-slot First projection. |
+| ES-P4 | `Dynamic.paid_path`, `ProbeLoop.peeks`, `ProbeLoop.single_coverage`, `Marker.seek_iff` | Immediate successor identity and immutable input are hypotheses. |
+| ES-P6 | `Receivers.resumes_iff`, `Projection.no_replay`, `TypedBody.count_equal` | Directional policy and corrections remain external. |
+| NI-P3 | `Dynamic.paid_frame_iff`, `EndLoop.complete` | A residual never contributes an occurrence. |
+| NI-P4 | `Receivers.no_catch`, `Projection.prepare_iff` | Re-encoding skipped content is not implied. |
+| NI-P8 | `Receivers.physical`, `TypedBody.origin`, `Projection.send_controls` | Malformed field, rejection and send-only exclusion use distinct contracts. |
+| NI-P10 | `Receivers.sibling`, `Receivers.denied`, `TypedBody.actual_source` | Require a certified optional frame and actual budget for the matched handler. |
+| NI-P12 | `EndLoop.advanced`, `Exhaustion.decrease` | Phase changes without consumption still need a decreasing phase measure. |
+| NI-P13 | `Receivers.resumes_iff`, `Receivers.sibling`, `TypedBody.count_equal` | The following sibling sees the paid skip and original endpoint, never a compacted buffer. |
+| NI-P18 | `Receivers.scoped_controls`, `Receivers.outside_control`, `TypedBody.actual_source` | A stamped but unrealized failure cannot justify a selected skip in this fragment. Arbitrary nested bodies and deferred fault priority remain open. |
+| NI-P25 | `MappedRun.spans`, `MappedRun.siblings`, `Counted.prefix_reserve` | Shared selectors, compressed counts and ownership must use one valuation. |
+| NI-P26 | `Receivers.append_excess`, `Receivers.locate_paid`, `Projection.send_controls` | Physical attempts survive a denied record. Check send excess before output publication. |
+| NI-P30 | `MappedRun.correspondence`, `MappedRun.final_fault`, `EndLoop.complete`, `Receivers.abort_count` | Additional truncation and retention policies need their own charged evidence. |
+
+R3 also uses `ProbeLoop.send_ready`, `first_collision`, `send_marker_fit` and `cross_item`. Validation operates on the actually staged fragments plus the constant terminator. It stops at the earliest early match or refused window. Owner transfer and successor admission remain distinct from this validation pass.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 

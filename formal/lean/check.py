@@ -7,8 +7,17 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder", "Root", "Partitions", "Lookahead", "Scalars", "Matches", "Project", "Pairs", "RoundTrip", "Publication", "Evidence", "Visits", "Witnesses", "Separation", "Conditional", "Derivation", "Downward", "Exits", "Transaction", "Dynamic", "Ranges", "Anchors", "Metered", "Associations", "Handoff", "Relations", "ScalarCycle", "Funding", "Adjacent", "Basis", "GroupMask", "Templates", "Diagnosis", "Programs", "ObjectRows", "Codebooks", "Objects", "Continuation", "Coverage", "SizeUnits", "Structure", "Vocabulary", "OptionTrees", "Access", "WireLedger", "Retention", "Receivers", "Names", "BasisCases", "TextLookup", "Denotation", "CoveredHandoff", "Operands", "Messages", "EndLoop", "OperatorTypes", "Expressions", "WireCycles", "PrimitiveOptions", "Printable", "ProbeLoop", "Interfaces", "FrameRules", "Aliases", "ListOptions", "TreeWidths", "TreeFields", "ImportRanks", "GuardRules", "MaskMatch", "Dispatch", "InstanceReads", "Emission", "FieldRun", "Dotted", "Envelope", "SharedWord", "DeriveRules", "Decomposition", "LayoutRules", "TypedBody", "Trailers", "Members", "NativeFields"]
-REQUIRED = {"NativeFields.accepted", "NativeFields.load_exact", "NativeFields.no_competitor", "NativeFields.field_controls",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder", "Root", "Partitions", "Lookahead", "Scalars", "Matches", "Project", "Pairs", "RoundTrip", "Publication", "Evidence", "Visits", "Witnesses", "Separation", "Conditional", "Derivation", "Downward", "Exits", "Transaction", "Dynamic", "Ranges", "Anchors", "Metered", "Associations", "Handoff", "Relations", "ScalarCycle", "Funding", "Adjacent", "Basis", "GroupMask", "Templates", "Diagnosis", "Programs", "ObjectRows", "Codebooks", "Objects", "Continuation", "Coverage", "SizeUnits", "Structure", "Vocabulary", "OptionTrees", "Access", "WireLedger", "Retention", "Receivers", "Names", "BasisCases", "TextLookup", "Denotation", "CoveredHandoff", "Operands", "Messages", "EndLoop", "OperatorTypes", "Expressions", "WireCycles", "PrimitiveOptions", "Printable", "ProbeLoop", "Interfaces", "FrameRules", "Aliases", "ListOptions", "TreeWidths", "TreeFields", "ImportRanks", "GuardRules", "MaskMatch", "Dispatch", "InstanceReads", "Emission", "FieldRun", "Dotted", "Envelope", "SharedWord", "DeriveRules", "Decomposition", "LayoutRules", "TypedBody", "Trailers", "Members", "NativeFields", "TableKeys", "ChoiceSources", "RowOptions", "GroupRun", "CheckedWire", "Nesting", "MappedRun", "ObjectSets"]
+REQUIRED = {"ObjectSets.priority_order", "ObjectSets.plan_exact", "ObjectSets.table_admission", "ObjectSets.set_controls",
+            "MappedRun.size_ok", "MappedRun.correspondence", "MappedRun.final_fault", "MappedRun.siblings", "MappedRun.impossible", "MappedRun.partition", "MappedRun.end_partition", "MappedRun.decode_iff", "MappedRun.decode_sound", "MappedRun.send",
+            "Nesting.sequence", "Nesting.success", "Nesting.balanced", "Nesting.safe_call", "Nesting.failed",
+            "CheckedWire.conversion", "CheckedWire.checked_step", "CheckedWire.safe_address", "CheckedWire.indexed", "CheckedWire.retain", "CheckedWire.replay_exact", "CheckedWire.controls",
+            "GroupRun.receive", "GroupRun.send", "GroupRun.series", "GroupRun.path", "GroupRun.aborted",
+            "RowOptions.empty_guard", "RowOptions.skip_frame", "RowOptions.fallback", "RowOptions.row_exact", "RowOptions.row_controls",
+            "ChoiceSources.inline_exact", "ChoiceSources.key_resolution", "ChoiceSources.no_double_source", "ChoiceSources.case_controls",
+            "TableKeys.row_shape", "TableKeys.unique_exact", "TableKeys.effective_exact", "TableKeys.table_controls",
+            "Envelope.front_exact", "Envelope.protected_suffix", "Assertions.refusal_first", "Assertions.mismatch_first", "Returns.later_carrier",
+            "NativeFields.accepted", "NativeFields.load_exact", "NativeFields.no_competitor", "NativeFields.field_controls",
             "Members.typed", "Members.inverse", "Members.complete", "Members.first_fault",
             "Trailers.prefix_iff", "Trailers.conserved", "Trailers.exit_exact", "Trailers.truncated", "Trailers.controls",
             "TypedBody.count_equal", "TypedBody.end_equal", "TypedBody.source_controls", "Receivers.append_excess", "Receivers.sibling", "Receivers.repeatable", "Decomposition.sibling", "Decomposition.exact_iff", "Decomposition.controls",
@@ -206,6 +215,21 @@ def check_ledger(names):
     for claim, theorem in links:
         if theorem not in names:
             raise SystemExit(f"{claim} references missing proof {theorem}")
+    mapped = 0
+    for row in source.splitlines():
+        if not row.startswith("| ") or " | `" not in row:
+            continue
+        fields = row.split("|")
+        if len(fields) != 5 or not re.fullmatch(
+                r"(?:[A-Z0-9]+-(?:P)?\d+)(?: \(§[\d.]+\))?", fields[1].strip()):
+            continue
+        references = re.findall(r"`(\w+\.\w+)`", fields[2])
+        if not references or set(references) - set(names):
+            raise SystemExit("Missing sub-obligation evidence in " + row)
+        mapped += 1
+    if mapped < 42:
+        raise SystemExit("Missing repeat and recovery evidence")
+    print(f"PASS {mapped} historical evidence rows with checked Lean references")
     history = source.split("### #28 and M", 1)[1].split("## Archive", 1)[0]
     keys = [row.split("|")[1].strip() for row in history.splitlines()
             if row.startswith("|") and re.search(r"A[23]-COMMON-\d+", row)]

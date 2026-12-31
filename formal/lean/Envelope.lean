@@ -94,8 +94,36 @@ structure Window where
   stop : Nat
   deriving DecidableEq
 
+/- Do not acquire any prefix bit in the protected suffix. -/
+def acquire (f : Site) (p cap : Nat) (bs : Bytes) :=
+  if p ≤ cap ∧ f.reserve ≤ cap-p then
+    getWord f.order bs p f.width (cap-f.reserve)
+  else none
+
+theorem front_exact (f : Site) (p cap : Nat) (bs : Bytes) (n s : Nat) :
+    acquire f p cap bs = some (n,s) ↔
+    allowed f.order f.width = true ∧ p+f.width+f.reserve ≤ cap ∧
+    p+f.width ≤ bs.length*8 ∧ s = p+f.width ∧ n = number f.order (slice bs p f.width) := by
+  unfold acquire
+  split
+  · rw [get_spec]
+    constructor
+    · rintro ⟨a,_,b,c,d⟩
+      exact ⟨a,by omega,b,c,d⟩
+    · rintro ⟨a,_,b,c,d⟩
+      exact ⟨a,by omega,b,c,d⟩
+  · exact iff_of_false (by simp) (by rintro ⟨_,_,_⟩; omega)
+
+theorem protected_suffix (f : Site) (p cap : Nat) (bs : Bytes)
+    (short : cap < p+f.width+f.reserve) : acquire f p cap bs = none := by
+  cases h : acquire f p cap bs with
+  | none => rfl
+  | some z =>
+    obtain ⟨n,s⟩ := z
+    exact False.elim (Nat.not_le.mpr short ((front_exact _ _ _ _ _ _).mp h).2.1)
+
 def read (f : Site) (p cap : Nat) (bs : Bytes) : Option Window := do
-  let (n,s) ← getWord f.order bs p f.width cap
+  let (n,s) ← acquire f p cap bs
   let q ← Regions.receive s (f.extra+f.width) f.included f.scale n
     f.maximum cap f.reserve
   if q ≤ bs.length*8 then some ⟨n,s,q⟩ else none
@@ -112,7 +140,7 @@ theorem read_exact (f : Site) (p cap : Nat) (bs : Bytes) (w : Window) (hu : 0 < 
   · intro ok
     obtain ⟨⟨n,s⟩,front,tail⟩ := Option.bind_eq_some_iff.mp ok
     obtain ⟨q,hr,hw⟩ := Option.bind_eq_some_iff.mp tail
-    obtain ⟨ord,_,_,rfl,rfl⟩ := (get_spec _ _ _ _ _ _ _).mp front
+    obtain ⟨ord,_,_,rfl,rfl⟩ := (front_exact _ _ _ _ _ _).mp front
     obtain ⟨hi,hp,hl,hq,hc,he⟩ := (Regions.receive_exact _ _ _ _ _ _ _ _ _ hu).mp hr
     split at hw
     · rename_i fit
@@ -121,7 +149,7 @@ theorem read_exact (f : Site) (p cap : Nat) (bs : Bytes) (w : Window) (hu : 0 < 
     · contradiction
   · rintro ⟨ord,hs,hn,hi,hp,hl,hq,hc,fit,he⟩
     refine Option.bind_eq_some_iff.mpr ⟨(w.count,w.start),
-      (get_spec _ _ _ _ _ _ _).mpr ⟨ord,by omega,by omega,hs,hn⟩,?_⟩
+      (front_exact _ _ _ _ _ _).mpr ⟨ord,by omega,by omega,hs,hn⟩,?_⟩
     refine Option.bind_eq_some_iff.mpr ⟨w.stop,
       (Regions.receive_exact _ _ _ _ _ _ _ _ _ hu).mpr ⟨hi,by omega,hl,hq,hc,he⟩,?_⟩
     exact if_pos fit
@@ -134,6 +162,7 @@ theorem controls :
     send octet 0 24 v (some 0) [0#8,0#8,51#8] = none ∧
     send octet 0 8 .empty (some 0) [9#8] = some ([0#8],8) ∧
     measure octet 0 2056 (.word ⟨false,false⟩ 2048 0) none = none ∧
+    acquire {octet with reserve := 8} 0 8 [0#8] = none ∧
     read octet 0 24 [1#8,7#8,51#8] = some ⟨1,8,16⟩ ∧
     read octet 0 24 [2#8,7#8] = none ∧
     read {octet with reserve := 8} 0 24 [2#8,7#8,51#8] = none := by decide
