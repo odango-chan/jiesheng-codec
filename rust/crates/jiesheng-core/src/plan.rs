@@ -4207,20 +4207,6 @@ fn lower_repeated_scalar(
             )
         })?,
     };
-    if size.is_some()
-        && matches!(
-            termination,
-            RepeatTermination::Marker { .. } | RepeatTermination::End
-        )
-    {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            contract_field.full_name.clone(),
-        ));
-    }
     if let (RepeatTermination::FixedCount { count }, Some((min, max))) = (termination, size)
         && (count < min || count > max)
     {

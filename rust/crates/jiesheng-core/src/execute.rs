@@ -1565,6 +1565,27 @@ fn decode_node<'p, 'root>(
                     }
                 }
             }
+            if let Some((min, max)) = spec.size {
+                let count = match u64::try_from(items.len()) {
+                    Ok(count) => count,
+                    Err(_) => {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::ArithmeticOverflow,
+                            Some(call.cursor_pos()),
+                        ));
+                    }
+                };
+                if count < min || count > max {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidCount,
+                        Some(call.cursor_pos()),
+                    ));
+                }
+            }
             fields.insert(
                 spec.field,
                 Presence::Present(Value::repeated(spec.field, items)),

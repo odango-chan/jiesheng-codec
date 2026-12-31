@@ -5919,10 +5919,6 @@ fn c6_size_constraint_rejects_bad_and_conflicting_shapes_at_load() {
             ),
             Code::ContradictoryOption,
         ),
-        (
-            marker_scalar_source().replace("MAX_PHYSICAL: 3", "MAX_PHYSICAL: 3 SIZE: { FIXED: 1 }"),
-            Code::UnsupportedRequiredConstruct,
-        ),
     ];
     for (source, expected) in cases {
         let bytes = compile_authoring(&source);
@@ -5937,4 +5933,140 @@ fn c6_size_constraint_rejects_bad_and_conflicting_shapes_at_load() {
             .unwrap_err();
         assert_eq!(error.code, expected);
     }
+}
+
+fn sized_marker_scalar_source() -> &'static str {
+    r#"syntax = "proto3";
+package przm;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".przm.SizedMarker" };
+message SizedMarker {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 values = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    MARKER: { WIDTH: 16 VALUE: 65535 } MAX_PHYSICAL: 3 SIZE: { RANGE: { MIN: 1 MAX: 2 } }
+  }];
+}
+"#
+}
+
+fn sized_end_scalar_source() -> &'static str {
+    r#"syntax = "proto3";
+package prza;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prza.SizedEnd" };
+message SizedEnd {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 values = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    END: true MAX_PHYSICAL: 3 SIZE: { RANGE: { MIN: 1 MAX: 2 } }
+  }];
+}
+"#
+}
+
+#[test]
+fn c6_size_bounds_marker_and_end_lists_after_termination() {
+    let (bytes, marker_plan) = authoring_plan(sized_marker_scalar_source());
+    let marker_message = marker_plan.contract.message("przm.SizedMarker").unwrap();
+    let marker_values = marker_message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&marker_plan, &[0x11, 0xFF, 0xFF], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(marker_values),
+        Some(&Presence::Present(Value::Repeated {
+            field: marker_values,
+            items: vec![Value::uint(8, 0x11).unwrap()]
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 62);
+    assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 1);
+
+    let error = decode_plan(&marker_plan, &[0xFF, 0xFF], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 36);
+    assert_eq!(error.budget.usage().get(Dimension::RepeatInstances), 0);
+
+    let error = decode_plan(&marker_plan, &[0x11, 0x22, 0x33, 0xFF, 0xFF], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(40)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 111);
+    assert_eq!(error.budget.usage().get(Dimension::RepeatInstances), 3);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        marker_values,
+        Value::repeated(marker_values, vec![Value::uint(8, 0x11).unwrap()]),
+    );
+    let encoded = encode_plan(&marker_plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x11, 0xFF, 0xFF]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 62);
+    assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 1);
+
+    for items in [0usize, 3] {
+        let mut wrong = EncodeInput::new();
+        wrong.insert(
+            marker_values,
+            Value::repeated(
+                marker_values,
+                (0..items)
+                    .map(|value| Value::uint(8, value as u64).unwrap())
+                    .collect(),
+            ),
+        );
+        let error = encode_plan(&marker_plan, &wrong, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidCount);
+        assert_eq!(error.bit, Some(BitOffset(0)));
+        assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+        assert_eq!(error.budget.usage().get(Dimension::RepeatInstances), 0);
+    }
+
+    let (bytes, end_plan) = authoring_plan(sized_end_scalar_source());
+    let end_message = end_plan.contract.message("prza.SizedEnd").unwrap();
+    let end_values = end_message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&end_plan, &[0x11, 0x22], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(end_values),
+        Some(&Presence::Present(Value::Repeated {
+            field: end_values,
+            items: vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()]
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 23);
+    assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    let error = decode_plan(&end_plan, &[], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+    assert_eq!(error.budget.usage().get(Dimension::RepeatInstances), 0);
+
+    let error = decode_plan(&end_plan, &[0x11, 0x22, 0x33], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 31);
+    assert_eq!(error.budget.usage().get(Dimension::RepeatInstances), 3);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        end_values,
+        Value::repeated(
+            end_values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()],
+        ),
+    );
+    let encoded = encode_plan(&end_plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x11, 0x22]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 23);
+    assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 2);
 }
