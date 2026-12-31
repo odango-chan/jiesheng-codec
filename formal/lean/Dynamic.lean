@@ -333,4 +333,133 @@ theorem failed_child (lim : Vector) (e : Event) (q a : Nat) (exactEnd : Bool)
     simp only [invoke,if_pos fit,paid,bad]
   exact ⟨eq,keep,by rw [eq]; rfl⟩
 
+/- Calls records actual framed child runs and their exact states.
+   It does not run the C6 controller or use its ceiling/scan decisions.
+   A feasible width tuple alone never establishes execution. -/
+def Calls (lim : Vector) (suffix a : Nat) (item : Nat → Action V) :
+    List Nat → Nat → State V Book → State V Book → List Event → Prop
+  | [], _, s, t, xs => s = t ∧ xs = []
+  | w :: ws, i, s, t, xs =>
+    ∃ (q : Nat) (u : State V Book) (ys zs : List Event),
+      q + ws.length*a + suffix = s.cap ∧
+      (∀ d, need s.book (fee (.instanceAt i s.pos)) d ≤ lim d) ∧
+      item i (narrow s (.instanceAt i s.pos) q) = .ok u ys ∧
+      u.pos = s.pos+w ∧ u.cap = q ∧
+      Calls lim suffix a item ws (i+1) {u with cap := s.cap} t zs ∧
+      xs = (.instanceAt i s.pos :: ys) ++ zs
+
+theorem paid_path (lim : Vector) (suffix a : Nat) (item : Nat → Action V) (n i : Nat)
+    (s t : State V Book) (xs : List Event) :
+    counted lim suffix a item n i s = .ok t xs ↔
+      ∃ ws : List Nat, ws.length = n ∧ (∀ w ∈ ws, a ≤ w) ∧ s.pos + ws.sum + suffix ≤ s.cap ∧
+        Calls lim suffix a item ws i s t xs := by
+  induction n generalizing i s xs with
+  | zero =>
+    constructor
+    · intro h
+      rw [counted] at h
+      split at h
+      · rename_i fit
+        have bound : s.pos + 0 + suffix ≤ s.cap := by omega
+        obtain ⟨rfl,rfl⟩ := Result.ok.inj h
+        exact ⟨[],rfl,by simp,bound,by simp [Calls]⟩
+      · contradiction
+    · rintro ⟨ws,h,_,fit,calls⟩
+      have hx : ws = [] := by simpa using h
+      subst ws
+      rw [Calls] at calls
+      obtain ⟨rfl,rfl⟩ := calls
+      simp only [List.sum_nil] at fit
+      rw [counted,if_pos (by omega)]
+  | succ n ih =>
+    constructor
+    · intro h
+      rw [counted] at h
+      split at h
+      · contradiction
+      · rename_i q eq
+        have ceiling := (Counted.ceiling_exact _ _ _ _ _ _).mp eq
+        obtain ⟨_,ys,zs,first,rest,rfl⟩ := (bind_ok_iff _ _ _ _).mp h
+        obtain ⟨_,pay,u,us,child,⟨lo,_,cap⟩,_,rfl,rfl⟩ := (granted _ _ _ _ _ _ _ _ _).mp first
+        obtain ⟨ws,len,lower,fit,calls⟩ := (ih (i+1) _ zs).mp rest
+        change u.pos + ws.sum + suffix ≤ s.cap at fit
+        refine ⟨(u.pos-s.pos) :: ws,by simp [len],List.forall_mem_cons.mpr ⟨by omega,lower⟩,
+          by rw [List.sum_cons]; omega,?_⟩
+        rw [Calls]
+        exact ⟨q,u,us,zs,by rw [len]; exact ceiling.2,pay,child,by omega,cap,calls,rfl⟩
+    · rintro ⟨ws,len,lower,fit,calls⟩
+      cases ws with
+      | nil => simp at len
+      | cons w ws =>
+        rw [List.length_cons] at len
+        have hn := Nat.succ.inj len
+        rw [List.sum_cons] at fit
+        obtain ⟨lo,each⟩ := List.forall_mem_cons.mp lower
+        have minSum := Counted.minimum_sum ws a each
+        rw [Calls] at calls
+        obtain ⟨q,u,ys,zs,ceiling,pay,child,pos,cap,rest,rfl⟩ := calls
+        rw [hn] at minSum ceiling
+        have eq := (Counted.ceiling_exact s.pos s.cap suffix n a q).mpr ⟨by omega,ceiling⟩
+        rw [counted,eq]
+        apply (bind_ok_iff _ _ _ _).mpr
+        refine ⟨{u with cap := s.cap},.instanceAt i s.pos :: ys,zs,?_,?_,rfl⟩
+        · apply (granted _ _ _ _ _ _ _ _ _).mpr
+          exact ⟨by omega,pay,u,ys,child,⟨by omega,by omega,cap⟩,by simp,rfl,rfl⟩
+        · apply (ih (i+1) _ zs).mpr
+          exact ⟨ws,hn,each,show u.pos + ws.sum + suffix ≤ s.cap by omega,rest⟩
+
+theorem call_endpoint (lim : Vector) (suffix a : Nat) (item : Nat → Action V)
+    (ws : List Nat) (i : Nat) (s t : State V Book) (xs : List Event)
+    (calls : Calls lim suffix a item ws i s t xs) :
+    t.pos = s.pos + ws.sum ∧ t.cap = s.cap := by
+  induction ws generalizing s i xs with
+  | nil =>
+    rw [Calls] at calls
+    obtain ⟨rfl,_⟩ := calls
+    exact ⟨rfl,rfl⟩
+  | cons w ws ih =>
+    rw [Calls] at calls
+    obtain ⟨_,u,_,zs,_,_,_,pos,_,rest,_⟩ := calls
+    obtain ⟨endPos,cap⟩ := ih (i+1) _ zs rest
+    change t.pos = u.pos + ws.sum at endPos
+    exact ⟨by rw [List.sum_cons,endPos,pos,Nat.add_assoc],cap⟩
+
+theorem paid_frame_iff (lim : Vector) (f : Frame) (hu : 0 < f.unit)
+    (a n : Nat) (item : Nat → Action V) (s t : State V Book) (xs : List Event) :
+    frame lim f (counted lim 0 a item n 0) s = .ok t xs ↔
+      (∀ d, need s.book (fee (.boundary s.pos)) d ≤ lim d) ∧
+      ∃ (ws : List Nat) (u : State V Book) (ys : List Event),
+        ws.length = n ∧ (∀ w ∈ ws, a ≤ w) ∧
+        Regions.send s.pos f.prior f.inc f.unit f.limit s.cap f.reserve ws (some f.len) =
+          some f.len ∧
+        Calls lim 0 a item ws 0 (narrow s (.boundary s.pos) (s.pos+ws.sum)) u ys ∧
+        t = {u with cap := s.cap} ∧ xs = .boundary s.pos :: ys := by
+  constructor
+  · intro ok
+    cases e : endpoint f s with
+    | none => simp [frame,e] at ok
+    | some q =>
+      simp only [frame,e] at ok
+      obtain ⟨_,pay,u,ys,call,_,he,ret,ev⟩ := (granted _ _ _ _ _ _ _ _ _).mp ok
+      obtain ⟨ws,len,lo,_,calls⟩ := (paid_path _ _ _ _ _ _ _ _ _).mp call
+      have fin := (call_endpoint _ _ _ _ _ _ _ _ _ calls).1
+      change u.pos = s.pos + ws.sum at fin
+      have eq : q = s.pos + ws.sum := (he rfl).symm.trans fin
+      subst q
+      unfold endpoint at e
+      obtain ⟨hi,hp,hl,_,fit,measure⟩ := (Regions.receive_exact _ _ _ _ _ _ _ _ _ hu).mp e
+      exact ⟨pay,ws,u,ys,len,lo,(Regions.send_exact _ _ _ _ _ _ _ _ _ _ hu).mpr
+        ⟨hi,hp,hl,fit,by omega,Or.inr rfl⟩,calls,ret,ev⟩
+  · rintro ⟨pay,ws,u,ys,len,lo,valid,calls,rfl,rfl⟩
+    have ep : endpoint f s = some (s.pos+ws.sum) := (Regions.selected_handoff
+      _ _ _ _ _ _ _ _ _ _ hu valid).2
+    obtain ⟨_,_,_,fit,_,_⟩ := (Regions.send_exact _ _ _ _ _ _ _ _ _ _ hu).mp valid
+    obtain ⟨pos,cap⟩ := call_endpoint _ _ _ _ _ _ _ _ _ calls
+    change u.pos = s.pos + ws.sum at pos
+    change u.cap = s.pos + ws.sum at cap
+    rw [frame,ep]
+    apply (granted _ _ _ _ _ _ _ _ _).mpr
+    refine ⟨by omega,pay,u,ys,?_,⟨by omega,by omega,cap⟩,fun _ => pos,rfl,rfl⟩
+    exact (paid_path _ _ _ _ _ _ _ _ _).mpr ⟨ws,len,lo,Nat.le_refl _,calls⟩
+
 end Dynamic

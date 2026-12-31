@@ -135,7 +135,7 @@ theorem octets_correct (k : Nat) : Correct (octets k) := by
   constructor
   · intro bs out p cap xs q h
     obtain ⟨hc,hb,rfl,len,cut⟩ := (ByteSpan.transmitted bs out xs p k cap q).mp h
-    exact frame_of_cut (stream xs) ((view_size xs).trans (by omega)) hc hb cut
+    exact frame_of_cut (w := 8*k) (stream xs) ((view_size xs).trans (by omega)) hc hb cut
   · intro bs out p cap xs q h len same
     exact (read_octets _ _ _ _ _ _).mpr ((bits_correct (8*k)).localRead
       ((read_octets _ _ _ _ _ _).mp h) len same)
@@ -172,7 +172,7 @@ theorem join_correct (a : Site X) (b : Site Y) (ha : Correct a) (hb : Correct b)
     obtain ⟨⟨mid,m⟩,first,second⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨hm,_,_,lm,fa⟩ := ha.frame first
     obtain ⟨hq,hc,hs,ls,fb⟩ := hb.frame second
-    refine ⟨by change q = p + (a.width+b.width); omega,hc,by omega,ls.trans lm,?_⟩
+    refine ⟨by change q = p + (a.width+b.width); omega,hc,by rw [← lm]; exact hs,ls.trans lm,?_⟩
     intro i away
     exact (fb i (by omega)).trans (fa i (by omega))
   · intro bs out p cap x q h len same
