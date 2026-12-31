@@ -1,0 +1,41 @@
+% Shared editorial macros for the bilingual Language Design edition.
+% Formatting only: no technical definition is introduced here.
+
+\newtcolorbox{decisioncard}[2][]{enhanced,breakable,sharp corners,
+  boxrule=.55pt,colframe=jsqinghui,colback=white,
+  colbacktitle=jssuzhi,coltitle=jscangdai,
+  title={#2},fonttitle=\small\sffamily\bfseries,
+  left=6pt,right=6pt,top=5pt,bottom=5pt,
+  before skip=8pt,after skip=8pt,
+  pad at break*=3pt,#1}
+
+\newcommand{\dstep}[2]{\par\addvspace{5pt}%
+  \noindent\textcolor{jscangdai}{\sffamily\bfseries\JSL{#1}{#2}}\par
+  \nopagebreak\ignorespaces}
+\newcommand{\dlead}[1]{\textcolor{jschenzhe}{\bfseries #1}}
+
+% Uniform headings of the eight-step argument, selected by the edition language.
+\newcommand{\argproblem}{\dstep{问题与适用域}{Problem and domain of application}}
+\newcommand{\argcandidates}{\dstep{候选方案}{Candidate mechanisms}}
+\newcommand{\argtrace}{\dstep{同一实例逐步推演}{Step-by-step trace on one instance}}
+\newcommand{\argcounter}{\dstep{最小反例}{Smallest counterexample}}
+\newcommand{\argcompute}{\dstep{中间计算与观察}{Intermediate calculations and observations}}
+\newcommand{\argruling}{\dstep{最终取舍}{Final decision}}
+\newcommand{\argboundary}{\dstep{适用边界}{Domain boundary}}
+\newcommand{\argreopen}{\dstep{未决风险与重新开启条件}{Open risks and reopening conditions}}
+
+% Source links are pinned to immutable commits.
+\newcommand{\ghsrc}[3]{\href{https://github.com/odango-chan/jiesheng-codec/blob/#2/#1}{\textcolor{jshaiqing}{#3}}}
+\newcommand{\ghtree}[3]{\href{https://github.com/odango-chan/jiesheng-codec/tree/#2/#1}{\textcolor{jshaiqing}{#3}}}
+\newcommand{\ghblob}[2]{\href{#1}{\textcolor{jshaiqing}{#2}}}
+\newcommand{\issue}[2]{\href{https://github.com/odango-chan/jiesheng-codec/issues/#1}{\textcolor{jshaiqing}{#2}}}
+\newcommand{\pull}[2]{\href{https://github.com/odango-chan/jiesheng-codec/pull/#1}{\textcolor{jshaiqing}{#2}}}
+\newcommand{\action}[2]{\href{https://github.com/odango-chan/jiesheng-codec/actions/runs/#1}{\textcolor{jshaiqing}{#2}}}
+
+\newcommand{\evidence}[1]{\textcolor{jssmoke}{\sffamily\small #1}}
+\newcommand{\status}[1]{\textcolor{jschenzhe}{\sffamily\bfseries #1}}
+\newcommand{\term}[1]{\textsf{#1}}
+\newcommand{\w}[1]{\texttt{#1}}
+\newcommand{\noteq}{\ensuremath{\neq}}
+
+\endinput

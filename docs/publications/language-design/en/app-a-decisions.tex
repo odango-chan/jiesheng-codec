@@ -1,0 +1,29 @@
+\section{Key decision index}
+This index lists D01--D12 in order: the original question, the strongest hypothesised competitor, a checkable instance, the final ruling and remaining limits. The full eight-step argument is in the corresponding chapter of each edition; Appendix B gives evidence locations and open boundaries. Whether a candidate is historical or author analysis follows the labels in the chapters.
+
+{\footnotesize\JStable
+\begin{longtable}{P{7mm}P{38mm}P{52mm}P{31mm}}
+\caption{Key decision index (D01--D12)}\label{tab:decision-index}\\
+\hline
+\JSth{ID}&\JSth{Question / strongest competitor}&\JSth{Checkable instance / decisive observation}&\JSth{Ruling / remaining limits}\\
+\hline
+\endfirsthead
+\hline
+\JSth{ID}&\JSth{Question / strongest competitor}&\JSth{Checkable instance / decisive observation}&\JSth{Ruling / remaining limits}\\
+\hline
+\endhead
+D01&Can ASN.1 be the source language and encoding execution? Strongest: ASN.1 types + automatic BER/PER.&\texttt{12 01} NAS TV versus BER integer \texttt{02 01 01}; Relay LV versus LV-E region shift.&Borrow the declared subset of types, constraints, object sets and parameters; not BER/PER. A0 is human; no complete type-checker proof.\\
+D02&How do CHOICE/SEQUENCE/SEQUENCE OF share bits and order? Strongest: PB oneof/type or independent field parsers.&\texttt{A3}'s high-three-bit key A and low-five-bit value 3; two readers cover 16 bits; A/B list order and Strict excess.&One typed C4 selects first, one advancing owner; C2/C6 share returned cursor and finite termination. Synthetic presence is not a wire discriminator.\\
+D03&Are positions anchors, parent caps or returned cursors? Strongest: remove all authored layouts and derive from PB order.&Uncounted list plus one-byte suffix has two cuts; \texttt{3+4} versus \texttt{3+5}; 51 V-1 nibble pairs.&No Placement node; returned cursor is anchor, explicit \texttt{LAYOUT} serves only shared physical units. Finite ten-layout evidence.\\
+D04&Does the public Codec need a protocol Context? Strongest: caller supplies procedure state.&380 conditions: 258 semantic-only, 122 executable, 64 wire references; hypothetical same-bytes/different-state counterexample.&No public Context; executable conditions use internal sources, semantic-only remain metadata. Procedure layer still evaluates.\\
+D05&How are missing, explicit zero and Presence distinguished? Strongest: implicit default zero, or wrap every field.&\texttt{optional bool eea7} absent vs false; activated empty list vs absent; derived Checked/OutputOnly.&\texttt{Presence}=Absent/Present; PB carrier explicit only where observable. 691 pairs are carrier evidence, not V1 semantics.\\
+D06&How is a selector shared across layers? Strongest: per-site SELECT/CASE, or only guards/payload type.&ePCO 0x7B: 0x0023 UL support L8 / DL QoS L16; 0x0024 UL support \#4 / DL flow descriptions; H's 77 members; J's 38 types and 12 conflicts.&One scoped \texttt{SelectorSpec}; direction, format and object set enter the key; one advancing owner. H/I/J are finite history.\\
+D07&Can Length/Count/Boundary be derived? Strongest: hand-write each site, or omit all bodies/defaults.&QC-06/P01: filter ends at octet 7, PQ suffix at [7,9); count 02 must reject before next QRI.&C3/C6 + \texttt{FRAME}/\texttt{DERIVE}/\texttt{COUNT} derive from independent premises; a container end is not a list endpoint. QC-04 remains Draft.\\
+D08&How are conditions, repetition, local recovery and delegation composed? Strongest: try the next item on any error or search for the next tag.&P07 \texttt{01 00 00} locally legal but site-forbidden; RX-05 first item consumes rank; R3 full marker window.&WHEN before reads, CHECK at exit, recovery only for registered events, delegation binds contract; no retry.\\
+D09&Is Encode the inverse of Decode? Strongest: round-trip as sole correctness criterion.&PFCP \texttt{00 51 00 00} empty item versus explicit zero \texttt{00 51 00 04 00 00 00 00}; P07 decodable but unsendable; A-F2 stale assertion.&Separate \texttt{EncSpec}/\texttt{DecSpec}; round-trip only on compatible domains; \texttt{CanonEnc} is extra. A7/A8 unverified.\\
+D10&Is Schema brevity the freeze goal? Strongest: fewest characters or derived defaults.&Audit 37: 833/757/653 explicit bodies, 135 exceptions with only eight diagnostic-slot effects; audit 40 characters 165,044/163,558/181,382.&No character/option threshold; keep sufficient explicit semantics, authoring goes to \#34.\\
+D11&What evidence is required for acceptance? Strongest: wait for all six Lean obligations, or use CI/round-trip instead.&Phase 1 is 2/6 reviewed and 4/6 incomplete; 178 modules, 1,486 named results, 7,441 environment theorem names; QC-04 768 arithmetic pairs and 1,048,560 enumeration.&Layered evidence; Lean optional; A0 human, A1--A6 open, A7--A8 deferred; local results do not close parents.\\
+D12&Is Edition 2023 language semantics or a carrier? Strongest: keep proto3, or migrate equivalent syntax.&691 explicit present-state pairs: A/B distinguish 0, C distinguishes 691; 406 implicit overrides; early 638/459 superseded.&\#53 closed: GO C for the isolated example and preferred engineering target; production migration on hold; reader/adapter/install unverified; Language V1 unchanged.\\
+\hline
+\end{longtable}
+}

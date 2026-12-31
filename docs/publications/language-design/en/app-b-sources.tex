@@ -1,0 +1,142 @@
+\section{Chapter-by-chapter source and evidence map}
+Chapters 1--14 have corresponding English and Chinese section numbers. For each chapter this appendix lists the owner document, pinned revision, candidate mechanisms, evidence rows or counterexamples, assumptions, ruling and open limits. Current paths follow the dev tree (\texttt{eb844ace}); frozen semantics also cite \texttt{32435381}. Historical paths and original audit identifiers are retained; the current path is not treated as the only revision.
+
+\subsection*{Chapter 1 · Introduction: question, baseline and evidence kinds}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Decision/candidate}&Scope and evidence layering; the competitor merges the frozen contract, protocol instance, carrier and engineering proposal into one ``completion.''\\
+\JSth{Owner}&\ghsrc{AGENTS.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{root AGENTS.md} · \ghsrc{docs/engineering/README.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{engineering register} · \issue{41}{Issue \#41} acceptance.\\
+\JSth{Evidence/observation}&\#10 A freeze \texttt{32435381}; \#7/\#39 acceptance \texttt{a3561bf5}; \#8 \texttt{80f10a41}; \#46 \texttt{1107c715}.\\
+\JSth{Assumption/scope}&Pinned snapshots and accepted scope; historical links locate only.\\
+\JSth{Ruling/limits}&Four layers separated; no independent human review yet, this is a draft edition for review.\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{Chapter 2 · Deriving generic structure from 5GS NAS messages}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Decision/candidate}&Four facts (value, use position, byte ownership, composition) against ``a table row directly becomes an encoder.''\\
+\JSth{Owner}&\ghsrc{docs/engineering/profiles/nas/nas-schema-mapping.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{NAS mapping} · \ghsrc{docs/design/schema/language-design.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Language V1 (frozen)} · \ghsrc{docs/engineering/architecture/derivation-and-instantiation.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{Derivation and instantiation}.\\
+\JSth{Evidence/observation}&58 messages, 177 IEs, 1,930 fields, 669/670 root fields are table rows, 833 rules, 5,955 paths, 2,148 pairs, 54 worksheets/6,508 cells; source verification 10,017/10,090, FAIL=0, SKIP=73.\\
+\JSth{Assumption/scope}&Restricted structural mapping and representative plans; PASS counts source records, not runtime.\\
+\JSth{Ruling/limits}&Fixed NAS 2.4.0/TS 24.501 V19.6.2/Registry v8; three INCOMPLETE rules, 258 semantic-only conditions and 115 delegated-structure rules remain.\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{Chapter 3 · ASN.1 borrowing and its boundary (D01)}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Decision/candidate}&A universal ASN.1+BER/PER; B PB options/runtime only; C borrowed subset with explicit wire semantics. C adopted.\\
+\JSth{Owner}&\ghsrc{docs/design/schema/language-design.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Language V1 §Scope/P04} · \ghsrc{docs/design/schema/type-system.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Type system} · \ghsrc{docs/design/schema/encoding-rules.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Encoding rules} · \issue{17}{\#17}, \issue{28}{\#28}, \issue{46}{\#46}.\\
+\JSth{Evidence/observation}&\texttt{12 01} versus BER \texttt{02 01 01}; Relay LV/LV-E region; \#28 VALUE 82/ORDER 28/SPLIT 244/WIRE 104/META 258/HANDOFF 114/OPEN 3.\\
+\JSth{Assumption/scope}&ASN.1 vocabulary is useful; no automatic BER/PER or type checker is claimed.\\
+\JSth{Ruling/limits}&Only the declared subset; no implicit BER/PER; NGAP PER is a future rule family. \#17 remains open.\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{Chapter 4 · Composition semantics (D02)}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Decision/candidate}&A PB oneof type/synthetic presence as discriminator; B independent field parsing; C one key and one advancing owner. C adopted.\\
+\JSth{Owner}&\ghsrc{docs/design/schema/semantic-contracts.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Semantic Contracts §§4.3, 4.5, 4.7} (frozen \texttt{32435381}) · \ghsrc{docs/design/generic-codec/grammar-coverage.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Grammar Coverage} · \texttt{tests/fixtures/language/layered/packet.proto}.\\
+\JSth{Evidence/observation}&\texttt{A3} shared octet: key A and value 3; R1 singleton, R2 shared selection, R3 marker window; \texttt{check\_rc1.py}.\\
+\JSth{Assumption/scope}&Finite fixture and structural contract; no global minimality claim.\\
+\JSth{Ruling/limits}&C4 selects first, C2/C6 share the returned cursor; ambiguity and malformed selected bodies never retry; new discrimination needs a new revision.\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{Chapter 5 · Byte ownership and Placement (D03)}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Decision/candidate}&A explicit Placement anchors/segments; B remove all layouts and derive from PB order; C returned cursor plus explicit shared units. C adopted.\\
+\JSth{Owner}&\ghsrc{docs/design/schema/encoding-rules.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Encoding rules §Order and ownership} · \ghsrc{docs/design/generic-codec/grammar-coverage.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Placement decision} · \ghsrc{docs/archive/through-m/audit-53.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{audit 53 (L)}, \ghsrc{docs/archive/through-m/audit-54.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{audit 54 (M)}.\\
+\JSth{Evidence/observation}&Ten layouts/24 segments/27 fields; \texttt{3+4} versus \texttt{3+5}; 51 V-1 nibble pairs; audit 53/54's 823/618, 905/0 and 1,695,861/1,456,985 are historical experiments.\\
+\JSth{Assumption/scope}&V1 at \texttt{32435381} has no Placement node; M not adopted; ten layouts cover only the checked scope.\\
+\JSth{Ruling/limits}&Returned cursor is the anchor; \texttt{LAYOUT.AT\_BIT} does not advance; \texttt{GROUP\_BITS} preflights the whole atomic access; no arbitrary seek.\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{Chapter 6 · Public Codec and Context (D04)}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Decision/candidate}&A caller Context; B Codec queries internal procedure state; C no public Context, procedure conditions as higher-layer metadata. C adopted.\\
+\JSth{Owner}&\ghsrc{docs/engineering/profiles/nas/semantic-only-condition-audit.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{Semantic-only condition audit} · \ghsrc{docs/design/schema/semantic-contracts.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§1.6,4.6} · \ghsrc{docs/engineering/architecture/architecture.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{Public lifecycle} · \ghsrc{docs/archive/m-u1/q-r.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{Q--R}.\\
+\JSth{Evidence/observation}&380 conditions, 122 executable, 258 semantic-only, 64 wire references; 172 send-only, 86 both, 0 receive-only; 99 procedure decisions, 338 diagnostic rows.\\
+\JSth{Assumption/scope}&``Same bytes, different procedure state'' is author analysis, not a historical NAS clause; the audit is metadata, not a revalidation of every clause.\\
+\JSth{Ruling/limits}&No \texttt{CallerInput} in the public API; internal namespaces StaticLoad/ProtocolMessage/LexicalScope; procedure layer must still evaluate.\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{Chapter 7 · Missing, explicit zero and Presence (D05)}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Decision/candidate}&A implicit default zero; B wrap every field; C independent Presence plus explicit carrier where observable. C adopted.\\
+\JSth{Owner}&\ghsrc{docs/design/schema/type-system.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Type system §Presence at PB boundary} · \ghsrc{docs/design/schema/semantic-contracts.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§1.5,4.4.1,4.6} · \ghsrc{docs/archive/through-m/audit-14.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{audit 14} · \ghsrc{docs/archive/through-m/audit-42.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{audit 42}.\\
+\JSth{Evidence/observation}&\texttt{optional bool eea7} missing vs false; 72+20+16=108 optional Boolean slots; activated empty list vs Absent; \#54's 691 pairs and 406 implicit overrides.\\
+\JSth{Assumption/scope}&Audits 42/14 are historical static position audits; \#54 is a finite carrier check, not V1 semantics.\\
+\JSth{Ruling/limits}&\texttt{Presence(A)} independent; PB optional is not wire optional; DERIVE Checked by default, OutputOnly exception; process limitation does not change wire choice.\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{Chapter 8 · Shared Selector and cross-layer CHOICE (D06)}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Decision/candidate}&A explicit SELECT/CASE; B guards only (H); C payload type/merged dispositions (I/J); D scoped selector. D adopted.\\
+\JSth{Owner}&\ghsrc{docs/design/schema/semantic-contracts.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§4.5,4.12} · \ghsrc{docs/design/generic-codec/grammar-coverage.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Composition matrix} · \ghsrc{docs/archive/through-m/audit-50.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{audit 50 (H)}, \ghsrc{docs/archive/through-m/audit-51.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{audit 51 (I)}, \ghsrc{docs/archive/through-m/audit-52.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{audit 52 (J)}.\\
+\JSth{Evidence/observation}&ePCO 0x7B/0x0023/0x0024 direction-dependent width and meaning; H 77/28/57/four explicit enum associations/five fallback members; I 57 CASE/seven domains/25 actions; J 38 types/12 conflicts/27 members; four double-RTP items, NSSRG 17.\\
+\JSth{Assumption/scope}&H/I/J are finite historical declaration-recovery experiments, not final semantics or runtime results; direction is a site fact.\\
+\JSth{Ruling/limits}&One scoped \texttt{SelectorSpec}; direction/format/object set in the key; one advancing owner of a shared span; procedure choices above.\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{Chapter 9 · Length, Count and Boundary (D07)}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Decision/candidate}&A hand-write length/count at each site; B omit all and derive from parent/defaults; C typed parameters from independent premises. C adopted.\\
+\JSth{Owner}&\ghsrc{docs/design/schema/encoding-rules.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§Bounding, DERIVE} · \ghsrc{docs/design/schema/semantic-contracts.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§4.4,4.7.2} · \ghsrc{docs/engineering/profiles/nas/nas-schema-mapping.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{NAS mapping §A4 repair}.\\
+\JSth{Evidence/observation}&QC-06/P01 \texttt{01 00 06 21 20 01 01 01 01}, filter ends at 7, PQ at [7,9); QC-05 count 02 rejects before next QRI; 94 list rows/28 endpoints; three send minima; Draft \#38's 768 pairs and 1,048,560 enumeration.\\
+\JSth{Assumption/scope}&Historical audits 12/19/23/24--28 and M--U1; \#44/\#54 do not change V1; QC-04 fifth-round correction unaccepted.\\
+\JSth{Ruling/limits}&Length/count are timely derivations; \texttt{FRAME}/\texttt{DERIVE}/\texttt{COUNT} use independent premises; a parent edge is not a list endpoint; an unbounded uncounted list needs an independent end.\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{Chapter 10 · Conditions, repetition, local recovery and external delegation (D08)}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Decision/candidate}&A validate at the end; B try next item/tag on any child error; C WHEN/CHECK, finite termination, registered recovery, C10 contract. C adopted.\\
+\JSth{Owner}&\ghsrc{docs/design/schema/encoding-rules.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§Conditions, Stop and project} · \ghsrc{docs/design/schema/semantic-contracts.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§4.6.1,4.7,4.11} · \ghsrc{docs/engineering/profiles/nas/nas-schema-mapping.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{P07}.\\
+\JSth{Evidence/observation}&P07 \texttt{01 00 00} empty LADN in outer 7D, site length 15--1787; RX-05 first item consumes rank; R3 full marker window; \texttt{04 02 01 02 01 01 41} skips a failed pair.\\
+\JSth{Assumption/scope}&P07/RX-05 are finite NAS witnesses; R3 is the semantic contract; PFCP restricted declarations have no actual C10 site.\\
+\JSth{Ruling/limits}&WHEN decides presence first, CHECK at exit; Repeat has one finite termination; recovery only registered local events; C10 binds a contract, no retry; fail-closed.\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{Chapter 11 · Independent Decode and Encode semantics (D09)}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Decision/candidate}&A Encode is the image of Decode/round-trip truth; B one relation and state; C separate \texttt{EncSpec}/\texttt{DecSpec}. C adopted.\\
+\JSth{Owner}&\ghsrc{docs/design/schema/semantic-contracts.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§5.1,5.2,6.3,16.4} · \ghsrc{docs/validation/pfcp/pfcp-schema-mapping.md}{80f10a41e955a16e1d85321f3c848adb4c304bb1}{PFCP restricted mapping} · \ghsrc{docs/engineering/verification/formal-verification.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{A0--A8 plan}.\\
+\JSth{Evidence/observation}&PFCP \texttt{00 51 00 00} vs \texttt{00 51 00 04 00 00 00 00}; P07 decodable but unsendable; A-F2 stale assertion and remeasurement; T5/T6 separate, T7 only on compatible domains.\\
+\JSth{Assumption/scope}&PFCP is four restricted declarations of \#8; NAS P07 is accepted scope; A7/A8 and T5/T6 remain open.\\
+\JSth{Ruling/limits}&Two states and relations; candidate keys/send keys/allowed payload separate; canonical output is extra \texttt{CanonEnc}; round-trip is not a universal inverse.\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{Chapter 12 · Why Schema brevity stopped being primary (D10)}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Decision/candidate}&A fewest source characters; B omit bodies/defaults; C sufficient explicit semantics plus separate authoring improvement. C adopted.\\
+\JSth{Owner}&\ghsrc{AGENTS.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{root AGENTS.md} · \ghsrc{docs/engineering/decisions/edition-sources.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{source map} · \issue{34}{\#34} · historical audits 37/40/45.\\
+\JSth{Evidence/observation}&Syntax 165,044/163,558/181,382 field characters; reconstruction 833/757/653 explicit bodies, 135 exceptions with eight affecting diagnostic slots; schedule entries 480/424/230; storage bytes 852,036/518,108/478,316/528,404.\\
+\JSth{Assumption/scope}&A/B/C families differ in units, sample and revision; no summing; historical recommendations are not freeze criteria.\\
+\JSth{Ruling/limits}&No character/option freeze threshold; one source per fact; authoring improvement under \#34; no migration or implementation authorization.\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{Chapter 13 · Compilation, errors, evidence and carrier (D11, D12)}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Decision/candidate}&D11: finish all Lean vs CI/round-trip vs layered evidence (layered adopted). D12: proto3 vs equivalent Edition vs native Edition (\#53 closed, GO C for the isolated example and as preferred engineering target).\\
+\JSth{Owner}&\ghsrc{docs/engineering/verification/traceability/TRACEABILITY.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{single ledger} · \ghsrc{docs/engineering/verification/formal-verification.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{verification plan} · \issue{55}{\#55}, \pull{56}{PR \#56} · \ghsrc{examples/NAS/README.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{Edition 2023 example} · \pull{44}{PR \#44}.\\
+\JSth{Evidence/observation}&86 current ledger rows (COMMON 68/NAS 18); A0 human, A1--A6 open, A7--A8 deferred; Phase 1 is 2/6 reviewed and 4/6 incomplete; 178 modules, 1,486 named results, 7,441 environment theorem names (PR \#56 snapshot 00108462); \#54 A/B/C 0/691 and 691/691; 406 implicit overrides; \#44 merged and included in the B freeze.\\
+\JSth{Assumption/scope}&Evidence snapshots are pinned; \#44 is merged and included in the B freeze; \#54 covers the isolated example; production migration remains on hold.\\
+\JSth{Ruling/limits}&Layered evidence and optional Lean; A0--A8 preserved; \#55/\#56 open; production migration, reader, adapter and packages unverified; \#53 closed with production migration still on hold.\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{Chapter 14 · Conclusion and reopening conditions}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Decision/candidate}&Summary of D01--D12; no new candidate; reject compressing twelve trade-offs into one ``shortest/most complete'' measure.\\
+\JSth{Owner}&Owner documents and pinned revisions from Chapters 1--13; root AGENTS change control; \issue{10}{\#10 A} reopening conditions.\\
+\JSth{Evidence/observation}&Each decision's key counterexample is in Appendix A; full candidates, derivations and boundaries are in the chapters; unproved items are in Chapter 13.\\
+\JSth{Assumption/scope}&Only accepted content and explicitly labelled author analysis are summarised; no new contract.\\
+\JSth{Ruling/limits}&Reopening needs a reproducible semantic counterexample, expressive gap or normative source error; protocol integration, implementation and proof belong to their owners.\\
+\end{tabularx}\endgroup\par\addvspace{8pt}

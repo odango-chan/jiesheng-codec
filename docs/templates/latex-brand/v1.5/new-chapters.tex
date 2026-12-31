@@ -1,0 +1,24 @@
+\clearpage
+\JSgroup{\JSL{状态、职责与证明}{States, responsibilities and proofs}}
+\section{\JSL{状态机中的提交与回滚}{State machine for commit and rollback}}
+\JSL{把解码器停在任一状态，只看当前字节和游标，能否确定下一步？令 $r=e-x$ 表示剩余字节数。每个检查框的出口条件互斥，且覆盖所有可能。}{Pause the decoder at any state. Do the current bytes and cursor determine the next step? Write $r=e-x$ for the remaining byte count. The outgoing guards at each check are mutually exclusive and exhaustive.}
+\plate{states}{\JSL{实心点是入口，双框是终态。失败边标出触发条件，左侧回边只在暂存成功后经过。}{The dot marks entry. Double frames mark terminal states. Only a staged item takes the loop back.}}
+\topic{\JSL{两个容易画错的边界}{Two boundary cases}}
+\JSL{若 $r=0$，直接提交。若 $r=1$，连头部都不完整，读取长度之前就应失败。只有 $r\ge2$ 时才读取 $\ell$，因此计算 $r-2$ 不会下溢。}{At $r=0$ the decoder commits. At $r=1$ it fails before reading a length. Reading $\ell$ and subtracting two are safe only after establishing $r\ge2$.}
+\lead{\JSL{空值仍有进展}{An empty value still advances}}\JSL{长度为 0 的项仍占两个头部字节。左侧回边每走一次，剩余字节至少减少 2。把回边接到“检查头部”会跳过提交判定，恰好读完的合法输入就会被误拒。}{A zero-length item still takes two header bytes. Each loop removes at least two bytes. Routing the loop straight to the header check would skip the commit test and reject an exactly consumed input.}
+
+\clearpage
+\section{\JSL{泳道图中的失败处理}{Failure handling across swimlanes}}
+\JSL{取同一输入 \texttt{01 00 02}，固定 $e=3$。泳道按责任划分，从上往下只追踪这一次执行。第一项已经读完，调用方还能否在失败后看到它？}{Keep the input \texttt{01 00 02} and fix $e=3$. Each lane owns one responsibility. Follow this single execution down the page. Can the caller see the first item after the second read fails?}
+\plate{lanes}{\JSL{跨栏箭头传递输入或结果。$\varepsilon$ 表示空字节串。调用方只收到最终错误。}{$\varepsilon$ denotes empty bytes. The caller receives only the final error.}}
+\topic{\JSL{局部成功可以撤销吗？}{Can a local success be undone?}}
+\JSL{单项读取器只判断一项是否完整。列表解码器拥有暂存列表，也负责恢复入口位置。若第一项读完就调用外部回调，清空列表无法撤销已经发出的通知。}{The item reader checks one item. The list decoder owns the staging area and restores the entry cursor. If the first read triggers an external callback, clearing the list cannot retract that notification.}
+\lead{\JSL{泳道约定}{Lane rule}}\JSL{三个等宽栏各占 48 mm。动作留在责任方一侧，交接线上写数据或结果。需要对比多条路径时，先画状态机，再为关键路径各画一张泳道图。}{Each lane spans 48 mm. Keep actions inside the owner's lane and put exchanged data on the crossing. For several outcomes, draw the state machine first and select one trace per lane diagram.}
+
+\clearpage
+\section{\JSL{证明依赖与结论}{Proof dependencies}}
+\JSL{从最下方的结论逆向阅读。每条箭头从依据指向使用它的结论。并列入边需要一起满足。图中省略了共同前提 $0\le s\le x\le e\le |b|$ 和空区间基例。}{Read upward from the bottom claim. Arrows point from a premise to a claim using it. All incoming premises are required. The shared assumption $0\le s\le x\le e\le |b|$ and the empty base case are implicit.}
+\plate{premises}{\JSL{简化 TLV 的证明依赖。$q=x+2+\ell$ 是下一位置。图中每个框的大小与证明工作量无关。}{The next offset is $q=x+2+\ell$. Box size is independent of proof effort.}}
+\topic{\JSL{删掉一个前提会怎样？}{What if a premise is removed?}}
+\JSL{删掉值长度上界，仍能推出 $q\ge x+2$，却无法推出 $q\le e$。例如 $r=3$、$\ell=2$ 时，所需的 4 字节已超过剩余的 3 字节。游标向前移动不足以说明读取安全。}{Without the upper bound on length, $q\ge x+2$ still holds, but $q\le e$ can fail. With $r=3$ and $\ell=2$, the item needs four bytes and only three remain. Progress alone cannot establish safety.}
+\lead{\JSL{还缺哪项证据}{Separate obligation}}\JSL{这张图追踪成功条件与终止性。若要主张失败原子性，还须单独证明错误路径没有发布暂存项，并且对外恢复入口游标。上一页给出了一条可复查的执行路径。}{Atomic failure needs a separate argument that every error suppresses staged output and restores the entry cursor. The preceding page shows one trace that can be checked against this obligation.}

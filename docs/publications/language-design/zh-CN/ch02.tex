@@ -1,0 +1,57 @@
+\section{从 5GS NAS 报文推导通用结构}
+
+\subsection{一行表并不等于一个类型}
+NAS 表行同时说了几件不同的事：字段在消息中是否必需，线上有没有 IEI，值使用哪种 V/T/L 组合，长度上限是多少，以及一个条件是在发送还是接收时适用。把这些信息都塞进一个 Protobuf 标量，会马上丢掉其中至少一项。例如 \texttt{uint32} 能存放数值，却不包含线宽；\texttt{optional} 能表示调用者是否提供值，却不说明线上是否必须有字节；字段号能定位 PB 成员，却不是 NAS 的 IEI。
+
+因此本文先问：一个协议事实能否整理成语言可以独立检查、组合和解释的形式？如果能，它属于值域、使用位置、字节所有权还是组合关系中的哪一类？
+
+\subsection{四类事实}
+\textbf{值域。}一个字段的可接受值由 PB 宿主、逻辑域和线上容量三者共同限制。八种值域保留不同的可观察结构，而不是一个通用字节串：BOOLEAN、INTEGER、ENUMERATED、\\
+BIT STRING、OCTET STRING、SEQUENCE、SEQUENCE OF、CHOICE。例如无符号整数的域是 $[0,2^w-1]$，有符号解释要先检查再取补码，位串要保留逻辑位数和未使用低位为零的约定。类型约束在定义处声明，在使用处取交集，不允许“最后写入者获胜”。
+
+\textbf{使用位置。}同一个类型可在不同报文位置出现，外框、存在性、长度限制和条件各不相同。声明用 \texttt{M}、\texttt{C}、\texttt{O}、\texttt{COMPONENT} 表示协议分类，用 \texttt{format}、\texttt{iei}、\texttt{FRAME}、\texttt{WHEN} 等附加使用事实。它们是使用位置的事实，不是把类型本身改写成另一个类型。字段号只是 PB 槽位；真正的选择键由类型、格式、方向和命名空间组成。方向是使用位置的静态事实，不能由调用的是 Decode 还是 Encode 推测。
+
+\textbf{字节所有权。}T 只给标签，V 只给内容，TV 给二者；LV 在内容前放一个长度八位组，TLV 再加一个标签；LV\_E 与 TLV\_E 用两个网络序八位组。它们不是新的核心值域，而是 NAS 库把同一组原始访问、顺序、精确边界和标签选择组合起来的参数。共享半八位组只有一个取得者；标签或长度前缀只能有一个推进者。没有显式 \texttt{FRAME} 时，子项必须有固定宽度、自定界或唯一的受限余量。
+
+\textbf{组合关系。}SEQUENCE 按声明顺序延续游标；CHOICE 选择一条臂，并由该臂的两类读出或写入语义保证同一位区间不被重复消费；SEQUENCE OF 在有限终点、计数或标记下重复，并保留物理出现位置。返回的游标就是下一个位置的锚点；不再需要独立的 Placement 节点。需要共享物理单元的字段，用显式 \texttt{LAYOUT} 把一次原子访问划分成互不相交的位区间。
+
+\begin{figure}[htbp]\centering
+\input{shared/figures/mapping.tex}
+\caption{协议结构到抽象语义的映射。事实先被分成值域、使用位置和所有权，再进入可执行构造；不是把表行自动翻译成编码器。}\label{fig:mapping}
+\end{figure}
+
+\subsection{同一张表的逐步转换}
+取已冻结语言文档中的 \texttt{AuthenticationRequest} 四个相邻字段作为贯穿实例。声明如下：\begin{JSCode}[title={NAS 表行到使用位置的绑定（节选）}]
+Abba abba = 7 [(M) = {format: LV}];
+optional AuthenticationParameterRand authentication_parameter_rand
+  = 8 [(O) = {iei: 0x21 format: TV}];
+optional AuthenticationParameterAutn authentication_parameter_autn
+  = 9 [(O) = {iei: 0x20 format: TLV}];
+optional EapMessage eap_message
+  = 10 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
+\end{JSCode}
+逐步看这四行。\textbf{第一步，值。}ABBA 是一个结构值，RAND 是 16 八位组，AUTN 是另一个结构值，EAP 是八位组串；字段 7--10 的 PB 数字只用于定位成员。\textbf{第二步，使用位置。}ABBA 在消息内容是必需的，使用 LV；RAND 可选，位置由 IEI 0x21 和 TV 共同确定；AUTN 可选，位置由 IEI 0x20 和 TLV 确定；EAP 可选，位置由 IEI 0x78、TLV\_E 和该站点的 1500 八位组上限共同确定。\textbf{第三步，所有权。}LV 的八位组长度由内容推导；TV 的标签和值属于同一次读取；TLV 的标签后跟一个长度再跟内容；TLV\_E 的长度是两个八位组。\textbf{第四步，组合。}顺序由 SEQUENCE 给出；可选字段先看标签是否存在，缺失时游标不动；长度限制把所有子动作截在当前区域之内；寻址失败不回退到另一个候选。
+
+这里最容易犯的错误是把 \texttt{optional} 当成线上可选。接收方是否看到这个字段，由标签、格式和实际字节决定；PB 的 presence 只回答调用者是否提供一个值。发送时，若声明要求 \texttt{O} 且有 IEI，缺值、显式零和空值必须分别处理：RAND 的值不能因为“看起来是零”而被当作缺失；ABBA 的 LV 长度为零是现成的空内容，不等于字段不存在。这个区分将在第 7 章形成 D05。
+
+\subsection{从表到支持范围：数字说明了什么}
+采用 \issue{39}{\#39} 合入 \texttt{a3561bf5} 的验收基线，并结合当前责任文档，NAS 支持范围是：58 个消息（37 个 5GMM、一个受安全保护的包装、20 个 5GSM），177 个结构完整的 IE 定义，224 个嵌套结构和两个辅助类型，合计 461 个类型所有者；1,930 个声明字段，669 个消息内容表行，427 个 IE 出现；833 条 Registry v8 规则，5,955 条字段路径和 2,148 对来源--规则关系。来源工作簿含 54 个编号工作表、6,508 个非空单元格。
+
+这些数字有明确的分母和版本。源验证报告 \texttt{PASS=10017}、\texttt{FAIL=0}、\texttt{SKIP=73}、\texttt{PARTIAL=0}，即 10,017 / 10,090 条记录通过（99.28\%）；排除 73 条跳过后为 100\%。669/670 个根字段是表行，唯一的例外是仅接收的未知容器。\#39 修正以后，721/833 条规则载荷逐字节相同，其余 112 条分为 49 条结构改动、4 条摘要修正和 59 条只涉及版本说明的改动。最终范围报告 18,075 条结构轨迹和 192,264 个拒绝阈值，它们只在各自声明的投影上有意义。
+
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{这些数字支持}&固定快照上的结构覆盖、路径身份、规则关系、受限映射和代表性计划见证\\
+\JSth{这些数字不支持}&真实 ASN.1/NAS 报文的全量承载、发送与接收运行时的全路径正确性、过程权限、对端互通或协议符合性\\
+\JSth{不可忽略的缺口}&三条来源 INCOMPLETE 规则、258 条 SEMANTIC\_ONLY 条件、115 条委托结构规则、113 条 DELEGATED 和两条 INCOMPLETE 的边界
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection{四类事实如何变成六种结构形式}
+语言最终的 CoreSyntax 只保留六种 PlanNode 形式：原始访问 C1、顺序 C2、有界区域 C3、选择 C4、重复 C6、外部委托 C10。它们不是对协议名称的分支，而是对可观察动作的分类。C2 负责顺序和退出检查；C3 建立一个受检查的局部上界；C4 用一个类型化键选择分支、空值或拒绝；C6 在有限终止基础上重复；C10 只为真实外部效果保留，并且必须先绑定接口、测量、错误和资源合同。C8 的嵌套消息边保留为带导入导出的类型化边，C9 的不透明字节归入 C1，C11 的入口分派归入 C4。
+
+这个收缩的一个重要后果是：语言不再有独立的已定位选区或 Placement 节点。位置由前驱返回游标给出；边界的起止由 C3 和子项的精确返回给出；共享位的访问由 C1 的掩码和 LAYOUT 给出。第 5 章把这个决策作为 D03 完整重建，包括为什么最终没有采纳“删除所有显式布局”的更激进候选。
+
+\subsection{什么不能从 NAS 表推导}
+从表行可以推导结构、格式、位置与边界事实，不能推导服务过程状态、定时器、安全上下文或某个 UE 的最终关联。那些条件在 Registry 中有明确编号，却不在 Codec 的线依赖里。它们被保留为 SEMANTIC\_ONLY 元数据，无法改变一次 Decode 或 Encode 的分支选择；业务层必须自己决定是否调用 Codec。这是第 6 章 D04 的主体，也是“公共 Codec 不需要 Context”的边界。
+
+同样，表行到计划的映射不证明实际工具链已经正确执行。当前验收只覆盖 Schema 包、结构映射和受限计划见证；实际 Load/Decode/Encode、Rust 实现与 Python 交付分别属于 A5--A8，状态仍未关闭或推迟。本文把“设计的可解释性”和“实现的正确性”分开，不用前者的完整性冒充后者。

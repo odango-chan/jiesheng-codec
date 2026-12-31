@@ -1,0 +1,47 @@
+\section{Introduction: from protocol differences to language questions}
+
+\subsection{Research question}
+A binary protocol can be very long and still be described, part by part, by a set of tables. The problem lies between ``can be enumerated'' and ``can be composed and executed.'' A table row says that a field is mandatory, carries an IEI, uses LV encoding and has an upper bound. When the same bytes occur at a different position, however, the table rarely states who owns the preceding bytes, who reads them, where a list stops, or how much work has already been charged when a child fails. A language that copies only the final field spelling leaves these relations to every caller.
+
+This study examines three mutually constraining questions. First, which structural facts must become types, constraints or composition rules of the language? Second, how are those facts derived from real NAS table rows, presence, encoding formats and neighbouring fields? Third, when two candidates pass some examples, which smallest input or combination shows that one is insufficient?
+
+This is not a language tutorial. A tutorial asks how to write a message. This study asks why the constructs must exist, which candidates were seriously attempted, and at which step a candidate produces a different result on one shared instance.
+
+\subsection{Working baseline and scope}
+Four layers of the baseline cannot replace one another.\begin{enumerate}[leftmargin=2em,itemsep=1pt]
+\item \textbf{Language semantics.} Language V1 is frozen at \texttt{32435381\allowbreak ead75630\allowbreak 206fa61f\allowbreak 230cd904\allowbreak 9f1f6ea} by \issue{10}{\#10 A}. It covers declarations, eight value domains and constraints, encoding rules, CoreSyntax, semantic contracts and the abstract source-to-IR compilation relation. A freeze is not an implementation permit; the Engineering Design V1 freeze likewise does not authorize production implementation by itself. Later implementation authorization and batch status are recorded separately under \issue{59}{\#59}.
+\item \textbf{The NAS instance.} The primary object is the pinned 5GS NAS 2.4.0 snapshot (TS 24.501 V19.6.2, Registry v8). \issue{7}{\#7} and \issue{39}{\#39} accepted restricted structural mapping, delegated handoff and representative plan witnesses. This is not a full NAS runtime and proves neither service procedures nor interoperability with a peer.
+\item \textbf{Cross-protocol boundary.} PFCP uses only the four restricted declarations in \issue{8}{\#8}; NGAP uses only the architecture feasibility assessment in \issue{46}{\#46}. Complete PFCP and NGAP integration belongs to \issue{47}{\#47} and \issue{48}{\#48}.
+\item \textbf{Engineering design and carrier decisions.} \issue{10}{\#10 B} and \pull{58}{PR \#58} froze Engineering Design V1 at \texttt{eb844ace}. \pull{44}{PR \#44} is merged (merge commit \texttt{23363551}); \issue{53}{\#53} is closed with native Edition 2023 as GO for the isolated NAS example and as preferred engineering target, while production migration remains on hold. Neither changes Language V1 semantics.
+\item \textbf{Implementation status.} \issue{59}{\#59} records separate Owner implementation authorization: batches 00 and 01a are accepted, 01b is in progress and 01c--08 are not started. A7/A8 remain DEFERRED and nothing is released. Implementation is neither design freeze nor proof.
+\end{enumerate}
+
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Accepted scope used here}&Restricted structure and bounded entry for NAS/NEWNAS; 58 NAS messages, 177 IE definitions, 1,930 declaration fields\\
+\JSth{Not evidence}&\#44 estimates treated as measurements, \#54 treated as production-migration approval, any unaccepted candidate Schema or unfinished proof\\
+\JSth{Boundaries not to expand}&Complete PFCP, complete NGAP/PER, a complete runtime and release; this edition grants no implementation or release authorization
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection{Form of the argument}
+Every material design choice follows the same order. This is not a typographic preference. It forces the comparison to happen under equal conditions.
+
+\textbf{Problem and domain} states the fact to preserve, the direction in which it applies, and the loss that is acceptable. \textbf{Candidate mechanisms} contains at least one actual historical proposal and the strongest competitor; teaching candidates are explicitly labelled as author analysis, not history. \textbf{Step-by-step trace on one instance} makes every candidate face the same bytes, value or declaration, recording where it reads, advances, fails or commits. \textbf{The smallest counterexample} removes noise: two candidates disagree at one owner, or one changed count breaks composition. \textbf{Intermediate calculations and observations} give length, count, interval and cost arithmetic, with units, denominator and revision. \textbf{The final decision} states what is adopted, restricted, deferred or rejected, and which condition would overturn it. \textbf{The domain boundary} lists the protocols, directions, budgets or implementation layers where it does not apply. \textbf{Open risks and reopening conditions} preserve failed candidates rather than hiding them under ``accepted.''
+
+\subsection{Evidence kinds and wording}
+The text distinguishes historical proposals, author analysis, static estimates, finite checks, toolchain tests, human review, Lean theorems and open obligations. These are not a single ladder. Human review can settle a scope premise. A finite check can refute one candidate. A Lean theorem holds only within its definitions, premises and lemma scope. None by itself becomes full protocol conformance or a production proof.
+
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Historical proposal}&For example the \#28 Registry classification, the A/B/C alternatives in audits 29--54 and the M--U1 experiments; retained only at their original revision and scope\\
+\JSth{Finite check}&For example packet proto and check\_rc1.py, and the 768 QC-04 arithmetic pairs in Draft \#38; they cover only their enumerated domain\\
+\JSth{Human review}&A0 source extraction, independent technical review, interpretation of a rule's applicability; not machine proof\\
+\JSth{Lean result}&Named results checked under \#55/\#56; they do not close a parent obligation until the full row, scope and correspondence are reviewed\\
+\JSth{Open obligation}&Six Phase 1 obligations started; A3-COMMON-002/003 reviewed, so Phase 1 is 2/6; the other four and A1--A6/A7--A8 remain open or deferred
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection{What this edition does not do}
+It does not change the frozen contract, the NAS Schema, \#38, \#44 or product code. When a real semantic contradiction is found, the edition presents the smallest counterexample, the affected clause and the responsible document, and waits for that owner. The paper does not invent a new contract. Neither PFCP nor NGAP integration expands because a paper wants more cases. Neither the \#44 estimates nor the \#54 example carrier becomes a measured capability or production migration approval merely because they are cited here.
+
+\subsection{Reading route}
+Chapter 2 derives four kinds of facts from NAS table rows: value, position, ownership and composition. Chapter 3 draws the boundary of ASN.1 borrowing. Chapters 4--12 each form a material decision, covering composition, Placement, Context, presence, the shared selector, length and count, conditions and recovery, two-direction semantics and authoring brevity. Chapter 13 returns compilation, errors, evidence and carrier to one baseline. Chapter 14 lists what is established and what is not proved. Appendix A indexes decisions D01--D12. Appendix B maps the English and Chinese locations to the original evidence. Appendix C is the bilingual glossary.

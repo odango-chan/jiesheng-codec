@@ -1,0 +1,24 @@
+\begin{JSCode}[escapeinside={(*@}{@*)},morestring={[b]"},morekeywords={syntax,package,message,optional,bytes,fn,let,bool},emph={AuthenticationReject,is_reject,starts_with,main},alsoletter={0123456789}]{Protobuf\quad 结构值}
+syntax = "proto3";
+package jiesheng.nas;
+
+(*@{\color{jssmoke}\itshape // 可选字段保留存在性}@*)
+message AuthenticationReject {
+  uint32 epd = 1;
+  uint32 security_header_type = 2;
+  uint32 message_type = 3;
+  optional bytes eap_message = 4;
+}
+\end{JSCode}
+\begin{JSCode}[escapeinside={(*@}{@*)},morestring={[b]"},morekeywords={syntax,package,message,optional,bytes,fn,let,bool},emph={AuthenticationReject,is_reject,starts_with,main},alsoletter={0123456789}]{Rust\quad 明文头部检查}
+(*@{\color{jssmoke}\itshape // 只判断明文消息头}@*)
+(*@{\color{jscangdai}\bfseries\#{}[inline]}@*)
+fn is_reject(pdu: &[u8]) -> bool {
+    pdu.starts_with(&[(*@{\color{jschenzhe}0x7E}@*), 0, (*@{\color{jschenzhe}0x58}@*)])
+}
+
+fn main() {
+    let msg = [(*@{\color{jschenzhe}0x7E}@*), 0, (*@{\color{jschenzhe}0x58}@*)];
+    (*@{\color{jscangdai}\bfseries assert!}@*)(is_reject(&msg), "header");
+}
+\end{JSCode}

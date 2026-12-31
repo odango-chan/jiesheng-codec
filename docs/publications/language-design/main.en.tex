@@ -1,0 +1,56 @@
+\documentclass[fontset=none]{ctexart}
+\usepackage[en]{book}
+\JSsetup{Jiesheng Schema Language: Design and Derivation}{An engineering study from 5GS NAS message structure to executable semantics}{Bilingual edition\quad 2026-12-31}
+\renewcommand{\JScoverTitle}{Jiesheng Schema Language:\\Design and Derivation}
+\input{shared/macros.tex}
+\begin{document}
+\color{jsmose}
+\JScover{Publication baseline}{31 December 2026}
+\JSfront{Abstract}{abstract}
+Protocol fields can be read from a table. To become an executable and composable Schema, however, the language must also preserve value domains, wire presence, byte ownership, failure position and cost. This study reconstructs twelve material choices. Its main instance is the accepted 5GS NAS 2.4.0 restricted audit (\issue{7}{\#7}, \issue{39}{\#39}); PFCP limited reuse (\issue{8}{\#8}) and the NGAP architecture feasibility assessment (\issue{46}{\#46}) set the cross-protocol boundary.
+
+Every choice follows the same order: problem and domain, candidate mechanisms, a step-by-step trace on one instance, the smallest counterexample, intermediate calculations and observations, the final decision, the domain boundary, and open risks with reopening conditions. The argument is not that the final notation is shorter. It is about which observable fact the final construction preserves, and at which semantic step a competing candidate fails.
+
+Language V1 is frozen at \texttt{32435381} (\issue{10}{\#10 A}); Engineering Design V1 is frozen at \texttt{eb844ace} (\issue{10}{\#10 B}, \pull{58}{PR \#58}). Neither freeze itself authorizes production implementation. Subsequent Owner authorization under \issue{59}{\#59} recorded batches 00 and 01a as accepted, batch 01b in progress and 01c--08 not started; A7/A8 remain deferred, with no release or tag. Six Lean Phase 1 obligations have started. At the snapshot used here, A3-COMMON-002 and A3-COMMON-003 have passed independent review, so the first phase stands at 2/6; the other four remain incomplete, and this edition makes no claim that all six are proved. \issue{53}{\#53} is closed: native Edition 2023 received GO for the isolated NAS example and as the preferred engineering target, with production migration still on hold; \pull{54}{PR \#54} is the example evaluation and does not change Language V1 semantics. Complete PFCP and NGAP integration remain under \issue{47}{\#47} and \issue{48}{\#48}.
+
+\medskip
+\hd{Keywords}\quad Schema language, generic codec, 5GS NAS, byte ownership, selector, presence, formal-verification boundary
+\topic{Scope and status}
+\textbf{Responsibility.} This edition explains why the constructs exist, how they are derived from protocol structure, and where the final design outperforms its candidates. The technical definitions remain owned solely by \ghsrc{docs/engineering/language/semantic-contracts.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{Semantic Contracts}. This is a traceable engineering publication, not a second contract.\par
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{Status}&Edition for independent review (Draft)\\
+\JSth{Language freeze}&\texttt{324353811ead75630206fa61f230cd9049f1f6ea} (\#10 A)\\
+\JSth{Engineering-design freeze}&\texttt{eb844ace93828a60fc0056adf5e7bd30dcb2baea} (\#10 B, PR \#58)\\
+\JSth{Primary instance}&5GS NAS Schema 2.4.0, TS 24.501 V19.6.2, Registry v8; \#7/\#39 accepted scope\\
+\JSth{Cross-protocol}&\#8 limited PFCP reuse; \#46 NGAP architecture assessment\\
+\JSth{Carrier decision}&\#53 closed: GO C for the isolated example and as preferred engineering target; production migration on hold; no language-semantic change\\
+\JSth{Implementation}&\#59: 00/01a accepted, 01b in progress; 01c--08 not started; A7/A8 deferred; no release\\
+\JSth{Publication-tree baseline}&\texttt{eb844ace93828a60fc0056adf5e7bd30dcb2baea} (dev, 31 December 2026)\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+\topic{Reading this edition}
+Every ``decision record'' can be read as a unit. Candidates A, B and C are mechanisms that actually competed, or teaching candidates explicitly identified as author analysis; they share one input. The evidence labels in the text separate historical proposals, static estimates, finite checks, toolchain tests, human review and Lean results. Appendix A is the decision index. Appendix B maps each chapter to both language editions, owner document, pinned revision, evidence and limits. Appendix C is the glossary. The instances, arithmetic and conclusions can be checked from this edition without opening GitHub.
+\JScontents
+\JSmain
+\input{en/ch01.tex}
+\input{en/ch02.tex}
+\input{en/ch03.tex}
+\input{en/ch04.tex}
+\input{en/ch05.tex}
+\input{en/ch06.tex}
+\input{en/ch07.tex}
+\input{en/ch08.tex}
+\input{en/ch09.tex}
+\input{en/ch10.tex}
+\input{en/ch11.tex}
+\input{en/ch12.tex}
+\input{en/ch13.tex}
+\input{en/ch14.tex}
+\clearpage
+\appendix
+\JSgroup{Appendices}
+\input{en/app-a-decisions.tex}
+\input{en/app-b-sources.tex}
+\input{en/app-c-glossary.tex}
+\label{JSlast}
+\end{document}

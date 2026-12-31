@@ -1,0 +1,18 @@
+\begin{tikzpicture}[x=1mm,y=1mm,font=\sffamily\scriptsize]
+  \tikzset{col/.style={draw=jscangdai,line width=.6pt,rounded corners=1.5mm,
+    align=center,text width=25mm,minimum height=18mm,inner sep=2mm,text=jscangdai},
+    flow/.style={-{Stealth[length=2.2mm]},draw=jssmoke,line width=.7pt},
+    note/.style={align=center,text width=33mm,text=jssmoke}}
+  \node[col] (a) at (16,0) {\JSL{协议表行}{Protocol table row}\\ \textbf{\JSL{字段、存在性}{field, presence}}\\ \JSL{格式、长度、条件}{format, length, condition}};
+  \node[col] (b) at (47,0) {\JSL{值域与表示}{Value domain and representation}\\ \textbf{\JSL{类型与载体}{type and carrier}}\\ \JSL{类型选项、观测规则}{typed options, observations}};
+  \node[col] (c) at (78,0) {\JSL{字节所有权与顺序}{Byte ownership and order}\\ \textbf{\JSL{谁读、谁写}{who reads, who writes}}\\ \JSL{TLV/LV、边界、选择器}{TLV/LV, bounds, selector}};
+  \node[col] (d) at (109,0) {\JSL{构造与执行}{Constructors and execution}\\ \textbf{\JSL{有序组合}{ordered composition}}\\ \JSL{六种结构形式}{six structural forms}};
+  \draw[flow] (a) -- (b);
+  \draw[flow] (b) -- (c);
+  \draw[flow] (c) -- (d);
+  \node[note] at (31.5,-17) {\JSL{来源事实与协议条款}{source facts and protocol clauses}};
+  \node[note] at (93.5,-17) {\JSL{不是自动译码，而是可检查的构造}{not automatic translation, but checked construction}};
+  \draw[flow] (31.5,-12.5) -- (31.5,-4.8);
+  \draw[flow] (93.5,-12.5) -- (93.5,-4.8);
+  \node[note] at (62,-27) {\JSL{抽象语义：值、位置、填充、失败位置、费用与提交}{abstract semantics: value, position, padding, first failure, charge and commit}};
+\end{tikzpicture}

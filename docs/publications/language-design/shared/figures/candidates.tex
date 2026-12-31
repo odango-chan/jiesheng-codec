@@ -1,0 +1,32 @@
+\begin{tikzpicture}[x=1mm,y=1mm,font=\sffamily\scriptsize]
+  \tikzset{panel/.style={draw=jsqinghui,line width=.5pt,rounded corners=1.5mm,minimum width=124mm,minimum height=17mm,anchor=west},
+    title/.style={font=\sffamily\scriptsize\bfseries,text=jscangdai},
+    cell/.style={draw=jssmoke,line width=.45pt,minimum width=6mm,minimum height=6mm,inner sep=0pt,font=\ttfamily\scriptsize,text=jsmose},
+    lab/.style={text=jssmoke,font=\sffamily\scriptsize,align=center},
+    arr/.style={-{Stealth[length=2mm]},draw=jssmoke,line width=.6pt}}
+  \node[panel] at (0,0) {};
+  \node[title,anchor=west] at (2,6.5) {A\quad \JSL{显式锚点与分段}{Explicit anchor and segments}};
+  \node[cell] at (32,0) {\JSL{域}{field}};
+  \draw[arr] (36.4,0) -- (96,0);
+  \node[lab] at (68,5) {\JSL{锚点 0，分段 [s,e)}{anchor 0, segments [s,e)}};
+  \node[lab] at (68,-6.5) {\JSL{无计数列表 + 未定后缀：两种切法都满足锚点}{uncounted list + undecided suffix: two cuts satisfy the anchor}};
+
+  \node[panel] at (0,-21) {};
+  \node[title,anchor=west] at (2,-14.5) {B\quad \JSL{删除全部书写布局，由 PB 顺序推导}{Remove all authored layouts, derive from PB order}};
+  \node[cell] (b1) at (32,-21) {??};
+  \node[cell] (b2) at (39,-21) {??};
+  \node[cell] (b3) at (46,-21) {??};
+  \node[cell] (b4) at (53,-21) {??};
+  \node[lab] at (80,-16.5) {\JSL{PB 顺序只得到一种结构分区}{PB order yields one structural partition}};
+  \node[lab] at (80,-27.5) {\JSL{无独立计数或边界：不能选切法}{no independent count or boundary: cannot choose a cut}};
+
+  \node[panel] at (0,-42) {};
+  \node[title,anchor=west] at (2,-35.5) {C\quad \JSL{返回游标 + 显式共享单元}{Returned cursor + explicit shared unit}};
+  \node[cell] (c0) at (32,-42) {A3};
+  \node[lab] at (41,-38.7) {3 bit};
+  \node[lab] at (52,-38.7) {5 bit};
+  \draw[arr] (35.5,-44.5) -- (39,-44.5);
+  \draw[arr] (44.2,-44.5) -- (48,-44.5);
+  \node[lab] at (68,-38) {\JSL{一个 8 bit 单元，3+5 分区写入}{one 8-bit unit written as 3+5}};
+  \node[lab] at (68,-49) {\JSL{每个位置只推进一次；无计数列表必须有独立终点}{each position advances once; an uncounted list needs an independent end}};
+\end{tikzpicture}

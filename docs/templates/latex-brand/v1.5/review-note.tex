@@ -1,0 +1,31 @@
+\documentclass[fontset=none]{ctexart}
+\usepackage{book}
+\JSsetup{双语原稿校订记录}{形式化模型与证明义务}{技术报告\quad v1.5}
+\renewcommand{\JSfolio}{校订记录\enspace\textcolor{jsqingci}{/}\enspace 2026-12-30}
+\newcommand{\designref}[2]{\href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/#1}{\textcolor{jshaiqing}{#2}}}
+\begin{document}
+\color{jsmose}
+\JSfront{四处差异与修订依据}{review}
+\noindent 《形式化模型与证明义务》\quad
+\href{https://github.com/odango-chan/jiesheng-codec/tree/9b825fa3c61c2a7cc7b39a11663bb8852c2178a5/docs/verification/formal}{\textcolor{jshaiqing}{原稿 9b825fa}}\quad
+\designref{docs/verification/formal/formal-verification.zh-CN.md}{中文修订稿}\quad
+\designref{docs/verification/formal/formal-verification.md}{English}\par
+\medskip
+\noindent 修订稿沿用 16 节结构。下列页码按 PDF 阅读器计数，包含封面与前置页。各节标题下的蓝色链接指向相应的设计依据。
+\topic{02\quad 独立规格与调用边界\hfill\small 第 5 页}
+中文直接写规范化计划 $D$，未定义下一节要用的 $I$。英文列出了二者。两份旧稿都把 $c$ 解释为显式调用上下文，并把调用预算混在 $P$ 中。\par
+\noindent\hd{修订}\quad $I$ 为 CoreSyntax IR，$D$ 为不可变 ProfilePlan。$P$ 固定规则，$Q$ 表示单次预算。$c$ 由引擎内部派生。$k$ 是结束位置，从 1 消费 4 字节时 $k=5$。\par
+\note{\designref{docs/design/schema/semantic-contracts.zh-CN.md}{语义合同，第 5 节}\quad\designref{docs/design/generic-codec/rust-runtime.zh-CN.md}{Rust 运行时设计}}
+\topic{03\quad 加载的两步证明\hfill\small 第 6、10 页}
+中文表格提到了两个阶段，但缺少英文表后的分步证明要求。转换成功本身不能说明消息绑定正确。\par
+\noindent\hd{修订}\quad $S\rightarrow I$ 证明降级保真及良构性，$I\rightarrow D$ 证明绑定正确及计划有效。两步均须保持收发语义。必需选项丢失或绑定有歧义时按 T1 拒绝，不发布部分计划。\par
+\note{\designref{docs/design/schema/compilation-design.zh-CN.md}{编译与加载设计}\quad\designref{docs/design/schema/language-implementation-proof.zh-CN.md}{语言、实现与证明的对应关系}}
+\topic{12\quad 设计与证明义务怎样同步\hfill\small 第 15–16 页}
+中文按设计、实现、测试顺序展开。英文还要求把 Rust 设计暴露的歧义反馈给语言和数学语义。\par
+\noindent\hd{修订}\quad 用同一需求 ID 并行记录语言、独立语义、Rust 设计和证明义务。切片下标合法仍可能越过父边界。把反例、前置条件、失败游标和测试关联到同一条记录。\par
+\note{\designref{docs/design/schema/language-implementation-proof.zh-CN.md}{并行设计合同}\quad\designref{docs/verification/formal/traceability/TRACEABILITY.md}{T0–T8 追踪台账}}
+\topic{16\quad 设计、正式证明与实施授权\hfill\small 第 14、17 页}
+中文强调正式证明的启动条件，英文强调设计阶段可以同步推导义务。两者针对不同活动。\par
+\noindent\hd{修订}\quad 现在可以设计并构造反例。正式证明原则上在完整设计获接受后开展，提前实验须单独授权。生产实现须经整体协调、独立评审、明确接受与实施授权。Lean 可选。\par
+\note{\designref{AGENTS.md}{仓库阶段规则}\quad\designref{docs/design/generic-codec/README.zh-CN.md}{通用设计索引}\quad\designref{docs/verification/formal/AGENTS.md}{证明范围与证据规则}}
+\end{document}

@@ -1,0 +1,48 @@
+{\footnotesize\JStable
+\begin{longtable}{P{32mm}P{27mm}P{63mm}}
+\caption{\JSL{双语术语表}{Bilingual glossary}}\label{tab:glossary}\\
+\hline
+\JSth{\JSL{English}{English}}&\JSth{\JSL{中文}{Chinese}}&\JSth{\JSL{含义与位置}{Meaning and location}}\\
+\hline
+\endfirsthead
+\hline
+\JSth{\JSL{English}{English}}&\JSth{\JSL{中文}{Chinese}}&\JSth{\JSL{含义与位置}{Meaning and location}}\\
+\hline
+\endhead
+Presence&\JSL{存在性}{Presence}&\JSL{值为 \texttt{Absent} 或 \texttt{Present(A)}；与值为零分开。第 7 章。}{A value is \texttt{Absent} or \texttt{Present(A)}; separate from being zero. Chapter 7.}\\
+Absent&\JSL{缺席}{Absent}&\JSL{没有值，不等于值为零。}{No value; not the same as zero.}\\
+Present&\JSL{呈现/存在值}{Present}&\JSL{携带某个值，包括 0、false 和空内容。}{Carries a value, including 0, false and empty content.}\\
+Wire presence&\JSL{线上存在性}{Wire presence}&\JSL{由标签、格式、方向和条件决定的实际字节存在；与 PB presence 不同。}{Actual byte presence decided by tag, format, direction and condition; different from PB presence.}\\
+T / L / V&\JSL{标签 / 长度 / 值}{Tag / Length / Value}&\JSL{NAS 的线成分；T 只给标签，V 给内容，L 测量内容。}{NAS wire components; T gives a tag, V content, L measures content.}\\
+TV / LV / TLV&\JSL{标签值 / 长度值 / 标签长度值}{Tag-value / length-value / tag-length-value}&\JSL{使用位置的组合；LV\_E 与 TLV\_E 使用两个长度八位组。}{Use-site combinations; LV\_E and TLV\_E use two length octets.}\\
+IEI&\JSL{信息元素标识}{Information Element Identifier}&\JSL{NAS 中标识和选择 IE 的数值；字段号不是 IEI。}{The number identifying/selecting a NAS IE; a field number is not an IEI.}\\
+Selector&\JSL{选择器}{Selector}&\JSL{C4 的类型化键、行、模式和未匹配处置；局部和入口选择共用。}{C4's typed key, rows, mode and miss handling; shared by local and entry selection.}\\
+Shared span&\JSL{共享跨度}{Shared span}&\JSL{一条路径上由多个字段/臂访问的位区间；只有一个推进者，写入者互斥。}{A bit interval accessed by several fields/arms on one path; one advancing owner and disjoint writers.}\\
+Placement&\JSL{定位/Placement}{Placement}&\JSL{历史锚点与分段概念；V1 无此 PlanNode，位置由返回游标给出。}{Historical anchor/segment concept; V1 has no such PlanNode, position comes from the returned cursor.}\\
+\texttt{LAYOUT}&\JSL{物理布局参数}{Physical layout parameter}&\JSL{字段级共享物理单元的显式分区；不自行推进游标。}{Explicit partition of a field-level shared physical unit; it does not advance the cursor.}\\
+\texttt{GROUP\_BITS}&\JSL{分组位宽}{Grouped bit width}&\JSL{把连续无守卫固定宽度标量组成一个 1--64 位的原子访问。}{Groups consecutive unguarded fixed-width scalars into one 1--64-bit atomic access.}\\
+\texttt{FRAME}&\JSL{边界帧}{Frame}&\JSL{以 FIXED、PREFIX\_BITS、LENGTH 或 REST 建立子区域的边界。}{Establishes a child bound by FIXED, PREFIX\_BITS, LENGTH or REST.}\\
+\texttt{DERIVE}&\JSL{声明式推导}{Derivation}&\JSL{由测量跨度、物理计数或类型化表达式推导无符号载体；不能递归依赖自身。}{Derives an unsigned carrier from a measured span, physical count or typed expression; not self-recursive.}\\
+Count&\JSL{计数}{Count}&\JSL{物理项目数；逻辑计数和物理计数可以不同。}{Number of physical items; logical and physical counts may differ.}\\
+Boundary / Length&\JSL{边界 / 长度}{Boundary / Length}&\JSL{子区域的排他端点；长度以八位组或位测量内容。}{The exclusive endpoint of a child region; length measures content in octets or bits.}\\
+Sequence (C2)&\JSL{顺序}{Sequence}&\JSL{按声明顺序传递排他上界、可见事实和退出检查。}{Passes an exclusive bound, visible facts and exit checks in declaration order.}\\
+Choice (C4)&\JSL{选择}{Choice}&\JSL{用键选一个分支、单例、空值或拒绝；先选再读。}{Selects an arm, singleton, empty value or rejection by key; selection precedes reading.}\\
+Repeat (C6)&\JSL{重复}{Repeat}&\JSL{在固定计数、推导计数、精确区域耗尽或有界终止符下重复。}{Repeats under a fixed count, derived count, exact region exhaustion or bounded terminator.}\\
+Delegate (C10)&\JSL{外部委托}{External delegation}&\JSL{真实外部动作；Load 绑定接口、版本、范围、资源和错误合同。}{A real external action; Load binds interface, revision, extent, resources and error contract.}\\
+BoundedRegion (C3)&\JSL{有界区域}{Bounded region}&\JSL{建立一个受检查的局部上界，限制所有子动作并恢复外层延续。}{Establishes a checked local ceiling, confines all child actions and restores outer continuation.}\\
+Primitive (C1)&\JSL{原始访问}{Primitive access}&\JSL{取得或写出下一组类型化位/字节；位掩码是唯一的主访问。}{Acquires or emits the next typed bits/bytes; a bit mask is the unique primary access.}\\
+Occurrence&\JSL{出现}{Occurrence}&\JSL{一个带独立边界和物理索引的列表项；即使被忽略也占秩。}{A list item with an independent boundary and physical index; even an ignored item consumes rank.}\\
+Physical rank&\JSL{物理秩}{Physical rank}&\JSL{$1+\#\{j<i:\mathrm{field}(j)=f\}$； First(N) 计入后来被忽略的出现。}{$1+\#\{j<i:\mathrm{field}(j)=f\}$; First(N) counts later-ignored occurrences.}\\
+Projection&\JSL{投影}{Projection}&\JSL{把物理出现映射为保留值、出现记录和排除区间；不重放被跳过值。}{Maps physical occurrences to kept values, occurrence records and excluded spans; never replays skipped values.}\\
+Load&\JSL{加载}{Load}&\JSL{检查声明并生成规范计划；不执行编解码，也不调用委托。}{Checks a declaration and builds the normalized plan; executes no codec and invokes no delegate.}\\
+SourceContract&\JSL{源合同}{Source contract}&\JSL{固定入口、方向、导入、库和版本的一组源声明。}{A set of source declarations with fixed entry, direction, imports, library and revision.}\\
+CoreSyntax&\JSL{核心语法}{CoreSyntax}&\JSL{本语言的六种 PlanNode 结构形式。}{This language's six structural PlanNode forms.}\\
+PlanNode&\JSL{计划节点}{Plan node}&\JSL{可组合的构造规则；不是字段身份。}{A composable constructor rule; not a field identity.}\\
+ProfilePlan&\JSL{协议计划}{Profile plan}&\JSL{从声明生成的不可变计划；调用状态不能修改它。}{The immutable plan generated from declarations; CallState cannot mutate it.}\\
+EncSpec / DecSpec&\JSL{发送/接收规格}{Encode specification / Decode specification}&\JSL{两个独立的关系；往返只在兼容域由 T5/T6 推导。}{Two independent relations; round-trip is derived from T5/T6 only on a compatible domain.}\\
+CanonEnc&\JSL{规范编码限制}{Canonical encoding restriction}&\JSL{在发送关系之上另加的规范输出要求，不是语言默认。}{An additional canonical-output requirement over the send relation, not a language default.}\\
+A0--A8&\JSL{证明分层}{Assurance layers}&\JSL{需求、声明、组合、比较、加载、编译、Rust 精化和 Python 交付的八层义务编号。}{Eight numbered layers for requirements, declaration, composition, comparison, load, compilation, Rust refinement and Python delivery.}\\
+T5 / T6 / T7&\JSL{接收 / 发送 / 条件往返}{Decode / Encode / conditional round-trip}&\JSL{两个方向及只在兼容域成立的往返命题。}{The two direction propositions and the conditional round-trip proposition.}\\
+PARTIAL&\JSL{部分完成}{PARTIAL}&\JSL{在固定的 \#55 进度表中表示已启动但父义务未关闭；不是“已证明”。}{In the pinned \#55 progress table: started but parent obligation not closed; not ``proved.''}\\
+\end{longtable}
+}

@@ -1,0 +1,214 @@
+\JSgroup{规格与证明目标}
+\section{目标}
+一次性证明通用 Codec 语义，然后证明源 Descriptor 被忠实表示为规范化 Plan、受支持构造实现独立语义、组合保持性质、Rust 精化该模型，并且 NAS/\allowbreak{}PFCP Descriptor 满足通用及协议特定的一致性义务。\par
+Go 仅作为参考和差分测试目标。它不是形式化规格，也不定义 Lean 语义。\par
+\section{独立规格}
+本文沿用\href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/schema/semantic-contracts.zh-CN.md}{\textcolor{jshaiqing}{语义合同}}和 \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/generic-codec/rust-runtime.zh-CN.md}{\textcolor{jshaiqing}{Rust 运行时设计}}的记号。
+\begin{description}[leftmargin=3.7em,labelwidth=3em,align=left,font=\color{jscangdai}]
+\item[$P,Q$] $P$ 固定语言与 Profile 版本、构造器、值域、调用及计费规则。$Q$ 为单次调用预算。
+\item[$S,I,D$] 源 DescriptorSet $S$ 包含类型化选项与协议元数据。降级得到 CoreSyntax IR $I$，再实例化为不可变的 ProfilePlan $D$。
+\item[$x,b$] 结构值 $x$ 与有界线缆字节串 $b$。$k$ 是按约定单位表示的精确结束位置，$r$ 为须保留或报告的信息。
+\item[$c$] 引擎从源、计划、输入和进度派生内部事实 $c$。V1 调用方无需传入协议 Context。基础 Codec 保留 SEMANTIC\_ONLY 元数据，不执行这些条件。
+\end{description}
+\noindent\JSth{发送}\quad $\mathrm{EncSpec}(P,S,c,x,b)$ 允许把 $x$ 发送为 $b$。\par
+\noindent\JSth{接收}\quad $\mathrm{DecSpec}(P,S,c,b,x,k,r)$ 允许把 $b$ 接收为 $x$，结束于 $k$，并按要求保留或报告 $r$。\par
+两种关系分别由 Schema 和协议语义确定，独立于 Rust 和 Go。实现的控制流和输出均不能定义预期结果。接收规则可以允许发送方不得生成的表示。$Q$ 限定执行和完备性主张的范围。\par
+\plate{contract}{发送域与接收域可以不同。此处 $r$ 表示保留信息，附录 B 另用它表示剩余长度。}
+\noindent\hd{读图}\quad 同一个字节串可能属于接收域，却不属于发送域。例如，接收方允许忽略某个未知字段，就不能由此推出发送方可以主动生成这个字段。
+
+\par\medskip
+\noindent\hd{一个检验办法}\quad 把值和字节固定下来，分别问“它能否这样发送”和“收到后应怎样解释”。接收答案中若少了 $k$，就无法区分恰好读完与多读了下一个字段。附录 B 给出了相同缓冲区、不同父区间的对照。
+\Needspace{10\baselineskip}
+\section{T0–T8 证明义务}
+\begingroup\JStable\renewcommand{\arraystretch}{1.17}\setlength\LTpre{2pt}\setlength\LTpost{7pt}
+\small\begin{longtable}{P{8mm}P{41mm}P{\dimexpr\linewidth-49mm-6\tabcolsep\relax}}
+\caption{九项证明义务及其验收条件}\label{tab:tasks}\\\hline\rowcolor{jsyuebai}\JSth{ID}&\JSth{义务}&\JSth{必须得到的结论}\\\hline\endfirsthead
+\multicolumn{3}{@{}l}{\small\JSth{T0–T8 证明义务（续）}}\\\hline\rowcolor{jsyuebai}\JSth{ID}&\JSth{义务}&\JSth{必须得到的结论}\\\hline\endhead
+\multicolumn{3}{r@{}}{\small\color{jssmoke}下页续表}\\\endfoot\endlastfoot
+\JSlabel{T0}&\textbf{Load 忠实性与完备性}&每个良构且受支持的源都必须生成 $I$，再实例化为 $D$。两步均保持语义和必需元数据。\strut\\[2pt]\hline
+\JSlabel{T1}&\textbf{良构性与拒绝}&无效引用、边界歧义、布局矛盾和不支持的必需语义在规定阶段被拒绝。\strut\\[2pt]\hline
+\JSlabel{T2}&\textbf{Primitive 读写}&Bit/\allowbreak{}Byte 操作具有正确的字节序/\allowbreak{}位序解释、边界检查、不相交写入保持和显式 Cursor 移动。\strut\\[2pt]\hline
+\JSlabel{T3}&\textbf{布局组合}&Sequence、Choice、共享 Bit、重复和嵌套布局保持 Region、顺序、Scope、边界和进展。\strut\\[2pt]\hline
+\JSlabel{T4}&\textbf{规则解释}&条件、Presence、引用、长度、计数和一致性规则遵循独立合同；未知事实 fail closed。\strut\\[2pt]\hline
+\JSlabel{T5}&\textbf{Decode 正确性与完备性}&每次成功 Decode 满足 DecSpec；预算内必须接受的输入均接受；必须拒绝的输入被拒绝。\strut\\[2pt]\hline
+\JSlabel{T6}&\textbf{Encode 正确性与完备性}&每次成功 Encode 满足 EncSpec；预算内可表示的可接受值均被编码；禁止值被拒绝。\strut\\[2pt]\hline
+\JSlabel{T7}&\textbf{条件往返与规范化}&只证明发送/\allowbreak{}接收域兼容时成立的往返性质；字节身份不保证时独立定义规范化。\strut\\[2pt]\hline
+\JSlabel{T8}&\textbf{Rust 精化、安全与终止}&每个 Rust 入口和可达分支对应模型；所有路径在资源合同内终止，并满足内存/\allowbreak{}边界安全。\strut\\[2pt]\hline
+\end{longtable}\endgroup
+
+T0 分两步证明。从源合同到 $I$，证明降级保真和中间表示良构。从 $I$ 到 $D$，证明 Profile 与消息绑定正确、静态计划有效。两步均要保持发送和接收关系。必需选项丢失或绑定有歧义时，T1 要求在规定阶段明确拒绝，不得发布部分计划。\par
+\plate{network}{按证明任务分层阅读。连线表示成组依赖，具体定理的前提按构造器逐项登记。}
+
+\Needspace{10\baselineskip}
+\section{正确性不只是往返}
+必须分开：Decode 健全性、Decode 完备性、Encode 健全性、Encode 完备性、条件往返、规范化、安全性和终止性。\par
+对非唯一编码或接收时跳过而丢失信息的情况，不得声称 $\mathrm{Encode}(\mathrm{Decode}(b))=b$。未定义值规范化和 Presence/\allowbreak{}default 语义前，也不得声称 $\mathrm{Decode}(\mathrm{Encode}(x))=x$。\par
+对每个输入 $u$ 和方向，独立定义允许的成功观察集合 $A(u)$ 和允许的失败集合 $E(u)$。必须成功的输入不能因当前实现失败而被拒绝；必须拒绝的输入不能被接受。观察结果包括合同可见的值/\allowbreak{}字节、消耗边界、保留信息、错误类别和允许的副作用。\par
+资源预算是合同输入，不是事后描述。必须规定输入/\allowbreak{}输出大小、嵌套深度、重复计数和中间分配限制。\par
+\begin{JScounterexample}[两个方向同时出错]\label{bad:shift}
+令值域为 $0$ 至 $254$。独立规格用数值相同的单字节表示每个值。假设编码器把每个值加一，解码器对非零字节减一。对所有可发送的值，先编码再解码都回到原值，但每个输出字节都偏离了规格。
+\end{JScounterexample}
+\plate{twoway}{两条路径的终点相同。核对中间字节才能发现偏移。}
+\noindent 对输入字节 \texttt{00}，错误解码器还会拒绝规格允许的输入。反过来，它接受了规格排除的 \texttt{FF}。这两个端点分别暴露了漏接收和误接收。
+\tabstart{以同一份独立规格分别检查四类行为}
+\begin{tabularx}{\linewidth}{lYY}
+\hrow\JSth{检查对象}&\JSth{解码方向}&\JSth{编码方向}\rowend
+成功结果&值、消耗、保留信息属于 $A(u)$&输出字节属于 $A(u)$\rowend
+必须成功&预算内的必收报文可读&可表示的必发值可写\rowend
+必须拒绝&不接受禁止的输入&不生成禁止的表示\rowend
+允许失败&错误及副作用属于 $E(u)$&错误及副作用属于 $E(u)$\rowend
+\end{tabularx}\tabend
+
+\noindent\hd{规范化的例子}\quad 附录 A 中的 \texttt{AB} 与 \texttt{0B} 具有相同的低四位。如果解码只保留这四位，两次读取就得到相同的结构值。编码器若把其余位清零，只能承诺产生选定的代表元。要恢复原字节，就得保留高四位或从其他字段取得它们。
+\Needspace{12\baselineskip}
+\JSgroup{构造、组合与精化}
+\section{按构造器证明的策略}
+证明每个通用构造器及其组合规则：\par\nopagebreak[3]
+\begingroup
+\begin{multicols}{2}
+\begin{enumerate}[label=\textcolor{jschenzhe}{\arabic*.}]
+\item 固定 Bit/\allowbreak{}Octet 字段；
+\item 有界变长字段；
+\item 有序 Sequence；
+\item 共享 Octet/\allowbreak{}不相交 Bit 区域；
+\item Discriminator/\allowbreak{}oneof；
+\item Condition/\allowbreak{}Presence；
+\item 长度/\allowbreak{}计数派生；
+\item 重复元素；
+\item 嵌套布局/\allowbreak{}词法 Scope；
+\item Placement/\allowbreak{}Anchor Segment；
+\item 消息 Dispatch；
+\item 有界委托 Payload。
+\end{enumerate}
+\end{multicols}
+\endgroup
+
+每个证明必须说明前置条件、成功关系、Cursor/\allowbreak{}Region 效果、值环境效果、失败行为、进展/\allowbreak{}资源度量、Encode 定理、Decode 定理、组合定理和不支持情况。\par
+抽象列表 append 定理，只有在具体 Plan 构造器和 Rust 执行路径与该抽象建立联系后，才能视为可复用证明。\par
+\plate{shared}{构造器 4 的一个实例。把 \texttt{A0} 改为 \texttt{AB}，高四位保持不变。附录 A 证明相应的读取性质。}
+
+\section{组合与归纳}
+对规范化 Plan 做结构归纳；递归/\allowbreak{}重复使用显式递减度量。若 Layout 与 Rule 求值互相依赖，可使用剩余 Plan 深度和剩余有限工作量等字典序度量。\par
+证明前驱输出满足后继前置条件；后继从前驱精确边界开始；Region 不破坏其他所有者；父边界/\allowbreak{}Scope 得以恢复；每个分支都进展、终止或返回允许的错误。\par
+前向引用必须规定预读、影子值或延迟检查语义。否则 T1 拒绝该 Plan。\par
+\par\medskip
+\noindent\hd{读图约定}\quad 下图中的 $s$ 和 $e$ 是外层区间的两个端点。$i$ 和 $k$ 划出内层的可读区间，$j$ 为两个子项的交界。所画宽度只表示先后与包含关系。若第二项越过 $k$，即使尚未到达 $e$，也不能借用后继的字节。
+\plate{scope}{前驱结束于 $i$，两项恰好覆盖 $[i,k)$。退出子作用域时，后继从 $k$ 开始。}
+\begin{JSinvariant}[无填充的顺序组合]
+当两段分别恰好消费 $[i,j)$、$[j,k)$ 且 $i\le j\le k$ 时，父区域中的消费量满足
+\begin{equation}
+(j-i)+(k-j)=k-i,\qquad [i,j)\cap[j,k)=\varnothing .
+\end{equation}
+\end{JSinvariant}
+\noindent 等式只核对区间。若某一项不消费字节，仍须证明剩余项数或其他度量递减。附录 B 另给出每轮至少消费两个字节的情形。
+
+\begin{JSexample}[计数与边界各约束什么]
+若列表声明两项，第一项读完时已经到达父区间终点，就要检查第二项是否允许零长。若每项至少有两个头部字节，余量为零意味着输入截断。若允许空项，仍可用剩余计数证明循环向前推进。
+\end{JSexample}
+\JSforwardcase
+\Needspace{12\baselineskip}
+\clearpage
+\section{Source-to-Plan 与 Rust 精化}
+
+\noindent 对操作输入 $u$，区分源语义、中间表示语义、计划语义与 Rust 观察结果。
+\plate{refine}{T0 覆盖加载的两步。T8 将 Rust 观察结果与计划语义关联。}
+T1 负责拒绝，T2–T7 建立模型性质。T8 还要求证明安全与终止。\par
+明确识别可信组件，包括 Protobuf DescriptorSet 解析，以及若位于证明核心之外的 Lean/\allowbreak{}Rust 交换。不能默认为生成的 Protobuf 代码会保留自定义选项。\par
+\noindent\hd{如何核对选项}\quad 从同一份源描述中挑出一项非默认位宽，先核对解析后的选项是否仍在，再核对计划中相应的读取宽度。若解析时已丢失该项，后续运行即使忠实执行计划，也无法弥补源到计划的缺口。
+\JSloadcase\JSapicase
+\Needspace{10\baselineskip}
+\clearpage\section{复用已有 Lean 工作}
+已有 Lean 模块和定理 PR 是证明资产，不代表顶层证明已经完成：\par\nopagebreak[3]
+\begingroup
+\begin{itemize}[topsep=4pt,itemsep=3pt,parsep=0pt]
+\item Bit/\allowbreak{}Byte、固定宽度字段、共享缓冲区、长度前缀和 Sequence append 引理可能复用；
+\item PR \#150 的顺序 Core append 结果是候选组合引理；
+\item PR \#151/\allowbreak{}\#152 的 CodecModel.lean 是合同/\allowbreak{}类型骨架，不是已经完成的语义模型；
+\item 抽象引理必须映射到规范化构造器和 Rust 执行位置后，才能计入 T0–T8。
+\end{itemize}
+\endgroup
+
+维护定理台账，记录定理、精确源提交、假设、构造器、T0–T8 目标、使用它的定理、Rust 函数、测试、状态和反例。优化目标是闭合依赖图，不是增加定理数量。\par
+\tabstart{从局部引理到实现的复用检查。以下问题用于评审，表中未填报完成状态。}
+\begin{tabularx}{\linewidth}{lYY}
+\hrow\JSth{候选证据}&\JSth{需要核对的前提}&\JSth{对应的实现行为}\rowend
+固定位宽读取&位序、宽度与起点一致&掩码不读入相邻字段\rowend
+长度前缀&单位与父区域终点一致&截断时先拒绝再切片\rowend
+顺序拼接&后项从前项终点开始&无重读、遗漏或额外写入\rowend
+\end{tabularx}\tabend
+\Needspace{10\baselineskip}
+\JSgroup{协议实例与审计}
+\section{协议实例义务}
+对每个 NAS/\allowbreak{}PFCP Descriptor，独立映射标准条款到元数据，建立良构性/\allowbreak{}支持性，证明必需路径得到表示，并验证合法/\allowbreak{}非法示例。语料回放和字段断言属于一致性证据，不能替代证明。\par
+使用已有构造器的新消息不需要重新证明引擎；只有新构造器或构造器语义变化才需要新的通用证明。\par
+\plate{instance}{两份协议各自提供条款、描述符与样例。只有使用同一语义的构造器，才可共享已有证明。}
+\noindent 复用时应给出构造器标识、适用条件和实例参数。若两个协议都用长度前缀，仍要分别说明长度的单位、是否包含头部、最大值与截断时的行为。
+\Needspace{16\baselineskip}
+\clearpage
+\begin{JSexample}[把“长度正确”拆成可核对的断言]
+NAS 鉴权拒绝消息的必选头部占三个字节。本例中，附加字段的标签、长度、值各占一、二、四字节。须核对标签位置、长度覆盖范围和最终游标。
+\end{JSexample}
+\JSsequencecase
+\plate{lengths}{同一示例的两种布局。长度字节 \texttt{00 04} 表示值长，整个可选字段占七字节。}
+
+\noindent 保留前六字节 \texttt{7E 00 58 78 00 04}，只追加三个值字节。声明为四字节，余量只有三字节。读取前应先识别截断。
+\Needspace{9\baselineskip}
+\clearpage
+\section{当前状态与下一道形式化门禁}
+已有有价值的本地 Lean 证明，但通用顶层模型、完整构造器语义、source-to-plan 定理和 Rust 精化尚未闭合。PR \#152 是整合 Draft，并明确将 CodecModel.lean 标记为骨架。\par
+工程设计由 Issue \#5–\#10 跟踪。设计阶段就要推导证明义务并构造反例。第 16 节区分这项工作、正式证明开发与生产实现。\par
+在声明的支持范围内，T8 未完成之前，不得称 Rust 实现已被形式化验证。\par
+\section{专项审计与工作说明}
+证明计划和证明专项指令位于当前目录；迁移后的定理清单、追溯台账、评审记录和历史提案分别位于 {\ttfamily\small inventories/\allowbreak{}}、{\ttfamily\small traceability/\allowbreak{}}、{\ttfamily\small reviews/\allowbreak{}} 和 {\ttfamily\small history/\allowbreak{}} 子目录：\par\nopagebreak[3]
+\begingroup
+\begin{itemize}[topsep=4pt,itemsep=3pt,parsep=0pt]
+\item \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/AGENTS.md}{\textcolor{jshaiqing}{形式化证明 Agent 指令}}：定义本目录的职责和证据规则。
+\item \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/generic-codec/AGENTS.md}{\textcolor{jshaiqing}{通用设计 Agent 指令}}：定义工程语义权威关系和项目级实施门禁。
+\item \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/reviews/AUDIT-2026-12-28.md}{\textcolor{jshaiqing}{审计资料}}：当前设计与 NAS 证明基线专项评审。
+\item \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/traceability/TRACEABILITY.md}{\textcolor{jshaiqing}{追踪台账}}：T0–T8 基线、临时 F01–F08 对照、已有抽象证明证据、尚未实现的 Rust 映射及审计问题关闭条件。
+\end{itemize}
+\endgroup
+
+\begingroup\emergencystretch=2em 2026-12-28 审计裁决为 \textbf{NOT READY FOR FORMAL-DESIGN FREEZE —\newline MAJOR CHANGES REQUIRED}。主要阻断是整合后的 {\ttfamily\small CodecModel.lean} 仍是类型/\allowbreak{}合同骨架：重要语义、支持谓词、成本和 Rust 精化关系仍为占位内容。\par\endgroup
+已有 Kernel 检查通过的 Lean 定理，对其声明的抽象模型仍是有效证据，但不能据此宣称整个 Codec 证明已完成。\par
+审计还指出缺少源 DescriptorSet $\rightarrow$ 规范化 Plan 的保持性证明、值域类型不足、拒绝/\allowbreak{}资源合同缺失、构造器语义不完整，以及 T0–T8 与 F01–F08 对照缺失。这些是设计/\allowbreak{}证明缺口，不是现有 Lean CI 失败。\par
+本次审计没有修改证明源码或 Runtime 实现。\par\JSauditcase
+\clearpage
+\section{设计、Schema、证明、Rust 和测试同步}
+每个稳定需求或构造器 ID 对应一条\href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/traceability/TRACEABILITY.md}{\textcolor{jshaiqing}{追踪记录}}。关联协议版本与条款、DescriptorSet 选项、设计章节、CoreSyntax 构造器、独立的加载、编码、解码、拒绝和资源合同，以及 Lean 命题与假设、Rust 模块与函数和测试 ID。\par
+提出变更并确定兼容性策略后，按\href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/schema/language-implementation-proof.zh-CN.md}{\textcolor{jshaiqing}{语言、语义、Rust 设计和证明义务的对应关系}}并行迭代。从表示、所有权、状态转换、错误和资源上限推导前置条件、后置条件与不变量。用反例修订所有受影响的设计。\par
+例如，切片可能延伸到父区间之外。仅凭切片下标合法，不能证明读取安全。应在同一 ID 下记录父区间终点、读取前的检查、失败后的游标位置和截断测试用例。\par
+实施前先满足第 16 节的条件。随后测试获准的变更，对精确提交运行 CI，跨工件评审并更新台账。若使用 Lean，同步独立模型及受影响的义务。无关的 Lean 工作不阻塞已获准的变更。\par
+工件不一致时先停下并分类，依据适用标准与已接受的 Schema 合同解决，再更新所有受影响的工件。测试通过或与 Go 一致都不能裁决冲突。重构须保持可观察行为。\par
+权威顺序、归属、兼容性和 PR 检查遵循\href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/generic-codec/AGENTS.md}{\textcolor{jshaiqing}{同步规则}}第 12 节。追踪台账扩展自定理台账。其 T0–T8 基线记录临时 F01–F08 映射、限定范围的证据、标记为 NOT\_IMPLEMENTED 的 Rust 映射及关闭条件。建立关联本身不构成证明。\par
+\plate{trace}{以同一标识关联六类证据。连线表示可追溯关系，不能据此推断某项证据已经齐备。}
+\JSboundarycheck
+\clearpage\JSledgercase
+
+\JSgroup{历史依据与证明边界}
+\section{历史 Core Model 方案（已被取代）}
+\begingroup\emergencystretch=2em 早期 \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/history/core-model-design-2026-12-28.md}{\textcolor{jshaiqing}{Core Model 方案}}仅作为历史资料保留。当前类型域和独立语义的规范性设计是 \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/schema/semantic-contracts.zh-CN.md}{\mbox{\textcolor{jshaiqing}{semantic-contracts.md}}}。本文必须与当前权威文档对齐，不得回到历史方案。\par\endgroup
+本文是评审提案，不是已冻结的 Lean 语义。旧证明对照由追踪台账维护；F01–F08 资产只能在其明确证明过的抽象定义域内复用。\par
+\section{精确 Lean 清单与第二轮评审}
+\begingroup\emergencystretch=2em
+
+
+\noindent\href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/inventories/LEAN-THEOREM-INVENTORY.md}{\textcolor{jshaiqing}{Lean 定理清单}}记录 NAS 整合提交中 88 个模块的全部 375 条定理声明，对比 357 项显式公理审计清单，并识别出 18 项遗漏。
+
+
+\noindent\href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/reviews/REVIEW-2026-12-28.md}{\textcolor{jshaiqing}{第二轮评审}}记录对 Byte 域健全性、通用/\allowbreak{}协议依赖方向、Descriptor-to-Load 证据、CoreSyntax 闭合、通用无逐消息定理范围、Rust 精化方法和审计覆盖的复核发现。
+
+\endgroup
+
+\noindent 该评审是作者侧评审，不是第三方独立评审。CoreSyntax 设计仍为 \textcolor{jschenzhe}{\mbox{CHANGES REQUIRED}}。\par
+\clearpage
+\plate{inventory}{按声明条数等比例绘制。4.8\% 是清单遗漏比例，不能用作证明失败率。}
+\section{指向规范数学语义合同}
+规范性数学定义由 \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/schema/semantic-contracts.zh-CN.md}{\textcolor{jshaiqing}{semantic-contracts.md}} 唯一负责。本文从这些定义导出证明义务，不重复定义值域、构造器规则或操作语义。任何语义变更都必须明确评估受影响的 T0–T8 义务及其假设。\par
+\section{证明与实现设计的阶段边界}
+本证明计划不授予实施权限。阶段决策遵循\href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/generic-codec/README.zh-CN.md}{\textcolor{jshaiqing}{通用设计索引}}、仓库指令和 Owner 的明确决定。\par
+\hd{设计。} 语言、独立语义、Rust 设计和逐项证明义务按同一组 ID 并行推进。代码与证明模型均不得擅自裁决规格歧义。\par
+\hd{正式证明。} 原则上在 Owner 接受完整设计后开展。若要提前进行有界保证性实验，须另获明确授权，并标记为 \hd{PROTOTYPE — NOT CONTRACT}。实验行为不能定义合同。复用 Lean 证据前须核对其假设与定义域是否匹配已接受的语义。\par
+\hd{生产实现。} 即使只实现一个小切片，也须先完成通用设计的整体协调和独立评审，由 Owner 明确接受并明确授权实施。设计验收不以 Lean 证明完成为条件。验收本身也不证明 T0–T8 或 Rust 精化成立。\par
+\plate{evidence}{三种结论分别需要哪些依据。每行只说明对应证据的用途。}
+

@@ -1,0 +1,171 @@
+% v1.5. All lengths in millimetres unless a unit is shown.
+\usetikzlibrary{calc,arrows.meta,patterns}
+\tikzset{
+ jsmap/.style={x=1mm,y=-1mm,inner sep=0pt,outer sep=0pt,line join=miter,
+   font=\sffamily\small,text=jsmose},
+ jstitle/.style={font=\sffamily\small\bfseries,text=jscangdai},
+ jslabel/.style={font=\sffamily\footnotesize,text=jssmoke},
+ jswarm/.style={font=\sffamily\small\bfseries,text=jschenzhe},
+ jsbox/.style={draw=jscangdai,line width=.72pt,fill=white,align=center,minimum height=11mm,minimum width=36mm,jstitle},
+ jscall/.style={draw=jscangdai,line width=.8pt,-{Stealth[length=2.2mm,width=1.6mm]}},
+ jsreply/.style={draw=jssmoke,line width=.7pt,dash pattern=on 3.1pt off 2.1pt,-{Straight Barb[length=2.1mm,width=1.7mm]}},
+ jspacket/.style={draw=jszheshi,line width=1.05pt,-{Stealth[length=2.6mm,width=2mm]}},
+ jsfail/.style={jsreply,draw=jszhusha},
+ jslife/.style={draw=jszhuqing,line width=.58pt,dash pattern=on .7pt off 1.7pt},
+ jsguide/.style={draw=jsqinghui,line width=.55pt},
+ jsframe/.style={draw=jssmoke,line width=.55pt},
+ jsmsg/.style={above=1.25mm,fill=white,inner xsep=1pt,inner ysep=.2pt,font=\sffamily\footnotesize,align=center,text=jscangdai},
+ jsserial/.style={font=\sffamily\bfseries\footnotesize,text=jschenzhe}
+}
+\newcommand{\JSactor}[3]{\node[jsbox,minimum width=29mm,minimum height=12mm] at (#1,6){#2};\draw[jslife](#1,12)--(#1,#3);}
+\newcommand{\JSactive}[3]{\draw[fill=jssuzhi,draw=jscangdai,line width=.6pt] (#1-1.05,#2) rectangle (#1+1.05,#3);}
+\newcommand{\JSarch}{%
+\begin{tikzpicture}[jsmap]
+\draw[jsguide,fill=jssuzhi] (0,0) rectangle (144,36);
+\node[jswarm,anchor=west] at (4,5.5){01\quad\JSL{加载}{Load}};
+\node[jslabel,anchor=east] at (140,5.5){\JSL{按协议与版本构建}{Build once per profile and version}};
+\foreach \x/\name/\desc in {24/DescriptorSet/{\JSL{类型与选项}{Types and options}},72/CoreSyntax/{\JSL{规范化表示}{Normalized form}},120/ProfilePlan/{\JSL{已绑定的计划}{Bound plan}}}{
+\draw[draw=jscangdai,fill=white,line width=.72pt](\x-19,12)rectangle(\x+19,30);
+\node[jstitle] at (\x,18){\name};\node[jslabel] at (\x,24.5){\desc};}
+\draw[jscall](43,21)--(53,21);\draw[jscall](91,21)--(101,21);
+\draw[jsguide] (0,45)rectangle(144,119);
+\node[jswarm,anchor=west]at(4,51){02\quad\JSL{执行}{Run}};
+\node[jslabel,anchor=east]at(140,51){\JSL{按消息调用}{One call per message}};
+\draw[jscall,draw=jszheshi](120,30)--(120,40.5)--(72,40.5)--(72,55);
+\node[jsmsg,text=jschenzhe]at(96,40.5){\JSL{复用只读计划}{Read-only plan}};
+\draw[draw=jszheshi,line width=.85pt,fill=jssuzhi](49,55)rectangle(95,111);
+\node[jswarm] at(72,61){\JSL{执行器}{Runtime}};
+\foreach \y/\op in {73/decode,98/encode}{
+\node[jsbox,minimum width=35mm,minimum height=12mm] at (72,\y){\texttt{\op}};
+}
+\foreach \x/\y/\title/\sub in {22/73/{\JSL{字节输入}{Input bytes}}/{\JSL{有效区间}{Input range}},122/73/{\JSL{结构值}{Decoded value}}/{\JSL{含消耗量}{With consumption}},122/98/{\JSL{结构输入}{Input value}}/{\JSL{含存在性}{With presence}},22/98/{\JSL{字节输出}{Output bytes}}/{\JSL{写入长度}{Length written}}}{
+\node[jstitle]at(\x,\y-2.6){\title};\node[jslabel]at(\x,\y+3){\sub};}
+\draw[jscall](38,73)--(54.5,73);\draw[jscall](89.5,73)--(106,73);
+\draw[jscall](106,98)--(89.5,98);\draw[jscall](54.5,98)--(38,98);
+\draw[jsguide](6,85.5)--(43,85.5) (101,85.5)--(138,85.5);
+\end{tikzpicture}}
+\newcommand{\JSnas}{\JSnasView{138}}
+% When the next figure already supplies the byte layout, show only the timeline.
+\newcommand{\JSnasTimeline}{\JSnasView{94}}
+\newcommand{\JSnasView}[1]{%
+\begin{tikzpicture}[jsmap]
+\path[use as bounding box](0,0)rectangle(144,#1);
+\JSactor{15}{\JSL{网络侧}{Network}\\[-.2mm]{\footnotesize AMF}}{94}
+\JSactor{53}{\JSL{发送端}{Sender}\\[-.2mm]{\footnotesize Encoder}}{94}
+\JSactor{91}{\JSL{接收端}{Receiver}\\[-.2mm]{\footnotesize Decoder}}{94}
+\JSactor{129}{\JSL{终端侧}{Device}\\[-.2mm]{\footnotesize UE}}{94}
+\draw[fill=jssuzhi,draw=none](0,42)rectangle(144,61);
+\foreach \x in {15,53,91,129}{\draw[jslife](\x,42)--(\x,61);}
+\JSactive{15}{17}{53}\JSactive{129}{51}{89}
+\JSactive{53}{24}{35}
+\JSactive{91}{70}{84}
+\draw[jscall](16.05,24)--node[jsmsg]{\JSL{编码结构值}{Encode value}}(51.95,24);
+\draw[jsreply](51.95,35)--node[jsmsg,text=jssmoke]{\JSL{返回 10 字节}{Return 10 bytes}}(16.05,35);
+\draw[jspacket](16.05,52)--node[jsmsg,text=jschenzhe,font=\sffamily\small\bfseries,fill=jssuzhi]{AUTHENTICATION REJECT}(127.95,52);
+\node[jslabel,fill=jssuzhi,inner xsep=1.5mm]at(72,56.8){\JSL{下行 NAS 消息}{Downlink NAS message}};
+\draw[jscall](127.95,70)--node[jsmsg]{\JSL{解码字节串}{Decode bytes}}(92.05,70);
+\draw[jsreply](92.05,84)--node[jsmsg,text=jssmoke]{\JSL{返回结构值}{Return value}}(127.95,84);
+\ifnum#1>94\relax
+\draw[jsguide](0,99)--(144,99);
+\node[jstitle,anchor=west] at(0,106){\JSL{线上字节}{Wire bytes}};
+\node[jslabel,anchor=east]at(144,106){\JSL{偏移量从 0 开始}{Zero-based offsets}};
+\foreach \i/\b in {0/7E,1/00,2/58,3/78,4/00,5/04,6/04,7/01,8/00,9/04}{
+\pgfmathsetmacro{\xm}{7.2+14.4*\i}
+\node[jslabel]at(\xm,113){\i};
+\def\col{jscangdai}\def\tone{white}
+\ifnum\i>2\def\col{jsyuebai}\def\tone{jsmose}\fi
+\ifnum\i>3\def\col{jschenzhe}\def\tone{white}\fi
+\ifnum\i>5\def\col{jssmoke}\fi
+\fill[\col](\xm-7.14,116.5)rectangle(\xm+7.14,127);
+\node[font=\ttfamily\small,text=\tone]at(\xm,121.75){\b};}
+\foreach \l/\r/\cap in {0/43.2/{\JSL{必选头}{Header}},43.2/57.6/T,57.6/86.4/L,86.4/144/{V\enspace EAP-Failure}}{
+\draw[draw=jszhuqing,line width=.55pt](\l+.4,128)--(\l+.4,130)--(\r-.4,130)--(\r-.4,128);
+\node[jslabel]at({(\l+\r)/2},134.5){\cap};}
+\fi
+\end{tikzpicture}}
+\newcommand{\JSalt}{%
+\begin{tikzpicture}[jsmap]
+\JSactor{20}{\JSL{调用方}{Caller}}{125}
+\JSactor{72}{\JSL{列表解码器}{List decoder}}{125}
+\JSactor{124}{\JSL{单项读取器}{Item reader}}{125}
+\draw[jsframe](0,51) rectangle(144,121);
+\draw[jsframe,fill=jsyuebai](0,51)--(14,51)--(14,56)--(11,59)--(0,59)--cycle;
+\node[jstitle]at(6.5,55){alt};
+\draw[jsframe,dash pattern=on 3pt off 2pt](0,78)--(144,78);
+\node[jslabel,fill=white,inner xsep=1mm,anchor=west,text=jscangdai]at(22,56){\JSL{$[e=2]$ \quad 恰好到达边界}{$[e=2]$ \quad At the boundary}};
+\node[jslabel,fill=white,inner xsep=1mm,anchor=west,text=jscangdai]at(22,83){\JSL{$[e=3]$ \quad 还剩一个字节}{$[e=3]$ \quad One byte remains}};
+\JSactive{72}{23}{50}\JSactive{124}{34}{45}
+\draw[jscall](20,23)--node[jsmsg]{\texttt{decode(01 00 02, 0, e)}}(70.95,23);
+\draw[jscall](73.05,34)--node[jsmsg]{\JSL{从偏移量 0 读取}{Read at offset 0}}(122.95,34);
+\draw[jsreply](122.95,45)--node[jsmsg,text=jssmoke]{\JSL{空值，下一位置为 2}{Empty value, next offset 2}}(73.05,45);
+\JSactive{72}{61}{70}
+\draw[jsreply](70.95,70)--node[jsmsg,text=jscangdai]{\JSL{提交一项，返回位置 2}{Commit one item, return 2}}(20,70);
+\JSactive{72}{88}{115}\JSactive{124}{93}{104}
+\draw[jscall](73.05,93)--node[jsmsg]{\JSL{从偏移量 2 读取}{Read at offset 2}}(122.95,93);
+\draw[jsfail](122.95,104)--node[jsmsg,text=jszhusha]{\JSL{失败，缺少长度字节}{Error, missing length}}(73.05,104);
+\draw[jsfail](70.95,115)--node[jsmsg,text=jszhusha]{\JSL{丢弃暂存，返回错误与 0}{Discard, return error and 0}}(20,115);
+\end{tikzpicture}}
+\newcommand{\JSwindows}{%
+\begin{tikzpicture}[jsmap]
+\path[use as bounding box](0,-1.5)rectangle(144,26.5);
+\foreach \y/\bound/\state in {0/2/{\JSL{提交一项}{Commit one item}},15/3/{\JSL{回滚到入口}{Restore entry}}}{
+\node[jstitle,anchor=west]at(0,\y+5){$e=\bound$};
+\foreach \x/\value in {22/01,41/00,60/02}{
+\draw[jsguide,fill=jssuzhi](\x,\y)rectangle(\x+19,\y+10);
+\node[font=\ttfamily\small]at(\x+9.5,\y+5){\value};}
+\ifnum\bound=2
+\path[pattern=north east lines,pattern color=jsqinghui](60.5,\y+.4)rectangle(78.6,\y+9.6);
+\node[font=\ttfamily\small,fill=jssuzhi,inner sep=1pt]at(69.5,\y+5){02};
+\draw[draw=jschenzhe,line width=1.1pt](60,\y-1)--(60,\y+11);
+\draw[jsreply](84,\y+5)--(104,\y+5);
+\node[jstitle,anchor=west]at(109,\y+5){\state};
+\else
+\draw[draw=jschenzhe,line width=1.1pt](79,\y-1)--(79,\y+11);
+\draw[jsfail](84,\y+5)--(104,\y+5);
+\node[jstitle,text=jszhusha,anchor=west]at(109,\y+5){\state};
+\fi}
+\end{tikzpicture}}
+\newcommand{\JSkey}{%
+\begin{tikzpicture}[jsmap]
+\foreach \i/\style/\what/\how in {0/jscall/{\JSL{调用}{Call}}/{\JSL{实线，实心箭头}{Solid line, filled tip}},1/jsreply/{\JSL{返回}{Return}}/{\JSL{虚线，开口箭头}{Dashed line, open tip}},2/jspacket/{\JSL{协议消息}{Protocol message}}/{\JSL{粗实线，标注消息名}{Heavy line and message name}},3/jsfail/{\JSL{错误返回}{Error return}}/{\JSL{虚线，写明失败原因}{Dashed line and error reason}},4/jslife/{\JSL{生命线}{Lifeline}}/{\JSL{细点线，无箭头}{Dotted line, no arrow}}}{
+\draw[jsguide](0,12*\i)--(144,12*\i);
+\draw[\style](1,12*\i+6)--(31,12*\i+6);
+\node[jstitle,anchor=west] at(38,12*\i+6){\what};
+\node[jslabel,anchor=west] at(78,12*\i+6){\how};}
+\draw[jsguide](0,60)--(144,60);
+\end{tikzpicture}}
+\newcommand{\JSsamples}{%
+\begin{tikzpicture}[jsmap]
+\path[use as bounding box](0,-1)rectangle(144,39);
+\foreach \x/\col/\gray/\nm/\hex/\rr in {0/jscangdai/74/{\JSL{苍黛}{Pine}}/344F4A/8.89,24/jssmoke/104/{\JSL{烟灰}{Smoke}}/5C6C65/5.54,48/jszhuqing/142/{\JSL{竹青}{Bamboo}}/789581/3.27,72/jszheshi/135/{\JSL{赭石}{Ochre}}/B47A55/3.59,96/jschenzhe/100/{\JSL{沉赭}{Umber}}/915531/5.92,120/jszhusha/112/{\JSL{朱砂}{Cinnabar}}/B94E43/4.96}{
+\node[jstitle]at(\x+12,2){\nm};
+\fill[\col](\x+.35,8)rectangle(\x+23.65,18);
+\pgfmathsetmacro{\shade}{\gray/255}
+\definecolor{jspgray}{gray}{\shade}
+\fill[jspgray](\x+.35,18.5)rectangle(\x+23.65,25);
+\node[font=\footnotesize\ttfamily] at(\x+12,30){\#\hex};
+\node[jslabel]at(\x+12,36){\rr\,\textnormal{:}\,1};}
+\end{tikzpicture}}
+\newcommand{\JScomponents}{%
+\begin{tikzpicture}[jsmap]
+\draw[jsguide,fill=jssuzhi] (0,23) rectangle (68,53);
+\node[jslabel,anchor=west] at (4,28){\JSL{语言适配层}{Language adapter}};
+\node[jsbox,minimum width=52mm,minimum height=12mm] at (34,6.5){\JSL{Python 应用}{Python application}};
+\node[jsbox,minimum width=52mm,minimum height=12mm] at (110,6.5){\JSL{Rust 应用}{Rust application}};
+\node[jsbox,minimum width=52mm,minimum height=12mm] at (34,40){\JSL{Python 绑定}{Python bindings}};
+\draw[jscall](34,12.5)--(34,34);
+\draw[jsguide,fill=jssuzhi] (0,63)rectangle(144,134);
+\node[jslabel,anchor=west] at (4,68){\JSL{公共核心}{Shared core}\quad Rust};
+\draw[draw=jszheshi,fill=white,line width=.85pt] (8,74)rectangle(136,89);
+\node[jswarm]at(72,81.5){\JSL{公共接口}{Public API}\quad \texttt{load}\quad\texttt{decode}\quad\texttt{encode}};
+\draw[jscall](34,46)--(34,74);
+\draw[jscall](110,12.5)--(110,74);
+\node[jslabel,anchor=west,xshift=2mm]at(110,40){\JSL{直接调用}{Direct call}};
+\foreach \x/\title/\desc in {34/{\JSL{加载器}{Loader}}/{\JSL{检查与绑定}{Check and bind}},110/{\JSL{执行器}{Runtime}}/{\JSL{读写与边界检查}{Read, write, check bounds}}}{
+\draw[jscall](\x,89)--(\x,103);
+\draw[draw=jscangdai,line width=.72pt,fill=white](\x-26,103) rectangle(\x+26,126);
+\node[jstitle]at(\x,111){\title};
+\node[jslabel]at(\x,118.5){\desc};}
+\node[jslabel,anchor=west,xshift=2mm] at(34,96){\texttt{load}};
+\node[jslabel,anchor=west,xshift=2mm] at(110,96){\texttt{decode / encode}};
+\end{tikzpicture}}

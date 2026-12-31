@@ -1,0 +1,142 @@
+\section{逐章来源与证据对照表}
+第 1--14 章的中英文节号一一对应；下文每章列出责任文档、固定版本、候选机制、证据行或反例、假设口径、裁决和未决限制。责任文档路径以当前 dev 树（\texttt{eb844ace}）为准；冻结语义同时给出 \texttt{32435381}。历史路径和原审计编号保留在引用中，不把当前路径当作唯一版本。
+
+\subsection*{第 1 章 · 导论：研究问题、基线与证据类型}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{决策/候选}&研究范围与证据分层；竞争是把冻结合同、协议实例、载体和工程提案混成一个“完成度”。\\
+\JSth{责任文档}&\ghsrc{AGENTS.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{根 AGENTS.md} · \ghsrc{docs/engineering/README.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{工程登记表} · \issue{41}{Issue \#41} 验收条件。\\
+\JSth{证据/观察}&\#10 A 冻结提交 \texttt{32435381}；\#7/\#39 验收 \texttt{a3561bf5}；\#8 \texttt{80f10a41}；\#46 \texttt{1107c715}。\\
+\JSth{假设/口径}&固定快照、固定接受范围；历史资料只定位，不当作当前定义。\\
+\JSth{裁决/限制}&范围四层分开；没有独立人工评审，本文为待评审出版稿。\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{第 2 章 · 从 5GS NAS 报文推导通用结构}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{决策/候选}&四类事实（值域、使用位置、字节所有权、组合）对“表行直接等于编码器”的候选。\\
+\JSth{责任文档}&\ghsrc{docs/engineering/profiles/nas/nas-schema-mapping.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{NAS 映射} · \ghsrc{docs/design/schema/language-design.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Language V1（冻结）} · \ghsrc{docs/engineering/architecture/derivation-and-instantiation.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{推导与实例化}。\\
+\JSth{证据/观察}&58 消息、177 IE、1,930 字段、669/670 根字段为表行、833 条规则、5,955 路径、2,148 对关系、54 表/6,508 格；源验证 10,017/10,090、FAIL=0、SKIP=73。\\
+\JSth{假设/口径}&限定结构映射和代表性计划；PASS 是源记录，不是运行时。\\
+\JSth{裁决/限制}&基于固定 NAS 2.4.0/TS 24.501 V19.6.2/Registry v8；三条 INCOMPLETE、258 条语义专用条件、115 条委托结构不消失。\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{第 3 章 · ASN.1 的借鉴与边界（D01）}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{决策/候选}&A 通用 ASN.1+BER/PER；B 仅 PB 选项/运行时代码；C 借用子集、显式线语义。采用 C。\\
+\JSth{责任文档}&\ghsrc{docs/design/schema/language-design.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Language V1 §Scope/P04} · \ghsrc{docs/design/schema/type-system.md}{324353811ead75630206fa61f230cd9049f1f6ea}{类型系统} · \ghsrc{docs/design/schema/encoding-rules.md}{324353811ead75630206fa61f230cd9049f1f6ea}{编码规则} · \issue{17}{\#17}、\issue{28}{\#28}、\issue{46}{\#46}。\\
+\JSth{证据/观察}&\texttt{12 01} 对 BER \texttt{02 01 01}；Relay LV/LV-E 区域；\#28 的 VALUE 82/ORDER 28/SPLIT 244/WIRE 104/META 258/HANDOFF 114/OPEN 3。\\
+\JSth{假设/口径}&ASN.1 词汇可借鉴；未声称存在自动 BER/PER 或类型检查器。\\
+\JSth{裁决/限制}&只实现已声明子集，不隐含 BER/PER；NGAP 的 PER 是未来规则族。\#17 仍是开放提案。\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{第 4 章 · 组合语义（D02）}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{决策/候选}&A PB oneof 类型/合成存在性作判别；B 各字段独立解析；C 一个键、一个推进者。采用 C。\\
+\JSth{责任文档}&\ghsrc{docs/design/schema/semantic-contracts.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Semantic Contracts §§4.3, 4.5, 4.7}（冻结 \texttt{32435381}） · \ghsrc{docs/design/generic-codec/grammar-coverage.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Grammar Coverage} · \texttt{tests/fixtures/language/layered/packet.proto}。\\
+\JSth{证据/观察}&\texttt{A3} 共享八位组的键 A 与值 3；R1 单例、R2 共享选择、R3 标记窗口；\texttt{check\_rc1.py}。\\
+\JSth{假设/口径}&有限夹具与结构合同；不宣称所有语言的最小性。\\
+\JSth{裁决/限制}&C4 先选、C2/C6 共享返回游标；歧义与损坏的选中体不重试；新判别机制需新版本。\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{第 5 章 · 字节所有权与 Placement（D03）}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{决策/候选}&A 显式 Placement 锚点/分段；B 删除全部布局、由 PB 顺序推导；C 返回游标 + 显式共享单元。采用 C。\\
+\JSth{责任文档}&\ghsrc{docs/design/schema/encoding-rules.md}{324353811ead75630206fa61f230cd9049f1f6ea}{编码规则 §Order and ownership} · \ghsrc{docs/design/generic-codec/grammar-coverage.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Placement decision} · \ghsrc{docs/archive/through-m/audit-53.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{审计 53（L）}、\ghsrc{docs/archive/through-m/audit-54.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{审计 54（M）}。\\
+\JSth{证据/观察}&十个布局/24 分段/27 字段；\texttt{3+4} 对 \texttt{3+5}；V-1 的 51 对半八位组；审计 53/54 的 823/618、905/0、1,695,861/1,456,985 是历史实验。\\
+\JSth{假设/口径}&\texttt{32435381} 的 V1 无 Placement 节点；M 未采纳；十布局只覆盖已检查范围。\\
+\JSth{裁决/限制}&返回游标为锚点；\texttt{LAYOUT.AT\_BIT} 不推进；\texttt{GROUP\_BITS} 预检整个原子访问；无任意 seek。\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{第 6 章 · 公共 Codec 与 Context（D04）}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{决策/候选}&A 调用者 Context；B Codec 查询内部过程状态；C 无公共 Context，过程条件为上层元数据。采用 C。\\
+\JSth{责任文档}&\ghsrc{docs/engineering/profiles/nas/semantic-only-condition-audit.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{语义专用条件审计} · \ghsrc{docs/design/schema/semantic-contracts.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§1.6,4.6} · \ghsrc{docs/engineering/architecture/architecture.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{公共生命周期} · \ghsrc{docs/archive/m-u1/q-r.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{Q--R}。\\
+\JSth{证据/观察}&380 条条件、122 可执行、258 语义专用、64 条线引用；172 仅发送、86 双向、0 仅接收；99 过程决定、338 诊断行。\\
+\JSth{假设/口径}&“同字节不同过程状态”是作者假设，不是历史 NAS 条款；审计是元数据而非全部条款重审。\\
+\JSth{裁决/限制}&公共 API 无 \texttt{CallerInput}；内部事实来源为 StaticLoad/ProtocolMessage/LexicalScope；过程层仍需评估。\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{第 7 章 · 缺失、显式零与 Presence（D05）}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{决策/候选}&A 隐式默认零；B 每字段包装；C 独立 Presence + 可观察处显式载体。采用 C。\\
+\JSth{责任文档}&\ghsrc{docs/design/schema/type-system.md}{324353811ead75630206fa61f230cd9049f1f6ea}{类型系统 §Presence at PB boundary} · \ghsrc{docs/design/schema/semantic-contracts.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§1.5,4.4.1,4.6} · \ghsrc{docs/archive/through-m/audit-14.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{审计 14} · \ghsrc{docs/archive/through-m/audit-42.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{审计 42}。\\
+\JSth{证据/观察}&\texttt{optional bool eea7} 缺失 vs false；72+20+16=108 个可选布尔槽位；已激活空列表 vs Absent；\#54 的 691 对与 406 隐式覆盖。\\
+\JSth{假设/口径}&审计 42/14 是历史静态位置审计；\#54 是载体有限检查，不是 V1 语义变化。\\
+\JSth{裁决/限制}&\texttt{Presence(A)} 独立；PB optional 不等于 wire optional；DERIVE 默认 Checked，OutputOnly 例外；过程限定不自动变线选择。\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{第 8 章 · 共享 Selector 与跨层 CHOICE（D06）}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{决策/候选}&A 显式 SELECT/CASE；B 只用守卫（H）；C 载荷类型/合并处置（I/J）；D 带作用域的选择器。采用 D。\\
+\JSth{责任文档}&\ghsrc{docs/design/schema/semantic-contracts.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§4.5,4.12} · \ghsrc{docs/design/generic-codec/grammar-coverage.md}{324353811ead75630206fa61f230cd9049f1f6ea}{Composition matrix} · \ghsrc{docs/archive/through-m/audit-50.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{审计 50（H）}、\ghsrc{docs/archive/through-m/audit-51.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{审计 51（I）}、\ghsrc{docs/archive/through-m/audit-52.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{审计 52（J）}。\\
+\JSth{证据/观察}&ePCO 0x7B/0x0023/0x0024 的方向相关宽度与含义；H 的 77/28/57/四个显式枚举关联/五个回退成员；I 的 57 CASE/七域/25 动作；J 的 38 类型/12 冲突/27 成员；四个双重 RTP、NSSRG 17。\\
+\JSth{假设/口径}&H/I/J 是历史有限声明恢复，不是最终语义或运行结果；方向是站点事实。\\
+\JSth{裁决/限制}&一个带作用域的 \texttt{SelectorSpec}；方向/格式/对象集入键；共享跨度只有一个推进者；过程选择留在上层。\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{第 9 章 · Length、Count 与 Boundary（D07）}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{决策/候选}&A 每站点手写长度/计数；B 从父容器/默认正文全删；C 类型化参数与独立前提推导。采用 C。\\
+\JSth{责任文档}&\ghsrc{docs/design/schema/encoding-rules.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§Bounding, DERIVE} · \ghsrc{docs/design/schema/semantic-contracts.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§4.4,4.7.2} · \ghsrc{docs/engineering/profiles/nas/nas-schema-mapping.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{NAS 映射 §A4 repair}。\\
+\JSth{证据/观察}&QC-06/P01：\texttt{01 00 06 21 20 01 01 01 01}，过滤器止于 7、PQ 在 [7,9)；QC-05 计数改 02 的提前拒绝；94 列表行/28 端点；三个发送下限；\#38 的 768 对与 1,048,560 对枚举是 Draft 算术检查。\\
+\JSth{假设/口径}&历史审计 12/19/23/24--28 与 M-U1；\#44/\#54 不改变 V1；QC-04 第五轮修正未被接受。\\
+\JSth{裁决/限制}&长度/计数是带时机的推导；\texttt{FRAME}/\texttt{DERIVE}/\texttt{COUNT} 从独立前提；父容器边界不等于列表终点；无界未计数列表需独立终点。\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{第 10 章 · 条件、重复、局部恢复与外部委托（D08）}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{决策/候选}&A 推迟到结束验证；B 任意子项错误试下一项/扫下一标签；C WHEN/CHECK、有限终止、登记恢复、C10 合同。采用 C。\\
+\JSth{责任文档}&\ghsrc{docs/design/schema/encoding-rules.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§Conditions, Stop and project} · \ghsrc{docs/design/schema/semantic-contracts.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§4.6.1,4.7,4.11} · \ghsrc{docs/engineering/profiles/nas/nas-schema-mapping.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{P07}。\\
+\JSth{证据/观察}&P07 的 \texttt{01 00 00} 空 LADN 在外层 7D 内、站点长度 15--1787；RX-05 首项占秩；R3 完整标记窗口；\texttt{04 02 01 02 01 01 41} 跳过失败配对项。\\
+\JSth{假设/口径}&P07/RX-05 是接受的 NAS 有限见证；R3 为语义合同；PFCP 的 C10 受限声明无实际 C10 站点。\\
+\JSth{裁决/限制}&WHEN 先决定 presence，CHECK 在退出；Repeat 仅一个有限终止；恢复只对登记局部事件；C10 绑定合同，不重试；fail-closed。\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{第 11 章 · Decode 与 Encode 的独立语义（D09）}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{决策/候选}&A Encode 为 Decode 的像/往返即正确；B 单关系单状态；C 独立 \texttt{EncSpec}/\texttt{DecSpec}。采用 C。\\
+\JSth{责任文档}&\ghsrc{docs/design/schema/semantic-contracts.md}{324353811ead75630206fa61f230cd9049f1f6ea}{§§5.1,5.2,6.3,16.4} · \ghsrc{docs/validation/pfcp/pfcp-schema-mapping.md}{80f10a41e955a16e1d85321f3c848adb4c304bb1}{PFCP 受限映射} · \ghsrc{docs/engineering/verification/formal-verification.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{A0--A8 计划}。\\
+\JSth{证据/观察}&PFCP \texttt{00 51 00 00} vs \texttt{00 51 00 04 00 00 00 00}；P07 可接收但不可发送；A-F2 旧断言与重新测量；T5/T6 分开，T7 仅在兼容域。\\
+\JSth{假设/口径}&PFCP 是 \#8 四份受限声明；NAS P07 是接受范围；A7/A8 与 T5/T6 未关闭。\\
+\JSth{裁决/限制}&两套状态与关系；候选键/发送键/允许载荷分开；规范输出是 \texttt{CanonEnc} 另加；不把往返当通用反函数。\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{第 12 章 · 停止以 Schema 写法最简为主要目标（D10）}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{决策/候选}&A 最小源字符；B 尽量省略正文/默认；C 足够显式语义 + 书写改进另作。采用 C。\\
+\JSth{责任文档}&\ghsrc{AGENTS.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{根 AGENTS.md} · \ghsrc{docs/engineering/decisions/edition-sources.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{来源映射} · \issue{34}{\#34} · 审计 37/40/45（历史）。\\
+\JSth{证据/观察}&语法 165,044/163,558/181,382 字段字符；重建 833/757/653 显式正文，135 个例外仅八个影响诊断槽；调度入口 480/424/230；存储字节 852,036/518,108/478,316/528,404。\\
+\JSth{假设/口径}&各 A/B/C 家族单位、样本、版本不同，不能相加；历史推荐不是冻结准则。\\
+\JSth{裁决/限制}&无字符/选项数冻结门槛；一个事实一个来源；作者层改进归 \#34；不授权迁移或实现。\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{第 13 章 · 编译、错误、证据验收与载体（D11、D12）}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{决策/候选}&D11：Lean 全完成 vs CI/往返 vs 分层证据（采用分层）。D12：proto3 vs 等价 Edition vs 原生 Edition（\#53 已关闭，GO C，用于隔离示例并作为优先工程目标）。\\
+\JSth{责任文档}&\ghsrc{docs/engineering/verification/traceability/TRACEABILITY.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{单一台账} · \ghsrc{docs/engineering/verification/formal-verification.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{验证计划} · \issue{55}{\#55}、\pull{56}{PR \#56} · \ghsrc{examples/NAS/README.md}{eb844ace93828a60fc0056adf5e7bd30dcb2baea}{Edition 2023 示例} · \pull{44}{PR \#44}。\\
+\JSth{证据/观察}&86 条现行台账行（COMMON 68/NAS 18）；A0 人工、A1--A6 开放、A7--A8 推迟；六项第一阶段 2/6 已复审、4/6 未完成；178 模块、1,486 个命名结果、7,441 个环境定理名（PR \#56 快照 00108462）；\#54 的 A/B/C 0/691、691/691；406 隐式覆盖；\#44 已合入并随 \#10 B 纳入冻结。\\
+\JSth{假设/口径}&证据快照固定；\#44 已合入并纳入 B 冻结；\#54 覆盖隔离示例；生产迁移暂不放行。\\
+\JSth{裁决/限制}&证据分层、Lean 可选；A0--A8 编号保留；\#55/\#56 未关闭；生产迁移、读取器、适配器、安装包未验收；\#53 已关闭但生产迁移暂不放行。\\
+\end{tabularx}\endgroup\par\addvspace{8pt}
+
+\subsection*{第 14 章 · 结论与重开条件}
+\par\addvspace{8pt}\begingroup\small\JStable
+\begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
+\JSth{决策/候选}&汇总 D01--D12；没有新候选；拒绝将十二项矛盾压缩为一个“最短/最完整”总体指标。\\
+\JSth{责任文档}&前十三章的责任文档与固定版本；根 AGENTS 的变更控制；\issue{10}{\#10 A} 的重开条件。\\
+\JSth{证据/观察}&每个决策的关键反例见附录 A；完整候选、推导和边界见正文；未证明项见第 13 章。\\
+\JSth{假设/口径}&只归纳已接受内容和明确标注的作者分析；不发生新合同。\\
+\JSth{裁决/限制}&重开需可复现语义反例、表达缺口或规范来源错误；协议接入、实现和证明另属其 owner。\\
+\end{tabularx}\endgroup\par\addvspace{8pt}

@@ -1,0 +1,38 @@
+% Figures used only in the long report.
+\NewPlate{forward}{%
+\begin{tikzpicture}[jsmap]
+\path[use as bounding box] (0,0)rectangle(144,61);
+\node[jswarm,anchor=west]at(0,3){\JSL{已知父区间}{Known parent range}};
+\node[jslabel,anchor=east]at(144,3){$[s,e)=[0,4)$};
+\foreach \x/\v/\k in {0/A1/0,30/B2/1,60/C3/2,90/03/3}{
+\ifnum\k=3\def\fc{jschenzhe}\else\def\fc{jscangdai}\fi
+\fill[\fc](\x,10)rectangle(\x+29.75,21);
+\node[text=white,font=\ttfamily\small]at(\x+15,15.5){\v};}
+\draw[draw=jschenzhe,line width=.9pt](120,8)--(120,23);
+\node[jswarm,anchor=west]at(124,15.5){$e$};
+\draw[jsedge](139,15.5)--(139,6.3)--(105,6.3)--(105,10);
+\draw[jsframe](.3,22.4)--(.3,24)--(89.5,24)--(89.5,22.4);
+\node[jslabel]at(45,28.2){\JSL{三个数据字节}{Three payload bytes}};
+\node[jslabel]at(105,28.2){$n=3$};
+\draw[jsguide](0,33)--(144,33);
+\node[jswarm,anchor=west]at(0,39){\JSL{未知终点}{Unknown end}};
+\node[jsbox,minimum width=45mm] (l) at(29,53){\JSL{定位计数字节}{Locate count byte}};
+\node[jsbox,minimum width=45mm] (r) at(115,53){\JSL{确定数据区长度}{Find payload size}};
+\draw[jsedge](51.5,50)--node[jsmsg]{\JSL{读取 $n$}{Read $n$}}(92.5,50);
+\draw[jsdecline](92.5,56)--node[jscondition,below,text=jszhusha]{\JSL{跳过 $n$ 字节}{Skip $n$ bytes}}(51.5,56);
+\end{tikzpicture}}
+\NewPlate{drift}{%
+\begin{tikzpicture}[jsmap]
+\path[use as bounding box](0,0)rectangle(144,74);
+\node[jsbox,minimum width=47mm] (a) at (26,8){\JSL{读取长度}{Read length}\quad \texttt{00 04}};
+\node[jsbox,minimum width=47mm] (b) at (118,8){\JSL{值起点}{Value starts at}\quad $x=6$};
+\draw[jsedge](a.south)--(26,21)--(54,21)--(54,28);
+\draw[jsedge](b.south)--(118,21)--(90,21)--(90,28);
+\node[jsbox,minimum width=65mm,minimum height=13mm,jsfocus]at(72,34.5){\JSL{检查父区间}{Parent bound}\quad $4\le e-6$};
+\draw[jsedge](54,41)--(54,49)--(34,49)--(34,56);
+\draw[jsdecline](90,41)--(90,49)--(110,49)--(110,56);
+\node[jscondition,anchor=east]at(31,49){$e=10$};
+\node[jscondition,anchor=west,text=jszhusha]at(113,49){$e=9$};
+\node[jsbox,minimum width=61mm,minimum height=16mm]at(34,64){\JSL{值区完整}{Value fits}\\[1mm]\JSsub{$[6,10)$}};
+\node[jsbox,minimum width=61mm,minimum height=16mm,jsreject]at(110,64){\JSL{值区少一字节}{One byte short}\\[1mm]\JSsub{$[6,9)$}};
+\end{tikzpicture}}

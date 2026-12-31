@@ -1,0 +1,8 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{jsdiagrams}[2026/12/30 v1.5 Jiesheng diagram components]
+\DeclareOption{en}{\PassOptionsToPackage{en}{jiesheng40}}
+\DeclareOption{zh}{\PassOptionsToPackage{zh}{jiesheng40}}
+\ProcessOptions\relax
+\RequirePackage{jiesheng40}
+\input{diagrams.tex}
+\input{process-diagrams.tex}

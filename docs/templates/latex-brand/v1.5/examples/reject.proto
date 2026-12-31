@@ -1,0 +1,10 @@
+syntax = "proto3";
+package jiesheng.nas;
+
+// 可选字段保留存在性
+message AuthenticationReject {
+  uint32 epd = 1;
+  uint32 security_header_type = 2;
+  uint32 message_type = 3;
+  optional bytes eap_message = 4;
+}
