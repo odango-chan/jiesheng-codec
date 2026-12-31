@@ -23,6 +23,16 @@
 
 ## What the last comparison can and cannot establish
 
-Under the 99-key assumption for early release, the estimated joint peak falls from 224 to 29 slots. With only direct-parent retirement the optional-subtree case reaches 87. A smaller slot count does not settle the allocation decision. Across probe 0 for the 58 roots, fixed-output requests fall from 193,776 to 189,168 bytes while allocations rise from 174 to 225. Adding 64 bytes of undo state per level raises the estimate to 214,256 bytes. Keep the full snapshot as the control.
+The [NAS capacity study](https://github.com/odango-chan/jiesheng-codec/blob/c3403f21e6af73b58e01c4658f28d7b6fda24fda/docs/validation/nas/nas-schema-mapping.md#L1222-L1276) estimates two different costs. The joint peak counts live slots over 2,448 probes per order. The allocation model uses declaration order, fixed output and probe 0 for each of 58 message roots. The last two columns are totals for those 58 calls. They do not measure elapsed time or peak resident memory.
+
+| Variant | Largest joint peak in declaration / reverse order (slots) | Allocation requests | Cumulative bytes |
+|---|---:|---:|---:|
+| Previous Jmax allocation | — | 174 | 193,776 |
+| J · retain to IE boundary, paged | 224 / 224 | 313 | 201,840 |
+| N · narrow 99 keys, paged | 29 / 29 | 216 | 187,872 |
+| N + parent · delay optional records until direct owner closes | 82 / 87 | 264 | 194,784 |
+| N + all · include mandatory fields under N | 29 / 29 | 225 | 189,168 |
+
+Compare paged J with N to isolate release timing. Comparing Jmax with N + all changes both scheduling and allocation. The latter saves 4,608 cumulative bytes but adds 51 requests. With N + all, two pools of 16-byte slots grow in eight-slot pages. For Registration Accept probe 0, separate peaks of 13 fact and 28 display slots require two and three extra pages after four reserved slots per pool. A joint peak of 29 alone cannot predict that cost. An additional 64 bytes per checkpoint level including the root raises the N + all total to 214,256 bytes. Keep the full snapshot as a separate control.
 
 When explaining this result, include the two ordering assumptions and 2,448 structural probes per order. Show why a partially shared octet, uncertain disclosure, an ancestor rollback or a change of column width can invalidate early release. A private prefix must remain retractable until root success. The study does not prove any key safe, measure elapsed time or select a production representation.

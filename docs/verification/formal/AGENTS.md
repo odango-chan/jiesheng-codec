@@ -6,7 +6,7 @@
 
 ## Mission
 
-Define how properties of the generic Codec design are stated, decomposed, and eventually proved. The engineering design is under `docs/design/generic-codec/` and `docs/design/schema/`. The latter owns the normative semantic contracts. Protocol-instance validation is owned by `docs/validation/`.
+Define how properties of the generic Codec design are stated, decomposed, and eventually proved. The engineering design is under `docs/design/generic-codec/` and `docs/design/schema/`. The latter owns the normative semantic contracts. Follow the [validation register](../../validation/README.md) to locate each protocol or runtime evidence owner.
 
 ## Reading scope
 

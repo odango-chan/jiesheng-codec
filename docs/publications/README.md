@@ -2,7 +2,7 @@
 
 这里按读者的问题组织出版物。中英文各自成册，共用图源和事实依据。下表链接到写作任务或在审稿件。正式版本将列出对应的源码、PDF、适用范围和技术基线。
 
-Each edition has complete Chinese and English LaTeX sources. Links below identify assignments and review drafts. Accepted editions will list their PDFs, sources, scope and technical revisions.
+Each released edition will include complete Chinese and English LaTeX sources. Links below identify assignments and review drafts. Accepted editions will list their PDFs, sources, scope and technical revisions.
 
 | 读者问题 · Reader question | 任务 · Assignment | 技术依据 · Evidence |
 |---|---|---|

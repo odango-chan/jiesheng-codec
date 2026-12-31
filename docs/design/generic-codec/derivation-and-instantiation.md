@@ -1,6 +1,6 @@
 # Generic Codec Design Derivation: From Protocol Requirements to Schema, CoreSyntax, and ProfilePlan Instantiation
 
-[English](derivation-and-instantiation.md) · [简体中文](derivation-and-instantiation.zh-CN.md)
+[English](derivation-and-instantiation.md) · [Historical Chinese Markdown](derivation-and-instantiation.zh-CN.md)
 
 **Status: PROPOSED — derivation workflow; not globally reviewed, accepted, or frozen**  
 **Scope:** Jiesheng generic binary Codec. NAS is the first full analysis target. PFCP is an independent cross-protocol validation target.  

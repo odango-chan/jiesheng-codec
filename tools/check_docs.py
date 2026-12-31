@@ -74,6 +74,51 @@ def inherited_templates():
     return known
 
 
+def check_examples(test_mutations):
+    """Cross-check the English examples independently of archived translations."""
+    design = Path("docs/design")
+    generic = design / "generic-codec"
+    grammar = (generic / "grammar-coverage.md").read_text(encoding="utf-8")
+    fixture = (generic / "fixtures/layered/check_rc1.py").read_text(encoding="utf-8")
+    types = (design / "schema/type-system.md").read_text(encoding="utf-8")
+    verify_examples(grammar, fixture, types)
+    print("Verified joint receive and send examples and signed field range")
+    if test_mutations:
+        cases = [
+            ("receive", grammar.replace("A3 00 0E |", "A3 00 0D |", 1), types),
+            ("send", grammar.replace("A3 00 08 |", "A3 00 09 |", 1), types),
+            ("signed", grammar, types.replace("(codec.BITS)=4,", "(codec.BITS)=3,", 1)),
+        ]
+        for name, sample, fields in cases:
+            try:
+                verify_examples(sample, fixture, fields)
+            except SystemExit as error:
+                require(name in str(error), ("unexpected rejection", name, str(error)))
+            else:
+                require(False, ("undetected example mutation", name))
+        print("Rejected receive length, send length and signed width mutations")
+
+
+def verify_examples(grammar, fixture, types):
+    witness = re.search(r"^wire = bytes\.fromhex\(['\"]([0-9A-Fa-f ]+)['\"]\)", fixture, re.M)
+    packet = grammar.partition('<a id="packet">')[2].partition("```text\n")[2].partition("```")[0]
+    lines = packet.strip().splitlines()
+    require(witness and len(lines) == 3, "joint packet example or fixture missing")
+    wire = bytes.fromhex(witness[1])
+    require(bytes.fromhex(lines[0].replace("|", " ")) == wire, "receive example differs from fixture")
+    # Keep the first two three-octet items, the terminator and the echo.
+    body = bytes([2]) + wire[4:10] + wire[16:17]
+    output = wire[:2] + bytes([len(body)]) + body + wire[17:]
+    require(bytes.fromhex(lines[2].replace("|", " ")) == output, "send projection differs from fixture")
+
+    signed = re.search(r"sint32 i = 2 .*?BITS\)\s*=\s*(\d+).*?SIGNED_RANGE\s*=\s*"
+                       r"\{\s*MIN:\s*(-?\d+)\s+MAX:\s*(-?\d+)\s*\}", types)
+    require(signed, "signed integer example missing")
+    width, low, high = map(int, signed.groups())
+    require(1 <= width <= 32 and -2**(width-1) <= low <= high < 2**(width-1),
+            ("signed range outside field width", width, low, high))
+
+
 def check_routes(tables, sections):
     """Require direct reading routes even when every remaining link resolves."""
     def links(name):
@@ -270,6 +315,7 @@ if __name__ == "__main__":
     if broken:
         print("Historical template references still unresolved:", len(broken))
     print("Local destinations checked", count)
+    check_examples("--migration" in sys.argv)
     check_evidence()
     if "--migration" in sys.argv:
         check_migration()

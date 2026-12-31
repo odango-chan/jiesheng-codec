@@ -769,7 +769,7 @@ The C6 occurrence policy in RepeatSpec owns multiplicity and treatment of classi
 
 Within one parent instance, let W be the ordered sequence of completely framed occurrences. Each records physical index i from zero, received key if any, resolved field or unknown, absolute span [s,e), disposition and only a kept value if applicable. An unkeyed list uses its element slot. Aliases resolve to the same field before counting. Counts reset for every enclosing instance. Keep tag spaces separate.
 
-- `rank(i,f) = 1 + count(j < i with field(j) = f)`. The proposed First(N) mode counts framed occurrences, including ones later ignored. Test before decoding the value. Excess entries get Skip, never replacement. A rejected or ignored first value cannot promote a later one. Strict uses the declared multiplicity with rejection.
+- `rank(i,f) = 1 + count(j < i with field(j) = f)`. First(N) counts framed occurrences, including ones later ignored. Test before decoding the value. Excess entries get Skip, never replacement. A rejected or ignored first value cannot promote a later one. Strict uses the declared multiplicity with rejection.
 - `X[f] = [w.value for w in W if w.field = f and w.action = Keep]` in physical order. Apply the field's singleton, list or presence representation to that sequence. Only Keep exports values and value facts. A guard reading a possibly excluded value requires a presence guard. A later miss cannot clear a previous Keep.
 - R records the ordered disposition for excluded spans with source rule, path, reason, key if known and interval. Required retention is separately budgeted. No raw value is implied. A terminal residual has no item index or count credit. K includes every committed span.
 

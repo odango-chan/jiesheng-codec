@@ -27,7 +27,7 @@ cargo run --release --manifest-path experiments/poc/rust/Cargo.toml \
   --descriptor experiments/poc/fixtures/demo.descriptor.pb --iterations 200000
 ```
 
-The benchmark workflow is path-scoped to this directory and can also be started manually.
+The benchmark workflow watches `experiments/poc/**` and `.github/workflows/poc.yml` on pull requests and on pushes to main or dev. It also supports manual runs.
 
 ## Evidence boundary
 

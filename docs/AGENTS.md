@@ -23,6 +23,8 @@ Check the [engineering register](engineering/README.md) for scope before interpr
 
 The language policy below supersedes the paired Markdown wording in the retained [architecture checklist](design/generic-codec/architecture.md) and the proposed docs-check job in [repository architecture](design/repository/repository-architecture.md). Engineering review checks a single English contract and its dependents. Bilingual parity belongs to the corresponding LaTeX edition. The independent engineering review and Owner implementation decision still apply. Preserve historic bilingual checks in the ledger as evidence of their original revision.
 
+Once the split is adopted, track older bilingual delivery requirements separately from engineering edits. For #9 and #43 keep one runtime contract and preserve the paired runtime and presentation deliverables for publication. For #31 retain the single refinement ledger. Its checklist names paired formal and runtime Markdown files. Record the replacement edition and chapter references for both pairs at integration, with the same theorem mapping, evidence revisions and proof status in both languages. For #47 and #48 use the [validation register](validation/README.md) for profile work and deliver both language editions when each topic is accepted. Reconcile these outstanding requirements in the corresponding review before closing it. An English edit alone cannot discharge a bilingual deliverable. Leave the active #38 and #44 reviews on their assigned baselines and preserve #10 A's original review evidence.
+
 ## Mandatory change protocol
 
 Before editing:

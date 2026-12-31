@@ -2,7 +2,7 @@
 
 **Accepted scopes.** [#7](#phase3-review) covers NAS and NEWNAS mappings, [#8](../engineering/profiles/pfcp/pfcp-schema-mapping.md#exit-review) covers PFCP reuse and [#46](../engineering/profiles/ngap/architecture-assessment.md) covers architectural feasibility. [#10 A](https://github.com/odango-chan/jiesheng-codec/issues/10) froze Language V1. Full protocol interoperability and batch B remain open.
 
-This directory records how concrete protocol instances and runtime behavior are checked against the generic design. It does not define generic Codec semantics and it is not the formal proof framework.
+Use this register to find the evidence for each protocol instance and for runtime behavior. It does not define generic Codec semantics and it is not the formal proof framework.
 
 | Target | Scope | Current location/status |
 |---|---|---|
@@ -41,7 +41,7 @@ This directory records how concrete protocol instances and runtime behavior are 
 ## Boundary
 
 - Protocol input snapshots belong under `examples/`.
-- Protocol-specific validation plans, matrices, reports, extracted inventories, and schema/grammar analysis belong here. The [NAS inventory](nas/inventory/README.md) links the [54 archived worksheets](../engineering/archive/nas-workbook/README.md). The [grammar evidence](nas/grammar/README.md) remains separate.
+- Use the location in the target row above for validation plans, matrices, reports, inventories and schema analysis. NAS and NEWNAS stay here. PFCP and NGAP use their respective engineering profile directories. Runtime evidence goes under engineering/validation/runtime. The [NAS inventory](nas/inventory/README.md) links the [54 archived worksheets](../engineering/archive/nas-workbook/README.md). The [grammar evidence](nas/grammar/README.md) remains separate.
 - [Semantic Contracts](../design/schema/semantic-contracts.md) owns constructor behavior. The [matrix](../design/generic-codec/grammar-coverage.md#support) records coverage.
 - Mathematical proof goals and formal proof evidence belong under `docs/verification/formal/`. Protocol-specific NAS inventories and grammar mapping are validation inputs under `docs/validation/nas/`.
 
