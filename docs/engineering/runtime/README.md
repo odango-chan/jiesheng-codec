@@ -1,6 +1,8 @@
 # Runtime design and validation
 
-[Rust runtime](rust-runtime.md) · [language and assurance](../language/language-implementation-proof.md) · [design alternatives](../decisions/runtime-studies.md) · [open review #44](https://github.com/odango-chan/jiesheng-codec/pull/44)
+[Rust runtime](rust-runtime.md) · [language and assurance](../language/language-implementation-proof.md) · [design alternatives](../decisions/runtime-studies.md) · [integrated proposal #44](https://github.com/odango-chan/jiesheng-codec/pull/44)
+
+[Constructor responsibilities and acceptance cases](rust-runtime.md#constructor-review) · [Proposed view scope](rust-runtime.md#view-scope) · [Verification plan](../verification/formal-verification.md#constructor-proof)
 
 ## Runtime Validation
 

@@ -100,6 +100,7 @@ Rust design is a source of proof obligations: every representation and operation
 
 | Rust design decision | Required mathematical claim | Counterexample to exclude |
 |---|---|---|
+| [C1–C11 responsibility](../runtime/rust-runtime.md#constructor-review) | [Per-use simulation](../verification/formal-verification.md#constructor-proof) at each decision, charge and return | Shared child loses its caller or a removed form acquires a debit |
 | BitPos / checked cursor | Cursor stays within current Region | Read beyond child end |
 | Half-open Region | Child is contained in parent | Child end exceeds parent end |
 | Presence enum | Absent differs from Present(default) | false collapsed into absent |
@@ -115,7 +116,7 @@ Rust design is a source of proof obligations: every representation and operation
 | [Freeze review](../runtime/rust-runtime.md#freeze-review) | [A0–A8](../verification/formal-verification.md#freeze-proof) binds each layer to its evidence | A physical check reads filtered values or an excluded path executes |
 | [Public API](../runtime/rust-runtime.md#public-api) | [Request and delivery](../verification/formal-verification.md#public-api-proof) check X and H separately | Treating explicit zero as absent, or reporting failed delivery as a wire error |
 | [Formats](../runtime/rust-runtime.md#format-contract) | [Cross-view obligations](../verification/formal-verification.md#format-proof) check both orders, disclosure and version selection | A misplaced label despite identical bits, or disclosure through a parent or size threshold |
-| [Single document](../runtime/rust-runtime.md#single-view) | [Projection equivalence](../verification/formal-verification.md#single-view-proof) | An early discard changes a late check or an output prefix escapes before root commit |
+| [Deferred single document](../runtime/rust-runtime.md#single-view) | [Projection equivalence](../verification/formal-verification.md#single-view-proof) | An early discard changes a late check or an output prefix escapes before root commit |
 | [Last use](../runtime/rust-runtime.md#last-reader) | [Safe reuse](../verification/formal-verification.md#last-reader-proof) | A late operand, ancestor undo or disclosure decision still needs a released slot |
 | [Retiring dump records](../runtime/rust-runtime.md#dump-release) | [Closure and alignment](../verification/formal-verification.md#dump-release-proof) | A late bit, index or width changes an earlier row after rollback |
 | [Python binding](../repository/repository-architecture.md#python-rust-binding) | [A8 checks](../verification/formal-verification.md#binding-proof) connect the installed class, declaration, request and delivery | The stub names one revision and the runtime loads another, or a default getter loses presence |

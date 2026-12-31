@@ -160,6 +160,16 @@ Static fixture checks only. Runtime, installed-package and two-run proofs remain
 | A7-COMMON-005 · A8-COMMON-004 · A8-COMMON-005 | Compare 3 capture requests × 5 views at document limits. Check core invariance, approved disclosure and retry without parsing. / 对比 3 种采集请求 × 5 种视图在文档限额处的结果。核对核心不变、获准披露及无重解析的重试。 |
 | A8-COMMON-003 · A8-COMMON-004 | Verify the installed module, generated class, stubs and descriptor revision. A same-name class with an incompatible binding must fail. / 核对已安装模块、生成类、存根及描述符修订。同名但绑定不相容的类须失败。 |
 
+<a id="constructor-cases"></a>
+## Runtime responsibilities · #9 and #43
+
+**PROPOSED · NOT_IMPLEMENTED · TO PROVE.** [Operation and witness for each C1–C11 use](../../runtime/rust-runtime.md#constructor-review) · [Proof method](../formal-verification.md#constructor-proof) · [A3 dependencies by source ID](../../architecture/grammar-coverage.md#support). These tests refine the claims below. Their status and legacy scope are unchanged.
+
+- **A5-COMMON-001 through 006 and A7-COMMON-008.** Keep the source path and rejected stage for a failed Load. Run A-F3 in both declaration orders and test an unresolved required dependency in an unselected but reachable arm. Reject before replacing the current generation.
+- **A6-COMMON-001 through 009.** Join each source ID, incoming edge and operation to its IR use, emitted action or justified elimination. Drop the use identity at a shared call, double-charge C5 or charge a removed C7. Compare source provenance and first refusal even when final bytes agree.
+- **A7-COMMON-001 through 011.** Compare the two independent packet directions, R1–R3, C8 scope restoration and the C9/C10 extent controls. Retain per-call marks on concurrent generations. For #31 attach exact crate, symbol, build, target, assumptions, method and observed trace to the applicable claim once available. Proposed operation names carry no source-refinement evidence.
+- **A8-COMMON-001 through 005.** Use the [public cases](#public-api-cases) and [format cases](#format-cases) on each supported installation. Test the [initial view scope](../../runtime/rust-runtime.md#view-scope) separately from the deferred single-document alternative. Detect a stale permission, an unrequested version substitution and any forced change of snapshot type.
+
 <a id="freeze-cases"></a>
 ## Architecture review · 总体架构评审 · #44
 
