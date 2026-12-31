@@ -5193,3 +5193,135 @@ fn c6_marker_rejects_parent_and_bad_marker_shapes_at_load() {
         assert_eq!(error.code, expected);
     }
 }
+
+fn end_repeated_source() -> &'static str {
+    r#"syntax = "proto3";
+package pre;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pre.EndCase" };
+message EndCase {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 values = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    END: true MAX_PHYSICAL: 3
+  }];
+}
+"#
+}
+
+#[test]
+fn c6_end_termination_consumes_exact_region_with_positive_progress() {
+    let (bytes, plan) = authoring_plan(end_repeated_source());
+    let message = plan.contract.message("pre.EndCase").unwrap();
+    let values = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x11, 0x22, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::Repeated {
+            field: values,
+            items: vec![
+                Value::uint(8, 0x11).unwrap(),
+                Value::uint(8, 0x22).unwrap(),
+                Value::uint(8, 0x33).unwrap()
+            ]
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 32);
+    assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 3);
+
+    let decoded = decode_plan(&plan, &[], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(0));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::Repeated {
+            field: values,
+            items: Vec::new()
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 5);
+
+    let error = decode_plan(&plan, &[0x11, 0x22, 0x33, 0x44], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 31);
+    assert_eq!(error.budget.usage().get(Dimension::RepeatInstances), 3);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![
+                Value::uint(8, 0x11).unwrap(),
+                Value::uint(8, 0x22).unwrap(),
+                Value::uint(8, 0x33).unwrap(),
+            ],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x11, 0x22, 0x33]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 32);
+    assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 3);
+
+    let mut empty = EncodeInput::new();
+    empty.insert(values, Value::repeated(values, Vec::new()));
+    let encoded = encode_plan(&plan, &empty, limits).unwrap();
+    assert!(encoded.bytes.is_empty());
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 5);
+
+    let mut excess = EncodeInput::new();
+    excess.insert(
+        values,
+        Value::repeated(
+            values,
+            (0..4).map(|value| Value::uint(8, value).unwrap()).collect(),
+        ),
+    );
+    let error = encode_plan(&plan, &excess, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+}
+
+#[test]
+fn c6_end_termination_rejects_bad_shapes_at_load() {
+    let base = end_repeated_source();
+    let cases = [
+        (
+            base.replace("END: true", "END: false"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(" END: true MAX_PHYSICAL: 3", " END: true"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "  }];\n}\n",
+                "  }];\n  uint32 tail = 2 [(codec.BITS) = 8];\n}\n",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}

@@ -3769,6 +3769,7 @@ fn lower_repeated_scalar(
     let mut marker_width_bits = None;
     let mut marker_value = None;
     let mut marker_parent = None;
+    let mut end = None;
     let mut max_physical = None;
     for option in &source.options.decoded {
         match option_suffix(&option.extension) {
@@ -3912,6 +3913,18 @@ fn lower_repeated_scalar(
                                 }
                             }
                         }
+                        "END" => match field.value {
+                            DecodedValue::Bool(value) => end = Some(value),
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.SEQUENCE_OF.END", contract_field.full_name),
+                                ));
+                            }
+                        },
                         "MAX_PHYSICAL" => match field.value {
                             DecodedValue::Uint64(value) => max_physical = Some(value),
                             _ => {
@@ -3968,17 +3981,18 @@ fn lower_repeated_scalar(
             contract_field.full_name.clone(),
         )
     })?;
-    let termination = match (count_prefix_bits, marker_width_bits, marker_value) {
-        (Some(prefix_bits), None, None) if (1..=64).contains(&prefix_bits) => {
+    let termination = match (count_prefix_bits, marker_width_bits, marker_value, end) {
+        (Some(prefix_bits), None, None, None) if (1..=64).contains(&prefix_bits) => {
             RepeatTermination::CountPrefix { prefix_bits }
         }
-        (None, Some(width_bits), Some(value))
+        (None, Some(width_bits), Some(value), None)
             if (1..=64).contains(&width_bits)
                 && marker_parent != Some(true)
                 && (width_bits == 64 || value < (1u64 << width_bits)) =>
         {
             RepeatTermination::Marker { width_bits, value }
         }
+        (None, None, None, Some(true)) => RepeatTermination::End,
         _ => {
             return Err(plan_error(
                 artifact,
@@ -4209,6 +4223,17 @@ fn lower_sequence(
                     Phase::Lower,
                     Code::InvalidSource,
                     contract_message.full_name.clone(),
+                ));
+            }
+            if repeated.termination == RepeatTermination::End
+                && field_index.checked_add(1) != Some(contract_message.fields.len())
+            {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
                 ));
             }
             children.push(CheckedNode::RepeatedScalar(repeated));

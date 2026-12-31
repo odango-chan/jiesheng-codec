@@ -578,6 +578,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             match spec.termination {
                 RepeatTermination::CountPrefix { prefix_bits } => body.checked_add(prefix_bits),
                 RepeatTermination::Marker { width_bits, .. } => body.checked_add(width_bits),
+                RepeatTermination::End => Some(body),
             }
         }
         PlanNode::Sequence { children, .. } => {
@@ -1418,6 +1419,45 @@ fn decode_node<'p, 'root>(
                     })?;
                     items.push(value);
                 },
+                RepeatTermination::End => {
+                    while call.cursor_pos().0 < frame.region().end().0 {
+                        if u64::try_from(items.len()).unwrap_or(u64::MAX) >= spec.max_physical {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidCount,
+                                Some(call.cursor_pos()),
+                            ));
+                        }
+                        let item_site = named_site(plan, &spec.name, next_event(event));
+                        if let Err(diagnostic) = call.charge_repeat_step(item_site) {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                        let item_start = call.cursor_pos();
+                        let scalar = Scalar {
+                            width: spec.element.width,
+                            bytes: spec.element.byte_order,
+                            bits: spec.element.bit_order,
+                        };
+                        let raw = match call.read_scalar(frame, item_site, scalar) {
+                            Ok(raw) => raw,
+                            Err(diagnostic) => {
+                                let budget = call.budget();
+                                return Err(exec_error(&diagnostic, budget));
+                            }
+                        };
+                        let value = value_from_raw(&spec.element, raw).ok_or_else(|| {
+                            fail(
+                                call,
+                                &item_site,
+                                Code::InvalidStructuredValue,
+                                Some(item_start),
+                            )
+                        })?;
+                        items.push(value);
+                    }
+                }
             }
             fields.insert(
                 spec.field,
@@ -2895,6 +2935,7 @@ fn encode_node<'p, 'root>(
                         }
                     };
                 }
+                RepeatTermination::End => {}
                 RepeatTermination::Marker { width_bits, value } => {
                     for index in 0..=items.len() {
                         let window_site = named_site(plan, &spec.name, next_event(event));
