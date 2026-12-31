@@ -1,28 +1,40 @@
 name: Rust foundation
 on:
   pull_request:
+    branches: [dev, main]
+  push:
     branches: [dev]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  resolve:
+  core:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     container: python:3.14.11-bookworm@sha256:e49d39abd1c4bea92dcd5ef3fc2d7af4428bddae392507ab0e9fcca47dbe50d4
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Fingerprint authored cases
-        run: find tests/vectors -name case.json -type f -print0 | sort -z | xargs -0 sha256sum
-      - name: Resolve tool environment
-        shell: bash
+      - name: Record candidate and inputs
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 https://github.com/astral-sh/uv/releases/download/0.10.9/uv-x86_64-unknown-linux-gnu.tar.gz -o "$RUNNER_TEMP/uv.tar.gz"
-          echo "20d79708222611fa540b5c9ed84f352bcd3937740e51aacc0f8b15b271c57594  $RUNNER_TEMP/uv.tar.gz" | sha256sum -c -
-          tar xzf "$RUNNER_TEMP/uv.tar.gz" -C "$RUNNER_TEMP"
-          "$RUNNER_TEMP/uv-x86_64-unknown-linux-gnu/uv" lock --no-progress
-          echo BEGIN_UV_LOCK
-          cat uv.lock
-          echo END_UV_LOCK
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "head=$PR_HEAD base=$PR_BASE candidate=$GITHUB_SHA"
+          git log -1 --format='tree=%T parents=%P'
+          uname -a
+          cat /etc/os-release
+          lscpu
+          sha256sum Cargo.* *.toml uv.lock noxfile.py tools/rust_ci.sh tests/vectors/SHA256SUMS "$GITHUB_WORKSPACE/.github/workflows/rust-check.yml"
+          cat tests/vectors/SHA256SUMS
+      - name: Verify locked tools and run the Rust session
+        run: bash tools/rust_ci.sh
+      - name: Check for drift
+        run: test -z "$(git status --porcelain --untracked-files=all)"
