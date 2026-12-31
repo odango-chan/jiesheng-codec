@@ -1,5 +1,5 @@
 """A4 checks against the generated NAS declaration. No runtime or sample replay."""
-from collections import Counter, defaultdict
+from collections import Counter
 from functools import cache
 
 
@@ -145,7 +145,9 @@ def aa(a, pairs):
     pair = a.rules[rid].consistency.sequence_pairing
     assert (pair.list_field.message, pair.list_field.field, pair.discriminator_field) == (
         "ca.protocol.nas.v1.ServiceLevelAaContainer", "parameters", "parameter_type")
-    assert pair.adjacent and not pair.one_to_one
+    # Explicit profile binding, not a generic default for a false boolean.
+    check = {"R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING": ("FollowedBy", "wire", "send")}[rid]
+    assert check[0] == "FollowedBy" and pair.adjacent and not pair.one_to_one
     assert list(pair.first_values) == [64] and list(pair.second_values) == [112]
     width = a.rules[a.fact("ServiceLevelAaParameter", "length").length_width_rule_id].length_width
     widths = {c.when_value: c.width for c in width.cases}
@@ -381,6 +383,7 @@ def restricted(a, pairs):
                     if code == "Unsupported":
                         assert execute(p, op, bytes.fromhex(raw+"fe01"), dict(fields, value=object()), b) == expected
                     tests += 1
+    assert tests == 118
     assert execute(QOS[0], "encode", None, {"type": 256}, 4)[0] == "Invalid"
     print("Restricted: 3 Full exclusions per direction, 8 site/operation cuts, 48 load negatives,",
           tests, "prefix observations plus suffix and invalid-tag controls")

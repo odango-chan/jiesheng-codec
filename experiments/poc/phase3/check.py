@@ -209,6 +209,79 @@ def verify_nas(files, rules, opt):
     print("LV structural limits checked; no protocol domain inference")
 
 
+def newnas_reverse(file, fields, opt):
+    # Independent v0.5 tables 1–4. Binding by direction matters for IEI 0x10.
+    types = {m.name: m for m in file.message_type}
+    header = ("extended_protocol_discriminator", "security_header_octet", "message_type", "message_id")
+    expected = {
+        "NewNasUlCooperation": header + ("ue_capability", "os_type", "ap_container"),
+        "NewNasDlCooperation": header + ("network_capability", "ap_container"),
+        "NewNasUeCapability": ("value",), "NewNasNetworkCapability": ("value",),
+        "NewNasOsTypeIndication": ("value",), "NewNasApContainer": ("entries",),
+        "NewNasApContainerEntry": ("entry_type", "entry_length", "intent", "dialog", "service", "error"),
+        "NewNasApContainerEntryBody": ("pti", "payload_id", "flags", "fragment_offset", "payload"),
+    }
+    assert types.keys() == expected.keys()
+    for owner, keys in expected.items():
+        assert [f.name for f in types[owner].field] == list(keys)
+        for i, leaf in enumerate(keys, 1):
+            assert fields[owner+"."+leaf].encoding_order == i
+    for suffix, positions in [("Entry", [1, 3]), ("EntryBody", [1, 2, 4, 5])]:
+        owner = "NewNasApContainer"+suffix
+        assert [fields[owner+"."+leaf].bit_octet for leaf in expected[owner][:len(positions)]] == positions
+
+    for direction, slots in {
+            "Ul": [("UeCapability", 16, 255), ("OsTypeIndication", 24, 1), ("ApContainer", 113, None)],
+            "Dl": [("NetworkCapability", 16, 255), ("ApContainer", 113, None)]}.items():
+        owner = "NewNas"+direction+"Cooperation"
+        directory = {}
+        for f, (target, tag, hi) in zip(types[owner].field[4:], slots, strict=True):
+            use = fields[owner+"."+f.name]
+            assert f.type_name == "."+file.package+".NewNas"+target
+            assert use.iei == tag and use.iei_width_bits == 8
+            assert use.repetition == opt.NAS_IE_REPETITION_NOT_REPEATED
+            directory[tag] = use.encoding_order
+            if hi is None:
+                continue
+            assert (use.format, use.length_indicator) == (opt.NAS_IE_FORMAT_TLV, 1)
+            name = "NewNas"+target
+            ie = types[name].options.Extensions[opt.nas_ie]
+            value = fields[name+".value"]
+            layers = [use, ie, value]
+            assert [(x.value_min_octets, x.value_max_octets) for x in layers] == [(1, 1)]*3
+            assert value.bit_width == 8 and types[name].field[0].type == types[name].field[0].TYPE_BYTES
+            # SourceContract witness only: retain opaque bytes, replace the fixed
+            # V bit slice with the extent from this TLV. No edits to v6 options.
+            lost = set()
+            for n in range(257):
+                protocol = 1 <= n <= hi
+                snapshot = all(x.value_min_octets <= n <= x.value_max_octets for x in layers)
+                if protocol != snapshot:
+                    lost.add(n)
+                if not protocol:
+                    continue
+                body = bytes(range(n))
+                wire = bytes((tag, n))+body+b"\\xff"
+                end = 2+wire[1]
+                assert wire[2:end] == body and wire[end:] == b"\\xff"
+                assert len(wire[2:end-1]) < wire[1]
+            assert lost == set(range(2, hi+1))
+        # §3.4: an occurrence directory alone does not settle receiver policy.
+        def disposition(tags):
+            if len(tags) != len(set(tags)):
+                return "DUPLICATE"
+            if any(t not in directory for t in tags) or tags != sorted(tags, key=directory.get):
+                return "UNRESOLVED"
+            return "ORDERED"
+
+        for tag in directory:
+            assert disposition([tag, tag]) == "DUPLICATE"
+        assert disposition([0x7f]) == "UNRESOLVED"
+        if direction == "Ul":
+            assert disposition([16, 24]) == "ORDERED" and disposition([24, 16]) == "UNRESOLVED"
+    print("NewNAS v0.5: 28 field coordinates, five duplicate controls, 2 x 254 capability lengths missing in v6")
+
+
 def verify_new(files, rules, opt):
     file = files["nas_newnas.proto"]
     assert "nas_5gsm_common.proto" in file.dependency
@@ -227,6 +300,7 @@ def verify_new(files, rules, opt):
     fields = {m.name + "." + f.name: f.options.Extensions[opt.nas]
               for m in file.message_type for f in m.field}
     assert len(fields) == 28 and all(m.format for m in fields.values())
+    newnas_reverse(file, fields, opt)
     assert fields["NewNasApContainer.entries"].repetition == opt.NAS_IE_REPETITION_REPEATED_REQUIRED
     for name in ("UeCapability", "OsTypeIndication", "NetworkCapability"):
         value = fields["NewNas" + name + ".value"]
@@ -263,10 +337,6 @@ def verify_new(files, rules, opt):
                   "security_header_octet", "message_type", "message_id")]
         assert [x.bit_width for x in prefix] == [8] * 4
         assert [(x.value_min, x.value_max) for x in prefix] == [(126, 126), (0, 0), (code, code), (0, 255)]
-        short = [("ue_capability", 16), ("os_type", 24)] if code == 225 else [("network_capability", 16)]
-        for name, tag in short:
-            x = fields[owner+"."+name]
-            assert (x.iei, x.format, x.length_indicator) == (tag, opt.NAS_IE_FORMAT_TLV, 1)
         ap = fields[owner + ".ap_container"]
         assert (ap.iei, ap.format, ap.length_indicator) == (
             0x71, opt.NAS_IE_FORMAT_TLV_E, opt.NAS_LENGTH_INDICATOR_TWO_OCTETS)
@@ -316,7 +386,15 @@ def verify_new(files, rules, opt):
     assert len(missing) == 765 and 0x0102 in missing and 0x1001 not in classified
     for k in missing:
         assert project(11, [(k, 7)]) is None
-        assert int.from_bytes(bytes([k >> 8, k & 255]), "big") == k
+        # Retain the low byte even when dispatch uses only the class.
+        raw = k.to_bytes(2, "big")
+        assert classes[raw[0]] == classified[k] and raw[1] != 0
+        assert int.from_bytes(raw, "big") == k
+    import nas_newnas_pb2 as pb
+    for k in (0x0102, 0x02ff, 0x0301):
+        obj = pb.NewNasApContainerEntry(entry_type=k)
+        restored = type(obj).FromString(obj.SerializeToString())
+        assert restored.entry_type == k and k not in selector
     assert len(classified) == 769 and len(selector) == 4
     print("v0.5 class projection: 4 exact v6 bindings, 765 nonzero low-byte cases outside exact arms")
     print("v6 AP structural projections: 4 arms, empty payload and successor, exact end, short, tail, sibling, capacity")
