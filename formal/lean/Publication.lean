@@ -21,7 +21,7 @@ theorem check_append (known : List Fact) (left right : List Rule) :
   | nil => simp [check,outputs]
   | cons x xs ih =>
     simp only [List.cons_append,check,Bool.and_eq_true,ih,outputs,List.map_cons,
-      List.reverse_cons,List.append_assoc,List.singleton_append,and_assoc]
+      List.reverse_cons,List.append_assoc,List.nil_append,and_assoc]
 
 theorem ordered_exact (known : List Fact) (xs : List Rule) :
     check known xs = true ↔ Ordered known xs := by

@@ -6,8 +6,12 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder", "Root", "Partitions", "Lookahead", "Scalars", "Matches", "Project", "Pairs", "RoundTrip", "Publication", "Evidence", "Visits", "Witnesses", "Separation"]
-REQUIRED = {"Separation.independent", "Separation.c10", "Separation.external_witness", "Separation.boundary_witness",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder", "Root", "Partitions", "Lookahead", "Scalars", "Matches", "Project", "Pairs", "RoundTrip", "Publication", "Evidence", "Visits", "Witnesses", "Separation", "Conditional", "Derivation", "Downward", "Exits"]
+REQUIRED = {"Exits.entry_denial", "Exits.pass", "Exits.ordered", "Exits.failed_exit",
+            "Downward.lifted_index", "Downward.subtree_error", "Downward.scaled", "Downward.inactive",
+            "Derivation.erase_extent", "Derivation.measure_agrees", "Derivation.mismatch", "Derivation.derivation_controls",
+            "Conditional.actual_send", "Conditional.actual_receive", "Conditional.guarded_bounds", "Conditional.step_bound", "Conditional.lifted",
+            "Separation.independent", "Separation.c10", "Separation.external_witness", "Separation.boundary_witness",
             "Witnesses.forbidden", "Witnesses.later", "Witnesses.witness_order",
             "Visits.before_test", "Visits.first_excess",
             "Evidence.incompatible_actions", "Evidence.prior_instance", "Evidence.evidence_controls",
