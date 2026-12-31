@@ -20,10 +20,12 @@
 | 既有验收标准 | 状态及责任方 |
 |---|---|
 | 线缆项双向覆盖 | 部分完成。[NAS](nas/nas-schema-mapping.zh-CN.md#nas-acceptance) 和 [NEWNAS](newnas/newnas-schema-mapping.zh-CN.md#a4-acceptance) 评审方负责剩余独立要求与受限范围确认。 |
-| 选项保留或拒绝 | 两套固定输入已用 Python 复现。编译评审仍须验证选定解析器及失败路径。 |
+| 选项保留或拒绝 | 两套固定输入的选项核对及 [Python 原子拒绝](nas/nas-schema-mapping.zh-CN.md#atomic-snapshot)通过。生产解析器另验。 |
 | 来源、IR 和计划见证 | [NAS](nas/nas-schema-mapping.zh-CN.md#guarded-review) 和 [NEWNAS](newnas/newnas-schema-mapping.zh-CN.md#guarded-review) 已核对声明 IR、守卫、结构计费和选定组合。完整可执行计划及全路径资源保持待证。 |
 | 未决事项与证据责任方 | 协议方裁决冲突。委托和集成方补值域向量、对端抓包及重组证据。详见两份 A4 评审。 |
 | 矩阵、缺口与来源 | 保留所链映射、[输入摘要](../../experiments/poc/phase3/pins.json)和每次运行的来源及计划工件。剩余遗漏按覆盖项跟进。 |
+
+**本次退出评审。** [IPHC 与 ECS](nas/nas-schema-mapping.zh-CN.md#tail-acceptance) 已按收发方向分开裁决。#7 保持开放。完整准入与执行证据、受限协议范围确认及互通证据仍缺。
 
 ## 职责边界
 

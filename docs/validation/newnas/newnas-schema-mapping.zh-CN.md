@@ -88,7 +88,7 @@ libprotoc 35.1 / protobuf 7.37.1 下描述符 SHA-256 为 `29131f6a117f0821343d1
 
 **受限范围已评审，完整验收待定。** 见[统一评审索引](../README.zh-CN.md#phase3-review)。原 v6 长度限制和四个精确键保留作负控。RC1 使用[候选声明](#candidate-v05)修订后的能力长度及类别选择。两者都改变准入域，归为源缺陷修订。
 
-`phase3-NEWNAS` 工件提供 schema.pb 和 source-spans.json。[原始字节核对](../../../experiments/poc/phase3/source_spans.py)定位 38 个宿主上的 38 处选项及 496 个有序规则区间。八条为 NEWNAS 专属，其余 488 条保留为导入清单。使用 v6 描述符在独立进程执行[同一组 11 项选项区间负控](../nas/nas-schema-mapping.zh-CN.md#phase3-witness)。扩展号相同不能据此加载 v8 元数据。
+`phase3-NEWNAS` 工件提供 schema.pb 和 source-spans.json。[原始字节核对](../../../experiments/poc/phase3/source_spans.py)定位 38 个宿主上的 38 处选项及 496 个有序规则区间。八条为 NEWNAS 专属，其余 488 条保留为导入清单。使用 v6 描述符在独立进程执行[同一组 11 项选项区间负控](../nas/nas-schema-mapping.zh-CN.md#phase3-witness)。扩展号相同不能据此加载 v8 元数据。 另在 v6 进程单独执行[完整输入失败检查](../nas/nas-schema-mapping.zh-CN.md#atomic-snapshot)。首次加载和替换各拒绝七个反例，保留旧结果。
 
 plan-witness.json 中的[局部计划见证](../../../experiments/poc/phase3/plan_witness.py)从 14 个原始字段键关联到两个 AP 使用位置下的 15 个索引槽位。Entry 类型同时提供原始标量和选择器绑定，只消费一次字节。摘要与 `newnas-rc1` 中的 candidate.pb 对照。槽位数量只计本次投影。
 
