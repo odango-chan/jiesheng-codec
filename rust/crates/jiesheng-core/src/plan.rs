@@ -2467,11 +2467,6 @@ fn lower_table_choice(
             format!("{}.CHOICE.TABLE[{table_name}]", oneof.name),
         ));
     };
-    let full_mask = if table.width == 64 {
-        u64::MAX
-    } else {
-        (1u64 << table.width) - 1
-    };
     let (selector, selector_name, selector_width, prefix_bits) = if let Some(prefix) = prefix_bits {
         if key_reference.is_some()
             || prefix == 0
@@ -2479,7 +2474,6 @@ fn lower_table_choice(
             || prefix != table.width
             || table.rows.iter().any(|row| {
                 row.priority.is_some()
-                    || (!row.otherwise && row.mask != Some(full_mask))
                     || (row.member.is_some() && row.skip)
                     || (row.member.is_none() && !row.skip && row.frame_prefix_bits.is_some())
             })

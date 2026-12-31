@@ -4630,13 +4630,6 @@ fn c4_prefixed_table_rejects_unsupported_shapes_at_load() {
         (
             base.replace(
                 "ROW: { ID: \"b\" KEY: 7 MEMBER: 3 }",
-                "ROW: { ID: \"b\" KEY: 7 MASK: 7 MEMBER: 3 }",
-            ),
-            Code::UnsupportedRequiredConstruct,
-        ),
-        (
-            base.replace(
-                "ROW: { ID: \"b\" KEY: 7 MEMBER: 3 }",
                 "ROW: { ID: \"b\" KEY: 7 PRIORITY: 1 MEMBER: 3 }",
             ),
             Code::UnsupportedRequiredConstruct,
@@ -6723,4 +6716,72 @@ fn c6_allow_empty_is_a_no_op_for_positive_width_scalar_elements() {
         assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 40);
         assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 2);
     }
+}
+
+fn prefix_masked_table_source() -> &'static str {
+    r#"syntax = "proto3";
+package ppm;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".ppm.MaskedPrefix"
+  SET: {
+    NAME: "masked" WIDTH: 8
+    ROW: { ID: "a" KEY: 3 MASK: 7 MEMBER: 2 }
+    ROW: { ID: "b" KEY: 4 MASK: 7 MEMBER: 3 }
+  }
+};
+message MaskedPrefix {
+  option (codec.SEQUENCE) = true;
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "masked" PREFIX_BITS: 8 };
+    uint32 a = 2 [(codec.BITS) = 8];
+    uint32 b = 3 [(codec.BITS) = 8];
+  }
+}
+"#
+}
+
+#[test]
+fn c4_prefix_table_masked_rows_select_unique_domains_and_encode_canonically() {
+    let (bytes, plan) = authoring_plan(prefix_masked_table_source());
+    let message = plan.contract.message("ppm.MaskedPrefix").unwrap();
+    let (a, b) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x0B, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::uint(8, 0x42).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 23);
+
+    let decoded = decode_plan(&plan, &[0x14, 0x42], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::uint(8, 0x42).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 24);
+
+    let error = decode_plan(&plan, &[0x05, 0x42], limits).unwrap_err();
+    assert_eq!(error.code, Code::UnknownWireDiscriminator);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+
+    let mut first = EncodeInput::new();
+    first.insert(a, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &first, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 24);
+
+    let mut second = EncodeInput::new();
+    second.insert(b, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &second, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x04, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 25);
 }
