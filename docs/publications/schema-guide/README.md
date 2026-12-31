@@ -88,7 +88,7 @@ python docs/publications/schema-guide/scripts/build_overview.py
 
 ### GitHub Actions
 
-[`.github/workflows/schema-guide.yml`](../../.github/workflows/schema-guide.yml) runs on publication-branch pushes and Draft PRs to `dev`. The final clean build run is recorded in this README and the PR. It:
+[`.github/workflows/schema-guide.yml`](../../../.github/workflows/schema-guide.yml) runs on publication-branch pushes and Draft PRs to `dev`. The final clean build run is recorded in this README and the PR. It:
 
 1. verifies the snippet manifest and replays all Python/helper transcripts;
 2. builds both XeLaTeX PDFs from the pinned theme;
