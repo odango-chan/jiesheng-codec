@@ -156,6 +156,39 @@
 
 **A3-COMMON-013 · T7 (PARTIAL).** [RoundTrip](../../../../formal/lean/RoundTrip.lean) derives both cycles from independent directional existence, domain closure and conservation of the same observation. `canonical` requires a canonical writer. `product_ok` preserves two certified cuts. `wire_counterexample` has two spellings with one retained meaning. NAS MessageRoundTripProof and TwoFieldRoundTripProof use fixed octet shapes, so their inverses cannot supply general compatibility. Constructor-specific instantiation, normalization and successful root compatibility remain open. All additions await review. [Prior failure](https://github.com/odango-chan/jiesheng-codec/actions/runs/52973207111) involved an inaccessible trace binder and opposing list rewrites.
 
+**A3-COMMON-007/014 · prior facts (PARTIAL).** [Publication](../../../../formal/lean/Publication.lean) derives event ranks and acyclicity from checked producers. [Evidence](../../../../formal/lean/Evidence.lean) proves decision stability under completion of pending facts and branch join. See `guard_read_before`, `acyclic`, `incompatible_actions` and `prior_instance`. The schedule and path identities must still be derived.
+
+**A3-COMMON-017 · charged visits (PARTIAL).** [Visits](../../../../formal/lean/Visits.lean) models one atomic predicate fee per reached item. [Witnesses](../../../../formal/lean/Witnesses.lean) preserves the first path of each forbidden component and orders diagnostics by traversal. See `before_test`, `first_excess` and `witness_order`. Multi-event predicates and extraction remain open.
+
+**A3-COMMON-018 · restricted interface (PARTIAL).** [Separation](../../../../formal/lean/Separation.lean) fixes all local operations while varying the response environment. `independent` and `c10` use structural induction and two actual staged observations of byte 02. The other constructor distinctions and correspondence with all admitted continuations remain open. IR-P6 is conditional and outside the freeze gate. Independent review pending for these additions. [Earlier failure](https://github.com/odango-chan/jiesheng-codec/actions/runs/52973429621) involved type inference, list rewriting and Boolean counting.
+
+### Lean entry points
+
+One navigation anchor per parent. Each anchor is a subresult. The [original rows](#assurance-map) still control dependencies, attached cases and scope. The #28 and M–U1 table contributes 157 keys and 180 A2/A3 assignments. These counts exclude the other source indexes and measure routing only. A partial result keeps its parent open until full review.
+
+- `A2-COMMON-001` · PARTIAL · `OptionGroups.meaning_exact`
+- `A2-COMMON-002` · PARTIAL · `Spellings.explicit_witness`
+- `A2-COMMON-003` · PARTIAL · `Lexical.lookup_exact`
+- `A2-COMMON-004` · PARTIAL · `Expansion.program_exact`
+- `A3-COMMON-001` · PARTIAL · `Root.root_safe`
+- `A3-COMMON-002` · PARTIAL · `Scalars.coverage`
+- `A3-COMMON-003` · PARTIAL · `Masks.ownership`
+- `A3-COMMON-004` · PARTIAL · `Sequences.scope_ok`
+- `A3-COMMON-005` · PARTIAL · `Forward.singleton`
+- `A3-COMMON-006` · PARTIAL · `Scheduled.commit_requires_assertions`
+- `A3-COMMON-007` · PARTIAL · `Project.no_child`
+- `A3-COMMON-008` · PARTIAL · `Counted.walk_exact`
+- `A3-COMMON-009` · PARTIAL · `Projection.original_index`
+- `A3-COMMON-010` · PARTIAL · `Delegate.success_iff`
+- `A3-COMMON-011` · PARTIAL · `Sequences.rollback`
+- `A3-COMMON-012` · PARTIAL · `Prefixes.denied_iff`
+- `A3-COMMON-013` · PARTIAL · `RoundTrip.product_ok`
+- `A3-COMMON-014` · PARTIAL · `Causal.schedule_progress`
+- `A3-COMMON-015` · PARTIAL · `Extents.witnessed_maximum`
+- `A3-COMMON-016` · PARTIAL · `Inverse.index_exact`
+- `A3-COMMON-017` · PARTIAL · `Matches.scan_exact`
+- `A3-COMMON-018` · PARTIAL · `Separation.c10`
+
 **Evidence updates.** Use the head and run links on [#55](https://github.com/odango-chan/jiesheng-codec/issues/55) and [#56](https://github.com/odango-chan/jiesheng-codec/pull/56) for additions after the initial replay. At the next paired LaTeX revision cite the same revision, hypotheses, counterexamples, residuals and review status in both editions. Preserve the #38 baseline.
 
 **Reuse boundary.** [NasReuse](../../../../formal/lean/NasReuse.lean) carries source blob IDs from [NAS #152](https://github.com/odango-chan/nas-codec/tree/e87ce8adf53550152b2f3858e69aecd599a373fd/formal/lean). Compare the [inventory](../inventories/LEAN-THEOREM-INVENTORY.md) and [assumptions](../inventories/THEOREM-ASSUMPTION-MATRIX.md). ScopeResolution contributes only single-frame lookup. Reject automatic outward search. Placement contributes checked widths and range ownership. GoBitLoop and GoByteMask use zero-based MSB offsets. `emit_exact` supplies physical bounds for the reused loop. These are mathematical operations on lists, naturals and octets. No Go behavior defines a V1 rule. The old one/two-octet restriction does not justify arbitrary units. No Rust, NAS profile, Editions or delivery claim follows. A missing result here collapses errors to absence and proves no diagnostic order.

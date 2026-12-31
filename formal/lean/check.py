@@ -6,8 +6,13 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder", "Root", "Partitions", "Lookahead", "Scalars", "Matches", "Project", "Pairs", "RoundTrip"]
-REQUIRED = {"RoundTrip.value_cycle", "RoundTrip.wire_cycle", "RoundTrip.product_ok", "RoundTrip.canonical", "RoundTrip.wire_counterexample",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder", "Root", "Partitions", "Lookahead", "Scalars", "Matches", "Project", "Pairs", "RoundTrip", "Publication", "Evidence", "Visits", "Witnesses", "Separation"]
+REQUIRED = {"Separation.independent", "Separation.c10", "Separation.external_witness", "Separation.boundary_witness",
+            "Witnesses.forbidden", "Witnesses.later", "Witnesses.witness_order",
+            "Visits.before_test", "Visits.first_excess",
+            "Evidence.incompatible_actions", "Evidence.prior_instance", "Evidence.evidence_controls",
+            "Publication.acyclic", "Publication.guard_read_before",
+            "RoundTrip.value_cycle", "RoundTrip.wire_cycle", "RoundTrip.product_ok", "RoundTrip.canonical", "RoundTrip.wire_counterexample",
             "Pairs.pairing", "Pairs.first_bad", "Pairs.ordered_controls",
             "Project.no_child", "Project.decode_present", "Project.child_unwind",
             "Matches.scan_exact", "Matches.merge_count", "Matches.first_excess", "Matches.physical_gaps",
@@ -106,7 +111,7 @@ run_cmd do
     print(f"PASS {len(checked)} compiled theorem names including generated proofs")
 
 
-def check_ledger():
+def check_ledger(names):
     ledger = ROOT.parents[1] / "docs/engineering/verification/traceability/TRACEABILITY.md"
     source = ledger.read_text(encoding="utf-8")
     for module in MODULES:
@@ -117,10 +122,23 @@ def check_ledger():
                 for i in range(1, total + 1)}
     if len(rows) != len(expected) or set(rows) != expected:
         raise SystemExit("Missing or duplicate A2/A3 claim")
+    links = re.findall(r"^- `(A[23]-COMMON-\d+)` · (?:PARTIAL|MECHANIZED|REVIEWED|BLOCKED) · `(\w+\.\w+)`$", source, re.M)
+    if len(links) != len(expected) or {row for row, _ in links} != expected:
+        raise SystemExit("Expected one Lean entry point per A2/A3 claim")
+    for claim, theorem in links:
+        if theorem not in names:
+            raise SystemExit(f"{claim} references missing proof {theorem}")
+    history = source.split("### #28 and M", 1)[1].split("## Archive", 1)[0]
+    keys = [row.split("|")[1].strip() for row in history.splitlines()
+            if row.startswith("|") and re.search(r"A[23]-COMMON-\d+", row)]
+    targets = [t for row in history.splitlines() if row.startswith("|")
+               for t in re.findall(r"A[23]-COMMON-\d+", row)]
+    if len(keys) != 157 or len(set(keys)) != 157 or len(targets) != 180 or set(targets) - expected:
+        raise SystemExit("Historical A2/A3 routing changed. Reconcile the source index.")
+    print("PASS 22 proof entry points, 157 historical keys, 180 assignments")
 
 
 def check():
-    check_ledger()
     version = (ROOT / "lean-toolchain").read_text().strip().split(":v")[-1]
     info = subprocess.check_output(["lean", "--version"], text=True)
     print(info, flush=True)
@@ -151,6 +169,7 @@ def check():
             raise SystemExit(f"Failed Lean modules: {failures}")
         if REQUIRED - set(names) or len(set(names)) != len(names):
             raise SystemExit("Missing required or duplicate theorem")
+        check_ledger(names)
         check_environment(temp, env, names)
         audit = Path(temp) / "Audit.lean"
         audit.write_text("".join(f"import {m}\n" for m in MODULES)

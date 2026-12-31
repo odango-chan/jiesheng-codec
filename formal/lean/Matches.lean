@@ -69,7 +69,7 @@ theorem merge_paths (k : Nat) (a b : List P) :
   by_cases h : k ≤ a.length
   · rw [List.take_append_of_le_length h,
         List.take_append_of_le_length (show k ≤ (a.take k).length by simp [h])]
-    simp
+    rw [List.take_take,Nat.min_self]
   · rw [List.take_of_length_le (show a.length ≤ k by omega)]
 
 def merge (k a b : Nat) := if k-a ≤ b then k else a+b

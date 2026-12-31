@@ -129,7 +129,9 @@ theorem signed_spec (c k : Nat) (s : Bool) (r : BoundRule) (x : Int) (n : Nat) :
     split at h
     · rename_i ok
       obtain rfl := Option.some.inj h
-      have fit : SignedRange k x := of_decide_eq_true (Bool.and_eq_true_iff.mp ok).1
+      have fit : SignedRange k x := by
+        unfold SignedRange
+        exact of_decide_eq_true (Bool.and_eq_true_iff.mp ok).1
       obtain ⟨hn,hx⟩ := signed_encode _ _ fit
       rw [hx]
       exact if_pos ⟨hn,ok⟩
@@ -218,7 +220,17 @@ theorem read_spec (o : Order) (f : Field α) (bs : Bytes) (p cap : Nat)
   | none => simp [read,h]
   | some a =>
     obtain ⟨n,r⟩ := a
-    cases e : value f n <;> simp [read,h,e] <;> first | exact and_comm | simp [and_comm,eq_comm]
+    constructor
+    · intro ok
+      cases e : value f n with
+      | none => simp [read,h,e] at ok
+      | some y =>
+        have eq : y = x ∧ r = q := by simpa [read,h,e] using ok
+        obtain ⟨rfl,rfl⟩ := eq
+        exact ⟨n,rfl,e⟩
+    · rintro ⟨m,eq,v⟩
+      obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj eq)
+      simp [read,h,v]
 
 theorem roundtrip {o : Order} {f : Field α} {bs out : Bytes} {p cap q : Nat} {x : α}
     (ok : legal (decl f) = true) (h : send o f bs p cap x = some (out,q)) :

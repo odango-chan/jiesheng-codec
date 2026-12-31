@@ -103,7 +103,28 @@ theorem at_most_one (seen : Bool) (xs : List Bool) :
     one seen xs = true ↔ (if seen then 1 else 0) + (xs.filter id).length ≤ 1 := by
   induction xs generalizing seen with
   | nil => cases seen <;> decide
-  | cons x xs ih => cases seen <;> cases x <;> simp [one,ih] <;> omega
+  | cons x xs ih =>
+    cases x with
+    | false =>
+      have e : (false :: xs).filter id = xs.filter id := by simp
+      rw [e]
+      cases seen <;> exact ih _
+    | true =>
+      have e : (true :: xs).filter id = true :: xs.filter id := by simp
+      rw [e,List.length_cons]
+      cases seen with
+      | false =>
+        change one true xs = true ↔ 0 + ((xs.filter id).length + 1) ≤ 1
+        rw [ih]
+        change 1 + (xs.filter id).length ≤ 1 ↔ _
+        omega
+      | true =>
+        change false = true ↔ 1 + ((xs.filter id).length + 1) ≤ 1
+        constructor
+        · intro h
+          contradiction
+        · intro h
+          omega
 
 theorem ordered_controls :
     scan true 1 2 false [1,2,7,1,2] = none ∧
