@@ -1,0 +1,52 @@
+syntax = "proto3";
+package pfcp.update;
+import "core/options.proto";
+
+// One Update PDR projection. §§5.6.3, 7.5.4.2, 8.2.36, 8.2.54, 8.2.75.
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pfcp.update.Group" RESTRICTED: true
+  SET: {
+    NAME: "updates" WIDTH: 16
+    ROW: { ID: "pdr" KEY: 56 MEMBER: 1 LIMIT: 1 FIRST: true
+           FRAME: { PREFIX_BITS: 16 IGNORE_SUFFIX: true } }
+    ROW: { ID: "urr" KEY: 81 MEMBER: 2 }
+    ROW: { ID: "qer" KEY: 109 MEMBER: 3 }
+    ROW: { ID: "outside" OTHERWISE: true ACTION: UNSUPPORTED }
+  }
+  SET: {
+    NAME: "association" WIDTH: 16
+    ROW: { ID: "remove_all" KEY: 0 ACTION: EMPTY }
+    ROW: { ID: "identifier" OTHERWISE: true MEMBER: 2
+           FRAME: { LENGTH: { REF: "length" } IGNORE_SUFFIX: true } }
+  }
+};
+message Group {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 1 [(codec.BITS) = 16, (codec.INTEGER).UNSIGNED_VALUE = 9];
+  Update update = 2 [(codec.FRAME).PREFIX_BITS = 16];
+}
+message Update {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "require_pdr" TEST_EXPR: {
+    OP: EQ ARG: { MATCH: { PATH: "items[]" TEST: { PRESENT: "pdr" } CAP: 1 } }
+    ARG: { U: 1 }
+  }};
+  repeated Item items = 1 [(codec.SEQUENCE_OF).END = true];
+}
+message Item {
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "updates" PREFIX_BITS: 16 };
+    uint32 pdr = 1 [(codec.BITS) = 16];
+    Association urr = 2;
+    Association qer = 3;
+  }
+}
+message Association {
+  option (codec.SEQUENCE) = true;
+  // Sole owner of L. Presence is required even for zero. No second prefix.
+  optional uint32 length = 1 [(codec.BITS) = 16];
+  oneof payload {
+    option (codec.CHOICE) = { TABLE: "association" KEY: { REF: "length" } };
+    uint32 identifier = 2 [(codec.BITS) = 32];
+  }
+}
