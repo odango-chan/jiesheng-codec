@@ -749,7 +749,16 @@ def main(out):
                       'option (codec.PROFILE) = {VERSION:"RC1" ROOT:".'+f.package+'.'+m.name+'" RESTRICTED:true};\n')
     names = sorted(p.relative_to(pkg).as_posix() for p in pkg.rglob('*.proto'))
     target = compile_set([pkg], names, out, 'python')
-    metrics, isolated = verify(src, read(target), old, new, trace)
+    dst = read(target)
+    metrics, isolated = verify(src, dst, old, new, trace)
+    before = {r.id:r for r in src["nas_rules.proto"].options.Extensions[old.nas_file].rules}
+    after = {r.id:r for r in dst["nas_rules.proto"].options.Extensions[new.MODULE].rules}
+    refs = [(m.name+"."+f.name, value.delegation_rule_id)
+            for file in dst.values() for m in file.message_type for f in m.field
+            for name in PRESENCE if f.options.HasExtension(getattr(new, name))
+            if (value := f.options.Extensions[getattr(new, name)]).delegation_rule_id]
+    ledger = profile_delta.editions.inventory(before, after, refs)
+    write(out/'delegates.json', json.dumps(ledger, indent=2, sort_keys=True)+'\n')
     write(out/'library-only.json', json.dumps(isolated, indent=2)+'\n')
     write(out/'metrics.json', json.dumps(metrics, indent=2)+'\n')
     print('Compiled', len(names), 'files', sha256(target.read_bytes()).hexdigest())

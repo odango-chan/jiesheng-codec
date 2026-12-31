@@ -560,6 +560,10 @@ def delegated():
             continue
         assert r.readiness == getattr(rc, "NAS_RULE_READINESS_" + row["readiness"])
         assert r.delegated.boundary_known == (row["boundary_known"] == "true")
+        if r.id == delta.UNKNOWN6:
+            assert r.delegated.clause == row["delegated_clause"]
+            assert tuple(r.delegated.comprehension_required_iei) == (126, 127)
+            continue
         assert (r.delegated.specification, r.delegated.clause) == (
             delta.editions.PIN.get(r.id, row["delegated_specification"]), row["delegated_clause"]), r.id
     assert sum(row["readiness"] == "INCOMPLETE" for row in rows) == 2

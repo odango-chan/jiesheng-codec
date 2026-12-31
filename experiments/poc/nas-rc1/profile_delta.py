@@ -50,7 +50,9 @@ SEND_ONLY = {
     "R-CPSERVICEREQ-PAYLOAD-CONTAINER-TYPE",  # 120
 }
 DURATION = "R-DELEGATED-TIME_DURATION"
-CHANGED = {*editions.PIN, *SEND_ONLY, *SESSION_IDS, DL_INFO, CP_INFO, PAIR, LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT, SHAPE, GAD, ENTRY, *TV1, *TV3}
+UNKNOWN6 = "R-DELEGATED-UNKNOWN-TYPE-6-IE"
+VARIANT6 = "R-TYPE-6-IE-CONTAINER-VARIANT"
+CHANGED = {UNKNOWN6, VARIANT6, *editions.PIN, *SEND_ONLY, *SESSION_IDS, DL_INFO, CP_INFO, PAIR, LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT, SHAPE, GAD, ENTRY, *TV1, *TV3}
 
 
 def profile_types(src):
@@ -58,6 +60,11 @@ def profile_types(src):
     enum = "enum NasConditionOperandKind {"
     count = "message NasCountCase {"
     assert src.count(enum) == src.count(count) == 1
+    assert src.count("message NasDelegatedRule {") == 1
+    src = src.replace("message NasDelegatedRule {",
+                      "message NasDelegatedRule {\n"
+                      "  repeated uint32 comprehension_required_iei = 11;\n"
+                      "  bool unknown_receive_only = 12;")
     return src.replace(
         "NAS_CONDITION_OPERAND_KIND_SEQUENCE_SUCCESSOR = 6;",
         "NAS_CONDITION_OPERAND_KIND_SEQUENCE_SUCCESSOR = 6;\n"
@@ -90,7 +97,19 @@ def amend(original, lib):
         delegate = rule.delegated
         assert delegate.value_domain_delegated and delegate.specification != editions.PIN[rule.id]
         delegate.specification = editions.PIN[rule.id]
-    if rule.id == DURATION:
+    if rule.id == UNKNOWN6:
+        d = rule.delegated
+        assert d.boundary == lib.NAS_DELEGATION_BOUNDARY_LENGTH_DELIMITED
+        d.specification = "Embedded owner unidentified in TS 24.501 V19.6.2 table 8.2.7.54.1.1"
+        d.unknown_receive_only = True
+        d.comprehension_required_iei.extend([0x7e, 0x7f])
+        rule.summary = ("Use embedded TLV-E. Unknown 7E/7F require comprehension under TS 24.007 "
+                        "V19.5.0 11.2.5 and TS 24.501 7.5. Ignore other bounded unknowns under 7.6.4.1.")
+    elif rule.id == VARIANT6:
+        rule.summary = ("Tags 01..04 select their respective defined types. Other codes select the "
+                        "unknown arm for receive observation only. Its delegate distinguishes "
+                        "comprehension-required codes. Selection grants no send permission.")
+    elif rule.id == DURATION:
         d = rule.delegated
         assert d.boundary == lib.NAS_DELEGATION_BOUNDARY_LENGTH_DELIMITED and d.boundary_known
         d.boundary = lib.NAS_DELEGATION_BOUNDARY_FIXED_OCTETS
@@ -296,7 +315,7 @@ def verify(source, result, lib):
             changes.add(before.id)
     assert changes == CHANGED
     edition_only = editions.PIN.keys() - TV3.keys() - TV1 - {DURATION}
-    assert len(changes) == 46+1+len(edition_only)
+    assert len(changes) == 46+3+len(edition_only)
     print("NAS profile:", len(result)-len(changes),
-          "unchanged payloads, 44 structured corrections, 3 summaries and", len(edition_only),
+          "unchanged payloads, 45 structured corrections, 4 summaries and", len(edition_only),
           "edition-only changes,", len(editions.PIN), "pinned references")

@@ -238,6 +238,30 @@ def reference_targets(x, refs, layouts):
                 reference_targets(item, refs, layouts)
 
 
+def delegate_contracts(catalog, lib, rules):
+    from profile_delta import DURATION, UNKNOWN6, editions
+    by_id = {r.id:r.delegated for r in rules if r.HasField("delegated")}
+    if by_id.keys() != editions.OWNERS.keys():
+        raise ValueError("delegate owner set")
+    for key, owner in editions.PIN.items():
+        if by_id[key].specification != owner or not by_id[key].value_domain_delegated:
+            raise ValueError("owner mismatch")
+    if [r.id for r in rules if r.HasField("delegated") and
+            (r.delegated.comprehension_required_iei or r.delegated.unknown_receive_only)] != [UNKNOWN6]:
+        raise ValueError("unknown policy leakage")
+    arm = by_id[UNKNOWN6]
+    if not arm.unknown_receive_only or list(arm.comprehension_required_iei) != [126, 127]:
+        raise ValueError("bad comprehension exception")
+    ies = types(catalog, lib.IE)
+    for name, bounds in (("TimeDuration", (3,3)), ("UnavailabilityConfiguration", (1,7))):
+        ie = ies[".ca.protocol.nas.v1."+name]
+        if (ie.value_min_octets, ie.value_max_octets) != bounds:
+            raise ValueError("delegate IE extent")
+    if (by_id[DURATION].boundary, by_id[DURATION].fixed_octets) != (
+            lib.NAS_DELEGATION_BOUNDARY_FIXED_OCTETS, 3):
+        raise ValueError("duration handoff")
+
+
 def closed(files, lib, canonical):
     catalog = {f.name:f for f in files}
     modules = [f.options.Extensions[lib.MODULE] for f in files if f.options.HasExtension(lib.MODULE)]
@@ -252,6 +276,7 @@ def closed(files, lib, canonical):
     if missing:
         raise ValueError('missing condition target '+min(missing))
     check_prefixes(catalog, lib)
+    delegate_contracts(catalog, lib, reg.rules)
     refs, layouts = [], []
     reference_targets(reg, refs, layouts)
     # SUCI adds a target and an ancestor read. CP guards and the timerless arm add two references each.
@@ -458,7 +483,7 @@ message Local { bytes a=1 [(M)={format:V}]; }
 def aggregate(home):
     parts = ['src', 'python', 'profiles']
     paths = [p for key in parts for p in (home/key).rglob('*') if p.suffix in ('.proto','.py','.pb')]
-    paths += [home/key for key in ('sources.json','library-only.json','metrics.json','python.pb')]
+    paths += [home/key for key in ('sources.json','library-only.json','metrics.json','delegates.json','python.pb')]
     return {str(p.relative_to(home).as_posix()):sha256(p.read_bytes()).hexdigest() for p in sorted(paths)}
 
 

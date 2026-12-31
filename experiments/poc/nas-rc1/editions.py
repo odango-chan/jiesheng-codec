@@ -183,7 +183,7 @@ GROUPS = {
     "IEEE802.11": (
         "R-5GMM-TNAN-SSID-DELEGATED",
     ),
-    "IGNORE": (
+    "TYPE6_UNKNOWN": (
         "R-DELEGATED-UNKNOWN-TYPE-6-IE",
     ),
     "36.323": (
@@ -265,3 +265,36 @@ PIN.update({r: "3GPP TS "+key+" V"+SOURCES[key][0] for key, ids in {
     ),
 }.items() for r in ids})
 assert len(PIN) == 60
+
+# Application selectors and mixed standards retain separate owners in the
+# ledger. Keep concrete secondary sources in the compiled hand-off as well.
+for _id, _owners in OWNERS.items():
+    if _id in PIN and len(_owners) > 1:
+        PIN[_id] += " / "+" / ".join(
+            ("3GPP TS "+key+" V"+SOURCES[key][0]) if key in SOURCES else key
+            for key in _owners[1:])
+
+
+def inventory(before, after, references):
+    """Link all pins to actual descriptor fields. Never assert foreign validation."""
+    records = []
+    refs = {}
+    for path, rule in references:
+        refs.setdefault(rule, []).append(path)
+    if refs.keys() != OWNERS.keys() or sum(map(len, refs.values())) != 123:
+        raise ValueError("delegate references do not match editions")
+    for key, owners in sorted(OWNERS.items()):
+        src, dst = before[key].delegated, after[key].delegated
+        if not dst.value_domain_delegated or not src.value_domain_delegated:
+            raise ValueError("owner bypass: "+key)
+        if key in PIN and dst.specification != PIN[key]:
+            raise ValueError("wrong delegate edition: "+key)
+        if (key == "R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT") == dst.boundary_known:
+            raise ValueError("unexpected boundary status: "+key)
+        records.append(dict(id=key, fields=sorted(refs[key]), source=src.specification,
+                            profile=dst.specification, clause=dst.clause, reference=before[key].spec_ref,
+                            owners=owners, boundary=dst.DESCRIPTOR.fields_by_name["boundary"].enum_type
+                            .values_by_number[dst.boundary].name, width=dst.fixed_octets or None,
+                            framing_known=dst.boundary_known, full_value_validation=False))
+    return dict(editions={k:dict(version=v, reference=url) for k,(v,url) in SOURCES.items()},
+                unpinned_external=["IEEE802.11", "E.212"], delegates=records)
