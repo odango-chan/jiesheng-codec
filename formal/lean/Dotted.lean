@@ -81,7 +81,8 @@ theorem inserted {path : List Nat} {k : Kind} {v out : Tree} {old : Option Tree}
       · obtain ⟨xs,hx,hy⟩ := Option.bind_eq_some_iff.mp h
         obtain ⟨x,hg,rfl⟩ := (Codebooks.mapped _ _ _).mp hy
         have ok := ih hg
-        simp [read,hx,children,found,ok.1,ok.2]
+        simp only [read,hx]
+        simp [children,found,ok.1,ok.2]
     | _ => simp [insert] at h
 
 theorem unchanged {path query : List Nat} {k : Kind} {v out : Tree} {old : Option Tree}
@@ -96,7 +97,8 @@ theorem unchanged {path query : List Nat} {k : Kind} {v out : Tree} {old : Optio
       · contradiction
       · obtain ⟨cs,hc,hy⟩ := Option.bind_eq_some_iff.mp h
         obtain ⟨x,_,rfl⟩ := (Codebooks.mapped _ _ _).mp hy
-        simp [read,hc,children,other i j x cs (Ne.symm ne)]
+        simp only [read,hc]
+        simp [children,other i j x cs (Ne.symm ne)]
     | _ => simp [insert] at h
   | @descend i xs ys _ ih =>
     cases k with
@@ -106,7 +108,8 @@ theorem unchanged {path query : List Nat} {k : Kind} {v out : Tree} {old : Optio
       · contradiction
       · obtain ⟨cs,hc,hy⟩ := Option.bind_eq_some_iff.mp h
         obtain ⟨x,hg,rfl⟩ := (Codebooks.mapped _ _ _).mp hy
-        simp [read,hc,children,found,ih hg]
+        simp only [read,hc]
+        simp [children,found,ih hg]
     | _ => simp [insert] at h
 
 abbrev Fragment := List Nat × Tree

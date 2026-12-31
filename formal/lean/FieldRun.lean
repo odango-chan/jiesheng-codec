@@ -111,7 +111,7 @@ theorem emitted (a : Site) (s : Entry) (write : α → Option (List Bool)) (x : 
           obtain ⟨fit,grant,rfl,_⟩ := (accepted _ _ _ _ _ _).mp ok
           exact ⟨can,bits,valid,⟨fit,grant⟩,(Outcome.ok.inj h).2.symm⟩
   · rintro ⟨can,bits,valid,ok,rfl⟩
-    rw [can,valid,prepared _ _ _ ok]
+    simp only [can,valid,prepared _ _ _ ok]
 
 theorem rejection (a : Site) (s : Entry) (w : Nat) (read : List Bool → Option α) :
     let t := next s (.read w)
@@ -131,11 +131,13 @@ theorem rejection (a : Site) (s : Entry) (w : Nat) (read : List Bool → Option 
   unfold acquire
   rw [precedence]
   dsimp only [hit]
-  split
-  · rfl
-  · split
-    · rfl
-    · split <;> rfl
+  by_cases large : a.maxPos < s.pos+w
+  · rw [if_pos large,if_pos large]
+  · rw [if_neg large,if_neg large]
+    by_cases short : min s.cap (s.staged.data.length*8) < s.pos+w
+    · rw [if_pos short,if_pos short]
+    · rw [if_neg short,if_neg short]
+      cases scan a.limit s.book.book (demand s.book (hit s.pos (.read w))) order <;> rfl
 
 theorem send_rejection (a : Site) (s : Entry) (write : α → Option (List Bool)) (x : α) :
     (∀ d, verdict a s = some d →
@@ -148,7 +150,7 @@ theorem send_rejection (a : Site) (s : Entry) (write : α → Option (List Bool)
   refine ⟨fun d h => ?_,fun h bad => ?_,fun bits d b xs h valid bad => ?_⟩
   · rw [emit,h]
   · rw [emit,h,bad]
-  · rw [emit,h,valid,bad]
+  · simp only [emit,h,valid,bad]
 
 def parse (o : ScalarOrder.Order) (f : Scalars.Field α) (bits : List Bool) :=
   Scalars.value f (ScalarOrder.number o bits)

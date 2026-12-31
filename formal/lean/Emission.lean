@@ -64,6 +64,11 @@ theorem faithful (cap : Nat) (a : Plan) (bs : Bytes) (p : Nat) (out : Bytes) (q 
     · rintro ⟨mid,m,h,k⟩
       exact ⟨(mid,m),(ha _ _ _ _).mpr h,(hb _ _ _ _).mpr k⟩
 
+theorem sum_join (a b : List Nat) : (a ++ b).sum = a.sum + b.sum := by
+  induction a with
+  | nil => simp
+  | cons x xs ih => simp [ih,Nat.add_assoc]
+
 theorem measured {cap : Nat} {a : Plan} {bs out : Bytes} {p q : Nat}
     (ok : Writes cap a bs p out q) :
     legal a ∧ Adjacent.Frame bs out p (widths a).sum cap q := by
@@ -85,7 +90,7 @@ theorem measured {cap : Nat} {a : Plan} {bs out : Bytes} {p q : Nat}
     obtain ⟨mid,m,h,k⟩ := ok
     obtain ⟨la,hm,_,_,lm,fa⟩ := ha h
     obtain ⟨lb,hq,hc,hs,ls,fb⟩ := hb k
-    rw [widths,List.sum_append]
+    rw [widths,sum_join]
     exact ⟨⟨la,lb⟩,by omega,hc,by rw [← lm]; exact hs,ls.trans lm,
       fun i away => (fb i (by omega)).trans (fa i (by omega))⟩
 
@@ -107,7 +112,7 @@ theorem exists_write (cap : Nat) (a : Plan) (bs : Bytes) (p : Nat)
     rw [payload_size ha] at cut
     exact ⟨_,hc,hb,rfl,ha,cut⟩
   | seq a b left right =>
-    rw [widths,List.sum_append] at hc hb ⊢
+    rw [widths,sum_join] at hc hb ⊢
     obtain ⟨mid,h⟩ := left bs p ha.1 (by omega) (by omega)
     have len := (measured h).2.2.2.2.1
     obtain ⟨out,k⟩ := right mid (p+(widths a).sum) ha.2 (by omega) (by rw [len]; omega)
@@ -123,6 +128,6 @@ theorem count_width (xs : List Plan) :
     (legal (items xs) ↔ ∀ a ∈ xs, legal a) := by
   induction xs with
   | nil => simp [items,widths,legal]
-  | cons a xs ih => simp [items,widths,legal,List.sum_append,ih.1,ih.2]
+  | cons a xs ih => simp [items,widths,legal,sum_join,ih.1,ih.2]
 
 end Emission

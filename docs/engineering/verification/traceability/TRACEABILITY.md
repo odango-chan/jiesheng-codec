@@ -218,6 +218,8 @@
 
 **A3-COMMON-002/006/011 and A2-COMMON-001 (PARTIAL).** [Emission](../../../../formal/lean/Emission.lean) derives measured widths for the selected physical tree independently of the content writes. Writes uses ordered cuts of the real backing octets. The two directions include existence with adequate physical storage and the exact external frame. [FieldRun](../../../../formal/lean/FieldRun.lean) checks typed scalar validation and funding on each side of transfer. [Dotted](../../../../formal/lean/Dotted.lean) combines singular option paths without overriding explicit defaults. Run 52979730240 exposed a missing introduction of a negative hypothesis and a product binder mismatch in InstanceReads.
 
+**A3-COMMON-003/006 and A2-COMMON-001/003 (PARTIAL).** [Envelope](../../../../formal/lean/Envelope.lean) derives an actual prefix independently of the assertion from a frozen outgoing plan. It also reads an incoming field and checks its physical window. [SharedWord](../../../../formal/lean/SharedWord.lean) proves extraction, key stability and single transfer. [DeriveRules](../../../../formal/lean/DeriveRules.lean) checks unsigned carriers against local measurement and count events. Run 52979917142 required a sum proof for lists of naturals and explicit reduction of outer matches in Dotted and FieldRun.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 
