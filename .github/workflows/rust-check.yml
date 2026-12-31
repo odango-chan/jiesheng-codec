@@ -1,0 +1,51 @@
+name: Rust foundation
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [impl/rust-foundation-batch-01a-20261231]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Resolve draft tools and record upstream checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/astral-sh/uv/releases/download/0.10.9/uv-x86_64-unknown-linux-gnu.tar.gz -o "$RUNNER_TEMP/uv.tar.gz"
+          sha256sum "$RUNNER_TEMP/uv.tar.gz"
+          curl -fsSL https://github.com/astral-sh/uv/releases/download/0.10.9/uv-x86_64-unknown-linux-gnu.tar.gz.sha256
+          echo
+          for url in https://github.com/EmbarkStudios/cargo-deny/releases/download/0.19.0/cargo-deny-0.19.0-x86_64-unknown-linux-musl.tar.gz https://static.rust-lang.org/rustup/archive/1.28.2/x86_64-unknown-linux-gnu/rustup-init https://static.rust-lang.org/dist/channel-rust-1.101.0.toml; do
+            echo "$url"
+            curl -fsSL --retry 2 "$url" -o "$RUNNER_TEMP/check" && sha256sum "$RUNNER_TEMP/check"
+            curl -fsSL "$url.sha256" || true
+            echo
+          done
+          for image in python:3.14.11-bookworm rust:1.101.0-bookworm; do
+            docker buildx imagetools inspect "$image" | head -n 6 || true
+          done
+      - name: Resolve Nox dependencies
+        if: always()
+        run: |
+          set -eu
+          tar xzf "$RUNNER_TEMP/uv.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/uv-x86_64-unknown-linux-gnu/uv" lock --no-progress
+          echo BEGIN_UV_LOCK
+          cat uv.lock
+          echo END_UV_LOCK
+      - name: Resolve Rust test dependencies
+        if: always()
+        run: |
+          set -eu
+          rustc -Vv
+          cargo generate-lockfile
+          echo BEGIN_CARGO_LOCK
+          cat Cargo.lock
+          echo END_CARGO_LOCK

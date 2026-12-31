@@ -1,0 +1,6 @@
+# Developer tasks only. No Python distribution or build backend.
+[dependency-groups]
+dev = ["nox==2025.11.12"]
+
+[tool.uv]
+package = false
