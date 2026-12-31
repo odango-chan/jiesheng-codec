@@ -855,6 +855,42 @@ Each variant changes one assumption. Page growth keeps the first 64 rows in plac
 
 **Revision boundary.** Reuse the [#39 guarded and recovery audit](https://github.com/odango-chan/jiesheng-codec/blob/b5f4ae662d3b124b04a8202c76fae79a04534717/docs/validation/nas/nas-schema-mapping.md#guarded-review) and [updated tail decisions](https://github.com/odango-chan/jiesheng-codec/blob/b5f4ae662d3b124b04a8202c76fae79a04534717/docs/validation/nas/nas-schema-mapping.md#tail-acceptance). Preserve the distinction between an absent IPHC container and an explicit empty one, and between an absent ECS indicator and explicit zero. Do not charge or allocate a fictitious child on a disabled path. The 190,482 prefix intervals in that review concern declaration projections. Dynamic rereads, delegate settlement and recovery still need complete traces. A physical saving never establishes logical budget equivalence by itself.
 
+<a id="freeze-witness"></a>
+
+### 6.9 Which facts must survive execution? · #44
+
+[Draft #39, NAS exit review](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/nas/nas-schema-mapping.md#phase3-exit) supplies the requirements and P03 intervals. The following local checks challenge [the Rust boundary](../../design/generic-codec/rust-runtime.md#freeze-review). They add no protocol disposition and do not execute a codec.
+
+**§9.11.3.39.** In one PayloadContainer apply AtMostOne to event_notification, multiple_payloads and payload_content. 4 of 8 Boolean masks pass, including all absent. Two members in different containers never constitute a pair here. Keep the C4 type decision separate. Missing evidence cannot select a default.
+
+**§9.11.2.10.** Let A = 0040, B = 0070 and O = another completely framed parameter type. In one container every A must have an immediate successor B. B alone passes. Compare each adjacent pair and the last key, or remember the pending A and its position until the next key or end. The latter is equivalent because the only unresolved obligation after a valid prefix concerns its final A. Receive uses physical order before local ignores. Send uses emitted order. Never pair across a container end.
+
+For each length n enumerate all 3ⁿ words and for each word all 2ⁿ subsequence masks. Compare the predicate on the original with the same predicate after filtering. False acceptance drops O in AOB. False rejection drops B in AB. These are adversarial masks for a local predicate. Neither skip authority, message acceptance nor traffic frequency follows from them.
+
+| n | Words | Pass before filtering | Word × mask | False accept | False reject |
+|---|---:|---:|---:|---:|---:|
+| 0 | 1 | 1 | 1 | 0 | 0 |
+| 1 | 3 | 2 | 6 | 1 | 0 |
+| 2 | 9 | 5 | 36 | 7 | 1 |
+| 3 | 27 | 12 | 216 | 49 | 7 |
+| 4 | 81 | 29 | 1,296 | 320 | 44 |
+| Σ | 121 | 49 | 1,555 | 377 | 52 |
+
+The 429 differences rule out relying on filtered X or PB alone. Carry the required state with the owning CallState even with Detail disabled. Bind rule, direction, scope, projection, check point, arbitration and disposition to the original use. Reverse-map each scheduled check. A pending-key optimization must also preserve probe and refusal order.
+
+**P03 · §9.11.3.30.** Place `02 01 61 07 00 00 F1 10 00 00 01` at octet 3. With parent end 14, field 2 occupies [4,6), field 3 starts at its return point 6 and field 4 occupies [7,14). Derive 02 and 07 on send. Changing 07 to 08 requests end 15. Given valid prior facts and adequate budget, predict OutOfRegion at bit 112 with input end 15, TruncatedInput at bit 112 with input end 14. Deny the read of field 3 instead and the failure is ResourceExhausted at bit 48 before learning 08. Do not enter field 4. These are [contract predictions](../../design/schema/semantic-contracts.md#fault-contract) beyond the interval witness. TAI execution and emission remain unverified.
+
+**[P07 and exit checks](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/nas/nas-schema-mapping.md#p07-exit) · #39 evidence · [7760673d](https://github.com/odango-chan/jiesheng-codec/blob/7760673deaf01b502dcc8af2e20b206e9cf91c7b/experiments/poc/phase3/exit_checks.py).** The [fixture run](https://github.com/odango-chan/jiesheng-codec/actions/runs/52908920063) passed. The NAS candidate descriptor pin changed from `bd695b52…` to `28433c31…`. Do not reuse the old plan by type name. Keep the earlier counts above tied to their own inputs.
+
+- PayloadContainer has 12 guard bindings, three each in ControlPlaneServiceRequest, DlNasTransport, RegistrationRequest and UlNasTransport. On 4 × 19 × 8 = 608 cases, 192 with unavailable evidence cannot select, 52 select consistently and 364 contradict selection. For usable types 10, 15 and the remainder the required masks are 1, 2 and 4 respectively. Exclude 0, 13 and 14 before testing the complement. No all-absent success follows from mutual exclusion.
+- AA uses four receive symbols and three send symbols through length 4. The adjacent test admits 156 of 341 and 49 of 121 respectively. These alphabets differ from the masked experiment. Neither result establishes the actual placement of the check relative to recovery.
+- [P07 framing](https://github.com/odango-chan/jiesheng-codec/blob/7760673deaf01b502dcc8af2e20b206e9cf91c7b/experiments/poc/phase3/a4_acceptance.py) distinguishes Registration Accept 7D/01 value length 12–1,784 from Configuration Update 78 length 0–1,784. Add 3 for each inner or standalone TLV header. Only 78 carries an explicit empty value for deletion here. Preserve its distinction from absence without applying procedure state. Reject an empty 01 on send. The three P07 value segments span 1–100, 1–8 and 7–112 octets plus three single-octet prefixes. Thus one entry takes 12–223. Check 26 strict truncations across two origins. The 3,572 framing comparisons cover lengths 0 through 1,785 at both sites. A fit cannot validate a child body.
+- The initial 1,597 recovery cases omitted 01. The [18 additional cases](https://github.com/odango-chan/jiesheng-codec/blob/7760673deaf01b502dcc8af2e20b206e9cf91c7b/experiments/poc/phase3/prefix_review.py) give 12 handoffs to 4B and 6 escalations on 7E. Keep the 459 refusal thresholds and 192 action rollbacks in this separate projection. In a bounded 7D, `01(0), 01(13), 03` retains only 03 in the framing projection. The malformed first 01 counts as seen. The second is a duplicate. Keep physical history, effective X and the outer successor distinct. Verify this against the complete plan before acceptance.
+
+**Other scope restrictions.** Bind Relay LV 21–255 without probing LV-E. Type 11 m3 without valid route 24 remains unsupported for send. Cause 94 cannot supply it. Bind delegate versions and any domain affecting a branch or width. Receiving IPHC type alone or explicit ECS zero grants no automatic send permission.
+
+**Restricted cuts.** For PFPI=1 with no independent endpoint, require the preceding QFI evidence first. Truncated `00 01 03` cannot be classified by a later unsupported cut. Stop at an unknown packet-filter component after its type if no boundary is authorized. Do not swallow the remainder or disable supported siblings. Keep [NEWNAS OI-01–07](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/newnas/newnas-schema-mapping.md#phase3-exit) separate. In particular L=6 with present empty payload differs from absence, and a bounded single-entry handoff cannot authorize reassembly or NAS recovery.
+
 ## 7. Completion criteria
 
 This mapping is complete when:

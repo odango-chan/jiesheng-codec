@@ -449,6 +449,27 @@ X carries effective values, K the endpoint and R required wire evidence and diag
 
 **Finite arithmetic evidence.** In 2,448 probes, replay the core and contiguous Detail schedules separately after fixed setup. Recompute 42,151 vector growth requests from old capacities and new requests. In each of 4,896 schedules a physical ceiling equal to its calculated Decode peak admits all such growth. One byte less denies the first growth attaining that peak. This comparison tests the capacity recurrence only. A physical denial during optional capture is not a core budget rejection. These checks do not exercise an allocator, protected cleanup, arbitrary malformed inputs, PB internals or the full logical trace.
 
+<a id="freeze-proof"></a>
+### Architecture review before freeze · #44
+
+**Proof plan only.** Use [§24](../../design/generic-codec/rust-runtime.md#freeze-review), the [NAS counterexamples](../../validation/nas/nas-schema-mapping.md#freeze-witness) and the [existing ledger](traceability/TRACEABILITY.md#freeze-cases). Preserve all 68 common obligations and their dependencies. The rows below select review questions without changing status or assigning new identifiers.
+
+| Layer | Evidence needed at this boundary |
+|---|---|
+| A0 | Fix authority, source versions, artifacts, costs, capabilities and assumptions separately. Revalidate transfers when premises change. |
+| A1 | Enumerate independent triggers in both directions. Give joint witnesses or justified exclusions and show decisions use available facts. |
+| A2 | Expand options, defaults and overrides uniquely. Check path, owner, key, projection and binding types before lowering. |
+| A3 | Compose the six responsibilities and message edges. Prove ordered checks, tail ownership, termination, recovery, first fault and atomic charges locally. |
+| A4 | Reconstruct each certified root against independent requirements. Compare public observations, exact endpoint, sufficient budgets and rejection domains. #39 leaves reverse coverage open. |
+| A5 | Show extraction preserves raw occurrences and imports, admission closes all paths including cuts, and rejection publishes nothing. |
+| A6 | Relate source to IR then IR to every published plan in both directions. Include shared uses, inlining, measure/write, recovery and charge prefixes. |
+| A7 | Simulate a fixed strategy in Rust, including cold and warm Load, concurrency, bounded storage, reachable limits and failure paths. Derive round trips only under compatible policies. |
+| A8 | Relate actual installed calls, generated PB, exceptions, ownership and requested views to the matching scoped root. Check entry map M and result projection π on each target. |
+
+**Induction.** Fix one admitted revision, policy, direction, operation and input. Derive the reference schedule independently through final commit or the first terminal decision. At each boundary relate the active use, bounds, cursor, facts, physical and effective indices, pending diagnostics, private writes, owners, reservations and evidence. An optimized step may group internal work only if every observable intermediate refusal is reproducible. On a child success propagate q. On a recovered skip restore the child, then commit one authorized interval and exactly the prescribed enclosing facts, including any physical duplicate marker. On terminal failure freeze the diagnostic, unwind to entry and retain prior charges. Apply the same relation to candidate publication at Load.
+
+**Budget oracle.** Follow [§7](../../design/schema/semantic-contracts.md#charge-contract) and check descriptor bytes, input octets, output octets, depth, repeat instances, evaluation steps, cumulative allocation and peak live bytes in that order. Depth and live bytes are peaks. For each new positive prefix maximum test equality and one unit less, holding other limits sufficient. For simultaneous deficits choose the first dimension at the earliest violating step. With used = 4, held = 2, delta = 3 in evaluation steps and limits of 8 steps and 0 allocated bytes, a joint request also allocating 1 byte fails on steps. At 9 steps it fails on allocation. Neither action changes state or counters. At 9 and 1 it fits given zero prior allocation and sufficient remaining dimensions. Keep physical capacity and view limits separate.
+
 <a id="output-proof"></a>
 ### Can a detailed dump change the result? · #9 / #43
 

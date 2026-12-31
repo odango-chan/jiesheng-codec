@@ -58,6 +58,22 @@ The [2,448 rows](../../../validation/nas/value-storage-v8.csv) check structural 
 - A7-COMMON-004 / A7-COMMON-009 / A7-COMMON-010 / A7-COMMON-011 — Overlap two plan generations and live exports. Compare exact physical fit with one byte short. Charge aliases once and moving blocks twice during overlap. / 两版计划与未释放导出共存。比较刚好满足与少一字节。别名计一次，搬移重叠时新旧块各计一次。
 - A8-COMMON-002 / A8-COMMON-005 — Retain a view after one-shot rendering, fail PB export and mutate a later send object. Verify promised release, visibility and input stability on each target. / 一次性渲染后仍持有视图，令 PB 导出失败并修改后续发送对象。逐平台核验释放承诺、可见性与输入稳定性。
 
+<a id="freeze-cases"></a>
+## Architecture review · 总体架构评审 · #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Plan](../formal-verification.md#freeze-proof) · [方案](../formal-verification.zh-CN.md#freeze-proof) · [Cases](../../../validation/nas/nas-schema-mapping.md#freeze-witness) · [反例](../../../validation/nas/nas-schema-mapping.zh-CN.md#freeze-witness)
+
+| Existing obligations / 既有义务 | Mutation and expected observation / 变异与预期观察 |
+|---|---|
+| A0-COMMON-001 · A1-COMMON-001 · A2-COMMON-003 · A4-COMMON-005 | Remove the same clause from both maps. Independent root review must expose it. / 两表同删一条，独立根评审仍须检出。 |
+| A3-COMMON-009 · A6-COMMON-009 · A7-COMMON-006 | Swap 7D/01 and 78 bounds or undo the first seen marker after local ignore. Detect zero-length drift and duplicate resurrection. / 对调 7D/01 和 78 的界或局部忽略后撤销首项标记，检出零长语义变化及重复项复活。 |
+| A3-COMMON-017 · A6-COMMON-006 · A7-COMMON-006 | Filter AOB or AB first. Detect both inversions with capture off. / 先过滤 AOB 或 AB，关闭采集仍检出两向反转。 |
+| A3-COMMON-011 · A3-COMMON-012 · A6-COMMON-004 · A7-COMMON-005 | P03 and joint deficits. Compare fault, bit, dimension and paid prefix before rollback. / P03 和同时不足，回退前核对错误、位、维度和已付前缀。 |
+| A5-COMMON-001 · A5-COMMON-004 · A7-COMMON-008 · A7-COMMON-009 | Change an import or reduce warm limits. Recheck admission. Reject without replacing the live plan. / 更换导入或收紧热加载限额，重验准入，拒绝不替换现有计划。 |
+| A6-COMMON-001 · A6-COMMON-002 · A6-COMMON-007 · A6-COMMON-009 | Swap shared LV and TLV uses or change branch after measurement. Detect broken source links and withhold bytes. / 调换共享 LV 与 TLV 使用点或测量后换支，检出来源断裂且不交付字节。 |
+| A4-COMMON-007 · A8-COMMON-001 · A8-COMMON-005 | Collapse EMPTY, selected empty message or unset choice. Reject the lossy binding. / 合并 EMPTY、选中空消息或未选择，拒绝有损绑定。 |
+| A7-COMMON-004 · A7-COMMON-010 · A8-COMMON-002 · A8-COMMON-004 | Fail a view or PB export after core commit. Keep the original snapshot valid, expose no partial object and release only unreferenced owners. / 核心提交后令视图或 PB 导出失败，保持原快照有效，不暴露残缺对象，只释放无引用所有者。 |
+
 <a id="output-cases"></a>
 ## Runtime views · 运行时视图 · #9 / #43
 

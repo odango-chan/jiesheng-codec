@@ -110,6 +110,7 @@ Rust 设计不是形式化工作的下游文书。每种表示和操作都隐含
 | [字节所有权](../generic-codec/rust-runtime.zh-CN.md#payload) | [切片精化](../../verification/formal/formal-verification.zh-CN.md#payload-proof)在释放过程中保持投影字节 | 共用标签进入 PB 或导出视图比后备存储长寿 |
 | [可选事件表](../generic-codec/rust-runtime.zh-CN.md#detail-layout) | [树还原](../../verification/formal/formal-verification.zh-CN.md#detail-proof)保持实例与角色 | 被忽略项误绑到保留的兄弟项 |
 | [生命期与准入](../generic-codec/rust-runtime.zh-CN.md#lifetime) | [所有者与前缀义务](../../verification/formal/formal-verification.zh-CN.md#lifetime-proof)区分容量和逻辑计费 | 借用延长原包留存或改变首个拒付 |
+| [冻结前评审](../generic-codec/rust-runtime.zh-CN.md#freeze-review) | [A0–A8](../../verification/formal/formal-verification.zh-CN.md#freeze-proof)逐层绑定证据 | 物理检查误读过滤后值，或执行被排除路径 |
 | [可选采集](../../verification/formal/formal-verification.zh-CN.md#output-proof) | 消去采集后核心行为一致 | 展示预扣覆盖核心首错 |
 | Checked Arithmetic | 溢出不能改变接受的范围 | 长度乘法回绕 |
 | Transactional Writer | Encode 失败不暴露成功的部分输出 | 后续报错但返回部分字节 |

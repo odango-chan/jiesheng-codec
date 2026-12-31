@@ -43,7 +43,7 @@ Load 必须保留字段身份、类型、存在性、顺序和影响线缆格式
 
 Load 是唯一公共加载操作。内部依次完成：Descriptor 前端保真解析 → SourceContract 校验 → Schema 到 CoreSyntax IR 的无损 Lowering → IR 到 ProfilePlan 的实例化和静态检查。对外只返回 Loaded(ProfilePlan) 或类型化 LoadError。CoreSyntax IR 是内部中间表示，不是独立公共 API。
 
-V1 的 ProfilePlan 覆盖一个完整协议 Profile，包含 DispatchTable、多个 MessageEntry、共享不可变 NodeTable 和来源元数据。消息入口可以引用共享嵌套子计划，不为每个消息重复编译同一结构。每次 Decode/Encode 创建独立 CallState；不得将 Cursor、事实环境、重复索引或资源记账写入共享 ProfilePlan。对象定义以 [语义合同 §2.4](../schema/semantic-contracts.zh-CN.md) 为准。
+V1 的 ProfilePlan 对应一个[准入范围](../schema/semantic-contracts.zh-CN.md#support-domain)，入口为 ROOT 或 DISPATCH。按使用点保存操作和可达排除项。共享不可变正文并显式保留来源。每次调用独占 CallState。见[冻结前评审](rust-runtime.zh-CN.md#freeze-review)。
 
 根入口也遵循[六类构造合同](../schema/semantic-contracts.zh-CN.md#minimal-core)。多入口 Profile 的根 C4 以 DispatchTable 为索引。各分支指定 MessageEntry 和类型化调用边。根选择与局部选择遵循同一规则。所需方向取自已验证的计划数据或可用证据。只有 C10 可调用外部 Codec。
 
@@ -53,7 +53,7 @@ V1 的 ProfilePlan 覆盖一个完整协议 Profile，包含 DispatchTable、多
 
 输出：结构化值及合同规定的消费/保留信息，或类型化错误。
 
-Decode 只能在当前父级边界内读取。它必须区分 Absent、零值、Unknown 和 Malformed，只执行 wire-executable 接收方向条件；对 SEMANTIC_ONLY 协议适用性元数据予以保留但不执行。它还必须保留重复项顺序，拒绝歧义封装和必需内容截断。不得仅凭剩余字节推断可选字段存在。
+Decode 只能在当前父级边界内读取。它必须区分 Absent、零值、Unknown 和 Malformed，只执行 wire-executable 接收方向条件；对 SEMANTIC_ONLY 协议适用性元数据予以保留但不执行。它还必须保留重复项顺序，拒绝歧义封装和必需内容截断。仅在独立定界且具有声明守卫时，才可用剩余长度判断可选字段存在性。
 
 ### Encode
 
@@ -61,7 +61,7 @@ Decode 只能在当前父级边界内读取。它必须区分 Absent、零值、
 
 输出：协议线缆字节，或类型化错误。
 
-Encode 输出调用方结构化值中实际存在的字段，只执行 wire-executable 条件。它不推测过程意图，也不执行 SEMANTIC_ONLY 适用性元数据。此类元数据保留给范围独立的协议符合性层。
+Encode 只写获准活动字段和必要派生项，检查提交的断言和 wire-executable 条件。它不推测过程意图，也不执行 SEMANTIC_ONLY 适用性元数据。此类元数据保留给范围独立的协议符合性层。
 
 Encode 独立检查发送方向的线缆可编码性，但不声称完成更高层协议适用性校验。它只写入授权区域，正确计算长度和计数，保留要求的顺序、保留位和规范化规则。失败时不得将部分输出作为成功消息返回。
 
@@ -79,7 +79,7 @@ Encode 独立检查发送方向的线缆可编码性，但不声称完成更高�
 | Layout 解释器 | 执行 Sequence、固定/变长字段、Choice、重复和嵌套区域 |
 | Rule 引擎 | 处理条件、存在性、计数、长度推导和作用域引用 |
 | Protocol Profile | 提供基于标准的协议元数据和显式外部合同 |
-| Value Bridge | 转换规范化值和 Protobuf 动态消息 |
+| Value Bridge | 类型化 X 和受检 PB 投影，单独保留 K 与必需 R |
 | Error/Resource 层 | 管理类型化错误、进度、预算和安全终止 |
 
 这些是职责边界，不意味着每个组件都必须成为独立 Rust Crate。初期优先采用单 Crate。只有依赖方向或构建隔离确有需要时，才拆分 Workspace。

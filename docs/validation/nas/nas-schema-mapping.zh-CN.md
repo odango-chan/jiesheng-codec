@@ -858,6 +858,42 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 
 **版本边界。** 复用 [#39 的守卫与恢复审计](https://github.com/odango-chan/jiesheng-codec/blob/b5f4ae662d3b124b04a8202c76fae79a04534717/docs/validation/nas/nas-schema-mapping.zh-CN.md#guarded-review)及[最新尾部裁决](https://github.com/odango-chan/jiesheng-codec/blob/b5f4ae662d3b124b04a8202c76fae79a04534717/docs/validation/nas/nas-schema-mapping.zh-CN.md#tail-acceptance)。IPHC 容器缺失与显式空串、ECS 指示缺失与显式零分别保持区别。在未启用的路径上不得为虚构子项计费或分配。该评审的 190,482 个前缀区间属于声明投影。动态重读、委托结算及恢复仍需完整轨迹。物理节省本身不能证明逻辑预算等价。
 
+<a id="freeze-witness"></a>
+
+### 6.9 执行期间必须保留哪些事实 · #44
+
+[草案 #39 的 NAS 退出评审](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/nas/nas-schema-mapping.zh-CN.md#phase3-exit)提供要求及 P03 区间。以下局部检查用于检验 [Rust 边界](../../design/generic-codec/rust-runtime.zh-CN.md#freeze-review)，不新增协议处置，未执行编解码器。
+
+**第 9.11.3.39 节。** 在同一个 PayloadContainer 内对 event_notification、multiple_payloads、payload_content 检查 AtMostOne。8 种布尔掩码中 4 种通过，含全缺席。两个容器各有一项不能合并检查。C4 类型选择单独裁决。缺证据不能选默认行。
+
+**第 9.11.2.10 节。** A = 0040，B = 0070，O 为其他已完整定界的参数类型。同一容器内每个 A 的紧邻后继必须是 B。单独 B 通过。可逐对检查并核对末键，也可暂存待决 A 和位置至下一键或容器结束。两者等价，因为合法前缀仅可能剩下末项 A 的后继义务。接收用局部忽略前的物理顺序，发送用发出顺序。不能跨容器配对。
+
+每个长度 n 枚举 3ⁿ 个序列，每序列枚举 2ⁿ 个子序列掩码。对比原序列和过滤后序列上的同一谓词。AOB 删除 O 会误放行，AB 删除 B 会误拒绝。掩码用于对抗性检查局部谓词，不能据此推导跳过授权、整包处置或流量频率。
+
+| n | 序列 | 过滤前通过 | 序列 × 掩码 | 误放行 | 误拒绝 |
+|---|---:|---:|---:|---:|---:|
+| 0 | 1 | 1 | 1 | 0 | 0 |
+| 1 | 3 | 2 | 6 | 1 | 0 |
+| 2 | 9 | 5 | 36 | 7 | 1 |
+| 3 | 27 | 12 | 216 | 49 | 7 |
+| 4 | 81 | 29 | 1,296 | 320 | 44 |
+| Σ | 121 | 49 | 1,555 | 377 | 52 |
+
+429 处差异排除了只依靠过滤后 X 或 PB 的办法。即使关闭 Detail 也要在所属 CallState 保留必要状态。把规则、方向、作用域、投影、检查点、仲裁与处置绑定回原使用点，逐项反查调度。暂存键的优化仍须保持探测和拒付次序。
+
+**P03 · 第 9.11.3.30 节。** 从八位组偏移 3 放入 `02 01 61 07 00 00 F1 10 00 00 01`。父界 14，字段 2 占 [4,6)，字段 3 从其返回点 6 开始，字段 4 占 [7,14)。发送派生 02、07。仅将 07 改为 08，拟定终点为 15。前序事实合法且预算充足时，输入终点 15 预期在位 112 报 OutOfRegion，输入终点 14 则在位 112 报 TruncatedInput。若先拒付字段 3 的读取，则尚未知晓 08，在位 48 报 ResourceExhausted。失败路径不得进入字段 4。这些是区间见证之外的[合同预期](../../design/schema/semantic-contracts.zh-CN.md#fault-contract)。TAI 正文执行与写出仍待验证。
+
+**[P07 与退出检查](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/nas/nas-schema-mapping.zh-CN.md#p07-exit) · #39 证据 · [7760673d](https://github.com/odango-chan/jiesheng-codec/blob/7760673deaf01b502dcc8af2e20b206e9cf91c7b/experiments/poc/phase3/exit_checks.py)。** [样例检查](https://github.com/odango-chan/jiesheng-codec/actions/runs/52908920063)通过。NAS 候选描述符摘要从 `bd695b52…` 更新为 `28433c31…`。禁止按类型名复用旧计划。上文历史计量仍绑定各自输入。
+
+- PayloadContainer 的 12 条守卫分别绑定 ControlPlaneServiceRequest、DlNasTransport、RegistrationRequest、UlNasTransport，每处三条。4 × 19 × 8 = 608 组中，192 组无可用证据，52 组与选择一致，364 组冲突。可用类型 10、15 及其他可用类型的必需掩码依次为 1、2、4。先排除 0、13、14 再判断补集。互斥通过不能推出全缺席成功。
+- AA 接收用四个符号，发送用三个符号，长度至 4。相邻检查分别通过 156/341 与 49/121。此处字母表与掩码实验分开。两者都不能证明实际计划中检查相对恢复的先后。
+- [P07 定界](https://github.com/odango-chan/jiesheng-codec/blob/7760673deaf01b502dcc8af2e20b206e9cf91c7b/experiments/poc/phase3/a4_acceptance.py)区分 Registration Accept 的 7D/01 值长 12–1,784 和 Configuration Update 的 78 值长 0–1,784。内层或独立 TLV 各加 3 字节头。这两处仅 78 可用显式空值表达删除。与缺席分开，不执行过程状态变更。发送空 01 时拒绝。P07 三段值长依次为 1–100、1–8、7–112 字节，另有三个单字节前缀，故单项 12–223 字节。两种起点共检查 26 个严格截断。3,572 组定界比较覆盖两处 0 至 1,785。长度合格不能证明子正文有效。
+- 原 1,597 组恢复用例未含 01。[另增 18 组](https://github.com/odango-chan/jiesheng-codec/blob/7760673deaf01b502dcc8af2e20b206e9cf91c7b/experiments/poc/phase3/prefix_review.py)得到 12 组交接 4B、6 组遇 7E 上抛。459 个拒付阈值与 192 次动作回滚单列为该投影。已定界 7D 中 `01(0), 01(13), 03` 在定界投影里仅保留 03。首个 01 畸形但已出现，第二个是重复项。物理历史、生效 X 与外层后继分开保持。验收前仍须在完整计划复核。
+
+**其他范围限制。** Relay 绑定 LV 21–255，禁止试探 LV-E。类型 11 的 m3 无有效路由 24 时仍不支持发送。原因 94 不能生成路由。绑定委托版本及影响分支或宽度的值域。接收仅类型的 IPHC 或显式零 ECS 不自动取得发送许可。
+
+**受限切点。** PFPI=1 且无独立终点时，先取得前序 QFI 证据。截断的 `00 01 03` 不能由较晚的不支持切点归类。未知包过滤组件无获准边界时读完类型即停。不能吞掉余量或禁用已支持的兄弟分支。[NEWNAS OI-01–07](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/newnas/newnas-schema-mapping.zh-CN.md#phase3-exit)单独裁决。尤其 L=6 且载荷显式为空不同于缺失，有界单项交接不能授权重组或 NAS 恢复。
+
 ## 7. 完成标准
 
 满足以下条件时，映射工作才算完成：

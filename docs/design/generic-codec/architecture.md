@@ -43,7 +43,7 @@ Load preserves field identity, type, presence, ordering, and wire-affecting meta
 
 Load is the only public loading operation. Internally it performs loss-preserving Descriptor parsing → SourceContract validation → lossless Schema-to-CoreSyntax-IR lowering → IR-to-ProfilePlan instantiation and static checks. Public Load returns only Loaded(ProfilePlan) or a typed LoadError. CoreSyntax IR is an internal intermediate representation, not a separate public API.
 
-In V1, ProfilePlan covers one complete protocol Profile. It contains a DispatchTable, multiple MessageEntry values, a shared immutable NodeTable, and provenance metadata. Message entries may reference shared nested subplans; the same structure is not compiled repeatedly for each message. Each Decode/Encode invocation creates an independent CallState. Cursor, fact environment, repeat index, and resource accounting must not be written into the shared ProfilePlan. The normative object definitions are in [Semantic Contracts §2.4](../schema/semantic-contracts.md).
+A V1 ProfilePlan covers one [admitted scope](../schema/semantic-contracts.md#support-domain) with a ROOT or a DISPATCH entry. Preserve the operation and reachable exclusions for each use. Share immutable bodies with explicit provenance. Each call owns an isolated CallState. See the [freeze review](rust-runtime.md#freeze-review).
 
 Apply the [six-form contract](../schema/semantic-contracts.md#minimal-core) at the root as well. For a multi-entry Profile the root C4 uses DispatchTable as its index. Each branch names the MessageEntry and a typed call edge. Root selection and scoped selection follow the same rules. Bind any required direction from validated plan data or available evidence. Only C10 can cross an external codec boundary.
 
@@ -53,7 +53,7 @@ Input: immutable ProfilePlan, bounded wire input, and resource budget. No caller
 
 Output: structured value plus contractually observable consumption/retention information, or typed error.
 
-Decode reads only within the current parent boundary; distinguishes absent, zero, unknown, and malformed; executes only wire-executable receive-side conditions; preserves SEMANTIC_ONLY protocol-applicability metadata without evaluating it; preserves repeated ordering; rejects ambiguous framing and truncated required content; and never infers optional presence merely from remaining bytes.
+Decode reads only within the current parent boundary; distinguishes absent, zero, unknown, and malformed; executes only wire-executable receive-side conditions; preserves SEMANTIC_ONLY protocol-applicability metadata without evaluating it; preserves repeated ordering; rejects ambiguous framing and truncated required content; and uses residual length for optional presence only under a declared guard at an independently established boundary.
 
 ### Encode
 
@@ -61,7 +61,7 @@ Input: immutable plan, structured value, and resource budget. No caller-supplied
 
 Output: protocol wire bytes or typed error.
 
-Encode emits fields present in the supplied structured value and executes only wire-executable conditions. It does not infer procedure intent or evaluate SEMANTIC_ONLY applicability metadata. Such metadata remains available to a separately scoped protocol-conformance layer.
+Encode writes authorized active fields and their required derivations, checking supplied assertions and wire-executable conditions. It does not infer procedure intent or evaluate SEMANTIC_ONLY applicability metadata. Such metadata remains available to a separately scoped protocol-conformance layer.
 
 Encode independently enforces wire-level send-side admissibility; it does not claim higher-level protocol-applicability validation. It writes only authorized regions; calculates lengths/counts consistently; preserves required order/reserved bits/canonicalization; and never returns partial output as a successful message.
 
@@ -79,7 +79,7 @@ There is no separate public Parse or Validate operation. Static checks belong to
 | Layout interpreter | Sequence, fixed/variable fields, choice, repeated and nested regions |
 | Rule engine | Conditions, presence, counts, length derivation, scoped references |
 | Protocol profile | Standard-derived protocol metadata and explicit external contracts |
-| Value bridge | Normalized values and Protobuf dynamic messages |
+| Value bridge | Typed X and checked PB projections, with separate K and required R |
 | Error/resource layer | Typed errors, progress, budget accounting, safe termination |
 
 These are responsibility boundaries, not a requirement to create one Rust crate per component. A single crate is preferred initially unless dependency direction or build isolation requires a workspace.

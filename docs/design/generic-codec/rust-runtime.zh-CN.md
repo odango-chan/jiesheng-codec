@@ -2,12 +2,12 @@
 
 # Rust Runtime 设计
 
-[当前证明义务](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 · A7-COMMON-006 · A7-COMMON-007 · A7-COMMON-008 · A7-COMMON-009 · A7-COMMON-010
+[当前证明义务](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A7-COMMON-001 · A7-COMMON-002 · A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 · A7-COMMON-006 · A7-COMMON-007 · A7-COMMON-008 · A7-COMMON-009 · A7-COMMON-010 · A7-COMMON-011
 
 **状态：** 设计基线，待评审  
 **日期：** 2026-12-31
 
-[一次调用](#runtime-flow) · [值模型](#value-model) · [物理表示](#value-storage) · [有序块与借用](#rank-layout) · [私有构造](#builder) · [字节所有权](#payload) · [格式化输出与三种协议示例](#formatted-output) · [展示事件表](#detail-layout) · [生命期与预算](#lifetime)
+[一次调用](#runtime-flow) · [值模型](#value-model) · [物理表示](#value-storage) · [有序块与借用](#rank-layout) · [私有构造](#builder) · [字节所有权](#payload) · [格式化输出与三种协议示例](#formatted-output) · [展示事件表](#detail-layout) · [生命期与预算](#lifetime) · [冻结前评审](#freeze-review)
 
 ## 1. 角色与生命周期
 
@@ -15,7 +15,7 @@ Rust 是目标实现语言。Go 是参考基线，不是蓝图。Runtime 依据 
 
 语义生命周期：
 
-- `load(DescriptorSet, contract metadata, limits) -> immutable ProfilePlan or LoadError`
+- `load(self-describing source, limits) -> immutable ProfilePlan or LoadError`
 - `decode(ProfilePlan, bounded input, budget) -> Decoded or DecodeError`
 - `encode(ProfilePlan, value, budget) -> Encoded or EncodeError`
 
@@ -35,11 +35,11 @@ Load 负责规范化、解析静态引用、编译 ProfilePlan，并采用 fail-
 | wire | 带检查的 Bit/Byte 访问、字节序操作、有界 Cursor |
 | layout | Sequence、Choice、Repeat、Nested、有界 Region |
 | rules | Wire-executable Condition、Presence/布局规则、Length/Count、带 Scope 的引用；保留但不执行 semantic-only 条件元数据 |
-| placement | 编译后的 Anchor/Segment ProfilePlan 和静态唯一性检查 |
-| value | 动态 Protobuf/Value 映射和 Presence 保持 |
+| placement | 静态归属与锚点检查，降低到现有形式 |
+| value | 类型化 X 和存在性，单独绑定 PB |
 | presentation | [只读视图](#formatted-output)、位置投影、可见性及展示额度 |
 | error | 类型化错误类别和源/运行时位置 |
-| budget | 显式限制和单调记账 |
+| budget | 显式限额、预留、用量与峰值 |
 | profile | NAS/PFCP 元数据适配器；Core 中不得加入协议特定分支 |
 
 初期可全部作为一个 Crate 的模块。只有在依赖方向或构建隔离确有需要时才拆分 Workspace Crate。
@@ -48,7 +48,7 @@ Load 负责规范化、解析静态引用、编译 ProfilePlan，并采用 fail-
 
 已加载 ProfilePlan 不可变且可共享（例如通过 Arc）。每次 Decode/Encode 调用独立拥有自己的 Cursor、Scope、Budget 和输出状态；并发调用之间不共享隐式可变状态。
 
-Cursor 操作必须检查并受当前父 Region 限制。嵌套执行接收子 Region 和显式 Scope；返回时恢复父状态。重复实例具有显式身份/索引。条件只能读取已声明且可用的依赖。Encode 失败不能返回成功的部分线上消息。
+Cursor 操作必须检查并受当前父 Region 限制。嵌套执行接收子 Region 和显式 Scope；成功恢复父作用域和边界并传回实际游标。失败选定错误后恢复检查点。重复实例具有显式身份/索引。条件只能读取已声明且可用的依赖。Encode 失败不能返回成功的部分线上消息。
 
 除非证明有明确的性能需求并经过单独安全评审，否则 Core 中避免 unsafe Rust。优先使用 Slice、checked arithmetic、显式边界和类型化错误。
 
@@ -66,13 +66,13 @@ Cursor 操作必须检查并受当前父 Region 限制。嵌套执行接收子 R
 - 资源预算超限；
 - 委托操作失败。
 
-错误优先级和对外可见偏移必须独立规定。未知或不支持的必需元数据必须 fail-closed。定义一个 enum variant 不代表该语义已受支持。
+优先级与偏移按[语义合同第 6.3 节](../schema/semantic-contracts.zh-CN.md#fault-contract)执行。未知或不支持的必需元数据必须 fail-closed。定义一个 enum variant 不代表该语义已受支持。
 
 ## 5. Protobuf 集成
 
-Protobuf 是结构化值模型和 Descriptor 来源，不是协议线上格式。必须保留标量解释、显式 Presence/default 区分、重复顺序、oneof 选择、嵌套身份和必需自定义扩展。
+Protobuf 提供描述符和 X 的公共绑定。内部存储与协议字节独立定义。必须保留标量解释、显式 Presence/default 区分、重复顺序、oneof 选择、嵌套身份和必需自定义扩展。
 
-Load 边界可以使用动态反射。热 Decode/Encode 路径可以使用编译后的字段句柄/索引，避免重复按名称查找；但这是需要测量的性能假设，不是提前强制的要求。
+Load 边界可使用动态反射并绑定稳定句柄。热路径不重复按字符串查找。句柄布局留待测量。
 
 ## 6. 并发与性能
 
@@ -121,8 +121,8 @@ Load 边界可以使用动态反射。热 Decode/Encode 路径可以使用编译
 | 语义概念 | Rust 表示 | 必须保持的不变量 |
 |---|---|---|
 | Octet | `u8` Newtype 或已验证字节边界 | Rust 类型保证值在 0..=255 |
-| Wire | Decode 借用 `&[u8]`；Encode 完成后拥有 `Vec<u8>` | 不进行无界读取；失败不暴露输出 |
-| BitPos | `BitPos(usize)` | 单位为 Bit；只用 checked arithmetic |
+| Wire | 调用期 Decode 切片，Encode 私有缓冲 | 留存视图须有不可变所有者或副本。仅发布完整输出。 |
+| BitPos | 受检位位置 | 仅在存储边界转换为机器下标。 |
 | Region | `Region { start: BitPos, end: BitPos }` | 左闭右开；start ≤ end ≤ 父/线上边界 |
 | Cursor | `Cursor { pos, region }` | 每次读取前检查 Region |
 | FieldId | 稳定的源/消息/字段身份 | 不与运行时重复索引混淆 |
@@ -132,88 +132,52 @@ Load 边界可以使用动态反射。热 Decode/Encode 路径可以使用编译
 | ProfilePlan | 不可变拥有型图，必要时由 `Arc<ProfilePlan>` 共享 | 不存每次调用的可变 Cursor/事实环境 |
 | CallState | 每次调用派生的事实环境、Cursor、Budget 和临时值 | 并发调用隔离；不接收调用方协议 Context |
 | Write ownership | Bit mask/区间所有权元数据 | 活动字段不能静默重叠 |
-| Budget | 类型化限制和用量计数器 | 带检查、单调、维度明确 |
+| Budget | 类型化用量与限额 | 累计用量与峰值不回退。存活和预留可下降。 |
 
 仅在内存/Slice 边界使用 `usize`。语义单位必须显式；索引/分配前使用 `checked_add`、`checked_mul` 和 checked conversion。线上长度和偏移不得使用 `wrapping_*` 或无检查转换。
 
-### 9.2 建议 API 形状
+### 9.2 待评审的操作合同
 
-以下签名仅供设计讨论，尚未冻结：
+公共 Python Codec 持有准入计划。Rust 显式接收不可变句柄。下表规定提案义务，具体签名、异常类型和释放方法留给 #9 与 #13。调用方不提供 Profile 或协议 Context，不增设 Parse 或 Validate 步骤。限额和可选展示偏好不能补入缺失的线缆事实。
 
-```rust
-pub fn load(
-    descriptors: &[u8],
-    contract: &SchemaContract,
-    limits: LoadLimits,
-) -> Result<Arc<ProfilePlan>, LoadError>;
+| 操作 | 必需输入与成功结果 | 拒绝与生命期 |
+|---|---|---|
+| Load | 一份自描述源，含确切描述符、版本化选项、导入和注册表合同，另给限额。确定唯一相容 Profile。返回句柄，明确入口、操作、支持域及排除项。 | 不发布残缺计划、能力清单或缓存项。换版失败保留原版本。 |
+| Decode | 一条有界不可变消息及限额。使用准入的 ROOT 或 DISPATCH。[RC1 §4.3](../schema/semantic-contracts.zh-CN.md) 要求根精确消费且按八位对齐。返回 X、以位计且等于输入完整位长的 K 及必需 R 的快照。 | 不因前缀成功而接受多余数据。调用期借用不可逸出。留存区间须按[第 21 节](#payload)持有所有者或副本。失败不提交 K。 |
+| Encode | 相容的可写值及限额。绑定入口，读取一次 X 与断言 H。选择、顺序及委托测量证据稳定至写出。通过范围、归属、覆盖及退出检查后返回完整八位组。 | 不隐式重放 R 或 Detail，不代填缺失选择，不补齐残缺根，不暴露部分写入。 |
+| 结果视图 | 值 JSON 与树读取快照。可选采集在 Decode 前选定。详细视图要求证据匹配。PB 导出独立对象。 | 下游失败不能改变已提交的 Decode。组合接口须明确输出是否联合发布。承诺联合发布时失败两者均不交付。 |
 
-pub fn decode(
-    plan: &ProfilePlan,
-    input: &[u8],
-    limits: DecodeLimits,
-) -> Result<DecodedMessage, DecodeError>;
-
-pub fn encode(
-    plan: &ProfilePlan,
-    value: &MessageValue,
-    limits: EncodeLimits,
-) -> Result<Vec<u8>, EncodeError>;
-```
-
-公共接口应尽量保持小。V1 不设置调用方提供的 DecodeContext/EncodeContext；执行事实环境由 CallState 拥有，并从 Plan 和当前操作派生。Limits 必须区分配置上限和实际用量。Decode 必须返回封装合同要求的消费长度/Bit 位置和保留信息。支持部分消息或拼接流的精确公共结果类型，必须在实现这些用例前确定。
+流式前缀或调用方指定根须另有分帧与准入合同。不得从内部游标返回推出该能力。结构化失败携带绑定阶段、类别、源或操作身份、带下标的路径，以及有定义的位位置和适用的不足维度。即使外层接口隐藏内部标识，也要保留记账与回退证据。
 
 <a id="policy-refinement"></a>
 **A7 的选择与执行。** 沿用[语义合同 §16.3](../schema/semantic-contracts.zh-CN.md#execution-adequacy)。将获准策略及成本版本绑定到受检计划或构建配置，调用状态独立。若已有接口通过 MessageValue 表达选择，须逐项保留分支、显式零和缺席。不得为修复映射缺口自行增加参数。Decode 使用线缆判别证据，不能依靠哈希遍历顺序猜测。
 
 验证每个出口的返回值、错误和回退。预扣失败时核对拒付动作、位置及之前的费用，包含已恢复的子节点。绑定具体 Rust 路径时，先固定策略再比较输出。单测某次返回值属于允许集不能证明策略一致性。
 
-### 9.3 内部执行模式
+### 9.3 调度、失败与发布
 
-建议使用显式的每次调用状态，例如：
+Load 按校验阶段和源顺序检查有限调用 DAG。依赖同序时用稳定源身份裁决。调用核验句柄、操作和绑定入口，无需重新解释 Schema。CallState 持有帧栈、守卫事实、物理与生效下标、待决诊断、检查点、覆盖、费用及私有输出。下表逐动作应用[语义合同第 6–7 节](../schema/semantic-contracts.zh-CN.md#fault-contract)。第 4 节的错误种类不构成全局优先序。到规定读取点仍缺必需事实报 InvalidConditionState。值域错误指字段起点，多余数据指首个未消费位，无线缆位置的静态错误只报源身份。
 
-```rust
-struct DecodeState<'a> {
-    input: &'a [u8],
-    cursor: Cursor,
-    facts: FactEnv,
-    values: ValueEnv,
-    retained: RetainedData,
-    budget: BudgetState,
-}
+| 步骤 | 裁决与反例 |
+|---|---|
+| 已知事实 | 按活动依赖顺序，在构造地址前检查已有事实、算术及已知值域。未启用分支不访问子项。证据未到不能当作守卫为假。 |
+| 包含 | 普通读取越过更紧的内界报 OutOfRegion。若输入先结束或同界，在首个排除位报 TruncatedInput。不得预读以挑选错误。 |
+| 预扣 | 每个受保护动作前核对含预留的完整有序需求。拒付在动作起点报 ResourceExhausted，该动作无效果。检查新读数据本身也可能收费。已确定的终止故障阻止后续扣费。 |
+| 执行与返回 | 只执行所选子项一次。恢复父作用域及上界，传递子项实际终点 q。声明的所有者应用尾策略，在要求精确时检查。根 Exact 先于根退出断言。自定界子项后可以还有兄弟。 |
+| 仲裁与回退 | 待决协议诊断在规定点按绑定优先级、物理位置与稳定规则裁决。边界不安全或预扣拒绝立即停止。先固定选中故障再撤销。恢复游标、事实、下标、值、证据、字节和写入掩码。保留既付工作、首次覆盖和峰值。 |
+| 恢复或提交 | 仅获准的外层处理者可在独立验证的边界恢复已分类事件，且恢复要计费。不得恢复预算失败或支持域终止。子项提交仍属于祖先私有状态。最后才由根发布。保护无需新增分配或扣费的失败路径。 |
 
-struct EncodeState<'a> {
-    facts: FactEnv,
-    values: &'a MessageValue,
-    writer: BitWriter,
-    budget: BudgetState,
-}
-```
+### 9.4 执行职责及来源追踪
 
-构造器实现遵循同一顺序：
-1. 使用前校验 Plan，并从当前输入/值推导必需事实；
-2. 用 checked arithmetic 派生有界子 Region；
-3. 在相应读取/写入/分配/迭代前扣减预算；
-4. 在隔离子状态或 checkpoint 中执行子节点；
-5. 校验精确消耗和所有权；
-6. 只有成功后才提交子值/Cursor/输出。
-
-内部可以使用 checkpoint/rollback，但公共 API 失败时不能暴露成功的部分结果。不能为了原子性在每个节点复制整个输出缓冲区；应选择栈作用域 Writer checkpoint 或分阶段 Region buffer，并进行基准测试。
-
-### 9.4 构造器到模块的映射
-
-| CoreSyntax | 主要 Rust 模块 | 关键实现职责 |
+| RC1 | 责任模块 | 各适用方向须保持的观察 |
 |---|---|---|
-| Primitive | wire/value | 带检查的标量和 Bit 字段访问 |
-| Sequence | layout | 有序子节点执行和 Cursor 传递 |
-| BoundedRegion | layout/wire | 前缀、子 Region 和尾部策略检查 |
-| Choice | layout/rules | 确定性 Selector 和分支执行 |
-| C5 → C4 | rules/value | 方向相关条件和 Absent/Present |
-| Repeat | layout/budget | 有限终止和每实例身份 |
-| C2 + C1 | layout/wire | 后继游标、段归属、精确覆盖 |
-| C8 → edge | layout/value | 子 Scope、消息身份和父状态恢复 |
-| C9 → C1 | layout/value | 精确有界原始字节保留 |
-| Delegate | adapter | 有界接口及错误/预算对账 |
-| C11 → C4 | profile/load/layout | 注册表校验和消息 ProfilePlan 选择 |
+| C1 | wire/value | 受检标量、掩码或有界八位组，含原 C9 原始字节。保持相邻位。 |
+| C2 | layout/rules | 顺序、后继和指定出现项上的有序检查。C7 降为 C2 配合 C1，证明唯一归属。 |
+| C3 | layout/wire | 推导子界，判定访问，执行所有者尾策略。 |
+| C4 | rules/layout | 选择或守卫，含 C5 与 C11。收发分别核对证据、优先级、未命中和探测费用。 |
+| C6 | layout/budget | 跳过也须证明进展。分离物理与生效下标。 |
+| C10 | adapter | 成功、失败与违约均核对版本、范围、响应类型及结算。 |
+| 消息边（C8） | layout/value | 内联仍保留身份、作用域、路径、费用和实际返回点。 |
 
 ### 9.5 Rust 特有安全与性能规则
 
@@ -296,7 +260,7 @@ Runtime 设计必须对照 `examples/` 下固定的本地 NAS 和 NEWNAS Schema 
 |---|---|---|
 | 叶值 | 绑定声明类型和精确值。位串保留有效位数及顺序，八位组串保留字节，枚举保留数值身份。需要保留的接收原码另存 R。 | 长度为零的字节串已出现。规范化的枚举名称无法还原备用接收码。 |
 | SEQUENCE | 按声明顺序，以稳定使用点身份定位字段。需区分存在性时使用 `Absent` 或 `Present(value)`。 | 显式零和空消息都不同于缺失。执行期暂不可知不能当作缺失。 |
-| CHOICE | 分支身份与载荷成对保存。映射到相应 PB 分支。即便载荷相同也保留调用方可选的表示。 | 选中空分支不同于可选选择未设置。必选分支未选则失败。 |
+| CHOICE | VALUE 即使是空消息也绑定选中 PB 分支。保留独立键和调用方选择。 | EMPTY 有 CaseId 而无载荷分支。仅凭未设置 oneof 不能证明 EMPTY 或缺席。见[第 24 节](#freeze-review)。 |
 | SEQUENCE OF | 保留生效顺序及重复值。可选容器的存在性在向量外表达。以父级内的逻辑下标定位每个保留项。 | 物理处置依次为保留、忽略、保留时，物理 0、2 对应逻辑 0、1。中间项没有值下标。 |
 | 有界或委托内容 | 只有声明的执行实际返回类型化子值时才挂接。按自身类型保留有界的不透明字节。 | 可识别的前缀不授权调用另一解码器。 |
 
@@ -390,9 +354,9 @@ AuthenticationRequest  SEQUENCE
 
 ### 18.1 哪些成本随表示改变？
 
-计划持有不可变元数据，包含内联字段的源使用点。生效实例归各次调用所有。为已出现的字段或选中的分支保留局部槽。缺失不占槽。空容器若需区分存在性，仍占一个槽。下列计量对象是已提交且不含撤销项的不可变快照。事务在提交或回退前另需暂存空间。
+计划持有不可变元数据，包含内联字段的源使用点。生效实例归各次调用所有。为已出现的字段或选中的 VALUE 分支保留局部槽。缺失不占槽。空容器若需区分存在性，仍占一个槽。下列计量对象是已提交且不含撤销项的不可变快照。事务在提交或回退前另需暂存空间。
 
-单根内，M 统计消息实例，含空消息。N 统计至少有一个已占字段的消息。F 统计已占字段，含列表容器。L 为非空列表数，E 为元素总数。U = F + E。消息型元素计一个元素和一个消息，其字段计入该消息。选中的分支占一个字段。oneof 不另加包装。首轮按八字节对齐、64 位指针、精确容量计算。根头计入字节且内嵌在结果中。分配次数只计结构堆块。
+单根内，M 统计消息实例，含空消息。N 统计至少有一个已占字段的消息。F 统计已占字段，含列表容器。L 为非空列表数，E 为元素总数。U = F + E。消息型元素计一个元素和一个消息，其字段计入该消息。选中的 VALUE 分支占一个字段。oneof 不另加包装。首轮按八字节对齐、64 位指针、精确容量计算。根头计入字节且内嵌在结果中。分配次数只计结构堆块。
 
 | 候选 | 明确的计价假设 | 存活字节 | 堆块 |
 |---|---|---:|---:|
@@ -444,7 +408,7 @@ Load 时按父类型给每个承载值的使用点分配从零开始的序号。
 
 b 为跳过位图前缀后的第一个数据字，m 为存在向量，最低位对应序号零。查序号 i 时先核对所有者及 `0 ≤ i < w`。m[i] 未置位则返回缺失，不读值。否则读取 `b + rank(i)`，其中 rank 只统计 i 之前的置位数。列表下标 j 满足 `0 ≤ j < count` 时读取 `base + j`。访问前检查加法、乘八、包含关系及类型转换。在字边界避免移位量等于字宽。高位填充为零。每层消息最多查 ceil(w/64) 个位图字，每层列表直接定位一个元素。顺序访问时只枚举一次置位项，不为每项重算前缀。
 
-显式零、已出现的空列表和选中空分支即使载荷字为零也各占一个槽。零长块可用偏移零且不解引用。非空数据同样允许从零开始。不能从偏移推断存在性。双分支同时选中或必选分支缺失应在规定阶段拒绝。EMPTY 行或调用方选择若没有唯一序号，须另设绑定或沿用第 18 节。不能因此消去独立信息。各表须落在受检地址域内。若承诺支持更大输入，需提供保持相同观察行为的宽布局。
+显式零、已出现的空列表和选中的空 VALUE 消息即使载荷字为零也各占一个槽。零长块可用偏移零且不解引用。非空数据同样允许从零开始。不能从偏移推断存在性。双分支同时选中或必选分支缺失应在规定阶段拒绝。调用方选择若没有唯一序号，须另设绑定或沿用第 18 节。不能因此消去独立信息。各表须落在受检地址域内。若承诺支持更大输入，需提供保持相同观察行为的宽布局。
 
 ### 19.2 单次解码如何构造连续块
 
@@ -468,7 +432,7 @@ b 为跳过位图前缀后的第一个数据字，m 为存在向量，最低位�
 
 ### 20.1 按使用位置选择写入方式
 
-1. **空结构。** 即使子块占零个字，也保留已接受的父位、分支或列表位置。被忽略的出现项不占生效成员，接收证据按合同独立保留。
+1. **空结构。** 即使子块占零个字，也保留已接受的父位、VALUE 分支或列表位置。被忽略的出现项不占生效成员，接收证据按合同独立保留。
 2. **私有尾段。** 对宽度 w ≤ 32 的非空叶结构，要求每个潜在槽能用一个字表示，关闭前能裁决各序号，且独占结果尾段。一次预留 w 个字及一个临时位图字。载荷另存。只为已初始化且接受的值置位，包括显式零。关闭时按序号从低到高扫描置位项，将每项移到前缀计数给出的位置。形成内联引用后释放空位与临时位图。迟到的处置仍可丢弃整个私有块。空位始终不可见。
 3. **默认暂存。** 若子项、委托或其他效果可能追加到该尾段，或无法确定独占性，写入前就选第 19.2 节。父项预留空间与成员置位分开。后代允许先完成。列表按原序提交保留元素。记录先放必要的位图前缀，再按序放置生效字。先完成局部检查及容量预留，再执行允许重叠的最终搬移。仅释放本帧暂存，不得覆盖旧帧。
 
@@ -587,3 +551,41 @@ b 为跳过位图前缀后的第一个数据字，m 为存在向量，最低位�
 3. **可选及下游工作。** 先保护核心容量。在共同物理上限内独立约束采集、渲染和绑定工作。无法隔离时在开始前关闭可选采集。执行中可选预留耗尽则丢弃可选状态，保持核心行为。Python 对象可比全部 Codec 调用更长寿。进程界因此需要对未释放所有者设准入上限，或明确划出调用方内存边界。
 
 并发时，在每个时刻对各调用和留存结果的活跃分配身份求并集。缓存计划每版计一次。Detail 中的别名不再增加一份完整输入。独立输入副本、PB 目标和旧计划即便字节相同也分别计。单次调用限额不能约束留存结果的数量。
+
+<a id="freeze-review"></a>
+
+## 24. Rust 总体架构冻结前评审 · #44
+
+**保留提案，暂不冻结。** [#39 的 835d9cc4](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/README.zh-CN.md#phase3-review) 自评 #7 第 2–5 项在所列范围内满足，第 1 项部分满足。5,955 条 NAS 和 70 条 NEWNAS 声明路径、18,075 条投影轨迹与 192,264 个拒付阈值尚不能证明独立要求的反向覆盖。同一清单来回核对仍会遗漏双方都没记录的要求。固定输入、候选修订与本评审分别记录。
+
+**[7760673d](https://github.com/odango-chan/jiesheng-codec/blob/7760673deaf01b502dcc8af2e20b206e9cf91c7b/experiments/poc/phase3/exit_checks.py) 的增量。** 修订候选通过[Schema 检查](https://github.com/odango-chan/jiesheng-codec/actions/runs/52908920063)。按四个调用位置分别索引三条内容守卫。7D/01 与 78 共用正文时，长度界留在使用边上。7D 见证中，完成定界的首项即使未贡献值，也可能已占用判重位置。若随子项回退这条事实，就可能接受不获准的替代项。由外层帧保留该处置，直到自身提交或回退。这只适用于所列范围，不能推广为统一判重策略。
+
+### 24.1 七轮审计中哪些结论可以沿用？
+
+| 轮次 | 各实现必须保持 | 仍有条件的结论 |
+|---|---|---|
+| 1 · 第 15–17 节 | 一次准入调用产生 X、K 和必需 R。Detail 可选。 | NAS、PFCP、NGAP 示例只说明展示。 |
+| 2 · 第 18 节 | 三种候选都须区分存在性、顺序、选择与所有权。 | 成本比较不能决定公共 ABI。 |
+| 3 · 第 19 节 | 由使用点与位次找回每个出现字段。 | 无唯一序号时另设表示。 |
+| 4 · 第 20 节 | 祖先检查完成前保持构造器私有。 | 直接写要求序号决策已定且状态可撤销。 |
+| 5 · 第 21 节 | 逸出字节区间持有稳定不可变所有者或副本。 | 借用可能固定整个后备。 |
+| 6 · 第 22 节 | 可选记录绑定原执行。 | 采集与渲染各有独立限额。 |
+| 7 · 第 23 节 | 保持每个逻辑计费前缀，重叠存活的所有者各计一次。 | 各目标与 PB 后端仍需校准容量估算。 |
+
+### 24.2 接口裁决
+
+**Load → ProfilePlan。** 按根、使用路径、方向、操作、可达判定计算[支持闭包](../schema/semantic-contracts.zh-CN.md#support-domain)。无法证明不可达就保留。Full 覆盖全部必需结果。Restricted 在降低前先划分源域。只凭已支持事实在首个缺失操作前判定切点，以 Unsupported 终止，禁止越过。保留相同目标的其他使用点。闭包不全时 Load 拒绝。缺失操作没有可调用计划。分发识别出排除项和未知键须分开。
+
+**共享。** 绑定确切描述符与导入闭包、选项、注册表、准入范围、委托合同、能力、选择与成本版本。每个使用点追至 IR，每个计划动作反查使用点或有依据的降低步骤。共享正文须保留各使用点边界、检查与错误位置。拒绝调用图中未消解的环。有界重复用 C6。缓存命中仍须按本次限额保持承诺的 Load 检查、首次拒付及发布行为，否则绕过复用。新版不得重释旧结果。
+
+**CallState → 公共结果。** 按第 9.2–9.4 节执行。即使关闭采集，物理检查所需事实也保留至裁决。有界相邻配对可以暂存一个待决键、来源及所需仲裁证据。被忽略项仍可能影响检查。投影为假本身不消费，也不产生成员。C6 跳过则提交一个已验证物理区间，只增加物理下标。两者均不产生生效成员。仅规定的观察随 R 逸出。
+
+**PB ↔ X。** 应用默认值前核对描述符身份、入口和字段角色。Input 提供独立值。OutputOnly 无写权限。Checked 校验显式断言，包括零。ImplicitAssertion 仅按约定解释默认值。绑定合并必需区别时拒绝。VALUE 分支即使是空消息也要选中 oneof。[局部 EMPTY 行](../schema/semantic-contracts.zh-CN.md#unit-send)保留独立键与唯一 CaseId，没有 BranchId、PB 载荷或虚构分支槽，正文推进零位。它不能分发根。缺键或为该行提供任何载荷均拒绝。接收成功不保证可以发送。
+
+**输出。** 必需错误或观察不能依赖 Detail。独立保障核心资源。同等核心资源下，采集关闭、耗尽和完整三态保持同一核心结果。缺所需证据报 unavailable，视图触限按合同报 limited。视图或 PB 失败不撤销已发布结果。禁止重跑 Decode、静默降级转储或编辑后复用旧位置。
+
+### 24.3 冻结边界
+
+本轮案例维持 Schema Language 与 Semantic Contracts。现有[声明规则](../schema/encoding-rules.zh-CN.md#match-authoring)和[检查基准](../schema/semantic-contracts.zh-CN.md#basis)可表达两项 [NAS 检查](../../validation/nas/nas-schema-mapping.zh-CN.md#freeze-witness)。仍需将索引绑定贯穿完整计划，核对实际调度顺序。已批准要求无法无损声明时回改 Language。固定声明与策略后，若必需观察、错误位置或费用前缀仍有冲突，再回改 Semantic Contracts。降低或 PB 映射缺陷先由对应层修正。
+
+#7 退出前须裁决范围并闭合独立反查，含 [NEWNAS 限制](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/newnas/newnas-schema-mapping.zh-CN.md#phase3-exit)。随后 #8 独立评估 PFCP。#9 与 #43 收口操作签名、错误投影、所有权和可执行限额后，交 #10 独立评审并由 Owner 明确验收。实施另需授权。具体 A7 执行、已安装 A8 工件、实测和互通留作[验证方案](../../verification/formal/formal-verification.zh-CN.md#freeze-proof)的后续证据。

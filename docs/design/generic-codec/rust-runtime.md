@@ -2,19 +2,19 @@
 
 # Rust Runtime Design
 
-[Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 · A7-COMMON-006 · A7-COMMON-007 · A7-COMMON-008 · A7-COMMON-009 · A7-COMMON-010
+[Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A7-COMMON-001 · A7-COMMON-002 · A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 · A7-COMMON-006 · A7-COMMON-007 · A7-COMMON-008 · A7-COMMON-009 · A7-COMMON-010 · A7-COMMON-011
 
 **Status:** design baseline, pending review  
 **Date:** 2026-12-31
 
-[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output) · [Detail records](#detail-layout) · [Lifetime and budgets](#lifetime)
+[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output) · [Detail records](#detail-layout) · [Lifetime and budgets](#lifetime) · [Freeze review](#freeze-review)
 
 ## 1. Role and lifecycle
 
 Rust is the target implementation language. Go is a reference baseline, not a blueprint. The runtime derives from the Schema source contract and the normative generic semantic contracts.
 
 Semantic lifecycle:
-- load(DescriptorSet, contract metadata, limits) -> immutable ProfilePlan or LoadError;
+- load(self-describing source, limits) -> immutable ProfilePlan or LoadError;
 - decode(ProfilePlan, bounded input, budget) -> Decoded or DecodeError;
 - encode(ProfilePlan, value, budget) -> Encoded or EncodeError.
 
@@ -34,11 +34,11 @@ Load normalizes, resolves static references, compiles plans, and fails closed. D
 | wire | Checked bit/byte access, endian operations, bounded cursor |
 | layout | Sequence, choice, repeated, nested, bounded regions |
 | rules | Wire-executable conditions, presence/layout rules, length/count, scoped references; preserve semantic-only condition metadata without execution |
-| placement | Compiled anchor/segment plans and static uniqueness checks |
-| value | Dynamic Protobuf/value mapping and presence preservation |
+| placement | Static ownership and anchor checks lowered to existing forms |
+| value | Typed X and presence, with a separate PB binding |
 | presentation | [Read-only views](#formatted-output), coordinate projection, visibility and view limits |
 | error | Typed error categories and source/runtime locations |
-| budget | Explicit limits and monotonic accounting |
+| budget | Explicit limits, reservations, usage and peaks |
 | profile | NAS/PFCP metadata adapters; no protocol-specific core branches |
 
 Initially these can be modules in one crate. Split into workspace crates only when dependency direction or build isolation requires it.
@@ -47,7 +47,7 @@ Initially these can be modules in one crate. Split into workspace crates only wh
 
 A loaded ProfilePlan is immutable and shareable (for example via Arc). Each Decode/Encode call owns its cursor, scope, budget, and output state; concurrent calls share no implicit mutable state.
 
-Cursor operations are checked and bounded by the current parent region. Nested execution receives a child region and explicit scope; returning restores parent state. Repeated instances have explicit identity/index. Conditions read only declared, available dependencies. Failed Encode does not return a successful partial wire message.
+Cursor operations are checked and bounded by the current parent region. Nested execution receives a child region and explicit scope; success restores the parent scope and bound with the actual return cursor. Failure restores the checkpoint after selecting the fault. Repeated instances have explicit identity/index. Conditions read only declared, available dependencies. Failed Encode does not return a successful partial wire message.
 
 Avoid unsafe Rust in the core unless a measured need is demonstrated and a separate safety argument is reviewed. Prefer slices, checked arithmetic, explicit bounds, and typed errors.
 
@@ -55,13 +55,13 @@ Avoid unsafe Rust in the core unless a measured need is demonstrated and a separ
 
 At minimum distinguish malformed/contradictory descriptor, unsupported required construct, unresolvable declared dependency, truncated input, invalid length/count, invalid discriminator/unknown required branch, bounds/overflow, value not encodable, resource budget exceeded, and delegated operation failure.
 
-Error precedence and externally visible offsets are specified independently. Unknown or unsupported required metadata fails closed. An enum variant does not establish support.
+Use [Semantic Contracts §6.3](../schema/semantic-contracts.md#fault-contract) for precedence and offsets. Unknown or unsupported required metadata fails closed. An enum variant does not establish support.
 
 ## 5. Protobuf integration
 
-Protobuf is the structured value model and descriptor source, not the protocol wire format. Preserve scalar interpretation, explicit presence/default distinction, repeated order, oneof selection, nested identity, and required custom extensions.
+Protobuf supplies descriptors and a public binding for X. It dictates neither internal storage nor protocol bytes. Preserve scalar interpretation, explicit presence/default distinction, repeated order, oneof selection, nested identity, and required custom extensions.
 
-Dynamic reflection may be used at Load boundaries. Hot Decode/Encode paths may use compiled field handles/indexes to avoid repeated name lookup, but this is a performance hypothesis to measure, not a premature requirement.
+Allow dynamic reflection at Load. Bind stable handles there. Keep repeated string lookup out of hot paths. Measure the choice of handle layout.
 
 ## 6. Concurrency and performance
 
@@ -103,8 +103,8 @@ The following are proposed representations; names may change during implementati
 | Semantic concept | Rust representation | Required invariant |
 |---|---|---|
 | Octet | `u8` newtype or validated byte boundary | Values are always 0..=255 by Rust type |
-| Wire | borrowed `&[u8]` for Decode; owned `Vec<u8>` for completed Encode | No unbounded read; output is not exposed on failure |
-| BitPos | `BitPos(usize)` | Unit is bits; checked arithmetic only |
+| Wire | Call-local Decode slice, private Encode buffer | A retained view needs an immutable owner or a copy. Publish only complete output. |
+| BitPos | Checked bit position | Convert to a machine index only at the storage boundary. |
 | Region | `Region { start: BitPos, end: BitPos }` | Half-open; start <= end <= parent/wire bound |
 | Cursor | `Cursor { pos, region }` | Every read checks region before advancing |
 | FieldId | stable source/message/field identity | Never confused with runtime repeated index |
@@ -114,88 +114,52 @@ The following are proposed representations; names may change during implementati
 | ProfilePlan | immutable owned graph, shared by `Arc<ProfilePlan>` if useful | No per-call mutable cursor/facts stored in ProfilePlan |
 | CallState | per-invocation derived fact environment, cursor, budget and scratch values | Concurrent calls are isolated; no caller-supplied protocol Context |
 | Write ownership | bit mask/interval ownership metadata | Active fields cannot silently overlap |
-| Budget | typed limits and usage counters | Checked, monotonic, and dimensionally explicit |
+| Budget | Typed counters and limits | Cumulative usage and peaks never decrease. Live and held resources can fall. |
 
 Use `usize` only at the memory/slice boundary. Keep semantic units explicit and use `checked_add`, `checked_mul`, and checked conversions before indexing or allocation. Do not use `wrapping_*` or unchecked casts for wire lengths and offsets.
 
-### 9.2 Proposed API shape
+### 9.2 Operation contracts for review
 
-The public surface should remain small:
+The public Python Codec holds the admitted plan. Rust receives an explicit immutable handle. The table fixes proposed obligations, leaving concrete signatures, exception types and release methods to #9 and #13. No caller-supplied Profile, protocol Context, Parse or Validate step. Limits and optional presentation preferences cannot supply a missing wire fact.
 
-```rust
-pub fn load(
-    descriptors: &[u8],
-    contract: &SchemaContract,
-    limits: LoadLimits,
-) -> Result<Arc<ProfilePlan>, LoadError>;
+| Operation | Required inputs and successful result | Rejection and lifetime |
+|---|---|---|
+| Load | One self-describing source with exact descriptors, versioned options, imports and registry contract, plus limits. Resolve one compatible profile. Return a handle with entry, operation and support scope, including exclusions. | No partial plan, support list or cache entry. A failed replacement leaves the prior generation intact. |
+| Decode | One bounded immutable message and limits. Use the admitted ROOT or DISPATCH. [RC1 §4.3](../schema/semantic-contracts.md) requires an exact octet-aligned root. Return a snapshot of X, K in bits equal to the full input bit length, and required R. | No successful prefix on trailing data. A call-local borrow cannot escape. Any retained range needs the owner or copy in [§21](#payload). No committed K on failure. |
+| Encode | A compatible writable value and limits. Bind the entry and read X and assertions H once. Stabilize choices, order and delegate measurement evidence through writing. Return whole octets after extent, ownership, coverage and exit checks. | No implicit replay of R or Detail, no filling a missing choice, padding a partial root or exposing a partial writer. |
+| Result views | Value JSON and tree read the snapshot. Select optional capture before Decode. Detailed views require matching evidence. PB export creates an independent object. | A downstream failure cannot change a committed Decode. A combined facade must state whether outputs publish together. Under a joint promise publish neither on failure. |
 
-pub fn decode(
-    plan: &ProfilePlan,
-    input: &[u8],
-    limits: DecodeLimits,
-) -> Result<DecodedMessage, DecodeError>;
-
-pub fn encode(
-    plan: &ProfilePlan,
-    value: &MessageValue,
-    limits: EncodeLimits,
-) -> Result<Vec<u8>, EncodeError>;
-```
-
-These signatures are illustrative, not frozen. No caller-supplied DecodeContext or EncodeContext is part of the V1 API. The execution fact environment is owned by CallState and derived from the plan and current operation. Limits distinguish configured ceilings from actual usage. Decode returns consumed length/bit position and retained information required by the framing contract; the exact public result type must be chosen before implementing partial-message or concatenated-stream use cases.
+A partial stream or caller-selected root would need its own framing and admission contract. Do not infer it from internal cursor returns. A structured failure carries the bound phase, category, source or operation identity, indexed path, defined bit position and deficient dimension where applicable. Preserve accounting and rollback evidence even if the facade does not expose internal identifiers.
 
 <a id="policy-refinement"></a>
 **A7 choice and execution.** Apply [Semantic Contracts §16.3](../schema/semantic-contracts.md#execution-adequacy). Bind the authorized policy and cost version to the checked plan or build configuration. Isolate per-call state. For choices expressed by MessageValue under an existing interface, preserve branch, explicit zero and absence. Do not invent an argument to repair a representation gap. Decode uses wire discriminators and cannot guess from hash iteration order.
 
 Verify returns, errors and rollback at each exit. For failed precharge check the denied action, location and prior charges including recovered children. Pin the policy before comparing concrete Rust outputs. Testing membership of a single result in the allowed set cannot establish policy consistency.
 
-### 9.3 Internal execution pattern
+### 9.3 Schedule, failure and publication
 
-Use an explicit per-call state, for example:
+Load checks the finite invocation DAG in validation phase and source order. Break dependency ties by stable source identity. A call checks its handle, operation and bound entry without reinterpreting Schema. CallState owns the frame stack, guard facts, physical and effective indices, pending diagnostics, checkpoints, coverage, charges and private outputs. The schedule below applies [Semantic Contracts sections 6–7](../schema/semantic-contracts.md#fault-contract) at each action. The error list in §4 gives no global ranking. A required fact missing at its scheduled read yields InvalidConditionState. Report a domain error at the field start, excess data at the first unconsumed bit and a static error without a wire position by source identity.
 
-```rust
-struct DecodeState<'a> {
-    input: &'a [u8],
-    cursor: Cursor,
-    facts: FactEnv,
-    values: ValueEnv,
-    retained: RetainedData,
-    budget: BudgetState,
-}
+| Step | Decision and counterexample |
+|---|---|
+| Known facts | Follow the active dependency order. Check available facts, arithmetic and known domains before constructing an address. A disabled branch contributes no child access. Late evidence is not a false guard. |
+| Containment | For an ordinary read crossing the tighter inner end report OutOfRegion. If the input ends first or both ends coincide report TruncatedInput at the first excluded bit. Do not look ahead for a preferred error. |
+| Precharge | Before each protected action check the full ordered demand including reservations. Denial reports ResourceExhausted at the action start, with no effect of that action. Checking newly read data may itself require a paid step. An already terminal fault precludes later charges. |
+| Execute and return | Use the selected child once. Restore the parent scope and bound, propagate the child's actual end q. The declared owner applies its tail policy and checks exactness where required. Root Exact precedes root exit assertions. A short self-delimiting child may leave a sibling. |
+| Arbitrate and unwind | Resolve pending protocol diagnostics at their declared point by bound priority, physical position and stable rule. Stop immediately on unsafe access or denied precharge. Freeze the selected fault before undo. Restore cursor, facts, indices, values, evidence, bytes and writer masks. Keep paid work, first-touch coverage and peaks. |
+| Recovery or commit | Only the authorized outer handler at an independently verified boundary can recover a classified event. It pays for recovery. Never recover a budget failure or support cut. A child commit is private to ancestors. Root publication is last. Protect a failure path requiring no fresh allocation or charge. |
 
-struct EncodeState<'a> {
-    facts: FactEnv,
-    values: &'a MessageValue,
-    writer: BitWriter,
-    budget: BudgetState,
-}
-```
+### 9.4 Executable responsibilities and source trace
 
-A constructor implementation should follow the same sequence:
-1. validate the plan and derive required facts from the current input/value before use;
-2. derive its bounded child region with checked arithmetic;
-3. charge budget before the corresponding read/write/allocation/iteration;
-4. execute the child in an isolated sub-state or checkpoint;
-5. verify exact consumption and ownership;
-6. commit child values/cursor/output only after success.
-
-A checkpoint/rollback mechanism may be used internally, but the public API must not expose a partial successful result after failure. Do not clone the entire output buffer on every node merely to obtain atomicity; choose a stack-scoped writer checkpoint or staged region buffer and benchmark it.
-
-### 9.4 Mapping constructors to modules
-
-| CoreSyntax | Main Rust module | Key implementation responsibility |
+| RC1 | Owner | Required observation in each applicable direction |
 |---|---|---|
-| Primitive | wire/value | checked scalar and bit-field access |
-| Sequence | layout | ordered child execution and cursor threading |
-| BoundedRegion | layout/wire | checked prefix, child region and tail policy |
-| Choice | layout/rules | deterministic selector and branch execution |
-| C5 → C4 | rules/value | direction-specific condition and Absent/Present |
-| Repeat | layout/budget | finite termination and per-instance identity |
-| C2 + C1 | layout/wire | continuation cursor, segment ownership and exact coverage |
-| C8 → edge | layout/value | child scope, message identity and parent restoration |
-| C9 → C1 | layout/value | exact bounded raw-byte preservation |
-| Delegate | adapter | bounded interface and error/budget reconciliation |
-| C11 → C4 | profile/load/layout | registry validation and message-plan selection |
+| C1 | wire/value | Checked scalar, mask or bounded octets including raw C9. Preserve neighboring bits. |
+| C2 | layout/rules | Sequence, continuation and ordered checks over the specified occurrences. Lower C7 to C2 with C1 and prove unique ownership. |
+| C3 | layout/wire | Derive the child bound, admit the access and enforce the owner's tail policy. |
+| C4 | rules/layout | Select or guard, including C5 and C11. Check evidence, priority, no match and probe charges independently for receive and send. |
+| C6 | layout/budget | Prove progress even on skip. Separate physical and effective indices. |
+| C10 | adapter | Check version, extent, reply type and settlement on success, failure and breach. |
+| Message edge (C8) | layout/value | Retain identity, scope, path, charges and actual return point across inlining. |
 
 ### 9.5 Rust-specific safety and performance rules
 
@@ -281,7 +245,7 @@ Use the existing [value bridge](../schema/semantic-contracts.md#value-bridge). O
 |---|---|---|
 | Leaf | Bind the declared type and exact value. Preserve bit length and order for bit strings, bytes for octet strings and numeric identity for enums. Keep any required original code separately in R. | A zero-length octet string is present. A normalized enum label cannot recover a reserved receive code. |
 | SEQUENCE | Resolve fields by stable use identity in declaration order. For presence-bearing positions use `Absent` or `Present(value)`. | A present zero and an empty message differ from absence. Unavailable execution knowledge never becomes absence. |
-| CHOICE | Store the selected alternative identity and payload together. Map to the corresponding PB case. Keep caller-selectable representations even if payloads coincide. | A selected empty case differs from an unset optional choice. A required unset choice fails. |
+| CHOICE | VALUE binds a selected PB case even for an empty message. Keep independent keys and caller selections. | EMPTY has a CaseId without a payload arm. An unset oneof alone proves neither EMPTY nor absence. See [§24](#freeze-review). |
 | SEQUENCE OF | Preserve effective order and duplicates. Keep optional container presence outside the vector. Address each retained item by its logical index within the parent. | With physical actions Keep, Ignore, Keep, indices 0 and 2 map to logical 0 and 1. The middle item has no value index. |
 | Bounded or delegated content | Attach a typed child only if its declared execution returned one. Carry opaque content as bounded bytes under its own type. | A recognizable prefix does not authorize another decoder. |
 
@@ -375,9 +339,9 @@ The PFCP and NGAP cases below use the 2026-12-29 example dumps only as presentat
 
 ### 18.1 What changes with the representation?
 
-The plan owns immutable metadata, including the source use behind each inlined field. Each call owns its effective instances. Assign a local slot to an active field or selected arm. Omit absent slots. Empty containers retain a slot when their presence matters. The counts below describe an immutable snapshot with no discarded attempts. A transaction also needs temporary space until commit or rollback.
+The plan owns immutable metadata, including the source use behind each inlined field. Each call owns its effective instances. Assign a local slot to an active field or selected VALUE arm. Omit absent slots. Empty containers retain a slot when their presence matters. The counts below describe an immutable snapshot with no discarded attempts. A transaction also needs temporary space until commit or rollback.
 
-For one root let M count message instances including empty ones, N those with at least one occupied field, F occupied fields including list containers, L nonempty lists and E their total elements. U = F + E. An element that is itself a message contributes one element and one message. Its fields are counted within that message. A selected arm occupies one field. No extra oneof wrapper is charged. Use eight-byte alignment, 64-bit pointers and exact capacity in this first comparison. Count the root header in bytes and keep it inline in the result. Allocation counts below cover structural heap blocks only.
+For one root let M count message instances including empty ones, N those with at least one occupied field, F occupied fields including list containers, L nonempty lists and E their total elements. U = F + E. An element that is itself a message contributes one element and one message. Its fields are counted within that message. A selected VALUE arm occupies one field. No extra oneof wrapper is charged. Use eight-byte alignment, 64-bit pointers and exact capacity in this first comparison. Count the root header in bytes and keep it inline in the result. Allocation counts below cover structural heap blocks only.
 
 | Candidate | Explicit price assumption | Live bytes | Blocks |
 |---|---|---:|---:|
@@ -429,7 +393,7 @@ At Load, bind each value-bearing use to a zero-based ordinal within its parent t
 
 Let b be the first data word after any mask prefix and m the presence vector, with ordinal zero in its low bit. For ordinal i verify the owner and `0 ≤ i < w`. If m[i] is clear, return absent without reading a value. Otherwise read `b + rank(i)`, where rank counts set bits strictly below i. For list index j check `0 ≤ j < count` and read `base + j`. Check addition, multiplication by eight, containment and conversion before access. Avoid a full-width shift at word boundaries. High padding bits are zero. Lookup takes at most ceil(w/64) mask words per message and one element address per list level. A sequential visitor enumerates set bits once. Do not sum ranks repeatedly for a full traversal.
 
-A present zero, a present empty list and a selected empty arm all occupy a slot, even when their payload word is zero. A zero-size block can use offset zero with no dereference. Ordinary offset zero is also valid for nonempty data. Presence never comes from the offset. Reject two selected arms or missing required choices at the prescribed phase. If an EMPTY case or a caller choice has no unique ordinal, supply a dedicated binding or retain §18. This layout does not eliminate independent information. Every table must fit its checked address domain. A required larger input needs a wider layout, with the same observable behavior.
+A present zero, a present empty list and a selected empty VALUE message all occupy a slot, even when their payload word is zero. A zero-size block can use offset zero with no dereference. Ordinary offset zero is also valid for nonempty data. Presence never comes from the offset. Reject two selected arms or missing required choices at the prescribed phase. If a caller choice has no unique ordinal, supply a dedicated binding or retain §18. This layout does not eliminate independent information. Every table must fit its checked address domain. A required larger input needs a wider layout, with the same observable behavior.
 
 ### 19.2 Building blocks without a second Decode
 
@@ -453,7 +417,7 @@ Keep the [eight-byte result](#rank-layout). Compare two construction strategies 
 
 ### 20.1 Placement at a use site
 
-1. **Empty.** Preserve the accepted parent bit, arm or list position even with zero child words. An ignored occurrence contributes no effective member. Keep required receive evidence independently.
+1. **Empty.** Preserve the accepted parent bit, VALUE arm or list position even with zero child words. An ignored occurrence contributes no effective member. Keep required receive evidence independently.
 2. **Private tail.** For a nonempty leaf of width w ≤ 32, require one bounded word per possible slot, a final decision per ordinal before close and exclusive use of the result tail. Reserve w words and one temporary mask together. Any payload storage must be separate. Record a bit only for an initialized, accepted value, including explicit zero. On close scan set ordinals from low to high, moving each word to its prefix rank. Drop unused space and the temporary mask after forming the inline reference. A late disposition can still discard the whole private block. Never expose the gaps.
 3. **Staging by default.** If a child, delegate or side effect may append to that tail, or exclusivity is unknown, choose §19.2 before writing. Reserve tentative parent space separately from membership. Descendants can finish first. Close a list with its surviving elements in order. Close a record with any mask prefix followed by its sorted live words. Perform local checks and reserve all required capacity before the final overlap-safe transfer. Release only this frame's scratch. An older frame cannot be overwritten.
 
@@ -572,3 +536,41 @@ Use the [eight ordered dimensions](../schema/semantic-contracts.md#charge-contra
 3. **Optional and downstream work.** Protect core capacity first. Limit capture, rendering and binding work independently within the shared physical ceiling. Decline optional capture before starting if isolation is impossible. If its reservation runs out during execution, discard optional state and preserve core behavior. A retained Python object can outlive all Codec calls. A process bound therefore needs an admitted limit on outstanding ownership or an explicit boundary to caller-owned memory.
 
 For concurrency, take the union of live allocation identities across calls and retained results at each instant. Count a cached plan once per generation. Do not add a second full input for an alias in Detail. Distinct input copies, PB destinations and old plans remain distinct even when their bytes agree. A per-call limit alone cannot bound the number of retained results.
+
+<a id="freeze-review"></a>
+
+## 24. Rust architecture before freeze · #44
+
+**Keep the design under review.** [#39 at 835d9cc4](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/README.md#phase3-review) reports scoped evidence for #7 criteria 2–5. Criterion 1 remains partial. Its 5,955 NAS and 70 NEWNAS declaration paths, 18,075 projected traces and 192,264 refusal thresholds do not establish reverse coverage from independent requirements. A shared omission survives a round trip through the same inventory. Keep the fixed inputs, candidate revisions and this review distinct.
+
+**Update from [7760673d](https://github.com/odango-chan/jiesheng-codec/blob/7760673deaf01b502dcc8af2e20b206e9cf91c7b/experiments/poc/phase3/exit_checks.py).** [Schema checks](https://github.com/odango-chan/jiesheng-codec/actions/runs/52908920063) pass for the revised candidate. Index the three content guards separately at each of four callers. For the 7D/01 and 78 uses of the same body, keep bounds on the incoming edge. In the 7D witness a fully framed first occurrence can occupy the duplicate slot even when it contributes no value. Rolling back that fact with the child would admit an unauthorized replacement. Keep the disposition in the enclosing frame until its own commit or rollback. This is a scoped example, never a universal duplicate policy.
+
+### 24.1 What carries over from the seven reviews?
+
+| Round | Preserve across implementations | Remains conditional |
+|---|---|---|
+| 1 · §15–17 | One admitted call produces X, K and required R. Detail is optional. | NAS, PFCP and NGAP displays illustrate views only. |
+| 2 · §18 | Distinguish presence, order, choice and ownership in all three candidates. | A cost comparison cannot select a public ABI. |
+| 3 · §19 | Recover each occupied field from its use and rank. | Missing unique ordinals need another representation. |
+| 4 · §20 | Keep the builder private through ancestor checks. | Direct writes need a final ordinal decision and reversible state. |
+| 5 · §21 | An escaped byte range retains a stable immutable owner or copy. | Borrowing can pin the entire backing. |
+| 6 · §22 | Bind optional records to the original execution. | Capture and rendering have separate limits. |
+| 7 · §23 | Preserve every logical charge prefix and count overlapping owners once each. | Capacity estimates require calibration for each target and PB backend. |
+
+### 24.2 Decisions at the interfaces
+
+**Load → ProfilePlan.** Apply [support closure](../schema/semantic-contracts.md#support-domain) per root, use path, direction, operation and reachable decision. Unknown reachability stays in scope. Full covers every required outcome. Restricted needs a source partition before lowering. Decide a cut from supported facts before the first missing action and stop with Unsupported. No skipping across it. Retain other uses of the same target. Reject incomplete closure at Load. A missing operation has no callable plan. A recognized exclusion at dispatch differs from an unknown key.
+
+**Sharing.** Bind the exact descriptor and import closure, options, registry, admitted scope, delegate contracts, capability, selection and cost versions. Keep provenance from every use to IR and from every plan action back to the use or justified lowering step. Share bodies only with use-specific bounds, checks and error sites intact. Reject unresolved cycles in the invocation graph. Represent bounded iteration by C6. A cache hit must reproduce the promised Load checks, first refusal and publication behavior under the current limits. Otherwise bypass reuse. Never let a new generation reinterpret old results.
+
+**CallState → public result.** Use §9.2–9.4. Keep the information required by a physical check until its decision even with capture off. For a bounded adjacent-pair check this may be one pending key and its origin, plus any required arbitration evidence. An ignored element can still affect the check. A false projection contributes no member and by itself consumes nothing. A C6 skip commits one verified physical extent and increments only the physical index. Both leave no effective member. Only prescribed observations escape in R.
+
+**PB ↔ X.** Check descriptor identity, entry and field roles before applying defaults. Input supplies independent values. OutputOnly has no write authority. Checked validates explicit assertions including zero. Only use ImplicitAssertion under the agreed interpretation of defaults. Reject a binding that merges required distinctions. A VALUE arm with an empty message still selects its oneof. A [local EMPTY row](../schema/semantic-contracts.md#unit-send) retains the independent key and unique CaseId, has no BranchId, PB payload or synthetic arm slot, and advances the body by zero. It cannot dispatch a root. Reject a missing key or any supplied payload on that row. Receiving a value need not make it sendable.
+
+**Output.** A required fault or observation cannot depend on Detail. With the same core resources, capture off, exhausted and complete preserve the same core result. Reserve core resources independently. Missing requested evidence yields unavailable, a view limit yields limited under its contract. A view or PB failure cannot revoke a prior publication. Do not replay Decode, silently downgrade a dump, or reuse old positions after edits.
+
+### 24.3 Freeze boundary
+
+Keep Schema Language and Semantic Contracts unchanged for these cases. The [authoring rules](../schema/encoding-rules.md#match-authoring) and [check basis](../schema/semantic-contracts.md#basis) can express the two [NAS checks](../../validation/nas/nas-schema-mapping.md#freeze-witness). Carry the indexed bindings through the complete plan and verify the scheduled order. Reopen Language if an approved requirement has no lossless declaration. Reopen Semantic Contracts if one fixed declaration and policy still admit conflicting required observations, error sites or charge prefixes. A defective lowering or PB mapping goes back to its owner first.
+
+Before #7 exits, obtain scope decisions and close the independent reverse map, including the [NEWNAS restrictions](https://github.com/odango-chan/jiesheng-codec/blob/835d9cc4d717397ade9f338fc090f4763901ca65/docs/validation/newnas/newnas-schema-mapping.md#phase3-exit). Then assess PFCP independently in #8. Reconcile operation signatures, error projections, ownership and enforceable limits in #9 and #43 before independent #10 review and explicit Owner acceptance. Implementation needs separate authorization. Keep concrete A7 execution, installed A8 artifacts, measurements and interoperability as later evidence in the [verification plan](../../verification/formal/formal-verification.md#freeze-proof).
