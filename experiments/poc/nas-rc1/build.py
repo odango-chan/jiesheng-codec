@@ -15,8 +15,8 @@ from google.protobuf import descriptor_pb2 as dp, text_format as tf
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-BASE = ROOT / 'examples/NAS'
-CORE = ROOT / 'docs/design/generic-codec/fixtures/layered/core/options.proto'
+BASE = ROOT / 'tests/fixtures/upstream/NAS'
+CORE = ROOT / 'tests/fixtures/language/layered/core/options.proto'
 LIB = Path('nascodec/v1/nas_options.proto')
 FILES = sorted((BASE/'schema').glob('*.proto'))
 INCLUDE = Path(grpc_tools.__file__).parent / '_proto'

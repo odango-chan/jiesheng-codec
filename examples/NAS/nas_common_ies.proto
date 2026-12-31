@@ -1,0 +1,334 @@
+// CA 5GS NAS common information element value-part structures (TS 24.501 V19.6.2, clause 9.11.2).
+//
+// Wire-format facts are carried by the public RC1 protocol options.
+// Field numbers are an ABI namespace independent of NAS IEIs.
+
+syntax = "proto3";
+
+package ca.protocol.nas.v1;
+
+import "nas_rc1.proto";
+import "nas_5gmm_common.proto";
+
+option java_package = "dev.connectionagent.protocol.nas.v1";
+option java_multiple_files = true;
+
+option (MODULE) = {
+  schema_version: "2.4.0"
+  specification: "3GPP TS 24.501 V19.6.2"
+  schema_identity: "ca.protocol.nas.v1.nas_common_ies"
+  field_number_policy: "field numbers are a stable ABI namespace; they are never derived from or changed with NAS IEIs"
+  iei_mapping_policy: "NAS IEIs are stored in field option the occurrence option only; a field number must never equal an IEI by construction and is checked by tests"
+};
+
+// ==========================================================================
+// AdditionalInformation: TS 24.501 clause 9.11.2.1 (Additional information)
+// ==========================================================================
+message AdditionalInformation {
+  option (IE) = {
+    name: "Additional information"
+    clause: "9.11.2.1"
+    table: "9.11.2.1.1"
+    value_min_octets: 1
+    value_max_octets: 255
+    definition_source: "LCS application (coding depends on the LCS application; TS 24.501 V19.6.2 clause 9.11.2.1 cites no external specification)"
+    notes: "Opaque LCS application value framed by the type 4 length octet; no internal NAS bit structure."
+  };
+  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-ADDITIONAL-INFORMATION"}];
+  reserved 2 to 20;
+}
+
+// ==========================================================================
+// AccessType: TS 24.501 clause 9.11.2.1A (Access type)
+// ==========================================================================
+message AccessType {
+  option (IE) = {
+    name: "Access type"
+    clause: "9.11.2.1A"
+    table: "9.11.2.1A.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 4
+      bit_width: 2
+      value: 0
+      spec_ref: "TS 24.501 9.11.2.1A"
+      notes: "spare/fixed bits: Spare"
+    }
+  };
+  AccessTypeValue access_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 2}];
+
+  reserved 2 to 21;
+}
+
+// ==========================================================================
+// Dnn: TS 24.501 clause 9.11.2.1B (DNN)
+// ==========================================================================
+message Dnn {
+  option (IE) = {
+    name: "DNN"
+    clause: "9.11.2.1B"
+    table: "9.11.2.1B.1"
+    value_min_octets: 1
+    value_max_octets: 100
+    definition_source: "3GPP TS 23.003 V19.8.0 clause 9.1 (Structure of APN)"
+    notes: "APN value framed by the type 4 length octet; label encoding is delegated to TS 23.003 clause 9.1."
+  };
+  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-DNN"}];
+  reserved 2 to 20;
+}
+
+// ==========================================================================
+// EapMessage: TS 24.501 clause 9.11.2.2 (EAP message)
+// ==========================================================================
+message EapMessage {
+  option (IE) = {
+    name: "EAP message"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "9.11.2.2"
+    table: "9.11.2.2.1"
+    value_min_octets: 4
+    value_max_octets: 1501
+    definition_source: "IETF RFC 3748 section 4 (EAP Packet Format)"
+    notes: "Single variable-length EAP packet (IETF RFC 3748) framed by the type 6 length; no internal bit structure."
+    spec_conflicts {
+      id: "C-9.11.2.2-EAP-MESSAGE-MAX-LENGTH"
+      clause: "3GPP TS 24.501 V19.6.2 clause 9.11.2.2"
+      clause_assertion: "Clause 9.11.2.2 defines the EAP message as a type 6 IE with total length 7 to 1503 octets; the TLV-E framing (IEI plus two-octet length) gives a value-part range of 4 to 1500 octets."
+      table: "3GPP TS 24.501 V19.6.2 table 8.2.37.1.1 (mandatory EAP message row)"
+      table_assertion: "Table 8.2.37.1.1 declares the EAP message as LV-E 7-1503; the LV-E framing (two-octet length, no IEI in the row) gives a value-part range of 5 to 1501 octets."
+      schema_resolution: "EapMessage metadata records the occurrence union 4..1501; the TLV-E occurrences (e.g. 8.3.2, 8.2.1) use 4..1500 and the 8.2.37 LV-E occurrence uses 5..1501. The 1501 maximum is retained for traceability and is not an unconditional rejection bound; status is recorded and open for owner review."
+      validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
+    }
+    spec_conflicts {
+      id: "C-8.2.37-EAP-MESSAGE-LV-E-ROW"
+      clause: "3GPP TS 24.501 V19.6.2 clause 8.2.37.1 and clause 9.11.2.2"
+      clause_assertion: "Clause 9.11.2.2 defines a type 6 TLV-E EAP message with a maximum total length of 1503 octets (value max 1500); other EAP occurrence rows such as 8.3.2 and 8.2.1 also use TLV-E 7-1503."
+      table: "3GPP TS 24.501 V19.6.2 table 8.2.37.1.1 (Relay authentication request, mandatory EAP message row)"
+      table_assertion: "The 8.2.37.1.1 row uses LV-E 7-1503 rather than TLV-E 7-1503; because LV-E omits the IEI octet from the row's total, the implied value maximum is 1501 instead of 1500."
+      schema_resolution: "RelayAuthenticationRequest.eap_message retains the row's LV-E 5..1501 bounds while the EAP IE and the TLV-E occurrences retain 4..1500. The table value is preserved byte-for-value; 1501 is not treated as an unconditional normative conclusion pending owner review."
+      validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
+    }
+  };
+  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-EAP-MESSAGE"}];
+  reserved 2 to 20;
+}
+
+// ==========================================================================
+// GprsTimer: TS 24.501 clause 9.11.2.3 (GPRS timer)
+// ==========================================================================
+message GprsTimer {
+  option (IE) = {
+    name: "GPRS timer"
+    clause: "9.11.2.3"
+    table: "9.11.2.3.1"
+    value_min_octets: 1
+    value_max_octets: 1
+    definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.7.3"
+    notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.7.3; only the NAS framing is modelled here."
+  };
+  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-GPRS_TIMER"}];
+  reserved 2 to 20;
+}
+
+// ==========================================================================
+// GprsTimer2: TS 24.501 clause 9.11.2.4 (GPRS timer 2)
+// ==========================================================================
+message GprsTimer2 {
+  option (IE) = {
+    name: "GPRS timer 2"
+    clause: "9.11.2.4"
+    table: "9.11.2.4.1"
+    value_min_octets: 1
+    value_max_octets: 1
+    definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.7.4"
+    notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.7.4; only the NAS framing is modelled here."
+  };
+  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-GPRS_TIMER2"}];
+  reserved 2 to 20;
+}
+
+// ==========================================================================
+// GprsTimer3: TS 24.501 clause 9.11.2.5 (GPRS timer 3)
+// ==========================================================================
+message GprsTimer3 {
+  option (IE) = {
+    name: "GPRS timer 3"
+    clause: "9.11.2.5"
+    table: "9.11.2.5.1"
+    value_min_octets: 1
+    value_max_octets: 1
+    definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.7.4a"
+    notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.7.4a; only the NAS framing is modelled here."
+  };
+  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-GPRS_TIMER3"}];
+  reserved 2 to 20;
+}
+
+// ==========================================================================
+// IntraN1ModeNasTransparentContainer: TS 24.501 clause 9.11.2.6 (Intra N1 mode NAS transparent container)
+// ==========================================================================
+message IntraN1ModeNasTransparentContainer {
+  option (IE) = {
+    name: "Intra N1 mode NAS transparent container"
+    clause: "9.11.2.6"
+    table: "9.11.2.6.1"
+    value_min_octets: 7
+    value_max_octets: 7
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 6
+      bit_msb: 8
+      bit_width: 3
+      value: 0
+      spec_ref: "TS 24.501 9.11.2.6"
+      notes: "spare/fixed bits: Spare"
+    }
+  };
+  uint32 message_authentication_code = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 32}];
+  FiveGIntegrityProtectionAlgorithm type_of_integrity_protection_algorithm = 2 [(COMPONENT) = {bit_octet: 5 bit_msb: 4 bit_width: 4}];
+  FiveGCipheringAlgorithm type_of_ciphering_algorithm = 3 [(COMPONENT) = {bit_octet: 5 bit_msb: 8 bit_width: 4}];
+  uint32 key_set_identifier_in_5_g = 4 [(COMPONENT) = {bit_octet: 6 bit_msb: 3 bit_width: 3}];
+  bool tsc = 5 [(COMPONENT) = {bit_octet: 6 bit_msb: 4 bit_width: 1}];
+  bool kacf = 6 [(COMPONENT) = {bit_octet: 6 bit_msb: 5 bit_width: 1}];
+  uint32 sequence_number = 7 [(COMPONENT) = {bit_octet: 7 bit_msb: 8 bit_width: 8}];
+
+  reserved 8 to 27;
+}
+
+// ==========================================================================
+// N1ModeToS1ModeNasTransparentContainer: TS 24.501 clause 9.11.2.7 (N1 mode to S1 mode NAS transparent container)
+// ==========================================================================
+message N1ModeToS1ModeNasTransparentContainer {
+  option (IE) = {
+    name: "N1 mode to S1 mode NAS transparent container"
+    clause: "9.11.2.7"
+    table: "9.11.2.7.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  uint32 sequence_number = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+
+  reserved 2 to 21;
+}
+
+// ==========================================================================
+// Snssai: TS 24.501 clause 9.11.2.8 (S-NSSAI)
+// ==========================================================================
+message Snssai {
+  option (IE) = {
+    name: "S-NSSAI"
+    clause: "9.11.2.8"
+    table: "9.11.2.8.1"
+    value_min_octets: 1
+    value_max_octets: 8
+  };
+  uint32 sst = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "wire" delegation_rule_id: "R-DELEGATED-SNSSAI-SST"}];
+  optional uint32 sd = 2 [(O) = {bit_octet: 2 bit_msb: 8 bit_width: 24 value_source: "wire" delegation_rule_id: "R-DELEGATED-SNSSAI-SD"}];
+  optional uint32 mapped_hplmn_sst = 3 [(O) = {bit_octet: 5 bit_msb: 8 bit_width: 8 value_source: "wire" delegation_rule_id: "R-DELEGATED-SNSSAI-SST"}];
+  optional uint32 mapped_hplmn_sd = 4 [(O) = {bit_octet: 6 bit_msb: 8 bit_width: 24 value_source: "wire" delegation_rule_id: "R-DELEGATED-SNSSAI-SD"}];
+
+  reserved 5 to 24;
+}
+
+// ==========================================================================
+// S1ModeToN1ModeNasTransparentContainer: TS 24.501 clause 9.11.2.9 (S1 mode to N1 mode NAS transparent container)
+// ==========================================================================
+message S1ModeToN1ModeNasTransparentContainer {
+  option (IE) = {
+    name: "S1 mode to N1 mode NAS transparent container"
+    clause: "9.11.2.9"
+    table: "9.11.2.9.1"
+    value_min_octets: 8
+    value_max_octets: 8
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 6
+      bit_msb: 8
+      bit_width: 1
+      value: 0
+      spec_ref: "TS 24.501 9.11.2.9"
+      notes: "spare/fixed bits: Spare"
+    }
+    fixed_bit_regions {
+      bit_octet: 7
+      bit_msb: 8
+      bit_width: 8
+      value: 0
+      spec_ref: "TS 24.501 9.11.2.9"
+      notes: "spare/fixed bits: Spare"
+    }
+    fixed_bit_regions {
+      bit_octet: 8
+      bit_msb: 8
+      bit_width: 8
+      value: 0
+      spec_ref: "TS 24.501 9.11.2.9"
+      notes: "spare/fixed bits: Spare"
+    }
+  };
+  uint32 message_authentication_code = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 32}];
+  FiveGIntegrityProtectionAlgorithm type_of_integrity_protection_algorithm = 2 [(COMPONENT) = {bit_octet: 5 bit_msb: 4 bit_width: 4}];
+  FiveGCipheringAlgorithm type_of_ciphering_algorithm = 3 [(COMPONENT) = {bit_octet: 5 bit_msb: 8 bit_width: 4}];
+  uint32 key_set_identifier_in_5_g = 4 [(COMPONENT) = {bit_octet: 6 bit_msb: 3 bit_width: 3}];
+  bool tsc = 5 [(COMPONENT) = {bit_octet: 6 bit_msb: 4 bit_width: 1}];
+  uint32 ncc = 6 [(COMPONENT) = {bit_octet: 6 bit_msb: 7 bit_width: 3}];
+
+  reserved 7 to 26;
+}
+
+// ==========================================================================
+// TimeDuration: TS 24.501 clause 9.11.2.19 (Time duration)
+// ==========================================================================
+message TimeDuration {
+  option (IE) = {
+    name: "Time duration"
+    clause: "9.11.2.19"
+    table: "9.11.2.19.1"
+    value_min_octets: 3
+    value_max_octets: 3
+    definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.3.68"
+    notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.3.68; only the NAS framing is modelled here."
+  };
+  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-TIME_DURATION"}];
+  reserved 2 to 20;
+}
+
+// ==========================================================================
+// UnavailabilityInformation: TS 24.501 clause 9.11.2.20 (Unavailability information)
+// ==========================================================================
+message UnavailabilityInformation {
+  option (IE) = {
+    name: "Unavailability information"
+    clause: "9.11.2.20"
+    table: "9.11.2.20.1"
+    value_min_octets: 1
+    value_max_octets: 7
+    definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.3.69"
+    notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.3.69; only the NAS framing is modelled here."
+  };
+  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-UNAVAILABILITY_INFORMATION"}];
+  reserved 2 to 20;
+}
+
+// ==========================================================================
+// UnavailabilityConfiguration: TS 24.501 clause 9.11.2.21 (Unavailability configuration)
+// ==========================================================================
+message UnavailabilityConfiguration {
+  option (IE) = {
+    name: "Unavailability configuration"
+    clause: "9.11.2.21"
+    table: "9.11.2.21.1"
+    value_min_octets: 1
+    value_max_octets: 7
+    definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.3.70"
+    notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.3.70; only the NAS framing is modelled here."
+  };
+  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-UNAVAILABILITY_CONFIGURATION"}];
+  reserved 2 to 20;
+}

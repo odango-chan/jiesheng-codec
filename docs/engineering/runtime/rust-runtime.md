@@ -1,0 +1,254 @@
+> **Scope:** Rust-facing API, ownership, error, resource, and refinement mapping only. The normative wire and constructor semantics are owned by [semantic-contracts.md](../language/semantic-contracts.md). This document maps the proposed engineering contracts to Rust; it must not invent or redefine protocol behavior.
+
+# Rust Runtime Design
+
+[Current obligations](../verification/traceability/TRACEABILITY.md#assurance-map) · A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 · A7-COMMON-006 · A7-COMMON-007 · A7-COMMON-008 · A7-COMMON-009 · A7-COMMON-010
+
+**Status:** design baseline, pending review  
+**Date:** 2026-12-28
+
+## 1. Role and lifecycle
+
+Rust is the target implementation language. Go is a reference baseline, not a blueprint. The runtime derives from the Schema source contract and the normative generic semantic contracts.
+
+Semantic lifecycle:
+- load(DescriptorSet, contract metadata, limits) -> immutable ProfilePlan or LoadError;
+- decode(ProfilePlan, bounded input, budget) -> Decoded or DecodeError;
+- encode(ProfilePlan, value, budget) -> Encoded or EncodeError.
+
+The source contract identifies its protocol and encoding-rule family. Load resolves the compatible Runtime Profile from that source declaration and the runtime's built-in capability set. There is no separate caller-supplied `profile` argument in V1. Public Decode/Encode have no caller-supplied protocol Context. Wire-executable facts and dependencies are derived from the loaded plan, current input/value, and per-call execution progress. Typed `SEMANTIC_ONLY` condition metadata is preserved but not evaluated by the base structural Codec; any procedure-state evaluation belongs to a separately scoped protocol-conformance layer. An unresolved dependency required for wire execution is rejected by Load; it is not passed into the generic engine.
+
+Load normalizes, resolves static references, compiles plans, and fails closed. Decode/Encode perform direction-specific dynamic evaluation. No independent public Validate or Parse stage.
+
+## 2. Proposed module responsibilities
+
+| Module | Responsibility |
+|---|---|
+| descriptor | Parse DescriptorSet and retain custom options/extensions |
+| contract | Typed source contract and version compatibility |
+| core | Protocol-neutral CoreSyntax and stable field identities |
+| load | WF/support checks and source-to-plan compilation |
+| plan | Immutable compiled plan |
+| wire | Checked bit/byte access, endian operations, bounded cursor |
+| layout | Sequence, choice, repeated, nested, bounded regions |
+| rules | Wire-executable conditions, presence/layout rules, length/count, scoped references; preserve semantic-only condition metadata without execution |
+| placement | Compiled anchor/segment plans and static uniqueness checks |
+| value | Dynamic Protobuf/value mapping and presence preservation |
+| error | Typed error categories and source/runtime locations |
+| budget | Explicit limits and monotonic accounting |
+| profile | NAS/PFCP metadata adapters; no protocol-specific core branches |
+
+Initially these can be modules in one crate. Split into workspace crates only when dependency direction or build isolation requires it.
+
+## 3. Ownership and execution state
+
+A loaded ProfilePlan is immutable and shareable (for example via Arc). Each Decode/Encode call owns its cursor, scope, budget, and output state; concurrent calls share no implicit mutable state.
+
+Cursor operations are checked and bounded by the current parent region. Nested execution receives a child region and explicit scope; returning restores parent state. Repeated instances have explicit identity/index. Conditions read only declared, available dependencies. Failed Encode does not return a successful partial wire message.
+
+Avoid unsafe Rust in the core unless a measured need is demonstrated and a separate safety argument is reviewed. Prefer slices, checked arithmetic, explicit bounds, and typed errors.
+
+## 4. Errors and support behavior
+
+At minimum distinguish malformed/contradictory descriptor, unsupported required construct, unresolvable declared dependency, truncated input, invalid length/count, invalid discriminator/unknown required branch, bounds/overflow, value not encodable, resource budget exceeded, and delegated operation failure.
+
+Error precedence and externally visible offsets are specified independently. Unknown or unsupported required metadata fails closed. An enum variant does not establish support.
+
+## 5. Protobuf integration
+
+Protobuf is the structured value model and descriptor source, not the protocol wire format. Preserve scalar interpretation, explicit presence/default distinction, repeated order, oneof selection, nested identity, and required custom extensions.
+
+Dynamic reflection may be used at Load boundaries. Hot Decode/Encode paths may use compiled field handles/indexes to avoid repeated name lookup, but this is a performance hypothesis to measure, not a premature requirement.
+
+## 6. Concurrency and performance
+
+An immutable ProfilePlan may be shared concurrently; call state is isolated. No hidden session state is kept. Shared caches require semantic-preservation arguments and concurrency tests.
+
+Optimize after correctness boundaries are explicit: benchmark checked wire primitives; descriptor load and plan compilation separately; warm Decode and Encode separately; measure allocations/peak memory; profile representative NAS; compare equivalent Go workloads on controlled runners.
+
+## 7. Implementation sequence
+
+1. checked wire cursor and bit/byte primitives;
+2. DescriptorSet parsing and custom-option retention;
+3. normalized CoreSyntax and Load checks;
+4. fixed and sequential layout;
+5. bounded variable-length fields;
+6. shared bits and discriminator/oneof;
+7. condition/presence engine;
+8. repeated/nested scope;
+9. ordered masks and C4 entry selection,
+10. NAS adapter and real DescriptorSet conformance;
+11. PFCP adapter after NAS generic boundaries stabilize.
+
+Each step needs independent semantic examples, positive/negative/boundary tests, engineering design contract mapping and exact-head CI. Do not implement all constructs in one large port.
+
+## 8. Design and proof synchronization
+
+Rust implementation design proceeds concurrently with Language design and mathematical formalization. Every proposed Rust module and externally observable behavior must map to a stable requirement ID, source Schema construct, independent semantic definition, and proof obligation. Before implementing a semantic path, identify its source Schema option, design section, state/error/boundary contract, Rust type/function, theorem/lemma or explicit unproved obligation, and acceptance tests. Record exact symbols and commits in the shared traceability ledger. Rust design decisions may generate proof obligations; formal analysis may require Rust design changes. Neither is a one-way downstream activity. See [Language–Rust–formal assurance correspondence](../language/language-implementation-proof.md).
+
+If code reveals that a design is incomplete, do not silently invent behavior. Stop at the boundary, document the missing decision, and obtain an explicit contract update before treating the behavior as supported. An authorized prototype must be isolated and labeled PROTOTYPE — NOT CONTRACT. After implementation, review the Schema/Rust/test diff together and record exact-head CI and compatibility impact. If Lean artifacts exist for the changed semantics, check them for drift as additional evidence. See [Generic Codec Design Agent instructions](../architecture/AGENTS.md) §12 and [Formal Verification Agent instructions](../verification/AGENTS.md).
+
+
+## 9. Implementation-oriented semantic mapping
+
+The mathematical contract is a design aid. Rust implementation must be driven by explicit state and ownership contracts, not by translating notation mechanically or copying Go control flow.
+
+### 8.1 Core Rust representations
+
+The following are proposed representations; names may change during implementation, but their invariants must remain.
+
+| Semantic concept | Rust representation | Required invariant |
+|---|---|---|
+| Octet | `u8` newtype or validated byte boundary | Values are always 0..=255 by Rust type |
+| Wire | borrowed `&[u8]` for Decode; owned `Vec<u8>` for completed Encode | No unbounded read; output is not exposed on failure |
+| BitPos | `BitPos(usize)` | Unit is bits; checked arithmetic only |
+| Region | `Region { start: BitPos, end: BitPos }` | Half-open; start <= end <= parent/wire bound |
+| Cursor | `Cursor { pos, region }` | Every read checks region before advancing |
+| FieldId | stable source/message/field identity | Never confused with runtime repeated index |
+| InstancePath | small owned path or stack-local path | Repeated instances remain distinguishable |
+| Presence | `Absent \| Present(T)` | Present(default) differs from Absent |
+| Knowledge | explicit enum inside CallState | NotYetAvailable/contradictory are not coerced to false; no caller-missing state |
+| ProfilePlan | immutable owned graph, shared by `Arc<ProfilePlan>` if useful | No per-call mutable cursor/facts stored in ProfilePlan |
+| CallState | per-invocation derived fact environment, cursor, budget and scratch values | Concurrent calls are isolated; no caller-supplied protocol Context |
+| Write ownership | bit mask/interval ownership metadata | Active fields cannot silently overlap |
+| Budget | typed limits and usage counters | Checked, monotonic, and dimensionally explicit |
+
+Use `usize` only at the memory/slice boundary. Keep semantic units explicit and use `checked_add`, `checked_mul`, and checked conversions before indexing or allocation. Do not use `wrapping_*` or unchecked casts for wire lengths and offsets.
+
+### 8.2 Proposed API shape
+
+The public surface should remain small:
+
+```rust
+pub fn load(
+    descriptors: &[u8],
+    contract: &SchemaContract,
+    limits: LoadLimits,
+) -> Result<Arc<ProfilePlan>, LoadError>;
+
+pub fn decode(
+    plan: &ProfilePlan,
+    input: &[u8],
+    limits: DecodeLimits,
+) -> Result<DecodedMessage, DecodeError>;
+
+pub fn encode(
+    plan: &ProfilePlan,
+    value: &MessageValue,
+    limits: EncodeLimits,
+) -> Result<Vec<u8>, EncodeError>;
+```
+
+These signatures are illustrative, not frozen. No caller-supplied DecodeContext or EncodeContext is part of the V1 API. The execution fact environment is owned by CallState and derived from the plan and current operation. Limits distinguish configured ceilings from actual usage. Decode returns consumed length/bit position and retained information required by the framing contract; the exact public result type must be chosen before implementing partial-message or concatenated-stream use cases.
+
+<a id="policy-refinement"></a>
+**A7 choice and execution.** Apply [Semantic Contracts §16.3](../language/semantic-contracts.md#execution-adequacy). Bind the authorized policy and cost version to the checked plan or build configuration. Isolate per-call state. For choices expressed by MessageValue under an existing interface, preserve branch, explicit zero and absence. Do not invent an argument to repair a representation gap. Decode uses wire discriminators and cannot guess from hash iteration order.
+
+Verify returns, errors and rollback at each exit. For failed precharge check the denied action, location and prior charges including recovered children. Pin the policy before comparing concrete Rust outputs. Testing membership of a single result in the allowed set cannot establish policy consistency.
+
+### 8.3 Internal execution pattern
+
+Use an explicit per-call state, for example:
+
+```rust
+struct DecodeState<'a> {
+    input: &'a [u8],
+    cursor: Cursor,
+    facts: FactEnv,
+    values: ValueEnv,
+    retained: RetainedData,
+    budget: BudgetState,
+}
+
+struct EncodeState<'a> {
+    facts: FactEnv,
+    values: &'a MessageValue,
+    writer: BitWriter,
+    budget: BudgetState,
+}
+```
+
+A constructor implementation should follow the same sequence:
+1. validate the plan and derive required facts from the current input/value before use;
+2. derive its bounded child region with checked arithmetic;
+3. charge budget before the corresponding read/write/allocation/iteration;
+4. execute the child in an isolated sub-state or checkpoint;
+5. verify exact consumption and ownership;
+6. commit child values/cursor/output only after success.
+
+A checkpoint/rollback mechanism may be used internally, but the public API must not expose a partial successful result after failure. Do not clone the entire output buffer on every node merely to obtain atomicity; choose a stack-scoped writer checkpoint or staged region buffer and benchmark it.
+
+### 8.4 Mapping constructors to modules
+
+| CoreSyntax | Main Rust module | Key implementation responsibility |
+|---|---|---|
+| Primitive | wire/value | checked scalar and bit-field access |
+| Sequence | layout | ordered child execution and cursor threading |
+| BoundedRegion | layout/wire | checked prefix, child region and tail policy |
+| Choice | layout/rules | deterministic selector and branch execution |
+| C5 → C4 | rules/value | direction-specific condition and Absent/Present |
+| Repeat | layout/budget | finite termination and per-instance identity |
+| C2 + C1 | layout/wire | continuation cursor, segment ownership and exact coverage |
+| C8 → edge | layout/value | child scope, message identity and parent restoration |
+| C9 → C1 | layout/value | exact bounded raw-byte preservation |
+| Delegate | adapter | bounded interface and error/budget reconciliation |
+| C11 → C4 | profile/load/layout | registry validation and message-plan selection |
+
+### 8.5 Rust-specific safety and performance rules
+
+- Prefer safe Rust in the generic core; require a measured performance case and separate review before any `unsafe`.
+- Never index a slice until the corresponding checked region has been validated.
+- Avoid converting arbitrary `u64` lengths to `usize` without `try_from`.
+- Avoid allocating from an untrusted count before validating both its maximum and budget.
+- Keep immutable ProfilePlan data separate from per-call mutable state.
+- Do not use string-based field lookup in the hot path after Load has compiled stable field handles.
+- Keep bit-order and scalar-endian operations separately named and independently tested.
+- Make Encode output transactional: return the completed `Vec<u8>` only after all nodes and final coverage checks succeed.
+- Benchmark only after equivalent semantics and corpus are fixed; compare warm Decode/Encode separately and report allocations as well as throughput.
+
+## 10. Runtime design dependency order (design only)
+
+The following is a dependency order for completing and reviewing Runtime design. It is not an implementation authorization. Rust design, mathematical semantics and formal obligations are refined together. Production code for a feature remains gated on that feature's accepted contract and explicit Owner authorization:
+
+1. **Wire primitives:** checked Octet/BitPos/Region/Cursor, fixed-width read/write, MSB-first bit access, explicit scalar byte order.
+2. **Worked semantic examples:** shared-octet fields, unaligned fields, lower/upper values, truncation, parent-boundary crossing, neighboring-bit preservation.
+3. **Transactional execution contract:** a small immutable ProfilePlan with Sequence of Primitive nodes; Encode and Decode the same fixture and independently assert each field and consumed boundary.
+4. **Descriptor-to-plan mapping:** load one actual DescriptorSet and show exactly how its fields/options compile into that plan.
+5. **Variable region:** add one length-prefixed bounded child with overflow and truncation tests.
+6. **Presence/Choice:** only after a real Schema example closes condition availability and selector semantics.
+7. **Repeat/Nested:** add finite bounds and scope tests.
+8. **Ordered layout** Check continuations, overlaps, holes and guarded ownership against the [matrix](../architecture/grammar-coverage.md#composition).
+9. **NAS source mapping:** map the existing full NAS DescriptorSet and representative real messages to the complete generic design. Record independent field and byte expectations.
+10. **PFCP source inventory:** independently map PFCP framing and IE semantics. Identify reuse and genuine generic gaps before design freeze. PFCP adapter implementation follows only after the whole-design gate.
+
+For every design item, record the exact supported and unsupported semantics. A working fixed-width prototype is evidence for that subset only. It does not close the complete generic design.
+
+## 11. Whole-design engineering acceptance (not Lean acceptance)
+
+A local Rust slice is not an implementation gate. The complete generic design is ready for implementation only when:
+- its input/output types and units are unambiguous;
+- its state transitions and ownership rules are explicit;
+- success, failure, boundary, and composition examples are worked;
+- the design does not contradict adjacent constructor rules;
+- error and atomicity behavior are defined;
+- the corresponding Rust API/module boundary is clear;
+- tests can distinguish a correct implementation from plausible incorrect implementations.
+
+Lean encoding and universal theorems are optional future strengthening. They are not prerequisites for the whole-design engineering acceptance gate. Owner acceptance and explicit authorization are still required.
+
+
+## 12. First detailed wire-design reference
+
+The detailed contract for the initial low-level design example is [Wire Primitives, Primitive Fields, and Sequence](../architecture/wire-primitives-design.md). Use it to validate the consistency of the generic definitions. The WIRE-001..WIRE-020 cases are design acceptance examples. They do not authorize implementing this slice before the complete generic design is accepted.
+
+
+## 13. Primitive POC status
+
+The POC now has a BitRegion-bounded read/write path, explicit rejection of zero/oversized widths and out-of-range values, checked bit-capacity arithmetic, and negative tests for failed-write atomicity. This remains a microbenchmark/semantic POC, not the production generic Codec. Do not treat it as validated until an Actions run for the exact source commit executes the expanded tests.
+
+
+## 14. Existing NAS Schema is the starting point
+
+The runtime design must be checked against the Jiesheng sources under `examples/` and the pinned inputs under `tests/fixtures/upstream/`. Do not design replacement protocol schemas. Define how the vendored Descriptor inputs and typed options are loaded, normalized, represented in CoreSyntax, and either supported or rejected.
+
+Do not add Schema-specific runtime branches. Do not ask the Schema to change merely because a proposed Rust API is inconvenient. Record a genuine source expressiveness gap separately and resolve it through the minimal-change process before implementation is authorized.

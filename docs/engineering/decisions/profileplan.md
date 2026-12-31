@@ -1,6 +1,6 @@
 # ProfilePlan storage alternatives
 
-**Historical design study, 76a9f9b9.** [Source and assumptions](../archive/through-m/audit-30.md) · [section costs](../archive/through-m/profileplan-size.csv) · [type visits](../archive/through-m/profileplan-types.csv) · [field slots](../archive/through-m/profileplan-fields.csv) · [rule references](../archive/through-m/profileplan-rules.csv). These labels apply only to this comparison. The [scheduler experiment](../archive/through-m/audit-29.md) reuses letters for a separate question.
+**Historical design study, 76a9f9b9.** [Source and assumptions](../../archive/through-m/audit-30.md) · [section costs](../../archive/through-m/profileplan-size.csv) · [type visits](../../archive/through-m/profileplan-types.csv) · [field slots](../../archive/through-m/profileplan-fields.csv) · [rule references](../../archive/through-m/profileplan-rules.csv). These labels apply only to this comparison. The [scheduler experiment](../../archive/through-m/audit-29.md) reuses letters for a separate question.
 
 ## Common denominator
 
@@ -26,4 +26,4 @@ The fixed term is the directory and roots, dispatch entries, 833 rules, 291 depe
 
 ## Decision boundary
 
-C has the smallest conditional estimate. Preserve B as a comparison when a candidate fails. Neither size nor a contiguous bit interval establishes safe substitution. Reject inlining where a mask overlaps, a child can exit separately, a guard is unresolved or the observable failure prefix changes. Revisit D if a binding needs distinct execution behavior. Recompute with actual layouts, guards, diagnostic retention and timing before selecting a runtime representation. The [compilation owner](../../design/schema/compilation-design.md) and [current runtime](../../design/generic-codec/rust-runtime.md) govern implementation decisions.
+C has the smallest conditional estimate. Preserve B as a comparison when a candidate fails. Neither size nor a contiguous bit interval establishes safe substitution. Reject inlining where a mask overlaps, a child can exit separately, a guard is unresolved or the observable failure prefix changes. Revisit D if a binding needs distinct execution behavior. Recompute with actual layouts, guards, diagnostic retention and timing before selecting a runtime representation. The [compilation owner](../language/compilation-design.md) and [current runtime](../runtime/rust-runtime.md) govern implementation decisions.

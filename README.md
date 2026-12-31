@@ -10,7 +10,7 @@ Protocol-neutral, Schema-driven binary Codec engine in Rust.
 
 - [Engineering](docs/engineering/README.md) · Current contracts, decisions, proof obligations and validation
 - [Publications](docs/publications/README.md) · 双语技术系列与出版进度
-- [Research archive](docs/engineering/archive/README.md) · Original studies, historical alternatives and data
+- [Research archive](docs/archive/README.md) · Original studies, historical alternatives and data
 - [Working rules](AGENTS.md) · [Document governance](docs/AGENTS.md) · [Pinned examples](examples/README.md)
 
 Language V1 is [frozen in the accepted scope](https://github.com/odango-chan/jiesheng-codec/issues/10). Engineering readiness remains separate.
@@ -21,15 +21,15 @@ Project evidence is indexed under engineering. Reserve the [reference archive](r
 
 ## Examples
 
-NAS and NEWNAS Schema snapshots are copied into `examples/`. Each is self-contained and pinned to an exact source commit. Normal design and conformance work must use these local copies, not floating links to another repository. See [examples/README.md](examples/README.md) for provenance and refresh rules.
+Use the Jiesheng source under [NAS](examples/NAS/README.md) or [NEWNAS](examples/NEWNAS/README.md). Each profile has its own import root. The [original inputs](tests/fixtures/upstream/README.md) are pinned for regeneration and comparison. See the [example register](examples/README.md) for provenance and accepted boundaries.
 
 The Go implementation in `odango-chan/nas-codec` is historical/reference evidence only. It is not normative truth. No external repository is required to read the pinned Schema examples or the design documents.
 
 ## POC
 
-- [POC source and reproduction guide](docs/engineering/validation/poc/README.md)
-- [POC plan](docs/engineering/validation/poc/poc-plan.md)
-- [Benchmark methodology](docs/engineering/validation/poc/benchmark-methodology.md)
-- [Benchmark results](docs/experiments/poc/benchmark-results-2026-12-28.md)
+- [POC source and reproduction guide](docs/archive/poc/README.md)
+- [POC plan](docs/archive/poc/poc-plan.md)
+- [Benchmark methodology](docs/archive/poc/benchmark-methodology.md)
+- [Benchmark results](docs/archive/poc/benchmark-results-2026-12-28.md)
 
 Microbenchmarks are feasibility evidence. They are not end-to-end NAS performance results and are not correctness proofs.

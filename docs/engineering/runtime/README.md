@@ -1,0 +1,19 @@
+# Runtime design and validation
+
+[Rust runtime](rust-runtime.md) · [language and assurance](../language/language-implementation-proof.md) · [design alternatives](../decisions/runtime-studies.md) · [open review #44](https://github.com/odango-chan/jiesheng-codec/pull/44)
+
+## Runtime Validation
+
+**Status:** BLOCKED BY PROJECT PHASE GATE · no production Rust runtime is claimed.
+
+This section is reserved for runtime validation evidence after the Owner accepts the complete generic design and explicitly authorizes implementation.
+
+Planned evidence includes:
+- Load fidelity and rejection tests;
+- independent Encode and Decode conformance cases;
+- boundary, malformed-input, and failure-atomicity tests;
+- resource accounting, termination, and concurrency tests;
+- differential checks against independent fixtures (Go may be supplementary, never normative);
+- equivalent NAS/PFCP workload performance measurements.
+
+Do not place design contracts here. Rust API and ownership design belong to [Rust Runtime Design](rust-runtime.md). Formal proof obligations belong to [Formal Verification](../verification/README.md).

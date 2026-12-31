@@ -1,0 +1,794 @@
+syntax = "proto3";
+
+package ca.protocol.nas;
+
+import "google/protobuf/descriptor.proto";
+
+enum NasIeFormat {
+  NAS_IE_FORMAT_UNSPECIFIED = 0;
+  V = 1;      // value only (imperative part)
+  T = 2;      // type only
+  TV = 3;     // type and value
+  LV = 4;     // length and value
+  TLV = 5;    // type, length and value
+  LV_E = 6;   // length and value, 2-octet length
+  TLV_E = 7;  // type, length and value, 2-octet length
+}
+
+enum NasIeCategory {
+  NAS_IE_CATEGORY_UNSPECIFIED = 0;
+  NAS_IE_CATEGORY_TYPE_1 = 1;
+  NAS_IE_CATEGORY_TYPE_2 = 2;
+  NAS_IE_CATEGORY_TYPE_3 = 3;
+  NAS_IE_CATEGORY_TYPE_4 = 4;
+  NAS_IE_CATEGORY_TYPE_6 = 6;
+}
+
+enum NasIePresence {
+  NAS_IE_PRESENCE_UNSPECIFIED = 0;
+  NAS_IE_PRESENCE_MANDATORY = 1;
+  NAS_IE_PRESENCE_OPTIONAL = 2;
+  NAS_IE_PRESENCE_CONDITIONAL = 3;
+}
+
+enum NasWireRole {
+  NAS_WIRE_ROLE_UNSPECIFIED = 0;
+  HEADER = 1;
+  SPARE = 2;
+  NAS_WIRE_ROLE_MANDATORY_IE = 3;
+  NAS_WIRE_ROLE_OPTIONAL_IE = 4;
+  EPD = 5;
+  MESSAGE_CODE = 6;
+  PLAIN = 7;
+}
+
+enum NasIeRepetition {
+  NAS_IE_REPETITION_UNSPECIFIED = 0;
+  NAS_IE_REPETITION_NOT_REPEATED = 1;
+  NAS_IE_REPETITION_REPEATED_OPTIONAL = 2;
+  NAS_IE_REPETITION_REPEATED_REQUIRED = 3;
+}
+
+enum NasLengthIndicator {
+  NAS_LENGTH_INDICATOR_NONE = 0;
+  NAS_LENGTH_INDICATOR_ONE_OCTET = 1;
+  NAS_LENGTH_INDICATOR_TWO_OCTETS = 2;
+}
+
+enum NasDiscriminatorKind {
+  NAS_DISCRIMINATOR_KIND_UNSPECIFIED = 0;
+
+  NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE = 1;
+
+  NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID = 2;
+
+  NAS_DISCRIMINATOR_KIND_EPS_PARAMETER_ID = 3;
+
+  NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_PARAMETER_TYPE = 4;
+
+  NAS_DISCRIMINATOR_KIND_MULTICAST_MBS_SESSION_ID_TYPE = 5;
+
+  NAS_DISCRIMINATOR_KIND_ADDITIONAL_PARAMETER_CONTAINER_ID = 6;
+
+  NAS_DISCRIMINATOR_KIND_NON_3GPP_PDU_SESSION_TYPE = 7;
+
+  NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_SERVER_ADDRESS_TYPE = 8;
+
+  NAS_DISCRIMINATOR_KIND_IPV6_ADDRESS_OR_PREFIX = 9;
+}
+
+enum NasDiscriminatorSourceKind {
+  NAS_DISCRIMINATOR_SOURCE_KIND_UNSPECIFIED = 0;
+
+  NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET = 1;
+
+  SIBLING = 2;
+
+  NAS_DISCRIMINATOR_SOURCE_KIND_ANCESTOR_FIELD = 3;
+
+  NAS_DISCRIMINATOR_SOURCE_KIND_EMBEDDED_IEI = 4;
+}
+
+enum NasMessageDirection {
+  NAS_MESSAGE_DIRECTION_UNSPECIFIED = 0;
+  NAS_MESSAGE_DIRECTION_MS_TO_NETWORK = 1;
+  NAS_MESSAGE_DIRECTION_NETWORK_TO_MS = 2;
+}
+
+enum NasRuleKind {
+  NAS_RULE_KIND_UNSPECIFIED = 0;
+
+  NAS_RULE_KIND_CONDITIONAL = 1;
+
+  NAS_RULE_KIND_ELEMENT_LAYOUT = 2;
+
+  NAS_RULE_KIND_PLACEMENT = 3;
+
+  NAS_RULE_KIND_LENGTH_WIDTH = 4;
+
+  NAS_RULE_KIND_ALTERNATE_IEI = 5;
+
+  NAS_RULE_KIND_COUNT = 6;
+
+  NAS_RULE_KIND_LENGTH_DERIVATION = 7;
+
+  NAS_RULE_KIND_CONSISTENCY = 8;
+
+  NAS_RULE_KIND_DELEGATED_STRUCTURE = 9;
+}
+
+enum NasRuleReadiness {
+  NAS_RULE_READINESS_UNSPECIFIED = 0;
+
+  NAS_RULE_READINESS_EXECUTABLE = 1;
+
+  NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT = 2;
+
+  NAS_RULE_READINESS_DELEGATED = 3;
+
+  NAS_RULE_READINESS_INCOMPLETE = 4;
+
+  NAS_RULE_READINESS_SEMANTIC_ONLY = 5;
+}
+
+enum NasEnvelopeRole {
+  NAS_ENVELOPE_ROLE_UNSPECIFIED = 0;
+
+  NAS_ENVELOPE_ROLE_SECURITY_PROTECTED = 1;
+}
+
+enum NasEnvelopePayloadBoundary {
+  NAS_ENVELOPE_PAYLOAD_BOUNDARY_UNSPECIFIED = 0;
+
+  NAS_ENVELOPE_PAYLOAD_BOUNDARY_TO_ENVELOPE_END = 1;
+}
+
+message NasAlternateIei {
+
+  uint32 iei = 1;
+
+  uint32 iei_width_bits = 2;
+
+  string condition_rule_id = 3;
+
+  string spec_ref = 4;
+}
+
+message NasLengthWidthCase {
+
+  string discriminator_field = 1;
+
+  uint32 when_value = 2;
+
+  NasLengthIndicator width = 3;
+
+  NasMessageDirection direction = 4;
+}
+
+message NasLengthWidthRule {
+
+  NasLengthIndicator default_width = 1;
+  repeated NasLengthWidthCase cases = 2;
+}
+
+message NasAlternateIeiRule {
+
+  uint32 primary_iei = 1;
+
+  uint32 alternate_iei = 2;
+  uint32 iei_width_bits = 3;
+
+  uint32 message_type_code = 4;
+
+  string message_name = 5;
+}
+
+enum NasConditionScope {
+  NAS_CONDITION_SCOPE_UNSPECIFIED = 0;
+  NAS_CONDITION_SCOPE_ENCODE = 1;  // when the encoder must include the field
+  NAS_CONDITION_SCOPE_DECODE = 2;  // when the decoder may accept the field
+  NAS_CONDITION_SCOPE_BOTH = 3;
+}
+
+enum NasConditionPresenceRelation {
+  NAS_CONDITION_PRESENCE_RELATION_UNSPECIFIED = 0;
+
+  NAS_CONDITION_PRESENCE_RELATION_NECESSARY_ONLY = 1;
+
+  NAS_CONDITION_PRESENCE_RELATION_SUFFICIENT_ONLY = 2;
+
+  NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL = 3;
+
+  NAS_CONDITION_PRESENCE_RELATION_ADVISORY = 4;
+}
+
+enum NasConditionOperandKind {
+  NAS_CONDITION_OPERAND_KIND_UNSPECIFIED = 0;
+
+  NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG = 1;
+
+  NAS_CONDITION_OPERAND_KIND_FIELD_VALUE = 2;
+
+  NAS_CONDITION_OPERAND_KIND_FIELD_PRESENCE = 3;
+
+  NAS_CONDITION_OPERAND_KIND_MESSAGE_DIRECTION = 4;
+
+  NAS_CONDITION_OPERAND_KIND_SEQUENCE_PREDECESSOR = 5;
+
+  NAS_CONDITION_OPERAND_KIND_SEQUENCE_SUCCESSOR = 6;
+  NAS_CONDITION_OPERAND_KIND_TRAILER_OCTETS = 7;
+}
+
+enum NasConditionOperator {
+  NAS_CONDITION_OPERATOR_UNSPECIFIED = 0;
+  NAS_CONDITION_OPERATOR_IS_TRUE = 1;
+  NAS_CONDITION_OPERATOR_IS_FALSE = 2;
+  NAS_CONDITION_OPERATOR_EQUALS = 3;
+  NAS_CONDITION_OPERATOR_NOT_EQUALS = 4;
+  NAS_CONDITION_OPERATOR_IN = 5;
+  NAS_CONDITION_OPERATOR_NOT_IN = 6;
+  NAS_CONDITION_OPERATOR_PRESENT = 7;
+  NAS_CONDITION_OPERATOR_ABSENT = 8;
+}
+
+message NasFieldReference {
+  string message = 1;
+  string field = 2;
+}
+
+message NasConditionOperand {
+  NasConditionOperandKind kind = 1;
+  NasConditionOperator operator = 2;
+
+  string context_key = 3;
+
+  NasFieldReference field = 4;
+
+  repeated int64 integer_values = 5;
+
+  repeated string enum_values = 6;
+
+  repeated NasMessageDirection directions = 7;
+}
+
+message NasConditionExpression {
+  oneof node {
+    NasConditionOperand operand = 1;
+    NasConditionAllOf all_of = 2;
+    NasConditionAnyOf any_of = 3;
+    NasConditionExpression not = 4;
+  }
+}
+
+message NasConditionAllOf {
+  repeated NasConditionExpression operands = 1;
+}
+
+message NasConditionAnyOf {
+  repeated NasConditionExpression operands = 1;
+}
+
+message NasConditionBinding {
+  NasFieldReference field = 1;
+  NasConditionExpression expression = 2;
+  NasConditionScope scope = 3;
+
+  optional string note = 4;
+
+  NasConditionPresenceRelation presence_relation = 5;
+}
+
+message NasEnvelopeSelectorTerm {
+  NasFieldReference field = 1;
+  repeated int64 integer_values = 2;
+  repeated string enum_values = 3;
+}
+
+message NasEnvelopeMetadata {
+  NasEnvelopeRole role = 1;
+  repeated NasEnvelopeSelectorTerm selector = 2;
+
+  NasFieldReference opaque_payload = 3;
+  NasEnvelopePayloadBoundary opaque_payload_boundary = 4;
+  optional uint32 opaque_payload_min_octets = 5;
+  optional uint32 opaque_payload_max_octets = 6;
+  optional string notes = 7;
+}
+
+message NasConditionRule {
+  repeated NasConditionBinding bindings = 1;
+
+  optional string context_description = 2;
+}
+
+enum NasLayoutStepKind {
+  NAS_LAYOUT_STEP_KIND_UNSPECIFIED = 0;
+
+  NAS_LAYOUT_STEP_KIND_FIXED_OCTETS = 1;
+
+  NAS_LAYOUT_STEP_KIND_FIELD = 2;
+
+  NAS_LAYOUT_STEP_KIND_LENGTH_FIELD = 3;
+
+  NAS_LAYOUT_STEP_KIND_DISCRIMINATOR_OCTET = 4;
+
+  NAS_LAYOUT_STEP_KIND_ONE_OF_VARIANT = 5;
+
+  NAS_LAYOUT_STEP_KIND_REPEATED_ELEMENT = 6;
+
+  NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK = 7;
+
+  NAS_LAYOUT_STEP_KIND_END = 8;
+
+  NAS_LAYOUT_STEP_KIND_DELEGATED_PAYLOAD = 9;
+}
+
+enum NasLayoutTermination {
+  NAS_LAYOUT_TERMINATION_UNSPECIFIED = 0;
+
+  NAS_LAYOUT_TERMINATION_CONTAINER_END = 1;
+
+  NAS_LAYOUT_TERMINATION_ELEMENT_COUNT = 2;
+
+  NAS_LAYOUT_TERMINATION_NEXT_MARKER = 3;
+}
+
+message NasLayoutStep {
+
+  string id = 1;
+  NasLayoutStepKind kind = 2;
+  string field = 3;
+
+  uint32 octets = 4;
+
+  NasLengthIndicator length_width = 5;
+  string length_derivation_rule_id = 6;
+  string element_layout_rule_id = 7;
+  string count_rule_id = 8;
+
+  string condition_rule_id = 9;
+  repeated NasLayoutStep steps = 10;
+  NasLayoutTermination termination = 11;
+  repeated uint32 terminator_values = 12;
+  uint32 terminator_width_octets = 13;
+
+  optional string length_from_field = 15;
+
+  optional bool shares_discriminator_octet = 16;
+
+  optional string delegation_rule_id = 17;
+
+  optional string notes = 14;
+}
+
+message NasElementLayoutRule {
+
+  string element_message = 1;
+  repeated NasLayoutStep steps = 2;
+}
+
+enum NasPlacementKind {
+  NAS_PLACEMENT_KIND_UNSPECIFIED = 0;
+
+  NAS_PLACEMENT_KIND_TRAILER_AFTER_BLOCK = 1;
+
+  NAS_PLACEMENT_KIND_ABSOLUTE_OFFSET = 2;
+}
+
+message NasPlacementSegment {
+
+  uint32 segment = 1;
+
+  repeated NasFieldReference fields = 2;
+
+  bool shares_octet_with_previous = 3;
+  optional string notes = 4;
+}
+
+message NasPlacementRule {
+  NasPlacementKind kind = 1;
+
+  string after_block = 2;
+  repeated NasPlacementSegment segments = 3;
+}
+
+enum NasCountSource {
+  NAS_COUNT_SOURCE_UNSPECIFIED = 0;
+
+  NAS_COUNT_SOURCE_CONSTANT = 1;
+
+  NAS_COUNT_SOURCE_ENCODED_ELEMENT_COUNT = 2;
+}
+
+message NasCountCase {
+  optional uint32 min_count = 6;
+
+  repeated int64 when_value = 1;
+  repeated string when_enum_value = 2;
+  NasCountSource source = 3;
+  uint32 constant = 4;
+
+  optional NasFieldReference list_field = 5;
+}
+
+message NasCountRule {
+
+  NasFieldReference count_field = 1;
+
+  NasFieldReference list_field = 2;
+
+  NasCountSource default_source = 3;
+  uint32 default_constant = 4;
+
+  NasFieldReference discriminator_field = 5;
+  repeated NasCountCase cases = 6;
+  uint32 min_count = 7;
+  uint32 max_count = 8;
+}
+
+enum NasLengthMeasure {
+  NAS_LENGTH_MEASURE_UNSPECIFIED = 0;
+
+  NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT = 1;
+
+  NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS = 2;
+
+  NAS_LENGTH_MEASURE_CONSTANT_OCTETS = 3;
+}
+
+message NasLengthDerivationCase {
+  string discriminator_field = 1;
+  repeated int64 when_value = 2;
+  repeated string when_enum_value = 3;
+  NasLengthMeasure measure = 4;
+  uint32 constant_octets = 5;
+}
+
+message NasLengthDerivationRule {
+
+  NasFieldReference length_field = 1;
+
+  NasLengthMeasure default_measure = 2;
+
+  NasFieldReference measured_field = 3;
+
+  NasFieldReference discriminator_field = 4;
+  repeated NasLengthDerivationCase cases = 5;
+
+  string length_width_rule_id = 6;
+  bool includes_length_field_itself = 7;
+}
+
+enum NasConsistencyKind {
+  NAS_CONSISTENCY_KIND_UNSPECIFIED = 0;
+
+  NAS_CONSISTENCY_KIND_SEQUENCE_PAIRING = 1;
+
+  NAS_CONSISTENCY_KIND_PRESENCE_PAIRING = 2;
+
+  NAS_CONSISTENCY_KIND_MUTUAL_EXCLUSION = 3;
+}
+
+message NasSequencePairing {
+
+  NasFieldReference list_field = 1;
+
+  string discriminator_field = 2;
+  repeated int64 first_values = 3;
+  repeated int64 second_values = 4;
+
+  bool one_to_one = 5;
+
+  bool adjacent = 6;
+}
+
+message NasConsistencyRule {
+  NasConsistencyKind kind = 1;
+
+  repeated NasFieldReference fields = 2;
+  optional NasSequencePairing sequence_pairing = 3;
+  optional string note = 4;
+}
+
+enum NasDelegationBoundary {
+  NAS_DELEGATION_BOUNDARY_UNSPECIFIED = 0;
+  NAS_DELEGATION_BOUNDARY_TV_NIBBLE = 5;
+  NAS_DELEGATION_BOUNDARY_SHAPE_TABLE = 6;
+
+  NAS_DELEGATION_BOUNDARY_LENGTH_DELIMITED = 1;
+
+  NAS_DELEGATION_BOUNDARY_ENCLOSING_REMAINING = 2;
+
+  NAS_DELEGATION_BOUNDARY_FIXED_OCTETS = 3;
+
+  NAS_DELEGATION_BOUNDARY_VARIANT_OCTETS = 4;
+}
+
+message NasDelegatedRule {
+  repeated uint32 comprehension_required_iei = 11;
+  bool unknown_receive_only = 12;
+
+  string specification = 1;
+  string clause = 2;
+  optional string table = 3;
+  NasDelegationBoundary boundary = 4;
+  uint32 fixed_octets = 5;
+  repeated uint32 variant_octets = 6;
+
+  bool value_domain_delegated = 7;
+
+  bool boundary_known = 8;
+
+  optional string boundary_spec_ref = 9;
+  optional string note = 10;
+}
+
+message NasRuleDefinition {
+
+  string id = 1;
+  NasRuleKind kind = 2;
+
+  string spec_ref = 3;
+
+  string summary = 4;
+
+  optional NasLengthWidthRule length_width = 5;
+
+  optional NasAlternateIeiRule alternate_iei = 6;
+
+  optional NasConditionRule condition = 7;
+
+  optional NasElementLayoutRule element_layout = 8;
+
+  optional NasPlacementRule placement = 9;
+
+  optional NasCountRule count = 10;
+
+  optional NasLengthDerivationRule length_derivation = 11;
+
+  optional NasConsistencyRule consistency = 12;
+
+  optional NasDelegatedRule delegated = 13;
+
+  NasRuleReadiness readiness = 14;
+
+  optional string readiness_note = 15;
+}
+
+enum NasSpecConflictTreatment {
+  NAS_SPEC_CONFLICT_TREATMENT_UNSPECIFIED = 0;
+
+  NAS_SPEC_CONFLICT_TREATMENT_ENFORCE = 1;
+
+  NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW = 2;
+
+  NAS_SPEC_CONFLICT_TREATMENT_SCHEMA_FOLLOWS_TABLE = 3;
+}
+
+message NasSpecConflict {
+
+  string id = 1;
+
+  string clause = 2;
+
+  string clause_assertion = 3;
+
+  string table = 4;
+
+  string table_assertion = 5;
+
+  string schema_resolution = 6;
+
+  NasSpecConflictTreatment validator_treatment = 7;
+
+  repeated string rule_ids = 8;
+}
+
+message Component {
+  optional bool utf8 = 41;
+  // NAS occurrence refinements. Lengths count V only, after list measurement.
+  optional uint32 send_min_octets = 42;
+  optional uint32 send_max_octets = 43;
+  optional uint32 receive_prefix_octets = 44;
+  optional string list_member = 45;
+  optional uint32 send_max_items = 46;
+  optional uint32 receive_keep_items = 47;
+
+  optional uint32 iei = 1;
+
+  optional uint32 iei_width_bits = 2;
+
+  optional NasIeFormat format = 3;
+
+  optional NasIeCategory category = 4;
+
+  reserved 5;
+
+  optional uint32 encoding_order = 6;
+
+  optional NasLengthIndicator length_indicator = 7;
+
+  optional uint32 value_min_octets = 8;
+  optional uint32 value_max_octets = 9;
+
+  optional uint32 bit_octet = 10;
+  optional uint32 bit_msb = 11;
+  optional uint32 bit_width = 12;
+
+  optional string spec_clause = 13;
+  optional string spec_table = 14;
+
+  optional string condition_rule_id = 15;
+  optional string condition_spec_ref = 16;
+
+  optional NasIeRepetition repetition = 17;
+
+  optional string element_layout_rule_id = 18;
+
+  optional string count_source_field = 19;
+
+  optional string value_source = 20;
+
+  optional string spec_delegation = 21;
+
+  optional uint32 discriminator = 22;
+
+  optional NasDiscriminatorKind discriminator_kind = 23;
+
+  optional bool variable_position = 24;
+
+  optional string placement_rule_id = 25;
+
+  optional string notes = 26;
+
+  optional uint64 value_min = 27;
+  optional uint64 value_max = 28;
+
+  optional uint32 value_bits = 29;
+
+  optional string length_width_rule_id = 30;
+
+  repeated NasAlternateIei alternate_iei = 31;
+
+  optional NasDiscriminatorSourceKind discriminator_source_kind = 32;
+
+  optional string discriminator_source_field = 33;
+
+  optional string discriminator_source_message = 34;
+
+  optional string count_rule_id = 35;
+
+  optional string length_derivation_rule_id = 36;
+
+  optional string delegation_rule_id = 37;
+
+  optional string consistency_rule_id = 38;
+
+  optional bool decoder_only = 39;
+
+  optional NasWireRole wire_role = 40;
+}
+
+message NasFixedBitRegion {
+
+  uint32 bit_octet = 1;
+
+  uint32 bit_msb = 2;
+  uint32 bit_width = 3;
+
+  uint64 value = 4;
+  optional string spec_ref = 5;
+
+  optional string notes = 6;
+}
+
+message NasMessageWireMetadata {
+  repeated NasFixedBitRegion fixed_bit_regions = 1;
+
+  optional uint32 value_octets = 2;
+
+  optional string notes = 3;
+
+  optional string layout_rule_id = 4;
+}
+
+message NasIeMetadata {
+
+  string name = 1;
+
+  string specification = 2;
+
+  string clause = 3;
+
+  optional string table = 4;
+
+  optional uint32 value_min_octets = 5;
+  optional uint32 value_max_octets = 6;
+
+  NasIeRepetition repetition = 7;
+
+  optional string definition_source = 8;
+
+  optional string notes = 9;
+
+  repeated NasSpecConflict spec_conflicts = 10;
+
+  optional string value_layout_rule_id = 11;
+}
+
+message NasMessageMetadata {
+  string name = 1;
+  string specification = 2;
+  string clause = 3;
+  optional string table = 4;
+  optional uint32 message_type_code = 5;
+  uint32 extended_protocol_discriminator = 6;
+  string direction = 7;
+  string significance = 8;
+
+  uint32 mandatory_ie_count = 9;
+  uint32 optional_ie_count = 10;
+  string schema_version = 11;
+
+  string field_number_policy = 12;
+  optional string notes = 13;
+
+  optional string mandatory_header_presence_policy = 14;
+}
+
+message NasFileMetadata {
+  string schema_version = 1;
+  string specification = 2;
+  string schema_identity = 3;
+  string field_number_policy = 4;
+  string iei_mapping_policy = 5;
+  optional string notes = 6;
+
+  uint32 rules_registry_version = 7;
+
+  string rules_registry_description = 8;
+
+  repeated NasRuleDefinition rules = 9;
+
+  optional string descriptor_identity_policy = 10;
+}
+// Source v8 payloads. Boundary refinements are scoped to the indicated rule.
+message ShapeSize {
+  optional uint32 code = 1;
+  oneof length { uint32 fixed = 2; uint32 per_point = 3; }
+}
+message Boundary {
+  string rule = 1;
+  string source = 2;
+  repeated ShapeSize rows = 3;
+  optional uint32 min_points = 4;
+  optional uint32 max_points = 5;
+}
+extend google.protobuf.FileOptions {
+  NasFileMetadata MODULE = 53210;
+  Boundary BOUNDARY = 53219;
+}
+extend google.protobuf.MessageOptions {
+  NasIeMetadata IE = 53211;
+  NasMessageMetadata MESSAGE = 53212;
+  NasMessageWireMetadata STRUCTURE = 53214;
+  NasEnvelopeMetadata ENVELOPE = 53215;
+}
+message Components {
+  repeated string present = 1;
+  repeated string absent = 2;
+  optional string selector = 3;
+  optional uint32 code = 4;
+  optional string clear = 5;
+  optional string member = 6;
+  optional uint32 min_size = 7;
+  optional uint32 max_size = 8;
+  optional uint32 first_octet = 9;
+}
+extend google.protobuf.FieldOptions {
+  repeated Components SEND = 53220;
+  Component COMPONENT = 53213;
+  Component M = 53216;
+  Component O = 53217;
+  Component C = 53218;
+}
