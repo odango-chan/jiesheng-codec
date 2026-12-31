@@ -76,7 +76,7 @@ theorem written (r : Site) (cap : Nat) (xs : List Write)
     (ok : PaidEmission.Written r cap (output xs) s t ts) :
     t.pos = s.pos + (xs.map lengthOf).sum ∧
     ∀ n x, xs[n]? = some x →
-      ∃ (a b : PaidEmission.Output) ys, (positions s.pos xs)[n]? =
+      ∃ (a b : PaidEmission.Output) (ys : List Tick), (positions s.pos xs)[n]? =
         some ⟨some x.field,x.key,a.pos,b.pos,.keep x.value⟩ ∧
         PaidEmission.Written r cap x.value a b ys := by
   induction xs generalizing s ts with

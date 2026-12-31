@@ -126,7 +126,7 @@ theorem admitted (site : Located.Site) (k : Unit → PaidEmission.Program) (ps :
   | cons p ps ih =>
     rw [bill,Located.run] at ok
     split at ok
-    · contradiction
+    · simp at ok
     · exact ih _ ok
 
 def send (d : Target) (c : Carrier) (site : Located.Site) (x : Trace) (claim : Option Nat)
@@ -240,7 +240,7 @@ def fixture (keep : Bool) (steps : Nat) :=
   | .result (.ok t) =>
     let assertion := if keep then some (t.history 0).value else none
     let op := send sample sampleCarrier sampleSite t.data.prefixValue assertion 24 blank
-    let result := Located.run (fun k => if k = .steps then steps else 3) Budget.initial op
+    let result := Located.run (fun k : Budget.Dim => if k = Budget.Dim.steps then steps else 3) Budget.initial op
     match result.2 with
     | .done (.ok out) => some (out.bs,result.1.current .steps,result.1.current .output)
     | .done (.error _) => some ([],result.1.current .steps,result.1.current .output)

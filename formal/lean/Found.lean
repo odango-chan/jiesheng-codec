@@ -85,6 +85,7 @@ theorem exact_result (a : Input V) (spec : Spec V) (ok : Correct a spec) (f : Fo
   induction f with
   | ordinary t r =>
     rw [ExitTests.run,evaluate,(sequence _ _).1,ok.1]
+    simp only [mathematical]
     cases spec.ordinary t r <;> rfl
   | compare xs t m =>
     rw [ExitTests.run,evaluate,(sequence _ _).1,retained a spec ok]
