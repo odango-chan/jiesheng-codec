@@ -3670,3 +3670,90 @@ fn c5_direction_specific_guards_use_receive_on_decode_and_send_on_encode() {
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
 }
+
+fn guarded_bytes_source() -> &'static str {
+    r#"syntax = "proto3";
+package pgb;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pgb.GuardedBytes" };
+message GuardedBytes {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  bytes body = 2 [(codec.OCTET_STRING).SIZE.RANGE = { MIN: 1 MAX: 4 },
+    (codec.FRAME).PREFIX_BITS = 8,
+    (codec.WHEN) = { SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } }
+                     RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } } }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c5_guarded_bytes_execute_prefixed_octet_child_only_when_present() {
+    let (bytes, plan) = authoring_plan(guarded_bytes_source());
+    let message = plan.contract.message("pgb.GuardedBytes").unwrap();
+    let (flags, body, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x02, 0x12, 0x34, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(40));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(body),
+        Some(&Presence::Present(Value::Bytes(vec![0x12, 0x34])))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x42
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 37);
+
+    let decoded = decode_plan(&plan, &[0x03, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(body), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+
+    let mut send_absent = EncodeInput::new();
+    send_absent.insert(flags, Value::uint(8, 1).unwrap());
+    send_absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &send_absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+
+    let mut send_present = EncodeInput::new();
+    send_present.insert(flags, Value::uint(8, 3).unwrap());
+    send_present.insert(body, Value::Bytes(vec![0x12, 0x34]));
+    send_present.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &send_present, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x02, 0x12, 0x34, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 37);
+
+    let mut forbidden = EncodeInput::new();
+    forbidden.insert(flags, Value::uint(8, 1).unwrap());
+    forbidden.insert(body, Value::Bytes(vec![0x12]));
+    forbidden.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &forbidden, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
+
+    let mut missing = EncodeInput::new();
+    missing.insert(flags, Value::uint(8, 3).unwrap());
+    missing.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &missing, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
+}

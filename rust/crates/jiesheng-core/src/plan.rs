@@ -80,6 +80,11 @@ pub enum PlanNode {
         spec: PrimitiveSpec,
         guard: GuardSpec,
     },
+    GuardedNode {
+        guard: GuardSpec,
+        child: NodeId,
+        field: crate::value::FieldId,
+    },
     Sequence {
         children: Vec<NodeId>,
         tail: SequenceTail,
@@ -509,9 +514,10 @@ fn lower_octets(
     budget: Budget,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
+    allow_guard: bool,
 ) -> Result<OctetLowering, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
-        || contract_field.proto3_optional
+        || (contract_field.proto3_optional && !allow_guard)
         || contract_field.real_oneof.is_some()
         || contract_field.extendee.is_some()
         || contract_field.kind != FieldKind::Bytes
@@ -529,6 +535,7 @@ fn lower_octets(
     let mut prefix_bits = None;
     for option in &source.options.decoded {
         match option_suffix(&option.extension) {
+            "WHEN" if allow_guard => {}
             "OCTET_STRING" => {
                 let DecodedValue::Message { fields, .. } = &option.value else {
                     return Err(plan_error(
@@ -741,7 +748,7 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
         CheckedNode::SpanAssert { .. } | CheckedNode::ScalarSpanAssert { .. } => None,
         CheckedNode::InlineChoice(spec) => Some(spec.arm_width),
         CheckedNode::TableChoice(_) => None,
-        CheckedNode::GuardedScalar { .. } => None,
+        CheckedNode::GuardedScalar { .. } | CheckedNode::GuardedNode { .. } => None,
         CheckedNode::Sequence { children, .. } => {
             let mut total = 0u64;
             for child in children {
@@ -2998,6 +3005,20 @@ fn lower_sequence(
                     contract_message.full_name.clone(),
                 ));
             }
+            if contract_field.kind == FieldKind::Bytes {
+                let child =
+                    match lower_octets(artifact, budget, contract_field, source_field, true)? {
+                        OctetLowering::Fixed(spec) => CheckedNode::Octets(spec),
+                        OctetLowering::Prefixed(spec) => CheckedNode::PrefixedOctets(spec),
+                    };
+                children.push(CheckedNode::GuardedNode {
+                    guard,
+                    child: Box::new(child),
+                    field: contract_field.id,
+                });
+                field_index += 1;
+                continue;
+            }
             let (spec, group_bits) =
                 lower_primitive(artifact, budget, contract_field, source_field, true)?;
             if group_bits.is_some() || spec.primitive != PrimitiveType::Unsigned {
@@ -3055,7 +3076,7 @@ fn lower_sequence(
             }
             let carrier = lower_carrier_spec(artifact, budget, contract_field, source_field)?;
             if next_field.kind == FieldKind::Bytes {
-                let body = match lower_octets(artifact, budget, next_field, next_source)? {
+                let body = match lower_octets(artifact, budget, next_field, next_source, false)? {
                     OctetLowering::Prefixed(spec) => spec,
                     OctetLowering::Fixed(_) => {
                         return Err(plan_error(
@@ -3129,7 +3150,7 @@ fn lower_sequence(
                     contract_message.full_name.clone(),
                 ));
             }
-            match lower_octets(artifact, budget, contract_field, source_field)? {
+            match lower_octets(artifact, budget, contract_field, source_field, false)? {
                 OctetLowering::Fixed(spec) => children.push(CheckedNode::Octets(spec)),
                 OctetLowering::Prefixed(spec) => children.push(CheckedNode::PrefixedOctets(spec)),
             }
@@ -3503,6 +3524,10 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
         CheckedNode::InlineChoice(spec) => (spec.arms.len() as u64, 0),
         CheckedNode::TableChoice(spec) => (spec.rows.len() as u64, 0),
         CheckedNode::GuardedScalar { .. } => (2, 0),
+        CheckedNode::GuardedNode { child, .. } => {
+            let (uses, edges) = count_ir(child);
+            (uses + 1, edges + 1)
+        }
         CheckedNode::Sequence {
             children,
             tail: _,
@@ -3619,6 +3644,20 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             nodes.push(PlanNode::GuardedScalar {
                 spec: spec.clone(),
                 guard: guard.clone(),
+            });
+            id
+        }
+        CheckedNode::GuardedNode {
+            guard,
+            child,
+            field,
+        } => {
+            let child = emit_plan(child, nodes);
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::GuardedNode {
+                guard: guard.clone(),
+                child,
+                field: *field,
             });
             id
         }

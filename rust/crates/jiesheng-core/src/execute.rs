@@ -217,6 +217,7 @@ fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'
             .unwrap_or_else(|| root_site(plan, event)),
         PlanNode::TableChoice(spec) => named_site(plan, &spec.selector_name, event),
         PlanNode::GuardedScalar { spec, .. } => field_site(plan, spec, event),
+        PlanNode::GuardedNode { child, .. } => node_site(plan, *child, event),
         PlanNode::Sequence { .. } => root_site(plan, event),
     }
 }
@@ -319,6 +320,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             .filter_map(|row| row.spec.as_ref().map(|arm| arm.width))
             .max(),
         PlanNode::GuardedScalar { spec, .. } => Some(spec.width),
+        PlanNode::GuardedNode { child, .. } => node_bits(plan, *child),
         PlanNode::Sequence { children, .. } => {
             let mut total = 0u64;
             for child in children {
@@ -951,6 +953,33 @@ fn decode_node<'p, 'root>(
             })?;
             fields.insert(arm.field, Presence::Present(value));
             Ok(())
+        }
+        PlanNode::GuardedNode { guard, child, .. } => {
+            let site = node_site(plan, *child, next_event(event));
+            let start = call.cursor_pos();
+            let guard = &guard.receive;
+            if let Err(diagnostic) = call.charge_steps(site, 2) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let reference = match fields.get(guard.reference) {
+                Some(Presence::Present(Value::UInt { width, value }))
+                    if u64::from(*width) == guard.reference_width =>
+                {
+                    *value
+                }
+                _ => {
+                    return Err(fail(call, &site, Code::InvalidConditionState, Some(start)));
+                }
+            };
+            if reference != guard.expected {
+                return Ok(());
+            }
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            decode_node(plan, *child, call, frame, event, fields)
         }
         PlanNode::Sequence {
             children,
@@ -2095,6 +2124,58 @@ fn encode_node<'p, 'root>(
                 }
             };
             Ok(())
+        }
+        PlanNode::GuardedNode {
+            guard,
+            child,
+            field,
+        } => {
+            let site = node_site(plan, *child, next_event(event));
+            let start = *offset;
+            let guard = &guard.send;
+            if let Err(diagnostic) = call.charge_steps(site, 2) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let reference = match values.get(&guard.reference) {
+                Some(Value::UInt { width, value })
+                    if u64::from(*width) == guard.reference_width =>
+                {
+                    *value
+                }
+                _ => {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(BitOffset(start)),
+                    ));
+                }
+            };
+            if reference != guard.expected {
+                if values.get(field).is_some() {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(start)),
+                    ));
+                }
+                return Ok(());
+            }
+            if values.get(field).is_none() {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::MissingRequiredField,
+                    Some(BitOffset(start)),
+                ));
+            }
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            encode_node(plan, *child, call, frame, event, offset, values, consumed)
         }
         PlanNode::Sequence {
             children,

@@ -161,6 +161,11 @@ pub enum CheckedNode {
         spec: PrimitiveSpec,
         guard: GuardSpec,
     },
+    GuardedNode {
+        guard: GuardSpec,
+        child: Box<CheckedNode>,
+        field: crate::value::FieldId,
+    },
     Sequence {
         children: Vec<CheckedNode>,
         tail: SequenceTail,
