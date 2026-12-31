@@ -480,10 +480,21 @@ def parameters(plan, op, source):
     return params
 
 
+def scheduled(plan):
+    # The section is laid out in reverse postorder. Sibling addresses are
+    # not dispatch order. Follow the parent's ordered edge vector.
+    pending = [plan["entry"]]
+    while pending:
+        pc = pending.pop()
+        inst = plan["code"][pc]
+        pending.extend(pc+d for d in reversed(inst["next"]))
+        yield pc, inst, plan["pool"][inst["arg"]]
+
+
 def policy(plan, name):
     # Compile explicit site bindings for the finite recovery experiment.
     rows = {}
-    for _, inst, r in paths(plan):
+    for _, inst, r in scheduled(plan):
         if inst["op"] != "case" or r["table"] != name or "KEY" not in r:
             continue
         frame = parameters(plan, "C3", inst["source"])
@@ -498,7 +509,13 @@ def recovery(plan, stats):
     expected = {21: ("local_fteid", 1, True, ["family", "choose_dependency"]),
                 20: ("source", 1, True, [])}
     actual = policy(plan, "pdi")
-    assert expected == actual
+    assert list(expected.items()) == list(actual.items())
+    # Regression: order of first probe changes the first refusal even if
+    # the selected member is unchanged. A dict equality check misses it.
+    physical = [r["KEY"][0] for _, i, r in paths(plan)
+                if i["op"] == "case" and r["table"] == "pdi" and "KEY" in r]
+    if physical != list(actual):
+        print("PFCP-ORDER physical", physical, "scheduled", list(actual))
     match = parameters(plan, "check", "Pdi!0")["TEST_EXPR"]["ARG"][0]["MATCH"]
     assert match == {"PATH":"items[]", "TEST":{"PRESENT":"source"}, "CAP":1}
     probes = {k: [v[0] for v in list(expected.values())[:j+1]]
@@ -524,7 +541,8 @@ def recovery(plan, stats):
         trace, staging = [], []
         note = lambda site, op, **kw: trace.append(event(site, op, **kw))
         def fail(site, reason):
-            note(site, "abort/"+reason)
+            note(site, "abort/"+reason, steps=0,
+                 depth=-sum(x[2][3] for x in trace), live=-sum(x[2][7] for x in trace))
             return reason, [], trace
         for parent, (end, items) in enumerate(groups):
             scope = f"pdi[{parent}]"
@@ -579,13 +597,24 @@ def recovery(plan, stats):
         if len(groups) == 2 and got == "ok":
             assert output == [["source"], ["local_fteid", "source"]]
         assert all(action != "publish" for _, action, _ in trace[:-1])
+        assert sum(x[2][3] for x in trace) == sum(x[2][7] for x in trace) == 0
         compare(oracle, trace, stats, replay=True)
+    damaged = deepcopy(plan)
+    header, = [inst for _, inst, p in paths(damaged)
+               if inst["op"] == "C4" and p["TABLE"] == "pdi"]
+    header["next"][:2] = reversed(header["next"][:2])
+    wrong = policy(damaged, "pdi")
+    assert wrong == actual and list(wrong) != list(actual)
+    _, _, correct = project(cases[0][0], False)
+    actual = wrong
+    _, _, misordered = project(cases[0][0], True)
+    must_fail(lambda: compare(correct, misordered, Counter()))
     return len(cases)
 
 
 def send(plan, stats):
     # Bounded ID list after PDR ID. No automatic normalization of retained L.
-    rows = [r for _, inst, r in paths(plan) if inst["op"] == "case"
+    rows = [r for _, inst, r in scheduled(plan) if inst["op"] == "case"
             and inst["site"].endswith(".urr") and r["table"] == "association"]
     assert [(r["ID"], r["ACTION"]) for r in rows] == [
         ("remove_all","EMPTY"), ("identifier","VALUE")]
