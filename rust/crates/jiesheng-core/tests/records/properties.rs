@@ -410,7 +410,9 @@ fn separate_nibbles_keep_the_first_transfer_on_second_refusal() {
         let mut image = [0x5a];
         let mut marks = [0];
         let mut map = WriteMap::new(&mut image, &mut marks).unwrap();
-        frame.write(&mut map, frame.relative(0), nibble, 10).unwrap();
+        frame
+            .write(&mut map, frame.relative(0), nibble, 10)
+            .unwrap();
         let second = frame.write(&mut map, frame.relative(4), nibble, 11);
         assert_eq!(second, Err(reason));
         assert_eq!((image, marks), ([0xaa], [0xf0]));
