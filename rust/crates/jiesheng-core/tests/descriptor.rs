@@ -5,6 +5,7 @@
 // Nested option inspection is written as direct matches on the decoded shape.
 #![allow(clippy::collapsible_if)]
 use jiesheng_core::budget::{Dimension, Limits};
+use jiesheng_core::contract::{ContractGeneration, SourceContract, TypeRef};
 use jiesheng_core::descriptor::{
     DecodedValue, DescriptorGeneration, DescriptorLimits, FieldDescriptor, FieldKind,
     FileDescriptor, Label, MessageDescriptor, PresenceKind, Syntax, read_descriptor,
@@ -1090,4 +1091,197 @@ fn duplicated_singular_custom_options_are_contradictory() {
     let error = read_lenient(&bytes).unwrap_err();
     assert_eq!(error.code, Code::ContradictoryOption);
     assert_eq!(error.origin, jiesheng_core::descriptor::Origin::Source);
+}
+
+fn generic_file(
+    name: &str,
+    package: &str,
+    messages: &[(&str, Vec<Vec<u8>>)],
+    enums: &[(&str, Vec<(String, i32)>)],
+) -> Vec<u8> {
+    let mut out = string_field(1, name);
+    out.extend(string_field(2, package));
+    out.extend(string_field(12, "proto3"));
+    for (enum_name, values) in enums {
+        let mut enumeration = string_field(1, enum_name);
+        for (value_name, number) in values {
+            let mut value = string_field(1, value_name);
+            value.extend(varint_field(2, *number as i64 as u64));
+            enumeration.extend(length_field(2, &value));
+        }
+        out.extend(length_field(5, &enumeration));
+    }
+    for (message_name, fields) in messages {
+        let mut message = string_field(1, message_name);
+        for field in fields {
+            message.extend(length_field(2, field));
+        }
+        out.extend(length_field(4, &message));
+    }
+    out
+}
+
+fn type_field(name: &str, number: u32, kind: u64, type_name: &str) -> Vec<u8> {
+    field_descriptor(name, number, 1, kind, Some(type_name), None, None)
+}
+
+#[test]
+fn source_contract_resolves_real_nas_types_and_reference_graph() {
+    let bytes = nas_descriptor();
+    let set = read_lenient(bytes).unwrap();
+    let artifact = set.artifact.clone();
+    let before = set.budget;
+    let contract = SourceContract::build(set).unwrap();
+    assert_eq!(contract.artifact, artifact);
+    assert!(contract.messages.len() > 461);
+    assert!(
+        contract
+            .message("ca.protocol.nas.v1.AuthenticationRequest")
+            .is_some()
+    );
+    assert!(
+        contract
+            .message("google.protobuf.FileDescriptorSet")
+            .is_some()
+    );
+    assert!(
+        contract.references.recursive,
+        "descriptor.proto metadata is recursive"
+    );
+    assert_eq!(
+        contract.root_is_acyclic("ca.protocol.nas.v1.AuthenticationRequest"),
+        Some(true)
+    );
+    assert!(
+        contract
+            .references
+            .edges
+            .values()
+            .any(|targets| !targets.is_empty())
+    );
+    assert!(
+        contract.imports["nas_5gmm.proto"].contains(&"nascodec/v1/nas_options.proto".to_string())
+    );
+    assert!(
+        contract.budget.usage().get(Dimension::EvaluationSteps)
+            > before.usage().get(Dimension::EvaluationSteps)
+    );
+    assert_eq!(
+        contract.budget.live().get(Dimension::PeakLiveBytes),
+        before.live().get(Dimension::PeakLiveBytes),
+        "transient resolve records are released at publish"
+    );
+    assert!(
+        contract.budget.high_water().get(Dimension::PeakLiveBytes)
+            > before.high_water().get(Dimension::PeakLiveBytes)
+    );
+    assert!(!contract.extensions.is_empty());
+    for extension in &contract.extensions {
+        assert!(contract.message_by_id(extension.extendee).is_some());
+    }
+    for message in &contract.messages {
+        for field in &message.fields {
+            if matches!(
+                field.kind,
+                FieldKind::Message | FieldKind::Group | FieldKind::Enum
+            ) {
+                assert!(field.type_ref.is_some(), "{} unresolved", field.full_name);
+            }
+            if let Some(TypeRef::Enum(id)) = field.type_ref {
+                assert!(contract.enum_by_id(id).is_some());
+            }
+            if let Some(TypeRef::Message(id)) = field.type_ref {
+                assert!(contract.message_by_id(id).is_some());
+            }
+        }
+    }
+}
+
+#[test]
+fn source_contract_rejects_unresolved_references_and_recursive_schemas() {
+    let unresolved_file = generic_file(
+        "u.proto",
+        "p",
+        &[("A", vec![type_field("missing", 1, 11, ".p.Missing")])],
+        &[("E", vec![("ZERO".to_string(), 0)])],
+    );
+    let bytes = descriptor_set(&[unresolved_file]);
+    let set = read_lenient(&bytes).unwrap();
+    let error = SourceContract::build(set).unwrap_err();
+    assert_eq!(error.code, Code::UnresolvedReference);
+    assert_eq!(error.origin, jiesheng_core::descriptor::Origin::Source);
+    assert!(error.path.ends_with("type_name"));
+
+    let recursive = generic_file(
+        "r.proto",
+        "p",
+        &[
+            ("A", vec![type_field("b", 1, 11, ".p.B")]),
+            ("B", vec![type_field("a", 1, 11, ".p.A")]),
+        ],
+        &[],
+    );
+    let bytes = descriptor_set(&[recursive]);
+    let set = read_lenient(&bytes).unwrap();
+    let contract = SourceContract::build(set).unwrap();
+    assert!(contract.references.recursive);
+    assert_eq!(contract.root_is_acyclic("p.A"), Some(false));
+
+    let enum_file = generic_file(
+        "e.proto",
+        "p",
+        &[("C", vec![type_field("e", 1, 14, ".p.E")])],
+        &[("E", vec![("ZERO".to_string(), 0)])],
+    );
+    let bytes = descriptor_set(&[enum_file]);
+    let set = read_lenient(&bytes).unwrap();
+    let contract = SourceContract::build(set).unwrap();
+    assert!(!contract.references.recursive);
+    assert_eq!(
+        contract.references.topological_order.len(),
+        contract.messages.len()
+    );
+    let message = contract.message("p.C").unwrap();
+    let TypeRef::Enum(id) = message.fields[0].type_ref.unwrap() else {
+        panic!("enum reference expected");
+    };
+    assert_eq!(contract.enum_by_id(id).unwrap().full_name, "p.E");
+}
+
+#[test]
+fn source_contract_budget_denial_is_atomic_and_fails_generation_replace() {
+    let bytes = compile_inline(
+        &[(
+            "b.proto",
+            "syntax = \"proto3\"; package b; message B { int32 x = 1; }\n",
+        )],
+        &["b.proto"],
+    );
+    let n = bytes.len() as u64;
+    let mut limits = Limits::ZERO;
+    limits.set(Dimension::EvaluationSteps, n + 1);
+    limits.set(Dimension::DescriptorBytesScanned, n);
+    limits.set(Dimension::CumulativeAllocatedBytes, 1_000_000);
+    limits.set(Dimension::PeakLiveBytes, 1_000_000);
+    let set = read_descriptor("b.pb", &bytes, limits, DescriptorLimits::default()).unwrap();
+    assert_eq!(set.budget.usage().get(Dimension::EvaluationSteps), n + 1);
+    let error = SourceContract::build(set).unwrap_err();
+    assert_eq!(error.code, Code::ResourceExhausted);
+    assert_eq!(error.dimension, Some(Dimension::EvaluationSteps));
+    assert_eq!(error.phase, jiesheng_core::error::Phase::Resolve);
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), n + 1);
+
+    let roomy = read_lenient(&bytes).unwrap();
+    let good = SourceContract::build(roomy).unwrap();
+    let mut generation = ContractGeneration::default();
+    generation.replace(Ok(good)).unwrap();
+    let before = generation.current().unwrap().messages.len();
+    let failed_set = read_descriptor("b.pb", &bytes, limits, DescriptorLimits::default()).unwrap();
+    let failed = SourceContract::build(failed_set);
+    assert!(failed.is_err());
+    assert_eq!(
+        generation.replace(failed).unwrap_err().code,
+        Code::ResourceExhausted
+    );
+    assert_eq!(generation.current().unwrap().messages.len(), before);
 }
