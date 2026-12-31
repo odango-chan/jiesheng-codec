@@ -3,7 +3,9 @@
 This test projects lengths, guards, and field locations. It never runs a Codec.
 Compare the amended bindings with independent requirements and historical controls.
 """
+import csv
 import json
+from functools import cache
 import sys
 from pathlib import Path
 
@@ -32,6 +34,7 @@ def field(owner, name):
     return d
 
 
+@cache
 def fact(owner, name):
     d, pos = next((d, j) for d, j in build.slots(messages[owner]) if d.name == name)
     key = "ca.protocol.nas.v1." + owner + "." + name
@@ -170,6 +173,25 @@ def endpoint_delta():
           " No global parity rule for delegated payloads.")
 
 
+def prior(name):
+    path = Path(__file__).resolve().parents[3] / "docs/validation/nas" / name
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def recover(a, end, parent, code):
+    # This projection is limited to syntactic faults with a trusted IE start.
+    if code in ("BUDGET", "UNSUPPORTED"):
+        return code, None
+    if end is None or end > parent:
+        return "STOP", None
+    if a.presence == v8.NAS_IE_PRESENCE_MANDATORY:
+        return "MANDATORY_ERROR", None
+    if a.presence == v8.NAS_IE_PRESENCE_OPTIONAL and code in ("COUNT_CONTRADICTION", "ENTRY_SHORT"):
+        return "OMIT", end
+    return "ESCALATE", None
+
+
 def ce18():
     # Reuse #28's position decision. Ask whether RC1 inherited the hole.
     owner = "ExtendedRejectedNssaiRejectedSnssai"
@@ -206,6 +228,22 @@ def ce18():
         for left in range(10):
             got = n in exact(masks) and max(coverage(masks, n)) <= left
             assert got == (n in (1, 4, 5, 8) and n <= left)
+    # One type-0 group, encoded count zero. The following octet is outside it.
+    for m, f in roots:
+        a = fact(m, f)
+        for length in (6, 7):
+            view = bytes([a.iei, length]) + bytes.fromhex("00500102030405")[:length] + b"\x7b"
+            end = 2 + view[1]
+            n = view[3] >> 4
+            required = coverage(masks, n)
+            if 4+max(required) > end:
+                assert length == 6 and recover(a, end, len(view), "ENTRY_SHORT") == ("OMIT", 8)
+                assert recover(a, end, end-1, "ENTRY_SHORT") == ("STOP", None)
+                assert recover(a, end, len(view), "UNSUPPORTED") == ("UNSUPPORTED", None)
+                assert recover(a, end, len(view), "PROCEDURE") == ("ESCALATE", None)
+            else:
+                assert length == 7 and view[4:end] == bytes(range(1, 6))
+            assert view[end] == 0x7B
     print("CE-18: 16 lengths x 10 cuts, 4 roots. Historical hole reproduced only on rollback.")
 
 
@@ -262,6 +300,103 @@ def qos():
         for size in range(4):
             assert matches(op, size, size >= 1, size == 2, size == 2) == (size in legal.get(op, set()))
     assert totals == 14
+    # The referring step supplies n. The shared inner component loop still
+    # ends at c, independently of both the outer list and the rule trailer.
+    steps = {s.field: s for s in rules["R-QOSRULE-LAYOUT"].element_layout.steps}
+    for wrapper, leaf in (("packet_filters", count.list_field),
+                          ("packet_filter_identifiers", next(c.list_field for c in count.cases
+                                                            if c.HasField("list_field")))):
+        step = steps[wrapper]
+        assert step.count_rule_id == fact("QosRule", "number_of_packet_filters").count_rule_id
+        sub = rules[step.element_layout_rule_id].element_layout
+        assert sub.element_message == leaf.message and sub.steps[0].field == leaf.field
+        assert field("QosRule", wrapper).type_name == "." + leaf.message
+
+    def project(data, start, end, budget):
+        # Project structural cuts only. No packet-filter component interpreter.
+        staged = []
+        i = start
+        def fail(code, bit, observed):
+            return code, bit, observed, ()
+        while i < end:
+            if end-i < 3:
+                return fail("HEADER", 8*i, end)
+            stop = i + 3 + int.from_bytes(data[i+1:i+3], "big")
+            if not i+3 < stop <= end:
+                return fail("REGION", 8*(i+1), i+3)
+            op, n = data[i+3] >> 5, data[i+3] & 15
+            j = i + 4
+            if not count_ok(op, n):
+                return fail("COUNT_CONTRADICTION", 8*j-4, j)
+            for _ in range(n):
+                if not budget:
+                    return fail("BUDGET", 8*j, j)
+                budget -= 1
+                if op == 5:
+                    if j == stop:
+                        return fail("ID", 8*j, j)
+                    j += 1
+                else:
+                    if j+2 > stop:
+                        return fail("FILTER", 8*j, stop)
+                    c = data[j+1]
+                    if c == 0 or j+2+c > stop:
+                        return fail("CONTENTS", 8*(j+1), j+2)
+                    j += 2+c
+            t = stop-j
+            if not matches(op, t, t >= 1, t == 2, t == 2):
+                return fail("TAIL", 8*j, j)
+            if not budget:
+                return fail("BUDGET", 8*j, j)
+            budget -= 1
+            staged.append((data[i], op, j, stop))
+            i = stop
+        return "OK", None, end, tuple(staged)
+
+    def cut(h, budget=64):
+        data = bytes.fromhex(h)
+        return project(data, 0, len(data), budget)
+
+    following = "02000140"
+    for width in range(3):
+        h = "01000%dC0" % (1+width) + "01"*width
+        assert cut(h+following)[3] == ((1, 6, 4, 4+width), (2, 2, 8+width, 8+width))
+    assert cut("010003A10309")[3] == ((1, 5, 5, 6),)
+    assert cut("01000461200101"+following)[3] == ((1, 3, 7, 7), (2, 2, 11, 11))
+    assert cut("010006212001010101")[3] == ((1, 1, 7, 9),)
+    for h, why in (("010003600101", "COUNT_CONTRADICTION"), ("010003A00101", "COUNT_CONTRADICTION"),
+                   ("01000461200201"+following, "CONTENTS"), ("010006212000010101", "CONTENTS"),
+                   ("010006212002010101", "TAIL"), ("010004C0010101", "TAIL"),
+                   ("01000140FF", "HEADER"), ("0100024001", "TAIL")):
+        assert cut(h)[0] == why and not cut(h)[3]
+    for first, second in (("40", "C0"), ("C0", "40")):
+        # R: order is evidence for a procedure, not a structural decision.
+        rows = cut("010001"+first+"010001"+second)[3]
+        assert [(r[0], r[1]) for r in rows] == [(1, int(k, 16)>>5) for k in (first, second)]
+    for budget in range(3):
+        observed = cut("0100014001000461200101", budget)
+        assert observed[0] == "BUDGET" and not observed[3]
+
+    q, = [row for row in prior("p-q-adjudication.csv") if row["id"] == "tail~U-0-1-50"]
+    data = bytes.fromhex(q["wire"]) + bytes.fromhex("7B000180")
+    for m, f in roots:
+        a = fact(m, f)
+        prefix = bytes([a.iei]) if a.HasField("iei") else b""
+        view = data[:4] + prefix + data[5:]
+        pos = 4+len(prefix)
+        start = pos + a.length_indicator
+        end = start + int.from_bytes(view[pos:start], "big")
+        code, bit, last, rows = project(view, start, end, 64)
+        assert not rows and code == q["code"] and view[end] == 0x7B
+        if prefix:
+            assert (bit, last, end) == tuple(int(q[k]) for k in ("bit", "evidence_end", "resume"))
+            assert recover(a, end, len(view), code) == (q["action"], end)
+        else:
+            assert recover(a, end, len(view), code) == ("MANDATORY_ERROR", None)
+        assert recover(a, end, end-1, code) == ("STOP", None)
+        assert recover(a, end, len(view), "BUDGET") == ("BUDGET", None)
+    print("QoS cuts: count before tail, local bounds, order, rollback and 3 site policies."
+          " Q UL evidence bit 84 / end 11 / resume 12.")
     print("QoS: all 128 count and 64 presence projections, 14 legal. 32 receive widths checked.")
 
 

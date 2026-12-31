@@ -8,7 +8,8 @@ LENGTH = "R-5GMM-EXTENDED-REJECTED-NSSAI-ENTRY-LENGTH"
 PRE = "R-QOSRULE-PRECEDENCE"
 QFI = "R-QOSRULE-QFI-OCTET"
 COUNT = "R-COUNT-QOSRULE-PACKET-FILTERS"
-CHANGED = {SUCI, SD, LENGTH, PRE, QFI, COUNT}
+LAYOUT = "R-QOSRULE-LAYOUT"
+CHANGED = {LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT}
 
 
 def profile_types(src):
@@ -47,6 +48,16 @@ def amend(original, lib):
         op.integer_values.extend([0, 4, 5, 6, 7])
         rule.summary = "Receive 4..7 as IMSI, preserving the raw ancestor. Send IMSI with 0. NAI uses 1..3."
         rule.condition.context_description = rule.summary
+    elif rule.id == LAYOUT:
+        # Specialize exactly the selected wrapper at its use, never the
+        # component loop, standalone wrapper or another caller of either.
+        slots = [s for s in rule.element_layout.steps
+                 if s.field in {"packet_filter_identifiers", "packet_filters"}]
+        assert len(slots) == 2
+        for step in slots:
+            assert not step.count_rule_id and step.element_layout_rule_id
+            step.count_rule_id = COUNT
+            step.notes = "Stop the outer list after the selected count. The local rule end remains a hard ceiling."
     elif rule.id == COUNT:
         # Cases 2 and 6 are constant zero. Retain the identifier list for 5.
         delete_ids, = [c for c in rule.count.cases if c.HasField("list_field")]
@@ -110,4 +121,4 @@ def verify(source, result, lib):
             assert before.id in CHANGED and after == amend(before, lib), before.id
             changes.add(before.id)
     assert changes == CHANGED
-    print("NAS profile: 827 unchanged payloads, 5 binding corrections and 1 summary:", sorted(changes))
+    print("NAS profile: 826 unchanged payloads, 6 binding corrections and 1 summary:", sorted(changes))

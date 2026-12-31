@@ -110,6 +110,13 @@ def generated(home, files, lib):
     import nas_common_ies_pb2 as shared
 
     cuts(files, lib, sites, ies)
+    for raw in range(8):
+        identity = ies.FiveGsMobileIdentity()
+        assert not identity.HasField("supi_format")
+        identity.supi_format = raw
+        copy = ies.FiveGsMobileIdentity.FromString(identity.SerializeToString())
+        assert copy.HasField("supi_format") and copy.supi_format == raw
+    print("Python PB: all eight explicit SUPI codes preserved, including zero and RX aliases.")
     reg = mm.RegistrationRequest()
     setattr(reg.five_gs_registration_type, 'for', True)
     assert getattr(reg.five_gs_registration_type, 'for')
