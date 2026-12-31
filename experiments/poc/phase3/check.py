@@ -1,7 +1,6 @@
 """Phase 3 descriptor probes. Run one snapshot per process. No Codec runtime."""
 import csv
 import json
-import shutil
 import subprocess
 import sys
 from hashlib import sha256
@@ -31,7 +30,7 @@ def check_missing_import(args, dest):
     assert probe.returncode and not dest.exists() and lines == [
         f'{n}:3: "ExtendedProtocolDiscriminator" is not defined.' for n in (56, 185)
     ], (probe.returncode, lines)
-    print("RAW REJECTED", *lines)
+    print("Upstream missing-import control rejected", *lines)
 
 
 def build(which, out):
@@ -43,33 +42,26 @@ def build(which, out):
     assert set(inputs) == pins.keys()
     for name in inputs:
         data = ((base if name == OPTIONS else src) / name).read_bytes()
-        assert digest(data) == pins[name], name
+        assert digest(data) == pins[name] if len(pins[name]) == 64 else subprocess.check_output(\
+            ["git", "hash-object", "--stdin"], input=data).decode().strip() == pins[name], name
         print("source", which, name, digest(data))
     args = ["protoc", "-I" + str(base), "-I" + str(src),
             "-I" + str(Path(grpc_tools.__file__).parent / "_proto"),
             "--include_imports", "--descriptor_set_out=" + str(path),
             "--python_out=" + str(out), *inputs]
     if which == "NEWNAS":
-        check_missing_import(args, path)
-        # Only an isolated witness. Enum excerpt from ca-schemas b29c833f,
-        # packages/ca/protocol/nas/v1/nas_5gsm_common.proto, blob 84245f49.
-        src = shutil.copytree(src, out / "overlay")
-        args[2] = "-I" + str(src)
-        (src / "epd_witness.proto").write_text('''syntax = "proto3";
-package ca.protocol.nas.v1;
-enum ExtendedProtocolDiscriminator {
-  EXTENDED_PROTOCOL_DISCRIMINATOR_UNSPECIFIED = 0;
-  EXTENDED_PROTOCOL_DISCRIMINATOR_5GSM = 0x2E;  // 46, 5GS session management
-  EXTENDED_PROTOCOL_DISCRIMINATOR_5GMM = 0x7E;  // 126, 5GS mobility management
-}
-''', encoding="utf-8")
-        p = src / "nas_newnas.proto"
-        imp = 'import "nas_5gmm_common.proto";'
-        assert p.read_bytes().count(imp.encode()) == 1
-        p.write_bytes(p.read_bytes().replace(imp.encode(), (imp + '\nimport "epd_witness.proto";').encode()))
-        inputs.append("epd_witness.proto")
-        args.append(inputs[-1])
-        print("ALL FURTHER NEWNAS RESULTS APPLY ONLY TO THE IMPORT WITNESS")
+        # Rebuild the exact pre-repair input for the negative control only.
+        control = out / "original"
+        control.mkdir()
+        for name in ("nas_5gmm_common.proto", "nas_rules.proto", "nas_newnas.proto"):
+            data = (src / name).read_bytes()
+            if name == "nas_newnas.proto":
+                data = data.replace(b'import "nas_5gsm_common.proto";\n', b'')
+                assert digest(data) == "853bd8151756788a62f3f2a65cede13255df9831534fdbbddd96eb4f2f2440d1"
+            (control / name).write_bytes(data)
+        negative = [arg for arg in args if arg != "nas_5gsm_common.proto"]
+        negative[2] = "-I" + str(control)
+        check_missing_import(negative, path)
     if protoc.main(args):
         raise ValueError("descriptor generation failed")
     blob = path.read_bytes()
@@ -220,6 +212,19 @@ def verify_nas(files, rules, opt):
 
 def verify_new(files, rules, opt):
     file = files["nas_newnas.proto"]
+    assert "nas_5gsm_common.proto" in file.dependency
+    common = files["nas_5gsm_common.proto"]
+    assert common.options.Extensions[opt.nas_file].schema_version == "2.2.0"
+    epd, = [e for e in common.enum_type if e.name == "ExtendedProtocolDiscriminator"]
+    assert [v.number for v in epd.value] == [0, 46, 126]
+    for name in ("NewNasUlCooperation", "NewNasDlCooperation"):
+        owner, = [m for m in file.message_type if m.name == name]
+        assert owner.field[0].type_name == "." + common.package + "." + epd.name
+    import nas_newnas_pb2 as module
+    for cls in (module.NewNasUlCooperation, module.NewNasDlCooperation):
+        msg = cls(extended_protocol_discriminator=126)
+        assert cls.FromString(msg.SerializeToString()) == msg
+    print("Real v6 direct import and both generated EPD fields OK")
     fields = {m.name + "." + f.name: f.options.Extensions[opt.nas]
               for m in file.message_type for f in m.field}
     assert len(fields) == 28 and all(m.format for m in fields.values())

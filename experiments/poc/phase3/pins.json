@@ -13,7 +13,8 @@
   "NEWNAS": {
     "nascodec/v1/nas_options.proto": "f4a6ba8994c59977828deb3460bb8630188a7f47e559306ac357c6ccd0aa79c9",
     "nas_5gmm_common.proto": "e5e54390b015d9ed47e1fb8f6e3efb39de90e7f5936772c84372c8564fbfa3e2",
-    "nas_newnas.proto": "853bd8151756788a62f3f2a65cede13255df9831534fdbbddd96eb4f2f2440d1",
-    "nas_rules.proto": "ab9b87ab22d02fc6216e0ebead43d3d63e44cfaf7277acd838d215bb7c189fae"
+    "nas_newnas.proto": "051a620b1b8e6619ea5782c78ffbbb8aec83a119",
+    "nas_rules.proto": "ab9b87ab22d02fc6216e0ebead43d3d63e44cfaf7277acd838d215bb7c189fae",
+    "nas_5gsm_common.proto": "84245f49f0a8b0cf03f690d63817e9b6c018f10a"
   }
 }
