@@ -1211,6 +1211,76 @@ These probes still start 1,078 fact intervals and, for J or U, 3,353 pending dis
 
 </details>
 
+<a id="dump-release-cost"></a>
+
+### 6.17 Retiring dump records without a root-sized arena · #43 / #44
+
+**Question.** Can we reduce live records, then allocate only the storage reached? Compare these decisions separately under [§6.16](#last-reader-cost). Use the same 2,448 v8 probes, 1,921 wire declarations, 5,946 paths, two schedules and H fact intervals. Reproduced H, J and U for every row in both orders. [Design](../../design/generic-codec/rust-runtime.md#dump-release) · [Validation](../../verification/formal/formal-verification.md#dump-release-proof). These synthetic schedules do not establish a valid parse order, coverage of every wire row, the duration of actual rollbacks or a safe allocation limit.
+
+#### From an IE to a carrier
+
+Start with J's optional subtrees and list weights. Each display record now lives from its field entry a to its own exit, extended to the latest end of any blocking interval covering a. This holds subsequent records behind an unresolved earlier carrier. An open parent retains its own identity while its settled header and children may drain. Take a joint peak with H. J and U remain the controls. Test each proposed release against §25.7 before applying it to a real plan.
+
+- For each owner occurrence and carrier take the span from earliest entry to latest exit over coexisting shared field pairs. Preserve separate ordering evidence for overlapping candidates. For mixed or fixed contributors start with the entire owner blocked. A narrowed mixed interval spans the earliest entry to latest exit of the named mixed contributors, including markers for omitted fields and unselected arms. This assumes every associated fixed contribution, origin and policy is settled in that interval. Keep the separate shared-field barrier and the original H mask lifetime even then.
+- The 214 mixed pairs identify 107 distinct (owner type, local octet) keys in 104 types. Both fixed-only pairs also occur at mixed keys. Screen for keys with no overlap or fixed-only pair and only plain, ungrouped, non-delegated named endpoints starting at that carrier. Exclude keys with any field starting there whose bit width exceeds its starting bit position. This leaves 96 keys with 179 mixed pairs. These are structural candidates. A declared constant does not certify the received bits or authorize display.
+- Starting from these 96, successively narrow `SorTransparentContainer.1`, `ExtendedCagInformationListEntry.6` and `ExtendedProtocolConfigurationOptions.1`. Call the 99-key scenario **N**. The other 8 retain whole-owner barriers. Test narrowing all 107 only as sensitivity. These substitutions are controlled comparisons, never runtime type switches.
+- **N + parent** extends each optional-subtree record in a non-root owner at least to that direct owner's close. It stresses delayed local validation. **N + all** instead applies N to every active field including mandatory fields, using the same list weights. It tests the earlier assumption that non-optional presentation fits in existing scratch. It does not add a record for the root itself.
+
+| Schedule | Largest joint slots, declaration / reverse | Sum of declaration peaks | Declaration probes below J |
+|---|---:|---:|---:|
+| U · root | 778 / 778 | 164,815 | 0 |
+| J · IE | 224 / 224 | 52,605 | 0 |
+| Whole mixed owners | 224 / 224 | 50,558 | 95 |
+| 96 keys | 224 / 224 | 41,793 | 579 |
+| 97 · add SOR | 40 / 41 | 38,237 | 602 |
+| 98 · add CAG | 29 / 29 | 36,961 | 665 |
+| 99 · N, add ePCO | 29 / 29 | 23,242 | 2,116 |
+| 107 · sensitivity | 28 / 28 | 22,843 | 2,116 |
+| N + parent | 82 / 87 | 41,971 | 1,922 |
+| N + all | 29 / 29 | 25,063 | 2,112 |
+
+**Witnesses.** RegistrationAccept probe 0 moves from 224 to 38 to 29. SOR's owner [462,978) contains a candidate [463,475). Prove the `sor_data_type` alternatives, optional `ap` and fixed contribution complete before processing the payload. The extended CAG entry [1457,1520) has a candidate [1476,1481) around `cag_only`, `lci` and `caili`. Validate both fixed contributions before releasing. The remaining 29-slot peak at event 233 includes `FiveGsNetworkFeatureSupport.4`. ePCO's configuration field and two fixed contributions precede its lists in this model. Narrowing this key lowers the sum by 13,719 slots without lowering the maximum. These sums compare independent runs, never simultaneous memory.
+
+**Nested check.** RegistrationRequest probe 0 needs 14 joint slots with field exits alone, 17 with N and 82 with the direct-parent delay. For N the order change affects 570 probes. Separate event sweeps and reusable-slot assignment agree for each displayed new schedule in both orders. The two algorithms share the assumed intervals. Neither proves their completeness.
+
+#### Price physical pages separately
+
+Use declaration order and the fixed and doubling output models in [§6.15](#single-view-cost). Keep their output size proxy unchanged. Treat records as 16-byte references with already priced referents. Reserve four fact and four display slots with the workspace, plus 32 bytes for one block's alignment counters. Each pool independently adds pages of eight slots with a 16-byte header. Reuse freed slots and retain pages until return. For peak fact count H and separate peak display count Q let p(x) = ceil(max(0, x − 4) / 8). Extra requests = p(H) + p(Q). Add F = 160 + 144 × (p(H) + p(Q)) bytes to both B₀ peak and cumulative requests. These independent high-water marks can occur at different times. For J use the largest active IE count as Q, for U the entire optional count. The previous Jmax comparison retains its original co-reserved price.
+
+| Probe | A | Previous Jmax | N + all H / Q | F | N + all fixed peak |
+|---|---:|---:|---:|---:|---:|
+| AuthenticationRequest · 0 | 5960 | 5680 | 2 / 4 | 160 | 5808 |
+| RegistrationRequest · 0 | 32476 | 20848 | 7 / 12 | 448 | 19904 |
+| RegistrationAccept · S | 6880 | 10752 | 1 / 6 | 304 | 7472 |
+| RegistrationAccept · 0 | 54040 | 32096 | 13 / 28 | 880 | 29392 |
+| SecurityModeCommand · 0 | 9688 | 7440 | 4 / 9 | 304 | 7616 |
+| SecurityModeReject · 0 | 5104 | 5136 | 0 / 2 | 160 | 5296 |
+| PduSessionModificationRequest · 0 | 15860 | 11712 | 7 / 9 | 448 | 11488 |
+
+A joint peak of 29 on RegistrationAccept probe 0 does not price two isolated pools. H = 13 and Q = 28 require two and three extra pages, giving 28,512 + 880 = 29,392. Sparse S drops from 10,752 to 7,472 but still exceeds A. Across 2,448 probes this alternative is lower than Jmax in 1,822, equal in 133 and higher in 493. Comparing Jmax changes both schedule and allocation. Compare the paged rows to isolate the timing effect.
+
+| Schedule | Fixed peak below / equal / above A, 2,448 | Below A with growth | Fixed requests / cumulative bytes, 58 message probes 0 |
+|---|---:|---:|---:|
+| A | — | — | 741 / 487,144 |
+| Previous Jmax | 1,145 / 9 / 1,294 | 925 | 174 / 193,776 |
+| U | 1,024 / 9 / 1,415 | 909 | 606 / 244,032 |
+| J | 1,065 / 9 / 1,374 | 913 | 313 / 201,840 |
+| N + parent | 1,066 / 9 / 1,373 | 913 | 264 / 194,784 |
+| N | 1,230 / 137 / 1,081 | 925 | 216 / 187,872 |
+| N + all | 1,204 / 134 / 1,110 | 925 | 225 / 189,168 |
+
+The 58 N + all runs add 51 page requests and 16,624 bytes to the B₀ totals for either output policy. With output growth this gives 352 requests and 395,184 bytes against A's 868 and 693,160. This prices a single contiguous block with no extra replacement beyond the assumed output growth. A distinct final copy or additional live block state must be added if required.
+
+**Sensitivity.** Under N + all, pages of 4, 8 or 16 slots give 251 / 225 / 219 fixed requests and 187,984 / 189,168 / 194,064 cumulative bytes for the 58. With eight-slot pages and 32-byte slots only 986 of 2,448 improve over fixed A. With 16-byte slots, if the §6.15 checkpoint allowance needs an additional 64 bytes per level including root, add 64(d + 1). Fixed improvements fall to 906 and cumulative bytes rise to 214,256. This is a stress price for saved versions. Unknown edits, multiple blocks, suppressed runs and retained delegates require independent bounds.
+
+**Decision.** Under N + all with eight-slot pages and the base checkpoint allowance, only IdentityRequest, Notification and SecurityModeCommand improve over A in every one of their fixed probes. Only SecurityModeCommand retains this property with both outputs growing. Model savings cannot justify a dispatch rule. Measure page requests, reuse, rollback, final alignment and discarded text separately before any adoption.
+
+#### Column and recovery witnesses
+
+Count nonempty aligned lines after the title in the [NAS](../../design/generic-codec/rust-runtime.md#dump-nas), [PFCP](../../design/generic-codec/rust-runtime.md#dump-pfcp) and [NGAP](../../design/generic-codec/rust-runtime.md#dump-ngap) examples. There are 12, 30 and 19. The largest visible starts are 6, 222 and 18. All provisional widths are 3. Expect zero extra spaces and unchanged sizes of 592, 1,194 and 925 bytes. The empty PFCP separator stays empty. NAS byte 3 must wait for the nested low bits even though the first line represents the high half.
+
+As a layout-only mutation replace the last NAS offset token by 999 then 1000, holding all other text fixed. The first document remains 592 bytes. The second stages 593 bytes with s = 37 and needs 12 × 4 − 37 = 11 more spaces, hence 604. Check budgets 603 / 604 / 605. Restore the checkpoint before that row and append the original row. Expect 592 again, even if a speculative width of 4 was seen. Repeat with a hidden range ending past 1000 but no such public start. For actual recovery use the separate 84 / 88 / 96 case in §6.11. These are expected results for the plan, with no new protocol claims.
+
 ## 7. Completion criteria
 
 This mapping is complete when:

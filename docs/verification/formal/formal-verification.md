@@ -544,6 +544,26 @@ X carries effective values, K the endpoint and R required wire evidence and diag
 
 These are planned challenges. An interval match does not discharge the semantic obligations or predict elapsed time.
 
+<a id="dump-release-proof"></a>
+
+### Early dump retirement and final padding · #43 / #44
+
+**TO PROVE.** Refine [last use](#last-reader-proof) for the [private dump](../../design/generic-codec/rust-runtime.md#dump-release). Compare with A at the same version, budget, target and disclosure. Use [NAS witnesses](../../validation/nas/nas-schema-mapping.md#dump-release-cost) and the [ledger](traceability/TRACEABILITY.md#dump-release-cases). No new claim about A0–A4 follows from storage counts.
+
+1. **A5–A6 · carrier closure.** For every use site prove complete coverage and unique effective ownership after arm selection, including fixed bits, gaps, nested origins, missing contributors, end checks and recovery. Establish the last possible earlier insertion. A pair inventory is insufficient. Construct two suffixes that agree so far but change the final owner, hex visibility, last fragment or ancestor label. If either suffix survives without rollback, forbid releasing the affected row there.
+2. **A7 · inductive invariant.** Divide reference rows into a staged prefix modulo left padding, a bounded unresolved suffix and future rows. Include pending hidden runs and deferred events. Each step preserves physical order and logical parentage. Every checkpoint reconstructs the corresponding prior partition, carrier, versions, open paths and width counters. A pure append can discard its suffix. Restore any earlier edits before resuming. Undo leaves the paid core prefix and physical high-water marks intact.
+3. **A7 · alignment lemma.** For surviving aligned rows with provisional widths uᵢ, direct formatting at w adds exactly w − uᵢ leading spaces to each staged row. Sum to n × w − s. For a backward move the destination start of each row is its source start plus preceding nonnegative padding. Locate the source boundary before overlapping moves. No unread preceding bytes may be overwritten. Prove unique classification, UTF-8 preservation, exact LF placement, checked length arithmetic and bounded termination per independent block. Exclude marks inside a moved block.
+4. **A7–A8 · resource and outcome.** Prove availability of protected core pages through every optional exhaustion and bound outstanding versions, copied bytes, alignment growth and concurrent owners. Compare exact logical charges, first refusal, capture and view statuses, K, R, diagnostics and final bytes. A speculative overrun later rolled back cannot become an irreversible public refusal. A later core error wins. No prefix escapes. If matching the reference requires an unavailable resource guarantee, select A before consuming input.
+
+| Challenge | Required observation |
+|---|---|
+| NAS octet 3, hidden low bits, intervening header | First hex is XX for a protected contribution. No premature clear cell or duplicate offset. Vary the hidden value and compare the complete public observation. |
+| 999 → 1000 → undo, then a different coordinate space | 592 → 604 → 592 bytes for the layout witness. Restore the old maximum and separator. The new space computes its own width. |
+| Suppressed list item, interrupted parent and delegate failure | Restore indices and [continued] identity, drop rejected descendant text, keep the authorized event at its true owner. |
+| First spill, another spill, allocation failure and late truncation | Check 4 / 5 and 12 / 13 live slots per pool. Exercise before and after rollback and alignment. Preserve the reference failure order and isolation. |
+
+The finite calculations test the cost model. They do not prove the release conditions, certify a renderer or measure elapsed time.
+
 <a id="format-proof"></a>
 ### Formatted Output · review obligations for #43
 

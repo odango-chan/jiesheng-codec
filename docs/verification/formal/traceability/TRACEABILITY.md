@@ -58,6 +58,20 @@ The [2,448 rows](../../../validation/nas/value-storage-v8.csv) check structural 
 - A7-COMMON-004 / A7-COMMON-009 / A7-COMMON-010 / A7-COMMON-011 — Overlap two plan generations and live exports. Compare exact physical fit with one byte short. Charge aliases once and moving blocks twice during overlap. / 两版计划与未释放导出共存。比较刚好满足与少一字节。别名计一次，搬移重叠时新旧块各计一次。
 - A8-COMMON-002 / A8-COMMON-005 — Retain a view after one-shot rendering, fail PB export and mutate a later send object. Verify promised release, visibility and input stability on each target. / 一次性渲染后仍持有视图，令 PB 导出失败并修改后续发送对象。逐平台核验释放承诺、可见性与输入稳定性。
 
+<a id="dump-release-cases"></a>
+## Dump retirement · 逐位转储记录释放 · #43 / #44
+
+**TO PROVE / 待证** · [Design](../../../design/generic-codec/rust-runtime.md#dump-release) · [设计](../../../design/generic-codec/rust-runtime.zh-CN.md#dump-release) · [Plan](../formal-verification.md#dump-release-proof) · [方案](../formal-verification.zh-CN.md#dump-release-proof) · [Scopes](../../../validation/nas/nas-schema-mapping.md#dump-release-cost) · [计量](../../../validation/nas/nas-schema-mapping.zh-CN.md#dump-release-cost)
+
+| Existing obligations / 既有义务 | Required evidence / 所需证据 |
+|---|---|
+| A5-COMMON-004 · A6-COMMON-002 · A6-COMMON-003 · A6-COMMON-004 | Per-binding ownership, order and release fences including fixed bits and selected alternatives. / 逐绑定核验归属、顺序和释放边界，含固定位与选支。 |
+| A7-COMMON-001 · A7-COMMON-003 · A7-COMMON-005 · A7-COMMON-006 | Restore the row partition, ancestor edits, continued identity and width state with charges intact. / 恢复行划分、祖先修改、续接身份及列宽状态，保留计费。 |
+| A7-COMMON-004 · A7-COMMON-010 · A7-COMMON-011 | Bound both pools, undo versions, private growth, reverse moves and ownership overlap. / 界定两池、撤销版本、私有扩容、逆向移动和所有者重叠。 |
+| A8-COMMON-002 · A8-COMMON-005 | Compare aligned bytes, protected observations, exact limit status and atomic publication. / 比较对齐正文、受保护观察、精确限额状态及原子发布。 |
+
+Static scenario evidence only. No route is admitted by these counts. / 仅有静态情景证据，不据此批准任何路径。
+
 <a id="last-reader-cases"></a>
 ## Reader lifetimes · 读者生命期 · #43 / #44
 

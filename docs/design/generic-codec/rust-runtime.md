@@ -654,7 +654,7 @@ Use B only for a plan, view and policy whose unresolved set, rollback storage, o
 |---|---|---|
 | value_tree / value_json | Append a settled child in declared order. Keep ancestor and separator state. | An earlier absent child, final item count, selected empty branch or replacement may only be determined at close. Order on the wire is insufficient. |
 | detail_tree / detail_json | Stage committed pieces under stable owners. | Parent summaries can precede children. JSON needs separate value, wire and event sequences. Price all segments plus final assembly. Prefer A until bounded. |
-| dump | Append in final physical order after byte visibility, ancestry, role, labels and column width are known. | Hold a shared octet until every contributing bit is classified. Resolve gaps, continued scopes, noncontiguous pieces, local origins and the largest public row start per block. Input length alone cannot determine width. |
+| dump | Append final rows in physical order once visibility, ancestry, role, labels and width are settled. Only the private padding step below may wait. | Hold a shared octet until every contributing bit is classified. Resolve gaps, continued scopes, noncontiguous pieces, local origins and the largest public row start per block. Input length alone cannot determine width. |
 
 #### Commit and failure order
 
@@ -664,6 +664,8 @@ Use B only for a plan, view and policy whose unresolved set, rollback storage, o
 4. On success reproduce §25.3 capture and view status, including limited and unavailable, and §25.4 errors. Finish disclosure, check exact size, then deliver atomically. An optional failure cannot change K, R or the core fault. If the physical optimization can change a contracted status or first refusal at equal budgets, it is ineligible for that configuration. Releasing X never authorizes more core work.
 
 **Review decision.** Retain A as reference. First qualify ordered dumps with bounded pending facts. Keep A for repeat use and as the default for value and detail documents pending target evidence. [NAS comparison](../../validation/nas/nas-schema-mapping.md#single-view-cost) · [Proof plan](../../verification/formal/formal-verification.md#single-view-proof).
+
+For a preselected dump, [§25.7](#dump-release) permits tentative private lines with only the final left padding unresolved. All existing publication conditions remain in force.
 
 <a id="last-reader"></a>
 
@@ -683,6 +685,36 @@ Use B only for a plan, view and policy whose unresolved set, rollback storage, o
 At a transition, complete the old reads and secure recovery state before reusing a slot. If old and new facts must coexist, split the transition and price both. A pending check must own every operand it will later need. Storing a name alone cannot reconstruct a discarded value. A sealed subtree may still require an ancestor undo record. Only root commit may publish. Core charges, first fault, optional view limits and failure atomicity follow §25.5.
 
 **Selection.** Apply [the proof criteria](../../verification/formal/formal-verification.md#last-reader-proof) before considering savings. Use public information available before consumption. If the root is unknown, require one strategy safe across all possible roots or use A. A per-probe maximum cannot justify a production reservation. Reject B for an unbounded wait, an opaque reader without a contract, uncertain order or insufficient isolation. Do not switch by secret-dependent size or retry. A disabled view must leave enough protected capacity to finish core checks. No change to ordinary Decode, Python PB, Schema Language or Semantic Contracts.
+
+<a id="dump-release"></a>
+
+### 25.7 When can a dump row be retired? · #43 / #44
+
+**Proposed refinement of [§25.6](#last-reader).** For a preselected [2.0 dump](#dump-layout), separate settling the content, retiring the source record, fixing the left margin and publishing the document. An ordered private suffix may replace a record before final alignment. The caller receives the whole document only after success. Keep A as default. [Cost and counterexamples](../../validation/nas/nas-schema-mapping.md#dump-release-cost) · [Proof plan](../../verification/formal/formal-verification.md#dump-release-proof).
+
+#### What may leave the queue
+
+Only drain a contiguous prefix in final physical order. For every surviving continuation it must have the same authorized text up to left padding. A continuation that discards it must be covered by a saved suffix boundary. Never jump an unknown earlier row. A source can be reclaimed only after its core, diagnostic, disclosure and undo readers have also finished or retain equivalent independent evidence.
+
+| Boundary | Earliest sufficient evidence | What keeps it pending |
+|---|---|---|
+| Octet | Bind local origin to physical space and occurrence. Settle the selected contributors, fixed bits, gaps, disclosure and ordering of all eight positions. Decide the first hex cell once. | A later hidden bit can change the entire cell to XX. A structural header within the octet consumes no bits. Wait for the end of a maximal hidden run or keep a bounded run summary. |
+| Nested value | Parent identity, opening label, arm, retained index, physical ordinal, separator and last-fragment annotation are settled for emitted rows. Save the actual ancestor chain. | A pending earlier sibling, count in a header, suppression, reparenting or delegate can change prior text. Hold the affected suffix. Preserve identity for a later [continued] even after releasing its prior row. |
+| Event or space | Close a continuation before a gap, event, protection boundary or space change. Keep the label and suffix events in their specified positions. | Local coordinates alone cannot merge two carriers. Deferred events after the physical body need their own bounded storage. |
+
+#### Delayed alignment without a row table
+
+For one contiguous coordinate block keep the body start, count n of aligned nonempty lines, sum s of provisional offset widths and maximum w. Use checked arithmetic. Exclude title, separators, space labels and event trailers from n. Stage each approved offset with width u = max(3, decimal digits of its public row start). Use u = 3 for structure and continuation lines with blank offset columns. Keep LF framing and single-line escaping. The final width is w = max(3, all u). A hidden end, payload length or suppressed row cannot widen a column.
+
+For a settled block the additional size is n × w − s ASCII spaces. If zero, do nothing. Otherwise secure the final capacity, walk the private block backwards by LF and prepend w − u spaces to each aligned line. Recover u only from the unambiguous leading offset field ending in `>` or the defined blank prefix. Ignore quoted content. Restrict this method to blocks where these classes are uniquely recognizable. No raw wire reread, second Decode or per-line offset vector is required. Budget one extra traversal and possible relocation. A new backing allocation may overlap the old one. A block with ambiguous framing needs another priced representation or A.
+
+Never shift bytes across an active rollback mark. Align a closed block only when surviving marks precede the entire block and no later suffix must move. Otherwise wait and price the block directory, or exclude the route. Enforce the view limit on the exact surviving UTF-8 document before delivery. Separately bound tentative work and scratch. If a transient shortage could alter the reference outcome, the schedule lacks admission evidence.
+
+#### Rollback and allocation
+
+Before entering a recoverable region save the byte boundary, width state, pending front and tail, open carrier or run, path and continuation state, indices, separators and pending status. Save previous versions or delay any mutation before that boundary. Truncation alone works only for pure appends with restorable metadata. On recovery restore all of it, preserve paid work and high-water charges, then append only the authorized recovery observation. A root fault discards all output. A speculative wide row cannot permanently widen retained rows or force a view failure.
+
+**Capacity choice.** Separate protected facts from optional presentation. A small initial area plus reusable fixed-size pages can avoid per-root physical reservation. Prove independent limits and availability for both pools, including checkpoints, pages retained after undo, owners and output growth. A resource guarantee may still require reservation authority. Discarding optional work cannot release logical core charges or manufacture a different limited result. Public configuration chooses the strategy before consumption. Unproved cases use A from the start. No API, format version, Schema or protocol-specific runtime branch changes.
 
 <a id="format-contract"></a>
 
@@ -736,6 +768,8 @@ For the detail tree, print a bare V form just once. Put two spaces before `@`. S
 <a id="dump-layout"></a>
 
 #### Hierarchical dump · 2.0 candidate
+
+[Early retirement and alignment](#dump-release) affects private preparation only. The output grammar and 2.0 examples remain unchanged.
 
 [Read NAS](#dump-nas) · [Compare the two PFCP groups](#dump-pfcp) · [Follow the NGAP selection](#dump-ngap) · [Earlier flat examples](https://github.com/odango-chan/jiesheng-codec/blob/e3ff71275253345f2cd4ec527427a632d4c3be9e/docs/design/generic-codec/rust-runtime.md#format-examples)
 
