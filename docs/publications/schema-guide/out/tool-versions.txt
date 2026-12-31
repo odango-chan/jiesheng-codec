@@ -1,0 +1,15 @@
+xelatex:
+XeTeX 3.141592653-2.6-0.999995 (TeX Live 2023/Debian)
+python:
+Python 3.14.11
+protobuf:
+7.37.1
+grpcio-tools:
+1.86.1
+python-pptx:
+1.0.2
+libreoffice:
+LibreOffice 24.2.7.2 420(Build:2)
+
+poppler:
+pdftotext version 24.02.0

@@ -1,0 +1,64 @@
+{
+  "zh-CN": {
+    "file": "jiesheng-schema-guide.zh-CN.pdf",
+    "pages": 49,
+    "characters": 79097,
+    "bookmarks": 16,
+    "fonts": [
+      "ASKMVX+SourceHanSerifCN-Regular-Identity-H",
+      "CFKUVF+SourceHanSerifCN-SemiBold-Identity-H",
+      "CTKAUG+LMMono10-Regular-Identity-H",
+      "GWLNHL+SourceSerif4-Semibold-Identity-H",
+      "JJWBSZ+SourceSans3-Regular-Identity-H",
+      "NUIZMQ+SourceSans3-Semibold-Identity-H",
+      "RURECC+SourceSerif4-Regular-Identity-H",
+      "SRQAMQ+STIXTwoMath-Regular-Identity-H",
+      "THDJIX+SourceSerif4-It-Identity-H",
+      "WSZICU+LMMonoLt10-Bold-Identity-H",
+      "WVRZKQ+SourceHanSansCN-Medium-Identity-H",
+      "YXLGIN+SourceHanSansCN-Regular-Identity-H"
+    ]
+  },
+  "en": {
+    "file": "jiesheng-schema-guide.en.pdf",
+    "pages": 49,
+    "characters": 138605,
+    "bookmarks": 16,
+    "fonts": [
+      "EGOFCM+SourceHanSerifCN-SemiBold-Identity-H",
+      "EZPHHV+SourceSans3-Regular-Identity-H",
+      "FBJJAB+LMMono10-Regular-Identity-H",
+      "IDBRTV+SourceSerif4-Regular-Identity-H",
+      "MYHVFF+SourceSans3-Semibold-Identity-H",
+      "OUFTAH+LMMonoLt10-Bold-Identity-H",
+      "SXZFLE+SourceSerif4-Semibold-Identity-H",
+      "TWZECW+SourceSerif4-It-Identity-H",
+      "VSZKUJ+STIXTwoMath-Regular-Identity-H",
+      "ZENZQS+SourceHanSansCN-Regular-Identity-H",
+      "ZNGMET+SourceHanSerifCN-Regular-Identity-H"
+    ]
+  },
+  "overview_pptx": {
+    "file": "jiesheng-schema-guide.overview.pptx",
+    "slides": 1,
+    "width_inches": 13.333,
+    "height_inches": 7.5,
+    "shapes": 51,
+    "notes_chars": 3316
+  },
+  "overview_pdf": {
+    "file": "jiesheng-schema-guide.overview.pdf",
+    "pages": 1,
+    "width_pt": 959.98,
+    "height_pt": 540.0,
+    "characters": 2030,
+    "fonts": [
+      "BAAAAA+SourceHanSansCN-Regular",
+      "CAAAAA+DejaVuSansMono",
+      "DAAAAA+DejaVuSansMono-Bold",
+      "EAAAAA+GBZenKai-Medium",
+      "FAAAAA+SourceHanSansCN-Regular"
+    ],
+    "vector_drawings": 34
+  }
+}

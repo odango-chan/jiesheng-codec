@@ -96,7 +96,7 @@ python docs/publications/schema-guide/scripts/build_overview.py
 4. validates searchability, embedded fonts, bookmarks, 16:9 overview geometry and editable slide content;
 5. records tool versions, packages the sources and uploads the publication artifacts.
 
-The current formal build is [run 52983253047](https://github.com/odango-chan/jiesheng-codec/actions/runs/52983253047) (success). Its artifact is [`schema-guide-publication`](https://github.com/odango-chan/jiesheng-codec/actions/runs/52983253047/artifacts); the committed `out/` files are copied from that artifact. Tool versions: XeTeX 3.141592653-2.6-0.999995 (TeX Live 2023/Debian), Python 3.14.11, protobuf 7.37.1, grpcio-tools 1.86.1, python-pptx 1.0.2, LibreOffice 24.2.7.2, pdftotext 24.02.0.
+The formal artifact build is [run 52985573670](https://github.com/odango-chan/jiesheng-codec/actions/runs/52985573670) (success, head `4563536`). Its artifact is [`schema-guide-publication`](https://github.com/odango-chan/jiesheng-codec/actions/runs/52985573670/artifacts); the committed `out/` PDFs, PPTX, vector overview, summary and tool record are copied from that artifact. Tool versions: XeTeX 3.141592653-2.6-0.999995 (TeX Live 2023/Debian), Python 3.14.11, protobuf 7.37.1, grpcio-tools 1.86.1, python-pptx 1.0.2, LibreOffice 24.2.7.2, pdftotext 24.02.0.
 
 ## Source map and evidence
 

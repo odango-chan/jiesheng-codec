@@ -124,11 +124,13 @@ jobs:
         run: |
           tar \
             --exclude='./build' \
-            --exclude='./out' \
             --exclude='./theme/v1.5/fonts/SourceHan*.otf' \
+            --exclude='./out/schema-guide-sources.tar.gz' \
             --exclude='./.DS_Store' \
-            -czf docs/publications/schema-guide/out/schema-guide-sources.tar.gz \
+            -czf "$RUNNER_TEMP/schema-guide-sources.tar.gz" \
             -C docs/publications/schema-guide .
+          mv "$RUNNER_TEMP/schema-guide-sources.tar.gz" \
+            docs/publications/schema-guide/out/schema-guide-sources.tar.gz
 
       - name: Upload publication artifacts
         uses: actions/upload-artifact@v4
