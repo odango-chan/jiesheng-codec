@@ -343,6 +343,8 @@ def scan(a, nas):
                   fields=len(fields), types=len(types), referenced=sorted(linked_live),
                   library_rules=sorted(linked_all-linked_live), unused=sorted(a.rules.keys()-linked_all),
                   reads=reads, counts=counts, refs=schema_refs, complete_execution=False)
+    import directional
+    directional.run(a, nas, report, types, fields, facts, locate, expressions)
     if "PLAN_EVIDENCE" in os.environ:
         dest = Path(os.environ["PLAN_EVIDENCE"])
         (dest/"scope-review.json").write_text(json.dumps(report)+"\n", encoding="utf-8")
