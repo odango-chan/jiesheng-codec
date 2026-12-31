@@ -110,7 +110,7 @@ def paths(source, plan, report):
                 exits = [event(key,phase+"/return",depth=-1,steps=0)]+leaving
                 assert key not in seen
                 seen.add(key)
-                compare(contract(table[key],phase), costs+exits, stats)
+                compare(contract(table[key],phase), costs+exits, stats, replay=True)
                 if child is not None:
                     walk(child, key, costs, exits)
     for phase in ("receive","measure","emit"):
@@ -119,6 +119,20 @@ def paths(source, plan, report):
             walk(i,plan["nodes"][i][0],[],[])
         assert seen == table.keys()
     assert len(table) == report["path_count"]
+    assert stats["denied"] == stats["intervals"]
+    # Equal final totals may hide a changed first denial or an earlier
+    # publication. Keep path identities and zero-charge release actions too.
+    trial = [event("first","visit",depth=1), event("second","step",steps=2),
+             event("second","release",steps=0,depth=-1)]
+    for mutant in (trial[::-1],trial[:-1],trial+trial[-1:],
+                   [event("first","visit",depth=1,steps=2),event("second","step"),trial[-1]],
+                   [trial[0],event("other","step",steps=2),trial[-1]]):
+        try:
+            compare(trial,mutant,Counter())
+        except (AssertionError,ValueError):
+            stats["mutations"] += 1
+        else:
+            raise AssertionError("prefix drift")
     print("Path costs", dict(stats), flush=True)
     return stats
 
