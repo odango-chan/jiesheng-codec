@@ -7300,3 +7300,79 @@ fn c2_present_leaf_reads_guarded_bytes_presence() {
     assert_eq!(error.bit, Some(BitOffset(16)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 26);
 }
+
+#[test]
+fn c3_prefixed_octet_size_range_defaults_missing_bounds() {
+    let base = prefixed_octet_source();
+    let max_only = base.replace(
+        "SIZE: { RANGE: { MIN: 1 MAX: 4 } }",
+        "SIZE: { RANGE: { MAX: 2 } }",
+    );
+    let (bytes, plan) = authoring_plan(&max_only);
+    let message = plan.contract.message("pp.Item").unwrap();
+    let data = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x00], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(Vec::new())))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 14);
+
+    let mut empty = EncodeInput::new();
+    empty.insert(data, Value::bytes_value(Vec::new()));
+    let encoded = encode_plan(&plan, &empty, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 14);
+
+    let error = decode_plan(&plan, &[0x03, 0, 0, 0], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 13);
+
+    let min_only = base.replace(
+        "SIZE: { RANGE: { MIN: 1 MAX: 4 } }",
+        "SIZE: { RANGE: { MIN: 2 } }",
+    );
+    let (bytes, plan) = authoring_plan(&min_only);
+    let message = plan.contract.message("pp.Item").unwrap();
+    let data = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x02, 0x12, 0x34], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 16);
+    let mut input = EncodeInput::new();
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x12, 0x34]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 16);
+
+    let error = decode_plan(&plan, &[0x01, 0x00], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 13);
+
+    let prefix64 = base
+        .replace(
+            "SIZE: { RANGE: { MIN: 1 MAX: 4 } }",
+            "SIZE: { RANGE: { MIN: 1 } }",
+        )
+        .replace("PREFIX_BITS: 8", "PREFIX_BITS: 64");
+    let bytes = compile_authoring(&prefix64);
+    let mut store = PlanStore::default();
+    let error = store
+        .load(
+            "bad.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}

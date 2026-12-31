@@ -1158,32 +1158,55 @@ fn lower_octets(
                                 format!("{}.OCTET_STRING.SIZE.RANGE", contract_field.full_name),
                             ));
                         };
-                        let min =
-                            bounds
-                                .iter()
-                                .find(|field| field.name == "MIN")
-                                .and_then(|field| match field.value {
-                                    DecodedValue::Uint64(value) => Some(value),
-                                    _ => None,
-                                });
-                        let max =
-                            bounds
-                                .iter()
-                                .find(|field| field.name == "MAX")
-                                .and_then(|field| match field.value {
-                                    DecodedValue::Uint64(value) => Some(value),
-                                    _ => None,
-                                });
-                        let (Some(min), Some(max)) = (min, max) else {
-                            return Err(plan_error(
-                                artifact,
-                                budget,
-                                Phase::Lower,
-                                Code::UnsupportedRequiredConstruct,
-                                format!("{}.OCTET_STRING.SIZE.RANGE", contract_field.full_name),
-                            ));
-                        };
-                        if min > max {
+                        let mut min = 0u64;
+                        let mut max = None;
+                        for bound in bounds {
+                            match bound.name.as_str() {
+                                "MIN" => match bound.value {
+                                    DecodedValue::Uint64(value) => min = value,
+                                    _ => {
+                                        return Err(plan_error(
+                                            artifact,
+                                            budget,
+                                            Phase::Lower,
+                                            Code::InvalidSource,
+                                            format!(
+                                                "{}.OCTET_STRING.SIZE.RANGE.MIN",
+                                                contract_field.full_name
+                                            ),
+                                        ));
+                                    }
+                                },
+                                "MAX" => match bound.value {
+                                    DecodedValue::Uint64(value) => max = Some(value),
+                                    _ => {
+                                        return Err(plan_error(
+                                            artifact,
+                                            budget,
+                                            Phase::Lower,
+                                            Code::InvalidSource,
+                                            format!(
+                                                "{}.OCTET_STRING.SIZE.RANGE.MAX",
+                                                contract_field.full_name
+                                            ),
+                                        ));
+                                    }
+                                },
+                                _ => {
+                                    return Err(plan_error(
+                                        artifact,
+                                        budget,
+                                        Phase::Lower,
+                                        Code::UnsupportedRequiredConstruct,
+                                        format!(
+                                            "{}.OCTET_STRING.SIZE.RANGE",
+                                            contract_field.full_name
+                                        ),
+                                    ));
+                                }
+                            }
+                        }
+                        if max.is_some_and(|max| min > max) {
                             return Err(plan_error(
                                 artifact,
                                 budget,
@@ -1273,6 +1296,28 @@ fn lower_octets(
             octets,
         })),
         (None, Some((min_octets, max_octets)), Some(prefix_bits)) => {
+            let max_octets = match max_octets {
+                Some(max) => max,
+                None if prefix_bits < 64 => (1u64 << prefix_bits) - 1,
+                None => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+            };
+            if min_octets > max_octets {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_field.full_name.clone(),
+                ));
+            }
             Ok(OctetLowering::Prefixed(PrefixedOctetsSpec {
                 field: contract_field.id,
                 name: contract_field.full_name.clone(),
