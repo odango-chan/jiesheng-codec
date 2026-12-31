@@ -3,7 +3,7 @@
 // Wire-format facts are carried by the public RC1 protocol options.
 // Field numbers are an ABI namespace independent of NAS IEIs.
 
-syntax = "proto3";
+edition = "2023";
 
 package ca.protocol.nas.v1;
 
@@ -228,9 +228,9 @@ message Snssai {
     value_max_octets: 8
   };
   uint32 sst = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "wire" delegation_rule_id: "R-DELEGATED-SNSSAI-SST"}];
-  optional uint32 sd = 2 [(O) = {bit_octet: 2 bit_msb: 8 bit_width: 24 value_source: "wire" delegation_rule_id: "R-DELEGATED-SNSSAI-SD"}];
-  optional uint32 mapped_hplmn_sst = 3 [(O) = {bit_octet: 5 bit_msb: 8 bit_width: 8 value_source: "wire" delegation_rule_id: "R-DELEGATED-SNSSAI-SST"}];
-  optional uint32 mapped_hplmn_sd = 4 [(O) = {bit_octet: 6 bit_msb: 8 bit_width: 24 value_source: "wire" delegation_rule_id: "R-DELEGATED-SNSSAI-SD"}];
+  uint32 sd = 2 [(O) = {bit_octet: 2 bit_msb: 8 bit_width: 24 value_source: "wire" delegation_rule_id: "R-DELEGATED-SNSSAI-SD"}];
+  uint32 mapped_hplmn_sst = 3 [(O) = {bit_octet: 5 bit_msb: 8 bit_width: 8 value_source: "wire" delegation_rule_id: "R-DELEGATED-SNSSAI-SST"}];
+  uint32 mapped_hplmn_sd = 4 [(O) = {bit_octet: 6 bit_msb: 8 bit_width: 24 value_source: "wire" delegation_rule_id: "R-DELEGATED-SNSSAI-SD"}];
 
   reserved 5 to 24;
 }

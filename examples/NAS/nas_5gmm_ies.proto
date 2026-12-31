@@ -3,7 +3,7 @@
 // Wire-format facts are carried by the public RC1 protocol options.
 // Field numbers are an ABI namespace independent of NAS IEIs.
 
-syntax = "proto3";
+edition = "2023";
 
 package ca.protocol.nas.v1;
 
@@ -67,78 +67,78 @@ message FiveGmmCapability {
   bool n3_data = 6 [(COMPONENT) = {bit_octet: 1 bit_msb: 6 bit_width: 1}];
   bool five_g_iphc_cp_cio_t = 7 [(COMPONENT) = {bit_octet: 1 bit_msb: 7 bit_width: 1}];
   bool sgc = 8 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 1}];
-  optional bool five_gs_rvcc = 9 [(O) = {bit_octet: 2 bit_msb: 1 bit_width: 1}];
-  optional bool five_g_up_cio_t = 10 [(O) = {bit_octet: 2 bit_msb: 2 bit_width: 1}];
-  optional bool v2_x_uu = 11 [(O) = {bit_octet: 2 bit_msb: 3 bit_width: 1}];
-  optional bool v2_xcepc5 = 12 [(O) = {bit_octet: 2 bit_msb: 4 bit_width: 1}];
-  optional bool v2_xcnpc5 = 13 [(O) = {bit_octet: 2 bit_msb: 5 bit_width: 1}];
-  optional bool five_g_lcs = 14 [(O) = {bit_octet: 2 bit_msb: 6 bit_width: 1}];
-  optional bool nssaa = 15 [(O) = {bit_octet: 2 bit_msb: 7 bit_width: 1}];
-  optional bool racs = 16 [(O) = {bit_octet: 2 bit_msb: 8 bit_width: 1}];
-  optional bool cag = 17 [(O) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
-  optional bool wusa = 18 [(O) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
-  optional bool multiple_up = 19 [(O) = {bit_octet: 3 bit_msb: 3 bit_width: 1}];
-  optional bool five_g_ehc_cp_cio_t = 20 [(O) = {bit_octet: 3 bit_msb: 4 bit_width: 1}];
-  optional bool er_nssai = 21 [(O) = {bit_octet: 3 bit_msb: 5 bit_width: 1}];
-  optional bool n_5_g_pro_se_dd = 22 [(O) = {bit_octet: 3 bit_msb: 6 bit_width: 1}];
-  optional bool n_5_g_pro_se_dc = 23 [(O) = {bit_octet: 3 bit_msb: 7 bit_width: 1}];
-  optional bool n_5_g_pro_se_l2relay = 24 [(O) = {bit_octet: 3 bit_msb: 8 bit_width: 1}];
-  optional bool n_5_g_pro_se_l3relay = 25 [(O) = {bit_octet: 4 bit_msb: 1 bit_width: 1}];
-  optional bool n_5_g_pro_se_l2rmt = 26 [(O) = {bit_octet: 4 bit_msb: 2 bit_width: 1}];
-  optional bool n_5_g_pro_se_l3rmt = 27 [(O) = {bit_octet: 4 bit_msb: 3 bit_width: 1}];
-  optional bool nr_pssi = 28 [(O) = {bit_octet: 4 bit_msb: 4 bit_width: 1}];
-  optional bool ncr = 29 [(O) = {bit_octet: 4 bit_msb: 5 bit_width: 1}];
-  optional bool piv = 30 [(O) = {bit_octet: 4 bit_msb: 6 bit_width: 1}];
-  optional bool rpr = 31 [(O) = {bit_octet: 4 bit_msb: 7 bit_width: 1}];
-  optional bool pr = 32 [(O) = {bit_octet: 4 bit_msb: 8 bit_width: 1}];
-  optional bool nssrg = 33 [(O) = {bit_octet: 5 bit_msb: 1 bit_width: 1}];
-  optional bool mint = 34 [(O) = {bit_octet: 5 bit_msb: 2 bit_width: 1}];
-  optional bool event_notification = 35 [(O) = {bit_octet: 5 bit_msb: 3 bit_width: 1}];
-  optional bool ssnpnsi = 36 [(O) = {bit_octet: 5 bit_msb: 4 bit_width: 1}];
-  optional bool ex_cag = 37 [(O) = {bit_octet: 5 bit_msb: 5 bit_width: 1}];
-  optional bool nsag = 38 [(O) = {bit_octet: 5 bit_msb: 6 bit_width: 1}];
-  optional bool uas = 39 [(O) = {bit_octet: 5 bit_msb: 7 bit_width: 1}];
-  optional bool mpsiu = 40 [(O) = {bit_octet: 5 bit_msb: 8 bit_width: 1}];
-  optional bool rcmap = 41 [(O) = {bit_octet: 6 bit_msb: 1 bit_width: 1}];
-  optional bool rcman = 42 [(O) = {bit_octet: 6 bit_msb: 2 bit_width: 1}];
-  optional bool esi = 43 [(O) = {bit_octet: 6 bit_msb: 3 bit_width: 1}];
-  optional bool eci = 44 [(O) = {bit_octet: 6 bit_msb: 4 bit_width: 1}];
-  optional bool rantiming = 45 [(O) = {bit_octet: 6 bit_msb: 5 bit_width: 1}];
-  optional bool ladn_ds = 46 [(O) = {bit_octet: 6 bit_msb: 6 bit_width: 1}];
-  optional bool nsr = 47 [(O) = {bit_octet: 6 bit_msb: 7 bit_width: 1}];
-  optional bool sbts = 48 [(O) = {bit_octet: 6 bit_msb: 8 bit_width: 1}];
-  optional bool a2_xepc5 = 49 [(O) = {bit_octet: 7 bit_msb: 1 bit_width: 1}];
-  optional bool a2_xnpc5 = 50 [(O) = {bit_octet: 7 bit_msb: 2 bit_width: 1}];
-  optional bool un_per = 51 [(O) = {bit_octet: 7 bit_msb: 3 bit_width: 1}];
-  optional bool sbns = 52 [(O) = {bit_octet: 7 bit_msb: 4 bit_width: 1}];
-  optional bool rslps = 53 [(O) = {bit_octet: 7 bit_msb: 5 bit_width: 1}];
-  optional bool n_5_g_pro_se_l2_u2_u_relay = 54 [(O) = {bit_octet: 7 bit_msb: 6 bit_width: 1}];
-  optional bool n_5_g_pro_se_l3_u2_u_relay = 55 [(O) = {bit_octet: 7 bit_msb: 7 bit_width: 1}];
-  optional bool n_5_g_pro_se_l2end = 56 [(O) = {bit_octet: 7 bit_msb: 8 bit_width: 1}];
-  optional bool n_5_g_pro_se_l3end = 57 [(O) = {bit_octet: 8 bit_msb: 1 bit_width: 1}];
-  optional bool rslp = 58 [(O) = {bit_octet: 8 bit_msb: 2 bit_width: 1}];
-  optional bool pns = 59 [(O) = {bit_octet: 8 bit_msb: 3 bit_width: 1}];
-  optional bool lcs_upp = 60 [(O) = {bit_octet: 8 bit_msb: 4 bit_width: 1}];
-  optional bool supl = 61 [(O) = {bit_octet: 8 bit_msb: 5 bit_width: 1}];
-  optional bool temp_ns = 62 [(O) = {bit_octet: 8 bit_msb: 6 bit_width: 1}];
-  optional bool slvi = 63 [(O) = {bit_octet: 8 bit_msb: 7 bit_width: 1}];
-  optional bool a2_x_uu = 64 [(O) = {bit_octet: 8 bit_msb: 8 bit_width: 1}];
-  optional bool mcsiu = 65 [(O) = {bit_octet: 9 bit_msb: 1 bit_width: 1}];
-  optional bool nvl_satnr = 66 [(O) = {bit_octet: 9 bit_msb: 2 bit_width: 1}];
-  optional bool rslpl = 67 [(O) = {bit_octet: 9 bit_msb: 3 bit_width: 1}];
-  optional bool nsuc = 68 [(O) = {bit_octet: 9 bit_msb: 4 bit_width: 1}];
-  optional bool rslpvu = 69 [(O) = {bit_octet: 9 bit_msb: 5 bit_width: 1}];
-  optional bool rslppu = 70 [(O) = {bit_octet: 9 bit_msb: 6 bit_width: 1}];
-  optional bool atuc = 71 [(O) = {bit_octet: 9 bit_msb: 7 bit_width: 1}];
-  optional bool lp_wuspsai_si = 72 [(O) = {bit_octet: 9 bit_msb: 8 bit_width: 1}];
-  optional bool ophpae = 73 [(O) = {bit_octet: 10 bit_msb: 1 bit_width: 1}];
-  optional bool n_5_g_pro_se_mci = 74 [(O) = {bit_octet: 10 bit_msb: 2 bit_width: 1}];
-  optional bool mlcsup = 75 [(O) = {bit_octet: 10 bit_msb: 3 bit_width: 1}];
-  optional bool n_5_g_pro_se_l3_imrelay = 76 [(O) = {bit_octet: 10 bit_msb: 4 bit_width: 1}];
-  optional bool n_5_g_pro_se_l2_imrelay = 77 [(O) = {bit_octet: 10 bit_msb: 5 bit_width: 1}];
-  optional bool mint_eps = 78 [(O) = {bit_octet: 10 bit_msb: 6 bit_width: 1}];
-  optional bool ef5_l = 79 [(O) = {bit_octet: 10 bit_msb: 7 bit_width: 1}];
-  optional bool lwd = 80 [(O) = {bit_octet: 10 bit_msb: 8 bit_width: 1}];
+  bool five_gs_rvcc = 9 [(O) = {bit_octet: 2 bit_msb: 1 bit_width: 1}];
+  bool five_g_up_cio_t = 10 [(O) = {bit_octet: 2 bit_msb: 2 bit_width: 1}];
+  bool v2_x_uu = 11 [(O) = {bit_octet: 2 bit_msb: 3 bit_width: 1}];
+  bool v2_xcepc5 = 12 [(O) = {bit_octet: 2 bit_msb: 4 bit_width: 1}];
+  bool v2_xcnpc5 = 13 [(O) = {bit_octet: 2 bit_msb: 5 bit_width: 1}];
+  bool five_g_lcs = 14 [(O) = {bit_octet: 2 bit_msb: 6 bit_width: 1}];
+  bool nssaa = 15 [(O) = {bit_octet: 2 bit_msb: 7 bit_width: 1}];
+  bool racs = 16 [(O) = {bit_octet: 2 bit_msb: 8 bit_width: 1}];
+  bool cag = 17 [(O) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
+  bool wusa = 18 [(O) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
+  bool multiple_up = 19 [(O) = {bit_octet: 3 bit_msb: 3 bit_width: 1}];
+  bool five_g_ehc_cp_cio_t = 20 [(O) = {bit_octet: 3 bit_msb: 4 bit_width: 1}];
+  bool er_nssai = 21 [(O) = {bit_octet: 3 bit_msb: 5 bit_width: 1}];
+  bool n_5_g_pro_se_dd = 22 [(O) = {bit_octet: 3 bit_msb: 6 bit_width: 1}];
+  bool n_5_g_pro_se_dc = 23 [(O) = {bit_octet: 3 bit_msb: 7 bit_width: 1}];
+  bool n_5_g_pro_se_l2relay = 24 [(O) = {bit_octet: 3 bit_msb: 8 bit_width: 1}];
+  bool n_5_g_pro_se_l3relay = 25 [(O) = {bit_octet: 4 bit_msb: 1 bit_width: 1}];
+  bool n_5_g_pro_se_l2rmt = 26 [(O) = {bit_octet: 4 bit_msb: 2 bit_width: 1}];
+  bool n_5_g_pro_se_l3rmt = 27 [(O) = {bit_octet: 4 bit_msb: 3 bit_width: 1}];
+  bool nr_pssi = 28 [(O) = {bit_octet: 4 bit_msb: 4 bit_width: 1}];
+  bool ncr = 29 [(O) = {bit_octet: 4 bit_msb: 5 bit_width: 1}];
+  bool piv = 30 [(O) = {bit_octet: 4 bit_msb: 6 bit_width: 1}];
+  bool rpr = 31 [(O) = {bit_octet: 4 bit_msb: 7 bit_width: 1}];
+  bool pr = 32 [(O) = {bit_octet: 4 bit_msb: 8 bit_width: 1}];
+  bool nssrg = 33 [(O) = {bit_octet: 5 bit_msb: 1 bit_width: 1}];
+  bool mint = 34 [(O) = {bit_octet: 5 bit_msb: 2 bit_width: 1}];
+  bool event_notification = 35 [(O) = {bit_octet: 5 bit_msb: 3 bit_width: 1}];
+  bool ssnpnsi = 36 [(O) = {bit_octet: 5 bit_msb: 4 bit_width: 1}];
+  bool ex_cag = 37 [(O) = {bit_octet: 5 bit_msb: 5 bit_width: 1}];
+  bool nsag = 38 [(O) = {bit_octet: 5 bit_msb: 6 bit_width: 1}];
+  bool uas = 39 [(O) = {bit_octet: 5 bit_msb: 7 bit_width: 1}];
+  bool mpsiu = 40 [(O) = {bit_octet: 5 bit_msb: 8 bit_width: 1}];
+  bool rcmap = 41 [(O) = {bit_octet: 6 bit_msb: 1 bit_width: 1}];
+  bool rcman = 42 [(O) = {bit_octet: 6 bit_msb: 2 bit_width: 1}];
+  bool esi = 43 [(O) = {bit_octet: 6 bit_msb: 3 bit_width: 1}];
+  bool eci = 44 [(O) = {bit_octet: 6 bit_msb: 4 bit_width: 1}];
+  bool rantiming = 45 [(O) = {bit_octet: 6 bit_msb: 5 bit_width: 1}];
+  bool ladn_ds = 46 [(O) = {bit_octet: 6 bit_msb: 6 bit_width: 1}];
+  bool nsr = 47 [(O) = {bit_octet: 6 bit_msb: 7 bit_width: 1}];
+  bool sbts = 48 [(O) = {bit_octet: 6 bit_msb: 8 bit_width: 1}];
+  bool a2_xepc5 = 49 [(O) = {bit_octet: 7 bit_msb: 1 bit_width: 1}];
+  bool a2_xnpc5 = 50 [(O) = {bit_octet: 7 bit_msb: 2 bit_width: 1}];
+  bool un_per = 51 [(O) = {bit_octet: 7 bit_msb: 3 bit_width: 1}];
+  bool sbns = 52 [(O) = {bit_octet: 7 bit_msb: 4 bit_width: 1}];
+  bool rslps = 53 [(O) = {bit_octet: 7 bit_msb: 5 bit_width: 1}];
+  bool n_5_g_pro_se_l2_u2_u_relay = 54 [(O) = {bit_octet: 7 bit_msb: 6 bit_width: 1}];
+  bool n_5_g_pro_se_l3_u2_u_relay = 55 [(O) = {bit_octet: 7 bit_msb: 7 bit_width: 1}];
+  bool n_5_g_pro_se_l2end = 56 [(O) = {bit_octet: 7 bit_msb: 8 bit_width: 1}];
+  bool n_5_g_pro_se_l3end = 57 [(O) = {bit_octet: 8 bit_msb: 1 bit_width: 1}];
+  bool rslp = 58 [(O) = {bit_octet: 8 bit_msb: 2 bit_width: 1}];
+  bool pns = 59 [(O) = {bit_octet: 8 bit_msb: 3 bit_width: 1}];
+  bool lcs_upp = 60 [(O) = {bit_octet: 8 bit_msb: 4 bit_width: 1}];
+  bool supl = 61 [(O) = {bit_octet: 8 bit_msb: 5 bit_width: 1}];
+  bool temp_ns = 62 [(O) = {bit_octet: 8 bit_msb: 6 bit_width: 1}];
+  bool slvi = 63 [(O) = {bit_octet: 8 bit_msb: 7 bit_width: 1}];
+  bool a2_x_uu = 64 [(O) = {bit_octet: 8 bit_msb: 8 bit_width: 1}];
+  bool mcsiu = 65 [(O) = {bit_octet: 9 bit_msb: 1 bit_width: 1}];
+  bool nvl_satnr = 66 [(O) = {bit_octet: 9 bit_msb: 2 bit_width: 1}];
+  bool rslpl = 67 [(O) = {bit_octet: 9 bit_msb: 3 bit_width: 1}];
+  bool nsuc = 68 [(O) = {bit_octet: 9 bit_msb: 4 bit_width: 1}];
+  bool rslpvu = 69 [(O) = {bit_octet: 9 bit_msb: 5 bit_width: 1}];
+  bool rslppu = 70 [(O) = {bit_octet: 9 bit_msb: 6 bit_width: 1}];
+  bool atuc = 71 [(O) = {bit_octet: 9 bit_msb: 7 bit_width: 1}];
+  bool lp_wuspsai_si = 72 [(O) = {bit_octet: 9 bit_msb: 8 bit_width: 1}];
+  bool ophpae = 73 [(O) = {bit_octet: 10 bit_msb: 1 bit_width: 1}];
+  bool n_5_g_pro_se_mci = 74 [(O) = {bit_octet: 10 bit_msb: 2 bit_width: 1}];
+  bool mlcsup = 75 [(O) = {bit_octet: 10 bit_msb: 3 bit_width: 1}];
+  bool n_5_g_pro_se_l3_imrelay = 76 [(O) = {bit_octet: 10 bit_msb: 4 bit_width: 1}];
+  bool n_5_g_pro_se_l2_imrelay = 77 [(O) = {bit_octet: 10 bit_msb: 5 bit_width: 1}];
+  bool mint_eps = 78 [(O) = {bit_octet: 10 bit_msb: 6 bit_width: 1}];
+  bool ef5_l = 79 [(O) = {bit_octet: 10 bit_msb: 7 bit_width: 1}];
+  bool lwd = 80 [(O) = {bit_octet: 10 bit_msb: 8 bit_width: 1}];
 
   reserved 81 to 100;
 }
@@ -267,21 +267,18 @@ message FiveGsMobileIdentity {
   FiveGsMobileIdentityType type_of_identity = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3}];
 
   // Bits 4 to 8 of value octet 1, type-dependent. Exactly one group is present
-  // for a given type of identity. Every field whose wire value can be a legal
-  // zero is proto3 optional so that wire presence survives in the ProtoBuf
-  // message: a decoded zero must not be mistaken for an absent field. The
-  // fixed value 30 of guti_or_stmsi_fixed_bits is never zero, so that field
-  // keeps implicit presence.
+  // for a given type of identity. Preserve presence even for the constant
+  // 30. An omitted guarded field and a supplied invalid zero are distinct.
   uint32 guti_or_stmsi_fixed_bits = 2 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 5 value_min: 30 value_max: 30}];
-  optional uint32 identity_digit_1 = 3 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 4 value_min: 0 value_max: 15}];
-  optional bool odd_even_indication = 4 [(C) = {bit_octet: 1 bit_msb: 4 bit_width: 1}];
-  optional SupiFormat supi_format = 5 [(C) = {bit_octet: 1 bit_msb: 7 bit_width: 3}];
-  optional uint32 suci_spare_bit8 = 6 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 1 value_min: 0 value_max: 0}];
-  optional uint32 suci_spare_bit4 = 7 [(C) = {bit_octet: 1 bit_msb: 4 bit_width: 1 value_min: 0 value_max: 0}];
-  optional bool mauri = 8 [(C) = {bit_octet: 1 bit_msb: 4 bit_width: 1}];
-  optional uint32 mac_spare_bits = 9 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 4 value_min: 0 value_max: 0}];
-  optional uint32 no_identity_spare_bits = 10 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 5 value_min: 0 value_max: 0}];
-  optional uint32 eui64_spare_bits = 11 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 5 value_min: 0 value_max: 0}];
+  uint32 identity_digit_1 = 3 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 4 value_min: 0 value_max: 15}];
+  bool odd_even_indication = 4 [(C) = {bit_octet: 1 bit_msb: 4 bit_width: 1}];
+  SupiFormat supi_format = 5 [(C) = {bit_octet: 1 bit_msb: 7 bit_width: 3}];
+  uint32 suci_spare_bit8 = 6 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 1 value_min: 0 value_max: 0}];
+  uint32 suci_spare_bit4 = 7 [(C) = {bit_octet: 1 bit_msb: 4 bit_width: 1 value_min: 0 value_max: 0}];
+  bool mauri = 8 [(C) = {bit_octet: 1 bit_msb: 4 bit_width: 1}];
+  uint32 mac_spare_bits = 9 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 4 value_min: 0 value_max: 0}];
+  uint32 no_identity_spare_bits = 10 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 5 value_min: 0 value_max: 0}];
+  uint32 eui64_spare_bits = 11 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 5 value_min: 0 value_max: 0}];
 
   // The identity variant after value octet 1, selected by the type of identity.
   // No identity has no further octets and therefore selects the empty
@@ -455,27 +452,27 @@ message FiveGsNetworkFeatureSupport {
   FiveGsEmfValue emf = 4 [(COMPONENT) = {bit_octet: 1 bit_msb: 6 bit_width: 2}];
   bool iwk_n26 = 5 [(COMPONENT) = {bit_octet: 1 bit_msb: 7 bit_width: 1}];
   bool mpsi = 6 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 1}];
-  optional bool emcn3 = 7 [(O) = {bit_octet: 2 bit_msb: 1 bit_width: 1}];
-  optional bool mcsi = 8 [(O) = {bit_octet: 2 bit_msb: 2 bit_width: 1}];
-  optional RestrictEcValue restrict_ec = 9 [(O) = {bit_octet: 2 bit_msb: 4 bit_width: 2}];
-  optional bool five_g_cp_cio_t = 10 [(O) = {bit_octet: 2 bit_msb: 5 bit_width: 1}];
-  optional bool n3_data = 11 [(O) = {bit_octet: 2 bit_msb: 6 bit_width: 1}];
-  optional bool five_g_iphc_cp_cio_t = 12 [(O) = {bit_octet: 2 bit_msb: 7 bit_width: 1}];
-  optional bool five_g_up_cio_t = 13 [(O) = {bit_octet: 2 bit_msb: 8 bit_width: 1}];
-  optional bool five_g_lcs = 14 [(O) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
-  optional bool ats_ind = 15 [(O) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
-  optional bool five_g_ehc_cp_cio_t = 16 [(O) = {bit_octet: 3 bit_msb: 3 bit_width: 1}];
-  optional bool ncr = 17 [(O) = {bit_octet: 3 bit_msb: 4 bit_width: 1}];
-  optional bool piv = 18 [(O) = {bit_octet: 3 bit_msb: 5 bit_width: 1}];
-  optional bool rpr = 19 [(O) = {bit_octet: 3 bit_msb: 6 bit_width: 1}];
-  optional bool pr = 20 [(O) = {bit_octet: 3 bit_msb: 7 bit_width: 1}];
-  optional bool un_per = 21 [(O) = {bit_octet: 3 bit_msb: 8 bit_width: 1}];
-  optional bool naps = 22 [(O) = {bit_octet: 4 bit_msb: 1 bit_width: 1}];
-  optional bool lcs_upp = 23 [(O) = {bit_octet: 4 bit_msb: 2 bit_width: 1}];
-  optional bool supl = 24 [(O) = {bit_octet: 4 bit_msb: 3 bit_width: 1}];
-  optional bool rslp = 25 [(O) = {bit_octet: 4 bit_msb: 4 bit_width: 1}];
-  optional bool mlcsup = 26 [(O) = {bit_octet: 4 bit_msb: 5 bit_width: 1}];
-  optional bool ef5_l = 27 [(O) = {bit_octet: 4 bit_msb: 6 bit_width: 1}];
+  bool emcn3 = 7 [(O) = {bit_octet: 2 bit_msb: 1 bit_width: 1}];
+  bool mcsi = 8 [(O) = {bit_octet: 2 bit_msb: 2 bit_width: 1}];
+  RestrictEcValue restrict_ec = 9 [(O) = {bit_octet: 2 bit_msb: 4 bit_width: 2}];
+  bool five_g_cp_cio_t = 10 [(O) = {bit_octet: 2 bit_msb: 5 bit_width: 1}];
+  bool n3_data = 11 [(O) = {bit_octet: 2 bit_msb: 6 bit_width: 1}];
+  bool five_g_iphc_cp_cio_t = 12 [(O) = {bit_octet: 2 bit_msb: 7 bit_width: 1}];
+  bool five_g_up_cio_t = 13 [(O) = {bit_octet: 2 bit_msb: 8 bit_width: 1}];
+  bool five_g_lcs = 14 [(O) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
+  bool ats_ind = 15 [(O) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
+  bool five_g_ehc_cp_cio_t = 16 [(O) = {bit_octet: 3 bit_msb: 3 bit_width: 1}];
+  bool ncr = 17 [(O) = {bit_octet: 3 bit_msb: 4 bit_width: 1}];
+  bool piv = 18 [(O) = {bit_octet: 3 bit_msb: 5 bit_width: 1}];
+  bool rpr = 19 [(O) = {bit_octet: 3 bit_msb: 6 bit_width: 1}];
+  bool pr = 20 [(O) = {bit_octet: 3 bit_msb: 7 bit_width: 1}];
+  bool un_per = 21 [(O) = {bit_octet: 3 bit_msb: 8 bit_width: 1}];
+  bool naps = 22 [(O) = {bit_octet: 4 bit_msb: 1 bit_width: 1}];
+  bool lcs_upp = 23 [(O) = {bit_octet: 4 bit_msb: 2 bit_width: 1}];
+  bool supl = 24 [(O) = {bit_octet: 4 bit_msb: 3 bit_width: 1}];
+  bool rslp = 25 [(O) = {bit_octet: 4 bit_msb: 4 bit_width: 1}];
+  bool mlcsup = 26 [(O) = {bit_octet: 4 bit_msb: 5 bit_width: 1}];
+  bool ef5_l = 27 [(O) = {bit_octet: 4 bit_msb: 6 bit_width: 1}];
 
   reserved 28 to 47;
 }
@@ -1173,7 +1170,7 @@ message CagInformationListEntry {
       notes: "bits 8 to 3 of octet q+4 are spare and coded as zero; bit 2 is modelled separately"
     }
   };
-  uint32 length_of_entry_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 4 value_max: 255 length_derivation_rule_id: "R-5GMM-CAG-ENTRY-LENGTH"}];
+  uint32 length_of_entry_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 4 value_max: 255 length_derivation_rule_id: "R-5GMM-CAG-ENTRY-LENGTH"}];
   uint32 mcc_digit_1 = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 4 bit_width: 4}];
   uint32 mcc_digit_2 = 3 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 4}];
   uint32 mcc_digit_3 = 4 [(COMPONENT) = {bit_octet: 3 bit_msb: 4 bit_width: 4}];
@@ -1305,7 +1302,7 @@ message CiotLocationServicesMessage {
   };
   CiotDownlinkDataExpected ddx = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 2}];
   uint32 spare_bits = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3 value_min: 0 value_max: 0}];
-  uint32 length_of_additional_information = 3 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 253 length_derivation_rule_id: "R-5GMM-CIOT-ADDITIONAL-INFORMATION-LENGTH"}];
+  uint32 length_of_additional_information = 3 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 253 length_derivation_rule_id: "R-5GMM-CIOT-ADDITIONAL-INFORMATION-LENGTH"}];
   bytes additional_information = 4 [(COMPONENT) = {value_min: 0 value_max: 253}];
   bytes location_services_message = 5 [(COMPONENT) = {value_min: 0 value_max: 253}];
 
@@ -1381,7 +1378,7 @@ message CipheringDataSet {
   bytes nr_pos_sib_applicability = 8 [(COMPONENT) = {variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER" value_min: 0 value_max: 15}];
   bytes validity_start_time = 9 [(COMPONENT) = {variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER" delegation_rule_id: "R-5GMM-CIPHERING-DATA-SET-VALIDITY-START-TIME"}];
   uint32 validity_duration = 10 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER" value_min: 0 value_max: 65535}];
-  uint32 length_of_tais_list = 11 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER" value_min: 0 value_max: 112 length_derivation_rule_id: "R-5GMM-CIPHERING-DATA-SET-TAIS-LIST-LENGTH"}];
+  uint32 length_of_tais_list = 11 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER" value_min: 0 value_max: 112 length_derivation_rule_id: "R-5GMM-CIPHERING-DATA-SET-TAIS-LIST-LENGTH"}];
   FiveGsTrackingAreaIdentityList tais_list = 12 [(C) = {variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER"}];
 
   reserved 15 to 34;
@@ -1593,7 +1590,7 @@ message LadnDnnValue {
     layout_rule_id: "R-5GMM-LADN-DNN-VALUE-LAYOUT"
     notes: "One-octet length of the DNN value followed by that many DNN value octets."
   };
-  uint32 length_of_dnn_value = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 100 length_derivation_rule_id: "R-5GMM-LADN-DNN-VALUE-LENGTH"}];
+  uint32 length_of_dnn_value = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 100 length_derivation_rule_id: "R-5GMM-LADN-DNN-VALUE-LENGTH"}];
   bytes dnn_value = 2 [(COMPONENT) = {value_min: 1 value_max: 100}];
 
   reserved 3 to 22;
@@ -1634,9 +1631,9 @@ message LadnInformationEntry {
     layout_rule_id: "R-5GMM-LADN-INFORMATION-ENTRY-LAYOUT"
     notes: "One-octet length of the DNN value, the DNN value, a one-octet length of the tracking area identity list value part, and that list value part. The lengths of the two variable fields determine the LADN boundary."
   };
-  uint32 length_of_dnn_value = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 100 length_derivation_rule_id: "R-5GMM-LADN-INFORMATION-DNN-LENGTH"}];
+  uint32 length_of_dnn_value = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 100 length_derivation_rule_id: "R-5GMM-LADN-INFORMATION-DNN-LENGTH"}];
   bytes dnn_value = 2 [(COMPONENT) = {value_min: 1 value_max: 100}];
-  uint32 length_of_tracking_area_identity_list = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" variable_position: true placement_rule_id: "R-5GMM-LADN-INFORMATION-TAI-TRAILER" value_min: 7 value_max: 112 length_derivation_rule_id: "R-5GMM-LADN-INFORMATION-TAI-LENGTH"}];
+  uint32 length_of_tracking_area_identity_list = 3 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" variable_position: true placement_rule_id: "R-5GMM-LADN-INFORMATION-TAI-TRAILER" value_min: 7 value_max: 112 length_derivation_rule_id: "R-5GMM-LADN-INFORMATION-TAI-LENGTH"}];
   FiveGsTrackingAreaIdentityList tracking_area_identity_list = 4 [(COMPONENT) = {variable_position: true placement_rule_id: "R-5GMM-LADN-INFORMATION-TAI-TRAILER"}];
 
   reserved 5 to 24;
@@ -1721,9 +1718,9 @@ message MappedSnssaiContent {
     layout_rule_id: "R-5GMM-MAPPED-NSSAI-CONTENT-LAYOUT"
     notes: "One-octet length of the mapped S-NSSAI content, the 8-bit mapped HPLMN SST and, when the length is 4, the 24-bit mapped HPLMN SD."
   };
-  uint32 length_of_mapped_snssai_content = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 4 length_derivation_rule_id: "R-5GMM-MAPPED-NSSAI-CONTENT-LENGTH"}];
+  uint32 length_of_mapped_snssai_content = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 4 length_derivation_rule_id: "R-5GMM-MAPPED-NSSAI-CONTENT-LENGTH"}];
   uint32 mapped_hplmn_sst = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 255}];
-  optional uint32 mapped_hplmn_sd = 3 [(C) = {bit_octet: 3 bit_msb: 8 bit_width: 24 value_min: 0 value_max: 16777215}];
+  uint32 mapped_hplmn_sd = 3 [(C) = {bit_octet: 3 bit_msb: 8 bit_width: 24 value_min: 0 value_max: 16777215}];
 
   reserved 4 to 23;
 }
@@ -1883,7 +1880,7 @@ message SnssaiValue {
     layout_rule_id: "R-5GMM-NSSAI-VALUE-LAYOUT"
     notes: "One-octet length of the S-NSSAI value part followed by that S-NSSAI value part."
   };
-  uint32 length_of_snssai_value = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 8 length_derivation_rule_id: "R-5GMM-NSSAI-VALUE-LENGTH"}];
+  uint32 length_of_snssai_value = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 8 length_derivation_rule_id: "R-5GMM-NSSAI-VALUE-LENGTH"}];
   Snssai snssai = 2;
 
   reserved 3 to 22;
@@ -1976,13 +1973,13 @@ message OperatorDefinedAccessCategoryDefinition {
       notes: "bits 7 and 6 of the third definition octet are spare and coded as zero"
     }
   };
-  uint32 length_of_definition_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 3 value_max: 255 length_derivation_rule_id: "R-5GMM-ODACD-DEFINITION-LENGTH"}];
+  uint32 length_of_definition_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 3 value_max: 255 length_derivation_rule_id: "R-5GMM-ODACD-DEFINITION-LENGTH"}];
   uint32 precedence_value = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 255}];
   bool psac = 3 [(COMPONENT) = {bit_octet: 3 bit_msb: 8 bit_width: 1}];
   uint32 operator_defined_access_category_number = 4 [(COMPONENT) = {bit_octet: 3 bit_msb: 5 bit_width: 5 value_min: 0 value_max: 31}];
-  uint32 length_of_criteria = 5 [(COMPONENT) = {bit_octet: 4 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-ODACD-CRITERIA-LENGTH"}];
+  uint32 length_of_criteria = 5 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 4 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-ODACD-CRITERIA-LENGTH"}];
   OperatorDefinedAccessCategoryCriteria criteria = 6;
-  optional OperatorDefinedStandardizedAccessCategoryOctet standardized_access_category_octet = 7 [(C) = {}];
+  OperatorDefinedStandardizedAccessCategoryOctet standardized_access_category_octet = 7 [(C) = {}];
   reserved 8 to 27;
 }
 
@@ -2040,7 +2037,7 @@ message OperatorDefinedDnnCriteria {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-ODACD-DNN-CRITERIA-LAYOUT"
   };
-  uint32 number_of_dnn_pairs = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 count_rule_id: "R-5GMM-ODACD-DNN-PAIR-COUNT"}];
+  uint32 number_of_dnn_pairs = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 count_rule_id: "R-5GMM-ODACD-DNN-PAIR-COUNT"}];
   repeated OperatorDefinedDnnValue dnn_pairs = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-5GMM-ODACD-DNN-VALUE-LAYOUT" count_source_field: "number_of_dnn_pairs" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -2050,7 +2047,7 @@ message OperatorDefinedDnnValue {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-ODACD-DNN-VALUE-LAYOUT"
   };
-  uint32 dnn_value_length = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-ODACD-DNN-VALUE-LENGTH"}];
+  uint32 dnn_value_length = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-ODACD-DNN-VALUE-LENGTH"}];
   bytes dnn_value = 2;
   reserved 3 to 22;
 }
@@ -2061,7 +2058,7 @@ message OperatorDefinedOsAppCriteria {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-ODACD-OS-APP-CRITERIA-LAYOUT"
   };
-  uint32 number_of_app_ids = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 count_rule_id: "R-5GMM-ODACD-APP-ID-COUNT"}];
+  uint32 number_of_app_ids = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 count_rule_id: "R-5GMM-ODACD-APP-ID-COUNT"}];
   repeated OperatorDefinedOsAppId app_ids = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-5GMM-ODACD-OS-APP-ID-LAYOUT" count_source_field: "number_of_app_ids" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -2073,7 +2070,7 @@ message OperatorDefinedOsAppId {
     layout_rule_id: "R-5GMM-ODACD-OS-APP-ID-LAYOUT"
   };
   bytes os_id = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 128 delegation_rule_id: "R-5GMM-ODACD-OS-ID-VALUE"}];
-  uint32 os_app_id_length = 2 [(COMPONENT) = {bit_octet: 17 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-ODACD-OS-APP-ID-LENGTH"}];
+  uint32 os_app_id_length = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 17 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-ODACD-OS-APP-ID-LENGTH"}];
   bytes os_app_id_value = 3 [(COMPONENT) = {delegation_rule_id: "R-5GMM-ODACD-OS-APP-ID-VALUE"}];
   reserved 4 to 23;
 }
@@ -2084,7 +2081,7 @@ message OperatorDefinedSnssaiCriteria {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-ODACD-SNSSAI-CRITERIA-LAYOUT"
   };
-  uint32 number_of_snssai_pairs = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 count_rule_id: "R-5GMM-ODACD-SNSSAI-PAIR-COUNT"}];
+  uint32 number_of_snssai_pairs = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 count_rule_id: "R-5GMM-ODACD-SNSSAI-PAIR-COUNT"}];
   repeated OperatorDefinedSnssaiValue snssai_pairs = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-5GMM-ODACD-SNSSAI-VALUE-LAYOUT" count_source_field: "number_of_snssai_pairs" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -2095,9 +2092,9 @@ message OperatorDefinedSnssaiValue {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-ODACD-SNSSAI-VALUE-LAYOUT"
   };
-  uint32 snssai_value_length = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 4 length_derivation_rule_id: "R-5GMM-ODACD-SNSSAI-VALUE-LENGTH"}];
+  uint32 snssai_value_length = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 4 length_derivation_rule_id: "R-5GMM-ODACD-SNSSAI-VALUE-LENGTH"}];
   uint32 sst = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 255}];
-  optional uint32 sd = 3 [(C) = {bit_octet: 3 bit_msb: 8 bit_width: 24 value_min: 0 value_max: 16777215}];
+  uint32 sd = 3 [(C) = {bit_octet: 3 bit_msb: 8 bit_width: 24 value_min: 0 value_max: 16777215}];
   reserved 4 to 23;
 }
 
@@ -2116,7 +2113,7 @@ enum PayloadContainerEventNotificationIndicatorType {
 // 9.11.3.39.1, one-octet type of optional IE field). Other values are unknown
 // IEIs; the receiving entity ignores an optional IE with an unknown type.
 enum PayloadContainerOptionalIeType {
-  // IEI 0x00 is not defined by table 9.11.3.39.1; proto3 open enums require a
+  // IEI 0x00 is not defined by table 9.11.3.39.1; Open enums require a
   // zero value first, and no defined optional IE uses it.
   PAYLOAD_CONTAINER_OPTIONAL_IE_TYPE_RESERVED_0 = 0;
   PAYLOAD_CONTAINER_OPTIONAL_IE_TYPE_PDU_SESSION_ID = 0x12;
@@ -2141,9 +2138,9 @@ message PayloadContainer {
     value_layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-LAYOUT"
     notes: "The value part is the payload container contents (octet 4 to octet n). Its interpretation depends on the Payload container type IE (clause 9.11.3.40) of the same message: container type 10 (Event notification) is the event notification structure of figures 9.11.3.39.1A and 9.11.3.39.1B and container type 15 (Multiple payloads) is the entry structure of figures 9.11.3.39.2 to 9.11.3.39.4. Contents of the other container types are owned by their respective clauses and specifications and are carried as a delegated payload bounded by the type 6 length."
   };
-  optional PayloadContainerEventNotification event_notification = 1 [(C) = {consistency_rule_id: "R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY"}];
-  optional PayloadContainerMultiplePayloads multiple_payloads = 2 [(C) = {consistency_rule_id: "R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY"}];
-  optional bytes payload_content = 3 [(C) = {delegation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-DELEGATED-CONTENT" consistency_rule_id: "R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY"}];
+  PayloadContainerEventNotification event_notification = 1 [(C) = {consistency_rule_id: "R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY"}];
+  PayloadContainerMultiplePayloads multiple_payloads = 2 [(C) = {consistency_rule_id: "R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY"}];
+  bytes payload_content = 3 [(C) = {delegation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-DELEGATED-CONTENT" consistency_rule_id: "R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY"}];
   reserved 4 to 23;
 }
 
@@ -2154,7 +2151,7 @@ message PayloadContainerEventNotification {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-EVENT-LAYOUT"
   };
-  uint32 number_of_event_notification_indicators = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 count_rule_id: "R-5GMM-PAYLOAD-CONTAINER-EVENT-COUNT"}];
+  uint32 number_of_event_notification_indicators = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 count_rule_id: "R-5GMM-PAYLOAD-CONTAINER-EVENT-COUNT"}];
   repeated PayloadContainerEventNotificationIndicator indicators = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LAYOUT" count_source_field: "number_of_event_notification_indicators" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -2166,7 +2163,7 @@ message PayloadContainerEventNotificationIndicator {
     layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LAYOUT"
   };
   PayloadContainerEventNotificationIndicatorType type_of_event_notification_indicator = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
-  uint32 length_of_event_notification_indicator = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LENGTH"}];
+  uint32 length_of_event_notification_indicator = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LENGTH"}];
   bytes indicator_value = 3;
   reserved 4 to 23;
 }
@@ -2178,7 +2175,7 @@ message PayloadContainerMultiplePayloads {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-MULTIPLE-LAYOUT"
   };
-  uint32 number_of_entries = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 count_rule_id: "R-5GMM-PAYLOAD-CONTAINER-ENTRY-COUNT"}];
+  uint32 number_of_entries = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 count_rule_id: "R-5GMM-PAYLOAD-CONTAINER-ENTRY-COUNT"}];
   repeated PayloadContainerEntry entries = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-ENTRY-LAYOUT" count_source_field: "number_of_entries" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -2191,8 +2188,8 @@ message PayloadContainerEntry {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-ENTRY-LAYOUT"
   };
-  uint32 length_of_entry = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 65535 length_derivation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-ENTRY-LENGTH"}];
-  uint32 number_of_optional_ies = 2 [(COMPONENT) = {bit_octet: 3 bit_msb: 8 bit_width: 4 value_source: "derived" value_min: 0 value_max: 15 count_rule_id: "R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-COUNT"}];
+  uint32 length_of_entry = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 65535 length_derivation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-ENTRY-LENGTH"}];
+  uint32 number_of_optional_ies = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 3 bit_msb: 8 bit_width: 4 value_source: "derived" value_min: 0 value_max: 15 count_rule_id: "R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-COUNT"}];
   PayloadContainerTypeValue payload_container_type = 3 [(COMPONENT) = {bit_octet: 3 bit_msb: 4 bit_width: 4}];
   repeated PayloadContainerOptionalIe optional_ies = 4 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-LAYOUT" count_source_field: "number_of_optional_ies" value_source: "inherit"}];
   bytes payload_container_entry_contents = 5 [(COMPONENT) = {delegation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-ENTRY-CONTENTS"}];
@@ -2207,7 +2204,7 @@ message PayloadContainerOptionalIe {
     layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-LAYOUT"
   };
   PayloadContainerOptionalIeType type_of_optional_ie = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
-  uint32 length_of_optional_ie = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-LENGTH"}];
+  uint32 length_of_optional_ie = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-LENGTH"}];
   bytes ie_value = 3 [(COMPONENT) = {delegation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-VALUE"}];
   reserved 4 to 23;
 }
@@ -2873,10 +2870,10 @@ message RejectedNssai {
 // its low nibble. The length counts the octets after the first octet: 1 for the
 // SST alone and 4 for the SST and the 24-bit SD.
 message RejectedNssaiEntry {
-  uint32 length_of_rejected_snssai = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 4 value_source: "derived" value_min: 1 value_max: 4 length_derivation_rule_id: "R-5GMM-REJECTED-NSSAI-LENGTH"}];
+  uint32 length_of_rejected_snssai = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 4 value_source: "derived" value_min: 1 value_max: 4 length_derivation_rule_id: "R-5GMM-REJECTED-NSSAI-LENGTH"}];
   RejectedNssaiCauseValue cause_value = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4}];
   uint32 sst = 3 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 255}];
-  optional uint32 sd = 4 [(C) = {bit_octet: 3 bit_msb: 8 bit_width: 24 value_min: 0 value_max: 16777215}];
+  uint32 sd = 4 [(C) = {bit_octet: 3 bit_msb: 8 bit_width: 24 value_min: 0 value_max: 16777215}];
   reserved 5 to 24;
 }
 
@@ -3173,7 +3170,7 @@ message SorTransparentContainer {
     }
   };
   SorDataType sor_data_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
-  optional bool ap = 2 [(C) = {bit_octet: 1 bit_msb: 5 bit_width: 1}];
+  bool ap = 2 [(C) = {bit_octet: 1 bit_msb: 5 bit_width: 1}];
 
   oneof bit4_flag {
     bool ack = 3 [(C) = {bit_octet: 1 bit_msb: 4 bit_width: 1 discriminator_source_kind: SIBLING discriminator_source_field: "sor_data_type"}];
@@ -3231,9 +3228,9 @@ message SorUpdateData {
   };
   bytes sor_mac_iausf = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 128 delegation_rule_id: "R-5GMM-SOR-MAC-IAUSF"}];
   bytes counter_sor = 2 [(COMPONENT) = {bit_octet: 17 bit_msb: 8 bit_width: 16 delegation_rule_id: "R-5GMM-SOR-COUNTER"}];
-  optional bytes secured_packet = 3 [(C) = {delegation_rule_id: "R-5GMM-SOR-SECURED-PACKET"}];
-  optional SorPlmnAccessTechnologyList plmn_id_and_access_technology_list = 4 [(C) = {}];
-  optional SorAdditionalParameters additional_parameters = 5 [(C) = {}];
+  bytes secured_packet = 3 [(C) = {delegation_rule_id: "R-5GMM-SOR-SECURED-PACKET"}];
+  SorPlmnAccessTechnologyList plmn_id_and_access_technology_list = 4 [(C) = {}];
+  SorAdditionalParameters additional_parameters = 5 [(C) = {}];
   reserved 6 to 25;
 }
 
@@ -3255,7 +3252,7 @@ message SorPlmnAccessTechnologyList {
     layout_rule_id: "R-5GMM-SOR-PLMN-LIST-LAYOUT"
     notes: "One-octet length prefix when the AP bit is 1, then zero to 16 five-octet entries; without the prefix the entries run to the end of the enclosing container."
   };
-  optional uint32 length_of_plmn_id_and_access_technology_list = 1 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-SOR-PLMN-LIST-LENGTH"}];
+  uint32 length_of_plmn_id_and_access_technology_list = 1 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-SOR-PLMN-LIST-LENGTH"}];
   repeated SorPlmnAccessTechnologyEntry entries = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-5GMM-SOR-PLMN-ACCESS-TECH-ENTRY-LAYOUT" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -3291,9 +3288,9 @@ message SorAdditionalParameters {
   bool sscmi = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
   bool sssi = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 1}];
   bool sssli = 4 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 1}];
-  optional SorCmci sor_cmci = 5 [(C) = {}];
-  optional SorSnpnSi sor_snpn_si = 6 [(C) = {}];
-  optional SorSnpnSiLs sor_snpn_si_ls = 7 [(C) = {}];
+  SorCmci sor_cmci = 5 [(C) = {}];
+  SorSnpnSi sor_snpn_si = 6 [(C) = {}];
+  SorSnpnSiLs sor_snpn_si_ls = 7 [(C) = {}];
   reserved 8 to 27;
 }
 
@@ -3303,7 +3300,7 @@ message SorCmci {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-SOR-CMCI-LAYOUT"
   };
-  uint32 length_of_sor_cmci_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 0 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-CMCI-LENGTH"}];
+  uint32 length_of_sor_cmci_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 0 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-CMCI-LENGTH"}];
   repeated SorCmciRule rules = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-5GMM-SOR-CMCI-RULE-LAYOUT" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -3318,7 +3315,7 @@ message SorCmciRule {
     layout_rule_id: "R-5GMM-SOR-CMCI-RULE-LAYOUT"
     notes: "The criterion value is present only for criterion types DNN (a DNN length and value), S-NSSAI SST (one octet) and S-NSSAI SST and SD (one octet plus three octets). Octets after the criterion value up to the declared rule length are ignored."
   };
-  uint32 length_of_sor_cmci_rule_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 2 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-CMCI-RULE-LENGTH"}];
+  uint32 length_of_sor_cmci_rule_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 2 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-CMCI-RULE-LENGTH"}];
   uint32 tsor_cm_timer_value = 2 [(COMPONENT) = {bit_octet: 3 bit_msb: 8 bit_width: 8 delegation_rule_id: "R-5GMM-SOR-CMCI-TIMER-VALUE"}];
   SorCmciCriterionType criterion_type = 3 [(COMPONENT) = {bit_octet: 4 bit_msb: 8 bit_width: 8}];
   oneof criterion_value {
@@ -3335,7 +3332,7 @@ message SorCmciDnnCriterion {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-SOR-CMCI-DNN-LAYOUT"
   };
-  uint32 dnn_length = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-SOR-CMCI-DNN-LENGTH"}];
+  uint32 dnn_length = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-SOR-CMCI-DNN-LENGTH"}];
   bytes dnn_value = 2;
   reserved 3 to 22;
 }
@@ -3364,11 +3361,11 @@ message SorSnpnSi {
       notes: "bits 8 to 3 of the octet p+3 flags octet are spare and coded as zero"
     }
   };
-  uint32 length_of_sor_snpn_si_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-SNPN-SI-LENGTH"}];
+  uint32 length_of_sor_snpn_si_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-SNPN-SI-LENGTH"}];
   bool clsi = 2 [(COMPONENT) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
   bool clgi = 3 [(COMPONENT) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
-  optional SorSnpnList ch_controlled_prioritized_list_of_preferred_snpns = 4 [(C) = {}];
-  optional SorGinList ch_controlled_prioritized_list_of_gins = 5 [(C) = {}];
+  SorSnpnList ch_controlled_prioritized_list_of_preferred_snpns = 4 [(C) = {}];
+  SorGinList ch_controlled_prioritized_list_of_gins = 5 [(C) = {}];
   reserved 6 to 25;
 }
 
@@ -3378,7 +3375,7 @@ message SorSnpnList {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-SOR-SNPN-LIST-LAYOUT"
   };
-  uint32 length_of_list_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 9 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-SNPN-LIST-LENGTH"}];
+  uint32 length_of_list_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 9 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-SNPN-LIST-LENGTH"}];
   repeated SorSnpnIdentity snpn_identities = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-5GMM-SOR-SNPN-IDENTITY-LAYOUT" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -3390,7 +3387,7 @@ message SorGinList {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-SOR-GIN-LIST-LAYOUT"
   };
-  uint32 length_of_list_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 9 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-GIN-LIST-LENGTH"}];
+  uint32 length_of_list_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 9 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-GIN-LIST-LENGTH"}];
   repeated SorSnpnIdentity gins = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-5GMM-SOR-SNPN-IDENTITY-LAYOUT" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -3432,11 +3429,11 @@ message SorSnpnSiLs {
       notes: "bits 8 to 3 of the octet u+3 flags octet are spare and coded as zero"
     }
   };
-  uint32 length_of_sor_snpn_si_ls_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-SNPN-SI-LS-LENGTH"}];
+  uint32 length_of_sor_snpn_si_ls_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-SNPN-SI-LS-LENGTH"}];
   bool clslsi = 2 [(COMPONENT) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
   bool clglsi = 3 [(COMPONENT) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
-  optional SorSnpnInfoList ch_controlled_prioritized_list_of_preferred_snpns_for_localized_services = 4 [(C) = {}];
-  optional SorGinInfoList ch_controlled_prioritized_list_of_preferred_gins_for_localized_services = 5 [(C) = {}];
+  SorSnpnInfoList ch_controlled_prioritized_list_of_preferred_snpns_for_localized_services = 4 [(C) = {}];
+  SorGinInfoList ch_controlled_prioritized_list_of_preferred_gins_for_localized_services = 5 [(C) = {}];
   reserved 6 to 25;
 }
 
@@ -3447,7 +3444,7 @@ message SorSnpnInfoList {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-SOR-SNPN-INFO-LIST-LAYOUT"
   };
-  uint32 length_of_list_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 9 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-SNPN-INFO-LIST-LENGTH"}];
+  uint32 length_of_list_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 9 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-SNPN-INFO-LIST-LENGTH"}];
   repeated SorSnpnInfo snpn_infos = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-5GMM-SOR-SNPN-INFO-LAYOUT" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -3463,7 +3460,7 @@ message SorGinInfoList {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-SOR-GIN-INFO-LIST-LAYOUT"
   };
-  uint32 length_of_list_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 9 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-GIN-INFO-LIST-LENGTH"}];
+  uint32 length_of_list_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 9 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-GIN-INFO-LIST-LENGTH"}];
   repeated SorSnpnInfo gin_infos = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-5GMM-SOR-SNPN-INFO-LAYOUT" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -3485,14 +3482,14 @@ message SorSnpnInfo {
       notes: "bits 8 to 4 of the flags octet are spare and coded as zero"
     }
   };
-  uint32 length_of_snpn_info = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 10 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-SNPN-INFO-LENGTH"}];
+  uint32 length_of_snpn_info = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 10 value_max: 65535 length_derivation_rule_id: "R-5GMM-SOR-SNPN-INFO-LENGTH"}];
   bool time_ind = 2 [(COMPONENT) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
   bool laii = 3 [(COMPONENT) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
   bool lvii = 4 [(COMPONENT) = {bit_octet: 3 bit_msb: 3 bit_width: 1}];
   SorSnpnIdentity snpn_identity = 5;
-  optional SorTimeValidityInformation time_validity_information = 6 [(C) = {}];
-  optional SorLocationAssistanceInformation location_assistance_information = 7 [(C) = {}];
-  optional SorLocationValidityInformation location_validity_information = 8 [(C) = {}];
+  SorTimeValidityInformation time_validity_information = 6 [(C) = {}];
+  SorLocationAssistanceInformation location_assistance_information = 7 [(C) = {}];
+  SorLocationValidityInformation location_validity_information = 8 [(C) = {}];
   reserved 9 to 28;
 }
 
@@ -3502,7 +3499,7 @@ message SorTimeValidityInformation {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-SOR-TIME-VALIDITY-LAYOUT"
   };
-  uint32 number_of_time_periods = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 count_rule_id: "R-5GMM-SOR-TIME-PERIOD-COUNT"}];
+  uint32 number_of_time_periods = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 count_rule_id: "R-5GMM-SOR-TIME-PERIOD-COUNT"}];
   repeated SorTimePeriod time_periods = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-5GMM-SOR-TIME-PERIOD-LAYOUT" count_source_field: "number_of_time_periods" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -3537,9 +3534,9 @@ message SorLocationAssistanceInformation {
   bool gadi = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
   bool taipi = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
   bool taisi = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 1}];
-  optional SorGeographicalAreaDescriptions geographical_area_descriptions = 4 [(C) = {}];
-  optional SorTaiOfPlmnList tracking_area_information_of_plmns = 5 [(C) = {}];
-  optional SorTaiOfSnpnList tracking_area_information_of_snpns = 6 [(C) = {}];
+  SorGeographicalAreaDescriptions geographical_area_descriptions = 4 [(C) = {}];
+  SorTaiOfPlmnList tracking_area_information_of_plmns = 5 [(C) = {}];
+  SorTaiOfSnpnList tracking_area_information_of_snpns = 6 [(C) = {}];
   reserved 7 to 26;
 }
 
@@ -3550,7 +3547,7 @@ message SorGeographicalAreaDescriptions {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-SOR-GAD-LAYOUT"
   };
-  uint32 number_of_geographical_area_descriptions = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 count_rule_id: "R-5GMM-SOR-GAD-COUNT"}];
+  uint32 number_of_geographical_area_descriptions = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 count_rule_id: "R-5GMM-SOR-GAD-COUNT"}];
   repeated SorGeographicalAreaDescription descriptions = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-5GMM-SOR-GAD-ENTRY-LAYOUT" count_source_field: "number_of_geographical_area_descriptions" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -3573,7 +3570,7 @@ message SorTaiOfPlmnList {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-SOR-TAI-PLMN-LIST-LAYOUT"
   };
-  uint32 number_of_tai_of_plmns = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 count_rule_id: "R-5GMM-SOR-TAI-PLMN-COUNT"}];
+  uint32 number_of_tai_of_plmns = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 count_rule_id: "R-5GMM-SOR-TAI-PLMN-COUNT"}];
   repeated SorTaiOfPlmn tais = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-5GMM-SOR-TAI-OF-PLMN-LAYOUT" count_source_field: "number_of_tai_of_plmns" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -3596,7 +3593,7 @@ message SorTaiOfSnpnList {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-SOR-TAI-SNPN-LIST-LAYOUT"
   };
-  uint32 number_of_tai_of_snpns = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 count_rule_id: "R-5GMM-SOR-TAI-SNPN-COUNT"}];
+  uint32 number_of_tai_of_snpns = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 count_rule_id: "R-5GMM-SOR-TAI-SNPN-COUNT"}];
   repeated SorTaiOfSnpn tais = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-5GMM-SOR-TAI-OF-SNPN-LAYOUT" count_source_field: "number_of_tai_of_snpns" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -3618,7 +3615,7 @@ message SorTacList {
   option (STRUCTURE) = {
     layout_rule_id: "R-5GMM-SOR-TAC-LIST-LAYOUT"
   };
-  uint32 number_of_tacs = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 count_rule_id: "R-5GMM-SOR-TAC-COUNT"}];
+  uint32 number_of_tacs = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 count_rule_id: "R-5GMM-SOR-TAC-COUNT"}];
   repeated ServiceAreaListTac tacs = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-5GMM-SERVICE-AREA-LIST-TAC-LAYOUT" count_source_field: "number_of_tacs" value_source: "inherit"}];
   reserved 3 to 22;
 }
@@ -3638,7 +3635,7 @@ message SorLocationValidityInformation {
     }
   };
   bool taci = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
-  optional SorTacList tac_list = 2 [(C) = {}];
+  SorTacList tac_list = 2 [(C) = {}];
   reserved 3 to 22;
 }
 
@@ -3717,7 +3714,7 @@ message UeParametersUpdateTransparentContainer {
     }
   };
   UeParametersUpdateDataType upu_data_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
-  optional bool reg = 2 [(C) = {bit_octet: 1 bit_msb: 3 bit_width: 1}];
+  bool reg = 2 [(C) = {bit_octet: 1 bit_msb: 3 bit_width: 1}];
 
   oneof bit2_flag {
     bool ack = 3 [(C) = {bit_octet: 1 bit_msb: 2 bit_width: 1 discriminator_source_kind: SIBLING discriminator_source_field: "upu_data_type"}];
@@ -3786,7 +3783,7 @@ message UeParametersUpdateDataSet {
     }
   };
   UeParametersUpdateDataSetType data_set_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4}];
-  uint32 length_of_data_set = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 65535 length_derivation_rule_id: "R-5GMM-UPU-DATA-SET-LENGTH"}];
+  uint32 length_of_data_set = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 65535 length_derivation_rule_id: "R-5GMM-UPU-DATA-SET-LENGTH"}];
   oneof data_set {
     bytes secured_packet = 3 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "data_set_type" delegation_rule_id: "R-5GMM-UPU-SECURED-PACKET"}];
 
@@ -3915,22 +3912,22 @@ message UeSecurityCapability {
   bool n_128_five_g_ia2 = 14 [(COMPONENT) = {bit_octet: 2 bit_msb: 6 bit_width: 1}];
   bool n_128_five_g_ia1 = 15 [(COMPONENT) = {bit_octet: 2 bit_msb: 7 bit_width: 1}];
   bool five_g_ia0 = 16 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 1}];
-  optional bool eea7 = 17 [(O) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
-  optional bool eea6 = 18 [(O) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
-  optional bool eea5 = 19 [(O) = {bit_octet: 3 bit_msb: 3 bit_width: 1}];
-  optional bool eea4 = 20 [(O) = {bit_octet: 3 bit_msb: 4 bit_width: 1}];
-  optional bool n_128_eea3 = 21 [(O) = {bit_octet: 3 bit_msb: 5 bit_width: 1}];
-  optional bool n_128_eea2 = 22 [(O) = {bit_octet: 3 bit_msb: 6 bit_width: 1}];
-  optional bool n_128_eea1 = 23 [(O) = {bit_octet: 3 bit_msb: 7 bit_width: 1}];
-  optional bool eea0 = 24 [(O) = {bit_octet: 3 bit_msb: 8 bit_width: 1}];
-  optional bool eia7 = 25 [(O) = {bit_octet: 4 bit_msb: 1 bit_width: 1}];
-  optional bool eia6 = 26 [(O) = {bit_octet: 4 bit_msb: 2 bit_width: 1}];
-  optional bool eia5 = 27 [(O) = {bit_octet: 4 bit_msb: 3 bit_width: 1}];
-  optional bool eia4 = 28 [(O) = {bit_octet: 4 bit_msb: 4 bit_width: 1}];
-  optional bool n_128_eia3 = 29 [(O) = {bit_octet: 4 bit_msb: 5 bit_width: 1}];
-  optional bool n_128_eia2 = 30 [(O) = {bit_octet: 4 bit_msb: 6 bit_width: 1}];
-  optional bool n_128_eia1 = 31 [(O) = {bit_octet: 4 bit_msb: 7 bit_width: 1}];
-  optional bool eia0 = 32 [(O) = {bit_octet: 4 bit_msb: 8 bit_width: 1}];
+  bool eea7 = 17 [(O) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
+  bool eea6 = 18 [(O) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
+  bool eea5 = 19 [(O) = {bit_octet: 3 bit_msb: 3 bit_width: 1}];
+  bool eea4 = 20 [(O) = {bit_octet: 3 bit_msb: 4 bit_width: 1}];
+  bool n_128_eea3 = 21 [(O) = {bit_octet: 3 bit_msb: 5 bit_width: 1}];
+  bool n_128_eea2 = 22 [(O) = {bit_octet: 3 bit_msb: 6 bit_width: 1}];
+  bool n_128_eea1 = 23 [(O) = {bit_octet: 3 bit_msb: 7 bit_width: 1}];
+  bool eea0 = 24 [(O) = {bit_octet: 3 bit_msb: 8 bit_width: 1}];
+  bool eia7 = 25 [(O) = {bit_octet: 4 bit_msb: 1 bit_width: 1}];
+  bool eia6 = 26 [(O) = {bit_octet: 4 bit_msb: 2 bit_width: 1}];
+  bool eia5 = 27 [(O) = {bit_octet: 4 bit_msb: 3 bit_width: 1}];
+  bool eia4 = 28 [(O) = {bit_octet: 4 bit_msb: 4 bit_width: 1}];
+  bool n_128_eia3 = 29 [(O) = {bit_octet: 4 bit_msb: 5 bit_width: 1}];
+  bool n_128_eia2 = 30 [(O) = {bit_octet: 4 bit_msb: 6 bit_width: 1}];
+  bool n_128_eia1 = 31 [(O) = {bit_octet: 4 bit_msb: 7 bit_width: 1}];
+  bool eia0 = 32 [(O) = {bit_octet: 4 bit_msb: 8 bit_width: 1}];
 
   reserved 33 to 52;
 }
@@ -4468,7 +4465,7 @@ message ExtendedRejectedNssaiPartialList {
   };
   ExtendedRejectedNssaiTypeOfList type_of_list = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 7 bit_width: 3}];
   uint32 number_of_elements = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4 value_min: 0 value_max: 15}];
-  optional uint32 back_off_timer_value = 3 [(C) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 255}];
+  uint32 back_off_timer_value = 3 [(C) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 255}];
   repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 4 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-5GMM-EXTENDED-REJECTED-NSSAI-ENTRY-LAYOUT" value_source: "inherit"}];
   reserved 5 to 24;
 }
@@ -4479,12 +4476,12 @@ message ExtendedRejectedNssaiPartialList {
 // counts the octets after the first octet: 1 (SST), 4 (SST and SD), 5 (SST and
 // mapped HPLMN SST) or 8 (SST, SD, mapped HPLMN SST and mapped HPLMN SD).
 message ExtendedRejectedNssaiRejectedSnssai {
-  uint32 length_of_rejected_snssai = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 4 value_source: "derived" value_min: 1 value_max: 8 length_derivation_rule_id: "R-5GMM-EXTENDED-REJECTED-NSSAI-ENTRY-LENGTH"}];
+  uint32 length_of_rejected_snssai = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 4 value_source: "derived" value_min: 1 value_max: 8 length_derivation_rule_id: "R-5GMM-EXTENDED-REJECTED-NSSAI-ENTRY-LENGTH"}];
   ExtendedRejectedNssaiCauseValue cause_value = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4}];
   uint32 sst = 3 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 255}];
-  optional uint32 sd = 4 [(C) = {bit_octet: 3 bit_msb: 8 bit_width: 24 value_min: 0 value_max: 16777215}];
-  optional uint32 mapped_hplmn_sst = 5 [(C) = {bit_octet: 6 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 255}];
-  optional uint32 mapped_hplmn_sd = 6 [(C) = {bit_octet: 7 bit_msb: 8 bit_width: 24 value_min: 0 value_max: 16777215}];
+  uint32 sd = 4 [(C) = {bit_octet: 3 bit_msb: 8 bit_width: 24 value_min: 0 value_max: 16777215}];
+  uint32 mapped_hplmn_sst = 5 [(C) = {bit_octet: 6 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 255}];
+  uint32 mapped_hplmn_sd = 6 [(C) = {bit_octet: 7 bit_msb: 8 bit_width: 24 value_min: 0 value_max: 16777215}];
   reserved 7 to 26;
 }
 
@@ -4540,7 +4537,7 @@ message PagingRestriction {
     }
   };
   PagingRestrictionType paging_restriction_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4}];
-  optional PagingRestrictionPduSessionMasks pdu_session_masks = 2 [(C) = {}];
+  PagingRestrictionPduSessionMasks pdu_session_masks = 2 [(C) = {}];
   reserved 3 to 22;
 }
 
@@ -4723,10 +4720,10 @@ message NssrgValuesForSnssai {
   // Value octet 1: length of the NSSRG values for S-NSSAI block contents, i.e.
   // the octets that follow this length octet: the S-NSSAI length octet, the
   // S-NSSAI value octets and the NSSRG values.
-  uint32 length = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 3 value_max: 255 length_derivation_rule_id: "R-5GMM-NSSRG-BLOCK-LENGTH"}];
+  uint32 length = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 3 value_max: 255 length_derivation_rule_id: "R-5GMM-NSSRG-BLOCK-LENGTH"}];
 
   // Value octet 2: the S-NSSAI length octet (the S-NSSAI IE octet 2).
-  uint32 snssai_length = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 8 length_derivation_rule_id: "R-5GMM-NSSRG-SNSSAI-LENGTH"}];
+  uint32 snssai_length = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 8 length_derivation_rule_id: "R-5GMM-NSSRG-SNSSAI-LENGTH"}];
 
   // Value octets 3 to w: S-NSSAI value (SST, optional SD, optional mapped HPLMN
   // SST/SD). The mapped HPLMN fields may be present (NOTE 1).
@@ -4854,7 +4851,7 @@ message ExtendedCagInformationListEntry {
   };
 
   // Value octets 1 and 2: length of the entry contents that follow.
-  uint32 length_of_entry_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 4 value_max: 65533 length_derivation_rule_id: "R-5GMM-EXT-CAG-ENTRY-LENGTH"}];
+  uint32 length_of_entry_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 4 value_max: 65533 length_derivation_rule_id: "R-5GMM-EXT-CAG-ENTRY-LENGTH"}];
 
   // Value octets 3 to 5: MCC and MNC, coded as the PLMN identity value part.
   PlmnIdentity plmn_identity = 2;
@@ -4865,14 +4862,14 @@ message ExtendedCagInformationListEntry {
   bool caili = 5 [(COMPONENT) = {bit_octet: 6 bit_msb: 4 bit_width: 1}];
 
   // Value octets 7 and 8 (LCI = 1): 16-bit length of the CAG-ID list.
-  optional uint32 length_of_cag_id_list = 6 [(C) = {bit_octet: 7 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 4 value_max: 65532 length_derivation_rule_id: "R-5GMM-EXT-CAG-LCI-LENGTH"}];
+  uint32 length_of_cag_id_list = 6 [(C) = {bit_octet: 7 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 4 value_max: 65532 length_derivation_rule_id: "R-5GMM-EXT-CAG-LCI-LENGTH"}];
 
   // CAG-ID fields without additional information. NOTE 4 allows them whether
   // LCI is 0 or 1; when LCI=1 their length is the length field above.
   repeated ExtendedCagId cag_ids = 7 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-5GMM-EXT-CAG-CAG-ID-ELEMENT" value_source: "inherit"}];
 
   // Length of the CAG-ID with additional information list contents (CAILI=1).
-  optional uint32 length_of_additional_info_list = 8 [(C) = {value_source: "derived" variable_position: true placement_rule_id: "R-5GMM-EXT-CAG-ENTRY-TRAILERS" value_min: 7 value_max: 65535 length_derivation_rule_id: "R-5GMM-EXT-CAG-ADDITIONAL-INFO-LIST-LENGTH"}];
+  uint32 length_of_additional_info_list = 8 [(C) = {value_source: "derived" variable_position: true placement_rule_id: "R-5GMM-EXT-CAG-ENTRY-TRAILERS" value_min: 7 value_max: 65535 length_derivation_rule_id: "R-5GMM-EXT-CAG-ADDITIONAL-INFO-LIST-LENGTH"}];
   repeated ExtendedCagIdWithAdditionalInfo additional_info_items = 9 [(C) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-5GMM-EXT-CAG-ADDITIONAL-INFO-ELEMENT" value_source: "inherit" variable_position: true placement_rule_id: "R-5GMM-EXT-CAG-ENTRY-TRAILERS"}];
 
   reserved 10 to 29;
@@ -4900,13 +4897,13 @@ message ExtendedCagIdWithAdditionalInfo {
     }
     notes: "One CAG-ID with additional information: a two-octet length of the contents, the 32-bit CAG-ID, the SVII/TVII flags octet and, when TVII=1, the time validity information block."
   };
-  uint32 length_of_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 5 value_max: 65533 length_derivation_rule_id: "R-5GMM-EXT-CAG-ADDITIONAL-INFO-CONTENTS-LENGTH"}];
+  uint32 length_of_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 5 value_max: 65533 length_derivation_rule_id: "R-5GMM-EXT-CAG-ADDITIONAL-INFO-CONTENTS-LENGTH"}];
   ExtendedCagId cag_id = 2;
 
   // Value octet 7: bits 7..2 carry SVII, bit 1 carries TVII, bit 8 is spare.
   ExtendedCagValidityInformationIndicator svii = 3 [(COMPONENT) = {bit_octet: 7 bit_msb: 7 bit_width: 6}];
   bool tvii = 4 [(COMPONENT) = {bit_octet: 7 bit_msb: 1 bit_width: 1}];
-  optional ExtendedCagTimeValidityInformation time_validity_information = 5 [(C) = {}];
+  ExtendedCagTimeValidityInformation time_validity_information = 5 [(C) = {}];
 
   reserved 6 to 25;
 }
@@ -4927,7 +4924,7 @@ message ExtendedCagTimeValidityInformation {
     layout_rule_id: "R-5GMM-EXT-CAG-TIME-VALIDITY-ELEMENT"
     notes: "Time validity information: a one-octet number of time periods followed by that many 16-octet time periods."
   };
-  uint32 number_of_time_periods = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 count_rule_id: "R-5GMM-EXT-CAG-COUNT-TIME-PERIODS"}];
+  uint32 number_of_time_periods = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 count_rule_id: "R-5GMM-EXT-CAG-COUNT-TIME-PERIODS"}];
   repeated ExtendedCagTimePeriod time_periods = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-5GMM-EXT-CAG-TIME-PERIOD-ELEMENT" count_source_field: "number_of_time_periods" value_source: "inherit"}];
 
   reserved 3 to 22;
@@ -4965,7 +4962,7 @@ message NsagEntry {
     layout_rule_id: "R-5GMM-NSAG-ENTRY-ELEMENT"
     notes: "One NSAG block: a one-octet length of the NSAG contents, the NSAG identifier, the S-NSSAI list of NSAG block, the NSAG priority octet and, when present, the TAI list block."
   };
-  uint32 length_of_nsag = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 5 value_max: 196 length_derivation_rule_id: "R-5GMM-NSAG-ENTRY-LENGTH"}];
+  uint32 length_of_nsag = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 5 value_max: 196 length_derivation_rule_id: "R-5GMM-NSAG-ENTRY-LENGTH"}];
   uint32 nsag_identifier = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 255}];
   NsagSnssaiList snssai_list = 3;
 
@@ -4973,7 +4970,7 @@ message NsagEntry {
   uint32 nsag_priority = 4 [(COMPONENT) = {variable_position: true placement_rule_id: "R-5GMM-NSAG-ENTRY-TRAILERS" value_min: 0 value_max: 255}];
 
   // Octets j+2 to m: optional TAI list block.
-  optional NsagTaiList tai_list = 5 [(O) = {variable_position: true placement_rule_id: "R-5GMM-NSAG-ENTRY-TRAILERS"}];
+  NsagTaiList tai_list = 5 [(O) = {variable_position: true placement_rule_id: "R-5GMM-NSAG-ENTRY-TRAILERS"}];
 
   reserved 6 to 25;
 }
@@ -4984,7 +4981,7 @@ message NsagSnssaiList {
     layout_rule_id: "R-5GMM-NSAG-SNSSAI-LIST-ELEMENT"
     notes: "S-NSSAI list of NSAG: a one-octet length of the list contents followed by one or more S-NSSAIs, each coded as its one-octet length and the S-NSSAI value part."
   };
-  uint32 length = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 2 value_max: 80 length_derivation_rule_id: "R-5GMM-NSAG-SNSSAI-LIST-LENGTH"}];
+  uint32 length = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 2 value_max: 80 length_derivation_rule_id: "R-5GMM-NSAG-SNSSAI-LIST-LENGTH"}];
   repeated NsagSnssai snssais = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-5GMM-NSAG-SNSSAI-ELEMENT" value_source: "inherit"}];
 
   reserved 3 to 22;
@@ -4997,9 +4994,9 @@ message NsagSnssai {
     layout_rule_id: "R-5GMM-NSAG-SNSSAI-ELEMENT"
     notes: "One S-NSSAI of the NSAG list: a one-octet length and the S-NSSAI value part without the mapped HPLMN SST and mapped HPLMN SD fields."
   };
-  uint32 length = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 4 length_derivation_rule_id: "R-5GMM-NSAG-SNSSAI-LENGTH"}];
+  uint32 length = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 4 length_derivation_rule_id: "R-5GMM-NSAG-SNSSAI-LENGTH"}];
   uint32 sst = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8}];
-  optional uint32 sd = 3 [(C) = {bit_octet: 3 bit_msb: 8 bit_width: 24}];
+  uint32 sd = 3 [(C) = {bit_octet: 3 bit_msb: 8 bit_width: 24}];
 
   reserved 4 to 23;
 }
@@ -5010,7 +5007,7 @@ message NsagTaiList {
     layout_rule_id: "R-5GMM-NSAG-TAI-LIST-ELEMENT"
     notes: "Optional TAI list of an NSAG entry: a one-octet length and the 5GS tracking area identity list value part (clause 9.11.3.9)."
   };
-  uint32 length = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 7 value_max: 112 length_derivation_rule_id: "R-5GMM-NSAG-TAI-LIST-LENGTH"}];
+  uint32 length = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 7 value_max: 112 length_derivation_rule_id: "R-5GMM-NSAG-TAI-LIST-LENGTH"}];
   FiveGsTrackingAreaIdentityList tai_list = 2;
 
   reserved 3 to 22;
@@ -5097,7 +5094,7 @@ message RelayKeySuciUeId {
     layout_rule_id: "R-5GMM-RELAYKEY-REQUEST-SUCI-ELEMENT"
     notes: "SUCI UE ID: a two-octet length of the 5GS mobile identity contents followed by the 5GS mobile identity value part with Type of identity set to SUCI."
   };
-  uint32 length = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 65535 length_derivation_rule_id: "R-5GMM-RELAYKEY-REQUEST-SUCI-LENGTH"}];
+  uint32 length = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 65535 length_derivation_rule_id: "R-5GMM-RELAYKEY-REQUEST-SUCI-LENGTH"}];
   FiveGsMobileIdentity mobile_identity = 2;
 
   reserved 3 to 22;
@@ -5270,10 +5267,10 @@ message TnanInformation {
   };
   bool tngf_id_ind = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
   bool ssid_ind = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
-  optional uint32 tngf_id_length = 3 [(C) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-TNAN-TNGF-ID-LENGTH"}];
-  optional bytes tngf_id = 4 [(C) = {}];
-  optional uint32 ssid_length = 5 [(C) = {value_source: "derived" value_min: 0 value_max: 32 length_derivation_rule_id: "R-5GMM-TNAN-SSID-LENGTH"}];
-  optional bytes ssid = 6 [(C) = {delegation_rule_id: "R-5GMM-TNAN-SSID-DELEGATED"}];
+  uint32 tngf_id_length = 3 [(C) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-5GMM-TNAN-TNGF-ID-LENGTH"}];
+  bytes tngf_id = 4 [(C) = {}];
+  uint32 ssid_length = 5 [(C) = {value_source: "derived" value_min: 0 value_max: 32 length_derivation_rule_id: "R-5GMM-TNAN-SSID-LENGTH"}];
+  bytes ssid = 6 [(C) = {delegation_rule_id: "R-5GMM-TNAN-SSID-DELEGATED"}];
 
   reserved 7 to 26;
 }
@@ -5327,11 +5324,11 @@ message ExtendedLadnEntry {
     layout_rule_id: "R-5GMM-EXT-LADN-ENTRY-ELEMENT"
     notes: "One LADN: a one-octet length of the DNN value and the DNN value, the S-NSSAI length and value, and the 5GS tracking area identity list length and value."
   };
-  uint32 length_of_dnn_value = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 100 length_derivation_rule_id: "R-5GMM-EXT-LADN-DNN-VALUE-LENGTH"}];
+  uint32 length_of_dnn_value = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 100 length_derivation_rule_id: "R-5GMM-EXT-LADN-DNN-VALUE-LENGTH"}];
   bytes dnn_value = 2;
-  uint32 snssai_length = 3 [(COMPONENT) = {value_source: "derived" variable_position: true placement_rule_id: "R-5GMM-EXT-LADN-ENTRY-TRAILERS" value_min: 1 value_max: 8 length_derivation_rule_id: "R-5GMM-EXT-LADN-SNSSAI-LENGTH"}];
+  uint32 snssai_length = 3 [features.field_presence = IMPLICIT, (COMPONENT) = {value_source: "derived" variable_position: true placement_rule_id: "R-5GMM-EXT-LADN-ENTRY-TRAILERS" value_min: 1 value_max: 8 length_derivation_rule_id: "R-5GMM-EXT-LADN-SNSSAI-LENGTH"}];
   Snssai snssai = 4 [(COMPONENT) = {variable_position: true placement_rule_id: "R-5GMM-EXT-LADN-ENTRY-TRAILERS"}];
-  uint32 tai_list_length = 5 [(COMPONENT) = {value_source: "derived" variable_position: true placement_rule_id: "R-5GMM-EXT-LADN-ENTRY-TRAILERS" value_min: 7 value_max: 112 length_derivation_rule_id: "R-5GMM-EXT-LADN-TAI-LIST-LENGTH"}];
+  uint32 tai_list_length = 5 [features.field_presence = IMPLICIT, (COMPONENT) = {value_source: "derived" variable_position: true placement_rule_id: "R-5GMM-EXT-LADN-ENTRY-TRAILERS" value_min: 7 value_max: 112 length_derivation_rule_id: "R-5GMM-EXT-LADN-TAI-LIST-LENGTH"}];
   FiveGsTrackingAreaIdentityList tai_list = 6 [(COMPONENT) = {variable_position: true placement_rule_id: "R-5GMM-EXT-LADN-ENTRY-TRAILERS"}];
 
   reserved 7 to 26;
@@ -5386,7 +5383,7 @@ message EmbeddedSnssai {
   option (STRUCTURE) = {
     layout_rule_id: "R-EMBEDDED-SNSSAI-LAYOUT"
   };
-  uint32 length_of_snssai_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 8 length_derivation_rule_id: "R-LENGTH-EMBEDDED-SNSSAI"}];
+  uint32 length_of_snssai_contents = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 8 length_derivation_rule_id: "R-LENGTH-EMBEDDED-SNSSAI"}];
   Snssai snssai = 2;
 }
 
@@ -5419,9 +5416,9 @@ message Type6IeContainerEntry {
   // TS 24.501 table 8.2.7.54.1.1. The container IEI namespace is independent
   // of the message IEI namespace and any value 00..FF may be encoded; values
   // not listed here are unknown in the container and are ignored by the
-  // receiver per clause 7.6.4.1. proto3 open enums preserve those values.
+  // receiver per clause 7.6.4.1. Open enums preserve those values.
   enum Type6IeContainerIei {
-    // Code 0 is not assigned by table 8.2.7.54.1.1; proto3 requires the first
+    // Code 0 is not assigned by table 8.2.7.54.1.1; an open enum requires the first
     // enum value to be zero. An embedded IEI of 00 is unknown in the container
     // and is ignored per clause 7.6.4.1.
     TYPE_6_IE_CONTAINER_IEI_UNSPECIFIED = 0;
@@ -5432,7 +5429,7 @@ message Type6IeContainerEntry {
   }
 
   Type6IeContainerIei iei = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
-  uint32 length = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 16 value_source: "derived" length_derivation_rule_id: "R-LENGTH-TYPE-6-IE-CONTAINER-ENTRY"}];
+  uint32 length = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 16 value_source: "derived" length_derivation_rule_id: "R-LENGTH-TYPE-6-IE-CONTAINER-ENTRY"}];
 
   // The value part of the embedded type 6 IE, selected by the embedded IEI.
   // The unknown member preserves a value whose embedded IEI this schema does
@@ -5510,7 +5507,7 @@ message SnssaiLocationValidityEntry {
   option (STRUCTURE) = {
     layout_rule_id: "R-SNSSAI-LOCATION-VALIDITY-ENTRY-LAYOUT"
   };
-  uint32 length = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" length_derivation_rule_id: "R-LENGTH-SNSSAI-LOCATION-VALIDITY-ENTRY"}];
+  uint32 length = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" length_derivation_rule_id: "R-LENGTH-SNSSAI-LOCATION-VALIDITY-ENTRY"}];
   EmbeddedSnssai snssai = 2;
   SnssaiLocationValidityNsAos ns_aos = 3;
 
@@ -5523,7 +5520,7 @@ message SnssaiLocationValidityNsAos {
   option (STRUCTURE) = {
     layout_rule_id: "R-SNSSAI-LOCATION-VALIDITY-NS-AOS-LAYOUT"
   };
-  uint32 number_of_nr_cgis = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 300 count_rule_id: "R-COUNT-SNSSAI-LOCATION-VALIDITY-NR-CGIS"}];
+  uint32 number_of_nr_cgis = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 300 count_rule_id: "R-COUNT-SNSSAI-LOCATION-VALIDITY-NR-CGIS"}];
   repeated SnssaiLocationValidityNrCgi nr_cgis = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-SNSSAI-LOCATION-VALIDITY-NR-CGI-LAYOUT" count_source_field: "number_of_nr_cgis" value_source: "inherit"}];
 }
 
@@ -5593,7 +5590,7 @@ message SnssaiTimeValidityEntry {
   option (STRUCTURE) = {
     layout_rule_id: "R-SNSSAI-TIME-VALIDITY-ENTRY-LAYOUT"
   };
-  uint32 length = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 20 value_max: 255 length_derivation_rule_id: "R-LENGTH-SNSSAI-TIME-VALIDITY-ENTRY"}];
+  uint32 length = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 20 value_max: 255 length_derivation_rule_id: "R-LENGTH-SNSSAI-TIME-VALIDITY-ENTRY"}];
   EmbeddedSnssai snssai = 2;
   SnssaiTimeValidityBlock time_validity = 3;
 
@@ -5607,7 +5604,7 @@ message SnssaiTimeValidityBlock {
   option (STRUCTURE) = {
     layout_rule_id: "R-SNSSAI-TIME-VALIDITY-BLOCK-LAYOUT"
   };
-  uint32 length = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 17 value_max: 255 length_derivation_rule_id: "R-LENGTH-SNSSAI-TIME-VALIDITY-BLOCK"}];
+  uint32 length = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 17 value_max: 255 length_derivation_rule_id: "R-LENGTH-SNSSAI-TIME-VALIDITY-BLOCK"}];
   repeated SnssaiTimeValidityWindow time_windows = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-SNSSAI-TIME-VALIDITY-WINDOW-LAYOUT" value_source: "inherit"}];
 
   reserved 3 to 22;
@@ -5620,10 +5617,10 @@ message SnssaiTimeValidityWindow {
   option (STRUCTURE) = {
     layout_rule_id: "R-SNSSAI-TIME-VALIDITY-WINDOW-LAYOUT"
   };
-  uint32 length_of_time_window = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 16 value_max: 25 length_derivation_rule_id: "R-LENGTH-SNSSAI-TIME-VALIDITY-WINDOW"}];
+  uint32 length_of_time_window = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 16 value_max: 25 length_derivation_rule_id: "R-LENGTH-SNSSAI-TIME-VALIDITY-WINDOW"}];
   uint64 start_time = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 64}];
   uint64 stop_time = 3 [(COMPONENT) = {bit_octet: 10 bit_msb: 8 bit_width: 64}];
-  optional SnssaiTimeValidityRecurrence recurrence = 4 [(C) = {}];
+  SnssaiTimeValidityRecurrence recurrence = 4 [(C) = {}];
 
   reserved 5 to 24;
 }
@@ -5659,7 +5656,7 @@ message SnssaiTimeValidityRecurrence {
   }
 
   RecurrencePattern recurrence_pattern = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4}];
-  optional uint64 recurrence_end_time = 2 [(C) = {bit_octet: 2 bit_msb: 8 bit_width: 64}];
+  uint64 recurrence_end_time = 2 [(C) = {bit_octet: 2 bit_msb: 8 bit_width: 64}];
 
   reserved 3 to 22;
 }
@@ -5728,7 +5725,7 @@ message PartialNssaiTrackingAreaIdentityList {
   option (STRUCTURE) = {
     layout_rule_id: "R-PARTIAL-NSSAI-TAI-LIST-LAYOUT"
   };
-  uint32 length = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 7 value_max: 112 length_derivation_rule_id: "R-LENGTH-PARTIAL-NSSAI-TAI-LIST"}];
+  uint32 length = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 7 value_max: 112 length_derivation_rule_id: "R-LENGTH-PARTIAL-NSSAI-TAI-LIST"}];
   FiveGsTrackingAreaIdentityList tracking_area_identity_list = 2;
 
   reserved 3 to 22;
@@ -5855,14 +5852,14 @@ message Aun3DeviceSecurityKey {
 
   // AUN3 device security key type (ASKT), bits 2 and 1 of octet 3. Values 2
   // and 3 are unused; a receiver interprets them as the master session key.
-  // proto3 open enums preserve them, and they are not enumerated.
+  // Open enums preserve them, and they are not enumerated.
   enum Aun3DeviceSecurityKeyType {
     AUN3_DEVICE_SECURITY_KEY_TYPE_MASTER_SESSION_KEY = 0;
     AUN3_DEVICE_SECURITY_KEY_TYPE_KWAGF_KEY = 1;
   }
 
   Aun3DeviceSecurityKeyType askt = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 2}];
-  uint32 length_of_key_content = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 32 value_max: 253 length_derivation_rule_id: "R-LENGTH-AUN3-KEY-CONTENT"}];
+  uint32 length_of_key_content = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 32 value_max: 253 length_derivation_rule_id: "R-LENGTH-AUN3-KEY-CONTENT"}];
   bytes key_content = 3 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-AUN3-DEVICE-SECURITY-KEY-CONTENT"}];
   reserved 4 to 23;
 }
@@ -5892,7 +5889,7 @@ message OnDemandNssaiInformation {
   option (STRUCTURE) = {
     layout_rule_id: "R-ON-DEMAND-NSSAI-INFORMATION-LAYOUT"
   };
-  uint32 length_of_information = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 2 value_max: 12 length_derivation_rule_id: "R-LENGTH-ON-DEMAND-NSSAI-INFORMATION"}];
+  uint32 length_of_information = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 2 value_max: 12 length_derivation_rule_id: "R-LENGTH-ON-DEMAND-NSSAI-INFORMATION"}];
   EmbeddedSnssai on_demand_snssai = 2;
 
   // The optional timer is a trailer after the variable-length on-demand
@@ -5903,7 +5900,7 @@ message OnDemandNssaiInformation {
   // its position is stated by R-ON-DEMAND-NSSAI-INFORMATION-TRAILER and the
   // entry length derivation; a strict decoder must accept the timer only when
   // the entry length leaves three octets after the S-NSSAI.
-  optional SliceDeregistrationInactivityTimer slice_deregistration_inactivity_timer = 3 [(O) = {variable_position: true placement_rule_id: "R-ON-DEMAND-NSSAI-INFORMATION-TRAILER"}];
+  SliceDeregistrationInactivityTimer slice_deregistration_inactivity_timer = 3 [(O) = {variable_position: true placement_rule_id: "R-ON-DEMAND-NSSAI-INFORMATION-TRAILER"}];
 
   reserved 4 to 23;
 }
@@ -5977,7 +5974,7 @@ message LpWuspsAssistanceInformation {
     value_layout_rule_id: "R-LP-WUSPS-ASSISTANCE-INFORMATION-LAYOUT"
     notes: "The value part is zero or one octet. Figure 9.11.3.111.1 marks octet 3 (the LP-WUSPS assistance information type parameter) as optional, and the clause minimum total length of 2 octets corresponds to an empty value part; the message occurrences allow total lengths 2 to 3 octets (value 0..1). The parameter octet carries a 3-bit type of information in bits 8..6 and a 5-bit value in bits 5..1 whose interpretation is selected by the type (figures 9.11.3.111.2 and 9.11.3.111.3)."
   };
-  optional LpWuspsAssistanceInformationType assistance_information_type = 1 [(O) = {}];
+  LpWuspsAssistanceInformationType assistance_information_type = 1 [(O) = {}];
   reserved 2 to 20;
 }
 

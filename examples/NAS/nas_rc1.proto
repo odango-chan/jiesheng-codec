@@ -1,4 +1,4 @@
-syntax = "proto3";
+edition = "2023";
 
 package ca.protocol.nas;
 
@@ -145,42 +145,42 @@ enum NasEnvelopePayloadBoundary {
 
 message NasAlternateIei {
 
-  uint32 iei = 1;
+  uint32 iei = 1 [features.field_presence = IMPLICIT];
 
-  uint32 iei_width_bits = 2;
+  uint32 iei_width_bits = 2 [features.field_presence = IMPLICIT];
 
-  string condition_rule_id = 3;
+  string condition_rule_id = 3 [features.field_presence = IMPLICIT];
 
-  string spec_ref = 4;
+  string spec_ref = 4 [features.field_presence = IMPLICIT];
 }
 
 message NasLengthWidthCase {
 
-  string discriminator_field = 1;
+  string discriminator_field = 1 [features.field_presence = IMPLICIT];
 
-  uint32 when_value = 2;
+  uint32 when_value = 2 [features.field_presence = IMPLICIT];
 
-  NasLengthIndicator width = 3;
+  NasLengthIndicator width = 3 [features.field_presence = IMPLICIT];
 
-  NasMessageDirection direction = 4;
+  NasMessageDirection direction = 4 [features.field_presence = IMPLICIT];
 }
 
 message NasLengthWidthRule {
 
-  NasLengthIndicator default_width = 1;
+  NasLengthIndicator default_width = 1 [features.field_presence = IMPLICIT];
   repeated NasLengthWidthCase cases = 2;
 }
 
 message NasAlternateIeiRule {
 
-  uint32 primary_iei = 1;
+  uint32 primary_iei = 1 [features.field_presence = IMPLICIT];
 
-  uint32 alternate_iei = 2;
-  uint32 iei_width_bits = 3;
+  uint32 alternate_iei = 2 [features.field_presence = IMPLICIT];
+  uint32 iei_width_bits = 3 [features.field_presence = IMPLICIT];
 
-  uint32 message_type_code = 4;
+  uint32 message_type_code = 4 [features.field_presence = IMPLICIT];
 
-  string message_name = 5;
+  string message_name = 5 [features.field_presence = IMPLICIT];
 }
 
 enum NasConditionScope {
@@ -232,15 +232,15 @@ enum NasConditionOperator {
 }
 
 message NasFieldReference {
-  string message = 1;
-  string field = 2;
+  string message = 1 [features.field_presence = IMPLICIT];
+  string field = 2 [features.field_presence = IMPLICIT];
 }
 
 message NasConditionOperand {
-  NasConditionOperandKind kind = 1;
-  NasConditionOperator operator = 2;
+  NasConditionOperandKind kind = 1 [features.field_presence = IMPLICIT];
+  NasConditionOperator operator = 2 [features.field_presence = IMPLICIT];
 
-  string context_key = 3;
+  string context_key = 3 [features.field_presence = IMPLICIT];
 
   NasFieldReference field = 4;
 
@@ -271,11 +271,11 @@ message NasConditionAnyOf {
 message NasConditionBinding {
   NasFieldReference field = 1;
   NasConditionExpression expression = 2;
-  NasConditionScope scope = 3;
+  NasConditionScope scope = 3 [features.field_presence = IMPLICIT];
 
-  optional string note = 4;
+  string note = 4;
 
-  NasConditionPresenceRelation presence_relation = 5;
+  NasConditionPresenceRelation presence_relation = 5 [features.field_presence = IMPLICIT];
 }
 
 message NasEnvelopeSelectorTerm {
@@ -285,20 +285,20 @@ message NasEnvelopeSelectorTerm {
 }
 
 message NasEnvelopeMetadata {
-  NasEnvelopeRole role = 1;
+  NasEnvelopeRole role = 1 [features.field_presence = IMPLICIT];
   repeated NasEnvelopeSelectorTerm selector = 2;
 
   NasFieldReference opaque_payload = 3;
-  NasEnvelopePayloadBoundary opaque_payload_boundary = 4;
-  optional uint32 opaque_payload_min_octets = 5;
-  optional uint32 opaque_payload_max_octets = 6;
-  optional string notes = 7;
+  NasEnvelopePayloadBoundary opaque_payload_boundary = 4 [features.field_presence = IMPLICIT];
+  uint32 opaque_payload_min_octets = 5;
+  uint32 opaque_payload_max_octets = 6;
+  string notes = 7;
 }
 
 message NasConditionRule {
   repeated NasConditionBinding bindings = 1;
 
-  optional string context_description = 2;
+  string context_description = 2;
 }
 
 enum NasLayoutStepKind {
@@ -335,35 +335,35 @@ enum NasLayoutTermination {
 
 message NasLayoutStep {
 
-  string id = 1;
-  NasLayoutStepKind kind = 2;
-  string field = 3;
+  string id = 1 [features.field_presence = IMPLICIT];
+  NasLayoutStepKind kind = 2 [features.field_presence = IMPLICIT];
+  string field = 3 [features.field_presence = IMPLICIT];
 
-  uint32 octets = 4;
+  uint32 octets = 4 [features.field_presence = IMPLICIT];
 
-  NasLengthIndicator length_width = 5;
-  string length_derivation_rule_id = 6;
-  string element_layout_rule_id = 7;
-  string count_rule_id = 8;
+  NasLengthIndicator length_width = 5 [features.field_presence = IMPLICIT];
+  string length_derivation_rule_id = 6 [features.field_presence = IMPLICIT];
+  string element_layout_rule_id = 7 [features.field_presence = IMPLICIT];
+  string count_rule_id = 8 [features.field_presence = IMPLICIT];
 
-  string condition_rule_id = 9;
+  string condition_rule_id = 9 [features.field_presence = IMPLICIT];
   repeated NasLayoutStep steps = 10;
-  NasLayoutTermination termination = 11;
+  NasLayoutTermination termination = 11 [features.field_presence = IMPLICIT];
   repeated uint32 terminator_values = 12;
-  uint32 terminator_width_octets = 13;
+  uint32 terminator_width_octets = 13 [features.field_presence = IMPLICIT];
 
-  optional string length_from_field = 15;
+  string length_from_field = 15;
 
-  optional bool shares_discriminator_octet = 16;
+  bool shares_discriminator_octet = 16;
 
-  optional string delegation_rule_id = 17;
+  string delegation_rule_id = 17;
 
-  optional string notes = 14;
+  string notes = 14;
 }
 
 message NasElementLayoutRule {
 
-  string element_message = 1;
+  string element_message = 1 [features.field_presence = IMPLICIT];
   repeated NasLayoutStep steps = 2;
 }
 
@@ -377,18 +377,18 @@ enum NasPlacementKind {
 
 message NasPlacementSegment {
 
-  uint32 segment = 1;
+  uint32 segment = 1 [features.field_presence = IMPLICIT];
 
   repeated NasFieldReference fields = 2;
 
-  bool shares_octet_with_previous = 3;
-  optional string notes = 4;
+  bool shares_octet_with_previous = 3 [features.field_presence = IMPLICIT];
+  string notes = 4;
 }
 
 message NasPlacementRule {
-  NasPlacementKind kind = 1;
+  NasPlacementKind kind = 1 [features.field_presence = IMPLICIT];
 
-  string after_block = 2;
+  string after_block = 2 [features.field_presence = IMPLICIT];
   repeated NasPlacementSegment segments = 3;
 }
 
@@ -401,14 +401,14 @@ enum NasCountSource {
 }
 
 message NasCountCase {
-  optional uint32 min_count = 6;
+  uint32 min_count = 6;
 
   repeated int64 when_value = 1;
   repeated string when_enum_value = 2;
-  NasCountSource source = 3;
-  uint32 constant = 4;
+  NasCountSource source = 3 [features.field_presence = IMPLICIT];
+  uint32 constant = 4 [features.field_presence = IMPLICIT];
 
-  optional NasFieldReference list_field = 5;
+  NasFieldReference list_field = 5;
 }
 
 message NasCountRule {
@@ -417,13 +417,13 @@ message NasCountRule {
 
   NasFieldReference list_field = 2;
 
-  NasCountSource default_source = 3;
-  uint32 default_constant = 4;
+  NasCountSource default_source = 3 [features.field_presence = IMPLICIT];
+  uint32 default_constant = 4 [features.field_presence = IMPLICIT];
 
   NasFieldReference discriminator_field = 5;
   repeated NasCountCase cases = 6;
-  uint32 min_count = 7;
-  uint32 max_count = 8;
+  uint32 min_count = 7 [features.field_presence = IMPLICIT];
+  uint32 max_count = 8 [features.field_presence = IMPLICIT];
 }
 
 enum NasLengthMeasure {
@@ -437,26 +437,26 @@ enum NasLengthMeasure {
 }
 
 message NasLengthDerivationCase {
-  string discriminator_field = 1;
+  string discriminator_field = 1 [features.field_presence = IMPLICIT];
   repeated int64 when_value = 2;
   repeated string when_enum_value = 3;
-  NasLengthMeasure measure = 4;
-  uint32 constant_octets = 5;
+  NasLengthMeasure measure = 4 [features.field_presence = IMPLICIT];
+  uint32 constant_octets = 5 [features.field_presence = IMPLICIT];
 }
 
 message NasLengthDerivationRule {
 
   NasFieldReference length_field = 1;
 
-  NasLengthMeasure default_measure = 2;
+  NasLengthMeasure default_measure = 2 [features.field_presence = IMPLICIT];
 
   NasFieldReference measured_field = 3;
 
   NasFieldReference discriminator_field = 4;
   repeated NasLengthDerivationCase cases = 5;
 
-  string length_width_rule_id = 6;
-  bool includes_length_field_itself = 7;
+  string length_width_rule_id = 6 [features.field_presence = IMPLICIT];
+  bool includes_length_field_itself = 7 [features.field_presence = IMPLICIT];
 }
 
 enum NasConsistencyKind {
@@ -473,21 +473,21 @@ message NasSequencePairing {
 
   NasFieldReference list_field = 1;
 
-  string discriminator_field = 2;
+  string discriminator_field = 2 [features.field_presence = IMPLICIT];
   repeated int64 first_values = 3;
   repeated int64 second_values = 4;
 
-  bool one_to_one = 5;
+  bool one_to_one = 5 [features.field_presence = IMPLICIT];
 
-  bool adjacent = 6;
+  bool adjacent = 6 [features.field_presence = IMPLICIT];
 }
 
 message NasConsistencyRule {
-  NasConsistencyKind kind = 1;
+  NasConsistencyKind kind = 1 [features.field_presence = IMPLICIT];
 
   repeated NasFieldReference fields = 2;
-  optional NasSequencePairing sequence_pairing = 3;
-  optional string note = 4;
+  NasSequencePairing sequence_pairing = 3;
+  string note = 4;
 }
 
 enum NasDelegationBoundary {
@@ -506,53 +506,53 @@ enum NasDelegationBoundary {
 
 message NasDelegatedRule {
   repeated uint32 comprehension_required_iei = 11;
-  bool unknown_receive_only = 12;
+  bool unknown_receive_only = 12 [features.field_presence = IMPLICIT];
 
-  string specification = 1;
-  string clause = 2;
-  optional string table = 3;
-  NasDelegationBoundary boundary = 4;
-  uint32 fixed_octets = 5;
+  string specification = 1 [features.field_presence = IMPLICIT];
+  string clause = 2 [features.field_presence = IMPLICIT];
+  string table = 3;
+  NasDelegationBoundary boundary = 4 [features.field_presence = IMPLICIT];
+  uint32 fixed_octets = 5 [features.field_presence = IMPLICIT];
   repeated uint32 variant_octets = 6;
 
-  bool value_domain_delegated = 7;
+  bool value_domain_delegated = 7 [features.field_presence = IMPLICIT];
 
-  bool boundary_known = 8;
+  bool boundary_known = 8 [features.field_presence = IMPLICIT];
 
-  optional string boundary_spec_ref = 9;
-  optional string note = 10;
+  string boundary_spec_ref = 9;
+  string note = 10;
 }
 
 message NasRuleDefinition {
 
-  string id = 1;
-  NasRuleKind kind = 2;
+  string id = 1 [features.field_presence = IMPLICIT];
+  NasRuleKind kind = 2 [features.field_presence = IMPLICIT];
 
-  string spec_ref = 3;
+  string spec_ref = 3 [features.field_presence = IMPLICIT];
 
-  string summary = 4;
+  string summary = 4 [features.field_presence = IMPLICIT];
 
-  optional NasLengthWidthRule length_width = 5;
+  NasLengthWidthRule length_width = 5;
 
-  optional NasAlternateIeiRule alternate_iei = 6;
+  NasAlternateIeiRule alternate_iei = 6;
 
-  optional NasConditionRule condition = 7;
+  NasConditionRule condition = 7;
 
-  optional NasElementLayoutRule element_layout = 8;
+  NasElementLayoutRule element_layout = 8;
 
-  optional NasPlacementRule placement = 9;
+  NasPlacementRule placement = 9;
 
-  optional NasCountRule count = 10;
+  NasCountRule count = 10;
 
-  optional NasLengthDerivationRule length_derivation = 11;
+  NasLengthDerivationRule length_derivation = 11;
 
-  optional NasConsistencyRule consistency = 12;
+  NasConsistencyRule consistency = 12;
 
-  optional NasDelegatedRule delegated = 13;
+  NasDelegatedRule delegated = 13;
 
-  NasRuleReadiness readiness = 14;
+  NasRuleReadiness readiness = 14 [features.field_presence = IMPLICIT];
 
-  optional string readiness_note = 15;
+  string readiness_note = 15;
 }
 
 enum NasSpecConflictTreatment {
@@ -567,202 +567,202 @@ enum NasSpecConflictTreatment {
 
 message NasSpecConflict {
 
-  string id = 1;
+  string id = 1 [features.field_presence = IMPLICIT];
 
-  string clause = 2;
+  string clause = 2 [features.field_presence = IMPLICIT];
 
-  string clause_assertion = 3;
+  string clause_assertion = 3 [features.field_presence = IMPLICIT];
 
-  string table = 4;
+  string table = 4 [features.field_presence = IMPLICIT];
 
-  string table_assertion = 5;
+  string table_assertion = 5 [features.field_presence = IMPLICIT];
 
-  string schema_resolution = 6;
+  string schema_resolution = 6 [features.field_presence = IMPLICIT];
 
-  NasSpecConflictTreatment validator_treatment = 7;
+  NasSpecConflictTreatment validator_treatment = 7 [features.field_presence = IMPLICIT];
 
   repeated string rule_ids = 8;
 }
 
 message Component {
-  optional bool utf8 = 41;
+  bool utf8 = 41;
   // NAS occurrence refinements. Lengths count V only, after list measurement.
-  optional uint32 send_min_octets = 42;
-  optional uint32 send_max_octets = 43;
-  optional uint32 receive_prefix_octets = 44;
-  optional string list_member = 45;
-  optional uint32 send_max_items = 46;
-  optional uint32 receive_keep_items = 47;
+  uint32 send_min_octets = 42;
+  uint32 send_max_octets = 43;
+  uint32 receive_prefix_octets = 44;
+  string list_member = 45;
+  uint32 send_max_items = 46;
+  uint32 receive_keep_items = 47;
 
-  optional uint32 iei = 1;
+  uint32 iei = 1;
 
-  optional uint32 iei_width_bits = 2;
+  uint32 iei_width_bits = 2;
 
-  optional NasIeFormat format = 3;
+  NasIeFormat format = 3;
 
-  optional NasIeCategory category = 4;
+  NasIeCategory category = 4;
 
   reserved 5;
 
-  optional uint32 encoding_order = 6;
+  uint32 encoding_order = 6;
 
-  optional NasLengthIndicator length_indicator = 7;
+  NasLengthIndicator length_indicator = 7;
 
-  optional uint32 value_min_octets = 8;
-  optional uint32 value_max_octets = 9;
+  uint32 value_min_octets = 8;
+  uint32 value_max_octets = 9;
 
-  optional uint32 bit_octet = 10;
-  optional uint32 bit_msb = 11;
-  optional uint32 bit_width = 12;
+  uint32 bit_octet = 10;
+  uint32 bit_msb = 11;
+  uint32 bit_width = 12;
 
-  optional string spec_clause = 13;
-  optional string spec_table = 14;
+  string spec_clause = 13;
+  string spec_table = 14;
 
-  optional string condition_rule_id = 15;
-  optional string condition_spec_ref = 16;
+  string condition_rule_id = 15;
+  string condition_spec_ref = 16;
 
-  optional NasIeRepetition repetition = 17;
+  NasIeRepetition repetition = 17;
 
-  optional string element_layout_rule_id = 18;
+  string element_layout_rule_id = 18;
 
-  optional string count_source_field = 19;
+  string count_source_field = 19;
 
-  optional string value_source = 20;
+  string value_source = 20;
 
-  optional string spec_delegation = 21;
+  string spec_delegation = 21;
 
-  optional uint32 discriminator = 22;
+  uint32 discriminator = 22;
 
-  optional NasDiscriminatorKind discriminator_kind = 23;
+  NasDiscriminatorKind discriminator_kind = 23;
 
-  optional bool variable_position = 24;
+  bool variable_position = 24;
 
-  optional string placement_rule_id = 25;
+  string placement_rule_id = 25;
 
-  optional string notes = 26;
+  string notes = 26;
 
-  optional uint64 value_min = 27;
-  optional uint64 value_max = 28;
+  uint64 value_min = 27;
+  uint64 value_max = 28;
 
-  optional uint32 value_bits = 29;
+  uint32 value_bits = 29;
 
-  optional string length_width_rule_id = 30;
+  string length_width_rule_id = 30;
 
   repeated NasAlternateIei alternate_iei = 31;
 
-  optional NasDiscriminatorSourceKind discriminator_source_kind = 32;
+  NasDiscriminatorSourceKind discriminator_source_kind = 32;
 
-  optional string discriminator_source_field = 33;
+  string discriminator_source_field = 33;
 
-  optional string discriminator_source_message = 34;
+  string discriminator_source_message = 34;
 
-  optional string count_rule_id = 35;
+  string count_rule_id = 35;
 
-  optional string length_derivation_rule_id = 36;
+  string length_derivation_rule_id = 36;
 
-  optional string delegation_rule_id = 37;
+  string delegation_rule_id = 37;
 
-  optional string consistency_rule_id = 38;
+  string consistency_rule_id = 38;
 
-  optional bool decoder_only = 39;
+  bool decoder_only = 39;
 
-  optional NasWireRole wire_role = 40;
+  NasWireRole wire_role = 40;
 }
 
 message NasFixedBitRegion {
 
-  uint32 bit_octet = 1;
+  uint32 bit_octet = 1 [features.field_presence = IMPLICIT];
 
-  uint32 bit_msb = 2;
-  uint32 bit_width = 3;
+  uint32 bit_msb = 2 [features.field_presence = IMPLICIT];
+  uint32 bit_width = 3 [features.field_presence = IMPLICIT];
 
-  uint64 value = 4;
-  optional string spec_ref = 5;
+  uint64 value = 4 [features.field_presence = IMPLICIT];
+  string spec_ref = 5;
 
-  optional string notes = 6;
+  string notes = 6;
 }
 
 message NasMessageWireMetadata {
   repeated NasFixedBitRegion fixed_bit_regions = 1;
 
-  optional uint32 value_octets = 2;
+  uint32 value_octets = 2;
 
-  optional string notes = 3;
+  string notes = 3;
 
-  optional string layout_rule_id = 4;
+  string layout_rule_id = 4;
 }
 
 message NasIeMetadata {
 
-  string name = 1;
+  string name = 1 [features.field_presence = IMPLICIT];
 
-  string specification = 2;
+  string specification = 2 [features.field_presence = IMPLICIT];
 
-  string clause = 3;
+  string clause = 3 [features.field_presence = IMPLICIT];
 
-  optional string table = 4;
+  string table = 4;
 
-  optional uint32 value_min_octets = 5;
-  optional uint32 value_max_octets = 6;
+  uint32 value_min_octets = 5;
+  uint32 value_max_octets = 6;
 
-  NasIeRepetition repetition = 7;
+  NasIeRepetition repetition = 7 [features.field_presence = IMPLICIT];
 
-  optional string definition_source = 8;
+  string definition_source = 8;
 
-  optional string notes = 9;
+  string notes = 9;
 
   repeated NasSpecConflict spec_conflicts = 10;
 
-  optional string value_layout_rule_id = 11;
+  string value_layout_rule_id = 11;
 }
 
 message NasMessageMetadata {
-  string name = 1;
-  string specification = 2;
-  string clause = 3;
-  optional string table = 4;
-  optional uint32 message_type_code = 5;
-  uint32 extended_protocol_discriminator = 6;
-  string direction = 7;
-  string significance = 8;
+  string name = 1 [features.field_presence = IMPLICIT];
+  string specification = 2 [features.field_presence = IMPLICIT];
+  string clause = 3 [features.field_presence = IMPLICIT];
+  string table = 4;
+  uint32 message_type_code = 5;
+  uint32 extended_protocol_discriminator = 6 [features.field_presence = IMPLICIT];
+  string direction = 7 [features.field_presence = IMPLICIT];
+  string significance = 8 [features.field_presence = IMPLICIT];
 
-  uint32 mandatory_ie_count = 9;
-  uint32 optional_ie_count = 10;
-  string schema_version = 11;
+  uint32 mandatory_ie_count = 9 [features.field_presence = IMPLICIT];
+  uint32 optional_ie_count = 10 [features.field_presence = IMPLICIT];
+  string schema_version = 11 [features.field_presence = IMPLICIT];
 
-  string field_number_policy = 12;
-  optional string notes = 13;
+  string field_number_policy = 12 [features.field_presence = IMPLICIT];
+  string notes = 13;
 
-  optional string mandatory_header_presence_policy = 14;
+  string mandatory_header_presence_policy = 14;
 }
 
 message NasFileMetadata {
-  string schema_version = 1;
-  string specification = 2;
-  string schema_identity = 3;
-  string field_number_policy = 4;
-  string iei_mapping_policy = 5;
-  optional string notes = 6;
+  string schema_version = 1 [features.field_presence = IMPLICIT];
+  string specification = 2 [features.field_presence = IMPLICIT];
+  string schema_identity = 3 [features.field_presence = IMPLICIT];
+  string field_number_policy = 4 [features.field_presence = IMPLICIT];
+  string iei_mapping_policy = 5 [features.field_presence = IMPLICIT];
+  string notes = 6;
 
-  uint32 rules_registry_version = 7;
+  uint32 rules_registry_version = 7 [features.field_presence = IMPLICIT];
 
-  string rules_registry_description = 8;
+  string rules_registry_description = 8 [features.field_presence = IMPLICIT];
 
   repeated NasRuleDefinition rules = 9;
 
-  optional string descriptor_identity_policy = 10;
+  string descriptor_identity_policy = 10;
 }
 // Source v8 payloads. Boundary refinements are scoped to the indicated rule.
 message ShapeSize {
-  optional uint32 code = 1;
+  uint32 code = 1;
   oneof length { uint32 fixed = 2; uint32 per_point = 3; }
 }
 message Boundary {
-  string rule = 1;
-  string source = 2;
+  string rule = 1 [features.field_presence = IMPLICIT];
+  string source = 2 [features.field_presence = IMPLICIT];
   repeated ShapeSize rows = 3;
-  optional uint32 min_points = 4;
-  optional uint32 max_points = 5;
+  uint32 min_points = 4;
+  uint32 max_points = 5;
 }
 extend google.protobuf.FileOptions {
   NasFileMetadata MODULE = 53210;
@@ -777,13 +777,13 @@ extend google.protobuf.MessageOptions {
 message Components {
   repeated string present = 1;
   repeated string absent = 2;
-  optional string selector = 3;
-  optional uint32 code = 4;
-  optional string clear = 5;
-  optional string member = 6;
-  optional uint32 min_size = 7;
-  optional uint32 max_size = 8;
-  optional uint32 first_octet = 9;
+  string selector = 3;
+  uint32 code = 4;
+  string clear = 5;
+  string member = 6;
+  uint32 min_size = 7;
+  uint32 max_size = 8;
+  uint32 first_octet = 9;
 }
 extend google.protobuf.FieldOptions {
   repeated Components SEND = 53220;
