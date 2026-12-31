@@ -18,7 +18,9 @@ TV3 = {"R-DELEGATED-" + key: n for key, n in {
 TV1 = {"R-DELEGATED-" + key for key in (
     "IMEISV_REQUEST", "NON3GPP_NW_PROVIDED_POLICIES", "RELEASE_ASSISTANCE_INDICATION")}
 PAIR = "R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING"
-CHANGED = {PAIR, LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT, SHAPE, GAD, ENTRY, *TV1, *TV3}
+DL_INFO = "R-DLNASTRANSPORT-ADDITIONAL-INFORMATION"
+CP_INFO = "R-CPSERVICEREQ-ADDITIONAL-INFORMATION"
+CHANGED = {DL_INFO, CP_INFO, PAIR, LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT, SHAPE, GAD, ENTRY, *TV1, *TV3}
 
 
 def profile_types(src):
@@ -39,7 +41,35 @@ def profile_types(src):
 
 def amend(original, lib):
     rule = lib.NasRuleDefinition.FromString(original.SerializeToString())
-    if rule.id == PAIR:
+    if rule.id in (DL_INFO, CP_INFO):
+        # #28 rows 114/122. O-field transmission constraints never become
+        # receive presence errors. Routing endpoints stay outside the Codec.
+        b, = rule.condition.bindings
+        assert b.scope == lib.NAS_CONDITION_SCOPE_BOTH and b.field.field == "additional_information"
+        b.scope = lib.NAS_CONDITION_SCOPE_ENCODE
+        expr = b.expression
+        if rule.id == DL_INFO:
+            assert list(expr.operand.integer_values) == [3, 7, 11, 12]
+            assert b.presence_relation == lib.NAS_CONDITION_PRESENCE_RELATION_SUFFICIENT_ONLY
+            expr.operand.integer_values.remove(7)
+            rule.summary = ("Send routing for 3, 11 and 12 under the message table. "
+                            "For type 7 the procedure distinguishes AMF and LMF endpoints.")
+        else:
+            assert b.presence_relation == lib.NAS_CONDITION_PRESENCE_RELATION_NECESSARY_ONLY
+            assert list(expr.operand.integer_values) == [7]
+            original = lib.NasConditionExpression()
+            original.CopyFrom(expr)
+            expr.Clear()
+            guard = expr.all_of.operands.add().operand
+            guard.kind = lib.NAS_CONDITION_OPERAND_KIND_FIELD_PRESENCE
+            guard.operator = lib.NAS_CONDITION_OPERATOR_PRESENT
+            guard.field.message = b.field.message
+            guard.field.field = "payload_container_type"
+            expr.all_of.operands.add().CopyFrom(original)
+            rule.summary = ("Restricted send: additional information requires an effective type 7. "
+                            "Never read a missing optional selector or import the small-data field.")
+        rule.condition.context_description = rule.summary
+    elif rule.id == PAIR:
         pair = rule.consistency.sequence_pairing
         assert list(pair.first_values) == [0x40] and list(pair.second_values) == [0x70]
         assert pair.one_to_one and pair.adjacent
@@ -167,4 +197,4 @@ def verify(source, result, lib):
             assert before.id in CHANGED and after == amend(before, lib), before.id
             changes.add(before.id)
     assert changes == CHANGED
-    print("NAS profile: 814 unchanged payloads, 16 structured corrections and 3 summaries:", sorted(changes))
+    print("NAS profile: 812 unchanged payloads, 18 structured corrections and 3 summaries:", sorted(changes))

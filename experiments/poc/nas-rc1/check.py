@@ -254,8 +254,8 @@ def closed(files, lib, canonical):
     check_prefixes(catalog, lib)
     refs, layouts = [], []
     reference_targets(reg, refs, layouts)
-    # The SUCI receive arm repeats both its absolute target and the ancestor read.
-    assert (len(index),len(refs),len(layouts)) == (489,777,205), (len(index),len(refs),len(layouts))
+    # SUCI adds a target and an ancestor read. The CP guard adds one absolute presence test.
+    assert (len(index),len(refs),len(layouts)) == (489,778,205), (len(index),len(refs),len(layouts))
     assert refs.count('ca.protocol.nas.v1.SuciIdentity.suci_imsi') >= 2
     assert set(refs) <= targets and set(layouts) <= owners.keys()
     assert len(owners) == 461 and len(targets) == 1930

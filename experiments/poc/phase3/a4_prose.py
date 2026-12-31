@@ -32,6 +32,12 @@ OPEN = """
 
 def open_lengths(a):
     rows = [r for r in a.prior("schema-fields-v8.csv") if r["table_check"] == "OPEN_MAX"]
+    groups = Counter()
+    for r in rows:
+        v = a.fact(*r["field_path"].split("."))
+        groups[a.rules[v.condition_rule_id].readiness if v.condition_rule_id else None] += 1
+    assert groups == {None: 14, a.rc.NAS_RULE_READINESS_SEMANTIC_ONLY: 30,
+                      a.rc.NAS_RULE_READINESS_EXECUTABLE: 3}
     expected = {}
     for line in OPEN.strip().splitlines():
         clause, name, count, width, lo, hi = line.split()
@@ -198,7 +204,54 @@ def conflicts(a):
     print("A4 conflicts: 2672/2673, 16/17, delay 3/5, DL 74/46/75, three parent truncations")
 
 
+def routing(a):
+    # #28 presence rows 109/114/122, only the three executable open-length uses.
+    rc = a.rc
+    cases = 0
+    for owner, required in (("UlNasTransport", {3, 12}), ("DlNasTransport", {3, 11, 12}),
+                            ("ControlPlaneServiceRequest", set())):
+        use = a.fact(owner, "additional_information")
+        assert (use.presence, use.iei) == (2, 36)
+        b, = a.rules[use.condition_rule_id].condition.bindings
+        assert b.field.message == "ca.protocol.nas.v1."+owner
+        assert b.scope == rc.NAS_CONDITION_SCOPE_ENCODE
+        cp = owner == "ControlPlaneServiceRequest"
+        if cp:
+            assert a.fact(owner, "payload_container_type").presence == 2
+            guard, test = b.expression.all_of.operands
+            assert guard.operand.kind == rc.NAS_CONDITION_OPERAND_KIND_FIELD_PRESENCE
+            assert guard.operand.operator == rc.NAS_CONDITION_OPERATOR_PRESENT
+            assert guard.operand.field.message == b.field.message
+            assert guard.operand.field.field == "payload_container_type"
+            op = test.operand
+            assert op.operator == rc.NAS_CONDITION_OPERATOR_EQUALS
+            assert b.presence_relation == rc.NAS_CONDITION_PRESENCE_RELATION_NECESSARY_ONLY
+        else:
+            op = b.expression.operand
+            assert op.operator == rc.NAS_CONDITION_OPERATOR_IN
+            assert b.presence_relation == rc.NAS_CONDITION_PRESENCE_RELATION_SUFFICIENT_ONLY
+        assert op.field.message == "ca.protocol.nas.v1.PayloadContainerType"
+        assert op.field.field == "payload_container_type_value"
+        assert a.fact("PayloadContainerType", op.field.field).bit_width == 4
+        for key in list(range(16))+([None] if cp else []):
+            # Project the independent send relation only. Other guards and
+            # reserved codepoints may still exclude a case.
+            hit = key is not None and key in op.integer_values
+            for present in (False, True):
+                actual = (not present or hit) if cp else (not hit or present)
+                want = (not present or key == 7) if cp else (key not in required or present)
+                assert actual == want
+                cases += 1
+    # Two identical wire selectors with different procedure obligations.
+    # §5.4.5.3.2 k, note 3. The common check must accept both shapes.
+    assert cases == 98
+    assert {(endpoint, present) for endpoint in ("AMF", "LMF") for present in (False, True)
+            if present == (endpoint == "LMF")} == {("AMF", False), ("LMF", True)}
+    print("A4 routing: 14 unbound, 30 semantic, 3 executable sites, 98 send projections, no O-field RX guard")
+
+
 def run(a):
     open_lengths(a)
     selected(a)
+    routing(a)
     conflicts(a)
