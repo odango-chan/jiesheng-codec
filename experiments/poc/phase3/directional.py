@@ -1,6 +1,5 @@
 """RC1 directional evidence. Keep structural and dynamic claims separate."""
-from collections import Counter, defaultdict
-from hashlib import sha256
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -63,8 +62,7 @@ def guard_paths(a, report, types, fields, facts, locate, expressions):
 
 def dispositions(a, nas, records, locate, facts, expressions):
     counts = Counter()
-    cases = Counter()
-    def proof(row):
+    def classify_guard(row):
         rid, idx, node, direction, site, source, order, guards = row
         if not nas:
             b = a.rules[rid].condition.bindings[idx]
@@ -112,7 +110,7 @@ def dispositions(a, nas, records, locate, facts, expressions):
         assert source.rsplit(".",1)[0] == site.rsplit(".",1)[0]+"."+first.operand.field.field
         return "presence_first"
     for r in records:
-        label = proof(r)
+        label = classify_guard(r)
         counts[label] += 1
         r.append(label)
     if not nas:
@@ -125,14 +123,126 @@ def dispositions(a, nas, records, locate, facts, expressions):
     return counts
 
 
+def availability(a, nas, plan):
+    """Exercise guarded loads with exact occurrence keys and poisoned alternatives."""
+    from prefix_review import arguments, get_fields
+    args = arguments(plan)
+    rules = dict(plan["auxiliary"]["rules"])
+    stats = Counter()
+    def binding(rid, idx):
+        cond = get_fields(get_fields(rules[rid])["condition"])
+        return get_fields(cond["bindings"][idx])
+    def operand(expr):
+        return get_fields(get_fields(expr)["operand"])
+    def probe(source, active, env):
+        if not active:
+            return "SKIP"
+        if source not in env:
+            return "UNAVAILABLE"
+        return ("READ", env[source])
+
+    for row in plan["auxiliary"]["guards"]:
+        rid, idx, node, direction, site, source, order, edges, label = row
+        if not nas:
+            x = operand(binding(rid,idx)["expression"])
+            assert get_fields(x["field"])["field"] == "message_id"
+            wanted, = x["integer_values"]
+            for mid in (1,2):
+                use = probe(source,mid == wanted,{source:mid})
+                assert (use != "SKIP") == (a.directories[225 if "Ul" in site else 226][
+                    args[site]["iei"]][0] == mid)
+                stats["message_id"] += 1
+            continue
+        if order != "guarded" and rid != "R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT":
+            continue
+        if label == "identity":
+            key = "FiveGsMobileIdentity.supi_format"
+            r = args[key]["condition_rule_id"]
+            b, = [item for item in a.rules[r].condition.bindings if item.field.field == "supi_format"]
+            assert b.expression.operand.field.field == "type_of_identity"
+            code, = [a.enums[a.field("FiveGsMobileIdentity","type_of_identity").type_name.split(".")[-1]][n] for n in b.expression.operand.enum_values]
+            assert code == 1
+            choices = [(i == code, i == 1) for i in range(8)]
+        elif label in ("update","ack_excluded"):
+            m = site.split(".")[0]
+            cap = args[m+".sor_transparent_container"]["value_max_octets"]
+            need = 1+sum(args["SorUpdateData."+f]["bit_width"] for f in ("sor_mac_iausf","counter_sor"))//8
+            assert need == 19
+            choices = [(bit == 0 and cap >= need, not bit and m == "RegistrationAccept")
+                       for bit in (0,1)]
+        elif label == "presence_first":
+            test = get_fields(get_fields(binding(rid,idx)["expression"])["all_of"])
+            first = operand(test["operands"][0])
+            assert first["operator"] == a.v8.NAS_CONDITION_OPERATOR_PRESENT
+            assert get_fields(first["field"])["field"] == source.split(".")[-2]
+            choices = [(status == "keep", status == "keep") for status in ("absent","skip","keep")]
+        elif label == "selected_block":
+            # A validated address/validity prefix is an explicit premise.
+            choices = [(addr in (0,1,2) and rem > 0, addr != 15 and bool(rem))
+                       for addr in (0,1,2,15) for rem in (0,1)]
+        else:
+            assert rid == "R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT"
+            op = operand(binding(rid,idx)["expression"])
+            for value in (None,"ignored","pending",0,13,14,1,10,15):
+                active = isinstance(value,int) and value not in (0,13,14)
+                if not active:
+                    assert probe(source,False,{}) == "SKIP"
+                    stats["hold_or_exclude"] += 1
+                    continue
+                # Complement is defined only after domain and retention checks.
+                match = value in op["integer_values"]
+                if op["operator"] == a.v8.NAS_CONDITION_OPERATOR_NOT_IN:
+                    match = not match
+                else:
+                    assert op["operator"] == a.v8.NAS_CONDITION_OPERATOR_EQUALS
+                want = {10:"event_notification",15:"multiple_payloads"}.get(value,"payload_content")
+                assert match == site.endswith("."+want)
+                stats["payload_branch"] += 1
+            choices = [(False,False),(True,True)]
+        for active, permitted in choices:
+            env = {"other."+source: 255}
+            result = probe(source,active,env)
+            assert result == ("UNAVAILABLE" if permitted else "SKIP")
+            stats[result] += 1
+            env[source] = 0
+            assert probe(source,active,env) == (("READ",0) if permitted else "SKIP")
+            stats["explicit_zero" if permitted else "inactive"] += 1
+
+    if nas:
+        # Preserve the two historical proposals as counterexamples, never
+        # infer a new accepted domain from an independently known end.
+        for rid, expected, absent in [
+                ("R-IPHC-ADDITIONAL-PARAMETERS","additional_context_parameters_type",
+                 ["additional_context_parameters_container"]),
+                ("R-ECS-OPTIONAL-INFORMATION-PRESENCE","information_indicators",
+                 ["ecs_authentication_methods","ecs_supported_plmns_information_list"])]:
+            row = binding(rid,0)
+            assert get_fields(row["field"])["field"] == expected
+            assert row["presence_relation"] == a.v8.NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
+            expr = get_fields(row["expression"])
+            if "all_of" in expr:
+                inner = get_fields(get_fields(expr["all_of"])["operands"][0])
+                tests = [operand(e) for e in get_fields(inner["any_of"])["operands"]]
+            else:
+                tests = [get_fields(expr["operand"])]
+            assert all(x["operator"] == a.v8.NAS_CONDITION_OPERATOR_PRESENT for x in tests)
+            assert [get_fields(x["field"])["field"] for x in tests] == absent
+            # Present block and no leaf violates the actual equivalence.
+            assert not any(get_fields(x["field"])["field"] in {expected} for x in tests)
+            stats["excluded_masks"] += 1
+    print("Access probes",dict(stats),flush=True)
+    return stats
+
+
 def run(a, nas, report, types, fields, facts, locate, expressions):
     records = guard_paths(a, report, types, fields, facts, locate, expressions)
     decisions = dispositions(a, nas, records, locate, facts, expressions)
     import declaration_image
     source, plan = declaration_image.image(a, nas, types, facts, report, records)
     import prefix_review
+    access = availability(a, nas, plan)
     costs = prefix_review.paths(source, plan, report)
     composite = prefix_review.recovery(a, plan, a.container_oracle) if nas else {}
     if "PLAN_EVIDENCE" in os.environ:
         dest = Path(os.environ["PLAN_EVIDENCE"])
-        (dest/"directional.json").write_text(json.dumps(dict(guards=records, classes=decisions, paths=costs, composite=composite))+"\n", encoding="utf-8")
+        (dest/"directional.json").write_text(json.dumps(dict(guards=records, classes=decisions, access=access, paths=costs, composite=composite))+"\n", encoding="utf-8")
