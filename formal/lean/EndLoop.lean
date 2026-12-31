@@ -154,7 +154,7 @@ theorem sound (lim : Vector) (r : Plan) (site : Site V A) (k i : Nat) :
    the final stop. In particular, no residual can fill a missing item. -/
 def Finished (lim : Vector) (r : Plan) (site : Site V A) (k i : Nat)
     (s t : Cursor V A) (xs : List Dynamic.Event) : Prop :=
-  ∃ (u : Cursor V A) (ws : List Nat) (items : List (Item V)) (front tail : List Dynamic.Event),
+  ∃ (u : Cursor V A) (ws : List Nat) (items : List (Occurrences.Item V)) (front tail : List Dynamic.Event),
     ws.length ≤ k ∧ (∀ w ∈ ws, r.minimum ≤ w) ∧
     u.pos = s.pos + ws.sum ∧ u.cap = s.cap ∧ u.staged.records = s.staged.records ∧
     u.cap - u.pos < r.minimum ∧ u.pos ≤ u.cap ∧
@@ -198,7 +198,8 @@ theorem history (lim : Vector) (r : Plan) (site : Site V A) (k i : Nat)
           by rw [List.sum_cons]; omega,cap.trans eq,recs.trans records,last,fitU,
           by rw [List.length_cons]; omega,?_,stop,rfl⟩
         rw [stage,pos] at hist
-        exact .step trans (by omega) hist
+        have width : x.item.stop = s.pos + (v.pos - s.pos) := by omega
+        exact .step trans width hist
       · contradiction
 
 theorem complete (lim : Vector) (r : Plan) (site : Site V A) (k : Nat)

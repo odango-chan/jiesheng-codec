@@ -9,13 +9,13 @@ open Operands
    successful arithmetic or a particular dynamic short circuit. -/
 def infer (op : Nat) (xs : List Domain) : Option Domain :=
   match op,xs with
-  | 0,[a,b] => if a = b then some .b else none
-  | 1,[a,b] => if a = b ∧ a ≠ .b then some .b else none
+  | 0,[a,rhs] => if a = rhs then some .b else none
+  | 1,[a,rhs] => if a = rhs ∧ a ≠ .b then some .b else none
   | 2,[.b,.b] | 3,[.b,.b] | 4,[.b] => some .b
-  | 5,[a,b] | 6,[a,b] | 7,[a,b] | 8,[a,b] =>
-    if a = b ∧ a ≠ .b then some a else none
+  | 5,[a,rhs] | 6,[a,rhs] | 7,[a,rhs] | 8,[a,rhs] =>
+    if a = rhs ∧ a ≠ .b then some a else none
   | 9,[.u,.u] => some .u
-  | 10,[.b,a,b] => if a = b then some a else none
+  | 10,[.b,a,rhs] => if a = rhs then some a else none
   | _,_ => none
 
 inductive Signature : Nat → List Domain → Domain → Prop
@@ -59,8 +59,8 @@ theorem sound {op : Nat} {xs : List Domain} {t : Domain}
     | (rename_i he; cases h; obtain ⟨rfl,ok⟩ := he; exact .lt _ ok)
     | (rename_i he; cases h; obtain ⟨rfl,ok⟩ := he; exact .integer _ _ (by decide) ok)
 
-theorem unique {op : Nat} {xs : List Domain} {a b : Domain}
-    (ha : Signature op xs a) (hb : Signature op xs b) : a = b :=
+theorem unique {op : Nat} {xs : List Domain} {a rhs : Domain}
+    (ha : Signature op xs a) (hb : Signature op xs rhs) : a = rhs :=
   Option.some.inj ((complete ha).symm.trans (complete hb))
 
 theorem operator_controls :

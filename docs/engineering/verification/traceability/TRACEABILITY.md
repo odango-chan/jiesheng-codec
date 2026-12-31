@@ -35,9 +35,9 @@
 - R3 · A3-COMMON-006, A3-COMMON-008, A5-COMMON-006, A6-COMMON-005, A6-COMMON-007. Check cross-item windows, bounded handoff and failure at both owners. / 核验跨项窗口、受界移交及两类所有者的失败路径。
 
 <a id="lean-phase-one"></a>
-## Language V1 · Phase 1 evidence
+## Language V1 · A2 and A3 evidence
 
-**ACTIVE · 22 parent claims OPEN.** Phase 1 covers six of them. [#55](https://github.com/odango-chan/jiesheng-codec/issues/55) authorizes formal work at [32435381](https://github.com/odango-chan/jiesheng-codec/commit/324353811ead75630206fa61f230cd9049f1f6ea). See the [start rule](../formal-verification.md#proof-start), [language](../../language/language-design.md), [composition](../../architecture/grammar-coverage.md#composition) and [Semantic Contracts](../../language/semantic-contracts.md) §§1 and 4.2–4.4. [First successful replay](https://github.com/odango-chan/jiesheng-codec/actions/runs/52944827913) at [90eeb3b5](https://github.com/odango-chan/jiesheng-codec/commit/90eeb3b5dee5bd17ccd9fd991ed102d3f79c9e30) checked 16 reused and 30 new named results. The controls include finite examples. Check [#56](https://github.com/odango-chan/jiesheng-codec/pull/56) for subsequent head evidence. Each entry below narrows an existing row. None changes the claim count or transfers historical proof status.
+**ACTIVE · 22 parent claims PARTIAL.** No parent has passed full review. The [current entry points](#lean-entry-points) supersede earlier progress descriptions below. The first six snapshots record the original Phase 1 scope. [#55](https://github.com/odango-chan/jiesheng-codec/issues/55) authorizes formal work at [32435381](https://github.com/odango-chan/jiesheng-codec/commit/324353811ead75630206fa61f230cd9049f1f6ea). See the [start rule](../formal-verification.md#proof-start), [language](../../language/language-design.md), [composition](../../architecture/grammar-coverage.md#composition) and [Semantic Contracts](../../language/semantic-contracts.md) §§1 and 4.2–4.4. [First successful replay](https://github.com/odango-chan/jiesheng-codec/actions/runs/52944827913) at [90eeb3b5](https://github.com/odango-chan/jiesheng-codec/commit/90eeb3b5dee5bd17ccd9fd991ed102d3f79c9e30) checked 16 reused and 30 new named results. The controls include finite examples. Check [#56](https://github.com/odango-chan/jiesheng-codec/pull/56) for subsequent head evidence. Each entry records a subresult of an existing row. None changes the claim count or transfers historical proof status.
 
 - **A2-COMMON-001** · [Declarations](../../../../formal/lean/Declarations.lean) · `interpretation_exact`, `interpretation_unique`, `duplicate_rejected`, `explicit_defaults`, `constraint_intersection`. For one option identity at a fixed type, distinguish no rule from a default, reject two assignments and characterize intersection membership. The option grouping, legal types, full combination rules and import closure remain open.
 - **A2-COMMON-003** · [Declarations](../../../../formal/lean/Declarations.lean) · `explicit_ancestor`, `above_root`, `local_missing`, `local_duplicate`, `unique_step`, `path_sound`, `path_complete`, `path_unique`. Given interned names, exact lexical stack, singular edges and readiness, paths resolve uniquely exactly when the step relation derives a result. Still derive the environment, guards, source locations and dependency acyclicity.
@@ -198,32 +198,34 @@
 
 **A3-COMMON-001/008/009 and A2-COMMON-001/003 (PARTIAL).** [Messages](../../../../formal/lean/Messages.lean) discharges the primitive contract with independent read-bit and write-cut specifications under the charged access rule. It derives Exact root success for trees over these transfers, ordered pairs, positive-unit windows, an acquired Boolean choice and direct counts. This fragment has no delegate edge. Failure publishes no tentative buffer. [EndLoop](../../../../formal/lean/EndLoop.lean) lifts physical progress through a paid exhaustion controller and a possible terminal tail. [OperatorTypes](../../../../formal/lean/OperatorTypes.lean) checks arity and input domains for static expression operators. Run 52977334718 required simplifying dependent charge-test conditions together.
 
+**A2-COMMON-001/003 and A3-COMMON-008/009/012 (PARTIAL).** [Expressions](../../../../formal/lean/Expressions.lean) checks ordinary expression trees for typed operands and prior producer events. [WireCycles](../../../../formal/lean/WireCycles.lean) connects byte content, attempt counts and physical coverage across Dynamic calls. Receivers.failed_count preserves the charged prefix and absolute physical indices. Run 52977526806 identified an unqualified occurrence type, missing width witness and variable shadowing an operator domain constructor. The named terms and all assertions remain checked.
+
 ### Lean entry points
 
 One navigation anchor per parent. Each anchor is a subresult. The [original rows](#assurance-map) still control dependencies, attached cases and scope. The #28 and M–U1 table contributes 157 keys and 180 A2/A3 assignments. These counts exclude the other source indexes and measure routing only. A partial result keeps its parent open until full review.
 
-- `A2-COMMON-001` · PARTIAL · `OptionGroups.meaning_exact`
+- `A2-COMMON-001` · PARTIAL · `OptionTrees.certified`
 - `A2-COMMON-002` · PARTIAL · `Spellings.explicit_witness`
-- `A2-COMMON-003` · PARTIAL · `Lexical.lookup_exact`
+- `A2-COMMON-003` · PARTIAL · `TextLookup.read_exact`
 - `A2-COMMON-004` · PARTIAL · `Expansion.program_exact`
-- `A3-COMMON-001` · PARTIAL · `Root.root_safe`
+- `A3-COMMON-001` · PARTIAL · `Messages.root`
 - `A3-COMMON-002` · PARTIAL · `Scalars.coverage`
-- `A3-COMMON-003` · PARTIAL · `Masks.ownership`
+- `A3-COMMON-003` · PARTIAL · `GroupMask.owners`
 - `A3-COMMON-004` · PARTIAL · `Sequences.scope_ok`
-- `A3-COMMON-005` · PARTIAL · `Forward.singleton`
-- `A3-COMMON-006` · PARTIAL · `Scheduled.commit_requires_assertions`
+- `A3-COMMON-005` · PARTIAL · `ObjectRows.payload_after_choice`
+- `A3-COMMON-006` · PARTIAL · `Dynamic.paid_frame_iff`
 - `A3-COMMON-007` · PARTIAL · `Project.no_child`
-- `A3-COMMON-008` · PARTIAL · `Counted.walk_exact`
-- `A3-COMMON-009` · PARTIAL · `Projection.original_index`
-- `A3-COMMON-010` · PARTIAL · `Delegate.success_iff`
-- `A3-COMMON-011` · PARTIAL · `Sequences.rollback`
-- `A3-COMMON-012` · PARTIAL · `Prefixes.denied_iff`
-- `A3-COMMON-013` · PARTIAL · `RoundTrip.product_ok`
-- `A3-COMMON-014` · PARTIAL · `Causal.schedule_progress`
-- `A3-COMMON-015` · PARTIAL · `Extents.witnessed_maximum`
-- `A3-COMMON-016` · PARTIAL · `Inverse.index_exact`
+- `A3-COMMON-008` · PARTIAL · `Receivers.counted`
+- `A3-COMMON-009` · PARTIAL · `Receivers.transition_iff`
+- `A3-COMMON-010` · PARTIAL · `Handoff.send_frame`
+- `A3-COMMON-011` · PARTIAL · `Transaction.abort`
+- `A3-COMMON-012` · PARTIAL · `Funding.first_refusal`
+- `A3-COMMON-013` · PARTIAL · `Adjacent.join_correct`
+- `A3-COMMON-014` · PARTIAL · `Publication.ordered_exact`
+- `A3-COMMON-015` · PARTIAL · `Extents.joined_exact`
+- `A3-COMMON-016` · PARTIAL · `ObjectRows.same_row`
 - `A3-COMMON-017` · PARTIAL · `Matches.scan_exact`
-- `A3-COMMON-018` · PARTIAL · `Separation.c10`
+- `A3-COMMON-018` · PARTIAL · `BasisCases.restricted`
 
 **Evidence updates.** Use the head and run links on [#55](https://github.com/odango-chan/jiesheng-codec/issues/55) and [#56](https://github.com/odango-chan/jiesheng-codec/pull/56) for additions after the initial replay. At the next paired LaTeX revision cite the same revision, hypotheses, counterexamples, residuals and review status in both editions. Preserve the #38 baseline.
 

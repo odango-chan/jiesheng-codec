@@ -53,6 +53,19 @@ theorem listed (f reason id : Nat) (rows : List (Nat × Nat × Nat))
       simp
     · exact List.mem_cons_of_mem _ (ih hit)
 
+/- Even a mislabelled precharge refusal, missing frame, truncation,
+   bad endpoint or invariant fault is never caught. Child codes use a
+   scoped syntax origin and still need the explicit site table. -/
+def permission (policy : Policy) (f reason : Nat) : Error → Option Nat
+  | .child _ _ => lookup f reason policy.localRules
+  | _ => none
+
+theorem syntax_only (policy : Policy) (f reason rule : Nat) (d : Error)
+    (ok : permission policy f reason d = some rule) :
+    (∃ p code, d = .child p code) ∧ (f,reason,rule) ∈ policy.localRules := by
+  cases d <;> simp [permission] at ok
+  exact ⟨⟨_,_,rfl⟩,listed _ _ _ _ ok⟩
+
 variable {V A X Y D : Type}
 
 def classify (policy : Policy) (p : Nat) (h : Header) (xs : List (Item V)) : Route :=
@@ -153,7 +166,7 @@ def afterBody (site : Site V A) (i p f : Nat) (h : Header) (a : A) :
     else .reject (.trailing q)
   | .error (.terminal d) => .reject d
   | .error (.localSyntax reason d) =>
-    match lookup f reason site.policy.localRules with
+    match permission site.policy f reason d with
     | none => .reject d
     | some rule =>
       if p < h.stop then skip site i p h (some f) rule reason a else .reject d
@@ -206,14 +219,14 @@ theorem local_recovery (site : Site V A) (i p f : Nat) (h : Header) (a : A) (d :
       r.item = ⟨some f,h.key,p,h.stop,.skip rule reason⟩ ∧ r.facts = a ∧
       (Funding.reference (dispatch site i p h a (.select f))).1 =
         (Funding.reference (site.body i f h a)).1 ++ [site.evidence i r.item] := by
-  cases hit : lookup f reason site.policy.localRules with
+  cases hit : permission site.policy f reason d with
   | none => simp [dispatch,follow_ref,bad,afterBody,hit,Funding.reference] at recover
   | some rule =>
     by_cases pos : p < h.stop
     · have eq : (⟨⟨some f,h.key,p,h.stop,.skip rule reason⟩,a⟩ : Receipt V A) = r := by
         simpa [dispatch,follow_ref,bad,afterBody,hit,pos,skip,record,Funding.reference] using recover
       subst r
-      refine ⟨rule,listed _ _ _ _ hit,pos,rfl,rfl,?_⟩
+      refine ⟨rule,(syntax_only _ _ _ _ _ hit).2,pos,rfl,rfl,?_⟩
       simp [dispatch,follow_ref,bad,afterBody,hit,pos,skip,record,Funding.reference]
     · simp [dispatch,follow_ref,bad,afterBody,hit,pos,Funding.reference] at recover
 
@@ -309,7 +322,7 @@ inductive Effect (site : Site V A) (i p : Nat) (h : Header) (a : A) :
       Effect site i p h a (.select f) ⟨⟨some f,h.key,p,h.stop,.keep v⟩,b⟩
   | recover {f reason d rule} :
       (Funding.reference (site.body i f h a)).2 = .error (.localSyntax reason d) →
-      lookup f reason site.policy.localRules = some rule → p < h.stop →
+      permission site.policy f reason d = some rule → p < h.stop →
       Effect site i p h a (.select f) ⟨⟨some f,h.key,p,h.stop,.skip rule reason⟩,a⟩
 
 theorem effect_iff (site : Site V A) (i p : Nat) (h : Header) (a : A)
@@ -342,7 +355,7 @@ theorem effect_iff (site : Site V A) (i p : Nat) (h : Header) (a : A)
           rw [terminal _ _ _ _ _ _ _ result] at ok
           contradiction
         | localSyntax reason d =>
-          cases hit : lookup f reason site.policy.localRules with
+          cases hit : permission site.policy f reason d with
           | none => simp [dispatch,follow_ref,result,afterBody,hit,Funding.reference] at ok
           | some rule =>
             by_cases hp : p < h.stop
@@ -476,5 +489,99 @@ theorem abort_count (lim : Vector) (site : Site V A) (suffix a n : Nat)
   rw [bad] at keep
   rw [bad]
   exact ⟨rfl,rfl,keep⟩
+
+/- Controllers emit only their own attempt events. The full child
+   accounting trace is verified by result_iff and first_refusal. -/
+theorem failed_attempt (lim : Vector) (site : Site V A) (i q a : Nat)
+    (s : State (Store V A) Book) (d : Error) (b : Book) (xs : List Dynamic.Event)
+    (bad : Dynamic.invoke lim (.instanceAt i s.pos) q a false (runOne lim site i) s =
+      .fail d b xs) :
+    (xs = [] ∧ b = s.book) ∨
+      (xs = [.instanceAt i s.pos] ∧
+        ((∃ dim, d = .denied s.pos dim ∧ b = s.book) ∨
+          s.book.current .instances + 1 ≤ b.current .instances)) := by
+  have keep := (item_sound lim site i).2 (Dynamic.narrow s (.instanceAt i s.pos) q)
+  unfold Dynamic.invoke at bad
+  split at bad
+  · split at bad
+    · rename_i dim denial
+      obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
+      exact Or.inr ⟨rfl,Or.inl ⟨dim,rfl,rfl⟩⟩
+    · split at bad
+      · rename_i err next ys call
+        obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
+        rw [call] at keep
+        have empty : ys = [] := by
+          simp only [runOne] at call
+          split at call
+          · exact (Result.fail.inj call).2.2.symm
+          · exact (Result.fail.inj call).2.2.symm
+          · split at call
+            · contradiction
+            · exact (Result.fail.inj call).2.2.symm
+        subst ys
+        exact Or.inr ⟨rfl,Or.inr ((keep .instances).1 rfl)⟩
+      · rename_i u ys call
+        rw [call] at keep
+        obtain ⟨_,_,_,_,rfl⟩ := (admitted _ _ _ _ _ _).mp call
+        split at bad
+        · simp at bad
+        · obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
+          exact Or.inr ⟨rfl,Or.inr ((keep .instances).1 rfl)⟩
+  · obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
+    exact Or.inl ⟨rfl,rfl⟩
+
+theorem failed_count (lim : Vector) (site : Site V A) (suffix a n i : Nat)
+    (s : State (Store V A) Book) (d : Error) (b : Book) (xs : List Dynamic.Event)
+    (bad : Dynamic.counted lim suffix a (runOne lim site) n i s = .fail d b xs) :
+    xs.length ≤ n ∧
+      ∃ paid pending : List Dynamic.Event, xs = paid ++ pending ∧
+        s.book.current .instances + paid.length ≤ b.current .instances ∧
+        (pending = [] ∨ ∃ p dim, pending = [.instanceAt (i+paid.length) p] ∧
+          d = .denied p dim) := by
+  induction n generalizing i s xs with
+  | zero =>
+    rw [Dynamic.counted] at bad
+    split at bad
+    · contradiction
+    · obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
+      exact ⟨Nat.le_refl _,[],[],rfl,Nat.le_refl _,Or.inl rfl⟩
+  | succ n ih =>
+    rw [Dynamic.counted] at bad
+    split at bad
+    · obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
+      exact ⟨Nat.zero_le _,[],[],rfl,Nat.le_refl _,Or.inl rfl⟩
+    · rename_i q eq
+      cases first : Dynamic.invoke lim (.instanceAt i s.pos) q a false (runOne lim site i) s with
+      | fail err next ys =>
+        rw [first] at bad
+        obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
+        rcases failed_attempt _ _ _ _ _ _ _ _ _ first with ⟨rfl,rfl⟩ | ⟨rfl,h⟩
+        · exact ⟨Nat.zero_le _,[],[],rfl,Nat.le_refl _,Or.inl rfl⟩
+        · rcases h with ⟨dim,denied,rfl⟩ | paid
+          · exact ⟨Nat.succ_le_succ (Nat.zero_le _),[],[.instanceAt i s.pos],rfl,Nat.le_refl _,
+              Or.inr ⟨_,dim,rfl,denied⟩⟩
+          · exact ⟨Nat.succ_le_succ (Nat.zero_le _),[.instanceAt i s.pos],[],rfl,paid,Or.inl rfl⟩
+      | ok u ys =>
+        rw [first] at bad
+        obtain ⟨_,_,v,as',call,_,_,rfl,rfl⟩ := (Dynamic.granted _ _ _ _ _ _ _ _ _).mp first
+        have keep := ((item_sound lim site i).2 (Dynamic.narrow s (.instanceAt i s.pos) q)
+          .instances).1 rfl
+        rw [call] at keep
+        change s.book.current .instances + 1 ≤ v.book.current .instances at keep
+        obtain ⟨_,_,_,_,rfl⟩ := (admitted _ _ _ _ _ _).mp call
+        simp only [Sequences.bind] at bad
+        cases next : Dynamic.counted lim suffix a (runOne lim site) n (i+1)
+            {v with cap := s.cap} with
+        | ok => rw [next] at bad; contradiction
+        | fail err last zs =>
+          rw [next] at bad
+          obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
+          obtain ⟨len,paid,pending,rfl,debit,unpaid⟩ := ih (i+1) _ zs next
+          change v.book.current .instances + paid.length ≤ _ at debit
+          refine ⟨Nat.succ_le_succ len,.instanceAt i s.pos :: paid,pending,rfl,
+            by rw [List.length_cons]; omega,?_⟩
+          rw [List.length_cons,show i + (paid.length+1) = i+1+paid.length by omega]
+          exact unpaid
 
 end Receivers
