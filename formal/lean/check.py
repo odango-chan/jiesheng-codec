@@ -7,7 +7,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent
 MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget"]
-REQUIRED = {"Budget.grant", "Budget.atomic_denial", "Budget.within", "Budget.simultaneous",
+REQUIRED = {"Frames.bad_envelope", "Frames.guarded_product", "Residuals.empty_window_control",
+            "Residuals.checked_handoff", "Budget.grant", "Budget.atomic_denial", "Budget.within", "Budget.simultaneous",
             "Assertions.span_exact", "Assertions.all_ready", "Assertions.directional_example",
             "Imports.bindings_stable", "Imports.route_exact", "Imports.import_controls",
             "Residuals.close_exact", "Residuals.no_repair", "Residuals.handoff",

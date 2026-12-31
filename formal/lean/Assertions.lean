@@ -90,7 +90,7 @@ theorem all_ready (xs : List Span) (s : State V Nat) :
       · have step : check x s = .ok {s with book := n}
             [.attempt x.site,.compareSpan x.site] := by simp [check,h,pass]
         simp only [List.map_cons,run,step,Sequences.bind,prepend_ok,ih]
-        simp [h,pass]
+        simp [pass]
       · simp [run,check,h,pass,Sequences.bind]
 
 theorem directional_example :

@@ -122,4 +122,32 @@ theorem handoff (r : Rule Q D E) (wire : List Bool)
   exact ⟨frame.1.trans hc,frame.2.1.trans hc,
     u,ys,zs,h,lo,by rw [frame.1]; exact hi,frame.2.2,join,k⟩
 
+/- Check the physical window before invoking the body, including when
+   the body returns at its entry. The caller supplies the diagnostic. -/
+def checked (bad : D) (r : Rule Q D E) (wire : List Bool)
+    (child : Step (Staged V) Q D E) : Step (Staged V) Q D E := fun s =>
+  if s.pos ≤ s.cap ∧ s.cap ≤ wire.length then receive r wire child s
+  else .fail bad s.book []
+
+theorem truncated (bad : D) (r : Rule Q D E) (wire : List Bool)
+    (child : Step (Staged V) Q D E) (s : State (Staged V) Q)
+    (short : wire.length < s.cap) :
+    checked bad r wire child s = .fail bad s.book [] := by
+  simp [checked, Nat.not_le.mpr short]
+
+theorem checked_handoff (bad : D) (r : Rule Q D E) (wire : List Bool)
+    (child : Step (Staged V) Q D E) (s t : State (Staged V) Q)
+    (xs : List E) (legal : Bounded child) (ok : checked bad r wire child s = .ok t xs) :
+    s.pos ≤ t.pos ∧ t.pos = s.cap ∧ t.cap = s.cap ∧ t.pos ≤ wire.length := by
+  unfold checked at ok
+  split at ok
+  · rename_i fit
+    obtain ⟨hp,hc,_⟩ := handoff r wire child s t xs fit.1 legal ok
+    exact ⟨by omega,hp,hc,by omega⟩
+  · contradiction
+
+theorem empty_window_control (bad : D) (r : Rule Q D E) (x : Staged V) (b : Q) :
+    checked bad r [] (fun s => .ok s []) ⟨0,1,x,b⟩ = .fail bad b [] := by
+  exact truncated _ _ _ _ _ (by decide)
+
 end Residuals

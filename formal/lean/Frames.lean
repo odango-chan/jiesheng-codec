@@ -7,16 +7,34 @@ open Wire
    has length prior. The parent has already consumed the included bits.
    scale is positive, e.g. one bit or eight bits per length unit. -/
 def decodeEnd (p prior inc scale len cap : Nat) : Option Nat :=
-  let base := p - inc
-  if inc ≤ prior ∧ prior ≤ p ∧ p ≤ cap ∧ 0 < scale ∧
-      len ≤ (cap - base) / scale ∧ p ≤ base + len * scale
-  then some (base + len * scale) else none
+  if inc ≤ prior ∧ prior ≤ p then
+    let base := p - inc
+    if p ≤ cap ∧ 0 < scale then
+      if len ≤ (cap - base) / scale then
+        let stop := base + len * scale
+        if p ≤ stop then some stop else none
+      else none
+    else none
+  else none
+
+theorem bad_envelope (p prior inc scale len cap : Nat)
+    (bad : prior < inc ∨ p < prior) :
+    decodeEnd p prior inc scale len cap = none := by
+  rw [decodeEnd,if_neg (by omega)]
+
+theorem guarded_product (p prior inc scale len cap : Nat)
+    (env : inc ≤ prior ∧ prior ≤ p) (inside : p ≤ cap) (pos : 0 < scale)
+    (fits : len ≤ (cap - (p - inc)) / scale) :
+    p - inc + inc = p ∧ len * scale ≤ cap - (p - inc) ∧
+    p - inc + len * scale ≤ cap := by
+  have bound := (Nat.le_div_iff_mul_le pos).mp fits
+  omega
 
 theorem boundary_exact (p prior inc scale len cap q : Nat) (hu : 0 < scale) :
     decodeEnd p prior inc scale len cap = some q ↔
       inc ≤ prior ∧ prior ≤ p ∧ p ≤ q ∧ q ≤ cap ∧ q = p - inc + len * scale := by
   simp only [decodeEnd, Nat.le_div_iff_mul_le hu]
-  split <;> simp <;> omega
+  (repeat' split) <;> simp <;> omega
 
 def measure (inc width scale : Nat) : Option Nat :=
   if 0 < scale ∧ (inc + width) % scale = 0
