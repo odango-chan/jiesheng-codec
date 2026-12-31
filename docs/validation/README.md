@@ -8,7 +8,8 @@ This directory records how concrete protocol instances and runtime behavior are 
 |---|---|---|
 | NAS | Pinned Schema mapping, framing facts, rule readiness, protocol conformance evidence | [nas/](nas/README.md) |
 | NEWNAS | Independent Schema-contract and lowering/conformance check | [newnas/](newnas/README.md) · pinned snapshot and v0.5 RC1 candidate checked separately, single-message structure accepted |
-| PFCP | Independent second-protocol inventory and generic reuse/gap analysis | [pfcp/](pfcp/README.md) · [#8 technical review passed, acceptance pending](pfcp/pfcp-schema-mapping.md#exit-review) |
+| PFCP | Independent second-protocol inventory and generic reuse/gap analysis | [pfcp/](pfcp/README.md) · [#8 accepted in scope](pfcp/pfcp-schema-mapping.md#exit-review) |
+| NGAP | ASN.1 and PER architecture challenge, no protocol integration | [#46 proposed architecture assessment](ngap/architecture-assessment.md) |
 | Runtime | Rust implementation tests, resource behavior, and performance evidence after implementation is authorized | [runtime/](runtime/README.md) · no production runtime yet |
 
 <a id="phase3-review"></a>

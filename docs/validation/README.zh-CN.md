@@ -8,7 +8,8 @@
 |---|---|---|
 | NAS | 固定 Schema 映射、外框事实、规则就绪状态和协议符合性证据 | [nas/](nas/README.zh-CN.md) |
 | NEWNAS | 独立 Schema 合同、Lowering 和符合性检查 | [newnas/](newnas/README.zh-CN.md) · 固定快照与 v0.5 RC1 候选分开验证，已按单消息结构验收 |
-| PFCP | 独立的第二协议清单及通用能力复用/差异分析 | [pfcp/](pfcp/README.zh-CN.md) · [#8 技术评审通过，待验收](pfcp/pfcp-schema-mapping.zh-CN.md#exit-review) |
+| PFCP | 独立的第二协议清单及通用能力复用/差异分析 | [pfcp/](pfcp/README.zh-CN.md) · [#8 限定范围已验收](pfcp/pfcp-schema-mapping.zh-CN.md#exit-review) |
+| NGAP | ASN.1 与 PER 架构挑战，未接入协议 | [#46 架构评估提案](ngap/architecture-assessment.zh-CN.md) |
 | Runtime | 获准实施后开展 Rust Runtime 测试、资源行为和性能验证 | [runtime/](runtime/README.zh-CN.md) · 当前没有生产 Runtime |
 
 <a id="phase3-review"></a>
