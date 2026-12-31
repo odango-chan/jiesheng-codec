@@ -21,7 +21,7 @@ theorem evidence (cap : Vector) (xs : List Event) (u : Vector) :
     Metered.account cap (checked (some xs)) = some u ↔
       Spend.Path initial xs ∧ (∀ d, required initial xs d ≤ cap d) ∧
       Metered.usage (finish initial xs) = u := by
-  unfold checked
+  rw [checked]
   split
   · rename_i valid
     rw [Metered.exact_report,← Spend.verify_exact,valid,true_and]
@@ -36,7 +36,7 @@ theorem conservative_cut (s : Book) (cap : Vector) (p w : Nat)
     c.book = reconcile (reserve s cap) cap cap ∧ c.calls = 1 := by
   have lost : (sanitize r).evidence = none := bad
   simp only [Delegate.finish,Metered.response,lost,Metered.account,settle]
-  exact ⟨rfl,rfl,rfl,rfl⟩
+  exact ⟨trivial,trivial,trivial,rfl⟩
 
 /- One externally observable handoff request. The internal conversion
    and release are fully covered. They cannot introduce a new cut.
@@ -110,6 +110,8 @@ theorem execute_once (lim : Vector) (s : Book) (p : Nat) (cap u : Vector)
     have start : scan lim s (hold p cap).demand order = none := gate
     rw [start]
     change execute lim (reserve s cap) [convert p cap u,drop p u] = _
+    change scan lim (release (reserve s cap) (convert p cap u)) (convert p cap u).demand order = none at first
+    change scan lim (release (next (reserve s cap) (convert p cap u)) (drop p u)) (drop p u).demand order = none at last
     rw [execute,first]
     change execute lim (next (reserve s cap) (convert p cap u)) [drop p u] = _
     rw [execute,last] <;> rfl

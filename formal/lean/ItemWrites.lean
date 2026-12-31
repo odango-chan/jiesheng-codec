@@ -57,7 +57,7 @@ def width (d : Format) (x : Request) :=
 theorem measure (d : Format) (x : Request) (ok : valid d x = true) :
     (part d x).length = width d x := by
   cases k : d.key x.field <;> cases v : x.key <;> cases n : d.size x.field <;>
-    simp [valid,k,v,n] at ok <;> simp [part,header,k,v,n,width,digits,ScalarOrder.digits_width]
+    simp [valid,k,v,n] at ok <;> simp [part,header,k,v,n,width,digits,ScalarOrder.digits_width,Nat.add_assoc]
 
 theorem total (d : Format) (xs : List Request) (ok : xs.all (valid d) = true) :
     (stage d xs).length = (xs.map (width d)).sum := by
@@ -126,17 +126,17 @@ theorem write_iff (d : Format) (c : Count) (policy : Sender) (raw : List (Nat ×
       | none => simp [write,e,n] at h
       | some k =>
         cases good : ys.all (valid d) with
-        | false => simp [write,e,n,good] at h
+        | false => simp [write,e,n,-List.all_eq_true,good] at h
         | true =>
           cases emit : store bs p cap (stage d ys) with
-          | none => simp [write,e,n,good,emit] at h
+          | none => simp [write,e,n,-List.all_eq_true,good,emit] at h
           | some result =>
             obtain ⟨dst,z⟩ := result
-            simp [write,e,n,good,emit] at h
+            simp [write,e,n,-List.all_eq_true,good,emit] at h
             obtain ⟨rfl,rfl,rfl,rfl⟩ := h
             exact ⟨⟨e,n⟩,good,emit⟩
   · rintro ⟨⟨e,n⟩,good,emit⟩
-    simp [write,e,n,good,emit]
+    simp [write,e,n,-List.all_eq_true,good,emit]
 
 theorem sent (d : Format) (c : Count) (policy : Sender) (raw : List (Nat × Value))
     (order : Order) (bs : Bytes) (p cap : Nat) (xs : List Request)

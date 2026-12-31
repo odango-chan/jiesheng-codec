@@ -78,6 +78,7 @@ theorem valid_parse (c : Context) (n : Nat) (t : Tree) (f : Formula)
     · obtain ⟨_,ok,rfl⟩ := (Codebooks.mapped _ _ _).mp h
       exact ok
     · obtain ⟨_,ok,rfl⟩ := (Codebooks.mapped _ _ _).mp h
+      rw [valid]
       exact ih _ _ ok
     · simp only [Option.bind_eq_some_iff,Codebooks.mapped] at h
       obtain ⟨_,a,_,b,rfl⟩ := h

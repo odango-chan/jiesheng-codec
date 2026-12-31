@@ -102,10 +102,10 @@ theorem step_ok (rs : List Binding) (i : Nat) (s t : Exit V) (a : Child V D)
     | mk z r =>
       rw [h] at ok
       cases r with
-      | refused => contradiction
+      | refused => simp [Continuation.resume] at ok
       | result v =>
         cases v with
-        | error => contradiction
+        | error => simp [Continuation.resume,Continuation.pass,actual] at ok
         | ok x =>
           have good := (funded (D := D) lim z c (stamp s i x) t
             (ready (stamp s i x).history i rs)).mp ok
@@ -160,7 +160,7 @@ theorem sequential (rs : List Binding) (i : Nat) (a : Child V D) (rest : List (C
     cases v with
     | refused => simp [Continuation.resume]
     | result x =>
-      cases x <;> simp [Continuation.resume,Continuation.pass,actual,eq_comm]
+      cases x <;> simp [Continuation.resume,Continuation.pass,actual,and_assoc]
 
 theorem no_bypass (rs : List Binding) (i : Nat) (a : Child V D) (rest : List (Child V D))
     (s : Exit V) (lim : Vector) (b c : Book) (d : Fault D)

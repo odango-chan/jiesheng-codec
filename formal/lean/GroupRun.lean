@@ -25,13 +25,56 @@ def read (lim : Budget.Vector) (maxPos : Nat) (cs : Spec) : Action := fun s =>
     | .fail d b _ => .fail (.inr d) b []
     | .ok v parts => .ok {u with book := v.book} [parts]
 
-def write (lim : Budget.Vector) (maxPos : Nat) (cs : Spec) : Action := fun s =>
+def assemble (lim : Budget.Vector) (maxPos : Nat) (cs : Spec) : Action := fun s =>
   match validate lim s.pos cs .write s.book with
   | .fail d b _ => .fail (.inr d) b []
   | .ok u parts =>
     match Access.step lim maxPos (.write parts.flatten) {s with book := u.book} with
     | .fail d b _ => .fail (.inl d) b []
     | .ok t _ => .ok t [parts]
+
+/- The declared group width is available before the first member.
+   Do not use a speculative assembly to discover a missing extent. -/
+def preflight (m : Nat) (cs : Spec) (s : St) : Option Access.Fault :=
+  let e := min s.cap (s.staged.data.length*8)
+  if s.pos ≤ m ∧ Members.width cs ≤ m-s.pos then
+    if s.pos ≤ e ∧ Members.width cs ≤ e-s.pos then none else some (.region e)
+  else some (.overflow s.pos)
+
+def write (lim : Budget.Vector) (m : Nat) (cs : Spec) : Action := fun s =>
+  match preflight m cs s with
+  | some err => .fail (.inl err) s.book []
+  | none => assemble lim m cs s
+
+theorem preflight_iff (m : Nat) (cs : Spec) (s : St) :
+    preflight m cs s = none ↔
+      s.pos + Members.width cs ≤ m ∧ s.pos + Members.width cs ≤ s.cap ∧
+      s.pos + Members.width cs ≤ s.staged.data.length*8 := by
+  unfold preflight
+  dsimp only
+  split
+  · split <;> simp <;> omega
+  · simp; omega
+
+theorem before_member (lim : Budget.Vector) (m : Nat) (cs : Spec) (s : St)
+    (bad : m < s.pos + Members.width cs ∨
+       min s.cap (s.staged.data.length*8) < s.pos + Members.width cs) :
+    write lim m cs s =
+      .fail (.inl (if m < s.pos + Members.width cs then .overflow s.pos
+        else .region (min s.cap (s.staged.data.length*8)))) s.book [] := by
+  unfold write preflight
+  dsimp only
+  by_cases h : m < s.pos + Members.width cs
+  · rw [if_neg (by omega),if_pos h]
+  · rw [if_pos (by omega),if_neg (by omega),if_neg h]
+
+theorem preflight_controls (lim : Budget.Vector) :
+    let site : FieldRun.Site := ⟨[1],lim,64,1⟩
+    let nibble := Members.fixed site [true,false,false,false]
+    let s : St := ⟨0,4,⟨[0#8],[]⟩,Coverage.initial⟩
+    write lim 64 [nibble,nibble] s = .fail (.inl (.region 4)) s.book [] ∧
+    write lim 7 [nibble,nibble] s = .fail (.inl (.overflow 0)) s.book [] := by
+  exact ⟨rfl,rfl⟩
 
 def job (lim : Budget.Vector) (maxPos : Nat) (d : Direction) (cs : Spec) : Action :=
   match d with
@@ -74,6 +117,9 @@ theorem send (lim : Budget.Vector) (m : Nat) (cs : Spec) (s t : St) (log : List 
     ∃ parts, log = [parts] ∧ parts.length = cs.length ∧
       parts.flatten.length = Members.width cs ∧ Frame .output s t parts.flatten := by
   unfold write at ok
+  split at ok
+  · contradiction
+  unfold assemble at ok
   split at ok
   · contradiction
   · rename_i u parts good
