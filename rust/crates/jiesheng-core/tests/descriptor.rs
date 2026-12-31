@@ -4432,3 +4432,89 @@ fn c2_not_check_inverts_one_comparison() {
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
 }
+
+fn compound_guard_source() -> &'static str {
+    r#"syntax = "proto3";
+package pgc;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pgc.CompoundGuard" };
+message CompoundGuard {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  optional uint32 extra = 2 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: OR
+      ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } }
+      ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 4 } }
+    }
+    RECEIVE: { OP: AND
+      ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+      ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    }
+  }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c5_compound_guard_short_circuits_and_controls_presence() {
+    let (bytes, plan) = authoring_plan(compound_guard_source());
+    let message = plan.contract.message("pgc.CompoundGuard").unwrap();
+    let (flags, extra, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x77, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(extra),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x77
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 36);
+
+    let decoded = decode_plan(&plan, &[0x02, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(extra), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+
+    for (flags_value, steps) in [(3u64, 34usize), (4, 36)] {
+        let mut input = EncodeInput::new();
+        input.insert(flags, Value::uint(8, flags_value).unwrap());
+        input.insert(extra, Value::uint(8, 0x77).unwrap());
+        input.insert(tail, Value::uint(8, 0x42).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, vec![flags_value as u8, 0x77, 0x42]);
+        assert_eq!(
+            encoded.budget.usage().get(Dimension::EvaluationSteps),
+            steps as u64
+        );
+    }
+
+    let mut absent = EncodeInput::new();
+    absent.insert(flags, Value::uint(8, 0).unwrap());
+    absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 27);
+
+    let mut forbidden = EncodeInput::new();
+    forbidden.insert(flags, Value::uint(8, 0).unwrap());
+    forbidden.insert(extra, Value::uint(8, 0x77).unwrap());
+    forbidden.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &forbidden, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
+}

@@ -13,7 +13,7 @@ use crate::descriptor::{
 use crate::error::{Code, Phase};
 use crate::ir::{
     BitStringSpec, CheckOperand, CheckTest, CheckedIr, CheckedMessage, CheckedNode, ChoiceArm,
-    ExitCheck, ExitCheckOp, GuardCondition, GuardSpec, InlineChoiceSpec, OctetStringSpec,
+    ExitCheck, ExitCheckOp, GuardExpr, GuardSpec, InlineChoiceSpec, OctetStringSpec,
     PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, ScalarConstraint, SequenceTail,
     TableChoiceArm, TableChoiceSpec,
 };
@@ -2852,112 +2852,14 @@ fn lower_inline_choice(
     }))
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-enum GuardArg {
-    Reference(String),
-    Constant(u64),
-}
-
-fn parse_guard_arg(value: &DecodedValue) -> Option<GuardArg> {
-    let DecodedValue::Message { fields, .. } = value else {
-        return None;
-    };
-    if fields.len() != 1 {
-        return None;
-    }
-    match fields[0].name.as_str() {
-        "REF" => match &fields[0].value {
-            DecodedValue::String(reference) => Some(GuardArg::Reference(reference.clone())),
-            _ => None,
-        },
-        "U" => match fields[0].value {
-            DecodedValue::Uint64(constant) => Some(GuardArg::Constant(constant)),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-fn parse_guard_expr(value: &DecodedValue) -> Option<(String, u64)> {
-    let DecodedValue::Message { fields, .. } = value else {
-        return None;
-    };
-    let mut args = Vec::new();
-    for field in fields {
-        match field.name.as_str() {
-            "OP" => match &field.value {
-                DecodedValue::Enum { number, name, .. }
-                    if *number == 0 || name.as_deref() == Some("EQ") => {}
-                _ => return None,
-            },
-            "ARG" => args.push(parse_guard_arg(&field.value)?),
-            _ => return None,
-        }
-    }
-    if args.len() != 2 {
-        return None;
-    }
-    match (&args[0], &args[1]) {
-        (GuardArg::Reference(reference), GuardArg::Constant(constant)) => {
-            Some((reference.clone(), *constant))
-        }
-        (GuardArg::Constant(constant), GuardArg::Reference(reference)) => {
-            Some((reference.clone(), *constant))
-        }
-        _ => None,
-    }
-}
-
 fn short_field_name(name: &str) -> &str {
     name.rsplit('.').next().unwrap_or(name)
-}
-
-fn resolve_guard_condition(
-    artifact: &str,
-    budget: Budget,
-    contract_field: &ContractField,
-    reference: String,
-    expected: u64,
-    scalar_fields: &BTreeMap<String, PrimitiveSpec>,
-) -> Result<GuardCondition, DescriptorError> {
-    let Some(spec) = scalar_fields.get(&reference) else {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            format!("{}.WHEN", contract_field.full_name),
-        ));
-    };
-    if spec.primitive != PrimitiveType::Unsigned {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            format!("{}.WHEN", contract_field.full_name),
-        ));
-    }
-    if spec.width < 64 && expected >= (1u64 << spec.width) {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::InvalidSource,
-            format!("{}.WHEN", contract_field.full_name),
-        ));
-    }
-    Ok(GuardCondition {
-        reference: spec.field,
-        reference_name: reference,
-        reference_width: spec.width,
-        expected,
-    })
 }
 
 fn lower_guard(
     artifact: &str,
     budget: Budget,
+    contract_message: &ContractMessage,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
@@ -2989,12 +2891,12 @@ fn lower_guard(
             contract_field.full_name.clone(),
         ));
     };
-    let mut send = None;
-    let mut receive = None;
+    let mut send_value = None;
+    let mut receive_value = None;
     for field in fields {
         match field.name.as_str() {
-            "SEND" => send = Some(parse_guard_expr(&field.value)),
-            "RECEIVE" => receive = Some(parse_guard_expr(&field.value)),
+            "SEND" => send_value = Some(&field.value),
+            "RECEIVE" => receive_value = Some(&field.value),
             _ => {
                 return Err(plan_error(
                     artifact,
@@ -3006,7 +2908,7 @@ fn lower_guard(
             }
         }
     }
-    let (Some(Some(send)), Some(Some(receive))) = (send, receive) else {
+    let (Some(send_value), Some(receive_value)) = (send_value, receive_value) else {
         return Err(plan_error(
             artifact,
             budget,
@@ -3015,24 +2917,38 @@ fn lower_guard(
             format!("{}.WHEN", contract_field.full_name),
         ));
     };
-    let (send_reference, send_expected) = send;
-    let (receive_reference, receive_expected) = receive;
-    let send = resolve_guard_condition(
+    let send_tree = parse_check_tree(
         artifact,
         budget,
-        contract_field,
-        send_reference,
-        send_expected,
+        contract_message,
+        send_value,
         scalar_fields,
     )?;
-    let receive = resolve_guard_condition(
+    let receive_tree = parse_check_tree(
         artifact,
         budget,
-        contract_field,
-        receive_reference,
-        receive_expected,
+        contract_message,
+        receive_value,
         scalar_fields,
     )?;
+    let send = flatten_guard_tree(send_tree).ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.WHEN", contract_field.full_name),
+        )
+    })?;
+    let receive = flatten_guard_tree(receive_tree).ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.WHEN", contract_field.full_name),
+        )
+    })?;
     Ok(Some(GuardSpec { send, receive }))
 }
 
@@ -3361,6 +3277,16 @@ fn flatten_check_tree(tree: ParsedCheckExpr) -> Option<ExitCheckOp> {
                 None
             }
         }
+    }
+}
+
+fn flatten_guard_tree(tree: ParsedCheckExpr) -> Option<GuardExpr> {
+    match flatten_check_tree(tree)? {
+        ExitCheckOp::Eq(test) => Some(GuardExpr::Eq(test)),
+        ExitCheckOp::Or(tests) => Some(GuardExpr::Or(tests)),
+        ExitCheckOp::And(tests) => Some(GuardExpr::And(tests)),
+        ExitCheckOp::Not(test) => Some(GuardExpr::Not(test)),
+        ExitCheckOp::AtMostOne(_) => None,
     }
 }
 
@@ -3759,6 +3685,7 @@ fn lower_sequence(
         if let Some(guard) = lower_guard(
             artifact,
             budget,
+            contract_message,
             contract_field,
             source_field,
             &scalar_fields,

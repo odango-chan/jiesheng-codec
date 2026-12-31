@@ -13,7 +13,8 @@ use crate::budget::{Budget, Limits};
 use crate::call::{CallStart, CallState, EventSite};
 use crate::error::{Code, Diagnostic, Operation, Phase};
 use crate::ir::{
-    CheckOperand, CheckTest, ExitCheck, ExitCheckOp, PrimitiveType, ScalarConstraint, SequenceTail,
+    CheckOperand, CheckTest, ExitCheck, ExitCheckOp, GuardExpr, PrimitiveType, ScalarConstraint,
+    SequenceTail,
 };
 use crate::plan::{NodeId, PlanNode, ProfilePlan};
 use crate::value::{FieldId, FieldMap, Presence, Value};
@@ -185,6 +186,123 @@ fn charge_check_test<'root, 'p>(
         return Err(exec_error(&diagnostic, budget));
     }
     Ok(())
+}
+
+fn decode_guard_expr<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    site: EventSite<'p>,
+    expr: &GuardExpr,
+    fields: &FieldMap,
+) -> Result<bool, ExecError> {
+    match expr {
+        GuardExpr::Eq(test) => {
+            charge_check_test(call, site, test)?;
+            let Some(passed) = decode_check_test(test, fields) else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidConditionState,
+                    Some(call.cursor_pos()),
+                ));
+            };
+            Ok(passed)
+        }
+        GuardExpr::Or(tests) => {
+            for test in tests {
+                charge_check_test(call, site, test)?;
+                let Some(passed) = decode_check_test(test, fields) else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(call.cursor_pos()),
+                    ));
+                };
+                if passed {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+        GuardExpr::And(tests) => {
+            for test in tests {
+                charge_check_test(call, site, test)?;
+                let Some(passed) = decode_check_test(test, fields) else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(call.cursor_pos()),
+                    ));
+                };
+                if !passed {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        GuardExpr::Not(test) => {
+            charge_check_test(call, site, test)?;
+            let Some(passed) = decode_check_test(test, fields) else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidConditionState,
+                    Some(call.cursor_pos()),
+                ));
+            };
+            Ok(!passed)
+        }
+    }
+}
+
+fn encode_guard_expr<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    site: EventSite<'p>,
+    expr: &GuardExpr,
+    values: &BTreeMap<FieldId, Value>,
+    bit: BitOffset,
+) -> Result<bool, ExecError> {
+    match expr {
+        GuardExpr::Eq(test) => {
+            charge_check_test(call, site, test)?;
+            let Some(passed) = encode_check_test(test, values) else {
+                return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
+            };
+            Ok(passed)
+        }
+        GuardExpr::Or(tests) => {
+            for test in tests {
+                charge_check_test(call, site, test)?;
+                let Some(passed) = encode_check_test(test, values) else {
+                    return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
+                };
+                if passed {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+        GuardExpr::And(tests) => {
+            for test in tests {
+                charge_check_test(call, site, test)?;
+                let Some(passed) = encode_check_test(test, values) else {
+                    return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
+                };
+                if !passed {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        GuardExpr::Not(test) => {
+            charge_check_test(call, site, test)?;
+            let Some(passed) = encode_check_test(test, values) else {
+                return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
+            };
+            Ok(!passed)
+        }
+    }
 }
 
 fn decode_check_test(test: &CheckTest, fields: &FieldMap) -> Option<bool> {
@@ -953,22 +1071,7 @@ fn decode_node<'p, 'root>(
         PlanNode::GuardedScalar { spec, guard } => {
             let site = field_site(plan, spec, next_event(event));
             let start = call.cursor_pos();
-            let guard = &guard.receive;
-            if let Err(diagnostic) = call.charge_steps(site, 2) {
-                let budget = call.budget();
-                return Err(exec_error(&diagnostic, budget));
-            }
-            let reference = match fields.get(guard.reference) {
-                Some(Presence::Present(Value::UInt { width, value }))
-                    if u64::from(*width) == guard.reference_width =>
-                {
-                    *value
-                }
-                _ => {
-                    return Err(fail(call, &site, Code::InvalidConditionState, Some(start)));
-                }
-            };
-            if reference != guard.expected {
+            if !decode_guard_expr(call, site, &guard.receive, fields)? {
                 return Ok(());
             }
             if let Err(diagnostic) = call.charge_steps(site, 1) {
@@ -1063,23 +1166,7 @@ fn decode_node<'p, 'root>(
         }
         PlanNode::GuardedNode { guard, child, .. } => {
             let site = node_site(plan, *child, next_event(event));
-            let start = call.cursor_pos();
-            let guard = &guard.receive;
-            if let Err(diagnostic) = call.charge_steps(site, 2) {
-                let budget = call.budget();
-                return Err(exec_error(&diagnostic, budget));
-            }
-            let reference = match fields.get(guard.reference) {
-                Some(Presence::Present(Value::UInt { width, value }))
-                    if u64::from(*width) == guard.reference_width =>
-                {
-                    *value
-                }
-                _ => {
-                    return Err(fail(call, &site, Code::InvalidConditionState, Some(start)));
-                }
-            };
-            if reference != guard.expected {
+            if !decode_guard_expr(call, site, &guard.receive, fields)? {
                 return Ok(());
             }
             if let Err(diagnostic) = call.charge_steps(site, 1) {
@@ -2166,28 +2253,8 @@ fn encode_node<'p, 'root>(
         PlanNode::GuardedScalar { spec, guard } => {
             let site = field_site(plan, spec, next_event(event));
             let start = *offset;
-            let guard = &guard.send;
-            if let Err(diagnostic) = call.charge_steps(site, 2) {
-                let budget = call.budget();
-                return Err(exec_error(&diagnostic, budget));
-            }
-            let reference = match values.get(&guard.reference) {
-                Some(Value::UInt { width, value })
-                    if u64::from(*width) == guard.reference_width =>
-                {
-                    *value
-                }
-                _ => {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::InvalidConditionState,
-                        Some(BitOffset(start)),
-                    ));
-                }
-            };
             let supplied = values.get(&spec.field);
-            if reference != guard.expected {
+            if !encode_guard_expr(call, site, &guard.send, values, BitOffset(start))? {
                 if supplied.is_some() {
                     return Err(fail(
                         call,
@@ -2385,27 +2452,7 @@ fn encode_node<'p, 'root>(
         } => {
             let site = node_site(plan, *child, next_event(event));
             let start = *offset;
-            let guard = &guard.send;
-            if let Err(diagnostic) = call.charge_steps(site, 2) {
-                let budget = call.budget();
-                return Err(exec_error(&diagnostic, budget));
-            }
-            let reference = match values.get(&guard.reference) {
-                Some(Value::UInt { width, value })
-                    if u64::from(*width) == guard.reference_width =>
-                {
-                    *value
-                }
-                _ => {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::InvalidConditionState,
-                        Some(BitOffset(start)),
-                    ));
-                }
-            };
-            if reference != guard.expected {
+            if !encode_guard_expr(call, site, &guard.send, values, BitOffset(start))? {
                 if body_fields
                     .iter()
                     .any(|body_field| values.contains_key(body_field))

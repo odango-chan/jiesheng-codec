@@ -101,17 +101,17 @@ pub struct TableChoiceSpec {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct GuardCondition {
-    pub reference: crate::value::FieldId,
-    pub reference_name: String,
-    pub reference_width: u64,
-    pub expected: u64,
+pub enum GuardExpr {
+    Eq(CheckTest),
+    Or(Vec<CheckTest>),
+    And(Vec<CheckTest>),
+    Not(CheckTest),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GuardSpec {
-    pub send: GuardCondition,
-    pub receive: GuardCondition,
+    pub send: GuardExpr,
+    pub receive: GuardExpr,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
