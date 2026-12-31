@@ -3,7 +3,7 @@
 [English](architecture.md) · [简体中文](architecture.zh-CN.md)
 
 **状态：** 设计基线，待评审  
-**日期：** 2026-12-29<br>
+**日期：** 2026-12-31<br>
 **范围：** 协议无关的 Rust Codec；优先 NAS，其次 PFCP
 
 ## 1. 目标
@@ -83,6 +83,34 @@ Encode 独立检查发送方向的线缆可编码性，但不声称完成更高�
 | Error/Resource 层 | 管理类型化错误、进度、预算和安全终止 |
 
 这些是职责边界，不意味着每个组件都必须成为独立 Rust Crate。初期优先采用单 Crate。只有依赖方向或构建隔离确有需要时，才拆分 Workspace。
+
+<a id="output-boundary"></a>
+### 4.1 一次执行，多种视图 · 提案
+
+生成对象可以回答“哪些值生效了”。逐位报文还要回答“这一项出现在哪里”。两次出现可以共用同一份编译类型，值也可以相同。需在 [Runtime 边界](rust-runtime.zh-CN.md#runtime-flow)保留各自身份。
+
+```mermaid
+flowchart TD
+  S["Descriptor + SourceContract"] --> L["Load"]
+  L --> P["ProfilePlan"]
+  P --> E["Encode"]
+  P --> D["Decode"]
+  B["有界输入"] --> D
+  D --> R["已提交的 X、K、R"]
+  D -.-> T["可选采集"]
+  R --> A["值适配器"]
+  A --> G["Python PB"]
+  G --> M["可编辑输入及断言"]
+  M --> E
+  E --> W["线缆字节"]
+  R --> V["只读投影"]
+  T -.-> V
+  V --> J["JSON / 结构树 / Dump"]
+```
+
+箭头表示成功路径上的数据依赖。虚线为可选路径。[值模型](rust-runtime.zh-CN.md#value-model)区分有效内容 X、终点 K 和必需观察 R。按合同在 PB 投影之外保留 K 和 R。调用方也可直接构造全新的发送值。[格式化器](rust-runtime.zh-CN.md#formatted-output)位于 Decode 下游。它无权选分支、重试失败解析、修改结果或提供 Encode 输入。不增加公共生命周期操作或协议 Context。
+
+**排期 · 2026-12-31。** 根据 #9 和 #43，可在 #7 期间提前设计 Runtime 架构、值模型及展示方式。#8 保留自身前置条件。Phase 1–4 验收并核对两轮协议评审后才能收口 #9。第 12 节的整体设计门禁保持不变。
 
 ## 5. 源描述与执行计划
 

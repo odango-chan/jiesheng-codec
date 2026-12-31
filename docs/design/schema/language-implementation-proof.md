@@ -103,6 +103,8 @@ Rust design is a source of proof obligations: every representation and operation
 | Presence enum | Absent differs from Present(default) | false collapsed into absent |
 | Immutable ProfilePlan | Plan does not mutate during calls | One call mutates shared plan |
 | Per-call CallState | Concurrent calls are isolated | Facts/cursor leak between calls |
+| [Use and physical ordinal](../generic-codec/rust-runtime.md#value-model) | Shared plans preserve occurrence and effective order | A skipped item leaves its successor at a stale index |
+| [Optional capture](../../verification/formal/formal-verification.md#output-proof) | Erasure preserves core behavior | A display charge masks the first core error |
 | Checked arithmetic | Overflow cannot change accepted extent | Length multiplication wraps |
 | Transactional writer | Failed Encode exposes no successful partial output | Partial bytes returned after late error |
 | Repeat executor | Each iteration progresses or finite count decreases | Zero-width unbounded loop |

@@ -2,6 +2,20 @@
 
 **PROPOSED · Owner review / 待评审** · #33 · [Plan](../formal-verification.md#assurance-layers) · [方案](../formal-verification.zh-CN.md#assurance-layers) · [Contracts](../../../design/schema/semantic-contracts.md#constructor-lift) · [合同](../../../design/schema/semantic-contracts.zh-CN.md#constructor-lift)
 
+<a id="output-cases"></a>
+## Runtime views · 运行时视图 · #9 / #43
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Contract](../../../design/generic-codec/rust-runtime.md#runtime-flow) · [合同](../../../design/generic-codec/rust-runtime.zh-CN.md#runtime-flow) · [Method](../formal-verification.md#output-proof) · [方法](../formal-verification.zh-CN.md#output-proof)
+
+Apply these scoped cases to the existing rows. Preserve prior evidence and dependencies. No Rust symbols, build or installed artifact bound yet. / 以下用例附加到现有条目，保留原证据与依赖。尚未绑定 Rust 符号、构建或安装工件。
+
+| Claims / 命题 | Scope and falsifier / 范围与反例 |
+|---|---|
+| A4-COMMON-007 → A8-COMMON-001 | Check the same promised distinctions in the proposed mapping and actual PB adapter. Collapse absent and present-empty, or change a selected empty branch. / 对约定映射和实际 PB 适配器检查相同区分。合并缺失与已选空列表，或改动空分支。 |
+| A6-COMMON-003 · A6-COMMON-006 · A6-COMMON-009 | Check use, owner, recovery and range provenance after sharing and inlining. Swap repeated parents without changing their type. / 共享与内联后核对使用点、所有者、恢复和区间来源。同类型重复项互换父级。 |
+| A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 · A7-COMMON-009 · A7-COMMON-010 · A7-COMMON-011 | Prove capture erasure and termination for all supported allowances. Bound retained storage. Challenge rollback, starvation and cross-call reuse. / 对所有支持额度证明采集消去与终止，限制留存存储。挑战回滚、资源挤占和跨调用复用。 |
+| A8-COMMON-002 · A8-COMMON-005 → A8-COMMON-004 | Compare approved projections on each delivered build under the existing platform prerequisites. Challenge stale snapshots, masking and false completeness. / 沿用平台前提，逐交付构建核对约定投影。检查过期快照、遮蔽泄露和虚报完整。 |
+
 ## Joint author edition · 联合作者稿
 
 [Rebuild](../../../validation/nas/nas-schema-mapping.md#joint-nas) · [重建](../../../validation/nas/nas-schema-mapping.zh-CN.md#joint-nas) · [Expansion](../../../design/schema/semantic-contracts.md#expansion-domain) · [展开](../../../design/schema/semantic-contracts.zh-CN.md#expansion-domain)

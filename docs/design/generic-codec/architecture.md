@@ -3,7 +3,7 @@
 [English](architecture.md) · [简体中文](architecture.zh-CN.md)
 
 **Status:** design baseline, pending review  
-**Date:** 2026-12-29<br>
+**Date:** 2026-12-31<br>
 **Scope:** protocol-neutral Rust Codec; NAS first, PFCP second
 
 ## 1. Objective
@@ -83,6 +83,34 @@ There is no separate public Parse or Validate operation. Static checks belong to
 | Error/resource layer | Typed errors, progress, budget accounting, safe termination |
 
 These are responsibility boundaries, not a requirement to create one Rust crate per component. A single crate is preferred initially unless dependency direction or build isolation requires a workspace.
+
+<a id="output-boundary"></a>
+### 4.1 One execution, multiple views · PROPOSED
+
+A generated object can answer “which values survived?” A wire dump also needs to answer “where did this item occur?” Two occurrences can share the same value and compiled type. Preserve their separate identities through the [Runtime boundary](rust-runtime.md#runtime-flow).
+
+```mermaid
+flowchart TD
+  S["Descriptor + SourceContract"] --> L["Load"]
+  L --> P["ProfilePlan"]
+  P --> E["Encode"]
+  P --> D["Decode"]
+  B["Bounded input"] --> D
+  D --> R["Committed X, K, R"]
+  D -.-> T["Optional capture"]
+  R --> A["Value adapter"]
+  A --> G["Python PB"]
+  G --> M["Editable input + assertions"]
+  M --> E
+  E --> W["Wire bytes"]
+  R --> V["Read-only projection"]
+  T -.-> V
+  V --> J["JSON / Tree / Dump"]
+```
+
+Arrows show successful data dependencies. The dotted path is optional. The [Value Model](rust-runtime.md#value-model) separates effective content X, endpoint K and required observations R. Preserve K and R alongside the PB projection when promised. A caller can also construct a fresh send directly. The [formatter](rust-runtime.md#formatted-output) is downstream of Decode. It has no authority to select a branch, retry a failed parse, change a result or supply Encode input. No extra public lifecycle operation or protocol Context is introduced.
+
+**Scheduling · 2026-12-31.** Under #9 and #43 the Runtime architecture, Value Model and presentation design may proceed during #7. #8 keeps its own prerequisites. Close #9 only after Phases 1–4 and reconciliation with both protocol reviews. The whole-design gate in §12 remains in force.
 
 ## 5. Source description and execution plan
 

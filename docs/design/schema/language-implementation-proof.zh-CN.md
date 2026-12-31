@@ -103,6 +103,8 @@ Rust 设计不是形式化工作的下游文书。每种表示和操作都隐含
 | Presence 枚举 | Absent 与 Present(default) 不同 | false 被折叠成缺失 |
 | 不可变 ProfilePlan | 调用期间 Plan 不改变 | 某次调用修改共享 Plan |
 | Per-call CallState | 并发调用彼此隔离 | Facts/Cursor 泄漏 |
+| [使用点与物理序号](../generic-codec/rust-runtime.zh-CN.md#value-model) | 共享计划仍保留实例和生效顺序 | 忽略一项后把后继指向旧下标 |
+| [可选采集](../../verification/formal/formal-verification.zh-CN.md#output-proof) | 消去采集后核心行为一致 | 展示预扣覆盖核心首错 |
 | Checked Arithmetic | 溢出不能改变接受的范围 | 长度乘法回绕 |
 | Transactional Writer | Encode 失败不暴露成功的部分输出 | 后续报错但返回部分字节 |
 | Repeat 执行器 | 每轮有进展或有限计数递减 | 零宽无界循环 |

@@ -1,6 +1,6 @@
 # How to verify Jiesheng Codec
 
-**Detailed proof plan · Draft for review**
+**#33 detailed plan accepted · #9 / #43 view obligations proposed**
 
 <a id="joint-adequacy-review"></a>
 <a id="assurance-layers"></a>
@@ -384,6 +384,24 @@ Check message and field identity, missing versus explicit zero, empty bytes or m
 **A4-NAS-008 · A4-NAS-009 · A4-NAS-010** [Mapping §§6.1–6.2](../../validation/nas/nas-schema-mapping.md#pb-scalar-presence) keeps 367 candidates separate from 14 additional candidates (5+2+7). The 638 pairs break down as 14+75+46+41+12+450. The simulated collapse of absence and explicit defaults supplies counterexamples to an unrestricted inverse. The figure of 624 applies only if all 14 additional candidates pass together. No deletion is approved. Require joint recovery, no lost choices or diagnostics, and distinguish the seven decoder-only observations.
 
 X carries effective values, K the endpoint and R required wire evidence and diagnostics. A human-readable view may show an ignored duplicate even when re-encoding X omits it. Display does not establish byte-for-byte replay.
+
+<a id="output-proof"></a>
+### Can a detailed dump change the result? · #9 / #43
+
+**Proposed obligations, no proof result.** Use the [Runtime projection](../../design/generic-codec/rust-runtime.md#formatted-output) and [existing ledger](traceability/TRACEABILITY.md#output-cases). A dump can show the right value under the wrong occurrence. It can also be accurate on success yet change which error occurs first when capture runs out of space. Check these claims independently.
+
+**Non-interference.** Fix an admitted plan, entry, stable input, authorized policy, delegate behavior, cost version and core budget. Assume bounded, disjoint optional storage and a feasible combined physical bound. Write `Run(m)` for the execution with capture mode and allowance m. Let `core` erase only optional capture steps and view status. Include the full specified outcome, exact K and required R on success, first diagnostic and rollback on failure, and the logical charge prefix, peaks and publication on both paths. For every supported configuration, including zero optional allowance, require termination and
+
+$$
+\operatorname{core}(\operatorname{Run}(m)) =
+\operatorname{core}(\operatorname{Run}(\mathrm{off})).
+$$
+
+Relate equal core states at each scheduled action. A capture step must leave that relation unchanged and decrease a finite work allowance or finish. Simulate the same core transition, including denied charges, failed probes, nested rollback and recovery. Induct through root publication. Bound cleanup as well as recording. Separately establish actual allocation, stack and retained-buffer bounds on each target. Equality of elapsed time or total memory is outside this claim. A shared unbounded allocator that can starve the core violates the premise.
+
+**Fidelity and coverage.** Independently project the committed source occurrences, X, K, R and permitted input slices under one fixed visibility policy. For a complete requested view, match every promised occurrence in both directions by parent, use, ordinal and role. Check branch, logical path, disposition, ordering, exact masked bits and local-to-root translation. Compare the three formats after projecting to their shared facts. No authorized occurrence may vanish behind an empty view. Missing detail, redaction, budget denial and renderer error follow their separate status contracts. A failed root cannot expose staged values.
+
+**Review cases.** Compare capture off, exact fit and one unit short before, during and after recovery. Exhaust the core and view independently and together. In the [examples](../../design/generic-codec/rust-runtime.md#formatted-output), swap the two PFCP parents, add the NAS-PDU origin twice, replace bit 84 by the resume point, and expose a hidden nibble via the parent hex byte. Each mutation must fail its own check even if PB values agree. Also change an editable PB after return and release its source buffer. The prior snapshot must remain valid or the view must reject the mismatched owner. These are design cases. They establish no protocol coverage, byte replay or installed-wheel result.
 
 ### When can we make a claim about the installed package?
 

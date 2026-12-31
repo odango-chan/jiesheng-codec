@@ -1,11 +1,13 @@
-> **Scope:** Rust-facing API, ownership, error, resource, and refinement mapping only. The normative wire and constructor semantics are owned by [semantic-contracts.md](../schema/semantic-contracts.md). This document maps the proposed engineering contracts to Rust; it must not invent or redefine protocol behavior.
+> **Scope:** Rust-facing API, value model, presentation, ownership, errors, resources and refinement mapping. The normative wire and constructor semantics are owned by [semantic-contracts.md](../schema/semantic-contracts.md). This document maps the proposed engineering contracts to Rust; it must not invent or redefine protocol behavior.
 
 # Rust Runtime Design
 
 [Current obligations](../../verification/formal/traceability/TRACEABILITY.md#assurance-map) · A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 · A7-COMMON-006 · A7-COMMON-007 · A7-COMMON-008 · A7-COMMON-009 · A7-COMMON-010
 
 **Status:** design baseline, pending review  
-**Date:** 2026-12-28
+**Date:** 2026-12-31
+
+[One call](#runtime-flow) · [Value Model](#value-model) · [Formatted Output and three protocol examples](#formatted-output)
 
 ## 1. Role and lifecycle
 
@@ -34,6 +36,7 @@ Load normalizes, resolves static references, compiles plans, and fails closed. D
 | rules | Wire-executable conditions, presence/layout rules, length/count, scoped references; preserve semantic-only condition metadata without execution |
 | placement | Compiled anchor/segment plans and static uniqueness checks |
 | value | Dynamic Protobuf/value mapping and presence preservation |
+| presentation | [Read-only views](#formatted-output), coordinate projection, visibility and view limits |
 | error | Typed error categories and source/runtime locations |
 | budget | Explicit limits and monotonic accounting |
 | profile | NAS/PFCP metadata adapters; no protocol-specific core branches |
@@ -93,7 +96,7 @@ If code reveals that a design is incomplete, do not silently invent behavior. St
 
 The mathematical contract is a design aid. Rust implementation must be driven by explicit state and ownership contracts, not by translating notation mechanically or copying Go control flow.
 
-### 8.1 Core Rust representations
+### 9.1 Core Rust representations
 
 The following are proposed representations; names may change during implementation, but their invariants must remain.
 
@@ -115,7 +118,7 @@ The following are proposed representations; names may change during implementati
 
 Use `usize` only at the memory/slice boundary. Keep semantic units explicit and use `checked_add`, `checked_mul`, and checked conversions before indexing or allocation. Do not use `wrapping_*` or unchecked casts for wire lengths and offsets.
 
-### 8.2 Proposed API shape
+### 9.2 Proposed API shape
 
 The public surface should remain small:
 
@@ -146,7 +149,7 @@ These signatures are illustrative, not frozen. No caller-supplied DecodeContext 
 
 Verify returns, errors and rollback at each exit. For failed precharge check the denied action, location and prior charges including recovered children. Pin the policy before comparing concrete Rust outputs. Testing membership of a single result in the allowed set cannot establish policy consistency.
 
-### 8.3 Internal execution pattern
+### 9.3 Internal execution pattern
 
 Use an explicit per-call state, for example:
 
@@ -178,7 +181,7 @@ A constructor implementation should follow the same sequence:
 
 A checkpoint/rollback mechanism may be used internally, but the public API must not expose a partial successful result after failure. Do not clone the entire output buffer on every node merely to obtain atomicity; choose a stack-scoped writer checkpoint or staged region buffer and benchmark it.
 
-### 8.4 Mapping constructors to modules
+### 9.4 Mapping constructors to modules
 
 | CoreSyntax | Main Rust module | Key implementation responsibility |
 |---|---|---|
@@ -194,7 +197,7 @@ A checkpoint/rollback mechanism may be used internally, but the public API must 
 | Delegate | adapter | bounded interface and error/budget reconciliation |
 | C11 → C4 | profile/load/layout | registry validation and message-plan selection |
 
-### 8.5 Rust-specific safety and performance rules
+### 9.5 Rust-specific safety and performance rules
 
 - Prefer safe Rust in the generic core; require a measured performance case and separate review before any `unsafe`.
 - Never index a slice until the corresponding checked region has been validated.
@@ -252,3 +255,113 @@ The POC now has a BitRegion-bounded read/write path, explicit rejection of zero/
 The runtime design must be checked against the pinned local NAS and NEWNAS Schema snapshots under `examples/`. Do not design replacement protocol schemas. Define how the vendored Descriptor inputs and typed options are loaded, normalized, represented in CoreSyntax, and either supported or rejected.
 
 Do not add Schema-specific runtime branches. Do not ask the Schema to change merely because a proposed Rust API is inconvenient. Record a genuine source expressiveness gap separately and resolve it through the minimal-change process before implementation is authorized.
+
+<a id="runtime-flow"></a>
+## 15. What survives one call?
+
+**PROPOSED · #9 / #43 · 2026-12-31.** Start with the [logical components](architecture.md#output-boundary) at dev `43dc15b1`. This proposal refines ownership and observation. The [semantic contracts](../schema/semantic-contracts.md#effective-occurrence) still decide outcomes. Reconcile #7 and #8 before closing #9. Independent review and Owner acceptance under #10 remain pending.
+
+Consider two identical list elements. They may share one compiled body. A receiver can keep the first and ignore the second. Which bytes belong to each? A plan node identifies neither occurrence. A generated object may contain only one element. Keep the following lifetimes separate.
+
+| Owner | Construction and access | Release or publication |
+|---|---|---|
+| Load → ProfilePlan | Check descriptor identity, version, entry, capability and static source bindings. Share immutable type bodies. Retain the binding from each use to its source occurrence, role, branch and wire owner even after inlining. | Publish the entire admitted plan or a Load error. Plan handles keep metadata alive. No input or invocation state in the plan. |
+| Decode → CallState | Borrow a stable bounded input. Own the frame stack, checked cursor, facts, core budget, provisional values and required evidence. Each child records its region, return point and transaction checkpoint. | Commit to the parent only after exit checks. Only root success publishes the decoded result. Root failure drops provisional data and returns the specified error. |
+| Encode → CallState | Freeze one version of the caller's writable value and assertions for measurement and emission. Use the plan's scheduled checks and write ownership. | Commit bytes only after coverage checks. Release the writer on failure. Never consume presentation data as input. |
+| Result → adapters | Own immutable committed values and required observations. Copy escaping borrowed data within core limits or hold a charged immutable owner. Separate editable PB objects from this snapshot. | Release each owner after its last reference. An exported object cannot refer to stack frames, mutable Python buffers or recycled indices. |
+
+A child recovery first restores its checkpoint. Only the authorized handler may commit the specified retained evidence and resume at the certified end. Keep paid work and peaks. A failed probe leaves no visible child. An exhausted core budget follows core failure rules even when detail capture is available. A shared plan can serve concurrent calls because each invocation owns its own transaction and capture state.
+
+<a id="value-model"></a>
+## 16. Value Model and the PB boundary
+
+Use the existing [value bridge](../schema/semantic-contracts.md#value-bridge). On Decode success `DecodedMessage` represents `(X,K,R)`. X contains effective typed values. K is the exact consumption endpoint in the declared unit. R contains required observations and diagnostics. Physical occurrences are the semantic sequence W. W need not be materialized in full. An optional presentation record in §17 cannot replace R.
+
+| Shape in X | Identity and projection | Discriminating case |
+|---|---|---|
+| Leaf | Bind the declared type and exact value. Preserve bit length and order for bit strings, bytes for octet strings and numeric identity for enums. Keep any required original code separately in R. | A zero-length octet string is present. A normalized enum label cannot recover a reserved receive code. |
+| SEQUENCE | Resolve fields by stable use identity in declaration order. For presence-bearing positions use `Absent` or `Present(value)`. | A present zero and an empty message differ from absence. Unavailable execution knowledge never becomes absence. |
+| CHOICE | Store the selected alternative identity and payload together. Map to the corresponding PB case. Keep caller-selectable representations even if payloads coincide. | A selected empty case differs from an unset optional choice. A required unset choice fails. |
+| SEQUENCE OF | Preserve effective order and duplicates. Keep optional container presence outside the vector. Address each retained item by its logical index within the parent. | With physical actions Keep, Ignore, Keep, indices 0 and 2 map to logical 0 and 1. The middle item has no value index. |
+| Bounded or delegated content | Attach a typed child only if its declared execution returned one. Carry opaque content as bounded bytes under its own type. | A recognizable prefix does not authorize another decoder. |
+
+**Binding decision.** Check the generated class against the admitted descriptor and entry. Use the binding table for field numbers, oneof cases and presence support. A bare repeated field collapses absent and present-empty. If that distinction is promised, require a presence-bearing container or reject the incapable binding at admission. Apply the same collision check to implicit scalars. An empty getter cannot supply lost evidence. A PB object alone need not encode K or R. The result adapter must preserve their promised projection alongside it. See [the existing NAS audit](../../validation/nas/nas-schema-mapping.md#pb-scalar-presence).
+
+**Editing.** Read an outgoing object into writable X and internal assertions H. Follow `Input`, `OutputOnly`, `Checked` and `ImplicitAssertion` at each use. Converting a received result into a fresh editable value starts with no assertions. Direct submission of a checked object retains explicit assertions, including zero. If a two-byte value grows to three, a derived length becomes 3. An explicit checked 2 conflicts. The old receive length remains 2 in the original snapshot. Never mix a new PB value with old positions or silently resurrect an ignored IE. Fresh sends require no receive history.
+
+<a id="formatted-output"></a>
+## 17. Formatted Output from one Decode
+
+### 17.1 Evidence and lifetime
+
+A formatter sees a read-only projection of a single result. It has no cursor, writer, rule evaluator or delegate. A value view needs only X and the matching type metadata. A wire view additionally requires verified evidence for every displayed claim. Call the optional capture `Detail`. R remains mandatory even with `Detail` off. `Detail` is local to this result. Never join by type name, cached plan index or byte equality.
+
+| Record | Required interpretation |
+|---|---|
+| Snapshot | Bind plan revision, entry, input owner, invocation and visibility policy. A retained slice holds an immutable owner or a bounded copy. Charge the whole backing allocation if pinned. Release with the last result or view. |
+| Occurrence | Key by parent occurrence, source use and zero-based physical ordinal at that use. Record disposition and optional logical path into X. Store the selected branch and references to observed selector inputs. A selector reference does not consume its bits again. |
+| Framing and pieces | Record the declared form, ordered T/L/V, count, padding or data pieces as applicable, and the source owner of each piece. Keep raw, interpreted and derived facts distinct. Derived-only facts have no physical span. A container summarizes children without claiming a second write. |
+| Recovery | Link only committed evidence to the disposition. Keep diagnostic path, first error location when defined, evidence end and resume point separate. Display skipped bytes only as authorized raw evidence. |
+
+Use [Wire coordinates](wire-primitives-design.md). Every piece lists absolute half-open bit ranges `[start,end)` in value order, MSB first within the displayed octet. Preserve gaps. For a contiguous child starting at bit b, local `[i,j)` maps to `[b+i,b+j)` after checked arithmetic and parent containment. For fragmented data intersect with each mapped segment and translate separately. Without a certified mapping, show local coordinates with a frame label or mark the absolute position unavailable. Never invent a continuous range. Dump rows sort by absolute octet, then bit position, then recorded ordinal. A dash denotes a bit outside the piece.
+
+### 17.2 Capture and publication
+
+1. **Off by default.** Skip `Detail` and the display tree. Do not retain an input solely for display. A later request may use available facts from X, K and R. Report `unavailable` for missing detail. Never reparse or invoke a delegate to fill gaps.
+2. **Opt in before execution.** Reserve a separate bounded allowance for capture work, records, depth and retained storage. Stage records with the current scope. Roll them back with that scope, preserving only authorized recovery facts. Publish `Detail` only after root success. On root failure publish only the specified core error, never a partial value or dump.
+3. **Isolation.** Precharge each optional action. On a denied charge or recoverable allocation failure, stop capture, discard `Detail`, release optional storage and report `limited` separately on success. Core checks, charges, peaks, recovery and first error stay unchanged. Bound combined physical storage separately, including allocator overhead. If isolation cannot be guaranteed, disable capture before running the core. Never borrow from core reserves.
+4. **Render after commit.** Check snapshot identity. Apply visibility before serializing any labels, derived summaries, raw bytes or diagnostics. Unknown visibility defaults to hidden. Mask overlapping parent and child views, including the hex column. Limit traversal, depth and UTF-8 output bytes. On overflow return `limited` with no partial document. A mismatched snapshot or failed renderer yields a view error only. The committed result stays usable.
+
+**View selection.** Value JSON and value trees walk X without capture. Detailed JSON and trees join effective items to physical occurrences by logical path and list authorized ignored occurrences separately. A bit dump additionally needs actual bit pieces. Distinguish `complete`, `unavailable`, `limited` and a view error for the requested projection. Redaction is a visibility decision per item. Judge completeness against the approved view. A dump requested from values alone must report unavailable detail rather than silently substitute a value tree.
+
+### 17.3 Three projections of the same field
+
+The following is an authorized, synthetic slice of [AuthenticationRequest](../../../examples/NAS/schema/nas_5gmm.proto) from the [NAS 2.4.0 / v8 snapshot](../../../examples/README.md). Use `7E 00 56 07 02 00 00` only to exercise layout. No claim about a valid authentication procedure follows. The JSON and tree excerpts focus on ABBA. The dump includes its preceding octet.
+
+**JSON proposal.** Use ordered child arrays, explicit presence, selected alternative and typed leaves. Encode exact integers as decimal strings and octets as uppercase hex. Keep bit length for bit strings. Value-only JSON omits the wire section. Detailed JSON attaches evidence by occurrence. Hidden, absent and unavailable are distinct states. This is a display projection, with no JSON input commitment.
+
+```json
+{
+  "kind": "SEQUENCE",
+  "name": "AuthenticationRequest",
+  "children": [{
+    "name": "abba", "presence": "present",
+    "wire": {
+      "ordinal": 0, "form": "LV",
+      "pieces": [
+        {"role": "L", "bits": [[32, 40]], "observedOctets": "2"},
+        {"role": "V", "bits": [[40, 56]], "hex": "0000"}
+      ]
+    }
+  }]
+}
+```
+
+**Tree and Structured Protocol Dump**
+
+```text
+AuthenticationRequest  SEQUENCE
+  abba[0]  LV
+    L  2 octets     [32,40)
+    V  00 00        [40,56)
+
+3>  07  0000----    spare
+        ----0111    ng_ksi
+4>  02  00000010  L abba[0]  2 octets
+5>  00  00000000  V abba[0]
+6>  00  00000000  V
+```
+
+The two masks at octet 3 cover `[24,28)` and `[28,32)` once. The L observed on receipt is independent of the next send. Removing the final octet leaves only eight available value bits. The renderer cannot supply the missing eight or claim a complete LV.
+
+### 17.4 Counterexamples for review
+
+The PFCP and NGAP cases below use the 2026-12-29 example dumps only as presentation requirements. Offsets here are zero-based octets unless marked as bits. No captured payloads, interoperability claims or new protocol support are required.
+
+| Case | Expected projection | Reject this shortcut |
+|---|---|---|
+| NAS · [#39 bounded example](https://github.com/odango-chan/jiesheng-codec/blob/c63547ff65592695b09b5761456d9f9b7e9e8a84/docs/validation/nas/nas-schema-mapping.md#a4-repair) | For the authorized QoS recovery case, show first error at bit 84, evidence end at octet 11 and resume point at octet 12. Check the parent guard independently. | Labeling bit 96 as the error, publishing a rolled-back child or presuming recovery on parent truncation. |
+| PFCP · Session Establishment Request | Octet `0x21` at offset 0 splits flags. Two Create PDR groups have T/L headers at 52 and 212. Their V ranges are `[56,212)` and `[216,373)` for lengths 156 and 157. Nested PDR ID values occupy `[60,62)` and `[220,222)`. Preserve both parent paths and each nested TLV. | Keying by IE type merges the groups. Including the four header octets in V shifts the second boundary. |
+| NGAP · initialUEMessage | Preserve the `initiatingMessage` CHOICE, first-octet masks `000-----` and `---00000`, procedureCode at 1, criticality at 2, then the open value and ordered protocolIEs with id, criticality and value. In this dump NAS-PDU has a length at 17 and payload `[18,63)`. When an authorized nested result exists, its local bit 0 maps to root bit 144. Otherwise retain opaque octets. | Assigning the entire first octet to CHOICE, interpreting alignment bits as a field or assuming every NAS-PDU has a decoded subtree. |
+
+[Verification plan](../../verification/formal/formal-verification.md#output-proof) · Open for review under #9, #43 and #13 are the exact public result shape, exposure policy, allocation ceilings and serialization version. No implementation or format freeze.
