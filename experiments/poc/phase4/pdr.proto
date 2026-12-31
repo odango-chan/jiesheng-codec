@@ -1,0 +1,84 @@
+syntax = "proto3";
+package pfcp.pdr;
+import "core/options.proto";
+
+// Projection of §7.5.2.1 onto Create PDR occurrences only. No session header.
+// Leaf values are width probes. No session state, address or enum validation.
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pfcp.pdr.Projection" RESTRICTED: true
+  SET: {
+    NAME: "requests" WIDTH: 16
+    ROW: { ID: "create" KEY: 1 MEMBER: 1
+           FRAME: { PREFIX_BITS: 16 } }
+    ROW: { ID: "outside" OTHERWISE: true ACTION: UNSUPPORTED }
+  }
+  SET: {
+    NAME: "pdr" WIDTH: 16
+    ROW: { ID: "id" KEY: 56 MEMBER: 1 LIMIT: 1 FIRST: true
+           FRAME: { PREFIX_BITS: 16 IGNORE_SUFFIX: true } }
+    ROW: { ID: "precedence" KEY: 29 MEMBER: 2 LIMIT: 1 FIRST: true
+           FRAME: { PREFIX_BITS: 16 IGNORE_SUFFIX: true } }
+    ROW: { ID: "pdi" KEY: 2 MEMBER: 3 LIMIT: 1 FIRST: true
+           FRAME: { PREFIX_BITS: 16 } }
+    ROW: { ID: "outside" OTHERWISE: true ACTION: UNSUPPORTED }
+  }
+  SET: {
+    NAME: "pdi" WIDTH: 16
+    ROW: { ID: "source" KEY: 20 MEMBER: 1 LIMIT: 1 FIRST: true
+           FRAME: { PREFIX_BITS: 16 IGNORE_SUFFIX: true } }
+    ROW: { ID: "outside" OTHERWISE: true ACTION: UNSUPPORTED }
+  }
+};
+
+message Projection {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "require_create" TEST_EXPR: {
+    OP: EQ ARG: { MATCH: { PATH: "items[]" TEST: { PRESENT: "create" } CAP: 1 } }
+    ARG: { U: 1 }
+  }};
+  repeated RequestItem items = 1 [(codec.SEQUENCE_OF).END = true];
+}
+message RequestItem {
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "requests" PREFIX_BITS: 16 };
+    CreatePdr create = 1;
+  }
+}
+message CreatePdr {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "require_id" TEST_EXPR: {
+    OP: EQ ARG: { MATCH: { PATH: "items[]" TEST: { PRESENT: "id" } CAP: 1 } }
+    ARG: { U: 1 }
+  }};
+  option (codec.CHECK) = { ID: "require_precedence" TEST_EXPR: {
+    OP: EQ ARG: { MATCH: { PATH: "items[]" TEST: { PRESENT: "precedence" } CAP: 1 } }
+    ARG: { U: 1 }
+  }};
+  option (codec.CHECK) = { ID: "require_pdi" TEST_EXPR: {
+    OP: EQ ARG: { MATCH: { PATH: "items[]" TEST: { PRESENT: "pdi" } CAP: 1 } }
+    ARG: { U: 1 }
+  }};
+  repeated PdrItem items = 1 [(codec.SEQUENCE_OF).END = true];
+}
+message PdrItem {
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "pdr" PREFIX_BITS: 16 };
+    uint32 id = 1 [(codec.BITS) = 16];
+    uint32 precedence = 2 [(codec.BITS) = 32];
+    Pdi pdi = 3;
+  }
+}
+message Pdi {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "require_source" TEST_EXPR: {
+    OP: EQ ARG: { MATCH: { PATH: "items[]" TEST: { PRESENT: "source" } CAP: 1 } }
+    ARG: { U: 1 }
+  }};
+  repeated PdiItem items = 1 [(codec.SEQUENCE_OF).END = true];
+}
+message PdiItem {
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "pdi" PREFIX_BITS: 16 };
+    uint32 source = 1 [(codec.BITS) = 8];
+  }
+}

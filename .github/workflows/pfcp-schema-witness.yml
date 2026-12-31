@@ -1,0 +1,42 @@
+name: PFCP schema witnesses
+on:
+  push:
+    branches: [dev, validation/phase4-pfcp]
+    paths:
+      - 'experiments/poc/phase4/**'
+      - 'docs/validation/pfcp/**'
+      - 'docs/design/generic-codec/fixtures/layered/core/options.proto'
+      - 'experiments/poc/nas-rc1/requirements.txt'
+      - '.github/workflows/pfcp-schema-witness.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  descriptors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - name: Compile each restricted root separately and check projections
+        run: |
+          out="$RUNNER_TEMP/pfcp"
+          mkdir -p "$out"
+          for name in heartbeat pdr; do
+            python -m grpc_tools.protoc -Iexperiments/poc/phase4 \
+              -Idocs/design/generic-codec/fixtures/layered \
+              --include_imports --descriptor_set_out="$out/$name.pb" \
+              --python_out="$out" core/options.proto "$name.proto"
+          done
+          PYTHONPATH="$out" python -B experiments/poc/phase4/check.py "$out"
+          cd "$out"
+          sha256sum heartbeat.pb pdr.pb > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pfcp-descriptors
+          path: |
+            ${{ runner.temp }}/pfcp/*.pb
+            ${{ runner.temp }}/pfcp/SHA256SUMS
+          if-no-files-found: error
