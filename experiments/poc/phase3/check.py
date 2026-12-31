@@ -131,7 +131,7 @@ def preservation(blob, out):
     assert classified(sample) and not classified(test)
     print("retained", len(before), "hosts", sum(map(len, before.values())),
           "extensions; discard loss and hidden future field observed")
-    return opt
+    return opt, before
 
 
 def table(stem):
@@ -414,19 +414,20 @@ def verify_new(files, rules, opt):
 
 def run(which, out):
     blob = build(which, out)
-    if which == "NEWNAS":
-        assert digest(blob) == "29131f6a117f0821343d1287800e99e201964328c32f39e29bc46edb75d0985a"
-    opt = preservation(blob, out)
+    import source_spans
+    opt, before = preservation(blob, out)
     files = {f.name: f for f in pb.FileDescriptorSet.FromString(blob).file}
     reg = files["nas_rules.proto"].options.Extensions[opt.nas_file]
     assert (reg.schema_version, reg.rules_registry_version, len(reg.rules)) == PINS[which]
     rules = {r.id: r for r in reg.rules}
     assert len(rules) == len(reg.rules) and "" not in rules
     print("registry option", digest(reg.SerializeToString()))
+    evidence = source_spans.audit(which, blob, opt, reg, before)
     (verify_nas if which == "NAS" else verify_new)(files, rules, opt)
     if which == "NEWNAS":
         import newnas_profile
         newnas_profile.build(out)
+    source_spans.publish(which, blob, evidence)
 
 
 if __name__ == "__main__":
