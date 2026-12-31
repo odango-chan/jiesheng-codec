@@ -595,11 +595,76 @@ theorem failed_attempt (lim : Vector) (site : Site V A) (i q a : Nat)
   · obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
     exact Or.inl ⟨rfl,rfl⟩
 
+/- Failure prefix indexed by the actual remaining count and entry
+   state. Each successful paid call hands its own result to the next
+   constructor. The last paid call may itself have failed. -/
+def Issued (lim : Vector) (suffix a n i : Nat) (s : State (Store V A) Book) (q : Nat) : Prop :=
+  Counted.ceiling s.pos s.cap suffix n a = some q ∧
+  (s.pos ≤ q ∧ q ≤ s.cap ∧ a ≤ q-s.pos) ∧
+  ∀ d, need s.book (Dynamic.fee (.instanceAt i s.pos)) d ≤ lim d
+
+inductive PaidPrefix (lim : Vector) (site : Site V A) (suffix a : Nat) :
+    Nat → Nat → State (Store V A) Book → List Dynamic.Event → Book → Prop where
+  | done {n i s} : PaidPrefix lim site suffix a n i s [] s.book
+  | failed {n i s q d b} :
+      Issued lim suffix a n i s q →
+      Dynamic.invoke lim (.instanceAt i s.pos) q a false (runOne lim site i) s =
+        .fail d b [.instanceAt i s.pos] →
+      PaidPrefix lim site suffix a (n+1) i s [.instanceAt i s.pos] b
+  | next {n i s q u xs b} :
+      Issued lim suffix a n i s q →
+      Dynamic.invoke lim (.instanceAt i s.pos) q a false (runOne lim site i) s =
+        .ok u [.instanceAt i s.pos] →
+      PaidPrefix lim site suffix a n (i+1) u xs b →
+      PaidPrefix lim site suffix a (n+1) i s (.instanceAt i s.pos :: xs) b
+
+theorem locate_paid (lim : Vector) (site : Site V A) (suffix a n i : Nat)
+    (s : State (Store V A) Book) (paid : List Dynamic.Event) (b : Book)
+    (hist : PaidPrefix lim site suffix a n i s paid b) (j : Nat) (e : Dynamic.Event)
+    (atIndex : paid[j]? = some e) :
+    ∃ (u : State (Store V A) Book) (q : Nat),
+      e = .instanceAt (i+j) u.pos ∧ Issued lim suffix a (n-(j+1)) (i+j) u q := by
+  induction hist generalizing j with
+  | done => simp at atIndex
+  | @failed n i s q d b issued _ =>
+    cases j with
+    | zero =>
+      have eq : Dynamic.Event.instanceAt i s.pos = e := Option.some.inj atIndex
+      exact ⟨s,q,eq.symm,by rw [show n+1-(0+1) = n by omega]; exact issued⟩
+    | succ => simp at atIndex
+  | @next n i s q u xs b issued _ _ ih =>
+    cases j with
+    | zero =>
+      have eq : Dynamic.Event.instanceAt i s.pos = e := Option.some.inj atIndex
+      exact ⟨s,q,eq.symm,by rw [show n+1-(0+1) = n by omega]; exact issued⟩
+    | succ j =>
+      rw [show i+(j+1) = i+1+j by omega,show n+1-(j+1+1) = n-(j+1) by omega]
+      exact ih j atIndex
+
+theorem charged_failure (lim : Vector) (site : Site V A) (suffix a n i q : Nat)
+    (s : State (Store V A) Book) (d : Error) (b : Book)
+    (ceiling : Counted.ceiling s.pos s.cap suffix n a = some q)
+    (bad : Dynamic.invoke lim (.instanceAt i s.pos) q a false (runOne lim site i) s =
+      .fail d b [.instanceAt i s.pos])
+    (paid : s.book.current .instances + 1 ≤ b.current .instances) :
+    Issued lim suffix a n i s q := by
+  unfold Dynamic.invoke at bad
+  split at bad
+  · rename_i fit
+    split at bad
+    · have same := (Result.fail.inj bad).2.1
+      rw [same] at paid
+      omega
+    · rename_i granted
+      exact ⟨ceiling,fit,(grant _ _ _).mp granted⟩
+  · contradiction
+
 theorem failed_count (lim : Vector) (site : Site V A) (suffix a n i : Nat)
     (s : State (Store V A) Book) (d : Error) (b : Book) (xs : List Dynamic.Event)
     (bad : Dynamic.counted lim suffix a (runOne lim site) n i s = .fail d b xs) :
     xs.length ≤ n ∧
       ∃ paid pending : List Dynamic.Event, xs = paid ++ pending ∧
+        PaidPrefix lim site suffix a n i s paid b ∧
         s.book.current .instances + paid.length ≤ b.current .instances ∧
         (pending = [] ∨ ∃ p dim, pending = [.instanceAt (i+paid.length) p] ∧
           d = .denied p dim) := by
@@ -609,26 +674,27 @@ theorem failed_count (lim : Vector) (site : Site V A) (suffix a n i : Nat)
     split at bad
     · contradiction
     · obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
-      exact ⟨Nat.le_refl _,[],[],rfl,Nat.le_refl _,Or.inl rfl⟩
+      exact ⟨Nat.le_refl _,[],[],rfl,.done,Nat.le_refl _,Or.inl rfl⟩
   | succ n ih =>
     rw [Dynamic.counted] at bad
     split at bad
     · obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
-      exact ⟨Nat.zero_le _,[],[],rfl,Nat.le_refl _,Or.inl rfl⟩
+      exact ⟨Nat.zero_le _,[],[],rfl,.done,Nat.le_refl _,Or.inl rfl⟩
     · rename_i q eq
       cases first : Dynamic.invoke lim (.instanceAt i s.pos) q a false (runOne lim site i) s with
       | fail err next ys =>
         rw [first] at bad
         obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
         rcases failed_attempt _ _ _ _ _ _ _ _ _ first with ⟨rfl,rfl⟩ | ⟨rfl,h⟩
-        · exact ⟨Nat.zero_le _,[],[],rfl,Nat.le_refl _,Or.inl rfl⟩
+        · exact ⟨Nat.zero_le _,[],[],rfl,.done,Nat.le_refl _,Or.inl rfl⟩
         · rcases h with ⟨dim,denied,rfl⟩ | paid
-          · exact ⟨Nat.succ_le_succ (Nat.zero_le _),[],[.instanceAt i s.pos],rfl,Nat.le_refl _,
+          · exact ⟨Nat.succ_le_succ (Nat.zero_le _),[],[.instanceAt i s.pos],rfl,.done,Nat.le_refl _,
               Or.inr ⟨_,dim,rfl,denied⟩⟩
-          · exact ⟨Nat.succ_le_succ (Nat.zero_le _),[.instanceAt i s.pos],[],rfl,paid,Or.inl rfl⟩
+          · exact ⟨Nat.succ_le_succ (Nat.zero_le _),[.instanceAt i s.pos],[],rfl,
+              .failed (charged_failure _ _ _ _ _ _ _ _ _ _ eq first paid) first,paid,Or.inl rfl⟩
       | ok u ys =>
         rw [first] at bad
-        obtain ⟨_,_,v,as',call,_,_,rfl,rfl⟩ := (Dynamic.granted _ _ _ _ _ _ _ _ _).mp first
+        obtain ⟨fit,bill,v,as',call,_,_,rfl,rfl⟩ := (Dynamic.granted _ _ _ _ _ _ _ _ _).mp first
         have keep := ((item_sound lim site i).2 (Dynamic.narrow s (.instanceAt i s.pos) q)
           .instances).1 rfl
         rw [call] at keep
@@ -641,10 +707,10 @@ theorem failed_count (lim : Vector) (site : Site V A) (suffix a n i : Nat)
         | fail err last zs =>
           rw [next] at bad
           obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
-          obtain ⟨len,paid,pending,rfl,debit,unpaid⟩ := ih (i+1) _ zs next
+          obtain ⟨len,paid,pending,rfl,hist,debit,unpaid⟩ := ih (i+1) _ zs next
           change v.book.current .instances + paid.length ≤ _ at debit
           refine ⟨Nat.succ_le_succ len,.instanceAt i s.pos :: paid,pending,rfl,
-            by rw [List.length_cons]; omega,?_⟩
+            .next ⟨eq,fit,bill⟩ first hist,by rw [List.length_cons]; omega,?_⟩
           rw [List.length_cons,show i + (paid.length+1) = i+1+paid.length by omega]
           exact unpaid
 
@@ -696,6 +762,8 @@ theorem scoped_controls :
     check sampleEvent (.child 0 99) = none ∧
     check {sampleEvent with source := 42} (.child 0 123) = none ∧
     check stale (.child 0 123) = none ∧
+    check {sampleEvent with issued := {sampleEvent.issued with key := some 2}}
+      (.child 0 123) = none ∧
     check sampleEvent (.denied 0 .steps) = none ∧
     check sampleEvent (.child 0 123) = some 13 ∧
     check atEnd (.child 8 124) = some 14 ∧
@@ -707,5 +775,17 @@ theorem outside_control :
     Transaction.publish run = .error (.child 99 123) ∧
       (Transaction.spent run).current .steps = 1 ∧ (unwind s run).staged = s.staged :=
   ⟨rfl,rfl,rfl⟩
+
+theorem recovered_control :
+    let s : State (Store Nat Nat) Book := ⟨0,8,⟨[],17⟩,initial⟩
+    let site := sampleSite sampleEvent 0 123
+    let pass := runOne (fun _ => 2) site 0 s
+    let short := runOne (fun _ => 1) site 0 s
+    let skipped : Item Nat := ⟨some 2,some 1,0,8,.skip 13 7⟩
+    Transaction.publish pass = .ok (8,⟨[skipped],17⟩) ∧
+    (Transaction.spent pass).current .steps = 2 ∧
+    Transaction.publish short = .error (.denied 0 .steps) ∧
+    (Transaction.spent short).current .steps = 1 ∧ (unwind s short).staged = s.staged :=
+  ⟨rfl,rfl,rfl,rfl,rfl⟩
 
 end Receivers

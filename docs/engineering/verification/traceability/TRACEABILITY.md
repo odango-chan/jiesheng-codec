@@ -206,6 +206,8 @@
 
 **Run note.** At c5dc413d Lean 52978091928 passed with 945 named theorems, 4,809 distinct environment names and 110 modules. Documentation 52978091824 passed. Layered schema 52978091866 required an explicit local anchor on this page, now supplied.
 
+**A2-COMMON-001/002 and A3-COMMON-005/008/016/018 (PARTIAL).** [ListOptions](../../../../formal/lean/ListOptions.lean) checks the resolved list tree, directional count evidence and the zero-progress restriction. Printable.slot_witness preserves the old result. Its checked variant requires well-typed extension payloads and rejects a Boolean in a list option. [Aliases](../../../../formal/lean/Aliases.lean) filters representatives by available evidence, requires one authorized class for a tie and runs the same paid forward probe. The binder must show class membership implies semantic equivalence. Following review, Interfaces.project uses an explicit role map and excludes marker peeks, marker transfer and pure selector acquisitions from the primary data projection. Immediate recognition at zero attempts still charges one physical byte. Receivers.locate_paid tracks absolute indices within the charged prefix. Run 52978371319 exposed an identifier conflict and two elaboration errors in the frame and marker modules.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 

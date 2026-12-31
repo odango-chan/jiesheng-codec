@@ -187,9 +187,10 @@ theorem bind_sound (f g : Action) (a : Transaction.Sound f) (b : Transaction.Sou
     obtain ⟨u,ys,zs,first,last,_⟩ := (bind_ok_iff _ _ _ _).mp ok
     obtain ⟨lo,hi,cap⟩ := a.1 _ _ _ bound first
     obtain ⟨lo',hi',cap'⟩ := b.1 _ _ _ hi last
-    exact ⟨Nat.le_trans lo lo',by rw [← cap]; exact hi',cap'.trans cap⟩
+    exact ⟨Nat.le_trans lo lo',hi',cap'.trans cap⟩
   · intro s
     have keep := a.2 s
+    dsimp only
     cases eq : f s with
     | fail => rw [eq] at keep; exact keep
     | ok u xs =>
@@ -204,10 +205,12 @@ theorem branch_sound (p : Plan) (f g : Action)
     Transaction.Sound (fun u => if u.staged.1.value = p.marker then f u else g u) := by
   constructor
   · intro s t xs bound ok
+    dsimp only at ok
     split at ok
     · exact a.1 _ _ _ bound ok
     · exact b.1 _ _ _ bound ok
   · intro s
+    dsimp only
     split
     · exact a.2 s
     · exact b.2 s

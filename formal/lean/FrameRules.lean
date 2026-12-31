@@ -83,7 +83,7 @@ def applicable (a : Operands.Site) (n : Nat) (p : Parameters) :=
   | .fixed _ => p.reserve.isNone
   | .takePrefix w => p.reserve.isNone && decide (1 ≤ w ∧ w ≤ 64)
   | .length t =>
-    p.reserve.isNone && decide ((analyze a n t).map Result.domain = some .u)
+    p.reserve.isNone && decide ((analyze a n t).map Result.domain = some Operands.Domain.u)
 
 def load (a : Operands.Site) (n : Nat) (xs : List Child) :=
   if check n (.obj .frame) (.node xs) then

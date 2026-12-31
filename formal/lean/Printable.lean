@@ -81,10 +81,50 @@ theorem support (e : Element) (u : Use Tree) (h : legal e = true) :
   · obtain ⟨_,_,rfl⟩ := hp; exact True.intro
   · obtain ⟨_,_,rfl⟩ := hc; exact True.intro
 
-theorem witness (e : Element) (u : Use Tree) (h : legal e = true) (hu : useOK u = true) :
+/- Only slot shape. This projection by itself does not inspect the
+   syntax or semantic feasibility of a repeated payload. -/
+theorem slot_witness (e : Element) (u : Use Tree) (h : legal e = true) (hu : useOK u = true) :
     ∃ xs, interpretSlot (spell e).carrier (author e u).site xs = some (e,u) := by
   have he : (author e u).options = spell e := by cases u <;> rfl
   rw [← he]
   exact ⟨_,tree_field e u h hu (support e u h)⟩
+
+def descriptor (n : Nat) (item : SyntaxItem) :=
+  check n (extensionSpec item.1).2.kind item.2
+
+def checkedSlot (n : Nat) (c : Carrier) (site : Site) (xs : List SyntaxItem) :=
+  if xs.all (descriptor n) then interpretSlot c site xs else none
+
+theorem checked_exact (n : Nat) (c : Carrier) (site : Site)
+    (xs : List SyntaxItem) (p : Element × Use Tree) :
+    checkedSlot n c site xs = some p ↔
+    (∀ x ∈ xs, Typed n (extensionSpec x.1).2.kind x.2) ∧ interpretSlot c site xs = some p := by
+  have h : xs.all (descriptor n) = true ↔
+      ∀ x ∈ xs, Typed n (extensionSpec x.1).2.kind x.2 := by
+    simp only [List.all_eq_true,descriptor,typed_exact]
+  rw [← h,checkedSlot]
+  split <;> simp_all
+
+theorem witness (n : Nat) (e : Element) (u : Use Tree)
+    (h : legal e = true) (hu : useOK u = true)
+    (trees : ∀ a ∈ printSlot (author e u), descriptor n (serialize a) = true) :
+    ∃ xs, checkedSlot n (spell e).carrier (author e u).site xs = some (e,u) := by
+  refine ⟨(printSlot (author e u)).map serialize, (checked_exact _ _ _ _ _).mpr ⟨?_,?_⟩⟩
+  · intro x hx
+    obtain ⟨a,ha,rfl⟩ := List.mem_map.mp hx
+    exact (typed_exact _ _ _).mp (trees a ha)
+  · have he : (author e u).options = spell e := by cases u <;> rfl
+    rw [← he]
+    exact tree_field e u h hu (support e u h)
+
+theorem malformed_list :
+    let t : Tree := .atom (.boolean true)
+    let e : Element := .boolean none
+    let u : Use Tree := .repeated t
+    let xs := (printSlot (author e u)).map serialize
+    useOK u = true ∧
+    (interpretSlot .boolean .repeated xs).isSome = true ∧
+    check 4 (.obj .sequenceOf) t = false ∧
+    (checkedSlot 4 .boolean .repeated xs).isSome = false := by decide
 
 end Printable

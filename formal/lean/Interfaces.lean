@@ -1,4 +1,5 @@
 import BasisCases
+import ProbeLoop
 
 namespace Interfaces
 open Structure Basis WireLedger Budget Sequences
@@ -121,8 +122,40 @@ def bounds : List Dynamic.Event → Nat
   | .boundary _ :: xs => bounds xs + 1
   | _ :: xs => bounds xs
 
-def project (xs : List Dynamic.Event) : Word :=
-  ⟨(sites xs).map Prod.fst,count xs,bounds xs⟩
+/- Resolve the operation role at each structural occurrence, before
+   erasing any events. Distinct occurrences cannot alias a site id.
+   Marker tests and transfers, peeks and selector-only reads retain I/O
+   accounting but are not primary data operations. -/
+inductive Role where
+  | payload | probe | marker | selector
+  deriving DecidableEq
+
+def project (role : Nat → Role) (xs : List Dynamic.Event) : Word :=
+  ⟨((sites xs).map Prod.fst).filter (fun i => role i == .payload),count xs,bounds xs⟩
+
+def assigned (i : Nat) : Role := if i = 7 then .selector else .payload
+
+theorem marker_roles (lim : Vector) (p : ProbeLoop.Plan) (role : Nat → Role)
+    (probe : role p.probeId = .probe) (marker : role p.readId = .marker)
+    (s u t : ProbeLoop.Cursor) (xs ys : List Dynamic.Event)
+    (peek : ProbeLoop.peek lim p s = .ok u xs)
+    (read : ProbeLoop.takeMarker lim p u = .ok t ys) :
+    project role (xs ++ ys) = ⟨[],0,0⟩ := by
+  obtain ⟨_,_,_,rfl⟩ := (success _ _ _ _ _ _ _).mp peek
+  obtain ⟨_,_,_,rfl⟩ := (success _ _ _ _ _ _ _).mp read
+  simp [project,sites,probe,marker,count,bounds]
+
+def markerSample : ProbeLoop.Plan :=
+  ⟨List.replicate 8 false,by decide,by decide,false,8,1,2,9⟩
+
+theorem immediate_marker :
+    let s : ProbeLoop.Cursor := ⟨0,8,(⟨[0#8],[]⟩,fun _ _ => false),Budget.initial⟩
+    let result := ProbeLoop.receive BasisCases.limit markerSample (fun _ u => .ok u []) 0 0 s
+    (match result with
+    | .ok t xs => t.pos = 8 ∧ sites xs = [(1,8),(2,8)] ∧
+        project (fun i => if i = 1 then .probe else .marker) xs = ⟨[],0,0⟩ ∧
+        t.book.current .input = 1
+    | .fail _ _ _ => False) := ⟨rfl,rfl,rfl,rfl⟩
 
 def sample : Kind → Node View
   | .c4 => .pair 6 (BasisCases.get 7 1)
@@ -137,14 +170,14 @@ def start (k : Kind) (bit : Bool) : State View Book :=
 def observed (k : Kind) (bit : Bool) : Option Word :=
   match eval BasisCases.limit (sample k) (start k bit) with
   | .fail _ _ _ => none
-  | .ok _ xs => some (project xs)
+  | .ok _ xs => some (project assigned xs)
 
 theorem concrete :
     observed .c1 false = some ⟨[3],0,0⟩ ∧
     observed .c2 false = some ⟨[1,2],0,0⟩ ∧
     observed .c3 false = some ⟨[1],0,1⟩ ∧
-    observed .c4 true = some ⟨[7,1],0,0⟩ ∧
-    observed .c4 false = some ⟨[7,2],0,0⟩ ∧
+    observed .c4 true = some ⟨[1],0,0⟩ ∧
+    observed .c4 false = some ⟨[2],0,0⟩ ∧
     observed .c6 false = some ⟨[1],1,0⟩ := ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 theorem explicit_tail :
@@ -155,27 +188,27 @@ theorem explicit_tail :
   have impossible : 2 ≤ 1 := (quiet h rfl rfl).2.1 (by simp [free])
   omega
 
-theorem separate (k : Kind) (q : Shape) (omit : free k q) :
+theorem separate (k : Kind) (q : Shape) (missing : free k q) :
     ¬ ∀ bit w, observed k bit = some w → Emits q w := by
   intro simulate
   obtain ⟨a,b,c,d,e,f⟩ := concrete
   cases k with
   | c1 =>
-    have bad : [3] = ([] : List Nat) := (quiet (simulate _ _ a) rfl rfl).1 omit
+    have bad : [3] = ([] : List Nat) := (quiet (simulate _ _ a) rfl rfl).1 missing
     contradiction
   | c2 =>
-    have bad : 2 ≤ 1 := (quiet (simulate _ _ b) rfl rfl).2.1 omit
+    have bad : 2 ≤ 1 := (quiet (simulate _ _ b) rfl rfl).2.1 missing
     omega
   | c3 =>
-    have bad : 1 = 0 := no_boundary (simulate _ _ c) omit rfl
+    have bad : 1 = 0 := no_boundary (simulate _ _ c) missing rfl
     contradiction
   | c4 =>
-    have x := (quiet (simulate _ _ d) rfl rfl).2.2 omit
-    have y := (quiet (simulate _ _ e) rfl rfl).2.2 omit
-    have bad : ([7,1] : List Nat) = [7,2] := x.trans y.symm
-    exact (by decide : ([7,1] : List Nat) ≠ [7,2]) bad
+    have x := (quiet (simulate _ _ d) rfl rfl).2.2 missing
+    have y := (quiet (simulate _ _ e) rfl rfl).2.2 missing
+    have bad : ([1] : List Nat) = [2] := x.trans y.symm
+    exact (by decide : ([1] : List Nat) ≠ [2]) bad
   | c6 =>
-    have bad : 1 = 0 := no_attempt (simulate _ _ f) omit
+    have bad : 1 = 0 := no_attempt (simulate _ _ f) missing
     contradiction
 
 end Interfaces
