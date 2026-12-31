@@ -77,7 +77,7 @@ theorem encode (e : Evidence) (bs out : Bytes) (x : Plan) (p cap maximum n q : N
       have hw := (faithful _ _ _ _ _ _).mp sent
       have stop := (measured hw).2.1
       have win := (Frames.measure_exact _ _ _ _ pos).mp m
-      have eq : q = u := by
+      have eq : v = u := by
         have low := ((resolved _ _ _ _ _).mp w).2.2.1
         omega
       subst u

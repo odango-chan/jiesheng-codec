@@ -103,7 +103,7 @@ theorem measured (r : Site) (a : Child Data Reason) (lim : Vector) (b h c : Book
   · rw [tail,if_pos fit,if_pos same,actual] at payment
     obtain rfl := Except.ok.inj (Verdict.result.inj (Prod.mk.inj payment).2)
     rw [if_pos same]
-    exact ⟨reads,same,same.symm ▸ available,same.symm.trans span,rfl⟩
+    exact ⟨reads,same,Nat.le_trans (Nat.le_of_eq same) available,same.symm.trans span,rfl⟩
   · obtain ⟨_,_,rfl⟩ := (saved _ _ _ _ _ _ (by omega : x.stop < r.stop)).mp payment
     rw [if_neg same]
     exact ⟨reads,rfl,available,span,rfl⟩

@@ -355,6 +355,8 @@ The selected path supplies the active instances, independent stop evidence, unit
 | NI-P3 | `Decomposition.exact_iff`, `MappedRun.decode_iff`, `MappedRun.send`, `Outgoing.actual`, `Blocks.controls` | A counted zero never synthesizes a child. |
 | NI-P11 | `UseSites.suppression`, `Endpoint.decode`, `Endpoint.encode`, `Endpoint.controls`, `Envelope.read_exact`, `Envelope.write_exact`, `Envelope.feasible` | Check each chosen alternative and the actual unit. |
 
+**A3-COMMON-004/010–012 and A2-COMMON-001/003 (PARTIAL).** [CallWire](../../../../formal/lean/CallWire.lean) connects the nested call tree to physical C1 storage and prepaid field transfers. Its staged coverage view is insufficient for retry. [Prebind](../../../../formal/lean/Prebind.lean) and [Rebound](../../../../formal/lean/Rebound.lean) construct the lexical type context before evaluating dependencies and check it against final declarations. [PrivateCall](../../../../formal/lean/PrivateCall.lean) uses the bound error map, validated private leases and the measurement result as the producer token. Invalid measurements have no retry path. Review found that the numeric site projection alone could conflate two denied tests at one cursor. [Located](../../../../formal/lean/Located.lean) retains the indexed site and checks refused usage against the prefix before that event. It projects to the earlier Funding semantics for comparison and dispatch. Cleanup and coverage across ancestor failure still require the public transactional adapter.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 

@@ -17,13 +17,14 @@ theorem measured_items (d : Format) (xs : List Request) (good : xs.all (valid d)
     (plans d xs).length = xs.length ∧ legal (items (plans d xs)) ∧
     (widths (items (plans d xs))).sum = (stage d xs).length := by
   rw [(count_width _).1,(count_width _).2,total d xs good]
-  refine ⟨List.length_map,?_,?_⟩
+  refine ⟨List.length_map _,?_,?_⟩
   · intro a h
     obtain ⟨x,hx,rfl⟩ := List.mem_map.mp h
     change BitSlice.Valid (width d x) (BitSlice.pack (part d x))
     rw [← measure d x (List.all_eq_true.mp good x hx)]
     exact BitSlice.pack_valid _
-  · simp [plans,item,widths,Function.comp_def]
+  · rw [plans,List.map_map]
+    rfl
 
 theorem cut (d : Format) (x : Request) (good : valid d x = true)
     (bs out : Bytes) (p cap q : Nat) :

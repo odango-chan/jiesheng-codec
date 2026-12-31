@@ -47,8 +47,9 @@ theorem owner_controls :
 def inlineGroup (second : Nat) : Input :=
   let fields : List MessageSlots.Field :=
     [⟨7,9,"a".toList,.arm 6⟩,⟨8,4,"b".toList,.arm 6⟩]
-  {single with source := source fields [6],
-    site := fun id => {NativeFields.demo with owner := id,site := .realInline 1},
+  {single with
+    source := source fields [6]
+    site := fun id => {NativeFields.demo with owner := id,site := .realInline 1}
     requests := [root,choice,width 7,code 7 0,width 8,code 8 second]}
 
 theorem inline_controls :

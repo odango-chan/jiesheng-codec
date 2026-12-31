@@ -72,7 +72,7 @@ theorem erase_call (lim : Vector) (site : Edges.Site) (q : Nat) (seed : V)
   · cases scan lim s.book demand order with
     | some => rfl
     | none =>
-      unfold Edges.call
+      simp only [Edges.call]
       cases child (Edges.enter site q seed (paid s)) <;> rfl
   · rfl
 
@@ -135,7 +135,7 @@ theorem returns (lim : Vector) (p : Tree V W) (s t : Cursor V W) (xs : List Dyna
     exec lim p s = .ok t xs ↔ Returns lim p s t xs := by
   induction p generalizing s t xs with
   | atom l =>
-    rw [exec,Returns]
+    simp only [exec,Returns]
     cases l.step s <;> simp [stamp]
   | pair a b ha hb =>
     simp only [exec,bind_ok_iff,Returns,ha,hb]
@@ -149,7 +149,7 @@ theorem returns (lim : Vector) (p : Tree V W) (s t : Cursor V W) (xs : List Dyna
     · rename_i bad
       simp [bad]
 
-theorem scoped (lim : Vector) (p : Tree V W) (s t : Cursor V W) (xs : List Dynamic.Event)
+theorem local_id (lim : Vector) (p : Tree V W) (s t : Cursor V W) (xs : List Dynamic.Event)
     (ok : Returns lim p s t xs) :
     t.staged.message = s.staged.message ∧ t.staged.path = s.staged.path := by
   induction p generalizing s t xs with
@@ -184,7 +184,7 @@ theorem scope (lim : Vector) (site : Edges.Site) (q : Nat) (seed : V) (p : Tree 
   have bounds := (sound lim p).1 _ _ _ fit.1 successEq
   have dep := (account lim p (Edges.enter site q seed (paid s))).2.1
   rw [successEq] at dep
-  obtain ⟨msg,path⟩ := scoped _ _ _ _ _ h
+  obtain ⟨msg,path⟩ := local_id _ _ _ _ _ h
   exact ⟨fun i j => Edges.import_slot _ _ i j _ _,
     fun i hi => (Edges.fresh _ _ i _ _ hi).1,rfl,rfl,u,h,msg,
     (congrArg List.reverse path).trans (logical_path (paid s) site q seed),
@@ -215,15 +215,35 @@ theorem bind_bad (r : Reply V W) (f : Action V W)
   cases r with
   | fail => simp [Sequences.bind]
   | ok t ys =>
-    cases h : f t <;> simp [Sequences.bind,prepend,h,eq_comm]
+    constructor
+    · cases h : f t with
+      | ok => simp [Sequences.bind,prepend,h]
+      | fail e c zs =>
+        intro bad
+        simp only [Sequences.bind,prepend,h,Result.fail.injEq] at bad
+        obtain ⟨rfl,rfl,rfl⟩ := bad
+        exact .inr ⟨t,ys,zs,rfl,h,rfl⟩
+    · rintro (bad | ⟨u,us,zs,eq,h,rfl⟩)
+      · contradiction
+      · obtain ⟨rfl,rfl⟩ := Result.ok.inj eq
+        simp [Sequences.bind,h,prepend]
 
 theorem fails (lim : Vector) (p : Tree V W) (s : Cursor V W)
     (d : Diagnostic) (b : Book) (xs : List Dynamic.Event) :
     exec lim p s = .fail d b xs ↔ Fails lim p s d b xs := by
   induction p generalizing s b xs with
   | atom l =>
-    rw [exec,Fails]
-    cases l.step s <;> simp [stamp,eq_comm]
+    simp only [exec,Fails]
+    constructor
+    · cases l.step s with
+      | ok => simp [stamp]
+      | fail e c zs =>
+        intro bad
+        obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
+        exact ⟨e,rfl,rfl⟩
+    · rintro ⟨cause,h,rfl⟩
+      rw [h]
+      rfl
   | pair a c ha hc =>
     simp only [exec,bind_bad,Fails,ha,hc,returns]
   | edge site q seed child hc =>
@@ -233,7 +253,15 @@ theorem fails (lim : Vector) (p : Tree V W) (s : Cursor V W)
       | some => simp [eq_comm]
       | none =>
         simp only [Edges.call,← hc]
-        cases exec lim child (Edges.enter site q seed (paid s)) <;> simp [eq_comm]
+        constructor
+        · cases exec lim child (Edges.enter site q seed (paid s)) with
+          | ok => simp
+          | fail e c zs =>
+            intro bad
+            obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
+            exact ⟨c,rfl,rfl⟩
+        · rintro ⟨inner,h,rfl⟩
+          rw [h]
     · simp [eq_comm]
 
 theorem frozen (lim : Vector) (site : Edges.Site) (q : Nat) (seed : V)
@@ -251,6 +279,6 @@ theorem frozen (lim : Vector) (site : Edges.Site) (q : Nat) (seed : V)
   dsimp only
   rw [exec,call,if_pos fit,bill]
   simp only [Edges.call,bad]
-  exact ⟨rfl,rfl,rfl,legal,holds,hi,depth⟩
+  exact ⟨True.intro,rfl,rfl,legal,holds,hi,depth⟩
 
 end CallStack
