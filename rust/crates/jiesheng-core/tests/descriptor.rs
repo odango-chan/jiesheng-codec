@@ -263,6 +263,23 @@ fn real_nas_descriptor_preserves_counts_order_spans_and_options() {
         custom_options > 0,
         "NAS file metadata option must be retained"
     );
+    let mut presence = [0usize; 4];
+    for file in &set.files {
+        if !file.name.starts_with("nas_") {
+            continue;
+        }
+        let mut fields = Vec::new();
+        walk_fields(&file.messages, &mut fields);
+        for field in fields {
+            match field.presence {
+                PresenceKind::Implicit => presence[0] += 1,
+                PresenceKind::Explicit => presence[1] += 1,
+                PresenceKind::LegacyRequired => presence[2] += 1,
+                PresenceKind::Repeated => presence[3] += 1,
+            }
+        }
+    }
+    assert_eq!(presence, [994, 842, 0, 94], "declared presence partition");
     assert_eq!(
         set.budget.usage().get(Dimension::DescriptorBytesScanned),
         bytes.len() as u64
