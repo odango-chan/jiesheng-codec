@@ -1,6 +1,6 @@
 # NEWNAS Validation
 
-**Status:** planned independent Schema-instance check · no conformance result claimed.
+**Status:** [Instance mapping](newnas-schema-mapping.md) owns input defects, isolated witnesses and outstanding checks. Pinned compilation is blocked.
 
 NEWNAS is a second Schema instance used to test whether a different NAS-family description contract can be loaded and lowered into the same protocol-neutral CoreSyntax without NEWNAS-specific branches in the generic core.
 

@@ -1,9 +1,9 @@
 """Phase 3 descriptor probes. Run one snapshot per process. No Codec runtime."""
 import csv
-import subprocess
-import sys
 import json
 import shutil
+import subprocess
+import sys
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -134,6 +134,10 @@ def preservation(blob, out):
     unknown, = UnknownFieldSet(test)
     assert unknown.field_number == 52063 and unknown.data == marker[-4:]
     assert test.SerializeToString().endswith(marker)
+    # Closed witness vocabulary. Refuse unclassified options before projection.
+    def classified(host):
+        return not list(UnknownFieldSet(host)) and not host.uninterpreted_option
+    assert classified(sample) and not classified(test)
     print("retained", len(before), "hosts", sum(map(len, before.values())),
           "extensions; discard loss and hidden future field observed")
     return opt
@@ -192,6 +196,7 @@ def verify_nas(files, rules, opt):
     assert (abba.format, abba.value_min_octets, abba.value_max_octets) == (opt.NAS_IE_FORMAT_LV, 2, 255)
     relay = next(v for k, v in roots.items() if k[0] == "RelayKeyRequest.relay_key_request_parameters")
     assert (relay.format, relay.value_min_octets, relay.value_max_octets) == (opt.NAS_IE_FORMAT_LV, 21, 65536)
+
     def lv_end(view, start, stop, lo, hi):
         if not 0 <= start < stop <= len(view):
             return None
@@ -218,6 +223,10 @@ def verify_new(files, rules, opt):
     fields = {m.name + "." + f.name: f.options.Extensions[opt.nas]
               for m in file.message_type for f in m.field}
     assert len(fields) == 28 and all(m.format for m in fields.values())
+    assert fields["NewNasApContainer.entries"].repetition == opt.NAS_IE_REPETITION_REPEATED_REQUIRED
+    for name in ("UeCapability", "OsTypeIndication", "NetworkCapability"):
+        value = fields["NewNas" + name + ".value"]
+        assert value.value_min_octets == value.value_max_octets == 1
     uses = [(p, m.condition_rule_id) for p, m in fields.items() if m.condition_rule_id]
     assert len(uses) == 5
     seen = set()

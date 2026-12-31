@@ -2,6 +2,8 @@
 
 **Status:** mapping baseline exists · clause-level reconciliation and complete conformance remain open.
 
+[Phase 3 delta](nas-schema-mapping.md#phase3-delta) · Descriptor and mapping indexes checked. Instance conformance remains open.
+
 ## Canonical documents
 
 - [NAS Schema mapping](nas-schema-mapping.md): source inventory, readiness, per-item mapping requirements, and minimal-change procedure.

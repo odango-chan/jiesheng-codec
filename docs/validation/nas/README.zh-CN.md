@@ -2,6 +2,8 @@
 
 **状态：** 已有映射基线 · 条款级复核和完整符合性验证仍未完成。
 
+[第三阶段增量核对](nas-schema-mapping.zh-CN.md#phase3-delta) · 已检查描述符和映射索引，实例符合性待定。
+
 ## 权威文档
 
 - [NAS Schema 映射](nas-schema-mapping.zh-CN.md)：源清单、规则就绪状态、逐项映射要求和最小修改流程。

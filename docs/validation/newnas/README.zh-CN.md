@@ -1,6 +1,6 @@
 # NEWNAS 验证
 
-**状态：** 计划开展独立 Schema 实例检查 · 尚无符合性结论。
+**状态：** [独立实例映射](newnas-schema-mapping.zh-CN.md)负责输入缺陷、隔离见证和未决项。固定输入编译受阻。
 
 NEWNAS 是第二套 Schema 实例，用于检查不同的 NAS 家族描述合同能否进入同一套协议无关 CoreSyntax，而不要求通用核心增加 NEWNAS 专属分支。
 

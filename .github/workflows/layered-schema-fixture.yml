@@ -91,7 +91,11 @@ jobs:
               "docs/design/generic-codec/derivation-and-instantiation",
               "docs/design/generic-codec/rust-runtime",
               "docs/design/generic-codec/wire-primitives-design",
-              "docs/validation/nas/nas-schema-mapping"
+              "docs/validation/nas/nas-schema-mapping",
+              "docs/validation/newnas/newnas-schema-mapping",
+              "docs/validation/README",
+              "docs/validation/nas/README",
+              "docs/validation/newnas/README"
           ]
           for stem in pairs:
               pair = [Path(stem+suffix) for suffix in ('.md','.zh-CN.md')]

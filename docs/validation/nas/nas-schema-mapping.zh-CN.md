@@ -683,3 +683,36 @@ LF 字节数（快照 → 候选）分别为七个业务文件 1,282,378 → 608
 首版（`5b69e58`）只在合并清单核实全部目标。38 个移动性及封装闭包各缺 105 个目标绑定，20 个会话闭包各缺 296 个。现在每个入口同时导入两个业务模块、规则表和公共词汇，只声明一个 PROFILE。**每个**闭包都比较有序规则载荷，并解析 489 个绑定目标、775 个绝对字段引用和 205 个布局宿主。两次对照分别移去一个业务模块，均须失败。相对引用仍需准入时按上下文核查。
 
 152 个隐式头常量和 46 个备用位采用协议库约定。109 个标记派生载体中 98 个使用 ImplicitAssertion，11 个使用 Checked。SnssaiValue.length_of_snssai_value 省略与读到零形成相同输入。过时的非零长度不能通过方程。Python 的 RegistrationRequest 可用 `setattr(req.five_gs_registration_type, "for", True)` 保留原关键字字段。[服务级设备标识](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.11)明确绑定 UTF-8，1–255 八位组，单个标量 é 占两个。[中继使用位置](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.34)和 [IE 定义](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.89)分别保留出处。受限失败点见协议库绑定。
+
+<a id="phase3-delta"></a>
+## 第三阶段 · RC1 验收后哪些证据仍有效？
+
+**进行中 · #7。** [#36](https://github.com/odango-chan/jiesheng-codec/pull/36) 已在 `43dc15b1` 验收作者稿及组合基线。上文的提案标记保留原评审状态。[来源版本](../../../examples/README.md)及[输入摘要](../../../experiments/poc/phase3/pins.json)固定 NAS 2.4.0 / v8。本次检查以原始输入为准。RC1 合并清单和 [NEWNAS 见证](../newnas/newnas-schema-mapping.zh-CN.md)各用独立身份。沿用[原台账](../../verification/formal/traceability/TRACEABILITY.md#assurance-map)。
+
+### 按身份和适用范围复用
+
+| 既有证据 | #7 只补查的部分 |
+|---|---|
+| [M–N](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#m-n-audit)、[N–O](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#n-o-audit)、[O–P](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#o-p-audit) | 保留归属、顺序和 23 项类型化裁决。绑定变化时复查所有者、父区域与首错。 |
+| [P–Q](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#p-q-audit)、[Q–R](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#q-r-audit) | 按原始身份保留 338 条诊断和 99 条过程裁决。A4-NAS-002、A4-NAS-006 只重开恢复切点、出现投影和预算有变化的部分。历史 Go 结果不能代替裁决。 |
+| [S](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#s-length-audit)、[T](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#t-joint) | 保留四处前缀冲突与父区上界。S 倾向 Relay Key Request 使用 LV-E。RC1 在该处采用 LV。本见证排除双字节分支，拒绝后不得换宽重试。标准冲突仍待协调。 |
+| [U1 端点](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/t-u1-endpoints.csv)与[列表](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/t-u1-lists.csv) | 按路径和端点方向关联。22 个路径的 28 个端点中，25 个对应 19 个 SEND 使用位置。另三项显式未决。保留 94 个原行号及适用范围（S 43、C 33、B 4、U 8、R 5、E 1）。历史 14,017 次解码及 1,957 次编码对照不能转记为 RC1 结果。 |
+
+三个保留下限涉及 DeregistrationRequestUeOriginating 和 RegistrationRequest 的移动身份，以及 PduSessionEstablishmentRequest 的端口管理信息容器。仍需独立的身份集合或 TS 24.539 依据。SEND 限制不能推出接收拒绝。
+
+### 描述符与映射证据
+
+使用全新 Python 3.14 进程与 [RC1 依赖](../../../experiments/poc/nas-rc1/requirements.txt)。在仓库根执行[检查器](../../../experiments/poc/phase3/check.py)命令 `python -B experiments/poc/phase3/check.py NAS`。libprotoc 35.1 和 protobuf 7.37.1 下，包含导入的描述符集 SHA-256 为 `4f03e8cc7839a8f3a3cc18b3a1e3be673a5ae3148ffc6942fbc16ae0d18fb6c3`。注册表选项序列化后的 SHA-256 为 `d309af80ece750aa70441c55b9a03b050d98f247ed7936203025766caa06699a`。
+
+A5-COMMON-002 与 A5-COMMON-003 的检查覆盖 2,346 个文件、消息及字段宿主上的 2,410 个长度定界选项。未注册时往返，注册后按宿主、编号及载荷逐项复读，结果一致。注册前 DiscardUnknownFields 将其清空。注册后注入字段选项 52063，序列化仍保留，ListFields 不可见。分类完成前保留输入和出现证据。影响线缆的未知选项未分类时，须在发布计划前拒绝。这是 Python 观察。重复扩展、畸形数据、原始字节区间和选定的 Rust 解析器仍需单独验证。
+
+[字段索引](schema-fields-v8.csv)按文件、路径和字段号双向关联。669 行的格式、M/C/O、顺序、条件编号和已记录标签均匹配。表外只有接收容器 PduSessionModificationRequest.unknown_information_elements（#100）。833 个[规则编号](schema-rules-v8.csv)均匹配种类和就绪状态。四处容量冲突与已有标记一致。双方同时遗漏的协议要求无法由此发现。
+
+### 有界见证与后续工作
+
+| SourceContract | CoreSyntax 与候选 ProfilePlan | 检查或拒绝 |
+|---|---|---|
+| AuthenticationRequest.abba #7，表 8.2.1.1.1，LV，值长 2–255 八位组 | C2 → C3 → C1。在 p 读一个长度八位组，返回 p + 1 + n。发送先测量后写出。 | n 为 2 或 255 时保留后继 0x21。拒绝 n 为 1、父区短一字节或发送 256 八位组。ABBA 分方向检查仍属 A4-NAS-007。 |
+| RelayKeyRequest.relay_key_request_parameters #6，表 8.2.34.1.1，LV，来源 21–65536 | 相同外框与容量取交集得到 21–255。保留原始冲突及出处。 | 21、255 在结构上可容纳，20、256 不可容纳。委托内容可能进一步收窄范围。 |
+
+本次只做有限长度和游标检查。A4-NAS-001 仍由 NAS Profile 评审者双向核对独立要求，涉及共享字节、QoS、CE-18 和条件恢复。编译评审者负责 A5-COMMON-004、A6-COMMON-001 和 A6-COMMON-002 下的相对作用域及孤立 IR、计划节点检查。未主张运行时支持、再分发许可或证明完成。
