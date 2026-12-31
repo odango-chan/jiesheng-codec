@@ -7,9 +7,9 @@ Start with a profile, then follow its imports. Each folder is its own include ro
 | [NAS](NAS/README.md) | [Authentication Request](NAS/entry/AuthenticationRequest.proto) or one of 57 other message roots | Restricted structural mapping and delegated boundaries |
 | [NEWNAS](NEWNAS/README.md) | [UL and DL dispatch](NEWNAS/nas_newnas.proto) | Single-message structure and bounded AP entries only |
 
-These sources reproduce the [dev build at 9db1eaff](https://github.com/odango-chan/jiesheng-codec/actions/runs/52931762160). The Language V1 [freeze](https://github.com/odango-chan/jiesheng-codec/issues/10) retains the RC1 identifier. The [instance review](https://github.com/odango-chan/jiesheng-codec/issues/7) covers the stated subset. Neither establishes production runtime correctness, interoperability or publication rights.
+The NAS example evaluates [Edition 2023](https://github.com/odango-chan/jiesheng-codec/issues/53). NEWNAS remains a separate proto3 control. Both derive from the [dev build at 9db1eaff](https://github.com/odango-chan/jiesheng-codec/actions/runs/52931762160). The Language V1 [freeze](https://github.com/odango-chan/jiesheng-codec/issues/10) retains the RC1 identifier. The [instance review](https://github.com/odango-chan/jiesheng-codec/issues/7) covers the stated subset. Neither establishes production runtime correctness, interoperability or publication rights.
 
-## Source and reproduction
+## Original source artifacts and reproduction
 
 | Artifact | Files selected | ZIP SHA-256 |
 |---|---|---|
@@ -18,4 +18,8 @@ These sources reproduce the [dev build at 9db1eaff](https://github.com/odango-ch
 
 The [input register](../tests/fixtures/upstream/README.md) preserves source identity, notices, the NEWNAS import repair and the refresh policy. Keep the upstream files and [pins](../experiments/poc/phase3/pins.json) separate from the author examples. Retain licenses and notices. External redistribution remains subject to rights review.
 
-The [layered workflow](../.github/workflows/layered-schema-fixture.yml) regenerates both source trees in temporary directories from those inputs. [Check the examples](../tools/check_examples.py) against each rebuild, including the complete import list, descriptors and generated Python. Keep binaries and generated bindings out of Git. A refresh needs the source revision, regeneration decision, changed domains, negative cases and comparison results. Never copy a newer upstream tree over these examples.
+The [layered workflow](../.github/workflows/layered-schema-fixture.yml) regenerates both original trees from those inputs. For NAS it then [rebuilds the Edition 2023 candidate](../experiments/poc/editions-53/nas.py) from the proto3 control in a temporary directory. The ZIP hashes above identify the original inputs. The [carrier comparison](../.github/workflows/editions-53.yml) checks all 58 NAS roots and delivers separate generated outputs. [Check the examples](../tools/check_examples.py) against each rebuild, including the complete import list, descriptors and generated Python. Keep binaries and generated bindings out of Git. A refresh needs the source revision, regeneration decision, changed domains, negative cases and comparison results. Never copy a newer upstream tree over these examples.
+
+For the [presence table and Python example](NAS/README.md#presence-and-wire-roles), compare the first candidate at [958c2275](https://github.com/odango-chan/jiesheng-codec/commit/958c227508b334f03b7b58dea9462158871d76f1) with the [revised selection](https://github.com/odango-chan/jiesheng-codec/commit/e2153602e0e2dd4cf8719f2bc1ece404519eb386).
+
+Run the [carrier study](../.github/workflows/editions-53.yml) with its pinned tools. From the repository root run `python -B experiments/poc/nas-rc1/build.py /tmp/rc1` then `python -B experiments/poc/editions-53/nas.py /tmp/rc1 /tmp/nas` with fresh directories after building the probe. A key or role digest mismatch requires independent reconciliation against the field ledger and the previous candidate. A presence mismatch identifies a change in generated behavior. Neither test executes the NAS Codec.
