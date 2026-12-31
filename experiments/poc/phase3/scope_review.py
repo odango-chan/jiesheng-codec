@@ -23,6 +23,8 @@ def expressions(x, path=""):
     kind = x.WhichOneof("node")
     if kind == "operand":
         yield path, x.operand
+    elif kind == "not":
+        yield from expressions(getattr(x, kind), path+".not")
     else:
         assert kind in ("all_of", "any_of"), kind
         for i, expr in enumerate(getattr(x, kind).operands):
@@ -57,9 +59,10 @@ def scan(a, nas):
     for owner, m in types.items():
         for ext, value in m.options.ListFields():
             if ext.is_extension and ext.message_type:
-                for loc, rid in refs(value):
-                    seeds[owner].add(rid)
-                    schema_refs.append([owner, ext.name+loc, rid])
+                for i, item in enumerate(value if ext.is_repeated else [value]):
+                    for loc, rid in refs(item):
+                        seeds[owner].add(rid)
+                        schema_refs.append([owner, ext.name+str(i)+loc, rid])
         for d in m.field:
             key = owner+"."+d.name
             assert key not in fields
@@ -147,6 +150,21 @@ def scan(a, nas):
                                   mode, ".".join(provider+(ref.field,)) if provider else None])
     print("Scopes", len(bindings), dict(counts), "unbound", len(unresolved),
           list(unresolved.items())[:10], flush=True)
+    structural, missing = Counter(), Counter()
+    for key, f in facts.items():
+        owner, field = key.split(".")
+        if f.discriminator_source_field:
+            dest = f.discriminator_source_message.removeprefix(PKG) or owner
+            target = dest+"."+f.discriminator_source_field
+            assert target in fields, (key, target)
+            for chain, path in calls[owner]:
+                structural[f.discriminator_source_kind] += 1
+                if dest not in chain:
+                    missing[(key, target)] += 1
+    print("Selector", dict(structural), "nonlocal", list(missing.items())[:7])
+    print("Forward", sum(len(calls[k])*len(m.field) for k,m in types.items()),
+          "field occurrences", sum(len(calls[k])*len(m.field) for k,m in types.items() if k in live),
+          "named contexts", Counter(r[5] for r in reads))
     report = dict(descriptor=sha256(descriptor.read_bytes()).hexdigest(), roots=roots, library_seeds=extra,
                   fields=len(fields), types=len(types), referenced=sorted(linked_live),
                   library_rules=sorted(linked_all-linked_live), unused=sorted(a.rules.keys()-linked_all),
