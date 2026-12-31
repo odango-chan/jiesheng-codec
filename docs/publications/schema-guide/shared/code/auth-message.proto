@@ -1,0 +1,24 @@
+message AuthenticationRequest {
+  option (MESSAGE) = {
+    name: "AUTHENTICATION REQUEST"
+    clause: "8.2.1"
+    table: "8.2.1.1.1"
+    message_type_code: 86
+    extended_protocol_discriminator: 126
+    direction: "network to UE"
+    significance: "dual"
+  };
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [features.field_presence = IMPLICIT, (M) = {format: V bit_octet: 2 bit_msb: 4 bit_width: 4 wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V bit_octet: 2 bit_msb: 8 bit_width: 4 wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  NasKeySetIdentifier ng_ksi = 5 [(M) = {format: V bit_octet: 4 bit_msb: 4 bit_width: 4}];
+  uint32 spare_half_octet_2 = 6 [features.field_presence = IMPLICIT, (M) = {format: V bit_octet: 4 bit_msb: 8 bit_width: 4 wire_role: SPARE}];
+  Abba abba = 7 [(M) = {format: LV}];
+  AuthenticationParameterRand authentication_parameter_rand = 8 [(O) = {iei: 0x21 format: TV}];
+  AuthenticationParameterAutn authentication_parameter_autn = 9 [(O) = {iei: 0x20 format: TLV}];
+  EapMessage eap_message = 10 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
+
+  // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
+  reserved 900 to 999;
+}

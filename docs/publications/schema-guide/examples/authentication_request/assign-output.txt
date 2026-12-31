@@ -1,0 +1,5 @@
+[generated-class assignment; PB bytes only]
+ngKSI present: True
+ABBA present: True
+RAND present: True
+PB bytes (36): 087e20562a04080310003a040a02000042120a1000112233445566778899aabbccddeeff

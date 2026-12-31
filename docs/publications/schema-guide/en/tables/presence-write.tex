@@ -1,0 +1,65 @@
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.16}
+\begin{longtable}{@{}L{4mm} L{35mm} L{67mm} L{24mm}@{}}
+\caption{What to write: field kind, effective syntax, minimal declaration and distinctness}\label{tab:presence-write-a}\\
+\hline
+\# & Field kind & Syntax / inherited value & Distinguishes absent vs. default? \\
+\hline
+\endfirsthead
+\hline
+\# & Field kind & Syntax / inherited value & Distinguishes absent vs. default? \\
+\hline
+\endhead
+\hline
+\endfoot
+1 & proto3 singular scalar, enum, string, bytes & proto3; a bare scalar is implicit. Minimal distinguishing declaration: \texttt{optional bool flag = 1;} (or optional on another scalar) & Only with \texttt{optional}.\\
+\hline
+2 & Edition 2023 singular scalar, inherited EXPLICIT & Edition 2023; file default EXPLICIT. Minimal declaration: \texttt{bool pcp\_present = 1;} & Yes; explicit false is observable.\\
+\hline
+3 & Edition 2023 singular scalar, file changed to IMPLICIT & File: \texttt{option features.field\_presence}\newline\texttt{= IMPLICIT;} Minimal restore: \texttt{bool flag = 1}\newline\texttt{[features.field\_presence = EXPLICIT];} & No by default; yes after a field-level override.\\
+\hline
+4 & Intentional IMPLICIT & Edition 2023; field has \texttt{features.field\_presence = IMPLICIT}. Minimal declaration: \texttt{bool flag = 1}\newline\texttt{[features.field\_presence = IMPLICIT];} & No, merged by design.\\
+\hline
+5 & Single message / real oneof & Message members carry presence; oneof uses the selected arm. Examples: \texttt{Msg child = 1;} or \texttt{oneof x \{ A a = 1; B b = 2; \}} & Yes, with \texttt{HasField} / \texttt{WhichOneof}.\\
+\hline
+6 & repeated / map & A bare container has no presence. If needed, use an outer message or flag: \texttt{optional List list = 1;} & No bare; yes if wrapped.\\
+\hline
+7 & Derived value (length, count, computed) & \texttt{value\_source: "derived"}; Checked or OutputOnly. OutputOnly may omit caller input; Checked keeps presence when explicit 0 must be distinguished. & Depends on the contract; Checked usually needs it.\\
+\hline
+\end{longtable}
+\endgroup
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.16}
+\begin{longtable}{@{}L{4mm} L{34mm} L{49mm} L{43mm}@{}}
+\caption{How it is observed and who must assign it: Python observation and caller duty}\label{tab:presence-write-b}\\
+\hline
+\# & Field kind & Python observation & Caller duty and fix \\
+\hline
+\endfirsthead
+\hline
+\# & Field kind & Python observation & Caller duty and fix \\
+\hline
+\endhead
+\hline
+\endfoot
+1 & proto3 scalar / enum / string / bytes & Bare scalar \texttt{HasField} raises ValueError; \texttt{optional} can be queried; explicit false serializes as PB \texttt{0800} & If the contract needs absence vs default, write optional; otherwise a bare field merges them. Still satisfy protocol M/C/O.\\
+\hline
+2 & Edition 2023, inherited EXPLICIT & \texttt{HasField} works; explicit false keeps \texttt{0800}; absence writes no bytes & No optional or repeated EXPLICIT for presence; protocol M/C/O still applies.\\
+\hline
+3 & Edition 2023, file IMPLICIT & Bare \texttt{HasField} raises ValueError; field-level EXPLICIT restores observation & Add field-level EXPLICIT when needed; a comment or \texttt{optional} alone is not enough.\\
+\hline
+4 & Intentional IMPLICIT & Getter returns default false; \texttt{HasField} raises ValueError; absent and explicit false may both be empty bytes & Use only when the contract allows merging; a bool false is not automatically “not asserted”.\\
+\hline
+5 & Single message / real oneof & \texttt{HasField("child")}; \texttt{WhichOneof("group")}; an empty child/arm can still be selected & Do not add optional or a scalar override to an arm; an empty child/arm is not NAS content or condition validity.\\
+\hline
+6 & repeated / map & \texttt{HasField} on bare repeated raises ValueError; absence and empty are both empty bytes and an empty sequence & If “active but empty” differs from “not active”, use an outer message or flag; do not call HasField on a container.\\
+\hline
+7 & Derived value & Query an explicit field; compare explicit 0 with the derived value; OutputOnly does not accept caller input & First decide whether the caller may assert; explicit 0 must be checked; do not write a read-only value back.\\
+\hline
+\end{longtable}
+\endgroup

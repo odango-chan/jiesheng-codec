@@ -1,0 +1,37 @@
+\newcommand{\FigAuthStack}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[gcard,text width=130mm,anchor=north west] (spec) at (0,0) {%
+    {\sffamily\bfseries\JSL{规范表}{Specification table}}\quad
+    {\small TS 24.501 V19.6.2 · clause 8.2.1 · table 8.2.1.1.1}\\[1mm]
+    {\small\texttt{M: ABBA = LV}}\quad
+    {\small\texttt{O: RAND = TV, IEI 0x21}}\\
+    {\small\texttt{O: AUTN = TLV, IEI 0x20}}\quad
+    {\small\texttt{O: EAP = TLV-E, IEI 0x78}}%
+  };
+  \node[gcard,text width=130mm,anchor=north west] (schema) at ([yshift=-7mm]spec.south west) {%
+    {\sffamily\bfseries\JSL{Schema 声明}{Schema declaration}}\quad
+    {\small\texttt{AuthenticationRequest}\quad Entry: \texttt{entry/AuthenticationRequest.proto}}\\[1mm]
+    {\small\texttt{Abba abba = 7 [(M) = \{format: LV\}];}}\\
+    {\small\texttt{AuthenticationParameterRand authentication\_parameter\_rand}}\\
+    {\small\texttt{\quad = 8 [(O) = \{iei: 0x21 format: TV\}];}}
+  };
+  \node[gcard,text width=130mm,anchor=north west] (value) at ([yshift=-7mm]schema.south west) {%
+    {\sffamily\bfseries\JSL{结构值}{Structured value}}\quad
+    {\small generated Python class; PB field numbers are not IEIs}\\[1mm]
+    {\small\texttt{ng\_ksi = \{nas\_key\_set\_identifier: 3, tsc: false\}}}\\
+    {\small\texttt{abba.value = 00 00}\quad\texttt{AUTN, EAP = absent}}\\
+    {\small\texttt{rand.value = 00 11 22 33 44 55 66 77}}\\
+    {\small\texttt{\quad 88 99 AA BB CC DD EE FF}}
+  };
+  \node[gcard,text width=130mm,anchor=north west] (wire) at ([yshift=-7mm]value.south west) {%
+    {\sffamily\bfseries\JSL{线上字节}{Wire bytes}}\quad
+    {\small NAS carrier, not Protobuf serialization}\\[1mm]
+    {\small\texttt{7E 00 56 03\,|\,02 00 00\,|\,21\,|\,00 11 22 33}}\\
+    {\small\texttt{\quad 44 55 66 77 88 99 AA BB CC DD EE FF}}\\[1mm]
+    {\small\JSL{共 24 字节；省略 RAND 时在 ABBA 后结束，共 7 字节。}{24 octets with RAND; without RAND the message ends after ABBA, at 7 octets.}}
+  };
+  \draw[garr] ([xshift=10mm]spec.south) -- node[right,gmut,pos=.55]{\JSL{字段、类型、使用位置}{field, type, use site}} ([xshift=10mm]schema.north);
+  \draw[garr] ([xshift=10mm]schema.south) -- node[right,gmut,pos=.55]{\JSL{赋值与检查}{assign and check}} ([xshift=10mm]value.north);
+  \draw[garr] ([xshift=10mm]value.south) -- node[right,gmut,pos=.55]{\JSL{按编码规则写出}{write by encoding rules}} ([xshift=10mm]wire.north);
+\end{tikzpicture}%
+}

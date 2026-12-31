@@ -1,0 +1,100 @@
+\section{T/L/V and the use site}\label{ch:tlv}
+
+T, L and V are three different facts: \textbf{T} says what IE this is, \textbf{L} says how many value octets follow, and \textbf{V} is the value body. Writing all three into one type merges “how long is this type” with “how is this type framed at this site”. The current NAS Schema keeps them at the use site and lets the type own the value body.
+
+\subsection{Seven outer frames, not seven types}
+
+This chapter's main case involves the formats below; the complete enumeration also includes type-only and value-only forms and two-octet lengths. “Type 1” here is a 3GPP IE category, not a Protobuf type.
+
+\begin{tablebox}{Format names used by current NAS Schema}{formats}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{19mm} L{56mm} Y@{}}
+\hline
+Format & Wire arrangement & Relation between length and value \\
+\hline
+V & Value body & No T, no L; width and start come from the layout.\\
+\hline
+T & Type only & No value; appears where the type itself is needed.\\
+\hline
+TV & Type + value & No L; value width comes from type or value bounds. A Type 1 T may occupy only a nibble.\\
+\hline
+LV & Length + value & One-octet length; no IEI.\\
+\hline
+TLV & Type + length + value & One-octet length; T before L.\\
+\hline
+LV-E & Two-octet length + value & Network byte order; no IEI.\\
+\hline
+TLV-E & Type + two-octet length + value & T, then the two-octet L, then V.\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+For ordinary formats here, one invariant is enough: if a format has L, then L counts the value-body octets only. It excludes L itself, any preceding T and any following sibling. For LV-E/TLV-E, L occupies two octets in network order. Whether T is present follows from the use-site format. An optional field's IEI is its identity in the message table, not its PB field number.
+
+One special case is easy to miss: a Type 1 IE puts a four-bit IEI and a four-bit value in one octet. None of the three ABBA sites below is Type 1; their T is one full octet (IEI \texttt{0x38}), and RAND's \texttt{0x21} is also a full T. Do not turn “one-octet tag” into a language rule.
+
+\subsection{One ABBA value, three outer frames}
+
+\guidefigure{\FigAbbaSites}{The same \texttt{Abba.value} under LV and TLV at three use sites}{abba-sites}
+
+With the value \texttt{00 00}, the actual wire prefixes are:
+
+\begin{tablebox}{The three ABBA use sites: same value, different frame}{abba-forms}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{59mm} c L{21mm} Y@{}}
+\hline
+Use site & Occ. & Leading octets & Meaning \\
+\hline
+\texttt{AuthenticationRequest} field 7 & M LV & \texttt{02 00 00} & First octet is L; then two V octets; no IEI.\\
+\hline
+\texttt{AuthenticationResult} field 8 & O TLV & \texttt{38 02 00 00} & \texttt{38} is the IEI; \texttt{02} is L; then two V octets.\\
+\hline
+\texttt{SecurityModeCommand} field 13 & O TLV & \texttt{38 02 00 00} & Same shape as the previous row; procedure conditions decide whether it appears.\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+If a sender writes Authentication Request ABBA as TLV by adding \texttt{38}, the message gains an octet. A receiver using this message's LV rule reads \texttt{38} as L and asks for 56 value octets. Conversely, omitting \texttt{38} at an optional TLV site hides the IE from that site, even if the following \texttt{02 00 00} happens to look like an LV. The failure need not be in the value; it is often first a failure to recognize the format at that site.
+
+ABBA's value range is 2--255 octets. A 256-octet send value cannot be represented in a one-octet L. It cannot be truncated to \texttt{00}, nor changed to a two-octet length without changing the site's format. The encoder should reject the over-wide value before writing. Chapter~\ref{ch:errors} places this “fail before writing” stage.
+
+\subsection{RAND, AUTN and EAP: no length, short length, two-octet length}
+
+Three optional IEs in the same Authentication Request cover three different outer frames:
+
+\begin{tablebox}{The three optional IEs of Authentication Request}{auth-optionals}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{15mm} c c L{52mm} Y@{}}
+\hline
+IE & Occ. & Format & Wire shape & Value and limit \\
+\hline
+RAND & O & TV, IEI \texttt{21} & \texttt{21} then the value, 17 octets & Fixed 16-octet value; no L.\\
+\hline
+AUTN & O & TLV, IEI \texttt{20} & \texttt{20 10} then 16 value octets, 18 octets & Fixed 16-octet value; \texttt{10} is the length.\\
+\hline
+EAP & O & TLV-E, IEI \texttt{78} & \texttt{78} then two length octets and the value & This site caps the value at 1500; the type minimum is 4. Total 3 + n.\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+The most misleading case is RAND: it has no length, so if the first RAND value octet is \texttt{FF}, that is still a value, not a claim that 255 octets follow. TV width comes from the type and value domain; never probe the first value byte to guess it. An absent optional IE consumes no bytes; optional does not mean “write an empty value”. The EAP two-octet length is written in network order: value length 1500 is \texttt{05 DC}, not one octet and not host byte order.
+
+\paragraph{Why RAND must not be written as TLV.}
+Under this site's TV rule, the message with a 16-octet RAND ends at offset 23, 24 octets total. Adding a length octet \texttt{10} makes 25. A receiver decoding TV treats \texttt{10} as the first RAND value octet and leaves the original sixteenth value octet \texttt{FF} for a successor or a trailing check. The value is one octet short and the tail is one long, even though every octet came from a plausible value. A format error shifts every following position; it is not a local display problem.
+
+\paragraph{Why ABBA's L must not count itself.}
+ABBA's value is \texttt{00 00}, so L is \texttt{02}. If it is written as \texttt{03}, the LV segment asks for three value octets but only two are given. A decoder reports truncation inside its own boundary, or pulls a successor octet into the value and hides the ownership error. The first sentence of a length rule must be “L counts value-body octets”, or every value is systematically off by one.
+
+\subsection{A binding checklist for a new use site}
+
+Before writing a new occurrence, check in this order:
+
+\begin{enumerate}
+\item Is this row M, C or O in the message table? That answer does not choose the format, but it decides when the IE must or may appear.
+\item Is the format V, TV, LV, TLV, LV-E or TLV-E? If it contains L, how many octets, and does L count only the body or something else?
+\item Is there an IEI? Which value? Is T a nibble in a Type 1 IE or a full octet? Is it being confused with the PB field number?
+\item Does the type's value constraint intersect this site's bound? RAND's 16 octets come from its type, EAP's 1500 comes from this site, ABBA's 2--255 comes from its type. An empty intersection belongs at Load, not in a guess after receiving a packet.
+\item Do a selector, count, trailer or sibling change this length's endpoint? If so, read Chapter~\ref{ch:composition} before writing the format.
+\end{enumerate}
+
+This chapter explained only the outer frame. The difficult part is a child with optional sub-structure, a list or a trailer: its length endpoint, count and leftover bytes decide where the child ends. QoS Rules in the next chapter is that composition.

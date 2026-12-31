@@ -1,0 +1,71 @@
+\section{From the workflow to the next edition}\label{ch:workflow}
+
+What this book repeatedly demonstrates is not how to lay out one file. It is a repeatable workflow: admit the boundary of the specification and existing contract, write declarations, check them with generated classes and an independent derivation, then keep evidence and limits together. For every new message, follow this order; it exposes the hidden traps before a long field list becomes convincing.
+
+\subsection{Twelve steps for a new message}
+
+\begin{enumerate}
+\item \textbf{Pin the input.} Record specification version, clause, table, direction, message type and repository commit. Decide whether the task is structure, parsing, encoding or procedure conformance. Do not use an older commit's statistic or example as current truth.
+\item \textbf{Copy the table before copying another Schema.} Put row, field name, M/C/O, format, IEI, length treatment, count and delegate on a worksheet. Separate table rows, figures, subclauses and procedure text.
+\item \textbf{Decide the entry and imports.} Write the entry's version, root and scope. Check that imports, shared types and the rule registry come from one snapshot. One generated entry does not prove every entry.
+\item \textbf{Find reusable types before deciding the site.} Search existing types for a reusable body. A new type contains the value body, internal structure and external delegation boundary; do not put a single site's T/L/V, tag or procedure condition into it.
+\item \textbf{Write fields.} For each field state PB storage, value domain, bit view or layout, M/C/O and format. Keep integer width distinct from the PB host. Every remaining bit in a shared field has an owner or is an explicit fixed region.
+\item \textbf{Write conditions and counts.} Separate executable conditions from semantic-only procedure conditions. Give every list a stop, count, length boundary and parent. Bind the count at the wrapper that sees the use site, not on a reusable element type.
+\item \textbf{Decide presence.} Use the three questions of Chapter~\ref{ch:presence}: protocol, observable difference, effective file/field setting. Write a field-level override when a difference matters; IMPLICIT only when the contract permits merging. Record “must the caller assign?” separately.
+\item \textbf{Pass syntax and Load first.} Generate a descriptor with the pinned protoc and check imports, options, units, intersections and fully qualified names. If the scope can only be admitted as Restricted, state the cut and what Full rejects.
+\item \textbf{Use generated classes for objects only.} Confirm generation, stub navigation, assignment and presence observation. PB object success is not NAS structure or protocol conformance success.
+\item \textbf{Derive wire values independently.} Compute bytes, lengths and expected failures by hand or with a non-shared helper; check one positive, one negative and one boundary case. Label contract derivations and never call them Codec measurements.
+\item \textbf{Record review and gaps.} Put sources, commands, environment, observed output, unrun items and open boundaries into the source table. Send technical conflicts back to the owner. Do not change the frozen contract to make an example pass.
+\item \textbf{Trial-write an unexpanded message.} Ask a reader to write declarations, derive a boundary and find one mistake from this book alone, using a message not expanded field by field. The trial is verification material, not formal acceptance.
+\end{enumerate}
+
+\subsection{Checking the main example against the page}
+
+\begin{tablebox}{Completion evidence for the Authentication Request case}{workflow-evidence}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{37mm} L{48mm} Y@{}}
+\hline
+Question & Answer in this edition & Where / status \\
+\hline
+Specification and direction & TS 24.501 V19.6.2; network to UE; table 8.2.1.1.1 & Chapter~\ref{ch:start}; accepted structure mapping.\\
+\hline
+Actual Schema files & The Authentication Request closure among 58 entries and 11 shared files at \texttt{7a735ab} & Chapter~\ref{ch:start}; regenerable.\\
+\hline
+Reusable types and sites & \texttt{Abba} M LV; RAND O TV; AUTN O TLV; EAP O TLV-E; \texttt{ng\_ksi} four bits & Chapters~\ref{ch:declarations} and \ref{ch:tlv}; contract derivation.\\
+\hline
+Value and wire bytes & 7 octets without RAND; 24 with RAND; ABBA and RAND negatives & Chapter~\ref{ch:start}; helper and observed record.\\
+\hline
+Presence & Edition 2023 defaults to EXPLICIT; explicit scalar states and implicit exceptions are explained separately & Chapter~\ref{ch:presence}; generated-class run plus \#54 ruling.\\
+\hline
+Generated Python & Assignment, \texttt{HasField}, \texttt{WhichOneof}, \texttt{ClearField}, PB round trip & Chapter~\ref{ch:python}; run recorded, environment in Appendix C.\\
+\hline
+Production runtime & Not run and not accepted; \#44 is a merged PROPOSED design proposal (\texttt{23363551}); no Codec Encode/Decode result & Whole book; not a completion item.\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+\subsection{What may be declared finished, and what may not}
+
+For one worked example, what may be declared finished is: it uses fixed-version inputs; declarations, rules, wire layout and bytes are derivable in the book; generated classes and helpers replay; it conflicts with neither the frozen language nor the accepted NAS scope; unrun items are stated. For the whole book, add bilingual consistency, standalone readability, grayscale legibility, a traceable build record and independent review records.
+
+A runnable example does not establish that a production descriptor reader is accepted, a production Encode/Decode exists, a cross-platform wheel or IDE is delivered, full NAS conformance is proved, a real AMF/UE peer has been tested, or NEWNAS and PFCP/NGAP are supported. Each needs its own stage, scope and evidence.
+
+\subsection{Cross-protocol extension boundary}
+
+The main text, executable Schema, generated-class examples and exercises all use the accepted NAS example baseline. PFCP and NGAP mark extension boundaries only; they are not parallel tutorials.
+
+\begin{itemize}
+\item \textbf{PFCP} passed the bounded reuse study in \#8. It used finite constructs of the common language as a portability check. Full PFCP integration is deferred to \#47; that issue is still open and acceptance remains pending. This book contains no PFCP Schema, entry, hex or support claim.
+\item \textbf{NGAP} has an architecture feasibility assessment in \#46. Full integration is deferred to \#48. Feasibility is not support or implementation; this book contains no NGAP Schema example.
+\item \textbf{How a future extension should proceed.} Extract the new protocol's structure independently from its tables, then check whether the accepted common constructs express it. If not, record the smallest counterexample and return it to the owner. Protocol differences belong in a Profile, Encoding Rules Profile, Adapter or Delegate; do not add protocol-name branches to the common core. Acceptance of a new construct, language version and required evidence belong to a new decision.
+\end{itemize}
+
+\subsection{When to reopen this edition}
+
+These changes require a relevant chapter to be rechecked: a 3GPP message table, clause or release changes; the accepted NAS scope changes; a field's M/C/O, selector, count, length or delegate boundary changes; the Edition carrier or a field's effective presence setting changes; the rule registry adds, withdraws or reclassifies a rule; an implementation produces a different first error or byte from the contract derivation; the Owner rules on a previously reserved conflict.
+
+Do not change one local cell. Pin the new input, locate the affected message paths, fields, rule IDs and examples, then decide whether the impact is one chapter, one book or the \#7/\#39 accepted scope. If an accepted claim is affected, return it to the engineering owner, keep the old edition and publish a revision note. “The reader may not need it” is not a reason to delete evidence.
+
+\subsection{Closing}
+
+By this point, a reader should be able to judge the main points of a message in scope without opening GitHub: what M/C/O says in the table; which reusable types apply; which format a site uses; who owns length and count; whether presence must be observable; what a generated Python class can prove; and which layer owns an error. What remains is to write those judgements as checkable files and leave what cannot be proved as an explicit pending item. That is the capability this guide owes the next protocol engineer.

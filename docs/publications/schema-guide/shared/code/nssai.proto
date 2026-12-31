@@ -1,0 +1,14 @@
+message Nssai {
+  option (IE) = {
+    name: "NSSAI"
+    clause: "9.11.3.37"
+    table: "9.11.3.37.1"
+    value_min_octets: 2
+    value_max_octets: 144
+    value_layout_rule_id: "R-5GMM-NSSAI-LAYOUT"
+    notes: "The value part is one or more S-NSSAI values concatenated (figure 9.11.3.37.1); each value is the one-octet length followed by the S-NSSAI value part, coded as the length and value part of the S-NSSAI IE (clause 9.11.2.8) starting with its second octet. The number of S-NSSAI values depends on the carrying message: an allowed or requested NSSAI carries at most eight values and a configured or pending NSSAI at most sixteen; values beyond the limit are ignored. The IE does not itself identify which list it carries."
+  };
+  repeated SnssaiValue snssai_values = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-5GMM-NSSAI-VALUE-LAYOUT" value_source: "inherit"}];
+
+  reserved 2 to 21;
+}

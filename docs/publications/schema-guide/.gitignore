@@ -1,0 +1,9 @@
+/build/
+/theme/v1.5/fonts/SourceHan*.otf
+**/__pycache__/
+*.aux
+*.log
+*.out
+*.toc
+*.xdv
+.DS_Store

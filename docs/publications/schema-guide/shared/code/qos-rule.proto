@@ -1,0 +1,36 @@
+message QosRule {
+  // QoS rule identifier: value octet 1.
+  uint32 qos_rule_identifier = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 255}];
+
+  // Length of QoS rule: value octets 2 and 3. It counts the octets after the
+  // length field. It is a real wire field and is derived on encode.
+  uint32 length_of_qos_rule = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 16 value_source: "derived" length_derivation_rule_id: "R-LENGTH-QOSRULE"}];
+
+  // Rule operation code: bits 8..6 of the operation octet; the DQR bit and the
+  // number of packet filters share the same octet.
+  QosRuleOperationCode rule_operation_code = 3 [(COMPONENT) = {bit_octet: 4 bit_msb: 8 bit_width: 3}];
+  bool dqr = 4 [(COMPONENT) = {bit_octet: 4 bit_msb: 5 bit_width: 1}];
+  uint32 number_of_packet_filters = 5 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 4 bit_msb: 4 bit_width: 4 value_source: "derived" value_min: 0 value_max: 15 count_rule_id: "R-COUNT-QOSRULE-PACKET-FILTERS"}];
+
+  // The packet filter list encoding depends on the rule operation:
+  // delete existing -> empty list (length of QoS rule set to one);
+  // modify-existing-and-delete-filters -> identifiers only;
+  // create / replace / add -> full packet filters;
+  // modify-without-modifying -> no list.
+  oneof packet_filter_list {
+    PacketFilterIdentifiers packet_filter_identifiers = 6 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "rule_operation_code"}];
+
+    PacketFilterList packet_filters = 7 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "rule_operation_code"}];
+  }
+
+  // QoS rule precedence: trailer octet after the packet filter list. Absent for
+  // the delete operation.
+  uint32 qos_rule_precedence = 8 [(C) = {encoding_order: 8 variable_position: true placement_rule_id: "R-QOSRULE-TRAILER-OCTETS" value_min: 0 value_max: 255}];
+
+  // Segregation bit and QoS flow identifier share the last trailer octet.
+  // Neither octet is present for the delete operation.
+  bool segregation = 9 [(C) = {encoding_order: 9 bit_octet: 1 bit_msb: 7 bit_width: 1 variable_position: true placement_rule_id: "R-QOSRULE-TRAILER-OCTETS"}];
+  uint32 qos_flow_identifier = 10 [(C) = {encoding_order: 10 bit_octet: 1 bit_msb: 6 bit_width: 6 variable_position: true placement_rule_id: "R-QOSRULE-TRAILER-OCTETS" value_min: 1 value_max: 63}];
+
+  reserved 11 to 31;
+}

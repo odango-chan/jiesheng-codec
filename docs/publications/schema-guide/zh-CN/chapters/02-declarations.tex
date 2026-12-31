@@ -1,0 +1,112 @@
+\section{从声明到结构}\label{ch:declarations}
+
+结绳没有一套脱离 Protobuf 的独立语法。作者写的仍是 Protobuf 声明，合法性由当前 Protobuf 版本、导入闭包和自定义选项共同决定；结绳增加的是\emph{这些声明怎样被加载、约束和解释为线缆动作}。Language V1 的合同固定在 \texttt{32435381}，但当前 NAS 示例在 \#54 之后采用 Edition 2023 载体。语法版本、语言合同和产物的 \texttt{RC1} 标识是三件事，不能互相替代。
+
+\subsection{语言合同与载体}
+
+Language V1 固定了八个值或表示域：\texttt{BOOLEAN}、\texttt{INTEGER}、\texttt{ENUMERATED}、\texttt{BIT STRING}、\texttt{OCTET STRING}、\texttt{SEQUENCE}、\texttt{SEQUENCE OF} 和 \texttt{CHOICE}。它们出现在通用 \texttt{codec} 选项、CoreSyntax IR 和语义合同中；当前 NAS 示例则主要使用 \texttt{ca.protocol.nas} 的 \texttt{M/C/O}、\texttt{COMPONENT}、\texttt{IE}、\texttt{STRUCTURE} 与 \texttt{nascodec.v1} 规则。两套选项服务同一冻结合同，但一个具体文件必须说清自己用的是哪一套，不能把选项名相近当成同一条规则。
+
+公开生命周期只有 \textbf{Load}、\textbf{Decode} 和 \textbf{Encode}。Load 接收描述符集合及其带类型的选项和规则元数据，成功时产出一个不可变的 ProfilePlan，失败时返回带阶段的 Load 错误。没有为了教程方便而添加的公开 Parse 或 Validate 阶段；在 Python 生成类上调用 \texttt{HasField} 是 Protobuf 对象行为，不是结绳的公开 API。
+
+\begin{GuideNote}{四个容易混掉的层次}
+\begin{itemize}
+\item Protobuf 语法：消息、字段、枚举、\texttt{oneof}、\texttt{repeated} 能否被 protoc 编译。
+\item 结构声明：字段属于哪个消息、复用类型怎样引用、值域和布局如何写。
+\item 加载准入：Profile、导入、绑定、单位、默认值和限制是否同唯一合同一致。
+\item 线上布局：某个使用位置写不写 tag、长度、值，以及怎样停车与报错。
+\end{itemize}
+第一层通过，不自动证明后三层；第四层的字节也不是 Protobuf 的序列化字节。
+\end{GuideNote}
+
+\subsection{复用类型：把值体放在类型里}
+
+\texttt{Abba} 的值体只有一段不透明的 bytes；两个八位组的最值、255 的上限和对 3GPP TS 33.501 的委托写在类型上。这里没有写“LV”或“TLV”——它属于使用位置。RAND 类型同样只描述值和外部委托边界。
+
+\begin{GuideCodeBox}{ABBA 类型：值体与外部委托边界}
+\lstinputlisting[style=guidecode]{shared/code/auth-abba.proto}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{RAND 与 AUTN：固定 16 个值八位组}
+\lstinputlisting[style=guidecode]{shared/code/auth-rand-autn.proto}
+\end{GuideCodeBox}
+
+这两个类型都不能单独决定线上怎样开头。\texttt{Abba} 在 Authentication Request 是必选 LV，在 Authentication Result 和 Security Mode Command 是可选 TLV；\texttt{RAND} 在本消息是 O、TV，IEI 为 \texttt{0x21}。同一个类型的值是同一段不透明内容，使用位置决定外层怎样标明它。第 \ref{ch:tlv} 章会把三个 ABBA 位置并排比较。
+
+\subsection{非整字节字段仍写成 PB 数值和位视图}
+
+\texttt{NasKeySetIdentifier} 是“1 个值八位组”的 IE，但它在 PB 中是消息，内部有两个组件：3 bit 的标识和 1 bit 的 TSC。声明没有另造一个“BitN”关键字；它用 \texttt{uint32} / \texttt{bool} 作存储宿主，再用 \texttt{bit\_octet}、\texttt{bit\_msb}、\texttt{bit\_width} 给出该字段在这一个值八位组中的位置。
+
+\begin{GuideCodeBox}{一个值八位组里的两个组件}
+\lstinputlisting[style=guidecode]{shared/code/ngksi.proto}
+\end{GuideCodeBox}
+
+在 Authentication Request 中，外层字段 \texttt{ng\_ksi} 的选项再把 4 bit 的复用值放到第 4 个八位组的低半字节，常规说明把高半字节留给 \texttt{spare\_half\_octet\_2}。因此线上第 4 个八位组是 \texttt{(spare << 4) | (tsc << 3) | identifier}；主例取 \texttt{03}。这个数值不是 Protobuf 的 varint 编码。
+
+这里顺带给出写位域的三条纪律。第一，一个字段的位宽通常不等于它的 PB 宿主宽度；不要用 \texttt{uint32} 推断线上占用 4 个八位组。第二，同一字节中的不同字段必须有不重叠的位归属，备用位也必须是显式字段或显式区域。第三，所有位位置和端点都以可用合同为准，注释不是机器可读合同。
+
+\subsection{枚举、乘积、选择与列表}
+
+表 \ref{tab:type-forms} 把 ASN.1 名称、当前 NAS Schema 的合法写法和主要陷阱放在一起。它不是说所有行都只能用一种写法：通用 Language V1 还有 \texttt{BITS}、\texttt{BIT\_STRING}、\texttt{SEQUENCE\_OF} 等选项；这里列的是初学者在\emph{当前 NAS 示例}中最常遇到的写法和区别。
+
+\begin{tablebox}{概念名、当前写法与易错点}{type-forms}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{20mm} L{47mm} Y@{}}
+\hline
+概念 & 当前 NAS 的具体写法 & 要点 \\
+\hline
+标量 & \texttt{uint32}、\texttt{bool}、\texttt{bytes}，加上值域、位视图或 \texttt{(M)/(O)/(C)} 格式 & PB 的 varint 只是宿主序列化；线上宽度、符号和顺序来自布局。\\
+\hline
+枚举 & 普通 \texttt{enum} 数值常量，例如下例的 \texttt{FiveGsMobileIdentityType} & PB 数值不等于自动的 NAS 接纳策略；保留原始哑值、拒收未映射码还是映射为其他原因，要由规则说明。当前 NAS 文件通常用注释和规则说明开放接收行为。\\
+\hline
+BitN / 位区域 & 数值或 \texttt{bool} 字段加 \texttt{bit\_octet} / \texttt{bit\_msb} / \texttt{bit\_width}；字节串用 \texttt{bytes} 加长度规则 & 位宽不是宿主宽度；剩余位不能丢，也不能重复写。\\
+\hline
+SEQUENCE & 一个 \texttt{message}，其字段按布局顺序排列；一个真实 \texttt{oneof} 只占一个位置 & 源顺序、字段号和线上顺序不是同一关系。空乘积、结束检查和尾字段要有独立归属。\\
+\hline
+CHOICE & 真实 \texttt{oneof} 加兄弟字段选择器，或用规则表中的 wire 选择器 & 只有 \texttt{oneof} 通常还不够，必须说明哪个键选哪支、哪一支是空选择。\\
+\hline
+SEQUENCE OF & \texttt{repeated} 加重复标记、元素布局、计数或终止条件；例如 \texttt{Nssai.snssai\_values} & 列表需要唯一停车和边界；容器没有“缺失 vs 空”的 PB 存在性，条件列表还要外层标志或空分支。\\
+\hline
+复用 & 一个 \texttt{message} 或 \texttt{enum} 被多个字段引用；出现位置提供格式、tag 和条件 & 类型只拥有共享的值与内部结构；“这个位置是 LV 还是 TLV”不随类型复制。\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+\begin{GuideCodeBox}{一个真实枚举：身份类型的三位码}
+\lstinputlisting[style=guidecode]{shared/code/mobile-identity-enum.proto}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{真实 oneof：身份变体由 \texttt{type\_of\_identity} 选择}
+\lstinputlisting[style=guidecode]{shared/code/mobile-identity-oneof.proto}
+\end{GuideCodeBox}
+
+这个 \texttt{oneof} 的关键不是“有七个成员”，而是每个成员都带着 \texttt{(C)} 和\emph{同一个}兄弟选择器 \texttt{discriminator\_source\_field: "type\_of\_identity"}。第 1 个值八位组的 3 bit 已经由 \texttt{type\_of\_identity} 读取，后面选择哪一个变体必须和它一致。一个普通消息字段若只写成 \texttt{oneof}，只能告诉 Protobuf“最多设置一个”；它不告诉 NAS 解码器为什么这个分支合法。
+
+\begin{GuideCodeBox}{一个真实列表：NSSAI 值按容器结束重复}
+\lstinputlisting[style=guidecode]{shared/code/nssai.proto}
+\end{GuideCodeBox}
+
+列表在这里没有单独的 count 字段：每个 \texttt{SnssaiValue} 自己带一字节长度，外层 IE 的容器结束给出停车条件。\texttt{value\_min\_octets: 2} 和 \texttt{value\_max\_octets: 144} 约束值区域，\texttt{max 8 / max 16} 等使用位置差异则来自承载消息的规则，不能从更宽的类型界自行推导。第 \ref{ch:composition} 章讨论另一种列表：QoS Rules 的规则数由两个列表包装调用点的 count 决定，而不是由列表外的类型单方面决定。
+
+\subsection{字段号、声明顺序与线上位置}
+
+当前文件明确写着字段号是稳定的 ABI 命名空间，不随 NAS IEI 改变。以 \texttt{AuthenticationRequest} 为例，\texttt{authentication\_parameter\_rand} 的 PB 字段号是 8，线上类型字节是 \texttt{0x21}，值起点的八位组偏移是 8（类型字节在偏移 7）；三者不是同一概念。\texttt{Abba} 的 PB 字段号是 7，而线上没有 IEI，因为它是必选 LV。
+
+声明顺序也不是一个独立于规则的“线上顺序”。对于 Authentication Request，字段声明恰好按消息表的顺序排列；对于带可选 IE 的列表或消息，IE 的使用位置、条件和出现次序规则必须一起读取。一个“字段号更大”的成员不表示它总在更后面，也不表示必须设置。作者应先写清类型和值，再把使用位置的顺序、条件和格式绑定清楚。
+
+两个消息族还使用不同的消息类型枚举名：5GMM 用 \texttt{Nas5gmmMessageType}，5GSM 用 \texttt{NasMessageType}。不要跨文件改写类型名；入口的导入闭包也要随之包含对应的定义文件。
+
+\subsection{一个材料选择：把外层格式放在哪里}
+
+教材可以直接给出结论：\textbf{值体和内部结构属于类型，外层格式、tag、存在性和条件属于使用位置。}这个选择值得解释，因为至少三种写法都能让 protoc 通过。
+
+\begin{enumerate}
+\item \textbf{每个位置复制一份类型和帧。} 初学者可能为每个 LV/TLV 位置复制 \texttt{Abba}，并把长度或 tag 写在副本中。它的优点是单看一个位置很直观；缺点是同一个值会演化成多个定义，某个协议的约束变化时会产生漂移，且两个位置不再能共享值模板。
+\item \textbf{把帧固定写在共享类型上。} 也可以让 \texttt{Abba} 一律声明为 LV，或者一律声明为 TLV。只要同一类型在多个位置出现，这个默认值就会让至少一个位置错；即使当前所有位置恰好同帧，将来新增使用位置仍会把旧假设变成隐式约束。
+\item \textbf{共享值体，在使用位置绑定。} 当前 NAS Schema 用这一方式：类型保留 \texttt{value}、值域和委托规则，位置携带 \texttt{(M)/(O)/(C)}、\texttt{format}、IEI、值宽和规则引用。它让 ABBA 的三个位置能共用同一值模板，同时保持 LV 与 TLV 的区别；代价是读者必须跟着导入和字段选项查一次位置。
+\end{enumerate}
+
+同一类选择在列表上也存在：把 \texttt{count} 放在元素类型上，会让一个元素类型在多个包装点复用时带上错误的计数；QoS Rules 把 COUNT 绑定放在两个规则包装调用点，元素只保留自己的布局与值约束。当前方案与冻结合同一致，也是本指南建议 NAS 作者采用的写法。若以后真的出现只有一个位置且永远不变的类型，也仍然要先用“值体 / 使用位置 / 外部委托”三层拆开再决定，不能把位置特征省成隐含知识。
+
+\subsection{从类型走到使用位置}
+
+现在回到主例。\texttt{AuthRequest} 的字段列表里同时出现三个不同层次的引用：\texttt{ng\_ksi} 把 \texttt{NasKeySetIdentifier} 的 1 个值八位组放进第 4 个低半字节；\texttt{abba} 把 \texttt{Abba} 的两个值八位组放进 LV；\texttt{authentication\_parameter\_rand} 把 \texttt{RAND} 的 16 个值八位组放进 TV。下一章只讨论这三类外层怎样工作，以及为什么“类型是 ABBA”不能单独回答“线上有没有 tag”。

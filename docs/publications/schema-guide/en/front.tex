@@ -1,0 +1,40 @@
+\JSfront{About this edition}{about}
+
+This guide is for protocol engineers who already read 3GPP NAS message tables but are writing Jiesheng Schema for the first time. It does not assume prior reading of the language-design history. After the main text and appendices, the reader should be able to start from a NAS message table, write a checkable message entry and reusable types, construct a structured value, explain its wire bytes, and place an error in the right stage: Protoc syntax, Load admission, Encode input, Decode input, or an external procedure.
+
+The main thread is one complete message, \texttt{AuthenticationRequest}. We take its structure from TS 24.501 V19.6.2 table 8.2.1.1.1, write the declarations used in this repository, choose one concrete value, and derive the 7-octet message and the 24-octet message with RAND. Three ABBA use sites separate the reusable type from its use site; QoS Rules explain choice, counting, length, trailers and the parent boundary. Presence has its own chapter, Chapter~\ref{ch:presence}.
+
+\begin{GuideNote}{Read the evidence labels first}
+\begin{itemize}
+\item \textbf{Accepted contract}: supplied by the frozen Language V1, the bounded \#7/\#39 acceptance, or a labelled merged implementation experiment. Acceptance does not by itself mean that a production runtime implements it.
+\item \textbf{Generated-class run}: output obtained from generated classes in a named Python, protobuf and \texttt{grpcio-tools} environment. It describes that object in that environment only.
+\item \textbf{Contract derivation}: bytes, lengths or errors obtained by applying accepted declarations and encoding rules to a value. It does not claim that a production Codec executed the input.
+\item \textbf{Not run}: this edition does not have a production runtime, cross-platform wheel, independent protocol peer or proof for that step, so it is not written as accepted.
+\end{itemize}
+\end{GuideNote}
+
+The fixed inputs for this edition are listed below. The full record, commands and open boundaries are in \texttt{baseline.md}, Appendix B and Appendix C.
+
+\par\smallskip
+\noindent\begin{tabularx}{\linewidth}{@{}L{39mm}Y@{}}
+\hline
+Working-branch base and current \texttt{dev} & \texttt{7a735abf5101b7697dfbc9a0894f085fdfcf49d1}; this commit merges \#54.\\
+\hline
+Language V1 freeze & \texttt{324353811ead75630206fa61f230cd9049f1f6ea}; retain the RC1 identifier and do not amend the frozen contract.\\
+\hline
+\#7/\#39 bounded acceptance & \texttt{a3561bf5e01bfa77fcb71779a4722d547c0aeb0c}; restricted NAS structure mapping and delegate handoff boundaries only.\\
+\hline
+\#54 final candidate & \texttt{d81f0d287369b4aff1db3630acdd64aa3c27ec20}; isolated verification run \href{https://github.com/odango-chan/jiesheng-codec/actions/runs/52944723762}{52944723762} succeeded.\\
+\hline
+Current Schema baseline & \texttt{examples/NAS/}: 58 entries and 11 shared files; Schema 2.4.0, TS 24.501 V19.6.2, Registry v8.\\
+\hline
+Not accepted here & Production descriptor reader, cross-platform toolchain, production Codec runtime, full protocol conformance, interoperability and product IDE delivery.\\
+\hline
+\end{tabularx}
+\par\medskip
+
+\textbf{Three reading routes.} To write a first message, read Chapters~\ref{ch:start}, \ref{ch:declarations} and \ref{ch:python}. For bits and lengths, start with Chapters~\ref{ch:tlv} and \ref{ch:composition}, then return to the main example. For the “omitted versus explicit zero” question, start with Chapter~\ref{ch:presence}; its Python comparison runs on its own.
+
+\textbf{What this edition does not answer.} It is not a field-by-field NAS correspondence report, a language-design history, or a formal-proof report. PFCP and NGAP appear only as extension boundaries at the end of Chapter~\ref{ch:workflow}. PR \#44 merged into \texttt{dev} at \texttt{23363551} as a PROPOSED engineering design, but actual Python/Rust execution, renderer behaviour and formal discharge remain open; it cannot turn the production Runtime into an accepted contract.
+
+\textbf{Delivery status.} This is a bilingual publication draft submitted for Owner review, not a release. The examples, sources, build record and checks ship with the working branch. The Draft PR is not merged or published, and Issue \#40 is not closed.

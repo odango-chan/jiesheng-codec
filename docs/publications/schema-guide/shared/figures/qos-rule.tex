@@ -1,0 +1,29 @@
+\newcommand{\FigQosRule}{%
+\begin{tikzpicture}[x=1mm,y=1mm,
+    part/.style={draw=jscangdai,line width=.55pt,minimum height=8mm,inner sep=1pt,
+      align=center,font=\sffamily\scriptsize,text=jscangdai},
+    var/.style={part,draw=jssmoke,dashed,text=jssmoke},
+    lab/.style={font=\sffamily\scriptsize,text=jssmoke,align=center}]
+  \draw[garrd] (0,-4) -- (0,13);
+  \draw[garrd] (140,-4) -- (140,13);
+  \node[anchor=south west,gmut] at (0,13) {\JSL{当前规则外框 / 父容器给出的终点}{current rule envelope / parent end}};
+
+  \node[part,text width=11mm] (id) at (9,5) {Rule ID\\1 B};
+  \node[part,text width=14mm] (len) at (26,5) {Length\\2 B};
+  \node[part,text width=17mm,fill=jsyuebai] (op) at (47,5) {Operation\\1 B};
+  \node[var,text width=34mm] (list) at (79,5) {selected list\\0--15 \JSL{项}{items}};
+  \node[var,text width=14mm] (prec) at (107,5) {P\\0/1 B};
+  \node[var,text width=16mm] (qfi) at (128,5) {S\,|\,QFI\\0/1 B};
+
+  \draw[garr] (39,9) -- (131,9);
+  \node[anchor=south,gmut] at (85,9) {\JSL{Length = 长度字段之后的八位组数}{Length = octets after the length field}};
+  \draw[decorate,decoration={brace,amplitude=2pt,mirror},draw=jssmoke,line width=.45pt]
+    ([yshift=-1.5mm]list.south west) -- ([yshift=-1.5mm]list.south east)
+    node[midway,below=2pt,gmut]{\JSL{Count}{Count}};
+  \draw[decorate,decoration={brace,amplitude=2pt,mirror},draw=jssmoke,line width=.45pt]
+    ([yshift=-1.5mm]prec.south west) -- ([yshift=-1.5mm]qfi.south east)
+    node[midway,below=2pt,gmut]{\JSL{Trailer}{Trailer}};
+  \node[anchor=north west,font=\sffamily\scriptsize,text=jssmoke,text width=136mm] at (0,-7)
+    {\JSL{尾部放在列表之后。创建需 P+Q，删除无尾部；修改可以是空、P 或 P+Q。绝对偏移取决于列表长度，不能借下一规则的字节。}{Trailer follows the list. Create needs P+Q; delete has none; modification may have none, P, or P+Q. Absolute offsets depend on list length; never borrow from the next rule.}};
+\end{tikzpicture}%
+}

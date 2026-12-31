@@ -1,0 +1,13 @@
+message Abba {
+  option (IE) = {
+    name: "ABBA"
+    clause: "9.11.3.10"
+    table: "9.11.3.10.1"
+    value_min_octets: 2
+    value_max_octets: 255
+    definition_source: "3GPP TS 33.501 Release 19 (non-specific reference [24]; exact version not established; clause not cited by TS 24.501 V19.6.2)"
+    notes: "ABBA contents framed by the type 4 length; security-feature coding is delegated to TS 33.501."
+  };
+  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-ABBA"}];
+  reserved 2 to 20;
+}

@@ -1,0 +1,27 @@
+    id: "R-QOSRULE-TRAILER-OCTETS"
+    kind: NAS_RULE_KIND_PLACEMENT
+    spec_ref: "3GPP TS 24.501 V19.6.2 clause 9.11.4.13, figure 9.11.4.13.2"
+    summary: "The precedence and QFI octets follow the packet filter list; their absolute octet offset depends on the encoded packet filter list length."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    placement {
+      kind: NAS_PLACEMENT_KIND_TRAILER_AFTER_BLOCK
+      after_block: "packet_filter_list"
+      segments {
+        segment: 1
+        fields {
+          message: "ca.protocol.nas.v1.QosRule"
+          field: "qos_rule_precedence"
+        }
+      }
+      segments {
+        segment: 2
+        fields {
+          message: "ca.protocol.nas.v1.QosRule"
+          field: "segregation"
+        }
+        fields {
+          message: "ca.protocol.nas.v1.QosRule"
+          field: "qos_flow_identifier"
+        }
+      }
+    }

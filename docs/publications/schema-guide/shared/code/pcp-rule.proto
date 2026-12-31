@@ -1,0 +1,24 @@
+  rules {
+    id: "R-PACKET-FILTER-EXTENDED-VLAN-PCP-DEI"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "3GPP TS 24.501 V19.6.2 clause 9.11.4.13, figures 9.11.4.13.7/9.11.4.13.8"
+    summary: "The PCP field is meaningful only when the PCP indicator bit is 1; the DEI field is meaningful only when the DEI indicator bit is 1."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    condition {
+      context_description: "Presence of the PCP and DEI fields inside an extended 802.1Q PCP/DEI component."
+      bindings {
+        field {
+          message: "ca.protocol.nas.v1.ExtendedVlanPcpDeiComponent"
+          field: "pcp"
+        }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+            operator: NAS_CONDITION_OPERATOR_EQUALS
+            field { field: "pcp_present" }
+            integer_values: 1
+          }
+        }
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
+      }

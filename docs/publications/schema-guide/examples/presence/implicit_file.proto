@@ -1,0 +1,15 @@
+edition = "2023";
+package guide.presence;
+
+// Publication fixture only. The file changes the default to IMPLICIT.
+option features.field_presence = IMPLICIT;
+
+message ImplicitFlag {
+  // Same declaration text as explicit_default.proto, different effective rule.
+  bool flag = 1;
+}
+
+message ExplicitOverride {
+  // The field-level override restores observability of an explicit false.
+  bool flag = 1 [features.field_presence = EXPLICIT];
+}

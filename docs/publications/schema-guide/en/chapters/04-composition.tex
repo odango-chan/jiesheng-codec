@@ -1,0 +1,141 @@
+\section{Composition, conditions, counting and boundaries}\label{ch:composition}
+
+ABBA has one value body and one outer frame and already exposes the difference between type and use site. QoS Rules adds four layers inside one value body: how large the list wrapper is, how long one rule is, which filter list is selected, and whether precedence and QFI trailers follow. Each layer has its own length or count owner. Collapsing them into one “list length” loses the explanation at the first failure.
+
+\subsection{From message to rule to filter}
+
+The current Schema uses QoS Rules in three messages. In PDU Session Modification Request, \texttt{requested\_qos\_rules} is O TLV-E with IEI \texttt{0x7A}. In PDU Session Modification Command, \texttt{authorized\_qos\_rules} is O TLV-E with the same IEI. In PDU Session Establishment Accept, \texttt{authorized\_qos\_rules} is M LV-E with no IEI. The three sites share the \texttt{RequestedQosRules} value structure; each site owns its outer frame.
+
+\begin{tablebox}{Three message sites of QoS Rules}{qos-sites}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{53mm} c c L{23mm} Y@{}}
+\hline
+Field & Occ. & Format & IEI & Outer length \\
+\hline
+\codebreak{requested_qos_rules} (Modification Request) & O & TLV-E & \texttt{7A} & Two octets, value body\\
+\hline
+\codebreak{authorized_qos_rules} (Modification Command) & O & TLV-E & \texttt{7A} & Two octets, value body\\
+\hline
+\codebreak{authorized_qos_rules} (Establishment Accept) & M & LV-E & none & Two octets, value body\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+\begin{GuideCodeBox}{The QoS Rules wrapper: repeated \texttt{QosRule}}
+\lstinputlisting[style=guidecode]{shared/code/qos-wrapper.proto}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{\texttt{QosRule}: rule length, operation, filter list and trailer}
+\lstinputlisting[style=guidecode]{shared/code/qos-rule.proto}
+\end{GuideCodeBox}
+
+\guidefigure{\FigQosRule}{Fields, rule length, packet-filter count and trailer positions of one QoS rule}{qos-rule}
+
+Three facts are independent:
+
+\begin{itemize}
+\item \textbf{Rule length} \codebreak{length_of_qos_rule} is two octets and comes from \texttt{R-LENGTH-QOSRULE}. It counts the octets after its own field: operation octet, actual bytes of the selected filter list, and trailers. For delete-existing it is exactly 1, the operation octet alone.
+\item \textbf{Packet-filter count} \codebreak{number_of_packet_filters} is four bits in the operation octet and comes from \texttt{R-COUNT-QOSRULE-PACKET-FILTERS}. It counts actual items in the selected list, not precedence or QFI. The \textbf{packet-filter content length} is a further, separate field on each filter. Do not add its value to the rule length a second time; the content-length field itself and its value are part of the selected list and are already counted by the rule length. Do not substitute item count for octet count.
+\item \textbf{Trailer}: precedence \texttt{P} and the shared \texttt{Q} octet (segregation and QFI). They follow the list. Their absolute offset depends on the list length; the trailer starts only after the list ends.
+\end{itemize}
+
+\subsection{Six operations select a list}
+
+The top three bits of the operation octet (values 1--6) select the list variant. The table below follows the \#39 accepted restricted scope and the current rule registry. Modification trailers are empty, P only, or P plus Q; delete has none; create requires both P and Q.
+
+\begin{tablebox}{List, count and trailer for the six QoS rule operations}{qos-ops}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}c L{31mm} L{31mm} L{17mm} Y@{}}
+\hline
+Code & Operation & Selected list & Count & Trailer \\
+\hline
+1 & Create new rule & Full PacketFilter list & 0--15 & P+Q required\\
+\hline
+2 & Delete existing rule & No list & Must be 0 & None\\
+\hline
+3 & Modify and add filters & Full PacketFilter list & 1--15 & Empty, P or P+Q\\
+\hline
+4 & Modify and replace all filters & Full PacketFilter list & 0--15 & Empty, P or P+Q\\
+\hline
+5 & Modify and delete filters & PacketFilterIdentifiers list & 1--15 & Empty, P or P+Q\\
+\hline
+6 & Modify without changing filters & No list & Must be 0 & Empty, P or P+Q\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+\begin{GuideCodeBox}{Operation codes: six values select the list variant}
+\lstinputlisting[style=guidecode]{shared/code/qos-operation-enum.proto}
+\end{GuideCodeBox}
+
+Count is limited to 15 because it has four bits in the operation octet. Create and replace permit zero full filters; add and delete filters require at least one; delete-existing and modify-without-changing-filters require zero. “Zero is allowed” here is not the default of a Protobuf \texttt{repeated} container; it is the protocol list rule for operations 1 and 4. The encoder should derive the count from the selected list, not let the caller supply a second, contradictory number.
+
+The list uses a \texttt{oneof} for its variant, but what makes it valid is the operation selector plus the \texttt{(C)} binding \texttt{discriminator\_source\_field: "rule\_operation\_code"}. Two arms cannot both be set and an unselected arm cannot carry a value. Chapter~\ref{ch:errors} classifies the resulting “value exists but the wire variant is illegal” failure as an Encode input error.
+
+\subsection{Writing the rule value}
+
+This section concerns only the \texttt{QosRule} value body, not its QosRules wrapper. The teaching helper \codebreak{check_rule_shapes.py} implements only the six operation shells, counts and trailers. It does not encode real PacketFilters and is not the Jiesheng Codec. For zero-element lists it yields the following candidates.
+
+\begin{GuideCodeBox}{Observations from the QoS rule-shell helper}
+\lstinputlisting[style=guidecode]{shared/code/qos-shell-output.txt}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{Constraint part of the shell helper}
+\lstinputlisting[style=guidecode]{shared/code/qos-check-core.py}
+\end{GuideCodeBox}
+
+For example, a create rule with zero filters has operation code 1, count 0 and DQR 0. Its operation octet is \texttt{001 0 0000 = 0x20}. The length counts one operation octet plus zero filter bytes plus two trailer bytes after the length field, so it is \texttt{00 03}. The complete rule value body is:
+
+\begin{GuideCodeBox}{Create candidate: rule ID 1, zero filters, P=1, QFI=1}
+\begin{lstlisting}[style=guidecode]
+01 | 00 03 | 20 | 01 | 01
+ID   length  op   P    Q
+\end{lstlisting}
+\end{GuideCodeBox}
+
+With P=1, segregation=0 and QFI=1, the Q octet is \texttt{01}. Put this inside Modification Request \texttt{requested\_qos\_rules} and the outer TLV-E adds \texttt{7A} plus a two-octet wrapper length. Inside Establishment Accept \texttt{authorized\_qos\_rules}, the outer frame is LV-E with no IEI. The wrapper length counts only its value, the complete encoding of one or more rules; it never counts the outer tag or two length octets again.
+
+A negative case is equally clear. Operation 3 with an empty list and P+Q can produce a shell shape, but \#39 requires at least one item when adding filters, so the helper rejects it. Operation 5 with an empty identifier list fails for the same reason. Another error is to add a trailer to operation 2 delete: its rule length must be exactly 1, and any extra trailer would break length and endpoint.
+
+\subsection{Two lengths and one parent boundary}
+
+\begin{enumerate}
+\item \textbf{Outer IE length.} In Modification Request/Command, the TLV-E two-octet length counts the \texttt{RequestedQosRules} value. In Establishment Accept, the LV-E two-octet length does the same. The value may contain several rules; one rule's length is not the wrapper length.
+\item \textbf{Single QoS rule length.} Two octets, counting the octets after that rule's length field. It groups operation, complete list and trailer so that a filter cannot be mistaken for the start of the next rule. For delete it is exactly 1.
+\item \textbf{Packet-filter content length.} Each full PacketFilter carries its own length, counting that filter's content octets. It exists alongside the rule length, with a different region. After reading one filter, continue through the list count until either the count or the rule-length boundary stops it; neither may cross the parent.
+\end{enumerate}
+
+On receive, verify the current parent boundary before deciding how much child content may be read. A rule whose declared length exceeds the parent cannot borrow bytes from the next rule; an inner rule length cannot rewrite the wrapper's endpoint. On send, measure the selected list and trailer, then derive the rule length, and only then the outer length. The order cannot be reversed, or the encoder writes a prefix before its measured value exists.
+
+There is also a recorded, deliberately unresolved specification conflict: in the current Schema, Establishment Accept \codebreak{authorized_qos_rules} keeps the table 8.3.2.1.1 value bound 4--65536, while the physical LV-E two-octet limit is 65535. The structure options record 65536 as not encodable and not an enforceable bound pending Owner review. Readers should see both facts; the worked examples do not silently choose one. This book does not construct a 65536-octet boundary value.
+
+\subsection{Unknown packet-filter components: do not guess a width}
+
+The dangerous unknown in QoS rules is the packet-filter component type. The current structure selects one concrete component type after a component octet. The 25 known types have their own value widths; the other 231 codes have no independent width. The \#39 accepted scope keeps this \texttt{INCOMPLETE} branch: under the restricted configuration, after reading the component type and before reading or measuring an unknown value, report Unsupported. Do not treat the rest of the rule as the unknown value, and do not treat the unknown component as an optional syntax error and continue. Full admission does not accept a complete message containing this branch; Restricted needs explicit cut points at the four sites.
+
+One competing proposal is to treat every byte from an unknown component to the parent rule's end as an opaque tail and save it for a higher layer. It looks tolerant, but it replaces the unknown width with “where the parent ends”. The parent may end later than this component, or may not belong to this filter at all. That would swallow a later component or trailer into the unknown value and break the first error, path and budget. The accepted scope therefore fails closed instead of spending bytes on an unverified width. If a future unknown code gains independent boundary evidence, the rule registry must gain that evidence; a decoder must not probe for it.
+
+\subsection{Error ownership and reopening conditions}
+
+\begin{tablebox}{Error ownership for QoS Rules}{qos-errors}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{25mm} L{42mm} Y@{}}
+\hline
+Stage & Typical failure & What to do \\
+\hline
+protoc & Field, type or option syntax is illegal & Fix the source; do not turn a compile error into a runtime error.\\
+\hline
+Load & Missing count/selector binding, inexpressible type, full scope meets a restricted branch & Return a Load error. Exclusions must be exposed at Load, not at packet time.\\
+\hline
+Encode & Operation 3/5 has count 0, count disagrees with the selected list, create lacks P+Q, length is not representable & Reject before writing; publish no partial bytes. Whether to fix the caller value is a separate program decision.\\
+\hline
+Decode & Rule length disagrees with parent, list too short/long, trailer is not at the list end & Return the first structural error; do not borrow a successor rule's bytes.\\
+\hline
+Unsupported & Unknown filter component, restricted cut & Report Unsupported at the selected cut; this is not an ordinary optional-field absence.\\
+\hline
+Procedure / external & Whether this procedure permits the QoS operation, whether a QFI is authorized, whether filter contents are valid & Owned by the procedure or external delegate. Structural success is not procedure validity.\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+Reopen this accepted scope when a real message exposes a component width the current rules do not cover, when outer and inner endpoints no longer determine one end, or when a specification table and the two-octet physical capacity contain an unresolved conflict. Return to the original owner with the minimal counterexample, clause and affected paths. Do not make the example pass by treating Unknown as a wildcard or by changing the frozen language contract.

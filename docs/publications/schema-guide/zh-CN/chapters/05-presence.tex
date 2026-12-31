@@ -1,0 +1,152 @@
+\section{没写，和写了 0 一样吗？}\label{ch:presence}
+
+答案取决于“在哪个观察点”。在 NAS 协议里没写，可能表示省略、未启用或由其他字段推导；在 Protobuf 对象里没写，可能表示未赋值，也可能表示默认值；在编码器的线上输出里，二者还可能在选支、合法性、长度或首个错误上不同。把它们压成一个“默认都是 0”的问题，会同时写错 Schema 和调用方。
+
+\subsection{先问三件事}
+
+\guidefigure{\FigPresenceDecision}{一个字段在三个问题上的决策路径}{presence-decision}
+
+\begin{enumerate}
+\item \textbf{协议要求什么？} 这个使用位置的 M/C/O 是什么？它是否依赖方向、条件、前面已读字段或外部过程状态？这是协议事实，不是 Protobuf 对象有没有设置。
+\item \textbf{省略与显式默认值在观察上相同吗？} 比较未赋值与显式 \texttt{false}、\texttt{0}、空字节或空子消息：会不会改变选支、合法性、长度、发送输出或首个错误？任何一个不同，存在性就必须能区分。
+\item \textbf{当前文件、字段和载体能保留这个区别吗？} Edition 2023 缺省 EXPLICIT；若文件改成 IMPLICIT，而差别又需要保留，字段就必须写 \texttt{[features.field\_presence = EXPLICIT]}。反过来，只有合同允许时才能使用 IMPLICIT。
+\end{enumerate}
+
+第三个问题还有一个子问题，但不能和它混在一起：\textbf{调用方是否必须赋值？} 这取决于调用位置、方向、M/C 条件以及该字段是否由编解码器推导；不要从 Schema 的某一行有没有写 \texttt{optional} 直接推断。Schema 作者省略一条 Presence 标注，不代表调用方可以省略一个必选值。
+
+\subsection{\#54 的最终裁决：691 与 406}
+
+当前 NAS 示例在 \#54 后采用 Edition 2023，文件缺省为 EXPLICIT。最终评审候选为 \texttt{d81f0d28}，由 \texttt{7a735ab} 合入 \texttt{dev}；更早的 \texttt{958c2275} 报告的 638/459 已经过时，不能作为当前分类。
+
+\begin{tablebox}{\#54 最终候选的存在性变更分组}{presence-counts}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{48mm} c Y@{}}
+\hline
+类别 & 数量 & 说明 \\
+\hline
+原有标量状态变更 & 638 & 从旧载体的隐式标量改为当前载体的显式状态。\\
+\hline
+先前保留的标量 & 53 & 5 个定值、1 个度量长度、17 个选择器、30 个指示位。\\
+\hline
+\textbf{新增显式状态合计} & \textbf{691} & 638 + 53；它们是可区分的状态配对，不是 691 个“每次调用都必须赋值”的字段。\\
+\hline
+固定头/备用角色仍隐式 & 198 & EPD、安全头（\texttt{PLAIN}）、消息类型（\texttt{MESSAGE\_CODE}）、备用半字节等固定角色；不是所有消息头字段。\\
+\hline
+派生值仍隐式 & 98 & 长度、计数、由其他字段推导的值，按各自规则在运行时检查或输出。\\
+\hline
+接收保留/存储值 & 7 & 接收侧保留的原始内容，用于按原样观察，而不是普通调用方作者输入。\\
+\hline
+辅助元数据 & 103 & 选项和规则结构自身的辅助字段，不是 NAS 业务负载。\\
+\hline
+\textbf{仍隐式的例外合计} & \textbf{406} & 198 + 98 + 7 + 103。另 11 个 Checked 派生保持显式，不在 406 内。\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+“显式”在这里的意思是：生成的类或线别执行能够区分“没有这个值”和“有这个值，而且值是 false、0 或空字节”。例如 \[
+\texttt{false} \neq \text{未设置}, \qquad 0 \neq \text{未设置}, \qquad \texttt{bytes()} \neq \text{未设置}.
+\]
+它不表示所有 691 个字段在每一次调用中都必须由调用方赋值。协议 M 仍可能由固定头或过程常量决定；C 只在条件成立时需要；派生字段可以由编码器计算；O 可以省略。反过来，在协议要求出现且该调用确实需要输入时，调用方仍必须满足它，哪怕 Schema 在 Edition 2023 中不需要再写一个重复的 Presence 标注。
+
+406 个隐式例外也不能笼统写成“默认值”。其中 198 个固定头/备用角色由消息型、使用位置或固定位约束；98 个派生值有测量或计算来源，调用方是否可断言取决于 Checked/OutputOnly 合同；7 个接收保留字段服务于接收保真；103 个是辅助元数据。它们各自需要不同的解释，不能因为总数为 406 就共用一个“允许漏填”的结论。
+
+尤其不要把“头部成员”一律当成隐式。\#54 的 198 是特定角色：EPD、安全头、消息类型、备用半字节等由载体或消息型确定的值。以 \texttt{PduSessionReleaseRequest} 为例，\texttt{pdu\_session\_identity} 和 \texttt{procedure\_transaction\_identity} 也在消息头，却是调用方提供的可变值，当前 Schema 保持显式。头部是位置，不是 presence 设置；是否隐式要看该字段的角色、调用方义务和实际有效选项。
+
+再把 11 个 Checked 派生放回视野：它们仍保持显式，因为调用方显式给出 0 时，执行必须把这个 0 与推导值比较，不能把“未赋值”悄悄替换为“由我计算”。它们没有被计入 406，也不是“691 个都必须调用方赋值”的证据。
+
+\subsection{何时写，何时省：逐行对照}
+
+下面两张表用相同行号把协议、语法、生成类和调用方分开。第一张问“能区分缺失与显式默认值吗”，第二张给出 Python 观察与调用方义务；它们都不问协议是否允许省略。
+
+\input{zh-CN/tables/presence-write.tex}
+
+\subsection{同一行声明，两个文件结果不同}
+
+下面的最小载体夹具不是 NAS Schema，而是用来说明 Edition 2023 的文件级存在性缺省。它们位于 \codebreak{examples/presence/}。
+
+\begin{GuideCodeBox}{Edition 2023 文件缺省 EXPLICIT}
+\lstinputlisting[style=guidecode]{shared/code/fixture-explicit.proto}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{同一行声明放进 IMPLICIT 文件；另一字段显式覆盖}
+\lstinputlisting[style=guidecode]{shared/code/fixture-implicit.proto}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{作为对照的 proto3 写法}
+\lstinputlisting[style=guidecode]{shared/code/fixture-proto3.proto}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{实际生成类观察（F1 行）}
+\lstinputlisting[style=guidecode]{shared/code/presence-output-f1.txt}
+\end{GuideCodeBox}
+
+注意 proto3 的 \texttt{optional} 在 PB 中会生成一个合成 oneof；它与 Edition 2023 的字段级 presence 语义不同，不能把 PB 字段号或 \texttt{HasField} 的实现细节当成 NAS 线缆格式。当前 NAS 示例使用 Edition 2023，所以表中“Edition 2023 缺省 EXPLICIT”才是主线；proto3 行用于说明你遇到旧载体或独立夹具时怎样判断。
+
+\subsection{真实字段：Registration Request 第 13 号字段}
+
+Registration Request 的 \codebreak{non_current_native_nas_key_set_identifier} 是第 13 号 PB 字段，出现为 O，格式 TV，IEI \texttt{0x0C}，值宽 4 bit；它的类型是复用的 \texttt{NasKeySetIdentifier}。它没有 \texttt{optional} 关键字，也没有字段级 Presence 标注；但这既不妨碍它是可选协议 IE，也不妨碍生成类对该成员报告存在性。因为它是 message 类型的字段，消息成员自带存在性；文本里的 \texttt{optional} 不是报告存在性的唯一方式。
+
+\begin{GuideCodeBox}{Registration Request 第 13 号字段与邻近字段}
+\lstinputlisting[style=guidecode]{shared/code/registration-tag13.proto}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{生成类：未设置、空子消息、设定子消息}
+\lstinputlisting[style=guidecode]{shared/code/presence-tag13.py}
+\end{GuideCodeBox}
+
+未设置时 \texttt{HasField} 为 false，PB 为空；空子消息用 \texttt{SetInParent()} 后 \texttt{HasField} 为 true，PB 为 \texttt{6A 00}；设定 \texttt{tsc=true}、标识符 5 后 PB 为 \texttt{6A 04 08 05 10 01}。这里的 \texttt{6A} 是 Protobuf 字段 13 的 tag，不是 NAS 的 IEI \texttt{0x0C}。空子消息说明“子消息已设置”，它不说明 NAS 的过程条件成立；若消息是 RAND，空子消息还会违反 16 字节值宽。
+
+\subsection{生成类能观察什么：一次完整运行}
+
+下面的脚本全部代码在 \codebreak{examples/presence/run_presence_probe.py}。它在临时目录里生成 NAS 和夹具类，导入后只观察生成对象；它不调用 Load、Encode 或 Decode，也不把输出字节送到 NAS 线上。环境固定为 CPython 3.14.7、protobuf 7.37.1、\texttt{grpcio-tools} 1.86.1。
+
+\begin{GuideCodeBox}{pb 存在性与显式 false、回读、ClearField}
+\lstinputlisting[style=guidecode]{shared/code/presence-pcp.py}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{显式零与 PCP 状态：\texttt{pcp=0} 对比 \texttt{pcp\_present=false}}
+\lstinputlisting[style=guidecode]{shared/code/presence-pcp-zero.py}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{生成类的 23 行观察}
+\lstinputlisting[style=guidecode]{shared/code/presence-output.txt}
+\end{GuideCodeBox}
+
+逐项解释这些输出，注意不要把 PB 字节当成 NAS 字节：
+
+\begin{itemize}
+\item \textbf{未赋值、显式 false、回读、ClearField。} \texttt{pcp\_present} 未赋值时 getter 是 false，但 \texttt{HasField} 为 false；显式赋 false 后 getter 仍是 false，而 \texttt{HasField} 为 true，PB 是 \texttt{08 00}。序列化后重新解析，\texttt{HasField} 仍为 true；\texttt{ClearField("pcp\_present")} 清除后，getter 仍返回 false，但 \texttt{HasField} 为 false，PB 为空。getter 看不出区别，显式存在性才看得出。
+\item \textbf{显式 0。} \texttt{pcp=0} 单独存在时，\texttt{HasField("pcp")} 为 true、\texttt{pcp} 为 0，PB 是 \texttt{10 00}；显式 \texttt{pcp\_present=false} 又可另外保留 \texttt{08 00}。这不是一个“默认都是 false”的对象；两个字段各有自己的存在性。
+\item \textbf{矛盾与协议规则。} R-PACKET-FILTER-EXTENDED-VLAN-PCP-DEI 把 \texttt{pcp} 的意义绑定为 \texttt{pcp\_present == 1}，并且两个方向都是双向蕴含（iff）；所以同时存在 \texttt{pcp=0} 与 \texttt{pcp\_present=false} 在 PB 层面可读出，但在 NAS 合同层面矛盾。反方向的 \texttt{pcp\_present=true} 而 \texttt{pcp} 缺失也不合法。PB 可以表达“两个成员都存在”，NAS 仍然可以拒绝这个组合。
+\item \textbf{定值 30。} \texttt{guti\_or\_stmsi\_fixed\_bits} 在 GUTI/S-TMSI 条件下必须为 30。生成类对 30 和 0 都报告 \texttt{HasField=true}，PB 分别为 \texttt{08 02 10 1E} 与 \texttt{08 02 10 00}；显式 0 不是“未填写”，而是需要被 C 规则拒绝的值。带有定值要求的字段仍应保留显式存在性，否则无法区分漏填和非法零。
+\item \textbf{选中的空 oneof 与未选。} \texttt{no\_identity} 用 \texttt{SetInParent()} 选中后，\texttt{WhichOneof("identity")} 返回 \texttt{no\_identity}，\texttt{HasField} 为 true，PB 为 \texttt{08 00 92 01 00}；未选时为 \texttt{None}，PB 只有类型字节。空变体不是“没有选支”。
+\item \textbf{空列表与空元素。} 对 \texttt{Nssai.snssai\_values} 调 \texttt{HasField} 会抛 ValueError，因为 repeated 容器没有存在性；没有列表和空列表都产生空字节；只有一个空元素时 PB 是 \texttt{0a 00}。若协议需要区分“没有激活”和“激活但为空”，必须在 Schema 外层加一个独立消息或标志，而不是给 repeated 硬加 HasField。
+\item \textbf{PB 存在不等于 NAS 内容合法。} RAND 空子消息的 \texttt{HasField} 为 true、PB 为 \texttt{42 00}，但其 NAS 值必须是 16 个八位组；生成类只报告子消息存在，长度合同仍会在下一个阶段拒绝它。
+\end{itemize}
+
+\subsection{M/C/O、Presence 与调用方义务}
+
+\begin{tablebox}{三张不同的表}{presence-separate}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{27mm} L{52mm} Y@{}}
+\hline
+问题 & 由什么回答 & 本主例 \\
+\hline
+协议在这个位置要求出现吗？ & M/C/O、方向、过程条件；由协议映射负责 & ABBA 是 M LV；RAND、AUTN、EAP 是 O，但 RAND 是否有意义还取决于 5G AKA 过程。EPD 是 M V，却可以在载体中用隐式头部处理。\\
+\hline
+生成对象能区分未赋值与显式默认吗？ & Protobuf / Editions 有效 presence 设置 & Edition 2023 缺省 EXPLICIT；\texttt{pcp\_present=false} 可观察；\texttt{guti\_or\_stmsi\_fixed\_bits=0} 也保留为显式零。\\
+\hline
+本次调用必须填这个值吗？ & 输入合同、方向、条件和是否派生 & ABBA 必须填且长度 2--255；RAND 如果出现就必须是 16 字节；派生长度可省略输入；C 条件不成立时相关字段可不填。\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+调用方最常见的两个错误正好落在这张表的错位处。第一种是“Schema 没写 \texttt{optional}，所以不能检查我是否漏填”：Edition 2023 的裸标量已经有显式存在性，生成类的 \texttt{HasField} 能告诉你有没有；协议 M/C/O 是否要求它，则由下一次操作判断。第二种是“我没写这个字段，getter 返回 false，所以协议也允许不写”：当字段是 IMPLICIT 时，false 可能既表示缺失也表示显式 false；当字段有 C 条件时，缺失和非法值更不是同一回事。
+
+把两条规则带回 691/406：691 项是可区分的状态配对，其中一些对应 M/C/O 字段的输入责任，另一些对应定值、选择器、指示位和派生检查；当前载体把 406 项保留为隐式，但每个位置仍需要相应的合同允许观察合并，406 这个总数本身不是统一许可。它们都不改变“调用方在某个方向、某个条件下必须提供什么”的规则。
+
+\subsection{边界：这不是 Runtime 验收}
+
+本章可复现的是生成类的 PB 观察和最小载体夹具；NAS 的 M/C/O 规则、长度和过程条件来自接受的范围与合同推演。\#54 的隔离验证覆盖 Linux x64、CPython 3.14.11、protobuf 7.37.1 的生成类、描述符和有限投影；它不覆盖生产 Descriptor Reader、跨平台 wheel、完整 IDE 导航或输出运行时。\#44 已作为 PROPOSED 设计提案合入 \texttt{dev}（\texttt{23363551}）；实际 Python/Rust 执行、渲染与正式证明仍未完成，生产 Codec 尚未验收。
+
+如果以后更换载体、改变一个字段的 Checked/OutputOnly 角色、改变一个条件的作用域，或者实际实现发现生成类的观察与本文不同，应回到原字段的协议负责人和载体决定，用最小的“缺失 / 显式默认 / 非法值”三组输入重新核对。不要先改这本指南的结论，再让实现去符合它。

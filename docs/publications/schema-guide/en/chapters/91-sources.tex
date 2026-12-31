@@ -1,0 +1,42 @@
+\section{Chapter source and evidence map}\label{app:sources}
+
+This table lists both language locations, the responsible documents at fixed commits, alternatives and evidence, ruling and assumptions, and open limits. The alternatives column gives the adopted treatment and the competing candidate not adopted. The evidence column distinguishes accepted contract, generated-class run, contract derivation and historical material. The complete machine-readable eight-column version is \codebreak{sources.csv} (English and Chinese sections have separate columns); the printed table combines the two locations in one cell for readability.
+
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}L{8mm} L{20mm} L{27mm} L{28mm} L{27mm} L{23mm}@{}}
+\caption{Chapter source, alternatives, evidence and limits}\label{tab:chapter-sources}\\
+\hline
+Ch. & Both locations & Owner @ commit & Alternatives / evidence & Ruling and assumptions & Open limits \\
+\hline
+\endfirsthead
+\hline
+Ch. & Both locations & Owner @ commit & Alternatives / evidence & Ruling and assumptions & Open limits \\
+\hline
+\endhead
+\hline
+\endfoot
+1 & Ch.1 / 第1章 & \codebreak{examples/NAS} @ 7a735ab; \#7/\#39 @ a3561bf5 & Use current merged Schema, not old examples; 7-byte base + 24-byte RAND variant; \codebreak{derive_wire.py}; historical AR-E witness & Current fields and accepted structural rules; wire results are contract derivations. TS 24.501 V19.6.2. & Production Codec not run; whether RAND applies to 5G AKA is procedural.\\
+\hline
+2 & Ch.2 / 第2章 & Language V1 @ 32435381; \codebreak{examples/NAS/README.md} @ 7a735ab & Candidates: copy type+frame per site / fixed frame on type / shared body with site binding. Adopted shared body; evidence: Abba sites, ngKSI, identity oneof, Nssai list & Value body/internal structure on type; format, tag, condition on site. Edition 2023 and NAS option family. & Generic codec.* and NAS options differ; not every generic option is covered.\\
+\hline
+3 & Ch.3 / 第3章 & \#7/\#39 @ a3561bf5; encoding-rules @ 32435381; \codebreak{nas_5gmm.proto} @ 7a735ab & Use site format; negatives: ABBA LV/TLV, RAND TV written as TLV, L counting itself. Evidence: ABBA sites and RAND/AUTN/EAP options & L counts body only; T precedes L; TV width is not probed from first value byte. Full T except Type 1. & Type 1 not expanded; runtime first error not measured.\\
+\hline
+4 & Ch.4 / 第4章 & \#7/\#39 @ a3561bf5; incomplete audit @ 7a735ab; \codebreak{nas_rules.proto} @ 7a735ab & Candidates: unknown component consumes to parent end / expected width / fail-closed cut. Adopted restricted fail-closed. Count bound at rule wrapper. Evidence: six ops, create-zero valid vs add-zero invalid, unknown stop & Operation selects list/count/trailer; rule length counts op+list+trailer; unknown width is not guessed; 65536 vs LV-E 65535 conflict retained. & Full does not admit the unknown branch; no runtime run; 65536 unresolved.\\
+\hline
+5 & Ch.5 / 第5章 & \#54 final candidate d81f0d28; merge @ 7a735ab; nas.py; \codebreak{run_presence_probe.py} & Candidates: proto3 implicit+optional / Edition 2023 EXPLICIT default / file IMPLICIT+field override. Adopted Edition 2023 with 406 implicit exceptions. Evidence: 691=638+53; 406=198+98+7+103; 11 Checked-derived remain explicit; tag13, pcp, guti, oneof, empty-list run & 691 are observable state pairs, not required caller assignments; M/C/O, PB presence and caller duty separate; EXPLICIT default. & Production reader, cross-platform wheel, IDE product and runtime not accepted; old 638/459 superseded.\\
+\hline
+6 & Ch.6 / 第6章 & Language V1 semantic-contracts/architecture @ 32435381; \#7/\#39 @ a3561bf5 & Candidates: base Codec evaluates procedure state / keep SEMANTIC\_ONLY with no Context. Adopted latter. Evidence: ABBA length 1, truncated RAND, op4 zero vs op3 zero, RAND procedure condition & First error in admitted order; failure publishes no partial result; procedure/external/structure separated; Load is sole entry. & Production Encode/Decode, real peers, external domains and full procedure conformance not accepted.\\
+\hline
+7 & Ch.7 / 第7章 & \#54 @ d81f0d28 / 7a735ab; \codebreak{assign_value.py}, \codebreak{run_presence_probe.py} & Candidates: generated classes as validator/runtime / structure editor + type stubs. Adopted latter. Evidence: 36-byte PB assignment (not 24-byte NAS), HasField/WhichOneof/ClearField, ValueError, 69 .py/.pyi pairs & Generated classes observe PB only; PB round trip is not NAS Encode/Decode; IDE stubs aid navigation. CPython 3.14.7, protobuf 7.37.1, grpcio-tools 1.86.1. & No cross-platform wheel or full IDE product acceptance; production runtime not implemented.\\
+\hline
+8 & Ch.8 / 第8章 & \#7/\#39 @ a3561bf5; publication rules @ 9db1eaff; PFCP/NGAP assessments & Candidates: multi-protocol tutorial / NAS main text plus cross-protocol boundary. Adopted latter. Evidence: twelve-step workflow, main-case completion table, PFCP \#47 / NGAP \#48 deferrals & Protocol differences belong in Profile/Adapter/Delegate; common core has no protocol-name branch; reopening needs a new decision. & PFCP, NGAP, complete NEWNAS and full protocol conformance are outside this edition.\\
+\hline
+A--D & Apps. / 附录 & This edition's source branch; theme v1.5 @ ca37b3e7 & Syntax lookup derived from main text; source table mirrors \codebreak{sources.csv}; exercises use three unexpanded fields; build evidence in Appendix C and Actions & Reader can check from main text and table; exercise answers are not a new acceptance. & Independent trial is a limited AI-assisted record; external human review and Owner review remain pending.\\
+\hline
+\end{longtable}
+\endgroup
+
+Full Git commit IDs (SHA-1) for \texttt{7a735ab}, \texttt{a3561bf5}, \texttt{32435381}, \texttt{d81f0d28} and \texttt{9db1eaff} are in \codebreak{baseline.md} and \codebreak{PINS.txt}. The precedence for citation is: frozen contract → accepted scope → merged fixed Schema → generated-class/contract derivation → historical material. Updating one level does not automatically invalidate lower-level evidence, but every affected path must be rechecked.

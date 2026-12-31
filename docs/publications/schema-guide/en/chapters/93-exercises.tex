@@ -1,0 +1,59 @@
+\section{Exercises and answers}\label{app:exercises}
+
+The three fields below are not expanded step by step in the main text. Before looking at the answers, write for each: what the source says, what a Python caller fills, what appears on the wire, and what may fail. The answers follow.
+
+\subsection*{Exercise 1 · M scalar: PDU session identity in PDU Session Release Request}
+
+At line 437 of the shown NAS 5GSM file, the PDU Session Release Request's PDU session identity has type \texttt{uint32} and option \texttt{(M) = \{format: V wire\_role: HEADER\}}. The file is Edition 2023. Answer:
+
+\begin{enumerate}
+\item Does this source line need \texttt{optional} or a field-level EXPLICIT? Why?
+\item In a Python generated class, how does the caller detect that it was not assigned? May the protocol omit it?
+\item Which value position does it occupy on the wire, and how many octets? Is “field number 2” the same as “second octet”?
+\end{enumerate}
+
+\subsection*{Exercise 2 · O submessage: authentication response parameter in Authentication Response}
+
+\codebreak{AuthenticationResponse.authentication_response_parameter} is PB field 5, occurrence O, format TLV, IEI \texttt{0x2D}. Its type \texttt{AuthenticationResponseParameter} has a value bound of 16--16 octets. Answer:
+
+\begin{enumerate}
+\item Is the field mandatory in the protocol? If absent, what happens to wire bytes and following AUTN/EAP-like fields?
+\item In a generated class, what can \texttt{HasField} tell you? Why does setting an empty \texttt{AuthenticationResponseParameter()} not remove the need for a length check in the Schema?
+\item If present with a 16-octet value, what is the wire prefix and shape? How does this differ from RAND's TV?
+\end{enumerate}
+
+\subsection*{Exercise 3 · Conditional list: requested NSSAI in Registration Request}
+
+In \codebreak{RegistrationRequest}, \codebreak{requested_nssai} is PB field 17, occurrence O, format TLV, IEI \texttt{0x2F}, with path option \codebreak{value_max_octets: 72} and \codebreak{(SEND) = \{member:"snssai_values" min_size:1 max_size:8\}}. Type \texttt{Nssai}'s \codebreak{snssai_values} is repeated \texttt{SnssaiValue}. Rule \texttt{R-REGREQ-REQUESTED-NSSAI} is SEMANTIC\_ONLY and depends on \codebreak{ue_needs_to_indicate_requested_nssai}. Answer:
+
+\begin{enumerate}
+\item When must, may or need not this field appear? Does the base Codec evaluate the procedure state in the rule?
+\item If the caller chooses to include it, how are field presence and list length observed separately in Python? If the field is present but the list is empty, is PB legal and is the NAS send contract satisfied?
+\item If present, what is the approximate TLV order and length shape? Does each S-NSSAI value have its own length?
+\end{enumerate}
+
+\subsection*{Answer 1}
+
+\begin{enumerate}
+\item No. \texttt{pdu\_session\_identity} is a scalar field and the current Edition 2023 file inherits EXPLICIT, so the bare declaration already has observable presence. It is not a message-typed field; do not explain it with the message-member rule. This line has no field-level override, and protocol M comes from \texttt{(M)}. If the file later became IMPLICIT and absence vs. 0 still had to be distinguished, a field-level EXPLICIT would be needed. This also marks the boundary of the 198 implicit fixed header/spare roles in \#54: EPD, security header, message type and spare bits may be determined by the carrier/message type, but that does not make every field located in a header implicit; \texttt{pdu\_session\_identity} and \texttt{procedure\_transaction\_identity} are caller-supplied header scalars and thus remain explicit.
+\item Use \texttt{req.HasField("pdu\_session\_identity")}: false before assignment, true after an explicit value. The getter's default 0 does not prove “filled”. It is M and cannot be omitted just because the getter returns 0; the concrete value domain still follows the field's specification.
+\item It is a header field, second value position after EPD, one octet with \texttt{V-3}. PB field number 2 happens to match that order in this message, but there is no general rule “PB number equals wire offset”.
+\end{enumerate}
+
+\subsection*{Answer 2}
+
+\begin{enumerate}
+\item It is O, not mandatory. When absent, it emits no bytes and later optional IEs move forward. When present, its own T, L and V must be complete; it cannot borrow a successor's bytes as its value.
+\item \texttt{HasField} says only whether the child member is set in the generated object. Setting an empty child can make it true, but the type requires a 16-octet value, so empty does not satisfy the NAS value bound. The source needs no extra scalar presence or optional annotation because message members already carry presence; the type's 16--16 bound and the TLV frame must still be checked.
+\item If present, the outer frame is TLV with a 16-octet value, so its prefix is \texttt{2D 10} plus 16 value bytes, 18 octets total. If absent there are no such bytes. RAND is TV: \texttt{21} directly followed by 16 value bytes, 17 octets total, with no L. The types and value widths are similar, but the outer kind and length framing differ.
+\end{enumerate}
+
+\subsection*{Answer 3}
+
+\begin{enumerate}
+\item The field is O and may be structurally absent. Whether it should be sent depends on procedure state \codebreak{ue_needs_to_indicate_requested_nssai}. That rule is SEMANTIC\_ONLY; base structural Codec retains the metadata but does not evaluate external state. Do not turn it into a wire guard, and do not reject a structurally valid optional IE just because that state is not present. If the procedure requires the IE and it is absent, that is a procedure-conformance question, not base structural behaviour.
+\item The outer field is a message member: observe presence with \codebreak{HasField("requested_nssai")}. Observe list length with \codebreak{len(req.requested_nssai.snssai_values)} or iteration; never call \texttt{HasField} on a repeated field. A present field with an empty list is expressible in PB (\texttt{HasField=true}, length 0), but \texttt{(SEND)} requires 1--8 elements at this site, so the NAS send contract rejects it. If the field is absent, even the outer \texttt{0x2F} is not written.
+\item If present, the outer frame is TLV after \texttt{2F}: its length counts the \texttt{Nssai} value body, at most 72 octets at this use site, containing repeated S-NSSAI values. Each \texttt{SnssaiValue} has its own one-octet length followed by the S-NSSAI value body. The outer length and each value length are different layers and cannot replace one another. Element content must also satisfy the S-NSSAI structure; the maximum of eight elements comes from this site's \texttt{(SEND)}, not from the repeated container.
+\end{enumerate}
+
+If the three columns “source / Python / wire” cannot all be filled correctly, return to the three questions in Chapter~\ref{ch:presence} and the list boundaries in Chapter~\ref{ch:composition}. The trial-reading record and its limits are in \codebreak{reviews/trial-writing.md}. It is limited independent reading evidence for this book, not production acceptance.

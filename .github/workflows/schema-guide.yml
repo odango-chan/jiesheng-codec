@@ -1,0 +1,144 @@
+name: Schema guide publication build
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'docs/publications/schema-guide/**'
+      - '.github/workflows/schema-guide.yml'
+  push:
+    branches: [publication/schema-guide-20261231]
+    paths:
+      - 'docs/publications/schema-guide/**'
+      - '.github/workflows/schema-guide.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: schema-guide-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publication:
+    name: Build books, overview and evidence artifacts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.11'
+
+      - name: Install TeX Live, Poppler and LibreOffice
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            texlive-xetex \
+            texlive-latex-recommended \
+            texlive-lang-chinese \
+            texlive-latex-extra \
+            texlive-pictures \
+            texlive-science \
+            texlive-fonts-recommended \
+            poppler-utils \
+            libreoffice-impress \
+            fonts-dejavu-core
+
+      - name: Install pinned Python tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install \
+            grpcio-tools==1.86.1 \
+            protobuf==7.37.1 \
+            python-pptx==1.0.2 \
+            pymupdf==1.26.7 \
+            pypdf==6.1.3
+
+      - name: Check code-snippet manifest
+        run: python docs/publications/schema-guide/scripts/sync_code.py --check
+
+      - name: Generate and replay examples
+        run: |
+          set -eu
+          PYTHON=python sh docs/publications/schema-guide/examples/generate_nas_python.sh "$RUNNER_TEMP/nas_py"
+          export PYTHONPATH="$RUNNER_TEMP/nas_py"
+          python docs/publications/schema-guide/examples/authentication_request/assign_value.py > "$RUNNER_TEMP/assign.txt"
+          diff -u docs/publications/schema-guide/examples/authentication_request/assign-output.txt "$RUNNER_TEMP/assign.txt"
+          python docs/publications/schema-guide/examples/presence/run_presence_probe.py > "$RUNNER_TEMP/presence.txt"
+          diff -u docs/publications/schema-guide/examples/presence/observed-output.txt "$RUNNER_TEMP/presence.txt"
+          python docs/publications/schema-guide/examples/authentication_request/derive_wire.py > "$RUNNER_TEMP/wire.txt"
+          diff -u docs/publications/schema-guide/examples/authentication_request/observed-output.txt "$RUNNER_TEMP/wire.txt"
+          python docs/publications/schema-guide/examples/qos_rules/check_rule_shapes.py > "$RUNNER_TEMP/qos.txt"
+          diff -u docs/publications/schema-guide/examples/qos_rules/observed-output.txt "$RUNNER_TEMP/qos.txt"
+
+      - name: Build Chinese and English PDFs
+        run: python docs/publications/schema-guide/scripts/build.py --lang all --keep-build
+
+      - name: Install theme fonts for LibreOffice
+        run: |
+          set -eu
+          mkdir -p "$HOME/.local/share/fonts/schema-guide"
+          cp docs/publications/schema-guide/build/zh-CN/fonts/*.otf "$HOME/.local/share/fonts/schema-guide/"
+          fc-cache -f
+          fc-match "Source Han Sans CN"
+          fc-match "DejaVu Sans Mono"
+
+      - name: Build editable overview and vector PDF
+        run: |
+          set -eu
+          python docs/publications/schema-guide/scripts/build_overview.py
+          cd docs/publications/schema-guide/out
+          soffice --headless --convert-to pdf:impress_pdf_Export \
+            --outdir . jiesheng-schema-guide.overview.pptx
+          test -s jiesheng-schema-guide.overview.pdf
+
+      - name: Check PDFs, PPTX and vector overview
+        run: python docs/publications/schema-guide/scripts/check_outputs.py --require-overview-pdf
+
+      - name: Record tool versions
+        run: |
+          {
+            echo "xelatex:"
+            xelatex --version | head -1
+            echo "python:"
+            python --version
+            echo "protobuf:"
+            python -c 'import google.protobuf; print(google.protobuf.__version__)'
+            echo "grpcio-tools:"
+            python -c 'import grpc_tools; print("1.86.1" if grpc_tools else "missing")'
+            echo "python-pptx:"
+            python -c 'import pptx; print(pptx.__version__)'
+            echo "libreoffice:"
+            soffice --version
+            echo "poppler:"
+            pdftotext -v 2>&1 | head -1
+          } > docs/publications/schema-guide/out/tool-versions.txt
+          cat docs/publications/schema-guide/out/tool-versions.txt
+
+      - name: Package sources
+        run: |
+          tar \
+            --exclude='./build' \
+            --exclude='./theme/v1.5/fonts/SourceHan*.otf' \
+            --exclude='./out/schema-guide-sources.tar.gz' \
+            --exclude='./.DS_Store' \
+            -czf "$RUNNER_TEMP/schema-guide-sources.tar.gz" \
+            -C docs/publications/schema-guide .
+          mv "$RUNNER_TEMP/schema-guide-sources.tar.gz" \
+            docs/publications/schema-guide/out/schema-guide-sources.tar.gz
+
+      - name: Upload publication artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: schema-guide-publication
+          path: |
+            docs/publications/schema-guide/out/
+            docs/publications/schema-guide/build/zh-CN/main.log
+            docs/publications/schema-guide/build/en/main.log
+          if-no-files-found: error
+          retention-days: 30

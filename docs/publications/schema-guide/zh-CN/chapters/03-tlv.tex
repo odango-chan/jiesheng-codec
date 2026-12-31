@@ -1,0 +1,100 @@
+\section{T/L/V 与使用位置}\label{ch:tlv}
+
+T、L、V 是三种不同事实：\textbf{T} 说明“这是什么 IE”，\textbf{L} 说明“后面的值有多少个八位组”，\textbf{V} 是值体。把它们写在同一个类型里，会让“这个类型有多长”和“这个位置怎样安排这个类型”混在一起。当前 NAS Schema 把它们放在使用位置，让类型只负责值体。
+
+\subsection{七种外层，不是七种类型}
+
+本章的主例涉及以下格式；完整枚举还包括只有 T、只有 V 和两个八位组长度的扩展形式。这里的“类型 1”是 3GPP 的 IE 类型，不是 Protobuf 类型。
+
+\begin{tablebox}{当前 NAS 使用的格式名与线缆含义}{formats}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{19mm} L{56mm} Y@{}}
+\hline
+格式 & 线上排列 & 长度与值的关系 \\
+\hline
+V & 值体 & 无 T，无 L；值宽和起点由布局决定。\\
+\hline
+T & 只有类型 & 不带值；出现在需要类型本身的场景。\\
+\hline
+TV & 类型 + 值 & 无 L；值的宽度由类型或值域决定。Type 1 的 T 可以只占半字节。\\
+\hline
+LV & 长度 + 值 & 一个八位组长；无 IEI。\\
+\hline
+TLV & 类型 + 长度 + 值 & 一个八位组长；先 T 后 L。\\
+\hline
+LV-E & 两八位组长度 + 值 & 长度网络字节序；无 IEI。\\
+\hline
+TLV-E & 类型 + 两八位组长度 + 值 & 先 T，再两八位组 L，再 V。\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+对本文的普通格式，规则可以写成一个简单的不变量：若格式包含 L，则 L 数值体的八位组数，不数 L 自己，不数前面的 T，也不数后面的兄弟字段；若格式是 LV-E/TLV-E，L 本身占两个八位组并按网络顺序解释。T 是否出现由使用位置的格式决定。一个可选字段的 IEI 是它在消息表中的身份，不是它的 PB 字段号。
+
+有一个容易忽略的特例：Type 1 IE 把 4 bit 的 IEI 和 4 bit 的值放在同一个八位组。本节的三个 ABBA 使用位置都不是 Type 1，它们的 T 是一个完整八位组（IEI \texttt{0x38}）；RAND 的 \texttt{0x21} 也是完整 T。不要把“T 总是一个八位组”误认为语言规则。
+
+\subsection{同一个 ABBA 值，三个外层}
+
+\guidefigure{\FigAbbaSites}{同一个 \texttt{Abba.value} 在三个使用位置的 LV/TLV 差别}{abba-sites}
+
+以值 \texttt{00 00} 为例，三个位置的实际线缆前缀是：
+
+\begin{tablebox}{ABBA 的三个使用位置：值相同，外框不同}{abba-forms}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{59mm} c L{21mm} Y@{}}
+\hline
+使用位置 & 出现 & 前置字节 & 解释 \\
+\hline
+\texttt{AuthenticationRequest} 第 7 号字段 & M LV & \texttt{02 00 00} & 第 1 个八位组是 L；随后两个 V；没有 IEI。\\
+\hline
+\texttt{AuthenticationResult} 第 8 号字段 & O TLV & \texttt{38 02 00 00} & \texttt{38} 是 IEI；\texttt{02} 是 L；随后两个 V。\\
+\hline
+\texttt{SecurityModeCommand} 第 13 号字段 & O TLV & \texttt{38 02 00 00} & 与上一行同形；是否出现由该消息的过程条件决定。\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+如果发送方把 Authentication Request 的 ABBA 错写成 TLV（多写一个 \texttt{38}），线上会多出一个八位组；接收方若按本消息的 LV 规则读，会把 \texttt{38} 当成 L，要求 56 个值八位组。反之，在可选 TLV 位置漏写 \texttt{38}，接收方就无法从该位置识别这个 IE，即使后面的 \texttt{02 00 00} 偶然看起来像 LV。错误不一定在“值”上出现；它常常首先是“这个位置没有按声明的格式被识别”。
+
+ABBA 的值域是 2--255 个八位组。对 256 个八位组的发送值，一个八位组 L 根本放不下这个数；不能把它截成 \texttt{00}，也不能改成两个八位组长而不改变该使用位置的格式。编码器应在写出前拒绝超宽值。第 \ref{ch:errors} 章会把这种“写前失败”的阶段讲清楚。
+
+\subsection{RAND、AUTN 与 EAP：无长度、短长度和双字节长度}
+
+同一个 Authentication Request 里，三个可选 IE 恰好覆盖三种不同的外层：
+
+\begin{tablebox}{Authentication Request 的三个可选 IE}{auth-optionals}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{15mm} c c L{52mm} Y@{}}
+\hline
+IE & 出现 & 格式 & 线上形状 & 值与限制 \\
+\hline
+RAND & O & TV，IEI \texttt{21} & \texttt{21} 后直接跟值，共 17 字节 & 值固定 16 个八位组；没有 L。\\
+\hline
+AUTN & O & TLV，IEI \texttt{20} & \texttt{20 10} 后跟 16 字节值，共 18 字节 & 值固定 16 个八位组；\texttt{10} 是长度。\\
+\hline
+EAP & O & TLV-E，IEI \texttt{78} & \texttt{78} 后跟两字节长度和值 & 本位置值上限 1500；类型本身下限为 4。总长为 3 + n。\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+这里最容易造成误解的是 RAND：它没有长度字段，所以 RAND 值的第一个八位组即使是 \texttt{FF}，它也是值，不是“接下来 255 个八位组”。TV 的宽度来自类型和值域，不能靠探测第一个值字节来猜。另一方面，一个可选 IE 不出现时，不占任何字节；可选不等于“必须写一个空值”。EAP 的两字节长度则按网络顺序写出，值为 \texttt{1500} 时要写成 \texttt{05 DC}，而不是把它写成 1 个字节或本机字节序。
+
+\paragraph{为什么不能把 RAND 写成 TLV。}
+按本位置的 TV 规则，带 16 字节 RAND 的报文结束于偏移 23，共 24 字节；若多写一个长度字节 \texttt{10}，报文变成 25 字节。按 TV 解码的接收方会把 \texttt{10} 当成第一个 RAND 值八位组，把原始第 16 个值八位组 \texttt{FF} 留给下一个可选字段或尾部检查。于是“值少了一个、尾部多了一个”，即使其中每个八位组都来自一个看似合法的值。格式错误会改变后续所有解析位置，不是局部显示问题。
+
+\paragraph{为什么不能把 ABBA 的 L 算进 L。}
+ABBA 的值是 \texttt{00 00}，所以 L 为 \texttt{02}。若写成 \texttt{03}，LV 段需要 3 个值八位组，但当前只给了两个：解码器会在自己的边界内报告截断，或把后继字段的字节拉进来而把错误的归属隐藏起来。长度规则的第一句话必须是“L 数值体八位组数”，否则每个值都会系统性偏一位。
+
+\subsection{类型与位置的绑定检查清单}
+
+在写一个新的使用位置前，按以下顺序检查：
+
+\begin{enumerate}
+\item 消息表的这一行是 M、C 还是 O？这个答案不决定格式，但决定这个 IE 什么时候必须出现或可以出现。
+\item 这个位置的格式是 V、TV、LV、TLV、LV-E 还是 TLV-E？若格式含 L，是几个八位组？它数值体，还是也数别的？
+\item 有 IEI 吗？若有，是多少？它在 Type 1 里是半字节，还是完整 T？是否与 PB 字段号混淆？
+\item 值体的类型约束和本位置的界要不要相交？例如 RAND 的 16 字节来自类型，EAP 的 1500 来自本位置，ABBA 的 2--255 来自类型。交集为空时应在 Load 拒绝，而不是在收到报文时猜。
+\item 位置的选择器、计数、尾部或兄弟字段是否改变了这个长度的“终点”？如果有，先读第 \ref{ch:composition} 章，再写这个格式。
+\end{enumerate}
+
+本章只解释了外层。真正困难的部分是：当一个 IE 包含可选的子结构、一个列表或尾部时，L 的终点、计数器的数量和多余字节怎样共同决定“这个孩子在哪里结束”。下一章的 QoS Rules 就是这种组合。

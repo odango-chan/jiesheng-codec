@@ -1,0 +1,42 @@
+\section{逐章来源与证据对照}\label{app:sources}
+
+本表按章列出两版位置、责任文档与固定提交、取舍与证据、裁决与假设、开放边界。取舍栏同时给出本版采用的做法和未被采用的竞争方案；证据栏区分已接受合同、生成类实测、合同推演和历史材料。机器可读的完整八列版本是 \codebreak{sources.csv}（英语章节与中文章节分列）；下表为了纸面阅读把两版位置放在同一格。
+
+\begingroup
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}L{8mm} L{20mm} L{27mm} L{28mm} L{27mm} L{23mm}@{}}
+\caption{逐章来源、取舍、证据与限制}\label{tab:chapter-sources}\\
+\hline
+章 & 两版位置 & 责任文档 @ 提交 & 取舍 / 证据或反例 & 裁决与假设 & 开放边界 \\
+\hline
+\endfirsthead
+\hline
+章 & 两版位置 & 责任文档 @ 提交 & 取舍 / 证据或反例 & 裁决与假设 & 开放边界 \\
+\hline
+\endhead
+\hline
+\endfoot
+1 & 第1章 / Ch.1 & \codebreak{examples/NAS} @ 7a735ab；\#7/\#39 @ a3561bf5 & 用当前合并 Schema，不沿用旧示例；7 字节基线 + 24 字节 RAND 变体；\codebreak{derive_wire.py}、AR-E 历史见证 & 采用当前字段和接受的结构规则；线缆结果是合同推演。TS 24.501 V19.6.2。 & 生产 Codec 未运行；RAND 是否适用于 5G AKA 是过程问题。\\
+\hline
+2 & 第2章 / Ch.2 & Language V1 @ 32435381；\codebreak{examples/NAS/README.md} @ 7a735ab & 候选：每位置复制类型+帧 / 类型固定帧 / 共享值体、位置绑定。采用共享值体；证据为 Abba 三处、ngKSI、身份 oneof、Nssai 列表 & 值体与内部结构归类型；格式、tag、条件归位置。使用 Edition 2023 和 NAS 选项族。 & 通用 codec.* 与 NAS 选项族不同；不覆盖所有通用选项。\\
+\hline
+3 & 第3章 / Ch.3 & \#7/\#39 @ a3561bf5；encoding-rules @ 32435381；\codebreak{nas_5gmm.proto} @ 7a735ab & 采用位置格式；反例：ABBA LV/TLV、RAND TV 误写 TLV、L 计自身。证据为 ABBA 三处、RAND/AUTN/EAP 的实际选项 & L 只数值体；T 在 L 前；TV 不从首字节探测宽度。普通 T 为整字节，Type 1 例外。 & Type 1 未展开；运行时首个错误未实测。\\
+\hline
+4 & 第4章 / Ch.4 & \#7/\#39 @ a3561bf5；incomplete audit @ 7a735ab；\codebreak{nas_rules.proto} @ 7a735ab & 候选：未知组件吞到父边界 / 期望宽度 / fail-closed 切口。采用受限 fail-closed。计数绑定在规则包装点。证据：六种操作、以 0 创建合法而添加非法、未知组件停点 & 操作决定列表/计数/尾部；规则长度数操作+列表+尾部；未知组件不猜宽度；65536 与 LV-E 65535 冲突保留。 & 未知分支的 Full 不入；没有 Runtime 执行；65536 未裁决。\\
+\hline
+5 & 第5章 / Ch.5 & \#54 最终候选 d81f0d28；融合并 @ 7a735ab；nas.py；\codebreak{run_presence_probe.py} & 候选：proto3 隐式+optional / Edition 2023 默认 EXPLICIT / 文件 IMPLICIT+字段覆盖。采用 Edition 2023 且 406 个隐式例外。证据：691=638+53；406=198+98+7+103；11 Checked 派生仍显式；tag13、pcp、guti、oneof、空列表运行 & 691 是可观察状态配对，不是调用方必填数；M/C/O、PB presence、调用义务分开；默认 EXPLICIT。 & 生产 Reader、跨平台 wheel、IDE 产品、Runtime 未验收；旧的 638/459 已过时。\\
+\hline
+6 & 第6章 / Ch.6 & Language V1 semantic-contracts/architecture @ 32435381；\#7/\#39 @ a3561bf5 & 候选：基础 Codec 评估过程状态 / 保持 SEMANTIC\_ONLY 并无 Context。采用后者。证据：ABBA 长度 1、截断 RAND、op4 状态 0 与 op3 状态 0、RAND 过程条件 & 首错按已准入顺序；失败不发布部分结果；过程/外部/结构分开；Load 是唯一加载入口。 & 生产 Encode/Decode、真实对端、外部值域和完整过程符合性未验收。\\
+\hline
+7 & 第7章 / Ch.7 & \#54 @ d81f0d28 / 7a735ab；\codebreak{assign_value.py}、\codebreak{run_presence_probe.py} & 候选：生成类是验证器/Runtime / 结构编辑器+类型存根。采用后者。证据：赋值 PB 36 字节（非 NAS 24 字节）、HasField/WhichOneof/ClearField、ValueError、69 对 .py/.pyi & 生成类只观察 PB；PB 往返不是 NAS Encode/Decode；IDE 存根用于导航。CPython 3.14.7、protobuf 7.37.1、grpcio-tools 1.86.1。 & 没有跨平台 wheel 和完整 IDE 产品验收；生产 Runtime 未实现。\\
+\hline
+8 & 第8章 / Ch.8 & \#7/\#39 @ a3561bf5；publication rules @ 9db1eaff；PFCP/NGAP 评估 & 候选：扩展成多协议教程 / 只保留 NAS 主体与跨协议边界。采用后者。证据：十二步流程、主例完成表、PFCP \#47 / NGAP \#48 延后 & 协议差异放 Profile/Adapter/Delegate，通用核心不按协议名分支；重新打开需要新决定。 & PFCP、NGAP、完整 NEWNAS 和全协议符合性不在本版。\\
+\hline
+A--D & 附录 / Apps. & 本篇源代码与本版分支；主题 v1.5 @ ca37b3e7 & 语速查由正文归纳；来源表与 \codebreak{sources.csv} 对应；练习使用三个未展开字段；构建证据见附录 C 与 Actions & 读者可用正文和本表复核；练习题答案不是新的验收。 & 独立试写是有限 AI 辅助记录；外部人类审阅和 Owner 评审仍待进行。\\
+\hline
+\end{longtable}
+\endgroup
+
+表中 \texttt{7a735ab}、\texttt{a3561bf5}、\texttt{32435381}、\texttt{d81f0d28} 和 \texttt{9db1eaff} 的完整 Git 提交 ID（SHA-1）见 \codebreak{baseline.md} 与 \codebreak{PINS.txt}。引用优先级是：冻结合同 → 已接受范围 → 合入的固定 Schema → 生成类/合同推演 → 历史材料。任何一级被更新，都不自动使低层证据失效，但必须重新核对受影响路径。

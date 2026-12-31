@@ -1,0 +1,59 @@
+\section{练习与答案}\label{app:exercises}
+
+以下三个字段没有在正文逐步展开。先不看答案，分别写出：源码里要写什么、Python 调用方要填什么、线上会出现什么、哪里可能失败。答案在问题之后。
+
+\subsection*{题 1 · M 标量：PDU Session Release Request 的 PDU session identity}
+
+在 \codebreak{examples/NAS/nas_5gsm.proto} 第 437 行，PDU Session Release Request 的 PDU session identity 字段类型是 \texttt{uint32}，选项是 \texttt{(M) = \{format: V wire\_role: HEADER\}}。该文件是 Edition 2023。请回答：
+
+\begin{enumerate}
+\item 源码中的这行需要加 \texttt{optional} 或字段级 EXPLICIT 吗？为什么？
+\item 在 Python 生成类中，调用方怎样发现它没有赋值？它在协议上能不能省？
+\item 线缆上它在第几个值位置，占多少字节？“字段号 2”是否等于“第 2 个八位组”？
+\end{enumerate}
+
+\subsection*{题 2 · O 子消息：Authentication Response 的 authentication response parameter}
+
+\codebreak{AuthenticationResponse.authentication_response_parameter} 是第 5 号 PB 字段，出现为 O，格式 TLV，IEI \texttt{0x2D}；它的类型 \texttt{AuthenticationResponseParameter} 的值界为 16--16 个八位组。请回答：
+
+\begin{enumerate}
+\item 这个字段在协议上是否必填？若不出现，对线缆字节和后继 AUTN/EAP 类字段有什么影响？
+\item Python 生成类中，\texttt{HasField} 能说明什么？只设置一个空的 \texttt{AuthenticationResponseParameter()} 时，为什么不能因此认为 Schema 不需要长度检查？
+\item 若它出现且值为 16 字节，线上前缀和形状是什么？它和 RAND 的 TV 有何不同？
+\end{enumerate}
+
+\subsection*{题 3 · 条件列表：Registration Request 的 requested NSSAI}
+
+在 \codebreak{RegistrationRequest} 中，\codebreak{requested_nssai} 是第 17 号 PB 字段，出现为 O，格式 TLV，IEI \texttt{0x2F}，路径选项写 \codebreak{value_max_octets: 72} 和 \codebreak{(SEND) = \{member:"snssai_values" min_size:1 max_size:8\}}。类型 \texttt{Nssai} 的 \codebreak{snssai_values} 是 repeated \texttt{SnssaiValue}。相关规则 \texttt{R-REGREQ-REQUESTED-NSSAI} 标为 SEMANTIC\_ONLY，依赖 \codebreak{ue_needs_to_indicate_requested_nssai}。请回答：
+
+\begin{enumerate}
+\item 这个字段什么时候必须出现、可以出现或可以不出现？规则中的过程状态是否由基础 Codec 评估？
+\item 若调用方决定包含它，Python 中“字段存在”和“列表有几个元素”分别怎样观察？列表为空但字段存在时，PB 合法吗，NAS 发送合同允许吗？
+\item 若出现，外层 TLV 的元素顺序和长度大致怎样？每个 S-NSSAI 值是否独立有一个长度？
+\end{enumerate}
+
+\subsection*{答案 1}
+
+\begin{enumerate}
+\item 不需要。\texttt{pdu\_session\_identity} 是标量字段，当前 Edition 2023 文件继承 EXPLICIT，所以裸声明已有可观察存在性；它不是消息类型字段，不能拿消息成员的理由来解释。当前这行没有字段级覆盖，协议 M 由 \texttt{(M)} 说明。若文件将来改成 IMPLICIT，而缺失与 0 仍要区分，才需要加字段级 EXPLICIT。这一点也划清了 \#54 的 198 个隐式固定头/备用角色的边界：EPD、安全头、消息类型和备用位可由载体/消息型确定，不等于所有位于头部的字段都隐式；\texttt{pdu\_session\_identity} 和 \texttt{procedure\_transaction\_identity} 是调用方提供的头部标量，因此仍保持显式。
+\item 用 \texttt{req.HasField("pdu\_session\_identity")}：未赋值时为 false，赋一个显式值后为 true；getter 的默认 0 本身不能证明“已填”。它是 M，不能因为 getter 返回 0 就省略；具体协议值域还要以该字段的规范约束为准。
+\item 它是消息头字段，按表及其 \texttt{wire\_role: HEADER} 位于第 2 个值位置（在 EPD 之后），\texttt{V-3} 为一个八位组。PB 字段号 2 恰好与这个顺序相合，但这是本消息的排布结果，不是一条“PB 号等于线上偏移”的规则。
+\end{enumerate}
+
+\subsection*{答案 2}
+
+\begin{enumerate}
+\item 协议上是 O，不是必填。省略时不写任何字节，后继可选 IE 的位置相应前移；若出现，则必须把它自己的 T、L、V 完整写出，不能把后继的字节当作它的值。
+\item \texttt{HasField} 只说明生成对象中这个子消息是否设置；设为空子消息时 \texttt{HasField} 可以为 true，但该类型要求 16 字节值，空值不满足 NAS 的值界。源码不需要为它加标量 presence 或额外 optional（消息成员自带存在性），但类型上的 16--16 界和 TLV 框架仍然必须检查。
+\item 若出现：外层 \texttt{TLV}，其值为 16 字节，前缀应为 \texttt{2D 10} 加 16 个值字节，即共 18 字节；若缺席则没有这些字节。RAND 是 TV：\texttt{21} 后直接跟 16 字节，是 17 字节，没有 L。二者的类型和值宽要求相似，但外层标签种类和长度不同。
+\end{enumerate}
+
+\subsection*{答案 3}
+
+\begin{enumerate}
+\item 字段本身是 O，可以在结构上不出现；是否“需要发送”取决于过程状态 \codebreak{ue_needs_to_indicate_requested_nssai}。该规则是 SEMANTIC\_ONLY，基础结构 Codec 保留元数据但不评估外部状态；不能把它伪装成线别守卫，也不能因为没有该状态就拒绝一个结构合法的可选 IE。若过程要求它出现而未出现，是过程符合性问题，不是基础结构缺省行为。
+\item 外层字段是消息成员：用 \codebreak{HasField("requested_nssai")} 观察存在性；列表用 \codebreak{len(req.requested_nssai.snssai_values)} 或遍历观察，不能对 repeated 调 \texttt{HasField}。字段存在而列表为空时，PB 结构仍可表达（\texttt{HasField} 为 true，列表长度为 0），但该位置的 \texttt{(SEND)} 要求 1--8 个元素，因此 NAS 发送合同拒绝；若字段不存在，连外层 \texttt{0x2F} 都不写。
+\item 若出现，外层是 \texttt{2F} 后的 TLV：length 数 \texttt{Nssai} 值体，值体最多 72 个八位组（此使用位置的 \texttt{value\_max\_octets}），里面是重复的 S-NSSAI 值。每个 \texttt{SnssaiValue} 自带一字节长度再跟 S-NSSAI 值体，所以外层长度和每个值长度是两个层次，不能相互替代。实际元素内容还要满足 S-NSSAI 结构，最大 8 个元素的界来自本使用位置的 \texttt{(SEND)}，不是来自 repeated 容器本身。
+\end{enumerate}
+
+如果这三题的“源码 / Python / 线缆”三列不能同时写对，回到第 \ref{ch:presence} 章的三问与第 \ref{ch:composition} 章的列表边界。试写记录及其限制见 \codebreak{reviews/trial-writing.md}；它是本书的有限独立试读证据，不是生产验收。

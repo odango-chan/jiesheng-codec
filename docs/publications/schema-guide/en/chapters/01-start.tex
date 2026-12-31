@@ -1,0 +1,142 @@
+\section{Start from one message table}\label{ch:start}
+
+A NAS specification starts with table rows: which octets carry a field, whether the field is mandatory or optional, and how it shares space with neighbours. Jiesheng Schema turns those rows into declarations that can be loaded, assigned and checked, but it does not make Protobuf's own serialization rules the NAS wire encoding. This chapter uses one message to separate three things: reading the table, writing the entry, and deriving the bytes.
+
+\subsection{What the table actually says}
+
+The main case is \emph{Authentication Request} in 3GPP TS 24.501 V19.6.2 clause 8.2.1, table 8.2.1.1.1, from network to UE. The current repository declares it as \texttt{ca.protocol.nas.v1.}\allowbreak\texttt{AuthenticationRequest}, message type 86 (\texttt{0x56}) and extended protocol discriminator 126 (\texttt{0x7E}). Table~\ref{tab:auth-rows} shows the ten fields in the current Schema. The occurrence column comes from the NAS table and the format column from the NAS options; the Protobuf member number is not a NAS IEI.
+
+\begin{tablebox}{Current Schema rows and protocol facts for Authentication Request}{auth-rows}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}c L{36mm} c L{18mm} Y@{}}
+\hline
+PB no. & Field & Occ. & Format & Fact at the use site \\
+\hline
+1 & \codebreak{extended_protocol_discriminator} & M & V & First octet, \texttt{0x7E}.\\
+\hline
+2 & \codebreak{security_header_type} & M & V, 4 bit & Low nibble of octet 2; the high nibble is spare.\\
+\hline
+3 & \codebreak{spare_half_octet} & M & V, 4 bit & High nibble of octet 2, coded zero.\\
+\hline
+4 & \codebreak{message_type} & M & V & Third octet, \texttt{0x56}.\\
+\hline
+5 & \codebreak{ng_ksi} & M & V, 4 bit & Low nibble of octet 4; the type is the reusable \texttt{NasKeySetIdentifier}.\\
+\hline
+6 & \codebreak{spare_half_octet_2} & M & V, 4 bit & High nibble of octet 4, coded zero.\\
+\hline
+7 & \codebreak{abba} & M & LV & Length plus value, no IEI. The current value has two octets.\\
+\hline
+8 & \codebreak{authentication_parameter_rand} & O & TV, IEI \texttt{0x21} & Type plus 16 value octets, no length.\\
+\hline
+9 & \codebreak{authentication_parameter_autn} & O & TLV, IEI \texttt{0x20} & Type, length and 16 value octets.\\
+\hline
+10 & \codebreak{eap_message} & O & TLV-E, IEI \texttt{0x78} & Two-octet length; this use site caps the value at 1500.\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+Keep one distinction in view: \emph{M/C/O} answers whether the protocol requires, optionally permits or conditionally permits an IE at this use site; \emph{Protobuf explicit presence} answers whether the generated class can separately observe a literal value and an unassigned field. These are not the same column.
+
+Chapter~\ref{ch:presence} separates them in detail. For now, do not delete a protocol O simply because the current Edition 2023 files inherit EXPLICIT presence, and do not add a field-level presence annotation simply because the protocol occurrence is O.
+
+\subsection{Entry, imports and generation}
+
+An entry file does not redefine the message. It pins a version, a root and a file closure (\codebreak{examples/NAS/entry/AuthenticationRequest.proto}).
+
+\begin{GuideCodeBox}{Current entry file}
+\lstinputlisting[style=guidecode]{shared/code/auth-entry.proto}
+\end{GuideCodeBox}
+
+The three \texttt{import public} lines expose 5GMM messages, 5GSM structures and the rule registry to the entry. \codebreak{core/options.proto} supplies \texttt{codec.PROFILE}. \texttt{ROOT} names \codebreak{.ca.protocol.nas.v1.AuthenticationRequest}, \texttt{VERSION:"RC1"} preserves the language/artifact identifier, and \texttt{RESTRICTED:true} selects a bounded scope; it does not make every branch executable.
+
+The actual closure from the entry is 12 local files plus \codebreak{google/protobuf/descriptor.proto}:
+\begin{itemize}
+\item Entry and options: \codebreak{entry/AuthenticationRequest.proto}, \codebreak{core/options.proto}, \codebreak{nas_rc1.proto}, \codebreak{nas_format.proto};
+\item 5GMM and common types: \codebreak{nas_5gmm.proto}, \codebreak{nas_5gmm_common.proto}, \codebreak{nas_5gmm_ies.proto}, \codebreak{nas_common_ies.proto};
+\item 5GSM and rules: \codebreak{nas_5gsm.proto}, \codebreak{nas_5gsm_common.proto}, \codebreak{nas_5gsm_ies.proto}, \codebreak{nas_rules.proto}.
+\end{itemize}
+All of them come from the same fixed snapshot.
+
+Never compile NAS and NEWNAS in one process: their packages can contain the same names, and a descriptor pool does not accept two definitions under one key.
+
+The current message declaration follows (\codebreak{examples/NAS/nas_5gmm.proto}, lines 31--54). Protobuf field 8 is RAND, whose NAS wire IEI is \texttt{0x21}; field 7 is ABBA, which has no IEI in this message because it is a mandatory LV. The field number is member identity, not a wire tag.
+
+\begin{GuideCodeBox}{Current message declaration}
+\lstinputlisting[style=guidecode]{shared/code/auth-message.proto}
+\end{GuideCodeBox}
+
+From the repository root, a basic command for one entry descriptor is:
+
+\begin{GuideCodeBox}{Generate one entry descriptor}
+\begin{lstlisting}[style=guidecode]
+protoc -Iexamples/NAS --include_imports \
+  --descriptor_set_out=AuthenticationRequest.pb \
+  entry/AuthenticationRequest.proto
+\end{lstlisting}
+\end{GuideCodeBox}
+
+The current project uses protoc 37.1 for the Editions carrier study. \texttt{grpcio-tools 1.86.1} bundles protoc 35.1 as a compatibility path for Python generation. Interpret the descriptors and classes produced by each path in its own environment; do not report one path's success as the other path's acceptance. This section uses the entry only as a descriptor input. Full Python generation and checks are in Chapter~\ref{ch:python}.
+
+\subsection{Fix one structured value first}
+
+The later derivation needs a concrete value. Set the ngKSI identifier to 3 and TSC to false; give ABBA two opaque zero octets; give RAND 16 octets that are easy to compare by eye; omit AUTN and EAP. The ABBA zeros are two body octets, not a claim about security-feature meaning.
+
+\begin{GuideCodeBox}{Structured value for the main case}
+\lstinputlisting[style=guidecode]{shared/code/auth-value.txt}
+\end{GuideCodeBox}
+
+The order above is logical before serialization; it is not necessarily the wire order. Wire order comes from the use site, layout and format in the message table.
+
+\begin{itemize}
+\item The first four octets form the message header. Octet 1 is EPD \texttt{7E}. Octet 2 is shared by security header type (low nibble) and spare bits (high nibble). Octet 3 is message type \texttt{56}. Octet 4 is shared by ngKSI (low nibble) and spare bits (high nibble).
+\item The ngKSI value is a four-bit view in one octet: \texttt{(tsc << 3) | identifier}. Here it is \texttt{(0 << 3) | 3 = 0x03}; the high spare nibble is zero.
+\item ABBA has occurrence M and format LV. There is no IEI. \texttt{02} is the value length and \texttt{00 00} is the value. The length counts value octets, not itself.
+\item RAND has occurrence O and format TV, IEI \texttt{21}. When present, the wire has \texttt{21} followed by 16 value octets and no length. When absent, it consumes no bytes.
+\end{itemize}
+
+\subsection{From the value to the bytes}
+
+Applying those rules in order gives two candidates. Offsets below start at 0 from the EPD octet; “octet 1” is the ordinary one-based name.
+
+\begin{GuideCodeBox}{7-octet message without RAND}
+\begin{lstlisting}[style=guidecode]
+7E 00 56 03 02 00 00
+^  ^  ^  ^  ^  ^-- ABBA V
+|  |  |  |  +----- ABBA L = 2
+|  |  |  +-------- ngKSI = 0x03, spare high nibble = 0
+|  |  +----------- message type = 0x56
+|  +-------------- security header low nibble = 0, spare high nibble = 0
++----------------- EPD = 0x7E
+\end{lstlisting}
+\end{GuideCodeBox}
+
+With RAND, offset 7 carries \texttt{21} and the next 16 octets carry the value, for 24 octets total:
+
+\begin{GuideCodeBox}{24-octet message with RAND}
+\begin{lstlisting}[style=guidecode]
+7E 00 56 03 02 00 00 21
+00 11 22 33 44 55 66 77
+88 99 AA BB CC DD EE FF
+\end{lstlisting}
+\end{GuideCodeBox}
+
+\guidefigure{\FigAuthStack}{One Authentication Request: specification table, current Schema, structured value and wire bytes}{auth-stack}
+\guidefigure{\FigAuthWire}{The 24 octets of the main case and the optional RAND boundary; offset 0 is EPD}{auth-wire}
+
+To make the derivation repeatable, the publication includes a teaching helper at \texttt{examples/authentication\_request/derive\_wire.py}. It is not the Jiesheng Codec and not a production encoder. It implements only the message header, ngKSI, ABBA LV and optional RAND TV used in this case, and checks the bounds at this use site.
+
+\begin{GuideCodeBox}{Core function of the teaching helper}
+\lstinputlisting[style=guidecode]{shared/code/derive-core.py}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{Observed transcript}
+\lstinputlisting[style=guidecode]{shared/code/auth-wire-output.txt}
+\end{GuideCodeBox}
+
+The last three lines are negative cases: ABBA value length 1, RAND value length 15 and ngKSI identifier 8. The teaching helper rejects them before writing bytes. They show that format and value domain constrain input before wire output. The actual error object, stage ownership and first-error order belong to Chapter~\ref{ch:errors}; do not read these \texttt{ContractError} values as product error codes.
+
+An archived audit has the same 7-octet witness, \texttt{7E 00 56 03 02 00 00}. This book uses it as a cross-check, not as the sole source of a statistic or example: the table rows, declarations and runnable check above were rechecked on the current pinned branch. RAND, AUTN and EAP also have procedure-level applicability; the base structural check does not replace it.
+
+\subsection{Check before moving on}
+
+Before closing this chapter, answer four questions. Why is field number 8 not the RAND wire IEI? Why does ABBA use LV while RAND uses TV? Why is the message without RAND 7 octets rather than 24? Which results are contract derivations and which are generated-class observations? If any answer is incomplete, return to Table~\ref{tab:auth-rows} and Figure~\ref{fig:auth-wire} before moving into declarations, formats and types.

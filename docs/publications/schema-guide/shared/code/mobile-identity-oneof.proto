@@ -1,0 +1,18 @@
+  // The identity variant after value octet 1, selected by the type of identity.
+  // No identity has no further octets and therefore selects the empty
+  // NoIdentity member.
+  oneof identity {
+    FiveGsGutiIdentity five_g_guti = 12 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
+
+    ImeiOrImeisvIdentity imei_or_imeisv = 13 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
+
+    SuciIdentity suci = 14 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
+
+    FiveGsSTmsiIdentity five_g_s_tmsi = 15 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
+
+    MacAddressIdentity mac_address = 16 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
+
+    Eui64Identity eui64 = 17 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
+
+    NoIdentity no_identity = 18 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
+  }

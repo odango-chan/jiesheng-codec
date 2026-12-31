@@ -1,0 +1,4 @@
+  // Bits 4 to 8 of value octet 1, type-dependent. Exactly one group is present
+  // for a given type of identity. Preserve presence even for the constant
+  // 30. An omitted guarded field and a supplied invalid zero are distinct.
+  uint32 guti_or_stmsi_fixed_bits = 2 [(C) = {bit_octet: 1 bit_msb: 8 bit_width: 5 value_min: 30 value_max: 30}];

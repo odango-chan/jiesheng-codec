@@ -1,0 +1,141 @@
+\section{组合、条件、计数与边界}\label{ch:composition}
+
+ABBA 只有一个值体和一个外层，已经暴露了“类型与使用位置不同”的问题。QoS Rules 在同一个值体里再加四层：规则包装有多大、单个规则有多长、选中了哪些过滤器、最后有没有优先级和 QFI 尾部。每一层都有自己的长度或计数归属。把它们混成一个“列表长度”会在第一个失败位置就失去解释。
+
+\subsection{从消息到规则，再到过滤器}
+
+当前 Schema 在三个消息中使用 QoS Rules：PDU Session Modification Request 的 \texttt{requested\_qos\_rules} 是 O TLV-E（IEI \texttt{0x7A}），PDU Session Modification Command 的 \texttt{authorized\_qos\_rules} 也是 O TLV-E（\texttt{0x7A}），PDU Session Establishment Accept 的 \texttt{authorized\_qos\_rules} 是 M LV-E（无 IEI）。三个位置共享 \texttt{RequestedQosRules} 的值体结构；位置自己决定外层。
+
+\begin{tablebox}{QoS Rules 的三个消息位置}{qos-sites}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{53mm} c c L{23mm} Y@{}}
+\hline
+字段 & 出现 & 格式 & IEI & 外层长度 \\
+\hline
+\codebreak{requested_qos_rules}（Modification Request） & O & TLV-E & \texttt{7A} & 两八位组，数值体 \\
+\hline
+\codebreak{authorized_qos_rules}（Modification Command） & O & TLV-E & \texttt{7A} & 两八位组，数值体 \\
+\hline
+\codebreak{authorized_qos_rules}（Establishment Accept） & M & LV-E & 无 & 两八位组，数值体 \\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+\begin{GuideCodeBox}{QoS Rules 的包装类型：重复的 \texttt{QosRule}}
+\lstinputlisting[style=guidecode]{shared/code/qos-wrapper.proto}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{\texttt{QosRule}：规则长度、操作、包过滤列表与尾部}
+\lstinputlisting[style=guidecode]{shared/code/qos-rule.proto}
+\end{GuideCodeBox}
+
+\guidefigure{\FigQosRule}{一个 QoS rule 的字段、规则长度、包过滤计数与尾部位移}{qos-rule}
+
+这里有三条互相独立的事实：
+
+\begin{itemize}
+\item \textbf{规则长度} \codebreak{length_of_qos_rule} 是两个八位组，来自 \texttt{R-LENGTH-QOSRULE}。它数的是长度字段之后的八位组：操作八位组、所选包过滤列表的实际字节、以及尾部。对于“删除已有规则”操作，长度恰为 1，只有操作八位组。
+\item \textbf{包过滤计数} \codebreak{number_of_packet_filters} 是操作八位组里的 4 bit，来自 \texttt{R-COUNT-QOSRULE-PACKET-FILTERS}。它数选中列表的实际项数，不数优先级和 QFI。\textbf{包过滤内容长度}又是每个包过滤项自己的字段；它的长度值不能在规则长度里再加一次，但内容长度字段及其值本身已属于所选列表，已经由规则长度计入。也不能用项数代替字节数。
+\item \textbf{尾部}是优先级 \texttt{P} 和共享八位组 \texttt{Q}（segregation 与 QFI）。它们放在列表之后，绝对偏移取决于列表的长度；只有列表结束后，尾部才开始。
+\end{itemize}
+
+\subsection{六种操作决定选哪个列表}
+
+\texttt{QosRuleOperationCode} 位于操作八位组的高三位（值 1--6），决定选中哪个列表变体。下面的表按 \#39 接受的限定范围和当前规则注册表整理；“修改”类操作的尾部是空、只有一个 P、或 P 加 Q；删除没有任何尾部；创建必须同时有 P 和 Q。
+
+\begin{tablebox}{六种 QoS rule 操作的列表、计数和尾部}{qos-ops}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}c L{31mm} L{31mm} L{17mm} Y@{}}
+\hline
+码 & 操作 & 选中的列表 & 计数 & 尾部 \\
+\hline
+1 & 新建规则 & 完整 PacketFilter 列表 & 0--15 & 必须 P+Q \\
+\hline
+2 & 删除已有规则 & 无列表 & 必须 0 & 无 \\
+\hline
+3 & 修改并添加过滤器 & 完整 PacketFilter 列表 & 1--15 & 空、P 或 P+Q \\
+\hline
+4 & 修改并替换全部过滤器 & 完整 PacketFilter 列表 & 0--15 & 空、P 或 P+Q \\
+\hline
+5 & 修改并删除过滤器 & PacketFilterIdentifiers 列表 & 1--15 & 空、P 或 P+Q \\
+\hline
+6 & 修改但不改过滤器 & 无列表 & 必须 0 & 空、P 或 P+Q \\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+\begin{GuideCodeBox}{操作码：六个值决定列表变体}
+\lstinputlisting[style=guidecode]{shared/code/qos-operation-enum.proto}
+\end{GuideCodeBox}
+
+计数的最大值是 15，因为它在操作八位组中只占 4 bit。创建和替换允许 0 个完整过滤器；添加和删除过滤器要求至少 1 个；删除已有规则和“修改但不改过滤器”要求计数为 0。这里“允许 0 个”不是因为 PB 的 \texttt{repeated} 列表默认是空，而是协议对 operation 1 和 4 的列表规则。编码器应当从实际选中的列表推出计数，而不是让调用方同时填一个可与之矛盾的数。
+
+可选列表用 \texttt{oneof} 表示选择，但真正让它成立的是操作码这个选择器，以及 \texttt{(C)} 中绑定的 \texttt{discriminator\_source\_field: "rule\_operation\_code"}。两个成员不能同时设置，未选成员不能有值；第 6 章会说明这种“值存在但线别不合法”的失败归 Encode 输入。 
+
+\subsection{把规则值写出来}
+
+下面只讨论 \texttt{QosRule} 的值体，不含外层 QosRules 包装。教学助手 \codebreak{check_rule_shapes.py} 只实现六种操作的壳体、计数和尾部；它不编码真正的 PacketFilter，也不是结绳 Codec。对零元素列表，它可以给出以下候选值。
+
+\begin{GuideCodeBox}{QoS rule 壳体检查器的观察}
+\lstinputlisting[style=guidecode]{shared/code/qos-shell-output.txt}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{壳体检查器的约束部分}
+\lstinputlisting[style=guidecode]{shared/code/qos-check-core.py}
+\end{GuideCodeBox}
+
+例如，创建一个零过滤器的规则，操作码 1、计数 0、DQR 0，操作八位组是 \texttt{001 0 0000 = 0x20}。长度数的是长度字段之后的 1 个操作八位组加 0 个过滤器字节加 2 个尾部字节，即 \texttt{00 03}。完整规则值体是：
+
+\begin{GuideCodeBox}{创建规则候选：规则 ID 1，零过滤器，P=1，QFI=1}
+\begin{lstlisting}[style=guidecode]
+01 | 00 03 | 20 | 01 | 01
+ID   length  op   P    Q
+\end{lstlisting}
+\end{GuideCodeBox}
+
+用 P=1、segregation=0、QFI=1，Q 八位组是 \texttt{01}。如果把它放进 Modification Request 的 \texttt{requested\_qos\_rules}，外层 TLV-E 还要再加 \texttt{7A} 和两字节的包装长度；如果放进 Establishment Accept 的 \texttt{authorized\_qos\_rules}，外层是 LV-E，没有 IEI。外层包装的长度只数包装的值，也就是这一条或多条规则的完整编码，不能把外层 tag 或两字节长度本身再次算入。
+
+负例同样清楚。操作 3 搭配空列表和 P+Q 的候选结构会算出一个壳体，但 \#39 接受的范围要求添加过滤器时至少 1 项，壳体检查器拒绝它。操作 5 搭配空标识符列表同理。另一种错误是把“操作 2 删除”的规则写上尾部：删除规则的长度必须恰为 1，尾部附加的字节会破坏长度与结束点。 
+
+\subsection{两个长度和一个父边界}
+
+\begin{enumerate}
+\item \textbf{外层 IE 长度。} 在 Modification Request/Command 中，TLV-E 的两字节长度数 \texttt{RequestedQosRules} 的值；在 Establishment Accept 中，LV-E 的两字节长度做同一件事。值里可能是多条规则，不能把“一条规则的长度”当成外层长度。
+\item \textbf{单条 QoS 规则长度。} 两字节，数该规则长度字段之后的字节。它把操作、完整列表和尾部包在一起，让某个过滤器不能被误当成下一条规则的开头。对于删除规则，长度恰为 1。
+\item \textbf{包过滤内容长度。} 每个完整 PacketFilter 自带自己的长度，数该包过滤器的内容八位组。它与规则长度同时存在，但分别拥有不同区域。解析完一个包过滤项后继续列表计数，直到规则长度边界或计数结束；两者都不能越过父边界。
+\end{enumerate}
+
+接收侧要先验证自己所在的父边界，再决定子内容能读多少。一个声明长度超出父边界的规则，不能靠继续读下一规则的字节“补足”；一个包装的结束点也不能被内部的规则长度改写。发送侧要先测量选中列表和尾部，再决定规则长度，最后才决定外层长度。这个顺序不能倒过来，否则编码器会用尚未确定的字节数写前缀。
+
+这里还有一个已记录、未擅自解决的规范冲突：current Schema 中 Establishment Accept 的 \codebreak{authorized_qos_rules} 保留了表 8.3.2.1.1 的 4--65536 值界，但 LV-E 的两字节物理上限是 65535；相应结构选项把 65536 记录为不能编码、不能在 Owner 复核前作为强制界。读者应能看见这两个事实，而不是在示例里悄悄选一个数字。对于本书的教学示例，不构造 65536 字节的边界值。
+
+\subsection{未知的包过滤组件：不能猜一个宽度}
+
+QoS 规则中最危险的“未知”是包过滤组件类型。当前结构在一个组件八位组后选择具体的组件类型；已知的 25 个类型各有自己的值宽，其他 231 个码没有独立宽度。\#39 的接受范围保留了这个 \texttt{INCOMPLETE} 分支：在受限配置中，读取组件类型后、读取或测量未知值之前，应以 Unsupported 结束；不能把它当成本规则的剩余全部内容，也不能把未知组件当作可选语法错误后继续。Full 配置不会接纳包含这个分支的完整消息；Restricted 需要在四个使用位置给出显式切口。
+
+这个选择有一个明确的竞争方案：把未知组件一直到父规则末尾的所有字节当成不透明尾部，保存起来，等上层解释。它看起来“宽容”，实际上把“未知值有多宽”改写成“父边界在哪里”。父边界可能比该组件更晚结束，也可能根本不属于这个过滤器；这样会把后一个组件或尾部吞进未知值，无法保持首个错误、路径和预算。当前接受的范围因此选择 fail-closed，不用一个未经验证的宽度去消费字节。若未来发现某个未知码有独立的边界依据，应由规则注册表新增接受证据，而不是在解码器里探测。
+
+\subsection{错误归属和重开条件}
+
+\begin{tablebox}{QoS Rules 的错误归属}{qos-errors}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{25mm} L{42mm} Y@{}}
+\hline
+阶段 & 典型失败 & 应该做什么 \\
+\hline
+protoc & 字段、类型或选项语法不合法 & 先修源码；不要把编译错误当运行时错误。\\
+\hline
+Load & 缺少计数/选择器绑定，类型不可表达，Full 遇到受限分支 & 返回 Load 错误；限制必须在 Load 暴露，不能等收到报文才失败。\\
+\hline
+Encode & operation 3/5 的计数为 0，计数与所选列表不符，创建缺 P+Q，长度无法表示 & 在写出之前拒收，不发布部分字节；由程序决定是否修调用方值。\\
+\hline
+Decode & 规则长度与父边界不符，列表项不足/多余，尾部位置不在列表末尾 & 返回首个结构错误；不能把下一规则的字节补进当前规则。\\
+\hline
+Unsupported & 未知包过滤组件、受限切口 & 在选定切口报告 Unsupported；这不是普通的可选字段缺失。\\
+\hline
+过程/外部 & 当前过程是否允许该 QoS 操作，QFI 是否授权，过滤器内容是否有效 & 由过程或外部委托负责；基础结构成功不等于过程合法。\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+重新审视这条接受范围的触发条件是：真实报文出现当前规则未覆盖的组件宽度，外层长度边界与内层结束点不能被唯一确定，或者协议表与两字节物理容量存在无法保留的冲突。此时应带着最小反例、规范条款和受影响路径回到原负责人；不要为了让示例跑通而把 Unknown 当成通配符，也不要改变冻结语言合同。
