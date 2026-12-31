@@ -19,7 +19,7 @@
 
 | #7 原标准 | 判断 | 依据和剩余动作 |
 |---|---|---|
-| 1 · 线缆项双向追踪 | 部分满足 | [NAS](nas/nas-schema-mapping.zh-CN.md#phase3-exit) 与 [NEWNAS](newnas/newnas-schema-mapping.zh-CN.md#phase3-exit) 共 6,025 条声明路径已反查。协议方确认范围。映射评审方从独立要求补齐表外和方向差异，逐项连到准入或拒绝点，反查无未分类孤项。 |
+| 1 · 线缆项双向追踪 | 部分满足 | [NAS](nas/nas-schema-mapping.zh-CN.md#phase3-exit) 与 [NEWNAS](newnas/newnas-schema-mapping.zh-CN.md#phase3-exit) 共 6,025 条声明路径已反查。[P07 与两条退出检查](nas/nas-schema-mapping.zh-CN.md#p07-exit)已核对。协议方仍须确认范围。映射评审方从独立要求补齐表外和方向差异，逐项连到准入或拒绝点，反查无未分类孤项。 |
 | 2 · 未知选项 | 受限满足 | 两个独立版本均有[原始区间与 Python 拒绝证据](nas/nas-schema-mapping.zh-CN.md#atomic-snapshot)。未分类选项拒绝。禁止跨版本借用扩展定义。 |
 | 3 · 真实正反例 | 代表性见证满足 | [ABBA、QoS](nas/nas-schema-mapping.zh-CN.md#phase3-witness) 和 [AP](newnas/newnas-schema-mapping.zh-CN.md#phase3-witness) 已见证共享、条件、重复、嵌套、长度、计数与委托边界。[P03](nas/nas-schema-mapping.zh-CN.md#phase3-exit) 补齐 Placement 锚点和失败位置。 |
 | 4 · 未决项责任与证据 | 满足跟踪要求 | 两份实例评审区分协议、编译、委托及集成责任，列明限制、所需证据和状态。记录责任不解除第 1 项阻塞。 |
