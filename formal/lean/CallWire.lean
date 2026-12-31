@@ -63,7 +63,6 @@ theorem owns (lim : Vector) (i : Nat) (dir : Coverage.Direction) (xs : Bits) :
     | fail d b log =>
       have same : b = (entry s).book := by
         rw [Access.precedence] at eq
-        dsimp only at eq
         split at eq
         · exact (Result.fail.inj eq).2.1.symm
         split at eq
@@ -105,7 +104,7 @@ theorem receive (lim : Vector) (i : Nat) (xs : Bits) (s t : StateAt)
     (ys : List Dynamic.Event) (ok : Returns lim (field lim i .input xs) s t ys) :
     t.pos = s.pos + xs.length ∧
     t.staged.effects.1.data = s.staged.effects.1.data ∧
-    t.staged.value = PlacementProof.readBitsLoop (stream s.staged.effects.1.data) s.pos xs.length ∧
+    t.staged.value = PlacementProof.readBitsLoop (BitSlice.stream s.staged.effects.1.data) s.pos xs.length ∧
     t.staged.facts i = some t.staged.value ∧
     t.book.current .steps = s.book.current .steps + xs.length := by
   obtain ⟨u,log,h,rfl,_⟩ := (accepts lim i .input xs s t ys).mp ok
@@ -115,8 +114,8 @@ theorem receive (lim : Vector) (i : Nat) (xs : Bits) (s t : StateAt)
 theorem send (lim : Vector) (i : Nat) (xs : Bits) (s t : StateAt)
     (ys : List Dynamic.Event) (ok : Returns lim (field lim i .output xs) s t ys) :
     t.pos = s.pos + xs.length ∧ t.staged.value = xs ∧ t.staged.facts i = some xs ∧
-    stream t.staged.effects.1.data = (stream s.staged.effects.1.data).take s.pos ++
-      (xs ++ (stream s.staged.effects.1.data).drop t.pos) ∧
+    BitSlice.stream t.staged.effects.1.data = (BitSlice.stream s.staged.effects.1.data).take s.pos ++
+      (xs ++ (BitSlice.stream s.staged.effects.1.data).drop t.pos) ∧
     ∀ k, k < s.pos ∨ t.pos ≤ k →
       Adjacent.At t.staged.effects.1.data k = Adjacent.At s.staged.effects.1.data k := by
   obtain ⟨u,log,h,rfl,_⟩ := (accepts lim i .output xs s t ys).mp ok
@@ -192,8 +191,8 @@ theorem effects (lim : Vector) (dir : Coverage.Direction) (p : Plan) (s t : Stat
 
 theorem frame (lim : Vector) (p : Plan) (s t : StateAt)
     (ys : List Dynamic.Event) (ok : exec lim (compile lim .output p) s = .ok t ys) :
-    stream t.staged.effects.1.data = (stream s.staged.effects.1.data).take s.pos ++
-      (payload p ++ (stream s.staged.effects.1.data).drop t.pos) ∧
+    BitSlice.stream t.staged.effects.1.data = (BitSlice.stream s.staged.effects.1.data).take s.pos ++
+      (payload p ++ (BitSlice.stream s.staged.effects.1.data).drop t.pos) ∧
     ∀ k, k < s.pos ∨ t.pos ≤ k →
       Adjacent.At t.staged.effects.1.data k = Adjacent.At s.staged.effects.1.data k := by
   obtain ⟨pos,fit,data,_⟩ := effects _ .output _ _ _ _ ((returns _ _ _ _ _).mp ok)
