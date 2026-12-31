@@ -3246,17 +3246,7 @@ fn parse_check_expr(
     let (right, _right_refs) =
         parse_check_operand(artifact, budget, contract_message, args[1], scalar_fields)?;
     match (&left, &right) {
-        (CheckOperand::Field(left), CheckOperand::Field(right)) => {
-            if left.width != right.width {
-                return Err(plan_error(
-                    artifact,
-                    budget,
-                    Phase::Lower,
-                    Code::InvalidSource,
-                    contract_message.full_name.clone(),
-                ));
-            }
-        }
+        (CheckOperand::Field(_), CheckOperand::Field(_)) => {}
         (CheckOperand::Field(field), CheckOperand::Unsigned(value))
         | (CheckOperand::Unsigned(value), CheckOperand::Field(field)) => {
             if field.width < 64 && *value >= (1u64 << field.width) {
