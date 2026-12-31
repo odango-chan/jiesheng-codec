@@ -2,7 +2,7 @@
 
 **状态：** 提议中的仓库架构。本文件不构成生产实现授权。  
 **范围：** 源码归属、Python 分发包、Rust Workspace、绑定边界、测试、工具和 CI。  
-**Codec 规范语义：** 以 `../generic-codec/semantic-contracts.zh-CN.md` 为准。本文不得重新定义这些语义。
+**Codec 规范语义：** 以 [Semantic Contracts](../schema/semantic-contracts.zh-CN.md) 为准。本文不得重新定义这些语义。
 
 ## 1. 产品交付与运行时边界
 
@@ -88,15 +88,7 @@ python/jiesheng_codec/
 
 公共 API 应暴露 Codec 生命周期和稳定的类型化输入/结果。V1 Load 接收自描述的 `SchemaSource`（DescriptorSet 及其版本化自定义 Option/Registry 合同）和可选资源限制，不要求调用方单独提供协议 Profile。源描述标识 `protocolId`、`encodingRuleId` 和所需语义合同版本。`codec.decode(binary)` 与 `codec.encode(value)` 不接收调用方提供的协议 Context。引擎从已加载 Plan 和当前操作中派生协议事实。调用方提供有界消息字节，而不是已经解析的协议事实。不得泄漏 Rust 所有权类型、生命周期、内部节点 ID 或 PyO3 实现细节。具体 Python 值模型必须在实现前与已接受的通用语义合同核对。
 
-概念性 Python 公共接口：
-
-```python
-codec = jiesheng_codec.load(schema_source, limits=None)
-decoded = codec.decode(message_bytes, limits=None)
-encoded = codec.encode(message_value, limits=None)
-```
-
-精确参数类型仍由 SourceContract 和资源设计确定。V1 公共 API 不设置 `profile=` 或 `context=` 参数。
+[公共操作](../generic-codec/rust-runtime.zh-CN.md#public-api)规定调用与结果。[绑定合同](#python-rust-binding)规定载体类型、采集、转换与释放。
 
 ### 3.2 构建后端与 Wheel 策略
 
@@ -146,10 +138,106 @@ Rust Protobuf 技术栈仍需决策。例如 `prost` + `prost-reflect`，或其�
 
 面向运行时的 Descriptor 合同如下：
 
-- Python `Load` Facade 接收调用方提供的序列化 DescriptorSet 字节，并将其传给 Rust Core。
+- Python `Load` Facade 接收调用方 SchemaSource 中原始的序列化 DescriptorSet 字节，并将其传给 Rust Core。
 - Rust Core 在内存中解析和校验这些字节。Core 合同不接收文件系统路径，也不执行文件 I/O 或调用生成器。
 - 文件获取、Schema 生成、生成产物位置、来源追溯和保留策略，统一由[目录归属与工件治理](directory-ownership.zh-CN.md)第 3.2 节规定。
 - DescriptorSet 是通用引擎消费的结构化 Schema 数据，不是 NAS/PFCP 专用生成应用代码。任何生成实现代码的例外均由目录归属政策管理，并需要单独批准。
+
+<a id="python-rust-binding"></a>
+
+### 4.4 Python 与 Rust 绑定评审 · #13
+
+**V1 边界提案，未授权实施。** [公共操作](../generic-codec/rust-runtime.zh-CN.md#public-api)和[值映射](../schema/semantic-contracts.zh-CN.md#value-bridge)规定结果。本节负责经私有扩展交接请求与结果。采用[现行验证分层](../../verification/formal/formal-verification.zh-CN.md#assurance-layers)。#13 早期以 A5 指 Python 属于历史编号。A5 负责准入，A6 负责计划对应，A7 负责原生执行，A8 负责实际安装后的 Python 边界。保留全部既有义务。
+
+首批建议限定为启用 GIL 的 CPython 主解释器及相容的 PyO3 构建。无 GIL 构建、子解释器、解释器终止期间、跨进程移交及原生执行中回调 Python 均须另行验收。选择相容构建标签，在准入调用前拒绝不支持的组合。这是限定交付范围的提案。Python 版本、Protobuf 后端、ABI 和 Wheel 矩阵由 #14、#15 分别记录裁决。
+
+#### 4.4.1 公共类型与生成消息
+
+| 边界 | 所有者及类型化结果 | 转换要求 |
+|---|---|---|
+| Load | 调用方持有 SchemaSource 与确切的 DescriptorSet 序列化字节。返回的 Codec 持有原生计划句柄和解释器内绑定表。 | 将描述符原字节交给保真检查。禁止在 Load 前由 Python 解析再序列化。校验版本化选项、导入与注册表闭包。替换失败不发布。 |
+| Decode | 调用方提供一个字节载体。不可变 DecodedMessage 持有 X、K、必需 R 与已提交的可选采集。 | 不预建 PB、字典或视图。只读子项保留所需快照所有者。不得由预期导出类反推入口。 |
+| 导出 | 对生成的 Message 子类型 T，`decoded.to_pb(T)` 接受 `type[T]` 并返回 T。每次成功交付新的调用方自有对象。 | 先核对已选结果再创建 T。仅导出独立内容，初始无断言。K、R 与线缆证据留在快照。拒绝有损导出。 |
+| Encode | 调用方提供相容的类型化值或生成消息，持有返回的不可变字节。 | 一次导入为稳定的原生 (X,H)，或固定相容原生值。测量和写出保持同一表示。不得把 R、格式化文档或序列化 PB 当发送请求。 |
+| 格式化 | 快照及获准策略进入私有原生渲染。Python 持有独立 ViewResult。 | 保持种类、版本和状态。仅完整时交付正文。交付失败不能使原结果失效。 |
+
+**类绑定。** 承诺 PB 支持的部署在源包中显式提供类表。Python 侧强引用获准类对象，原生侧仅接收已核验身份和字段元数据。按使用点匹配 Schema 修订、描述符及导入、语义选项、入口、字段号、类型、基数、存在性、真实 oneof 归属及角色。把类与获准生成工件及其描述符核对，不能只看全名或对象身份。等价的描述符内容不要求序列化逐字节相同。禁止按不可信输入中的名字导入类，不隐式查找默认池，不凭形状相似接纳外部同名类、动态代理或子类。PyO3 不按协议分支。
+
+Load 检查全部承诺绑定。缺失或歧义的必需绑定导致拒绝。显式只支持类型化值的源可以不带协议生成类。后续调用不能扩大准入类型集合。相匹配的子 IE 本身不构成公共入口。另一个 Codec 只有独立准入确切绑定后才能接收旧对象。计划之间不复用旧槽号。
+
+**先判存在，再取值。** 依据绑定区分可使用 HasField 的字段、由 WhichOneof 选择的真实 oneof、重复序列及获准的隐式标量。先检查存在性再读默认值。访问子对象本身不证明已出现。导出选中的空消息时显式置存在状态，例如在支持时使用 SetInParent。保留列表顺序与重复项。缺席和显式空不同时，可选列表使用带存在性的包装。保留 Checked 显式零，不访问共享 OutputOnly 取值器。仅在声明位置应用获准的 ImplicitAssertion 约定。PB 未分类字段或扩展只有在处置已定义且可观察时才能纳入映射。后端不能核对必需区别时拒绝该绑定。
+
+#### 4.4.2 类型提示与跳转
+
+公共门面随包交付公共类型注解和 `py.typed`。仅有私有 `_native.pyi` 不够。应用侧持有按固定输入一起生成且相互匹配的 `_pb2.py` 和 `_pb2.pyi`。类导入与存根须在同一模块路径下可解析。Load 不生成代码，通用 Wheel 不内置协议模块。生成产物遵循[工件治理](directory-ownership.zh-CN.md)。
+
+多入口源的 Decode 静态返回 DecodedMessage。不能靠字节在静态期选出生成类。导出时传入具体类为类型推导提供 T，运行时核对已选入口。若实参被拓宽为通用消息类，静态类型也随之变宽。Encode 可静态检查载体类别，确切准入入口及值域仍由运行时检查。
+
+验收时，在仓库之外以干净安装包打开消费方工程。要求返回具体类型、嵌套字段可补全、拼错字段被拒绝、定义请求定位到正确的生成声明。记录解释器、检查器、语言服务、模块路径与符号。分别检查存根缺失、字段号过期及模块被遮蔽。缺失存根不能通过类型验收，但不构成线缆错误。直达原始 `.proto` 还需独立来源映射及编辑器支持，不能仅凭存根承诺。见 [NAS 对照](../../validation/nas/nas-schema-mapping.zh-CN.md#binding-cases)。
+
+**SKILL Studio 消费方。** 编辑验收采用 [Skill Python 场景](https://github.com/odango-chan/skill-studio-next/issues/8)。在真实 VS Code 宿主中，为当前工作区和解释器关联选定 Schema 的生成模块。复用已有 Python 语言服务。在 SKILL Python 文件里检查导入、构造、直接 Encode 与类型化导出。对消息类和嵌套字段执行“转到定义”。预期定位到该修订下正确的 Python 生成声明或存根，记录 URI、范围与符号。不运行 Load 也应能补全、诊断拼写错误。再用含两个不同修订的多根工作区复测，随后移除关联。不得静默跳到另一根、残留过时符号或修改全局配置。命令行类型检查和包浏览器探针不能证明宿主行为。
+
+Codec 提供类型化边界，Schema 发布方提供配套工件，Studio 负责发现和可撤销的工作区关联。可选的原始 Schema 跳转要求从模块、限定符号与字段号唯一定位到一致的源修订、URI 和区间。字段使用点和引用类型的定义要分开。来源过期或有歧义时停用原文跳转，保留有效的 Python 导航。Studio 集成单独验收。Load 不依赖 Studio。本轮未验证集成。[Studio 基线](https://github.com/odango-chan/skill-studio-next/blob/f997ee1598f7d28b4fa984681c4e9a0e3b3c82a0/extensions/skill-python/package.json)。
+
+#### 4.4.3 调用边界与并发
+
+```mermaid
+sequenceDiagram
+    participant P as Python
+    participant B as PyO3
+    participant R as Rust Core
+    P->>B: Load 源、限额与类表
+    B->>R: 脱离解释器后准入固定源
+    R-->>B: 私有计划或故障
+    alt 计划与类匹配
+        B-->>P: 重新附着后发布 Codec
+    else 拒绝
+        B-->>P: 重新附着后报告，保留旧版本
+    end
+    P->>B: 用准入句柄 Decode
+    B->>R: 脱离后读取稳定字节
+    R-->>B: 已提交快照或故障
+    B-->>P: 重新附着后交付结果或异常
+    P->>B: Encode 独立提供的值
+    B->>R: 脱离后对同一快照测量并写出
+    R-->>B: 完整缓冲区或故障
+    B-->>P: 重新附着后交付字节或异常
+```
+
+图中各操作独立。持有 GIL 时核对载体、固定所有者并导入 Python 数据。原生规划、执行和渲染时脱离解释器。其间仅使用 Rust 数据及生命期已验证的不可变切片。禁止访问 Python 对象、回调或释放其引用。所有出口均重新附着后才发布、构造 PB、交付异常及清理 Python 对象。脱离、重新附着、调用 Python 或执行析构时均不得持有引擎锁。交付失败不重试核心。
+
+同一或不同 Codec 的并发调用仅共享不可变计划与准入元数据。每次调用独占 CallState、额度、检查点与待交付输出。采集期间调用方须排除写入或失效操作，包括 PB 子项和缓冲区导出方的别名。同步调用应保持输入稳定至返回。发现不稳定即拒绝。仅靠 GIL 不能建立此前提。合同外的并发修改不保证快照一致性。不承诺提速。
+
+首版不设跨 Load 缓存。每次 Load 建立新版本，调用入口固定版本。附着侧包装对象在该解释器内持有所需类与输入所有者。结果或留存子项在 Codec 释放后仍持有后续读取与投影所需的所有者。末个依赖解除后释放对应所有者。独立导出物不依赖计划。不承诺即时垃圾回收。未来缓存键还须涵盖源闭包、选项、绑定、策略和限额。类引用限定在解释器内，淘汰不得影响存活版本。
+
+#### 4.4.4 复制预算与生命期
+
+载荷复制与对象分配分开计。按[所有者并集和分阶段峰值](../generic-codec/rust-runtime.zh-CN.md#lifetime)计入 Python 所有者、预留容量与临时重叠。下表是单次成功调用的绑定预算提案。适配器不得暗建整条消息的中间副本。
+
+| 边界 | 绑定层工作量 | 释放与计量 |
+|---|---|---|
+| Load 或 Decode，确切内置 `bytes`，共 N 字节 | 暂存复制 0 次。附着侧强引用所有者直至末次原生读取。 | 按选定后端验证切片生命期。不得返回借用地址。留存 X 按[载荷规则](../generic-codec/rust-runtime.zh-CN.md#payload)处理。预算覆盖时才留所有者与受检偏移。否则发布前将合格内容复制进池。 |
+| Decode，确切 `bytearray` 或以内置 bytes、bytearray 为后备的有效 1 维 C 连续 `memoryview`，格式 B，元素宽 1 | 非空窗口稳定复制 N 字节到原生侧 1 次，含只读视图。复制前拒绝其他导出方、已释放视图或跨步视图。 | 快照完成即解除缓冲导出。授权线缆采集可复用稳定分配。禁止第二份完整暂存。 |
+| PB 导入或导出 | 各方向遍历一次。每个字节串出现项向目的端最多做一次适配传递。复用相容的冻结原生值。 | 单计取值器临时量、赋值器、重复对象、字符串和后端复制。禁止经 PB 序列化、字典或 JSON 中转。任何失败释放私有暂存。 |
+| Encode 或 Format | 从完整原生缓冲向不可变字节传递一次，或将最终 UTF-8 转换为文本一次。 | 交付前为两份表示留空间。Python 文本存储与文档字节数分计。 |
+
+8 MiB 后备上的 4096 字节窗口，调用方仍持有 8 MiB，暂存新增 4096 载荷字节。无须线缆证据且仅独立留存 16 字节叶时，重叠期可再增 16，随后释放 4096。整块不可变的 4096 字节输入在入口新增 0，但若为该叶固定整块，延长留存的是 4096 字节而非 16。这里只算载荷，未计对象头、空余和分配器影响。在入口、提交、交付及最后释放点跟踪实际分配次数、复制字节、存活容量峰值和剩余所有者。分配前检查长度并预留。暂存不可行则不进入核心。禁止改走摊平、分块重解码或挪用核心预留。
+
+#### 4.4.5 异常与兼容性
+
+采用[公共接口](../generic-codec/rust-runtime.zh-CN.md#public-api)中 `CodecError` 下的异常体系。按最早责任阶段裁决。保留操作、阶段、稳定代码、获准路径、可选位偏移和不足维度。无坐标不同于位 0。公共诊断排除原始字节、原生标识与未受控的异常链。
+
+| 首个结果 | Python 交付 |
+|---|---|
+| 不支持的参数形状或非法限额 | `ArgumentError`。使用时类不匹配、来源不稳或暂存拒绝报 `BindingError`。 |
+| Load 拒绝必需绑定或描述符 | `LoadError`。保留旧版本。 |
+| 原生终止故障 | `DecodeError` 或 `EncodeError` 保留选定原因，含 Unsupported 和 ResourceExhausted。Checked 冲突不得越过更早拒付。规定恢复留在 R。 |
+| 版本无效、证据不一致或投影被拒 | `ViewError`。正常 limited 或 unavailable 返回无正文状态。 |
+| 提交后转换或交付失败 | 可报告时报 `BindingError`。不发布半成品，保留先前快照。 |
+
+解释器中断和不可恢复的分配故障在 Codec 故障裁决之外。清理后保留仍可交付的解释器故障。Rust 重构须在各受支持构建上保持公共导入、类型关系、绑定行为、所有权、状态与结构化故障观察。[格式](../generic-codec/rust-runtime.zh-CN.md#format-decision)单独分版。验收前固定编译器、生成器、运行时后端、解释器、ABI、平台与限额，并提供[安装验证证据](../../verification/formal/formal-verification.zh-CN.md#binding-proof)。
+
+外部约束，不指定版本 · [Python PB](https://protobuf.dev/reference/python/python-generated/) · [Presence](https://protobuf.dev/programming-guides/field_presence/) · [Typing](https://typing.python.org/en/latest/spec/distributing.html) · [memoryview](https://docs.python.org/3/library/stdtypes.html#memoryview.toreadonly) · [PyO3](https://docs.rs/pyo3/latest/pyo3/marker/struct.Python.html) · [CPython](https://docs.python.org/3/c-api/threads.html)
 
 ## 5. 测试与性能基准布局
 
@@ -212,7 +300,7 @@ CI 可复现等级和控制措施统一遵循[目录归属与工件治理](direc
 1. 最低 Python 版本和支持的 OS/架构矩阵。
 2. Maturin/PyO3 打包细节，以及是否适合使用 `abi3`。
 3. Rust Protobuf/Descriptor 实现及未知 Option 保留保证。
-4. Python 侧值模型和错误映射。
+4. [Python 边界](#python-rust-binding)独立评审、支持后端矩阵及目标限额实测。
 5. 首个生产纵向切片后，一个 Rust Core Crate 是否仍足够。
 6. 静态工具版本和 CI Job 划分。
 7. Wheel 兼容性与发布策略。

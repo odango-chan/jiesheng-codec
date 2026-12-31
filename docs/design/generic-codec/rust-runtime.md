@@ -7,7 +7,7 @@
 **Status:** design baseline, pending review  
 **Date:** 2026-12-31
 
-[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output) · [Detail records](#detail-layout) · [Lifetime and budgets](#lifetime) · [Freeze review](#freeze-review) · [Public API](#public-api) · [Formats](#format-contract) · [Dump 2.0](#dump-layout) · [Complete examples](#format-examples)
+[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Ordered blocks and borrowing](#rank-layout) · [Private construction](#builder) · [Byte ownership](#payload) · [Formatted Output and three protocol examples](#formatted-output) · [Detail records](#detail-layout) · [Lifetime and budgets](#lifetime) · [Freeze review](#freeze-review) · [Public API](#public-api) · [Formats](#format-contract) · [Dump 2.0](#dump-layout) · [Markers](#format-decision) · [Complete examples](#format-examples)
 
 ## 1. Role and lifecycle
 
@@ -223,7 +223,7 @@ Do not add Schema-specific runtime branches. Do not ask the Schema to change mer
 <a id="runtime-flow"></a>
 ## 15. What survives one call?
 
-**PROPOSED · #9 / #43 · 2026-12-31.** Start with the [logical components](architecture.md#output-boundary) at dev `43dc15b1`. This proposal refines ownership and observation. The [semantic contracts](../schema/semantic-contracts.md#effective-occurrence) still decide outcomes. Reconcile #7 and #8 before closing #9. Independent review and Owner acceptance under #10 remain pending.
+**PROPOSED · #9 / #43 · 2026-12-31.** Start with the [logical components](architecture.md#output-boundary) at dev `43dc15b1`. This proposal refines ownership and observation. The [semantic contracts](../schema/semantic-contracts.md#effective-occurrence) still decide outcomes. Use the accepted #7 scope. Closing #9 requires the #8 conclusions and the frozen Language V1 contract. Independent review and Owner acceptance under #10 remain pending.
 
 Consider two identical list elements. They may share one compiled body. A receiver can keep the first and ignore the second. Which bytes belong to each? A plan node identifies neither occurrence. A generated object may contain only one element. Keep the following lifetimes separate.
 
@@ -593,7 +593,7 @@ The view specifies a kind and optionally a version. An omitted version selects t
 
 **Limits.** Omitted limits select finite published defaults for the operation and revision. Reject negative, unknown or above-ceiling requests at the boundary. Zero is a real limit. Decode options separate core, input staging and optional capture allowances. Export and rendering have their own limits. No transfer from a protected core reservation. A valid small core limit reaches the [ordered precharge](../schema/semantic-contracts.md#charge-contract). Retain the actual failing dimension and stage. Capacity refusal before the core is not a simulated core charge.
 
-**Buffers.** Propose immutable `bytes` as the minimum input. A contiguous one-dimensional unsigned octet `memoryview` or `bytearray` requires a bounded stable copy before parsing unless the immutable owner and its lifetime are proved. Reject other layouts without flattening. Even a read-only view can have a mutable owner. Reject an unstable source if exclusive access or a coherent snapshot cannot be secured. Never depend on a second read of mutable PB fields. Keep the private native call independent of Python callbacks. Leave the exact GIL strategy and measured copy ceilings to #13.
+**Buffers.** Follow the [binding proposal](../repository/repository-architecture.md#python-rust-binding). Pin exact immutable bytes for the call. Snapshot supported mutable buffers and views before detaching. Import PB once. Keep every retained owner within its budget.
 
 **Release.** Each call holds the plan generation independently. Simultaneous calls share no mutable call, capture or rendering state. Dropping the Codec releases its reference. A live call, snapshot or dependent value keeps its owners alive even after a reload. The last reference releases the corresponding retention. Detached PB, documents and bytes survive release of the snapshot. No implicit latest result, manual close or promise of immediate garbage collection. Account for retained owners as in §23. A consuming view or joint PB-plus-document operation needs a separate explicit contract.
 
@@ -607,7 +607,7 @@ The view specifies a kind and optionally a version. An omitted version selects t
 | `BindingError` after core success | Construction of the public result fails | Discard the unpublished object, release private owners and report delivery failure. Never claim the wire failed or retry the core. |
 | `ViewError` | Invalid view/version, inconsistent evidence or rendering fault | No document. Neither normal unavailability nor an exhausted view allowance raises this exception. |
 
-A successfully published snapshot survives subsequent projection failures. Bind a protected failure path before entering mutable work. Do not promise recovery from host termination or an exhausted interpreter incapable of delivering an exception. Before acceptance #13 must specify supported backend versions, stubs, synchronization and target limits. #43 must fix disclosure rules and document compatibility. Check these against the [verification plan](../../verification/formal/formal-verification.md#public-api-proof).
+A successfully published snapshot survives subsequent projection failures. Bind a protected failure path before entering mutable work. Do not promise recovery from host termination or an exhausted interpreter incapable of delivering an exception. #13 still needs pinned backends, target limits and installed evidence. Confirm deployment policy against the [format decision](#format-decision). Check these against the [verification plan](../../verification/formal/formal-verification.md#public-api-proof).
 
 <a id="format-contract"></a>
 
@@ -682,7 +682,9 @@ For the detail tree, print a bare V form just once. Put two spaces before `@`. S
 
 **Interrupted scopes.** Keep physical order for disjoint pieces. Reopen the visible ancestor chain from the longest common prefix of occurrence identities and mark a returning header `[continued]`. A reopened header adds no occurrence or charge to the core. Keep the physical ordinal separate from the logical index. Where the two differ, append the authorized physical ordinal. For example, `[1] @2` means the second retained item came from the third physical occurrence. A skipped occurrence has no invented logical index. Link its authorized event to the actual parent and use as in §26.2. If an essential distinction is secret, collapse the protected scope or deny the view. Never move a surviving child to another parent.
 
-**Concealed runs.** For each maximal aligned run of hidden octets with the same public owner and decision show offset a, `**`, `????????` and `<redacted> [a,b)` in octets. Use V for a hidden value or MASK for an opaque gap under its nearest authorized parent. Do not cross visible boundaries. In JSON a standalone MASK row has `path`, `form` and one MASK piece, without an ordinal. In the detail tree list it as `MASK path [start,end)` in bits. If extent is private, suppress offsets, range length and revealing subsequent positions. Deny the coordinate-bearing view unless a safe projection was specified.
+Only the dump role column uses `*`. The [display mapping](#format-decision) leaves the V and L evidence in detail JSON and the detailed tree unchanged. Suppress protected roles before choosing a glyph.
+
+**Concealed runs.** For each maximal aligned run of hidden octets with the same public owner and decision show offset a, `XX`, `????????` and `<redacted> [a,b)` in octets. Use V for a hidden value or MASK for an opaque gap under its nearest authorized parent. Do not cross visible boundaries. In JSON a standalone MASK row has `path`, `form` and one MASK piece, without an ordinal. In the detail tree list it as `MASK path [start,end)` in bits. If extent is private, suppress offsets, range length and revealing subsequent positions. Deny the coordinate-bearing view unless a safe projection was specified.
 
 **What changes for a reader?** In the old excerpt the two lengths were attached to the following paths. Understanding `@ie0` required an earlier declaration.
 
@@ -708,7 +710,7 @@ Policy is bound to the snapshot. A request can only narrow it. Treat existence, 
 For byte 3 of §27.1, hiding the low nibble hides both `tsc` and the identifier, any composite numeric label and the whole hex cell. If the split itself is public the following excerpt shows three bit rows and a structural header. If not, collapse the hidden half to one mask. Apply the same rule to the rendered explanation, event text, aggregate payloads and any cached document. A cache requires identical snapshot, view, version and effective permissions. Recheck limits on reuse.
 
 ```text
-  3>  **  0000----  V     ..spare_half_octet_2 = 0
+  3>  XX  0000----  V     ..spare_half_octet_2 = 0
                           ..ng_ksi  SEQUENCE
           ----?---  V       ..tsc = <redacted>
           -----???  V       ..nas_key_set_identifier = <redacted>
@@ -730,6 +732,24 @@ Use an exact pair of view kind and `major.minor` in the result. The two JSON and
 | Security correction, policy tightening or retired renderer | Never restore unsafe disclosure for compatibility. Apply current restrictions or refuse. A schema or locale change alone does not select another format. |
 
 [Verification and decision gates](../../verification/formal/formal-verification.md#format-proof) · [NAS checks](../../validation/nas/nas-schema-mapping.md#format-cases)
+
+<a id="format-decision"></a>
+
+#### #43 review decision · role markers and disclosure
+
+**Ready for independent design review.** Keep the five views and their version candidates in §26.5. The 2.0 draft here supersedes the earlier draft before release. The single `*` in the supplied NGAP dump identifies structural control bits. It has no privacy meaning. Choose the marker from the committed encoding role, never from a protocol name or a guess based on a bit pattern.
+
+| Evidence | Dump role | Check |
+|---|---|---|
+| Explicit wire T, L or V, including nested TLV, LV and a direct V bit field | T, L or V | No star in the NAS or PFCP examples. A shared nibble is still a V. |
+| Packed control without a T/L/V envelope, such as a CHOICE index or a packed length determinant | `*` | In the NGAP fixture the selector at [0,3) and the determinants at [128,136) and [136,144) are control. Keep the readings 46 and 45. |
+| Ordinary payload, enumerated field, alignment, structural heading | V, V, PAD, no role respectively | No star for procedureCode, criticality, padding or the NAS-PDU contents. |
+
+The two length markers are a display convention proposed for this fixture. The detail rows still identify the selector and measured lengths. Resolve the precise role from approved source and encoding metadata, together with the occurrence. Do not reclassify all L rows as controls. If the mapping is missing, apply the missing-evidence rule. No inferred PER support. Additional protocol applications require their own evidence.
+
+**Separate policy.** Disclosure controls which bits and annotations are visible. A hidden hex cell uses `XX`, never an asterisk. Hidden bits use `?`. A MASK interval represents deliberately withheld input in a fixture with public boundaries. It is not a protocol field or a required feature of NAS or PFCP. With fully authorized evidence there are no such rows. Unavailable evidence never produces an invented masked run.
+
+**Delivery.** The five view contracts, example windows, version refusal, recovery, visibility and budget controls are specified for review. The deployment owner must approve a disclosure policy and finite limits per target. Until then unclassified facts remain hidden and unsafe request classes are refused uniformly. The [binding contract](../repository/repository-architecture.md#python-rust-binding) preserves both delivery status and the original snapshot. Keep #43 open for acceptance under #9 and #10. No renderer or installed package has been validated.
 
 <a id="format-examples"></a>
 
@@ -975,7 +995,7 @@ MASK createPdr[1] [1776,2984)
 SessionEstablishmentRequest  SEQUENCE
   0>  21  001-----  V     ..version = 1
           ---00001  V     ..flags = 0b00001
-  1>  **  ????????  MASK  ..<redacted> [1,52)
+  1>  XX  ????????  MASK  ..<redacted> [1,52)
                           ..createPdr  SEQUENCE OF
                             ..[0] CreatePDR  TLV
  52>  00  00000000  T
@@ -989,7 +1009,7 @@ SessionEstablishmentRequest  SEQUENCE
  59>  02  00000010  L           ..length = 2 octets
  60>  00  00000000  V
  61>  01  00000001  V           ..value = 1
- 62>  **  ????????  MASK      ..<redacted> [62,212)
+ 62>  XX  ????????  MASK      ..<redacted> [62,212)
 
                             ..[1] CreatePDR  TLV
 212>  00  00000000  T
@@ -1003,7 +1023,7 @@ SessionEstablishmentRequest  SEQUENCE
 219>  02  00000010  L           ..length = 2 octets
 220>  00  00000000  V
 221>  02  00000010  V           ..value = 2
-222>  **  ????????  MASK      ..<redacted> [222,373)
+222>  XX  ????????  MASK      ..<redacted> [222,373)
 ```
 
 <a id="format-ngap"></a>
@@ -1128,13 +1148,13 @@ MASK initiatingMessage.value [24,104)
 
 ```text
 NGAP  CHOICE
-  0>  00  000-----  V     ..initiatingMessage  SEQUENCE
+  0>  00  000-----  *     ..initiatingMessage  SEQUENCE
           ---00000  PAD
   1>  0F  00001111  V       ..procedureCode = 15
   2>  40  01------  V       ..criticality = 1 "ignore"
           --000000  PAD
                             ..value  OPEN
-  3>  **  ????????  MASK      ..<redacted> [3,13)
+  3>  XX  ????????  MASK      ..<redacted> [3,13)
                               ..initialUEMessage  SEQUENCE
                                 ..protocolIEs  SEQUENCE OF
                                   ..[0] IE  SEQUENCE
@@ -1143,8 +1163,8 @@ NGAP  CHOICE
  15>  00  00------  V               ..criticality = 0 "reject"
           --000000  PAD
                                     ..value  OPEN
- 16>  2E  00101110  L                 ..length = 46 octets
+ 16>  2E  00101110  *                 ..length = 46 octets
                                       ..NAS_PDU  OCTETS
- 17>  2D  00101101  L                   ..length = 45 octets
- 18>  **  ????????  V                   ..<redacted> [18,63)
+ 17>  2D  00101101  *                   ..length = 45 octets
+ 18>  XX  ????????  V                   ..<redacted> [18,63)
 ```

@@ -74,6 +74,19 @@ The [2,448 rows](../../../validation/nas/value-storage-v8.csv) check structural 
 
 Static fixture checks only. Runtime, installed-package and two-run proofs remain open. / 只有样例静态核对。运行时、安装包与双运行证明仍待完成。
 
+<a id="binding-cases"></a>
+## Python and Rust · Python 与 Rust · #13 / #43 / #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Binding](../../../design/repository/repository-architecture.md#python-rust-binding) · [绑定](../../../design/repository/repository-architecture.zh-CN.md#python-rust-binding) · [Plan](../formal-verification.md#binding-proof) · [方案](../formal-verification.zh-CN.md#binding-proof) · [NAS](../../../validation/nas/nas-schema-mapping.md#binding-cases) · [案例](../../../validation/nas/nas-schema-mapping.zh-CN.md#binding-cases)
+
+| Existing obligations / 既有义务 | Required evidence / 所需证据 |
+|---|---|
+| A4-COMMON-007 · A5-COMMON-001 · A5-COMMON-004 · A8-COMMON-001 | Manifest, class and entry agree. Vary presence, selection and H. Reject incompatible bindings. / 清单、类与入口相符。变化存在、选支与 H。拒绝不相容绑定。 |
+| A7-COMMON-004 · A7-COMMON-009 · A8-COMMON-002 | Interleave generations and calls across detach. Keep old children valid without mutable sharing. / 跨脱离区间交错版本与调用。旧子项仍有效，无可变共享。 |
+| A7-COMMON-005 · A7-COMMON-010 · A7-COMMON-011 · A8-COMMON-002 | Compare failure prefixes, reservations, backing overlap, copy and release traces by target. / 按目标对照失败前缀、预留、后备重叠、复制与释放轨迹。 |
+| A8-COMMON-003 · A8-COMMON-005 · A8-COMMON-004 | Installed type identity and requests, SKILL Python declaration target, separate optional Schema location. Record each verdict independently. / 安装后的类型身份与请求、SKILL Python 声明落点及可选 Schema 原文位置分别裁决。 |
+| A7-COMMON-005 · A8-COMMON-002 · A8-COMMON-005 | Hold wire roles fixed while checking display markers, protection and status independently. / 固定线缆角色，独立检查展示标记、保护与状态。 |
+
 <a id="public-api-cases"></a>
 ## Public API · 公共接口 · #9 / #43 / #44
 

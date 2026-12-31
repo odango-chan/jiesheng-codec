@@ -7,7 +7,7 @@
 **状态：** 设计基线，待评审  
 **日期：** 2026-12-31
 
-[一次调用](#runtime-flow) · [值模型](#value-model) · [物理表示](#value-storage) · [有序块与借用](#rank-layout) · [私有构造](#builder) · [字节所有权](#payload) · [格式化输出与三种协议示例](#formatted-output) · [展示事件表](#detail-layout) · [生命期与预算](#lifetime) · [冻结前评审](#freeze-review) · [公共接口](#public-api) · [格式合同](#format-contract) · [分层转储 2.0](#dump-layout) · [完整示例](#format-examples)
+[一次调用](#runtime-flow) · [值模型](#value-model) · [物理表示](#value-storage) · [有序块与借用](#rank-layout) · [私有构造](#builder) · [字节所有权](#payload) · [格式化输出与三种协议示例](#formatted-output) · [展示事件表](#detail-layout) · [生命期与预算](#lifetime) · [冻结前评审](#freeze-review) · [公共接口](#public-api) · [格式合同](#format-contract) · [分层转储 2.0](#dump-layout) · [标记裁决](#format-decision) · [完整示例](#format-examples)
 
 ## 1. 角色与生命周期
 
@@ -238,7 +238,7 @@ Runtime 设计必须对照 `examples/` 下固定的本地 NAS 和 NEWNAS Schema 
 <a id="runtime-flow"></a>
 ## 15. 一次调用结束后还留下什么？
 
-**提案 · #9 / #43 · 2026-12-31。** 基于 dev `43dc15b1` 的[逻辑组件](architecture.zh-CN.md#output-boundary)，细化所有权与观察方式。结果仍由[语义合同](../schema/semantic-contracts.zh-CN.md#effective-occurrence)裁决。#9 收口前须核对 #7 和 #8。#10 独立评审和 Owner 验收尚未完成。
+**提案 · #9 / #43 · 2026-12-31。** 基于 dev `43dc15b1` 的[逻辑组件](architecture.zh-CN.md#output-boundary)，细化所有权与观察方式。结果仍由[语义合同](../schema/semantic-contracts.zh-CN.md#effective-occurrence)裁决。沿用 #7 已验收范围。#9 收口须结合 #8 结论与 Language V1 冻结合同。#10 独立评审和 Owner 验收尚未完成。
 
 假设两个列表元素内容相同，共用一份编译后的正文。接收方保留第一项，按规则忽略第二项。两项各自占用了哪些字节？计划节点无法区分这两次出现，生成对象里可能只剩一项。为此区分以下生命周期。
 
@@ -608,7 +608,7 @@ b 为跳过位图前缀后的第一个数据字，m 为存在向量，最低位�
 
 **限额。** 省略限额时使用按操作和修订公布的有限默认值。负值、未知维度或超出配置上限的请求在边界拒绝。零是实际限额。Decode 分开核心、输入暂存与可选采集额度。导出与渲染另设限额。禁止挪用核心保护预留。合法但很小的核心限额进入[有序预扣](../schema/semantic-contracts.zh-CN.md#charge-contract)。保留实际不足的维度与阶段。核心之前的容量拒绝不能伪造为核心扣费。
 
-**缓冲区。** 建议至少支持不可变 `bytes`。连续一维无符号八位组 `memoryview` 或 `bytearray` 在解析前先做有界稳定复制，除非已证明所有者不可变且生命期充分。其他布局直接拒绝，不自动摊平。只读视图也可能有可变后备。无法保证独占访问或一致快照时拒绝不稳定来源。不得依赖再次读取可变 PB 字段。原生执行期间不回调 Python。具体 GIL 策略及实测复制上限留给 #13。
+**缓冲区。** 采用[绑定提案](../repository/repository-architecture.zh-CN.md#python-rust-binding)。调用期间固定确切的不可变字节。脱离解释器前对获准的可变缓冲区和视图取快照。PB 仅导入一次。每个留存所有者均须在预算内。
 
 **释放。** 各次调用独立持有计划版本。并发调用不共享可变调用、采集或渲染状态。释放 Codec 只解除其引用。换版后，存活的调用、快照或依赖值仍持有所需所有者。末个引用释放对应留存。独立 PB、文档和字节在快照释放后仍有效。没有隐式最近结果，不要求手动关闭，也不承诺垃圾立即回收。按第 23 节核算留存所有者。消费式视图或 PB 与文档联合交付须另立显式合同。
 
@@ -622,7 +622,7 @@ b 为跳过位图前缀后的第一个数据字，m 为存在向量，最低位�
 | 核心成功后的 `BindingError` | 公共结果构造失败 | 丢弃未发布对象，释放私有所有者，报告交付失败。不归咎于报文，不重试核心。 |
 | `ViewError` | 视图或版本无效、证据不一致或渲染故障 | 不交付文档。正常缺证据及视图额度耗尽不抛此异常。 |
 
-已发布快照不因后续投影失败而失效。进入可变操作前保障失败路径。不承诺宿主终止或解释器已无法交付异常时仍可恢复。验收前 #13 须明确支持的后端版本、类型存根、同步策略和目标限额。#43 须确认披露规则及文档兼容性。按[验证方案](../../verification/formal/formal-verification.zh-CN.md#public-api-proof)核对。
+已发布快照不因后续投影失败而失效。进入可变操作前保障失败路径。不承诺宿主终止或解释器已无法交付异常时仍可恢复。#13 仍需固定后端、目标限额与安装证据。按[格式裁决](#format-decision)确认部署策略。按[验证方案](../../verification/formal/formal-verification.zh-CN.md#public-api-proof)核对。
 
 <a id="format-contract"></a>
 
@@ -697,7 +697,9 @@ EVENT $ item @0 ignored faultBit=84 evidenceEnd=88 resumeBit=96
 
 **中断与恢复层次。** 不连续片段保持线序。按出现身份的最长公共前缀退栈，重新展开所需可见祖先。再次打开的结构头加 `[continued]`，不增加核心出现次数或费用。物理序号与逻辑下标分离。两者不同时，若获准则在下标后标实际物理序号。例如 `[1] @2` 表示第二个保留项来自第三次物理出现。跳过项不虚构逻辑下标。按第 26.2 节将获准事件关联到真实父项与使用点。若必要区别须保密，合并保护范围或拒绝视图，不能把保留子项改挂到其他父项。
 
-**连续遮蔽。** 对所有者与披露决定相同的连续全隐字节，取最大对齐区间，显示偏移 a、`**`、`????????` 和 `<redacted> [a,b)`，单位为字节。隐藏值标 V，不透明间隙在最近获准父项下标 MASK。不得跨越公开边界。JSON 的独立 MASK 行含 `path`、`form` 与一个 MASK 片段，无序号。详情树按位列为 `MASK path [start,end)`。若范围保密，隐藏偏移、区间长度和可反推范围的后续位置。未规定安全投影时拒绝带坐标的视图。
+仅转储角色列使用 `*`。[展示映射](#format-decision)保持详情 JSON 与详情树中的 V、L 证据不变。选择符号前先隐藏受保护的角色。
+
+**连续遮蔽。** 对所有者与披露决定相同的连续全隐字节，取最大对齐区间，显示偏移 a、`XX`、`????????` 和 `<redacted> [a,b)`，单位为字节。隐藏值标 V，不透明间隙在最近获准父项下标 MASK。不得跨越公开边界。JSON 的独立 MASK 行含 `path`、`form` 与一个 MASK 片段，无序号。详情树按位列为 `MASK path [start,end)`。若范围保密，隐藏偏移、区间长度和可反推范围的后续位置。未规定安全投影时拒绝带坐标的视图。
 
 **读者要做的判断。** 旧版摘录把两处长度附在以下路径后，要先查前文对 `@ie0` 的定义。
 
@@ -723,7 +725,7 @@ EVENT $ item @0 ignored faultBit=84 evidenceEnd=88 resumeBit=96
 以第 27.1 节的字节 3 为例，隐藏低半字节时，同时隐藏 `tsc`、标识符、组合数值标签和整个十六进制单元。若分界本身可公开，允许以下三条位行及一个结构头。否则把隐藏的半字节合为一个遮蔽区。解释文字、事件文本、汇总载荷和缓存文档均执行同一规则。复用缓存须匹配快照、视图、版本与实际权限，重新核对限额。
 
 ```text
-  3>  **  0000----  V     ..spare_half_octet_2 = 0
+  3>  XX  0000----  V     ..spare_half_octet_2 = 0
                           ..ng_ksi  SEQUENCE
           ----?---  V       ..tsc = <redacted>
           -----???  V       ..nas_key_set_identifier = <redacted>
@@ -745,6 +747,24 @@ EVENT $ item @0 ignored faultBit=84 evidenceEnd=88 resumeBit=96
 | 安全修正、策略收窄或旧版停用 | 不能为兼容恢复不安全披露。应用当前限制或拒绝。Schema 或语言环境变化本身不选择其他格式。 |
 
 [验证及定稿条件](../../verification/formal/formal-verification.zh-CN.md#format-proof) · [NAS 核对](../../validation/nas/nas-schema-mapping.zh-CN.md#format-cases)
+
+<a id="format-decision"></a>
+
+#### #43 评审结论 · 角色标记与披露
+
+**可交独立设计评审。** 保留第 26.5 节五种视图及其版本候选。本文在发布前修订 2.0 草案。所给 NGAP 转储中的单个 `*` 用于标识结构控制位，没有隐私含义。按已提交的编码角色选择标记，不按协议名分支，也不从位模式猜测。
+
+| 证据 | 转储角色 | 核对 |
+|---|---|---|
+| 显式线缆 T、L、V，含嵌套 TLV、LV 与直接 V 位域 | T、L 或 V | NAS、PFCP 示例不加星号。共享半字节仍是 V。 |
+| 不属于 T/L/V 外框的紧凑编码控制信息，如 CHOICE 索引或紧凑长度决定量 | `*` | NGAP 样例的 [0,3) 选择位、[128,136) 与 [136,144) 两处长度决定量标为控制。保留 46 和 45 两个读数。 |
+| 普通载荷、枚举字段、对齐、结构标题 | 依次为 V、V、PAD、无角色 | procedureCode、criticality、对齐位和 NAS-PDU 内容均不加星号。 |
+
+两处长度标星是本样例的展示约定提案。详情行仍保留选择与长度的语义。以获准的源定义、编码元数据及出现实例共同确定具体角色。不能把所有 L 行都改成控制位。映射缺失按缺证据处理。不据此推断已支持 PER。其他应用另需证据。
+
+**独立策略。** 披露规则只决定能看到哪些位和注解。被遮蔽的十六进制单元写 `XX`，不用星号。隐藏位写 `?`。MASK 区间仅表示样例中范围可公开、内容特意未展示的部分，不是协议字段，也不是 NAS 或 PFCP 的必备行。证据齐备且允许完整展示时没有这类行。未采集的证据不能虚构成遮蔽区间。
+
+**交付。** 五视图合同、示例窗口、版本拒绝、恢复、可见性及预算对照已具备评审规格。部署责任方须按目标确认披露策略与有限上限。在此之前，未分类事实默认隐藏，无法安全交付的请求类别统一拒绝。[绑定合同](../repository/repository-architecture.zh-CN.md#python-rust-binding)同时保持交付状态和原快照。#43 留待 #9、#10 验收。尚未验证渲染器和安装包。
 
 <a id="format-examples"></a>
 
@@ -990,7 +1010,7 @@ MASK createPdr[1] [1776,2984)
 SessionEstablishmentRequest  SEQUENCE
   0>  21  001-----  V     ..version = 1
           ---00001  V     ..flags = 0b00001
-  1>  **  ????????  MASK  ..<redacted> [1,52)
+  1>  XX  ????????  MASK  ..<redacted> [1,52)
                           ..createPdr  SEQUENCE OF
                             ..[0] CreatePDR  TLV
  52>  00  00000000  T
@@ -1004,7 +1024,7 @@ SessionEstablishmentRequest  SEQUENCE
  59>  02  00000010  L           ..length = 2 octets
  60>  00  00000000  V
  61>  01  00000001  V           ..value = 1
- 62>  **  ????????  MASK      ..<redacted> [62,212)
+ 62>  XX  ????????  MASK      ..<redacted> [62,212)
 
                             ..[1] CreatePDR  TLV
 212>  00  00000000  T
@@ -1018,7 +1038,7 @@ SessionEstablishmentRequest  SEQUENCE
 219>  02  00000010  L           ..length = 2 octets
 220>  00  00000000  V
 221>  02  00000010  V           ..value = 2
-222>  **  ????????  MASK      ..<redacted> [222,373)
+222>  XX  ????????  MASK      ..<redacted> [222,373)
 ```
 
 <a id="format-ngap"></a>
@@ -1143,13 +1163,13 @@ MASK initiatingMessage.value [24,104)
 
 ```text
 NGAP  CHOICE
-  0>  00  000-----  V     ..initiatingMessage  SEQUENCE
+  0>  00  000-----  *     ..initiatingMessage  SEQUENCE
           ---00000  PAD
   1>  0F  00001111  V       ..procedureCode = 15
   2>  40  01------  V       ..criticality = 1 "ignore"
           --000000  PAD
                             ..value  OPEN
-  3>  **  ????????  MASK      ..<redacted> [3,13)
+  3>  XX  ????????  MASK      ..<redacted> [3,13)
                               ..initialUEMessage  SEQUENCE
                                 ..protocolIEs  SEQUENCE OF
                                   ..[0] IE  SEQUENCE
@@ -1158,8 +1178,8 @@ NGAP  CHOICE
  15>  00  00------  V               ..criticality = 0 "reject"
           --000000  PAD
                                     ..value  OPEN
- 16>  2E  00101110  L                 ..length = 46 octets
+ 16>  2E  00101110  *                 ..length = 46 octets
                                       ..NAS_PDU  OCTETS
- 17>  2D  00101101  L                   ..length = 45 octets
- 18>  **  ????????  V                   ..<redacted> [18,63)
+ 17>  2D  00101101  *                   ..length = 45 octets
+ 18>  XX  ????????  V                   ..<redacted> [18,63)
 ```

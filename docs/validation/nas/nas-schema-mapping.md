@@ -927,11 +927,26 @@ Use the [complete NAS fixture](../../design/generic-codec/rust-runtime.md#format
 |---|---|
 | Change the hidden low nibble between two admitted values. Keep the split visible. | Identical public rows under [§26.4](../../design/generic-codec/rust-runtime.md#format-contract), no raw cell or numeric alias. Hide the split too and require a single concealed group. |
 | Delete the last octet of the mandatory ABBA value. | With adequate core budget, truncation at bit 48. No snapshot or dump even if capture would fit. |
-| Insert the `ng_ksi` header after the high nibble, then hide the low nibble. | Keep octet 3 active. The first hex cell must be `**` before either hidden row is written. The high mask is `0000----`, followed by `----?---` and `-----???`. No copied raw number or leaked label value. |
+| Insert the `ng_ksi` header after the high nibble, then hide the low nibble. | Keep octet 3 active. The first hex cell must be `XX` before either hidden row is written. The high mask is `0000----`, followed by `----?---` and `-----???`. No copied raw number or leaked label value. |
 | Give the [hierarchical dump](../../design/generic-codec/rust-runtime.md#dump-nas) 591, 592 and 593 output bytes after complete capture. | Only 591 is limited. At 592 and 593 return the exact same 592-byte body. The flat draft's 404 bytes cannot be used for this decision. |
 | Reuse the [bounded QoS recovery](../../design/generic-codec/rust-runtime.md#formatted-output) under its own scope. | Keep first fault 84, evidence end 88 and resume 96 distinct. No rolled-back child or invented value in the gap. Never attach the event to AuthenticationRequest. |
 
 These cases use [the existing obligations](../../verification/formal/formal-verification.md#format-proof). The fixture fixes a display projection, not the complete NAS acceptance domain.
+
+<a id="binding-cases"></a>
+
+### 6.12 SKILL Python with the NAS Schema · #13 / #44
+
+Apply the [binding review](../../design/repository/repository-architecture.md#python-rust-binding) to the existing single-root example. Record [evidence](../../verification/formal/formal-verification.md#binding-proof) by revision. These are expected results, pending installed and host tests.
+
+| Action | Expected observation |
+|---|---|
+| Associate the generated NAS modules with a SKILL Python workspace. Select `nas_5gmm_pb2.AuthenticationRequest`. | Resolve the class in the active environment. Both direct construction and `decoded.to_pb(AuthenticationRequest)` expose `abba.value` and `ng_ksi.nas_key_set_identifier`. Jump from the latter field to its declaring Python symbol. Reject `abba.vlaue` statically. |
+| Substitute a stale stub, then a same-name incompatible generated class. | The first can misdirect navigation even if decoding succeeds. The second must fail binding even if completion looks correct. Check the exact field number and imported type. |
+| Read an absent `authentication_parameter_rand` child. Compare explicit presence before and after merely reading it. | A default accessor does not establish presence. Check selected empty and omitted alternatives separately from NAS legality. Reuse the 638 simulated pairs in §6.2 and the 36 → 34 projection in §6.10. |
+| Reuse the 16 assertion cells in §6.10, the ABBA edit and a retained child after releasing Codec. | Detect 9 changed decisions if H is erased and 3 if only explicit zero disappears. The old dump still reads length 2 after editing one export to length 3. Check the surviving owner and release after the last child. |
+
+The U1 comparisons (14,017 Decode and 1,957 Encode) and historical Pyright / Buf evidence cover their own artifacts. They cannot establish current SKILL Studio behavior, GIL safety or wheel conformance.
 
 ## 7. Completion criteria
 

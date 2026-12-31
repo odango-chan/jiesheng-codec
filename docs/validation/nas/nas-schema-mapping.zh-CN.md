@@ -930,11 +930,26 @@ Schema First 要求先从协议确定线上语义，再检查现有描述。错�
 |---|---|
 | 在两个准入值间改变隐藏低半字节，分界公开。 | [第 26.4 节](../../design/generic-codec/rust-runtime.zh-CN.md#format-contract)公开行相同，无原始十六进制单元及数字别名。分界也隐藏时只能显示一个遮蔽组。 |
 | 删去必选 ABBA 值的末字节。 | 核心预算充分时在位 48 截断。即使采集额度充足也无快照及转储。 |
-| 高半字节后插入 `ng_ksi` 头并隐藏低半字节。 | 当前仍为字节 3。写出两个隐藏行之前，首行十六进制已是 `**`。高位掩码 `0000----` 后接 `----?---`、`-----???`。无重复原码或标签数值泄露。 |
+| 高半字节后插入 `ng_ksi` 头并隐藏低半字节。 | 当前仍为字节 3。写出两个隐藏行之前，首行十六进制已是 `XX`。高位掩码 `0000----` 后接 `----?---`、`-----???`。无重复原码或标签数值泄露。 |
 | 完整采集后给[分层转储](../../design/generic-codec/rust-runtime.zh-CN.md#dump-nas)分别分配 591、592、593 个输出字节。 | 仅 591 报受限。592、593 均交付同一份 592 字节正文。不得沿用平铺草案的 404 字节裁决。 |
 | 在自身范围内复用[有界 QoS 恢复](../../design/generic-codec/rust-runtime.zh-CN.md#formatted-output)。 | 分开首错 84、证据终点 88 和恢复点 96。间隙无回退子项或虚构值。不能将事件挂到 AuthenticationRequest。 |
 
 沿用[已有义务](../../verification/formal/formal-verification.zh-CN.md#format-proof)。样例只固定展示投影，不确定完整 NAS 准入域。
+
+<a id="binding-cases"></a>
+
+### 6.12 SKILL Python 使用 NAS Schema · #13 / #44
+
+将[绑定评审](../../design/repository/repository-architecture.zh-CN.md#python-rust-binding)用于已有单根示例。按修订记录[验证证据](../../verification/formal/formal-verification.zh-CN.md#binding-proof)。下列为预期结果，待安装包和宿主实测。
+
+| 操作 | 预期观察 |
+|---|---|
+| 在 SKILL Python 工作区关联 NAS 生成模块，选用 `nas_5gmm_pb2.AuthenticationRequest`。 | 在当前环境解析该类。直接构造和 `decoded.to_pb(AuthenticationRequest)` 均可补全 `abba.value` 与 `ng_ksi.nas_key_set_identifier`。从后者的字段跳到声明该字段的 Python 符号。静态诊断 `abba.vlaue`。 |
+| 先换入过期存根，再换入同名不相容生成类。 | 前者可能在解码成功时跳错位置。后者即使补全正确也须绑定失败。核对确切字段号与导入类型。 |
+| 读取缺席的 `authentication_parameter_rand` 子对象。比较仅读取前后的显式存在性。 | 默认取值器不能证明存在。已选空值与省略的区别须与 NAS 合法性分开检查。沿用第 6.2 节的 638 对模拟及第 6.10 节的 36 → 34 投影。 |
+| 复用第 6.10 节的 16 格断言、ABBA 编辑和释放 Codec 后的留存子项。 | 抹除 H 时检出 9 格差异，仅丢显式零时检出 3 格。一个导出改为长度 3 后旧转储仍显示长度 2。检查留存所有者和末个子项释放后的回收。 |
+
+U1 的 14,017 次 Decode、1,957 次 Encode 比较和以往 Pyright / Buf 证据仅覆盖当时工件。当前 SKILL Studio 行为、GIL 安全性与 Wheel 符合性仍须单独验证。
 
 ## 7. 完成标准
 
