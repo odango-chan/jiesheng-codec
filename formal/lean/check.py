@@ -6,8 +6,11 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery"]
-REQUIRED = {"Recovery.no_permission", "Recovery.denial", "Recovery.skipped_frame",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings"]
+REQUIRED = {"Spellings.explicit_witness", "Spellings.spelling_exact", "Spellings.duplicate_width",
+            "Exhaustion.exact_end", "Exhaustion.no_retry", "Exhaustion.decrease",
+            "Forward.delivered", "Forward.singleton", "Forward.refused", "Forward.controls",
+            "Recovery.no_permission", "Recovery.denial", "Recovery.skipped_frame",
             "ByteSpan.preserved", "ByteSpan.transmitted", "ByteSpan.controls",
             "Inverse.chosen_exact", "Inverse.frozen", "Inverse.index_exact", "Inverse.unit_requires_key", "Inverse.send_key", "Inverse.inverse_controls",
             "Decision.hit", "Decision.unique", "Decision.unordered", "Decision.paid", "Decision.denied", "Decision.decided", "Decision.control",
