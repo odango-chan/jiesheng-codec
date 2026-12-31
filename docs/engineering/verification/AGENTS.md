@@ -35,6 +35,6 @@ Compose only matching domains, assumptions, observations and evidence. Retain T0
 - Separate generic constructor/composition theorems from per-Profile conformance obligations.
 - Do not derive protocol truth from Go/Rust implementation behavior or test fixtures.
 - Distinguish proposed proof obligations, mechanized proofs, reviewed proofs, and test evidence.
-- Follow the [layer-specific start rules](formal-verification.md#proof-start). #55 authorizes six Language V1 obligations. Record partial results in the single ledger and audit every named Lean proof. Engineering acceptance does not require completion.
+- Follow the [layer-specific start rules](formal-verification.md#proof-start). #55 authorizes all 22 A2 and A3 obligations, starting with six. Record partial results in the single ledger and audit every named Lean proof. Engineering acceptance does not require completion.
 - Do not begin implementation or claim proof completion without explicit evidence and authorization.
 - Use English Markdown for engineering and retain historical evidence in its original language. Use paired LaTeX for publication. Agent instructions remain English-only.

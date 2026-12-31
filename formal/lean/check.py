@@ -6,8 +6,11 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames"]
-REQUIRED = {"PlacementProof.segment_has_unique_owner",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout"]
+REQUIRED = {"PlacementProof.check_contiguous_unique_owner",
+            "PlacementProof.check_contiguous_rejects_gap",
+            "Wire.shared_octet_controls", "Frames.frame_controls", "Declarations.explicit_defaults",
+            "PlacementProof.segment_has_unique_owner",
             "Declarations.interpretation_unique", "Declarations.path_unique",
             "Declarations.path_complete", "Wire.read_written", "Frames.walk_exact",
             "Wire.emit_exact", "Wire.take_exact", "Wire.octet_owner", "Wire.outside_frame",
@@ -15,7 +18,54 @@ REQUIRED = {"PlacementProof.segment_has_unique_owner",
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
 
+def check_environment(temp, env, names):
+    """Enumerate compiled declarations, including generated and private proofs."""
+    driver = Path(temp) / "Inventory.lean"
+    modules = ", ".join("`" + module for module in MODULES)
+    driver.write_text("import Lean\n" + "".join(f"import {m}\n" for m in MODULES)
+                      + """
+open Lean
+run_cmd do
+  let env ← getEnv
+  for mod in [MODULE_NAMES] do
+    let some idx := env.getModuleIdx? mod | throwError "missing module {mod}"
+    for decl in env.header.moduleData[idx.toNat]!.constants do
+      match decl with
+      | .axiomInfo a => throwError "local axiom {a.name}"
+      | .thmInfo t =>
+        let deps ← collectAxioms t.name
+        for dep in deps do
+          unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
+            throwError "forbidden dependency {dep} of {t.name}"
+        IO.println s!"checked {mod} {t.name} {deps}"
+      | _ => pure ()
+""".replace("MODULE_NAMES", modules), encoding="utf-8")
+    result = subprocess.run(["lean", "-DwarningAsError=true", driver.name], cwd=temp,
+                            env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    print(result.stdout, flush=True)
+    result.check_returncode()
+    checked = {row.split()[2] for row in result.stdout.splitlines() if row.startswith("checked ")}
+    missing = set(names) - checked
+    if missing:
+        raise SystemExit(f"Missing compiled proofs: {sorted(missing)}")
+    print(f"PASS {len(checked)} compiled theorem names including generated proofs")
+
+
+def check_ledger():
+    ledger = ROOT.parents[1] / "docs/engineering/verification/traceability/TRACEABILITY.md"
+    source = ledger.read_text(encoding="utf-8")
+    for module in MODULES:
+        if f"(../../../../formal/lean/{module}.lean)" not in source:
+            raise SystemExit("Missing evidence link for " + module)
+    rows = re.findall(r"^\| (A[23]-COMMON-\d+) \|", source, re.M)
+    expected = {f"A{layer}-COMMON-{i:03}" for layer, total in [(2, 4), (3, 18)]
+                for i in range(1, total + 1)}
+    if len(rows) != len(expected) or set(rows) != expected:
+        raise SystemExit("Missing or duplicate A2/A3 claim")
+
+
 def check():
+    check_ledger()
     version = (ROOT / "lean-toolchain").read_text().strip().split(":v")[-1]
     info = subprocess.check_output(["lean", "--version"], text=True)
     print(info, flush=True)
@@ -30,7 +80,7 @@ def check():
             path = ROOT / (module + ".lean")
             source = path.read_text(encoding="utf-8")
             source = re.sub(r"/-.*?-/", "", source, flags=re.S)
-            if re.search(r"\b(sorry|admit|axiom|unsafe|native_decide|opaque|lemma)\b", source):
+            if re.search(r"\b(sorry|sorryAx|admit|axiom|unsafe|native_decide|opaque|lemma)\b", source):
                 raise SystemExit("Forbidden declaration or proof shortcut in " + module)
             ns, = re.findall(r"^namespace (\w+)$", source, re.M)
             found = re.findall(r"^theorem (\w+)\b", source, re.M)
@@ -41,6 +91,7 @@ def check():
                            cwd=ROOT, env=env, check=True)
         if REQUIRED - set(names) or len(set(names)) != len(names):
             raise SystemExit("Missing required or duplicate theorem")
+        check_environment(temp, env, names)
         audit = Path(temp) / "Audit.lean"
         audit.write_text("".join(f"import {m}\n" for m in MODULES)
                          + "".join(f"#print axioms {name}\n" for name in names), encoding="utf-8")

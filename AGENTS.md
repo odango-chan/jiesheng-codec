@@ -17,7 +17,7 @@ This is the top-level instruction entry point for Jiesheng Codec.
 
 The project is in design/reconciliation only. Do not start or expand Rust production implementation until the complete generic design is reconciled, independently reviewed, and explicitly accepted by the Owner. A completed chapter, constructor, example, or vertical slice is not authorization.
 
-[Owner decision #55](https://github.com/odango-chan/jiesheng-codec/issues/55) starts formal Lean 4 work for six A2/A3 obligations at the #10 A freeze. Follow the [scope and start rules](docs/engineering/verification/formal-verification.md#proof-start). Keep proofs under `formal/lean/`. Lean completion is optional for engineering acceptance. The Rust gate stays closed.
+[Owner decision #55](https://github.com/odango-chan/jiesheng-codec/issues/55) authorizes Lean 4 work for all 22 A2/A3 obligations, starting with six, at the #10 A freeze. Follow the [scope and start rules](docs/engineering/verification/formal-verification.md#proof-start). Keep proofs under `formal/lean/`. Lean completion is optional for engineering acceptance. The Rust gate stays closed.
 
 ## Design convergence and assurance
 
