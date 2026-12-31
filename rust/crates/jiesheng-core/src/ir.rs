@@ -1,0 +1,57 @@
+//! Checked, protocol-neutral IR for the first explainable plan slice.
+//!
+//! Only C1 primitives and C2 sequences are representable here. Unsupported
+//! source constructs are rejected during lowering instead of being encoded as
+//! placeholders.
+
+use crate::value::FieldId;
+use crate::wire::{BitOrder, ByteOrder};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PrimitiveType {
+    Unsigned,
+    Signed,
+    Boolean,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PrimitiveSpec {
+    pub field: FieldId,
+    pub name: String,
+    pub width: u64,
+    pub primitive: PrimitiveType,
+    pub byte_order: ByteOrder,
+    pub bit_order: BitOrder,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SequenceTail {
+    Exact,
+}
+
+/// Exit checks are not yet lowered. The type is closed and has no admitted
+/// values, so a successful plan cannot silently omit a required check.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ExitCheck {}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum CheckedNode {
+    Primitive(PrimitiveSpec),
+    Sequence {
+        children: Vec<CheckedNode>,
+        tail: SequenceTail,
+        checks: Vec<ExitCheck>,
+    },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CheckedMessage {
+    pub message: crate::value::MessageId,
+    pub full_name: String,
+    pub node: CheckedNode,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CheckedIr {
+    pub root: CheckedMessage,
+}

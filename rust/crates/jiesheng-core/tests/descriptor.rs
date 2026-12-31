@@ -11,6 +11,8 @@ use jiesheng_core::descriptor::{
     FileDescriptor, Label, MessageDescriptor, PresenceKind, Syntax, read_descriptor,
 };
 use jiesheng_core::error::{Code, Phase};
+use jiesheng_core::ir::{PrimitiveType, SequenceTail};
+use jiesheng_core::plan::{PlanNode, PlanStore};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -1284,4 +1286,132 @@ fn source_contract_budget_denial_is_atomic_and_fails_generation_replace() {
         Code::ResourceExhausted
     );
     assert_eq!(generation.current().unwrap().messages.len(), before);
+}
+
+fn compile_authoring(source: &str) -> Vec<u8> {
+    let dir = temp_dir("authoring");
+    let src = dir.join("src");
+    fs::create_dir_all(&src).unwrap();
+    fs::write(src.join("pair.proto"), source).unwrap();
+    let output = dir.join("pair.pb");
+    run_protoc(
+        &[src, repo_root().join("examples/NAS")],
+        &["pair.proto".to_string()],
+        &output,
+    );
+    let bytes = fs::read(&output).unwrap();
+    let _ = fs::remove_dir_all(&dir);
+    bytes
+}
+
+fn pair_source() -> &'static str {
+    r#"edition = "2023";
+package p;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".p.Pair" };
+message Pair {
+  option (codec.SEQUENCE) = true;
+  uint32 a = 1 [(codec.BITS) = 3];
+  uint32 b = 2 [(codec.BITS) = 5];
+}
+"#
+}
+
+#[test]
+fn minimal_authoring_load_builds_c1_c2_plan_and_generations() {
+    let bytes = compile_authoring(pair_source());
+    let mut store = PlanStore::default();
+    let plan = store
+        .load(
+            "pair.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    assert_eq!(plan.generation, 0);
+    assert_eq!(plan.identity.version, "RC1");
+    assert_eq!(plan.identity.root, ".p.Pair");
+    assert_eq!(plan.entry.full_name, "p.Pair");
+    assert_eq!(plan.nodes.len(), 3);
+    let root = plan.root;
+    let children = match &plan.nodes[root.0 as usize] {
+        PlanNode::Sequence { children, tail } => {
+            assert_eq!(*tail, SequenceTail::Exact);
+            children.clone()
+        }
+        other => panic!("expected sequence, got {other:?}"),
+    };
+    assert_eq!(children.len(), 2);
+    let first = match &plan.nodes[children[0].0 as usize] {
+        PlanNode::Primitive(spec) => spec.clone(),
+        other => panic!("expected primitive, got {other:?}"),
+    };
+    let second = match &plan.nodes[children[1].0 as usize] {
+        PlanNode::Primitive(spec) => spec.clone(),
+        other => panic!("expected primitive, got {other:?}"),
+    };
+    assert_eq!(first.width, 3);
+    assert_eq!(second.width, 5);
+    assert_eq!(first.primitive, PrimitiveType::Unsigned);
+    assert_eq!(first.name, "p.Pair.a");
+    assert_eq!(second.name, "p.Pair.b");
+    assert_eq!(
+        plan.contract.budget.live().get(Dimension::PeakLiveBytes),
+        4_096 + bytes.len() as u64
+    );
+    assert!(
+        plan.contract
+            .budget
+            .high_water()
+            .get(Dimension::PeakLiveBytes)
+            > 4_096 + bytes.len() as u64
+    );
+
+    let old = plan.clone();
+    let new = store
+        .load(
+            "pair.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    assert_eq!(new.generation, 1);
+    assert_eq!(old.generation, 0);
+    assert!(!std::sync::Arc::ptr_eq(&old, &new));
+    assert_eq!(store.current().unwrap().generation, 1);
+
+    let failed_bytes = compile_authoring(
+        r#"edition = "2023";
+package p;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".p.Pair" };
+message Pair {
+  option (codec.SEQUENCE) = true;
+  uint32 a = 1;
+}
+"#,
+    );
+    let current = store.current().unwrap().clone();
+    let error = store
+        .load(
+            "unsupported.pb",
+            &failed_bytes,
+            roomy_limits(failed_bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert!(std::sync::Arc::ptr_eq(store.current().unwrap(), &current));
+    assert_eq!(store.current().unwrap().generation, 1);
+    let after = store
+        .load(
+            "pair.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    assert_eq!(after.generation, 2);
 }

@@ -1,0 +1,666 @@
+//! Baseline checked-IR to immutable ProfilePlan instantiation and generation
+//! lifecycle. Only the admitted C1/C2 authoring slice is lowered.
+//!
+//! Diagnostics stay inline on the allocation-free failure path.
+#![allow(clippy::result_large_err)]
+
+use crate::budget::{Budget, BudgetFailure, Demand, Dimension, Limits};
+use crate::contract::{ContractField, ContractMessage, SourceContract};
+use crate::descriptor::{
+    DecodedValue, DescriptorError, DescriptorLimits, FieldKind, MessageDescriptor, Origin,
+    read_descriptor,
+};
+use crate::error::{Code, Phase};
+use crate::ir::{
+    CheckedIr, CheckedMessage, CheckedNode, PrimitiveSpec, PrimitiveType, SequenceTail,
+};
+use crate::value::MessageId;
+use crate::wire::{BitOrder, ByteOrder};
+use std::sync::Arc;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub struct NodeId(pub u32);
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PlanNode {
+    Primitive(PrimitiveSpec),
+    Sequence {
+        children: Vec<NodeId>,
+        tail: SequenceTail,
+    },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PlanIdentity {
+    pub version: String,
+    pub root: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MessageEntry {
+    pub message: MessageId,
+    pub full_name: String,
+    pub node: NodeId,
+}
+
+#[derive(Clone, Debug)]
+pub struct ProfilePlan {
+    pub generation: u64,
+    pub identity: PlanIdentity,
+    pub contract: SourceContract,
+    pub nodes: Vec<PlanNode>,
+    pub entry: MessageEntry,
+    pub root: NodeId,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct PlanStore {
+    current: Option<Arc<ProfilePlan>>,
+    next_generation: u64,
+}
+
+impl PlanStore {
+    pub fn current(&self) -> Option<&Arc<ProfilePlan>> {
+        self.current.as_ref()
+    }
+
+    /// Descriptor bytes to immutable plan. The next generation is assigned
+    /// only when the complete candidate succeeds; failure leaves the current
+    /// generation and the generation counter untouched.
+    pub fn load(
+        &mut self,
+        artifact: &str,
+        bytes: &[u8],
+        resource: Limits,
+        structural: DescriptorLimits,
+    ) -> Result<Arc<ProfilePlan>, DescriptorError> {
+        let Some(next) = self.next_generation.checked_add(1) else {
+            return Err(plan_error(
+                artifact,
+                Budget::new(resource),
+                Phase::Build,
+                Code::ArithmeticOverflow,
+                "generation".to_string(),
+            ));
+        };
+        let descriptor = read_descriptor(artifact, bytes, resource, structural)?;
+        let contract = SourceContract::build(descriptor)?;
+        let plan = ProfilePlan::build(contract, self.next_generation)?;
+        let plan = Arc::new(plan);
+        self.current = Some(plan.clone());
+        self.next_generation = next;
+        Ok(plan)
+    }
+}
+
+fn plan_error(
+    artifact: &str,
+    budget: Budget,
+    phase: Phase,
+    code: Code,
+    path: String,
+) -> DescriptorError {
+    DescriptorError {
+        code,
+        origin: Origin::Source,
+        phase,
+        artifact: artifact.to_string(),
+        path,
+        byte_offset: None,
+        dimension: None,
+        budget,
+    }
+}
+
+fn budget_error(
+    artifact: &str,
+    budget: Budget,
+    phase: Phase,
+    path: String,
+    failure: BudgetFailure,
+) -> DescriptorError {
+    let (code, dimension) = match failure {
+        BudgetFailure::Exhausted(dimension) => (Code::ResourceExhausted, Some(dimension)),
+        BudgetFailure::Invariant(_) => (Code::InternalInvariantViolation, None),
+    };
+    DescriptorError {
+        code,
+        origin: Origin::Resource,
+        phase,
+        artifact: artifact.to_string(),
+        path,
+        byte_offset: None,
+        dimension,
+        budget,
+    }
+}
+
+fn charge(
+    artifact: &str,
+    budget: &mut Budget,
+    phase: Phase,
+    path: &str,
+    steps: u64,
+    bytes: u64,
+) -> Result<(), DescriptorError> {
+    let demand = Demand::ZERO
+        .add(Dimension::EvaluationSteps, steps)
+        .and_then(|demand| demand.add(Dimension::CumulativeAllocatedBytes, bytes))
+        .and_then(|demand| demand.add(Dimension::PeakLiveBytes, bytes))
+        .map_err(|_| {
+            plan_error(
+                artifact,
+                *budget,
+                phase,
+                Code::ArithmeticOverflow,
+                path.to_string(),
+            )
+        })?;
+    let reservation = budget
+        .precharge(demand)
+        .map_err(|failure| budget_error(artifact, *budget, phase, path.to_string(), failure))?;
+    budget
+        .settle(reservation, demand)
+        .map_err(|failure| budget_error(artifact, *budget, phase, path.to_string(), failure))?;
+    Ok(())
+}
+
+fn find_message<'a>(
+    contract: &'a SourceContract,
+    full_name: &str,
+) -> Option<&'a MessageDescriptor> {
+    fn walk<'a>(
+        messages: &'a [MessageDescriptor],
+        full_name: &str,
+    ) -> Option<&'a MessageDescriptor> {
+        for message in messages {
+            if message.full_name == full_name {
+                return Some(message);
+            }
+            if let Some(found) = walk(&message.nested_messages, full_name) {
+                return Some(found);
+            }
+        }
+        None
+    }
+    contract
+        .descriptor
+        .files
+        .iter()
+        .find_map(|file| walk(&file.messages, full_name))
+}
+
+fn option_suffix(extension: &str) -> &str {
+    extension.rsplit('.').next().unwrap_or(extension)
+}
+
+fn option_message_fields(
+    option: &crate::descriptor::DecodedOption,
+) -> Option<&[crate::descriptor::DecodedField]> {
+    match &option.value {
+        DecodedValue::Message { fields, .. } => Some(fields),
+        _ => None,
+    }
+}
+
+fn lower_primitive(
+    artifact: &str,
+    budget: Budget,
+    contract_field: &ContractField,
+    source: &crate::descriptor::FieldDescriptor,
+) -> Result<CheckedNode, DescriptorError> {
+    if contract_field.label != crate::descriptor::Label::Optional
+        || contract_field.proto3_optional
+        || contract_field.real_oneof.is_some()
+        || contract_field.extendee.is_some()
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    if contract_field.type_ref.is_some() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    let primitive = match contract_field.kind {
+        FieldKind::Uint32 | FieldKind::Uint64 => PrimitiveType::Unsigned,
+        FieldKind::Int32 | FieldKind::Int64 | FieldKind::Sint32 | FieldKind::Sint64 => {
+            PrimitiveType::Signed
+        }
+        FieldKind::Bool => PrimitiveType::Boolean,
+        _ => {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+    };
+    let mut width = None;
+    for option in &source.options.decoded {
+        match option_suffix(&option.extension) {
+            "BITS" => {
+                if let DecodedValue::Uint32(value) = option.value {
+                    width = Some(u64::from(value));
+                } else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.BITS", contract_field.full_name),
+                    ));
+                }
+            }
+            _ => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!(
+                        "{}.{}",
+                        contract_field.full_name,
+                        option_suffix(&option.extension)
+                    ),
+                ));
+            }
+        }
+    }
+    let width = width.ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        )
+    })?;
+    if width == 0 {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            contract_field.full_name.clone(),
+        ));
+    }
+    if width > 64 || (primitive == PrimitiveType::Boolean && width != 1) {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    Ok(CheckedNode::Primitive(PrimitiveSpec {
+        field: contract_field.id,
+        name: contract_field.full_name.clone(),
+        width,
+        primitive,
+        byte_order: ByteOrder::Big,
+        bit_order: BitOrder::MsbFirst,
+    }))
+}
+
+fn lower_sequence(
+    artifact: &str,
+    budget: Budget,
+    contract_message: &ContractMessage,
+    source: &MessageDescriptor,
+) -> Result<CheckedNode, DescriptorError> {
+    let mut ordered = false;
+    for option in &source.options.decoded {
+        if option_suffix(&option.extension) == "SEQUENCE" {
+            if option.value == DecodedValue::Bool(true) {
+                ordered = true;
+            } else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            }
+        } else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!(
+                    "{}.{}",
+                    contract_message.full_name,
+                    option_suffix(&option.extension)
+                ),
+            ));
+        }
+    }
+    if !ordered {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_message.full_name.clone(),
+        ));
+    }
+    if source.fields.len() != contract_message.fields.len() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            contract_message.full_name.clone(),
+        ));
+    }
+    let mut children = Vec::new();
+    for (contract_field, source_field) in contract_message.fields.iter().zip(&source.fields) {
+        children.push(lower_primitive(
+            artifact,
+            budget,
+            contract_field,
+            source_field,
+        )?);
+    }
+    Ok(CheckedNode::Sequence {
+        children,
+        tail: SequenceTail::Exact,
+        checks: Vec::new(),
+    })
+}
+
+impl ProfilePlan {
+    pub fn build(mut contract: SourceContract, generation: u64) -> Result<Self, DescriptorError> {
+        let artifact = contract.artifact.clone();
+        let mut profile = None;
+        let mut count = 0usize;
+        for file in &contract.descriptor.files {
+            for option in &file.options.decoded {
+                if option_suffix(&option.extension) == "PROFILE" {
+                    count += 1;
+                    profile = Some(option);
+                }
+            }
+        }
+        if count != 1 {
+            return Err(plan_error(
+                &artifact,
+                contract.budget,
+                Phase::Lower,
+                if count == 0 {
+                    Code::UnresolvableDeclaredDependency
+                } else {
+                    Code::InvalidSource
+                },
+                "profile".to_string(),
+            ));
+        }
+        let profile = profile.ok_or_else(|| {
+            plan_error(
+                &artifact,
+                contract.budget,
+                Phase::Lower,
+                Code::InternalInvariantViolation,
+                "profile".to_string(),
+            )
+        })?;
+        let fields = option_message_fields(profile).ok_or_else(|| {
+            plan_error(
+                &artifact,
+                contract.budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                "profile".to_string(),
+            )
+        })?;
+        let mut version = None;
+        let mut root = None;
+        for field in fields {
+            match field.name.as_str() {
+                "VERSION" => match &field.value {
+                    DecodedValue::String(value) => version = Some(value.clone()),
+                    _ => {
+                        return Err(plan_error(
+                            &artifact,
+                            contract.budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            "profile.VERSION".to_string(),
+                        ));
+                    }
+                },
+                "ROOT" => match &field.value {
+                    DecodedValue::String(value) => root = Some(value.clone()),
+                    _ => {
+                        return Err(plan_error(
+                            &artifact,
+                            contract.budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            "profile.ROOT".to_string(),
+                        ));
+                    }
+                },
+                other => {
+                    return Err(plan_error(
+                        &artifact,
+                        contract.budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        format!("profile.{other}"),
+                    ));
+                }
+            }
+        }
+        let version = version.ok_or_else(|| {
+            plan_error(
+                &artifact,
+                contract.budget,
+                Phase::Lower,
+                Code::UnresolvableDeclaredDependency,
+                "profile.VERSION".to_string(),
+            )
+        })?;
+        if version != "RC1" {
+            return Err(plan_error(
+                &artifact,
+                contract.budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                "profile.VERSION".to_string(),
+            ));
+        }
+        let root = root.ok_or_else(|| {
+            plan_error(
+                &artifact,
+                contract.budget,
+                Phase::Lower,
+                Code::UnresolvableDeclaredDependency,
+                "profile.ROOT".to_string(),
+            )
+        })?;
+        let normalized = root.strip_prefix('.').unwrap_or(&root);
+        let contract_message = contract.message(normalized).ok_or_else(|| {
+            plan_error(
+                &artifact,
+                contract.budget,
+                Phase::Lower,
+                Code::UnresolvedReference,
+                format!("profile.ROOT[{root}]"),
+            )
+        })?;
+        if contract.root_is_acyclic(normalized) != Some(true) {
+            return Err(plan_error(
+                &artifact,
+                contract.budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("recursive_root[{normalized}]"),
+            ));
+        }
+        let source = find_message(&contract, normalized).ok_or_else(|| {
+            plan_error(
+                &artifact,
+                contract.budget,
+                Phase::Lower,
+                Code::InternalInvariantViolation,
+                normalized.to_string(),
+            )
+        })?;
+        let node = lower_sequence(&artifact, contract.budget, contract_message, source)?;
+        let ir = CheckedIr {
+            root: CheckedMessage {
+                message: contract_message.id,
+                full_name: contract_message.full_name.clone(),
+                node,
+            },
+        };
+        let (uses, edges) = count_ir(&ir.root.node);
+        let mut budget = contract.budget;
+        let ir_steps = uses.checked_add(edges).ok_or_else(|| {
+            plan_error(
+                &artifact,
+                budget,
+                Phase::Lower,
+                Code::ArithmeticOverflow,
+                "ir".to_string(),
+            )
+        })?;
+        let ir_bytes = uses
+            .checked_mul(128)
+            .and_then(|bytes| {
+                edges
+                    .checked_mul(32)
+                    .and_then(|edge_bytes| bytes.checked_add(edge_bytes))
+            })
+            .ok_or_else(|| {
+                plan_error(
+                    &artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::ArithmeticOverflow,
+                    "ir".to_string(),
+                )
+            })?;
+        charge(
+            &artifact,
+            &mut budget,
+            Phase::Lower,
+            "ir",
+            ir_steps,
+            ir_bytes,
+        )?;
+        charge(
+            &artifact,
+            &mut budget,
+            Phase::Build,
+            "plan",
+            ir_steps,
+            ir_bytes,
+        )?;
+        charge(&artifact, &mut budget, Phase::Publish, "publish", 1, 0)?;
+        let live = Demand::ZERO
+            .add(
+                Dimension::PeakLiveBytes,
+                ir_bytes.checked_mul(2).ok_or_else(|| {
+                    plan_error(
+                        &artifact,
+                        budget,
+                        Phase::Publish,
+                        Code::ArithmeticOverflow,
+                        "publish".to_string(),
+                    )
+                })?,
+            )
+            .map_err(|_| {
+                plan_error(
+                    &artifact,
+                    budget,
+                    Phase::Publish,
+                    Code::ArithmeticOverflow,
+                    "publish".to_string(),
+                )
+            })?;
+        budget.release_live(live).map_err(|failure| {
+            budget_error(
+                &artifact,
+                budget,
+                Phase::Publish,
+                "publish".to_string(),
+                failure,
+            )
+        })?;
+        let mut nodes = Vec::new();
+        let root_id = emit_plan(&ir.root.node, &mut nodes);
+        let entry = MessageEntry {
+            message: ir.root.message,
+            full_name: ir.root.full_name,
+            node: root_id,
+        };
+        contract.budget = budget;
+        Ok(Self {
+            generation,
+            identity: PlanIdentity { version, root },
+            contract,
+            nodes,
+            entry,
+            root: root_id,
+        })
+    }
+}
+
+fn count_ir(node: &CheckedNode) -> (u64, u64) {
+    match node {
+        CheckedNode::Primitive(_) => (1, 0),
+        CheckedNode::Sequence {
+            children,
+            tail: _,
+            checks: _,
+        } => {
+            let mut uses = 0u64;
+            let mut edges = children.len() as u64;
+            for child in children {
+                let (child_uses, child_edges) = count_ir(child);
+                uses += child_uses;
+                edges += child_edges;
+            }
+            (uses, edges)
+        }
+    }
+}
+
+fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
+    match node {
+        CheckedNode::Primitive(spec) => {
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::Primitive(spec.clone()));
+            id
+        }
+        CheckedNode::Sequence { children, tail, .. } => {
+            let child_ids = children
+                .iter()
+                .map(|child| emit_plan(child, nodes))
+                .collect();
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::Sequence {
+                children: child_ids,
+                tail: *tail,
+            });
+            id
+        }
+    }
+}
