@@ -93,7 +93,8 @@ theorem inline_exact (p : Params) (arms : List Arm) (w : Nat) :
   · rintro ⟨hw,ht,ho,hk,ha,hu,hc,hlo,hhi,he⟩
     have ok : arms.all (armFits p w) = true := by
       exact List.all_eq_true.mpr fun a h => (arm_exact _ _ _).mpr (he a h)
-    simp [inlineWidth,hw,ht,ho,hk,ha,hu,hc,hlo,hhi,ok]
+    simp [inlineWidth,hw,ht,ho,hk,ha,hu,hc,hlo,hhi]
+    exact List.all_eq_true.mp ok
 
 def constantFits (w : Nat) : Tree → Bool
   | .node [(3,.atom (.unsigned v))] => decide (v < 2^w)

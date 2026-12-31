@@ -117,4 +117,65 @@ theorem failed (lim : Vector) (site : Site) (q : Nat) (seed : V)
     result = .fail d (popBook b) xs ∧ unwind s result = {s with book := popBook b} := by
   simp [run,invoke,fit,bill,call,bad,Sequences.bind,unwind]
 
+
+/- Protect every hold and the parent's pre-existing live bytes.
+   A child may retain newly allocated storage in a staged value.
+   Safe alone only bounds cursor, cumulative usage, peaks and depth. -/
+def Respects (a b : Book) :=
+  (∀ d, a.held d ≤ b.held d) ∧ a.current .live ≤ b.current .live
+
+def Owned (a : Task V W) :=
+  Safe a ∧ ∀ s, Respects s.book (spent (a s))
+
+theorem retained (s : Cursor V W) (site : Site) (q : Nat) (seed : V)
+    (child : Task V W) (hc : Owned child) :
+    Respects s.book (spent (call site q seed popBook child (paid s))) := by
+  let u := enter site q seed (paid s)
+  have h := hc.2 u
+  have isolation : Respects s.book (popBook (spent (child u))) := by
+    constructor
+    · intro d
+      simpa [u,enter,paid,commit,demand,zero,popBook,Prefixes.release,leaveEvent]
+        using h.1 d
+    · simpa [u,enter,paid,commit,demand,popBook,Prefixes.release,leaveEvent,peak]
+        using h.2
+  unfold call
+  unfold u at isolation
+  cases eq : child (enter site q seed (paid s)) <;> rw [eq] at isolation <;> exact isolation
+
+theorem owned_call (lim : Vector) (site : Site) (q : Nat) (seed : V)
+    (child : Task V W) (hc : Owned child) : Owned (invoke lim site q seed child) := by
+  refine ⟨safe_call _ _ _ _ _ hc.1,?_⟩
+  intro s
+  unfold invoke
+  split
+  · cases scan lim s.book demand order with
+    | none => exact retained s site q seed child hc
+    | some => exact ⟨fun _ => Nat.le_refl _,Nat.le_refl _⟩
+  · exact ⟨fun _ => Nat.le_refl _,Nat.le_refl _⟩
+
+theorem owned_sequence (ops : List (Task V W)) (ok : ∀ a ∈ ops, Owned a) : Owned (run ops) := by
+  refine ⟨sequence _ (fun a h => (ok a h).1),?_⟩
+  intro s
+  induction ops generalizing s with
+  | nil => exact ⟨fun _ => Nat.le_refl _,Nat.le_refl _⟩
+  | cons a rest ih =>
+    obtain ⟨ha,hr⟩ := List.forall_mem_cons.mp ok
+    have h := ha.2 s
+    rw [run]
+    cases eq : a s with
+    | fail => rw [eq] at h; exact h
+    | ok u xs =>
+      rw [eq] at h
+      have hi := ih hr u
+      have chain : Respects s.book (spent (run rest u)) :=
+        ⟨fun d => Nat.le_trans (h.1 d) (hi.1 d),Nat.le_trans h.2 hi.2⟩
+      change Respects _ (spent (prepend xs (run rest u)))
+      cases last : run rest u <;> rw [last] at chain <;> exact chain
+
+theorem logical_path (s : Cursor V W) (site : Site) (q : Nat) (seed : V) :
+    (enter site q seed s).staged.path.reverse =
+      s.staged.path.reverse ++ [(site.field,site.occurrence)] := by
+  simp [enter]
+
 end Nesting

@@ -283,6 +283,8 @@ For one admitted direction, enclosing instance and available region, [Receivers]
 
 R3 also uses `ProbeLoop.send_ready`, `first_collision`, `send_marker_fit` and `cross_item`. Validation operates on the actually staged fragments plus the constant terminator. It stops at the earliest early match or refused window. Owner transfer and successor admission remain distinct from this validation pass.
 
+**A3-COMMON-004/006 and A2-COMMON-001/003 (PARTIAL).** [Phases](../../../../formal/lean/Phases.lean) requires the paid row before framing. A recursive no-length return, active zero, and a missing bound before a successor have different results. A parent-owned marker is passed unchanged to the mandatory consuming action, even on an immediate hit. Independent recheck of b5b882c2 confirmed the protected prefix and comparison positions in source. Review also identified that Nesting.Safe alone permits an arbitrary child to cancel a parent hold. Nesting.Owned now tracks every parent reservation and live occupancy through sequences and child calls. The edge stack uses reverse order relative to the logical path. [MatchPaths](../../../../formal/lean/MatchPaths.lean) and [ExitInputs](../../../../formal/lean/ExitInputs.lean) check the special downward path and ordinary exit inputs. Run 52981545535 required resolving the two scan matches and applying the all-members equivalence to an inline key.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 

@@ -68,6 +68,7 @@ theorem checked_step (lim : Budget.Vector) (m : Nat) (j : Job) :
   · rw [if_neg (by omega),if_pos bound]
     cases j <;> simp [outside,hit]
   rw [if_pos (by omega),if_neg bound]
+  cases Budget.scan lim s.book.book (Coverage.demand s.book (hit s.pos j)) Budget.order <;> rfl
 
 theorem safe_address (lim : Budget.Vector) (j : Job) (s t : Entry)
     (xs : List Coverage.Hit) (ok : checked lim maximum j s = .ok t xs) :
