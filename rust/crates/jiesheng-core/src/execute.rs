@@ -522,14 +522,21 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             .checked_add(body.width),
         PlanNode::InlineChoice(spec) => Some(spec.arm_width),
         PlanNode::TableChoice(spec) => {
-            let arm = spec
-                .rows
-                .iter()
-                .filter_map(|row| row.spec.as_ref().map(|arm| arm.width))
-                .max();
-            match spec.prefix_bits {
-                Some(prefix) => arm.and_then(|width| prefix.checked_add(width)),
-                None => arm,
+            let mut row_bits = None;
+            for row in &spec.rows {
+                let Some(arm) = &row.spec else {
+                    continue;
+                };
+                let bits = match row.frame_prefix_bits {
+                    Some(frame_bits) => arm.width.checked_add(frame_bits)?,
+                    None => arm.width,
+                };
+                row_bits = Some(row_bits.map_or(bits, |current: u64| current.max(bits)));
+            }
+            match (spec.prefix_bits, row_bits) {
+                (Some(prefix), Some(bits)) => prefix.checked_add(bits),
+                (Some(prefix), None) => Some(prefix),
+                (None, bits) => bits,
             }
         }
         PlanNode::GuardedScalar { spec, .. } => Some(spec.width),
@@ -1197,6 +1204,38 @@ fn decode_node<'p, 'root>(
             let Some(arm) = &row.spec else {
                 return Ok(());
             };
+            if let Some(frame_bits) = row.frame_prefix_bits {
+                let row_site =
+                    ruled_site(plan, &spec.selector_name, &row.row_id, next_event(event));
+                let frame_start = call.cursor_pos();
+                let octets = match call.read_bits(frame, row_site, frame_bits) {
+                    Ok(octets) => octets,
+                    Err(diagnostic) => {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                };
+                if let Err(diagnostic) = call.charge_steps(row_site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                let expected = arm.width.checked_div(8).ok_or_else(|| {
+                    fail(
+                        call,
+                        &row_site,
+                        Code::InternalInvariantViolation,
+                        Some(frame_start),
+                    )
+                })?;
+                if octets != expected {
+                    return Err(fail(
+                        call,
+                        &row_site,
+                        Code::InvalidLength,
+                        Some(frame_start),
+                    ));
+                }
+            }
             let arm_site = field_site(plan, arm, next_event(event));
             if let Err(diagnostic) = call.charge_steps(arm_site, 1) {
                 let budget = call.budget();
@@ -2516,27 +2555,67 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(start)),
                 )
             })?;
-            let arm_start = if let Some(prefix_bits) = spec.prefix_bits {
-                if let Err(diagnostic) =
-                    call.write_bits(frame, site, frame.relative(start), prefix_bits, selector)
-                {
+            let mut arm_start = start;
+            if let Some(prefix_bits) = spec.prefix_bits {
+                if let Err(diagnostic) = call.write_bits(
+                    frame,
+                    site,
+                    frame.relative(arm_start),
+                    prefix_bits,
+                    selector,
+                ) {
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }
-                match start.checked_add(prefix_bits) {
+                arm_start = match arm_start.checked_add(prefix_bits) {
                     Some(offset) => offset,
                     None => {
                         return Err(fail(
                             call,
                             &arm_site,
                             Code::ArithmeticOverflow,
-                            Some(BitOffset(start)),
+                            Some(BitOffset(arm_start)),
                         ));
                     }
+                };
+            }
+            if let Some(frame_bits) = row.frame_prefix_bits {
+                let row_site =
+                    ruled_site(plan, &spec.selector_name, &row.row_id, next_event(event));
+                if let Err(diagnostic) = call.charge_steps(row_site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
                 }
-            } else {
-                start
-            };
+                let octets = arm.width.checked_div(8).ok_or_else(|| {
+                    fail(
+                        call,
+                        &row_site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(arm_start)),
+                    )
+                })?;
+                if let Err(diagnostic) = call.write_bits(
+                    frame,
+                    row_site,
+                    frame.relative(arm_start),
+                    frame_bits,
+                    octets,
+                ) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                arm_start = match arm_start.checked_add(frame_bits) {
+                    Some(offset) => offset,
+                    None => {
+                        return Err(fail(
+                            call,
+                            &row_site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(arm_start)),
+                        ));
+                    }
+                };
+            }
             let scalar = Scalar {
                 width: arm.width,
                 bytes: arm.byte_order,

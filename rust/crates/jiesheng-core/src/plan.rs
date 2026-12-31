@@ -2069,7 +2069,7 @@ fn parse_table_row(
             ));
         }
         match action {
-            0 if member.is_none() || frame_prefix_bits.is_some() => {
+            0 if member.is_none() => {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -2476,7 +2476,7 @@ fn lower_table_choice(
                 row.receive_only
                     || row.priority.is_some()
                     || (!row.otherwise && row.mask != Some(full_mask))
-                    || (row.member.is_some() && (row.skip || row.frame_prefix_bits.is_some()))
+                    || (row.member.is_some() && row.skip)
                     || (row.member.is_none() && !row.skip && row.frame_prefix_bits.is_some())
             })
         {
@@ -2590,6 +2590,26 @@ fn lower_table_choice(
         } else {
             None
         };
+        if let (Some(spec), Some(frame_bits)) = (&spec, row.frame_prefix_bits) {
+            let Some(octets) = spec.width.checked_div(8).filter(|_| spec.width % 8 == 0) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    spec.name.clone(),
+                ));
+            };
+            if frame_bits < 64 && octets >= (1u64 << frame_bits) {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    spec.name.clone(),
+                ));
+            }
+        }
         rows.push(TableChoiceArm {
             case: row.case,
             row_id: row.id.clone(),

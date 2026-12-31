@@ -3126,7 +3126,7 @@ fn c4_table_choice_rejects_unsupported_table_shapes_at_load() {
         (
             base.replace(
                 "ROW: { ID: \"data\" KEY: 1 MEMBER: 2 }",
-                "ROW: { ID: \"data\" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }",
+                "ROW: { ID: \"data\" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 UNIT: BITS } }",
             ),
             Code::UnsupportedRequiredConstruct,
         ),
@@ -4806,4 +4806,92 @@ fn c4_fact_table_skip_row_decodes_but_has_no_send_inverse() {
     assert_eq!(error.code, Code::InvalidStructuredValue);
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 16);
+}
+
+fn framed_value_source() -> &'static str {
+    r#"syntax = "proto3";
+package pfv;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pfv.FramedValue"
+  SET: {
+    NAME: "framed" WIDTH: 8
+    ROW: { ID: "data" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message FramedValue {
+  option (codec.SEQUENCE) = true;
+  uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "framed" KEY: { REF: "key" } };
+    uint32 value = 2 [(codec.BITS) = 16];
+  }
+}
+"#
+}
+
+#[test]
+fn c4_value_row_frame_checks_static_octet_length_before_arm() {
+    let (bytes, plan) = authoring_plan(framed_value_source());
+    let message = plan.contract.message("pfv.FramedValue").unwrap();
+    let (key, value) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x02, 0x12, 0x34], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::UInt {
+            width: 16,
+            value: 0x1234
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 42);
+
+    let error = decode_plan(&plan, &[0x01, 0x01, 0x12, 0x34], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 24);
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 1).unwrap());
+    input.insert(value, Value::uint(16, 0x1234).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x02, 0x12, 0x34]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 43);
+}
+
+#[test]
+fn c4_value_row_frame_rejects_unrepresentable_static_lengths_at_load() {
+    let base = framed_value_source();
+    let cases = [
+        (
+            base.replace("(codec.BITS) = 16", "(codec.BITS) = 12"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("FRAME: { PREFIX_BITS: 8 }", "FRAME: { PREFIX_BITS: 1 }"),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace("FRAME: { PREFIX_BITS: 8 }", "FRAME: { PREFIX_BITS: 0 }"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
 }
