@@ -15,7 +15,7 @@ The main thread is `AuthenticationRequest`: TS 24.501 V19.6.2 table 8.2.1.1.1 �
 | One-slide 16:9 Chinese overview | [overview PPTX](out/jiesheng-schema-guide.overview.pptx) · [vector PDF](out/jiesheng-schema-guide.overview.pdf) |
 | Speaker notes and follow-up deck plan | [speaker notes](overview/speaker-notes.md) · [follow-up plan](overview/follow-up-plan.md) |
 | English terminology ↔ figure correspondence | [terminology map](overview/terminology-map.md) |
-| Source archive | [schema-guide-sources.tar.gz](out/schema-guide-sources.tar.gz) |
+| Source and deliverables archive | [schema-guide-sources.tar.gz](out/schema-guide-sources.tar.gz) |
 | CI build summary | [build-summary.json](out/build-summary.json) · [tool versions](out/tool-versions.txt) |
 
 The editable overview uses native shapes and text only (51 shapes at this revision); its PDF is vector text plus vector drawings. The speaker notes are also embedded in the PPTX.
@@ -96,7 +96,7 @@ python docs/publications/schema-guide/scripts/build_overview.py
 4. validates searchability, embedded fonts, bookmarks, 16:9 overview geometry and editable slide content;
 5. records tool versions, packages the sources and uploads the publication artifacts.
 
-The formal artifact build is [run 52985573670](https://github.com/odango-chan/jiesheng-codec/actions/runs/52985573670) (success, head `4563536`). Its artifact is [`schema-guide-publication`](https://github.com/odango-chan/jiesheng-codec/actions/runs/52985573670/artifacts); the committed `out/` PDFs, PPTX, vector overview, summary and tool record are copied from that artifact. Tool versions: XeTeX 3.141592653-2.6-0.999995 (TeX Live 2023/Debian), Python 3.14.11, protobuf 7.37.1, grpcio-tools 1.86.1, python-pptx 1.0.2, LibreOffice 24.2.7.2, pdftotext 24.02.0.
+The formal artifact build is [run 52986420577](https://github.com/odango-chan/jiesheng-codec/actions/runs/52986420577) (success, head `db002e8`). Its artifact is [`schema-guide-publication`](https://github.com/odango-chan/jiesheng-codec/actions/runs/52986420577/artifacts); the committed `out/` PDFs, PPTX, vector overview, source/deliverables archive, summary and tool record are copied from that artifact. Tool versions: XeTeX 3.141592653-2.6-0.999995 (TeX Live 2023/Debian), Python 3.14.11, protobuf 7.37.1, grpcio-tools 1.86.1, python-pptx 1.0.2, LibreOffice 24.2.7.2, pdftotext 24.02.0.
 
 ## Source map and evidence
 
@@ -120,4 +120,4 @@ The formal artifact build is [run 52985573670](https://github.com/odango-chan/ji
 
 All three reviewers were independent AI subagents, not external human reviewers. Their findings and fixes are recorded; Owner review and any external human review remain pending.
 
-Known limits: production runtime/toolchain claims are outside this edition; PFCP/NGAP are boundary notes only; the local Tectonic PDFs are not the formal CI PDFs; the slide is one overview page, with only a plan for a future full deck. The two editions have slightly different pagination because of language line breaking; their section order, cases, numbers and conclusions are aligned.
+Known limits: production runtime/toolchain claims are outside this edition; PFCP/NGAP are boundary notes only; the local Tectonic PDFs are not the formal CI PDFs; the slide is one overview page, with only a plan for a future full deck. Pagination depends on language line breaking and need not match between editions; in this build both PDFs are 49 pages, with aligned section order, cases, numbers and conclusions.

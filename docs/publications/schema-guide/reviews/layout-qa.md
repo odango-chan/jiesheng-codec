@@ -6,7 +6,7 @@ This is the primary author's own layout/QA record. It is not an external human p
 
 ## Clean build and automated checks
 
-The formal artifacts come from GitHub Actions run `52985573670` (success, head `4563536`), and the same source was rebuilt locally with Tectonic 0.15.0 for visual iteration.
+The formal artifacts come from GitHub Actions run `52986420577` (success, head `db002e8`), and the same source was rebuilt locally with Tectonic 0.15.0 for visual iteration.
 
 | Check | Chinese | English |
 |---|---|---|
