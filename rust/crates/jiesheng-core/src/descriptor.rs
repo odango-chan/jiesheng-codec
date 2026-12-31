@@ -2393,6 +2393,9 @@ fn resolve_message(
     report: &Report,
 ) -> Result<(), DescriptorError> {
     resolve_bag(&mut message.options, catalog, report, 0, 64)?;
+    for oneof in &mut message.oneofs {
+        resolve_bag(&mut oneof.options, catalog, report, 0, 64)?;
+    }
     for field in &mut message.fields {
         resolve_bag(&mut field.options, catalog, report, 0, 64)?;
     }

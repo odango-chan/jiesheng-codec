@@ -139,6 +139,11 @@ fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'
         PlanNode::PrefixedMessageCall { full_name, .. } => named_site(plan, full_name, event),
         PlanNode::SpanAssert { carrier, .. } => field_site(plan, carrier, event),
         PlanNode::ScalarSpanAssert { carrier, .. } => field_site(plan, carrier, event),
+        PlanNode::InlineChoice(spec) => spec
+            .arms
+            .first()
+            .map(|arm| field_site(plan, &arm.spec, event))
+            .unwrap_or_else(|| root_site(plan, event)),
         PlanNode::Sequence { .. } => root_site(plan, event),
     }
 }
@@ -234,6 +239,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             .width
             .checked_add(*prefix_bits)?
             .checked_add(body.width),
+        PlanNode::InlineChoice(spec) => Some(spec.arm_width),
         PlanNode::Sequence { children, .. } => {
             let mut total = 0u64;
             for child in children {
@@ -658,6 +664,96 @@ fn decode_node<'p, 'root>(
                 })?;
                 fields.insert(member.field, Presence::Present(value));
             }
+            Ok(())
+        }
+        PlanNode::InlineChoice(spec) => {
+            let start = call.cursor_pos();
+            let Some(first_arm) = spec.arms.first() else {
+                let site = root_site(plan, next_event(event));
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InternalInvariantViolation,
+                    Some(start),
+                ));
+            };
+            let first_site = field_site(plan, &first_arm.spec, next_event(event));
+            let relative = match frame.relative_position(start) {
+                Ok(relative) => relative,
+                Err(_) => {
+                    return Err(fail(
+                        call,
+                        &first_site,
+                        Code::InternalInvariantViolation,
+                        Some(start),
+                    ));
+                }
+            };
+            let key_offset = match relative.checked_add(spec.bit_offset) {
+                Some(offset) => offset,
+                None => {
+                    return Err(fail(
+                        call,
+                        &first_site,
+                        Code::ArithmeticOverflow,
+                        Some(start),
+                    ));
+                }
+            };
+            let key = match call.peek_scalar(
+                frame,
+                first_site,
+                frame.relative(key_offset),
+                Scalar::unsigned(spec.bit_width),
+            ) {
+                Ok(key) => key,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            let mut selected = None;
+            for arm in &spec.arms {
+                let row_site = field_site(plan, &arm.spec, next_event(event));
+                if let Err(diagnostic) = call.charge_steps(row_site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                if arm.case == key {
+                    selected = Some(arm);
+                    break;
+                }
+            }
+            let Some(arm) = selected else {
+                return Err(fail(
+                    call,
+                    &first_site,
+                    Code::UnknownWireDiscriminator,
+                    Some(start),
+                ));
+            };
+            let arm_site = field_site(plan, &arm.spec, next_event(event));
+            let scalar = Scalar {
+                width: arm.spec.width,
+                bytes: arm.spec.byte_order,
+                bits: arm.spec.bit_order,
+            };
+            let raw = match call.read_scalar(frame, arm_site, scalar) {
+                Ok(raw) => raw,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            let value = value_from_raw(&arm.spec, raw).ok_or_else(|| {
+                fail(
+                    call,
+                    &arm_site,
+                    Code::InternalInvariantViolation,
+                    Some(start),
+                )
+            })?;
+            fields.insert(arm.spec.field, Presence::Present(value));
             Ok(())
         }
         PlanNode::Sequence { children, tail } => {
@@ -1427,6 +1523,104 @@ fn encode_node<'p, 'root>(
                 return Err(exec_error(&diagnostic, budget));
             }
             *offset = member_offset;
+            Ok(())
+        }
+        PlanNode::InlineChoice(spec) => {
+            let start = *offset;
+            let site = spec
+                .arms
+                .first()
+                .map(|arm| field_site(plan, &arm.spec, next_event(event)))
+                .unwrap_or_else(|| root_site(plan, next_event(event)));
+            let mut supplied = spec
+                .arms
+                .iter()
+                .filter(|arm| values.contains_key(&arm.spec.field));
+            let Some(arm) = supplied.next() else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::MissingRequiredField,
+                    Some(BitOffset(start)),
+                ));
+            };
+            if supplied.next().is_some() {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(start)),
+                ));
+            }
+            let Some(value) = values.get(&arm.spec.field) else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InternalInvariantViolation,
+                    Some(BitOffset(start)),
+                ));
+            };
+            let raw = encode_raw(&arm.spec, value).ok_or_else(|| {
+                fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(start)),
+                )
+            })?;
+            let shift = spec
+                .arm_width
+                .checked_sub(spec.bit_offset)
+                .and_then(|remaining| remaining.checked_sub(spec.bit_width))
+                .ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(start)),
+                    )
+                })?;
+            let mask = if spec.bit_width == 64 {
+                u64::MAX
+            } else {
+                (1u64 << spec.bit_width) - 1
+            };
+            if ((raw >> shift) & mask) != arm.case {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(start)),
+                ));
+            }
+            let row_site = field_site(plan, &arm.spec, next_event(event));
+            if let Err(diagnostic) = call.charge_steps(row_site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let scalar = Scalar {
+                width: arm.spec.width,
+                bytes: arm.spec.byte_order,
+                bits: arm.spec.bit_order,
+            };
+            if let Err(diagnostic) =
+                call.write_scalar(frame, row_site, frame.relative(start), scalar, raw)
+            {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            consumed.insert(arm.spec.field);
+            *offset = match start.checked_add(spec.arm_width) {
+                Some(end) => end,
+                None => {
+                    return Err(fail(
+                        call,
+                        &row_site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(start)),
+                    ));
+                }
+            };
             Ok(())
         }
         PlanNode::Sequence { children, tail } => {

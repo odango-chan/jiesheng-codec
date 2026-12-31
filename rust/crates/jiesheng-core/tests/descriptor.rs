@@ -2538,3 +2538,243 @@ fn span_case_without_ignore_suffix_rejects_tail_before_assertion() {
     let encoded = encode_plan(&plan, &input, limits).unwrap();
     assert_eq!(encoded.bytes, vec![0x02, 0x01, 0x07]);
 }
+
+fn inline_choice_source(bit_offset: u32) -> String {
+    format!(
+        r#"syntax = "proto3";
+package pic;
+import "core/options.proto";
+option (codec.PROFILE) = {{ VERSION: "RC1" ROOT: ".pic.Shared" }};
+message Shared {{
+  option (codec.SEQUENCE) = true;
+  oneof body {{
+    option (codec.CHOICE) = {{ BIT_OFFSET: {bit_offset} BIT_WIDTH: 4 }};
+    uint32 a = 1 [(codec.CASE) = 10, (codec.BITS) = 8];
+    uint32 b = 2 [(codec.CASE) = 11, (codec.BITS) = 8];
+  }}
+  uint32 next = 3 [(codec.BITS) = 8];
+}}
+"#
+    )
+}
+
+#[test]
+fn c4_inline_choice_selects_one_arm_and_derives_selected_bits() {
+    let source = inline_choice_source(0);
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pic.Shared").unwrap();
+    let (a, b, next) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    for (wire, chosen, other, value, decode_steps) in [
+        ([0xAF, 0x42], a, b, 175u64, 27),
+        ([0xB2, 0x42], b, a, 178u64, 28),
+    ] {
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(16));
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(
+            fields.get(chosen),
+            Some(&Presence::Present(Value::UInt { width: 8, value }))
+        );
+        assert_eq!(fields.get(other), None);
+        assert_eq!(
+            fields.get(next),
+            Some(&Presence::Present(Value::UInt {
+                width: 8,
+                value: 0x42
+            }))
+        );
+        assert_eq!(
+            decoded.budget.usage().get(Dimension::EvaluationSteps),
+            decode_steps
+        );
+        assert_eq!(
+            decoded.budget.usage().get(Dimension::InputOctetsConsumed),
+            2
+        );
+
+        let mut input = EncodeInput::new();
+        input.insert(chosen, Value::uint(8, value).unwrap());
+        input.insert(next, Value::uint(8, 0x42).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, wire.to_vec());
+        assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 23);
+        assert_eq!(
+            encoded.budget.usage().get(Dimension::OutputOctetsWritten),
+            2
+        );
+    }
+}
+
+#[test]
+fn c4_inline_choice_rejects_invalid_selection_supply_and_key_bits() {
+    let source = inline_choice_source(0);
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pic.Shared").unwrap();
+    let (a, b, next) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let error = decode_plan(&plan, &[0xCF, 0x42], limits).unwrap_err();
+    assert_eq!(error.code, Code::UnknownWireDiscriminator);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 10);
+
+    let mut missing = EncodeInput::new();
+    missing.insert(next, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &missing, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+
+    let mut both = EncodeInput::new();
+    both.insert(a, Value::uint(8, 0xAF).unwrap());
+    both.insert(b, Value::uint(8, 0xB2).unwrap());
+    both.insert(next, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &both, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+
+    let mut stale = EncodeInput::new();
+    stale.insert(a, Value::uint(8, 0x3F).unwrap());
+    stale.insert(next, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &stale, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+
+    let mut out_of_range = EncodeInput::new();
+    out_of_range.insert(
+        b,
+        Value::UInt {
+            width: 8,
+            value: 0x100,
+        },
+    );
+    out_of_range.insert(next, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &out_of_range, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+}
+
+#[test]
+fn c4_inline_choice_selects_at_bit_offset_inside_arm_word() {
+    let source = inline_choice_source(2);
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pic.Shared").unwrap();
+    let b = message.fields[1].id;
+    let next = message.fields[2].id;
+    let limits = roomy_call(bytes.len());
+    let wire = [0x2C, 0x42];
+
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x2C
+        }))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(b, Value::uint(8, 0x2C).unwrap());
+    input.insert(next, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire.to_vec());
+
+    let mut stale = EncodeInput::new();
+    stale.insert(b, Value::uint(8, 0x28).unwrap());
+    stale.insert(next, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &stale, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+}
+
+fn inline_choice_variant(choice: &str, arms: &str) -> String {
+    format!(
+        r#"syntax = "proto3";
+package picr;
+import "core/options.proto";
+option (codec.PROFILE) = {{ VERSION: "RC1" ROOT: ".picr.Shared" }};
+message Shared {{
+  option (codec.SEQUENCE) = true;
+  oneof body {{
+    option (codec.CHOICE) = {{ {choice} }};
+    {arms}
+  }}
+  uint32 next = 9 [(codec.BITS) = 8];
+}}
+"#
+    )
+}
+
+#[test]
+fn c4_inline_choice_rejects_unsupported_shapes_at_load() {
+    let cases = [
+        (
+            inline_choice_variant(
+                r#"TABLE: "units" KEY: { REF: "key" }"#,
+                r#"uint32 a = 1 [(codec.CASE) = 10, (codec.BITS) = 8];
+    uint32 b = 2 [(codec.CASE) = 11, (codec.BITS) = 8];"#,
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            inline_choice_variant(
+                "BIT_OFFSET: 0 BIT_WIDTH: 4 PREFIX_BITS: 4",
+                r#"uint32 a = 1 [(codec.CASE) = 10, (codec.BITS) = 8];
+    uint32 b = 2 [(codec.CASE) = 11, (codec.BITS) = 8];"#,
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            inline_choice_variant(
+                "BIT_OFFSET: 0 BIT_WIDTH: 4",
+                r#"uint32 a = 1 [(codec.CASE) = 10, (codec.BITS) = 8];
+    uint32 b = 2 [(codec.CASE) = 11, (codec.BITS) = 16];"#,
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            inline_choice_variant(
+                "BIT_OFFSET: 0 BIT_WIDTH: 4",
+                r#"uint32 a = 1 [(codec.CASE) = 10, (codec.BITS) = 8];
+    uint32 b = 2 [(codec.CASE) = 10, (codec.BITS) = 8];"#,
+            ),
+            Code::InvalidSource,
+        ),
+        (
+            inline_choice_variant(
+                "BIT_OFFSET: 0 BIT_WIDTH: 4",
+                r#"uint32 a = 1 [(codec.BITS) = 8];
+    uint32 b = 2 [(codec.CASE) = 11, (codec.BITS) = 8];"#,
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}

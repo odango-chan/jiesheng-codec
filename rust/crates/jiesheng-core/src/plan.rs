@@ -12,8 +12,8 @@ use crate::descriptor::{
 };
 use crate::error::{Code, Phase};
 use crate::ir::{
-    CheckedIr, CheckedMessage, CheckedNode, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec,
-    PrimitiveType, SequenceTail,
+    CheckedIr, CheckedMessage, CheckedNode, ChoiceArm, InlineChoiceSpec, OctetStringSpec,
+    PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, SequenceTail,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -55,6 +55,7 @@ pub enum PlanNode {
         prefix_bits: u64,
         ignore_suffix: bool,
     },
+    InlineChoice(InlineChoiceSpec),
     Sequence {
         children: Vec<NodeId>,
         tail: SequenceTail,
@@ -712,6 +713,7 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
             ..
         } => prefix_bits.checked_add(*region_bits),
         CheckedNode::SpanAssert { .. } | CheckedNode::ScalarSpanAssert { .. } => None,
+        CheckedNode::InlineChoice(spec) => Some(spec.arm_width),
         CheckedNode::Sequence { children, .. } => {
             let mut total = 0u64;
             for child in children {
@@ -1205,6 +1207,265 @@ fn lower_scalar_span_body(
     ))
 }
 
+fn lower_inline_choice(
+    artifact: &str,
+    budget: Budget,
+    contract_message: &ContractMessage,
+    source: &MessageDescriptor,
+    oneof_index: usize,
+    members: &[usize],
+) -> Result<CheckedNode, DescriptorError> {
+    let oneof = source.oneofs.get(oneof_index).ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            contract_message.full_name.clone(),
+        )
+    })?;
+    let mut bit_width = None;
+    let mut bit_offset = 0u64;
+    let mut saw_choice = false;
+    for option in &oneof.options.decoded {
+        if option_suffix(&option.extension) != "CHOICE" {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!(
+                    "{}.{}",
+                    contract_message.full_name,
+                    option_suffix(&option.extension)
+                ),
+            ));
+        }
+        let Some(fields) = option_message_fields(option) else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                oneof.name.clone(),
+            ));
+        };
+        saw_choice = true;
+        for field in fields {
+            match field.name.as_str() {
+                "BIT_WIDTH" => match field.value {
+                    DecodedValue::Uint32(value) => bit_width = Some(u64::from(value)),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("{}.CHOICE.BIT_WIDTH", oneof.name),
+                        ));
+                    }
+                },
+                "BIT_OFFSET" => match field.value {
+                    DecodedValue::Uint32(value) => bit_offset = u64::from(value),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("{}.CHOICE.BIT_OFFSET", oneof.name),
+                        ));
+                    }
+                },
+                other => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        format!("{}.CHOICE.{other}", oneof.name),
+                    ));
+                }
+            }
+        }
+    }
+    let bit_width = bit_width.ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            oneof.name.clone(),
+        )
+    })?;
+    if !saw_choice || bit_width == 0 || bit_width > 64 {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            oneof.name.clone(),
+        ));
+    }
+    let mut arms = Vec::new();
+    let mut cases = Vec::new();
+    let mut arm_width = None;
+    for member in members {
+        let contract_field = contract_message.fields.get(*member).ok_or_else(|| {
+            plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_message.full_name.clone(),
+            )
+        })?;
+        let source_field = source.fields.get(*member).ok_or_else(|| {
+            plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_message.full_name.clone(),
+            )
+        })?;
+        if contract_field.kind != FieldKind::Uint32 && contract_field.kind != FieldKind::Uint64 {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+        let mut width = None;
+        let mut case = None;
+        for option in &source_field.options.decoded {
+            match option_suffix(&option.extension) {
+                "BITS" => match option.value {
+                    DecodedValue::Uint32(value) => width = Some(u64::from(value)),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("{}.BITS", contract_field.full_name),
+                        ));
+                    }
+                },
+                "CASE" => match option.value {
+                    DecodedValue::Uint64(value) => case = Some(value),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("{}.CASE", contract_field.full_name),
+                        ));
+                    }
+                },
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+            }
+        }
+        let width = width.ok_or_else(|| {
+            plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            )
+        })?;
+        let case = case.ok_or_else(|| {
+            plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            )
+        })?;
+        if width == 0 || width > 64 || bit_offset.checked_add(bit_width).is_none() {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+        if bit_offset + bit_width > width
+            || (bit_width < 64 && case >= (1u64 << bit_width))
+            || cases.contains(&case)
+        {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_field.full_name.clone(),
+            ));
+        }
+        let Some(width_match) = arm_width.or(Some(width)) else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_field.full_name.clone(),
+            ));
+        };
+        if width_match != width {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+        arm_width = Some(width);
+        cases.push(case);
+        arms.push(ChoiceArm {
+            case,
+            spec: PrimitiveSpec {
+                field: contract_field.id,
+                name: contract_field.full_name.clone(),
+                width,
+                primitive: PrimitiveType::Unsigned,
+                byte_order: ByteOrder::Big,
+                bit_order: BitOrder::MsbFirst,
+                at_bit: None,
+            },
+        });
+    }
+    let arm_width = arm_width.ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            oneof.name.clone(),
+        )
+    })?;
+    Ok(CheckedNode::InlineChoice(InlineChoiceSpec {
+        arms,
+        bit_width,
+        bit_offset,
+        arm_width,
+    }))
+}
+
 fn lower_sequence(
     artifact: &str,
     budget: Budget,
@@ -1264,6 +1525,45 @@ fn lower_sequence(
     while field_index < contract_message.fields.len() {
         let contract_field = &contract_message.fields[field_index];
         let source_field = &source.fields[field_index];
+        if let Some(oneof) = contract_field.real_oneof {
+            let first = contract_message
+                .fields
+                .iter()
+                .position(|field| field.real_oneof == Some(oneof));
+            if first != Some(field_index) {
+                field_index += 1;
+                continue;
+            }
+            let members: Vec<usize> = contract_message
+                .fields
+                .iter()
+                .enumerate()
+                .filter_map(|(index, field)| (field.real_oneof == Some(oneof)).then_some(index))
+                .collect();
+            let contiguous = members
+                .iter()
+                .enumerate()
+                .all(|(offset, index)| *index == field_index + offset);
+            if !contiguous || group.is_some() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            }
+            children.push(lower_inline_choice(
+                artifact,
+                budget,
+                contract_message,
+                source,
+                oneof,
+                &members,
+            )?);
+            field_index += members.len();
+            continue;
+        }
         if let Some(target) = derive_measure_octets(source_field) {
             if group.is_some() {
                 return Err(plan_error(
@@ -1731,6 +2031,7 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
             (uses + 1, edges + 1)
         }
         CheckedNode::SpanAssert { .. } | CheckedNode::ScalarSpanAssert { .. } => (2, 0),
+        CheckedNode::InlineChoice(spec) => (spec.arms.len() as u64, 0),
         CheckedNode::Sequence {
             children,
             tail: _,
@@ -1830,6 +2131,11 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 prefix_bits: *prefix_bits,
                 ignore_suffix: *ignore_suffix,
             });
+            id
+        }
+        CheckedNode::InlineChoice(spec) => {
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::InlineChoice(spec.clone()));
             id
         }
         CheckedNode::Sequence { children, tail, .. } => {

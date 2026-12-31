@@ -42,6 +42,20 @@ pub struct PrefixedOctetsSpec {
     pub max_octets: u64,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ChoiceArm {
+    pub case: u64,
+    pub spec: PrimitiveSpec,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct InlineChoiceSpec {
+    pub arms: Vec<ChoiceArm>,
+    pub bit_width: u64,
+    pub bit_offset: u64,
+    pub arm_width: u64,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SequenceTail {
     Exact,
@@ -85,6 +99,7 @@ pub enum CheckedNode {
         prefix_bits: u64,
         ignore_suffix: bool,
     },
+    InlineChoice(InlineChoiceSpec),
     Sequence {
         children: Vec<CheckedNode>,
         tail: SequenceTail,
