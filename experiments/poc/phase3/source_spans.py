@@ -210,7 +210,9 @@ def atomic_snapshot(which, blob, opt, reg):
             opts.MergeFromString(b"\xfa\xb5\x19\x04\x00\xff\x80\x01")
         else:
             assert kind == "snapshot"
-            staged.file[-1].name += ".changed"
+            # The registry is last in both closures. Keep its lookup intact.
+            host = next(f for f in staged.file if f.name != "nas_rules.proto")
+            host.name += ".changed"
         return staged.SerializeToString()
 
     cases = [(blob[:-1],"parse"), (blob+b"\x80","parse"), (blob+blob,"duplicate file")]
