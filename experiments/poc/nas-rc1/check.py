@@ -245,7 +245,7 @@ def closed(files, lib, canonical):
         raise ValueError('missing condition target '+min(missing))
     refs, layouts = [], []
     reference_targets(reg, refs, layouts)
-    assert (len(index),len(refs),len(layouts)) == (489,775,205)
+    assert (len(index),len(refs),len(layouts)) == (489,776,205)
     assert set(refs) <= targets and set(layouts) <= owners.keys()
     assert len(owners) == 461 and len(targets) == 1930
 

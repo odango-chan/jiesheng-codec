@@ -1,7 +1,7 @@
 """Compare selected Release 19 requirements to the actual RC1 author output.
 
 This test projects lengths, guards, and field locations. It never runs a Codec.
-A known discrepancy is an expected finding, never a conformance pass.
+Compare the amended bindings with independent requirements and historical controls.
 """
 import json
 import sys
@@ -43,11 +43,10 @@ def uses(type_name):
             for d in m.field if d.type_name == ".ca.protocol.nas.v1." + type_name}
 
 
-def condition(owner, name):
+def condition(owner, name, scope=3):
     rule = rules[fact(owner, name).condition_rule_id]
     b, = [b for b in rule.condition.bindings if b.field.message == "ca.protocol.nas.v1." + owner
-          and b.field.field == name]
-    assert b.scope == v8.NAS_CONDITION_SCOPE_BOTH
+          and b.field.field == name and b.scope in (scope, 3)]
     assert b.presence_relation == v8.NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
     return b.expression
 
@@ -137,26 +136,23 @@ def endpoint_delta():
     kind = fact("FiveGsMobileIdentity", "type_of_identity")
     assert (first.bit_octet, first.bit_msb, first.bit_width) == (1, 7, 3)
     assert (kind.bit_octet, kind.bit_msb, kind.bit_width) == (1, 3, 3)
-    accepted = {}
-    for arm in ("suci_imsi", "suci_nai"):
-        f = fact("SuciIdentity", arm)
-        assert f.discriminator_source_field == "supi_format"
-        assert f.discriminator_source_message == "ca.protocol.nas.v1.FiveGsMobileIdentity"
-        op = condition("SuciIdentity", arm).operand
-        assert op.operator == v8.NAS_CONDITION_OPERATOR_IN and op.field.field == "supi_format"
-        accepted[arm] = {enums["SupiFormat"][v] for v in op.enum_values}
-    mismatch = []
-    for octet in range(256):
-        if octet & 7 != 1:  # non-SUCI arms must not require this choice
-            continue
-        code = (octet >> 4) & 7
-        required = "suci_nai" if code in (1, 2, 3) else "suci_imsi"
-        if [k for k, codes in accepted.items() if code in codes] != [required]:
-            mismatch.append(octet)
-    assert len(mismatch) == 16 and {(n >> 4) & 7 for n in mismatch} == {4, 5, 6, 7}
-    assert [n for n in mismatch if not n & 0x88] == [0x41, 0x51, 0x61, 0x71]
-    print("OPEN SUCI receive: 4 effective IMSI codes without a raw match."
-          " 16 first-octet projections across spare bits, 4 with spares clear.")
+    for scope in (1, 2):
+        accepted = {}
+        for arm in ("suci_imsi", "suci_nai"):
+            f = fact("SuciIdentity", arm)
+            assert f.discriminator_source_field == "supi_format"
+            assert f.discriminator_source_message == "ca.protocol.nas.v1.FiveGsMobileIdentity"
+            op = condition("SuciIdentity", arm, scope).operand
+            assert op.operator == v8.NAS_CONDITION_OPERATOR_IN and op.field.field == "supi_format"
+            accepted[arm] = set(op.integer_values) | {enums["SupiFormat"][v] for v in op.enum_values}
+        for octet in range(256):
+            if octet & 7 != 1:
+                continue
+            raw = (octet >> 4) & 7
+            required = (["suci_nai"] if raw in (1, 2, 3) else
+                        ["suci_imsi"] if raw == 0 or scope == 2 else [])
+            assert [k for k, codes in accepted.items() if raw in codes] == required
+    print("SUCI ancestor: 32 projections per direction, RX-only aliases 4..7.")
     pm = "port_management_information_container"
     owners = {"PduSession" + m + suffix for m, suffix in [
         ("Establishment", "Request"), ("Modification", "Request"),
@@ -203,49 +199,73 @@ def ce18():
     def exact(guards):
         return {n for n in range(16) if coverage(guards, n) == set(range(1, n+1))}
 
-    assert exact(masks) == {1, 4, 8} and coverage(masks, 5) == {1, 5}
-    candidate = dict(masks, sd=masks["sd"] | {5})
-    assert exact(candidate) == {1, 4, 5, 8}
-    for remaining in (4, 5):
-        required = coverage(candidate, 5)
-        assert required.issubset(set(range(1, remaining+1))) == (remaining == 5)
-    print("OPEN CE-18: four root uses, missing 2..4 at L=5. Candidate only adds L=5.")
+    assert exact(masks) == {1, 4, 5, 8}
+    assert coverage(masks, 5) == set(range(1, 6))
+    assert exact(dict(masks, sd=masks["sd"] - {5})) == {1, 4, 8}
+    for n in range(16):
+        for left in range(10):
+            got = n in exact(masks) and max(coverage(masks, n)) <= left
+            assert got == (n in (1, 4, 5, 8) and n <= left)
+    print("CE-18: 16 lengths x 10 cuts, 4 roots. Historical hole reproduced only on rollback.")
 
 
 def qos():
-    # #28 operation 6 has a zero filter count. No filter bytes to obscure the cut.
     roots = uses("RequestedQosRules")
     assert {m for m, _ in roots} == {"PduSessionEstablishmentAccept", "PduSessionModificationCommand",
                                      "PduSessionModificationRequest"}
     codes = enums["QosRuleOperationCode"]
+    count = rules[fact("QosRule", "number_of_packet_filters").count_rule_id].count
+    guards = [condition("QosRule", k) for k in ("qos_rule_precedence", "segregation", "qos_flow_identifier")]
+    def evaluate(expr, op, width, p):
+        node = expr.WhichOneof("node")
+        if node in ("all_of", "any_of"):
+            return (all if node == "all_of" else any)(
+                evaluate(e, op, width, p) for e in getattr(expr, node).operands)
+        assert node == "operand"
+        x = expr.operand
+        if x.kind == rc.NAS_CONDITION_OPERAND_KIND_FIELD_PRESENCE:
+            assert x.operator == rc.NAS_CONDITION_OPERATOR_PRESENT and x.field.field == "qos_rule_precedence"
+            return p
+        assert x.operator == rc.NAS_CONDITION_OPERATOR_IN
+        if x.kind == rc.NAS_CONDITION_OPERAND_KIND_TRAILER_OCTETS:
+            return width in x.integer_values
+        assert x.kind == rc.NAS_CONDITION_OPERAND_KIND_FIELD_VALUE and x.field.field == "rule_operation_code"
+        return op in {codes[v] for v in x.enum_values}
 
-    def fires(op):
-        assert op.operator == v8.NAS_CONDITION_OPERATOR_IN and op.field.field == "rule_operation_code"
-        return 6 in {codes[v] for v in op.enum_values}
+    def matches(op, width, p, s, q):
+        return (op in range(1, 7) and width == int(p) + int(q)
+                and [evaluate(e, op, width, p) for e in guards] == [p, s, q])
 
-    assert fires(condition("QosRule", "qos_rule_precedence").operand)
-    for name in ("segregation", "qos_flow_identifier"):
-        first, second = condition("QosRule", name).all_of.operands
-        assert fires(first.operand)
-        assert second.operand.field.field == "qos_rule_precedence"
-        assert second.operand.operator == v8.NAS_CONDITION_OPERATOR_PRESENT
-    # Rule ID 1, 16-bit length, operation 6, DQR=0, filter count=0.
-    # A complete following deletion is present in the parent as a sentinel.
-    sibling = bytes.fromhex("02 00 01 40")
-    for tail in (b"", b"\x01", b"\x01\x01"):
-        rule = bytes([1, 0, 1 + len(tail), 0xc0]) + tail
-        packet = rule + sibling
-        end = 3 + int.from_bytes(packet[1:3], "big")
-        assert packet[end:] == sibling and packet[3] >> 5 == 6 and not packet[3] & 15
-        # Both equivalences require a two-octet trailer within this rule.
-        assert (end >= 4 + 2) == (len(tail) == 2)
-        assert len(packet) >= 6  # checking only against the parent masks both short cases
-    print("OPEN QoS: operation 6 at 3 sites. Rule-local tail 0/1 cannot satisfy"
-          " the two RC1 guards. Tail 2 is the positive control.")
+    def count_ok(op, n):
+        if op not in range(1, 7) or not count.min_count <= n <= count.max_count:
+            return False
+        cases = [c for c in count.cases if op in {codes[k] for k in c.when_enum_value}]
+        if not cases:
+            return True
+        c, = cases
+        if c.source == rc.NAS_COUNT_SOURCE_CONSTANT:
+            return n == c.constant
+        return n >= c.min_count
+
+    legal = {1: {2}, 2: {0}, **{k: {0, 1, 2} for k in range(3, 7)}}
+    totals = 0
+    for op in range(8):
+        for n in range(16):
+            expected = (op in (1, 4) or (op in (3, 5) and n > 0) or (op in (2, 6) and n == 0))
+            assert count_ok(op, n) == expected
+        for bits in range(8):
+            p, s, q = (bool(bits & m) for m in (4, 2, 1))
+            size = int(p) + int(q)
+            expected = s == q and (not q or p) and size in legal.get(op, set())
+            assert matches(op, size, p, s, q) == expected
+            totals += expected
+        for size in range(4):
+            assert matches(op, size, size >= 1, size == 2, size == 2) == (size in legal.get(op, set()))
+    assert totals == 14
+    print("QoS: all 128 count and 64 presence projections, 14 legal. 32 receive widths checked.")
 
 
 abba()
 endpoint_delta()
 ce18()
 qos()
-print("Finite A4 delta reproduced; known findings are not acceptances.")

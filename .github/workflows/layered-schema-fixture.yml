@@ -147,7 +147,7 @@ jobs:
       - run: python -m grpc_tools.protoc --version
       - run: python -B experiments/poc/nas-rc1/check.py "$RUNNER_TEMP/nas-author"
 
-      - name: Compare RC1 to selected A4 obligations and reproduce known gaps
+      - name: Compare corrected NAS profile with selected A4 obligations
         run: python -B experiments/poc/phase3/a4_delta.py "$RUNNER_TEMP/nas-author"
 
   phase3:

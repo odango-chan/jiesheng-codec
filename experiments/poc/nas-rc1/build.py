@@ -8,6 +8,7 @@ import json
 import re
 import sys
 
+import profile_delta
 import grpc_tools
 from grpc_tools import protoc
 from google.protobuf import descriptor_pb2 as dp, text_format as tf
@@ -104,7 +105,7 @@ def library():
     src = src.replace('uint32 message_type_code = 5;', 'optional uint32 message_type_code = 5;')
     src = src.replace('NAS_WIRE_ROLE_HEADER', 'HEADER').replace('NAS_WIRE_ROLE_SPARE_HALF_OCTET', 'SPARE')
     src = src.replace('NAS_DISCRIMINATOR_SOURCE_KIND_SIBLING_FIELD', 'SIBLING')
-    return src + '''
+    return profile_delta.profile_types(src) + '''
 // Source v8 payloads. Boundary refinements are scoped to the indicated rule.
 message ShapeSize {
   optional uint32 code = 1;
@@ -156,12 +157,19 @@ def boundary():
 
 
 def bindings(files, module):
-    index = {}
+    index, seen = {}, {}
+    projected = module.full_name == 'ca.protocol.nas.MODULE'
     for r in files['nas_rules.proto'].options.Extensions[module].rules:
         for b in r.condition.bindings:
             key = b.field.message+'.'+b.field.field
+            if projected and r.id == profile_delta.SUCI and b.field.field == 'suci_imsi':
+                if b.scope not in (1, 2) or b.scope in seen.setdefault(key, set()):
+                    raise ValueError('ambiguous scope on '+key)
+                seen[key].add(b.scope)
             if index.setdefault(key, r.id) != r.id:
                 raise ValueError('ambiguous condition on '+key)
+    if projected and list(seen.values()) != [{1, 2}]:
+        raise ValueError('missing directional binding')
     return index
 
 
@@ -247,7 +255,7 @@ def compact(file, path, old, new, ies, trace, index):
     if 'nascodec.v1.NasIeFormat' in data:
         data = data.replace('import "nas_rc1.proto";', 'import "nas_rc1.proto";\nimport "nas_format.proto";')
     if path.stem == 'nas_rules':
-        return data + boundary()
+        return profile_delta.apply(data, file.options.Extensions[old.nas_file].rules, new) + boundary()
     options = []
     for m in file.message_type:
         for d, pos in slots(m):
@@ -357,8 +365,7 @@ def verify(src, dst, old, new, trace):
     roots = types(dst, new.MESSAGE)
     rules = dst['nas_rules.proto'].options.Extensions[new.MODULE].rules
     assert len(rules) == 833
-    assert [r.SerializeToString() for r in rules] == [
-        r.SerializeToString() for r in src['nas_rules.proto'].options.Extensions[old.nas_file].rules]
+    profile_delta.verify(src['nas_rules.proto'].options.Extensions[old.nas_file].rules, rules, new)
     registry = {r.id: r for r in rules}
     assert len(registry) == 833 and '' not in registry
     assert {r.id for r in rules if r.readiness == 4} == {

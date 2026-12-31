@@ -1,0 +1,113 @@
+"""NAS-only corrections to the pinned rule payloads. No production runtime."""
+import re
+from google.protobuf import text_format
+
+SUCI = "R-5GMM-MOBILE-IDENTITY-SUCI-VARIANT"
+SD = "R-5GMM-EXTENDED-REJECTED-NSSAI-SD-PRESENCE"
+LENGTH = "R-5GMM-EXTENDED-REJECTED-NSSAI-ENTRY-LENGTH"
+PRE = "R-QOSRULE-PRECEDENCE"
+QFI = "R-QOSRULE-QFI-OCTET"
+COUNT = "R-COUNT-QOSRULE-PACKET-FILTERS"
+CHANGED = {SUCI, SD, LENGTH, PRE, QFI, COUNT}
+
+
+def profile_types(src):
+    # Private NAS payload types. The generic options and the v8 input are unchanged.
+    enum = "enum NasConditionOperandKind {"
+    count = "message NasCountCase {"
+    assert src.count(enum) == src.count(count) == 1
+    return src.replace(
+        "NAS_CONDITION_OPERAND_KIND_SEQUENCE_SUCCESSOR = 6;",
+        "NAS_CONDITION_OPERAND_KIND_SEQUENCE_SUCCESSOR = 6;\n"
+        "  NAS_CONDITION_OPERAND_KIND_TRAILER_OCTETS = 7;").replace(
+        count, count + "\n  optional uint32 min_count = 6;")
+
+
+def amend(original, lib):
+    rule = lib.NasRuleDefinition.FromString(original.SerializeToString())
+    if rule.id == LENGTH:
+        rule.summary = "Length excludes the shared header. Endpoints 1, 4, 5, 8 include SD at 4, 5 and 8."
+    elif rule.id == SD:
+        b, = rule.condition.bindings
+        domain = b.expression.operand.integer_values
+        assert list(domain) == [4, 8]
+        domain.insert(1, 5)
+        rule.summary = "SD occupies x+2 through x+4 at lengths 4, 5 and 8."
+        rule.condition.context_description = rule.summary
+    elif rule.id == SUCI:
+        imsi, nai = rule.condition.bindings
+        assert imsi.field.field == "suci_imsi" and nai.field.field == "suci_nai"
+        assert list(imsi.expression.operand.enum_values) == ["SUPI_FORMAT_IMSI"]
+        imsi.scope = lib.NAS_CONDITION_SCOPE_ENCODE
+        rx = rule.condition.bindings.add()
+        rx.CopyFrom(imsi)
+        rx.scope = lib.NAS_CONDITION_SCOPE_DECODE
+        op = rx.expression.operand
+        op.ClearField("enum_values")
+        op.integer_values.extend([0, 4, 5, 6, 7])
+        rule.summary = "Receive 4..7 as IMSI, preserving the raw ancestor. Send IMSI with 0. NAI uses 1..3."
+        rule.condition.context_description = rule.summary
+    elif rule.id == COUNT:
+        # Cases 2 and 6 are constant zero. Retain the identifier list for 5.
+        delete_ids, = [c for c in rule.count.cases if c.HasField("list_field")]
+        delete_ids.min_count = 1
+        add = rule.count.cases.add()
+        add.when_enum_value.append("QOS_RULE_OPERATION_CODE_MODIFY_EXISTING_QOS_RULE_AND_ADD_PACKET_FILTERS")
+        add.source = rule.count.default_source
+        add.min_count = 1
+        rule.summary = "Count bounds the chosen filter list before placement. Add and delete filters require 1..15."
+    elif rule.id in (PRE, QFI):
+        for b in rule.condition.bindings:
+            expr = b.expression
+            # Keep the existing Q => P test on both views of the same octet.
+            target = expr if rule.id == PRE else expr.all_of.operands[0]
+            op = target.operand
+            create, *modify = op.enum_values
+            assert create.endswith("_CREATE_NEW_QOS_RULE") and len(modify) == 4
+            saved = type(op).FromString(op.SerializeToString())
+            target.Clear()
+            alternatives = target.any_of.operands
+            required = alternatives.add().operand
+            required.CopyFrom(saved)
+            required.enum_values[:] = [create]
+            guards = alternatives.add().all_of.operands
+            allowed = guards.add().operand
+            allowed.CopyFrom(saved)
+            allowed.enum_values[:] = modify
+            width = guards.add().operand
+            width.kind = lib.NAS_CONDITION_OPERAND_KIND_TRAILER_OCTETS
+            width.operator = lib.NAS_CONDITION_OPERATOR_IN
+            width.integer_values.extend([1, 2] if rule.id == PRE else [2])
+        rule.summary = ("Create requires both octets, delete forbids both. Modification uses the "
+                        "exact trailer size at the counted-list end. QFI shares its octet and requires precedence.")
+        rule.condition.context_description = rule.summary
+    else:
+        raise ValueError(rule.id)
+    return rule
+
+
+def apply(data, source, lib):
+    originals = {r.id: r for r in source if r.id in CHANGED}
+    assert originals.keys() == CHANGED
+
+    def substitute(match):
+        key = match[1]
+        if key not in CHANGED:
+            return match[0]
+        updated = amend(originals.pop(key), lib)
+        return "  rules {\n" + text_format.MessageToString(updated, indent=4, as_utf8=True) + "  }"
+
+    result = re.sub(r'^  rules \{\n    id: "([^"]+)"[\s\S]*?^  \}', substitute, data, flags=re.M)
+    assert not originals
+    return result
+
+
+def verify(source, result, lib):
+    changes = set()
+    for before, after in zip(source, result, strict=True):
+        assert before.id == after.id
+        if before.SerializeToString() != after.SerializeToString():
+            assert before.id in CHANGED and after == amend(before, lib), before.id
+            changes.add(before.id)
+    assert changes == CHANGED
+    print("NAS profile: 827 unchanged payloads, 5 binding corrections and 1 summary:", sorted(changes))
