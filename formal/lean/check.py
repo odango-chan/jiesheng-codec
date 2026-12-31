@@ -6,9 +6,11 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations"]
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames"]
 REQUIRED = {"PlacementProof.segment_has_unique_owner",
-            "Declarations.interpretation_unique", "Declarations.path_unique"}
+            "Declarations.interpretation_unique", "Declarations.path_unique",
+            "Wire.emit_exact", "Wire.take_exact", "Wire.octet_owner", "Wire.outside_frame",
+            "Frames.length_bridge", "Frames.exact_handoff", "Frames.bounded_sequence"}
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
 
